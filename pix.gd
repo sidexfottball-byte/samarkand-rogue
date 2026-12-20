@@ -1,0 +1,936 @@
+extends RefCounted
+# Пиксельная рисовка в духе Enter the Gungeon: тёмное подземелье, вид 3/4,
+# стены с видимой лицевой стороной, факелы, большеголовые герои, круглые пули.
+# Один пиксель арта = SCALE пикселей экрана. Спрайты герои рисуются из строк, остальное кодом.
+
+const K := Color("14101c")
+const TILE := 16
+const Rig := preload("res://rig.gd")
+
+static var _imgs := {}
+static var _texs := {}
+static var last_torches: Array = []
+
+const PAL := {
+	"bazaar": {
+		"name": "Базар", "void": Color("120c10"), "floor1": Color("5a4636"), "floor2": Color("53402f"),
+		"grout": Color("382a1f"), "hi": Color("6d5742"), "wall1": Color("7a4a2e"), "wall2": Color("6b3f27"),
+		"mortar": Color("4a2a18"), "cornice": Color("a06a3a"), "band1": Color("b8392b"), "band2": Color("f0dcb0"),
+		"trim": Color("e0b040"), "carpet": Color("8a2f2f"), "carpet2": Color("b8392b"), "gold": Color("e0b040"),
+		"glow": Color(1.0, 0.62, 0.25), "niche": true,
+	},
+	"registan": {
+		"name": "Регистан", "void": Color("0b0d1a"), "floor1": Color("46506e"), "floor2": Color("3f4964"),
+		"grout": Color("2a3048"), "hi": Color("5c6788"), "wall1": Color("b9a982"), "wall2": Color("a8986f"),
+		"mortar": Color("7d6f50"), "cornice": Color("d8c9a0"), "band1": Color("1d5fa8"), "band2": Color("17b0c4"),
+		"trim": Color("e6b422"), "carpet": Color("17508f"), "carpet2": Color("1d86b8"), "gold": Color("e6b422"),
+		"glow": Color(1.0, 0.7, 0.35), "niche": true,
+	},
+	"roofs": {
+		"name": "Крыши и дворы", "void": Color("1a0f0e"), "floor1": Color("a8613f"), "floor2": Color("9b5738"),
+		"grout": Color("6e3a24"), "hi": Color("bd7551"), "wall1": Color("d9c7a0"), "wall2": Color("c7b38a"),
+		"mortar": Color("9a8460"), "cornice": Color("ecdcb8"), "band1": Color("3f7d4e"), "band2": Color("e8d9b0"),
+		"trim": Color("e0b040"), "carpet": Color("7a3128"), "carpet2": Color("a8453a"), "gold": Color("e0b040"),
+		"glow": Color(1.0, 0.66, 0.3), "niche": false, "vines": true,
+	},
+	"caravan": {
+		"name": "Караван-сарай", "void": Color("0e0a08"), "floor1": Color("6b5240"), "floor2": Color("614a39"),
+		"grout": Color("3e2d20"), "hi": Color("7d6350"), "wall1": Color("5e3a24"), "wall2": Color("52321f"),
+		"mortar": Color("3a2214"), "cornice": Color("7d5236"), "band1": Color("d9782a"), "band2": Color("3e2314"),
+		"trim": Color("f0b040"), "carpet": Color("6e2630"), "carpet2": Color("913a3f"), "gold": Color("f0b040"),
+		"glow": Color(1.0, 0.55, 0.2), "niche": true,
+	},
+	"observatory": {
+		"name": "Обсерватория Улугбека", "void": Color("070914"), "floor1": Color("2f3a70"), "floor2": Color("2a3466"),
+		"grout": Color("1c2348"), "hi": Color("4553a0"), "wall1": Color("26306a"), "wall2": Color("202a5c"),
+		"mortar": Color("161d44"), "cornice": Color("3b4a96"), "band1": Color("0f1536"), "band2": Color("e6c35a"),
+		"trim": Color("f0d070"), "carpet": Color("141c44"), "carpet2": Color("2a3a8a"), "gold": Color("f0d070"),
+		"glow": Color(0.7, 0.8, 1.0), "niche": true,
+	},
+	"shahizinda": {
+		"name": "Шахи-Зинда", "void": Color("08141a"), "floor1": Color("9fc4cc"), "floor2": Color("92b8c1"),
+		"grout": Color("5d8893"), "hi": Color("b4d4da"), "wall1": Color("2f7fa3"), "wall2": Color("276f92"),
+		"mortar": Color("1b5470"), "cornice": Color("5ab0cf"), "band1": Color("f2f6f4"), "band2": Color("2ec4d6"),
+		"trim": Color("e6b422"), "carpet": Color("20507a"), "carpet2": Color("2f78a8"), "gold": Color("e6b422"),
+		"glow": Color(0.8, 0.95, 1.0), "niche": true,
+	},
+	"guremir": {
+		"name": "Гур-Эмир", "void": Color("07050d"), "floor1": Color("2a2440"), "floor2": Color("241e38"),
+		"grout": Color("151126"), "hi": Color("3a3258"), "wall1": Color("1f7f8f"), "wall2": Color("186b7a"),
+		"mortar": Color("0f4d5a"), "cornice": Color("2fa8b8"), "band1": Color("e6b422"), "band2": Color("0f3a45"),
+		"trim": Color("f2c230"), "carpet": Color("4a1230"), "carpet2": Color("7a1f48"), "gold": Color("f2c230"),
+		"glow": Color(1.0, 0.8, 0.3), "niche": true,
+	},
+}
+const ORDER := ["bazaar", "registan", "roofs", "caravan", "observatory", "shahizinda", "guremir"]
+
+const HERO_PAL := {"N": Color("b87f55"), "M": Color("9a4a3a"), "G": Color("fff0a0"), "B": Color("0f5a66"), "R": Color("a8281f"), "k": K, "h": Color("2b1a12"), "H": Color("5a3a28"), "s": Color("dca77a"), "r": Color("d63a2f"), "a": Color("20a6a6"), "b": Color("157680"), "g": Color("f2c230"), "p": Color("2d3f94"), "f": Color("6b3f22")}
+const GUARD_PAL := {"N": Color("b07a50"), "M": Color("9a4a3a"), "G": Color("fff0a0"), "B": Color("5a1810"), "k": K, "w": Color("efe2c0"), "v": Color("c9b88e"), "t": Color("2ec4d6"), "m": Color("2a1a12"), "s": Color("d39a6c"), "a": Color("b8392b"), "b": Color("7f2418"), "g": Color("f2c230"), "p": Color("3a2a2a"), "f": Color("3a2616")}
+const ARCHER_PAL := {"N": Color("b07a50"), "M": Color("9a4a3a"), "B": Color("224a28"), "k": K, "G": Color("2f5a2d"), "s": Color("d39a6c"), "a": Color("4a8a45"), "b": Color("2f6a38"), "g": Color("d9b45a"), "p": Color("4a3a2a"), "f": Color("3a2616")}
+const BOSS_PAL := {"N": Color("b07a50"), "M": Color("9a4a3a"), "G": Color("fff0a0"), "B": Color("2e1c58"), "k": K, "w": Color("efe2c0"), "v": Color("c9b88e"), "t": Color("2ec4d6"), "g": Color("f2c230"), "s": Color("d39a6c"), "m": Color("1b1420"), "a": Color("6a3fa8"), "b": Color("442a78"), "p": Color("2a2050"), "f": Color("1b1420")}
+
+
+# ---------- вспомогательное рисование в Image ----------
+
+static func _img(w: int, h: int) -> Image:
+	var i := Image.create(w, h, false, Image.FORMAT_RGBA8)
+	i.fill(Color(0, 0, 0, 0))
+	return i
+
+
+static func _p(i: Image, x: int, y: int, c: Color) -> void:
+	if x >= 0 and y >= 0 and x < i.get_width() and y < i.get_height():
+		i.set_pixel(x, y, c)
+
+
+static func _r(i: Image, x: int, y: int, w: int, h: int, c: Color) -> void:
+	i.fill_rect(Rect2i(x, y, w, h), c)
+
+
+static func _ell(i: Image, cx: int, cy: int, rx: int, ry: int, c: Color) -> void:
+	for y in range(cy - ry, cy + ry + 1):
+		for x in range(cx - rx, cx + rx + 1):
+			var dx := float(x - cx) / float(rx)
+			var dy := float(y - cy) / float(ry)
+			if dx * dx + dy * dy <= 1.0:
+				_p(i, x, y, c)
+
+
+static func _outline(i: Image, col: Color = K) -> Image:
+	var w := i.get_width() + 2
+	var h := i.get_height() + 2
+	var o := _img(w, h)
+	o.blit_rect(i, Rect2i(0, 0, i.get_width(), h - 2), Vector2i(1, 1))
+	var r: Image = o.duplicate()
+	for y in h:
+		for x in w:
+			if o.get_pixel(x, y).a < 0.5:
+				for d in [Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1)]:
+					var nx: int = x + d.x
+					var ny: int = y + d.y
+					if nx >= 0 and ny >= 0 and nx < w and ny < h and o.get_pixel(nx, ny).a > 0.5:
+						var nc: Color = o.get_pixel(nx, ny)
+						r.set_pixel(x, y, col.lerp(nc.darkened(0.6), 0.5))
+						break
+	return r
+
+
+static func _empty(i: Image, x: int, y: int) -> bool:
+	if x < 0 or y < 0 or x >= i.get_width() or y >= i.get_height():
+		return true
+	var c := i.get_pixel(x, y)
+	return c.a < 0.5 or c.is_equal_approx(K)
+
+
+# Объём: свет сверху-слева. Края справа и снизу темнее, сверху и слева светлее.
+static func _shade(i: Image) -> Image:
+	var r: Image = i.duplicate()
+	for y in i.get_height():
+		for x in i.get_width():
+			var c := i.get_pixel(x, y)
+			if c.a < 0.5 or c.is_equal_approx(K):
+				continue
+			var o := c
+			if _empty(i, x + 1, y):
+				o = o.darkened(0.27)
+			elif _empty(i, x, y + 1):
+				o = o.darkened(0.2)
+			elif _empty(i, x + 2, y) or _empty(i, x, y + 2):
+				o = o.darkened(0.08)
+			if _empty(i, x, y - 1):
+				o = o.lightened(0.22)
+			elif _empty(i, x - 1, y):
+				o = o.lightened(0.12)
+			r.set_pixel(x, y, o)
+	return r
+
+
+static func _h(x: int, y: int, s: int) -> float:
+	var n := (x * 73856093) ^ (y * 19349663) ^ (s * 83492791)
+	n = (n ^ (n >> 13)) * 1274126177
+	return float(n & 0xffff) / 65535.0
+
+
+# ---------- люди ----------
+
+static func _sym(pad: int, edge: String, inner: String) -> String:
+	var rev := ""
+	for i in range(edge.length() - 1, -1, -1):
+		rev += edge[i]
+	return ".".repeat(pad) + edge + inner + rev + ".".repeat(pad)
+
+
+static func _rows(list: Array, width: int, who: String) -> Array:
+	var out := []
+	for k in list.size():
+		var r: String = list[k]
+		if r.length() != width:
+			print("SPRITE ", who, " row ", k, " has ", r.length(), " need ", width)
+		out.append(r)
+	return out
+
+
+static func _from_rows(rows: Array, pal: Dictionary) -> Image:
+	var h := rows.size()
+	var w: int = rows[0].length()
+	var i := _img(w, h)
+	for y in h:
+		var r: String = rows[y]
+		for x in mini(r.length(), w):
+			var ch := r[x]
+			if ch != "." and pal.has(ch):
+				i.set_pixel(x, y, pal[ch])
+	return i
+
+
+static func _legs(frame: int, wide: bool) -> Array:
+	if wide:
+		return [_sym(4, "k", "ppppppkkpppppp"), _sym(4, "k", "ppppppkkpppppp"), _sym(4, "", "kffffffkkffffffk")]
+	if frame == 0:
+		return ["...kppk..kppk...", "...kppk..kppk...", "..kffffkkffffk.."]
+	return ["..kppk....kppk..", "..kppk....kppk..", ".kffffk..kffffk."]
+
+
+static func _body16(head_scarf: bool) -> Array:
+	var rows := []
+	if head_scarf:
+		rows.append(_sym(3, "k", "rrrrrrrr"))
+		rows.append(_sym(2, "k", "rrrrRRrrrr"))
+		rows.append(_sym(1, "k", "aaaarrrraaaa"))
+		rows.append(_sym(0, "k", "aaaaarrrraaaaa"))
+	else:
+		rows.append(_sym(3, "k", "bbbbbbbb"))
+		rows.append(_sym(2, "k", "aaaaaaaaaa"))
+		rows.append(_sym(1, "k", "aaaaaaaaaaaa"))
+		rows.append(_sym(0, "k", "aaaaaaaaaaaaaa"))
+	rows.append(_sym(0, "k", "aaaaaaaaaaaaaa"))
+	rows.append(_sym(0, "k", "aabaaaaaaaabaa"))
+	rows.append(_sym(0, "ks", "aaggGGggggaa"))
+	rows.append(_sym(1, "k", "bbbbbbbbbbbb"))
+	rows.append(_sym(1, "k", "bbbBbbbbBbbb"))
+	rows.append(_sym(1, "k", "bbbbbbbbbbbb"))
+	return rows
+
+
+static func _char_rows(name: String, frame: int) -> Array:
+	var rows := []
+	match name:
+		"hero":
+			rows = [_sym(5, "", "kkkkkk"), _sym(3, "k", "hHHHhhhh"), _sym(2, "k", "hhHHHHhhhh"), _sym(1, "k", "hhhhHHhhhhhh"),
+				_sym(1, "k", "hhhhhhhhhhhh"), _sym(1, "kh", "ssssssssss"), _sym(1, "kh", "ssssssssss"), _sym(1, "kh", "ssksssskss"),
+				_sym(1, "kh", "sssssNssss"), _sym(2, "k", "ssssMMssss"), _sym(3, "k", "ssssssss")]
+			rows = rows + _body16(true)
+		"guard":
+			rows = [_sym(5, "", "kkkkkk"), _sym(3, "k", "wwwwwwww"), _sym(2, "k", "wwwwttwwww"), _sym(1, "k", "wwwwwwwwwwww"),
+				_sym(1, "k", "vvwwwwwwwwvv"), _sym(1, "k", "vvvvvvvvvvvv"), _sym(1, "k", "ssssssssssss"), _sym(1, "k", "ssksssssskss"),
+				_sym(1, "k", "sssssNssssss"), _sym(1, "k", "ssmmmmmmmmss"), _sym(2, "k", "ssssssssss")]
+			rows = rows + _body16(false)
+		"archer":
+			rows = [_sym(5, "", "kkkkkk"), _sym(3, "k", "GGGGGGGG"), _sym(2, "k", "GGGGGGGGGG"), _sym(1, "k", "GGGGGGGGGGGG"),
+				_sym(1, "kG", "ssssssssss"), _sym(1, "kG", "ssksssskss"), _sym(1, "kG", "sssssNssss"), _sym(1, "kG", "ssssMMssss"),
+				_sym(2, "kG", "ssssssss"), _sym(2, "k", "GGGGGGGGGG"), _sym(2, "k", "GGGGGGGGGG"), _sym(3, "k", "GGGGGGGG")]
+			rows = rows + _body16(false).slice(1)
+		_:
+			return []
+	rows = rows + _legs(frame, false)
+	return _rows(rows, 16, name)
+
+
+static func _boss_rows() -> Array:
+	var rows := [
+		_sym(8, "", "kkkkkkkk"), _sym(6, "k", "wwwwwwwwww"), _sym(4, "k", "wwwwwwttwwwwww"), _sym(3, "k", "wwwwwwwwwwwwwwww"),
+		_sym(2, "k", "wwwwwwwwwwwwwwwwww"), _sym(2, "k", "vvvvvvvvvvvvvvvvvv"), _sym(2, "k", "gggggggggggggggggg"), _sym(2, "k", "ssssssssssssssssss"),
+		_sym(2, "k", "ssssksssssssskssss"), _sym(2, "k", "ssssssssNNssssssss"), _sym(2, "k", "mmmssssssssssssmmm"), _sym(2, "k", "mmmmssssssssssmmmm"),
+		_sym(3, "k", "mmmmmmmmmmmmmmmm"), _sym(4, "k", "mmmmmmmmmmmmmm"), _sym(3, "k", "bbbbbbbbbbbbbbbb"), _sym(2, "k", "ggaaaaaaaaaaaaaagg"),
+		_sym(1, "k", "aaaaaaaaaaaaaaaaaaaa"), _sym(0, "k", "aaaaaaaaaaaaaaaaaaaaaa"), _sym(0, "k", "aaaaaaaaaggggaaaaaaaaa"), _sym(0, "k", "aaaaaaaaaaggaaaaaaaaaa"),
+		_sym(0, "k", "aaaaaaaaaaaaaaaaaaaaaa"), _sym(0, "k", "aabaaaaaaaaaaaaaaaabaa"), _sym(0, "kss", "a" + "g".repeat(16) + "a"), _sym(1, "k", "bbbbbbbbbbbbbbbbbbbb"),
+		_sym(1, "k", "bbbBbbbbbbbbbbBbbbbb"), _sym(2, "k", "bbbbbbbbbbbbbbbbbb"), _sym(2, "k", "bbbbbbbbbbbbbbbbbb"),
+	]
+	rows = rows + _legs(0, true)
+	return _rows(rows, 24, "boss")
+
+# ---------- предметы и оружие ----------
+
+static func _make(name: String, frame: int) -> Image:
+	if name.begins_with("rig:"):
+		var parts := name.split(":")
+		return Rig.make(parts[1], parts[2], parts[3], frame)
+	match name:
+		"hero", "guard", "archer":
+			var pal: Dictionary = HERO_PAL if name == "hero" else (GUARD_PAL if name == "guard" else ARCHER_PAL)
+			return _shade(_from_rows(_char_rows(name, frame), pal))
+		"boss":
+			return _shade(_from_rows(_boss_rows(), BOSS_PAL))
+		"barrel":
+			var i := _img(10, 13)
+			_r(i, 0, 2, 10, 9, Color("8a5a2e"))
+			_ell(i, 5, 2, 5, 2, Color("b88444"))
+			_ell(i, 5, 10, 5, 2, Color("6e4521"))
+			_r(i, 0, 4, 10, 1, Color("3a2a22"))
+			_r(i, 0, 8, 10, 1, Color("3a2a22"))
+			_r(i, 8, 3, 2, 8, Color("6e4521"))
+			_r(i, 1, 5, 1, 3, Color("b88444"))
+			return _outline(_shade(i))
+		"crate":
+			var i := _img(14, 14)
+			_r(i, 0, 0, 14, 14, Color("9a6a36"))
+			_r(i, 0, 0, 14, 4, Color("c08a4a"))
+			_r(i, 0, 4, 14, 1, Color("5a3a1c"))
+			for k in 10:
+				_p(i, 2 + k, 4 + k, Color("5a3a1c"))
+				_p(i, 11 - k, 4 + k, Color("5a3a1c"))
+			_r(i, 0, 4, 2, 10, Color("7a4f26"))
+			_r(i, 12, 4, 2, 10, Color("7a4f26"))
+			_r(i, 0, 12, 14, 2, Color("7a4f26"))
+			return _outline(_shade(i))
+		"urn":
+			var i := _img(10, 14)
+			var prof := [3, 3, 2, 2, 4, 6, 8, 10, 10, 10, 8, 6, 5, 4]
+			for y in prof.size():
+				var w: int = prof[y]
+				_r(i, 5 - w / 2, y, w, 1, Color("b0562f"))
+			_r(i, 0, 7, 10, 1, Color("f2c230"))
+			_r(i, 0, 8, 10, 1, Color("7a3318"))
+			_r(i, 3, 2, 4, 1, Color("f2c230"))
+			_p(i, 2, 6, Color("d9825a"))
+			_p(i, 2, 7, Color("d9825a"))
+			_r(i, 3, 0, 4, 1, Color("7a3318"))
+			return _outline(_shade(i))
+		"pillar":
+			var i := _img(12, 34)
+			_r(i, 1, 0, 10, 4, Color("d8c9a0"))
+			_r(i, 0, 3, 12, 2, Color("e6b422"))
+			_r(i, 2, 5, 8, 25, Color("c9b88e"))
+			_r(i, 2, 5, 2, 25, Color("e6dcbc"))
+			_r(i, 8, 5, 2, 25, Color("9a8a66"))
+			for y in range(8, 28, 6):
+				_r(i, 2, y, 8, 2, Color("1d5fa8"))
+				_p(i, 5, y, Color("17b0c4"))
+				_p(i, 6, y, Color("17b0c4"))
+			_r(i, 0, 30, 12, 4, Color("a8986f"))
+			_r(i, 0, 30, 12, 1, Color("d8c9a0"))
+			return _outline(_shade(i))
+		"stall":
+			var i := _img(30, 26)
+			_r(i, 1, 8, 2, 18, Color("5a3a1c"))
+			_r(i, 27, 8, 2, 18, Color("5a3a1c"))
+			_r(i, 3, 16, 24, 10, Color("7a4f26"))
+			_r(i, 3, 16, 24, 2, Color("9a6a36"))
+			for k in 5:
+				var col: Color = [Color("d63a2f"), Color("f0dcb0"), Color("e0b040"), Color("2ec4d6"), Color("b8392b")][k]
+				_ell(i, 6 + k * 4, 21, 1, 1, col)
+				_ell(i, 8 + k * 4, 24, 1, 1, col)
+			for x in 30:
+				var c1 := Color("c0392b") if (x / 5) % 2 == 0 else Color("f0dcb0")
+				_r(i, x, 0, 1, 8, c1)
+				_p(i, x, 8, c1 if x % 5 != 0 and x % 5 != 4 else Color(0, 0, 0, 0))
+				_p(i, x, 9, c1 if x % 5 == 2 else Color(0, 0, 0, 0))
+			_r(i, 0, 0, 30, 1, Color("8a2a20"))
+			return _outline(_shade(i))
+		"fountain":
+			var i := _img(52, 38)
+			_ell(i, 26, 28, 25, 9, Color("8a7a58"))
+			_ell(i, 26, 26, 25, 9, Color("d8c9a0"))
+			_ell(i, 26, 26, 21, 7, Color("2a9fd0"))
+			_ell(i, 26, 27, 17, 5, Color("58c4ec"))
+			for k in 4:
+				_p(i, 14 + k * 8, 27, Color("c8f0ff"))
+				_p(i, 18 + k * 7, 25, Color("c8f0ff"))
+			_r(i, 23, 8, 6, 17, Color("c9b88e"))
+			_r(i, 23, 8, 2, 17, Color("e6dcbc"))
+			_ell(i, 26, 8, 8, 3, Color("d8c9a0"))
+			_ell(i, 26, 8, 6, 2, Color("58c4ec"))
+			_r(i, 25, 0, 2, 7, Color("c8f0ff"))
+			_p(i, 24, 2, Color("c8f0ff"))
+			_p(i, 27, 3, Color("c8f0ff"))
+			return _outline(_shade(i))
+		"sack":
+			var i := _img(11, 12)
+			var prof := [3, 5, 5, 7, 9, 11, 11, 11, 11, 11, 10, 8]
+			for y in prof.size():
+				var w: int = prof[y]
+				_r(i, 5 - w / 2, y, w, 1, Color("c9b27a"))
+			_r(i, 3, 2, 5, 1, Color("8a6a3a"))
+			_r(i, 5, 7, 1, 4, Color("a8905a"))
+			_p(i, 2, 6, Color("e8d6a0"))
+			return _outline(_shade(i))
+		"plant":
+			var i := _img(14, 18)
+			_ell(i, 4, 6, 3, 5, Color("3f8a45"))
+			_ell(i, 10, 5, 3, 5, Color("3f8a45"))
+			_ell(i, 7, 4, 3, 4, Color("57a85a"))
+			_ell(i, 7, 7, 5, 3, Color("2f6e38"))
+			_r(i, 2, 11, 10, 2, Color("c0703f"))
+			_r(i, 3, 13, 8, 5, Color("b0562f"))
+			_r(i, 3, 14, 8, 1, Color("f2c230"))
+			_r(i, 3, 11, 8, 1, Color("3a2616"))
+			return _outline(_shade(i))
+		"table":
+			var i := _img(26, 18)
+			_r(i, 3, 10, 2, 8, Color("5a3a1c"))
+			_r(i, 21, 10, 2, 8, Color("5a3a1c"))
+			_r(i, 12, 12, 2, 6, Color("4a2e17"))
+			_ell(i, 13, 8, 12, 5, Color("6e4521"))
+			_ell(i, 13, 7, 12, 5, Color("a8723a"))
+			_ell(i, 13, 7, 9, 3, Color("b8843f"))
+			_ell(i, 9, 5, 2, 2, Color("e8e0d0"))
+			_p(i, 12, 5, Color("e8e0d0"))
+			_p(i, 7, 4, Color("e8e0d0"))
+			_r(i, 15, 5, 2, 2, Color("2a6fb0"))
+			_r(i, 18, 6, 2, 2, Color("2a6fb0"))
+			return _outline(_shade(i))
+		"cushion":
+			var i := _img(16, 8)
+			_ell(i, 8, 4, 7, 3, Color("b8392b"))
+			_ell(i, 8, 3, 6, 2, Color("d9564a"))
+			_p(i, 5, 4, Color("f2c230"))
+			_p(i, 8, 3, Color("f2c230"))
+			_p(i, 11, 4, Color("f2c230"))
+			_p(i, 0, 6, Color("f2c230"))
+			_p(i, 15, 6, Color("f2c230"))
+			return _outline(_shade(i))
+		"chest":
+			var i := _img(18, 14)
+			_r(i, 0, 5, 18, 9, Color("7a4f26"))
+			_r(i, 0, 1, 18, 5, Color("9a6a36"))
+			_ell(i, 9, 2, 9, 2, Color("b88444"))
+			_r(i, 3, 1, 2, 13, Color("e0b040"))
+			_r(i, 13, 1, 2, 13, Color("e0b040"))
+			_r(i, 8, 5, 2, 4, Color("f2c230"))
+			_r(i, 0, 12, 18, 2, Color("5a3a1c"))
+			return _outline(_shade(i))
+		"shield":
+			var i := _img(9, 9)
+			_ell(i, 4, 4, 4, 4, Color("c9a23a"))
+			_ell(i, 4, 4, 3, 3, Color("b8392b"))
+			_ell(i, 4, 4, 1, 1, Color("f2c230"))
+			return _outline(i)
+		"torch":
+			var i := _img(5, 12)
+			_r(i, 2, 5, 1, 7, Color("5a3a1c"))
+			_r(i, 0, 4, 5, 2, Color("8a8a96"))
+			_r(i, 0, 3, 1, 2, Color("8a8a96"))
+			_r(i, 4, 3, 1, 2, Color("8a8a96"))
+			return _outline(_shade(i))
+		"flame":
+			var i := _img(5, 7)
+			var o := 1 if frame % 2 == 0 else 0
+			_ell(i, 2, 4, 2, 2, Color("e0561a"))
+			_r(i, 2, 1 + o, 1, 3, Color("e0561a"))
+			_ell(i, 2, 4, 1, 2, Color("ffb030"))
+			_p(i, 2, 5, Color("fff0a0"))
+			return i
+		"coin":
+			var i := _img(6, 6)
+			_ell(i, 3, 3, 2, 2, Color("f2c230"))
+			_r(i, 2, 0, 2, 6, Color("f2c230"))
+			_r(i, 0, 2, 6, 2, Color("f2c230"))
+			_p(i, 2, 2, Color("fff0a0"))
+			_p(i, 3, 3, Color("c08a10"))
+			return _outline(_shade(i))
+		"heart", "heart0":
+			var c := Color("e04545") if name == "heart" else Color("3a1a22")
+			var rows := [".rr.rr.", "rwrrrrr", "rrrrrrr", ".rrrrr.", "..rrr..", "...r..."]
+			var pal := {"r": c, "w": Color("ff9a9a") if name == "heart" else Color("5a2a34")}
+			return _outline(_from_rows(rows, pal))
+		"bullet_r", "bullet_c":
+			var i := _img(5, 5)
+			var c1 := Color("e8412a") if name == "bullet_r" else Color("f0e6c8")
+			var c2 := Color("ffb08a") if name == "bullet_r" else Color("ffffff")
+			_ell(i, 2, 2, 2, 2, c1)
+			_p(i, 1, 1, c2)
+			return _outline(_shade(i))
+		"dagger":
+			var i := _img(12, 3)
+			_r(i, 0, 1, 3, 1, Color("6b3f22"))
+			_r(i, 3, 0, 1, 3, Color("f2c230"))
+			_r(i, 4, 1, 8, 1, Color("f2f6fa"))
+			_r(i, 4, 0, 6, 1, Color("aab4c0"))
+			_r(i, 4, 2, 6, 1, Color("aab4c0"))
+			return i
+		"sword":
+			var i := _img(22, 5)
+			_r(i, 0, 2, 4, 1, Color("6b3f22"))
+			_r(i, 4, 0, 1, 5, Color("f2c230"))
+			_r(i, 5, 2, 14, 1, Color("f2f6fa"))
+			_r(i, 5, 1, 12, 1, Color("aab4c0"))
+			_r(i, 5, 3, 10, 1, Color("8a98ab"))
+			_r(i, 19, 1, 2, 1, Color("f2f6fa"))
+			_p(i, 21, 1, Color("aab4c0"))
+			return i
+		"spear":
+			var i := _img(32, 3)
+			_r(i, 0, 1, 25, 1, Color("6b4a2b"))
+			_r(i, 25, 0, 4, 3, Color("dfe6ea"))
+			_r(i, 29, 1, 3, 1, Color("dfe6ea"))
+			return i
+		"bow":
+			var i := _img(7, 18)
+			for y in 18:
+				var d := absf(float(y) - 8.5) / 8.5
+				_p(i, 5 - int((1.0 - d * d) * 4.0), y, Color("8a5a2e"))
+			_r(i, 5, 1, 1, 16, Color(1, 1, 1, 0.55))
+			return i
+		"mace":
+			var i := _img(18, 7)
+			_r(i, 0, 3, 12, 1, Color("4a3020"))
+			_ell(i, 14, 3, 3, 3, Color("f2c230"))
+			_p(i, 13, 2, Color("fff0a0"))
+			_p(i, 14, 0, Color("c08a10"))
+			_p(i, 14, 6, Color("c08a10"))
+			_p(i, 17, 3, Color("c08a10"))
+			return i
+	return _img(1, 1)
+
+
+static func img(name: String, frame: int = 0) -> Image:
+	var key := "%s#%d" % [name, frame]
+	if not _imgs.has(key):
+		_imgs[key] = _make(name, frame)
+	return _imgs[key]
+
+
+static func tex(name: String, frame: int = 0) -> ImageTexture:
+	var key := "%s#%d" % [name, frame]
+	if not _texs.has(key):
+		_texs[key] = ImageTexture.create_from_image(img(name, frame))
+	return _texs[key]
+
+
+# ---------- рисование спрайтов на экране ----------
+
+static func spr(c: CanvasItem, name: String, pos: Vector2, s: int = 3, frame: int = 0, flip: bool = false, mod: Color = Color.WHITE) -> void:
+	# pos: низ по центру спрайта (ноги)
+	var t := tex(name, frame)
+	var sz := Vector2(t.get_width(), t.get_height()) * float(s)
+	var x := floorf((pos.x - sz.x / 2.0) / s) * s
+	var y := floorf((pos.y - sz.y) / s) * s
+	if flip:
+		c.draw_texture_rect(t, Rect2(x + sz.x, y, -sz.x, sz.y), false, mod)
+	else:
+		c.draw_texture_rect(t, Rect2(x, y, sz.x, sz.y), false, mod)
+
+
+static func spr_center(c: CanvasItem, name: String, pos: Vector2, s: int = 3, frame: int = 0) -> void:
+	var t := tex(name, frame)
+	var sz := Vector2(t.get_width(), t.get_height()) * float(s)
+	c.draw_texture_rect(t, Rect2(floorf((pos.x - sz.x / 2.0) / s) * s, floorf((pos.y - sz.y / 2.0) / s) * s, sz.x, sz.y), false)
+
+
+static func weapon(c: CanvasItem, name: String, pos: Vector2, ang: float, s: int = 3) -> void:
+	var t := tex(name, 0)
+	c.draw_set_transform(pos, ang, Vector2(s, s))
+	c.draw_texture(t, Vector2(0, -t.get_height() / 2.0))
+	c.draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+
+
+static func shadow(c: CanvasItem, pos: Vector2, rx: float, a: float = 0.4) -> void:
+	# мягкая тень из трёх слоёв
+	c.draw_set_transform(pos, 0.0, Vector2(1.0, 0.4))
+	var k := a / 0.4
+	c.draw_circle(Vector2.ZERO, rx * 1.25, Color(0.02, 0.01, 0.06, 0.12 * k))
+	c.draw_circle(Vector2.ZERO, rx * 0.95, Color(0.02, 0.01, 0.06, 0.16 * k))
+	c.draw_circle(Vector2.ZERO, rx * 0.65, Color(0.02, 0.01, 0.06, 0.22 * k))
+	c.draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+
+
+# Длинная тень от высоких предметов: свет идёт от факелов на северной стене, тень падает на юг.
+static func cast_shadow(c: CanvasItem, pos: Vector2, w: float, length: float, a: float = 0.42) -> void:
+	var dark := Color(0.02, 0.01, 0.06, a)
+	var clear := Color(0.02, 0.01, 0.06, 0.0)
+	c.draw_polygon(PackedVector2Array([pos + Vector2(-w * 0.5, -2), pos + Vector2(w * 0.5, -2), pos + Vector2(w * 0.5 + length * 0.18, length), pos + Vector2(-w * 0.5 + length * 0.18, length)]), PackedColorArray([dark, dark, clear, clear]))
+
+
+static func vignette(c: CanvasItem, rect: Rect2, strength: float = 0.55) -> void:
+	var d := 150.0
+	var dark := Color(0.02, 0.01, 0.05, strength)
+	var clear := Color(0.02, 0.01, 0.05, 0.0)
+	var x0 := rect.position.x
+	var y0 := rect.position.y
+	var x1 := rect.end.x
+	var y1 := rect.end.y
+	c.draw_polygon(PackedVector2Array([Vector2(x0, y0), Vector2(x1, y0), Vector2(x1, y0 + d), Vector2(x0, y0 + d)]), PackedColorArray([dark, dark, clear, clear]))
+	c.draw_polygon(PackedVector2Array([Vector2(x0, y1 - d), Vector2(x1, y1 - d), Vector2(x1, y1), Vector2(x0, y1)]), PackedColorArray([clear, clear, dark, dark]))
+	c.draw_polygon(PackedVector2Array([Vector2(x0, y0), Vector2(x0 + d, y0), Vector2(x0 + d, y1), Vector2(x0, y1)]), PackedColorArray([dark, clear, clear, dark]))
+	c.draw_polygon(PackedVector2Array([Vector2(x1 - d, y0), Vector2(x1, y0), Vector2(x1, y1), Vector2(x1 - d, y1)]), PackedColorArray([clear, dark, dark, clear]))
+
+
+# ---------- комната: пол, стены, ковёр, факелы ----------
+
+static func _floor(im: Image, p: Dictionary, r: Rect2i, seed: int) -> void:
+	for y in r.size.y:
+		for x in r.size.x:
+			var ix := x / TILE
+			var iy := y / TILE
+			var lx := x % TILE
+			var ly := y % TILE
+			var base: Color = p["floor1"] if (ix + iy) % 2 == 0 else p["floor2"]
+			if _h(ix, iy, seed + 5) > 0.82:
+				base = base.darkened(0.07)
+			var n := _h(x, y, seed)
+			if n < 0.09:
+				base = base.darkened(0.14)
+			elif n > 0.95:
+				base = base.lightened(0.1)
+			if lx == TILE - 1 or ly == TILE - 1:
+				base = p["grout"]
+			elif lx == 0 or ly == 0:
+				base = base.lerp(p["hi"], 0.55)
+			im.set_pixel(r.position.x + x, r.position.y + y, base)
+	# трещины
+	for k in maxi(2, r.size.x * r.size.y / 4000):
+		var cx := int(_h(k, 1, seed + 9) * r.size.x)
+		var cy := int(_h(k, 2, seed + 9) * r.size.y)
+		var dir := Vector2i(1, 0) if _h(k, 3, seed) > 0.5 else Vector2i(0, 1)
+		for st in 14:
+			var gx := r.position.x + cx
+			var gy := r.position.y + cy
+			if gx > 0 and gy > 0 and gx < im.get_width() and gy < im.get_height():
+				im.set_pixel(gx, gy, Color(p["grout"]).darkened(0.2))
+			cx += dir.x + (1 if _h(st, k, seed + 4) > 0.7 else 0) * dir.y
+			cy += dir.y + (1 if _h(st, k, seed + 6) > 0.7 else 0) * dir.x
+			if cx < 0 or cy < 0 or cx >= r.size.x or cy >= r.size.y:
+				break
+
+
+static func _carpet(im: Image, p: Dictionary, r: Rect2i, seed: int) -> void:
+	for y in r.size.y:
+		for x in r.size.x:
+			var col: Color = p["carpet"]
+			var edge := mini(mini(x, r.size.x - 1 - x), mini(y, r.size.y - 1 - y))
+			if edge == 0:
+				col = Color(p["gold"]).darkened(0.25)
+			elif edge <= 2:
+				col = p["carpet2"]
+			elif edge == 3:
+				col = p["gold"]
+			elif edge == 4:
+				col = Color(p["carpet"]).darkened(0.25)
+			else:
+				if posmod(x + y, 8) == 0 or posmod(x - y, 8) == 0:
+					col = p["carpet2"]
+				if posmod(x, 8) == 4 and posmod(y, 8) == 4:
+					col = p["gold"]
+			if _h(x, y, seed + 2) < 0.07:
+				col = col.darkened(0.15)
+			im.set_pixel(r.position.x + x, r.position.y + y, col)
+
+
+static func _medallion(im: Image, p: Dictionary, cx: int, cy: int, rad: int) -> void:
+	for dy in range(-rad, rad + 1):
+		for dx in range(-rad, rad + 1):
+			var d := sqrt(float(dx * dx + dy * dy))
+			var ang := atan2(float(dy), float(dx))
+			var sr := float(rad) * (0.55 + 0.45 * absf(cos(4.0 * ang)))
+			if d <= sr:
+				var col: Color = p["carpet2"]
+				if d > sr - 1.6:
+					col = p["gold"]
+				elif d < float(rad) * 0.2:
+					col = p["gold"]
+				elif d < float(rad) * 0.38:
+					col = Color(p["carpet"]).darkened(0.2)
+				elif d < float(rad) * 0.55:
+					col = Color(p["band2"]) if p["band2"] is Color else col
+				_p(im, cx + dx, cy + dy, col)
+			elif absf(d - float(rad) * 0.98) < 0.8:
+				_p(im, cx + dx, cy + dy, Color(p["gold"]).darkened(0.3))
+
+
+static func _wall_face(im: Image, p: Dictionary, x0: int, y0: int, w: int, seed: int, torch_xs: Array) -> void:
+	for x in w:
+		for ly in 32:
+			var gx := x0 + x
+			var col: Color
+			if ly == 0:
+				col = Color(p["cornice"]).lightened(0.25)
+			elif ly <= 3:
+				col = Color(p["cornice"]).darkened(0.08 * float(ly - 1))
+			elif ly == 4:
+				col = p["trim"]
+			elif ly <= 10:
+				var chk := ((gx / 6) + ((ly - 5) / 3)) % 2
+				col = p["band1"] if chk == 0 else p["band2"]
+				if ly == 5 or ly == 10:
+					col = col.darkened(0.28)
+			elif ly == 11:
+				col = Color(p["trim"]).darkened(0.3)
+			elif ly <= 29:
+				var course := (ly - 12) / 6
+				var yy := (ly - 12) % 6
+				var off := (course % 2) * 8
+				var bx := (gx + off) % 16
+				var bi := (gx + off) / 16
+				col = p["wall1"] if _h(bi, course, seed + x0) > 0.5 else p["wall2"]
+				if yy == 0:
+					col = col.lightened(0.1)
+				if yy == 5 or bx == 0:
+					col = p["mortar"]
+				elif _h(gx, ly, seed) < 0.08:
+					col = col.darkened(0.1)
+			elif ly == 30:
+				col = p["mortar"]
+			else:
+				col = Color(p["wall2"]).darkened(0.45)
+			im.set_pixel(gx, y0 + ly, col)
+	if p["niche"]:
+		var cx := x0 + 24
+		while cx < x0 + w - 12:
+			var is_torch := false
+			for tx in torch_xs:
+				if absi(tx - cx) < 8:
+					is_torch = true
+			if not is_torch:
+				for dx in range(-7, 8):
+					var top := 14 + int(pow(absf(float(dx)) / 7.0, 1.6) * 6.0)
+					for ly in range(top, 30):
+						var gx := cx + dx
+						var col: Color = Color(p["wall2"]).darkened(0.62 - 0.012 * float(ly - 14))
+						if absi(dx) == 7 or ly == top:
+							col = Color(p["trim"]).darkened(0.25)
+						elif ly == top + 1 or absi(dx) == 6:
+							col = Color(p["wall2"]).darkened(0.75)
+						im.set_pixel(gx, y0 + ly, col)
+			cx += 48
+
+
+static func _side_wall(im: Image, p: Dictionary, x0: int, y0: int, h: int, left: bool, seed: int) -> void:
+	for x in TILE:
+		for y in h:
+			var col: Color = Color(p["wall2"]).darkened(0.35)
+			if (y + 4) % 8 == 0:
+				col = Color(p["mortar"]).darkened(0.2)
+			elif _h(x, y, seed + 11) < 0.1:
+				col = col.darkened(0.12)
+			var inner := x == (TILE - 1 if left else 0)
+			if inner:
+				col = Color(p["cornice"]).darkened(0.1)
+			elif x == (TILE - 2 if left else 1):
+				col = Color(p["wall1"]).darkened(0.2)
+			im.set_pixel(x0 + x, y0 + y, col)
+
+
+static func _bottom_wall(im: Image, p: Dictionary, x0: int, y0: int, w: int, seed: int) -> void:
+	for x in w:
+		for y in TILE:
+			var col: Color = Color(p["wall1"]).lightened(0.12)
+			if y == 0:
+				col = Color(p["cornice"]).lightened(0.3)
+			elif y == 1:
+				col = p["cornice"]
+			elif (x + (8 if (y / 8) % 2 == 1 else 0)) % 16 == 0 or y == 8 or y == 15:
+				col = p["mortar"]
+			elif _h(x, y, seed + 21) < 0.09:
+				col = col.darkened(0.1)
+			im.set_pixel(x0 + x, y0 + y, col)
+
+
+static func _darken(im: Image, x0: int, y0: int, w: int, h: int, amount: Callable) -> void:
+	for y in h:
+		for x in w:
+			var gx := x0 + x
+			var gy := y0 + y
+			if gx < 0 or gy < 0 or gx >= im.get_width() or gy >= im.get_height():
+				continue
+			var a: float = amount.call(x, y)
+			if a > 0.0:
+				im.set_pixel(gx, gy, im.get_pixel(gx, gy).lerp(Color(0.02, 0.01, 0.05), a))
+
+
+static func _glow(im: Image, p: Dictionary, cx: int, cy: int, rad: int, k: float) -> void:
+	var gc: Color = p["glow"]
+	for y in range(cy - rad, cy + rad + 1):
+		for x in range(cx - rad, cx + rad + 1):
+			if x < 0 or y < 0 or x >= im.get_width() or y >= im.get_height():
+				continue
+			var d := sqrt(float((x - cx) * (x - cx) + (y - cy) * (y - cy) * 2))
+			if d < rad:
+				var t := 1.0 - d / float(rad)
+				im.set_pixel(x, y, im.get_pixel(x, y).lerp(gc, t * t * k))
+
+
+static func _blob(im: Image, cx: int, cy: int, rx: int, ry: int, col: Color, alpha: float, seed: int) -> void:
+	for y in range(cy - ry, cy + ry + 1):
+		for x in range(cx - rx, cx + rx + 1):
+			if x < 0 or y < 0 or x >= im.get_width() or y >= im.get_height():
+				continue
+			var dx := float(x - cx) / float(rx)
+			var dy := float(y - cy) / float(ry)
+			var d := dx * dx + dy * dy
+			if d <= 1.0 and _h(x, y, seed) > 0.25 * d:
+				im.set_pixel(x, y, im.get_pixel(x, y).lerp(col, alpha))
+
+
+static func _floor_decor(im: Image, p: Dictionary, fr: Rect2i, cr: Rect2i, seed: int) -> void:
+	var nx := fr.size.x / TILE
+	var ny := fr.size.y / TILE
+	var area := fr.size.x * fr.size.y
+	# звёздные вставки в плитку
+	for ix in nx:
+		for iy in ny:
+			var cx := fr.position.x + ix * TILE + 8
+			var cy := fr.position.y + iy * TILE + 8
+			if _h(ix, iy, seed + 31) > 0.9 and not cr.grow(10).has_point(Vector2i(cx, cy)):
+				for dy in range(-4, 5):
+					for dx in range(-4, 5):
+						var m := absi(dx) + absi(dy)
+						if m <= 4:
+							_p(im, cx + dx, cy + dy, p["band1"] if m >= 3 else (p["band2"] if m >= 1 else p["gold"]))
+						elif (absi(dx) <= 0 or absi(dy) <= 0) and m <= 6:
+							_p(im, cx + dx, cy + dy, p["band2"])
+	# пятна, лужи, мусор
+	for k in area / 7000 + 2:
+		var bx := fr.position.x + 10 + int(_h(k, 1, seed + 40) * (fr.size.x - 20))
+		var by := fr.position.y + 8 + int(_h(k, 2, seed + 40) * (fr.size.y - 16))
+		if not cr.has_point(Vector2i(bx, by)):
+			_blob(im, bx, by, 6 + int(_h(k, 3, seed) * 8), 3 + int(_h(k, 4, seed) * 4), Color(0.03, 0.02, 0.05), 0.28, seed + k)
+	for k in area / 20000 + 1:
+		var bx := fr.position.x + 20 + int(_h(k, 5, seed + 41) * (fr.size.x - 40))
+		var by := fr.position.y + 12 + int(_h(k, 6, seed + 41) * (fr.size.y - 24))
+		if not cr.grow(4).has_point(Vector2i(bx, by)):
+			_blob(im, bx, by, 9, 4, Color("3a5a8a"), 0.5, seed + 60 + k)
+			_blob(im, bx - 1, by - 1, 5, 2, Color("8ab4e0"), 0.35, seed + 70 + k)
+			_p(im, bx - 3, by - 1, Color("d0e8ff"))
+			_p(im, bx - 2, by - 1, Color("d0e8ff"))
+	for k in area / 1100:
+		var rx := fr.position.x + 2 + int(_h(k, 7, seed + 42) * (fr.size.x - 4))
+		var ry := fr.position.y + 2 + int(_h(k, 8, seed + 42) * (fr.size.y - 4))
+		if cr.has_point(Vector2i(rx, ry)):
+			continue
+		var base: Color = p["floor1"]
+		_p(im, rx, ry + 1, Color(0.03, 0.02, 0.05))
+		_p(im, rx + 1, ry + 1, Color(0.03, 0.02, 0.05))
+		_p(im, rx, ry, base.lightened(0.22))
+		_p(im, rx + 1, ry, base.lightened(0.1))
+		if _h(k, 9, seed) > 0.6:
+			_p(im, rx + 2, ry + 1, base.darkened(0.2))
+	# бахрома ковра и потёртости
+	for y in range(cr.position.y + 2, cr.end.y - 2, 2):
+		_p(im, cr.position.x - 1, y, p["gold"])
+		_p(im, cr.position.x - 2, y, Color(p["carpet2"]).darkened(0.1))
+		_p(im, cr.end.x, y, p["gold"])
+		_p(im, cr.end.x + 1, y, Color(p["carpet2"]).darkened(0.1))
+	for k in cr.size.x * cr.size.y / 500:
+		var wx := cr.position.x + 6 + int(_h(k, 11, seed + 50) * (cr.size.x - 12))
+		var wy := cr.position.y + 6 + int(_h(k, 12, seed + 50) * (cr.size.y - 12))
+		im.set_pixel(wx, wy, im.get_pixel(wx, wy).darkened(0.18))
+		if wx + 1 < im.get_width():
+			im.set_pixel(wx + 1, wy, im.get_pixel(wx + 1, wy).darkened(0.1))
+
+
+static func _banner(im: Image, p: Dictionary, cx: int, top: int) -> void:
+	for x in range(cx - 7, cx + 8):
+		_p(im, x, top, Color(p["gold"]).darkened(0.15))
+		_p(im, x, top + 1, p["gold"])
+	_p(im, cx - 8, top, p["gold"])
+	_p(im, cx + 8, top, p["gold"])
+	for y in range(top + 2, top + 26):
+		var notch := 0
+		if y > top + 20:
+			notch = y - (top + 20)
+		for x in range(cx - 5, cx + 6):
+			if absi(x - cx) < notch and y > top + 20:
+				continue
+			var edge := absi(x - cx) == 5 or y == top + 2 or y == top + 25 - notch
+			var col: Color = p["trim"] if edge else Color(p["band1"]).darkened(0.12)
+			if x == cx + 4 and not edge:
+				col = col.darkened(0.25)
+			_p(im, x, y, col)
+	for dy in range(-3, 4):
+		for dx in range(-3, 4):
+			var m := absi(dx) + absi(dy)
+			if m <= 3:
+				_p(im, cx + dx, top + 11 + dy, p["band2"] if m >= 1 else p["gold"])
+
+
+static func _wall_decor(im: Image, p: Dictionary, w: int, seed: int, big: bool, banner_xs: Array) -> void:
+	for bx in banner_xs:
+		_banner(im, p, bx, 4)
+	# трещины и потёки
+	for k in (7 if big else 2):
+		var x := 20 + int(_h(k, 1, seed + 80) * (w - 40))
+		var y := 13 + int(_h(k, 2, seed + 80) * 5)
+		for st in 11:
+			if x > 0 and x < w - 1 and y < 30:
+				im.set_pixel(x, y, Color(p["mortar"]).darkened(0.45))
+			y += 1
+			x += int(_h(st, k, seed + 81) * 3.0) - 1
+	for k in (9 if big else 3):
+		var x := 12 + int(_h(k, 3, seed + 82) * (w - 24))
+		var len := 8 + int(_h(k, 4, seed + 82) * 14)
+		for y in range(12, 12 + len):
+			if x > 0 and x < w - 1 and y < 30:
+				im.set_pixel(x, y, im.get_pixel(x, y).lerp(Color(0.03, 0.02, 0.05), 0.28 * (1.0 - float(y - 12) / float(len))))
+	if p.get("vines", false):
+		for k in (14 if big else 5):
+			var x := 10 + int(_h(k, 5, seed + 83) * (w - 20))
+			var len := 6 + int(_h(k, 6, seed + 83) * 16)
+			for y in range(4, 4 + len):
+				if x < w and y < 30:
+					im.set_pixel(x, y, Color("2f6e38"))
+					if y % 3 == 0:
+						_p(im, x + 1, y, Color("57a85a"))
+						_p(im, x - 1, y + 1, Color("3f8a45"))
+
+
+# tw, th: размер пола в плитках. Размер картинки: (tw+2)*16 на (th+3)*16.
+# Пол начинается в точке (16, 32). Позиции факелов остаются в last_torches (пиксели картинки).
+# glow_k: сила запечённого света факелов (в игре основной свет даёт шейдер, там ставим меньше).
+static func bake_room(key: String, tw: int, th: int, seed: int = 1, glow_k: float = 0.34) -> Image:
+	var p: Dictionary = PAL[key]
+	var w := (tw + 2) * TILE
+	var h := (th + 3) * TILE
+	var big := tw >= 10
+	var im := Image.create(w, h, false, Image.FORMAT_RGBA8)
+	im.fill(p["void"])
+	var floor_r := Rect2i(TILE, 2 * TILE, tw * TILE, th * TILE)
+	_floor(im, p, floor_r, seed)
+	var mx := 1 if tw < 10 else 3
+	var carpet_r := Rect2i(TILE + mx * TILE, 2 * TILE + TILE, (tw - 2 * mx) * TILE, (th - 2) * TILE)
+	_carpet(im, p, carpet_r, seed)
+	var mrad := mini(carpet_r.size.y / 2 - 6, 38)
+	if mrad >= 10:
+		_medallion(im, p, carpet_r.position.x + carpet_r.size.x / 2, carpet_r.position.y + carpet_r.size.y / 2, mrad)
+	_floor_decor(im, p, floor_r, carpet_r, seed)
+	var torch_xs := []
+	var tx := TILE + 48
+	while tx < w - TILE - 24:
+		torch_xs.append(tx)
+		tx += 96
+	if tw < 10:
+		torch_xs = [TILE + 40, w - TILE - 40]
+	var banner_xs := []
+	if big:
+		for t in torch_xs:
+			if t + 48 < w - TILE - 20:
+				banner_xs.append(t + 48)
+	_wall_face(im, p, 0, 0, w, seed, torch_xs + banner_xs)
+	_wall_decor(im, p, w, seed, big, banner_xs)
+	_side_wall(im, p, 0, 2 * TILE, h - 2 * TILE, true, seed)
+	_side_wall(im, p, w - TILE, 2 * TILE, h - 2 * TILE, false, seed)
+	_bottom_wall(im, p, 0, 2 * TILE + th * TILE, w, seed)
+	# тени от стен на пол
+	_darken(im, TILE, 2 * TILE, tw * TILE, 12, func(x, y): return 0.62 * pow(1.0 - float(y) / 12.0, 1.4))
+	_darken(im, TILE, 2 * TILE, 9, th * TILE, func(x, y): return 0.5 * pow(1.0 - float(x) / 9.0, 1.4))
+	_darken(im, w - TILE - 9, 2 * TILE, 9, th * TILE, func(x, y): return 0.5 * pow(float(x) / 9.0, 1.4))
+	_darken(im, TILE, 2 * TILE + th * TILE - 5, tw * TILE, 5, func(x, y): return 0.3 * (float(y) / 5.0))
+	# затемнение углов
+	var corners := [Vector2i(TILE, 2 * TILE), Vector2i(w - TILE - 22, 2 * TILE), Vector2i(TILE, 2 * TILE + th * TILE - 22), Vector2i(w - TILE - 22, 2 * TILE + th * TILE - 22)]
+	for k in 4:
+		var cx: float = 0.0 if k % 2 == 0 else 22.0
+		var cy: float = 0.0 if k < 2 else 22.0
+		_darken(im, corners[k].x, corners[k].y, 22, 22, func(x, y): return 0.4 * clampf(1.0 - Vector2(float(x) - cx, float(y) - cy).length() / 22.0, 0.0, 1.0))
+	# свет факелов
+	last_torches = []
+	for t in torch_xs:
+		_glow(im, p, t, 22, 52, glow_k)
+		last_torches.append(Vector2(t, 12))
+	# кронштейны факелов
+	var tb := img("torch")
+	for t in torch_xs:
+		im.blend_rect(tb, Rect2i(0, 0, tb.get_width(), tb.get_height()), Vector2i(t - 2, 12))
+	return im
+
+
+static func texture(im: Image) -> ImageTexture:
+	return ImageTexture.create_from_image(im)
