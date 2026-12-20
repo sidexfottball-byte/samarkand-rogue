@@ -102,6 +102,7 @@ var world: Node2D
 var light_mat: ShaderMaterial
 var lights_cache: Array = []
 var cam := Vector2.ZERO
+var cam_f := Vector2.ZERO
 var shake := 0.0
 var time := 0.0
 var mode := "play"          # play, dead, win
@@ -232,7 +233,8 @@ func _new_run() -> void:
 	lamps.append(Vector4(7.0 * TS, 34.5 * TS, 200.0, 0.5))
 	if shot_tp.x >= 0.0:
 		hero.pos = shot_tp * TS
-	cam = hero.pos - Vector2(640, 360)
+	cam_f = hero.pos - Vector2(640, 360)
+	cam = cam_f.round()
 	_say("Ночь на Базаре. Достань золотой ключ из хранилища и уйди через северные ворота.", 7.0)
 	bot = {"stage": 0, "t": 0.0, "stuck": 0.0, "last": Vector2.ZERO}
 
@@ -485,8 +487,9 @@ func _update_cam(dt: float) -> void:
 	var target := hero.pos - Vector2(640, 380)
 	target.x = clampf(target.x, 0.0, Lvl.W * TS - 1280.0)
 	target.y = clampf(target.y, 0.0, Lvl.H * TS - 720.0)
-	cam = cam.lerp(target, minf(1.0, dt * 7.0))
-	world.position = (-cam).round() + (Vector2(randf() - 0.5, randf() - 0.5) * shake * 14.0).round()
+	cam_f = cam_f.lerp(target, minf(1.0, dt * 7.0))
+	cam = cam_f.round()
+	world.position = -cam + (Vector2(randf() - 0.5, randf() - 0.5) * shake * 14.0).round()
 
 
 # ---------- столкновения ----------
@@ -1923,6 +1926,8 @@ func _run_scenarios() -> void:
 		_step(0.1)
 		t5 += 0.1
 	out.append("5 sneak in dark yard time_to_chase=%.1f alert=%.2f state=%s" % [t5, s.alert, s.state])
+	out.append(_cam_test(true))
+	out.append(_cam_test(false))
 	# 6. упор в лавку: не должно быть рывков
 	enemies = []
 	_reset_actor(Vector2(30.0, 28.5), false)
@@ -1950,3 +1955,28 @@ func _run_scenarios() -> void:
 	for l in out:
 		print("SCN ", l)
 	get_tree().quit()
+
+# ровность движения героя на экране (камера + прижатие спрайта к пикселям)
+func _cam_test(even: bool) -> String:
+	enemies = []
+	_reset_actor(Vector2(26.0, 30.0), false)
+	cam_f = hero.pos - Vector2(640, 380)
+	cam = cam_f.round()
+	var prev := 0.0
+	var mx := 0.0
+	var back := 0.0
+	for i in 150:
+		var dtv := 0.0167 if even else (0.008 if i % 2 == 0 else 0.026)
+		inp["move"] = Vector2(1, 0)
+		time += dtv
+		var hx0 := hero.pos.x
+		_update_play(dtv)
+		_update_cam(dtv)
+		var sx := roundf(hero.pos.x) - cam.x
+		var blocked_now := hero.pos.x - hx0 < 215.0 * dtv * 0.95
+		if i > 40 and not blocked_now:
+			mx = maxf(mx, absf(sx - prev))
+			back = maxf(back, prev - sx)
+		prev = sx
+	inp["move"] = Vector2.ZERO
+	return "7 screen_x %s dt: max_abs_step=%.1f max_backward=%.1f" % ["even" if even else "uneven", mx, back]

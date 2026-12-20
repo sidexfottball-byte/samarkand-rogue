@@ -503,8 +503,8 @@ static func spr(c: CanvasItem, name: String, pos: Vector2, s: int = 3, frame: in
 	# pos: низ по центру спрайта (ноги)
 	var t := tex(name, frame)
 	var sz := Vector2(t.get_width(), t.get_height()) * float(s)
-	var x := floorf((pos.x - sz.x / 2.0) / s) * s
-	var y := floorf((pos.y - sz.y) / s) * s
+	var x := roundf(pos.x - sz.x / 2.0)
+	var y := roundf(pos.y - sz.y)
 	if flip:
 		c.draw_texture_rect(t, Rect2(x + sz.x, y, -sz.x, sz.y), false, mod)
 	else:
