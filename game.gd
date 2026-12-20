@@ -486,7 +486,7 @@ func _update_cam(dt: float) -> void:
 	target.x = clampf(target.x, 0.0, Lvl.W * TS - 1280.0)
 	target.y = clampf(target.y, 0.0, Lvl.H * TS - 720.0)
 	cam = cam.lerp(target, minf(1.0, dt * 7.0))
-	world.position = -cam + Vector2(randf() - 0.5, randf() - 0.5) * shake * 14.0
+	world.position = (-cam).round() + (Vector2(randf() - 0.5, randf() - 0.5) * shake * 14.0).round()
 
 
 # ---------- столкновения ----------
@@ -503,28 +503,31 @@ func _blocked(p: Vector2, r: float) -> bool:
 	return false
 
 
-func _slide(p: Vector2, d: Vector2, r: float) -> Vector2:
-	var np := p + Vector2(d.x, 0.0)
-	if _blocked(np, r):
-		np.x = p.x
-	var np2 := np + Vector2(0.0, d.y)
-	if _blocked(np2, r):
-		np2.y = np.y
+# насколько круг героя вдавлен в предметы (0 — не касается)
+func _prop_pen(p: Vector2, r: float) -> float:
+	var worst := 0.0
 	for pr in props:
 		for c in pr["cols"]:
 			var cp: Vector2 = pr["pos"] + c[0]
-			var off := np2 - cp
-			var m: float = r + c[1]
-			var l := off.length()
-			if l < m:
-				if l < 0.01:
-					off = Vector2(0, 1)
-					l = 1.0
-				np2 = cp + off / l * m
-	if _blocked(np2, r):
-		return p
-	return np2
+			var pen: float = r + float(c[1]) - p.distance_to(cp)
+			if pen > worst:
+				worst = pen
+	return worst
 
+
+# движение по осям: шаг принимается, только если не упирается в стену
+# и не вдавливается глубже в предмет (никаких выталкиваний и рывков)
+func _slide(p: Vector2, d: Vector2, r: float) -> Vector2:
+	var base_pen := _prop_pen(p, r)
+	var np := p + Vector2(d.x, 0.0)
+	var pen1 := _prop_pen(np, r)
+	if _blocked(np, r) or pen1 > base_pen + 0.001:
+		np.x = p.x
+		pen1 = base_pen
+	var np2 := np + Vector2(0.0, d.y)
+	if _blocked(np2, r) or _prop_pen(np2, r) > pen1 + 0.001:
+		np2.y = np.y
+	return np2
 
 func _los(a: Vector2, b: Vector2) -> bool:
 	if not lvl.los(a, b):
@@ -1920,6 +1923,30 @@ func _run_scenarios() -> void:
 		_step(0.1)
 		t5 += 0.1
 	out.append("5 sneak in dark yard time_to_chase=%.1f alert=%.2f state=%s" % [t5, s.alert, s.state])
+	# 6. упор в лавку: не должно быть рывков
+	enemies = []
+	_reset_actor(Vector2(30.0, 28.5), false)
+	var last := hero.pos
+	var max_jump := 0.0
+	var flips := 0
+	var prev_dx := 0.0
+	for dirv in [Vector2(0.6, -1.0), Vector2(-0.6, -1.0), Vector2(1.0, -0.2), Vector2(0.0, -1.0)]:
+		_reset_actor(Vector2(31.0, 28.6), false)
+		last = hero.pos
+		prev_dx = 0.0
+		for i in 120:
+			inp["move"] = dirv
+			time += 0.0167
+			_update_play(0.0167)
+			var step := hero.pos - last
+			max_jump = maxf(max_jump, step.length())
+			if step.x * prev_dx < -0.01:
+				flips += 1
+			if absf(step.x) > 0.01:
+				prev_dx = step.x
+			last = hero.pos
+	inp["move"] = Vector2.ZERO
+	out.append("6 stall pushing max_step=%.1f flips=%d (ok: step<=4, flips=0)" % [max_jump, flips])
 	for l in out:
 		print("SCN ", l)
 	get_tree().quit()
