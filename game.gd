@@ -841,6 +841,7 @@ func _steal_k() -> float:
 var air := preload("res://atmosphere.gd").new()
 var streets = preload("res://streets.gd").new()
 var den = preload("res://den.gd").new()
+var zindan = preload("res://zindan.gd").new()
 var tutor = preload("res://tutor.gd").new()
 var pending_ending := ""
 
@@ -3117,12 +3118,19 @@ func _hurt_hero(dmg: int, from: Vector2) -> void:
 		h.dead = true
 		h.dead_t = 0.0
 		h.hp = 0
-		mode = "dead"
-		mode_t = 0.0
-		runs += 1
-		_scribe_day()
-		_save()
-		_say("Тебя схватили. Вся несданная добыча потеряна.", 6.0)
+		_arrest("Тебя схватили. Вся несданная добыча потеряна.")
+
+
+# поймали: забег кончен, дальше зиндан
+func _arrest(msg: String) -> void:
+	hero.dead = true
+	hero.dead_t = 0.0
+	mode = "dead"
+	mode_t = 0.0
+	runs += 1
+	_scribe_day()
+	_save()
+	_say(msg, 6.0)
 
 
 # ---------- действия: кража, взлом, подбор ----------
@@ -3194,6 +3202,13 @@ func _interact_target() -> Dictionary:
 		if best["kind"] in ["loot", "furn", "animal"]:
 			return {"type": "prop", "obj": best, "label": "Своровать: " + lab}
 		return {"type": "prop", "obj": best, "label": "Взять: " + lab}
+	# прохожие: кошелёк со спины
+	for e: Enemy in enemies:
+		if e.dead or e.robbed or e.type != "citizen" or e.stun > 0.0 or e.alert > 0.5:
+			continue
+		var to := h.pos - e.pos
+		if to.length() < 70.0 and _angle_diff(e.face, to.angle()) > 1.9:
+			return {"type": "pickpocket", "obj": e, "label": "Залезть в карман"}
 	if h.pos.distance_to(lvl.gate_pos) < 110.0:
 		var dgt: Dictionary = DTEXT[DISTRICTS[district]]
 		return {"type": "gate", "obj": null, "label": dgt["gate_open"] if h.key else dgt["gate_locked"]}
@@ -3228,10 +3243,7 @@ func _interact() -> void:
 			_sfx("eat", fe.pos, -6.0)
 			_float("Пёс грызёт лепёшку", fe.pos + Vector2(-70, -60), Color("7ee0a0"))
 		"pickpocket":
-			var pe: Enemy = tg["obj"]
-			var pt: float = float({"changer": 2.0, "captain": 1.6, "zulmat": 2.4}.get(pe.boss, 0.9) ) * _steal_k()
-			h.steal = {"kind": "enemy", "obj": tg["obj"], "t": pt, "total": pt}
-			h.face = (tg["obj"].pos - h.pos).angle()
+			_start_pocket(tg["obj"])
 		"prop":
 			var p: Dictionary = tg["obj"]
 			if float(p.get("time", 0.0)) <= 0.0:
@@ -3381,40 +3393,7 @@ func _update_steal(dt: float) -> void:
 		return
 	var s: Dictionary = h.steal
 	s["t"] -= dt
-	if s["kind"] == "enemy":
-		var e: Enemy = s["obj"]
-		var to := h.pos - e.pos
-		if e.dead or e.state == "chase" or e.alert > 0.85 or to.length() > 105.0:
-			h.steal = null
-			_say("Заметил!", 1.5)
-			if not e.dead and e.state != "chase":
-				e.alert = 1.0
-				_set_chase(e)
-			if e.boss in ["changer", "zulmat"] and not e.dead:
-				_float("Нукеры, держи вора!", e.pos + Vector2(-80, -110), Color("ff6a5a"))
-				for o: Enemy in enemies:
-					if not o.dead and o != e and not _is_civ(o) and o.pos.distance_to(e.pos) < 400.0:
-						o.alert = 1.0
-						o.last_seen = h.pos
-						_set_chase(o)
-			return
-		if s["t"] <= 0.0:
-			h.steal = null
-			e.robbed = true
-			stat["pickpocket"] += 1
-			if e.boss != "":
-				_boss_robbed(e)
-				return
-			var gain := 8 + randi() % 12 + 5 * _up("fingers")
-			h.coins += gain
-			_sfx("coin", null, -8.0)
-			_float("+%d" % gain, h.pos + Vector2(0, -90), Color("f4d03f"))
-			if e.armed and randf() < 0.65:
-				e.armed = false
-				_give_weapon(e.wid, int(WEAPONS[e.wid]["max"]) * 3 / 4, "guard")
-			else:
-				_say("Кошелёк у тебя.", 1.5)
-	elif s["kind"] == "stall":
+	if s["kind"] == "stall":
 		_update_stall_theft(dt)
 	else:
 		if s["t"] <= 0.0:
@@ -3423,11 +3402,70 @@ func _update_steal(dt: float) -> void:
 			_noise(h.pos, 1.0, true)
 
 
+# кошелёк у человека: та же полоска, что у замка; промахнулся дважды — поймали
+func _start_pocket(e: Enemy) -> void:
+	var pins := 1 if _is_civ(e) else int({"changer": 3, "captain": 3, "zulmat": 4}.get(e.boss, 2))
+	var speed := 0.75 if _is_civ(e) else (1.2 if e.boss != "" else 0.95)
+	hero.pick = {"who": e, "pins": pins, "cur": 0, "pos": 0.0, "dir": 1.0, "speed": speed * _steal_k(), "w": 0.1, "zone": randf_range(0.35, 0.7), "fails": 0, "flash": 0.0}
+	hero.face = (e.pos - hero.pos).angle()
+
+
+func _pocket_caught(e: Enemy) -> void:
+	hero.pick = null
+	_say("Заметил!", 1.5)
+	if e.dead:
+		return
+	if _is_civ(e):
+		e.alert = 1.0
+		_float("Вор! Держите!", e.pos + Vector2(-60, -100), Color("ff6a5a"))
+		_alarm(hero.pos, 7.0)
+		streets.report_crime(self)
+		return
+	if e.state != "chase":
+		e.alert = 1.0
+		_set_chase(e)
+	if e.boss in ["changer", "zulmat"]:
+		_float("Нукеры, держи вора!", e.pos + Vector2(-80, -110), Color("ff6a5a"))
+		for o: Enemy in enemies:
+			if not o.dead and o != e and not _is_civ(o) and o.pos.distance_to(e.pos) < 400.0:
+				o.alert = 1.0
+				o.last_seen = hero.pos
+				_set_chase(o)
+
+
+func _pocket_done(e: Enemy) -> void:
+	hero.pick = null
+	e.robbed = true
+	stat["pickpocket"] += 1
+	if e.boss != "":
+		_boss_robbed(e)
+		return
+	var gain := (3 + randi() % 8) if _is_civ(e) else (8 + randi() % 12 + 5 * _up("fingers"))
+	hero.coins += gain
+	_sfx("coin", null, -8.0)
+	_float("+%d" % gain, hero.pos + Vector2(0, -90), Color("f4d03f"))
+	if e.armed and randf() < 0.65:
+		e.armed = false
+		_give_weapon(e.wid, int(WEAPONS[e.wid]["max"]) * 3 / 4, "guard")
+	else:
+		_say("Кошелёк у тебя.", 1.5)
+
+
 func _update_pick(dt: float) -> void:
 	var h := hero
 	if h.pick == null:
 		return
 	var pk: Dictionary = h.pick
+	if pk.has("who"):
+		var v: Enemy = pk["who"]
+		var to := h.pos - v.pos
+		if v.dead or v.state == "chase" or v.alert > 0.85 or to.length() > 120.0:
+			_pocket_caught(v)
+			return
+		# идёт — крадёмся следом, пока он спиной
+		if _angle_diff(v.face, to.angle()) > 1.9 and to.length() > 50.0:
+			h.pos = _slide(h.pos, -to.normalized() * minf(110.0 * dt, to.length() - 50.0), HERO_R)
+		h.face = (v.pos - h.pos).angle()
 	pk["pos"] += pk["dir"] * dt * pk["speed"] * 1.1
 	if pk["pos"] > 1.0:
 		pk["pos"] = 1.0
@@ -3437,15 +3475,28 @@ func _update_pick(dt: float) -> void:
 		pk["dir"] = 1.0
 	pk["flash"] = maxf(0.0, pk["flash"] - dt)
 	if inp["interact"]:
-		var width := 0.075 + 0.02 * float(_up("picks"))
+		var width: float = pk["w"] / 2.0 if pk.has("who") else 0.075 + 0.02 * float(_up("picks"))
 		if absf(pk["pos"] - pk["zone"]) < width:
 			pk["cur"] += 1
 			pk["flash"] = 0.2
 			pk["zone"] = randf_range(0.15, 0.85)
 			_sfx("click", null, -4.0)
 			if pk["cur"] >= pk["pins"]:
-				h.pick = null
-				_open_chest(pk["obj"])
+				if pk.has("who"):
+					_pocket_done(pk["who"])
+				else:
+					h.pick = null
+					_open_chest(pk["obj"])
+		elif pk.has("who"):
+			pk["fails"] += 1
+			pk["pos"] = 0.0
+			pk["dir"] = 1.0
+			var v2: Enemy = pk["who"]
+			if pk["fails"] >= 2:
+				_pocket_caught(v2)
+			else:
+				v2.alert = minf(0.8, v2.alert + 0.4)
+				_float("Эй?..", v2.pos + Vector2(-20, -100), Color("ffd28a"))
 		else:
 			pk["fails"] += 1
 			pk["pos"] = 0.0
@@ -4275,6 +4326,9 @@ func _draw_hero() -> void:
 		anim = "steal"
 		var s: Dictionary = h.steal
 		frame = clampi(int((1.0 - float(s["t"]) / float(s["total"])) * 4.0), 0, 3)
+	elif h.pick != null and h.pick.has("who"):
+		anim = "steal"
+		frame = int(h.t * 6.0) % 4
 	elif h.pick != null:
 		anim = "pick"
 		frame = int(h.t * 6.0) % 4
@@ -4569,13 +4623,14 @@ func _draw_pick() -> void:
 	world.draw_rect(Rect2(bp.x - 6, bp.y - 6, 192, 46), Color(0, 0, 0, 0.78))
 	world.draw_rect(Rect2(bp.x, bp.y + 14, 180, 14), Color("2a2438"))
 	var zone: float = pk["zone"]
-	world.draw_rect(Rect2(bp.x + 180.0 * (zone - 0.075), bp.y + 14, 180.0 * 0.15, 14), Color("49b36a"))
+	var half: float = pk["w"] / 2.0 if pk.has("who") else 0.075 + 0.02 * float(_up("picks"))
+	world.draw_rect(Rect2(bp.x + 180.0 * (zone - half), bp.y + 14, 360.0 * half, 14), Color("49b36a"))
 	var mx: float = bp.x + 180.0 * float(pk["pos"])
 	world.draw_rect(Rect2(mx - 2, bp.y + 9, 5, 24), Color("ffe08a") if pk["flash"] <= 0.0 else Color("ffffff"))
 	for i in int(pk["pins"]):
 		var col := Color("f4d03f") if i < int(pk["cur"]) else Color("5a5470")
 		world.draw_rect(Rect2(bp.x + i * 22, bp.y - 2, 16, 8), col)
-	world.draw_string(ThemeDB.fallback_font, Vector2(bp.x, bp.y + 38), "E — когда метка в зелёном", HORIZONTAL_ALIGNMENT_LEFT, -1, 14, Color(1, 1, 1, 0.8))
+	world.draw_string(ThemeDB.fallback_font, Vector2(bp.x, bp.y + 38), "E в зелёном", HORIZONTAL_ALIGNMENT_LEFT, -1, 14, Color(1, 1, 1, 0.8))
 
 
 # ---------- интерфейс ----------
@@ -4772,8 +4827,6 @@ func _event_shots() -> void:
 
 func _bake_lair() -> void:
 	den.bake()
-	# факелы для ямы зиндана
-	lair_torches = [LAIR_O + Vector2(195, 45), LAIR_O + Vector2(483, 45)]
 
 
 func _enter_lair() -> void:
@@ -4865,9 +4918,7 @@ func _lair_activate() -> void:
 func _lair_lights() -> void:
 	var arr := PackedVector4Array()
 	if jail != null:
-		for tp: Vector2 in lair_torches:
-			arr.append(Vector4(tp.x, tp.y + 12.0, 330.0, 0.9 + 0.1 * sin(time * 9.0 + tp.x)))
-		arr.append(Vector4(372.0, 430.0, 230.0, 0.5))
+		arr = zindan.lights()
 	else:
 		arr = den.lights(self, time)
 	var n := arr.size()
@@ -4898,7 +4949,7 @@ func _draw_lair() -> void:
 
 func _draw_lair_hud(c: CanvasItem) -> void:
 	if jail != null:
-		_draw_jail_panel(c)
+		zindan.hud(self, c)
 		return
 	var f := ThemeDB.fallback_font
 	if scene != null:
@@ -6585,8 +6636,7 @@ func _demo_new(kind: String) -> void:
 			hero.pos = be.pos + (Vector2(-46, -30) if kind == "changer" else Vector2(52, 4))
 			hero.face = (be.pos - hero.pos).angle()
 			demo_sneak = true
-			var tot := 2.0 if kind == "changer" else 1.6
-			hero.steal = {"kind": "enemy", "obj": be, "t": tot * 0.75, "total": tot}
+			_start_pocket(be)
 		"field":
 			# вор пригнулся в хлопке, мираб с фонарём проходит в трёх шагах и не видит
 			hero.pos = Vector2(17.0, 37.2) * TS
@@ -7312,6 +7362,7 @@ func _answer_inspect(k: int, roll: float = -1.0) -> bool:
 
 func _to_jail(days: int, msg: String) -> void:
 	jail = {"days": days, "served": 0, "dig": 0, "robbed": false}
+	zindan.enter()
 	inspect = null
 	hunger = minf(hunger, 70.0)
 	_save()
@@ -7324,15 +7375,7 @@ func _jail_bribe_cost() -> int:
 
 
 func _update_jail() -> void:
-	if _jp(KEY_W) or _jp(KEY_UP):
-		lair_sel = (lair_sel - 1 + 5) % 5
-	if _jp(KEY_S) or _jp(KEY_DOWN):
-		lair_sel = (lair_sel + 1) % 5
-	var num: int = inp["num"]
-	if num >= 1 and num <= 5:
-		lair_sel = num - 1
-	if inp["interact"]:
-		_jail_act(lair_sel)
+	zindan.update(self, get_process_delta_time())
 
 
 func _jail_act(k: int, roll: float = -1.0) -> bool:
@@ -7348,23 +7391,23 @@ func _jail_act(k: int, roll: float = -1.0) -> bool:
 				_lair_say("Уже ночь.")
 				return false
 			_advance_clock_to(NIGHT_START)
-			_lair_say("Стемнело. Надзиратель клюёт носом у двери.")
+			_lair_say("Стемнело. Надзиратель уснул.")
 			return true
 		2:
 			var cost := _jail_bribe_cost()
 			if int(stash["coins"]) + bank < cost:
-				_lair_say("Надзиратель хочет %d монет, а у тебя (под полом и в тайнике) меньше." % cost)
+				_lair_say("Мало монет.")
 				return false
 			# сначала платит друг из тайника под полом, потом из основного
 			var from_stash := mini(cost, int(stash["coins"]))
 			stash["coins"] = int(stash["coins"]) - from_stash
 			bank -= cost - from_stash
 			if roll < 0.7:
-				_jail_free("Надзиратель взял %d монет и «забыл» запереть дверь. Ты на свободе." % cost, true)
+				_jail_free("Надзиратель взял %d и открыл дверь." % cost, true)
 			else:
 				jail["days"] = int(jail["days"]) + 1
 				_save()
-				_lair_say("Надзиратель взял деньги и донёс начальству: срок на день больше.")
+				_lair_say("Взял монеты и донёс: +1 день.")
 			return roll < 0.7
 		3:
 			if not night:
@@ -7376,7 +7419,7 @@ func _jail_act(k: int, roll: float = -1.0) -> bool:
 			jail["days"] = int(jail["days"]) + 2
 			_advance_clock_to(DAY_START)
 			_save()
-			_lair_say("Надзиратель проснулся и схватил тебя за руку: срок больше на 2 дня.")
+			_lair_say("Проснулся! +2 дня.")
 			return false
 		4:
 			if not night:
@@ -7387,14 +7430,14 @@ func _jail_act(k: int, roll: float = -1.0) -> bool:
 				jail["dig"] = 0
 				jail["days"] = int(jail["days"]) + 2
 				_save()
-				_lair_say("Утром нашли подкоп и засыпали. Срок больше на 2 дня.")
+				_lair_say("Подкоп нашли: +2 дня.")
 				return false
 			jail["dig"] = int(jail["dig"]) + 1
 			if int(jail["dig"]) >= DIG_NIGHTS:
-				_jail_free("Последняя ночь с ложкой: лаз выведен к арыку. Ты сбежал!", true)
+				_jail_free("Лаз вышел к арыку. Сбежал!", true)
 				return true
 			_jail_day(false)
-			_lair_say("Ночь с ложкой: подкоп %d из %d. Днём его прикрываешь соломой." % [jail["dig"], DIG_NIGHTS])
+			_lair_say("Подкоп %d из %d." % [jail["dig"], DIG_NIGHTS])
 			return true
 	return false
 
@@ -7409,7 +7452,7 @@ func _jail_day(skip_clock: bool = true) -> void:
 	jail["days"] = int(jail["days"]) - 1
 	jail["served"] = int(jail["served"]) + 1
 	_scribe_day()
-	var msg := "День в зиндане: баланда и сырость. Из тайника растащили %d." % lost
+	var msg := "Прошёл день. Из тайника пропало %d." % lost
 	if int(jail["served"]) >= JAIL_ROB_DAY and not jail["robbed"]:
 		jail["robbed"] = true
 		_rob_lair()
@@ -7444,62 +7487,7 @@ func _jail_free(msg: String, escaped: bool) -> void:
 
 
 func _draw_jail_room(c: CanvasItem) -> void:
-	# сырая яма зиндана: глиняные стены, решётка наверху, надзиратель
-	c.draw_rect(Rect2(36, 150, 672, 432), Color("2a1e18"))
-	for y in range(160, 580, 22):
-		for x in range(40 + (y / 22 % 2) * 20, 704, 44):
-			c.draw_rect(Rect2(x, y, 40, 18), Color("3a2a20"))
-	c.draw_rect(Rect2(250, 150, 240, 60), Color("0e0a08"))
-	for k in 7:
-		c.draw_rect(Rect2(262 + k * 34, 150, 6, 60), Color("6a6a76"))
-	c.draw_rect(Rect2(36, 500, 672, 82), Color("4a3a2a"))
-	Pix.spr(c, "kurpacha", Vector2(170, 530), 3)
-	Pix.shadow(c, Vector2(372, 517), 22.0, 0.5)
-	Pix.spr(c, "rig:%s:down:idle" % _hero_style(), Vector2(372, 520), 3, int(hero.t * 2.0) % 2)
-	var night := not _clock_is_day()
-	Pix.spr(c, "rig:watch:down:%s" % ("idle"), Vector2(600, 470), 3, 0)
-	if night:
-		c.draw_string(ThemeDB.fallback_font, Vector2(622, 380), "z z", HORIZONTAL_ALIGNMENT_LEFT, -1, 22, Color(0.8, 0.9, 1.0, 0.8))
-	for k in int(jail["dig"]):
-		c.draw_circle(Vector2(110 + k * 26, 560), 9.0, Color("0e0a08"))
-
-
-func _draw_jail_panel(c: CanvasItem) -> void:
-	var f := ThemeDB.fallback_font
-	var gold := Color("f4d03f")
-	c.draw_string(f, Vector2(40, 72), "Зиндан", HORIZONTAL_ALIGNMENT_LEFT, -1, 40, Color("e07060"))
-	c.draw_string(f, Vector2(42, 108), "Осталось сидеть: %s" % _days(int(jail["days"])), HORIZONTAL_ALIGNMENT_LEFT, -1, 18, Color(1, 1, 1, 0.75))
-	_draw_sun_icon(c, Vector2(560, 60))
-	c.draw_string(f, Vector2(584, 66), "день %d, %s" % [day_n, _clock_text()], HORIZONTAL_ALIGNMENT_LEFT, -1, 18, Color(1, 1, 1, 0.75))
-	c.draw_rect(Rect2(36, 600, 672, 54), Color(0, 0, 0, 0.55))
-	c.draw_string(f, Vector2(56, 637), "В тайнике %d, под полом %d.  Сытость %d" % [bank, stash["coins"], int(hunger)], HORIZONTAL_ALIGNMENT_LEFT, -1, 22, gold)
-	if lair_msg_t > 0.0:
-		c.draw_multiline_string(f, Vector2(36, 676), lair_msg, HORIZONTAL_ALIGNMENT_LEFT, 680.0, 16, -1, Color(1, 0.95, 0.8, clampf(lair_msg_t, 0.0, 1.0)))
-	c.draw_rect(Rect2(734, 70, 524, 640), Color(0.05, 0.03, 0.06, 0.86))
-	c.draw_rect(Rect2(734, 70, 524, 640), Color("a03a2a"), false, 2.0)
-	c.draw_string(f, Vector2(754, 116), "Что делать?", HORIZONTAL_ALIGNMENT_LEFT, -1, 24, Color("e8d2a0"))
-	var night := not _clock_is_day()
-	var rows := [
-		["Отсидеть день", "Срок −1, сытость −25, из тайника тащат десятую часть"],
-		["Дождаться ночи", "Ночью надзиратель засыпает" if not night else "Уже ночь: можно действовать"],
-		["Подкупить надзирателя: %d" % _jail_bribe_cost(), "Платит друг из-под пола, потом из тайника. Может и донести"],
-		["Украсть ключ у спящего", "Только ночью. Поймают — срок +2 дня" if not night else "Ловкие пальцы помогают. Поймают — срок +2 дня"],
-		["Копать ложкой: %d из %d ночей" % [jail["dig"], DIG_NIGHTS], "Только ночью. Найдут подкоп — срок +2 дня"],
-	]
-	for i in rows.size():
-		var r := Rect2(744, 140 + i * 70, 504, 62)
-		if i == lair_sel:
-			c.draw_rect(r, Color(1, 0.85, 0.4, 0.12))
-			c.draw_rect(r, gold, false, 2.0)
-		var dim: bool = (i in [3, 4] and not night)
-		c.draw_string(f, Vector2(r.position.x + 16, r.position.y + (26 if i == lair_sel else 38)), "%d  %s" % [i + 1, rows[i][0]], HORIZONTAL_ALIGNMENT_LEFT, -1, 20, Color(1, 1, 1, 0.45 if dim else 0.95))
-		if i == lair_sel:
-			c.draw_string(f, Vector2(r.position.x + 40, r.position.y + 48), rows[i][1], HORIZONTAL_ALIGNMENT_LEFT, 450.0, 14, Color(1, 1, 1, 0.55))
-	var warn := "Просидишь %d дня и больше — логово обнесут. Спрятанное под полом уцелеет." % JAIL_ROB_DAY
-	if jail["robbed"]:
-		warn = "Логово уже обнесли. Уцелело только то, что под полом."
-	c.draw_multiline_string(f, Vector2(754, 520), warn, HORIZONTAL_ALIGNMENT_LEFT, 486.0, 15, -1, Color("ff9a7a"))
-	c.draw_string(f, Vector2(754, 690), "W/S или 1–5 выбор   E действие", HORIZONTAL_ALIGNMENT_LEFT, -1, 15, Color(1, 1, 1, 0.5))
+	zindan.draw(self, c)
 
 
 # ---------- огород и запасы ----------
@@ -8235,6 +8223,11 @@ func _bot_step() -> void:
 					inp["interact"] = true
 		1:
 			# карманная кража: подходим к первому стражнику сзади
+			if h.pick != null:
+				inp["move"] = Vector2.ZERO
+				if absf(h.pick["pos"] - h.pick["zone"]) < 0.035:
+					inp["interact"] = true
+				return
 			var e: Enemy = enemies[0]
 			if e.robbed or e.dead or bot["t"] > 70.0:
 				bot["stage"] = 2
@@ -8338,6 +8331,14 @@ func _reset_actor(pos_t: Vector2, sneak: bool = true) -> void:
 	mode = "play"
 
 
+func _crack_pocket() -> void:
+	while hero.pick != null and hero.pick.has("who"):
+		hero.pick["pos"] = hero.pick["zone"]
+		inp["interact"] = true
+		_update_pick(0.0)
+		inp["interact"] = false
+
+
 func _run_scenarios() -> void:
 	var out := []
 	# 1. карманная кража со спины
@@ -8347,7 +8348,9 @@ func _run_scenarios() -> void:
 	var tg := _interact_target()
 	out.append("1 pickpocket target=%s" % str(tg.get("type", "none")))
 	_interact()
-	_step(1.5)
+	_step(0.1)
+	_crack_pocket()
+	_step(0.3)
 	out.append("1 result coins=%d robbed=%s armed=%s weapon=%s state=%s" % [hero.coins, str(a.robbed), str(a.armed), str(hero.weapon), a.state])
 	# 2. удар в спину
 	enemies = []
@@ -9502,9 +9505,10 @@ func _run_scenarios() -> void:
 	var tg20 := _interact_target()
 	hero.coins = 0
 	_interact()
-	_step(1.0)
-	var mid20: bool = hero.steal != null and hero.coins == 0
-	_step(1.5)
+	_step(0.1)
+	var mid20: bool = hero.pick != null and hero.coins == 0
+	_crack_pocket()
+	_step(0.3)
 	var purse20: bool = tg20.get("type", "") == "pickpocket" and hero.coins == CHANGER_PURSE and ch20.robbed and ch20.state != "chase"
 	# в бою кошель рвётся: на земле меньше
 	_new_run()
@@ -9542,7 +9546,9 @@ func _run_scenarios() -> void:
 	cap20.base_face = 0.0
 	_reset_actor(cap20.pos / TS + Vector2(-1.0, 0), true)
 	_interact()
-	_step(2.2)
+	_step(0.1)
+	_crack_pocket()
+	_step(0.3)
 	var keys20: bool = hero.keyring and cap20.robbed
 	var chest20: Dictionary = {}
 	for p in props:

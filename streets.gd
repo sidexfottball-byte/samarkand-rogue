@@ -90,6 +90,10 @@ var event_time := 0.0
 var note := ""
 var note_time := 0.0
 var reported := false
+var cops: Array = []      # стража с копьями внутри дома
+var cop_t := -1.0         # через сколько секунд она войдёт; -1 — не идёт
+var lock := {}            # полоска замка на сундуке хозяина
+var grid: AStarGrid2D
 
 func data() -> Dictionary:
 	return {"rep":rep,"job":job,"delivered":delivered}
@@ -105,6 +109,9 @@ func reset_run() -> void:
 	cargo = false
 	reported = false
 	place = "street"
+	cops = []
+	cop_t = -1.0
+	lock = {}
 
 func arrive(g) -> void:
 	area = g.lvl.key
@@ -218,6 +225,9 @@ func resolve_event(g,help: bool) -> void:
 
 func roof() -> void:
 	velocity = Vector2.ZERO
+	cops = []
+	cop_t = -1.0
+	lock = {}
 	land_t = 0
 	buffered = 0
 	place = "roof"
@@ -242,9 +252,28 @@ func enter(g,window: bool) -> void:
 	notice = 0
 	progress = 0
 	motion = Vector2.ZERO
+	cops = []
+	lock = {}
+	cop_t = -1.0
+	grid = null
+	# стража идёт следом: за вором гнались, его здесь уже видели или он в розыске
+	var chased := false
+	for e in g.enemies:
+		if not e.dead and e.state == "chase" and e.pos.distance_to(g.hero.pos) < 420.0:
+			chased = true
+	if chased:
+		cop_t = 2.0
+		message("Стража видела, куда ты нырнул!")
+	elif exposed[index]:
+		cop_t = 6.0
+	elif g.heat >= 2:
+		cop_t = 12.0
 
 func leave(g) -> void:
 	place = "street"
+	cops = []
+	cop_t = -1.0
+	lock = {}
 	g.hero.pos = doors[index]
 	g.hero.kb = Vector2.ZERO
 	if g.p2 != null:
@@ -318,6 +347,10 @@ func tick_inside(g,dt: float) -> void:
 		if pos.distance_to(screen_pos)<61 and g.inp.interact and notice<0.7:
 			hidden = true
 			notice = 0
+			lock = {}
+			# спрятался на глазах у стражника — он пойдёт за ширму
+			for cop in cops:
+				cop.saw_hide = cop.sees
 			return
 		pos = walk(pos,step,ROOM_BOUNDS,blocks)
 		if x and pos.distance_to(door) < 80:
@@ -390,19 +423,20 @@ func tick_room(g,dt: float) -> void:
 			g.heat += 1
 			g.ever_chase = true
 			report_crime(g)
-			message("Тебя узнали! У выхода будут ждать стражники.")
+			if cop_t < 0.0 and cops.is_empty():
+				cop_t = 4.0
+			message("Тебя узнали! Хозяин зовёт стражу!")
 	rooms[index] = {"awake":awake,"pos":resident,"patrol":patrol}
+	if tick_cops(g,dt):
+		return
 	if hidden or g.hero.faint_t > 0:
 		progress = 0
 		return
-	if pos.distance_to(chest()) < 76 and not taken[index] and Input.is_key_pressed(KEY_E):
-		progress += dt
-		if progress >= 1.15:
-			collect(g,index)
-			awake = true
-			progress = 0
-	else:
-		progress = 0
+	if tick_lock(g,dt):
+		return
+	if pos.distance_to(chest()) < 76 and not taken[index] and g.inp.interact:
+		lock = {"cur":0,"pins":3,"pos":0.0,"dir":1.0,"zone":randf_range(0.35,0.7),"fails":0,"flash":0.0}
+		return
 	if pos.distance_to(table_pos)<85 and g.inp.interact and not searched[index]:
 		searched[index] = true
 		g.hunger = minf(100,g.hunger+18)
@@ -411,6 +445,142 @@ func tick_room(g,dt: float) -> void:
 func message(s: String) -> void:
 	note = s
 	note_time = 3.5
+
+# замок сундука в доме: та же полоска, что и на улице
+func tick_lock(g,dt: float) -> bool:
+	if lock.is_empty():
+		return false
+	if motion.length() > 0.1:
+		lock = {}
+		return false
+	lock.pos += lock.dir*dt*1.1
+	if lock.pos > 1.0 or lock.pos < 0.0:
+		lock.pos = clampf(lock.pos,0.0,1.0)
+		lock.dir = -lock.dir
+	lock.flash = maxf(0.0,lock.flash-dt)
+	progress = 0.01      # поза взлома
+	if g.inp.interact:
+		if absf(lock.pos-lock.zone) < 0.075+0.02*float(g._up("picks")):
+			lock.cur += 1
+			lock.flash = 0.2
+			lock.zone = randf_range(0.15,0.85)
+			g._sfx("click",null,-4.0)
+			if lock.cur >= lock.pins:
+				lock = {}
+				progress = 0
+				collect(g,index)
+				awake = true
+		else:
+			lock.fails += 1
+			lock.pos = 0.0
+			lock.dir = 1.0
+			g._sfx("scrape",null,-3.0)
+			awake = true
+			notice = clampf(notice+0.35,0,1)
+			message("Скрежет!")
+			if lock.fails >= 3+g._up("picks"):
+				lock = {}
+				progress = 0
+				message("Отмычка сломалась.")
+	return true
+
+# ---------- стража в доме ----------
+
+func build_grid() -> void:
+	grid = AStarGrid2D.new()
+	var cell := 20.0
+	grid.region = Rect2i(0,0,int(ceil(ROOM_BOUNDS.size.x/cell)),int(ceil(ROOM_BOUNDS.size.y/cell)))
+	grid.cell_size = Vector2(cell,cell)
+	grid.offset = ROOM_BOUNDS.position+Vector2(cell,cell)/2.0
+	grid.diagonal_mode = AStarGrid2D.DIAGONAL_MODE_ONLY_IF_NO_OBSTACLES
+	grid.update()
+	for y in grid.region.size.y:
+		for x in grid.region.size.x:
+			var p := grid.offset+Vector2(x,y)*cell
+			for block in blocks:
+				if block.grow(8).has_point(p):
+					grid.set_point_solid(Vector2i(x,y),true)
+					break
+
+func free_cell(p: Vector2) -> Vector2i:
+	var base := Vector2i(((p-ROOM_BOUNDS.position)/20.0).floor()).clamp(Vector2i.ZERO,grid.region.size-Vector2i.ONE)
+	for r in 6:
+		for dy in range(-r,r+1):
+			for dx in range(-r,r+1):
+				var c := base+Vector2i(dx,dy)
+				if grid.region.has_point(c) and not grid.is_point_solid(c):
+					return c
+	return base
+
+func sees_hero(from: Vector2) -> bool:
+	if hidden or from.distance_to(pos) > 440.0:
+		return false
+	for wall in walls:
+		if blocked_by(wall,pos,from):
+			return false
+	return true
+
+# возвращает true, если вора схватили
+func tick_cops(g,dt: float) -> bool:
+	if cop_t >= 0.0:
+		cop_t -= dt
+		if cop_t < 0.0:
+			build_grid()
+			var n := 2 if g.heat >= 3 else 1
+			for k in n:
+				cops.append({"pos":door+Vector2(k*56-28*(n-1),-12),"seen":pos,"face":Vector2.UP,"lost":0.0,"sees":false,"saw_hide":false,"moving":false,"search":k})
+			awake = true
+			g.ever_chase = true
+			g._sfx("shout",null,0.0)
+			message("Стража с копьями! В окно или за ширму!")
+	var gone: Array = []
+	for cop in cops:
+		cop.sees = sees_hero(cop.pos)
+		var goal: Vector2 = cop.seen
+		var speed := 100.0
+		if cop.sees:
+			cop.seen = pos
+			cop.lost = 0.0
+			goal = pos
+			speed = 165.0
+		elif cop.saw_hide and hidden:
+			goal = screen_pos
+			speed = 140.0
+		else:
+			cop.lost += dt
+			if cop.lost > 9.0:
+				goal = door
+			elif cop.pos.distance_to(goal) < 24.0:
+				cop.search = (int(cop.search)+1)%route.size()
+				cop.seen = route[cop.search]
+		var path := grid.get_point_path(free_cell(cop.pos),free_cell(goal),true)
+		var next: Vector2 = goal if path.size() < 3 else path[1]
+		var before: Vector2 = cop.pos
+		cop.pos = cop.pos.move_toward(next,speed*dt)
+		cop.moving = cop.pos.distance_to(before) > 0.1
+		if cop.moving:
+			cop.face = before.direction_to(cop.pos)
+		if (not hidden or cop.saw_hide) and cop.pos.distance_to(pos) < 44.0 and g.hero.faint_t <= 0.0:
+			arrest(g)
+			return true
+		if cop.lost > 9.0 and cop.pos.distance_to(door) < 30.0:
+			gone.append(cop)
+	for cop in gone:
+		cops.erase(cop)
+	if not gone.is_empty() and cops.is_empty():
+		message("Стража ушла.")
+	return false
+
+func arrest(g) -> void:
+	cops = []
+	lock = {}
+	cop_t = -1.0
+	hidden = false
+	place = "street"
+	g.hero.pos = doors[index]
+	g.cam_f = g.hero.pos-Vector2(640,380)
+	g._update_cam(1.0)
+	g._arrest("Тебя скрутили в доме и повели в зиндан.")
 
 const GOLD = Color("f5cd7f")
 const TEAL = Color("86e5d1")
@@ -525,6 +695,14 @@ func draw_inside(g,c) -> void:
 		panel(c,Rect2(door.x-54,565,108,32))
 		label(c,door+Vector2(-55,34),"X  Дверь",16,PAPER,110)
 		label(c,window_pos+Vector2(-60,-11),"Z  Окно",15,PAPER,120)
+		for cop in cops:
+			var cp: Vector2 = cop.pos
+			person(c,"guard",cp,cop.face,g.time,not cop.moving)
+			if cop.sees:
+				Pix.weapon(c,"spear",cp+Vector2(0,-30),(pos-cp).angle(),3)
+				label(c,cp+Vector2(-6,-92),"!",28,Color("ff6a5a"))
+			else:
+				Pix.weapon(c,"spear",cp+Vector2(18,-4),-PI/2.0,3)
 		if awake:
 			person(c,PEOPLE[sector+index],resident,resident_dir,g.time)
 		else:
@@ -534,8 +712,18 @@ func draw_inside(g,c) -> void:
 		c.draw_rect(Rect2(812,54,300*notice,9),Color("f67259"))
 		label(c,Vector2(812,42),"Тревога!" if exposed[index] else ("Житель на ногах" if awake else "Житель спит"),16,GOLD)
 		hint = "Shift  красться      E  у стола и сундука"
-		if progress>0:
-			c.draw_rect(Rect2(chest().x-42,chest().y-76,84*progress/1.15,7),TEAL)
+		if not cops.is_empty():
+			hint = "Стража в доме!   Z  в окно      E  за ширму"
+		if not lock.is_empty():
+			var bp := chest()+Vector2(-90,-120)
+			var half: float = 0.075+0.02*float(g._up("picks"))
+			c.draw_rect(Rect2(bp.x-6,bp.y-6,192,36),Color(0,0,0,0.78))
+			c.draw_rect(Rect2(bp.x,bp.y+10,180,14),Color("2a2438"))
+			c.draw_rect(Rect2(bp.x+180.0*(lock.zone-half),bp.y+10,360.0*half,14),Color("49b36a"))
+			c.draw_rect(Rect2(bp.x+180.0*lock.pos-2,bp.y+5,5,24),Color("ffe08a") if lock.flash<=0.0 else Color.WHITE)
+			for k in int(lock.pins):
+				c.draw_rect(Rect2(bp.x+k*22,bp.y-4,16,8),Color("f4d03f") if k<int(lock.cur) else Color("5a5470"))
+			hint = "E в зелёном"
 		heading = "Дом  /  "+heading
 	if place=="room" and hidden:
 		hint = "За ширмой тебя не видно. E   Выйти"
