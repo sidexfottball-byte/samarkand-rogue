@@ -321,10 +321,7 @@ func _hall(g, out: Array) -> void:
 		"act": func():
 			g.daytime = g._clock_is_day()
 			g._new_run(),
-		"alt": "другое место", "alt_act": func():
-			var dl: Array = g._dests()
-			g.dest = dl[(dl.find(g.dest) + 1) % dl.size()]
-			g._save()})
+		"alt": "карта", "alt_act": func(): g.pause.open_map(g)})
 	for i in g.KIT_ORDER.size():
 		var id: String = g.KIT_ORDER[i]
 		var kd: Dictionary = g.KITS[id]

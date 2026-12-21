@@ -6,7 +6,15 @@ const Pix = preload("res://pix.gd")
 const CAP := 10          # столько вещей помещается
 const COLS := 6
 
-var open := ""           # "" | "inv" | "pause"
+var open := ""           # "" | "inv" | "pause" | "map"
+# места на карте: id, название, где стоит, что нужно чтобы открылось
+const PLACES := [
+	["bazaar", "Базар", Vector2(560, 400), ""],
+	["registan", "Регистан", Vector2(760, 320), "через Базар"],
+	["mahalla", "Махалля", Vector2(330, 470), ""],
+	["shahizinda", "Шахи-Зинда", Vector2(900, 190), "узнай тайну медальона"],
+	["palace", "Дворец эмира", Vector2(640, 170), "нужны ключи от гарема"],
+]
 var sel := 0
 var _click := false
 
@@ -105,12 +113,16 @@ func update(g) -> bool:
 		else:
 			toggle("pause")
 		return open != ""
-	var tab: bool = g.mode == "play" and h.trade == null and g._jp(KEY_TAB)
+	# E и Tab уже прочитаны в _poll_input — берём оттуда
+	var tab: bool = g.inp.get("tab", false) and (g.mode != "play" or h.trade == null) and open != "map"
 	if g._jp(KEY_I) or tab:
 		toggle("inv")
 	if open == "":
 		return false
 	var mouse: Vector2 = g.get_viewport().get_mouse_position()
+	if open == "map":
+		_update_map(g, mouse, click)
+		return open != ""
 	var n: int = 2 if open == "pause" else entries(g).size()
 	var step := 1 if open == "pause" else COLS
 	if g._jp(KEY_W) or g._jp(KEY_UP):
@@ -122,7 +134,7 @@ func update(g) -> bool:
 			sel = posmod(sel - 1, n)
 		if g._jp(KEY_D) or g._jp(KEY_RIGHT):
 			sel = posmod(sel + 1, n)
-	var go: bool = g._jp(KEY_E) or g._jp(KEY_ENTER)
+	var go: bool = g.inp.get("interact", false) or g._jp(KEY_ENTER)
 	for i in n:
 		var r: Rect2 = _buttons()[i] if open == "pause" else _slot(i)
 		if r.has_point(mouse):
@@ -143,6 +155,68 @@ func update(g) -> bool:
 	return open != ""
 
 
+func open_map(g) -> void:
+	open = "map"
+	sel = 0
+	for i in PLACES.size():
+		if PLACES[i][0] == g.dest:
+			sel = i
+	# это нажатие F уже потрачено
+	_click = true
+
+
+func _update_map(g, mouse: Vector2, click: bool) -> void:
+	var go: bool = g.inp.get("interact", false) or g._jp(KEY_ENTER)
+	if g._jp(KEY_A) or g._jp(KEY_LEFT) or g._jp(KEY_W):
+		sel = posmod(sel - 1, PLACES.size())
+	if g._jp(KEY_D) or g._jp(KEY_RIGHT) or g._jp(KEY_S):
+		sel = posmod(sel + 1, PLACES.size())
+	for i in PLACES.size():
+		if mouse.distance_to(PLACES[i][2]) < 60.0:
+			sel = i
+			if click:
+				go = true
+	if go and PLACES[sel][0] in g._dests():
+		g.dest = PLACES[sel][0]
+		g._save()
+		g._sfx("click", null, -8.0)
+		open = ""
+
+
+func _draw_map(g, c) -> void:
+	var font := ThemeDB.fallback_font
+	c.draw_rect(Rect2(200, 70, 880, 560), Color("3a2c20"))
+	c.draw_rect(Rect2(212, 82, 856, 536), Color("c9a870"))
+	_center(c, "Самарканд", 122, 30, Color("4a2c14"))
+	var home := Vector2(420, 290)
+	for road in [[home, PLACES[0][2]], [home, PLACES[2][2]], [PLACES[0][2], PLACES[1][2]], [PLACES[1][2], PLACES[3][2]], [PLACES[1][2], PLACES[4][2]]]:
+		c.draw_dashed_line(road[0], road[1], Color(0.35, 0.22, 0.1, 0.7), 4.0, 10.0)
+	c.draw_rect(Rect2(home - Vector2(16, 12), Vector2(32, 24)), Color("7a4a2a"))
+	c.draw_colored_polygon(PackedVector2Array([home + Vector2(-22, -12), home + Vector2(0, -32), home + Vector2(22, -12)]), Color("9a5a34"))
+	c.draw_string(font, home + Vector2(-60, 32), "дом", HORIZONTAL_ALIGNMENT_CENTER, 120.0, 15, Color("4a2c14"))
+	var dl: Array = g._dests()
+	for i in PLACES.size():
+		var id: String = PLACES[i][0]
+		var at: Vector2 = PLACES[i][2]
+		var can: bool = id in dl
+		var by_way: bool = id == "registan"
+		var col := Color("2f8f5a") if can else (Color("b0802a") if by_way else Color("6a6058"))
+		c.draw_circle(at, 30.0, Color("4a2c14"))
+		c.draw_circle(at, 26.0, col)
+		if id == g.dest:
+			c.draw_arc(at, 37.0, 0.0, TAU, 32, Color("fff2b0"), 4.0)
+		if i == sel:
+			c.draw_arc(at, 44.0, 0.0, TAU, 32, Color("b02a1a"), 4.0)
+		if not can and not by_way:
+			# замок
+			c.draw_rect(Rect2(at - Vector2(11, 3), Vector2(22, 17)), Color("2a2420"))
+			c.draw_arc(at + Vector2(0, -3), 8.0, PI, TAU, 10, Color("2a2420"), 4.0)
+		c.draw_string(font, at + Vector2(-90, 58), PLACES[i][1], HORIZONTAL_ALIGNMENT_CENTER, 180.0, 19, Color("2a1808"))
+	var s: Array = PLACES[sel]
+	var line := "E  идти сюда" if s[0] in dl else ("туда ведёт дорога через Базар" if s[0] == "registan" else "Закрыто: " + String(s[3]))
+	_center(c, line, 590, 20, Color("4a2c14"))
+
+
 func _center(c, s: String, y: float, size: int, col: Color) -> void:
 	c.draw_string(ThemeDB.fallback_font, Vector2(0, y), s, HORIZONTAL_ALIGNMENT_CENTER, 1280.0, size, col)
 
@@ -151,6 +225,9 @@ func draw(g, c) -> void:
 	if open == "":
 		return
 	c.draw_rect(Rect2(0, 0, 1280, 720), Color(0, 0, 0, 0.6))
+	if open == "map":
+		_draw_map(g, c)
+		return
 	if open == "pause":
 		_center(c, "Пауза", 260, 36, Color("f4d03f"))
 		var names := ["Играть", "Выйти из игры"]
