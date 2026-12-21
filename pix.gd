@@ -712,6 +712,15 @@ static func _make(name: String, frame: int) -> Image:
 			_r(i, 12, 16, 2, 2, Color("e0b040"))
 			_r(i, 0, 0, 22, 1, Color("c8a070"))
 			return _outline(_shade(i))
+		"sling":
+			# праща: два ремня и кожаный кармашек с камнем
+			var i := _img(16, 6)
+			_r(i, 0, 2, 6, 1, Color("8a6a40"))
+			_r(i, 10, 2, 6, 1, Color("8a6a40"))
+			_ell(i, 8, 2, 2, 2, Color("6e4521"))
+			_p(i, 8, 2, Color("b0a898"))
+			_r(i, 0, 1, 2, 3, Color("5a3a1c"))
+			return _outline(_shade(i))
 		"letter":
 			# сложенная старая бумага с печатью
 			var i := _img(12, 9)
@@ -757,8 +766,10 @@ static func _make(name: String, frame: int) -> Image:
 			var i := _img(16, 11)
 			var fur := Color("a8622a")
 			_r(i, 3, 3, 9, 4, fur)
-			_r(i, 3, 7, 2, 4, fur)
-			_r(i, 10, 7, 2, 4, fur)
+			var st := 1 if frame % 2 == 1 else 0
+			_r(i, 3 + st, 7, 2, 4, fur)
+			_r(i, 10 - st, 7, 2, 4, fur)
+			_r(i, 0, 2 - st, 3, 1, fur)
 			_r(i, 11, 1, 4, 4, fur)
 			_p(i, 11, 0, Color("6e3a18"))
 			_p(i, 14, 0, Color("6e3a18"))
@@ -774,8 +785,9 @@ static func _make(name: String, frame: int) -> Image:
 			var i := _img(11, 9)
 			var g := Color("7d7a86")
 			_r(i, 2, 3, 6, 3, g)
-			_r(i, 2, 6, 1, 3, g)
-			_r(i, 7, 6, 1, 3, g)
+			var cs := 1 if frame % 2 == 1 else 0
+			_r(i, 2 + cs, 6, 1, 3, g)
+			_r(i, 7 - cs, 6, 1, 3, g)
 			_r(i, 7, 0, 4, 4, g)
 			_p(i, 7, 0, Color("4a4854"))
 			_p(i, 10, 0, Color("4a4854"))
@@ -797,9 +809,11 @@ static func _make(name: String, frame: int) -> Image:
 			_r(i, 18, 1, 5, 3, cm)
 			_p(i, 21, 1, K)
 			_r(i, 22, 3, 2, 1, Color("8a6a3a"))
+			var ms := 1 if frame % 2 == 1 else 0
 			for x in [5, 7, 14, 16]:
-				_r(i, x, 13, 2, 9, cm)
-				_r(i, x, 20, 2, 2, Color("8a6a3a"))
+				var xo: int = x + (ms if x in [5, 14] else -ms)
+				_r(i, xo, 13, 2, 9, cm)
+				_r(i, xo, 20, 2, 2, Color("8a6a3a"))
 			_r(i, 2, 8, 2, 1, cm)
 			_r(i, 10, 9, 3, 3, Color("6e3a18"))
 			_p(i, 11, 10, cm)

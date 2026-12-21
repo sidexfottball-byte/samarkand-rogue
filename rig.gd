@@ -161,7 +161,8 @@ const STYLES := {
 }
 
 # сколько кадров в какой анимации
-const FRAMES := {"idle": 2, "walk": 4, "run": 4, "sneak": 4, "steal": 4, "stab": 4, "pick": 4, "alert": 3, "die": 3}
+const FRAMES := {"idle": 2, "walk": 4, "run": 4, "sneak": 4, "steal": 4, "stab": 4, "pick": 4, "alert": 3, "die": 3,
+	"slash": 4, "throw": 4, "takedown": 4, "hurt": 2, "climb": 2, "dig": 4, "eat": 2, "drag": 4, "beckon": 2, "play": 2, "search": 2, "doze": 2, "crouch": 2}
 
 
 # ---------- рисование ----------
@@ -212,6 +213,38 @@ static func _item(i: Image, st: Dictionary, item: String, hx: int, hy: int, dir:
 				_p(i, hx, hy + 2, GOLD)
 				_r(i, hx, hy + 3, 1, 4, STEEL)
 				_p(i, hx, hy + 7, STEEL2)
+		"sabre":
+			# изогнутая сабля: клинок длиннее кинжала и загибается к острию
+			if dir == "right":
+				_p(i, hx + 1, hy, GOLD)
+				_r(i, hx + 2, hy, 5, 1, STEEL)
+				_r(i, hx + 7, hy - 1, 2, 1, STEEL)
+				_p(i, hx + 9, hy - 2, STEEL2)
+				_r(i, hx + 2, hy + 1, 4, 1, STEEL2)
+			else:
+				_p(i, hx, hy + 2, GOLD)
+				_r(i, hx, hy + 3, 1, 5, STEEL)
+				_r(i, hx + 1, hy + 8, 1, 2, STEEL)
+				_p(i, hx + 1, hy + 10, STEEL2)
+		"sling":
+			# праща: ремень свисает, в кармашке камень
+			_r(i, hx, hy + 1, 1, 3, LEATHER)
+			_r(i, hx - 1, hy + 4, 3, 2, Color("5a3a1c"))
+			_p(i, hx, hy + 4, Color("b0a898"))
+		"stone":
+			_r(i, hx, hy, 2, 2, Color("8a8478"))
+			_p(i, hx, hy, Color("b0a898"))
+		"spoon":
+			_r(i, hx, hy + 1, 1, 4, STEEL2)
+			_r(i, hx - 1, hy + 5, 3, 2, STEEL)
+		"non":
+			_r(i, hx - 1, hy, 4, 3, Color("d89a50"))
+			_p(i, hx, hy + 1, Color("f0c888"))
+		"dutar":
+			# дутар: длинный гриф и грушевидный корпус
+			_r(i, hx, hy - 6, 1, 7, Color("6e4521"))
+			_r(i, hx - 2, hy + 1, 5, 4, Color("a8622a"))
+			_p(i, hx, hy + 2, Color("2a1a10"))
 		"purse":
 			_r(i, hx, hy + 1, 3, 3, LEATHER)
 			_p(i, hx + 1, hy + 1, GOLD)
@@ -279,6 +312,87 @@ static func _pose(anim: String, f: int) -> Dictionary:
 			pz["by"] = a["by"]
 			pz["lean"] = a["lean"]
 			pz["arm"] = a
+		"slash":
+			# сабельный взмах: замах из-за плеча, широкий удар, доводка вниз
+			var SL := [
+				{"lean": -2, "near": [-1, -3, 3], "far": [2, 4, 0], "item": "sabre"},
+				{"lean": 1, "near": [5, -1, 1], "far": [1, 5, 0], "item": "sabre"},
+				{"lean": 2, "near": [7, 4, 0], "far": [-1, 5, 0], "item": "sabre"},
+				{"lean": 1, "near": [4, 6, 0], "far": [1, 5, 0], "item": "sabre"}]
+			var sl: Dictionary = SL[f % 4]
+			pz["lean"] = sl["lean"]
+			pz["arm"] = sl
+			pz["phase"] = 1 if f >= 1 else 0
+		"throw":
+			# праща: раскрутка над головой и бросок вперёд
+			var TH := [
+				{"lean": -1, "near": [1, -4, 3], "far": [2, 5, 0], "item": "sling"},
+				{"lean": -1, "near": [-1, -5, 3], "far": [2, 5, 0], "item": "sling"},
+				{"lean": 2, "near": [6, -2, 1], "far": [-1, 5, 0], "item": ""},
+				{"lean": 1, "near": [5, 3, 0], "far": [1, 5, 0], "item": ""}]
+			var th: Dictionary = TH[f % 4]
+			pz["lean"] = th["lean"]
+			pz["arm"] = th
+		"takedown":
+			# тихое убийство: шаг за спину, ладонь закрывает рот, удар ножом снизу
+			pz["crouch"] = 1
+			var TD := [
+				{"lean": 1, "near": [5, 1, 1], "far": [5, -1, 1], "item": "dagger"},
+				{"lean": 2, "near": [7, 0, 0], "far": [6, -2, 0], "item": "dagger"},
+				{"lean": 2, "near": [6, 4, 0], "far": [6, -2, 0], "item": "dagger"},
+				{"lean": 0, "near": [3, 5, 1], "far": [2, 5, 0], "item": "dagger"}]
+			var td: Dictionary = TD[f % 4]
+			pz["lean"] = td["lean"]
+			pz["arm"] = td
+		"hurt":
+			pz["lean"] = -2 if f == 0 else -1
+			pz["by"] = 0 if f == 0 else -1
+			pz["arm"] = {"near": [-2, 2, 2], "far": [-1, 3, 2]}
+		"climb":
+			pz["by"] = -1 if f == 0 else -2
+			pz["phase"] = f % 2
+			pz["arm"] = {"near": [1, -5, 3], "far": [0, -4 + f, 3]}
+		"dig":
+			pz["crouch"] = 3
+			pz["lean"] = 2
+			var DG := [[4, 6], [5, 8], [6, 9], [4, 7]]
+			pz["arm"] = {"near": [DG[f % 4][0], DG[f % 4][1], 1], "far": [3, 7, 1], "item": "spoon"}
+		"eat":
+			pz["arm"] = {"near": [2, -1 if f == 0 else 1, 3], "far": [1, 5, 0], "item": "non"}
+			pz["hd"] = f % 2
+		"drag":
+			# тащит тело: откинулся назад, руки вперёд и вниз
+			pz["phase"] = f % 4
+			pz["stride"] = 1
+			pz["lean"] = -2
+			pz["crouch"] = 1
+			pz["arm"] = {"near": [-4, 6, 1], "far": [-4, 6, 1]}
+			if f % 2 == 1:
+				pz["by"] = -1
+		"beckon":
+			# торговец зазывает: рука вверх, машет
+			pz["arm"] = {"near": [2, -4 if f == 0 else -6, 3], "far": [1, 5, 0]}
+			pz["hd"] = f % 2
+		"play":
+			# бахши играет на дутаре
+			pz["arm"] = {"near": [3, 2 + f, 1], "far": [2, 0, 1], "item": "dutar"}
+			pz["hd"] = f % 2
+		"search":
+			# стражник ищет: ладонь козырьком, оглядывается
+			pz["arm"] = {"near": [2, -3, 3], "far": [1, 5, 0]}
+			pz["lean"] = -1 if f == 0 else 1
+		"doze":
+			# дремлет: голова на груди, плечи опущены
+			pz["crouch"] = 1
+			pz["by"] = 1
+			pz["hd"] = 1
+			pz["arm"] = {"near": [1, 6, 0], "far": [1, 6, 0]}
+		"crouch":
+			# присел и замер: ниже, чем при ходьбе крадучись
+			pz["crouch"] = 3
+			pz["lean"] = 1
+			pz["arm"] = {"near": [3, 6, 1], "far": [2, 6, 1], "item": "dagger"}
+			pz["by"] = f % 2
 		"die":
 			if f == 0:
 				pz["lean"] = -2

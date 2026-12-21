@@ -65,6 +65,7 @@ echo "$out" | grep -q "SCN 24 reach .*ok=true" || { echo "ПЛОХО: до ка�
 echo "$out" | grep -q "SCN 25 fuzz .*ok=true" || { echo "ПЛОХО: случайная игра не дошла до конца"; fail=1; }
 echo "$out" | grep -q "SCN 26 story .*ok=true" || { echo "ПЛОХО: сюжет не работает (имя, сцены, письма, выбор, Карим)"; fail=1; }
 echo "$out" | grep -q "SCN 27 difficulty .*ok=true" || { echo "ПЛОХО: сложности не работают"; fail=1; }
+echo "$out" | grep -q "SCN 28 combat .*ok=true" || { echo "ПЛОХО: бой (праща, сабля, тихие убийства, тела)"; fail=1; }
 
 [ "$fail" = 0 ] && echo "ВСЁ ОК" || echo "ЕСТЬ ОШИБКИ"
 exit $fail
