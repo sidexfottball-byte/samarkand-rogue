@@ -591,6 +591,18 @@ static func _make(name: String, frame: int) -> Image:
 			for k in 6:
 				_p(i, 10 + k * 2, 2 - (k % 2), Color("f2c230"))
 			return i
+		"kurpacha":
+			# курпача: стопка стёганых одеял на полу с подушкой
+			var i := _img(26, 10)
+			var cols := [Color("a8282a"), Color("1d5fa8"), Color("e0a820")]
+			for k in 3:
+				_r(i, 1, 2 + k * 2, 24, 3, cols[k])
+				for j in 6:
+					_p(i, 3 + j * 4, 3 + k * 2, Color(cols[k]).lightened(0.35))
+			_r(i, 1, 8, 24, 2, Color("6e2a1a"))
+			_ell(i, 5, 2, 4, 2, Color("f0dcb0"))
+			_p(i, 5, 2, Color("d8c090"))
+			return _outline(_shade(i))
 		"hbarrel":
 			# большая пустая бочка без крышки: в неё можно залезть
 			var i := _img(16, 21)

@@ -55,6 +55,16 @@ const HUNGER_DRAIN := 0.24    # в секунду: от полной до нул
 const HUNGRY := 25.0
 const LAIR_MEAL := 12         # плов с чаем в логове: сытость до полной
 
+# Живые сутки, как в Minecraft: цикл 20 минут (clock, секунды 0..CYCLE, сохраняется).
+# 0–90 рассвет, 90–690 день, 690–780 закат, 780–1200 ночь. Время идёт и в забеге, и в логове.
+# Кровать в логове проспит до утра или до вечера.
+const CYCLE := 1200.0
+const DAWN_END := 90.0
+const DAY_END := 690.0
+const DUSK_END := 780.0
+const DAY_START := 140.0      # выход «днём», если сейчас ночь: утро, 08:00
+const NIGHT_START := 803.4    # выход «ночью», если сейчас день: вечер, 21:00
+
 # Оправдания при продаже узнанной вещи: у каждого свой шанс (_excuse_chance)
 const EXCUSES := [
 	{"id": "found", "text": "«Нашёл на дороге у арыка»"},
@@ -307,7 +317,11 @@ var blade_card := ""          # панель «на клинке вязь» по
 var blade_card_t := 0.0
 var lock_msg_t := 0.0
 var bahshi: Enemy = null
-var hunger := 100.0           # сытость вора (сохраняется)      # днём у фонтана играет бахши, вокруг толпа
+var hunger := 100.0           # сытость вора (сохраняется)
+var clock := 400.0            # время суток в секундах цикла (сохраняется)
+var day_n := 1                # какой по счёту день
+var was_day := false          # днём на ярмарке: заметить, когда сядет солнце
+var sleep_t := 0.0            # затемнение, пока вор спит в логове      # днём у фонтана играет бахши, вокруг толпа
 
 
 func _ready() -> void:
@@ -388,7 +402,7 @@ func _ready() -> void:
 				_win()
 			elif parts[0] in ["trade", "steal", "caught"]:
 				_demo_fair(parts[0])
-			elif parts[0] in ["barrel", "fountain", "crowd", "sell", "blade", "scribe", "hunger", "meal"]:
+			elif parts[0] in ["barrel", "fountain", "crowd", "sell", "blade", "scribe", "hunger", "meal", "dusk", "bed"]:
 				_demo_new(parts[0])
 	if scn:
 		call_deferred("_run_scenarios")
@@ -400,7 +414,7 @@ func _prewarm() -> void:
 			for an in Rig.FRAMES.keys():
 				for f in Rig.FRAMES[an]:
 					Pix.tex("rig:%s:%s:%s" % [st, d, an], f)
-	for n in ["hbarrel", "keyscroll", "bl_pchak", "bl_sabre", "bl_star", "ic_scribe", "barrel", "crate", "sack", "plant", "urn", "stall", "pillar", "fountain", "table", "cushion", "chest", "coin", "heart", "heart0", "dagger", "spear", "bow", "mace", "sword", "kumgan", "scrolls", "candle", "suzani", "astrolabe", "lampstand", "lantern", "axe", "pchak", "shield", "armor", "plov", "samsa", "non", "melon", "grapes", "lagan", "atlas"]:
+	for n in ["kurpacha", "hbarrel", "keyscroll", "bl_pchak", "bl_sabre", "bl_star", "ic_scribe", "barrel", "crate", "sack", "plant", "urn", "stall", "pillar", "fountain", "table", "cushion", "chest", "coin", "heart", "heart0", "dagger", "spear", "bow", "mace", "sword", "kumgan", "scrolls", "candle", "suzani", "astrolabe", "lampstand", "lantern", "axe", "pchak", "shield", "armor", "plov", "samsa", "non", "melon", "grapes", "lagan", "atlas"]:
 		Pix.tex(n)
 	Pix.tex("astrolabe", 1)
 	Pix.tex("lantern", 1)
@@ -415,6 +429,8 @@ func _load_save() -> void:
 			runs = int(d.get("runs", 0))
 			daytime = bool(d.get("day", false))
 			hunger = clampf(float(d.get("hunger", 100.0)), 0.0, 100.0)
+			clock = fposmod(float(d.get("clock", 400.0)), CYCLE)
+			day_n = int(d.get("day_n", 1))
 			up = {}
 			var u = d.get("up", {})
 			if u is Dictionary:
@@ -438,7 +454,7 @@ func _save() -> void:
 	var f := FileAccess.open(save_path, FileAccess.WRITE)
 	if f == null:
 		return
-	f.store_string(JSON.stringify({"bank": bank, "runs": runs, "up": up, "day": daytime, "blades": blades_own, "scripts": scripts, "hunger": hunger}))
+	f.store_string(JSON.stringify({"bank": bank, "runs": runs, "up": up, "day": daytime, "blades": blades_own, "scripts": scripts, "hunger": hunger, "clock": clock, "day_n": day_n}))
 
 
 # ---------- улучшения ----------
@@ -525,8 +541,14 @@ func _new_run() -> void:
 		hero.coins = purse
 		hero.purse0 = purse
 		_save()
+	# выбор «днём» или «ночью» подводит часы: ночью до утра, днём до вечера
+	if daytime and not _clock_is_day():
+		_advance_clock_to(DAY_START)
+	elif not daytime and _clock_is_day():
+		_advance_clock_to(NIGHT_START)
 	district = start_district
 	_load_district()
+	was_day = _is_day()
 	if hero.purse0 > 0:
 		_say("Взял из тайника кошелёк на базар: %d монет." % hero.purse0, 5.0)
 	bot = {"stage": 0, "t": 0.0, "stuck": 0.0, "last": Vector2.ZERO}
@@ -535,6 +557,10 @@ func _new_run() -> void:
 # загрузка района: карта, предметы, стража, свет. Герой и его добыча переходят как есть.
 func _load_district() -> void:
 	var dk: String = DISTRICTS[district]
+	# в Регистан вор приходит затемно: там пока только ночь
+	var dusk_walk := dk == "registan" and _clock_is_day()
+	if dusk_walk:
+		_advance_clock_to(NIGHT_START)
 	lvl = Lvl.new()
 	lvl.key = dk
 	lvl.build()
@@ -591,7 +617,7 @@ func _load_district() -> void:
 	cam = cam_f.round()
 	for line in (DAY_INTRO if _is_day() else DTEXT[dk]["intro"]):
 		_say(line, 7.0)
-	if daytime and dk == "registan":
+	if dusk_walk:
 		_say("Пока ты добирался до Регистана, стемнело.", 7.0)
 	title_t = 3.2 if district > 0 or start_district > 0 or _is_day() else 0.0
 	if clean_shot:
@@ -921,6 +947,7 @@ func _process(delta: float) -> void:
 func _update_play(dt: float) -> void:
 	hint_t -= dt
 	title_t = maxf(0.0, title_t - dt)
+	_tick_clock(dt)
 	_update_hunger(dt)
 	_update_hero(dt)
 	for e: Enemy in enemies:
@@ -1083,11 +1110,12 @@ func _light_at(p: Vector2) -> float:
 			var d3 := ((p - _lantern_pos(e)) * Vector2(1.0, 1.3)).length()
 			var t3 := clampf(1.0 - d3 / 230.0, 0.0, 1.0)
 			l += t3 * t3 * 0.9
-	if _is_day():
-		# днём светло: тень только в переулке, а в хранилище полумрак
+	var sun := _sun_here()
+	if sun > 0.0:
+		# днём светло: тень только в переулке, а в хранилище полумрак; на рассвете и закате светлеет и темнеет
 		var tt := lvl.tile_of(p)
 		var rn := lvl.room_name_at(tt.x, tt.y)
-		l = maxf(l, float({"vault": 0.3, "alley": 0.6}.get(rn, 0.85)))
+		l = maxf(l, float({"vault": 0.3, "alley": 0.6}.get(rn, 0.85)) * sun)
 	return clampf(l + 0.08, 0.0, 1.0)
 
 
@@ -1995,7 +2023,7 @@ func _update_projs(dt: float) -> void:
 
 func _update_lights() -> void:
 	var arr := PackedVector4Array()
-	light_mat.set_shader_parameter("ambient", 0.13 if mode != "lair" and _is_day() else 0.52)
+	light_mat.set_shader_parameter("ambient", lerpf(0.52, 0.13, _sun_here()) if mode != "lair" else 0.52)
 	if mode == "lair":
 		_lair_lights()
 		return
@@ -2463,6 +2491,7 @@ func draw_hud(c: CanvasItem) -> void:
 	var f := ThemeDB.fallback_font
 	if mode == "lair":
 		_draw_lair_hud(c)
+		_draw_sleep(c)
 		return
 	for k in hero.max_hp:
 		Pix.spr_center(c, "heart" if k < hero.hp else "heart0", Vector2(52 + k * 38, 40), 3)
@@ -2480,8 +2509,11 @@ func draw_hud(c: CanvasItem) -> void:
 	c.draw_string(f, Vector2(0, 40), dname, HORIZONTAL_ALIGNMENT_RIGHT, 1250.0, 18, Color("e8d2a0"))
 	if trophies > 0:
 		c.draw_string(f, Vector2(0, 64), "Ключ Базара: +%d при сдаче" % trophies, HORIZONTAL_ALIGNMENT_RIGHT, 1250.0, 14, Color(1, 0.9, 0.5, 0.7))
+	# часы: солнце или луна, время суток
+	var cy := 86.0 if trophies > 0 else 64.0
+	_draw_sun_icon(c, Vector2(1100 if _is_day() else 1140, cy - 6))
+	c.draw_string(f, Vector2(0, cy), ("%s, ярмарка" if _is_day() else "%s") % ("%s %s" % [_phase_name(), _clock_text()]), HORIZONTAL_ALIGNMENT_RIGHT, 1250.0, 15, Color("ffe08a"))
 	if _is_day():
-		c.draw_string(f, Vector2(0, 86 if trophies > 0 else 64), "День, ярмарка", HORIZONTAL_ALIGNMENT_RIGHT, 1250.0, 15, Color("ffe08a"))
 		if wanted:
 			c.draw_string(f, Vector2(0, 108 if trophies > 0 else 86), "Тебя ищут!", HORIZONTAL_ALIGNMENT_RIGHT, 1250.0, 18, Color("ff6a5a"))
 	# заставка района
@@ -2673,6 +2705,8 @@ func _lair_rows() -> Array:
 
 func _update_lair(dt: float, key_enter: bool) -> void:
 	hero.t += dt
+	sleep_t = maxf(0.0, sleep_t - dt)
+	clock = fposmod(clock + dt, CYCLE)
 	lair_msg_t -= dt
 	var n := UPGRADES.size() + 4
 	if _jp(KEY_W) or _jp(KEY_UP):
@@ -2694,6 +2728,7 @@ func _update_lair(dt: float, key_enter: bool) -> void:
 	if inp["interact"] or key_enter or (click and on_row):
 		_lair_activate()
 	elif inp["roll"]:
+		daytime = _clock_is_day()
 		_new_run()
 
 
@@ -2704,11 +2739,10 @@ func _lair_activate() -> void:
 	elif lair_sel == u + 1:
 		_lair_meal()
 	elif lair_sel == u + 2:
-		daytime = false
+		daytime = _clock_is_day()
 		_new_run()
 	elif lair_sel > u + 2:
-		daytime = true
-		_new_run()
+		_sleep()
 	else:
 		_buy(UPGRADES[lair_sel]["id"])
 
@@ -2792,6 +2826,9 @@ func _draw_lair() -> void:
 	for pr in [["crate", Vector2(110, 528)], ["urn", Vector2(632, 526)], ["sack", Vector2(600, 528)]]:
 		Pix.shadow(c, pr[1] + Vector2(0, -3), 22.0, 0.4)
 		Pix.spr(c, pr[0], pr[1], 3)
+	# курпача: стёганые одеяла, на них спит вор
+	Pix.shadow(c, Vector2(150, 455), 40.0, 0.35)
+	Pix.spr(c, "kurpacha", Vector2(150, 458), 3)
 	# писец Мирзо-домла у стола: перо, чернильница, свиток (если есть что читать — пишет)
 	Pix.shadow(c, Vector2(640, 407), 22.0, 0.5)
 	var writing := _scribe_blade() != "" and int(blades_own[_scribe_blade()]["days"]) > 0
@@ -2807,6 +2844,8 @@ func _draw_lair_hud(c: CanvasItem) -> void:
 	var gold := Color("f4d03f")
 	c.draw_string(f, Vector2(40, 72), "Логово вора", HORIZONTAL_ALIGNMENT_LEFT, -1, 40, gold)
 	c.draw_string(f, Vector2(42, 108), "Подвал под старой чайханой у базара Сиаб", HORIZONTAL_ALIGNMENT_LEFT, -1, 18, Color(1, 1, 1, 0.7))
+	_draw_sun_icon(c, Vector2(560, 60))
+	c.draw_string(f, Vector2(584, 66), "день %d, %s" % [day_n, _clock_text()], HORIZONTAL_ALIGNMENT_LEFT, -1, 18, Color(1, 1, 1, 0.75))
 	# тайник
 	c.draw_rect(Rect2(36, 600, 672, 54), Color(0, 0, 0, 0.55))
 	Pix.spr_center(c, "coin", Vector2(62, 627), 4)
@@ -2814,7 +2853,7 @@ func _draw_lair_hud(c: CanvasItem) -> void:
 	c.draw_string(f, Vector2(36, 635), "Забегов: %d" % runs, HORIZONTAL_ALIGNMENT_RIGHT, 656.0, 16, Color(1, 1, 1, 0.55))
 	if lair_msg_t > 0.0:
 		c.draw_string(f, Vector2(36, 682), lair_msg, HORIZONTAL_ALIGNMENT_LEFT, 680.0, 18, Color(1, 0.95, 0.8, clampf(lair_msg_t, 0.0, 1.0)))
-	c.draw_string(f, Vector2(36, 708), "W/S — выбор   E — купить или выйти   Пробел — выйти %s" % ("днём" if daytime else "ночью"), HORIZONTAL_ALIGNMENT_LEFT, -1, 15, Color(1, 1, 1, 0.5))
+	c.draw_string(f, Vector2(36, 708), "W/S — выбор   E — купить или выйти   Пробел — выйти сейчас (%s)" % _phase_name(), HORIZONTAL_ALIGNMENT_LEFT, -1, 15, Color(1, 1, 1, 0.5))
 	# мастера и улучшения
 	c.draw_rect(Rect2(734, 70, 524, 640), Color(0.05, 0.03, 0.06, 0.82))
 	c.draw_rect(Rect2(734, 70, 524, 640), Color("a06a3a"), false, 2.0)
@@ -2878,17 +2917,13 @@ func _draw_lair_hud(c: CanvasItem) -> void:
 			var tw3 := f.get_string_size("%d" % LAIR_MEAL, HORIZONTAL_ALIGNMENT_LEFT, -1, 22).x
 			Pix.spr_center(c, "coin", Vector2(r.position.x + r.size.x - 32 - tw3, r.position.y + 25), 3)
 		elif i == u0 + 2:
-			Pix.weapon(c, "dagger", Vector2(r.position.x + 14, r.position.y + 24), 0.0, 3)
-			c.draw_string(f, Vector2(r.position.x + 62, r.position.y + 21), "Выйти ночью", HORIZONTAL_ALIGNMENT_LEFT, -1, 20, Color("ffe9a0"))
-			c.draw_string(f, Vector2(r.position.x + 62, r.position.y + 38), "Тьма и стража. Базар, потом Регистан", HORIZONTAL_ALIGNMENT_LEFT, -1, 15, Color(1, 1, 1, 0.6))
+			_draw_sun_icon(c, Vector2(r.position.x + 30, r.position.y + 24))
+			c.draw_string(f, Vector2(r.position.x + 62, r.position.y + 21), "Выйти на дело: %s, %s" % [_phase_name(), _clock_text()], HORIZONTAL_ALIGNMENT_LEFT, -1, 20, Color("ffe9a0"))
+			c.draw_string(f, Vector2(r.position.x + 62, r.position.y + 38), "Ярмарка: торговцы, толпа, много глаз" if _clock_is_day() else "Тьма и стража. Базар, потом Регистан", HORIZONTAL_ALIGNMENT_LEFT, -1, 15, Color(1, 1, 1, 0.6))
 		else:
-			var sc := Vector2(r.position.x + 30, r.position.y + 24)
-			c.draw_circle(sc, 11.0, Color("f2c230"))
-			for k in 8:
-				var a := TAU * float(k) / 8.0
-				c.draw_line(sc + Vector2.from_angle(a) * 14.0, sc + Vector2.from_angle(a) * 19.0, Color("f2c230"), 3.0)
-			c.draw_string(f, Vector2(r.position.x + 62, r.position.y + 21), "Выйти днём", HORIZONTAL_ALIGNMENT_LEFT, -1, 20, Color("ffe9a0"))
-			c.draw_string(f, Vector2(r.position.x + 62, r.position.y + 38), "Ярмарка: торговцы, толпа, много глаз", HORIZONTAL_ALIGNMENT_LEFT, -1, 15, Color(1, 1, 1, 0.6))
+			Pix.spr_center(c, "kurpacha", Vector2(r.position.x + 32, r.position.y + 24), 2)
+			c.draw_string(f, Vector2(r.position.x + 62, r.position.y + 21), "Курпача: проспать %s" % ("до вечера" if _clock_is_day() else "до утра"), HORIZONTAL_ALIGNMENT_LEFT, -1, 20, Color("ffe9a0"))
+			c.draw_string(f, Vector2(r.position.x + 62, r.position.y + 38), "Пропускает день или ночь, просыпаешься голоднее", HORIZONTAL_ALIGNMENT_LEFT, -1, 15, Color(1, 1, 1, 0.6))
 	# описание выбранного
 	var dy: float = rows[rows.size() - 1].end.y + 2.0
 	var u1 := UPGRADES.size()
@@ -2911,11 +2946,22 @@ func _draw_lair_hud(c: CanvasItem) -> void:
 		c.draw_string(f, Vector2(754, dy + 18), "Сытость %d из 100" % int(hunger), HORIZONTAL_ALIGNMENT_LEFT, -1, 15, Color("7ec8d0"))
 		c.draw_multiline_string(f, Vector2(754, dy + 40), "Голод растёт за забег. Голодный вор урчит животом, на нуле слабеет, ходит медленнее и падает в обморок. В забеге ешь с прилавков: плов насыщает сильно, самса быстро, лепёшка дёшево.", HORIZONTAL_ALIGNMENT_LEFT, 486.0, 15, -1, Color(1, 1, 1, 0.85))
 	elif lair_sel > u1 + 2:
+		c.draw_string(f, Vector2(754, dy + 18), "День %d, %s, %s" % [day_n, _phase_name(), _clock_text()], HORIZONTAL_ALIGNMENT_LEFT, -1, 15, Color("7ec8d0"))
+		c.draw_multiline_string(f, Vector2(754, dy + 40), "Сутки идут 20 минут: 10 минут день, 7 ночь, полторы минуты рассвет и закат. Сон до утра считается за день у писца. Проснёшься голоднее на 20.", HORIZONTAL_ALIGNMENT_LEFT, 486.0, 15, -1, Color(1, 1, 1, 0.85))
+	elif _clock_is_day():
 		c.draw_string(f, Vector2(754, dy + 18), "День на Базаре, ночь в Регистане", HORIZONTAL_ALIGNMENT_LEFT, -1, 15, Color("7ec8d0"))
-		c.draw_multiline_string(f, Vector2(754, dy + 40), "Ярмарка: покупай и торгуйся у прилавков или кради, пока торговец отвернулся. Заметят — крик и стража. Берёшь из тайника кошелёк до 60 монет.", HORIZONTAL_ALIGNMENT_LEFT, 486.0, 15, -1, Color(1, 1, 1, 0.85))
+		c.draw_multiline_string(f, Vector2(754, dy + 40), "Ярмарка: покупай и торгуйся у прилавков или кради, пока торговец отвернулся. Заметят — крик и стража. Берёшь из тайника кошелёк до 60 монет. Сядет солнце — стража станет строже.", HORIZONTAL_ALIGNMENT_LEFT, 486.0, 15, -1, Color(1, 1, 1, 0.85))
 	else:
 		c.draw_string(f, Vector2(754, dy + 18), "Ночь на Базаре и в Регистане", HORIZONTAL_ALIGNMENT_LEFT, -1, 15, Color("7ec8d0"))
 		c.draw_multiline_string(f, Vector2(754, dy + 40), "Ключ Базара открывает путь в Регистан, где ждёт астролябия Улугбека. Добыча твоя, только когда унёс её в логово: через люк в любом районе или через ворота Тилля-Кори с астролябией.", HORIZONTAL_ALIGNMENT_LEFT, 486.0, 15, -1, Color(1, 1, 1, 0.85))
+
+
+func _draw_sleep(c: CanvasItem) -> void:
+	if sleep_t <= 0.0:
+		return
+	var a := clampf(minf(sleep_t, 1.6 - sleep_t) * 3.0, 0.0, 1.0)
+	c.draw_rect(Rect2(0, 0, 1280, 720), Color(0.02, 0.02, 0.06, 0.92 * a))
+	c.draw_string(ThemeDB.fallback_font, Vector2(0, 370), "z  z  z", HORIZONTAL_ALIGNMENT_CENTER, 1280.0, 40, Color(0.8, 0.9, 1.0, a))
 
 
 # ---------- день на базаре: торговцы, прохожие, торговля, кража с прилавка ----------
@@ -2925,7 +2971,7 @@ func _draw_lair_hud(c: CanvasItem) -> void:
 # если стражи рядом нет, торговец сам догоняет и вырывает товар.
 
 func _is_day() -> bool:
-	return daytime and DISTRICTS[district] == "bazaar"
+	return daytime and DISTRICTS[district] == "bazaar" and _clock_is_day()
 
 
 func _is_civ(e: Enemy) -> bool:
@@ -4445,6 +4491,18 @@ func _demo_new(kind: String) -> void:
 			hero.face = PI
 			_float("Обморок от голода!", hero.pos + Vector2(-70, -100), Color("ff9a7a"))
 			floaters[floaters.size() - 1]["t"] = 30.0
+		"dusk":
+			# закат на ярмарке: солнце садится, бахши ещё играет
+			clock = DAY_END + 52.0
+			hero.pos = Vector2(36.5, 33.5) * TS
+			hero.face = -PI / 2.0
+		"bed":
+			bank = 148
+			clock = 1010.0
+			day_n = 4
+			lair_sel = UPGRADES.size() + 3
+			blades_own = {"blade_sabre": {"read": false, "days": 1}}
+			_lair_say("Глубокая ночь. Поспать до утра: писец за ночь закончит надпись.")
 		"meal":
 			bank = 148
 			hunger = 18.0
@@ -4533,6 +4591,110 @@ func _lair_meal() -> bool:
 	_save()
 	_lair_say("Плов с чаем на дастархане (−%d). Сытость полная." % LAIR_MEAL)
 	return true
+
+
+# ---------- живые сутки ----------
+
+func _clock_is_day() -> bool:
+	return clock >= DAWN_END * 0.5 and clock < (DAY_END + DUSK_END) * 0.5
+
+
+# свет солнца 0..1: на рассвете растёт, на закате гаснет
+func _sun() -> float:
+	if clock < DAWN_END:
+		return clock / DAWN_END
+	if clock < DAY_END:
+		return 1.0
+	if clock < DUSK_END:
+		return 1.0 - (clock - DAY_END) / (DUSK_END - DAY_END)
+	return 0.0
+
+
+# солнце там, где вор: на Базаре под открытым небом; Регистан пока только ночной
+func _sun_here() -> float:
+	if mode == "lair" or DISTRICTS[district] != "bazaar":
+		return 0.0
+	return _sun()
+
+
+func _phase_name() -> String:
+	if clock < DAWN_END:
+		return "рассвет"
+	if clock < DAY_END:
+		return "день"
+	if clock < DUSK_END:
+		return "закат"
+	return "ночь"
+
+
+# часы на циферблате: рассвет 05:30–07:00, день 07:00–19:00, закат до 20:30, ночь до 05:30
+func _clock_hours() -> float:
+	var h := 0.0
+	if clock < DAWN_END:
+		h = 5.5 + clock / DAWN_END * 1.5
+	elif clock < DAY_END:
+		h = 7.0 + (clock - DAWN_END) / (DAY_END - DAWN_END) * 12.0
+	elif clock < DUSK_END:
+		h = 19.0 + (clock - DAY_END) / (DUSK_END - DAY_END) * 1.5
+	else:
+		h = 20.5 + (clock - DUSK_END) / (CYCLE - DUSK_END) * 9.0
+	return fposmod(h, 24.0)
+
+
+func _clock_text() -> String:
+	var h := _clock_hours()
+	return "%02d:%02d" % [int(h), int(fmod(h, 1.0) * 60.0)]
+
+
+# перевести часы вперёд до нужного времени (через полночь — новый день)
+func _advance_clock_to(t: float) -> void:
+	if t < clock:
+		day_n += 1
+	clock = t
+
+
+func _tick_clock(dt: float) -> void:
+	var before := clock
+	clock = fposmod(clock + dt, CYCLE)
+	if clock < before:
+		day_n += 1
+	var now_day := _is_day()
+	if was_day and not now_day:
+		# солнце село посреди ярмарки: торговцы дремлют, стража хватает любого вора
+		for e: Enemy in enemies:
+			if e.type == "merchant":
+				e.doze = true
+		_say("Солнце село. Ярмарка затихает, торговцы дремлют, а стража теперь хватает любого, кого заметит.", 5.0)
+	elif not was_day and _sun_here() > 0.0 and before >= DUSK_END and clock < DAWN_END:
+		_say("Светает: вора теперь видно издалека.", 4.0)
+	was_day = now_day
+
+
+# кровать-курпача в логове: проспать до вечера или до утра (сон до утра — день у писца)
+func _sleep() -> void:
+	var to_morning := not _clock_is_day()
+	_advance_clock_to(DAY_START if to_morning else NIGHT_START)
+	hunger = maxf(0.0, hunger - 20.0)
+	if to_morning:
+		_scribe_day()
+	sleep_t = 1.6
+	_save()
+	var msg := "Выспался на курпаче: %s, %s." % [("утро дня %d" % day_n) if to_morning else "вечер", _clock_text()]
+	if scribe_news != "":
+		msg += " " + scribe_news
+		scribe_news = ""
+	_lair_say(msg)
+
+
+func _draw_sun_icon(c: CanvasItem, at: Vector2) -> void:
+	if _clock_is_day():
+		c.draw_circle(at, 10.0, Color("f2c230"))
+		for k in 8:
+			var a := TAU * float(k) / 8.0
+			c.draw_line(at + Vector2.from_angle(a) * 13.0, at + Vector2.from_angle(a) * 18.0, Color("f2c230"), 3.0)
+	else:
+		c.draw_circle(at, 11.0, Color("e8e0c0"))
+		c.draw_circle(at + Vector2(5, -4), 10.0, Color("14101c"))
 
 
 # ---------- автотест: бот проходит уровень ----------
@@ -5263,6 +5425,57 @@ func _run_scenarios() -> void:
 	var h_saved: bool = is_equal_approx(hunger, 42.0)
 	var ok_hunger: bool = drained and slow_v < 215.0 * 0.8 and slow_v > 100.0 and fainted and stuck and w_dmg == 1 and fed and sick and heard and meal and h_saved
 	out.append("12 hunger drained=%s speed_starving=%.0f fainted=%s stuck=%s weak_dmg=%d fed=%s sick=%s heard=%s lair_meal=%s saved=%s ok=%s" % [str(drained), slow_v, str(fainted), str(stuck), w_dmg, str(fed), str(sick), str(heard), str(meal), str(h_saved), str(ok_hunger)])
+	hunger = 100.0
+	# 13. живые сутки: часы идут, закат на ярмарке делает стражу строже, рассвет светлеет, кровать пропускает день или ночь
+	daytime = true
+	start_district = 0
+	bank = 0
+	blades_own = {}
+	clock = 1000.0
+	day_n = 3
+	_new_run()
+	var fit_day: bool = _clock_is_day() and is_equal_approx(clock, DAY_START) and day_n == 4 and _is_day()
+	var t_txt := _clock_text()
+	var light_day := _light_at(Vector2(34.0, 29.0) * TS)
+	enemies = enemies.filter(func(e): return e.type == "merchant")
+	_reset_actor(Vector2(30.0, 30.0), false)
+	clock = DAY_END + 40.0
+	was_day = true
+	_step(0.1)
+	var dusk_sun := _sun()
+	_step(10.0)
+	var night_now: bool = not _is_day() and _phase_name() == "закат" or _phase_name() == "ночь"
+	_step(30.0)
+	var dozing := true
+	for e: Enemy in enemies:
+		if e.type == "merchant" and not e.doze:
+			dozing = false
+	var light_night := _light_at(Vector2(34.0, 29.0) * TS)
+	var strict: bool = not _is_day() and dozing and light_night < light_day - 0.3 and dusk_sun < 1.0 and dusk_sun > 0.0
+	# Регистан приходит затемно
+	clock = 400.0
+	_next_district()
+	var reg_night: bool = not _clock_is_day()
+	# кровать
+	_enter_lair()
+	clock = 300.0
+	var d0 := day_n
+	hunger = 80.0
+	blades_own = {"blade_star": {"read": false, "days": 2}}
+	lair_sel = UPGRADES.size() + 3
+	_lair_activate()
+	var slept_evening: bool = is_equal_approx(clock, NIGHT_START) and day_n == d0 and hunger == 60.0 and int(blades_own["blade_star"]["days"]) == 2
+	_lair_activate()
+	var slept_morning: bool = is_equal_approx(clock, DAY_START) and day_n == d0 + 1 and int(blades_own["blade_star"]["days"]) == 1
+	_save()
+	clock = 0.0
+	day_n = 0
+	_load_save()
+	var c_saved: bool = is_equal_approx(clock, DAY_START) and day_n == d0 + 1
+	var ok_clock: bool = fit_day and t_txt == "08:00" and strict and night_now and reg_night and slept_evening and slept_morning and c_saved
+	out.append("13 clock fit_day=%s time=%s dusk_sun=%.2f strict_at_night=%s registan_night=%s sleep_evening=%s sleep_morning=%s saved=%s ok=%s" % [str(fit_day), t_txt, dusk_sun, str(strict), str(reg_night), str(slept_evening), str(slept_morning), str(c_saved), str(ok_clock)])
+	blades_own = {}
+	clock = 400.0
 	hunger = 100.0
 	daytime = false
 	start_district = 0
