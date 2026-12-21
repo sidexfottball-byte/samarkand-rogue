@@ -1085,7 +1085,7 @@ func _spawn_grocer() -> void:
 	var i := 0
 	for id in INGREDIENTS.keys():
 		var p := _prop("sack", 0.0, 0.0, [], false, "grocery", {"good": id, "label": INGREDIENTS[id][0], "grocer": i == 0})
-		p["pos"] = base + Vector2(i * 62, 0)
+		p["pos"] = base + Vector2(i * 82, 0)
 		i += 1
 
 
@@ -1610,9 +1610,9 @@ func _ring_taken(how: String) -> void:
 	_fx_coins(h.pos)
 	_float("Перстень Зулмат-бека!", h.pos + Vector2(-100, -100), Color("f4d03f"))
 	if how == "rob":
-		_say("Перстень снят с пальца Зулмат-бека, а он и не заметил. Уходи через ворота зала стражи.", 5.0)
+		_say("Перстень твой! Уходи.", 5.0)
 	else:
-		_say("Перстень у тебя. Уходи через ворота зала стражи: дворец уже на ногах.", 5.0)
+		_say("Перстень твой! Беги.", 5.0)
 
 
 # ---------- новые стражники: пёс-ищейка, щитоносец; пинок ----------
@@ -2105,13 +2105,13 @@ func _boss_robbed(e: Enemy) -> void:
 		"changer":
 			h.coins += CHANGER_PURSE
 			_float("Кошель менялы! +%d" % CHANGER_PURSE, h.pos + Vector2(-90, -100), Color("f4d03f"))
-			_say("Тяжёлый кошель главного менялы у тебя, а он и не заметил.", 4.0)
+			_say("Кошель менялы твой!", 4.0)
 		"captain":
 			h.keyring = true
 			story["keys"] = true
 			h.coins += 30
 			_float("Связка ключей!", h.pos + Vector2(-70, -100), Color("f4d03f"))
-			_say("Связка ключей начальника стражи: все замки Регистана теперь открываются сразу.", 5.0)
+			_say("Ключи стражи: замки открыты.", 5.0)
 
 
 func _boss_down(e: Enemy) -> void:
@@ -2127,7 +2127,7 @@ func _boss_down(e: Enemy) -> void:
 			if not e.robbed:
 				var p := _prop("coin", 0.0, 0.0, [], false, "loot", {"label": "Рассыпанное серебро", "value": CHANGER_SPILL, "time": 0.6})
 				p["pos"] = e.pos + Vector2(-20, 10)
-				_say("Кошель менялы порвался в драке: серебро раскатилось по мостовой.", 4.0)
+				_say("Кошель порвался!", 4.0)
 		"captain":
 			if not e.robbed:
 				var k := _prop("keyring", 0.0, 0.0, [], false, "keyring", {"label": "Связка ключей", "time": 0.3})
@@ -2302,7 +2302,7 @@ func _process(delta: float) -> void:
 		coop = not coop
 		if mode == "play":
 			_spawn_p2()
-		_say("Второй игрок: Карим на стрелках (Ctrl, Enter, /, .). P — убрать" if coop else "Второй игрок ушёл", 4.0)
+		_say("Карим в игре. P — убрать" if coop else "Второй игрок ушёл", 4.0)
 	if mode != "name" and _jp(KEY_M):
 		music_on = not music_on
 		_say("Музыка включена" if music_on else "Музыка выключена", 2.0)
@@ -3025,7 +3025,7 @@ func _actions(_dt: float) -> void:
 			_say("Лёг и спрятал голову в чапан. C или шаг — встать.", 2.5)
 			return
 		else:
-			_say("Спрятаться под одеждой можно в длинном чапане: купи его в логове.", 2.5)
+			_say("Нужен длинный чапан.", 2.5)
 	if inp["switch"] and (h.weapon != null or not h.blades.is_empty()):
 		_cycle_weapon()
 	if inp["steal2"] and (hero_drag != null or _body_near()):
@@ -3562,7 +3562,7 @@ func _interact() -> void:
 			h.cover_t = 0.0
 			_noise(h.pos, 1.2 * _quiet_k(), true)
 			_float("Форма стражника!", h.pos + Vector2(-60, -100), Color("f4d03f"))
-			_say("Надел форму стражника: стража не тронет на вид, но вблизи может узнать лицо.", 4.0)
+			_say("Форма стражи надета.", 4.0)
 		"freestall":
 			_start_stall_theft(tg["obj"], 0)
 		"hatch":
@@ -3570,7 +3570,7 @@ func _interact() -> void:
 				for a in h.pets.duplicate():
 					if a["kind"] == "camel":
 						h.pets.erase(a)
-						_say("Верблюд в люк не пролез и остался во дворе: его уводят только через ворота.", 4.0)
+						_say("Верблюд в люк не лезет.", 4.0)
 				_sfx("hatch", null, -3.0)
 				_escape()
 			else:
@@ -3640,7 +3640,7 @@ func _take_prop(p: Dictionary) -> void:
 			h.keyring = true
 			story["keys"] = true
 			_float("Связка ключей!", h.pos + Vector2(-70, -100), Color("f4d03f"))
-			_say("Ключи начальника стражи: все замки Регистана открываются сразу.", 4.0)
+			_say("Замки открыты.", 4.0)
 		"snack":
 			h.eat_t = 0.8
 			_sfx("eat", null, -4.0)
@@ -3667,9 +3667,9 @@ func _take_prop(p: Dictionary) -> void:
 					names.append(BLADES[b]["name"])
 			_float("Ключ к вязи!", h.pos + Vector2(-50, -100), Color("7ee0d0"))
 			if names.is_empty():
-				_say("По свитку ты разобрал %s. Клинки с такой надписью теперь будут тебя слушаться." % SCRIPTS[sc], 5.0)
+				_say("Прочитано: %s." % SCRIPTS[sc], 5.0)
 			else:
-				_say("По свитку ты разобрал %s: %s теперь слушается. Q — достать." % [SCRIPTS[sc], ", ".join(names)], 5.0)
+				_say("%s: %s — Q достать." % [SCRIPTS[sc], ", ".join(names)], 5.0)
 		"knives":
 			p["taken"] = true
 			h.knives += int(p["amount"])
@@ -4560,8 +4560,8 @@ func _draw_prop(p: Dictionary) -> void:
 		if p["grocer"]:
 			streets.person(c, "cook", pos + Vector2(-64, -6), Vector2.DOWN, time, true)
 		var tag := "%s %d" % [p["label"], INGREDIENTS[p["good"]][1]]
-		c.draw_rect(Rect2(pos.x - 29, pos.y + 4, 58, 17), Color(0, 0, 0, 0.6))
-		c.draw_string(ThemeDB.fallback_font, Vector2(pos.x - 29, pos.y + 17), tag, HORIZONTAL_ALIGNMENT_CENTER, 58.0, 12, Color("f4d03f"))
+		c.draw_rect(Rect2(pos.x - 39, pos.y + 4, 78, 17), Color(0, 0, 0, 0.6))
+		c.draw_string(ThemeDB.fallback_font, Vector2(pos.x - 39, pos.y + 17), tag, HORIZONTAL_ALIGNMENT_CENTER, 78.0, 12, Color("f4d03f"))
 	Pix.spr(c, nm, pos, 3, 1 if (nm == "astrolabe" and p["taken"]) else 0, false, mod)
 	if mod.a>0.8:
 		air.prop(c,nm,pos)
@@ -5052,13 +5052,13 @@ func draw_hud(c: CanvasItem) -> void:
 	# укрытие и толпа
 	var hs := ""
 	if hero.hide != null and hero.hide["phase"] == "inside":
-		hs = {"barrel": "В бочке: ноги затекают", "tree": "На тутовнике: видны маршруты стражи, руки затекают"}.get(hero.hide["kind"], "Под водой: воздух кончается") + ".   E — вылезти"
+		hs = "E — вылезти"
 	elif hero.crowd:
-		hs = "В хлопке: стража не видит, пока не подойдёт вплотную" if hero.field else "В толпе: стража тебя не различает"
+		hs = ""      # достаточно зелёного кольца под вором
 	elif hero.cover_t > 0.0:
-		hs = "Под чапаном: стража не видит, пока не наступит (%d с)   C — встать" % int(ceil(hero.cover_t))
+		hs = "Под чапаном %d" % int(ceil(hero.cover_t))
 	elif _wearing("uniform") and not hero.burned:
-		hs = "В форме стражника: не подходи к страже близко"
+		hs = "Форма стражи"
 	if hs != "":
 		var hw := f.get_string_size(hs, HORIZONTAL_ALIGNMENT_LEFT, -1, 18).x
 		c.draw_rect(Rect2(640 - hw / 2.0 - 12, 84, hw + 24, 30), Color(0, 0, 0, 0.6))
@@ -5106,7 +5106,7 @@ func draw_hud(c: CanvasItem) -> void:
 		c.draw_rect(Rect2(0, 0, 1280, 720), Color(0.3, 0, 0, clampf(mode_t * 0.5, 0.0, 0.55)))
 		if mode_t > 1.0:
 			c.draw_string(f, Vector2(0, 330), "Тебя поймали", HORIZONTAL_ALIGNMENT_CENTER, 1280.0, 44, Color("ff8a7a"))
-			c.draw_string(f, Vector2(0, 372), "Несданная добыча потеряна. В тайнике осталось %d." % bank, HORIZONTAL_ALIGNMENT_CENTER, 1280.0, 22, Color(1, 1, 1, 0.9))
+			c.draw_string(f, Vector2(0, 372), "Добыча потеряна", HORIZONTAL_ALIGNMENT_CENTER, 1280.0, 22, Color(1, 1, 1, 0.9))
 			c.draw_string(f, Vector2(0, 410), "E — вернуться в логово", HORIZONTAL_ALIGNMENT_CENTER, 1280.0, 20, Color(1, 1, 1, 0.7))
 	if mode == "win":
 		c.draw_rect(Rect2(0, 0, 1280, 720), Color(0, 0, 0, clampf(mode_t * 0.6, 0.0, 0.75)))
@@ -6242,13 +6242,13 @@ func _leave_hide(forced: bool) -> void:
 			h.numb_t = 2.0
 			_noise(h.pos, 3.0, true)
 			_float("Руки затекли!", h.pos + Vector2(-50, -100), Color("ffd08a"))
-			_say("Руки затекли: вор сорвался с тутовника и с треском упал в траву.", 2.5)
+			_say("Сорвался!", 2.5)
 	elif hd["kind"] == "barrel":
 		_noise(h.pos, 1.5 * _quiet_k(), true)
 		if forced:
 			h.numb_t = 3.0
 			_float("Ноги затекли!", h.pos + Vector2(-50, -100), Color("ffd08a"))
-			_say("Ноги затекли: вор вывалился из бочки и пару секунд ковыляет.", 2.5)
+			_say("Вывалился!", 2.5)
 	else:
 		h.wet_t = 4.0
 		_noise(h.pos, 2.0, true)
@@ -6514,7 +6514,7 @@ func _find_blade(id: String) -> void:
 	if _blade_known(id):
 		_say("%s! Надпись тебе понятна: Q — достать клинок." % BLADES[id]["name"], 4.0)
 	else:
-		_say("%s. Чары держат клинок: пока надпись не прочитана, им не биться." % BLADES[id]["name"], 5.0)
+		_say("%s: надпись не прочитана." % BLADES[id]["name"], 5.0)
 
 
 # Q: украденное оружие → клинки с вязью → кинжал. Непрочитанный клинок не достаётся: чары.
@@ -6537,7 +6537,7 @@ func _cycle_weapon() -> void:
 		var o: String = opts[i]
 		if o == "w" or o == "d" or _blade_known(o):
 			break
-		_say("%s: чары держат клинок, надпись не прочитана. Прочтёт писец в логове или свиток-ключ из медресе Регистана." % BLADES[o]["name"], 3.5)
+		_say("%s: надпись не прочитана." % BLADES[o]["name"], 3.5)
 		lock_msg_t = 3.5
 	var pick: String = opts[i]
 	if pick == cur:
@@ -6602,17 +6602,17 @@ func _scribe() -> bool:
 		bank -= SCRIBE_COST
 		st["days"] = SCRIBE_DAYS
 		_save()
-		_lair_say("Писец взялся за надпись: %s. Ему нужно %s: сходи на дело или подожди у него." % [BLADES[b]["name"], _days(SCRIBE_DAYS)])
+		_lair_say("Писец читает: %s (%s)." % [BLADES[b]["name"], _days(SCRIBE_DAYS)])
 		return true
 	if bank < SCRIBE_WAIT:
-		_lair_say("Подождать день у писца стоит %d монет на еду и чай, а в тайнике %d." % [SCRIBE_WAIT, bank])
+		_lair_say("Нужно %d монет, есть %d." % [SCRIBE_WAIT, bank])
 		return false
 	bank -= SCRIBE_WAIT
 	st["days"] = int(st["days"]) - 1
 	if int(st["days"]) <= 0:
 		st["days"] = 0
 		st["read"] = true
-		_lair_say("Прошёл день. Писец прочитал надпись: %s! Клинок пойдёт с тобой на дело." % BLADES[b]["name"])
+		_lair_say("Прочитано: %s!" % BLADES[b]["name"])
 	else:
 		_lair_say("Прошёл день за чаем у писца (−%d). Осталось: %s." % [SCRIBE_WAIT, _days(int(st["days"]))])
 	_save()
@@ -7083,7 +7083,7 @@ func _demo_new(kind: String) -> void:
 			day_n = 4
 			lair_sel = UPGRADES.size() + 3
 			blades_own = {"blade_sabre": {"read": false, "days": 1}}
-			_lair_say("Глубокая ночь. Поспать до утра: писец за ночь закончит надпись.")
+			_lair_say("Ночь. Поспи.")
 		"home":
 			bank = 312
 			rooms_open = ["living", "bedroom", "kitchen"]
@@ -7091,7 +7091,7 @@ func _demo_new(kind: String) -> void:
 			furn_stock = {"kazan": 1}
 			lair_tab = "home"
 			home_sel = 3
-			_lair_say("Казан чайханщика донёс до логова. Поставь его на кухне.")
+			_lair_say("Казан дома!")
 		"kazan":
 			# вор уносит казан из чайханы, пока лучник смотрит в другую сторону
 			var kp: Dictionary = {}
@@ -7168,7 +7168,7 @@ func _demo_new(kind: String) -> void:
 			pen = [{"kind": "dog", "owner": "Чайханщик", "hid": 2}, {"kind": "camel", "owner": "Караванщик", "hid": 0}, {"kind": "cat", "owner": "Медник Анвар-ака", "hid": -1}]
 			lair_tab = "pen"
 			pen_sel = 1
-			_lair_say("У верблюда видно клеймо: на скотном рынке караванщик узнает своего.")
+			_lair_say("На верблюде клеймо!")
 		"pets":
 			# вор уводит пса чайханщика и верблюда со двора
 			var pp := {}
@@ -7185,12 +7185,12 @@ func _demo_new(kind: String) -> void:
 			bank = 148
 			hunger = 18.0
 			lair_sel = UPGRADES.size() + 1
-			_lair_say("Живот урчит: сытость 18. Плов с чаем на дастархане — 12 монет.")
+			_lair_say("Живот урчит.")
 		"scribe":
 			bank = 236
 			blades_own = {"blade_pchak": {"read": true, "days": 0}, "blade_sabre": {"read": false, "days": 1}}
 			lair_sel = UPGRADES.size()
-			_lair_say("Писец взялся за надпись: сабля с арабской вязью. Ему нужно 2 дня.")
+			_lair_say("Писец читает: 2 дня.")
 	cam_f = hero.pos - Vector2(640, 380)
 	cam = cam_f.round()
 	msgs = msgs.slice(maxi(0, msgs.size() - 1)) if kind != "sell" else msgs.slice(maxi(0, msgs.size() - 1))
@@ -7209,7 +7209,7 @@ func _eat(id: String, bad: bool) -> void:
 		h.sick_t = 9.0
 		h.retch_cd = 1.5
 		_float("%s несвежий... Тошнит!" % g["name"], h.pos + Vector2(-60, -90), Color("b8e07a"))
-		_say("Еда оказалась несвежей: вора тошнит, он идёт медленнее и шумит.", 3.0)
+		_say("Тухлое!", 3.0)
 		return
 	hunger = minf(100.0, hunger + float(g["fill"]))
 	h.hp = mini(h.max_hp, h.hp + int(g["heal"]))
@@ -7260,7 +7260,7 @@ func _update_hunger(dt: float) -> void:
 			h.trade = null
 			h.sell = null
 			_float("Обморок от голода!", h.pos + Vector2(-70, -100), Color("ff9a7a"))
-			_say("Вор упал в обморок от голода. Поешь: купи или укради еду, или поешь в логове.", 3.5)
+			_say("Голодный обморок!", 3.5)
 
 
 func _lair_meal() -> bool:
@@ -7349,7 +7349,7 @@ func _tick_clock(dt: float) -> void:
 		for e: Enemy in enemies:
 			if e.type == "merchant" and lvl.key != "shahizinda":
 				e.doze = true
-		_say("Солнце село. Ярмарка затихает, торговцы дремлют, а стража теперь хватает любого, кого заметит.", 5.0)
+		_say("Ночь: стража хватает всех.", 5.0)
 	elif not was_day and _sun_here() > 0.0 and before >= DUSK_END and clock < DAWN_END:
 		_say("Светает: вора теперь видно издалека.", 4.0)
 	was_day = now_day
@@ -7437,7 +7437,7 @@ func _home_activate(i: int) -> bool:
 		return false
 	if int(e["slot"]) < 0:
 		if bank < int(r["cost"]):
-			_lair_say("Чтобы открыть комнату «%s», нужно %d монет, а в тайнике %d." % [r["name"], r["cost"], bank])
+			_lair_say("%s: нужно %d, есть %d." % [r["name"], r["cost"], bank])
 			return false
 		bank -= int(r["cost"])
 		rooms_open.append(r["id"])
@@ -7460,7 +7460,7 @@ func _home_activate(i: int) -> bool:
 		return true
 	var price: int = FURN[want]["price"]
 	if bank < price:
-		_lair_say("%s стоит %d, а в тайнике %d. Можно и украсть: казан у чайханщика, ковёр во дворе Базара." % [FURN[want]["name"], price, bank])
+		_lair_say("%s: %d, есть %d." % [FURN[want]["name"], price, bank])
 		return false
 	bank -= price
 	placed[key] = want
@@ -7525,7 +7525,7 @@ func _cloth_activate(id: String) -> bool:
 		return true
 	var price: int = CLOTHES[id]["price"]
 	if price < 0:
-		_lair_say("Форму не купишь: сними её с поверженного стражника (E у тела) и донеси до логова.")
+		_lair_say("Форму сними со стражника.")
 		return false
 	if bank < price:
 		_lair_say("%s стоит %d, а в тайнике %d." % [CLOTHES[id]["name"], price, bank])
@@ -7589,7 +7589,7 @@ func _stash_activate(i: int) -> bool:
 		_lair_say("Достал из-под пола: %s." % nm)
 	else:
 		if stash["items"].size() >= STASH_SLOTS:
-			_lair_say("Под полом места только на %d вещи. Сначала достань что-нибудь." % STASH_SLOTS)
+			_lair_say("Под полом мест: %d." % STASH_SLOTS)
 			return false
 		stash["items"].append({"type": e["type"], "id": e["id"]})
 		if e["type"] == "cloth" and worn["body"] == e["id"]:
@@ -7631,12 +7631,12 @@ func _inspect_questions() -> Array:
 func _start_inspect() -> void:
 	var q := _inspect_questions()
 	if q.is_empty():
-		_lair_say("Ночью заходила стража с обыском: ничего подозрительного не нашли.")
+		_lair_say("Был обыск: чисто.")
 		heat = maxi(0, heat - 1)
 		_save()
 		return
 	inspect = {"q": q, "i": 0, "fails": 0, "log": []}
-	_lair_say("Стук в дверь: стража с обыском! Отвечай, откуда вещи (1–3).")
+	_lair_say("Обыск! Отвечай: 1–3")
 
 
 func _answer_chance(qd: Dictionary, k: int) -> float:
@@ -7754,7 +7754,7 @@ func _jail_act(k: int, roll: float = -1.0) -> bool:
 			return roll < 0.7
 		3:
 			if not night:
-				_lair_say("Днём надзиратель не спит. Ключ можно стащить только ночью.")
+				_lair_say("Только ночью.")
 				return false
 			if roll < 0.45 + 0.15 * float(_up("fingers")):
 				_jail_free("Ключ снят с пояса спящего надзирателя. Ты выскользнул из зиндана!", true)
@@ -8046,7 +8046,7 @@ func _pen_sell(i: int) -> bool:
 	if int(a["hid"]) == 0:
 		heat += 2
 		_save()
-		_lair_say("На скотном рынке %s узнал своего: %s! Животное вернули хозяину, денег нет, розыск растёт." % [a["owner"], an["mark"]])
+		_lair_say("%s узнал своего: %s! Розыск растёт." % [a["owner"], an["mark"]])
 		return false
 	bank += int(an["price"])
 	_save()

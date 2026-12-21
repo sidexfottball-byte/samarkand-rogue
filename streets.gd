@@ -379,16 +379,24 @@ func tick_rival(g,dt: float) -> void:
 			rival_state = "gone"
 			return
 		var goal: Vector2 = ROOFS[target].get_center()
-		rival = rival.move_toward(goal,dt*34)
+		rival = rival.move_toward(goal,dt*(34.0 if rival_lift(rival.x) <= 0.0 else 130.0))
 		if rival == goal:
 			taken[target] = true
 			rival_state = "flee"
 			message("«Чёрная нить» забрала добычу! Догони вора и нажми E.")
 	elif rival_state == "flee":
-		rival = rival.move_toward(Vector2(1190 if target != 2 else 78,380),dt*74)
+		rival = rival.move_toward(Vector2(1190 if target != 2 else 78,380),dt*(74.0 if rival_lift(rival.x) <= 0.0 else 190.0))
 		if rival.x >= 1190 or rival.x <= 78:
 			rival_state = "gone"
 			message("Вор скрылся. Добычу можно вернуть в следующем забеге.")
+
+# высота прыжка соперника: дуга над каждым проулком между крышами
+func rival_lift(x: float) -> float:
+	for gap in [433.0, 841.0]:
+		var u: float = (x-gap+62.0)/124.0
+		if u > 0.0 and u < 1.0:
+			return 4.0*u*(1.0-u)*80.0
+	return 0.0
 
 func chest() -> Vector2:
 	return PLANS[sector+index][7]
@@ -528,7 +536,7 @@ func tick_cops(g,dt: float) -> bool:
 			build_grid()
 			var n := 2 if g.heat >= 3 else 1
 			for k in n:
-				cops.append({"pos":door+Vector2(k*56-28*(n-1),-12),"seen":pos,"face":Vector2.UP,"lost":0.0,"sees":false,"saw_hide":false,"moving":false,"search":k})
+				cops.append({"pos":door+Vector2(k*56-28*(n-1),-12),"seen":pos,"face":Vector2.UP,"lost":0.0,"sees":false,"saw_hide":false,"moving":false,"search":k,"wait":0.9})
 			awake = true
 			g.ever_chase = true
 			g._sfx("shout",null,0.0)
@@ -536,6 +544,10 @@ func tick_cops(g,dt: float) -> bool:
 	var gone: Array = []
 	for cop in cops:
 		cop.sees = sees_hero(cop.pos)
+		# вошёл и осматривается: есть миг, чтобы рвануть прочь
+		if cop.wait > 0.0:
+			cop.wait -= dt
+			continue
 		var goal: Vector2 = cop.seen
 		var speed := 100.0
 		if cop.sees:
@@ -677,8 +689,17 @@ func draw_inside(g,c) -> void:
 			panel(c,Rect2(center.x-113,r.position.y-61,226,40))
 			label(c,Vector2(center.x-113,r.position.y-34),HOMES[sector+i],18,TEAL if job==sector+i else GOLD,226)
 		if rival_state in ["approach","flee"]:
-			person(c,"citizen2",rival,Vector2.LEFT if target==2 and rival_state=="flee" or target==0 and rival_state=="approach" else Vector2.RIGHT,g.time)
-			var tag := Vector2(clampf(rival.x-85,5,1105),rival.y-109)
+			var left := target==2 and rival_state=="flee" or target==0 and rival_state=="approach"
+			var up := rival_lift(rival.x)
+			if up > 0.0:
+				Pix.shadow(c,rival,22.0-up*0.1,0.48-up*0.003)
+				var u := clampf((rival.x-(433.0 if rival.x<637.0 else 841.0)+62.0)/124.0,0.0,1.0)
+				if left:
+					u = 1.0-u
+				Pix.spr(c,"rig:citizen2:right:vault",(rival-Vector2(0,up)).round(),3,mini(4,int(u*5)),left)
+			else:
+				person(c,"citizen2",rival,Vector2.LEFT if left else Vector2.RIGHT,g.time)
+			var tag := Vector2(clampf(rival.x-85,5,1105),rival.y-109-up)
 			c.draw_rect(Rect2(tag,Vector2(170,25)),INK)
 			label(c,tag+Vector2(0,18),"Чёрная нить",16,Color("ffb69e"),170)
 			if rival_state == "flee":
@@ -711,7 +732,10 @@ func draw_inside(g,c) -> void:
 		c.draw_rect(Rect2(812,54,300,9),Color("493d46"))
 		c.draw_rect(Rect2(812,54,300*notice,9),Color("f67259"))
 		label(c,Vector2(812,42),"Тревога!" if exposed[index] else ("Житель на ногах" if awake else "Житель спит"),16,GOLD)
-		hint = "Shift  красться      E  у стола и сундука"
+		if pos.distance_to(chest())<76 and not taken[index]:
+			hint = "E  сундук"
+		elif pos.distance_to(table_pos)<85 and not searched[index]:
+			hint = "E  лепёшка"
 		if not cops.is_empty():
 			hint = "Стража в доме!   Z  в окно      E  за ширму"
 		if not lock.is_empty():
@@ -736,8 +760,9 @@ func draw_inside(g,c) -> void:
 	for k in g.hero.max_hp:
 		Pix.spr_center(c,"heart" if k<g.hero.hp else "heart0",Vector2(513+k*22,34),2)
 	food(c,Vector2(513,66),g.hunger,g.hero.sick_t>0,2,g.time)
-	panel(c,Rect2(350,652,580,44))
-	label(c,Vector2(350,680),hint,17,PAPER,580)
+	if hint != "":
+		panel(c,Rect2(350,652,580,44))
+		label(c,Vector2(350,680),hint,17,PAPER,580)
 	if note_time>0:
 		label(c,Vector2(0,627),note,19,TEAL,1280)
 
