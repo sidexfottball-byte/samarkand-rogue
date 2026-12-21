@@ -558,10 +558,14 @@ func draw_street(g,c) -> void:
 		for k in 6:
 			c.draw_rect(Rect2(p+Vector2(-19,-87+k*15),Vector2(38,5)),Color("e0b270"))
 		if g.heat>0:
-			var paper := p+Vector2(37,-92)
-			c.draw_rect(Rect2(paper,Vector2(64,88)),Color("e1bb83"))
-			Pix.spr(c,"rig:hero:down:idle",paper+Vector2(32,58),2,0,false,Color("815035"))
-			label(c,paper+Vector2(0,79),"%d"% (25*g.heat),15,INK,64)
+			# листовка: кого ищут и сколько дают
+			var paper := p+Vector2(37,-104)
+			c.draw_rect(Rect2(paper-Vector2(2,2),Vector2(84,108)),INK)
+			c.draw_rect(Rect2(paper,Vector2(80,104)),Color("e1bb83"))
+			label(c,paper+Vector2(0,17),"РОЗЫСК",15,Color("8a1f1f"),80)
+			c.draw_rect(Rect2(paper+Vector2(10,22),Vector2(60,2)),Color("8a1f1f"))
+			Pix.spr(c,"rig:hero:down:idle",paper+Vector2(40,80),2,0,false,Color("815035"))
+			label(c,paper+Vector2(0,97),"%d монет"%(25*g.heat),14,INK,80)
 	if event_time>0 and not doors.is_empty():
 		person(c,["citizen_w","citizen2","elder"][event],event_pos,Vector2.ZERO,g.time)
 		label(c,event_pos+Vector2(-5,-87),"!",25,TEAL)
