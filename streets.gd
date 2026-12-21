@@ -535,7 +535,7 @@ func home_hud(g,c) -> void:
 			label(c,Vector2(942,y+18),"%d мон."%(FEES[i]+maxi(rep,0)*3),18,GOLD)
 			if job == i:
 				label(c,Vector2(218,y+40),"В работе",14,TEAL)
-		label(c,Vector2(218,594),"W/S   Выбор       E   %s       J   Назад"%("Отказаться" if selected == job else ("Сменить заказ" if job>=0 else "Взять заказ")),19)
+		label(c,Vector2(218,594),"W/S   Выбор       E   %s       Esc   Назад"%("Отказаться" if selected == job else ("Сменить заказ" if job>=0 else "Взять заказ")),19)
 		label(c,Vector2(218,632),"Оплата после побега через ворота или люк. Можно взять один заказ.",17,GOLD)
 		return
 	if walking:
