@@ -66,6 +66,13 @@ const STYLES := {
 		"skirt": true, "mustache": true, "must": Color("2a1a12"), "lw": 2, "hr": 4, "hry": 5, "sw": 6, "vest": false, "tw": 3,
 	},
 	# начальник ночной стражи: тёмно-красный халат, чёрные усы, золотая перевязь
+	"emir": {
+		"robe": Color("f0e8d0"), "robe2": Color("c9bc98"), "trim": Color("e6b422"), "sash": Color("1a1418"), "sash2": Color("0c0a0c"), "buckle": Color("e6b422"),
+		"skin": Color("c8906a"), "skin2": Color("a87450"), "mouth": Color("6a3a2a"), "eye": Color("1a0e0a"),
+		"hair": Color("120c0a"), "hair2": Color("2a1e18"), "hat": "turban", "hatc": Color("1f6a3a"), "hatc2": Color("144a28"), "gem": Color("1a1418"),
+		"pants": Color("5a1a2a"), "pants2": Color("3a1018"), "boots": Color("e6b422"), "boots2": Color("b8860b"),
+		"skirt": true, "mustache": true, "must": Color("120c0a"), "lw": 2, "hr": 4, "hry": 5, "sw": 5, "vest": false, "tw": 3,
+	},
 	"captain": {
 		"robe": Color("7a1f2a"), "robe2": Color("5a141e"), "trim": Color("f2c230"), "sash": Color("f2c230"), "sash2": Color("c08a10"), "buckle": Color("fff0a0"),
 		"skin": Color("c8906a"), "skin2": Color("a87450"), "mouth": Color("8a4a3a"), "eye": Color("2a1a12"),

@@ -61,6 +61,13 @@ const PAL := {
 		"trim": Color("e6b422"), "carpet": Color("20507a"), "carpet2": Color("2f78a8"), "gold": Color("e6b422"),
 		"glow": Color(0.8, 0.95, 1.0), "niche": true,
 	},
+	"palace": {
+		"name": "Дворец эмира", "void": Color("0c0708"), "floor1": Color("d8cdb8"), "floor2": Color("cfc3ac"),
+		"grout": Color("a89a80"), "hi": Color("e8dfcc"), "wall1": Color("8a2a2a"), "wall2": Color("7a2222"),
+		"mortar": Color("561616"), "cornice": Color("c04a3a"), "band1": Color("e6b422"), "band2": Color("1f5a8a"),
+		"trim": Color("f2c230"), "carpet": Color("7a1424"), "carpet2": Color("a8283a"), "gold": Color("f2c230"),
+		"glow": Color(1.0, 0.75, 0.35), "niche": true,
+	},
 	"guremir": {
 		"name": "Гур-Эмир", "void": Color("07050d"), "floor1": Color("2a2440"), "floor2": Color("241e38"),
 		"grout": Color("151126"), "hi": Color("3a3258"), "wall1": Color("1f7f8f"), "wall2": Color("186b7a"),
@@ -752,6 +759,32 @@ static func _make(name: String, frame: int) -> Image:
 			_p(i, 5, 2, Color("a86aa8"))
 			_r(i, 6, 0, 1, 2, Color("4a8a45"))
 			return _outline(_shade(i))
+		"throne":
+			# трон эмира: золотая спинка-арка, красные подушки, львы на подлокотниках
+			var i := _img(28, 30)
+			var g := Color("e6b422")
+			var g2 := Color("b8860b")
+			_r(i, 3, 18, 22, 10, g2)
+			_ell(i, 14, 9, 11, 9, g)
+			_ell(i, 14, 10, 8, 7, Color("8a1424"))
+			_ell(i, 14, 10, 5, 4, Color("a8283a"))
+			_p(i, 14, 3, Color("2ec4d6"))
+			_r(i, 6, 17, 16, 5, Color("a8283a"))
+			_r(i, 6, 21, 16, 2, Color("7a1424"))
+			_r(i, 1, 15, 5, 10, g)
+			_r(i, 22, 15, 5, 10, g)
+			_p(i, 2, 15, Color("6a4a10"))
+			_p(i, 25, 15, Color("6a4a10"))
+			_r(i, 4, 28, 20, 2, g2)
+			return _outline(_shade(i))
+		"ring":
+			# перстень Зулмат-бека: золото и чёрный камень
+			var i := _img(9, 9)
+			_ell(i, 4, 5, 4, 3, Color("e6b422"))
+			_ell(i, 4, 5, 2, 1, Color(0, 0, 0, 0))
+			_r(i, 3, 0, 3, 3, Color("1a1418"))
+			_p(i, 4, 1, Color("6a5a7a"))
+			return _outline(i)
 		"sagana":
 			# сагана: ступенчатое надгробие из светлого камня, на лицевой стороне полоса голубой плитки
 			var i := _img(22, 17)

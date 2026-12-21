@@ -196,8 +196,8 @@ const STALLS := [["Пряности", 18], ["Ткани", 24], ["Лампы", 14
 const PORTABLE := ["kumgan", "candle", "suzani"]
 
 # районы забега по порядку: ворота одного ведут в следующий, ворота последнего — домой с победой
-const DISTRICTS := ["bazaar", "registan", "mahalla", "shahizinda"]
-const GOAL_VALUE := {"bazaar": 100, "registan": 200, "mahalla": 150, "shahizinda": 180}   # сколько стоит цель района при сдаче
+const DISTRICTS := ["bazaar", "registan", "mahalla", "shahizinda", "palace"]
+const GOAL_VALUE := {"bazaar": 100, "registan": 200, "mahalla": 150, "shahizinda": 180, "palace": 250}   # сколько стоит цель района при сдаче
 const DTEXT := {
 	"bazaar": {
 		"name": "Базар", "sub": "Ночной базар Сиаб",
@@ -227,6 +227,13 @@ const DTEXT := {
 		"got": "Тайник Зулмат-бека вскрыт! Уходи через арку в конце улицы.", "got_float": "Тайник!",
 		"hud": "Серебро Зулмат-бека: к арке!", "gate_open": "Уйти с серебром", "gate_locked": "Арка: сначала тайник",
 		"gate_msg": "Шли за серебром Зулмат-бека. Без него через арку не уходи.", "goal": "Тайник", "left": "Тайник остался в склепе",
+	},
+	"palace": {
+		"name": "Дворец эмира", "sub": "Ночь перстня",
+		"intro": ["Дворец эмира. Нигора открыла калитку гарема: дальше сад, казна, подземелье и тронный зал на севере.", "Зулмат-бек ходит по тронному залу. Перстень можно снять у него со спины или забрать в бою.", "С перстнем уходи через ворота зала стражи на северо-востоке."],
+		"got": "Перстень Зулмат-бека у тебя! Уходи через ворота зала стражи.", "got_float": "Перстень!",
+		"hud": "Перстень: к воротам зала стражи!", "gate_open": "Уйти с перстнем", "gate_locked": "Ворота: сначала перстень",
+		"gate_msg": "Без перстня Зулмат-бека уходить незачем.", "goal": "Перстень", "left": "Перстень остался у Зулмат-бека",
 	},
 }
 
@@ -601,6 +608,8 @@ func _ready() -> void:
 					scene["i"] = scene["lines"].size() - 1
 				else:
 					scene["i"] = mini(1, scene["lines"].size() - 1)
+				if parts.size() > 1:
+					scene["i"] = clampi(int(parts[1]), 0, scene["lines"].size() - 1)
 	if scn or autotest:
 		difficulty = "base"
 	# первый запуск: сначала имя вора
@@ -894,6 +903,9 @@ func _load_district() -> void:
 		_props_shahizinda()
 		_enemies_shahizinda()
 		_civs_shahizinda()
+	elif dk == "palace":
+		_props_palace()
+		_enemies_palace()
 	else:
 		_props_bazaar()
 		_enemies_bazaar()
@@ -926,6 +938,11 @@ func _load_district() -> void:
 	if dk == "registan":
 		lamps.append(Vector4(32.0 * TS, 8.6 * TS, 240.0, 0.6))
 		lamps.append(Vector4(32.0 * TS, 40.0 * TS, 200.0, 0.45))
+	elif dk == "palace":
+		lamps.append(Vector4(32.0 * TS, 6.0 * TS, 300.0, 0.8))
+		lamps.append(Vector4(53.0 * TS, 34.0 * TS, 240.0, 0.6))
+		lamps.append(Vector4(10.0 * TS, 34.0 * TS, 200.0, 0.55))
+		lamps.append(Vector4(9.0 * TS, 14.0 * TS, 140.0, 0.4))
 	elif dk == "shahizinda":
 		lamps.append(Vector4(32.0 * TS, 6.6 * TS, 230.0, 0.6))
 		lamps.append(Vector4(21.5 * TS, 6.4 * TS, 150.0, 0.5))
@@ -1372,6 +1389,97 @@ func _draw_traps(c: CanvasItem) -> void:
 			c.draw_rect(Rect2(tc - Vector2(22, 22), Vector2(44, 44)), Color(1, 0.55, 0.3, pulse), false, 2.0)
 
 
+# ---------- дворец эмира: финал ----------
+# Вход через калитку гарема (её открывает Нигора). Зулмат-бек ходит по тронному залу с двумя нукерами.
+# Перстень: снять со спины (2,4 с) — концовка «обчистил и ушёл из города»;
+# убить и поднять — концовка «взял трон». Скупщик (пощажён или нет) меняет слова в финале.
+func _props_palace() -> void:
+	# гарем: калитка (выход в логово), Нигора, ковры и тахта
+	_prop("hatch", 5.2, 39.6, [], false, "hatch", {"time": 0.0, "label": "Калитка гарема"})
+	_prop("rig:trader_w:down:idle", 9.6, 36.4, _circ(14), false, "npc", {"label": "Поговорить: Нигора", "time": 0.0,
+		"say": "Нигора: «Зулмат-бек ходит по тронному залу. Нукеры смотрят в двери, а не на трон. В казне на востоке ещё и серебро.»"})
+	_prop("suzani", 16.4, 31.6, [[Vector2(0, -4), 14.0]], false, "loot", {"label": "Шёлковое сюзане", "value": 40, "time": 1.0})
+	_prop("kumgan", 5.4, 31.4, [[Vector2(0, -4), 12.0]], false, "loot", {"label": "Серебряный кумган", "value": 34, "time": 0.7})
+	_prop("cushion", 12.0, 34.4, [], false, "deco")
+	_prop("grapes_plate", 17.6, 38.4, [], false, "snack", {"label": "Блюдо с инжиром", "food": "Инжир", "fill": 15, "time": 0.6})
+	# сад-чорбог: хауз, деревья, лампы
+	_prop("fountain", 32.0, 35.0, [[Vector2(0, -22), 66.0]], false, "deco")
+	for tp in [Vector2(24.6, 30.4), Vector2(39.4, 30.4), Vector2(24.6, 39.4), Vector2(39.4, 39.4)]:
+		_prop("tut", tp.x, tp.y, [[Vector2(0, -8), 16.0]], true)
+	_prop("lampstand", 27.0, 29.0, [[Vector2(0, -4), 10.0]], true)
+	_prop("lampstand", 37.0, 29.0, [[Vector2(0, -4), 10.0]], true)
+	_prop("urn", 23.0, 35.0, [], false, "heart", {"label": "Целебный кувшин", "time": 0.0})
+	_prop("sack", 41.0, 39.6, [], false, "knives", {"time": 0.0, "amount": 3, "label": "Метательные ножи"})
+	_prop("barrel", 22.8, 40.2, _circ(16))
+	# казна: сундуки и груды монет
+	_prop("chest", 58.4, 31.4, _circ(20), false, "chest", {"locked": true, "pins": 4, "value": 120, "label": "Казна эмира", "time": 0.0, "speed": 1.3})
+	_prop("chest", 48.0, 31.4, _circ(20), false, "chest", {"locked": true, "pins": 3, "value": 60, "label": "Сундук казначея дворца", "time": 0.0, "speed": 1.1})
+	_prop("coinpile", 51.6, 38.4, [], false, "loot", {"label": "Груда серебра", "value": 30, "time": 1.0})
+	_prop("coinpile", 56.4, 38.4, [], false, "loot", {"label": "Груда золота", "value": 45, "time": 1.2})
+	_prop("crate", 47.0, 38.6, _circ(20))
+	_prop("lampstand", 53.0, 31.0, [[Vector2(0, -4), 10.0]], true)
+	# подземелье: решётки, сундук тюремщика, бочки
+	_prop("chest", 5.6, 9.6, _circ(18), false, "chest", {"locked": true, "pins": 2, "value": 30, "label": "Сундук тюремщика", "time": 0.0, "speed": 1.0})
+	_prop("barrel", 14.4, 9.4, _circ(16))
+	_prop("barrel", 5.2, 22.6, _circ(16))
+	_prop("crate", 14.0, 22.4, _circ(20))
+	_prop("scrolls", 10.0, 9.4, _circ(14), false, "loot", {"label": "Списки узников", "value": 14, "time": 1.0})
+	# внутренний двор
+	_prop("plant", 27.0, 19.0, _circ(14))
+	_prop("plant", 37.0, 19.0, _circ(14))
+	_prop("plant", 27.0, 26.6, _circ(14))
+	_prop("plant", 37.0, 26.6, _circ(14))
+	# тронный зал: трон, колонны, лампы
+	_prop("throne", 32.0, 6.4, [[Vector2(0, -14), 34.0]], true, "deco")
+	for px in [21.5, 26.5, 37.5, 42.5]:
+		_prop("pillar", px, 8.0, _circ(18), true)
+		_prop("pillar", px, 12.6, _circ(18), true)
+	_prop("lampstand", 29.0, 5.4, [[Vector2(0, -4), 10.0]], true)
+	_prop("lampstand", 35.0, 5.4, [[Vector2(0, -4), 10.0]], true)
+	_prop("kumgan", 19.0, 5.2, [[Vector2(0, -4), 12.0]], false, "loot", {"label": "Золотой кумган", "value": 40, "time": 0.7})
+	# зал стражи
+	_prop("table", 55.0, 7.0, [[Vector2(0, -8), 30.0]])
+	_prop("sack", 58.6, 11.4, [], false, "knives", {"time": 0.0, "amount": 2, "label": "Метательные ножи"})
+
+
+func _enemies_palace() -> void:
+	if story.get("ending", "") == "":
+		var z := _enemy("guard", 26.0, 10.2, [Vector2(26.0, 10.2), Vector2(38.0, 10.2)])
+		z.boss = "zulmat"
+		z.style = "emir"
+		z.nm = "Зулмат-бек"
+		z.hp = 10
+		z.wid = "sabre"
+		_enemy("guard", 30.0, 13.6, [Vector2(30.0, 13.6)], PI / 2.0)
+		_enemy("guard", 34.0, 13.6, [Vector2(34.0, 13.6)], PI / 2.0)
+	# сад и гарем
+	_enemy("watch", 26.0, 33.0, [Vector2(26.0, 33.0), Vector2(38.0, 33.0), Vector2(38.0, 37.6), Vector2(26.0, 37.6)])
+	# казна
+	_enemy("guard", 49.0, 35.0, [Vector2(49.0, 35.0), Vector2(58.0, 35.0)])
+	_enemy("archer", 53.6, 26.0, [Vector2(53.6, 26.0)], PI / 2.0)
+	# подземелье: тюремщик
+	_enemy("guard", 10.0, 12.0, [Vector2(10.0, 12.0), Vector2(10.0, 21.0)])
+	# двор и зал стражи
+	_enemy("guard", 31.8, 22.4, [Vector2(31.8, 22.4)], PI / 2.0)
+	_enemy("archer", 56.0, 9.0, [Vector2(56.0, 9.0)], PI)
+	_enemy("guard", 51.0, 6.0, [Vector2(51.0, 6.0), Vector2(51.0, 11.0)])
+
+
+# перстень у вора: открыты ворота, выбрана концовка
+func _ring_taken(how: String) -> void:
+	var h := hero
+	h.key = true
+	if story.get("ending", "") == "":
+		story["ending"] = how
+	_sfx("coin", null, -2.0)
+	_fx_coins(h.pos)
+	_float("Перстень Зулмат-бека!", h.pos + Vector2(-100, -100), Color("f4d03f"))
+	if how == "rob":
+		_say("Перстень снят с пальца Зулмат-бека, а он и не заметил. Уходи через ворота зала стражи.", 5.0)
+	else:
+		_say("Перстень у тебя. Уходи через ворота зала стражи: дворец уже на ногах.", 5.0)
+
+
 # ---------- боссы: цели кражи ----------
 # Меняла на Базаре: сидит в переулке над счётной доской, по бокам нукеры. Обокрасть со спины (2 с) —
 # тяжёлый кошель 120; заметил — кричит нукерам. Убить — кошель рвётся, на земле только 50.
@@ -1406,6 +1514,8 @@ func _boss_robbed(e: Enemy) -> void:
 	_sfx("coin", null, -2.0)
 	_fx_coins(h.pos)
 	match e.boss:
+		"zulmat":
+			_ring_taken("rob")
 		"changer":
 			h.coins += CHANGER_PURSE
 			_float("Кошель менялы! +%d" % CHANGER_PURSE, h.pos + Vector2(-90, -100), Color("f4d03f"))
@@ -1420,6 +1530,13 @@ func _boss_robbed(e: Enemy) -> void:
 
 func _boss_down(e: Enemy) -> void:
 	match e.boss:
+		"zulmat":
+			if not e.robbed:
+				var rp := _prop("ring", 0.0, 0.0, [], false, "ring", {"label": "Перстень Зулмат-бека", "time": 0.3})
+				rp["pos"] = e.pos + Vector2(-24, 12)
+			_float("Зулмат-бек пал!", e.pos + Vector2(-70, -120), Color("ff6a5a"))
+			if not bell_done:
+				_ring_bell()
 		"changer":
 			if not e.robbed:
 				var p := _prop("coin", 0.0, 0.0, [], false, "loot", {"label": "Рассыпанное серебро", "value": CHANGER_SPILL, "time": 0.6})
@@ -2450,10 +2567,12 @@ func _interact_target() -> Dictionary:
 			return {"type": "trade", "obj": best, "label": "Торговать: %s    F  украсть" % tm.nm}
 		if best["kind"] == "hide":
 			return {"type": "hide", "obj": best, "label": lab}
+		if best["kind"] == "npc":
+			return {"type": "prop", "obj": best, "label": lab}
 		if best["kind"] == "hatch":
 			if _loot_total() > 0 or not h.furn.is_empty() or not h.found.is_empty() or not h.pets.is_empty() or not h.letters.is_empty():
 				return {"type": "hatch", "obj": best, "label": "Уйти в логово с добычей (%d)" % _loot_total()}
-			return {"type": "hatch", "obj": best, "label": "Люк в логово: пока нечего унести"}
+			return {"type": "hatch", "obj": best, "label": "%s: пока нечего унести" % lab}
 		if best["kind"] in ["chest", "keychest"]:
 			return {"type": "chest", "obj": best, "label": "Взломать: " + lab}
 		if best["kind"] in ["loot", "furn", "animal"]:
@@ -2485,7 +2604,7 @@ func _interact() -> void:
 				_set_chase(e)
 		"pickpocket":
 			var pe: Enemy = tg["obj"]
-			var pt: float = float({"changer": 2.0, "captain": 1.6}.get(pe.boss, 0.9) ) * _steal_k()
+			var pt: float = float({"changer": 2.0, "captain": 1.6, "zulmat": 2.4}.get(pe.boss, 0.9) ) * _steal_k()
 			h.steal = {"kind": "enemy", "obj": tg["obj"], "t": pt, "total": pt}
 			h.face = (tg["obj"].pos - h.pos).angle()
 		"prop":
@@ -2554,6 +2673,12 @@ func _give_weapon(wid: String, dur: int, src: String = "") -> void:
 func _take_prop(p: Dictionary) -> void:
 	var h := hero
 	match p["kind"]:
+		"npc":
+			_say(String(p["say"]), 5.0)
+			return
+		"ring":
+			p["taken"] = true
+			_ring_taken("throne")
 		"loot":
 			_sfx("coin", null, -4.0)
 			_fx_coins(p["pos"])
@@ -2634,7 +2759,7 @@ func _update_steal(dt: float) -> void:
 			if not e.dead and e.state != "chase":
 				e.alert = 1.0
 				_set_chase(e)
-			if e.boss == "changer" and not e.dead:
+			if e.boss in ["changer", "zulmat"] and not e.dead:
 				_float("Нукеры, держи вора!", e.pos + Vector2(-80, -110), Color("ff6a5a"))
 				for o: Enemy in enemies:
 					if not o.dead and o != e and not _is_civ(o) and o.pos.distance_to(e.pos) < 400.0:
@@ -3235,7 +3360,7 @@ func _draw_world() -> void:
 	# список рисуемых: [y, kind, obj]
 	var ents := []
 	for p in props:
-		if p["taken"] and (p["kind"] in ["drop", "knives", "heart", "keyscroll", "furn", "animal", "snack", "keyring", "letter"] or p["name"] in PORTABLE or p["name"] == "coin"):
+		if p["taken"] and (p["kind"] in ["drop", "knives", "heart", "keyscroll", "furn", "animal", "snack", "keyring", "letter", "ring"] or p["name"] in PORTABLE or p["name"] == "coin"):
 			continue
 		if _in_view(p["pos"], 160.0):
 			ents.append([p["pos"].y, "prop", p])
@@ -3848,7 +3973,7 @@ func draw_hud(c: CanvasItem) -> void:
 				c.draw_string(f, Vector2(0, 250), "Ты ушёл подземным ходом", HORIZONTAL_ALIGNMENT_CENTER, 1280.0, 42, Color("f4d03f"))
 				c.draw_string(f, Vector2(0, 310), "Сдано в тайник: %d   %s" % [int(win_info["coins"]) + int(win_info["key"]), wdt["left"]], HORIZONTAL_ALIGNMENT_CENTER, 1280.0, 24, Color(1, 1, 1, 0.95))
 			else:
-				var wt: String = {"registan": "Ты ушёл с астролябией Улугбека!", "mahalla": "Ты ушёл с податями махалли!", "shahizinda": "Ты ушёл с серебром Зулмат-бека!"}.get(win_info.get("district", ""), "Ты ушёл с добычей!")
+				var wt: String = {"registan": "Ты ушёл с астролябией Улугбека!", "mahalla": "Ты ушёл с податями махалли!", "shahizinda": "Ты ушёл с серебром Зулмат-бека!", "palace": "Перстень Зулмат-бека у тебя!"}.get(win_info.get("district", ""), "Ты ушёл с добычей!")
 				c.draw_string(f, Vector2(0, 250), wt, HORIZONTAL_ALIGNMENT_CENTER, 1280.0, 42, Color("f4d03f"))
 				var parts := "Добыча: %d" % win_info["coins"]
 				if int(win_info["key"]) > 0:
@@ -7316,7 +7441,7 @@ func _draw_pen_panel(c: CanvasItem) -> void:
 # за деньги открыл тогда ворота сада. Друг-сирота Карим и служанка дворца Нигора помогают.
 # Все имена, кроме имени героя, вымышленные.
 
-const STORY_ORDER := ["fence_intro", "seal", "friend", "letter_bazaar", "letter_registan", "letter_mahalla", "letter_shahizinda", "maid", "betrayal", "palace"]
+const STORY_ORDER := ["fence_intro", "seal", "friend", "letter_bazaar", "letter_registan", "letter_mahalla", "letter_shahizinda", "maid", "betrayal", "palace", "end_throne", "end_rob"]
 const STORY_SCENES := {
 	"prologue": {"title": "Воспоминание", "art": "coup", "lines": [
 		["", "Мне было шесть. В ту ночь над дворцом эмира стояло зарево."],
@@ -7362,7 +7487,23 @@ const STORY_SCENES := {
 		["Нигора", "Ключи у тебя? Тогда в полночь калитка гарема будет открыта."],
 		["", "Дворец эмира открыт: в строке «Выйти на дело» выбери его клавишами A/D."]]},
 }
-const STORY_STYLES := {"Мать": "trader_w", "Ходжа Салим": "merchant", "Мирзо-домла": "elder", "Карим": "citizen2", "Нигора": "trader_w"}
+const STORY_STYLES := {"Мать": "trader_w", "Ходжа Салим": "merchant", "Мирзо-домла": "elder", "Карим": "citizen2", "Нигора": "trader_w", "Зулмат-бек": "emir"}
+# финалы: основа + слова скупщика (пощадил или нет) + последняя строка
+const ENDINGS := {
+	"end_throne": {"title": "Трон Самарканда", "lines": [
+		["", "Зулмат-бек лежит у подножия трона. Перстень с чёрным камнем и золотым львом у меня."],
+		["Нигора", "Стража бросает сабли. Старые слуги помнят эмира Данияла и узнают его печать."]],
+		"spare": ["Ходжа Салим", "Я сдержал слово: ворота открыты, и базар на твоей стороне."],
+		"kill": ["", "Скупщика больше нет, и город принимает меня настороженно. Доверие придётся заслужить."],
+		"last": [["Мирзо-домла", "{name}, сын Данияла, теперь ты эмир Самарканда. Правь лучше того, кто правил до тебя."],
+			["", "Конец истории. Но город остаётся: выходи на дело, как прежде, теперь уже по своим улицам."]]},
+	"end_rob": {"title": "Дорога в Бухару", "lines": [
+		["", "Перстень Зулмат-бека у меня, а он и не заметил. Утром он проснётся без печати и без казны."],
+		["Нигора", "Беги, {name}. Без перстня он не эмир: ни мулла, ни купцы не признают его указов."]],
+		"spare": ["Ходжа Салим", "Караван в Бухару уходит на рассвете. Караванщику я сказал, что ты мой племянник."],
+		"kill": ["", "Скупщика больше нет: из города пришлось уходить ночью, через стену."],
+		"last": [["", "Конец истории. В Бухаре тоже есть базар. А в Самарканд можно вернуться: логово ждёт."]]},
+}
 const LETTER_SPOTS := {"bazaar": Vector2(14.6, 9.6), "registan": Vector2(11.4, 12.4), "mahalla": Vector2(16.4, 6.6), "shahizinda": Vector2(20.2, 8.4)}
 const NAME_MAX := 14
 
@@ -7386,6 +7527,10 @@ func _story_cond(id: String) -> bool:
 			return _story_seen("letter_bazaar") and _story_seen("letter_mahalla")
 		"palace":
 			return _story_seen("maid") and bool(story["keys"])
+		"end_throne":
+			return story.get("ending", "") == "throne"
+		"end_rob":
+			return story.get("ending", "") == "rob"
 	if id.begins_with("letter_"):
 		return id.substr(7) in lt
 	return false
@@ -7402,13 +7547,24 @@ func _story_check() -> void:
 
 
 func _story_play(id: String) -> void:
-	var sd: Dictionary = STORY_SCENES[id]
+	var sd: Dictionary = _scene_def(id)
 	scene = {"id": id, "lines": (sd["lines"] as Array).duplicate(), "i": 0, "choice": sd.get("choice", []), "picked": ""}
 	if not _story_seen(id):
 		story["seen"].append(id)
 	if id == "friend":
 		story["friend"] = true
 	_save()
+
+
+func _scene_def(id: String) -> Dictionary:
+	if not ENDINGS.has(id):
+		return STORY_SCENES[id]
+	var ed: Dictionary = ENDINGS[id]
+	var ls: Array = (ed["lines"] as Array).duplicate()
+	var fk: String = "spare" if story.get("fence", "") == "spare" else "kill"
+	ls.append(ed[fk])
+	ls.append_array(ed["last"])
+	return {"title": ed["title"], "lines": ls, "art": "end"}
 
 
 func _story_fill(t: String) -> String:
@@ -7475,7 +7631,7 @@ func _spr_rig_on(c: CanvasItem, style: String, face: float, anim: String, frame:
 
 func _draw_scene(c: CanvasItem) -> void:
 	var f := ThemeDB.fallback_font
-	var sd: Dictionary = STORY_SCENES[scene["id"]]
+	var sd: Dictionary = _scene_def(scene["id"])
 	c.draw_rect(Rect2(0, 0, 1280, 720), Color(0, 0, 0, 0.72))
 	var box := Rect2(150, 120, 980, 480)
 	c.draw_rect(box, Color(0.07, 0.05, 0.07, 0.96))
@@ -7488,6 +7644,8 @@ func _draw_scene(c: CanvasItem) -> void:
 	c.draw_rect(art, Color(0.03, 0.03, 0.06))
 	if sd.get("art", "") == "coup":
 		_draw_coup_art(c, art)
+	elif sd.get("art", "") == "end" and who == "":
+		_draw_end_art(c, art, String(scene["id"]))
 	elif who != "" and STORY_STYLES.has(who):
 		_draw_portrait_bg(c, art)
 		_spr_rig_on(c, STORY_STYLES[who], PI / 2.0, "idle", int(time * 2.0) % 2, art.position + Vector2(150, 262), 6)
@@ -7511,6 +7669,32 @@ func _draw_scene(c: CanvasItem) -> void:
 		hint = "E — закрыть"
 	c.draw_string(f, Vector2(tx, box.end.y - 30), hint, HORIZONTAL_ALIGNMENT_LEFT, -1, 20, Color("ffe9a0"))
 	c.draw_string(f, Vector2(box.position.x, box.end.y - 30), "%d / %d" % [int(scene["i"]) + 1, (scene["lines"] as Array).size()], HORIZONTAL_ALIGNMENT_RIGHT, box.size.x - 28, 16, Color(1, 1, 1, 0.45))
+
+
+# финал: вор на троне или вор с караваном под звёздами по дороге в Бухару
+func _draw_end_art(c: CanvasItem, r: Rect2, id: String) -> void:
+	if id == "end_throne":
+		_draw_portrait_bg(c, r)
+		c.draw_rect(Rect2(r.position + Vector2(20, 20), Vector2(260, 30)), Color("8a2a2a"))
+		for k in 13:
+			c.draw_rect(Rect2(r.position + Vector2(24 + k * 20, 26), Vector2(10, 18)), Color("e6b422") if k % 2 == 0 else Color("1f5a8a"))
+		Pix.spr(c, "throne", r.position + Vector2(150, 250), 7)
+		_spr_rig_on(c, _hero_style(), PI / 2.0, "idle", int(time * 2.0) % 2, r.position + Vector2(150, 232), 5)
+		return
+	c.draw_rect(Rect2(r.position, Vector2(r.size.x, 200)), Color("0b1030"))
+	for k in 40:
+		var sp := Vector2(fmod(float(k) * 73.1, r.size.x), fmod(float(k) * 37.7, 180.0))
+		var tw := 0.5 + 0.5 * sin(time * 2.0 + float(k))
+		c.draw_rect(Rect2(r.position + sp, Vector2(2, 2)), Color(1, 1, 0.9, 0.4 + 0.5 * tw))
+	c.draw_circle(r.position + Vector2(240, 50), 18.0, Color("f4ecd0"))
+	c.draw_circle(r.position + Vector2(248, 46), 16.0, Color("0b1030"))
+	c.draw_rect(Rect2(r.position + Vector2(0, 200), Vector2(r.size.x, 100)), Color("6a5030"))
+	for k in 5:
+		c.draw_circle(r.position + Vector2(30 + k * 60, 222), 30.0, Color("7a5c38"))
+	c.draw_rect(Rect2(r.position + Vector2(0, 230), Vector2(r.size.x, 70)), Color("7a5c38"))
+	var step := int(time * 4.0) % 2
+	Pix.spr(c, "a_camel", r.position + Vector2(110, 258), 5, step)
+	_spr_rig_on(c, _hero_style(), 0.0, "walk", int(time * 6.0) % 4, r.position + Vector2(210, 262), 4)
 
 
 func _draw_portrait_bg(c: CanvasItem, r: Rect2) -> void:
@@ -9218,8 +9402,8 @@ func _run_scenarios() -> void:
 	var g25 := god
 	god = true
 	var runs25 := 0
-	for di in 6:
-		start_district = [0, 1, 2, 0, 3, 3][di]
+	for di in 7:
+		start_district = [0, 1, 2, 0, 3, 3, 4][di]
 		daytime = di == 3 or di == 5
 		kit = KIT_ORDER[di % 3]
 		story["friend"] = true
@@ -9254,7 +9438,7 @@ func _run_scenarios() -> void:
 	god = g25
 	daytime = false
 	start_district = 0
-	out.append("25 fuzz runs=%d ok=%s" % [runs25, str(runs25 == 6)])
+	out.append("25 fuzz runs=%d ok=%s" % [runs25, str(runs25 == 7)])
 	mode = "play"
 	# 26. сюжет: имя, пролог, сцены по ходу забегов, письма, друг-сирота, служанка, выбор о скупщике, дворец открыт
 	story = {"seen": [], "letters": [], "fence": "", "friend": false, "keys": false, "ending": ""}
@@ -9602,6 +9786,67 @@ func _run_scenarios() -> void:
 	var ok30: bool = closed30 and open30 and night30 and hit30 and safe30 and day30
 	out.append("30 shahizinda dests=%s/%s night=%s trap_hit=%s trap_safe=%s day=%s ok=%s" % [str(closed30), str(open30), str(night30), str(hit30), str(safe30), str(day30), str(ok30)])
 	mode = "play"
+	# 31. дворец эмира и две концовки: открывается сценой «palace»; перстень со спины — «ушёл из города»,
+	# убить и поднять перстень — «трон»; финальная сцена учитывает судьбу скупщика; после финала Зулмат-бека нет
+	story = {"seen": [], "letters": [], "fence": "spare", "friend": false, "keys": true, "ending": ""}
+	hero_name = "Тимур"
+	var closed31: bool = not ("palace" in _dests())
+	story["seen"] = ["prologue", "fence_intro", "seal", "friend", "maid", "betrayal", "palace"]
+	var open31: bool = "palace" in _dests()
+	start_district = DISTRICTS.find("palace")
+	daytime = false
+	_new_run()
+	var z31: Enemy = null
+	for e31: Enemy in enemies:
+		if e31.boss == "zulmat":
+			z31 = e31
+	var npc31 := false
+	for p31 in props:
+		if p31["kind"] == "npc":
+			npc31 = true
+	var boss31: bool = z31 != null and z31.hp == 10 and z31.style == "emir" and npc31 and not hero.key
+	z31.robbed = true
+	_boss_robbed(z31)
+	var rob31: bool = hero.key and story["ending"] == "rob"
+	hero.pos = lvl.gate_pos + Vector2(0, 30)
+	enemies = []
+	_interact()
+	var win31: bool = mode == "win" and win_info.get("district", "") == "palace"
+	mode = "play"
+	_enter_lair()
+	var end31: bool = scene != null and scene["id"] == "end_rob" and str(scene["lines"]).contains("Караван в Бухару")
+	_scene_skip()
+	# второй путь: в бою, скупщик убит
+	story["ending"] = ""
+	story["fence"] = "kill"
+	story["seen"].erase("end_rob")
+	_new_run()
+	for e31: Enemy in enemies:
+		if e31.boss == "zulmat":
+			z31 = e31
+	_kill_enemy(z31, true)
+	var ring31: Dictionary = {}
+	for p31 in props:
+		if p31["kind"] == "ring":
+			ring31 = p31
+	var kill31: bool = not ring31.is_empty() and not hero.key
+	if kill31:
+		_take_prop(ring31)
+	kill31 = kill31 and hero.key and story["ending"] == "throne"
+	mode = "play"
+	_enter_lair()
+	var end31b: bool = scene != null and scene["id"] == "end_throne" and str(scene["lines"]).contains("через стену") == false and str(scene["lines"]).contains("настороженно")
+	_scene_skip()
+	_new_run()
+	var gone31 := true
+	for e31: Enemy in enemies:
+		if e31.boss == "zulmat":
+			gone31 = false
+	start_district = 0
+	mode = "play"
+	var ok31: bool = closed31 and open31 and boss31 and rob31 and win31 and end31 and kill31 and end31b and gone31
+	out.append("31 palace dests=%s/%s boss=%s rob=%s win=%s end_rob=%s kill=%s end_throne=%s post_game=%s ok=%s" % [str(closed31), str(open31), str(boss31), str(rob31), str(win31), str(end31), str(kill31), str(end31b), str(gone31), str(ok31)])
+	story = {"seen": [], "letters": [], "fence": "", "friend": false, "keys": false, "ending": ""}
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(save_path))
 	for l in out:
 		print("SCN ", l)

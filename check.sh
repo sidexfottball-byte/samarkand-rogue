@@ -68,6 +68,7 @@ echo "$out" | grep -q "SCN 27 difficulty .*ok=true" || { echo "ПЛОХО: сл�
 echo "$out" | grep -q "SCN 28 combat .*ok=true" || { echo "ПЛОХО: бой (праща, сабля, тихие убийства, тела)"; fail=1; }
 echo "$out" | grep -q "SCN 29 jitter .*ok=true" || { echo "ПЛОХО: что-то дёргается (стороны спрайтов, животные)"; fail=1; }
 echo "$out" | grep -q "SCN 30 shahizinda .*ok=true" || { echo "ПЛОХО: Шахи-Зинда (открытие, люди, ловушки)"; fail=1; }
+echo "$out" | grep -q "SCN 31 palace .*ok=true" || { echo "ПЛОХО: дворец и концовки"; fail=1; }
 
 [ "$fail" = 0 ] && echo "ВСЁ ОК" || echo "ЕСТЬ ОШИБКИ"
 exit $fail
