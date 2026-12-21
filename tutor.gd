@@ -3,11 +3,9 @@ extends RefCounted
 # Backspace пропускает всё. Показывается один раз: в сохранении остаётся отметка.
 
 const STEPS := [
-	["lair", "walk", "Пройдись по комнате: клавиши W A S D"],
-	["lair", "chest", "Подойди к сундуку слева и нажми E — это твой тайник"],
-	["lair", "back", "Закрой меню клавишей Esc"],
-	["lair", "menu", "Tab — меню: мастера, дом, огород. Открой его и закрой клавишей Esc"],
-	["lair", "door", "Пора на дело: подойди к двери внизу комнаты и нажми E"],
+	["lair", "walk", "Пройдись: W A S D"],
+	["lair", "use", "Подойди к любой вещи и нажми E"],
+	["lair", "door", "Пора на дело: лестница наверху, E"],
 	["play", "sneak", "Держи Shift и иди: так тише и тебя труднее заметить"],
 	["play", "steal", "Зайди стражнику за спину и нажми E — срежь кошелёк"],
 	["play", "fight", "Если заметили: левая кнопка мыши — удар, Пробел — перекат"],
@@ -19,7 +17,6 @@ var enabled := false      # в тестах и на снимках обучен�
 var done := false
 var step := 0
 var t := 0.0
-var seen_menu := false
 var attacked := false
 var rolled := false
 
@@ -33,16 +30,11 @@ func restore(d) -> void:
 		d = {}
 	done = bool(d.get("done", false))
 	step = clampi(int(d.get("step", 0)), 0, STEPS.size() - 1)
-	# после перезапуска меню закрыто: начинаем с того шага, который можно выполнить сразу
-	if STEPS[step][1] == "back":
-		step -= 1
 
 
 # шаг, который сейчас на экране; "" — ничего не показываем
 func current(g) -> String:
 	if not enabled or done or g.mode != STEPS[step][0] or g.scene != null or g.jail != null or g.inspect != null:
-		return ""
-	if g.streets.board:
 		return ""
 	return STEPS[step][1]
 
@@ -65,7 +57,6 @@ func _first_play() -> int:
 
 func _next(g) -> void:
 	t = 0.0
-	seen_menu = false
 	attacked = false
 	rolled = false
 	g._sfx("coin", null, -10.0)
@@ -103,21 +94,12 @@ func update(g, dt: float) -> void:
 		else:
 			g._say("Обучение пропущено.", 3.0)
 		return
-	var walking: bool = g.streets.walking
 	match id:
 		"walk":
-			if walking and g.streets.home.distance_to(Vector2(372, 455)) > 50.0:
+			if g.den.pos.distance_to(g.den.START) > 50.0:
 				_next(g)
-		"chest":
-			if not walking and g.lair_tab == "stash":
-				_next(g)
-		"back":
-			if walking:
-				_next(g)
-		"menu":
-			if not walking:
-				seen_menu = true
-			elif seen_menu:
+		"use":
+			if g.den.used:
 				_next(g)
 		"sneak":
 			if g.hero.sneaking and g.hero.moving:
@@ -146,8 +128,8 @@ func draw(g, c) -> void:
 	var f := ThemeDB.fallback_font
 	# сверху по центру: не закрывает вора, сообщения и панели
 	var r := Rect2(310, 14, 660, 60)
-	if g.mode == "lair" and not g.streets.walking:
-		r = Rect2(36, 90, 672, 56)   # справа открыто меню
+	if g.mode == "lair":
+		r = Rect2(310, 590, 660, 60)   # сверху лестница и оружие
 	var glow := 0.65 + 0.35 * sin(g.time * 4.0)
 	c.draw_rect(r, Color(0.06, 0.08, 0.13, 0.93))
 	c.draw_rect(r, Color(0.96, 0.8, 0.5, glow), false, 2.0)

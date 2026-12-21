@@ -1,0 +1,603 @@
+extends RefCounted
+# Логово без меню, как в Soul Knight: большой зал и комнаты вокруг него.
+# Подошёл к вещи — E (иногда ещё F). Комнату покупаешь у её двери, цены видно сразу.
+# Что происходит при нажатии, решают прежние функции game.gd; здесь только комнаты и предметы.
+
+const Pix = preload("res://pix.gd")
+
+# комната: палитра, левый верхний угол картинки, ширина и высота пола в клетках
+const ROOM_ART := {
+	"living": ["lair", Vector2(432, 0), 16, 10],
+	"bedroom": ["lair", Vector2(0, 0), 7, 4],
+	"kitchen": ["lair", Vector2(0, 336), 7, 4],
+	"trophy": ["palace", Vector2(1296, 0), 7, 4],
+	"garden": ["mahalla", Vector2(1296, 336), 7, 4],
+	"pen": ["caravan", Vector2(432, 624), 16, 4],
+}
+# проёмы между залом и комнатами
+const DOORS := {
+	"bedroom": Rect2(376, 160, 112, 96),
+	"kitchen": Rect2(376, 456, 112, 96),
+	"trophy": Rect2(1240, 160, 112, 96),
+	"garden": Rect2(1240, 456, 112, 96),
+	"pen": Rect2(816, 568, 96, 160),
+}
+const SIZE := Vector2(1728, 960)
+const START := Vector2(864, 228)
+const SPEED := 230.0
+const GOLD := Color("f5cd7f")
+const INK := Color("111825")
+
+var pos := START
+var face := Vector2.DOWN
+var motion := Vector2.ZERO
+var used := false          # вор хоть раз что-то сделал в этот заход (для обучения)
+var pops: Array = []       # короткие всплывающие слова
+var tex := {}
+var torches := {}
+
+
+func enter() -> void:
+	pos = START
+	motion = Vector2.ZERO
+	face = Vector2.DOWN
+	pops = []
+	used = false
+
+
+# для демо-снимков: встать у нужных вещей
+func show(g, what: String) -> void:
+	var spot: Dictionary = {"arms": Vector2(624, 200), "stash": Vector2(600, 570), "home": Vector2(864, 560)}
+	if what in ["garden", "pen"]:
+		if not is_open(g, what):
+			g.rooms_open.append(what)
+		spot = {"garden": Vector2(1420, 550), "pen": Vector2(750, 850)}
+	pos = spot.get(what, pos)
+
+
+func bake() -> void:
+	for id in ROOM_ART:
+		var a: Array = ROOM_ART[id]
+		tex[id] = Pix.texture(Pix.bake_room(a[0], a[2], a[3], 4, 0.34))
+		var list := []
+		for t: Vector2 in Pix.last_torches:
+			list.append(a[1] + Vector2(t.x + 1.0, 15.0) * 3.0)
+		torches[id] = list
+
+
+func floor_of(id: String) -> Rect2:
+	var a: Array = ROOM_ART[id]
+	return Rect2(a[1] + Vector2(48, 96), Vector2(a[2], a[3]) * 48.0)
+
+
+func is_open(g, id: String) -> bool:
+	return id in g.rooms_open
+
+
+# ---------- ходьба ----------
+
+func can_stand(g, p: Vector2) -> bool:
+	for corner in [Vector2(-14, -8), Vector2(14, -8), Vector2(-14, 4), Vector2(14, 4)]:
+		var q: Vector2 = p + corner
+		var ok := false
+		for id in ROOM_ART:
+			if is_open(g, id) and floor_of(id).has_point(q):
+				ok = true
+				break
+			if DOORS.has(id) and is_open(g, id) and DOORS[id].has_point(q):
+				ok = true
+				break
+		if not ok:
+			return false
+	return true
+
+
+func walk(g, from: Vector2, step: Vector2, solids: Array) -> Vector2:
+	var p := from
+	for axis in [Vector2(step.x, 0), Vector2(0, step.y)]:
+		var next: Vector2 = p + axis
+		if not can_stand(g, next):
+			continue
+		var hit := false
+		for r: Rect2 in solids:
+			if r.has_point(next) and not r.has_point(p):
+				hit = true
+				break
+		if not hit:
+			p = next
+	return p
+
+
+func cam(g) -> Vector2:
+	if g.inspect != null:
+		return Vector2(410, 0)   # зал виден слева от вопросов стражи
+	var t := pos - Vector2(640, 400)
+	return Vector2(clampf(t.x, 0.0, SIZE.x - 1280.0), clampf(t.y, 0.0, SIZE.y - 720.0)).round()
+
+
+func lights(g, time: float) -> PackedVector4Array:
+	var off := cam(g)
+	var arr := PackedVector4Array()
+	var i := 0
+	for id in ROOM_ART:
+		if not is_open(g, id):
+			continue
+		for t: Vector2 in torches.get(id, []):
+			var fl := 0.9 + 0.1 * sin(time * 9.0 + float(i) * 2.1)
+			arr.append(Vector4(t.x - off.x, t.y + 12.0 - off.y, 330.0, fl))
+			i += 1
+	arr.append(Vector4(pos.x - off.x, pos.y - 40.0 - off.y, 260.0, 0.6))
+	for spot: Vector2 in [Vector2(864, 340), Vector2(600, 470), Vector2(1130, 470), Vector2(864, 520)]:
+		arr.append(Vector4(spot.x - off.x, spot.y - off.y, 360.0, 0.72))
+	return arr
+
+
+# ---------- предметы ----------
+
+func _home_index(g, room: String, slot: int) -> int:
+	var ent: Array = g._home_entries()
+	for i in ent.size():
+		if ent[i].has("room") and ent[i]["room"]["id"] == room and int(ent[i]["slot"]) == slot:
+			return i
+	return -1
+
+
+func _stash_index(g, type: String, id: String) -> int:
+	var ent: Array = g._stash_entries()
+	for i in ent.size():
+		if ent[i].has("type") and ent[i]["type"] == type and ent[i]["id"] == id:
+			return i
+	return -1
+
+
+# всё, с чем можно взаимодействовать прямо сейчас
+func objects(g) -> Array:
+	var out := []
+	_hall(g, out)
+	_rooms(g, out)
+	_pets(g, out)
+	return out
+
+
+func _hall(g, out: Array) -> void:
+	out.append({"kind": "exit", "pos": Vector2(864, 132), "r": 66.0, "verb": "на дело", "info": g.DEST_NAMES[g.dest],
+		"act": func():
+			g.daytime = g._clock_is_day()
+			g._new_run(),
+		"alt": "другое место", "alt_act": func():
+			var dl: Array = g._dests()
+			g.dest = dl[(dl.find(g.dest) + 1) % dl.size()]
+			g._save()})
+	for i in g.KIT_ORDER.size():
+		var id: String = g.KIT_ORDER[i]
+		var kd: Dictionary = g.KITS[id]
+		var own: bool = id in g.kits_own
+		out.append({"kind": "kit", "id": id, "pos": Vector2(552 + i * 72, 128), "r": 72.0,
+			"verb": ("взять" if own else "купить") + ": " + String(kd["name"]).to_lower(), "price": -1 if own else int(kd["cost"]),
+			"act": func(): return g._arms_act(i), "done": "С собой"})
+	var k := 0
+	for b in g.BLADES.keys():
+		if g.blades_own.has(b):
+			var idx := _stash_index(g, "blade", b)
+			var hid: bool = g._stash_has("blade", b)
+			out.append({"kind": "blade", "id": b, "pos": Vector2(958 + k * 50, 128), "r": 64.0, "hid": hid,
+				"verb": "достать клинок" if hid else "спрятать клинок",
+				"act": func(): return g._stash_activate(idx), "done": "Готово", "fail": "Под полом нет места"})
+			k += 1
+	var job: int = g.streets.job
+	out.append({"kind": "board", "pos": Vector2(1140, 132), "r": 76.0,
+		"verb": "взять заказ" if job < 0 else "другой заказ",
+		"info": "" if job < 0 else "%s · %s · %d" % [g.streets.HOMES[job], g.streets.GOODS[job], g.streets.FEES[job] + maxi(g.streets.rep, 0) * 3],
+		"act": func():
+			g.streets.job = (g.streets.job + 1) % 6
+			g.dest = "bazaar" if g.streets.job < 3 else "mahalla"
+			g._save(),
+		"alt": "" if job < 0 else "отказаться", "alt_act": func():
+			g.streets.job = -1
+			g._save()})
+	# писец читает вязь на клинках
+	var sb: String = g._scribe_blade()
+	var scribe := {"kind": "scribe", "pos": Vector2(1140, 330), "r": 60.0, "verb": "писец", "info": "читает вязь на клинках",
+		"act": func(): return g._scribe(), "keep": true, "solid": Rect2(1118, 310, 44, 28)}
+	if sb != "":
+		var days := int(g.blades_own[sb]["days"])
+		scribe["verb"] = "прочесть надпись" if days < 0 else "ждать день"
+		scribe["price"] = g.SCRIBE_COST if days < 0 else g.SCRIBE_WAIT
+		scribe["info"] = "" if days < 0 else "ещё %s" % g._days(days)
+	out.append(scribe)
+	out.append({"kind": "table", "pos": Vector2(590, 300), "r": 70.0, "verb": "поесть", "price": g._meal_cost(),
+		"act": func(): return g._lair_meal(), "done": "Сыт", "fail": "Уже сыт", "solid": Rect2(550, 274, 80, 34)})
+	# улучшения: шесть подставок посреди зала
+	for i in g.UPGRADES.size():
+		var u: Dictionary = g.UPGRADES[i]
+		var cost: int = g._up_cost(u["id"])
+		var at := Vector2(756 + (i % 3) * 108, 318 + (i / 3) * 112)
+		out.append({"kind": "upgrade", "id": u["id"], "pos": at, "r": 62.0, "lv": g._up(u["id"]), "max": u["costs"].size(),
+			"verb": String(u["name"]).to_lower(), "price": cost, "info": SHORT.get(u["id"], ""),
+			"act": func(): return g._buy(u["id"]), "done": SHORT.get(u["id"], "Готово"), "fail": "Больше некуда",
+			"solid": Rect2(at.x - 20, at.y - 18, 40, 22)})
+	out.append({"kind": "chest", "pos": Vector2(600, 530), "r": 62.0, "verb": "спрятать 50 под пол", "info": "под полом: %d" % g.stash["coins"],
+		"act": func(): return g._stash_activate(0), "done": "Спрятано", "fail": "Нечего прятать",
+		"alt": "достать", "alt_act": func(): return g._stash_activate(1), "solid": Rect2(570, 506, 60, 30)})
+	var cx := 0
+	for cid in g.CLOTHES.keys():
+		var cd: Dictionary = g.CLOTHES[cid]
+		var own: bool = cid in g.clothes_own
+		if not own and int(cd["price"]) < 0:
+			continue
+		var worn: bool = g._wearing(cid)
+		var o := {"kind": "cloth", "id": cid, "pos": Vector2(686 + cx * 62, 534), "r": 46.0, "worn": worn,
+			"hid": g._stash_has("cloth", cid),
+			"verb": ("снять" if worn else "надеть") if own else "купить: " + String(cd["name"]).to_lower(),
+			"price": -1 if own else int(cd["price"]),
+			"act": func(): return g._cloth_activate(cid)}
+		if own and cid == "uniform":
+			var idx := _stash_index(g, "cloth", cid)
+			o["alt"] = "достать из-под пола" if o["hid"] else "спрятать под пол"
+			o["alt_act"] = func(): return g._stash_activate(idx)
+		out.append(o)
+		cx += 1
+	out.append({"kind": "bed", "pos": Vector2(1110, 530), "r": 66.0, "verb": "спать", "info": "до вечера" if g._clock_is_day() else "до утра",
+		"act": func(): g._sleep(), "done": "Выспался"})
+
+
+const SHORT := {"hp": "+1 сердце", "quiet": "тише шаги", "knives": "+1 нож", "edge": "оружие крепче", "picks": "замки легче", "fingers": "крадёшь быстрее"}
+# где стоит мебель в комнатах
+const SLOTS := {
+	"living:0": Vector2(980, 540), "bedroom:0": Vector2(200, 230), "kitchen:0": Vector2(140, 540), "kitchen:1": Vector2(300, 540),
+	"trophy:0": Vector2(1400, 230), "trophy:1": Vector2(1512, 230), "trophy:2": Vector2(1624, 230),
+}
+
+
+func _rooms(g, out: Array) -> void:
+	for r in g.ROOMS:
+		var id: String = r["id"]
+		if not is_open(g, id):
+			if not DOORS.has(id):
+				continue
+			var d: Rect2 = DOORS[id]
+			var idx := _home_index(g, id, -1)
+			# подходим к двери из зала: точка у самого порога
+			var hall := floor_of("living")
+			var near := Vector2(clampf(d.get_center().x, hall.position.x + 14.0, hall.end.x - 14.0), clampf(d.get_center().y + 30.0, hall.position.y, hall.end.y - 6.0))
+			out.append({"kind": "door", "id": id, "pos": d.get_center() + Vector2(0, 30), "near": near, "r": 70.0,
+				"verb": "открыть: " + String(r["name"]).to_lower(), "price": int(r["cost"]),
+				"act": func(): return g._home_activate(idx), "done": "Открыто"})
+			continue
+		for i in r["slots"].size():
+			var key := "%s:%d" % [id, i]
+			var want: String = r["slots"][i]
+			var at: Vector2 = SLOTS[key]
+			var fd: Dictionary = g.FURN[want]
+			var idx := _home_index(g, id, i)
+			if g.placed.has(key):
+				if want == "tahta":
+					out.append({"kind": "furn", "id": want, "pos": at, "r": 60.0, "verb": "спать",
+						"act": func(): g._sleep(), "done": "Выспался"})
+				else:
+					out.append({"kind": "furn", "id": want, "pos": at, "r": 0.0})
+				continue
+			var stock := int(g.furn_stock.get(want, 0))
+			out.append({"kind": "slot", "id": want, "pos": at, "r": 58.0,
+				"verb": ("поставить: " if stock > 0 else "купить: ") + String(fd["name"]).to_lower(),
+				"price": -1 if stock > 0 else int(fd["price"]),
+				"act": func(): return g._home_activate(idx), "done": "Готово"})
+	if is_open(g, "garden"):
+		g._ensure_beds()
+		for i in g.BEDS:
+			var b: Dictionary = g.beds[i]
+			var st: String = g._bed_state(b)
+			var o := {"kind": "bed_plot", "pos": Vector2(1420 + i * 112, 500), "r": 58.0, "state": st, "dry": int(b["watered"]) < g.day_n,
+				"crop": b["crop"], "grow": b["grow"], "act": func(): return g._garden_act(i)}
+			match st:
+				"empty":
+					o["verb"] = "посадить: " + String(g.CROPS[g.seed_pick]["name"]).to_lower()
+					o["price"] = int(g.CROPS[g.seed_pick]["seed"])
+					o["done"] = "Посажено"
+				"grow":
+					o["verb"] = "полить" if o["dry"] else "растёт"
+					o["done"] = "Полито"
+					o["fail"] = "Уже полито"
+				"ripe":
+					o["verb"] = "собрать"
+					o["done"] = "Собрано"
+				"rot":
+					o["verb"] = "выкопать"
+					o["done"] = "Чисто"
+			out.append(o)
+		out.append({"kind": "seeds", "pos": Vector2(1400, 608), "r": 48.0, "verb": "другие семена",
+			"info": g.CROPS[g.seed_pick]["name"],
+			"act": func():
+				var order := ["sabzi", "piyoz", "qovun"]
+				g.seed_pick = order[(order.find(g.seed_pick) + 1) % 3]})
+		out.append({"kind": "pantry", "pos": Vector2(1660, 608), "r": 48.0, "verb": "поесть из запасов", "count": g.pantry.size(),
+			"act": func(): return g._garden_act(g.BEDS), "done": "Вкусно", "fail": "Пусто или сыт"})
+
+
+func _pets(g, out: Array) -> void:
+	var open := is_open(g, "pen")
+	for i in g.pen.size():
+		var a: Dictionary = g.pen[i]
+		var an: Dictionary = g.ANIMALS[a["kind"]]
+		var at: Vector2 = Vector2(580 + i * 170, 850) if open else [Vector2(540, 390), Vector2(624, 420), Vector2(552, 462), Vector2(672, 470)][i % 4]
+		var o := {"kind": "animal", "id": a["kind"], "pos": at, "r": 66.0, "verb": an["cover"], "info": an["name"],
+			"act": func(): g._pen_hide_mark(i), "keep": true,
+			"alt": "продать", "alt_act": func(): g._pen_sell(i)}
+		if int(a["hid"]) != 0:
+			o["info"] = "%s · примета скрыта" % an["name"]
+		out.append(o)
+
+
+func nearest(list: Array) -> Dictionary:
+	var best := {}
+	var bd := 1.0
+	for o in list:
+		var r: float = o.get("r", 0.0)
+		if r <= 0.0:
+			continue
+		var d: float = pos.distance_to(o.get("near", o["pos"])) / r
+		if d < bd:
+			bd = d
+			best = o
+	return best
+
+
+func pop(text: String, at: Vector2) -> void:
+	pops = [{"text": text, "pos": at, "t": 1.4}]
+
+
+func use(g, o: Dictionary, alt: bool = false) -> void:
+	var cb: Callable = o["alt_act"] if alt else o["act"]
+	var price: int = o.get("price", -1)
+	var before: int = g.bank
+	g.lair_msg_t = 0.0
+	var ok = cb.call()
+	used = true
+	if g.mode != "lair":
+		return
+	if not o.get("keep", false):
+		g.lair_msg_t = 0.0
+	var text := ""
+	if ok is bool and not ok:
+		text = "Не хватает монет" if price > before else String(o.get("fail", ""))
+		if text == "":
+			g.lair_msg_t = 3.0
+	elif not alt:
+		text = o.get("done", "")
+	if text != "":
+		pop(text, o["pos"] + Vector2(0, 104.0 if o["pos"].y < 210.0 else -136.0))
+
+
+func update(g, dt: float) -> void:
+	for p in pops:
+		p["t"] -= dt
+		p["pos"].y -= 20.0 * dt
+	pops = pops.filter(func(p): return p["t"] > 0.0)
+	var list := objects(g)
+	var solids := []
+	for o in list:
+		if o.has("solid"):
+			solids.append(o["solid"])
+	motion = g.inp["move"].limit_length(1.0)
+	if motion.length() > 0.0:
+		face = motion
+		pos = walk(g, pos, motion * SPEED * dt, solids)
+	var near := nearest(list)
+	if near.is_empty():
+		return
+	if g.inp["interact"]:
+		use(g, near)
+	elif g.inp["steal2"] and near.get("alt", "") != "":
+		use(g, near, true)
+
+
+# ---------- рисование ----------
+
+func _text(c, s: String, at: Vector2, size: int, col: Color) -> void:
+	var f := ThemeDB.fallback_font
+	var w := f.get_string_size(s, HORIZONTAL_ALIGNMENT_LEFT, -1, size).x
+	c.draw_string(f, Vector2(roundf(at.x - w / 2.0), at.y), s, HORIZONTAL_ALIGNMENT_LEFT, -1, size, col)
+
+
+func _tag(g, c, at: Vector2, price: int) -> void:
+	var f := ThemeDB.fallback_font
+	var s := str(price)
+	var w := f.get_string_size(s, HORIZONTAL_ALIGNMENT_LEFT, -1, 16).x + 22.0
+	c.draw_rect(Rect2(at.x - w / 2.0 - 5, at.y - 14, w + 10, 19), Color(0, 0, 0, 0.65))
+	Pix.spr_center(c, "coin", Vector2(at.x - w / 2.0 + 7, at.y - 5), 2)
+	c.draw_string(f, Vector2(at.x - w / 2.0 + 20, at.y + 1), s, HORIZONTAL_ALIGNMENT_LEFT, -1, 16, GOLD if g.bank >= price else Color("d07060"))
+
+
+func draw(g, c) -> void:
+	c.draw_rect(Rect2(cam(g), Vector2(1280, 720)), Color("0b0710"))
+	for id in ROOM_ART:
+		var at: Vector2 = ROOM_ART[id][1]
+		c.draw_texture_rect(tex[id], Rect2(at, Vector2(tex[id].get_width(), tex[id].get_height()) * 3.0), false)
+	for id in DOORS:
+		var d: Rect2 = DOORS[id]
+		if is_open(g, id):
+			c.draw_rect(d, Color("5a4334"))
+			c.draw_rect(d, Color("2a1c14"), false, 4.0)
+		else:
+			# комната заперта: темно, в проёме дверь
+			var a: Array = ROOM_ART[id]
+			c.draw_rect(Rect2(a[1], Vector2(a[2] + 2, a[3] + 3) * 48.0), Color(0.03, 0.02, 0.07, 0.72))
+			var door := Rect2(d.get_center() - Vector2(30, 46), Vector2(60, 84))
+			c.draw_rect(door.grow(4), Color("20130c"))
+			c.draw_rect(door, Color("7a4a28"))
+			for k in 3:
+				c.draw_rect(Rect2(door.position.x + 14 + k * 16, door.position.y + 4, 3, door.size.y - 8), Color("5a3418"))
+			c.draw_rect(Rect2(door.position.x + 4, door.position.y + 20, 52, 6), Color("8a8a96"))
+			c.draw_rect(Rect2(door.get_center() + Vector2(-7, 4), Vector2(14, 13)), Color("f2c230"))
+	for id in ROOM_ART:
+		if is_open(g, id):
+			for t: Vector2 in torches.get(id, []):
+				Pix.spr(c, "flame", t, 3, int(g.time * 6.0 + t.x) % 2)
+	# ковры зала
+	var rug := Rect2(712, 262, 304, 250)
+	c.draw_rect(rug, Color("5a1f2a"))
+	c.draw_rect(rug.grow(-10), Color("c8a050"), false, 3.0)
+	if g.placed.get("living:0", "") != "":
+		Pix.spr(c, "f_kovyor_floor", Vector2(980, 566), 3)
+
+	var list := objects(g)
+	var order := list.duplicate()
+	order.sort_custom(func(a, b): return a["pos"].y < b["pos"].y)
+	var hero_done := false
+	for o in order:
+		if not hero_done and o["pos"].y > pos.y:
+			g.streets.person(c, g._hero_style(), pos, motion if motion.length() > 0.0 else face, g.time, motion.length() == 0.0)
+			hero_done = true
+		_draw_object(g, c, o)
+	if not hero_done:
+		g.streets.person(c, g._hero_style(), pos, motion if motion.length() > 0.0 else face, g.time, motion.length() == 0.0)
+	for o in list:
+		var price: int = o.get("price", -1)
+		if price > 0 and o["kind"] != "scribe" and o["kind"] != "table":
+			_tag(g, c, o["pos"] + Vector2(0, 20), price)
+	_draw_prompt(g, c, nearest(list))
+	for p in pops:
+		_text(c, p["text"], p["pos"], 18, Color(1, 0.93, 0.7, clampf(p["t"], 0.0, 1.0)))
+
+
+func _draw_prompt(g, c, o: Dictionary) -> void:
+	if o.is_empty():
+		return
+	var f := ThemeDB.fallback_font
+	var line := "E  " + String(o["verb"])
+	if o.get("alt", "") != "":
+		line += "     F  " + String(o["alt"])
+	var price: int = o.get("price", -1)
+	var info: String = o.get("info", "")
+	var w := f.get_string_size(line, HORIZONTAL_ALIGNMENT_LEFT, -1, 17).x
+	if price > 0:
+		line += "  "
+		w = f.get_string_size(line, HORIZONTAL_ALIGNMENT_LEFT, -1, 17).x
+	var pw := f.get_string_size(str(price), HORIZONTAL_ALIGNMENT_LEFT, -1, 17).x + 20.0 if price > 0 else 0.0
+	var iw := f.get_string_size(info, HORIZONTAL_ALIGNMENT_LEFT, -1, 14).x if info != "" else 0.0
+	var width := maxf(w + pw, iw) + 18.0
+	var height := 46.0 if info != "" else 28.0
+	var at: Vector2 = o["pos"]
+	# у северной стены подсказка под предметом, чтобы не уезжать за экран
+	var top := at.y + 34.0 if at.y < 210.0 else at.y - 108.0 - height + 28.0
+	var x := at.x - width / 2.0
+	var off := cam(g)
+	x = clampf(x, off.x + 8.0, off.x + 1272.0 - width)
+	c.draw_rect(Rect2(x, top, width, height), Color(0.04, 0.03, 0.08, 0.9))
+	c.draw_rect(Rect2(x, top, width, height), Color(0.96, 0.8, 0.5, 0.7), false, 2.0)
+	c.draw_string(f, Vector2(x + 9, top + 20), line, HORIZONTAL_ALIGNMENT_LEFT, -1, 17, Color("ffe9a0"))
+	if price > 0:
+		Pix.spr_center(c, "coin", Vector2(x + 9 + w + 5, top + 13), 2)
+		c.draw_string(f, Vector2(x + 9 + w + 18, top + 20), str(price), HORIZONTAL_ALIGNMENT_LEFT, -1, 17, GOLD if g.bank >= price else Color("d07060"))
+	if info != "":
+		c.draw_string(f, Vector2(x + 9, top + 39), info, HORIZONTAL_ALIGNMENT_LEFT, -1, 14, Color(1, 1, 1, 0.65))
+
+
+func _draw_object(g, c, o: Dictionary) -> void:
+	var p: Vector2 = o["pos"]
+	match o["kind"]:
+		"exit":
+			# лестница наверх в северной стене
+			c.draw_rect(Rect2(p.x - 40, 14, 80, 92), Color("20130c"))
+			c.draw_rect(Rect2(p.x - 34, 20, 68, 86), Color("0d0a14"))
+			for k in 6:
+				c.draw_rect(Rect2(p.x - 30 + k * 2, 96 - k * 14, 60 - k * 4, 6), Color("d8a860").darkened(k * 0.11))
+			c.draw_rect(Rect2(p.x - 40, 10, 80, 8), GOLD)
+		"kit":
+			var kd: Dictionary = g.KITS[o["id"]]
+			c.draw_rect(Rect2(p.x - 26, 38, 52, 62), Color(0.1, 0.05, 0.03, 0.55))
+			Pix.weapon(c, String(g.WEAPONS[kd["wid"]]["spr"]), Vector2(p.x, 90), -PI / 2.0 + 0.25, 3)
+			if g.kit == o["id"]:
+				c.draw_rect(Rect2(p.x - 24, 100, 48, 5), Color("7ee0a0"))
+		"blade":
+			if not o["hid"]:
+				if g._blade_known(o["id"]):
+					c.draw_circle(p + Vector2(0, -52), 24.0, Color(0.45, 1.0, 0.9, 0.12))
+				Pix.weapon(c, g.WEAPONS[o["id"]]["spr"], Vector2(p.x, 90), -PI / 2.0 + 0.12, 3)
+			else:
+				c.draw_rect(Rect2(p.x - 14, 108, 28, 6), Color("7ee0a0"))
+		"board":
+			c.draw_rect(Rect2(p.x - 46, 30, 92, 68), Color("20130c"))
+			c.draw_rect(Rect2(p.x - 42, 34, 84, 60), Color("8a5a30"))
+			for k in 3:
+				c.draw_rect(Rect2(p.x - 36 + k * 27, 40 + (k % 2) * 6, 20, 26), Color("e8d4a8"))
+				c.draw_rect(Rect2(p.x - 33 + k * 27, 47 + (k % 2) * 6, 14, 2), Color("6a4a2a"))
+			if g.streets.job >= 0:
+				c.draw_circle(Vector2(p.x + 36, 36), 7.0, Color("e0453a"))
+		"scribe":
+			var writing: bool = g._scribe_blade() != "" and int(g.blades_own[g._scribe_blade()]["days"]) > 0
+			Pix.shadow(c, p + Vector2(0, -3), 22.0, 0.5)
+			Pix.spr(c, "rig:elder:right:%s" % ("steal" if writing else "idle"), p, 3, int(g.time * (5.0 if writing else 2.0)) % (4 if writing else 2), true)
+			Pix.spr(c, "keyscroll", p + Vector2(-44, -30), 2)
+		"table":
+			Pix.shadow(c, p + Vector2(0, -3), 40.0, 0.45)
+			Pix.spr(c, "cushion", p + Vector2(-54, 24), 3)
+			Pix.spr(c, "cushion", p + Vector2(54, 24), 3)
+			Pix.spr(c, "table", p, 3)
+			Pix.spr_center(c, "plov", p + Vector2(0, -34), 2)
+		"upgrade":
+			# подставка с вещью мастера и метки купленных уровней
+			Pix.shadow(c, p + Vector2(0, -2), 24.0, 0.45)
+			c.draw_rect(Rect2(p.x - 22, p.y - 22, 44, 22), Color("3a2c3c"))
+			c.draw_rect(Rect2(p.x - 26, p.y - 28, 52, 8), Color("8a6a7a"))
+			Pix.spr_center(c, "ic_" + String(o["id"]), p + Vector2(0, -46 - absf(sin(g.time * 2.0 + p.x)) * 3.0), 3)
+			var n: int = o["max"]
+			for k in n:
+				c.draw_rect(Rect2(p.x - n * 6 + k * 12 + 1, p.y - 14, 9, 6), GOLD if k < int(o["lv"]) else Color("1c1422"))
+		"chest":
+			Pix.shadow(c, p + Vector2(0, -3), 28.0, 0.45)
+			Pix.spr(c, "chest", p, 3)
+			var tier: int = g._coin_tier()
+			if tier >= 0:
+				Pix.spr(c, "coinpile", p + Vector2(-52, 14), 3, tier)
+		"cloth":
+			Pix.shadow(c, p + Vector2(0, -2), 18.0, 0.4)
+			c.draw_rect(Rect2(p.x - 3, p.y - 44, 6, 44), Color("5a3418"))
+			c.draw_rect(Rect2(p.x - 16, p.y - 4, 32, 6), Color("5a3418"))
+			if not o["hid"]:
+				Pix.spr_center(c, "c_" + String(o["id"]), p + Vector2(0, -44), 2)
+			if o["worn"]:
+				c.draw_rect(Rect2(p.x - 14, p.y + 4, 28, 5), Color("7ee0a0"))
+		"bed":
+			Pix.shadow(c, p + Vector2(0, -3), 40.0, 0.35)
+			Pix.spr(c, "kurpacha", p, 3)
+		"furn":
+			Pix.shadow(c, p + Vector2(0, -3), 40.0, 0.35)
+			Pix.spr(c, "f_" + String(o["id"]), p, 3)
+		"slot":
+			# пустое место: пунктир и бледная вещь
+			var r := Rect2(p.x - 40, p.y - 44, 80, 46)
+			for k in 6:
+				c.draw_rect(Rect2(r.position.x + k * 15, r.position.y, 8, 3), Color(1, 0.9, 0.6, 0.6))
+				c.draw_rect(Rect2(r.position.x + k * 15, r.end.y, 8, 3), Color(1, 0.9, 0.6, 0.6))
+			Pix.spr(c, "f_" + String(o["id"]), p, 3, 0, false, Color(1, 1, 1, 0.3))
+		"bed_plot":
+			var soil := Rect2(p.x - 40, p.y - 40, 80, 46)
+			c.draw_rect(soil.grow(4), Color("3a2410"))
+			c.draw_rect(soil, Color("5a3a1c") if o["state"] != "grow" or o["dry"] else Color("40260f"))
+			var st: String = o["state"]
+			if st in ["grow", "ripe"]:
+				var frac: float = float(o["grow"]) / float(g.CROPS[o["crop"]]["days"])
+				for k in 3:
+					var bx := p.x - 22 + k * 22
+					var hgt := 8.0 + 22.0 * frac
+					c.draw_rect(Rect2(bx - 2, p.y - 8 - hgt, 4, hgt), Color("4a8a45"))
+					if st == "ripe":
+						c.draw_circle(Vector2(bx, p.y - 8 - hgt), 6.0, Color("e8a23a") if o["crop"] != "qovun" else Color("e0d050"))
+				if st == "grow" and o["dry"]:
+					c.draw_circle(Vector2(p.x, p.y - 56), 6.0, Color("5ac8f0"))
+			elif st == "rot":
+				c.draw_rect(Rect2(p.x - 24, p.y - 18, 48, 8), Color("2a2418"))
+		"seeds":
+			Pix.shadow(c, p + Vector2(0, -3), 20.0, 0.4)
+			Pix.spr(c, "sack", p, 3)
+		"pantry":
+			Pix.shadow(c, p + Vector2(0, -3), 20.0, 0.4)
+			Pix.spr(c, "crate", p, 3)
+			if int(o["count"]) > 0:
+				_text(c, "x%d" % o["count"], p + Vector2(0, -44), 16, GOLD)
+		"animal":
+			Pix.shadow(c, p + Vector2(0, -3), 34.0 if o["id"] == "camel" else 18.0, 0.4)
+			Pix.spr(c, "a_" + String(o["id"]), p, 3)
+		"door":
+			pass   # дверь нарисована вместе с проёмом

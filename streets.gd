@@ -55,8 +55,6 @@ func configure() -> void:
 	blocks.append(Rect2(bed-Vector2(61,41),Vector2(122,57)))
 	route = [Vector2(bed.x,aisle),Vector2(247,aisle),Vector2(1040,aisle)]
 
-const STATIONS = [Vector2(200,380),Vector2(150,458),Vector2(540,350),Vector2(640,410),Vector2(373,535),Vector2(110,528)]
-const ACTIONS = ["Открыть тайник","Спать","Поесть","Поговорить с писцом","Выйти на дело","Заказы"]
 var rep := 0
 var job := -1
 var delivered := 0
@@ -89,10 +87,6 @@ var target := 0
 var event := 0
 var event_pos := Vector2.ZERO
 var event_time := 0.0
-var board := false
-var walking := true            # в логове ходим сразу; false — открыто меню
-var home := Vector2(372,455)
-var selected := 0
 var note := ""
 var note_time := 0.0
 var reported := false
@@ -110,8 +104,6 @@ func restore(d) -> void:
 func reset_run() -> void:
 	cargo = false
 	reported = false
-	walking = true
-	board = false
 	place = "street"
 
 func arrive(g) -> void:
@@ -420,74 +412,6 @@ func message(s: String) -> void:
 	note = s
 	note_time = 3.5
 
-func station() -> int:
-	var result := -1
-	var dist := 72.0
-	for i in STATIONS.size():
-		var d := home.distance_to(STATIONS[i])
-		if d < dist:
-			dist = d
-			result = i
-	return result
-
-func walk_again(g) -> void:
-	walking = true
-	g.lair_tab = "masters"
-	motion = Vector2.ZERO
-
-func lair(g,dt: float) -> bool:
-	var j: bool = g._jp(KEY_J)
-	var esc: bool = g._jp(KEY_ESCAPE)
-	if j:
-		board = not board
-		if board:
-			selected = maxi(0,job)
-		return true
-	if board:
-		if esc:
-			board = false
-		elif g._jp(KEY_W) or g._jp(KEY_UP):
-			selected = (selected+5)%6
-		elif g._jp(KEY_S) or g._jp(KEY_DOWN):
-			selected = (selected+1)%6
-		elif g.inp.interact:
-			if job == selected:
-				job = -1
-			else:
-				job = selected
-				g.dest = "bazaar" if selected < 3 else "mahalla"
-			g._save()
-			board = false
-		return true
-	if not walking:
-		# открыто меню: Esc или Tab после последней вкладки возвращают к ходьбе
-		if esc or (g.inp.tab and g.lair_tab == "arms"):
-			walk_again(g)
-			return true
-		return false
-	if g.inp.tab:
-		walking = false
-		motion = Vector2.ZERO
-		g.lair_tab = "masters"
-		return true
-	motion = g.inp.move.limit_length(1)
-	if motion.length()>0:
-		face = motion
-	home = walk(home,motion*176*dt,Rect2(104,282,550,266),[Rect2(485,300,108,63),Rect2(169,342,62,47),Rect2(102,282,68,49),Rect2(598,491,58,50),Rect2(608,365,45,58)])
-	if g.inp.interact:
-		match station():
-			0:
-				walking = false
-				g.lair_tab = "stash"
-			1: g._sleep()
-			2: g._lair_meal()
-			3: g._scribe()
-			4:
-				g.daytime = g._clock_is_day()
-				g._new_run()
-			5: board = true
-	return true
-
 const GOLD = Color("f5cd7f")
 const TEAL = Color("86e5d1")
 const INK = Color("111825")
@@ -507,44 +431,9 @@ func person(c,style: String,p: Vector2,v: Vector2,t: float,still:=false) -> void
 	var moving := v.length()>0 and not still
 	Pix.spr(c,"rig:%s:%s:%s"%[style,look[0],"stride" if moving else "breathe"],p.round(),3,int(t*(24 if moving else 5))%(12 if moving else 16),look[1])
 
-func draw_home(g,c) -> void:
-	if walking:
-		c.draw_rect(Rect2(326,530,94,12),GOLD)
-		for p in STATIONS:
-			c.draw_circle(p+Vector2(0,-68),5,GOLD)
-	person(c,g._hero_style(),home,motion if walking else Vector2.ZERO,g.time)
-	var k := station()
-	if walking and not board and k>=0:
-		# что сделает E — прямо над вором
-		var line: String = "E  "+ACTIONS[k]+(": "+g.DEST_NAMES[g.dest] if k==4 else "")
-		var w := ThemeDB.fallback_font.get_string_size(line,HORIZONTAL_ALIGNMENT_LEFT,-1,17).x
-		c.draw_rect(Rect2(home.x-w/2.0-8,home.y-118,w+16,25),Color(0,0,0,0.75))
-		c.draw_string(ThemeDB.fallback_font,Vector2(home.x-w/2.0,home.y-100),line,HORIZONTAL_ALIGNMENT_LEFT,-1,17,GOLD)
-
 func status(g) -> String:
 	return "Уважение %+d    Розыск %d    Награда за голову %d" % [rep,g.heat,g.heat*25]
 
-func home_hud(g,c) -> void:
-	if board:
-		c.draw_rect(Rect2(0,0,1280,720),Color(0,0,0,0.75))
-		panel(c,Rect2(178,55,924,610))
-		label(c,Vector2(218,112),"Заказы на кражу",32,GOLD)
-		label(c,Vector2(218,150),status(g)+"    •    Выполнено %d"%delivered,18,TEAL)
-		for i in 6:
-			var y := 185+62*i
-			if selected == i:
-				c.draw_rect(Rect2(203,y-7,875,56),Color("294644"))
-			label(c,Vector2(218,y+18),CLIENTS[i],19,TEAL if job == i else GOLD)
-			label(c,Vector2(425,y+18),"Достань "+GOODS[i],19)
-			label(c,Vector2(425,y+40),("Базар" if i<3 else "Махалля")+"   /   "+HOMES[i],15,TEAL)
-			label(c,Vector2(942,y+18),"%d мон."%(FEES[i]+maxi(rep,0)*3),18,GOLD)
-			if job == i:
-				label(c,Vector2(218,y+40),"В работе",14,TEAL)
-		label(c,Vector2(218,594),"W/S   Выбор       E   %s       Esc   Назад"%("Отказаться" if selected == job else ("Сменить заказ" if job>=0 else "Взять заказ")),19)
-		label(c,Vector2(218,632),"Оплата после побега через ворота или люк. Можно взять один заказ.",17,GOLD)
-		return
-	if walking:
-		label(c,Vector2(0,702),"Tab  меню        J  заказы",14,Color(1,1,1,0.55),1280)
 func draw_street(g,c) -> void:
 	for i in doors.size():
 		var p := doors[i]

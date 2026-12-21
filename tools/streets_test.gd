@@ -94,16 +94,8 @@ static func run(g) -> bool:
 	s.job = -1
 	g._load_save()
 	old = old and s.job==4 and s.delivered==2
-	s.walking = true
-	g.inp.move = Vector2.RIGHT
-	g.inp.tab = false
-	s.lair(g,0.05)
-	var home: bool = s.home.x>372
-	for n in 6:
-		s.home = s.STATIONS[n]
-		home = home and s.station()==n
-	print("STREETS routes=",route," alarms=",alarm," orders=",loot," guild=",guild," events=",errands," save=",old," home=",home)
-	return route and alarm and loot and guild and errands and old and home
+	print("STREETS routes=",route," alarms=",alarm," orders=",loot," guild=",guild," events=",errands," save=",old)
+	return route and alarm and loot and guild and errands and old
 
 static func reachable(s) -> bool:
 	var pending := [s.window_pos,s.screen_pos,s.bed,s.chest(),s.table_pos]

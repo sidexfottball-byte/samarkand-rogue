@@ -72,7 +72,7 @@ grep -q "SCN 31 palace .*ok=true" <<< "$out" || { echo "ПЛОХО: дворец
 grep -q "SCN 32 guards .*ok=true" <<< "$out" || { echo "ПЛОХО: пёс, щитоносец, пинок"; fail=1; }
 grep -q "SCN 33 music .*ok=true" <<< "$out" || { echo "ПЛОХО: музыка"; fail=1; }
 grep -q "SCN 37 tutor steps=true done=true remembered=true" <<< "$out" || { echo "ПЛОХО: обучение сбивается с шагов"; fail=1; }
-grep -q "SCN 34b lair walk_by_default=true" <<< "$out" || { echo "ПЛОХО: в логове нельзя ходить сразу"; fail=1; }
+grep -q "SCN 34b lair walk=true buy_room=true enter_room=true" <<< "$out" || { echo "ПЛОХО: в логове не купить комнату или не войти в неё"; fail=1; }
 grep -q "SCN 34a karim_idle follows=true camera_on_hero=true" <<< "$out" || { echo "ПЛОХО: Карим без управления держит камеру или не идёт следом"; fail=1; }
 grep -q "SCN 34 coop .*ok=true" <<< "$out" || { echo "ПЛОХО: кооп"; fail=1; }
 grep -q "SCN 35 streets ok=true" <<< "$out" || { echo "ПЛОХО: улицы и заказы"; fail=1; }
