@@ -73,6 +73,13 @@ const STYLES := {
 		"pants": Color("5a1a2a"), "pants2": Color("3a1018"), "boots": Color("e6b422"), "boots2": Color("b8860b"),
 		"skirt": true, "mustache": true, "must": Color("120c0a"), "lw": 2, "hr": 4, "hry": 5, "sw": 5, "vest": false, "tw": 3,
 	},
+	"shield": {
+		"robe": Color("3a4a6a"), "robe2": Color("2a3650"), "trim": Color("c0c8d0"), "sash": Color("8a2a2a"), "sash2": Color("6a1a1a"), "buckle": Color("e0e6ea"),
+		"skin": Color("c08a60"), "skin2": Color("a07048"), "mouth": Color("8a4a3a"), "eye": Color("2a1a12"),
+		"hair": Color("1a1210"), "hair2": Color("3a2a20"), "hat": "turban", "hatc": Color("9aa4ae"), "hatc2": Color("6e7880"), "gem": Color("c0392b"),
+		"pants": Color("2a2a32"), "pants2": Color("1c1c22"), "boots": Color("2a1a10"), "boots2": Color("1a100a"),
+		"skirt": true, "mustache": true, "must": Color("1a1210"), "lw": 2, "hr": 4, "hry": 5, "sw": 5, "vest": false, "tw": 3,
+	},
 	"captain": {
 		"robe": Color("7a1f2a"), "robe2": Color("5a141e"), "trim": Color("f2c230"), "sash": Color("f2c230"), "sash2": Color("c08a10"), "buckle": Color("fff0a0"),
 		"skin": Color("c8906a"), "skin2": Color("a87450"), "mouth": Color("8a4a3a"), "eye": Color("2a1a12"),
@@ -169,7 +176,7 @@ const STYLES := {
 
 # сколько кадров в какой анимации
 const FRAMES := {"idle": 2, "walk": 4, "run": 4, "sneak": 4, "steal": 4, "stab": 4, "pick": 4, "alert": 3, "die": 3,
-	"slash": 4, "throw": 4, "takedown": 4, "hurt": 2, "climb": 2, "dig": 4, "eat": 2, "drag": 4, "beckon": 2, "play": 2, "search": 2, "doze": 2, "crouch": 2}
+	"slash": 4, "throw": 4, "takedown": 4, "hurt": 2, "climb": 2, "dig": 4, "eat": 2, "drag": 4, "beckon": 2, "play": 2, "search": 2, "doze": 2, "crouch": 2, "kick": 4}
 
 
 # ---------- рисование ----------
@@ -394,6 +401,15 @@ static func _pose(anim: String, f: int) -> Dictionary:
 			pz["by"] = 1
 			pz["hd"] = 1
 			pz["arm"] = {"near": [1, 6, 0], "far": [1, 6, 0]}
+		"kick":
+			# пинок: отклонился назад, нога выброшена вперёд, руки для равновесия
+			var K := [[3, 2, 1, -1], [1, 4, 3, -1], [1, 5, 4, -2], [0, 2, 1, 0]]
+			var kk: Array = K[f % 4]
+			pz["phase"] = kk[0]
+			pz["stride"] = kk[1]
+			pz["lift"] = kk[2]
+			pz["lean"] = kk[3]
+			pz["arm"] = {"near": [-2, 4, 1], "far": [3, 3, 0]}
 		"crouch":
 			# присел и замер: ниже, чем при ходьбе крадучись
 			pz["crouch"] = 3

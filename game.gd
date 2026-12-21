@@ -294,6 +294,9 @@ class Hero:
 	var letters: Array = [] # найденные письма: прочтёшь в логове, когда сдашь добычу
 	var pets: Array = []    # уведённые животные: идут следом, станут твоими, когда сдашь добычу
 	var snack := 0          # узелок с едой с дастархана
+	var treats := 0         # лепёшки для собак стражи
+	var kick_t := 0.0       # пинок: идёт анимация
+	var kick_cd := 0.0
 	var cover_t := 0.0      # лежит, спрятав голову в чапан
 	var burned := false     # в форме стражника опознали: в этом забеге она уже не обманет
 	var new_clothes: Array = []   # снятая в забеге одежда: станет твоей, когда сдашь добычу
@@ -361,6 +364,9 @@ class Enemy:
 	var body_seen := false   # тело уже видела стража
 	var body_hidden := false # тело спрятано в темноте или у укрытия
 	var last_dir: Array = []  # сторона спрайта в прошлом кадре (без мигания у диагонали)
+	var fed_t := 0.0         # пёс накормлен: не лает
+	var bark_cd := 0.0
+	var brk_t := 0.0         # щитоносец сбит пинком: щит опущен
 	var boss := ""           # босс-цель кражи: changer (меняла Базара) или captain (начальник ночной стражи)
 
 
@@ -577,7 +583,7 @@ func _ready() -> void:
 				_win()
 			elif parts[0] in ["trade", "steal", "caught"]:
 				_demo_fair(parts[0])
-			elif parts[0] in ["barrel", "fountain", "crowd", "sell", "blade", "scribe", "hunger", "meal", "dusk", "bed", "home", "kazan", "cover", "uniform", "wardrobe", "inspect", "jail", "garden", "pen", "pets", "field", "changer", "captain", "tree", "fx", "takedown", "stun"]:
+			elif parts[0] in ["barrel", "fountain", "crowd", "sell", "blade", "scribe", "hunger", "meal", "dusk", "bed", "home", "kazan", "cover", "uniform", "wardrobe", "inspect", "jail", "garden", "pen", "pets", "field", "changer", "captain", "tree", "fx", "takedown", "stun", "hound", "kick"]:
 				_demo_new(parts[0])
 			elif parts[0] == "name":
 				mode = "name"
@@ -1085,8 +1091,10 @@ func _enemy(type: String, tx: float, ty: float, wps: Array, face: float = 0.0) -
 	e.pos = Vector2(tx, ty) * TS
 	e.face = face
 	e.base_face = face
-	e.hp = {"guard": 4, "archer": 3, "watch": 5}[type]
-	e.wid = {"guard": "spear", "archer": "bow", "watch": "sabre"}[type]
+	e.hp = int({"guard": 4, "archer": 3, "watch": 5, "hound": 2, "shield": 5}[type])
+	e.wid = String({"guard": "spear", "archer": "bow", "watch": "sabre", "hound": "dagger", "shield": "mace"}[type])
+	if type == "hound":
+		e.armed = false
 	for w in wps:
 		e.wps.append(Vector2(w) * TS)
 	enemies.append(e)
@@ -1108,7 +1116,8 @@ func _enemies_bazaar() -> void:
 	_enemy("guard", 46.0, 12.4, [Vector2(46, 12.4)], PI)
 	_boss_changer()
 	# хранилище
-	_enemy("guard", 8.0, 13.5, [Vector2(8, 13.5), Vector2(16, 13.5), Vector2(16, 11.4), Vector2(8, 11.4)])
+	# хранилище стережёт щитоносец: спереди его не взять
+	_enemy("shield", 8.0, 13.5, [Vector2(8, 13.5), Vector2(16, 13.5), Vector2(16, 11.4), Vector2(8, 11.4)])
 	# ворота
 	_enemy("guard", 55.0, 13.0, [Vector2(55, 13), Vector2(60, 13)])
 	_enemy("archer", 57.0, 15.6, [Vector2(57, 15.6)], -PI / 2.0)
@@ -1222,8 +1231,10 @@ func _props_mahalla() -> void:
 func _enemies_mahalla() -> void:
 	# мираб с фонарём обходит поле и арыки
 	_enemy("watch", 10.0, 36.0, [Vector2(10.0, 36.0), Vector2(27.0, 36.0), Vector2(27.0, 33.0), Vector2(10.0, 33.0)])
-	# сад
+	# сад и пёс садовника
 	_enemy("guard", 36.0, 36.6, [Vector2(36.0, 36.6), Vector2(59.0, 36.6)])
+	_enemy("hound", 40.0, 37.6, [Vector2(40.0, 37.6), Vector2(57.0, 37.6)])
+	_prop("non", 9.4, 37.4, [], false, "treat", {"label": "Лепёшка (для пса)", "time": 0.0})
 	# улица
 	_enemy("guard", 5.0, 23.6, [Vector2(5.0, 23.6), Vector2(59.0, 23.6)])
 	_enemy("guard", 32.5, 20.0, [Vector2(32.5, 20.0)], PI / 2.0)
@@ -1299,7 +1310,9 @@ func _enemies_shahizinda() -> void:
 	# лучник под аркой
 	_enemy("archer", 33.0, 7.4, [Vector2(33.0, 7.4)], PI / 2.0)
 	# сторож тайника
-	_enemy("guard", 40.0, 7.0, [Vector2(40.0, 7.0), Vector2(40.0, 8.6)], PI)
+	_enemy("shield", 40.0, 7.0, [Vector2(40.0, 7.0), Vector2(40.0, 8.6)], PI)
+	_enemy("hound", 10.0, 16.0, [Vector2(10.0, 16.0), Vector2(10.0, 35.0)])
+	_prop("non", 30.4, 41.2, [], false, "treat", {"label": "Лепёшка (для пса)", "time": 0.0})
 	# кладбища
 	_enemy("guard", 9.0, 12.0, [Vector2(9.0, 12.0), Vector2(9.0, 36.0)])
 	_enemy("guard", 54.5, 36.0, [Vector2(54.5, 36.0), Vector2(54.5, 12.0)])
@@ -1450,8 +1463,13 @@ func _enemies_palace() -> void:
 		z.nm = "Зулмат-бек"
 		z.hp = 10
 		z.wid = "sabre"
-		_enemy("guard", 30.0, 13.6, [Vector2(30.0, 13.6)], PI / 2.0)
-		_enemy("guard", 34.0, 13.6, [Vector2(34.0, 13.6)], PI / 2.0)
+		_enemy("shield", 30.0, 13.6, [Vector2(30.0, 13.6)], PI / 2.0)
+		_enemy("shield", 34.0, 13.6, [Vector2(34.0, 13.6)], PI / 2.0)
+	# псы дворца: в саду и у казны; Нигора оставила лепёшки
+	_enemy("hound", 28.0, 31.0, [Vector2(28.0, 31.0), Vector2(36.0, 31.0)])
+	_enemy("hound", 50.0, 33.0, [Vector2(50.0, 33.0), Vector2(57.0, 33.0)])
+	_prop("non", 11.4, 38.6, [], false, "treat", {"label": "Лепёшка (для пса)", "time": 0.0})
+	_prop("non", 13.0, 38.6, [], false, "treat", {"label": "Лепёшка (для пса)", "time": 0.0})
 	# сад и гарем
 	_enemy("watch", 26.0, 33.0, [Vector2(26.0, 33.0), Vector2(38.0, 33.0), Vector2(38.0, 37.6), Vector2(26.0, 37.6)])
 	# казна
@@ -1478,6 +1496,163 @@ func _ring_taken(how: String) -> void:
 		_say("Перстень снят с пальца Зулмат-бека, а он и не заметил. Уходи через ворота зала стражи.", 5.0)
 	else:
 		_say("Перстень у тебя. Уходи через ворота зала стражи: дворец уже на ногах.", 5.0)
+
+
+# ---------- новые стражники: пёс-ищейка, щитоносец; пинок ----------
+# Пёс ходит с дозором и чует вора за два с половиной шага: в бочке, в толпе, в хлопке и в темноте.
+# Учуял — лает, лай слышно далеко: стража идёт смотреть. Не чует только в воде (фонтан, арык)
+# и на дереве. Лепёшка (E рядом) — пёс грызёт её полминуты и молчит. Убить можно, но визжит.
+# Щитоносец спереди отбивает удары, ножи и камни; со спины или после пинка (V) щит опущен.
+const HOUND_NOSE := 125.0
+const KICK_RANGE := 78.0
+
+
+func _hound_smells(e: Enemy) -> bool:
+	var h := hero
+	if h.dead or h.pos.distance_to(e.pos) > HOUND_NOSE:
+		return false
+	if h.hide != null and h.hide["kind"] in ["fountain", "tree"]:
+		return false
+	if lvl.in_arik(h.pos):
+		return false
+	return true
+
+
+func _update_hound(e: Enemy, dt: float) -> void:
+	e.bark_cd = maxf(0.0, e.bark_cd - dt)
+	if e.fed_t > 0.0:
+		e.fed_t -= dt
+		if e.fed_t <= 0.0:
+			e.state = "patrol"
+		return
+	var smell := _hound_smells(e)
+	var see := _vision(e)
+	if e.windup > 0.0:
+		e.windup -= dt
+		if e.windup <= 0.0:
+			_enemy_strike(e)
+		return
+	if e.swing > 0.0:
+		e.swing -= dt
+		return
+	if smell or see > 0.0:
+		e.state = "chase"
+		e.alert = 1.0
+		e.unseen = 0.0
+		e.last_seen = hero.pos
+		if e.bark_cd <= 0.0:
+			e.bark_cd = 1.3
+			e.jump = 0.3
+			_sfx("shout", e.pos, -2.0, 0.3)
+			_float("Гав! Гав!", e.pos + Vector2(-34, -70), Color("ffd08a"))
+			_noise(hero.pos, 7.0)
+		var d := e.pos.distance_to(hero.pos)
+		if d < 58.0 and e.cd <= 0.0 and not _in_cover():
+			e.windup = 0.25
+			e.atk_dir = (hero.pos - e.pos).normalized()
+			e.cd = 1.1
+			return
+		if d > 40.0:
+			_follow(e, hero.pos, 175.0, dt)
+		else:
+			e.face = (hero.pos - e.pos).angle()
+		return
+	if e.state == "chase":
+		e.unseen += dt
+		_follow(e, e.last_seen, 150.0, dt)
+		if e.unseen > 3.0:
+			e.state = "patrol"
+			e.alert = 0.0
+		return
+	match e.state:
+		"look":
+			e.wait -= dt
+			if e.wait <= 0.0:
+				e.state = "patrol"
+		_:
+			e.state = "patrol"
+			_patrol(e, dt)
+
+
+func _shield_blocks(e: Enemy, dir: Vector2) -> bool:
+	if e.type != "shield" or e.dead or e.stun > 0.0 or e.brk_t > 0.0 or e.swing > 0.0:
+		return false
+	# удар летит навстречу лицу щитоносца: dir от вора к нему
+	return _angle_diff(e.face, (-dir).angle()) < 1.25
+
+
+func _kick(aim: Vector2) -> void:
+	var h := hero
+	h.face = (aim - h.pos).angle()
+	h.kick_t = 0.36
+	h.kick_cd = 2.2
+	h.atk_t = 0.25
+	h.atk_dur = 0.25
+	h.atk_hit = true
+	_sfx("whoosh", null, -6.0, 0.2)
+	_noise(h.pos, 3.0 * _quiet_k(), true)
+	var best: Enemy = null
+	var bd := KICK_RANGE
+	for e: Enemy in enemies:
+		if e.dead or _is_civ(e):
+			continue
+		var to := e.pos - h.pos
+		if to.length() < bd and _angle_diff(h.face, to.angle()) < 1.1:
+			bd = to.length()
+			best = e
+	if best == null:
+		return
+	var kd := (best.pos - h.pos).normalized()
+	best.kb = kd * 420.0
+	best.windup = 0.0
+	best.stun = 2.0 if best.type == "hound" else 1.3
+	best.flash = 0.12
+	_sfx("thud", best.pos, -3.0)
+	_fx_burst(best.pos + Vector2(0, -30), 6, Color(0.7, 0.6, 0.45, 0.7), 120.0, 0.3)
+	if best.type == "shield":
+		best.brk_t = 2.4
+		_float("Щит выбит!", best.pos + Vector2(-50, -100), Color("ffe08a"))
+	elif best.type == "hound":
+		_float("Скулит!", best.pos + Vector2(-30, -70), Color("ffd08a"))
+	else:
+		_float("Пинок!", best.pos + Vector2(-30, -100), Color("ffe08a"))
+	if best.state != "chase":
+		best.alert = 1.0
+		best.last_seen = h.pos
+	stat["kicks"] = int(stat.get("kicks", 0)) + 1
+
+
+func _draw_hound(e: Enemy) -> void:
+	var c := world
+	var fr := int(e.t * 10.0) % 2 if e.moving else 0
+	var flip := cos(e.face) < 0.0
+	var mod := Color(0.55, 0.45, 0.42)
+	if e.flash > 0.0:
+		mod = Color(1.6, 1.6, 1.6)
+	var by := 0.0
+	if e.dead:
+		mod = Color(0.4, 0.35, 0.33)
+	elif e.jump > 0.0:
+		by = -6.0
+	if not e.dead:
+		Pix.shadow(c, e.pos + Vector2(0, -3), 20.0, 0.45)
+	Pix.spr(c, "a_dog", e.pos + Vector2(0, by), 4, fr, flip, mod)
+	# ошейник стражи
+	if not e.dead:
+		c.draw_rect(Rect2(e.pos + Vector2(14 if not flip else -22, -34 + by), Vector2(8, 4)), Color("c0392b"))
+	# лай: облачко над мордой, пока пёс чует вора
+	if not e.dead and e.state == "chase" and e.fed_t <= 0.0 and e.stun <= 0.0:
+		var f := ThemeDB.fallback_font
+		var bp := e.pos + Vector2(10 if not flip else -70, -62)
+		c.draw_rect(Rect2(bp, Vector2(60, 24)), Color(1, 1, 1, 0.85))
+		c.draw_string(f, bp + Vector2(6, 18), "Гав!", HORIZONTAL_ALIGNMENT_LEFT, -1, 16, Color("2a1a12"))
+	if e.fed_t > 0.0 and not e.dead:
+		var hb := 0.5 + 0.5 * sin(time * 4.0)
+		c.draw_circle(e.pos + Vector2(0, -58 - hb * 6.0), 5.0, Color(1, 0.4, 0.5, 0.8))
+	elif e.stun > 0.0 and not e.dead:
+		for k in 3:
+			var sa := time * 5.0 + float(k) * TAU / 3.0
+			c.draw_rect(Rect2(e.pos.x + cos(sa) * 14.0 - 2.0, e.pos.y - 50.0 + sin(sa) * 4.0, 4, 4), Color("ffe08a"))
 
 
 # ---------- боссы: цели кражи ----------
@@ -1566,6 +1741,9 @@ func _enemies_registan() -> void:
 	_enemy("watch", 27.0, 27.0, [Vector2(27.0, 27.0), Vector2(37.0, 27.0)])
 	# двор Улугбека и библиотека
 	_enemy("guard", 6.0, 22.5, [Vector2(6.0, 22.5), Vector2(12.0, 22.5)])
+	# пёс-ищейка у двора Улугбека и лепёшка у южного въезда
+	_enemy("hound", 7.0, 22.0, [Vector2(7.0, 22.0), Vector2(12.6, 22.0)])
+	_prop("non", 33.4, 41.0, [], false, "treat", {"label": "Лепёшка (для пса)", "time": 0.0})
 	_enemy("watch", 5.0, 11.6, [Vector2(5.0, 11.6), Vector2(13.0, 11.6)])
 	# Тилля-Кори
 	_enemy("archer", 37.6, 8.2, [Vector2(37.6, 8.2)], PI / 2.0)
@@ -1651,6 +1829,7 @@ func _poll_input() -> void:
 	inp["tab"] = _jp(KEY_TAB)
 	inp["cover"] = _jp(KEY_C)
 	inp["call"] = _jp(KEY_G)
+	inp["kick"] = _jp(KEY_V)
 	inp["num"] = 0
 	for nk in 5:
 		if _jp(KEY_1 + nk):
@@ -2259,6 +2438,8 @@ func _update_hero(dt: float) -> void:
 		_actions(dt)
 	_update_crowd()
 	_update_traps()
+	h.kick_t = maxf(0.0, h.kick_t - dt)
+	h.kick_cd = maxf(0.0, h.kick_cd - dt)
 	_update_pets(dt)
 	_update_friend(dt)
 	_update_drag()
@@ -2310,6 +2491,9 @@ func _actions(_dt: float) -> void:
 		return
 	if inp.get("call", false) and friend != null:
 		_friend_distract()
+	if inp.get("kick", false) and h.kick_cd <= 0.0 and h.atk_t <= 0.0:
+		_kick(aim)
+		return
 	if inp["cover"]:
 		if _wearing("chapan"):
 			h.cover_t = COVER_TIME
@@ -2418,6 +2602,15 @@ func _hurt_enemy(e: Enemy, dmg: int, dir: Vector2, stun: float) -> void:
 	if _is_civ(e):
 		_hurt_civ(e, dmg, dir, stun)
 		return
+	if _shield_blocks(e, dir):
+		e.flash = 0.08
+		_sfx("hit", e.pos, -6.0, 0.4)
+		_fx_burst(e.pos + Vector2.from_angle(e.face) * 22.0 + Vector2(0, -40), 6, Color("cfe8ff"), 180.0, 0.25)
+		_float("Щит!", e.pos + Vector2(-20, -100), Color("cfe8ff"))
+		hero.kb = dir * -160.0
+		if e.state != "chase":
+			_set_chase(e)
+		return
 	e.hp -= dmg
 	e.flash = 0.18
 	e.kb = dir * 260.0
@@ -2524,9 +2717,14 @@ func _interact_target() -> Dictionary:
 			continue
 		if e.windup > 0.0 and e.pos.distance_to(h.pos) < 110.0:
 			return {"type": "disarm", "obj": e, "label": "Обезоружить"}
+	# собаке стражи — лепёшку: замолкает и машет хвостом
+	if h.treats > 0:
+		for e: Enemy in enemies:
+			if e.type == "hound" and not e.dead and e.fed_t <= 0.0 and e.pos.distance_to(h.pos) < 110.0:
+				return {"type": "feed", "obj": e, "label": "Кинуть лепёшку псу (%d)" % h.treats}
 	# карманная кража со спины
 	for e: Enemy in enemies:
-		if e.dead or e.robbed or e.state == "chase" or e.alert > 0.8 or _is_civ(e):
+		if e.dead or e.robbed or e.state == "chase" or e.alert > 0.8 or _is_civ(e) or e.type == "hound":
 			continue
 		var to := h.pos - e.pos
 		if to.length() < 78.0 and _angle_diff(e.face, to.angle()) > 1.9:
@@ -2602,6 +2800,15 @@ func _interact() -> void:
 			_noise(e.pos, 3.0, true)
 			if e.state != "chase":
 				_set_chase(e)
+		"feed":
+			var fe: Enemy = tg["obj"]
+			h.treats -= 1
+			fe.fed_t = 30.0
+			fe.state = "fed"
+			fe.alert = 0.0
+			fe.windup = 0.0
+			_sfx("eat", fe.pos, -6.0)
+			_float("Пёс грызёт лепёшку", fe.pos + Vector2(-70, -60), Color("7ee0a0"))
 		"pickpocket":
 			var pe: Enemy = tg["obj"]
 			var pt: float = float({"changer": 2.0, "captain": 1.6, "zulmat": 2.4}.get(pe.boss, 0.9) ) * _steal_k()
@@ -2675,6 +2882,12 @@ func _take_prop(p: Dictionary) -> void:
 	match p["kind"]:
 		"npc":
 			_say(String(p["say"]), 5.0)
+			return
+		"treat":
+			p["taken"] = true
+			h.treats += 1
+			_sfx("rustle", null, -8.0)
+			_float("Лепёшка для пса", h.pos + Vector2(-60, -90), Color("f4d03f"))
 			return
 		"ring":
 			p["taken"] = true
@@ -2927,7 +3140,8 @@ func _sight(e: Enemy) -> float:
 		return 150.0 if e.doze else 240.0
 	if e.type == "citizen":
 		return 230.0
-	return (470.0 if e.type == "watch" else 400.0) * float(DIFFS[difficulty]["sight"])
+	var base: float = {"watch": 470.0, "hound": 260.0, "shield": 380.0}.get(e.type, 400.0)
+	return base * float(DIFFS[difficulty]["sight"])
 
 
 # стража Регистана бдительнее: тревога растёт быстрее
@@ -2988,6 +3202,10 @@ func _update_enemy(e: Enemy, dt: float) -> void:
 		return
 	if e.type == "citizen":
 		_update_citizen(e, dt)
+		return
+	e.brk_t = maxf(0.0, e.brk_t - dt)
+	if e.type == "hound":
+		_update_hound(e, dt)
 		return
 	_check_bodies(e)
 	var see := _vision(e)
@@ -3174,7 +3392,7 @@ func _update_chase(e: Enemy, dt: float, see: float) -> void:
 		e.atk_dir = to.normalized()
 		e.cd = 1.0
 		return
-	_follow(e, e.last_seen if see <= 0.0 else hero.pos, 148.0, dt)
+	_follow(e, e.last_seen if see <= 0.0 else hero.pos, 118.0 if e.type == "shield" else 148.0, dt)
 
 
 func _enemy_strike(e: Enemy) -> void:
@@ -3360,7 +3578,7 @@ func _draw_world() -> void:
 	# список рисуемых: [y, kind, obj]
 	var ents := []
 	for p in props:
-		if p["taken"] and (p["kind"] in ["drop", "knives", "heart", "keyscroll", "furn", "animal", "snack", "keyring", "letter", "ring"] or p["name"] in PORTABLE or p["name"] == "coin"):
+		if p["taken"] and (p["kind"] in ["drop", "knives", "heart", "keyscroll", "furn", "animal", "snack", "keyring", "letter", "ring", "treat"] or p["name"] in PORTABLE or p["name"] == "coin"):
 			continue
 		if _in_view(p["pos"], 160.0):
 			ents.append([p["pos"].y, "prop", p])
@@ -3571,6 +3789,9 @@ func _draw_hero() -> void:
 	elif h.roll_t > 0.0:
 		anim = "sneak"
 		frame = 0
+	elif h.kick_t > 0.0:
+		anim = "kick"
+		frame = clampi(int((1.0 - h.kick_t / 0.36) * 4.0), 0, 3)
 	elif h.td_t > 0.0:
 		anim = "takedown"
 		frame = clampi(int((1.0 - h.td_t / 0.42) * 4.0), 0, 3)
@@ -3691,6 +3912,9 @@ func _draw_hero_weapon() -> void:
 
 func _draw_enemy(e: Enemy) -> void:
 	var c := world
+	if e.type == "hound":
+		_draw_hound(e)
+		return
 	var style := e.style if e.style != "" else e.type
 	var anim := "idle"
 	var frame := 0
@@ -3763,17 +3987,29 @@ func _draw_enemy(e: Enemy) -> void:
 		var tele := e.windup
 		var maxw := 0.7 if e.type == "archer" else 0.5
 		var a := clampf(1.0 - tele / maxw, 0.0, 1.0)
-		var ln: float = {"guard": 140.0, "watch": 122.0, "archer": 460.0}[e.type]
+		var ln: float = {"guard": 140.0, "watch": 122.0, "archer": 460.0, "shield": 110.0}.get(e.type, 120.0)
 		c.draw_line(e.pos, e.pos + ad * ln, Color(1, 0.2, 0.2, 0.15 + a * 0.5), 3.0 + a * 4.0)
 		dir = ad
-	if e.type == "guard":
+	if e.type == "shield":
+		# щит впереди (сбит пинком — опущен), булава в руке
+		var ma := dir.angle() - 0.9
+		if e.windup > 0.0:
+			ma = dir.angle() - 1.6
+		elif e.swing > 0.0:
+			ma = dir.angle() - 1.6 + 2.2 * (1.0 - e.swing / 0.3)
+		Pix.weapon(c, "mace", hand + Vector2.from_angle(ma) * 6.0, ma, 3)
+		var sp := e.pos + dir * (20.0 if e.brk_t <= 0.0 else 8.0) + Vector2(0, -30 if e.brk_t <= 0.0 else -10)
+		if sin(e.face) < -0.3:
+			sp.y -= 4.0
+		Pix.spr(c, "shield", sp + Vector2(0, 18), 3, 0, false, Color(0.8, 0.8, 0.8) if e.brk_t > 0.0 else Color.WHITE)
+	elif e.type == "guard" and e.wid != "sabre":
 		var ext := 0.0
 		if e.swing > 0.0:
 			ext = sin((1.0 - e.swing / 0.3) * PI) * 60.0
 		elif e.windup > 0.0:
 			ext = -14.0
 		Pix.weapon(c, "spear", hand + dir * (28.0 + ext) - dir * 28.0, dir.angle(), 3)
-	elif e.type == "watch":
+	elif e.type == "watch" or e.wid == "sabre":
 		# сабля: в замахе отведена назад, в ударе проходит дугой
 		var sa := dir.angle() + 0.9
 		if e.windup > 0.0:
@@ -3950,7 +4186,7 @@ func draw_hud(c: CanvasItem) -> void:
 		y += 26.0
 	if hint_t > 0.0 and mode == "play":
 		var a2 := clampf(hint_t, 0.0, 1.0)
-		var lines := ["WASD идти   Shift красться (тише и незаметнее)   Пробел перекат", "ЛКМ удар   ПКМ нож   E украсть, взломать, взять   R заново", "Удар в спину по ничего не подозревающему стражнику убивает тихо."]
+		var lines := ["WASD идти   Shift красться (тише и незаметнее)   Пробел перекат", "ЛКМ удар   ПКМ нож   V пинок   E украсть, взломать, взять   R заново", "Удар в спину по ничего не подозревающему стражнику убивает тихо."]
 		if _is_day():
 			lines = ["WASD идти   Пробел перекат   ЛКМ удар   ПКМ нож   R заново", "У прилавка: E торговать (1-3 выбор, E купить, T сбить цену)   F украсть", "Кради, пока торговец отвернулся. Стража хватает только того, кого заметили на краже."]
 		var yy := 150.0
@@ -5907,6 +6143,41 @@ func _demo_new(kind: String) -> void:
 		if e.type == "citizen" and e.state != "perform":
 			e.shout_cd = 99.0
 	match kind:
+		"hound":
+			# вор в бочке, пёс стражи учуял его и лает, стражник идёт на лай
+			var hb: Dictionary = {}
+			for p in props:
+				if p.get("hide", "") == "barrel" and (hb.is_empty() or p["pos"].distance_to(hero.pos) < hb["pos"].distance_to(hero.pos)):
+					hb = p
+			enemies = []
+			god = true
+			hero.pos = hb["pos"] + Vector2(40, 34)
+			_enter_hide(hb)
+			hero.hide["phase"] = "inside"
+			hero.hide["t"] = 1.3
+			hero.hide["left"] = 99.0
+			var dg := _enemy("hound", 0.0, 0.0, [])
+			dg.pos = hb["pos"] + Vector2(-40, 40)
+			dg.wps = [dg.pos]
+			var gd := _enemy("guard", 0.0, 0.0, [])
+			gd.pos = hb["pos"] + Vector2(420, 60)
+			gd.wps = [gd.pos]
+			gd.face = PI
+		"kick":
+			# пинок выбивает щит у щитоносца
+			kit = "knife"
+			enemies = []
+			god = true
+			var sh := _enemy("shield", 0.0, 0.0, [])
+			sh.pos = hero.pos + Vector2(62, 0)
+			sh.wps = [sh.pos]
+			sh.face = PI
+			sh.base_face = PI
+			sh.state = "look"
+			sh.wait = 99.0
+			hero.face = 0.0
+			_kick(sh.pos)
+			sh.kb = Vector2.ZERO
 		"takedown":
 			# вор подкрался со спины: над стражником подсказка, рядом тело, которое вор тащит к бочке
 			var g0: Enemy = null
@@ -9380,7 +9651,7 @@ func _run_scenarios() -> void:
 		var from24: Vector2 = lvl.start_pos * TS
 		var goals24 := [{"label": "ворота", "pos": lvl.gate_pos + Vector2(0, 20)}]
 		for p in props:
-			if p["kind"] in ["loot", "chest", "keychest", "hatch", "animal", "snack", "knives", "heart", "furn", "keyscroll", "trade", "hide"]:
+			if p["kind"] in ["loot", "chest", "keychest", "hatch", "animal", "snack", "knives", "heart", "furn", "keyscroll", "trade", "hide", "treat", "npc"]:
 				goals24.append({"label": String(p.get("label", p["name"])), "pos": p["pos"]})
 		for g in goals24:
 			var ok24 := false
@@ -9847,6 +10118,54 @@ func _run_scenarios() -> void:
 	var ok31: bool = closed31 and open31 and boss31 and rob31 and win31 and end31 and kill31 and end31b and gone31
 	out.append("31 palace dests=%s/%s boss=%s rob=%s win=%s end_rob=%s kill=%s end_throne=%s post_game=%s ok=%s" % [str(closed31), str(open31), str(boss31), str(rob31), str(win31), str(end31), str(kill31), str(end31b), str(gone31), str(ok31)])
 	story = {"seen": [], "letters": [], "fence": "", "friend": false, "keys": false, "ending": ""}
+	# 32. новые стражники: пёс чует вора в бочке и лает (стража идёт на лай), лепёшка его успокаивает;
+	# щитоносец отбивает удар спереди, со спины ранен; пинок выбивает щит, и удар спереди проходит
+	start_district = DISTRICTS.find("mahalla")
+	_new_run()
+	enemies = []
+	var dog32 := _enemy("hound", 20.0, 36.0, [Vector2(20.0, 36.0)])
+	var g32 := _enemy("guard", 20.0, 30.0, [Vector2(20.0, 30.0)], -PI / 2.0)
+	var bar32: Dictionary = {}
+	for p32 in props:
+		if p32.get("hide", "") == "barrel":
+			bar32 = p32
+	hero.pos = dog32.pos + Vector2(80, 0)
+	_enter_hide(bar32)
+	hero.hide["phase"] = "inside"
+	hero.pos = dog32.pos + Vector2(80, 0)
+	for k32 in 10:
+		_update_enemy(dog32, 0.1)
+		_update_enemy(g32, 0.1)
+	var bark32: bool = dog32.state == "chase" and g32.state == "investigate"
+	hero.hide = null
+	hero.treats = 1
+	var tg32 := _interact_target()
+	var feedable32: bool = tg32.get("type", "") == "feed"
+	_interact()
+	for k32 in 10:
+		_update_enemy(dog32, 0.1)
+	var fed32: bool = feedable32 and hero.treats == 0 and dog32.fed_t > 0.0 and dog32.state == "fed"
+	enemies = []
+	var sh32 := _enemy("shield", 20.0, 30.0, [Vector2(20.0, 30.0)], 0.0)
+	_hurt_enemy(sh32, 1, Vector2(-1, 0), 0.0)
+	var block32: bool = sh32.hp == 5
+	sh32.face = 0.0
+	_hurt_enemy(sh32, 1, Vector2(1, 0), 0.0)
+	var back32: bool = sh32.hp == 4
+	sh32.face = PI
+	sh32.stun = 0.0
+	sh32.state = "patrol"
+	hero.pos = sh32.pos + Vector2(-60, 0)
+	hero.kick_cd = 0.0
+	_kick(sh32.pos)
+	var broke32: bool = sh32.brk_t > 0.0 and sh32.stun > 0.0
+	_hurt_enemy(sh32, 1, Vector2(1, 0), 0.0)
+	var kicked32: bool = broke32 and sh32.hp == 3
+	enemies = []
+	start_district = 0
+	mode = "play"
+	var ok32: bool = bark32 and fed32 and block32 and back32 and kicked32
+	out.append("32 guards dog_barks=%s dog_fed=%s shield_blocks=%s shield_back=%s kick_breaks=%s ok=%s" % [str(bark32), str(fed32), str(block32), str(back32), str(kicked32), str(ok32)])
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(save_path))
 	for l in out:
 		print("SCN ", l)
