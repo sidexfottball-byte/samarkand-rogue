@@ -712,6 +712,15 @@ static func _make(name: String, frame: int) -> Image:
 			_r(i, 12, 16, 2, 2, Color("e0b040"))
 			_r(i, 0, 0, 22, 1, Color("c8a070"))
 			return _outline(_shade(i))
+		"letter":
+			# сложенная старая бумага с печатью
+			var i := _img(12, 9)
+			_r(i, 0, 1, 12, 8, Color("e8d6a8"))
+			_r(i, 0, 1, 12, 1, Color("f4e6c0"))
+			_r(i, 2, 3, 8, 1, Color("8a6a40"))
+			_r(i, 2, 5, 6, 1, Color("8a6a40"))
+			_r(i, 8, 5, 3, 3, Color("a8282a"))
+			return _outline(_shade(i))
 		"keyring":
 			# связка ключей на кольце
 			var i := _img(12, 10)
