@@ -72,7 +72,18 @@ const ROOMS := [
 	{"id": "bedroom", "name": "Спальня", "cost": 100, "slots": ["tahta"]},
 	{"id": "kitchen", "name": "Кухня", "cost": 120, "slots": ["dastarkhan", "kazan"]},
 	{"id": "trophy", "name": "Комната трофеев", "cost": 150, "slots": ["sunduk", "sunduk", "sunduk"]},
+	{"id": "garden", "name": "Огород во дворике", "cost": 90, "slots": []},
 ]
+
+# Огород (открывается в «Доме», грядки на вкладке «Огород»): сажаешь, поливаешь каждый день.
+# Не полил два дня подряд — урожай сгнил. Собранное лежит в запасах и портится (на дастархане дольше).
+const CROPS := {
+	"sabzi": {"name": "Морковь-сабзи", "seed": 3, "days": 2, "fill": 25},
+	"piyoz": {"name": "Лук", "seed": 2, "days": 2, "fill": 15},
+	"qovun": {"name": "Дыня", "seed": 6, "days": 4, "fill": 40},
+}
+const BEDS := 3
+const PANTRY_DAYS := 3
 const FURN := {
 	"kovyor": {"name": "Ковёр", "price": 70, "use": "Уют и отдых: +1 сердце в каждом забеге."},
 	"tahta": {"name": "Сандал-тахта", "price": 90, "use": "Кровать: сон почти без голода (−5), выспался — +2 ножа в следующий забег."},
@@ -385,7 +396,12 @@ var hot_stock := {}           # краденая мебель в запасе: i
 var hot_slots: Array = []     # места в доме, где стоит краденая мебель
 var inspect = null            # обыск: {"q": вопросы, "i": текущий, "fails": провалы, "log": итог}
 var jail = null               # зиндан: {"days": осталось, "served": отсижено, "dig": ночей подкопа, "robbed": логово обнесли}
-var stash_sel := 0      # днём у фонтана играет бахши, вокруг толпа
+var stash_sel := 0
+var beds: Array = []          # грядки: {"crop": "" или id, "grow": дней роста, "dry": дней без полива, "watered": последний день полива, "rot": сгнило}
+var pantry: Array = []        # запасы с огорода: {"id": культура, "day": когда собрано}
+var garden_day := 1           # до какого дня огород уже прожил
+var garden_sel := 0
+var seed_pick := "sabzi"      # днём у фонтана играет бахши, вокруг толпа
 
 
 func _ready() -> void:
@@ -466,7 +482,7 @@ func _ready() -> void:
 				_win()
 			elif parts[0] in ["trade", "steal", "caught"]:
 				_demo_fair(parts[0])
-			elif parts[0] in ["barrel", "fountain", "crowd", "sell", "blade", "scribe", "hunger", "meal", "dusk", "bed", "home", "kazan", "cover", "uniform", "wardrobe", "inspect", "jail"]:
+			elif parts[0] in ["barrel", "fountain", "crowd", "sell", "blade", "scribe", "hunger", "meal", "dusk", "bed", "home", "kazan", "cover", "uniform", "wardrobe", "inspect", "jail", "garden"]:
 				_demo_new(parts[0])
 	if scn:
 		call_deferred("_run_scenarios")
@@ -523,6 +539,15 @@ func _load_save() -> void:
 					if it is Dictionary:
 						stash["items"].append({"type": String(it.get("type", "")), "id": String(it.get("id", ""))})
 			heat = int(d.get("heat", 0))
+			beds = []
+			for b in d.get("beds", []):
+				if b is Dictionary:
+					beds.append({"crop": String(b.get("crop", "")), "grow": int(b.get("grow", 0)), "dry": int(b.get("dry", 0)), "watered": int(b.get("watered", 0)), "rot": bool(b.get("rot", false))})
+			pantry = []
+			for it in d.get("pantry", []):
+				if it is Dictionary and CROPS.has(String(it.get("id", ""))):
+					pantry.append({"id": String(it["id"]), "day": int(it.get("day", 1))})
+			garden_day = int(d.get("garden_day", day_n))
 			hot_stock = {}
 			var hs = d.get("hot_stock", {})
 			if hs is Dictionary:
@@ -566,7 +591,7 @@ func _save() -> void:
 	var f := FileAccess.open(save_path, FileAccess.WRITE)
 	if f == null:
 		return
-	f.store_string(JSON.stringify({"bank": bank, "runs": runs, "up": up, "day": daytime, "blades": blades_own, "scripts": scripts, "hunger": hunger, "clock": clock, "day_n": day_n, "rooms": rooms_open, "furn": furn_stock, "placed": placed, "rested": rested, "clothes": clothes_own, "worn": worn, "stash": stash, "heat": heat, "hot_stock": hot_stock, "hot_slots": hot_slots, "jail": jail}))
+	f.store_string(JSON.stringify({"bank": bank, "runs": runs, "up": up, "day": daytime, "blades": blades_own, "scripts": scripts, "hunger": hunger, "clock": clock, "day_n": day_n, "rooms": rooms_open, "furn": furn_stock, "placed": placed, "rested": rested, "clothes": clothes_own, "worn": worn, "stash": stash, "heat": heat, "hot_stock": hot_stock, "hot_slots": hot_slots, "jail": jail, "beds": beds, "pantry": pantry, "garden_day": garden_day}))
 
 
 # ---------- улучшения ----------
@@ -2921,6 +2946,7 @@ func _update_lair(dt: float, key_enter: bool) -> void:
 	sleep_t = maxf(0.0, sleep_t - dt)
 	clock = fposmod(clock + dt, CYCLE)
 	lair_msg_t -= dt
+	_garden_sync()
 	if jail != null:
 		_update_jail()
 		return
@@ -2928,12 +2954,15 @@ func _update_lair(dt: float, key_enter: bool) -> void:
 		_update_inspect()
 		return
 	if inp["tab"]:
-		lair_tab = {"masters": "home", "home": "stash", "stash": "masters"}[lair_tab]
+		lair_tab = {"masters": "home", "home": "stash", "stash": "garden", "garden": "masters"}[lair_tab]
 	if lair_tab == "home":
 		_update_home()
 		return
 	if lair_tab == "stash":
 		_update_stash()
+		return
+	if lair_tab == "garden":
+		_update_garden()
 		return
 	var n := UPGRADES.size() + 4
 	if _jp(KEY_W) or _jp(KEY_UP):
@@ -3087,11 +3116,13 @@ func _draw_lair_hud(c: CanvasItem) -> void:
 	c.draw_string(f, Vector2(36, 635), "Забегов: %d" % runs, HORIZONTAL_ALIGNMENT_RIGHT, 656.0, 16, Color(1, 1, 1, 0.55))
 	if lair_msg_t > 0.0:
 		c.draw_string(f, Vector2(36, 682), lair_msg, HORIZONTAL_ALIGNMENT_LEFT, 680.0, 18, Color(1, 0.95, 0.8, clampf(lair_msg_t, 0.0, 1.0)))
-	c.draw_string(f, Vector2(36, 708), "W/S выбор   E действие   Tab дом/мастера   Пробел выйти сейчас (%s)" % _phase_name(), HORIZONTAL_ALIGNMENT_LEFT, -1, 15, Color(1, 1, 1, 0.5))
+	c.draw_string(f, Vector2(36, 708), "W/S выбор   E действие   Tab: мастера, дом, тайник, огород   Пробел выйти (%s)" % _phase_name(), HORIZONTAL_ALIGNMENT_LEFT, -1, 15, Color(1, 1, 1, 0.5))
 	if lair_tab == "home":
 		_draw_home_panel(c)
 	elif lair_tab == "stash":
 		_draw_stash_panel(c)
+	elif lair_tab == "garden":
+		_draw_garden_panel(c)
 	if inspect != null:
 		_draw_inspect(c)
 		return
@@ -4816,6 +4847,16 @@ func _demo_new(kind: String) -> void:
 			jail["dig"] = 1
 			clock = 1000.0
 			lair_sel = 3
+		"garden":
+			bank = 160
+			day_n = 6
+			garden_day = 6
+			rooms_open = ["living", "garden"]
+			beds = [{"crop": "sabzi", "grow": 2, "dry": 0, "watered": 5, "rot": false}, {"crop": "qovun", "grow": 2, "dry": 1, "watered": 4, "rot": false}, {"crop": "piyoz", "grow": 0, "dry": 2, "watered": 2, "rot": true}]
+			pantry = [{"id": "piyoz", "day": 5}, {"id": "sabzi", "day": 4}]
+			lair_tab = "garden"
+			garden_sel = 1
+			_lair_say("Дыня третий день растёт, а сегодня ещё не полита.")
 		"meal":
 			bank = 148
 			hunger = 18.0
@@ -5047,6 +5088,8 @@ func _home_entries() -> Array:
 			out.append({"room": r, "slot": -1})
 		else:
 			var sl: Array = r["slots"]
+			if sl.is_empty():
+				out.append({"room": r, "slot": -3})
 			for i in sl.size():
 				out.append({"room": r, "slot": i, "key": "%s:%d" % [r["id"], i], "want": sl[i]})
 	for cid in CLOTHES.keys():
@@ -5095,6 +5138,9 @@ func _home_activate(i: int) -> bool:
 	if e.has("cloth"):
 		return _cloth_activate(e["cloth"])
 	var r: Dictionary = e["room"]
+	if int(e["slot"]) == -3:
+		_lair_say("Огород открыт: грядки на вкладке «Огород» (Tab).")
+		return false
 	if int(e["slot"]) < 0:
 		if bank < int(r["cost"]):
 			_lair_say("Чтобы открыть комнату «%s», нужно %d монет, а в тайнике %d." % [r["name"], r["cost"], bank])
@@ -5157,6 +5203,10 @@ func _draw_home_panel(c: CanvasItem) -> void:
 				c.draw_string(f, Vector2(r.position.x, r.position.y + 28), "%d" % int(cd["price"]), HORIZONTAL_ALIGNMENT_RIGHT, r.size.x - 16, 22, gold if bank >= int(cd["price"]) else Color("c07060"))
 			continue
 		var rm: Dictionary = e["room"]
+		if int(e["slot"]) == -3:
+			c.draw_string(f, Vector2(r.position.x + 16, r.position.y + 18), "%s — открыт" % rm["name"], HORIZONTAL_ALIGNMENT_LEFT, -1, 18, Color(1, 1, 1, 0.95))
+			c.draw_string(f, Vector2(r.position.x + 16, r.position.y + 35), "грядки на вкладке «Огород» (Tab)", HORIZONTAL_ALIGNMENT_LEFT, -1, 13, Color("7ee0a0"))
+			continue
 		if int(e["slot"]) < 0:
 			c.draw_string(f, Vector2(r.position.x + 16, r.position.y + 18), "%s — закрыта" % rm["name"], HORIZONTAL_ALIGNMENT_LEFT, -1, 18, Color(1, 1, 1, 0.6))
 			c.draw_string(f, Vector2(r.position.x + 16, r.position.y + 35), "E — расчистить и открыть", HORIZONTAL_ALIGNMENT_LEFT, -1, 13, Color(1, 1, 1, 0.45))
@@ -5180,6 +5230,8 @@ func _draw_home_panel(c: CanvasItem) -> void:
 	var dtext := ""
 	if se.has("cloth"):
 		dtext = CLOTHES[se["cloth"]]["use"]
+	elif int(se["slot"]) == -3:
+		dtext = "Три грядки: сабзи, лук и дыня. Поливай каждый день, урожай кормит вора бесплатно."
 	elif int(se["slot"]) < 0:
 		dtext = "Открытая комната даёт места под мебель. Мебель покупаешь здесь или крадёшь в забеге и ставишь сам."
 	else:
@@ -5645,7 +5697,7 @@ func _draw_stash_panel(c: CanvasItem) -> void:
 	c.draw_rect(Rect2(734, 70, 524, 640), Color("a06a3a"), false, 2.0)
 	c.draw_rect(Rect2(734, 70, 524, 6), Color("1f6f78"))
 	c.draw_string(f, Vector2(754, 116), "Тайник под полом", HORIZONTAL_ALIGNMENT_LEFT, -1, 24, Color("e8d2a0"))
-	c.draw_string(f, Vector2(734, 116), "Tab — мастера", HORIZONTAL_ALIGNMENT_RIGHT, 504.0, 14, Color(1, 1, 1, 0.5))
+	c.draw_string(f, Vector2(734, 116), "Tab — огород", HORIZONTAL_ALIGNMENT_RIGHT, 504.0, 14, Color(1, 1, 1, 0.5))
 	var ent := _stash_entries()
 	var rows := _stash_rows()
 	for i in ent.size():
@@ -5689,6 +5741,198 @@ func _draw_inspect(c: CanvasItem) -> void:
 		var wc := Color("7ee0a0") if ch >= 0.55 else (Color("e8c060") if ch >= 0.3 else Color("e07060"))
 		c.draw_string(f, Vector2(744, ry + 32), _chance_word(ch), HORIZONTAL_ALIGNMENT_RIGHT, 490.0, 14, wc)
 	c.draw_multiline_string(f, Vector2(754, 520), "Не поверят — вещь заберут. Два провала или форма стражника — зиндан. Розыск %d: каждый уровень отнимает 5%% доверия." % heat, HORIZONTAL_ALIGNMENT_LEFT, 486.0, 15, -1, Color(1, 1, 1, 0.75))
+
+
+# ---------- огород и запасы ----------
+
+func _garden_open() -> bool:
+	return "garden" in rooms_open
+
+
+func _ensure_beds() -> void:
+	while beds.size() < BEDS:
+		beds.append({"crop": "", "grow": 0, "dry": 0, "watered": 0, "rot": false})
+
+
+# прожить дни огорода до сегодняшнего: политое растёт, сухое вянет и гниёт, запасы портятся
+func _garden_sync() -> String:
+	var news := []
+	while garden_day < day_n:
+		var d := garden_day
+		garden_day += 1
+		for b in beds:
+			if b["crop"] == "" or b["rot"] or int(b["grow"]) >= int(CROPS[b["crop"]]["days"]):
+				continue
+			if int(b["watered"]) >= d:
+				b["grow"] = int(b["grow"]) + 1
+				b["dry"] = 0
+			else:
+				b["dry"] = int(b["dry"]) + 1
+				if int(b["dry"]) >= 2:
+					b["rot"] = true
+					news.append("%s на грядке сгнила без полива" % CROPS[b["crop"]]["name"].to_lower())
+		var keep := PANTRY_DAYS + (2 if _has_furn("dastarkhan") else 0)
+		var fresh := []
+		for it in pantry:
+			if garden_day - int(it["day"]) > keep:
+				news.append("в запасах испортилась %s" % CROPS[it["id"]]["name"].to_lower())
+			else:
+				fresh.append(it)
+		pantry = fresh
+	if not news.is_empty():
+		var m := "Огород: " + ", ".join(news) + "."
+		if mode == "lair":
+			_lair_say(m)
+		return m
+	return ""
+
+
+func _bed_state(b: Dictionary) -> String:
+	if b["crop"] == "":
+		return "empty"
+	if b["rot"]:
+		return "rot"
+	if int(b["grow"]) >= int(CROPS[b["crop"]]["days"]):
+		return "ripe"
+	return "grow"
+
+
+func _garden_act(i: int) -> bool:
+	_ensure_beds()
+	if not _garden_open():
+		_lair_say("Огорода пока нет: расчисти дворик во вкладке «Дом».")
+		return false
+	if i == BEDS:
+		return _eat_pantry()
+	var b: Dictionary = beds[i]
+	match _bed_state(b):
+		"empty":
+			var cr: Dictionary = CROPS[seed_pick]
+			if bank < int(cr["seed"]):
+				_lair_say("Семена стоят %d монет." % cr["seed"])
+				return false
+			bank -= int(cr["seed"])
+			beds[i] = {"crop": seed_pick, "grow": 0, "dry": 0, "watered": day_n, "rot": false}
+			_save()
+			_lair_say("Посадил: %s. Поливай каждый день, созреет через %s." % [cr["name"].to_lower(), _days(int(cr["days"]))])
+			return true
+		"grow":
+			if int(b["watered"]) >= day_n:
+				_lair_say("Сегодня уже полито.")
+				return false
+			b["watered"] = day_n
+			_save()
+			_lair_say("Полил: %s. Осталось расти %s." % [CROPS[b["crop"]]["name"].to_lower(), _days(int(CROPS[b["crop"]]["days"]) - int(b["grow"]))])
+			return true
+		"ripe":
+			pantry.append({"id": b["crop"], "day": day_n})
+			_lair_say("Собрал: %s. Лежит в запасах, но испортится через %s." % [CROPS[b["crop"]]["name"].to_lower(), _days(PANTRY_DAYS + (2 if _has_furn("dastarkhan") else 0))])
+			beds[i] = {"crop": "", "grow": 0, "dry": 0, "watered": 0, "rot": false}
+			_save()
+			return true
+		"rot":
+			beds[i] = {"crop": "", "grow": 0, "dry": 0, "watered": 0, "rot": false}
+			_save()
+			_lair_say("Выкопал сгнившее. Грядка снова пустая.")
+			return true
+	return false
+
+
+# поесть из запасов: самое сытное, которое скорее испортится
+func _eat_pantry() -> bool:
+	if pantry.is_empty():
+		_lair_say("Запасы пусты. Собери урожай с грядок.")
+		return false
+	if hunger >= 99.0:
+		_lair_say("Ты сыт.")
+		return false
+	var best := 0
+	for k in pantry.size():
+		if int(pantry[k]["day"]) < int(pantry[best]["day"]):
+			best = k
+	var it: Dictionary = pantry[best]
+	pantry.remove_at(best)
+	hunger = minf(100.0, hunger + float(CROPS[it["id"]]["fill"]))
+	_save()
+	_lair_say("Съел из запасов: %s. Сытость %d." % [CROPS[it["id"]]["name"].to_lower(), int(hunger)])
+	return true
+
+
+func _update_garden() -> void:
+	_ensure_beds()
+	var n := BEDS + 1
+	if _jp(KEY_W) or _jp(KEY_UP):
+		garden_sel = (garden_sel - 1 + n) % n
+	if _jp(KEY_S) or _jp(KEY_DOWN):
+		garden_sel = (garden_sel + 1) % n
+	var num: int = inp["num"]
+	if num >= 1 and num <= 3:
+		seed_pick = ["sabzi", "piyoz", "qovun"][num - 1]
+	if inp["interact"]:
+		_garden_act(garden_sel)
+	elif inp["roll"]:
+		daytime = _clock_is_day()
+		_new_run()
+
+
+func _draw_garden_panel(c: CanvasItem) -> void:
+	_ensure_beds()
+	var f := ThemeDB.fallback_font
+	var gold := Color("f4d03f")
+	c.draw_rect(Rect2(734, 70, 524, 640), Color(0.05, 0.03, 0.06, 0.82))
+	c.draw_rect(Rect2(734, 70, 524, 640), Color("a06a3a"), false, 2.0)
+	c.draw_rect(Rect2(734, 70, 524, 6), Color("4a8a45"))
+	c.draw_string(f, Vector2(754, 116), "Огород во дворике", HORIZONTAL_ALIGNMENT_LEFT, -1, 24, Color("e8d2a0"))
+	c.draw_string(f, Vector2(734, 116), "Tab — мастера", HORIZONTAL_ALIGNMENT_RIGHT, 504.0, 14, Color(1, 1, 1, 0.5))
+	if not _garden_open():
+		c.draw_multiline_string(f, Vector2(754, 160), "Огорода пока нет. Расчисти дворик во вкладке «Дом» (%d монет): три грядки под сабзи, лук и дыню." % ROOMS[4]["cost"], HORIZONTAL_ALIGNMENT_LEFT, 486.0, 17, -1, Color(1, 1, 1, 0.8))
+		return
+	for i in BEDS + 1:
+		var r := Rect2(744, 130 + i * 62, 504, 56)
+		if i == garden_sel:
+			c.draw_rect(r, Color(1, 0.85, 0.4, 0.12))
+			c.draw_rect(r, gold, false, 2.0)
+		if i == BEDS:
+			c.draw_string(f, Vector2(r.position.x + 16, r.position.y + 24), "Поесть из запасов", HORIZONTAL_ALIGNMENT_LEFT, -1, 19, Color(1, 1, 1, 0.95))
+			var names := []
+			for it in pantry:
+				var keep := PANTRY_DAYS + (2 if _has_furn("dastarkhan") else 0)
+				names.append("%s (%d д.)" % [CROPS[it["id"]]["name"].to_lower(), maxi(0, keep - (day_n - int(it["day"])))])
+			c.draw_string(f, Vector2(r.position.x + 16, r.position.y + 45), "пусто" if names.is_empty() else ", ".join(names), HORIZONTAL_ALIGNMENT_LEFT, 480.0, 13, Color(1, 1, 1, 0.55))
+			continue
+		var b: Dictionary = beds[i]
+		var st := _bed_state(b)
+		# грядка: земля и ростки
+		c.draw_rect(Rect2(r.position.x + 10, r.position.y + 14, 48, 30), Color("5a3a1c"))
+		if st in ["grow", "ripe"]:
+			var gfrac := float(b["grow"]) / float(CROPS[b["crop"]]["days"])
+			for k in 3:
+				var hgt := 6.0 + 14.0 * gfrac
+				c.draw_line(Vector2(r.position.x + 18 + k * 14, r.position.y + 40), Vector2(r.position.x + 18 + k * 14, r.position.y + 40 - hgt), Color("4a8a45") if b["dry"] == 0 else Color("a8a040"), 3.0)
+				if st == "ripe":
+					c.draw_circle(Vector2(r.position.x + 18 + k * 14, r.position.y + 40 - hgt), 4.0, Color("e8a23a") if b["crop"] != "qovun" else Color("e0d050"))
+		elif st == "rot":
+			c.draw_rect(Rect2(r.position.x + 14, r.position.y + 30, 40, 8), Color("3a3020"))
+		var title := "Грядка %d: пусто" % (i + 1)
+		var sub := "E — посадить: %s (семена %d)   1 сабзи · 2 лук · 3 дыня" % [CROPS[seed_pick]["name"].to_lower(), CROPS[seed_pick]["seed"]]
+		var sc := Color(1, 1, 1, 0.55)
+		match st:
+			"grow":
+				title = "Грядка %d: %s, растёт %d из %d" % [i + 1, CROPS[b["crop"]]["name"].to_lower(), b["grow"], CROPS[b["crop"]]["days"]]
+				var dry_today: bool = int(b["watered"]) < day_n
+				sub = ("E — полить (сегодня не полито)" if dry_today else "сегодня полито") + ("   вянет!" if int(b["dry"]) > 0 else "")
+				sc = Color("e8a23a") if dry_today else Color("7ee0a0")
+			"ripe":
+				title = "Грядка %d: %s созрела" % [i + 1, CROPS[b["crop"]]["name"].to_lower()]
+				sub = "E — собрать урожай"
+				sc = Color("7ee0a0")
+			"rot":
+				title = "Грядка %d: сгнило без полива" % (i + 1)
+				sub = "E — выкопать"
+				sc = Color("e07060")
+		c.draw_string(f, Vector2(r.position.x + 70, r.position.y + 24), title, HORIZONTAL_ALIGNMENT_LEFT, 420.0, 18, Color(1, 1, 1, 0.95))
+		c.draw_string(f, Vector2(r.position.x + 70, r.position.y + 45), sub, HORIZONTAL_ALIGNMENT_LEFT, 425.0, 13, sc)
+	c.draw_multiline_string(f, Vector2(754, 400), "Поливай каждый день: два дня без воды — урожай сгнил. Собранное лежит в запасах %s (дастархан даёт ещё 2) и бесплатно кормит вора." % _days(PANTRY_DAYS), HORIZONTAL_ALIGNMENT_LEFT, 486.0, 15, -1, Color(1, 1, 1, 0.8))
 
 
 # ---------- автотест: бот проходит уровень ----------
@@ -6792,6 +7036,59 @@ func _run_scenarios() -> void:
 	hot_slots = []
 	rooms_open = ["living"]
 	lair_tab = "masters"
+	# 17. огород: посадить, поливать каждый день, собрать; без полива гниёт; запасы портятся; еда из запасов
+	rooms_open = ["living"]
+	placed = {}
+	beds = []
+	pantry = []
+	day_n = 10
+	garden_day = 10
+	bank = 200
+	hunger = 40.0
+	_enter_lair()
+	var closed17 := not _garden_act(0)
+	var gi17 := -1
+	var he17 := _home_entries()
+	for i in he17.size():
+		if he17[i].get("room", {}).get("id", "") == "garden":
+			gi17 = i
+	_home_activate(gi17)
+	seed_pick = "sabzi"
+	var planted := _garden_act(0)
+	seed_pick = "qovun"
+	_garden_act(1)
+	var seeds_paid: bool = bank == 200 - 90 - 3 - 6
+	# два дня поливаем сабзи, дыню бросили
+	for k in 2:
+		_garden_act(0)
+		day_n += 1
+		_garden_sync()
+	day_n += 1
+	_garden_sync()
+	var ripe17: bool = _bed_state(beds[0]) == "ripe"
+	var rot17: bool = _bed_state(beds[1]) == "rot"
+	_garden_act(0)
+	var harvested: bool = pantry.size() == 1 and _bed_state(beds[0]) == "empty"
+	_garden_act(1)
+	var cleared: bool = _bed_state(beds[1]) == "empty"
+	var ate := _garden_act(BEDS)
+	var fed17: bool = ate and hunger == 65.0 and pantry.is_empty()
+	# запасы портятся
+	pantry = [{"id": "piyoz", "day": day_n}]
+	day_n += PANTRY_DAYS + 1
+	_garden_sync()
+	var spoiled17: bool = pantry.is_empty()
+	beds[2] = {"crop": "piyoz", "grow": 1, "dry": 0, "watered": day_n, "rot": false}
+	_save()
+	beds = []
+	_load_save()
+	var g_saved: bool = beds.size() == 3 and beds[2]["crop"] == "piyoz" and "garden" in rooms_open
+	var ok_garden: bool = closed17 and planted and seeds_paid and ripe17 and rot17 and harvested and cleared and fed17 and spoiled17 and g_saved
+	out.append("17 garden closed=%s planted=%s paid=%s ripe=%s rotten_without_water=%s harvest=%s ate=%s spoiled=%s saved=%s ok=%s" % [str(closed17), str(planted), str(seeds_paid), str(ripe17), str(rot17), str(harvested), str(fed17), str(spoiled17), str(g_saved), str(ok_garden)])
+	rooms_open = ["living"]
+	beds = []
+	pantry = []
+	hunger = 100.0
 	daytime = false
 	start_district = 0
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(save_path))
