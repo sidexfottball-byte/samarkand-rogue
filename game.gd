@@ -392,6 +392,16 @@ var lair_tex: ImageTexture
 var lair_torches: Array = []  # экранные позиции пламени в логове
 var lair_sel := 0
 var hero_name := ""
+var difficulty := "pickpocket"
+# сложность выбирают при новой игре: «Карманник» мягче, «Тень» для хардкора
+const DIFFS := {
+	"pickpocket": {"name": "Карманник", "sight": 0.85, "gain": 0.8, "hp": 1, "jail": 1, "bank_loss": 0.0,
+		"desc": "Стража видит ближе и замечает медленнее, у вора лишнее сердце. Схватили — день в зиндане."},
+	# для автотестов: прежние числа без поправок
+	"base": {"name": "Обычная", "sight": 1.0, "gain": 1.0, "hp": 0, "jail": 1, "bank_loss": 0.0, "desc": ""},
+	"shadow": {"name": "Тень", "sight": 1.2, "gain": 1.25, "hp": 0, "jail": 2, "bank_loss": 0.2,
+		"desc": "Стража видит дальше и замечает быстрее. Схватили — два дня в зиндане, и пятую часть тайника растащат."},
+}
 var name_buf := ""
 var story := {"seen": [], "letters": [], "fence": "", "friend": false, "keys": false, "ending": ""}
 var scene = null              # сцена сюжета на экране логова
@@ -542,6 +552,10 @@ func _ready() -> void:
 			elif parts[0] == "name":
 				mode = "name"
 				name_buf = "Тимур"
+			elif parts[0] == "diff":
+				mode = "diff"
+				name_buf = "Тимур"
+				difficulty = "shadow"
 			elif parts[0] == "friend":
 				story["friend"] = true
 				friend_force = true
@@ -557,6 +571,8 @@ func _ready() -> void:
 					scene["i"] = scene["lines"].size() - 1
 				else:
 					scene["i"] = mini(1, scene["lines"].size() - 1)
+	if scn or autotest:
+		difficulty = "base"
 	# первый запуск: сначала имя вора
 	if hero_name == "" and not scn and not autotest and shot == "" and shotdir == "":
 		mode = "name"
@@ -628,6 +644,9 @@ func _load_save() -> void:
 			if not (dest in DISTRICTS) or dest == "registan":
 				dest = "bazaar"
 			hero_name = String(d.get("name", ""))
+			difficulty = String(d.get("diff", "pickpocket"))
+			if not DIFFS.has(difficulty):
+				difficulty = "pickpocket"
 			var sto = d.get("story", {})
 			if sto is Dictionary:
 				for k in story.keys():
@@ -680,7 +699,7 @@ func _save() -> void:
 	var f := FileAccess.open(save_path, FileAccess.WRITE)
 	if f == null:
 		return
-	f.store_string(JSON.stringify({"bank": bank, "runs": runs, "up": up, "day": daytime, "blades": blades_own, "scripts": scripts, "hunger": hunger, "clock": clock, "day_n": day_n, "rooms": rooms_open, "furn": furn_stock, "placed": placed, "rested": rested, "clothes": clothes_own, "worn": worn, "stash": stash, "heat": heat, "hot_stock": hot_stock, "hot_slots": hot_slots, "jail": jail, "beds": beds, "pantry": pantry, "garden_day": garden_day, "pen": pen, "dest": dest, "name": hero_name, "story": story}))
+	f.store_string(JSON.stringify({"bank": bank, "runs": runs, "up": up, "day": daytime, "blades": blades_own, "scripts": scripts, "hunger": hunger, "clock": clock, "day_n": day_n, "rooms": rooms_open, "furn": furn_stock, "placed": placed, "rested": rested, "clothes": clothes_own, "worn": worn, "stash": stash, "heat": heat, "hot_stock": hot_stock, "hot_slots": hot_slots, "jail": jail, "beds": beds, "pantry": pantry, "garden_day": garden_day, "pen": pen, "dest": dest, "name": hero_name, "story": story, "diff": difficulty}))
 
 
 # ---------- улучшения ----------
@@ -749,7 +768,7 @@ func _new_run() -> void:
 	hero = Hero.new()
 	hero.face = 0.0
 	hero.weapon = null
-	hero.max_hp = 5 + _up("hp") + (1 if _has_furn("kovyor") else 0)
+	hero.max_hp = 5 + _up("hp") + (1 if _has_furn("kovyor") else 0) + int(DIFFS[difficulty]["hp"])
 	hero.hp = hero.max_hp
 	hero.knives = 4 + _up("knives") + (2 if rested else 0)
 	hero.snack = 1 if _has_furn("dastarkhan") else 0
@@ -2387,12 +2406,12 @@ func _sight(e: Enemy) -> float:
 		return 150.0 if e.doze else 240.0
 	if e.type == "citizen":
 		return 230.0
-	return 470.0 if e.type == "watch" else 400.0
+	return (470.0 if e.type == "watch" else 400.0) * float(DIFFS[difficulty]["sight"])
 
 
 # стража Регистана бдительнее: тревога растёт быстрее
 func _vig() -> float:
-	return 1.25 if DISTRICTS[district] == "registan" else 1.0
+	return (1.25 if DISTRICTS[district] == "registan" else 1.0) * float(DIFFS[difficulty]["gain"])
 
 
 # где фонарь дозорного: в руке сбоку, на высоте пояса
@@ -3195,6 +3214,9 @@ func draw_hud(c: CanvasItem) -> void:
 	if mode == "name":
 		_draw_name(c)
 		return
+	if mode == "diff":
+		_draw_diff(c)
+		return
 	if mode == "lair":
 		_draw_lair_hud(c)
 		_draw_sleep(c)
@@ -3406,7 +3428,10 @@ func _enter_lair() -> void:
 	if came == "dead":
 		# схватили: стража отводит вора в зиндан
 		heat += 1
-		_to_jail(1, "Стража схватила вора и бросила в зиндан на день.")
+		var jd: int = int(DIFFS[difficulty]["jail"])
+		var lost := int(float(bank) * float(DIFFS[difficulty]["bank_loss"]))
+		bank -= lost
+		_to_jail(jd, "Стража схватила вора и бросила в зиндан на %s.%s" % ["день" if jd == 1 else _days(jd), (" Из тайника растащили %d монет." % lost) if lost > 0 else ""])
 	elif came == "win" and not scn and randf() < _inspect_chance():
 		_start_inspect()
 	_story_check()
@@ -6992,9 +7017,17 @@ func _draw_coup_art(c: CanvasItem, r: Rect2) -> void:
 # ---------- ввод имени ----------
 
 func _input(event: InputEvent) -> void:
-	if mode != "name" or not (event is InputEventKey) or not event.pressed or event.echo:
+	if not (mode in ["name", "diff"]) or not (event is InputEventKey) or not event.pressed or event.echo:
 		return
 	var ek := event as InputEventKey
+	if mode == "diff":
+		if ek.keycode == KEY_1 or ek.keycode == KEY_KP_1:
+			difficulty = "pickpocket"
+		elif ek.keycode == KEY_2 or ek.keycode == KEY_KP_2:
+			difficulty = "shadow"
+		elif ek.keycode == KEY_ENTER or ek.keycode == KEY_KP_ENTER:
+			_diff_input(0 if difficulty == "pickpocket" else 1)
+		return
 	if ek.keycode == KEY_BACKSPACE:
 		_name_input("\b")
 	elif ek.keycode == KEY_ENTER or ek.keycode == KEY_KP_ENTER:
@@ -7010,12 +7043,37 @@ func _name_input(ch: String) -> void:
 		var nm := name_buf.strip_edges()
 		if nm == "":
 			return
-		_enter_lair()
-		hero_name = nm
-		_save()
-		_story_play("prologue")
+		name_buf = nm
+		mode = "diff"
 	elif name_buf.length() < NAME_MAX and (ch == " " or ch == "-" or ch.to_upper() != ch.to_lower()):
 		name_buf += ch
+
+
+# выбор сложности после имени: 1 или 2, Enter — выбранная
+func _diff_input(k: int) -> void:
+	difficulty = ["pickpocket", "shadow"][clampi(k, 0, 1)]
+	var nm := name_buf.strip_edges()
+	_enter_lair()
+	hero_name = nm
+	_save()
+	_story_play("prologue")
+
+
+func _draw_diff(c: CanvasItem) -> void:
+	var f := ThemeDB.fallback_font
+	c.draw_rect(Rect2(0, 0, 1280, 720), Color("0b0710"))
+	c.draw_string(f, Vector2(0, 170), "%s, как пойдёшь на дело?" % name_buf.strip_edges(), HORIZONTAL_ALIGNMENT_CENTER, 1280.0, 34, Color("f4d03f"))
+	var k := 0
+	for id in ["pickpocket", "shadow"]:
+		var r := Rect2(190 + k * 470, 240, 430, 260)
+		var sel: bool = difficulty == id
+		c.draw_rect(r, Color(0.12, 0.08, 0.1))
+		c.draw_rect(r, Color("f4d03f") if sel else Color("a06a3a"), false, 3.0 if sel else 2.0)
+		c.draw_string(f, r.position + Vector2(24, 50), "%d — %s" % [k + 1, DIFFS[id]["name"]], HORIZONTAL_ALIGNMENT_LEFT, -1, 30, Color("ffe9a0"))
+		c.draw_multiline_string(f, r.position + Vector2(24, 100), DIFFS[id]["desc"], HORIZONTAL_ALIGNMENT_LEFT, 310.0, 20, -1, Color(1, 1, 1, 0.85))
+		_spr_rig_on(c, "hero" if id == "pickpocket" else "hero_chapan", PI / 2.0, "idle" if id == "pickpocket" else "sneak", int(time * 2.0) % 2, r.position + Vector2(370, 250), 4)
+		k += 1
+	c.draw_string(f, Vector2(0, 560), "1 или 2 — выбрать, Enter — начать. Сложность потом не меняется.", HORIZONTAL_ALIGNMENT_CENTER, 1280.0, 18, Color(1, 1, 1, 0.55))
 
 
 func _draw_name(c: CanvasItem) -> void:
@@ -8654,7 +8712,9 @@ func _run_scenarios() -> void:
 	for ch26 in ["Т", "и", "м", "у", "р", "1", "\b", "р"]:
 		_name_input(ch26)
 	_name_input("\n")
-	var named26: bool = hero_name == "Тимур" and mode == "lair" and scene != null and scene["id"] == "prologue"
+	var diffscr26: bool = mode == "diff"
+	_diff_input(0)
+	var named26: bool = diffscr26 and hero_name == "Тимур" and mode == "lair" and scene != null and scene["id"] == "prologue"
 	var guard26 := 0
 	while scene != null and guard26 < 20:
 		_scene_next()
@@ -8746,6 +8806,36 @@ func _run_scenarios() -> void:
 	friend = null
 	scn_no_friend = false
 	runs = 0
+	mode = "play"
+	# 27. сложность: «Тень» видит дальше и наказывает строже, «Карманник» мягче
+	var gtest := _enemy("guard", 30.0, 30.0, [])
+	difficulty = "pickpocket"
+	var s_pick := _sight(gtest)
+	var v_pick := _vig()
+	_new_run()
+	var hp_pick := hero.max_hp
+	bank = 100
+	mode = "dead"
+	_enter_lair()
+	var jail_pick: int = int(jail["days"]) if jail != null else 0
+	var bank_pick := bank
+	jail = null
+	difficulty = "shadow"
+	var s_sh := _sight(gtest)
+	var v_sh := _vig()
+	_new_run()
+	var hp_sh := hero.max_hp
+	bank = 100
+	mode = "dead"
+	_enter_lair()
+	var jail_sh: int = int(jail["days"]) if jail != null else 0
+	var bank_sh := bank
+	jail = null
+	inspect = null
+	heat = 0
+	difficulty = "base"
+	var ok27: bool = s_sh > s_pick and v_sh > v_pick and hp_pick == hp_sh + 1 and jail_pick == 1 and jail_sh == 2 and bank_pick == 100 and bank_sh == 80
+	out.append("27 difficulty sight=%.0f/%.0f gain=%.2f/%.2f hp=%d/%d jail=%d/%d bank=%d/%d ok=%s" % [s_pick, s_sh, v_pick, v_sh, hp_pick, hp_sh, jail_pick, jail_sh, bank_pick, bank_sh, str(ok27)])
 	mode = "play"
 	daytime = false
 	start_district = 0
