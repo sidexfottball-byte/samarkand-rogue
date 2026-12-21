@@ -9,6 +9,7 @@ extends Node2D
 const Pix := preload("res://pix.gd")
 const Rig := preload("res://rig.gd")
 const Lvl := preload("res://level.gd")
+const Sfx := preload("res://sfx.gd")
 const TS := 48.0
 const HERO_R := 13.0
 const SAVE := "user://save.json"
@@ -350,6 +351,16 @@ var lights_cache: Array = []
 var cam := Vector2.ZERO
 var cam_f := Vector2.ZERO
 var shake := 0.0
+# звук: пул проигрывателей, фон района, счётчик сыгранного (для проверок без звуковой карты)
+var sfx_players: Array = []
+var sfx_rr := 0
+var amb_player: AudioStreamPlayer = null
+var amb_name := ""
+var sfx_log := {}
+var sfx_ready := false        # звуки собираются в фоновом потоке при запуске
+# частицы: пыль, брызги, искры, монеты; вспышка колокола на весь экран
+var fx_parts: Array = []
+var bell_flash := 0.0
 var time := 0.0
 var mode := "play"          # lair, play, dead, win
 var mode_t := 0.0
@@ -433,6 +444,14 @@ var dest := "bazaar"          # куда выходить из логова: Б�
 func _ready() -> void:
 	texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	randomize()
+	if DisplayServer.get_name() != "headless":
+		for k in 10:
+			var ap := AudioStreamPlayer.new()
+			add_child(ap)
+			sfx_players.append(ap)
+		amb_player = AudioStreamPlayer.new()
+		add_child(amb_player)
+		WorkerThreadPool.add_task(_sfx_build)
 	for a in OS.get_cmdline_user_args():
 		if a == "--scn":
 			scn = true
@@ -508,7 +527,7 @@ func _ready() -> void:
 				_win()
 			elif parts[0] in ["trade", "steal", "caught"]:
 				_demo_fair(parts[0])
-			elif parts[0] in ["barrel", "fountain", "crowd", "sell", "blade", "scribe", "hunger", "meal", "dusk", "bed", "home", "kazan", "cover", "uniform", "wardrobe", "inspect", "jail", "garden", "pen", "pets", "field", "changer", "captain", "tree"]:
+			elif parts[0] in ["barrel", "fountain", "crowd", "sell", "blade", "scribe", "hunger", "meal", "dusk", "bed", "home", "kazan", "cover", "uniform", "wardrobe", "inspect", "jail", "garden", "pen", "pets", "field", "changer", "captain", "tree", "fx"]:
 				_demo_new(parts[0])
 	if scn:
 		call_deferred("_run_scenarios")
@@ -1111,6 +1130,8 @@ func _boss_captain() -> void:
 
 func _boss_robbed(e: Enemy) -> void:
 	var h := hero
+	_sfx("coin", null, -2.0)
+	_fx_coins(h.pos)
 	match e.boss:
 		"changer":
 			h.coins += CHANGER_PURSE
@@ -1276,6 +1297,7 @@ func _process(delta: float) -> void:
 			_finish_autotest()
 	_update_cam(dt)
 	_update_lights()
+	_update_amb()
 	world.queue_redraw()
 	if shotdir != "":
 		_event_shots()
@@ -1283,6 +1305,50 @@ func _process(delta: float) -> void:
 		get_viewport().get_texture().get_image().save_png(shot)
 		print("SHOT ", shot)
 		get_tree().quit()
+
+
+func _sfx_build() -> void:
+	for n in Sfx.NAMES:
+		Sfx.get_stream(n)
+	set_deferred("sfx_ready", true)
+
+
+# сыграть звук; pos — где он раздался (тише вдали от вора), vol — громкость в децибелах
+func _sfx(name: String, pos = null, vol: float = 0.0, pv: float = 0.08) -> void:
+	sfx_log[name] = int(sfx_log.get(name, 0)) + 1
+	if sfx_players.is_empty() or not sfx_ready:
+		return
+	var v := vol
+	if pos != null:
+		var d: float = (pos as Vector2).distance_to(hero.pos)
+		if d > 1500.0:
+			return
+		v -= d / 90.0
+	var ap: AudioStreamPlayer = null
+	for p: AudioStreamPlayer in sfx_players:
+		if not p.playing:
+			ap = p
+			break
+	if ap == null:
+		sfx_rr = (sfx_rr + 1) % sfx_players.size()
+		ap = sfx_players[sfx_rr]
+	ap.stream = Sfx.get_stream(name)
+	ap.volume_db = v
+	ap.pitch_scale = 1.0 + randf_range(-pv, pv)
+	ap.play()
+
+
+# фон: в логове треск очага, днём гул базара, ночью ветер и сверчки
+func _update_amb() -> void:
+	var want := "amb_lair" if mode == "lair" else ("amb_day" if _is_day() else "amb_night")
+	if want == amb_name or not sfx_ready:
+		return
+	amb_name = want
+	if amb_player == null:
+		return
+	amb_player.stream = Sfx.get_stream(want)
+	amb_player.volume_db = {"amb_lair": -10.0, "amb_day": -6.0, "amb_night": -8.0}[want]
+	amb_player.play()
 
 
 func _update_play(dt: float) -> void:
@@ -1323,6 +1389,8 @@ func _update_play(dt: float) -> void:
 
 func _ring_bell() -> void:
 	bell_done = true
+	_sfx("bell", null, -2.0, 0.0)
+	bell_flash = 1.0
 	stat["bell"] += 1
 	_say("Колокол! Вся стража бежит к тебе.", 4.0)
 	shake = 0.5
@@ -1360,6 +1428,43 @@ func _update_fx(dt: float) -> void:
 	floaters = floaters.filter(func(f): return f["t"] > 0.0)
 	shake = maxf(0.0, shake - dt * 2.5)
 	noise_vis = maxf(0.0, noise_vis - dt * 1.5)
+	bell_flash = maxf(0.0, bell_flash - dt * 1.2)
+	for p in fx_parts:
+		p["t"] -= dt
+		p["vel"] *= maxf(0.0, 1.0 - dt * float(p["drag"]))
+		p["vel"].y += float(p["g"]) * dt
+		p["pos"] += p["vel"] * dt
+	fx_parts = fx_parts.filter(func(p): return p["t"] > 0.0)
+
+
+# облачко частиц: пыль, брызги, искры
+func _fx_burst(pos: Vector2, n: int, col: Color, speed: float, life: float) -> void:
+	if fx_parts.size() > 260:
+		return
+	for k in n:
+		var a := randf() * TAU
+		var v := Vector2.from_angle(a) * speed * randf_range(0.4, 1.0)
+		v.y *= 0.6
+		v.y -= speed * 0.4
+		fx_parts.append({"pos": pos, "vel": v, "t": life * randf_range(0.6, 1.0), "life": life, "col": col, "size": randf_range(4.0, 7.0), "g": speed * 2.0, "drag": 3.0})
+
+
+# монеты: золотые искры подлетают и падают
+func _fx_coins(pos: Vector2) -> void:
+	for k in 9:
+		var v := Vector2(randf_range(-90.0, 90.0), randf_range(-260.0, -150.0))
+		fx_parts.append({"pos": pos + Vector2(0, -30), "vel": v, "t": randf_range(0.5, 0.8), "life": 0.8, "col": Color("f4d03f") if k % 3 else Color("fff4b0"), "size": 9.0, "g": 620.0, "drag": 0.5})
+
+
+func _draw_fx(c: CanvasItem) -> void:
+	for p in fx_parts:
+		var a: float = clampf(float(p["t"]) / float(p["life"]), 0.0, 1.0)
+		var col: Color = p["col"]
+		var sz: float = p["size"]
+		var r := Rect2(roundf(p["pos"].x - sz / 2.0), roundf(p["pos"].y - sz / 2.0), sz, sz)
+		if sz >= 8.0:
+			c.draw_rect(r.grow(1.0), Color(0.1, 0.06, 0.02, 0.6 * a))
+		c.draw_rect(r, Color(col.r, col.g, col.b, col.a * a))
 
 
 func _update_cam(dt: float) -> void:
@@ -1582,6 +1687,13 @@ func _update_hero(dt: float) -> void:
 				h.step_t = 0.4 if not h.sneaking else 0.5
 				# в арыке каждый шаг плещет, даже крадучись
 				_noise(h.pos, (0.9 if h.sneaking else 3.4) * _quiet_k() * (2.2 if in_arik else 1.0), true)
+				if in_arik:
+					_sfx("splash", null, -6.0, 0.15)
+					_fx_burst(h.pos + Vector2(0, -4), 6, Color("9ad0ec"), 90.0, 0.4)
+				else:
+					_sfx("step_soft" if h.sneaking else "step", null, -8.0, 0.12)
+					if not h.sneaking:
+						_fx_burst(h.pos + Vector2(0, -2), 2, Color(0.7, 0.6, 0.45, 0.5), 30.0, 0.35)
 				if in_arik and int(h.t * 2.0) % 3 == 0:
 					_float("плюх", h.pos + Vector2(-16, -70), Color("9ad0ec"))
 		_actions(dt)
@@ -1616,12 +1728,15 @@ func _actions(_dt: float) -> void:
 		h.roll_cd = 0.75
 		h.inv_t = maxf(h.inv_t, 0.3)
 		_noise(h.pos, 3.0 * _quiet_k(), true)
+		_sfx("whoosh", null, -6.0)
+		_fx_burst(h.pos, 6, Color(0.7, 0.6, 0.45, 0.6), 60.0, 0.45)
 		return
 	if inp["attack"] and h.atk_cd <= 0.0 and h.atk_t <= 0.0:
 		_start_attack(aim)
 		return
 	if inp["throw"] and h.knives > 0 and h.atk_t <= 0.0:
 		h.knives -= 1
+		_sfx("whoosh", null, -4.0, 0.2)
 		h.face = (aim - h.pos).angle()
 		var dir := Vector2.from_angle(h.face)
 		projs.append({"pos": h.pos + dir * 20.0, "vel": dir * 720.0, "dmg": 1, "own": "hero", "kind": "knife", "life": 1.2})
@@ -1657,6 +1772,7 @@ func _start_attack(aim: Vector2) -> void:
 	h.atk_dur = float(w["dur"])
 	h.atk_t = h.atk_dur
 	h.atk_hit = false
+	_sfx("whoosh", null, -9.0, 0.2)
 	h.atk_cd = float(w["cd"])
 	if not _stolen_active() and not _blade_active():
 		h.combo += 1
@@ -1719,6 +1835,8 @@ func _hurt_enemy(e: Enemy, dmg: int, dir: Vector2, stun: float) -> void:
 	e.hp -= dmg
 	e.flash = 0.18
 	e.kb = dir * 260.0
+	_sfx("hit", e.pos, -2.0, 0.15)
+	_fx_burst(e.pos + Vector2(0, -50), 7, Color("ffe8a0"), 160.0, 0.3)
 	if stun > 0.0:
 		e.stun = stun
 		e.windup = 0.0
@@ -1732,6 +1850,8 @@ func _hurt_enemy(e: Enemy, dmg: int, dir: Vector2, stun: float) -> void:
 
 
 func _kill_enemy(e: Enemy, silent: bool) -> void:
+	_sfx("thud" if silent else "hit", e.pos, -3.0)
+	_fx_burst(e.pos + Vector2(0, -20), 8, Color(0.6, 0.5, 0.4, 0.7), 70.0, 0.5)
 	e.dead = true
 	e.dead_t = 0.0
 	e.state = "dead"
@@ -1755,6 +1875,8 @@ func _set_chase(e: Enemy) -> void:
 		wanted = true
 		wanted_t = 12.0
 	if e.state != "chase":
+		if not _is_civ(e):
+			_sfx("shout", e.pos, 0.0, 0.12)
 		e.state = "chase"
 		e.jump = 0.45
 		e.alert = 1.0
@@ -1783,6 +1905,8 @@ func _hurt_hero(dmg: int, from: Vector2) -> void:
 		_use_weapon()
 		return
 	stat["hits"] += 1
+	_sfx("hurt", null, -3.0)
+	_fx_burst(h.pos + Vector2(0, -50), 8, Color("ff6a5a"), 140.0, 0.35)
 	if god:
 		h.inv_t = 0.6
 		return
@@ -1930,6 +2054,7 @@ func _interact() -> void:
 			_start_stall_theft(tg["obj"], 0)
 		"hatch":
 			if _loot_total() > 0 or not h.furn.is_empty() or not h.found.is_empty() or not h.pets.is_empty():
+				_sfx("hatch", null, -3.0)
 				_escape()
 			else:
 				_say("Пустым в логово? Сначала укради что-нибудь.", 2.5)
@@ -1956,6 +2081,8 @@ func _take_prop(p: Dictionary) -> void:
 	var h := hero
 	match p["kind"]:
 		"loot":
+			_sfx("coin", null, -4.0)
+			_fx_coins(p["pos"])
 			p["taken"] = true
 			if p["name"] in PORTABLE:
 				p["cols"] = []
@@ -1974,6 +2101,7 @@ func _take_prop(p: Dictionary) -> void:
 			_float("Связка ключей!", h.pos + Vector2(-70, -100), Color("f4d03f"))
 			_say("Ключи начальника стражи: все замки Регистана открываются сразу.", 4.0)
 		"snack":
+			_sfx("eat", null, -4.0)
 			p["taken"] = true
 			hunger = minf(100.0, hunger + float(p["fill"]))
 			_float("%s: сытость +%d" % [p["food"], int(p["fill"])], h.pos + Vector2(-60, -90), Color("7ee0a0"))
@@ -2042,6 +2170,7 @@ func _update_steal(dt: float) -> void:
 				return
 			var gain := 8 + randi() % 12 + 5 * _up("fingers")
 			h.coins += gain
+			_sfx("coin", null, -8.0)
 			_float("+%d" % gain, h.pos + Vector2(0, -90), Color("f4d03f"))
 			if e.armed and randf() < 0.65:
 				e.armed = false
@@ -2076,6 +2205,7 @@ func _update_pick(dt: float) -> void:
 			pk["cur"] += 1
 			pk["flash"] = 0.2
 			pk["zone"] = randf_range(0.15, 0.85)
+			_sfx("click", null, -4.0)
 			if pk["cur"] >= pk["pins"]:
 				h.pick = null
 				_open_chest(pk["obj"])
@@ -2085,6 +2215,7 @@ func _update_pick(dt: float) -> void:
 			pk["dir"] = 1.0
 			_noise(h.pos, 3.5, true)
 			_float("Скрежет!", h.pos + Vector2(0, -90), Color("ffb08a"))
+			_sfx("scrape", null, -3.0)
 			if pk["fails"] >= 3 + _up("picks"):
 				h.pick = null
 				_say("Отмычка сломалась. Попробуй снова.", 2.0)
@@ -2092,6 +2223,8 @@ func _update_pick(dt: float) -> void:
 
 func _open_chest(p: Dictionary) -> void:
 	var h := hero
+	_sfx("coin", null, -2.0)
+	_fx_coins(p["pos"])
 	p["taken"] = true
 	p["locked"] = false
 	stat["picks"] += 1
@@ -2606,6 +2739,7 @@ func _draw_world() -> void:
 				_draw_hero()
 			"pet":
 				_draw_pet(it[2])
+	_draw_fx(c)
 	# снаряды
 	for p in projs:
 		_draw_proj(p)
@@ -2979,6 +3113,11 @@ func _draw_pick() -> void:
 
 func draw_hud(c: CanvasItem) -> void:
 	var f := ThemeDB.fallback_font
+	if bell_flash > 0.0:
+		# колокол: экран вспыхивает тревожным красно-золотым
+		var bf := bell_flash * (0.6 + 0.4 * sin(time * 30.0))
+		c.draw_rect(Rect2(0, 0, 1280, 720), Color(0.9, 0.35, 0.15, 0.22 * bf))
+		c.draw_rect(Rect2(0, 0, 1280, 720), Color(1.0, 0.7, 0.3, 0.6 * bf), false, 10.0)
 	if mode == "lair":
 		_draw_lair_hud(c)
 		_draw_sleep(c)
@@ -3713,6 +3852,7 @@ func _update_merchant(e: Enemy, dt: float) -> void:
 func _merchant_alarm(e: Enemy, line: String) -> void:
 	if e == null or e.dead or e.state in ["shout", "grab"]:
 		return
+	_sfx("shout", e.pos, 1.0, 0.1)
 	var h := hero
 	if h.steal != null and h.steal.get("m") == e:
 		h.steal = null
@@ -4383,6 +4523,7 @@ func _enter_hide(p: Dictionary) -> void:
 	h.atk_t = 0.0
 	h.face = (spot - h.pos).angle()
 	_noise(h.pos, {"barrel": 1.2, "tree": 1.6}.get(kind, 2.2) * _quiet_k(), true)
+	_sfx({"barrel": "thud", "tree": "rustle"}.get(kind, "splash"), null, -3.0)
 
 
 func _update_hide(dt: float) -> void:
@@ -5010,6 +5151,17 @@ func _demo_new(kind: String) -> void:
 		if e.type == "citizen" and e.state != "perform":
 			e.shout_cd = 99.0
 	match kind:
+		"fx":
+			# вор вскрыл сундук: монеты взлетают, а стражник уже бьёт в колокол
+			var cp_: Dictionary = {}
+			for p in props:
+				if p.get("label", "") == "Сундучок чайханщика":
+					cp_ = p
+			hero.pos = cp_["pos"] + Vector2(-10, 50)
+			hero.face = -PI / 2.0
+			_open_chest(cp_)
+			_ring_bell()
+			_fx_burst(hero.pos, 8, Color(0.7, 0.6, 0.45, 0.6), 60.0, 0.6)
 		"tree":
 			# вор сидит на тутовнике в саду, внизу проходит стражник; сверху видны маршруты обходов
 			var tp_: Dictionary = {}
@@ -5266,6 +5418,7 @@ func _demo_new(kind: String) -> void:
 
 func _eat(id: String, bad: bool) -> void:
 	var h := hero
+	_sfx("eat", null, -4.0)
 	var g: Dictionary = GOODS[id]
 	if bad:
 		# несвежее: насыщает вполовину, не лечит, потом тошнит
@@ -7886,6 +8039,42 @@ func _run_scenarios() -> void:
 	dest = "bazaar"
 	var ok_tree: bool = trees21 >= 9 and up21 and see21 == 0.0 and fell21
 	out.append("21 tree trees=%d climbed=%s unseen=%s fell=%s ok=%s" % [trees21, str(up21), str(see21 == 0.0), str(fell21), str(ok_tree)])
+	mode = "play"
+	# 22. звук и эффекты: все звуки собираются кодом, не пустые и не зашкаливают; события играют свои звуки
+	var t22 := Time.get_ticks_msec()
+	var bad22 := []
+	for nm22 in Sfx.NAMES:
+		var w22: AudioStreamWAV = Sfx.get_stream(nm22)
+		var pk22 := 0
+		for bi in range(0, w22.data.size(), 2):
+			pk22 = maxi(pk22, absi(w22.data.decode_s16(bi)))
+		var loop_ok: bool = (w22.loop_mode == AudioStreamWAV.LOOP_FORWARD) == nm22.begins_with("amb_")
+		if w22.data.size() < 400 or pk22 < 1500 or pk22 >= 32000 or not loop_ok:
+			bad22.append("%s:%d" % [nm22, pk22])
+	var gen_ms := Time.get_ticks_msec() - t22
+	daytime = false
+	start_district = 0
+	_new_run()
+	sfx_log = {}
+	fx_parts = []
+	enemies = []
+	_reset_actor(Vector2(6.5, 35.5), false)
+	inp["move"] = Vector2.RIGHT
+	_step(1.0)
+	inp["move"] = Vector2.ZERO
+	var loot22: Dictionary = {}
+	for p in props:
+		if p["kind"] == "loot" and not p["taken"]:
+			loot22 = p
+			break
+	_take_prop(loot22)
+	var coins_fx: bool = fx_parts.size() >= 9
+	var g22 := _enemy("guard", 8.0, 35.5, [])
+	_set_chase(g22)
+	_ring_bell()
+	var heard22: bool = sfx_log.get("step", 0) > 0 and sfx_log.get("coin", 0) > 0 and sfx_log.get("shout", 0) > 0 and sfx_log.get("bell", 0) > 0 and bell_flash > 0.0
+	var ok_sfx: bool = bad22.is_empty() and heard22 and coins_fx
+	out.append("22 sound sounds=%d bad=%s gen_ms=%d heard=%s log=%s particles=%s ok=%s" % [Sfx.NAMES.size(), str(bad22), gen_ms, str(heard22), str(sfx_log), str(coins_fx), str(ok_sfx)])
 	mode = "play"
 	daytime = false
 	start_district = 0
