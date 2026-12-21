@@ -51,6 +51,69 @@ const STYLES := {
 		"pants": Color("4a3a2a"), "pants2": Color("33281c"), "boots": Color("3a2616"), "boots2": Color("2a1a0e"),
 		"skirt": false, "mustache": false, "lw": 2, "hr": 4, "hry": 5, "sw": 5, "vest": false, "tw": 3,
 	},
+	# ---------- горожане дневного базара ----------
+	# торговец: зелёный чапан, тюбетейка-доппи с белым узором «калампир»
+	"merchant": {
+		"robe": Color("2f7a4a"), "robe2": Color("1f5a34"), "trim": Color("f2c230"), "sash": Color("e0b040"), "sash2": Color("a88020"), "buckle": Color("fff0a0"),
+		"skin": Color("d39a6c"), "skin2": Color("b07a50"), "mouth": Color("9a4a3a"), "eye": Color("2a1a12"),
+		"hair": Color("2a1a12"), "hair2": Color("4a3020"), "hat": "doppi", "hatc": Color("1b1420"), "hatc2": Color("3a3048"), "gem": Color("f4efe6"),
+		"pants": Color("3a2a2a"), "pants2": Color("2a1c1c"), "boots": Color("3a2616"), "boots2": Color("2a1a0e"),
+		"skirt": true, "mustache": true, "must": Color("2a1a12"), "lw": 2, "hr": 4, "hry": 4, "sw": 5, "vest": false, "tw": 3,
+	},
+	# кузнец: кожаный фартук, белая чалма
+	"smith": {
+		"robe": Color("5a3a28"), "robe2": Color("3a2416"), "trim": Color("8a5a2e"), "sash": Color("2a1a12"), "sash2": Color("1a100a"), "buckle": Color("aab4c0"),
+		"skin": Color("c48a5c"), "skin2": Color("a06a40"), "mouth": Color("8a3a2a"), "eye": Color("2a1a12"),
+		"hair": Color("1a100a"), "hair2": Color("3a2416"), "hat": "turban", "hatc": Color("d8c9a0"), "hatc2": Color("b0a07a"), "gem": Color("b8392b"),
+		"pants": Color("2a2a30"), "pants2": Color("1c1c22"), "boots": Color("2a1a0e"), "boots2": Color("1a0e06"),
+		"skirt": false, "mustache": true, "must": Color("1a100a"), "lw": 2, "hr": 4, "hry": 4, "sw": 5, "vest": false, "tw": 3,
+	},
+	# ошпаз (повар плова): белый халат, красный пояс, доппи
+	"cook": {
+		"robe": Color("efe6d4"), "robe2": Color("c9bca0"), "trim": Color("b8392b"), "sash": Color("b8392b"), "sash2": Color("8a2418"), "buckle": Color("fff0a0"),
+		"skin": Color("d8a070"), "skin2": Color("b47a4e"), "mouth": Color("9a4a3a"), "eye": Color("2a1a12"),
+		"hair": Color("2a1a12"), "hair2": Color("4a3020"), "hat": "doppi", "hatc": Color("1b1420"), "hatc2": Color("3a3048"), "gem": Color("f4efe6"),
+		"pants": Color("3a3a44"), "pants2": Color("26262e"), "boots": Color("3a2616"), "boots2": Color("2a1a0e"),
+		"skirt": true, "mustache": true, "must": Color("2a1a12"), "lw": 2, "hr": 4, "hry": 4, "sw": 5, "vest": false, "tw": 3,
+	},
+	# аксакал: полосатый лиловый чапан, белая чалма, седые усы
+	"elder": {
+		"robe": Color("6a5a8a"), "robe2": Color("4a3e66"), "trim": Color("e0b040"), "sash": Color("efe2c0"), "sash2": Color("c9b88e"), "buckle": Color("fff0a0"),
+		"skin": Color("c8946a"), "skin2": Color("a87450"), "mouth": Color("8a4a3a"), "eye": Color("2a1a12"),
+		"hair": Color("d4ccbc"), "hair2": Color("aaa292"), "hat": "turban", "hatc": Color("f4efe6"), "hatc2": Color("cfc8b8"), "gem": Color("2a8a6a"),
+		"pants": Color("2a2a3a"), "pants2": Color("1c1c28"), "boots": Color("3a2616"), "boots2": Color("2a1a0e"),
+		"skirt": true, "mustache": true, "must": Color("e8e0d0"), "lw": 2, "hr": 4, "hry": 4, "sw": 5, "vest": false, "tw": 3,
+	},
+	# торговка: платье из атласа, белый платок
+	"trader_w": {
+		"robe": Color("c0306a"), "robe2": Color("8a2050"), "trim": Color("f2c230"), "sash": Color("f2c230"), "sash2": Color("c08a10"), "buckle": Color("fff0a0"),
+		"skin": Color("dcaa80"), "skin2": Color("b8845a"), "mouth": Color("a04a4a"), "eye": Color("2a1a12"),
+		"hair": Color("2a1a12"), "hair2": Color("4a3020"), "hat": "hood", "hatc": Color("f4efe6"), "hatc2": Color("cfc8b8"),
+		"pants": Color("6a2a4a"), "pants2": Color("4a1a34"), "boots": Color("5a3418"), "boots2": Color("3a2010"),
+		"skirt": true, "mustache": false, "lw": 2, "hr": 4, "hry": 4, "sw": 5, "vest": false, "tw": 3,
+	},
+	"citizen": {
+		"robe": Color("2d5f9a"), "robe2": Color("1d3f6a"), "trim": Color("efe2c0"), "sash": Color("efe2c0"), "sash2": Color("c9b88e"), "buckle": Color("fff0a0"),
+		"skin": Color("d39a6c"), "skin2": Color("b07a50"), "mouth": Color("9a4a3a"), "eye": Color("2a1a12"),
+		"hair": Color("2a1a12"), "hair2": Color("4a3020"), "hat": "doppi", "hatc": Color("1b1420"), "hatc2": Color("3a3048"), "gem": Color("f4efe6"),
+		"pants": Color("3a2a2a"), "pants2": Color("2a1c1c"), "boots": Color("3a2616"), "boots2": Color("2a1a0e"),
+		"skirt": true, "mustache": false, "lw": 2, "hr": 4, "hry": 4, "sw": 5, "vest": false, "tw": 3,
+	},
+	"citizen2": {
+		"robe": Color("8a5a2e"), "robe2": Color("6a4220"), "trim": Color("e0b040"), "sash": Color("2a8a6a"), "sash2": Color("1a6a4a"), "buckle": Color("fff0a0"),
+		"shirt": Color("efe6d4"), "shirt2": Color("c9bca0"), "sleeve": Color("efe6d4"), "sleeve2": Color("c9bca0"),
+		"skin": Color("c48a5c"), "skin2": Color("a06a40"), "mouth": Color("8a3a2a"), "eye": Color("2a1a12"),
+		"hair": Color("1a100a"), "hair2": Color("3a2416"), "hat": "hair",
+		"pants": Color("3a3a44"), "pants2": Color("26262e"), "boots": Color("5a3418"), "boots2": Color("3a2010"),
+		"skirt": false, "mustache": true, "must": Color("1a100a"), "lw": 2, "hr": 4, "hry": 4, "sw": 5, "vest": true, "tw": 3,
+	},
+	"citizen_w": {
+		"robe": Color("2a8a6a"), "robe2": Color("1a6a4a"), "trim": Color("f2c230"), "sash": Color("f2c230"), "sash2": Color("c08a10"), "buckle": Color("fff0a0"),
+		"skin": Color("dcaa80"), "skin2": Color("b8845a"), "mouth": Color("a04a4a"), "eye": Color("2a1a12"),
+		"hair": Color("2a1a12"), "hair2": Color("4a3020"), "hat": "hood", "hatc": Color("e0b040"), "hatc2": Color("b08a20"),
+		"pants": Color("4a2a5a"), "pants2": Color("341a44"), "boots": Color("5a3418"), "boots2": Color("3a2010"),
+		"skirt": true, "mustache": false, "lw": 2, "hr": 4, "hry": 4, "sw": 5, "vest": false, "tw": 3,
+	},
 }
 
 # сколько кадров в какой анимации
@@ -312,6 +375,19 @@ static func _arms_front(im: Image, st: Dictionary, y0: int, pz: Dictionary, dir:
 		_item(im, st, item, hr, y0 + int(nf[1]), dir)
 
 
+# тюбетейка-доппи: чёрная четырёхгранная шапочка с белым узором
+static func _doppi(im: Image, st: Dictionary, cy: int, hr: int, hry: int) -> void:
+	var top := cy - hry - 1
+	var x0 := 9 - hr
+	var w := 2 * hr + 1
+	_r(im, x0 + 1, top, w - 2, 1, st["hatc"])
+	_r(im, x0, top + 1, w, 2, st["hatc"])
+	_r(im, x0, top + 3, w, 1, st["hatc2"])
+	for k in range(1, w - 1, 3):
+		_p(im, x0 + k, top + 1, st["gem"])
+		_p(im, x0 + k + 1, top + 2, st["gem"])
+
+
 # ---------- лицо ----------
 
 static func _face_front(im: Image, st: Dictionary, cy: int, hat: String) -> void:
@@ -391,6 +467,9 @@ static func _down(im: Image, st: Dictionary, pz: Dictionary) -> void:
 			_p(im, 6, cy - hry + 2, st["hair2"])
 			_p(im, 12, cy - hry + 3, st["hair"])
 			_p(im, 5, cy - hry + 4, st["hair"])
+		elif hat == "doppi":
+			_r(im, 9 - hr, cy - 1, 2 * hr + 1, 1, st["hair"])
+			_doppi(im, st, cy, hr, hry)
 		else:
 			_e(im, 9, cy - 4, hr + 1, 4, st["hatc"])
 			_r(im, 9 - hr - 1, cy - 2, 2 * hr + 3, 1, st["hatc2"])
@@ -433,6 +512,8 @@ static func _up(im: Image, st: Dictionary, pz: Dictionary) -> void:
 			for k in 5:
 				_p(im, 6 + k * 2, cy - 4 + (k % 2), st["hatc2"])
 			_r(im, 8, cy + 2, 3, 2, st["hair"])
+		elif hat == "doppi":
+			_doppi(im, st, cy, hr, hry)
 
 
 # ---------- вид сбоку (вправо) ----------
@@ -536,6 +617,10 @@ static func _side(im: Image, st: Dictionary, pz: Dictionary) -> void:
 						if y <= cy - 2 or x <= 7 or (y == cy - 1 and x <= 11):
 							_p(im, x, y, st["hair"])
 			_r(im, 7, cy - hry + 1, 4, 1, st["hair2"])
+		elif hat == "doppi":
+			for y in range(cy - 1, cy + 2):
+				_r(im, 9 - hr, y, 3, 1, st["hair"])
+			_doppi(im, st, cy, hr, hry)
 		else:
 			_e(im, 9, cy - 4, hr + 1, 4, st["hatc"])
 			_r(im, 4, cy - 2, 10, 1, st["hatc2"])

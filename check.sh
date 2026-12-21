@@ -37,6 +37,12 @@ echo "$out" | grep -q "SCN 9 transit .*ok=true" || { echo "ПЛОХО: воро�
 echo "$out" | grep -q "SCN 9 lantern .*ok=true" || { echo "ПЛОХО: фонарь дозорного не светит"; fail=1; }
 echo "$out" | grep -q "SCN 9 registan_win .*ok=true" || { echo "ПЛОХО: победа с астролябией не засчитывается"; fail=1; }
 echo "$out" | grep -q "SCN 9 registan_hatch .*ok=true" || { echo "ПЛОХО: люк Регистана не сдаёт добычу"; fail=1; }
+echo "$out" | grep -q "SCN 10 day .*ok=true" || { echo "ПЛОХО: днём нет ярмарки (торговцы, прохожие, свет, кошелёк) или ночью торговцев не меньше"; fail=1; }
+echo "$out" | grep -q "SCN 10 trade .*ok=true" || { echo "ПЛОХО: торговля или торг не работают"; fail=1; }
+echo "$out" | grep -q "SCN 10 steal .*ok=true" || { echo "ПЛОХО: кража с прилавка, пока торговец отвернулся, не работает"; fail=1; }
+echo "$out" | grep -q "SCN 10 caught .*ok=true" || { echo "ПЛОХО: торговец не замечает кражу или стража не бежит"; fail=1; }
+echo "$out" | grep -q "SCN 10 grab .*ok=true" || { echo "ПЛОХО: торговец без стражи не отнимает товар"; fail=1; }
+echo "$out" | grep -q "SCN 10 guard .*ok=true" || { echo "ПЛОХО: днём стража хватает прохожего или не видит кражу"; fail=1; }
 
 [ "$fail" = 0 ] && echo "ВСЁ ОК" || echo "ЕСТЬ ОШИБКИ"
 exit $fail

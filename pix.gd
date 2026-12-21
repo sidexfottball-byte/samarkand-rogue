@@ -533,6 +533,124 @@ static func _make(name: String, frame: int) -> Image:
 			_r(i, 1, 15, 8, 3, Color("c88c10"))
 			_r(i, 1, 15, 8, 1, Color("f2c230"))
 			return _outline(_shade(i))
+		# ---------- товары дневной ярмарки ----------
+		"axe":
+			var i := _img(18, 9)
+			_r(i, 0, 4, 14, 1, Color("6b4a2b"))
+			_r(i, 0, 5, 13, 1, Color("4a3020"))
+			_r(i, 12, 1, 3, 7, Color("aab4c0"))
+			_r(i, 15, 0, 2, 9, Color("dfe6ea"))
+			_p(i, 17, 1, Color("f2f6fa"))
+			_p(i, 17, 7, Color("f2f6fa"))
+			_r(i, 12, 3, 1, 3, Color("8a98ab"))
+			_p(i, 1, 4, Color("f2c230"))
+			return i
+		"pchak":
+			# узбекский нож пчак: тёмная рукоять с костяными вставками
+			var i := _img(15, 4)
+			_r(i, 0, 1, 5, 2, Color("2a1a12"))
+			_p(i, 1, 1, Color("efe2c0"))
+			_p(i, 3, 2, Color("efe2c0"))
+			_r(i, 5, 0, 1, 4, Color("f2c230"))
+			_r(i, 6, 1, 8, 1, Color("f2f6fa"))
+			_r(i, 6, 2, 7, 1, Color("aab4c0"))
+			_p(i, 14, 1, Color("aab4c0"))
+			return i
+		"shield":
+			var i := _img(13, 13)
+			_ell(i, 6, 6, 6, 6, Color("8a98ab"))
+			_ell(i, 6, 6, 5, 5, Color("7a4a2a"))
+			_ell(i, 6, 6, 3, 3, Color("a06a3a"))
+			for q in [Vector2i(6, 2), Vector2i(6, 10), Vector2i(2, 6), Vector2i(10, 6)]:
+				_p(i, q.x, q.y, Color("dfe6ea"))
+			_ell(i, 6, 6, 1, 1, Color("f2c230"))
+			return _outline(i)
+		"armor":
+			# кольчуга
+			var i := _img(12, 12)
+			_r(i, 2, 1, 8, 11, Color("8a98ab"))
+			_r(i, 0, 1, 2, 5, Color("8a98ab"))
+			_r(i, 10, 1, 2, 5, Color("8a98ab"))
+			_r(i, 4, 0, 4, 2, Color(0, 0, 0, 0))
+			for y in range(0, 12):
+				for x in range(0, 12):
+					if (x + y) % 2 == 0 and i.get_pixel(x, y).a > 0.0:
+						_p(i, x, y, Color("c4ccd6"))
+			_r(i, 2, 7, 8, 1, Color("7a4a2a"))
+			_p(i, 6, 7, Color("f2c230"))
+			return _outline(_shade(i))
+		"plov":
+			# плов горкой на риштанском лягане
+			var i := _img(16, 9)
+			_ell(i, 8, 6, 7, 2, Color("1d5fa8"))
+			_ell(i, 8, 6, 6, 1, Color("f4efe6"))
+			_ell(i, 8, 4, 5, 3, Color("e8b040"))
+			for q in [Vector2i(5, 4), Vector2i(8, 3), Vector2i(11, 5), Vector2i(7, 5), Vector2i(10, 3)]:
+				_p(i, q.x, q.y, Color("e8702a"))
+			for q in [Vector2i(6, 3), Vector2i(9, 5), Vector2i(4, 5), Vector2i(12, 4)]:
+				_p(i, q.x, q.y, Color("f8e0a0"))
+			_r(i, 7, 1, 3, 2, Color("6b3f22"))
+			_p(i, 7, 1, Color("9a6038"))
+			_r(i, 2, 7, 12, 1, Color("1d5fa8"))
+			_r(i, 4, 8, 8, 1, Color("143a6a"))
+			return _outline(_shade(i))
+		"non":
+			# лепёшка с узором в середине
+			var i := _img(12, 7)
+			_ell(i, 6, 3, 5, 3, Color("c8803a"))
+			_ell(i, 6, 3, 3, 1, Color("e8c070"))
+			for q in [Vector2i(5, 3), Vector2i(7, 3), Vector2i(6, 2), Vector2i(6, 4)]:
+				_p(i, q.x, q.y, Color("8a5020"))
+			_r(i, 3, 1, 3, 1, Color("e8a860"))
+			return _outline(_shade(i))
+		"samsa":
+			var i := _img(10, 7)
+			var ws := [2, 4, 6, 8, 10, 10, 8]
+			for y in ws.size():
+				var w: int = ws[y]
+				_r(i, 5 - w / 2, y, w, 1, Color("d89a48"))
+			_r(i, 1, 5, 8, 1, Color("b07028"))
+			for q in [Vector2i(4, 2), Vector2i(6, 3), Vector2i(3, 4), Vector2i(7, 4)]:
+				_p(i, q.x, q.y, Color("fff0c8"))
+			return _outline(_shade(i))
+		"melon":
+			var i := _img(13, 8)
+			_ell(i, 6, 4, 6, 3, Color("e8c84a"))
+			for x in [3, 6, 9]:
+				_r(i, x, 2, 1, 5, Color("b89a30"))
+			_r(i, 2, 4, 9, 1, Color("c8aa38"))
+			_r(i, 3, 1, 3, 1, Color("f8e890"))
+			_p(i, 12, 4, Color("6a8a35"))
+			return _outline(_shade(i))
+		"grapes":
+			var i := _img(8, 10)
+			for q in [Vector2i(2, 3), Vector2i(5, 3), Vector2i(3, 5), Vector2i(6, 5), Vector2i(2, 7) - Vector2i(-1, 0), Vector2i(4, 8), Vector2i(1, 5)]:
+				_ell(i, q.x, q.y, 1, 1, Color("7a3a8a"))
+				_p(i, q.x - 1, q.y - 1, Color("b070c0"))
+			_r(i, 4, 0, 1, 2, Color("6b4a2b"))
+			_r(i, 5, 1, 2, 1, Color("4a8a45"))
+			return _outline(_shade(i))
+		"atlas":
+			# рулон хан-атласа с узором абр (икат)
+			var i := _img(14, 8)
+			var cols := [Color("f2c230"), Color("c0306a"), Color("2a8a6a"), Color("1d5fa8"), Color("f4efe6")]
+			for x in 12:
+				for y in 8:
+					var k := (x + absi(y - 4)) / 2 % cols.size()
+					_p(i, x + 2, y, cols[k])
+			_ell(i, 2, 4, 2, 4, Color("e0b040"))
+			_ell(i, 2, 4, 1, 2, Color("8a2050"))
+			return _outline(_shade(i))
+		"lagan":
+			# риштанское блюдо: синий узор по белому
+			var i := _img(14, 7)
+			_ell(i, 7, 3, 7, 3, Color("1d5fa8"))
+			_ell(i, 7, 3, 6, 2, Color("f4efe6"))
+			_ell(i, 7, 3, 3, 1, Color("1d86b8"))
+			for q in [Vector2i(2, 3), Vector2i(12, 3), Vector2i(7, 1), Vector2i(7, 5)]:
+				_p(i, q.x, q.y, Color("17508f"))
+			_p(i, 7, 3, Color("f2c230"))
+			return _outline(_shade(i))
 		"suzani":
 			# стопка сюзане: вышитые покрывала
 			var i := _img(16, 10)
@@ -710,7 +828,8 @@ static func spr(c: CanvasItem, name: String, pos: Vector2, s: int = 3, frame: in
 	var x := roundf(pos.x - sz.x / 2.0)
 	var y := roundf(pos.y - sz.y)
 	if flip:
-		c.draw_texture_rect(t, Rect2(x + sz.x, y, -sz.x, sz.y), false, mod)
+		# Godot отражает картинку при отрицательной ширине, но левый край оставляет на месте
+		c.draw_texture_rect(t, Rect2(x, y, -sz.x, sz.y), false, mod)
 	else:
 		c.draw_texture_rect(t, Rect2(x, y, sz.x, sz.y), false, mod)
 
