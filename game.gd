@@ -34,6 +34,29 @@ const LAIR_O := Vector2(36, 150)   # где на экране лежит кар�
 
 const STALLS := [["Пряности", 18], ["Ткани", 24], ["Лампы", 14], ["Фрукты", 10], ["Украшения", 34]]
 
+# добыча, которую уносят целиком (после кражи её не видно)
+const PORTABLE := ["kumgan", "candle", "suzani"]
+
+# районы забега по порядку: ворота одного ведут в следующий, ворота последнего — домой с победой
+const DISTRICTS := ["bazaar", "registan"]
+const GOAL_VALUE := {"bazaar": 100, "registan": 200}   # сколько стоит цель района при сдаче
+const DTEXT := {
+	"bazaar": {
+		"name": "Базар", "sub": "Ночной базар Сиаб",
+		"intro": ["Ночь на Базаре. Достань золотой ключ из хранилища: он открывает северные ворота в Регистан.", "Люк во дворе ведёт в логово: через него можно унести добычу без ключа."],
+		"got": "Золотой ключ у тебя! Северные ворота ведут в Регистан.", "got_float": "Ключ!",
+		"hud": "Золотой ключ: к воротам!", "gate_open": "Пройти в Регистан", "gate_locked": "Ворота заперты: нужен ключ",
+		"gate_msg": "Ворота заперты. Нужен золотой ключ из хранилища.", "goal": "Ключ", "left": "Ключ остался в хранилище",
+	},
+	"registan": {
+		"name": "Регистан", "sub": "Площадь трёх медресе",
+		"intro": ["Регистан. Астролябия Улугбека хранится в библиотеке его медресе, на западе площади.", "Ночные дозорные носят фонари: в их свете тебя видно издалека.", "Уходи через ворота мечети Тилля-Кори на севере. Люк в кяриз у южного въезда унесёт добычу без астролябии."],
+		"got": "Астролябия Улугбека у тебя! Уходи через ворота Тилля-Кори.", "got_float": "Астролябия!",
+		"hud": "Астролябия: к воротам Тилля-Кори!", "gate_open": "Уйти с астролябией", "gate_locked": "Без астролябии не уйти",
+		"gate_msg": "Ради астролябии Улугбека и шли. Без неё через ворота не уходи.", "goal": "Астролябия", "left": "Астролябия осталась в медресе",
+	},
+}
+
 
 class Hero:
 	var pos := Vector2.ZERO
@@ -149,6 +172,11 @@ var lair_msg := ""
 var lair_msg_t := 0.0
 var lmb_prev := false
 var start_lair := true
+var district := 0             # номер района в DISTRICTS
+var start_district := 0       # с какого района начинать (для проверок и снимков: --district=registan)
+var trophies := 0             # цели прошлых районов этого забега (ключ Базара), сдаются вместе с добычей
+var title_t := 0.0            # заставка с названием района
+var clean_shot := false       # --clean: снимок без подсказок, сообщений и заставки
 
 
 func _ready() -> void:
@@ -167,6 +195,10 @@ func _ready() -> void:
 			shotdir = a.substr(10)
 		if a.begins_with("--wait="):
 			shot_wait = float(a.substr(7))
+		if a == "--clean":
+			clean_shot = true
+		if a.begins_with("--district="):
+			start_district = maxi(0, DISTRICTS.find(a.substr(11)))
 		if a.begins_with("--tp="):
 			var parts := a.substr(5).split(",")
 			shot_tp = Vector2(float(parts[0]), float(parts[1]))
@@ -188,9 +220,6 @@ func _ready() -> void:
 				var pr := kv.split(":")
 				if pr.size() == 2:
 					up[pr[0]] = int(pr[1])
-	RenderingServer.set_default_clear_color(Pix.PAL["bazaar"]["void"])
-	lvl = Lvl.new()
-	lvl.build()
 	world = Node2D.new()
 	world.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	world.draw.connect(_draw_world)
@@ -229,13 +258,15 @@ func _ready() -> void:
 
 
 func _prewarm() -> void:
-	for st in ["hero", "guard", "archer"]:
+	for st in ["hero", "guard", "archer", "watch"]:
 		for d in ["right", "down", "up"]:
 			for an in Rig.FRAMES.keys():
 				for f in Rig.FRAMES[an]:
 					Pix.tex("rig:%s:%s:%s" % [st, d, an], f)
-	for n in ["barrel", "crate", "sack", "plant", "urn", "stall", "pillar", "fountain", "table", "cushion", "chest", "coin", "heart", "heart0", "dagger", "spear", "bow", "mace", "sword"]:
+	for n in ["barrel", "crate", "sack", "plant", "urn", "stall", "pillar", "fountain", "table", "cushion", "chest", "coin", "heart", "heart0", "dagger", "spear", "bow", "mace", "sword", "kumgan", "scrolls", "candle", "suzani", "astrolabe", "lampstand", "lantern"]:
 		Pix.tex(n)
+	Pix.tex("astrolabe", 1)
+	Pix.tex("lantern", 1)
 
 
 func _load_save() -> void:
@@ -315,6 +346,28 @@ func _new_run() -> void:
 	# нажатие, которым вышли из логова, не должно сработать в забеге
 	inp["roll"] = false
 	inp["interact"] = false
+	ever_chase = false
+	trophies = 0
+	stat = {"kills": 0, "backstab": 0, "pickpocket": 0, "disarm": 0, "loot": 0, "hits": 0, "bell": 0, "picks": 0}
+	hint_t = 14.0
+	hero = Hero.new()
+	hero.face = 0.0
+	hero.weapon = null
+	hero.max_hp = 5 + _up("hp")
+	hero.hp = hero.max_hp
+	hero.knives = 4 + _up("knives")
+	district = start_district
+	_load_district()
+	bot = {"stage": 0, "t": 0.0, "stuck": 0.0, "last": Vector2.ZERO}
+
+
+# загрузка района: карта, предметы, стража, свет. Герой и его добыча переходят как есть.
+func _load_district() -> void:
+	var dk: String = DISTRICTS[district]
+	lvl = Lvl.new()
+	lvl.key = dk
+	lvl.build()
+	RenderingServer.set_default_clear_color(Pix.PAL[dk]["void"])
 	enemies = []
 	props = []
 	projs = []
@@ -322,35 +375,55 @@ func _new_run() -> void:
 	msgs = []
 	chase_time = 0.0
 	bell_done = false
-	ever_chase = false
-	stat = {"kills": 0, "backstab": 0, "pickpocket": 0, "disarm": 0, "loot": 0, "hits": 0, "bell": 0, "picks": 0}
-	hint_t = 14.0
-	hero = Hero.new()
-	hero.pos = Vector2(6.5, 35.5) * TS
-	hero.face = 0.0
-	hero.weapon = null
-	hero.max_hp = 5 + _up("hp")
-	hero.hp = hero.max_hp
-	hero.knives = 4 + _up("knives")
-	_make_props()
-	_make_enemies()
+	hero.key = false
+	hero.steal = null
+	hero.pick = null
+	hero.pos = lvl.start_pos * TS
+	hero.face = -PI / 2.0 if dk == "registan" else 0.0
+	if dk == "registan":
+		_props_registan()
+		_enemies_registan()
+	else:
+		_props_bazaar()
+		_enemies_bazaar()
 	lamps = []
 	for p in props:
 		if p["name"] == "stall":
 			lamps.append(Vector4(p["pos"].x, p["pos"].y - 55.0, 250.0, 0.8))
 		elif p["name"] == "fountain":
 			lamps.append(Vector4(p["pos"].x, p["pos"].y - 30.0, 280.0, 0.6))
-	lamps.append(Vector4(56.5 * TS, 31.0 * TS, 260.0, 0.7))
-	lamps.append(Vector4(12.0 * TS, 11.8 * TS, 300.0, 0.8))
-	lamps.append(Vector4(57.0 * TS, 12.5 * TS, 260.0, 0.6))
-	lamps.append(Vector4(7.0 * TS, 34.5 * TS, 200.0, 0.5))
+		elif p["name"] == "lampstand":
+			lamps.append(Vector4(p["pos"].x, p["pos"].y - 84.0, 310.0, 1.0))
+		elif p["name"] == "astrolabe":
+			lamps.append(Vector4(p["pos"].x, p["pos"].y - 40.0, 170.0, 0.5))
+	if dk == "registan":
+		lamps.append(Vector4(32.0 * TS, 8.6 * TS, 240.0, 0.6))
+		lamps.append(Vector4(32.0 * TS, 40.0 * TS, 200.0, 0.45))
+	else:
+		lamps.append(Vector4(56.5 * TS, 31.0 * TS, 260.0, 0.7))
+		lamps.append(Vector4(12.0 * TS, 11.8 * TS, 300.0, 0.8))
+		lamps.append(Vector4(57.0 * TS, 12.5 * TS, 260.0, 0.6))
+		lamps.append(Vector4(7.0 * TS, 34.5 * TS, 200.0, 0.5))
 	if shot_tp.x >= 0.0:
 		hero.pos = shot_tp * TS
 	cam_f = hero.pos - Vector2(640, 360)
 	cam = cam_f.round()
-	_say("Ночь на Базаре. Достань золотой ключ из хранилища и уйди через северные ворота.", 7.0)
-	_say("Люк во дворе ведёт в логово: через него можно унести добычу без ключа.", 7.0)
-	bot = {"stage": 0, "t": 0.0, "stuck": 0.0, "last": Vector2.ZERO}
+	for line in DTEXT[dk]["intro"]:
+		_say(line, 7.0)
+	title_t = 3.2 if district > 0 or start_district > 0 else 0.0
+	if clean_shot:
+		msgs = []
+		title_t = 0.0
+		hint_t = 0.0
+
+
+# ворота пройдены: цель района становится трофеем, вор идёт в следующий район
+func _next_district() -> void:
+	trophies += int(GOAL_VALUE[DISTRICTS[district]])
+	district += 1
+	_load_district()
+	if not autotest:
+		hint_t = 0.0
 
 
 func _prop(name: String, tx: float, ty: float, cols: Array, los_block: bool = false, kind: String = "deco", extra: Dictionary = {}) -> Dictionary:
@@ -374,7 +447,7 @@ func _circ(r: float) -> Array:
 	return [[Vector2.ZERO, r]]
 
 
-func _make_props() -> void:
+func _props_bazaar() -> void:
 	# двор
 	_prop("barrel", 5.5, 31.4, _circ(16))
 	_prop("barrel", 6.6, 31.3, _circ(16))
@@ -450,15 +523,15 @@ func _enemy(type: String, tx: float, ty: float, wps: Array, face: float = 0.0) -
 	e.pos = Vector2(tx, ty) * TS
 	e.face = face
 	e.base_face = face
-	e.hp = 4 if type == "guard" else 3
-	e.wid = "spear" if type == "guard" else "bow"
+	e.hp = {"guard": 4, "archer": 3, "watch": 5}[type]
+	e.wid = {"guard": "spear", "archer": "bow", "watch": "sabre"}[type]
 	for w in wps:
 		e.wps.append(Vector2(w) * TS)
 	enemies.append(e)
 	return e
 
 
-func _make_enemies() -> void:
+func _enemies_bazaar() -> void:
 	# рынок
 	_enemy("guard", 24.5, 30.5, [Vector2(24.5, 30.5), Vector2(30, 24.2), Vector2(39, 24.2), Vector2(45.5, 30.5), Vector2(39, 33.2), Vector2(30, 33.2)])
 	_enemy("guard", 24.0, 37.5, [Vector2(24, 37.5), Vector2(45, 37.5)])
@@ -472,6 +545,70 @@ func _make_enemies() -> void:
 	# ворота
 	_enemy("guard", 55.0, 13.0, [Vector2(55, 13), Vector2(60, 13)])
 	_enemy("archer", 57.0, 15.6, [Vector2(57, 15.6)], -PI / 2.0)
+
+
+# Регистан: площадь, медресе Улугбека с библиотекой, Тилля-Кори, галерея, Шердор
+func _props_registan() -> void:
+	# южный въезд: здесь вор входит с Базара
+	_prop("hatch", 28.5, 40.4, [], false, "hatch", {"time": 0.0, "label": "Люк в кяриз"})
+	_prop("crate", 26.8, 38.8, _circ(20))
+	_prop("barrel", 36.4, 38.7, _circ(16))
+	_prop("barrel", 37.2, 39.6, _circ(16))
+	_prop("sack", 35.8, 41.9, [], false, "knives", {"time": 0.0, "amount": 3, "label": "Метательные ножи"})
+	# площадь: фонари на столбах, менялы, звезда в мостовой
+	for lp in [Vector2(24.0, 24.0), Vector2(40.0, 24.0), Vector2(24.0, 32.6), Vector2(40.0, 32.6)]:
+		_prop("lampstand", lp.x, lp.y, [[Vector2(0, -4), 10.0]], true)
+	_prop("stall", 21.5, 28.6, [[Vector2(-24, -16), 24.0], [Vector2(24, -16), 24.0]], true, "loot", {"label": "Лавка менялы", "value": 30 + randi() % 8, "time": 0.9})
+	_prop("stall", 43.0, 28.6, [[Vector2(-24, -16), 24.0], [Vector2(24, -16), 24.0]], true, "loot", {"label": "Бухарский шёлк", "value": 26 + randi() % 8, "time": 0.9})
+	_prop("kumgan", 19.0, 35.4, [[Vector2(0, -4), 12.0]], false, "loot", {"label": "Медный кумган", "value": 22, "time": 0.7})
+	_prop("crate", 44.8, 21.2, _circ(20))
+	_prop("barrel", 19.0, 21.0, _circ(16))
+	_prop("barrel", 44.9, 35.0, _circ(16))
+	# медресе Улугбека: двор с хаузом и деревьями
+	_prop("fountain", 9.0, 25.6, [[Vector2(0, -22), 66.0]])
+	for tp in [Vector2(3.8, 24.6), Vector2(13.5, 19.8), Vector2(13.6, 30.9)]:
+		_prop("plant", tp.x, tp.y, _circ(14))
+	_prop("chest", 4.3, 30.6, _circ(20), false, "chest", {"locked": true, "pins": 2, "value": 52, "label": "Сундук мударриса", "time": 0.0, "speed": 1.05})
+	_prop("kumgan", 12.4, 20.0, [[Vector2(0, -4), 12.0]], false, "loot", {"label": "Медный кумган", "value": 24, "time": 0.7})
+	# библиотека Улугбека: астролябия на подставке, стеллажи звёздных таблиц
+	_prop("astrolabe", 9.0, 8.5, _circ(22), false, "keychest", {"locked": true, "pins": 5, "label": "Астролябия Улугбека", "time": 0.0, "speed": 1.35})
+	_prop("scrolls", 4.6, 7.8, [[Vector2(0, -8), 22.0]], true, "loot", {"label": "Звёздные таблицы", "value": 38, "time": 1.1})
+	_prop("scrolls", 13.4, 7.8, [[Vector2(0, -8), 22.0]], true, "loot", {"label": "Трактат об астрономии", "value": 34, "time": 1.1})
+	_prop("urn", 13.6, 12.8, [], false, "heart", {"label": "Целебный кувшин", "time": 0.0})
+	_prop("plant", 4.4, 12.9, _circ(14))
+	# Тилля-Кори: золочёная мечеть, ряд колонн, ворота на выход в северной стене
+	for cx in [24.5, 28.0, 36.0, 39.5]:
+		_prop("pillar", cx, 11.2, [[Vector2(0, -6), 18.0]], true)
+	_prop("candle", 23.4, 7.4, [[Vector2(0, -4), 10.0]], false, "loot", {"label": "Золочёный подсвечник", "value": 44, "time": 0.9})
+	_prop("chest", 40.3, 7.6, _circ(20), false, "chest", {"locked": true, "pins": 3, "value": 70, "label": "Сундук с пожертвованиями", "time": 0.0, "speed": 1.15})
+	# галерея между Тилля-Кори и Шердором
+	for cx in [51.5, 55.0, 58.5]:
+		_prop("pillar", cx, 10.8, [[Vector2(0, -6), 18.0]], true)
+	_prop("kumgan", 59.6, 8.3, [[Vector2(0, -4), 12.0]], false, "loot", {"label": "Медный кумган", "value": 22, "time": 0.7})
+	_prop("sack", 59.6, 13.2, [], false, "knives", {"time": 0.0, "amount": 3, "label": "Метательные ножи"})
+	# медресе Шердор
+	_prop("fountain", 55.0, 25.6, [[Vector2(0, -22), 66.0]])
+	for tp in [Vector2(53.2, 19.8), Vector2(59.6, 19.8), Vector2(50.0, 30.9)]:
+		_prop("plant", tp.x, tp.y, _circ(14))
+	_prop("suzani", 51.4, 30.8, [[Vector2(0, -4), 14.0]], false, "loot", {"label": "Сюзане", "value": 32, "time": 1.0})
+	_prop("chest", 59.4, 30.6, _circ(20), false, "chest", {"locked": true, "pins": 3, "value": 64, "label": "Сундук казначея", "time": 0.0, "speed": 1.15})
+
+
+func _enemies_registan() -> void:
+	# площадь: стражник по кругу, дозорный с фонарём поперёк
+	_enemy("guard", 20.5, 22.0, [Vector2(20.5, 22.0), Vector2(43.5, 22.0), Vector2(43.5, 34.4), Vector2(20.5, 34.4)])
+	_enemy("watch", 27.0, 27.0, [Vector2(27.0, 27.0), Vector2(37.0, 27.0)])
+	# двор Улугбека и библиотека
+	_enemy("guard", 6.0, 22.5, [Vector2(6.0, 22.5), Vector2(12.0, 22.5)])
+	_enemy("watch", 5.0, 11.6, [Vector2(5.0, 11.6), Vector2(13.0, 11.6)])
+	# Тилля-Кори
+	_enemy("archer", 37.6, 8.2, [Vector2(37.6, 8.2)], PI / 2.0)
+	_enemy("guard", 25.0, 12.8, [Vector2(25.0, 12.8), Vector2(39.0, 12.8)])
+	# галерея
+	_enemy("guard", 50.4, 8.8, [Vector2(50.4, 8.8), Vector2(58.8, 8.8)])
+	# Шердор
+	_enemy("watch", 51.0, 21.5, [Vector2(51.0, 21.5), Vector2(58.5, 21.5), Vector2(58.5, 29.0), Vector2(51.0, 29.0)])
+	_enemy("archer", 60.0, 24.0, [Vector2(60.0, 24.0)], PI)
 
 
 # ---------- ввод ----------
@@ -547,6 +684,7 @@ func _process(delta: float) -> void:
 
 func _update_play(dt: float) -> void:
 	hint_t -= dt
+	title_t = maxf(0.0, title_t - dt)
 	_update_hero(dt)
 	for e: Enemy in enemies:
 		_update_enemy(e, dt)
@@ -578,7 +716,7 @@ func _ring_bell() -> void:
 			e.look_t = 4.0
 			e.path_goal = Vector2i(-1, -1)
 	for k in 2:
-		var ne := _enemy("guard", 20.5, 34.6 + k * 0.9, [])
+		var ne := _enemy("guard", lvl.bell_pos.x, lvl.bell_pos.y + k * 0.9, [])
 		ne.state = "chase"
 		ne.alert = 1.0
 		ne.last_seen = hero.pos
@@ -690,6 +828,11 @@ func _light_at(p: Vector2) -> float:
 		var d2 := ((p - Vector2(lp.x, lp.y)) * Vector2(1.0, 1.3)).length()
 		var t2 := clampf(1.0 - d2 / lp.z, 0.0, 1.0)
 		l += t2 * t2 * lp.w
+	for e: Enemy in enemies:
+		if e.type == "watch" and not e.dead:
+			var d3 := ((p - _lantern_pos(e)) * Vector2(1.0, 1.3)).length()
+			var t3 := clampf(1.0 - d3 / 230.0, 0.0, 1.0)
+			l += t3 * t3 * 0.9
 	return clampf(l + 0.08, 0.0, 1.0)
 
 
@@ -995,8 +1138,8 @@ func _interact_target() -> Dictionary:
 	if best != null:
 		var lab: String = best.get("label", "Взять")
 		if best["kind"] == "hatch":
-			if h.coins > 0:
-				return {"type": "hatch", "obj": best, "label": "Уйти в логово с добычей (%d)" % h.coins}
+			if h.coins + trophies > 0:
+				return {"type": "hatch", "obj": best, "label": "Уйти в логово с добычей (%d)" % (h.coins + trophies)}
 			return {"type": "hatch", "obj": best, "label": "Люк в логово: пока нечего унести"}
 		if best["kind"] in ["chest", "keychest"]:
 			return {"type": "chest", "obj": best, "label": "Взломать: " + lab}
@@ -1004,7 +1147,8 @@ func _interact_target() -> Dictionary:
 			return {"type": "prop", "obj": best, "label": "Своровать: " + lab}
 		return {"type": "prop", "obj": best, "label": "Взять: " + lab}
 	if h.pos.distance_to(lvl.gate_pos) < 110.0:
-		return {"type": "gate", "obj": null, "label": "Выйти через ворота" if h.key else "Ворота заперты: нужен ключ"}
+		var dgt: Dictionary = DTEXT[DISTRICTS[district]]
+		return {"type": "gate", "obj": null, "label": dgt["gate_open"] if h.key else dgt["gate_locked"]}
 	return {}
 
 
@@ -1043,15 +1187,17 @@ func _interact() -> void:
 			h.pick = {"obj": p, "pins": int(p["pins"]), "cur": 0, "pos": 0.0, "dir": 1.0, "speed": float(p["speed"]), "zone": randf_range(0.3, 0.7), "fails": 0, "flash": 0.0}
 			h.face = (p["pos"] - h.pos).angle()
 		"hatch":
-			if h.coins > 0:
+			if h.coins + trophies > 0:
 				_escape()
 			else:
 				_say("Пустым в логово? Сначала укради что-нибудь.", 2.5)
 		"gate":
-			if h.key:
+			if h.key and district < DISTRICTS.size() - 1:
+				_next_district()
+			elif h.key:
 				_win()
 			else:
-				_say("Ворота заперты. Нужен золотой ключ из хранилища.", 3.0)
+				_say(DTEXT[DISTRICTS[district]]["gate_msg"], 3.0)
 
 
 func _give_weapon(wid: String, dur: int) -> void:
@@ -1068,6 +1214,8 @@ func _take_prop(p: Dictionary) -> void:
 	match p["kind"]:
 		"loot":
 			p["taken"] = true
+			if p["name"] in PORTABLE:
+				p["cols"] = []
 			h.coins += int(p["value"])
 			stat["loot"] += 1
 			_float("+%d" % int(p["value"]), h.pos + Vector2(0, -90), Color("f4d03f"))
@@ -1149,8 +1297,9 @@ func _update_pick(dt: float) -> void:
 				stat["picks"] += 1
 				if p["kind"] == "keychest":
 					h.key = true
-					_say("Золотой ключ у тебя! Теперь уходи через северные ворота.", 5.0)
-					_float("Ключ!", h.pos + Vector2(0, -90), Color("f4d03f"))
+					var dgt: Dictionary = DTEXT[DISTRICTS[district]]
+					_say(dgt["got"], 5.0)
+					_float(dgt["got_float"], h.pos + Vector2(0, -90), Color("f4d03f"))
 				else:
 					h.coins += int(p["value"])
 					_float("+%d" % int(p["value"]), h.pos + Vector2(0, -90), Color("f4d03f"))
@@ -1172,23 +1321,26 @@ func _bank_loot(amount: int) -> void:
 	_save()
 
 
+# ворота последнего района: добыча, трофеи прошлых районов, цель этого района и бонус за тишину
 func _win() -> void:
 	var total := hero.coins
 	var bonus := 0
 	if not ever_chase:
 		bonus = int(total * 0.3)
-	_bank_loot(total + bonus + 100)
-	win_info = {"coins": total, "bonus": bonus, "key": 100, "bank": bank, "escaped": false}
+	var dk: String = DISTRICTS[district]
+	var goal := int(GOAL_VALUE[dk])
+	_bank_loot(total + bonus + trophies + goal)
+	win_info = {"coins": total, "bonus": bonus, "key": trophies, "goal": goal, "district": dk, "bank": bank, "escaped": false}
 	mode = "win"
 	mode_t = 0.0
-	_say("Ты ушёл с ключом!", 4.0)
+	_say("Ты ушёл с добычей!", 4.0)
 
 
-# уход через люк во дворе: добыча сдана, но без ключа и без бонусов
+# уход через люк: добыча и трофеи прошлых районов сданы, но без цели района и без бонусов
 func _escape() -> void:
 	var total := hero.coins
-	_bank_loot(total)
-	win_info = {"coins": total, "bonus": 0, "key": 0, "bank": bank, "escaped": true}
+	_bank_loot(total + trophies)
+	win_info = {"coins": total, "bonus": 0, "key": trophies, "goal": 0, "district": DISTRICTS[district], "bank": bank, "escaped": true}
 	mode = "win"
 	mode_t = 0.0
 	_say("Ты нырнул в подземный ход.", 4.0)
@@ -1196,8 +1348,24 @@ func _escape() -> void:
 
 # ---------- враги ----------
 
-func _fov_half() -> float:
-	return 0.78
+func _fov_half(e: Enemy) -> float:
+	return 0.95 if e.type == "watch" else 0.78
+
+
+# дальность зрения: дозорный с фонарём видит дальше
+func _sight(e: Enemy) -> float:
+	return 470.0 if e.type == "watch" else 400.0
+
+
+# стража Регистана бдительнее: тревога растёт быстрее
+func _vig() -> float:
+	return 1.25 if DISTRICTS[district] == "registan" else 1.0
+
+
+# где фонарь дозорного: в руке сбоку, на высоте пояса
+func _lantern_pos(e: Enemy) -> Vector2:
+	var side := Vector2.from_angle(e.face + PI / 2.0)
+	return e.pos + side * 18.0 + Vector2(0, -26)
 
 
 func _vision(e: Enemy) -> float:
@@ -1213,14 +1381,14 @@ func _vision(e: Enemy) -> float:
 		vis *= 0.65
 	if hero.roll_t > 0.0:
 		vis *= 1.2
-	var rng := 400.0 * vis
+	var rng := _sight(e) * vis
 	var near := d < 80.0
 	var ang := _angle_diff(e.face, to.angle())
 	if near and ang > 2.5 and hero.sneaking:
 		return 0.0
 	if d > rng and not near:
 		return 0.0
-	if not near and ang > _fov_half():
+	if not near and ang > _fov_half(e):
 		return 0.0
 	if not _los(e.pos, hero.pos):
 		return 0.0
@@ -1248,7 +1416,7 @@ func _update_enemy(e: Enemy, dt: float) -> void:
 		_update_chase(e, dt, see)
 		return
 	if see > 0.0:
-		e.alert = minf(1.2, e.alert + see * dt * 1.9)
+		e.alert = minf(1.2, e.alert + see * dt * 1.9 * _vig())
 		e.last_seen = hero.pos
 		if e.alert >= 1.0:
 			_set_chase(e)
@@ -1393,7 +1561,7 @@ func _update_chase(e: Enemy, dt: float, see: float) -> void:
 			e.atk_dir = to.normalized()
 			e.cd = 1.6
 		return
-	var reach := 120.0 if e.armed else 62.0
+	var reach := (108.0 if e.type == "watch" else 120.0) if e.armed else 62.0
 	if d < reach and _los(e.pos, hero.pos) and e.cd <= 0.0:
 		e.windup = 0.5 if e.armed else 0.32
 		e.atk_dir = to.normalized()
@@ -1407,7 +1575,7 @@ func _enemy_strike(e: Enemy) -> void:
 	if e.type == "archer" and e.armed:
 		projs.append({"pos": e.pos + e.atk_dir * 22.0 + Vector2(0, -20), "vel": e.atk_dir * 440.0, "dmg": 1, "own": "enemy", "kind": "arrow", "life": 1.6})
 		return
-	var reach := 130.0 if e.armed else 70.0
+	var reach := (116.0 if e.type == "watch" else 130.0) if e.armed else 70.0
 	var to := hero.pos - e.pos
 	if to.length() < reach + 12.0 and _angle_diff(e.atk_dir.angle(), to.angle()) < (0.6 if e.armed else 0.9):
 		_hurt_hero(1, e.pos)
@@ -1451,25 +1619,30 @@ func _update_lights() -> void:
 	if mode == "lair":
 		_lair_lights()
 		return
+	# факелы, фонари и фонари дозорных; если их больше, чем влезает в шейдер, берём ближние к центру экрана
 	var cands := []
+	var i := 0
 	for tp in lvl.torches:
 		var sp: Vector2 = tp - cam
 		if sp.x > -450.0 and sp.x < 1730.0 and sp.y > -450.0 and sp.y < 1170.0:
-			cands.append(sp)
-	var i := 0
-	for sp in cands:
-		if arr.size() >= 20:
-			break
-		var fl := 0.9 + 0.1 * sin(time * 9.0 + float(i) * 2.1) + 0.05 * sin(time * 23.0 + float(i))
-		arr.append(Vector4(sp.x, sp.y + 12.0, 330.0, 1.0 * fl))
+			var fl := 0.9 + 0.1 * sin(time * 9.0 + float(i) * 2.1) + 0.05 * sin(time * 23.0 + float(i))
+			cands.append(Vector4(sp.x, sp.y + 12.0, 330.0, 1.0 * fl))
 		i += 1
 	for lp: Vector4 in lamps:
 		var lsp := Vector2(lp.x, lp.y) - cam
-		if arr.size() >= 20:
-			break
 		if lsp.x > -350.0 and lsp.x < 1630.0 and lsp.y > -350.0 and lsp.y < 1070.0:
 			var fl2 := 0.92 + 0.08 * sin(time * 7.0 + lp.x * 0.01)
-			arr.append(Vector4(lsp.x, lsp.y, lp.z, lp.w * fl2))
+			cands.append(Vector4(lsp.x, lsp.y, lp.z, lp.w * fl2))
+	for e: Enemy in enemies:
+		if e.type == "watch" and not e.dead:
+			var lsp2 := _lantern_pos(e) - cam
+			if lsp2.x > -300.0 and lsp2.x < 1580.0 and lsp2.y > -300.0 and lsp2.y < 1020.0:
+				cands.append(Vector4(lsp2.x, lsp2.y, 230.0, 0.8 * (0.94 + 0.06 * sin(time * 11.0 + e.pos.x))))
+	if cands.size() > 21:
+		cands.sort_custom(func(a, b): return Vector2(a.x, a.y).distance_squared_to(Vector2(640, 360)) < Vector2(b.x, b.y).distance_squared_to(Vector2(640, 360)))
+		cands.resize(21)
+	for cv in cands:
+		arr.append(cv)
 	var hp := hero.pos - cam + Vector2(0, -30)
 	arr.append(Vector4(hp.x, hp.y, 150.0, 0.42))
 	for p in projs:
@@ -1528,7 +1701,7 @@ func _draw_world() -> void:
 	# список рисуемых: [y, kind, obj]
 	var ents := []
 	for p in props:
-		if p["taken"] and p["kind"] in ["drop", "knives", "heart"]:
+		if p["taken"] and (p["kind"] in ["drop", "knives", "heart"] or p["name"] in PORTABLE):
 			continue
 		if _in_view(p["pos"], 160.0):
 			ents.append([p["pos"].y, "prop", p])
@@ -1578,8 +1751,8 @@ func _draw_world() -> void:
 
 
 func _draw_cone(e: Enemy) -> void:
-	var half := _fov_half()
-	var rng := 400.0
+	var half := _fov_half(e)
+	var rng := _sight(e)
 	var pts := PackedVector2Array([e.pos + Vector2(0, -6)])
 	var n := 16
 	for i in range(n + 1):
@@ -1622,19 +1795,30 @@ func _draw_prop(p: Dictionary) -> void:
 		c.draw_circle(pos + Vector2(0, -6), 18.0, Color(1, 0.9, 0.5, 0.1 + 0.08 * sin(time * 5.0)))
 		Pix.weapon(c, WEAPONS[wid]["spr"], pos + Vector2(-20, -8), 0.2, 3)
 		return
-	var tall := nm in ["pillar", "fountain", "stall"]
+	var tall := nm in ["pillar", "fountain", "stall", "lampstand"]
+	var slim := nm in ["pillar", "lampstand"]
 	if tall:
-		Pix.cast_shadow(c, pos, 120.0 if nm != "pillar" else 40.0, 70.0 if nm != "pillar" else 90.0, 0.4)
-		Pix.shadow(c, pos + Vector2(0, -3), 70.0 if nm != "pillar" else 14.0, 0.45)
+		Pix.cast_shadow(c, pos, 120.0 if not slim else 30.0, 70.0 if not slim else 90.0, 0.4 if nm != "lampstand" else 0.25)
+		Pix.shadow(c, pos + Vector2(0, -3), 70.0 if not slim else 14.0, 0.45)
 	elif nm not in ["cushion", "hatch"]:
 		Pix.shadow(c, pos + Vector2(0, -3), 24.0, 0.4)
 	var mod := Color.WHITE
 	if p["kind"] in ["chest", "keychest"] and p["taken"]:
 		mod = Color(0.6, 0.6, 0.6)
-	if nm == "stall" and p["taken"]:
+	if nm in ["stall", "scrolls"] and p["taken"]:
 		mod = Color(0.7, 0.7, 0.75)
-	Pix.spr(c, nm, pos, 3, 0, false, mod)
-	if nm == "hatch" and hero.coins > 0:
+	if nm == "lampstand":
+		# тёплое пятно света на мостовой
+		c.draw_set_transform(pos + Vector2(0, -6), 0.0, Vector2(1.0, 0.55))
+		for k in 3:
+			c.draw_circle(Vector2.ZERO, 120.0 - k * 36.0, Color(1.0, 0.72, 0.3, 0.045))
+		c.draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+	if nm == "astrolabe":
+		mod = Color.WHITE
+		if not p["taken"]:
+			c.draw_circle(pos + Vector2(0, -52), 30.0, Color(1, 0.85, 0.35, 0.07 + 0.05 * sin(time * 3.0)))
+	Pix.spr(c, nm, pos, 3, 1 if (nm == "astrolabe" and p["taken"]) else 0, false, mod)
+	if nm == "hatch" and hero.coins + trophies > 0:
 		var kk := 0.5 + 0.5 * sin(time * 3.0)
 		c.draw_rect(Rect2(pos.x - 27, pos.y - 36, 54, 36), Color(1, 0.85, 0.4, 0.06 + 0.08 * kk), false, 3.0)
 	# блеск на добыче
@@ -1645,7 +1829,7 @@ func _draw_prop(p: Dictionary) -> void:
 			col = Color(0.6, 0.85, 1.0, 0.5 * k)
 		if p["kind"] == "keychest":
 			col = Color(1, 0.85, 0.2, 0.9 * k)
-		var up := Vector2(0, -52 if nm == "stall" else -40)
+		var up := Vector2(0, {"stall": -52, "astrolabe": -78, "scrolls": -60, "candle": -58}.get(nm, -40))
 		var sp := pos + up + Vector2(sin(time * 2.0) * 10.0, 0)
 		c.draw_rect(Rect2(sp.x - 3, sp.y - 3, 6, 6), col)
 		c.draw_rect(Rect2(sp.x - 9, sp.y - 1, 18, 2), Color(col, col.a * 0.6))
@@ -1757,7 +1941,15 @@ func _draw_enemy(e: Enemy) -> void:
 		mod = Color(0.85, 0.85, 1.2)
 	if not e.dead:
 		Pix.shadow(c, e.pos + Vector2(0, -3), 22.0, 0.5)
+	var lantern_back := e.type == "watch" and sin(e.face) < -0.3
+	if e.type == "watch" and lantern_back and not e.dead:
+		Pix.spr(c, "lantern", _lantern_pos(e) + Vector2(0, 14), 3, 0)
 	_spr_rig(style, e.face, anim, frame, e.pos + Vector2(0, 0 if not e.dead else 8), mod)
+	if e.type == "watch":
+		if e.dead:
+			Pix.spr(c, "lantern", e.pos + Vector2(30, 4), 3, 1)
+		elif not lantern_back:
+			Pix.spr(c, "lantern", _lantern_pos(e) + Vector2(0, 14), 3, 0)
 	if e.dead or not e.armed:
 		return
 	var hand := e.pos + Vector2(0, -34)
@@ -1765,9 +1957,9 @@ func _draw_enemy(e: Enemy) -> void:
 	if e.windup > 0.0:
 		var ad := e.atk_dir
 		var tele := e.windup
-		var maxw := 0.5 if e.type == "guard" else 0.7
+		var maxw := 0.7 if e.type == "archer" else 0.5
 		var a := clampf(1.0 - tele / maxw, 0.0, 1.0)
-		var ln := 140.0 if e.type == "guard" else 460.0
+		var ln: float = {"guard": 140.0, "watch": 122.0, "archer": 460.0}[e.type]
 		c.draw_line(e.pos, e.pos + ad * ln, Color(1, 0.2, 0.2, 0.15 + a * 0.5), 3.0 + a * 4.0)
 		dir = ad
 	if e.type == "guard":
@@ -1777,6 +1969,14 @@ func _draw_enemy(e: Enemy) -> void:
 		elif e.windup > 0.0:
 			ext = -14.0
 		Pix.weapon(c, "spear", hand + dir * (28.0 + ext) - dir * 28.0, dir.angle(), 3)
+	elif e.type == "watch":
+		# сабля: в замахе отведена назад, в ударе проходит дугой
+		var sa := dir.angle() + 0.9
+		if e.windup > 0.0:
+			sa = dir.angle() - 1.3
+		elif e.swing > 0.0:
+			sa = dir.angle() - 1.3 + 2.4 * (1.0 - e.swing / 0.3)
+		Pix.weapon(c, "sword", hand + Vector2.from_angle(sa) * 6.0, sa, 3)
 	else:
 		Pix.weapon(c, "bow", hand + dir * 16.0, dir.angle(), 3)
 
@@ -1821,9 +2021,24 @@ func draw_hud(c: CanvasItem) -> void:
 	Pix.spr_center(c, "coin", Vector2(52, 86), 3)
 	c.draw_string(f, Vector2(72, 94), "%d" % hero.coins, HORIZONTAL_ALIGNMENT_LEFT, -1, 22, Color("f4d03f"))
 	c.draw_string(f, Vector2(130, 94), "банк %d" % bank, HORIZONTAL_ALIGNMENT_LEFT, -1, 15, Color(1, 1, 1, 0.55))
+	var dtx: Dictionary = DTEXT[DISTRICTS[district]]
 	if hero.key:
-		c.draw_rect(Rect2(30, 112, 190, 34), Color(0, 0, 0, 0.6))
-		c.draw_string(f, Vector2(44, 136), "Золотой ключ — к воротам!", HORIZONTAL_ALIGNMENT_LEFT, -1, 16, Color("ffe08a"))
+		var kw := f.get_string_size(dtx["hud"], HORIZONTAL_ALIGNMENT_LEFT, -1, 16).x
+		c.draw_rect(Rect2(30, 112, maxf(190.0, kw + 28.0), 34), Color(0, 0, 0, 0.6))
+		c.draw_string(f, Vector2(44, 136), dtx["hud"], HORIZONTAL_ALIGNMENT_LEFT, -1, 16, Color("ffe08a"))
+	# район и трофеи забега
+	var dname: String = "%s  %d/%d" % [dtx["name"], district + 1, DISTRICTS.size()]
+	c.draw_string(f, Vector2(0, 40), dname, HORIZONTAL_ALIGNMENT_RIGHT, 1250.0, 18, Color("e8d2a0"))
+	if trophies > 0:
+		c.draw_string(f, Vector2(0, 64), "Ключ Базара: +%d при сдаче" % trophies, HORIZONTAL_ALIGNMENT_RIGHT, 1250.0, 14, Color(1, 0.9, 0.5, 0.7))
+	# заставка района
+	if title_t > 0.0 and mode == "play":
+		var ta := clampf(title_t, 0.0, 1.0) * clampf((3.2 - title_t) * 3.0, 0.0, 1.0)
+		c.draw_rect(Rect2(0, 220, 1280, 120), Color(0, 0, 0, 0.55 * ta))
+		c.draw_rect(Rect2(0, 220, 1280, 3), Color(0.9, 0.7, 0.13, 0.8 * ta))
+		c.draw_rect(Rect2(0, 337, 1280, 3), Color(0.11, 0.69, 0.77, 0.8 * ta))
+		c.draw_string(f, Vector2(0, 286), String(dtx["name"]).to_upper(), HORIZONTAL_ALIGNMENT_CENTER, 1280.0, 52, Color(0.95, 0.76, 0.19, ta))
+		c.draw_string(f, Vector2(0, 322), dtx["sub"], HORIZONTAL_ALIGNMENT_CENTER, 1280.0, 22, Color(1, 1, 1, 0.85 * ta))
 	# оружие
 	var wd := _weapon_def()
 	c.draw_rect(Rect2(1000, 640, 250, 64), Color(0, 0, 0, 0.65))
@@ -1875,12 +2090,18 @@ func draw_hud(c: CanvasItem) -> void:
 	if mode == "win":
 		c.draw_rect(Rect2(0, 0, 1280, 720), Color(0, 0, 0, clampf(mode_t * 0.6, 0.0, 0.75)))
 		if mode_t > 0.8:
+			var wdt: Dictionary = DTEXT[win_info.get("district", "bazaar")]
 			if win_info.get("escaped", false):
 				c.draw_string(f, Vector2(0, 250), "Ты ушёл подземным ходом", HORIZONTAL_ALIGNMENT_CENTER, 1280.0, 42, Color("f4d03f"))
-				c.draw_string(f, Vector2(0, 310), "Сдано в тайник: %d   Ключ остался в хранилище" % win_info["coins"], HORIZONTAL_ALIGNMENT_CENTER, 1280.0, 24, Color(1, 1, 1, 0.95))
+				c.draw_string(f, Vector2(0, 310), "Сдано в тайник: %d   %s" % [int(win_info["coins"]) + int(win_info["key"]), wdt["left"]], HORIZONTAL_ALIGNMENT_CENTER, 1280.0, 24, Color(1, 1, 1, 0.95))
 			else:
-				c.draw_string(f, Vector2(0, 250), "Ты ушёл с золотым ключом!", HORIZONTAL_ALIGNMENT_CENTER, 1280.0, 42, Color("f4d03f"))
-				c.draw_string(f, Vector2(0, 310), "Добыча: %d   Ключ: +%d" % [win_info["coins"], win_info["key"]], HORIZONTAL_ALIGNMENT_CENTER, 1280.0, 24, Color(1, 1, 1, 0.95))
+				var wt := "Ты ушёл с астролябией Улугбека!" if win_info.get("district", "") == "registan" else "Ты ушёл с добычей!"
+				c.draw_string(f, Vector2(0, 250), wt, HORIZONTAL_ALIGNMENT_CENTER, 1280.0, 42, Color("f4d03f"))
+				var parts := "Добыча: %d" % win_info["coins"]
+				if int(win_info["key"]) > 0:
+					parts += "   Ключ: +%d" % win_info["key"]
+				parts += "   %s: +%d" % [wdt["goal"], win_info.get("goal", 0)]
+				c.draw_string(f, Vector2(0, 310), parts, HORIZONTAL_ALIGNMENT_CENTER, 1280.0, 24, Color(1, 1, 1, 0.95))
 			if win_info["bonus"] > 0:
 				c.draw_string(f, Vector2(0, 345), "Бонус за тихое прохождение: +%d" % win_info["bonus"], HORIZONTAL_ALIGNMENT_CENTER, 1280.0, 24, Color("7ee0ff"))
 			c.draw_string(f, Vector2(0, 392), "В логове теперь %d монет" % win_info["bank"], HORIZONTAL_ALIGNMENT_CENTER, 1280.0, 22, Color(1, 1, 1, 0.9))
@@ -2101,7 +2322,7 @@ func _draw_lair_hud(c: CanvasItem) -> void:
 		else:
 			Pix.weapon(c, "dagger", Vector2(r.position.x + 14, r.position.y + 29), 0.0, 3)
 			c.draw_string(f, Vector2(r.position.x + 62, r.position.y + 26), "Выйти на дело", HORIZONTAL_ALIGNMENT_LEFT, -1, 20, Color("ffe9a0"))
-			c.draw_string(f, Vector2(r.position.x + 62, r.position.y + 47), "Район: Базар", HORIZONTAL_ALIGNMENT_LEFT, -1, 15, Color(1, 1, 1, 0.6))
+			c.draw_string(f, Vector2(r.position.x + 62, r.position.y + 47), "Базар, потом Регистан", HORIZONTAL_ALIGNMENT_LEFT, -1, 15, Color(1, 1, 1, 0.6))
 	# описание выбранного
 	var dy := 132 + rows.size() * 62 + 6
 	if lair_sel < UPGRADES.size():
@@ -2109,8 +2330,8 @@ func _draw_lair_hud(c: CanvasItem) -> void:
 		c.draw_string(f, Vector2(754, dy + 18), su["who"], HORIZONTAL_ALIGNMENT_LEFT, -1, 15, Color("7ec8d0"))
 		c.draw_multiline_string(f, Vector2(754, dy + 40), su["desc"], HORIZONTAL_ALIGNMENT_LEFT, 486.0, 16, -1, Color(1, 1, 1, 0.85))
 	else:
-		c.draw_string(f, Vector2(754, dy + 18), "Ночь на Базаре", HORIZONTAL_ALIGNMENT_LEFT, -1, 15, Color("7ec8d0"))
-		c.draw_multiline_string(f, Vector2(754, dy + 40), "Добыча считается твоей, только когда ты унёс её в логово: через ворота с ключом или через люк во дворе.", HORIZONTAL_ALIGNMENT_LEFT, 486.0, 16, -1, Color(1, 1, 1, 0.85))
+		c.draw_string(f, Vector2(754, dy + 18), "Ночь на Базаре и в Регистане", HORIZONTAL_ALIGNMENT_LEFT, -1, 15, Color("7ec8d0"))
+		c.draw_multiline_string(f, Vector2(754, dy + 40), "Ключ Базара открывает путь в Регистан, где ждёт астролябия Улугбека. Добыча твоя, только когда унёс её в логово: через люк в любом районе или через ворота Тилля-Кори с астролябией.", HORIZONTAL_ALIGNMENT_LEFT, 486.0, 16, -1, Color(1, 1, 1, 0.85))
 
 
 # ---------- автотест: бот проходит уровень ----------
@@ -2152,6 +2373,8 @@ func _bot_step() -> void:
 			if randf() < 0.01:
 				inp["roll"] = true
 			return
+	if district == 1 and int(bot["stage"]) < 4:
+		bot["stage"] = 4
 	var st: int = bot["stage"]
 	var tick := int(bot["t"] * 10.0)
 	match st:
@@ -2186,6 +2409,21 @@ func _bot_step() -> void:
 		3:
 			if _bot_goto(Vector2(57.0, 10.6) * TS):
 				inp["interact"] = true
+		4:
+			# Регистан: астролябия в библиотеке Улугбека
+			if _bot_goto(Vector2(9.0, 10.0) * TS, true):
+				if h.key:
+					bot["stage"] = 5
+				elif h.pick == null:
+					inp["interact"] = true
+				else:
+					var pk4: Dictionary = h.pick
+					if absf(pk4["pos"] - pk4["zone"]) < 0.035:
+						inp["interact"] = true
+		5:
+			# ворота Тилля-Кори
+			if _bot_goto(Vector2(32.0, 8.6) * TS):
+				inp["interact"] = true
 	# застревание
 	if h.pos.distance_to(bot["last"]) < 2.0 and inp["move"] != Vector2.ZERO:
 		bot["stuck"] += get_process_delta_time()
@@ -2201,7 +2439,7 @@ func _bot_step() -> void:
 
 func _finish_autotest() -> void:
 	if mode_t > 0.5:
-		print("AUTOTEST_RESULT mode=%s time=%.1f stage=%d stats=%s coins=%d" % [mode, time, bot["stage"], str(stat), hero.coins])
+		print("AUTOTEST_RESULT mode=%s time=%.1f stage=%d district=%s stats=%s coins=%d bank=%d" % [mode, time, bot["stage"], DISTRICTS[district], str(stat), hero.coins, bank])
 		get_tree().quit()
 
 
@@ -2210,7 +2448,7 @@ func _physics_process(_dt: float) -> void:
 		var es := []
 		for e: Enemy in enemies:
 			es.append("%s:%s:%s" % [e.type, e.state, str(lvl.tile_of(e.pos))])
-		print("AUTOTEST_RESULT timeout stage=%d stats=%s pos=%s hp=%d coins=%d pick=%s steal=%s enemies=%s" % [bot["stage"], str(stat), str(lvl.tile_of(hero.pos)), hero.hp, hero.coins, str(hero.pick), str(hero.steal != null), str(es)])
+		print("AUTOTEST_RESULT timeout district=%s stage=%d stats=%s pos=%s hp=%d coins=%d pick=%s steal=%s enemies=%s" % [DISTRICTS[district], bot["stage"], str(stat), str(lvl.tile_of(hero.pos)), hero.hp, hero.coins, str(hero.pick), str(hero.steal != null), str(es)])
 		get_tree().quit()
 
 
@@ -2354,6 +2592,50 @@ func _run_scenarios() -> void:
 	_load_save()
 	var ok_save: bool = bank == 90 and runs == 1 and _up("quiet") == 1 and _up("hp") == 1
 	out.append("8 save bank=%d runs=%d up=%s ok=%s" % [bank, runs, str(up), str(ok_save)])
+	# 9. Регистан: переход через ворота Базара, дозорный с фонарём, победа с астролябией, люк
+	bank = 0
+	start_district = 0
+	_new_run()
+	_reset_actor(Vector2(57.0, 10.6), false)
+	hero.key = true
+	hero.coins = 40
+	_interact()
+	var ok_tr: bool = district == 1 and lvl.key == "registan" and hero.coins == 40 and trophies == 100 and not hero.key and mode == "play" and lvl.is_floor(lvl.tile_of(hero.pos).x, lvl.tile_of(hero.pos).y)
+	out.append("9 transit district=%s coins=%d trophies=%d enemies=%d props=%d ok=%s" % [lvl.key, hero.coins, trophies, enemies.size(), props.size(), str(ok_tr)])
+	# фонарь освещает вора рядом с дозорным
+	enemies = []
+	var wt := _enemy("watch", 27.0, 39.6, [Vector2(27.0, 39.6)], 0.0)
+	var lit_near := _light_at(wt.pos + Vector2(60, 0))
+	wt.dead = true
+	var lit_off := _light_at(wt.pos + Vector2(60, 0))
+	out.append("9 lantern near=%.2f off=%.2f sight=%.0f ok=%s" % [lit_near, lit_off, _sight(wt), str(lit_near > lit_off + 0.25)])
+	# цель района: взлом астролябии даёт ключ района, ворота дают победу
+	enemies = []
+	var astro: Dictionary = {}
+	for p in props:
+		if p["name"] == "astrolabe":
+			astro = p
+	_reset_actor(Vector2(9.0, 10.0), false)
+	var tga := _interact_target()
+	var astro_ok: bool = tga.get("type", "") == "chest" and tga.get("obj") == astro
+	hero.key = true
+	_reset_actor(Vector2(32.0, 8.6), false)
+	var tgg := _interact_target()
+	_interact()
+	var ok_win: bool = astro_ok and tgg.get("type", "") == "gate" and mode == "win" and bank == 40 + 100 + 200 + 12 and win_info.get("goal", 0) == 200
+	out.append("9 registan_win astro_target=%s gate=%s mode=%s bank=%d ok=%s" % [str(astro_ok), str(tgg.get("type", "none")), mode, bank, str(ok_win)])
+	# люк в кяриз: добыча и ключ Базара сданы, астролябии нет
+	bank = 0
+	start_district = 1
+	_new_run()
+	trophies = 100
+	hero.coins = 25
+	_reset_actor(Vector2(28.5, 39.8), false)
+	var tgh := _interact_target()
+	_interact()
+	var ok_h: bool = tgh.get("type", "") == "hatch" and bank == 125 and mode == "win" and bool(win_info.get("escaped", false))
+	out.append("9 registan_hatch target=%s bank=%d ok=%s" % [str(tgh.get("type", "none")), bank, str(ok_h)])
+	start_district = 0
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(save_path))
 	for l in out:
 		print("SCN ", l)

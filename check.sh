@@ -21,6 +21,7 @@ fail=0
 out=$(timeout 150 "$GODOT" --headless --fixed-fps 60 --path . -- --autotest 2>&1)
 echo "$out" | grep -E "AUTOTEST_RESULT|SCRIPT ERROR|Parse Error" || true
 echo "$out" | grep -q "AUTOTEST_RESULT mode=win" || { echo "ПЛОХО: бот не прошёл уровень"; fail=1; }
+echo "$out" | grep -q "AUTOTEST_RESULT mode=win .*district=registan" || { echo "ПЛОХО: бот не дошёл до конца Регистана"; fail=1; }
 echo "$out" | grep -qE "SCRIPT ERROR|Parse Error" && { echo "ПЛОХО: ошибки в скриптах"; fail=1; }
 
 out=$(timeout 150 "$GODOT" --headless --fixed-fps 60 --path . -- --scn 2>&1)
@@ -32,6 +33,10 @@ echo "$out" | grep -q "SCN 7 screen_x uneven dt: max_abs_step=[01]\.0" || { echo
 echo "$out" | grep -q "SCN 8 bank .*ok=true" || { echo "ПЛОХО: добыча не сдаётся в логово"; fail=1; }
 echo "$out" | grep -q "SCN 8 buy .*ok=true" || { echo "ПЛОХО: улучшения не покупаются или не работают"; fail=1; }
 echo "$out" | grep -q "SCN 8 save .*ok=true" || { echo "ПЛОХО: прогресс не сохраняется"; fail=1; }
+echo "$out" | grep -q "SCN 9 transit .*ok=true" || { echo "ПЛОХО: ворота Базара не ведут в Регистан"; fail=1; }
+echo "$out" | grep -q "SCN 9 lantern .*ok=true" || { echo "ПЛОХО: фонарь дозорного не светит"; fail=1; }
+echo "$out" | grep -q "SCN 9 registan_win .*ok=true" || { echo "ПЛОХО: победа с астролябией не засчитывается"; fail=1; }
+echo "$out" | grep -q "SCN 9 registan_hatch .*ok=true" || { echo "ПЛОХО: люк Регистана не сдаёт добычу"; fail=1; }
 
 [ "$fail" = 0 ] && echo "ВСЁ ОК" || echo "ЕСТЬ ОШИБКИ"
 exit $fail

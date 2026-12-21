@@ -36,6 +36,14 @@ const STYLES := {
 		"pants": Color("3a2a2a"), "pants2": Color("2a1c1c"), "boots": Color("3a2616"), "boots2": Color("2a1a0e"),
 		"skirt": true, "mustache": true, "must": Color("2a1a12"), "lw": 2, "hr": 4, "hry": 5, "sw": 5, "vest": false, "tw": 3,
 	},
+	# ночной дозорный Регистана: синий халат, белая чалма, седые усы, в руке фонарь
+	"watch": {
+		"robe": Color("1d4f8f"), "robe2": Color("143a6a"), "trim": Color("f2c230"), "sash": Color("17b0c4"), "sash2": Color("0f7a8a"), "buckle": Color("fff0a0"),
+		"skin": Color("d39a6c"), "skin2": Color("b07a50"), "mouth": Color("9a4a3a"), "eye": Color("2a1a12"),
+		"hair": Color("cfc6b4"), "hair2": Color("a89e8a"), "hat": "turban", "hatc": Color("f4efe6"), "hatc2": Color("cfc8b8"), "gem": Color("e6b422"),
+		"pants": Color("2a2a3a"), "pants2": Color("1c1c28"), "boots": Color("3a2616"), "boots2": Color("2a1a0e"),
+		"skirt": true, "mustache": true, "must": Color("dcd4c4"), "lw": 2, "hr": 4, "hry": 5, "sw": 5, "vest": false, "tw": 3,
+	},
 	"archer": {
 		"robe": Color("4a8a45"), "robe2": Color("2f6a38"), "trim": Color("d9b45a"), "sash": Color("6b4a2b"), "sash2": Color("4a3020"), "buckle": Color("d9b45a"),
 		"skin": Color("d39a6c"), "skin2": Color("b07a50"), "mouth": Color("9a4a3a"), "eye": Color("2a1a12"),

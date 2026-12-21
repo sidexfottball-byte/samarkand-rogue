@@ -8,46 +8,90 @@ const TS := 48.0
 const W := 64
 const H := 44
 
-# комнаты: x, y, ширина, высота, шаг факелов (0 — без факелов), название
-const ROOMS := [
-	[4, 30, 14, 9, 6, "yard"],
-	[22, 22, 26, 17, 6, "market"],
-	[52, 26, 9, 10, 6, "tea"],
-	[22, 10, 26, 6, 12, "alley"],
-	[6, 8, 12, 8, 8, "vault"],
-	[52, 8, 10, 10, 6, "gate"],
-]
-# коридоры между комнатами: x, y, ширина, высота
-const HALLS := [
-	[18, 34, 4, 2],
-	[48, 30, 4, 2],
-	[24, 16, 3, 6],
-	[44, 16, 3, 6],
-	[18, 11, 4, 2],
-	[48, 11, 4, 2],
-	[56, 18, 2, 8],
-]
+# Районы: комнаты (x, y, ширина, высота, шаг факелов, название), коридоры (x, y, ширина, высота),
+# ковры (x, y, ширина, высота, зерно), ворота на выход (плитка верхнего левого угла арки),
+# старт героя, место подкрепления по колоколу, пол из кирпича, пештаки (порталы медресе).
+const DISTRICTS := {
+	"bazaar": {
+		"rooms": [
+			[4, 30, 14, 9, 6, "yard"],
+			[22, 22, 26, 17, 6, "market"],
+			[52, 26, 9, 10, 6, "tea"],
+			[22, 10, 26, 6, 12, "alley"],
+			[6, 8, 12, 8, 8, "vault"],
+			[52, 8, 10, 10, 6, "gate"],
+		],
+		"halls": [[18, 34, 4, 2], [48, 30, 4, 2], [24, 16, 3, 6], [44, 16, 3, 6], [18, 11, 4, 2], [48, 11, 4, 2], [56, 18, 2, 8]],
+		"carpets": [[53, 27, 7, 8, 3], [8, 10, 8, 4, 5]],
+		"gate": Vector2i(56, 6),
+		"start": Vector2(6.5, 35.5),
+		"bell": Vector2(20.5, 34.6),
+		"brick": [],
+		"pish": [],
+	},
+	# Регистан: площадь, три медресе (Улугбек на западе, Шердор на востоке, Тилля-Кори на севере),
+	# библиотека Улугбека, галереи, южный въезд с люком в кяриз.
+	"registan": {
+		"rooms": [
+			[26, 38, 12, 5, 6, "south"],
+			[18, 20, 28, 16, 7, "square"],
+			[3, 18, 12, 14, 6, "ulugbek"],
+			[3, 6, 12, 8, 6, "library"],
+			[22, 6, 20, 8, 6, "tillakori"],
+			[49, 7, 12, 7, 6, "gallery"],
+			[49, 18, 12, 14, 6, "shirdor"],
+		],
+		"halls": [[30, 36, 4, 2], [15, 26, 3, 3], [46, 26, 3, 3], [4, 14, 3, 4], [15, 9, 7, 3], [24, 14, 3, 6], [37, 14, 3, 6], [42, 9, 7, 3], [50, 14, 3, 4]],
+		"carpets": [[6, 9, 7, 3, 4], [27, 9, 10, 3, 6]],
+		"gate": Vector2i(31, 4),
+		"start": Vector2(32.0, 41.3),
+		"bell": Vector2(31.0, 39.6),
+		"brick": ["square", "south"],
+		# пештаки: центр по x в пикселях арта, ряд лицевой стены (плитка), ширина, узор
+		"pish": [[152, 16, 72, "stars"], [888, 16, 72, "tiger"], [512, 4, 80, "gold"]],
+		"medallion": [512, 448, 34],
+	},
+}
+
+static var _tex_cache := {}   # запечённые картинки районов: не печём заново при каждом забеге
 
 var key := "bazaar"
+var rooms: Array = []
+var halls: Array = []
 var grid: Array = []
 var torches: Array = []       # Vector2, мировые координаты пламени
 var texture: ImageTexture
 var astar: AStarGrid2D
+var gate_tile := Vector2i(56, 6)
 var gate_pos := Vector2(57.0 * 48.0, 9.4 * 48.0)
+var start_pos := Vector2(6.5, 35.5)
+var bell_pos := Vector2(20.5, 34.6)
 
 
 func build() -> void:
+	var d: Dictionary = DISTRICTS[key]
+	rooms = d["rooms"]
+	halls = d["halls"]
+	gate_tile = d["gate"]
+	gate_pos = Vector2((gate_tile.x + 1) * TS, (gate_tile.y + 3.4) * TS)
+	start_pos = d["start"]
+	bell_pos = d["bell"]
 	grid = []
 	for y in H:
 		var row := []
 		row.resize(W)
 		row.fill(0)
 		grid.append(row)
-	for r in ROOMS:
+	for r in rooms:
 		_carve(r[0], r[1], r[2], r[3])
-	for r in HALLS:
+	for r in halls:
 		_carve(r[0], r[1], r[2], r[3])
-	_bake()
+	if _tex_cache.has(key):
+		texture = _tex_cache[key][0]
+		torches = _tex_cache[key][1]
+	else:
+		_bake()
+		_tex_cache[key] = [texture, torches]
 	astar = AStarGrid2D.new()
 	astar.region = Rect2i(0, 0, W, H)
 	astar.cell_size = Vector2(1, 1)
@@ -80,14 +124,14 @@ func center_of(t: Vector2i) -> Vector2:
 
 
 func room_name_at(x: int, y: int) -> String:
-	for r in ROOMS:
+	for r in rooms:
 		if x >= r[0] and y >= r[1] and x < r[0] + r[2] and y < r[1] + r[3]:
 			return r[5]
 	return ""
 
 
 func room_step_at(x: int, y: int) -> int:
-	for r in ROOMS:
+	for r in rooms:
 		if x >= r[0] and y >= r[1] and x < r[0] + r[2] and y < r[1] + r[3]:
 			return r[4]
 	return 0
@@ -95,16 +139,24 @@ func room_step_at(x: int, y: int) -> int:
 
 func _bake() -> void:
 	var p: Dictionary = Pix.PAL[key]
+	var d: Dictionary = DISTRICTS[key]
 	var im := Image.create(W * TILE, H * TILE, false, Image.FORMAT_RGBA8)
 	im.fill(p["void"])
 	# пол
 	for y in H:
 		for x in W:
 			if is_floor(x, y):
-				_floor_tile(im, p, x, y)
-	# ковры: чайхана и хранилище
-	Pix._carpet(im, p, Rect2i(53 * TILE, 27 * TILE, 7 * TILE, 8 * TILE), 3)
-	Pix._carpet(im, p, Rect2i(8 * TILE, 10 * TILE, 8 * TILE, 4 * TILE), 5)
+				if room_name_at(x, y) in d["brick"]:
+					_brick_tile(im, p, x, y)
+				else:
+					_floor_tile(im, p, x, y)
+	# ковры
+	for cp in d["carpets"]:
+		Pix._carpet(im, p, Rect2i(cp[0] * TILE, cp[1] * TILE, cp[2] * TILE, cp[3] * TILE), cp[4])
+	# звезда, выложенная в мостовой площади
+	if d.has("medallion"):
+		var m: Array = d["medallion"]
+		Pix._medallion(im, p, m[0], m[1], m[2])
 	# факелы: по лицевым стенам
 	var torch_cells := []
 	for y in H:
@@ -116,7 +168,13 @@ func _bake() -> void:
 			var st := room_step_at(x, y + 1)
 			if st == 0 or x % st != st / 2:
 				continue
-			if x >= 54 and x <= 59 and y == 7:
+			if x >= gate_tile.x - 2 and x <= gate_tile.x + 3 and y == gate_tile.y + 1:
+				continue
+			var in_pish := false
+			for ps in d["pish"]:
+				if y == ps[1] + 1 and absf(float(x * TILE + 8 - int(ps[0]))) < float(ps[2]) / 2.0 + 6.0:
+					in_pish = true
+			if in_pish:
 				continue
 			torch_cells.append(Vector2i(x, y))
 	var torch_xs := []
@@ -142,6 +200,9 @@ func _bake() -> void:
 				Pix._side_wall(im, p, px, py, TILE, is_floor(x + 1, y), 7)
 			elif _near_floor(x, y):
 				_cap_tile(im, p, x, y)
+	# порталы медресе поверх лицевых стен
+	for ps in d["pish"]:
+		Pix._pishtaq(im, p, ps[0], ps[1] * TILE, ps[2], ps[3], ps[1] == gate_tile.y)
 	# тени стен на пол
 	for y in H:
 		for x in W:
@@ -209,10 +270,41 @@ func _floor_tile(im: Image, p: Dictionary, tx: int, ty: int) -> void:
 			im.set_pixel(gx, gy, base)
 
 
+# мостовая площади: кирпич ёлочкой-плетёнкой (пары кирпичей 8x4, повёрнутые через одну)
+func _brick_tile(im: Image, p: Dictionary, tx: int, ty: int) -> void:
+	for ly in TILE:
+		for lx in TILE:
+			var gx := tx * TILE + lx
+			var gy := ty * TILE + ly
+			var horiz := ((gx / 8) + (gy / 8)) % 2 == 0
+			var seam := false
+			var bid := 0
+			if horiz:
+				seam = gy % 4 == 3 or gx % 8 == 7
+				bid = (gx / 8) * 131 + (gy / 4) * 17
+			else:
+				seam = gx % 4 == 3 or gy % 8 == 7
+				bid = (gx / 4) * 29 + (gy / 8) * 113
+			var hb: float = Pix._h(bid, 3, 19)
+			var base: Color = p["floor1"] if hb > 0.5 else p["floor2"]
+			if hb > 0.9:
+				base = base.lightened(0.08)
+			elif hb < 0.1:
+				base = base.darkened(0.1)
+			var n: float = Pix._h(gx, gy, 7)
+			if n < 0.07:
+				base = base.darkened(0.14)
+			if seam:
+				base = p["grout"]
+			elif (horiz and gy % 4 == 0) or (not horiz and gx % 4 == 0):
+				base = base.lerp(p["hi"], 0.4)
+			im.set_pixel(gx, gy, base)
+
+
 # ворота на выход: арка в северной стене двора
 func _gate(im: Image, p: Dictionary) -> void:
-	var x0 := 56 * TILE
-	var y0 := 6 * TILE
+	var x0 := gate_tile.x * TILE
+	var y0 := gate_tile.y * TILE
 	var gold: Color = p["gold"]
 	var frame := Color(gold).darkened(0.2)
 	for yy in range(4, 32):

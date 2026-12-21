@@ -487,6 +487,113 @@ static func _make(name: String, frame: int) -> Image:
 			_p(i, 14, 6, Color("c08a10"))
 			_p(i, 17, 3, Color("c08a10"))
 			return i
+		"kumgan":
+			# медный кумган с длинным носиком
+			var i := _img(12, 16)
+			var prof := [2, 2, 3, 2, 2, 4, 6, 8, 8, 8, 8, 7, 6, 4, 4, 6]
+			for y in prof.size():
+				var w: int = prof[y]
+				_r(i, 6 - w / 2, y, w, 1, Color("c07a3a"))
+			_r(i, 2, 8, 8, 1, Color("f2c230"))
+			_r(i, 4, 1, 4, 1, Color("e8a050"))
+			_p(i, 3, 7, Color("f0c080"))
+			_p(i, 3, 9, Color("f0c080"))
+			for k in 4:
+				_p(i, 9 + k / 2, 9 - k, Color("a8622a"))
+			_p(i, 11, 5, Color("c07a3a"))
+			_r(i, 1, 6, 1, 5, Color("8a4a1c"))
+			_p(i, 2, 5, Color("8a4a1c"))
+			_p(i, 2, 11, Color("8a4a1c"))
+			_r(i, 4, 15, 4, 1, Color("8a4a1c"))
+			return _outline(_shade(i))
+		"scrolls":
+			# стеллаж со свитками звёздных таблиц
+			var i := _img(16, 18)
+			_r(i, 0, 0, 16, 18, Color("5a3a1c"))
+			_r(i, 1, 1, 14, 16, Color("2a1a10"))
+			for row in 3:
+				var yy := 2 + row * 5
+				_r(i, 1, yy + 4, 14, 1, Color("7a4f26"))
+				for k in 4:
+					var col: Color = [Color("f0dcb0"), Color("e8d2a0"), Color("d8c090"), Color("f4e6c4")][(k + row) % 4]
+					_ell(i, 3 + k * 3, yy + 2, 1, 1, col)
+					_p(i, 3 + k * 3, yy + 2, Color("a8282a") if (k + row) % 3 == 0 else Color("1d5fa8"))
+			_r(i, 0, 0, 16, 1, Color("9a6a36"))
+			return _outline(_shade(i))
+		"candle":
+			# золочёный подсвечник из Тилля-Кори
+			var i := _img(10, 18)
+			_r(i, 4, 0, 2, 3, Color("f4efe6"))
+			_p(i, 4, 0, Color("fff0a0"))
+			_r(i, 2, 3, 6, 1, Color("f2c230"))
+			_r(i, 4, 4, 2, 9, Color("e0a820"))
+			_r(i, 4, 4, 1, 9, Color("fff0a0"))
+			_ell(i, 5, 8, 2, 1, Color("f2c230"))
+			_r(i, 2, 13, 6, 2, Color("e0a820"))
+			_r(i, 1, 15, 8, 3, Color("c88c10"))
+			_r(i, 1, 15, 8, 1, Color("f2c230"))
+			return _outline(_shade(i))
+		"suzani":
+			# стопка сюзане: вышитые покрывала
+			var i := _img(16, 10)
+			var cols := [Color("a8282a"), Color("f0dcb0"), Color("1d5fa8")]
+			for k in 3:
+				_r(i, 1, 1 + k * 3, 14, 3, cols[k])
+				_r(i, 1, 1 + k * 3, 14, 1, Color(cols[k]).lightened(0.2))
+				for j in 4:
+					_p(i, 3 + j * 3, 2 + k * 3, Color("f2c230") if k != 0 else Color("2a7a3a"))
+			_r(i, 0, 1, 1, 9, Color("8a1f22"))
+			return _outline(_shade(i))
+		"astrolabe":
+			# астролябия Улугбека на каменной подставке (кадр 1: подставка пуста)
+			var i := _img(18, 24)
+			_r(i, 2, 20, 14, 4, Color("a8986f"))
+			_r(i, 2, 20, 14, 1, Color("d8c9a0"))
+			_r(i, 5, 13, 8, 7, Color("c9b88e"))
+			_r(i, 5, 13, 2, 7, Color("e6dcbc"))
+			_r(i, 5, 15, 8, 1, Color("1d5fa8"))
+			_r(i, 5, 17, 8, 1, Color("17b0c4"))
+			_r(i, 3, 12, 12, 2, Color("d8c9a0"))
+			if frame == 0:
+				_ell(i, 9, 6, 6, 6, Color("c88c10"))
+				_ell(i, 9, 6, 5, 5, Color("f2c230"))
+				_ell(i, 9, 6, 3, 3, Color("e0a820"))
+				for k in 8:
+					var a := float(k) * TAU / 8.0
+					_p(i, 9 + int(round(cos(a) * 4.0)), 6 + int(round(sin(a) * 4.0)), Color("fff0a0"))
+				_r(i, 9, 2, 1, 8, Color("7a4a10"))
+				_r(i, 6, 6, 7, 1, Color("7a4a10"))
+				_r(i, 8, 0, 3, 1, Color("f2c230"))
+				_p(i, 7, 4, Color("fffbe0"))
+			return _outline(_shade(i))
+		"lampstand":
+			# фонарь на столбе у площади
+			var i := _img(9, 32)
+			_r(i, 1, 29, 7, 3, Color("4a3a30"))
+			_r(i, 3, 9, 3, 20, Color("3a2a22"))
+			_r(i, 3, 9, 1, 20, Color("6a5040"))
+			_r(i, 1, 0, 7, 1, Color("c88c10"))
+			_r(i, 0, 1, 9, 1, Color("f2c230"))
+			_r(i, 1, 2, 7, 6, Color("ffd070"))
+			_r(i, 1, 2, 1, 6, Color("c88c10"))
+			_r(i, 7, 2, 1, 6, Color("c88c10"))
+			_r(i, 4, 2, 1, 6, Color("c88c10"))
+			_r(i, 2, 3, 2, 3, Color("fff0c0"))
+			_r(i, 1, 8, 7, 1, Color("f2c230"))
+			return _outline(i)
+		"lantern":
+			# ручной фонарь дозорного (кадр 1: погас)
+			var i := _img(6, 9)
+			var lit := frame == 0
+			_r(i, 2, 0, 2, 1, Color("8a8a96"))
+			_r(i, 1, 1, 4, 1, Color("c88c10"))
+			_r(i, 1, 2, 4, 5, Color("ffd070") if lit else Color("3a3040"))
+			if lit:
+				_r(i, 2, 3, 2, 3, Color("fff6d0"))
+			_r(i, 1, 2, 1, 5, Color("c88c10"))
+			_r(i, 4, 2, 1, 5, Color("c88c10"))
+			_r(i, 0, 7, 6, 2, Color("a87010"))
+			return _outline(i)
 		"hatch":
 			# люк подземного хода в полу
 			var i := _img(18, 12)
@@ -1027,6 +1134,172 @@ static func bake_room(key: String, tw: int, th: int, seed: int = 1, glow_k: floa
 	for t in torch_xs:
 		im.blend_rect(tb, Rect2i(0, 0, tb.get_width(), tb.get_height()), Vector2i(t - 2, 12))
 	return im
+
+
+# ---------- Регистан: пештак (портал медресе) ----------
+
+# Портал с аркой, рамкой из майолики и тонкими колоннами-гулдаста по бокам.
+# cx: центр по x, top: верх лицевой стены (пиксели картинки), w: ширина.
+# Портал выше стены на 28 пикселей (в виде 3/4 он заслоняет то, что за ним). motif: tiger (Шердор), stars (Улугбек), gold (Тилля-Кори).
+# gate: в арке будут ворота, дверь не рисуем.
+static func _pishtaq(im: Image, p: Dictionary, cx: int, top: int, w: int, motif: String, gate: bool) -> void:
+	var x0 := cx - w / 2
+	var x1 := x0 + w - 1
+	var yt := top - 28
+	var yb := top + 30
+	var b1: Color = p["band1"]
+	var b2: Color = p["band2"]
+	var trim: Color = p["trim"]
+	var white := Color("f2efe4")
+	var dark := Color(p["mortar"]).darkened(0.55)
+	var field: Color = b1.darkened(0.18)
+	if motif == "gold":
+		field = Color("b8860f")
+	# колонны-гулдаста
+	for side in [x0 - 4, x1 + 1]:
+		for y in range(yt - 5, yb + 1):
+			for k in 4:
+				var col: Color = b2 if ((y + k) / 2) % 2 == 0 else b1
+				if k == 0 or k == 3:
+					col = col.darkened(0.3)
+				if y < yt - 2:
+					col = trim if y > yt - 5 else trim.darkened(0.3)
+				_p(im, side + k, y, col)
+		_p(im, side + 1, yt - 6, trim)
+		_p(im, side + 2, yt - 6, trim)
+		_p(im, side + 1, yt - 7, trim.lightened(0.3))
+	# рамка и поле
+	for y in range(yt, yb + 1):
+		for x in range(x0, x1 + 1):
+			var e := mini(mini(x - x0, x1 - x), y - yt)
+			var col: Color
+			if e == 0:
+				col = dark
+			elif e == 1:
+				col = trim
+			elif e <= 5:
+				if y - yt <= 5 and y - yt == e:
+					col = white
+				elif y - yt <= 5 and x - x0 > 5 and x1 - x > 5:
+					# полоса надписи: белое поле, синяя вязь
+					col = white
+					var q := (x * 7 + (y - yt) * 3) % 9
+					if q == 0 or q == 4 or ((y - yt) == 4 and x % 3 != 0) or (x % 11 == 0 and y - yt >= 2):
+						col = b1
+				else:
+					col = b1
+					if posmod(x - y, 4) == 0 or posmod(x + y, 4) == 0:
+						col = b2
+					if posmod(x - y, 8) == 0 and posmod(x + y, 8) == 0:
+						col = trim
+			elif e == 6:
+				col = trim.darkened(0.25)
+			else:
+				col = field
+				if motif == "gold":
+					if _h(x, y, 61) > 0.8:
+						col = Color("f2c230")
+					elif posmod(x + y * 2, 7) == 0:
+						col = Color("8a5a08")
+				elif posmod(x, 4) == 0 and posmod(y, 4) == 0:
+					col = b2.darkened(0.2)
+			_p(im, x, y, col)
+	# арка
+	var hw := (w - 20) / 2
+	var ya := yt + 14
+	var ys := yt + 32
+	for x in range(cx - hw, cx + hw + 1):
+		var t := absf(float(x - cx) + 0.5) / float(hw)
+		var atop := ya + int(float(ys - ya) * pow(minf(t, 1.0), 1.5))
+		for y in range(atop, yb + 1):
+			var col: Color = b1.darkened(0.62 - 0.25 * float(y - atop) / float(maxi(1, yb - atop)))
+			var inner := y - atop
+			if inner == 0:
+				col = trim
+			elif inner == 1:
+				col = b2
+			elif inner <= 6 and posmod(x + (inner / 2) * 2, 4) < 2:
+				# сталактиты-мукарнасы под сводом
+				col = Color(p["cornice"]).darkened(0.15 + 0.08 * float(inner))
+			if absi(x - cx) == hw or absi(x - cx) == hw - 1:
+				col = trim if absi(x - cx) == hw else b2
+			_p(im, x, y, col)
+	# дверь в глубине арки
+	if not gate:
+		for y in range(yb - 13, yb + 1):
+			for x in range(cx - 6, cx + 7):
+				var col := Color("4a2a16")
+				if absi(x - cx) == 6 or y == yb - 13:
+					col = trim.darkened(0.2)
+				elif x == cx:
+					col = Color("2a160a")
+				elif (x - cx + 6) % 4 == 2 and (y - yb) % 4 == 0:
+					col = trim
+				_p(im, x, y, col)
+	# узоры в паддугах над аркой
+	match motif:
+		"tiger":
+			_tiger(im, x0 + 8, yt + 9, false)
+			_tiger(im, x1 - 23, yt + 9, true)
+			_sun(im, cx, yt + 9)
+		"stars":
+			_star8(im, p, x0 + 15, yt + 14, 5)
+			_star8(im, p, x1 - 15, yt + 14, 5)
+			_star8(im, p, cx, yt + 9, 3)
+		"gold":
+			for sx in [x0 + 14, x1 - 14]:
+				for k in 6:
+					var a := float(k) * TAU / 6.0
+					_p(im, sx + int(round(cos(a) * 4.0)), yt + 14 + int(round(sin(a) * 4.0)), Color("fff0a0"))
+					_p(im, sx + int(round(cos(a) * 2.0)), yt + 14 + int(round(sin(a) * 2.0)), Color("fff0a0"))
+				_p(im, sx, yt + 14, b1)
+
+
+# тигр (лев) с порталов Шердора: идёт к центру, на спине солнце
+static func _tiger(im: Image, x: int, y: int, flip: bool) -> void:
+	var rows := [
+		"O............OO.",
+		".O.......OOOOOOO",
+		"..OOOOOOOOOsOkOO",
+		"..OsOOsOOsOOOOOw",
+		"..OOOOOOOOOOOOw.",
+		"..OO.OO...OO.OO.",
+		"..ss.ss...ss.ss.",
+	]
+	var pal := {"O": Color("e8862a"), "s": Color("5a2a10"), "k": Color("14101c"), "w": Color("f4efe6")}
+	for ry in rows.size():
+		var row: String = rows[ry]
+		for rx in row.length():
+			var ch := row[rx]
+			if pal.has(ch):
+				var px := x + (15 - rx if flip else rx)
+				_p(im, px, y + ry, pal[ch])
+
+
+# солнце с лицом
+static func _sun(im: Image, cx: int, cy: int) -> void:
+	var rows := ["....r....", ".r.....r.", "...GGG...", "..GkGkG..", "r.GGGGG.r", "..GGkGG..", "...GGG...", ".r.....r.", "....r...."]
+	var pal := {"r": Color("fff0a0"), "G": Color("f2c230"), "k": Color("9a4a10")}
+	for ry in 9:
+		for rx in 9:
+			var ch: String = rows[ry][rx]
+			if pal.has(ch):
+				_p(im, cx - 4 + rx, cy - 4 + ry, pal[ch])
+
+
+# восьмиконечная звезда (гирих Улугбека)
+static func _star8(im: Image, p: Dictionary, cx: int, cy: int, r: int) -> void:
+	for dy in range(-r, r + 1):
+		for dx in range(-r, r + 1):
+			var a := absi(dx)
+			var b := absi(dy)
+			if maxi(a, b) <= r - 1 or a + b <= r:
+				var col: Color = p["trim"]
+				if maxi(a, b) <= 1:
+					col = p["band2"]
+				elif maxi(a, b) == r - 1 or a + b == r:
+					col = Color(p["trim"]).darkened(0.2)
+				_p(im, cx + dx, cy + dy, col)
 
 
 static func texture(im: Image) -> ImageTexture:
