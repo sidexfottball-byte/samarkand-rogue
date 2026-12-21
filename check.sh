@@ -29,6 +29,9 @@ echo "$out" | grep -qE "SCRIPT ERROR|Parse Error" && { echo "ПЛОХО: оши�
 echo "$out" | grep -q "SCN 2 backstab dead=true" || { echo "ПЛОХО: удар в спину не работает"; fail=1; }
 echo "$out" | grep -q "SCN 6 .*max_step=[0-4]\.[0-9] flips=0 " || { echo "ПЛОХО: рывки у лавок"; fail=1; }
 echo "$out" | grep -q "SCN 7 screen_x uneven dt: max_abs_step=[01]\.0" || { echo "ПЛОХО: дрожание картинки"; fail=1; }
+echo "$out" | grep -q "SCN 8 bank .*ok=true" || { echo "ПЛОХО: добыча не сдаётся в логово"; fail=1; }
+echo "$out" | grep -q "SCN 8 buy .*ok=true" || { echo "ПЛОХО: улучшения не покупаются или не работают"; fail=1; }
+echo "$out" | grep -q "SCN 8 save .*ok=true" || { echo "ПЛОХО: прогресс не сохраняется"; fail=1; }
 
 [ "$fail" = 0 ] && echo "ВСЁ ОК" || echo "ЕСТЬ ОШИБКИ"
 exit $fail

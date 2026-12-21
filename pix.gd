@@ -61,6 +61,13 @@ const PAL := {
 		"trim": Color("f2c230"), "carpet": Color("4a1230"), "carpet2": Color("7a1f48"), "gold": Color("f2c230"),
 		"glow": Color(1.0, 0.8, 0.3), "niche": true,
 	},
+	"lair": {
+		"name": "Логово", "void": Color("0c0809"), "floor1": Color("4a3a30"), "floor2": Color("43342b"),
+		"grout": Color("2c211b"), "hi": Color("5c4a3d"), "wall1": Color("6a4a36"), "wall2": Color("5c3f2e"),
+		"mortar": Color("3a261a"), "cornice": Color("8a6444"), "band1": Color("1f6f78"), "band2": Color("e8d2a0"),
+		"trim": Color("e0b040"), "carpet": Color("5a1f3a"), "carpet2": Color("8a2f4a"), "gold": Color("e0b040"),
+		"glow": Color(1.0, 0.6, 0.25), "niche": true,
+	},
 }
 const ORDER := ["bazaar", "registan", "roofs", "caravan", "observatory", "shahizinda", "guremir"]
 
@@ -480,6 +487,96 @@ static func _make(name: String, frame: int) -> Image:
 			_p(i, 14, 6, Color("c08a10"))
 			_p(i, 17, 3, Color("c08a10"))
 			return i
+		"hatch":
+			# люк подземного хода в полу
+			var i := _img(18, 12)
+			_r(i, 0, 0, 18, 12, Color("2a1a12"))
+			_r(i, 1, 1, 16, 10, Color("7a4f26"))
+			for k in 4:
+				_r(i, 1 + k * 4, 1, 1, 10, Color("5a3a1c"))
+				_r(i, 2 + k * 4, 1, 1, 10, Color("9a6a36"))
+			_r(i, 1, 3, 16, 1, Color("6a6a76"))
+			_r(i, 1, 8, 16, 1, Color("6a6a76"))
+			_ell(i, 9, 6, 2, 2, Color("b0b0bc"))
+			_ell(i, 9, 6, 1, 1, Color("5a3a1c"))
+			return _outline(_shade(i))
+		"coinpile":
+			# горка монет в тайнике: frame 0..3 — размер
+			var sz: int = [3, 5, 7, 9][clampi(frame, 0, 3)]
+			var i := _img(sz * 2 + 4, sz + 4)
+			for y in sz:
+				var w: int = int(float(sz * 2) * (float(y + 1) / float(sz)))
+				_r(i, sz + 2 - w / 2, 2 + y, w, 1, Color("e0a820") if y % 2 == 0 else Color("c88c10"))
+			for k in sz:
+				_p(i, 3 + (k * 5) % (sz * 2), 2 + sz - 1 - (k % 3), Color("fff0a0"))
+			_p(i, sz + 2, 1, Color("f2c230"))
+			_p(i, sz + 2, 2, Color("fff0a0"))
+			return _outline(_shade(i))
+		"ic_hp":
+			# стёганый чапан
+			var i := _img(12, 12)
+			_r(i, 3, 1, 6, 11, Color("2d3f94"))
+			_r(i, 1, 2, 3, 7, Color("2d3f94"))
+			_r(i, 8, 2, 3, 7, Color("2d3f94"))
+			for y in range(2, 12, 2):
+				_r(i, 3, y, 6, 1, Color("4a62c0"))
+			_r(i, 5, 1, 2, 11, Color("f2c230"))
+			_r(i, 1, 8, 3, 1, Color("f2c230"))
+			_r(i, 8, 8, 3, 1, Color("f2c230"))
+			return _outline(_shade(i))
+		"ic_quiet":
+			# мягкие ичиги
+			var i := _img(12, 12)
+			_r(i, 3, 0, 5, 9, Color("6b3f22"))
+			_r(i, 3, 8, 8, 3, Color("6b3f22"))
+			_r(i, 4, 1, 2, 7, Color("8a5a30"))
+			_r(i, 3, 0, 5, 1, Color("b8392b"))
+			_r(i, 3, 11, 9, 1, Color("3a2616"))
+			_p(i, 10, 9, Color("8a5a30"))
+			return _outline(_shade(i))
+		"ic_knives":
+			# пояс с ножами
+			var i := _img(12, 12)
+			_r(i, 0, 6, 12, 3, Color("7a4a2a"))
+			_r(i, 5, 6, 2, 3, Color("f2c230"))
+			for k in 3:
+				_r(i, 1 + k * 4, 0, 1, 6, Color("dfe6ea"))
+				_r(i, 1 + k * 4, 9, 1, 3, Color("6b3f22"))
+			return _outline(_shade(i))
+		"ic_edge":
+			# точильный камень и искры
+			var i := _img(12, 12)
+			_r(i, 0, 7, 12, 4, Color("7a8090"))
+			_r(i, 0, 7, 12, 1, Color("a0a8b8"))
+			_r(i, 2, 2, 9, 1, Color("f2f6fa"))
+			_r(i, 1, 3, 2, 1, Color("6b3f22"))
+			_p(i, 9, 5, Color("fff0a0"))
+			_p(i, 11, 4, Color("ffb030"))
+			_p(i, 10, 6, Color("ffb030"))
+			return _outline(_shade(i))
+		"ic_picks":
+			# связка отмычек
+			var i := _img(12, 12)
+			_ell(i, 3, 3, 3, 3, Color("c9a23a"))
+			_ell(i, 3, 3, 1, 1, Color(0, 0, 0, 0))
+			_r(i, 5, 5, 6, 1, Color("d4dde8"))
+			_r(i, 5, 7, 5, 1, Color("d4dde8"))
+			_r(i, 4, 9, 6, 1, Color("d4dde8"))
+			_p(i, 11, 4, Color("d4dde8"))
+			_p(i, 10, 8, Color("d4dde8"))
+			_p(i, 10, 10, Color("d4dde8"))
+			return _outline(_shade(i))
+		"ic_fingers":
+			# ловкая рука с монетой
+			var i := _img(12, 12)
+			_r(i, 2, 5, 7, 6, Color("dca77a"))
+			for k in 4:
+				_r(i, 2 + k * 2, 1 + (k % 2), 1, 5, Color("dca77a"))
+			_r(i, 9, 6, 2, 2, Color("dca77a"))
+			_r(i, 2, 11, 7, 1, Color("2d3f94"))
+			_ell(i, 9, 2, 2, 2, Color("f2c230"))
+			_p(i, 9, 2, Color("fff0a0"))
+			return _outline(_shade(i))
 	return _img(1, 1)
 
 
