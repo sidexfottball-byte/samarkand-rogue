@@ -60,6 +60,8 @@ echo "$out" | grep -q "SCN 19 mahalla .*ok=true" || { echo "ПЛОХО: маха
 echo "$out" | grep -q "SCN 20 bosses .*ok=true" || { echo "ПЛОХО: боссы не работают (меняла, начальник стражи)"; fail=1; }
 echo "$out" | grep -q "SCN 21 tree .*ok=true" || { echo "ПЛОХО: тутовник не работает (залезть, спрятаться, сорваться)"; fail=1; }
 echo "$out" | grep -q "SCN 22 sound .*ok=true" || { echo "ПЛОХО: звук или эффекты не работают"; fail=1; }
+echo "$out" | grep -q "SCN 23 balance .*ok=true" || { echo "ПЛОХО: баланс животных (люк, возврат, переход)"; fail=1; }
+echo "$out" | grep -q "SCN 24 reach .*ok=true" || { echo "ПЛОХО: до какой-то добычи или ворот не дойти"; fail=1; }
 
 [ "$fail" = 0 ] && echo "ВСЁ ОК" || echo "ЕСТЬ ОШИБКИ"
 exit $fail

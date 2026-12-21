@@ -773,6 +773,8 @@ func _load_district() -> void:
 	hero.key = false
 	hero.steal = null
 	hero.pick = null
+	for a in hero.pets:
+		a["pos"] = lvl.start_pos * TS + Vector2(-40, 10)
 	hero.trade = null
 	hero.carry = null
 	hero.hide = null
@@ -796,9 +798,14 @@ func _load_district() -> void:
 		_prop("kazan", 56.8, 34.8, [], false, "furn", {"furn": "kazan", "label": "Казан чайханщика", "time": 1.6})
 		_prop("kovyor_roll", 14.0, 36.6, [], false, "furn", {"furn": "kovyor", "label": "Свёрнутый ковёр", "time": 1.4})
 		# животные: пёс чайханщика, кошка у прилавков, верблюд во дворе
-		_prop("a_dog", 59.6, 34.4, [], false, "animal", {"animal": "dog", "owner": "Чайханщик", "label": "пса чайханщика", "time": 1.3})
-		_prop("a_cat", 40.6, 23.6, [], false, "animal", {"animal": "cat", "owner": "Медник Анвар-ака", "label": "кошку медника", "time": 0.9})
-		_prop("a_camel", 10.6, 35.6, [], false, "animal", {"animal": "camel", "owner": "Караванщик", "label": "верблюда караванщика", "time": 2.2})
+		# уведённое и не возвращённое хозяину животное на базар не вернётся
+		if not _pen_has("dog"):
+			_prop("a_dog", 59.6, 34.4, [], false, "animal", {"animal": "dog", "owner": "Чайханщик", "label": "пса чайханщика", "time": 1.3})
+		if not _pen_has("cat"):
+			_prop("a_cat", 40.6, 23.6, [], false, "animal", {"animal": "cat", "owner": "Медник Анвар-ака", "label": "кошку медника", "time": 0.9})
+		# верблюд привязан у ворот, и в люк он не пролезет: уводить только через ворота
+		if not _pen_has("camel"):
+			_prop("a_camel", 59.8, 11.8, [], false, "animal", {"animal": "camel", "owner": "Караванщик", "label": "верблюда караванщика", "time": 2.2})
 	lamps = []
 	for p in props:
 		if p["name"] == "stall":
@@ -1125,7 +1132,7 @@ func _boss_captain() -> void:
 	c.boss = "captain"
 	c.style = "captain"
 	c.nm = "Начальник ночной стражи"
-	c.hp = 8
+	c.hp = 6
 
 
 func _boss_robbed(e: Enemy) -> void:
@@ -2054,6 +2061,10 @@ func _interact() -> void:
 			_start_stall_theft(tg["obj"], 0)
 		"hatch":
 			if _loot_total() > 0 or not h.furn.is_empty() or not h.found.is_empty() or not h.pets.is_empty():
+				for a in h.pets.duplicate():
+					if a["kind"] == "camel":
+						h.pets.erase(a)
+						_say("Верблюд в люк не пролез и остался во дворе: его уводят только через ворота.", 4.0)
 				_sfx("hatch", null, -3.0)
 				_escape()
 			else:
@@ -6662,9 +6673,9 @@ func _bot_step() -> void:
 	if mode != "play" or h.dead:
 		return
 	bot["t"] += get_process_delta_time()
-	# дерёмся с теми, кто рядом и в погоне
+	# дерёмся с теми, кто рядом и в погоне; начатый взлом не бросаем (бот бессмертен, иначе толпа не даёт доломать замок)
 	for e: Enemy in enemies:
-		if not e.dead and e.state == "chase" and e.pos.distance_to(h.pos) < 100.0:
+		if h.pick == null and not e.dead and e.state == "chase" and e.pos.distance_to(h.pos) < 100.0:
 			inp["attack"] = true
 			inp["aim"] = e.pos
 			if randf() < 0.01:
@@ -8075,6 +8086,65 @@ func _run_scenarios() -> void:
 	var heard22: bool = sfx_log.get("step", 0) > 0 and sfx_log.get("coin", 0) > 0 and sfx_log.get("shout", 0) > 0 and sfx_log.get("bell", 0) > 0 and bell_flash > 0.0
 	var ok_sfx: bool = bad22.is_empty() and heard22 and coins_fx
 	out.append("22 sound sounds=%d bad=%s gen_ms=%d heard=%s log=%s particles=%s ok=%s" % [Sfx.NAMES.size(), str(bad22), gen_ms, str(heard22), str(sfx_log), str(coins_fx), str(ok_sfx)])
+	mode = "play"
+	# 23. баланс животных: украденное не возвращается на базар, верблюд не лезет в люк, животные идут за вором в Регистан
+	daytime = false
+	start_district = 0
+	rooms_open = ["living", "pen"]
+	pen = [{"kind": "dog", "owner": "Чайханщик", "hid": 0}]
+	_new_run()
+	var kinds23 := []
+	for p in props:
+		if p["kind"] == "animal":
+			kinds23.append(p["animal"])
+	var nodog23: bool = not ("dog" in kinds23) and "cat" in kinds23 and "camel" in kinds23
+	pen = []
+	enemies = []
+	var hatch23: Dictionary = {}
+	for p in props:
+		if p["kind"] == "hatch":
+			hatch23 = p
+	hero.pets = [{"kind": "camel", "owner": "Караванщик", "pos": hero.pos}, {"kind": "cat", "owner": "Медник Анвар-ака", "pos": hero.pos}]
+	hero.coins = 5
+	_reset_actor((hatch23["pos"] + Vector2(0, 20)) / TS, false)
+	_interact()
+	var camel23: bool = pen.size() == 1 and pen[0]["kind"] == "cat"
+	_new_run()
+	hero.pets = [{"kind": "dog", "owner": "Чайханщик", "pos": Vector2(10, 10)}]
+	hero.key = true
+	_next_district()
+	var follow23: bool = lvl.key == "registan" and hero.pets.size() == 1 and hero.pets[0]["pos"].distance_to(hero.pos) < 100.0
+	pen = []
+	rooms_open = ["living"]
+	var ok_bal: bool = nodog23 and camel23 and follow23
+	out.append("23 balance stolen_gone=%s camel_no_hatch=%s pets_cross=%s ok=%s" % [str(nodog23), str(camel23), str(follow23), str(ok_bal)])
+	mode = "play"
+	# 24. до каждой добычи, сундука, люка и ворот в каждом районе можно дойти от старта
+	var unreach := []
+	for di in DISTRICTS.size():
+		start_district = di
+		daytime = false
+		_new_run()
+		var from24: Vector2 = lvl.start_pos * TS
+		var goals24 := [{"label": "ворота", "pos": lvl.gate_pos + Vector2(0, 20)}]
+		for p in props:
+			if p["kind"] in ["loot", "chest", "keychest", "hatch", "animal", "snack", "knives", "heart", "furn", "keyscroll", "trade", "hide"]:
+				goals24.append({"label": String(p.get("label", p["name"])), "pos": p["pos"]})
+		for g in goals24:
+			var ok24 := false
+			var pt24 := lvl.tile_of(g["pos"])
+			for o24 in 25:
+				var tg24: Vector2 = lvl.center_of(pt24 + Vector2i(o24 % 5 - 2, o24 / 5 - 2))
+				if tg24.distance_to(g["pos"]) > 85.0:
+					continue
+				var tt24 := lvl.tile_of(tg24)
+				if lvl.is_floor(tt24.x, tt24.y) and not lvl.astar.is_point_solid(tt24) and lvl.path(from24, tg24).size() > 0:
+					ok24 = true
+					break
+			if not ok24:
+				unreach.append("%s:%s" % [DISTRICTS[di], g["label"]])
+	start_district = 0
+	out.append("24 reach unreachable=%s ok=%s" % [str(unreach), str(unreach.is_empty())])
 	mode = "play"
 	daytime = false
 	start_district = 0
