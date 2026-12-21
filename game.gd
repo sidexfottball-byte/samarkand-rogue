@@ -2204,12 +2204,14 @@ func _sfx_build() -> void:
 # ---------- музыка: дутар и дойра ----------
 # логово — тихие переборы, день — дорийский лад с дойрой, ночь — медленный хиджаз,
 # погоня — быстрое остинато. Погоня держится ещё 3 секунды после того, как все отстали.
-const MUS_VOL := {"mus_lair": -14.0, "mus_day": -13.0, "mus_night": -15.0, "mus_chase": -11.0}
+const MUS_VOL := {"mus_lair": -14.0, "mus_day": -13.0, "mus_night": -15.0, "mus_chase": -11.0, "mus_shz": -14.0, "mus_palace": -12.0, "mus_end": -11.0}
 
 
 func _music_want() -> String:
 	if not music_on:
 		return ""
+	if scene != null and String(scene["id"]).begins_with("end_"):
+		return "mus_end"
 	if mode in ["lair", "name", "diff"]:
 		return "mus_lair"
 	var chasing := false
@@ -2221,7 +2223,13 @@ func _music_want() -> String:
 		return "mus_chase"
 	if mus_cur == "mus_chase" and mus_calm < 3.0:
 		return "mus_chase"
-	return "mus_day" if _is_day() else "mus_night"
+	if _is_day():
+		return "mus_day"
+	if lvl != null and lvl.key == "shahizinda":
+		return "mus_shz"
+	if lvl != null and lvl.key == "palace":
+		return "mus_palace"
+	return "mus_night"
 
 
 func _update_music(dt: float) -> void:
@@ -10615,6 +10623,22 @@ func _run_scenarios() -> void:
 	var day33: bool = _music_want() == "mus_day"
 	music_on = false
 	var off33: bool = _music_want() == ""
+	music_on = true
+	daytime = false
+	start_district = DISTRICTS.find("palace")
+	_new_run()
+	enemies = []
+	mus_cur = ""
+	var pal33: bool = _music_want() == "mus_palace"
+	start_district = DISTRICTS.find("shahizinda")
+	_new_run()
+	enemies = []
+	var shz33: bool = _music_want() == "mus_shz"
+	scene = {"id": "end_rob"}
+	var end33: bool = _music_want() == "mus_end"
+	scene = null
+	start_district = 0
+	off33 = off33 and pal33 and shz33 and end33
 	music_on = true
 	daytime = false
 	var w33: AudioStreamWAV = Mus.get_stream("mus_chase")

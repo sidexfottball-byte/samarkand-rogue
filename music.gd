@@ -5,9 +5,10 @@ extends RefCounted
 # Лады: дорийский от ре (день, логово) и хиджаз от ре (ночь, погоня). Частота 22050 Гц, 16 бит, моно.
 
 const RATE := 22050
-const NAMES := ["mus_day", "mus_night", "mus_chase", "mus_lair"]
+const NAMES := ["mus_day", "mus_night", "mus_chase", "mus_lair", "mus_shz", "mus_palace", "mus_end"]
 const DORIAN := [0, 2, 3, 5, 7, 9, 10]
 const HIJAZ := [0, 1, 4, 5, 7, 8, 10]
+const PHRYG := [0, 1, 3, 5, 7, 8, 10]
 const BASE := 146.83   # ре малой октавы
 
 static var _cache := {}
@@ -44,6 +45,12 @@ static func _make(name: String) -> AudioStreamWAV:
 			s = _chase()
 		"mus_lair":
 			s = _lair()
+		"mus_shz":
+			s = _shz()
+		"mus_palace":
+			s = _palace()
+		"mus_end":
+			s = _end()
 	var data := PackedByteArray()
 	data.resize(s.size() * 2)
 	for i in s.size():
@@ -236,6 +243,66 @@ static func _lair() -> PackedFloat32Array:
 		0, 4, 7, 9, 7, -1, -1, -1]
 	_melody(s, mel, step, DORIAN, 0.4, 1.6)
 	_norm(s, 0.6)
+	return s
+
+
+# Шахи-Зинда: фригийский лад, долгие ноты над бурдоном, только колечки дойры
+static func _shz() -> PackedFloat32Array:
+	var step := 60.0 / 60.0
+	var bars := 6
+	var s := PackedFloat32Array()
+	s.resize(int(step * 4.0 * bars * RATE))
+	var mel := [7, -1, 8, -1, 9, -1, 8, 7,
+		10, -1, 9, -1, 8, -1, -1, -1,
+		7, 8, 9, -1, 11, 10, 9, -1,
+		8, -1, 7, -1, 5, -1, -1, -1,
+		4, -1, 5, 7, 8, -1, 7, -1,
+		5, 4, 1, -1, 0, -1, -1, -1]
+	_melody(s, mel, step / 2.0, PHRYG, 0.4, 2.8)
+	for b in bars:
+		_pluck(s, int(float(b * 4) * step * RATE), _freq(-7, PHRYG), 4.0, 0.3, 0.25)
+		_pluck(s, int(float(b * 4 + 2) * step * RATE), _freq(-3, PHRYG), 3.0, 0.16, 0.25)
+	_doira(s, "c...", step, bars, 0.25)
+	_norm(s, 0.6)
+	return s
+
+
+# дворец: торжественный хиджаз, мелодия квинтами, тяжёлый «дум»
+static func _palace() -> PackedFloat32Array:
+	var step := 60.0 / 96.0 / 2.0
+	var bars := 8
+	var s := PackedFloat32Array()
+	s.resize(int(step * 8.0 * bars * RATE))
+	var mel := [7, -1, 7, 8, 9, -1, 8, 7, 8, -1, 7, 5, 4, -1, -1, -1,
+		7, -1, 9, 10, 11, -1, 10, 9, 10, -1, 9, 8, 7, -1, -1, -1,
+		4, 5, 7, -1, 8, 7, 5, -1, 4, 5, 4, 1, 0, -1, -1, -1,
+		7, -1, 7, 8, 9, 8, 7, 5, 4, 5, 7, 5, 4, 1, 0, -1]
+	_melody(s, mel, step, HIJAZ, 0.45, 0.8)
+	var low := []
+	for d in mel:
+		low.append(d - 4 if d >= 0 else -1)
+	_melody(s, low, step, HIJAZ, 0.25, 0.8)
+	_doira(s, "D...D.t.D...DttT", step / 2.0, bars, 0.55)
+	_norm(s, 0.8)
+	return s
+
+
+# финал: светлый дорийский лад, всё вместе
+static func _end() -> PackedFloat32Array:
+	var step := 60.0 / 100.0 / 2.0
+	var bars := 8
+	var s := PackedFloat32Array()
+	s.resize(int(step * 8.0 * bars * RATE))
+	var mel := [0, 4, 7, 9, 11, -1, 9, 7, 8, 7, 6, 7, 9, -1, -1, -1,
+		7, 9, 11, 12, 13, -1, 12, 11, 12, 11, 9, 11, 7, -1, -1, -1,
+		9, -1, 8, 7, 6, -1, 7, 8, 9, 11, 9, 8, 7, -1, -1, -1,
+		4, 5, 7, 9, 8, 7, 5, 4, 3, 4, 2, 1, 0, -1, -1, -1]
+	_melody(s, mel, step, DORIAN, 0.5, 1.0)
+	for b in bars:
+		_pluck(s, int(float(b * 8) * step * RATE), _freq(-7, DORIAN), 1.8, 0.3, 0.35)
+		_pluck(s, int(float(b * 8 + 4) * step * RATE), _freq(-3, DORIAN), 1.4, 0.2, 0.35)
+	_doira(s, "D.tcD.tctDtcD.tc", step / 2.0, bars, 0.45)
+	_norm(s, 0.8)
 	return s
 
 
