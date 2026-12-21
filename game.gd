@@ -93,6 +93,19 @@ const CLOTHES := {
 }
 const COVER_TIME := 10.0
 
+# Проверка стражи в логове: после шумных забегов растёт «розыск» (heat), и стража приходит с обыском.
+# Спрашивает про всё, что на виду: клинки с вязью, форму стражника, краденую мебель, большие деньги.
+# Тайник под полом: что там лежит, не найдут, но места мало (STASH_SLOTS вещи и STASH_COINS монет).
+# Не оправдался — вещь заберут; форма стражника или два провала — зиндан.
+const STASH_SLOTS := 2
+const STASH_COINS := 150
+const BIG_MONEY := 200       # столько монет на виду уже вызывает вопросы
+# Зиндан: срок в днях. Пока сидишь, каждый день из тайника пропадает десятая часть, а голод растёт.
+# Побег: подкупить надзирателя, ночью украсть ключ у уснувшего надзирателя или копать ложкой три ночи.
+# Поймали на побеге — срок больше. Просидишь 4 дня и больше — логово обнесут (останется только тайник под полом).
+const JAIL_ROB_DAY := 4
+const DIG_NIGHTS := 3
+
 # Оправдания при продаже узнанной вещи: у каждого свой шанс (_excuse_chance)
 const EXCUSES := [
 	{"id": "found", "text": "«Нашёл на дороге у арыка»"},
@@ -365,7 +378,14 @@ var lair_tab := "masters"     # правая панель логова: masters 
 var home_sel := 0
 var bank_overflow := 0        # сколько не влезло в тайник при последней сдаче
 var clothes_own: Array = []   # купленная или снятая одежда (сохраняется)
-var worn := {"body": "", "head": ""}   # что надето      # днём у фонтана играет бахши, вокруг толпа
+var worn := {"body": "", "head": ""}   # что надето
+var stash := {"coins": 0, "items": []}  # тайник под полом: монеты и вещи {"type": blade|cloth, "id"}
+var heat := 0                 # насколько вора ищут: шумные забеги и побеги поднимают, тихие опускают
+var hot_stock := {}           # краденая мебель в запасе: id -> сколько
+var hot_slots: Array = []     # места в доме, где стоит краденая мебель
+var inspect = null            # обыск: {"q": вопросы, "i": текущий, "fails": провалы, "log": итог}
+var jail = null               # зиндан: {"days": осталось, "served": отсижено, "dig": ночей подкопа, "robbed": логово обнесли}
+var stash_sel := 0      # днём у фонтана играет бахши, вокруг толпа
 
 
 func _ready() -> void:
@@ -446,7 +466,7 @@ func _ready() -> void:
 				_win()
 			elif parts[0] in ["trade", "steal", "caught"]:
 				_demo_fair(parts[0])
-			elif parts[0] in ["barrel", "fountain", "crowd", "sell", "blade", "scribe", "hunger", "meal", "dusk", "bed", "home", "kazan", "cover", "uniform", "wardrobe"]:
+			elif parts[0] in ["barrel", "fountain", "crowd", "sell", "blade", "scribe", "hunger", "meal", "dusk", "bed", "home", "kazan", "cover", "uniform", "wardrobe", "inspect", "jail"]:
 				_demo_new(parts[0])
 	if scn:
 		call_deferred("_run_scenarios")
@@ -495,6 +515,26 @@ func _load_save() -> void:
 			for k in d.get("clothes", []):
 				if CLOTHES.has(String(k)):
 					clothes_own.append(String(k))
+			var st = d.get("stash", {})
+			stash = {"coins": 0, "items": []}
+			if st is Dictionary:
+				stash["coins"] = int(st.get("coins", 0))
+				for it in st.get("items", []):
+					if it is Dictionary:
+						stash["items"].append({"type": String(it.get("type", "")), "id": String(it.get("id", ""))})
+			heat = int(d.get("heat", 0))
+			hot_stock = {}
+			var hs = d.get("hot_stock", {})
+			if hs is Dictionary:
+				for k in hs.keys():
+					hot_stock[String(k)] = int(hs[k])
+			hot_slots = []
+			for k in d.get("hot_slots", []):
+				hot_slots.append(String(k))
+			jail = null
+			var jd = d.get("jail", null)
+			if jd is Dictionary:
+				jail = {"days": int(jd.get("days", 1)), "served": int(jd.get("served", 0)), "dig": int(jd.get("dig", 0)), "robbed": bool(jd.get("robbed", false))}
 			worn = {"body": "", "head": ""}
 			var wd = d.get("worn", {})
 			if wd is Dictionary:
@@ -526,7 +566,7 @@ func _save() -> void:
 	var f := FileAccess.open(save_path, FileAccess.WRITE)
 	if f == null:
 		return
-	f.store_string(JSON.stringify({"bank": bank, "runs": runs, "up": up, "day": daytime, "blades": blades_own, "scripts": scripts, "hunger": hunger, "clock": clock, "day_n": day_n, "rooms": rooms_open, "furn": furn_stock, "placed": placed, "rested": rested, "clothes": clothes_own, "worn": worn}))
+	f.store_string(JSON.stringify({"bank": bank, "runs": runs, "up": up, "day": daytime, "blades": blades_own, "scripts": scripts, "hunger": hunger, "clock": clock, "day_n": day_n, "rooms": rooms_open, "furn": furn_stock, "placed": placed, "rested": rested, "clothes": clothes_own, "worn": worn, "stash": stash, "heat": heat, "hot_stock": hot_stock, "hot_slots": hot_slots, "jail": jail}))
 
 
 # ---------- улучшения ----------
@@ -600,12 +640,12 @@ func _new_run() -> void:
 	hero.knives = 4 + _up("knives") + (2 if rested else 0)
 	hero.snack = 1 if _has_furn("dastarkhan") else 0
 	for k in ["body", "head"]:
-		if worn[k] != "" and not (worn[k] in clothes_own):
+		if worn[k] != "" and (not (worn[k] in clothes_own) or _stash_has("cloth", worn[k])):
 			worn[k] = ""
 	rested = false
 	# прочитанные клинки из логова идут с вором; первый сразу в руке
 	for b in BLADES.keys():
-		if blades_own.has(b) and _blade_known(b):
+		if _blade_home(b) and _blade_known(b):
 			hero.blades.append(b)
 	if not hero.blades.is_empty():
 		hero.blade_on = hero.blades[0]
@@ -979,7 +1019,7 @@ func _poll_input() -> void:
 	inp["tab"] = _jp(KEY_TAB)
 	inp["cover"] = _jp(KEY_C)
 	inp["num"] = 0
-	for nk in 4:
+	for nk in 5:
 		if _jp(KEY_1 + nk):
 			inp["num"] = nk + 1
 	inp["attack"] = Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT)
@@ -1820,7 +1860,13 @@ func _bank_loot(amount: int) -> void:
 	# украденная мебель теперь в запасе логова
 	for fid in hero.furn:
 		furn_stock[fid] = int(furn_stock.get(fid, 0)) + 1
+		hot_stock[fid] = int(hot_stock.get(fid, 0)) + 1
 	hero.furn = []
+	# розыск: шумный забег поднимает, тихий опускает
+	if ever_chase or int(stat.get("caught", 0)) > 0:
+		heat += 1
+	else:
+		heat = maxi(0, heat - 1)
 	# найденные клинки с вязью теперь твои: висят в логове, писец может их прочесть
 	for b in hero.found:
 		if not blades_own.has(b):
@@ -2849,6 +2895,12 @@ func _enter_lair() -> void:
 	if bank_overflow > 0 and came == "win":
 		_lair_say("Тайник полон: %d монет не влезло. Поставь сундук в комнате трофеев (Tab — дом)." % bank_overflow)
 		bank_overflow = 0
+	if came == "dead":
+		# схватили: стража отводит вора в зиндан
+		heat += 1
+		_to_jail(1, "Стража схватила вора и бросила в зиндан на день.")
+	elif came == "win" and not scn and randf() < _inspect_chance():
+		_start_inspect()
 
 
 func _lair_say(text: String) -> void:
@@ -2869,10 +2921,19 @@ func _update_lair(dt: float, key_enter: bool) -> void:
 	sleep_t = maxf(0.0, sleep_t - dt)
 	clock = fposmod(clock + dt, CYCLE)
 	lair_msg_t -= dt
+	if jail != null:
+		_update_jail()
+		return
+	if inspect != null:
+		_update_inspect()
+		return
 	if inp["tab"]:
-		lair_tab = "home" if lair_tab == "masters" else "masters"
+		lair_tab = {"masters": "home", "home": "stash", "stash": "masters"}[lair_tab]
 	if lair_tab == "home":
 		_update_home()
+		return
+	if lair_tab == "stash":
+		_update_stash()
 		return
 	var n := UPGRADES.size() + 4
 	if _jp(KEY_W) or _jp(KEY_UP):
@@ -2945,6 +3006,9 @@ func _coin_tier() -> int:
 
 func _draw_lair() -> void:
 	var c := world
+	if jail != null:
+		_draw_jail_room(c)
+		return
 	var sz := Vector2(lair_tex.get_width(), lair_tex.get_height()) * 3.0
 	c.draw_texture_rect(lair_tex, Rect2(LAIR_O, sz), false)
 	for tp: Vector2 in lair_torches:
@@ -3007,6 +3071,9 @@ func _draw_lair() -> void:
 
 
 func _draw_lair_hud(c: CanvasItem) -> void:
+	if jail != null:
+		_draw_jail_panel(c)
+		return
 	var f := ThemeDB.fallback_font
 	var gold := Color("f4d03f")
 	c.draw_string(f, Vector2(40, 72), "Логово вора", HORIZONTAL_ALIGNMENT_LEFT, -1, 40, gold)
@@ -3023,6 +3090,12 @@ func _draw_lair_hud(c: CanvasItem) -> void:
 	c.draw_string(f, Vector2(36, 708), "W/S выбор   E действие   Tab дом/мастера   Пробел выйти сейчас (%s)" % _phase_name(), HORIZONTAL_ALIGNMENT_LEFT, -1, 15, Color(1, 1, 1, 0.5))
 	if lair_tab == "home":
 		_draw_home_panel(c)
+	elif lair_tab == "stash":
+		_draw_stash_panel(c)
+	if inspect != null:
+		_draw_inspect(c)
+		return
+	if lair_tab != "masters":
 		return
 	# мастера и улучшения
 	c.draw_rect(Rect2(734, 70, 524, 640), Color(0.05, 0.03, 0.06, 0.82))
@@ -4729,6 +4802,20 @@ func _demo_new(kind: String) -> void:
 			placed = {"living:0": "kovyor", "kitchen:0": "dastarkhan"}
 			lair_tab = "home"
 			home_sel = 6
+		"inspect":
+			bank = 260
+			heat = 2
+			blades_own = {"blade_sabre": {"read": true, "days": 0}}
+			clothes_own = ["uniform"]
+			stash = {"coins": 120, "items": [{"type": "cloth", "id": "uniform"}]}
+			_start_inspect()
+		"jail":
+			bank = 180
+			stash = {"coins": 90, "items": []}
+			_to_jail(2, "Стража схватила вора и бросила в зиндан. Ночью надзиратель задремал.")
+			jail["dig"] = 1
+			clock = 1000.0
+			lair_sel = 3
 		"meal":
 			bank = 148
 			hunger = 18.0
@@ -5025,6 +5112,9 @@ func _home_activate(i: int) -> bool:
 	if int(furn_stock.get(want, 0)) > 0:
 		furn_stock[want] = int(furn_stock[want]) - 1
 		placed[key] = want
+		if int(hot_stock.get(want, 0)) > 0:
+			hot_stock[want] = int(hot_stock[want]) - 1
+			hot_slots.append(key)
 		_save()
 		_lair_say("Поставил: %s. %s" % [FURN[want]["name"], FURN[want]["use"]])
 		return true
@@ -5046,7 +5136,7 @@ func _draw_home_panel(c: CanvasItem) -> void:
 	c.draw_rect(Rect2(734, 70, 524, 640), Color("a06a3a"), false, 2.0)
 	c.draw_rect(Rect2(734, 70, 524, 6), Color("1f6f78"))
 	c.draw_string(f, Vector2(754, 116), "Дом вора", HORIZONTAL_ALIGNMENT_LEFT, -1, 24, Color("e8d2a0"))
-	c.draw_string(f, Vector2(734, 116), "Tab — мастера", HORIZONTAL_ALIGNMENT_RIGHT, 504.0, 14, Color(1, 1, 1, 0.5))
+	c.draw_string(f, Vector2(734, 116), "Tab — тайник", HORIZONTAL_ALIGNMENT_RIGHT, 504.0, 14, Color(1, 1, 1, 0.5))
 	var ent: Array = _home_entries()
 	var rows := _home_rows()
 	for i in ent.size():
@@ -5181,6 +5271,424 @@ func _cloth_activate(id: String) -> bool:
 	clothes_own.append(id)
 	_toggle_cloth(id)
 	return true
+
+
+# ---------- тайник под полом, обыск и зиндан ----------
+
+func _stash_has(type: String, id: String) -> bool:
+	for it in stash["items"]:
+		if it["type"] == type and it["id"] == id:
+			return true
+	return false
+
+
+# что можно спрятать под пол: клинки и форма; монеты отдельно
+func _stash_entries() -> Array:
+	var out := [{"coins": 1}, {"coins": -1}]
+	for b in BLADES.keys():
+		if blades_own.has(b):
+			out.append({"type": "blade", "id": b})
+	if "uniform" in clothes_own:
+		out.append({"type": "cloth", "id": "uniform"})
+	return out
+
+
+func _stash_rows() -> Array:
+	var rows := []
+	for i in _stash_entries().size():
+		rows.append(Rect2(744, 130 + i * 50, 504, 46))
+	return rows
+
+
+func _update_stash() -> void:
+	var n := _stash_entries().size()
+	if _jp(KEY_W) or _jp(KEY_UP):
+		stash_sel = (stash_sel - 1 + n) % n
+	if _jp(KEY_S) or _jp(KEY_DOWN):
+		stash_sel = (stash_sel + 1) % n
+	if inp["interact"]:
+		_stash_activate(stash_sel)
+	elif inp["roll"]:
+		daytime = _clock_is_day()
+		_new_run()
+
+
+func _stash_activate(i: int) -> bool:
+	var ent := _stash_entries()
+	if i < 0 or i >= ent.size():
+		return false
+	var e: Dictionary = ent[i]
+	if e.has("coins"):
+		if int(e["coins"]) > 0:
+			var put := mini(50, mini(bank, STASH_COINS - int(stash["coins"])))
+			if put <= 0:
+				_lair_say("Под полом места нет: там уже %d монет." % stash["coins"] if bank > 0 else "В тайнике нет монет.")
+				return false
+			bank -= put
+			stash["coins"] = int(stash["coins"]) + put
+			_lair_say("Спрятал под пол %d монет (там %d из %d)." % [put, stash["coins"], STASH_COINS])
+		else:
+			var take := mini(50, int(stash["coins"]))
+			if take <= 0:
+				_lair_say("Под полом пусто.")
+				return false
+			stash["coins"] = int(stash["coins"]) - take
+			bank += take
+			_lair_say("Достал из-под пола %d монет." % take)
+		_save()
+		return true
+	var nm: String = BLADES[e["id"]]["name"] if e["type"] == "blade" else CLOTHES[e["id"]]["name"]
+	if _stash_has(e["type"], e["id"]):
+		for k in stash["items"].size():
+			if stash["items"][k]["type"] == e["type"] and stash["items"][k]["id"] == e["id"]:
+				stash["items"].remove_at(k)
+				break
+		_lair_say("Достал из-под пола: %s." % nm)
+	else:
+		if stash["items"].size() >= STASH_SLOTS:
+			_lair_say("Под полом места только на %d вещи. Сначала достань что-нибудь." % STASH_SLOTS)
+			return false
+		stash["items"].append({"type": e["type"], "id": e["id"]})
+		if e["type"] == "cloth" and worn["body"] == e["id"]:
+			worn["body"] = ""
+		_lair_say("Спрятал под пол: %s. При обыске не найдут." % nm)
+	_save()
+	return true
+
+
+# клинки под полом в забег не берутся, форму из-под пола не надеть
+func _blade_home(b: String) -> bool:
+	return blades_own.has(b) and not _stash_has("blade", b)
+
+
+func _inspect_chance() -> float:
+	return clampf(0.08 + 0.14 * float(heat), 0.0, 0.75)
+
+
+# вопросы обыска: всё подозрительное, что лежит на виду
+func _inspect_questions() -> Array:
+	var q := []
+	if bank > BIG_MONEY:
+		q.append({"kind": "coins", "text": "Откуда у тебя %d монет?" % bank, "ans": [["«Таскаю тюки на Сиабе, коплю»", 0.45], ["«Наследство от деда»", 0.4], ["«Выиграл в кости»", 0.3]]})
+	for b in BLADES.keys():
+		if blades_own.has(b) and not _stash_has("blade", b):
+			q.append({"kind": "blade", "id": b, "text": "%s? Такие клинки в медресе хранят. Откуда?" % BLADES[b]["name"], "ans": [["«Наследство от деда»", 0.45], ["«Купил в Бухаре»", 0.4], ["«Нашёл на дороге»", 0.2]]})
+	if "uniform" in clothes_own and not _stash_has("cloth", "uniform"):
+		q.append({"kind": "uniform", "text": "Форма городской стражи в подвале у вора?!", "ans": [["«Брат служит в страже, оставил»", 0.25], ["«Шью такие на заказ»", 0.2], ["«Нашёл на дороге»", 0.1]]})
+	for key in hot_slots:
+		if placed.has(key):
+			q.append({"kind": "furn", "key": key, "text": "%s точь-в-точь как пропавший у чайханщика. Откуда?" % FURN[placed[key]]["name"], "ans": [["«Купил на Сиабе»", 0.5], ["«Сам сделал»", 0.3], ["«Подарили на свадьбу»", 0.4]]})
+	return q
+
+
+func _start_inspect() -> void:
+	var q := _inspect_questions()
+	if q.is_empty():
+		_lair_say("Ночью заходила стража с обыском: ничего подозрительного не нашли.")
+		heat = maxi(0, heat - 1)
+		_save()
+		return
+	inspect = {"q": q, "i": 0, "fails": 0, "log": []}
+	_lair_say("Стук в дверь: стража с обыском! Отвечай, откуда вещи (1–3).")
+
+
+func _answer_chance(qd: Dictionary, k: int) -> float:
+	return clampf(float(qd["ans"][k][1]) - 0.05 * float(heat), 0.05, 0.9)
+
+
+func _update_inspect() -> void:
+	var num: int = inp["num"]
+	if num >= 1 and num <= 3:
+		_answer_inspect(num - 1)
+
+
+# ответ на вопрос обыска; roll для тестов
+func _answer_inspect(k: int, roll: float = -1.0) -> bool:
+	var qd: Dictionary = inspect["q"][inspect["i"]]
+	if roll < 0.0:
+		roll = randf()
+	var ok := roll < _answer_chance(qd, k)
+	if ok:
+		inspect["log"].append("Поверили: %s" % qd["ans"][k][0])
+	else:
+		inspect["fails"] = int(inspect["fails"]) + 1
+		match qd["kind"]:
+			"coins":
+				var fine := bank / 2
+				bank -= fine
+				inspect["log"].append("Не поверили про деньги: забрали %d." % fine)
+			"blade":
+				blades_own.erase(qd["id"])
+				inspect["log"].append("Забрали: %s." % BLADES[qd["id"]]["name"])
+			"uniform":
+				clothes_own.erase("uniform")
+				if worn["body"] == "uniform":
+					worn["body"] = ""
+				inspect["log"].append("Забрали форму стражника.")
+			"furn":
+				var fid: String = placed[qd["key"]]
+				placed.erase(qd["key"])
+				hot_slots.erase(qd["key"])
+				inspect["log"].append("Забрали: %s." % FURN[fid]["name"])
+	var failed_uniform: bool = not ok and qd["kind"] == "uniform"
+	inspect["i"] = int(inspect["i"]) + 1
+	if failed_uniform or int(inspect["fails"]) >= 2:
+		var lg: Array = inspect["log"]
+		inspect = null
+		heat += 1
+		_to_jail(3 if failed_uniform else 2, "Обыск: %s Вора увели в зиндан." % " ".join(lg))
+		return ok
+	if int(inspect["i"]) >= inspect["q"].size():
+		var lg2: Array = inspect["log"]
+		inspect = null
+		heat = maxi(0, heat - 1)
+		_save()
+		_lair_say("Стража ушла. " + " ".join(lg2))
+	return ok
+
+
+func _to_jail(days: int, msg: String) -> void:
+	jail = {"days": days, "served": 0, "dig": 0, "robbed": false}
+	inspect = null
+	hunger = minf(hunger, 70.0)
+	_save()
+	_lair_say(msg)
+
+
+# строки зиндана: 0 отсидеть день, 1 дождаться ночи, 2 подкуп, 3 ключ, 4 подкоп
+func _jail_bribe_cost() -> int:
+	return 60 + 30 * int(jail["days"])
+
+
+func _update_jail() -> void:
+	if _jp(KEY_W) or _jp(KEY_UP):
+		lair_sel = (lair_sel - 1 + 5) % 5
+	if _jp(KEY_S) or _jp(KEY_DOWN):
+		lair_sel = (lair_sel + 1) % 5
+	var num: int = inp["num"]
+	if num >= 1 and num <= 5:
+		lair_sel = num - 1
+	if inp["interact"]:
+		_jail_act(lair_sel)
+
+
+func _jail_act(k: int, roll: float = -1.0) -> bool:
+	if roll < 0.0:
+		roll = randf()
+	var night := not _clock_is_day()
+	match k:
+		0:
+			_jail_day()
+			return true
+		1:
+			if night:
+				_lair_say("Уже ночь.")
+				return false
+			_advance_clock_to(NIGHT_START)
+			_lair_say("Стемнело. Надзиратель клюёт носом у двери.")
+			return true
+		2:
+			var cost := _jail_bribe_cost()
+			if int(stash["coins"]) + bank < cost:
+				_lair_say("Надзиратель хочет %d монет, а у тебя (под полом и в тайнике) меньше." % cost)
+				return false
+			# сначала платит друг из тайника под полом, потом из основного
+			var from_stash := mini(cost, int(stash["coins"]))
+			stash["coins"] = int(stash["coins"]) - from_stash
+			bank -= cost - from_stash
+			if roll < 0.7:
+				_jail_free("Надзиратель взял %d монет и «забыл» запереть дверь. Ты на свободе." % cost, true)
+			else:
+				jail["days"] = int(jail["days"]) + 1
+				_save()
+				_lair_say("Надзиратель взял деньги и донёс начальству: срок на день больше.")
+			return roll < 0.7
+		3:
+			if not night:
+				_lair_say("Днём надзиратель не спит. Ключ можно стащить только ночью.")
+				return false
+			if roll < 0.45 + 0.15 * float(_up("fingers")):
+				_jail_free("Ключ снят с пояса спящего надзирателя. Ты выскользнул из зиндана!", true)
+				return true
+			jail["days"] = int(jail["days"]) + 2
+			_advance_clock_to(DAY_START)
+			_save()
+			_lair_say("Надзиратель проснулся и схватил тебя за руку: срок больше на 2 дня.")
+			return false
+		4:
+			if not night:
+				_lair_say("Копать можно только ночью, когда никто не слышит.")
+				return false
+			_advance_clock_to(DAY_START)
+			if roll < 0.2:
+				jail["dig"] = 0
+				jail["days"] = int(jail["days"]) + 2
+				_save()
+				_lair_say("Утром нашли подкоп и засыпали. Срок больше на 2 дня.")
+				return false
+			jail["dig"] = int(jail["dig"]) + 1
+			if int(jail["dig"]) >= DIG_NIGHTS:
+				_jail_free("Последняя ночь с ложкой: лаз выведен к арыку. Ты сбежал!", true)
+				return true
+			_jail_day(false)
+			_lair_say("Ночь с ложкой: подкоп %d из %d. Днём его прикрываешь соломой." % [jail["dig"], DIG_NIGHTS])
+			return true
+	return false
+
+
+# прошёл день в зиндане: срок меньше, голод больше, из логова тащат
+func _jail_day(skip_clock: bool = true) -> void:
+	if skip_clock:
+		_advance_clock_to(DAY_START)
+	hunger = maxf(0.0, hunger - 25.0)
+	var lost := bank / 10
+	bank -= lost
+	jail["days"] = int(jail["days"]) - 1
+	jail["served"] = int(jail["served"]) + 1
+	_scribe_day()
+	var msg := "День в зиндане: баланда и сырость. Из тайника растащили %d." % lost
+	if int(jail["served"]) >= JAIL_ROB_DAY and not jail["robbed"]:
+		jail["robbed"] = true
+		_rob_lair()
+		msg += " Логово обнесли: осталось только то, что под полом."
+	if int(jail["days"]) <= 0:
+		_jail_free(msg + " Срок вышел, вора отпустили.", false)
+		return
+	_save()
+	_lair_say(msg)
+
+
+func _rob_lair() -> void:
+	bank = 0
+	furn_stock = {}
+	placed = {}
+	hot_slots = []
+	for b in blades_own.keys():
+		if not _stash_has("blade", b):
+			blades_own.erase(b)
+	if "uniform" in clothes_own and not _stash_has("cloth", "uniform"):
+		clothes_own.erase("uniform")
+		if worn["body"] == "uniform":
+			worn["body"] = ""
+
+
+func _jail_free(msg: String, escaped: bool) -> void:
+	jail = null
+	if escaped:
+		heat += 2
+	_save()
+	_lair_say(msg)
+
+
+func _draw_jail_room(c: CanvasItem) -> void:
+	# сырая яма зиндана: глиняные стены, решётка наверху, надзиратель
+	c.draw_rect(Rect2(36, 150, 672, 432), Color("2a1e18"))
+	for y in range(160, 580, 22):
+		for x in range(40 + (y / 22 % 2) * 20, 704, 44):
+			c.draw_rect(Rect2(x, y, 40, 18), Color("3a2a20"))
+	c.draw_rect(Rect2(250, 150, 240, 60), Color("0e0a08"))
+	for k in 7:
+		c.draw_rect(Rect2(262 + k * 34, 150, 6, 60), Color("6a6a76"))
+	c.draw_rect(Rect2(36, 500, 672, 82), Color("4a3a2a"))
+	Pix.spr(c, "kurpacha", Vector2(170, 530), 3)
+	Pix.shadow(c, Vector2(372, 517), 22.0, 0.5)
+	Pix.spr(c, "rig:%s:down:idle" % _hero_style(), Vector2(372, 520), 3, int(hero.t * 2.0) % 2)
+	var night := not _clock_is_day()
+	Pix.spr(c, "rig:watch:down:%s" % ("idle"), Vector2(600, 470), 3, 0)
+	if night:
+		c.draw_string(ThemeDB.fallback_font, Vector2(622, 380), "z z", HORIZONTAL_ALIGNMENT_LEFT, -1, 22, Color(0.8, 0.9, 1.0, 0.8))
+	for k in int(jail["dig"]):
+		c.draw_circle(Vector2(110 + k * 26, 560), 9.0, Color("0e0a08"))
+
+
+func _draw_jail_panel(c: CanvasItem) -> void:
+	var f := ThemeDB.fallback_font
+	var gold := Color("f4d03f")
+	c.draw_string(f, Vector2(40, 72), "Зиндан", HORIZONTAL_ALIGNMENT_LEFT, -1, 40, Color("e07060"))
+	c.draw_string(f, Vector2(42, 108), "Яма под крепостью. Осталось сидеть: %s" % _days(int(jail["days"])), HORIZONTAL_ALIGNMENT_LEFT, -1, 18, Color(1, 1, 1, 0.75))
+	_draw_sun_icon(c, Vector2(560, 60))
+	c.draw_string(f, Vector2(584, 66), "день %d, %s" % [day_n, _clock_text()], HORIZONTAL_ALIGNMENT_LEFT, -1, 18, Color(1, 1, 1, 0.75))
+	c.draw_rect(Rect2(36, 600, 672, 54), Color(0, 0, 0, 0.55))
+	c.draw_string(f, Vector2(56, 637), "В тайнике %d, под полом %d.  Сытость %d" % [bank, stash["coins"], int(hunger)], HORIZONTAL_ALIGNMENT_LEFT, -1, 22, gold)
+	if lair_msg_t > 0.0:
+		c.draw_multiline_string(f, Vector2(36, 676), lair_msg, HORIZONTAL_ALIGNMENT_LEFT, 680.0, 16, -1, Color(1, 0.95, 0.8, clampf(lair_msg_t, 0.0, 1.0)))
+	c.draw_rect(Rect2(734, 70, 524, 640), Color(0.05, 0.03, 0.06, 0.86))
+	c.draw_rect(Rect2(734, 70, 524, 640), Color("a03a2a"), false, 2.0)
+	c.draw_string(f, Vector2(754, 116), "Что делать?", HORIZONTAL_ALIGNMENT_LEFT, -1, 24, Color("e8d2a0"))
+	var night := not _clock_is_day()
+	var rows := [
+		["Отсидеть день", "Срок −1, сытость −25, из тайника тащат десятую часть"],
+		["Дождаться ночи", "Ночью надзиратель засыпает" if not night else "Уже ночь: можно действовать"],
+		["Подкупить надзирателя: %d" % _jail_bribe_cost(), "Платит друг из-под пола, потом из тайника. Может и донести"],
+		["Украсть ключ у спящего", "Только ночью. Поймают — срок +2 дня" if not night else "Ловкие пальцы помогают. Поймают — срок +2 дня"],
+		["Копать ложкой: %d из %d ночей" % [jail["dig"], DIG_NIGHTS], "Только ночью. Найдут подкоп — срок +2 дня"],
+	]
+	for i in rows.size():
+		var r := Rect2(744, 140 + i * 70, 504, 62)
+		if i == lair_sel:
+			c.draw_rect(r, Color(1, 0.85, 0.4, 0.12))
+			c.draw_rect(r, gold, false, 2.0)
+		var dim: bool = (i in [3, 4] and not night)
+		c.draw_string(f, Vector2(r.position.x + 16, r.position.y + 26), "%d  %s" % [i + 1, rows[i][0]], HORIZONTAL_ALIGNMENT_LEFT, -1, 20, Color(1, 1, 1, 0.45 if dim else 0.95))
+		c.draw_string(f, Vector2(r.position.x + 40, r.position.y + 48), rows[i][1], HORIZONTAL_ALIGNMENT_LEFT, 450.0, 14, Color(1, 1, 1, 0.55))
+	var warn := "Просидишь %d дня и больше — логово обнесут. Спрятанное под полом уцелеет." % JAIL_ROB_DAY
+	if jail["robbed"]:
+		warn = "Логово уже обнесли. Уцелело только то, что под полом."
+	c.draw_multiline_string(f, Vector2(754, 520), warn, HORIZONTAL_ALIGNMENT_LEFT, 486.0, 15, -1, Color("ff9a7a"))
+	c.draw_string(f, Vector2(754, 690), "W/S или 1–5 выбор   E действие", HORIZONTAL_ALIGNMENT_LEFT, -1, 15, Color(1, 1, 1, 0.5))
+
+
+func _draw_stash_panel(c: CanvasItem) -> void:
+	var f := ThemeDB.fallback_font
+	var gold := Color("f4d03f")
+	c.draw_rect(Rect2(734, 70, 524, 640), Color(0.05, 0.03, 0.06, 0.82))
+	c.draw_rect(Rect2(734, 70, 524, 640), Color("a06a3a"), false, 2.0)
+	c.draw_rect(Rect2(734, 70, 524, 6), Color("1f6f78"))
+	c.draw_string(f, Vector2(754, 116), "Тайник под полом", HORIZONTAL_ALIGNMENT_LEFT, -1, 24, Color("e8d2a0"))
+	c.draw_string(f, Vector2(734, 116), "Tab — мастера", HORIZONTAL_ALIGNMENT_RIGHT, 504.0, 14, Color(1, 1, 1, 0.5))
+	var ent := _stash_entries()
+	var rows := _stash_rows()
+	for i in ent.size():
+		var e: Dictionary = ent[i]
+		var r: Rect2 = rows[i]
+		if i == stash_sel:
+			c.draw_rect(r, Color(1, 0.85, 0.4, 0.12))
+			c.draw_rect(r, gold, false, 2.0)
+		if e.has("coins"):
+			Pix.spr_center(c, "coin", Vector2(r.position.x + 32, r.position.y + 23), 3)
+			c.draw_string(f, Vector2(r.position.x + 66, r.position.y + 20), "Спрятать 50 монет под пол" if int(e["coins"]) > 0 else "Достать 50 монет из-под пола", HORIZONTAL_ALIGNMENT_LEFT, -1, 18, Color(1, 1, 1, 0.95))
+			c.draw_string(f, Vector2(r.position.x + 66, r.position.y + 38), "под полом %d из %d" % [stash["coins"], STASH_COINS], HORIZONTAL_ALIGNMENT_LEFT, -1, 13, Color(1, 1, 1, 0.55))
+			continue
+		var hid := _stash_has(e["type"], e["id"])
+		var nm: String = BLADES[e["id"]]["name"] if e["type"] == "blade" else CLOTHES[e["id"]]["name"]
+		if e["type"] == "blade":
+			Pix.weapon(c, WEAPONS[e["id"]]["spr"], Vector2(r.position.x + 10, r.position.y + 23), 0.0, 2)
+		else:
+			Pix.spr_center(c, "c_" + String(e["id"]), Vector2(r.position.x + 32, r.position.y + 23), 2)
+		c.draw_string(f, Vector2(r.position.x + 66, r.position.y + 20), nm, HORIZONTAL_ALIGNMENT_LEFT, 330.0, 18, Color(1, 1, 1, 0.95))
+		c.draw_string(f, Vector2(r.position.x + 66, r.position.y + 38), "под полом — E достать" if hid else "на виду — E спрятать", HORIZONTAL_ALIGNMENT_LEFT, -1, 13, Color("7ee0a0") if hid else Color("e8a23a"))
+	var dy: float = rows[rows.size() - 1].end.y + 8.0
+	c.draw_string(f, Vector2(754, dy + 16), "Мест под полом: %d из %d.  Розыск: %d" % [stash["items"].size(), STASH_SLOTS, heat], HORIZONTAL_ALIGNMENT_LEFT, -1, 15, Color("7ec8d0"))
+	c.draw_multiline_string(f, Vector2(754, dy + 38), "После шумных забегов стража может прийти с обыском (шанс сейчас %d%%). Спросит про клинки с вязью, форму стражника, краденую мебель и деньги больше %d. Спрятанное под полом не найдут. Клинок под полом в забег не берётся." % [int(_inspect_chance() * 100.0), BIG_MONEY], HORIZONTAL_ALIGNMENT_LEFT, 486.0, 15, -1, Color(1, 1, 1, 0.85))
+
+
+func _draw_inspect(c: CanvasItem) -> void:
+	var f := ThemeDB.fallback_font
+	var qd: Dictionary = inspect["q"][inspect["i"]]
+	var r := Rect2(734, 70, 524, 640)
+	c.draw_rect(r, Color(0.08, 0.02, 0.02, 0.95))
+	c.draw_rect(r, Color("e0453a"), false, 3.0)
+	c.draw_string(f, Vector2(754, 116), "Обыск! Вопрос %d из %d" % [int(inspect["i"]) + 1, inspect["q"].size()], HORIZONTAL_ALIGNMENT_LEFT, -1, 24, Color("ff9a7a"))
+	Pix.spr(c, "rig:guard:down:alert", Vector2(800, 260), 3, 1)
+	c.draw_multiline_string(f, Vector2(850, 170), "Стражник: «%s»" % qd["text"], HORIZONTAL_ALIGNMENT_LEFT, 390.0, 18, -1, Color("ffd8b0"))
+	for k in 3:
+		var ry := 300 + k * 60
+		var ch := _answer_chance(qd, k)
+		c.draw_rect(Rect2(744, ry, 504, 52), Color(1, 1, 1, 0.05))
+		c.draw_string(f, Vector2(760, ry + 32), "%d  %s" % [k + 1, qd["ans"][k][0]], HORIZONTAL_ALIGNMENT_LEFT, 360.0, 18, Color(1, 1, 1, 0.92))
+		var wc := Color("7ee0a0") if ch >= 0.55 else (Color("e8c060") if ch >= 0.3 else Color("e07060"))
+		c.draw_string(f, Vector2(744, ry + 32), _chance_word(ch), HORIZONTAL_ALIGNMENT_RIGHT, 490.0, 14, wc)
+	c.draw_multiline_string(f, Vector2(754, 520), "Не поверят — вещь заберут. Два провала или форма стражника — зиндан. Розыск %d: каждый уровень отнимает 5%% доверия." % heat, HORIZONTAL_ALIGNMENT_LEFT, 486.0, 15, -1, Color(1, 1, 1, 0.75))
 
 
 # ---------- автотест: бот проходит уровень ----------
@@ -6177,6 +6685,112 @@ func _run_scenarios() -> void:
 	out.append("15 clothes chapan=%s covered=%s unseen=%s stepped_on=%s stuffy=%s sleeves=%.2f/%.2f doppi_walk=%s/%s uniform=%s post=%s recognized=%s kept=%s saved=%s ok=%s" % [str(chapan_bought), str(covered), str(unseen15), str(stepped_on), str(stuffy), n_ch, n_plain, str(crowd_plain), str(crowd_doppi), str(dressed), str(passed), str(recognized), str(kept), str(cl_saved), str(ok_clothes)])
 	clothes_own = []
 	worn = {"body": "", "head": ""}
+	lair_tab = "masters"
+	# 16. тайник под полом, обыск стражи и зиндан с побегом
+	daytime = false
+	start_district = 0
+	stash = {"coins": 0, "items": []}
+	heat = 0
+	jail = null
+	inspect = null
+	blades_own = {"blade_sabre": {"read": true, "days": 0}, "blade_pchak": {"read": true, "days": 0}}
+	clothes_own = ["uniform"]
+	worn = {"body": "uniform", "head": ""}
+	rooms_open = ["living"]
+	placed = {"living:0": "kovyor"}
+	hot_slots = ["living:0"]
+	bank = 400
+	_enter_lair()
+	lair_tab = "stash"
+	# спрятать саблю и форму, 100 монет под пол; третья вещь не влезает
+	var se16 := _stash_entries()
+	var si_s := -1
+	var si_u := -1
+	var si_p := -1
+	for i in se16.size():
+		if se16[i].get("id", "") == "blade_sabre":
+			si_s = i
+		if se16[i].get("id", "") == "uniform":
+			si_u = i
+		if se16[i].get("id", "") == "blade_pchak":
+			si_p = i
+	_stash_activate(si_s)
+	_stash_activate(si_u)
+	var full16 := not _stash_activate(si_p)
+	_stash_activate(0)
+	_stash_activate(0)
+	var stashed: bool = full16 and int(stash["coins"]) == 100 and bank == 300 and worn["body"] == "" and _stash_has("blade", "blade_sabre")
+	_new_run()
+	var no_sabre: bool = not ("blade_sabre" in hero.blades) and "blade_pchak" in hero.blades and not _wearing("uniform")
+	# обыск: спросят про деньги (300 > 200), пчак и краденый ковёр, но не про саблю и форму под полом
+	_enter_lair()
+	_start_inspect()
+	var kinds := []
+	for q in inspect["q"]:
+		kinds.append(q["kind"])
+	var asked_right: bool = kinds == ["coins", "blade", "furn"] and inspect["q"][1]["id"] == "blade_pchak"
+	_answer_inspect(0, 0.0)
+	_answer_inspect(0, 0.99)
+	var lost_pchak: bool = not blades_own.has("blade_pchak") and inspect != null
+	_answer_inspect(0, 0.0)
+	var passed16: bool = inspect == null and jail == null and placed.has("living:0") and bank == 300
+	# второй обыск: два провала — зиндан
+	blades_own["blade_pchak"] = {"read": true, "days": 0}
+	_start_inspect()
+	_answer_inspect(2, 0.99)
+	_answer_inspect(2, 0.99)
+	var jailed: bool = jail != null and inspect == null and int(jail["days"]) == 2 and bank == 150
+	# день в зиндане: срок меньше, из тайника тащат десятую часть
+	clock = 300.0
+	_jail_act(0)
+	var day_ok: bool = jail != null and int(jail["days"]) == 1 and bank == 135
+	# ключ днём нельзя, ночью можно
+	var key_day := _jail_act(3, 0.0)
+	_jail_act(1)
+	var key_night := _jail_act(3, 0.0)
+	var key_ok: bool = not key_day and key_night and jail == null and heat >= 3
+	# подкоп: три ночи
+	_to_jail(5, "тест")
+	clock = 900.0
+	_jail_act(4, 0.5)
+	_jail_act(1)
+	_jail_act(4, 0.5)
+	_jail_act(1)
+	_jail_act(4, 0.5)
+	var dug: bool = jail == null
+	# подкуп из-под пола
+	_to_jail(1, "тест")
+	var c_before := int(stash["coins"])
+	var bribed: bool = _jail_act(2, 0.0) and jail == null and int(stash["coins"]) == c_before - 90
+	# долго сидел: логово обнесли, уцелело только под полом
+	_to_jail(6, "тест")
+	bank = 200
+	for k in JAIL_ROB_DAY:
+		_jail_act(0)
+	var robbed: bool = jail != null and jail["robbed"] and bank == 0 and placed.is_empty() and blades_own.has("blade_sabre") and not blades_own.has("blade_pchak") and "uniform" in clothes_own
+	# схватили в забеге — зиндан
+	jail = null
+	_new_run()
+	mode = "dead"
+	_enter_lair()
+	var caught_jail: bool = jail != null and int(jail["days"]) == 1
+	_save()
+	jail = null
+	stash = {"coins": 0, "items": []}
+	_load_save()
+	var j_saved: bool = jail != null and _stash_has("blade", "blade_sabre")
+	var ok_jail: bool = stashed and no_sabre and asked_right and lost_pchak and passed16 and jailed and day_ok and key_ok and dug and bribed and robbed and caught_jail and j_saved
+	out.append("16 jail stash=%s run_without_stashed=%s asked=%s lost=%s passed=%s jailed=%s day=%s key=%s dig=%s bribe=%s robbed=%s caught=%s saved=%s ok=%s" % [str(stashed), str(no_sabre), str(kinds), str(lost_pchak), str(passed16), str(jailed), str(day_ok), str(key_ok), str(dug), str(bribed), str(robbed), str(caught_jail), str(j_saved), str(ok_jail)])
+	jail = null
+	inspect = null
+	stash = {"coins": 0, "items": []}
+	heat = 0
+	blades_own = {}
+	clothes_own = []
+	worn = {"body": "", "head": ""}
+	placed = {}
+	hot_slots = []
+	rooms_open = ["living"]
 	lair_tab = "masters"
 	daytime = false
 	start_district = 0
