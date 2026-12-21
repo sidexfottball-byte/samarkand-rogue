@@ -658,6 +658,7 @@ func _load_save() -> void:
 		var f := FileAccess.open(save_path, FileAccess.READ)
 		var d = JSON.parse_string(f.get_as_text())
 		if d is Dictionary:
+			streets.restore(d.get("streets", {}))
 			bank = int(d.get("bank", 0))
 			runs = int(d.get("runs", 0))
 			daytime = bool(d.get("day", false))
@@ -768,7 +769,7 @@ func _save() -> void:
 	var f := FileAccess.open(save_path, FileAccess.WRITE)
 	if f == null:
 		return
-	f.store_string(JSON.stringify({"bank": bank, "runs": runs, "up": up, "day": daytime, "blades": blades_own, "scripts": scripts, "hunger": hunger, "clock": clock, "day_n": day_n, "rooms": rooms_open, "furn": furn_stock, "placed": placed, "rested": rested, "clothes": clothes_own, "worn": worn, "stash": stash, "heat": heat, "hot_stock": hot_stock, "hot_slots": hot_slots, "jail": jail, "beds": beds, "pantry": pantry, "garden_day": garden_day, "pen": pen, "dest": dest, "name": hero_name, "story": story, "diff": difficulty, "kit": kit, "kits": kits_own, "music": music_on}))
+	f.store_string(JSON.stringify({"streets": streets.data(), "bank": bank, "runs": runs, "up": up, "day": daytime, "blades": blades_own, "scripts": scripts, "hunger": hunger, "clock": clock, "day_n": day_n, "rooms": rooms_open, "furn": furn_stock, "placed": placed, "rested": rested, "clothes": clothes_own, "worn": worn, "stash": stash, "heat": heat, "hot_stock": hot_stock, "hot_slots": hot_slots, "jail": jail, "beds": beds, "pantry": pantry, "garden_day": garden_day, "pen": pen, "dest": dest, "name": hero_name, "story": story, "diff": difficulty, "kit": kit, "kits": kits_own, "music": music_on}))
 
 
 # ---------- улучшения ----------
@@ -821,7 +822,13 @@ func _steal_k() -> float:
 
 # ---------- запуск забега ----------
 
+var streets = preload("res://streets.gd").new()
+var pending_ending := ""
+
+
 func _new_run() -> void:
+	streets.reset_run()
+	pending_ending = ""
 	mode = "play"
 	mode_t = 0.0
 	# нажатие, которым вышли из логова, не должно сработать в забеге
@@ -983,6 +990,7 @@ func _load_district() -> void:
 		lamps.append(Vector4(12.0 * TS, 11.8 * TS, 300.0, 0.8))
 		lamps.append(Vector4(57.0 * TS, 12.5 * TS, 260.0, 0.6))
 		lamps.append(Vector4(7.0 * TS, 34.5 * TS, 200.0, 0.5))
+	streets.arrive(self)
 	if shot_tp.x >= 0.0:
 		hero.pos = shot_tp * TS
 	cam_f = hero.pos - Vector2(640, 360)
@@ -1508,7 +1516,7 @@ func _ring_taken(how: String) -> void:
 	var h := hero
 	h.key = true
 	if story.get("ending", "") == "":
-		story["ending"] = how
+		pending_ending = how
 	_sfx("coin", null, -2.0)
 	_fx_coins(h.pos)
 	_float("Перстень Зулмат-бека!", h.pos + Vector2(-100, -100), Color("f4d03f"))
@@ -2297,6 +2305,9 @@ func _update_play(dt: float) -> void:
 	title_t = maxf(0.0, title_t - dt)
 	_tick_clock(dt)
 	_update_hunger(dt)
+	if not autotest and streets.street(self,dt):
+		_update_fx(dt)
+		return
 	_update_hero(dt)
 	for e: Enemy in enemies:
 		_update_enemy(e, dt)
@@ -3475,12 +3486,16 @@ func _bank_loot(amount: int) -> void:
 
 # ворота последнего района: добыча, трофеи прошлых районов, цель этого района и бонус за тишину
 func _win() -> void:
+	if lvl.key == "palace" and hero.key and pending_ending != "" and story.get("ending", "") == "":
+		story["ending"] = pending_ending
+	pending_ending = ""
 	var total := hero.coins + _bag_value()
 	var bonus := 0
 	if not ever_chase:
 		bonus = int(maxi(0, total - hero.purse0) * 0.3)
 	var dk: String = DISTRICTS[district]
 	var goal := int(GOAL_VALUE[dk])
+	total += int(streets.finish(self))
 	_bank_loot(total + bonus + trophies + goal)
 	win_info = {"coins": total, "bonus": bonus, "key": trophies, "goal": goal, "district": dk, "bank": bank, "escaped": false}
 	mode = "win"
@@ -3491,6 +3506,7 @@ func _win() -> void:
 # уход через люк: добыча и трофеи прошлых районов сданы, но без цели района и без бонусов
 func _escape() -> void:
 	var total := hero.coins + _bag_value()
+	total += int(streets.finish(self))
 	_bank_loot(total + trophies)
 	win_info = {"coins": total, "bonus": 0, "key": trophies, "goal": 0, "district": DISTRICTS[district], "bank": bank, "escaped": true}
 	mode = "win"
@@ -3515,7 +3531,7 @@ func _sight(e: Enemy) -> float:
 	if e.type == "citizen":
 		return 230.0
 	var base: float = {"watch": 470.0, "hound": 260.0, "shield": 380.0}.get(e.type, 400.0)
-	return base * float(DIFFS[difficulty]["sight"])
+	return base * float(DIFFS[difficulty]["sight"]) * (1.0 + 0.04 * mini(heat,5))
 
 
 # стража Регистана бдительнее: тревога растёт быстрее
@@ -3971,6 +3987,8 @@ func _draw_world() -> void:
 					if k % 2 == 0:
 						c.draw_line(a.lerp(b, float(k) / float(segs)), a.lerp(b, float(k + 1) / float(segs)), Color(1, 0.75, 0.3, 0.55), 3.0)
 			c.draw_circle(e.pos + Vector2(0, -4), 10.0, Color(1, 0.4, 0.3, 0.35))
+	if not clean_shot:
+		streets.draw_street(self,c)
 	# список рисуемых: [y, kind, obj]
 	var ents := []
 	for p in props:
@@ -4455,6 +4473,9 @@ func _draw_pick() -> void:
 # ---------- интерфейс ----------
 
 func draw_hud(c: CanvasItem) -> void:
+	if mode == "play" and streets.place != "street":
+		streets.draw_inside(self,c)
+		return
 	var f := ThemeDB.fallback_font
 	if bell_flash > 0.0:
 		# колокол: экран вспыхивает тревожным красно-золотым
@@ -4593,6 +4614,8 @@ func draw_hud(c: CanvasItem) -> void:
 		for l in lines:
 			c.draw_string(f, Vector2(0, yy), l, HORIZONTAL_ALIGNMENT_CENTER, 1280.0, 18, Color(1, 1, 1, 0.8 * a2))
 			yy += 24.0
+	if mode == "play" and hero.trade == null and hero.pick == null and hero.sell == null and not clean_shot:
+		streets.street_hud(self,c)
 	if hero.trade != null and mode == "play":
 		_draw_trade(c)
 	if mode == "dead":
@@ -4714,6 +4737,8 @@ func _update_lair(dt: float, key_enter: bool) -> void:
 		return
 	if inspect != null:
 		_update_inspect()
+		return
+	if streets.lair(self,dt):
 		return
 	if inp["tab"]:
 		lair_tab = {"masters": "home", "home": "stash", "stash": "garden", "garden": "pen", "pen": "arms", "arms": "masters"}[lair_tab]
@@ -4883,8 +4908,7 @@ func _draw_lair() -> void:
 	Pix.spr(c, "rig:elder:right:%s" % ("steal" if writing else "idle"), Vector2(640, 410), 3, int(hero.t * (5.0 if writing else 2.0)) % (4 if writing else 2), true)
 	Pix.spr(c, "keyscroll", Vector2(596, 362), 2)
 	# вор
-	Pix.shadow(c, Vector2(372, 467), 22.0, 0.5)
-	Pix.spr(c, "rig:%s:down:idle" % _hero_style(), Vector2(372, 470), 3, int(hero.t * 2.0) % 2)
+	streets.draw_home(self,c)
 
 
 func _draw_lair_hud(c: CanvasItem) -> void:
@@ -4904,6 +4928,10 @@ func _draw_lair_hud(c: CanvasItem) -> void:
 	c.draw_string(f, Vector2(36, 635), "Забегов: %d" % runs, HORIZONTAL_ALIGNMENT_RIGHT, 656.0, 16, Color(1, 1, 1, 0.55))
 	if lair_msg_t > 0.0:
 		c.draw_string(f, Vector2(36, 682), lair_msg, HORIZONTAL_ALIGNMENT_LEFT, 680.0, 18, Color(1, 0.95, 0.8, clampf(lair_msg_t, 0.0, 1.0)))
+	if scene == null and inspect == null:
+		streets.home_hud(self,c)
+		if streets.walking or streets.board:
+			return
 	c.draw_string(f, Vector2(36, 708), "W/S выбор   E действие   Tab — вкладки   Пробел выйти (%s)   P — %s" % [_phase_name(), "вдвоём" if coop else "один"], HORIZONTAL_ALIGNMENT_LEFT, -1, 15, Color(1, 1, 1, 0.5))
 	if lair_tab == "home":
 		_draw_home_panel(c)
@@ -10508,11 +10536,21 @@ func _run_scenarios() -> void:
 	var boss31: bool = z31 != null and z31.hp == 10 and z31.style == "emir" and npc31 and not hero.key
 	z31.robbed = true
 	_boss_robbed(z31)
-	var rob31: bool = hero.key and story["ending"] == "rob"
+	var rob31: bool = hero.key and pending_ending == "rob" and story["ending"] == ""
+	var old_god := god
+	god = false
+	hero.inv_t = 0.0
+	_hurt_hero(100, hero.pos + Vector2.RIGHT)
+	god = old_god
+	var saved31 = JSON.parse_string(FileAccess.get_file_as_string(save_path))
+	rob31 = rob31 and mode == "dead" and saved31["story"]["ending"] == ""
+	_new_run()
+	rob31 = rob31 and pending_ending == ""
+	_ring_taken("rob")
 	hero.pos = lvl.gate_pos + Vector2(0, 30)
 	enemies = []
 	_interact()
-	var win31: bool = mode == "win" and win_info.get("district", "") == "palace"
+	var win31: bool = story["ending"] == "rob" and mode == "win" and win_info.get("district", "") == "palace"
 	mode = "play"
 	_enter_lair()
 	var end31: bool = scene != null and scene["id"] == "end_rob" and str(scene["lines"]).contains("Караван в Бухару")
@@ -10533,7 +10571,9 @@ func _run_scenarios() -> void:
 	var kill31: bool = not ring31.is_empty() and not hero.key
 	if kill31:
 		_take_prop(ring31)
-	kill31 = kill31 and hero.key and story["ending"] == "throne"
+	kill31 = kill31 and hero.key and story["ending"] == "" and pending_ending == "throne"
+	_win()
+	kill31 = kill31 and story["ending"] == "throne"
 	mode = "play"
 	_enter_lair()
 	var end31b: bool = scene != null and scene["id"] == "end_throne" and str(scene["lines"]).contains("через стену") == false and str(scene["lines"]).contains("настороженно")
@@ -10727,6 +10767,7 @@ func _run_scenarios() -> void:
 	mode = "play"
 	var ok34: bool = spawn34 and walk34 and leash34 and chase34 and whistle34 and kill34 and loot34ok and up34
 	out.append("34 coop spawn=%s walk=%s leash=%s guard_chases_p2=%s whistle=%s backstab=%s shared_loot=%s revive=%s ok=%s" % [str(spawn34), str(walk34), str(leash34), str(chase34), str(whistle34), str(kill34), str(loot34ok), str(up34), str(ok34)])
+	out.append("35 streets ok=%s" % str(preload("res://tools/streets_test.gd").run(self)))
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(save_path))
 	for l in out:
 		print("SCN ", l)
