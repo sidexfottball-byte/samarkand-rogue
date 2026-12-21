@@ -37,7 +37,7 @@ func stroke(a: Vector2i,b: Vector2i,width: int,c: Color):
 		var p := Vector2(a).lerp(b,float(i)/n).round()
 		box(int(p.x)-width/2,int(p.y)-width/2,width,width,c)
 
-func head(x: int,y: int,dir: String,hat: bool,blink: bool,glance: int):
+func head(x: int,y: int,dir: String,hat: bool,blink: bool,glance: int,whiskers := false):
 	var side := dir=="right"
 	var back := dir in ["ne","up"]
 	var dx := 5 if side else (3 if dir in ["se","ne"] else 0)
@@ -65,9 +65,13 @@ func head(x: int,y: int,dir: String,hat: bool,blink: bool,glance: int):
 			box(nose,y+6,2,1,shade)
 			# в профиль рот и щетина не выходят за край лица
 			var mouth := x+7 if side else nose-3
-			box(mouth,y+8,4,1,Lock)
-			for k in (3 if side else 4):
-				box(mouth-2+k*2,y+9+k%2,1,1,Lock)
+			if whiskers:
+				box(mouth,y+8,4,1,Lock)
+				for k in (3 if side else 4):
+					box(mouth-2+k*2,y+9+k%2,1,1,Lock)
+			else:
+				# без усов и щетины: только маленький светлый рот
+				box(mouth+1,y+8,2,1,shade)
 		oval(x+dx-8,y+3,2,3,shade)
 		box(x+dx-9,y+1,2,3,complexion)
 		box(x+dx-8,y+5,1,2,Gold)
@@ -312,7 +316,7 @@ func paint(style: String,dir: String,anim: String,frame: int) -> Image:
 				oval(hand.x+6,hand.y-8,2,2,Edge)
 			elif item in ["purse","non"]:
 				oval(hand.x+3,hand.y+3,3,3,Gold)
-	head(x,y-12+(0 if idle or walking else int(pose.hd)),dir,"doppi" in style,(idle and frame==7) or anim=="doze" or pose.has("lie"),-1 if idle and frame in [11,12,13] else 0)
+	head(x,y-12+(0 if idle or walking else int(pose.hd)),dir,"doppi" in style,(idle and frame==7) or anim=="doze" or pose.has("lie"),-1 if idle and frame in [11,12,13] else 0,st.mustache)
 	if not hero:
 		headdress(st,style,x,y-12+(0 if idle or walking else int(pose.hd)),dir)
 
