@@ -1,0 +1,34 @@
+#!/usr/bin/env bash
+# Проверка игры в облаке или на Linux: скачивает Godot 4.8 и гонит автотесты без окна.
+# Запуск из папки проекта:  bash check.sh
+# Успех: в конце "ВСЁ ОК" и код выхода 0.
+set -u
+cd "$(dirname "$0")"
+GODOT_DIR="${GODOT_DIR:-$HOME/godot48}"
+GODOT="$GODOT_DIR/Godot_v4.8-stable_linux.x86_64"
+if [ ! -x "$GODOT" ]; then
+  mkdir -p "$GODOT_DIR"
+  curl -L -o "$GODOT_DIR/godot.zip" "https://github.com/godotengine/godot-builds/releases/download/4.8-stable/Godot_v4.8-stable_linux.x86_64.zip"
+  (cd "$GODOT_DIR" && unzip -o -q godot.zip)
+  chmod +x "$GODOT"
+fi
+
+# первый запуск: Godot строит кэш ресурсов
+"$GODOT" --headless --path . --import >/dev/null 2>&1
+
+fail=0
+
+out=$(timeout 150 "$GODOT" --headless --fixed-fps 60 --path . -- --autotest 2>&1)
+echo "$out" | grep -E "AUTOTEST_RESULT|SCRIPT ERROR|Parse Error" || true
+echo "$out" | grep -q "AUTOTEST_RESULT mode=win" || { echo "ПЛОХО: бот не прошёл уровень"; fail=1; }
+echo "$out" | grep -qE "SCRIPT ERROR|Parse Error" && { echo "ПЛОХО: ошибки в скриптах"; fail=1; }
+
+out=$(timeout 150 "$GODOT" --headless --fixed-fps 60 --path . -- --scn 2>&1)
+echo "$out" | grep -E "^SCN |SCRIPT ERROR|Parse Error" || true
+echo "$out" | grep -qE "SCRIPT ERROR|Parse Error" && { echo "ПЛОХО: ошибки в скриптах"; fail=1; }
+echo "$out" | grep -q "SCN 2 backstab dead=true" || { echo "ПЛОХО: удар в спину не работает"; fail=1; }
+echo "$out" | grep -q "SCN 6 .*max_step=[0-4]\.[0-9] flips=0 " || { echo "ПЛОХО: рывки у лавок"; fail=1; }
+echo "$out" | grep -q "SCN 7 screen_x uneven dt: max_abs_step=[01]\.0" || { echo "ПЛОХО: дрожание картинки"; fail=1; }
+
+[ "$fail" = 0 ] && echo "ВСЁ ОК" || echo "ЕСТЬ ОШИБКИ"
+exit $fail
