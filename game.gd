@@ -283,6 +283,7 @@ class Hero:
 	var field := false      # пригнулся в хлопковом поле махалли
 	var td_t := 0.0         # анимация тихого убийства
 	var spin := false       # идёт круговой удар саблей
+	var charge := 0.0       # раскрутка пращи
 	var hurt_t := 0.0       # отшатнулся от удара
 	var eat_t := 0.0        # жуёт
 	var keyring := false    # связка ключей начальника стражи: замки Регистана открываются сразу
@@ -420,6 +421,8 @@ var bot := {}
 var noise_vis := 0.0
 var lamps: Array = []
 var scn := false
+var cursor_aim := false        # в настоящей игре: курсор-прицел, вор смотрит на него, праща раскручивается
+var strikes: Array = []        # следы ударов: у каждого оружия свой
 var shotdir := ""
 var shot_seen := {}
 var save_path := SAVE
@@ -428,8 +431,8 @@ var lair_tex: ImageTexture
 var lair_torches: Array = []  # экранные позиции пламени в логове
 var lair_sel := 0
 var hero_name := ""
-var kit := "knife"            # своё оружие: нож, праща или сабля
-var kits_own: Array = ["knife"]
+var kit := "sling"            # своё оружие: праща, нож или сабля
+var kits_own: Array = ["sling"]
 var hero_look := ["hero", "breathe", 0]   # что сейчас нарисовано: чтобы найти ладонь
 var hero_drag = null          # тело, которое тащит вор
 var alarm_t := 0.0            # нашли тело: стража настороже
@@ -648,6 +651,9 @@ func _ready() -> void:
 				air.update(self,0)
 	if scn or autotest:
 		difficulty = "base"
+		kits_own = ["knife"]
+		kit = "knife"
+	cursor_aim = not scn and not autotest
 	tutor.enabled = not scn and not autotest and shot == "" and shotdir == ""
 	# первый запуск: сначала имя вора
 	if hero_name == "" and not scn and not autotest and shot == "" and shotdir == "":
@@ -722,13 +728,15 @@ func _load_save() -> void:
 			if not (dest in DISTRICTS) or dest == "registan":
 				dest = "bazaar"
 			hero_name = String(d.get("name", ""))
-			kits_own = ["knife"]
+			# старые сохранения: бесплатного ножа больше нет, все начинают с пращой
+			var fresh: bool = bool(d.get("sling_start", false))
+			kits_own = ["sling"]
 			for kk in d.get("kits", []):
-				if KITS.has(String(kk)) and not (String(kk) in kits_own):
+				if KITS.has(String(kk)) and not (String(kk) in kits_own) and (fresh or String(kk) != "knife"):
 					kits_own.append(String(kk))
-			kit = String(d.get("kit", "knife"))
+			kit = String(d.get("kit", "sling"))
 			if not (kit in kits_own):
-				kit = "knife"
+				kit = "sling"
 			difficulty = String(d.get("diff", "pickpocket"))
 			music_on = bool(d.get("music", true))
 			if not DIFFS.has(difficulty):
@@ -785,7 +793,7 @@ func _save() -> void:
 	var f := FileAccess.open(save_path, FileAccess.WRITE)
 	if f == null:
 		return
-	f.store_string(JSON.stringify({"streets": streets.data(), "tutor": tutor.data(), "bank": bank, "runs": runs, "up": up, "day": daytime, "blades": blades_own, "scripts": scripts, "hunger": hunger, "clock": clock, "day_n": day_n, "rooms": rooms_open, "furn": furn_stock, "placed": placed, "rested": rested, "clothes": clothes_own, "worn": worn, "stash": stash, "heat": heat, "hot_stock": hot_stock, "hot_slots": hot_slots, "jail": jail, "beds": beds, "pantry": pantry, "garden_day": garden_day, "pen": pen, "dest": dest, "name": hero_name, "story": story, "diff": difficulty, "kit": kit, "kits": kits_own, "music": music_on}))
+	f.store_string(JSON.stringify({"streets": streets.data(), "tutor": tutor.data(), "bank": bank, "runs": runs, "up": up, "day": daytime, "blades": blades_own, "scripts": scripts, "hunger": hunger, "clock": clock, "day_n": day_n, "rooms": rooms_open, "furn": furn_stock, "placed": placed, "rested": rested, "clothes": clothes_own, "worn": worn, "stash": stash, "heat": heat, "hot_stock": hot_stock, "hot_slots": hot_slots, "jail": jail, "beds": beds, "pantry": pantry, "garden_day": garden_day, "pen": pen, "dest": dest, "name": hero_name, "story": story, "diff": difficulty, "kit": kit, "kits": kits_own, "sling_start": true, "music": music_on}))
 
 
 # ---------- улучшения ----------
@@ -865,7 +873,7 @@ func _new_run() -> void:
 	hero.weapon = null
 	hero.max_hp = 5 + _up("hp") + (1 if _has_furn("kovyor") else 0) + int(DIFFS[difficulty]["hp"])
 	hero.hp = hero.max_hp
-	hero.knives = 4 + _up("knives") + (2 if rested else 0)
+	hero.knives = (4 if scn or autotest else 0) + _up("knives") + (2 if rested else 0)
 	hero.snack = 1 if _has_furn("dastarkhan") else 0
 	for k in ["body", "head"]:
 		if worn[k] != "" and (not (worn[k] in clothes_own) or _stash_has("cloth", worn[k])):
@@ -2371,6 +2379,9 @@ func _update_play(dt: float) -> void:
 	for e: Enemy in enemies:
 		_update_enemy(e, dt)
 	_update_projs(dt)
+	for s in strikes:
+		s["t"] -= dt
+	strikes = strikes.filter(func(s): return s["t"] > 0.0)
 	_update_fx(dt)
 	# колокол: если долго гоняют, приходит подкрепление
 	var chasing := false
@@ -2632,11 +2643,11 @@ func _weapon_def() -> Dictionary:
 # Сабля: широкий взмах, третий удар — круговой, бьёт всех вокруг и отбрасывает. Убийство со спины громче.
 # Тело стражника видят другие: тревога. Тело можно утащить (F) в темноту или к укрытию — там не найдут.
 const KITS := {
-	"knife": {"name": "Нож", "wid": "dagger", "cost": 0, "desc": "Быстрый, третий удар сильнее. Со спины убивает тихо, даже если стражник стоит вполоборота."},
-	"sling": {"name": "Праща", "wid": "sling", "cost": 80, "desc": "Камень летит далеко и оглушает на 1,6 с. Стук о стену уводит стражу на звук. Вблизи слабая."},
+	"sling": {"name": "Праща", "wid": "sling", "cost": 0, "desc": "Держи кнопку — раскрути, отпусти — кинь. Вплотную со спины — тихо."},
+	"knife": {"name": "Нож", "wid": "dagger", "cost": 60, "desc": "Быстрый, третий удар — выпад. Со спины убивает тихо."},
 	"sabre": {"name": "Сабля", "wid": "kit_sabre", "cost": 120, "desc": "Широкий взмах по 2 урона, третий удар — круговой по всем вокруг. Шумная, со спины убивает громко."},
 }
-const KIT_ORDER := ["knife", "sling", "sabre"]
+const KIT_ORDER := ["sling", "knife", "sabre"]
 
 
 var arms_sel := 0
@@ -2852,6 +2863,8 @@ func _update_hero(dt: float) -> void:
 						_fx_burst(h.pos + Vector2(0, -2), 2, Color(0.7, 0.6, 0.45, 0.5), 30.0, 0.35)
 				if in_arik and int(h.t * 2.0) % 3 == 0:
 					_float("плюх", h.pos + Vector2(-16, -70), Color("9ad0ec"))
+		if cursor_aim and not h.sneaking and h.atk_t <= 0.0 and h.hide == null:
+			h.face = (inp["aim"] - h.pos).angle()
 		_actions(dt)
 	_update_crowd()
 	_update_traps()
@@ -2893,7 +2906,17 @@ func _actions(_dt: float) -> void:
 		_sfx("whoosh", null, -6.0)
 		_fx_burst(h.pos, 6, Color(0.7, 0.6, 0.45, 0.6), 60.0, 0.45)
 		return
-	if inp["attack"] and h.atk_cd <= 0.0 and h.atk_t <= 0.0:
+	var sling := cursor_aim and kit == "sling" and not _stolen_active() and not _blade_active()
+	if sling:
+		if inp["attack"] and h.atk_cd <= 0.0 and h.atk_t <= 0.0:
+			h.charge = minf(0.6, h.charge + _dt)
+			h.face = (aim - h.pos).angle()
+		elif h.charge > 0.0:
+			var held := h.charge
+			_start_attack(aim)
+			h.charge = held
+			return
+	elif inp["attack"] and h.atk_cd <= 0.0 and h.atk_t <= 0.0:
 		_start_attack(aim)
 		return
 	if inp["throw"] and h.knives > 0 and h.atk_t <= 0.0:
@@ -2967,10 +2990,15 @@ func _hero_strike() -> void:
 		_use_weapon()
 		return
 	if w["kind"] == "sling":
-		# праща: камень оглушает, о стену стучит
+		# праща: камень оглушает, о стену стучит; раскрученный летит быстрее и бьёт сильнее
+		var k := h.charge / 0.6 if cursor_aim else 0.5
+		h.charge = 0.0
+		if _quiet_takedown(62.0):
+			return
 		var sd := Vector2.from_angle(h.face)
-		projs.append({"pos": h.pos + sd * 20.0, "vel": sd * 640.0, "dmg": 1, "own": "hero", "kind": "stone", "life": 1.1, "stun": float(w["stun"])})
+		projs.append({"pos": h.pos + sd * 20.0, "vel": sd * (520.0 + 420.0 * k if cursor_aim else 640.0), "dmg": 2 if k >= 1.0 else 1, "own": "hero", "kind": "stone", "life": 1.1, "stun": float(w["stun"]) * (0.5 + k)})
 		return
+	_strike_look(w, spin)
 	if spin:
 		_float("Круговой!", h.pos + Vector2(-40, -110), Color("ffe08a"))
 	var hit_any := false
@@ -2999,12 +3027,94 @@ func _hero_strike() -> void:
 			h.face = to.angle()
 			_fx_burst(e.pos + Vector2(0, -40), 5, Color(0.6, 0.1, 0.1, 0.8), 60.0, 0.5)
 		else:
+			var wid: String = hero.weapon["id"] if _stolen_active() else ""
+			# топор и булава сбивают щит
+			if wid in ["axe", "mace"] and e.type == "shield":
+				e.brk_t = 2.5
 			_hurt_enemy(e, dmg, to.normalized(), float(w.get("stun", 0.0)))
+			# у каждого свой отброс: копьё толкает вдаль, щит отшвыривает, топор рубит с разворота
+			var push: float = {"spear": 440.0, "shield": 560.0, "axe": 380.0, "mace": 300.0}.get(wid, 0.0)
+			if push > 0.0:
+				e.kb = to.normalized() * push
+			if wid == "shield":
+				e.stun = maxf(e.stun, 1.6)
+			# пчак: второй укол следом
+			if wid == "pchak" and not e.dead:
+				_hurt_enemy(e, 1, to.normalized(), 0.0)
 			if spin:
 				e.kb = to.normalized() * 420.0
 	if hit_any:
 		_use_weapon()
 		shake = maxf(shake, 0.12)
+
+
+# вплотную со спины: тихо придушить, чем бы вор ни был вооружён
+func _quiet_takedown(reach: float) -> bool:
+	for e: Enemy in enemies:
+		if e.dead or _is_civ(e) or e.state == "chase" or e.alert >= 0.95 or e.type == "hound":
+			continue
+		var to := e.pos - hero.pos
+		if to.length() < reach and _angle_diff(e.face, to.angle()) < _behind_angle():
+			stat["backstab"] += 1
+			_float("Тихо!", e.pos + Vector2(0, -90), Color("7ee0ff"))
+			_kill_enemy(e, true)
+			_noise(e.pos, 0.6, true)
+			hero.td_t = 0.42
+			hero.face = to.angle()
+			return true
+	return false
+
+
+# след удара и то, что оружие делает помимо урона
+func _strike_look(w: Dictionary, spin: bool) -> void:
+	var h := hero
+	var wid: String = h.weapon["id"] if _stolen_active() else ("blade" if _blade_active() else kit)
+	var look: String = {"spear": "thrust", "mace": "slam", "axe": "chop", "shield": "bash", "pchak": "double", "knife": "jab", "sabre": "arc", "blade": "arc"}.get(wid, "arc")
+	strikes.append({"k": "ring" if spin else look, "p": h.pos + Vector2(0, -28), "a": h.face, "r": float(w["range"]), "arc": float(w["arc"]), "t": 0.24, "c": Color("7ee0ff") if wid == "blade" else Color("fff2c8")})
+	if wid == "knife" and h.combo == 0:
+		h.kb = Vector2.from_angle(h.face) * 300.0      # третий удар — выпад
+	if wid == "mace":
+		shake = maxf(shake, 0.25)
+		_noise(h.pos + Vector2.from_angle(h.face) * 50.0, 4.0, true)
+
+
+func _draw_strikes() -> void:
+	for s in strikes:
+		var u := 1.0 - float(s["t"]) / 0.24
+		var p: Vector2 = s["p"]
+		var a: float = s["a"]
+		var r: float = s["r"]
+		var col: Color = s["c"]
+		col.a = 1.0 - u
+		var dir := Vector2.from_angle(a)
+		match s["k"]:
+			"thrust":
+				for k in 3:
+					var side := dir.orthogonal() * float(k - 1) * 7.0
+					world.draw_line(p + side + dir * r * u * 0.5, p + side * 0.3 + dir * r * (0.55 + 0.45 * u), col, 4.0 - absf(k - 1.0) * 2.0)
+			"slam":
+				var at := p + Vector2(0, 26) + dir * 52.0
+				world.draw_arc(at, 18.0 + 62.0 * u, 0.0, TAU, 28, col, 7.0 * (1.0 - u) + 1.0)
+				for k in 7:
+					var d2 := Vector2.from_angle(float(k) * TAU / 7.0)
+					world.draw_line(at + d2 * 14.0, at + d2 * (26.0 + 40.0 * u), col, 3.0)
+			"chop":
+				world.draw_arc(p, r * 0.85, a - 1.3 + 2.0 * u, a - 0.3 + 2.0 * u, 12, col, 12.0 * (1.0 - u) + 2.0)
+				world.draw_line(p + dir * r * 0.6, p + dir * (r * 0.6 + 26.0 * u) + Vector2(0, 18), col, 4.0)
+			"bash":
+				for k in 3:
+					world.draw_arc(p, 30.0 + 46.0 * u + float(k) * 12.0, a - 0.8, a + 0.8, 10, col, 5.0 - float(k))
+			"double":
+				for k in [-1.0, 1.0]:
+					var side: Vector2 = dir.orthogonal() * float(k) * 10.0
+					world.draw_line(p + side + dir * 18.0, p - side * 0.4 + dir * (30.0 + r * 0.6 * u), col, 3.0)
+			"jab":
+				world.draw_arc(p, r * 0.75, a - 0.7, a - 0.7 + 1.4 * minf(1.0, u * 2.0), 10, col, 4.0)
+			"ring":
+				world.draw_arc(p, r + 14.0, a, a + TAU * minf(1.0, u * 1.6), 32, col, 10.0 * (1.0 - u) + 2.0)
+			_:
+				var sweep: float = s["arc"]
+				world.draw_arc(p, r * 0.9, a - sweep / 2.0, a - sweep / 2.0 + sweep * minf(1.0, u * 1.8), 16, col, 9.0 * (1.0 - u) + 2.0)
 
 
 func _use_weapon() -> void:
@@ -4120,6 +4230,15 @@ func _draw_world() -> void:
 	# снаряды
 	for p in projs:
 		_draw_proj(p)
+	_draw_strikes()
+	# раскрутка пращи над головой
+	if hero.charge > 0.0:
+		var hc: Vector2 = hero.pos + Vector2(0, -92)
+		var spin_a: float = time * (14.0 + 22.0 * hero.charge / 0.6)
+		var stone: Vector2 = hc + Vector2(cos(spin_a) * 30.0, sin(spin_a) * 9.0)
+		c.draw_line(hero.pos + Vector2(8, -52), stone, Color("c8a070"), 2.0)
+		c.draw_circle(stone, 6.0, Color("b8b4a8"))
+		c.draw_arc(hc, 36.0, -PI / 2.0, -PI / 2.0 + TAU * hero.charge / 0.6, 24, Color("7ee0a0") if hero.charge >= 0.6 else Color("f4d03f"), 3.0)
 	# подсказка у цели
 	if mode == "play" and not hero.dead and hero.steal == null and hero.pick == null and hero.trade == null and hero.hide == null and hero.faint_t <= 0.0:
 		var tg := _interact_target()
@@ -9881,11 +10000,11 @@ func _run_scenarios() -> void:
 	mode = "play"
 	# 28. бой: своё оружие (нож, праща, сабля), тихие убийства, тела и тревога
 	bank = 300
-	kits_own = ["knife"]
-	kit = "knife"
-	var buy28: bool = _arms_act(1) and _arms_act(2) and bank == 100 and kits_own == ["knife", "sling", "sabre"] and kit == "sabre"
+	kits_own = ["sling"]
+	kit = "sling"
+	var buy28: bool = _arms_act(1) and _arms_act(2) and bank == 120 and kits_own == ["sling", "knife", "sabre"] and kit == "sabre"
 	_arms_act(0)
-	var free28: bool = kit == "knife" and bank == 100
+	var free28: bool = kit == "sling" and bank == 120
 	daytime = false
 	start_district = 0
 	_new_run()
@@ -9967,7 +10086,7 @@ func _run_scenarios() -> void:
 	_step(0.2)
 	var hidden28: bool = dragging28 and gk28.body_hidden and not gk28.body_seen and alarm_t == 0.0
 	kit = "knife"
-	kits_own = ["knife"]
+	kits_own = ["knife", "sling"]
 	bank = 0
 	var ok28: bool = buy28 and free28 and sling28 and lure28 and spin28 and td28 and alarm28 and hidden28
 	out.append("28 combat buy=%s select=%s sling_stun=%s stone_lure=%s sabre_spin=%s takedown=%s body_alarm=%s body_hidden=%s ok=%s" % [str(buy28), str(free28), str(sling28), str(lure28), str(spin28), str(td28), str(alarm28), str(hidden28), str(ok28)])
