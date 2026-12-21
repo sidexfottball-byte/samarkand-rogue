@@ -57,6 +57,22 @@ const STYLES := {
 		"pants": Color("3a3a44"), "pants2": Color("26262e"), "boots": Color("5a3418"), "boots2": Color("3a2010"),
 		"skirt": true, "mustache": false, "lw": 2, "hr": 4, "hry": 4, "sw": 5, "vest": false, "tw": 3,
 	},
+	# главный меняла Базара: зелёный шёлковый халат с золотом, огромная чалма с изумрудом
+	"changer": {
+		"robe": Color("2f7a4a"), "robe2": Color("1f5a34"), "trim": Color("f2c230"), "sash": Color("f2c230"), "sash2": Color("c08a10"), "buckle": Color("fff0a0"),
+		"skin": Color("d8a070"), "skin2": Color("b07a50"), "mouth": Color("9a4a3a"), "eye": Color("2a1a12"),
+		"hair": Color("2a1a12"), "hair2": Color("4a3020"), "hat": "turban", "hatc": Color("f4efe6"), "hatc2": Color("cfc8b8"), "gem": Color("2fd08a"),
+		"pants": Color("2a2a3a"), "pants2": Color("1c1c28"), "boots": Color("8a4a1c"), "boots2": Color("5a3010"),
+		"skirt": true, "mustache": true, "must": Color("2a1a12"), "lw": 2, "hr": 4, "hry": 5, "sw": 6, "vest": false, "tw": 3,
+	},
+	# начальник ночной стражи: тёмно-красный халат, чёрные усы, золотая перевязь
+	"captain": {
+		"robe": Color("7a1f2a"), "robe2": Color("5a141e"), "trim": Color("f2c230"), "sash": Color("f2c230"), "sash2": Color("c08a10"), "buckle": Color("fff0a0"),
+		"skin": Color("c8906a"), "skin2": Color("a87450"), "mouth": Color("8a4a3a"), "eye": Color("2a1a12"),
+		"hair": Color("1a1210"), "hair2": Color("3a2a20"), "hat": "turban", "hatc": Color("1d4f8f"), "hatc2": Color("143a6a"), "gem": Color("e6b422"),
+		"pants": Color("2a2a3a"), "pants2": Color("1c1c28"), "boots": Color("3a2616"), "boots2": Color("2a1a0e"),
+		"skirt": true, "mustache": true, "must": Color("1a1210"), "lw": 2, "hr": 4, "hry": 5, "sw": 5, "vest": false, "tw": 3,
+	},
 	"guard": {
 		"robe": Color("b8392b"), "robe2": Color("7f2418"), "trim": Color("f2c230"), "sash": Color("f2c230"), "sash2": Color("c08a10"), "buckle": Color("fff0a0"),
 		"skin": Color("d39a6c"), "skin2": Color("b07a50"), "mouth": Color("9a4a3a"), "eye": Color("2a1a12"),

@@ -712,7 +712,19 @@ static func _make(name: String, frame: int) -> Image:
 			_r(i, 12, 16, 2, 2, Color("e0b040"))
 			_r(i, 0, 0, 22, 1, Color("c8a070"))
 			return _outline(_shade(i))
-		"grapes":
+		"keyring":
+			# связка ключей на кольце
+			var i := _img(12, 10)
+			_ell(i, 4, 3, 3, 3, Color("c8a040"))
+			_ell(i, 4, 3, 2, 2, Color(0, 0, 0, 0))
+			_r(i, 5, 4, 6, 1, Color("e0c060"))
+			_r(i, 9, 5, 1, 2, Color("e0c060"))
+			_r(i, 3, 5, 1, 5, Color("b0b0b8"))
+			_r(i, 3, 9, 3, 1, Color("b0b0b8"))
+			_r(i, 6, 4, 1, 5, Color("909098"))
+			_r(i, 6, 8, 2, 1, Color("909098"))
+			return _outline(_shade(i))
+		"grapes_plate":
 			# гроздь винограда на блюде
 			var i := _img(12, 10)
 			_ell(i, 6, 8, 6, 2, Color("d8c8a0"))

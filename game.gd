@@ -267,6 +267,7 @@ class Hero:
 	var growl_cd := 8.0
 	var furn: Array = []    # украденная мебель: станет твоей, когда сдашь добычу
 	var field := false      # пригнулся в хлопковом поле махалли
+	var keyring := false    # связка ключей начальника стражи: замки Регистана открываются сразу
 	var pets: Array = []    # уведённые животные: идут следом, станут твоими, когда сдашь добычу
 	var snack := 0          # узелок с едой с дастархана
 	var cover_t := 0.0      # лежит, спрятав голову в чапан
@@ -333,6 +334,7 @@ class Enemy:
 	var shop = null          # прохожий: прилавок, у которого он покупает
 	var recog := 0.0         # стражник присматривается к вору в форме
 	var stripped := false    # с поверженного стражника сняли форму
+	var boss := ""           # босс-цель кражи: changer (меняла Базара) или captain (начальник ночной стражи)
 
 
 var lvl: Lvl
@@ -506,7 +508,7 @@ func _ready() -> void:
 				_win()
 			elif parts[0] in ["trade", "steal", "caught"]:
 				_demo_fair(parts[0])
-			elif parts[0] in ["barrel", "fountain", "crowd", "sell", "blade", "scribe", "hunger", "meal", "dusk", "bed", "home", "kazan", "cover", "uniform", "wardrobe", "inspect", "jail", "garden", "pen", "pets", "field"]:
+			elif parts[0] in ["barrel", "fountain", "crowd", "sell", "blade", "scribe", "hunger", "meal", "dusk", "bed", "home", "kazan", "cover", "uniform", "wardrobe", "inspect", "jail", "garden", "pen", "pets", "field", "changer", "captain"]:
 				_demo_new(parts[0])
 	if scn:
 		call_deferred("_run_scenarios")
@@ -947,9 +949,10 @@ func _enemies_bazaar() -> void:
 		_enemy("guard", 23.0, 33.0, [Vector2(23.0, 33.0), Vector2(23.0, 25.5)])
 	# чайхана
 	_enemy("archer", 54.5, 28.5, [Vector2(54.5, 28.5), Vector2(58, 28.5), Vector2(58, 33.8), Vector2(54.5, 33.8)])
-	# переулок
-	_enemy("guard", 25.0, 12.5, [Vector2(25, 12.5), Vector2(45, 12.5)])
+	# переулок: главный меняла считает монеты, по бокам двое нукеров, патруль ходит у южной стены
+	_enemy("guard", 25.0, 14.6, [Vector2(25, 14.6), Vector2(45, 14.6)])
 	_enemy("guard", 46.0, 12.4, [Vector2(46, 12.4)], PI)
+	_boss_changer()
 	# хранилище
 	_enemy("guard", 8.0, 13.5, [Vector2(8, 13.5), Vector2(16, 13.5), Vector2(16, 11.4), Vector2(8, 11.4)])
 	# ворота
@@ -1016,7 +1019,7 @@ func _props_mahalla() -> void:
 	for tp in [Vector2(38.0, 34.6), Vector2(45.0, 33.8), Vector2(52.0, 35.2), Vector2(37.6, 41.4), Vector2(47.0, 41.4), Vector2(55.0, 41.4)]:
 		_prop("tut", tp.x, tp.y, [[Vector2(0, -8), 16.0]], true)
 	_prop("urn", 35.0, 32.4, [], false, "heart", {"label": "Целебный кувшин", "time": 0.0})
-	_prop("grapes", 50.0, 39.8, [], false, "snack", {"label": "Блюдо тутовника", "food": "Тутовник", "fill": 10, "time": 0.6})
+	_prop("grapes_plate", 50.0, 39.8, [], false, "snack", {"label": "Блюдо тутовника", "food": "Тутовник", "fill": 10, "time": 0.6})
 	_prop("barrel", 59.0, 32.4, _circ(16))
 	_prop("chest", 59.4, 40.8, _circ(20), false, "chest", {"locked": true, "pins": 2, "value": 30, "label": "Сундук садовника", "time": 0.0, "speed": 1.0})
 	# улица махалли: калитки домов в северной стене, тутовники, арык вдоль южной стены
@@ -1040,7 +1043,7 @@ func _props_mahalla() -> void:
 	_prop("crate", 4.6, 22.6, _circ(20))
 	# дом сборщика податей: айван с виноградом, тахта, сундук с податями
 	_prop("aivan", 12.5, 8.8, [[Vector2(-58, -12), 16.0], [Vector2(0, -12), 30.0], [Vector2(58, -12), 16.0]])
-	_prop("grapes", 9.6, 9.8, [], false, "snack", {"label": "Виноград с айвана", "food": "Виноград", "fill": 15, "time": 0.6})
+	_prop("grapes_plate", 9.6, 9.8, [], false, "snack", {"label": "Виноград с айвана", "food": "Виноград", "fill": 15, "time": 0.6})
 	_prop("chest", 19.6, 7.2, _circ(22), false, "keychest", {"locked": true, "pins": 4, "label": "Сундук сборщика податей", "time": 0.0, "speed": 1.25})
 	_prop("suzani", 5.0, 13.8, [[Vector2(0, -4), 14.0]], false, "loot", {"label": "Сюзане", "value": 32, "time": 1.0})
 	_prop("kumgan", 20.2, 13.4, [[Vector2(0, -4), 12.0]], false, "loot", {"label": "Медный кумган", "value": 22, "time": 0.7})
@@ -1077,9 +1080,77 @@ func _enemies_mahalla() -> void:
 	_enemy("guard", 45.0, 12.0, [Vector2(45.0, 12.0), Vector2(59.0, 12.0)])
 
 
+# ---------- боссы: цели кражи ----------
+# Меняла на Базаре: сидит в переулке над счётной доской, по бокам нукеры. Обокрасть со спины (2 с) —
+# тяжёлый кошель 120; заметил — кричит нукерам. Убить — кошель рвётся, на земле только 50.
+# Начальник ночной стражи в Регистане: обходит площадь с фонарём. Обокрасть со спины (1,6 с) —
+# связка ключей: все замки Регистана открываются сразу. Убить — ключи падают рядом, но бьют в колокол.
+const CHANGER_PURSE := 120
+const CHANGER_SPILL := 50
+
+
+func _boss_changer() -> void:
+	var c := _enemy("guard", 34.5, 11.6, [Vector2(34.5, 11.6)], PI / 2.0)
+	c.boss = "changer"
+	c.style = "changer"
+	c.nm = "Меняла Абдулла-бай"
+	c.hp = 6
+	c.armed = false
+	_prop("table", 34.5, 13.0, [[Vector2(0, -8), 30.0]])
+	_enemy("guard", 32.2, 12.4, [Vector2(32.2, 12.4)], PI)
+	_enemy("guard", 36.8, 12.4, [Vector2(36.8, 12.4)], 0.0)
+
+
+func _boss_captain() -> void:
+	var c := _enemy("watch", 20.5, 22.0, [Vector2(20.5, 22.0), Vector2(43.5, 22.0), Vector2(43.5, 34.4), Vector2(20.5, 34.4)])
+	c.boss = "captain"
+	c.style = "captain"
+	c.nm = "Начальник ночной стражи"
+	c.hp = 8
+
+
+func _boss_robbed(e: Enemy) -> void:
+	var h := hero
+	match e.boss:
+		"changer":
+			h.coins += CHANGER_PURSE
+			_float("Кошель менялы! +%d" % CHANGER_PURSE, h.pos + Vector2(-90, -100), Color("f4d03f"))
+			_say("Тяжёлый кошель главного менялы у тебя, а он и не заметил.", 4.0)
+		"captain":
+			h.keyring = true
+			h.coins += 30
+			_float("Связка ключей!", h.pos + Vector2(-70, -100), Color("f4d03f"))
+			_say("Связка ключей начальника стражи: все замки Регистана теперь открываются сразу.", 5.0)
+
+
+func _boss_down(e: Enemy) -> void:
+	match e.boss:
+		"changer":
+			if not e.robbed:
+				var p := _prop("coin", 0.0, 0.0, [], false, "loot", {"label": "Рассыпанное серебро", "value": CHANGER_SPILL, "time": 0.6})
+				p["pos"] = e.pos + Vector2(-20, 10)
+				_say("Кошель менялы порвался в драке: серебро раскатилось по мостовой.", 4.0)
+		"captain":
+			if not e.robbed:
+				var k := _prop("keyring", 0.0, 0.0, [], false, "keyring", {"label": "Связка ключей", "time": 0.3})
+				k["pos"] = e.pos + Vector2(-24, 12)
+			if not bell_done:
+				_say("Начальник стражи пал!", 3.0)
+				_ring_bell()
+
+
+func _draw_boss_tag(e: Enemy) -> void:
+	var f := ThemeDB.fallback_font
+	var txt := e.nm
+	var w := f.get_string_size(txt, HORIZONTAL_ALIGNMENT_LEFT, -1, 14).x
+	var at := e.pos + Vector2(-w / 2.0, -146)
+	world.draw_rect(Rect2(at.x - 6, at.y - 14, w + 12, 20), Color(0, 0, 0, 0.55))
+	world.draw_string(f, at, txt, HORIZONTAL_ALIGNMENT_LEFT, -1, 14, Color("f4d03f"))
+
+
 func _enemies_registan() -> void:
-	# площадь: стражник по кругу, дозорный с фонарём поперёк
-	_enemy("guard", 20.5, 22.0, [Vector2(20.5, 22.0), Vector2(43.5, 22.0), Vector2(43.5, 34.4), Vector2(20.5, 34.4)])
+	# площадь: начальник ночной стражи обходит её по кругу, дозорный с фонарём поперёк
+	_boss_captain()
 	_enemy("watch", 27.0, 27.0, [Vector2(27.0, 27.0), Vector2(37.0, 27.0)])
 	# двор Улугбека и библиотека
 	_enemy("guard", 6.0, 22.5, [Vector2(6.0, 22.5), Vector2(12.0, 22.5)])
@@ -1670,6 +1741,8 @@ func _kill_enemy(e: Enemy, silent: bool) -> void:
 		e.armed = false
 	if not silent:
 		_noise(e.pos, 4.0)
+	if e.boss != "":
+		_boss_down(e)
 
 
 func _set_chase(e: Enemy) -> void:
@@ -1812,7 +1885,8 @@ func _interact() -> void:
 			if e.state != "chase":
 				_set_chase(e)
 		"pickpocket":
-			var pt := 0.9 * _steal_k()
+			var pe: Enemy = tg["obj"]
+			var pt: float = float({"changer": 2.0, "captain": 1.6}.get(pe.boss, 0.9) ) * _steal_k()
 			h.steal = {"kind": "enemy", "obj": tg["obj"], "t": pt, "total": pt}
 			h.face = (tg["obj"].pos - h.pos).angle()
 		"prop":
@@ -1825,6 +1899,11 @@ func _interact() -> void:
 				h.face = (p["pos"] - h.pos).angle()
 		"chest":
 			var p: Dictionary = tg["obj"]
+			if h.keyring and lvl.key == "registan":
+				_float("Ключ из связки подошёл", h.pos + Vector2(-80, -110), Color("ffe08a"))
+				_noise(h.pos, 0.6 * _quiet_k(), true)
+				_open_chest(p)
+				return
 			h.pick = {"obj": p, "pins": int(p["pins"]), "cur": 0, "pos": 0.0, "dir": 1.0, "speed": float(p["speed"]), "zone": randf_range(0.3, 0.7), "fails": 0, "flash": 0.0}
 			h.face = (p["pos"] - h.pos).angle()
 		"trade":
@@ -1884,6 +1963,11 @@ func _take_prop(p: Dictionary) -> void:
 		"drop":
 			p["taken"] = true
 			_give_weapon(p["wid"], int(p["dur"]), "guard")
+		"keyring":
+			p["taken"] = true
+			h.keyring = true
+			_float("Связка ключей!", h.pos + Vector2(-70, -100), Color("f4d03f"))
+			_say("Ключи начальника стражи: все замки Регистана открываются сразу.", 4.0)
 		"snack":
 			p["taken"] = true
 			hunger = minf(100.0, hunger + float(p["fill"]))
@@ -1936,11 +2020,21 @@ func _update_steal(dt: float) -> void:
 			if not e.dead and e.state != "chase":
 				e.alert = 1.0
 				_set_chase(e)
+			if e.boss == "changer" and not e.dead:
+				_float("Нукеры, держи вора!", e.pos + Vector2(-80, -110), Color("ff6a5a"))
+				for o: Enemy in enemies:
+					if not o.dead and o != e and not _is_civ(o) and o.pos.distance_to(e.pos) < 400.0:
+						o.alert = 1.0
+						o.last_seen = h.pos
+						_set_chase(o)
 			return
 		if s["t"] <= 0.0:
 			h.steal = null
 			e.robbed = true
 			stat["pickpocket"] += 1
+			if e.boss != "":
+				_boss_robbed(e)
+				return
 			var gain := 8 + randi() % 12 + 5 * _up("fingers")
 			h.coins += gain
 			_float("+%d" % gain, h.pos + Vector2(0, -90), Color("f4d03f"))
@@ -1978,22 +2072,8 @@ func _update_pick(dt: float) -> void:
 			pk["flash"] = 0.2
 			pk["zone"] = randf_range(0.15, 0.85)
 			if pk["cur"] >= pk["pins"]:
-				var p: Dictionary = pk["obj"]
 				h.pick = null
-				p["taken"] = true
-				p["locked"] = false
-				stat["picks"] += 1
-				if p["kind"] == "keychest":
-					h.key = true
-					var dgt: Dictionary = DTEXT[DISTRICTS[district]]
-					_say(dgt["got"], 5.0)
-					_float(dgt["got_float"], h.pos + Vector2(0, -90), Color("f4d03f"))
-				else:
-					h.coins += int(p["value"])
-					_float("+%d" % int(p["value"]), h.pos + Vector2(0, -90), Color("f4d03f"))
-				if String(p.get("blade", "")) != "":
-					_find_blade(p["blade"])
-					p["blade"] = ""
+				_open_chest(pk["obj"])
 		else:
 			pk["fails"] += 1
 			pk["pos"] = 0.0
@@ -2003,6 +2083,24 @@ func _update_pick(dt: float) -> void:
 			if pk["fails"] >= 3 + _up("picks"):
 				h.pick = null
 				_say("Отмычка сломалась. Попробуй снова.", 2.0)
+
+
+func _open_chest(p: Dictionary) -> void:
+	var h := hero
+	p["taken"] = true
+	p["locked"] = false
+	stat["picks"] += 1
+	if p["kind"] == "keychest":
+		h.key = true
+		var dgt: Dictionary = DTEXT[DISTRICTS[district]]
+		_say(dgt["got"], 5.0)
+		_float(dgt["got_float"], h.pos + Vector2(0, -90), Color("f4d03f"))
+	else:
+		h.coins += int(p["value"])
+		_float("+%d" % int(p["value"]), h.pos + Vector2(0, -90), Color("f4d03f"))
+	if String(p.get("blade", "")) != "":
+		_find_blade(p["blade"])
+		p["blade"] = ""
 
 
 # сдача добычи: всё, что вор вынес из района, переходит в тайник логова
@@ -2187,7 +2285,8 @@ func _update_enemy(e: Enemy, dt: float) -> void:
 		"look":
 			e.wait -= dt
 			if e.wps.size() <= 1:
-				e.face = e.base_face + sin(e.t * 0.7) * 0.9
+				# меняла не вертит головой: уткнулся в счётную доску
+				e.face = e.base_face + (sin(e.t * 0.7) * 0.9 if e.boss != "changer" else 0.0)
 			if e.wait <= 0.0:
 				e.state = "patrol"
 		"suspicious":
@@ -2463,7 +2562,7 @@ func _draw_world() -> void:
 	# список рисуемых: [y, kind, obj]
 	var ents := []
 	for p in props:
-		if p["taken"] and (p["kind"] in ["drop", "knives", "heart", "keyscroll", "furn", "animal", "snack"] or p["name"] in PORTABLE):
+		if p["taken"] and (p["kind"] in ["drop", "knives", "heart", "keyscroll", "furn", "animal", "snack", "keyring"] or p["name"] in PORTABLE or p["name"] == "coin"):
 			continue
 		if _in_view(p["pos"], 160.0):
 			ents.append([p["pos"].y, "prop", p])
@@ -2480,6 +2579,8 @@ func _draw_world() -> void:
 				_draw_prop(it[2])
 			"enemy":
 				_draw_enemy(it[2])
+				if it[2].boss != "" and not it[2].dead:
+					_draw_boss_tag(it[2])
 			"hero":
 				_draw_hero()
 			"pet":
@@ -4860,6 +4961,28 @@ func _demo_new(kind: String) -> void:
 		if e.type == "citizen" and e.state != "perform":
 			e.shout_cd = 99.0
 	match kind:
+		"changer", "captain":
+			# вор подкрался к боссу со спины и тянет кошель или связку ключей
+			var be: Enemy = null
+			for e: Enemy in enemies:
+				if e.boss == kind:
+					be = e
+			if kind == "captain":
+				be.pos = Vector2(36.0, 31.6) * TS
+				be.wps = [be.pos]
+				be.face = PI
+				be.base_face = PI
+				be.state = "look"
+				be.wait = 99.0
+				for e: Enemy in enemies:
+					if e != be and e.type == "watch":
+						e.pos = Vector2(22.0, 23.0) * TS
+						e.wps = [e.pos]
+			hero.pos = be.pos + (Vector2(-46, -30) if kind == "changer" else Vector2(52, 4))
+			hero.face = (be.pos - hero.pos).angle()
+			demo_sneak = true
+			var tot := 2.0 if kind == "changer" else 1.6
+			hero.steal = {"kind": "enemy", "obj": be, "t": tot * 0.75, "total": tot}
 		"field":
 			# вор пригнулся в хлопке, мираб с фонарём проходит в трёх шагах и не видит
 			hero.pos = Vector2(17.0, 37.2) * TS
@@ -7593,6 +7716,89 @@ func _run_scenarios() -> void:
 	mode = "play"
 	hunger = 100.0
 	bank = 0
+	# 20. боссы: меняла на Базаре и начальник стражи в Регистане; кража со спины и бой дают разное
+	daytime = false
+	start_district = 0
+	bank = 0
+	_new_run()
+	var ch20: Enemy = null
+	for e: Enemy in enemies:
+		if e.boss == "changer":
+			ch20 = e
+	var guards20 := 0
+	for e: Enemy in enemies:
+		if e != ch20 and e.pos.distance_to(ch20.pos) < 160.0:
+			guards20 += 1
+	enemies = [ch20]
+	_reset_actor(ch20.pos / TS + Vector2(0, -1.0), true)
+	var tg20 := _interact_target()
+	hero.coins = 0
+	_interact()
+	_step(1.0)
+	var mid20: bool = hero.steal != null and hero.coins == 0
+	_step(1.5)
+	var purse20: bool = tg20.get("type", "") == "pickpocket" and hero.coins == CHANGER_PURSE and ch20.robbed and ch20.state != "chase"
+	# в бою кошель рвётся: на земле меньше
+	_new_run()
+	for e: Enemy in enemies:
+		if e.boss == "changer":
+			ch20 = e
+	_kill_enemy(ch20, true)
+	var spill20 := false
+	for p in props:
+		if p.get("label", "") == "Рассыпанное серебро" and int(p["value"]) == CHANGER_SPILL:
+			spill20 = true
+	# провал кражи: меняла зовёт нукеров
+	_new_run()
+	for e: Enemy in enemies:
+		if e.boss == "changer":
+			ch20 = e
+	_reset_actor(ch20.pos / TS + Vector2(0, -1.0), true)
+	_interact()
+	ch20.alert = 0.9
+	_step(0.1)
+	var called20 := 0
+	for e: Enemy in enemies:
+		if e != ch20 and e.state == "chase":
+			called20 += 1
+	# начальник стражи: связка ключей открывает замки Регистана сразу
+	start_district = 1
+	_new_run()
+	var cap20: Enemy = null
+	for e: Enemy in enemies:
+		if e.boss == "captain":
+			cap20 = e
+	enemies = [cap20]
+	cap20.wps = [cap20.pos]
+	cap20.face = 0.0
+	cap20.base_face = 0.0
+	_reset_actor(cap20.pos / TS + Vector2(-1.0, 0), true)
+	_interact()
+	_step(2.2)
+	var keys20: bool = hero.keyring and cap20.robbed
+	var chest20: Dictionary = {}
+	for p in props:
+		if p.get("label", "") == "Сундук казначея":
+			chest20 = p
+	_reset_actor((chest20["pos"] + Vector2(0, 46)) / TS, true)
+	var c0 := hero.coins
+	_interact()
+	var opened20: bool = chest20["taken"] and hero.pick == null and hero.coins == c0 + int(chest20["value"])
+	# убить начальника: ключи падают, но бьют в колокол
+	_new_run()
+	for e: Enemy in enemies:
+		if e.boss == "captain":
+			cap20 = e
+	_kill_enemy(cap20, false)
+	var dropped20 := false
+	for p in props:
+		if p["kind"] == "keyring":
+			dropped20 = true
+	var bell20: bool = bell_done
+	start_district = 0
+	var ok_boss: bool = guards20 >= 2 and mid20 and purse20 and spill20 and called20 >= 2 and keys20 and opened20 and dropped20 and bell20
+	out.append("20 bosses bodyguards=%d slow_steal=%s changer_purse=%s fight_spill=%s nukers=%d captain_keys=%s chest_opened=%s keys_dropped=%s bell=%s ok=%s" % [guards20, str(mid20), str(purse20), str(spill20), called20, str(keys20), str(opened20), str(dropped20), str(bell20), str(ok_boss)])
+	mode = "play"
 	daytime = false
 	start_district = 0
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(save_path))
