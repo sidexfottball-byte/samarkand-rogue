@@ -73,7 +73,18 @@ const ROOMS := [
 	{"id": "kitchen", "name": "Кухня", "cost": 120, "slots": ["dastarkhan", "kazan"]},
 	{"id": "trophy", "name": "Комната трофеев", "cost": 150, "slots": ["sunduk", "sunduk", "sunduk"]},
 	{"id": "garden", "name": "Огород во дворике", "cost": 90, "slots": []},
+	{"id": "pen", "name": "Загон", "cost": 110, "slots": []},
 ]
+
+# Животные: на Базаре можно увести пса чайханщика, кошку с прилавка и верблюда из двора.
+# У каждого примета, по ней хозяин и стража узнают своё. Скрыть: сменить ошейник (навсегда),
+# постричь или перекрасить хной (на несколько дней, потом примета проступает). Продать можно скупщику.
+const ANIMALS := {
+	"dog": {"name": "Пёс", "price": 30, "mark": "белое пятно на морде", "cover": "постричь", "cover_days": 3, "cover_cost": 0, "use": "Лает на чужих: обыск реже на 10%."},
+	"cat": {"name": "Кошка", "price": 15, "mark": "ошейник с колокольчиком", "cover": "сменить ошейник", "cover_days": -1, "cover_cost": 5, "use": "Ловит мышей: запасы с огорода лежат на день дольше."},
+	"camel": {"name": "Верблюд", "price": 120, "mark": "клеймо на боку", "cover": "замазать хной", "cover_days": 3, "cover_cost": 8, "use": "Дорого стоит у скупщика, но клеймо проступает быстро."},
+}
+const PEN_CAP := 4
 
 # Огород (открывается в «Доме», грядки на вкладке «Огород»): сажаешь, поливаешь каждый день.
 # Не полил два дня подряд — урожай сгнил. Собранное лежит в запасах и портится (на дастархане дольше).
@@ -248,6 +259,7 @@ class Hero:
 	var retch_cd := 0.0
 	var growl_cd := 8.0
 	var furn: Array = []    # украденная мебель: станет твоей, когда сдашь добычу
+	var pets: Array = []    # уведённые животные: идут следом, станут твоими, когда сдашь добычу
 	var snack := 0          # узелок с едой с дастархана
 	var cover_t := 0.0      # лежит, спрятав голову в чапан
 	var burned := false     # в форме стражника опознали: в этом забеге она уже не обманет
@@ -401,7 +413,9 @@ var beds: Array = []          # грядки: {"crop": "" или id, "grow": д�
 var pantry: Array = []        # запасы с огорода: {"id": культура, "day": когда собрано}
 var garden_day := 1           # до какого дня огород уже прожил
 var garden_sel := 0
-var seed_pick := "sabzi"      # днём у фонтана играет бахши, вокруг толпа
+var seed_pick := "sabzi"
+var pen: Array = []           # животные в загоне: {"kind", "owner", "hid": дней скрыта примета (-1 навсегда, 0 видна)}
+var pen_sel := 0      # днём у фонтана играет бахши, вокруг толпа
 
 
 func _ready() -> void:
@@ -482,7 +496,7 @@ func _ready() -> void:
 				_win()
 			elif parts[0] in ["trade", "steal", "caught"]:
 				_demo_fair(parts[0])
-			elif parts[0] in ["barrel", "fountain", "crowd", "sell", "blade", "scribe", "hunger", "meal", "dusk", "bed", "home", "kazan", "cover", "uniform", "wardrobe", "inspect", "jail", "garden"]:
+			elif parts[0] in ["barrel", "fountain", "crowd", "sell", "blade", "scribe", "hunger", "meal", "dusk", "bed", "home", "kazan", "cover", "uniform", "wardrobe", "inspect", "jail", "garden", "pen", "pets"]:
 				_demo_new(parts[0])
 	if scn:
 		call_deferred("_run_scenarios")
@@ -548,6 +562,10 @@ func _load_save() -> void:
 				if it is Dictionary and CROPS.has(String(it.get("id", ""))):
 					pantry.append({"id": String(it["id"]), "day": int(it.get("day", 1))})
 			garden_day = int(d.get("garden_day", day_n))
+			pen = []
+			for a in d.get("pen", []):
+				if a is Dictionary and ANIMALS.has(String(a.get("kind", ""))):
+					pen.append({"kind": String(a["kind"]), "owner": String(a.get("owner", "")), "hid": int(a.get("hid", 0))})
 			hot_stock = {}
 			var hs = d.get("hot_stock", {})
 			if hs is Dictionary:
@@ -591,7 +609,7 @@ func _save() -> void:
 	var f := FileAccess.open(save_path, FileAccess.WRITE)
 	if f == null:
 		return
-	f.store_string(JSON.stringify({"bank": bank, "runs": runs, "up": up, "day": daytime, "blades": blades_own, "scripts": scripts, "hunger": hunger, "clock": clock, "day_n": day_n, "rooms": rooms_open, "furn": furn_stock, "placed": placed, "rested": rested, "clothes": clothes_own, "worn": worn, "stash": stash, "heat": heat, "hot_stock": hot_stock, "hot_slots": hot_slots, "jail": jail, "beds": beds, "pantry": pantry, "garden_day": garden_day}))
+	f.store_string(JSON.stringify({"bank": bank, "runs": runs, "up": up, "day": daytime, "blades": blades_own, "scripts": scripts, "hunger": hunger, "clock": clock, "day_n": day_n, "rooms": rooms_open, "furn": furn_stock, "placed": placed, "rested": rested, "clothes": clothes_own, "worn": worn, "stash": stash, "heat": heat, "hot_stock": hot_stock, "hot_slots": hot_slots, "jail": jail, "beds": beds, "pantry": pantry, "garden_day": garden_day, "pen": pen}))
 
 
 # ---------- улучшения ----------
@@ -739,6 +757,10 @@ func _load_district() -> void:
 		# мебель для логова, которую можно унести: казан чайханщика и свёрнутый ковёр во дворе
 		_prop("kazan", 56.8, 34.8, [], false, "furn", {"furn": "kazan", "label": "Казан чайханщика", "time": 1.6})
 		_prop("kovyor_roll", 14.0, 36.6, [], false, "furn", {"furn": "kovyor", "label": "Свёрнутый ковёр", "time": 1.4})
+		# животные: пёс чайханщика, кошка у прилавков, верблюд во дворе
+		_prop("a_dog", 59.6, 34.4, [], false, "animal", {"animal": "dog", "owner": "Чайханщик", "label": "пса чайханщика", "time": 1.3})
+		_prop("a_cat", 40.6, 23.6, [], false, "animal", {"animal": "cat", "owner": "Медник Анвар-ака", "label": "кошку медника", "time": 0.9})
+		_prop("a_camel", 10.6, 35.6, [], false, "animal", {"animal": "camel", "owner": "Караванщик", "label": "верблюда караванщика", "time": 2.2})
 	lamps = []
 	for p in props:
 		if p["name"] == "stall":
@@ -1386,6 +1408,7 @@ func _update_hero(dt: float) -> void:
 				_noise(h.pos, (0.9 if h.sneaking else 3.4) * _quiet_k(), true)
 		_actions(dt)
 	_update_crowd()
+	_update_pets(dt)
 	if h.atk_t > 0.0:
 		h.atk_t -= dt
 		if not h.atk_hit and h.atk_t <= h.atk_dur * 0.5:
@@ -1654,12 +1677,12 @@ func _interact_target() -> Dictionary:
 		if best["kind"] == "hide":
 			return {"type": "hide", "obj": best, "label": lab}
 		if best["kind"] == "hatch":
-			if _loot_total() > 0 or not h.furn.is_empty() or not h.found.is_empty():
+			if _loot_total() > 0 or not h.furn.is_empty() or not h.found.is_empty() or not h.pets.is_empty():
 				return {"type": "hatch", "obj": best, "label": "Уйти в логово с добычей (%d)" % _loot_total()}
 			return {"type": "hatch", "obj": best, "label": "Люк в логово: пока нечего унести"}
 		if best["kind"] in ["chest", "keychest"]:
 			return {"type": "chest", "obj": best, "label": "Взломать: " + lab}
-		if best["kind"] in ["loot", "furn"]:
+		if best["kind"] in ["loot", "furn", "animal"]:
 			return {"type": "prop", "obj": best, "label": "Своровать: " + lab}
 		return {"type": "prop", "obj": best, "label": "Взять: " + lab}
 	if h.pos.distance_to(lvl.gate_pos) < 110.0:
@@ -1720,7 +1743,7 @@ func _interact() -> void:
 		"freestall":
 			_start_stall_theft(tg["obj"], 0)
 		"hatch":
-			if _loot_total() > 0 or not h.furn.is_empty() or not h.found.is_empty():
+			if _loot_total() > 0 or not h.furn.is_empty() or not h.found.is_empty() or not h.pets.is_empty():
 				_escape()
 			else:
 				_say("Пустым в логово? Сначала укради что-нибудь.", 2.5)
@@ -1759,6 +1782,10 @@ func _take_prop(p: Dictionary) -> void:
 		"drop":
 			p["taken"] = true
 			_give_weapon(p["wid"], int(p["dur"]), "guard")
+		"animal":
+			p["taken"] = true
+			h.pets.append({"kind": p["animal"], "owner": p["owner"], "pos": p["pos"]})
+			_float("%s идёт за тобой" % ANIMALS[p["animal"]]["name"], h.pos + Vector2(-60, -90), Color("f4d03f"))
 		"furn":
 			p["taken"] = true
 			h.furn.append(p["furn"])
@@ -1887,6 +1914,12 @@ func _bank_loot(amount: int) -> void:
 		furn_stock[fid] = int(furn_stock.get(fid, 0)) + 1
 		hot_stock[fid] = int(hot_stock.get(fid, 0)) + 1
 	hero.furn = []
+	for a in hero.pets:
+		if pen.size() < _pen_cap():
+			pen.append({"kind": a["kind"], "owner": a["owner"], "hid": 0})
+		else:
+			scribe_news = (scribe_news + " " if scribe_news != "" else "") + "Животное некуда деть: %s убежал(а). Открой загон." % ANIMALS[a["kind"]]["name"].to_lower()
+	hero.pets = []
 	# розыск: шумный забег поднимает, тихий опускает
 	if ever_chase or int(stat.get("caught", 0)) > 0:
 		heat += 1
@@ -2324,7 +2357,7 @@ func _draw_world() -> void:
 	# список рисуемых: [y, kind, obj]
 	var ents := []
 	for p in props:
-		if p["taken"] and (p["kind"] in ["drop", "knives", "heart", "keyscroll", "furn"] or p["name"] in PORTABLE):
+		if p["taken"] and (p["kind"] in ["drop", "knives", "heart", "keyscroll", "furn", "animal"] or p["name"] in PORTABLE):
 			continue
 		if _in_view(p["pos"], 160.0):
 			ents.append([p["pos"].y, "prop", p])
@@ -2332,6 +2365,8 @@ func _draw_world() -> void:
 		if _in_view(e.pos, 160.0):
 			ents.append([e.pos.y - (40.0 if e.dead else 0.0), "enemy", e])
 	ents.append([hero.pos.y, "hero", hero])
+	for a in hero.pets:
+		ents.append([a["pos"].y, "pet", a])
 	ents.sort_custom(func(a, b): return a[0] < b[0])
 	for it in ents:
 		match it[1]:
@@ -2341,6 +2376,8 @@ func _draw_world() -> void:
 				_draw_enemy(it[2])
 			"hero":
 				_draw_hero()
+			"pet":
+				_draw_pet(it[2])
 	# снаряды
 	for p in projs:
 		_draw_proj(p)
@@ -2954,7 +2991,7 @@ func _update_lair(dt: float, key_enter: bool) -> void:
 		_update_inspect()
 		return
 	if inp["tab"]:
-		lair_tab = {"masters": "home", "home": "stash", "stash": "garden", "garden": "masters"}[lair_tab]
+		lair_tab = {"masters": "home", "home": "stash", "stash": "garden", "garden": "pen", "pen": "masters"}[lair_tab]
 	if lair_tab == "home":
 		_update_home()
 		return
@@ -2963,6 +3000,9 @@ func _update_lair(dt: float, key_enter: bool) -> void:
 		return
 	if lair_tab == "garden":
 		_update_garden()
+		return
+	if lair_tab == "pen":
+		_update_pen()
 		return
 	var n := UPGRADES.size() + 4
 	if _jp(KEY_W) or _jp(KEY_UP):
@@ -3116,13 +3156,15 @@ func _draw_lair_hud(c: CanvasItem) -> void:
 	c.draw_string(f, Vector2(36, 635), "Забегов: %d" % runs, HORIZONTAL_ALIGNMENT_RIGHT, 656.0, 16, Color(1, 1, 1, 0.55))
 	if lair_msg_t > 0.0:
 		c.draw_string(f, Vector2(36, 682), lair_msg, HORIZONTAL_ALIGNMENT_LEFT, 680.0, 18, Color(1, 0.95, 0.8, clampf(lair_msg_t, 0.0, 1.0)))
-	c.draw_string(f, Vector2(36, 708), "W/S выбор   E действие   Tab: мастера, дом, тайник, огород   Пробел выйти (%s)" % _phase_name(), HORIZONTAL_ALIGNMENT_LEFT, -1, 15, Color(1, 1, 1, 0.5))
+	c.draw_string(f, Vector2(36, 708), "W/S выбор   E действие   Tab: мастера, дом, тайник, огород, загон   Пробел выйти (%s)" % _phase_name(), HORIZONTAL_ALIGNMENT_LEFT, -1, 15, Color(1, 1, 1, 0.5))
 	if lair_tab == "home":
 		_draw_home_panel(c)
 	elif lair_tab == "stash":
 		_draw_stash_panel(c)
 	elif lair_tab == "garden":
 		_draw_garden_panel(c)
+	elif lair_tab == "pen":
+		_draw_pen_panel(c)
 	if inspect != null:
 		_draw_inspect(c)
 		return
@@ -4857,6 +4899,27 @@ func _demo_new(kind: String) -> void:
 			lair_tab = "garden"
 			garden_sel = 1
 			_lair_say("Дыня третий день растёт, а сегодня ещё не полита.")
+		"pen":
+			bank = 140
+			day_n = 7
+			garden_day = 7
+			rooms_open = ["living", "pen"]
+			pen = [{"kind": "dog", "owner": "Чайханщик", "hid": 2}, {"kind": "camel", "owner": "Караванщик", "hid": 0}, {"kind": "cat", "owner": "Медник Анвар-ака", "hid": -1}]
+			lair_tab = "pen"
+			pen_sel = 1
+			_lair_say("У верблюда видно клеймо: на скотном рынке караванщик узнает своего.")
+		"pets":
+			# вор уводит пса чайханщика и верблюда со двора
+			var pp := {}
+			for p in props:
+				if p["kind"] == "animal":
+					pp[p["animal"]] = p
+			for k in ["dog", "camel"]:
+				pp[k]["taken"] = true
+			hero.pos = Vector2(30.0, 34.6) * TS
+			hero.face = PI
+			hero.pets = [{"kind": "dog", "owner": "Чайханщик", "pos": hero.pos + Vector2(46, 0), "walk": true, "face": -1}, {"kind": "camel", "owner": "Караванщик", "pos": hero.pos + Vector2(120, -4), "walk": true, "face": -1}]
+			_float("Пёс идёт за тобой", hero.pos + Vector2(-60, -90), Color("f4d03f"))
 		"meal":
 			bank = 148
 			hunger = 18.0
@@ -5139,7 +5202,7 @@ func _home_activate(i: int) -> bool:
 		return _cloth_activate(e["cloth"])
 	var r: Dictionary = e["room"]
 	if int(e["slot"]) == -3:
-		_lair_say("Огород открыт: грядки на вкладке «Огород» (Tab).")
+		_lair_say("%s открыт: смотри вкладку «%s» (Tab)." % [r["name"], "Огород" if r["id"] == "garden" else "Загон"])
 		return false
 	if int(e["slot"]) < 0:
 		if bank < int(r["cost"]):
@@ -5205,7 +5268,7 @@ func _draw_home_panel(c: CanvasItem) -> void:
 		var rm: Dictionary = e["room"]
 		if int(e["slot"]) == -3:
 			c.draw_string(f, Vector2(r.position.x + 16, r.position.y + 18), "%s — открыт" % rm["name"], HORIZONTAL_ALIGNMENT_LEFT, -1, 18, Color(1, 1, 1, 0.95))
-			c.draw_string(f, Vector2(r.position.x + 16, r.position.y + 35), "грядки на вкладке «Огород» (Tab)", HORIZONTAL_ALIGNMENT_LEFT, -1, 13, Color("7ee0a0"))
+			c.draw_string(f, Vector2(r.position.x + 16, r.position.y + 35), "вкладка «%s» (Tab)" % ("Огород" if rm["id"] == "garden" else "Загон"), HORIZONTAL_ALIGNMENT_LEFT, -1, 13, Color("7ee0a0"))
 			continue
 		if int(e["slot"]) < 0:
 			c.draw_string(f, Vector2(r.position.x + 16, r.position.y + 18), "%s — закрыта" % rm["name"], HORIZONTAL_ALIGNMENT_LEFT, -1, 18, Color(1, 1, 1, 0.6))
@@ -5231,7 +5294,7 @@ func _draw_home_panel(c: CanvasItem) -> void:
 	if se.has("cloth"):
 		dtext = CLOTHES[se["cloth"]]["use"]
 	elif int(se["slot"]) == -3:
-		dtext = "Три грядки: сабзи, лук и дыня. Поливай каждый день, урожай кормит вора бесплатно."
+		dtext = "Три грядки: сабзи, лук и дыня. Поливай каждый день, урожай кормит вора бесплатно." if se["room"]["id"] == "garden" else "Загон для уведённых животных: до %d голов. Без загона в подвале поместится одно." % PEN_CAP
 	elif int(se["slot"]) < 0:
 		dtext = "Открытая комната даёт места под мебель. Мебель покупаешь здесь или крадёшь в забеге и ставишь сам."
 	else:
@@ -5414,7 +5477,7 @@ func _blade_home(b: String) -> bool:
 
 
 func _inspect_chance() -> float:
-	return clampf(0.08 + 0.14 * float(heat), 0.0, 0.75)
+	return clampf(0.08 + 0.14 * float(heat) - (0.1 if _pen_has("dog") else 0.0), 0.0, 0.75)
 
 
 # вопросы обыска: всё подозрительное, что лежит на виду
@@ -5427,6 +5490,10 @@ func _inspect_questions() -> Array:
 			q.append({"kind": "blade", "id": b, "text": "%s? Такие клинки в медресе хранят. Откуда?" % BLADES[b]["name"], "ans": [["«Наследство от деда»", 0.45], ["«Купил в Бухаре»", 0.4], ["«Нашёл на дороге»", 0.2]]})
 	if "uniform" in clothes_own and not _stash_has("cloth", "uniform"):
 		q.append({"kind": "uniform", "text": "Форма городской стражи в подвале у вора?!", "ans": [["«Брат служит в страже, оставил»", 0.25], ["«Шью такие на заказ»", 0.2], ["«Нашёл на дороге»", 0.1]]})
+	for ai in pen.size():
+		var an: Dictionary = pen[ai]
+		if int(an["hid"]) == 0:
+			q.append({"kind": "animal", "idx": ai, "text": "Ищем пропавшего: %s, примета — %s. Это не он у тебя в загоне?" % [ANIMALS[an["kind"]]["name"].to_lower(), ANIMALS[an["kind"]]["mark"]], "ans": [["«Свой, с детства растил»", 0.25], ["«Купил на скотном рынке»", 0.2], ["«Сам прибился»", 0.15]]})
 	for key in hot_slots:
 		if placed.has(key):
 			q.append({"kind": "furn", "key": key, "text": "%s точь-в-точь как пропавший у чайханщика. Откуда?" % FURN[placed[key]]["name"], "ans": [["«Купил на Сиабе»", 0.5], ["«Сам сделал»", 0.3], ["«Подарили на свадьбу»", 0.4]]})
@@ -5477,18 +5544,27 @@ func _answer_inspect(k: int, roll: float = -1.0) -> bool:
 				if worn["body"] == "uniform":
 					worn["body"] = ""
 				inspect["log"].append("Забрали форму стражника.")
+			"animal":
+				var anim_k: String = pen[int(qd["idx"])]["kind"]
+				pen.remove_at(int(qd["idx"]))
+				# индексы следующих вопросов о животных сдвинулись
+				for qi in range(int(inspect["i"]) + 1, inspect["q"].size()):
+					if inspect["q"][qi]["kind"] == "animal" and int(inspect["q"][qi]["idx"]) > int(qd["idx"]):
+						inspect["q"][qi]["idx"] = int(inspect["q"][qi]["idx"]) - 1
+				inspect["log"].append("Забрали: %s, хозяину вернут." % ANIMALS[anim_k]["name"].to_lower())
 			"furn":
 				var fid: String = placed[qd["key"]]
 				placed.erase(qd["key"])
 				hot_slots.erase(qd["key"])
 				inspect["log"].append("Забрали: %s." % FURN[fid]["name"])
-	var failed_uniform: bool = not ok and qd["kind"] == "uniform"
+	# форма стражника или чужое животное — сразу зиндан
+	var failed_uniform: bool = not ok and qd["kind"] in ["uniform", "animal"]
 	inspect["i"] = int(inspect["i"]) + 1
 	if failed_uniform or int(inspect["fails"]) >= 2:
 		var lg: Array = inspect["log"]
 		inspect = null
 		heat += 1
-		_to_jail(3 if failed_uniform else 2, "Обыск: %s Вора увели в зиндан." % " ".join(lg))
+		_to_jail((3 if qd["kind"] == "uniform" else 2) if failed_uniform else 2, "Обыск: %s Вора увели в зиндан." % " ".join(lg))
 		return ok
 	if int(inspect["i"]) >= inspect["q"].size():
 		var lg2: Array = inspect["log"]
@@ -5760,6 +5836,11 @@ func _garden_sync() -> String:
 	while garden_day < day_n:
 		var d := garden_day
 		garden_day += 1
+		for an in pen:
+			if int(an["hid"]) > 0:
+				an["hid"] = int(an["hid"]) - 1
+				if int(an["hid"]) == 0:
+					news.append("у %s снова видна примета (%s)" % [ANIMALS[an["kind"]]["name"].to_lower(), ANIMALS[an["kind"]]["mark"]])
 		for b in beds:
 			if b["crop"] == "" or b["rot"] or int(b["grow"]) >= int(CROPS[b["crop"]]["days"]):
 				continue
@@ -5771,7 +5852,7 @@ func _garden_sync() -> String:
 				if int(b["dry"]) >= 2:
 					b["rot"] = true
 					news.append("%s на грядке сгнила без полива" % CROPS[b["crop"]]["name"].to_lower())
-		var keep := PANTRY_DAYS + (2 if _has_furn("dastarkhan") else 0)
+		var keep := PANTRY_DAYS + (2 if _has_furn("dastarkhan") else 0) + (1 if _pen_has("cat") else 0)
 		var fresh := []
 		for it in pantry:
 			if garden_day - int(it["day"]) > keep:
@@ -5883,7 +5964,7 @@ func _draw_garden_panel(c: CanvasItem) -> void:
 	c.draw_rect(Rect2(734, 70, 524, 640), Color("a06a3a"), false, 2.0)
 	c.draw_rect(Rect2(734, 70, 524, 6), Color("4a8a45"))
 	c.draw_string(f, Vector2(754, 116), "Огород во дворике", HORIZONTAL_ALIGNMENT_LEFT, -1, 24, Color("e8d2a0"))
-	c.draw_string(f, Vector2(734, 116), "Tab — мастера", HORIZONTAL_ALIGNMENT_RIGHT, 504.0, 14, Color(1, 1, 1, 0.5))
+	c.draw_string(f, Vector2(734, 116), "Tab — загон", HORIZONTAL_ALIGNMENT_RIGHT, 504.0, 14, Color(1, 1, 1, 0.5))
 	if not _garden_open():
 		c.draw_multiline_string(f, Vector2(754, 160), "Огорода пока нет. Расчисти дворик во вкладке «Дом» (%d монет): три грядки под сабзи, лук и дыню." % ROOMS[4]["cost"], HORIZONTAL_ALIGNMENT_LEFT, 486.0, 17, -1, Color(1, 1, 1, 0.8))
 		return
@@ -5933,6 +6014,141 @@ func _draw_garden_panel(c: CanvasItem) -> void:
 		c.draw_string(f, Vector2(r.position.x + 70, r.position.y + 24), title, HORIZONTAL_ALIGNMENT_LEFT, 420.0, 18, Color(1, 1, 1, 0.95))
 		c.draw_string(f, Vector2(r.position.x + 70, r.position.y + 45), sub, HORIZONTAL_ALIGNMENT_LEFT, 425.0, 13, sc)
 	c.draw_multiline_string(f, Vector2(754, 400), "Поливай каждый день: два дня без воды — урожай сгнил. Собранное лежит в запасах %s (дастархан даёт ещё 2) и бесплатно кормит вора." % _days(PANTRY_DAYS), HORIZONTAL_ALIGNMENT_LEFT, 486.0, 15, -1, Color(1, 1, 1, 0.8))
+
+
+# ---------- животные и загон ----------
+
+func _pen_cap() -> int:
+	return PEN_CAP if "pen" in rooms_open else 1
+
+
+func _pen_has(kind: String) -> bool:
+	for a in pen:
+		if a["kind"] == kind:
+			return true
+	return false
+
+
+# уведённые животные идут за вором гуськом
+func _update_pets(dt: float) -> void:
+	var lead: Vector2 = hero.pos
+	for k in hero.pets.size():
+		var a: Dictionary = hero.pets[k]
+		var gap := 46.0 if a["kind"] != "camel" else 70.0
+		var to: Vector2 = lead - a["pos"]
+		if to.length() > gap:
+			var step := minf(to.length() - gap, 320.0 * dt)
+			var np: Vector2 = _slide(a["pos"], to.normalized() * step, 10.0)
+			# застрял за прилавком: животное протискивается напрямую
+			if np.distance_to(a["pos"]) < step * 0.4:
+				np = a["pos"] + to.normalized() * step
+			a["pos"] = np
+			a["walk"] = true
+		else:
+			a["walk"] = false
+		a["face"] = 1 if to.x >= 0.0 else -1
+		lead = a["pos"]
+
+
+func _draw_pet(a: Dictionary) -> void:
+	var pos: Vector2 = a["pos"]
+	var bob := Vector2(0, -absf(sin(time * 12.0)) * 3.0) if a.get("walk", false) else Vector2.ZERO
+	Pix.shadow(world, pos + Vector2(0, -3), 18.0 if a["kind"] != "camel" else 34.0, 0.4)
+	Pix.spr(world, "a_" + String(a["kind"]), pos + bob, 3, 0, int(a.get("face", 1)) < 0)
+
+
+func _pen_hide_mark(i: int) -> bool:
+	var a: Dictionary = pen[i]
+	var an: Dictionary = ANIMALS[a["kind"]]
+	if int(a["hid"]) != 0:
+		_lair_say("Примета уже скрыта.")
+		return false
+	if bank < int(an["cover_cost"]):
+		_lair_say("Нужно %d монет." % an["cover_cost"])
+		return false
+	bank -= int(an["cover_cost"])
+	a["hid"] = int(an["cover_days"])
+	_save()
+	if int(an["cover_days"]) < 0:
+		_lair_say("%s: %s. Теперь не узнать." % [an["name"], an["cover"]])
+	else:
+		_lair_say("%s: %s. Примета скрыта на %s, потом проступит." % [an["name"], an["cover"], _days(int(an["cover_days"]))])
+	return true
+
+
+# продать скупщику; с видной приметой хозяин узнаёт своё
+func _pen_sell(i: int) -> bool:
+	var a: Dictionary = pen[i]
+	var an: Dictionary = ANIMALS[a["kind"]]
+	pen.remove_at(i)
+	pen_sel = clampi(pen_sel, 0, maxi(0, pen.size() - 1))
+	if int(a["hid"]) == 0:
+		heat += 2
+		_save()
+		_lair_say("На скотном рынке %s узнал своего: %s! Животное вернули хозяину, денег нет, розыск растёт." % [a["owner"], an["mark"]])
+		return false
+	bank += int(an["price"])
+	_save()
+	_lair_say("Продал скупщику: %s за %d монет." % [an["name"].to_lower(), an["price"]])
+	return true
+
+
+func _update_pen() -> void:
+	var n := maxi(1, pen.size())
+	if _jp(KEY_W) or _jp(KEY_UP):
+		pen_sel = (pen_sel - 1 + n) % n
+	if _jp(KEY_S) or _jp(KEY_DOWN):
+		pen_sel = (pen_sel + 1) % n
+	if not pen.is_empty():
+		pen_sel = clampi(pen_sel, 0, pen.size() - 1)
+		if inp["interact"] or inp["num"] == 1:
+			_pen_hide_mark(pen_sel)
+		elif inp["num"] == 2:
+			_pen_sell(pen_sel)
+			return
+	if inp["roll"]:
+		daytime = _clock_is_day()
+		_new_run()
+
+
+func _draw_pen_panel(c: CanvasItem) -> void:
+	var f := ThemeDB.fallback_font
+	var gold := Color("f4d03f")
+	c.draw_rect(Rect2(734, 70, 524, 640), Color(0.05, 0.03, 0.06, 0.82))
+	c.draw_rect(Rect2(734, 70, 524, 640), Color("a06a3a"), false, 2.0)
+	c.draw_rect(Rect2(734, 70, 524, 6), Color("c8a060"))
+	c.draw_string(f, Vector2(754, 116), "Загон (%d из %d)" % [pen.size(), _pen_cap()], HORIZONTAL_ALIGNMENT_LEFT, -1, 24, Color("e8d2a0"))
+	c.draw_string(f, Vector2(734, 116), "Tab — мастера", HORIZONTAL_ALIGNMENT_RIGHT, 504.0, 14, Color(1, 1, 1, 0.5))
+	if pen.is_empty():
+		var t := "Пусто. На Базаре можно увести пса чайханщика, кошку медника или верблюда караванщика (E рядом с животным). Они пойдут следом; сдай добычу, и животное окажется здесь."
+		if not "pen" in rooms_open:
+			t += " Без загона в подвале поместится одно, загон на четыре головы строится во вкладке «Дом»."
+		c.draw_multiline_string(f, Vector2(754, 160), t, HORIZONTAL_ALIGNMENT_LEFT, 486.0, 17, -1, Color(1, 1, 1, 0.8))
+		return
+	for i in pen.size():
+		var a: Dictionary = pen[i]
+		var an: Dictionary = ANIMALS[a["kind"]]
+		var r := Rect2(744, 130 + i * 92, 504, 86)
+		if i == pen_sel:
+			c.draw_rect(r, Color(1, 0.85, 0.4, 0.12))
+			c.draw_rect(r, gold, false, 2.0)
+		Pix.spr(c, "a_" + String(a["kind"]), Vector2(r.position.x + 44, r.position.y + 76), 3 if a["kind"] != "camel" else 3)
+		var hid := int(a["hid"])
+		c.draw_string(f, Vector2(r.position.x + 96, r.position.y + 24), "%s (хозяин: %s)" % [an["name"], a["owner"]], HORIZONTAL_ALIGNMENT_LEFT, 400.0, 18, Color(1, 1, 1, 0.95))
+		var ms := "примета видна: %s" % an["mark"]
+		var mc := Color("e07060")
+		if hid < 0:
+			ms = "примета убрана навсегда"
+			mc = Color("7ee0a0")
+		elif hid > 0:
+			ms = "примета скрыта ещё %s" % _days(hid)
+			mc = Color("e8a23a")
+		c.draw_string(f, Vector2(r.position.x + 96, r.position.y + 45), ms, HORIZONTAL_ALIGNMENT_LEFT, 400.0, 14, mc)
+		c.draw_string(f, Vector2(r.position.x + 96, r.position.y + 66), an["use"], HORIZONTAL_ALIGNMENT_LEFT, 400.0, 13, Color(1, 1, 1, 0.55))
+		if i == pen_sel:
+			var cost := "бесплатно" if int(an["cover_cost"]) == 0 else "%d монет" % an["cover_cost"]
+			c.draw_string(f, Vector2(r.position.x + 96, r.position.y + 82), "E — %s (%s)   2 — продать скупщику за %d" % [an["cover"], cost, an["price"]], HORIZONTAL_ALIGNMENT_LEFT, 400.0, 12, gold)
+	c.draw_multiline_string(f, Vector2(754, 520), "Стража ищет пропавших животных по приметам: на обыске чужое животное с видной приметой заберут, а вора посадят в зиндан. Скупщик тоже смотрит на приметы.", HORIZONTAL_ALIGNMENT_LEFT, 486.0, 15, -1, Color(1, 1, 1, 0.8))
 
 
 # ---------- автотест: бот проходит уровень ----------
@@ -7089,6 +7305,81 @@ func _run_scenarios() -> void:
 	beds = []
 	pantry = []
 	hunger = 100.0
+	# 18. загон: увести животное, привести в логово, скрыть примету, продать; стража ищет по приметам
+	daytime = false
+	start_district = 0
+	rooms_open = ["living"]
+	pen = []
+	heat = 0
+	bank = 100
+	day_n = 20
+	garden_day = 20
+	_new_run()
+	var dg18: Dictionary = {}
+	for p in props:
+		if p["kind"] == "animal" and p["animal"] == "dog":
+			dg18 = p
+	enemies = []
+	_reset_actor((dg18["pos"] + Vector2(0, 40)) / TS, false)
+	var tg18 := _interact_target()
+	_interact()
+	_step(2.0)
+	var took18: bool = tg18.get("type", "") == "prop" and hero.pets.size() == 1 and hero.pets[0]["kind"] == "dog"
+	# пёс идёт следом
+	var pos18: Vector2 = hero.pets[0]["pos"]
+	hero.pos += Vector2(200, 0)
+	for k in 60:
+		_update_pets(1.0 / 60.0)
+	var follows18: bool = hero.pets[0]["pos"].distance_to(hero.pos) < 60.0 and hero.pets[0]["pos"].distance_to(pos18) > 100.0
+	hero.coins = 10
+	_escape()
+	var penned18: bool = pen.size() == 1 and pen[0]["kind"] == "dog" and int(pen[0]["hid"]) == 0
+	# без загона второе животное не поместится
+	hero = Hero.new()
+	hero.pets = [{"kind": "cat", "owner": "Медник Анвар-ака", "pos": Vector2.ZERO}]
+	hero.coins = 5
+	_bank_loot(5)
+	var cap18: bool = pen.size() == 1
+	_enter_lair()
+	# стража видит примету: обыск, неудачный ответ — пса забирают и вора в зиндан
+	var q18 := _inspect_questions()
+	var asks18: bool = q18.size() == 1 and q18[0]["kind"] == "animal"
+	_start_inspect()
+	_answer_inspect(0, 0.99)
+	var jailed18: bool = pen.is_empty() and jail != null and int(jail["days"]) == 2
+	jail = null
+	# загон на четыре головы; скрыть примету и продать
+	rooms_open = ["living", "pen"]
+	pen = [{"kind": "dog", "owner": "Чайханщик", "hid": 0}, {"kind": "cat", "owner": "Медник Анвар-ака", "hid": 0}, {"kind": "camel", "owner": "Караванщик", "hid": 0}]
+	heat = 0
+	bank = 100
+	var dog_k: float = _inspect_chance()
+	_pen_hide_mark(0)
+	_pen_hide_mark(1)
+	var cover18: bool = int(pen[0]["hid"]) == 3 and int(pen[1]["hid"]) == -1 and bank == 95
+	var no_q18: bool = _inspect_questions().size() == 1
+	var dogk18: bool = is_equal_approx(dog_k, 0.0)
+	# через три дня примета пса проступает
+	day_n += 3
+	_garden_sync()
+	var back18: bool = int(pen[0]["hid"]) == 0 and int(pen[1]["hid"]) == -1
+	# верблюда с клеймом скупщик не возьмёт: хозяин узнаёт
+	var b18 := bank
+	_pen_sell(2)
+	var caught18: bool = bank == b18 and heat == 2 and pen.size() == 2
+	_pen_sell(1)
+	var sold18: bool = bank == b18 + 15 and pen.size() == 1
+	_save()
+	pen = []
+	_load_save()
+	var saved18: bool = pen.size() == 1 and pen[0]["kind"] == "dog"
+	var ok_pen: bool = took18 and follows18 and penned18 and cap18 and asks18 and jailed18 and cover18 and no_q18 and dogk18 and back18 and caught18 and sold18 and saved18
+	out.append("18 pen took=%s follows=%s penned=%s cap=%s guard_asks=%s jailed=%s cover=%s hidden_safe=%s dog=%s mark_back=%s owner_knows=%s sold=%s saved=%s ok=%s" % [str(took18), str(follows18), str(penned18), str(cap18), str(asks18), str(jailed18), str(cover18), str(no_q18), str(dogk18), str(back18), str(caught18), str(sold18), str(saved18), str(ok_pen)])
+	rooms_open = ["living"]
+	pen = []
+	heat = 0
+	jail = null
+	inspect = null
 	daytime = false
 	start_district = 0
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(save_path))
