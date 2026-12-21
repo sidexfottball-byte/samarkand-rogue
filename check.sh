@@ -58,6 +58,7 @@ echo "$out" | grep -q "SCN 17 garden .*ok=true" || { echo "ПЛОХО: огор�
 echo "$out" | grep -q "SCN 18 pen .*ok=true" || { echo "ПЛОХО: загон не работает (кража животного, приметы, обыск, продажа)"; fail=1; }
 echo "$out" | grep -q "SCN 19 mahalla .*ok=true" || { echo "ПЛОХО: махалля не работает (поле, арык, ворота гузара)"; fail=1; }
 echo "$out" | grep -q "SCN 20 bosses .*ok=true" || { echo "ПЛОХО: боссы не работают (меняла, начальник стражи)"; fail=1; }
+echo "$out" | grep -q "SCN 21 tree .*ok=true" || { echo "ПЛОХО: тутовник не работает (залезть, спрятаться, сорваться)"; fail=1; }
 
 [ "$fail" = 0 ] && echo "ВСЁ ОК" || echo "ЕСТЬ ОШИБКИ"
 exit $fail

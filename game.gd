@@ -44,7 +44,7 @@ const SCRIBE_WAIT := 20      # подождать день у писца: еда
 
 # Укрытия: в бочке затекают ноги, в фонтане кончается воздух; потом вор вылезает сам.
 # В толпе (только днём) можно стоять или красться среди прохожих.
-const HIDE_TIME := {"barrel": 8.0, "fountain": 6.0}
+const HIDE_TIME := {"barrel": 8.0, "fountain": 6.0, "tree": 12.0}
 const HIDE_IN := 0.5
 const HIDE_OUT := 0.4
 
@@ -508,7 +508,7 @@ func _ready() -> void:
 				_win()
 			elif parts[0] in ["trade", "steal", "caught"]:
 				_demo_fair(parts[0])
-			elif parts[0] in ["barrel", "fountain", "crowd", "sell", "blade", "scribe", "hunger", "meal", "dusk", "bed", "home", "kazan", "cover", "uniform", "wardrobe", "inspect", "jail", "garden", "pen", "pets", "field", "changer", "captain"]:
+			elif parts[0] in ["barrel", "fountain", "crowd", "sell", "blade", "scribe", "hunger", "meal", "dusk", "bed", "home", "kazan", "cover", "uniform", "wardrobe", "inspect", "jail", "garden", "pen", "pets", "field", "changer", "captain", "tree"]:
 				_demo_new(parts[0])
 	if scn:
 		call_deferred("_run_scenarios")
@@ -1185,6 +1185,11 @@ func _place_hideouts(dk: String) -> void:
 					p["kind"] = "hide"
 					p["hide"] = "barrel"
 					p["label"] = "Залезть в бочку"
+		elif p["name"] == "tut":
+			# на тутовник можно залезть: сверху видны маршруты стражи
+			p["kind"] = "hide"
+			p["hide"] = "tree"
+			p["label"] = "Залезть на тутовник"
 		elif p["name"] == "fountain" and dk != "mahalla":
 			p["kind"] = "hide"
 			p["hide"] = "fountain"
@@ -2559,6 +2564,22 @@ func _draw_world() -> void:
 			if e.type == "merchant" and e.state != "watch":
 				continue
 			_draw_cone(e)
+	# с тутовника видны маршруты обходов стражи
+	if _in_cover() and hero.hide["kind"] == "tree":
+		for e: Enemy in enemies:
+			if e.dead or _is_civ(e) or e.wps.size() < 2:
+				continue
+			var n := e.wps.size()
+			for wi in n:
+				var a: Vector2 = e.wps[wi]
+				var b: Vector2 = e.wps[(wi + 1) % n]
+				if n == 2 and wi == 1:
+					break
+				var segs := int(a.distance_to(b) / 18.0)
+				for k in segs:
+					if k % 2 == 0:
+						c.draw_line(a.lerp(b, float(k) / float(segs)), a.lerp(b, float(k + 1) / float(segs)), Color(1, 0.75, 0.3, 0.55), 3.0)
+			c.draw_circle(e.pos + Vector2(0, -4), 10.0, Color(1, 0.4, 0.3, 0.35))
 	# список рисуемых: [y, kind, obj]
 	var ents := []
 	for p in props:
@@ -3032,7 +3053,7 @@ func draw_hud(c: CanvasItem) -> void:
 	# укрытие и толпа
 	var hs := ""
 	if hero.hide != null and hero.hide["phase"] == "inside":
-		hs = ("В бочке: ноги затекают" if hero.hide["kind"] == "barrel" else "Под водой: воздух кончается") + ".   E — вылезти"
+		hs = {"barrel": "В бочке: ноги затекают", "tree": "На тутовнике: видны маршруты стражи, руки затекают"}.get(hero.hide["kind"], "Под водой: воздух кончается") + ".   E — вылезти"
 	elif hero.crowd:
 		hs = "В хлопке: стража не видит, пока не подойдёт вплотную" if hero.field else "В толпе: стража тебя не различает"
 	elif hero.cover_t > 0.0:
@@ -4346,6 +4367,8 @@ func _enter_hide(p: Dictionary) -> void:
 	var spot: Vector2
 	if kind == "barrel":
 		spot = p["pos"] + Vector2(0, -57)
+	elif kind == "tree":
+		spot = p["pos"] + Vector2(0, -84)
 	else:
 		var w: Vector2 = p["pos"] + Vector2(0, -39)
 		var d := h.pos - w
@@ -4359,7 +4382,7 @@ func _enter_hide(p: Dictionary) -> void:
 	h.roll_t = 0.0
 	h.atk_t = 0.0
 	h.face = (spot - h.pos).angle()
-	_noise(h.pos, (1.2 if kind == "barrel" else 2.2) * _quiet_k(), true)
+	_noise(h.pos, {"barrel": 1.2, "tree": 1.6}.get(kind, 2.2) * _quiet_k(), true)
 
 
 func _update_hide(dt: float) -> void:
@@ -4379,7 +4402,7 @@ func _update_hide(dt: float) -> void:
 						_float("Вылезай, я видел!", e.pos + Vector2(-60, -100), Color("ff6a5a"))
 						_leave_hide(false)
 						return
-				_say("Спрятался в бочке. E — вылезти." if hd["kind"] == "barrel" else "Нырнул в фонтан. E — вынырнуть.", 2.5)
+				_say({"barrel": "Спрятался в бочке. E — вылезти.", "tree": "Залез на тутовник: сверху видно, где ходит стража. E — слезть."}.get(hd["kind"], "Нырнул в фонтан. E — вынырнуть."), 2.5)
 		"inside":
 			hd["left"] -= dt
 			if inp["interact"] or inp["roll"]:
@@ -4396,7 +4419,14 @@ func _leave_hide(forced: bool) -> void:
 	var hd: Dictionary = h.hide
 	hd["phase"] = "out"
 	hd["t"] = 0.0
-	if hd["kind"] == "barrel":
+	if hd["kind"] == "tree":
+		_noise(h.pos, 1.4 * _quiet_k(), true)
+		if forced:
+			h.numb_t = 2.0
+			_noise(h.pos, 3.0, true)
+			_float("Руки затекли!", h.pos + Vector2(-50, -100), Color("ffd08a"))
+			_say("Руки затекли: вор сорвался с тутовника и с треском упал в траву.", 2.5)
+	elif hd["kind"] == "barrel":
 		_noise(h.pos, 1.5 * _quiet_k(), true)
 		if forced:
 			h.numb_t = 3.0
@@ -4796,10 +4826,24 @@ func _draw_hide_hero(p: Dictionary) -> void:
 	var spot: Vector2 = hd["spot"]
 	var from: Vector2 = hd["from"]
 	var barrel: bool = hd["kind"] == "barrel"
+	var tree: bool = hd["kind"] == "tree"
 	var phase: String = hd["phase"]
 	var t: float = hd["t"]
-	var deep := 92.0 if barrel else 96.0     # насколько опустить ноги ниже края, чтобы скрылась голова
+	var deep := 92.0 if barrel else (40.0 if tree else 96.0)     # насколько опустить ноги ниже края, чтобы скрылась голова
 	if phase == "inside":
+		if tree:
+			# вор сидит в кроне: видны голова и плечи, вокруг листва
+			_spr_rig_clip(_hero_style(), PI / 2.0, "idle", 0, spot + Vector2(sin(time * 1.3) * 1.5, deep), spot.y + 6.0)
+			for lf in [[-26, 2, 16], [24, 4, 15], [0, 10, 22], [-12, -2, 9], [14, -4, 9]]:
+				c.draw_set_transform(spot + Vector2(lf[0], lf[1]), 0.0, Vector2(1.0, 0.7))
+				c.draw_circle(Vector2.ZERO, float(lf[2]), Color("2a5a2a"))
+				c.draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+			var frt: float = clampf(float(hd["left"]) / float(HIDE_TIME["tree"]), 0.0, 1.0)
+			var tb := spot + Vector2(-32, -78)
+			c.draw_rect(Rect2(tb.x - 2, tb.y - 2, 68, 12), Color(0, 0, 0, 0.7))
+			c.draw_rect(Rect2(tb.x, tb.y, 64.0 * frt, 8), Color("7ee0a0") if frt >= 0.3 or int(time * 6.0) % 2 == 1 else Color("e0453a"))
+			c.draw_string(ThemeDB.fallback_font, tb + Vector2(0, -6), "руки", HORIZONTAL_ALIGNMENT_LEFT, -1, 13, Color(1, 1, 1, 0.75))
+			return
 		if barrel:
 			# время от времени вор приподнимается и выглядывает из бочки
 			var cyc := fmod(t, 3.2)
@@ -4850,7 +4894,12 @@ func _draw_hide_hero(p: Dictionary) -> void:
 		_spr_rig(_hero_style(), face, anim, frame, pos)
 	else:
 		_spr_rig_clip(_hero_style(), face, anim, frame, pos, spot.y)
-	if not barrel and k > 0.4:
+	if tree and k > 0.5:
+		# крона шуршит
+		for j in 5:
+			var lp := spot + Vector2(-30.0 + 15.0 * float(j), 4.0 + sin(time * 20.0 + float(j)) * 3.0)
+			c.draw_circle(lp, 6.0, Color("2f6030"))
+	if not barrel and not tree and k > 0.4:
 		# всплеск: брызги и круги
 		var s := clampf((k - 0.4) / 0.6, 0.0, 1.0) if phase == "in" else clampf((1.0 - k) * 2.5, 0.0, 1.0)
 		for j in 7:
@@ -4961,6 +5010,20 @@ func _demo_new(kind: String) -> void:
 		if e.type == "citizen" and e.state != "perform":
 			e.shout_cd = 99.0
 	match kind:
+		"tree":
+			# вор сидит на тутовнике в саду, внизу проходит стражник; сверху видны маршруты обходов
+			var tp_: Dictionary = {}
+			for p in props:
+				if p.get("hide", "") == "tree" and (p["pos"] / TS).distance_to(Vector2(45.0, 33.8)) < 0.1:
+					tp_ = p
+			hero.pos = tp_["pos"] + Vector2(30, 30)
+			_enter_hide(tp_)
+			hero.hide["phase"] = "inside"
+			hero.hide["t"] = 1.0
+			hero.hide["left"] = 7.0
+			for e: Enemy in enemies:
+				if e.type == "guard" and (e.pos / TS).distance_to(Vector2(36.0, 36.6)) < 0.5:
+					e.pos = Vector2(41.5, 36.4) * TS
 		"changer", "captain":
 			# вор подкрался к боссу со спины и тянет кошель или связку ключей
 			var be: Enemy = null
@@ -7798,6 +7861,31 @@ func _run_scenarios() -> void:
 	start_district = 0
 	var ok_boss: bool = guards20 >= 2 and mid20 and purse20 and spill20 and called20 >= 2 and keys20 and opened20 and dropped20 and bell20
 	out.append("20 bosses bodyguards=%d slow_steal=%s changer_purse=%s fight_spill=%s nukers=%d captain_keys=%s chest_opened=%s keys_dropped=%s bell=%s ok=%s" % [guards20, str(mid20), str(purse20), str(spill20), called20, str(keys20), str(opened20), str(dropped20), str(bell20), str(ok_boss)])
+	mode = "play"
+	# 21. тутовник в махалле: залезть, сидеть незаметно, руки затекают — сорвался
+	start_district = 0
+	dest = "mahalla"
+	_new_run()
+	var trees21 := 0
+	var tr21: Dictionary = {}
+	for p in props:
+		if p.get("hide", "") == "tree":
+			trees21 += 1
+			if (p["pos"] / TS).distance_to(Vector2(45.0, 33.8)) < 0.1:
+				tr21 = p
+	enemies = []
+	_reset_actor((tr21["pos"] + Vector2(30, 34)) / TS, true)
+	var tgt21 := _interact_target()
+	_interact()
+	_step(1.0)
+	var up21: bool = tgt21.get("type", "") == "hide" and _in_cover() and hero.hide["kind"] == "tree" and _hero_hidden()
+	var g21 := _enemy("guard", tr21["pos"].x / TS + 1.5, tr21["pos"].y / TS + 1.0, [], PI)
+	var see21: float = _vision(g21)
+	_step(12.0)
+	var fell21: bool = not _in_cover() and hero.numb_t > 0.0
+	dest = "bazaar"
+	var ok_tree: bool = trees21 >= 9 and up21 and see21 == 0.0 and fell21
+	out.append("21 tree trees=%d climbed=%s unseen=%s fell=%s ok=%s" % [trees21, str(up21), str(see21 == 0.0), str(fell21), str(ok_tree)])
 	mode = "play"
 	daytime = false
 	start_district = 0
