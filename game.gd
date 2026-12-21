@@ -48,6 +48,13 @@ const HIDE_TIME := {"barrel": 8.0, "fountain": 6.0}
 const HIDE_IN := 0.5
 const HIDE_OUT := 0.4
 
+# Голод: сытость 0..100 падает за забег (быстрее на бегу), хранится между забегами.
+# Ниже HUNGRY урчит живот (слышно рядом), на нуле вор слабеет, медленнее и иногда падает в обморок.
+# Еда на прилавках иногда несвежая (над ней мухи): от неё тошнит.
+const HUNGER_DRAIN := 0.24    # в секунду: от полной до нуля примерно за 7 минут
+const HUNGRY := 25.0
+const LAIR_MEAL := 12         # плов с чаем в логове: сытость до полной
+
 # Оправдания при продаже узнанной вещи: у каждого свой шанс (_excuse_chance)
 const EXCUSES := [
 	{"id": "found", "text": "«Нашёл на дороге у арыка»"},
@@ -65,11 +72,11 @@ const GOODS := {
 	"mace": {"name": "Булава", "kind": "weapon", "wid": "mace", "spr": "mace", "price": 36},
 	"shield": {"name": "Щит", "kind": "weapon", "wid": "shield", "spr": "shield", "price": 30, "item": true},
 	"armor": {"name": "Кольчуга", "kind": "armor", "spr": "armor", "price": 55, "item": true},
-	"plov": {"name": "Плов", "kind": "food", "heal": 2, "spr": "plov", "price": 12, "item": true},
-	"samsa": {"name": "Самса", "kind": "food", "heal": 1, "spr": "samsa", "price": 5, "item": true},
-	"non": {"name": "Лепёшка", "kind": "food", "heal": 1, "spr": "non", "price": 4, "item": true},
-	"melon": {"name": "Дыня", "kind": "food", "heal": 1, "spr": "melon", "price": 6, "item": true},
-	"grapes": {"name": "Виноград", "kind": "food", "heal": 1, "spr": "grapes", "price": 5, "item": true},
+	"plov": {"name": "Плов", "kind": "food", "heal": 2, "fill": 60, "spr": "plov", "price": 12, "item": true},
+	"samsa": {"name": "Самса", "kind": "food", "heal": 1, "fill": 30, "spr": "samsa", "price": 5, "item": true},
+	"non": {"name": "Лепёшка", "kind": "food", "heal": 1, "fill": 22, "spr": "non", "price": 4, "item": true},
+	"melon": {"name": "Дыня", "kind": "food", "heal": 1, "fill": 25, "spr": "melon", "price": 6, "item": true},
+	"grapes": {"name": "Виноград", "kind": "food", "heal": 1, "fill": 15, "spr": "grapes", "price": 5, "item": true},
 	"kumgan": {"name": "Медный кумган", "kind": "valuable", "value": 26, "spr": "kumgan", "price": 32, "item": true, "mark": "клеймо медника Анвар-ака", "local": true},
 	"lagan": {"name": "Риштанский ляган", "kind": "valuable", "value": 22, "spr": "lagan", "price": 28, "item": true, "mark": "клеймо риштанского гончара"},
 	"atlas": {"name": "Хан-атлас", "kind": "valuable", "value": 30, "spr": "atlas", "price": 38, "item": true},
@@ -173,6 +180,11 @@ class Hero:
 	var blades: Array = []  # зачарованные клинки с собой (из логова и найденные в этом забеге)
 	var found: Array = []   # клинки, найденные в этом забеге: станут твоими, когда сдашь добычу
 	var blade_on := ""      # какой клинок в руке ("" — нет)
+	var faint_t := 0.0      # лежит в обмороке от голода
+	var faint_cd := 20.0
+	var sick_t := 0.0       # тошнит от несвежей еды
+	var retch_cd := 0.0
+	var growl_cd := 8.0
 	var sell = null         # разговор о краденом: {"e": что продаём, "why": own|mark}
 
 
@@ -294,7 +306,8 @@ var scribe_news := ""         # что писец успел за забег (с
 var blade_card := ""          # панель «на клинке вязь» после находки
 var blade_card_t := 0.0
 var lock_msg_t := 0.0
-var bahshi: Enemy = null      # днём у фонтана играет бахши, вокруг толпа
+var bahshi: Enemy = null
+var hunger := 100.0           # сытость вора (сохраняется)      # днём у фонтана играет бахши, вокруг толпа
 
 
 func _ready() -> void:
@@ -375,7 +388,7 @@ func _ready() -> void:
 				_win()
 			elif parts[0] in ["trade", "steal", "caught"]:
 				_demo_fair(parts[0])
-			elif parts[0] in ["barrel", "fountain", "crowd", "sell", "blade", "scribe"]:
+			elif parts[0] in ["barrel", "fountain", "crowd", "sell", "blade", "scribe", "hunger", "meal"]:
 				_demo_new(parts[0])
 	if scn:
 		call_deferred("_run_scenarios")
@@ -401,6 +414,7 @@ func _load_save() -> void:
 			bank = int(d.get("bank", 0))
 			runs = int(d.get("runs", 0))
 			daytime = bool(d.get("day", false))
+			hunger = clampf(float(d.get("hunger", 100.0)), 0.0, 100.0)
 			up = {}
 			var u = d.get("up", {})
 			if u is Dictionary:
@@ -424,7 +438,7 @@ func _save() -> void:
 	var f := FileAccess.open(save_path, FileAccess.WRITE)
 	if f == null:
 		return
-	f.store_string(JSON.stringify({"bank": bank, "runs": runs, "up": up, "day": daytime, "blades": blades_own, "scripts": scripts}))
+	f.store_string(JSON.stringify({"bank": bank, "runs": runs, "up": up, "day": daytime, "blades": blades_own, "scripts": scripts, "hunger": hunger}))
 
 
 # ---------- улучшения ----------
@@ -907,6 +921,7 @@ func _process(delta: float) -> void:
 func _update_play(dt: float) -> void:
 	hint_t -= dt
 	title_t = maxf(0.0, title_t - dt)
+	_update_hunger(dt)
 	_update_hero(dt)
 	for e: Enemy in enemies:
 		_update_enemy(e, dt)
@@ -1137,6 +1152,10 @@ func _update_hero(dt: float) -> void:
 		h.crowd = false
 		_update_hide(dt)
 		return
+	if h.faint_t > 0.0:
+		h.moving = false
+		h.crowd = false
+		return
 	var mv: Vector2 = inp["move"]
 	h.sneaking = bool(inp["sneak"])
 	h.moving = false
@@ -1162,6 +1181,10 @@ func _update_hero(dt: float) -> void:
 			speed = 105.0
 		if h.numb_t > 0.0:
 			speed *= 0.45
+		if _starving():
+			speed *= 0.75
+		if h.sick_t > 0.0:
+			speed *= 0.8
 		if h.atk_t > 0.0:
 			speed *= 0.45
 		# торговец вцепился в вора и тянет товар к себе
@@ -1255,6 +1278,8 @@ func _hero_strike() -> void:
 	if not _stolen_active() and not _blade_active() and h.combo >= 3:
 		dmg += 1
 		h.combo = 0
+	if _starving():
+		dmg = maxi(1, dmg - 1)
 	_noise(h.pos, float(w["noise"]), true)
 	if w["kind"] == "bow":
 		var dir := Vector2.from_angle(h.face)
@@ -2079,7 +2104,7 @@ func _draw_world() -> void:
 	for p in projs:
 		_draw_proj(p)
 	# подсказка у цели
-	if mode == "play" and not hero.dead and hero.steal == null and hero.pick == null and hero.trade == null and hero.hide == null:
+	if mode == "play" and not hero.dead and hero.steal == null and hero.pick == null and hero.trade == null and hero.hide == null and hero.faint_t <= 0.0:
 		var tg := _interact_target()
 		if not tg.is_empty():
 			var at: Vector2 = hero.pos + Vector2(0, -110)
@@ -2208,6 +2233,11 @@ func _draw_prop(p: Dictionary) -> void:
 				Pix.spr(c, g["spr"], gp, 2)
 			else:
 				Pix.weapon(c, g["spr"], gp + Vector2(-12, -6), -0.45, 2)
+			if gl[k] in p.get("spoiled", []):
+				# над несвежей едой вьются мухи
+				for j in 3:
+					var fa := time * (5.0 + float(j)) + float(j) * 2.1
+					c.draw_rect(Rect2(gp.x + cos(fa) * 9.0 - 1.0, gp.y - 22.0 + sin(fa * 1.3) * 6.0, 3, 3), Color(0.08, 0.08, 0.1, 0.9))
 	if nm == "hatch" and _loot_total() > 0:
 		var kk := 0.5 + 0.5 * sin(time * 3.0)
 		c.draw_rect(Rect2(pos.x - 27, pos.y - 36, 54, 36), Color(1, 0.85, 0.4, 0.06 + 0.08 * kk), false, 3.0)
@@ -2240,6 +2270,9 @@ func _draw_hero() -> void:
 	if h.dead:
 		anim = "die"
 		frame = 0 if h.dead_t < 0.15 else (1 if h.dead_t < 0.45 else 2)
+	elif h.faint_t > 0.0:
+		anim = "die"
+		frame = 2 if h.faint_t > 0.4 else 1
 	elif h.roll_t > 0.0:
 		anim = "sneak"
 		frame = 0
@@ -2266,6 +2299,8 @@ func _draw_hero() -> void:
 		mod = Color(1, 1, 1, 0.45)
 	elif h.crowd:
 		mod = Color(0.82, 0.86, 0.95, 0.72)
+	elif h.sick_t > 0.0:
+		mod = Color(0.8, 1.05, 0.7)
 	Pix.shadow(c, h.pos + Vector2(0, -3), 22.0, 0.5)
 	if h.roll_t > 0.0:
 		var prog := 1.0 - h.roll_t / 0.3
@@ -2507,7 +2542,13 @@ func draw_hud(c: CanvasItem) -> void:
 		_draw_blade_card(c)
 	# заметность: свет и шум
 	var light := _light_at(hero.pos)
-	c.draw_rect(Rect2(30, 660, 210, 44), Color(0, 0, 0, 0.6))
+	c.draw_rect(Rect2(30, 636, 210, 68), Color(0, 0, 0, 0.6))
+	c.draw_string(f, Vector2(40, 658), "Сытость", HORIZONTAL_ALIGNMENT_LEFT, -1, 13, Color(1, 1, 1, 0.8))
+	c.draw_rect(Rect2(110, 648, 120, 8), Color("2a2438"))
+	var hc := Color("e8a23a") if hunger >= HUNGRY else (Color("e0453a") if int(time * 4.0) % 2 == 0 or hunger > 0.0 else Color("ff9a7a"))
+	if hero.sick_t > 0.0:
+		hc = Color("9ad04a")
+	c.draw_rect(Rect2(110, 648, 120.0 * hunger / 100.0, 8), hc)
 	c.draw_string(f, Vector2(40, 678), "Свет", HORIZONTAL_ALIGNMENT_LEFT, -1, 13, Color(1, 1, 1, 0.8))
 	c.draw_rect(Rect2(90, 668, 140, 8), Color("2a2438"))
 	c.draw_rect(Rect2(90, 668, 140.0 * light, 8), Color("f4d03f"))
@@ -2625,15 +2666,15 @@ func _lair_say(text: String) -> void:
 # строки меню логова: улучшения, писец, выйти ночью, выйти днём
 func _lair_rows() -> Array:
 	var rows := []
-	for i in UPGRADES.size() + 3:
-		rows.append(Rect2(744, 126 + i * 51, 504, 48))
+	for i in UPGRADES.size() + 4:
+		rows.append(Rect2(744, 124 + i * 47, 504, 44))
 	return rows
 
 
 func _update_lair(dt: float, key_enter: bool) -> void:
 	hero.t += dt
 	lair_msg_t -= dt
-	var n := UPGRADES.size() + 3
+	var n := UPGRADES.size() + 4
 	if _jp(KEY_W) or _jp(KEY_UP):
 		lair_sel = (lair_sel - 1 + n) % n
 	if _jp(KEY_S) or _jp(KEY_DOWN):
@@ -2661,9 +2702,11 @@ func _lair_activate() -> void:
 	if lair_sel == u:
 		_scribe()
 	elif lair_sel == u + 1:
+		_lair_meal()
+	elif lair_sel == u + 2:
 		daytime = false
 		_new_run()
-	elif lair_sel > u + 1:
+	elif lair_sel > u + 2:
 		daytime = true
 		_new_run()
 	else:
@@ -2817,16 +2860,27 @@ func _draw_lair_hud(c: CanvasItem) -> void:
 				else:
 					sub = "Читает: ещё %s. E — ждать день" % _days(days)
 					price = SCRIBE_WAIT
-			c.draw_string(f, Vector2(r.position.x + 62, r.position.y + 40), sub, HORIZONTAL_ALIGNMENT_LEFT, 330.0, 14, Color("7ee0d0") if sb != "" else Color(1, 1, 1, 0.55))
+			c.draw_string(f, Vector2(r.position.x + 62, r.position.y + 38), sub, HORIZONTAL_ALIGNMENT_LEFT, 330.0, 14, Color("7ee0d0") if sb != "" else Color(1, 1, 1, 0.55))
 			if price > 0:
 				var cc2 := gold if bank >= price else Color("c07060")
 				c.draw_string(f, Vector2(r.position.x, r.position.y + 33), "%d" % price, HORIZONTAL_ALIGNMENT_RIGHT, r.size.x - 16, 22, cc2)
 				var tw2 := f.get_string_size("%d" % price, HORIZONTAL_ALIGNMENT_LEFT, -1, 22).x
 				Pix.spr_center(c, "coin", Vector2(r.position.x + r.size.x - 32 - tw2, r.position.y + 25), 3)
 		elif i == u0 + 1:
+			# дастархан: поесть перед делом
+			Pix.spr_center(c, "plov", Vector2(r.position.x + 32, r.position.y + 24), 2)
+			c.draw_string(f, Vector2(r.position.x + 62, r.position.y + 21), "Дастархан: плов с чаем", HORIZONTAL_ALIGNMENT_LEFT, -1, 20, Color(1, 1, 1, 0.95))
+			c.draw_rect(Rect2(r.position.x + 62, r.position.y + 30, 120, 7), Color("3a3048"))
+			c.draw_rect(Rect2(r.position.x + 62, r.position.y + 30, 120.0 * hunger / 100.0, 7), Color("e8a23a") if hunger >= HUNGRY else Color("e0453a"))
+			c.draw_string(f, Vector2(r.position.x + 190, r.position.y + 38), "сытость %d" % int(hunger), HORIZONTAL_ALIGNMENT_LEFT, -1, 13, Color(1, 1, 1, 0.55))
+			var cc3 := gold if bank >= LAIR_MEAL else Color("c07060")
+			c.draw_string(f, Vector2(r.position.x, r.position.y + 33), "%d" % LAIR_MEAL, HORIZONTAL_ALIGNMENT_RIGHT, r.size.x - 16, 22, cc3)
+			var tw3 := f.get_string_size("%d" % LAIR_MEAL, HORIZONTAL_ALIGNMENT_LEFT, -1, 22).x
+			Pix.spr_center(c, "coin", Vector2(r.position.x + r.size.x - 32 - tw3, r.position.y + 25), 3)
+		elif i == u0 + 2:
 			Pix.weapon(c, "dagger", Vector2(r.position.x + 14, r.position.y + 24), 0.0, 3)
 			c.draw_string(f, Vector2(r.position.x + 62, r.position.y + 21), "Выйти ночью", HORIZONTAL_ALIGNMENT_LEFT, -1, 20, Color("ffe9a0"))
-			c.draw_string(f, Vector2(r.position.x + 62, r.position.y + 40), "Тьма и стража. Базар, потом Регистан", HORIZONTAL_ALIGNMENT_LEFT, -1, 15, Color(1, 1, 1, 0.6))
+			c.draw_string(f, Vector2(r.position.x + 62, r.position.y + 38), "Тьма и стража. Базар, потом Регистан", HORIZONTAL_ALIGNMENT_LEFT, -1, 15, Color(1, 1, 1, 0.6))
 		else:
 			var sc := Vector2(r.position.x + 30, r.position.y + 24)
 			c.draw_circle(sc, 11.0, Color("f2c230"))
@@ -2834,7 +2888,7 @@ func _draw_lair_hud(c: CanvasItem) -> void:
 				var a := TAU * float(k) / 8.0
 				c.draw_line(sc + Vector2.from_angle(a) * 14.0, sc + Vector2.from_angle(a) * 19.0, Color("f2c230"), 3.0)
 			c.draw_string(f, Vector2(r.position.x + 62, r.position.y + 21), "Выйти днём", HORIZONTAL_ALIGNMENT_LEFT, -1, 20, Color("ffe9a0"))
-			c.draw_string(f, Vector2(r.position.x + 62, r.position.y + 40), "Ярмарка: торговцы, толпа, много глаз", HORIZONTAL_ALIGNMENT_LEFT, -1, 15, Color(1, 1, 1, 0.6))
+			c.draw_string(f, Vector2(r.position.x + 62, r.position.y + 38), "Ярмарка: торговцы, толпа, много глаз", HORIZONTAL_ALIGNMENT_LEFT, -1, 15, Color(1, 1, 1, 0.6))
 	# описание выбранного
 	var dy: float = rows[rows.size() - 1].end.y + 2.0
 	var u1 := UPGRADES.size()
@@ -2853,7 +2907,10 @@ func _draw_lair_hud(c: CanvasItem) -> void:
 		else:
 			c.draw_string(f, Vector2(754, dy + 18), "Старый писец из медресе", HORIZONTAL_ALIGNMENT_LEFT, -1, 15, Color("7ec8d0"))
 			c.draw_multiline_string(f, Vector2(754, dy + 40), "Читает арабскую и персидскую вязь на редких клинках. Пока надпись не прочитана, чары не пускают клинок в бой. Такие клинки лежат в сундуках Базара и Регистана.", HORIZONTAL_ALIGNMENT_LEFT, 486.0, 15, -1, Color(1, 1, 1, 0.85))
-	elif lair_sel > u1 + 1:
+	elif lair_sel == u1 + 1:
+		c.draw_string(f, Vector2(754, dy + 18), "Сытость %d из 100" % int(hunger), HORIZONTAL_ALIGNMENT_LEFT, -1, 15, Color("7ec8d0"))
+		c.draw_multiline_string(f, Vector2(754, dy + 40), "Голод растёт за забег. Голодный вор урчит животом, на нуле слабеет, ходит медленнее и падает в обморок. В забеге ешь с прилавков: плов насыщает сильно, самса быстро, лепёшка дёшево.", HORIZONTAL_ALIGNMENT_LEFT, 486.0, 15, -1, Color(1, 1, 1, 0.85))
+	elif lair_sel > u1 + 2:
 		c.draw_string(f, Vector2(754, dy + 18), "День на Базаре, ночь в Регистане", HORIZONTAL_ALIGNMENT_LEFT, -1, 15, Color("7ec8d0"))
 		c.draw_multiline_string(f, Vector2(754, dy + 40), "Ярмарка: покупай и торгуйся у прилавков или кради, пока торговец отвернулся. Заметят — крик и стража. Берёшь из тайника кошелёк до 60 монет.", HORIZONTAL_ALIGNMENT_LEFT, 486.0, 15, -1, Color(1, 1, 1, 0.85))
 	else:
@@ -2882,7 +2939,12 @@ func _crime_now() -> bool:
 
 
 func _trade_stall(tx: float, ty: float, d: Dictionary) -> void:
-	_prop("stall", tx, ty, [[Vector2(-24, -16), 24.0], [Vector2(24, -16), 24.0]], true, "trade", {"label": d["name"], "def": d, "goods": (d["goods"] as Array).duplicate(), "disc": {}, "m": null, "time": 0.0})
+	# часть еды несвежая (ночью на прилавке пролежала дольше): над ней вьются мухи
+	var bad := []
+	for gid in d["goods"]:
+		if GOODS[gid]["kind"] == "food" and randf() < (0.15 if _is_day() else 0.35):
+			bad.append(gid)
+	_prop("stall", tx, ty, [[Vector2(-24, -16), 24.0], [Vector2(24, -16), 24.0]], true, "trade", {"label": d["name"], "def": d, "goods": (d["goods"] as Array).duplicate(), "disc": {}, "m": null, "time": 0.0, "spoiled": bad})
 
 
 func _civ(type: String, style: String, pos: Vector2) -> Enemy:
@@ -3403,8 +3465,11 @@ func _apply_good(id: String, stolen: bool, m: Enemy) -> void:
 			h.hp += 1
 			_float("Кольчуга: +1 сердце", h.pos + Vector2(-40, -90), Color("cfe8ff"))
 		"food":
-			h.hp = mini(h.max_hp, h.hp + int(g["heal"]))
-			_float("%s: +здоровье" % g["name"], h.pos + Vector2(-40, -90), Color("ff9a9a"))
+			var bad := false
+			if m != null and m.stall != null and id in m.stall.get("spoiled", []):
+				bad = true
+				(m.stall["spoiled"] as Array).erase(id)
+			_eat(id, bad)
 		"valuable":
 			stat["loot"] += 1
 			if stolen:
@@ -4370,6 +4435,21 @@ func _demo_new(kind: String) -> void:
 			for e: Enemy in enemies:
 				if e.pos.distance_to(hero.pos) < 300.0:
 					e.pos += Vector2(0, 260)
+		"hunger":
+			# голодный вор упал в обморок у прилавка ошпаза, над несвежей самсой мухи
+			var ps := _trader("Ошпаз Бахтиёр")
+			ps["spoiled"] = ["samsa", "non"]
+			hero.pos = ps["pos"] + Vector2(-20, 70)
+			hunger = 0.0
+			hero.faint_t = 99.0
+			hero.face = PI
+			_float("Обморок от голода!", hero.pos + Vector2(-70, -100), Color("ff9a7a"))
+			floaters[floaters.size() - 1]["t"] = 30.0
+		"meal":
+			bank = 148
+			hunger = 18.0
+			lair_sel = UPGRADES.size() + 1
+			_lair_say("Живот урчит: сытость 18. Плов с чаем на дастархане — 12 монет.")
 		"scribe":
 			bank = 236
 			blades_own = {"blade_pchak": {"read": true, "days": 0}, "blade_sabre": {"read": false, "days": 1}}
@@ -4378,6 +4458,81 @@ func _demo_new(kind: String) -> void:
 	cam_f = hero.pos - Vector2(640, 380)
 	cam = cam_f.round()
 	msgs = msgs.slice(maxi(0, msgs.size() - 1)) if kind != "sell" else msgs.slice(maxi(0, msgs.size() - 1))
+
+
+# ---------- голод ----------
+
+func _eat(id: String, bad: bool) -> void:
+	var h := hero
+	var g: Dictionary = GOODS[id]
+	if bad:
+		# несвежее: насыщает вполовину, не лечит, потом тошнит
+		hunger = minf(100.0, hunger + float(g["fill"]) * 0.5)
+		h.sick_t = 9.0
+		h.retch_cd = 1.5
+		_float("%s несвежий... Тошнит!" % g["name"], h.pos + Vector2(-60, -90), Color("b8e07a"))
+		_say("Еда оказалась несвежей: вора тошнит, он идёт медленнее и шумит.", 3.0)
+		return
+	hunger = minf(100.0, hunger + float(g["fill"]))
+	h.hp = mini(h.max_hp, h.hp + int(g["heal"]))
+	h.faint_cd = maxf(h.faint_cd, 15.0)
+	_float("%s: сытость +%d" % [g["name"], int(g["fill"])], h.pos + Vector2(-50, -90), Color("ffcf8a"))
+
+
+func _starving() -> bool:
+	return hunger <= 0.0
+
+
+# каждую секунду забега: голод, урчание, обморок, тошнота
+func _update_hunger(dt: float) -> void:
+	var h := hero
+	if h.dead:
+		return
+	var k := 1.3 if h.moving and not h.sneaking else 1.0
+	hunger = maxf(0.0, hunger - HUNGER_DRAIN * k * dt)
+	h.sick_t = maxf(0.0, h.sick_t - dt)
+	if h.sick_t > 0.0:
+		h.retch_cd -= dt
+		if h.retch_cd <= 0.0 and h.hide == null:
+			h.retch_cd = 2.6
+			_float("Буэ...", h.pos + Vector2(-20, -96), Color("b8e07a"))
+			_noise(h.pos, 2.5, true)
+	if hunger < HUNGRY and h.hide == null:
+		h.growl_cd -= dt
+		if h.growl_cd <= 0.0:
+			h.growl_cd = randf_range(9.0, 15.0)
+			_float("Урр-р...", h.pos + Vector2(-24, -96), Color("ffcf8a"))
+			_noise(h.pos, 1.3, true)
+	if h.faint_t > 0.0:
+		h.faint_t -= dt
+		if h.faint_t <= 0.0:
+			_say("Вор очнулся. Надо поесть.", 2.0)
+		return
+	if _starving():
+		h.faint_cd -= dt
+		if h.faint_cd <= 0.0 and h.hide == null and h.roll_t <= 0.0:
+			h.faint_cd = randf_range(18.0, 32.0)
+			h.faint_t = 2.5
+			h.steal = null
+			h.pick = null
+			h.trade = null
+			h.sell = null
+			_float("Обморок от голода!", h.pos + Vector2(-70, -100), Color("ff9a7a"))
+			_say("Вор упал в обморок от голода. Поешь: купи или укради еду, или поешь в логове.", 3.5)
+
+
+func _lair_meal() -> bool:
+	if hunger >= 99.0:
+		_lair_say("Ты сыт. Дастархан подождёт.")
+		return false
+	if bank < LAIR_MEAL:
+		_lair_say("Плов с чаем стоит %d монет, а в тайнике %d." % [LAIR_MEAL, bank])
+		return false
+	bank -= LAIR_MEAL
+	hunger = 100.0
+	_save()
+	_lair_say("Плов с чаем на дастархане (−%d). Сытость полная." % LAIR_MEAL)
+	return true
 
 
 # ---------- автотест: бот проходит уровень ----------
@@ -4520,6 +4675,9 @@ func _reset_actor(pos_t: Vector2, sneak: bool = true) -> void:
 	hero.crowd = false
 	hero.sell = null
 	hero.numb_t = 0.0
+	hero.faint_t = 0.0
+	hero.sick_t = 0.0
+	hunger = 100.0
 	hero.sneaking = sneak
 	inp["sneak"] = sneak
 	inp["move"] = Vector2.ZERO
@@ -5033,6 +5191,79 @@ func _run_scenarios() -> void:
 	out.append("11 blade chest=%s found=%s locked=%s key_unlocks=%s owned=%s scribe_paid=%s day=%s read=%s carried=%s saved=%s keys=%d ok=%s" % [str(has_chest), str(found_b), str(locked), str(unlocked), str(owned), str(paid), str(day1), str(read_ok), str(carried), str(saved), keys_ok, str(ok_blade)])
 	blades_own = {}
 	scripts = []
+	# 12. голод: сытость падает, на нуле вор слабее и медленнее и падает в обморок; несвежая еда — тошнит; плов в логове
+	daytime = false
+	start_district = 0
+	bank = 50
+	_new_run()
+	enemies = []
+	_reset_actor(Vector2(30.0, 30.0), false)
+	hunger = 50.0
+	_step(10.0)
+	var drained: bool = hunger < 50.0 - HUNGER_DRAIN * 9.0 and hunger > 50.0 - HUNGER_DRAIN * 14.0
+	hunger = 0.0
+	hero.faint_cd = 0.5
+	var x0 := hero.pos.x
+	for k in 30:
+		inp["move"] = Vector2(1, 0)
+		time += 0.0167
+		_update_play(0.0167)
+	inp["move"] = Vector2.ZERO
+	var slow_v := (hero.pos.x - x0) / (30.0 * 0.0167)
+	var fainted := false
+	for k in 20:
+		_step(0.1)
+		if hero.faint_t > 0.0:
+			fainted = true
+	var x1 := hero.pos.x
+	var stuck := true
+	if hero.faint_t > 0.0:
+		inp["move"] = Vector2(1, 0)
+		_update_play(0.05)
+		inp["move"] = Vector2.ZERO
+		stuck = absf(hero.pos.x - x1) < 0.01
+	var w_dmg := 0
+	hero.faint_t = 0.0
+	var gd12 := _enemy("guard", 31.2, 30.0, [], PI)
+	gd12.state = "chase"
+	gd12.hp = 10
+	hero.weapon = null
+	hero.blade_on = ""
+	hero.combo = 0
+	hero.face = 0.0
+	_hero_strike()
+	w_dmg = 10 - gd12.hp
+	enemies = []
+	# свежий плов: сытость и здоровье
+	var mk := _civ("merchant", "cook", hero.pos + Vector2(60, 0))
+	mk.stall = {"spoiled": ["samsa"], "goods": []}
+	hero.hp = 3
+	_apply_good("plov", true, mk)
+	var fed: bool = hunger >= 59.0 and hero.hp == 5 and hero.sick_t == 0.0
+	# несвежая самса: тошнит, шумит
+	var h_before := hunger
+	_apply_good("samsa", true, mk)
+	var sick: bool = hero.sick_t > 0.0 and hunger < h_before + 30.0 * 0.6
+	var g13 := _enemy("guard", 32.0, 30.0, [], 0.0)
+	g13.state = "look"
+	g13.wait = 99.0
+	_step(2.0)
+	var heard: bool = g13.state in ["investigate", "suspicious", "chase"]
+	# плов в логове за монеты
+	hunger = 10.0
+	_enter_lair()
+	lair_sel = UPGRADES.size() + 1
+	var bk := bank
+	_lair_activate()
+	var meal: bool = hunger == 100.0 and bank == bk - LAIR_MEAL
+	hunger = 42.0
+	_save()
+	hunger = 0.0
+	_load_save()
+	var h_saved: bool = is_equal_approx(hunger, 42.0)
+	var ok_hunger: bool = drained and slow_v < 215.0 * 0.8 and slow_v > 100.0 and fainted and stuck and w_dmg == 1 and fed and sick and heard and meal and h_saved
+	out.append("12 hunger drained=%s speed_starving=%.0f fainted=%s stuck=%s weak_dmg=%d fed=%s sick=%s heard=%s lair_meal=%s saved=%s ok=%s" % [str(drained), slow_v, str(fainted), str(stuck), w_dmg, str(fed), str(sick), str(heard), str(meal), str(h_saved), str(ok_hunger)])
+	hunger = 100.0
 	daytime = false
 	start_district = 0
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(save_path))
