@@ -270,6 +270,7 @@ class Hero:
 	var crowd := false      # днём смешался с толпой
 	var numb_t := 0.0       # затекли ноги после бочки: идёт медленно
 	var wet_t := 0.0        # мокрый после фонтана
+	var inv: Array = []     # оружие и еда в инвентаре (bag.gd)
 	var bag: Array = []     # краденые ценности: {"id": товар, "from": у кого украл}; сдаются по цене value или продаются
 	var blades: Array = []  # зачарованные клинки с собой (из логова и найденные в этом забеге)
 	var found: Array = []   # клинки, найденные в этом забеге: станут твоими, когда сдашь добычу
@@ -421,7 +422,7 @@ var bot := {}
 var noise_vis := 0.0
 var lamps: Array = []
 var scn := false
-var cursor_aim := false        # в настоящей игре: курсор-прицел, вор смотрит на него, праща раскручивается
+var live := false        # в настоящей игре: курсор-прицел, вор смотрит на него, праща раскручивается
 var strikes: Array = []        # следы ударов: у каждого оружия свой
 var shotdir := ""
 var shot_seen := {}
@@ -653,7 +654,7 @@ func _ready() -> void:
 		difficulty = "base"
 		kits_own = ["knife"]
 		kit = "knife"
-	cursor_aim = not scn and not autotest
+	live = not scn and not autotest
 	tutor.enabled = not scn and not autotest and shot == "" and shotdir == ""
 	# первый запуск: сначала имя вора
 	if hero_name == "" and not scn and not autotest and shot == "" and shotdir == "":
@@ -730,6 +731,12 @@ func _load_save() -> void:
 			hero_name = String(d.get("name", ""))
 			# старые сохранения: бесплатного ножа больше нет, все начинают с пращой
 			var fresh: bool = bool(d.get("sling_start", false))
+			stock_inv = []
+			for it in d.get("inv", []):
+				if it is Dictionary and it.get("k", "") == "weapon" and WEAPONS.has(it.get("id", "")):
+					stock_inv.append({"k": "weapon", "id": it["id"], "dur": int(it["dur"]), "max": int(it["max"]), "src": String(it.get("src", ""))})
+				elif it is Dictionary and it.get("k", "") == "food" and GOODS.has(it.get("id", "")):
+					stock_inv.append({"k": "food", "id": it["id"], "bad": bool(it.get("bad", false))})
 			kits_own = ["sling"]
 			for kk in d.get("kits", []):
 				if KITS.has(String(kk)) and not (String(kk) in kits_own) and (fresh or String(kk) != "knife"):
@@ -793,7 +800,7 @@ func _save() -> void:
 	var f := FileAccess.open(save_path, FileAccess.WRITE)
 	if f == null:
 		return
-	f.store_string(JSON.stringify({"streets": streets.data(), "tutor": tutor.data(), "bank": bank, "runs": runs, "up": up, "day": daytime, "blades": blades_own, "scripts": scripts, "hunger": hunger, "clock": clock, "day_n": day_n, "rooms": rooms_open, "furn": furn_stock, "placed": placed, "rested": rested, "clothes": clothes_own, "worn": worn, "stash": stash, "heat": heat, "hot_stock": hot_stock, "hot_slots": hot_slots, "jail": jail, "beds": beds, "pantry": pantry, "garden_day": garden_day, "pen": pen, "dest": dest, "name": hero_name, "story": story, "diff": difficulty, "kit": kit, "kits": kits_own, "sling_start": true, "music": music_on}))
+	f.store_string(JSON.stringify({"streets": streets.data(), "tutor": tutor.data(), "bank": bank, "runs": runs, "up": up, "day": daytime, "blades": blades_own, "scripts": scripts, "hunger": hunger, "clock": clock, "day_n": day_n, "rooms": rooms_open, "furn": furn_stock, "placed": placed, "rested": rested, "clothes": clothes_own, "worn": worn, "stash": stash, "heat": heat, "hot_stock": hot_stock, "hot_slots": hot_slots, "jail": jail, "beds": beds, "pantry": pantry, "garden_day": garden_day, "pen": pen, "dest": dest, "name": hero_name, "story": story, "diff": difficulty, "kit": kit, "kits": kits_own, "inv": stock_inv, "sling_start": true, "music": music_on}))
 
 
 # ---------- улучшения ----------
@@ -850,6 +857,8 @@ var air := preload("res://atmosphere.gd").new()
 var streets = preload("res://streets.gd").new()
 var den = preload("res://den.gd").new()
 var zindan = preload("res://zindan.gd").new()
+var pause = preload("res://bag.gd").new()
+var stock_inv: Array = []      # вещи, донесённые до логова: идут с вором в следующий забег
 var tutor = preload("res://tutor.gd").new()
 var pending_ending := ""
 
@@ -874,6 +883,9 @@ func _new_run() -> void:
 	hero.max_hp = 5 + _up("hp") + (1 if _has_furn("kovyor") else 0) + int(DIFFS[difficulty]["hp"])
 	hero.hp = hero.max_hp
 	hero.knives = (4 if scn or autotest else 0) + _up("knives") + (2 if rested else 0)
+	hero.inv = stock_inv.duplicate(true)
+	pause.open = ""
+	strikes = []
 	hero.snack = 1 if _has_furn("dastarkhan") else 0
 	for k in ["body", "head"]:
 		if worn[k] != "" and (not (worn[k] in clothes_own) or _stash_has("cloth", worn[k])):
@@ -2223,6 +2235,13 @@ func _process(delta: float) -> void:
 	time += dt
 	mode_t += dt
 	_poll_input()
+	if live and pause.update(self):
+		Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+		world.queue_redraw()
+		return
+	if live:
+		var aiming: bool = mode == "play" and streets.place == "street" and hero.trade == null and not hero.dead
+		Input.mouse_mode = Input.MOUSE_MODE_HIDDEN if aiming else Input.MOUSE_MODE_VISIBLE
 	var key_r := _jp(KEY_R)
 	var key_enter := _jp(KEY_ENTER)
 	if mode in ["lair", "play"] and scene == null and _jp(KEY_P):
@@ -2863,7 +2882,7 @@ func _update_hero(dt: float) -> void:
 						_fx_burst(h.pos + Vector2(0, -2), 2, Color(0.7, 0.6, 0.45, 0.5), 30.0, 0.35)
 				if in_arik and int(h.t * 2.0) % 3 == 0:
 					_float("плюх", h.pos + Vector2(-16, -70), Color("9ad0ec"))
-		if cursor_aim and not h.sneaking and h.atk_t <= 0.0 and h.hide == null:
+		if live and not h.sneaking and h.atk_t <= 0.0 and h.hide == null:
 			h.face = (inp["aim"] - h.pos).angle()
 		_actions(dt)
 	_update_crowd()
@@ -2906,7 +2925,7 @@ func _actions(_dt: float) -> void:
 		_sfx("whoosh", null, -6.0)
 		_fx_burst(h.pos, 6, Color(0.7, 0.6, 0.45, 0.6), 60.0, 0.45)
 		return
-	var sling := cursor_aim and kit == "sling" and not _stolen_active() and not _blade_active()
+	var sling := live and kit == "sling" and not _stolen_active() and not _blade_active()
 	if sling:
 		if inp["attack"] and h.atk_cd <= 0.0 and h.atk_t <= 0.0:
 			h.charge = minf(0.6, h.charge + _dt)
@@ -2991,12 +3010,12 @@ func _hero_strike() -> void:
 		return
 	if w["kind"] == "sling":
 		# праща: камень оглушает, о стену стучит; раскрученный летит быстрее и бьёт сильнее
-		var k := h.charge / 0.6 if cursor_aim else 0.5
+		var k := h.charge / 0.6 if live else 0.5
 		h.charge = 0.0
 		if _quiet_takedown(62.0):
 			return
 		var sd := Vector2.from_angle(h.face)
-		projs.append({"pos": h.pos + sd * 20.0, "vel": sd * (520.0 + 420.0 * k if cursor_aim else 640.0), "dmg": 2 if k >= 1.0 else 1, "own": "hero", "kind": "stone", "life": 1.1, "stun": float(w["stun"]) * (0.5 + k)})
+		projs.append({"pos": h.pos + sd * 20.0, "vel": sd * (520.0 + 420.0 * k if live else 640.0), "dmg": 2 if k >= 1.0 else 1, "own": "hero", "kind": "stone", "life": 1.1, "stun": float(w["stun"]) * (0.5 + k)})
 		return
 	_strike_look(w, spin)
 	if spin:
@@ -3233,6 +3252,7 @@ func _hurt_hero(dmg: int, from: Vector2) -> void:
 
 # поймали: забег кончен, дальше зиндан
 func _arrest(msg: String) -> void:
+	stock_inv = []      # при аресте всё отбирают
 	hero.dead = true
 	hero.dead_t = 0.0
 	mode = "dead"
@@ -3409,12 +3429,13 @@ func _interact() -> void:
 
 func _give_weapon(wid: String, dur: int, src: String = "") -> void:
 	if hero.weapon != null:
-		_say("%s заменило %s." % [WEAPONS[wid]["name"], WEAPONS[hero.weapon["id"]]["name"].to_lower()], 2.0)
+		# прежнее оружие не выбрасываем — в инвентарь
+		pause.store_weapon(self, hero.weapon)
 	var d2 := maxi(int(round(float(dur) * _edge_k())), 3)
 	hero.weapon = {"id": wid, "dur": d2, "max": maxi(int(round(float(WEAPONS[wid]["max"]) * _edge_k())), d2), "src": src}
 	hero.holster = false
 	hero.blade_on = ""
-	_say("Новое оружие: %s (прочность %d)" % [WEAPONS[wid]["name"], hero.weapon["dur"]], 3.0)
+	_say("+ %s" % WEAPONS[wid]["name"], 2.0)
 
 
 func _take_prop(p: Dictionary) -> void:
@@ -3641,6 +3662,11 @@ func _open_chest(p: Dictionary) -> void:
 
 # сдача добычи: всё, что вор вынес из района, переходит в тайник логова
 func _bank_loot(amount: int) -> void:
+	# донёс: всё из инвентаря и украденное оружие из руки остаётся у вора
+	if hero.weapon != null:
+		pause.store_weapon(self, hero.weapon)
+		hero.weapon = null
+	stock_inv = hero.inv.duplicate(true)
 	var room := maxi(0, _bank_cap() - bank)
 	bank_overflow = maxi(0, amount - room)
 	bank += mini(amount, room)
@@ -4757,6 +4783,7 @@ func _draw_pick() -> void:
 func draw_hud(c: CanvasItem) -> void:
 	if mode == "play" and streets.place != "street":
 		streets.draw_inside(self,c)
+		pause.draw(self, c)
 		return
 	var f := ThemeDB.fallback_font
 	if bell_flash > 0.0:
@@ -4774,6 +4801,7 @@ func draw_hud(c: CanvasItem) -> void:
 		_draw_lair_hud(c)
 		tutor.draw(self, c)
 		_draw_sleep(c)
+		pause.draw(self, c)
 		if scene != null:
 			_draw_scene(c)
 		return
@@ -4892,6 +4920,15 @@ func draw_hud(c: CanvasItem) -> void:
 	tutor.draw(self, c)
 	if hero.trade != null and mode == "play":
 		_draw_trade(c)
+	# курсор-прицел
+	if live and mode == "play" and hero.trade == null and pause.open == "" and not hero.dead:
+		var at := get_viewport().get_mouse_position()
+		var gap := 7.0 - 4.0 * hero.charge / 0.6
+		for d in [Vector2.LEFT, Vector2.RIGHT, Vector2.UP, Vector2.DOWN]:
+			c.draw_line(at + d * gap, at + d * (gap + 9.0), Color(0, 0, 0, 0.8), 5.0)
+			c.draw_line(at + d * (gap + 1.0), at + d * (gap + 8.0), Color("7ee0a0") if hero.charge >= 0.6 else Color.WHITE, 2.0)
+		c.draw_circle(at, 2.0, Color("ff6a5a"))
+	pause.draw(self, c)
 	if mode == "dead":
 		c.draw_rect(Rect2(0, 0, 1280, 720), Color(0.3, 0, 0, clampf(mode_t * 0.5, 0.0, 0.55)))
 		if mode_t > 1.0:
@@ -5656,7 +5693,11 @@ func _apply_good(id: String, stolen: bool, m: Enemy) -> void:
 			if m != null and m.stall != null and id in m.stall.get("spoiled", []):
 				bad = true
 				(m.stall["spoiled"] as Array).erase(id)
-			_eat(id, bad)
+			# в игре еда ложится в инвентарь, съесть — I
+			if live and pause.store_food(self, id, bad):
+				_float("+ %s" % g["name"], h.pos + Vector2(-40, -90), Color("7ee0a0"))
+			else:
+				_eat(id, bad)
 		"valuable":
 			stat["loot"] += 1
 			if stolen:
