@@ -4565,8 +4565,10 @@ func draw_hud(c: CanvasItem) -> void:
 		c.draw_string(f, Vector2(0, 64), "Ключ Базара: +%d при сдаче" % trophies, HORIZONTAL_ALIGNMENT_RIGHT, 1250.0, 14, Color(1, 0.9, 0.5, 0.7))
 	# часы: солнце или луна, время суток
 	var cy := 86.0 if trophies > 0 else 64.0
-	_draw_sun_icon(c, Vector2((1040 if lvl.key == "shahizinda" else 1100) if _is_day() else 1140, cy - 6))
-	c.draw_string(f, Vector2(0, cy), (("%s, паломники" if lvl.key == "shahizinda" else "%s, ярмарка") if _is_day() else "%s") % ("%s %s" % [_phase_name(), _clock_text()]), HORIZONTAL_ALIGNMENT_RIGHT, 1250.0, 15, Color("ffe08a"))
+	var ctext: String = (("%s, паломники" if lvl.key == "shahizinda" else "%s, ярмарка") if _is_day() else "%s") % ("%s %s" % [_phase_name(), _clock_text()])
+	# значок стоит левее надписи, какой бы длины она ни была
+	_draw_sun_icon(c, Vector2(1250.0 - f.get_string_size(ctext, HORIZONTAL_ALIGNMENT_LEFT, -1, 15).x - 28.0, cy - 6))
+	c.draw_string(f, Vector2(0, cy), ctext, HORIZONTAL_ALIGNMENT_RIGHT, 1250.0, 15, Color("ffe08a"))
 	if _is_day():
 		if wanted:
 			c.draw_string(f, Vector2(0, 108 if trophies > 0 else 86), "Тебя ищут!", HORIZONTAL_ALIGNMENT_RIGHT, 1250.0, 18, Color("ff6a5a"))
