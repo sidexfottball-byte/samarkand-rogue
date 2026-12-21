@@ -769,7 +769,7 @@ func _load_save() -> void:
 			pen = []
 			for a in d.get("pen", []):
 				if a is Dictionary and ANIMALS.has(String(a.get("kind", ""))):
-					pen.append({"kind": String(a["kind"]), "owner": String(a.get("owner", "")), "hid": int(a.get("hid", 0))})
+					pen.append({"kind": String(a["kind"]), "owner": String(a.get("owner", "")), "hid": int(a.get("hid", 0)), "own": bool(a.get("own", false)), "with": bool(a.get("with", false))})
 			hot_stock = {}
 			var hs = d.get("hot_stock", {})
 			if hs is Dictionary:
@@ -895,7 +895,10 @@ func _new_run() -> void:
 	ever_chase = false
 	trophies = 0
 	stat = {"kills": 0, "backstab": 0, "pickpocket": 0, "disarm": 0, "loot": 0, "hits": 0, "bell": 0, "picks": 0, "bought": 0, "stolen": 0, "caught": 0, "sold": 0}
+	# свои звери, оставшиеся от прошлого выхода, сперва возвращаются домой
+	_pets_home()
 	hero = Hero.new()
+	_pets_out()
 	hero.face = 0.0
 	hero.weapon = null
 	hero.max_hp = 5 + _up("hp") + (1 if _has_furn("kovyor") else 0) + int(DIFFS[difficulty]["hp"])
@@ -1049,6 +1052,9 @@ func _load_district() -> void:
 		lamps.append(Vector4(7.0 * TS, 34.5 * TS, 200.0, 0.5))
 	streets.arrive(self)
 	_spawn_grocer()
+	for a in hero.pets:
+		if a.get("own", false):
+			a["pos"] = hero.pos + Vector2(-40, 16)
 	air.setup(self)
 	if shot_tp.x >= 0.0:
 		hero.pos = shot_tp * TS
@@ -2997,6 +3003,15 @@ func _actions(_dt: float) -> void:
 		return
 	if inp.get("call", false) and friend != null:
 		_friend_distract()
+	if inp.get("call", false):
+		# пёс бежит к прицелу и лает: стража идёт на лай
+		for a in h.pets:
+			if a["kind"] == "dog":
+				var at: Vector2 = aim if h.pos.distance_to(aim) < 420.0 else h.pos + (aim - h.pos).limit_length(420.0)
+				a["pos"] = at
+				_noise(at, 6.0)
+				_float("Гав!", at + Vector2(-20, -50), Color("ffe08a"))
+				break
 	if inp.get("kick", false) and h.kick_cd <= 0.0 and h.atk_t <= 0.0:
 		_kick(aim)
 		return
@@ -3302,7 +3317,26 @@ func _hurt_hero(dmg: int, from: Vector2) -> void:
 
 
 # поймали: забег кончен, дальше зиндан
+func _pets_home() -> void:
+	if hero == null:
+		return
+	for a in hero.pets:
+		if a.get("own", false):
+			pen.append({"kind": a["kind"], "owner": a["owner"], "hid": int(a.get("hid", 0)), "own": true, "with": bool(a.get("with", false))})
+	hero.pets = hero.pets.filter(func(a): return not a.get("own", false))
+
+
+# звери, которых взял с собой, идут следом
+func _pets_out() -> void:
+	for i in range(pen.size() - 1, -1, -1):
+		if pen[i].get("with", false):
+			var a: Dictionary = pen[i]
+			pen.remove_at(i)
+			hero.pets.append({"kind": a["kind"], "owner": a["owner"], "hid": a["hid"], "own": true, "with": true, "pos": Vector2.ZERO})
+
+
 func _arrest(msg: String) -> void:
+	_pets_home()
 	stock_inv = []      # при аресте всё отбирают
 	hero.dead = true
 	hero.dead_t = 0.0
@@ -3742,7 +3776,7 @@ func _bank_loot(amount: int) -> void:
 	hero.furn = []
 	for a in hero.pets:
 		if pen.size() < _pen_cap():
-			pen.append({"kind": a["kind"], "owner": a["owner"], "hid": 0})
+			pen.append({"kind": a["kind"], "owner": a["owner"], "hid": int(a.get("hid", 0)), "own": bool(a.get("own", false)), "with": bool(a.get("with", false))})
 		else:
 			scribe_news = (scribe_news + " " if scribe_news != "" else "") + "Животное некуда деть: %s убежал(а). Открой загон." % ANIMALS[a["kind"]]["name"].to_lower()
 	hero.pets = []

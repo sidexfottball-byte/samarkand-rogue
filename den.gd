@@ -9,6 +9,8 @@ const Pix = preload("res://pix.gd")
 const DECOR := {"plant": ["цветок", 15], "lantern": ["фонарь", 20], "cushion": ["подушка", 10], "urn": ["кувшин", 25], "f_kovyor_floor": ["коврик", 40]}
 const RECIPES := {"plov": {"need": {"ris": 1, "gosht": 1, "sabzi": 1, "piyoz": 1}, "count": 2, "name": "плов"}, "samsa": {"need": {"un": 1, "gosht": 1, "piyoz": 1}, "count": 3, "name": "самсу"}}
 var decor_pick := 0
+var pet_pick := 0
+const FOR_SALE := {"dog": ["щенка", 60], "cat": ["котёнка", 40]}
 const ROOM_ART := {
 	"living": ["lair", Vector2(432, 0), 16, 10],
 	"bedroom": ["lair", Vector2(0, 0), 7, 4],
@@ -482,16 +484,43 @@ func _rooms(g, out: Array) -> void:
 
 func _pets(g, out: Array) -> void:
 	var open := is_open(g, "pen")
+	var keys: Array = FOR_SALE.keys()
+	var sale: String = keys[pet_pick % keys.size()]
+	out.append({"kind": "petshop", "id": sale, "pos": Vector2(1150, 830) if open else Vector2(540, 408), "r": 64.0,
+		"verb": "купить " + String(FOR_SALE[sale][0]), "price": int(FOR_SALE[sale][1]),
+		"act": func():
+			if g.bank < int(FOR_SALE[sale][1]) or g.pen.size() >= g._pen_cap():
+				return false
+			g.bank -= int(FOR_SALE[sale][1])
+			g.pen.append({"kind": sale, "owner": "", "hid": -1, "own": true, "with": false})
+			g._save()
+			return true,
+		"fail": "Некуда: нужен загон", "alt": "другой", "alt_act": func(): pet_pick += 1})
 	for i in g.pen.size():
 		var a: Dictionary = g.pen[i]
 		var an: Dictionary = g.ANIMALS[a["kind"]]
-		var at: Vector2 = Vector2(580 + i * 170, 850) if open else [Vector2(540, 390), Vector2(624, 420), Vector2(552, 462), Vector2(672, 470)][i % 4]
-		var o := {"kind": "animal", "id": a["kind"], "pos": at, "r": 66.0, "verb": an["cover"], "info": an["name"],
-			"act": func(): g._pen_hide_mark(i), "keep": true,
-			"alt": "продать", "alt_act": func(): g._pen_sell(i)}
-		if int(a["hid"]) != 0:
-			o["info"] = "%s · примета скрыта" % an["name"]
+		# звери не стоят столбом: переступают туда-сюда
+		var at: Vector2 = Vector2(580 + i * 150 + sin(g.time * 0.7 + i * 2.0) * 34.0, 850) if open else [Vector2(668, 414), Vector2(700, 470), Vector2(640, 470), Vector2(716, 414)][i % 4]
+		var own: bool = a.get("own", false)
+		var o := {"kind": "animal", "id": a["kind"], "pos": at, "r": 66.0, "verb": "погладить", "info": an["name"] + (" · идёт с тобой" if a.get("with", false) else ""),
+			"with": a.get("with", false),
+			"act": func():
+				hearts(at)
+				g._sfx("coin", null, -16.0)
+				return true,
+			"alt": "оставить" if a.get("with", false) else "взять с собой", "alt_act": func():
+				a["with"] = not a.get("with", false)
+				g._save(),
+			"sell": func(): g._pen_sell(i)}
+		if not own and int(a["hid"]) == 0:
+			o["cover"] = an["cover"]
+			o["cover_act"] = func(): g._pen_hide_mark(i)
 		out.append(o)
+
+
+func hearts(at: Vector2) -> void:
+	for k in 3:
+		pops.append({"text": "♥", "pos": at + Vector2(-24 + k * 24, -60 - k * 10), "t": 1.0 + 0.2 * k})
 
 
 func nearest(list: Array) -> Dictionary:
@@ -562,6 +591,13 @@ func update(g, dt: float) -> void:
 		use(g, near)
 	elif g.inp["steal2"] and near.get("alt", "") != "":
 		use(g, near, true)
+	elif g.inp["switch"] and near.has("sell"):
+		near["sell"].call()
+		used = true
+		g.lair_msg_t = 3.0
+	elif g.inp["cover"] and near.has("cover"):
+		near["cover_act"].call()
+		g.lair_msg_t = 3.0
 
 
 # ---------- рисование ----------
@@ -655,6 +691,10 @@ func _draw_prompt(g, c, o: Dictionary) -> void:
 	var line := "E  " + String(o["verb"])
 	if o.get("alt", "") != "":
 		line += "     F  " + String(o["alt"])
+	if o.has("sell"):
+		line += "     Q  продать"
+	if o.has("cover"):
+		line += "     C  " + String(o["cover"])
 	var price: int = o.get("price", -1)
 	var info: String = o.get("info", "")
 	var w := f.get_string_size(line, HORIZONTAL_ALIGNMENT_LEFT, -1, 17).x
@@ -803,6 +843,12 @@ func _draw_object(g, c, o: Dictionary) -> void:
 				_text(c, "x%d" % o["count"], p + Vector2(0, -44), 16, GOLD)
 		"animal":
 			Pix.shadow(c, p + Vector2(0, -3), 34.0 if o["id"] == "camel" else 18.0, 0.4)
-			Pix.spr(c, "a_" + String(o["id"]), p, 3)
+			Pix.spr(c, "a_" + String(o["id"]), p, 3, 0, cos(g.time * 0.7 + p.x * 0.01) < 0.0)
+			if o.get("with", false):
+				c.draw_circle(p + Vector2(0, -64), 4.0, Color("7ee0a0"))
+		"petshop":
+			Pix.shadow(c, p + Vector2(0, -3), 24.0, 0.4)
+			Pix.spr(c, "crate", p, 3)
+			Pix.spr(c, "a_" + String(o["id"]), p + Vector2(0, -30), 2)
 		"door":
 			pass   # дверь нарисована вместе с проёмом
