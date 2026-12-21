@@ -10,6 +10,7 @@ const Pix := preload("res://pix.gd")
 const Rig := preload("res://rig.gd")
 const Lvl := preload("res://level.gd")
 const Sfx := preload("res://sfx.gd")
+const Mus := preload("res://music.gd")
 const TS := 48.0
 const HERO_R := 13.0
 const SAVE := "user://save.json"
@@ -387,6 +388,12 @@ var shake := 0.0
 var sfx_players: Array = []
 var sfx_rr := 0
 var amb_player: AudioStreamPlayer = null
+var mus_player: AudioStreamPlayer = null
+var mus_ready := false        # музыка собирается в фоне после звуков
+var music_on := true          # M — включить или выключить музыку
+var mus_cur := ""             # что играет сейчас
+var mus_vol := -40.0          # текущая громкость (для плавной смены)
+var mus_calm := 0.0           # сколько секунд нет погони (музыка погони держится ещё немного)
 var amb_name := ""
 var sfx_log := {}
 var sfx_ready := false        # звуки собираются в фоновом потоке при запуске
@@ -507,6 +514,8 @@ func _ready() -> void:
 			sfx_players.append(ap)
 		amb_player = AudioStreamPlayer.new()
 		add_child(amb_player)
+		mus_player = AudioStreamPlayer.new()
+		add_child(mus_player)
 		WorkerThreadPool.add_task(_sfx_build)
 	for a in OS.get_cmdline_user_args():
 		if a == "--scn":
@@ -697,6 +706,7 @@ func _load_save() -> void:
 			if not (kit in kits_own):
 				kit = "knife"
 			difficulty = String(d.get("diff", "pickpocket"))
+			music_on = bool(d.get("music", true))
 			if not DIFFS.has(difficulty):
 				difficulty = "pickpocket"
 			var sto = d.get("story", {})
@@ -751,7 +761,7 @@ func _save() -> void:
 	var f := FileAccess.open(save_path, FileAccess.WRITE)
 	if f == null:
 		return
-	f.store_string(JSON.stringify({"bank": bank, "runs": runs, "up": up, "day": daytime, "blades": blades_own, "scripts": scripts, "hunger": hunger, "clock": clock, "day_n": day_n, "rooms": rooms_open, "furn": furn_stock, "placed": placed, "rested": rested, "clothes": clothes_own, "worn": worn, "stash": stash, "heat": heat, "hot_stock": hot_stock, "hot_slots": hot_slots, "jail": jail, "beds": beds, "pantry": pantry, "garden_day": garden_day, "pen": pen, "dest": dest, "name": hero_name, "story": story, "diff": difficulty, "kit": kit, "kits": kits_own}))
+	f.store_string(JSON.stringify({"bank": bank, "runs": runs, "up": up, "day": daytime, "blades": blades_own, "scripts": scripts, "hunger": hunger, "clock": clock, "day_n": day_n, "rooms": rooms_open, "furn": furn_stock, "placed": placed, "rested": rested, "clothes": clothes_own, "worn": worn, "stash": stash, "heat": heat, "hot_stock": hot_stock, "hot_slots": hot_slots, "jail": jail, "beds": beds, "pantry": pantry, "garden_day": garden_day, "pen": pen, "dest": dest, "name": hero_name, "story": story, "diff": difficulty, "kit": kit, "kits": kits_own, "music": music_on}))
 
 
 # ---------- улучшения ----------
@@ -1850,6 +1860,10 @@ func _process(delta: float) -> void:
 	_poll_input()
 	var key_r := _jp(KEY_R)
 	var key_enter := _jp(KEY_ENTER)
+	if mode != "name" and _jp(KEY_M):
+		music_on = not music_on
+		_say("Музыка включена" if music_on else "Музыка выключена", 2.0)
+		_save()
 	if mode == "lair":
 		_update_lair(dt, key_enter)
 	elif mode == "play" and key_r and not autotest:
@@ -1870,6 +1884,7 @@ func _process(delta: float) -> void:
 	_update_cam(dt)
 	_update_lights()
 	_update_amb()
+	_update_music(dt)
 	world.queue_redraw()
 	if shotdir != "":
 		_event_shots()
@@ -1883,6 +1898,54 @@ func _sfx_build() -> void:
 	for n in Sfx.NAMES:
 		Sfx.get_stream(n)
 	set_deferred("sfx_ready", true)
+	for n in Mus.NAMES:
+		Mus.get_stream(n)
+	set_deferred("mus_ready", true)
+
+
+# ---------- музыка: дутар и дойра ----------
+# логово — тихие переборы, день — дорийский лад с дойрой, ночь — медленный хиджаз,
+# погоня — быстрое остинато. Погоня держится ещё 3 секунды после того, как все отстали.
+const MUS_VOL := {"mus_lair": -14.0, "mus_day": -13.0, "mus_night": -15.0, "mus_chase": -11.0}
+
+
+func _music_want() -> String:
+	if not music_on:
+		return ""
+	if mode in ["lair", "name", "diff"]:
+		return "mus_lair"
+	var chasing := false
+	for e: Enemy in enemies:
+		if not e.dead and not _is_civ(e) and e.state == "chase":
+			chasing = true
+	if chasing:
+		mus_calm = 0.0
+		return "mus_chase"
+	if mus_cur == "mus_chase" and mus_calm < 3.0:
+		return "mus_chase"
+	return "mus_day" if _is_day() else "mus_night"
+
+
+func _update_music(dt: float) -> void:
+	mus_calm += dt
+	var want := _music_want()
+	if mus_player == null or not mus_ready:
+		mus_cur = want
+		return
+	var fast: bool = want == "mus_chase" or mus_cur == "mus_chase"
+	if want != mus_cur:
+		mus_vol -= dt * (60.0 if fast else 25.0)
+		if mus_vol <= -38.0 or not mus_player.playing:
+			mus_cur = want
+			mus_vol = -38.0
+			if want == "":
+				mus_player.stop()
+			else:
+				mus_player.stream = Mus.get_stream(want)
+				mus_player.play()
+	elif want != "":
+		mus_vol = minf(float(MUS_VOL[want]), mus_vol + dt * (40.0 if fast else 12.0))
+	mus_player.volume_db = mus_vol
 
 
 # сыграть звук; pos — где он раздался (тише вдали от вора), vol — громкость в децибелах
@@ -10166,6 +10229,44 @@ func _run_scenarios() -> void:
 	mode = "play"
 	var ok32: bool = bark32 and fed32 and block32 and back32 and kicked32
 	out.append("32 guards dog_barks=%s dog_fed=%s shield_blocks=%s shield_back=%s kick_breaks=%s ok=%s" % [str(bark32), str(fed32), str(block32), str(back32), str(kicked32), str(ok32)])
+	# 33. музыка: в логове переборы, ночью хиджаз, днём дорийский лад, в погоне остинато и ещё 3 с после;
+	# M выключает; дорожки собираются кодом, зациклены и не пустые
+	music_on = true
+	mode = "lair"
+	var lair33: bool = _music_want() == "mus_lair"
+	start_district = 0
+	daytime = false
+	_new_run()
+	enemies = []
+	var g33 := _enemy("guard", 20.0, 30.0, [Vector2(20.0, 30.0)])
+	mus_cur = _music_want()
+	var night33: bool = mus_cur == "mus_night"
+	g33.state = "chase"
+	mus_cur = _music_want()
+	var chase33: bool = mus_cur == "mus_chase"
+	g33.state = "patrol"
+	_update_music(1.0)
+	var hold33: bool = _music_want() == "mus_chase"
+	_update_music(2.5)
+	var back33: bool = _music_want() == "mus_night"
+	daytime = true
+	_advance_clock_to(DAY_START)
+	_new_run()
+	mus_cur = ""
+	var day33: bool = _music_want() == "mus_day"
+	music_on = false
+	var off33: bool = _music_want() == ""
+	music_on = true
+	daytime = false
+	var w33: AudioStreamWAV = Mus.get_stream("mus_chase")
+	var peak33 := 0
+	for i33 in range(0, w33.data.size() - 1, 200):
+		peak33 = maxi(peak33, absi(w33.data.decode_s16(i33)))
+	var track33: bool = w33.loop_mode == AudioStreamWAV.LOOP_FORWARD and absf(float(w33.data.size() / 2) / float(Mus.RATE) - 12.8) < 0.1 and peak33 > 8000
+	enemies = []
+	mode = "play"
+	var ok33: bool = lair33 and night33 and chase33 and hold33 and back33 and day33 and off33 and track33
+	out.append("33 music lair=%s night=%s chase=%s hold=%s calm=%s day=%s off=%s track=%s ok=%s" % [str(lair33), str(night33), str(chase33), str(hold33), str(back33), str(day33), str(off33), str(track33), str(ok33)])
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(save_path))
 	for l in out:
 		print("SCN ", l)

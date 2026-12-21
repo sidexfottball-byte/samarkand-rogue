@@ -70,6 +70,7 @@ echo "$out" | grep -q "SCN 29 jitter .*ok=true" || { echo "ПЛОХО: что-т
 echo "$out" | grep -q "SCN 30 shahizinda .*ok=true" || { echo "ПЛОХО: Шахи-Зинда (открытие, люди, ловушки)"; fail=1; }
 echo "$out" | grep -q "SCN 31 palace .*ok=true" || { echo "ПЛОХО: дворец и концовки"; fail=1; }
 echo "$out" | grep -q "SCN 32 guards .*ok=true" || { echo "ПЛОХО: пёс, щитоносец, пинок"; fail=1; }
+echo "$out" | grep -q "SCN 33 music .*ok=true" || { echo "ПЛОХО: музыка"; fail=1; }
 
 [ "$fail" = 0 ] && echo "ВСЁ ОК" || echo "ЕСТЬ ОШИБКИ"
 exit $fail
