@@ -1,0 +1,204 @@
+extends RefCounted
+# Персонаж 38×56 с полями для оружия. Опора ног и экранный масштаб прежние.
+const Rig = preload("res://rig.gd")
+const Ink = Color("20192c")
+const Silk = Color("36cfc3")
+const Jade = Color("138987")
+const Deep = Color("115064")
+const Gold = Color("f6bc55")
+const Complexion = Color("e6a16c")
+const Shade = Color("b76747")
+const Sun = Color("ffce91")
+const Hair = Color("301f29")
+const Lock = Color("563031")
+const Glint = Color("884732")
+const Boot = Color("693830")
+const Edge = Color("af633b")
+const Linen = Color("f1d8a4")
+var im := Image.create(62,60,false,Image.FORMAT_RGBA8)
+
+static func facing(v: Vector2) -> Array:
+	var sector := posmod(roundi(v.angle()*4.0/PI),8)
+	return [["right",false],["se",false],["down",false],["se",true],["right",true],["ne",true],["up",false],["ne",false]][sector]
+
+func box(x: int,y: int,w: int,h: int,c: Color):
+	var r := Rect2i(x,y,w,h).intersection(Rect2i(0,0,62,60))
+	if r.has_area():
+		im.fill_rect(r,c)
+
+func oval(x: int,y: int,w: int,h: int,c: Color):
+	for j in range(-h,h+1):
+		var r := roundi(w*sqrt(maxf(0,1.0-float(j*j)/float(h*h))))
+		box(x-r,y+j,r*2+1,1,c)
+
+func stroke(a: Vector2i,b: Vector2i,width: int,c: Color):
+	var n := maxi(1,maxi(absi(a.x-b.x),absi(a.y-b.y)))
+	for i in n+1:
+		var p := Vector2(a).lerp(b,float(i)/n).round()
+		box(int(p.x)-width/2,int(p.y)-width/2,width,width,c)
+
+func head(x: int,y: int,dir: String,hat: bool,blink: bool,glance: int):
+	var side := dir=="right"
+	var back := dir in ["ne","up"]
+	var dx := 5 if side else (3 if dir in ["se","ne"] else 0)
+	oval(x,y,10,11,Hair)
+	oval(x-1,y-2,9,8,Lock)
+	for i in 5:
+		box(x-8+i*3,y-6+(i%3),2,3,Glint)
+	if dir!="up":
+		oval(x+dx,y+2,7 if side else 9,9,Shade)
+		oval(x+dx+1,y+1,6 if side else 8,8,Complexion)
+		box(x+dx+2,y,4,2,Sun)
+		if back:
+			oval(x-2,y,10,10,Hair)
+			oval(x-3,y-2,8,8,Lock)
+		else:
+			var eyes := [x+8] if side else [x+dx-4,x+dx+4]
+			for eye in eyes:
+				box(eye-2,y,5,1,Hair)
+				box(eye-1,y+1,3,1,Lock)
+				box(eye-1,y+3,3,1 if blink else 3,Ink)
+				if not blink:
+					box(eye+glance,y+3,1,1,Color("fff0be"))
+			var nose := x+12 if side else x+dx
+			box(nose,y+4,2,2,Sun)
+			box(nose,y+6,2,1,Shade)
+			box(nose-3,y+8,4,1,Lock)
+			for k in 4:
+				box(nose-5+k*2,y+9+k%2,1,1,Lock)
+		oval(x+dx-8,y+3,2,3,Shade)
+		box(x+dx-9,y+1,2,3,Complexion)
+		box(x+dx-8,y+5,1,2,Gold)
+		box(x+dx-7,y-4,2,7,Hair)
+	if hat:
+		oval(x,y-6,11,6,Deep)
+		box(x-10,y-7,21,6,Color("123646"))
+		box(x-10,y-2,21,1,Gold)
+		for k in 5:
+			box(x-9+4*k,y-5,3,1,Linen)
+			box(x-8+4*k,y-6,1,3,Silk)
+	else:
+		oval(x-1,y-6,10,5,Hair)
+		for i in 6:
+			var xx := x-10+i*3
+			var yy := y-8+(i*7)%4
+			stroke(Vector2i(xx,yy),Vector2i(xx+2,yy+4),3,Hair)
+			box(xx,yy,2,2,Lock)
+			box(xx+1,yy-1,2,1,Glint)
+		box(x-3,y-12,6,2,Lock)
+		box(x+2,y-13,3,2,Hair)
+		box(x-9,y-9,3,2,Glint)
+
+func paint(style: String,dir: String,anim: String,frame: int) -> Image:
+	var coat := "chapan" in style
+	var side := dir=="right"
+	var diag := dir in ["se","ne"]
+	var back := dir in ["ne","up"]
+	var running := anim in ["run","dash"]
+	var walking := running or anim in ["walk","stride","sneak"]
+	var loop := anim in ["stride","dash","prowl"]
+	walking = walking or anim=="prowl"
+	var k := frame%12 if loop else (frame%4)*3
+	var t := TAU*k/12.0
+	var idle := anim=="breathe"
+	var pose := Rig._pose("sneak" if anim=="prowl" else ("idle" if idle else anim),k/3 if loop else frame)
+	var wave := sin(t) if walking else 0.0
+	var crouch := int(pose.crouch)*2
+	var bob := -roundi(absf(wave)*(3 if running else 2)) if walking else int(pose.by)*2
+	if idle:
+		bob = -1 if frame in [2,3,4,5,10,11,12,13] else 0
+	var lean := int(pose.lean)*2 if side or diag else 0
+	var x := 31+lean
+	var y := 27+bob+crouch
+	var robe := Color("206474") if coat else Color("384478")
+	var dark := Color("133548") if coat else Color("202442")
+	var sleeve := robe if coat else Linen
+	var fw := 1 if diag else 0
+	for signum in [-1,1]:
+		var step: float = signum*wave
+		var bx: int = 31+signum*(2 if side else 5)+roundi(step*(8 if side else 4*fw))
+		var by := 56-roundi(maxf(0,cos(t)*signum)*(5 if running else 4)) if walking else 56
+		if anim=="vault":
+			bx += signum*[2,5,6,4,6,2][frame%6]
+			by -= [0,3,6,7,3,0][frame%6]+signum*2
+		if anim=="kick" and signum==1:
+			bx += [2,9,14,4][frame%6]
+			by -= [3,9,13,5][frame%6]
+		var leg := Vector2i(bx,by-4)
+		stroke(Vector2i(31+signum*3,y+12),leg,6,Ink)
+		stroke(Vector2i(31+signum*3,y+12),leg,4,Color("40435b"))
+		box(bx-3,by-6,7,7,Boot)
+		box(bx-3,by-6,7,1,Edge)
+		box(bx-3,by-1,9,2,Ink)
+		box(bx-2,by-2,8,2,Boot)
+		box(bx+2,by-2,3,1,Edge)
+	var w := 6 if side else (7 if diag else 8)
+	var hem := y+(19 if coat else 15)
+	for j in range(y,hem):
+		var mid := roundi(lerpf(x,31.0,float(j-y)/(hem-y)))
+		var width := w+(2 if coat and j>y+11 else 0)
+		box(mid-width,j,2*width+1,1,dark)
+		box(mid-width+2,j,2*width-4,1,robe)
+		if j>y+11:
+			box(mid-4,j,2,1,dark)
+			box(mid+2,j,1,1,robe.lightened(0.18))
+	box(31-w,hem-2,2*w+1,1,Gold)
+	if not back:
+		for i in 2:
+			var seam := x+(4 if side else fw*2)+i*4-2
+			box(seam,y+1,1,10,Gold)
+			for j in 3:
+				box(seam-1,y+3+3*j,3,1,Gold)
+	box(31-w,y+9,w*2+1,4,Color("a32d39"))
+	box(31-w,y+9,w*2+1,1,Color("f45f43"))
+	box(30+fw*3,y+10,4,3,Gold)
+	box(24,y+11,5,5,Boot)
+	box(25,y+12,3,1,Gold)
+	for signum in [-1,1]:
+		if side and signum<0:
+			continue
+		var sh := Vector2i(x+(0 if side else signum*w),y+3)
+		var hand := sh+Vector2i(signum,10)
+		if walking:
+			hand.x -= roundi(wave*signum*(7 if side or diag else 2))
+			hand.y -= roundi(signum*cos(t)*2)
+		if pose.arm!=null:
+			var arm: Array = pose.arm.near if signum==1 else pose.arm.far
+			hand = sh+Vector2i(arm[0]*2 if side or diag else signum*arm[2],arm[1]*2)
+		stroke(sh,hand,6,dark)
+		stroke(sh,hand,4,sleeve)
+		box(hand.x-2,hand.y-2,5,2,Edge)
+		box(hand.x-2,hand.y,5,3,Complexion)
+		if signum==1 and pose.arm!=null:
+			var item: String = pose.arm.get("item","")
+			if item in ["dagger","sabre","pick"]:
+				var end := hand+Vector2i(11 if item=="sabre" else 7,-8 if item!="pick" else -2)
+				stroke(hand,end,2,Color("bddeeb"))
+				box(hand.x+1,hand.y-3,2,5,Gold)
+			elif item in ["purse","non"]:
+				oval(hand.x+3,hand.y+3,3,3,Gold)
+	head(x,y-12+(0 if idle or walking else int(pose.hd)),dir,"doppi" in style,idle and frame==7,-1 if idle and frame in [11,12,13] else 0)
+	var scarf := y+1
+	for j in 13:
+		var flap := roundi(sin(j*0.44+frame*(TAU/12))*j/9.0)
+		var sy := scarf+flap+(j/4 if walking else j/2)
+		box(x-6-j,sy,1,4,Deep)
+		box(x-6-j,sy,1,2,Silk if j%6==0 else Jade)
+	oval(x,scarf,9,3,Deep)
+	box(x-8,scarf-2,17,3,Jade)
+	box(x-6,scarf-2,12,1,Silk)
+	box(x-2,scarf,7,1,Silk)
+	box(x-7,scarf+1,2,3,Gold)
+	var art := im.duplicate() as Image
+	for iy in range(1,59):
+		for ix in range(1,61):
+			if im.get_pixel(ix,iy).a==0 and (im.get_pixel(ix-1,iy).a+im.get_pixel(ix+1,iy).a+im.get_pixel(ix,iy-1).a+im.get_pixel(ix,iy+1).a)>0:
+				art.set_pixel(ix,iy,Ink)
+	if pose.has("lie"):
+		art.rotate_90(COUNTERCLOCKWISE)
+		var r := art.get_used_rect()
+		var result := Image.create(62,60,false,Image.FORMAT_RGBA8)
+		result.blit_rect(art,r,Vector2i((62-r.size.x)/2,59-r.size.y))
+		art = result
+	art.resize(93,90,Image.INTERPOLATE_NEAREST)
+	return art

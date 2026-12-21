@@ -5,6 +5,7 @@ extends RefCounted
 
 const K := Color("14101c")
 const TILE := 16
+const Thief = preload("res://thief.gd")
 const Rig := preload("res://rig.gd")
 
 static var _imgs := {}
@@ -1256,6 +1257,9 @@ static func tex(name: String, frame: int = 0) -> ImageTexture:
 
 # Деталь в масштабе экрана, только для нужных кадров. Размер силуэта и точка опоры прежние.
 static func costume(name: String,frame: int) -> Image:
+	if name.begins_with("rig:hero"):
+		var parts := name.split(":")
+		return Thief.new().paint(parts[1],parts[2],parts[3],frame)
 	var source := img(name,frame)
 	var sheet: Image = source.duplicate()
 	sheet.resize(source.get_width()*3,source.get_height()*3,Image.INTERPOLATE_NEAREST)

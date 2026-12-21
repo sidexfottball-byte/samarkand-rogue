@@ -3973,7 +3973,7 @@ func _dir_flip(angle: float) -> Array:
 
 
 func _spr_rig(style: String, face: float, anim: String, frame: int, pos: Vector2, mod: Color = Color.WHITE) -> void:
-	var df := _dir_flip(face)
+	var df := Pix.Thief.facing(Vector2.from_angle(face)) if style.begins_with("hero") else _dir_flip(face)
 	Pix.spr(world, "rig:%s:%s:%s" % [style, df[0], anim], pos, 3, frame, df[1], mod)
 
 
@@ -4277,10 +4277,17 @@ func _draw_hero() -> void:
 		frame = int(h.t * 5.0) % 2
 	elif h.moving:
 		anim = "sneak" if h.sneaking else "stride"
-		frame = int(h.stride_distance/16.0)%4 if h.sneaking else int(h.stride_distance/10.5)%8
+		if style.begins_with("hero"):
+			anim = "prowl" if h.sneaking else "stride"
+			frame = int(h.stride_distance/(5.4 if h.sneaking else 7.0))%12
+		else:
+			frame = int(h.stride_distance/16.0)%4 if h.sneaking else int(h.stride_distance/10.5)%8
 	else:
 		anim = "crouch" if h.sneaking else "idle"
 		frame = int(h.t * 1.5) % 2
+		if not h.sneaking and style.begins_with("hero"):
+			anim = "breathe"
+			frame = int(h.t*5)%16
 	var mod := Color.WHITE
 	if h.flash > 0.0:
 		mod = Color(1.6, 0.6, 0.6)

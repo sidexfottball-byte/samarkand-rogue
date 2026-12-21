@@ -707,5 +707,15 @@ func draw_actor(g,c) -> void:
 	elif motion.length()>0.05 or (place=="roof" and velocity.length()>20):
 		anim = "sneak" if g.inp.sneak else ("run" if place=="roof" else "walk")
 		frame = int(gait if place=="roof" else g.time*10)%4
+	if style.begins_with("hero") and anim!="vault":
+		var look := Pix.Thief.facing(f)
+		dir = look[0]
+		flip = look[1]
+		if anim=="idle":
+			anim = "breathe"
+			frame = int(g.time*5)%16
+		elif anim in ["run","walk","sneak"]:
+			anim = "prowl" if anim=="sneak" else ("dash" if anim=="run" else "stride")
+			frame = int(gait*3 if place=="roof" else g.time*(20 if g.inp.sneak else 30))%12
 	Pix.shadow(c,pos,22-lift*0.1,0.48-lift*0.003)
 	Pix.spr(c,"rig:%s:%s:%s"%[style,dir,anim],(pos-Vector2(0,lift)).round(),3,frame,flip)
