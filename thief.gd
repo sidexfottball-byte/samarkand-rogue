@@ -16,6 +16,7 @@ const Boot = Color("693830")
 const Edge = Color("af633b")
 const Linen = Color("f1d8a4")
 var im := Image.create(62,60,false,Image.FORMAT_RGBA8)
+var grip := Vector2(31,40)   # где ближняя ладонь: сюда игра вкладывает оружие
 
 static func facing(v: Vector2) -> Array:
 	var sector := posmod(roundi(v.angle()*4.0/PI),8)
@@ -291,6 +292,7 @@ func paint(style: String,dir: String,anim: String,frame: int) -> Image:
 		if pose.arm!=null:
 			var arm: Array = pose.arm.near if signum==1 else pose.arm.far
 			hand = sh+Vector2i(arm[0]*2 if side or diag else signum*arm[2],arm[1]*2)
+		if signum==1: grip = Vector2(hand)
 		stroke(sh,hand,6,dark)
 		stroke(sh,hand,4,sleeve)
 		if not hero:
@@ -300,7 +302,8 @@ func paint(style: String,dir: String,anim: String,frame: int) -> Image:
 		box(hand.x-2,hand.y,5,3,complexion)
 		if signum==1 and pose.arm!=null:
 			var item: String = pose.arm.get("item","")
-			if item in ["dagger","sabre","pick"]:
+			# в ударе клинок рисует сама игра, иначе их в руке было бы два
+			if item in ["dagger","sabre","pick"] and not anim in ["stab","slash"]:
 				var end := hand+Vector2i(11 if item=="sabre" else 7,-8 if item!="pick" else -2)
 				stroke(hand,end,2,Color("bddeeb"))
 				box(hand.x+1,hand.y-3,2,5,Gold)

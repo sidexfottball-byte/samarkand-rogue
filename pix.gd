@@ -490,26 +490,38 @@ static func _make(name: String, frame: int) -> Image:
 			_p(i, 21, 1, Color("aab4c0"))
 			return i
 		"spear":
-			var i := _img(32, 3)
-			_r(i, 0, 1, 25, 1, Color("6b4a2b"))
-			_r(i, 25, 0, 4, 3, Color("dfe6ea"))
-			_r(i, 29, 1, 3, 1, Color("dfe6ea"))
+			# листовидный наконечник с красной кистью
+			var i := _img(33, 5)
+			_r(i, 0, 2, 24, 1, Color("c98a45"))
+			_r(i, 0, 3, 24, 1, Color("3a2012"))
+			_r(i, 23, 1, 2, 3, Color("b8392b"))
+			_r(i, 25, 2, 1, 1, Color("8a98ab"))
+			_r(i, 26, 1, 2, 3, Color("aab4c0"))
+			_r(i, 28, 1, 2, 2, Color("f2f6fa"))
+			_r(i, 27, 0, 2, 5, Color("aab4c0"))
+			_r(i, 27, 1, 3, 2, Color("f2f6fa"))
+			_r(i, 30, 2, 3, 1, Color("f2f6fa"))
 			return i
 		"bow":
-			var i := _img(7, 18)
-			for y in 18:
-				var d := absf(float(y) - 8.5) / 8.5
-				_p(i, 5 - int((1.0 - d * d) * 4.0), y, Color("8a5a2e"))
-			_r(i, 5, 1, 1, 16, Color(1, 1, 1, 0.55))
+			var i := _img(8, 20)
+			_r(i, 1, 1, 1, 18, Color(0.9, 0.9, 0.85, 0.5))
+			for y in 20:
+				var d := absf(float(y) - 9.5) / 9.5
+				var bx := 1 + int((1.0 - d * d) * 4.4)
+				_p(i, bx, y, Color("c98a45"))
+				_p(i, bx + 1, y, Color("3a2012"))
+			_r(i, 5, 8, 2, 4, Color("b8392b"))
 			return i
 		"mace":
 			var i := _img(18, 7)
-			_r(i, 0, 3, 12, 1, Color("4a3020"))
-			_ell(i, 14, 3, 3, 3, Color("f2c230"))
+			_r(i, 0, 3, 12, 1, Color("8a5a2e"))
+			# круглая головка с шипом на конце
+			_r(i, 12, 2, 1, 3, Color("c08a10"))
+			_r(i, 13, 1, 3, 5, Color("f2c230"))
+			_r(i, 12, 2, 5, 3, Color("f2c230"))
+			_r(i, 13, 5, 3, 1, Color("c08a10"))
 			_p(i, 13, 2, Color("fff0a0"))
-			_p(i, 14, 0, Color("c08a10"))
-			_p(i, 14, 6, Color("c08a10"))
-			_p(i, 17, 3, Color("c08a10"))
+			_p(i, 17, 3, Color("dfe6ea"))
 			return i
 		"kumgan":
 			# медный кумган с длинным носиком
@@ -1263,8 +1275,41 @@ static func costume(name: String,frame: int) -> Image:
 static func detailed(name: String,frame: int) -> ImageTexture:
 	var key := "fine:%s#%d"%[name,frame]
 	if not _texs.has(key):
-		_texs[key] = ImageTexture.create_from_image(costume(name,frame))
+		var parts := name.split(":")
+		var painter = Thief.new()
+		_texs[key] = ImageTexture.create_from_image(painter.paint(parts[1],parts[2],parts[3],frame))
+		_grips[key] = painter.grip
 	return _texs[key]
+
+
+# где на экране ладонь персонажа в этом кадре (pos — ноги, как у spr)
+static var _grips := {}
+static func hand_of(name: String, frame: int, pos: Vector2, flip: bool) -> Vector2:
+	detailed(name, frame)
+	var g: Vector2 = _grips["fine:%s#%d"%[name,frame]]
+	var off := (g + Vector2(0.5, 0.5)) * 1.5 - Vector2(46.5, 90.0)
+	if flip:
+		off.x = -off.x
+	return pos + off
+
+
+# оружие в ладони: hx — за какое место держат (пиксели картинки от рукояти)
+const GRIP_X := {"dagger": 1.5, "pchak": 2.5, "sword": 2.0, "spear": 11.0, "mace": 2.5, "axe": 3.0, "bow": 5.0, "sling": 1.5, "bl_pchak": 2.5, "bl_sabre": 2.0, "bl_star": 2.5, "shield": 6.0}
+static func held(c: CanvasItem, name: String, hand: Vector2, ang: float, skin: Color = Color("e6a16c"), grip := -1.0) -> void:
+	var t := tex(name, 0)
+	# влево смотрящее оружие переворачиваем, чтобы клинок не оказался вверх ногами
+	var side := 3.0 if cos(ang) >= -0.01 else -3.0
+	c.draw_set_transform(hand, ang, Vector2(3.0, side))
+	c.draw_texture(t, Vector2(-(grip if grip >= 0.0 else float(GRIP_X.get(name, 2.0))), -t.get_height() / 2.0))
+	c.draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+	fist(c, hand, skin)
+
+
+# пальцы поверх рукояти
+static func fist(c: CanvasItem, hand: Vector2, skin: Color) -> void:
+	c.draw_rect(Rect2(hand.x - 4.0, hand.y - 4.0, 8.0, 8.0), Color("20192c"))
+	c.draw_rect(Rect2(hand.x - 3.0, hand.y - 3.0, 6.0, 6.0), skin)
+	c.draw_rect(Rect2(hand.x - 3.0, hand.y + 1.0, 6.0, 2.0), skin.darkened(0.28))
 
 static func spr(c: CanvasItem, name: String, pos: Vector2, s: int = 3, frame: int = 0, flip: bool = false, mod: Color = Color.WHITE) -> void:
 	# pos: низ по центру спрайта (ноги)

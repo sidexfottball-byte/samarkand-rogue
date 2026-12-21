@@ -438,6 +438,7 @@ var lair_sel := 0
 var hero_name := ""
 var kit := "knife"            # своё оружие: нож, праща или сабля
 var kits_own: Array = ["knife"]
+var hero_look := ["hero", "breathe", 0]   # что сейчас нарисовано: чтобы найти ладонь
 var hero_drag = null          # тело, которое тащит вор
 var alarm_t := 0.0            # нашли тело: стража настороже
 var difficulty := "pickpocket"
@@ -4298,6 +4299,14 @@ func _draw_hero() -> void:
 	elif h.sick_t > 0.0:
 		mod = Color(0.8, 1.05, 0.7)
 	Pix.shadow(c, h.pos + Vector2(0, -3), 22.0, 0.5)
+	hero_look = [style, anim, frame]
+	# если вор смотрит от нас, оружие за телом
+	var back_view: bool = String(Pix.Thief.facing(Vector2.from_angle(face))[0]) in ["up", "ne"]
+	var rest_spear: bool = h.atk_t <= 0.0 and _stolen_active() and h.weapon["id"] == "spear" and h.carry == null
+	var behind: bool = back_view or rest_spear
+	if behind and not h.dead and h.roll_t <= 0.0 and h.cover_t <= 0.0:
+		_draw_hero_weapon()
+		_draw_hero_hold()
 	if h.atk_t > 0.0 and h.spin:
 		# круговой удар саблей: вор крутится на месте
 		var sp := 1.0 - h.atk_t / h.atk_dur
@@ -4323,9 +4332,11 @@ func _draw_hero() -> void:
 			c.draw_line(Vector2(-24 + k * 15, -24), Vector2(-20 + k * 15, 26), Color("e0b040"), 3.0)
 		c.draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 		return
-	if not h.dead and h.roll_t <= 0.0:
+	if not behind and not h.dead and h.roll_t <= 0.0:
 		_draw_hero_weapon()
 		_draw_hero_hold()
+	elif rest_spear and not back_view and not h.dead and h.roll_t <= 0.0 and h.steal == null and h.pick == null:
+		Pix.fist(c, _hand(style, anim, frame, face, h.pos), Color("e6a16c"))
 	if h.wet_t > 0.0:
 		# с мокрого халата капает
 		for k in 4:
@@ -4346,16 +4357,27 @@ func _atk_anim() -> String:
 	return "stab"
 
 
+# ладонь персонажа в нужном кадре
+func _hand(style: String, anim: String, frame: int, face: float, pos: Vector2) -> Vector2:
+	var df := Pix.Thief.facing(Vector2.from_angle(face))
+	return Pix.hand_of("rig:%s:%s:%s" % [style, df[0], anim], frame, pos, df[1])
+
+
+# угол для стороны: a задан для взгляда вправо
+func _side_ang(face: float, a: float) -> float:
+	return a if cos(face) >= -0.01 else PI - a
+
+
 func _draw_hero_weapon() -> void:
 	var h := hero
 	if h.atk_t <= 0.0:
 		return
 	var w := _weapon_def()
 	var prog := 1.0 - h.atk_t / h.atk_dur
-	var hand := h.pos + Vector2(0, -34)
+	var hand := _hand(hero_look[0], hero_look[1], hero_look[2], h.face, h.pos)
 	var dir := Vector2.from_angle(h.face)
 	if w["kind"] == "bow":
-		Pix.weapon(world, "bow", hand + dir * 18.0, h.face, 3)
+		Pix.held(world, "bow", hand, h.face)
 		return
 	if w["kind"] == "sling":
 		# раскрутка пращи над головой
@@ -4367,13 +4389,15 @@ func _draw_hero_weapon() -> void:
 	var rng: float = float(w["range"])
 	if _stolen_active() and h.weapon["id"] == "spear":
 		var ext := sin(prog * PI) * 70.0
-		Pix.weapon(world, "spear", hand + dir * (30.0 + ext) - dir * 30.0, h.face, 3)
+		# древко скользит в ладони: копьё выходит вперёд, а рука остаётся на нём
+		Pix.held(world, "spear", hand, h.face, Color("e6a16c"), maxf(0.0, 11.0 - ext * 0.2))
 		return
 	var arc: float = float(w["arc"])
 	var a0 := h.face - arc * 0.5 + arc * prog
 	var spr := String(w["spr"])
-	Pix.weapon(world, spr, hand + Vector2.from_angle(a0) * 14.0, a0, 3)
+	Pix.held(world, spr, hand, a0)
 	var shown := clampf(prog * 1.3, 0.0, 1.0)
+	hand = h.pos + Vector2(0, -34)   # дуга удара идёт вокруг тела
 	world.draw_arc(hand, rng * 0.85, h.face - arc * 0.5, h.face - arc * 0.5 + arc * shown, 12, Color(1, 1, 1, 0.55), 5.0)
 	world.draw_arc(hand, rng * 0.95, h.face - arc * 0.5, h.face - arc * 0.5 + arc * shown, 12, Color(0.8, 0.9, 1.0, 0.25), 8.0)
 
@@ -4441,15 +4465,31 @@ func _draw_enemy(e: Enemy) -> void:
 	var lantern_back := e.type == "watch" and sin(e.face) < -0.3
 	if e.type == "watch" and lantern_back and not e.dead:
 		Pix.spr(c, "lantern", _lantern_pos(e) + Vector2(0, 14), 3, 0)
+	# оружие: если стражник смотрит от нас, оно за телом
+	var back_view: bool = String(Pix.Thief.facing(Vector2.from_angle(e.face))[0]) in ["up", "ne"]
+	# копьё в дозоре стоит за плечом, чтобы древко не пересекало лицо
+	var rest_spear: bool = e.type == "guard" and e.wid != "sabre" and e.armed and not e.dead and not (e.windup > 0.0 or e.swing > 0.0 or e.state == "chase")
+	var behind: bool = back_view or rest_spear
+	if behind:
+		_draw_enemy_weapon(e, style, anim, frame)
 	_spr_rig(style, e.face, anim, frame, e.pos + Vector2(0, 0 if not e.dead else 8), mod)
+	if not behind:
+		_draw_enemy_weapon(e, style, anim, frame)
+	elif rest_spear and not back_view:
+		Pix.fist(c, _hand(style, anim, frame, e.face, e.pos), Rig.STYLES[style]["skin"])
 	if e.type == "watch":
 		if e.dead:
 			Pix.spr(c, "lantern", e.pos + Vector2(30, 4), 3, 1)
 		elif not lantern_back:
 			Pix.spr(c, "lantern", _lantern_pos(e) + Vector2(0, 14), 3, 0)
+
+
+func _draw_enemy_weapon(e: Enemy, style: String, anim: String, frame: int) -> void:
 	if e.dead or not e.armed:
 		return
-	var hand := e.pos + Vector2(0, -34)
+	var c := world
+	var hand := _hand(style, anim, frame, e.face, e.pos)
+	var skin: Color = Rig.STYLES[style]["skin"]
 	var dir := Vector2.from_angle(e.face)
 	if e.windup > 0.0:
 		var ad := e.atk_dir
@@ -4459,36 +4499,45 @@ func _draw_enemy(e: Enemy) -> void:
 		var ln: float = {"guard": 140.0, "watch": 122.0, "archer": 460.0, "shield": 110.0}.get(e.type, 120.0)
 		c.draw_line(e.pos, e.pos + ad * ln, Color(1, 0.2, 0.2, 0.15 + a * 0.5), 3.0 + a * 4.0)
 		dir = ad
+	# в бою оружие наготове, в дозоре опущено
+	var fight := e.windup > 0.0 or e.swing > 0.0 or e.state == "chase"
+	var face := dir.angle()
+	var sx := 1.0 if cos(face) >= -0.01 else -1.0
+	var swing_k := 1.0 - e.swing / 0.3
 	if e.type == "shield":
 		# щит впереди (сбит пинком — опущен), булава в руке
-		var ma := dir.angle() - 0.9
+		var ma := _side_ang(face, 0.85)
 		if e.windup > 0.0:
-			ma = dir.angle() - 1.6
+			ma = face - 1.6 * sx
 		elif e.swing > 0.0:
-			ma = dir.angle() - 1.6 + 2.2 * (1.0 - e.swing / 0.3)
-		Pix.weapon(c, "mace", hand + Vector2.from_angle(ma) * 6.0, ma, 3)
+			ma = face + (-1.6 + 2.2 * swing_k) * sx
+		Pix.held(c, "mace", hand, ma, skin)
 		var sp := e.pos + dir * (20.0 if e.brk_t <= 0.0 else 8.0) + Vector2(0, -30 if e.brk_t <= 0.0 else -10)
 		if sin(e.face) < -0.3:
 			sp.y -= 4.0
 		Pix.spr(c, "shield", sp + Vector2(0, 18), 3, 0, false, Color(0.8, 0.8, 0.8) if e.brk_t > 0.0 else Color.WHITE)
 	elif e.type == "guard" and e.wid != "sabre":
-		var ext := 0.0
-		if e.swing > 0.0:
-			ext = sin((1.0 - e.swing / 0.3) * PI) * 60.0
-		elif e.windup > 0.0:
-			ext = -14.0
-		Pix.weapon(c, "spear", hand + dir * (28.0 + ext) - dir * 28.0, dir.angle(), 3)
+		if fight:
+			var ext := 0.0
+			if e.swing > 0.0:
+				ext = sin(swing_k * PI) * 40.0
+			elif e.windup > 0.0:
+				ext = -14.0
+			Pix.held(c, "spear", hand, face, skin, maxf(0.0, 11.0 - ext / 3.0))
+		else:
+			# копьё стоймя, остриём вверх
+			Pix.held(c, "spear", hand, -PI / 2.0 + 0.17 * sx, skin, 6.0)
 	elif e.type == "watch" or e.wid == "sabre":
 		# сабля: в замахе отведена назад, в ударе проходит дугой
-		var sa := dir.angle() + 0.9
+		var sa := _side_ang(face, 0.75)
 		if e.windup > 0.0:
-			sa = dir.angle() - 1.3
+			sa = face - 2.0 * sx
 		elif e.swing > 0.0:
-			sa = dir.angle() - 1.3 + 2.4 * (1.0 - e.swing / 0.3)
-		Pix.weapon(c, "sword", hand + Vector2.from_angle(sa) * 6.0, sa, 3)
+			sa = face + (-2.0 + 2.8 * swing_k) * sx
+		Pix.held(c, "sword", hand, sa, skin)
 	else:
-		Pix.weapon(c, "bow", hand + dir * 16.0, dir.angle(), 3)
-
+		# лук: целится по выстрелу, в дозоре держит стоймя
+		Pix.held(c, "bow", hand + (dir * 4.0 if fight else Vector2(sx * 9.0, 0.0)), face if fight else _side_ang(face, 0.0), skin)
 
 func _draw_proj(p: Dictionary) -> void:
 	var pos: Vector2 = p["pos"]
@@ -5783,13 +5832,18 @@ func _draw_hero_hold() -> void:
 	var h := hero
 	if h.atk_t > 0.0 or h.steal != null or h.pick != null:
 		return
-	var right := cos(h.face) >= 0.0
-	var hand := h.pos + Vector2(14.0 if right else -14.0, -30)
+	var hand := _hand(hero_look[0], hero_look[1], hero_look[2], h.face, h.pos)
 	if h.carry != null and GOODS[h.carry["id"]]["kind"] == "valuable":
 		Pix.spr(world, GOODS[h.carry["id"]]["spr"], hand + Vector2(0, 10), 2)
 	elif _blade_active() or (_stolen_active() and h.weapon["id"] != "bow"):
 		var wd := _weapon_def()
-		Pix.weapon(world, String(wd["spr"]), hand + Vector2(0, 2), 1.15 if right else PI - 1.15, 3)
+		var wspr := String(wd["spr"])
+		var rest := 0.75
+		if wspr == "spear":
+			rest = -1.45
+		elif wspr in ["mace", "axe"]:
+			rest = 0.9
+		Pix.held(world, wspr, hand, _side_ang(h.face, rest), Color("e6a16c"), 6.0 if wspr == "spear" else -1.0)
 
 
 func _draw_trade(c: CanvasItem) -> void:
