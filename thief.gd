@@ -63,9 +63,11 @@ func head(x: int,y: int,dir: String,hat: bool,blink: bool,glance: int):
 			var nose := x+12 if side else x+dx
 			box(nose,y+4,2,2,Sun)
 			box(nose,y+6,2,1,shade)
-			box(nose-3,y+8,4,1,Lock)
-			for k in 4:
-				box(nose-5+k*2,y+9+k%2,1,1,Lock)
+			# в профиль рот и щетина не выходят за край лица
+			var mouth := x+7 if side else nose-3
+			box(mouth,y+8,4,1,Lock)
+			for k in (3 if side else 4):
+				box(mouth-2+k*2,y+9+k%2,1,1,Lock)
 		oval(x+dx-8,y+3,2,3,shade)
 		box(x+dx-9,y+1,2,3,complexion)
 		box(x+dx-8,y+5,1,2,Gold)
@@ -138,17 +140,24 @@ func headdress(st: Dictionary,style: String,x: int,y: int,dir: String):
 	var nose := x+12 if side else x+dx
 	if st.mustache:
 		var col: Color = st.must
-		box(nose-4,y+7,7 if not side else 5,2,col)
-		box(nose-5,y+8,2,2,col)
+		var lip := x+6 if side else nose-4
+		box(lip,y+7,5 if side else 7,2,col)
+		box(lip-1,y+8,2,2,col)
 		if not side: box(nose+3,y+8,2,2,col)
 		if style in ["elder","merchant","emir","smith"]:
 			for j in (8 if style=="elder" else 5):
-				var r := 5-j/2
-				box(nose-r-1,y+10+j,2*r,1,col)
-				box(nose-2,y+10+j,1,1,col.lightened(0.2))
+				var r := (4 if side else 5)-j/2
+				if r<=0: continue
+				# сбоку передний край бороды идёт под подбородком
+				box(x+11-2*r if side else nose-r-1,y+10+j,2*r,1,col)
+				box(x+9-r if side else nose-2,y+10+j,1,1,col.lightened(0.2))
 	elif st.hat=="hood":
-		box(nose-2,y+8,4,1,Color("933843"))
-		box(nose-3,y+9,7,2,complexion)
+		if side:
+			box(x+7,y+8,4,1,Color("933843"))
+			box(x+5,y+9,5,1,complexion)
+		else:
+			box(nose-2,y+8,4,1,Color("933843"))
+			box(nose-3,y+9,7,2,complexion)
 
 func paint(style: String,dir: String,anim: String,frame: int) -> Image:
 	var st: Dictionary = Rig.STYLES[style]
