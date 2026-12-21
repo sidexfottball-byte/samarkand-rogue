@@ -731,6 +731,19 @@ func _load_save() -> void:
 			hero_name = String(d.get("name", ""))
 			# старые сохранения: бесплатного ножа больше нет, все начинают с пращой
 			var fresh: bool = bool(d.get("sling_start", false))
+			larder = {}
+			for lk in d.get("larder", {}):
+				if INGREDIENTS.has(lk):
+					larder[lk] = int(d["larder"][lk])
+			furn_pos = {}
+			for fk in d.get("furn_pos", {}):
+				var fv: Array = d["furn_pos"][fk] if d["furn_pos"][fk] is Array else []
+				if fv.size() == 2:
+					furn_pos[fk] = [float(fv[0]), float(fv[1])]
+			decor = []
+			for dc in d.get("decor", []):
+				if dc is Dictionary and den.DECOR.has(dc.get("id", "")):
+					decor.append({"id": dc["id"], "x": float(dc["x"]), "y": float(dc["y"])})
 			stock_inv = []
 			for it in d.get("inv", []):
 				if it is Dictionary and it.get("k", "") == "weapon" and WEAPONS.has(it.get("id", "")):
@@ -800,7 +813,7 @@ func _save() -> void:
 	var f := FileAccess.open(save_path, FileAccess.WRITE)
 	if f == null:
 		return
-	f.store_string(JSON.stringify({"streets": streets.data(), "tutor": tutor.data(), "bank": bank, "runs": runs, "up": up, "day": daytime, "blades": blades_own, "scripts": scripts, "hunger": hunger, "clock": clock, "day_n": day_n, "rooms": rooms_open, "furn": furn_stock, "placed": placed, "rested": rested, "clothes": clothes_own, "worn": worn, "stash": stash, "heat": heat, "hot_stock": hot_stock, "hot_slots": hot_slots, "jail": jail, "beds": beds, "pantry": pantry, "garden_day": garden_day, "pen": pen, "dest": dest, "name": hero_name, "story": story, "diff": difficulty, "kit": kit, "kits": kits_own, "inv": stock_inv, "sling_start": true, "music": music_on}))
+	f.store_string(JSON.stringify({"streets": streets.data(), "tutor": tutor.data(), "bank": bank, "runs": runs, "up": up, "day": daytime, "blades": blades_own, "scripts": scripts, "hunger": hunger, "clock": clock, "day_n": day_n, "rooms": rooms_open, "furn": furn_stock, "placed": placed, "rested": rested, "clothes": clothes_own, "worn": worn, "stash": stash, "heat": heat, "hot_stock": hot_stock, "hot_slots": hot_slots, "jail": jail, "beds": beds, "pantry": pantry, "garden_day": garden_day, "pen": pen, "dest": dest, "name": hero_name, "story": story, "diff": difficulty, "kit": kit, "kits": kits_own, "inv": stock_inv, "larder": larder, "furn_pos": furn_pos, "decor": decor, "sling_start": true, "music": music_on}))
 
 
 # ---------- улучшения ----------
@@ -858,6 +871,11 @@ var streets = preload("res://streets.gd").new()
 var den = preload("res://den.gd").new()
 var zindan = preload("res://zindan.gd").new()
 var pause = preload("res://bag.gd").new()
+# продукты с базара: из них дома готовят плов и самсу
+const INGREDIENTS := {"ris": ["Рис", 6], "gosht": ["Мясо", 10], "sabzi": ["Морковь", 3], "piyoz": ["Лук", 2], "un": ["Мука", 4]}
+var larder := {}               # что лежит на кухне
+var furn_pos := {}             # куда переставлена мебель в логове
+var decor: Array = []          # купленные украшения: {"id", "x", "y"}
 var stock_inv: Array = []      # вещи, донесённые до логова: идут с вором в следующий забег
 var tutor = preload("res://tutor.gd").new()
 var pending_ending := ""
@@ -1030,6 +1048,7 @@ func _load_district() -> void:
 		lamps.append(Vector4(57.0 * TS, 12.5 * TS, 260.0, 0.6))
 		lamps.append(Vector4(7.0 * TS, 34.5 * TS, 200.0, 0.5))
 	streets.arrive(self)
+	_spawn_grocer()
 	air.setup(self)
 	if shot_tp.x >= 0.0:
 		hero.pos = shot_tp * TS
@@ -1048,6 +1067,33 @@ func _next_district() -> void:
 	trophies += int(GOAL_VALUE[DISTRICTS[district]])
 	district += 1
 	_load_district()
+
+
+# продавец продуктов на базаре и в махалле: мешки с ценой, без окон
+func _spawn_grocer() -> void:
+	if not (lvl.key in ["bazaar", "mahalla"]):
+		return
+	var base: Vector2 = streets.clear_point(self, lvl.start_pos * TS + Vector2(230, -150))
+	var i := 0
+	for id in INGREDIENTS.keys():
+		var p := _prop("sack", 0.0, 0.0, [], false, "grocery", {"good": id, "label": INGREDIENTS[id][0], "grocer": i == 0})
+		p["pos"] = base + Vector2(i * 62, 0)
+		i += 1
+
+
+func _buy_grocery(p: Dictionary) -> void:
+	var id: String = p["good"]
+	var price: int = INGREDIENTS[id][1]
+	if hero.coins + bank < price:
+		_say("Не хватает монет.", 1.5)
+		return
+	var own := mini(hero.coins, price)
+	hero.coins -= own
+	bank -= price - own
+	larder[id] = int(larder.get(id, 0)) + 1
+	_sfx("coin", null, -6.0)
+	_float("+ %s" % INGREDIENTS[id][0], p["pos"] + Vector2(-24, -60), Color("7ee0a0"))
+	_save()
 
 
 func _prop(name: String, tx: float, ty: float, cols: Array, los_block: bool = false, kind: String = "deco", extra: Dictionary = {}) -> Dictionary:
@@ -2973,6 +3019,11 @@ func _actions(_dt: float) -> void:
 		if tgs.get("type", "") in ["trade", "freestall"]:
 			_start_stall_theft(tgs["obj"], 0)
 			return
+		if tgs.get("type", "") == "grocery":
+			var st := 1.2 * _steal_k()
+			h.steal = {"kind": "prop", "obj": tgs["obj"], "t": st, "total": st}
+			h.face = (tgs["obj"]["pos"] - h.pos).angle()
+			return
 	if inp["interact"]:
 		_interact()
 
@@ -3319,6 +3370,8 @@ func _interact_target() -> Dictionary:
 			if tm.refuse_t > 0.0:
 				return {"type": "trade", "obj": best, "label": "%s не торгует с тобой.  F  украсть" % tm.nm}
 			return {"type": "trade", "obj": best, "label": "Торговать: %s    F  украсть" % tm.nm}
+		if best["kind"] == "grocery":
+			return {"type": "grocery", "obj": best, "label": "Купить: %s %d    F  украсть" % [lab, INGREDIENTS[best["good"]][1]]}
 		if best["kind"] == "hide":
 			return {"type": "hide", "obj": best, "label": lab}
 		if best["kind"] == "npc":
@@ -3393,6 +3446,8 @@ func _interact() -> void:
 			h.face = (p["pos"] - h.pos).angle()
 		"trade":
 			_open_trade(tg["obj"])
+		"grocery":
+			_buy_grocery(tg["obj"])
 		"hide":
 			_enter_hide(tg["obj"])
 		"strip":
@@ -3441,6 +3496,11 @@ func _give_weapon(wid: String, dur: int, src: String = "") -> void:
 func _take_prop(p: Dictionary) -> void:
 	var h := hero
 	match p["kind"]:
+		"grocery":
+			var gid: String = p["good"]
+			larder[gid] = int(larder.get(gid, 0)) + 1
+			_float("+ %s" % INGREDIENTS[gid][0], h.pos + Vector2(-30, -90), Color("f4d03f"))
+			return
 		"npc":
 			_say(String(p["say"]), 5.0)
 			return
@@ -4394,6 +4454,12 @@ func _draw_prop(p: Dictionary) -> void:
 			c.draw_circle(pos + Vector2(0, -52), 30.0, Color(1, 0.85, 0.35, 0.07 + 0.05 * sin(time * 3.0)))
 	if tall and hero.pos.y<pos.y and hero.pos.y>pos.y-98 and absf(hero.pos.x-pos.x)<(21 if slim else 59):
 		mod.a = 0.42
+	if p["kind"] == "grocery":
+		if p["grocer"]:
+			streets.person(c, "cook", pos + Vector2(-64, -6), Vector2.DOWN, time, true)
+		var tag := "%s %d" % [p["label"], INGREDIENTS[p["good"]][1]]
+		c.draw_rect(Rect2(pos.x - 29, pos.y + 4, 58, 17), Color(0, 0, 0, 0.6))
+		c.draw_string(ThemeDB.fallback_font, Vector2(pos.x - 29, pos.y + 17), tag, HORIZONTAL_ALIGNMENT_CENTER, 58.0, 12, Color("f4d03f"))
 	Pix.spr(c, nm, pos, 3, 1 if (nm == "astrolabe" and p["taken"]) else 0, false, mod)
 	if mod.a>0.8:
 		air.prop(c,nm,pos)
@@ -4991,6 +5057,14 @@ func _enter_lair() -> void:
 	mode_t = 0.0
 	lair_sel = 0
 	den.enter()
+	# дома инвентарь — это то, что донесено
+	hero.inv = stock_inv
+	hero.weapon = null
+	hero.holster = false
+	hero.bag = []
+	hero.pick = null
+	hero.charge = 0.0
+	pause.open = ""
 	msgs = []
 	floaters = []
 	shake = 0.0
