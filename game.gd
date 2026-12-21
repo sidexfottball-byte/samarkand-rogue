@@ -592,7 +592,18 @@ func _ready() -> void:
 		if a.begins_with("--demo="):
 			var parts := a.substr(7).split(":")
 			hero.coins = int(parts[1]) if parts.size() > 1 else 0
-			if parts[0] == "escape":
+			if parts[0] in ["room","roof","jump"] and not streets.doors.is_empty() and shot != "":
+				streets.index = clampi(hero.coins,0,2)
+				hero.coins = 0
+				hunger = 75
+				if parts[0] == "room":
+					streets.enter(self,false)
+				else:
+					streets.roof()
+					if parts[0] == "jump":
+						streets.pos.x += 130
+						streets.start_jump()
+			elif parts[0] == "escape":
 				_escape()
 			elif parts[0] == "win":
 				hero.key = true
@@ -4495,7 +4506,7 @@ func draw_hud(c: CanvasItem) -> void:
 			_draw_scene(c)
 		return
 	for k in hero.max_hp:
-		Pix.spr_center(c, "heart" if k < hero.hp else "heart0", Vector2(52 + k * 38, 40), 3)
+		Pix.spr_center(c, "heart" if k < hero.hp else "heart0", Vector2(42 + k * 24, 37), 2)
 	c.draw_rect(Rect2(30, 66, 190, 40), Color(0, 0, 0, 0.6))
 	Pix.spr_center(c, "coin", Vector2(52, 86), 3)
 	c.draw_string(f, Vector2(72, 94), "%d" % hero.coins, HORIZONTAL_ALIGNMENT_LEFT, -1, 22, Color("f4d03f"))
@@ -4580,12 +4591,7 @@ func draw_hud(c: CanvasItem) -> void:
 	# заметность: свет и шум
 	var light := _light_at(hero.pos)
 	c.draw_rect(Rect2(30, 636, 210, 68), Color(0, 0, 0, 0.6))
-	c.draw_string(f, Vector2(40, 658), "Сытость", HORIZONTAL_ALIGNMENT_LEFT, -1, 13, Color(1, 1, 1, 0.8))
-	c.draw_rect(Rect2(110, 648, 120, 8), Color("2a2438"))
-	var hc := Color("e8a23a") if hunger >= HUNGRY else (Color("e0453a") if int(time * 4.0) % 2 == 0 or hunger > 0.0 else Color("ff9a7a"))
-	if hero.sick_t > 0.0:
-		hc = Color("9ad04a")
-	c.draw_rect(Rect2(110, 648, 120.0 * hunger / 100.0, 8), hc)
+	streets.food(c,Vector2(43,652),hunger,hero.sick_t>0,2,time)
 	c.draw_string(f, Vector2(40, 678), "Свет", HORIZONTAL_ALIGNMENT_LEFT, -1, 13, Color(1, 1, 1, 0.8))
 	c.draw_rect(Rect2(90, 668, 140, 8), Color("2a2438"))
 	c.draw_rect(Rect2(90, 668, 140.0 * light, 8), Color("f4d03f"))
@@ -5004,8 +5010,7 @@ func _draw_lair_hud(c: CanvasItem) -> void:
 			# дастархан: поесть перед делом
 			Pix.spr_center(c, "plov", Vector2(r.position.x + 32, r.position.y + 24), 2)
 			c.draw_string(f, Vector2(r.position.x + 62, r.position.y + 21), "Дастархан: плов с чаем", HORIZONTAL_ALIGNMENT_LEFT, -1, 20, Color(1, 1, 1, 0.95))
-			c.draw_rect(Rect2(r.position.x + 62, r.position.y + 30, 120, 7), Color("3a3048"))
-			c.draw_rect(Rect2(r.position.x + 62, r.position.y + 30, 120.0 * hunger / 100.0, 7), Color("e8a23a") if hunger >= HUNGRY else Color("e0453a"))
+			streets.food(c,r.position+Vector2(67,34),hunger,false,1,time)
 			c.draw_string(f, Vector2(r.position.x + 190, r.position.y + 38), "сытость %d" % int(hunger), HORIZONTAL_ALIGNMENT_LEFT, -1, 13, Color(1, 1, 1, 0.55))
 			var cc3 := gold if bank >= _meal_cost() else Color("c07060")
 			c.draw_string(f, Vector2(r.position.x, r.position.y + 33), "%d" % _meal_cost(), HORIZONTAL_ALIGNMENT_RIGHT, r.size.x - 16, 22, cc3)

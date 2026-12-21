@@ -449,6 +449,15 @@ static func _make(name: String, frame: int) -> Image:
 			_p(i, 2, 2, Color("fff0a0"))
 			_p(i, 3, 3, Color("c08a10"))
 			return _outline(_shade(i))
+		"bread", "bread_low", "bread_sick":
+			# Самаркандская лепёшка с узорной серединкой. Кадр — число заполненных половин.
+			var base := Color("e49a43") if name=="bread" else (Color("ce5538") if name=="bread_low" else Color("94ad45"))
+			var bread := _from_rows(["..aaa..",".ahhha.","ahbbbaa","ahbabba","aabbbba",".aaaaa.","..bbb.."],{"a":base,"h":base.lightened(0.55),"b":base.darkened(0.36)})
+			for y in 7:
+				for x in 7:
+					if bread.get_pixel(x,y).a>0 and (frame==0 or (frame==1 and x>=4)):
+						bread.set_pixel(x,y,Color("524251") if x in [0,6] or y in [0,6] else Color("302736"))
+			return _outline(bread)
 		"heart", "heart0":
 			var c := Color("e04545") if name == "heart" else Color("3a1a22")
 			var rows := [".rr.rr.", "rwrrrrr", "rrrrrrr", ".rrrrr.", "..rrr..", "...r..."]

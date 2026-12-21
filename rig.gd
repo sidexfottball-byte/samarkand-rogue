@@ -175,7 +175,7 @@ const STYLES := {
 }
 
 # сколько кадров в какой анимации
-const FRAMES := {"idle": 2, "walk": 4, "run": 4, "sneak": 4, "steal": 4, "stab": 4, "pick": 4, "alert": 3, "die": 3,
+const FRAMES := {"vault": 6, "idle": 2, "walk": 4, "run": 4, "sneak": 4, "steal": 4, "stab": 4, "pick": 4, "alert": 3, "die": 3,
 	"slash": 4, "throw": 4, "takedown": 4, "hurt": 2, "climb": 2, "dig": 4, "eat": 2, "drag": 4, "beckon": 2, "play": 2, "search": 2, "doze": 2, "crouch": 2, "kick": 4}
 
 
@@ -277,6 +277,15 @@ static func _item(i: Image, st: Dictionary, item: String, hx: int, hy: int, dir:
 static func _pose(anim: String, f: int) -> Dictionary:
 	var pz := {"phase": 0, "by": 0, "hd": 0, "crouch": 0, "stride": 2, "lift": 1, "lean": 0, "arm": null}
 	match anim:
+		"vault":
+			var k := clampi(f,0,5)
+			pz["lean"] = [2,2,1,1,2,1][k]
+			pz["crouch"] = [2,0,0,0,1,3][k]
+			pz["by"] = [0,-1,-2,-2,-1,0][k]
+			pz["phase"] = [2,0,3,1,0,2][k]
+			pz["lift"] = 4
+			pz["stride"] = [2,4,3,3,4,2][k]
+			pz["arm"] = {"near":[[-4,3,0],[4,-2,0],[6,-3,0],[6,0,0],[4,2,0],[4,5,0]][k],"far":[[3,3,0],[-4,1,0],[-5,1,0],[-4,2,0],[-3,3,0],[-2,4,0]][k],"item":""}
 		"walk":
 			pz["phase"] = f % 4
 			if f % 2 == 1:

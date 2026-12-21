@@ -1,5 +1,6 @@
 extends RefCounted
 # Дополнительные маршруты. В сохранение попадает только прогресс между делами.
+const Decor = preload("res://decor.gd")
 const Pix = preload("res://pix.gd")
 const SITES = {
 	"bazaar": [Vector2(10,32), Vector2(30,24), Vector2(55,28)],
@@ -11,11 +12,49 @@ const GOODS = ["лазурную чашу","счётную книгу","сере
 const CLIENTS = ["Нигора","Ходжа Салим","Карим","Мирзо-домла","Нигора","Карим"]
 const FEES = [55,85,65,75,95,60]
 const ROOFS = [Rect2(64,265,330,274),Rect2(472,190,330,300),Rect2(880,263,330,276)]
-const DOOR = Vector2(510,556)
-const WINDOW = Vector2(202,225)
-const TABLE = Vector2(392,360)
-const BED = Vector2(966,277)
-const WALLS = [Rect2(595,154,60,159),Rect2(595,431,60,172),Rect2(325,307,130,73),Rect2(900,219,129,75)]
+# Центр простенка, проход, вход, окно, стол, курпача, ширма, сундук, боковая перегородка.
+const PLANS = [
+	[610,379,486,207,Vector2(350,462),Vector2(980,275),Vector2(1040,480),Vector2(362,260),Rect2(636,300,142,27)],
+	[760,320,410,415,Vector2(575,480),Vector2(951,494),Vector2(212,462),Vector2(1060,242),Rect2(345,401,155,30)],
+	[492,455,768,1018,Vector2(803,307),Vector2(254,271),Vector2(597,264),Vector2(306,510),Rect2(516,362,193,25)],
+	[683,404,250,890,Vector2(437,278),Vector2(934,508),Vector2(221,285),Vector2(563,490),Rect2(710,324,156,28)],
+	[542,334,870,272,Vector2(750,485),Vector2(326,490),Vector2(1045,484),Vector2(930,246),Rect2(566,409,163,26)],
+	[808,434,362,626,Vector2(343,316),Vector2(1002,290),Vector2(728,313),Vector2(990,516),Rect2(499,155,28,193)]
+]
+const ROOM_BOUNDS = Rect2(145,202,990,383)
+var door: Vector2
+var window_pos: Vector2
+var table_pos: Vector2
+var bed: Vector2
+var screen_pos: Vector2
+var walls: Array[Rect2]
+var blocks: Array[Rect2]
+var route: Array[Vector2]
+var gait := 0.0
+var velocity := Vector2.ZERO
+var land_t := 0.0
+var buffered := 0.0
+var resident_dir := Vector2.LEFT
+var jump_dir := 1
+var split := 0
+var aisle := 0
+
+func configure() -> void:
+	var plan: Array = PLANS[sector+index]
+	split = plan[0]
+	aisle = plan[1]
+	door = Vector2(plan[2],553)
+	window_pos = Vector2(plan[3],221)
+	table_pos = plan[4]
+	bed = plan[5]
+	screen_pos = plan[6]
+	walls = [Rect2(split-24,154,48,aisle-218),Rect2(split-24,aisle+64,48,534-aisle),plan[8]]
+	blocks = walls.duplicate()
+	blocks.append(Rect2(Decor.BENCHES[sector+index]-Vector2(87,44),Vector2(174,58)))
+	blocks.append(Rect2(table_pos-Vector2(68,53),Vector2(136,70)))
+	blocks.append(Rect2(bed-Vector2(61,41),Vector2(122,57)))
+	route = [Vector2(bed.x,aisle),Vector2(247,aisle),Vector2(1040,aisle)]
+
 const STATIONS = [Vector2(200,380),Vector2(150,458),Vector2(540,350),Vector2(640,410),Vector2(373,535),Vector2(110,528)]
 const ACTIONS = ["Открыть тайник","Спать","Поесть","Поговорить с писцом","Выйти на дело","Заказы"]
 var rep := 0
@@ -30,7 +69,7 @@ var searched := []
 var exposed := []
 var rooms := []
 var hidden := false
-const SCREEN = Vector2(1060,350)
+
 var place := "street"
 var index := 0
 var pos := Vector2.ZERO
@@ -188,17 +227,22 @@ func resolve_event(g,help: bool) -> void:
 	event_time = 0
 
 func roof() -> void:
+	velocity = Vector2.ZERO
+	land_t = 0
+	buffered = 0
 	place = "roof"
 	pos = ROOFS[index].get_center()+Vector2(0,80)
 	motion = Vector2.ZERO
 	jump = 0
 
 func enter(g,window: bool) -> void:
+	configure()
+	velocity = Vector2.ZERO
 	hidden = false
 	place = "room"
-	pos = WINDOW+Vector2(0,40) if window else DOOR
+	pos = window_pos+Vector2(0,40) if window else door
 	awake = g._clock_is_day() or exposed[index]
-	resident = Vector2(830,380) if awake else BED
+	resident = route[0] if awake else bed
 	patrol = 0
 	if not rooms[index].is_empty():
 		var memory: Dictionary = rooms[index]
@@ -245,11 +289,23 @@ func tick_inside(g,dt: float) -> void:
 	var step := motion * (112 if g.inp.sneak else 225) * dt
 	if place == "roof":
 		tick_rival(g,dt)
+		land_t = maxf(0,land_t-dt)
 		if jump > 0:
 			jump = maxf(0,jump-dt)
-			pos = origin.lerp(landing,1-jump/0.42)
+			var u := 1.0-jump/0.42
+			pos = origin.lerp(landing, u+0.12*u*(1-u)*(2*u-1))
+			if jump <= 0:
+				land_t = 0.14
+				velocity = Vector2(jump_dir*155,0) if motion.x*jump_dir>0 else Vector2.ZERO
 			return
-		pos = walk(pos,step,ROOFS[index].grow(-18),[])
+		var sprint := 114 if g.inp.sneak else 265
+		velocity = velocity.move_toward(motion*sprint,dt*(2100 if motion.length()>0 else 3000))
+		var before := pos
+		pos = walk(pos,velocity*dt,ROOFS[index].grow(-18),[])
+		gait += pos.distance_to(before)/20.0
+		if g.inp.roll and g.hero.faint_t <= 0:
+			buffered = 0.18
+		buffered = maxf(0,buffered-dt)
 		if x:
 			leave(g)
 		elif z and pos.distance_to(ROOFS[index].get_center()) < 72:
@@ -259,22 +315,24 @@ func tick_inside(g,dt: float) -> void:
 				collect(g,target)
 			rival_state = "gone"
 			message("Вор из «Чёрной нити» отступил.")
-		elif g.inp.roll and g.hero.faint_t <= 0:
-			start_jump()
+		elif buffered>0 and absf(pos.x-ROOFS[index].get_center().x)>=100:
+			if motion.x*(pos.x-ROOFS[index].get_center().x)>=0:
+				start_jump()
+			buffered = 0
 	else:
 		if hidden:
 			tick_room(g,dt)
 			if g.inp.interact:
 				hidden = false
 			return
-		if pos.distance_to(SCREEN)<61 and g.inp.interact and notice<0.7:
+		if pos.distance_to(screen_pos)<61 and g.inp.interact and notice<0.7:
 			hidden = true
 			notice = 0
 			return
-		pos = walk(pos,step,Rect2(145,202,990,383),WALLS)
-		if x and pos.distance_to(DOOR) < 80:
+		pos = walk(pos,step,ROOM_BOUNDS,blocks)
+		if x and pos.distance_to(door) < 80:
 			leave(g)
-		elif z and pos.distance_to(WINDOW) < 75:
+		elif z and pos.distance_to(window_pos) < 75:
 			roof()
 		else:
 			tick_room(g,dt)
@@ -286,6 +344,7 @@ func start_jump() -> void:
 		message("Подойди к боковому краю соседней крыши.")
 		return
 	origin = pos
+	jump_dir = side
 	index = next
 	var r: Rect2 = ROOFS[index]
 	landing = Vector2(r.get_center().x-side*130,clampf(pos.y,r.position.y+26,r.end.y-26))
@@ -309,7 +368,7 @@ func tick_rival(g,dt: float) -> void:
 			message("Вор скрылся. Добычу можно вернуть в следующем забеге.")
 
 func chest() -> Vector2:
-	return [Vector2(293,258),Vector2(1045,486),Vector2(756,254)][(index+sector)%3]
+	return PLANS[sector+index][7]
 
 func collect(g,i: int) -> void:
 	taken[i] = true
@@ -322,17 +381,17 @@ func collect(g,i: int) -> void:
 
 func tick_room(g,dt: float) -> void:
 	var d := resident.distance_to(pos)
-	if not awake and not hidden and ((not g.inp.sneak and motion.length()>0 and d<245) or d<85 or g._clock_is_day()):
+	if not awake and (g._clock_is_day() or (not hidden and ((not g.inp.sneak and motion.length()>0 and d<245) or d<85))):
 		awake = true
 		message("Хозяин проснулся!")
 	if awake:
-		var route := [Vector2(841,371),Vector2(490,371),Vector2(480,493),Vector2(491,371),Vector2(995,371)]
+		resident_dir = resident.direction_to(route[patrol])
 		var goal: Vector2 = route[patrol]
 		resident = resident.move_toward(goal,dt*78)
 		if resident == goal:
 			patrol = (patrol+1)%route.size()
 		var visible := not hidden and d < (165 if g.inp.sneak else 275)
-		for wall in WALLS.slice(0,2):
+		for wall in walls:
 			if blocked_by(wall,pos,resident):
 				visible = false
 		notice = clampf(notice+dt*(0.78 if visible else -0.5),0,1)
@@ -354,7 +413,7 @@ func tick_room(g,dt: float) -> void:
 			progress = 0
 	else:
 		progress = 0
-	if pos.distance_to(TABLE)<85 and g.inp.interact and not searched[index]:
+	if pos.distance_to(table_pos)<85 and g.inp.interact and not searched[index]:
 		searched[index] = true
 		g.hunger = minf(100,g.hunger+18)
 		message("Лепёшка • сытость +18")
@@ -537,11 +596,7 @@ func draw_inside(g,c) -> void:
 	var heading: String = HOMES[sector+index]
 	var hint := ""
 	if place == "roof":
-		for k in 30:
-			var x := k*47
-			var y := 174+(k*73)%148
-			c.draw_rect(Rect2(x,y,46,500),Color("1c2738"))
-			c.draw_rect(Rect2(x+12,y+18,10,16),Color("996342"))
+		Decor.skyline(c,day,g.time)
 		for i in 3:
 			var r: Rect2 = ROOFS[i]
 			c.draw_rect(Rect2(r.position,r.size+Vector2(0,65)),Color("5b3940"))
@@ -554,57 +609,36 @@ func draw_inside(g,c) -> void:
 			c.draw_rect(Rect2(center-Vector2(36,24),Vector2(72,48)),TEAL if job==sector+i else GOLD,false,4)
 			Pix.spr(c,"urn",r.position+Vector2(55,69),3)
 			Pix.spr(c,"plant",r.position+Vector2(280,70),3)
+			for k in 3:
+				Decor.block(c,center.x-26,center.y-13+k*12,52,4,Color("bd8850"))
+			for k in 4:
+				Decor.block(c,r.position.x+12,r.end.y-21-k*5,r.size.x-24,3,Color("875041"))
+			for k in 6:
+				Decor.block(c,r.position.x+20+k*52,r.end.y+9,27,42,INK)
+				Decor.block(c,r.position.x+23+k*52,r.end.y+12,21,32,Color("b26543"))
+			Pix.spr(c,"lantern",r.position+Vector2(35,235),2)
+			Decor.glow(c,r.position+Vector2(35,215),79,g.time)
 			panel(c,Rect2(center.x-113,r.position.y-61,226,40))
 			label(c,Vector2(center.x-113,r.position.y-34),HOMES[sector+i],18,TEAL if job==sector+i else GOLD,226)
 		if rival_state in ["approach","flee"]:
-			person(c,"citizen2",rival,Vector2.RIGHT,g.time)
-			label(c,rival+Vector2(-85,-87),"Чёрная нить",17,Color("ff9880"),170)
+			person(c,"citizen2",rival,Vector2.LEFT if target==2 and rival_state=="flee" or target==0 and rival_state=="approach" else Vector2.RIGHT,g.time)
+			var tag := Vector2(clampf(rival.x-85,5,1105),rival.y-109)
+			c.draw_rect(Rect2(tag,Vector2(170,25)),INK)
+			label(c,tag+Vector2(0,18),"Чёрная нить",16,Color("ffb69e"),170)
 			if rival_state == "flee":
 				Pix.spr(c,"sack",rival+Vector2(19,-22),2)
 		heading = "Крыши  /  "+heading
 		hint = "Пробел у края   Прыжок      Z у люка   В окно      X   Спуститься      E   Перехватить вора"
 	else:
-		panel(c,Rect2(96,107,1088,501))
-		tiles(c,Rect2(121,175,1038,408),Color("604237"),Color("815946"))
-		var rug := Color("913b42") if index==0 else (Color("2d6264") if index==1 else Color("534367"))
-		for x in [220,732]:
-			var r := Rect2(x,304,330,204)
-			c.draw_rect(r,rug)
-			c.draw_rect(r.grow(-8),GOLD,false,3)
-			c.draw_rect(r.grow(-18),GOLD,false,2)
-			for k in 10:
-				for y in [333,479]:
-					var p := Vector2(x+31+30*k,y)
-					c.draw_colored_polygon(PackedVector2Array([p+Vector2.UP*6,p+Vector2.RIGHT*6,p+Vector2.DOWN*6,p+Vector2.LEFT*6]),GOLD)
-		for wall in WALLS.slice(0,2):
-			c.draw_rect(wall,Color("392832"))
-			c.draw_rect(wall.grow(-5),Color("916448"))
-		c.draw_rect(Rect2(151,140,100,58),TEAL)
-		for k in 5:
-			c.draw_rect(Rect2(158+k*19,140,6,58),INK)
-		c.draw_rect(Rect2(455,565,111,30),GOLD)
-		label(c,Vector2(455,587),"X  Выход",16,INK,111)
-		label(c,Vector2(267,166),"Z  Окно",17,TEAL)
-		for k in 4:
-			Pix.spr(c,["urn","coinpile","kumgan","atlas","scrolls","plant"][sector+index],Vector2(350+58*k,211),3)
-		Pix.spr(c,"suzani",Vector2(810,193),3)
-		for k in 3:
-			var panel_pos := SCREEN+Vector2(-48+32*k,-75+5*(k%2))
-			c.draw_rect(Rect2(panel_pos,Vector2(32,85)),rug)
-			c.draw_rect(Rect2(panel_pos,Vector2(32,85)),GOLD,false,3)
-		label(c,SCREEN+Vector2(-60,32),"E  Ширма",16,GOLD,120)
-		Pix.spr(c,"kurpacha",BED,4)
-		Pix.spr(c,"table",TABLE,4)
-		if not searched[index]:
-			Pix.spr(c,"non",TABLE-Vector2(0,40),2)
-		if not taken[index]:
-			Pix.spr(c,"chest",chest(),3)
-			c.draw_rect(Rect2(chest()+Vector2(-39,5),Vector2(78,5)),GOLD)
+		Decor.interior(self,g,c,day)
+		panel(c,Rect2(door.x-54,565,108,32))
+		label(c,door+Vector2(-55,34),"X  Дверь",16,PAPER,110)
+		label(c,window_pos+Vector2(-60,-11),"Z  Окно",15,PAPER,120)
 		if awake:
-			person(c,PEOPLE[sector+index],resident,Vector2.LEFT,g.time)
+			person(c,PEOPLE[sector+index],resident,resident_dir,g.time)
 		else:
-			Pix.spr(c,"rig:%s:down:die"%PEOPLE[sector+index],BED,3,2)
-			label(c,BED+Vector2(28,-49),"Zzz",16,TEAL)
+			Pix.spr(c,"rig:%s:down:die"%PEOPLE[sector+index],bed,3,2)
+			label(c,bed+Vector2(28,-49+sin(g.time*2)*4),"Zzz",16,TEAL)
 		c.draw_rect(Rect2(812,54,300,9),Color("493d46"))
 		c.draw_rect(Rect2(812,54,300*notice,9),Color("f67259"))
 		label(c,Vector2(812,42),"Тревога!" if exposed[index] else ("Житель на ногах" if awake else "Житель спит"),16,GOLD)
@@ -615,13 +649,18 @@ func draw_inside(g,c) -> void:
 	if place=="room" and hidden:
 		hint = "За ширмой тебя не видно. E   Выйти"
 	else:
-		person(c,g._hero_style(),pos-Vector2(0,80*sin(PI*jump/0.42)),motion,g.time)
-	label(c,Vector2(66,56),heading,28,GOLD)
-	label(c,Vector2(67,86),g._clock_text()+"     "+status(g),16)
+		draw_actor(g,c)
+		if place=="room" and pos.distance_to(screen_pos)<65:
+			hint = "E   Спрятаться за ширмой" if notice<0.7 else "Житель тебя видит"
+	label(c,Vector2(44,46),heading,26,GOLD)
+	label(c,Vector2(45,76),g._clock_text()+"     "+status(g),15)
+	for k in g.hero.max_hp:
+		Pix.spr_center(c,"heart" if k<g.hero.hp else "heart0",Vector2(513+k*22,34),2)
+	food(c,Vector2(513,66),g.hunger,g.hero.sick_t>0,2,g.time)
 	panel(c,Rect2(38,640,1204,60))
 	label(c,Vector2(38,677),hint,19,PAPER,1204)
 	if note_time>0:
-		label(c,Vector2(0,629),note,19,TEAL,1280)
+		label(c,Vector2(0,627),note,19,TEAL,1280)
 
 func blocked_by(r: Rect2,a: Vector2,b: Vector2) -> bool:
 	var corners := [r.position, Vector2(r.end.x,r.position.y), r.end, Vector2(r.position.x,r.end.y)]
@@ -629,3 +668,39 @@ func blocked_by(r: Rect2,a: Vector2,b: Vector2) -> bool:
 		if Geometry2D.segment_intersects_segment(a,b,corners[i],corners[(i+1)%4]) != null:
 			return true
 	return false
+
+func food(c,p: Vector2,value: float,sick: bool,scale: int,t: float) -> void:
+	var halves := clampi(ceili(value/5.0),0,20)
+	var art := "bread_sick" if sick else ("bread_low" if value<25 else "bread")
+	for k in 10:
+		var bob := 0 if value>=25 else roundi(sin(t*5+k)*1.5)
+		Pix.spr_center(c,art,p+Vector2(k*(20 if scale==2 else 12),bob),scale,clampi(halves-2*k,0,2))
+
+
+func draw_actor(g,c) -> void:
+	var style: String = g._hero_style()
+	var f := face if motion.length()<0.01 else motion
+	var dir := "right" if absf(f.x)>absf(f.y) else ("down" if f.y>=0 else "up")
+	var flip := dir=="right" and f.x<0
+	var anim := "idle"
+	var frame := int(g.time*2)%2
+	var lift := 0.0
+	if place=="roof" and (jump>0 or land_t>0):
+		var u := 1.0-jump/0.42
+		lift = 4*u*(1-u)*87.0
+		flip = jump_dir<0
+		dir = "right"
+		anim = "vault"
+		frame = mini(4,int(u*5)) if jump>0 else 5
+		if land_t>0:
+			for i in 6:
+				var dust := Vector2((i-2.5)*(5+80*(0.14-land_t)),-sin(land_t*22)*(6+i*2))
+				c.draw_rect(Rect2(landing+dust,Vector2(5,4)),Color(0.94,0.78,0.51,land_t*5))
+	elif place=="room" and progress>0:
+		anim = "pick"
+		frame = int(g.time*9)%4
+	elif motion.length()>0.05 or (place=="roof" and velocity.length()>20):
+		anim = "sneak" if g.inp.sneak else ("run" if place=="roof" else "walk")
+		frame = int(gait if place=="roof" else g.time*10)%4
+	Pix.shadow(c,pos,22-lift*0.1,0.48-lift*0.003)
+	Pix.spr(c,"rig:%s:%s:%s"%[style,dir,anim],(pos-Vector2(0,lift)).round(),3,frame,flip)

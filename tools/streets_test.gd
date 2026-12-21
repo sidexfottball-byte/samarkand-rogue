@@ -34,16 +34,12 @@ static func run(g) -> bool:
 					s.tick_inside(g,0.05)
 				route = route and s.index == i
 			s.enter(g,false)
-			var bounds := Rect2(145,202,990,383)
-			for delta in [Vector2(0,-10),Vector2(-10,0)]:
-				for k in 33 if delta.y != 0 else 31:
-					s.pos = s.walk(s.pos,delta,bounds,s.WALLS)
-			route = route and s.pos.distance_to(s.WINDOW)<20
-			route = route and s.blocked_by(s.WALLS[0],Vector2(550,250),Vector2(700,250))
-			route = route and not s.blocked_by(s.WALLS[0],Vector2(550,372),Vector2(700,372))
+			route = route and reachable(s)
+			route = route and s.blocked_by(s.walls[0],Vector2(s.split-55,213),Vector2(s.split+55,213))
+			route = route and not s.blocked_by(s.walls[0],Vector2(s.split-55,s.aisle),Vector2(s.split+55,s.aisle))
 			s.enter(g,true)
-			route = route and s.pos.distance_to(s.WINDOW)<75
-			s.pos = s.SCREEN
+			route = route and s.pos.distance_to(s.window_pos)<75
+			s.pos = s.screen_pos
 			g.inp.interact = true
 			s.tick_inside(g,0.05)
 			route = route and s.hidden
@@ -54,8 +50,8 @@ static func run(g) -> bool:
 			s.tick_inside(g,0.05)
 			g.inp.interact = false
 			route = route and not s.hidden
-			s.resident = Vector2(837,371)
-			s.pos = Vector2(830,350)
+			s.resident = s.route[0]
+			s.pos = s.resident
 			s.awake = true
 			for n in 35:
 				s.tick_room(g,0.05)
@@ -108,3 +104,22 @@ static func run(g) -> bool:
 		home = home and s.station()==n
 	print("STREETS routes=",route," alarms=",alarm," orders=",loot," guild=",guild," events=",errands," save=",old," home=",home)
 	return route and alarm and loot and guild and errands and old and home
+
+static func reachable(s) -> bool:
+	var pending := [s.window_pos,s.screen_pos,s.bed,s.chest(),s.table_pos]
+	var q := [s.door]
+	var seen := {s.door:true}
+	while not q.is_empty():
+		var p: Vector2 = q.pop_back()
+		for i in range(pending.size()-1,-1,-1):
+			if p.distance_to(pending[i])<58:
+				pending.remove_at(i)
+		if pending.is_empty():
+			return true
+		for d in [Vector2.LEFT,Vector2.RIGHT,Vector2.UP,Vector2.DOWN]:
+			var v: Vector2 = s.walk(p,d*14,s.ROOM_BOUNDS,s.blocks)
+			if not seen.has(v):
+				seen[v] = true
+				q.append(v)
+	print("Нет пути ",s.sector+s.index," ",pending)
+	return false
