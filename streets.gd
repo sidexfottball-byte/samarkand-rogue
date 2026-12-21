@@ -90,8 +90,8 @@ var event := 0
 var event_pos := Vector2.ZERO
 var event_time := 0.0
 var board := false
-var walking := false
-var home := Vector2(372,470)
+var walking := true            # в логове ходим сразу; false — открыто меню
+var home := Vector2(372,455)
 var selected := 0
 var note := ""
 var note_time := 0.0
@@ -110,7 +110,7 @@ func restore(d) -> void:
 func reset_run() -> void:
 	cargo = false
 	reported = false
-	walking = false
+	walking = true
 	board = false
 	place = "street"
 
@@ -432,16 +432,21 @@ func station() -> int:
 			result = i
 	return result
 
+func walk_again(g) -> void:
+	walking = true
+	g.lair_tab = "masters"
+	motion = Vector2.ZERO
+
 func lair(g,dt: float) -> bool:
 	var j: bool = g._jp(KEY_J)
-	var h: bool = g._jp(KEY_H)
+	var esc: bool = g._jp(KEY_ESCAPE)
 	if j:
 		board = not board
 		if board:
 			selected = maxi(0,job)
 		return true
 	if board:
-		if g._jp(KEY_ESCAPE):
+		if esc:
 			board = false
 		elif g._jp(KEY_W) or g._jp(KEY_UP):
 			selected = (selected+5)%6
@@ -456,16 +461,17 @@ func lair(g,dt: float) -> bool:
 			g._save()
 			board = false
 		return true
-	if h:
-		walking = not walking
-		g.lair_tab = "masters"
-		motion = Vector2.ZERO
-		return true
 	if not walking:
+		# открыто меню: Esc или Tab после последней вкладки возвращают к ходьбе
+		if esc or (g.inp.tab and g.lair_tab == "arms"):
+			walk_again(g)
+			return true
 		return false
 	if g.inp.tab:
 		walking = false
-		return false
+		motion = Vector2.ZERO
+		g.lair_tab = "masters"
+		return true
 	motion = g.inp.move.limit_length(1)
 	if motion.length()>0:
 		face = motion
@@ -508,7 +514,7 @@ func draw_home(g,c) -> void:
 		c.draw_rect(Rect2(326,530,94,12),GOLD)
 		for p in STATIONS:
 			c.draw_circle(p+Vector2(0,-68),5,GOLD)
-	person(c,g._hero_style(),home if walking else Vector2(372,470),motion if walking else Vector2.ZERO,g.time)
+	person(c,g._hero_style(),home,motion if walking else Vector2.ZERO,g.time)
 
 func status(g) -> String:
 	return "Уважение %+d    Розыск %d    Награда за голову %d" % [rep,g.heat,g.heat*25]
@@ -535,8 +541,8 @@ func home_hud(g,c) -> void:
 	if walking:
 		panel(c,Rect2(747,130,480,425))
 		label(c,Vector2(782,188),"Свой угол",32,GOLD)
-		label(c,Vector2(782,234),"WASD   Ходить      H   К меню",19)
-		label(c,Vector2(782,278),"J   Заказы             Tab   Дом",19)
+		label(c,Vector2(782,234),"WASD   Ходить      Tab   Меню",19)
+		label(c,Vector2(782,278),"J   Заказы             P   Вдвоём",19)
 		label(c,Vector2(782,332),status(g),15,TEAL)
 		label(c,Vector2(782,380),"Выход • "+g.DEST_NAMES[g.dest],17)
 		var k := station()
@@ -544,7 +550,7 @@ func home_hud(g,c) -> void:
 		if job>=0:
 			label(c,Vector2(782,507),"Заказ • "+HOMES[job],18,TEAL)
 	else:
-		label(c,Vector2(42,138),"H   Ходить по логову     J   Заказы     Уважение %+d     Розыск %d"%[rep,g.heat],17,TEAL)
+		label(c,Vector2(42,138),"Esc   Ходить по логову     J   Заказы     Уважение %+d     Розыск %d"%[rep,g.heat],17,TEAL)
 
 func draw_street(g,c) -> void:
 	for i in doors.size():

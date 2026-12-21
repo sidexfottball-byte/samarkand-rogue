@@ -647,6 +647,7 @@ func _ready() -> void:
 					scene["i"] = mini(1, scene["lines"].size() - 1)
 				if parts.size() > 1:
 					scene["i"] = clampi(int(parts[1]), 0, scene["lines"].size() - 1)
+			streets.walking = false   # демо-кадры логова показывают меню
 	if shot != "":
 		for arg in OS.get_cmdline_user_args():
 			if arg.begins_with("--clock="):
@@ -4823,6 +4824,9 @@ func _enter_lair() -> void:
 	mode = "lair"
 	mode_t = 0.0
 	lair_sel = 0
+	streets.walk_again(self)
+	streets.board = false
+	streets.home = Vector2(372, 455)
 	msgs = []
 	floaters = []
 	shake = 0.0
@@ -5072,7 +5076,7 @@ func _draw_lair_hud(c: CanvasItem) -> void:
 		streets.home_hud(self,c)
 		if streets.walking or streets.board:
 			return
-	c.draw_string(f, Vector2(36, 708), "W/S выбор   E действие   Tab — вкладки   Пробел выйти (%s)   P — %s" % [_phase_name(), "вдвоём" if coop else "один"], HORIZONTAL_ALIGNMENT_LEFT, -1, 15, Color(1, 1, 1, 0.5))
+	c.draw_string(f, Vector2(36, 708), "W/S выбор   E действие   Tab — вкладки   Esc — ходить   Пробел выйти (%s)   P — %s" % [_phase_name(), "вдвоём" if coop else "один"], HORIZONTAL_ALIGNMENT_LEFT, -1, 15, Color(1, 1, 1, 0.5))
 	if lair_tab == "home":
 		_draw_home_panel(c)
 	elif lair_tab == "stash":
@@ -10834,6 +10838,12 @@ func _run_scenarios() -> void:
 	mode = "play"
 	var ok33: bool = lair33 and night33 and chase33 and hold33 and back33 and day33 and off33 and track33
 	out.append("33 music lair=%s night=%s chase=%s hold=%s calm=%s day=%s off=%s track=%s ok=%s" % [str(lair33), str(night33), str(chase33), str(hold33), str(back33), str(day33), str(off33), str(track33), str(ok33)])
+	# 34b. в логове вор ходит сразу, без отдельной кнопки
+	_enter_lair()
+	var walk34b: bool = streets.walking and streets.station() == -1
+	streets.walking = false
+	_enter_lair()
+	out.append("34b lair walk_by_default=%s" % str(walk34b and streets.walking))
 	# 34a. вторым никто не управляет: Карим идёт следом, камера остаётся на первом
 	coop = true
 	start_district = 0

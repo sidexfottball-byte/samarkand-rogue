@@ -71,6 +71,7 @@ grep -q "SCN 30 shahizinda .*ok=true" <<< "$out" || { echo "ПЛОХО: Шахи
 grep -q "SCN 31 palace .*ok=true" <<< "$out" || { echo "ПЛОХО: дворец и концовки"; fail=1; }
 grep -q "SCN 32 guards .*ok=true" <<< "$out" || { echo "ПЛОХО: пёс, щитоносец, пинок"; fail=1; }
 grep -q "SCN 33 music .*ok=true" <<< "$out" || { echo "ПЛОХО: музыка"; fail=1; }
+grep -q "SCN 34b lair walk_by_default=true" <<< "$out" || { echo "ПЛОХО: в логове нельзя ходить сразу"; fail=1; }
 grep -q "SCN 34a karim_idle follows=true camera_on_hero=true" <<< "$out" || { echo "ПЛОХО: Карим без управления держит камеру или не идёт следом"; fail=1; }
 grep -q "SCN 34 coop .*ok=true" <<< "$out" || { echo "ПЛОХО: кооп"; fail=1; }
 grep -q "SCN 35 streets ok=true" <<< "$out" || { echo "ПЛОХО: улицы и заказы"; fail=1; }
