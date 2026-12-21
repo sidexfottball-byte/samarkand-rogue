@@ -75,6 +75,35 @@ const DISTRICTS := {
 		"ariks": [[3, 26, 58, 1], [20, 31, 1, 11], [34, 38, 27, 1]],
 		"bridges": [[12, 26, 3, 1], [48, 26, 3, 1], [20, 35, 1, 2], [40, 38, 2, 1]],
 	},
+	# Шахи-Зинда: площадь у ворот внизу, лестница, узкая улица мавзолеев с усыпальницами по обе стороны,
+	# старые кладбища на западе и востоке (обходные тропы). Выход — арка в северном конце улицы.
+	"shahizinda": {
+		"rooms": [
+			[24, 36, 16, 7, 6, "entrance"],
+			[29, 30, 6, 6, 0, "stairs"],
+			[28, 6, 8, 24, 5, "avenue"],
+			[18, 22, 8, 6, 6, "m_w1"],
+			[18, 13, 8, 6, 6, "m_w2"],
+			[18, 5, 8, 5, 6, "m_w3"],
+			[38, 22, 8, 6, 6, "m_e1"],
+			[38, 13, 8, 6, 6, "m_e2"],
+			[38, 5, 8, 5, 6, "m_e3"],
+			[4, 10, 12, 28, 0, "graves_w"],
+			[48, 10, 12, 28, 0, "graves_e"],
+		],
+		"halls": [[26, 24, 2, 2], [26, 15, 2, 2], [26, 7, 2, 2], [36, 24, 2, 2], [36, 15, 2, 2], [36, 7, 2, 2],
+			[10, 38, 14, 2], [40, 38, 14, 2], [16, 15, 2, 2], [46, 15, 2, 2], [16, 24, 2, 2], [46, 24, 2, 2]],
+		"carpets": [],
+		"gate": Vector2i(31, 4),
+		"start": Vector2(32.0, 41.0),
+		"bell": Vector2(32.0, 38.0),
+		"brick": ["avenue", "m_w1", "m_w2", "m_w3", "m_e1", "m_e2", "m_e3", "entrance"],
+		"grass": ["graves_w", "graves_e"],
+		"stairs": ["stairs"],
+		"pish": [[352, 11, 64, "stars"], [672, 11, 64, "stars"], [352, 20, 64, "tiger"], [672, 20, 64, "tiger"]],
+		# плиты-ловушки в усыпальницах (плитки)
+		"traps": [[22, 25], [21, 16], [23, 8], [42, 25], [41, 16], [43, 8], [40, 15], [24, 26]],
+	},
 }
 
 static var _tex_cache := {}   # запечённые картинки районов: не печём заново при каждом забеге
@@ -190,6 +219,8 @@ func _bake() -> void:
 					_soil_tile(im, x, y)
 				elif rn in d.get("grass", []):
 					_grass_tile(im, x, y)
+				elif rn in d.get("stairs", []):
+					_stairs_tile(im, p, x, y)
 				else:
 					_floor_tile(im, p, x, y)
 	# арыки и мостики
@@ -394,6 +425,21 @@ func _grass_tile(im: Image, tx: int, ty: int) -> void:
 				base = base.darkened(0.18)
 			elif n > 0.9:
 				base = base.lightened(0.12)
+			im.set_pixel(gx, gy, base)
+
+
+# лестница: ступени поперёк, каждая с тенью
+func _stairs_tile(im: Image, p: Dictionary, tx: int, ty: int) -> void:
+	for ly in TILE:
+		for lx in TILE:
+			var gx := tx * TILE + lx
+			var gy := ty * TILE + ly
+			var st := gy % 8
+			var base: Color = Color(p["floor1"]).lightened(0.06) if st < 5 else Color(p["floor2"]).darkened(0.18)
+			if st == 0:
+				base = Color(p["hi"])
+			if Pix._h(gx, gy, 7) < 0.06:
+				base = base.darkened(0.12)
 			im.set_pixel(gx, gy, base)
 
 

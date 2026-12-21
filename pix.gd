@@ -752,6 +752,20 @@ static func _make(name: String, frame: int) -> Image:
 			_p(i, 5, 2, Color("a86aa8"))
 			_r(i, 6, 0, 1, 2, Color("4a8a45"))
 			return _outline(_shade(i))
+		"sagana":
+			# сагана: ступенчатое надгробие из светлого камня, на лицевой стороне полоса голубой плитки
+			var i := _img(22, 17)
+			_r(i, 0, 13, 22, 4, Color("9a917c"))
+			_r(i, 2, 6, 18, 8, Color("bdb39d"))
+			_r(i, 2, 4, 18, 3, Color("e2dccb"))
+			_r(i, 5, 1, 12, 3, Color("ece7da"))
+			_r(i, 8, 0, 6, 1, Color("f6f2e8"))
+			for k in 8:
+				var tc := Color("2f7fa3") if k % 2 == 0 else Color("6cc4dc")
+				_r(i, 3 + k * 2, 8, 2, 2, tc)
+				_r(i, 3 + k * 2, 10, 2, 1, Color("e6b422") if k % 2 == 1 else Color("1b5470"))
+			_r(i, 0, 16, 22, 1, Color("6e6656"))
+			return _outline(i)
 		"tandir":
 			# тандыр: глиняная печь для лепёшек
 			var i := _img(18, 18)

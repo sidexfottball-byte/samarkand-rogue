@@ -196,8 +196,8 @@ const STALLS := [["Пряности", 18], ["Ткани", 24], ["Лампы", 14
 const PORTABLE := ["kumgan", "candle", "suzani"]
 
 # районы забега по порядку: ворота одного ведут в следующий, ворота последнего — домой с победой
-const DISTRICTS := ["bazaar", "registan", "mahalla"]
-const GOAL_VALUE := {"bazaar": 100, "registan": 200, "mahalla": 150}   # сколько стоит цель района при сдаче
+const DISTRICTS := ["bazaar", "registan", "mahalla", "shahizinda"]
+const GOAL_VALUE := {"bazaar": 100, "registan": 200, "mahalla": 150, "shahizinda": 180}   # сколько стоит цель района при сдаче
 const DTEXT := {
 	"bazaar": {
 		"name": "Базар", "sub": "Ночной базар Сиаб",
@@ -219,6 +219,14 @@ const DTEXT := {
 		"got": "Сундук сборщика податей вскрыт! Уходи через ворота гузара.", "got_float": "Подати!",
 		"hud": "Подати: к воротам гузара!", "gate_open": "Уйти с податями", "gate_locked": "Ворота гузара: сначала подати",
 		"gate_msg": "Шли за податями. Без них через ворота гузара не уходи.", "goal": "Подати", "left": "Подати остались в сундуке",
+	},
+	"shahizinda": {
+		"name": "Шахи-Зинда", "sub": "Улица мавзолеев",
+		"intro": ["Шахи-Зинда. В пустом склепе на северо-востоке люди Зулмат-бека прячут серебро на подкуп.", "В усыпальницах плиты-ловушки: крадись (Shift), и увидишь их раньше, чем они тебя.", "Уходи через арку в конце улицы. Люк у ворот унесёт добычу и без тайника."],
+		"day_intro": ["День на Шахи-Зинде: паломники идут вверх по лестнице, смотрители следят за порядком.", "Паломника стража не трогает. Хватают только того, кого заметили на краже.", "Тайник Зулмат-бека в склепе на северо-востоке. Плиты-ловушки в усыпальницах никуда не делись."],
+		"got": "Тайник Зулмат-бека вскрыт! Уходи через арку в конце улицы.", "got_float": "Тайник!",
+		"hud": "Серебро Зулмат-бека: к арке!", "gate_open": "Уйти с серебром", "gate_locked": "Арка: сначала тайник",
+		"gate_msg": "Шли за серебром Зулмат-бека. Без него через арку не уходи.", "goal": "Тайник", "left": "Тайник остался в склепе",
 	},
 }
 
@@ -429,6 +437,7 @@ var lair_msg_t := 0.0
 var lmb_prev := false
 var start_lair := true
 var district := 0             # номер района в DISTRICTS
+var traps: Array = []         # плиты-ловушки Шахи-Зинды: {t, seen, sprung}
 var start_district := 0       # с какого района начинать (для проверок и снимков: --district=registan)
 var trophies := 0             # цели прошлых районов этого забега (ключ Базара), сдаются вместе с добычей
 var title_t := 0.0            # заставка с названием района
@@ -814,7 +823,7 @@ func _new_run() -> void:
 	# днём вор берёт из тайника кошелёк на покупки (при смерти пропадёт вместе с добычей)
 	hero.purse0 = 0
 	var to_d: int = start_district if start_district != 0 else maxi(0, DISTRICTS.find(dest))
-	if DISTRICTS[to_d] != "bazaar":
+	if not (DISTRICTS[to_d] in DAY_DISTRICTS):
 		daytime = false
 	if daytime:
 		var purse := mini(bank, 60)
@@ -857,6 +866,7 @@ func _load_district() -> void:
 	wanted = false
 	wanted_t = 0.0
 	bahshi = null
+	traps = []
 	hero.key = false
 	hero_drag = null
 	alarm_t = 0.0
@@ -880,6 +890,10 @@ func _load_district() -> void:
 	elif dk == "mahalla":
 		_props_mahalla()
 		_enemies_mahalla()
+	elif dk == "shahizinda":
+		_props_shahizinda()
+		_enemies_shahizinda()
+		_civs_shahizinda()
 	else:
 		_props_bazaar()
 		_enemies_bazaar()
@@ -912,6 +926,10 @@ func _load_district() -> void:
 	if dk == "registan":
 		lamps.append(Vector4(32.0 * TS, 8.6 * TS, 240.0, 0.6))
 		lamps.append(Vector4(32.0 * TS, 40.0 * TS, 200.0, 0.45))
+	elif dk == "shahizinda":
+		lamps.append(Vector4(32.0 * TS, 6.6 * TS, 230.0, 0.6))
+		lamps.append(Vector4(21.5 * TS, 6.4 * TS, 150.0, 0.5))
+		lamps.append(Vector4(32.0 * TS, 39.0 * TS, 260.0, 0.6))
 	elif dk == "mahalla":
 		lamps.append(Vector4(32.5 * TS, 6.4 * TS, 240.0, 0.6))
 		lamps.append(Vector4(48.0 * TS, 9.0 * TS, 260.0, 0.7))
@@ -926,7 +944,7 @@ func _load_district() -> void:
 		hero.pos = shot_tp * TS
 	cam_f = hero.pos - Vector2(640, 360)
 	cam = cam_f.round()
-	for line in (DAY_INTRO if _is_day() else DTEXT[dk]["intro"]):
+	for line in ((DTEXT[dk].get("day_intro", DAY_INTRO) as Array) if _is_day() else DTEXT[dk]["intro"]):
 		_say(line, 7.0)
 	if dusk_walk:
 		_say("Пока ты добирался до %s, стемнело." % ("Регистана" if dk == "registan" else "махалли"), 7.0)
@@ -1199,6 +1217,161 @@ func _enemies_mahalla() -> void:
 	_enemy("guard", 45.0, 12.0, [Vector2(45.0, 12.0), Vector2(59.0, 12.0)])
 
 
+# ---------- Шахи-Зинда: улица мавзолеев ----------
+# Днём паломники и смотрители, ночью двое торговцев у ворот и редкие паломники.
+# В пустых склепах прячут серебро люди Зулмат-бека и контрабандисты; гробницы вор не трогает.
+# Плиты-ловушки в усыпальницах: наступил не крадучись — дротик из стены (1 сердце) и шум.
+# Крадучись вор замечает плиту за полтора шага и обходит её.
+const SHZ_TRADERS := [
+	{"name": "Свечник Ориф", "style": "elder", "goods": ["non", "grapes", "samsa"]},
+	{"name": "Водонос Хуршида", "style": "trader_w", "goods": ["melon", "non", "grapes"]},
+]
+const TRAP_SEE := 1.5
+
+
+func _props_shahizinda() -> void:
+	# площадь у ворот: люк в кяриз, ножи, фонари
+	_prop("hatch", 25.4, 41.4, [], false, "hatch", {"time": 0.0, "label": "Люк в кяриз"})
+	_prop("sack", 37.0, 37.4, [], false, "knives", {"time": 0.0, "amount": 3, "label": "Метательные ножи"})
+	_prop("lampstand", 29.0, 37.0, [[Vector2(0, -4), 10.0]], true)
+	_prop("lampstand", 35.0, 37.0, [[Vector2(0, -4), 10.0]], true)
+	_prop("barrel", 38.6, 41.2, _circ(16))
+	if not _is_day():
+		# ночью у ворот торгуют двое: свечи, лепёшки, вода для паломников
+		_trade_stall(27.4, 39.8, SHZ_TRADERS[0])
+		_trade_stall(36.6, 39.8, SHZ_TRADERS[1])
+	# улица мавзолеев: светильники вдоль стен
+	for y in [10.0, 18.0, 26.0]:
+		_prop("lampstand", 28.6, y, [[Vector2(0, -4), 10.0]], true)
+		_prop("lampstand", 35.4, y, [[Vector2(0, -4), 10.0]], true)
+	_prop("urn", 34.8, 22.0, [], false, "heart", {"label": "Кувшин с водой", "time": 0.0})
+	# усыпальницы запада: в первой свёртки контрабандистов, во второй сундук, в третьей могила матери
+	_prop("sagana", 21.0, 24.8, _circ(16), false, "deco")
+	_prop("sack", 19.4, 26.6, _circ(12), false, "loot", {"label": "Свёрток контрабандистов", "value": 22, "time": 1.0})
+	_prop("sack", 23.6, 23.0, _circ(12), false, "loot", {"label": "Свёрток контрабандистов", "value": 18, "time": 1.0})
+	_prop("sagana", 22.0, 15.4, _circ(16), false, "deco")
+	_prop("chest", 19.2, 17.4, _circ(18), false, "chest", {"locked": true, "pins": 2, "value": 36, "label": "Сундук контрабандистов", "time": 0.0, "speed": 1.0})
+	_prop("sagana", 21.6, 7.0, _circ(16), false, "deco")
+	_prop("candle", 23.0, 7.4, [], false, "deco")
+	# усыпальницы востока: серебро на подкуп, сундук, в дальней — тайник Зулмат-бека
+	_prop("sagana", 42.0, 24.8, _circ(16), false, "deco")
+	_prop("coin", 44.4, 26.4, [], false, "loot", {"label": "Серебро на подкуп", "value": 26, "time": 0.6})
+	_prop("sagana", 43.6, 14.6, _circ(16), false, "deco")
+	_prop("chest", 44.4, 17.2, _circ(18), false, "chest", {"locked": true, "pins": 3, "value": 44, "label": "Сундук мытаря", "time": 0.0, "speed": 1.1})
+	_prop("chest", 44.0, 6.8, _circ(22), false, "keychest", {"locked": true, "pins": 4, "label": "Тайник Зулмат-бека", "time": 0.0, "speed": 1.25})
+	_prop("kumgan", 39.4, 8.6, [[Vector2(0, -4), 12.0]], false, "loot", {"label": "Медный кумган", "value": 22, "time": 0.7})
+	# старые кладбища: камни, тутовники, лепёшка паломника
+	for gp in [Vector2(6.0, 13.0), Vector2(10.0, 14.0), Vector2(7.0, 19.0), Vector2(12.0, 21.0), Vector2(6.0, 26.0), Vector2(11.0, 28.0), Vector2(8.0, 33.0),
+			Vector2(52.0, 13.0), Vector2(57.0, 15.0), Vector2(51.0, 20.0), Vector2(56.0, 23.0), Vector2(52.0, 29.0), Vector2(57.0, 31.0), Vector2(53.0, 35.0)]:
+		_prop("sagana", gp.x, gp.y, _circ(14), false, "deco")
+	_prop("tut", 13.6, 31.6, [[Vector2(0, -8), 16.0]], true)
+	_prop("tut", 50.4, 25.4, [[Vector2(0, -8), 16.0]], true)
+	_prop("barrel", 14.6, 11.0, _circ(16))
+	_prop("barrel", 49.4, 36.6, _circ(16))
+	_prop("grapes_plate", 9.0, 36.4, [], false, "snack", {"label": "Лепёшка паломника", "food": "Лепёшка", "fill": 12, "time": 0.6})
+	_prop("sack", 57.6, 11.0, [], false, "knives", {"time": 0.0, "amount": 2, "label": "Метательные ножи"})
+	for tr in Lvl.DISTRICTS["shahizinda"].get("traps", []):
+		traps.append({"t": Vector2i(tr[0], tr[1]), "seen": false, "sprung": false})
+
+
+func _enemies_shahizinda() -> void:
+	# смотритель с фонарём ходит вверх-вниз по улице
+	_enemy("watch", 31.0, 28.0, [Vector2(31.0, 28.0), Vector2(31.0, 9.0)])
+	# у ворот и на лестнице
+	_enemy("guard", 32.0, 33.0, [Vector2(32.0, 33.0), Vector2(32.0, 30.6)], PI / 2.0)
+	# лучник под аркой
+	_enemy("archer", 33.0, 7.4, [Vector2(33.0, 7.4)], PI / 2.0)
+	# сторож тайника
+	_enemy("guard", 40.0, 7.0, [Vector2(40.0, 7.0), Vector2(40.0, 8.6)], PI)
+	# кладбища
+	_enemy("guard", 9.0, 12.0, [Vector2(9.0, 12.0), Vector2(9.0, 36.0)])
+	_enemy("guard", 54.5, 36.0, [Vector2(54.5, 36.0), Vector2(54.5, 12.0)])
+	if not _is_day():
+		_enemy("guard", 40.0, 16.0, [Vector2(40.0, 16.0), Vector2(45.0, 16.0)])
+
+
+func _civs_shahizinda() -> void:
+	# торговцы встают у прилавков (ночью они не спят: паломники идут и ночью)
+	for p in props:
+		if p["kind"] != "trade":
+			continue
+		var d: Dictionary = p["def"]
+		var m := _civ("merchant", d["style"], p["pos"] + Vector2(60, 8))
+		m.home = m.pos
+		m.home_face = (p["pos"] + Vector2(0, 40) - m.pos).angle()
+		m.face = m.home_face
+		m.nm = d["name"]
+		m.stall = p
+		m.doze = false
+		m.cyc = randf_range(1.0, 4.0)
+		p["m"] = m
+	var n := 0
+	var want := 9 if _is_day() else 2
+	var tries := 0
+	while n < want and tries < 200:
+		tries += 1
+		var t := _civ_spot()
+		if t.x < 0.0:
+			continue
+		var c := _civ("citizen", ["elder", "citizen_w", "citizen", "citizen2"][n % 4], t)
+		c.cyc = randf_range(0.5, 3.0)
+		c.face = randf() * TAU
+		n += 1
+
+
+func _trap_at(t: Vector2i) -> Dictionary:
+	for tr in traps:
+		if tr["t"] == t and not tr["sprung"]:
+			return tr
+	return {}
+
+
+func _update_traps() -> void:
+	var h := hero
+	if traps.is_empty() or h.dead or h.hide != null:
+		return
+	var ht := lvl.tile_of(h.pos)
+	for tr in traps:
+		if tr["sprung"]:
+			continue
+		var tc := lvl.center_of(tr["t"])
+		if h.sneaking and not tr["seen"] and tc.distance_to(h.pos) < TRAP_SEE * TS:
+			tr["seen"] = true
+			_float("Плита-ловушка!", tc + Vector2(-60, -60), Color("ffd08a"))
+			_sfx("click", tc, -10.0, 0.2)
+		if tr["t"] == ht and h.roll_t <= 0.0:
+			if h.sneaking:
+				continue
+			tr["sprung"] = true
+			tr["seen"] = true
+			stat["traps"] = int(stat.get("traps", 0)) + 1
+			_sfx("click", tc, -2.0)
+			_sfx("whoosh", tc, -4.0, 0.1)
+			var side := Vector2(-1, 0) if lvl.is_floor(ht.x - 3, ht.y) == false else Vector2(1, 0)
+			_fx_burst(h.pos + Vector2(0, -50), 6, Color("c9b48a"), 160.0, 0.3)
+			_float("Дротик!", h.pos + Vector2(-30, -100), Color("ff8a6a"))
+			_hurt_hero(1, h.pos + side * 60.0)
+			_noise(tc, 6.0, true)
+
+
+func _draw_traps(c: CanvasItem) -> void:
+	for tr in traps:
+		if not tr["seen"]:
+			continue
+		var tc := lvl.center_of(tr["t"])
+		if not _in_view(tc, 60.0):
+			continue
+		var a := 0.55 if tr["sprung"] else 0.9
+		c.draw_rect(Rect2(tc - Vector2(20, 20), Vector2(40, 40)), Color(0.35, 0.3, 0.25, a))
+		c.draw_rect(Rect2(tc - Vector2(20, 20), Vector2(40, 40)), Color(0.15, 0.1, 0.08, a), false, 3.0)
+		for k in 4:
+			var o := Vector2(-9 + (k % 2) * 18, -9 + (k / 2) * 18)
+			c.draw_circle(tc + o, 3.5, Color(0.08, 0.05, 0.04, a))
+		if not tr["sprung"]:
+			var pulse := 0.25 + 0.2 * sin(time * 5.0)
+			c.draw_rect(Rect2(tc - Vector2(22, 22), Vector2(44, 44)), Color(1, 0.55, 0.3, pulse), false, 2.0)
+
+
 # ---------- боссы: цели кражи ----------
 # Меняла на Базаре: сидит в переулке над счётной доской, по бокам нукеры. Обокрасть со спины (2 с) —
 # тяжёлый кошель 120; заметил — кричит нукерам. Убить — кошель рвётся, на земле только 50.
@@ -1292,6 +1465,7 @@ const HIDE_BARRELS := {
 	"bazaar": [Vector2(5.5, 31.4), Vector2(23.4, 23.6), Vector2(46.6, 23.6), Vector2(23.5, 37.6), Vector2(46.5, 37.7), Vector2(30.0, 11.6), Vector2(44.5, 14.7), Vector2(53.5, 9.8)],
 	"registan": [Vector2(36.4, 38.7), Vector2(19.0, 21.0), Vector2(44.9, 35.0)],
 	"mahalla": [Vector2(29.5, 22.3), Vector2(4.5, 7.0), Vector2(59.0, 32.4)],
+	"shahizinda": [Vector2(38.6, 41.2), Vector2(14.6, 11.0), Vector2(49.4, 36.6)],
 }
 const BLADE_CHESTS := {"Сундук с монетами": "blade_pchak", "Сундук казначея": "blade_sabre", "Сундук мударриса": "blade_star"}
 
@@ -1967,6 +2141,7 @@ func _update_hero(dt: float) -> void:
 					_float("плюх", h.pos + Vector2(-16, -70), Color("9ad0ec"))
 		_actions(dt)
 	_update_crowd()
+	_update_traps()
 	_update_pets(dt)
 	_update_friend(dt)
 	_update_drag()
@@ -3034,6 +3209,7 @@ func _draw_world() -> void:
 		var g: Vector2 = lvl.gate_pos
 		var a := 0.5 + 0.5 * sin(time * 4.0)
 		c.draw_rect(Rect2(g.x - 48, g.y - 40, 96, 6), Color(1, 0.9, 0.3, 0.25 + a * 0.25))
+	_draw_traps(c)
 	# конусы зрения
 	for e: Enemy in enemies:
 		if not e.dead and e.stun <= 0.0 and _in_view(e.pos, 500.0) and e.type != "citizen":
@@ -3548,14 +3724,14 @@ func draw_hud(c: CanvasItem) -> void:
 		c.draw_rect(Rect2(30, 112, maxf(190.0, kw + 28.0), 34), Color(0, 0, 0, 0.6))
 		c.draw_string(f, Vector2(44, 136), dtx["hud"], HORIZONTAL_ALIGNMENT_LEFT, -1, 16, Color("ffe08a"))
 	# район и трофеи забега
-	var dname: String = dtx["name"] if DISTRICTS[district] == "mahalla" else "%s  %d/%d" % [dtx["name"], district + 1, 2]
+	var dname: String = "%s  %d/%d" % [dtx["name"], district + 1, 2] if district < 2 else String(dtx["name"])
 	c.draw_string(f, Vector2(0, 40), dname, HORIZONTAL_ALIGNMENT_RIGHT, 1250.0, 18, Color("e8d2a0"))
 	if trophies > 0:
 		c.draw_string(f, Vector2(0, 64), "Ключ Базара: +%d при сдаче" % trophies, HORIZONTAL_ALIGNMENT_RIGHT, 1250.0, 14, Color(1, 0.9, 0.5, 0.7))
 	# часы: солнце или луна, время суток
 	var cy := 86.0 if trophies > 0 else 64.0
-	_draw_sun_icon(c, Vector2(1100 if _is_day() else 1140, cy - 6))
-	c.draw_string(f, Vector2(0, cy), ("%s, ярмарка" if _is_day() else "%s") % ("%s %s" % [_phase_name(), _clock_text()]), HORIZONTAL_ALIGNMENT_RIGHT, 1250.0, 15, Color("ffe08a"))
+	_draw_sun_icon(c, Vector2((1040 if lvl.key == "shahizinda" else 1100) if _is_day() else 1140, cy - 6))
+	c.draw_string(f, Vector2(0, cy), (("%s, паломники" if lvl.key == "shahizinda" else "%s, ярмарка") if _is_day() else "%s") % ("%s %s" % [_phase_name(), _clock_text()]), HORIZONTAL_ALIGNMENT_RIGHT, 1250.0, 15, Color("ffe08a"))
 	if _is_day():
 		if wanted:
 			c.draw_string(f, Vector2(0, 108 if trophies > 0 else 86), "Тебя ищут!", HORIZONTAL_ALIGNMENT_RIGHT, 1250.0, 18, Color("ff6a5a"))
@@ -3672,7 +3848,7 @@ func draw_hud(c: CanvasItem) -> void:
 				c.draw_string(f, Vector2(0, 250), "Ты ушёл подземным ходом", HORIZONTAL_ALIGNMENT_CENTER, 1280.0, 42, Color("f4d03f"))
 				c.draw_string(f, Vector2(0, 310), "Сдано в тайник: %d   %s" % [int(win_info["coins"]) + int(win_info["key"]), wdt["left"]], HORIZONTAL_ALIGNMENT_CENTER, 1280.0, 24, Color(1, 1, 1, 0.95))
 			else:
-				var wt: String = {"registan": "Ты ушёл с астролябией Улугбека!", "mahalla": "Ты ушёл с податями махалли!"}.get(win_info.get("district", ""), "Ты ушёл с добычей!")
+				var wt: String = {"registan": "Ты ушёл с астролябией Улугбека!", "mahalla": "Ты ушёл с податями махалли!", "shahizinda": "Ты ушёл с серебром Зулмат-бека!"}.get(win_info.get("district", ""), "Ты ушёл с добычей!")
 				c.draw_string(f, Vector2(0, 250), wt, HORIZONTAL_ALIGNMENT_CENTER, 1280.0, 42, Color("f4d03f"))
 				var parts := "Добыча: %d" % win_info["coins"]
 				if int(win_info["key"]) > 0:
@@ -4103,8 +4279,11 @@ func _draw_sleep(c: CanvasItem) -> void:
 # (раскладывает товар); красть надо в эти мгновения. Заметил: кричит, стража бежит;
 # если стражи рядом нет, торговец сам догоняет и вырывает товар.
 
+const DAY_DISTRICTS := ["bazaar", "shahizinda"]
+
+
 func _is_day() -> bool:
-	return daytime and DISTRICTS[district] == "bazaar" and _clock_is_day()
+	return daytime and DISTRICTS[district] in DAY_DISTRICTS and _clock_is_day()
 
 
 func _is_civ(e: Enemy) -> bool:
@@ -4170,10 +4349,15 @@ func _merchants_bazaar() -> void:
 		n += 1
 
 
-# свободное место на рыночной площади для прохожего
+# где днём бродят прохожие: рыночная площадь Базара, улица и площадь у ворот Шахи-Зинды
+const CIV_AREAS := {"bazaar": [Rect2i(23, 23, 24, 15)], "shahizinda": [Rect2i(28, 8, 8, 21), Rect2i(25, 37, 14, 5)]}
+
+
 func _civ_spot() -> Vector2:
+	var areas: Array = CIV_AREAS.get(lvl.key, CIV_AREAS["bazaar"])
 	for k in 40:
-		var t := Vector2i(randi_range(23, 46), randi_range(23, 37))
+		var ar: Rect2i = areas[randi() % areas.size()]
+		var t := Vector2i(randi_range(ar.position.x, ar.end.x - 1), randi_range(ar.position.y, ar.end.y - 1))
 		if lvl.is_floor(t.x, t.y) and not lvl.astar.is_point_solid(t):
 			var w := lvl.center_of(t)
 			if w.distance_to(hero.pos) > 3.0 * TS:
@@ -6007,7 +6191,7 @@ func _sun() -> float:
 
 # солнце там, где вор: на Базаре под открытым небом; Регистан пока только ночной
 func _sun_here() -> float:
-	if mode == "lair" or DISTRICTS[district] != "bazaar":
+	if mode == "lair" or not (DISTRICTS[district] in DAY_DISTRICTS):
 		return 0.0
 	return _sun()
 
@@ -6057,7 +6241,7 @@ func _tick_clock(dt: float) -> void:
 	if was_day and not now_day:
 		# солнце село посреди ярмарки: торговцы дремлют, стража хватает любого вора
 		for e: Enemy in enemies:
-			if e.type == "merchant":
+			if e.type == "merchant" and lvl.key != "shahizinda":
 				e.doze = true
 		_say("Солнце село. Ярмарка затихает, торговцы дремлют, а стража теперь хватает любого, кого заметит.", 5.0)
 	elif not was_day and _sun_here() > 0.0 and before >= DUSK_END and clock < DAWN_END:
@@ -7179,7 +7363,7 @@ const STORY_SCENES := {
 		["", "Дворец эмира открыт: в строке «Выйти на дело» выбери его клавишами A/D."]]},
 }
 const STORY_STYLES := {"Мать": "trader_w", "Ходжа Салим": "merchant", "Мирзо-домла": "elder", "Карим": "citizen2", "Нигора": "trader_w"}
-const LETTER_SPOTS := {"bazaar": Vector2(14.6, 9.6), "registan": Vector2(11.4, 12.4), "mahalla": Vector2(16.4, 6.6)}
+const LETTER_SPOTS := {"bazaar": Vector2(14.6, 9.6), "registan": Vector2(11.4, 12.4), "mahalla": Vector2(16.4, 6.6), "shahizinda": Vector2(20.2, 8.4)}
 const NAME_MAX := 14
 
 
@@ -9034,9 +9218,9 @@ func _run_scenarios() -> void:
 	var g25 := god
 	god = true
 	var runs25 := 0
-	for di in 4:
-		start_district = mini(di, 2)
-		daytime = di == 3
+	for di in 6:
+		start_district = [0, 1, 2, 0, 3, 3][di]
+		daytime = di == 3 or di == 5
 		kit = KIT_ORDER[di % 3]
 		story["friend"] = true
 		friend_force = true
@@ -9070,7 +9254,7 @@ func _run_scenarios() -> void:
 	god = g25
 	daytime = false
 	start_district = 0
-	out.append("25 fuzz runs=%d ok=%s" % [runs25, str(runs25 == 4)])
+	out.append("25 fuzz runs=%d ok=%s" % [runs25, str(runs25 == 6)])
 	mode = "play"
 	# 26. сюжет: имя, пролог, сцены по ходу забегов, письма, друг-сирота, служанка, выбор о скупщике, дворец открыт
 	story = {"seen": [], "letters": [], "fence": "", "friend": false, "keys": false, "ending": ""}
@@ -9356,6 +9540,68 @@ func _run_scenarios() -> void:
 	mode = "play"
 	daytime = false
 	start_district = 0
+	# 30. Шахи-Зинда: открывается печатью, ночью двое торговцев не спят, днём паломники; плиты-ловушки
+	story["seen"] = []
+	var closed30: bool = not ("shahizinda" in _dests())
+	story["seen"] = ["seal"]
+	var open30: bool = "shahizinda" in _dests()
+	story["seen"] = []
+	start_district = DISTRICTS.find("shahizinda")
+	daytime = false
+	_new_run()
+	var mer30 := 0
+	var awake30 := true
+	var pil30 := 0
+	for e30: Enemy in enemies:
+		if e30.type == "merchant":
+			mer30 += 1
+			awake30 = awake30 and not e30.doze
+		elif e30.type == "citizen":
+			pil30 += 1
+	var goal30 := false
+	var letter30 := false
+	for p30 in props:
+		if p30["kind"] == "keychest" and p30["label"] == "Тайник Зулмат-бека":
+			goal30 = true
+		if p30["kind"] == "letter" and p30["letter"] == "shahizinda":
+			letter30 = true
+	var night30: bool = lvl.key == "shahizinda" and not _is_day() and mer30 == 2 and awake30 and pil30 == 2 and goal30 and letter30 and traps.size() == 8
+	# ловушка: шагнул не крадучись — минус сердце и шум; крадучись — видна заранее и не срабатывает
+	enemies = []
+	var tr30: Dictionary = traps[0]
+	hero.inv_t = 0.0
+	hero.hp = hero.max_hp
+	hero.sneaking = false
+	hero.pos = lvl.center_of(tr30["t"])
+	_update_traps()
+	var hit30: bool = tr30["sprung"] and hero.hp == hero.max_hp - 1
+	var tr30b: Dictionary = traps[1]
+	hero.inv_t = 0.0
+	hero.hp = hero.max_hp
+	hero.sneaking = true
+	hero.pos = lvl.center_of(tr30b["t"]) + Vector2(0, 50)
+	_update_traps()
+	var seen30: bool = tr30b["seen"]
+	hero.pos = lvl.center_of(tr30b["t"])
+	_update_traps()
+	var safe30: bool = seen30 and not tr30b["sprung"] and hero.hp == hero.max_hp
+	hero.sneaking = false
+	daytime = true
+	_advance_clock_to(DAY_START)
+	_new_run()
+	var dpil30 := 0
+	var dmer30 := 0
+	for e30: Enemy in enemies:
+		if e30.type == "citizen":
+			dpil30 += 1
+		elif e30.type == "merchant":
+			dmer30 += 1
+	var day30: bool = _is_day() and dpil30 >= 8 and dmer30 == 0
+	daytime = false
+	start_district = 0
+	var ok30: bool = closed30 and open30 and night30 and hit30 and safe30 and day30
+	out.append("30 shahizinda dests=%s/%s night=%s trap_hit=%s trap_safe=%s day=%s ok=%s" % [str(closed30), str(open30), str(night30), str(hit30), str(safe30), str(day30), str(ok30)])
+	mode = "play"
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(save_path))
 	for l in out:
 		print("SCN ", l)
