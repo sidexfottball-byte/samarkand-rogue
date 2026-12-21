@@ -82,6 +82,17 @@ const FURN := {
 }
 const BANK_BASE := 400        # столько вмещает тайник без сундуков
 
+# Одежда (логово, «Дом»): наряды с пользой. Чапан до пят: C — лечь и спрятать голову (стража не видит,
+# пока не наступит), в длинных рукавах крадёшь с прилавка незаметнее. Тюбетейка махалли: днём сливаешься
+# с местными (хватит одного прохожего рядом, можно идти). Форма стражника: стража не трогает на вид, но
+# вблизи присматривается и узнаёт лицо — тревога. Форму снимаешь с поверженного стражника.
+const CLOTHES := {
+	"chapan": {"name": "Чапан до пят", "price": 50, "slot": "body", "use": "C — лечь и спрятать голову в чапан: стража не видит, пока не наступит (до 10 с). В длинных рукавах крадёшь с прилавка незаметнее. Тяжёлый: чуть медленнее."},
+	"doppi": {"name": "Тюбетейка махалли", "price": 30, "slot": "head", "use": "Днём сливаешься с местными: хватит одного прохожего рядом, и можно идти, а не только стоять."},
+	"uniform": {"name": "Форма стражника", "price": -1, "slot": "body", "use": "Стража не трогает на вид даже ночью и пропускает посты. Вблизи стражник присматривается: узнал лицо — тревога. Сними форму с поверженного стражника (E у тела)."},
+}
+const COVER_TIME := 10.0
+
 # Оправдания при продаже узнанной вещи: у каждого свой шанс (_excuse_chance)
 const EXCUSES := [
 	{"id": "found", "text": "«Нашёл на дороге у арыка»"},
@@ -214,6 +225,9 @@ class Hero:
 	var growl_cd := 8.0
 	var furn: Array = []    # украденная мебель: станет твоей, когда сдашь добычу
 	var snack := 0          # узелок с едой с дастархана
+	var cover_t := 0.0      # лежит, спрятав голову в чапан
+	var burned := false     # в форме стражника опознали: в этом забеге она уже не обманет
+	var new_clothes: Array = []   # снятая в забеге одежда: станет твоей, когда сдашь добычу
 	var sell = null         # разговор о краденом: {"e": что продаём, "why": own|mark}
 
 
@@ -273,6 +287,8 @@ class Enemy:
 	var target := Vector2.ZERO
 	var customer = null      # торговец: покупатель, на которого он отвлёкся
 	var shop = null          # прохожий: прилавок, у которого он покупает
+	var recog := 0.0         # стражник присматривается к вору в форме
+	var stripped := false    # с поверженного стражника сняли форму
 
 
 var lvl: Lvl
@@ -298,7 +314,7 @@ var bell_done := false
 var ever_chase := false
 var stat := {"kills": 0, "backstab": 0, "pickpocket": 0, "disarm": 0, "loot": 0, "hits": 0, "bell": 0, "picks": 0, "bought": 0, "stolen": 0, "caught": 0, "sold": 0}
 var win_info := {}
-var inp := {"move": Vector2.ZERO, "sneak": false, "roll": false, "attack": false, "throw": false, "interact": false, "switch": false, "aim": Vector2.ZERO, "steal2": false, "haggle": false, "num": 0, "tab": false}
+var inp := {"move": Vector2.ZERO, "sneak": false, "roll": false, "attack": false, "throw": false, "interact": false, "switch": false, "aim": Vector2.ZERO, "steal2": false, "haggle": false, "num": 0, "tab": false, "cover": false}
 var prev_keys := {}
 var hint_t := 14.0
 var autotest := false
@@ -347,7 +363,9 @@ var placed := {}              # что стоит в комнатах: "комн
 var rested := false           # выспался на тахте: бонус в следующий забег
 var lair_tab := "masters"     # правая панель логова: masters (мастера) или home (дом)
 var home_sel := 0
-var bank_overflow := 0        # сколько не влезло в тайник при последней сдаче      # днём у фонтана играет бахши, вокруг толпа
+var bank_overflow := 0        # сколько не влезло в тайник при последней сдаче
+var clothes_own: Array = []   # купленная или снятая одежда (сохраняется)
+var worn := {"body": "", "head": ""}   # что надето      # днём у фонтана играет бахши, вокруг толпа
 
 
 func _ready() -> void:
@@ -428,19 +446,19 @@ func _ready() -> void:
 				_win()
 			elif parts[0] in ["trade", "steal", "caught"]:
 				_demo_fair(parts[0])
-			elif parts[0] in ["barrel", "fountain", "crowd", "sell", "blade", "scribe", "hunger", "meal", "dusk", "bed", "home", "kazan"]:
+			elif parts[0] in ["barrel", "fountain", "crowd", "sell", "blade", "scribe", "hunger", "meal", "dusk", "bed", "home", "kazan", "cover", "uniform", "wardrobe"]:
 				_demo_new(parts[0])
 	if scn:
 		call_deferred("_run_scenarios")
 
 
 func _prewarm() -> void:
-	for st in ["hero", "guard", "archer", "watch"] + CIV_STYLES:
+	for st in ["hero", "hero_chapan", "hero_doppi", "hero_chapan_doppi", "guard", "archer", "watch"] + CIV_STYLES:
 		for d in ["right", "down", "up"]:
 			for an in Rig.FRAMES.keys():
 				for f in Rig.FRAMES[an]:
 					Pix.tex("rig:%s:%s:%s" % [st, d, an], f)
-	for n in ["kurpacha", "f_kovyor", "kovyor_roll", "f_kovyor_floor", "f_tahta", "f_dastarkhan", "f_kazan", "kazan", "f_sunduk", "hbarrel", "keyscroll", "bl_pchak", "bl_sabre", "bl_star", "ic_scribe", "barrel", "crate", "sack", "plant", "urn", "stall", "pillar", "fountain", "table", "cushion", "chest", "coin", "heart", "heart0", "dagger", "spear", "bow", "mace", "sword", "kumgan", "scrolls", "candle", "suzani", "astrolabe", "lampstand", "lantern", "axe", "pchak", "shield", "armor", "plov", "samsa", "non", "melon", "grapes", "lagan", "atlas"]:
+	for n in ["c_chapan", "c_doppi", "c_uniform", "kurpacha", "f_kovyor", "kovyor_roll", "f_kovyor_floor", "f_tahta", "f_dastarkhan", "f_kazan", "kazan", "f_sunduk", "hbarrel", "keyscroll", "bl_pchak", "bl_sabre", "bl_star", "ic_scribe", "barrel", "crate", "sack", "plant", "urn", "stall", "pillar", "fountain", "table", "cushion", "chest", "coin", "heart", "heart0", "dagger", "spear", "bow", "mace", "sword", "kumgan", "scrolls", "candle", "suzani", "astrolabe", "lampstand", "lantern", "axe", "pchak", "shield", "armor", "plov", "samsa", "non", "melon", "grapes", "lagan", "atlas"]:
 		Pix.tex(n)
 	Pix.tex("astrolabe", 1)
 	Pix.tex("lantern", 1)
@@ -473,6 +491,17 @@ func _load_save() -> void:
 					if FURN.has(String(pl[k])):
 						placed[String(k)] = String(pl[k])
 			rested = bool(d.get("rested", false))
+			clothes_own = []
+			for k in d.get("clothes", []):
+				if CLOTHES.has(String(k)):
+					clothes_own.append(String(k))
+			worn = {"body": "", "head": ""}
+			var wd = d.get("worn", {})
+			if wd is Dictionary:
+				for k in ["body", "head"]:
+					var cid := String(wd.get(k, ""))
+					if cid in clothes_own:
+						worn[k] = cid
 			day_n = int(d.get("day_n", 1))
 			up = {}
 			var u = d.get("up", {})
@@ -497,7 +526,7 @@ func _save() -> void:
 	var f := FileAccess.open(save_path, FileAccess.WRITE)
 	if f == null:
 		return
-	f.store_string(JSON.stringify({"bank": bank, "runs": runs, "up": up, "day": daytime, "blades": blades_own, "scripts": scripts, "hunger": hunger, "clock": clock, "day_n": day_n, "rooms": rooms_open, "furn": furn_stock, "placed": placed, "rested": rested}))
+	f.store_string(JSON.stringify({"bank": bank, "runs": runs, "up": up, "day": daytime, "blades": blades_own, "scripts": scripts, "hunger": hunger, "clock": clock, "day_n": day_n, "rooms": rooms_open, "furn": furn_stock, "placed": placed, "rested": rested, "clothes": clothes_own, "worn": worn}))
 
 
 # ---------- улучшения ----------
@@ -570,6 +599,9 @@ func _new_run() -> void:
 	hero.hp = hero.max_hp
 	hero.knives = 4 + _up("knives") + (2 if rested else 0)
 	hero.snack = 1 if _has_furn("dastarkhan") else 0
+	for k in ["body", "head"]:
+		if worn[k] != "" and not (worn[k] in clothes_own):
+			worn[k] = ""
 	rested = false
 	# прочитанные клинки из логова идут с вором; первый сразу в руке
 	for b in BLADES.keys():
@@ -945,6 +977,7 @@ func _poll_input() -> void:
 	inp["steal2"] = _jp(KEY_F)
 	inp["haggle"] = _jp(KEY_T)
 	inp["tab"] = _jp(KEY_TAB)
+	inp["cover"] = _jp(KEY_C)
 	inp["num"] = 0
 	for nk in 4:
 		if _jp(KEY_1 + nk):
@@ -1233,6 +1266,11 @@ func _update_hero(dt: float) -> void:
 		h.moving = false
 		h.crowd = false
 		return
+	if h.cover_t > 0.0:
+		h.moving = false
+		h.crowd = false
+		_update_cover(dt)
+		return
 	var mv: Vector2 = inp["move"]
 	h.sneaking = bool(inp["sneak"])
 	h.moving = false
@@ -1262,6 +1300,8 @@ func _update_hero(dt: float) -> void:
 			speed *= 0.75
 		if h.sick_t > 0.0:
 			speed *= 0.8
+		if _wearing("chapan"):
+			speed *= 0.93
 		if h.atk_t > 0.0:
 			speed *= 0.45
 		# торговец вцепился в вора и тянет товар к себе
@@ -1324,6 +1364,15 @@ func _actions(_dt: float) -> void:
 		h.atk_hit = true
 		h.atk_cd = 0.25
 		return
+	if inp["cover"]:
+		if _wearing("chapan"):
+			h.cover_t = COVER_TIME
+			h.crowd = false
+			_noise(h.pos, 0.8 * _quiet_k(), true)
+			_say("Лёг и спрятал голову в чапан. C или шаг — встать.", 2.5)
+			return
+		else:
+			_say("Спрятаться под одеждой можно в длинном чапане: купи его в логове (Tab — дом).", 2.5)
 	if inp["switch"] and (h.weapon != null or not h.blades.is_empty()):
 		_cycle_weapon()
 	if inp["steal2"]:
@@ -1503,6 +1552,10 @@ func _interact_target() -> Dictionary:
 		var to := h.pos - e.pos
 		if to.length() < 78.0 and _angle_diff(e.face, to.angle()) > 1.9:
 			return {"type": "pickpocket", "obj": e, "label": "Обокрасть"}
+	# снять форму с поверженного стражника
+	for e: Enemy in enemies:
+		if e.dead and not e.stripped and e.type in ["guard", "watch"] and e.pos.distance_to(h.pos) < 70.0:
+			return {"type": "strip", "obj": e, "label": "Снять форму стражника"}
 	var best = null
 	var bd := 90.0
 	for p in props:
@@ -1588,6 +1641,17 @@ func _interact() -> void:
 			_open_trade(tg["obj"])
 		"hide":
 			_enter_hide(tg["obj"])
+		"strip":
+			var se: Enemy = tg["obj"]
+			se.stripped = true
+			if not ("uniform" in clothes_own) and not ("uniform" in h.new_clothes):
+				h.new_clothes.append("uniform")
+			worn["body"] = "uniform"
+			h.burned = false
+			h.cover_t = 0.0
+			_noise(h.pos, 1.2 * _quiet_k(), true)
+			_float("Форма стражника!", h.pos + Vector2(-60, -100), Color("f4d03f"))
+			_say("Надел форму стражника: стража не тронет на вид, но вблизи может узнать лицо.", 4.0)
 		"freestall":
 			_start_stall_theft(tg["obj"], 0)
 		"hatch":
@@ -1749,6 +1813,10 @@ func _bank_loot(amount: int) -> void:
 	bank_overflow = maxi(0, amount - room)
 	bank += mini(amount, room)
 	runs += 1
+	for cl in hero.new_clothes:
+		if not (cl in clothes_own):
+			clothes_own.append(cl)
+	hero.new_clothes = []
 	# украденная мебель теперь в запасе логова
 	for fid in hero.furn:
 		furn_stock[fid] = int(furn_stock.get(fid, 0)) + 1
@@ -1871,6 +1939,21 @@ func _update_enemy(e: Enemy, dt: float) -> void:
 		_update_chase(e, dt, see)
 		return
 	var gain := 1.9 * _vig()
+	if _wearing("uniform") and not hero.burned and not wanted and not _crime_now():
+		# в форме свой: стражник не поднимает тревогу на вид, но вблизи присматривается к лицу
+		if see > 0.0 and e.pos.distance_to(hero.pos) < 120.0:
+			e.recog += dt
+			e.alert = maxf(e.alert, 0.35 + 0.5 * e.recog / 1.6)
+			e.face = lerp_angle(e.face, (hero.pos - e.pos).angle(), minf(1.0, dt * 4.0))
+			if e.recog >= 1.6:
+				hero.burned = true
+				_float("Ты не из наших! Держи!", e.pos + Vector2(-70, -100), Color("ff6a5a"))
+				_say("Стражник узнал чужое лицо под формой. Тревога!", 3.0)
+				_set_chase(e)
+				return
+		else:
+			e.recog = maxf(0.0, e.recog - dt * 0.5)
+		see = 0.0
 	if _is_day():
 		# днём вор для стражи прохожий: тревогу поднимает только кража или драка на глазах
 		if not wanted and not _crime_now():
@@ -2350,7 +2433,7 @@ func _draw_hero() -> void:
 	var c := world
 	if h.hide != null:
 		return   # вор в укрытии: рисуется вместе с бочкой или фонтаном (_draw_hide_hero)
-	var style := "hero"
+	var style := _hero_style()
 	var anim := "idle"
 	var frame := 0
 	var face := h.face
@@ -2360,6 +2443,9 @@ func _draw_hero() -> void:
 	elif h.faint_t > 0.0:
 		anim = "die"
 		frame = 2 if h.faint_t > 0.4 else 1
+	elif h.cover_t > 0.0:
+		anim = "die"
+		frame = 2
 	elif h.roll_t > 0.0:
 		anim = "sneak"
 		frame = 0
@@ -2398,6 +2484,15 @@ func _draw_hero() -> void:
 		c.draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 	else:
 		_spr_rig(style, face, anim, frame, h.pos, mod)
+	if h.cover_t > 0.0:
+		# голова спрятана в чапан: на полу просто полосатая куча
+		c.draw_set_transform(h.pos + Vector2(0, -16), 0.0, Vector2(1.5, 0.6))
+		c.draw_circle(Vector2.ZERO, 32.0, Color("1a3a48"))
+		c.draw_circle(Vector2(-3, -3), 28.0, Color("2a5a6a"))
+		for k in 4:
+			c.draw_line(Vector2(-24 + k * 15, -24), Vector2(-20 + k * 15, 26), Color("e0b040"), 3.0)
+		c.draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+		return
 	if not h.dead and h.roll_t <= 0.0:
 		_draw_hero_weapon()
 		_draw_hero_hold()
@@ -2625,6 +2720,10 @@ func draw_hud(c: CanvasItem) -> void:
 		hs = ("В бочке: ноги затекают" if hero.hide["kind"] == "barrel" else "Под водой: воздух кончается") + ".   E — вылезти"
 	elif hero.crowd:
 		hs = "В толпе: стража тебя не различает"
+	elif hero.cover_t > 0.0:
+		hs = "Под чапаном: стража не видит, пока не наступит (%d с)   C — встать" % int(ceil(hero.cover_t))
+	elif _wearing("uniform") and not hero.burned:
+		hs = "В форме стражника: не подходи к страже близко"
 	if hs != "":
 		var hw := f.get_string_size(hs, HORIZONTAL_ALIGNMENT_LEFT, -1, 18).x
 		c.draw_rect(Rect2(640 - hw / 2.0 - 12, 76, hw + 24, 30), Color(0, 0, 0, 0.6))
@@ -2904,7 +3003,7 @@ func _draw_lair() -> void:
 	Pix.spr(c, "keyscroll", Vector2(596, 362), 2)
 	# вор
 	Pix.shadow(c, Vector2(372, 467), 22.0, 0.5)
-	Pix.spr(c, "rig:hero:down:idle", Vector2(372, 470), 3, int(hero.t * 2.0) % 2)
+	Pix.spr(c, "rig:%s:down:idle" % _hero_style(), Vector2(372, 470), 3, int(hero.t * 2.0) % 2)
 
 
 func _draw_lair_hud(c: CanvasItem) -> void:
@@ -3636,7 +3735,8 @@ func _update_stall_theft(dt: float) -> void:
 		var to: Vector2 = h.pos - m.pos
 		watching = to.length() < 320.0 and _angle_diff(m.face, to.angle()) < 1.15 and _los(m.pos, h.pos)
 	if watching:
-		s["notice"] += dt * (3.4 if m.wary_t > 0.0 else 2.4)
+		# в длинных рукавах чапана руку с товаром не видно
+		s["notice"] += dt * (3.4 if m.wary_t > 0.0 else 2.4) * (0.6 if _wearing("chapan") else 1.0)
 	else:
 		s["notice"] = maxf(0.0, float(s["notice"]) - dt * 0.8)
 	if m != null:
@@ -3873,7 +3973,7 @@ func _demo_fair(kind: String) -> void:
 # Толпа: днём стоишь или крадёшься среди двух и больше прохожих — стража не различает. Кража или удар выдают.
 
 func _hero_hidden() -> bool:
-	return (hero.hide != null and hero.hide["phase"] == "inside") or hero.crowd
+	return (hero.hide != null and hero.hide["phase"] == "inside") or hero.crowd or hero.cover_t > 0.0
 
 
 func _in_cover() -> bool:
@@ -3959,13 +4059,15 @@ func _update_crowd() -> void:
 	h.crowd = false
 	if not _is_day() or h.dead or h.hide != null or _crime_now() or h.roll_t > 0.0:
 		return
-	if h.moving and not h.sneaking:
+	# в тюбетейке махалли вор свой среди местных: хватит одного прохожего, можно идти
+	var local := _wearing("doppi")
+	if h.moving and not h.sneaking and not local:
 		return
 	var n := 0
 	for e: Enemy in enemies:
 		if e.type == "citizen" and not e.dead and e.state != "flee" and e.pos.distance_to(h.pos) < 85.0:
 			n += 1
-	h.crowd = n >= 2
+	h.crowd = n >= (1 if local else 2)
 	if h.crowd and not was:
 		_float("В толпе", h.pos + Vector2(-30, -100), Color("cfe8ff"))
 
@@ -4328,7 +4430,7 @@ func _draw_hide_hero(p: Dictionary) -> void:
 			var cyc := fmod(t, 3.2)
 			var peek := clampf(minf(cyc - 1.6, 2.6 - cyc) * 5.0, 0.0, 1.0)
 			if peek > 0.0:
-				_spr_rig_clip("hero", PI / 2.0, "idle", 0, spot + Vector2(0, deep - 40.0 * peek), spot.y)
+				_spr_rig_clip(_hero_style(), PI / 2.0, "idle", 0, spot + Vector2(0, deep - 40.0 * peek), spot.y)
 		else:
 			# тень вора под водой, пузыри и круги на воде
 			c.draw_set_transform(spot + Vector2(0, 2), 0.0, Vector2(1.0, 0.4))
@@ -4370,9 +4472,9 @@ func _draw_hide_hero(p: Dictionary) -> void:
 		frame = 0
 	var face: float = (spot - from).angle() if phase == "in" else (from - spot).angle()
 	if k < 0.55:
-		_spr_rig("hero", face, anim, frame, pos)
+		_spr_rig(_hero_style(), face, anim, frame, pos)
 	else:
-		_spr_rig_clip("hero", face, anim, frame, pos, spot.y)
+		_spr_rig_clip(_hero_style(), face, anim, frame, pos, spot.y)
 	if not barrel and k > 0.4:
 		# всплеск: брызги и круги
 		var s := clampf((k - 0.4) / 0.6, 0.0, 1.0) if phase == "in" else clampf((1.0 - k) * 2.5, 0.0, 1.0)
@@ -4592,6 +4694,41 @@ func _demo_new(kind: String) -> void:
 			hero.pos = kp["pos"] + Vector2(-34, 20)
 			hero.face = 0.0
 			hero.steal = {"kind": "prop", "obj": kp, "t": 0.7, "total": 1.6}
+		"cover":
+			# вор лёг в тени у прилавков и спрятал голову в чапан; стражник проходит мимо
+			clothes_own = ["chapan"]
+			worn = {"body": "chapan", "head": ""}
+			hero.pos = Vector2(28.6, 30.6) * TS
+			hero.cover_t = 99.0
+			var g3: Enemy = enemies[0]
+			g3.pos = hero.pos + Vector2(170, -30)
+			g3.state = "search"
+			g3.last_seen = g3.pos
+			g3.look_t = 99.0
+			g3.alert = 0.6
+			g3.face = PI
+		"uniform":
+			# вор в форме стражника проходит мимо поста; стражник присматривается к лицу
+			clothes_own = ["uniform"]
+			worn = {"body": "uniform", "head": ""}
+			hero.pos = Vector2(55.0, 15.0) * TS
+			hero.face = PI / 2.0
+			for e: Enemy in enemies:
+				if e.type == "guard" and e.pos.distance_to(Vector2(55.0, 13.0) * TS) < 60.0:
+					e.pos = hero.pos + Vector2(95, -30)
+					e.state = "look"
+					e.wait = 99.0
+					e.face = (hero.pos - e.pos).angle()
+					e.recog = 1.0
+					e.alert = 0.65
+		"wardrobe":
+			bank = 205
+			clothes_own = ["chapan", "uniform"]
+			worn = {"body": "chapan", "head": ""}
+			rooms_open = ["living", "kitchen"]
+			placed = {"living:0": "kovyor", "kitchen:0": "dastarkhan"}
+			lair_tab = "home"
+			home_sel = 6
 		"meal":
 			bank = 148
 			hunger = 18.0
@@ -4825,13 +4962,15 @@ func _home_entries() -> Array:
 			var sl: Array = r["slots"]
 			for i in sl.size():
 				out.append({"room": r, "slot": i, "key": "%s:%d" % [r["id"], i], "want": sl[i]})
+	for cid in CLOTHES.keys():
+		out.append({"cloth": cid, "slot": -2})
 	return out
 
 
 func _home_rows() -> Array:
 	var rows := []
 	for i in _home_entries().size():
-		rows.append(Rect2(744, 130 + i * 50, 504, 46))
+		rows.append(Rect2(744, 126 + i * 44, 504, 41))
 	return rows
 
 
@@ -4866,6 +5005,8 @@ func _home_activate(i: int) -> bool:
 	if i < 0 or i >= ent.size():
 		return false
 	var e: Dictionary = ent[i]
+	if e.has("cloth"):
+		return _cloth_activate(e["cloth"])
 	var r: Dictionary = e["room"]
 	if int(e["slot"]) < 0:
 		if bank < int(r["cost"]):
@@ -4911,32 +5052,45 @@ func _draw_home_panel(c: CanvasItem) -> void:
 	for i in ent.size():
 		var e: Dictionary = ent[i]
 		var r: Rect2 = rows[i]
-		var rm: Dictionary = e["room"]
 		if i == home_sel:
 			c.draw_rect(r, Color(1, 0.85, 0.4, 0.12))
 			c.draw_rect(r, gold, false, 2.0)
+		if e.has("cloth"):
+			var cid: String = e["cloth"]
+			var cd: Dictionary = CLOTHES[cid]
+			var own: bool = cid in clothes_own
+			Pix.spr_center(c, "c_" + cid, Vector2(r.position.x + 34, r.position.y + 21), 2)
+			c.draw_string(f, Vector2(r.position.x + 66, r.position.y + 18), "Одежда: %s" % cd["name"], HORIZONTAL_ALIGNMENT_LEFT, 330.0, 18, Color(1, 1, 1, 0.95) if own else Color(1, 1, 1, 0.6))
+			var csub := ("надето — E снять" if _wearing(cid) else "E — надеть") if own else ("E — купить" if int(cd["price"]) > 0 else "сними с поверженного стражника")
+			c.draw_string(f, Vector2(r.position.x + 66, r.position.y + 35), csub, HORIZONTAL_ALIGNMENT_LEFT, -1, 13, Color("7ee0a0") if _wearing(cid) else Color(1, 1, 1, 0.5))
+			if not own and int(cd["price"]) > 0:
+				c.draw_string(f, Vector2(r.position.x, r.position.y + 28), "%d" % int(cd["price"]), HORIZONTAL_ALIGNMENT_RIGHT, r.size.x - 16, 22, gold if bank >= int(cd["price"]) else Color("c07060"))
+			continue
+		var rm: Dictionary = e["room"]
 		if int(e["slot"]) < 0:
-			c.draw_string(f, Vector2(r.position.x + 16, r.position.y + 21), "%s — закрыта" % rm["name"], HORIZONTAL_ALIGNMENT_LEFT, -1, 19, Color(1, 1, 1, 0.6))
-			c.draw_string(f, Vector2(r.position.x + 16, r.position.y + 39), "E — расчистить и открыть", HORIZONTAL_ALIGNMENT_LEFT, -1, 14, Color(1, 1, 1, 0.45))
+			c.draw_string(f, Vector2(r.position.x + 16, r.position.y + 18), "%s — закрыта" % rm["name"], HORIZONTAL_ALIGNMENT_LEFT, -1, 18, Color(1, 1, 1, 0.6))
+			c.draw_string(f, Vector2(r.position.x + 16, r.position.y + 35), "E — расчистить и открыть", HORIZONTAL_ALIGNMENT_LEFT, -1, 13, Color(1, 1, 1, 0.45))
 			var cc := gold if bank >= int(rm["cost"]) else Color("c07060")
 			c.draw_string(f, Vector2(r.position.x, r.position.y + 31), "%d" % int(rm["cost"]), HORIZONTAL_ALIGNMENT_RIGHT, r.size.x - 16, 22, cc)
 			continue
 		var want: String = e["want"]
 		var has: bool = placed.has(e["key"])
 		var fd: Dictionary = FURN[want]
-		Pix.spr_center(c, "f_" + want, Vector2(r.position.x + 34, r.position.y + 23), 2)
+		Pix.spr_center(c, "f_" + want, Vector2(r.position.x + 34, r.position.y + 21), 2)
 		var title: String = ("%s: %s" % [rm["name"], fd["name"]]) if has else ("%s: место под «%s»" % [rm["name"], fd["name"]])
-		c.draw_string(f, Vector2(r.position.x + 66, r.position.y + 20), title, HORIZONTAL_ALIGNMENT_LEFT, 330.0, 18, Color(1, 1, 1, 0.95) if has else Color(1, 1, 1, 0.6))
+		c.draw_string(f, Vector2(r.position.x + 66, r.position.y + 18), title, HORIZONTAL_ALIGNMENT_LEFT, 330.0, 18, Color(1, 1, 1, 0.95) if has else Color(1, 1, 1, 0.6))
 		var stock := int(furn_stock.get(want, 0))
 		var sub := "стоит" if has else ("E — поставить (в запасе %d)" % stock if stock > 0 else "E — купить и поставить")
-		c.draw_string(f, Vector2(r.position.x + 66, r.position.y + 38), sub, HORIZONTAL_ALIGNMENT_LEFT, -1, 14, Color("7ee0a0") if has else Color(1, 1, 1, 0.5))
+		c.draw_string(f, Vector2(r.position.x + 66, r.position.y + 35), sub, HORIZONTAL_ALIGNMENT_LEFT, -1, 13, Color("7ee0a0") if has else Color(1, 1, 1, 0.5))
 		if not has and stock <= 0:
 			var cc2 := gold if bank >= int(fd["price"]) else Color("c07060")
 			c.draw_string(f, Vector2(r.position.x, r.position.y + 31), "%d" % int(fd["price"]), HORIZONTAL_ALIGNMENT_RIGHT, r.size.x - 16, 22, cc2)
 	var dy: float = rows[rows.size() - 1].end.y + 6.0
 	var se: Dictionary = ent[clampi(home_sel, 0, ent.size() - 1)]
 	var dtext := ""
-	if int(se["slot"]) < 0:
+	if se.has("cloth"):
+		dtext = CLOTHES[se["cloth"]]["use"]
+	elif int(se["slot"]) < 0:
 		dtext = "Открытая комната даёт места под мебель. Мебель покупаешь здесь или крадёшь в забеге и ставишь сам."
 	else:
 		dtext = FURN[se["want"]]["use"]
@@ -4960,6 +5114,73 @@ func _draw_lair_furniture(c: CanvasItem) -> void:
 	for k in _furn_count("sunduk"):
 		Pix.shadow(c, Vector2(120 + k * 46, 377), 22.0, 0.35)
 		Pix.spr(c, "chest", Vector2(120 + k * 46, 380), 2)
+
+
+# ---------- одежда ----------
+
+func _wearing(id: String) -> bool:
+	return worn.get("body", "") == id or worn.get("head", "") == id
+
+
+func _hero_style() -> String:
+	if _wearing("uniform"):
+		return "guard"
+	if _wearing("chapan"):
+		return "hero_chapan_doppi" if _wearing("doppi") else "hero_chapan"
+	if _wearing("doppi"):
+		return "hero_doppi"
+	return "hero"
+
+
+# лежит под чапаном: стражник, наступивший рядом, находит; душно — встаёт сам
+func _update_cover(dt: float) -> void:
+	var h := hero
+	h.cover_t -= dt
+	var mv: Vector2 = inp["move"]
+	if inp["cover"] or inp["roll"] or mv.length() > 0.1:
+		h.cover_t = 0.0
+		return
+	if h.cover_t <= 0.0:
+		h.cover_t = 0.0
+		_say("Под чапаном душно: вор встал.", 2.0)
+		return
+	for e: Enemy in enemies:
+		if e.dead or _is_civ(e) or e.stun > 0.0:
+			continue
+		if e.pos.distance_to(h.pos) < 55.0:
+			h.cover_t = 0.0
+			_float("Что за куча?.. Вор!", e.pos + Vector2(-60, -100), Color("ff6a5a"))
+			_set_chase(e)
+			return
+
+
+# надеть или снять: тело (чапан или форма) и голова (тюбетейка)
+func _toggle_cloth(id: String) -> void:
+	var slot: String = CLOTHES[id]["slot"]
+	if worn[slot] == id:
+		worn[slot] = ""
+		_lair_say("Снял: %s." % CLOTHES[id]["name"].to_lower())
+	else:
+		worn[slot] = id
+		_lair_say("Надел: %s. %s" % [CLOTHES[id]["name"].to_lower(), CLOTHES[id]["use"]])
+	_save()
+
+
+func _cloth_activate(id: String) -> bool:
+	if id in clothes_own:
+		_toggle_cloth(id)
+		return true
+	var price: int = CLOTHES[id]["price"]
+	if price < 0:
+		_lair_say("Форму не купишь: сними её с поверженного стражника (E у тела) и донеси до логова.")
+		return false
+	if bank < price:
+		_lair_say("%s стоит %d, а в тайнике %d." % [CLOTHES[id]["name"], price, bank])
+		return false
+	bank -= price
+	clothes_own.append(id)
+	_toggle_cloth(id)
+	return true
 
 
 # ---------- автотест: бот проходит уровень ----------
@@ -5104,6 +5325,8 @@ func _reset_actor(pos_t: Vector2, sneak: bool = true) -> void:
 	hero.numb_t = 0.0
 	hero.faint_t = 0.0
 	hero.sick_t = 0.0
+	hero.cover_t = 0.0
+	inp["cover"] = false
 	hunger = 100.0
 	hero.sneaking = sneak
 	inp["sneak"] = sneak
@@ -5769,7 +5992,7 @@ func _run_scenarios() -> void:
 	var ent014 := _home_entries()
 	var ki14 := -1
 	for i in ent014.size():
-		if ent014[i]["room"]["id"] == "kitchen":
+		if ent014[i].get("room", {}).get("id", "") == "kitchen":
 			ki14 = i
 	var poor_room14 := not _home_activate(ki14)
 	bank = 1000
@@ -5796,7 +6019,7 @@ func _run_scenarios() -> void:
 	for r in ["bedroom", "trophy"]:
 		var en14 := _home_entries()
 		for i in en14.size():
-			if en14[i]["room"]["id"] == r and int(en14[i]["slot"]) < 0:
+			if en14[i].get("room", {}).get("id", "") == r and int(en14[i]["slot"]) < 0:
 				_home_activate(i)
 				break
 	var en214 := _home_entries()
@@ -5839,6 +6062,122 @@ func _run_scenarios() -> void:
 	bank_overflow = 0
 	lair_tab = "masters"
 	hunger = 100.0
+	# 15. одежда: чапан (лечь и спрятаться, рукава при краже), тюбетейка (своя в толпе), форма стражника (посты и опознание)
+	daytime = false
+	start_district = 0
+	clothes_own = []
+	worn = {"body": "", "head": ""}
+	bank = 200
+	_enter_lair()
+	lair_tab = "home"
+	var en15 := _home_entries()
+	var ci15 := -1
+	for i in en15.size():
+		if en15[i].get("cloth", "") == "chapan":
+			ci15 = i
+	_home_activate(ci15)
+	var chapan_bought: bool = "chapan" in clothes_own and _wearing("chapan") and bank == 150
+	lair_tab = "masters"
+	_new_run()
+	enemies = []
+	_reset_actor(Vector2(34.0, 24.4), false)
+	var gl15 := _enemy("guard", 39.0, 24.4, [Vector2(39.0, 24.4)], PI)
+	gl15.state = "look"
+	gl15.wait = 99.0
+	var see_open15 := _vision(gl15)
+	inp["cover"] = true
+	_actions(0.02)
+	inp["cover"] = false
+	var covered := hero.cover_t > 0.0 and _vision(gl15) == 0.0
+	_step(2.0)
+	var unseen15: bool = gl15.state != "chase" and hero.cover_t > 0.0
+	gl15.pos = hero.pos + Vector2(40, 0)
+	_step(0.1)
+	var stepped_on: bool = hero.cover_t <= 0.0 and gl15.state == "chase"
+	enemies = []
+	_reset_actor(Vector2(34.0, 24.4), false)
+	inp["cover"] = true
+	_actions(0.02)
+	inp["cover"] = false
+	_step(COVER_TIME + 0.2)
+	var stuffy: bool = hero.cover_t <= 0.0
+	# рукава чапана: торговец замечает кражу медленнее
+	daytime = true
+	_new_run()
+	var ws15 := _trader("Оружейник Карим")
+	var wm15: Enemy = ws15["m"]
+	enemies = [wm15]
+	_reset_actor((ws15["pos"] + Vector2(0, 46)) / TS, false)
+	wm15.state = "watch"
+	wm15.cyc = 99.0
+	wm15.face = (hero.pos - wm15.pos).angle()
+	_start_stall_theft(ws15, 2)
+	_step(0.2)
+	var n_ch: float = hero.steal["notice"] if hero.steal != null else 1.0
+	worn["body"] = ""
+	_reset_actor((ws15["pos"] + Vector2(0, 46)) / TS, false)
+	wm15.state = "watch"
+	wm15.cyc = 99.0
+	wm15.notice = 0.0
+	_start_stall_theft(ws15, 2)
+	_step(0.2)
+	var n_plain: float = hero.steal["notice"] if hero.steal != null else 1.0
+	var sleeves: bool = n_ch < n_plain * 0.75
+	# тюбетейка: днём хватает одного прохожего, и можно идти
+	enemies = []
+	_reset_actor(Vector2(30.0, 30.0), false)
+	var cz15 := _civ("citizen", "citizen", hero.pos + Vector2(40, 0))
+	cz15.cyc = 99.0
+	for k in 6:
+		inp["move"] = Vector2(0, 1) if k % 2 == 0 else Vector2(0, -1)
+		time += 0.0167
+		_update_play(0.0167)
+	var crowd_plain := hero.crowd
+	clothes_own.append("doppi")
+	worn["head"] = "doppi"
+	for k in 6:
+		inp["move"] = Vector2(0, 1) if k % 2 == 0 else Vector2(0, -1)
+		time += 0.0167
+		_update_play(0.0167)
+	inp["move"] = Vector2.ZERO
+	var crowd_doppi := hero.crowd
+	worn["head"] = ""
+	# форма: снять с поверженного стражника, посты пропускают, вблизи узнают
+	daytime = false
+	_new_run()
+	enemies = []
+	_reset_actor(Vector2(30.0, 24.4), false)
+	var dead15 := _enemy("guard", 30.6, 24.4, [], 0.0)
+	_kill_enemy(dead15, true)
+	var tgs := _interact_target()
+	_interact()
+	var dressed: bool = tgs.get("type", "") == "strip" and _wearing("uniform") and _hero_style() == "guard"
+	var post := _enemy("guard", 35.0, 24.4, [Vector2(35.0, 24.4)], PI)
+	post.state = "look"
+	post.wait = 99.0
+	_step(3.0)
+	var passed: bool = post.state != "chase" and not hero.burned
+	hero.pos = post.pos + Vector2(-80, 0)
+	var caught15 := false
+	for k in 30:
+		_step(0.1)
+		if post.state == "chase":
+			caught15 = true
+			break
+	var recognized: bool = caught15 and hero.burned
+	hero.coins = 10
+	_escape()
+	var kept: bool = "uniform" in clothes_own
+	_save()
+	clothes_own = []
+	worn = {"body": "", "head": ""}
+	_load_save()
+	var cl_saved: bool = "uniform" in clothes_own and "chapan" in clothes_own and worn["body"] == "uniform"
+	var ok_clothes: bool = chapan_bought and see_open15 > 0.0 and covered and unseen15 and stepped_on and stuffy and sleeves and not crowd_plain and crowd_doppi and dressed and passed and recognized and kept and cl_saved
+	out.append("15 clothes chapan=%s covered=%s unseen=%s stepped_on=%s stuffy=%s sleeves=%.2f/%.2f doppi_walk=%s/%s uniform=%s post=%s recognized=%s kept=%s saved=%s ok=%s" % [str(chapan_bought), str(covered), str(unseen15), str(stepped_on), str(stuffy), n_ch, n_plain, str(crowd_plain), str(crowd_doppi), str(dressed), str(passed), str(recognized), str(kept), str(cl_saved), str(ok_clothes)])
+	clothes_own = []
+	worn = {"body": "", "head": ""}
+	lair_tab = "masters"
 	daytime = false
 	start_district = 0
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(save_path))

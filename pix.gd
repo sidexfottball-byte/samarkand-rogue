@@ -658,6 +658,38 @@ static func _make(name: String, frame: int) -> Image:
 			_r(i, 5, 4, 2, 3, Color("f2c230"))
 			_r(i, 1, 0, 10, 2, Color("c07a3a"))
 			return _outline(_shade(i))
+		"c_chapan":
+			# чапан до пят: полосатый стёганый халат
+			var i := _img(14, 16)
+			_r(i, 3, 0, 8, 16, Color("2a5a6a"))
+			_r(i, 0, 2, 4, 9, Color("2a5a6a"))
+			_r(i, 10, 2, 4, 9, Color("2a5a6a"))
+			for x in [4, 7, 10]:
+				_r(i, x, 1, 1, 15, Color("e0b040"))
+			_r(i, 6, 0, 2, 16, Color("1a3a48"))
+			_r(i, 3, 7, 8, 1, Color("c0392b"))
+			return _outline(_shade(i))
+		"c_doppi":
+			# тюбетейка: чёрная с белым узором «калампир»
+			var i := _img(12, 8)
+			_r(i, 1, 2, 10, 6, Color("1b1420"))
+			_r(i, 2, 1, 8, 1, Color("1b1420"))
+			for k in 4:
+				_p(i, 2 + k * 3, 4, Color("f4efe6"))
+				_p(i, 3 + k * 3, 5, Color("f4efe6"))
+			_r(i, 1, 7, 10, 1, Color("3a3048"))
+			return _outline(_shade(i))
+		"c_uniform":
+			# форма стражника: красный халат и белая чалма
+			var i := _img(14, 16)
+			_ell(i, 7, 3, 5, 3, Color("efe2c0"))
+			_p(i, 7, 2, Color("2ec4d6"))
+			_r(i, 3, 6, 8, 10, Color("b8392b"))
+			_r(i, 0, 7, 3, 6, Color("b8392b"))
+			_r(i, 11, 7, 3, 6, Color("b8392b"))
+			_r(i, 3, 10, 8, 1, Color("f2c230"))
+			_r(i, 6, 6, 2, 10, Color("7f2418"))
+			return _outline(_shade(i))
 		"kurpacha":
 			# курпача: стопка стёганых одеял на полу с подушкой
 			var i := _img(26, 10)
