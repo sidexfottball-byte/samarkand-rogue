@@ -137,8 +137,6 @@ func arrive(g) -> void:
 	rival = Vector2(637,380)
 	if target == 1:
 		rival.x = 78
-	if not g.scn and not g.autotest and not g.clean_shot:
-		g._say("Лестницы у домов • X на крышу, Z войти. На улице — " + event_name() + ".",6.0)
 
 func clear_point(g,base: Vector2) -> Vector2:
 	for radius in range(0,241,24):
@@ -515,6 +513,13 @@ func draw_home(g,c) -> void:
 		for p in STATIONS:
 			c.draw_circle(p+Vector2(0,-68),5,GOLD)
 	person(c,g._hero_style(),home,motion if walking else Vector2.ZERO,g.time)
+	var k := station()
+	if walking and not board and k>=0:
+		# что сделает E — прямо над вором
+		var line: String = "E  "+ACTIONS[k]+(": "+g.DEST_NAMES[g.dest] if k==4 else "")
+		var w := ThemeDB.fallback_font.get_string_size(line,HORIZONTAL_ALIGNMENT_LEFT,-1,17).x
+		c.draw_rect(Rect2(home.x-w/2.0-8,home.y-118,w+16,25),Color(0,0,0,0.75))
+		c.draw_string(ThemeDB.fallback_font,Vector2(home.x-w/2.0,home.y-100),line,HORIZONTAL_ALIGNMENT_LEFT,-1,17,GOLD)
 
 func status(g) -> String:
 	return "Уважение %+d    Розыск %d    Награда за голову %d" % [rep,g.heat,g.heat*25]
@@ -539,19 +544,7 @@ func home_hud(g,c) -> void:
 		label(c,Vector2(218,632),"Оплата после побега через ворота или люк. Можно взять один заказ.",17,GOLD)
 		return
 	if walking:
-		panel(c,Rect2(747,130,480,425))
-		label(c,Vector2(782,188),"Свой угол",32,GOLD)
-		label(c,Vector2(782,234),"WASD   Ходить      Tab   Меню",19)
-		label(c,Vector2(782,278),"J   Заказы             P   Вдвоём",19)
-		label(c,Vector2(782,332),status(g),15,TEAL)
-		label(c,Vector2(782,380),"Выход • "+g.DEST_NAMES[g.dest],17)
-		var k := station()
-		label(c,Vector2(782,460),"E   "+ACTIONS[k] if k>=0 else "Подойди к золотой метке",22,GOLD)
-		if job>=0:
-			label(c,Vector2(782,507),"Заказ • "+HOMES[job],18,TEAL)
-	else:
-		label(c,Vector2(42,138),"Esc   Ходить по логову     J   Заказы     Уважение %+d     Розыск %d"%[rep,g.heat],17,TEAL)
-
+		label(c,Vector2(0,702),"Tab  меню        J  заказы",14,Color(1,1,1,0.55),1280)
 func draw_street(g,c) -> void:
 	for i in doors.size():
 		var p := doors[i]
@@ -576,24 +569,20 @@ func draw_street(g,c) -> void:
 		person(c,["citizen_w","citizen2","elder"][event],event_pos,Vector2.ZERO,g.time)
 		label(c,event_pos+Vector2(-5,-87),"!",25,TEAL)
 
-func street_hud(g,c) -> void:
-	var prompt := ""
+# подсказка у лестницы или события: показывается над героем
+func prompt(g) -> String:
+	if not doors.is_empty() and event_time>0 and event_pos.distance_to(g.hero.pos)<80:
+		return "X  "+["Вернуть","Поделиться едой","Заплатить 10"][event]+"      Z  Обокрасть"
 	var i := near_door(g.hero.pos)
 	if i>=0:
-		prompt = HOMES[sector+i]+"     X   Крыша     Z   Войти"
-	if not doors.is_empty() and event_time>0 and event_pos.distance_to(g.hero.pos)<80:
-		prompt = event_name().capitalize()+"    X   "+["Вернуть","Поделиться едой","Заплатить 10"][event]+"     Z   Обокрасть"
-	if prompt != "":
-		panel(c,Rect2(282,81,716,48))
-		label(c,Vector2(282,112),prompt,18,GOLD,716)
-	if job>=0 or g.heat>0:
-		panel(c,Rect2(952,118,298,66))
-		label(c,Vector2(966,143),"Уважение %+d     Розыск %d"%[rep,g.heat],16,GOLD)
-		var task := "За голову %d монет"%(g.heat*25)
-		if job>=0:
-			task = "Вынеси заказ из района" if cargo else ("Базар" if job<3 else "Махалля")+" • "+HOMES[job]
-		label(c,Vector2(966,168),task,16,TEAL)
+		return HOMES[sector+i]+":   X  крыша      Z  войти"
+	return ""
 
+# строка заказа в углу экрана
+func task() -> String:
+	if job<0:
+		return ""
+	return "Заказ: вынеси из района" if cargo else "Заказ: "+HOMES[job]+("" if job<3 else " (Махалля)")
 func tiles(c,r: Rect2,a: Color,b: Color) -> void:
 	c.draw_rect(r,a)
 	for y in range(int(r.position.y),int(r.end.y)-19,24):
@@ -637,7 +626,7 @@ func draw_inside(g,c) -> void:
 				Pix.spr(c,"sack",rival+Vector2(19,-22),2)
 		g.air.weather_pass(c,Vector2.ZERO)
 		heading = "Крыши  /  "+heading
-		hint = "Пробел у края   Прыжок      Z у люка   В окно      X   Спуститься      E   Перехватить вора"
+		hint = "Пробел  прыжок      Z  в окно      X  вниз"+("      E  перехватить вора" if rival_state in ["approach","flee"] else "")
 	else:
 		Decor.interior(self,g,c,day)
 		if day:
@@ -655,7 +644,7 @@ func draw_inside(g,c) -> void:
 		c.draw_rect(Rect2(812,54,300,9),Color("493d46"))
 		c.draw_rect(Rect2(812,54,300*notice,9),Color("f67259"))
 		label(c,Vector2(812,42),"Тревога!" if exposed[index] else ("Житель на ногах" if awake else "Житель спит"),16,GOLD)
-		hint = "Shift   Красться      E   Поесть у стола      Удерживай E у сундука      X   Дверь      Z   Окно"
+		hint = "Shift  красться      E  у стола и сундука"
 		if progress>0:
 			c.draw_rect(Rect2(chest().x-42,chest().y-76,84*progress/1.15,7),TEAL)
 		heading = "Дом  /  "+heading
@@ -666,12 +655,12 @@ func draw_inside(g,c) -> void:
 		if place=="room" and pos.distance_to(screen_pos)<65:
 			hint = "E   Спрятаться за ширмой" if notice<0.7 else "Житель тебя видит"
 	label(c,Vector2(44,46),heading,26,GOLD)
-	label(c,Vector2(45,76),g._clock_text()+"     "+status(g),15)
+	label(c,Vector2(45,76),g._clock_text()+("     Розыск %d"%g.heat if g.heat>0 else ""),15)
 	for k in g.hero.max_hp:
 		Pix.spr_center(c,"heart" if k<g.hero.hp else "heart0",Vector2(513+k*22,34),2)
 	food(c,Vector2(513,66),g.hunger,g.hero.sick_t>0,2,g.time)
-	panel(c,Rect2(38,640,1204,60))
-	label(c,Vector2(38,677),hint,19,PAPER,1204)
+	panel(c,Rect2(350,652,580,44))
+	label(c,Vector2(350,680),hint,17,PAPER,580)
 	if note_time>0:
 		label(c,Vector2(0,627),note,19,TEAL,1280)
 

@@ -174,12 +174,6 @@ const STALL_TRADERS := [
 	{"name": "Зухра-опа", "style": "trader_w", "goods": ["samsa", "grapes", "melon"]},
 ]
 const CIV_STYLES := ["merchant", "smith", "cook", "elder", "trader_w", "citizen", "citizen2", "citizen_w"]
-const DAY_INTRO := [
-	"День на базаре Сиаб: ярмарка. У прилавков покупай оружие, броню и еду, можно сбить цену.",
-	"Красть можно, пока торговец отвернулся. Увидят торговец, стража или прохожие — поднимется крик.",
-	"Прохожего стража не трогает. Золотой ключ всё так же в хранилище, ворота ведут в Регистан.",
-]
-
 # улучшения вора в логове: id, название, мастер, описание, цены уровней
 const UPGRADES := [
 	{"id": "hp", "name": "Стёганый чапан", "who": "Портниха с Сиаба", "desc": "Ватный халат держит удар: +1 сердце за уровень.", "costs": [60, 140, 260]},
@@ -202,36 +196,35 @@ const GOAL_VALUE := {"bazaar": 100, "registan": 200, "mahalla": 150, "shahizinda
 const DTEXT := {
 	"bazaar": {
 		"name": "Базар", "sub": "Ночной базар Сиаб",
-		"intro": ["Ночь на Базаре. Достань золотой ключ из хранилища: он открывает северные ворота в Регистан.", "Люк во дворе ведёт в логово: через него можно унести добычу без ключа."],
+		"goal_line": "Цель: ключ из хранилища — и к северным воротам",
 		"got": "Золотой ключ у тебя! Северные ворота ведут в Регистан.", "got_float": "Ключ!",
 		"hud": "Золотой ключ: к воротам!", "gate_open": "Пройти в Регистан", "gate_locked": "Ворота заперты: нужен ключ",
 		"gate_msg": "Ворота заперты. Нужен золотой ключ из хранилища.", "goal": "Ключ", "left": "Ключ остался в хранилище",
 	},
 	"registan": {
 		"name": "Регистан", "sub": "Площадь трёх медресе",
-		"intro": ["Регистан. Астролябия Улугбека хранится в библиотеке его медресе, на западе площади.", "Ночные дозорные носят фонари: в их свете тебя видно издалека.", "Уходи через ворота мечети Тилля-Кори на севере. Люк в кяриз у южного въезда унесёт добычу без астролябии."],
+		"goal_line": "Цель: астролябия из библиотеки — и к воротам Тилля-Кори",
 		"got": "Астролябия Улугбека у тебя! Уходи через ворота Тилля-Кори.", "got_float": "Астролябия!",
 		"hud": "Астролябия: к воротам Тилля-Кори!", "gate_open": "Уйти с астролябией", "gate_locked": "Без астролябии не уйти",
 		"gate_msg": "Ради астролябии Улугбека и шли. Без неё через ворота не уходи.", "goal": "Астролябия", "left": "Астролябия осталась в медресе",
 	},
 	"mahalla": {
 		"name": "Махалля", "sub": "Окраина: поля, сады и арыки",
-		"intro": ["Махалля на окраине. Сундук сборщика податей стоит у него в доме, у айвана на северо-западе.", "В хлопке, пригнувшись (Shift), тебя не видно. В арыке шаги плещут на всю округу.", "Уходи через ворота гузара на северо-востоке. Люк у поля унесёт добычу и без податей."],
+		"goal_line": "Цель: сундук сборщика податей — и к воротам гузара",
 		"got": "Сундук сборщика податей вскрыт! Уходи через ворота гузара.", "got_float": "Подати!",
 		"hud": "Подати: к воротам гузара!", "gate_open": "Уйти с податями", "gate_locked": "Ворота гузара: сначала подати",
 		"gate_msg": "Шли за податями. Без них через ворота гузара не уходи.", "goal": "Подати", "left": "Подати остались в сундуке",
 	},
 	"shahizinda": {
 		"name": "Шахи-Зинда", "sub": "Улица мавзолеев",
-		"intro": ["Шахи-Зинда. В пустом склепе на северо-востоке люди Зулмат-бека прячут серебро на подкуп.", "В усыпальницах плиты-ловушки: крадись (Shift), и увидишь их раньше, чем они тебя.", "Уходи через арку в конце улицы. Люк у ворот унесёт добычу и без тайника."],
-		"day_intro": ["День на Шахи-Зинде: паломники идут вверх по лестнице, смотрители следят за порядком.", "Паломника стража не трогает. Хватают только того, кого заметили на краже.", "Тайник Зулмат-бека в склепе на северо-востоке. Плиты-ловушки в усыпальницах никуда не делись."],
+		"goal_line": "Цель: серебро из склепа — и к арке",
 		"got": "Тайник Зулмат-бека вскрыт! Уходи через арку в конце улицы.", "got_float": "Тайник!",
 		"hud": "Серебро Зулмат-бека: к арке!", "gate_open": "Уйти с серебром", "gate_locked": "Арка: сначала тайник",
 		"gate_msg": "Шли за серебром Зулмат-бека. Без него через арку не уходи.", "goal": "Тайник", "left": "Тайник остался в склепе",
 	},
 	"palace": {
 		"name": "Дворец эмира", "sub": "Ночь перстня",
-		"intro": ["Дворец эмира. Нигора открыла калитку гарема: дальше сад, казна, подземелье и тронный зал на севере.", "Зулмат-бек ходит по тронному залу. Перстень можно снять у него со спины или забрать в бою.", "С перстнем уходи через ворота зала стражи на северо-востоке."],
+		"goal_line": "Цель: перстень Зулмат-бека — и к воротам стражи",
 		"got": "Перстень Зулмат-бека у тебя! Уходи через ворота зала стражи.", "got_float": "Перстень!",
 		"hud": "Перстень: к воротам зала стражи!", "gate_open": "Уйти с перстнем", "gate_locked": "Ворота: сначала перстень",
 		"gate_msg": "Без перстня Зулмат-бека уходить незачем.", "goal": "Перстень", "left": "Перстень остался у Зулмат-бека",
@@ -418,7 +411,6 @@ var stat := {"kills": 0, "backstab": 0, "pickpocket": 0, "disarm": 0, "loot": 0,
 var win_info := {}
 var inp := {"move": Vector2.ZERO, "sneak": false, "roll": false, "attack": false, "throw": false, "interact": false, "switch": false, "aim": Vector2.ZERO, "steal2": false, "haggle": false, "num": 0, "tab": false, "cover": false}
 var prev_keys := {}
-var hint_t := 14.0
 var autotest := false
 var god := false
 var shot := ""
@@ -865,7 +857,6 @@ func _new_run() -> void:
 	ever_chase = false
 	trophies = 0
 	stat = {"kills": 0, "backstab": 0, "pickpocket": 0, "disarm": 0, "loot": 0, "hits": 0, "bell": 0, "picks": 0, "bought": 0, "stolen": 0, "caught": 0, "sold": 0}
-	hint_t = 14.0
 	hero = Hero.new()
 	hero.face = 0.0
 	hero.weapon = null
@@ -1021,15 +1012,12 @@ func _load_district() -> void:
 		hero.pos = shot_tp * TS
 	cam_f = hero.pos - Vector2(640, 360)
 	cam = cam_f.round()
-	for line in ((DTEXT[dk].get("day_intro", DAY_INTRO) as Array) if _is_day() else DTEXT[dk]["intro"]):
-		_say(line, 7.0)
-	if dusk_walk:
-		_say("Пока ты добирался до %s, стемнело." % ("Регистана" if dk == "registan" else "махалли"), 7.0)
+	var goal_line: String = DTEXT[dk]["goal_line"]
+	_say(("Пока ты добирался, стемнело. " if dusk_walk else "") + goal_line, 6.0)
 	title_t = 3.2 if district > 0 or start_district > 0 or _is_day() else 0.0
 	if clean_shot:
 		msgs = []
 		title_t = 0.0
-		hint_t = 0.0
 
 
 # ворота пройдены: цель района становится трофеем, вор идёт в следующий район
@@ -1037,8 +1025,6 @@ func _next_district() -> void:
 	trophies += int(GOAL_VALUE[DISTRICTS[district]])
 	district += 1
 	_load_district()
-	if not autotest:
-		hint_t = 0.0
 
 
 func _prop(name: String, tx: float, ty: float, cols: Array, los_block: bool = false, kind: String = "deco", extra: Dictionary = {}) -> Dictionary:
@@ -2369,7 +2355,6 @@ func _update_amb() -> void:
 
 
 func _update_play(dt: float) -> void:
-	hint_t -= dt
 	title_t = maxf(0.0, title_t - dt)
 	_tick_clock(dt)
 	if _jp(KEY_F6) and not autotest:
@@ -2438,6 +2423,9 @@ func _say(text: String, t: float = 3.0) -> void:
 
 
 func _float(text: String, pos: Vector2, col: Color = Color.WHITE) -> void:
+	for fl in floaters:
+		if absf(fl["pos"].x - pos.x) < 100.0 and absf(fl["pos"].y - pos.y) < 20.0:
+			pos.y = fl["pos"].y - 20.0
 	floaters.append({"text": text, "pos": pos, "t": 1.1, "col": col})
 
 
@@ -2495,7 +2483,7 @@ func _update_cam(dt: float) -> void:
 	if mode == "lair":
 		cam = Vector2.ZERO
 		cam_f = cam
-		world.position = Vector2.ZERO
+		world.position = _lair_off()
 		return
 	var focus := hero.pos
 	if p2 != null and not hero.dead and not _p2_afk():
@@ -2703,9 +2691,9 @@ func _draw_arms_panel(c: CanvasItem) -> void:
 		var st := "с собой" if kit == id else ("есть, E — взять" if id in kits_own else "E — купить за %d" % kd["cost"])
 		c.draw_string(f, r.position + Vector2(96, 28), kd["name"], HORIZONTAL_ALIGNMENT_LEFT, -1, 20, Color(1, 1, 1, 0.95))
 		c.draw_string(f, r.position + Vector2(96, 28), st, HORIZONTAL_ALIGNMENT_RIGHT, 396.0, 14, Color("7ee0a0") if kit == id else gold)
-		c.draw_multiline_string(f, r.position + Vector2(96, 52), kd["desc"], HORIZONTAL_ALIGNMENT_LEFT, 396.0, 14, -1, Color(1, 1, 1, 0.7))
-	c.draw_multiline_string(f, Vector2(754, 500), "Тихое убийство: подкрадись со спины к стражнику, который тебя не ищет, и бей (под ним появится подсказка). Тело другие увидят и поднимут тревогу. F у тела — тащить, F ещё раз — бросить: в темноте, в хлопке или у бочки тело не найдут.", HORIZONTAL_ALIGNMENT_LEFT, 486.0, 15, -1, Color(1, 1, 1, 0.8))
-
+		if i == arms_sel:
+			c.draw_multiline_string(f, r.position + Vector2(96, 52), kd["desc"], HORIZONTAL_ALIGNMENT_LEFT, 396.0, 14, -1, Color(1, 1, 1, 0.7))
+	c.draw_multiline_string(f, Vector2(754, 500), "Удар в спину убивает тихо. F — тащить тело.", HORIZONTAL_ALIGNMENT_LEFT, 486.0, 15, -1, Color(1, 1, 1, 0.8))
 
 func _behind_angle() -> float:
 	return 1.6 if _weapon_def()["spr"] == "dagger" and not _stolen_active() and not _blade_active() else 1.2
@@ -4100,9 +4088,7 @@ func _draw_world() -> void:
 				if it[2].boss != "" and not it[2].dead:
 					_draw_boss_tag(it[2])
 				if mode == "play" and _can_takedown(it[2]):
-					var tp: Vector2 = it[2].pos + Vector2(0, 30)
-					world.draw_rect(Rect2(tp.x - 58, tp.y - 16, 116, 22), Color(0, 0, 0, 0.6))
-					world.draw_string(ThemeDB.fallback_font, tp + Vector2(-52, 0), "ЛКМ — тихо убрать", HORIZONTAL_ALIGNMENT_LEFT, -1, 13, Color("7ee0ff"))
+					world.draw_circle(it[2].pos + Vector2(0, -104), 4.0, Color("7ee0ff"))   # можно убрать тихо
 			"hero":
 				_draw_hero()
 			"pet":
@@ -4119,12 +4105,21 @@ func _draw_world() -> void:
 	# подсказка у цели
 	if mode == "play" and not hero.dead and hero.steal == null and hero.pick == null and hero.trade == null and hero.hide == null and hero.faint_t <= 0.0:
 		var tg := _interact_target()
-		if not tg.is_empty():
-			var at: Vector2 = hero.pos + Vector2(0, -110)
-			var txt := "E  " + String(tg["label"])
-			var w := ThemeDB.fallback_font.get_string_size(txt, HORIZONTAL_ALIGNMENT_LEFT, -1, 18).x
-			c.draw_rect(Rect2(at.x - w / 2.0 - 8, at.y - 18, w + 16, 26), Color(0, 0, 0, 0.7))
-			c.draw_string(ThemeDB.fallback_font, Vector2(at.x - w / 2.0, at.y), txt, HORIZONTAL_ALIGNMENT_LEFT, -1, 18, Color("ffe9a0"))
+		var lines: Array = []
+		var txt := "" if tg.is_empty() else "E  " + String(tg["label"])
+		for e: Enemy in enemies:
+			if _can_takedown(e):
+				txt += ("      " if txt != "" else "") + "ЛКМ  убрать тихо"
+				break
+		if txt != "":
+			lines.append([txt, hero.pos.y - 108.0])
+		var sp: String = streets.prompt(self)
+		if sp != "":
+			lines.append([sp, hero.pos.y + 34.0])   # под ногами: не закрывает листовку
+		for line in lines:
+			var w := ThemeDB.fallback_font.get_string_size(line[0], HORIZONTAL_ALIGNMENT_LEFT, -1, 17).x
+			c.draw_rect(Rect2(hero.pos.x - w / 2.0 - 8, line[1] - 18, w + 16, 25), Color(0, 0, 0, 0.7))
+			c.draw_string(ThemeDB.fallback_font, Vector2(hero.pos.x - w / 2.0, line[1]), line[0], HORIZONTAL_ALIGNMENT_LEFT, -1, 17, Color("ffe9a0"))
 	# взлом замка
 	if hero.pick != null:
 		_draw_pick()
@@ -4642,43 +4637,44 @@ func draw_hud(c: CanvasItem) -> void:
 			_draw_scene(c)
 		return
 	for k in hero.max_hp:
-		Pix.spr_center(c, "heart" if k < hero.hp else "heart0", Vector2(42 + k * 24, 37), 2)
-	c.draw_rect(Rect2(30, 66, 190, 40), Color(0, 0, 0, 0.6))
-	Pix.spr_center(c, "coin", Vector2(52, 86), 3)
-	c.draw_string(f, Vector2(72, 94), "%d" % hero.coins, HORIZONTAL_ALIGNMENT_LEFT, -1, 22, Color("f4d03f"))
-	c.draw_string(f, Vector2(130, 94), "банк %d" % bank, HORIZONTAL_ALIGNMENT_LEFT, -1, 15, Color(1, 1, 1, 0.55))
-	if air.strength>0.05 and not air.shelter and not clean_shot:
-		c.draw_string(f,Vector2(946,40),air.NAMES[air.kind],HORIZONTAL_ALIGNMENT_RIGHT,127,15,Color("d9edf9"))
+		Pix.spr_center(c, "heart" if k < hero.hp else "heart0", Vector2(42 + k * 24, 32), 2)
+	c.draw_rect(Rect2(30, 50, 112, 34), Color(0, 0, 0, 0.55))
+	Pix.spr_center(c, "coin", Vector2(48, 67), 3)
+	c.draw_string(f, Vector2(66, 75), "%d" % hero.coins, HORIZONTAL_ALIGNMENT_LEFT, 72.0, 22, Color("f4d03f"))
 	var dtx: Dictionary = DTEXT[DISTRICTS[district]]
 	if hero.key:
-		var kw := f.get_string_size(dtx["hud"], HORIZONTAL_ALIGNMENT_LEFT, -1, 16).x
-		c.draw_rect(Rect2(30, 112, maxf(190.0, kw + 28.0), 34), Color(0, 0, 0, 0.6))
-		c.draw_string(f, Vector2(44, 136), dtx["hud"], HORIZONTAL_ALIGNMENT_LEFT, -1, 16, Color("ffe08a"))
-	# район и трофеи забега
+		# цель у вора: золотой ключик вместо длинной надписи
+		var kp := Vector2(46, 102)
+		c.draw_rect(Rect2(30, 90, 56, 26), Color(0, 0, 0, 0.55))
+		c.draw_circle(kp, 8.0, Color("f4d03f"))
+		c.draw_circle(kp, 3.0, Color("2a2438"))
+		c.draw_rect(Rect2(kp.x + 6, kp.y - 2, 24, 5), Color("f4d03f"))
+		c.draw_rect(Rect2(kp.x + 22, kp.y + 3, 4, 6), Color("f4d03f"))
+		c.draw_rect(Rect2(kp.x + 28, kp.y + 3, 3, 4), Color("f4d03f"))
+	# район и время; ниже — только то, что сейчас важно
 	var dname: String = "%s  %d/%d" % [dtx["name"], district + 1, 2] if district < 2 else String(dtx["name"])
-	c.draw_string(f, Vector2(0, 40), dname, HORIZONTAL_ALIGNMENT_RIGHT, 1250.0, 18, Color("e8d2a0"))
-	if trophies > 0:
-		c.draw_string(f, Vector2(0, 64), "Ключ Базара: +%d при сдаче" % trophies, HORIZONTAL_ALIGNMENT_RIGHT, 1250.0, 14, Color(1, 0.9, 0.5, 0.7))
-	# часы: солнце или луна, время суток
-	var cy := 86.0 if trophies > 0 else 64.0
-	var ctext: String = (("%s, паломники" if lvl.key == "shahizinda" else "%s, ярмарка") if _is_day() else "%s") % ("%s %s" % [_phase_name(), _clock_text()])
-	# значок стоит левее надписи, какой бы длины она ни была
-	_draw_sun_icon(c, Vector2(1250.0 - f.get_string_size(ctext, HORIZONTAL_ALIGNMENT_LEFT, -1, 15).x - 28.0, cy - 6))
-	c.draw_string(f, Vector2(0, cy), ctext, HORIZONTAL_ALIGNMENT_RIGHT, 1250.0, 15, Color("ffe08a"))
-	if _is_day():
-		if wanted:
-			c.draw_string(f, Vector2(0, 108 if trophies > 0 else 86), "Тебя ищут!", HORIZONTAL_ALIGNMENT_RIGHT, 1250.0, 18, Color("ff6a5a"))
-	# заставка района
-	if title_t > 0.0 and mode == "play":
+	c.draw_string(f, Vector2(0, 34), dname, HORIZONTAL_ALIGNMENT_RIGHT, 1250.0, 18, Color("e8d2a0"))
+	var ctext := _clock_text()
+	_draw_sun_icon(c, Vector2(1250.0 - f.get_string_size(ctext, HORIZONTAL_ALIGNMENT_LEFT, -1, 15).x - 28.0, 57))
+	c.draw_string(f, Vector2(0, 63), ctext, HORIZONTAL_ALIGNMENT_RIGHT, 1250.0, 15, Color("ffe08a"))
+	var ry := 86.0
+	if _is_day() and wanted:
+		c.draw_string(f, Vector2(0, ry), "Тебя ищут!", HORIZONTAL_ALIGNMENT_RIGHT, 1250.0, 16, Color("ff6a5a"))
+		ry += 20.0
+	elif heat > 0:
+		c.draw_string(f, Vector2(0, ry), "Розыск %d" % heat, HORIZONTAL_ALIGNMENT_RIGHT, 1250.0, 14, Color("ff9a7a"))
+		ry += 20.0
+	if streets.task() != "":
+		c.draw_string(f, Vector2(0, ry), streets.task(), HORIZONTAL_ALIGNMENT_RIGHT, 1250.0, 14, Color("86e5d1"))
+	# заставка района: только название, над героем
+	if title_t > 0.0 and mode == "play" and hero.trade == null:
 		var ta := clampf(title_t, 0.0, 1.0) * clampf((3.2 - title_t) * 3.0, 0.0, 1.0)
-		c.draw_rect(Rect2(0, 220, 1280, 120), Color(0, 0, 0, 0.55 * ta))
-		c.draw_rect(Rect2(0, 220, 1280, 3), Color(0.9, 0.7, 0.13, 0.8 * ta))
-		c.draw_rect(Rect2(0, 337, 1280, 3), Color(0.11, 0.69, 0.77, 0.8 * ta))
-		c.draw_string(f, Vector2(0, 286), String(dtx["name"]).to_upper(), HORIZONTAL_ALIGNMENT_CENTER, 1280.0, 52, Color(0.95, 0.76, 0.19, ta))
-		c.draw_string(f, Vector2(0, 322), dtx["sub"], HORIZONTAL_ALIGNMENT_CENTER, 1280.0, 22, Color(1, 1, 1, 0.85 * ta))
+		var big := String(dtx["name"]).to_upper()
+		c.draw_string(f, Vector2(3, 173), big, HORIZONTAL_ALIGNMENT_CENTER, 1280.0, 42, Color(0, 0, 0, 0.8 * ta))
+		c.draw_string(f, Vector2(0, 170), big, HORIZONTAL_ALIGNMENT_CENTER, 1280.0, 42, Color(0.95, 0.76, 0.19, ta))
 	# оружие
 	var wd := _weapon_def()
-	c.draw_rect(Rect2(1000, 640, 250, 64), Color(0, 0, 0, 0.65))
+	c.draw_rect(Rect2(1000, 640, 250, 64), Color(0, 0, 0, 0.55))
 	Pix.weapon(c, String(wd["spr"]), Vector2(1020, 664), -0.3, 4)
 	c.draw_string(f, Vector2(1090, 662), String(wd["name"]), HORIZONTAL_ALIGNMENT_LEFT, -1, 18, Color(1, 1, 1, 0.9))
 	if _stolen_active():
@@ -4686,10 +4682,9 @@ func draw_hud(c: CanvasItem) -> void:
 		var dd: int = int(hero.weapon["dur"])
 		c.draw_rect(Rect2(1090, 672, 110, 8), Color("2a2438"))
 		c.draw_rect(Rect2(1090, 672, 110.0 * float(dd) / float(mxd), 8), Color("e8a23a") if dd > 3 else Color("e0453a"))
-	elif _blade_active():
-		c.draw_string(f, Vector2(1090, 684), "вязь прочитана, не ломается", HORIZONTAL_ALIGNMENT_LEFT, -1, 13, Color("7ee0d0"))
-	else:
-		c.draw_string(f, Vector2(1090, 684), ("своё, не ломается" if kit != "sling" else "камни не кончаются") if hero.weapon == null else "Q — достать %s" % String(WEAPONS[hero.weapon["id"]]["name"]).to_lower(), HORIZONTAL_ALIGNMENT_LEFT, -1, 13, Color(1, 1, 1, 0.5))
+	elif not _blade_active():
+		if hero.weapon != null:
+			c.draw_string(f, Vector2(1090, 684), "Q — %s" % String(WEAPONS[hero.weapon["id"]]["name"]).to_lower(), HORIZONTAL_ALIGNMENT_LEFT, 100.0, 13, Color(1, 1, 1, 0.5))
 	c.draw_string(f, Vector2(1210, 664), "ножей %d" % hero.knives, HORIZONTAL_ALIGNMENT_RIGHT, -1, 13, Color("cfe8ff"))
 	# клинки с вязью при себе: прочитанные достаются на Q, непрочитанные держат чары
 	var by := 632.0
@@ -4724,8 +4719,8 @@ func draw_hud(c: CanvasItem) -> void:
 		hs = "В форме стражника: не подходи к страже близко"
 	if hs != "":
 		var hw := f.get_string_size(hs, HORIZONTAL_ALIGNMENT_LEFT, -1, 18).x
-		c.draw_rect(Rect2(640 - hw / 2.0 - 12, 76, hw + 24, 30), Color(0, 0, 0, 0.6))
-		c.draw_string(f, Vector2(0, 98), hs, HORIZONTAL_ALIGNMENT_CENTER, 1280.0, 18, Color("cfe8ff"))
+		c.draw_rect(Rect2(640 - hw / 2.0 - 12, 84, hw + 24, 30), Color(0, 0, 0, 0.6))
+		c.draw_string(f, Vector2(0, 106), hs, HORIZONTAL_ALIGNMENT_CENTER, 1280.0, 18, Color("cfe8ff"))
 	if blade_card_t > 0.0 and blade_card != "":
 		_draw_blade_card(c)
 	# заметность: свет и шум
@@ -4744,25 +4739,16 @@ func draw_hud(c: CanvasItem) -> void:
 		if not e.dead and e.state == "chase":
 			chasing += 1
 	if chasing > 0:
-		c.draw_string(f, Vector2(0, 40), "ПОГОНЯ", HORIZONTAL_ALIGNMENT_CENTER, 1280.0, 26, Color("ff5a4a"))
-	# сообщения
-	var y := 560.0
-	for m in msgs:
+		c.draw_string(f, Vector2(0, 140 if hs != "" else 108), "ПОГОНЯ", HORIZONTAL_ALIGNMENT_CENTER, 1280.0, 26, Color("ff5a4a"))
+	# сообщение: одно, самое свежее, внизу между панелями
+	if mode == "play" and not msgs.is_empty():
+		var m: Dictionary = msgs[msgs.size() - 1]
 		var a := clampf(m["t"], 0.0, 1.0)
-		c.draw_string(f, Vector2(0, y), m["text"], HORIZONTAL_ALIGNMENT_CENTER, 1280.0, 20, Color(1, 1, 1, a))
-		y += 26.0
+		var sz := f.get_multiline_string_size(m["text"], HORIZONTAL_ALIGNMENT_CENTER, 660.0, 18, 2)
+		var top := 700.0 - sz.y
+		c.draw_rect(Rect2(640.0 - sz.x / 2.0 - 12.0, top - 6.0, sz.x + 24.0, sz.y + 12.0), Color(0, 0, 0, 0.6 * a))
+		c.draw_multiline_string(f, Vector2(310, top + f.get_ascent(18)), m["text"], HORIZONTAL_ALIGNMENT_CENTER, 660.0, 18, 2, Color(1, 1, 1, a))
 	tutor.draw(self, c)
-	if hint_t > 0.0 and mode == "play" and tutor.current(self) == "":
-		var a2 := clampf(hint_t, 0.0, 1.0)
-		var lines := ["WASD идти   Shift красться (тише и незаметнее)   Пробел перекат", "ЛКМ удар   ПКМ нож   V пинок   E украсть, взломать, взять   R заново", "Удар в спину по ничего не подозревающему стражнику убивает тихо."]
-		if _is_day():
-			lines = ["WASD идти   Пробел перекат   ЛКМ удар   ПКМ нож   R заново", "У прилавка: E торговать (1-3 выбор, E купить, T сбить цену)   F украсть", "Кради, пока торговец отвернулся. Стража хватает только того, кого заметили на краже."]
-		var yy := 150.0
-		for l in lines:
-			c.draw_string(f, Vector2(0, yy), l, HORIZONTAL_ALIGNMENT_CENTER, 1280.0, 18, Color(1, 1, 1, 0.8 * a2))
-			yy += 24.0
-	if mode == "play" and hero.trade == null and hero.pick == null and hero.sell == null and not clean_shot:
-		streets.street_hud(self,c)
 	if hero.trade != null and mode == "play":
 		_draw_trade(c)
 	if mode == "dead":
@@ -4966,6 +4952,11 @@ func _lair_activate() -> void:
 		_buy(UPGRADES[lair_sel]["id"])
 
 
+# пока вор ходит по логову, комната стоит по центру; с меню справа — слева
+func _lair_off() -> Vector2:
+	return Vector2(268, 0) if streets.walking and jail == null and inspect == null and scene == null else Vector2.ZERO
+
+
 func _lair_lights() -> void:
 	var arr := PackedVector4Array()
 	var i := 0
@@ -4978,6 +4969,9 @@ func _lair_lights() -> void:
 	arr.append(Vector4(236.0, 360.0, 150.0 + 10.0 * _coin_tier(), 0.35 + 0.08 * _coin_tier()))
 	arr.append(Vector4(372.0, 430.0, 150.0, 0.42))
 	var n := arr.size()
+	var off := _lair_off()
+	for k in n:
+		arr[k] = Vector4(arr[k].x + off.x, arr[k].y + off.y, arr[k].z, arr[k].w)
 	while arr.size() < 24:
 		arr.append(Vector4(0, 0, 1, 0))
 	light_mat.set_shader_parameter("lights", arr)
@@ -5067,22 +5061,25 @@ func _draw_lair_hud(c: CanvasItem) -> void:
 		return
 	var f := ThemeDB.fallback_font
 	var gold := Color("f4d03f")
-	c.draw_string(f, Vector2(40, 72), "Логово вора", HORIZONTAL_ALIGNMENT_LEFT, -1, 40, gold)
-	c.draw_string(f, Vector2(42, 108), "Подвал под старой чайханой у базара Сиаб", HORIZONTAL_ALIGNMENT_LEFT, -1, 18, Color(1, 1, 1, 0.7))
-	_draw_sun_icon(c, Vector2(560, 60))
-	c.draw_string(f, Vector2(584, 66), "день %d, %s" % [day_n, _clock_text()], HORIZONTAL_ALIGNMENT_LEFT, -1, 18, Color(1, 1, 1, 0.75))
-	# тайник
-	c.draw_rect(Rect2(36, 600, 672, 54), Color(0, 0, 0, 0.55))
-	Pix.spr_center(c, "coin", Vector2(62, 627), 4)
-	c.draw_string(f, Vector2(88, 637), "В тайнике: %d / %d" % [bank, _bank_cap()], HORIZONTAL_ALIGNMENT_LEFT, -1, 26, gold)
-	c.draw_string(f, Vector2(36, 635), "Забегов: %d" % runs, HORIZONTAL_ALIGNMENT_RIGHT, 656.0, 16, Color(1, 1, 1, 0.55))
+	if scene != null:
+		return
+	c.draw_rect(Rect2(30, 22, 200, 60), Color(0, 0, 0, 0.55))
+	Pix.spr_center(c, "coin", Vector2(50, 40), 3)
+	c.draw_string(f, Vector2(68, 48), "%d / %d" % [bank, _bank_cap()], HORIZONTAL_ALIGNMENT_LEFT, 156.0, 20, gold)
+	_draw_sun_icon(c, Vector2(50, 66))
+	c.draw_string(f, Vector2(76, 72), "день %d, %s" % [day_n, _clock_text()], HORIZONTAL_ALIGNMENT_LEFT, 150.0, 14, Color(1, 1, 1, 0.75))
 	if lair_msg_t > 0.0:
-		c.draw_string(f, Vector2(36, 682), lair_msg, HORIZONTAL_ALIGNMENT_LEFT, 680.0, 18, Color(1, 0.95, 0.8, clampf(lair_msg_t, 0.0, 1.0)))
-	if scene == null and inspect == null:
+		# одно сообщение под комнатой, где бы она ни стояла
+		var mid := 372.0 + _lair_off().x
+		var a := clampf(lair_msg_t, 0.0, 1.0)
+		var sz := f.get_multiline_string_size(lair_msg, HORIZONTAL_ALIGNMENT_CENTER, 640.0, 17, 2)
+		c.draw_rect(Rect2(mid - sz.x / 2.0 - 12.0, 594, sz.x + 24.0, sz.y + 12.0), Color(0, 0, 0, 0.6 * a))
+		c.draw_multiline_string(f, Vector2(mid - 320.0, 600.0 + f.get_ascent(17)), lair_msg, HORIZONTAL_ALIGNMENT_CENTER, 640.0, 17, 2, Color(1, 0.95, 0.8, a))
+	if inspect == null:
 		streets.home_hud(self,c)
 		if streets.walking or streets.board:
 			return
-	c.draw_string(f, Vector2(36, 708), "W/S выбор   E действие   Tab — вкладки   Esc — ходить   Пробел выйти (%s)   P — %s" % [_phase_name(), "вдвоём" if coop else "один"], HORIZONTAL_ALIGNMENT_LEFT, -1, 15, Color(1, 1, 1, 0.5))
+		c.draw_string(f, Vector2(36, 702), "W/S  выбор     E  действие     Tab  вкладки     Esc  назад", HORIZONTAL_ALIGNMENT_LEFT, 672.0, 14, Color(1, 1, 1, 0.55))
 	if lair_tab == "home":
 		_draw_home_panel(c)
 	elif lair_tab == "stash":
@@ -5132,7 +5129,8 @@ func _draw_lair_hud(c: CanvasItem) -> void:
 		elif i == u0:
 			# писец: читает надписи на клинках
 			Pix.spr_center(c, "ic_scribe", Vector2(r.position.x + 32, r.position.y + 25), 3)
-			c.draw_string(f, Vector2(r.position.x + 62, r.position.y + 21), "Писец Мирзо-домла", HORIZONTAL_ALIGNMENT_LEFT, -1, 20, Color(1, 1, 1, 0.95))
+			var busy := _scribe_blade() != "" and int(blades_own[_scribe_blade()]["days"]) >= 0
+			c.draw_string(f, Vector2(r.position.x + 62, r.position.y + (21 if sel or busy else 30)), "Писец Мирзо-домла", HORIZONTAL_ALIGNMENT_LEFT, -1, 20, Color(1, 1, 1, 0.95))
 			var sb := _scribe_blade()
 			var sub := "Все надписи прочитаны" if not blades_own.is_empty() else "Принеси клинок с вязью"
 			var price := -1
@@ -5144,7 +5142,8 @@ func _draw_lair_hud(c: CanvasItem) -> void:
 				else:
 					sub = "Читает: ещё %s. E — ждать день" % _days(days)
 					price = SCRIBE_WAIT
-			c.draw_string(f, Vector2(r.position.x + 62, r.position.y + 38), sub, HORIZONTAL_ALIGNMENT_LEFT, 330.0, 14, Color("7ee0d0") if sb != "" else Color(1, 1, 1, 0.55))
+			if sel or busy:
+				c.draw_string(f, Vector2(r.position.x + 62, r.position.y + 38), sub, HORIZONTAL_ALIGNMENT_LEFT, 330.0, 14, Color("7ee0d0") if sb != "" else Color(1, 1, 1, 0.55))
 			if price > 0:
 				var cc2 := gold if bank >= price else Color("c07060")
 				c.draw_string(f, Vector2(r.position.x, r.position.y + 33), "%d" % price, HORIZONTAL_ALIGNMENT_RIGHT, r.size.x - 16, 22, cc2)
@@ -5155,53 +5154,41 @@ func _draw_lair_hud(c: CanvasItem) -> void:
 			Pix.spr_center(c, "plov", Vector2(r.position.x + 32, r.position.y + 24), 2)
 			c.draw_string(f, Vector2(r.position.x + 62, r.position.y + 21), "Дастархан: плов с чаем", HORIZONTAL_ALIGNMENT_LEFT, -1, 20, Color(1, 1, 1, 0.95))
 			streets.food(c,r.position+Vector2(67,34),hunger,false,1,time)
-			c.draw_string(f, Vector2(r.position.x + 190, r.position.y + 38), "сытость %d" % int(hunger), HORIZONTAL_ALIGNMENT_LEFT, -1, 13, Color(1, 1, 1, 0.55))
 			var cc3 := gold if bank >= _meal_cost() else Color("c07060")
 			c.draw_string(f, Vector2(r.position.x, r.position.y + 33), "%d" % _meal_cost(), HORIZONTAL_ALIGNMENT_RIGHT, r.size.x - 16, 22, cc3)
 			var tw3 := f.get_string_size("%d" % _meal_cost(), HORIZONTAL_ALIGNMENT_LEFT, -1, 22).x
 			Pix.spr_center(c, "coin", Vector2(r.position.x + r.size.x - 32 - tw3, r.position.y + 25), 3)
 		elif i == u0 + 2:
 			_draw_sun_icon(c, Vector2(r.position.x + 30, r.position.y + 24))
-			c.draw_string(f, Vector2(r.position.x + 62, r.position.y + 21), "Выйти на дело: %s, %s" % ["ночь" if dest != "bazaar" else _phase_name(), _clock_text()], HORIZONTAL_ALIGNMENT_LEFT, -1, 20, Color("ffe9a0"))
-			var dsub := "Ярмарка: торговцы, толпа, много глаз" if _clock_is_day() else "Тьма и стража. Базар, потом Регистан"
-			if dest != "bazaar":
-				dsub = DEST_NAMES[dest]
-			c.draw_string(f, Vector2(r.position.x + 62, r.position.y + 38), dsub + ("   A/D — куда" if sel else ""), HORIZONTAL_ALIGNMENT_LEFT, 420.0, 15, Color(1, 1, 1, 0.6))
+			c.draw_string(f, Vector2(r.position.x + 62, r.position.y + (21 if sel else 30)), "Выйти на дело: %s" % ("ночь" if dest != "bazaar" else _phase_name()), HORIZONTAL_ALIGNMENT_LEFT, -1, 20, Color("ffe9a0"))
+			if sel:
+				c.draw_string(f, Vector2(r.position.x + 62, r.position.y + 38), DEST_NAMES[dest] + "     A/D — куда", HORIZONTAL_ALIGNMENT_LEFT, 420.0, 15, Color(1, 1, 1, 0.6))
 		else:
 			Pix.spr_center(c, "kurpacha", Vector2(r.position.x + 32, r.position.y + 24), 2)
-			c.draw_string(f, Vector2(r.position.x + 62, r.position.y + 21), "Курпача: проспать %s" % ("до вечера" if _clock_is_day() else "до утра"), HORIZONTAL_ALIGNMENT_LEFT, -1, 20, Color("ffe9a0"))
-			c.draw_string(f, Vector2(r.position.x + 62, r.position.y + 38), "Пропускает день или ночь, просыпаешься голоднее", HORIZONTAL_ALIGNMENT_LEFT, -1, 15, Color(1, 1, 1, 0.6))
-	# описание выбранного
+			c.draw_string(f, Vector2(r.position.x + 62, r.position.y + 30), "Спать %s" % ("до вечера" if _clock_is_day() else "до утра"), HORIZONTAL_ALIGNMENT_LEFT, -1, 20, Color("ffe9a0"))
+	# короткое пояснение к выбранному
 	var dy: float = rows[rows.size() - 1].end.y + 2.0
 	var u1 := UPGRADES.size()
+	var about := ""
 	if lair_sel < u1:
-		var su: Dictionary = UPGRADES[lair_sel]
-		c.draw_string(f, Vector2(754, dy + 18), su["who"], HORIZONTAL_ALIGNMENT_LEFT, -1, 15, Color("7ec8d0"))
-		c.draw_multiline_string(f, Vector2(754, dy + 40), su["desc"], HORIZONTAL_ALIGNMENT_LEFT, 486.0, 16, -1, Color(1, 1, 1, 0.85))
+		about = UPGRADES[lair_sel]["desc"]
 	elif lair_sel == u1:
 		var sb2 := _scribe_blade()
 		if sb2 != "":
 			var bd: Dictionary = BLADES[sb2]
-			c.draw_rect(Rect2(752, dy + 6, 170, 70), Color(0.1, 0.08, 0.06, 0.9))
-			_draw_vyaz(c, Vector2(912, dy + 48), 148, 30, int(bd["seed"]), Color("e8c060"), 2.5, bd["script"] == "fa")
-			c.draw_string(f, Vector2(934, dy + 22), "%s, чары" % _cap(SCRIPTS[bd["script"]]), HORIZONTAL_ALIGNMENT_LEFT, -1, 15, Color("7ec8d0"))
-			c.draw_multiline_string(f, Vector2(934, dy + 42), "Писец берёт %d и читает %s. День ожидания — %d монет. Свиток-ключ из медресе прочтёт сразу." % [SCRIBE_COST, _days(SCRIBE_DAYS), SCRIBE_WAIT], HORIZONTAL_ALIGNMENT_LEFT, 306.0, 14, -1, Color(1, 1, 1, 0.85))
+			c.draw_rect(Rect2(752, dy + 8, 170, 60), Color(0.1, 0.08, 0.06, 0.9))
+			_draw_vyaz(c, Vector2(912, dy + 46), 148, 28, int(bd["seed"]), Color("e8c060"), 2.5, bd["script"] == "fa")
+			c.draw_multiline_string(f, Vector2(934, dy + 30), "Читает %s. Ждать день — %d монет." % [_days(SCRIBE_DAYS), SCRIBE_WAIT], HORIZONTAL_ALIGNMENT_LEFT, 306.0, 15, -1, Color(1, 1, 1, 0.85))
 		else:
-			c.draw_string(f, Vector2(754, dy + 18), "Старый писец из медресе", HORIZONTAL_ALIGNMENT_LEFT, -1, 15, Color("7ec8d0"))
-			c.draw_multiline_string(f, Vector2(754, dy + 40), "Читает арабскую и персидскую вязь на редких клинках. Пока надпись не прочитана, чары не пускают клинок в бой. Такие клинки лежат в сундуках Базара и Регистана.", HORIZONTAL_ALIGNMENT_LEFT, 486.0, 15, -1, Color(1, 1, 1, 0.85))
+			about = "Читает вязь на клинках. Непрочитанный клинок в бой не идёт."
 	elif lair_sel == u1 + 1:
-		c.draw_string(f, Vector2(754, dy + 18), "Сытость %d из 100" % int(hunger), HORIZONTAL_ALIGNMENT_LEFT, -1, 15, Color("7ec8d0"))
-		c.draw_multiline_string(f, Vector2(754, dy + 40), "Голод растёт за забег. Голодный вор урчит животом, на нуле слабеет, ходит медленнее и падает в обморок. В забеге ешь с прилавков: плов насыщает сильно, самса быстро, лепёшка дёшево.", HORIZONTAL_ALIGNMENT_LEFT, 486.0, 15, -1, Color(1, 1, 1, 0.85))
+		about = "Сытость %d из 100. Голодный вор медленнее и слабеет." % int(hunger)
 	elif lair_sel > u1 + 2:
-		c.draw_string(f, Vector2(754, dy + 18), "День %d, %s, %s" % [day_n, _phase_name(), _clock_text()], HORIZONTAL_ALIGNMENT_LEFT, -1, 15, Color("7ec8d0"))
-		c.draw_multiline_string(f, Vector2(754, dy + 40), "Сутки идут 20 минут: 10 минут день, 7 ночь, полторы минуты рассвет и закат. Сон до утра считается за день у писца. Проснёшься голоднее на 20.", HORIZONTAL_ALIGNMENT_LEFT, 486.0, 15, -1, Color(1, 1, 1, 0.85))
-	elif _clock_is_day():
-		c.draw_string(f, Vector2(754, dy + 18), "День на Базаре, ночь в Регистане", HORIZONTAL_ALIGNMENT_LEFT, -1, 15, Color("7ec8d0"))
-		c.draw_multiline_string(f, Vector2(754, dy + 40), "Ярмарка: покупай и торгуйся у прилавков или кради, пока торговец отвернулся. Заметят — крик и стража. Берёшь из тайника кошелёк до 60 монет. Сядет солнце — стража станет строже.", HORIZONTAL_ALIGNMENT_LEFT, 486.0, 15, -1, Color(1, 1, 1, 0.85))
+		about = "Пропускает день или ночь. Проснёшься голоднее."
 	else:
-		c.draw_string(f, Vector2(754, dy + 18), "Ночь на Базаре и в Регистане", HORIZONTAL_ALIGNMENT_LEFT, -1, 15, Color("7ec8d0"))
-		c.draw_multiline_string(f, Vector2(754, dy + 40), "Ключ Базара открывает путь в Регистан, где ждёт астролябия Улугбека. Добыча твоя, только когда унёс её в логово: через люк в любом районе или через ворота Тилля-Кори с астролябией.", HORIZONTAL_ALIGNMENT_LEFT, 486.0, 15, -1, Color(1, 1, 1, 0.85))
-
+		about = "Днём ярмарка: торгуй или кради." if _clock_is_day() else "Ночь: темнее, но стража строже."
+	if about != "":
+		c.draw_multiline_string(f, Vector2(754, dy + 30), about, HORIZONTAL_ALIGNMENT_LEFT, 486.0, 15, -1, Color(1, 1, 1, 0.85))
 
 func _draw_sleep(c: CanvasItem) -> void:
 	if sleep_t <= 0.0:
@@ -5209,7 +5196,6 @@ func _draw_sleep(c: CanvasItem) -> void:
 	var a := clampf(minf(sleep_t, 1.6 - sleep_t) * 3.0, 0.0, 1.0)
 	c.draw_rect(Rect2(0, 0, 1280, 720), Color(0.02, 0.02, 0.06, 0.92 * a))
 	c.draw_string(ThemeDB.fallback_font, Vector2(0, 370), "z  z  z", HORIZONTAL_ALIGNMENT_CENTER, 1280.0, 40, Color(0.8, 0.9, 1.0, a))
-
 
 # ---------- день на базаре: торговцы, прохожие, торговля, кража с прилавка ----------
 # Днём (daytime и район Базар) вор для стражи прохожий. Тревогу поднимает только то, что видели:
@@ -7414,20 +7400,21 @@ func _draw_home_panel(c: CanvasItem) -> void:
 			var cd: Dictionary = CLOTHES[cid]
 			var own: bool = cid in clothes_own
 			Pix.spr_center(c, "c_" + cid, Vector2(r.position.x + 34, r.position.y + 21), 2)
-			c.draw_string(f, Vector2(r.position.x + 66, r.position.y + 18), "Одежда: %s" % cd["name"], HORIZONTAL_ALIGNMENT_LEFT, 330.0, 18, Color(1, 1, 1, 0.95) if own else Color(1, 1, 1, 0.6))
+			c.draw_string(f, Vector2(r.position.x + 66, r.position.y + (18 if i == home_sel else 27)), cd["name"], HORIZONTAL_ALIGNMENT_LEFT, 330.0, 18, Color(1, 1, 1, 0.95) if own else Color(1, 1, 1, 0.6))
 			var csub := ("надето — E снять" if _wearing(cid) else "E — надеть") if own else ("E — купить" if int(cd["price"]) > 0 else "сними с поверженного стражника")
-			c.draw_string(f, Vector2(r.position.x + 66, r.position.y + 35), csub, HORIZONTAL_ALIGNMENT_LEFT, -1, 13, Color("7ee0a0") if _wearing(cid) else Color(1, 1, 1, 0.5))
+			if i == home_sel:
+				c.draw_string(f, Vector2(r.position.x + 66, r.position.y + 35), csub, HORIZONTAL_ALIGNMENT_LEFT, -1, 13, Color("7ee0a0") if _wearing(cid) else Color(1, 1, 1, 0.5))
 			if not own and int(cd["price"]) > 0:
 				c.draw_string(f, Vector2(r.position.x, r.position.y + 28), "%d" % int(cd["price"]), HORIZONTAL_ALIGNMENT_RIGHT, r.size.x - 16, 22, gold if bank >= int(cd["price"]) else Color("c07060"))
 			continue
 		var rm: Dictionary = e["room"]
 		if int(e["slot"]) == -3:
-			c.draw_string(f, Vector2(r.position.x + 16, r.position.y + 18), "%s — открыт" % rm["name"], HORIZONTAL_ALIGNMENT_LEFT, -1, 18, Color(1, 1, 1, 0.95))
-			c.draw_string(f, Vector2(r.position.x + 16, r.position.y + 35), "вкладка «%s» (Tab)" % ("Огород" if rm["id"] == "garden" else "Загон"), HORIZONTAL_ALIGNMENT_LEFT, -1, 13, Color("7ee0a0"))
+			c.draw_string(f, Vector2(r.position.x + 16, r.position.y + 27), "%s — открыт" % rm["name"], HORIZONTAL_ALIGNMENT_LEFT, -1, 18, Color(1, 1, 1, 0.95))
 			continue
 		if int(e["slot"]) < 0:
-			c.draw_string(f, Vector2(r.position.x + 16, r.position.y + 18), "%s — закрыта" % rm["name"], HORIZONTAL_ALIGNMENT_LEFT, -1, 18, Color(1, 1, 1, 0.6))
-			c.draw_string(f, Vector2(r.position.x + 16, r.position.y + 35), "E — расчистить и открыть", HORIZONTAL_ALIGNMENT_LEFT, -1, 13, Color(1, 1, 1, 0.45))
+			c.draw_string(f, Vector2(r.position.x + 16, r.position.y + (18 if i == home_sel else 27)), "%s — закрыта" % rm["name"], HORIZONTAL_ALIGNMENT_LEFT, -1, 18, Color(1, 1, 1, 0.6))
+			if i == home_sel:
+				c.draw_string(f, Vector2(r.position.x + 16, r.position.y + 35), "E — расчистить и открыть", HORIZONTAL_ALIGNMENT_LEFT, -1, 13, Color(1, 1, 1, 0.45))
 			var cc := gold if bank >= int(rm["cost"]) else Color("c07060")
 			c.draw_string(f, Vector2(r.position.x, r.position.y + 31), "%d" % int(rm["cost"]), HORIZONTAL_ALIGNMENT_RIGHT, r.size.x - 16, 22, cc)
 			continue
@@ -7435,11 +7422,12 @@ func _draw_home_panel(c: CanvasItem) -> void:
 		var has: bool = placed.has(e["key"])
 		var fd: Dictionary = FURN[want]
 		Pix.spr_center(c, "f_" + want, Vector2(r.position.x + 34, r.position.y + 21), 2)
-		var title: String = ("%s: %s" % [rm["name"], fd["name"]]) if has else ("%s: место под «%s»" % [rm["name"], fd["name"]])
-		c.draw_string(f, Vector2(r.position.x + 66, r.position.y + 18), title, HORIZONTAL_ALIGNMENT_LEFT, 330.0, 18, Color(1, 1, 1, 0.95) if has else Color(1, 1, 1, 0.6))
+		var title: String = "%s: %s" % [rm["name"], fd["name"]]
+		c.draw_string(f, Vector2(r.position.x + 66, r.position.y + (18 if i == home_sel else 27)), title, HORIZONTAL_ALIGNMENT_LEFT, 330.0, 18, Color(1, 1, 1, 0.95) if has else Color(1, 1, 1, 0.6))
 		var stock := int(furn_stock.get(want, 0))
 		var sub := "стоит" if has else ("E — поставить (в запасе %d)" % stock if stock > 0 else "E — купить и поставить")
-		c.draw_string(f, Vector2(r.position.x + 66, r.position.y + 35), sub, HORIZONTAL_ALIGNMENT_LEFT, -1, 13, Color("7ee0a0") if has else Color(1, 1, 1, 0.5))
+		if i == home_sel:
+			c.draw_string(f, Vector2(r.position.x + 66, r.position.y + 35), sub, HORIZONTAL_ALIGNMENT_LEFT, -1, 13, Color("7ee0a0") if has else Color(1, 1, 1, 0.5))
 		if not has and stock <= 0:
 			var cc2 := gold if bank >= int(fd["price"]) else Color("c07060")
 			c.draw_string(f, Vector2(r.position.x, r.position.y + 31), "%d" % int(fd["price"]), HORIZONTAL_ALIGNMENT_RIGHT, r.size.x - 16, 22, cc2)
@@ -7454,8 +7442,7 @@ func _draw_home_panel(c: CanvasItem) -> void:
 		dtext = "Открытая комната даёт места под мебель. Мебель покупаешь здесь или крадёшь в забеге и ставишь сам."
 	else:
 		dtext = FURN[se["want"]]["use"]
-	c.draw_string(f, Vector2(754, dy + 16), "Тайник вмещает %d монет" % _bank_cap(), HORIZONTAL_ALIGNMENT_LEFT, -1, 15, Color("7ec8d0"))
-	c.draw_multiline_string(f, Vector2(754, dy + 38), dtext, HORIZONTAL_ALIGNMENT_LEFT, 486.0, 15, -1, Color(1, 1, 1, 0.85))
+	c.draw_multiline_string(f, Vector2(754, dy + 24), dtext, HORIZONTAL_ALIGNMENT_LEFT, 486.0, 15, -1, Color(1, 1, 1, 0.85))
 
 
 # расставленная мебель на картинке логова
@@ -7888,7 +7875,7 @@ func _draw_jail_panel(c: CanvasItem) -> void:
 	var f := ThemeDB.fallback_font
 	var gold := Color("f4d03f")
 	c.draw_string(f, Vector2(40, 72), "Зиндан", HORIZONTAL_ALIGNMENT_LEFT, -1, 40, Color("e07060"))
-	c.draw_string(f, Vector2(42, 108), "Яма под крепостью. Осталось сидеть: %s" % _days(int(jail["days"])), HORIZONTAL_ALIGNMENT_LEFT, -1, 18, Color(1, 1, 1, 0.75))
+	c.draw_string(f, Vector2(42, 108), "Осталось сидеть: %s" % _days(int(jail["days"])), HORIZONTAL_ALIGNMENT_LEFT, -1, 18, Color(1, 1, 1, 0.75))
 	_draw_sun_icon(c, Vector2(560, 60))
 	c.draw_string(f, Vector2(584, 66), "день %d, %s" % [day_n, _clock_text()], HORIZONTAL_ALIGNMENT_LEFT, -1, 18, Color(1, 1, 1, 0.75))
 	c.draw_rect(Rect2(36, 600, 672, 54), Color(0, 0, 0, 0.55))
@@ -7912,8 +7899,9 @@ func _draw_jail_panel(c: CanvasItem) -> void:
 			c.draw_rect(r, Color(1, 0.85, 0.4, 0.12))
 			c.draw_rect(r, gold, false, 2.0)
 		var dim: bool = (i in [3, 4] and not night)
-		c.draw_string(f, Vector2(r.position.x + 16, r.position.y + 26), "%d  %s" % [i + 1, rows[i][0]], HORIZONTAL_ALIGNMENT_LEFT, -1, 20, Color(1, 1, 1, 0.45 if dim else 0.95))
-		c.draw_string(f, Vector2(r.position.x + 40, r.position.y + 48), rows[i][1], HORIZONTAL_ALIGNMENT_LEFT, 450.0, 14, Color(1, 1, 1, 0.55))
+		c.draw_string(f, Vector2(r.position.x + 16, r.position.y + (26 if i == lair_sel else 38)), "%d  %s" % [i + 1, rows[i][0]], HORIZONTAL_ALIGNMENT_LEFT, -1, 20, Color(1, 1, 1, 0.45 if dim else 0.95))
+		if i == lair_sel:
+			c.draw_string(f, Vector2(r.position.x + 40, r.position.y + 48), rows[i][1], HORIZONTAL_ALIGNMENT_LEFT, 450.0, 14, Color(1, 1, 1, 0.55))
 	var warn := "Просидишь %d дня и больше — логово обнесут. Спрятанное под полом уцелеет." % JAIL_ROB_DAY
 	if jail["robbed"]:
 		warn = "Логово уже обнесли. Уцелело только то, что под полом."
@@ -7940,7 +7928,8 @@ func _draw_stash_panel(c: CanvasItem) -> void:
 		if e.has("coins"):
 			Pix.spr_center(c, "coin", Vector2(r.position.x + 32, r.position.y + 23), 3)
 			c.draw_string(f, Vector2(r.position.x + 66, r.position.y + 20), "Спрятать 50 монет под пол" if int(e["coins"]) > 0 else "Достать 50 монет из-под пола", HORIZONTAL_ALIGNMENT_LEFT, -1, 18, Color(1, 1, 1, 0.95))
-			c.draw_string(f, Vector2(r.position.x + 66, r.position.y + 38), "под полом %d из %d" % [stash["coins"], STASH_COINS], HORIZONTAL_ALIGNMENT_LEFT, -1, 13, Color(1, 1, 1, 0.55))
+			if i == stash_sel:
+				c.draw_string(f, Vector2(r.position.x + 66, r.position.y + 38), "под полом %d из %d" % [stash["coins"], STASH_COINS], HORIZONTAL_ALIGNMENT_LEFT, -1, 13, Color(1, 1, 1, 0.55))
 			continue
 		var hid := _stash_has(e["type"], e["id"])
 		var nm: String = BLADES[e["id"]]["name"] if e["type"] == "blade" else CLOTHES[e["id"]]["name"]
@@ -7951,9 +7940,8 @@ func _draw_stash_panel(c: CanvasItem) -> void:
 		c.draw_string(f, Vector2(r.position.x + 66, r.position.y + 20), nm, HORIZONTAL_ALIGNMENT_LEFT, 330.0, 18, Color(1, 1, 1, 0.95))
 		c.draw_string(f, Vector2(r.position.x + 66, r.position.y + 38), "под полом — E достать" if hid else "на виду — E спрятать", HORIZONTAL_ALIGNMENT_LEFT, -1, 13, Color("7ee0a0") if hid else Color("e8a23a"))
 	var dy: float = rows[rows.size() - 1].end.y + 8.0
-	c.draw_string(f, Vector2(754, dy + 16), "Мест под полом: %d из %d.  Розыск: %d" % [stash["items"].size(), STASH_SLOTS, heat], HORIZONTAL_ALIGNMENT_LEFT, -1, 15, Color("7ec8d0"))
-	c.draw_multiline_string(f, Vector2(754, dy + 38), "После шумных забегов стража может прийти с обыском (шанс сейчас %d%%). Спросит про клинки с вязью, форму стражника, краденую мебель и деньги больше %d. Спрятанное под полом не найдут. Клинок под полом в забег не берётся." % [int(_inspect_chance() * 100.0), BIG_MONEY], HORIZONTAL_ALIGNMENT_LEFT, 486.0, 15, -1, Color(1, 1, 1, 0.85))
-
+	c.draw_string(f, Vector2(754, dy + 16), "Мест под полом: %d из %d" % [stash["items"].size(), STASH_SLOTS], HORIZONTAL_ALIGNMENT_LEFT, -1, 15, Color("7ec8d0"))
+	c.draw_multiline_string(f, Vector2(754, dy + 40), "Риск обыска %d%%. Спрятанное под полом не найдут." % int(_inspect_chance() * 100.0), HORIZONTAL_ALIGNMENT_LEFT, 486.0, 15, -1, Color(1, 1, 1, 0.85))
 
 func _draw_inspect(c: CanvasItem) -> void:
 	var f := ThemeDB.fallback_font
@@ -7971,7 +7959,7 @@ func _draw_inspect(c: CanvasItem) -> void:
 		c.draw_string(f, Vector2(760, ry + 32), "%d  %s" % [k + 1, qd["ans"][k][0]], HORIZONTAL_ALIGNMENT_LEFT, 360.0, 18, Color(1, 1, 1, 0.92))
 		var wc := Color("7ee0a0") if ch >= 0.55 else (Color("e8c060") if ch >= 0.3 else Color("e07060"))
 		c.draw_string(f, Vector2(744, ry + 32), _chance_word(ch), HORIZONTAL_ALIGNMENT_RIGHT, 490.0, 14, wc)
-	c.draw_multiline_string(f, Vector2(754, 520), "Не поверят — вещь заберут. Два провала или форма стражника — зиндан. Розыск %d: каждый уровень отнимает 5%% доверия." % heat, HORIZONTAL_ALIGNMENT_LEFT, 486.0, 15, -1, Color(1, 1, 1, 0.75))
+	c.draw_multiline_string(f, Vector2(754, 520), "Не поверят — вещь заберут. Два провала — зиндан.", HORIZONTAL_ALIGNMENT_LEFT, 486.0, 15, -1, Color(1, 1, 1, 0.75))
 
 
 # ---------- огород и запасы ----------
@@ -8121,7 +8109,7 @@ func _draw_garden_panel(c: CanvasItem) -> void:
 	c.draw_string(f, Vector2(754, 116), "Огород во дворике", HORIZONTAL_ALIGNMENT_LEFT, -1, 24, Color("e8d2a0"))
 	c.draw_string(f, Vector2(734, 116), "Tab — загон", HORIZONTAL_ALIGNMENT_RIGHT, 504.0, 14, Color(1, 1, 1, 0.5))
 	if not _garden_open():
-		c.draw_multiline_string(f, Vector2(754, 160), "Огорода пока нет. Расчисти дворик во вкладке «Дом» (%d монет): три грядки под сабзи, лук и дыню." % ROOMS[4]["cost"], HORIZONTAL_ALIGNMENT_LEFT, 486.0, 17, -1, Color(1, 1, 1, 0.8))
+		c.draw_multiline_string(f, Vector2(754, 160), "Расчисти дворик во вкладке «Дом»: %d монет." % ROOMS[4]["cost"], HORIZONTAL_ALIGNMENT_LEFT, 486.0, 17, -1, Color(1, 1, 1, 0.8))
 		return
 	for i in BEDS + 1:
 		var r := Rect2(744, 130 + i * 62, 504, 56)
@@ -8150,7 +8138,7 @@ func _draw_garden_panel(c: CanvasItem) -> void:
 		elif st == "rot":
 			c.draw_rect(Rect2(r.position.x + 14, r.position.y + 30, 40, 8), Color("3a3020"))
 		var title := "Грядка %d: пусто" % (i + 1)
-		var sub := "E — посадить: %s (семена %d)   1 сабзи · 2 лук · 3 дыня" % [CROPS[seed_pick]["name"].to_lower(), CROPS[seed_pick]["seed"]]
+		var sub := ("E — посадить %s (%d)    1 · 2 · 3 — семена" % [CROPS[seed_pick]["name"].to_lower(), CROPS[seed_pick]["seed"]]) if i == garden_sel else ""
 		var sc := Color(1, 1, 1, 0.55)
 		match st:
 			"grow":
@@ -8168,7 +8156,7 @@ func _draw_garden_panel(c: CanvasItem) -> void:
 				sc = Color("e07060")
 		c.draw_string(f, Vector2(r.position.x + 70, r.position.y + 24), title, HORIZONTAL_ALIGNMENT_LEFT, 420.0, 18, Color(1, 1, 1, 0.95))
 		c.draw_string(f, Vector2(r.position.x + 70, r.position.y + 45), sub, HORIZONTAL_ALIGNMENT_LEFT, 425.0, 13, sc)
-	c.draw_multiline_string(f, Vector2(754, 400), "Поливай каждый день: два дня без воды — урожай сгнил. Собранное лежит в запасах %s (дастархан даёт ещё 2) и бесплатно кормит вора." % _days(PANTRY_DAYS), HORIZONTAL_ALIGNMENT_LEFT, 486.0, 15, -1, Color(1, 1, 1, 0.8))
+	c.draw_multiline_string(f, Vector2(754, 400), "Поливай каждый день. Урожай кормит вора.", HORIZONTAL_ALIGNMENT_LEFT, 486.0, 15, -1, Color(1, 1, 1, 0.8))
 
 
 # ---------- животные и загон ----------
@@ -8276,10 +8264,7 @@ func _draw_pen_panel(c: CanvasItem) -> void:
 	c.draw_string(f, Vector2(754, 116), "Загон (%d из %d)" % [pen.size(), _pen_cap()], HORIZONTAL_ALIGNMENT_LEFT, -1, 24, Color("e8d2a0"))
 	c.draw_string(f, Vector2(734, 116), "Tab — оружие", HORIZONTAL_ALIGNMENT_RIGHT, 504.0, 14, Color(1, 1, 1, 0.5))
 	if pen.is_empty():
-		var t := "Пусто. На Базаре можно увести пса чайханщика, кошку медника или верблюда караванщика (E рядом с животным). Они пойдут следом; сдай добычу, и животное окажется здесь."
-		if not "pen" in rooms_open:
-			t += " Без загона в подвале поместится одно, загон на четыре головы строится во вкладке «Дом»."
-		c.draw_multiline_string(f, Vector2(754, 160), t, HORIZONTAL_ALIGNMENT_LEFT, 486.0, 17, -1, Color(1, 1, 1, 0.8))
+		c.draw_multiline_string(f, Vector2(754, 160), "Пусто. На Базаре можно увести пса, кошку или верблюда.", HORIZONTAL_ALIGNMENT_LEFT, 486.0, 17, -1, Color(1, 1, 1, 0.8))
 		return
 	for i in pen.size():
 		var a: Dictionary = pen[i]

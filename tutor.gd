@@ -141,13 +141,16 @@ func update(g, dt: float) -> void:
 
 
 func draw(g, c) -> void:
-	if current(g) == "" or (g.mode == "play" and g.hero.trade != null):
+	if current(g) == "" or (g.mode == "play" and (g.hero.trade != null or g.title_t > 0.0)):
 		return
 	var f := ThemeDB.fallback_font
-	var r := Rect2(36, 150, 672, 62) if g.mode == "lair" else Rect2(290, 126, 700, 62)
+	# сверху по центру: не закрывает вора, сообщения и панели
+	var r := Rect2(310, 14, 660, 60)
+	if g.mode == "lair" and not g.streets.walking:
+		r = Rect2(36, 90, 672, 56)   # справа открыто меню
 	var glow := 0.65 + 0.35 * sin(g.time * 4.0)
 	c.draw_rect(r, Color(0.06, 0.08, 0.13, 0.93))
 	c.draw_rect(r, Color(0.96, 0.8, 0.5, glow), false, 2.0)
 	c.draw_string(f, r.position + Vector2(16, 22), "Обучение  %d/%d" % [step + 1, STEPS.size()], HORIZONTAL_ALIGNMENT_LEFT, -1, 14, Color("86e5d1"))
 	c.draw_string(f, r.position + Vector2(0, 22), "Backspace — пропустить", HORIZONTAL_ALIGNMENT_RIGHT, r.size.x - 16.0, 13, Color(1, 1, 1, 0.55))
-	c.draw_string(f, r.position + Vector2(16, 49), text(g), HORIZONTAL_ALIGNMENT_LEFT, r.size.x - 32.0, 19, Color("f9ebce"))
+	c.draw_string(f, r.position + Vector2(16, 46), text(g), HORIZONTAL_ALIGNMENT_LEFT, r.size.x - 32.0, 18, Color("f9ebce"))
