@@ -591,6 +591,73 @@ static func _make(name: String, frame: int) -> Image:
 			for k in 6:
 				_p(i, 10 + k * 2, 2 - (k % 2), Color("f2c230"))
 			return i
+		"f_kovyor", "kovyor_roll":
+			# свёрнутый ковёр (значок и предмет для кражи)
+			var i := _img(18, 8)
+			_r(i, 1, 1, 16, 6, Color("a8282a"))
+			_r(i, 1, 1, 16, 1, Color("c84a3a"))
+			for k in 4:
+				_r(i, 3 + k * 4, 2, 1, 4, Color("e0a820"))
+			_ell(i, 1, 4, 1, 3, Color("6e1a1a"))
+			_ell(i, 1, 4, 0, 1, Color("f0dcb0"))
+			_r(i, 16, 1, 2, 6, Color("1d5fa8"))
+			return _outline(_shade(i))
+		"f_kovyor_floor":
+			# небольшой ковёр на полу у входа
+			var i := _img(30, 10)
+			_r(i, 0, 0, 30, 10, Color("1d5fa8"))
+			_r(i, 2, 1, 26, 8, Color("a8282a"))
+			_r(i, 4, 3, 22, 4, Color("e0a820"))
+			_r(i, 6, 4, 18, 2, Color("a8282a"))
+			for k in 6:
+				_p(i, 3 + k * 5, 0, Color("f0dcb0"))
+				_p(i, 3 + k * 5, 9, Color("f0dcb0"))
+			return _outline(i)
+		"f_tahta":
+			# сандал-тахта: деревянный помост с курпачой и подушками
+			var i := _img(28, 14)
+			_r(i, 0, 6, 28, 8, Color("6e4521"))
+			_r(i, 0, 6, 28, 2, Color("9a6a36"))
+			for k in 4:
+				_r(i, 2 + k * 7, 8, 1, 6, Color("4a2e17"))
+			_r(i, 1, 3, 26, 3, Color("1d5fa8"))
+			_r(i, 1, 2, 26, 1, Color("2d6fc8"))
+			for k in 6:
+				_p(i, 3 + k * 4, 4, Color("e0a820"))
+			_ell(i, 4, 2, 3, 2, Color("a8282a"))
+			_ell(i, 23, 2, 3, 2, Color("a8282a"))
+			return _outline(_shade(i))
+		"f_dastarkhan":
+			# низкий столик с дастарханом: лепёшки, пиалы, фрукты
+			var i := _img(22, 10)
+			_ell(i, 11, 5, 11, 4, Color("f0dcb0"))
+			_ell(i, 11, 5, 9, 3, Color("e8d2a0"))
+			_r(i, 1, 7, 20, 3, Color("6e4521"))
+			_ell(i, 6, 4, 2, 1, Color("d8a050"))
+			_ell(i, 15, 4, 2, 1, Color("d8a050"))
+			_p(i, 10, 3, Color("1d5fa8"))
+			_p(i, 12, 4, Color("1d5fa8"))
+			_p(i, 9, 6, Color("a8282a"))
+			_p(i, 13, 6, Color("4a8a45"))
+			return _outline(_shade(i))
+		"f_kazan", "kazan":
+			# чугунный казан для плова
+			var i := _img(14, 11)
+			_ell(i, 7, 6, 7, 5, Color("2a2a30"))
+			_ell(i, 7, 3, 6, 2, Color("4a4a54"))
+			_ell(i, 7, 3, 5, 1, Color("c8a050"))
+			_r(i, 0, 3, 1, 2, Color("2a2a30"))
+			_r(i, 13, 3, 1, 2, Color("2a2a30"))
+			_p(i, 4, 7, Color("6a6a76"))
+			return _outline(_shade(i))
+		"f_sunduk":
+			var i := _img(12, 10)
+			_r(i, 0, 2, 12, 8, Color("8a4a1c"))
+			_r(i, 0, 2, 12, 3, Color("a8622a"))
+			_r(i, 0, 5, 12, 1, Color("e0a820"))
+			_r(i, 5, 4, 2, 3, Color("f2c230"))
+			_r(i, 1, 0, 10, 2, Color("c07a3a"))
+			return _outline(_shade(i))
 		"kurpacha":
 			# курпача: стопка стёганых одеял на полу с подушкой
 			var i := _img(26, 10)

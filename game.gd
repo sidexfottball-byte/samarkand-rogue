@@ -65,6 +65,23 @@ const DUSK_END := 780.0
 const DAY_START := 140.0      # выход «днём», если сейчас ночь: утро, 08:00
 const NIGHT_START := 803.4    # выход «ночью», если сейчас день: вечер, 21:00
 
+# Логово как дом: комнаты открываются за деньги, в каждой места под свою мебель.
+# Мебель покупаешь в логове или крадёшь в забеге (донёс до логова — твоя) и ставишь сам.
+const ROOMS := [
+	{"id": "living", "name": "Гостиная", "cost": 0, "slots": ["kovyor"]},
+	{"id": "bedroom", "name": "Спальня", "cost": 100, "slots": ["tahta"]},
+	{"id": "kitchen", "name": "Кухня", "cost": 120, "slots": ["dastarkhan", "kazan"]},
+	{"id": "trophy", "name": "Комната трофеев", "cost": 150, "slots": ["sunduk", "sunduk", "sunduk"]},
+]
+const FURN := {
+	"kovyor": {"name": "Ковёр", "price": 70, "use": "Уют и отдых: +1 сердце в каждом забеге."},
+	"tahta": {"name": "Сандал-тахта", "price": 90, "use": "Кровать: сон почти без голода (−5), выспался — +2 ножа в следующий забег."},
+	"dastarkhan": {"name": "Дастархан", "price": 60, "use": "Хранит еду: в забег берёшь узелок, вор съест его сам, когда проголодается (+40)."},
+	"kazan": {"name": "Казан", "price": 80, "use": "Плов в логове вдвое дешевле: 6 монет."},
+	"sunduk": {"name": "Сундук", "price": 60, "use": "Место под добычу: тайник вмещает ещё 400 монет."},
+}
+const BANK_BASE := 400        # столько вмещает тайник без сундуков
+
 # Оправдания при продаже узнанной вещи: у каждого свой шанс (_excuse_chance)
 const EXCUSES := [
 	{"id": "found", "text": "«Нашёл на дороге у арыка»"},
@@ -195,6 +212,8 @@ class Hero:
 	var sick_t := 0.0       # тошнит от несвежей еды
 	var retch_cd := 0.0
 	var growl_cd := 8.0
+	var furn: Array = []    # украденная мебель: станет твоей, когда сдашь добычу
+	var snack := 0          # узелок с едой с дастархана
 	var sell = null         # разговор о краденом: {"e": что продаём, "why": own|mark}
 
 
@@ -321,7 +340,14 @@ var hunger := 100.0           # сытость вора (сохраняется)
 var clock := 400.0            # время суток в секундах цикла (сохраняется)
 var day_n := 1                # какой по счёту день
 var was_day := false          # днём на ярмарке: заметить, когда сядет солнце
-var sleep_t := 0.0            # затемнение, пока вор спит в логове      # днём у фонтана играет бахши, вокруг толпа
+var sleep_t := 0.0            # затемнение, пока вор спит в логове
+var rooms_open: Array = ["living"]   # открытые комнаты логова (сохраняется)
+var furn_stock := {}          # мебель в запасе: id -> сколько
+var placed := {}              # что стоит в комнатах: "комната:номер места" -> id мебели
+var rested := false           # выспался на тахте: бонус в следующий забег
+var lair_tab := "masters"     # правая панель логова: masters (мастера) или home (дом)
+var home_sel := 0
+var bank_overflow := 0        # сколько не влезло в тайник при последней сдаче      # днём у фонтана играет бахши, вокруг толпа
 
 
 func _ready() -> void:
@@ -402,7 +428,7 @@ func _ready() -> void:
 				_win()
 			elif parts[0] in ["trade", "steal", "caught"]:
 				_demo_fair(parts[0])
-			elif parts[0] in ["barrel", "fountain", "crowd", "sell", "blade", "scribe", "hunger", "meal", "dusk", "bed"]:
+			elif parts[0] in ["barrel", "fountain", "crowd", "sell", "blade", "scribe", "hunger", "meal", "dusk", "bed", "home", "kazan"]:
 				_demo_new(parts[0])
 	if scn:
 		call_deferred("_run_scenarios")
@@ -414,7 +440,7 @@ func _prewarm() -> void:
 			for an in Rig.FRAMES.keys():
 				for f in Rig.FRAMES[an]:
 					Pix.tex("rig:%s:%s:%s" % [st, d, an], f)
-	for n in ["kurpacha", "hbarrel", "keyscroll", "bl_pchak", "bl_sabre", "bl_star", "ic_scribe", "barrel", "crate", "sack", "plant", "urn", "stall", "pillar", "fountain", "table", "cushion", "chest", "coin", "heart", "heart0", "dagger", "spear", "bow", "mace", "sword", "kumgan", "scrolls", "candle", "suzani", "astrolabe", "lampstand", "lantern", "axe", "pchak", "shield", "armor", "plov", "samsa", "non", "melon", "grapes", "lagan", "atlas"]:
+	for n in ["kurpacha", "f_kovyor", "kovyor_roll", "f_kovyor_floor", "f_tahta", "f_dastarkhan", "f_kazan", "kazan", "f_sunduk", "hbarrel", "keyscroll", "bl_pchak", "bl_sabre", "bl_star", "ic_scribe", "barrel", "crate", "sack", "plant", "urn", "stall", "pillar", "fountain", "table", "cushion", "chest", "coin", "heart", "heart0", "dagger", "spear", "bow", "mace", "sword", "kumgan", "scrolls", "candle", "suzani", "astrolabe", "lampstand", "lantern", "axe", "pchak", "shield", "armor", "plov", "samsa", "non", "melon", "grapes", "lagan", "atlas"]:
 		Pix.tex(n)
 	Pix.tex("astrolabe", 1)
 	Pix.tex("lantern", 1)
@@ -430,6 +456,23 @@ func _load_save() -> void:
 			daytime = bool(d.get("day", false))
 			hunger = clampf(float(d.get("hunger", 100.0)), 0.0, 100.0)
 			clock = fposmod(float(d.get("clock", 400.0)), CYCLE)
+			rooms_open = ["living"]
+			for r in d.get("rooms", []):
+				if not (String(r) in rooms_open):
+					rooms_open.append(String(r))
+			furn_stock = {}
+			var fs = d.get("furn", {})
+			if fs is Dictionary:
+				for k in fs.keys():
+					if FURN.has(String(k)):
+						furn_stock[String(k)] = int(fs[k])
+			placed = {}
+			var pl = d.get("placed", {})
+			if pl is Dictionary:
+				for k in pl.keys():
+					if FURN.has(String(pl[k])):
+						placed[String(k)] = String(pl[k])
+			rested = bool(d.get("rested", false))
 			day_n = int(d.get("day_n", 1))
 			up = {}
 			var u = d.get("up", {})
@@ -454,7 +497,7 @@ func _save() -> void:
 	var f := FileAccess.open(save_path, FileAccess.WRITE)
 	if f == null:
 		return
-	f.store_string(JSON.stringify({"bank": bank, "runs": runs, "up": up, "day": daytime, "blades": blades_own, "scripts": scripts, "hunger": hunger, "clock": clock, "day_n": day_n}))
+	f.store_string(JSON.stringify({"bank": bank, "runs": runs, "up": up, "day": daytime, "blades": blades_own, "scripts": scripts, "hunger": hunger, "clock": clock, "day_n": day_n, "rooms": rooms_open, "furn": furn_stock, "placed": placed, "rested": rested}))
 
 
 # ---------- улучшения ----------
@@ -523,9 +566,11 @@ func _new_run() -> void:
 	hero = Hero.new()
 	hero.face = 0.0
 	hero.weapon = null
-	hero.max_hp = 5 + _up("hp")
+	hero.max_hp = 5 + _up("hp") + (1 if _has_furn("kovyor") else 0)
 	hero.hp = hero.max_hp
-	hero.knives = 4 + _up("knives")
+	hero.knives = 4 + _up("knives") + (2 if rested else 0)
+	hero.snack = 1 if _has_furn("dastarkhan") else 0
+	rested = false
 	# прочитанные клинки из логова идут с вором; первый сразу в руке
 	for b in BLADES.keys():
 		if blades_own.has(b) and _blade_known(b):
@@ -593,6 +638,10 @@ func _load_district() -> void:
 		_enemies_bazaar()
 		_merchants_bazaar()
 	_place_hideouts(dk)
+	if dk == "bazaar":
+		# мебель для логова, которую можно унести: казан чайханщика и свёрнутый ковёр во дворе
+		_prop("kazan", 56.8, 34.8, [], false, "furn", {"furn": "kazan", "label": "Казан чайханщика", "time": 1.6})
+		_prop("kovyor_roll", 14.0, 36.6, [], false, "furn", {"furn": "kovyor", "label": "Свёрнутый ковёр", "time": 1.4})
 	lamps = []
 	for p in props:
 		if p["name"] == "stall":
@@ -1487,12 +1536,12 @@ func _interact_target() -> Dictionary:
 		if best["kind"] == "hide":
 			return {"type": "hide", "obj": best, "label": lab}
 		if best["kind"] == "hatch":
-			if _loot_total() > 0:
+			if _loot_total() > 0 or not h.furn.is_empty() or not h.found.is_empty():
 				return {"type": "hatch", "obj": best, "label": "Уйти в логово с добычей (%d)" % _loot_total()}
 			return {"type": "hatch", "obj": best, "label": "Люк в логово: пока нечего унести"}
 		if best["kind"] in ["chest", "keychest"]:
 			return {"type": "chest", "obj": best, "label": "Взломать: " + lab}
-		if best["kind"] == "loot":
+		if best["kind"] in ["loot", "furn"]:
 			return {"type": "prop", "obj": best, "label": "Своровать: " + lab}
 		return {"type": "prop", "obj": best, "label": "Взять: " + lab}
 	if h.pos.distance_to(lvl.gate_pos) < 110.0:
@@ -1542,7 +1591,7 @@ func _interact() -> void:
 		"freestall":
 			_start_stall_theft(tg["obj"], 0)
 		"hatch":
-			if _loot_total() > 0:
+			if _loot_total() > 0 or not h.furn.is_empty() or not h.found.is_empty():
 				_escape()
 			else:
 				_say("Пустым в логово? Сначала укради что-нибудь.", 2.5)
@@ -1581,6 +1630,10 @@ func _take_prop(p: Dictionary) -> void:
 		"drop":
 			p["taken"] = true
 			_give_weapon(p["wid"], int(p["dur"]), "guard")
+		"furn":
+			p["taken"] = true
+			h.furn.append(p["furn"])
+			_float("%s: унесёшь в логово" % FURN[p["furn"]]["name"], h.pos + Vector2(-60, -90), Color("f4d03f"))
 		"keyscroll":
 			p["taken"] = true
 			var sc: String = p["script"]
@@ -1692,8 +1745,14 @@ func _update_pick(dt: float) -> void:
 
 # сдача добычи: всё, что вор вынес из района, переходит в тайник логова
 func _bank_loot(amount: int) -> void:
-	bank += amount
+	var room := maxi(0, _bank_cap() - bank)
+	bank_overflow = maxi(0, amount - room)
+	bank += mini(amount, room)
 	runs += 1
+	# украденная мебель теперь в запасе логова
+	for fid in hero.furn:
+		furn_stock[fid] = int(furn_stock.get(fid, 0)) + 1
+	hero.furn = []
 	# найденные клинки с вязью теперь твои: висят в логове, писец может их прочесть
 	for b in hero.found:
 		if not blades_own.has(b):
@@ -2111,7 +2170,7 @@ func _draw_world() -> void:
 	# список рисуемых: [y, kind, obj]
 	var ents := []
 	for p in props:
-		if p["taken"] and (p["kind"] in ["drop", "knives", "heart", "keyscroll"] or p["name"] in PORTABLE):
+		if p["taken"] and (p["kind"] in ["drop", "knives", "heart", "keyscroll", "furn"] or p["name"] in PORTABLE):
 			continue
 		if _in_view(p["pos"], 160.0):
 			ents.append([p["pos"].y, "prop", p])
@@ -2270,7 +2329,7 @@ func _draw_prop(p: Dictionary) -> void:
 		var kk := 0.5 + 0.5 * sin(time * 3.0)
 		c.draw_rect(Rect2(pos.x - 27, pos.y - 36, 54, 36), Color(1, 0.85, 0.4, 0.06 + 0.08 * kk), false, 3.0)
 	# блеск на добыче
-	if not p["taken"] and p["kind"] in ["loot", "weapon", "chest", "keychest", "knives", "heart", "keyscroll"]:
+	if not p["taken"] and p["kind"] in ["loot", "weapon", "chest", "keychest", "knives", "heart", "keyscroll", "furn"]:
 		var k := 0.5 + 0.5 * sin(time * 4.0 + pos.x * 0.01)
 		var col := Color(1, 0.9, 0.4, 0.5 * k)
 		if p["kind"] == "weapon":
@@ -2688,6 +2747,9 @@ func _enter_lair() -> void:
 	if scribe_news != "":
 		_lair_say(scribe_news)
 		scribe_news = ""
+	if bank_overflow > 0 and came == "win":
+		_lair_say("Тайник полон: %d монет не влезло. Поставь сундук в комнате трофеев (Tab — дом)." % bank_overflow)
+		bank_overflow = 0
 
 
 func _lair_say(text: String) -> void:
@@ -2708,6 +2770,11 @@ func _update_lair(dt: float, key_enter: bool) -> void:
 	sleep_t = maxf(0.0, sleep_t - dt)
 	clock = fposmod(clock + dt, CYCLE)
 	lair_msg_t -= dt
+	if inp["tab"]:
+		lair_tab = "home" if lair_tab == "masters" else "masters"
+	if lair_tab == "home":
+		_update_home()
+		return
 	var n := UPGRADES.size() + 4
 	if _jp(KEY_W) or _jp(KEY_UP):
 		lair_sel = (lair_sel - 1 + n) % n
@@ -2826,6 +2893,7 @@ func _draw_lair() -> void:
 	for pr in [["crate", Vector2(110, 528)], ["urn", Vector2(632, 526)], ["sack", Vector2(600, 528)]]:
 		Pix.shadow(c, pr[1] + Vector2(0, -3), 22.0, 0.4)
 		Pix.spr(c, pr[0], pr[1], 3)
+	_draw_lair_furniture(c)
 	# курпача: стёганые одеяла, на них спит вор
 	Pix.shadow(c, Vector2(150, 455), 40.0, 0.35)
 	Pix.spr(c, "kurpacha", Vector2(150, 458), 3)
@@ -2849,16 +2917,20 @@ func _draw_lair_hud(c: CanvasItem) -> void:
 	# тайник
 	c.draw_rect(Rect2(36, 600, 672, 54), Color(0, 0, 0, 0.55))
 	Pix.spr_center(c, "coin", Vector2(62, 627), 4)
-	c.draw_string(f, Vector2(88, 637), "В тайнике: %d монет" % bank, HORIZONTAL_ALIGNMENT_LEFT, -1, 26, gold)
+	c.draw_string(f, Vector2(88, 637), "В тайнике: %d / %d" % [bank, _bank_cap()], HORIZONTAL_ALIGNMENT_LEFT, -1, 26, gold)
 	c.draw_string(f, Vector2(36, 635), "Забегов: %d" % runs, HORIZONTAL_ALIGNMENT_RIGHT, 656.0, 16, Color(1, 1, 1, 0.55))
 	if lair_msg_t > 0.0:
 		c.draw_string(f, Vector2(36, 682), lair_msg, HORIZONTAL_ALIGNMENT_LEFT, 680.0, 18, Color(1, 0.95, 0.8, clampf(lair_msg_t, 0.0, 1.0)))
-	c.draw_string(f, Vector2(36, 708), "W/S — выбор   E — купить или выйти   Пробел — выйти сейчас (%s)" % _phase_name(), HORIZONTAL_ALIGNMENT_LEFT, -1, 15, Color(1, 1, 1, 0.5))
+	c.draw_string(f, Vector2(36, 708), "W/S выбор   E действие   Tab дом/мастера   Пробел выйти сейчас (%s)" % _phase_name(), HORIZONTAL_ALIGNMENT_LEFT, -1, 15, Color(1, 1, 1, 0.5))
+	if lair_tab == "home":
+		_draw_home_panel(c)
+		return
 	# мастера и улучшения
 	c.draw_rect(Rect2(734, 70, 524, 640), Color(0.05, 0.03, 0.06, 0.82))
 	c.draw_rect(Rect2(734, 70, 524, 640), Color("a06a3a"), false, 2.0)
 	c.draw_rect(Rect2(734, 70, 524, 6), Color("1f6f78"))
 	c.draw_string(f, Vector2(754, 116), "Мастера Самарканда", HORIZONTAL_ALIGNMENT_LEFT, -1, 24, Color("e8d2a0"))
+	c.draw_string(f, Vector2(734, 116), "Tab — дом", HORIZONTAL_ALIGNMENT_RIGHT, 504.0, 14, Color(1, 1, 1, 0.5))
 	var rows := _lair_rows()
 	for i in rows.size():
 		var r: Rect2 = rows[i]
@@ -2912,9 +2984,9 @@ func _draw_lair_hud(c: CanvasItem) -> void:
 			c.draw_rect(Rect2(r.position.x + 62, r.position.y + 30, 120, 7), Color("3a3048"))
 			c.draw_rect(Rect2(r.position.x + 62, r.position.y + 30, 120.0 * hunger / 100.0, 7), Color("e8a23a") if hunger >= HUNGRY else Color("e0453a"))
 			c.draw_string(f, Vector2(r.position.x + 190, r.position.y + 38), "сытость %d" % int(hunger), HORIZONTAL_ALIGNMENT_LEFT, -1, 13, Color(1, 1, 1, 0.55))
-			var cc3 := gold if bank >= LAIR_MEAL else Color("c07060")
-			c.draw_string(f, Vector2(r.position.x, r.position.y + 33), "%d" % LAIR_MEAL, HORIZONTAL_ALIGNMENT_RIGHT, r.size.x - 16, 22, cc3)
-			var tw3 := f.get_string_size("%d" % LAIR_MEAL, HORIZONTAL_ALIGNMENT_LEFT, -1, 22).x
+			var cc3 := gold if bank >= _meal_cost() else Color("c07060")
+			c.draw_string(f, Vector2(r.position.x, r.position.y + 33), "%d" % _meal_cost(), HORIZONTAL_ALIGNMENT_RIGHT, r.size.x - 16, 22, cc3)
+			var tw3 := f.get_string_size("%d" % _meal_cost(), HORIZONTAL_ALIGNMENT_LEFT, -1, 22).x
 			Pix.spr_center(c, "coin", Vector2(r.position.x + r.size.x - 32 - tw3, r.position.y + 25), 3)
 		elif i == u0 + 2:
 			_draw_sun_icon(c, Vector2(r.position.x + 30, r.position.y + 24))
@@ -4503,6 +4575,23 @@ func _demo_new(kind: String) -> void:
 			lair_sel = UPGRADES.size() + 3
 			blades_own = {"blade_sabre": {"read": false, "days": 1}}
 			_lair_say("Глубокая ночь. Поспать до утра: писец за ночь закончит надпись.")
+		"home":
+			bank = 312
+			rooms_open = ["living", "bedroom", "kitchen"]
+			placed = {"living:0": "kovyor", "bedroom:0": "tahta", "kitchen:0": "dastarkhan"}
+			furn_stock = {"kazan": 1}
+			lair_tab = "home"
+			home_sel = 3
+			_lair_say("Казан чайханщика донёс до логова. Поставь его на кухне.")
+		"kazan":
+			# вор уносит казан из чайханы, пока лучник смотрит в другую сторону
+			var kp: Dictionary = {}
+			for p in props:
+				if p["kind"] == "furn" and p["furn"] == "kazan":
+					kp = p
+			hero.pos = kp["pos"] + Vector2(-34, 20)
+			hero.face = 0.0
+			hero.steal = {"kind": "prop", "obj": kp, "t": 0.7, "total": 1.6}
 		"meal":
 			bank = 148
 			hunger = 18.0
@@ -4555,6 +4644,10 @@ func _update_hunger(dt: float) -> void:
 			h.retch_cd = 2.6
 			_float("Буэ...", h.pos + Vector2(-20, -96), Color("b8e07a"))
 			_noise(h.pos, 2.5, true)
+	if hunger < HUNGRY and h.snack > 0 and h.faint_t <= 0.0:
+		h.snack -= 1
+		hunger = minf(100.0, hunger + 40.0)
+		_float("Узелок с дастархана: +40", h.pos + Vector2(-60, -96), Color("ffcf8a"))
 	if hunger < HUNGRY and h.hide == null:
 		h.growl_cd -= dt
 		if h.growl_cd <= 0.0:
@@ -4583,13 +4676,14 @@ func _lair_meal() -> bool:
 	if hunger >= 99.0:
 		_lair_say("Ты сыт. Дастархан подождёт.")
 		return false
-	if bank < LAIR_MEAL:
-		_lair_say("Плов с чаем стоит %d монет, а в тайнике %d." % [LAIR_MEAL, bank])
+	var cost := _meal_cost()
+	if bank < cost:
+		_lair_say("Плов с чаем стоит %d монет, а в тайнике %d." % [cost, bank])
 		return false
-	bank -= LAIR_MEAL
+	bank -= cost
 	hunger = 100.0
 	_save()
-	_lair_say("Плов с чаем на дастархане (−%d). Сытость полная." % LAIR_MEAL)
+	_lair_say("Плов с чаем (−%d). Сытость полная." % cost)
 	return true
 
 
@@ -4674,7 +4768,9 @@ func _tick_clock(dt: float) -> void:
 func _sleep() -> void:
 	var to_morning := not _clock_is_day()
 	_advance_clock_to(DAY_START if to_morning else NIGHT_START)
-	hunger = maxf(0.0, hunger - 20.0)
+	hunger = maxf(0.0, hunger - (5.0 if _has_furn("tahta") else 20.0))
+	if _has_furn("tahta"):
+		rested = true
 	if to_morning:
 		_scribe_day()
 	sleep_t = 1.6
@@ -4695,6 +4791,175 @@ func _draw_sun_icon(c: CanvasItem, at: Vector2) -> void:
 	else:
 		c.draw_circle(at, 11.0, Color("e8e0c0"))
 		c.draw_circle(at + Vector2(5, -4), 10.0, Color("14101c"))
+
+
+# ---------- логово как дом: комнаты и мебель ----------
+
+func _has_furn(id: String) -> bool:
+	return _furn_count(id) > 0
+
+
+func _furn_count(id: String) -> int:
+	var n := 0
+	for k in placed.keys():
+		if placed[k] == id and String(k).get_slice(":", 0) in rooms_open:
+			n += 1
+	return n
+
+
+func _bank_cap() -> int:
+	return BANK_BASE + BANK_BASE * _furn_count("sunduk")
+
+
+func _meal_cost() -> int:
+	return LAIR_MEAL / 2 if _has_furn("kazan") else LAIR_MEAL
+
+
+# строки панели «Дом»: закрытая комната одной строкой, открытая — по строке на место под мебель
+func _home_entries() -> Array:
+	var out := []
+	for r in ROOMS:
+		if not (r["id"] in rooms_open):
+			out.append({"room": r, "slot": -1})
+		else:
+			var sl: Array = r["slots"]
+			for i in sl.size():
+				out.append({"room": r, "slot": i, "key": "%s:%d" % [r["id"], i], "want": sl[i]})
+	return out
+
+
+func _home_rows() -> Array:
+	var rows := []
+	for i in _home_entries().size():
+		rows.append(Rect2(744, 130 + i * 50, 504, 46))
+	return rows
+
+
+func _update_home() -> void:
+	var n := _home_entries().size()
+	if _jp(KEY_W) or _jp(KEY_UP):
+		home_sel = (home_sel - 1 + n) % n
+	if _jp(KEY_S) or _jp(KEY_DOWN):
+		home_sel = (home_sel + 1) % n
+	var mp := get_viewport().get_mouse_position()
+	var lmb := Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT)
+	var click := lmb and not lmb_prev
+	lmb_prev = lmb
+	var on_row := false
+	var rows := _home_rows()
+	if mp.distance_to(bot.get("mouse", mp)) > 0.5 or click:
+		for i in rows.size():
+			if rows[i].has_point(mp):
+				home_sel = i
+				on_row = true
+	bot["mouse"] = mp
+	if inp["interact"] or (click and on_row):
+		_home_activate(home_sel)
+	elif inp["roll"]:
+		daytime = _clock_is_day()
+		_new_run()
+
+
+# E на строке: открыть комнату; на пустом месте — поставить мебель из запаса или купить её
+func _home_activate(i: int) -> bool:
+	var ent: Array = _home_entries()
+	if i < 0 or i >= ent.size():
+		return false
+	var e: Dictionary = ent[i]
+	var r: Dictionary = e["room"]
+	if int(e["slot"]) < 0:
+		if bank < int(r["cost"]):
+			_lair_say("Чтобы открыть комнату «%s», нужно %d монет, а в тайнике %d." % [r["name"], r["cost"], bank])
+			return false
+		bank -= int(r["cost"])
+		rooms_open.append(r["id"])
+		_save()
+		_lair_say("Расчистил комнату: %s. Теперь поставь туда мебель." % r["name"])
+		return true
+	var key: String = e["key"]
+	var want: String = e["want"]
+	if placed.has(key):
+		_lair_say("%s уже стоит. %s" % [FURN[placed[key]]["name"], FURN[placed[key]]["use"]])
+		return false
+	if int(furn_stock.get(want, 0)) > 0:
+		furn_stock[want] = int(furn_stock[want]) - 1
+		placed[key] = want
+		_save()
+		_lair_say("Поставил: %s. %s" % [FURN[want]["name"], FURN[want]["use"]])
+		return true
+	var price: int = FURN[want]["price"]
+	if bank < price:
+		_lair_say("%s стоит %d, а в тайнике %d. Можно и украсть: казан у чайханщика, ковёр во дворе Базара." % [FURN[want]["name"], price, bank])
+		return false
+	bank -= price
+	placed[key] = want
+	_save()
+	_lair_say("Купил и поставил: %s. %s" % [FURN[want]["name"], FURN[want]["use"]])
+	return true
+
+
+func _draw_home_panel(c: CanvasItem) -> void:
+	var f := ThemeDB.fallback_font
+	var gold := Color("f4d03f")
+	c.draw_rect(Rect2(734, 70, 524, 640), Color(0.05, 0.03, 0.06, 0.82))
+	c.draw_rect(Rect2(734, 70, 524, 640), Color("a06a3a"), false, 2.0)
+	c.draw_rect(Rect2(734, 70, 524, 6), Color("1f6f78"))
+	c.draw_string(f, Vector2(754, 116), "Дом вора", HORIZONTAL_ALIGNMENT_LEFT, -1, 24, Color("e8d2a0"))
+	c.draw_string(f, Vector2(734, 116), "Tab — мастера", HORIZONTAL_ALIGNMENT_RIGHT, 504.0, 14, Color(1, 1, 1, 0.5))
+	var ent: Array = _home_entries()
+	var rows := _home_rows()
+	for i in ent.size():
+		var e: Dictionary = ent[i]
+		var r: Rect2 = rows[i]
+		var rm: Dictionary = e["room"]
+		if i == home_sel:
+			c.draw_rect(r, Color(1, 0.85, 0.4, 0.12))
+			c.draw_rect(r, gold, false, 2.0)
+		if int(e["slot"]) < 0:
+			c.draw_string(f, Vector2(r.position.x + 16, r.position.y + 21), "%s — закрыта" % rm["name"], HORIZONTAL_ALIGNMENT_LEFT, -1, 19, Color(1, 1, 1, 0.6))
+			c.draw_string(f, Vector2(r.position.x + 16, r.position.y + 39), "E — расчистить и открыть", HORIZONTAL_ALIGNMENT_LEFT, -1, 14, Color(1, 1, 1, 0.45))
+			var cc := gold if bank >= int(rm["cost"]) else Color("c07060")
+			c.draw_string(f, Vector2(r.position.x, r.position.y + 31), "%d" % int(rm["cost"]), HORIZONTAL_ALIGNMENT_RIGHT, r.size.x - 16, 22, cc)
+			continue
+		var want: String = e["want"]
+		var has: bool = placed.has(e["key"])
+		var fd: Dictionary = FURN[want]
+		Pix.spr_center(c, "f_" + want, Vector2(r.position.x + 34, r.position.y + 23), 2)
+		var title: String = ("%s: %s" % [rm["name"], fd["name"]]) if has else ("%s: место под «%s»" % [rm["name"], fd["name"]])
+		c.draw_string(f, Vector2(r.position.x + 66, r.position.y + 20), title, HORIZONTAL_ALIGNMENT_LEFT, 330.0, 18, Color(1, 1, 1, 0.95) if has else Color(1, 1, 1, 0.6))
+		var stock := int(furn_stock.get(want, 0))
+		var sub := "стоит" if has else ("E — поставить (в запасе %d)" % stock if stock > 0 else "E — купить и поставить")
+		c.draw_string(f, Vector2(r.position.x + 66, r.position.y + 38), sub, HORIZONTAL_ALIGNMENT_LEFT, -1, 14, Color("7ee0a0") if has else Color(1, 1, 1, 0.5))
+		if not has and stock <= 0:
+			var cc2 := gold if bank >= int(fd["price"]) else Color("c07060")
+			c.draw_string(f, Vector2(r.position.x, r.position.y + 31), "%d" % int(fd["price"]), HORIZONTAL_ALIGNMENT_RIGHT, r.size.x - 16, 22, cc2)
+	var dy: float = rows[rows.size() - 1].end.y + 6.0
+	var se: Dictionary = ent[clampi(home_sel, 0, ent.size() - 1)]
+	var dtext := ""
+	if int(se["slot"]) < 0:
+		dtext = "Открытая комната даёт места под мебель. Мебель покупаешь здесь или крадёшь в забеге и ставишь сам."
+	else:
+		dtext = FURN[se["want"]]["use"]
+	c.draw_string(f, Vector2(754, dy + 16), "Тайник вмещает %d монет" % _bank_cap(), HORIZONTAL_ALIGNMENT_LEFT, -1, 15, Color("7ec8d0"))
+	c.draw_multiline_string(f, Vector2(754, dy + 38), dtext, HORIZONTAL_ALIGNMENT_LEFT, 486.0, 15, -1, Color(1, 1, 1, 0.85))
+
+
+# расставленная мебель на картинке логова
+func _draw_lair_furniture(c: CanvasItem) -> void:
+	if _has_furn("kovyor"):
+		Pix.spr(c, "f_kovyor_floor", Vector2(560, 512), 3)
+	if _has_furn("tahta"):
+		Pix.shadow(c, Vector2(150, 520), 44.0, 0.35)
+		Pix.spr(c, "f_tahta", Vector2(150, 524), 3)
+	if _has_furn("dastarkhan"):
+		Pix.shadow(c, Vector2(470, 467), 34.0, 0.35)
+		Pix.spr(c, "f_dastarkhan", Vector2(470, 470), 3)
+	if _has_furn("kazan"):
+		Pix.shadow(c, Vector2(668, 487), 20.0, 0.35)
+		Pix.spr(c, "f_kazan", Vector2(668, 490), 3)
+	for k in _furn_count("sunduk"):
+		Pix.shadow(c, Vector2(120 + k * 46, 377), 22.0, 0.35)
+		Pix.spr(c, "chest", Vector2(120 + k * 46, 380), 2)
 
 
 # ---------- автотест: бот проходит уровень ----------
@@ -5476,6 +5741,103 @@ func _run_scenarios() -> void:
 	out.append("13 clock fit_day=%s time=%s dusk_sun=%.2f strict_at_night=%s registan_night=%s sleep_evening=%s sleep_morning=%s saved=%s ok=%s" % [str(fit_day), t_txt, dusk_sun, str(strict), str(reg_night), str(slept_evening), str(slept_morning), str(c_saved), str(ok_clock)])
 	blades_own = {}
 	clock = 400.0
+	hunger = 100.0
+	# 14. логово как дом: комнаты за деньги, мебель покупается или крадётся и ставится, каждая вещь даёт пользу
+	daytime = false
+	start_district = 0
+	rooms_open = ["living"]
+	furn_stock = {}
+	placed = {}
+	rested = false
+	bank = 0
+	_new_run()
+	var kz14: Dictionary = {}
+	for p in props:
+		if p["kind"] == "furn" and p["furn"] == "kazan":
+			kz14 = p
+	enemies = []
+	_reset_actor((kz14["pos"] + Vector2(0, 40)) / TS, false)
+	var tgk14 := _interact_target()
+	_interact()
+	_step(2.0)
+	var stole_k14: bool = tgk14.get("type", "") == "prop" and "kazan" in hero.furn
+	hero.coins = 30
+	_escape()
+	var stocked14: bool = int(furn_stock.get("kazan", 0)) == 1 and hero.furn.is_empty()
+	_enter_lair()
+	lair_tab = "home"
+	var ent014 := _home_entries()
+	var ki14 := -1
+	for i in ent014.size():
+		if ent014[i]["room"]["id"] == "kitchen":
+			ki14 = i
+	var poor_room14 := not _home_activate(ki14)
+	bank = 1000
+	var opened_room14 := _home_activate(ki14)
+	var ent114 := _home_entries()
+	var kz_i14 := -1
+	var ds_i14 := -1
+	var lv_i14 := -1
+	for i in ent114.size():
+		if ent114[i].get("want", "") == "kazan":
+			kz_i14 = i
+		if ent114[i].get("want", "") == "dastarkhan":
+			ds_i14 = i
+		if ent114[i].get("want", "") == "kovyor":
+			lv_i14 = i
+	var b014 := bank
+	_home_activate(kz_i14)
+	var placed_free14: bool = bank == b014 and _has_furn("kazan") and int(furn_stock["kazan"]) == 0
+	_home_activate(ds_i14)
+	_home_activate(lv_i14)
+	var bought_f: bool = bank == b014 - 60 - 70 and _has_furn("dastarkhan") and _has_furn("kovyor")
+	var cheap_meal14: bool = _meal_cost() == 6
+	# спальня и сундуки
+	for r in ["bedroom", "trophy"]:
+		var en14 := _home_entries()
+		for i in en14.size():
+			if en14[i]["room"]["id"] == r and int(en14[i]["slot"]) < 0:
+				_home_activate(i)
+				break
+	var en214 := _home_entries()
+	for i in en214.size():
+		if en214[i].get("want", "") in ["tahta", "sunduk"]:
+			_home_activate(i)
+	var cap_ok14: bool = _bank_cap() == BANK_BASE * 4
+	# сон на тахте: почти без голода, выспался — ножи
+	hunger = 80.0
+	clock = 300.0
+	_sleep()
+	var slept14: bool = hunger == 75.0 and rested
+	_new_run()
+	var effects14: bool = hero.max_hp == 5 + _up("hp") + 1 and hero.knives == 4 + _up("knives") + 2 and hero.snack == 1 and not rested
+	_reset_actor(Vector2(30.0, 30.0), false)
+	hero.snack = 1
+	hunger = 10.0
+	_step(0.2)
+	var snack_ok14: bool = hero.snack == 0 and hunger > 45.0
+	# тайник переполнен: лишнее не влезает
+	placed = {}
+	bank = BANK_BASE - 10
+	hero.coins = 50
+	_escape()
+	var capped14: bool = bank == BANK_BASE and bank_overflow == 40
+	placed = {"trophy:0": "sunduk", "kitchen:0": "dastarkhan"}
+	rooms_open = ["living", "trophy"]
+	_save()
+	placed = {}
+	rooms_open = []
+	furn_stock = {}
+	_load_save()
+	var h_saved14: bool = placed.get("trophy:0", "") == "sunduk" and "trophy" in rooms_open and not _has_furn("dastarkhan")
+	var ok_home: bool = stole_k14 and stocked14 and poor_room14 and opened_room14 and placed_free14 and bought_f and cheap_meal14 and cap_ok14 and slept14 and effects14 and snack_ok14 and capped14 and h_saved14
+	out.append("14 home stole=%s stocked=%s room_cost=%s placed=%s bought=%s meal=%d cap=%d sleep=%s effects=%s snack=%s overflow=%s saved=%s ok=%s" % [str(stole_k14), str(stocked14), str(poor_room14 and opened_room14), str(placed_free14), str(bought_f), _meal_cost(), _bank_cap(), str(slept14), str(effects14), str(snack_ok14), str(capped14), str(h_saved14), str(ok_home)])
+	rooms_open = ["living"]
+	furn_stock = {}
+	placed = {}
+	rested = false
+	bank_overflow = 0
+	lair_tab = "masters"
 	hunger = 100.0
 	daytime = false
 	start_district = 0
