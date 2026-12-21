@@ -655,6 +655,7 @@ func _ready() -> void:
 				air.update(self,0)
 	if scn or autotest:
 		difficulty = "base"
+	tutor.enabled = not scn and not autotest and shot == "" and shotdir == ""
 	# первый запуск: сначала имя вора
 	if hero_name == "" and not scn and not autotest and shot == "" and shotdir == "":
 		mode = "name"
@@ -680,6 +681,7 @@ func _load_save() -> void:
 		var d = JSON.parse_string(f.get_as_text())
 		if d is Dictionary:
 			streets.restore(d.get("streets", {}))
+			tutor.restore(d.get("tutor", {}))
 			bank = int(d.get("bank", 0))
 			runs = int(d.get("runs", 0))
 			daytime = bool(d.get("day", false))
@@ -790,7 +792,7 @@ func _save() -> void:
 	var f := FileAccess.open(save_path, FileAccess.WRITE)
 	if f == null:
 		return
-	f.store_string(JSON.stringify({"streets": streets.data(), "bank": bank, "runs": runs, "up": up, "day": daytime, "blades": blades_own, "scripts": scripts, "hunger": hunger, "clock": clock, "day_n": day_n, "rooms": rooms_open, "furn": furn_stock, "placed": placed, "rested": rested, "clothes": clothes_own, "worn": worn, "stash": stash, "heat": heat, "hot_stock": hot_stock, "hot_slots": hot_slots, "jail": jail, "beds": beds, "pantry": pantry, "garden_day": garden_day, "pen": pen, "dest": dest, "name": hero_name, "story": story, "diff": difficulty, "kit": kit, "kits": kits_own, "music": music_on}))
+	f.store_string(JSON.stringify({"streets": streets.data(), "tutor": tutor.data(), "bank": bank, "runs": runs, "up": up, "day": daytime, "blades": blades_own, "scripts": scripts, "hunger": hunger, "clock": clock, "day_n": day_n, "rooms": rooms_open, "furn": furn_stock, "placed": placed, "rested": rested, "clothes": clothes_own, "worn": worn, "stash": stash, "heat": heat, "hot_stock": hot_stock, "hot_slots": hot_slots, "jail": jail, "beds": beds, "pantry": pantry, "garden_day": garden_day, "pen": pen, "dest": dest, "name": hero_name, "story": story, "diff": difficulty, "kit": kit, "kits": kits_own, "music": music_on}))
 
 
 # ---------- улучшения ----------
@@ -845,6 +847,7 @@ func _steal_k() -> float:
 
 var air := preload("res://atmosphere.gd").new()
 var streets = preload("res://streets.gd").new()
+var tutor = preload("res://tutor.gd").new()
 var pending_ending := ""
 
 
@@ -2251,6 +2254,7 @@ func _process(delta: float) -> void:
 		_update_fx(dt)
 		if autotest:
 			_finish_autotest()
+	tutor.update(self, dt)
 	_update_cam(dt)
 	_update_lights()
 	_update_amb()
@@ -4632,6 +4636,7 @@ func draw_hud(c: CanvasItem) -> void:
 		return
 	if mode == "lair":
 		_draw_lair_hud(c)
+		tutor.draw(self, c)
 		_draw_sleep(c)
 		if scene != null:
 			_draw_scene(c)
@@ -4746,7 +4751,8 @@ func draw_hud(c: CanvasItem) -> void:
 		var a := clampf(m["t"], 0.0, 1.0)
 		c.draw_string(f, Vector2(0, y), m["text"], HORIZONTAL_ALIGNMENT_CENTER, 1280.0, 20, Color(1, 1, 1, a))
 		y += 26.0
-	if hint_t > 0.0 and mode == "play":
+	tutor.draw(self, c)
+	if hint_t > 0.0 and mode == "play" and tutor.current(self) == "":
 		var a2 := clampf(hint_t, 0.0, 1.0)
 		var lines := ["WASD идти   Shift красться (тише и незаметнее)   Пробел перекат", "ЛКМ удар   ПКМ нож   V пинок   E украсть, взломать, взять   R заново", "Удар в спину по ничего не подозревающему стражнику убивает тихо."]
 		if _is_day():
@@ -10838,6 +10844,58 @@ func _run_scenarios() -> void:
 	mode = "play"
 	var ok33: bool = lair33 and night33 and chase33 and hold33 and back33 and day33 and off33 and track33
 	out.append("33 music lair=%s night=%s chase=%s hold=%s calm=%s day=%s off=%s track=%s ok=%s" % [str(lair33), str(night33), str(chase33), str(hold33), str(back33), str(day33), str(off33), str(track33), str(ok33)])
+	# 37. обучение: подсказки по одной, потом не повторяются
+	tutor.enabled = true
+	tutor.done = false
+	tutor.step = 0
+	start_district = 0
+	daytime = false
+	_enter_lair()
+	scene = null
+	jail = null
+	inspect = null
+	var seq := []
+	seq.append(tutor.current(self))
+	streets.home = Vector2(250, 455)
+	tutor.update(self, 0.05)
+	seq.append(tutor.current(self))
+	streets.walking = false
+	lair_tab = "stash"
+	tutor.update(self, 0.05)
+	seq.append(tutor.current(self))
+	streets.walk_again(self)
+	tutor.update(self, 0.05)
+	seq.append(tutor.current(self))
+	streets.walking = false
+	tutor.update(self, 0.05)
+	streets.walk_again(self)
+	tutor.update(self, 0.05)
+	seq.append(tutor.current(self))
+	_new_run()
+	tutor.update(self, 0.05)
+	seq.append(tutor.current(self))
+	hero.sneaking = true
+	hero.moving = true
+	for k37 in 30:
+		tutor.update(self, 0.05)
+	seq.append(tutor.current(self))
+	stat["pickpocket"] = 1
+	tutor.update(self, 0.05)
+	seq.append(tutor.current(self))
+	inp["attack"] = true
+	inp["roll"] = true
+	tutor.update(self, 0.05)
+	inp["attack"] = false
+	inp["roll"] = false
+	seq.append(tutor.current(self))
+	for k37 in 420:
+		tutor.update(self, 0.05)
+	var kept37 = preload("res://tutor.gd").new()
+	kept37.restore(tutor.data())
+	var want37 := ["walk", "chest", "back", "menu", "door", "sneak", "steal", "fight", "goal"]
+	out.append("37 tutor steps=%s done=%s remembered=%s" % [str(seq == want37), str(tutor.done), str(kept37.done)])
+	tutor.enabled = false
+	mode = "play"
 	# 34b. в логове вор ходит сразу, без отдельной кнопки
 	_enter_lair()
 	var walk34b: bool = streets.walking and streets.station() == -1
