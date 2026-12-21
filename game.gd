@@ -1711,17 +1711,45 @@ func _draw_hound(e: Enemy) -> void:
 # Схватили — Карим оглушён 8 секунд, потом догоняет первого. Отходить дальше экрана от первого нельзя.
 const P2_SPEED := 205.0
 const P2_LEASH := Vector2(560, 300)
+const P2_AFK := 6.0   # столько секунд без нажатий — и Карим сам идёт следом, камера только на первом
+
+
+func _p2_afk() -> bool:
+	return p2 != null and float(p2["idle"]) > P2_AFK
+
+
+# вторым вором никто не управляет: идёт за первым и не мешает
+func _p2_follow(dt: float) -> void:
+	p2["sneak"] = hero.sneaking
+	p2["moving"] = false
+	var pp: Vector2 = p2["pos"]
+	var d := pp.distance_to(hero.pos)
+	if d > 420.0:
+		p2["pos"] = hero.pos
+		return
+	if d <= 60.0:
+		return
+	var aim := hero.pos
+	if not lvl.los(pp, hero.pos):
+		var way := lvl.path(pp, hero.pos)
+		if way.size() > 1:
+			aim = lvl.center_of(way[1])
+	var dir := (aim - pp).normalized()
+	var np: Vector2 = _slide(pp, dir * P2_SPEED * dt, 13.0)
+	p2["moving"] = np.distance_to(pp) > 0.05
+	p2["pos"] = np
+	p2["face"] = dir.angle()
 
 
 func _spawn_p2() -> void:
 	if not coop:
 		p2 = null
 		return
-	p2 = {"pos": hero.pos + Vector2(50, 10), "face": 0.0, "hp": 3, "down": 0.0, "cd": 0.0, "steal": null, "whistle": 0.0, "t": 0.0, "moving": false, "sneak": false, "strike_t": 0.0}
+	p2 = {"pos": hero.pos + Vector2(50, 10), "face": 0.0, "hp": 3, "down": 0.0, "cd": 0.0, "steal": null, "whistle": 0.0, "t": 0.0, "moving": false, "sneak": false, "strike_t": 0.0, "idle": 99.0}
 
 
 func _vision_p2(e: Enemy) -> float:
-	if p2 == null or float(p2["down"]) > 0.0 or e.type in ["merchant", "citizen"]:
+	if p2 == null or _p2_afk() or float(p2["down"]) > 0.0 or e.type in ["merchant", "citizen"]:
 		return 0.0
 	var pp: Vector2 = p2["pos"]
 	var to := pp - e.pos
@@ -1773,6 +1801,13 @@ func _update_p2(dt: float) -> void:
 			_p2_finish(st)
 		return
 	var mv: Vector2 = inp2["move"]
+	if mv.length() > 0.1 or inp2["sneak"] or inp2["strike"] or inp2["use"] or inp2["whistle"]:
+		p2["idle"] = 0.0
+	else:
+		p2["idle"] = float(p2["idle"]) + dt
+	if _p2_afk():
+		_p2_follow(dt)
+		return
 	p2["sneak"] = inp2["sneak"]
 	var spd := P2_SPEED * (0.5 if p2["sneak"] else 1.0) * (0.6 if _starving() else 1.0)
 	var np: Vector2 = _slide(p2["pos"], mv * spd * dt, 13.0)
@@ -1784,6 +1819,10 @@ func _update_p2(dt: float) -> void:
 		p2["pos"] = np
 	else:
 		p2["moving"] = false
+	# застрял за стеной и отстал — догоняет сразу, чтобы не держать камеру
+	var gap: Vector2 = p2["pos"] - hero.pos
+	if absf(gap.x) > P2_LEASH.x * 1.3 or absf(gap.y) > P2_LEASH.y * 1.3:
+		p2["pos"] = hero.pos
 	if mv.length() > 0.1:
 		p2["face"] = mv.angle()
 		if not p2["sneak"] and int(float(p2["t"]) * 3.0) != int((float(p2["t"]) - dt) * 3.0):
@@ -2185,9 +2224,11 @@ func _process(delta: float) -> void:
 	_poll_input()
 	var key_r := _jp(KEY_R)
 	var key_enter := _jp(KEY_ENTER)
-	if mode == "lair" and scene == null and _jp(KEY_P):
+	if mode in ["lair", "play"] and scene == null and _jp(KEY_P):
 		coop = not coop
-		_say("Второй игрок: Карим на стрелках (Ctrl, Enter, /, .)" if coop else "Второй игрок ушёл", 4.0)
+		if mode == "play":
+			_spawn_p2()
+		_say("Второй игрок: Карим на стрелках (Ctrl, Enter, /, .). P — убрать" if coop else "Второй игрок ушёл", 4.0)
 	if mode != "name" and _jp(KEY_M):
 		music_on = not music_on
 		_say("Музыка включена" if music_on else "Музыка выключена", 2.0)
@@ -2452,7 +2493,7 @@ func _update_cam(dt: float) -> void:
 		world.position = Vector2.ZERO
 		return
 	var focus := hero.pos
-	if p2 != null and not hero.dead:
+	if p2 != null and not hero.dead and not _p2_afk():
 		focus = (hero.pos + p2["pos"]) * 0.5
 	var target := focus - Vector2(640, 380)
 	target.x = clampf(target.x, 0.0, Lvl.W * TS - 1280.0)
@@ -10793,6 +10834,26 @@ func _run_scenarios() -> void:
 	mode = "play"
 	var ok33: bool = lair33 and night33 and chase33 and hold33 and back33 and day33 and off33 and track33
 	out.append("33 music lair=%s night=%s chase=%s hold=%s calm=%s day=%s off=%s track=%s ok=%s" % [str(lair33), str(night33), str(chase33), str(hold33), str(back33), str(day33), str(off33), str(track33), str(ok33)])
+	# 34a. вторым никто не управляет: Карим идёт следом, камера остаётся на первом
+	coop = true
+	start_district = 0
+	daytime = false
+	_new_run()
+	enemies = []
+	hero.pos = lvl.start_pos * TS
+	p2["pos"] = hero.pos
+	inp2["move"] = Vector2.ZERO
+	for k34a in 40:
+		hero.pos = _slide(hero.pos, Vector2(215.0 * 0.05, 0.0), HERO_R)
+		_update_p2(0.05)
+	cam_f = hero.pos - Vector2(640, 380)
+	for k34a in 40:
+		_update_cam(0.05)
+	var want := hero.pos - Vector2(640, 380)
+	want.x = clampf(want.x, 0.0, Lvl.W * TS - 1280.0)
+	want.y = clampf(want.y, 0.0, Lvl.H * TS - 720.0)
+	out.append("34a karim_idle follows=%s camera_on_hero=%s" % [str(p2["pos"].distance_to(hero.pos) < 130.0), str(cam.distance_to(want) < 3.0)])
+	p2 = null
 	# 34. кооп: Карим на стрелках ходит, не отходит дальше экрана, стражник видит и гонится за ним,
 	# тихо убирает со спины, крадёт в общий мешок, свистом уводит стражу, оглушённый возвращается
 	coop = true

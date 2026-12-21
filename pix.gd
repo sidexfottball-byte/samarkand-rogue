@@ -850,23 +850,65 @@ static func _make(name: String, frame: int) -> Image:
 			_p(i, 11, 5, Color("c0392b"))
 			return _outline(_shade(i))
 		"a_cat":
-			# кошка медника: серая, на шее колокольчик
-			var i := _img(11, 9)
-			var g := Color("7d7a86")
-			_r(i, 2, 3, 6, 3, g)
+			# кошка медника: серая в полоску, белые грудка и лапки, ошейник с колокольчиком
+			# нарисована вдвое подробнее и выводится в половинном масштабе (см. spr)
+			var i := _img(26, 22)
+			var g := Color("8d8a98")
+			var dk := Color("56535f")
+			var hi := Color("b4b1be")
+			var wh := Color("f1ede4")
+			var pink := Color("e08b92")
+			var eye := Color("8cf0a0")
 			var cs := 1 if frame % 2 == 1 else 0
-			_r(i, 2 + cs, 6, 1, 3, g)
-			_r(i, 7 - cs, 6, 1, 3, g)
-			_r(i, 7, 0, 4, 4, g)
-			_p(i, 7, 0, Color("4a4854"))
-			_p(i, 10, 0, Color("4a4854"))
-			_p(i, 8, 2, Color("7ee0a0"))
-			_p(i, 10, 2, Color("7ee0a0"))
-			_r(i, 0, 1, 1, 3, g)
-			_p(i, 1, 3, g)
-			_p(i, 8, 4, Color("f2c230"))
-			_r(i, 3, 3, 4, 1, Color("9a97a4"))
-			return _outline(_shade(i))
+			# хвост трубой
+			for q in [Vector2i(5, 13), Vector2i(4, 12), Vector2i(3, 11), Vector2i(2, 10), Vector2i(2, 9), Vector2i(2, 8), Vector2i(2, 7), Vector2i(3, 6), Vector2i(4, 5), Vector2i(5, 5)]:
+				var sway := cs if q.y < 8 else 0
+				_r(i, q.x + sway, q.y, 2, 2, g)
+			_r(i, 2, 8, 2, 1, dk)
+			_r(i, 2, 11, 2, 1, dk)
+			_r(i, 5 + cs, 5, 2, 2, wh)
+			# дальние лапы темнее
+			_r(i, 7 - cs, 15, 2, 5, dk)
+			_r(i, 14 + cs, 15, 2, 5, dk)
+			# туловище
+			_ell(i, 10, 13, 6, 4, g)
+			_r(i, 6, 10, 7, 1, hi)
+			for x in [6, 9, 12]:
+				_r(i, x, 9, 1, 4, dk)
+			_ell(i, 15, 14, 2, 3, wh)
+			# ближние лапы с белыми носочками
+			for x in [5 + cs, 12 - cs, 16 - cs]:
+				_r(i, x, 15, 2, 5, g)
+				_r(i, x, 19, 3, 2, wh)
+			# голова
+			_ell(i, 17, 8, 5, 4, g)
+			for k in 4:
+				_r(i, 13 + (k + 1) / 2, 4 - k, maxi(1, 4 - k), 1, g)
+				_r(i, 18 + (k + 1) / 2, 4 - k, maxi(1, 4 - k), 1, g)
+			_r(i, 15, 3, 1, 2, pink)
+			_r(i, 20, 3, 1, 2, pink)
+			_r(i, 17, 4, 1, 3, dk)
+			_r(i, 15, 5, 1, 1, dk)
+			_r(i, 19, 5, 1, 1, dk)
+			# глаза со зрачком и бликом
+			for x in [14, 19]:
+				_r(i, x, 7, 3, 2, eye)
+				_r(i, x + 1, 7, 1, 2, K)
+				_p(i, x, 7, wh)
+			# мордочка, нос, усы
+			_r(i, 16, 10, 5, 2, wh)
+			_r(i, 18, 9, 2, 1, pink)
+			_p(i, 18, 11, dk)
+			# ошейник и колокольчик
+			_r(i, 13, 12, 7, 1, Color("c0392b"))
+			_r(i, 16, 13, 2, 2, Color("f2c230"))
+			_p(i, 16, 13, Color("fff0a0"))
+			var o := _outline(_shade(i))
+			# усы тонкие, поверх контура (картинка с контуром на пиксель шире)
+			_r(o, 23, 10, 3, 1, wh)
+			_r(o, 23, 12, 2, 1, hi)
+			_r(o, 13, 11, 3, 1, hi)
+			return o
 		"a_camel":
 			# верблюд караванщика: два горба, клеймо на боку
 			var i := _img(24, 22)
@@ -1316,6 +1358,8 @@ static func spr(c: CanvasItem, name: String, pos: Vector2, s: int = 3, frame: in
 	var fine := s>=3 and name.begins_with("rig:")
 	var t := detailed(name,frame) if fine else tex(name,frame)
 	var sz := Vector2(t.get_width(), t.get_height()) * (s/3.0 if fine else float(s))
+	if name == "a_cat":
+		sz = Vector2(t.get_width(), t.get_height()) * (s * 0.5)   # подробный спрайт того же роста
 	var x := roundf(pos.x - sz.x / 2.0)
 	var y := roundf(pos.y - sz.y)
 	if flip:
