@@ -277,6 +277,17 @@ static func _item(i: Image, st: Dictionary, item: String, hx: int, hy: int, dir:
 static func _pose(anim: String, f: int) -> Dictionary:
 	var pz := {"phase": 0, "by": 0, "hd": 0, "crouch": 0, "stride": 2, "lift": 1, "lean": 0, "arm": null}
 	match anim:
+		"stride", "dash":
+			var k := f%8
+			var run := anim=="dash"
+			pz["phase"] = [0,0,1,2,2,2,3,0][k]
+			pz["stride"] = [3,2,0,2,3,2,0,2][k] if run else [2,1,0,1,2,1,0,1][k]
+			pz["by"] = [0,-1,-2,-1,0,-1,-2,-1][k] if run else [0,0,-1,-1,0,0,-1,-1][k]
+			pz["lean"] = 1 if run else 0
+			pz["lift"] = 3 if run else 2
+			pz["lift_left"] = [0,1,2,1,0,0,0,0][k]
+			pz["lift_right"] = [0,0,0,0,0,1,2,1][k]
+			pz["hd"] = 1 if k==3 or k==7 else 0
 		"vault":
 			var k := clampi(f,0,5)
 			pz["lean"] = [2,2,1,1,2,1][k]
@@ -488,8 +499,8 @@ static func _legs_front(im: Image, st: Dictionary, pz: Dictionary, lt: int) -> v
 	var lw: int = st["lw"]
 	var ph: int = pz["phase"]
 	var lf: int = pz["lift"]
-	var ll := lf if ph == 1 else 0
-	var lr := lf if ph == 3 else 0
+	var ll: int = pz.get("lift_left",lf if ph == 1 else 0)
+	var lr: int = pz.get("lift_right",lf if ph == 3 else 0)
 	var ls := 8 - lw
 	var rs := 11
 	_r(im, ls, lt, lw, maxi(G - ll - lt, 0), st["pants"])
@@ -732,6 +743,8 @@ static func _side(im: Image, st: Dictionary, pz: Dictionary) -> void:
 			lift_far = lf
 		3:
 			lift_near = lf
+	lift_near = pz.get("lift_right",lift_near)
+	lift_far = pz.get("lift_left",lift_far)
 	var sk: bool = st["skirt"]
 	var sl: Color = st.get("sleeve", st["robe"])
 	var sl2: Color = st.get("sleeve2", st["robe2"])

@@ -266,6 +266,7 @@ class Hero:
 	var moving := false
 	var sneaking := false
 	var kb := Vector2.ZERO
+	var stride_distance := 0.0
 	var step_t := 0.0
 	var flash := 0.0
 	var holster := false
@@ -539,6 +540,8 @@ func _ready() -> void:
 			shot_wait = float(a.substr(7))
 		if a == "--clean":
 			clean_shot = true
+		if a.begins_with("--weather="):
+			air.forced = air.KEYS.find(a.substr(10))
 		if a == "--day":
 			daytime = true
 		if a.begins_with("--district="):
@@ -643,6 +646,11 @@ func _ready() -> void:
 					scene["i"] = mini(1, scene["lines"].size() - 1)
 				if parts.size() > 1:
 					scene["i"] = clampi(int(parts[1]), 0, scene["lines"].size() - 1)
+	if shot != "":
+		for arg in OS.get_cmdline_user_args():
+			if arg.begins_with("--clock="):
+				clock = fposmod(float(arg.substr(8)),CYCLE)
+				air.update(self,0)
 	if scn or autotest:
 		difficulty = "base"
 	# первый запуск: сначала имя вора
@@ -833,6 +841,7 @@ func _steal_k() -> float:
 
 # ---------- запуск забега ----------
 
+var air := preload("res://atmosphere.gd").new()
 var streets = preload("res://streets.gd").new()
 var pending_ending := ""
 
@@ -1002,6 +1011,7 @@ func _load_district() -> void:
 		lamps.append(Vector4(57.0 * TS, 12.5 * TS, 260.0, 0.6))
 		lamps.append(Vector4(7.0 * TS, 34.5 * TS, 200.0, 0.5))
 	streets.arrive(self)
+	air.setup(self)
 	if shot_tp.x >= 0.0:
 		hero.pos = shot_tp * TS
 	cam_f = hero.pos - Vector2(640, 360)
@@ -1776,7 +1786,7 @@ func _update_p2(dt: float) -> void:
 	if mv.length() > 0.1:
 		p2["face"] = mv.angle()
 		if not p2["sneak"] and int(float(p2["t"]) * 3.0) != int((float(p2["t"]) - dt) * 3.0):
-			_noise(p2["pos"], 2.2)
+			_noise(p2["pos"], 2.2*air.steps(self,p2["pos"]))
 	if inp2["whistle"] and float(p2["whistle"]) <= 0.0:
 		p2["whistle"] = 6.0
 		_noise(p2["pos"], 6.0)
@@ -2315,6 +2325,9 @@ func _update_play(dt: float) -> void:
 	hint_t -= dt
 	title_t = maxf(0.0, title_t - dt)
 	_tick_clock(dt)
+	if _jp(KEY_F6) and not autotest:
+		air.cycle(self)
+	air.update(self,dt)
 	_update_hunger(dt)
 	if not autotest and streets.street(self,dt):
 		_update_fx(dt)
@@ -2528,7 +2541,11 @@ func _light_at(p: Vector2) -> float:
 		# днём светло: тень только в переулке, а в хранилище полумрак; на рассвете и закате светлеет и темнеет
 		var tt := lvl.tile_of(p)
 		var rn := lvl.room_name_at(tt.x, tt.y)
-		l = maxf(l, float({"vault": 0.3, "alley": 0.6}.get(rn, 0.85)) * sun)
+		var direct := float({"vault":0.3,"alley":0.6}.get(rn,0.85))*sun
+		if air.outside(self,p):
+			l *= 1.0-0.64*sun
+			direct *= air.daylight(p)
+		l = maxf(l,direct)
 	return clampf(l + 0.08, 0.0, 1.0)
 
 
@@ -2811,7 +2828,9 @@ func _update_hero(dt: float) -> void:
 				break
 		if mv.length() > 0.1:
 			var v := mv.normalized() * speed
-			h.pos = _slide(h.pos, v * dt, HERO_R)
+			var old_pos := h.pos
+			h.pos = _slide(h.pos,v*dt,HERO_R)
+			h.stride_distance += h.pos.distance_to(old_pos)
 			h.moving = true
 			if h.atk_t <= 0.0:
 				h.face = v.angle()
@@ -2819,7 +2838,8 @@ func _update_hero(dt: float) -> void:
 			if h.step_t <= 0.0:
 				h.step_t = 0.4 if not h.sneaking else 0.5
 				# в арыке каждый шаг плещет, даже крадучись
-				_noise(h.pos, (0.9 if h.sneaking else 3.4) * _quiet_k() * (2.2 if in_arik else 1.0), true)
+				air.trail(self,h.pos)
+				_noise(h.pos, air.steps(self,h.pos) * (0.9 if h.sneaking else 3.4) * _quiet_k() * (2.2 if in_arik else 1.0), true)
 				if in_arik:
 					_sfx("splash", null, -6.0, 0.15)
 					_fx_burst(h.pos + Vector2(0, -4), 6, Color("9ad0ec"), 90.0, 0.4)
@@ -3542,7 +3562,7 @@ func _sight(e: Enemy) -> float:
 	if e.type == "citizen":
 		return 230.0
 	var base: float = {"watch": 470.0, "hound": 260.0, "shield": 380.0}.get(e.type, 400.0)
-	return base * float(DIFFS[difficulty]["sight"]) * (1.0 + 0.04 * mini(heat,5))
+	return base * air.vision(self,e.pos) * float(DIFFS[difficulty]["sight"]) * (1.0 + 0.04 * mini(heat,5))
 
 
 # стража Регистана бдительнее: тревога растёт быстрее
@@ -3882,7 +3902,12 @@ func _update_projs(dt: float) -> void:
 
 func _update_lights() -> void:
 	var arr := PackedVector4Array()
-	light_mat.set_shader_parameter("ambient", lerpf(0.52, 0.13, _sun_here()) if mode != "lair" else 0.52)
+	var home := mode == "lair"
+	light_mat.set_shader_parameter("ambient",0.52 if home else lerpf(0.48,0.085,air.sun)+0.06*air.strength)
+	light_mat.set_shader_parameter("dark_color",Color("0a0515") if home else Color("101b40").lerp(Color("652845"),air.amber))
+	light_mat.set_shader_parameter("warm",Color("ff9939") if home else Color("ffac56").lerp(Color("ff8545"),air.amber))
+	light_mat.set_shader_parameter("sky_power",0.0 if home or air.shelter else air.sun*(0.058+0.12*air.amber)*(1-0.8*air.strength))
+	light_mat.set_shader_parameter("sky_color",air.sky)
 	if mode == "lair":
 		_lair_lights()
 		return
@@ -3893,13 +3918,13 @@ func _update_lights() -> void:
 		var sp: Vector2 = tp - cam
 		if sp.x > -450.0 and sp.x < 1730.0 and sp.y > -450.0 and sp.y < 1170.0:
 			var fl := 0.9 + 0.1 * sin(time * 9.0 + float(i) * 2.1) + 0.05 * sin(time * 23.0 + float(i))
-			cands.append(Vector4(sp.x, sp.y + 12.0, 330.0, 1.0 * fl))
+			cands.append(Vector4(sp.x, sp.y + 12.0, 330.0, (1.0-0.66*air.sun)*fl))
 		i += 1
 	for lp: Vector4 in lamps:
 		var lsp := Vector2(lp.x, lp.y) - cam
 		if lsp.x > -350.0 and lsp.x < 1630.0 and lsp.y > -350.0 and lsp.y < 1070.0:
 			var fl2 := 0.92 + 0.08 * sin(time * 7.0 + lp.x * 0.01)
-			cands.append(Vector4(lsp.x, lsp.y, lp.z, lp.w * fl2))
+			cands.append(Vector4(lsp.x, lsp.y, lp.z, lp.w * fl2*(1.0-0.66*air.sun)))
 	for e: Enemy in enemies:
 		if e.type == "watch" and not e.dead:
 			var lsp2 := _lantern_pos(e) - cam
@@ -3963,6 +3988,7 @@ func _draw_world() -> void:
 		_draw_lair()
 		return
 	c.draw_texture_rect(lvl.texture, Rect2(Vector2.ZERO, Vector2(Lvl.W, Lvl.H) * TS), false)
+	air.ground(self,c)
 	# пламя факелов
 	for tp: Vector2 in lvl.torches:
 		if _in_view(tp, 60.0):
@@ -4038,6 +4064,7 @@ func _draw_world() -> void:
 				_draw_friend()
 			"p2":
 				_draw_p2()
+	air.sky_pass(self,c)
 	_draw_fx(c)
 	# снаряды
 	for p in projs:
@@ -4140,7 +4167,8 @@ func _draw_prop(p: Dictionary) -> void:
 	var tall := nm in ["pillar", "fountain", "stall", "lampstand"]
 	var slim := nm in ["pillar", "lampstand"]
 	if tall:
-		Pix.cast_shadow(c, pos, 120.0 if not slim else 30.0, 70.0 if not slim else 90.0, 0.4 if nm != "lampstand" else 0.25)
+		if not air.outside(self,pos):
+			Pix.cast_shadow(c,pos,30 if slim else 120,80,0.34)
 		Pix.shadow(c, pos + Vector2(0, -3), 70.0 if not slim else 14.0, 0.45)
 	elif nm not in ["cushion", "hatch"]:
 		Pix.shadow(c, pos + Vector2(0, -3), 24.0, 0.4)
@@ -4159,7 +4187,11 @@ func _draw_prop(p: Dictionary) -> void:
 		mod = Color.WHITE
 		if not p["taken"]:
 			c.draw_circle(pos + Vector2(0, -52), 30.0, Color(1, 0.85, 0.35, 0.07 + 0.05 * sin(time * 3.0)))
+	if tall and hero.pos.y<pos.y and hero.pos.y>pos.y-98 and absf(hero.pos.x-pos.x)<(21 if slim else 59):
+		mod.a = 0.42
 	Pix.spr(c, nm, pos, 3, 1 if (nm == "astrolabe" and p["taken"]) else 0, false, mod)
+	if mod.a>0.8:
+		air.prop(c,nm,pos)
 	if hiding:
 		_draw_hide_hero(p)
 	if p["kind"] == "trade":
@@ -4244,8 +4276,8 @@ func _draw_hero() -> void:
 		anim = "eat"
 		frame = int(h.t * 5.0) % 2
 	elif h.moving:
-		anim = "sneak" if h.sneaking else "walk"
-		frame = int(h.t * (6.0 if h.sneaking else 10.0)) % 4
+		anim = "sneak" if h.sneaking else "stride"
+		frame = int(h.stride_distance/16.0)%4 if h.sneaking else int(h.stride_distance/10.5)%8
 	else:
 		anim = "crouch" if h.sneaking else "idle"
 		frame = int(h.t * 1.5) % 2
@@ -4368,8 +4400,8 @@ func _draw_enemy(e: Enemy) -> void:
 			c.draw_rect(Rect2(e.pos.x + cos(sa) * 16.0 - 2.0, e.pos.y - 96.0 + sin(sa) * 5.0, 4, 4), Color("ffe08a"))
 	elif e.moving:
 		var fast := e.state in ["chase", "grab", "flee"]
-		anim = "run" if fast else "walk"
-		frame = int(e.t * (12.0 if fast else 8.0)) % 4
+		anim = "dash" if fast else "stride"
+		frame = int(e.t * (24.0 if fast else 16.0)) % 8
 	elif e.anim == "steal":
 		anim = "steal"
 		frame = int(e.t * 5.0) % 4
@@ -4511,6 +4543,8 @@ func draw_hud(c: CanvasItem) -> void:
 	Pix.spr_center(c, "coin", Vector2(52, 86), 3)
 	c.draw_string(f, Vector2(72, 94), "%d" % hero.coins, HORIZONTAL_ALIGNMENT_LEFT, -1, 22, Color("f4d03f"))
 	c.draw_string(f, Vector2(130, 94), "банк %d" % bank, HORIZONTAL_ALIGNMENT_LEFT, -1, 15, Color(1, 1, 1, 0.55))
+	if air.strength>0.05 and not air.shelter and not clean_shot:
+		c.draw_string(f,Vector2(946,40),air.NAMES[air.kind],HORIZONTAL_ALIGNMENT_RIGHT,127,15,Color("d9edf9"))
 	var dtx: Dictionary = DTEXT[DISTRICTS[district]]
 	if hero.key:
 		var kw := f.get_string_size(dtx["hud"], HORIZONTAL_ALIGNMENT_LEFT, -1, 16).x
@@ -10773,6 +10807,7 @@ func _run_scenarios() -> void:
 	var ok34: bool = spawn34 and walk34 and leash34 and chase34 and whistle34 and kill34 and loot34ok and up34
 	out.append("34 coop spawn=%s walk=%s leash=%s guard_chases_p2=%s whistle=%s backstab=%s shared_loot=%s revive=%s ok=%s" % [str(spawn34), str(walk34), str(leash34), str(chase34), str(whistle34), str(kill34), str(loot34ok), str(up34), str(ok34)])
 	out.append("35 streets ok=%s" % str(preload("res://tools/streets_test.gd").run(self)))
+	out.append("36 atmosphere ok=%s" % str(preload("res://tools/atmosphere_test.gd").run(self)))
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(save_path))
 	for l in out:
 		print("SCN ", l)

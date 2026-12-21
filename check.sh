@@ -73,6 +73,7 @@ grep -q "SCN 32 guards .*ok=true" <<< "$out" || { echo "ПЛОХО: пёс, щи
 grep -q "SCN 33 music .*ok=true" <<< "$out" || { echo "ПЛОХО: музыка"; fail=1; }
 grep -q "SCN 34 coop .*ok=true" <<< "$out" || { echo "ПЛОХО: кооп"; fail=1; }
 grep -q "SCN 35 streets ok=true" <<< "$out" || { echo "ПЛОХО: улицы и заказы"; fail=1; }
+grep -q "SCN 36 atmosphere ok=true" <<< "$out" || { echo "ПЛОХО: тени, погода и анимация"; fail=1; }
 
 [ "$fail" = 0 ] && echo "ВСЁ ОК" || echo "ЕСТЬ ОШИБКИ"
 exit $fail

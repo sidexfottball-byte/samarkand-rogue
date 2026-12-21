@@ -366,6 +366,13 @@ func _floor_tile(im: Image, p: Dictionary, tx: int, ty: int) -> void:
 				base = base.darkened(0.14)
 			elif n > 0.95:
 				base = base.lightened(0.1)
+			if key=="bazaar":
+				if (ly==7 and (tx*7+ty)%6==0) or (lx==8 and ly<7 and (tx*7+ty)%6==0):
+					base = base.darkened(0.19)
+				if ly in [2,13] and lx in [2,13] and (tx+3*ty)%5==0:
+					base = base.lerp(p["hi"],0.7)
+				if not is_floor(tx,ty-1):
+					base = base.darkened(0.38*(1-ly/16.0))
 			if lx == TILE - 1 or ly == TILE - 1:
 				base = p["grout"]
 			elif lx == 0 or ly == 0:

@@ -132,19 +132,25 @@ static func interior(s,g,c,day: bool):
 	for k in 10:
 		block(c,wx-41+(k*71)%89+sin(g.time+k)*6,197+fmod(k*53+g.time*9,87),3,3,Color(1,0.94,0.7,0.5))
 
-static func skyline(c,day: bool,t: float):
+static func skyline(c,day: bool,t: float,pan: float=0.0):
 	for i in 36:
 		block(c,0,100+i*15,1280,15,(Color("6299a9") if day else Color("1b2547")).lerp(Color("f0b77b") if day else Color("865062"),minf(i/16.0,1)))
 	if not day:
 		for k in 62:
 			block(c,(k*937)%1278,104+(k*43)%162,3,3,Color(1,0.91,0.8,0.6+0.32*sin(k+t)))
 	c.draw_circle(Vector2(815,165),36,Color("ffe7b0"))
-	for k in 26:
+	for layer in 2:
+		for i in range(-4,46):
+			var xx := i*32-roundi(pan*(0.012+layer*0.016))
+			var yy := roundi(238+layer*35+sin(i*0.46+layer)*25+cos(i*0.88)*10)
+			block(c,xx,yy,32,220,Color("947570") if day else Color("423953").darkened(layer*0.13))
+	for k in range(-2,29):
 		var y := 285+(73*k)%94
-		block(c,k*51,y,53,370,Color("303047"))
+		block(c,k*51-roundi(pan*0.05),y,53,370,Color("303047"))
 		for j in 3:
-			block(c,k*51+10+j*12,y+15,6,14,Color("bb7c56"))
-	for x in [46,438,862,1232]:
+			block(c,k*51-roundi(pan*0.05)+10+j*12,y+15,6,14,Color("bb7c56"))
+	for tower in [46,438,862,1232]:
+		var x: int = tower-roundi(pan*0.035)
 		for i in 10:
 			block(c,x-11-i,195+21*i,22+i*2,22,Color("473651"))
 			block(c,x-11-i,195+21*i,22+i*2,4,Color("996354"))
@@ -152,7 +158,8 @@ static func skyline(c,day: bool,t: float):
 		block(c,x-23,198,46,5,GOLD)
 		for i in 6:
 			block(c,x-3*i,151+5*i,i*6+3,5,Color("377688"))
-	for x in [126,303,985,1140]:
+	for dome in [126,303,985,1140]:
+		var x: int = dome-roundi(pan*0.061)
 		for k in 13:
 			var w := roundi(sqrt(k/12.0)*62)
 			block(c,x-w,185+k*6,w*2,6,Color("236076"))

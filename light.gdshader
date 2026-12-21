@@ -8,6 +8,8 @@ uniform vec4 dark_color : source_color = vec4(0.02, 0.01, 0.06, 1.0);
 uniform vec4 warm : source_color = vec4(1.0, 0.62, 0.28, 1.0);
 uniform float ambient = 0.52;
 uniform vec2 screen_size = vec2(1280.0, 720.0);
+uniform float sky_power = 0.0;
+uniform vec4 sky_color : source_color = vec4(1.0);
 uniform float pix = 3.0;
 
 float bayer(vec2 p) {
@@ -35,5 +37,7 @@ void fragment() {
 	float a_warm = q * 0.11;
 	float a = a_dark + a_warm * (1.0 - a_dark);
 	vec3 rgb = (dark_color.rgb * a_dark + warm.rgb * a_warm * (1.0 - a_dark)) / max(a, 0.001);
-	COLOR = vec4(rgb, a);
+	float veil = sky_power * (0.85 + 0.15 * bayer(sp));
+	float opacity = a + veil * (1.0-a);
+	COLOR = vec4((rgb*a*(1.0-veil)+sky_color.rgb*veil)/max(opacity,0.001),opacity);
 }

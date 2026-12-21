@@ -1,0 +1,319 @@
+extends RefCounted
+# Один цикл неба для света, осадков, звуков шагов и обзора.
+const Pix = preload("res://pix.gd")
+const NAMES = ["Ясно","Дождь","Туман","Песчаная буря"]
+const KEYS = ["clear","rain","fog","sand"]
+const SHADE = {"stall":Vector2(124,104),"pillar":Vector2(38,107),"fountain":Vector2(120,74),"lampstand":Vector2(27,95),"tree":Vector2(116,113)}
+const COVER = ["vault","library","house","mosque","tillakori","tomb","throne","treasury","dungeon","harem","gallery","guardhall","m_w1","m_w2","m_w3","m_e1","m_e2","m_e3"]
+var forced := -1
+var kind := 0
+var strength := 0.0
+var rain := 0.0
+var mist := 0.0
+var sand := 0.0
+var wet := 0.0
+var sun := 0.0
+var amber := 0.0
+var slant := 0.0
+var beam := 0.0
+var wind := 0.0
+var elapsed := 0.0
+var shade: Array[Rect2] = []
+var marks: Array[Vector3] = []
+var birds: Array[Dictionary] = []
+var patches: Array[Vector2] = []
+var foot := 1
+var sky := Color.WHITE
+var shelter := false
+
+func outside(g,p: Vector2) -> bool:
+	var tile: Vector2i = g.lvl.tile_of(p)
+	return g.lvl.is_floor(tile.x,tile.y) and not g.lvl.room_name_at(tile.x,tile.y) in COVER
+
+func setup(g):
+	shade.clear()
+	marks.clear()
+	birds.clear()
+	patches.clear()
+	for pr in g.props:
+		var nm: String = pr.name
+		if SHADE.has(nm) and outside(g,pr.pos):
+			shade.append(Rect2(pr.pos,SHADE[nm]))
+	for room in g.lvl.rooms:
+		if room[5] in COVER:
+			continue
+		for i in 4:
+			var p := Vector2(room[0]+room[2]*(0.17+0.21*i),room[1]+room[3]*(0.24+0.16*((i*3)%4)))*48
+			patches.append(p)
+		var center := Vector2(room[0]+room[2]*0.33,room[1]+room[3]*0.54)*48
+		for i in 3:
+			birds.append({"p":center+Vector2(34*i,17*(i%2)),"fly":-1.0,"side":1 if i!=1 else -1})
+	update(g,0.0)
+
+func update(g,dt: float):
+	elapsed += dt
+	var clock: float = g.clock
+	sun = g._sun_here()
+	slant = clampf((390.0-clock)/345.0,-1,1) if sun>0 else 0.19
+	amber = smoothstep(0.5,1.0,absf(slant))*smoothstep(0,0.5,sun)
+	wind = sin(elapsed*1.3)+0.4*sin(elapsed*3.1)
+	var slot := int(clock/150.0)
+	var phase := fposmod(clock,150.0)
+	kind = [0,1,0,3,0,2,1,2][(slot+int(g.day_n)*3+5)%8]
+	strength = smoothstep(15,35,phase)*(1.0-smoothstep(104,136,phase))
+	if g.autotest or g.scn:
+		kind = 0
+	if forced>=0:
+		kind = forced
+		strength = 1
+	if kind==0:
+		strength = 0
+	rain = strength if kind==1 else 0
+	mist = strength if kind==2 else 0
+	sand = strength if kind==3 else 0
+	wet = move_toward(wet,rain,dt*(0.25 if rain>wet else 0.022))
+	if forced>=0:
+		wet = rain
+	beam = sun*(1.0-strength*0.91)
+	sky = Color("98b4ed").lerp(Color("ffdfaa"),sun).lerp(Color("ff9750"),amber)
+	shelter = not outside(g,g.hero.pos)
+	for i in range(marks.size()-1,-1,-1):
+		if elapsed-marks[i].z>4.5:
+			marks.remove_at(i)
+	for b in birds:
+		if b.fly<0 and b.p.distance_to(g.hero.pos)<(62 if g.hero.sneaking else 145):
+			b.fly = 0.0
+		if b.fly>=0:
+			b.fly += dt
+			if b.fly>24 and b.p.distance_to(g.hero.pos)>790:
+				b.fly = -1.0
+
+func cycle(g):
+	forced = (forced+2)%5-1
+	g._say("Погода по часам" if forced<0 else "Погода • "+NAMES[forced],2.0)
+
+func vision(g,p: Vector2) -> float:
+	if strength<0.001 or not outside(g,p):
+		return 1.0
+	return 1.0-0.31*mist-0.39*sand-0.06*rain
+
+func steps(g,p: Vector2) -> float:
+	return 1.0-0.34*rain if rain>0 and outside(g,p) else 1.0
+
+func trail(g,p: Vector2):
+	if not outside(g,p):
+		return
+	foot = -foot
+	marks.append(Vector3(p.x+foot*5,p.y-2,elapsed))
+	if marks.size()>15:
+		marks.pop_front()
+
+func delta(height: float) -> Vector2:
+	return Vector2(slant*1.34,0.52+absf(slant)*0.46)*height
+
+func shade_at(p: Vector2) -> bool:
+	for item in shade:
+		var v := p-item.position
+		var d := delta(item.size.y)
+		if v.y>=0 and v.y<=d.y and absf(v.x-d.x*v.y/d.y)<item.size.x*0.5:
+			return true
+	return false
+
+func cloud_center() -> Vector2:
+	return Vector2(360+fposmod(elapsed*23+1000,4040)-620,1380+sin(elapsed*0.12)*194)
+
+func daylight(p: Vector2) -> float:
+	var dist := ((p-cloud_center())*Vector2(1,1.9)).length()
+	var cloud := (1.0-smoothstep(130,470,dist))*0.28*beam
+	return (0.33 if shade_at(p) else 1.0)*(1.0-0.38*strength)*(1.0-cloud)
+
+func shadow(c,p: Vector2,w: float,h: float,power: float):
+	var d := delta(h)
+	var side := Vector2(w*0.5,0)
+	var a := Color(0.07,0.035,0.15,power)
+	var b := Color(0.11,0.08,0.2,power*0.63)
+	c.draw_polygon(PackedVector2Array([p-side,p+side,p+d+side,p+d-side]),PackedColorArray([a,a,b,b]))
+
+func ground(g,c):
+	garlands(g,c)
+	if beam>0 and g._in_view(cloud_center(),500):
+		c.draw_set_transform(cloud_center(),0,Vector2(1,0.526))
+		for k in 8:
+			c.draw_circle(Vector2.ZERO,465-43*k,Color(0.13,0.12,0.23,0.021*beam))
+		c.draw_set_transform(Vector2.ZERO,0,Vector2.ONE)
+	for item in shade:
+		if g._in_view(item.position,260):
+			shadow(c,item.position,item.size.x,item.size.y,0.19+0.30*beam)
+	if beam>0.02:
+		for e in g.enemies:
+			if not e.dead and g._in_view(e.pos,120) and outside(g,e.pos):
+				shadow(c,e.pos,23,55,0.32*beam)
+		if not shelter and g.hero.hide==null:
+			shadow(c,g.hero.pos,25,60,0.34*beam)
+	if wet>0.02:
+		for p in patches:
+			if not g._in_view(p):
+				continue
+			for i in 9:
+				var w := roundi((1.0-absf(i-4.0)/5.5)*55+sin(p.x+i)*7)
+				c.draw_rect(Rect2(p.x-w,p.y+3*i,w*2,3),Color(0.36,0.62,0.77,0.36*wet))
+				if i%2==0:
+					c.draw_rect(Rect2(p.x-w+7,p.y+3*i,14+i,2),Color(0.76,0.9,1,0.57*wet))
+			var hero: Vector2 = g.hero.pos
+			if absf(hero.x-p.x)<39 and absf(hero.y-p.y)<20:
+				for k in 6:
+					c.draw_rect(Rect2(hero.x-10+sin(elapsed*6+k)*3,p.y+4*k,19,3),Color(0.1,0.09,0.2,0.44*wet))
+	for m in marks:
+		var age := elapsed-m.z
+		c.draw_rect(Rect2(m.x-3,m.y-6,7,10),Color(0.09,0.055,0.08,0.35*(1-age/4.5)))
+		if age<0.36:
+			for i in 4:
+				var pos := Vector2(m.x+(i-1.5)*age*35,m.y-age*(34+i*11))
+				c.draw_rect(Rect2(pos,Vector2(4,4)),Color(0.94,0.76,0.48,(0.36-age)*(1-rain)))
+	if g.lvl.key=="bazaar":
+		# Восьмиконечная мозаика вокруг фонтана.
+		var p := Vector2(34.5,31.5)*48
+		if g._in_view(p,260):
+			for i in 64:
+				var v := Vector2.from_angle(i*TAU/64)*Vector2(1,0.7)
+				for k in 3:
+					var d := 128+12*k+20*cos(i*PI*0.25)
+					c.draw_rect(Rect2((p+v*d).round(),Vector2(10,8)),Color("38989a") if k==1 else Color("be9151"))
+			for i in 8:
+				var v := Vector2.from_angle(i*TAU/8)*Vector2(183,125)
+				c.draw_rect(Rect2((p+v).round(),Vector2(12,9)),Color("eed496"))
+
+func prop(c,nm: String,p: Vector2):
+	if nm=="stall":
+		var tint: Color = [Color("168995"),Color("c54c36"),Color("533e8a"),Color("1b8161")][int(p.x/48.0)%4]
+		for k in 6:
+			var x := p.x-45+k*15
+			var y := p.y-81
+			var col := tint if k%2==0 else Color("f6d69c")
+			var droop := 2+roundi(2*sin(elapsed*2.7+k*0.7+p.x)+wind)
+			c.draw_rect(Rect2(x,y,15,23+droop),col)
+			c.draw_rect(Rect2(x,y,3,23+droop),col.darkened(0.22))
+			c.draw_rect(Rect2(x,y+21,15,3),Color("8f5134"))
+			c.draw_rect(Rect2(x+3,y+24,9,5+droop),col)
+			c.draw_rect(Rect2(x+6+roundi(wind),y+28+droop,4,5),Color("efbb55"))
+		for i in 4:
+			c.draw_rect(Rect2(p.x-38+i*24,p.y-15,4,8),Color("45232a"))
+		var hook := p+Vector2(-47+roundi(wind*2),-34)
+		c.draw_line(p+Vector2(-44,-65),hook-Vector2(0,12),Color("52343a"),2)
+		Pix.spr(c,"lantern",hook,2,1 if sun>0.72 else 0)
+		if sun<=0.72:
+			for k in 7:
+				c.draw_circle(hook-Vector2(0,10),8+9*k,Color(1.0,0.57,0.16,(0.114-0.014*k)*(1-sun)*(0.94+0.06*sin(elapsed*7+p.x))))
+	elif nm=="fountain":
+		for side in [-1,1]:
+			for i in 10:
+				var y := fposmod(elapsed*90+i*5,48)
+				var x: float = side*(17+sqrt(y)*3)
+				c.draw_rect(Rect2((p+Vector2(x,y-86)).round(),Vector2(3,6)),Color(0.75,0.95,1,0.73))
+			for j in 3:
+				var r := fposmod(elapsed*15+j*6,18)
+				c.draw_arc(p+Vector2(side*36,-37),r,0.26,2.88,10,Color(0.83,0.98,1,(1-r/18)*0.78),2)
+	elif nm=="plant":
+		for k in 4:
+			c.draw_rect(Rect2(p.x-13+k*7+roundi(wind*3),p.y-36-k%2*6,7,5),Color("81aa4e"))
+
+func shaft(c,p: Vector2,offset: Vector2,w: float,amount: float):
+	if amount<0.003:
+		return
+	var tint := Color("fff5bc").lerp(Color("ffae59"),amber)
+	for j in 4:
+		var v := Vector2(w*(1.1-0.21*j),0)
+		var a := Color(tint,amount*(0.21 if j<3 else 0.34))
+		var b := Color(tint,0)
+		c.draw_polygon(PackedVector2Array([p-v*0.31,p+v*0.31,p+offset+v,p+offset-v]),PackedColorArray([a,a,b,b]))
+	for k in 13:
+		var u := fposmod(k*0.618+elapsed*0.045,1)
+		var at := p+offset*u+Vector2(sin(k*17+elapsed)*w*(0.15+u*0.5),0)
+		c.draw_rect(Rect2(at.round(),Vector2(3,3)),Color(tint,minf(1,amount*2.7)*sin(u*PI)))
+
+func sky_pass(g,c):
+	var o: Vector2 = g.cam
+	airborne(g,c,o)
+
+func garlands(g,c):
+	if g.lvl.key=="bazaar":
+		# Гирлянды над торговыми рядами.
+		for y in [1136,1575]:
+			for i in 4:
+				var p := Vector2(1115+285*i,y)
+				if not g._in_view(p,310):
+					continue
+				for k in 15:
+					var f := k/14.0
+					var at := p+Vector2(19*k,42*f*(1-f)+3*sin(elapsed*1.7+f*2.8))
+					c.draw_rect(Rect2(at.round(),Vector2(20,2)),Color("543638"))
+					if k%2==1:
+						var col: Color = [Color("c35e48"),Color("297b85"),Color("e3b967")][(i+k)%3]
+						var flutter := Vector2(sin(elapsed*3+k)*4+wind*3,20+3*sin(k+elapsed*2))
+						c.draw_colored_polygon(PackedVector2Array([at,at+Vector2(16,0),at+Vector2(8,0)+flutter]),col)
+
+func airborne(g,c,o: Vector2):
+	for b in birds:
+		var f: float = b.fly
+		if f>5:
+			continue
+		var p: Vector2 = b.p
+		if f>=0:
+			p += Vector2(b.side*f*195,-f*195-65*sin(minf(f,1.0)*PI/2))
+		if not g._in_view(p):
+			continue
+		var a := roundi(9*sin(elapsed*18+p.x*0.004)) if f>=0 else 0
+		if f<0:
+			c.draw_rect(Rect2(p,Vector2(14,4)),Color(0,0,0,0.36))
+		c.draw_rect(Rect2(p+Vector2(0,-9),Vector2(13,9)),Color("9eafbc"))
+		c.draw_rect(Rect2(p+Vector2(9,-14+roundi(sin(elapsed*4+p.x)*2)),Vector2(6,7)),Color("4a5e72"))
+		c.draw_rect(Rect2(p+Vector2(15,-11),Vector2(4,3)),Color("edbf71"))
+		for k in 4:
+			c.draw_rect(Rect2(p+Vector2(5-4*k,-8+a*k/3.0),Vector2(5,5)),Color("d4d8cb") if k<3 else Color("62667c"))
+	if shelter:
+		return
+	if beam>0.02:
+		for room in g.lvl.rooms:
+			if room[5] in COVER:
+				continue
+			var rect := Rect2(room[0]*48,room[1]*48,room[2]*48,room[3]*48)
+			if not rect.intersects(Rect2(o-Vector2(160,160),Vector2(1600,1040))):
+				continue
+			for i in range(0,int(rect.size.x),300):
+				var high := minf(795,rect.size.y*1.04)
+				var dx := slant*minf(448,rect.size.x*0.44)
+				var x := rect.position.x+90+i+15*sin(elapsed*0.33+i)
+				if x+dx<rect.position.x or x+dx>rect.end.x:
+					continue
+				var p := Vector2(x,rect.position.y-66)
+				shaft(c,p,Vector2(dx,high),112,beam*0.47)
+				shaft(c,p+Vector2(86,0),Vector2(dx,high*0.91),24,beam*0.33)
+	weather_pass(c,o)
+	for i in 14:
+		var p := o+Vector2(fposmod(i*193+elapsed*(23.0+2*i)-o.x*1.12,1340)-30,fposmod(i*73+elapsed*31+22*sin(elapsed+i)-o.y*1.12,800)-40)
+		c.draw_rect(Rect2(p.round(),Vector2(4+3*(i%3),4)),Color(0.94,0.66,0.26,0.38))
+
+func weather_pass(c,o: Vector2):
+	if strength<0.01:
+		return
+	var color := Color("57719c") if rain>0 else (Color("abb9cb") if mist>0 else Color("e7a056"))
+	c.draw_rect(Rect2(o-Vector2(32,32),Vector2(1344,784)),Color(color,rain*0.14+mist*0.18+sand*0.25))
+	if rain>0 or sand>0:
+		for k in 230:
+			var rate := 0.7+(k%7)*0.09
+			var flow := Vector2(-210,620) if rain>0 else Vector2(510,-27)
+			var p := Vector2(k*163,k*307)+flow*rate*elapsed-o*(1.0+0.07*(k%3))
+			p = o+Vector2(fposmod(p.x,1370)-45,fposmod(p.y,810)-45)
+			var v := Vector2(-6,18)*rate if rain>0 else Vector2(6+(k%4)*4,-2)
+			c.draw_line(p.round(),(p+v).round(),Color(Color("b2d8fa") if rain>0 else Color("ffcd82"),strength*(0.18+0.07*(k%4))),2)
+			if rain>0 and k%9==0:
+				var u := fposmod(elapsed*2+k*0.127,1)
+				var q := o+Vector2(fposmod(k*127-o.x,1280),fposmod(k*221-o.y,720))
+				c.draw_arc(q,u*12,0.14,3.0,9,Color(0.78,0.9,1,0.54*rain*(1-u)),2)
+	if mist+sand>0:
+		for i in 9:
+			var p := Vector2(fposmod(i*467+elapsed*(17+i*3)-o.x*0.68,2110)-415,fposmod(i*197-o.y*0.68,960)-120)
+			c.draw_set_transform(o+p,0,Vector2(1,0.28))
+			for j in 6:
+				c.draw_circle(Vector2.ZERO,420-j*54,Color(color,0.024*strength))
+			c.draw_set_transform(Vector2.ZERO,0,Vector2.ONE)

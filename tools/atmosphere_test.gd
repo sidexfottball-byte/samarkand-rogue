@@ -1,0 +1,38 @@
+extends RefCounted
+
+static func run(g) -> bool:
+	g.start_district = 0
+	g.dest = "bazaar"
+	g.clock = 390.0
+	g.daytime = true
+	g._new_run()
+	var a = g.air
+	var p := Vector2(26*48,26.8*48+35)
+	var indoor := Vector2(11*48,12*48)
+	var street := Vector2(34*48,29*48)
+	a.forced = 0
+	a.update(g,0.1)
+	var ok: bool = a.shade_at(p) and not a.shade_at(street) and g._light_at(p)<g._light_at(street)
+	for i in range(1,4):
+		a.forced = i
+		a.update(g,0.1)
+		ok = ok and a.vision(g,street)<1.0 and a.vision(g,indoor)==1.0 and a.steps(g,indoor)==1.0
+		if i==1:
+			ok = ok and a.steps(g,street)<0.7
+		else:
+			ok = ok and a.steps(g,street)==1.0
+	a.forced = 0
+	g.clock = 120
+	a.update(g,0)
+	var morning: Vector2 = a.delta(100)
+	g.clock = 710
+	a.update(g,0)
+	ok = ok and morning.x*a.delta(100).x<0 and a.amber>0.5
+	g.clock = 905
+	a.update(g,0)
+	ok = ok and a.beam==0
+	for k in 8:
+		var frame: Image = preload("res://pix.gd").costume("rig:hero:right:stride",k)
+		ok = ok and frame.get_used_rect().size.y>35
+	a.forced = -1
+	return ok

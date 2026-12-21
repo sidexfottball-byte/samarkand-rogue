@@ -596,7 +596,7 @@ func draw_inside(g,c) -> void:
 	var heading: String = HOMES[sector+index]
 	var hint := ""
 	if place == "roof":
-		Decor.skyline(c,day,g.time)
+		Decor.skyline(c,day,g.time,pos.x-640.0)
 		for i in 3:
 			var r: Rect2 = ROOFS[i]
 			c.draw_rect(Rect2(r.position,r.size+Vector2(0,65)),Color("5b3940"))
@@ -627,10 +627,15 @@ func draw_inside(g,c) -> void:
 			label(c,tag+Vector2(0,18),"Чёрная нить",16,Color("ffb69e"),170)
 			if rival_state == "flee":
 				Pix.spr(c,"sack",rival+Vector2(19,-22),2)
+		g.air.weather_pass(c,Vector2.ZERO)
 		heading = "Крыши  /  "+heading
 		hint = "Пробел у края   Прыжок      Z у люка   В окно      X   Спуститься      E   Перехватить вора"
 	else:
 		Decor.interior(self,g,c,day)
+		if day:
+			var dx := clampf(g.air.slant*190,195-window_pos.x,1090-window_pos.x)
+			for k in 3:
+				g.air.shaft(c,window_pos+Vector2(k*30-30,-47),Vector2(dx,318),25,g.air.beam*0.36)
 		panel(c,Rect2(door.x-54,565,108,32))
 		label(c,door+Vector2(-55,34),"X  Дверь",16,PAPER,110)
 		label(c,window_pos+Vector2(-60,-11),"Z  Окно",15,PAPER,120)

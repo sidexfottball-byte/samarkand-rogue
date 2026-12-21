@@ -13,8 +13,8 @@ static var last_torches: Array = []
 
 const PAL := {
 	"bazaar": {
-		"name": "Базар", "void": Color("120c10"), "floor1": Color("5a4636"), "floor2": Color("53402f"),
-		"grout": Color("382a1f"), "hi": Color("6d5742"), "wall1": Color("7a4a2e"), "wall2": Color("6b3f27"),
+		"name": "Базар", "void": Color("120c10"), "floor1": Color("a37351"), "floor2": Color("996949"),
+		"grout": Color("74503e"), "hi": Color("d69c69"), "wall1": Color("7a4a2e"), "wall2": Color("6b3f27"),
 		"mortar": Color("4a2a18"), "cornice": Color("a06a3a"), "band1": Color("b8392b"), "band2": Color("f0dcb0"),
 		"trim": Color("e0b040"), "carpet": Color("8a2f2f"), "carpet2": Color("b8392b"), "gold": Color("e0b040"),
 		"glow": Color(1.0, 0.62, 0.25), "niche": true,
@@ -1254,10 +1254,40 @@ static func tex(name: String, frame: int = 0) -> ImageTexture:
 
 # ---------- рисование спрайтов на экране ----------
 
+# Деталь в масштабе экрана, только для нужных кадров. Размер силуэта и точка опоры прежние.
+static func costume(name: String,frame: int) -> Image:
+	var source := img(name,frame)
+	var sheet: Image = source.duplicate()
+	sheet.resize(source.get_width()*3,source.get_height()*3,Image.INTERPOLATE_NEAREST)
+	for y in range(1,source.get_height()-1):
+		for x in range(1,source.get_width()-1):
+			var tone := source.get_pixel(x,y)
+			if tone.a<0.5 or tone.v<0.19:
+				continue
+			var above := source.get_pixel(x,y-1)
+			var left := source.get_pixel(x-1,y)
+			var right := source.get_pixel(x+1,y)
+			if above.v<tone.v-0.09:
+				sheet.fill_rect(Rect2i(x*3,y*3,3,1),tone.lightened(0.19))
+			if left.v<tone.v-0.12:
+				sheet.set_pixel(x*3,y*3+1,tone.lightened(0.12))
+			if right.v<tone.v-0.09:
+				sheet.fill_rect(Rect2i(x*3+2,y*3+1,1,2),tone.darkened(0.19))
+			if y>15 and tone.s>0.42 and tone.v>0.42 and x%2==0:
+				sheet.set_pixel(x*3+1,y*3+1,tone.lightened(0.23))
+	return sheet
+
+static func detailed(name: String,frame: int) -> ImageTexture:
+	var key := "fine:%s#%d"%[name,frame]
+	if not _texs.has(key):
+		_texs[key] = ImageTexture.create_from_image(costume(name,frame))
+	return _texs[key]
+
 static func spr(c: CanvasItem, name: String, pos: Vector2, s: int = 3, frame: int = 0, flip: bool = false, mod: Color = Color.WHITE) -> void:
 	# pos: низ по центру спрайта (ноги)
-	var t := tex(name, frame)
-	var sz := Vector2(t.get_width(), t.get_height()) * float(s)
+	var fine := s==3 and name.begins_with("rig:")
+	var t := detailed(name,frame) if fine else tex(name,frame)
+	var sz := Vector2(t.get_width(), t.get_height()) * (1.0 if fine else float(s))
 	var x := roundf(pos.x - sz.x / 2.0)
 	var y := roundf(pos.y - sz.y)
 	if flip:
