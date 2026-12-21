@@ -545,6 +545,92 @@ static func _make(name: String, frame: int) -> Image:
 			_r(i, 12, 3, 1, 3, Color("8a98ab"))
 			_p(i, 1, 4, Color("f2c230"))
 			return i
+		"bl_pchak":
+			# пчак с персидской вязью: широкий клинок, золотая вязь по долу, рукоять из рога
+			var i := _img(18, 5)
+			_r(i, 0, 1, 5, 3, Color("3a1c2a"))
+			_p(i, 1, 2, Color("e8d2a0"))
+			_p(i, 3, 2, Color("e8d2a0"))
+			_r(i, 5, 0, 1, 5, Color("f2c230"))
+			_r(i, 6, 1, 10, 2, Color("dfe6ea"))
+			_r(i, 6, 3, 9, 1, Color("8a98ab"))
+			_p(i, 16, 1, Color("dfe6ea"))
+			_p(i, 17, 1, Color("aab4c0"))
+			for k in 4:
+				_p(i, 7 + k * 2, 2 - (k % 2), Color("f2c230"))
+			return i
+		"bl_sabre":
+			# сабля с арабской вязью: изогнутый клинок, золотая надпись у пяты
+			var i := _img(25, 6)
+			_r(i, 0, 3, 4, 1, Color("2a1a12"))
+			_r(i, 0, 2, 4, 1, Color("5a2a1a"))
+			_r(i, 4, 0, 1, 6, Color("f2c230"))
+			_r(i, 5, 3, 12, 1, Color("f2f6fa"))
+			_r(i, 5, 2, 11, 1, Color("aab4c0"))
+			_r(i, 16, 2, 5, 1, Color("f2f6fa"))
+			_r(i, 17, 1, 5, 1, Color("aab4c0"))
+			_r(i, 21, 0, 3, 1, Color("f2f6fa"))
+			_p(i, 24, 0, Color("aab4c0"))
+			for k in 5:
+				_p(i, 6 + k * 2, 2 + (k % 2), Color("f2c230"))
+			_p(i, 15, 3, Color("17b0c4"))
+			return i
+		"bl_star":
+			# клинок звёздной вязи: прямой, бирюзовая звезда на пяте, вязь со звёздами
+			var i := _img(27, 5)
+			_r(i, 0, 1, 5, 3, Color("1d3f6a"))
+			_r(i, 1, 2, 3, 1, Color("f2c230"))
+			_r(i, 5, 0, 1, 5, Color("f2c230"))
+			_r(i, 6, 1, 18, 3, Color("dfe6ea"))
+			_r(i, 6, 3, 17, 1, Color("8a98ab"))
+			_r(i, 24, 2, 2, 1, Color("dfe6ea"))
+			_p(i, 26, 2, Color("aab4c0"))
+			_p(i, 7, 2, Color("2ec4d6"))
+			_p(i, 8, 1, Color("2ec4d6"))
+			_p(i, 8, 3, Color("2ec4d6"))
+			for k in 6:
+				_p(i, 10 + k * 2, 2 - (k % 2), Color("f2c230"))
+			return i
+		"hbarrel":
+			# большая пустая бочка без крышки: в неё можно залезть
+			var i := _img(16, 21)
+			_r(i, 0, 3, 16, 15, Color("8a5a2e"))
+			_ell(i, 8, 17, 8, 3, Color("6e4521"))
+			for k in 5:
+				_r(i, 1 + k * 3, 4, 1, 14, Color("7a4c26"))
+			_r(i, 0, 7, 16, 2, Color("3a2a22"))
+			_r(i, 0, 14, 16, 2, Color("3a2a22"))
+			_r(i, 13, 4, 3, 14, Color("6e4521"))
+			_r(i, 2, 9, 2, 5, Color("b88444"))
+			_ell(i, 8, 3, 8, 3, Color("b88444"))
+			_ell(i, 8, 3, 7, 2, Color("1a100c"))
+			_r(i, 3, 3, 10, 1, Color("0e0806"))
+			return _outline(_shade(i))
+		"keyscroll":
+			# свиток-ключ к вязи: свёрнутая бумага, золотые торцы, бирюзовая лента
+			var i := _img(12, 7)
+			_r(i, 1, 1, 10, 5, Color("f0dcb0"))
+			_r(i, 1, 1, 10, 1, Color("fff4d8"))
+			_r(i, 1, 5, 10, 1, Color("d8c090"))
+			_r(i, 0, 1, 1, 5, Color("e0a820"))
+			_r(i, 11, 1, 1, 5, Color("e0a820"))
+			_r(i, 5, 0, 2, 7, Color("17b0c4"))
+			_p(i, 3, 3, Color("8a5a2e"))
+			_p(i, 8, 3, Color("8a5a2e"))
+			_p(i, 9, 2, Color("8a5a2e"))
+			return _outline(_shade(i))
+		"ic_scribe":
+			# калам и чернильница писца
+			var i := _img(12, 12)
+			_r(i, 1, 8, 6, 4, Color("1d3f6a"))
+			_r(i, 1, 8, 6, 1, Color("f2c230"))
+			_r(i, 2, 7, 4, 1, Color("0a0a12"))
+			for k in 8:
+				_p(i, 4 + k, 7 - k, Color("c9a26a"))
+			_p(i, 11, 0, Color("6b3f22"))
+			_p(i, 8, 11, Color("f0dcb0"))
+			_r(i, 8, 9, 4, 3, Color("f0dcb0"))
+			return _outline(_shade(i))
 		"pchak":
 			# узбекский нож пчак: тёмная рукоять с костяными вставками
 			var i := _img(15, 4)

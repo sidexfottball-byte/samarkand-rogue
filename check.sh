@@ -44,5 +44,11 @@ echo "$out" | grep -q "SCN 10 caught .*ok=true" || { echo "ПЛОХО: торг�
 echo "$out" | grep -q "SCN 10 grab .*ok=true" || { echo "ПЛОХО: торговец без стражи не отнимает товар"; fail=1; }
 echo "$out" | grep -q "SCN 10 guard .*ok=true" || { echo "ПЛОХО: днём стража хватает прохожего или не видит кражу"; fail=1; }
 
+echo "$out" | grep -q "SCN 11 barrel .*ok=true" || { echo "ПЛОХО: бочка не прячет вора от стражи или вор не вылезает сам, когда затекли ноги"; fail=1; }
+echo "$out" | grep -q "SCN 11 fountain .*ok=true" || { echo "ПЛОХО: в фонтан не нырнуть, или воздух не кончается, или кашля не слышно"; fail=1; }
+echo "$out" | grep -q "SCN 11 crowd .*ok=true" || { echo "ПЛОХО: днём толпа не прячет вора, удар не выдаёт или ночью толпа работает"; fail=1; }
+echo "$out" | grep -q "SCN 11 sell .*ok=true" || { echo "ПЛОХО: продажа краденого, клеймо или оправдания не работают"; fail=1; }
+echo "$out" | grep -q "SCN 11 blade .*ok=true" || { echo "ПЛОХО: клинок с вязью, чары, свиток-ключ или писец не работают"; fail=1; }
+
 [ "$fail" = 0 ] && echo "ВСЁ ОК" || echo "ЕСТЬ ОШИБКИ"
 exit $fail
