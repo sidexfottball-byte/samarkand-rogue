@@ -345,6 +345,7 @@ class Enemy:
 	var stripped := false    # с поверженного стражника сняли форму
 	var body_seen := false   # тело уже видела стража
 	var body_hidden := false # тело спрятано в темноте или у укрытия
+	var last_dir: Array = []  # сторона спрайта в прошлом кадре (без мигания у диагонали)
 	var boss := ""           # босс-цель кражи: changer (меняла Базара) или captain (начальник ночной стражи)
 
 
@@ -2983,6 +2984,20 @@ func _update_lights() -> void:
 
 
 # ---------- рисование мира ----------
+
+# сторона спрайта с запасом у диагонали: у границы бок/верх-низ остаётся прежний, чтобы спрайт не мигал
+func _face_dir(e) -> Array:
+	var v := Vector2.from_angle(e.face)
+	var df := _dir_flip(e.face)
+	var prev: Array = e.last_dir
+	if not prev.is_empty() and absf(absf(v.x) - absf(v.y)) < 0.25 and (prev[0] == "right") != (df[0] == "right"):
+		if prev[0] == "right":
+			df = ["right", v.x < 0.0]
+		else:
+			df = ["down" if v.y > 0.0 else "up", false]
+	e.last_dir = df
+	return df
+
 
 func _dir_flip(angle: float) -> Array:
 	var v := Vector2.from_angle(angle)
@@ -6994,7 +7009,8 @@ func _update_pets(dt: float) -> void:
 		var a: Dictionary = hero.pets[k]
 		var gap := 46.0 if a["kind"] != "camel" else 70.0
 		var to: Vector2 = lead - a["pos"]
-		if to.length() > gap:
+		# запас, чтобы животное не дёргалось между «идёт» и «стоит»
+		if to.length() > gap + (0.0 if a.get("walk", false) else 14.0):
 			var step := minf(to.length() - gap, 320.0 * dt)
 			var np: Vector2 = _slide(a["pos"], to.normalized() * step, 10.0)
 			# застрял за прилавком: животное протискивается напрямую
@@ -7495,8 +7511,8 @@ func _update_friend(dt: float) -> void:
 		friend["pos"] = (friend["pos"] as Vector2) + to.normalized() * minf(to.length(), 330.0 * dt)
 		return
 	var tf: Vector2 = hero.pos - (friend["pos"] as Vector2)
-	friend["walk"] = tf.length() > 60.0
-	if tf.length() > 60.0:
+	friend["walk"] = tf.length() > (60.0 if friend.get("walk", false) else 74.0)
+	if friend["walk"]:
 		friend["face"] = tf.angle()
 		friend["pos"] = (friend["pos"] as Vector2) + tf.normalized() * minf(tf.length() - 60.0, 300.0 * dt)
 
@@ -9021,6 +9037,9 @@ func _run_scenarios() -> void:
 	for di in 4:
 		start_district = mini(di, 2)
 		daytime = di == 3
+		kit = KIT_ORDER[di % 3]
+		story["friend"] = true
+		friend_force = true
 		_new_run()
 		for k in 200:
 			inp["move"] = Vector2.from_angle(randf() * TAU) if randf() < 0.8 else Vector2.ZERO
@@ -9034,13 +9053,18 @@ func _run_scenarios() -> void:
 			inp["cover"] = randf() < 0.02
 			inp["switch"] = randf() < 0.02
 			inp["num"] = randi() % 6 if randf() < 0.1 else 0
+			inp["call"] = randf() < 0.05
 			_step(0.2)
 			if mode != "play":
 				break
 		runs25 += 1
 	for key25 in ["move", "aim"]:
 		inp[key25] = Vector2.ZERO
-	for key25 in ["sneak", "attack", "interact", "roll", "throw", "steal2", "cover", "switch"]:
+	kit = "knife"
+	friend_force = false
+	story["friend"] = false
+	friend = null
+	for key25 in ["sneak", "attack", "interact", "roll", "throw", "steal2", "cover", "switch", "call"]:
 		inp[key25] = false
 	inp["num"] = 0
 	god = g25
@@ -9274,6 +9298,61 @@ func _run_scenarios() -> void:
 	bank = 0
 	var ok28: bool = buy28 and free28 and sling28 and lure28 and spin28 and td28 and alarm28 and hidden28
 	out.append("28 combat buy=%s select=%s sling_stun=%s stone_lure=%s sabre_spin=%s takedown=%s body_alarm=%s body_hidden=%s ok=%s" % [str(buy28), str(free28), str(sling28), str(lure28), str(spin28), str(td28), str(alarm28), str(hidden28), str(ok28)])
+	mode = "play"
+	# 29. ничего не дёргается: спрайты стражи и горожан не мигают сторонами, герой и животные тоже
+	var jit29 := {}
+	for di in 4:
+		start_district = mini(di, 2)
+		daytime = di == 3
+		_new_run()
+		hero.pos = lvl.start_pos * TS
+		var hist29 := {}
+		for fr in 900:
+			_step(0.02)
+			for e: Enemy in enemies:
+				if e.dead:
+					continue
+				var key29 := e.get_instance_id()
+				var df29 := _face_dir(e)
+				var dk29: String = "%s%s" % [df29[0], str(df29[1])]
+				if not hist29.has(key29):
+					hist29[key29] = []
+				hist29[key29].append(dk29)
+		# мигание: сторона вернулась к прежней меньше чем за 0,3 с (15 кадров)
+		var flips29 := 0
+		for key29 in hist29:
+			var hh29: Array = hist29[key29]
+			var last_change := -100
+			for i in range(1, hh29.size()):
+				if hh29[i] != hh29[i - 1]:
+					if i - last_change < 15 and i >= 2 and hh29[i] == hh29[last_change - 1]:
+						flips29 += 1
+					last_change = i
+		jit29[["bazaar", "registan", "mahalla", "day"][di]] = flips29
+	daytime = false
+	start_district = 0
+	var ok29 := true
+	for k in jit29:
+		ok29 = ok29 and int(jit29[k]) <= 2
+	# животное за вором: «идёт» и «стоит» не переключаются каждый кадр
+	_new_run()
+	enemies = []
+	_reset_actor(Vector2(30.0, 30.0), false)
+	hero.pets = [{"kind": "dog", "owner": "Чайханщик", "pos": hero.pos + Vector2(-60, 0)}]
+	inp["move"] = Vector2.RIGHT
+	var toggles29 := 0
+	var was29 := false
+	for fr in 120:
+		_step(0.02)
+		if fr == 60:
+			inp["move"] = Vector2.ZERO
+		var w29: bool = hero.pets[0].get("walk", false)
+		if w29 != was29:
+			toggles29 += 1
+		was29 = w29
+	hero.pets = []
+	ok29 = ok29 and toggles29 <= 3
+	out.append("29 jitter flips=%s pet_toggles=%d ok=%s" % [str(jit29), toggles29, str(ok29)])
 	mode = "play"
 	daytime = false
 	start_district = 0
