@@ -8146,6 +8146,40 @@ func _run_scenarios() -> void:
 	start_district = 0
 	out.append("24 reach unreachable=%s ok=%s" % [str(unreach), str(unreach.is_empty())])
 	mode = "play"
+	# 25. случайная игра: в каждом районе (и на дневной ярмарке) вор 40 секунд жмёт что попало; ошибок быть не должно
+	var g25 := god
+	god = true
+	var runs25 := 0
+	for di in 4:
+		start_district = mini(di, 2)
+		daytime = di == 3
+		_new_run()
+		for k in 200:
+			inp["move"] = Vector2.from_angle(randf() * TAU) if randf() < 0.8 else Vector2.ZERO
+			inp["sneak"] = randf() < 0.4
+			inp["attack"] = randf() < 0.15
+			inp["aim"] = hero.pos + Vector2.from_angle(randf() * TAU) * 100.0
+			inp["interact"] = randf() < 0.25
+			inp["roll"] = randf() < 0.05
+			inp["throw"] = randf() < 0.03
+			inp["steal2"] = randf() < 0.05
+			inp["cover"] = randf() < 0.02
+			inp["switch"] = randf() < 0.02
+			inp["num"] = randi() % 6 if randf() < 0.1 else 0
+			_step(0.2)
+			if mode != "play":
+				break
+		runs25 += 1
+	for key25 in ["move", "aim"]:
+		inp[key25] = Vector2.ZERO
+	for key25 in ["sneak", "attack", "interact", "roll", "throw", "steal2", "cover", "switch"]:
+		inp[key25] = false
+	inp["num"] = 0
+	god = g25
+	daytime = false
+	start_district = 0
+	out.append("25 fuzz runs=%d ok=%s" % [runs25, str(runs25 == 4)])
+	mode = "play"
 	daytime = false
 	start_district = 0
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(save_path))

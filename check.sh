@@ -24,7 +24,7 @@ echo "$out" | grep -q "AUTOTEST_RESULT mode=win" || { echo "ПЛОХО: бот �
 echo "$out" | grep -q "AUTOTEST_RESULT mode=win .*district=registan" || { echo "ПЛОХО: бот не дошёл до конца Регистана"; fail=1; }
 echo "$out" | grep -qE "SCRIPT ERROR|Parse Error" && { echo "ПЛОХО: ошибки в скриптах"; fail=1; }
 
-out=$(timeout 150 "$GODOT" --headless --fixed-fps 60 --path . -- --scn 2>&1)
+out=$(timeout 300 "$GODOT" --headless --fixed-fps 60 --path . -- --scn 2>&1)
 echo "$out" | grep -E "^SCN |SCRIPT ERROR|Parse Error" || true
 echo "$out" | grep -qE "SCRIPT ERROR|Parse Error" && { echo "ПЛОХО: ошибки в скриптах"; fail=1; }
 echo "$out" | grep -q "SCN 2 backstab dead=true" || { echo "ПЛОХО: удар в спину не работает"; fail=1; }
@@ -62,6 +62,7 @@ echo "$out" | grep -q "SCN 21 tree .*ok=true" || { echo "ПЛОХО: тутов�
 echo "$out" | grep -q "SCN 22 sound .*ok=true" || { echo "ПЛОХО: звук или эффекты не работают"; fail=1; }
 echo "$out" | grep -q "SCN 23 balance .*ok=true" || { echo "ПЛОХО: баланс животных (люк, возврат, переход)"; fail=1; }
 echo "$out" | grep -q "SCN 24 reach .*ok=true" || { echo "ПЛОХО: до какой-то добычи или ворот не дойти"; fail=1; }
+echo "$out" | grep -q "SCN 25 fuzz .*ok=true" || { echo "ПЛОХО: случайная игра не дошла до конца"; fail=1; }
 
 [ "$fail" = 0 ] && echo "ВСЁ ОК" || echo "ЕСТЬ ОШИБКИ"
 exit $fail
