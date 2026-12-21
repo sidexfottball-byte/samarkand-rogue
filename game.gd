@@ -2984,7 +2984,7 @@ func _actions(_dt: float) -> void:
 		if inp["attack"] and h.atk_cd <= 0.0 and h.atk_t <= 0.0:
 			h.charge = minf(0.6, h.charge + _dt)
 			h.face = (aim - h.pos).angle()
-		elif h.charge > 0.0:
+		elif h.charge > 0.0 and h.atk_t <= 0.0:
 			var held := h.charge
 			_start_attack(aim)
 			h.charge = held
@@ -2996,8 +2996,9 @@ func _actions(_dt: float) -> void:
 		h.knives -= 1
 		_sfx("whoosh", null, -4.0, 0.2)
 		h.face = (aim - h.pos).angle()
-		var dir := Vector2.from_angle(h.face)
-		projs.append({"pos": h.pos + dir * 20.0, "vel": dir * 720.0, "dmg": 1, "own": "hero", "kind": "knife", "life": 1.2})
+		aim_at = aim
+		var dir := _shot_dir()
+		projs.append({"pos": h.pos + dir * 20.0, "vel": dir * 720.0, "dmg": 1, "own": "hero", "kind": "knife", "life": 1.2, "lift": SHOT_LIFT if live else 0.0})
 		h.atk_t = 0.2
 		h.atk_dur = 0.2
 		h.atk_hit = true
@@ -3049,7 +3050,19 @@ func _actions(_dt: float) -> void:
 		_interact()
 
 
+# камень и нож летят от груди ровно в курсор
+const SHOT_LIFT := 26.0
+var aim_at := Vector2.ZERO
+
+
+func _shot_dir() -> Vector2:
+	if not live:
+		return Vector2.from_angle(hero.face)
+	return (aim_at - hero.pos + Vector2(0, SHOT_LIFT)).normalized()
+
+
 func _start_attack(aim: Vector2) -> void:
+	aim_at = aim
 	var h := hero
 	var w := _weapon_def()
 	h.face = (aim - h.pos).angle()
@@ -3086,8 +3099,8 @@ func _hero_strike() -> void:
 		h.charge = 0.0
 		if _quiet_takedown(62.0):
 			return
-		var sd := Vector2.from_angle(h.face)
-		projs.append({"pos": h.pos + sd * 20.0, "vel": sd * (520.0 + 420.0 * k if live else 640.0), "dmg": 2 if k >= 1.0 else 1, "own": "hero", "kind": "stone", "life": 1.1, "stun": float(w["stun"]) * (0.5 + k)})
+		var sd := _shot_dir()
+		projs.append({"pos": h.pos + sd * 20.0, "vel": sd * (520.0 + 420.0 * k if live else 640.0), "dmg": 2 if k >= 1.0 else 1, "own": "hero", "kind": "stone", "life": 1.1, "stun": float(w["stun"]) * (0.5 + k), "lift": SHOT_LIFT if live else 0.0})
 		return
 	_strike_look(w, spin)
 	if spin:
@@ -4220,7 +4233,13 @@ func _update_projs(dt: float) -> void:
 			for e: Enemy in enemies:
 				if e.dead:
 					continue
-				if (e.pos + Vector2(0, -22)).distance_to(p["pos"]) < 20.0:
+				var lift: float = p.get("lift", 0.0)
+				var hit: bool = (e.pos + Vector2(0, -22)).distance_to(p["pos"]) < 20.0
+				if lift > 0.0:
+					# прицельный выстрел: попадание в любую часть тела, от ног до шапки
+					var at: Vector2 = p["pos"] + Vector2(0, -lift)
+					hit = Geometry2D.get_closest_point_to_segment(at, e.pos + Vector2(0, -60), e.pos + Vector2(0, -8)).distance_to(at) < 19.0
+				if hit:
 					p["life"] = 0.0
 					var unaware: bool = e.state != "chase" and e.alert < 0.95
 					if p["kind"] == "knife" and unaware:
@@ -4920,7 +4939,7 @@ func _draw_enemy_weapon(e: Enemy, style: String, anim: String, frame: int) -> vo
 		Pix.held(c, "bow", hand + (dir * 4.0 if fight else Vector2(sx * 9.0, 0.0)), face if fight else _side_ang(face, 0.0), skin)
 
 func _draw_proj(p: Dictionary) -> void:
-	var pos: Vector2 = p["pos"]
+	var pos: Vector2 = p["pos"] + Vector2(0, -float(p.get("lift", 0.0)))
 	var dir: Vector2 = p["vel"].normalized()
 	if p["kind"] == "stone":
 		world.draw_circle(pos, 5.0, Color("8a8478"))
@@ -5027,7 +5046,8 @@ func draw_hud(c: CanvasItem) -> void:
 	elif not _blade_active():
 		if hero.weapon != null:
 			c.draw_string(f, Vector2(1090, 684), "Q — %s" % String(WEAPONS[hero.weapon["id"]]["name"]).to_lower(), HORIZONTAL_ALIGNMENT_LEFT, 100.0, 13, Color(1, 1, 1, 0.5))
-	c.draw_string(f, Vector2(1210, 664), "ножей %d" % hero.knives, HORIZONTAL_ALIGNMENT_RIGHT, -1, 13, Color("cfe8ff"))
+	if hero.knives > 0:
+		c.draw_string(f, Vector2(1210, 664), "ножей %d" % hero.knives, HORIZONTAL_ALIGNMENT_RIGHT, -1, 13, Color("cfe8ff"))
 	# клинки с вязью при себе: прочитанные достаются на Q, непрочитанные держат чары
 	var by := 632.0
 	for b in hero.blades:
