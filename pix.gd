@@ -33,6 +33,13 @@ const PAL := {
 		"trim": Color("e0b040"), "carpet": Color("7a3128"), "carpet2": Color("a8453a"), "gold": Color("e0b040"),
 		"glow": Color(1.0, 0.66, 0.3), "niche": false, "vines": true,
 	},
+	"mahalla": {
+		"name": "Махалля", "void": Color("0f0c0a"), "floor1": Color("8a6a48"), "floor2": Color("836344"),
+		"grout": Color("5e4630"), "hi": Color("9c7c58"), "wall1": Color("b08a5c"), "wall2": Color("a07c50"),
+		"mortar": Color("7a5a38"), "cornice": Color("c8a070"), "band1": Color("2f7fa3"), "band2": Color("e8d9b0"),
+		"trim": Color("e0b040"), "carpet": Color("7a3128"), "carpet2": Color("a8453a"), "gold": Color("e0b040"),
+		"glow": Color(1.0, 0.66, 0.3), "niche": false, "vines": true,
+	},
 	"caravan": {
 		"name": "Караван-сарай", "void": Color("0e0a08"), "floor1": Color("6b5240"), "floor2": Color("614a39"),
 		"grout": Color("3e2d20"), "hi": Color("7d6350"), "wall1": Color("5e3a24"), "wall2": Color("52321f"),
@@ -639,6 +646,90 @@ static func _make(name: String, frame: int) -> Image:
 			_p(i, 12, 4, Color("1d5fa8"))
 			_p(i, 9, 6, Color("a8282a"))
 			_p(i, 13, 6, Color("4a8a45"))
+			return _outline(_shade(i))
+		"tut":
+			# тутовник: толстый ствол и густая крона, на ней ягоды
+			var i := _img(38, 46)
+			_r(i, 16, 26, 6, 20, Color("5a3a20"))
+			_r(i, 17, 26, 2, 20, Color("6e4a2a"))
+			_r(i, 13, 43, 12, 3, Color("4a2e18"))
+			_r(i, 12, 28, 5, 2, Color("5a3a20"))
+			_r(i, 21, 25, 6, 2, Color("5a3a20"))
+			_ell(i, 19, 16, 18, 13, Color("2a5a2a"))
+			_ell(i, 11, 14, 9, 8, Color("356e30"))
+			_ell(i, 27, 13, 9, 8, Color("356e30"))
+			_ell(i, 19, 8, 10, 7, Color("43843a"))
+			_ell(i, 14, 21, 7, 5, Color("2f6030"))
+			_ell(i, 25, 21, 7, 5, Color("2f6030"))
+			for k in 14:
+				var bx := 5 + (k * 7) % 28
+				var by := 6 + (k * 5) % 20
+				_p(i, bx, by, Color("3a1a3a") if k % 3 else Color("f0e8e0"))
+			return _outline(_shade(i))
+		"aivan":
+			# айван: терраса на резных столбах под виноградным навесом, на ней тахта
+			var i := _img(58, 40)
+			_r(i, 0, 34, 58, 6, Color("8a6a48"))
+			_r(i, 0, 34, 58, 1, Color("b8946a"))
+			for cx in [3, 20, 36, 53]:
+				_r(i, cx, 10, 3, 24, Color("7a4e28"))
+				_r(i, cx, 10, 1, 24, Color("a8703a"))
+				_r(i, cx - 1, 30, 5, 4, Color("5a3a1c"))
+				_r(i, cx - 1, 10, 5, 2, Color("5a3a1c"))
+			_r(i, 0, 7, 58, 3, Color("6e4521"))
+			# виноградная лоза и гроздья
+			for k in 30:
+				var vx := (k * 13) % 58
+				var vy := (k * 7) % 9
+				_ell(i, vx, vy + 2, 3, 2, Color("3d6e32") if k % 2 else Color("2f5a2a"))
+			for gx in [8, 27, 44]:
+				_r(i, gx, 10, 3, 2, Color("5a2a5a"))
+				_r(i, gx + 1, 12, 2, 2, Color("6e3a6e"))
+				_p(i, gx + 1, 14, Color("6e3a6e"))
+			# тахта с курпачой
+			_r(i, 9, 26, 40, 5, Color("6e4521"))
+			_r(i, 9, 24, 40, 2, Color("a8282a"))
+			_r(i, 11, 24, 6, 2, Color("e0b040"))
+			_r(i, 30, 24, 6, 2, Color("1d5fa8"))
+			_r(i, 10, 31, 2, 3, Color("4a2e17"))
+			_r(i, 46, 31, 2, 3, Color("4a2e17"))
+			return _outline(_shade(i))
+		"darvoza":
+			# дарвоза: резная деревянная калитка в глиняной стене
+			var i := _img(22, 30)
+			_r(i, 0, 0, 22, 30, Color("b08a5c"))
+			_r(i, 2, 3, 18, 27, Color("6e4521"))
+			_ell(i, 11, 4, 9, 3, Color("6e4521"))
+			_r(i, 3, 5, 7, 24, Color("8a5a30"))
+			_r(i, 12, 5, 7, 24, Color("8a5a30"))
+			for yy in [8, 15, 22]:
+				_r(i, 4, yy, 5, 4, Color("6e4521"))
+				_r(i, 13, yy, 5, 4, Color("6e4521"))
+				_p(i, 6, yy + 1, Color("c08a4a"))
+				_p(i, 15, yy + 1, Color("c08a4a"))
+			_r(i, 10, 5, 2, 24, Color("4a2e17"))
+			_r(i, 8, 16, 2, 2, Color("e0b040"))
+			_r(i, 12, 16, 2, 2, Color("e0b040"))
+			_r(i, 0, 0, 22, 1, Color("c8a070"))
+			return _outline(_shade(i))
+		"grapes":
+			# гроздь винограда на блюде
+			var i := _img(12, 10)
+			_ell(i, 6, 8, 6, 2, Color("d8c8a0"))
+			_ell(i, 6, 7, 5, 1, Color("1d5fa8"))
+			for k in [[4, 2], [6, 2], [8, 2], [5, 4], [7, 4], [6, 6], [3, 4], [9, 4]]:
+				_r(i, k[0], k[1], 2, 2, Color("6e3a6e"))
+			_p(i, 5, 2, Color("a86aa8"))
+			_r(i, 6, 0, 1, 2, Color("4a8a45"))
+			return _outline(_shade(i))
+		"tandir":
+			# тандыр: глиняная печь для лепёшек
+			var i := _img(18, 18)
+			_ell(i, 9, 10, 8, 7, Color("c08a5a"))
+			_ell(i, 9, 7, 6, 3, Color("8a5a38"))
+			_ell(i, 9, 7, 4, 2, Color("2a1a10"))
+			_ell(i, 9, 7, 2, 1, Color("e07030"))
+			_r(i, 2, 14, 14, 3, Color("a07048"))
 			return _outline(_shade(i))
 		"a_dog":
 			# пёс чайханщика: рыжий, белое пятно на морде, на верёвке

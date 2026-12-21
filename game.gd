@@ -192,8 +192,8 @@ const STALLS := [["Пряности", 18], ["Ткани", 24], ["Лампы", 14
 const PORTABLE := ["kumgan", "candle", "suzani"]
 
 # районы забега по порядку: ворота одного ведут в следующий, ворота последнего — домой с победой
-const DISTRICTS := ["bazaar", "registan"]
-const GOAL_VALUE := {"bazaar": 100, "registan": 200}   # сколько стоит цель района при сдаче
+const DISTRICTS := ["bazaar", "registan", "mahalla"]
+const GOAL_VALUE := {"bazaar": 100, "registan": 200, "mahalla": 150}   # сколько стоит цель района при сдаче
 const DTEXT := {
 	"bazaar": {
 		"name": "Базар", "sub": "Ночной базар Сиаб",
@@ -208,6 +208,13 @@ const DTEXT := {
 		"got": "Астролябия Улугбека у тебя! Уходи через ворота Тилля-Кори.", "got_float": "Астролябия!",
 		"hud": "Астролябия: к воротам Тилля-Кори!", "gate_open": "Уйти с астролябией", "gate_locked": "Без астролябии не уйти",
 		"gate_msg": "Ради астролябии Улугбека и шли. Без неё через ворота не уходи.", "goal": "Астролябия", "left": "Астролябия осталась в медресе",
+	},
+	"mahalla": {
+		"name": "Махалля", "sub": "Окраина: поля, сады и арыки",
+		"intro": ["Махалля на окраине. Сундук сборщика податей стоит у него в доме, у айвана на северо-западе.", "В хлопке, пригнувшись (Shift), тебя не видно. В арыке шаги плещут на всю округу.", "Уходи через ворота гузара на северо-востоке. Люк у поля унесёт добычу и без податей."],
+		"got": "Сундук сборщика податей вскрыт! Уходи через ворота гузара.", "got_float": "Подати!",
+		"hud": "Подати: к воротам гузара!", "gate_open": "Уйти с податями", "gate_locked": "Ворота гузара: сначала подати",
+		"gate_msg": "Шли за податями. Без них через ворота гузара не уходи.", "goal": "Подати", "left": "Подати остались в сундуке",
 	},
 }
 
@@ -259,6 +266,7 @@ class Hero:
 	var retch_cd := 0.0
 	var growl_cd := 8.0
 	var furn: Array = []    # украденная мебель: станет твоей, когда сдашь добычу
+	var field := false      # пригнулся в хлопковом поле махалли
 	var pets: Array = []    # уведённые животные: идут следом, станут твоими, когда сдашь добычу
 	var snack := 0          # узелок с едой с дастархана
 	var cover_t := 0.0      # лежит, спрятав голову в чапан
@@ -415,7 +423,9 @@ var garden_day := 1           # до какого дня огород уже п�
 var garden_sel := 0
 var seed_pick := "sabzi"
 var pen: Array = []           # животные в загоне: {"kind", "owner", "hid": дней скрыта примета (-1 навсегда, 0 видна)}
-var pen_sel := 0      # днём у фонтана играет бахши, вокруг толпа
+var pen_sel := 0
+var demo_sneak := false       # для снимков: вор всё время крадётся
+var dest := "bazaar"          # куда выходить из логова: Базар (потом Регистан) или Махалля      # днём у фонтана играет бахши, вокруг толпа
 
 
 func _ready() -> void:
@@ -496,7 +506,7 @@ func _ready() -> void:
 				_win()
 			elif parts[0] in ["trade", "steal", "caught"]:
 				_demo_fair(parts[0])
-			elif parts[0] in ["barrel", "fountain", "crowd", "sell", "blade", "scribe", "hunger", "meal", "dusk", "bed", "home", "kazan", "cover", "uniform", "wardrobe", "inspect", "jail", "garden", "pen", "pets"]:
+			elif parts[0] in ["barrel", "fountain", "crowd", "sell", "blade", "scribe", "hunger", "meal", "dusk", "bed", "home", "kazan", "cover", "uniform", "wardrobe", "inspect", "jail", "garden", "pen", "pets", "field"]:
 				_demo_new(parts[0])
 	if scn:
 		call_deferred("_run_scenarios")
@@ -562,6 +572,7 @@ func _load_save() -> void:
 				if it is Dictionary and CROPS.has(String(it.get("id", ""))):
 					pantry.append({"id": String(it["id"]), "day": int(it.get("day", 1))})
 			garden_day = int(d.get("garden_day", day_n))
+			dest = "mahalla" if String(d.get("dest", "bazaar")) == "mahalla" else "bazaar"
 			pen = []
 			for a in d.get("pen", []):
 				if a is Dictionary and ANIMALS.has(String(a.get("kind", ""))):
@@ -609,7 +620,7 @@ func _save() -> void:
 	var f := FileAccess.open(save_path, FileAccess.WRITE)
 	if f == null:
 		return
-	f.store_string(JSON.stringify({"bank": bank, "runs": runs, "up": up, "day": daytime, "blades": blades_own, "scripts": scripts, "hunger": hunger, "clock": clock, "day_n": day_n, "rooms": rooms_open, "furn": furn_stock, "placed": placed, "rested": rested, "clothes": clothes_own, "worn": worn, "stash": stash, "heat": heat, "hot_stock": hot_stock, "hot_slots": hot_slots, "jail": jail, "beds": beds, "pantry": pantry, "garden_day": garden_day, "pen": pen}))
+	f.store_string(JSON.stringify({"bank": bank, "runs": runs, "up": up, "day": daytime, "blades": blades_own, "scripts": scripts, "hunger": hunger, "clock": clock, "day_n": day_n, "rooms": rooms_open, "furn": furn_stock, "placed": placed, "rested": rested, "clothes": clothes_own, "worn": worn, "stash": stash, "heat": heat, "hot_stock": hot_stock, "hot_slots": hot_slots, "jail": jail, "beds": beds, "pantry": pantry, "garden_day": garden_day, "pen": pen, "dest": dest}))
 
 
 # ---------- улучшения ----------
@@ -695,6 +706,9 @@ func _new_run() -> void:
 		hero.holster = true
 	# днём вор берёт из тайника кошелёк на покупки (при смерти пропадёт вместе с добычей)
 	hero.purse0 = 0
+	var to_d: int = start_district if start_district != 0 else maxi(0, DISTRICTS.find(dest))
+	if DISTRICTS[to_d] == "mahalla":
+		daytime = false
 	if daytime:
 		var purse := mini(bank, 60)
 		bank -= purse
@@ -706,7 +720,7 @@ func _new_run() -> void:
 		_advance_clock_to(DAY_START)
 	elif not daytime and _clock_is_day():
 		_advance_clock_to(NIGHT_START)
-	district = start_district
+	district = to_d
 	_load_district()
 	was_day = _is_day()
 	if hero.purse0 > 0:
@@ -718,7 +732,7 @@ func _new_run() -> void:
 func _load_district() -> void:
 	var dk: String = DISTRICTS[district]
 	# в Регистан вор приходит затемно: там пока только ночь
-	var dusk_walk := dk == "registan" and _clock_is_day()
+	var dusk_walk := dk in ["registan", "mahalla"] and _clock_is_day()
 	if dusk_walk:
 		_advance_clock_to(NIGHT_START)
 	lvl = Lvl.new()
@@ -748,6 +762,9 @@ func _load_district() -> void:
 	if dk == "registan":
 		_props_registan()
 		_enemies_registan()
+	elif dk == "mahalla":
+		_props_mahalla()
+		_enemies_mahalla()
 	else:
 		_props_bazaar()
 		_enemies_bazaar()
@@ -774,6 +791,11 @@ func _load_district() -> void:
 	if dk == "registan":
 		lamps.append(Vector4(32.0 * TS, 8.6 * TS, 240.0, 0.6))
 		lamps.append(Vector4(32.0 * TS, 40.0 * TS, 200.0, 0.45))
+	elif dk == "mahalla":
+		lamps.append(Vector4(32.5 * TS, 6.4 * TS, 240.0, 0.6))
+		lamps.append(Vector4(48.0 * TS, 9.0 * TS, 260.0, 0.7))
+		lamps.append(Vector4(12.5 * TS, 9.0 * TS, 220.0, 0.55))
+		lamps.append(Vector4(6.5 * TS, 38.6 * TS, 200.0, 0.45))
 	else:
 		lamps.append(Vector4(56.5 * TS, 31.0 * TS, 260.0, 0.7))
 		lamps.append(Vector4(12.0 * TS, 11.8 * TS, 300.0, 0.8))
@@ -786,7 +808,7 @@ func _load_district() -> void:
 	for line in (DAY_INTRO if _is_day() else DTEXT[dk]["intro"]):
 		_say(line, 7.0)
 	if dusk_walk:
-		_say("Пока ты добирался до Регистана, стемнело.", 7.0)
+		_say("Пока ты добирался до %s, стемнело." % ("Регистана" if dk == "registan" else "махалли"), 7.0)
 	title_t = 3.2 if district > 0 or start_district > 0 or _is_day() else 0.0
 	if clean_shot:
 		msgs = []
@@ -982,6 +1004,79 @@ func _props_registan() -> void:
 	_prop("chest", 59.4, 30.6, _circ(20), false, "chest", {"locked": true, "pins": 3, "value": 64, "label": "Сундук казначея", "time": 0.0, "speed": 1.15})
 
 
+# Махалля на окраине: поле, тутовый сад, улица с арыком и калитками, дом сборщика податей, мечеть, гузар
+func _props_mahalla() -> void:
+	# хлопковое поле: здесь вор входит, рядом люк в кяриз
+	_prop("hatch", 4.6, 40.2, [], false, "hatch", {"time": 0.0, "label": "Люк в кяриз"})
+	_prop("sack", 8.5, 32.6, [], false, "knives", {"time": 0.0, "amount": 3, "label": "Метательные ножи"})
+	_prop("sack", 25.0, 33.5, _circ(14), false, "loot", {"label": "Мешок хлопка", "value": 12, "time": 1.0})
+	_prop("sack", 15.5, 40.2, _circ(14), false, "loot", {"label": "Мешок хлопка", "value": 12, "time": 1.0})
+	_prop("urn", 28.4, 40.6, _circ(12), false, "deco")
+	# тутовый сад
+	for tp in [Vector2(38.0, 34.6), Vector2(45.0, 33.8), Vector2(52.0, 35.2), Vector2(37.6, 41.4), Vector2(47.0, 41.4), Vector2(55.0, 41.4)]:
+		_prop("tut", tp.x, tp.y, [[Vector2(0, -8), 16.0]], true)
+	_prop("urn", 35.0, 32.4, [], false, "heart", {"label": "Целебный кувшин", "time": 0.0})
+	_prop("grapes", 50.0, 39.8, [], false, "snack", {"label": "Блюдо тутовника", "food": "Тутовник", "fill": 10, "time": 0.6})
+	_prop("barrel", 59.0, 32.4, _circ(16))
+	_prop("chest", 59.4, 40.8, _circ(20), false, "chest", {"locked": true, "pins": 2, "value": 30, "label": "Сундук садовника", "time": 0.0, "speed": 1.0})
+	# улица махалли: калитки домов в северной стене, тутовники, арык вдоль южной стены
+	for dx in [7.0, 19.0, 26.0, 38.0, 44.5, 57.0]:
+		var gate_ex := {}
+		match dx:
+			19.0:
+				gate_ex = {"locked": true, "pins": 2, "value": 34, "label": "Калитка дома гончара", "time": 0.0, "speed": 1.0}
+			38.0:
+				gate_ex = {"locked": true, "pins": 2, "value": 30, "label": "Калитка дома ткача", "time": 0.0, "speed": 1.0}
+			57.0:
+				gate_ex = {"locked": true, "pins": 3, "value": 40, "label": "Калитка дома кузнеца", "time": 0.0, "speed": 1.1}
+		if gate_ex.is_empty():
+			_prop("darvoza", dx, 21.3, [], false, "deco")
+		else:
+			_prop("darvoza", dx, 21.3, [], false, "chest", gate_ex)
+	_prop("tut", 23.0, 25.2, [[Vector2(0, -8), 16.0]], true)
+	_prop("tut", 55.0, 25.2, [[Vector2(0, -8), 16.0]], true)
+	_prop("barrel", 29.5, 22.3, _circ(16))
+	_prop("barrel", 46.3, 22.4, _circ(16))
+	_prop("crate", 4.6, 22.6, _circ(20))
+	# дом сборщика податей: айван с виноградом, тахта, сундук с податями
+	_prop("aivan", 12.5, 8.8, [[Vector2(-58, -12), 16.0], [Vector2(0, -12), 30.0], [Vector2(58, -12), 16.0]])
+	_prop("grapes", 9.6, 9.8, [], false, "snack", {"label": "Виноград с айвана", "food": "Виноград", "fill": 15, "time": 0.6})
+	_prop("chest", 19.6, 7.2, _circ(22), false, "keychest", {"locked": true, "pins": 4, "label": "Сундук сборщика податей", "time": 0.0, "speed": 1.25})
+	_prop("suzani", 5.0, 13.8, [[Vector2(0, -4), 14.0]], false, "loot", {"label": "Сюзане", "value": 32, "time": 1.0})
+	_prop("kumgan", 20.2, 13.4, [[Vector2(0, -4), 12.0]], false, "loot", {"label": "Медный кумган", "value": 22, "time": 0.7})
+	_prop("barrel", 4.5, 7.0, _circ(16))
+	_prop("tut", 17.0, 14.8, [[Vector2(0, -8), 16.0]], true)
+	# двор мечети Ходжа Ахрор Вали: хауз и деревья; здесь не воруют, но стража стоит
+	_prop("fountain", 32.5, 11.0, [[Vector2(0, -22), 66.0]], false, "deco")
+	_prop("plant", 26.4, 14.8, _circ(14))
+	_prop("plant", 38.6, 14.8, _circ(14))
+	_prop("plant", 26.4, 6.6, _circ(14))
+	_prop("plant", 38.6, 6.6, _circ(14))
+	# гузар: чайхана на ковре, тандыр, касса, фонари у ворот
+	_prop("table", 46.0, 9.2, [[Vector2(0, -8), 30.0]])
+	_prop("cushion", 49.6, 9.6, [], false, "deco")
+	_prop("tandir", 58.4, 8.4, _circ(20))
+	_prop("chest", 59.4, 14.2, _circ(20), false, "chest", {"locked": true, "pins": 2, "value": 40, "label": "Касса чайханщика", "time": 0.0, "speed": 1.0})
+	_prop("lampstand", 47.0, 13.0, [[Vector2(0, -4), 10.0]], true)
+	_prop("lampstand", 56.0, 13.0, [[Vector2(0, -4), 10.0]], true)
+	_prop("sack", 44.4, 14.6, [], false, "knives", {"time": 0.0, "amount": 3, "label": "Метательные ножи"})
+
+
+func _enemies_mahalla() -> void:
+	# мираб с фонарём обходит поле и арыки
+	_enemy("watch", 10.0, 36.0, [Vector2(10.0, 36.0), Vector2(27.0, 36.0), Vector2(27.0, 33.0), Vector2(10.0, 33.0)])
+	# сад
+	_enemy("guard", 36.0, 36.6, [Vector2(36.0, 36.6), Vector2(59.0, 36.6)])
+	# улица
+	_enemy("guard", 5.0, 23.6, [Vector2(5.0, 23.6), Vector2(59.0, 23.6)])
+	_enemy("guard", 32.5, 20.0, [Vector2(32.5, 20.0)], PI / 2.0)
+	# дом сборщика податей
+	_enemy("guard", 5.0, 11.6, [Vector2(5.0, 11.6), Vector2(20.0, 11.6), Vector2(20.0, 14.6), Vector2(5.0, 14.6)])
+	# гузар и ворота
+	_enemy("archer", 52.0, 7.6, [Vector2(52.0, 7.6)], PI / 2.0)
+	_enemy("guard", 45.0, 12.0, [Vector2(45.0, 12.0), Vector2(59.0, 12.0)])
+
+
 func _enemies_registan() -> void:
 	# площадь: стражник по кругу, дозорный с фонарём поперёк
 	_enemy("guard", 20.5, 22.0, [Vector2(20.5, 22.0), Vector2(43.5, 22.0), Vector2(43.5, 34.4), Vector2(20.5, 34.4)])
@@ -1003,6 +1098,7 @@ func _enemies_registan() -> void:
 const HIDE_BARRELS := {
 	"bazaar": [Vector2(5.5, 31.4), Vector2(23.4, 23.6), Vector2(46.6, 23.6), Vector2(23.5, 37.6), Vector2(46.5, 37.7), Vector2(30.0, 11.6), Vector2(44.5, 14.7), Vector2(53.5, 9.8)],
 	"registan": [Vector2(36.4, 38.7), Vector2(19.0, 21.0), Vector2(44.9, 35.0)],
+	"mahalla": [Vector2(29.5, 22.3), Vector2(4.5, 7.0), Vector2(59.0, 32.4)],
 }
 const BLADE_CHESTS := {"Сундук с монетами": "blade_pchak", "Сундук казначея": "blade_sabre", "Сундук мударриса": "blade_star"}
 
@@ -1018,7 +1114,7 @@ func _place_hideouts(dk: String) -> void:
 					p["kind"] = "hide"
 					p["hide"] = "barrel"
 					p["label"] = "Залезть в бочку"
-		elif p["name"] == "fountain":
+		elif p["name"] == "fountain" and dk != "mahalla":
 			p["kind"] = "hide"
 			p["hide"] = "fountain"
 			p["label"] = "Нырнуть в фонтан"
@@ -1057,7 +1153,7 @@ func _poll_input() -> void:
 	if Input.is_key_pressed(KEY_S) or Input.is_key_pressed(KEY_DOWN):
 		mv.y += 1.0
 	inp["move"] = mv
-	inp["sneak"] = Input.is_key_pressed(KEY_SHIFT)
+	inp["sneak"] = Input.is_key_pressed(KEY_SHIFT) or demo_sneak
 	inp["roll"] = _jp(KEY_SPACE)
 	inp["interact"] = _jp(KEY_E)
 	inp["switch"] = _jp(KEY_Q)
@@ -1389,6 +1485,9 @@ func _update_hero(dt: float) -> void:
 			speed *= 0.8
 		if _wearing("chapan"):
 			speed *= 0.93
+		var in_arik := lvl.in_arik(h.pos)
+		if in_arik:
+			speed *= 0.8
 		if h.atk_t > 0.0:
 			speed *= 0.45
 		# торговец вцепился в вора и тянет товар к себе
@@ -1405,7 +1504,10 @@ func _update_hero(dt: float) -> void:
 			h.step_t -= dt
 			if h.step_t <= 0.0:
 				h.step_t = 0.4 if not h.sneaking else 0.5
-				_noise(h.pos, (0.9 if h.sneaking else 3.4) * _quiet_k(), true)
+				# в арыке каждый шаг плещет, даже крадучись
+				_noise(h.pos, (0.9 if h.sneaking else 3.4) * _quiet_k() * (2.2 if in_arik else 1.0), true)
+				if in_arik and int(h.t * 2.0) % 3 == 0:
+					_float("плюх", h.pos + Vector2(-16, -70), Color("9ad0ec"))
 		_actions(dt)
 	_update_crowd()
 	_update_pets(dt)
@@ -1748,7 +1850,7 @@ func _interact() -> void:
 			else:
 				_say("Пустым в логово? Сначала укради что-нибудь.", 2.5)
 		"gate":
-			if h.key and district < DISTRICTS.size() - 1:
+			if h.key and DISTRICTS[district] == "bazaar":
 				_next_district()
 			elif h.key:
 				_win()
@@ -1782,6 +1884,10 @@ func _take_prop(p: Dictionary) -> void:
 		"drop":
 			p["taken"] = true
 			_give_weapon(p["wid"], int(p["dur"]), "guard")
+		"snack":
+			p["taken"] = true
+			hunger = minf(100.0, hunger + float(p["fill"]))
+			_float("%s: сытость +%d" % [p["food"], int(p["fill"])], h.pos + Vector2(-60, -90), Color("7ee0a0"))
 		"animal":
 			p["taken"] = true
 			h.pets.append({"kind": p["animal"], "owner": p["owner"], "pos": p["pos"]})
@@ -2357,7 +2463,7 @@ func _draw_world() -> void:
 	# список рисуемых: [y, kind, obj]
 	var ents := []
 	for p in props:
-		if p["taken"] and (p["kind"] in ["drop", "knives", "heart", "keyscroll", "furn", "animal"] or p["name"] in PORTABLE):
+		if p["taken"] and (p["kind"] in ["drop", "knives", "heart", "keyscroll", "furn", "animal", "snack"] or p["name"] in PORTABLE):
 			continue
 		if _in_view(p["pos"], 160.0):
 			ents.append([p["pos"].y, "prop", p])
@@ -2767,7 +2873,7 @@ func draw_hud(c: CanvasItem) -> void:
 		c.draw_rect(Rect2(30, 112, maxf(190.0, kw + 28.0), 34), Color(0, 0, 0, 0.6))
 		c.draw_string(f, Vector2(44, 136), dtx["hud"], HORIZONTAL_ALIGNMENT_LEFT, -1, 16, Color("ffe08a"))
 	# район и трофеи забега
-	var dname: String = "%s  %d/%d" % [dtx["name"], district + 1, DISTRICTS.size()]
+	var dname: String = dtx["name"] if DISTRICTS[district] == "mahalla" else "%s  %d/%d" % [dtx["name"], district + 1, 2]
 	c.draw_string(f, Vector2(0, 40), dname, HORIZONTAL_ALIGNMENT_RIGHT, 1250.0, 18, Color("e8d2a0"))
 	if trophies > 0:
 		c.draw_string(f, Vector2(0, 64), "Ключ Базара: +%d при сдаче" % trophies, HORIZONTAL_ALIGNMENT_RIGHT, 1250.0, 14, Color(1, 0.9, 0.5, 0.7))
@@ -2827,7 +2933,7 @@ func draw_hud(c: CanvasItem) -> void:
 	if hero.hide != null and hero.hide["phase"] == "inside":
 		hs = ("В бочке: ноги затекают" if hero.hide["kind"] == "barrel" else "Под водой: воздух кончается") + ".   E — вылезти"
 	elif hero.crowd:
-		hs = "В толпе: стража тебя не различает"
+		hs = "В хлопке: стража не видит, пока не подойдёт вплотную" if hero.field else "В толпе: стража тебя не различает"
 	elif hero.cover_t > 0.0:
 		hs = "Под чапаном: стража не видит, пока не наступит (%d с)   C — встать" % int(ceil(hero.cover_t))
 	elif _wearing("uniform") and not hero.burned:
@@ -2891,7 +2997,7 @@ func draw_hud(c: CanvasItem) -> void:
 				c.draw_string(f, Vector2(0, 250), "Ты ушёл подземным ходом", HORIZONTAL_ALIGNMENT_CENTER, 1280.0, 42, Color("f4d03f"))
 				c.draw_string(f, Vector2(0, 310), "Сдано в тайник: %d   %s" % [int(win_info["coins"]) + int(win_info["key"]), wdt["left"]], HORIZONTAL_ALIGNMENT_CENTER, 1280.0, 24, Color(1, 1, 1, 0.95))
 			else:
-				var wt := "Ты ушёл с астролябией Улугбека!" if win_info.get("district", "") == "registan" else "Ты ушёл с добычей!"
+				var wt: String = {"registan": "Ты ушёл с астролябией Улугбека!", "mahalla": "Ты ушёл с податями махалли!"}.get(win_info.get("district", ""), "Ты ушёл с добычей!")
 				c.draw_string(f, Vector2(0, 250), wt, HORIZONTAL_ALIGNMENT_CENTER, 1280.0, 42, Color("f4d03f"))
 				var parts := "Добыча: %d" % win_info["coins"]
 				if int(win_info["key"]) > 0:
@@ -3021,6 +3127,10 @@ func _update_lair(dt: float, key_enter: bool) -> void:
 				lair_sel = i
 				on_row = true
 	bot["mouse"] = mp
+	if lair_sel == UPGRADES.size() + 2 and (_jp(KEY_A) or _jp(KEY_D) or _jp(KEY_LEFT) or _jp(KEY_RIGHT)):
+		dest = "mahalla" if dest == "bazaar" else "bazaar"
+		_save()
+		_lair_say("Куда идти: %s." % ("Махалля на окраине" if dest == "mahalla" else "Базар, потом Регистан"))
 	if inp["interact"] or key_enter or (click and on_row):
 		_lair_activate()
 	elif inp["roll"]:
@@ -3235,8 +3345,11 @@ func _draw_lair_hud(c: CanvasItem) -> void:
 			Pix.spr_center(c, "coin", Vector2(r.position.x + r.size.x - 32 - tw3, r.position.y + 25), 3)
 		elif i == u0 + 2:
 			_draw_sun_icon(c, Vector2(r.position.x + 30, r.position.y + 24))
-			c.draw_string(f, Vector2(r.position.x + 62, r.position.y + 21), "Выйти на дело: %s, %s" % [_phase_name(), _clock_text()], HORIZONTAL_ALIGNMENT_LEFT, -1, 20, Color("ffe9a0"))
-			c.draw_string(f, Vector2(r.position.x + 62, r.position.y + 38), "Ярмарка: торговцы, толпа, много глаз" if _clock_is_day() else "Тьма и стража. Базар, потом Регистан", HORIZONTAL_ALIGNMENT_LEFT, -1, 15, Color(1, 1, 1, 0.6))
+			c.draw_string(f, Vector2(r.position.x + 62, r.position.y + 21), "Выйти на дело: %s, %s" % ["ночь" if dest == "mahalla" else _phase_name(), _clock_text()], HORIZONTAL_ALIGNMENT_LEFT, -1, 20, Color("ffe9a0"))
+			var dsub := "Ярмарка: торговцы, толпа, много глаз" if _clock_is_day() else "Тьма и стража. Базар, потом Регистан"
+			if dest == "mahalla":
+				dsub = "Махалля на окраине: поле, сад, арыки"
+			c.draw_string(f, Vector2(r.position.x + 62, r.position.y + 38), dsub + ("   A/D — куда" if sel else ""), HORIZONTAL_ALIGNMENT_LEFT, 420.0, 15, Color(1, 1, 1, 0.6))
 		else:
 			Pix.spr_center(c, "kurpacha", Vector2(r.position.x + 32, r.position.y + 24), 2)
 			c.draw_string(f, Vector2(r.position.x + 62, r.position.y + 21), "Курпача: проспать %s" % ("до вечера" if _clock_is_day() else "до утра"), HORIZONTAL_ALIGNMENT_LEFT, -1, 20, Color("ffe9a0"))
@@ -4203,6 +4316,21 @@ func _update_crowd() -> void:
 	var h := hero
 	var was := h.crowd
 	h.crowd = false
+	h.field = false
+	# хлопковое поле махалли: пригнувшись, вор скрыт в кустах, пока стража не подойдёт вплотную
+	if lvl.key == "mahalla" and h.sneaking and not h.dead and h.hide == null and not _crime_now() and h.roll_t <= 0.0:
+		var tl := lvl.tile_of(h.pos)
+		if lvl.room_name_at(tl.x, tl.y) == "fields":
+			var near := false
+			for e: Enemy in enemies:
+				if not e.dead and not _is_civ(e) and e.pos.distance_to(h.pos) < 75.0:
+					near = true
+			if not near:
+				h.crowd = true
+				h.field = true
+				if not was:
+					_float("В хлопке", h.pos + Vector2(-30, -100), Color("cfe8ff"))
+				return
 	if not _is_day() or h.dead or h.hide != null or _crime_now() or h.roll_t > 0.0:
 		return
 	# в тюбетейке махалли вор свой среди местных: хватит одного прохожего, можно идти
@@ -4732,6 +4860,19 @@ func _demo_new(kind: String) -> void:
 		if e.type == "citizen" and e.state != "perform":
 			e.shout_cd = 99.0
 	match kind:
+		"field":
+			# вор пригнулся в хлопке, мираб с фонарём проходит в трёх шагах и не видит
+			hero.pos = Vector2(17.0, 37.2) * TS
+			hero.face = 0.0
+			demo_sneak = true
+			for e: Enemy in enemies:
+				if e.type == "watch":
+					e.pos = Vector2(20.4, 35.4) * TS
+					e.wps = [e.pos]
+					e.face = PI * 0.82
+					e.base_face = e.face
+					_float("Арык опять кто-то разрыл…", e.pos + Vector2(-90, -100), Color("ffd08a"))
+					floaters[floaters.size() - 1]["t"] = 30.0
 		"barrel", "fountain":
 			var hp_: Dictionary = {}
 			for p in props:
@@ -7380,6 +7521,78 @@ func _run_scenarios() -> void:
 	heat = 0
 	jail = null
 	inspect = null
+	# 19. махалля: отдельный выход из логова, поле прячет пригнувшегося, арык плещет, виноград кормит, ворота гузара с податями
+	start_district = 0
+	dest = "mahalla"
+	bank = 0
+	_new_run()
+	var is_m19: bool = lvl.key == "mahalla" and DISTRICTS[district] == "mahalla"
+	var st19 := lvl.tile_of(hero.pos)
+	var path19: bool = lvl.is_floor(st19.x, st19.y) and lvl.path(hero.pos, lvl.gate_pos + Vector2(0, 30)).size() > 10
+	var goal19 := false
+	var gates19 := 0
+	var grapes19: Dictionary = {}
+	for p in props:
+		if p["kind"] == "keychest" and p["label"] == "Сундук сборщика податей":
+			goal19 = true
+		if p["name"] == "darvoza" and p["kind"] == "chest":
+			gates19 += 1
+		if p["kind"] == "snack" and p["food"] == "Виноград":
+			grapes19 = p
+	var arik19: bool = lvl.in_arik(Vector2(8.5, 26.5) * TS) and not lvl.in_arik(Vector2(13.5, 26.5) * TS) and not lvl.in_arik(Vector2(8.5, 24.5) * TS)
+	# поле: пригнулся — не видно; стражник вплотную — видно; во весь рост — видно
+	enemies = []
+	_reset_actor(Vector2(8.0, 38.0), true)
+	inp["sneak"] = true
+	_step(0.1)
+	var hid19: bool = hero.crowd and hero.field and _hero_hidden()
+	inp["sneak"] = false
+	_step(0.1)
+	var up19: bool = not hero.crowd
+	inp["sneak"] = true
+	_enemy("guard", 8.0 + 1.0, 38.0, [Vector2(9.0, 38.0)], PI)
+	_step(0.1)
+	var close19: bool = not hero.crowd
+	enemies = []
+	# арык: шаги крадучись в воде громче, чем на сухой земле, и медленнее
+	var nz19 := [0.0, 0.0]
+	var dist19 := [0.0, 0.0]
+	for k in 2:
+		_reset_actor(Vector2(6.0, 26.5) if k == 0 else Vector2(6.0, 24.5), true)
+		inp["sneak"] = true
+		inp["move"] = Vector2.RIGHT
+		noise_vis = 0.0
+		var x19 := hero.pos.x
+		for i in 40:
+			_step(0.02)
+			nz19[k] = maxf(nz19[k], noise_vis)
+		dist19[k] = hero.pos.x - x19
+	inp["move"] = Vector2.ZERO
+	inp["sneak"] = false
+	var splash19: bool = nz19[0] > nz19[1] * 1.8 and dist19[0] < dist19[1] * 0.9
+	# виноград с айвана
+	hunger = 50.0
+	_reset_actor((grapes19["pos"] + Vector2(0, 30)) / TS, false)
+	_interact()
+	_step(1.0)
+	var ate19: bool = hunger > 63.0 and grapes19["taken"]
+	# ворота гузара: без податей не пускают, с податями — победа и 150 при сдаче
+	_reset_actor(lvl.gate_pos / TS + Vector2(0, 0.6), false)
+	_interact()
+	var locked19: bool = mode == "play"
+	hero.key = true
+	_interact()
+	var win19: bool = mode == "win" and win_info.get("district", "") == "mahalla" and bank == 150
+	_save()
+	dest = "bazaar"
+	_load_save()
+	var saved19: bool = dest == "mahalla"
+	var ok_m: bool = is_m19 and path19 and goal19 and gates19 == 3 and arik19 and hid19 and up19 and close19 and splash19 and ate19 and locked19 and win19 and saved19
+	out.append("19 mahalla district=%s path=%s goal=%s darvoza=%d arik=%s field_hidden=%s standing=%s guard_close=%s splash=%.2f/%.2f slow=%.0f/%.0f grapes=%s gate_locked=%s win=%s saved=%s ok=%s" % [str(is_m19), str(path19), str(goal19), gates19, str(arik19), str(hid19), str(up19), str(close19), nz19[0], nz19[1], dist19[0], dist19[1], str(ate19), str(locked19), str(win19), str(saved19), str(ok_m)])
+	dest = "bazaar"
+	mode = "play"
+	hunger = 100.0
+	bank = 0
 	daytime = false
 	start_district = 0
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(save_path))

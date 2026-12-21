@@ -51,6 +51,30 @@ const DISTRICTS := {
 		"pish": [[152, 16, 72, "stars"], [888, 16, 72, "tiger"], [512, 4, 80, "gold"]],
 		"medallion": [512, 448, 34],
 	},
+	# Махалля на окраине: хлопковое поле и тутовый сад на юге, длинная улица с арыком,
+	# дом сборщика податей с айваном, двор мечети Ходжа Ахрор Вали с хаузом, гузар с чайханой и воротами.
+	"mahalla": {
+		"rooms": [
+			[3, 31, 27, 11, 0, "fields"],
+			[34, 31, 27, 11, 0, "orchard"],
+			[3, 21, 58, 6, 8, "street"],
+			[3, 5, 19, 11, 6, "house"],
+			[25, 4, 15, 12, 7, "mosque"],
+			[43, 5, 18, 11, 6, "guzar"],
+		],
+		"halls": [[12, 27, 3, 4], [48, 27, 3, 4], [30, 35, 4, 2], [11, 16, 3, 5], [31, 16, 3, 5], [51, 16, 3, 5]],
+		"carpets": [[45, 7, 6, 3, 2]],
+		"gate": Vector2i(51, 3),
+		"start": Vector2(6.5, 39.5),
+		"bell": Vector2(32.0, 24.0),
+		"brick": ["mosque"],
+		"soil": ["fields"],
+		"grass": ["orchard"],
+		"pish": [[520, 2, 80, "stars"]],
+		# арыки (плитки x, y, ширина, высота) и мостики через них
+		"ariks": [[3, 26, 58, 1], [20, 31, 1, 11], [34, 38, 27, 1]],
+		"bridges": [[12, 26, 3, 1], [48, 26, 3, 1], [20, 35, 1, 2], [40, 38, 2, 1]],
+	},
 }
 
 static var _tex_cache := {}   # запечённые картинки районов: не печём заново при каждом забеге
@@ -130,6 +154,19 @@ func room_name_at(x: int, y: int) -> String:
 	return ""
 
 
+# в арыке (не на мостике): шаги плещут
+func in_arik(p: Vector2) -> bool:
+	var d: Dictionary = DISTRICTS[key]
+	var t := tile_of(p)
+	for b in d.get("bridges", []):
+		if t.x >= b[0] and t.y >= b[1] and t.x < b[0] + b[2] and t.y < b[1] + b[3]:
+			return false
+	for a in d.get("ariks", []):
+		if t.x >= a[0] and t.y >= a[1] and t.x < a[0] + a[2] and t.y < a[1] + a[3]:
+			return true
+	return false
+
+
 func room_step_at(x: int, y: int) -> int:
 	for r in rooms:
 		if x >= r[0] and y >= r[1] and x < r[0] + r[2] and y < r[1] + r[3]:
@@ -146,10 +183,24 @@ func _bake() -> void:
 	for y in H:
 		for x in W:
 			if is_floor(x, y):
-				if room_name_at(x, y) in d["brick"]:
+				var rn := room_name_at(x, y)
+				if rn in d["brick"]:
 					_brick_tile(im, p, x, y)
+				elif rn in d.get("soil", []):
+					_soil_tile(im, x, y)
+				elif rn in d.get("grass", []):
+					_grass_tile(im, x, y)
 				else:
 					_floor_tile(im, p, x, y)
+	# арыки и мостики
+	for a in d.get("ariks", []):
+		for yy in range(a[1], a[1] + a[3]):
+			for xx in range(a[0], a[0] + a[2]):
+				_arik_tile(im, xx, yy, a[2] >= a[3])
+	for b in d.get("bridges", []):
+		for yy in range(b[1], b[1] + b[3]):
+			for xx in range(b[0], b[0] + b[2]):
+				_bridge_tile(im, xx, yy)
 	# ковры
 	for cp in d["carpets"]:
 		Pix._carpet(im, p, Rect2i(cp[0] * TILE, cp[1] * TILE, cp[2] * TILE, cp[3] * TILE), cp[4])
@@ -299,6 +350,85 @@ func _brick_tile(im: Image, p: Dictionary, tx: int, ty: int) -> void:
 			elif (horiz and gy % 4 == 0) or (not horiz and gx % 4 == 0):
 				base = base.lerp(p["hi"], 0.4)
 			im.set_pixel(gx, gy, base)
+
+
+# хлопковое поле: рыхлая земля бороздами и кусты с белыми коробочками
+func _soil_tile(im: Image, tx: int, ty: int) -> void:
+	for ly in TILE:
+		for lx in TILE:
+			var gx := tx * TILE + lx
+			var gy := ty * TILE + ly
+			var row := gy % 8
+			var base := Color("5a3e26") if row < 5 else Color("4a321e")
+			if row == 0:
+				base = Color("6e4e30")
+			var n: float = Pix._h(gx, gy, 7)
+			if n < 0.08:
+				base = base.darkened(0.15)
+			im.set_pixel(gx, gy, base)
+	# кусты хлопчатника по бороздам
+	for k in 2:
+		var bx := tx * TILE + 4 + k * 8 + (2 if ty % 2 == 0 else 0)
+		var by := ty * TILE + 3 + k * 8
+		if Pix._h(bx, by, 41) < 0.15:
+			continue
+		for dy in range(-3, 3):
+			for dx in range(-4, 5):
+				if absi(dx) + absi(dy) <= 4 and bx + dx >= 0 and by + dy >= 0:
+					im.set_pixel(bx + dx, by + dy, Color("2f5a2a") if (dx + dy) % 2 == 0 else Color("3d6e32"))
+		for w in [[-2, -2], [1, -2], [3, 0], [-3, 0], [0, 1], [-1, -1]]:
+			im.set_pixel(bx + w[0], by + w[1], Color("f4efe6"))
+		im.set_pixel(bx + 1, by - 1, Color("d8d0c0"))
+
+
+# тутовый сад: трава с проплешинами
+func _grass_tile(im: Image, tx: int, ty: int) -> void:
+	for ly in TILE:
+		for lx in TILE:
+			var gx := tx * TILE + lx
+			var gy := ty * TILE + ly
+			var n: float = Pix._h(gx, gy, 7)
+			var m: float = Pix._h(gx / 6, gy / 6, 23)
+			var base := Color("3e5a2a") if m > 0.3 else Color("5a4a30")
+			if n < 0.12:
+				base = base.darkened(0.18)
+			elif n > 0.9:
+				base = base.lightened(0.12)
+			im.set_pixel(gx, gy, base)
+
+
+# арык: глиняные берега и вода; горизонтальный или вертикальный
+func _arik_tile(im: Image, tx: int, ty: int, horiz: bool) -> void:
+	for ly in TILE:
+		for lx in TILE:
+			var gx := tx * TILE + lx
+			var gy := ty * TILE + ly
+			var a := ly if horiz else lx
+			var along := lx if horiz else ly
+			var c: Color
+			if a < 3 or a > 12:
+				continue
+			elif a < 5 or a > 10:
+				c = Color("6a4a2c") if a == 3 or a == 12 else Color("4a3420")
+			else:
+				c = Color("1f4a5e")
+				if (along + a * 3 + tx * 5 + ty * 7) % 11 == 0:
+					c = Color("5a9ab4")
+				elif a == 5:
+					c = Color("17384a")
+			im.set_pixel(gx, gy, c)
+
+
+# мостик из досок через арык
+func _bridge_tile(im: Image, tx: int, ty: int) -> void:
+	for ly in range(2, 14):
+		for lx in TILE:
+			var gx := tx * TILE + lx
+			var gy := ty * TILE + ly
+			var c := Color("8a5a30") if (lx / 4) % 2 == 0 else Color("7a4e28")
+			if lx % 4 == 3 or ly == 2 or ly == 13:
+				c = Color("4a2e18")
+			im.set_pixel(gx, gy, c)
 
 
 # ворота на выход: арка в северной стене двора
