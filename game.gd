@@ -368,6 +368,7 @@ class Enemy:
 	var fed_t := 0.0         # пёс накормлен: не лает
 	var bark_cd := 0.0
 	var brk_t := 0.0         # щитоносец сбит пинком: щит опущен
+	var chase_p2 := false    # гонится за вторым вором
 	var boss := ""           # босс-цель кражи: changer (меняла Базара) или captain (начальник ночной стражи)
 
 
@@ -393,7 +394,11 @@ var mus_ready := false        # музыка собирается в фоне п
 var music_on := true          # M — включить или выключить музыку
 var mus_cur := ""             # что играет сейчас
 var mus_vol := -40.0          # текущая громкость (для плавной смены)
-var mus_calm := 0.0           # сколько секунд нет погони (музыка погони держится ещё немного)
+var mus_calm := 0.0
+# кооп на одной клавиатуре: второй вор (Карим) на стрелках
+var coop := false             # P в логове — включить второго игрока
+var p2 = null                 # {pos, face, hp, down, cd, steal, whistle, t, moving, sneak}
+var inp2 := {"move": Vector2.ZERO, "sneak": false, "strike": false, "use": false, "whistle": false}           # сколько секунд нет погони (музыка погони держится ещё немного)
 var amb_name := ""
 var sfx_log := {}
 var sfx_ready := false        # звуки собираются в фоновом потоке при запуске
@@ -521,6 +526,8 @@ func _ready() -> void:
 		if a == "--scn":
 			scn = true
 			god = false
+		if a == "--coop":
+			coop = true
 		if a == "--autotest":
 			autotest = true
 			god = true
@@ -592,7 +599,7 @@ func _ready() -> void:
 				_win()
 			elif parts[0] in ["trade", "steal", "caught"]:
 				_demo_fair(parts[0])
-			elif parts[0] in ["barrel", "fountain", "crowd", "sell", "blade", "scribe", "hunger", "meal", "dusk", "bed", "home", "kazan", "cover", "uniform", "wardrobe", "inspect", "jail", "garden", "pen", "pets", "field", "changer", "captain", "tree", "fx", "takedown", "stun", "hound", "kick"]:
+			elif parts[0] in ["barrel", "fountain", "crowd", "sell", "blade", "scribe", "hunger", "meal", "dusk", "bed", "home", "kazan", "cover", "uniform", "wardrobe", "inspect", "jail", "garden", "pen", "pets", "field", "changer", "captain", "tree", "fx", "takedown", "stun", "hound", "kick", "coop"]:
 				_demo_new(parts[0])
 			elif parts[0] == "name":
 				mode = "name"
@@ -868,6 +875,7 @@ func _new_run() -> void:
 		_say("Взял из тайника кошелёк на базар: %d монет." % hero.purse0, 5.0)
 	bot = {"stage": 0, "t": 0.0, "stuck": 0.0, "last": Vector2.ZERO}
 	_spawn_friend()
+	_spawn_p2()
 
 
 # загрузка района: карта, предметы, стража, свет. Герой и его добыча переходят как есть.
@@ -902,6 +910,8 @@ func _load_district() -> void:
 	if friend != null:
 		friend["pos"] = lvl.start_pos * TS + Vector2(-50, 20)
 		friend["go"] = null
+	if p2 != null:
+		p2["pos"] = lvl.start_pos * TS + Vector2(50, 10)
 	hero.trade = null
 	hero.carry = null
 	hero.hide = null
@@ -1665,6 +1675,261 @@ func _draw_hound(e: Enemy) -> void:
 			c.draw_rect(Rect2(e.pos.x + cos(sa) * 14.0 - 2.0, e.pos.y - 50.0 + sin(sa) * 4.0, 4, 4), Color("ffe08a"))
 
 
+# ---------- кооп: второй вор Карим ----------
+# Второй игрок крадётся, крадёт со спины, берёт добычу в общий мешок, бьёт и свистит, отвлекая стражу.
+# Сундуков не вскрывает и из района не уводит: уходит тот, у кого ключ, — первый вор.
+# Схватили — Карим оглушён 8 секунд, потом догоняет первого. Отходить дальше экрана от первого нельзя.
+const P2_SPEED := 205.0
+const P2_LEASH := Vector2(560, 300)
+
+
+func _spawn_p2() -> void:
+	if not coop:
+		p2 = null
+		return
+	p2 = {"pos": hero.pos + Vector2(50, 10), "face": 0.0, "hp": 3, "down": 0.0, "cd": 0.0, "steal": null, "whistle": 0.0, "t": 0.0, "moving": false, "sneak": false, "strike_t": 0.0}
+
+
+func _vision_p2(e: Enemy) -> float:
+	if p2 == null or float(p2["down"]) > 0.0 or e.type in ["merchant", "citizen"]:
+		return 0.0
+	var pp: Vector2 = p2["pos"]
+	var to := pp - e.pos
+	var d := to.length()
+	var vis := lerpf(0.32, 1.0, clampf(_light_at(pp) * 1.5, 0.0, 1.0))
+	if p2["sneak"]:
+		vis *= 0.7
+	var rng := _sight(e) * vis
+	var near := d < 80.0
+	var ang := _angle_diff(e.face, to.angle())
+	if near and ang > 2.5 and p2["sneak"]:
+		return 0.0
+	if d > rng and not near:
+		return 0.0
+	if not near and ang > _fov_half(e):
+		return 0.0
+	if not _los(e.pos, pp):
+		return 0.0
+	return clampf((1.0 - d / maxf(rng, 1.0) * 0.6) * (0.5 + vis * 0.5), 0.15, 1.0)
+
+
+func _update_p2(dt: float) -> void:
+	if p2 == null:
+		return
+	p2["t"] = float(p2["t"]) + dt
+	p2["cd"] = maxf(0.0, float(p2["cd"]) - dt)
+	p2["whistle"] = maxf(0.0, float(p2["whistle"]) - dt)
+	p2["strike_t"] = maxf(0.0, float(p2["strike_t"]) - dt)
+	if float(p2["down"]) > 0.0:
+		p2["down"] = float(p2["down"]) - dt
+		if float(p2["down"]) <= 0.0:
+			p2["hp"] = 3
+			p2["pos"] = hero.pos + Vector2(40, 10)
+			_float("Карим снова в деле", hero.pos + Vector2(-70, -110), Color("7ee0a0"))
+		return
+	# кража со спины или добыча: стоять рядом, пока не дотикает
+	if p2["steal"] != null:
+		var st: Dictionary = p2["steal"]
+		st["t"] = float(st["t"]) - dt
+		var ok := true
+		if st["kind"] == "enemy":
+			var se: Enemy = st["obj"]
+			ok = not se.dead and se.state != "chase" and se.alert < 0.85 and se.pos.distance_to(p2["pos"]) < 105.0
+		if not ok:
+			p2["steal"] = null
+			_float("Заметил!", p2["pos"] + Vector2(-30, -100), Color("ff6a5a"))
+		elif float(st["t"]) <= 0.0:
+			p2["steal"] = null
+			_p2_finish(st)
+		return
+	var mv: Vector2 = inp2["move"]
+	p2["sneak"] = inp2["sneak"]
+	var spd := P2_SPEED * (0.5 if p2["sneak"] else 1.0) * (0.6 if _starving() else 1.0)
+	var np: Vector2 = _slide(p2["pos"], mv * spd * dt, 13.0)
+	# не уходить за край экрана от первого вора
+	var off := np - hero.pos
+	np = hero.pos + Vector2(clampf(off.x, -P2_LEASH.x, P2_LEASH.x), clampf(off.y, -P2_LEASH.y, P2_LEASH.y))
+	if lvl.is_floor(lvl.tile_of(np).x, lvl.tile_of(np).y):
+		p2["moving"] = np.distance_to(p2["pos"]) > 0.05
+		p2["pos"] = np
+	else:
+		p2["moving"] = false
+	if mv.length() > 0.1:
+		p2["face"] = mv.angle()
+		if not p2["sneak"] and int(float(p2["t"]) * 3.0) != int((float(p2["t"]) - dt) * 3.0):
+			_noise(p2["pos"], 2.2)
+	if inp2["whistle"] and float(p2["whistle"]) <= 0.0:
+		p2["whistle"] = 6.0
+		_noise(p2["pos"], 6.0)
+		_sfx("shout", p2["pos"], -8.0, 0.4)
+		_float("Фьюить!", p2["pos"] + Vector2(-30, -100), Color("cfe8ff"))
+	if inp2["strike"] and float(p2["cd"]) <= 0.0:
+		_p2_strike()
+	if inp2["use"]:
+		_p2_use()
+
+
+func _p2_strike() -> void:
+	p2["cd"] = 0.45
+	p2["strike_t"] = 0.25
+	_sfx("whoosh", p2["pos"], -6.0, 0.2)
+	var pp: Vector2 = p2["pos"]
+	for e: Enemy in enemies:
+		if e.dead or _is_civ(e):
+			continue
+		var to := e.pos - pp
+		if to.length() > 80.0 or _angle_diff(float(p2["face"]), to.angle()) > 1.2:
+			continue
+		var unaware: bool = e.state != "chase" and e.alert < 0.95
+		if unaware and _angle_diff(e.face, to.angle()) < 1.5:
+			_float("Тихо!", e.pos + Vector2(0, -90), Color("7ee0ff"))
+			_kill_enemy(e, true)
+			stat["backstab"] += 1
+		else:
+			_hurt_enemy(e, 1, to.normalized(), 0.0)
+			if not e.dead:
+				e.chase_p2 = true
+		return
+
+
+func _p2_use() -> void:
+	var pp: Vector2 = p2["pos"]
+	# со спины — кошелёк
+	for e: Enemy in enemies:
+		if e.dead or e.robbed or e.state == "chase" or e.alert > 0.8 or _is_civ(e) or e.type == "hound":
+			continue
+		var to := pp - e.pos
+		if to.length() < 78.0 and _angle_diff(e.face, to.angle()) > 1.9:
+			p2["steal"] = {"kind": "enemy", "obj": e, "t": 0.9}
+			return
+	var best = null
+	var bd := 80.0
+	for p in props:
+		if p["taken"] or not (p["kind"] in ["loot", "knives", "heart", "snack", "treat"]):
+			continue
+		var d: float = pp.distance_to(p["pos"])
+		if d < bd:
+			bd = d
+			best = p
+	if best != null:
+		p2["steal"] = {"kind": "prop", "obj": best, "t": maxf(0.2, float(best.get("time", 0.3)))}
+
+
+func _p2_finish(st: Dictionary) -> void:
+	if st["kind"] == "enemy":
+		var e: Enemy = st["obj"]
+		e.robbed = true
+		var gain := 8 + randi() % 12
+		hero.coins += gain
+		stat["pickpocket"] += 1
+		_sfx("coin", p2["pos"], -8.0)
+		_float("Карим: +%d" % gain, p2["pos"] + Vector2(-30, -90), Color("f4d03f"))
+		return
+	var p: Dictionary = st["obj"]
+	if p["taken"]:
+		return
+	match p["kind"]:
+		"heart":
+			p["taken"] = true
+			p2["hp"] = mini(3, int(p2["hp"]) + 1)
+			_float("Карим: +сердце", p2["pos"] + Vector2(-40, -90), Color("ff8a8a"))
+		"knives":
+			p["taken"] = true
+			hero.knives += int(p.get("amount", 2))
+			_float("Ножи — первому", p2["pos"] + Vector2(-40, -90), Color("cfe8ff"))
+		_:
+			# добыча идёт в общий мешок (у первого вора)
+			_take_prop(p)
+
+
+func _update_chase_p2(e: Enemy, dt: float) -> void:
+	if p2 == null or float(p2["down"]) > 0.0:
+		e.chase_p2 = false
+		e.state = "search"
+		e.look_t = 0.0
+		e.alert = 0.6
+		return
+	var pp: Vector2 = p2["pos"]
+	var to := pp - e.pos
+	var d := to.length()
+	if _vision_p2(e) > 0.0 or d < 110.0:
+		e.last_seen = pp
+		e.unseen = 0.0
+	else:
+		e.unseen += dt
+		if e.unseen > 4.0:
+			e.state = "search"
+			e.look_t = 0.0
+			e.alert = 0.6
+			e.chase_p2 = false
+			return
+	if e.windup > 0.0:
+		e.windup -= dt
+		e.face = lerp_angle(e.face, e.atk_dir.angle(), minf(1.0, dt * 4.0))
+		if e.windup <= 0.0:
+			e.swing = 0.3
+			var reach := 130.0 if e.armed else 70.0
+			if (p2["pos"] - e.pos).length() < reach:
+				_p2_hurt(e.pos)
+		return
+	if e.swing > 0.0:
+		e.swing -= dt
+		return
+	if d < (120.0 if e.armed else 62.0) and _los(e.pos, pp) and e.cd <= 0.0:
+		e.windup = 0.5
+		e.atk_dir = to.normalized()
+		e.cd = 1.0
+		return
+	_follow(e, e.last_seen, 118.0 if e.type == "shield" else 148.0, dt)
+
+
+func _p2_hurt(from: Vector2) -> void:
+	p2["hp"] = int(p2["hp"]) - 1
+	p2["steal"] = null
+	_sfx("hurt", p2["pos"], -4.0)
+	_fx_burst(p2["pos"] + Vector2(0, -50), 8, Color("ff6a5a"), 140.0, 0.35)
+	p2["pos"] = _slide(p2["pos"], (p2["pos"] - from).normalized() * 40.0, 13.0)
+	if int(p2["hp"]) <= 0:
+		p2["down"] = 8.0
+		_float("Карима оглушили!", p2["pos"] + Vector2(-60, -100), Color("ff6a5a"))
+		for e: Enemy in enemies:
+			if e.chase_p2:
+				e.chase_p2 = false
+				e.state = "search"
+				e.look_t = 0.0
+				e.alert = 0.6
+
+
+func _draw_p2() -> void:
+	var pp: Vector2 = p2["pos"]
+	var down: bool = float(p2["down"]) > 0.0
+	Pix.shadow(world, pp + Vector2(0, -3), 20.0, 0.45)
+	var anim := "idle"
+	var fr := int(float(p2["t"]) * 2.0) % 2
+	if down:
+		anim = "die"
+		fr = 2
+	elif float(p2["strike_t"]) > 0.0:
+		anim = "stab"
+		fr = clampi(int((1.0 - float(p2["strike_t"]) / 0.25) * 4.0), 0, 3)
+	elif p2["steal"] != null:
+		anim = "steal"
+		fr = int(float(p2["t"]) * 5.0) % 4
+	elif p2["moving"]:
+		anim = "sneak" if p2["sneak"] else "run"
+		fr = int(float(p2["t"]) * (8.0 if p2["sneak"] else 12.0)) % 4
+	_spr_rig("citizen2", float(p2["face"]), anim, fr, pp)
+	# метка игрока 2 и его сердца
+	var f := ThemeDB.fallback_font
+	world.draw_string(f, pp + Vector2(-8, -108), "2", HORIZONTAL_ALIGNMENT_LEFT, -1, 18, Color("7ee0ff"))
+	for k in 3:
+		world.draw_rect(Rect2(pp.x - 17 + k * 12, pp.y - 128, 9, 8), Color("e05050") if k < int(p2["hp"]) else Color(0.3, 0.2, 0.2, 0.6))
+	if p2["steal"] != null:
+		var st: Dictionary = p2["steal"]
+		world.draw_rect(Rect2(pp.x - 30, pp.y - 96, 60, 6), Color(0, 0, 0, 0.6))
+		world.draw_rect(Rect2(pp.x - 30, pp.y - 96, 60.0 * clampf(1.0 - float(st["t"]) / 1.0, 0.0, 1.0), 6), Color("f4d03f"))
+
+
 # ---------- боссы: цели кражи ----------
 # Меняла на Базаре: сидит в переулке над счётной доской, по бокам нукеры. Обокрасть со спины (2 с) —
 # тяжёлый кошель 120; заметил — кричит нукерам. Убить — кошель рвётся, на земле только 50.
@@ -1809,6 +2074,34 @@ func _place_hideouts(dk: String) -> void:
 
 # ---------- ввод ----------
 
+# второй игрок: стрелки — идти, Ctrl — красться, Enter — удар, / — украсть или взять, . — свист.
+# Клавиши по месту на клавиатуре, раскладка не важна. Геймпад тоже: стик, A — взять, X — удар, Y — свист, LB — красться.
+func _poll_p2() -> void:
+	var mv := Vector2.ZERO
+	if Input.is_physical_key_pressed(KEY_LEFT):
+		mv.x -= 1.0
+	if Input.is_physical_key_pressed(KEY_RIGHT):
+		mv.x += 1.0
+	if Input.is_physical_key_pressed(KEY_UP):
+		mv.y -= 1.0
+	if Input.is_physical_key_pressed(KEY_DOWN):
+		mv.y += 1.0
+	var joy := Vector2(Input.get_joy_axis(0, JOY_AXIS_LEFT_X), Input.get_joy_axis(0, JOY_AXIS_LEFT_Y))
+	if joy.length() > 0.3:
+		mv += joy
+	inp2["move"] = mv.limit_length(1.0)
+	inp2["sneak"] = Input.is_physical_key_pressed(KEY_CTRL) or Input.is_joy_button_pressed(0, JOY_BUTTON_LEFT_SHOULDER)
+	inp2["strike"] = _jp2("strike", Input.is_physical_key_pressed(KEY_ENTER) or Input.is_physical_key_pressed(KEY_KP_ENTER) or Input.is_joy_button_pressed(0, JOY_BUTTON_X))
+	inp2["use"] = _jp2("use", Input.is_physical_key_pressed(KEY_SLASH) or Input.is_joy_button_pressed(0, JOY_BUTTON_A))
+	inp2["whistle"] = _jp2("whistle", Input.is_physical_key_pressed(KEY_PERIOD) or Input.is_joy_button_pressed(0, JOY_BUTTON_Y))
+
+
+func _jp2(nm: String, down: bool) -> bool:
+	var was: bool = prev_keys.get("p2_" + nm, false)
+	prev_keys["p2_" + nm] = down
+	return down and not was
+
+
 func _jp(code: int) -> bool:
 	var down := Input.is_key_pressed(code)
 	var was: bool = prev_keys.get(code, false)
@@ -1821,13 +2114,13 @@ func _poll_input() -> void:
 		_bot_step()
 		return
 	var mv := Vector2.ZERO
-	if Input.is_key_pressed(KEY_A) or Input.is_key_pressed(KEY_LEFT):
+	if Input.is_key_pressed(KEY_A) or (Input.is_key_pressed(KEY_LEFT) and not coop):
 		mv.x -= 1.0
-	if Input.is_key_pressed(KEY_D) or Input.is_key_pressed(KEY_RIGHT):
+	if Input.is_key_pressed(KEY_D) or (Input.is_key_pressed(KEY_RIGHT) and not coop):
 		mv.x += 1.0
-	if Input.is_key_pressed(KEY_W) or Input.is_key_pressed(KEY_UP):
+	if Input.is_key_pressed(KEY_W) or (Input.is_key_pressed(KEY_UP) and not coop):
 		mv.y -= 1.0
-	if Input.is_key_pressed(KEY_S) or Input.is_key_pressed(KEY_DOWN):
+	if Input.is_key_pressed(KEY_S) or (Input.is_key_pressed(KEY_DOWN) and not coop):
 		mv.y += 1.0
 	inp["move"] = mv
 	inp["sneak"] = Input.is_key_pressed(KEY_SHIFT) or demo_sneak
@@ -1840,6 +2133,8 @@ func _poll_input() -> void:
 	inp["cover"] = _jp(KEY_C)
 	inp["call"] = _jp(KEY_G)
 	inp["kick"] = _jp(KEY_V)
+	if coop:
+		_poll_p2()
 	inp["num"] = 0
 	for nk in 5:
 		if _jp(KEY_1 + nk):
@@ -1860,6 +2155,9 @@ func _process(delta: float) -> void:
 	_poll_input()
 	var key_r := _jp(KEY_R)
 	var key_enter := _jp(KEY_ENTER)
+	if mode == "lair" and scene == null and _jp(KEY_P):
+		coop = not coop
+		_say("Второй игрок: Карим на стрелках (Ctrl, Enter, /, .)" if coop else "Второй игрок ушёл", 4.0)
 	if mode != "name" and _jp(KEY_M):
 		music_on = not music_on
 		_say("Музыка включена" if music_on else "Музыка выключена", 2.0)
@@ -2109,7 +2407,10 @@ func _update_cam(dt: float) -> void:
 		cam_f = cam
 		world.position = Vector2.ZERO
 		return
-	var target := hero.pos - Vector2(640, 380)
+	var focus := hero.pos
+	if p2 != null and not hero.dead:
+		focus = (hero.pos + p2["pos"]) * 0.5
+	var target := focus - Vector2(640, 380)
 	target.x = clampf(target.x, 0.0, Lvl.W * TS - 1280.0)
 	target.y = clampf(target.y, 0.0, Lvl.H * TS - 720.0)
 	cam_f = cam_f.lerp(target, minf(1.0, dt * 7.0))
@@ -2505,6 +2806,7 @@ func _update_hero(dt: float) -> void:
 	h.kick_cd = maxf(0.0, h.kick_cd - dt)
 	_update_pets(dt)
 	_update_friend(dt)
+	_update_p2(dt)
 	_update_drag()
 	if h.atk_t > 0.0:
 		h.atk_t -= dt
@@ -2716,6 +3018,7 @@ func _set_chase(e: Enemy) -> void:
 	if _is_day() and not _is_civ(e):
 		wanted = true
 		wanted_t = 12.0
+	e.chase_p2 = false
 	if e.state != "chase":
 		if not _is_civ(e):
 			_sfx("shout", e.pos, 0.0, 0.12)
@@ -3298,6 +3601,25 @@ func _update_enemy(e: Enemy, dt: float) -> void:
 			see = 0.0
 		else:
 			gain *= 2.5
+	# второй вор: если его видно лучше, стражник следит за ним
+	e.chase_p2 = false
+	var see2 := _vision_p2(e)
+	if _is_day() and not wanted and (p2 == null or p2["steal"] == null):
+		see2 = 0.0
+	if see2 > see:
+		see = see2
+		e.chase_p2 = true
+	if see > 0.0 and e.chase_p2:
+		e.alert = minf(1.2, e.alert + see * dt * gain)
+		e.last_seen = p2["pos"]
+		if e.alert >= 1.0:
+			_set_chase(e)
+			e.chase_p2 = true
+			return
+		if e.alert >= 0.35 and e.state in ["patrol", "look"]:
+			e.state = "suspicious"
+			e.look_t = 0.0
+		see = 0.0
 	if see > 0.0:
 		e.alert = minf(1.2, e.alert + see * dt * gain)
 		e.last_seen = hero.pos
@@ -3406,6 +3728,9 @@ func _follow(e: Enemy, target: Vector2, speed: float, dt: float) -> bool:
 
 
 func _update_chase(e: Enemy, dt: float, see: float) -> void:
+	if e.chase_p2:
+		_update_chase_p2(e, dt)
+		return
 	var to := hero.pos - e.pos
 	var d := to.length()
 	var hidden := _hero_hidden()
@@ -3653,6 +3978,8 @@ func _draw_world() -> void:
 		ents.append([a["pos"].y, "pet", a])
 	if friend != null:
 		ents.append([friend["pos"].y, "friend", friend])
+	if p2 != null:
+		ents.append([p2["pos"].y, "p2", p2])
 	ents.sort_custom(func(a, b): return a[0] < b[0])
 	for it in ents:
 		match it[1]:
@@ -3672,6 +3999,8 @@ func _draw_world() -> void:
 				_draw_pet(it[2])
 			"friend":
 				_draw_friend()
+			"p2":
+				_draw_p2()
 	_draw_fx(c)
 	# снаряды
 	for p in projs:
@@ -4567,7 +4896,7 @@ func _draw_lair_hud(c: CanvasItem) -> void:
 	c.draw_string(f, Vector2(36, 635), "Забегов: %d" % runs, HORIZONTAL_ALIGNMENT_RIGHT, 656.0, 16, Color(1, 1, 1, 0.55))
 	if lair_msg_t > 0.0:
 		c.draw_string(f, Vector2(36, 682), lair_msg, HORIZONTAL_ALIGNMENT_LEFT, 680.0, 18, Color(1, 0.95, 0.8, clampf(lair_msg_t, 0.0, 1.0)))
-	c.draw_string(f, Vector2(36, 708), "W/S выбор   E действие   Tab — вкладки   Пробел выйти (%s)" % _phase_name(), HORIZONTAL_ALIGNMENT_LEFT, -1, 15, Color(1, 1, 1, 0.5))
+	c.draw_string(f, Vector2(36, 708), "W/S выбор   E действие   Tab — вкладки   Пробел выйти (%s)   P — %s" % [_phase_name(), "вдвоём" if coop else "один"], HORIZONTAL_ALIGNMENT_LEFT, -1, 15, Color(1, 1, 1, 0.5))
 	if lair_tab == "home":
 		_draw_home_panel(c)
 	elif lair_tab == "stash":
@@ -6206,6 +6535,26 @@ func _demo_new(kind: String) -> void:
 		if e.type == "citizen" and e.state != "perform":
 			e.shout_cd = 99.0
 	match kind:
+		"coop":
+			# двое: Карим обчищает стражника со спины, первый вор крадётся рядом
+			coop = true
+			_spawn_p2()
+			god = true
+			var gc: Enemy = null
+			for e: Enemy in enemies:
+				if e.type == "guard" and gc == null and e.boss == "":
+					gc = e
+			gc.pos = hero.pos + Vector2(200, -20)
+			gc.wps = [gc.pos]
+			gc.face = 0.0
+			gc.base_face = 0.0
+			gc.state = "look"
+			gc.wait = 99.0
+			p2["pos"] = gc.pos + Vector2(-56, 4)
+			p2["face"] = 0.0
+			p2["steal"] = {"kind": "enemy", "obj": gc, "t": 0.55}
+			hero.face = 0.0
+			demo_sneak = true
 		"hound":
 			# вор в бочке, пёс стражи учуял его и лает, стражник идёт на лай
 			var hb: Dictionary = {}
@@ -9739,6 +10088,7 @@ func _run_scenarios() -> void:
 	for di in 7:
 		start_district = [0, 1, 2, 0, 3, 3, 4][di]
 		daytime = di == 3 or di == 5
+		coop = di % 2 == 0
 		kit = KIT_ORDER[di % 3]
 		story["friend"] = true
 		friend_force = true
@@ -9756,6 +10106,12 @@ func _run_scenarios() -> void:
 			inp["switch"] = randf() < 0.02
 			inp["num"] = randi() % 6 if randf() < 0.1 else 0
 			inp["call"] = randf() < 0.05
+			inp["kick"] = randf() < 0.04
+			inp2["move"] = Vector2.from_angle(randf() * TAU) if randf() < 0.8 else Vector2.ZERO
+			inp2["sneak"] = randf() < 0.4
+			inp2["strike"] = randf() < 0.1
+			inp2["use"] = randf() < 0.2
+			inp2["whistle"] = randf() < 0.05
 			_step(0.2)
 			if mode != "play":
 				break
@@ -9766,8 +10122,11 @@ func _run_scenarios() -> void:
 	friend_force = false
 	story["friend"] = false
 	friend = null
-	for key25 in ["sneak", "attack", "interact", "roll", "throw", "steal2", "cover", "switch", "call"]:
+	for key25 in ["sneak", "attack", "interact", "roll", "throw", "steal2", "cover", "switch", "call", "kick"]:
 		inp[key25] = false
+	coop = false
+	p2 = null
+	inp2 = {"move": Vector2.ZERO, "sneak": false, "strike": false, "use": false, "whistle": false}
 	inp["num"] = 0
 	god = g25
 	daytime = false
@@ -10267,6 +10626,83 @@ func _run_scenarios() -> void:
 	mode = "play"
 	var ok33: bool = lair33 and night33 and chase33 and hold33 and back33 and day33 and off33 and track33
 	out.append("33 music lair=%s night=%s chase=%s hold=%s calm=%s day=%s off=%s track=%s ok=%s" % [str(lair33), str(night33), str(chase33), str(hold33), str(back33), str(day33), str(off33), str(track33), str(ok33)])
+	# 34. кооп: Карим на стрелках ходит, не отходит дальше экрана, стражник видит и гонится за ним,
+	# тихо убирает со спины, крадёт в общий мешок, свистом уводит стражу, оглушённый возвращается
+	coop = true
+	start_district = 0
+	daytime = false
+	_new_run()
+	var spawn34: bool = p2 != null and int(p2["hp"]) == 3
+	enemies = []
+	hero.pos = lvl.start_pos * TS
+	p2["pos"] = hero.pos + Vector2(40, 0)
+	var p0_34: Vector2 = p2["pos"]
+	inp2["move"] = Vector2(1, 0)
+	for k34 in 30:
+		_update_p2(0.05)
+	inp2["move"] = Vector2.ZERO
+	var walk34: bool = p2["pos"].x > p0_34.x + 30.0
+	inp2["move"] = Vector2(1, 0)
+	for k34 in 200:
+		_update_p2(0.05)
+	inp2["move"] = Vector2.ZERO
+	var leash34: bool = p2["pos"].x - hero.pos.x <= P2_LEASH.x + 1.0
+	# стражник смотрит на Карима: погоня за ним, а не за первым вором
+	hero.pos = lvl.start_pos * TS
+	hero.sneaking = true
+	p2["pos"] = hero.pos + Vector2(120, 0)
+	p2["sneak"] = false
+	var g34 := _enemy("guard", 0.0, 0.0, [])
+	g34.pos = p2["pos"] + Vector2(180, 0)
+	g34.wps = [g34.pos]
+	g34.face = PI
+	g34.base_face = PI
+	for k34 in 40:
+		_update_enemy(g34, 0.05)
+	var chase34: bool = g34.state == "chase" and g34.chase_p2
+	# свист уводит другого стражника к Кариму
+	var g34b := _enemy("guard", 0.0, 0.0, [])
+	g34b.pos = p2["pos"] + Vector2(0, 200)
+	g34b.wps = [g34b.pos]
+	g34b.face = PI / 2.0
+	p2["whistle"] = 0.0
+	inp2["whistle"] = true
+	_update_p2(0.05)
+	inp2["whistle"] = false
+	var whistle34: bool = g34b.state == "investigate"
+	# тихо со спины
+	enemies = []
+	var g34c := _enemy("guard", 0.0, 0.0, [])
+	g34c.pos = p2["pos"] + Vector2(50, 0)
+	g34c.wps = [g34c.pos]
+	g34c.face = 0.0
+	g34c.state = "look"
+	p2["face"] = 0.0
+	p2["cd"] = 0.0
+	_p2_strike()
+	var kill34: bool = g34c.dead
+	# добыча в общий мешок
+	var c0_34 := hero.coins + _bag_value()
+	var loot34 := _prop("coin", 0.0, 0.0, [], false, "loot", {"label": "Монеты", "value": 20, "time": 0.3})
+	loot34["pos"] = p2["pos"] + Vector2(20, 0)
+	_p2_use()
+	for k34 in 10:
+		_update_p2(0.05)
+	var loot34ok: bool = loot34["taken"] and hero.coins + _bag_value() > c0_34
+	# оглушили — встаёт через 8 секунд рядом с первым
+	p2["hp"] = 1
+	_p2_hurt(p2["pos"] + Vector2(30, 0))
+	var down34: bool = float(p2["down"]) > 0.0
+	for k34 in 170:
+		_update_p2(0.05)
+	var up34: bool = down34 and float(p2["down"]) <= 0.0 and int(p2["hp"]) == 3 and p2["pos"].distance_to(hero.pos) < 80.0
+	hero.sneaking = false
+	coop = false
+	p2 = null
+	enemies = []
+	mode = "play"
+	var ok34: bool = spawn34 and walk34 and leash34 and chase34 and whistle34 and kill34 and loot34ok and up34
+	out.append("34 coop spawn=%s walk=%s leash=%s guard_chases_p2=%s whistle=%s backstab=%s shared_loot=%s revive=%s ok=%s" % [str(spawn34), str(walk34), str(leash34), str(chase34), str(whistle34), str(kill34), str(loot34ok), str(up34), str(ok34)])
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(save_path))
 	for l in out:
 		print("SCN ", l)
