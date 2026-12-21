@@ -89,6 +89,7 @@ static func interior(s,g,c,day: bool):
 		block(c,wx-42+i*10,115-3*mini(i,7-i),15,7,GOLD)
 	for i in 5:
 		block(c,wx-42+i*18,197,13,72,Color(1,0.86,0.54,0.17) if day else Color(0.36,0.73,1,0.13))
+	drapes(c,wx,tone,g.time)
 	var sx := 755 if wx<610 else 272
 	block(c,sx-10,186,258,23,Color("452532"))
 	block(c,sx-14,183,266,6,GOLD)
@@ -107,17 +108,16 @@ static func interior(s,g,c,day: bool):
 		block(c,dx-57,567+i*9,114,6,Color("be8751"))
 	for p in [s.table_pos,s.bed,s.chest()]:
 		Pix.shadow(c,p,54,0.42)
-	Pix.spr(c,"kurpacha",s.bed,4)
-	Pix.spr(c,"cushion",s.bed+Vector2(39,-24),2)
-	Pix.spr(c,"table",s.table_pos,4)
-	Pix.spr(c,"kumgan",s.table_pos+Vector2(-30,-36),2)
-	if not s.searched[s.index]:
-		Pix.spr(c,"non",s.table_pos+Vector2(16,-38),2)
+	furniture(c,s,tone)
+	Pix.shadow(c,s.screen_pos,50,0.38)
 	for k in 3:
 		var p: Vector2 = s.screen_pos+Vector2(-48+32*k,-75+5*(k%2))
 		c.draw_rect(Rect2(p,Vector2(32,85)),tone.darkened(0.4))
 		c.draw_rect(Rect2(p,Vector2(32,85)),GOLD,false,3)
+		for j in 5:
+			block(c,p.x+4+j*5,p.y+5,2,74,tone)
 		for y in [17,41,65]:
+			gem(c,p.x+15,p.y+y,4,DARK)
 			gem(c,p.x+15,p.y+y,3,GOLD)
 			gem(c,p.x+15,p.y+y,1,tone)
 	if not s.taken[s.index]:
@@ -250,3 +250,99 @@ static func workshop(c,id: int,t: float):
 				block(c,x-90,y-20+k*10,180,8,wood)
 			for k in [-83,0,83]:
 				block(c,x+k,y-24,6,36,rim)
+
+# Мебель привязана к тем же опорным точкам, что и препятствия.
+static func furniture(c,s,tone: Color):
+	var oak := Color("75402f")
+	var wood := Color("b26b40")
+	var silk := tone.lightened(0.23)
+	var x: float = s.bed.x
+	var y: float = s.bed.y
+	for side in [-1,1]:
+		block(c,x+side*54-5,y-37,10,49,DARK)
+		block(c,x+side*54-3,y-35,6,43,oak)
+	block(c,x-62,y-37,124,39,DARK)
+	block(c,x-60,y-35,120,33,wood)
+	for i in 7:
+		block(c,x-57+i*17,y-15,13,11,oak)
+		gem(c,x-52+i*17,y-11,1,GOLD)
+	block(c,x-63,y-54,126,37,DARK)
+	block(c,x-61,y-52,122,32,Color("ffe1ad"))
+	block(c,x-59,y-49,118,26,Color("cc996e"))
+	# Простёганное одеяло и бахрома.
+	block(c,x-59,y-51,86,33,tone.darkened(0.38))
+	for j in 6:
+		block(c,x-58+j*14,y-50,13,29,tone if j%2 else silk)
+		gem(c,x-53+j*14,y-37,2,tone.darkened(0.4))
+		gem(c,x-53+j*14,y-37,1,GOLD)
+		block(c,x-56+j*14,y-21,4,6,GOLD)
+	Pix.spr(c,"cushion",s.bed+Vector2(42,-23),2)
+	x = s.table_pos.x
+	y = s.table_pos.y
+	for side in [-1,1]:
+		var leg: float = x+side*52
+		block(c,leg-7,y-31,14,39,DARK)
+		block(c,leg-5,y-29,9,35,oak)
+		block(c,leg-4,y-27,3,31,wood)
+		for dy in [-17,-5]: block(c,leg-7,y+dy,14,3,GOLD)
+	block(c,x-66,y-48,132,31,DARK)
+	block(c,x-63,y-44,126,24,oak)
+	for i in 9:
+		gem(c,x-57+i*14,y-27,1,GOLD)
+	block(c,x-69,y-59,138,26,DARK)
+	for i in 4:
+		block(c,x-66,y-57+i*5,132,5,wood.lightened(i*0.06))
+		block(c,x-53+i*19,y-56+i*5,41,1,oak)
+	block(c,x-67,y-37,134,3,GOLD)
+	block(c,x-17,y-59,34,45,tone.darkened(0.3))
+	block(c,x-13,y-59,26,41,tone)
+	for k in 5: block(c,x-14+6*k,y-15,3,6,GOLD)
+	gem(c,x-1,y-29,3,GOLD)
+	gem(c,x-1,y-29,1,tone)
+	Pix.spr(c,"kumgan",s.table_pos+Vector2(-39,-42),2)
+	Pix.spr(c,"lagan",s.table_pos+Vector2(32,-40),2)
+	if not s.searched[s.index]:
+		Pix.spr(c,"non",s.table_pos+Vector2(32,-47),2)
+
+static func drapes(c,wx: float,tone: Color,t: float):
+	for d in [-1,1]:
+		for i in 10:
+			var x: float = wx+d*(41+mini(i,6)*2)+sin(t*1.6+i*0.23)*i*0.33
+			var w := 29-mini(i,6)*3+maxi(0,i-6)*4
+			block(c,x-w/2,112+i*10,w,10,tone.darkened(0.4))
+			block(c,x-w/2+3,112+i*10,w/2,10,tone)
+			block(c,x-w/2+4,112+i*10,3,10,tone.lightened(0.28))
+			if i in [6,9]: block(c,x-w/2-1,117+i*10,w+2,4,GOLD)
+		gem(c,wx+62*d,109,2,GOLD)
+	block(c,wx-62,107,124,4,GOLD)
+
+static func facade(c,r: Rect2,id: int,day: bool):
+	var x := r.position.x
+	var y := r.end.y
+	var tone: Color = TONES[id]
+	block(c,x,y,330,64,Color("663c37"))
+	for j in 4:
+		for i in 15:
+			block(c,x+i*22,y+j*16,21,15,Color("bd8154").darkened(((j+i*3)%5)*0.035))
+	block(c,x,y,330,12,tone.darkened(0.45))
+	for j in 23:
+		gem(c,x+9+j*14,y+4,1,GOLD if j%2 else tone.lightened(0.5))
+	for j in 5:
+		var u := x+45+j*60
+		for k in 5:
+			block(c,u-18+k*3,y+29-k*3,36-k*6,33+k*3,DARK)
+		block(c,u-14,y+30,28,28,Color("376078") if day else Color("ffc165"))
+		for k in [-1,0,1]:
+			block(c,u+7*k-1,y+29,3,30,Color("573137"))
+		block(c,u-14,y+39,28,3,DARK)
+		block(c,u-21,y+59,42,4,GOLD)
+		if j%2==id%2:
+			block(c,u-21,y+35,7,23,tone)
+			block(c,u+14,y+35,7,23,tone)
+	# Разные ткани над карнизом помогают отличать дома на бегу.
+	var u := x+82+80*(id%3)
+	block(c,u-27,y-27,54,67,tone.darkened(0.45))
+	block(c,u-24,y-25,48,61,tone)
+	for k in [-20,20]: block(c,u+k,y-25,2,61,GOLD)
+	for k in [5,4,2,1]: gem(c,u,y+4,k,GOLD if k%2 else tone.darkened(0.35))
+	for k in 9: block(c,u-24+6*k,y+40,3,5,GOLD)

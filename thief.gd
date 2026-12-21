@@ -6,8 +6,8 @@ const Silk = Color("36cfc3")
 const Jade = Color("138987")
 const Deep = Color("115064")
 const Gold = Color("f6bc55")
-const Complexion = Color("e6a16c")
-const Shade = Color("b76747")
+var complexion = Color("e6a16c")
+var shade = Color("b76747")
 const Sun = Color("ffce91")
 const Hair = Color("301f29")
 const Lock = Color("563031")
@@ -46,8 +46,8 @@ func head(x: int,y: int,dir: String,hat: bool,blink: bool,glance: int):
 	for i in 5:
 		box(x-8+i*3,y-6+(i%3),2,3,Glint)
 	if dir!="up":
-		oval(x+dx,y+2,7 if side else 9,9,Shade)
-		oval(x+dx+1,y+1,6 if side else 8,8,Complexion)
+		oval(x+dx,y+2,7 if side else 9,9,shade)
+		oval(x+dx+1,y+1,6 if side else 8,8,complexion)
 		box(x+dx+2,y,4,2,Sun)
 		if back:
 			oval(x-2,y,10,10,Hair)
@@ -62,12 +62,12 @@ func head(x: int,y: int,dir: String,hat: bool,blink: bool,glance: int):
 					box(eye+glance,y+3,1,1,Color("fff0be"))
 			var nose := x+12 if side else x+dx
 			box(nose,y+4,2,2,Sun)
-			box(nose,y+6,2,1,Shade)
+			box(nose,y+6,2,1,shade)
 			box(nose-3,y+8,4,1,Lock)
 			for k in 4:
 				box(nose-5+k*2,y+9+k%2,1,1,Lock)
-		oval(x+dx-8,y+3,2,3,Shade)
-		box(x+dx-9,y+1,2,3,Complexion)
+		oval(x+dx-8,y+3,2,3,shade)
+		box(x+dx-9,y+1,2,3,complexion)
 		box(x+dx-8,y+5,1,2,Gold)
 		box(x+dx-7,y-4,2,7,Hair)
 	if hat:
@@ -89,8 +89,74 @@ func head(x: int,y: int,dir: String,hat: bool,blink: bool,glance: int):
 		box(x+2,y-13,3,2,Hair)
 		box(x-9,y-9,3,2,Glint)
 
+func headdress(st: Dictionary,style: String,x: int,y: int,dir: String):
+	var side := dir=="right"
+	var back := dir in ["up","ne"]
+	var dx := 5 if side else (3 if dir=="se" else 0)
+	var trim: Color = st.trim
+	var cap: Color = st.get("hatc",st.hair)
+	var low: Color = st.get("hatc2",st.hair2)
+	if st.hat=="turban":
+		oval(x,y-6,12,7,low)
+		oval(x-1,y-7,11,5,cap)
+		for j in 4:
+			box(x-10+j*5,y-6-j,6,2,low)
+			box(x-10+j*5,y-7-j,5,1,cap.lightened(0.35))
+		box(x-9,y-2,19,2,low)
+		if not back:
+			oval(x+dx,y-4,2,3,trim)
+			box(x+dx-1,y-5,3,3,st.get("gem",st.robe))
+			box(x+dx,y-5,1,1,Linen)
+	elif st.hat=="hood":
+		oval(x,y-6,11,6,cap)
+		for d in [-1,1]:
+			if side and d==1: continue
+			for i in 16:
+				var u: int = x+d*(8+i/5)
+				box(u-2,y-6+i,5,1,low)
+				box(u-1,y-6+i,3,1,cap)
+				if i%4==0: box(u,y-6+i,1,2,trim)
+		if back: oval(x-2,y,10,11,cap)
+		box(x-8,y-7,16,2,low)
+	elif st.hat=="doppi":
+		oval(x,y-6,11,6,low)
+		box(x-10,y-8,21,6,cap)
+		for j in 5:
+			box(x-9+4*j,y-6,3,1,trim)
+			box(x-8+4*j,y-7,1,3,Linen)
+	if back: return
+	if style in ["elder","watch"]:
+		for u in ([x+8] if side else [x+dx-4,x+dx+4]):
+			box(u-2,y,5,1,st.hair)
+			box(u-1,y+1,3,1,st.hair2)
+	elif style=="captain":
+		box(x+dx+4,y-1,1,3,shade)
+		box(x+dx+5,y+5,1,2,shade)
+	elif style=="citizen2":
+		box(x-9,y-5,20,2,st.sash)
+		box(x-11,y-4,4,3,st.sash2)
+	var nose := x+12 if side else x+dx
+	if st.mustache:
+		var col: Color = st.must
+		box(nose-4,y+7,7 if not side else 5,2,col)
+		box(nose-5,y+8,2,2,col)
+		if not side: box(nose+3,y+8,2,2,col)
+		if style in ["elder","merchant","emir","smith"]:
+			for j in (8 if style=="elder" else 5):
+				var r := 5-j/2
+				box(nose-r-1,y+10+j,2*r,1,col)
+				box(nose-2,y+10+j,1,1,col.lightened(0.2))
+	elif st.hat=="hood":
+		box(nose-2,y+8,4,1,Color("933843"))
+		box(nose-3,y+9,7,2,complexion)
+
 func paint(style: String,dir: String,anim: String,frame: int) -> Image:
-	var coat := "chapan" in style
+	var st: Dictionary = Rig.STYLES[style]
+	var hero := style.begins_with("hero")
+	if not hero:
+		complexion = st.skin
+		shade = st.skin2
+	var coat: bool = st.skirt
 	var side := dir=="right"
 	var diag := dir in ["se","ne"]
 	var back := dir in ["ne","up"]
@@ -113,6 +179,10 @@ func paint(style: String,dir: String,anim: String,frame: int) -> Image:
 	var robe := Color("206474") if coat else Color("384478")
 	var dark := Color("133548") if coat else Color("202442")
 	var sleeve := robe if coat else Linen
+	if not hero:
+		robe = st.robe
+		dark = st.robe2
+		sleeve = robe.lightened(0.1)
 	var fw := 1 if diag else 0
 	for signum in [-1,1]:
 		var step: float = signum*wave
@@ -122,8 +192,8 @@ func paint(style: String,dir: String,anim: String,frame: int) -> Image:
 			bx += signum*[2,5,6,4,6,2][frame%6]
 			by -= [0,3,6,7,3,0][frame%6]+signum*2
 		if anim=="kick" and signum==1:
-			bx += [2,9,14,4][frame%6]
-			by -= [3,9,13,5][frame%6]
+			bx += [2,9,14,4][frame%4]
+			by -= [3,9,13,5][frame%4]
 		var leg := Vector2i(bx,by-4)
 		stroke(Vector2i(31+signum*3,y+12),leg,6,Ink)
 		stroke(Vector2i(31+signum*3,y+12),leg,4,Color("40435b"))
@@ -142,18 +212,61 @@ func paint(style: String,dir: String,anim: String,frame: int) -> Image:
 		if j>y+11:
 			box(mid-4,j,2,1,dark)
 			box(mid+2,j,1,1,robe.lightened(0.18))
-	box(31-w,hem-2,2*w+1,1,Gold)
-	if not back:
+	box(31-w,hem-2,2*w+1,1,st.trim)
+	for j in range(31-w+1,31+w,4):
+		box(j,hem-3,2,1,st.trim)
+	if hero and not back:
 		for i in 2:
 			var seam := x+(4 if side else fw*2)+i*4-2
 			box(seam,y+1,1,10,Gold)
 			for j in 3:
 				box(seam-1,y+3+3*j,3,1,Gold)
-	box(31-w,y+9,w*2+1,4,Color("a32d39"))
-	box(31-w,y+9,w*2+1,1,Color("f45f43"))
+	if not hero and style in ["trader_w","citizen_w","emir","changer","elder","merchant"]:
+		for d in [-1,1]:
+			var u: int = x+4*d
+			box(u,y+2,1,7,st.trim)
+			for row in [4,7,14]:
+				box(u-1,y+row,3,1,st.trim)
+				box(u,y+row,1,1,Linen)
+		if not back:
+			oval(x+fw*2,y+5,2,2,st.trim)
+			box(x+fw*2,y+4,1,2,Color("3bf3c6"))
+	if hero:
+		# Ремень через плечо и застёжка дорожной сумки.
+		for j in 11:
+			var u := x+(3 if side else 6)-j
+			box(u,y+j,3,1,Boot)
+			box(u,y+j,1,1,Edge)
+		box(x,y+5,4,3,Gold)
+		box(x+1,y+6,2,1,Boot)
+	elif style in ["cook","smith"] and not back:
+		box(x-5,y+3,11,14,Linen if style=="cook" else Boot)
+		box(x-3,y+11,7,3,Edge)
+	elif style in ["guard","captain","shield","watch"]:
+		for j in 4:
+			box(x-w,y+2+j*2,w*2,1,Color("503948"))
+			for q in 4: box(x-w+q*3+j%2,y+2+j*2,2,1,Color("a7b3b1"))
+	if style in ["captain","guard","shield","watch"]:
+		for d in [-1,1]:
+			var u: int = x+d*(w-2)
+			box(u-2,y+1,5,8,st.trim)
+			box(u-1,y+1,3,7,st.robe2)
+			box(u,y+2,1,4,st.robe)
+	box(31-w,y+9,w*2+1,4,Color("a32d39") if hero else st.sash2)
+	box(31-w,y+9,w*2+1,1,Color("f45f43") if hero else st.sash)
 	box(30+fw*3,y+10,4,3,Gold)
-	box(24,y+11,5,5,Boot)
-	box(25,y+12,3,1,Gold)
+	if hero:
+		var drop := y+10+roundi(wave)
+		box(22,drop,8,7,Ink)
+		box(23,drop,6,6,Boot)
+		box(23,drop,6,2,Edge)
+		box(25,drop+2,2,2,Gold)
+		if back:
+			stroke(Vector2i(x+4,y+9),Vector2i(x+9,y+17),3,Boot)
+			box(x+2,y+8,6,2,Gold)
+	elif style=="merchant":
+		oval(26,y+13,3,4,Edge)
+		box(24,y+10,5,1,Gold)
 	for signum in [-1,1]:
 		if side and signum<0:
 			continue
@@ -167,28 +280,45 @@ func paint(style: String,dir: String,anim: String,frame: int) -> Image:
 			hand = sh+Vector2i(arm[0]*2 if side or diag else signum*arm[2],arm[1]*2)
 		stroke(sh,hand,6,dark)
 		stroke(sh,hand,4,sleeve)
-		box(hand.x-2,hand.y-2,5,2,Edge)
-		box(hand.x-2,hand.y,5,3,Complexion)
+		if not hero:
+			box(sh.x-2,sh.y,4,2,st.trim)
+			box(sh.x-1,sh.y+2,2,1,st.robe2)
+		box(hand.x-2,hand.y-2,5,2,Edge if hero else st.trim)
+		box(hand.x-2,hand.y,5,3,complexion)
 		if signum==1 and pose.arm!=null:
 			var item: String = pose.arm.get("item","")
 			if item in ["dagger","sabre","pick"]:
 				var end := hand+Vector2i(11 if item=="sabre" else 7,-8 if item!="pick" else -2)
 				stroke(hand,end,2,Color("bddeeb"))
 				box(hand.x+1,hand.y-3,2,5,Gold)
+			elif item=="spoon":
+				oval(hand.x+4,hand.y-9,3,3,Edge)
+				stroke(hand,hand+Vector2i(4,-9),2,Boot)
+			elif item=="dutar":
+				oval(hand.x-2,hand.y,5,6,Edge)
+				stroke(hand,hand+Vector2i(12,-15),3,Boot)
+				stroke(hand,hand+Vector2i(12,-15),1,Gold)
+			elif item=="sling":
+				stroke(hand,hand+Vector2i(6,-8),1,Boot)
+				oval(hand.x+6,hand.y-8,2,2,Edge)
 			elif item in ["purse","non"]:
 				oval(hand.x+3,hand.y+3,3,3,Gold)
-	head(x,y-12+(0 if idle or walking else int(pose.hd)),dir,"doppi" in style,idle and frame==7,-1 if idle and frame in [11,12,13] else 0)
-	var scarf := y+1
-	for j in 13:
-		var flap := roundi(sin(j*0.44+frame*(TAU/12))*j/9.0)
-		var sy := scarf+flap+(j/4 if walking else j/2)
-		box(x-6-j,sy,1,4,Deep)
-		box(x-6-j,sy,1,2,Silk if j%6==0 else Jade)
-	oval(x,scarf,9,3,Deep)
-	box(x-8,scarf-2,17,3,Jade)
-	box(x-6,scarf-2,12,1,Silk)
-	box(x-2,scarf,7,1,Silk)
-	box(x-7,scarf+1,2,3,Gold)
+	head(x,y-12+(0 if idle or walking else int(pose.hd)),dir,"doppi" in style,(idle and frame==7) or anim=="doze" or pose.has("lie"),-1 if idle and frame in [11,12,13] else 0)
+	if not hero:
+		headdress(st,style,x,y-12+(0 if idle or walking else int(pose.hd)),dir)
+
+	else:
+		var scarf := y+1
+		for j in 13:
+			var flap := roundi(sin(j*0.44+frame*(TAU/12))*j/9.0)
+			var sy := scarf+flap+(j/4 if walking else j/2)
+			box(x-6-j,sy,1,4,Deep)
+			box(x-6-j,sy,1,2,Silk if j%6==0 else Jade)
+		oval(x,scarf,9,3,Deep)
+		box(x-8,scarf-2,17,3,Jade)
+		box(x-6,scarf-2,12,1,Silk)
+		box(x-2,scarf,7,1,Silk)
+		box(x-7,scarf+1,2,3,Gold)
 	var art := im.duplicate() as Image
 	for iy in range(1,59):
 		for ix in range(1,61):

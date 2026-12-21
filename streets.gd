@@ -499,9 +499,9 @@ func panel(c,r: Rect2) -> void:
 func person(c,style: String,p: Vector2,v: Vector2,t: float,still:=false) -> void:
 	Pix.shadow(c,p,22,0.42)
 	var f := face if v == Vector2.ZERO else v
-	var dir := "right" if absf(f.x)>absf(f.y) else ("down" if f.y>=0 else "up")
+	var look := Pix.Thief.facing(f)
 	var moving := v.length()>0 and not still
-	Pix.spr(c,"rig:%s:%s:%s"%[style,dir,"walk" if moving else "idle"],p.round(),3,int(t*(9 if moving else 2))%(4 if moving else 2),f.x<0 and dir=="right")
+	Pix.spr(c,"rig:%s:%s:%s"%[style,look[0],"stride" if moving else "breathe"],p.round(),3,int(t*(24 if moving else 5))%(12 if moving else 16),look[1])
 
 func draw_home(g,c) -> void:
 	if walking:
@@ -613,9 +613,7 @@ func draw_inside(g,c) -> void:
 				Decor.block(c,center.x-26,center.y-13+k*12,52,4,Color("bd8850"))
 			for k in 4:
 				Decor.block(c,r.position.x+12,r.end.y-21-k*5,r.size.x-24,3,Color("875041"))
-			for k in 6:
-				Decor.block(c,r.position.x+20+k*52,r.end.y+9,27,42,INK)
-				Decor.block(c,r.position.x+23+k*52,r.end.y+12,21,32,Color("b26543"))
+			Decor.facade(c,r,sector+i,day)
 			Pix.spr(c,"lantern",r.position+Vector2(35,235),2)
 			Decor.glow(c,r.position+Vector2(35,215),79,g.time)
 			panel(c,Rect2(center.x-113,r.position.y-61,226,40))
@@ -707,7 +705,7 @@ func draw_actor(g,c) -> void:
 	elif motion.length()>0.05 or (place=="roof" and velocity.length()>20):
 		anim = "sneak" if g.inp.sneak else ("run" if place=="roof" else "walk")
 		frame = int(gait if place=="roof" else g.time*10)%4
-	if style.begins_with("hero") and anim!="vault":
+	if anim!="vault":
 		var look := Pix.Thief.facing(f)
 		dir = look[0]
 		flip = look[1]

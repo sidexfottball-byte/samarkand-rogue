@@ -1257,29 +1257,8 @@ static func tex(name: String, frame: int = 0) -> ImageTexture:
 
 # Деталь в масштабе экрана, только для нужных кадров. Размер силуэта и точка опоры прежние.
 static func costume(name: String,frame: int) -> Image:
-	if name.begins_with("rig:hero"):
-		var parts := name.split(":")
-		return Thief.new().paint(parts[1],parts[2],parts[3],frame)
-	var source := img(name,frame)
-	var sheet: Image = source.duplicate()
-	sheet.resize(source.get_width()*3,source.get_height()*3,Image.INTERPOLATE_NEAREST)
-	for y in range(1,source.get_height()-1):
-		for x in range(1,source.get_width()-1):
-			var tone := source.get_pixel(x,y)
-			if tone.a<0.5 or tone.v<0.19:
-				continue
-			var above := source.get_pixel(x,y-1)
-			var left := source.get_pixel(x-1,y)
-			var right := source.get_pixel(x+1,y)
-			if above.v<tone.v-0.09:
-				sheet.fill_rect(Rect2i(x*3,y*3,3,1),tone.lightened(0.19))
-			if left.v<tone.v-0.12:
-				sheet.set_pixel(x*3,y*3+1,tone.lightened(0.12))
-			if right.v<tone.v-0.09:
-				sheet.fill_rect(Rect2i(x*3+2,y*3+1,1,2),tone.darkened(0.19))
-			if y>15 and tone.s>0.42 and tone.v>0.42 and x%2==0:
-				sheet.set_pixel(x*3+1,y*3+1,tone.lightened(0.23))
-	return sheet
+	var parts := name.split(":")
+	return Thief.new().paint(parts[1],parts[2],parts[3],frame)
 
 static func detailed(name: String,frame: int) -> ImageTexture:
 	var key := "fine:%s#%d"%[name,frame]
@@ -1289,9 +1268,9 @@ static func detailed(name: String,frame: int) -> ImageTexture:
 
 static func spr(c: CanvasItem, name: String, pos: Vector2, s: int = 3, frame: int = 0, flip: bool = false, mod: Color = Color.WHITE) -> void:
 	# pos: низ по центру спрайта (ноги)
-	var fine := s==3 and name.begins_with("rig:")
+	var fine := s>=3 and name.begins_with("rig:")
 	var t := detailed(name,frame) if fine else tex(name,frame)
-	var sz := Vector2(t.get_width(), t.get_height()) * (1.0 if fine else float(s))
+	var sz := Vector2(t.get_width(), t.get_height()) * (s/3.0 if fine else float(s))
 	var x := roundf(pos.x - sz.x / 2.0)
 	var y := roundf(pos.y - sz.y)
 	if flip:

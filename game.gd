@@ -3973,7 +3973,7 @@ func _dir_flip(angle: float) -> Array:
 
 
 func _spr_rig(style: String, face: float, anim: String, frame: int, pos: Vector2, mod: Color = Color.WHITE) -> void:
-	var df := Pix.Thief.facing(Vector2.from_angle(face)) if style.begins_with("hero") else _dir_flip(face)
+	var df := Pix.Thief.facing(Vector2.from_angle(face))
 	Pix.spr(world, "rig:%s:%s:%s" % [style, df[0], anim], pos, 3, frame, df[1], mod)
 
 
@@ -4408,7 +4408,7 @@ func _draw_enemy(e: Enemy) -> void:
 	elif e.moving:
 		var fast := e.state in ["chase", "grab", "flee"]
 		anim = "dash" if fast else "stride"
-		frame = int(e.t * (24.0 if fast else 16.0)) % 8
+		frame = int(e.t * (36.0 if fast else 24.0)) % 12
 	elif e.anim == "steal":
 		anim = "steal"
 		frame = int(e.t * 5.0) % 4
@@ -4429,7 +4429,8 @@ func _draw_enemy(e: Enemy) -> void:
 		anim = "beckon"
 		frame = int(e.t * 4.0) % 2
 	else:
-		frame = int(e.t * 2.0) % 2
+		anim = "breathe"
+		frame = int(e.t * 5 + e.cyc * 7) % 16
 	var mod := Color.WHITE
 	if e.flash > 0.0:
 		mod = Color(1.7, 1.7, 1.7)
@@ -6406,19 +6407,19 @@ func _scribe() -> bool:
 
 # спрайт человека, обрезанный по линии clip_y (всё ниже не рисуется): вор по пояс в бочке или в воде
 func _spr_rig_clip(style: String, face: float, anim: String, frame: int, pos: Vector2, clip_y: float, mod: Color = Color.WHITE) -> void:
-	var df := _dir_flip(face)
-	var t := Pix.tex("rig:%s:%s:%s" % [style, df[0], anim], frame)
-	var sz := Vector2(t.get_width(), t.get_height()) * 3.0
+	var df := Pix.Thief.facing(Vector2.from_angle(face))
+	var t := Pix.detailed("rig:%s:%s:%s" % [style, df[0], anim], frame)
+	var sz := Vector2(t.get_width(), t.get_height())
 	var x := roundf(pos.x - sz.x / 2.0)
 	var y := roundf(pos.y - sz.y)
-	var vis := floorf(clampf(clip_y - y, 0.0, sz.y) / 3.0)
+	var vis := floorf(clampf(clip_y - y, 0.0, sz.y))
 	if vis <= 0.0:
 		return
 	var src := Rect2(0, 0, t.get_width(), vis)
 	if df[1]:
-		world.draw_texture_rect_region(t, Rect2(x, y, -sz.x, vis * 3.0), src, mod)
+		world.draw_texture_rect_region(t, Rect2(x, y, -sz.x, vis), src, mod)
 	else:
-		world.draw_texture_rect_region(t, Rect2(x, y, sz.x, vis * 3.0), src, mod)
+		world.draw_texture_rect_region(t, Rect2(x, y, sz.x, vis), src, mod)
 
 
 func _draw_hide_hero(p: Dictionary) -> void:
