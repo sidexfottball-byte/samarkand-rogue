@@ -331,6 +331,7 @@ class Enemy:
 	var moving := false
 	var base_face := 0.0
 	var robbed := false
+	var offer := {}          # сделка с прохожим: что купит или продаст
 	var atk_dir := Vector2.ZERO
 	var noise_pos := Vector2.ZERO
 	var kb := Vector2.ZERO
@@ -876,7 +877,8 @@ const INGREDIENTS := {"ris": ["Рис", 6], "gosht": ["Мясо", 10], "sabzi": 
 var larder := {}               # что лежит на кухне
 var furn_pos := {}             # куда переставлена мебель в логове
 var decor: Array = []          # купленные украшения: {"id", "x", "y"}
-var stock_inv: Array = []      # вещи, донесённые до логова: идут с вором в следующий забег
+var stock_inv: Array = []
+const CITIZEN_WARES := ["non", "samsa", "melon", "grapes", "plov"]      # вещи, донесённые до логова: идут с вором в следующий забег
 var tutor = preload("res://tutor.gd").new()
 var pending_ending := ""
 
@@ -3039,6 +3041,10 @@ func _actions(_dt: float) -> void:
 			h.steal = {"kind": "prop", "obj": tgs["obj"], "t": st, "total": st}
 			h.face = (tgs["obj"]["pos"] - h.pos).angle()
 			return
+	if inp["haggle"]:
+		var th := _interact_target()
+		if th.get("type", "") == "deal":
+			_haggle_deal(th["obj"])
 	if inp["interact"]:
 		_interact()
 
@@ -3426,10 +3432,70 @@ func _interact_target() -> Dictionary:
 		var to := h.pos - e.pos
 		if to.length() < 70.0 and _angle_diff(e.face, to.angle()) > 1.9:
 			return {"type": "pickpocket", "obj": e, "label": "Залезть в карман"}
+	# с любым прохожим можно поторговаться
+	for e: Enemy in enemies:
+		if e.dead or e.type != "citizen" or e.stun > 0.0 or e.alert > 0.5 or e.state == "flee":
+			continue
+		if h.pos.distance_to(e.pos) < 70.0 and not e.offer.get("done", false):
+			var of := _offer(e)
+			var word := "Продать" if of["sell"] else "Купить"
+			return {"type": "deal", "obj": e, "label": "%s: %s за %d    T торг" % [word, GOODS[of["id"]]["name"], of["price"]]}
 	if h.pos.distance_to(lvl.gate_pos) < 110.0:
 		var dgt: Dictionary = DTEXT[DISTRICTS[district]]
 		return {"type": "gate", "obj": null, "label": dgt["gate_open"] if h.key else dgt["gate_locked"]}
 	return {}
+
+
+# у вора есть добыча — прохожий готов купить; нет — сам что-нибудь предлагает
+func _offer(e: Enemy) -> Dictionary:
+	var sell: bool = not hero.bag.is_empty()
+	if e.offer.is_empty() or e.offer["sell"] != sell:
+		var k := int(e.get_instance_id() % 997)
+		var id: String = hero.bag[0]["id"] if sell else CITIZEN_WARES[k % CITIZEN_WARES.size()]
+		var base: float = float(GOODS[id]["value"]) * 0.6 if sell else float(GOODS[id]["price"])
+		e.offer = {"sell": sell, "id": id, "price": maxi(1, int(round(base))), "tries": 0}
+	elif sell and e.offer["id"] != hero.bag[0]["id"]:
+		e.offer = {}
+		return _offer(e)
+	return e.offer
+
+
+func _deal(e: Enemy) -> void:
+	var of := _offer(e)
+	var price: int = of["price"]
+	if of["sell"]:
+		hero.bag.remove_at(0)
+		hero.coins += price
+		stat["sold"] += 1
+		_float("+%d" % price, hero.pos + Vector2(0, -90), Color("f4d03f"))
+	else:
+		if hero.coins + bank < price:
+			_float("Мало монет", e.pos + Vector2(-40, -90), Color("ff8a7a"))
+			return
+		var own := mini(hero.coins, price)
+		hero.coins -= own
+		bank -= price - own
+		_apply_good(of["id"], false, null)
+	_sfx("coin", null, -6.0)
+	e.offer = {"done": true}
+	_float("«Рахмат!»", e.pos + Vector2(-30, -90), Color("cfe8ff"))
+
+
+func _haggle_deal(e: Enemy, roll: float = -1.0) -> void:
+	var of := _offer(e)
+	if roll < 0.0:
+		roll = randf()
+	if roll < 0.6 - 0.2 * float(of["tries"]):
+		var step := maxi(1, int(round(float(of["price"]) * 0.2)))
+		of["price"] = of["price"] + step if of["sell"] else maxi(1, of["price"] - step)
+		of["tries"] += 1
+		_float("«Ладно, %d»" % of["price"], e.pos + Vector2(-40, -90), Color("7ee0a0"))
+	elif of["tries"] > 0 or roll > 0.85:
+		e.offer = {"done": true}
+		_float("«Всё, передумал!»", e.pos + Vector2(-60, -90), Color("ff8a7a"))
+	else:
+		of["tries"] += 1
+		_float("«Нет»", e.pos + Vector2(-20, -90), Color("ffd08a"))
 
 
 func _interact() -> void:
@@ -3482,6 +3548,8 @@ func _interact() -> void:
 			_open_trade(tg["obj"])
 		"grocery":
 			_buy_grocery(tg["obj"])
+		"deal":
+			_deal(tg["obj"])
 		"hide":
 			_enter_hide(tg["obj"])
 		"strip":
@@ -4606,6 +4674,11 @@ func _draw_hero() -> void:
 	elif h.sick_t > 0.0:
 		mod = Color(0.8, 1.05, 0.7)
 	Pix.shadow(c, h.pos + Vector2(0, -3), 22.0, 0.5)
+	if h.crowd:
+		# зелёное кольцо: растворился среди людей
+		c.draw_set_transform(h.pos + Vector2(0, -3), 0.0, Vector2(1.0, 0.45))
+		c.draw_arc(Vector2.ZERO, 30.0 + sin(time * 3.0) * 2.0, 0.0, TAU, 24, Color(0.49, 0.88, 0.63, 0.75), 3.0)
+		c.draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 	hero_look = [style, anim, frame]
 	# если вор смотрит от нас, оружие за телом
 	var back_view: bool = String(Pix.Thief.facing(Vector2.from_angle(face))[0]) in ["up", "ne"]
@@ -6210,13 +6283,15 @@ func _update_crowd() -> void:
 		return
 	# в тюбетейке махалли вор свой среди местных: хватит одного прохожего, можно идти
 	var local := _wearing("doppi")
-	if h.moving and not h.sneaking and not local:
-		return
+	# уже растворился — держится, пока люди не отойдут подальше
+	var reach := 140.0 if was else 105.0
 	var n := 0
 	for e: Enemy in enemies:
-		if e.type == "citizen" and not e.dead and e.state != "flee" and e.pos.distance_to(h.pos) < 85.0:
+		if e.type == "citizen" and not e.dead and e.state != "flee" and e.pos.distance_to(h.pos) < reach:
 			n += 1
-	h.crowd = n >= (1 if local else 2)
+	# стоя или крадучись хватает одного человека рядом, на ходу нужны двое
+	var walking: bool = h.moving and not h.sneaking and not local
+	h.crowd = n >= (2 if walking else 1)
 	if h.crowd and not was:
 		_float("В толпе", h.pos + Vector2(-30, -100), Color("cfe8ff"))
 
