@@ -6,6 +6,7 @@ extends RefCounted
 const K := Color("14101c")
 const TILE := 16
 const Thief = preload("res://thief.gd")
+const Hero3D = preload("res://hero3d.gd")
 const Rig := preload("res://rig.gd")
 
 static var _door := Mutex.new()      # мостовая города печётся в фоне и тоже берёт отсюда картинки
@@ -1517,6 +1518,11 @@ static func detailed(name: String,frame: int) -> ImageTexture:
 	var key := "fine:%s#%d"%[name,frame]
 	if not _texs.has(key):
 		var parts := name.split(":")
+		var shot: Array = Hero3D.frame(parts[1],parts[2],parts[3],frame)
+		if not shot.is_empty():
+			_texs[key] = ImageTexture.create_from_image(shot[0])
+			_grips[key] = shot[1]
+			return _texs[key]
 		var painter = Thief.new()
 		_texs[key] = ImageTexture.create_from_image(painter.paint(parts[1],parts[2],parts[3],frame))
 		_grips[key] = painter.grip

@@ -10398,6 +10398,9 @@ func _activate_title_item(item: int) -> void:
 
 
 func _input(event: InputEvent) -> void:
+	if live and event is InputEventKey and event.pressed and not event.echo and event.keycode == KEY_F2:
+		Pix.Hero3D.toggle(Pix._texs, Pix._grips)
+		return
 	if live and mode=="play" and event is InputEventKey and event.pressed and not event.echo:
 		if event.keycode>=KEY_1 and event.keycode<=KEY_9:
 			arsenal.cycle(self,0,event.keycode-KEY_1+1)

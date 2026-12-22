@@ -31,6 +31,8 @@ mkdir -p "$TMP/runes"
 XDG_DATA_HOME="$TMP/runes" timeout 300 "$GODOT" --headless --fixed-fps 60 --path . -- --scn --only=runes_test >"$TMP/runes.log" 2>&1 &
 mkdir -p "$TMP/pets"
 XDG_DATA_HOME="$TMP/pets" timeout 300 "$GODOT" --headless --fixed-fps 60 --path . -- --scn --only=pets_test >"$TMP/pets.log" 2>&1 &
+mkdir -p "$TMP/hero3d"
+XDG_DATA_HOME="$TMP/hero3d" timeout 300 "$GODOT" --headless --fixed-fps 60 --path . -- --scn --only=hero3d_test >"$TMP/hero3d.log" 2>&1 &
 mkdir -p "$TMP/deep"
 XDG_DATA_HOME="$TMP/deep" timeout 300 "$GODOT" --headless --fixed-fps 60 --path . -- --scn --only=deep_test >"$TMP/deep.log" 2>&1 &
 mkdir -p "$TMP/jinn"
@@ -56,6 +58,10 @@ out=$(cat "$TMP/pets.log")
 echo "$out" | grep -E "^ONLY |SCRIPT ERROR|Parse Error" || true
 echo "$out" | grep -qE "SCRIPT ERROR|Parse Error" && fail=1
 grep -q "ONLY pets ok=true" <<< "$out" || { echo "ПЛОХО: питомцы"; fail=1; }
+out=$(cat "$TMP/hero3d.log")
+echo "$out" | grep -E "^ONLY |SCRIPT ERROR|Parse Error" || true
+echo "$out" | grep -qE "SCRIPT ERROR|Parse Error" && fail=1
+grep -q "ONLY hero3d ok=true" <<< "$out" || { echo "ПЛОХО: вор из Blender"; fail=1; }
 
 out=$(cat "$TMP/deep.log")
 echo "$out" | grep -E "^ONLY |SCRIPT ERROR|Parse Error" || true
