@@ -561,6 +561,11 @@ static func _fuzz() -> void:
 				_tick()
 			if g.streets.place != "street":
 				g.streets.leave(g)
+			g.inp["interact"] = false
+			for i in 400:
+				if g.hero.ride == null or g.mode != "play":
+					break
+				_tick()          # дать добежать по крыше или доехать по канату
 			_say("fuzz_wall", not g._blocked(g.hero.pos, 6.0), [c["id"], g.hero.pos / TS])
 			if g.mode != "play":
 				_fresh()

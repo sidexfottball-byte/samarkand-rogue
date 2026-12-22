@@ -6,6 +6,17 @@ const Pix := preload("res://pix.gd")
 const Places := preload("res://places.gd")
 
 
+# связка железа: пойдёт в домашнюю кузницу
+static func iron(g, x: float, y: float) -> void:
+	Places._use(g, "ingots", x, y, [], "Взять железо", func(gm, p):
+		p["taken"] = true
+		p["kind"] = "deco"
+		p["gone"] = true
+		gm.smithy.bag += 1
+		gm._sfx("click", null, -2.0)
+		gm._float("+1 железо", p["pos"] + Vector2(-40, -60), Color("cfe0f0")))
+
+
 # ---------- путь по верхам: вор сам бежит или скользит по точкам ----------
 
 # pts — мировые точки, how: rope (скользит по канату) или roof (бежит по крышам)

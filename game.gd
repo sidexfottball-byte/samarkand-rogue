@@ -25,6 +25,10 @@ const WEAPONS := {
 	"matchlock": {"name":"Фитильное ружьё","spr":"matchlock","range":0.0,"arc":0.0,"dmg":5,"dur":0.54,"cd":2.4,"noise":13.0,"max":-1,"kind":"gun"},
 	"shamshir": {"name":"Шамшир","spr":"shamshir","range":122.0,"arc":1.85,"dmg":2,"dur":0.37,"cd":0.52,"noise":2.8,"max":-1,"kind":"melee"},
 	# своё оружие вора (комплект выбирается в логове, вкладка «Оружие»)
+	# сковано дома (smithy.gd)
+	"my_pchak": {"name": "Чустский пчак", "spr": "pchak", "range": 76.0, "arc": 2.0, "dmg": 2, "dur": 0.24, "cd": 0.28, "noise": 1.0, "max": -1, "kind": "melee", "double": true},
+	"my_axe": {"name": "Ойболта", "spr": "axe", "range": 96.0, "arc": 2.5, "dmg": 3, "dur": 0.48, "cd": 0.7, "noise": 4.0, "max": -1, "stun": 0.7, "kind": "melee", "cleave": true, "push": 420.0},
+	"bulat": {"name": "Булатная сабля", "spr": "bl_sabre", "range": 114.0, "arc": 2.5, "dmg": 3, "dur": 0.33, "cd": 0.4, "noise": 2.4, "max": -1, "kind": "melee", "cleave": true},
 	"sling": {"name": "Праща", "spr": "sling", "range": 56.0, "arc": 1.8, "dmg": 1, "dur": 0.32, "cd": 0.7, "noise": 0.6, "max": -1, "kind": "sling", "stun": 1.6},
 	"kit_sabre": {"name": "Своя сабля", "spr": "sword", "range": 100.0, "arc": 2.5, "dmg": 2, "dur": 0.34, "cd": 0.44, "noise": 3.2, "max": -1, "kind": "melee"},
 	"dagger": {"name": "Кинжал", "spr": "dagger", "range": 64.0, "arc": 2.0, "dmg": 1, "dur": 0.30, "cd": 0.36, "noise": 2.5, "max": -1, "kind": "melee"},
@@ -182,7 +186,7 @@ const GOODS := {
 	"yantar": {"name": "Янтарь", "kind": "valuable", "value": 34, "spr": "yantar", "price": 43, "item": true},
 	"ladan": {"name": "Ладан", "kind": "valuable", "value": 30, "spr": "ladan", "price": 38, "item": true},
 	"pearl": {"name": "Жемчуг", "kind": "valuable", "value": 46, "spr": "pearl", "price": 58, "item": true},
-	"chertej": {"name": "Чертёж секстанта", "kind": "valuable", "value": 140, "spr": "chertej", "price": 175, "item": true},
+	"chertej": {"name": "Чертёж булата", "kind": "valuable", "value": 140, "spr": "chertej", "price": 175, "item": true},
 	"star_vase": {"name": "Императорская ваза", "kind": "valuable", "value": 190, "spr": "star_vase", "price": 230, "item": true, "fragile": true},
 	"star_ruby": {"name": "Рубин Бадахшана", "kind": "valuable", "value": 160, "spr": "star_ruby", "price": 200, "item": true},
 	"star_rug": {"name": "Ковёр падишаха", "kind": "valuable", "value": 150, "spr": "star_rug", "price": 190, "item": true},
@@ -821,6 +825,7 @@ func _load_save() -> void:
 		if d is Dictionary:
 			streets.restore(d.get("streets", {}))
 			tutor.restore(d.get("tutor", {}))
+			smithy.restore(d.get("smith", {}))
 			bank = int(d.get("bank", 0))
 			runs = int(d.get("runs", 0))
 			daytime = bool(d.get("day", false))
@@ -970,7 +975,7 @@ func _save() -> void:
 	var f := FileAccess.open(save_path, FileAccess.WRITE)
 	if f == null:
 		return
-	f.store_string(JSON.stringify({"streets": streets.data(), "tutor": tutor.data(), "bank": bank, "runs": runs, "up": up, "day": daytime, "blades": blades_own, "scripts": scripts, "hunger": hunger, "clock": clock, "day_n": day_n, "rooms": rooms_open, "furn": furn_stock, "placed": placed, "rested": rested, "clothes": clothes_own, "worn": worn, "stash": stash, "heat": heat, "hot_stock": hot_stock, "hot_slots": hot_slots, "jail": jail, "beds": beds, "pantry": pantry, "garden_day": garden_day, "pen": pen, "dest": dest, "seen": places_seen, "name": hero_name, "story": story, "diff": difficulty, "kit": kit, "kits": kits_own, "inv": stock_inv, "inventory_hand": stock_hand, "larder": larder, "furn_pos": furn_pos,"hall_v2":true, "decor": decor, "sling_start": true, "music": music_on}))
+	f.store_string(JSON.stringify({"streets": streets.data(), "tutor": tutor.data(), "bank": bank, "runs": runs, "up": up, "day": daytime, "blades": blades_own, "scripts": scripts, "hunger": hunger, "clock": clock, "day_n": day_n, "rooms": rooms_open, "furn": furn_stock, "placed": placed, "rested": rested, "clothes": clothes_own, "worn": worn, "stash": stash, "heat": heat, "hot_stock": hot_stock, "hot_slots": hot_slots, "jail": jail, "beds": beds, "pantry": pantry, "garden_day": garden_day, "pen": pen, "dest": dest, "seen": places_seen, "name": hero_name, "story": story, "diff": difficulty, "kit": kit, "kits": kits_own, "inv": stock_inv, "inventory_hand": stock_hand, "larder": larder, "furn_pos": furn_pos,"hall_v2":true, "decor": decor, "sling_start": true, "music": music_on, "smith": smithy.data()}))
 	autosave_elapsed = 0.0
 
 
@@ -1032,6 +1037,7 @@ var hit_pause := 0.0
 var scars := []
 var arsenal = preload("res://arsenal.gd").new()
 var pause = preload("res://bag.gd").new()
+var smithy = preload("res://smithy.gd").new()   # горн и наковальня в логове
 # продукты с базара: из них дома готовят плов и самсу
 const INGREDIENTS := {"ris": ["Рис", 6], "gosht": ["Мясо", 10], "sabzi": ["Морковь", 3], "piyoz": ["Лук", 2], "un": ["Мука", 4], "oil": ["Масло", 5]}
 var larder := {}               # что лежит на кухне
@@ -3216,11 +3222,14 @@ const KITS := {
 	"sickle": {"name":"Боевой серп","wid":"sickle","cost":105,"desc":"Подтягивает врага с края взмаха. Не цепляет щит."},
 	"matchlock": {"name":"Фитильное ружьё","wid":"matchlock","cost":175,"desc":"Громкий выстрел. Перезарядка 2,4 с."},
 	"shamshir": {"name":"Шамшир","wid":"shamshir","cost":140,"desc":"Кончик клинка наносит двойной урон."},
+	"my_pchak": {"name": "Чустский пчак", "wid": "my_pchak", "cost": 0, "forged": true, "desc": "Своя работа. Второй укол следом, почти без шума."},
+	"my_axe": {"name": "Ойболта", "wid": "my_axe", "cost": 0, "forged": true, "desc": "Своя работа. Сбивает щиты и отбрасывает."},
+	"bulat": {"name": "Булатная сабля", "wid": "bulat", "cost": 0, "forged": true, "desc": "Своя работа. Режет щиты, 3 урона."},
 	"sling": {"name": "Праща", "wid": "sling", "cost": 0, "desc": "Держи кнопку — раскрути, отпусти — кинь. Вплотную со спины — тихо."},
 	"knife": {"name": "Нож", "wid": "dagger", "cost": 60, "desc": "Быстрый, третий удар — выпад. Со спины убивает тихо."},
 	"sabre": {"name": "Сабля", "wid": "kit_sabre", "cost": 120, "desc": "Широкий взмах по 2 урона, третий удар — круговой по всем вокруг. Шумная, со спины убивает громко."},
 }
-const KIT_ORDER := ["sling", "knife", "sabre", "shamshir", "matchlock", "sickle", "warhammer", "crossbow", "halberd", "scatter"]
+const KIT_ORDER := ["sling", "knife", "sabre", "shamshir", "matchlock", "sickle", "warhammer", "crossbow", "halberd", "scatter", "my_pchak", "my_axe", "bulat"]
 
 
 var arms_sel := 0
@@ -3229,6 +3238,8 @@ var arms_sel := 0
 # вкладка «Оружие»: купить или взять с собой нож, пращу или саблю
 func _arms_act(i: int) -> bool:
 	var id: String = KIT_ORDER[i]
+	if KITS[id].has("forged") and not id in kits_own:
+		return false
 	if id in kits_own:
 		kit = id
 		_save()
@@ -3711,7 +3722,7 @@ func _hero_strike() -> void:
 		else:
 			var wid: String = hero.weapon["id"] if _stolen_active() else ""
 			# топор и булава сбивают щит
-			if (wid in ["axe", "mace"] or w.spr=="warhammer") and e.type == "shield":
+			if (wid in ["axe", "mace"] or w.spr=="warhammer" or w.has("cleave")) and e.type == "shield":
 				e.brk_t = 2.5
 			var hooked: bool = w.spr=="sickle" and d>=62 and not _is_civ(e) and not _shield_blocks(e,to.normalized())
 			_hurt_enemy(e, dmg*2 if w.spr=="shamshir" and d>=92 else dmg, to.normalized(), float(w.get("stun", 0.0)))
@@ -3725,13 +3736,13 @@ func _hero_strike() -> void:
 				e.kb = -to.normalized()*minf(390,(d-36)*9)
 				_fx_burst(e.pos+Vector2.UP*40,4,Color("65e2cb"),98,0.18)
 			# у каждого свой отброс: копьё толкает вдаль, щит отшвыривает, топор рубит с разворота
-			var push: float = {"spear": 440.0, "shield": 560.0, "axe": 380.0, "mace": 300.0}.get(wid, 0.0)
+			var push: float = {"spear": 440.0, "shield": 560.0, "axe": 380.0, "mace": 300.0}.get(wid, float(w.get("push", 0.0)))
 			if push > 0.0:
 				e.kb = to.normalized() * push
 			if wid == "shield":
 				e.stun = maxf(e.stun, 1.6)
 			# пчак: второй укол следом
-			if wid == "pchak" and not e.dead:
+			if (wid == "pchak" or w.has("double")) and not e.dead:
 				_hurt_enemy(e, 1, to.normalized(), 0.0)
 			if spin:
 				e.kb = to.normalized() * 420.0
@@ -3812,7 +3823,7 @@ func _quiet_takedown(reach: float) -> bool:
 func _strike_look(w: Dictionary, spin: bool) -> void:
 	var h := hero
 	var wid: String = h.weapon["id"] if _stolen_active() else ("blade" if _blade_active() else kit)
-	var look: String = {"spear": "thrust", "mace": "slam", "warhammer":"slam", "sickle":"hook", "axe": "chop", "shield": "bash", "pchak": "double", "knife": "jab", "sabre": "arc", "blade": "arc"}.get(wid, "arc")
+	var look: String = {"spear": "thrust", "mace": "slam", "warhammer":"slam", "sickle":"hook", "axe": "chop", "shield": "bash", "pchak": "double", "knife": "jab", "sabre": "arc", "blade": "arc", "my_pchak": "double", "my_axe": "chop"}.get(wid, "arc")
 	strikes.append({"reverse":h.reverse_cut,"k": "ring" if spin else look, "p": h.pos + Vector2(0, -28), "a": h.face, "r": float(w["range"]), "arc": float(w["arc"]), "t": 0.24, "c": Color("7ee0ff") if wid == "blade" else Color("fff2c8")})
 	if wid == "knife" and h.combo == 0:
 		h.kb = Vector2.from_angle(h.face) * 300.0      # третий удар — выпад
@@ -4648,6 +4659,8 @@ func _update_pick(dt: float) -> void:
 
 # вещь каравана ложится в мешок: дома уйдёт по цене, на ярмарке её можно продать
 func _to_bag(id: String) -> void:
+	if id == "chertej":
+		smithy.learn(self)
 	hero.bag.append({"id": id, "from": ""})
 	stat["loot"] += 1
 	_float("%s  %d" % [GOODS[id]["name"], int(GOODS[id]["value"])], hero.pos + Vector2(-60, -90), Color("f4d03f"))
@@ -6524,6 +6537,7 @@ func _enter_lair() -> void:
 	# дома инвентарь — это то, что донесено
 	hero.inv = stock_inv
 	_restore_stock_hand()
+	smithy.come_home(self, came)
 	hero.bag = []
 	hero.pick = null
 	hero.charge = 0.0

@@ -30,6 +30,9 @@ static func make(name: String, frame: int) -> Image:
 		"sphere": return F.rim(_sphere())
 		"chertej": return F.rim(_chertej())
 		"kiln": return _kiln()
+		"horn": return F.rim(_horn())
+		"ingot": return F.rim(_ingot())
+		"ingots": return F.rim(_ingots())
 		"sluice": return F.rim(_sluice(frame))
 		"balahana": return _balahana()
 		"blue_pot": return F.rim(_blue_pot(frame))
@@ -766,4 +769,45 @@ static func _wisp(frame: int) -> Image:
 			F.px(i, int(11 + x + sway), 29 - j, Color("eafffb") if u < 0.35 and t < 0.6 else (Color("7ff4e2") if u < 0.75 else Color("27b8b0")))
 	F.box(i, 7, 20, 3, 4, Color("0f4a58"))
 	F.box(i, 13, 20, 3, 4, Color("0f4a58"))
+	return i
+
+
+# домашний горн: кирпич, угли, мехи сбоку
+static func _horn() -> Image:
+	var i := F.blank(60, 62)
+	for y in range(20, 60):
+		for x in range(6, 46):
+			var gap: bool = y % 6 == 5 or posmod(x + (y / 6) * 5, 10) == 0
+			F.px(i, x, y, F.tone(Color("a4603c"), 0.12 - x / 120.0 - (0.28 if gap else 0.0)))
+	F.box(i, 3, 16, 46, 5, F.tone(STONE, 0.05))
+	F.box(i, 3, 16, 46, 1, F.tone(STONE, 0.5))
+	F.ell(i, 26, 16, 18, 5, Color("2a1418"))
+	for k in 16:
+		F.ell(i, 13 + F.h(k, 1, 1051) * 27, 14 + F.h(k, 2, 1051) * 4, 2.4, 2.0, Color("ffb43c") if k % 3 else Color("e0561e"))
+	F.ell(i, 26, 44, 11, 11, Color("1c1014"))
+	F.ell(i, 26, 46, 8, 7, Color("e0561e"))
+	F.ell(i, 26, 48, 5, 4, Color("ffd060"))
+	F.box(i, 47, 34, 10, 16, Color("6a3a28"))
+	for k in 4:
+		F.box(i, 47, 35 + k * 4, 10, 1, Color("2a1614"))
+	F.box(i, 45, 40, 3, 4, IRON)
+	F.box(i, 54, 28, 2, 8, TIMBER)
+	return i
+
+
+static func _ingot() -> Image:
+	var i := F.blank(14, 8)
+	F.box(i, 1, 2, 12, 5, IRON)
+	F.box(i, 2, 1, 10, 2, F.tone(IRON, 0.5))
+	F.box(i, 1, 6, 12, 1, F.tone(IRON, -0.4))
+	return i
+
+
+static func _ingots() -> Image:
+	var i := F.blank(36, 26)
+	for q in [[3, 17], [18, 17], [10, 11], [11, 5]]:
+		F.box(i, q[0], q[1], 14, 6, IRON)
+		F.box(i, q[0] + 1, q[1] - 1, 12, 2, F.tone(IRON, 0.55))
+		F.box(i, q[0], q[1] + 5, 14, 1, F.tone(IRON, -0.45))
+	F.box(i, 15, 3, 2, 21, Color("d8c08a"))
 	return i

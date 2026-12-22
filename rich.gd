@@ -25,9 +25,9 @@ static func add(g) -> void:
 	e.offer = {"done": true}
 	e.job = {"run": bek, "step": "sit", "wait": 3.0, "pot": pots[real], "org": g.build_off, "cry": 0.0}
 	for v: Vector2 in [Vector2(9.4, 35.0), Vector2(19.6, 34.6), Vector2(23.6, 36.0)]:
-		var p: Dictionary = g._prop("peacock", v.x, v.y, [], false, "deco", {"cry": 0.0, "to": Vector2.ZERO, "wait": randf_range(1.0, 5.0), "flip": false})
+		var p: Dictionary = g._prop("peacock", v.x, v.y, [], false, "deco", {"cry": 0.0, "goal": Vector2.ZERO, "wait": randf_range(1.0, 5.0), "flip": false})
 		p["home"] = p["pos"]
-		p["to"] = p["pos"]
+		p["goal"] = p["pos"]
 		p["draw"] = func(c, q): _draw_bird(g, c, q)
 
 
@@ -114,9 +114,9 @@ static func update(g, dt: float) -> void:
 		p["wait"] -= dt
 		if p["wait"] <= 0.0:
 			p["wait"] = randf_range(2.5, 6.0)
-			p["to"] = p["home"] + Vector2(randf_range(-60, 60), randf_range(-36, 36))
-			p["flip"] = p["to"].x < p["pos"].x
-		p["pos"] = p["pos"].move_toward(p["to"], 26.0 * dt)
+			p["goal"] = p["home"] + Vector2(randf_range(-60, 60), randf_range(-36, 36))
+			p["flip"] = p["goal"].x < p["pos"].x
+		p["pos"] = p["pos"].move_toward(p["goal"], 26.0 * dt)
 
 
 static func _draw_bird(g, c: CanvasItem, p: Dictionary) -> void:

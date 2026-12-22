@@ -1,0 +1,179 @@
+extends RefCounted
+# Кузница в логове: железо с дела и переплавленное чужое оружие — в свой клинок.
+# Ковка руками: кольцо искр сжимается к заготовке, бей молотом, когда оно ляжет на светлый круг.
+const Pix := preload("res://pix.gd")
+const ANVIL := Vector2(1070, 672)
+const FIRE := Vector2(1172, 672)
+const HITS := 4
+const RING := 26.0           # куда должно сжаться кольцо
+const SLACK := 9.0
+# что куём: сколько железа, что умеет. secret — нужен чертёж из Обсерватории
+const LIST := [
+	{"id": "my_pchak", "iron": 2, "tip": "Второй укол следом, почти без шума"},
+	{"id": "my_axe", "iron": 3, "tip": "Сбивает щиты и отбрасывает"},
+	{"id": "bulat", "iron": 5, "tip": "Режет щиты, 3 урона", "secret": true},
+]
+
+var iron := 0                # железо дома
+var plan := false            # знает секрет булата
+var bag := 0                 # железо, взятое на этом деле
+var pick := 0
+var work := {}               # идёт ковка: {id, ring, hit, miss, flash}
+
+
+func data() -> Dictionary:
+	return {"iron": iron, "plan": plan}
+
+
+func restore(d) -> void:
+	iron = 0
+	plan = false
+	if d is Dictionary:
+		iron = maxi(0, int(d.get("iron", 0)))
+		plan = bool(d.get("plan", false))
+
+
+# вернулся домой: железо и чертёж остаются, если вор не попался
+func come_home(g, came: String) -> void:
+	work = {}
+	if came == "win":
+		iron += bag
+	bag = 0
+
+
+func learn(g) -> void:
+	if not plan:
+		plan = true
+		g._say("Секрет булата! Теперь дома можно сковать булатную саблю.", 5.0)
+
+
+# что ещё не сковано
+func todo(g) -> Array:
+	return LIST.filter(func(r): return not (r["id"] in g.kits_own))
+
+
+# чужое оружие в сумке или в руке, которое можно переплавить
+func scrap(g) -> int:
+	for i in g.hero.inv.size():
+		if g.hero.inv[i].get("k", "") == "weapon":
+			return i
+	return -2 if g.hero.weapon != null else -1
+
+
+func melt(g) -> bool:
+	var i := scrap(g)
+	if i == -1:
+		return false
+	if i == -2:
+		g.hero.weapon = null
+	else:
+		g.hero.inv.remove_at(i)
+	iron += 1
+	g._sfx("scrape", null, -4.0)
+	g._save()
+	return true
+
+
+func objects(g, out: Array) -> void:
+	var left := todo(g)
+	if not left.is_empty():
+		var r: Dictionary = left[pick % left.size()]
+		var known: bool = plan or not r.has("secret")
+		out.append({"kind": "anvil", "pos": ANVIL, "r": 62.0, "solid": Rect2(ANVIL + Vector2(-28, -18), Vector2(56, 20)), "id": r["id"],
+			"verb": "ковать: " + String(g.KITS[r["id"]]["name"]).to_lower(),
+			"info": "железо %d/%d · %s" % [iron, r["iron"], r["tip"]] if known else "нужен чертёж из Обсерватории",
+			"act": func(): return start(g, r), "fail": "Мало железа" if known else "Нет чертежа",
+			"alt": "другое" if left.size() > 1 else "", "alt_act": func(): pick += 1})
+	else:
+		out.append({"kind": "anvil", "pos": ANVIL, "r": 62.0, "solid": Rect2(ANVIL + Vector2(-28, -18), Vector2(56, 20)), "id": "", "verb": "наковальня", "info": "всё уже сковано", "act": func(): return true})
+	var i := scrap(g)
+	var name := ""
+	if i != -1:
+		name = String(g.WEAPONS[g.hero.weapon["id"] if i == -2 else g.hero.inv[i]["id"]]["name"]).to_lower()
+	out.append({"kind": "melt", "pos": FIRE, "r": 56.0, "solid": Rect2(FIRE + Vector2(-26, -20), Vector2(52, 22)),
+		"verb": "переплавить: " + name if name != "" else "горн", "info": "железо: %d" % iron,
+		"act": func(): return melt(g), "done": "+1 железо", "fail": "Нужно чужое оружие"})
+
+
+func start(g, r: Dictionary) -> bool:
+	if r.has("secret") and not plan or iron < int(r["iron"]):
+		return false
+	# встать сбоку, чтобы заготовку было видно
+	g.den.pos = ANVIL + Vector2(-48, 10)
+	g.den.face = Vector2.RIGHT
+	work = {"id": r["id"], "iron": int(r["iron"]), "ring": 90.0, "hit": 0, "miss": 0, "flash": 0.0}
+	return true
+
+
+func update(g, dt: float) -> void:
+	work["flash"] = maxf(0.0, float(work["flash"]) - dt)
+	if g.inp["move"].length() > 0.1:
+		work = {}            # отошёл: железо цело
+		return
+	work["ring"] -= dt * (62.0 + 14.0 * int(work["hit"]))
+	var struck: bool = g.inp["interact"] or g.inp.get("left_click", false)
+	if struck:
+		strike(g, absf(float(work["ring"]) - RING) < SLACK)
+	elif work["ring"] < RING - SLACK - 6.0:
+		strike(g, false)
+
+
+func strike(g, good: bool) -> void:
+	work["ring"] = 90.0
+	work["flash"] = 0.16
+	if good:
+		work["hit"] += 1
+		g._sfx("click", null, 0.0)
+	else:
+		work["miss"] += 1
+		g._sfx("scrape", null, -6.0)
+	if work["miss"] >= 3:
+		# заготовка треснула: пропал один кусок железа
+		iron = maxi(0, iron - 1)
+		g.den.pop("Треснуло!", ANVIL + Vector2(0, -120))
+		work = {}
+		g._save()
+	elif work["hit"] >= HITS:
+		var id: String = work["id"]
+		iron -= int(work["iron"])
+		work = {}
+		g.kits_own.append(id)
+		g.kit = id
+		g._sfx("coin", null, -2.0)
+		g.den.pop("Сковал: %s!" % String(g.KITS[id]["name"]).to_lower(), ANVIL + Vector2(0, -120))
+		g._save()
+
+
+# ---------- рисование ----------
+
+func draw(g, c, o: Dictionary) -> void:
+	var p: Vector2 = o["pos"]
+	Pix.shadow(c, p + Vector2(0, -3), 30.0, 0.45)
+	if o["kind"] == "melt":
+		Pix.spr(c, "horn", p, 3)
+		c.draw_circle(p + Vector2(0, -20), 9.0 + sin(g.time * 7.0) * 2.0, Color(1.0, 0.62, 0.2, 0.55))
+		for k in 4:
+			var ph := fmod(g.time * 0.7 + k * 0.25, 1.0)
+			c.draw_rect(Rect2(p + Vector2(sin(ph * 8.0 + k) * 9.0, -40.0 - ph * 40.0), Vector2(3, 3)), Color(1.0, 0.7, 0.3, 1.0 - ph))
+		for k in mini(iron, 6):
+			Pix.spr(c, "ingot", p + Vector2(40 + (k % 2) * 16, 4 - (k / 2) * 9), 3)
+		return
+	Pix.spr(c, "anvil", p, 3)
+	if work.is_empty():
+		return
+	# раскалённая заготовка остывает к моменту удара, кольцо сжимается
+	var at := p + Vector2(0, -34)
+	var ring: float = work["ring"]
+	c.draw_rect(Rect2(at + Vector2(-24, -4), Vector2(48, 7)), Color("fff0b0").lerp(Color("ff6a20"), clampf(1.0 - ring / 90.0, 0.0, 1.0)))
+	c.draw_circle(at, 30.0, Color(1.0, 0.5, 0.15, 0.18))
+	c.draw_arc(at, RING, 0.0, TAU, 40, Color(1.0, 0.95, 0.75, 0.85), SLACK)
+	var ok := absf(ring - RING) < SLACK
+	c.draw_arc(at, maxf(4.0, ring), 0.0, TAU, 48, Color("7ef0a0") if ok else Color("ff9a3a"), 5.0)
+	if work["flash"] > 0.0:
+		for k in 10:
+			var v := Vector2.from_angle(k * TAU / 10.0 + 0.3) * (50.0 - float(work["flash"]) * 180.0)
+			c.draw_rect(Rect2(at + v, Vector2(4, 4)), Color("ffe08a"))
+	for k in HITS:
+		c.draw_rect(Rect2(p + Vector2(-38 + k * 20, -112), Vector2(14, 8)), Color("f4d03f") if k < int(work["hit"]) else Color("3a3048"))
+	for k in int(work["miss"]):
+		c.draw_rect(Rect2(p + Vector2(-38 + k * 20, -100), Vector2(14, 5)), Color("e0453a"))

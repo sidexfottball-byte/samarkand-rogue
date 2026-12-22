@@ -183,6 +183,7 @@ func objects(g) -> Array:
 	_kitchen(g, out)
 	_decor(g, out)
 	_pets(g, out)
+	g.smithy.objects(g, out)
 	return out
 
 
@@ -436,7 +437,9 @@ func _hall(g, out: Array) -> void:
 		var id: String = g.KIT_ORDER[i]
 		var kd: Dictionary = g.KITS[id]
 		var own: bool = id in g.kits_own
-		out.append({"kind": "kit", "id": id, "pos": Vector2(494 + i * 44, 128) if i<8 else Vector2(520+100*(i-8),218), "r": 72.0 if i<8 else 52.0,
+		if kd.has("forged") and not own:
+			continue            # своё сначала надо сковать (smithy.gd)
+		out.append({"kind": "kit", "id": id, "pos": Vector2(494 + i * 44, 128) if i<8 else Vector2([520,620,706,1006,1076][i-8],218), "r": 72.0 if i<8 else 52.0,
 			"info": kd.desc if id in ["sickle","warhammer","crossbow","scatter","halberd"] else "", "verb": ("взять" if own else "купить") + ": " + String(kd["name"]).to_lower(), "price": -1 if own else int(kd["cost"]),
 			"act": func(): return g._arms_act(i), "done": "С собой"})
 	var k := 0
@@ -684,6 +687,12 @@ func update(g, dt: float) -> void:
 		if o.has("solid"):
 			solids.append(o["solid"])
 	motion = g.inp["move"].limit_length(1.0)
+	if not g.smithy.work.is_empty():
+		motion = Vector2.ZERO
+		_order_reveal = 0.0
+		_sale_target = {}
+		g.smithy.update(g, dt)
+		return
 	if not cook.is_empty():
 		motion = Vector2.ZERO
 		_order_reveal = 0.0
@@ -834,7 +843,7 @@ func draw(g, c) -> void:
 			_tag(g, c, o["pos"] + Vector2(0, 20 if o.kind!="kit" else (20 if g.KIT_ORDER.find(o.id)%2 else 0)), price)
 	if preview_order:
 		_draw_unclaimed_order_prompt(g, c, near)
-	elif carry == "" and cook.is_empty():
+	elif carry == "" and cook.is_empty() and g.smithy.work.is_empty():
 		_draw_prompt(g, c, near)
 	elif carry != "":
 		_preview(g,c,list)
@@ -970,6 +979,8 @@ func _draw_prompt(g, c, o: Dictionary) -> void:
 func _draw_object(g, c, o: Dictionary) -> void:
 	var p: Vector2 = o["pos"]
 	match o["kind"]:
+		"anvil", "melt":
+			g.smithy.draw(g, c, o)
 		"lessons":
 			Pix.shadow(c, p, 22.0, 0.4)
 			Pix.spr(c, "straw", p + Vector2(0, 4), 3)

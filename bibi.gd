@@ -42,6 +42,8 @@ static func fill(g) -> void:
 	Places._loot(g, "coinpile", 9.6, 20.0, "Плата каменщикам", 40, 1.0)
 	Places._chest(g, 56.4, 30.6, "Сундук подрядчика", 58, 3)
 	Places._loot(g, "kumgan", 54.4, 20.0, "Серебряный кумган", 30, 0.7)
+	Tricks.iron(g, 45.6, 31.8)
+	Tricks.iron(g, 25.0, 9.2)
 	# главный айван
 	Places._pillars(g, [Vector2(25.0, 7.0), Vector2(39.0, 7.0)])
 	Places._loot(g, "scrolls", 23.4, 5.4, "Чертежи арки", 26, 1.1, 22.0)

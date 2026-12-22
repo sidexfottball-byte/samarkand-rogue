@@ -12,6 +12,8 @@ static func add(g) -> void:
 	Tricks.wonder(g, "kiln", 30.0, 4.9)
 	for v: Vector2 in [Vector2(13.6, 6.9), Vector2(13.9, 8.5), Vector2(15.3, 9.3)]:
 		Tricks.coals(g, v.x, v.y)
+	for v: Vector2 in [Vector2(5.4, 9.0), Vector2(6.6, 15.0), Vector2(17.0, 12.0)]:
+		Tricks.iron(g, v.x, v.y)
 	var wheels: Array = g.props.filter(func(p): return p["name"] == "mill")
 	wheels = wheels.filter(func(p): return p["pos"].distance_to((Vector2(32, 36) + g.build_off) * TS) < 1400.0)
 	var gate := Places._use(g, "sluice", 24.0, 34.6, g._circ(14), "Закрыть шлюз", turn)

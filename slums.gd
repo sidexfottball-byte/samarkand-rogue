@@ -18,6 +18,7 @@ static func add(g) -> void:
 	for v: Vector2 in [Vector2(5.0, 21.8), Vector2(58.8, 21.8), Vector2(24.4, 7.4), Vector2(29.4, 38.8)]:
 		all.append(Places._use(g, "bowl", v.x, v.y, [], "Дать разбойникам %d монет" % TOLL, func(gm, _p): pay(gm, bowl)))
 	bowl["all"] = all
+	Tricks.iron(g, 5.2, 9.6)
 	var men := []
 	for e in g.enemies:
 		if e.gang and Rect2(g.build_off * TS, Vector2(64, 44) * TS).has_point(e.pos):
