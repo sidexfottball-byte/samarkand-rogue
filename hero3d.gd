@@ -9,7 +9,8 @@ const DIRS := ["down", "se", "right", "ne", "up"]
 const W := 62
 const H := 60
 
-static var on := false          # F2 в игре: новый вор или прежний
+static var on := true           # F2 в игре: новый вор или прежний
+const SAME := {"walk": ["stride", 3], "run": ["stride", 3], "sneak": ["prowl", 3]}      # короткие походки: каждый третий кадр
 static var _strips := {}
 
 
@@ -25,6 +26,9 @@ static func frame(style: String, dir: String, anim: String, f: int) -> Array:
 	anim = anim.trim_prefix("upper_").trim_prefix("feet_")
 	var smooth := anim.begins_with("smooth_")
 	anim = anim.trim_prefix("smooth_")
+	if SAME.has(anim):
+		f = f % 4 * int(SAME[anim][1])
+		anim = SAME[anim][0]
 	if not Grips.HAND.has(anim):
 		return []
 	var hands: Array = Grips.HAND[anim][dir]
@@ -36,14 +40,14 @@ static func frame(style: String, dir: String, anim: String, f: int) -> Array:
 		return []
 	var art := strip.get_region(Rect2i(i * W, row * H, W, H))
 	var hand := Vector2(hands[i][0], hands[i][1])
-	if part != 2:
+	if part != 2 and not (dir in ["up", "ne"] and anim in ["sip", "eat", "play"]):
 		_hold(art, anim, clampi(int(f / 8.0), 0, 3) if smooth else f, hand)
 	return [art, hand]
 
 
 # нож, отмычка, кошелёк и лепёшка те же, что у прежнего вора
 static func _hold(art: Image, anim: String, f: int, hand: Vector2) -> void:
-	if not anim in ["takedown", "steal", "pick", "eat"]:
+	if not anim in ["takedown", "steal", "pick", "eat", "sip", "play", "dig"]:
 		return
 	var arm = Rig._pose(anim, f).arm
 	if arm != null and arm.get("item", "") != "":

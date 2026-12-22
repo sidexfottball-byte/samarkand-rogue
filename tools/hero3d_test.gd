@@ -20,9 +20,9 @@ static func _all(g, H) -> bool:
 	if g.Pix.detailed("rig:hero:right:stride", 3).get_image().get_data() == old: return _no("F2 не сменил вора")
 	for style in ["hero_doppi", "hero_chapan", "guard"]:
 		if not H.frame(style, "down", "stride", 0).is_empty(): return _no("чужая одежда " + style)
-	if not H.frame("hero", "down", "yawn", 0).is_empty(): return _no("нет зевка, а кадр есть")
+	if not H.frame("hero", "down", "нет_такого", 0).is_empty(): return _no("кадр из ниоткуда")
 	# всё, что просит игра в бою и на ходу
-	for anim in ["breathe", "idle", "crouch", "stride", "prowl", "dash", "hurt", "die", "steal", "pick", "drag", "eat", "climb", "vault"] + ["slash", "return_cut", "stab", "throw", "kick", "takedown", "sidestep", "retreat", "tumble", "pivot", "brace", "crush", "hook", "haul", "sweep", "toss", "drawbow", "loose", "span", "blast", "prime", "fire", "reload"].map(func(a): return "smooth_" + a):
+	for anim in ["breathe", "idle", "crouch", "stride", "prowl", "dash", "hurt", "die", "steal", "pick", "drag", "eat", "climb", "vault", "yawn", "sip", "play", "doze", "warm", "point", "search", "beckon", "dig", "alert", "walk", "run", "sneak"] + ["slash", "return_cut", "stab", "throw", "kick", "takedown", "sidestep", "retreat", "tumble", "pivot", "brace", "crush", "hook", "haul", "sweep", "toss", "drawbow", "loose", "span", "blast", "prime", "fire", "reload"].map(func(a): return "smooth_" + a):
 		var smooth: bool = anim.begins_with("smooth_")
 		for dir in ["down", "se", "right", "ne", "up"]:
 			var seen := {}
