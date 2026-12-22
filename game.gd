@@ -306,6 +306,7 @@ class Hero:
 	var steal = null
 	var pick = null
 	var hush := 1.0         # рядом ревёт мельница: шагов не слышно (craft.gd)
+	var calm := 1.0         # дар джинна: тихий шаг до конца вылазки
 	var ride = null         # бежит по крышам или скользит по канату сам (tricks.gd)
 	var knives := 4
 	var weapon = null
@@ -3895,6 +3896,8 @@ func _use_weapon() -> void:
 
 
 func _hurt_enemy(e: Enemy, dmg: int, dir: Vector2, stun: float) -> void:
+	if e.job.has("ward") and e.job["ward"].call(self, e):
+		return
 	if _is_civ(e):
 		_hurt_civ(e, dmg, dir, stun)
 		return
@@ -3930,6 +3933,9 @@ func _hurt_enemy(e: Enemy, dmg: int, dir: Vector2, stun: float) -> void:
 
 
 func _kill_enemy(e: Enemy, silent: bool) -> void:
+	if e.job.has("end"):
+		e.job["end"].call(self, e)
+		return
 	_sfx("thud" if silent else "hit", e.pos, -3.0)
 	if silent:
 		zoom_hit = 0.55
@@ -4850,6 +4856,9 @@ func _update_enemy(e: Enemy, dt: float) -> void:
 	if e.type == "citizen":
 		_update_citizen(e, dt)
 		return
+	if e.job.has("brain"):
+		e.job["brain"].call(self, e, dt)     # джинн (jinn.gd)
+		return
 	e.brk_t = maxf(0.0, e.brk_t - dt)
 	if e.type == "hound":
 		_update_hound(e, dt)
@@ -5421,7 +5430,7 @@ func _draw_world() -> void:
 	_draw_traps(c)
 	# конусы зрения
 	for e: Enemy in enemies:
-		if not e.dead and e.stun <= 0.0 and _in_view(e.pos, 500.0) and e.type != "citizen" and not e.straw:
+		if not e.dead and e.stun <= 0.0 and _in_view(e.pos, 500.0) and e.type != "citizen" and not e.straw and not e.job.has("brain"):
 			if e.type == "merchant" and e.state != "watch":
 				continue
 			_draw_cone(e)
@@ -6049,6 +6058,9 @@ func _guard_idle(e: Enemy) -> String:
 
 func _draw_enemy(e: Enemy) -> void:
 	var c := world
+	if e.job.has("draw"):
+		e.job["draw"].call(self, e)
+		return
 	if e.type == "hound":
 		_draw_hound(e)
 		return

@@ -31,6 +31,10 @@ static func make(name: String, frame: int) -> Image:
 		"chertej": return F.rim(_chertej())
 		"kiln": return _kiln()
 		"horn": return F.rim(_horn())
+		"jinn_jug": return F.rim(_jinn_jug(frame))
+		"jinn": return _jinn(frame)
+		"piyoz": return F.rim(_piyoz())
+		"sabzi": return F.rim(_sabzi())
 		"ingot": return F.rim(_ingot())
 		"ingots": return F.rim(_ingots())
 		"sluice": return F.rim(_sluice(frame))
@@ -810,4 +814,109 @@ static func _ingots() -> Image:
 		F.box(i, q[0] + 1, q[1] - 1, 12, 2, F.tone(IRON, 0.55))
 		F.box(i, q[0], q[1] + 5, 14, 1, F.tone(IRON, -0.45))
 	F.box(i, 15, 3, 2, 21, Color("d8c08a"))
+	return i
+
+
+# медный кувшин с печатью; 1 — пробка выбита
+static func _jinn_jug(frame: int) -> Image:
+	var i := F.blank(36, 48)
+	var c := Color("b8743a")
+	F.ell(i, 17.5, 44, 11, 3, F.tone(c, -0.5))
+	F.lathe(i, 17.5, 10, F.curve([[0, 4.0], [5, 4.4], [10, 9.0], [18, 13.5], [26, 11.0], [34, 7.0]]), c, 0.6)
+	for x in range(-11, 12):
+		if absi(x) % 4 < 2:
+			F.box(i, 17 + x, 25, 2, 2, Color("3fc0d0"))
+	F.box(i, 7, 22, 22, 1, Color("f0c878"))
+	F.box(i, 7, 29, 22, 1, Color("f0c878"))
+	for k in 12:
+		var a := -PI * 0.55 + k * PI * 1.05 / 11.0
+		F.box(i, int(28 + cos(a) * 5), int(19 + sin(a) * 9), 2, 2, F.tone(c, -0.1))
+	if frame == 0:
+		F.box(i, 13, 5, 10, 6, Color("8a2f2a"))
+		F.box(i, 15, 3, 6, 3, Color("a8402f"))
+		F.box(i, 16, 7, 4, 3, Color("f0c878"))
+	else:
+		F.ell(i, 17.5, 10, 4.4, 1.8, Color("0c1424"))
+	return i
+
+
+# джинн: 0 — руки скрещены, 1 — колдует, 2 — выдохся
+static func _jinn(frame: int) -> Image:
+	var i := F.blank(104, 112)
+	var c := Color("3f7fd0")
+	var cx := 52
+	# хвост из дыма закручивается к земле
+	for j in 50:
+		var t := j / 50.0
+		var x := cx + sin(t * 5.5) * 11.0 * t
+		F.ell(i, x, 62 + j * 0.96, 17.0 * (1.0 - t) + 2.5, 5.0, F.tone(c, -0.1 - t * 0.25))
+		F.ell(i, x - 5 * (1.0 - t), 61 + j * 0.96, 6.0 * (1.0 - t) + 1.0, 3.0, F.tone(c, 0.22 - t * 0.2))
+	# грудь и плечи
+	F.ell(i, cx, 50, 21, 17, F.tone(c, -0.05))
+	F.ell(i, cx - 8, 46, 10, 9, F.tone(c, 0.22))
+	F.ell(i, cx + 8, 46, 10, 9, F.tone(c, 0.08))
+	F.box(i, cx - 1, 42, 2, 18, F.tone(c, -0.35))
+	F.box(i, cx - 18, 62, 36, 6, Color("a8352f"))
+	F.box(i, cx - 18, 62, 36, 1, Color("f0c050"))
+	F.ell(i, cx, 65, 4, 4, Color("f0c050"))
+	# руки
+	if frame == 1:
+		for sx: int in [-1, 1]:
+			F.line(i, Vector2(cx + sx * 20, 44), Vector2(cx + sx * 36, 28), 9, F.tone(c, 0.05 - 0.12 * sx))
+			F.line(i, Vector2(cx + sx * 36, 28), Vector2(cx + sx * 32, 9), 8, F.tone(c, 0.12 - 0.12 * sx))
+			F.box(i, cx + sx * 33 - 5, 15, 11, 5, Color("f0c050"))
+			F.ell(i, cx + sx * 32, 7, 7, 7, Color(1.0, 0.6, 0.2, 0.7))
+			F.ell(i, cx + sx * 32, 7, 4, 4, Color("fff0a0"))
+	elif frame == 2:
+		for sx: int in [-1, 1]:
+			F.line(i, Vector2(cx + sx * 20, 44), Vector2(cx + sx * 29, 64), 9, F.tone(c, -0.02 - 0.12 * sx))
+			F.line(i, Vector2(cx + sx * 29, 64), Vector2(cx + sx * 27, 80), 7, F.tone(c, -0.1 - 0.1 * sx))
+			F.box(i, cx + sx * 28 - 5, 72, 10, 5, Color("f0c050"))
+	else:
+		for sx: int in [-1, 1]:
+			F.line(i, Vector2(cx + sx * 20, 43), Vector2(cx + sx * 25, 54), 9, F.tone(c, 0.05 - 0.12 * sx))
+		F.line(i, Vector2(cx - 24, 56), Vector2(cx + 14, 50), 8, F.tone(c, 0.18))
+		F.line(i, Vector2(cx + 24, 56), Vector2(cx - 12, 55), 8, F.tone(c, -0.02))
+		F.box(i, cx - 20, 50, 5, 9, Color("f0c050"))
+		F.box(i, cx + 15, 51, 5, 9, Color("d8a030"))
+	# голова: чалма, рога, борода
+	F.ell(i, cx, 26, 11, 12, F.tone(c, 0.14))
+	for sx: int in [-1, 1]:
+		F.line(i, Vector2(cx + sx * 9, 15), Vector2(cx + sx * 17, 6), 4, Color("e8dcc0"))
+		F.line(i, Vector2(cx + sx * 17, 7), Vector2(cx + sx * 16, 1), 2, Color("fff6dc"))
+		F.line(i, Vector2(cx + sx * 11, 26), Vector2(cx + sx * 16, 22), 3, F.tone(c, 0.05))
+		F.ell(i, cx + sx * 15, 27, 1.6, 1.6, Color("f0c050"))
+	F.ell(i, cx, 14, 13, 6.5, Color("e6b43c"))
+	F.ell(i, cx - 3, 11, 9, 4.6, Color("ffd86a"))
+	F.line(i, Vector2(cx - 12, 15), Vector2(cx + 9, 9), 2, Color("b07a20"))
+	F.ell(i, cx, 14, 3, 3, Color("d8342f"))
+	F.box(i, cx - 7, 22, 5, 2, Color("14203c"))
+	F.box(i, cx + 3, 22, 5, 2, Color("14203c"))
+	F.box(i, cx - 7, 24, 5, 3, Color("fff0a0") if frame != 2 else Color("8ab0d8"))
+	F.box(i, cx + 3, 24, 5, 3, Color("fff0a0") if frame != 2 else Color("8ab0d8"))
+	F.box(i, cx - 1, 25, 3, 5, F.tone(c, -0.15))
+	for x in range(-7, 8):
+		F.box(i, cx + x, 31, 1, 12 - absi(x), Color("16264a"))
+	F.box(i, cx - 4, 32, 9, 2, Color("fff6e0") if frame == 1 else Color("0c1428"))
+	return F.rim(i)
+
+
+static func _piyoz() -> Image:
+	var i := F.blank(24, 28)
+	F.lathe(i, 11.5, 6, F.curve([[0, 1.5], [4, 3.0], [9, 9.0], [14, 8.6], [19, 2.0]]), Color("b8683a"), 0.6)
+	for x: int in [6, 9, 13, 16]:
+		F.line(i, Vector2(11.5, 9), Vector2(x, 19), 1, Color("8a4426"))
+	for x: int in [8, 11, 15]:
+		F.line(i, Vector2(11, 7), Vector2(x, 0), 1, Color("7aa848"))
+	return i
+
+
+static func _sabzi() -> Image:
+	var i := F.blank(28, 30)
+	for k in 19:
+		F.ell(i, 17 - k * 0.6, 9 + k, 5.2 - k * 0.24, 1.8, F.tone(Color("f0a030"), 0.2 - k * 0.02))
+	for k in 5:
+		F.box(i, 11 - k % 2 * 2 + (4 - k), 12 + k * 3, 4, 1, Color("c87418"))
+	for x: int in [13, 17, 21, 24]:
+		F.line(i, Vector2(17, 8), Vector2(x, 0), 2, Color("5a9a3c"))
 	return i

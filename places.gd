@@ -218,7 +218,8 @@ const LIFE := {"caravan": "res://caravan.gd", "gur": "res://gur.gd", "bibi": "re
 	"craft": "res://craft.gd", "rich": "res://rich.gd", "slums": "res://slums.gd", "village": "res://village.gd", "oldgrave": "res://grave.gd"}
 
 static func update(g, dt: float) -> void:
-	g.hero.hush = 1.0
+	g.hero.hush = g.hero.calm
+	preload("res://jinn.gd").update(g, dt)
 	preload("res://tricks.gd").update(g, dt)
 	if LIFE.has(g.lvl.key):
 		load(LIFE[g.lvl.key]).update(g, dt)
@@ -247,6 +248,7 @@ static func fill(g, id: String) -> void:
 		"oldgrave":
 			_oldgrave(g)
 			load("res://grave.gd").add(g)
+	load("res://jinn.gd").add(g, id)
 	for tr in MAPS[id].get("traps", []):
 		g.traps.append({"t": Vector2i(tr[0], tr[1]) + Vector2i(g.build_off), "seen": false, "sprung": false})
 

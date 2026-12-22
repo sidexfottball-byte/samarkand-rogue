@@ -27,6 +27,8 @@ XDG_DATA_HOME="$TMP/city" timeout 300 "$GODOT" --headless --fixed-fps 60 --path 
 XDG_DATA_HOME="$TMP/kok" timeout 300 "$GODOT" --headless --fixed-fps 60 --path . -- --scn --only=koksaray_test >"$TMP/kok.log" 2>&1 &
 mkdir -p "$TMP/smithy"
 XDG_DATA_HOME="$TMP/smithy" timeout 300 "$GODOT" --headless --fixed-fps 60 --path . -- --scn --only=smithy_test >"$TMP/smithy.log" 2>&1 &
+mkdir -p "$TMP/jinn"
+XDG_DATA_HOME="$TMP/jinn" timeout 300 "$GODOT" --headless --fixed-fps 60 --path . -- --scn --only=jinn_test >"$TMP/jinn.log" 2>&1 &
 PLACES="gur bibi observatory craft rich slums village oldgrave"
 for pl in $PLACES; do
   mkdir -p "$TMP/p_$pl"
@@ -38,6 +40,11 @@ out=$(cat "$TMP/smithy.log")
 echo "$out" | grep -E "^ONLY |SCRIPT ERROR|Parse Error" || true
 echo "$out" | grep -qE "SCRIPT ERROR|Parse Error" && fail=1
 grep -q "ONLY smithy ok=true" <<< "$out" || { echo "ПЛОХО: кузница в логове"; fail=1; }
+
+out=$(cat "$TMP/jinn.log")
+echo "$out" | grep -E "^ONLY |SCRIPT ERROR|Parse Error" || true
+echo "$out" | grep -qE "SCRIPT ERROR|Parse Error" && fail=1
+grep -q "ONLY jinn ok=true" <<< "$out" || { echo "ПЛОХО: джинны и загадки"; fail=1; }
 
 for pl in $PLACES; do
   grep -E "^ONLY |SCRIPT ERROR|Parse Error" "$TMP/p_$pl.log" || true

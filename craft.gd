@@ -49,6 +49,6 @@ static func update(g, _dt: float) -> void:
 	for p in g.props:
 		if p["name"] == "mill" and p.has("gate") and p["gate"]["open"]:
 			if g.hero.pos.distance_to(p["pos"]) < ROAR:
-				g.hero.hush = 0.12
+				g.hero.hush = minf(g.hero.hush, 0.12)
 			if randf() < 0.25:
 				g._fx_burst(p["pos"] + Vector2(randf_range(-40, 40), -6), 1, Color("cfeefc"), 90.0, 0.4)
