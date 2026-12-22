@@ -40,6 +40,19 @@ static func add(g, id: String) -> void:
 	var p := Places._use(g, "jinn_jug", SPOTS[id].x, SPOTS[id].y, g._circ(14), "Откупорить кувшин", open)
 	p["jug"] = {"step": "shut", "t": 0.0, "ask": ASK[(g.day_n * 3 + SPOTS.keys().find(id)) % ASK.size()], "things": [], "e": null}
 	p["draw"] = func(c, q): _draw_jug(g, c, q)
+	p["glow"] = func(): return _glow(g, p)
+
+
+# синий свет: слабый у кувшина, яркий у самого джинна
+static func _glow(g, p: Dictionary) -> Array:
+	var j: Dictionary = p["jug"]
+	match j["step"]:
+		"done": return []
+		"shut": return [p["pos"] + Vector2(0, -50), 130.0, 0.5 + 0.08 * sin(g.time * 3.0), Color(0.45, 0.75, 1.0)]
+		"fight":
+			var hot: bool = j["e"].job["step"] != "smoke"
+			return [j["e"].pos + Vector2(0, -70), 300.0, 1.1 if hot else 0.8, Color(1.0, 0.72, 0.45) if hot else Color(0.5, 0.78, 1.0)]
+	return [p["pos"] + Vector2(0, -60), 310.0, 1.1, Color(0.62, 0.82, 1.0)]
 
 
 # вещи на земле перед джинном

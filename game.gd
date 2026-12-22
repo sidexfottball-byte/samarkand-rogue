@@ -5305,6 +5305,13 @@ func _update_lights() -> void:
 			var at := _lantern_pos(e) - cam_view
 			if at.x > -300.0 and at.x < 1580.0 and at.y > -300.0 and at.y < 1020.0:
 				dyn_lights.append([Vector4(at.x, at.y + 20.0, 230.0, 0.85 * (0.94 + 0.06 * sin(time * 11.0 + e.pos.x))), HONEY])
+	# вещи со своим светом: джинн, огонёк, угли. glow() отдаёт [место, радиус, сила, цвет] или пусто
+	for q in props:
+		if q.has("glow"):
+			var gl: Array = q["glow"].call()
+			if not gl.is_empty() and _in_view(gl[0], gl[1]):
+				var gp: Vector2 = gl[0] - cam_view
+				dyn_lights.append([Vector4(gp.x, gp.y, gl[1], gl[2]), Color(gl[3], 0.0)])
 	var hp := hero.pos - cam_view
 	dyn_lights.append([Vector4(hp.x, hp.y - 24.0, 150.0, 0.40), Color(0.86, 0.84, 0.92, 0.0)])
 	for p in projs:

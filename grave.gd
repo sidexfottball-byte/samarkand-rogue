@@ -18,6 +18,7 @@ static func add(g) -> void:
 		pts.append((v + g.build_off) * TS)
 	var p: Dictionary = g._prop("wisp", PATH[0].x, PATH[0].y, [], false, "deco", {"pts": pts, "i": 0, "off": 0.0, "done": false})
 	p["draw"] = func(c, q): _draw(g, c, q)
+	p["glow"] = func(): return [p["pos"] + Vector2(0, -34), 190.0, 0.9, Color(0.45, 1.0, 0.9)] if shown(g, p) else []
 
 
 static func shown(g, p: Dictionary) -> bool:

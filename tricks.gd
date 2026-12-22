@@ -132,6 +132,10 @@ static func ball(g, a: Vector2, b: Vector2, every: float) -> Dictionary:
 static func _haz(g, name: String, x: float, y: float, d: Dictionary) -> Dictionary:
 	var p: Dictionary = g._prop(name, x, y, [], false, "deco", {"haz": d})
 	p["draw"] = func(c, q): _draw(g, c, q)
+	if d["type"] == "fire":
+		p["glow"] = func(): return [p["pos"] + Vector2(0, -20), 210.0, 0.8, Color(1.0, 0.62, 0.28)] if fire_state(g, d) == 2 else []
+	elif d["type"] == "coals":
+		p["glow"] = func(): return [p["pos"], 120.0, 0.6, Color(1.0, 0.5, 0.25)]
 	return p
 
 
