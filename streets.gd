@@ -58,9 +58,14 @@ func configure() -> void:
 var rep := 0
 var job := -1
 var delivered := 0
-var cargo := false
+# Текущая заказная вещь живёт только в забеге, а не в сохранении.
+var _cargo_job := -1
+var cargo: bool:
+	get:
+		return job >= 0 and job < FEES.size() and _cargo_job == job
 var area := ""
 var doors: Array[Vector2] = []
+var ladders: Array[Vector2] = []
 var sector := 0
 var taken := []
 var searched := []
@@ -81,9 +86,6 @@ var resident := Vector2.ZERO
 var patrol := 0
 var awake := false
 var progress := 0.0
-var rival := Vector2.ZERO
-var rival_state := ""
-var target := 0
 var event := 0
 var event_pos := Vector2.ZERO
 var event_time := 0.0
@@ -95,18 +97,57 @@ var cop_t := -1.0         # через сколько секунд она вой
 var lock := {}            # полоска замка на сундуке хозяина
 var grid: AStarGrid2D
 
+# Короткая подсказка показывается один раз на сохранение, а не при каждой двери.
+const HINTS := {
+	"access": "E — войти у двери или подняться у лестницы",
+	"room": "E у двери — на улицу, у окна — на крышу",
+	"roof": "E у люка — в дом, у лестницы — вниз. Пробел — прыжок",
+	"chest": "E — открыть сундук",
+	"lock": "Нажми E, когда метка в зелёной зоне",
+	"table": "E — взять лепёшку",
+	"screen": "E — спрятаться за ширмой или выйти",
+}
+var seen_hints := {}
+var shown_hint := ""
+var hint_left := 0.0
+
+func update_hint(g, id: String, dt: float) -> void:
+	if shown_hint != id:
+		shown_hint = ""
+		hint_left = 0.0
+	if id.is_empty():
+		return
+	if not seen_hints.has(id):
+		seen_hints[id] = true
+		shown_hint = id
+		hint_left = 4.0
+		if g.live and not g.hero_name.strip_edges().is_empty() and g.shot == "" and g.shotdir == "":
+			g._save()
+	elif shown_hint == id:
+		hint_left = maxf(0.0,hint_left-dt)
+		if hint_left <= 0.0:
+			shown_hint = ""
+
 func data() -> Dictionary:
-	return {"rep":rep,"job":job,"delivered":delivered}
+	return {"rep":rep,"job":job,"delivered":delivered,"hints":seen_hints.keys()}
 
 func restore(d) -> void:
+	_cargo_job = -1
 	if not d is Dictionary:
 		d = {}
+	seen_hints.clear()
+	shown_hint = ""
+	var ids = d.get("hints",[])
+	if ids is Array:
+		for id in ids:
+			if id is String and HINTS.has(id):
+				seen_hints[id] = true
 	rep = clampi(int(d.get("rep",0)), -10, 10)
 	job = clampi(int(d.get("job",-1)), -1, 5)
 	delivered = maxi(0,int(d.get("delivered",0)))
 
 func reset_run() -> void:
-	cargo = false
+	_cargo_job = -1
 	reported = false
 	place = "street"
 	cops = []
@@ -116,6 +157,8 @@ func reset_run() -> void:
 func arrive(g) -> void:
 	area = g.lvl.key
 	doors.clear()
+	ladders.clear()
+	shown_hint = ""
 	place = "street"
 	note_time = 0
 	if not SITES.has(area):
@@ -123,19 +166,31 @@ func arrive(g) -> void:
 	sector = 0 if area == "bazaar" else 3
 	for tile in SITES[area]:
 		var base: Vector2 = tile * 48.0
-		doors.append(clear_point(g,base))
+		var ladder := clear_point(g,base)
+		ladders.append(ladder)
+		doors.append(door_beside(g,ladder))
 	taken = [false,false,false]
 	searched = [false,false,false]
 	exposed = [false,false,false]
 	rooms = [{},{},{}]
 	event = randi_range(0,2)
 	event_time = 100.0
-	event_pos = clear_point(g,doors[0]+Vector2(145,60))
-	target = job-sector if job >= sector and job < sector+3 else randi_range(0,2)
-	rival_state = "approach"
-	rival = Vector2(637,380)
-	if target == 1:
-		rival.x = 78
+	event_pos = clear_point(g,ladders[0]+Vector2(145,60))
+
+# Дверь и лестница различимы без подписей; обе точки доступны с одной улицы.
+func door_beside(g, ladder: Vector2) -> Vector2:
+	for span in [84.0,66.0]:
+		for angle in [PI,0.0,PI*0.75,PI*0.25,-PI*0.75,-PI*0.25,PI/2,-PI/2]:
+			var dst: Vector2 = (ladder+Vector2.RIGHT.rotated(angle)*span).round()
+			var free := true
+			for i in range(1,8):
+				var pt := ladder.lerp(dst,i/7.0)
+				if g._blocked(pt,20) or g._prop_pen(pt,20)>0:
+					free = false
+					break
+			if free:
+				return dst
+	return clear_point(g,ladder+Vector2(-84,0))
 
 func clear_point(g,base: Vector2) -> Vector2:
 	for radius in range(0,241,24):
@@ -149,12 +204,12 @@ func event_name() -> String:
 	return ["потерянный кошелёк","голодный путник","осведомитель"][event]
 
 func finish(g) -> int:
-	if not cargo or job < 0:
+	if not cargo:
 		return 0
 	var fee: int = FEES[job] + maxi(rep,0)*3
 	delivered += 1
 	rep = mini(10,rep+2)
-	cargo = false
+	_cargo_job = -1
 	job = -1
 	g._say("Заказ выполнен • +%d монет, уважение горожан растёт." % fee,5.0)
 	return fee
@@ -170,6 +225,28 @@ func near_door(p: Vector2) -> int:
 			return i
 	return -1
 
+func access_target(p: Vector2, max_distance: float = 44.0) -> Dictionary:
+	var dest := {}
+	var best := minf(44.0,max_distance)
+	for i in doors.size():
+		for is_ladder in [false,true]:
+			var at: Vector2 = ladders[i] if is_ladder else doors[i]
+			var d := p.distance_to(at)
+			if d < best:
+				best = d
+				dest = {"type":"house_access","index":i,"ladder":is_ladder,"label":""}
+	return dest
+
+func enter_from_street(g, tg: Dictionary) -> void:
+	index = tg.index
+	if tg.ladder:
+		roof()
+	else:
+		enter(g,false)
+
+func roof_ladder() -> Vector2:
+	return ROOFS[index].get_center()+Vector2(0,104)
+
 func street(g,dt: float) -> bool:
 	note_time -= dt
 	if g.wanted or g.bell_done or g.ever_chase:
@@ -178,25 +255,25 @@ func street(g,dt: float) -> bool:
 		return false
 	if place != "street":
 		tick_inside(g,dt)
+		if place != "street":
+			update_hint(g,inside_hint(),dt)
+		else:
+			update_hint(g,"",dt)
 		return true
 	event_time -= dt
 	var x: bool = g._jp(KEY_X)
 	var z: bool = g._jp(KEY_Z)
 	var h = g.hero
-	if h.hide != null or h.trade != null or h.sell != null or h.steal != null or h.pick != null or h.faint_t > 0 or h.roll_t > 0 or h.cover_t > 0 or g.hero_drag != null or h.atk_t > 0:
+	if h.hide != null or h.trade != null or h.sell != null or h.steal != null or h.pick != null or h.faint_t > 0 or h.roll_t > 0 or h.cover_t > 0 or g.hero_drag != null or h.atk_t > 0 or h.dead:
+		update_hint(g,"",dt)
 		return false
+	if not access_target(h.pos).is_empty() and g._interact_target(true).get("type","") == "house_access":
+		update_hint(g,"access",dt)
+	else:
+		update_hint(g,"",dt)
 	if event_time > 0 and h.pos.distance_to(event_pos) < 80 and (x or z):
 		resolve_event(g,x)
 		return false
-	var i := near_door(h.pos)
-	if i >= 0 and (x or z):
-		index = i
-		jump = 0
-		if x:
-			roof()
-		else:
-			enter(g,false)
-		return true
 	return false
 
 func resolve_event(g,help: bool) -> void:
@@ -212,9 +289,8 @@ func resolve_event(g,help: bool) -> void:
 				return
 			g.hero.coins -= 10
 			g.heat = maxi(0,g.heat-2)
-			rival_state = "gone" if rival_state == "approach" else rival_state
 		rep = mini(10,rep+1)
-		g._say(["Кошелёк вернулся хозяину. Уважение +1","Путник сыт. Уважение +1","Осведомитель отвлёк гильдию и снял до двух отметок розыска."][event])
+		g._say(["Кошелёк вернулся хозяину. Уважение +1","Путник сыт. Уважение +1","Осведомитель снял до двух отметок розыска."][event])
 	else:
 		g.hero.coins += 20
 		rep = maxi(-10,rep-2)
@@ -270,11 +346,12 @@ func enter(g,window: bool) -> void:
 		cop_t = 12.0
 
 func leave(g) -> void:
+	var via_roof := place == "roof"
 	place = "street"
 	cops = []
 	cop_t = -1.0
 	lock = {}
-	g.hero.pos = doors[index]
+	g.hero.pos = ladders[index] if via_roof else doors[index]
 	g.hero.kb = Vector2.ZERO
 	if g.p2 != null:
 		g.p2["pos"] = g.hero.pos
@@ -296,18 +373,14 @@ func walk(p: Vector2,step: Vector2,bounds: Rect2,blocks: Array) -> Vector2:
 	return p
 
 func tick_inside(g,dt: float) -> void:
-	var x: bool = g._jp(KEY_X)
-	var z: bool = g._jp(KEY_Z)
+	var use: bool = g.inp.interact and g.hero.faint_t <= 0
 	motion = g.inp.move.limit_length(1)
 	if g.hero.faint_t > 0:
 		motion = Vector2.ZERO
-		x = false
-		z = false
 	if motion != Vector2.ZERO:
 		face = motion
 	var step := motion * (112 if g.inp.sneak else 225) * dt
 	if place == "roof":
-		tick_rival(g,dt)
 		land_t = maxf(0,land_t-dt)
 		if jump > 0:
 			jump = maxf(0,jump-dt)
@@ -325,15 +398,10 @@ func tick_inside(g,dt: float) -> void:
 		if g.inp.roll and g.hero.faint_t <= 0:
 			buffered = 0.18
 		buffered = maxf(0,buffered-dt)
-		if x:
-			leave(g)
-		elif z and pos.distance_to(ROOFS[index].get_center()) < 72:
+		if use and pos.distance_to(ROOFS[index].get_center()) < 50:
 			enter(g,true)
-		elif g.inp.interact and rival_state in ["approach","flee"] and pos.distance_to(rival) < 72:
-			if rival_state == "flee":
-				collect(g,target)
-			rival_state = "gone"
-			message("Вор из «Чёрной нити» отступил.")
+		elif use and pos.distance_to(roof_ladder()) < 48:
+			leave(g)
 		elif buffered>0 and absf(pos.x-ROOFS[index].get_center().x)>=100:
 			if motion.x*(pos.x-ROOFS[index].get_center().x)>=0:
 				start_jump()
@@ -341,10 +409,10 @@ func tick_inside(g,dt: float) -> void:
 	else:
 		if hidden:
 			tick_room(g,dt)
-			if g.inp.interact:
+			if use:
 				hidden = false
 			return
-		if pos.distance_to(screen_pos)<61 and g.inp.interact and notice<0.7:
+		if pos.distance_to(screen_pos)<61 and use and notice<0.7 and lock.is_empty():
 			hidden = true
 			notice = 0
 			lock = {}
@@ -353,10 +421,11 @@ func tick_inside(g,dt: float) -> void:
 				cop.saw_hide = cop.sees
 			return
 		pos = walk(pos,step,ROOM_BOUNDS,blocks)
-		if x and pos.distance_to(door) < 80:
+		if use and lock.is_empty() and pos.distance_to(door) < 70:
 			leave(g)
-		elif z and pos.distance_to(window_pos) < 75:
+		elif use and lock.is_empty() and pos.distance_to(window_pos) < 65:
 			roof()
+			pos = ROOFS[index].get_center()
 		else:
 			tick_room(g,dt)
 
@@ -364,7 +433,6 @@ func start_jump() -> void:
 	var side := 1 if pos.x > ROOFS[index].get_center().x else -1
 	var next := index+side
 	if next < 0 or next > 2 or absf(pos.x-ROOFS[index].get_center().x) < 100:
-		message("Подойди к боковому краю соседней крыши.")
 		return
 	origin = pos
 	jump_dir = side
@@ -373,38 +441,13 @@ func start_jump() -> void:
 	landing = Vector2(r.get_center().x-side*130,clampf(pos.y,r.position.y+26,r.end.y-26))
 	jump = 0.42
 
-func tick_rival(g,dt: float) -> void:
-	if rival_state == "approach":
-		if taken[target]:
-			rival_state = "gone"
-			return
-		var goal: Vector2 = ROOFS[target].get_center()
-		rival = rival.move_toward(goal,dt*(34.0 if rival_lift(rival.x) <= 0.0 else 130.0))
-		if rival == goal:
-			taken[target] = true
-			rival_state = "flee"
-			message("«Чёрная нить» забрала добычу! Догони вора и нажми E.")
-	elif rival_state == "flee":
-		rival = rival.move_toward(Vector2(1190 if target != 2 else 78,380),dt*(74.0 if rival_lift(rival.x) <= 0.0 else 190.0))
-		if rival.x >= 1190 or rival.x <= 78:
-			rival_state = "gone"
-			message("Вор скрылся. Добычу можно вернуть в следующем забеге.")
-
-# высота прыжка соперника: дуга над каждым проулком между крышами
-func rival_lift(x: float) -> float:
-	for gap in [433.0, 841.0]:
-		var u: float = (x-gap+62.0)/124.0
-		if u > 0.0 and u < 1.0:
-			return 4.0*u*(1.0-u)*80.0
-	return 0.0
-
 func chest() -> Vector2:
 	return PLANS[sector+index][7]
 
 func collect(g,i: int) -> void:
 	taken[i] = true
-	if job == sector+i:
-		cargo = true
+	if job >= 0 and job < FEES.size() and job == sector+i:
+		_cargo_job = job
 		message("Заказ у тебя. Вынеси добычу через ворота или люк.")
 	else:
 		g.hero.coins += 24
@@ -540,7 +583,7 @@ func tick_cops(g,dt: float) -> bool:
 			awake = true
 			g.ever_chase = true
 			g._sfx("shout",null,0.0)
-			message("Стража с копьями! В окно или за ширму!")
+			message("В дом вошла стража!")
 	var gone: Array = []
 	for cop in cops:
 		cop.sees = sees_hero(cop.pos)
@@ -618,7 +661,11 @@ func status(g) -> String:
 
 func draw_street(g,c) -> void:
 	for i in doors.size():
-		var p := doors[i]
+		var entry := doors[i]
+		c.draw_rect(Rect2(entry-Vector2(25,65),Vector2(50,65)),Color("53372f"))
+		c.draw_rect(Rect2(entry-Vector2(20,60),Vector2(40,58)),Color("955e3b"))
+		c.draw_rect(Rect2(entry+Vector2(10,-32),Vector2(5,5)),GOLD)
+		var p := ladders[i]
 		var col := TEAL if sector+i==job else GOLD
 		# Деревянная приставная лестница с навесом.
 		c.draw_rect(Rect2(p-Vector2(29,98),Vector2(58,98)),Color("382531"))
@@ -644,9 +691,8 @@ func draw_street(g,c) -> void:
 func prompt(g) -> String:
 	if not doors.is_empty() and event_time>0 and event_pos.distance_to(g.hero.pos)<80:
 		return "X  "+["Вернуть","Поделиться едой","Заплатить 10"][event]+"      Z  Обокрасть"
-	var i := near_door(g.hero.pos)
-	if i>=0:
-		return HOMES[sector+i]+":   X  крыша      Z  войти"
+	if shown_hint == "access":
+		return HINTS.access
 	return ""
 
 # строка заказа в углу экрана
@@ -660,11 +706,23 @@ func tiles(c,r: Rect2,a: Color,b: Color) -> void:
 		for x in range(int(r.position.x),int(r.end.x)-36,40):
 			c.draw_rect(Rect2(x+2,y+2,37,21),b.lightened(0.018*((x*3+y*7)%5)))
 
+func inside_hint() -> String:
+	if place == "roof":
+		return "roof"
+	if hidden or pos.distance_to(screen_pos)<61:
+		return "screen"
+	if not lock.is_empty():
+		return "lock"
+	if pos.distance_to(chest())<76 and not taken[index]:
+		return "chest"
+	if pos.distance_to(table_pos)<85 and not searched[index]:
+		return "table"
+	return "room"
+
 func draw_inside(g,c) -> void:
 	var day: bool = g._clock_is_day()
 	c.draw_rect(Rect2(0,0,1280,720),Color("2b3c58") if day else INK)
 	var heading: String = HOMES[sector+index]
-	var hint := ""
 	if place == "roof":
 		Decor.skyline(c,day,g.time,pos.x-640.0)
 		for i in 3:
@@ -684,38 +742,24 @@ func draw_inside(g,c) -> void:
 			for k in 4:
 				Decor.block(c,r.position.x+12,r.end.y-21-k*5,r.size.x-24,3,Color("875041"))
 			Decor.facade(c,r,sector+i,day)
+			# Верх лестницы возле переднего края, отдельно от люка в дом.
+			var lp := center + Vector2(0,104)
+			for sx in [-18,18]:
+				c.draw_rect(Rect2(lp+Vector2(sx-3,-14),Vector2(6,56)),Color("a76939"))
+			for k in 4:
+				c.draw_rect(Rect2(lp+Vector2(-18,-10+k*13),Vector2(36,4)),GOLD)
 			Pix.spr(c,"lantern",r.position+Vector2(35,235),2)
 			Decor.glow(c,r.position+Vector2(35,215),79,g.time)
 			panel(c,Rect2(center.x-113,r.position.y-61,226,40))
 			label(c,Vector2(center.x-113,r.position.y-34),HOMES[sector+i],18,TEAL if job==sector+i else GOLD,226)
-		if rival_state in ["approach","flee"]:
-			var left := target==2 and rival_state=="flee" or target==0 and rival_state=="approach"
-			var up := rival_lift(rival.x)
-			if up > 0.0:
-				Pix.shadow(c,rival,22.0-up*0.1,0.48-up*0.003)
-				var u := clampf((rival.x-(433.0 if rival.x<637.0 else 841.0)+62.0)/124.0,0.0,1.0)
-				if left:
-					u = 1.0-u
-				Pix.spr(c,"rig:citizen2:right:vault",(rival-Vector2(0,up)).round(),3,mini(4,int(u*5)),left)
-			else:
-				person(c,"citizen2",rival,Vector2.LEFT if left else Vector2.RIGHT,g.time)
-			var tag := Vector2(clampf(rival.x-85,5,1105),rival.y-109-up)
-			c.draw_rect(Rect2(tag,Vector2(170,25)),INK)
-			label(c,tag+Vector2(0,18),"Чёрная нить",16,Color("ffb69e"),170)
-			if rival_state == "flee":
-				Pix.spr(c,"sack",rival+Vector2(19,-22),2)
 		g.air.weather_pass(c,Vector2.ZERO)
 		heading = "Крыши  /  "+heading
-		hint = "Пробел  прыжок      Z  в окно      X  вниз"+("      E  перехватить вора" if rival_state in ["approach","flee"] else "")
 	else:
 		Decor.interior(self,g,c,day)
 		if day:
 			var dx := clampf(g.air.slant*190,195-window_pos.x,1090-window_pos.x)
 			for k in 3:
 				g.air.shaft(c,window_pos+Vector2(k*30-30,-47),Vector2(dx,318),25,g.air.beam*0.36)
-		panel(c,Rect2(door.x-54,565,108,32))
-		label(c,door+Vector2(-55,34),"X  Дверь",16,PAPER,110)
-		label(c,window_pos+Vector2(-60,-11),"Z  Окно",15,PAPER,120)
 		for cop in cops:
 			var cp: Vector2 = cop.pos
 			person(c,"guard",cp,cop.face,g.time,not cop.moving)
@@ -732,12 +776,6 @@ func draw_inside(g,c) -> void:
 		c.draw_rect(Rect2(812,54,300,9),Color("493d46"))
 		c.draw_rect(Rect2(812,54,300*notice,9),Color("f67259"))
 		label(c,Vector2(812,42),"Тревога!" if exposed[index] else ("Житель на ногах" if awake else "Житель спит"),16,GOLD)
-		if pos.distance_to(chest())<76 and not taken[index]:
-			hint = "E  сундук"
-		elif pos.distance_to(table_pos)<85 and not searched[index]:
-			hint = "E  лепёшка"
-		if not cops.is_empty():
-			hint = "Стража в доме!   Z  в окно      E  за ширму"
 		if not lock.is_empty():
 			var bp := chest()+Vector2(-90,-120)
 			var half: float = 0.075+0.02*float(g._up("picks"))
@@ -747,20 +785,14 @@ func draw_inside(g,c) -> void:
 			c.draw_rect(Rect2(bp.x+180.0*lock.pos-2,bp.y+5,5,24),Color("ffe08a") if lock.flash<=0.0 else Color.WHITE)
 			for k in int(lock.pins):
 				c.draw_rect(Rect2(bp.x+k*22,bp.y-4,16,8),Color("f4d03f") if k<int(lock.cur) else Color("5a5470"))
-			hint = "E в зелёном"
 		heading = "Дом  /  "+heading
-	if place=="room" and hidden:
-		hint = "За ширмой тебя не видно. E   Выйти"
-	else:
+	if not (place=="room" and hidden):
 		draw_actor(g,c)
-		if place=="room" and pos.distance_to(screen_pos)<65:
-			hint = "E   Спрятаться за ширмой" if notice<0.7 else "Житель тебя видит"
 	label(c,Vector2(44,46),heading,26,GOLD)
 	label(c,Vector2(45,76),g._clock_text()+("     Розыск %d"%g.heat if g.heat>0 else ""),15)
-	for k in g.hero.max_hp:
-		Pix.spr_center(c,"heart" if k<g.hero.hp else "heart0",Vector2(513+k*22,34),2)
-	food(c,Vector2(513,66),g.hunger,g.hero.sick_t>0,2,g.time)
-	if hint != "":
+	g.draw_vitals(c, Vector2(513, 34))
+	if not shown_hint.is_empty() and shown_hint != "access":
+		var hint: String = HINTS[shown_hint]
 		panel(c,Rect2(350,652,580,44))
 		label(c,Vector2(350,680),hint,17,PAPER,580)
 	if note_time>0:
@@ -772,14 +804,6 @@ func blocked_by(r: Rect2,a: Vector2,b: Vector2) -> bool:
 		if Geometry2D.segment_intersects_segment(a,b,corners[i],corners[(i+1)%4]) != null:
 			return true
 	return false
-
-func food(c,p: Vector2,value: float,sick: bool,scale: int,t: float) -> void:
-	var halves := clampi(ceili(value/5.0),0,20)
-	var art := "bread_sick" if sick else ("bread_low" if value<25 else "bread")
-	for k in 10:
-		var bob := 0 if value>=25 else roundi(sin(t*5+k)*1.5)
-		Pix.spr_center(c,art,p+Vector2(k*(20 if scale==2 else 12),bob),scale,clampi(halves-2*k,0,2))
-
 
 func draw_actor(g,c) -> void:
 	var style: String = g._hero_style()

@@ -32,6 +32,9 @@ const START := Vector2(864, 228)
 const SPEED := 230.0
 const GOLD := Color("f5cd7f")
 const INK := Color("111825")
+const ORDER_REVEAL := 0.22
+const SALE_REARM_SECONDS := 0.45
+const SALE_REAIM_SQ := 144.0
 
 var pos := START
 var face := Vector2.DOWN
@@ -42,6 +45,10 @@ var tex := {}
 var torches := {}
 var carry := ""           # какую вещь сейчас переставляем
 var cook := {}            # полоска готовки
+var _order_reveal := 0.0
+var _sale_target: Dictionary = {}
+var _sale_origin := Vector2.INF
+var _sale_rearm_t := 0.0
 
 
 func enter() -> void:
@@ -52,6 +59,10 @@ func enter() -> void:
 	used = false
 	carry = ""
 	cook = {}
+	_order_reveal = 0.0
+	_sale_target = {}
+	_sale_origin = Vector2.INF
+	_sale_rearm_t = 0.0
 
 
 # для демо-снимков: встать у нужных вещей
@@ -321,7 +332,7 @@ func _hall(g, out: Array) -> void:
 		"act": func():
 			g.daytime = g._clock_is_day()
 			g._new_run(),
-		"alt": "карта", "alt_act": func(): g.pause.open_map(g)})
+		"alt": "карта", "alt_key": "M", "alt_act": func(): g.pause.open_map(g)})
 	for i in g.KIT_ORDER.size():
 		var id: String = g.KIT_ORDER[i]
 		var kd: Dictionary = g.KITS[id]
@@ -508,7 +519,7 @@ func _pets(g, out: Array) -> void:
 			"alt": "оставить" if a.get("with", false) else "взять с собой", "alt_act": func():
 				a["with"] = not a.get("with", false)
 				g._save(),
-			"sell": func(): g._pen_sell(i)}
+			"sell": func(): g._pen_sell(i), "sell_price": int(an["price"]), "sale_item": a}
 		if not own and int(a["hid"]) == 0:
 			o["cover"] = an["cover"]
 			o["cover_act"] = func(): g._pen_hide_mark(i)
@@ -572,29 +583,58 @@ func update(g, dt: float) -> void:
 			solids.append(o["solid"])
 	motion = g.inp["move"].limit_length(1.0)
 	if not cook.is_empty():
+		_order_reveal = 0.0
+		_sale_target = {}
 		_tick_cook(g, dt)
 		return
 	if motion.length() > 0.0:
 		face = motion
 		pos = walk(g, pos, motion * SPEED * dt, solids)
 	if carry != "":
+		_order_reveal = 0.0
+		_sale_target = {}
 		if g.inp["interact"]:
 			drop(g)
 		return
 	var near := nearest(list)
+	var pointer: Vector2 = g.get_viewport().get_mouse_position()
+	_sale_rearm_t = maxf(0.0, _sale_rearm_t - dt)
+	if _sale_origin.distance_squared_to(pointer) > SALE_REAIM_SQ:
+		_sale_origin = Vector2.INF
+		_sale_rearm_t = 0.0
+	var repeats_sale: bool = _sale_origin.is_finite() and (_sale_rearm_t > 0.0 or g.inp.get("left_double", false))
+	var prev_sale := _sale_target
+	_sale_target = near.get("sale_item", {})
 	if near.is_empty():
+		_order_reveal = 0.0
 		return
-	if g.inp["interact"]:
-		use(g, near)
-	elif g.inp["steal2"] and near.get("alt", "") != "":
-		use(g, near, true)
-	elif g.inp["switch"] and near.has("sell"):
+	if near.has("sell") and is_same(prev_sale, _sale_target) and g.inp.get("left_click", false) and not repeats_sale and _sale_box(g, near).has_point(pointer + cam(g)):
 		near["sell"].call()
+		# Следующий зверь может занять ту же точку. Повтор по тому же месту не
+		# обращаем в продажу другого зверя, пока жест не закончился.
+		_sale_target = {}
+		_sale_origin = pointer
+		_sale_rearm_t = SALE_REARM_SECONDS
 		used = true
 		g.lair_msg_t = 3.0
+	elif near["kind"] == "exit" and g.inp.get("map", false):
+		use(g, near, true)
+	elif g.inp["interact"]:
+		use(g, near)
+	elif g.inp["steal2"] and near["kind"] != "exit" and near.get("alt", "") != "":
+		use(g, near, true)
 	elif g.inp["cover"] and near.has("cover"):
 		near["cover_act"].call()
 		g.lair_msg_t = 3.0
+	# Когда уже принят заказ, предыдущая плашка не остаётся даже на кадр.
+	if g.mode == "lair" and _unclaimed_order_focused(g, near):
+		_order_reveal = minf(_order_reveal + dt / ORDER_REVEAL, 1.0)
+	else:
+		_order_reveal = 0.0
+
+
+func _unclaimed_order_focused(g, near: Dictionary) -> bool:
+	return carry == "" and cook.is_empty() and near.get("kind", "") == "board" and g.streets.job < 0
 
 
 # ---------- рисование ----------
@@ -649,20 +689,28 @@ func draw(g, c) -> void:
 	var list := objects(g)
 	var order := list.duplicate()
 	order.sort_custom(func(a, b): return a["pos"].y < b["pos"].y)
+	var near := nearest(list)
+	# №14 — доска только до принятия. №15 и другие подсказки рисуются точно прежним путём.
+	var preview_order := _unclaimed_order_focused(g, near)
 	var hero_done := false
 	for o in order:
 		if not hero_done and o["pos"].y > pos.y:
 			g.streets.person(c, g._hero_style(), pos, motion if motion.length() > 0.0 else face, g.time, motion.length() == 0.0)
 			hero_done = true
-		_draw_object(g, c, o)
+		if preview_order and o["kind"] == "board":
+			_draw_unclaimed_orders(g, c, o["pos"])
+		else:
+			_draw_object(g, c, o)
 	if not hero_done:
 		g.streets.person(c, g._hero_style(), pos, motion if motion.length() > 0.0 else face, g.time, motion.length() == 0.0)
 	for o in list:
 		var price: int = o.get("price", -1)
 		if price > 0 and o["kind"] != "scribe" and o["kind"] != "table":
 			_tag(g, c, o["pos"] + Vector2(0, 20), price)
-	if carry == "" and cook.is_empty():
-		_draw_prompt(g, c, nearest(list))
+	if preview_order:
+		_draw_unclaimed_order_prompt(g, c, near)
+	elif carry == "" and cook.is_empty():
+		_draw_prompt(g, c, near)
 	elif carry != "":
 		_text(c, "E  поставить", pos + Vector2(0, -116), 18, Color("ffe9a0"))
 	if not cook.is_empty():
@@ -681,15 +729,87 @@ func draw(g, c) -> void:
 		_text(c, p["text"], p["pos"], 18, Color(1, 0.93, 0.7, clampf(p["t"], 0.0, 1.0)))
 
 
+func _draw_unclaimed_orders(_g, c, at: Vector2) -> void:
+	var b := Vector2(at.x,64)
+	c.draw_rect(Rect2(b+Vector2(-54,-36),Vector2(108,76)),Color("130f14"))
+	c.draw_rect(Rect2(b+Vector2(-51,-34),Vector2(102,70)),Color("5f3d2c"))
+	c.draw_rect(Rect2(b+Vector2(-48,-31),Vector2(96,64)),Color("9e6d44"),false,2)
+	c.draw_rect(Rect2(b+Vector2(-44,-27),Vector2(88,56)),Color("584333"))
+	for y in [-22,-3,15]:
+		c.draw_line(b+Vector2(-43,y),b+Vector2(43,y),Color("433229"))
+	for k in range(3):
+		var r := Rect2(b+Vector2(-40+k*27,-20+(k%2)*7),Vector2(22,34))
+		c.draw_rect(r.grow(1),Color("302521"))
+		c.draw_rect(r,Color("eacb8d").darkened(k*0.06))
+		c.draw_line(r.position+Vector2(3,8),r.position+Vector2(18,8),Color("94724a"))
+		for j in range(3):
+			var sy := 13.0+j*5.0
+			c.draw_line(r.position+Vector2(3,sy),r.position+Vector2(15-j%2*4,sy),Color("a2835c"))
+		c.draw_circle(r.position+Vector2(10,2),2,Color("a9623d"))
+	c.draw_circle(b+Vector2(29,12),4,Color("9b5146"))
+	for x in [-47,47]:
+		for y in [-30,30]:
+			c.draw_rect(Rect2(b+Vector2(x-2,y-2),Vector2(4,4)),Color("75a49a"))
+
+
+func _draw_unclaimed_order_prompt(g, c, o: Dictionary) -> void:
+	var t := smoothstep(0.0, 1.0, _order_reveal)
+	if t <= 0.0:
+		return
+	var at: Vector2 = o["pos"]
+	var off: Vector2 = cam(g)
+	var width := 298.0
+	var top := at.y+36.0-7.0*(1.0-t)
+	var x := clampf(at.x-width*0.5,off.x+8.0,off.x+1272.0-width)
+	var r := Rect2(x,top,width,84)
+	var cut := 8.0
+	var outline := PackedVector2Array([r.position+Vector2(cut,0),Vector2(r.end.x-cut,r.position.y),Vector2(r.end.x,r.position.y+cut),
+		Vector2(r.end.x,r.end.y-cut),r.end-Vector2(cut,0),Vector2(r.position.x+cut,r.end.y),Vector2(r.position.x,r.end.y-cut),r.position+Vector2(0,cut)])
+	c.draw_rect(r.grow(3),Color(0.05,0.03,0.05,0.45*t))
+	c.draw_colored_polygon(outline,Color(Color("152328"),t))
+	outline.append(outline[0])
+	c.draw_polyline(outline,Color(Color("ba9466"),t),1.0,true)
+	c.draw_line(Vector2(x+10,top+41),Vector2(x+width-10,top+41),Color(Color("365758"),t))
+	var f: Font = g.title_screen.MOSAIC
+	var mf: Font = g.title_screen.TILE_INLAY
+	var title := "ДОСКА ЗАКАЗОВ"
+	var headline := Vector2(x+width*0.5-f.get_string_size(title,HORIZONTAL_ALIGNMENT_LEFT,-1,22).x*0.5,top+31)
+	c.draw_string(f,headline,title,HORIZONTAL_ALIGNMENT_LEFT,-1,22,Color(Color("fff0d4"),t))
+	c.draw_string(mf,headline,title,HORIZONTAL_ALIGNMENT_LEFT,-1,22,Color(Color("54998f"),t))
+	var body := ThemeDB.fallback_font
+	var verb: String = o["verb"]
+	var w := body.get_string_size(verb,HORIZONTAL_ALIGNMENT_LEFT,-1,18).x
+	var tx := x+(width-w)*0.5+17.0
+	var keybox := Rect2(tx-31,top+51,22,23)
+	c.draw_rect(keybox,Color(Color("2b5556"),t))
+	c.draw_rect(keybox,Color(Color("8ebbb0"),t),false,1)
+	c.draw_string(body,keybox.position+Vector2(0,17),"E",HORIZONTAL_ALIGNMENT_CENTER,22,15,Color(Color("fff0d4"),t))
+	c.draw_string(body,Vector2(tx,top+69),verb,HORIZONTAL_ALIGNMENT_LEFT,-1,18,Color(Color("fff0d4"),t))
+
+
+func _sale_box(g, o: Dictionary) -> Rect2:
+	var at: Vector2 = o["pos"]
+	var off := cam(g)
+	return Rect2(clampf(at.x - 78.0, off.x + 8.0, off.x + 1116.0), at.y - 74.0, 156.0, 28.0)
+
+
+func _draw_sale(g, c, o: Dictionary) -> void:
+	var r := _sale_box(g, o)
+	var hover := r.has_point(g.get_viewport().get_mouse_position() + cam(g))
+	var ink := Color("ffe9a0")
+	c.draw_rect(r, Color("2b5556") if hover else Color("152328"))
+	c.draw_rect(r, Color("a6c5a6") if hover else Color("906e4e"), false, 1.0)
+	var label := "Продать · %d" % int(o["sell_price"])
+	_text(c, label, r.get_center() + Vector2(0,6), 16, ink)
+
+
 func _draw_prompt(g, c, o: Dictionary) -> void:
 	if o.is_empty():
 		return
 	var f := ThemeDB.fallback_font
 	var line := "E  " + String(o["verb"])
 	if o.get("alt", "") != "":
-		line += "     F  " + String(o["alt"])
-	if o.has("sell"):
-		line += "     Q  продать"
+		line += "     %s  %s" % [o.get("alt_key", "F"), o["alt"]]
 	if o.has("cover"):
 		line += "     C  " + String(o["cover"])
 	var price: int = o.get("price", -1)
@@ -716,6 +836,8 @@ func _draw_prompt(g, c, o: Dictionary) -> void:
 		c.draw_string(f, Vector2(x + 9 + w + 18, top + 20), str(price), HORIZONTAL_ALIGNMENT_LEFT, -1, 17, GOLD if g.bank >= price else Color("d07060"))
 	if info != "":
 		c.draw_string(f, Vector2(x + 9, top + 39), info, HORIZONTAL_ALIGNMENT_LEFT, -1, 14, Color(1, 1, 1, 0.65))
+	if o.has("sell"):
+		_draw_sale(g, c, o)
 
 
 func _draw_object(g, c, o: Dictionary) -> void:

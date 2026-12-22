@@ -10,7 +10,7 @@ static func run(g) -> bool:
 	var route := true
 	var loot := true
 	var alarm := true
-	var guild := true
+	var safe_roof := true
 	var errands := true
 	for area in ["bazaar","mahalla"]:
 		g.start_district = g.DISTRICTS.find(area)
@@ -75,14 +75,14 @@ static func run(g) -> bool:
 		g._new_run()
 		s.index = 0
 		s.roof()
-		s.rival = s.ROOFS[0].get_center()
-		s.tick_rival(g,0.05)
-		guild = guild and s.rival_state=="flee" and s.taken[0]
+		s.pos = s.ROOFS[0].get_center()
+		for n in 180:
+			s.tick_inside(g,0.05)
+		safe_roof = safe_roof and not s.taken[0] and not s.cargo
 		g.inp.interact = true
-		s.pos = s.rival
 		s.tick_inside(g,0.05)
 		g.inp.interact = false
-		guild = guild and s.cargo and s.rival_state=="gone"
+		safe_roof = safe_roof and s.place=="room" and s.pos.distance_to(s.window_pos)<65
 		g._new_run()
 		loot = loot and not s.cargo and s.job==s.sector
 		s.collect(g,0)
@@ -94,8 +94,8 @@ static func run(g) -> bool:
 	s.job = -1
 	g._load_save()
 	old = old and s.job==4 and s.delivered==2
-	print("STREETS routes=",route," alarms=",alarm," orders=",loot," guild=",guild," events=",errands," save=",old)
-	return route and alarm and loot and guild and errands and old
+	print("STREETS routes=",route," alarms=",alarm," orders=",loot," roof_loot=",safe_roof," events=",errands," save=",old)
+	return route and alarm and loot and safe_roof and errands and old
 
 static func reachable(s) -> bool:
 	var pending := [s.window_pos,s.screen_pos,s.bed,s.chest(),s.table_pos]

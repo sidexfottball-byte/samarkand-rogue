@@ -1,7 +1,7 @@
 extends Node2D
 # Тень Самарканда: Базар. Вор, скрытность, кража, бой.
 # Управление: WASD ходьба, Shift красться, Пробел перекат, ЛКМ удар, ПКМ нож,
-# E украсть или взять, Q сменить оружие, R заново.
+# E украсть или взять, Tab — сумка, R заново.
 # Между забегами: логово вора (mode = "lair"), где добыча тратится на улучшения.
 # Тест: Godot --headless --fixed-fps 60 --path . -- --autotest
 # Снимок: Godot --path . -- --shot=файл.png --tp=6,35 --wait=1.0
@@ -14,6 +14,7 @@ const Mus := preload("res://music.gd")
 const TS := 48.0
 const HERO_R := 13.0
 const SAVE := "user://save.json"
+const AUTOSAVE_SECONDS := 60.0
 
 const WEAPONS := {
 	# своё оружие вора (комплект выбирается в логове, вкладка «Оружие»)
@@ -56,7 +57,7 @@ const HIDE_OUT := 0.4
 # Голод: сытость 0..100 падает за забег (быстрее на бегу), хранится между забегами.
 # Ниже HUNGRY урчит живот (слышно рядом), на нуле вор слабеет, медленнее и иногда падает в обморок.
 # Еда на прилавках иногда несвежая (над ней мухи): от неё тошнит.
-const HUNGER_DRAIN := 0.24    # в секунду: от полной до нуля примерно за 7 минут
+const HUNGER_DRAIN := 100.0 / (12.0 * 60.0)  # в секунду: от полной до нуля за 12 минут
 const HUNGRY := 25.0
 const LAIR_MEAL := 12         # плов с чаем в логове: сытость до полной
 
@@ -332,6 +333,8 @@ class Enemy:
 	var base_face := 0.0
 	var robbed := false
 	var offer := {}          # сделка с прохожим: что купит или продаст
+	var sale_quotes: Array[Dictionary] = [] # договорённость за конкретную вещь, не за её тип
+	var sale_tries := 0      # попытки на этого покупателя, не на выбранную строку
 	var atk_dir := Vector2.ZERO
 	var noise_pos := Vector2.ZERO
 	var kb := Vector2.ZERO
@@ -388,7 +391,7 @@ var sfx_rr := 0
 var amb_player: AudioStreamPlayer = null
 var mus_player: AudioStreamPlayer = null
 var mus_ready := false        # музыка собирается в фоне после звуков
-var music_on := true          # M — включить или выключить музыку
+var music_on := true          # настройка музыки в сохранении
 var mus_cur := ""             # что играет сейчас
 var mus_vol := -40.0          # текущая громкость (для плавной смены)
 var mus_calm := 0.0
@@ -412,8 +415,9 @@ var bell_done := false
 var ever_chase := false
 var stat := {"kills": 0, "backstab": 0, "pickpocket": 0, "disarm": 0, "loot": 0, "hits": 0, "bell": 0, "picks": 0, "bought": 0, "stolen": 0, "caught": 0, "sold": 0}
 var win_info := {}
-var inp := {"move": Vector2.ZERO, "sneak": false, "roll": false, "attack": false, "throw": false, "interact": false, "switch": false, "aim": Vector2.ZERO, "steal2": false, "haggle": false, "num": 0, "tab": false, "cover": false}
+var inp := {"move": Vector2.ZERO, "sneak": false, "roll": false, "attack": false, "throw": false, "interact": false, "switch": false, "aim": Vector2.ZERO, "steal2": false, "haggle": false, "num": 0, "tab": false, "cover": false, "map": false, "left_click": false, "left_double": false}
 var prev_keys := {}
+var _left_double_pending := false
 var autotest := false
 var god := false
 var shot := ""
@@ -428,6 +432,9 @@ var strikes: Array = []        # следы ударов: у каждого ор
 var shotdir := ""
 var shot_seen := {}
 var save_path := SAVE
+var autosave_elapsed := 0.0
+var _returned_from_pause := false
+var _title_input_after := 0.0
 var up := {}                 # купленные улучшения: id -> уровень
 var lair_tex: ImageTexture
 var lair_torches: Array = []  # экранные позиции пламени в логове
@@ -584,7 +591,8 @@ func _ready() -> void:
 	add_child(hud)
 	_prewarm()
 	_bake_lair()
-	_new_run()
+	# Loading a saved den only needs the prepared map, not a second paid expedition.
+	_new_run(not (start_lair and not hero_name.strip_edges().is_empty()))
 	if start_lair:
 		var keep := lair_sel
 		_enter_lair()
@@ -627,6 +635,7 @@ func _ready() -> void:
 				mode = "diff"
 				name_buf = "Тимур"
 				difficulty = "shadow"
+				title_screen.show_difficulty(true, time - TitleScreen.DIFF_TRANSITION_SECS)
 			elif parts[0] == "friend":
 				story["friend"] = true
 				friend_force = true
@@ -657,9 +666,9 @@ func _ready() -> void:
 		kit = "knife"
 	live = not scn and not autotest
 	tutor.enabled = not scn and not autotest and shot == "" and shotdir == ""
-	# первый запуск: сначала имя вора
-	if hero_name == "" and not scn and not autotest and shot == "" and shotdir == "":
-		mode = "name"
+	# Обычный запуск открывает главное меню; тесты и демо обходят его.
+	if not scn and not autotest and shot == "" and shotdir == "":
+		mode = "title"
 	if scn:
 		call_deferred("_run_scenarios")
 
@@ -751,6 +760,13 @@ func _load_save() -> void:
 					stock_inv.append({"k": "weapon", "id": it["id"], "dur": int(it["dur"]), "max": int(it["max"]), "src": String(it.get("src", ""))})
 				elif it is Dictionary and it.get("k", "") == "food" and GOODS.has(it.get("id", "")):
 					stock_inv.append({"k": "food", "id": it["id"], "bad": bool(it.get("bad", false))})
+			stock_hand = {}
+			var hand = d.get("inventory_hand", {})
+			if hand is Dictionary and WEAPONS.has(hand.get("id", "")) and not BLADES.has(hand["id"]) and int(hand.get("dur", 0)) > 0:
+				stock_hand = hand.duplicate(true)
+				stock_hand["dur"] = int(hand["dur"])
+				stock_hand["max"] = maxi(int(hand.get("max", 0)), stock_hand["dur"])
+				stock_hand["src"] = str(hand.get("src", ""))
 			kits_own = ["sling"]
 			for kk in d.get("kits", []):
 				if KITS.has(String(kk)) and not (String(kk) in kits_own) and (fresh or String(kk) != "knife"):
@@ -811,10 +827,13 @@ func _load_save() -> void:
 
 
 func _save() -> void:
+	if mode == "lair":
+		_remember_stock_hand()
 	var f := FileAccess.open(save_path, FileAccess.WRITE)
 	if f == null:
 		return
-	f.store_string(JSON.stringify({"streets": streets.data(), "tutor": tutor.data(), "bank": bank, "runs": runs, "up": up, "day": daytime, "blades": blades_own, "scripts": scripts, "hunger": hunger, "clock": clock, "day_n": day_n, "rooms": rooms_open, "furn": furn_stock, "placed": placed, "rested": rested, "clothes": clothes_own, "worn": worn, "stash": stash, "heat": heat, "hot_stock": hot_stock, "hot_slots": hot_slots, "jail": jail, "beds": beds, "pantry": pantry, "garden_day": garden_day, "pen": pen, "dest": dest, "name": hero_name, "story": story, "diff": difficulty, "kit": kit, "kits": kits_own, "inv": stock_inv, "larder": larder, "furn_pos": furn_pos, "decor": decor, "sling_start": true, "music": music_on}))
+	f.store_string(JSON.stringify({"streets": streets.data(), "tutor": tutor.data(), "bank": bank, "runs": runs, "up": up, "day": daytime, "blades": blades_own, "scripts": scripts, "hunger": hunger, "clock": clock, "day_n": day_n, "rooms": rooms_open, "furn": furn_stock, "placed": placed, "rested": rested, "clothes": clothes_own, "worn": worn, "stash": stash, "heat": heat, "hot_stock": hot_stock, "hot_slots": hot_slots, "jail": jail, "beds": beds, "pantry": pantry, "garden_day": garden_day, "pen": pen, "dest": dest, "name": hero_name, "story": story, "diff": difficulty, "kit": kit, "kits": kits_own, "inv": stock_inv, "inventory_hand": stock_hand, "larder": larder, "furn_pos": furn_pos, "decor": decor, "sling_start": true, "music": music_on}))
+	autosave_elapsed = 0.0
 
 
 # ---------- улучшения ----------
@@ -878,12 +897,28 @@ var larder := {}               # что лежит на кухне
 var furn_pos := {}             # куда переставлена мебель в логове
 var decor: Array = []          # купленные украшения: {"id", "x", "y"}
 var stock_inv: Array = []
+var stock_hand: Dictionary = {}  # донесённое оружие в руке не занимает ячейку сумки
 const CITIZEN_WARES := ["non", "samsa", "melon", "grapes", "plov"]      # вещи, донесённые до логова: идут с вором в следующий забег
 var tutor = preload("res://tutor.gd").new()
 var pending_ending := ""
 
 
-func _new_run() -> void:
+func _remember_stock_hand() -> void:
+	stock_hand = {} if hero.weapon == null else hero.weapon.duplicate(true)
+	if not stock_hand.is_empty():
+		stock_hand["holster"] = hero.holster
+
+
+func _restore_stock_hand() -> void:
+	hero.weapon = null if stock_hand.is_empty() else stock_hand.duplicate(true)
+	hero.holster = bool(stock_hand.get("holster", false))
+	if hero.weapon != null:
+		hero.weapon.erase("holster")
+
+
+func _new_run(begin_excursion: bool = true) -> void:
+	if mode == "lair":
+		_remember_stock_hand()
 	streets.reset_run()
 	pending_ending = ""
 	mode = "play"
@@ -900,9 +935,10 @@ func _new_run() -> void:
 	# свои звери, оставшиеся от прошлого выхода, сперва возвращаются домой
 	_pets_home()
 	hero = Hero.new()
-	_pets_out()
+	if begin_excursion:
+		_pets_out()
 	hero.face = 0.0
-	hero.weapon = null
+	_restore_stock_hand()
 	hero.max_hp = 5 + _up("hp") + (1 if _has_furn("kovyor") else 0) + int(DIFFS[difficulty]["hp"])
 	hero.hp = hero.max_hp
 	hero.knives = (4 if scn or autotest else 0) + _up("knives") + (2 if rested else 0)
@@ -913,7 +949,8 @@ func _new_run() -> void:
 	for k in ["body", "head"]:
 		if worn[k] != "" and (not (worn[k] in clothes_own) or _stash_has("cloth", worn[k])):
 			worn[k] = ""
-	rested = false
+	if begin_excursion:
+		rested = false
 	# прочитанные клинки из логова идут с вором; первый сразу в руке
 	for b in BLADES.keys():
 		if _blade_home(b) and _blade_known(b):
@@ -924,26 +961,30 @@ func _new_run() -> void:
 	# днём вор берёт из тайника кошелёк на покупки (при смерти пропадёт вместе с добычей)
 	hero.purse0 = 0
 	var to_d: int = start_district if start_district != 0 else maxi(0, DISTRICTS.find(dest))
-	if not (DISTRICTS[to_d] in DAY_DISTRICTS):
-		daytime = false
-	if daytime:
-		var purse := mini(bank, 60)
-		bank -= purse
-		hero.coins = purse
-		hero.purse0 = purse
-		_save()
-	# выбор «днём» или «ночью» подводит часы: ночью до утра, днём до вечера
-	if daytime and not _clock_is_day():
-		_advance_clock_to(DAY_START)
-	elif not daytime and _clock_is_day():
-		_advance_clock_to(NIGHT_START)
+	if begin_excursion:
+		if not (DISTRICTS[to_d] in DAY_DISTRICTS):
+			daytime = false
+		if daytime:
+			var purse := mini(bank, 60)
+			bank -= purse
+			hero.coins = purse
+			hero.purse0 = purse
+			_save()
+		# выбор «днём» или «ночью» подводит часы: ночью до утра, днём до вечера
+		if daytime and not _clock_is_day():
+			_advance_clock_to(DAY_START)
+		elif not daytime and _clock_is_day():
+			_advance_clock_to(NIGHT_START)
 	district = to_d
 	_load_district()
 	was_day = _is_day()
 	if hero.purse0 > 0:
 		_say("Взял из тайника кошелёк на базар: %d монет." % hero.purse0, 5.0)
 	bot = {"stage": 0, "t": 0.0, "stuck": 0.0, "last": Vector2.ZERO}
-	_spawn_friend()
+	friend = null
+	# Старый спутник доступен только в явно заданном сценарии автотеста.
+	if scn and friend_force:
+		_spawn_friend()
 	_spawn_p2()
 
 
@@ -2250,13 +2291,14 @@ func _poll_input() -> void:
 		_bot_step()
 		return
 	var mv := Vector2.ZERO
-	if Input.is_key_pressed(KEY_A) or (Input.is_key_pressed(KEY_LEFT) and not coop):
+	var world_arrows := not coop and hero.trade == null
+	if Input.is_key_pressed(KEY_A) or (Input.is_key_pressed(KEY_LEFT) and world_arrows):
 		mv.x -= 1.0
-	if Input.is_key_pressed(KEY_D) or (Input.is_key_pressed(KEY_RIGHT) and not coop):
+	if Input.is_key_pressed(KEY_D) or (Input.is_key_pressed(KEY_RIGHT) and world_arrows):
 		mv.x += 1.0
-	if Input.is_key_pressed(KEY_W) or (Input.is_key_pressed(KEY_UP) and not coop):
+	if Input.is_key_pressed(KEY_W) or (Input.is_key_pressed(KEY_UP) and world_arrows):
 		mv.y -= 1.0
-	if Input.is_key_pressed(KEY_S) or (Input.is_key_pressed(KEY_DOWN) and not coop):
+	if Input.is_key_pressed(KEY_S) or (Input.is_key_pressed(KEY_DOWN) and world_arrows):
 		mv.y += 1.0
 	inp["move"] = mv
 	inp["sneak"] = Input.is_key_pressed(KEY_SHIFT) or demo_sneak
@@ -2266,6 +2308,7 @@ func _poll_input() -> void:
 	inp["steal2"] = _jp(KEY_F)
 	inp["haggle"] = _jp(KEY_T)
 	inp["tab"] = _jp(KEY_TAB)
+	inp["map"] = _jp(KEY_M)
 	inp["cover"] = _jp(KEY_C)
 	inp["call"] = _jp(KEY_G)
 	inp["kick"] = _jp(KEY_V)
@@ -2275,7 +2318,12 @@ func _poll_input() -> void:
 	for nk in 5:
 		if _jp(KEY_1 + nk):
 			inp["num"] = nk + 1
-	inp["attack"] = Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT)
+	var lmb := Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT)
+	inp["attack"] = lmb
+	inp["left_click"] = lmb and not prev_keys.get("lmb", false)
+	inp["left_double"] = inp["left_click"] and _left_double_pending
+	_left_double_pending = false
+	prev_keys["lmb"] = lmb
 	var rmb := Input.is_mouse_button_pressed(MOUSE_BUTTON_RIGHT)
 	inp["throw"] = rmb and not prev_keys.get("rmb", false)
 	prev_keys["rmb"] = rmb
@@ -2286,10 +2334,18 @@ func _poll_input() -> void:
 
 func _process(delta: float) -> void:
 	var dt := minf(delta, 0.05)
-	time += dt
-	mode_t += dt
+	var was_paused := live and pause.is_game_paused()
+	var last_time := time
+	var last_mode_time := mode_t
+	if not was_paused:
+		time += dt
+		mode_t += dt
 	_poll_input()
-	if live and pause.update(self):
+	if live and pause.update(self, dt):
+		# Freeze the visual clock too; the short UI fade has its own update step.
+		if not was_paused and pause.is_game_paused():
+			time = last_time
+			mode_t = last_mode_time
 		Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 		world.queue_redraw()
 		return
@@ -2298,20 +2354,12 @@ func _process(delta: float) -> void:
 		Input.mouse_mode = Input.MOUSE_MODE_HIDDEN if aiming else Input.MOUSE_MODE_VISIBLE
 	var key_r := _jp(KEY_R)
 	var key_enter := _jp(KEY_ENTER)
-	if mode in ["lair", "play"] and scene == null and _jp(KEY_P):
-		coop = not coop
-		if mode == "play":
-			_spawn_p2()
-		_say("Карим в игре. P — убрать" if coop else "Второй игрок ушёл", 4.0)
-	if mode != "name" and _jp(KEY_M):
-		music_on = not music_on
-		_say("Музыка включена" if music_on else "Музыка выключена", 2.0)
-		_save()
+	inp["trade_enter"] = _jp(KEY_KP_ENTER) or key_enter
 	if mode == "lair":
 		_update_lair(dt, key_enter)
 	elif mode == "play" and key_r and not autotest:
 		_new_run()
-	elif mode in ["dead", "win"] and not autotest and mode_t > 1.0 and (key_r or key_enter or inp["interact"]):
+	elif _run_result_ready() and (key_r or key_enter or inp["interact"]):
 		_enter_lair()
 	if mode == "lair":
 		pass
@@ -2324,6 +2372,11 @@ func _process(delta: float) -> void:
 		_update_fx(dt)
 		if autotest:
 			_finish_autotest()
+	if live and mode in ["play", "lair"] and scene == null and not hero_name.strip_edges().is_empty():
+		autosave_elapsed += dt
+		if autosave_elapsed >= AUTOSAVE_SECONDS - 0.000001:
+			autosave_elapsed = 0.0
+			_save()
 	tutor.update(self, dt)
 	_update_cam(dt)
 	_update_lights()
@@ -2358,7 +2411,7 @@ func _music_want() -> String:
 		return ""
 	if scene != null and String(scene["id"]).begins_with("end_"):
 		return "mus_end"
-	if mode in ["lair", "name", "diff"]:
+	if mode in ["lair", "title", "settings", "name", "diff"]:
 		return "mus_lair"
 	var chasing := false
 	for e: Enemy in enemies:
@@ -2441,8 +2494,6 @@ func _update_amb() -> void:
 func _update_play(dt: float) -> void:
 	title_t = maxf(0.0, title_t - dt)
 	_tick_clock(dt)
-	if _jp(KEY_F6) and not autotest:
-		air.cycle(self)
 	air.update(self,dt)
 	_update_hunger(dt)
 	if not autotest and streets.street(self,dt):
@@ -2979,6 +3030,9 @@ func _actions(_dt: float) -> void:
 		_sfx("whoosh", null, -6.0)
 		_fx_burst(h.pos, 6, Color(0.7, 0.6, 0.45, 0.6), 60.0, 0.45)
 		return
+	# Открытая сумка уже перехватывает Q. На ходу это только оружие в руке.
+	if live and inp["switch"] and h.atk_t <= 0.0 and h.kick_t <= 0.0 and not inp["attack"] and not inp["throw"] and _drop_active_weapon():
+		return
 	var sling := live and kit == "sling" and not _stolen_active() and not _blade_active()
 	if sling:
 		if inp["attack"] and h.atk_cd <= 0.0 and h.atk_t <= 0.0:
@@ -3004,8 +3058,6 @@ func _actions(_dt: float) -> void:
 		h.atk_hit = true
 		h.atk_cd = 0.25
 		return
-	if inp.get("call", false) and friend != null:
-		_friend_distract()
 	if inp.get("call", false):
 		# пёс бежит к прицелу и лает: стража идёт на лай
 		for a in h.pets:
@@ -3027,8 +3079,6 @@ func _actions(_dt: float) -> void:
 			return
 		else:
 			_say("Нужен длинный чапан.", 2.5)
-	if inp["switch"] and (h.weapon != null or not h.blades.is_empty()):
-		_cycle_weapon()
 	if inp["steal2"] and (hero_drag != null or _body_near()):
 		_drag_toggle()
 		return
@@ -3357,6 +3407,7 @@ func _pets_out() -> void:
 func _arrest(msg: String) -> void:
 	_pets_home()
 	stock_inv = []      # при аресте всё отбирают
+	stock_hand = {}
 	hero.dead = true
 	hero.dead_t = 0.0
 	mode = "dead"
@@ -3369,8 +3420,23 @@ func _arrest(msg: String) -> void:
 
 # ---------- действия: кража, взлом, подбор ----------
 
-func _interact_target() -> Dictionary:
+func _nearby_guard_uniform(at: Vector2) -> Dictionary:
+	for e: Enemy in enemies:
+		if e.dead and not e.stripped and e.type in ["guard", "watch"] and e.pos.distance_to(at) < 70.0:
+			return {"type": "strip", "obj": e, "label": "Снять форму стражника"}
+	return {}
+
+
+func _interact_target(include_house := false) -> Dictionary:
 	var h := hero
+	var can_route: bool = include_house and not autotest and streets.place == "street" and hero_drag == null and h.sell == null and h.faint_t <= 0 and h.atk_t <= 0
+	if can_route:
+		var doorway: Dictionary = streets.access_target(h.pos,22.0)
+		if not doorway.is_empty():
+			var body := _nearby_guard_uniform(h.pos)
+			if not body.is_empty():
+				return body
+			return doorway
 	# обезоружить: стражник замахивается рядом
 	for e: Enemy in enemies:
 		if e.dead or not e.armed:
@@ -3390,9 +3456,9 @@ func _interact_target() -> Dictionary:
 		if to.length() < 78.0 and _angle_diff(e.face, to.angle()) > 1.9:
 			return {"type": "pickpocket", "obj": e, "label": "Обокрасть"}
 	# снять форму с поверженного стражника
-	for e: Enemy in enemies:
-		if e.dead and not e.stripped and e.type in ["guard", "watch"] and e.pos.distance_to(h.pos) < 70.0:
-			return {"type": "strip", "obj": e, "label": "Снять форму стражника"}
+	var uniform := _nearby_guard_uniform(h.pos)
+	if not uniform.is_empty():
+		return uniform
 	var best = null
 	var bd := 90.0
 	for p in props:
@@ -3409,6 +3475,10 @@ func _interact_target() -> Dictionary:
 		if d < bd:
 			bd = d
 			best = p
+	if can_route:
+		var access: Dictionary = streets.access_target(h.pos, bd)
+		if not access.is_empty():
+			return access
 	if best != null:
 		var lab: String = best.get("label", "Взять")
 		if best["kind"] == "trade":
@@ -3430,8 +3500,9 @@ func _interact_target() -> Dictionary:
 		if best["kind"] == "npc":
 			return {"type": "prop", "obj": best, "label": lab}
 		if best["kind"] == "hatch":
-			if _loot_total() > 0 or not h.furn.is_empty() or not h.found.is_empty() or not h.pets.is_empty() or not h.letters.is_empty():
-				return {"type": "hatch", "obj": best, "label": "Уйти в логово с добычей (%d)" % _loot_total()}
+			if _can_use_hatch():
+				var label := "Уйти в логово с заказом" if streets.cargo and _loot_total() <= 0 else "Уйти в логово с добычей (%d)" % _loot_total()
+				return {"type": "hatch", "obj": best, "label": label}
 			return {"type": "hatch", "obj": best, "label": "%s: пока нечего унести" % lab}
 		if best["kind"] in ["chest", "keychest"]:
 			return {"type": "chest", "obj": best, "label": "Взломать: " + lab}
@@ -3447,37 +3518,60 @@ func _interact_target() -> Dictionary:
 			return {"type": "pickpocket", "obj": e, "label": "Залезть в карман"}
 	# с любым прохожим можно поторговаться
 	for e: Enemy in enemies:
-		if e.dead or e.type != "citizen" or e.stun > 0.0 or e.alert > 0.5 or e.state == "flee":
+		if not _citizen_trade_available(e):
 			continue
-		if h.pos.distance_to(e.pos) < 70.0 and not e.offer.get("done", false):
-			var of := _offer(e)
-			var word := "Продать" if of["sell"] else "Купить"
-			return {"type": "deal", "obj": e, "label": "%s: %s за %d    T торг" % [word, GOODS[of["id"]]["name"], of["price"]]}
+		var of := _offer(e)
+		var word := "Продать" if of["sell"] else "Купить"
+		return {"type": "deal", "obj": e, "label": "%s: %s за %d    T торг" % [word, GOODS[of["id"]]["name"], of["price"]]}
 	if h.pos.distance_to(lvl.gate_pos) < 110.0:
 		var dgt: Dictionary = DTEXT[DISTRICTS[district]]
 		return {"type": "gate", "obj": null, "label": dgt["gate_open"] if h.key else dgt["gate_locked"]}
 	return {}
 
 
+func _citizen_trade_available(e: Enemy) -> bool:
+	return e != null and not e.dead and e.type == "citizen" and e.stun <= 0.0 and e.alert <= 0.5 and e.state != "flee" and not e.offer.get("done",false) and hero.pos.distance_to(e.pos) < 70.0
+
+
+# Две одинаковые вещи в сумке не делят цену: ссылка живёт вместе с этим экземпляром.
+func _citizen_quote(e: Enemy, item: Dictionary) -> Dictionary:
+	for quote in e.sale_quotes:
+		if is_same(quote["item"],item):
+			return quote
+	return {}
+
+
+func _citizen_sale_price(e: Enemy, item: Dictionary) -> int:
+	var quote := _citizen_quote(e,item)
+	if not quote.is_empty():
+		return int(quote["price"])
+	return maxi(1,int(round(float(GOODS[item["id"]]["value"])*0.6)))
+
+
 # у вора есть добыча — прохожий готов купить; нет — сам что-нибудь предлагает
-func _offer(e: Enemy) -> Dictionary:
-	var sell: bool = not hero.bag.is_empty()
-	if e.offer.is_empty() or e.offer["sell"] != sell:
+func _offer(e: Enemy, sale_index := 0) -> Dictionary:
+	if e.offer.get("done",false):
+		return e.offer
+	if e.offer.get("sell",false):
+		e.sale_tries = maxi(e.sale_tries,int(e.offer["tries"]))
+	if not hero.bag.is_empty():
+		var item: Dictionary = hero.bag[sale_index]
+		if not is_same(e.offer.get("item"),item):
+			e.offer = {"sell": true, "id": item["id"], "item": item, "price": _citizen_sale_price(e,item), "tries": e.sale_tries}
+	elif e.offer.is_empty() or e.offer.get("sell",false):
 		var k := int(e.get_instance_id() % 997)
-		var id: String = hero.bag[0]["id"] if sell else CITIZEN_WARES[k % CITIZEN_WARES.size()]
-		var base: float = float(GOODS[id]["value"]) * 0.6 if sell else float(GOODS[id]["price"])
-		e.offer = {"sell": sell, "id": id, "price": maxi(1, int(round(base))), "tries": 0}
-	elif sell and e.offer["id"] != hero.bag[0]["id"]:
-		e.offer = {}
-		return _offer(e)
+		var id: String = CITIZEN_WARES[k % CITIZEN_WARES.size()]
+		e.offer = {"sell": false, "id": id, "price": int(GOODS[id]["price"]), "tries": 0}
 	return e.offer
 
 
-func _deal(e: Enemy) -> void:
-	var of := _offer(e)
+func _deal(e: Enemy, sale_index := 0) -> void:
+	var of := _offer(e, sale_index)
+	if of.get("done",false):
+		return
 	var price: int = of["price"]
 	if of["sell"]:
-		hero.bag.remove_at(0)
+		hero.bag.remove_at(sale_index)
 		hero.coins += price
 		stat["sold"] += 1
 		_float("+%d" % price, hero.pos + Vector2(0, -90), Color("f4d03f"))
@@ -3485,46 +3579,63 @@ func _deal(e: Enemy) -> void:
 		if hero.coins + bank < price:
 			_float("Мало монет", e.pos + Vector2(-40, -90), Color("ff8a7a"))
 			return
+		if not _apply_good(of["id"], false, null):
+			return
 		var own := mini(hero.coins, price)
 		hero.coins -= own
 		bank -= price - own
-		_apply_good(of["id"], false, null)
 	_sfx("coin", null, -6.0)
 	e.offer = {"done": true}
+	e.sale_quotes.clear()
 	_float("«Рахмат!»", e.pos + Vector2(-30, -90), Color("cfe8ff"))
 
 
-func _haggle_deal(e: Enemy, roll: float = -1.0) -> void:
-	var of := _offer(e)
+func _haggle_deal(e: Enemy, roll: float = -1.0, sale_index := 0) -> void:
+	var of := _offer(e, sale_index)
+	if of.get("done",false):
+		return
 	if roll < 0.0:
 		roll = randf()
 	if roll < 0.6 - 0.2 * float(of["tries"]):
 		var step := maxi(1, int(round(float(of["price"]) * 0.2)))
 		of["price"] = of["price"] + step if of["sell"] else maxi(1, of["price"] - step)
 		of["tries"] += 1
+		if of["sell"]:
+			e.sale_tries = of["tries"]
+			var quote := _citizen_quote(e,of["item"])
+			if quote.is_empty():
+				e.sale_quotes.append({"item": of["item"], "price": of["price"]})
+			else:
+				quote["price"] = of["price"]
 		_float("«Ладно, %d»" % of["price"], e.pos + Vector2(-40, -90), Color("7ee0a0"))
 	elif of["tries"] > 0 or roll > 0.85:
 		e.offer = {"done": true}
+		e.sale_quotes.clear()
 		_float("«Всё, передумал!»", e.pos + Vector2(-60, -90), Color("ff8a7a"))
 	else:
 		of["tries"] += 1
+		if of["sell"]:
+			e.sale_tries = of["tries"]
 		_float("«Нет»", e.pos + Vector2(-20, -90), Color("ffd08a"))
 
 
 func _interact() -> void:
-	var tg := _interact_target()
+	var tg := _interact_target(true)
 	if tg.is_empty():
 		return
 	var h := hero
 	match tg["type"]:
+		"house_access":
+			streets.enter_from_street(self,tg)
 		"disarm":
 			var e: Enemy = tg["obj"]
+			if not _give_weapon(e.wid, int(WEAPONS[e.wid]["max"]) * 3 / 4, "guard"):
+				return
 			e.armed = false
 			e.stun = 1.4
 			e.windup = 0.0
 			e.swing = 0.0
 			stat["disarm"] += 1
-			_give_weapon(e.wid, int(WEAPONS[e.wid]["max"]) * 3 / 4, "guard")
 			_float("Обезоружен!", e.pos + Vector2(0, -90), Color("ffe08a"))
 			_noise(e.pos, 3.0, true)
 			if e.state != "chase":
@@ -3562,7 +3673,7 @@ func _interact() -> void:
 		"grocery":
 			_buy_grocery(tg["obj"])
 		"deal":
-			_deal(tg["obj"])
+			_open_citizen_trade(tg["obj"])
 		"hide":
 			_enter_hide(tg["obj"])
 		"strip":
@@ -3579,7 +3690,7 @@ func _interact() -> void:
 		"freestall":
 			_start_stall_theft(tg["obj"], 0)
 		"hatch":
-			if _loot_total() > 0 or not h.furn.is_empty() or not h.found.is_empty() or not h.pets.is_empty() or not h.letters.is_empty():
+			if _can_use_hatch():
 				for a in h.pets.duplicate():
 					if a["kind"] == "camel":
 						h.pets.erase(a)
@@ -3597,15 +3708,74 @@ func _interact() -> void:
 				_say(DTEXT[DISTRICTS[district]]["gate_msg"], 3.0)
 
 
-func _give_weapon(wid: String, dur: int, src: String = "") -> void:
-	if hero.weapon != null:
-		# прежнее оружие не выбрасываем — в инвентарь
-		pause.store_weapon(self, hero.weapon)
+func _give_weapon(wid: String, dur: int, src: String = "") -> bool:
+	# Пока прежнее оружие не поместилось в сумку, новое нельзя подтверждать.
+	if hero.weapon != null and not pause.store_weapon(self, hero.weapon):
+		_say("Сумка полна. Освободи место для оружия.", 2.5)
+		return false
 	var d2 := maxi(int(round(float(dur) * _edge_k())), 3)
 	hero.weapon = {"id": wid, "dur": d2, "max": maxi(int(round(float(WEAPONS[wid]["max"]) * _edge_k())), d2), "src": src}
 	hero.holster = false
 	hero.blade_on = ""
 	_say("+ %s" % WEAPONS[wid]["name"], 2.0)
+	return true
+
+func _drop_active_weapon() -> bool:
+	var h := hero
+	# Праща/другой личный комплект и сюжетный клинок не хранятся в слоте h.weapon.
+	if not _stolen_active():
+		return false
+	var item: Dictionary = h.weapon.duplicate(true)
+	item["k"] = "weapon"
+	if not _put_bag_item_on_ground("weapon", item):
+		return false
+	h.weapon = null
+	h.holster = false
+	# _weapon_def() уже умеет возвращать личное оружие при пустой руке.
+	return true
+
+
+# Тот же наземный drop, что у оружия стражника, но без перерасчёта износа,
+# автосъедания еды и превращения добычи в монеты.
+func _put_bag_item_on_ground(kind: String, item: Dictionary) -> bool:
+	var h := hero
+	if mode != "play" or streets.place != "street" or scene != null or jail != null or inspect != null or h.dead or h.hide != null or h.cover_t > 0.0:
+		return false
+	if item.get("quest", false) or item.get("protected", false):
+		return false
+	var id: String = item.get("id", "")
+	var info: Dictionary
+	if kind == "weapon":
+		if item.get("k", "") != "weapon" or id in BLADES or not WEAPONS.has(id):
+			return false
+		info = WEAPONS[id]
+	elif kind in ["food", "loot"]:
+		if not GOODS.has(id) or GOODS[id]["kind"] != ("valuable" if kind == "loot" else "food"):
+			return false
+		info = GOODS[id]
+	else:
+		return false
+	# Предмет должен оставаться видимым и доступным с той стороны стены, где стоит герой.
+	var at := Vector2.INF
+	for angle in [0.0, PI/3.0, -PI/3.0, 2.0*PI/3.0, -2.0*PI/3.0, PI]:
+		var next := h.pos + Vector2.from_angle(h.face+angle)*44.0
+		if _blocked(next, 12.0) or _prop_pen(next, 12.0) > 0.0 or not _los(h.pos, next):
+			continue
+		var occupied := false
+		for p in props:
+			if p.get("bag_kind", "") != "" and not p["taken"] and p["pos"].distance_to(next) < 14.0:
+				occupied = true
+				break
+		if not occupied:
+			at = next
+			break
+	if not at.is_finite():
+		return false
+	_prop("weapon_drop" if kind == "weapon" else "bag_drop", 0.0, 0.0, [], false, "drop", {
+		"pos": at, "wid": id, "label": info["name"], "spr": info["spr"], "time": 0.0,
+		"bag_kind": kind, "bag_item": item.duplicate(true),
+	})
+	return true
 
 
 func _take_prop(p: Dictionary) -> void:
@@ -3638,11 +3808,24 @@ func _take_prop(p: Dictionary) -> void:
 			stat["loot"] += 1
 			_float("+%d" % int(p["value"]), h.pos + Vector2(0, -90), Color("f4d03f"))
 		"weapon":
-			p["taken"] = true
-			_give_weapon(p["wid"], int(WEAPONS[p["wid"]]["max"]), "stall:")
+			if not p["taken"] and _give_weapon(p["wid"], int(WEAPONS[p["wid"]]["max"]), "stall:"):
+				p["taken"] = true
 		"drop":
-			p["taken"] = true
-			_give_weapon(p["wid"], int(p["dur"]), "guard")
+			if p["taken"]:
+				return
+			if p.has("bag_item"):
+				var item: Dictionary = p["bag_item"]
+				if p["bag_kind"] == "loot":
+					h.bag.append(item.duplicate(true))
+				else:
+					if h.inv.size() >= pause.CAP:
+						_float("В сумке нет места", h.pos + Vector2(-60, -90), Color("eabf86"))
+						return
+					h.inv.append(item.duplicate(true))
+				p["taken"] = true
+				return
+			if _give_weapon(p["wid"], int(p["dur"]), "guard"):
+				p["taken"] = true
 		"letter":
 			p["taken"] = true
 			h.letters.append(p["letter"])
@@ -3682,7 +3865,7 @@ func _take_prop(p: Dictionary) -> void:
 			if names.is_empty():
 				_say("Прочитано: %s." % SCRIPTS[sc], 5.0)
 			else:
-				_say("%s: %s — Q достать." % [SCRIPTS[sc], ", ".join(names)], 5.0)
+				_say("%s: %s — выбрать в сумке." % [SCRIPTS[sc], ", ".join(names)], 5.0)
 		"knives":
 			p["taken"] = true
 			h.knives += int(p["amount"])
@@ -3751,8 +3934,8 @@ func _pocket_done(e: Enemy) -> void:
 	_sfx("coin", null, -8.0)
 	_float("+%d" % gain, hero.pos + Vector2(0, -90), Color("f4d03f"))
 	if e.armed and randf() < 0.65:
-		e.armed = false
-		_give_weapon(e.wid, int(WEAPONS[e.wid]["max"]) * 3 / 4, "guard")
+		if _give_weapon(e.wid, int(WEAPONS[e.wid]["max"]) * 3 / 4, "guard"):
+			e.armed = false
 	else:
 		_say("Кошелёк у тебя.", 1.5)
 
@@ -3837,9 +4020,11 @@ func _open_chest(p: Dictionary) -> void:
 
 # сдача добычи: всё, что вор вынес из района, переходит в тайник логова
 func _bank_loot(amount: int) -> void:
-	# донёс: всё из инвентаря и украденное оружие из руки остаётся у вора
+	# Если в сумке нет места, донесённое оружие остаётся в отдельном слоте руки.
+	stock_hand = {}
 	if hero.weapon != null:
-		pause.store_weapon(self, hero.weapon)
+		if not pause.store_weapon(self, hero.weapon):
+			_remember_stock_hand()
 		hero.weapon = null
 	stock_inv = hero.inv.duplicate(true)
 	var room := maxi(0, _bank_cap() - bank)
@@ -4354,6 +4539,8 @@ func _in_view(p: Vector2, margin: float = 120.0) -> bool:
 
 func _draw_world() -> void:
 	var c := world
+	if mode in ["title", "name", "settings", "diff"]:
+		return
 	if mode == "lair":
 		_draw_lair()
 		return
@@ -4448,9 +4635,9 @@ func _draw_world() -> void:
 		c.draw_arc(hc, 36.0, -PI / 2.0, -PI / 2.0 + TAU * hero.charge / 0.6, 24, Color("7ee0a0") if hero.charge >= 0.6 else Color("f4d03f"), 3.0)
 	# подсказка у цели
 	if mode == "play" and not hero.dead and hero.steal == null and hero.pick == null and hero.trade == null and hero.hide == null and hero.faint_t <= 0.0:
-		var tg := _interact_target()
+		var tg := _interact_target(true)
 		var lines: Array = []
-		var txt := "" if tg.is_empty() else "E  " + String(tg["label"])
+		var txt := "" if tg.get("label","") == "" else "E  " + String(tg["label"])
 		for e: Enemy in enemies:
 			if _can_takedown(e):
 				txt += ("      " if txt != "" else "") + "ЛКМ  убрать тихо"
@@ -4541,6 +4728,10 @@ func _draw_prop(p: Dictionary) -> void:
 	var c := world
 	var pos: Vector2 = p["pos"]
 	var nm: String = p["name"]
+	if nm == "bag_drop":
+		c.draw_circle(pos + Vector2(0, -6), 18.0, Color(1, 0.9, 0.5, 0.1 + 0.08 * sin(time * 5.0)))
+		Pix.spr(c, p["spr"], pos, 3)
+		return
 	if nm == "weapon_drop":
 		var wid: String = p["wid"]
 		c.draw_circle(pos + Vector2(0, -6), 18.0, Color(1, 0.9, 0.5, 0.1 + 0.08 * sin(time * 5.0)))
@@ -4601,7 +4792,7 @@ func _draw_prop(p: Dictionary) -> void:
 				for j in 3:
 					var fa := time * (5.0 + float(j)) + float(j) * 2.1
 					c.draw_rect(Rect2(gp.x + cos(fa) * 9.0 - 1.0, gp.y - 22.0 + sin(fa * 1.3) * 6.0, 3, 3), Color(0.08, 0.08, 0.1, 0.9))
-	if nm == "hatch" and _loot_total() > 0:
+	if nm == "hatch" and (_loot_total() > 0 or streets.cargo):
 		var kk := 0.5 + 0.5 * sin(time * 3.0)
 		c.draw_rect(Rect2(pos.x - 27, pos.y - 36, 54, 36), Color(1, 0.85, 0.4, 0.06 + 0.08 * kk), false, 3.0)
 	# блеск на добыче
@@ -4972,6 +5163,19 @@ func _draw_pick() -> void:
 
 # ---------- интерфейс ----------
 
+# Одна раскладка жизненных показателей для улицы, крыш и домов.
+func draw_vitals(c: CanvasItem, first_heart: Vector2) -> void:
+	for k in hero.max_hp:
+		Pix.spr_center(c, "heart" if k < hero.hp else "heart0", first_heart + Vector2(k * 24, 0), 2)
+	# Каждому контейнеру сердца соответствует одна лепёшка; сытость по-прежнему 0..100.
+	var total_halves := hero.max_hp * 2
+	var halves := clampi(ceili(hunger * total_halves / 100.0), 0, total_halves)
+	var art := "bread_sick" if hero.sick_t > 0 else ("bread_low" if hunger < 25 else "bread")
+	for k in hero.max_hp:
+		var bob := 0 if hunger >= 25 else roundi(sin(time * 5 + k) * 1.5)
+		Pix.spr_center(c, art, first_heart + Vector2(k * 24, 21 + bob), 2, clampi(halves - 2 * k, 0, 2))
+
+
 func draw_hud(c: CanvasItem) -> void:
 	if mode == "play" and streets.place != "street":
 		streets.draw_inside(self,c)
@@ -4983,11 +5187,8 @@ func draw_hud(c: CanvasItem) -> void:
 		var bf := bell_flash * (0.6 + 0.4 * sin(time * 30.0))
 		c.draw_rect(Rect2(0, 0, 1280, 720), Color(0.9, 0.35, 0.15, 0.22 * bf))
 		c.draw_rect(Rect2(0, 0, 1280, 720), Color(1.0, 0.7, 0.3, 0.6 * bf), false, 10.0)
-	if mode == "name":
-		_draw_name(c)
-		return
-	if mode == "diff":
-		_draw_diff(c)
+	if mode in ["title", "name", "settings", "diff"]:
+		title_screen.render(c, mode, name_buf, time, get_viewport().get_mouse_position(), DIFFS, 0 if difficulty == "pickpocket" else 1)
 		return
 	if mode == "lair":
 		_draw_lair_hud(c)
@@ -4997,16 +5198,15 @@ func draw_hud(c: CanvasItem) -> void:
 		if scene != null:
 			_draw_scene(c)
 		return
-	for k in hero.max_hp:
-		Pix.spr_center(c, "heart" if k < hero.hp else "heart0", Vector2(42 + k * 24, 32), 2)
-	c.draw_rect(Rect2(30, 50, 112, 34), Color(0, 0, 0, 0.55))
-	Pix.spr_center(c, "coin", Vector2(48, 67), 3)
-	c.draw_string(f, Vector2(66, 75), "%d" % hero.coins, HORIZONTAL_ALIGNMENT_LEFT, 72.0, 22, Color("f4d03f"))
+	draw_vitals(c, Vector2(42, 32))
+	c.draw_rect(Rect2(30, 64, 112, 34), Color(0, 0, 0, 0.55))
+	Pix.spr_center(c, "coin", Vector2(48, 81), 3)
+	c.draw_string(f, Vector2(66, 89), "%d" % hero.coins, HORIZONTAL_ALIGNMENT_LEFT, 72.0, 22, Color("f4d03f"))
 	var dtx: Dictionary = DTEXT[DISTRICTS[district]]
 	if hero.key:
 		# цель у вора: золотой ключик вместо длинной надписи
-		var kp := Vector2(46, 102)
-		c.draw_rect(Rect2(30, 90, 56, 26), Color(0, 0, 0, 0.55))
+		var kp := Vector2(46, 116)
+		c.draw_rect(Rect2(30, 104, 56, 26), Color(0, 0, 0, 0.55))
 		c.draw_circle(kp, 8.0, Color("f4d03f"))
 		c.draw_circle(kp, 3.0, Color("2a2438"))
 		c.draw_rect(Rect2(kp.x + 6, kp.y - 2, 24, 5), Color("f4d03f"))
@@ -5043,12 +5243,9 @@ func draw_hud(c: CanvasItem) -> void:
 		var dd: int = int(hero.weapon["dur"])
 		c.draw_rect(Rect2(1090, 672, 110, 8), Color("2a2438"))
 		c.draw_rect(Rect2(1090, 672, 110.0 * float(dd) / float(mxd), 8), Color("e8a23a") if dd > 3 else Color("e0453a"))
-	elif not _blade_active():
-		if hero.weapon != null:
-			c.draw_string(f, Vector2(1090, 684), "Q — %s" % String(WEAPONS[hero.weapon["id"]]["name"]).to_lower(), HORIZONTAL_ALIGNMENT_LEFT, 100.0, 13, Color(1, 1, 1, 0.5))
 	if hero.knives > 0:
 		c.draw_string(f, Vector2(1210, 664), "ножей %d" % hero.knives, HORIZONTAL_ALIGNMENT_RIGHT, -1, 13, Color("cfe8ff"))
-	# клинки с вязью при себе: прочитанные достаются на Q, непрочитанные держат чары
+	# клинки с вязью при себе: прочитанные достаются в сумке, непрочитанные держат чары
 	var by := 632.0
 	for b in hero.blades:
 		if b == hero.blade_on and _blade_active():
@@ -5056,7 +5253,7 @@ func draw_hud(c: CanvasItem) -> void:
 		var known := _blade_known(b)
 		c.draw_rect(Rect2(1000, by - 22, 250, 26), Color(0, 0, 0, 0.6))
 		Pix.weapon(c, WEAPONS[b]["spr"], Vector2(1008, by - 9), 0.0, 2)
-		var bt: String = ("Q — " if known else "чары: ") + String(WEAPONS[b]["name"]).to_lower()
+		var bt: String = ("Tab — " if known else "чары: ") + String(WEAPONS[b]["name"]).to_lower()
 		var bc := Color("7ee0d0") if known else (Color("ff9a7a") if lock_msg_t > 0.0 and int(time * 6.0) % 2 == 0 else Color(1, 1, 1, 0.55))
 		c.draw_string(f, Vector2(1062, by - 4), bt, HORIZONTAL_ALIGNMENT_LEFT, 186.0, 12, bc)
 		by -= 30.0
@@ -5087,8 +5284,7 @@ func draw_hud(c: CanvasItem) -> void:
 		_draw_blade_card(c)
 	# заметность: свет и шум
 	var light := _light_at(hero.pos)
-	c.draw_rect(Rect2(30, 636, 210, 68), Color(0, 0, 0, 0.6))
-	streets.food(c,Vector2(43,652),hunger,hero.sick_t>0,2,time)
+	c.draw_rect(Rect2(30, 660, 210, 44), Color(0, 0, 0, 0.6))
 	c.draw_string(f, Vector2(40, 678), "Свет", HORIZONTAL_ALIGNMENT_LEFT, -1, 13, Color(1, 1, 1, 0.8))
 	c.draw_rect(Rect2(90, 668, 140, 8), Color("2a2438"))
 	c.draw_rect(Rect2(90, 668, 140.0 * light, 8), Color("f4d03f"))
@@ -5114,7 +5310,7 @@ func draw_hud(c: CanvasItem) -> void:
 	if hero.trade != null and mode == "play":
 		_draw_trade(c)
 	# курсор-прицел
-	if live and mode == "play" and hero.trade == null and pause.open == "" and not hero.dead:
+	if live and mode == "play" and hero.trade == null and pause.open == "" and not pause.is_game_paused() and not hero.dead:
 		var at := get_viewport().get_mouse_position()
 		var gap := 7.0 - 4.0 * hero.charge / 0.6
 		for d in [Vector2.LEFT, Vector2.RIGHT, Vector2.UP, Vector2.DOWN]:
@@ -5122,31 +5318,71 @@ func draw_hud(c: CanvasItem) -> void:
 			c.draw_line(at + d * (gap + 1.0), at + d * (gap + 8.0), Color("7ee0a0") if hero.charge >= 0.6 else Color.WHITE, 2.0)
 		c.draw_circle(at, 2.0, Color("ff6a5a"))
 	pause.draw(self, c)
-	if mode == "dead":
-		c.draw_rect(Rect2(0, 0, 1280, 720), Color(0.3, 0, 0, clampf(mode_t * 0.5, 0.0, 0.55)))
-		if mode_t > 1.0:
-			c.draw_string(f, Vector2(0, 330), "Тебя поймали", HORIZONTAL_ALIGNMENT_CENTER, 1280.0, 44, Color("ff8a7a"))
-			c.draw_string(f, Vector2(0, 372), "Добыча потеряна", HORIZONTAL_ALIGNMENT_CENTER, 1280.0, 22, Color(1, 1, 1, 0.9))
-			c.draw_string(f, Vector2(0, 410), "E — вернуться в логово", HORIZONTAL_ALIGNMENT_CENTER, 1280.0, 20, Color(1, 1, 1, 0.7))
-	if mode == "win":
-		c.draw_rect(Rect2(0, 0, 1280, 720), Color(0, 0, 0, clampf(mode_t * 0.6, 0.0, 0.75)))
-		if mode_t > 0.8:
-			var wdt: Dictionary = DTEXT[win_info.get("district", "bazaar")]
-			if win_info.get("escaped", false):
-				c.draw_string(f, Vector2(0, 250), "Ты ушёл подземным ходом", HORIZONTAL_ALIGNMENT_CENTER, 1280.0, 42, Color("f4d03f"))
-				c.draw_string(f, Vector2(0, 310), "Сдано в тайник: %d   %s" % [int(win_info["coins"]) + int(win_info["key"]), wdt["left"]], HORIZONTAL_ALIGNMENT_CENTER, 1280.0, 24, Color(1, 1, 1, 0.95))
-			else:
-				var wt: String = {"registan": "Ты ушёл с астролябией Улугбека!", "mahalla": "Ты ушёл с податями махалли!", "shahizinda": "Ты ушёл с серебром Зулмат-бека!", "palace": "Перстень Зулмат-бека у тебя!"}.get(win_info.get("district", ""), "Ты ушёл с добычей!")
-				c.draw_string(f, Vector2(0, 250), wt, HORIZONTAL_ALIGNMENT_CENTER, 1280.0, 42, Color("f4d03f"))
-				var parts := "Добыча: %d" % win_info["coins"]
-				if int(win_info["key"]) > 0:
-					parts += "   Ключ: +%d" % win_info["key"]
-				parts += "   %s: +%d" % [wdt["goal"], win_info.get("goal", 0)]
-				c.draw_string(f, Vector2(0, 310), parts, HORIZONTAL_ALIGNMENT_CENTER, 1280.0, 24, Color(1, 1, 1, 0.95))
-			if win_info["bonus"] > 0:
-				c.draw_string(f, Vector2(0, 345), "Бонус за тихое прохождение: +%d" % win_info["bonus"], HORIZONTAL_ALIGNMENT_CENTER, 1280.0, 24, Color("7ee0ff"))
-			c.draw_string(f, Vector2(0, 392), "В логове теперь %d монет" % win_info["bank"], HORIZONTAL_ALIGNMENT_CENTER, 1280.0, 22, Color(1, 1, 1, 0.9))
-			c.draw_string(f, Vector2(0, 430), "E — в логово", HORIZONTAL_ALIGNMENT_CENTER, 1280.0, 20, Color(1, 1, 1, 0.7))
+	if mode in ["dead","win"]:
+		_draw_run_result(c)
+
+
+func _run_result_ready() -> bool:
+	return not autotest and mode in ["dead","win"] and mode_t > 1.0
+
+
+func _draw_run_result(c:CanvasItem) -> void:
+	var win := mode == "win"
+	var age := maxf(0.0,mode_t)
+	var fade := smoothstep(0.05,0.65,age)
+	var rise := smoothstep(0.16,0.74,age)
+	var ink := Color("efe7d4") if win else Color("f0d7c6")
+	var trim := Color("d7b777") if win else Color("af7970")
+	var shade := Color("193331") if win else Color("33232b")
+	var f := ThemeDB.fallback_font
+	var r := Rect2(205,186+18*(1-rise),870,343) if win else Rect2(330,224-16*(1-rise),620,254)
+	var p := r.position
+	var cx := r.size.x/2
+	c.draw_rect(Rect2(0,0,1280,720),Color(0.025,0.055,0.075,0.55*fade) if win else Color(0.09,0.04,0.06,0.58*fade))
+	c.draw_rect(Rect2(p+Vector2(4,8),r.size),Color(0,0,0,0.3*rise))
+	c.draw_rect(r,Color(shade,0.97*rise))
+	c.draw_rect(r,Color(trim,0.9*rise),false,2)
+	c.draw_rect(r.grow(-6),Color(trim,0.29*rise),false,1)
+	var crest := p+Vector2(cx,42)
+	if win:
+		for j in 8:
+			var dir := Vector2.RIGHT.rotated(j*PI/4)
+			c.draw_line(crest+dir*14,crest+dir*22,Color(trim,rise),1.5,true)
+		c.draw_circle(crest,12,Color(trim,0.92*rise))
+		c.draw_arc(crest,8,0,TAU,32,Color(shade,rise),1,true)
+	else:
+		# Three iron bars, enclosed rather than a gold success seal.
+		for j in [-1,0,1]:
+			c.draw_line(crest+Vector2(j*8,-11),crest+Vector2(j*8,11),Color(trim,rise),3,true)
+		c.draw_line(crest+Vector2(-13,-5),crest+Vector2(13,-5),Color(trim,rise),2)
+		c.draw_line(crest+Vector2(-13,6),crest+Vector2(13,6),Color(trim,rise),2)
+	c.draw_line(crest+Vector2(-112,0),crest+Vector2(-32,0),Color(trim,0.52*rise),1)
+	c.draw_line(crest+Vector2(32,0),crest+Vector2(112,0),Color(trim,0.52*rise),1)
+	var title := "Тебя поймали"
+	var detail := "Добыча потеряна"
+	if win:
+		var wdt:Dictionary=DTEXT[win_info.get("district","bazaar")]
+		if win_info.get("escaped",false):
+			title="Ты ушёл подземным ходом"
+			detail="Сдано в тайник: %d   %s" % [int(win_info.coins)+int(win_info.key),wdt.left]
+		else:
+			title={"registan":"Ты ушёл с астролябией Улугбека!","mahalla":"Ты ушёл с податями махалли!","shahizinda":"Ты ушёл с серебром Зулмат-бека!","palace":"Перстень Зулмат-бека у тебя!"}.get(win_info.get("district",""),"Ты ушёл с добычей!")
+			detail="Добыча: %d" % win_info.coins
+			if int(win_info.key)>0: detail+="   Ключ: +%d" % win_info.key
+			detail+="   %s: +%d" % [wdt.goal,win_info.get("goal",0)]
+	var ht := 36
+	while ht>22 and TitleScreen.MOSAIC.get_string_size(title,HORIZONTAL_ALIGNMENT_LEFT,-1,ht).x > r.size.x-70: ht-=1
+	c.draw_string(TitleScreen.MOSAIC,p+Vector2(25,112),title,HORIZONTAL_ALIGNMENT_CENTER,r.size.x-50,ht,Color(ink,rise))
+	c.draw_string(f,p+Vector2(28,155),detail,HORIZONTAL_ALIGNMENT_CENTER,r.size.x-56,20,Color(ink,rise))
+	if win:
+		if int(win_info.bonus)>0:
+			c.draw_string(f,p+Vector2(28,194),"Бонус за тихое прохождение: +%d" % win_info.bonus,HORIZONTAL_ALIGNMENT_CENTER,r.size.x-56,18,Color(Color("a8d1c3"),rise))
+		c.draw_string(f,p+Vector2(28,232),"В логове теперь %d монет" % win_info.bank,HORIZONTAL_ALIGNMENT_CENTER,r.size.x-56,22,Color(trim,rise))
+	var footer:=p+Vector2(34,r.size.y-59)
+	c.draw_line(footer,footer+Vector2(r.size.x-68,0),Color(trim,0.48*rise),1)
+	if _run_result_ready():
+		var return_label := "E — в логово" if win else "E — в зиндан"
+		c.draw_string(f,footer+Vector2(0,32),return_label,HORIZONTAL_ALIGNMENT_CENTER,r.size.x-68,17,ink)
 
 
 # снимки в интересные моменты (для проверки внешнего вида)
@@ -5186,8 +5422,7 @@ func _enter_lair() -> void:
 	den.enter()
 	# дома инвентарь — это то, что донесено
 	hero.inv = stock_inv
-	hero.weapon = null
-	hero.holster = false
+	_restore_stock_hand()
 	hero.bag = []
 	hero.pick = null
 	hero.charge = 0.0
@@ -5224,9 +5459,9 @@ func _lair_say(text: String) -> void:
 	lair_msg_t = 4.0
 
 
-func _update_lair(dt: float, _key_enter: bool) -> void:
+func _update_lair(dt: float, key_enter: bool) -> void:
 	if scene != null:
-		_update_scene()
+		_update_scene(key_enter)
 		return
 	hero.t += dt
 	sleep_t = maxf(0.0, sleep_t - dt)
@@ -5237,7 +5472,7 @@ func _update_lair(dt: float, _key_enter: bool) -> void:
 		_update_jail()
 		return
 	if inspect != null:
-		_update_inspect()
+		_update_inspect(dt)
 		return
 	den.update(self, dt)
 
@@ -5571,24 +5806,28 @@ func _merchant_reclaim(e: Enemy) -> void:
 	e.refuse_t = 30.0
 	if c != null and c["m"] == e:
 		var g: Dictionary = GOODS[c["id"]]
-		match g["kind"]:
-			"weapon":
-				if h.weapon != null and h.weapon["id"] == g["wid"]:
-					h.weapon = null
-			"armor":
-				h.max_hp = maxi(1, h.max_hp - 1)
-				h.hp = mini(h.hp, h.max_hp)
-			"valuable":
-				var bi := -1
-				for k in h.bag.size():
-					if h.bag[k]["id"] == c["id"]:
-						bi = k
-				if bi >= 0:
-					h.bag.remove_at(bi)
-				else:
-					h.coins = maxi(0, h.coins - int(g["value"]))
-			"food":
-				h.coins = maxi(0, h.coins - int(g["price"]))
+		if c.has("sale_entry"):
+			if not _remove_sold(c["sale_entry"]) and g["kind"] == "valuable":
+				h.coins = maxi(0,h.coins-int(g["value"]))
+		else:
+			match g["kind"]:
+				"weapon":
+					if h.weapon != null and h.weapon["id"] == g["wid"]:
+						h.weapon = null
+				"armor":
+					h.max_hp = maxi(1, h.max_hp - 1)
+					h.hp = mini(h.hp, h.max_hp)
+				"valuable":
+					var bi := -1
+					for k in h.bag.size():
+						if h.bag[k]["id"] == c["id"]:
+							bi = k
+					if bi >= 0:
+						h.bag.remove_at(bi)
+					else:
+						h.coins = maxi(0, h.coins - int(g["value"]))
+				"food":
+					h.coins = maxi(0, h.coins - int(g["price"]))
 		e.stall["goods"].append(c["id"])
 		h.carry = null
 		_float("Отнял: %s" % g["name"], e.pos + Vector2(-50, -100), Color("ff9a7a"))
@@ -5625,82 +5864,86 @@ func _hurt_civ(e: Enemy, dmg: int, dir: Vector2, stun: float) -> void:
 
 
 func _update_citizen(e: Enemy, dt: float) -> void:
-	e.cyc -= dt
 	e.shout_cd = maxf(0.0, e.shout_cd - dt)
 	e.anim = ""
 	var h := hero
-	match e.state:
-		"walk":
-			var arrived := _follow(e, e.target, 58.0, dt)
-			if arrived and e.shop != null:
-				var sm: Enemy = e.shop["m"]
-				if sm != null and not sm.dead and sm.customer == null and sm.state in ["watch", "busy"]:
-					# встал рядом с торговцем и торгуется с ним
-					e.state = "shop"
-					e.cyc = randf_range(3.5, 6.5)
-					sm.customer = e
-				else:
+	var dialog: bool = h.trade != null and h.trade.get("citizen",false) and h.trade["p"]["m"] == e
+	# Не меняем цель, путь и таймер маршрута. Паника, толчок и реакция свидетеля
+	# продолжают работать, а после сделки/закрытия прохожий пойдёт дальше.
+	if not (dialog and e.state in ["walk","idle","listen"] and _citizen_trade_available(e)):
+		e.cyc -= dt
+		match e.state:
+			"walk":
+				var arrived := _follow(e, e.target, 58.0, dt)
+				if arrived and e.shop != null:
+					var sm: Enemy = e.shop["m"]
+					if sm != null and not sm.dead and sm.customer == null and sm.state in ["watch", "busy"]:
+						# встал рядом с торговцем и торгуется с ним
+						e.state = "shop"
+						e.cyc = randf_range(3.5, 6.5)
+						sm.customer = e
+					else:
+						e.shop = null
+						e.state = "idle"
+						e.cyc = 1.0
+				elif arrived or e.cyc <= 0.0:
 					e.shop = null
 					e.state = "idle"
-					e.cyc = 1.0
-			elif arrived or e.cyc <= 0.0:
-				e.shop = null
-				e.state = "idle"
-				e.cyc = randf_range(1.5, 4.5)
-		"idle":
-			if e.cyc <= 0.0:
-				var sp := _pick_shop()
-				var ls := _listen_slot() if bahshi != null and not bahshi.dead and bahshi.state == "perform" else Vector2(-1, -1)
-				if ls.x >= 0.0 and randf() < 0.3:
-					# пошёл послушать бахши
-					e.state = "listen"
-					e.home = ls
-					e.cyc = randf_range(25.0, 50.0)
-				elif not sp.is_empty() and randf() < 0.55:
-					e.shop = sp
-					e.target = sp["pos"] + Vector2(112, 26)
-					e.state = "walk"
-					e.cyc = 16.0
-				else:
-					var t := _civ_spot()
-					if t.x >= 0.0:
-						e.target = t
+					e.cyc = randf_range(1.5, 4.5)
+			"idle":
+				if e.cyc <= 0.0:
+					var sp := _pick_shop()
+					var ls := _listen_slot() if bahshi != null and not bahshi.dead and bahshi.state == "perform" else Vector2(-1, -1)
+					if ls.x >= 0.0 and randf() < 0.3:
+						# пошёл послушать бахши
+						e.state = "listen"
+						e.home = ls
+						e.cyc = randf_range(25.0, 50.0)
+					elif not sp.is_empty() and randf() < 0.55:
+						e.shop = sp
+						e.target = sp["pos"] + Vector2(112, 26)
 						e.state = "walk"
-						e.cyc = 14.0
-		"perform":
-			# бахши играет на дутаре и поёт дастан
-			e.anim = "steal"
-			e.face = PI / 2.0
-		"listen":
-			if bahshi == null or bahshi.dead or bahshi.state != "perform" or e.cyc <= 0.0:
-				e.state = "idle"
-				e.cyc = randf_range(1.0, 3.0)
-			elif e.pos.distance_to(e.home) > 8.0 and not _follow(e, e.home, 58.0, dt):
-				pass
-			else:
-				e.face = lerp_angle(e.face, (bahshi.pos - e.pos).angle() + sin(e.t * 0.4 + e.home.x) * 0.25, minf(1.0, dt * 3.0))
-		"shop":
-			var shm: Enemy = e.shop["m"]
-			e.face = (shm.pos - e.pos).angle()
-			if e.cyc <= 0.0 or shm.dead or not (shm.state in ["watch", "busy"]):
-				if shm.customer == e:
-					shm.customer = null
-				e.shop = null
-				e.state = "idle"
-				e.cyc = randf_range(1.0, 3.0)
-		"flee":
-			if e.shop != null:
-				if e.shop["m"].customer == e:
-					e.shop["m"].customer = null
-				e.shop = null
-			var away := (e.pos - h.pos).normalized()
-			var np := _slide(e.pos, away * 130.0 * dt, 13.0)
-			e.moving = e.pos.distance_to(np) > 0.05
-			e.pos = np
-			e.face = away.angle()
-			if e.cyc <= 0.0:
-				e.state = "idle"
-				e.cyc = 1.0
+						e.cyc = 16.0
+					else:
+						var t := _civ_spot()
+						if t.x >= 0.0:
+							e.target = t
+							e.state = "walk"
+							e.cyc = 14.0
+			"perform":
+				# бахши играет на дутаре и поёт дастан
+				e.anim = "steal"
+				e.face = PI / 2.0
+			"listen":
+				if bahshi == null or bahshi.dead or bahshi.state != "perform" or e.cyc <= 0.0:
+					e.state = "idle"
+					e.cyc = randf_range(1.0, 3.0)
+				elif e.pos.distance_to(e.home) > 8.0 and not _follow(e, e.home, 58.0, dt):
+					pass
+				else:
+					e.face = lerp_angle(e.face, (bahshi.pos - e.pos).angle() + sin(e.t * 0.4 + e.home.x) * 0.25, minf(1.0, dt * 3.0))
+			"shop":
+				var shm: Enemy = e.shop["m"]
+				e.face = (shm.pos - e.pos).angle()
+				if e.cyc <= 0.0 or shm.dead or not (shm.state in ["watch", "busy"]):
+					if shm.customer == e:
+						shm.customer = null
+					e.shop = null
+					e.state = "idle"
+					e.cyc = randf_range(1.0, 3.0)
+			"flee":
+				if e.shop != null:
+					if e.shop["m"].customer == e:
+						e.shop["m"].customer = null
+					e.shop = null
+				var away := (e.pos - h.pos).normalized()
+				var np := _slide(e.pos, away * 130.0 * dt, 13.0)
+				e.moving = e.pos.distance_to(np) > 0.05
+				e.pos = np
+				e.face = away.angle()
+				if e.cyc <= 0.0:
+					e.state = "idle"
+					e.cyc = 1.0
 	# свидетель: видит кражу или драку и зовёт стражу (покупатель занят торгом и не смотрит)
 	if e.state in ["flee", "shop"] or h.dead:
 		return
@@ -5769,7 +6012,7 @@ func _open_trade(p: Dictionary) -> void:
 	if empty and _sell_list().is_empty():
 		_say("Прилавок пуст.", 2.0)
 		return
-	hero.trade = {"p": p, "sel": 0, "tab": "sell" if empty else "buy", "ssel": 0}
+	_open_trade_window(p, "sell" if empty else "buy")
 	hero.face = (p["pos"] - hero.pos).angle()
 	# хозяин поворачивается к покупателю
 	if m.state == "busy":
@@ -5778,47 +6021,207 @@ func _open_trade(p: Dictionary) -> void:
 	_say("%s: «%s»" % [m.nm, ["Ассалому алейкум! Заходи, смотри!", "Лучший товар в Самарканде!", "Для тебя хорошая цена, брат!"][randi() % 3]], 2.5)
 
 
+const TRADE_TABS := [Rect2(736,195,104,24), Rect2(856,195,180,24)]
+const TRADE_VISIBLE_ROWS := 12
+const TRADE_ROWS_Y := 222.0
+const TRADE_EXCUSES_Y := 264.0
+
+
+func _open_trade_window(p: Dictionary, tab: String, citizen := false) -> void:
+	hero.trade = {"p": p, "sel": 0, "tab": tab, "citizen": citizen, "sell_ref": null, "offset": 0, "scroll": 0,
+		"up": Input.is_key_pressed(KEY_UP), "down": Input.is_key_pressed(KEY_DOWN)}
+
+
+func _open_citizen_trade(e: Enemy) -> void:
+	var of := _offer(e)
+	var sale: bool = of["sell"]
+	_open_trade_window({"m": e, "goods": [] if sale else [of["id"]]}, "sell" if sale else "buy", true)
+	hero.face = (e.pos - hero.pos).angle()
+
+
+func _trade_tab_at(pointer: Vector2) -> int:
+	for k in TRADE_TABS.size():
+		if TRADE_TABS[k].has_point(pointer):
+			return k
+	return -1
+
+
+func _trade_box(rows: int) -> Rect2:
+	return Rect2(724,128,530,132+34*maxi(rows,1))
+
+
+func _trade_row(at: float, row: int) -> Rect2:
+	return Rect2(732,at+row*34,514,30)
+
+
+func _trade_confirm_box(rows: int) -> Rect2:
+	var bottom := _trade_box(rows).end
+	return Rect2(bottom.x-145,bottom.y-34,132,26)
+
+
+func _trade_move(tr: Dictionary) -> int:
+	var up_pressed := Input.is_key_pressed(KEY_UP)
+	var down_pressed := Input.is_key_pressed(KEY_DOWN)
+	var step := 0
+	if up_pressed and not down_pressed and not tr["up"]:
+		step = -1
+	elif down_pressed and not up_pressed and not tr["down"]:
+		step = 1
+	tr["up"] = up_pressed
+	tr["down"] = down_pressed
+	return step
+
+
+func _trade_sell_index(tr: Dictionary, list: Array) -> int:
+	var ref = tr.get("sell_ref")
+	if ref != null:
+		for i in list.size():
+			if is_same(ref,list[i]["ref"]):
+				return i
+	return -1
+
+
+func _trade_sale_offset(tr: Dictionary, total: int) -> int:
+	return clampi(tr.get("offset",0),0,maxi(0,total-TRADE_VISIBLE_ROWS))
+
+
+func _trade_sell_pick(tr: Dictionary, list: Array, i: int) -> void:
+	tr["sell_ref"] = list[i]["ref"] if i >= 0 and i < list.size() else null
+
+
+func _update_trade_excuses(rows: int, step: int, pointer: Vector2, click: bool, enter: bool) -> void:
+	var sd: Dictionary = hero.sell
+	var chosen: int = sd.get("sel",-1)
+	var n := EXCUSES.size()+1
+	if click:
+		for i in n:
+			if _trade_row(TRADE_EXCUSES_Y,i).has_point(pointer):
+				sd["sel"] = i
+				return
+		if chosen >= 0 and _trade_confirm_box(rows).has_point(pointer):
+			_excuse(chosen)
+		return
+	if step != 0:
+		sd["sel"] = posmod(chosen+step,n) if chosen >= 0 else (0 if step > 0 else n-1)
+	elif enter and chosen >= 0:
+		_excuse(chosen)
+
+
+func _update_trade_sale(tr: Dictionary, m: Enemy, list: Array, rows: int, step: int, pointer: Vector2, click: bool, enter: bool) -> void:
+	var chosen := _trade_sell_index(tr,list)
+	var offset := _trade_sale_offset(tr,list.size())
+	tr["offset"] = offset
+	var scroll: int = tr["scroll"]
+	tr["scroll"] = 0
+	if click:
+		for i in rows:
+			if _trade_row(TRADE_ROWS_Y,i).has_point(pointer):
+				_trade_sell_pick(tr,list,offset+i)
+				return
+		if not _trade_confirm_box(rows).has_point(pointer):
+			return
+	elif step != 0 and not list.is_empty():
+		var i := posmod(chosen+step,list.size()) if chosen >= 0 else (offset if step > 0 else offset+rows-1)
+		_trade_sell_pick(tr,list,i)
+		if i < offset:
+			tr["offset"] = i
+		elif i >= offset+rows:
+			tr["offset"] = i-rows+1
+		return
+	elif scroll != 0 and not enter:
+		tr["offset"] = clampi(offset+scroll,0,maxi(0,list.size()-rows))
+		if chosen < tr["offset"] or chosen >= tr["offset"]+rows:
+			tr["sell_ref"] = null
+		return
+	if chosen < offset or chosen >= offset+rows:
+		return
+	var it: Dictionary = list[chosen]
+	if click or enter:
+		tr["sell_ref"] = null
+		if tr["citizen"]:
+			_deal(m,it["i"])
+			hero.trade = null
+		else:
+			_sell_item(m,it)
+	elif tr["citizen"] and inp["haggle"]:
+		_haggle_deal(m,-1.0,it["i"])
+		if m.offer.get("done", false):
+			hero.trade = null
+
+
+func _update_trade_buy(tr: Dictionary, m: Enemy, goods: Array, step: int, pointer: Vector2, click: bool, enter: bool) -> void:
+	if goods.is_empty():
+		return
+	tr["sel"] = clampi(int(tr["sel"]),0,goods.size()-1)
+	if click:
+		for i in goods.size():
+			if _trade_row(TRADE_ROWS_Y,i).has_point(pointer):
+				tr["sel"] = i
+				return
+		if not _trade_confirm_box(goods.size()).has_point(pointer):
+			return
+	elif step != 0:
+		tr["sel"] = posmod(int(tr["sel"])+step,goods.size())
+		return
+	if click or enter:
+		if tr["citizen"]:
+			_deal(m)
+			if m.offer.get("done", false):
+				hero.trade = null
+		else:
+			_trade_buy()
+	elif inp["haggle"]:
+		if tr["citizen"]:
+			_haggle_deal(m)
+			if m.offer.get("done", false):
+				hero.trade = null
+		else:
+			_haggle(m,int(tr["sel"]))
+	elif inp["steal2"] and not tr["citizen"]:
+		_start_stall_theft(tr["p"],int(tr["sel"]))
+
+
 func _update_trade() -> void:
 	var tr: Dictionary = hero.trade
 	var p: Dictionary = tr["p"]
 	var m: Enemy = p["m"]
 	var gl: Array = p["goods"]
-	var sl := _sell_list()
-	if m == null or m.dead or m.state in ["shout", "grab", "home"] or (gl.is_empty() and sl.is_empty() and hero.sell == null) or hero.pos.distance_to(p["pos"]) > 160.0:
+	var citizen: bool = tr["citizen"]
+	var sl := _sell_list(not citizen)
+	var invalid := m == null or m.dead
+	if not invalid:
+		if citizen:
+			invalid = not _citizen_trade_available(m)
+		else:
+			invalid = m.state in ["shout","grab","home"] or hero.pos.distance_to(p["pos"]) > 160.0
+	if invalid or (gl.is_empty() and sl.is_empty() and hero.sell == null):
 		hero.trade = null
 		hero.sell = null
 		return
-	var num: int = inp["num"]
-	# торговец узнал вещь и ждёт ответа: 1-3 оправдание, 4 передумать
+	var step := _trade_move(tr)
+	var click: bool = inp.get("left_click",false)
+	# Повторный клик — не новый выбор/ответ после смены состояния окна.
+	if click and inp.get("left_double",false):
+		return
+	var enter: bool = inp.get("trade_enter",false)
+	var pointer := get_viewport().get_mouse_position()
 	if hero.sell != null:
-		if num >= 1 and num <= EXCUSES.size() + 1:
-			_excuse(num - 1)
+		_update_trade_excuses(EXCUSES.size()+2,step,pointer,click,enter)
 		return
-	if inp["tab"]:
-		tr["tab"] = "sell" if tr.get("tab", "buy") == "buy" else "buy"
-		tr["ssel"] = 0
-	if tr.get("tab", "buy") == "sell":
-		if sl.is_empty():
-			if inp["interact"]:
-				_say("Продавать нечего.", 1.5)
+	if click:
+		var idx := _trade_tab_at(pointer)
+		if idx >= 0:
+			var next := "buy" if idx == 0 else "sell"
+			if not citizen and next != tr["tab"]:
+				tr["tab"] = next
+				tr["sell_ref"] = null
+				tr["offset"] = 0
+				tr["scroll"] = 0
 			return
-		tr["ssel"] = clampi(int(tr.get("ssel", 0)), 0, sl.size() - 1)
-		if num >= 1 and num <= sl.size():
-			tr["ssel"] = num - 1
-		if inp["interact"]:
-			_sell_item(m, sl[int(tr["ssel"])])
-		return
-	if gl.is_empty():
-		return
-	tr["sel"] = clampi(int(tr["sel"]), 0, gl.size() - 1)
-	if num >= 1 and num <= gl.size():
-		tr["sel"] = num - 1
-	if inp["interact"]:
-		_trade_buy()
-	elif inp["haggle"]:
-		_haggle(m, int(tr["sel"]))
-	elif inp["steal2"]:
-		_start_stall_theft(p, int(tr["sel"]))
+	if tr["tab"] == "sell":
+		_update_trade_sale(tr,m,sl,mini(sl.size(),TRADE_VISIBLE_ROWS),step,pointer,click,enter)
+	else:
+		_update_trade_buy(tr,m,gl,step,pointer,click,enter)
 
 
 func _trade_buy() -> bool:
@@ -5836,12 +6239,13 @@ func _trade_buy() -> bool:
 	if hero.coins < price:
 		_say("Не хватает монет: нужно %d, у тебя %d." % [price, hero.coins], 2.5)
 		return false
+	if not _apply_good(id, false, m):
+		return false
 	hero.coins -= price
 	(p["goods"] as Array).remove_at(gi)
 	p["disc"].erase(id)
 	m.mood = minf(1.0, m.mood + 0.15)
 	stat["bought"] += 1
-	_apply_good(id, false, m)
 	_say("%s: «Носи на здоровье!»  Куплено: %s за %d." % [m.nm, GOODS[id]["name"], price], 3.0)
 	if (p["goods"] as Array).is_empty() and _sell_list().is_empty():
 		hero.trade = null
@@ -5878,13 +6282,14 @@ func _haggle(m: Enemy, gi: int, roll: float = -1.0) -> bool:
 
 
 # что даёт товар: оружие в руки, кольчуга +1 сердце, еда лечит, ценности идут в добычу
-func _apply_good(id: String, stolen: bool, m: Enemy) -> void:
+func _apply_good(id: String, stolen: bool, m: Enemy) -> bool:
 	var h := hero
 	var g: Dictionary = GOODS[id]
 	match g["kind"]:
 		"weapon":
 			var nm: String = m.nm if m != null else ""
-			_give_weapon(g["wid"], int(WEAPONS[g["wid"]]["max"]), ("stall:" if stolen else "bought:") + nm)
+			if not _give_weapon(g["wid"], int(WEAPONS[g["wid"]]["max"]), ("stall:" if stolen else "bought:") + nm):
+				return false
 		"armor":
 			h.max_hp += 1
 			h.hp += 1
@@ -5894,7 +6299,7 @@ func _apply_good(id: String, stolen: bool, m: Enemy) -> void:
 			if m != null and m.stall != null and id in m.stall.get("spoiled", []):
 				bad = true
 				(m.stall["spoiled"] as Array).erase(id)
-			# в игре еда ложится в инвентарь, съесть — I
+			# в игре еда ложится в инвентарь: Tab открыть, E съесть
 			if live and pause.store_food(self, id, bad):
 				_float("+ %s" % g["name"], h.pos + Vector2(-40, -90), Color("7ee0a0"))
 			else:
@@ -5911,6 +6316,7 @@ func _apply_good(id: String, stolen: bool, m: Enemy) -> void:
 	if stolen:
 		h.carry = {"id": id, "m": m}
 		stat["stolen"] += 1
+	return true
 
 
 # ---------- кража с прилавка ----------
@@ -5958,10 +6364,12 @@ func _update_stall_theft(dt: float) -> void:
 		return
 	if s["t"] <= 0.0:
 		h.steal = null
-		(p["goods"] as Array).erase(s["id"])
-		_apply_good(s["id"], true, m)
 		if m != null:
 			m.notice = 0.0
+		if not _apply_good(s["id"], true, m):
+			return
+		(p["goods"] as Array).erase(s["id"])
+		if m != null:
 			if not m.dead and m.state == "busy":
 				m.missing = true
 		_noise(h.pos, 1.0, true)
@@ -6031,15 +6439,17 @@ func _draw_trade(c: CanvasItem) -> void:
 	var m: Enemy = p["m"]
 	var gl: Array = p["goods"]
 	var tab: String = tr.get("tab", "buy")
-	var sl := _sell_list()
-	var rows: int = gl.size() if tab == "buy" else sl.size()
+	var citizen: bool = tr["citizen"]
+	var sl := _sell_list(not citizen)
+	var rows: int = gl.size() if tab == "buy" else mini(sl.size(),TRADE_VISIBLE_ROWS)
+	var pointer := get_viewport().get_mouse_position()
 	if hero.sell != null:
 		rows = EXCUSES.size() + 2
-	var r := Rect2(724, 128, 530, 132 + 34 * maxi(rows, 1))
+	var r := _trade_box(rows)
 	c.draw_rect(r, Color(0.05, 0.03, 0.06, 0.9))
 	c.draw_rect(r, Color("a06a3a"), false, 2.0)
 	c.draw_rect(Rect2(r.position, Vector2(r.size.x, 5)), Color("1f6f78"))
-	c.draw_string(f, r.position + Vector2(16, 34), m.nm, HORIZONTAL_ALIGNMENT_LEFT, -1, 22, Color("e8d2a0"))
+	c.draw_string(f, r.position + Vector2(16, 34), "Прохожий" if citizen else m.nm, HORIZONTAL_ALIGNMENT_LEFT, -1, 22, Color("e8d2a0"))
 	var stt := "смотрит на тебя"
 	var sc := Color("ffb08a")
 	if m.state == "busy":
@@ -6061,65 +6471,88 @@ func _draw_trade(c: CanvasItem) -> void:
 		for k in EXCUSES.size():
 			var ry := y0 + 68 + k * 34
 			var ch := _excuse_chance(it, sd["why"], EXCUSES[k]["id"], m)
-			c.draw_string(f, Vector2(r.position.x + 18, ry + 22), "%d" % (k + 1), HORIZONTAL_ALIGNMENT_LEFT, -1, 16, Color(1, 1, 1, 0.6))
+			_draw_trade_row(c,_trade_row(TRADE_EXCUSES_Y,k),sd.get("sel",-1)==k,pointer)
 			c.draw_string(f, Vector2(r.position.x + 44, ry + 21), EXCUSES[k]["text"], HORIZONTAL_ALIGNMENT_LEFT, -1, 17, Color(1, 1, 1, 0.92))
 			var wc := Color("7ee0a0") if ch >= 0.55 else (Color("e8c060") if ch >= 0.3 else Color("e07060"))
 			c.draw_string(f, Vector2(r.position.x, ry + 21), _chance_word(ch), HORIZONTAL_ALIGNMENT_RIGHT, r.size.x - 20, 14, wc)
 		var ry2 := y0 + 68 + EXCUSES.size() * 34
-		c.draw_string(f, Vector2(r.position.x + 18, ry2 + 22), "%d" % (EXCUSES.size() + 1), HORIZONTAL_ALIGNMENT_LEFT, -1, 16, Color(1, 1, 1, 0.6))
+		_draw_trade_row(c,_trade_row(TRADE_EXCUSES_Y,EXCUSES.size()),sd.get("sel",-1)==EXCUSES.size(),pointer)
 		c.draw_string(f, Vector2(r.position.x + 44, ry2 + 21), "Промолчать и уйти", HORIZONTAL_ALIGNMENT_LEFT, -1, 17, Color(1, 1, 1, 0.7))
-		c.draw_string(f, Vector2(r.position.x + 16, r.end.y - 12), "1-3 оправдаться   4 уйти   не поверит — крик и стража", HORIZONTAL_ALIGNMENT_LEFT, r.size.x - 24, 14, Color(1, 1, 1, 0.6))
+		_draw_trade_footer(c,rows,"↑↓ выбор   Enter принять","Принять",sd.get("sel",-1)>=0,pointer)
 		return
-	# вкладки
-	for k in 2:
-		var tn: String = ["Купить", "Продать краденое"][k]
+	# Одна геометрия для рисунка и попадания мышью.
+	var hover := _trade_tab_at(get_viewport().get_mouse_position())
+	for k in TRADE_TABS.size():
 		var on := (tab == "buy") == (k == 0)
-		var tx := r.position.x + 16 + k * 120
-		c.draw_string(f, Vector2(tx, y0 + 16), tn, HORIZONTAL_ALIGNMENT_LEFT, -1, 15, Color("f4d03f") if on else Color(1, 1, 1, 0.45))
+		if citizen and not on:
+			continue
+		var tab_box: Rect2 = TRADE_TABS[k]
+		var tn: String = ["Купить", "Продать краденое"][k]
+		if k == hover:
+			c.draw_rect(tab_box, Color(0.94, 0.79, 0.46, 0.12))
+		c.draw_string(f, tab_box.position + Vector2(4,17), tn, HORIZONTAL_ALIGNMENT_LEFT, -1, 15, Color("f4d03f") if on else Color(1, 1, 1, 0.8 if k == hover else 0.55))
 		if on:
-			c.draw_rect(Rect2(tx, y0 + 20, f.get_string_size(tn, HORIZONTAL_ALIGNMENT_LEFT, -1, 15).x, 2), Color("f4d03f"))
-	c.draw_string(f, Vector2(r.position.x, y0 + 16), "Tab — %s" % ("продать" if tab == "buy" else "купить"), HORIZONTAL_ALIGNMENT_RIGHT, r.size.x - 16, 13, Color(1, 1, 1, 0.5))
+			c.draw_rect(Rect2(tab_box.position + Vector2(4,21), Vector2(f.get_string_size(tn, HORIZONTAL_ALIGNMENT_LEFT, -1, 15).x, 2)), Color("f4d03f"))
 	y0 += 26
 	if tab == "sell":
 		if sl.is_empty():
 			c.draw_string(f, Vector2(r.position.x + 18, y0 + 22), "Продавать нечего: краденого нет.", HORIZONTAL_ALIGNMENT_LEFT, -1, 16, Color(1, 1, 1, 0.6))
-		for i in sl.size():
-			var it2: Dictionary = sl[i]
+		var offset := _trade_sale_offset(tr,sl.size())
+		var chosen := _trade_sell_index(tr,sl)
+		if sl.size() > rows:
+			c.draw_string(f,Vector2(1055,211),"%d–%d / %d" % [offset+1,offset+rows,sl.size()],HORIZONTAL_ALIGNMENT_RIGHT,181,14,Color("d4b992"))
+		for i in rows:
+			var it2: Dictionary = sl[offset+i]
 			var g2: Dictionary = GOODS[it2["id"]]
 			var ry3 := y0 + i * 34
-			if i == int(tr.get("ssel", 0)):
-				c.draw_rect(Rect2(r.position.x + 8, ry3, r.size.x - 16, 30), Color(1, 0.85, 0.4, 0.12))
-				c.draw_rect(Rect2(r.position.x + 8, ry3, r.size.x - 16, 30), Color("f4d03f"), false, 1.0)
-			c.draw_string(f, Vector2(r.position.x + 18, ry3 + 22), "%d" % (i + 1), HORIZONTAL_ALIGNMENT_LEFT, -1, 16, Color(1, 1, 1, 0.6))
+			_draw_trade_row(c,_trade_row(TRADE_ROWS_Y,i),chosen==offset+i,pointer)
 			_draw_good_icon(c, it2["id"], Vector2(r.position.x + 58, ry3 + 15))
 			c.draw_string(f, Vector2(r.position.x + 92, ry3 + 21), g2["name"] + (" (в руке)" if it2["src"] == "weapon" else ""), HORIZONTAL_ALIGNMENT_LEFT, -1, 17, Color(1, 1, 1, 0.92))
-			var why := _recognize(it2, m)
-			var tag: String = {"own": "с его прилавка!", "mark": "клеймо мастера", "guard": "клеймо стражи", "": "не узнает"}[why]
-			c.draw_string(f, Vector2(r.position.x + 300, ry3 + 21), tag, HORIZONTAL_ALIGNMENT_LEFT, -1, 14, Color("e07060") if why != "" else Color("7ee0a0"))
-			c.draw_string(f, Vector2(r.position.x, ry3 + 22), "%d" % _sale_price(it2), HORIZONTAL_ALIGNMENT_RIGHT, r.size.x - 24, 20, Color("f4d03f"))
-		c.draw_string(f, Vector2(r.position.x + 16, r.end.y - 12), "1-4 выбор   E продать   узнает вещь — спросит, откуда", HORIZONTAL_ALIGNMENT_LEFT, -1, 15, Color(1, 1, 1, 0.6))
+			if not citizen:
+				var why := _recognize(it2, m)
+				var tag: String = {"own": "с его прилавка!", "mark": "клеймо мастера", "guard": "клеймо стражи", "": "не узнает"}[why]
+				c.draw_string(f, Vector2(r.position.x + 300, ry3 + 21), tag, HORIZONTAL_ALIGNMENT_LEFT, -1, 14, Color("e07060") if why != "" else Color("7ee0a0"))
+			var price := _citizen_sale_price(m,it2["ref"]) if citizen else _sale_price(it2)
+			c.draw_string(f, Vector2(r.position.x, ry3 + 22), str(price), HORIZONTAL_ALIGNMENT_RIGHT, r.size.x - 24, 20, Color("f4d03f"))
+		_draw_trade_footer(c,rows,"↑↓ выбор   Enter продать" + ("   T торг" if citizen else ""),"Продать",chosen>=offset and chosen<offset+rows,pointer)
 		return
 	if gl.is_empty():
 		c.draw_string(f, Vector2(r.position.x + 18, y0 + 22), "Прилавок пуст.", HORIZONTAL_ALIGNMENT_LEFT, -1, 16, Color(1, 1, 1, 0.6))
 	for i in gl.size():
 		var g: Dictionary = GOODS[gl[i]]
 		var ry := y0 + i * 34
-		if i == int(tr["sel"]):
-			c.draw_rect(Rect2(r.position.x + 8, ry, r.size.x - 16, 30), Color(1, 0.85, 0.4, 0.12))
-			c.draw_rect(Rect2(r.position.x + 8, ry, r.size.x - 16, 30), Color("f4d03f"), false, 1.0)
-		c.draw_string(f, Vector2(r.position.x + 18, ry + 22), "%d" % (i + 1), HORIZONTAL_ALIGNMENT_LEFT, -1, 16, Color(1, 1, 1, 0.6))
+		_draw_trade_row(c,_trade_row(TRADE_ROWS_Y,i),i==int(tr["sel"]),pointer)
 		_draw_good_icon(c, gl[i], Vector2(r.position.x + 58, ry + 15))
 		var what: String = {"weapon": "оружие", "armor": "+1 сердце", "food": "лечит", "valuable": "ценность"}[g["kind"]]
 		c.draw_string(f, Vector2(r.position.x + 92, ry + 21), g["name"], HORIZONTAL_ALIGNMENT_LEFT, -1, 18, Color(1, 1, 1, 0.92))
 		c.draw_string(f, Vector2(r.position.x + 290, ry + 21), what, HORIZONTAL_ALIGNMENT_LEFT, -1, 14, Color(1, 1, 1, 0.5))
-		var price := _good_price(p, i)
+		var price := int(m.offer["price"]) if citizen else _good_price(p,i)
 		var base := int(g["price"])
-		c.draw_string(f, Vector2(r.position.x, ry + 22), "%d" % price, HORIZONTAL_ALIGNMENT_RIGHT, r.size.x - 24, 20, Color("f4d03f") if hero.coins >= price else Color("c07060"))
+		var available := hero.coins + (bank if citizen else 0)
+		c.draw_string(f, Vector2(r.position.x, ry + 22), str(price), HORIZONTAL_ALIGNMENT_RIGHT, r.size.x - 24, 20, Color("f4d03f") if available >= price else Color("c07060"))
 		if price < base:
 			var bx := r.position.x + r.size.x - 100
 			c.draw_string(f, Vector2(bx, ry + 21), "%d" % base, HORIZONTAL_ALIGNMENT_LEFT, -1, 15, Color(1, 1, 1, 0.45))
 			c.draw_line(Vector2(bx - 2, ry + 15), Vector2(bx + 24, ry + 15), Color(1, 1, 1, 0.6), 1.5)
-	c.draw_string(f, Vector2(r.position.x + 16, r.end.y - 12), "1-3 выбор   E купить   T сбить цену   F украсть   шаг — уйти", HORIZONTAL_ALIGNMENT_LEFT, -1, 15, Color(1, 1, 1, 0.6))
+	_draw_trade_footer(c,rows,"↑↓ выбор   Enter купить   T торг" + ("" if citizen else "   F украсть"),"Купить",not gl.is_empty(),pointer)
+
+
+func _draw_trade_row(c: CanvasItem, r: Rect2, chosen: bool, pointer: Vector2) -> void:
+	if chosen or r.has_point(pointer):
+		c.draw_rect(r,Color(1,0.85,0.4,0.12 if chosen else 0.05))
+		if chosen:
+			c.draw_rect(r,Color("f4d03f"),false,1.0)
+
+
+func _draw_trade_footer(c: CanvasItem, rows: int, hint: String, action: String, active: bool, pointer: Vector2) -> void:
+	var at := _trade_box(rows)
+	var r := _trade_confirm_box(rows)
+	var f := ThemeDB.fallback_font
+	var color := Color("f4d03f") if active else Color("827778")
+	c.draw_rect(r,Color("3a342a") if active and r.has_point(pointer) else Color("252025"))
+	c.draw_rect(r,color,false,1)
+	c.draw_string(f,r.position+Vector2(0,18),action,HORIZONTAL_ALIGNMENT_CENTER,r.size.x,16,color)
+	c.draw_string(f,Vector2(at.position.x+16,at.end.y-14),hint,HORIZONTAL_ALIGNMENT_LEFT,372,14,Color(1,1,1,0.62))
 
 
 # значок товара в окне: вещь спрайтом, оружие клинком (центр строки)
@@ -6176,8 +6609,8 @@ func _demo_fair(kind: String) -> void:
 			m.face = 0.0
 			_start_stall_theft(p, 2)
 		"caught":
-			_apply_good("sabre", true, m)
-			(p["goods"] as Array).erase("sabre")
+			if _apply_good("sabre", true, m):
+				(p["goods"] as Array).erase("sabre")
 			hero.pos += Vector2(-30, 40)
 			_merchant_alarm(m, "Вор! Держи вора!")
 	msgs = msgs.slice(maxi(0, msgs.size() - 2))
@@ -6350,7 +6783,7 @@ func _listen_slot() -> Vector2:
 
 # ---------- краденое: мешок, продажа, клеймо и оправдания ----------
 # Краденые ценности лежат в мешке (hero.bag): при сдаче в логово идут по цене value,
-# а у прилавка их можно продать (Tab в окне торговли). Торговец узнаёт вещь, если она с его прилавка,
+# а у прилавка их можно продать через вкладку «Продать краденое». Торговец узнаёт вещь, если она с его прилавка,
 # на ней клеймо мастера (GOODS[...]["mark"]) или это оружие стражи. Тогда спрашивает, откуда,
 # и надо выбрать оправдание (EXCUSES): у каждого свой шанс. Не поверил — зовёт стражу.
 
@@ -6365,15 +6798,19 @@ func _loot_total() -> int:
 	return hero.coins + _bag_value() + trophies
 
 
+func _can_use_hatch() -> bool:
+	return streets.cargo or _loot_total() > 0 or not hero.furn.is_empty() or not hero.found.is_empty() or not hero.pets.is_empty() or not hero.letters.is_empty()
+
+
 # что можно продать: ценности из мешка и оружие в руках (если такое продают на ярмарке)
-func _sell_list() -> Array:
+func _sell_list(include_hand := true) -> Array:
 	var out := []
 	for i in hero.bag.size():
-		out.append({"src": "bag", "i": i, "id": hero.bag[i]["id"], "from": hero.bag[i]["from"]})
+		out.append({"src": "bag", "i": i, "id": hero.bag[i]["id"], "from": hero.bag[i]["from"], "ref": hero.bag[i]})
 	var w = hero.weapon
-	if w != null and GOODS.has(w["id"]):
+	if include_hand and w != null and GOODS.has(w["id"]):
 		var s: String = w.get("src", "")
-		out.append({"src": "weapon", "id": w["id"], "from": s.substr(6) if s.begins_with("stall:") else "", "guard": s == "guard", "bought": s.begins_with("bought:")})
+		out.append({"src": "weapon", "id": w["id"], "ref": w, "from": s.substr(6) if s.begins_with("stall:") else "", "guard": s == "guard", "bought": s.begins_with("bought:")})
 	return out
 
 
@@ -6398,20 +6835,34 @@ func _sale_price(it: Dictionary) -> int:
 	return maxi(1, int(round(float(g["price"]) * 0.9)))
 
 
-func _remove_sold(it: Dictionary) -> void:
+func _sale_inventory_index(it: Dictionary) -> int:
+	for i in hero.bag.size():
+		if is_same(hero.bag[i],it.get("ref")):
+			return i
+	return -1
+
+
+func _have_sale_item(it: Dictionary) -> bool:
+	return _sale_inventory_index(it) >= 0 if it["src"] == "bag" else hero.weapon != null and is_same(hero.weapon,it.get("ref"))
+
+
+func _remove_sold(it: Dictionary) -> bool:
 	var h := hero
+	if not _have_sale_item(it):
+		return false
 	if it["src"] == "bag":
-		var i: int = it["i"]
-		if i >= 0 and i < h.bag.size():
-			h.bag.remove_at(i)
-	elif h.weapon != null and h.weapon["id"] == it["id"]:
+		h.bag.remove_at(_sale_inventory_index(it))
+	else:
 		h.weapon = null
 		h.holster = false
 	if h.carry != null and h.carry["id"] == it["id"]:
 		h.carry = null
+	return true
 
 
 func _sell_item(m: Enemy, it: Dictionary) -> bool:
+	if not _have_sale_item(it):
+		return false
 	var g: Dictionary = GOODS[it["id"]]
 	var why := _recognize(it, m)
 	if why != "":
@@ -6423,7 +6874,7 @@ func _sell_item(m: Enemy, it: Dictionary) -> bool:
 				line = "На нём %s. Откуда у тебя это?" % g["mark"]
 			_:
 				line = "Это оружие городской стражи, на нём клеймо арсенала. Откуда?"
-		hero.sell = {"e": it, "why": why, "m": m, "line": line}
+		hero.sell = {"e": it, "why": why, "m": m, "line": line, "sel": -1}
 		m.state = "watch"
 		m.cyc = maxf(m.cyc, 3.0)
 		_say("%s: «%s»" % [m.nm, line], 3.5)
@@ -6478,6 +6929,8 @@ func _excuse(k: int, roll: float = -1.0) -> bool:
 	var it: Dictionary = sl["e"]
 	var g: Dictionary = GOODS[it["id"]]
 	hero.sell = null
+	if not _have_sale_item(it):
+		return false
 	if k >= EXCUSES.size():
 		m.wary_t = 30.0
 		m.mood = maxf(0.0, m.mood - 0.3)
@@ -6506,7 +6959,7 @@ func _excuse(k: int, roll: float = -1.0) -> bool:
 		m.mood = maxf(0.0, m.mood - 0.1)
 		return true
 	# не поверил: кричит и зовёт стражу; если стражи нет, сам отнимет вещь
-	hero.carry = {"id": it["id"], "m": m}
+	hero.carry = {"id": it["id"], "m": m, "sale_entry": it}
 	_say("Ты: %s" % ex["text"], 2.5)
 	_merchant_alarm(m, "Врёшь! Это краденое! Стража!")
 	return false
@@ -6532,12 +6985,12 @@ func _find_blade(id: String) -> void:
 	blade_card_t = 7.0
 	_float("Клинок с вязью!", h.pos + Vector2(-60, -110), Color("7ee0d0"))
 	if _blade_known(id):
-		_say("%s! Надпись тебе понятна: Q — достать клинок." % BLADES[id]["name"], 4.0)
+		_say("%s! Надпись тебе понятна: Tab — выбрать клинок в сумке." % BLADES[id]["name"], 4.0)
 	else:
 		_say("%s: надпись не прочитана." % BLADES[id]["name"], 5.0)
 
 
-# Q: украденное оружие → клинки с вязью → кинжал. Непрочитанный клинок не достаётся: чары.
+# Проверочный перебор: украденное оружие → клинки с вязью → кинжал. Непрочитанный клинок не достаётся: чары.
 func _cycle_weapon() -> void:
 	var h := hero
 	var opts := []
@@ -6842,7 +7295,7 @@ func _draw_blade_card(c: CanvasItem) -> void:
 	c.draw_string(f, Vector2(r.position.x + 184, r.position.y + 40), b["name"], HORIZONTAL_ALIGNMENT_LEFT, -1, 22, Color(0.95, 0.85, 0.55, a))
 	var txt := ""
 	if _blade_known(blade_card):
-		txt = "%s тебе понятна. Q — достать клинок. %s" % [_cap(SCRIPTS[b["script"]]), b["desc"]]
+		txt = "%s тебе понятна. Tab — выбрать клинок в сумке. %s" % [_cap(SCRIPTS[b["script"]]), b["desc"]]
 	else:
 		txt = "На клинке %s, на нём чары: пока надпись не прочитана, им нельзя биться. Прочтёт писец в логове (сдай добычу), или найди свиток-ключ к этой вязи в медресе Регистана." % SCRIPTS[b["script"]]
 	c.draw_multiline_string(f, Vector2(r.position.x + 184, r.position.y + 66), txt, HORIZONTAL_ALIGNMENT_LEFT, 420.0, 15, -1, Color(1, 1, 1, 0.85 * a))
@@ -7656,17 +8109,57 @@ func _start_inspect() -> void:
 		_save()
 		return
 	inspect = {"q": q, "i": 0, "fails": 0, "log": []}
-	_lair_say("Обыск! Отвечай: 1–3")
+	lair_msg_t = 0.0
 
 
 func _answer_chance(qd: Dictionary, k: int) -> float:
 	return clampf(float(qd["ans"][k][1]) - 0.05 * float(heat), 0.05, 0.9)
 
 
-func _update_inspect() -> void:
-	var num: int = inp["num"]
-	if num >= 1 and num <= 3:
-		_answer_inspect(num - 1)
+# Положение и область клика вычисляются одинаково, даже в движении.
+func _inspection_extra() -> float:
+	var q:Dictionary = inspect.q[inspect.i]
+	var h := ThemeDB.fallback_font.get_multiline_string_size(String(q.text),HORIZONTAL_ALIGNMENT_LEFT,414,18).y
+	return maxf(0.0,ceilf(h-44.0))
+
+
+func _inspection_box() -> Rect2:
+	var u := clampf(float(inspect.get("intro",0.0))/0.25,0.0,1.0)
+	var glide := pow(1.0-u,3.0)
+	return Rect2(797+26*glide,216+10*glide,451,285+_inspection_extra())
+
+
+func _inspection_row(k:int) -> Rect2:
+	return Rect2(_inspection_box().position+Vector2(16,100+_inspection_extra()+45*k),Vector2(419,39))
+
+
+func _update_inspect(dt:float) -> void:
+	if inspect.get("ui_question",-1) != inspect.i:
+		inspect.ui_question = inspect.i
+		inspect.sel = 0
+		inspect.glow = 0.0
+		inspect.intro = 0.0
+		inspect.last_mouse = Vector2.INF
+	inspect.intro = minf(0.25,float(inspect.intro)+dt)
+	var mouse := get_viewport().get_mouse_position()
+	var hover := -1
+	for k in 3:
+		if _inspection_row(k).has_point(mouse):
+			hover = k
+			break
+	if mouse != inspect.last_mouse and hover >= 0:
+		inspect.sel = hover
+	inspect.last_mouse = mouse
+	var up_pressed := _jp(KEY_UP)
+	var down_pressed := _jp(KEY_DOWN)
+	inspect.sel = posmod(int(inspect.sel)+int(down_pressed)-int(up_pressed),3)
+	inspect.glow = lerpf(float(inspect.glow),float(inspect.sel),1.0-exp(-21.0*dt))
+	# Пропускаем только один ответ за кадр и не считаем продолжение двойного клика ответом.
+	if inp.get("left_click",false) and not inp.get("left_double",false) and hover >= 0:
+		_answer_inspect(hover)
+	elif inp.get("trade_enter",false):
+		_answer_inspect(int(inspect.sel))
+	return
 
 
 # ответ на вопрос обыска; roll для тестов
@@ -7856,23 +8349,42 @@ func _draw_jail_room(c: CanvasItem) -> void:
 # ---------- огород и запасы ----------
 
 
-func _draw_inspect(c: CanvasItem) -> void:
+func _inspection_consequence(kind: String) -> String:
+	if kind in ["uniform","animal"]:
+		return "Не поверят — заберут и отправят в зиндан."
+	return "Не поверят — вещь заберут. Два провала — зиндан."
+
+
+func _draw_inspect(c:CanvasItem) -> void:
+	var r := _inspection_box()
+	var p := r.position
+	var t := clampf(float(inspect.get("intro",0.0))/0.25,0.0,1.0)
+	var a := smoothstep(0.0,0.85,t)
 	var f := ThemeDB.fallback_font
-	var qd: Dictionary = inspect["q"][inspect["i"]]
-	var r := Rect2(734, 70, 524, 640)
-	c.draw_rect(r, Color(0.08, 0.02, 0.02, 0.95))
-	c.draw_rect(r, Color("e0453a"), false, 3.0)
-	c.draw_string(f, Vector2(754, 116), "Обыск! Вопрос %d из %d" % [int(inspect["i"]) + 1, inspect["q"].size()], HORIZONTAL_ALIGNMENT_LEFT, -1, 24, Color("ff9a7a"))
-	Pix.spr(c, "rig:guard:down:alert", Vector2(800, 260), 3, 1)
-	c.draw_multiline_string(f, Vector2(850, 170), "Стражник: «%s»" % qd["text"], HORIZONTAL_ALIGNMENT_LEFT, 390.0, 18, -1, Color("ffd8b0"))
+	var q: Dictionary = inspect.q[inspect.i]
+	c.draw_rect(Rect2(p+Vector2(4,6),r.size),Color(0,0,0,0.30*a))
+	c.draw_rect(r,Color(Color("162424"),0.97*a))
+	c.draw_rect(r,Color(Color("91774e"),0.82*a),false,1.5)
+	c.draw_rect(r.grow(-5),Color(Color("3c5250"),0.65*a),false,1)
+	var gold := Color(Color("ebca91"),a)
+	var text_col := Color(Color("f3e8d4"),a)
+	var sub_col := Color(Color("a8b9b1"),a)
+	var seal := p+Vector2(28,27)
+	c.draw_colored_polygon(PackedVector2Array([seal+Vector2(0,-8),seal+Vector2(8,0),seal+Vector2(0,8),seal+Vector2(-8,0)]),Color(Color("b36048"),a))
+	c.draw_string(f,p+Vector2(48,34),"ОБЫСК",HORIZONTAL_ALIGNMENT_LEFT,-1,18,gold)
+	c.draw_string(f,p+Vector2(190,33),"Вопрос %d из %d" % [int(inspect.i)+1,inspect.q.size()],HORIZONTAL_ALIGNMENT_RIGHT,240,15,sub_col)
+	c.draw_multiline_string(f,p+Vector2(19,63),q.text,HORIZONTAL_ALIGNMENT_LEFT,414,18,-1,text_col)
+	var focus := Rect2(p+Vector2(16,100+_inspection_extra()+45*float(inspect.get("glow",0))),Vector2(419,39))
+	c.draw_rect(focus,Color(Color("384e49"),0.95*a))
+	c.draw_rect(Rect2(focus.position,Vector2(3,39)),gold)
 	for k in 3:
-		var ry := 300 + k * 60
-		var ch := _answer_chance(qd, k)
-		c.draw_rect(Rect2(744, ry, 504, 52), Color(1, 1, 1, 0.05))
-		c.draw_string(f, Vector2(760, ry + 32), "%d  %s" % [k + 1, qd["ans"][k][0]], HORIZONTAL_ALIGNMENT_LEFT, 360.0, 18, Color(1, 1, 1, 0.92))
-		var wc := Color("7ee0a0") if ch >= 0.55 else (Color("e8c060") if ch >= 0.3 else Color("e07060"))
-		c.draw_string(f, Vector2(744, ry + 32), _chance_word(ch), HORIZONTAL_ALIGNMENT_RIGHT, 490.0, 14, wc)
-	c.draw_multiline_string(f, Vector2(754, 520), "Не поверят — вещь заберут. Два провала — зиндан.", HORIZONTAL_ALIGNMENT_LEFT, 486.0, 15, -1, Color(1, 1, 1, 0.75))
+		var row := _inspection_row(k)
+		c.draw_rect(row,Color(Color("718178"),0.42*a),false,1)
+		c.draw_string(f,row.position+Vector2(12,26),q.ans[k][0],HORIZONTAL_ALIGNMENT_LEFT,273,16,text_col)
+		c.draw_string(f,row.position+Vector2(265,24),_chance_word(_answer_chance(q,k)),HORIZONTAL_ALIGNMENT_RIGHT,144,14,sub_col)
+	var consequence := _inspection_consequence(String(q.kind))
+	c.draw_string(f,p+Vector2(19,256+_inspection_extra()),consequence,HORIZONTAL_ALIGNMENT_LEFT,415,15,sub_col)
+	c.draw_string(f,p+Vector2(19,275+_inspection_extra()),"↑ ↓ выбрать   ·   Enter или ЛКМ ответить",HORIZONTAL_ALIGNMENT_LEFT,415,13,sub_col)
 
 
 # ---------- огород и запасы ----------
@@ -8098,11 +8610,10 @@ const STORY_SCENES := {
 		["Мирзо-домла", "Это печать эмира Данияла. Её носили только его жена, бегим Ширин, и их сын."],
 		["Мирзо-домла", "Того мальчика искали десять лет. Бегим, говорят, похоронена на Шахи-Зинде, без имени на камне."],
 		["", "Значит, я сын убитого эмира. А нынешний эмир Зулмат-бек взял трон той ночью."],
-		["", "Шахи-Зинда открыта: в строке «Выйти на дело» выбери её клавишами A/D."]]},
+		["", "Шахи-Зинда открыта: открой карту у лестницы клавишей M и выбери район."]]},
 	"friend": {"title": "Старый друг", "lines": [
 		["Карим", "{name}! Это я, Карим. Помнишь, мы вместе таскали лепёшки у тандыра?"],
-		["Карим", "Слышал, ты теперь берёшься за большие дела. Возьми меня: я свистну, и стража побежит за мной."],
-		["", "Карим иногда будет ждать в начале забега. G — он отвлечёт стражу шумом. Но он не всегда рядом."]]},
+		["Карим", "Слышал, ты теперь берёшься за большие дела. Если что, я на твоей стороне."]]},
 	"letter_bazaar": {"title": "Находка: долговая книга", "lines": [
 		["Долговая книга из хранилища", "«Ночь новолуния. Х. С. — за ворота дворцового сада — 300 золотых». Имя кто-то зачеркнул, но буквы видны."]]},
 	"letter_registan": {"title": "Находка: летопись медресе", "lines": [
@@ -8189,6 +8700,9 @@ func _story_check() -> void:
 func _story_play(id: String) -> void:
 	var sd: Dictionary = _scene_def(id)
 	scene = {"id": id, "lines": (sd["lines"] as Array).duplicate(), "i": 0, "choice": sd.get("choice", []), "picked": ""}
+	if ILLUMINATED_STORIES.has(id):
+		scene.opened_at = time
+		scene.page_at = time
 	if not _story_seen(id):
 		story["seen"].append(id)
 	if id == "friend":
@@ -8218,6 +8732,8 @@ func _scene_next() -> void:
 	var ln: Array = scene["lines"]
 	if int(scene["i"]) < ln.size() - 1:
 		scene["i"] = int(scene["i"]) + 1
+		if ILLUMINATED_STORIES.has(scene.id):
+			scene.page_at = time
 		return
 	if not (scene["choice"] as Array).is_empty() and scene["picked"] == "":
 		return
@@ -8239,6 +8755,8 @@ func _scene_choose(k: int) -> void:
 	var after: Array = STORY_SCENES[scene["id"]]["after"][ch[1]]
 	ln.append_array(after)
 	scene["i"] = int(scene["i"]) + 1
+	if ILLUMINATED_STORIES.has(scene.id):
+		scene.page_at = time
 	_save()
 
 
@@ -8256,20 +8774,106 @@ func _scene_skip() -> void:
 		_scene_next()
 
 
-func _update_scene() -> void:
+func _update_scene(key_enter: bool) -> void:
 	var num: int = inp["num"]
 	if num >= 1 and num <= 2:
 		_scene_choose(num - 1)
-	elif inp["interact"] or inp["roll"] or _jp(KEY_ENTER):
+	elif inp["interact"] or inp["roll"] or key_enter:
 		_scene_next()
 
 
-func _spr_rig_on(c: CanvasItem, style: String, face: float, anim: String, frame: int, pos: Vector2, s: int = 3) -> void:
+func _spr_rig_on(c: CanvasItem, style: String, face: float, anim: String, frame: int, pos: Vector2, s: int = 3, opacity: float = 1.0) -> void:
 	var df := _dir_flip(face)
-	Pix.spr(c, "rig:%s:%s:%s" % [style, df[0], anim], pos, s, frame, df[1])
+	Pix.spr(c, "rig:%s:%s:%s" % [style, df[0], anim], pos, s, frame, df[1], Color(Color.WHITE,opacity))
+
+
+# Four approved story pages use the same lacquer, copper and tile lettering as the title.
+const ILLUMINATED_STORIES := {"prologue":"b77358","fence_intro":"c49b62","seal":"77b0ae","friend":"91ac84","letter_bazaar":"d2a460","letter_registan":"7da7b7","letter_mahalla":"af9171","letter_shahizinda":"b99bb0","maid":"bea0b3","betrayal":"b97567","palace":"83aca5","end_throne":"c9ac72","end_rob":"8ba1bd"}
+
+func _story_page(c:CanvasItem) -> void:
+	var id:String = scene.id
+	var born:float = float(scene.get("opened_at",time-1.0))
+	var age:float = maxf(0.0,time-born)
+	var opening:float = smoothstep(0.0,0.30,age)
+	var line_age:float = maxf(0.0,time-float(scene.get("page_at",born)))
+	var reading:float = smoothstep(0.0,0.19,line_age)
+	var f := ThemeDB.fallback_font
+	var gold := Color("dbbb82")
+	var a := Color(ILLUMINATED_STORIES[id])
+	var page := Rect2(Vector2(137,160+20*(1-opening)),Vector2(1006,401))
+	var p := page.position
+	c.draw_rect(Rect2(0,0,1280,720),Color(0.025,0.055,0.07,0.54*opening))
+	c.draw_rect(Rect2(p+Vector2(5,9),page.size),Color(0,0,0,0.28*opening))
+	c.draw_rect(page,Color(Color("15292c"),0.985*opening))
+	c.draw_rect(page,Color(gold,0.67*opening),false,2)
+	c.draw_rect(page.grow(-6),Color(Color("457277"),0.80*opening),false,1)
+	var art := Rect2(p+Vector2(23,26),Vector2(300,300))
+	var ln:Array = scene.lines[int(scene.i)]
+	var speaker := _story_fill(String(ln[0]))
+	if opening > 0.0:
+		c.draw_rect(art,Color(Color("1c3339"),opening))
+		if id == "prologue":
+			_draw_coup_art(c,art,opening)
+		elif id in ["end_throne","end_rob"] and speaker == "":
+			_draw_end_art(c,art,id,opening)
+		elif id.begins_with("letter_"):
+			_draw_letter_art(c,art,opening)
+			# Colour of the wax and a stamped eight-point rosette identify each document.
+			var wax := art.position+Vector2(90,240)
+			c.draw_circle(wax,20,Color(a.darkened(0.42),opening))
+			c.draw_circle(wax,15,Color(a.darkened(0.18),opening))
+			for j in 8:
+				var ray := Vector2.RIGHT.rotated(j*PI/4)
+				c.draw_line(wax+ray*3,wax+ray*11,Color(Color("eed7af"),opening),1.4,true)
+		else:
+			var center := art.position+Vector2(150,162)
+			for k in 6:
+				c.draw_circle(center,134.0-k*18.0,Color(a,0.055*opening))
+			for j in 9:
+				var x := art.position.x+29+j*30
+				c.draw_line(Vector2(x,art.position.y+26),Vector2(x,art.position.y+78+11*cos(j*1.1)),Color(a,0.12*opening),1)
+			c.draw_arc(center,125,PI,TAU,48,Color(a,0.47*opening),2,true)
+			c.draw_arc(center,116,PI,TAU,48,Color(a,0.21*opening),1,true)
+			c.draw_rect(Rect2(art.position+Vector2(0,258),Vector2(300,42)),Color(Color("172529"),opening))
+			var style := String(STORY_STYLES.get(speaker,_hero_style()))
+			_spr_rig_on(c,style,PI/2,"idle",int(time*2.0)%2,art.position+Vector2(150,274),6,opening)
+		# A brief vellum wash unifies the illustration with the moving panel.
+		c.draw_rect(art,Color(Color("102025"),0.02*opening))
+		c.draw_rect(art,Color(a,0.84*opening),false,2)
+	var left := p+Vector2(352,0)
+	var total:int = scene.lines.size()
+	var current:int = scene.i
+	c.draw_line(left+Vector2(0,43),left+Vector2(43,43),Color(a,opening),2)
+	c.draw_string(f,left+Vector2(54,48),"ТЕНЬ САМАРКАНДА",HORIZONTAL_ALIGNMENT_LEFT,400,14,Color(a,opening))
+	var heading:String = _scene_def(id).title
+	var heading_size := 34
+	while heading_size > 23 and TitleScreen.MOSAIC.get_string_size(heading,HORIZONTAL_ALIGNMENT_LEFT,-1,heading_size).x > 615:
+		heading_size -= 1
+	c.draw_string(TitleScreen.MOSAIC,left+Vector2(0,101),heading,HORIZONTAL_ALIGNMENT_LEFT,622,heading_size,Color(Color("f4e5c4"),opening))
+	c.draw_line(left+Vector2(0,122),left+Vector2(622,122),Color(a,0.40*opening),1)
+	var who := speaker if speaker != "" else (hero_name if hero_name != "" else "Вор")
+	var ink := Color(Color("f5eddb"),reading*opening)
+	var body := left+Vector2(0,0.0+7*(1-reading))
+	c.draw_string(f,body+Vector2(0,166),who,HORIZONTAL_ALIGNMENT_LEFT,607,19,Color(a,reading*opening))
+	c.draw_multiline_string(f,body+Vector2(0,210),_story_fill(String(ln[1])),HORIZONTAL_ALIGNMENT_LEFT,606,23,-1,ink)
+	# Page markers replace the old large footer and leave the portrait free.
+	var foot := p+Vector2(23,348)
+	c.draw_line(foot,foot+Vector2(960,0),Color(gold,0.4*opening),1)
+	for i in total:
+		var dot := foot+Vector2(10+i*20,24)
+		c.draw_colored_polygon(PackedVector2Array([dot+Vector2(0,-4),dot+Vector2(4,0),dot+Vector2(0,4),dot+Vector2(-4,0)]),Color(a,opening if i<=current else 0.25*opening))
+	c.draw_string(f,foot+Vector2(198,30),"%d / %d" % [current+1,total],HORIZONTAL_ALIGNMENT_RIGHT,100,15,Color(gold,opening))
+	var hint := "E   ·   "+("Закрыть" if current+1==total else "Дальше")
+	if current+1==total and not (scene.choice as Array).is_empty() and scene.picked == "":
+		c.draw_string(f,left+Vector2(0,301),"Решай сам: это повлияет на концовку.",HORIZONTAL_ALIGNMENT_LEFT,600,17,Color(a,opening))
+		hint = "1   ·   %s       2   ·   %s" % [scene.choice[0][0],scene.choice[1][0]]
+	c.draw_string(f,foot+Vector2(360,30),hint,HORIZONTAL_ALIGNMENT_RIGHT,597,17,Color(Color("f1debb"),opening))
 
 
 func _draw_scene(c: CanvasItem) -> void:
+	if ILLUMINATED_STORIES.has(scene.id):
+		_story_page(c)
+		return
 	var f := ThemeDB.fallback_font
 	var sd: Dictionary = _scene_def(scene["id"])
 	c.draw_rect(Rect2(0, 0, 1280, 720), Color(0, 0, 0, 0.72))
@@ -8312,96 +8916,289 @@ func _draw_scene(c: CanvasItem) -> void:
 
 
 # финал: вор на троне или вор с караваном под звёздами по дороге в Бухару
-func _draw_end_art(c: CanvasItem, r: Rect2, id: String) -> void:
+func _draw_end_art(c: CanvasItem, r: Rect2, id: String, opacity: float = 1.0) -> void:
 	if id == "end_throne":
-		_draw_portrait_bg(c, r)
-		c.draw_rect(Rect2(r.position + Vector2(20, 20), Vector2(260, 30)), Color("8a2a2a"))
+		_draw_portrait_bg(c, r, opacity)
+		c.draw_rect(Rect2(r.position + Vector2(20, 20), Vector2(260, 30)), Color(Color("8a2a2a"),opacity))
 		for k in 13:
-			c.draw_rect(Rect2(r.position + Vector2(24 + k * 20, 26), Vector2(10, 18)), Color("e6b422") if k % 2 == 0 else Color("1f5a8a"))
-		Pix.spr(c, "throne", r.position + Vector2(150, 250), 7)
-		_spr_rig_on(c, _hero_style(), PI / 2.0, "idle", int(time * 2.0) % 2, r.position + Vector2(150, 232), 5)
+			c.draw_rect(Rect2(r.position + Vector2(24 + k * 20, 26), Vector2(10, 18)), Color(Color("e6b422"),opacity) if k % 2 == 0 else Color(Color("1f5a8a"),opacity))
+		Pix.spr(c, "throne", r.position + Vector2(150, 250), 7, 0, false, Color(Color.WHITE,opacity))
+		_spr_rig_on(c, _hero_style(), PI / 2.0, "idle", int(time * 2.0) % 2, r.position + Vector2(150, 232), 5, opacity)
 		return
-	c.draw_rect(Rect2(r.position, Vector2(r.size.x, 200)), Color("0b1030"))
+	c.draw_rect(Rect2(r.position, Vector2(r.size.x, 200)), Color(Color("0b1030"),opacity))
 	for k in 40:
 		var sp := Vector2(fmod(float(k) * 73.1, r.size.x), fmod(float(k) * 37.7, 180.0))
 		var tw := 0.5 + 0.5 * sin(time * 2.0 + float(k))
-		c.draw_rect(Rect2(r.position + sp, Vector2(2, 2)), Color(1, 1, 0.9, 0.4 + 0.5 * tw))
-	c.draw_circle(r.position + Vector2(240, 50), 18.0, Color("f4ecd0"))
-	c.draw_circle(r.position + Vector2(248, 46), 16.0, Color("0b1030"))
-	c.draw_rect(Rect2(r.position + Vector2(0, 200), Vector2(r.size.x, 100)), Color("6a5030"))
+		c.draw_rect(Rect2(r.position + sp, Vector2(2, 2)), Color(1, 1, 0.9, (0.4 + 0.5 * tw)*opacity))
+	c.draw_circle(r.position + Vector2(240, 50), 18.0, Color(Color("f4ecd0"),opacity))
+	c.draw_circle(r.position + Vector2(248, 46), 16.0, Color(Color("0b1030"),opacity))
+	c.draw_rect(Rect2(r.position + Vector2(0, 200), Vector2(r.size.x, 100)), Color(Color("6a5030"),opacity))
 	for k in 5:
-		c.draw_circle(r.position + Vector2(30 + k * 60, 222), 30.0, Color("7a5c38"))
-	c.draw_rect(Rect2(r.position + Vector2(0, 230), Vector2(r.size.x, 70)), Color("7a5c38"))
+		c.draw_circle(r.position + Vector2(30 + k * 60, 222), 30.0, Color(Color("7a5c38"),opacity))
+	c.draw_rect(Rect2(r.position + Vector2(0, 230), Vector2(r.size.x, 70)), Color(Color("7a5c38"),opacity))
 	var step := int(time * 4.0) % 2
-	Pix.spr(c, "a_camel", r.position + Vector2(110, 258), 5, step)
-	_spr_rig_on(c, _hero_style(), 0.0, "walk", int(time * 6.0) % 4, r.position + Vector2(210, 262), 4)
+	Pix.spr(c, "a_camel", r.position + Vector2(110, 258), 5, step, false, Color(Color.WHITE,opacity))
+	_spr_rig_on(c, _hero_style(), 0.0, "walk", int(time * 6.0) % 4, r.position + Vector2(210, 262), 4, opacity)
 
 
-func _draw_portrait_bg(c: CanvasItem, r: Rect2) -> void:
+func _draw_portrait_bg(c: CanvasItem, r: Rect2, opacity: float = 1.0) -> void:
 	# тёплый свет очага за спиной говорящего
 	for k in 5:
-		c.draw_circle(r.position + Vector2(150, 170), 140.0 - k * 24.0, Color(0.9, 0.5, 0.2, 0.05))
-	c.draw_rect(Rect2(r.position + Vector2(0, 262), Vector2(r.size.x, r.size.y - 262)), Color("3a2414"))
+		c.draw_circle(r.position + Vector2(150, 170), 140.0 - k * 24.0, Color(0.9, 0.5, 0.2, 0.05*opacity))
+	c.draw_rect(Rect2(r.position + Vector2(0, 262), Vector2(r.size.x, r.size.y - 262)), Color(Color("3a2414"),opacity))
 
 
-func _draw_letter_art(c: CanvasItem, r: Rect2) -> void:
+func _draw_letter_art(c: CanvasItem, r: Rect2, opacity: float = 1.0) -> void:
 	# пожелтевший лист с вязью и печатью
 	var pr := Rect2(r.position + Vector2(40, 30), Vector2(220, 240))
-	c.draw_rect(pr, Color("e8d6a8"))
-	c.draw_rect(pr, Color("9a7a48"), false, 3.0)
+	c.draw_rect(pr, Color(Color("e8d6a8"),opacity))
+	c.draw_rect(pr, Color(Color("9a7a48"),opacity), false, 3.0)
 	for k in 6:
-		_draw_vyaz(c, Vector2(pr.end.x - 18, pr.position.y + 40 + k * 32), 180, 18, 300 + k * 7 + scene["id"].length(), Color("4a2e17"), 2.0)
-	c.draw_circle(pr.position + Vector2(50, 210), 18.0, Color("a8282a"))
-	c.draw_circle(pr.position + Vector2(50, 210), 11.0, Color("c0392b"))
+		_draw_vyaz(c, Vector2(pr.end.x - 18, pr.position.y + 40 + k * 32), 180, 18, 300 + k * 7 + scene["id"].length(), Color(Color("4a2e17"),opacity), 2.0)
+	c.draw_circle(pr.position + Vector2(50, 210), 18.0, Color(Color("a8282a"),opacity))
+	c.draw_circle(pr.position + Vector2(50, 210), 11.0, Color(Color("c0392b"),opacity))
 
 
 # ночь переворота: дворец в зареве, мать у сундука, человек с перстнем
-func _draw_coup_art(c: CanvasItem, r: Rect2) -> void:
+func _draw_coup_art(c: CanvasItem, r: Rect2, opacity: float = 1.0) -> void:
 	var o := r.position
 	for k in 12:
-		c.draw_rect(Rect2(o.x, o.y + k * 14, r.size.x, 14), Color(0.05 + 0.04 * float(k), 0.03 + 0.01 * float(k), 0.08, 1))
+		c.draw_rect(Rect2(o.x, o.y + k * 14, r.size.x, 14), Color(0.05 + 0.04 * float(k), 0.03 + 0.01 * float(k), 0.08, opacity))
 	for k in 18:
-		c.draw_rect(Rect2(o.x + fmod(float(k) * 73.0, 290.0), o.y + fmod(float(k) * 31.0, 90.0), 2, 2), Color(1, 1, 0.9, 0.7))
+		c.draw_rect(Rect2(o.x + fmod(float(k) * 73.0, 290.0), o.y + fmod(float(k) * 31.0, 90.0), 2, 2), Color(1, 1, 0.9, 0.7*opacity))
 	# купол и стены дворца
-	c.draw_circle(o + Vector2(150, 150), 46.0, Color("1a1224"))
-	c.draw_rect(Rect2(o.x + 60, o.y + 150, 180, 70), Color("1a1224"))
-	c.draw_rect(Rect2(o.x + 40, o.y + 110, 14, 110), Color("1a1224"))
-	c.draw_rect(Rect2(o.x + 246, o.y + 110, 14, 110), Color("1a1224"))
+	c.draw_circle(o + Vector2(150, 150), 46.0, Color(Color("1a1224"),opacity))
+	c.draw_rect(Rect2(o.x + 60, o.y + 150, 180, 70), Color(Color("1a1224"),opacity))
+	c.draw_rect(Rect2(o.x + 40, o.y + 110, 14, 110), Color(Color("1a1224"),opacity))
+	c.draw_rect(Rect2(o.x + 246, o.y + 110, 14, 110), Color(Color("1a1224"),opacity))
 	# зарево и языки огня
 	for k in 7:
 		var fx := o.x + 70.0 + float(k) * 26.0
 		var hh := 20.0 + 14.0 * sin(time * 6.0 + float(k) * 1.7)
-		c.draw_rect(Rect2(fx, o.y + 150 - hh, 12, hh), Color(1.0, 0.45 + 0.1 * float(k % 2), 0.1, 0.8))
-	c.draw_rect(Rect2(o.x, o.y + 220, r.size.x, 80), Color("2a1a12"))
-	Pix.spr(c, "f_sunduk", o + Vector2(90, 280), 5)
-	_spr_rig_on(c, "trader_w", 0.0, "idle", 0, o + Vector2(150, 286), 4)
-	_spr_rig_on(c, "captain", PI, "idle", int(time * 2.0) % 2, o + Vector2(250, 286), 4)
+		c.draw_rect(Rect2(fx, o.y + 150 - hh, 12, hh), Color(1.0, 0.45 + 0.1 * float(k % 2), 0.1, 0.8*opacity))
+	c.draw_rect(Rect2(o.x, o.y + 220, r.size.x, 80), Color(Color("2a1a12"),opacity))
+	Pix.spr(c, "f_sunduk", o + Vector2(90, 280), 5, 0, false, Color(Color.WHITE,opacity))
+	_spr_rig_on(c, "trader_w", 0.0, "idle", 0, o + Vector2(150, 286), 4, opacity)
+	_spr_rig_on(c, "captain", PI, "idle", int(time * 2.0) % 2, o + Vector2(250, 286), 4, opacity)
 	# перстень блестит
 	var gl := 0.5 + 0.5 * sin(time * 5.0)
-	c.draw_circle(o + Vector2(232, 240), 5.0 + gl * 3.0, Color(0.1, 0.1, 0.1, 1))
-	c.draw_circle(o + Vector2(232, 240), 9.0 + gl * 4.0, Color(1, 0.85, 0.3, 0.25 * gl))
+	c.draw_circle(o + Vector2(232, 240), 5.0 + gl * 3.0, Color(0.1, 0.1, 0.1, opacity))
+	c.draw_circle(o + Vector2(232, 240), 9.0 + gl * 4.0, Color(1, 0.85, 0.3, 0.25 * gl*opacity))
 
 
 # ---------- ввод имени ----------
 
+const TitleScreen = preload("res://title_screen.gd")
+var title_screen := TitleScreen.new()
+
+
+func _return_to_title_from_pause() -> void:
+	_pets_home()
+	_save()
+	_returned_from_pause = true
+	_title_input_after = time + 0.22
+	title_screen.clear_settings_transition()
+	title_screen.focused_item = TitleScreen.Action.PLAY
+	mode = "title"
+	mode_t = 0.0
+
+
+func _play_from_title() -> void:
+	title_screen.clear_settings_transition()
+	if hero_name.strip_edges().is_empty():
+		_returned_from_pause = false
+		title_screen.open_name(time)
+		mode = "name"
+	elif _returned_from_pause:
+		_returned_from_pause = false
+		# Going home is not a new expedition: do not take a second market purse.
+		streets.reset_run()
+		pending_ending = ""
+		hero.coins = 0
+		hero.purse0 = 0
+		_enter_lair()
+	else:
+		mode = "lair"
+
+
+func _activate_title_item(item: int) -> void:
+	title_screen.focused_item = item
+	match item:
+		TitleScreen.Action.PLAY:
+			_play_from_title()
+		TitleScreen.Action.SETTINGS:
+			title_screen.open_settings(time)
+			mode = "settings"
+		TitleScreen.Action.EXIT:
+			if not hero_name.strip_edges().is_empty():
+				_save()
+			get_tree().quit()
+
+
 func _input(event: InputEvent) -> void:
-	if not (mode in ["name", "diff"]) or not (event is InputEventKey) or not event.pressed or event.echo:
+	if event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT:
+		_left_double_pending = event.pressed and event.double_click
+	if pause.open == "inv" and event is InputEventMouseButton and event.pressed:
+		if event.button_index == MOUSE_BUTTON_WHEEL_UP or event.button_index == MOUSE_BUTTON_WHEEL_DOWN:
+			pause.scroll_inventory(1 if event.button_index == MOUSE_BUTTON_WHEEL_DOWN else -1, event.position)
+	if mode == "play" and pause.open == "" and hero.trade != null and hero.sell == null and hero.trade["tab"] == "sell" and event is InputEventMouseButton and event.pressed:
+		if event.button_index == MOUSE_BUTTON_WHEEL_UP or event.button_index == MOUSE_BUTTON_WHEEL_DOWN:
+			var total := _sell_list(not hero.trade["citizen"]).size()
+			if _trade_box(mini(total,TRADE_VISIBLE_ROWS)).has_point(event.position):
+				hero.trade["scroll"] += 1 if event.button_index == MOUSE_BUTTON_WHEEL_DOWN else -1
+	if mode == "title":
+		if time < _title_input_after:
+			return
+		if event is InputEventMouseMotion:
+			var hover := title_screen.menu_item_at(event.position, time)
+			if hover >= 0:
+				title_screen.focused_item = hover
+		elif event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT:
+			var item := title_screen.menu_item_at(event.position, time)
+			if item >= 0:
+				_activate_title_item(item)
+		elif event is InputEventKey and event.pressed and not event.echo:
+			match event.keycode:
+				KEY_UP:
+					title_screen.step_focus(-1)
+				KEY_DOWN:
+					title_screen.step_focus(1)
+				KEY_ENTER, KEY_KP_ENTER:
+					if title_screen.title_controls_visible(time):
+						_activate_title_item(title_screen.focused_item)
 		return
-	var ek := event as InputEventKey
+	if mode == "settings":
+		_settings_menu_input(event)
+		return
+	if mode == "name":
+		_name_menu_input(event)
+		return
 	if mode == "diff":
-		if ek.keycode == KEY_1 or ek.keycode == KEY_KP_1:
-			difficulty = "pickpocket"
-		elif ek.keycode == KEY_2 or ek.keycode == KEY_KP_2:
-			difficulty = "shadow"
-		elif ek.keycode == KEY_ENTER or ek.keycode == KEY_KP_ENTER:
-			_diff_input(0 if difficulty == "pickpocket" else 1)
+		_difficulty_menu_input(event)
+
+
+func _difficulty_back() -> void:
+	title_screen.show_difficulty(false, time)
+	title_screen.focus_name(TitleScreen.NamePart.FIELD, time)
+	mode = "name"
+
+
+func _difficulty_menu_input(event: InputEvent) -> void:
+	if event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT:
+		match title_screen.difficulty_part_at(event.position, time):
+			TitleScreen.DifficultyPart.PICKPOCKET:
+				difficulty = "pickpocket"
+			TitleScreen.DifficultyPart.SHADOW:
+				difficulty = "shadow"
+			TitleScreen.DifficultyPart.START:
+				_diff_input(0 if difficulty == "pickpocket" else 1)
+			TitleScreen.DifficultyPart.BACK:
+				_difficulty_back()
 		return
-	if ek.keycode == KEY_BACKSPACE:
-		_name_input("\b")
-	elif ek.keycode == KEY_ENTER or ek.keycode == KEY_KP_ENTER:
+	if not (event is InputEventKey) or not event.pressed or event.echo:
+		return
+	var key := event as InputEventKey
+	match key.keycode:
+		KEY_ESCAPE:
+			_difficulty_back()
+		KEY_1, KEY_KP_1:
+			difficulty = "pickpocket"
+		KEY_2, KEY_KP_2:
+			difficulty = "shadow"
+		KEY_UP, KEY_DOWN, KEY_LEFT, KEY_RIGHT:
+			difficulty = "shadow" if difficulty == "pickpocket" else "pickpocket"
+		KEY_ENTER, KEY_KP_ENTER:
+			if title_screen.difficulty_controls_visible(time):
+				_diff_input(0 if difficulty == "pickpocket" else 1)
+
+
+func _settings_back() -> void:
+	title_screen.close_settings(time)
+	title_screen.focused_item = TitleScreen.Action.SETTINGS
+	mode = "title"
+
+
+func _settings_menu_input(event: InputEvent) -> void:
+	if event is InputEventMouseMotion:
+		var hover := title_screen.settings_item_at(event.position, time)
+		if hover >= 0:
+			title_screen.settings_focus = hover
+	elif event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT:
+		var item := title_screen.settings_item_at(event.position, time)
+		if item >= 0:
+			# A click only confirms what a hover shows unless this is Back.
+			title_screen.settings_focus = item
+			if item == TitleScreen.SettingsRow.BACK:
+				_settings_back()
+	elif event is InputEventKey and event.pressed and not event.echo:
+		match event.keycode:
+			KEY_ESCAPE:
+				_settings_back()
+			KEY_UP:
+				title_screen.step_settings_focus(-1)
+			KEY_DOWN:
+				title_screen.step_settings_focus(1)
+			KEY_LEFT:
+				title_screen.step_settings_focus(-1, true)
+			KEY_RIGHT:
+				title_screen.step_settings_focus(1, true)
+			KEY_ENTER, KEY_KP_ENTER:
+				if title_screen.settings_focus == TitleScreen.SettingsRow.BACK and title_screen.settings_controls_visible(time):
+					_settings_back()
+
+
+func _name_back() -> void:
+	title_screen.focused_item = TitleScreen.Action.PLAY
+	mode = "title"
+
+
+func _attempt_name() -> void:
+	if not title_screen.name_controls_after_difficulty(time):
+		return
+	if name_buf.strip_edges().is_empty():
+		title_screen.name_warning = true
+		title_screen.focus_name(TitleScreen.NamePart.FIELD, time)
+	else:
 		_name_input("\n")
-	elif ek.unicode > 0:
-		_name_input(String.chr(ek.unicode))
+
+
+func _name_menu_input(event: InputEvent) -> void:
+	if event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT:
+		match title_screen.name_part_at(event.position, time):
+			TitleScreen.NamePart.FIELD:
+				title_screen.focus_name(TitleScreen.NamePart.FIELD, time)
+			TitleScreen.NamePart.NEXT:
+				_attempt_name()
+			TitleScreen.NamePart.BACK:
+				_name_back()
+		return
+	if not (event is InputEventKey) or not event.pressed or event.echo:
+		return
+	var key := event as InputEventKey
+	match key.keycode:
+		KEY_ESCAPE:
+			_name_back()
+		KEY_UP, KEY_LEFT:
+			title_screen.step_name_focus(-1, not name_buf.strip_edges().is_empty(), time)
+		KEY_DOWN, KEY_RIGHT:
+			title_screen.step_name_focus(1, not name_buf.strip_edges().is_empty(), time)
+		KEY_ENTER, KEY_KP_ENTER:
+			if title_screen.name_focus == TitleScreen.NamePart.BACK:
+				_name_back()
+			else:
+				_attempt_name()
+		_:
+			if title_screen.name_focus != TitleScreen.NamePart.FIELD:
+				return
+			var before := name_buf
+			if key.keycode == KEY_BACKSPACE:
+				_name_input("\b")
+			elif key.unicode > 0:
+				_name_input(String.chr(key.unicode))
+			if name_buf != before:
+				title_screen.caret_started = time
+				if not name_buf.strip_edges().is_empty():
+					title_screen.name_warning = false
 
 
 func _name_input(ch: String) -> void:
@@ -8412,6 +9209,7 @@ func _name_input(ch: String) -> void:
 		if nm == "":
 			return
 		name_buf = nm
+		title_screen.show_difficulty(true, time)
 		mode = "diff"
 	elif name_buf.length() < NAME_MAX and (ch == " " or ch == "-" or ch.to_upper() != ch.to_lower()):
 		name_buf += ch
@@ -8425,35 +9223,6 @@ func _diff_input(k: int) -> void:
 	hero_name = nm
 	_save()
 	_story_play("prologue")
-
-
-func _draw_diff(c: CanvasItem) -> void:
-	var f := ThemeDB.fallback_font
-	c.draw_rect(Rect2(0, 0, 1280, 720), Color("0b0710"))
-	c.draw_string(f, Vector2(0, 170), "%s, как пойдёшь на дело?" % name_buf.strip_edges(), HORIZONTAL_ALIGNMENT_CENTER, 1280.0, 34, Color("f4d03f"))
-	var k := 0
-	for id in ["pickpocket", "shadow"]:
-		var r := Rect2(190 + k * 470, 240, 430, 260)
-		var sel: bool = difficulty == id
-		c.draw_rect(r, Color(0.12, 0.08, 0.1))
-		c.draw_rect(r, Color("f4d03f") if sel else Color("a06a3a"), false, 3.0 if sel else 2.0)
-		c.draw_string(f, r.position + Vector2(24, 50), "%d — %s" % [k + 1, DIFFS[id]["name"]], HORIZONTAL_ALIGNMENT_LEFT, -1, 30, Color("ffe9a0"))
-		c.draw_multiline_string(f, r.position + Vector2(24, 100), DIFFS[id]["desc"], HORIZONTAL_ALIGNMENT_LEFT, 310.0, 20, -1, Color(1, 1, 1, 0.85))
-		_spr_rig_on(c, "hero" if id == "pickpocket" else "hero_chapan", PI / 2.0, "idle" if id == "pickpocket" else "sneak", int(time * 2.0) % 2, r.position + Vector2(370, 250), 4)
-		k += 1
-	c.draw_string(f, Vector2(0, 560), "1 или 2 — выбрать, Enter — начать. Сложность потом не меняется.", HORIZONTAL_ALIGNMENT_CENTER, 1280.0, 18, Color(1, 1, 1, 0.55))
-
-
-func _draw_name(c: CanvasItem) -> void:
-	var f := ThemeDB.fallback_font
-	c.draw_rect(Rect2(0, 0, 1280, 720), Color("0b0710"))
-	c.draw_string(f, Vector2(0, 230), "Тень Самарканда", HORIZONTAL_ALIGNMENT_CENTER, 1280.0, 52, Color("f4d03f"))
-	c.draw_string(f, Vector2(0, 300), "Как зовут вора?", HORIZONTAL_ALIGNMENT_CENTER, 1280.0, 26, Color(1, 1, 1, 0.85))
-	c.draw_rect(Rect2(440, 330, 400, 60), Color(0.12, 0.08, 0.1))
-	c.draw_rect(Rect2(440, 330, 400, 60), Color("a06a3a"), false, 2.0)
-	var cur := "_" if int(time * 2.0) % 2 == 0 else " "
-	c.draw_string(f, Vector2(0, 372), name_buf + cur, HORIZONTAL_ALIGNMENT_CENTER, 1280.0, 30, Color("ffe9a0"))
-	c.draw_string(f, Vector2(0, 440), "Введи имя и нажми Enter", HORIZONTAL_ALIGNMENT_CENTER, 1280.0, 18, Color(1, 1, 1, 0.5))
 
 
 # ---------- письма в районах ----------
