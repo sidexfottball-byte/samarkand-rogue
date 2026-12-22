@@ -8,7 +8,6 @@ const CENTER := Vector2(1196,630)
 const RADIUS := 57.0
 const DURATION := 0.24
 
-var captured := false
 var previous := ""
 var current := ""
 var progress := 1.0
@@ -19,7 +18,6 @@ var number := 0
 var name_time := 0.0
 
 func reset():
-	captured=false
 	name_time=0
 	previous=""
 	current=""
@@ -95,9 +93,8 @@ func cycle(g,step:int,direct:=0):
 	progress=0
 	g._sfx("click",null,-8)
 
-func handle(g,mouse:Vector2,dt:float):
+func update(g,dt:float):
 	name_time=maxf(0,name_time-dt)
-	if not g.inp.attack: captured=false
 	if progress<1:
 		progress=minf(1,progress+dt/DURATION)
 		if current!=g._weapon_def().spr:
@@ -108,12 +105,6 @@ func handle(g,mouse:Vector2,dt:float):
 		var step:=signi(pending)
 		pending-=step
 		cycle(g,step)
-	if g.inp.left_click and mouse.distance_to(CENTER)<=RADIUS and g.hero.trade==null and g.hero.sell==null:
-		captured=true
-		cycle(g,1)
-	if captured:
-		g.inp.attack=false
-		g.inp.left_click=false
 
 # Внешняя рамка неподвижна. Значки идут по дуге с уменьшением у края.
 func icon(c,id:String,t:float):

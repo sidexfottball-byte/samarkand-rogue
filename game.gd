@@ -2649,7 +2649,7 @@ func _update_play(dt: float) -> void:
 	if not autotest and streets.street(self,dt):
 		_update_fx(dt)
 		return
-	if live: arsenal.handle(self,get_viewport().get_mouse_position(),dt)
+	if live: arsenal.update(self,dt)
 	_update_hero(dt)
 	for e: Enemy in enemies:
 		var start := e.pos

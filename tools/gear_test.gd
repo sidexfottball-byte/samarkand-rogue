@@ -47,25 +47,33 @@ static func run(g) -> bool:
 	h.inv.append({"k":"weapon","id":"spear","dur":6})
 	h.inv.append({"k":"weapon","id":"mace","dur":8})
 	var wheel=g.arsenal
+	var was_live=g.live
+	g.live=true
 	g.inp.attack=true
 	g.inp.left_click=true
-	wheel.handle(g,wheel.CENTER,0.016)
-	if g.inp.attack or h.weapon==null or g._weapon_def().spr!="axe": return false
+	var click=InputEventMouseButton.new()
+	click.button_index=MOUSE_BUTTON_LEFT
+	click.position=wheel.CENTER
+	click.pressed=true
+	g._input(click)
+	wheel.update(g,0.016)
+	if not g.inp.attack or not g.inp.left_click or g._weapon_def().spr!="halberd": return false
+	g.inp.attack=false
 	g.inp.left_click=false
-	wheel.handle(g,Vector2.ZERO,0.12)
+	wheel.cycle(g,1)
+	if h.weapon==null or g._weapon_def().spr!="axe": return false
+	wheel.update(g,0.12)
 	if not is_equal_approx(wheel.progress,0.5) or wheel.previous!="halberd": return false
 	wheel.cycle(g,1)
-	wheel.handle(g,Vector2.ZERO,0.13)
+	wheel.update(g,0.13)
 	if g._weapon_def().spr!="spear": return false
-	wheel.handle(g,Vector2.ZERO,0.25)
+	wheel.update(g,0.25)
 	for expected in ["mace","halberd","axe","spear"]:
 		wheel.cycle(g,1)
-		wheel.handle(g,Vector2.ZERO,0.25)
+		wheel.update(g,0.25)
 		if g._weapon_def().spr!=expected: return false
 	wheel.cycle(g,-1)
 	if g._weapon_def().spr!="axe": return false
-	var was_live=g.live
-	g.live=true
 	var key=InputEventKey.new()
 	key.pressed=true
 	key.keycode=KEY_4
@@ -76,18 +84,18 @@ static func run(g) -> bool:
 	direct=direct and g._weapon_def().spr=="mace"
 	key.keycode=KEY_1
 	g._input(key)
-	wheel.handle(g,Vector2.ZERO,0.25)
+	wheel.update(g,0.25)
 	var scroll=InputEventMouseButton.new()
 	scroll.pressed=true
 	scroll.button_index=MOUSE_BUTTON_WHEEL_UP
 	g._input(scroll)
 	direct=direct and g._weapon_def().spr=="mace"
-	wheel.handle(g,Vector2.ZERO,0.25)
+	wheel.update(g,0.25)
 	scroll.button_index=MOUSE_BUTTON_WHEEL_DOWN
 	g._input(scroll)
 	g.live=was_live
 	if not direct or g._weapon_def().spr!="halberd" or h.inv.size()!=2: return false
-	wheel.handle(g,Vector2.ZERO,0.25)
+	wheel.update(g,0.25)
 	h.atk_t=0.1
 	wheel.cycle(g,1)
 	h.atk_t=0
