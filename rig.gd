@@ -346,6 +346,19 @@ static func _pose(anim: String, f: int) -> Dictionary:
 			pz["by"] = a["by"]
 			pz["lean"] = a["lean"]
 			pz["arm"] = a
+		"return_cut", "fire", "reload":
+			# Продольный вынос ладони, высота, боковое смещение и наклон корпуса.
+			var keys: Array
+			match anim:
+				"return_cut":
+					keys = [[3,6,2,1],[6,5,2,2],[6,0,1,1],[1,1,2,-1]]
+				"fire":
+					keys = [[1,5,1,0],[4,2,2,1],[2,1,1,-1],[2,5,1,0]]
+				_:
+					keys = [[2,5,1,0],[4,6,2,1],[3,4,1,1],[1,5,1,0]]
+			var key: Array = keys[f%4]
+			pz.lean = key[3]
+			pz.arm = {"near":key.slice(0,3),"far":[3,3,0]}
 		"slash":
 			# сабельный взмах: замах из-за плеча, широкий удар, доводка вниз
 			var SL := [

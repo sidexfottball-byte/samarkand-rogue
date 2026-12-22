@@ -248,6 +248,10 @@ class Hero:
 	var atk_dur := 0.3
 	var atk_hit := true
 	var atk_cd := 0.0
+	var reverse_cut := false
+	var fired := false
+	var throwing := false
+	var last_kit := ""
 	var combo := 0
 	var combo_t := 0.0
 	var steal = null
@@ -1792,6 +1796,8 @@ func _kick(aim: Vector2) -> void:
 	var h := hero
 	h.face = (aim - h.pos).angle()
 	h.kick_t = 0.36
+	h.spin = false
+	h.throwing = false
 	h.kick_cd = 2.2
 	h.atk_t = 0.25
 	h.atk_dur = 0.25
@@ -3118,7 +3124,9 @@ func _actions(_dt: float) -> void:
 		h.atk_t = 0.2
 		h.atk_dur = 0.2
 		h.atk_hit = true
-		h.atk_cd = 0.25
+		h.atk_cd = maxf(h.atk_cd,0.25)
+		h.spin = false
+		h.throwing = true
 		return
 	if inp.get("call", false):
 		# пёс бежит к прицелу и лает: стража идёт на лай
@@ -3179,6 +3187,12 @@ func _start_attack(aim: Vector2) -> void:
 	h.atk_dur = float(w["dur"])
 	h.atk_t = h.atk_dur
 	h.atk_hit = false
+	h.throwing = false
+	h.fired = false
+	if h.last_kit != kit or _stolen_active() or _blade_active():
+		h.combo = 0
+	h.last_kit = kit
+	h.reverse_cut = h.combo == 1 and w.spr in ["sword","shamshir"]
 	h.spin = kit == "sabre" and not _stolen_active() and not _blade_active() and h.combo >= 2
 	_sfx("whoosh", null, -9.0, 0.2)
 	h.atk_cd = float(w["cd"])
@@ -3191,7 +3205,7 @@ func _hero_strike() -> void:
 	var h := hero
 	var w := _weapon_def()
 	var dmg: int = int(w["dmg"])
-	var spin: bool = kit == "sabre" and not _stolen_active() and not _blade_active() and h.combo >= 3
+	var spin := h.spin
 	if not _stolen_active() and not _blade_active() and h.combo >= 3:
 		dmg += 1
 		h.combo = 0
@@ -3199,9 +3213,10 @@ func _hero_strike() -> void:
 		dmg = maxi(1, dmg - 1)
 	_noise(h.pos, float(w["noise"]), true)
 	if w["kind"]=="gun":
+		h.fired = true
 		var shot := _shot_dir()
 		if shot.is_zero_approx(): shot = Vector2.from_angle(h.face)
-		var muzzle := h.pos+shot*54-Vector2(0,SHOT_LIFT)
+		var muzzle := _hand(_hero_style(),"smooth_fire",12,h.face,h.pos)+shot*63
 		_fx_burst(muzzle,12,Color("ffb747"),200,0.18)
 		_fx_burst(muzzle,8,Color("ccc1aa"),74,0.42)
 		_sfx("thud",h.pos,3.0,0.18)
@@ -3294,7 +3309,7 @@ func _strike_look(w: Dictionary, spin: bool) -> void:
 	var h := hero
 	var wid: String = h.weapon["id"] if _stolen_active() else ("blade" if _blade_active() else kit)
 	var look: String = {"spear": "thrust", "mace": "slam", "axe": "chop", "shield": "bash", "pchak": "double", "knife": "jab", "sabre": "arc", "blade": "arc"}.get(wid, "arc")
-	strikes.append({"k": "ring" if spin else look, "p": h.pos + Vector2(0, -28), "a": h.face, "r": float(w["range"]), "arc": float(w["arc"]), "t": 0.24, "c": Color("7ee0ff") if wid == "blade" else Color("fff2c8")})
+	strikes.append({"reverse":h.reverse_cut,"k": "ring" if spin else look, "p": h.pos + Vector2(0, -28), "a": h.face, "r": float(w["range"]), "arc": float(w["arc"]), "t": 0.24, "c": Color("7ee0ff") if wid == "blade" else Color("fff2c8")})
 	if wid == "knife" and h.combo == 0:
 		h.kb = Vector2.from_angle(h.face) * 300.0      # третий удар — выпад
 	if wid == "mace":
@@ -3312,6 +3327,14 @@ func _draw_strikes() -> void:
 		col.a = 1.0 - u
 		var dir := Vector2.from_angle(a)
 		match s["k"]:
+			"clash":
+				for j in 10:
+					var ray := Vector2.from_angle(a+j*2.4)
+					var speed := 25.0+float((j*23)%49)
+					var end := p+ray*speed*u+Vector2.DOWN*32*u*u
+					world.draw_line(end-ray*(11-9*u),end,col if j%3 else Color(1,0.45,0.11,1-u),3.0-1.6*u)
+				if u<0.24:
+					world.draw_circle(p,10*(1-u*4),Color("fffbe4"))
 			"thrust":
 				for k in 3:
 					var side := dir.orthogonal() * float(k - 1) * 7.0
@@ -3338,7 +3361,9 @@ func _draw_strikes() -> void:
 				world.draw_arc(p, r + 14.0, a, a + TAU * minf(1.0, u * 1.6), 32, col, 10.0 * (1.0 - u) + 2.0)
 			_:
 				var sweep: float = s["arc"]
-				world.draw_arc(p, r * 0.9, a - sweep / 2.0, a - sweep / 2.0 + sweep * minf(1.0, u * 1.8), 16, col, 9.0 * (1.0 - u) + 2.0)
+				var span := sweep * minf(1.0,u*1.8)
+				var first := a+sweep/2-span if s.get("reverse",false) else a-sweep/2
+				world.draw_arc(p,r*0.9,first,first+span,16,col,9.0*(1.0-u)+2.0)
 
 
 func _use_weapon() -> void:
@@ -3356,7 +3381,7 @@ func _hurt_enemy(e: Enemy, dmg: int, dir: Vector2, stun: float) -> void:
 		return
 	if _shield_blocks(e, dir):
 		e.flash = 0.08
-		_sfx("hit", e.pos, -6.0, 0.4)
+		_clash(e.pos+Vector2.from_angle(e.face)*22+Vector2.UP*40,e.face)
 		_fx_burst(e.pos + Vector2.from_angle(e.face) * 22.0 + Vector2(0, -40), 6, Color("cfe8ff"), 180.0, 0.25)
 		_float("Щит!", e.pos + Vector2(-20, -100), Color("cfe8ff"))
 		hero.kb = dir * -160.0
@@ -3433,6 +3458,7 @@ func _hurt_hero(dmg: int, from: Vector2) -> void:
 	# щит в руке держит удар спереди
 	if _stolen_active() and WEAPONS[h.weapon["id"]].get("block", false) and _angle_diff(h.face, (from - h.pos).angle()) < 1.0:
 		h.inv_t = 0.4
+		_clash(h.pos+Vector2.from_angle(h.face)*32+Vector2.UP*38,h.face)
 		_float("Блок!", h.pos + Vector2(0, -90), Color("cfe8ff"))
 		_use_weapon()
 		return
@@ -4458,6 +4484,30 @@ func _update_chase(e: Enemy, dt: float, see: float) -> void:
 	_follow(e, e.last_seen if see <= 0.0 else hero.pos, 118.0 if e.type == "shield" else 148.0, dt)
 
 
+func _clash(at: Vector2, angle: float):
+	strikes.append({"k":"clash","t":0.24,"p":at,"a":angle,"r":0.0,"c":Color("fff0a8")})
+	_sfx("coin",at,-6.0,0.08)
+	_sfx("hit",at,-4.0,0.1)
+
+
+func _parry(e: Enemy) -> bool:
+	var h := hero
+	if not e.armed or h.dead or h.inv_t>0 or h.atk_hit or h.atk_t<=0 or h.atk_dur-h.atk_t>0.13:
+		return false
+	if _weapon_def().spr not in ["sword","shamshir","bl_sabre","dagger","pchak","bl_pchak"]:
+		return false
+	var toward := e.pos-h.pos
+	if _angle_diff(h.face,toward.angle())>0.88: return false
+	_clash(h.pos+toward*0.5+Vector2.UP*42,h.face)
+	e.stun = maxf(e.stun,0.65)
+	e.windup = 0.0
+	e.swing = 0.0
+	e.kb = toward.normalized()*110
+	h.inv_t = 0.16
+	_float("Парирование!",h.pos+Vector2(-46,-100),Color("ffe199"))
+	return true
+
+
 func _enemy_strike(e: Enemy) -> void:
 	e.swing = 0.3
 	if e.type == "archer" and e.armed:
@@ -4466,7 +4516,8 @@ func _enemy_strike(e: Enemy) -> void:
 	var reach := (116.0 if e.type == "watch" else 130.0) if e.armed else 70.0
 	var to := hero.pos - e.pos
 	if to.length() < reach + 12.0 and _angle_diff(e.atk_dir.angle(), to.angle()) < (0.6 if e.armed else 0.9):
-		_hurt_hero(1, e.pos)
+		if not _parry(e):
+			_hurt_hero(1, e.pos)
 
 
 func _update_projs(dt: float) -> void:
@@ -4937,6 +4988,9 @@ func _draw_hero() -> void:
 	elif h.atk_t > 0.0:
 		anim = "smooth_"+_atk_anim()
 		frame = clampi(roundi((1.0 - h.atk_t / h.atk_dur) * 24.0), 0, 24)
+	elif h.fired and h.atk_cd>0 and _weapon_def().kind=="gun" and not h.moving and h.pick==null and h.steal==null and h.carry==null:
+		anim = "smooth_reload"
+		frame = roundi(_reload_phase()*24)
 	elif h.steal != null:
 		anim = "steal"
 		var s: Dictionary = h.steal
@@ -5028,6 +5082,9 @@ func _draw_hero() -> void:
 # анимация удара по оружию: рубящие — взмах, праща — раскрутка и бросок, остальное — укол
 func _atk_anim() -> String:
 	var w := _weapon_def()
+	if hero.throwing: return "stab"
+	if w.kind=="gun": return "fire"
+	if hero.reverse_cut: return "return_cut"
 	if w["kind"] == "sling":
 		return "throw"
 	if String(w["spr"]) in ["shamshir","sword", "axe", "mace", "bl_sabre", "bl_star"]:
@@ -5048,14 +5105,16 @@ func _side_ang(face: float, a: float) -> float:
 
 func _draw_hero_weapon() -> void:
 	var h := hero
-	if h.atk_t <= 0.0:
+	if h.atk_t <= 0.0 or h.kick_t>0 or h.throwing:
 		return
 	var w := _weapon_def()
 	var prog := 1.0 - h.atk_t / h.atk_dur
 	var hand := _hand(hero_look[0],hero_look[1],hero_look[2],hero_look[3],h.pos)
 	var dir := Vector2.from_angle(h.face)
 	if w.kind=="gun":
-		Pix.held(world,"matchlock",hand,_shot_dir().angle()-signf(dir.x)*0.18*sin(PI*clampf((prog-0.5)*3,0,1)))
+		var aim := _shot_dir()
+		var angle := h.face if aim.is_zero_approx() else aim.angle()
+		Pix.held(world,"matchlock",hand,_fire_angle(h.face,angle,prog))
 		return
 	if w["kind"] == "bow":
 		Pix.held(world, "bow", hand, h.face)
@@ -5075,14 +5134,20 @@ func _draw_hero_weapon() -> void:
 		return
 	var arc: float = float(w["arc"])
 	prog = smoothstep(0.02,0.96,prog)
-	var a0: float = hero_look[3] if h.spin else h.face - arc * 0.5 + arc * prog
+	var a0: float = hero_look[3] if h.spin else h.face + arc*(prog-0.5)*(-1 if h.reverse_cut else 1)
 	var spr := String(w["spr"])
+	if not h.spin and spr in ["sword","shamshir"]:
+		var rest := _side_ang(h.face,0.28)
+		var swing := smoothstep(0,0.14,prog)-smoothstep(0.90,1,prog)
+		a0 = lerp_angle(rest,a0,swing)
 	Pix.held(world, spr, hand, a0)
 	if h.spin: return
-	var shown := clampf(prog * 1.3, 0.0, 1.0)
-	hand = h.pos + Vector2(0, -34)   # дуга удара идёт вокруг тела
-	world.draw_arc(hand, rng * 0.85, h.face - arc * 0.5, h.face - arc * 0.5 + arc * shown, 12, Color(1, 1, 1, 0.55), 5.0)
-	world.draw_arc(hand, rng * 0.95, h.face - arc * 0.5, h.face - arc * 0.5 + arc * shown, 12, Color(0.8, 0.9, 1.0, 0.25), 8.0)
+	var trail := arc*minf(0.42,prog)*(1.0-smoothstep(0.87,0.95,prog))
+	if trail<=0.01: return
+	var first := a0 if h.reverse_cut else a0-trail
+	var center := h.pos+Vector2.UP*34
+	for k in 3:
+		world.draw_arc(center,rng*(0.89-k*0.045),first,first+trail,14,Color(0.85,0.94,1,(0.68-0.18*k)*sin(PI*prog)),3.0)
 
 
 func _draw_enemy(e: Enemy) -> void:
@@ -6514,6 +6579,39 @@ func _draw_civ_mark(e: Enemy) -> void:
 
 
 # что вор держит в руках: краденая ценность или взятое оружие
+func _reload_phase() -> float:
+	var w: Dictionary = WEAPONS.matchlock
+	return clampf(1.0-hero.atk_cd/(w.cd-w.dur),0,1)
+
+
+func _fire_angle(face: float, aim: float, t: float) -> float:
+	var rest := _side_ang(face,0.48)
+	var line := lerp_angle(rest,aim,smoothstep(0,0.35,t))
+	var kick := sin(PI*clampf((t-0.5)*3.3,0,1))
+	line -= (0.25 if cos(face)>=0 else -0.25)*kick
+	return lerp_angle(line,rest,smoothstep(0.76,1,t))
+
+
+func _load_gun(hand: Vector2, face: float, t: float):
+	var lift := smoothstep(0,0.24,t)-smoothstep(0.75,1,t)
+	var angle := _side_ang(face,0.48-1.63*lift)
+	var axis := Vector2.from_angle(angle)
+	var grip := 5.0+12.0*lift
+	var muzzle := hand+axis*(26.0-grip)*3.0
+	Pix.held(world,"matchlock",hand,angle,Color("e6a16c"),grip)
+	if t>0.24 and t<0.75:
+		var step := (t-0.24)/0.51
+		var tip := muzzle+axis*(2+19*pow(sin(TAU*step),2))
+		world.draw_line(muzzle,tip,Color("3a2330"),5)
+		world.draw_line(muzzle,tip,Color("eacb8f"),2)
+		world.draw_circle(tip,3,Color("b27641"))
+		var support := tip-axis*3
+		var elbow := hand+Vector2(12 if cos(face)>=0 else -12,-14)
+		world.draw_line(elbow,support,Color("241d33"),10)
+		world.draw_line(elbow,support,Color("176477"),6)
+		Pix.fist(world,support,Color("e6a16c"))
+
+
 func _draw_hero_hold() -> void:
 	var h := hero
 	if h.atk_t > 0.0 or h.steal != null or h.pick != null:
@@ -6522,14 +6620,17 @@ func _draw_hero_hold() -> void:
 	if h.carry != null and GOODS[h.carry["id"]]["kind"] == "valuable":
 		Pix.spr(world, GOODS[h.carry["id"]]["spr"], hand + Vector2(0, 10), 2)
 	elif _weapon_def().kind=="gun":
-		Pix.held(world,"matchlock",hand,_side_ang(h.face,0.48))
-		if h.atk_cd>0:
+		if h.fired and h.atk_cd>0:
+			_load_gun(hand,h.face,_reload_phase())
 			world.draw_rect(Rect2(h.pos+Vector2(-20,5),Vector2(40,4)),Color("281d2a"))
-			world.draw_rect(Rect2(h.pos+Vector2(-20,5),Vector2(40*(1-clampf(h.atk_cd/2.4,0,1)),4)),Color("ffcf78"))
-	elif _blade_active() or (_stolen_active() and h.weapon["id"] != "bow") or _weapon_def().spr=="shamshir":
+			world.draw_rect(Rect2(h.pos+Vector2(-20,5),Vector2(40*_reload_phase(),4)),Color("ffcf78"))
+		else:
+			Pix.held(world,"matchlock",hand,_side_ang(h.face,0.48))
+	elif _blade_active() or (_stolen_active() and h.weapon["id"] != "bow") or _weapon_def().spr in ["shamshir","sword"]:
 		var wd := _weapon_def()
 		var wspr := String(wd["spr"])
 		var rest := 0.75
+		if wspr in ["shamshir","sword"]: rest = 0.28
 		if wspr == "spear":
 			rest = -1.45
 		elif wspr in ["mace", "axe"]:
@@ -11158,6 +11259,7 @@ func _run_scenarios() -> void:
 		ge.state = "chase"
 		ge.hp = 9
 		ring28.append(ge)
+	hero.last_kit = kit
 	hero.combo = 2
 	hero.combo_t = 0.5
 	_start_attack(hero.pos + Vector2(100, 0))
@@ -11677,6 +11779,7 @@ func _run_scenarios() -> void:
 	var ok34: bool = spawn34 and walk34 and leash34 and chase34 and whistle34 and kill34 and loot34ok and up34
 	out.append("34 coop spawn=%s walk=%s leash=%s guard_chases_p2=%s whistle=%s backstab=%s shared_loot=%s revive=%s ok=%s" % [str(spawn34), str(walk34), str(leash34), str(chase34), str(whistle34), str(kill34), str(loot34ok), str(up34), str(ok34)])
 	out.append("35 streets ok=%s" % str(preload("res://tools/streets_test.gd").run(self)))
+	out.append("39 duel ok=%s"%str(preload("res://tools/duel_test.gd").run(self)))
 	out.append("38 workshop ok=%s"%str(preload("res://tools/workshop_test.gd").run(self)))
 	out.append("36 atmosphere ok=%s" % str(preload("res://tools/atmosphere_test.gd").run(self)))
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(save_path))
