@@ -14,23 +14,7 @@ static func gem(c,x,y,s,tint):
 		block(c,x-3*n,y+3*k,3+6*n,3,tint)
 
 static func rug(c,p: Vector2,w: int,h: int,tone: Color):
-	var x := int(p.x-w/2)
-	var y := int(p.y-h/2)
-	for k in range(5,w,9):
-		block(c,x+k,y-6,4,h+12,Color("be9560"))
-	block(c,x,y,w,h,tone.darkened(0.52))
-	for k in [4,12,17]:
-		c.draw_rect(Rect2(x+k,y+k,w-2*k,h-2*k),GOLD if k!=12 else tone,false,2)
-	block(c,x+20,y+20,w-40,h-40,tone)
-	for i in range(32,w-23,26):
-		for j in [30,h-33]:
-			gem(c,x+i,y+j,2,GOLD)
-	for i in [-1,0,1]:
-		var a: float = p.x+i*w*0.25
-		gem(c,a,p.y,9 if i==0 else 6,tone.darkened(0.54))
-		gem(c,a,p.y,7 if i==0 else 4,GOLD)
-		gem(c,a,p.y,5 if i==0 else 2,tone)
-		gem(c,a,p.y,1,Color("ffeac1"))
+	preload("res://masonry.gd").rug(c,p,Vector2(w+12,h+12),tone)
 
 static func glow(c,p: Vector2,r: int,t: float):
 	for k in range(7,0,-1):

@@ -1,6 +1,7 @@
 extends RefCounted
 # Фасады занимают только непроходимые клетки. Размеры в пикселях исходного арта.
 const Pix = preload("res://pix.gd")
+const Fine = preload("res://fine.gd")
 const INK = Color("322635")
 const BEAM = Color("683835")
 const OAK = Color("a15c39")
@@ -32,102 +33,7 @@ func plan(level):
 
 func bake(im: Image):
 	for f in fronts:
-		var x: int = f.p.x
-		var y: int = f.p.y
-		var n: int = f.seed
-		var tile: Color = TILES[f.style]
-		var wall: Color = PLASTER[(n/5)%4]
-		var top := y-(51 if f.high else 41)
-		var width := 64
-		Pix._r(im,x,top,width,y-top,wall)
-		Pix._r(im,x+54,top,10,y-top,wall.darkened(0.16))
-		for k in 52:
-			var u := x+1+(k*29+n)%59
-			var v := top+1+((k*17+n)%(y-top-3))
-			Pix._r(im,u,v,2+k%3,1,wall.darkened(0.08) if k%3 else wall.lightened(0.12))
-		# Парапет со ступенчатыми зубцами и мозаичным поясом.
-		for k in 8:
-			var u := x+k*8
-			Pix._r(im,u,top-4,6,5,wall.darkened(0.13))
-			Pix._r(im,u+1,top-5,4,5,wall)
-			Pix._r(im,u+1,top-5,4,1,IVORY)
-		if n%3==1:
-			Pix._r(im,x+10,top-10,7,11,BEAM)
-			Pix._r(im,x+10,top-10,5,11,OAK)
-			Pix._r(im,x+9,top-11,9,2,TRIM)
-		Pix._r(im,x,top,64,8,BEAM)
-		Pix._r(im,x,top,64,1,IVORY)
-		Pix._r(im,x,top+1,64,5,tile)
-		for k in 8:
-			var u := x+4+k*8
-			for j in range(-2,3):
-				Pix._r(im,u-2+absi(j),top+3+j,5-2*absi(j),1,TRIM)
-			Pix._r(im,u-1,top+3,3,1,tile)
-			Pix._p(im,u,top+2,IVORY)
-		for j in 3:
-			var u := x+12+j*20
-			arch(im,u,top+9,17,tile)
-			if (n+j)%3==0:
-				for d in [-1,1]:
-					Pix._r(im,u+7*d-1,top+15,3,11,BEAM)
-					for k in 3: Pix._r(im,u+7*d-1,top+16+k*3,3,1,OAK)
-		var deck := top+27
-		Pix._r(im,x,deck,64,4,BEAM)
-		Pix._r(im,x,deck,64,1,TRIM)
-		Pix._r(im,x+3,deck+4,58,y-deck-4,wall.darkened(0.32))
-		for k in range(3,63,4):
-			Pix._r(im,x+k,deck-5,2,5,BEAM)
-			Pix._p(im,x+k,deck-3,TRIM)
-		Pix._r(im,x,deck-6,64,2,OAK)
-		Pix._r(im,x,deck-6,64,1,TRIM)
-		for k in [3,22,41,60]:
-			var u: int = x+k
-			Pix._r(im,u-2,deck+3,5,y-deck-3,BEAM)
-			Pix._r(im,u-1,deck+4,2,y-deck-4,OAK)
-			Pix._r(im,u-3,deck+3,7,2,INK)
-			Pix._r(im,u-2,deck+5,5,1,TRIM)
-			Pix._r(im,u-3,y-3,7,3,BEAM)
-		if f.high:
-			for k in 3: arch(im,x+12+k*19,deck+4,18,tile.darkened(0.23))
-		else:
-			for k in 3:
-				for j in 4: Pix._r(im,x+7+k*19,deck+4+j*2,12,1,BEAM)
-		# Полотнища свисают только с балкона, не закрывая входы на улице.
-		if n%3!=2:
-			var u := x+5+(n%3)*20
-			var silk: Color = TILES[(int(f.style)+2)%5]
-			Pix._r(im,u,deck-6,14,15,silk.darkened(0.36))
-			Pix._r(im,u+1,deck-5,12,13,silk)
-			for j in range(-3,4):
-				Pix._r(im,u+3+absi(j),deck+1+j,7-2*absi(j),1,TRIM)
-			Pix._r(im,u+5,deck,3,3,silk)
-			for j in 7: Pix._r(im,u+j*2,deck+9,1,2,IVORY)
-		for k in 3:
-			vine(im,x+7+(k*21+n)%50,top+6,6+(n+k*7)%12,n+k)
-
-static func arch(im: Image,x: int,y: int,h: int,tile: Color):
-	for j in h:
-		var w := mini(6,j+1)
-		Pix._r(im,x-w,y+j,w*2+1,1,tile)
-		if j<2: continue
-		Pix._r(im,x-w+1,y+j,2*w-1,1,TRIM)
-		Pix._r(im,x-w+2,y+j,2*w-3,1,INK)
-		if j>5:
-			for i in range(-4,5):
-				if (i+j)%4==0 or (i-j)%4==0: Pix._p(im,x+i,y+j,OAK)
-	Pix._r(im,x-7,y+h,15,1,TRIM)
-
-static func vine(im: Image,x: int,y: int,h: int,n: int):
-	for j in h:
-		var u := x+roundi(sin(n+j*0.46)*2)
-		Pix._p(im,u,y+j,Color("544035"))
-		if j%2==0:
-			var d := 1 if j%4 else -1
-			Pix._r(im,u+d*2-2,y+j,4,2,Color("295343"))
-			Pix._r(im,u+d*2-1,y+j,3,1,Color("86a949") if j%6 else Color("b4be57"))
-			if (n+j)%5==0:
-				Pix._r(im,u-1,y+j+2,3,3,Color("663863"))
-				Pix._p(im,u,y+j+2,Color("ce80a4"))
+		Fine.facade(im,f,TILES,PLASTER)
 
 func lighting(cam: Vector2,sun: float,lights: Array):
 	if sun>=0.98: return
@@ -212,16 +118,6 @@ static func treeshade(c,at: Vector2,d: Vector2,power: float,wind: float):
 		var v := Vector2(cos(theta)*50,sin(theta)*29)*sqrt(i/32.0)
 		var p := (tip+v+Vector2(wind*(i%4),0)).round()
 		c.draw_rect(Rect2(p-Vector2(9,5),Vector2(21,13)),Color(0.06,0.05,0.16,power*0.42))
-
-static func foliage(c,p: Vector2,wind: float,fruit: bool):
-	for j in 19:
-		var angle := j*2.4
-		var v := Vector2(cos(angle)*46,sin(angle)*31)*sqrt((j+1)/20.0)
-		var at := (p+Vector2(wind*(j%4),-96)+v).round()
-		c.draw_rect(Rect2(at,Vector2(7,4)),Color("5a923b") if j%2 else Color("97b446"))
-		if j%5==0:
-			c.draw_rect(Rect2(at+Vector2(1,4),Vector2(7,8)),Color("c43d2a") if fruit else Color("67284b"))
-			c.draw_rect(Rect2(at+Vector2(2,4),Vector2(3,3)),Color("ffad55") if fruit else Color("d488a0"))
 
 static func rooftop(c,r: Rect2,t: float,day: bool,id: int):
 	# Животные остаются на верхней кромке крыши, за пределами зоны люка.

@@ -87,7 +87,7 @@ func _person(name: String, pos: Vector2, ang: float, weapon: String, s: int, fra
 	if name == "guard":
 		Pix.spr(self, "shield", pos + Vector2(-9.0 * s, -3.0 * s), s)
 	if weapon != "":
-		var h := Pix.tex(name, 0).get_height() * s
+		var h := Pix.size_of(Pix.tex(name, 0)).y * s
 		var pivot := pos + Vector2(0, -h * 0.4) + Vector2.from_angle(ang) * 4.0 * s
 		Pix.weapon(self, weapon, pivot, ang, s)
 
@@ -118,7 +118,7 @@ func _draw_districts() -> void:
 		var room := _room(key, 6, 4, 7 + i)
 		var s := 2
 		var org := Vector2(48 + (i % 4) * 312, 64 + (i / 4) * 268)
-		draw_texture_rect(room["tex"], Rect2(org, room["size"] * float(s)), false)
+		draw_texture_rect(room["tex"], Rect2(org, room["size"] * float(s) * 0.5), false)
 		_flames(room["torches"], org, s)
 		var fl := org + Vector2(16, 32) * float(s)
 		Pix.spr(self, "barrel", fl + Vector2(26, 52) * float(s), s)
@@ -200,7 +200,7 @@ func _draw_mock(key: String) -> void:
 	draw_rect(Rect2(0, 0, 1280, 720), p["void"])
 	mock_room = _room(key, 23, 10, 3, 0.16)
 	var org := Vector2(48, 60)
-	draw_texture_rect(mock_room["tex"], Rect2(org, mock_room["size"] * 3.0), false)
+	draw_texture_rect(mock_room["tex"], Rect2(org, mock_room["size"] * 1.5), false)
 	_flames(mock_room["torches"], org, 3)
 
 	var ents := []

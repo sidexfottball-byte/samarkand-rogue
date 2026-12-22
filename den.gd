@@ -4,6 +4,7 @@ extends RefCounted
 # Что происходит при нажатии, решают прежние функции game.gd; здесь только комнаты и предметы.
 
 const Pix = preload("res://pix.gd")
+const Masonry = preload("res://masonry.gd")
 
 # комната: палитра, левый верхний угол картинки, ширина и высота пола в клетках
 const DECOR := {"divan": ["бордовый диван", 45], "divan_blue": ["бирюзовый диван", 45], "plant": ["цветок", 15], "lantern": ["фонарь", 20], "cushion": ["подушка", 10], "urn": ["кувшин", 25], "f_kovyor_floor": ["коврик", 40]}
@@ -769,7 +770,7 @@ func draw(g, c) -> void:
 	c.draw_rect(Rect2(cam(g), Vector2(1280, 720)), Color("0b0710"))
 	for id in ROOM_ART:
 		var at: Vector2 = ROOM_ART[id][1]
-		c.draw_texture_rect(tex[id], Rect2(at, Vector2(tex[id].get_width(), tex[id].get_height()) * 3.0), false)
+		c.draw_texture_rect(tex[id], Rect2(at, tex[id].get_size() * 1.5), false)
 	for id in DOORS:
 		var d: Rect2 = DOORS[id]
 		if is_open(g, id):
@@ -794,9 +795,9 @@ func draw(g, c) -> void:
 	for id in ROOM_ART:
 		if is_open(g, id):
 			for t: Vector2 in torches.get(id, []):
-				Pix.spr(c, "flame", t, 3, int(g.time * 6.0 + t.x) % 2)
+				Pix.spr(c, "flame", t + Vector2(0, 9), 3, int(g.time * 11.0 + t.x) % 8)
 	# ковры зала
-	preload("res://decor.gd").rug(c,Vector2(864,387),312,240,Color("903448"))
+	Masonry.rug(c,Vector2(864,387),Vector2(324,252),Color("903448"))
 	if is_open(g,"kitchen"):
 		for i in 4:
 			var p := Vector2(55+i*78,386)
@@ -806,7 +807,7 @@ func draw(g, c) -> void:
 			Pix.spr(c,["lagan","kumgan","non","urn"][i],p+Vector2(38,39),2)
 		c.draw_rect(Rect2(54,427,313,6),Color("cb8847"))
 
-	preload("res://decor.gd").rug(c,Vector2(864,627),428,119,Color("276268"))
+	Masonry.rug(c,Vector2(864,627),Vector2(440,120),Color("276268"))
 	var list := objects(g)
 	var order := list.duplicate()
 	order.sort_custom(func(a, b): return a["pos"].y < b["pos"].y)

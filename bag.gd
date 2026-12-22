@@ -724,7 +724,7 @@ func _inv_gear(c, i: int, pos: Vector2, name: String, clothes := ""):
 
 func _inv_item_weapon(c, e: Dictionary, start: Vector2, angle: float, limit: float) -> void:
 	var tex := Pix.tex(e["spr"])
-	var scale := minf(3.0, limit / maxf(1.0, tex.get_width()))
+	var scale := minf(3.0, limit / maxf(1.0, Pix.size_of(tex).x)) * 0.5
 	c.draw_set_transform(start, angle, Vector2(scale,scale))
 	c.draw_texture(tex, Vector2(0, -tex.get_height()/2.0))
 	c.draw_set_transform(Vector2.ZERO)

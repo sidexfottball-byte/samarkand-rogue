@@ -1376,11 +1376,32 @@ static func img(name: String, frame: int = 0) -> Image:
 	return _imgs[key]
 
 
+# Предмет мелким пикселем: точка вдвое мельче старой, размер на экране прежний (size_of).
+const Fine := preload("res://fine.gd")
+const Things := preload("res://things.gd")
+static var _fines := {}
+static func fine(name: String, frame: int = 0) -> Image:
+	var key := "%s#%d" % [name, frame]
+	if not _fines.has(key):
+		var i: Image = Things.make(name, frame)
+		if i == null:
+			i = img(name, frame)
+			if name != "a_cat":
+				i = Fine.refine(i)
+		_fines[key] = i
+	return _fines[key]
+
+
 static func tex(name: String, frame: int = 0) -> ImageTexture:
 	var key := "%s#%d" % [name, frame]
 	if not _texs.has(key):
-		_texs[key] = ImageTexture.create_from_image(img(name, frame))
+		_texs[key] = ImageTexture.create_from_image(fine(name, frame))
 	return _texs[key]
+
+
+# размер спрайта в старых точках: на него умножают масштаб
+static func size_of(t: Texture2D) -> Vector2:
+	return t.get_size() * 0.5
 
 
 # ---------- рисование спрайтов на экране ----------
@@ -1417,8 +1438,8 @@ static func held(c: CanvasItem, name: String, hand: Vector2, ang: float, skin: C
 	var t := tex(name, 0)
 	# влево смотрящее оружие переворачиваем, чтобы клинок не оказался вверх ногами
 	var side := 3.0 if cos(ang) >= -0.01 else -3.0
-	c.draw_set_transform(hand, ang, Vector2(3.0, side))
-	c.draw_texture(t, Vector2(-(grip if grip >= 0.0 else float(GRIP_X.get(name, 2.0))), -t.get_height() / 2.0))
+	c.draw_set_transform(hand, ang, Vector2(1.5, side * 0.5))
+	c.draw_texture(t, Vector2(-2.0 * (grip if grip >= 0.0 else float(GRIP_X.get(name, 2.0))), -t.get_height() / 2.0))
 	c.draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 	fist(c, hand, skin)
 
@@ -1433,9 +1454,7 @@ static func spr(c: CanvasItem, name: String, pos: Vector2, s: int = 3, frame: in
 	# pos: низ по центру спрайта (ноги)
 	var fine := s>=3 and name.begins_with("rig:")
 	var t := detailed(name,frame) if fine else tex(name,frame)
-	var sz := Vector2(t.get_width(), t.get_height()) * (s/3.0 if fine else float(s))
-	if name == "a_cat":
-		sz = Vector2(t.get_width(), t.get_height()) * (s * 0.5)   # подробный спрайт того же роста
+	var sz := Vector2(t.get_width(), t.get_height()) * (s/3.0 if fine else s*0.5)
 	var x := roundf(pos.x - sz.x / 2.0)
 	var y := roundf(pos.y - sz.y)
 	if flip:
@@ -1445,15 +1464,33 @@ static func spr(c: CanvasItem, name: String, pos: Vector2, s: int = 3, frame: in
 		c.draw_texture_rect(t, Rect2(x, y, sz.x, sz.y), false, mod)
 
 
+# спрайт на ветру: полосы сдвигаются тем сильнее, чем они выше; корень стоит на месте
+static func sway(c: CanvasItem, name: String, pos: Vector2, s: float, frame: int, bend: float, mod := Color.WHITE, flip := false) -> void:
+	var t := tex(name, frame)
+	var w := t.get_width()
+	var hh := t.get_height()
+	var k := s * 0.5
+	var x := roundf(pos.x - w * k / 2.0)
+	var y := roundf(pos.y - hh * k)
+	var y0 := 0
+	while y0 < hh:
+		var n := mini(6, hh - y0)
+		var up := 1.0 - (y0 + n * 0.5) / hh
+		var dx := roundf(bend * up * up / 1.5) * 1.5
+		var r := Rect2(x + dx, y + y0 * k, -w * k if flip else w * k, n * k)
+		c.draw_texture_rect_region(t, r, Rect2(0, y0, w, n), mod)
+		y0 += n
+
+
 static func spr_center(c: CanvasItem, name: String, pos: Vector2, s: int = 3, frame: int = 0) -> void:
 	var t := tex(name, frame)
-	var sz := Vector2(t.get_width(), t.get_height()) * float(s)
+	var sz := size_of(t) * float(s)
 	c.draw_texture_rect(t, Rect2(floorf((pos.x - sz.x / 2.0) / s) * s, floorf((pos.y - sz.y / 2.0) / s) * s, sz.x, sz.y), false)
 
 
 static func weapon(c: CanvasItem, name: String, pos: Vector2, ang: float, s: int = 3) -> void:
 	var t := tex(name, 0)
-	c.draw_set_transform(pos, ang, Vector2(s, s))
+	c.draw_set_transform(pos, ang, Vector2(s, s) * 0.5)
 	c.draw_texture(t, Vector2(0, -t.get_height() / 2.0))
 	c.draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 
@@ -1489,563 +1526,15 @@ static func vignette(c: CanvasItem, rect: Rect2, strength: float = 0.55) -> void
 	c.draw_polygon(PackedVector2Array([Vector2(x1 - d, y0), Vector2(x1, y0), Vector2(x1, y1), Vector2(x1 - d, y1)]), PackedColorArray([clear, dark, dark, clear]))
 
 
-# ---------- комната: пол, стены, ковёр, факелы ----------
+# ---------- комната ----------
 
-static func _floor(im: Image, p: Dictionary, r: Rect2i, seed: int) -> void:
-	for y in r.size.y:
-		for x in r.size.x:
-			var ix := x / TILE
-			var iy := y / TILE
-			var lx := x % TILE
-			var ly := y % TILE
-			var base: Color = p["floor1"] if (ix + iy) % 2 == 0 else p["floor2"]
-			if _h(ix, iy, seed + 5) > 0.82:
-				base = base.darkened(0.07)
-			var n := _h(x, y, seed)
-			if n < 0.09:
-				base = base.darkened(0.14)
-			elif n > 0.95:
-				base = base.lightened(0.1)
-			if lx == TILE - 1 or ly == TILE - 1:
-				base = p["grout"]
-			elif lx == 0 or ly == 0:
-				base = base.lerp(p["hi"], 0.55)
-			im.set_pixel(r.position.x + x, r.position.y + y, base)
-	# трещины
-	for k in maxi(2, r.size.x * r.size.y / 4000):
-		var cx := int(_h(k, 1, seed + 9) * r.size.x)
-		var cy := int(_h(k, 2, seed + 9) * r.size.y)
-		var dir := Vector2i(1, 0) if _h(k, 3, seed) > 0.5 else Vector2i(0, 1)
-		for st in 14:
-			var gx := r.position.x + cx
-			var gy := r.position.y + cy
-			if gx > 0 and gy > 0 and gx < im.get_width() and gy < im.get_height():
-				im.set_pixel(gx, gy, Color(p["grout"]).darkened(0.2))
-			cx += dir.x + (1 if _h(st, k, seed + 4) > 0.7 else 0) * dir.y
-			cy += dir.y + (1 if _h(st, k, seed + 6) > 0.7 else 0) * dir.x
-			if cx < 0 or cy < 0 or cx >= r.size.x or cy >= r.size.y:
-				break
-
-
-static func _carpet(im: Image, p: Dictionary, r: Rect2i, seed: int) -> void:
-	for y in r.size.y:
-		for x in r.size.x:
-			var col: Color = p["carpet"]
-			var edge := mini(mini(x, r.size.x - 1 - x), mini(y, r.size.y - 1 - y))
-			if edge == 0:
-				col = Color(p["gold"]).darkened(0.25)
-			elif edge <= 2:
-				col = p["carpet2"]
-			elif edge == 3:
-				col = p["gold"]
-			elif edge == 4:
-				col = Color(p["carpet"]).darkened(0.25)
-			else:
-				if posmod(x + y, 8) == 0 or posmod(x - y, 8) == 0:
-					col = p["carpet2"]
-				if posmod(x, 8) == 4 and posmod(y, 8) == 4:
-					col = p["gold"]
-			if _h(x, y, seed + 2) < 0.07:
-				col = col.darkened(0.15)
-			im.set_pixel(r.position.x + x, r.position.y + y, col)
-
-
-static func _medallion(im: Image, p: Dictionary, cx: int, cy: int, rad: int) -> void:
-	for dy in range(-rad, rad + 1):
-		for dx in range(-rad, rad + 1):
-			var d := sqrt(float(dx * dx + dy * dy))
-			var ang := atan2(float(dy), float(dx))
-			var sr := float(rad) * (0.55 + 0.45 * absf(cos(4.0 * ang)))
-			if d <= sr:
-				var col: Color = p["carpet2"]
-				if d > sr - 1.6:
-					col = p["gold"]
-				elif d < float(rad) * 0.2:
-					col = p["gold"]
-				elif d < float(rad) * 0.38:
-					col = Color(p["carpet"]).darkened(0.2)
-				elif d < float(rad) * 0.55:
-					col = Color(p["band2"]) if p["band2"] is Color else col
-				_p(im, cx + dx, cy + dy, col)
-			elif absf(d - float(rad) * 0.98) < 0.8:
-				_p(im, cx + dx, cy + dy, Color(p["gold"]).darkened(0.3))
-
-
-static func _wall_face(im: Image, p: Dictionary, x0: int, y0: int, w: int, seed: int, torch_xs: Array) -> void:
-	for x in w:
-		for ly in 32:
-			var gx := x0 + x
-			var col: Color
-			if ly == 0:
-				col = Color(p["cornice"]).lightened(0.25)
-			elif ly <= 3:
-				col = Color(p["cornice"]).darkened(0.08 * float(ly - 1))
-			elif ly == 4:
-				col = p["trim"]
-			elif ly <= 10:
-				var chk := ((gx / 6) + ((ly - 5) / 3)) % 2
-				col = p["band1"] if chk == 0 else p["band2"]
-				if ly == 5 or ly == 10:
-					col = col.darkened(0.28)
-			elif ly == 11:
-				col = Color(p["trim"]).darkened(0.3)
-			elif ly <= 29:
-				var course := (ly - 12) / 6
-				var yy := (ly - 12) % 6
-				var off := (course % 2) * 8
-				var bx := (gx + off) % 16
-				var bi := (gx + off) / 16
-				col = p["wall1"] if _h(bi, course, seed + x0) > 0.5 else p["wall2"]
-				if yy == 0:
-					col = col.lightened(0.1)
-				if yy == 5 or bx == 0:
-					col = p["mortar"]
-				elif _h(gx, ly, seed) < 0.08:
-					col = col.darkened(0.1)
-			elif ly == 30:
-				col = p["mortar"]
-			else:
-				col = Color(p["wall2"]).darkened(0.45)
-			im.set_pixel(gx, y0 + ly, col)
-	if p["niche"]:
-		var cx := x0 + 24
-		while cx < x0 + w - 12:
-			var is_torch := false
-			for tx in torch_xs:
-				if absi(tx - cx) < 8:
-					is_torch = true
-			if not is_torch:
-				for dx in range(-7, 8):
-					var top := 14 + int(pow(absf(float(dx)) / 7.0, 1.6) * 6.0)
-					for ly in range(top, 30):
-						var gx := cx + dx
-						var col: Color = Color(p["wall2"]).darkened(0.62 - 0.012 * float(ly - 14))
-						if absi(dx) == 7 or ly == top:
-							col = Color(p["trim"]).darkened(0.25)
-						elif ly == top + 1 or absi(dx) == 6:
-							col = Color(p["wall2"]).darkened(0.75)
-						im.set_pixel(gx, y0 + ly, col)
-			cx += 48
-
-
-static func _side_wall(im: Image, p: Dictionary, x0: int, y0: int, h: int, left: bool, seed: int) -> void:
-	for x in TILE:
-		for y in h:
-			var col: Color = Color(p["wall2"]).darkened(0.35)
-			if (y + 4) % 8 == 0:
-				col = Color(p["mortar"]).darkened(0.2)
-			elif _h(x, y, seed + 11) < 0.1:
-				col = col.darkened(0.12)
-			var inner := x == (TILE - 1 if left else 0)
-			if inner:
-				col = Color(p["cornice"]).darkened(0.1)
-			elif x == (TILE - 2 if left else 1):
-				col = Color(p["wall1"]).darkened(0.2)
-			im.set_pixel(x0 + x, y0 + y, col)
-
-
-static func _bottom_wall(im: Image, p: Dictionary, x0: int, y0: int, w: int, seed: int) -> void:
-	for x in w:
-		for y in TILE:
-			var col: Color = Color(p["wall1"]).lightened(0.12)
-			if y == 0:
-				col = Color(p["cornice"]).lightened(0.3)
-			elif y == 1:
-				col = p["cornice"]
-			elif (x + (8 if (y / 8) % 2 == 1 else 0)) % 16 == 0 or y == 8 or y == 15:
-				col = p["mortar"]
-			elif _h(x, y, seed + 21) < 0.09:
-				col = col.darkened(0.1)
-			im.set_pixel(x0 + x, y0 + y, col)
-
-
-static func _darken(im: Image, x0: int, y0: int, w: int, h: int, amount: Callable) -> void:
-	for y in h:
-		for x in w:
-			var gx := x0 + x
-			var gy := y0 + y
-			if gx < 0 or gy < 0 or gx >= im.get_width() or gy >= im.get_height():
-				continue
-			var a: float = amount.call(x, y)
-			if a > 0.0:
-				im.set_pixel(gx, gy, im.get_pixel(gx, gy).lerp(Color(0.02, 0.01, 0.05), a))
-
-
-static func _glow(im: Image, p: Dictionary, cx: int, cy: int, rad: int, k: float) -> void:
-	var gc: Color = p["glow"]
-	for y in range(cy - rad, cy + rad + 1):
-		for x in range(cx - rad, cx + rad + 1):
-			if x < 0 or y < 0 or x >= im.get_width() or y >= im.get_height():
-				continue
-			var d := sqrt(float((x - cx) * (x - cx) + (y - cy) * (y - cy) * 2))
-			if d < rad:
-				var t := 1.0 - d / float(rad)
-				im.set_pixel(x, y, im.get_pixel(x, y).lerp(gc, t * t * k))
-
-
-static func _blob(im: Image, cx: int, cy: int, rx: int, ry: int, col: Color, alpha: float, seed: int) -> void:
-	for y in range(cy - ry, cy + ry + 1):
-		for x in range(cx - rx, cx + rx + 1):
-			if x < 0 or y < 0 or x >= im.get_width() or y >= im.get_height():
-				continue
-			var dx := float(x - cx) / float(rx)
-			var dy := float(y - cy) / float(ry)
-			var d := dx * dx + dy * dy
-			if d <= 1.0 and _h(x, y, seed) > 0.25 * d:
-				im.set_pixel(x, y, im.get_pixel(x, y).lerp(col, alpha))
-
-
-static func _floor_decor(im: Image, p: Dictionary, fr: Rect2i, cr: Rect2i, seed: int) -> void:
-	var nx := fr.size.x / TILE
-	var ny := fr.size.y / TILE
-	var area := fr.size.x * fr.size.y
-	# звёздные вставки в плитку
-	for ix in nx:
-		for iy in ny:
-			var cx := fr.position.x + ix * TILE + 8
-			var cy := fr.position.y + iy * TILE + 8
-			if _h(ix, iy, seed + 31) > 0.9 and not cr.grow(10).has_point(Vector2i(cx, cy)):
-				for dy in range(-4, 5):
-					for dx in range(-4, 5):
-						var m := absi(dx) + absi(dy)
-						if m <= 4:
-							_p(im, cx + dx, cy + dy, p["band1"] if m >= 3 else (p["band2"] if m >= 1 else p["gold"]))
-						elif (absi(dx) <= 0 or absi(dy) <= 0) and m <= 6:
-							_p(im, cx + dx, cy + dy, p["band2"])
-	# пятна, лужи, мусор
-	for k in area / 7000 + 2:
-		var bx := fr.position.x + 10 + int(_h(k, 1, seed + 40) * (fr.size.x - 20))
-		var by := fr.position.y + 8 + int(_h(k, 2, seed + 40) * (fr.size.y - 16))
-		if not cr.has_point(Vector2i(bx, by)):
-			_blob(im, bx, by, 6 + int(_h(k, 3, seed) * 8), 3 + int(_h(k, 4, seed) * 4), Color(0.03, 0.02, 0.05), 0.28, seed + k)
-	for k in area / 20000 + 1:
-		var bx := fr.position.x + 20 + int(_h(k, 5, seed + 41) * (fr.size.x - 40))
-		var by := fr.position.y + 12 + int(_h(k, 6, seed + 41) * (fr.size.y - 24))
-		if not cr.grow(4).has_point(Vector2i(bx, by)):
-			_blob(im, bx, by, 9, 4, Color("3a5a8a"), 0.5, seed + 60 + k)
-			_blob(im, bx - 1, by - 1, 5, 2, Color("8ab4e0"), 0.35, seed + 70 + k)
-			_p(im, bx - 3, by - 1, Color("d0e8ff"))
-			_p(im, bx - 2, by - 1, Color("d0e8ff"))
-	for k in area / 1100:
-		var rx := fr.position.x + 2 + int(_h(k, 7, seed + 42) * (fr.size.x - 4))
-		var ry := fr.position.y + 2 + int(_h(k, 8, seed + 42) * (fr.size.y - 4))
-		if cr.has_point(Vector2i(rx, ry)):
-			continue
-		var base: Color = p["floor1"]
-		_p(im, rx, ry + 1, Color(0.03, 0.02, 0.05))
-		_p(im, rx + 1, ry + 1, Color(0.03, 0.02, 0.05))
-		_p(im, rx, ry, base.lightened(0.22))
-		_p(im, rx + 1, ry, base.lightened(0.1))
-		if _h(k, 9, seed) > 0.6:
-			_p(im, rx + 2, ry + 1, base.darkened(0.2))
-	# бахрома ковра и потёртости
-	for y in range(cr.position.y + 2, cr.end.y - 2, 2):
-		_p(im, cr.position.x - 1, y, p["gold"])
-		_p(im, cr.position.x - 2, y, Color(p["carpet2"]).darkened(0.1))
-		_p(im, cr.end.x, y, p["gold"])
-		_p(im, cr.end.x + 1, y, Color(p["carpet2"]).darkened(0.1))
-	for k in cr.size.x * cr.size.y / 500:
-		var wx := cr.position.x + 6 + int(_h(k, 11, seed + 50) * (cr.size.x - 12))
-		var wy := cr.position.y + 6 + int(_h(k, 12, seed + 50) * (cr.size.y - 12))
-		im.set_pixel(wx, wy, im.get_pixel(wx, wy).darkened(0.18))
-		if wx + 1 < im.get_width():
-			im.set_pixel(wx + 1, wy, im.get_pixel(wx + 1, wy).darkened(0.1))
-
-
-static func _banner(im: Image, p: Dictionary, cx: int, top: int) -> void:
-	for x in range(cx - 7, cx + 8):
-		_p(im, x, top, Color(p["gold"]).darkened(0.15))
-		_p(im, x, top + 1, p["gold"])
-	_p(im, cx - 8, top, p["gold"])
-	_p(im, cx + 8, top, p["gold"])
-	for y in range(top + 2, top + 26):
-		var notch := 0
-		if y > top + 20:
-			notch = y - (top + 20)
-		for x in range(cx - 5, cx + 6):
-			if absi(x - cx) < notch and y > top + 20:
-				continue
-			var edge := absi(x - cx) == 5 or y == top + 2 or y == top + 25 - notch
-			var col: Color = p["trim"] if edge else Color(p["band1"]).darkened(0.12)
-			if x == cx + 4 and not edge:
-				col = col.darkened(0.25)
-			_p(im, x, y, col)
-	for dy in range(-3, 4):
-		for dx in range(-3, 4):
-			var m := absi(dx) + absi(dy)
-			if m <= 3:
-				_p(im, cx + dx, top + 11 + dy, p["band2"] if m >= 1 else p["gold"])
-
-
-static func _wall_decor(im: Image, p: Dictionary, w: int, seed: int, big: bool, banner_xs: Array) -> void:
-	for bx in banner_xs:
-		_banner(im, p, bx, 4)
-	# трещины и потёки
-	for k in (7 if big else 2):
-		var x := 20 + int(_h(k, 1, seed + 80) * (w - 40))
-		var y := 13 + int(_h(k, 2, seed + 80) * 5)
-		for st in 11:
-			if x > 0 and x < w - 1 and y < 30:
-				im.set_pixel(x, y, Color(p["mortar"]).darkened(0.45))
-			y += 1
-			x += int(_h(st, k, seed + 81) * 3.0) - 1
-	for k in (9 if big else 3):
-		var x := 12 + int(_h(k, 3, seed + 82) * (w - 24))
-		var len := 8 + int(_h(k, 4, seed + 82) * 14)
-		for y in range(12, 12 + len):
-			if x > 0 and x < w - 1 and y < 30:
-				im.set_pixel(x, y, im.get_pixel(x, y).lerp(Color(0.03, 0.02, 0.05), 0.28 * (1.0 - float(y - 12) / float(len))))
-	if p.get("vines", false):
-		for k in (14 if big else 5):
-			var x := 10 + int(_h(k, 5, seed + 83) * (w - 20))
-			var len := 6 + int(_h(k, 6, seed + 83) * 16)
-			for y in range(4, 4 + len):
-				if x < w and y < 30:
-					im.set_pixel(x, y, Color("2f6e38"))
-					if y % 3 == 0:
-						_p(im, x + 1, y, Color("57a85a"))
-						_p(im, x - 1, y + 1, Color("3f8a45"))
-
-
-# tw, th: размер пола в плитках. Размер картинки: (tw+2)*16 на (th+3)*16.
-# Пол начинается в точке (16, 32). Позиции факелов остаются в last_torches (пиксели картинки).
-# glow_k: сила запечённого света факелов (в игре основной свет даёт шейдер, там ставим меньше).
-static func bake_room(key: String, tw: int, th: int, seed: int = 1, glow_k: float = 0.34) -> Image:
-	var p: Dictionary = PAL[key]
-	var w := (tw + 2) * TILE
-	var h := (th + 3) * TILE
-	var big := tw >= 10
-	var im := Image.create(w, h, false, Image.FORMAT_RGBA8)
-	im.fill(p["void"])
-	var floor_r := Rect2i(TILE, 2 * TILE, tw * TILE, th * TILE)
-	if key=="lair":
-		_wood(im,floor_r,seed)
-	else:
-		_floor(im, p, floor_r, seed)
-	var mx := (4 if big else 2) if key=="lair" else (1 if tw < 10 else 3)
-	var carpet_r := Rect2i(TILE + mx * TILE, 2 * TILE + TILE, (tw - 2 * mx) * TILE, (th - 2) * TILE)
-	_carpet(im, p, carpet_r, seed)
-	var mrad := mini(carpet_r.size.y / 2 - 6, 38)
-	if mrad >= 10:
-		_medallion(im, p, carpet_r.position.x + carpet_r.size.x / 2, carpet_r.position.y + carpet_r.size.y / 2, mrad)
-	_floor_decor(im, p, floor_r, carpet_r, seed)
-	var torch_xs := []
-	var tx := TILE + 48
-	while tx < w - TILE - 24:
-		torch_xs.append(tx)
-		tx += 96
-	if tw < 10:
-		torch_xs = [TILE + 40, w - TILE - 40]
-	var banner_xs := []
-	if big:
-		for t in torch_xs:
-			if t + 48 < w - TILE - 20:
-				banner_xs.append(t + 48)
-	_wall_face(im, p, 0, 0, w, seed, torch_xs + banner_xs)
-	_wall_decor(im, p, w, seed, big, banner_xs)
-	_side_wall(im, p, 0, 2 * TILE, h - 2 * TILE, true, seed)
-	_side_wall(im, p, w - TILE, 2 * TILE, h - 2 * TILE, false, seed)
-	_bottom_wall(im, p, 0, 2 * TILE + th * TILE, w, seed)
-	# тени от стен на пол
-	_darken(im, TILE, 2 * TILE, tw * TILE, 12, func(x, y): return 0.62 * pow(1.0 - float(y) / 12.0, 1.4))
-	_darken(im, TILE, 2 * TILE, 9, th * TILE, func(x, y): return 0.5 * pow(1.0 - float(x) / 9.0, 1.4))
-	_darken(im, w - TILE - 9, 2 * TILE, 9, th * TILE, func(x, y): return 0.5 * pow(float(x) / 9.0, 1.4))
-	_darken(im, TILE, 2 * TILE + th * TILE - 5, tw * TILE, 5, func(x, y): return 0.3 * (float(y) / 5.0))
-	# затемнение углов
-	var corners := [Vector2i(TILE, 2 * TILE), Vector2i(w - TILE - 22, 2 * TILE), Vector2i(TILE, 2 * TILE + th * TILE - 22), Vector2i(w - TILE - 22, 2 * TILE + th * TILE - 22)]
-	for k in 4:
-		var cx: float = 0.0 if k % 2 == 0 else 22.0
-		var cy: float = 0.0 if k < 2 else 22.0
-		_darken(im, corners[k].x, corners[k].y, 22, 22, func(x, y): return 0.4 * clampf(1.0 - Vector2(float(x) - cx, float(y) - cy).length() / 22.0, 0.0, 1.0))
-	# свет факелов
-	last_torches = []
-	for t in torch_xs:
-		_glow(im, p, t, 22, 52, glow_k)
-		last_torches.append(Vector2(t, 12))
-	# кронштейны факелов
-	var tb := img("torch")
-	for t in torch_xs:
-		im.blend_rect(tb, Rect2i(0, 0, tb.get_width(), tb.get_height()), Vector2i(t - 2, 12))
-	return im
-
-
-# ---------- Регистан: пештак (портал медресе) ----------
-
-# Портал с аркой, рамкой из майолики и тонкими колоннами-гулдаста по бокам.
-# cx: центр по x, top: верх лицевой стены (пиксели картинки), w: ширина.
-# Портал выше стены на 28 пикселей (в виде 3/4 он заслоняет то, что за ним). motif: tiger (Шердор), stars (Улугбек), gold (Тилля-Кори).
-# gate: в арке будут ворота, дверь не рисуем.
-static func _pishtaq(im: Image, p: Dictionary, cx: int, top: int, w: int, motif: String, gate: bool) -> void:
-	var x0 := cx - w / 2
-	var x1 := x0 + w - 1
-	var yt := top - 28
-	var yb := top + 30
-	var b1: Color = p["band1"]
-	var b2: Color = p["band2"]
-	var trim: Color = p["trim"]
-	var white := Color("f2efe4")
-	var dark := Color(p["mortar"]).darkened(0.55)
-	var field: Color = b1.darkened(0.18)
-	if motif == "gold":
-		field = Color("b8860f")
-	# колонны-гулдаста
-	for side in [x0 - 4, x1 + 1]:
-		for y in range(yt - 5, yb + 1):
-			for k in 4:
-				var col: Color = b2 if ((y + k) / 2) % 2 == 0 else b1
-				if k == 0 or k == 3:
-					col = col.darkened(0.3)
-				if y < yt - 2:
-					col = trim if y > yt - 5 else trim.darkened(0.3)
-				_p(im, side + k, y, col)
-		_p(im, side + 1, yt - 6, trim)
-		_p(im, side + 2, yt - 6, trim)
-		_p(im, side + 1, yt - 7, trim.lightened(0.3))
-	# рамка и поле
-	for y in range(yt, yb + 1):
-		for x in range(x0, x1 + 1):
-			var e := mini(mini(x - x0, x1 - x), y - yt)
-			var col: Color
-			if e == 0:
-				col = dark
-			elif e == 1:
-				col = trim
-			elif e <= 5:
-				if y - yt <= 5 and y - yt == e:
-					col = white
-				elif y - yt <= 5 and x - x0 > 5 and x1 - x > 5:
-					# полоса надписи: белое поле, синяя вязь
-					col = white
-					var q := (x * 7 + (y - yt) * 3) % 9
-					if q == 0 or q == 4 or ((y - yt) == 4 and x % 3 != 0) or (x % 11 == 0 and y - yt >= 2):
-						col = b1
-				else:
-					col = b1
-					if posmod(x - y, 4) == 0 or posmod(x + y, 4) == 0:
-						col = b2
-					if posmod(x - y, 8) == 0 and posmod(x + y, 8) == 0:
-						col = trim
-			elif e == 6:
-				col = trim.darkened(0.25)
-			else:
-				col = field
-				if motif == "gold":
-					if _h(x, y, 61) > 0.8:
-						col = Color("f2c230")
-					elif posmod(x + y * 2, 7) == 0:
-						col = Color("8a5a08")
-				elif posmod(x, 4) == 0 and posmod(y, 4) == 0:
-					col = b2.darkened(0.2)
-			_p(im, x, y, col)
-	# арка
-	var hw := (w - 20) / 2
-	var ya := yt + 14
-	var ys := yt + 32
-	for x in range(cx - hw, cx + hw + 1):
-		var t := absf(float(x - cx) + 0.5) / float(hw)
-		var atop := ya + int(float(ys - ya) * pow(minf(t, 1.0), 1.5))
-		for y in range(atop, yb + 1):
-			var col: Color = b1.darkened(0.62 - 0.25 * float(y - atop) / float(maxi(1, yb - atop)))
-			var inner := y - atop
-			if inner == 0:
-				col = trim
-			elif inner == 1:
-				col = b2
-			elif inner <= 6 and posmod(x + (inner / 2) * 2, 4) < 2:
-				# сталактиты-мукарнасы под сводом
-				col = Color(p["cornice"]).darkened(0.15 + 0.08 * float(inner))
-			if absi(x - cx) == hw or absi(x - cx) == hw - 1:
-				col = trim if absi(x - cx) == hw else b2
-			_p(im, x, y, col)
-	# дверь в глубине арки
-	if not gate:
-		for y in range(yb - 13, yb + 1):
-			for x in range(cx - 6, cx + 7):
-				var col := Color("4a2a16")
-				if absi(x - cx) == 6 or y == yb - 13:
-					col = trim.darkened(0.2)
-				elif x == cx:
-					col = Color("2a160a")
-				elif (x - cx + 6) % 4 == 2 and (y - yb) % 4 == 0:
-					col = trim
-				_p(im, x, y, col)
-	# узоры в паддугах над аркой
-	match motif:
-		"tiger":
-			_tiger(im, x0 + 8, yt + 9, false)
-			_tiger(im, x1 - 23, yt + 9, true)
-			_sun(im, cx, yt + 9)
-		"stars":
-			_star8(im, p, x0 + 15, yt + 14, 5)
-			_star8(im, p, x1 - 15, yt + 14, 5)
-			_star8(im, p, cx, yt + 9, 3)
-		"gold":
-			for sx in [x0 + 14, x1 - 14]:
-				for k in 6:
-					var a := float(k) * TAU / 6.0
-					_p(im, sx + int(round(cos(a) * 4.0)), yt + 14 + int(round(sin(a) * 4.0)), Color("fff0a0"))
-					_p(im, sx + int(round(cos(a) * 2.0)), yt + 14 + int(round(sin(a) * 2.0)), Color("fff0a0"))
-				_p(im, sx, yt + 14, b1)
-
-
-# тигр (лев) с порталов Шердора: идёт к центру, на спине солнце
-static func _tiger(im: Image, x: int, y: int, flip: bool) -> void:
-	var rows := [
-		"O............OO.",
-		".O.......OOOOOOO",
-		"..OOOOOOOOOsOkOO",
-		"..OsOOsOOsOOOOOw",
-		"..OOOOOOOOOOOOw.",
-		"..OO.OO...OO.OO.",
-		"..ss.ss...ss.ss.",
-	]
-	var pal := {"O": Color("e8862a"), "s": Color("5a2a10"), "k": Color("14101c"), "w": Color("f4efe6")}
-	for ry in rows.size():
-		var row: String = rows[ry]
-		for rx in row.length():
-			var ch := row[rx]
-			if pal.has(ch):
-				var px := x + (15 - rx if flip else rx)
-				_p(im, px, y + ry, pal[ch])
-
-
-# солнце с лицом
-static func _sun(im: Image, cx: int, cy: int) -> void:
-	var rows := ["....r....", ".r.....r.", "...GGG...", "..GkGkG..", "r.GGGGG.r", "..GGkGG..", "...GGG...", ".r.....r.", "....r...."]
-	var pal := {"r": Color("fff0a0"), "G": Color("f2c230"), "k": Color("9a4a10")}
-	for ry in 9:
-		for rx in 9:
-			var ch: String = rows[ry][rx]
-			if pal.has(ch):
-				_p(im, cx - 4 + rx, cy - 4 + ry, pal[ch])
-
-
-# восьмиконечная звезда (гирих Улугбека)
-static func _star8(im: Image, p: Dictionary, cx: int, cy: int, r: int) -> void:
-	for dy in range(-r, r + 1):
-		for dx in range(-r, r + 1):
-			var a := absi(dx)
-			var b := absi(dy)
-			if maxi(a, b) <= r - 1 or a + b <= r:
-				var col: Color = p["trim"]
-				if maxi(a, b) <= 1:
-					col = p["band2"]
-				elif maxi(a, b) == r - 1 or a + b == r:
-					col = Color(p["trim"]).darkened(0.2)
-				_p(im, cx + dx, cy + dy, col)
+# tw, th: размер пола в плитках. Картинка (tw+2)*32 на (th+3)*32, на экране масштаб 1,5.
+# Позиции факелов остаются в last_torches (в старых точках, 16 на плитку).
+static func bake_room(key: String, tw: int, th: int, _seed: int = 1, glow_k: float = 0.34) -> Image:
+	var r: Dictionary = load("res://masonry.gd").bake_room(PAL[key], key, tw, th, glow_k, fine("torch"))
+	last_torches = r["torches"]
+	return r["im"]
 
 
 static func texture(im: Image) -> ImageTexture:
 	return ImageTexture.create_from_image(im)
-static func _wood(im: Image,r: Rect2i,seed: int):
-	for y in range(r.position.y,r.end.y):
-		var row := y/8
-		for x in range(r.position.x,r.end.x):
-			var u := x+(row%3)*13
-			var b := Color("ba7849").darkened(_h(u/40,row,seed)*0.24)
-			var knot := absi(u%40-16)+absi(y%8-4)*3
-			if u%40==0 or y%8==7: b = Color("603834")
-			elif y%8==0: b = b.lightened(0.18)
-			elif knot in [1,4,8] or _h(u/8,y,seed)<0.19: b = b.darkened(0.1)
-			elif u%40 in [2,38] and y%8 in [2,5]: b = Color("704437")
-			im.set_pixel(x,y,b)

@@ -234,42 +234,69 @@ func room_step_at(x: int, y: int) -> int:
 	return 0
 
 
+# Карта печётся мелким пикселем: 32 точки арта на плитку (F.T). Позиции в DISTRICTS — в старых точках, их удваиваем.
+const F := preload("res://fine.gd")
+const M := preload("res://masonry.gd")
+const GLAZE := {"bazaar":Color("2f7f7e"),"mahalla":Color("a15e39"),"registan":Color("375697"),"shahizinda":Color("177e91"),"palace":Color("903d50")}
+
 func _bake() -> void:
 	var p: Dictionary = Pix.PAL[key]
 	var d: Dictionary = DISTRICTS[key]
-	var im := Image.create(W * TILE, H * TILE, false, Image.FORMAT_RGBA8)
+	var N := F.T
+	var im := Image.create(W * N, H * N, false, Image.FORMAT_RGBA8)
 	im.fill(p["void"])
+	var glaze: Color = GLAZE.get(key, Color("2f7f7e"))
 	# пол
 	for y in H:
 		for x in W:
-			if is_floor(x, y):
-				var rn := room_name_at(x, y)
-				if rn in d["brick"]:
-					_brick_tile(im, p, x, y)
-				elif rn in d.get("soil", []):
-					_soil_tile(im, x, y)
-				elif rn in d.get("grass", []):
-					_grass_tile(im, x, y)
-				elif rn in d.get("stairs", []):
-					_stairs_tile(im, p, x, y)
-				else:
-					_floor_tile(im, p, x, y)
+			if not is_floor(x, y):
+				continue
+			var rn := room_name_at(x, y)
+			if rn in d.get("soil", []):
+				F.cotton(im, x, y)
+			elif rn in d.get("grass", []):
+				F.meadow(im, x, y)
+			elif rn in d.get("stairs", []):
+				F.steps(im, p, x, y)
+			elif rn in d["brick"]:
+				F.bricks(im, p, x, y, F.tone(glaze, 0.1), {"square": 4, "south": 4}.get(rn, 0))
+			elif key == "palace":
+				F.marble(im, p, x, y)
+			elif key == "mahalla":
+				F.clay(im, p, x, y)
+			else:
+				F.flagstones(im, p, x, y)
+	# песок и пыль, наметённые к стенам
+	for y in H:
+		for x in W:
+			if not is_floor(x, y) or key == "palace" or room_name_at(x, y) in d.get("soil", []) + d.get("grass", []) + d.get("stairs", []):
+				continue
+			var dust := F.tone(p["hi"], 0.05)
+			if not is_floor(x - 1, y):
+				F.drift(im, x * N, y * N, Vector2i(1, 0), dust, 301)
+			if not is_floor(x + 1, y):
+				F.drift(im, x * N, y * N, Vector2i(-1, 0), dust, 303)
+			if not is_floor(x, y + 1):
+				F.drift(im, x * N, y * N, Vector2i(0, -1), dust, 305)
+			if not is_floor(x, y - 1):
+				F.drift(im, x * N, y * N + 6, Vector2i(0, 1), dust, 307)
+				F.skirt(im, x, y, glaze)
 	# арыки и мостики
 	for a in d.get("ariks", []):
 		for yy in range(a[1], a[1] + a[3]):
 			for xx in range(a[0], a[0] + a[2]):
-				_arik_tile(im, xx, yy, a[2] >= a[3])
+				M.arik(im, xx, yy, a[2] >= a[3])
 	for b in d.get("bridges", []):
 		for yy in range(b[1], b[1] + b[3]):
 			for xx in range(b[0], b[0] + b[2]):
-				_bridge_tile(im, xx, yy)
+				M.bridge(im, xx, yy)
 	# ковры
 	for cp in d["carpets"]:
-		Pix._carpet(im, p, Rect2i(cp[0] * TILE, cp[1] * TILE, cp[2] * TILE, cp[3] * TILE), cp[4])
+		M.carpet(im, p, Rect2i(cp[0] * N, cp[1] * N, cp[2] * N, cp[3] * N))
 	# звезда, выложенная в мостовой площади
 	if d.has("medallion"):
 		var m: Array = d["medallion"]
-		Pix._medallion(im, p, m[0], m[1], m[2])
+		M.medallion(im, p, m[0] * 2, m[1] * 2, m[2] * 2)
 	# факелы: по лицевым стенам
 	var torch_cells := []
 	for y in H:
@@ -294,55 +321,57 @@ func _bake() -> void:
 	for c in torch_cells:
 		torch_xs.append(c.x * TILE + 8)
 	# лицевая стена одной полосой
-	var strip := Image.create(W * TILE, 32, false, Image.FORMAT_RGBA8)
-	strip.fill(Color(0, 0, 0, 0))
-	Pix._wall_face(strip, p, 0, 0, W * TILE, 7, torch_xs)
+	var strip := Image.create(W * N, 64, false, Image.FORMAT_RGBA8)
+	M.wall_face(strip, p, W * N, torch_xs, "check" if key == "mahalla" else "girih")
 	for y in H:
 		for x in W:
 			if is_floor(x, y):
 				continue
-			var px := x * TILE
-			var py := y * TILE
+			var px := x * N
+			var py := y * N
 			if is_floor(x, y + 1):
-				im.blit_rect(strip, Rect2i(px, 16, TILE, 16), Vector2i(px, py))
+				im.blit_rect(strip, Rect2i(px, 32, N, 32), Vector2i(px, py))
 			elif is_floor(x, y + 2):
-				im.blit_rect(strip, Rect2i(px, 0, TILE, 16), Vector2i(px, py))
+				im.blit_rect(strip, Rect2i(px, 0, N, 32), Vector2i(px, py))
 			elif is_floor(x, y - 1):
-				Pix._bottom_wall(im, p, px, py, TILE, 7)
+				M.bottom_wall(im, p, px, py)
 			elif is_floor(x + 1, y) or is_floor(x - 1, y):
-				Pix._side_wall(im, p, px, py, TILE, is_floor(x + 1, y), 7)
+				M.side_wall(im, p, px, py, is_floor(x + 1, y))
 			elif _near_floor(x, y):
-				_cap_tile(im, p, x, y)
-	_lattice(im,torch_cells)
+				M.cap(im, p, px, py)
+	_lattice(im, torch_cells, glaze)
 	city.bake(im)
 	# порталы медресе поверх лицевых стен
 	for ps in d["pish"]:
-		Pix._pishtaq(im, p, ps[0], ps[1] * TILE, ps[2], ps[3], ps[1] == gate_tile.y)
-	# тени стен на пол
+		M.portal(im, p, ps[0] * 2, ps[1] * N, ps[2] * 2, ps[3], ps[1] == gate_tile.y)
+	_wall_shadows(im)
+	# кронштейны факелов и позиции света
+	torches = []
+	var tb := Pix.fine("torch")
+	for c in torch_cells:
+		var cx: int = c.x * N + 16
+		var top: int = (c.y - 1) * N
+		im.blend_rect(tb, Rect2i(Vector2i.ZERO, tb.get_size()), Vector2i(cx - 4, top + 24))
+		torches.append(Vector2(c.x * TILE + 9, (c.y - 1) * TILE + 15) * 3.0)
+	M.gate(im, p, gate_tile.x * N, gate_tile.y * N)
+	texture = ImageTexture.create_from_image(im)
+
+
+func _wall_shadows(im: Image) -> void:
+	var N := F.T
 	for y in H:
 		for x in W:
 			if not is_floor(x, y):
 				continue
-			var px := x * TILE
-			var py := y * TILE
+			var at := Vector2i(x * N, y * N)
 			if not is_floor(x, y - 1):
-				Pix._darken(im, px, py, TILE, 12, func(_x, yy): return 0.62 * pow(1.0 - float(yy) / 12.0, 1.4))
+				im.blend_rect(M.fade(N, 24, 0.62, Vector2i(0, 1)), Rect2i(0, 0, N, 24), at)
 			if not is_floor(x - 1, y):
-				Pix._darken(im, px, py, 9, TILE, func(xx, _y): return 0.5 * pow(1.0 - float(xx) / 9.0, 1.4))
+				im.blend_rect(M.fade(18, N, 0.5, Vector2i(1, 0)), Rect2i(0, 0, 18, N), at)
 			if not is_floor(x + 1, y):
-				Pix._darken(im, px + TILE - 9, py, 9, TILE, func(xx, _y): return 0.5 * pow(float(xx) / 9.0, 1.4))
+				im.blend_rect(M.fade(18, N, 0.5, Vector2i(-1, 0)), Rect2i(0, 0, 18, N), at + Vector2i(N - 18, 0))
 			if not is_floor(x, y + 1):
-				Pix._darken(im, px, py + TILE - 5, TILE, 5, func(_x, yy): return 0.3 * (float(yy) / 5.0))
-	# кронштейны факелов и позиции света
-	torches = []
-	var tb := Pix.img("torch")
-	for c in torch_cells:
-		var cx: int = c.x * TILE + 8
-		var top: int = (c.y - 1) * TILE
-		im.blend_rect(tb, Rect2i(0, 0, tb.get_width(), tb.get_height()), Vector2i(cx - 2, top + 12))
-		torches.append(Vector2(cx + 1, top + 15) * 3.0)
-	_gate(im, p)
-	texture = ImageTexture.create_from_image(im)
+				im.blend_rect(M.fade(N, 10, 0.3, Vector2i(0, -1)), Rect2i(0, 0, N, 10), at + Vector2i(0, N - 10))
 
 
 func _near_floor(x: int, y: int) -> bool:
@@ -351,201 +380,6 @@ func _near_floor(x: int, y: int) -> bool:
 			if is_floor(x + dx, y + dy):
 				return true
 	return false
-
-
-func _cap_tile(im: Image, p: Dictionary, x: int, y: int) -> void:
-	var base: Color = Color(p["wall2"]).darkened(0.5)
-	for ly in TILE:
-		for lx in TILE:
-			var c := base
-			if Pix._h(x * TILE + lx, y * TILE + ly, 31) < 0.12:
-				c = c.darkened(0.15)
-			im.set_pixel(x * TILE + lx, y * TILE + ly, c)
-
-
-func _floor_tile(im: Image, p: Dictionary, tx: int, ty: int) -> void:
-	var parity := (tx + ty) % 2 == 0
-	var dark_tile: bool = Pix._h(tx, ty, 12) > 0.82
-	for ly in TILE:
-		for lx in TILE:
-			var base: Color = p["floor1"] if parity else p["floor2"]
-			if dark_tile:
-				base = base.darkened(0.07)
-			var gx := tx * TILE + lx
-			var gy := ty * TILE + ly
-			var n: float = Pix._h(gx, gy, 7)
-			if n < 0.09:
-				base = base.darkened(0.14)
-			elif n > 0.95:
-				base = base.lightened(0.1)
-			if key=="bazaar":
-				if (ly==7 and (tx*7+ty)%6==0) or (lx==8 and ly<7 and (tx*7+ty)%6==0):
-					base = base.darkened(0.19)
-				if ly in [2,13] and lx in [2,13] and (tx+3*ty)%5==0:
-					base = base.lerp(p["hi"],0.7)
-				if not is_floor(tx,ty-1):
-					base = base.darkened(0.38*(1-ly/16.0))
-			# Полоса глазурованной плитки вдоль стен.
-			if ly<4 and not is_floor(tx,ty-1):
-				var tile: Color = {"bazaar":Color("357e80"),"mahalla":Color("a15e39"),"registan":Color("375697"),"shahizinda":Color("177e91"),"palace":Color("903d50")}.get(key,base)
-				base = Color("d7ac66") if ly==3 or absi(lx%8-4)==ly else tile.darkened(0.28)
-			if lx == TILE - 1 or ly == TILE - 1:
-				base = p["grout"]
-			elif lx == 0 or ly == 0:
-				base = base.lerp(p["hi"], 0.55)
-			im.set_pixel(gx, gy, base)
-
-
-# мостовая площади: кирпич ёлочкой-плетёнкой (пары кирпичей 8x4, повёрнутые через одну)
-func _brick_tile(im: Image, p: Dictionary, tx: int, ty: int) -> void:
-	for ly in TILE:
-		for lx in TILE:
-			var gx := tx * TILE + lx
-			var gy := ty * TILE + ly
-			var horiz := ((gx / 8) + (gy / 8)) % 2 == 0
-			var seam := false
-			var bid := 0
-			if horiz:
-				seam = gy % 4 == 3 or gx % 8 == 7
-				bid = (gx / 8) * 131 + (gy / 4) * 17
-			else:
-				seam = gx % 4 == 3 or gy % 8 == 7
-				bid = (gx / 4) * 29 + (gy / 8) * 113
-			var hb: float = Pix._h(bid, 3, 19)
-			var base: Color = p["floor1"] if hb > 0.5 else p["floor2"]
-			if hb > 0.9:
-				base = base.lightened(0.08)
-			elif hb < 0.1:
-				base = base.darkened(0.1)
-			var n: float = Pix._h(gx, gy, 7)
-			if n < 0.07:
-				base = base.darkened(0.14)
-			if seam:
-				base = p["grout"]
-			elif (horiz and gy % 4 == 0) or (not horiz and gx % 4 == 0):
-				base = base.lerp(p["hi"], 0.4)
-			im.set_pixel(gx, gy, base)
-
-
-# хлопковое поле: рыхлая земля бороздами и кусты с белыми коробочками
-func _soil_tile(im: Image, tx: int, ty: int) -> void:
-	for ly in TILE:
-		for lx in TILE:
-			var gx := tx * TILE + lx
-			var gy := ty * TILE + ly
-			var row := gy % 8
-			var base := Color("5a3e26") if row < 5 else Color("4a321e")
-			if row == 0:
-				base = Color("6e4e30")
-			var n: float = Pix._h(gx, gy, 7)
-			if n < 0.08:
-				base = base.darkened(0.15)
-			im.set_pixel(gx, gy, base)
-	# кусты хлопчатника по бороздам
-	for k in 2:
-		var bx := tx * TILE + 4 + k * 8 + (2 if ty % 2 == 0 else 0)
-		var by := ty * TILE + 3 + k * 8
-		if Pix._h(bx, by, 41) < 0.15:
-			continue
-		for dy in range(-3, 3):
-			for dx in range(-4, 5):
-				if absi(dx) + absi(dy) <= 4 and bx + dx >= 0 and by + dy >= 0:
-					im.set_pixel(bx + dx, by + dy, Color("2f5a2a") if (dx + dy) % 2 == 0 else Color("3d6e32"))
-		for w in [[-2, -2], [1, -2], [3, 0], [-3, 0], [0, 1], [-1, -1]]:
-			im.set_pixel(bx + w[0], by + w[1], Color("f4efe6"))
-		im.set_pixel(bx + 1, by - 1, Color("d8d0c0"))
-
-
-# тутовый сад: трава с проплешинами
-func _grass_tile(im: Image, tx: int, ty: int) -> void:
-	for ly in TILE:
-		for lx in TILE:
-			var gx := tx * TILE + lx
-			var gy := ty * TILE + ly
-			var n: float = Pix._h(gx, gy, 7)
-			var m: float = Pix._h(gx / 6, gy / 6, 23)
-			var base := Color("3e5a2a") if m > 0.3 else Color("5a4a30")
-			if n < 0.12:
-				base = base.darkened(0.18)
-			elif n > 0.9:
-				base = base.lightened(0.12)
-			im.set_pixel(gx, gy, base)
-
-
-# лестница: ступени поперёк, каждая с тенью
-func _stairs_tile(im: Image, p: Dictionary, tx: int, ty: int) -> void:
-	for ly in TILE:
-		for lx in TILE:
-			var gx := tx * TILE + lx
-			var gy := ty * TILE + ly
-			var st := gy % 8
-			var base: Color = Color(p["floor1"]).lightened(0.06) if st < 5 else Color(p["floor2"]).darkened(0.18)
-			if st == 0:
-				base = Color(p["hi"])
-			if Pix._h(gx, gy, 7) < 0.06:
-				base = base.darkened(0.12)
-			im.set_pixel(gx, gy, base)
-
-
-# арык: глиняные берега и вода; горизонтальный или вертикальный
-func _arik_tile(im: Image, tx: int, ty: int, horiz: bool) -> void:
-	for ly in TILE:
-		for lx in TILE:
-			var gx := tx * TILE + lx
-			var gy := ty * TILE + ly
-			var a := ly if horiz else lx
-			var along := lx if horiz else ly
-			var c: Color
-			if a < 3 or a > 12:
-				continue
-			elif a < 5 or a > 10:
-				c = Color("6a4a2c") if a == 3 or a == 12 else Color("4a3420")
-			else:
-				c = Color("1f4a5e")
-				if (along + a * 3 + tx * 5 + ty * 7) % 11 == 0:
-					c = Color("5a9ab4")
-				elif a == 5:
-					c = Color("17384a")
-			im.set_pixel(gx, gy, c)
-
-
-# мостик из досок через арык
-func _bridge_tile(im: Image, tx: int, ty: int) -> void:
-	for ly in range(2, 14):
-		for lx in TILE:
-			var gx := tx * TILE + lx
-			var gy := ty * TILE + ly
-			var c := Color("8a5a30") if (lx / 4) % 2 == 0 else Color("7a4e28")
-			if lx % 4 == 3 or ly == 2 or ly == 13:
-				c = Color("4a2e18")
-			im.set_pixel(gx, gy, c)
-
-
-# ворота на выход: арка в северной стене двора
-func _gate(im: Image, p: Dictionary) -> void:
-	var x0 := gate_tile.x * TILE
-	var y0 := gate_tile.y * TILE
-	var gold: Color = p["gold"]
-	var frame := Color(gold).darkened(0.2)
-	for yy in range(4, 32):
-		for xx in range(0, 32):
-			var edge := xx < 3 or xx > 28 or yy < 7
-			var arch_cut := false
-			var dx := absf(float(xx) - 15.5) / 12.5
-			var top := 5.0 + (1.0 - sqrt(maxf(0.0, 1.0 - dx * dx))) * 9.0
-			if float(yy) < top:
-				arch_cut = true
-			if arch_cut:
-				continue
-			var col: Color = frame if (xx < 4 or xx > 27 or float(yy) < top + 2.0) else Color("1a1228")
-			if col == Color("1a1228") and (xx % 5 == 2):
-				col = Color("2b2142")
-			if col == Color("1a1228") and yy > 14 and yy < 17:
-				col = Color("3a2c5a")
-			Pix._p(im, x0 + xx, y0 + yy, col)
-	# замок
-	Pix._r(im, x0 + 14, y0 + 17, 4, 5, Color("f2c230"))
-	Pix._r(im, x0 + 15, y0 + 18, 2, 2, Color("14101c"))
 
 
 func path(from: Vector2, to: Vector2) -> Array:
@@ -570,25 +404,14 @@ func los(a: Vector2, b: Vector2) -> bool:
 			return false
 	return true
 
-# Запекаем деревянные решётки и глазурованную кайму один раз на район.
-func _lattice(im: Image,torches_at: Array):
-	var glaze: Color = {"bazaar":Color("27877c"),"mahalla":Color("ac6036"),"registan":Color("395394"),"shahizinda":Color("168396"),"palace":Color("91364a")}.get(key,Color("277473"))
-	for y in range(2,H-1):
-		for x in range(2,W-2):
-			if (x+2*y+route_variant)%4!=0 or Vector2i(x,y) in torches_at: continue
-			if not is_floor(x,y+1) or not is_floor(x-1,y+1) or not is_floor(x+1,y+1): continue
-			if is_floor(x,y) or is_floor(x,y-1): continue
-			var u := x*TILE+8
-			var v := y*TILE-9
-			for j in 20:
-				var half := mini(6,1+j)
-				Pix._r(im,u-half,v+j,half*2+1,1,Color("473038"))
-				if j<2: continue
-				for q in range(1-half,half):
-					var col := Color("292338")
-					if absi(q)==half-1: col=glaze
-					elif (j+q)%5==0 or (j-q)%5==0: col=Color("c08954")
-					elif (j+q)%5==1: col=Color("6d4240")
-					Pix._p(im,u+q,v+j,col)
-			Pix._r(im,u-7,v+20,15,2,Color("673c2e"))
-			Pix._r(im,u-7,v+20,15,1,Color("eabe72"))
+# Деревянные решётки на глухих стенах, один раз на район.
+func _lattice(im: Image, torches_at: Array, glaze: Color) -> void:
+	for y in range(2, H - 1):
+		for x in range(2, W - 2):
+			if (x + 2 * y + route_variant) % 4 != 0 or Vector2i(x, y) in torches_at:
+				continue
+			if not is_floor(x, y + 1) or not is_floor(x - 1, y + 1) or not is_floor(x + 1, y + 1):
+				continue
+			if is_floor(x, y) or is_floor(x, y - 1):
+				continue
+			M.lattice(im, x * F.T + 16, y * F.T - 18, glaze, x + y)

@@ -25,6 +25,7 @@ var birds: Array[Dictionary] = []
 var fruit_trees: Array[Vector2] = []
 var patches: Array[Vector2] = []
 var foot := 1
+var rows := {}   # кусты хлопка по рядам: y -> [x, вид, наклон]
 var sky := Color.WHITE
 var shelter := false
 
@@ -54,7 +55,48 @@ func setup(g):
 		var center := Vector2(room[0]+room[2]*0.33,room[1]+room[3]*0.54)*48
 		for i in 3:
 			birds.append({"p":center+Vector2(34*i,17*(i%2)),"fly":-1.0,"side":1 if i!=1 else -1})
+	plant_cotton(g)
 	update(g,0.0)
+
+func plant_cotton(g):
+	rows.clear()
+	for room in g.lvl.rooms:
+		if not room[5] in g.lvl.DISTRICTS[g.lvl.key].get("soil",[]):
+			continue
+		var y: float = room[1]*48+38
+		while y<(room[1]+room[3])*48-6:
+			var list := []
+			var n := int(y/36)
+			var x: float = room[0]*48+22+(18 if n%2 else 0)
+			while x<(room[0]+room[2])*48-14:
+				var p := Vector2(x+Pix._h(int(x),n,5)*10-5,y)
+				var free: bool = g.lvl.is_floor(int(p.x/48),int(p.y/48)) and not g.lvl.in_arik(p) and not g.lvl.in_arik(p+Vector2(20,0)) and not g.lvl.in_arik(p-Vector2(20,0)) and Pix._h(int(x),n,6)>0.08
+				for b in g.lvl.DISTRICTS[g.lvl.key].get("bridges",[]):
+					if Rect2(b[0]*48-60,b[1]*48-40,b[2]*48+120,b[3]*48+80).has_point(p): free = false
+				for pr in g.props:
+					if absf(pr.pos.x-p.x)<46 and absf(pr.pos.y-p.y)<40: free = false
+				if p.distance_to(g.hero.pos)<70: free = false
+				if free: list.append([p.x,int(Pix._h(n,int(x),7)*3),0.0])
+				x += 36
+			rows[y] = list
+			y += 36
+
+# ряд кустов: ветер качает волной, а от прохожего кусты клонятся в стороны
+func bushes(g,c,y: float):
+	var walkers := [g.hero.pos]
+	for e in g.enemies:
+		if not e.dead and absf(e.pos.y-y)<40: walkers.append(e.pos)
+	for b in rows[y]:
+		var p := Vector2(b[0],y)
+		if not g._in_view(p,40): continue
+		var push := gust(p)*0.9
+		for w: Vector2 in walkers:
+			var d: Vector2 = p-w
+			if absf(d.x)<44 and absf(d.y)<30:
+				push += signf(d.x+0.01)*2.4*(1-absf(d.x)/44.0)
+		b[2] = lerpf(b[2],push,0.18)
+		c.draw_rect(Rect2(p.x-15,p.y-4,30,4.5),Color(0.08,0.04,0.12,0.38))
+		Pix.spr(c,"cotton",p,3,b[1]*5+clampi(roundi(b[2])+2,0,4))
 
 func update(g,dt: float):
 	elapsed += dt
@@ -146,8 +188,7 @@ func ground(g,c):
 	for at in fruit_trees:
 		if not g._in_view(at,180): continue
 		City.treeshade(c,at,delta(108),0.22+beam*0.27,wind)
-		Pix.spr(c,"anar",at,3)
-		City.foliage(c,at,wind,true)
+		Pix.sway(c,"anar",at,3,0,gust(at)*5.0)
 	garlands(g,c)
 	if beam>0 and g._in_view(cloud_center(),500):
 		c.draw_set_transform(cloud_center(),0,Vector2(1,0.526))
@@ -202,43 +243,38 @@ func ground(g,c):
 				c.draw_rect(Rect2((p+v).round(),Vector2(12,9)),Color("eed496"))
 
 func prop(c,nm: String,p: Vector2):
-	if nm=="tut":
-		City.foliage(c,p,wind,false)
-	elif nm=="stall":
-		var tint: Color = [Color("168995"),Color("c54c36"),Color("533e8a"),Color("1b8161")][int(p.x/48.0)%4]
-		for k in 6:
-			var x := p.x-45+k*15
-			var y := p.y-81
-			var col := tint if k%2==0 else Color("f6d69c")
-			var droop := 2+roundi(2*sin(elapsed*2.7+k*0.7+p.x)+wind)
-			c.draw_rect(Rect2(x,y,15,23+droop),col)
-			c.draw_rect(Rect2(x,y,3,23+droop),col.darkened(0.22))
-			c.draw_rect(Rect2(x+11,y,3,22),col.lightened(0.18))
-			for j in 3:
-				c.draw_rect(Rect2(x+3+j*3,y+10+absi(1-j)*3,3,3),Color("f7c579") if k%2==0 else tint)
-			c.draw_rect(Rect2(x,y+21,15,3),Color("8f5134"))
-			c.draw_rect(Rect2(x+3,y+24,9,5+droop),col)
-			c.draw_rect(Rect2(x+6+roundi(wind),y+28+droop,4,5),Color("efbb55"))
-		for i in 4:
-			c.draw_rect(Rect2(p.x-38+i*24,p.y-15,4,8),Color("45232a"))
+	if nm=="stall":
+		# полотняный навес: край качается, у каждого своя фаза
+		var dye := int(p.x/48.0)%4
+		Pix.spr(c,"awning",p+Vector2(0,-33),3,dye*8+int(elapsed*(4.0+absf(wind)*2.0)+p.x*0.03)%8)
 		var hook := p+Vector2(-47+roundi(wind*2),-34)
-		c.draw_line(p+Vector2(-44,-65),hook-Vector2(0,12),Color("52343a"),2)
+		c.draw_line(p+Vector2(-44,-60),hook-Vector2(0,26),Color("3a2530"),1.5)
 		Pix.spr(c,"lantern",hook,2,1 if sun>0.72 else 0)
 		if sun<=0.72:
 			for k in 7:
-				c.draw_circle(hook-Vector2(0,10),8+9*k,Color(1.0,0.57,0.16,(0.114-0.014*k)*(1-sun)*(0.94+0.06*sin(elapsed*7+p.x))))
+				c.draw_circle(hook-Vector2(0,10),8+9*k,Color(1.0,0.57,0.16,(0.09-0.011*k)*(1-sun)*(0.94+0.06*sin(elapsed*7+p.x))))
 	elif nm=="fountain":
+		# струи падают из верхней чаши дугой, у воды расходятся круги
 		for side in [-1,1]:
-			for i in 10:
-				var y := fposmod(elapsed*90+i*5,48)
-				var x: float = side*(17+sqrt(y)*3)
-				c.draw_rect(Rect2((p+Vector2(x,y-86)).round(),Vector2(3,6)),Color(0.75,0.95,1,0.73))
+			for i in 26:
+				var u := fposmod(elapsed*1.5+i*0.0385,1.0)
+				var at := p+Vector2(side*(21+u*19),-88+u*u*56-sin(u*PI)*5)
+				var wide := 1.5 if i%3 else 3.0
+				c.draw_rect(Rect2((at/1.5).round()*1.5,Vector2(wide,4.5 if u>0.4 else 3.0)),Color(0.80,0.97,1,0.85-0.35*u))
 			for j in 3:
 				var r := fposmod(elapsed*15+j*6,18)
-				c.draw_arc(p+Vector2(side*36,-37),r,0.26,2.88,10,Color(0.83,0.98,1,(1-r/18)*0.78),2)
-	elif nm=="plant":
-		for k in 4:
-			c.draw_rect(Rect2(p.x-13+k*7+roundi(wind*3),p.y-36-k%2*6,7,5),Color("81aa4e"))
+				c.draw_set_transform(p+Vector2(side*40,-31),0,Vector2(1,0.42))
+				c.draw_arc(Vector2.ZERO,r,0,TAU,18,Color(0.83,0.98,1,(1-r/18)*0.7),1.5)
+				c.draw_set_transform(Vector2.ZERO,0,Vector2.ONE)
+		for k in 9:
+			# блики гуляют по воде
+			var f := fposmod(elapsed*0.6+k*0.37,1.0)
+			var at := p+Vector2(sin(k*2.4)*48,-35+cos(k*1.9)*9)
+			c.draw_rect(Rect2((at/1.5).round()*1.5,Vector2(3+3*(k%3),1.5)),Color(0.93,1,0.98,sin(f*PI)*0.8))
+
+# порыв ветра в точке: волна идёт по улице, деревья качаются по очереди
+func gust(p: Vector2) -> float:
+	return sin(elapsed*1.3-p.x*0.006)*0.7+0.45*sin(elapsed*3.1-p.x*0.013+p.y*0.004)
 
 func shaft(c,p: Vector2,offset: Vector2,w: float,amount: float):
 	if amount<0.003:

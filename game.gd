@@ -528,6 +528,8 @@ var dest := "bazaar"          # куда выходить из логова: Б�
 func _ready() -> void:
 	texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	randomize()
+	if "--seed" in OS.get_cmdline_user_args():
+		seed(7)
 	if DisplayServer.get_name() != "headless":
 		for k in 10:
 			var ap := AudioStreamPlayer.new()
@@ -4699,7 +4701,7 @@ func _draw_world() -> void:
 	# пламя факелов
 	for tp: Vector2 in lvl.torches:
 		if _in_view(tp, 60.0):
-			Pix.spr(c, "flame", tp, 3, int(time * 6.0 + tp.x) % 2)
+			Pix.spr(c, "flame", tp + Vector2(0, 9), 3, int(time * 11.0 + tp.x) % 8)
 			for k in 2:
 				var ph := fmod(time * 0.9 + float(k) * 0.5 + tp.x * 0.01, 1.0)
 				c.draw_rect(Rect2(tp.x + sin(ph * 6.0 + float(k)) * 8.0, tp.y - 20.0 - ph * 50.0, 3, 3), Color(1, 0.6, 0.2, 1.0 - ph))
@@ -4744,6 +4746,9 @@ func _draw_world() -> void:
 		if _in_view(e.pos, 160.0):
 			ents.append([e.pos.y - (40.0 if e.dead else 0.0), "enemy", e])
 	ents.append([hero.pos.y, "hero", hero])
+	for ry: float in air.rows:
+		if ry > cam.y - 20.0 and ry < cam.y + 770.0:
+			ents.append([ry, "cotton", ry])
 	for a in hero.pets:
 		ents.append([a["pos"].y, "pet", a])
 	if friend != null:
@@ -4761,6 +4766,8 @@ func _draw_world() -> void:
 					_draw_boss_tag(it[2])
 				if mode == "play" and _can_takedown(it[2]):
 					world.draw_circle(it[2].pos + Vector2(0, -104), 4.0, Color("7ee0ff"))   # можно убрать тихо
+			"cotton":
+				air.bushes(self, c, it[2])
 			"hero":
 				_draw_hero()
 			"pet":
@@ -4936,7 +4943,12 @@ func _draw_prop(p: Dictionary) -> void:
 				c.draw_rect(Rect2(at,Vector2(6,2)),dye.lightened(0.35))
 	else:
 		var variant := (int(pos.x/48)+int(pos.y/48)+runs)%4 if nm=="stall" else int(nm=="astrolabe" and p["taken"])
-		Pix.spr(c,nm,pos,3,variant,false,mod)
+		if nm=="stall" and p["kind"]=="trade":
+			variant += 4   # на прилавке лежит товар торговца, корзины не нужны
+		if nm in ["tut","plant"]:
+			Pix.sway(c,nm,pos,3,variant,air.gust(pos)*(5.0 if nm=="tut" else 2.5),mod)
+		else:
+			Pix.spr(c,nm,pos,3,variant,false,mod)
 	if mod.a>0.8:
 		air.prop(c,nm,pos)
 	if hiding:
