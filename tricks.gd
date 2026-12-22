@@ -68,7 +68,26 @@ static func _sag(a: Vector2, b: Vector2, t: float) -> Vector2:
 	return a.lerp(b, t) + Vector2(0, -78.0 + 26.0 * sin(t * PI))
 
 
+# лестница на крыши: вор сам перебегает по кровлям и спрыгивает с другой стороны
+static func roofs(g, a: Vector2, mids: Array, b: Vector2, label_a: String, label_b: String) -> void:
+	var there := []
+	for v: Vector2 in mids + [b + Vector2(0, 0.5)]:
+		there.append((v + g.build_off) * TS)
+	var back := []
+	for v: Vector2 in mids:
+		back.push_front((v + g.build_off) * TS)
+	back.append((a + Vector2(0, 0.5) + g.build_off) * TS)
+	var go := func(gm, p): start_ride(gm, p["road"], 270.0, "roof")
+	Places._use(g, "ladder", a.x, a.y, [], label_a, go)["road"] = there
+	Places._use(g, "ladder", b.x, b.y, [], label_b, go)["road"] = back
+
+
 # ---------- ловушки ----------
+
+# верёвка с черепками поперёк прохода
+static func wire(g, a: Vector2, b: Vector2) -> Dictionary:
+	var m := (a + b) * 0.5
+	return _haz(g, "wire", m.x, m.y, {"type": "wire", "a": (a + g.build_off) * TS, "b": (b + g.build_off) * TS, "t": 0.0})
 
 # огненная решётка в полу: тлеет, потом бьёт пламя. every — весь круг, shift — сдвиг, чтобы шла волна
 static func fire(g, x: float, y: float, shift: float, every := 2.6) -> Dictionary:
@@ -164,6 +183,14 @@ static func update(g, dt: float) -> void:
 					g._sfx("thud", p["pos"], 0.0)
 					g._noise(p["pos"], 6.0, true)
 					g._float("БАЦ!", h.pos + Vector2(-20, -110), Color("ffe08a"))
+			"wire":
+				d["t"] = maxf(0.0, float(d["t"]) - dt)
+				var foot: Vector2 = Geometry2D.get_closest_point_to_segment(h.pos, d["a"], d["b"])
+				if on and foot.distance_to(h.pos) < 15.0 and h.moving and not h.sneaking and h.roll_t <= 0.0 and d["t"] <= 0.0:
+					d["t"] = 2.0
+					g._sfx("smash", p["pos"], -2.0)
+					g._noise(p["pos"], 9.0, true)
+					g._float("Дзынь!", p["pos"] + Vector2(-26, -60), Color("ffe08a"))
 			"ball":
 				var k := 0.5 - 0.5 * cos(g.time * TAU / float(d["every"]))
 				var was: Vector2 = p["pos"]
@@ -213,6 +240,15 @@ static func _draw(g, c: CanvasItem, p: Dictionary) -> void:
 			Pix.spr(c, "pit", at + Vector2(0, 24), 3, 1 if d["down"] else 0)
 		"rake":
 			Pix.spr(c, "rake", at + Vector2(0, 14), 3, 1 if d["t"] > 2.0 else 0)
+		"wire":
+			var shake := sin(g.time * 55.0) * 4.0 if d["t"] > 1.2 else 0.0
+			var mid: Vector2 = (d["a"] + d["b"]) * 0.5 + Vector2(shake, -6.0)
+			for seg in [[d["a"] + Vector2(0, -14), mid], [mid, d["b"] + Vector2(0, -14)]]:
+				c.draw_line(seg[0], seg[1], Color("241820"), 5.0)
+				c.draw_line(seg[0], seg[1], Color("e6d09a"), 2.0)
+			for k in 4:
+				var q: Vector2 = (d["a"] as Vector2).lerp(d["b"], 0.2 + k * 0.2) + Vector2(shake, 6.0)
+				Pix.spr(c, "shard", q, 3, k % 2)
 		"ball":
 			Pix.shadow(c, at + Vector2(0, -2), 30.0, 0.5)
 			Pix.spr(c, "ball", at, 3, posmod(int(float(d.get("roll", 0.0)) / 14.0), 4))
@@ -221,6 +257,8 @@ static func _draw(g, c: CanvasItem, p: Dictionary) -> void:
 # большое здание-примета за верхней стеной; когда вор за ним, просвечивает
 static func wonder(g, name: String, x: float, y: float, frame := 0) -> void:
 	var p: Dictionary = g._prop(name, x, y, [], false, "deco")
+	var full: Vector2 = Pix.tex(name, frame).get_size() * 1.5
+	p["big"] = Rect2(p["pos"] - Vector2(full.x * 0.5, full.y), full)
 	p["draw"] = func(c, q):
 		var size: Vector2 = Pix.tex(name, frame).get_size() * 1.5
 		var box := Rect2(q["pos"] - Vector2(size.x * 0.5, size.y), size)

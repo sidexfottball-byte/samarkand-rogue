@@ -29,6 +29,17 @@ static func make(name: String, frame: int) -> Image:
 		"star_plate": return _star_plate(frame)
 		"sphere": return F.rim(_sphere())
 		"chertej": return F.rim(_chertej())
+		"kiln": return _kiln()
+		"sluice": return F.rim(_sluice(frame))
+		"balahana": return _balahana()
+		"blue_pot": return F.rim(_blue_pot(frame))
+		"peacock": return F.rim(_peacock(frame))
+		"clay_hill": return _clay_hill()
+		"bowl": return F.rim(_bowl())
+		"shard": return F.rim(_shard(frame))
+		"chinor": return _chinor()
+		"old_dome": return _old_dome()
+		"wisp": return _wisp(frame)
 	return null
 
 
@@ -438,4 +449,321 @@ static func _chertej() -> Image:
 	for x: int in [1, 27]:
 		F.box(i, x, 3, 4, 22, Color("d9bd84"))
 		F.box(i, x, 3, 1, 22, Color("f6e6bc"))
+	return i
+
+
+# хумдан: две большие гончарные печи, рядом полки с синей посудой
+static func _kiln() -> Image:
+	var i := F.blank(250, 150)
+	var base := 148
+	F.plaster(i, Rect2i(8, base - 34, 234, 34), Color("b98a5c"), 71)
+	F.box(i, 8, base - 36, 234, 3, F.tone(Color("b98a5c"), 0.3))
+	for n in 2:
+		var cx := 72 + n * 108
+		var r := 46 - n * 4
+		for j in 104 - n * 10:
+			var t := j / (104.0 - n * 10)
+			var half := r * sqrt(maxf(0.0, 1.0 - pow(t, 2.6))) if t < 0.86 else 12.0
+			for x in range(-int(half), int(half) + 1):
+				var u := x / maxf(1.0, half)
+				var row := j / 5
+				var gap := j % 5 == 4 or posmod(x + row * 6, 12) == 0
+				var soot := maxf(0.0, t - 0.6) * 0.8
+				F.px(i, cx + x, base - 20 - j, F.tone(Color("c07a4c"), 0.18 - 0.55 * maxf(0.0, u) - 0.2 * maxf(0.0, -u - 0.6) - soot - (0.2 if gap else 0.0)))
+		F.ell(i, cx, base - 122 + n * 10, 13, 5, Color("2a1c20"))
+		# топка
+		F.ell(i, cx, base - 22, 17, 18, Color("3a2220"))
+		F.ell(i, cx, base - 20, 13, 14, Color("e0561e"))
+		F.ell(i, cx, base - 15, 9, 9, Color("ffb43c"))
+		F.ell(i, cx, base - 12, 5, 5, Color("ffeaa0"))
+		F.box(i, cx - 18, base - 6, 36, 6, F.tone(Color("8a5a3c"), -0.1))
+	# полки
+	for x0: int in [8, 118, 214]:
+		var w := 26 if x0 != 118 else 16
+		for y: int in [base - 62, base - 44]:
+			F.plank(i, Rect2i(x0, y, w, 3), TIMBER, true)
+			for k in w / 9:
+				F.ell(i, x0 + 5 + k * 9, y - 5, 4, 5, BLUE if (k + y) % 3 else Color("e8dcc0"))
+				F.box(i, x0 + 3 + k * 9, y - 11, 4, 2, Color("e8dcc0"))
+				F.px(i, x0 + 3 + k * 9, y - 7, Color("bff0f4"))
+	return i
+
+
+# деревянный щит шлюза: 0 — опущен, 1 — поднят и вода бежит
+static func _sluice(frame: int) -> Image:
+	var i := F.blank(56, 64)
+	for x: int in [4, 44]:
+		F.plank(i, Rect2i(x, 4, 7, 58), TIMBER)
+	F.plank(i, Rect2i(1, 4, 54, 6), F.tone(TIMBER, 0.1), true)
+	var y := 14 if frame == 1 else 32
+	F.box(i, 26, 6, 4, y, IRON)
+	for k in 5:
+		F.plank(i, Rect2i(12 + k * 6, y, 6, 26), F.tone(Color("8a6038"), -0.08 * (k % 2)))
+	F.box(i, 12, y + 5, 31, 3, IRON)
+	F.box(i, 12, y + 19, 31, 3, IRON)
+	if frame == 1:
+		for k in 15:
+			F.box(i, 12 + k * 2, 42 + int(F.h(k, 1, 1001) * 5), 2, 18, Color("8fd0ea") if k % 3 else Color("e8f8ff"))
+	F.ell(i, 27.5, 7, 6, 5, IRON)
+	F.ell(i, 27.5, 7, 3, 2.4, Color("a8352f"))
+	return i
+
+
+# балахана бека: резной второй этаж с колоннами и коврами
+static func _balahana() -> Image:
+	var i := F.blank(256, 134)
+	var base := 132
+	F.plaster(i, Rect2i(10, base - 50, 236, 50), Color("e6d2a8"), 81)
+	for k in 7:
+		var x := 18 + k * 33
+		F.box(i, x, base - 42, 24, 36, F.tone(Color("e6d2a8"), -0.14))
+		F.box(i, x + 2, base - 40, 20, 32, Color("2f8fa8") if k % 2 else Color("a8402f"))
+		for yy in range(-14, 15):
+			for xx in range(-9, 10):
+				var q := F.star(posmod(xx + 6, 12) - 6, posmod(yy + 6, 12) - 6)
+				if q < 3.6:
+					F.px(i, x + 12 + xx, base - 24 + yy, Color("f4dfa8"))
+	# веранда
+	F.box(i, 4, base - 56, 248, 7, F.tone(WOODY, 0.0))
+	F.box(i, 4, base - 56, 248, 1, F.tone(WOODY, 0.5))
+	for x in range(6, 250, 7):
+		F.box(i, x, base - 51, 3, 3, F.tone(WOODY, -0.4))
+	F.box(i, 14, base - 108, 228, 52, Color("3c2430"))
+	for k in 5:
+		var x := 30 + k * 46
+		F.box(i, x, base - 98, 22, 30, Color("5c3440"))
+		F.box(i, x + 3, base - 95, 16, 27, Color("ffb85a") if k in [1, 3] else Color("241824"))
+		for q in 4:
+			F.box(i, x + 3 + q * 5, base - 95, 1, 27, F.tone(WOODY, -0.3))
+	for x in range(10, 248, 4):
+		F.box(i, x, base - 68, 2, 12, F.tone(WOODY, 0.12))
+	F.box(i, 8, base - 70, 240, 2, F.tone(WOODY, 0.3))
+	for k in 6:
+		var x := 12 + k * 45
+		F.lathe(i, x + 2.5, base - 108, F.curve([[0, 6.0], [5, 3.0], [22, 3.6], [40, 2.6], [46, 5.0], [52, 4.0]]), WOODY, 0.5)
+	# ковры на перилах
+	for k in 3:
+		var x := 44 + k * 74
+		var c: Color = [Color("b0332e"), Color("1f6f8f"), Color("c98a2a")][k]
+		F.box(i, x, base - 70, 26, 30, c)
+		F.box(i, x + 2, base - 68, 22, 1, Color("f4dfa8"))
+		F.box(i, x + 2, base - 43, 22, 1, Color("f4dfa8"))
+		F.ell(i, x + 13, base - 55, 7, 8, Color("f4dfa8"))
+		F.ell(i, x + 13, base - 55, 5, 6, F.tone(c, -0.3))
+	# широкий навес
+	for j in 14:
+		F.box(i, 2 + j, base - 109 - j, 252 - j * 2, 1, F.tone(Color("8a4a30"), 0.25 - j * 0.03))
+	for x in range(6, 250, 6):
+		F.box(i, x, base - 109, 3, 3, F.tone(WOODY, 0.25))
+	F.box(i, 18, base - 125, 220, 2, F.tone(Color("8a4a30"), 0.45))
+	return i
+
+
+const WOODY := Color("9a5c38")
+
+
+# синий кувшин с мятой; 1 — отодвинут, под ним ямка
+static func _blue_pot(frame: int) -> Image:
+	var i := F.blank(46, 44)
+	var x := 21.5
+	if frame == 1:
+		F.ell(i, 14, 37, 12, 5, Color("1c1016"))
+		x = 32.0
+	F.lathe(i, x, 18, F.curve([[0, 9.0], [3, 7.5], [10, 11.5], [18, 10.0], [24, 6.0]]), Color("2478b4"), 0.6)
+	for k in 5:
+		F.box(i, int(x) - 8 + k * 4, 28, 2, 2, Color("f1e3bd"))
+	F.box(i, int(x) - 9, 32, 19, 1, Color("f1e3bd"))
+	for k in 26:
+		var a := F.h(k, 1, 1011) * TAU
+		var r := F.h(k, 2, 1011) * 11.0
+		F.ell(i, x + cos(a) * r, 11 + sin(a) * r * 0.75, 2.2, 1.8, F.tone(Color("4f9a48"), F.h(k, 3, 1011) * 0.6 - 0.3))
+	for k in 5:
+		F.ell(i, x - 8 + k * 4, 6 + (k % 2) * 6, 1.4, 1.4, Color("f4a0c0"))
+	return i
+
+
+# павлин; 1 — хвост веером и кричит
+static func _peacock(frame: int) -> Image:
+	var i := F.blank(80, 66)
+	var body := Color("1f5fc0")
+	if frame == 1:
+		for ring in 3:
+			for k in 13:
+				var a := PI + (k + (ring % 2) * 0.5) * PI / 12.5
+				var v := Vector2(cos(a), sin(a)) * (34.0 - ring * 9.0)
+				F.line(i, Vector2(40, 50), Vector2(40, 50) + v, 2, Color("2f8a58"))
+				F.ell(i, 40 + v.x, 50 + v.y, 4.2, 4.2, Color("3fb070"))
+				F.ell(i, 40 + v.x, 50 + v.y, 2.8, 2.8, Color("e0b040"))
+				F.ell(i, 40 + v.x, 50 + v.y, 1.6, 1.6, Color("1f3f9a"))
+	else:
+		for k in 5:
+			F.line(i, Vector2(34, 46), Vector2(4, 50 + k * 3), 3, F.tone(Color("2f8a58"), 0.2 - k * 0.1))
+			F.ell(i, 8 + k * 5, 51 + k * 2, 2.6, 2.4, Color("e0b040"))
+			F.ell(i, 8 + k * 5, 51 + k * 2, 1.4, 1.3, Color("1f3f9a"))
+	F.ell(i, 41, 47, 10, 8, body)
+	F.ell(i, 39, 44, 7, 4, F.tone(body, 0.3))
+	F.box(i, 37, 54, 2, 9, Color("8a7058"))
+	F.box(i, 43, 54, 2, 9, Color("8a7058"))
+	F.line(i, Vector2(46, 44), Vector2(50, 26), 5, body)
+	F.ell(i, 51, 24, 5, 4.4, F.tone(body, 0.15))
+	F.box(i, 55, 24, 5, 2, Color("e8d8a0"))
+	if frame == 1:
+		F.box(i, 55, 27, 4, 1, Color("e8d8a0"))
+	F.box(i, 52, 22, 2, 2, Color.WHITE)
+	F.box(i, 53, 23, 1, 1, F.INK)
+	for k in 3:
+		F.line(i, Vector2(50, 20), Vector2(46 + k * 4, 13), 1, Color("7fe0d0"))
+		F.box(i, 46 + k * 4, 12, 2, 2, Color("7fe0d0"))
+	return i
+
+
+# глиняные дома друг на друге, бельё и лестница
+static func _clay_hill() -> Image:
+	var i := F.blank(172, 150)
+	var base := 148
+	var list := [[8, 0, 62, 54], [64, 0, 58, 44], [116, 0, 50, 60], [20, 50, 50, 44], [66, 42, 56, 42], [112, 56, 44, 34], [40, 90, 44, 34], [82, 82, 38, 36]]
+	for n in list.size():
+		var q: Array = list[n]
+		var x: int = q[0]
+		var y: int = base - int(q[1]) - int(q[3])
+		var c := F.tone(Color("b98d62"), 0.14 * F.h(n, 1, 1021) - 0.10)
+		F.plaster(i, Rect2i(x, y, q[2], q[3]), c, 1021 + n)
+		F.box(i, x, y, q[2], 2, F.tone(c, 0.4))
+		F.box(i, x + int(q[2]) - 3, y + 2, 3, int(q[3]) - 2, F.tone(c, -0.3))
+		F.box(i, x - 1, y - 2, int(q[2]) + 2, 3, F.tone(c, 0.2))
+		for k in int(q[2]) / 11:
+			F.box(i, x + 4 + k * 11, y + 4, 4, 3, F.tone(WOODY, -0.2))
+		# окно и дверь
+		var lit := F.h(n, 2, 1021) > 0.5
+		F.box(i, x + 8, y + 14, 11, 12, F.tone(c, -0.45))
+		F.box(i, x + 10, y + 16, 7, 9, Color("ffb85a") if lit else Color("1e141e"))
+		F.box(i, x + 13, y + 16, 1, 9, F.tone(WOODY, -0.3))
+		if int(q[2]) > 48:
+			F.box(i, x + 30, y + int(q[3]) - 27, 15, 27, F.tone(c, -0.4))
+			F.plank(i, Rect2i(x + 32, y + int(q[3]) - 25, 11, 25), WOODY)
+	# бельё
+	F.line(i, Vector2(30, base - 100), Vector2(84, base - 92), 1, Color("e6d09a"))
+	for k in 5:
+		F.box(i, 34 + k * 9, base - 98 + k, 7, 11 + k % 3 * 3, [Color("c8463a"), Color("e8dcc0"), Color("2f8fa8"), Color("e0ac48"), Color("e8dcc0")][k])
+	# лестница
+	for x: int in [104, 113]:
+		F.line(i, Vector2(x, base), Vector2(x + 4, base - 84), 2, TIMBER)
+	for k in 10:
+		F.box(i, 105 + k * 4 / 10, base - 6 - k * 8, 10, 2, F.tone(TIMBER, 0.2))
+	return i
+
+
+static func _bowl() -> Image:
+	var i := F.blank(38, 26)
+	F.ell(i, 18.5, 20, 17, 5, Color(0.1, 0.06, 0.08, 0.5))
+	F.ell(i, 18.5, 14, 15, 9, Color("a8402f"))
+	F.ell(i, 18.5, 10, 15, 6, F.tone(Color("a8402f"), 0.3))
+	F.ell(i, 18.5, 10.5, 12, 4.4, Color("3a1c1c"))
+	for k in 7:
+		F.ell(i, 11 + k * 2.6, 10 + (k % 3), 2.2, 1.5, Color("f0c04a") if k % 2 else Color("ffe48a"))
+	return i
+
+
+static func _shard(frame: int) -> Image:
+	var i := F.blank(14, 16)
+	F.ell(i, 6.5, 8, 5.5, 6.5, Color("c8683c") if frame == 0 else Color("2478b4"))
+	F.box(i, 3, 2, 8, 2, Color("e8c090"))
+	F.box(i, 3, 7, 7, 1, Color("f1e3bd"))
+	return i
+
+
+# чинара: старое огромное дерево, под ним топчан
+static func _chinor() -> Image:
+	var i := F.blank(236, 184)
+	var base := 182
+	for x in range(-19, 20):
+		for j in 84:
+			var half := 13.0 + 6.0 * pow(1.0 - j / 84.0, 3.0) * 1.6
+			if absf(x) <= half:
+				var u := x / half
+				var patch := F.h((x + 40) / 5, j / 9, 1031)
+				var c := Color("a89a7c") if patch > 0.55 else (Color("8a7a5e") if patch > 0.2 else Color("cfc4a4"))
+				F.px(i, 118 + x, base - j, F.tone(c, 0.12 - 0.6 * maxf(0.0, u) - 0.2 * maxf(0.0, -u - 0.4)))
+	for q in [[118, 104, 60, 70], [118, 108, 176, 66], [116, 100, 118, 40]]:
+		F.line(i, Vector2(q[0], q[1]), Vector2(q[2], q[3]), 9, Color("8a7a5e"))
+		F.line(i, Vector2(q[0] - 3, q[1] - 2), Vector2(q[2] - 3, q[3] - 2), 2, Color("cfc4a4"))
+	for pass_n in 3:
+		for k in 150:
+			var a := F.h(k, pass_n, 1032) * TAU
+			var r := sqrt(F.h(k, pass_n + 5, 1032))
+			var x := 118.0 + cos(a) * r * 104.0
+			var y := 62.0 + sin(a) * r * 50.0
+			var k2 := (0.30 - (y - 14.0) / 130.0) + (pass_n - 1) * 0.16 - (x - 118.0) / 620.0
+			F.ell(i, x - pass_n * 2, y - pass_n * 4, 10.0 - pass_n * 2.4, 7.4 - pass_n * 1.8, F.tone(Color("4f8a3c"), k2 - 0.25))
+	for k in 60:
+		F.box(i, 20 + int(F.h(k, 1, 1033) * 190), 16 + int(F.h(k, 2, 1033) * 84), 2, 2, Color("b4d860"))
+	# топчан с подушками
+	F.box(i, 146, base - 26, 66, 5, WOODY)
+	F.box(i, 146, base - 26, 66, 1, F.tone(WOODY, 0.5))
+	F.box(i, 146, base - 31, 66, 6, Color("b0332e"))
+	for k in 8:
+		F.box(i, 149 + k * 8, base - 30, 3, 3, Color("f4dfa8"))
+	for x: int in [148, 206]:
+		F.box(i, x, base - 22, 4, 20, F.tone(WOODY, -0.2))
+	for x in range(146, 212, 5):
+		F.box(i, x, base - 42, 2, 12, F.tone(WOODY, 0.1))
+	F.box(i, 146, base - 44, 66, 2, F.tone(WOODY, 0.3))
+	F.ell(i, 160, base - 34, 7, 4, Color("2f8fa8"))
+	F.ell(i, 198, base - 34, 7, 4, Color("e0ac48"))
+	return i
+
+
+# мавзолей, треснувший купол и гнездо аистов
+static func _old_dome() -> Image:
+	var i := F.blank(196, 170)
+	var base := 168
+	var brick := Color("a8977a")
+	for x in 180:
+		var top := 58 - (int(F.h(x / 7, 1, 1041) * 9) if x > 120 else 0)
+		for j in top:
+			var gap: bool = j % 5 == 4 or posmod(x + (j / 5) * 6, 12) == 0
+			var hole: bool = F.h(x / 5, j / 5, 1042) > 0.94
+			F.px(i, 8 + x, base - j, F.tone(brick, 0.08 - (0.2 if gap else 0.0) - (0.45 if hole else 0.0) - x / 700.0))
+	for k in 3:
+		var cx := 38 + k * 60
+		F.box(i, cx - 15, base - 36, 30, 36, F.tone(brick, -0.25))
+		F.ell(i, cx, base - 36, 15, 12, F.tone(brick, -0.25))
+		F.box(i, cx - 11, base - 34, 22, 34, Color("1b131c"))
+		F.ell(i, cx, base - 34, 11, 9, Color("1b131c"))
+	var r := 60
+	for j in 88:
+		var t := j / 88.0
+		var half := r * sqrt(maxf(0.0, 1.0 - pow(t, 2.2)))
+		for x in range(-int(half), int(half) + 1):
+			var u := x / maxf(1.0, half)
+			# пролом справа наверху
+			if u > 0.25 and t > 0.45 + 0.12 * sin(x * 0.7) and t < 0.86 and u < 0.95:
+				F.px(i, 98 + x, base - 60 - j, F.tone(Color("2a1f2a"), 0.05 * (x % 3)))
+				continue
+			var tile := F.h((x + 90) / 4, j / 4, 1043)
+			var c := Color("2f98a8") if tile > 0.45 else (Color("1f5f8c") if tile > 0.25 else brick)
+			F.px(i, 98 + x, base - 60 - j, F.tone(c, 0.14 - 0.55 * maxf(0.0, u) - 0.25 * maxf(0.0, -u - 0.55) - (0.12 if j % 4 == 3 else 0.0)))
+	for k in 7:
+		F.line(i, Vector2(80 + (k % 2) * 6, base - 142 + k * 11), Vector2(80 + ((k + 1) % 2) * 6, base - 131 + k * 11), 1, Color("17202a"))
+	# гнездо и аисты
+	for k in 26:
+		F.line(i, Vector2(78 + int(F.h(k, 1, 1044) * 26), base - 146 - int(F.h(k, 2, 1044) * 8)), Vector2(90 + int(F.h(k, 3, 1044) * 26), base - 148 - int(F.h(k, 4, 1044) * 6)), 1, F.tone(TIMBER, F.h(k, 5, 1044) * 0.6 - 0.4))
+	F.ell(i, 94, base - 156, 9, 5, Color("f2ecdc"))
+	F.box(i, 84, base - 156, 8, 3, Color("241c24"))
+	F.line(i, Vector2(101, base - 157), Vector2(105, base - 165), 2, Color("f2ecdc"))
+	F.box(i, 106, base - 166, 9, 2, Color("d8482f"))
+	return i
+
+
+static func _wisp(frame: int) -> Image:
+	var i := F.blank(22, 32)
+	for j in 24:
+		var t := j / 24.0
+		var half := 8.0 * sin(minf(1.0, (1.0 - t) * 1.7) * PI * 0.5) * (1.0 - t * 0.55)
+		var sway := sin(t * 5.0 + frame * 2.1) * 3.0 * t
+		for x in range(-int(half), int(half) + 1):
+			var u := absf(x) / maxf(1.0, half)
+			F.px(i, int(11 + x + sway), 29 - j, Color("eafffb") if u < 0.35 and t < 0.6 else (Color("7ff4e2") if u < 0.75 else Color("27b8b0")))
+	F.box(i, 7, 20, 3, 4, Color("0f4a58"))
+	F.box(i, 13, 20, 3, 4, Color("0f4a58"))
 	return i

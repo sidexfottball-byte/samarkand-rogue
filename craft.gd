@@ -1,0 +1,52 @@
+extends RefCounted
+# Квартал мастеров. Фишка: шлюз на Сиабе. Открыт — мельницы ревут и глушат шаги.
+# Закрыт — колёса стоят, тихо, зато видна ниша под средним колесом.
+# Ловушка: рассыпанные угли у казны цеха.
+const TS := 48.0
+const Places := preload("res://places.gd")
+const Tricks := preload("res://tricks.gd")
+const ROAR := 760.0          # докуда слышно мельницу
+
+
+static func add(g) -> void:
+	Tricks.wonder(g, "kiln", 30.0, 4.9)
+	for v: Vector2 in [Vector2(13.6, 6.9), Vector2(13.9, 8.5), Vector2(15.3, 9.3)]:
+		Tricks.coals(g, v.x, v.y)
+	var wheels: Array = g.props.filter(func(p): return p["name"] == "mill")
+	wheels = wheels.filter(func(p): return p["pos"].distance_to((Vector2(32, 36) + g.build_off) * TS) < 1400.0)
+	var gate := Places._use(g, "sluice", 24.0, 34.6, g._circ(14), "Закрыть шлюз", turn)
+	gate["open"] = true
+	gate["draw"] = func(c, p): preload("res://pix.gd").spr(c, "sluice", p["pos"], 3, 1 if p["open"] else 0)
+	gate["wheels"] = wheels
+	for w in wheels:
+		w["gate"] = gate
+		w["draw"] = func(c, p): preload("res://pix.gd").spr(c, "mill", p["pos"], 3, int(g.time * 14.0) % 4 if gate["open"] else 0)
+	# ниша под средним колесом: пока оно крутится, рука не пролезет
+	var box := Places._chest(g, 38.0, 37.4, "Тайник мельника", 85, 2)
+	box["kind"] = "deco"
+	box["gone"] = true
+	gate["box"] = box
+
+
+static func turn(g, gate: Dictionary) -> void:
+	gate["open"] = not gate["open"]
+	gate["label"] = "Закрыть шлюз" if gate["open"] else "Открыть шлюз"
+	g._sfx("scrape", gate["pos"], 0.0)
+	g._sfx("splash", gate["pos"], 0.0)
+	var box: Dictionary = gate["box"]
+	if not box["taken"]:
+		box["gone"] = gate["open"]
+		box["kind"] = "deco" if gate["open"] else "chest"
+	if not gate["open"]:
+		g._float("Тихо...", gate["pos"] + Vector2(-30, -80), Color("9ad0ec"))
+		# мельник кричит, что вода встала: ближний дозорный идёт смотреть
+		g._noise(gate["pos"], 7.0)
+
+
+static func update(g, _dt: float) -> void:
+	for p in g.props:
+		if p["name"] == "mill" and p.has("gate") and p["gate"]["open"]:
+			if g.hero.pos.distance_to(p["pos"]) < ROAR:
+				g.hero.hush = 0.12
+			if randf() < 0.25:
+				g._fx_burst(p["pos"] + Vector2(randf_range(-40, 40), -6), 1, Color("cfeefc"), 90.0, 0.4)

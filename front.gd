@@ -50,6 +50,7 @@ func fill(game) -> void:
 
 func draw(c: CanvasItem) -> void:
 	var mid: Vector2 = g.cam + Vector2(640, 360)
+	var big: Array = g.props.filter(func(p): return p.has("big"))
 	for f in list:
 		var at: Vector2 = f[0]
 		at += (at - mid) * DRIFT
@@ -58,6 +59,8 @@ func draw(c: CanvasItem) -> void:
 		var tex: Texture2D = f[1]
 		var size := tex.get_size() * 1.5
 		var box := Rect2((at - Vector2(size.x * 0.5, size.y)).round(), size)
+		if big.any(func(p): return p["big"].intersects(box)):
+			continue           # не заслонять Гур-Эмир и другие большие здания
 		var a := 1.0
 		for e in [g.hero] + g.enemies:
 			if box.grow(6.0).has_point(e.pos + Vector2(0, -20)) or box.has_point(e.pos + Vector2(0, -60)):

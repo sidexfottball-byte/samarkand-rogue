@@ -98,7 +98,7 @@ const MAPS := {
 		"links": [[-1, 20, 5, 3], [20, -2, 3, 8], [60, 24, 5, 3]],
 		"carpets": [], "gate": NONE, "start": Vector2(36.0, 25.0), "bell": Vector2(30.0, 20.0),
 		"brick": ["og_chapel", "og_kariz", "og_cave"], "grass": ["og_graves", "og_wells"], "pish": [[824, 4, 64, "stars"]],
-		"traps": [[20, 40], [28, 41], [47, 37]], "closed": ["og_cave", "og_kariz"],
+		"traps": [[17, 40], [29, 41], [47, 37]], "closed": ["og_cave", "og_kariz"],
 	},
 }
 
@@ -113,7 +113,7 @@ const NAMES := {
 	"gur": ["Гур-Эмир", "Усыпальница", "Хранитель спрятал чашу под полом, в склепе", "Нефритовая чаша у тебя! Донеси её до дома.", "Нефритовая чаша"],
 	"bibi": ["Биби-Ханым", "Великая стройка", "Шкатулка зодчего за охраной. Сверху, по лесам, никто не стережёт", "Шкатулка зодчего у тебя! Донеси её до дома.", "Шкатулка"],
 	"observatory": ["Обсерватория", "Холм Улугбека", "Каменную дверь держат три звёздных круга", "Чертежи Улугбека у тебя! Донеси их до дома.", "Чертежи"],
-	"craft": ["Квартал мастеров", "Кузницы, гончары, бумага", "Казна цеха стоит в кузнице", "Казна цеха у тебя! Донеси её до дома.", "Казна цеха"],
+	"craft": ["Квартал мастеров", "Кузницы, гончары, бумага", "Казна цеха в кузнице, за углями", "Казна цеха у тебя! Донеси её до дома.", "Казна цеха"],
 	"caravan": ["Караван-сарай", "Двор купцов", "Касса хозяина в дальней комнате", "Касса караван-сарая у тебя! Донеси её до дома.", "Касса"],
 	"rich": ["Дома беков", "Сады и айваны", "Ларец бека в большом доме", "Ларец бека у тебя! Донеси его до дома.", "Ларец"],
 	"slums": ["Трущобы", "Стража сюда не ходит", "Общак разбойников в их логове", "Общак у тебя! Разбойники будут в ярости.", "Общак"],
@@ -214,9 +214,11 @@ static func _go(g, p: Dictionary) -> void:
 # ---------- места ----------
 
 # у места своя жизнь: воины склепа, носильщики, огонёк... Зовётся каждый кадр, пока вор здесь
-const LIFE := {"caravan": "res://caravan.gd", "gur": "res://gur.gd", "bibi": "res://bibi.gd", "observatory": "res://observ.gd"}
+const LIFE := {"caravan": "res://caravan.gd", "gur": "res://gur.gd", "bibi": "res://bibi.gd", "observatory": "res://observ.gd",
+	"craft": "res://craft.gd", "rich": "res://rich.gd", "slums": "res://slums.gd", "village": "res://village.gd", "oldgrave": "res://grave.gd"}
 
 static func update(g, dt: float) -> void:
+	g.hero.hush = 1.0
 	preload("res://tricks.gd").update(g, dt)
 	if LIFE.has(g.lvl.key):
 		load(LIFE[g.lvl.key]).update(g, dt)
@@ -229,12 +231,22 @@ static func fill(g, id: String) -> void:
 		"gur": _gur(g)
 		"bibi": _bibi(g)
 		"observatory": load("res://observ.gd").fill(g)
-		"craft": _craft(g)
+		"craft":
+			_craft(g)
+			load("res://craft.gd").add(g)
 		"caravan": _caravan(g)
-		"rich": _rich(g)
-		"slums": _slums(g)
-		"village": _village(g)
-		"oldgrave": _oldgrave(g)
+		"rich":
+			_rich(g)
+			load("res://rich.gd").add(g)
+		"slums":
+			_slums(g)
+			load("res://slums.gd").add(g)
+		"village":
+			_village(g)
+			load("res://village.gd").add(g)
+		"oldgrave":
+			_oldgrave(g)
+			load("res://grave.gd").add(g)
 	for tr in MAPS[id].get("traps", []):
 		g.traps.append({"t": Vector2i(tr[0], tr[1]) + Vector2i(g.build_off), "seen": false, "sprung": false})
 
@@ -408,7 +420,7 @@ static func _craft(g) -> void:
 	g._prop("tandir", 7.0, 7.6, g._circ(22))
 	_chest(g, 15.6, 7.0, "Казна цеха", 0, 4, true)
 	_weapon(g, 5.6, 13.6, "axe")
-	_weapon(g, 13.6, 7.6, "mace")
+	_weapon(g, 8.4, 14.0, "mace")
 	_box(g, [Vector2(16.4, 14.4)], "barrel", 16.0)
 	# гончары: печи и ряды кувшинов
 	g._prop("tandir", 25.0, 7.6, g._circ(22))
@@ -524,7 +536,7 @@ static func _slums(g) -> void:
 	g._prop("table", 9.4, 8.4, [[Vector2(0, -8), 30.0]])
 	# дворы и закоулки
 	_loot(g, "kumgan", 21.4, 7.6, "Мятый кумган", 12, 0.6)
-	_loot(g, "sack", 42.6, 5.4, "Краденый ковёр", 24, 0.8)
+	_loot(g, "sack", 35.2, 5.6, "Краденый ковёр", 24, 0.8)
 	_loot(g, "sack", 5.6, 38.6, "Узел с тряпьём", 8, 0.6)
 	_chest(g, 14.6, 30.4, "Ржавый сундук", 28)
 	_loot(g, "coin", 35.4, 38.8, "Обронённый кошель", 14, 0.4, 0.0)
@@ -571,10 +583,7 @@ static func _village(g) -> void:
 	_loot(g, "sack", 47.0, 5.8, "Мешок изюма", 16, 0.8)
 	_box(g, [Vector2(58.4, 11.6)])
 	g._prop("urn", 25.6, 11.4, [], false, "heart", {"label": "Целебный кувшин", "time": 0.0})
-	# выпас: овцы и стог
-	for v: Vector2 in [Vector2(40.0, 30.6), Vector2(45.0, 35.0), Vector2(52.0, 31.4), Vector2(54.6, 37.0), Vector2(41.6, 38.0)]:
-		var s: Dictionary = g._prop("sheep", v.x, v.y, g._circ(14), false, "deco")
-		s["draw"] = func(c, p): preload("res://pix.gd").spr(c, "sheep", p["pos"], 3, int(g.time * 0.7 + p["pos"].x) % 2, int(p["pos"].x) % 2 == 0)
+	# выпас: стог. Отара — в village.gd
 	g._prop("hay", 57.0, 29.0, g._circ(26), false, "hide", {"hide": "barrel", "label": "Спрятаться в стоге"})
 	_trees(g, [Vector2(7.0, 19.4), Vector2(27.0, 19.0), Vector2(41.0, 19.2), Vector2(37.6, 28.6), Vector2(58.6, 39.4)])
 	_hide(g, 23.4, 18.2)

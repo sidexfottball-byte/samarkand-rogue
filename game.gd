@@ -301,6 +301,7 @@ class Hero:
 	var combo_t := 0.0
 	var steal = null
 	var pick = null
+	var hush := 1.0         # рядом ревёт мельница: шагов не слышно (craft.gd)
 	var ride = null         # бежит по крышам или скользит по канату сам (tricks.gd)
 	var knives := 4
 	var weapon = null
@@ -550,6 +551,7 @@ var traps: Array = []         # плиты-ловушки Шахи-Зинды: {
 var start_district := 0       # с какого района начинать (для проверок и снимков: --district=registan)
 var trophies := 0             # цели прошлых районов этого забега (ключ Базара), сдаются вместе с добычей
 var title_t := 0.0            # заставка с названием района
+var town_slums := {}          # уговор с разбойниками Трущоб (slums.gd)
 var clean_shot := false       # --clean: снимок без подсказок, сообщений и заставки
 var daytime := false          # выход днём: на Базаре ярмарка (Регистан всё равно ночью)
 var wanted := false           # днём: вора ищут (после замеченной кражи), стража хватает его на глаз
@@ -1009,7 +1011,7 @@ func _buy(id: String) -> bool:
 
 
 func _quiet_k() -> float:
-	return 1.0 - 0.2 * float(_up("quiet"))
+	return (1.0 - 0.2 * float(_up("quiet"))) * hero.hush
 
 
 func _edge_k() -> float:
@@ -4057,6 +4059,8 @@ func _nearby_guard_uniform(at: Vector2) -> Dictionary:
 
 func _interact_target(include_house := false) -> Dictionary:
 	var h := hero
+	if h.ride != null:
+		return {}          # на канате и на бегу по крышам руки заняты
 	var can_route: bool = include_house and not autotest and streets.place == "street" and hero_drag == null and h.sell == null and h.faint_t <= 0 and h.atk_t <= 0
 	if can_route:
 		var doorway: Dictionary = streets.access_target(h.pos,22.0)
@@ -4785,7 +4789,7 @@ func _lantern_pos(e: Enemy) -> Vector2:
 
 
 func _vision(e: Enemy) -> float:
-	if hero.dead or _hero_hidden():
+	if hero.dead or _hero_hidden() or e.job.has("paid"):
 		return 0.0
 	var to := hero.pos - e.pos
 	var d := to.length()
@@ -5432,7 +5436,7 @@ func _draw_world() -> void:
 			continue
 		if p["taken"] and (p["kind"] in ["drop", "knives", "heart", "keyscroll", "furn", "animal", "snack", "keyring", "letter", "ring", "treat"] or p["name"] in PORTABLE or p["name"] == "coin"):
 			continue
-		if _in_view(p["pos"], 160.0):
+		if _in_view(p["pos"], 380.0 if p.has("big") else 160.0):
 			ents.append([p["pos"].y, "prop", p])
 	for e: Enemy in enemies:
 		if _in_view(e.pos, 160.0):
@@ -7910,6 +7914,11 @@ func _update_crowd() -> void:
 	var was := h.crowd
 	h.crowd = false
 	h.field = false
+	if lvl.key == "village" and not h.dead and h.hide == null and not _crime_now() and h.roll_t <= 0.0 and preload("res://village.gd").covered(self):
+		h.crowd = true
+		if not was:
+			_float("Среди овец", h.pos + Vector2(-46, -100), Color("cfe8ff"))
+		return
 	# хлопковое поле махалли: пригнувшись, вор скрыт в кустах, пока стража не подойдёт вплотную
 	if lvl.key in ["mahalla", "village"] and h.sneaking and not h.dead and h.hide == null and not _crime_now() and h.roll_t <= 0.0:
 		var tl := lvl.tile_of(h.pos)

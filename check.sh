@@ -25,7 +25,7 @@ XDG_DATA_HOME="$TMP/bot" timeout 150 "$GODOT" --headless --fixed-fps 60 --path .
 XDG_DATA_HOME="$TMP/scn" timeout 300 "$GODOT" --headless --fixed-fps 60 --path . -- --scn >"$TMP/scn.log" 2>&1 &
 XDG_DATA_HOME="$TMP/city" timeout 300 "$GODOT" --headless --fixed-fps 60 --path . -- --scn --only=city_test >"$TMP/city.log" 2>&1 &
 XDG_DATA_HOME="$TMP/kok" timeout 300 "$GODOT" --headless --fixed-fps 60 --path . -- --scn --only=koksaray_test >"$TMP/kok.log" 2>&1 &
-PLACES="gur bibi observatory"
+PLACES="gur bibi observatory craft rich slums village oldgrave"
 for pl in $PLACES; do
   mkdir -p "$TMP/p_$pl"
   XDG_DATA_HOME="$TMP/p_$pl" timeout 300 "$GODOT" --headless --fixed-fps 60 --path . -- --scn --only=places_test --place=$pl >"$TMP/p_$pl.log" 2>&1 &

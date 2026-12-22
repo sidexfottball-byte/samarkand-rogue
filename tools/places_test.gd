@@ -3,7 +3,7 @@ extends RefCounted
 # Без --place проверяет все места подряд.
 const City := preload("res://tools/city_test.gd")
 const TS := 48.0
-const ALL := ["gur", "bibi", "observatory"]
+const ALL := ["gur", "bibi", "observatory", "craft", "rich", "slums", "village", "oldgrave"]
 static var g
 
 
@@ -32,6 +32,11 @@ static func call_place(id: String) -> void:
 		"gur": _gur()
 		"bibi": _bibi()
 		"observatory": _observatory()
+		"craft": _craft()
+		"rich": _rich()
+		"slums": _slums()
+		"village": _village()
+		"oldgrave": _oldgrave()
 		_: _ok("unknown_" + id, false)
 
 
@@ -206,3 +211,233 @@ static func _observatory() -> void:
 	g.enemies = []
 	City._tick(260)
 	_ok("ball", g.hero.hp < 5 and _free_spot(), g.hero.hp)
+
+
+# идти из точки в точку: быстро или крадучись
+static func _walk(from: Vector2, to: Vector2, quiet: bool, n := 60) -> void:
+	City._put(from)
+	g.enemies = []
+	for i in n:
+		if g.hero.pos.distance_to(to) < 8.0:
+			break
+		g.inp["move"] = (to - g.hero.pos).normalized()
+		g.inp["sneak"] = quiet
+		City._tick()
+	City._still()
+	g.inp["sneak"] = false
+
+
+static func _craft() -> void:
+	var gate: Dictionary = _all("craft", "sluice")[0]
+	_go("craft", Vector2(24.0, 33.4))
+	City._tick(3)
+	_ok("roar", g.hero.hush < 0.2 and g._quiet_k() < 0.2, g.hero.hush)
+	var tg: Dictionary = g._interact_target()
+	_ok("lever", tg.get("label", "") == "Закрыть шлюз", tg.get("label", ""))
+	g._interact()
+	City._tick(15)
+	_ok("silence", not gate["open"] and g.hero.hush == 1.0, g.hero.hush)
+	City._put(gate["box"]["pos"] + Vector2(0, 34))
+	City._tick(15)
+	_ok("niche", g._interact_target().get("obj") == gate["box"] and _free_spot(), g._interact_target().get("label", ""))
+	turn_gate(gate)
+	City._tick(15)
+	_ok("niche_shut", g._interact_target().get("obj") != gate["box"])
+	# угли жгут, но к казне есть холодный проход
+	var hot := _haz("craft", "coals")
+	_ok("coals", hot.size() == 3, hot.size())
+	g.hero.hp = 5
+	_walk(hot[1]["pos"] + Vector2(-80, 0), hot[1]["pos"], false)
+	_ok("burn", g.hero.hp < 5, g.hero.hp)
+	var goal := City._find("craft", "keychest", "kind")
+	var safe := false
+	for a in 24:
+		var q: Vector2 = goal["pos"] + Vector2.from_angle(a * TAU / 24.0) * 60.0
+		if not g._blocked(q, 13.0) and hot.all(func(c): return c["pos"].distance_to(q) > 40.0):
+			safe = true
+	_ok("safe_way", safe)
+
+
+static func turn_gate(gate: Dictionary) -> void:
+	preload("res://craft.gd").turn(g, gate)
+
+
+static func _rich() -> void:
+	var pots := _all("rich", "blue_pot")
+	var real := pots.filter(func(p): return p["real"])
+	_ok("pots", pots.size() == 5 and real.size() == 1, pots.size())
+	# бек сам приходит к своему кувшину
+	_go("rich", Vector2(26.6, 39.4))
+	var b = null
+	for e in g.town.people_all:
+		if e.job.get("step", "") == "sit" and e.job.has("pot"):
+			b = e
+	_ok("bek", b != null)
+	if b == null:
+		return
+	b.job["wait"] = 0.1
+	var came := false
+	for i in 1500:
+		g.hero.inv_t = 9.0
+		City._tick()
+		if b.job["step"] == "look":
+			came = true
+			break
+	_ok("shows", came and b.pos.distance_to(real[0]["pos"]) < 60.0, [b.job["step"], b.pos.distance_to(real[0]["pos"])])
+	var home := false
+	for i in 1800:
+		City._tick()
+		if b.job["step"] == "sit":
+			home = true
+			break
+	_ok("goes_back", home, b.job["step"])
+	var c0: int = g.hero.coins
+	for p in pots:
+		City._put(p["pos"] + Vector2(0, 34))
+		_ok("pot_reach", _free_spot() and g._interact_target().get("obj") == p, p["pos"] / TS - g.town.cell_off("rich"))
+		preload("res://rich.gd").look(g, p)
+	_ok("gold", g.hero.coins == c0 + 130, g.hero.coins - c0)
+	# павлин молчит, если красться
+	var bird: Dictionary = _all("rich", "peacock")[0]
+	_walk(bird["pos"] + Vector2(-90, 30), bird["pos"] + Vector2(-60, 40), true, 40)
+	_ok("bird_calm", bird["cry"] == 0.0, bird["cry"])
+	_walk(bird["pos"] + Vector2(-90, 30), bird["pos"] + Vector2(60, 40), false, 20)
+	_ok("bird_cries", bird["cry"] > 0.0, bird["cry"])
+
+
+static func _slums() -> void:
+	var bowl: Dictionary = g.town_slums
+	_go("slums", Vector2(30.0, 22.4), false)
+	_ok("gang", bowl["men"].size() == 6, bowl["men"].size())
+	City._tick(5)
+	_ok("truce", bowl["asked"] and bowl["men"][2].job.has("paid"))
+	City._put(_at("slums", Vector2(37.0, 11.0)))
+	City._tick(5)
+	_ok("no_truce", not bowl["men"][2].job.has("paid"))
+	City._put(_at("slums", Vector2(30.0, 22.4)))
+	City._tick(5)
+	for q in bowl["all"]:
+		_ok("bowl_free", not g.town.path(g.hero.pos, q["pos"]).is_empty(), q["pos"])
+	g.hero.coins = 5
+	preload("res://slums.gd").pay(g, bowl)
+	_ok("poor", bowl["kind"] == "use" and g.hero.coins == 5)
+	g.hero.coins = 50
+	_ok("bowl_target", g._interact_target().get("obj") == bowl, g._interact_target().get("label", ""))
+	g._interact()
+	_ok("paid", g.hero.coins == 30 and bowl["men"].all(func(e): return e.job.has("paid")), g.hero.coins)
+	# разбойник смотрит в упор и не трогает
+	var man = bowl["men"][2]
+	City._put(man.pos + Vector2(60, 0))
+	man.face = 0.0
+	g.hero.hp = 5
+	City._tick(120)
+	_ok("peace", man.state != "chase" and g.hero.hp == 5, man.state)
+	# по крышам туда и обратно
+	for p in _all("slums", "ladder").filter(func(q): return q.has("road")):
+		City._put(p["pos"] + Vector2(0, 24))
+		_ok("ladder_reach", _free_spot() and g._interact_target().get("obj") == p, p["pos"] / TS - g.town.cell_off("slums"))
+		p["use"].call(g, p)
+		_ok("on_roof", g.hero.ride != null)
+		City._tick(300)
+		_ok("landed", g.hero.ride == null and _free_spot() and g.hero.pos.distance_to(p["road"][-1]) < 30.0, g.hero.pos / TS - g.town.cell_off("slums"))
+	# верёвка гремит только на бегу
+	var w: Dictionary = _haz("slums", "wire")[0]
+	for quiet in [true, false]:
+		_walk(w["pos"] + Vector2(0, -60), w["pos"] + Vector2(0, 60), quiet, 90)
+		_ok("wire_%s" % quiet, (w["haz"]["t"] > 0.0) != quiet, w["haz"]["t"])
+	# забрал общак — уговор кончился
+	_go("slums", Vector2(9.0, 7.6), false)
+	bowl["pot"]["taken"] = true
+	City._put(bowl["pos"])
+	City._tick(20)
+	_ok("mad", bowl["mad"] and not bowl["men"].any(func(e): return e.job.has("paid")))
+
+
+static func _village() -> void:
+	var V = preload("res://village.gd")
+	_go("village", Vector2(47.5, 34.0))
+	var sheep: Array = V.flock(g)
+	_ok("flock", sheep.size() == 8, sheep.size())
+	var head: Dictionary = sheep[0]["head"]
+	var bad := []
+	var d := 0.0
+	while d < head["long"]:
+		if g._blocked(V.along(head, d), 8.0):
+			bad.append((V.along(head, d) / TS - g.town.cell_off("village")).snappedf(0.1))
+		d += 24.0
+	_ok("ring_free", bad.is_empty(), bad)
+	# пригнулся среди овец — стражник перед носом не видит; выпрямился — видит
+	City._put(sheep[3]["pos"])
+	var e = g._enemy("guard", sheep[3]["pos"].x / TS + 1.5, sheep[3]["pos"].y / TS, [], PI)
+	g.inp["sneak"] = true
+	for i in 90:
+		g.hero.pos = sheep[3]["pos"]
+		City._tick()
+		g.inp["sneak"] = true
+	_ok("hidden", g.hero.crowd and g._vision(e) == 0.0 and e.state != "chase", e.state)
+	g.inp["sneak"] = false
+	City._tick(2)
+	_ok("seen", not g.hero.crowd and g._vision(e) > 0.0, g._vision(e))
+	# отара заходит во двор старосты
+	e.gone = true
+	var into := false
+	for i in 5400:
+		City._put(sheep[3]["pos"]) if i % 60 == 0 else null
+		g.enemies = []
+		g.hero.inv_t = 9.0
+		g.hero.hp = 5
+		City._tick()
+		if _room() == "vl_yard3":
+			into = true
+			break
+	_ok("into_yard", into, sheep[3]["pos"] / TS - g.town.cell_off("village"))
+	var r: Dictionary = _haz("village", "rake")[1]
+	_walk(r["pos"] + Vector2(-60, 0), r["pos"], true, 60)
+	_ok("rake_quiet", r["haz"]["t"] == 0.0)
+	_walk(r["pos"] + Vector2(-60, 0), r["pos"] + Vector2(20, 0), false, 40)
+	_ok("rake", r["haz"]["t"] > 0.0, r["haz"]["t"])
+
+
+static func _oldgrave() -> void:
+	var W = preload("res://grave.gd")
+	var p: Dictionary = _all("oldgrave", "wisp")[0]
+	_go("oldgrave", W.PATH[0] + Vector2(1.6, 0))
+	_ok("night", W.shown(g, p))
+	# топот пугает
+	_walk(p["pos"] + Vector2(120, 0), p["pos"], false, 20)
+	_ok("scared", p["off"] > 0.0 and not W.shown(g, p), p["off"])
+	City._put(p["pos"] + Vector2(300, 0))
+	City._tick(440)
+	_ok("again", W.shown(g, p) and p["i"] == 0)
+	# крадёмся следом до конца, ногами
+	City._put(p["pos"] + Vector2(90, 0))
+	for i in 5000:
+		if p["done"]:
+			break
+		g.enemies = []
+		var way: Array = g.lvl.path(g.hero.pos, p["pos"])
+		var to: Vector2 = g.lvl.center_of(way[1]) if way.size() > 1 else p["pos"]
+		g.inp["move"] = (to - g.hero.pos).normalized() if g.hero.pos.distance_to(p["pos"]) > 60.0 else Vector2.ZERO
+		g.inp["sneak"] = true
+		g.hero.inv_t = 9.0
+		for q in _haz("oldgrave", "pit"):
+			if g.hero.pos.distance_to(q["pos"]) < 44.0:
+				g.hero.pos += (g.hero.pos - q["pos"]).normalized() * 3.0
+		City._tick()
+	City._still()
+	g.inp["sneak"] = false
+	_ok("led", p["done"], [p["i"], g.hero.pos / TS - g.town.cell_off("oldgrave"), p["pos"] / TS - g.town.cell_off("oldgrave"), _room(), g.hero.hp, g.hero.dead, g.mode, p["off"]])
+	City._put(p["pos"] + Vector2(0, 20))
+	City._tick(15)
+	var c0: int = g.hero.coins
+	_ok("plate", g._interact_target().get("label", "") == "Приподнять плиту", g._interact_target().get("label", ""))
+	g._interact()
+	_ok("treasure", g.hero.coins == c0 + W.GOLD, g.hero.coins - c0)
+	# ямы ведут вниз, в свободное место
+	var rooms := []
+	for q in _haz("oldgrave", "pit"):
+		_walk(q["pos"] + Vector2(-70, 0), q["pos"], false, 60)
+		City._tick(5)
+		rooms.append(_room())
+		_ok("pit_free", _free_spot(), g.hero.pos / TS - g.town.cell_off("oldgrave"))
+	_ok("pits", rooms == ["og_kariz", "og_kariz", "og_cave"], rooms)
