@@ -358,7 +358,7 @@ func stream(g, dt: float) -> void:
 			known.erase(e)
 			continue
 		left.append(e)
-		if _close(e.pos, at) or not e.dead and e.state == "chase" and _close(e.pos, at, 1.6):
+		if _close(e.pos, at) or not e.dead and e.state == "chase" and _close(e.pos, at, 1.6) or e.job.has("ends") and _close(e.pos, at, 2.2):
 			crowd.append(e)
 		elif e.state in ["chase", "search", "investigate", "suspicious"]:
 			e.state = "patrol"
@@ -413,6 +413,7 @@ func _day_turn(g) -> void:
 				if e.type == "merchant":
 					e.doze = false
 			people(g, cells[now], 3)
+			preload("res://caravan.gd").news(g)
 		else:
 			# те, кто на виду, идут домой сами (game._civs_home), остальных просто уже нет на улице
 			for e in people_all:

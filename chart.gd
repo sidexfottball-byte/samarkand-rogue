@@ -21,7 +21,7 @@ const ABOUT := {
 	"bibi": "Стройка. По лесам обходят охрану сверху.",
 	"observatory": "Три круга и каменная дверь. Ответы на полу залов.",
 	"craft": "Кузница, печи, ткачи и бумажные мельницы.",
-	"caravan": "Купцы и их товар. Каждый день новый караван.",
+	"caravan": "Купцы, склад и тюки, в которых можно спрятаться.",
 	"rich": "Дома беков. Тайники под плитами, псы в садах.",
 	"slums": "Разбойники и скупщик. Стражи нет.",
 	"village": "Хлопок, овцы, стога. Тихое место.",
@@ -106,7 +106,7 @@ static func draw(g, c: CanvasItem, list: Array, sel: int, open: Array) -> void:
 	var id: String = list[sel][0]
 	var seen: bool = id in g.places_seen
 	c.draw_multiline_string(f, side.position + Vector2(0, 24), list[sel][1] if seen else "Ещё не был", HORIZONTAL_ALIGNMENT_LEFT, side.size.x, 23, 2, Color("5a2a20"))
-	c.draw_multiline_string(f, side.position + Vector2(0, 84), ABOUT[id] if seen else "Дойди до этого места пешком, и оно появится на карте.", HORIZONTAL_ALIGNMENT_LEFT, side.size.x, 16, 8, INK)
+	c.draw_multiline_string(f, side.position + Vector2(0, 84), (ABOUT[id] + ("\n" + preload("res://caravan.gd").board(g) if id == "caravan" else "")) if seen else "Дойди до этого места пешком, и оно появится на карте.", HORIZONTAL_ALIGNMENT_LEFT, side.size.x, 16, 8, INK)
 	var y := side.position.y + 232
 	if seen and id != "home":
 		var prize := int(g.GOAL_VALUE[id])

@@ -57,7 +57,7 @@ const SCRIBE_WAIT := 20      # подождать день у писца: еда
 
 # Укрытия: в бочке затекают ноги, в фонтане кончается воздух; потом вор вылезает сам.
 # В толпе (только днём) можно стоять или красться среди прохожих.
-const HIDE_TIME := {"barrel": 8.0, "fountain": 6.0, "tree": 12.0}
+const HIDE_TIME := {"barrel": 8.0, "fountain": 6.0, "tree": 12.0, "bale": 90.0}
 const HIDE_IN := 0.5
 const HIDE_OUT := 0.4
 
@@ -169,6 +169,25 @@ const GOODS := {
 	"lagan": {"name": "Риштанский ляган", "kind": "valuable", "value": 22, "spr": "lagan", "price": 28, "item": true, "mark": "клеймо риштанского гончара"},
 	"atlas": {"name": "Хан-атлас", "kind": "valuable", "value": 30, "spr": "atlas", "price": 38, "item": true},
 	"suzani": {"name": "Сюзане", "kind": "valuable", "value": 34, "spr": "suzani", "price": 42, "item": true},
+	# товары караванов (caravan.gd): купцы привозят их по очереди, star_* — редкость из ларя
+	"farfor": {"name": "Китайский фарфор", "kind": "valuable", "value": 38, "spr": "farfor", "price": 48, "item": true},
+	"chai": {"name": "Чай в плитках", "kind": "valuable", "value": 24, "spr": "chai", "price": 30, "item": true},
+	"spice": {"name": "Шафран", "kind": "valuable", "value": 36, "spr": "spice", "price": 45, "item": true},
+	"ivory": {"name": "Слоновая кость", "kind": "valuable", "value": 44, "spr": "ivory", "price": 55, "item": true},
+	"gilam": {"name": "Бухарский ковёр", "kind": "valuable", "value": 40, "spr": "gilam", "price": 50, "item": true},
+	"karakul": {"name": "Каракуль", "kind": "valuable", "value": 32, "spr": "karakul", "price": 40, "item": true},
+	"firuza": {"name": "Бирюза", "kind": "valuable", "value": 42, "spr": "firuza", "price": 52, "item": true},
+	"mini": {"name": "Книга миниатюр", "kind": "valuable", "value": 36, "spr": "mini", "price": 46, "item": true},
+	"sobol": {"name": "Соболий мех", "kind": "valuable", "value": 46, "spr": "sobol", "price": 58, "item": true},
+	"yantar": {"name": "Янтарь", "kind": "valuable", "value": 34, "spr": "yantar", "price": 43, "item": true},
+	"ladan": {"name": "Ладан", "kind": "valuable", "value": 30, "spr": "ladan", "price": 38, "item": true},
+	"pearl": {"name": "Жемчуг", "kind": "valuable", "value": 46, "spr": "pearl", "price": 58, "item": true},
+	"star_vase": {"name": "Императорская ваза", "kind": "valuable", "value": 190, "spr": "star_vase", "price": 230, "item": true, "fragile": true},
+	"star_ruby": {"name": "Рубин Бадахшана", "kind": "valuable", "value": 160, "spr": "star_ruby", "price": 200, "item": true},
+	"star_rug": {"name": "Ковёр падишаха", "kind": "valuable", "value": 150, "spr": "star_rug", "price": 190, "item": true},
+	"star_dagger": {"name": "Кинжал шаха", "kind": "valuable", "value": 155, "spr": "star_dagger", "price": 195, "item": true},
+	"star_fur": {"name": "Горностаевая мантия", "kind": "valuable", "value": 150, "spr": "star_fur", "price": 190, "item": true},
+	"star_pearl": {"name": "Жемчужина Бахрейна", "kind": "valuable", "value": 170, "spr": "star_pearl", "price": 210, "item": true},
 }
 
 # торговцы Базара по прилавкам: верхний ряд слева направо, потом нижний.
@@ -204,6 +223,7 @@ const PORTABLE := ["kumgan", "candle", "suzani"]
 # первые шесть — отдельные карты, остальные — новые места (places.gd). В игре все они части одного города (town.gd)
 const Places := preload("res://places.gd")
 const Town := preload("res://town.gd")
+const Caravan := preload("res://caravan.gd")
 const DISTRICTS := ["bazaar", "registan", "mahalla", "shahizinda", "palace", "school", "home", "koksaray", "gur", "bibi", "observatory", "craft", "caravan", "rich", "slums", "village", "oldgrave"]
 var GOAL_VALUE := {"bazaar": 100, "registan": 200, "mahalla": 150, "shahizinda": 180, "palace": 250, "school": 0}   # сколько стоит цель района при сдаче
 var DTEXT := {
@@ -360,6 +380,7 @@ class Enemy:
 	var t := 0.0
 	var stagger_t := 0.0
 	var jump := 0.0
+	var job := {}               # занятие в караван-сарае: носильщик или часовой у входа (caravan.gd)
 	var dead := false
 	var dead_t := 0.0
 	var moving := false
@@ -620,6 +641,8 @@ func _ready() -> void:
 				# --district=city или --district=city:registan
 				dest = a.substr(16) if a.length() > 16 else "home"
 				daytime = true
+		if a.begins_with("--dayn="):
+			day_n = int(a.trim_prefix("--dayn="))
 		if a.begins_with("--tp="):
 			var parts := a.substr(5).split(",")
 			shot_tp = Vector2(float(parts[0]), float(parts[1]))
@@ -697,6 +720,9 @@ func _ready() -> void:
 				# --district=school --demo=lesson:НОМЕР — урок с этого шага
 				school.jump(self, hero.coins)
 				hero.coins = 0
+			elif parts[0] == "bale":
+				# --district=city:caravan --day --demo=bale:секунды — поездка в тюке
+				Caravan.demo(self, float(parts[1]) if parts.size() > 1 else 20.0)
 			elif parts[0] == "map":
 				hero.coins = 0
 				places_seen = ["home", "bazaar", "registan", "mahalla", "craft", "slums", "caravan", "village"]
@@ -2769,6 +2795,8 @@ func _update_play(dt: float) -> void:
 		e.step_dir = e.pos-start
 		if e.moving:
 			e.gait = fposmod(e.gait+e.step_dir.length()/(6.0 if e.state in ["chase","grab","flee"] else 5.0),12.0)
+	if lvl.key == "caravan":
+		Caravan.update(self, dt)
 	_update_projs(dt)
 	for s in strikes:
 		s["t"] -= dt
@@ -3446,6 +3474,7 @@ func _begin_dodge(move: Vector2, aim: Vector2):
 	h.dodge_duration = {"retreat":0.24,"sidestep":0.22,"tumble":0.30}[h.dodge]
 	h.dodge_distance = {"retreat":86.0,"sidestep":104.0,"tumble":138.0}[h.dodge]
 	h.roll_t = h.dodge_duration
+	Caravan.shaken(self)
 	h.roll_cd = 0.50 if _wearing("leather") else 0.75
 	h.inv_t = maxf(h.inv_t,h.roll_t)
 	h.step_dir = Vector2.ZERO
@@ -3954,6 +3983,7 @@ func _hurt_hero(dmg: int, from: Vector2) -> void:
 		h.inv_t = 0.6
 		return
 	h.hp -= dmg
+	Caravan.shaken(self)
 	h.inv_t = 0.9
 	h.flash = 0.25
 	h.kb = (h.pos - from).normalized() * 320.0
@@ -4396,8 +4426,11 @@ func _take_prop(p: Dictionary) -> void:
 			_sfx("coin", null, -4.0)
 			_fx_coins(p["pos"])
 			p["taken"] = true
-			if p["name"] in PORTABLE or p.get("vanish", false):
+			if p["name"] in PORTABLE or p.get("vanish", false) and not p.has("camel"):
 				p["cols"] = []
+			if p.has("good"):
+				_to_bag(p["good"])
+				return
 			h.coins += int(p["value"])
 			stat["loot"] += 1
 			_float("+%d" % int(p["value"]), h.pos + Vector2(0, -90), Color("f4d03f"))
@@ -4592,6 +4625,13 @@ func _update_pick(dt: float) -> void:
 				_say("Отмычка сломалась. Попробуй снова.", 2.0)
 
 
+# вещь каравана ложится в мешок: дома уйдёт по цене, на ярмарке её можно продать
+func _to_bag(id: String) -> void:
+	hero.bag.append({"id": id, "from": ""})
+	stat["loot"] += 1
+	_float("%s  %d" % [GOODS[id]["name"], int(GOODS[id]["value"])], hero.pos + Vector2(-60, -90), Color("f4d03f"))
+
+
 func _open_chest(p: Dictionary) -> void:
 	var h := hero
 	_sfx("coin", null, -2.0)
@@ -4601,6 +4641,9 @@ func _open_chest(p: Dictionary) -> void:
 	stat["picks"] += 1
 	if p["kind"] == "keychest" and town != null:
 		_trophy(lvl.key)
+	elif p.has("good"):
+		_to_bag(p["good"])
+		_say(String(p.get("tip", "")), 5.0)
 	elif p["kind"] == "keychest":
 		h.key = true
 		var dgt: Dictionary = DTEXT[DISTRICTS[district]]
@@ -6919,6 +6962,8 @@ func _hurt_civ(e: Enemy, dmg: int, dir: Vector2, stun: float) -> void:
 func _update_citizen(e: Enemy, dt: float) -> void:
 	e.shout_cd = maxf(0.0, e.shout_cd - dt)
 	e.anim = ""
+	if e.job.has("hand") and Caravan.porter(self, e, dt):
+		return
 	var h := hero
 	var dialog: bool = h.trade != null and h.trade.get("citizen",false) and h.trade["p"]["m"] == e
 	# Не меняем цель, путь и таймер маршрута. Паника, толчок и реакция свидетеля
@@ -7751,6 +7796,8 @@ func _enter_hide(p: Dictionary) -> void:
 		spot = p["pos"] + Vector2(0, -57)
 	elif kind == "tree":
 		spot = p["pos"] + Vector2(0, -84)
+	elif kind == "bale":
+		spot = p["pos"] + Vector2(0, -40)
 	else:
 		var w: Vector2 = p["pos"] + Vector2(0, -39)
 		var d := h.pos - w
@@ -7764,8 +7811,8 @@ func _enter_hide(p: Dictionary) -> void:
 	h.roll_t = 0.0
 	h.atk_t = 0.0
 	h.face = (spot - h.pos).angle()
-	_noise(h.pos, {"barrel": 1.2, "tree": 1.6}.get(kind, 2.2) * _quiet_k(), true)
-	_sfx({"barrel": "thud", "tree": "rustle"}.get(kind, "splash"), null, -3.0)
+	_noise(h.pos, {"barrel": 1.2, "tree": 1.6, "bale": 1.0}.get(kind, 2.2) * _quiet_k(), true)
+	_sfx({"barrel": "thud", "tree": "rustle", "bale": "rustle"}.get(kind, "splash"), null, -3.0)
 
 
 func _update_hide(dt: float) -> void:
@@ -7785,7 +7832,7 @@ func _update_hide(dt: float) -> void:
 						_float("Вылезай, я видел!", e.pos + Vector2(-60, -100), Color("ff6a5a"))
 						_leave_hide(false)
 						return
-				_say({"barrel": "Спрятался в бочке. E — вылезти.", "tree": "Залез на тутовник: сверху видно, где ходит стража. E — слезть."}.get(hd["kind"], "Нырнул в фонтан. E — вынырнуть."), 2.5)
+				_say({"barrel": "Спрятался в бочке. E — вылезти.", "tree": "Залез на тутовник: сверху видно, где ходит стража. E — слезть.", "bale": "Сиди тихо: носильщик понесёт тюк вместе с тобой." if _is_day() else "В тюке тебя не видно. E — вылезти."}.get(hd["kind"], "Нырнул в фонтан. E — вынырнуть."), 2.5)
 		"inside":
 			hd["left"] -= dt
 			if inp["interact"] or inp["roll"]:
@@ -7815,6 +7862,13 @@ func _leave_hide(forced: bool) -> void:
 			h.numb_t = 3.0
 			_float("Ноги затекли!", h.pos + Vector2(-50, -100), Color("ffd08a"))
 			_say("Вывалился!", 2.5)
+	elif hd["kind"] == "bale":
+		_noise(h.pos, 1.0 * _quiet_k(), true)
+		Caravan.left(self, hd["p"])
+		if forced:
+			_float("А-а-апчхи!", h.pos + Vector2(-50, -100), Color("ffd08a"))
+			_say("Чихнул от пыли!", 2.5)
+			_noise(h.pos, 5.0, true)
 	else:
 		h.wet_t = 4.0
 		_noise(h.pos, 2.0, true)
@@ -8232,9 +8286,10 @@ func _draw_hide_hero(p: Dictionary) -> void:
 	var from: Vector2 = hd["from"]
 	var barrel: bool = hd["kind"] == "barrel"
 	var tree: bool = hd["kind"] == "tree"
+	var bale: bool = hd["kind"] == "bale"
 	var phase: String = hd["phase"]
 	var t: float = hd["t"]
-	var deep := 92.0 if barrel else (40.0 if tree else 96.0)     # насколько опустить ноги ниже края, чтобы скрылась голова
+	var deep := 92.0 if barrel else 70.0 if bale else (40.0 if tree else 96.0)     # насколько опустить ноги ниже края, чтобы скрылась голова
 	if phase == "inside":
 		if tree:
 			# вор сидит в кроне: видны голова и плечи, вокруг листва

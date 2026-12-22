@@ -16,7 +16,7 @@ static func get_stream(name: String) -> AudioStreamWAV:
 
 
 # все имена звуков (для проверок)
-const NAMES := ["step", "step_soft", "splash", "coin", "shout", "bell", "hit", "hurt", "whoosh", "click", "scrape", "thud", "rustle", "hatch", "eat", "amb_night", "amb_day", "amb_lair"]
+const NAMES := ["step", "step_soft", "splash", "coin", "shout", "bell", "hit", "hurt", "whoosh", "click", "scrape", "thud", "rustle", "hatch", "eat", "camel", "smash", "amb_night", "amb_day", "amb_lair"]
 
 
 static func _rnd() -> float:
@@ -60,6 +60,10 @@ static func _make(name: String) -> AudioStreamWAV:
 			s = _hatch()
 		"eat":
 			s = _eat()
+		"camel":
+			s = _camel()
+		"smash":
+			s = _smash()
 		"amb_night":
 			s = _amb_night(6.0)
 			loop = true
@@ -356,3 +360,29 @@ static func _bq(f: Array, x: float) -> float:
 	f[7] = f[6]
 	f[6] = y
 	return y
+
+
+# верблюд: низкая хриплая пила, которая ползёт вверх и срывается
+static func _camel() -> PackedFloat32Array:
+	var s := _buf(0.9)
+	var ph := 0.0
+	var lp := 0.0
+	for i in s.size():
+		var t := float(i) / RATE
+		var f := 92.0 + 60.0 * sin(minf(1.0, t / 0.7) * PI) + 7.0 * sin(t * 130.0)
+		ph = fposmod(ph + f / RATE, 1.0)
+		lp += ((ph * 2.0 - 1.0) + _rnd() * 0.25 - lp) * 0.16
+		s[i] = lp * 0.6 * minf(1.0, t / 0.06) * minf(1.0, (0.9 - t) / 0.25)
+	return s
+
+
+# посуда вдребезги: треск и несколько звонких осколков
+static func _smash() -> PackedFloat32Array:
+	var s := _noise_burst(0.5, 0.4, 0.7, 0.07)
+	for k in 7:
+		var at := int((0.01 + 0.035 * k) * RATE)
+		var f := 2300.0 + absf(_rnd()) * 2900.0
+		for i in mini(int(0.12 * RATE), s.size() - at):
+			var t := float(i) / RATE
+			s[at + i] += sin(TAU * f * t) * exp(-t * 38.0) * 0.16
+	return s

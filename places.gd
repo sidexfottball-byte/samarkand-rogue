@@ -536,24 +536,7 @@ static func _grind(g, _p: Dictionary) -> void:
 
 
 static func _caravan(g) -> void:
-	_hatch(g, 5.4, 34.6)
-	g._prop("fountain", 32.0, 25.0, [[Vector2(0, -22), 66.0]])
-	_lamps(g, [Vector2(20.0, 16.0), Vector2(44.0, 16.0), Vector2(20.0, 34.0), Vector2(44.0, 34.0)])
-	_chest(g, 58.6, 29.6, "Касса хозяина", 0, 4, true)
-	_chest(g, 54.0, 15.4, "Сундук купца", 52, 3)
-	_loot(g, "sack", 58.0, 15.6, "Мешок перца", 30, 0.9)
-	_loot(g, "sack", 58.4, 21.4, "Чай из Китая", 28, 0.9)
-	_loot(g, "suzani", 24.4, 5.6, "Шёлк из Мерва", 36, 1.0)
-	_loot(g, "kumgan", 34.4, 5.6, "Дамасский кувшин", 32, 0.7)
-	_loot(g, "coinpile", 44.4, 5.8, "Кошель купца", 42, 0.9)
-	_hide(g, 19.4, 29.4)
-	_hide(g, 44.8, 21.6)
-	_hide(g, 11.6, 15.6)
-	_box(g, [Vector2(26.0, 15.6), Vector2(27.4, 15.4), Vector2(37.0, 34.8)])
-	g._enemy("guard", 22.0, 20.0, [Vector2(22, 20), Vector2(42, 20), Vector2(42, 31), Vector2(22, 31)])
-	g._enemy("guard", 32.0, 34.4, [Vector2(32, 34.4)], PI / 2.0)
-	g._enemy("watch", 52.6, 34.4, [Vector2(52.6, 34.4), Vector2(58, 34.4)])
-	g._enemy("shield", 49.0, 19.2, [Vector2(49, 19.2)], PI)
+	preload("res://caravan.gd").fill(g)
 
 
 static func _rich(g) -> void:

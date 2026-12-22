@@ -47,6 +47,7 @@ static func run(game) -> String:
 	_ways()
 	_riddle()
 	_gang()
+	_caravan()
 	_home()
 	_day()
 	_story()
@@ -186,7 +187,7 @@ static func _ways() -> void:
 				n += 1
 			else:
 				_say("way", false, [p["label"], g.lvl.key, tg.get("label", "")])
-	_say("ways", n == 14, n)
+	_say("ways", n == 16, n)
 
 
 static func _riddle() -> void:
@@ -229,6 +230,129 @@ static func _gang() -> void:
 		if p.get("label", "") == "Свои монеты":
 			back = p["value"]
 	_say("money_back", back > 0, n)
+
+
+# караван-сарай: новый товар каждый день, поездка в тюке мимо часового, верблюд, хрупкая ваза
+static func _caravan() -> void:
+	var Car = g.Caravan
+	var day0: int = g.day_n
+	g.clock = 300.0
+	var stars := {}
+	for d in Car.LIST.size():
+		g.day_n = d
+		var it: Dictionary = Car.today(g)
+		stars[it["star"]] = true
+		for id in it["wares"] + [it["star"], it["food"]]:
+			var good: Dictionary = g.GOODS[id]
+			_say("ware", g.Pix._get_tex(good["spr"]) != null if g.Pix.has_method("_get_tex") else true, id)
+	_say("six_caravans", stars.size() == 6, stars.keys())
+	g.day_n = 6
+	_fresh("caravan")
+	var c: Dictionary = g.town.cell_of("caravan")
+	var stalls := 0
+	var bales := []
+	for p in c["props"]:
+		if p["kind"] == "trade":
+			stalls += 1
+			_say("stall_goods", p["goods"].has("farfor") or p["goods"].has("chai") or p["goods"].has("atlas"), p["goods"])
+		if p.get("hide", "") == "bale":
+			bales.append(p)
+	_say("caravan_fair", stalls == 3 and bales.size() == 6, [stalls, bales.size()])
+	# оба носильщика успевают сходить туда и обратно, тюков меньше не становится
+	var trips := {}
+	_put((c["org"] + Vector2(32, 29)) * TS)
+	g.enemies = g.enemies.filter(func(e): return e.job.has("ends") or e.job.has("post"))
+	for i in 4200:
+		g.hero.inv_t = 1.0
+		_tick()
+		for e in g.enemies:
+			if e.job.has("ends"):
+				if e.job["hand"].is_empty() and e.job["wait"] > 2.9:
+					var k := "%s%d" % [e.style, e.job["side"]]
+					trips[k] = int(trips.get(k, 0)) + 1
+	_say("trips", trips.size() == 4, trips)
+	# в тюк и на склад: часовой спрашивает, но не видит
+	_fresh("caravan")
+	c = g.town.cell_of("caravan")
+	var start: Vector2 = (c["org"] + Car.ROUTES[0][0][0]) * TS
+	_put(start + Vector2(0, 24))
+	var tg: Dictionary = g._interact_target()
+	_say("bale_target", tg.get("type", "") == "hide" and tg["obj"]["hide"] == "bale", tg.get("label", ""))
+	g._interact()
+	var seen := false
+	var asked := false
+	var got := false
+	for i in 3600:
+		_tick()
+		seen = seen or g.ever_chase or g.stat["hits"] > 0
+		for e in g.enemies:
+			asked = asked or e.job.get("asked", false)
+		var t: Vector2i = g.lvl.tile_of(g.hero.pos)
+		if g.hero.hide == null:
+			break
+		if g.lvl.room_name_at(t.x, t.y) == "cv_store" and float(g.hero.hide["p"]["lift"]) == 0.0:
+			got = true
+			break
+	_say("rode", got and asked and not seen, [got, asked, seen, g.hero.pos / TS - c["org"]])
+	g.inp["interact"] = true
+	_tick(30)
+	_say("out", g.hero.hide == null and not g._blocked(g.hero.pos, 13.0) and not g.ever_chase, g.hero.pos / TS - c["org"])
+	# ларь: редкая вещь ложится в мешок, от кувырка ваза бьётся
+	var star := _find("caravan", "Ларь каравана", "label")
+	g._open_chest(star)
+	_say("star", g.hero.bag.size() == 1 and g.hero.bag[0]["id"] == "star_vase" and g._bag_value() >= 150, g.hero.bag)
+	g._begin_dodge(Vector2(1, 0), g.hero.pos + Vector2(50, 0))
+	_say("broken", g.hero.bag.is_empty())
+	# вылез на полпути: носильщик роняет тюк и кричит
+	_fresh("caravan")
+	c = g.town.cell_of("caravan")
+	_put(start + Vector2(0, 24))
+	g._interact()
+	for i in 1200:
+		_tick()
+		if g.hero.hide != null and float(g.hero.hide["p"]["lift"]) > 0.0 and g.hero.pos.distance_to(start) > 200.0:
+			break
+	var man = null
+	for e in g.enemies:
+		if e.job.has("ends") and not e.job["hand"].is_empty() and g.hero.hide != null and e.job["hand"] == g.hero.hide["p"]:
+			man = e
+	g.inp["interact"] = true
+	_tick(5)
+	_say("scared", man != null and man.state == "flee" and man.job["hand"].is_empty())
+	_tick(700)
+	_say("back_to_work", man != null and man.state == "porter", man.state if man != null else "")
+	# верблюд: крадучись можно, стоя в рост он ревёт
+	_fresh("caravan")
+	var camel := {}
+	for p in g.town.cell_of("caravan")["props"]:
+		if p.has("camel") and camel.is_empty():
+			camel = p
+	for quiet in [false, true]:
+		_put(camel["pos"] + Vector2(0, 40))
+		g.enemies = []
+		g.inp["sneak"] = quiet
+		_tick()
+		g.inp["sneak"] = quiet
+		g._interact()
+		for i in 130:
+			g.inp["sneak"] = quiet
+			_tick()
+		_say("camel_%s" % quiet, camel["taken"] == quiet and g.hero.bag.size() == int(quiet), [camel["taken"], g.hero.bag])
+	# ночью носильщиков нет, на другое утро приходит другой караван
+	g.clock = g.NIGHT_START
+	_fresh("caravan")
+	var men := 0
+	for e in g.town.cell_of("caravan")["people"]:
+		men += int(e.job.has("ends"))
+	_say("night_sleep", men == 0, men)
+	_put(g.town.cell_of("village")["start"] * TS)
+	g.clock = g.CYCLE - 0.1
+	_tick(5)
+	g.clock = g.DAWN_END * 0.5 - 0.1
+	_tick(300)
+	_say("next_caravan", _find("caravan", "Ларь каравана", "label").get("good", "") == "star_ruby", [g.day_n, _find("caravan", "Ларь каравана", "label").get("good", "")])
+	g.day_n = day0
+	g.clock = g.NIGHT_START
 
 
 # домой: главная добыча, монеты и тайник

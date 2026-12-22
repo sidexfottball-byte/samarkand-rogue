@@ -32,6 +32,13 @@ static func make(name: String, frame: int) -> Image:
 		"hay": return F.rim(_hay())
 		"sheep": return F.rim(_sheep(frame))
 		"stash": return _stash(frame)
+		"bale": return F.rim(_bale(frame))
+		"bales": return F.rim(_bales(frame))
+		"camel_load": return F.rim(_camel_load(frame))
+		"tent": return F.rim(_tent(frame))
+		"news_board": return F.rim(_news_board(frame))
+		"farfor", "ivory", "chai", "spice", "gilam", "karakul", "firuza", "yantar", "sobol", "ladan", "pearl", "mini", \
+		"star_vase", "star_ruby", "star_rug", "star_dagger", "star_fur", "star_pearl": return F.rim(_ware(name))
 	return null
 
 
@@ -482,3 +489,207 @@ static func _holes() -> Image:
 		F.px(i, 6 + k * 9, 6, Color("c9bfae"))
 		F.box(i, 6 + k * 9, 11, 2, 3, Color("6a2a24"))
 	return i
+
+
+# ---------- караван-сарай ----------
+
+# тюк: полотно цвета каравана, перевязанное верёвкой. frame % 6 — чей караван, +6 — внутри сидит вор: видны глаза
+static func _bale(frame: int) -> Image:
+	var i := F.blank(40, 34)
+	var cloth: Color = preload("res://caravan.gd").cloth(frame % 6)
+	_pack(i, Rect2i(2, 3, 36, 29), cloth, 7)
+	if frame >= 6:
+		F.box(i, 12, 9, 17, 6, Color("120c18"))
+		F.box(i, 15, 11, 3, 3, Color("fff4dc"))
+		F.box(i, 23, 11, 3, 3, Color("fff4dc"))
+		F.box(i, 16, 12, 2, 2, Color("1a1420"))
+		F.box(i, 24, 12, 2, 2, Color("1a1420"))
+	return i
+
+
+static func _pack(i: Image, r: Rect2i, cloth: Color, seed: int) -> void:
+	var c := Vector2(r.get_center())
+	for y in range(r.position.y, r.end.y):
+		var ty := absf((y - c.y) / (r.size.y * 0.5))
+		var w := int(r.size.x * 0.5 * (1.0 - pow(ty, 5.0) * 0.28))
+		for x in range(int(c.x) - w, int(c.x) + w):
+			var k := 0.28 - (y - r.position.y) / float(r.size.y) * 0.62 + 0.09 * sin(x * 0.7 + y * 0.35) + (F.h(x / 2, y / 2, seed) - 0.5) * 0.12
+			F.px(i, x, y, F.tone(cloth, k))
+	var band := F.tone(cloth, 0.55)
+	for x in range(r.position.x + 3, r.end.x - 3):
+		if x % 4 < 2:
+			F.px(i, x, r.position.y + r.size.y * 2 / 3, band)
+			F.px(i, x + 1, r.position.y + r.size.y * 2 / 3 + 1, band)
+	for x: int in [r.position.x + r.size.x / 4, r.position.x + r.size.x * 3 / 4 - 1]:
+		F.box(i, x, r.position.y, 2, r.size.y, ROPE)
+		F.box(i, x + 1, r.position.y, 1, r.size.y, F.tone(ROPE, -0.35))
+	F.box(i, r.position.x + 1, int(c.y) - 1, r.size.x - 2, 2, ROPE)
+	F.box(i, r.position.x + 1, int(c.y), r.size.x - 2, 1, F.tone(ROPE, -0.35))
+
+
+# гора тюков: за ней не видно
+static func _bales(frame: int) -> Image:
+	var i := F.blank(76, 66)
+	var cloth: Color = preload("res://caravan.gd").cloth(frame % 6)
+	F.ell(i, 37, 62, 36, 4, Color(0.05, 0.02, 0.1, 0.3))
+	_pack(i, Rect2i(20, 2, 36, 28), F.tone(cloth, 0.12), 3)
+	_pack(i, Rect2i(2, 28, 36, 35), cloth, 4)
+	_pack(i, Rect2i(38, 27, 36, 36), F.tone(Color("c9a878"), -0.05), 5)
+	return i
+
+
+static func _camel_load(frame: int) -> Image:
+	var i := F.blank(50, 52)
+	i.blit_rect(Things._camel(0), Rect2i(0, 0, 50, 46), Vector2i(0, 6))
+	var cloth: Color = preload("res://caravan.gd").cloth(frame % 6)
+	_pack(i, Rect2i(9, 1, 22, 13), F.tone(cloth, 0.1), 8)
+	_pack(i, Rect2i(6, 13, 26, 19), cloth, 9)
+	return i
+
+
+# шатёр купца
+static func _tent(frame: int) -> Image:
+	var i := F.blank(116, 84)
+	var cloth: Color = preload("res://caravan.gd").cloth(frame % 6)
+	F.box(i, 12, 34, 92, 46, F.tone(cloth, -0.62))
+	for x: int in [11, 102]:
+		F.plank(i, Rect2i(x, 30, 4, 52), TIMBER)
+	for y in range(3, 40):
+		var t := (y - 3) / 37.0
+		var w := int(4 + 52.0 * pow(t, 0.72))
+		for x in range(58 - w, 58 + w):
+			var gore := int((x - 58.0) / maxf(1.0, w) * 5.0 + 20.0)
+			var hue := cloth if gore % 2 == 0 else F.tone(Color("efe0bd"), 0.05)
+			F.px(i, x, y, F.tone(hue, 0.18 - absf(x - 50.0) * 0.008 - t * 0.12))
+	for k in 13:
+		var x := 6 + k * 8
+		F.ell(i, x + 4, 40, 4, 4.4, cloth if k % 2 == 0 else Color("e8d6ae"))
+		F.px(i, x + 4, 45, Color("f0c24a"))
+	F.box(i, 57, 0, 2, 5, Color("f0c24a"))
+	for s: int in [-1, 1]:
+		for y in range(42, 81):
+			var w := 17 - int(10.0 * sin((y - 42) / 39.0 * PI * 0.9))
+			for x in w:
+				F.px(i, 58 + s * (43 - x) - (1 if s < 0 else 0), y, F.tone(cloth, 0.1 - x * 0.03 - 0.12 * float(x % 5 == 0)))
+	return i
+
+
+static func _news_board(frame: int) -> Image:
+	var i := F.blank(44, 46)
+	for x: int in [6, 34]:
+		F.plank(i, Rect2i(x, 8, 4, 36), TIMBER)
+	F.plank(i, Rect2i(2, 6, 40, 26), F.tone(TIMBER, -0.1), true)
+	F.box(i, 7, 9, 30, 20, Color("ead9b0"))
+	F.box(i, 7, 27, 30, 2, F.tone(Color("ead9b0"), -0.25))
+	var cloth: Color = preload("res://caravan.gd").cloth(frame % 6)
+	for k in 4:
+		F.box(i, 19, 12 + k * 4, 14 - (k * 5) % 7, 1, Color("4a3a30"))
+	F.ell(i, 13, 16, 4, 4, cloth)
+	F.box(i, 11, 21, 5, 1, cloth)
+	F.box(i, 0, 3, 44, 4, F.tone(TIMBER, 0.15))
+	return i
+
+
+static func _ware(name: String) -> Image:
+	match name:
+		"farfor", "star_vase":
+			var big := name == "star_vase"
+			var i := F.blank(26, 34) if big else F.blank(20, 22)
+			var white := Color("f2f4f2")
+			var cx := 12.5 if big else 9.5
+			var prof := [[0, 4.0], [4, 3.2], [8, 5.0], [15, 10.0], [23, 8.0], [30, 5.0], [32, 6.0]] if big else [[0, 3.0], [3, 2.6], [8, 7.6], [14, 6.6], [19, 4.0]]
+			F.lathe(i, cx, 1, F.curve(prof), white, 0.35)
+			var blue := Color("2f5fb0")
+			if big:
+				for a in 9:
+					F.ell(i, 12.5 + cos(a * 0.7) * 5.0, 16 + sin(a * 0.7) * 4.0, 1.4, 1.2, blue)
+				F.line(i, Vector2(7, 20), Vector2(18, 12), 1, blue)
+				F.box(i, 5, 24, 15, 1, blue)
+				F.box(i, 9, 3, 7, 1, Color("e0b040"))
+				F.box(i, 8, 32, 9, 1, Color("e0b040"))
+			else:
+				F.ell(i, 9.5, 10, 3, 2.4, blue)
+				F.box(i, 3, 14, 13, 1, blue)
+			return i
+		"chai":
+			var i := F.blank(24, 18)
+			for k in 3:
+				F.box(i, 2 + k, 11 - k * 5, 20 - k * 2, 6, F.tone(Color("6a4a30"), 0.1 * k))
+				F.box(i, 2 + k, 11 - k * 5, 20 - k * 2, 1, F.tone(Color("6a4a30"), 0.35))
+				F.box(i, 9, 11 - k * 5, 5, 6, Color("c8443a"))
+			return i
+		"ivory":
+			var i := F.blank(30, 18)
+			for k in 3:
+				for t in 27:
+					var y := 3 + k * 4 + int(6.0 * sin(t / 27.0 * PI * 0.8))
+					F.box(i, 1 + t, y, 1, maxi(1, 4 - t / 9), F.tone(Color("f0e6cc"), 0.15 - k * 0.12 - t * 0.008))
+			return i
+		"spice", "ladan", "yantar", "firuza", "pearl":
+			var i := F.blank(26, 22)
+			var hue: Color = {"spice": Color("e07a28"), "ladan": Color("d8b878"), "yantar": Color("f0a030"), "firuza": Color("3fc0b8"), "pearl": Color("f2eee6")}[name]
+			F.lathe(i, 12.5, 9, F.curve([[0, 11.0], [4, 10.6], [11, 6.0]]), Color("8a5a34") if name != "pearl" else Color("7a3048"), 0.2)
+			for k in 26:
+				var a := F.h(k, 1, 951) * TAU
+				var r := sqrt(F.h(k, 2, 951))
+				var at := Vector2(12.5 + cos(a) * r * 9.0, 8.0 + sin(a) * r * 3.4 - (1.0 - r) * 4.0)
+				if name == "spice":
+					F.ell(i, at.x, at.y, 2.4, 1.8, F.tone(hue, F.h(k, 3, 951) * 0.5 - 0.25))
+				else:
+					F.ell(i, at.x, at.y, 2.0, 1.8, F.tone(hue, F.h(k, 3, 951) * 0.4 - 0.3))
+					F.px(i, int(at.x) - 1, int(at.y) - 1, F.tone(hue, 0.7))
+			return i
+		"gilam", "star_rug":
+			var star := name == "star_rug"
+			var i := F.blank(38, 24)
+			var hue := Color("a52a2e") if not star else Color("23407e")
+			for k in 2 + int(star):
+				var y := 14 - k * 6
+				F.box(i, 3 + k * 2, y, 32 - k * 4, 8, F.tone(hue, -0.1 * k))
+				F.box(i, 3 + k * 2, y, 32 - k * 4, 2, F.tone(hue, 0.35))
+				for x in range(6 + k * 2, 32 - k * 2, 5):
+					F.box(i, x, y + 3, 3, 2, Color("e8b84a"))
+				F.ell(i, 4 + k * 2, y + 4, 3, 4, F.tone(hue, -0.35))
+				F.ell(i, 4 + k * 2, y + 4, 1.4, 2, Color("e8b84a"))
+			return i
+		"karakul", "sobol", "star_fur":
+			var i := F.blank(30, 22)
+			var hue: Color = {"karakul": Color("4a444a"), "sobol": Color("6e4426"), "star_fur": Color("f4f0ea")}[name]
+			for k in 70:
+				var a := F.h(k, 1, 961) * TAU
+				var r := sqrt(F.h(k, 2, 961))
+				F.ell(i, 14.5 + cos(a) * r * 11.5, 11 + sin(a) * r * 7.5, 2.4, 2.0, F.tone(hue, 0.45 - (sin(a) * r + 0.6) * 0.4 + (0.2 if k % 3 == 0 else 0.0)))
+			if name == "star_fur":
+				for k in 6:
+					F.box(i, 6 + k * 4, 8 + (k * 5) % 9, 1, 3, Color("1a1420"))
+			return i
+		"mini":
+			var i := F.blank(24, 20)
+			F.slab(i, Rect2i(1, 1, 22, 18), Color("7a2c34"), Color("5a1c24"))
+			F.box(i, 4, 3, 16, 13, Color("ecd9ac"))
+			F.box(i, 6, 5, 12, 6, Color("4a9aa8"))
+			F.ell(i, 12, 11, 2, 3, Color("d8433a"))
+			F.box(i, 6, 13, 12, 1, Color("d8a030"))
+			return i
+		"star_ruby", "star_pearl":
+			var i := F.blank(26, 24)
+			var hue := Color("e0283c") if name == "star_ruby" else Color("f6f0fa")
+			F.ell(i, 12.5, 19, 11, 4, Color("5a2c6a"))
+			F.ell(i, 12.5, 18, 9, 3, Color("7e4490"))
+			F.ell(i, 12.5, 10, 7, 7.4, F.tone(hue, -0.25))
+			F.ell(i, 11.5, 9, 5.4, 5.6, hue)
+			F.ell(i, 9.5, 6.5, 2, 1.6, Color.WHITE)
+			if name == "star_ruby":
+				F.line(i, Vector2(7, 11), Vector2(12, 16), 1, F.tone(hue, 0.4))
+				F.line(i, Vector2(18, 11), Vector2(12, 16), 1, F.tone(hue, -0.4))
+			return i
+		"star_dagger":
+			var i := F.blank(34, 16)
+			for x in 20:
+				F.box(i, 13 + x, 6 + int(3.0 * sin(x / 20.0 * PI * 0.7)), 1, maxi(1, 4 - x / 6), F.tone(Color("c8d4dc"), 0.3 - x * 0.02))
+			F.box(i, 11, 2, 3, 11, Color("f0c24a"))
+			F.box(i, 2, 5, 9, 4, Color("3fb0a8"))
+			F.box(i, 2, 5, 9, 1, Color("90e4dc"))
+			F.ell(i, 2, 7, 2, 3, Color("e0283c"))
+			return i
+	return F.blank(8, 8)
