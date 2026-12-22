@@ -645,7 +645,7 @@ func _legs(dir: String,anim: String,frame: int,blend: float,y: int,t: float,walk
 			var lead := foot==1
 			var pulse := sin(PI*u)
 			match anim:
-				"slash","return_cut","stab","throw","takedown","fire","reload","kick":
+				"slash","return_cut","stab","throw","takedown","fire","reload","kick","drawbow","toss","loose","span":
 					var recoil := anim in ["return_cut","fire","reload"]
 					var step := lead!=recoil
 					var power := 12.0 if anim=="stab" else (5.0 if anim in ["fire","reload"] else 9.0)
@@ -657,6 +657,27 @@ func _legs(dir: String,anim: String,frame: int,blend: float,y: int,t: float,walk
 					if anim=="kick" and lead:
 						reach = 16*pulse
 						lift = 14*pulse
+				"crush","hook":
+					var heavy := anim=="crush"
+					var plant := smoothstep(0.12,0.49,u)-smoothstep(0.64,1,u)
+					reach = plant*((11 if heavy else 8) if lead else -3)
+					lift = 5*sin(PI*clampf((u-0.1)/0.38,0,1)) if lead else 2*pulse
+					bend += (5 if heavy else 3)*plant
+					spread = (4 if heavy else 2)*plant
+				"sidestep","retreat","tumble":
+					var swing := sin(PI*clampf(1.5*u-(0.0 if lead else 0.5),0,1))
+					if anim=="tumble":
+						lift = pulse*(11 if lead else 8)
+						reach = foot*pulse*5
+					elif anim=="retreat":
+						reach = -10*swing
+						lift = (6 if lead else 4)*swing
+						spread = 2*pulse
+					else:
+						reach = foot*7*pulse
+						lift = swing*7
+						spread = pulse*4
+					bend += 4*pulse
 				"pivot":
 					# Одна стопа служит осью, другая описывает полукруг.
 					if lead:

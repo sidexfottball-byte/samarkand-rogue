@@ -436,8 +436,8 @@ func _hall(g, out: Array) -> void:
 		var id: String = g.KIT_ORDER[i]
 		var kd: Dictionary = g.KITS[id]
 		var own: bool = id in g.kits_own
-		out.append({"kind": "kit", "id": id, "pos": Vector2(514 + i * 66, 128), "r": 72.0,
-			"verb": ("взять" if own else "купить") + ": " + String(kd["name"]).to_lower(), "price": -1 if own else int(kd["cost"]),
+		out.append({"kind": "kit", "id": id, "pos": Vector2(494 + i * 44, 128), "r": 72.0,
+			"info": kd.desc if id in ["sickle","warhammer","crossbow"] else "", "verb": ("взять" if own else "купить") + ": " + String(kd["name"]).to_lower(), "price": -1 if own else int(kd["cost"]),
 			"act": func(): return g._arms_act(i), "done": "С собой"})
 	var k := 0
 	for b in g.BLADES.keys():
@@ -828,7 +828,7 @@ func draw(g, c) -> void:
 	for o in list:
 		var price: int = o.get("price", -1)
 		if price > 0 and o["kind"] != "scribe" and o["kind"] != "table":
-			_tag(g, c, o["pos"] + Vector2(0, 20), price)
+			_tag(g, c, o["pos"] + Vector2(0, 20 if o.kind!="kit" else (20 if g.KIT_ORDER.find(o.id)%2 else 0)), price)
 	if preview_order:
 		_draw_unclaimed_order_prompt(g, c, near)
 	elif carry == "" and cook.is_empty():
@@ -976,10 +976,10 @@ func _draw_object(g, c, o: Dictionary) -> void:
 			c.draw_rect(Rect2(p.x - 40, 10, 80, 8), GOLD)
 		"kit":
 			var kd: Dictionary = g.KITS[o["id"]]
-			c.draw_rect(Rect2(p.x - 26, 38, 52, 62), Color(0.1, 0.05, 0.03, 0.55))
-			Pix.weapon(c, String(g.WEAPONS[kd["wid"]]["spr"]), Vector2(p.x, 90), -PI / 2.0 + 0.25, 3)
+			c.draw_rect(Rect2(p.x - 21, 33, 42, 67), Color(0.1, 0.05, 0.03, 0.55))
+			Pix.weapon(c, String(g.WEAPONS[kd["wid"]]["spr"]), Vector2(p.x, 90), -PI / 2.0 + 0.12, 2 if o.id in ["crossbow","warhammer","sickle"] else 3)
 			if g.kit == o["id"]:
-				c.draw_rect(Rect2(p.x - 24, 100, 48, 5), Color("7ee0a0"))
+				c.draw_rect(Rect2(p.x - 22, 100, 44, 5), Color("7ee0a0"))
 		"blade":
 			if not o["hid"]:
 				if g._blade_known(o["id"]):

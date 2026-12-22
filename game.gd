@@ -17,6 +17,9 @@ const SAVE := "user://save.json"
 const AUTOSAVE_SECONDS := 60.0
 
 const WEAPONS := {
+	"crossbow": {"name":"Арбалет","spr":"crossbow","range":0.0,"arc":0.0,"dmg":3,"dur":0.58,"cd":1.55,"noise":3.0,"max":-1,"kind":"crossbow"},
+	"warhammer": {"name":"Боевой молот","spr":"warhammer","range":101.0,"arc":1.5,"dmg":3,"dur":0.62,"cd":0.86,"noise":5.5,"stun":0.45,"max":-1,"kind":"melee"},
+	"sickle": {"name":"Боевой серп","spr":"sickle","range":95.0,"arc":1.65,"dmg":1,"dur":0.35,"cd":0.48,"noise":1.7,"max":-1,"kind":"melee"},
 	"matchlock": {"name":"Фитильное ружьё","spr":"matchlock","range":0.0,"arc":0.0,"dmg":5,"dur":0.54,"cd":2.4,"noise":13.0,"max":-1,"kind":"gun"},
 	"shamshir": {"name":"Шамшир","spr":"shamshir","range":122.0,"arc":1.85,"dmg":2,"dur":0.37,"cd":0.52,"noise":2.8,"max":-1,"kind":"melee"},
 	# своё оружие вора (комплект выбирается в логове, вкладка «Оружие»)
@@ -241,6 +244,9 @@ class Hero:
 	var hp := 5
 	var max_hp := 5
 	var inv_t := 0.0
+	var dodge := "tumble"
+	var dodge_duration := 0.3
+	var dodge_distance := 138.0
 	var roll_t := 0.0
 	var roll_cd := 0.0
 	var roll_dir := Vector2.RIGHT
@@ -2946,13 +2952,16 @@ func _weapon_def() -> Dictionary:
 # Сабля: широкий взмах, третий удар — круговой, бьёт всех вокруг и отбрасывает. Убийство со спины громче.
 # Тело стражника видят другие: тревога. Тело можно утащить (F) в темноту или к укрытию — там не найдут.
 const KITS := {
+	"crossbow": {"name":"Арбалет","wid":"crossbow","cost":195,"desc":"Болт пробивает две цели. Щит останавливает его."},
+	"warhammer": {"name":"Боевой молот","wid":"warhammer","cost":160,"desc":"Пробивает щит и оглушает. Медленный замах."},
+	"sickle": {"name":"Боевой серп","wid":"sickle","cost":105,"desc":"Подтягивает врага с края взмаха. Не цепляет щит."},
 	"matchlock": {"name":"Фитильное ружьё","wid":"matchlock","cost":175,"desc":"Громкий выстрел. Перезарядка 2,4 с."},
 	"shamshir": {"name":"Шамшир","wid":"shamshir","cost":140,"desc":"Кончик клинка наносит двойной урон."},
 	"sling": {"name": "Праща", "wid": "sling", "cost": 0, "desc": "Держи кнопку — раскрути, отпусти — кинь. Вплотную со спины — тихо."},
 	"knife": {"name": "Нож", "wid": "dagger", "cost": 60, "desc": "Быстрый, третий удар — выпад. Со спины убивает тихо."},
 	"sabre": {"name": "Сабля", "wid": "kit_sabre", "cost": 120, "desc": "Широкий взмах по 2 урона, третий удар — круговой по всем вокруг. Шумная, со спины убивает громко."},
 }
-const KIT_ORDER := ["sling", "knife", "sabre", "shamshir", "matchlock"]
+const KIT_ORDER := ["sling", "knife", "sabre", "shamshir", "matchlock", "sickle", "warhammer", "crossbow"]
 
 
 var arms_sel := 0
@@ -3110,8 +3119,7 @@ func _update_hero(dt: float) -> void:
 		h.pos = _slide(h.pos, h.kb * dt, HERO_R)
 		h.kb *= maxf(0.0, 1.0 - dt * 9.0)
 	if h.roll_t > 0.0:
-		h.roll_t -= dt
-		h.pos = _slide(h.pos, h.roll_dir * 460.0 * dt, HERO_R)
+		_advance_dodge(dt)
 		h.moving = true
 	elif rooted:
 		if mv.length() > 0.1:
@@ -3205,18 +3213,39 @@ func _start_grocery_theft(p: Dictionary):
 	hero.steal = {"kind":"prop","obj":p,"t":st,"total":st}
 	hero.face = (p.pos-hero.pos).angle()
 
+# Направление относительно прицела. Без движения — привычный перекат вперёд.
+func _begin_dodge(move: Vector2, aim: Vector2):
+	var h := hero
+	var sight := h.pos.direction_to(aim)
+	if sight.is_zero_approx(): sight = Vector2.from_angle(h.face)
+	h.roll_dir = move.normalized() if move.length()>=0.1 else sight
+	var dot := sight.dot(h.roll_dir)
+	h.dodge = "retreat" if dot < -0.55 else ("sidestep" if dot < 0.55 else "tumble")
+	h.face = h.roll_dir.angle() if h.dodge=="tumble" else sight.angle()
+	h.dodge_duration = {"retreat":0.24,"sidestep":0.22,"tumble":0.30}[h.dodge]
+	h.dodge_distance = {"retreat":86.0,"sidestep":104.0,"tumble":138.0}[h.dodge]
+	h.roll_t = h.dodge_duration
+	h.roll_cd = 0.75
+	h.inv_t = maxf(h.inv_t,h.roll_t)
+	h.step_dir = Vector2.ZERO
+
+
+func _advance_dodge(dt: float):
+	var h := hero
+	var a := 1.0-h.roll_t/h.dodge_duration
+	h.roll_t = maxf(0,h.roll_t-dt)
+	var b := 1.0-h.roll_t/h.dodge_duration
+	var distance := h.dodge_distance*(smoothstep(0,1,b)-smoothstep(0,1,a))
+	var count := maxi(1,ceili(distance/8.0))
+	for k in count:
+		h.pos = _slide(h.pos,h.roll_dir*(distance/count),HERO_R)
+
+
 func _actions(_dt: float) -> void:
 	var h := hero
 	var aim: Vector2 = inp["aim"]
 	if inp["roll"] and h.roll_cd <= 0.0 and h.atk_t <= 0.0 and h.numb_t <= 0.0:
-		var d: Vector2 = inp["move"]
-		if d.length() < 0.1:
-			d = Vector2.from_angle(h.face)
-		h.roll_dir = d.normalized()
-		h.face = h.roll_dir.angle()
-		h.roll_t = 0.3
-		h.roll_cd = 0.75
-		h.inv_t = maxf(h.inv_t, 0.3)
+		_begin_dodge(inp.move,aim)
 		_noise(h.pos, 3.0 * _quiet_k(), true)
 		_sfx("whoosh", null, -6.0)
 		juice.dust(h.pos, 7, -h.roll_dir, 1.0, _dust_col(h.pos))
@@ -3344,6 +3373,14 @@ func _hero_strike() -> void:
 	if _starving():
 		dmg = maxi(1, dmg - 1)
 	_noise(h.pos, float(w["noise"]), true)
+	if w.kind=="crossbow":
+		var flight := _shot_dir()
+		if flight.is_zero_approx(): flight = Vector2.from_angle(h.face)
+		h.fired = true
+		projs.append({"pos":h.pos+flight*14,"vel":flight*890,"dmg":dmg,"own":"hero","kind":"bolt","life":1.15,"lift":SHOT_LIFT,"pierced":null})
+		_sfx("click",h.pos,1.0,0.12)
+		juice.bump(flight,-2.5)
+		return
 	if w["kind"]=="gun":
 		h.fired = true
 		var shot := _shot_dir()
@@ -3393,7 +3430,7 @@ func _hero_strike() -> void:
 		var behind := _angle_diff(e.face, to.angle()) < _behind_angle()
 		if unaware and behind and not _is_civ(e):
 			stat["backstab"] += 1
-			var loud: bool = kit == "sabre" and not _stolen_active() and not _blade_active()
+			var loud: bool = kit in ["sabre","warhammer"] and not _stolen_active() and not _blade_active()
 			_float("Тихо!" if not loud else "Со спины!", e.pos + Vector2(0, -90), Color("7ee0ff"))
 			_kill_enemy(e, true)
 			_noise(e.pos, 3.0 if loud else 0.6, true)
@@ -3403,9 +3440,13 @@ func _hero_strike() -> void:
 		else:
 			var wid: String = hero.weapon["id"] if _stolen_active() else ""
 			# топор и булава сбивают щит
-			if wid in ["axe", "mace"] and e.type == "shield":
+			if (wid in ["axe", "mace"] or w.spr=="warhammer") and e.type == "shield":
 				e.brk_t = 2.5
+			var hooked: bool = w.spr=="sickle" and d>=62 and not _is_civ(e) and not _shield_blocks(e,to.normalized())
 			_hurt_enemy(e, dmg*2 if w.spr=="shamshir" and d>=92 else dmg, to.normalized(), float(w.get("stun", 0.0)))
+			if hooked and not e.dead:
+				e.kb = -to.normalized()*minf(390,(d-36)*9)
+				_fx_burst(e.pos+Vector2.UP*40,4,Color("65e2cb"),98,0.18)
 			# у каждого свой отброс: копьё толкает вдаль, щит отшвыривает, топор рубит с разворота
 			var push: float = {"spear": 440.0, "shield": 560.0, "axe": 380.0, "mace": 300.0}.get(wid, 0.0)
 			if push > 0.0:
@@ -3493,11 +3534,11 @@ func _quiet_takedown(reach: float) -> bool:
 func _strike_look(w: Dictionary, spin: bool) -> void:
 	var h := hero
 	var wid: String = h.weapon["id"] if _stolen_active() else ("blade" if _blade_active() else kit)
-	var look: String = {"spear": "thrust", "mace": "slam", "axe": "chop", "shield": "bash", "pchak": "double", "knife": "jab", "sabre": "arc", "blade": "arc"}.get(wid, "arc")
+	var look: String = {"spear": "thrust", "mace": "slam", "warhammer":"slam", "sickle":"hook", "axe": "chop", "shield": "bash", "pchak": "double", "knife": "jab", "sabre": "arc", "blade": "arc"}.get(wid, "arc")
 	strikes.append({"reverse":h.reverse_cut,"k": "ring" if spin else look, "p": h.pos + Vector2(0, -28), "a": h.face, "r": float(w["range"]), "arc": float(w["arc"]), "t": 0.24, "c": Color("7ee0ff") if wid == "blade" else Color("fff2c8")})
 	if wid == "knife" and h.combo == 0:
 		h.kb = Vector2.from_angle(h.face) * 300.0      # третий удар — выпад
-	if wid == "mace":
+	if wid in ["mace","warhammer"]:
 		shake = maxf(shake, 0.25)
 		var hit_at := h.pos + Vector2.from_angle(h.face) * 52.0
 		juice.dust(hit_at, 9, Vector2.ZERO, 1.3)
@@ -3531,6 +3572,9 @@ func _draw_strikes() -> void:
 				for k in 3:
 					var side := dir.orthogonal() * float(k - 1) * 7.0
 					c.draw_line(p + side + dir * r * u * 0.5, p + side * 0.3 + dir * r * (0.55 + 0.45 * u), col, 4.0 - absf(k - 1.0) * 2.0)
+			"hook":
+				var tip := p+dir*r*(0.95-0.45*u)
+				c.draw_arc(tip,17,a-1.6,a+1.6,14,Color(0.42,1,0.92,1-u),3)
 			"slam":
 				var at := p + Vector2(0, 26) + dir * 52.0
 				c.draw_arc(at, 18.0 + 62.0 * u, 0.0, TAU, 28, col, 7.0 * (1.0 - u) + 1.0)
@@ -4691,7 +4735,7 @@ func _parry(e: Enemy) -> bool:
 	var h := hero
 	if not e.armed or h.dead or h.inv_t>0 or h.atk_hit or h.atk_t<=0 or h.atk_dur-h.atk_t>0.13:
 		return false
-	if _weapon_def().spr not in ["sword","shamshir","bl_sabre","dagger","pchak","bl_pchak"]:
+	if _weapon_def().spr not in ["sickle","sword","shamshir","bl_sabre","dagger","pchak","bl_pchak"]:
 		return false
 	var toward := e.pos-h.pos
 	if _angle_diff(h.face,toward.angle())>0.88: return false
@@ -4760,6 +4804,17 @@ func _projectile_step(dt: float) -> void:
 					# прицельный выстрел: попадание в любую часть тела, от ног до шапки
 					var at: Vector2 = p["pos"] + Vector2(0, -lift)
 					hit = Geometry2D.get_closest_point_to_segment(at, e.pos + Vector2(0, -60), e.pos + Vector2(0, -8)).distance_to(at) < 19.0
+				if hit and p.kind=="bolt":
+					if p.pierced==e: continue
+					var flight: Vector2 = p.vel.normalized()
+					var stop: bool = p.pierced!=null or _shield_blocks(e,flight)
+					_hurt_enemy(e,p.dmg,flight,0.0)
+					if stop:
+						p.life = 0.0
+						break
+					p.pierced = e
+					p.dmg = maxi(1,p.dmg-1)
+					continue
 				if hit:
 					p["life"] = 0.0
 					var unaware: bool = e.state != "chase" and e.alert < 0.95
@@ -5307,8 +5362,8 @@ func _draw_hero() -> void:
 		anim = "die"
 		frame = 2
 	elif h.roll_t > 0.0:
-		anim = "sneak"
-		frame = 0
+		anim = "smooth_"+h.dodge
+		frame = clampi(roundi((1.0-h.roll_t/h.dodge_duration)*24),0,24)
 	elif h.kick_t > 0.0:
 		anim = "smooth_kick"
 		frame = clampi(roundi((1.0 - h.kick_t / 0.36) * 24), 0, 24)
@@ -5321,6 +5376,9 @@ func _draw_hero() -> void:
 	elif h.atk_t > 0.0:
 		anim = "smooth_"+_atk_anim()
 		frame = clampi(roundi((1.0 - h.atk_t / h.atk_dur) * 24.0), 0, 24)
+	elif h.fired and h.atk_cd>0 and _weapon_def().kind=="crossbow" and h.pick==null and h.steal==null and h.carry==null:
+		anim = "smooth_span"
+		frame = roundi(_span_phase()*24)
 	elif h.fired and h.atk_cd>0 and _weapon_def().kind=="gun" and h.pick==null and h.steal==null and h.carry==null:
 		anim = "smooth_reload"
 		frame = roundi(_reload_phase()*24)
@@ -5382,12 +5440,19 @@ func _draw_hero() -> void:
 		_spr_rig(style,face,anim,frame,h.pos,mod,motion,gait,int(h.gait))
 		cut_look = [h.pos + Vector2(0, -34), 112.0, maxf(0.0, TAU * sp - 2.6), TAU * sp, 34.0, Color(1.0, 0.97, 0.86, 0.95 * sin(PI * minf(1.0, sp + 0.12)))]
 	elif h.roll_t > 0.0:
-		var prog := 1.0 - h.roll_t / 0.3
-		var sgn := 1.0 if cos(h.face) >= 0.0 else -1.0
-		var pivot := h.pos + Vector2(0, -34)
-		c.draw_set_transform(pivot, prog * TAU * sgn, Vector2.ONE)
-		_spr_rig(style, face, anim, frame, Vector2(0, 34), mod)
-		c.draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+		var prog := 1.0-h.roll_t/h.dodge_duration
+		var lift := sin(PI*prog)
+		if h.dodge=="tumble":
+			var sgn := 1.0 if cos(h.face)>=0 else -1.0
+			c.draw_set_transform(h.pos+Vector2(0,-34-5*lift),smoothstep(0.06,0.94,prog)*TAU*sgn,Vector2.ONE)
+			_spr_rig(style,face,anim,frame,Vector2(0,34),mod)
+			c.draw_set_transform(Vector2.ZERO,0,Vector2.ONE)
+		else:
+			var rise := 13.0 if h.dodge=="retreat" else 4.0
+			for i in [1,2,3]:
+				var dust: Vector2 = h.pos-h.roll_dir*(10+i*8)*lift+Vector2(0,-i*2)
+				c.draw_rect(Rect2(dust,Vector2(5,3)),Color(0.98,0.79,0.53,0.6*lift))
+			_spr_rig(style,face,anim,frame,h.pos+Vector2.UP*roundf(rise*lift),mod)
 	else:
 		_spr_rig(style,face,anim,frame,h.pos,mod,motion,gait,int(h.gait))
 	if h.cover_t > 0.0:
@@ -5417,7 +5482,11 @@ func _draw_hero() -> void:
 # анимация удара по оружию: рубящие — взмах, праща — раскрутка и бросок, остальное — укол
 func _atk_anim() -> String:
 	var w := _weapon_def()
-	if hero.throwing: return "stab"
+	if hero.throwing: return "toss"
+	if w.kind=="crossbow": return "loose"
+	if w.kind=="bow": return "drawbow"
+	if w.spr=="warhammer": return "crush"
+	if w.spr=="sickle": return "hook"
 	if w.kind=="gun": return "fire"
 	if hero.spin: return "pivot"
 	if hero.parried: return "brace"
@@ -5440,6 +5509,33 @@ func _side_ang(face: float, a: float) -> float:
 	return a if cos(face) >= -0.01 else PI - a
 
 
+func _span_phase() -> float:
+	var w: Dictionary = WEAPONS.crossbow
+	return clampf(1.0-hero.atk_cd/(w.cd-w.dur),0,1)
+
+
+func _bolt(tip: Vector2, axis: Vector2):
+	var tail := tip-axis*35
+	world.draw_line(tail,tip,Color("422638"),5)
+	world.draw_line(tail,tip,Color("efc378"),2)
+	for side: int in [-1,1]:
+		var fin := axis.orthogonal()*side
+		world.draw_line(tail+axis*9,tail+fin*4,Color("2ec7bf"),3)
+		world.draw_line(tip,tip-axis*6+fin*3,Color("e9f8ff"),2)
+
+
+func _crossbow(hand: Vector2, angle: float, tension: float, loaded: bool, reach := false):
+	var axis := Vector2.from_angle(angle)
+	var nock := hand+axis*(40-33*tension)
+	Pix.held(world,"crossbow",hand,angle)
+	for side: int in [-1,1]:
+		var end := hand+axis*39+axis.orthogonal()*side*30
+		world.draw_line(end,nock,Color("ffefbb"),1.6)
+	if loaded: _bolt(nock+axis*38,axis)
+	if reach:
+		Pix.fist(world,nock,Color("e6a16c"))
+
+
 func _draw_hero_weapon() -> void:
 	var h := hero
 	if h.atk_t <= 0.0 or h.kick_t>0 or h.throwing:
@@ -5448,6 +5544,12 @@ func _draw_hero_weapon() -> void:
 	var prog := 1.0 - h.atk_t / h.atk_dur
 	var hand := _hand(hero_look[0],hero_look[1],hero_look[2],hero_look[3],h.pos)
 	var dir := Vector2.from_angle(h.face)
+	if w.kind=="crossbow":
+		var aim := _shot_dir()
+		var angle := h.face if aim.is_zero_approx() else aim.angle()
+		var draw := smoothstep(0,0.34,prog)-smoothstep(0.62,1,prog)
+		_crossbow(hand,lerp_angle(_side_ang(h.face,0.32),angle,draw),1-smoothstep(0.47,0.54,prog),not h.atk_hit)
+		return
 	if w.kind=="gun":
 		var aim := _shot_dir()
 		var angle := h.face if aim.is_zero_approx() else aim.angle()
@@ -5468,6 +5570,15 @@ func _draw_hero_weapon() -> void:
 		var ext := sin(prog * PI) * 70.0
 		# древко скользит в ладони: копьё выходит вперёд, а рука остаётся на нём
 		Pix.held(world, "spear", hand, h.face, Color("e6a16c"), maxf(0.0, 11.0 - ext * 0.2))
+		return
+	if w.spr in ["warhammer","sickle"]:
+		var side := 1.0 if dir.x>=0 else -1.0
+		var hammer: bool = w.spr=="warhammer"
+		var swing := smoothstep(0.24,0.59,prog)
+		var offset := lerpf(-1.42,0.48,swing) if hammer else lerpf(1.05,-0.73,swing)
+		var ang := lerp_angle(_side_ang(h.face,0.31),h.face+side*offset,smoothstep(0,0.27 if hammer else 0.19,prog)-smoothstep(0.71,1,prog))
+		Pix.held(world,w.spr,hand,ang)
+		if hammer: Pix.fist(world,hand+Vector2.from_angle(ang)*12,Color("e6a16c"))
 		return
 	var arc: float = float(w["arc"])
 	prog = smoothstep(0.02,0.96,prog)
@@ -5513,12 +5624,12 @@ func _draw_enemy(e: Enemy) -> void:
 		anim = "alert"
 		frame = clampi(int((1.0 - e.jump / 0.45) * 3.0), 0, 2)
 	elif e.windup > 0.0:
-		anim = "smooth_slash" if e.wid in ["sabre", "mace"] else "smooth_stab"
+		anim = "smooth_drawbow" if e.type=="archer" and e.armed else ("smooth_slash" if e.wid in ["sabre", "mace"] else "smooth_stab")
 		var duration := 0.7 if e.type=="archer" else (0.5 if e.armed else 0.32)
-		frame = roundi(5*smoothstep(0,duration,duration-e.windup))
+		frame = roundi((14 if anim=="smooth_drawbow" else 5)*smoothstep(0,duration,duration-e.windup))
 	elif e.swing > 0.0:
-		anim = "smooth_slash" if e.wid in ["sabre", "mace"] else "smooth_stab"
-		frame = clampi(5+roundi((1.0 - e.swing / 0.3) * 19), 5, 24)
+		anim = "smooth_drawbow" if e.type=="archer" and e.armed else ("smooth_slash" if e.wid in ["sabre", "mace"] else "smooth_stab")
+		frame = roundi(lerpf(14 if anim=="smooth_drawbow" else 5,24,clampf(1.0-e.swing/0.3,0,1)))
 	elif e.stun > 0.0:
 		# оглушён: шатается, над головой кружат звёздочки
 		anim = "hurt"
@@ -5643,11 +5754,21 @@ func _draw_enemy_weapon(e: Enemy, style: String, anim: String, frame: int) -> vo
 		Pix.held(c, "sword", hand, sa, skin)
 	else:
 		# лук: целится по выстрелу, в дозоре держит стоймя
+		if e.windup>0:
+			var pull := smoothstep(0,0.7,0.7-e.windup)
+			var nock := hand-dir*(9+22*pull)
+			for k in [-1,1]:
+				c.draw_line(hand+dir.orthogonal()*24*k,nock,Color("f7ddb3"),1.5)
+			c.draw_line(nock,nock+dir*49,Color("eab879"),3)
+			Pix.fist(c,nock,skin)
 		Pix.held(c, "bow", hand + (dir * 4.0 if fight else Vector2(sx * 9.0, 0.0)), face if fight else _side_ang(face, 0.0), skin)
 
 func _draw_proj(p: Dictionary) -> void:
 	var pos: Vector2 = p["pos"] + Vector2(0, -float(p.get("lift", 0.0)))
 	var dir: Vector2 = p["vel"].normalized()
+	if p.kind=="bolt":
+		_bolt(pos,dir)
+		return
 	if p.kind=="ball":
 		world.draw_line(pos-dir*22,pos,Color("ffce83"),3)
 		world.draw_circle(pos,4,Color("563b32"))
@@ -6989,6 +7110,10 @@ func _draw_hero_hold() -> void:
 	var hand := _hand(hero_look[0], hero_look[1], hero_look[2], h.face, h.pos)
 	if h.carry != null and GOODS[h.carry["id"]]["kind"] == "valuable":
 		Pix.spr(world, GOODS[h.carry["id"]]["spr"], hand + Vector2(0, 10), 2)
+	elif _weapon_def().kind=="crossbow":
+		var u := _span_phase() if h.fired else 1.0
+		var tilt := smoothstep(0,0.25,u)-smoothstep(0.74,1,u)
+		_crossbow(hand,_side_ang(h.face,0.32-0.93*tilt),smoothstep(0.2,0.69,u),u>=0.76,u>0.15 and u<0.7)
 	elif _weapon_def().kind=="gun":
 		if h.fired and h.atk_cd>0:
 			_load_gun(hand,h.face,_reload_phase())
@@ -6996,11 +7121,11 @@ func _draw_hero_hold() -> void:
 			world.draw_rect(Rect2(h.pos+Vector2(-20,5),Vector2(40*_reload_phase(),4)),Color("ffcf78"))
 		else:
 			Pix.held(world,"matchlock",hand,_side_ang(h.face,0.48))
-	elif _blade_active() or (_stolen_active() and h.weapon["id"] != "bow") or _weapon_def().spr in ["shamshir","sword"]:
+	elif _blade_active() or (_stolen_active() and h.weapon["id"] != "bow") or _weapon_def().spr in ["shamshir","sword","sickle","warhammer"]:
 		var wd := _weapon_def()
 		var wspr := String(wd["spr"])
 		var rest := 0.75
-		if wspr in ["shamshir","sword"]: rest = 0.28
+		if wspr in ["shamshir","sword","sickle","warhammer"]: rest = 0.28
 		if wspr == "spear":
 			rest = -1.45
 		elif wspr in ["mace", "axe"]:
@@ -9935,9 +10060,9 @@ func _draw_friend() -> void:
 
 # ---------- автотест: бот проходит уровень ----------
 
-func _bot_goto(goal: Vector2, speed_sneak: bool = false) -> bool:
+func _bot_goto(goal: Vector2, speed_sneak: bool = false, tolerance := 30.0) -> bool:
 	var h := hero
-	if h.pos.distance_to(goal) < 30.0:
+	if h.pos.distance_to(goal) < tolerance:
 		inp["move"] = Vector2.ZERO
 		return true
 	var path := lvl.path(h.pos, goal)
@@ -10001,7 +10126,7 @@ func _bot_step() -> void:
 				inp["interact"] = true
 		2:
 			# к сундуку с ключом
-			if _bot_goto(Vector2(12.0, 10.6) * TS, true):
+			if _bot_goto(Vector2(12.0, 10.6) * TS, true, 12.0):
 				if h.key:
 					bot["stage"] = 3
 				elif h.pick == null:
@@ -10015,7 +10140,7 @@ func _bot_step() -> void:
 				inp["interact"] = true
 		4:
 			# Регистан: астролябия в библиотеке Улугбека
-			if _bot_goto(Vector2(9.0, 10.0) * TS, true):
+			if _bot_goto(Vector2(9.0, 10.0) * TS, true, 12.0):
 				if h.key:
 					bot["stage"] = 5
 				elif h.pick == null:
@@ -12203,6 +12328,7 @@ func _run_scenarios() -> void:
 	var ok34: bool = spawn34 and walk34 and leash34 and chase34 and whistle34 and kill34 and loot34ok and up34
 	out.append("34 coop spawn=%s walk=%s leash=%s guard_chases_p2=%s whistle=%s backstab=%s shared_loot=%s revive=%s ok=%s" % [str(spawn34), str(walk34), str(leash34), str(chase34), str(whistle34), str(kill34), str(loot34ok), str(up34), str(ok34)])
 	out.append("35 streets ok=%s" % str(preload("res://tools/streets_test.gd").run(self)))
+	out.append("42 evasion ok=%s"%str(preload("res://tools/evasion_test.gd").run(self)))
 	out.append("40 footwork ok=%s"%str(preload("res://tools/footwork_test.gd").run(self)))
 	out.append("39 duel ok=%s"%str(preload("res://tools/duel_test.gd").run(self)))
 	out.append("38 workshop ok=%s"%str(preload("res://tools/workshop_test.gd").run(self)))

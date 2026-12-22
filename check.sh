@@ -78,6 +78,7 @@ grep -q "SCN 34 coop .*ok=true" <<< "$out" || { echo "ПЛОХО: кооп"; fai
 grep -q "SCN 35 streets ok=true" <<< "$out" || { echo "ПЛОХО: улицы и заказы"; fail=1; }
 grep -q "SCN 41 graphics ok=true" <<< "$out" || { echo "ПЛОХО: живая улица, бьющиеся вещи, сезоны, портреты"; fail=1; }
 grep -q "SCN 36 atmosphere ok=true" <<< "$out" || { echo "ПЛОХО: тени, погода и анимация"; fail=1; }
+grep -q "SCN 42 evasion ok=true" <<< "$out" || { echo "ПЛОХО: уклонения и оружие"; fail=1; }
 grep -q "SCN 40 footwork ok=true" <<< "$out" || { echo "ПЛОХО: шаги и боевые позы"; fail=1; }
 grep -q "SCN 39 duel ok=true" <<< "$out" || { echo "ПЛОХО: парирование, серия и перезарядка"; fail=1; }
 grep -q "SCN 38 workshop ok=true" <<< "$out" || { echo "ПЛОХО: кухня, расстановка, оружие"; fail=1; }

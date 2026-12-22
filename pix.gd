@@ -332,6 +332,50 @@ static func _make(name: String, frame: int) -> Image:
 			_r(i, 0, 30, 12, 4, Color("a8986f"))
 			_r(i, 0, 30, 12, 1, Color("d8c9a0"))
 			return _outline(_shade(i))
+		"crossbow":
+			var i := _img(26,23)
+			_r(i,0,9,25,5,Color("3c2330"))
+			_r(i,1,10,23,3,Color("a05a33"))
+			_r(i,7,11,18,1,Color("d8b576"))
+			for k in [1,5,8,16,22]:
+				_r(i,k,9,1,5,Color("f6c662"))
+			for side: int in [-1,1]:
+				for j in 11:
+					var x := 22-roundi(j*j/30.0)
+					_r(i,x-1,11+side*j,4,1,Color("352239"))
+					_r(i,x,11+side*j,2,1,Color("76b6bc") if j<9 else Color("ffc264"))
+			_r(i,6,14,2,2,Color("8b6138"))
+			return i
+		"warhammer":
+			var i := _img(26,15)
+			_r(i,0,6,25,4,Color("422437"))
+			_r(i,1,7,23,2,Color("a26039"))
+			for x in [1,4,7,10,16]:
+				_r(i,x,6,1,4,Color("e1a14a"))
+			_r(i,17,1,8,13,Color("231e33"))
+			_r(i,18,2,6,11,Color("56647b"))
+			for y in [1,10]:
+				_r(i,16,y,10,4,Color("242139"))
+				_r(i,17,y+1,8,2,Color("b1cada"))
+				_r(i,18,y+1,4,1,Color("fff1cb"))
+			_r(i,19,5,4,5,Color("e1a14a"))
+			_r(i,20,6,2,3,Color("208482"))
+			return i
+		"sickle":
+			var i := _img(23,15)
+			_r(i,0,6,16,4,Color("392138"))
+			_r(i,1,7,14,2,Color("b06536"))
+			for x in [1,5,9,13]:
+				_r(i,x,6,1,4,Color("f4c368"))
+			for k in 28:
+				var a := lerpf(-2.7,1.76,k/27.0)
+				var x := 15+roundi(cos(a)*5)
+				var y := 6+roundi(sin(a)*5)
+				_r(i,x-1,y-1,3,3,Color("586b87"))
+				_p(i,x+roundi(cos(a)),y+roundi(sin(a)),Color("effcfa"))
+			_r(i,13,7,4,5,Color("dd9747"))
+			_r(i,14,8,2,3,Color("29cfa4"))
+			return i
 		"matchlock":
 			var i := _img(26,9)
 			_r(i,0,4,8,3,Color("713a2d"))
@@ -1433,7 +1477,7 @@ static func hand_of(name: String, frame: int, pos: Vector2, flip: bool) -> Vecto
 
 
 # оружие в ладони: hx — за какое место держат (пиксели картинки от рукояти)
-const GRIP_X := {"matchlock": 5.0, "shamshir": 2.0, "dagger": 1.5, "pchak": 2.5, "sword": 2.0, "spear": 11.0, "mace": 2.5, "axe": 3.0, "bow": 5.0, "sling": 1.5, "bl_pchak": 2.5, "bl_sabre": 2.0, "bl_star": 2.5, "shield": 6.0}
+const GRIP_X := {"crossbow":6.0,"warhammer":4.0,"sickle":3.0,"matchlock": 5.0, "shamshir": 2.0, "dagger": 1.5, "pchak": 2.5, "sword": 2.0, "spear": 11.0, "mace": 2.5, "axe": 3.0, "bow": 5.0, "sling": 1.5, "bl_pchak": 2.5, "bl_sabre": 2.0, "bl_star": 2.5, "shield": 6.0}
 static func held(c: CanvasItem, name: String, hand: Vector2, ang: float, skin: Color = Color("e6a16c"), grip := -1.0) -> void:
 	var t := tex(name, 0)
 	# влево смотрящее оружие переворачиваем, чтобы клинок не оказался вверх ногами
