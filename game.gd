@@ -1270,6 +1270,8 @@ func _fill_place(dk: String) -> void:
 	elif dk == "bazaar":
 		_props_bazaar()
 		_enemies_bazaar()
+		if town != null:
+			preload("res://bazaar.gd").add(self)
 		_merchants_bazaar()
 	else:
 		Places.fill(self, dk)
@@ -7947,7 +7949,12 @@ func _update_crowd() -> void:
 	var was := h.crowd
 	h.crowd = false
 	h.field = false
-	if lvl.key == "village" and not h.dead and h.hide == null and not _crime_now() and h.roll_t <= 0.0 and preload("res://village.gd").covered(self):
+	if lvl.key == "bazaar" and town != null and not h.dead and h.hide == null and not _crime_now() and h.roll_t <= 0.0 and preload("res://bazaar.gd").covered(self):
+		h.crowd = true
+		if not was:
+			_float("За шёлком", h.pos + Vector2(-46, -100), Color("cfe8ff"))
+		return
+	if lvl.key in ["village", "bazaar"] and not h.dead and h.hide == null and not _crime_now() and h.roll_t <= 0.0 and preload("res://village.gd").covered(self):
 		h.crowd = true
 		if not was:
 			_float("Среди овец", h.pos + Vector2(-46, -100), Color("cfe8ff"))

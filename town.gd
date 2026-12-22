@@ -18,7 +18,7 @@ const GRID := [
 ]
 const NEAR := Vector2(1500, 1150)    # что живёт вокруг вора, мировые пиксели от него
 const KEEP := 2                      # картинки дальше стольких кусков выгружаются
-const VERSION := 3                   # поменялась рисовка мостовой — поднять, и кэш обновится
+const VERSION := 4                   # поменялась рисовка мостовой — поднять, и кэш обновится
 # проходы старых районов на улицы (координаты района)
 const LINKS := {
 	"bazaar": [[-1, 33, 5, 3], [32, 39, 4, 7], [61, 30, 4, 3], [56, -2, 2, 10], [33, -2, 3, 12]],
@@ -165,7 +165,10 @@ func _make_cell(n: int) -> Dictionary:
 	sub.open_edge = true
 	sub.season = season
 	sub.route_variant = n
-	sub.def = _compose(map_of(id), id, box, pad)
+	var plan := map_of(id)
+	if id == "bazaar":
+		plan = load("res://bazaar.gd").grow(plan)     # ряды Большого Базара
+	sub.def = _compose(plan, id, box, pad)
 	sub.look = sub.def["look"]
 	sub.rooms = sub.def["rooms"]
 	sub.halls = sub.def["halls"]

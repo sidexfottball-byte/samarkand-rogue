@@ -31,6 +31,14 @@ static func make(name: String, frame: int) -> Image:
 		"chertej": return F.rim(_chertej())
 		"kiln": return _kiln()
 		"horn": return F.rim(_horn())
+		"silk": return F.rim(_silk(frame))
+		"shield_rack": return F.rim(_shield_rack(frame))
+		"gem_case": return F.rim(_gem_case(frame))
+		"loupe": return F.rim(_loupe())
+		"pepper": return F.rim(_pepper(frame))
+		"fence": return F.rim(_fence(0))
+		"fence_gate": return F.rim(_fence(1 + frame))
+		"arba": return F.rim(_arba(frame))
 		"jinn_jug": return F.rim(_jinn_jug(frame))
 		"jinn": return _jinn(frame)
 		"piyoz": return F.rim(_piyoz())
@@ -919,4 +927,150 @@ static func _sabzi() -> Image:
 		F.box(i, 11 - k % 2 * 2 + (4 - k), 12 + k * 3, 4, 1, Color("c87418"))
 	for x: int in [13, 17, 21, 24]:
 		F.line(i, Vector2(17, 8), Vector2(x, 0), 2, Color("5a9a3c"))
+	return i
+
+
+# полотно на жерди: четыре узора, у каждого два колыхания
+static func _silk(frame: int) -> Image:
+	var i := F.blank(40, 46)
+	for x: int in [2, 36]:
+		F.box(i, x, 2, 3, 43, TIMBER)
+		F.box(i, x + 2, 2, 1, 43, F.tone(TIMBER, -0.4))
+	F.box(i, 0, 3, 40, 3, F.tone(TIMBER, 0.15))
+	var pal: Array = [[Color("c8324a"), Color("f2c14a"), Color("fff0d8")], [Color("1f7fa8"), Color("e8e0c8"), Color("e05a3a")], [Color("7a3a9a"), Color("4ac0a8"), Color("f6d860")], [Color("2f8a5a"), Color("f0e0b0"), Color("c83a6a")]][frame / 2 % 4]
+	for x in 32:
+		var wave := sin(x * 0.55 + (frame % 2) * 1.4)
+		for y in range(6, 41 + int(wave * 1.5)):
+			# хан-атлас: размытые «огурцы» и гребёнки
+			var u := posmod(x + 1, 16) - 8
+			var v := posmod(y + (x + 1) / 16 * 9, 18) - 9
+			var d := absf(u) * 1.1 + absf(v) * (0.8 + 0.3 * float(x % 2))
+			var q: Color = pal[2] if d < 2.6 else (pal[1] if d < 6.0 else pal[0])
+			F.px(i, 4 + x, y, F.tone(q, wave * 0.16 - (0.18 if y < 9 else 0.0)))
+	return i
+
+
+static func _shield_rack(frame: int) -> Image:
+	var i := F.blank(46, 40)
+	var cols := [Color("a8352f"), Color("2a7f86"), Color("c9a24a")]
+	if frame == 1:
+		F.box(i, 2, 28, 42, 3, F.tone(TIMBER, -0.2))
+		for k in 3:
+			F.ell(i, 9 + k * 14, 31 - k % 2 * 4, 8, 5, cols[k])
+			F.ell(i, 9 + k * 14, 30 - k % 2 * 4, 3, 2, F.tone(Color("d8c890"), 0.1))
+		return i
+	for x: int in [2, 41]:
+		F.box(i, x, 4, 3, 35, TIMBER)
+	F.box(i, 1, 8, 44, 3, F.tone(TIMBER, 0.12))
+	F.box(i, 1, 30, 44, 3, F.tone(TIMBER, -0.15))
+	for k in 3:
+		F.ell(i, 9 + k * 14, 20, 7, 9, cols[k])
+		F.ell(i, 8 + k * 14, 17, 4, 5, F.tone(cols[k], 0.2))
+		F.ell(i, 9 + k * 14, 20, 2.6, 3, Color("e8d8a0"))
+		for a in 6:
+			F.px(i, 9 + k * 14 + int(round(cos(a * TAU / 6) * 5)), 20 + int(round(sin(a * TAU / 6) * 7)), Color("f0e0b0"))
+	return i
+
+
+# витрина ювелира: 0 рубин, 1 жемчуг, 2 перстень, 3 пусто
+static func _gem_case(frame: int) -> Image:
+	var i := F.blank(34, 28)
+	F.slab(i, Rect2i(2, 12, 30, 15), Color("7a4a30"), Color("4a2a20"))
+	F.box(i, 4, 20, 26, 1, Color("d8a848"))
+	for k in 5:
+		F.ell(i, 6 + k * 5.5, 23.5, 1.6, 1.6, Color("2fb0b8"))
+	F.box(i, 5, 9, 24, 8, Color("5a1f3a"))
+	F.box(i, 7, 10, 20, 5, Color("8a2f50"))
+	if frame == 0:
+		F.ell(i, 17, 9, 4.4, 4.4, Color("e02848"))
+		F.ell(i, 15.6, 7.6, 1.6, 1.6, Color("ffb0b8"))
+	elif frame == 1:
+		for k in 7:
+			F.ell(i, 9 + k * 2.6, 9 + sin(k * PI / 6.0) * 3.0, 1.7, 1.7, Color("f6f0e6"))
+	elif frame == 2:
+		F.ell(i, 17, 11, 4.4, 3.6, Color("e8b840"))
+		F.ell(i, 17, 11, 2.2, 1.6, Color("8a2f50"))
+		F.ell(i, 17, 6.6, 3, 2.6, Color("35c4c8"))
+	return i
+
+
+static func _loupe() -> Image:
+	var i := F.blank(16, 16)
+	F.ell(i, 7, 7, 6.4, 6.4, Color("e0ae44"))
+	F.ell(i, 7, 7, 4.8, 4.8, Color("a8e8f4"))
+	F.ell(i, 7, 8, 2.4, 2.4, Color("20304a"))
+	F.box(i, 4, 4, 2, 2, Color("ffffff"))
+	F.line(i, Vector2(11, 11), Vector2(14, 14), 2, Color("8a5a2a"))
+	return i
+
+
+static func _pepper(frame: int) -> Image:
+	var i := F.blank(28, 28)
+	var c := Color("c8a878")
+	if frame == 1:
+		F.ell(i, 14, 22, 12, 5, Color("c83a20"))
+		F.ell(i, 9, 20, 7, 5, F.tone(c, -0.1))
+		F.ell(i, 18, 21, 5, 2.4, Color("e8603a"))
+		return i
+	F.lathe(i, 13.5, 11, F.curve([[0, 8.0], [7, 11.0], [13, 11.6], [15, 9.0]]), c, 0.4)
+	F.ell(i, 13.5, 11, 8.4, 4, F.tone(c, 0.2))
+	F.ell(i, 13.5, 9.4, 7, 4.6, Color("d8421f"))
+	F.ell(i, 12, 7.6, 4, 2.6, Color("f0683a"))
+	F.line(i, Vector2(10, 19), Vector2(17, 22), 3, Color("d8301c"))
+	F.box(i, 8, 17, 3, 2, Color("4a8a3a"))
+	return i
+
+
+# 0 — звено плетня, 1 — калитка закрыта, 2 — открыта
+static func _fence(frame: int) -> Image:
+	var i := F.blank(30, 22)
+	if frame == 2:
+		F.box(i, 1, 2, 3, 19, TIMBER)
+		F.box(i, 26, 2, 3, 19, TIMBER)
+		for k in 3:
+			F.line(i, Vector2(3, 6 + k * 5), Vector2(9, 9 + k * 5), 2, F.tone(TIMBER, 0.1))
+		return i
+	for x: int in ([1, 9, 17, 25] if frame == 0 else [1, 26]):
+		F.box(i, x, 2, 3, 19, TIMBER)
+		F.box(i, x, 1, 3, 2, F.tone(TIMBER, 0.3))
+	for k in 3:
+		F.box(i, 0, 6 + k * 5, 30, 2, F.tone(TIMBER, 0.12 - 0.1 * k))
+	if frame == 1:
+		F.line(i, Vector2(4, 18), Vector2(25, 6), 2, F.tone(TIMBER, -0.2))
+		F.box(i, 12, 9, 6, 5, Color("c83a2a"))
+	return i
+
+
+# арба с огромным колесом и ослик
+static func _arba(frame: int) -> Image:
+	var i := F.blank(76, 48)
+	var d := Color("8a8078")
+	# ослик
+	for x: int in [54, 59, 65, 69]:
+		F.box(i, x, 34, 3, 12, F.tone(d, -0.2))
+	F.ell(i, 61, 29, 11, 7.5, d)
+	F.ell(i, 60, 26, 9, 4, F.tone(d, 0.18))
+	F.line(i, Vector2(68, 26), Vector2(71, 16), 6, d)
+	F.ell(i, 71, 15 + frame, 4.6, 4, F.tone(d, 0.08))
+	F.box(i, 72, 16 + frame, 4, 4, F.tone(d, 0.35))
+	F.line(i, Vector2(69, 12 + frame), Vector2(67, 5 + frame), 2, d)
+	F.line(i, Vector2(72, 12 + frame), Vector2(73, 5 + frame), 2, F.tone(d, -0.1))
+	F.box(i, 71, 14 + frame, 1, 1, F.INK)
+	F.box(i, 54, 22, 12, 7, Color("b8323a"))
+	F.box(i, 54, 27, 12, 2, Color("f0c050"))
+	# кузов и мешки
+	F.box(i, 38, 29, 22, 2, TIMBER)
+	F.ell(i, 14, 19, 9, 7, Color("cbb084"))
+	F.ell(i, 28, 18, 9, 8, Color("b89868"))
+	F.box(i, 25, 11, 7, 3, Color("a8352f"))
+	F.slab(i, Rect2i(3, 23, 38, 8), F.tone(TIMBER, 0.1), F.tone(TIMBER, -0.3))
+	for k in 6:
+		F.box(i, 5 + k * 6, 25, 4, 4, Color("2a8f98") if k % 2 == 0 else Color("e8c860"))
+	# колесо
+	for a in 40:
+		var v := Vector2.from_angle(a * TAU / 40.0)
+		F.box(i, int(22 + v.x * 14), int(32 + v.y * 14), 2, 2, F.tone(TIMBER, -0.25))
+	for a in 5:
+		F.line(i, Vector2(22, 32) - Vector2.from_angle(a * PI / 5.0) * 13.0, Vector2(22, 32) + Vector2.from_angle(a * PI / 5.0) * 13.0, 1, F.tone(TIMBER, -0.1))
+	F.ell(i, 22, 32, 3, 3, Color("d8a848"))
 	return i

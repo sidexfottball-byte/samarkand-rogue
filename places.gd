@@ -214,7 +214,7 @@ static func _go(g, p: Dictionary) -> void:
 # ---------- места ----------
 
 # у места своя жизнь: воины склепа, носильщики, огонёк... Зовётся каждый кадр, пока вор здесь
-const LIFE := {"caravan": "res://caravan.gd", "gur": "res://gur.gd", "bibi": "res://bibi.gd", "observatory": "res://observ.gd",
+const LIFE := {"bazaar": "res://bazaar.gd", "caravan": "res://caravan.gd", "gur": "res://gur.gd", "bibi": "res://bibi.gd", "observatory": "res://observ.gd",
 	"craft": "res://craft.gd", "rich": "res://rich.gd", "slums": "res://slums.gd", "village": "res://village.gd", "oldgrave": "res://grave.gd"}
 
 static func update(g, dt: float) -> void:

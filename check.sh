@@ -29,7 +29,7 @@ mkdir -p "$TMP/smithy"
 XDG_DATA_HOME="$TMP/smithy" timeout 300 "$GODOT" --headless --fixed-fps 60 --path . -- --scn --only=smithy_test >"$TMP/smithy.log" 2>&1 &
 mkdir -p "$TMP/jinn"
 XDG_DATA_HOME="$TMP/jinn" timeout 300 "$GODOT" --headless --fixed-fps 60 --path . -- --scn --only=jinn_test >"$TMP/jinn.log" 2>&1 &
-PLACES="gur bibi observatory craft rich slums village oldgrave"
+PLACES="gur bibi observatory craft rich slums village oldgrave bazaar"
 for pl in $PLACES; do
   mkdir -p "$TMP/p_$pl"
   XDG_DATA_HOME="$TMP/p_$pl" timeout 300 "$GODOT" --headless --fixed-fps 60 --path . -- --scn --only=places_test --place=$pl >"$TMP/p_$pl.log" 2>&1 &

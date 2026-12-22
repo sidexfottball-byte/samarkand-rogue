@@ -3,7 +3,7 @@ extends RefCounted
 # Без --place проверяет все места подряд.
 const City := preload("res://tools/city_test.gd")
 const TS := 48.0
-const ALL := ["gur", "bibi", "observatory", "craft", "rich", "slums", "village", "oldgrave"]
+const ALL := ["gur", "bibi", "observatory", "craft", "rich", "slums", "village", "oldgrave", "bazaar"]
 static var g
 
 
@@ -37,6 +37,7 @@ static func call_place(id: String) -> void:
 		"slums": _slums()
 		"village": _village()
 		"oldgrave": _oldgrave()
+		"bazaar": _bazaar()
 		_: _ok("unknown_" + id, false)
 
 
@@ -441,3 +442,78 @@ static func _oldgrave() -> void:
 		rooms.append(_room())
 		_ok("pit_free", _free_spot(), g.hero.pos / TS - g.town.cell_off("oldgrave"))
 	_ok("pits", rooms == ["og_kariz", "og_kariz", "og_cave"], rooms)
+
+
+static func _bazaar() -> void:
+	var B = load("res://bazaar.gd")
+	# ночью: в каждый ряд можно дойти от площади
+	var from: Vector2i = g.lvl.tile_of(_at("bazaar", Vector2(34.5, 34.6)))
+	for v: Vector2 in [Vector2(10.5, 23.4), Vector2(26.0, 6.3), Vector2(45.5, 6.0), Vector2(24.0, 43.6), Vector2(27.4, 48.6), Vector2(36.0, 13.0)]:
+		_ok("way", not g.lvl.path(_at("bazaar", Vector2(34.5, 34.6)), _at("bazaar", v)).is_empty(), [from, v])
+	# за шёлком стража не видит
+	var silk: Dictionary = _all("bazaar", "silk")[1]
+	_go("bazaar", silk["pos"] / TS - g.town.cell_off("bazaar") + Vector2(0, -0.3))
+	City._tick(3)
+	_ok("silk", g.hero.crowd and g._hero_hidden())
+	g.hero.pos += Vector2(0, 40)
+	City._tick(3)
+	_ok("silk_front", not g.hero.crowd)
+	# стойка и перец валят стражу
+	for q in [["shield_rack", Vector2(0, 60)], ["pepper", Vector2(60, 0)]]:
+		var p: Dictionary = _all("bazaar", q[0])[0]
+		_go("bazaar", p["pos"] / TS - g.town.cell_off("bazaar") + Vector2(0, 0.8))
+		_ok("use_" + q[0], g._interact_target().get("obj") == p, g._interact_target().get("label", ""))
+		var e = g._enemy("guard", 0, 0, [])
+		e.pos = p["pos"] + q[1]
+		p["use"].call(g, p)
+		City._tick(4)
+		_ok("daze_" + q[0], e.stun > 1.0, e.stun)
+		e.gone = true
+	# овцы: пробежали круг, сбили стражника и вернулись
+	var gate: Dictionary = _all("bazaar", "fence_gate")[0]
+	_go("bazaar", Vector2(23.6, 45.0))
+	_ok("gate", g._interact_target().get("obj") == gate, g._interact_target().get("label", ""))
+	_go("bazaar", Vector2(30.0, 31.0))
+	var e = g._enemy("guard", 0, 0, [])
+	e.pos = _at("bazaar", Vector2(34.0, 28.8))
+	g.god = true
+	B.stampede(g, gate)
+	var hit := false
+	for i in 1500:
+		e.state = "patrol"
+		City._tick()
+		if e.stun > 0.0:
+			hit = true
+		if hit and gate["kind"] == "use":
+			break
+	_ok("sheep", hit and gate["kind"] == "use", [hit, gate["kind"]])
+	g.god = false
+	e.gone = true
+	# арба увозит добычу
+	var a: Dictionary = _all("bazaar", "arba")[0]
+	_go("bazaar", Vector2(27.4, 48.4))
+	_ok("arba", g._interact_target().get("obj") == a, g._interact_target().get("label", ""))
+	g.hero.coins = 50
+	g.hero.bag = [{"id": "atlas", "from": ""}]
+	var bank: int = g.bank
+	a["use"].call(g, a)
+	_ok("sent", g.bank == bank + 72 and g.hero.coins == 0 and g.hero.bag.is_empty(), g.bank - bank)
+	g.bank = bank
+	# ночью камни под замком, днём у каждого сидит ювелир: в лупу не видит, без лупы кричит
+	_ok("locked", _all("bazaar", "chest").filter(func(p): return p.has("k") and p["kind"] == "chest").size() == 3)
+	g.clock = 300.0
+	_open("bazaar")
+	var case: Dictionary = _all("bazaar", "chest").filter(func(p): return p.has("k"))[1]
+	var j = case["seller"]
+	for eye in [true, false]:
+		_go("bazaar", case["pos"] / TS - g.town.cell_off("bazaar") + Vector2(0, 0.9))
+		_ok("case", g._interact_target(true).get("obj") == case, g._interact_target(true).get("label", ""))
+		j.job["eye"] = eye
+		j.job["t"] = 0.0
+		j.job["cry"] = 0.0
+		g.hero.steal = {"p": case, "t": 0.0, "time": 9.0, "label": ""}
+		B.loupe(g, j, 0.02)
+		_ok("loupe_%s" % eye, (j.job["cry"] == 0.0) == eye, j.job["cry"])
+		g.hero.steal = null
+	_ok("sellers", _all("bazaar", "stall").filter(func(p): return p["kind"] == "trade").size() >= 14, _all("bazaar", "stall").size())
+	g.clock = g.NIGHT_START
