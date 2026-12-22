@@ -23,6 +23,7 @@ static func paint(im: Image, lvl) -> void:
 		for x in W:
 			free[y * W + x] = 0 if lvl.is_floor(x, y) or lvl.is_floor(x, y + 1) or lvl.is_floor(x, y + 2) or lvl.is_floor(x, y - 1) or lvl.is_floor(x - 1, y) or lvl.is_floor(x + 1, y) else 1
 	var look: Array = LOOK.get(lvl.look, LOOK["bazaar"])
+	var town: Array = LOOK["bazaar"]
 	var domes := []
 	var n := 0
 	for y in H:
@@ -34,13 +35,15 @@ static func paint(im: Image, lvl) -> void:
 				for i in size.x:
 					free[(y + j) * W + x + i] = 0
 			n += 1
-			_house(im, Rect2i(x * T, y * T, size.x * T, size.y * T), look, x * 31 + y * 17, lvl.season == 3)
+			var mid: bool = lvl.is_own(x + size.x / 2, y + size.y / 2)
+			_house(im, Rect2i(x * T, y * T, size.x * T, size.y * T), look if mid else town, x * 31 + y * 17, lvl.season == 3)
 			if mini(size.x, size.y) >= 2:
-				domes.append([Rect2i(x * T, y * T, size.x * T, size.y * T), x * 13 + y * 7])
+				domes.append([Rect2i(x * T, y * T, size.x * T, size.y * T), x * 13 + y * 7, look if mid else town])
 	# купола и минареты поверх крыш, дальние раньше ближних
 	domes.sort_custom(func(a, b): return a[0].end.y < b[0].end.y)
 	for d in domes:
 		var r: Rect2i = d[0]
+		look = d[2]
 		var c := Vector2i(r.position.x + r.size.x / 2, r.end.y - 18)
 		var kind: int = d[1] % 5
 		var luck := F.h(r.position.x, r.position.y, 521)
@@ -231,6 +234,8 @@ static func _haze(im: Image, lvl) -> void:
 	var W: int = lvl.W
 	var H: int = lvl.H
 	var tint: Color = {"bazaar": Color("2a1a26"), "registan": Color("161c33"), "mahalla": Color("241a20"), "shahizinda": Color("10252e"), "palace": Color("2a0f1c")}.get(lvl.look, Color("1a1420"))
+	if not lvl.own.is_empty():
+		tint = Color("241a20")      # в большом городе даль везде одного цвета
 	var veil := Image.create(W, H, false, Image.FORMAT_RGBA8)
 	for y in H:
 		for x in W:

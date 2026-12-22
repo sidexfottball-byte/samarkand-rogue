@@ -152,6 +152,9 @@ static var _tex_cache := {}   # запечённые картинки район
 
 var key := "bazaar"
 var def := {}                 # описание карты: свой район из списка или кусок города из town.gd
+var outer: Array = []            # пол всего города: за краем куска смотрим туда
+var corner := Vector2i.ZERO      # где в городе угол этого куска
+var own := PackedByteArray()     # 1 там, где стены и крыши красятся в цвета места, а не улочек
 var open_edge := false         # кусок города: за краем картинки улица продолжается
 var route_variant := 0
 var city := preload("res://city.gd").new()
@@ -241,6 +244,10 @@ func is_floor(x: int, y: int) -> bool:
 	if x < 0 or y < 0 or x >= W or y >= H:
 		if not open_edge:
 			return false
+		if not outer.is_empty():
+			var oy := corner.y + y
+			var ox := corner.x + x
+			return oy >= 0 and ox >= 0 and oy < outer.size() and ox < outer[0].size() and outer[oy][ox] == 1
 		x = clampi(x, 0, W - 1)
 		y = clampi(y, 0, H - 1)
 	return grid[y][x] == 1
@@ -327,10 +334,12 @@ func _torch_cells() -> Array:
 # вся картинка района; работает и в фоновом потоке
 func _paint() -> Image:
 	var p: Dictionary = Pix.PAL[look]
+	var town_pal: Dictionary = Pix.PAL["bazaar"]     # стены улочек общие для всего города
+	_mark_own()
 	var d := def
 	var N := F.T
 	var im := Image.create(W * N, H * N, false, Image.FORMAT_RGBA8)
-	im.fill(p["void"])
+	im.fill(p["void"] if own.is_empty() else town_pal["void"])
 	var glaze: Color = GLAZE.get(look, Color("2f7f7e"))
 	# пол
 	for y in H:
@@ -340,6 +349,8 @@ func _paint() -> Image:
 			var rn := room_name_at(x, y)
 			if rn == "road":
 				F.flagstones(im, Pix.PAL["bazaar"], x, y)
+			elif rn == "nook":
+				F.clay(im, Pix.PAL["bazaar"], x, y)
 			elif rn in d.get("soil", []):
 				F.cotton(im, x, y)
 			elif rn in d.get("grass", []):
@@ -359,7 +370,7 @@ func _paint() -> Image:
 		for x in W:
 			if not is_floor(x, y) or key == "palace" or room_name_at(x, y) in d.get("soil", []) + d.get("grass", []) + d.get("stairs", []):
 				continue
-			var dust := F.tone(p["hi"], 0.05)
+			var dust := F.tone((p if is_own(x, y) else town_pal)["hi"], 0.05)
 			if not is_floor(x - 1, y):
 				F.drift(im, x * N, y * N, Vector2i(1, 0), dust, 301)
 			if not is_floor(x + 1, y):
@@ -368,7 +379,7 @@ func _paint() -> Image:
 				F.drift(im, x * N, y * N, Vector2i(0, -1), dust, 305)
 			if not is_floor(x, y - 1):
 				F.drift(im, x * N, y * N + 6, Vector2i(0, 1), dust, 307)
-				F.skirt(im, x, y, glaze)
+				F.skirt(im, x, y, glaze if is_own(x, y) else GLAZE["bazaar"])
 	if key != "palace":
 		_trails(im, p)
 	# арыки и мостики
@@ -398,20 +409,26 @@ func _paint() -> Image:
 	# лицевая стена одной полосой
 	var strip := Image.create(W * N, 64, false, Image.FORMAT_RGBA8)
 	M.wall_face(strip, p, W * N, torch_xs, "check" if look == "mahalla" else "girih")
+	var strip2 := strip
+	if not own.is_empty():
+		strip2 = Image.create(W * N, 64, false, Image.FORMAT_RGBA8)
+		M.wall_face(strip2, town_pal, W * N, torch_xs, "girih")
 	for y in H:
 		for x in W:
 			if is_floor(x, y):
 				continue
 			var px := x * N
 			var py := y * N
+			var mine := is_own(x, y)
+			var q := p if mine else town_pal
 			if is_floor(x, y + 1):
-				im.blit_rect(strip, Rect2i(px, 32, N, 32), Vector2i(px, py))
+				im.blit_rect(strip if mine else strip2, Rect2i(px, 32, N, 32), Vector2i(px, py))
 			elif is_floor(x, y + 2):
-				im.blit_rect(strip, Rect2i(px, 0, N, 32), Vector2i(px, py))
+				im.blit_rect(strip if mine else strip2, Rect2i(px, 0, N, 32), Vector2i(px, py))
 			elif is_floor(x, y - 1):
-				M.bottom_wall(im, p, px, py)
+				M.bottom_wall(im, q, px, py)
 			elif is_floor(x + 1, y) or is_floor(x - 1, y):
-				M.side_wall(im, p, px, py, is_floor(x + 1, y))
+				M.side_wall(im, q, px, py, is_floor(x + 1, y))
 	_lattice(im, torch_cells, glaze)
 	city.bake(im)
 	# порталы медресе поверх лицевых стен
@@ -430,6 +447,39 @@ func _paint() -> Image:
 		M.gate(im, p, gate_tile.x * N, gate_tile.y * N)
 	preload("res://seasons.gd").paint(im, self, season)
 	return im
+
+
+# чья это стена: места (true) или улочки. Решает, чей пол ближе, поэтому цвет квартала
+# обрывается на его же домах, а не по линейке между кусками города
+func _mark_own() -> void:
+	own = PackedByteArray()
+	if outer.is_empty():
+		return
+	own.resize(W * H)
+	var place := PackedByteArray()
+	var way := PackedByteArray()
+	place.resize(W * H)
+	way.resize(W * H)
+	place.fill(9)
+	way.fill(9)
+	for r in rooms + halls:
+		var to := way if r.size() > 5 and r[5] in ["road", "nook", "nook_green"] else place
+		for y in range(maxi(0, r[1] - 5), mini(H, r[1] + r[3] + 5)):
+			var dy := maxi(r[1] - y, y - (r[1] + r[3] - 1))
+			for x in range(maxi(0, r[0] - 5), mini(W, r[0] + r[2] + 5)):
+				var d := maxi(maxi(r[0] - x, x - (r[0] + r[2] - 1)), maxi(dy, 0))
+				if d < to[y * W + x]:
+					to[y * W + x] = d
+		if r.size() > 5 and r[5] in ["road", "nook", "nook_green"]:
+			way = to
+		else:
+			place = to
+	for i in W * H:
+		own[i] = 1 if place[i] < 6 and place[i] <= way[i] else 0
+
+
+func is_own(x: int, y: int) -> bool:
+	return own.is_empty() or own[y * W + x] == 1
 
 
 static func flame_at(c: Vector2i) -> Vector2:

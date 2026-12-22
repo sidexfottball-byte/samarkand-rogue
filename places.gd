@@ -196,11 +196,11 @@ static func _use(g, name: String, x: float, y: float, cols: Array, label: String
 
 
 # лестница или колодец: два конца, вор переходит с одного на другой, стража так не умеет
-static func _way(g, name_a: String, a: Vector2, label_a: String, name_b: String, b: Vector2, label_b: String) -> void:
+static func _way(g, name_a: String, a: Vector2, label_a: String, name_b: String, b: Vector2, label_b: String, below := 20.0) -> void:
 	var pa := _use(g, name_a, a.x, a.y, [], label_a, _go)
 	var pb := _use(g, name_b, b.x, b.y, [], label_b, _go)
-	pa["to"] = pb["pos"] + Vector2(0, 20)
-	pb["to"] = pa["pos"] + Vector2(0, 20)
+	pa["to"] = pb["pos"] + Vector2(0, below)
+	pb["to"] = pa["pos"] + Vector2(0, below)
 
 
 static func _go(g, p: Dictionary) -> void:

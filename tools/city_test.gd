@@ -48,6 +48,7 @@ static func run(game) -> String:
 	_riddle()
 	_gang()
 	_caravan()
+	_lanes()
 	_home()
 	_day()
 	_story()
@@ -179,7 +180,7 @@ static func _ways() -> void:
 	var n := 0
 	for p in g.town.props_all:
 		if p.has("to"):
-			_put(p["pos"] + Vector2(0, 20))
+			_put(p["pos"] + Vector2(0, 4 if p["name"] == "burrow" else 20))
 			var tg: Dictionary = g._interact_target()
 			if tg.get("obj") == p:
 				g._interact()
@@ -187,7 +188,7 @@ static func _ways() -> void:
 				n += 1
 			else:
 				_say("way", false, [p["label"], g.lvl.key, tg.get("label", "")])
-	_say("ways", n == 16, n)
+	_say("ways", n == 16 + 2 * g.Town.Lanes.HOLES.size(), n)
 
 
 static func _riddle() -> void:
@@ -353,6 +354,57 @@ static func _caravan() -> void:
 	_say("next_caravan", _find("caravan", "Ларь каравана", "label").get("good", "") == "star_ruby", [g.day_n, _find("caravan", "Ларь каравана", "label").get("good", "")])
 	g.day_n = day0
 	g.clock = g.NIGHT_START
+
+
+# улочки: в каждом дворе есть чем заняться, лаз отрывает от погони, стража ходит по улицам и не застревает
+static func _lanes() -> void:
+	g.clock = g.NIGHT_START
+	_fresh()
+	var town = g.town
+	var Plan = g.Town.Lanes
+	var nooks := 0
+	for q in Plan.LANES:
+		if q[4] != "nook":
+			continue
+		var box := Rect2(Vector2(q[0], q[1]) * TS, Vector2(q[2], q[3]) * TS)
+		var n := 0
+		for p in town.props_all:
+			if p["kind"] != "deco" and box.has_point(p["pos"]):
+				n += 1
+		nooks += int(n > 0)
+	_say("nooks", nooks >= 40, nooks)
+	var far := 0
+	for h in Plan.HOLES:
+		far += int(town.path(town.center_of(Vector2i(h[0], h[1])), town.center_of(Vector2i(h[2], h[3]))).size() > 24)
+	_say("holes_help", far == Plan.HOLES.size(), Plan.HOLES.map(func(h): return [h, town.path(town.center_of(Vector2i(h[0], h[1])), town.center_of(Vector2i(h[2], h[3]))).size()]))
+	# погоня: вор ныряет в лаз, стражник остаётся за домом
+	var hole := {}
+	for p in town.props_all:
+		if p["name"] == "burrow":
+			hole = p
+			break
+	_put(hole["pos"] + Vector2(0, 4))
+	g.enemies = []
+	var cop = g._enemy("guard", hole["pos"].x / TS, hole["pos"].y / TS, [])
+	g._set_chase(cop)
+	g.god = true
+	g._interact()
+	_tick(10)
+	_say("slipped", town.path(cop.pos, g.hero.pos).size() > 20, town.path(cop.pos, g.hero.pos).size())
+	g.god = false
+	# дозор: за двадцать секунд каждый уличный стражник сдвинулся с места
+	var stuck := []
+	for c in town.cells:
+		for e in c["people"]:
+			if e.wps.size() == 2 and not e.gang and town.room_name_at(int(e.pos.x / TS), int(e.pos.y / TS)) == "road":
+				var from: Vector2 = e.pos
+				var most := 0.0
+				for i in 500:
+					g._update_enemy(e, 0.04)
+					most = maxf(most, from.distance_to(e.pos))
+				if most < 60.0 and e.wps[0].distance_to(e.wps[1]) > 120.0:
+					stuck.append([c["id"], e.wps[0] / TS - c["org"]])
+	_say("patrols", stuck.is_empty(), stuck)
 
 
 # домой: главная добыча, монеты и тайник

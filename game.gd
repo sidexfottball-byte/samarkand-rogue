@@ -489,7 +489,7 @@ var shot := ""
 var shot_wait := 1.0
 var film := 0
 var film_n := 0
-var shot_tp := Vector2(-1, -1)
+var shot_tp := Vector2(-99, -99)
 var bot := {}
 var noise_vis := 0.0
 var lamps: Array = []
@@ -1213,7 +1213,7 @@ func _load_district() -> void:
 		folk.clear(self)
 	else:
 		folk.fill(self)
-	if shot_tp.x >= 0.0:
+	if shot_tp.x > -90.0:
 		hero.pos = shot_tp * TS + (town.cell_off(dk) * TS if big else Vector2.ZERO)
 	_bake_light()
 	if big:

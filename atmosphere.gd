@@ -67,9 +67,13 @@ func setup(g):
 		var nm: String = pr.name
 		if SHADE.has(nm) and outside(g,pr.pos):
 			shade.append(Rect2(pr.pos,SHADE[nm]))
+	var streets := 0
 	for room in g.lvl.rooms:
 		if room[5] in COVER:
 			continue
+		if room[5]=="road":
+			streets += 1
+			if streets%5!=0: continue      # кусков улочек много: голуби не на каждом
 		for i in 4:
 			var p := Vector2(room[0]+room[2]*(0.17+0.21*i),room[1]+room[3]*(0.24+0.16*((i*3)%4)))*48
 			patches.append(p)

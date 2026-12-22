@@ -1,24 +1,24 @@
 extends "res://level.gd"
-# Весь Самарканд одной картой. 16 кусков по 72×54 плитки: внутри каждого район (старый из level.gd или новый
-# из places.gd), по краям улицы. Сетка пола общая, поэтому по городу идёшь без загрузок.
+# Весь Самарканд одной картой. 16 кусков разного размера: внутри каждого место (старое из level.gd или новое
+# из places.gd), между ними кривые улочки, тупики и дворы из lanes.gd (их рисует tools/lanes.py).
+# Сетка пола общая, поэтому по городу идёшь без загрузок.
 # Картинка пола печётся кусками в фоне и хранится на диске; вещи и люди живут все сразу,
 # но в игру попадают только ближайшие (stream), чтобы кадр не тяжелел.
 
 const Places := preload("res://places.gd")
 const Self := preload("res://level.gd")
 const Lightmap := preload("res://lightmap.gd")
+const Lanes := preload("res://lanes.gd")
+const Alleys := preload("res://alleys.gd")
 const GRID := [
 	["village", "craft", "shahizinda", "observatory"],
 	["koksaray", "bibi", "bazaar", "oldgrave"],
 	["palace", "registan", "mahalla", "caravan"],
 	["gur", "rich", "home", "slums"],
 ]
-const CW := 72
-const CH := 54
-const PAD := Vector2i(4, 5)          # где в куске начинается карта района
 const NEAR := Vector2(1500, 1150)    # что живёт вокруг вора, мировые пиксели от него
 const KEEP := 2                      # картинки дальше стольких кусков выгружаются
-const VERSION := 1                   # поменялась рисовка мостовой — поднять, и кэш обновится
+const VERSION := 2                   # поменялась рисовка мостовой — поднять, и кэш обновится
 # проходы старых районов на улицы (координаты района)
 const LINKS := {
 	"bazaar": [[-1, 33, 5, 3], [32, 39, 4, 7], [61, 30, 4, 3], [56, -2, 2, 10], [33, -2, 3, 12]],
@@ -49,6 +49,8 @@ var closed := {}
 var next_id := 1
 var tick := 0.0
 var last_at := Vector2(-1e6, -1e6)
+var still_t := 0
+var still_at := Vector2(-1e6, -1e6)
 var light_im: Image
 var light_tex: ImageTexture
 var job := -1                        # задача пула, что сейчас печёт
@@ -75,28 +77,49 @@ func cell_off(id: String) -> Vector2:
 
 func cell_at(p: Vector2) -> int:
 	var t := tile_of(p)
-	return clampi(t.y / CH, 0, 3) * 4 + clampi(t.x / CW, 0, 3)
+	var row := 0
+	while row < 3 and t.y >= Lanes.CELLS[row * 4 + 4][1].position.y:
+		row += 1
+	var n := row * 4
+	while n < row * 4 + 3 and t.x >= Lanes.CELLS[n + 1][1].position.x:
+		n += 1
+	return n
+
+
+# кусок в мировых точках
+static func area(c: Dictionary) -> Rect2:
+	return Rect2(Vector2(c["base"]) * TS, Vector2(c["size"]) * TS)
 
 
 # ---------- карта ----------
 
 func build() -> void:
 	headless = DisplayServer.get_name() == "headless"
-	W = CW * 4
-	H = CH * 4
+	if not headless:
+		sweep_cache()
+	W = Lanes.SIZE.x
+	H = Lanes.SIZE.y
 	key = "home"
 	def = {"ariks": [], "bridges": [], "soil": [], "grass": [], "pish": [], "brick": [], "carpets": []}
 	rooms = []
 	halls = []
-	for row in 4:
-		for col in 4:
-			cells.append(_make_cell(GRID[row][col], col, row))
+	for n in Lanes.CELLS.size():
+		cells.append(_make_cell(n))
 	grid = []
-	for y in H:
-		var line := []
-		for col in 4:
-			line.append_array(cells[(y / CH) * 4 + col]["sub"].grid[y % CH])
-		grid.append(line)
+	for row in 4:
+		for y in int(cells[row * 4]["size"].y):
+			var line := []
+			for col in 4:
+				line.append_array(cells[row * 4 + col]["sub"].grid[y])
+			grid.append(line)
+	for c in cells:
+		# соседи уже известны: теперь у каждого куска верные стены по краям, можно ставить фасады и огни
+		var sub = c["sub"]
+		sub.outer = grid
+		sub.corner = c["base"]
+		sub.city.plan(sub)
+		for t in sub._torch_cells():
+			sub.torches.append(flame_at(t))
 	room_ids.resize(W * H)
 	room_ids.fill(-1)
 	for c in cells:
@@ -131,15 +154,18 @@ func build() -> void:
 	_find_way()
 
 
-func _make_cell(id: String, col: int, row: int) -> Dictionary:
+func _make_cell(n: int) -> Dictionary:
+	var id: String = Lanes.CELLS[n][0]
+	var box: Rect2i = Lanes.CELLS[n][1]
+	var pad: Vector2i = Lanes.CELLS[n][2]
 	var sub := Self.new()
 	sub.key = id
-	sub.W = CW
-	sub.H = CH
+	sub.W = box.size.x
+	sub.H = box.size.y
 	sub.open_edge = true
 	sub.season = season
-	sub.route_variant = row * 4 + col
-	sub.def = _compose(map_of(id), id, col, row)
+	sub.route_variant = n
+	sub.def = _compose(map_of(id), id, box, pad)
 	sub.look = sub.def["look"]
 	sub.rooms = sub.def["rooms"]
 	sub.halls = sub.def["halls"]
@@ -147,42 +173,53 @@ func _make_cell(id: String, col: int, row: int) -> Dictionary:
 	sub.gate_pos = Vector2(-9999, -9999)
 	sub.start_pos = sub.def["start"]
 	sub._dig()
-	for t in sub._torch_cells():
-		sub.torches.append(flame_at(t))
-	var base := Vector2i(col * CW, row * CH)
 	var d := map_of(id)
-	return {"id": id, "n": row * 4 + col, "base": base, "org": Vector2(base + PAD), "sub": sub, "tiles": [], "state": "", "lit": false,
-		"start": d["start"] + Vector2(base + PAD), "bell": d["bell"] + Vector2(base + PAD), "stale": false}
+	var org := Vector2(box.position + pad)
+	return {"id": id, "n": n, "base": box.position, "size": box.size, "org": org, "sub": sub, "tiles": [], "state": "", "lit": false,
+		"start": d["start"] + org, "bell": d["bell"] + org, "stale": false}
 
 
-# карта района внутри куска: всё сдвинуто на PAD, вокруг улицы, проходы открыты
-func _compose(d: Dictionary, id: String, col: int, row: int) -> Dictionary:
+# карта места внутри куска: всё сдвинуто на pad, вокруг улочки, проходы на них открыты
+func _compose(d: Dictionary, id: String, box: Rect2i, pad: Vector2i) -> Dictionary:
 	var out := d.duplicate(true)
 	out["look"] = d.get("look", id)
 	for k in ["rooms", "halls", "carpets", "ariks", "bridges"]:
 		for r in out.get(k, []):
-			r[0] += PAD.x
-			r[1] += PAD.y
+			r[0] += pad.x
+			r[1] += pad.y
 	for r in out["pish"]:
-		r[0] += PAD.x * 16
-		r[1] += PAD.y
+		r[0] += pad.x * 16
+		r[1] += pad.y
 	if out.has("medallion"):
-		out["medallion"][0] += PAD.x * 16
-		out["medallion"][1] += PAD.y * 16
-	for r in d.get("links", LINKS.get(id, [])):
-		out["halls"].append([r[0] + PAD.x, r[1] + PAD.y, r[2], r[3]])
-	out["start"] = d["start"] + Vector2(PAD)
-	out["bell"] = d["bell"] + Vector2(PAD)
+		out["medallion"][0] += pad.x * 16
+		out["medallion"][1] += pad.y * 16
+	for r in links_of(id):
+		out["halls"].append([r[0] + pad.x, r[1] + pad.y, r[2], r[3]])
+	out["start"] = d["start"] + Vector2(pad)
+	out["bell"] = d["bell"] + Vector2(pad)
 	out["gate"] = Vector2i(-9, -9)
-	# у края города улица отходит от стены: видно лицо городской стены
-	var x0 := 1 if col == 0 else 0
-	var x1 := CW - 1 if col == 3 else CW
-	var y0 := 2 if row == 0 else 0
-	var y1 := CH - 1 if row == 3 else CH
-	out["rooms"].append([x0, y0, x1 - x0, 2 if row == 0 else 3, 9, "road"])
-	out["rooms"].append([x0, y1 - 3, x1 - x0, 3, 9, "road"])
-	out["rooms"].append([x0, y0, 3, y1 - y0, 9, "road"])
-	out["rooms"].append([x1 - 3, y0, 3, y1 - y0, 9, "road"])
+	var nook := 0
+	for q in Lanes.LANES:
+		var name := "road"
+		if q[4] == "nook":
+			name = Alleys.floor_of(nook)
+			nook += 1
+		var r := Rect2i(q[0], q[1], q[2], q[3]).intersection(box)
+		if r.has_area():
+			out["rooms"].append([r.position.x - box.position.x, r.position.y - box.position.y, r.size.x, r.size.y, 9, name])
+	out["grass"] = out.get("grass", []) + ["nook_green"]
+	return out
+
+
+# проходы места на улочки, кроме тех, что упёрлись бы в городскую стену
+static func links_of(id: String) -> Array:
+	var out := []
+	for r in map_of(id).get("links", LINKS.get(id, [])):
+		var side := [id, -1 if r[0] < 0 else (1 if r[0] + r[2] > 64 else 0), 0]
+		var side2 := [id, 0, -1 if r[1] < 0 else (1 if r[1] + r[3] > 44 else 0)]
+		if side in Lanes.SHUT and side[1] != 0 or side2 in Lanes.SHUT and side2[2] != 0:
+			continue
+		out.append(r)
 	return out
 
 
@@ -220,7 +257,7 @@ func _fill_cell(g, c: Dictionary) -> void:
 	g.lamps = []
 	g.build_off = c["org"]
 	g._fill_place(c["id"])
-	_street(g, c)
+	Alleys.fill(g, self, c)
 	g.build_off = Vector2.ZERO
 	c["props"] = g.props
 	c["people"] = g.enemies
@@ -244,6 +281,8 @@ func _join(g) -> void:
 		people_all.append_array(c["people"])
 		lamps_all.append_array(c["lamps"])
 		g.traps.append_array(c["traps"])
+		_unblock(c["people"])
+	_clear_holes()
 	for e in people_all:
 		known[e] = true
 	g.props = props_all
@@ -251,47 +290,39 @@ func _join(g) -> void:
 	g.lamps = lamps_all
 
 
-# улицы вокруг места: деревья, бочки, фонари, прохожие, дозор. Место каждой вещи зависит только от номера куска
-func _street(g, c: Dictionary) -> void:
-	var n: int = c["n"]
-	var o := Vector2(c["base"]) - Vector2(c["org"])     # build_off уже прибавлен, а улицы меряем от края куска
-	var top := 3.4 if n < 4 else 0.7
-	var k := 0
-	for x in [8.5, 17.5, 26.5, 44.5, 53.5, 62.5]:
-		var what := (n * 5 + k * 3) % 7
-		var at := o + Vector2(x, top)
-		k += 1
-		if not is_floor(int(c["base"].x + x), int(c["base"].y + top)) or _mouth(c, int(x), 4):
-			continue
-		match what:
-			0, 4: g._prop("tut", at.x, at.y + 0.4, [[Vector2(0, -8), 16.0]], true)
-			1: g._prop("hbarrel", at.x, at.y + 0.4, g._circ(22), false, "hide", {"hide": "barrel", "label": "Залезть в бочку"})
-			2: g._prop("crate", at.x, at.y + 0.3, g._circ(20))
-			3: g._prop("plant", at.x, at.y + 0.3, g._circ(14))
-			5: g._prop("lampstand", at.x, at.y + 0.5, [[Vector2(0, -4), 10.0]], true)
-	if c["id"] != "slums":
-		# дозор ходит по улице вдоль южного края места
-		var y: float = o.y + CH - (2.4 if n >= 12 else 1.4)
-		var a := Vector2(o.x + 6.0, y)
-		var b := Vector2(o.x + CW - 7.0, y)
-		if n % 3 == 0:
-			g._enemy("watch", a.x, a.y, [a, b])
-		else:
-			g._enemy("guard", a.x, a.y, [a, b])
-	if c["id"] in ["slums", "oldgrave", "caravan"] or not was_day and n % 3 == 1:
-		# разбойники: у трущоб всегда, в других местах только ночью
-		var x: float = o.x + (1.4 if n % 4 > 0 else 2.4)
-		Places.gang(g, x, o.y + 20.0, [Vector2(x, o.y + 12.0), Vector2(x, o.y + 40.0)])
-	if was_day:
-		people(g, c, 5 if c["id"] in ["bazaar", "registan", "home", "craft"] else 3)
+# у лаза всегда можно встать, что бы рядом ни стояло
+func _clear_holes() -> void:
+	for h in Lanes.HOLES:
+		astar.set_point_solid(Vector2i(h[0], h[1]), false)
+		astar.set_point_solid(Vector2i(h[2], h[3]), false)
 
 
-# перед проходом с улицы внутрь ничего не ставим
-func _mouth(c: Dictionary, x: int, y: int) -> bool:
-	for dx in range(-1, 2):
-		if c["sub"].is_floor(x + dx, y):
-			return true
-	return false
+# точка обхода попала на бочку или дерево: сдвинуть на ближайшую свободную клетку
+func _unblock(list: Array) -> void:
+	for e in list:
+		for k in e.wps.size():
+			var t := tile_of(e.wps[k])
+			if not is_floor(t.x, t.y) or not astar.is_point_solid(t):
+				continue
+			var best := INF
+			for y in range(-3, 4):
+				for x in range(-3, 4):
+					var q := t + Vector2i(x, y)
+					var d := Vector2(x, y).length()
+					if d < best and is_floor(q.x, q.y) and not astar.is_point_solid(q):
+						best = d
+						e.wps[k] = center_of(q)
+
+
+# чьи дома стоят у этой клетки: места или улочки
+func look_near(x: int, y: int) -> String:
+	for r in range(1, 6):
+		for d in [Vector2i(0, -r), Vector2i(0, r), Vector2i(-r, 0), Vector2i(r, 0)]:
+			if is_floor(x + d.x, y + d.y):
+				if room_name_at(x + d.x, y + d.y) in ["road", "nook", "nook_green"]:
+					return "bazaar"
+				return cells[cell_at(Vector2(x, y) * 48.0)]["sub"].look
+	return "bazaar"
 
 
 # прохожие на улицах и открытых дворах места
@@ -310,7 +341,7 @@ func people(g, c: Dictionary, n: int) -> void:
 
 # случайная точка на улице или в открытом дворе куска
 func street_spot(c: Dictionary) -> Vector2:
-	var list: Array = c["sub"].rooms.filter(func(r): return r[5] == "road" or not closed.has(r[5]) and not r[5] in Places.COVER)
+	var list: Array = c["sub"].rooms.filter(func(r): return r[5] in ["road", "nook", "nook_green"] or not closed.has(r[5]) and not r[5] in Places.COVER)
 	for k in 20:
 		var r: Array = list[randi() % list.size()]
 		var t := Vector2i(randi_range(r[0], r[0] + r[2] - 1), randi_range(r[1], r[1] + r[3] - 1)) + Vector2i(c["base"])
@@ -340,17 +371,25 @@ func stream(g, dt: float) -> void:
 			p["cell"] = cell_at(p["pos"])
 			next_id += 1
 			props_all.append(p)
+			cells[p["cell"]]["props"].append(p)
 	for e in g.enemies:
 		if not known.has(e):
 			known[e] = true
 			people_all.append(e)
 	var n := cell_at(at)
-	if now >= 0 and n != now and Rect2(Vector2(cells[now]["base"]) * TS, Vector2(CW, CH) * TS).grow(60.0).has_point(at):
+	if now >= 0 and n != now and area(cells[now]).grow(60.0).has_point(at):
 		n = now           # посреди улицы имя места не мигает туда-сюда
 	if n != now:
 		_enter(g, n)
 	_day_turn(g)
-	g.props = props_all.filter(func(p): return not p.get("gone", false) and _close(p["pos"], at))
+	var things := []
+	for c in cells:
+		# запас: второй конец лаза может стоять в соседнем куске
+		if area(c).grow_individual(NEAR.x + 700.0, NEAR.y + 700.0, NEAR.x + 700.0, NEAR.y + 700.0).has_point(at):
+			for p in c["props"]:
+				if absf(p["pos"].x - at.x) < NEAR.x and absf(p["pos"].y - at.y) < NEAR.y and not p.get("gone", false):
+					things.append(p)
+	g.props = things
 	var crowd := []
 	var left := []
 	for e in people_all:
@@ -365,6 +404,13 @@ func stream(g, dt: float) -> void:
 			e.alert = 0.0
 	people_all = left
 	g.enemies = crowd
+	# неподвижное меняется реже: у него запас по расстоянию
+	still_t -= 1
+	if still_t > 0 and at.distance_to(still_at) < 150.0:
+		_bake_step(g)
+		return
+	still_t = 8
+	still_at = at
 	torches = torches_all.filter(func(t): return _close(t, at, 1.2))
 	g.lamps = lamps_all.filter(func(l): return _close(Vector2(l.x, l.y), at, 1.2))
 	city.fronts.assign(fronts_all.filter(func(f): return _close(Vector2(f["p"]) * 3.0, at, 1.2)))
@@ -424,9 +470,7 @@ func _day_turn(g) -> void:
 	for c in cells:
 		if not c["stale"] or c["n"] == now:
 			continue
-		var mid := Vector2(c["base"] * 48) + Vector2(CW, CH) * 24.0
-		var d: Vector2 = (g.hero.pos - mid).abs()
-		if d.x < CW * 24.0 + NEAR.x and d.y < CH * 24.0 + NEAR.y:
+		if area(c).grow_individual(NEAR.x, NEAR.y, NEAR.x, NEAR.y).has_point(g.hero.pos):
 			continue
 		c["stale"] = false
 		_refill(g, c)
@@ -441,13 +485,15 @@ func _refill(g, c: Dictionary) -> void:
 	props_all = props_all.filter(func(p): return p["cell"] != c["n"])
 	lamps_all = lamps_all.filter(func(l): return not l in c["lamps"])
 	var traps: Array = g.traps.filter(func(t): return not t in c["traps"])
-	for y in range(c["base"].y, c["base"].y + CH):
-		for x in range(c["base"].x, c["base"].x + CW):
+	for y in range(c["base"].y, c["base"].y + c["size"].y):
+		for x in range(c["base"].x, c["base"].x + c["size"].x):
 			if is_floor(x, y):
 				astar.set_point_solid(Vector2i(x, y), false)
 	_fill_cell(g, c)
 	props_all.append_array(c["props"])
 	lamps_all.append_array(c["lamps"])
+	_clear_holes()
+	_unblock(c["people"])
 	for e in c["people"]:
 		known[e] = true
 		people_all.append(e)
@@ -498,7 +544,7 @@ func _bake_step(g) -> void:
 	for c in cells:
 		if c["state"] == "ready" and c["lit"] or _distance(c["n"]) > KEEP:
 			continue
-		var d := (Vector2(c["base"]) * TS + Vector2(CW, CH) * TS * 0.5).distance_to(g.hero.pos)
+		var d := area(c).get_center().distance_to(g.hero.pos)
 		if d < least:
 			least = d
 			best = c["n"]
@@ -526,8 +572,7 @@ func ready_now(g) -> void:
 		_take(g, cells[job_cell])
 	var near := []
 	for c in cells:
-		var box := Rect2(Vector2(c["base"]) * TS, Vector2(CW, CH) * TS)
-		if box.grow_individual(680, 420, 680, 420).has_point(g.hero.pos):
+		if area(c).grow_individual(680, 420, 680, 420).has_point(g.hero.pos):
 			near.append(c)
 	var tasks := []
 	for c in near:
@@ -547,6 +592,13 @@ func _upload(c: Dictionary) -> void:
 		c.erase("parts")
 
 
+# картинки от прошлой рисовки больше не нужны
+static func sweep_cache() -> void:
+	for f in DirAccess.get_files_at("user://city") if DirAccess.dir_exists_absolute("user://city") else PackedStringArray():
+		if f.ends_with(".webp") and not f.begins_with("%d_" % VERSION):
+			DirAccess.remove_absolute("user://city/" + f)
+
+
 func finish_work() -> void:
 	if job >= 0:
 		WorkerThreadPool.wait_for_task_completion(job)
@@ -555,7 +607,7 @@ func finish_work() -> void:
 
 # огни и высокие предметы вокруг куска: копия для фонового потока
 func _snapshot(c: Dictionary) -> Dictionary:
-	var box := Rect2(Vector2(c["base"]) * TS, Vector2(CW, CH) * TS).grow(400.0)
+	var box := area(c).grow(400.0)
 	var posts := []
 	for p in props_all:
 		if (p["los"] or p["name"] in ["fountain", "tut"]) and box.has_point(p["pos"]):
@@ -571,7 +623,7 @@ func _work(c: Dictionary, snap: Dictionary, save := true) -> void:
 		var im: Image = null
 		if FileAccess.file_exists(path):
 			im = Image.load_from_file(path)
-		if im == null or im.is_empty() or im.get_width() != CW * F.T:
+		if im == null or im.is_empty() or im.get_width() != c["size"].x * F.T:
 			c["sub"].astar = null
 			c["sub"]._find_way()
 			im = c["sub"].paint_alone()
@@ -591,7 +643,7 @@ func _work(c: Dictionary, snap: Dictionary, save := true) -> void:
 		for k in 4:
 			out["parts"].append(im.get_region(Rect2i(Vector2i(k % 2, k / 2) * half, half)))
 	if not c["lit"]:
-		out["light"] = Lightmap.new().region(self, Rect2i(c["base"], Vector2i(CW, CH)), snap)
+		out["light"] = Lightmap.new().region(self, Rect2i(c["base"], c["size"]), snap)
 	c["out"] = out
 
 
@@ -624,8 +676,8 @@ func start_light() -> Dictionary:
 
 
 func draw_floor(g, c: CanvasItem) -> void:
-	var half := Vector2(CW, CH) * TS * 0.5
 	for cell in cells:
+		var half := Vector2(cell["size"]) * TS * 0.5
 		var base := Vector2(cell["base"]) * TS
 		if not Rect2(g.cam - Vector2(80, 80), Vector2(1440, 880)).intersects(Rect2(base, half * 2.0)):
 			continue

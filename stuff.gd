@@ -33,6 +33,9 @@ static func make(name: String, frame: int) -> Image:
 		"sheep": return F.rim(_sheep(frame))
 		"stash": return _stash(frame)
 		"bale": return F.rim(_bale(frame))
+		"arch2", "arch3": return F.rim(_arch(int(name.right(1)), frame))
+		"laundry2", "laundry3": return F.rim(_laundry(int(name.right(1)), frame))
+		"burrow": return _burrow()
 		"bales": return F.rim(_bales(frame))
 		"camel_load": return F.rim(_camel_load(frame))
 		"tent": return F.rim(_tent(frame))
@@ -693,3 +696,101 @@ static func _ware(name: String) -> Image:
 			F.ell(i, 2, 7, 2, 3, Color("e0283c"))
 			return i
 	return F.blank(8, 8)
+
+
+# ---------- улочки ----------
+
+# арка между домами: проход внизу, комната над ним. w — ширина улочки в клетках, пяты стоят на стенах
+static func _arch(w: int, frame: int) -> Image:
+	var wide := w * 32 + 20
+	var i := F.blank(wide, 100)
+	var wall: Color = [Color("d2a070"), Color("c48a5c"), Color("dcb282"), Color("b97f58")][frame % 4]
+	var tile: Color = [Color("177c80"), Color("24569a"), Color("a33d3a"), Color("614282")][frame % 4]
+	var cx := wide / 2
+	var half := w * 16 - 2
+	for y in range(14, 99):
+		for x in range(1, wide - 1):
+			var dx := absf(x + 0.5 - cx)
+			# стрельчатый проём
+			var top := 52.0 + pow(dx / half, 1.7) * 26.0
+			if dx < half and y > top:
+				continue
+			var k := 0.12 - (y - 14) * 0.004 + (F.h(x / 3, y / 3, 971) - 0.5) * 0.12
+			if y % 6 == 0 or (x + (y / 6 % 2) * 5) % 11 == 0:
+				k -= 0.12
+			if dx < half + 4 and y > top - 5:
+				F.px(i, x, y, F.tone(tile, 0.25 if (x + y) % 5 else 0.7))
+			elif dx < half and y > top - 9:
+				F.px(i, x, y, F.tone(wall, -0.35))
+			else:
+				F.px(i, x, y, F.tone(wall, k))
+	# свод в тени
+	for y in range(52, 80):
+		for x in range(cx - half, cx + half):
+			var top := 52.0 + pow(absf(x + 0.5 - cx) / half, 1.7) * 26.0
+			if y > top and y < top + 7:
+				F.px(i, x, y, Color(0.09, 0.05, 0.12, 0.75))
+	# окна с резными ставнями
+	for k in w:
+		var x := cx - (w - 1) * 14 + k * 28
+		F.box(i, x - 8, 22, 16, 20, F.tone(wall, -0.45))
+		F.box(i, x - 6, 24, 12, 17, Color("241826"))
+		F.box(i, x - 6, 24, 5, 17, F.tone(TIMBER, 0.05))
+		F.box(i, x + 1, 24, 5, 17, F.tone(TIMBER, -0.12))
+		for v in [27, 32, 37]:
+			F.box(i, x - 5, v, 3, 2, F.tone(TIMBER, -0.5))
+			F.box(i, x + 2, v, 3, 2, F.tone(TIMBER, -0.55))
+		F.box(i, x - 9, 42, 18, 2, F.tone(wall, 0.35))
+	# карниз с изразцами и зубцы
+	F.box(i, 0, 10, wide, 5, F.tone(wall, 0.3))
+	for x in range(2, wide - 3, 6):
+		F.box(i, x, 11, 4, 3, tile if (x / 6) % 2 else Color("efbe75"))
+	for x in range(1, wide - 8, 10):
+		F.box(i, x, 4, 7, 7, F.tone(wall, 0.15))
+		F.box(i, x, 4, 7, 1, F.tone(wall, 0.5))
+	F.plank(i, Rect2i(0, 46, wide, 3), F.tone(TIMBER, -0.2), true)
+	return i
+
+
+static func _laundry(w: int, frame: int) -> Image:
+	var wide := w * 32 + 6
+	var i := F.blank(wide, 40)
+	var hue := [Color("d8584a"), Color("f0e6d0"), Color("3f8f98"), Color("e4b04a"), Color("7a5aa0"), Color("eef0ec")]
+	for x in wide:
+		F.px(i, x, 3 + int(5.0 * sin(x / float(wide) * PI)), ROPE)
+	var x := 7
+	var k := 0
+	while x < wide - 16:
+		var y := 4 + int(5.0 * sin(x / float(wide) * PI))
+		var ww := 10 + (k * 5) % 7
+		var hh := 16 + (k * 7) % 11
+		var c: Color = hue[(k * 2 + w) % hue.size()]
+		for dy in hh:
+			var sway := int(round(sin(dy * 0.25 + frame * 1.6 + k) * dy * 0.06))
+			for dx in ww:
+				var t := 0.1 - dx * 0.02 - (0.18 if (dx + dy / 9) % 5 == 0 else 0.0)
+				if k % 2 == 0 and dy % 7 in [3, 4]:
+					F.px(i, x + dx + sway, y + dy, F.tone(hue[(k + 3) % hue.size()], t))
+				else:
+					F.px(i, x + dx + sway, y + dy, F.tone(c, t))
+		F.box(i, x + 1, y - 1, 2, 3, TIMBER)
+		F.box(i, x + ww - 3, y - 1, 2, 3, TIMBER)
+		x += ww + 4 + (k * 3) % 5
+		k += 1
+	return i
+
+
+# лаз: выбитые кирпичи и темнота
+static func _burrow() -> Image:
+	var i := F.blank(34, 26)
+	F.ell(i, 16.5, 15, 16, 10, Color(0.1, 0.05, 0.12, 0.35))
+	F.ell(i, 16.5, 14, 13, 8.5, F.tone(STONE, -0.45))
+	F.ell(i, 16.5, 15, 11, 7, Color("0d0812"))
+	for k in 11:
+		var a := k / 11.0 * TAU + 0.2
+		var at := Vector2(16.5 + cos(a) * 13.5, 14 + sin(a) * 9.0)
+		F.box(i, int(at.x) - 3, int(at.y) - 2, 6, 4, F.tone(Color("b9835a"), 0.25 - 0.4 * F.h(k, 1, 981)))
+		F.box(i, int(at.x) - 3, int(at.y) + 1, 6, 1, Color("5a3a30"))
+	for k in 5:
+		F.box(i, 3 + int(F.h(k, 2, 981) * 27), 21 + int(F.h(k, 3, 981) * 4), 3, 2, Color("a5704a"))
+	return i

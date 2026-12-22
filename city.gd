@@ -9,7 +9,7 @@ const TRIM = Color("efbe75")
 const IVORY = Color("ffe6ac")
 const TILES = [Color("177c80"),Color("24569a"),Color("a33d3a"),Color("176661"),Color("614282")]
 const PLASTER = [Color("deaa72"),Color("cc8256"),Color("e2b68a"),Color("c7906a")]
-const BAYS = ["road","hm_square","hm_yard","cr_street","cr_kilns","rc_street","rc_yard1","rc_yard2","rc_yard3","vl_street","vl_yard1","vl_yard2","sl_lane","sl_yard2","sl_yard4","sl_buyer","cv_court","market","yard","tea","alley","street","house","guzar","square","entrance","court","garden"]
+const BAYS = ["road","nook","nook_green","hm_square","hm_yard","cr_street","cr_kilns","rc_street","rc_yard1","rc_yard2","rc_yard3","vl_street","vl_yard1","vl_yard2","sl_lane","sl_yard2","sl_yard4","sl_buyer","cv_court","market","yard","tea","alley","street","house","guzar","square","entrance","court","garden"]
 var fronts: Array[Dictionary] = []
 
 func plan(level):

@@ -4,7 +4,8 @@ extends RefCounted
 
 const Town := preload("res://town.gd")
 const Lvl := preload("res://level.gd")
-const K := 1.92                        # точек экрана на плитку
+const Lanes := preload("res://lanes.gd")
+const K := 1.64                        # точек экрана на плитку
 const ORIGIN := Vector2(238, 142)
 const INK := Color("3b3028")
 const SPACE := {"bazaar": "Базар", "registan": "Регистан", "mahalla": "Махалля", "shahizinda": "Шахи-Зинда", "palace": "Дворец эмира"}
@@ -39,7 +40,8 @@ static func places() -> Array:
 
 
 static func box(i: int) -> Rect2:
-	return Rect2(ORIGIN + Vector2(i % 4 * Town.CW, i / 4 * Town.CH) * K, Vector2(Town.CW, Town.CH) * K)
+	var c: Array = Lanes.CELLS[i]
+	return Rect2(ORIGIN + Vector2(c[1].position + c[2]) * K, Vector2(64, 44) * K).grow(3)
 
 
 # мировая точка на карте
@@ -49,20 +51,20 @@ static func at(p: Vector2) -> Vector2:
 
 static func draw(g, c: CanvasItem, list: Array, sel: int, open: Array) -> void:
 	var f := ThemeDB.fallback_font
-	var all := Rect2(ORIGIN, Vector2(Town.CW, Town.CH) * 4.0 * K)
+	var all := Rect2(ORIGIN, Vector2(Lanes.SIZE) * K)
 	c.draw_rect(all.grow(5), Color("6b4a30"))
-	c.draw_rect(all, Color("e6c68c"))
+	c.draw_rect(all, Color("b98d5c"))
+	for r in Lanes.LANES:
+		c.draw_rect(Rect2(ORIGIN + Vector2(r[0], r[1]) * K, Vector2(r[2], r[3]) * K), Color("ecd29a") if r[4] != "nook" else Color("d8b070"))
 	var play: bool = g.mode == "play"
 	for i in list.size():
 		var id: String = list[i][0]
 		var b := box(i)
 		var known: bool = id in g.places_seen
 		var d: Dictionary = Lvl.map_of(id)
-		var o := b.position + Vector2(Town.PAD) * K
-		var house := Color("b98d5c") if known else Color("cda673")
-		var room := Color("f3dfb0") if known else Color("ddbb84")
-		c.draw_rect(Rect2(b.position + Vector2(3, 3) * K, (Vector2(Town.CW, Town.CH) - Vector2(6, 6)) * K), house)
-		var rects: Array = d["rooms"] + d["halls"] + d.get("links", Town.LINKS.get(id, []))
+		var o := b.position + Vector2(3, 3)
+		var room := Color("f8e8c0") if known else Color("cba36c")
+		var rects: Array = d["rooms"] + d["halls"] + Town.links_of(id)
 		for r in rects:
 			var hue := room
 			if known and r.size() > 5:
@@ -86,7 +88,7 @@ static func draw(g, c: CanvasItem, list: Array, sel: int, open: Array) -> void:
 		c.draw_rect(Rect2(mid.x - w / 2 - 5, mid.y - 13, w + 10, 18), Color(0.96, 0.86, 0.64, 0.92))
 		c.draw_string(f, Vector2(mid.x - w / 2, mid.y), name, HORIZONTAL_ALIGNMENT_LEFT, -1, 13, INK)
 	# дом, метка и вор
-	var home := ORIGIN + (Vector2(2 * Town.CW, 3 * Town.CH) + Vector2(Town.PAD) + Vector2(40, 14)) * K
+	var home := ORIGIN + (Vector2(Lanes.CELLS[14][1].position + Lanes.CELLS[14][2]) + Vector2(40, 14)) * K
 	c.draw_colored_polygon(PackedVector2Array([home + Vector2(-9, 0), home + Vector2(0, -9), home + Vector2(9, 0)]), Color("a8352f"))
 	c.draw_rect(Rect2(home + Vector2(-6, 0), Vector2(12, 7)), Color("a8352f"))
 	if play and g.town != null:

@@ -39,7 +39,7 @@ func fill(game) -> void:
 			last = x
 			var tex: Texture2D
 			if g.town != null:
-				look = Roofs.LOOK.get(g.town.cells[g.town.cell_at(Vector2(x, y) * 48.0)]["sub"].look, Roofs.LOOK["bazaar"])
+				look = Roofs.LOOK.get(g.town.look_near(x, y), Roofs.LOOK["bazaar"])
 			if Pix._h(y, x, 612) < 0.62 or lvl.look in ["registan", "palace"]:
 				tex = _dome(24 + int(Pix._h(x, y, 613) * 4.0) * 3, look, lvl.season == 3)
 			else:
