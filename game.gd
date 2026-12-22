@@ -396,6 +396,7 @@ var world: Node2D
 var light_mat: ShaderMaterial
 var floor_layer: Node2D      # мостовая и тени на ней
 var folk = preload("res://folk.gd").new()   # живая улица: дети, чаёвники, пар, дым
+var front = preload("res://front.gd").new() # передний план: купола и кроны за нижними стенами
 var puddles                  # лужи и отражения
 var world_top: Node2D        # слой поверх света: подсказки и метки
 var lights_cache: Array = []
@@ -565,6 +566,8 @@ func _ready() -> void:
 			shotdir = a.substr(10)
 		if a.begins_with("--wait="):
 			shot_wait = float(a.substr(7))
+		if a.begins_with("--zoom="):
+			zoom_shot = float(a.substr(7))
 		if a.begins_with("--season="):
 			season_force = int(a.substr(9))
 		if a.begins_with("--film="):
@@ -1147,6 +1150,7 @@ func _load_district() -> void:
 	air.setup(self)
 	puddles.fill()
 	folk.fill(self)
+	front.fill(self)
 	if shot_tp.x >= 0.0:
 		hero.pos = shot_tp * TS
 	_bake_light()
@@ -1154,7 +1158,7 @@ func _load_district() -> void:
 	cam = cam_f.round()
 	var goal_line: String = DTEXT[dk]["goal_line"]
 	_say(("Пока ты добирался, стемнело. " if dusk_walk else "") + goal_line, 6.0)
-	title_t = 3.2 if district > 0 or start_district > 0 or _is_day() else 0.0
+	title_t = 3.2
 	if clean_shot:
 		msgs = []
 		title_t = 0.0
@@ -2425,7 +2429,7 @@ func _poll_input() -> void:
 	var rmb := Input.is_mouse_button_pressed(MOUSE_BUTTON_RIGHT)
 	inp["throw"] = rmb and not prev_keys.get("rmb", false)
 	prev_keys["rmb"] = rmb
-	inp["aim"] = get_viewport().get_mouse_position() + cam
+	inp["aim"] = get_viewport().get_mouse_position() / zoom + cam_view
 
 
 # ---------- главный цикл ----------
@@ -2757,12 +2761,40 @@ func _draw_fx(c: CanvasItem) -> void:
 		c.draw_rect(r, Color(col.r, col.g, col.b, col.a * a))
 
 
+# мягкое приближение: тихое снятие, кража, вход в район. На прицел и свет не влияет: они знают о масштабе
+var zoom := 1.0
+var zoom_shot := 1.0
+var cam_view := Vector2.ZERO     # левый верхний угол кадра с учётом масштаба
+var zoom_hit := 0.0              # сколько ещё держать крупный план
+func _zoom_step(dt: float) -> void:
+	zoom_hit = maxf(0.0, zoom_hit - dt)
+	var want := zoom_shot
+	if mode == "play" and not hero.dead and not autotest and not scn:
+		if zoom_hit > 0.0:
+			want = 1.12
+		elif hero.steal != null or hero.pick != null:
+			want = 1.06
+		elif title_t > 1.2:
+			want = 1.09
+	zoom = lerpf(zoom, want, 1.0 - exp(-dt * (9.0 if zoom_hit > 0.0 else 3.2)))
+	if absf(zoom - want) < 0.002:
+		zoom = want
+	# середина приближения — вор
+	var eye := hero.pos + Vector2(0, -30) - cam
+	eye = Vector2(clampf(eye.x, 0.0, 1280.0), clampf(eye.y, 0.0, 720.0))
+	cam_view = cam + eye * (1.0 - 1.0 / zoom)
+
+
 func _update_cam(dt: float) -> void:
 	if mode == "lair":
 		cam = Vector2.ZERO
 		cam_f = cam
 		world.position = Vector2.ZERO if jail != null else -den.cam(self)
 		floor_layer.position = world.position
+		zoom = 1.0
+		cam_view = cam
+		for n: Node2D in [world, world_top, floor_layer, puddles.node]:
+			n.scale = Vector2.ONE
 		return
 	var focus := hero.pos
 	if p2 != null and not hero.dead and not _p2_afk():
@@ -2772,10 +2804,13 @@ func _update_cam(dt: float) -> void:
 	target.y = clampf(target.y, 0.0, Lvl.H * TS - 720.0)
 	cam_f = cam_f.lerp(target, 1.0-exp(-7.5*dt))
 	cam = cam_f.round()
-	world.position = -cam + (Vector2(randf() - 0.5, randf() - 0.5) * shake * 14.0 + juice.kick).round()
+	_zoom_step(dt)
+	world.position = -cam_view * zoom + (Vector2(randf() - 0.5, randf() - 0.5) * shake * 14.0 + juice.kick).round()
 	world_top.position = world.position
 	floor_layer.position = world.position
 	puddles.node.position = world.position
+	for n: Node2D in [world, world_top, floor_layer, puddles.node]:
+		n.scale = Vector2(zoom, zoom)
 
 
 # ---------- столкновения ----------
@@ -3561,6 +3596,8 @@ func _hurt_enemy(e: Enemy, dmg: int, dir: Vector2, stun: float) -> void:
 
 func _kill_enemy(e: Enemy, silent: bool) -> void:
 	_sfx("thud" if silent else "hit", e.pos, -3.0)
+	if silent:
+		zoom_hit = 0.55
 	juice.dust(e.pos + Vector2(0, -4), 9, Vector2.ZERO, 1.25)
 	e.dead = true
 	e.dead_t = 0.0
@@ -4780,6 +4817,8 @@ func _skin_light(at: Vector2) -> Color:
 
 
 # свет неба: ночью луна, на заре розовый, днём солнце, на закате медь; в непогоду тусклее и серее
+const AIR := {"bazaar": Color(1.12, 1.02, 0.86), "registan": Color(0.99, 1.01, 1.04), "mahalla": Color(1.06, 1.03, 0.90), "shahizinda": Color(0.88, 1.08, 1.08), "palace": Color(1.22, 0.94, 0.90)}
+const HEARTH := {"bazaar": Color(1.0, 0.62, 0.27), "registan": Color(1.0, 0.68, 0.36), "mahalla": Color(1.0, 0.60, 0.26), "shahizinda": Color(1.0, 0.70, 0.40), "palace": Color(1.0, 0.55, 0.22)}
 func _sky_light() -> Color:
 	var sun: float = air.sun
 	var moon := Color(0.42, 0.51, 0.90)
@@ -4788,13 +4827,18 @@ func _sky_light() -> Color:
 	var noon := Color(1.05, 1.01, 0.93)
 	var gold := Color(1.10, 0.80, 0.60)
 	var c := moon.lerp(noon, smoothstep(0.0, 0.75, sun)).lerp(gold, air.amber * 0.8)
+	# у каждого района свой воздух: Базар золотой, Регистан синий, дворец красно-золотой
+	var own: Color = AIR.get(DISTRICTS[district], Color.WHITE)
+	own = own.lerp(Color.WHITE, 0.45 * sun)
+	c = Color(c.r * own.r, c.g * own.g, c.b * own.b)
 	return c.lerp(Color(0.62, 0.68, 0.80) * (0.62 + 0.38 * sun), 0.55 * air.strength)
 
 
 func _update_lights() -> void:
 	var home := mode == "lair"
 	light_mat.set_shader_parameter("time", fmod(time, 600.0))
-	light_mat.set_shader_parameter("cam", Vector2.ZERO if home else cam)
+	light_mat.set_shader_parameter("cam", Vector2.ZERO if home else cam_view)
+	light_mat.set_shader_parameter("zoom", 1.0 if home else zoom)
 	light_mat.set_shader_parameter("map_on", 0.0 if home else 1.0)
 	light_mat.set_shader_parameter("vignette", 0.42 if home else lerpf(0.32, 0.16, air.sun))
 	light_mat.set_shader_parameter("night", 1.0 if home else 1.0 - air.sun)
@@ -4806,22 +4850,23 @@ func _update_lights() -> void:
 	light_mat.set_shader_parameter("sky", Vector3(sky.r, sky.g, sky.b))
 	var roof := Color(0.36, 0.34, 0.52).lerp(Color(0.70, 0.62, 0.60), air.sun)
 	light_mat.set_shader_parameter("shade", Vector3(roof.r, roof.g, roof.b))
+	light_mat.set_shader_parameter("fire", HEARTH.get(DISTRICTS[district], Color(1.0, 0.60, 0.27)))
 	var day := 1.0 - 0.62 * air.sun
 	light_mat.set_shader_parameter("power", Vector3(1.25 * day, 1.05 * day, 0.95 * (1.0 - air.sun)))
 	# в карте лежит всё неподвижное, здесь только то, что ходит и летает
 	dyn_lights = []
 	for e: Enemy in enemies:
 		if e.type == "watch" and not e.dead:
-			var at := _lantern_pos(e) - cam
+			var at := _lantern_pos(e) - cam_view
 			if at.x > -300.0 and at.x < 1580.0 and at.y > -300.0 and at.y < 1020.0:
 				dyn_lights.append([Vector4(at.x, at.y + 20.0, 230.0, 0.85 * (0.94 + 0.06 * sin(time * 11.0 + e.pos.x))), HONEY])
-	var hp := hero.pos - cam
+	var hp := hero.pos - cam_view
 	dyn_lights.append([Vector4(hp.x, hp.y - 24.0, 150.0, 0.40), Color(0.86, 0.84, 0.92, 0.0)])
 	for p in projs:
-		var pp: Vector2 = p["pos"] - cam
+		var pp: Vector2 = p["pos"] - cam_view
 		dyn_lights.append([Vector4(pp.x, pp.y, 70.0, 0.35), Color(1.0, 0.85, 0.6, 0.0)])
 	for f in flashes:
-		var fp: Vector2 = f["pos"] - cam
+		var fp: Vector2 = f["pos"] - cam_view
 		dyn_lights.append([Vector4(fp.x, fp.y, f["r"], f["k"] * f["t"] / f["life"]), f["col"]])
 	_push_lights(dyn_lights)
 
@@ -5008,6 +5053,7 @@ func _draw_world() -> void:
 			"p2":
 				_draw_p2()
 	folk.draw_air(c)
+	front.draw(c)
 	air.sky_pass(self,c)
 	_draw_fx(c)
 	# снаряды
@@ -5673,15 +5719,22 @@ func draw_hud(c: CanvasItem) -> void:
 		if scene != null:
 			_draw_scene(c)
 		return
+	# заставка района: полосы, имя и подзаголовок
+	if title_t > 0.0 and mode == "play" and hero.trade == null:
+		var intro: Dictionary = DTEXT[DISTRICTS[district]]
+		var under := String(intro.get("sub", ""))
+		if _is_day():
+			under = "Ярмарка Сиаб" if district == 0 else "Дневная улица"
+		Frame.title(c, String(intro["name"]), under, TitleScreen.MOSAIC, f, 3.2 - title_t, 3.2)
+	Frame.panel(c, Rect2(24, 16, maxf(118.0, 24.0 * hero.max_hp + 14.0), 86))
 	draw_vitals(c, Vector2(42, 32))
-	c.draw_rect(Rect2(30, 64, 112, 34), Color(0, 0, 0, 0.55))
 	Pix.spr_center(c, "coin", Vector2(48, 81), 3)
 	c.draw_string(f, Vector2(66, 89), "%d" % hero.coins, HORIZONTAL_ALIGNMENT_LEFT, 72.0, 22, Color("f4d03f"))
 	var dtx: Dictionary = DTEXT[DISTRICTS[district]]
 	if hero.key:
 		# цель у вора: золотой ключик вместо длинной надписи
 		var kp := Vector2(46, 116)
-		c.draw_rect(Rect2(30, 104, 56, 26), Color(0, 0, 0, 0.55))
+		Frame.panel(c, Rect2(24, 106, 66, 28), 1.0, false)
 		c.draw_circle(kp, 8.0, Color("f4d03f"))
 		c.draw_circle(kp, 3.0, Color("2a2438"))
 		c.draw_rect(Rect2(kp.x + 6, kp.y - 2, 24, 5), Color("f4d03f"))
@@ -5689,13 +5742,15 @@ func draw_hud(c: CanvasItem) -> void:
 		c.draw_rect(Rect2(kp.x + 28, kp.y + 3, 3, 4), Color("f4d03f"))
 	# район и время; ниже — только то, что сейчас важно
 	var dname: String = "%s  %d/%d" % [dtx["name"], district + 1, 2] if district < 2 else String(dtx["name"])
-	c.draw_string(f, Vector2(0, 34), dname, HORIZONTAL_ALIGNMENT_RIGHT, 1250.0, 18, Color("e8d2a0"))
+	var pw := maxf(150.0, f.get_string_size(dname, HORIZONTAL_ALIGNMENT_LEFT, -1, 18).x + 34.0)
+	Frame.panel(c, Rect2(1264.0 - pw, 12, pw, 62))
+	c.draw_string(f, Vector2(0, 34), dname, HORIZONTAL_ALIGNMENT_RIGHT, 1250.0, 18, Color("f1ddb2"))
 	var ctext := _clock_text()
 	var stext: String = Seasons.NAMES[season()]
-	c.draw_string(f, Vector2(1250.0 - f.get_string_size(stext, HORIZONTAL_ALIGNMENT_LEFT, -1, 14).x, 82), stext, HORIZONTAL_ALIGNMENT_LEFT, -1, 14, [Color("f7c9d6"), Color("cfe39a"), Color("f0b45a"), Color("cfe0f5")][season()])
+	c.draw_string(f, Vector2(1278.0 - pw, 62), stext, HORIZONTAL_ALIGNMENT_LEFT, -1, 14, [Color("f7c9d6"), Color("cfe39a"), Color("f0b45a"), Color("cfe0f5")][season()])
 	_draw_sun_icon(c, Vector2(1250.0 - f.get_string_size(ctext, HORIZONTAL_ALIGNMENT_LEFT, -1, 15).x - 28.0, 57))
 	c.draw_string(f, Vector2(0, 63), ctext, HORIZONTAL_ALIGNMENT_RIGHT, 1250.0, 15, Color("ffe08a"))
-	var ry := 86.0
+	var ry := 94.0
 	if _is_day() and wanted:
 		c.draw_string(f, Vector2(0, ry), "Тебя ищут!", HORIZONTAL_ALIGNMENT_RIGHT, 1250.0, 16, Color("ff6a5a"))
 		ry += 20.0
@@ -5704,22 +5759,15 @@ func draw_hud(c: CanvasItem) -> void:
 		ry += 20.0
 	if streets.task() != "":
 		c.draw_string(f, Vector2(0, ry), streets.task(), HORIZONTAL_ALIGNMENT_RIGHT, 1250.0, 14, Color("86e5d1"))
-	# заставка района: только название, над героем
-	if title_t > 0.0 and mode == "play" and hero.trade == null:
-		var ta := clampf(title_t, 0.0, 1.0) * clampf((3.2 - title_t) * 3.0, 0.0, 1.0)
-		var big := String(dtx["name"]).to_upper()
-		c.draw_string(f, Vector2(3, 173), big, HORIZONTAL_ALIGNMENT_CENTER, 1280.0, 42, Color(0, 0, 0, 0.8 * ta))
-		c.draw_string(f, Vector2(0, 170), big, HORIZONTAL_ALIGNMENT_CENTER, 1280.0, 42, Color(0.95, 0.76, 0.19, ta))
 	# оружие
 	var wd := _weapon_def()
-	c.draw_rect(Rect2(1000, 640, 250, 64), Color(0, 0, 0, 0.55))
-	Pix.weapon(c, String(wd["spr"]), Vector2(1020, 664), -0.3, 4)
-	c.draw_string(f, Vector2(1090, 662), String(wd["name"]), HORIZONTAL_ALIGNMENT_LEFT, -1, 18, Color(1, 1, 1, 0.9))
+	Frame.panel(c, Rect2(1000, 640, 256, 66))
+	Pix.weapon(c, String(wd["spr"]), Vector2(1020, 672), -0.3, 4)
+	c.draw_string(f, Vector2(1090, 662 if _stolen_active() else 679), String(wd["name"]), HORIZONTAL_ALIGNMENT_LEFT, -1, 18, Color(1, 1, 1, 0.9))
 	if _stolen_active():
 		var mxd: int = int(hero.weapon.get("max", wd["max"]))
 		var dd: int = int(hero.weapon["dur"])
-		c.draw_rect(Rect2(1090, 672, 110, 8), Color("2a2438"))
-		c.draw_rect(Rect2(1090, 672, 110.0 * float(dd) / float(mxd), 8), Color("e8a23a") if dd > 3 else Color("e0453a"))
+		Frame.bar(c, Rect2(1090, 674, 110, 8), float(dd) / float(mxd), Color("e8a23a") if dd > 3 else Color("e0453a"))
 	if hero.knives > 0:
 		c.draw_string(f, Vector2(1210, 664), "ножей %d" % hero.knives, HORIZONTAL_ALIGNMENT_RIGHT, -1, 13, Color("cfe8ff"))
 	# клинки с вязью при себе: прочитанные достаются в сумке, непрочитанные держат чары
@@ -5728,7 +5776,7 @@ func draw_hud(c: CanvasItem) -> void:
 		if b == hero.blade_on and _blade_active():
 			continue
 		var known := _blade_known(b)
-		c.draw_rect(Rect2(1000, by - 22, 250, 26), Color(0, 0, 0, 0.6))
+		Frame.panel(c, Rect2(1000, by - 23, 256, 27), 1.0, false)
 		Pix.weapon(c, WEAPONS[b]["spr"], Vector2(1008, by - 9), 0.0, 2)
 		var bt: String = ("Tab — " if known else "чары: ") + String(WEAPONS[b]["name"]).to_lower()
 		var bc := Color("7ee0d0") if known else (Color("ff9a7a") if lock_msg_t > 0.0 and int(time * 6.0) % 2 == 0 else Color(1, 1, 1, 0.55))
@@ -5737,7 +5785,7 @@ func draw_hud(c: CanvasItem) -> void:
 	# краденое в мешке: красная метка — торговец узнает (клеймо)
 	if not hero.bag.is_empty():
 		var bw := 30.0 + 34.0 * hero.bag.size()
-		c.draw_rect(Rect2(226, 66, bw, 40), Color(0, 0, 0, 0.6))
+		Frame.panel(c, Rect2(226, 64, bw, 42), 1.0, false)
 		for k in hero.bag.size():
 			var gid: String = hero.bag[k]["id"]
 			Pix.spr(c, GOODS[gid]["spr"], Vector2(250 + k * 34, 102), 2)
@@ -5755,19 +5803,19 @@ func draw_hud(c: CanvasItem) -> void:
 		hs = "Форма стражи"
 	if hs != "":
 		var hw := f.get_string_size(hs, HORIZONTAL_ALIGNMENT_LEFT, -1, 18).x
-		c.draw_rect(Rect2(640 - hw / 2.0 - 12, 84, hw + 24, 30), Color(0, 0, 0, 0.6))
+		Frame.panel(c, Rect2(640 - hw / 2.0 - 16, 83, hw + 32, 33), 1.0, false)
 		c.draw_string(f, Vector2(0, 106), hs, HORIZONTAL_ALIGNMENT_CENTER, 1280.0, 18, Color("cfe8ff"))
 	if blade_card_t > 0.0 and blade_card != "":
 		_draw_blade_card(c)
 	# заметность: свет и шум
 	var light := _light_at(hero.pos)
-	c.draw_rect(Rect2(30, 660, 210, 44), Color(0, 0, 0, 0.6))
-	c.draw_string(f, Vector2(40, 678), "Свет", HORIZONTAL_ALIGNMENT_LEFT, -1, 13, Color(1, 1, 1, 0.8))
-	c.draw_rect(Rect2(90, 668, 140, 8), Color("2a2438"))
-	c.draw_rect(Rect2(90, 668, 140.0 * light, 8), Color("f4d03f"))
-	c.draw_string(f, Vector2(40, 697), "Шум", HORIZONTAL_ALIGNMENT_LEFT, -1, 13, Color(1, 1, 1, 0.8))
-	c.draw_rect(Rect2(90, 688, 140, 8), Color("2a2438"))
-	c.draw_rect(Rect2(90, 688, 140.0 * clampf(noise_vis, 0.0, 1.0), 8), Color("e8704a"))
+	Frame.panel(c, Rect2(24, 650, 224, 56))
+	Frame.icon(c, Frame.LAMP, Vector2(34, 657))
+	Frame.icon(c, Frame.EAR, Vector2(34, 682))
+	c.draw_string(f, Vector2(56, 671), "Свет", HORIZONTAL_ALIGNMENT_LEFT, -1, 13, Color("f1ddb2"))
+	Frame.bar(c, Rect2(96, 661, 140, 9), light, Color("f0bd45"))
+	c.draw_string(f, Vector2(56, 696), "Шум", HORIZONTAL_ALIGNMENT_LEFT, -1, 13, Color("f1ddb2"))
+	Frame.bar(c, Rect2(96, 686, 140, 9), noise_vis, Color("e8704a"))
 	# тревога
 	var chasing := 0
 	for e: Enemy in enemies:
@@ -5781,7 +5829,7 @@ func draw_hud(c: CanvasItem) -> void:
 		var a := clampf(m["t"], 0.0, 1.0)
 		var sz := f.get_multiline_string_size(m["text"], HORIZONTAL_ALIGNMENT_CENTER, 660.0, 18, 2)
 		var top := 700.0 - sz.y
-		c.draw_rect(Rect2(640.0 - sz.x / 2.0 - 12.0, top - 6.0, sz.x + 24.0, sz.y + 12.0), Color(0, 0, 0, 0.6 * a))
+		Frame.panel(c, Rect2(640.0 - sz.x / 2.0 - 18.0, top - 8.0, sz.x + 36.0, sz.y + 16.0), a, false)
 		c.draw_multiline_string(f, Vector2(310, top + f.get_ascent(18)), m["text"], HORIZONTAL_ALIGNMENT_CENTER, 660.0, 18, 2, Color(1, 1, 1, a))
 	tutor.draw(self, c)
 	if hero.trade != null and mode == "play":
@@ -6018,7 +6066,7 @@ func _draw_lair_hud(c: CanvasItem) -> void:
 	var f := ThemeDB.fallback_font
 	if scene != null:
 		return
-	c.draw_rect(Rect2(30, 22, 200, 60), Color(0, 0, 0, 0.55))
+	Frame.panel(c, Rect2(24, 18, 214, 68))
 	Pix.spr_center(c, "coin", Vector2(50, 40), 3)
 	c.draw_string(f, Vector2(68, 48), "%d / %d" % [bank, _bank_cap()], HORIZONTAL_ALIGNMENT_LEFT, 156.0, 20, Color("f4d03f"))
 	_draw_sun_icon(c, Vector2(50, 66))
@@ -6027,7 +6075,7 @@ func _draw_lair_hud(c: CanvasItem) -> void:
 		var a := clampf(lair_msg_t, 0.0, 1.0)
 		var sz := f.get_multiline_string_size(lair_msg, HORIZONTAL_ALIGNMENT_CENTER, 640.0, 17, 2)
 		var mid := 640.0 if inspect == null else 360.0   # справа вопросы стражи
-		c.draw_rect(Rect2(mid - sz.x / 2.0 - 12.0, 700.0 - sz.y - 6.0, sz.x + 24.0, sz.y + 12.0), Color(0, 0, 0, 0.65 * a))
+		Frame.panel(c, Rect2(mid - sz.x / 2.0 - 18.0, 700.0 - sz.y - 8.0, sz.x + 36.0, sz.y + 16.0), a, false)
 		c.draw_multiline_string(f, Vector2(mid - 320.0, 700.0 - sz.y + f.get_ascent(17)), lair_msg, HORIZONTAL_ALIGNMENT_CENTER, 640.0, 17, 2, Color(1, 0.95, 0.8, a))
 	if inspect != null:
 		_draw_inspect(c)
@@ -6047,6 +6095,7 @@ func _draw_sleep(c: CanvasItem) -> void:
 # если стражи рядом нет, торговец сам догоняет и вырывает товар.
 
 
+const Frame := preload("res://frame.gd")
 const Seasons := preload("res://seasons.gd")
 const DAY_DISTRICTS := ["bazaar", "shahizinda"]
 
@@ -6977,15 +7026,12 @@ func _draw_trade(c: CanvasItem) -> void:
 	if hero.sell != null:
 		rows = EXCUSES.size() + 2
 	var r := _trade_box(rows)
-	c.draw_rect(r, Color(0.05, 0.03, 0.06, 0.9))
-	c.draw_rect(r, Color("a06a3a"), false, 2.0)
-	c.draw_rect(Rect2(r.position, Vector2(r.size.x, 5)), Color("1f6f78"))
+	Frame.panel(c, r.grow(4), 1.12)
 	c.draw_string(f, r.position + Vector2(16, 34), "Прохожий" if citizen else m.nm, HORIZONTAL_ALIGNMENT_LEFT, -1, 22, Color("e8d2a0"))
 	# лицо того, с кем говоришь: по нему видно настроение
 	var face := Rect2(Vector2(r.end.x - 154, r.end.y + 10), Vector2(150, 150))
-	if face.end.y < 560.0:
-		c.draw_rect(face.grow(4), Color(0.05, 0.03, 0.06, 0.9))
-		c.draw_rect(face.grow(4), Color("a06a3a"), false, 2.0)
+	if face.end.y < 632.0:
+		Frame.panel(c, face.grow(6), 1.0, false)
 		var temper := "angry" if hero.sell != null or m.mood < 0.25 else ("glad" if m.mood > 0.6 else "calm")
 		c.draw_texture_rect(Portrait.tex(m.style, temper, m.doze or fmod(time, 3.7) < 0.13), face, false)
 	var stt := "смотрит на тебя"
@@ -6995,8 +7041,7 @@ func _draw_trade(c: CanvasItem) -> void:
 		sc = Color("7ee0a0")
 	c.draw_string(f, Vector2(r.position.x, r.position.y + 34), stt, HORIZONTAL_ALIGNMENT_RIGHT, r.size.x - 16, 18, sc)
 	c.draw_string(f, r.position + Vector2(16, 58), "Настроение", HORIZONTAL_ALIGNMENT_LEFT, -1, 14, Color(1, 1, 1, 0.6))
-	c.draw_rect(Rect2(r.position.x + 110, r.position.y + 48, 120, 8), Color("2a2438"))
-	c.draw_rect(Rect2(r.position.x + 110, r.position.y + 48, 120.0 * clampf(m.mood, 0.0, 1.0), 8), Color("7ee0a0") if m.mood > 0.45 else Color("e8a23a"))
+	Frame.bar(c, Rect2(r.position.x + 110, r.position.y + 48, 120, 8), m.mood, Color("6cc98e") if m.mood > 0.45 else Color("e8a23a"))
 	c.draw_string(f, Vector2(r.position.x, r.position.y + 58), "у тебя %d монет" % hero.coins, HORIZONTAL_ALIGNMENT_RIGHT, r.size.x - 16, 15, Color("f4d03f"))
 	var y0 := r.position.y + 68
 	if hero.sell != null:
@@ -7825,8 +7870,7 @@ func _draw_blade_card(c: CanvasItem) -> void:
 	var b: Dictionary = BLADES[blade_card]
 	var a := clampf(blade_card_t, 0.0, 1.0)
 	var r := Rect2(330, 150, 620, 150)
-	c.draw_rect(r, Color(0.04, 0.05, 0.08, 0.88 * a))
-	c.draw_rect(r, Color(0.49, 0.88, 0.82, 0.8 * a), false, 2.0)
+	Frame.panel(c, r, a * 1.1)
 	c.draw_rect(Rect2(r.position.x + 16, r.position.y + 16, 150, 118), Color(0.1, 0.08, 0.06, 0.9 * a))
 	_draw_vyaz(c, Vector2(r.position.x + 156, r.position.y + 66), 126, 34, int(b["seed"]), Color(0.95, 0.8, 0.35, a), 3.0, b["script"] == "fa")
 	Pix.weapon(c, WEAPONS[blade_card]["spr"], Vector2(r.position.x + 26, r.position.y + 114), 0.0, 4)

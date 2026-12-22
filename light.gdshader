@@ -23,6 +23,7 @@ uniform float night = 1.0;
 uniform float time = 0.0;
 uniform vec2 screen_size = vec2(1280.0, 720.0);
 uniform float pix = 3.0;
+uniform float zoom = 1.0;          // приближение камеры
 uniform float vignette = 0.30;
 
 // решётка Байера 4×4 без массива: на телефонах так заметно дешевле
@@ -64,7 +65,7 @@ void fragment() {
 	vec3 base = texture(screen, SCREEN_UV).rgb;
 	vec2 sp = floor(UV * screen_size / pix);
 	vec2 pos = (sp + 0.5) * pix;
-	vec2 at = pos + cam;
+	vec2 at = pos / zoom + cam;
 	float d = bayer(floor(at / pix));
 	vec4 m = texture(baked, at / world) * map_on;
 	float open = mix(1.0, m.a, map_on);
@@ -75,7 +76,7 @@ void fragment() {
 	heat += glow * step_light(m.b / 0.7 * power.z, d);
 	for (int i = 0; i < light_count; i++) {
 		vec4 L = lights[i];
-		vec2 v = (pos - L.xy) * vec2(1.0, 1.3);
+		vec2 v = (pos / zoom - L.xy) * vec2(1.0, 1.3);
 		float t = 1.0 - length(v) / L.z;
 		if (t > 0.0) {
 			float s = t * t * L.w;

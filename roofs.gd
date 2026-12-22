@@ -47,7 +47,7 @@ static func paint(im: Image, lvl) -> void:
 		c.x += int((F.h(r.position.y, r.position.x, 522) - 0.5) * (r.size.x - 60)) if r.size.x > 64 else 0
 		if r.size.x >= 64 and r.size.y >= 64 and luck < (0.46 if lvl.key in ["shahizinda", "registan"] else 0.34):
 			dome(im, c, mini(mini(c.x - r.position.x, r.end.x - c.x) - 3, 12 + int(luck * 34.0)), look[2], look[3], lvl.season == 3)
-		elif kind < 2 and r.size.y >= 64 and _open_above(lvl, r.end.x - 16, r.end.y - 14):
+		elif luck > 0.90 and r.size.y >= 64 and _open_above(lvl, r.end.x - 16, r.end.y - 14):
 			minaret(im, Vector2i(r.end.x - 16, r.end.y - 14), 70, look[0], look[2], lvl.season == 3)
 	_haze(im, lvl)
 
