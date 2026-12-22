@@ -133,30 +133,69 @@ func lights() -> PackedVector4Array:
 	return arr
 
 
+static var _room: ImageTexture
+# камера мелким пикселем: кладка с выбоинами, плиты, солома, кольца и цепи, зарубки узников
+static func _cell() -> ImageTexture:
+	if _room != null:
+		return _room
+	const F := preload("res://fine.gd")
+	var im := Image.create(534, 334, false, Image.FORMAT_RGBA8)
+	im.fill(Color("241913"))
+	for row in 10:
+		for k in 38:
+			var x := k * 15 - (row % 2) * 7
+			var c := F.tone(Color("5b4230"), (F.h(k, row, 801) - 0.5) * 0.34)
+			F.box(im, x + 1, 2 + row * 7, 13, 5, c)
+			F.box(im, x + 1, 2 + row * 7, 13, 1, F.tone(c, 0.25))
+			F.box(im, x + 1, 6 + row * 7, 13, 1, F.tone(c, -0.35))
+			if F.h(k, row, 802) > 0.88:
+				F.box(im, x + 4, 3 + row * 7, 5, 3, F.tone(c, -0.5))
+	F.box(im, 0, 72, 534, 2, Color("120c0a"))
+	for y in 11:
+		var x := -10
+		while x < 530:
+			var w := 26 + int(F.h(x, y, 803) * 22)
+			F.slab(im, Rect2i(maxi(14, x), 74 + y * 23, mini(w, 520 - maxi(14, x)), 23), F.tone(Color("4b3a2e"), (F.h(y, x, 804) - 0.5) * 0.2), Color("261b15"))
+			x += w
+	for x in 534:
+		for j in 9:
+			F.soft(im, x, 74 + j, -0.5 + j * 0.05)
+	# боковые стены
+	for y in range(74, 334):
+		F.box(im, 0, y, 14, 1, Color("34251c") if y % 7 else Color("1d1410"))
+		F.box(im, 520, y, 14, 1, Color("34251c") if y % 7 else Color("1d1410"))
+	F.box(im, 0, 326, 534, 8, Color("2c1f18"))
+	# солома
+	for k in 150:
+		var p := Vector2(34 + F.h(k, 1, 805) * 100, 272 + F.h(k, 2, 805) * 44)
+		var a := F.h(k, 3, 805) * 3.0
+		F.line(im, p, p + Vector2(cos(a) * 9, sin(a) * 4), 1, [Color("c9a552"), Color("a5823c"), Color("e2c678")][k % 3])
+	# кольцо с цепью и зарубки по дням
+	for q in 2:
+		var o := Vector2(250 + q * 46, 40)
+		F.ell(im, o.x, o.y, 4, 4, Color("7a7a88")); F.ell(im, o.x, o.y, 2, 2, Color("33261e"))
+		for j in 6:
+			F.box(im, int(o.x) - 1 + j % 2, int(o.y) + 5 + j * 4, 2, 3, Color("8d8d9a"))
+	for k in 17:
+		F.box(im, 370 + k * 4 + k / 5 * 5, 34, 1, 9, Color("c2a888"))
+	for k in 3:
+		F.line(im, Vector2(368 + k * 25, 42), Vector2(384 + k * 25, 35), 1, Color("c2a888"))
+	_room = ImageTexture.create_from_image(im)
+	return _room
+
+
 func draw(g, c) -> void:
 	var night: bool = not g._clock_is_day()
 	c.draw_rect(Rect2(0, 0, 1280, 720), Color("0b0710"))
-	# стены из сырого кирпича и пол
-	c.draw_rect(Rect2(210, 130, 800, 500), Color("2a1e18"))
-	for row in 5:
-		var y := 134 + row * 20
-		for k in 20:
-			var x := 214 + k * 40 + (row % 2) * 20
-			c.draw_rect(Rect2(x, y, minf(36, 1006 - x), 16), Color("4a3628") if (k + row) % 3 else Color("533d2c"))
-	c.draw_rect(Rect2(230, 236, 760, 376), Color("3a2c22"))
-	for row in 9:
-		for k in 18:
-			if (row * 7 + k * 3) % 5 == 0:
-				c.draw_rect(Rect2(244 + k * 41, 250 + row * 40, 22, 4), Color("2e231b"))
+	# стены из сырого кирпича и каменный пол
+	c.draw_texture_rect(_cell(), Rect2(210, 130, 800, 500), false)
 	# окошко: по нему видно, день или ночь
 	c.draw_rect(Rect2(WINDOW.x - 44, 146, 88, 62), Color("140e0a"))
 	c.draw_rect(Rect2(WINDOW.x - 38, 152, 76, 50), Color("1c2448") if night else Color("8ac4e8"))
 	c.draw_circle(Vector2(WINDOW.x + 14, 166), 8.0, Color("e8e0c0") if night else Color("f2c230"))
 	for k in 4:
 		c.draw_rect(Rect2(WINDOW.x - 30 + k * 18, 150, 5, 54), Color("6a6a76"))
-	# солома, миска, постель
-	for k in 26:
-		c.draw_rect(Rect2(262 + (k * 37) % 130, 540 + (k * 23) % 56, 18, 3), Color("a88a4a"))
+	# миска, постель
 	Pix.spr(c, "kurpacha", BED + Vector2(0, 16), 3)
 	c.draw_circle(Vector2(420, 590), 14.0, Color("6a4a30"))
 	c.draw_circle(Vector2(420, 586), 9.0, Color("c8b080"))

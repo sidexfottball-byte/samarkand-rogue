@@ -1,4 +1,6 @@
 extends RefCounted
+const Fine = preload("res://fine.gd")
+const Roofs = preload("res://roofs.gd")
 const Pix = preload("res://pix.gd")
 const GOLD = Color("efbd75")
 const DARK = Color("221b2c")
@@ -116,41 +118,92 @@ static func interior(s,g,c,day: bool):
 	for k in 10:
 		block(c,wx-41+(k*71)%89+sin(g.time+k)*6,197+fmod(k*53+g.time*9,87),3,3,Color(1,0.94,0.7,0.5))
 
-static func skyline(c,day: bool,t: float,pan: float=0.0):
-	for i in 36:
-		block(c,0,100+i*15,1280,15,(Color("6299a9") if day else Color("1b2547")).lerp(Color("f0b77b") if day else Color("865062"),minf(i/16.0,1)))
-	if not day:
-		for k in 62:
-			block(c,(k*937)%1278,104+(k*43)%162,3,3,Color(1,0.91,0.8,0.6+0.32*sin(k+t)))
-	c.draw_circle(Vector2(815,165),36,Color("ffe7b0"))
-	for layer in 2:
-		for i in range(-4,46):
-			var xx := i*32-roundi(pan*(0.012+layer*0.016))
-			var yy := roundi(238+layer*35+sin(i*0.46+layer)*25+cos(i*0.88)*10)
-			block(c,xx,yy,32,220,Color("947570") if day else Color("423953").darkened(layer*0.13))
-	for k in range(-2,29):
-		var y := 285+(73*k)%94
-		block(c,k*51-roundi(pan*0.05),y,53,370,Color("303047"))
+static var _sky := {}
+
+# вид с крыши: купола, минареты и дома мелким пикселем, рисуются один раз на день и на ночь
+static func _far(day: bool) -> ImageTexture:
+	if _sky.has(day): return _sky[day]
+	var im := Image.create(900,300,false,Image.FORMAT_RGBA8)
+	var haze := Color("7f7488") if day else Color("2b2440")
+	# дальние холмы и слободы
+	for x in 900:
+		var h := 118+roundi(16*sin(x*0.011)+9*sin(x*0.037+2))
+		im.fill_rect(Rect2i(x,h,1,300-h),(Color("a08a90") if day else Color("352c4a")).lerp(haze,0.3))
+	for k in 34:
+		var x := k*27-roundi(Fine.h(k,1,701)*12)
+		var y := 128+int(Fine.h(k,2,701)*22)
+		var w := 22+int(Fine.h(k,3,701)*16)
+		var c := (Color("9c7b70") if day else Color("3a3048")).lerp(haze,0.25)
+		Fine.box(im,x,y,w,300-y,c)
+		Fine.box(im,x,y,w,1,Fine.tone(c,0.35))
+		Fine.box(im,x+w-2,y,2,300-y,Fine.tone(c,-0.3))
 		for j in 3:
-			block(c,k*51-roundi(pan*0.05)+10+j*12,y+15,6,14,Color("bb7c56"))
-	for tower in [46,438,862,1232]:
-		var x: int = tower-roundi(pan*0.035)
-		for i in 10:
-			block(c,x-11-i,195+21*i,22+i*2,22,Color("473651"))
-			block(c,x-11-i,195+21*i,22+i*2,4,Color("996354"))
-		block(c,x-19,180,38,25,Color("205064"))
-		block(c,x-23,198,46,5,GOLD)
-		for i in 6:
-			block(c,x-3*i,151+5*i,i*6+3,5,Color("377688"))
-	for dome in [126,303,985,1140]:
-		var x: int = dome-roundi(pan*0.061)
-		for k in 13:
-			var w := roundi(sqrt(k/12.0)*62)
-			block(c,x-w,185+k*6,w*2,6,Color("236076"))
-			block(c,x-w+4,185+k*6,w/2,6,Color("368c94"))
-		block(c,x-2,155,4,34,GOLD)
-		block(c,x-63,260,126,120,Color("443249"))
-		block(c,x-64,260,128,6,GOLD)
+			if Fine.h(k,j,702)<0.55: Fine.box(im,x+4+j*8,y+6,3,5,Color("ffbf62") if not day else Fine.tone(c,-0.45))
+	var brick := Color("b98e6e") if day else Color("6d5160")
+	var tile := Color("2a8f9c") if day else Color("23627a")
+	var rib := Color("9be2dc") if day else Color("5fb0bd")
+	for q in [[70,36],[236,30],[640,42],[806,28],[470,25]]:
+		Fine.box(im,q[0]-q[1]-6,196,q[1]*2+13,104,Fine.tone(brick,-0.2))
+		Fine.box(im,q[0]-q[1]-6,196,q[1]*2+13,2,Color("e9b84a"))
+		for j in 5: Fine.arch(im,q[0]-q[1]+4+j*(q[1]*2/5),206,11,6,tile,0,j)
+		Roofs.dome(im,Vector2i(q[0],197),q[1],tile,rib)
+	for x in [150,330,560,732]: Roofs.minaret(im,Vector2i(x,298),150+x%3*14,brick,tile)
+	# ближний ряд крыш
+	for k in 26:
+		var x := k*37-10
+		var y := 232+int(Fine.h(k,5,703)*22)
+		var c := Fine.tone(Color("8a6456") if day else Color("3b2c40"),-0.1+0.2*Fine.h(k,6,703))
+		Fine.box(im,x,y,38,300-y,c)
+		Fine.box(im,x,y,38,2,Fine.tone(c,0.4))
+		Fine.box(im,x+36,y,2,300-y,Fine.tone(c,-0.4))
+		for j in 3:
+			Fine.box(im,x+6+j*10,y+9,4,7,Color("ffb851") if not day and (k+j)%3 else Fine.tone(c,-0.5))
+	_sky[day] = ImageTexture.create_from_image(im)
+	return _sky[day]
+
+
+static func skyline(c,day: bool,t: float,pan: float=0.0):
+	for i in 90:
+		var k := i/89.0
+		c.draw_rect(Rect2(0,100+i*6,1280,6),(Color("5f9db4") if day else Color("151c3d")).lerp(Color("f3c48c") if day else Color("8a5a68"),pow(k,1.3)))
+	if not day:
+		for k in 90:
+			var s := 1.5 if k%4 else 3.0
+			c.draw_rect(Rect2((k*937)%1278,104+(k*43)%190,s,s),Color(1,0.93,0.84,0.45+0.40*sin(k+t*1.6)))
+	var disc := Vector2(815,165)
+	for k in 4: c.draw_circle(disc,38+k*13,Color(Color("ffe7b0"),0.07))
+	c.draw_circle(disc,36,Color("ffeec4") if day else Color("f3e6c6"))
+	if not day:
+		for q in [[-10,-8,7],[9,4,9],[-4,14,5],[14,-14,4]]: c.draw_circle(disc+Vector2(q[0],q[1]),q[2],Color(0.80,0.74,0.62,0.55))
+	else:
+		for i in 5:
+			var x := fposmod(i*311+t*5,1500)-120
+			for j in 4: c.draw_rect(Rect2(x+j*22-j*j*4,150+i*17-(j%2)*8,60-j*6,9),Color(1,0.97,0.92,0.42))
+	c.draw_texture_rect(_far(day),Rect2(-35-roundi(pan*0.035),150,1350,450),false)
+	c.draw_rect(Rect2(0,590,1280,130),Color("4a3a44") if day else Color("1c1626"))
+
+
+# глиняная крыша крупным планом: обмазка, солома, трещины, парапет
+static var _tops := {}
+static func roof_top(size: Vector2,id: int,day: bool) -> ImageTexture:
+	var key := "%s%d%s"%[size,id,day]
+	if not _tops.has(key):
+		var w := int(size.x/1.5)
+		var h := int(size.y/1.5)
+		var im := Image.create(w,h+16,false,Image.FORMAT_RGBA8)
+		var base := Color("bd8a60") if day else Color("8d6353")
+		Roofs._house(im,Rect2i(0,0,w,h+13),[base,base],id*2+5,false)
+		for k in w*h/60:
+			var x := 4+int(Fine.h(k,id,711)*(w-10))
+			var y := 5+int(Fine.h(id,k,712)*(h-12))
+			Fine.box(im,x,y,2+k%4,1,Fine.tone(base,0.22 if k%3 else -0.24))
+		for k in 5:
+			var p := Vector2(Fine.h(k,id,713)*w,Fine.h(k,id,714)*h)
+			for j in 26:
+				p += Vector2(Fine.h(j,k,715)*3-1.2,Fine.h(k,j,716)*2-0.6)
+				Fine.px(im,int(p.x),int(p.y),Fine.tone(base,-0.42))
+		_tops[key] = ImageTexture.create_from_image(im)
+	return _tops[key]
 
 const BENCHES = [Vector2(797,522),Vector2(232,270),Vector2(1011,382),Vector2(378,533),Vector2(391,282),Vector2(570,541)]
 

@@ -76,6 +76,7 @@ grep -q "SCN 34b lair walk=true buy_room=true enter_room=true" <<< "$out" || { e
 grep -q "SCN 34a karim_idle follows=true camera_on_hero=true" <<< "$out" || { echo "ПЛОХО: Карим без управления держит камеру или не идёт следом"; fail=1; }
 grep -q "SCN 34 coop .*ok=true" <<< "$out" || { echo "ПЛОХО: кооп"; fail=1; }
 grep -q "SCN 35 streets ok=true" <<< "$out" || { echo "ПЛОХО: улицы и заказы"; fail=1; }
+grep -q "SCN 41 graphics ok=true" <<< "$out" || { echo "ПЛОХО: живая улица, бьющиеся вещи, сезоны, портреты"; fail=1; }
 grep -q "SCN 36 atmosphere ok=true" <<< "$out" || { echo "ПЛОХО: тени, погода и анимация"; fail=1; }
 grep -q "SCN 40 footwork ok=true" <<< "$out" || { echo "ПЛОХО: шаги и боевые позы"; fail=1; }
 grep -q "SCN 39 duel ok=true" <<< "$out" || { echo "ПЛОХО: парирование, серия и перезарядка"; fail=1; }

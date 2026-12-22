@@ -12201,6 +12201,8 @@ func _run_scenarios() -> void:
 	out.append("39 duel ok=%s"%str(preload("res://tools/duel_test.gd").run(self)))
 	out.append("38 workshop ok=%s"%str(preload("res://tools/workshop_test.gd").run(self)))
 	out.append("36 atmosphere ok=%s" % str(preload("res://tools/atmosphere_test.gd").run(self)))
+	var pretty: Array = preload("res://tools/graphics_test.gd").run(self)
+	out.append("41 graphics ok=%s %s" % [str(pretty.is_empty()), ",".join(pretty)])
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(save_path))
 	for l in out:
 		print("SCN ", l)

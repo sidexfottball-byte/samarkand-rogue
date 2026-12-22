@@ -740,8 +740,7 @@ func draw_inside(g,c) -> void:
 		for i in 3:
 			var r: Rect2 = ROOFS[i]
 			c.draw_rect(Rect2(r.position,r.size+Vector2(0,65)),Color("5b3940"))
-			tiles(c,r,Color("80574d"),Color("bb865c") if day else Color("895e51"))
-			c.draw_rect(r,Color("e2ad75"),false,7)
+			c.draw_texture_rect(Decor.roof_top(r.size,sector+i,day),Rect2(r.position,Vector2(r.size.x,r.size.y+24)),false)
 			for k in 8:
 				c.draw_rect(Rect2(r.position+Vector2(42*k,-12),Vector2(25,15)),Color("d79d67"))
 			var center := r.get_center()
@@ -751,8 +750,6 @@ func draw_inside(g,c) -> void:
 			Pix.spr(c,"plant",r.position+Vector2(280,70),3)
 			for k in 3:
 				Decor.block(c,center.x-26,center.y-13+k*12,52,4,Color("bd8850"))
-			for k in 4:
-				Decor.block(c,r.position.x+12,r.end.y-21-k*5,r.size.x-24,3,Color("875041"))
 			Decor.facade(c,r,sector+i,day)
 			preload("res://city.gd").rooftop(c,r,g.time,day,sector+i)
 			# Верх лестницы возле переднего края, отдельно от люка в дом.
