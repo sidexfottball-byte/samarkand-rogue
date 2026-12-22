@@ -320,6 +320,10 @@ func prop(c,nm: String,p: Vector2):
 func gust(p: Vector2) -> float:
 	return sin(elapsed*1.3-p.x*0.006)*0.7+0.45*sin(elapsed*3.1-p.x*0.013+p.y*0.004)
 
+# полотна всех лучей кадра уходят на экран одним вызовом
+var ray_pts := PackedVector2Array()
+var ray_cols := PackedColorArray()
+var ray_ids := PackedInt32Array()
 func shaft(c,p: Vector2,offset: Vector2,w: float,amount: float):
 	if amount<0.003:
 		return
@@ -328,7 +332,10 @@ func shaft(c,p: Vector2,offset: Vector2,w: float,amount: float):
 		var v := Vector2(w*(1.1-0.21*j),0)
 		var a := Color(tint,amount*(0.21 if j<3 else 0.34))
 		var b := Color(tint,0)
-		c.draw_polygon(PackedVector2Array([p-v*0.31,p+v*0.31,p+offset+v,p+offset-v]),PackedColorArray([a,a,b,b]))
+		var n := ray_pts.size()
+		ray_pts.append_array([p-v*0.31,p+v*0.31,p+offset+v,p+offset-v])
+		ray_cols.append_array([a,a,b,b])
+		ray_ids.append_array([n,n+1,n+2,n,n+2,n+3])
 	for k in 13:
 		var u := fposmod(k*0.618+elapsed*0.045,1)
 		var at := p+offset*u+Vector2(sin(k*17+elapsed)*w*(0.15+u*0.5),0)
@@ -379,6 +386,9 @@ func airborne(g,c,o: Vector2):
 	if shelter:
 		return
 	if beam>0.02:
+		ray_pts.clear()
+		ray_cols.clear()
+		ray_ids.clear()
 		for room in g.lvl.rooms:
 			if room[5] in COVER:
 				continue
@@ -392,8 +402,13 @@ func airborne(g,c,o: Vector2):
 				if x+dx<rect.position.x or x+dx>rect.end.x:
 					continue
 				var p := Vector2(x,rect.position.y-66)
+				# луч за краем экрана не рисуем
+				if p.y>o.y+760 or p.y+high<o.y-40 or maxf(x,x+dx)+210<o.x-40 or minf(x,x+dx)-125>o.x+1320:
+					continue
 				shaft(c,p,Vector2(dx,high),112,beam*0.47)
 				shaft(c,p+Vector2(86,0),Vector2(dx,high*0.91),24,beam*0.33)
+		if not ray_ids.is_empty():
+			RenderingServer.canvas_item_add_triangle_array(c.get_canvas_item(),ray_ids,ray_pts,ray_cols)
 	weather_pass(c,o)
 	drifting(g,c,o)
 

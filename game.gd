@@ -364,6 +364,7 @@ class Hero:
 
 
 class Enemy:
+	var cone: Array = []             # край конуса зрения: место, взгляд, дальность, точки
 	var type := "guard"
 	var pos := Vector2.ZERO
 	var face := 0.0
@@ -5624,9 +5625,7 @@ func _draw_marks() -> void:
 				_draw_mark(e)
 
 
-func _draw_cone(e: Enemy) -> void:
-	var half := _fov_half(e)
-	var rng := _sight(e)
+func _cone_edge(e: Enemy, half: float, rng: float) -> PackedVector2Array:
 	var pts := PackedVector2Array([e.pos + Vector2(0, -6)])
 	var n := 16
 	for i in range(n + 1):
@@ -5640,6 +5639,20 @@ func _draw_cone(e: Enemy) -> void:
 				break
 			r += 14.0
 		pts.append(e.pos + Vector2(0, -6) + dir * r)
+	return pts
+
+
+func _draw_cone(e: Enemy) -> void:
+	var half := _fov_half(e)
+	var rng := _sight(e)
+	# стоящий смотрит туда же: край не пересчитываем. У идущего раз в три кадра, между ними конус едет с ним
+	var turned := absf(angle_difference(e.face, e.cone[1])) if not e.cone.is_empty() else 9.0
+	var stale: bool = turned > 0.12 or absf(rng - e.cone[2]) > 12.0
+	if not stale and (turned > 0.004 or absf(rng - e.cone[2]) > 1.0 or e.pos.distance_squared_to(e.cone[0]) > 0.01):
+		stale = (Engine.get_process_frames() + e.get_instance_id() / 64) % 3 == 0
+	if stale:
+		e.cone = [e.pos, e.face, rng, _cone_edge(e, half, rng)]
+	var pts: PackedVector2Array = Transform2D(0.0, e.pos - e.cone[0]) * (e.cone[3] as PackedVector2Array)
 	var col := Color(1.0, 0.92, 0.45, 0.13)
 	if e.type == "merchant":
 		col = Color(0.65, 0.9, 1.0, 0.11 + 0.25 * clampf(e.notice, 0.0, 1.0))

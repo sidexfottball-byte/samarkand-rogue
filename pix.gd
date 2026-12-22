@@ -1596,14 +1596,21 @@ static func weapon(c: CanvasItem, name: String, pos: Vector2, ang: float, s: int
 	c.draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 
 
+static var _blot: ImageTexture
 static func shadow(c: CanvasItem, pos: Vector2, rx: float, a: float = 0.4) -> void:
-	# мягкая тень из трёх слоёв
-	c.draw_set_transform(pos, 0.0, Vector2(1.0, 0.4))
-	var k := a / 0.4
-	c.draw_circle(Vector2.ZERO, rx * 1.25, Color(0.02, 0.01, 0.06, 0.12 * k))
-	c.draw_circle(Vector2.ZERO, rx * 0.95, Color(0.02, 0.01, 0.06, 0.16 * k))
-	c.draw_circle(Vector2.ZERO, rx * 0.65, Color(0.02, 0.01, 0.06, 0.22 * k))
-	c.draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+	# мягкая тень из трёх слоёв, запечённых в одну картинку: круги по одному тормозили людные места
+	if _blot == null:
+		var im := Image.create(128, 128, false, Image.FORMAT_RGBA8)
+		for y in 128:
+			for x in 128:
+				var d := Vector2(x - 63.5, y - 63.5).length() / 64.0 * 1.25
+				var clear := 1.0
+				for ring: Array in [[1.25, 0.12], [0.95, 0.16], [0.65, 0.22]]:
+					clear *= 1.0 - ring[1] * clampf((ring[0] - d) * 51.2 + 0.5, 0.0, 1.0)
+				im.set_pixel(x, y, Color(1, 1, 1, 1.0 - clear))
+		_blot = ImageTexture.create_from_image(im)
+	var r := Vector2(rx, rx * 0.4) * 1.25
+	c.draw_texture_rect(_blot, Rect2(pos - r, r * 2.0), false, Color(0.02, 0.01, 0.06, a / 0.4))
 
 
 # Длинная тень от высоких предметов: свет идёт от факелов на северной стене, тень падает на юг.
