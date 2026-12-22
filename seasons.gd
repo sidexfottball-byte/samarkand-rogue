@@ -79,13 +79,19 @@ static func carpet(lvl, trees: Array[Vector2]) -> void:
 	lvl.floor_im = null
 	if im == null or not FALL.has(lvl.season) or trees.is_empty():
 		return
+	scatter(im, lvl, trees)
+	lvl.texture.update(im)
+
+
+static func scatter(im: Image, lvl, trees: Array[Vector2]) -> void:
+	if not FALL.has(lvl.season):
+		return
 	for at in trees:
 		var c := (at / 1.5).round() + Vector2(1, 10)
 		for k in (102 if lvl.season == 0 else 138):
 			var a := F.h(k, int(c.x), 411) * TAU
 			var r := sqrt(F.h(int(c.y), k, 412)) * 52.0
 			_leaf(im, lvl, int(c.x + cos(a) * r), int(c.y + absf(sin(a)) * r * 0.62), FALL[lvl.season], k)
-	lvl.texture.update(im)
 
 
 # лепестки и листья: гуще у стен, куда их сметает ветер
@@ -123,7 +129,7 @@ static func winter(im: Image, lvl) -> void:
 		for i in 4:
 			for j in 4:
 				fronts[Vector2i(f["p"].x / 16 + i, f["p"].y / 16 - 1 - j)] = true
-	var arches: Array = lvl.DISTRICTS[lvl.key]["pish"]
+	var arches: Array = lvl.def["pish"]
 	for ps in arches:
 		var half: float = float(ps[2]) + 12.0
 		for i in range(floori((ps[0] * 2 - half) / T), ceili((ps[0] * 2 + half) / T)):

@@ -2,7 +2,7 @@ extends RefCounted
 # Живая улица: дети в салки, старики за чаем, пар над едой, дым, мухи, голуби.
 # Всё это только видно: люди отсюда не входят в список enemies, вора не замечают и дорогу не загораживают.
 const Pix = preload("res://pix.gd")
-const PLAY := {"bazaar": [Rect2i(24, 24, 22, 13)], "shahizinda": [Rect2i(28, 9, 8, 19)], "mahalla": [Rect2i(24, 18, 16, 8)]}
+const PLAY := {"bazaar": [Rect2i(24, 24, 22, 13)], "shahizinda": [Rect2i(28, 9, 8, 19)], "mahalla": [Rect2i(24, 18, 16, 8)], "home": [Rect2i(14, 15, 36, 11)], "village": [Rect2i(6, 18, 50, 4)], "craft": [Rect2i(6, 21, 50, 5)]}
 
 var rng := RandomNumberGenerator.new()
 var g
@@ -16,13 +16,46 @@ var walkers: Array = []        # кто уходит домой на закат�
 
 
 func fill(game) -> void:
+	clear(game)
+	_see(g.props)
+	_kids()
+
+
+func clear(game) -> void:
 	g = game
 	rng.seed = 5 + hash(g.lvl.key)
 	kids.clear()
 	tea.clear()
 	steam.clear()
 	walkers.clear()
-	for p in g.props:
+	it = 0
+
+
+# в городе вор перешёл в другое место: дальние люди и дымки пропадают, у ближних столов садятся новые
+func travel(game) -> void:
+	g = game
+	var near := func(p): return g.town._close(p, g.hero.pos, 1.3)
+	kids = kids.filter(func(e): return near.call(e.pos))
+	tea = tea.filter(func(e): return near.call(e.pos))
+	steam = steam.filter(func(s): return near.call(s[0]))
+	var had := {}
+	for s in steam:
+		had[s[0].round()] = true
+	var place: Dictionary = g.town.cells[g.town.now]
+	_see(place["props"].filter(func(p): return not p["taken"] and not _smokes(had, p["pos"])))
+	if kids.is_empty():
+		_kids()
+
+
+static func _smokes(had: Dictionary, at: Vector2) -> bool:
+	for p in had:
+		if p.distance_to(at) < 80.0:
+			return true
+	return false
+
+
+func _see(list: Array) -> void:
+	for p in list:
 		var nm: String = p["name"]
 		var at: Vector2 = p["pos"]
 		if nm in ["kazan", "tandir"]:
@@ -43,6 +76,9 @@ func fill(game) -> void:
 				e.face = PI / 2.0
 				e.cyc = rng.randf_range(0, 6)
 				tea.append(e)
+
+
+func _kids() -> void:
 	if _awake():
 		for k in 4:
 			var at := _spot()
@@ -65,9 +101,10 @@ func _spot() -> Vector2:
 	var areas: Array = PLAY.get(g.lvl.key, [])
 	if areas.is_empty():
 		return Vector2(-1, -1)
+	var off := Vector2i(g.town.cell_off(g.lvl.key)) if g.town != null else Vector2i.ZERO
 	for k in 30:
 		var r: Rect2i = areas[rng.randi() % areas.size()]
-		var c := Vector2i(rng.randi_range(r.position.x, r.end.x - 1), rng.randi_range(r.position.y, r.end.y - 1))
+		var c := off + Vector2i(rng.randi_range(r.position.x, r.end.x - 1), rng.randi_range(r.position.y, r.end.y - 1))
 		if g.lvl.is_floor(c.x, c.y) and not g.lvl.astar.is_point_solid(c):
 			return g.lvl.center_of(c)
 	return Vector2(-1, -1)

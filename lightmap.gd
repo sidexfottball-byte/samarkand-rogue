@@ -12,13 +12,24 @@ var data := PackedFloat32Array()
 var solid := PackedByteArray()
 var foot := PackedInt32Array()      # для точек стены: строка пола под ней, -1 — света нет
 var posts: Array = []               # высокие предметы: [центр, радиус]
+var ox := 0                         # левый верхний угол счёта, в клетках карты
+var oy := 0
+const ROOFED := preload("res://atmosphere.gd").COVER
 
 
 func build(g) -> Dictionary:
-	var lvl = g.lvl
-	var ts: float = g.TS
-	w = int(lvl.W * ts / CELL)
-	h = int(lvl.H * ts / CELL)
+	var im := region(g.lvl, Rect2i(0, 0, g.lvl.W, g.lvl.H), {"torches": g.lvl.torches, "lamps": g.lamps, "fronts": g.lvl.city.fronts, "props": g.props}, 0)
+	return {"map": ImageTexture.create_from_image(im), "solid": _solid_texture(g.lvl)}
+
+
+# свет куска карты; вокруг берётся запас, чтобы огни соседей не обрывались на границе
+func region(lvl, box: Rect2i, from: Dictionary, margin := 7) -> Image:
+	var ts := 48.0
+	ox = box.position.x - margin
+	oy = box.position.y - margin
+	var o := Vector2(ox, oy) * ts
+	w = int((box.size.x + margin * 2) * ts / CELL)
+	h = int((box.size.y + margin * 2) * ts / CELL)
 	data.resize(w * h * 4)
 	data.fill(0.0)
 	var per := int(ts / CELL)
@@ -26,7 +37,7 @@ func build(g) -> Dictionary:
 	foot.resize(w * h)
 	for y in h:
 		for x in w:
-			solid[y * w + x] = 0 if lvl.is_floor(x / per, y / per) else 1
+			solid[y * w + x] = 0 if lvl.is_floor(ox + x / per, oy + y / per) else 1
 	for x in w:
 		# снизу вверх: стена до четырёх клеток над полом освещена так же, как пол у её подножия
 		var last := -999
@@ -53,29 +64,30 @@ func build(g) -> Dictionary:
 					break
 	foot = side
 	posts = []
-	for pr in g.props:
+	for pr in from["props"]:
 		if pr["los"] or pr["name"] in ["fountain", "tut"]:
 			for c in pr["cols"]:
-				posts.append([(pr["pos"] + c[0]) / CELL, maxf(0.7, float(c[1]) * 0.62 / CELL)])
-	for t: Vector2 in lvl.torches:
-		_spread(t + Vector2(0, 12), t + Vector2(0, 100), 330.0, 1.0, 0)
-	for lp: Vector4 in g.lamps:
+				posts.append([(pr["pos"] - o + c[0]) / CELL, maxf(0.7, float(c[1]) * 0.62 / CELL)])
+	for t: Vector2 in from["torches"]:
+		_spread(t - o + Vector2(0, 12), t - o + Vector2(0, 100), 330.0, 1.0, 0)
+	for lp: Vector4 in from["lamps"]:
 		var at := Vector2(lp.x, lp.y)
 		var base := at
-		for pr in g.props:
+		for pr in from["props"]:
 			if pr["pos"].x == lp.x and absf(pr["pos"].y - lp.y) < 90.0:
 				base = pr["pos"] + Vector2(0, 14)
-		_spread(at, base, lp.z, lp.w, 1)
-	for f in lvl.city.fronts:
-		var p := Vector2(f["p"]) * 3.0 + Vector2(96, -56)
+		_spread(at - o, base - o, lp.z, lp.w, 1)
+	for f in from["fronts"]:
+		var p := Vector2(f["p"]) * 3.0 + Vector2(96, -56) - o
 		_spread(p, p + Vector2(0, 74), 190.0, 0.85, 2)
-	_sky(g)
-	var im := Image.create(w, h, false, Image.FORMAT_RGBA8)
-	for y in h:
-		for x in w:
-			var i := (y * w + x) * 4
+	_sky(lvl)
+	var m := margin * per
+	var im := Image.create(w - m * 2, h - m * 2, false, Image.FORMAT_RGBA8)
+	for y in h - m * 2:
+		for x in w - m * 2:
+			var i := ((y + m) * w + x + m) * 4
 			im.set_pixel(x, y, Color(minf(1.0, data[i] * 0.7), minf(1.0, data[i + 1] * 0.7), minf(1.0, data[i + 2] * 0.7), data[i + 3]))
-	return {"map": ImageTexture.create_from_image(im), "solid": _solid_texture(lvl)}
+	return im
 
 
 # сетка стен для движущихся фонарей: их тени шейдер считает сам
@@ -137,25 +149,28 @@ func _clear(a: Vector2, b: Vector2, near: Array) -> bool:
 
 
 # улица открыта небу, в залах полумрак, переход размыт
-func _sky(g) -> void:
-	var lvl = g.lvl
-	var per := int(g.TS / CELL)
+func _sky(lvl) -> void:
+	var per := int(48.0 / CELL)
+	var tw := w / per
+	var th := h / per
 	var open := PackedFloat32Array()
-	open.resize(lvl.W * lvl.H)
-	for y in lvl.H:
-		for x in lvl.W:
-			var name: String = lvl.room_name_at(x, mini(lvl.H - 1, y))
-			if not lvl.is_floor(x, y):
+	open.resize(tw * th)
+	for y in th:
+		for x in tw:
+			var tx: int = ox + x
+			var ty: int = oy + y
+			var name: String = lvl.room_name_at(tx, ty)
+			if not lvl.is_floor(tx, ty):
 				for k in range(1, 4):
-					if lvl.is_floor(x, y + k):
-						name = lvl.room_name_at(x, y + k)
+					if lvl.is_floor(tx, ty + k):
+						name = lvl.room_name_at(tx, ty + k)
 						break
-			open[y * lvl.W + x] = 0.42 if name in g.air.COVER else (0.8 if name == "alley" else 1.0)
+			open[y * tw + x] = 0.42 if name in ROOFED else (0.8 if name == "alley" else 1.0)
 	for y in h:
 		for x in w:
 			var fx := (x + 0.5) / per - 0.5
 			var fy := (y + 0.5) / per - 0.5
-			var x0 := clampi(floori(fx), 0, lvl.W - 2)
-			var y0 := clampi(floori(fy), 0, lvl.H - 2)
-			var i: int = y0 * lvl.W + x0
-			data[(y * w + x) * 4 + 3] = lerpf(lerpf(open[i], open[i + 1], clampf(fx - x0, 0, 1)), lerpf(open[i + lvl.W], open[i + lvl.W + 1], clampf(fx - x0, 0, 1)), clampf(fy - y0, 0, 1))
+			var x0 := clampi(floori(fx), 0, tw - 2)
+			var y0 := clampi(floori(fy), 0, th - 2)
+			var i: int = y0 * tw + x0
+			data[(y * w + x) * 4 + 3] = lerpf(lerpf(open[i], open[i + 1], clampf(fx - x0, 0, 1)), lerpf(open[i + tw], open[i + tw + 1], clampf(fx - x0, 0, 1)), clampf(fy - y0, 0, 1))

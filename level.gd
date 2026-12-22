@@ -5,8 +5,8 @@ extends RefCounted
 const Pix := preload("res://pix.gd")
 const TILE := 16
 const TS := 48.0
-const W := 64
-const H := 44
+var W := 64
+var H := 44
 
 # Районы: комнаты (x, y, ширина, высота, шаг факелов, название), коридоры (x, y, ширина, высота),
 # ковры (x, y, ширина, высота, зерно), ворота на выход (плитка верхнего левого угла арки),
@@ -151,6 +151,8 @@ const DISTRICTS := {
 static var _tex_cache := {}   # запечённые картинки районов: не печём заново при каждом забеге
 
 var key := "bazaar"
+var def := {}                 # описание карты: свой район из списка или кусок города из town.gd
+var open_edge := false         # кусок города: за краем картинки улица продолжается
 var route_variant := 0
 var city := preload("res://city.gd").new()
 var rooms: Array = []
@@ -169,8 +171,15 @@ var start_pos := Vector2(6.5, 35.5)
 var bell_pos := Vector2(20.5, 34.6)
 
 
+# описание района: старые лежат здесь, новые места города — в places.gd
+static func map_of(id: String) -> Dictionary:
+	return DISTRICTS[id] if DISTRICTS.has(id) else load("res://places.gd").MAPS[id]
+
+
 func build() -> void:
-	var d: Dictionary = DISTRICTS[key]
+	if def.is_empty():
+		def = map_of(key)
+	var d := def
 	look = d.get("look", key)
 	rooms = d["rooms"]
 	halls = d["halls"].duplicate()
@@ -185,6 +194,18 @@ func build() -> void:
 	gate_pos = Vector2((gate_tile.x + 1) * TS, (gate_tile.y + 3.4) * TS)
 	start_pos = d["start"]
 	bell_pos = d["bell"]
+	_dig()
+	_find_way()
+	if _tex_cache.has(cache_id):
+		texture = _tex_cache[cache_id][0]
+		torches = _tex_cache[cache_id][1]
+	else:
+		_bake()
+		_tex_cache[cache_id] = [texture, torches]
+
+
+# сетка пола и фасады, без картинки
+func _dig() -> void:
 	grid = []
 	for y in H:
 		var row := []
@@ -196,6 +217,9 @@ func build() -> void:
 	for r in halls:
 		_carve(r[0], r[1], r[2], r[3])
 	city.plan(self)
+
+
+func _find_way() -> void:
 	astar = AStarGrid2D.new()
 	astar.region = Rect2i(0, 0, W, H)
 	astar.cell_size = Vector2(1, 1)
@@ -205,12 +229,6 @@ func build() -> void:
 		for x in W:
 			if not is_floor(x, y):
 				astar.set_point_solid(Vector2i(x, y), true)
-	if _tex_cache.has(cache_id):
-		texture = _tex_cache[cache_id][0]
-		torches = _tex_cache[cache_id][1]
-	else:
-		_bake()
-		_tex_cache[cache_id] = [texture, torches]
 
 
 func _carve(x: int, y: int, w: int, h: int) -> void:
@@ -221,7 +239,10 @@ func _carve(x: int, y: int, w: int, h: int) -> void:
 
 func is_floor(x: int, y: int) -> bool:
 	if x < 0 or y < 0 or x >= W or y >= H:
-		return false
+		if not open_edge:
+			return false
+		x = clampi(x, 0, W - 1)
+		y = clampi(y, 0, H - 1)
 	return grid[y][x] == 1
 
 
@@ -242,7 +263,7 @@ func room_name_at(x: int, y: int) -> String:
 
 # в арыке (не на мостике): шаги плещут
 func in_arik(p: Vector2) -> bool:
-	var d: Dictionary = DISTRICTS[key]
+	var d := def
 	var t := tile_of(p)
 	for b in d.get("bridges", []):
 		if t.x >= b[0] and t.y >= b[1] and t.x < b[0] + b[2] and t.y < b[1] + b[3]:
@@ -265,9 +286,48 @@ const F := preload("res://fine.gd")
 const M := preload("res://masonry.gd")
 const GLAZE := {"bazaar":Color("2f7f7e"),"mahalla":Color("a15e39"),"registan":Color("375697"),"shahizinda":Color("177e91"),"palace":Color("903d50")}
 
+static var _busy := Mutex.new()   # картинку печёт кто-то один: заготовки у рисовальщиков общие
+func paint_alone() -> Image:
+	_busy.lock()
+	var im := _paint()
+	_busy.unlock()
+	return im
+
+
 func _bake() -> void:
+	floor_im = paint_alone()
+	texture = ImageTexture.create_from_image(floor_im)
+
+
+# факелы висят на лицевых стенах с шагом комнаты
+func _torch_cells() -> Array:
+	var d := def
+	var torch_cells := []
+	for y in H:
+		for x in range(1, W - 1):
+			if is_floor(x, y) or not is_floor(x, y + 1):
+				continue
+			if is_floor(x - 1, y) or is_floor(x + 1, y):
+				continue
+			var st := room_step_at(x, y + 1)
+			if st == 0 or x % st != st / 2:
+				continue
+			if x >= gate_tile.x - 2 and x <= gate_tile.x + 3 and y == gate_tile.y + 1:
+				continue
+			var in_pish := false
+			for ps in d["pish"]:
+				if y == ps[1] + 1 and absf(float(x * TILE + 8 - int(ps[0]))) < float(ps[2]) / 2.0 + 6.0:
+					in_pish = true
+			if in_pish:
+				continue
+			torch_cells.append(Vector2i(x, y))
+	return torch_cells
+
+
+# вся картинка района; работает и в фоновом потоке
+func _paint() -> Image:
 	var p: Dictionary = Pix.PAL[look]
-	var d: Dictionary = DISTRICTS[key]
+	var d := def
 	var N := F.T
 	var im := Image.create(W * N, H * N, false, Image.FORMAT_RGBA8)
 	im.fill(p["void"])
@@ -278,7 +338,9 @@ func _bake() -> void:
 			if not is_floor(x, y):
 				continue
 			var rn := room_name_at(x, y)
-			if rn in d.get("soil", []):
+			if rn == "road":
+				F.flagstones(im, Pix.PAL["bazaar"], x, y)
+			elif rn in d.get("soil", []):
 				F.cotton(im, x, y)
 			elif rn in d.get("grass", []):
 				F.meadow(im, x, y)
@@ -311,6 +373,9 @@ func _bake() -> void:
 		_trails(im, p)
 	# арыки и мостики
 	for a in d.get("ariks", []):
+		if mini(a[2], a[3]) > 1:
+			M.river(im, Rect2i(a[0], a[1], a[2], a[3]))
+			continue
 		for yy in range(a[1], a[1] + a[3]):
 			for xx in range(a[0], a[0] + a[2]):
 				M.arik(im, xx, yy, a[2] >= a[3])
@@ -325,26 +390,7 @@ func _bake() -> void:
 	if d.has("medallion"):
 		var m: Array = d["medallion"]
 		M.medallion(im, p, m[0] * 2, m[1] * 2, m[2] * 2)
-	# факелы: по лицевым стенам
-	var torch_cells := []
-	for y in H:
-		for x in range(1, W - 1):
-			if is_floor(x, y) or not is_floor(x, y + 1):
-				continue
-			if is_floor(x - 1, y) or is_floor(x + 1, y):
-				continue
-			var st := room_step_at(x, y + 1)
-			if st == 0 or x % st != st / 2:
-				continue
-			if x >= gate_tile.x - 2 and x <= gate_tile.x + 3 and y == gate_tile.y + 1:
-				continue
-			var in_pish := false
-			for ps in d["pish"]:
-				if y == ps[1] + 1 and absf(float(x * TILE + 8 - int(ps[0]))) < float(ps[2]) / 2.0 + 6.0:
-					in_pish = true
-			if in_pish:
-				continue
-			torch_cells.append(Vector2i(x, y))
+	var torch_cells := _torch_cells()
 	var torch_xs := []
 	for c in torch_cells:
 		torch_xs.append(c.x * TILE + 8)
@@ -379,11 +425,15 @@ func _bake() -> void:
 		var cx: int = c.x * N + 16
 		var top: int = (c.y - 1) * N
 		im.blend_rect(tb, Rect2i(Vector2i.ZERO, tb.get_size()), Vector2i(cx - 4, top + 24))
-		torches.append(Vector2(c.x * TILE + 9, (c.y - 1) * TILE + 15) * 3.0)
-	M.gate(im, p, gate_tile.x * N, gate_tile.y * N)
+		torches.append(flame_at(c))
+	if gate_tile.x >= 0:
+		M.gate(im, p, gate_tile.x * N, gate_tile.y * N)
 	preload("res://seasons.gd").paint(im, self, season)
-	texture = ImageTexture.create_from_image(im)
-	floor_im = im
+	return im
+
+
+static func flame_at(c: Vector2i) -> Vector2:
+	return Vector2(c.x * TILE + 9, (c.y - 1) * TILE + 15) * 3.0
 
 
 # натоптанные дорожки: камень светлее и глаже там, где ходят от двора к двору

@@ -5,7 +5,9 @@ const Pix = preload("res://pix.gd")
 const NAMES = ["Ясно","Дождь","Туман","Песчаная буря"]
 const KEYS = ["clear","rain","fog","sand"]
 const SHADE = {"stall":Vector2(124,104),"pillar":Vector2(38,107),"fountain":Vector2(120,74),"lampstand":Vector2(27,95),"tut":Vector2(112,113)}
-const COVER = ["vault","library","house","mosque","tillakori","tomb","throne","treasury","dungeon","harem","gallery","guardhall","m_w1","m_w2","m_w3","m_e1","m_e2","m_e3","s_dark","s_shop","s_cellar","s_exam"]
+const COVER = ["vault","library","house","mosque","tillakori","tomb","throne","treasury","dungeon","harem","gallery","guardhall","m_w1","m_w2","m_w3","m_e1","m_e2","m_e3","s_dark","s_shop","s_cellar","s_exam",
+	"ks_hall","ks_guard","ks_treasury","ks_prison","ks_barracks","ks_stores","gr_tomb","gr_crypt","gr_medrese","gr_khanaka","bb_main","bb_west","bb_east",
+	"ob_hall","ob_books","ob_tools","ob_vault","cr_forge","cr_weavers","cv_cell1","cv_cell2","cv_cell3","cv_stable","cv_store","cv_owner","rc_house","hm_shop","sl_den","og_chapel","og_kariz","og_cave"]
 const SNOW_TRACK := 45.0      # сколько секунд виден след вора на снегу
 var forced := -1
 var kind := 0
@@ -80,7 +82,7 @@ func setup(g):
 func plant_cotton(g):
 	rows.clear()
 	for room in g.lvl.rooms:
-		if not room[5] in g.lvl.DISTRICTS[g.lvl.key].get("soil",[]):
+		if not room[5] in g.lvl.def.get("soil",[]):
 			continue
 		var y: float = room[1]*48+38
 		while y<(room[1]+room[3])*48-6:
@@ -90,7 +92,7 @@ func plant_cotton(g):
 			while x<(room[0]+room[2])*48-14:
 				var p := Vector2(x+Pix._h(int(x),n,5)*10-5,y)
 				var free: bool = g.lvl.is_floor(int(p.x/48),int(p.y/48)) and not g.lvl.in_arik(p) and not g.lvl.in_arik(p+Vector2(20,0)) and not g.lvl.in_arik(p-Vector2(20,0)) and Pix._h(int(x),n,6)>0.08
-				for b in g.lvl.DISTRICTS[g.lvl.key].get("bridges",[]):
+				for b in g.lvl.def.get("bridges",[]):
 					if Rect2(b[0]*48-60,b[1]*48-40,b[2]*48+120,b[3]*48+80).has_point(p): free = false
 				for pr in g.props:
 					if absf(pr.pos.x-p.x)<46 and absf(pr.pos.y-p.y)<40: free = false

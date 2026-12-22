@@ -43,6 +43,8 @@ func current(g) -> String:
 
 func text(g) -> String:
 	if STEPS[step][1] == "goal":
+		if g.town != null:
+			return "Бери всё, что плохо лежит, и неси домой. M — карта, стрелка под часами ведёт к дому"
 		if g.lvl.key != "bazaar":
 			return "Цель: забрать добычу и уйти с ней через ворота или люк"
 		if g.hero.key:
@@ -97,7 +99,7 @@ func update(g, dt: float) -> void:
 		step = _first_play()
 		t = 0.0
 	# сбежал из района раньше, чем кончились подсказки про цель
-	if STEPS[step][1] == "goal" and (g.mode == "win" or (g.mode == "play" and g.district > g.start_district)):
+	if STEPS[step][1] == "goal" and (g.mode == "win" or (g.mode == "play" and g.town == null and g.district > g.start_district)):
 		finish(g)
 		return
 	var id := current(g)

@@ -201,9 +201,12 @@ const STALLS := [["Пряности", 18], ["Ткани", 24], ["Лампы", 14
 const PORTABLE := ["kumgan", "candle", "suzani"]
 
 # районы забега по порядку: ворота одного ведут в следующий, ворота последнего — домой с победой
-const DISTRICTS := ["bazaar", "registan", "mahalla", "shahizinda", "palace", "school"]
-const GOAL_VALUE := {"bazaar": 100, "registan": 200, "mahalla": 150, "shahizinda": 180, "palace": 250, "school": 0}   # сколько стоит цель района при сдаче
-const DTEXT := {
+# первые шесть — отдельные карты, остальные — новые места (places.gd). В игре все они части одного города (town.gd)
+const Places := preload("res://places.gd")
+const Town := preload("res://town.gd")
+const DISTRICTS := ["bazaar", "registan", "mahalla", "shahizinda", "palace", "school", "home", "koksaray", "gur", "bibi", "observatory", "craft", "caravan", "rich", "slums", "village", "oldgrave"]
+var GOAL_VALUE := {"bazaar": 100, "registan": 200, "mahalla": 150, "shahizinda": 180, "palace": 250, "school": 0}   # сколько стоит цель района при сдаче
+var DTEXT := {
 	"bazaar": {
 		"name": "Базар", "sub": "Ночной базар Сиаб",
 		"goal_line": "Цель: ключ из хранилища — и к северным воротам",
@@ -350,6 +353,8 @@ class Enemy:
 	var cd := 0.0
 	var armed := true
 	var straw := false       # чучело на уроке: стоит, не видит и не слышит
+	var gang := false        # разбойник: сам за себя, стражу не зовёт
+	var loot := 0            # что разбойник отобрал у вора
 	var wid := "spear"
 	var flash := 0.0
 	var t := 0.0
@@ -509,6 +514,12 @@ var lair_msg_t := 0.0
 var lmb_prev := false
 var start_lair := true
 var district := 0             # номер района в DISTRICTS
+var town = null               # весь город одной картой (town.gd); null — отдельный район или урок
+var city_on := false          # --district=city: город и в проверках
+var build_off := Vector2.ZERO # куда сдвинуты вещи, пока строится место города, плитки
+var blink := 0.0              # затемнение, когда вор лезет в колодец или на леса
+var places_seen: Array = ["home"]   # где вор уже бывал: оттуда можно начинать
+var trespass_was := false
 var traps: Array = []         # плиты-ловушки Шахи-Зинды: {t, seen, sprung}
 var start_district := 0       # с какого района начинать (для проверок и снимков: --district=registan)
 var trophies := 0             # цели прошлых районов этого забега (ключ Базара), сдаются вместе с добычей
@@ -559,6 +570,10 @@ var dest := "bazaar"          # куда выходить из логова: Б�
 func _ready() -> void:
 	texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	randomize()
+	GOAL_VALUE.merge(Places.VALUE)
+	AIR.merge(Places.AIR)
+	for id in Places.NAMES:
+		DTEXT[id] = Places.text(id)
 	if "--seed" in OS.get_cmdline_user_args():
 		seed(7)
 	if DisplayServer.get_name() != "headless":
@@ -599,7 +614,12 @@ func _ready() -> void:
 		if a == "--day":
 			daytime = true
 		if a.begins_with("--district="):
+			city_on = a.begins_with("--district=city")
 			start_district = maxi(0, DISTRICTS.find(a.substr(11)))
+			if city_on:
+				# --district=city или --district=city:registan
+				dest = a.substr(16) if a.length() > 16 else "home"
+				daytime = true
 		if a.begins_with("--tp="):
 			var parts := a.substr(5).split(",")
 			shot_tp = Vector2(float(parts[0]), float(parts[1]))
@@ -677,6 +697,13 @@ func _ready() -> void:
 				# --district=school --demo=lesson:НОМЕР — урок с этого шага
 				school.jump(self, hero.coins)
 				hero.coins = 0
+			elif parts[0] == "map":
+				hero.coins = 0
+				places_seen = ["home", "bazaar", "registan", "mahalla", "craft", "slums", "caravan", "village"]
+				if town != null:
+					town.mark = "registan"
+				pause.open_map(self)
+				pause._map_reveal = 1.0
 			elif parts[0] == "escape":
 				_escape()
 			elif parts[0] == "win":
@@ -802,8 +829,14 @@ func _load_save() -> void:
 					pantry.append({"id": String(it["id"]), "day": int(it.get("day", 1))})
 			garden_day = int(d.get("garden_day", day_n))
 			dest = String(d.get("dest", "bazaar"))
-			if not (dest in DISTRICTS) or dest == "registan":
-				dest = "bazaar"
+			if not (dest in DISTRICTS) or dest == "school":
+				dest = "home"
+			for id in d.get("seen", []):
+				if id in DISTRICTS and not (id in places_seen):
+					places_seen.append(id)
+			if not d.has("seen") and runs > 0:
+				# старое сохранение: в этих районах вор уже бывал
+				places_seen.append_array(["bazaar", "mahalla", "registan"])
 			hero_name = String(d.get("name", ""))
 			# старые сохранения: бесплатного ножа больше нет, все начинают с пращой
 			var fresh: bool = bool(d.get("sling_start", false))
@@ -901,7 +934,7 @@ func _save() -> void:
 	var f := FileAccess.open(save_path, FileAccess.WRITE)
 	if f == null:
 		return
-	f.store_string(JSON.stringify({"streets": streets.data(), "tutor": tutor.data(), "bank": bank, "runs": runs, "up": up, "day": daytime, "blades": blades_own, "scripts": scripts, "hunger": hunger, "clock": clock, "day_n": day_n, "rooms": rooms_open, "furn": furn_stock, "placed": placed, "rested": rested, "clothes": clothes_own, "worn": worn, "stash": stash, "heat": heat, "hot_stock": hot_stock, "hot_slots": hot_slots, "jail": jail, "beds": beds, "pantry": pantry, "garden_day": garden_day, "pen": pen, "dest": dest, "name": hero_name, "story": story, "diff": difficulty, "kit": kit, "kits": kits_own, "inv": stock_inv, "inventory_hand": stock_hand, "larder": larder, "furn_pos": furn_pos,"hall_v2":true, "decor": decor, "sling_start": true, "music": music_on}))
+	f.store_string(JSON.stringify({"streets": streets.data(), "tutor": tutor.data(), "bank": bank, "runs": runs, "up": up, "day": daytime, "blades": blades_own, "scripts": scripts, "hunger": hunger, "clock": clock, "day_n": day_n, "rooms": rooms_open, "furn": furn_stock, "placed": placed, "rested": rested, "clothes": clothes_own, "worn": worn, "stash": stash, "heat": heat, "hot_stock": hot_stock, "hot_slots": hot_slots, "jail": jail, "beds": beds, "pantry": pantry, "garden_day": garden_day, "pen": pen, "dest": dest, "seen": places_seen, "name": hero_name, "story": story, "diff": difficulty, "kit": kit, "kits": kits_own, "inv": stock_inv, "inventory_hand": stock_hand, "larder": larder, "furn_pos": furn_pos,"hall_v2":true, "decor": decor, "sling_start": true, "music": music_on}))
 	autosave_elapsed = 0.0
 
 
@@ -1039,7 +1072,9 @@ func _new_run(begin_excursion: bool = true) -> void:
 	hero.purse0 = 0
 	var to_d: int = start_district if start_district != 0 else maxi(0, DISTRICTS.find(dest))
 	if begin_excursion:
-		if not (DISTRICTS[to_d] in DAY_DISTRICTS):
+		if _use_city():
+			daytime = _clock_is_day()     # в городе время идёт само
+		elif not (DISTRICTS[to_d] in DAY_DISTRICTS):
 			daytime = false
 		if daytime:
 			var purse := mini(bank, 60)
@@ -1065,19 +1100,37 @@ func _new_run(begin_excursion: bool = true) -> void:
 	_spawn_p2()
 
 
+# В настоящей игре вор выходит в общий город. Уроки, проверки и снимки могут открыть один район отдельно.
+func _use_city() -> bool:
+	return city_on or live and not scn and start_district == 0
+
+
 # загрузка района: карта, предметы, стража, свет. Герой и его добыча переходят как есть.
 func _load_district() -> void:
 	var dk: String = DISTRICTS[district]
+	var big := _use_city()
 	# в Регистан вор приходит затемно: там пока только ночь
-	var dusk_walk := dk in ["registan", "mahalla"] and _clock_is_day()
+	var dusk_walk := not big and dk in ["registan", "mahalla"] and _clock_is_day()
 	if dusk_walk:
 		_advance_clock_to(NIGHT_START)
-	lvl = Lvl.new()
-	lvl.key = dk
-	lvl.route_variant = runs%3 if dk in ["mahalla","bazaar"] else 0
-	lvl.season = season()
 	var t0 := Time.get_ticks_msec()
-	lvl.build()
+	var old = town
+	if old != null:
+		old.finish_work()
+	town = null
+	if big:
+		lvl = Town.new()
+		lvl.season = season()
+		lvl.build()
+		town = lvl
+		if old != null and old.season == town.season:
+			town.adopt(old)
+	else:
+		lvl = Lvl.new()
+		lvl.key = dk
+		lvl.route_variant = runs%3 if dk in ["mahalla","bazaar"] else 0
+		lvl.season = season()
+		lvl.build()
 	if shot != "":
 		print("BAKE ", Time.get_ticks_msec() - t0, " мс")
 	RenderingServer.set_default_clear_color(Pix.PAL[lvl.look]["void"])
@@ -1097,20 +1150,64 @@ func _load_district() -> void:
 	alarm_t = 0.0
 	hero.steal = null
 	hero.pick = null
+	var first: Vector2 = town.cell_of(dk)["start"] if big else lvl.start_pos
 	for a in hero.pets:
-		a["pos"] = lvl.start_pos * TS + Vector2(-40, 10)
+		a["pos"] = first * TS + Vector2(-40, 10)
 	if friend != null:
-		friend["pos"] = lvl.start_pos * TS + Vector2(-50, 20)
+		friend["pos"] = first * TS + Vector2(-50, 20)
 		friend["go"] = null
 	if p2 != null:
-		p2["pos"] = lvl.start_pos * TS + Vector2(50, 10)
+		p2["pos"] = first * TS + Vector2(50, 10)
 	hero.trade = null
 	hero.carry = null
 	hero.hide = null
 	hero.crowd = false
 	hero.sell = null
-	hero.pos = lvl.start_pos * TS
+	hero.pos = first * TS
 	hero.face = -PI / 2.0 if dk == "registan" else 0.0
+	lamps = []
+	if big:
+		town.fill(self)
+		streets.settle(self)
+	else:
+		_fill_place(dk)
+		streets.arrive(self)
+		_spawn_grocer()
+	for a in hero.pets:
+		if a.get("own", false):
+			a["pos"] = hero.pos + Vector2(-40, 16)
+	air.setup(self)
+	puddles.fill()
+	front.fill(self)
+	if big:
+		town.watch("trees", air, "fruit_trees", func(t, at): return town._close(t, at, 1.2))
+		town.watch("shade", air, "shade", func(r, at): return town._close(r.position, at, 1.2))
+		town.watch("birds", air, "birds", func(b, at): return town._close(b.p, at, 1.2))
+		town.watch("front", front, "list", func(f, at): return town._close(f[0], at, 1.2))
+		folk.clear(self)
+	else:
+		folk.fill(self)
+	if shot_tp.x >= 0.0:
+		hero.pos = shot_tp * TS + (town.cell_off(dk) * TS if big else Vector2.ZERO)
+	_bake_light()
+	if big:
+		town.stream(self, 1.0)
+		town.ready_now(self)
+		if shot != "":
+			print("CITY ", Time.get_ticks_msec() - t0, " мс")
+	cam_f = hero.pos - Vector2(640, 360)
+	cam = cam_f.round()
+	var goal_line: String = DTEXT[dk]["goal_line"]
+	if goal_line != "":
+		_say(("Пока ты добирался, стемнело. " if dusk_walk else "") + goal_line, 6.0)
+	title_t = 3.2
+	if clean_shot:
+		msgs = []
+		title_t = 0.0
+
+
+# вещи и люди одного места. В городе вызывается для каждого места со сдвигом build_off
+func _fill_place(dk: String) -> void:
 	if dk == "registan":
 		_props_registan()
 		_enemies_registan()
@@ -1126,10 +1223,13 @@ func _load_district() -> void:
 		_enemies_palace()
 	elif dk == "school":
 		school.build(self)
-	else:
+	elif dk == "bazaar":
 		_props_bazaar()
 		_enemies_bazaar()
 		_merchants_bazaar()
+	else:
+		Places.fill(self, dk)
+		_merchants()
 	_place_hideouts(dk)
 	_place_letter(dk)
 	if dk == "bazaar":
@@ -1145,7 +1245,6 @@ func _load_district() -> void:
 		# верблюд привязан у ворот, и в люк он не пролезет: уводить только через ворота
 		if not _pen_has("camel"):
 			_prop("a_camel", 59.8, 11.8, [], false, "animal", {"animal": "camel", "owner": "Караванщик", "label": "верблюда караванщика", "time": 2.2})
-	lamps = []
 	for p in props:
 		if p["name"] == "stall":
 			lamps.append(Vector4(p["pos"].x, p["pos"].y - 55.0, 250.0, 0.8))
@@ -1156,47 +1255,32 @@ func _load_district() -> void:
 		elif p["name"] == "astrolabe":
 			lamps.append(Vector4(p["pos"].x, p["pos"].y - 40.0, 170.0, 0.5))
 	if dk == "registan":
-		lamps.append(Vector4(32.0 * TS, 8.6 * TS, 240.0, 0.6))
-		lamps.append(Vector4(32.0 * TS, 40.0 * TS, 200.0, 0.45))
+		lamps.append(Vector4((build_off.x + 32.0) * TS, (build_off.y + 8.6) * TS, 240.0, 0.6))
+		lamps.append(Vector4((build_off.x + 32.0) * TS, (build_off.y + 40.0) * TS, 200.0, 0.45))
 	elif dk == "palace":
-		lamps.append(Vector4(32.0 * TS, 6.0 * TS, 300.0, 0.8))
-		lamps.append(Vector4(53.0 * TS, 34.0 * TS, 240.0, 0.6))
-		lamps.append(Vector4(10.0 * TS, 34.0 * TS, 200.0, 0.55))
-		lamps.append(Vector4(9.0 * TS, 14.0 * TS, 140.0, 0.4))
+		lamps.append(Vector4((build_off.x + 32.0) * TS, (build_off.y + 6.0) * TS, 300.0, 0.8))
+		lamps.append(Vector4((build_off.x + 53.0) * TS, (build_off.y + 34.0) * TS, 240.0, 0.6))
+		lamps.append(Vector4((build_off.x + 10.0) * TS, (build_off.y + 34.0) * TS, 200.0, 0.55))
+		lamps.append(Vector4((build_off.x + 9.0) * TS, (build_off.y + 14.0) * TS, 140.0, 0.4))
 	elif dk == "shahizinda":
-		lamps.append(Vector4(32.0 * TS, 6.6 * TS, 230.0, 0.6))
-		lamps.append(Vector4(21.5 * TS, 6.4 * TS, 150.0, 0.5))
-		lamps.append(Vector4(32.0 * TS, 39.0 * TS, 260.0, 0.6))
+		lamps.append(Vector4((build_off.x + 32.0) * TS, (build_off.y + 6.6) * TS, 230.0, 0.6))
+		lamps.append(Vector4((build_off.x + 21.5) * TS, (build_off.y + 6.4) * TS, 150.0, 0.5))
+		lamps.append(Vector4((build_off.x + 32.0) * TS, (build_off.y + 39.0) * TS, 260.0, 0.6))
 	elif dk == "mahalla":
-		lamps.append(Vector4(32.5 * TS, 6.4 * TS, 240.0, 0.6))
-		lamps.append(Vector4(48.0 * TS, 9.0 * TS, 260.0, 0.7))
-		lamps.append(Vector4(12.5 * TS, 9.0 * TS, 220.0, 0.55))
-		lamps.append(Vector4(6.5 * TS, 38.6 * TS, 200.0, 0.45))
-	else:
-		lamps.append(Vector4(56.5 * TS, 31.0 * TS, 260.0, 0.7))
-		lamps.append(Vector4(12.0 * TS, 11.8 * TS, 300.0, 0.8))
-		lamps.append(Vector4(57.0 * TS, 12.5 * TS, 260.0, 0.6))
-		lamps.append(Vector4(7.0 * TS, 34.5 * TS, 200.0, 0.5))
-	streets.arrive(self)
-	_spawn_grocer()
-	for a in hero.pets:
-		if a.get("own", false):
-			a["pos"] = hero.pos + Vector2(-40, 16)
-	air.setup(self)
-	puddles.fill()
-	folk.fill(self)
-	front.fill(self)
-	if shot_tp.x >= 0.0:
-		hero.pos = shot_tp * TS
-	_bake_light()
-	cam_f = hero.pos - Vector2(640, 360)
-	cam = cam_f.round()
-	var goal_line: String = DTEXT[dk]["goal_line"]
-	_say(("Пока ты добирался, стемнело. " if dusk_walk else "") + goal_line, 6.0)
-	title_t = 3.2
-	if clean_shot:
-		msgs = []
-		title_t = 0.0
+		lamps.append(Vector4((build_off.x + 32.5) * TS, (build_off.y + 6.4) * TS, 240.0, 0.6))
+		lamps.append(Vector4((build_off.x + 48.0) * TS, (build_off.y + 9.0) * TS, 260.0, 0.7))
+		lamps.append(Vector4((build_off.x + 12.5) * TS, (build_off.y + 9.0) * TS, 220.0, 0.55))
+		lamps.append(Vector4((build_off.x + 6.5) * TS, (build_off.y + 38.6) * TS, 200.0, 0.45))
+	elif dk == "bazaar":
+		lamps.append(Vector4((build_off.x + 56.5) * TS, (build_off.y + 31.0) * TS, 260.0, 0.7))
+		lamps.append(Vector4((build_off.x + 12.0) * TS, (build_off.y + 11.8) * TS, 300.0, 0.8))
+		lamps.append(Vector4((build_off.x + 57.0) * TS, (build_off.y + 12.5) * TS, 260.0, 0.6))
+		lamps.append(Vector4((build_off.x + 7.0) * TS, (build_off.y + 34.5) * TS, 200.0, 0.5))
+	if town != null and dk in ["bazaar", "home"]:
+		_spawn_grocer()
+	if town != null and dk == "palace" and not _story_seen("palace"):
+		# дворец закрыт, пока Нигора не откроет калитку
+		_prop("palace_door", 1.4, 36.0, [[Vector2(0, -20), 30.0], [Vector2(0, -68), 30.0]], true, "npc", {"label": "Ворота дворца", "say": "Заперто изнутри. Нужен свой человек во дворце.", "time": 0.0})
 
 
 # ворота пройдены: цель района становится трофеем, вор идёт в следующий район
@@ -1208,7 +1292,7 @@ func _next_district() -> void:
 
 # продавец продуктов на базаре и в махалле: мешки с ценой, без окон
 func _spawn_grocer() -> void:
-	if not (lvl.key in ["bazaar", "mahalla"]):
+	if town == null and not (lvl.key in ["bazaar", "mahalla"]):
 		return
 	var base: Vector2 = streets.clear_point(self, lvl.start_pos * TS + Vector2(230, -150))
 	var i := 0
@@ -1279,7 +1363,7 @@ func _buy_grocery(p: Dictionary) -> void:
 
 
 func _prop(name: String, tx: float, ty: float, cols: Array, los_block: bool = false, kind: String = "deco", extra: Dictionary = {}) -> Dictionary:
-	var p := {"name": name, "pos": Vector2(tx, ty) * TS, "cols": cols, "los": los_block, "kind": kind, "taken": false, "t": 0.0}
+	var p := {"name": name, "pos": (Vector2(tx, ty) + build_off) * TS, "cols": cols, "los": los_block, "kind": kind, "taken": false, "t": 0.0}
 	p.merge(extra, true)
 	props.append(p)
 	for c in cols:
@@ -1379,7 +1463,7 @@ func _props_bazaar() -> void:
 func _enemy(type: String, tx: float, ty: float, wps: Array, face: float = 0.0) -> Enemy:
 	var e := Enemy.new()
 	e.type = type
-	e.pos = Vector2(tx, ty) * TS
+	e.pos = (Vector2(tx, ty) + build_off) * TS
 	e.face = face
 	e.base_face = face
 	e.hp = int({"guard": 4, "archer": 3, "watch": 5, "hound": 2, "shield": 5}[type])
@@ -1387,7 +1471,7 @@ func _enemy(type: String, tx: float, ty: float, wps: Array, face: float = 0.0) -
 	if type == "hound":
 		e.armed = false
 	for w in wps:
-		e.wps.append(Vector2(w) * TS)
+		e.wps.append((Vector2(w) + build_off) * TS)
 	enemies.append(e)
 	return e
 
@@ -1590,7 +1674,7 @@ func _props_shahizinda() -> void:
 	_prop("grapes_plate", 9.0, 36.4, [], false, "snack", {"label": "Лепёшка паломника", "food": "Лепёшка", "fill": 12, "time": 0.6})
 	_prop("sack", 57.6, 11.0, [], false, "knives", {"time": 0.0, "amount": 2, "label": "Метательные ножи"})
 	for tr in Lvl.DISTRICTS["shahizinda"].get("traps", []):
-		traps.append({"t": Vector2i(tr[0], tr[1]), "seen": false, "sprung": false})
+		traps.append({"t": Vector2i(tr[0], tr[1]) + Vector2i(build_off), "seen": false, "sprung": false})
 
 
 func _enemies_shahizinda() -> void:
@@ -1779,16 +1863,18 @@ func _enemies_palace() -> void:
 # перстень у вора: открыты ворота, выбрана концовка
 func _ring_taken(how: String) -> void:
 	var h := hero
-	h.key = true
+	h.key = town == null
+	if town != null:
+		_trophy("palace")
 	if story.get("ending", "") == "":
 		pending_ending = how
 	_sfx("coin", null, -2.0)
 	_fx_coins(h.pos)
 	_float("Перстень Зулмат-бека!", h.pos + Vector2(-100, -100), Color("f4d03f"))
 	if how == "rob":
-		_say("Перстень твой! Уходи.", 5.0)
+		_say("Перстень твой! Уходи домой." if town != null else "Перстень твой! Уходи.", 5.0)
 	else:
-		_say("Перстень твой! Беги.", 5.0)
+		_say("Перстень твой! Беги домой." if town != null else "Перстень твой! Беги.", 5.0)
 
 
 # ---------- новые стражники: пёс-ищейка, щитоносец; пинок ----------
@@ -2358,7 +2444,7 @@ const BLADE_CHESTS := {"Сундук с монетами": "blade_pchak", "Су�
 
 func _place_hideouts(dk: String) -> void:
 	for p in props:
-		var pt: Vector2 = p["pos"] / TS
+		var pt: Vector2 = p["pos"] / TS - build_off
 		if p["name"] == "barrel":
 			for bp: Vector2 in HIDE_BARRELS.get(dk, []):
 				if pt.distance_to(bp) < 0.05:
@@ -2480,7 +2566,7 @@ func _process(delta: float) -> void:
 		time += dt
 		mode_t += dt
 	_poll_input()
-	if live and pause.update(self, dt):
+	if live and not (shot != "" and pause.open == "map") and pause.update(self, dt):
 		# Freeze the visual clock too; the short UI fade has its own update step.
 		if not was_paused and pause.is_game_paused():
 			time = last_time
@@ -2661,6 +2747,10 @@ func _update_amb() -> void:
 
 func _update_play(dt: float) -> void:
 	title_t = maxf(0.0, title_t - dt)
+	if town != null:
+		town.stream(self, dt)
+		_warn_closed()
+	blink = maxf(0.0, blink - dt * 2.5)
 	if lvl.key != "school":
 		_tick_clock(dt)
 		_update_hunger(dt)
@@ -2687,7 +2777,7 @@ func _update_play(dt: float) -> void:
 	# колокол: если долго гоняют, приходит подкрепление
 	var chasing := false
 	for e: Enemy in enemies:
-		if not e.dead and e.state == "chase":
+		if not e.dead and e.state == "chase" and not e.gang:
 			chasing = true
 	if chasing:
 		chase_time += dt
@@ -2699,7 +2789,7 @@ func _update_play(dt: float) -> void:
 	if wanted:
 		var hunting := false
 		for e: Enemy in enemies:
-			if not e.dead and not _is_civ(e) and e.state in ["chase", "search"]:
+			if not e.dead and not _is_civ(e) and not e.gang and e.state in ["chase", "search"]:
 				hunting = true
 		if hunting:
 			wanted_t = 12.0
@@ -2707,7 +2797,72 @@ func _update_play(dt: float) -> void:
 			wanted_t -= dt
 			if wanted_t <= 0.0:
 				wanted = false
-				_say("Шум на базаре улёгся. Ты снова просто прохожий.", 3.0)
+				_say("Шум улёгся. Ты снова просто прохожий.", 3.0)
+
+
+# днём в чужие комнаты и дворы нельзя: увидят — поднимут тревогу. Переодетому стражником можно
+func _trespass() -> bool:
+	if town == null or _wearing("uniform") and not hero.burned:
+		return false
+	var t := lvl.tile_of(hero.pos)
+	return town.closed.has(lvl.room_name_at(t.x, t.y))
+
+
+func _warn_closed() -> void:
+	var here := _is_day() and _trespass()
+	if here and not trespass_was:
+		_float("Чужим сюда нельзя", hero.pos + Vector2(-80, -110), Color("ffd08a"))
+	trespass_was = here
+
+
+# вор вошёл в новое место города
+func enter_place(first: bool) -> void:
+	var id: String = lvl.key
+	streets.swap(self)
+	folk.travel(self)
+	if not (id in places_seen):
+		places_seen.append(id)
+	if not first and not town.shown.has(id):
+		title_t = 3.0
+		if DTEXT[id]["goal_line"] != "" and not (id == "palace" and not _story_seen("palace")):
+			_say(DTEXT[id]["goal_line"] if Places.NAMES.has(id) else String(Places.CITY[id][0]), 6.0)
+	town.shown[id] = true
+
+
+# цель места взята: она идёт в трофеи и сдаётся дома вместе с добычей
+func _trophy(id: String) -> void:
+	trophies += int(GOAL_VALUE[id])
+	town.gone[id] = true
+	_say(DTEXT[id]["got"] if Places.NAMES.has(id) else String(Places.CITY[id][1]), 5.0)
+	_float("%s +%d" % [DTEXT[id]["got_float"], int(GOAL_VALUE[id])], hero.pos + Vector2(-60, -90), Color("f4d03f"))
+
+
+# вор вернулся домой: своей дверью или подземным ходом
+func go_home(tunnel := false) -> void:
+	for e: Enemy in enemies:
+		if not tunnel and not e.dead and e.state == "chase" and e.pos.distance_to(hero.pos) < 700.0:
+			_say("Погоня! Нельзя вести их к своей двери.", 3.0)
+			return
+	var total := hero.coins + _bag_value()
+	var empty: bool = trophies <= 0 and total <= hero.purse0 and pending_ending == "" and not _can_use_hatch()
+	if pending_ending != "" and story.get("ending", "") == "":
+		story["ending"] = pending_ending
+	pending_ending = ""
+	var bonus := 0 if ever_chase else int(maxi(0, total - hero.purse0) * 0.3)
+	total += int(streets.finish(self))
+	var was := [runs, heat]
+	_bank_loot(total + bonus + trophies)
+	town.finish_work()
+	if empty:
+		# зашёл домой пустым: это не выход на дело
+		runs = was[0]
+		heat = was[1]
+		_enter_lair()
+		return
+	win_info = {"coins": total, "bonus": bonus, "key": trophies, "goal": 0, "district": lvl.key, "bank": bank, "escaped": tunnel, "city": true}
+	mode = "win"
+	mode_t = 0.0
+	_sfx("hatch", null, -3.0)
 
 
 func _ring_bell() -> void:
@@ -2718,7 +2873,7 @@ func _ring_bell() -> void:
 	_say("Колокол! Вся стража бежит к тебе.", 4.0)
 	shake = 0.5
 	for e: Enemy in enemies:
-		if not e.dead and e.state != "chase" and not _is_civ(e):
+		if not e.dead and e.state != "chase" and not _is_civ(e) and not e.gang:
 			e.state = "search"
 			e.last_seen = hero.pos
 			e.alert = 1.0
@@ -2869,8 +3024,8 @@ func _update_cam(dt: float) -> void:
 	if p2 != null and not hero.dead and not _p2_afk():
 		focus = (hero.pos + p2["pos"]) * 0.5
 	var target := focus - Vector2(640, 380)
-	target.x = clampf(target.x, 0.0, Lvl.W * TS - 1280.0)
-	target.y = clampf(target.y, 0.0, Lvl.H * TS - 720.0)
+	target.x = clampf(target.x, 0.0, lvl.W * TS - 1280.0)
+	target.y = clampf(target.y, 0.0, lvl.H * TS - 720.0)
 	cam_f = cam_f.lerp(target, 1.0-exp(-7.5*dt))
 	cam = cam_f.round()
 	_zoom_step(dt)
@@ -3128,7 +3283,7 @@ func _hiding_place(p: Vector2) -> bool:
 		if q["kind"] == "hide" and q["pos"].distance_to(p) < 80.0:
 			return true
 	var t := lvl.tile_of(p)
-	return lvl.key == "mahalla" and lvl.room_name_at(t.x, t.y) == "fields"
+	return lvl.room_name_at(t.x, t.y) in ["fields", "vl_field"]
 
 
 func _update_drag() -> void:
@@ -3737,6 +3892,10 @@ func _kill_enemy(e: Enemy, silent: bool) -> void:
 		p["pos"] = e.pos + Vector2(26, 6)
 		p["name"] = "weapon_drop"
 		e.armed = false
+	if e.loot > 0:
+		var back := _prop("coinpile", 0.0, 0.0, [], false, "loot", {"label": "Свои монеты", "value": e.loot, "time": 0.2})
+		back["pos"] = e.pos + Vector2(-22, 8)
+		e.loot = 0
 	if not silent:
 		_noise(e.pos, 4.0)
 	if e.boss != "":
@@ -3744,7 +3903,7 @@ func _kill_enemy(e: Enemy, silent: bool) -> void:
 
 
 func _set_chase(e: Enemy) -> void:
-	if _is_day() and not _is_civ(e):
+	if _is_day() and not _is_civ(e) and not e.gang:
 		wanted = true
 		wanted_t = 12.0
 	e.chase_p2 = false
@@ -3756,10 +3915,10 @@ func _set_chase(e: Enemy) -> void:
 		e.alert = 1.0
 		e.unseen = 0.0
 		e.path_goal = Vector2i(-1, -1)
-		ever_chase = true
+		ever_chase = ever_chase or not e.gang
 		# соседи слышат тревогу
 		for o: Enemy in enemies:
-			if o != e and not o.dead and not _is_civ(o) and o.state in ["patrol", "look", "suspicious"]:
+			if o != e and not o.dead and not _is_civ(o) and o.gang == e.gang and o.state in ["patrol", "look", "suspicious"]:
 				if o.pos.distance_to(e.pos) < 7.0 * TS:
 					o.state = "investigate"
 					o.noise_pos = hero.pos
@@ -3923,6 +4082,8 @@ func _interact_target(include_house := false) -> Dictionary:
 			return {"type": "grocery", "obj": best, "label": "Продукты  •  ПКМ украсть " + lab.to_lower()}
 		if best["kind"] == "hide":
 			return {"type": "hide", "obj": best, "label": lab}
+		if best["kind"] == "use":
+			return {"type": "use", "obj": best, "label": lab}
 		if best["kind"] == "npc":
 			return {"type": "prop", "obj": best, "label": lab}
 		if best["kind"] == "hatch":
@@ -4051,6 +4212,8 @@ func _interact() -> void:
 		return
 	var h := hero
 	match tg["type"]:
+		"use":
+			tg["obj"]["use"].call(self, tg["obj"])
 		"house_access":
 			streets.enter_from_street(self,tg)
 		"disarm":
@@ -4122,7 +4285,10 @@ func _interact() -> void:
 						h.pets.erase(a)
 						_say("Верблюд в люк не лезет.", 4.0)
 				_sfx("hatch", null, -3.0)
-				_escape()
+				if town != null:
+					go_home(true)
+				else:
+					_escape()
 			else:
 				_say("Пустым в логово? Сначала укради что-нибудь.", 2.5)
 		"gate":
@@ -4230,7 +4396,7 @@ func _take_prop(p: Dictionary) -> void:
 			_sfx("coin", null, -4.0)
 			_fx_coins(p["pos"])
 			p["taken"] = true
-			if p["name"] in PORTABLE:
+			if p["name"] in PORTABLE or p.get("vanish", false):
 				p["cols"] = []
 			h.coins += int(p["value"])
 			stat["loot"] += 1
@@ -4433,7 +4599,9 @@ func _open_chest(p: Dictionary) -> void:
 	p["taken"] = true
 	p["locked"] = false
 	stat["picks"] += 1
-	if p["kind"] == "keychest":
+	if p["kind"] == "keychest" and town != null:
+		_trophy(lvl.key)
+	elif p["kind"] == "keychest":
 		h.key = true
 		var dgt: Dictionary = DTEXT[DISTRICTS[district]]
 		_say(dgt["got"], 5.0)
@@ -4606,14 +4774,15 @@ func _update_enemy(e: Enemy, dt: float) -> void:
 	if e.type == "hound":
 		_update_hound(e, dt)
 		return
-	_check_bodies(e)
+	if not e.gang:
+		_check_bodies(e)
 	var see := _vision(e)
 	# чутьё на близкого героя в погоне
 	if e.state == "chase":
 		_update_chase(e, dt, see)
 		return
 	var gain := 1.9 * _vig()
-	if _wearing("uniform") and not hero.burned and not wanted and not _crime_now():
+	if _wearing("uniform") and not hero.burned and not wanted and not _crime_now() and not e.gang:
 		# в форме свой: стражник не поднимает тревогу на вид, но вблизи присматривается к лицу
 		if see > 0.0 and e.pos.distance_to(hero.pos) < 120.0:
 			e.recog += dt
@@ -4628,10 +4797,11 @@ func _update_enemy(e: Enemy, dt: float) -> void:
 		else:
 			e.recog = maxf(0.0, e.recog - dt * 0.5)
 		see = 0.0
-	if _is_day():
+	if _is_day() and not e.gang:
 		# днём вор для стражи прохожий: тревогу поднимает только кража или драка на глазах
 		if not wanted and not _crime_now():
-			see = 0.0
+			if not _trespass():
+				see = 0.0
 		else:
 			gain *= 2.5
 	# второй вор: если его видно лучше, стражник следит за ним
@@ -4855,6 +5025,11 @@ func _enemy_strike(e: Enemy) -> void:
 	var to := hero.pos - e.pos
 	if to.length() < reach + 12.0 and _angle_diff(e.atk_dir.angle(), to.angle()) < (0.6 if e.armed else 0.9):
 		if not _parry(e):
+			if e.gang and hero.coins > 0 and hero.inv_t <= 0.0 and not hero.dead:
+				var take := mini(hero.coins, 8 + randi() % 10)
+				hero.coins -= take
+				e.loot += take
+				_float("Отобрал %d монет" % take, hero.pos + Vector2(-60, -120), Color("ffb07a"))
 			_hurt_hero(1, e.pos)
 
 
@@ -4965,6 +5140,13 @@ const HONEY := Color(1.0, 0.78, 0.45, 1.0)
 var dyn_lights: Array = []   # движущийся свет этого кадра: [экранная точка с радиусом и силой, цвет]
 
 func _bake_light() -> void:
+	light_mat.set_shader_parameter("world", Vector2(lvl.W, lvl.H) * TS)
+	if town != null:
+		var m: Dictionary = town.start_light()
+		light_mat.set_shader_parameter("baked", m["map"])
+		light_mat.set_shader_parameter("solid", m["solid"])
+		light_img = town.light_im
+		return
 	var r: Dictionary = load("res://lightmap.gd").new().build(self)
 	light_mat.set_shader_parameter("baked", r["map"])
 	light_mat.set_shader_parameter("solid", r["solid"])
@@ -4986,8 +5168,9 @@ func _skin_light(at: Vector2) -> Color:
 
 
 # свет неба: ночью луна, на заре розовый, днём солнце, на закате медь; в непогоду тусклее и серее
-const AIR := {"bazaar": Color(1.12, 1.02, 0.86), "registan": Color(0.99, 1.01, 1.04), "mahalla": Color(1.06, 1.03, 0.90), "shahizinda": Color(0.88, 1.08, 1.08), "palace": Color(1.22, 0.94, 0.90)}
+var AIR := {"bazaar": Color(1.12, 1.02, 0.86), "registan": Color(0.99, 1.01, 1.04), "mahalla": Color(1.06, 1.03, 0.90), "shahizinda": Color(0.88, 1.08, 1.08), "palace": Color(1.22, 0.94, 0.90)}
 const HEARTH := {"bazaar": Color(1.0, 0.62, 0.27), "registan": Color(1.0, 0.68, 0.36), "mahalla": Color(1.0, 0.60, 0.26), "shahizinda": Color(1.0, 0.70, 0.40), "palace": Color(1.0, 0.55, 0.22)}
+var own_air := Color.WHITE
 func _sky_light() -> Color:
 	var sun: float = air.sun
 	var moon := Color(0.42, 0.51, 0.90)
@@ -4998,6 +5181,10 @@ func _sky_light() -> Color:
 	var c := moon.lerp(noon, smoothstep(0.0, 0.75, sun)).lerp(gold, air.amber * 0.8)
 	# у каждого района свой воздух: Базар золотой, Регистан синий, дворец красно-золотой
 	var own: Color = AIR.get(DISTRICTS[district], Color.WHITE)
+	if town != null:
+		# на границе мест воздух меняется плавно
+		own_air = own_air.lerp(own, 0.03)
+		own = own_air
 	own = own.lerp(Color.WHITE, 0.45 * sun)
 	c = Color(c.r * own.r, c.g * own.g, c.b * own.b)
 	return c.lerp(Color(0.62, 0.68, 0.80) * (0.62 + 0.38 * sun), 0.55 * air.strength)
@@ -5110,7 +5297,10 @@ func _in_view(p: Vector2, margin: float = 120.0) -> bool:
 func _draw_floor() -> void:
 	if mode in ["title", "name", "settings", "diff", "lair"]:
 		return
-	floor_layer.draw_texture_rect(lvl.texture, Rect2(Vector2.ZERO, Vector2(Lvl.W, Lvl.H) * TS), false)
+	if town != null:
+		town.draw_floor(self, floor_layer)
+	else:
+		floor_layer.draw_texture_rect(lvl.texture, Rect2(Vector2.ZERO, Vector2(lvl.W, lvl.H) * TS), false)
 	air.ground(self, floor_layer)
 	_ground_cracks(floor_layer)
 
@@ -5175,7 +5365,7 @@ func _draw_world() -> void:
 	# список рисуемых: [y, kind, obj]
 	var ents := []
 	for p in props:
-		if p.get("broken", false):
+		if p.get("broken", false) or p["taken"] and p.get("vanish", false):
 			continue
 		if p["taken"] and (p["kind"] in ["drop", "knives", "heart", "keyscroll", "furn", "animal", "snack", "keyring", "letter", "ring", "treat"] or p["name"] in PORTABLE or p["name"] == "coin"):
 			continue
@@ -5354,6 +5544,9 @@ func _draw_prop(p: Dictionary) -> void:
 		return
 	var pos: Vector2 = p["pos"]
 	var nm: String = p["name"]
+	if nm in ["stash", "stone_door"]:
+		Pix.spr(c, nm, pos, 3, 1 if p.get("open", false) else 0)
+		return
 	if nm == "bag_drop":
 		c.draw_circle(pos + Vector2(0, -6), 18.0, Color(1, 0.9, 0.5, 0.1 + 0.08 * sin(time * 5.0)))
 		Pix.spr(c, p["spr"], pos, 3)
@@ -5373,7 +5566,7 @@ func _draw_prop(p: Dictionary) -> void:
 		if not air.outside(self,pos):
 			Pix.cast_shadow(c,pos,30 if slim else 120,80,0.34)
 		Pix.shadow(c, pos + Vector2(0, -3), 70.0 if not slim else 14.0, 0.45)
-	elif nm not in ["cushion", "hatch"]:
+	elif nm not in ["cushion", "hatch", "mosaic", "stash", "rope", "bones", "ladder", "ladder_top", "stone_door", "palace_door"]:
 		Pix.shadow(c, pos + Vector2(0, -3), 24.0, 0.4)
 	var mod := Color.WHITE
 	if p["kind"] in ["chest", "keychest"] and p["taken"]:
@@ -5854,7 +6047,7 @@ func _draw_enemy(e: Enemy) -> void:
 	# оружие: если стражник смотрит от нас, оно за телом
 	var back_view: bool = String(Pix.Thief.facing(Vector2.from_angle(e.face))[0]) in ["up", "ne"]
 	# копьё в дозоре стоит за плечом, чтобы древко не пересекало лицо
-	var rest_spear: bool = e.type == "guard" and e.wid != "sabre" and e.armed and not e.dead and not (e.windup > 0.0 or e.swing > 0.0 or e.state == "chase")
+	var rest_spear: bool = e.type == "guard" and not e.gang and e.wid != "sabre" and e.armed and not e.dead and not (e.windup > 0.0 or e.swing > 0.0 or e.state == "chase")
 	var behind: bool = back_view or rest_spear
 	var motion := e.step_dir if e.moving and not e.dead else Vector2.ZERO
 	var pose := anim if motion.is_zero_approx() else "upper_"+anim
@@ -5905,6 +6098,14 @@ func _draw_enemy_weapon(e: Enemy, style: String, anim: String, frame: int) -> vo
 		if sin(e.face) < -0.3:
 			sp.y -= 4.0
 		Pix.spr(c, "shield", sp + Vector2(0, 18), 3, 0, false, Color(0.8, 0.8, 0.8) if e.brk_t > 0.0 else Color.WHITE)
+	elif e.gang:
+		# разбойник бьёт сплеча тем, что нашёл
+		var ga := _side_ang(face, 0.75)
+		if e.windup > 0.0:
+			ga = face - 1.8 * sx
+		elif e.swing > 0.0:
+			ga = face + (-1.8 + 2.5 * swing_k) * sx
+		Pix.held(c, {"dagger": "dagger", "mace": "mace"}.get(e.wid, "shamshir"), hand, ga, skin)
 	elif e.type == "guard" and e.wid != "sabre":
 		if fight:
 			var ext := 0.0
@@ -5996,6 +6197,8 @@ func draw_hud(c: CanvasItem) -> void:
 		pause.draw(self, c)
 		return
 	var f := ThemeDB.fallback_font
+	if blink > 0.0 and mode == "play":
+		c.draw_rect(Rect2(0, 0, 1280, 720), Color(0.03, 0.02, 0.05, minf(1.0, blink * 1.4)))
 	if bell_flash > 0.0:
 		# колокол: экран вспыхивает тревожным красно-золотым
 		var bf := bell_flash * (0.6 + 0.4 * sin(time * 30.0))
@@ -6017,7 +6220,7 @@ func draw_hud(c: CanvasItem) -> void:
 		var intro: Dictionary = DTEXT[DISTRICTS[district]]
 		var under := String(intro.get("sub", ""))
 		if _is_day():
-			under = "Ярмарка Сиаб" if district == 0 else "Дневная улица"
+			under = "Ярмарка Сиаб" if district == 0 else ("Дневная улица" if town == null else under)
 		Frame.title(c, String(intro["name"]), under, TitleScreen.MOSAIC, f, 3.2 - title_t, 3.2)
 	Frame.panel(c, Rect2(24, 16, maxf(118.0, 24.0 * hero.max_hp + 14.0), 86))
 	draw_vitals(c, Vector2(42, 32))
@@ -6030,7 +6233,7 @@ func draw_hud(c: CanvasItem) -> void:
 	Pix.spr_center(c, "coin", Vector2(48, 81), 3)
 	c.draw_string(f, Vector2(66, 89), "%d" % hero.coins, HORIZONTAL_ALIGNMENT_LEFT, 72.0, 22, Color("f4d03f"))
 	var dtx: Dictionary = DTEXT[DISTRICTS[district]]
-	if hero.key:
+	if hero.key or town != null and trophies > 0:
 		# цель у вора: золотой ключик вместо длинной надписи
 		var kp := Vector2(46, 116)
 		Frame.panel(c, Rect2(24, 106, 66, 28), 1.0, false)
@@ -6040,7 +6243,7 @@ func draw_hud(c: CanvasItem) -> void:
 		c.draw_rect(Rect2(kp.x + 22, kp.y + 3, 4, 6), Color("f4d03f"))
 		c.draw_rect(Rect2(kp.x + 28, kp.y + 3, 3, 4), Color("f4d03f"))
 	# район и время; ниже — только то, что сейчас важно
-	var dname: String = "%s  %d/%d" % [dtx["name"], district + 1, 2] if district < 2 else String(dtx["name"])
+	var dname: String = "%s  %d/%d" % [dtx["name"], district + 1, 2] if district < 2 and town == null else String(dtx["name"])
 	var ctext := _clock_text()
 	var stext: String = Seasons.NAMES[season()]
 	var pw := _clock_width(f, dname, stext, ctext)
@@ -6056,6 +6259,8 @@ func draw_hud(c: CanvasItem) -> void:
 	elif heat > 0:
 		c.draw_string(f, Vector2(0, ry), "Розыск %d" % heat, HORIZONTAL_ALIGNMENT_RIGHT, 1250.0, 14, Color("ff9a7a"))
 		ry += 20.0
+	if town != null:
+		ry = _draw_way(c, f, ry)
 	if streets.task() != "":
 		c.draw_string(f, Vector2(0, ry), streets.task(), HORIZONTAL_ALIGNMENT_RIGHT, 1250.0, 14, Color("86e5d1"))
 	arsenal.draw(self,c,get_viewport().get_mouse_position())
@@ -6127,6 +6332,24 @@ func draw_hud(c: CanvasItem) -> void:
 		_draw_run_result(c)
 
 
+# под часами: куда идти домой и к метке на карте
+func _draw_way(c: CanvasItem, f: Font, y: float) -> float:
+	var list := [["Дом", (town.cell_off("home") + Vector2(40.0, 14.6)) * TS]]
+	if town.mark != "" and town.mark != lvl.key:
+		list.append([String(DTEXT[town.mark]["name"]) if town.mark in places_seen else "Метка", town.cell_of(town.mark)["start"] * TS])
+	for it in list:
+		var to: Vector2 = it[1] - hero.pos
+		if to.length() < 420.0:
+			continue
+		var v := to.normalized()
+		var side := Vector2(-v.y, v.x)
+		var o := Vector2(1240, y - 5)
+		c.draw_colored_polygon(PackedVector2Array([o + v * 9.0, o - v * 6.0 + side * 6.0, o - v * 2.5, o - v * 6.0 - side * 6.0]), Color("ffe08a"))
+		c.draw_string(f, Vector2(0, y), String(it[0]), HORIZONTAL_ALIGNMENT_RIGHT, 1222.0, 14, Color("f1ddb2"))
+		y += 20.0
+	return y
+
+
 func _run_result_ready() -> bool:
 	return not autotest and mode in ["dead","win"] and mode_t > 1.0
 
@@ -6167,7 +6390,11 @@ func _draw_run_result(c:CanvasItem) -> void:
 	var detail := "Добыча потеряна"
 	if win:
 		var wdt:Dictionary=DTEXT[win_info.get("district","bazaar")]
-		if win_info.get("escaped",false):
+		if win_info.get("city",false):
+			title="Перстень Зулмат-бека у тебя!" if town!=null and town.gone.has("palace") else "Добыча дома!"
+			detail="Добыча: %d" % win_info.coins
+			if int(win_info.key)>0: detail+="   Трофеи: +%d" % win_info.key
+		elif win_info.get("escaped",false):
 			title="Ты ушёл подземным ходом"
 			detail="Сдано в тайник: %d   %s" % [int(win_info.coins)+int(win_info.key),wdt.left]
 		else:
@@ -6282,11 +6509,14 @@ func _update_lair(dt: float, key_enter: bool) -> void:
 	den.update(self, dt)
 
 
-const DEST_NAMES := {"bazaar": "Базар, потом Регистан", "mahalla": "Махалля на окраине", "shahizinda": "Шахи-Зинда, город мёртвых", "palace": "Дворец эмира"}
-
-
 # куда можно выйти из логова: новые места открывает сюжет
 func _dests() -> Array:
+	if city_on or live and not scn:
+		# откуда вор может выйти в город: свой дом и люки, до которых он уже доходил
+		var open := places_seen.filter(func(id): return id != "palace" or _story_seen("palace"))
+		if not (dest in open):
+			dest = "home"
+		return open
 	var dl := ["bazaar", "mahalla"]
 	if "shahizinda" in DISTRICTS and _story_seen("seal"):
 		dl.append("shahizinda")
@@ -6381,6 +6611,8 @@ const DAY_DISTRICTS := ["bazaar", "shahizinda", "school"]
 
 
 func _is_day() -> bool:
+	if town != null:
+		return _clock_is_day()
 	return daytime and DISTRICTS[district] in DAY_DISTRICTS and _clock_is_day()
 
 
@@ -6429,19 +6661,7 @@ func _civ(type: String, style: String, pos: Vector2) -> Enemy:
 
 # торговцы встают сбоку от своих прилавков, днём по рынку бродят прохожие
 func _merchants_bazaar() -> void:
-	for p in props:
-		if p["kind"] != "trade":
-			continue
-		var d: Dictionary = p["def"]
-		var m := _civ("merchant", d["style"], p["pos"] + Vector2(60, 8))
-		m.home = m.pos
-		m.home_face = (p["pos"] + Vector2(0, 40) - m.pos).angle()
-		m.face = m.home_face
-		m.nm = d["name"]
-		m.stall = p
-		m.doze = not _is_day()
-		m.cyc = randf_range(1.0, 4.0)
-		p["m"] = m
+	_merchants()
 	if not _is_day():
 		return
 	_bahshi()
@@ -6458,15 +6678,35 @@ func _merchants_bazaar() -> void:
 		n += 1
 
 
+# у каждого прилавка встаёт его хозяин
+func _merchants() -> void:
+	for p in props:
+		if p["kind"] != "trade":
+			continue
+		var d: Dictionary = p["def"]
+		var m := _civ("merchant", d["style"], p["pos"] + Vector2(60, 8))
+		m.home = m.pos
+		m.home_face = (p["pos"] + Vector2(0, 40) - m.pos).angle()
+		m.face = m.home_face
+		m.nm = d["name"]
+		m.stall = p
+		m.doze = not _is_day()
+		m.cyc = randf_range(1.0, 4.0)
+		p["m"] = m
+
+
 # где днём бродят прохожие: рыночная площадь Базара, улица и площадь у ворот Шахи-Зинды
 const CIV_AREAS := {"bazaar": [Rect2i(23, 23, 24, 15)], "shahizinda": [Rect2i(28, 8, 8, 21), Rect2i(25, 37, 14, 5)]}
 
 
-func _civ_spot() -> Vector2:
+func _civ_spot(from := Vector2.INF) -> Vector2:
+	if town != null and from != Vector2.INF:
+		# по городу ходят и улицами, и дворами, где не гонят
+		return town.street_spot(town.cells[town.cell_at(from)])
 	var areas: Array = CIV_AREAS.get(lvl.key, CIV_AREAS["bazaar"])
 	for k in 40:
 		var ar: Rect2i = areas[randi() % areas.size()]
-		var t := Vector2i(randi_range(ar.position.x, ar.end.x - 1), randi_range(ar.position.y, ar.end.y - 1))
+		var t := Vector2i(build_off) + Vector2i(randi_range(ar.position.x, ar.end.x - 1), randi_range(ar.position.y, ar.end.y - 1))
 		if lvl.is_floor(t.x, t.y) and not lvl.astar.is_point_solid(t):
 			var w := lvl.center_of(t)
 			if w.distance_to(hero.pos) > 3.0 * TS:
@@ -6478,7 +6718,7 @@ func _civ_spot() -> Vector2:
 func _alarm(pos: Vector2, tiles: float) -> int:
 	var n := 0
 	for g: Enemy in enemies:
-		if g.dead or _is_civ(g):
+		if g.dead or _is_civ(g) or g.gang:
 			continue
 		if g.pos.distance_to(pos) < tiles * TS:
 			if g.state != "chase":
@@ -6718,11 +6958,11 @@ func _update_citizen(e: Enemy, dt: float) -> void:
 						e.state = "walk"
 						e.cyc = 16.0
 					else:
-						var t := _civ_spot()
+						var t := _civ_spot(e.pos)
 						if t.x >= 0.0:
 							e.target = t
 							e.state = "walk"
-							e.cyc = 14.0
+							e.cyc = 14.0 if town == null else 40.0
 			"perform":
 				# бахши играет на дутаре и поёт дастан
 				e.anim = "steal"
@@ -7592,9 +7832,9 @@ func _update_crowd() -> void:
 	h.crowd = false
 	h.field = false
 	# хлопковое поле махалли: пригнувшись, вор скрыт в кустах, пока стража не подойдёт вплотную
-	if lvl.key == "mahalla" and h.sneaking and not h.dead and h.hide == null and not _crime_now() and h.roll_t <= 0.0:
+	if lvl.key in ["mahalla", "village"] and h.sneaking and not h.dead and h.hide == null and not _crime_now() and h.roll_t <= 0.0:
 		var tl := lvl.tile_of(h.pos)
-		if lvl.room_name_at(tl.x, tl.y) == "fields":
+		if lvl.room_name_at(tl.x, tl.y) in ["fields", "vl_field"]:
 			var near := false
 			for e: Enemy in enemies:
 				if not e.dead and not _is_civ(e) and e.pos.distance_to(h.pos) < 75.0:
@@ -7624,7 +7864,7 @@ func _update_crowd() -> void:
 
 # бахши с дутаром у фонтана: вокруг собираются слушатели, в этой толпе можно затеряться
 func _bahshi() -> void:
-	var bp := Vector2(39.0, 31.0) * TS
+	var bp := (Vector2(39.0, 31.0) + build_off) * TS
 	var b := _civ("citizen", "elder", bp)
 	b.state = "perform"
 	b.nm = "Бахши с дутаром"
@@ -8665,7 +8905,7 @@ func _sun() -> float:
 
 # солнце там, где вор: на Базаре под открытым небом; Регистан пока только ночной
 func _sun_here() -> float:
-	if mode == "lair" or not (DISTRICTS[district] in DAY_DISTRICTS):
+	if mode == "lair" or town == null and not (DISTRICTS[district] in DAY_DISTRICTS):
 		return 0.0
 	return _sun()
 
@@ -9541,7 +9781,7 @@ const STORY_SCENES := {
 		["Мирзо-домла", "Это печать эмира Данияла. Её носили только его жена, бегим Ширин, и их сын."],
 		["Мирзо-домла", "Того мальчика искали десять лет. Бегим, говорят, похоронена на Шахи-Зинде, без имени на камне."],
 		["", "Значит, я сын убитого эмира. А нынешний эмир Зулмат-бек взял трон той ночью."],
-		["", "Шахи-Зинда открыта: открой карту у лестницы клавишей M и выбери район."]]},
+		["", "Шахи-Зинда на севере города. Карта города — клавиша M."]]},
 	"friend": {"title": "Старый друг", "lines": [
 		["Карим", "{name}! Это я, Карим. Помнишь, мы вместе таскали лепёшки у тандыра?"],
 		["Карим", "Слышал, ты теперь берёшься за большие дела. Если что, я на твоей стороне."]]},
@@ -9567,7 +9807,7 @@ const STORY_SCENES := {
 			"kill": [["", "Скупщик больше никому не откроет ворот. Но и тебе открыть их теперь некому."]]}},
 	"palace": {"title": "Калитка гарема", "lines": [
 		["Нигора", "Ключи у тебя? Тогда в полночь калитка гарема будет открыта."],
-		["", "Дворец эмира открыт: у выхода из логова нажми F — и выбери на карте."]]},
+		["", "Дворец эмира стоит на западе города. Калитка гарема теперь открыта."]]},
 }
 const STORY_STYLES := {"Мать": "trader_w", "Ходжа Салим": "merchant", "Мирзо-домла": "elder", "Карим": "citizen2", "Нигора": "trader_w", "Зулмат-бек": "emir"}
 # финалы: основа + слова скупщика (пощадил или нет) + последняя строка
@@ -9613,6 +9853,8 @@ func _story_cond(id: String) -> bool:
 			return story.get("ending", "") == "throne"
 		"end_rob":
 			return story.get("ending", "") == "rob"
+	if id == "letter_shahizinda" and not _story_seen("seal"):
+		return false          # до Шахи-Зинды можно дойти раньше, но письмо он поймёт только после рассказа домлы
 	if id.begins_with("letter_"):
 		return id.substr(7) in lt
 	return false
@@ -9638,6 +9880,10 @@ func _story_play(id: String) -> void:
 		story["seen"].append(id)
 	if id == "friend":
 		story["friend"] = true
+	# рассказали дорогу: место появляется на карте
+	var told: String = {"seal": "shahizinda", "palace": "palace"}.get(id, "")
+	if told != "" and not (told in places_seen):
+		places_seen.append(told)
 	_save()
 
 
@@ -11771,7 +12017,7 @@ func _run_scenarios() -> void:
 	mode = "play"
 	# 24. до каждой добычи, сундука, люка и ворот в каждом районе можно дойти от старта
 	var unreach := []
-	for di in DISTRICTS.size():
+	for di in Lvl.DISTRICTS.size():      # новые места проверяет tools/city_test.gd прямо в городе
 		start_district = di
 		daytime = false
 		_new_run()
@@ -12458,8 +12704,8 @@ func _run_scenarios() -> void:
 	for k34a in 40:
 		_update_cam(0.05)
 	var want := hero.pos - Vector2(640, 380)
-	want.x = clampf(want.x, 0.0, Lvl.W * TS - 1280.0)
-	want.y = clampf(want.y, 0.0, Lvl.H * TS - 720.0)
+	want.x = clampf(want.x, 0.0, lvl.W * TS - 1280.0)
+	want.y = clampf(want.y, 0.0, lvl.H * TS - 720.0)
 	out.append("34a karim_idle follows=%s camera_on_hero=%s" % [str(p2["pos"].distance_to(hero.pos) < 130.0), str(cam.distance_to(want) < 3.0)])
 	p2 = null
 	# 34. кооп: Карим на стрелках ходит, не отходит дальше экрана, стражник видит и гонится за ним,

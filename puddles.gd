@@ -2,7 +2,7 @@ extends RefCounted
 # Лужи и отражения. Маска луж считается один раз на район; дождь поднимает уровень воды,
 # после дождя лужи медленно сохнут, а у фонтана мокро всегда.
 const Pix = preload("res://pix.gd")
-const STEP := 3.0                     # мировых пикселей на точку маски
+var STEP := 3.0                     # мировых пикселей на точку маски
 const SKY_NIGHT := Color("8a94b4")
 const SKY_DAY := Color("9fc6dc")
 
@@ -44,6 +44,8 @@ func fill() -> void:
 	forever.clear()
 	list.clear()
 	var lvl = g.lvl
+	STEP = 3.0 if g.town == null else 6.0      # на целый город хватает маски вдвое грубее
+	_give("world", Vector2(lvl.W, lvl.H) * float(g.TS))
 	var w := int(lvl.W * g.TS / STEP)
 	var h := int(lvl.H * g.TS / STEP)
 	var data := PackedByteArray()
@@ -62,7 +64,7 @@ func fill() -> void:
 		_wet(data, w, h, t + Vector2(20.0 * Pix._h(int(t.x), seed_n, 8) - 10.0, 104), 56.0, 0.94, seed_n)
 	for l: Vector4 in g.lamps:
 		_wet(data, w, h, Vector2(l.x + 14.0, l.y + 108.0), 58.0, 0.96, seed_n)
-	for k in 90:
+	for k in (90 if g.town == null else 900):
 		var p: Vector2 = Vector2(Pix._h(k, seed_n, 3) * lvl.W, Pix._h(k, seed_n, 4) * lvl.H) * float(g.TS)
 		if g.air.outside(g, p) and k % 2 == 0:
 			_blob(data, w, h, p, 26.0 + 46.0 * Pix._h(k, seed_n, 5), 0.62 + 0.38 * Pix._h(k, seed_n, 6), seed_n + k)

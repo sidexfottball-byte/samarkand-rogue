@@ -9,7 +9,7 @@ const TRIM = Color("efbe75")
 const IVORY = Color("ffe6ac")
 const TILES = [Color("177c80"),Color("24569a"),Color("a33d3a"),Color("176661"),Color("614282")]
 const PLASTER = [Color("deaa72"),Color("cc8256"),Color("e2b68a"),Color("c7906a")]
-const BAYS = ["market","yard","tea","alley","street","house","guzar","square","entrance","court","garden"]
+const BAYS = ["road","hm_square","hm_yard","cr_street","cr_kilns","rc_street","rc_yard1","rc_yard2","rc_yard3","vl_street","vl_yard1","vl_yard2","sl_lane","sl_yard2","sl_yard4","sl_buyer","cv_court","market","yard","tea","alley","street","house","guzar","square","entrance","court","garden"]
 var fronts: Array[Dictionary] = []
 
 func plan(level):
@@ -17,6 +17,7 @@ func plan(level):
 	for room in level.rooms:
 		if room[5] not in BAYS: continue
 		var y: int = room[1]
+		if y < 4: continue      # у городской стены фасаду не хватает высоты
 		var x: int = room[0]
 		while x+4<=room[0]+room[2]:
 			var clear := true
@@ -78,8 +79,11 @@ func draw(g,c,a):
 # Отражения в арыке прерываются на мостиках. Тонкие полосы дают рябь без второго прохода камеры.
 func canal(g,c,a):
 	var level = g.lvl
-	var data: Dictionary = level.DISTRICTS[level.key]
+	var data: Dictionary = level.def
 	for r in data.get("ariks",[]):
+		if mini(r[2],r[3])>1:
+			_river(g,c,a,Rect2(r[0],r[1],r[2],r[3]))
+			continue
 		for k in maxi(r[2],r[3]):
 			var origin := Vector2(r[0]+(k if r[2]>1 else 0),r[1]+(k if r[3]>1 else 0))*48
 			if not g._in_view(origin) or not level.in_arik(origin+Vector2(24,24)): continue
@@ -99,6 +103,17 @@ func canal(g,c,a):
 					var ref := foot+Vector2(-u,3+j*3)
 					if level.in_arik(ref) and level.in_arik(ref+Vector2(u*2,0)):
 						c.draw_rect(Rect2(ref,Vector2(2*u,3)),Color(0.09,0.1,0.23,0.42))
+
+# течение широкой реки: светлые чёрточки плывут по воде, у мостов прячутся
+func _river(g,c,a,r: Rect2):
+	for y in range(int(r.position.y),int(r.end.y)):
+		for x in range(int(r.position.x),int(r.end.x)):
+			var o := Vector2(x,y)*48
+			if not g._in_view(o,60) or not g.lvl.in_arik(o+Vector2(24,24)): continue
+			for j in 2:
+				var u := fposmod(a.elapsed*22+x*31+y*57+j*24,48.0)
+				var fade := sin(u/48.0*PI)
+				c.draw_rect(Rect2((o+Vector2(u,11+j*20+3*sin(a.elapsed+x+j))).round(),Vector2(9+(x*7+y*3+j)%8,3)),Color(Color("a6dfe6") if (x+y+j)%4 else Color("ffd481"),0.34*fade))
 
 static func sheen(c,p: Vector2,wet: float,sun: float,t: float):
 	var hue := Color("ffb34c").lerp(Color("b3d9f5"),sun)

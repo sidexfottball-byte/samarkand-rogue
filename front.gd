@@ -8,6 +8,17 @@ var list: Array = []         # [место основания, текстура,
 var g
 
 
+# куполов много, а видов мало: одинаковые рисуются один раз
+static var _domes := {}
+static func _dome(r: int, look: Array, snow: bool) -> Texture2D:
+	var id := "%d:%s:%s" % [r, look[2], snow]
+	if not _domes.has(id):
+		var im := Image.create(r * 2 + 8, int(r * 2.2) + 14, false, Image.FORMAT_RGBA8)
+		Roofs.dome(im, Vector2i(r + 4, im.get_height() - 1), r, look[2], look[3], snow)
+		_domes[id] = ImageTexture.create_from_image(im)
+	return _domes[id]
+
+
 func fill(game) -> void:
 	g = game
 	list.clear()
@@ -27,11 +38,10 @@ func fill(game) -> void:
 				continue
 			last = x
 			var tex: Texture2D
+			if g.town != null:
+				look = Roofs.LOOK.get(g.town.cells[g.town.cell_at(Vector2(x, y) * 48.0)]["sub"].look, Roofs.LOOK["bazaar"])
 			if Pix._h(y, x, 612) < 0.62 or lvl.look in ["registan", "palace"]:
-				var r := 24 + int(Pix._h(x, y, 613) * 12.0)
-				var im := Image.create(r * 2 + 8, int(r * 2.2) + 14, false, Image.FORMAT_RGBA8)
-				Roofs.dome(im, Vector2i(r + 4, im.get_height() - 1), r, look[2], look[3], lvl.season == 3)
-				tex = ImageTexture.create_from_image(im)
+				tex = _dome(24 + int(Pix._h(x, y, 613) * 4.0) * 3, look, lvl.season == 3)
 			else:
 				tex = Pix.tex("tut", lvl.season)
 			var high := tex.get_height() * 1.5

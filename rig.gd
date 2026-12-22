@@ -87,6 +87,15 @@ const STYLES := {
 		"pants": Color("2a2a3a"), "pants2": Color("1c1c28"), "boots": Color("3a2616"), "boots2": Color("2a1a0e"),
 		"skirt": true, "mustache": true, "must": Color("1a1210"), "lw": 2, "hr": 4, "hry": 5, "sw": 5, "vest": false, "tw": 3,
 	},
+	# разбойник из трущоб: выцветший халат, чёрная чалма, лицо закрыто платком
+	"bandit": {
+		"robe": Color("5a4636"), "robe2": Color("3c2e24"), "trim": Color("8a6a3a"), "sash": Color("7a2a24"), "sash2": Color("541a18"), "buckle": Color("b8a070"),
+		"skin": Color("c08a62"), "skin2": Color("966844"), "mouth": Color("7a3a2a"), "eye": Color("1a0e0a"),
+		"hair": Color("1a1210"), "hair2": Color("332420"), "hat": "turban", "hatc": Color("2a2630"), "hatc2": Color("191620"), "gem": Color("8a6a3a"),
+		"scarf": Color("7a2a24"), "scarf2": Color("541a18"),
+		"pants": Color("38302c"), "pants2": Color("241e1c"), "boots": Color("4a3020"), "boots2": Color("2e1c12"),
+		"skirt": false, "mustache": true, "must": Color("1a1210"), "lw": 2, "hr": 4, "hry": 4, "sw": 5, "vest": true, "tw": 3,
+	},
 	"guard": {
 		"robe": Color("b8392b"), "robe2": Color("7f2418"), "trim": Color("f2c230"), "sash": Color("f2c230"), "sash2": Color("c08a10"), "buckle": Color("fff0a0"),
 		"skin": Color("d39a6c"), "skin2": Color("b07a50"), "mouth": Color("9a4a3a"), "eye": Color("2a1a12"),

@@ -8,6 +8,7 @@ const TILE := 16
 const Thief = preload("res://thief.gd")
 const Rig := preload("res://rig.gd")
 
+static var _door := Mutex.new()      # мостовая города печётся в фоне и тоже берёт отсюда картинки
 static var _imgs := {}
 static var _texs := {}
 static var last_torches: Array = []
@@ -49,8 +50,8 @@ const PAL := {
 		"glow": Color(1.0, 0.55, 0.2), "niche": true,
 	},
 	"observatory": {
-		"name": "Обсерватория Улугбека", "void": Color("070914"), "floor1": Color("2f3a70"), "floor2": Color("2a3466"),
-		"grout": Color("1c2348"), "hi": Color("4553a0"), "wall1": Color("26306a"), "wall2": Color("202a5c"),
+		"name": "Обсерватория Улугбека", "void": Color("070914"), "floor1": Color("6a769e"), "floor2": Color("616c93"),
+		"grout": Color("434c70"), "hi": Color("8b97bd"), "wall1": Color("26306a"), "wall2": Color("202a5c"),
 		"mortar": Color("161d44"), "cornice": Color("3b4a96"), "band1": Color("0f1536"), "band2": Color("e6c35a"),
 		"trim": Color("f0d070"), "carpet": Color("141c44"), "carpet2": Color("2a3a8a"), "gold": Color("f0d070"),
 		"glow": Color(0.7, 0.8, 1.0), "niche": true,
@@ -1458,9 +1459,12 @@ static func _make(name: String, frame: int) -> Image:
 
 static func img(name: String, frame: int = 0) -> Image:
 	var key := "%s#%d" % [name, frame]
+	_door.lock()
 	if not _imgs.has(key):
 		_imgs[key] = _make(name, frame)
-	return _imgs[key]
+	var i: Image = _imgs[key]
+	_door.unlock()
+	return i
 
 
 # Предмет мелким пикселем: точка вдвое мельче старой, размер на экране прежний (size_of).
@@ -1469,6 +1473,7 @@ const Things := preload("res://things.gd")
 static var _fines := {}
 static func fine(name: String, frame: int = 0) -> Image:
 	var key := "%s#%d" % [name, frame]
+	_door.lock()
 	if not _fines.has(key):
 		var i: Image = Things.make(name, frame)
 		if i == null:
@@ -1476,7 +1481,9 @@ static func fine(name: String, frame: int = 0) -> Image:
 			if name != "a_cat":
 				i = Fine.refine(i)
 		_fines[key] = i
-	return _fines[key]
+	var done: Image = _fines[key]
+	_door.unlock()
+	return done
 
 
 static func tex(name: String, frame: int = 0) -> ImageTexture:

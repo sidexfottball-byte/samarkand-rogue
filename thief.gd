@@ -49,7 +49,7 @@ static func lit(c: Color,k: float) -> Color:
 	return c.lerp(Color(0.13,0.07,0.21),minf(1,-k)) if k<0 else c.lerp(Color(1.0,0.94,0.74),minf(1,k))
 
 # Ткани: полосатый бекасам, икат, стёжка, парча, кольчуга, фартук. Возвращает цвет точки одежды.
-const CLOTH = {"girl":"ikat","elder":"stripe","merchant":"stripe","citizen":"stripe","trader_w":"ikat","citizen_w":"ikat","changer":"brocade","emir":"brocade","hero_chapan":"quilt","hero_chapan_doppi":"quilt","guard":"mail","captain":"mail","shield":"mail","watch":"mail","cook":"apron","smith":"apron","archer":"leather"}
+const CLOTH = {"girl":"ikat","elder":"stripe","merchant":"stripe","citizen":"stripe","trader_w":"ikat","citizen_w":"ikat","changer":"brocade","emir":"brocade","hero_chapan":"quilt","hero_chapan_doppi":"quilt","guard":"mail","captain":"mail","shield":"mail","watch":"mail","cook":"apron","smith":"apron","archer":"leather","bandit":"leather"}
 const LONG = {"boy":14,"girl":20,"elder":27,"trader_w":28,"citizen_w":28,"emir":28,"changer":27,"merchant":24,"watch":24,"captain":23,"guard":21,"shield":21,"citizen":23,"cook":22,"hero_chapan":24,"hero_chapan_doppi":24}
 const STOUT = {"boy":-2,"girl":-2,"cook":2,"changer":2,"smith":1,"captain":1,"elder":-1,"citizen_w":-1,"trader_w":0,"archer":-1}
 
@@ -133,7 +133,7 @@ func head(st: Dictionary,style: String,x: int,y: int,dir: String,blink: bool,gla
 			for i in 5: stroke(Vector2i(x-8+i*3,y-4),Vector2i(x-9+i*3,y+4),1,gloss if i<2 else hair)
 		else:
 			var iris: Color = Color("3f8f7c") if hero else {"trader_w":Color("5a7a3a"),"citizen_w":Color("4a6fa0"),"watch":Color("4a6a7a"),"emir":Color("8a5a1e")}.get(style,Color("6a4326"))
-			var mood: int = {"guard":1,"captain":2,"shield":2,"emir":1,"smith":2,"archer":1}.get(style,0)
+			var mood: int = {"guard":1,"captain":2,"shield":2,"emir":1,"smith":2,"archer":1,"bandit":2}.get(style,0)
 			var eyes := [x+8] if side else [x+dx-4,x+dx+4]
 			for e in eyes:
 				eye(e,y,blink,glance,side,iris,hair if st.hair.v<0.6 else st.hair2,mood,woman)

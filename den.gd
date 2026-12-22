@@ -427,7 +427,7 @@ func _decor(g, out: Array) -> void:
 
 
 func _hall(g, out: Array) -> void:
-	out.append({"kind": "exit", "pos": Vector2(864, 132), "r": 66.0, "verb": "на дело", "info": g.DEST_NAMES[g.dest],
+	out.append({"kind": "exit", "pos": Vector2(864, 132), "r": 66.0, "verb": "на дело", "info": g.DTEXT[g.dest]["name"],
 		"act": func():
 			g.daytime = g._clock_is_day()
 			g._new_run(),

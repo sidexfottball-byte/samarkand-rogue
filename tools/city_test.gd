@@ -1,0 +1,392 @@
+extends RefCounted
+# Проверка большого города: всё достижимо пешком (или лестницей и колодцем), добыча доносится домой,
+# сюжет, сутки, разбойники, загадка, старые сохранения.
+const TS := 48.0
+static var g
+static var bad := []
+
+
+static func _say(name: String, ok: bool, more = "") -> void:
+	if not ok:
+		bad.append("%s %s" % [name, str(more)])
+
+
+static func _tick(n := 1) -> void:
+	for i in n:
+		g.time += 0.02
+		g._update_play(0.02)
+		g.inp["interact"] = false
+
+
+static func _still() -> void:
+	g.inp["move"] = Vector2.ZERO
+	g.inp["sneak"] = false
+	g.inp["attack"] = false
+
+
+static func _fresh(id := "home") -> void:
+	g.city_on = true
+	g.start_district = 0
+	g.dest = id
+	g._new_run()
+	_still()
+
+
+static func run(game) -> String:
+	g = game
+	bad = []
+	var t0 := Time.get_ticks_msec()
+	g.clock = g.NIGHT_START
+	_fresh()
+	var load_ms := Time.get_ticks_msec() - t0
+	var town = g.town
+	_say("place", town != null and g.lvl.key == "home" and town.cells.size() == 16)
+	_reach(town)
+	_walk(town)
+	_steal()
+	_ways()
+	_riddle()
+	_gang()
+	_home()
+	_day()
+	_story()
+	_saves()
+	_fuzz()
+	g.city_on = false
+	g._new_run()
+	return "city ok=%s bad=%s load=%dms" % [bad.is_empty(), str(bad), load_ms]
+
+
+# разлив от двери дома: улицы, все места, лестницы и колодцы; потом — у каждой вещи есть клетка, с которой её берут
+static func _reach(town) -> void:
+	var seen := {}
+	var line := [town.tile_of(g.hero.pos)]
+	var jumps := []
+	for p in town.props_all:
+		if p.has("to"):
+			jumps.append(p)
+	seen[line[0]] = true
+	# дверь обсерватории открывают загадкой: для разлива считаем её открытой
+	for p in town.props_all:
+		if p["name"] == "stone_door":
+			town.free_tiles(p["pos"], 2)
+	while not line.is_empty():
+		var t: Vector2i = line.pop_back()
+		for d in [Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1)]:
+			var q: Vector2i = t + d
+			if not seen.has(q) and town.is_floor(q.x, q.y) and not town.astar.is_point_solid(q):
+				seen[q] = true
+				line.append(q)
+		if line.is_empty():
+			for p in jumps:
+				var to: Vector2i = town.tile_of(p["to"])
+				if not seen.has(to) and _by(seen, town, p["pos"], 80.0):
+					seen[to] = true
+					line.append(to)
+	for c in town.cells:
+		var miss := []
+		for p in c["props"]:
+			if p["kind"] != "deco" and not _by(seen, town, p["pos"], 88.0):
+				miss.append(p.get("label", p["name"]))
+		for e in c["people"]:
+			for w in e.wps:
+				if c["id"] != "palace" and not _by(seen, town, w, 40.0):
+					miss.append("%s:%s" % [e.type, str(w / TS - c["org"])])
+		var shut: bool = c["id"] == "palace" and not g._story_seen("palace")
+		if shut:
+			_say("shut", miss.size() > 10, miss.size())
+		else:
+			_say(c["id"], miss.is_empty(), miss)
+
+
+static func _by(seen: Dictionary, town, p: Vector2, r: float) -> bool:
+	var t: Vector2i = town.tile_of(p)
+	for y in range(-2, 3):
+		for x in range(-2, 3):
+			var q := t + Vector2i(x, y)
+			if seen.has(q) and town.center_of(q).distance_to(p) < r:
+				return true
+	return false
+
+
+# пешком через весь город: от дома до обсерватории по настоящим столкновениям
+static func _walk(town) -> void:
+	g.god = true
+	var goal: Vector2 = town.cell_of("observatory")["start"] * TS
+	var way: Array = town.path(g.hero.pos, goal)
+	_say("path", way.size() > 100, way.size())
+	var names := {}
+	var slow := 0
+	var peak := 0
+	var steps := 0
+	for i in 12000:
+		g._bot_goto(goal)
+		var t := Time.get_ticks_usec()
+		_tick()
+		var us := Time.get_ticks_usec() - t
+		peak = maxi(peak, us)
+		slow += us
+		steps += 1
+		names[g.lvl.key] = true
+		if g.hero.pos.distance_to(goal) < 60.0 or g.mode != "play":
+			break
+	_still()
+	_say("walked", g.hero.pos.distance_to(goal) < 60.0, "%s %s" % [g.mode, str(g.town.tile_of(g.hero.pos))])
+	_say("crossed", names.size() >= 4, names.keys())
+	_say("near_only", g.enemies.size() < 45 and g.props.size() < 200, [g.enemies.size(), g.props.size()])
+	print("CITY_FRAME steps=%d " % steps, "people=%d props=%d walk=%.2fms/step peak=%.1fms" % [g.enemies.size(), g.props.size(), slow / float(steps) / 1000.0, peak / 1000.0])
+	g.god = false
+
+
+static func _put(at: Vector2) -> void:
+	g._leave_everything()
+	g.hero.pos = at
+	g.hero.dead = false
+	g.hero.hp = 5
+	g.mode = "play"
+	_still()
+	g.town.tick = 0.0
+	g.town.stream(g, 1.0)
+
+
+static func _find(id: String, name: String, field := "name") -> Dictionary:
+	for p in g.town.props_all:
+		if p["cell"] == g.town.cell_of(id)["n"] and p.get(field, "") == name:
+			return p
+	return {}
+
+
+# унести вещь: она исчезает и остаётся взятой, когда вор ушёл далеко и вернулся
+static func _steal() -> void:
+	_fresh()
+	var p := _find("home", "Сюзане на верёвке", "label")
+	_put(p["pos"] + Vector2(0, 30))
+	for e in g.enemies:
+		e.gone = true
+	var tg: Dictionary = g._interact_target()
+	_say("steal_target", tg.get("obj") == p, tg.get("label", ""))
+	g._interact()
+	_tick(100)
+	_say("stolen", p["taken"] and g.hero.coins >= 24, g.hero.coins)
+	_put(g.town.cell_of("village")["start"] * TS)
+	_say("far", not g.props.has(p) and g.lvl.key == "village", g.lvl.key)
+	_put(p["pos"] + Vector2(0, 30))
+	_say("stays_taken", p["taken"] and g.lvl.key == "home")
+
+
+static func _ways() -> void:
+	var n := 0
+	for p in g.town.props_all:
+		if p.has("to"):
+			_put(p["pos"] + Vector2(0, 20))
+			var tg: Dictionary = g._interact_target()
+			if tg.get("obj") == p:
+				g._interact()
+			if g.hero.pos.distance_to(p["to"]) < 2.0 and not g._blocked(g.hero.pos, 13.0):
+				n += 1
+			else:
+				_say("way", false, [p["label"], g.lvl.key, tg.get("label", "")])
+	_say("ways", n == 14, n)
+
+
+static func _riddle() -> void:
+	var door := _find("observatory", "stone_door")
+	var dial := _find("observatory", "dial")
+	_put(dial["pos"] + Vector2(0, 40))
+	_say("shut_door", not g.town.path(door["pos"] + Vector2(-140, -20), door["pos"] + Vector2(140, -20)).size() in range(1, 9))
+	for d in dial["dials"]:
+		for k in 4:
+			if d["sign"] == d["want"]:
+				break
+			g.Places._turn(g, d)
+	_say("riddle", door.get("open", false))
+	var chest := _find("observatory", "keychest", "kind")
+	_say("vault", not g.town.path(door["pos"] + Vector2(-140, -20), chest["pos"] + Vector2(0, 60)).is_empty())
+
+
+static func _gang() -> void:
+	var e = null
+	for q in g.town.people_all:
+		if q.gang and g.town.cells[g.town.cell_at(q.pos)]["id"] == "slums":
+			e = q
+			break
+	_put(e.pos + Vector2(70, 0))
+	g.enemies = [e]
+	g.hero.coins = 40
+	g.ever_chase = false
+	g.wanted = false
+	e.face = 0.0
+	for i in 300:
+		_tick()
+		if e.loot > 0:
+			break
+	_say("robbed", e.loot > 0 and g.hero.coins < 40, [e.state, e.loot, g.hero.coins])
+	_say("no_alarm", not g.ever_chase and not g.wanted)
+	var n: int = g.props.size()
+	g._kill_enemy(e, false)
+	var back := 0
+	for p in g.props:
+		if p.get("label", "") == "Свои монеты":
+			back = p["value"]
+	_say("money_back", back > 0, n)
+
+
+# домой: главная добыча, монеты и тайник
+static func _home() -> void:
+	_fresh()
+	g.bank = 0
+	g.furn_stock = {}
+	var chest := _find("village", "keychest", "kind")
+	_put(chest["pos"] + Vector2(0, 40))
+	g._open_chest(chest)
+	_say("trophy", g.trophies == g.GOAL_VALUE["village"] and not g.hero.key and g.town.gone.has("village"), g.trophies)
+	g.hero.coins = 50
+	var door := _find("home", "Домой", "label")
+	_put(door["pos"] + Vector2(0, 60))
+	for e in g.enemies:
+		e.gone = true
+	g.enemies = []
+	g.ever_chase = true
+	g._interact()
+	_say("home", g.mode == "win" and g.bank == 50 + g.GOAL_VALUE["village"], [g.mode, g.bank])
+	# погоню к своей двери не водят
+	_fresh()
+	_put(_find("home", "Домой", "label")["pos"] + Vector2(0, 60))
+	var cop = g._enemy("guard", g.hero.pos.x / TS + 3.0, g.hero.pos.y / TS, [])
+	cop.state = "chase"
+	g.go_home()
+	_say("chased_home", g.mode == "play")
+	# пустым зайти можно, но это не выход
+	cop.gone = true
+	g.enemies = []
+	var runs: int = g.runs
+	g.hero.coins = g.hero.purse0
+	g.go_home()
+	_say("empty_home", g.mode == "lair" and g.runs == runs, [g.mode, g.runs, runs])
+	# люк в чужом районе
+	_fresh("bazaar")
+	_say("start_there", g.lvl.key == "bazaar")
+	g.hero.coins += 30
+	var hatch := _find("bazaar", "hatch", "kind")
+	_put(hatch["pos"] + Vector2(0, 30))
+	g._interact()
+	_say("hatch", g.mode == "win", g._interact_target().get("label", ""))
+
+
+# днём улица пускает, а в чужой дом нет; закат и утро проходят прямо в городе
+static func _day() -> void:
+	g.clock = 300.0
+	_fresh()
+	var civ := 0
+	var stalls := 0
+	for e in g.town.people_all:
+		if e.type == "citizen":
+			civ += 1
+	for p in g.town.props_all:
+		if p["kind"] == "trade":
+			stalls += 1
+	_say("people", civ > 40 and stalls >= 9, [civ, stalls])
+	var cop = null
+	for e in g.town.people_all:
+		if e.type == "guard" and not e.gang and g.town.cells[g.town.cell_at(e.pos)]["id"] == "koksaray" and g.town.closed.has(g.lvl.room_name_at(int(e.pos.x / TS), int(e.pos.y / TS))):
+			cop = e
+	var spot: Vector2 = cop.pos + Vector2(110, 0)
+	if g.lvl.is_floor(int(spot.x / TS), int(spot.y / TS)):
+		_put(spot)
+		_say("closed", g._trespass())
+		cop.face = 0.0
+		g.enemies = [cop]
+		for i in 200:
+			cop.face = (g.hero.pos - cop.pos).angle()
+			_tick()
+			if cop.state == "chase":
+				break
+		_say("chased_inside", cop.state == "chase", cop.state)
+	_fresh()
+	_put(g.town.cell_of("home")["start"] * TS)
+	_say("street_free", not g._trespass() and g._is_day())
+	g.clock = (g.DAY_END + g.DUSK_END) * 0.5 - 0.1
+	_tick(30)
+	var left := 0
+	for e in g.town.people_all:
+		if e.type == "citizen" and not e.gone and not e in g.enemies:
+			left += 1
+	_say("night_empty", left == 0 and not g._is_day(), left)
+	# наутро дальние места расставлены заново: украденное вчера снова на месте
+	var melon := _find("village", "keychest", "kind")
+	melon["taken"] = true
+	g.clock = g.DAWN_END * 0.5 - 0.1
+	_tick(300)
+	var now := _find("village", "keychest", "kind")
+	_say("morning", not now["taken"] and g._is_day(), now.get("uid", 0))
+	var here := {}
+	for p in g.town.props_all:
+		_say("uid", not here.has(p["uid"]), p["name"])
+		here[p["uid"]] = true
+
+
+static func _story() -> void:
+	var keep: Dictionary = g.story.duplicate(true)
+	g.story = keep.duplicate(true)
+	g.story["seen"] = ["seal", "maid", "palace"]
+	g.story["ending"] = ""
+	g.clock = g.NIGHT_START
+	_fresh("palace")
+	_say("palace_open", _find("palace", "palace_door").is_empty() and not g.town.path(g.hero.pos, g.town.cell_of("home")["start"] * TS).is_empty())
+	_say("letters", _find("bazaar", "letter", "kind").size() > 0 and _find("registan", "letter", "kind").size() > 0)
+	g._ring_taken("rob")
+	g.enemies = []
+	g.go_home()
+	_say("ending", g.story["ending"] == "rob" and g.mode == "win", g.story["ending"])
+	g.story = keep
+	g.story["seen"] = []
+	_say("letter_waits", not g._story_cond("letter_shahizinda"))
+
+
+static func _saves() -> void:
+	var path: String = g.save_path
+	g.save_path = "user://city_save.json"
+	var f := FileAccess.open(g.save_path, FileAccess.WRITE)
+	f.store_string(JSON.stringify({"bank": 77, "runs": 4, "dest": "shahizinda", "name": "Тимур"}))
+	f.close()
+	g.places_seen = ["home"]
+	g._load_save()
+	_say("old_save", g.bank == 77 and g.dest == "shahizinda" and "bazaar" in g.places_seen, g.places_seen)
+	g.places_seen.append("gur")
+	g._save()
+	g.places_seen = ["home"]
+	g._load_save()
+	_say("seen_kept", "gur" in g.places_seen)
+	DirAccess.remove_absolute(g.save_path)
+	g.save_path = path
+
+
+# случайная игра в каждом месте, днём и ночью: ошибок быть не должно, вор не застревает в стене
+static func _fuzz() -> void:
+	seed(11)
+	g.god = true
+	for night in 2:
+		g.clock = 300.0 if night == 0 else g.NIGHT_START
+		_fresh()
+		for c in g.town.cells:
+			_put(c["start"] * TS)
+			var dir := Vector2.RIGHT
+			for i in 260:
+				if g.mode != "play":
+					break
+				if i % 25 == 0:
+					dir = Vector2.from_angle(randf() * TAU)
+				g.inp["move"] = dir
+				g.inp["sneak"] = i % 90 < 30
+				g.inp["interact"] = i % 13 == 0
+				g.inp["attack"] = i % 37 == 0
+				g.inp["roll"] = i % 71 == 0
+				g.inp["steal2"] = i % 53 == 0
+				_tick()
+			if g.streets.place != "street":
+				g.streets.leave(g)
+			_say("fuzz_wall", not g._blocked(g.hero.pos, 6.0), [c["id"], g.hero.pos / TS])
+			if g.mode != "play":
+				_fresh()
+	_still()
+	g.god = false

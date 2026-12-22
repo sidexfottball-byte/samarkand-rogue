@@ -1,0 +1,123 @@
+extends RefCounted
+# Карта города: настоящий план всех мест в уменьшенном виде. Дома — выбрать, откуда выйти;
+# в городе (M) — посмотреть, где вор, что уже взято и куда поставить метку.
+
+const Town := preload("res://town.gd")
+const Lvl := preload("res://level.gd")
+const K := 1.92                        # точек экрана на плитку
+const ORIGIN := Vector2(238, 142)
+const INK := Color("3b3028")
+const SPACE := {"bazaar": "Базар", "registan": "Регистан", "mahalla": "Махалля", "shahizinda": "Шахи-Зинда", "palace": "Дворец эмира"}
+# что там делать, одной строкой
+const ABOUT := {
+	"home": "Твоя дверь и соседи. Сюда несут добычу.",
+	"bazaar": "Лавки, менялы, толпа. Днём торг и карманы, ночью замки.",
+	"registan": "Три медресе вокруг площади. Стража глазастая.",
+	"mahalla": "Поле, сад и улица. Дом сборщика податей.",
+	"shahizinda": "Улица мавзолеев. Плиты под ногами бьют дротиками.",
+	"palace": "Дом Зулмат-бека.",
+	"koksaray": "Цитадель: казна, казарма и темница с узником.",
+	"gur": "Усыпальница. Через колодец можно попасть в склеп.",
+	"bibi": "Стройка. По лесам обходят охрану сверху.",
+	"observatory": "Три круга и каменная дверь. Ответы на полу залов.",
+	"craft": "Кузница, печи, ткачи и бумажные мельницы.",
+	"caravan": "Купцы и их товар. Каждый день новый караван.",
+	"rich": "Дома беков. Тайники под плитами, псы в садах.",
+	"slums": "Разбойники и скупщик. Стражи нет.",
+	"village": "Хлопок, овцы, стога. Тихое место.",
+	"oldgrave": "Колодцы ведут в ходы под землёй.",
+}
+
+
+static func places() -> Array:
+	var out := []
+	for row in 4:
+		for col in 4:
+			var id: String = Town.GRID[row][col]
+			out.append([id, SPACE[id] if SPACE.has(id) else load("res://places.gd").NAMES[id][0], box(out.size()).get_center()])
+	return out
+
+
+static func box(i: int) -> Rect2:
+	return Rect2(ORIGIN + Vector2(i % 4 * Town.CW, i / 4 * Town.CH) * K, Vector2(Town.CW, Town.CH) * K)
+
+
+# мировая точка на карте
+static func at(p: Vector2) -> Vector2:
+	return ORIGIN + p / 48.0 * K
+
+
+static func draw(g, c: CanvasItem, list: Array, sel: int, open: Array) -> void:
+	var f := ThemeDB.fallback_font
+	var all := Rect2(ORIGIN, Vector2(Town.CW, Town.CH) * 4.0 * K)
+	c.draw_rect(all.grow(5), Color("6b4a30"))
+	c.draw_rect(all, Color("e6c68c"))
+	var play: bool = g.mode == "play"
+	for i in list.size():
+		var id: String = list[i][0]
+		var b := box(i)
+		var known: bool = id in g.places_seen
+		var d: Dictionary = Lvl.map_of(id)
+		var o := b.position + Vector2(Town.PAD) * K
+		var house := Color("b98d5c") if known else Color("cda673")
+		var room := Color("f3dfb0") if known else Color("ddbb84")
+		c.draw_rect(Rect2(b.position + Vector2(3, 3) * K, (Vector2(Town.CW, Town.CH) - Vector2(6, 6)) * K), house)
+		var rects: Array = d["rooms"] + d["halls"] + d.get("links", Town.LINKS.get(id, []))
+		for r in rects:
+			var hue := room
+			if known and r.size() > 5:
+				if r[5] in d.get("grass", []): hue = Color("a8b872")
+				elif r[5] in d.get("soil", []): hue = Color("c9a06a")
+			c.draw_rect(Rect2(o + Vector2(r[0], r[1]) * K, Vector2(r[2], r[3]) * K), hue)
+		if known:
+			for a in d.get("ariks", []):
+				c.draw_rect(Rect2(o + Vector2(a[0], a[1]) * K, Vector2(a[2], a[3]) * K), Color("5f9fa8"))
+		if i == sel:
+			c.draw_rect(b.grow(-1), Color("315d56"), false, 3.0)
+		if g.town != null and play and g.town.gone.has(id):
+			c.draw_circle(b.end - Vector2(17, 17), 8.0, Color("2f7a4a"))
+			c.draw_polyline(PackedVector2Array([b.end - Vector2(21, 17), b.end - Vector2(18, 13), b.end - Vector2(13, 21)]), Color.WHITE, 2.0)
+	for i in list.size():
+		var id: String = list[i][0]
+		var b := box(i)
+		var name: String = list[i][1] if id in g.places_seen else "?"
+		var w := f.get_string_size(name, HORIZONTAL_ALIGNMENT_LEFT, -1, 13).x
+		var mid := b.get_center() + Vector2(0, 4)
+		c.draw_rect(Rect2(mid.x - w / 2 - 5, mid.y - 13, w + 10, 18), Color(0.96, 0.86, 0.64, 0.92))
+		c.draw_string(f, Vector2(mid.x - w / 2, mid.y), name, HORIZONTAL_ALIGNMENT_LEFT, -1, 13, INK)
+	# дом, метка и вор
+	var home := ORIGIN + (Vector2(2 * Town.CW, 3 * Town.CH) + Vector2(Town.PAD) + Vector2(40, 14)) * K
+	c.draw_colored_polygon(PackedVector2Array([home + Vector2(-9, 0), home + Vector2(0, -9), home + Vector2(9, 0)]), Color("a8352f"))
+	c.draw_rect(Rect2(home + Vector2(-6, 0), Vector2(12, 7)), Color("a8352f"))
+	if play and g.town != null:
+		if g.town.mark != "":
+			for i in list.size():
+				if list[i][0] == g.town.mark:
+					var m := box(i).position + Vector2(18, 24)
+					c.draw_line(m, m - Vector2(0, 16), INK, 2.0)
+					c.draw_colored_polygon(PackedVector2Array([m - Vector2(0, 16), m + Vector2(12, -12), m - Vector2(0, 7)]), Color("d8432f"))
+		var me := at(g.hero.pos)
+		var beat := 0.5 + 0.5 * sin(g.time * 5.0)
+		c.draw_circle(me, 9.0 + 3.0 * beat, Color(0.1, 0.5, 0.55, 0.35))
+		c.draw_circle(me, 5.0, Color("fff6dc"))
+		c.draw_circle(me, 3.5, Color("0f7a86"))
+	# справа: что за место выбрано
+	var side := Rect2(all.end.x + 22, all.position.y, 1050 - all.end.x - 22, all.size.y)
+	var id: String = list[sel][0]
+	var seen: bool = id in g.places_seen
+	c.draw_multiline_string(f, side.position + Vector2(0, 24), list[sel][1] if seen else "Ещё не был", HORIZONTAL_ALIGNMENT_LEFT, side.size.x, 23, 2, Color("5a2a20"))
+	c.draw_multiline_string(f, side.position + Vector2(0, 84), ABOUT[id] if seen else "Дойди до этого места пешком, и оно появится на карте.", HORIZONTAL_ALIGNMENT_LEFT, side.size.x, 16, 8, INK)
+	var y := side.position.y + 232
+	if seen and id != "home":
+		var prize := int(g.GOAL_VALUE[id])
+		var got: bool = play and g.town != null and g.town.gone.has(id)
+		c.draw_string(f, Vector2(side.position.x, y), "Главная добыча", HORIZONTAL_ALIGNMENT_LEFT, -1, 14, Color("8a5a34"))
+		c.draw_multiline_string(f, Vector2(side.position.x, y + 22), "%s  %d%s" % [g.DTEXT[id]["goal"], prize, "\nуже у тебя" if got else ""], HORIZONTAL_ALIGNMENT_LEFT, side.size.x, 17, 3, Color("2f6a4a") if got else INK)
+
+
+static func hint(g, id: String, open: Array) -> String:
+	if g.mode == "play":
+		return "E  снять метку" if g.town.mark == id else "E  поставить метку      M  закрыть"
+	if id == "palace" and id in g.places_seen and not (id in open):
+		return "Дворец закрыт: нужен свой человек внутри"
+	return "E  выйти отсюда" if id in open else "Сначала дойди туда пешком"

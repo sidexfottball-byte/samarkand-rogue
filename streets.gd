@@ -6,6 +6,13 @@ const SITES = {
 	"bazaar": [Vector2(10,32), Vector2(30,24), Vector2(55,28)],
 	"mahalla": [Vector2(8,23), Vector2(28,23), Vector2(54,23)]
 }
+# в городе двери есть и в других местах; job — можно ли там выполнить заказ с доски
+const TOWN = {
+	"home": [Vector2(30,15), Vector2(36,32), Vector2(52,32)],
+	"craft": [Vector2(15,21), Vector2(40,21), Vector2(57,21)],
+	"rich": [Vector2(16,21), Vector2(38,21), Vector2(57,21)],
+	"village": [Vector2(16,18), Vector2(38,18), Vector2(58,18)],
+}
 const HOMES = ["Гончар", "Меняла", "Чайханщик", "Ткачиха", "Писец", "Садовник"]
 const PEOPLE = ["smith","merchant","cook","trader_w","elder","citizen"]
 const GOODS = ["лазурную чашу","счётную книгу","серебряный чайник","шёлковый пояс","печать судьи","яшмовую шкатулку"]
@@ -69,6 +76,8 @@ var area := ""
 var doors: Array[Vector2] = []
 var ladders: Array[Vector2] = []
 var sector := 0
+var yards := {}          # город: дома каждого места со всем, что в них уже взято
+const YARD = ["doors","ladders","taken","searched","exposed","rooms","event","event_time","event_pos","sector"]
 var taken := []
 var searched := []
 var exposed := []
@@ -170,6 +179,55 @@ func arrive(g) -> void:
 		var spot := house_spot(g,tile * 48.0)
 		doors.append(spot[0])
 		ladders.append(spot[1])
+	_fresh(g)
+
+# расставить двери по всему городу; дальше swap переключает место, где вор
+func settle(g) -> void:
+	yards = {}
+	place = "street"
+	shown_hint = ""
+	note_time = 0
+	for c in g.town.cells:
+		var id: String = c.id
+		var spots: Array = SITES.get(id,TOWN.get(id,[]))
+		if spots.is_empty(): continue
+		doors = [] as Array[Vector2]
+		ladders = [] as Array[Vector2]
+		area = id
+		sector = 3 if id in ["mahalla","home","village"] else 0
+		for tile in spots:
+			var spot := house_spot(g,(tile+c.org)*48.0,id in SITES)
+			if spot.is_empty(): continue
+			doors.append(spot[0])
+			ladders.append(spot[1])
+		if doors.is_empty(): continue
+		_fresh(g)
+		var yard := {}
+		for k in YARD: yard[k] = get(k)
+		yards[id] = yard
+	area = ""
+	doors = [] as Array[Vector2]
+	ladders = [] as Array[Vector2]
+
+func swap(g) -> void:
+	_store()
+	area = g.lvl.key
+	var yard: Dictionary = yards.get(area,{})
+	if yard.is_empty():
+		doors = [] as Array[Vector2]
+		ladders = [] as Array[Vector2]
+		return
+	for k in YARD: set(k,yard[k])
+
+func _store() -> void:
+	if yards.has(area):
+		for k in YARD: yards[area][k] = get(k)
+
+# заказ с доски ждёт только в домах базара и махалли
+func ordered(i: int) -> bool:
+	return job==sector+i and area in SITES
+
+func _fresh(g) -> void:
 	taken = [false,false,false]
 	searched = [false,false,false]
 	exposed = [false,false,false]
@@ -179,12 +237,12 @@ func arrive(g) -> void:
 	event_pos = clear_point(g,ladders[0]+Vector2(145,60))
 
 # Дверь стоит в стене дома, лестница прислонена рядом. Возвращает точки, где встаёт вор: [у двери, у лестницы].
-func house_spot(g, base: Vector2) -> Array[Vector2]:
+func house_spot(g, base: Vector2, must := true) -> Array[Vector2]:
 	var bays := []                      # свободные проёмы фасадов: [точка у стены, высокий ли дом, висит ли ткань]
 	for f: Dictionary in g.lvl.city.fronts:
 		for k in 3:
 			var at := Vector2(f.p)*3+Vector2(38+57*k,24)
-			if at.distance_to(base)<720 and bay_free(g,at):
+			if at.distance_to(base)<(720 if g.town==null else 1200) and bay_free(g,at):
 				bays.append([at,f.high,int(f.seed)%3==k])
 	var best: Array[Vector2] = []
 	var least := INF
@@ -197,7 +255,7 @@ func house_spot(g, base: Vector2) -> Array[Vector2]:
 			if cost<least:
 				least = cost
 				best = [d[0],l[0]]
-	if best.is_empty():
+	if best.is_empty() and must:
 		push_error("Нет стены для двери: "+area)
 		best = [clear_point(g,base),clear_point(g,base+Vector2(84,0))]
 	return best
@@ -489,7 +547,7 @@ func chest() -> Vector2:
 
 func collect(g,i: int) -> void:
 	taken[i] = true
-	if job >= 0 and job < FEES.size() and job == sector+i:
+	if job >= 0 and job < FEES.size() and ordered(i):
 		_cargo_job = job
 		message("Заказ у тебя. Вынеси добычу через ворота или люк.")
 	else:
@@ -706,6 +764,24 @@ func status(g) -> String:
 	return "Уважение %+d    Розыск %d    Награда за голову %d" % [rep,g.heat,g.heat*25]
 
 func draw_street(g,c) -> void:
+	if g.town!=null:
+		# с улицы видны двери и соседних мест
+		var here := area
+		_store()
+		for id in yards:
+			if id==here or not (yards[id].doors as Array).any(func(d): return g._in_view(d,400)): continue
+			area = id
+			for k in YARD: set(k,yards[id][k])
+			_doors_on(g,c)
+		area = here
+		if yards.has(here):
+			for k in YARD: set(k,yards[here][k])
+		else:
+			doors = [] as Array[Vector2]
+			ladders = [] as Array[Vector2]
+	_doors_on(g,c)
+
+func _doors_on(g,c) -> void:
 	for i in doors.size():
 		Pix.spr(c,"house_door",wall_foot(doors[i])+Vector2(0,5),3)
 		var p := wall_foot(ladders[i])
@@ -713,7 +789,7 @@ func draw_street(g,c) -> void:
 		for f: Dictionary in g.lvl.city.fronts:
 			if Rect2(Vector2(f.p)*3-Vector2(0,9),Vector2(192,18)).has_point(p):
 				tall = f.high
-		Pix.spr(c,"roof_ladder",p+Vector2(6,12),3,(1 if tall else 0)+(2 if sector+i==job else 0))
+		Pix.spr(c,"roof_ladder",p+Vector2(6,12),3,(1 if tall else 0)+(2 if ordered(i) else 0))
 		if g.heat>0:
 			# листовка: кого ищут и сколько дают
 			var paper := p+Vector2(30 if doors[i].x<p.x else -114,-120)
@@ -773,7 +849,7 @@ func draw_inside(g,c) -> void:
 				c.draw_rect(Rect2(r.position+Vector2(42*k,-12),Vector2(25,15)),Color("d79d67"))
 			var center := r.get_center()
 			c.draw_rect(Rect2(center-Vector2(36,24),Vector2(72,48)),INK)
-			c.draw_rect(Rect2(center-Vector2(36,24),Vector2(72,48)),TEAL if job==sector+i else GOLD,false,4)
+			c.draw_rect(Rect2(center-Vector2(36,24),Vector2(72,48)),TEAL if ordered(i) else GOLD,false,4)
 			Pix.spr(c,"urn",r.position+Vector2(55,69),3)
 			Pix.spr(c,"plant",r.position+Vector2(280,70),3)
 			for k in 3:
@@ -789,7 +865,7 @@ func draw_inside(g,c) -> void:
 			Pix.spr(c,"lantern",r.position+Vector2(35,235),2)
 			Decor.glow(c,r.position+Vector2(35,215),79,g.time)
 			panel(c,Rect2(center.x-113,r.position.y-61,226,40))
-			label(c,Vector2(center.x-113,r.position.y-34),HOMES[sector+i],18,TEAL if job==sector+i else GOLD,226)
+			label(c,Vector2(center.x-113,r.position.y-34),HOMES[sector+i],18,TEAL if ordered(i) else GOLD,226)
 		g.air.weather_pass(c,Vector2.ZERO)
 		heading = "Крыши  /  "+heading
 	else:

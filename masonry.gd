@@ -279,6 +279,35 @@ static func arik(im: Image, tx: int, ty: int, horiz: bool) -> void:
 			F.tuft(im, tx * T + (s if horiz else side), ty * T + (side if horiz else s) + 2, tx + k)
 
 
+# широкая вода: берег только по внешнему краю, на глубине рябь
+static func river(im: Image, r: Rect2i) -> void:
+	var box := Rect2i(r.position * T, r.size * T)
+	for y in range(box.position.y, box.end.y):
+		for x in range(box.position.x, box.end.x):
+			var up := y - box.position.y - 5 - int(3.0 * sin(x * 0.045) + 2.0 * sin(x * 0.13 + 1.0))
+			var down := box.end.y - 1 - y - 5 - int(3.0 * sin(x * 0.05 + 2.0) + 2.0 * sin(x * 0.11))
+			var d := mini(up, down)
+			if d < -4:
+				continue
+			var c: Color
+			if d < 0:
+				c = F.tone(Color("7d5a38"), (F.h(x, y, 262) - 0.5) * 0.3 - (0.25 if d > -2 else 0.0))
+			elif d < 3:
+				c = Color("143844")
+			else:
+				c = Color("1f5064").lerp(Color("2f7f92"), clampf((d - 3) / 34.0, 0.0, 1.0))
+				var w := F.h((x + int(4.0 * sin(y * 0.3))) / 9, y, 261)
+				if w < 0.07:
+					c = Color("5fa7b4")
+				elif w > 0.94:
+					c = F.tone(c, -0.2)
+			im.set_pixel(x, y, c)
+	for k in r.size.x:
+		for s in 2:
+			if F.h(r.position.x + k, s, 264) < 0.6:
+				F.tuft(im, box.position.x + k * T + int(F.h(k, s, 263) * 28), (box.position.y + 5) if s == 0 else (box.end.y - 3), k)
+
+
 static func bridge(im: Image, tx: int, ty: int) -> void:
 	var x := tx * T
 	var y := ty * T

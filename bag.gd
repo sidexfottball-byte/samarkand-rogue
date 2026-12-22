@@ -30,14 +30,8 @@ const GLYPHS = [
 ]
 
 var open := ""           # "" | "inv" | "pause" | "map"
-# места на карте: id, название, где стоит, что нужно чтобы открылось
-const PLACES := [
-	["bazaar", "Базар", Vector2(560, 400), ""],
-	["registan", "Регистан", Vector2(760, 320), "через Базар"],
-	["mahalla", "Махалля", Vector2(330, 470), ""],
-	["shahizinda", "Шахи-Зинда", Vector2(900, 190), "узнай тайну медальона"],
-	["palace", "Дворец эмира", Vector2(640, 170), "нужны ключи от гарема"],
-]
+const Chart := preload("res://chart.gd")
+static var PLACES := Chart.places()     # места на карте: id, название, середина
 var sel := 0
 var _click := false
 var _pause_level := 0.0
@@ -341,11 +335,18 @@ func update(g, dt: float) -> bool:
 		return true
 	if is_game_paused():
 		return _pause_frame(g, dt, click, true)
+	if open == "" and g.mode == "play" and g.town != null and g.streets.place == "street" and not trading and h.pick == null and not h.dead and g.inp.get("map", false):
+		open_map(g)
+		return true
 	if open == "":
 		return false
 	var mouse: Vector2 = g.get_viewport().get_mouse_position()
 	if open == "map":
 		# Нажатие M внутри карты не выдаётся лестнице даже в кадре подтверждения.
+		if g.mode == "play" and g.inp.get("map", false):
+			open = ""
+			_consume_modal_input(g, lmb)
+			return true
 		g.inp["map"] = false
 		var previous := sel
 		_update_map(g, mouse, click)
@@ -384,7 +385,7 @@ func open_map(g) -> void:
 	open = "map"
 	sel = 0
 	for i in PLACES.size():
-		if PLACES[i][0] == g.dest:
+		if PLACES[i][0] == (g.lvl.key if g.mode == "play" else g.dest):
 			sel = i
 	_map_reveal = 0.0
 	_map_focus.resize(PLACES.size())
@@ -422,21 +423,30 @@ func _update_map(g, mouse: Vector2, click: bool) -> void:
 	var next_pressed := _map_next_pressed()
 	# Каждая группа отвечает за одно направление. Одновременные противоположные
 	# группы нейтральны, отпускание или добавление второй клавиши шага не создаёт.
+	var jump := 4 if Input.is_key_pressed(KEY_W) or Input.is_key_pressed(KEY_UP) or Input.is_key_pressed(KEY_S) or Input.is_key_pressed(KEY_DOWN) else 1
 	if prev_pressed and not next_pressed and not _map_prev_down:
-		sel = posmod(sel - 1, PLACES.size())
+		sel = posmod(sel - jump, PLACES.size())
 	elif next_pressed and not prev_pressed and not _map_next_down:
-		sel = posmod(sel + 1, PLACES.size())
+		sel = posmod(sel + jump, PLACES.size())
 	_map_prev_down = prev_pressed
 	_map_next_down = next_pressed
 	# Неподвижный курсор не перебивает клавиатуру. Анимация не меняет старые зоны.
 	if mouse != _map_mouse or click:
 		for i in PLACES.size():
-			if mouse.distance_to(PLACES[i][2]) < 60.0:
+			if Chart.box(i).has_point(mouse):
 				sel = i
 				if click:
 					go = true
 				break
 		_map_mouse = mouse
+	if g.mode == "play":
+		if go:
+			var id: String = PLACES[sel][0]
+			g.town.mark = "" if g.town.mark == id else id
+			g._sfx("click", null, -8.0)
+			open = ""
+			_consume_modal_input(g, click)
+		return
 	if go and PLACES[sel][0] in g._dests():
 		g.dest = PLACES[sel][0]
 		g._save()
@@ -476,53 +486,9 @@ func _draw_map(g, c) -> void:
 	c.draw_line(Vector2(230,89),Vector2(434,89),Color("385758"))
 	c.draw_line(Vector2(846,89),Vector2(1050,89),Color("385758"))
 	_map_heading(c, "САМАРКАНД", 105)
-	# Только маршруты исходной схемы; штрихи построек не означают новые переходы.
-	var home := Vector2(420,290)
-	var routes := [[home,Vector2(488,336),PLACES[0][2]],
-		[home,Vector2(374,385),PLACES[2][2]], [PLACES[0][2],Vector2(664,369),PLACES[1][2]],
-		[PLACES[1][2],Vector2(811,251),PLACES[3][2]], [PLACES[1][2],Vector2(710,244),PLACES[4][2]]]
-	for route in routes:
-		for k in range(2):
-			c.draw_line(route[k], route[k+1], Color(0.97,0.88,0.61,0.68), 7.0)
-			c.draw_dashed_line(route[k], route[k+1], Color("816340"), 2.0, 7.0)
-	for cluster in [[Vector2(278,214),Color("8ca27b")],[Vector2(335,249),Color("a98458")],
-			[Vector2(465,195),Color("aa8760")],[Vector2(694,481),Color("a98458")],
-			[Vector2(935,402),Color("aa8760")],[Vector2(976,318),Color("8ca27b")],
-			[Vector2(877,501),Color("a98458")],[Vector2(513,514),Color("8ca27b")]]:
-		_map_neighbourhood(c,cluster[0],cluster[1])
-	_map_compass(c,Vector2(971,474))
-	_map_building(c,home,5,Color("7d573a"),Color("c7844b"),Color("eed09a"))
-	c.draw_string(font, home+Vector2(-56,35),"дом",HORIZONTAL_ALIGNMENT_CENTER,112,15,ink)
 	var dl: Array = g._dests()
-	for i in PLACES.size():
-		var id: String = PLACES[i][0]
-		var at: Vector2 = PLACES[i][2]
-		var can: bool = id in dl
-		var via_bazaar: bool = id == "registan"
-		var accent := Color("426e67") if can else (Color("a77639") if via_bazaar else Color("756861"))
-		var current: bool = id == g.dest
-		var focus := smoothstep(0.0, 1.0, _map_focus[i])
-		c.draw_circle(at+Vector2(0,3),34,Color(0.31,0.19,0.14,0.22))
-		c.draw_circle(at,33,accent)
-		c.draw_circle(at,29,Color("eed4a4").lerp(accent,0.23))
-		c.draw_arc(at,29,0,TAU,48,Color("805e44"),1)
-		if current:
-			c.draw_arc(at,36,0,TAU,56,Color("fff1bf"),3)
-		if focus > 0.0:
-			var radius := lerpf(39.0, 42.0, focus)
-			var ring := Color(Color("315d56"), focus)
-			c.draw_arc(at,radius,0,TAU,64,ring,2)
-			for angle in [0.0,PI*0.5,PI,PI*1.5]:
-				_inv_diamond(c, at+Vector2.from_angle(angle)*radius,3,ring)
-		_map_building(c,at,i,accent,Color("c08444") if can else accent.lightened(0.2),Color("f7dfb0"))
-		if not can and not via_bazaar:
-			_map_lock(c,at+Vector2(24,-23))
-		var label: String=PLACES[i][1]
-		var width := font.get_string_size(label,HORIZONTAL_ALIGNMENT_LEFT,-1,18).x
-		_inv_bevel(c,Rect2(at.x-width*0.5-9,at.y+44,width+18,24),4,Color("eed2a0"),Color("b18b5d").lerp(accent, focus))
-		c.draw_string(font,at+Vector2(-86,62),label,HORIZONTAL_ALIGNMENT_CENTER,172,18,ink)
-	var selected: Array = PLACES[sel]
-	var line := "E  идти сюда" if selected[0] in dl else ("туда ведёт дорога через Базар" if selected[0]=="registan" else "Закрыто: "+String(selected[3]))
+	Chart.draw(g, c, PLACES, sel, dl)
+	var line := Chart.hint(g, PLACES[sel][0], dl)
 	_inv_diamond(c,Vector2(322,610),3,quilt)
 	_inv_diamond(c,Vector2(958,610),3,quilt)
 	c.draw_line(Vector2(332,610),Vector2(417,610),STROKE)
@@ -538,88 +504,6 @@ func _map_heading(c, title: String, y: float) -> void:
 	c.draw_string(f,at,title,HORIZONTAL_ALIGNMENT_LEFT,-1,35,IVORY)
 	c.draw_string(TitleArt.TILE_INLAY,at,title,HORIZONTAL_ALIGNMENT_LEFT,-1,35,Color("54998f"))
 
-
-func _map_neighbourhood(c, at: Vector2, hue: Color) -> void:
-	for i in range(8):
-		var x := float((i%3)*16 + (i*3)%11)
-		var y := float((i/3)*14 + (i*7)%7)
-		var r := Rect2(at+Vector2(x-23,y-13),Vector2(7+i%3,6+i%4))
-		if i%3==0:
-			c.draw_circle(r.get_center(),4,Color(hue,0.38))
-		else:
-			c.draw_rect(r,Color(hue,0.38))
-			c.draw_line(r.position+Vector2(1,1),Vector2(r.end.x,r.position.y+1),Color(1.0,0.9,0.69,0.61))
-
-
-func _map_compass(c, at: Vector2) -> void:
-	c.draw_arc(at,25,0,TAU,40,Color("927d57"),1)
-	c.draw_arc(at,19,0,TAU,40,Color(0.50,0.37,0.23,0.38),1)
-	for i in 4:
-		var d := Vector2.from_angle(i*PI*0.5-PI*0.5)
-		var t := d.orthogonal()
-		var end := at+d*(34 if i==0 else 26)
-		c.draw_colored_polygon(PackedVector2Array([at,end,at+t*6]),Color("567771"))
-		c.draw_colored_polygon(PackedVector2Array([at-t*6,end,at]),Color("b68956"))
-	c.draw_circle(at,3,Color("7a6148"))
-
-
-func _map_arch(c, at: Vector2, s: float, base: Color, fill: Color) -> void:
-	var a := PackedVector2Array([at+Vector2(-s,8),at+Vector2(-s,-5),at+Vector2(-s*0.62,-10),at+Vector2(0,-14),at+Vector2(s*0.62,-10),at+Vector2(s,-5),at+Vector2(s,8)])
-	c.draw_colored_polygon(a,base)
-	c.draw_rect(Rect2(at+Vector2(-s*0.39,-1),Vector2(s*0.78,9)),fill)
-
-
-func _map_building(c, at: Vector2, kind: int, base: Color, warm: Color, pale: Color) -> void:
-	var q := Color("634835")
-	c.draw_line(at+Vector2(-24,17),at+Vector2(24,17),q,2)
-	match kind:
-		0: # базар: навес с полосами и прилавок
-			c.draw_rect(Rect2(at+Vector2(-16,-1),Vector2(32,16)),base)
-			c.draw_rect(Rect2(at+Vector2(-12,4),Vector2(24,6)),pale)
-			for k in 5:
-				var x := -20.0+k*8.0
-				c.draw_colored_polygon(PackedVector2Array([at+Vector2(x+3,-14),at+Vector2(x+10,-14),at+Vector2(x+8,-2),at+Vector2(x,-2)]),warm if k%2==0 else pale)
-			c.draw_line(at+Vector2(-20,-2),at+Vector2(20,-2),q,1)
-		1: # Регистан: три пештака
-			for dx in [-15,15]:
-				_map_arch(c,at+Vector2(dx,6),7,base,pale)
-			c.draw_rect(Rect2(at+Vector2(-8,-15),Vector2(16,30)),base)
-			_map_arch(c,at+Vector2(0,6),6,pale,base.darkened(0.38))
-			c.draw_rect(Rect2(at+Vector2(-9,-16),Vector2(18,3)),warm)
-		2: # Махалля: два разных жилых дома и зелень
-			for j in 2:
-				var dx := -19.0+j*19.0
-				var sy := -1.0+j*5.0
-				c.draw_rect(Rect2(at+Vector2(dx,sy),Vector2(17,15-j*4)),pale)
-				c.draw_colored_polygon(PackedVector2Array([at+Vector2(dx-2,sy),at+Vector2(dx+6,sy-10),at+Vector2(dx+19,sy)]),warm)
-				c.draw_rect(Rect2(at+Vector2(dx+5,sy+5),Vector2(5,7)),base)
-			c.draw_circle(at+Vector2(17,-6),5,base)
-			c.draw_line(at+Vector2(17,-3),at+Vector2(17,13),q,2)
-		3: # Шахи-Зинда: купола над арками
-			for j in 2:
-				var dx := -10.0+j*19.0
-				var sy := float(j*4)
-				c.draw_circle(at+Vector2(dx,-7+sy),8-j,base)
-				c.draw_rect(Rect2(at+Vector2(dx-8,-6+sy),Vector2(16,21-sy)),warm)
-				_map_arch(c,at+Vector2(dx,7),6,base,pale)
-		4: # дворец: башни и высокий портал
-			for dx in [-16,16]:
-				c.draw_rect(Rect2(at+Vector2(dx-5,-10),Vector2(10,25)),base)
-				c.draw_rect(Rect2(at+Vector2(dx-5,-13),Vector2(10,4)),warm)
-			c.draw_rect(Rect2(at+Vector2(-12,-5),Vector2(24,20)),pale)
-			_map_arch(c,at+Vector2(0,7),8,base,q)
-		_: # логово, обозначенное домом без нового направления
-			c.draw_rect(Rect2(at+Vector2(-15,-4),Vector2(30,20)),pale)
-			c.draw_colored_polygon(PackedVector2Array([at+Vector2(-21,-4),at+Vector2(0,-19),at+Vector2(21,-4)]),warm)
-			c.draw_rect(Rect2(at+Vector2(-4,4),Vector2(8,12)),base)
-			c.draw_line(at+Vector2(-19,-4),at+Vector2(19,-4),q,1)
-
-
-func _map_lock(c, at: Vector2) -> void:
-	c.draw_circle(at,11,Color("544946"))
-	c.draw_arc(at+Vector2(0,-1),4.0,PI,TAU,12,Color("ffe0a2"),2)
-	c.draw_rect(Rect2(at+Vector2(-5,-1),Vector2(10,8)),Color("ffe0a2"))
-	c.draw_rect(Rect2(at+Vector2(-0.75,2),Vector2(1.5,3)),Color("544946"))
 
 func _center(c, s: String, y: float, size: int, col: Color) -> void:
 	c.draw_string(ThemeDB.fallback_font, Vector2(0, y), s, HORIZONTAL_ALIGNMENT_CENTER, 1280.0, size, col)
