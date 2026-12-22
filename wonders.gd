@@ -36,6 +36,7 @@ static func make(name: String, frame: int) -> Image:
 		"undead": return F.rim(_undead(frame))
 		"imp": return F.rim(_imp(frame))
 		"dev": return F.rim(_dev(frame))
+		"marid": return F.rim(_marid(frame))
 		"spikes": return F.rim(_spikes())
 		"pit_stair": return _pit_stair()
 		"rune_stone": return F.rim(_rune_stone(frame))
@@ -1296,4 +1297,71 @@ static func _pit_stair() -> Image:
 		F.box(i, 7 + k * 2, 30 - k * 5, 38 - k * 4, 4, F.tone(Color("8a8478"), -0.1 - k * 0.17))
 	for x: int in [2, 46]:
 		F.box(i, x, 3, 4, 4, Color("c8a050"))
+	return i
+
+
+# марид, старший джинн: 0 парит, 1 колдует, 2 сидит в кувшине, одни глаза видно
+static func _marid(frame: int) -> Image:
+	var i := F.blank(84, 92)
+	var c := Color("58a0dc")
+	var gold := Color("e0b04a")
+	if frame == 2:
+		var clay := Color("b06a3a")
+		F.lathe(i, 41, 34, F.curve([[0, 13.0], [4, 15.0], [8, 11.0], [14, 17.0], [28, 27.0], [42, 25.0], [54, 13.0]]), clay, 0.5)
+		F.ell(i, 41, 37, 13, 4, Color("0c0a18"))
+		for k in 7:
+			F.box(i, 18 + k * 7, 59 + (k % 2) * 2, 4, 4, Color("2f8f9a"))
+			F.box(i, 19 + k * 7, 60 + (k % 2) * 2, 2, 2, Color("f0e0b0"))
+		F.box(i, 17, 66, 49, 2, gold)
+		for sx: int in [-1, 1]:
+			F.line(i, Vector2(41 + sx * 13, 44), Vector2(41 + sx * 25, 52), 4, F.tone(clay, -0.1 * sx))
+			F.line(i, Vector2(41 + sx * 25, 52), Vector2(41 + sx * 22, 62), 4, F.tone(clay, -0.15))
+			F.ell(i, 41 + sx * 5, 36, 3, 2.6, Color("fff6b0"))
+			F.box(i, 41 + sx * 5, 36, 2, 2, F.INK)
+		F.ell(i, 41, 28, 9, 5, F.tone(c, 0.35))
+		F.ell(i, 44, 20, 5, 4, F.tone(c, 0.5))
+		return i
+	# хвост дыма
+	for j in 36:
+		var t := j / 36.0
+		F.ell(i, 41 + sin(t * 6.0) * 9.0 * t, 54 + j, 17.0 * (1.0 - t) + 2.0, 3.0, F.tone(c, 0.05 - t * 0.35))
+	# пояс и грудь
+	F.ell(i, 41, 42, 21, 14, c)
+	F.ell(i, 34, 38, 9, 7, F.tone(c, 0.2))
+	F.ell(i, 48, 38, 8, 6, F.tone(c, 0.1))
+	F.box(i, 25, 52, 33, 5, Color("a83a4a"))
+	F.box(i, 25, 52, 33, 1, gold)
+	F.ell(i, 41, 54, 4, 3.6, gold)
+	# руки с браслетами
+	for sx: int in [-1, 1]:
+		var elbow := Vector2(41 + sx * 28, 44)
+		var hand := Vector2(41 + sx * 17, 54)
+		if frame == 1:
+			elbow = Vector2(41 + sx * 29, 30)
+			hand = Vector2(41 + sx * 33, 13)
+		F.line(i, Vector2(41 + sx * 19, 36), elbow, 9, F.tone(c, -0.06 * sx))
+		F.line(i, elbow, hand, 7, F.tone(c, 0.05 - 0.06 * sx))
+		F.ell(i, elbow.lerp(hand, 0.7).x, elbow.lerp(hand, 0.7).y, 5, 3, gold)
+		F.ell(i, hand.x, hand.y, 5, 4.6, F.tone(c, 0.12))
+		if frame == 1:
+			F.ell(i, hand.x, hand.y - 5, 6, 6, Color("8ae0ff"))
+			F.ell(i, hand.x, hand.y - 5, 3, 3, Color("f0fcff"))
+	# голова: чалма, брови, борода клином
+	F.ell(i, 41, 21, 12, 11, F.tone(c, 0.1))
+	for sx: int in [-1, 1]:
+		F.line(i, Vector2(41 + sx * 11, 20), Vector2(41 + sx * 18, 15), 4, F.tone(c, 0.02))
+		F.ell(i, 41 + sx * 13, 25, 2, 2, gold)
+	F.lathe(i, 41, 27, F.curve([[0, 9.0], [5, 7.0], [11, 3.0], [15, 0.8]]), Color("1c2440"), 0.35)
+	F.box(i, 35, 27, 13, 2, Color("1c2440"))
+	F.box(i, 38, 29, 7, 2 if frame == 0 else 4, Color("f8f0e0") if frame == 0 else Color("40101c"))
+	for sx: int in [-1, 1]:
+		F.line(i, Vector2(41 + sx * 3, 19), Vector2(41 + sx * 9, 16), 2, Color("1c2440"))
+		F.ell(i, 41 + sx * 5, 21, 2.8, 2.2, Color("fff6b0"))
+		F.box(i, 41 + sx * 5, 21, 2, 2, F.INK)
+	F.ell(i, 41, 10, 14, 7, Color("e8e0d0"))
+	F.line(i, Vector2(29, 12), Vector2(50, 5), 3, Color("c8bca8"))
+	F.line(i, Vector2(33, 15), Vector2(53, 9), 3, Color("c8bca8"))
+	F.ell(i, 41, 8, 3.4, 3.4, gold)
+	F.ell(i, 41, 8, 1.8, 1.8, Color("d8343a"))
+	F.line(i, Vector2(41, 5), Vector2(45, 0), 2, Color("8ae0ff"))
 	return i

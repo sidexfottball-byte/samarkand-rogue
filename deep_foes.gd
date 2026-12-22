@@ -2,6 +2,7 @@ extends RefCounted
 # Враги подземелья. У каждого своя повадка, и удар всегда виден заранее.
 # bones — оживший воин: рассыпается и встаёт снова, если не добить кости.
 # spark — малый джинн: держится вдали и бросает искры. thug — разбойник.
+# shield — стражник с щитом: заблудился тут с обходом. marid — старший джинн: устав, прячется в кувшин отдохнуть.
 # calf и dev — дэвы: сильные, но глуповатые. Разбегаются по прямой, врезаются в стену и стоят со звёздами.
 const TS := 48.0
 const Pix := preload("res://pix.gd")
@@ -17,6 +18,13 @@ static func make(g, kind: String, at: Vector2, floor_n: int):
 		t.alert = 1.0
 		t.last_seen = g.hero.pos
 		return t
+	if kind == "shield":
+		var t = g._enemy("shield", at.x / TS, at.y / TS, [])
+		t.gang = true                # колокола внизу нет: подмогу не зовёт
+		t.state = "chase"
+		t.alert = 1.0
+		t.last_seen = g.hero.pos
+		return t
 	var e = g._enemy("guard", at.x / TS, at.y / TS, [])
 	e.armed = false
 	e.gang = true
@@ -24,9 +32,9 @@ static func make(g, kind: String, at: Vector2, floor_n: int):
 	e.state = "chase"
 	e.alert = 1.0
 	var more := floor_n / 3
-	e.hp = {"bones": 3 + more, "spark": 2 + more, "calf": 8 + 2 * more, "dev": 36 + 14 * more}[kind]
+	e.hp = {"bones": 3 + more, "spark": 2 + more, "calf": 8 + 2 * more, "dev": 36 + 14 * more, "marid": 32 + 12 * more}[kind]
 	e.job = {"kind": kind, "brain": think, "draw": draw, "low": low, "ward": ward, "end": end, "step": "walk", "t": randf() * 0.6, "full": e.hp, "lv": floor_n,
-		"big": kind in ["calf", "dev"], "boss": kind == "dev", "dir": Vector2.RIGHT, "raised": false, "called": false, "hit": false, "side": 1.0 if randf() < 0.5 else -1.0}
+		"big": kind in ["calf", "dev", "marid"], "boss": kind in ["dev", "marid"], "casts": 0, "dir": Vector2.RIGHT, "raised": false, "called": false, "hit": false, "side": 1.0 if randf() < 0.5 else -1.0}
 	return e
 
 
@@ -70,6 +78,7 @@ static func think(g, e, dt: float) -> void:
 	match j["kind"]:
 		"bones": _bones(g, e, dt, to)
 		"spark": _spark(g, e, dt, to)
+		"marid": _marid(g, e, dt, to)
 		_: _dev(g, e, dt, to)
 
 
@@ -125,6 +134,56 @@ static func _spark(g, e, dt: float, to: Vector2) -> void:
 					g.deep.fires.append({"pos": e.pos, "vel": Vector2.from_angle(a) * 215.0, "t": 3.0})
 				g._sfx("whoosh", e.pos, -4.0, 0.2)
 				_to(e, "walk")
+		_:
+			_to(e, "walk")
+
+
+# марид: кольцо искр с проходом, потом огонь под ногами, потом опять кольцо — и отдыхать в кувшин
+static func _marid(g, e, dt: float, to: Vector2) -> void:
+	var j: Dictionary = e.job
+	match j["step"]:
+		"walk":
+			var v := to.normalized().orthogonal() * float(j["side"]) * 70.0
+			if to.length() > 260.0:
+				v += to.normalized() * 100.0
+			elif to.length() < 170.0:
+				v -= to.normalized() * 95.0
+			if _walk(g, e, v, dt) < 0.2:
+				j["side"] = -j["side"]
+			if j["t"] > 1.3:
+				_to(e, "jug" if j["casts"] >= 3 else "wind")
+				if j["step"] == "jug":
+					g._sfx("whoosh", e.pos, -2.0, 0.2)
+					g._float("Уф, устал…", e.pos + Vector2(-50, -120), Color("bfe8ff"))
+		"wind":
+			if j["t"] > 0.8:
+				if j["casts"] % 2 == 0:
+					var n := 14
+					for k in n:
+						# проход напротив вора и ещё два рядом: стой и пропусти
+						if k in [0, 5, 10]:
+							continue
+						var a := to.angle() + TAU * k / n
+						g.deep.fires.append({"pos": e.pos, "vel": Vector2.from_angle(a) * 190.0, "t": 4.0, "blue": true})
+					_to(e, "walk")
+				else:
+					j["left"] = 4
+					_to(e, "burn")
+				g._sfx("whoosh", e.pos, -2.0, 0.2)
+				j["casts"] += 1
+		"burn":
+			if j["t"] > 0.45:
+				j["t"] = 0.0
+				j["left"] -= 1
+				g.deep.blasts.append({"pos": g.hero.pos, "t": 0.0})
+				if j["left"] <= 0:
+					_to(e, "walk")
+		"jug":
+			if j["t"] > 3.0:
+				j["casts"] = 0
+				_to(e, "walk")
+				g._fx_burst(e.pos + Vector2(0, -40), 24, Color("6ad0ff"), 200.0, 0.6)
+				g._sfx("whoosh", e.pos, 0.0, 0.2)
 		_:
 			_to(e, "walk")
 
@@ -208,8 +267,8 @@ static func ward(g, e) -> bool:
 	if e.job["step"] == "bones":
 		crumble(g, e)
 		return true
-	if e.job["step"] == "dizzy" and not g.runes.deep:
-		e.hp -= 1                # пока видит звёзды, бить выгоднее
+	if e.job["step"] in ["dizzy", "jug"] and not g.runes.deep:
+		e.hp -= 1                # пока видит звёзды или сидит в кувшине, бить выгоднее
 	return false
 
 
@@ -232,15 +291,15 @@ static func crumble(g, e) -> void:
 	e.state = "dead"
 	g.stat["kills"] += 1
 	g.runes.slain(g, e)
-	var hue: Color = {"bones": Color("e8dcc0"), "spark": Color("ff9a3a")}.get(e.job["kind"], Color("c84a3a"))
+	var hue: Color = {"bones": Color("e8dcc0"), "spark": Color("ff9a3a"), "marid": Color("6ad0ff")}.get(e.job["kind"], Color("c84a3a"))
 	g._fx_burst(e.pos + Vector2(0, -40), 40 if e.job["big"] else 18, hue, 220.0, 0.8)
 	g._sfx("hit" if not e.job["big"] else "smash", e.pos, -2.0)
 	g.juice.dust(e.pos, 8, Vector2.ZERO, 1.3)
-	var pay: int = {"bones": 2, "spark": 3, "calf": 9, "dev": 60}[e.job["kind"]]
+	var pay: int = {"bones": 2, "spark": 3, "calf": 9, "dev": 60, "marid": 80}[e.job["kind"]]
 	g.deep._coins(g, e.pos, pay)
 	if e.job["boss"]:
 		g.shake = 1.0
-		g._float("Дэв повержен!", e.pos + Vector2(-80, -200), Color("ffe08a"))
+		g._float("Марид побеждён!" if e.job["kind"] == "marid" else "Дэв повержен!", e.pos + Vector2(-80, -200), Color("ffe08a"))
 
 
 # ---------- рисование ----------
@@ -299,6 +358,19 @@ static func draw(g, e) -> void:
 			if j["step"] == "wind":
 				c.draw_circle(at + up + Vector2(0, -34), 20.0 + 16.0 * j["t"], Color(1.0, 0.55, 0.15, 0.35))
 			Pix.spr(c, "imp", at + up, 3, 1 if j["step"] == "wind" else 0, left, tint)
+		"marid":
+			if j["step"] == "jug":
+				if j["t"] > 2.2:
+					at.x += roundf(sin(g.time * 55.0) * 3.0)
+				Pix.shadow(c, e.pos + Vector2(0, -3), 34.0, 0.5)
+				Pix.spr(c, "marid", at, 4, 2, left, tint)
+			else:
+				Pix.shadow(c, e.pos + Vector2(0, -3), 30.0, 0.4)
+				var hang := Vector2(0, -10.0 + sin(g.time * 3.0) * 7.0)
+				var cast: bool = j["step"] in ["wind", "burn"]
+				if cast:
+					c.draw_circle(at + hang + Vector2(0, -100), 60.0 + 10.0 * sin(g.time * 18.0), Color(0.4, 0.8, 1.0, 0.18))
+				Pix.spr(c, "marid", at + hang, 4, 1 if cast else 0, left, tint)
 		_:
 			var boss: bool = j["boss"]
 			var k := 5 if boss else 3

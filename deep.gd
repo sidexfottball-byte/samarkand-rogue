@@ -21,6 +21,8 @@ var floor_n := 0
 var rooms: Array = []               # {box, kind, bars, foes, waves, step, t}
 var fires: Array = []               # летящие искры джиннов: {pos, vel, t}
 var made := 0
+var blasts: Array = []              # огонь под ногами: {pos, t}, вспыхнет через FUSE
+const FUSE := 0.95
 
 
 # колодец на кладбище
@@ -107,7 +109,7 @@ func _open(g) -> void:
 	g.AIR["deep"] = Color(1.42, 1.36, 1.26)
 	var d: Dictionary = Places.text("home")
 	d["name"] = "Ярус %d" % floor_n
-	d["sub"] = "Логово дэва" if floor_n % 3 == 0 else "Под старым кладбищем"
+	d["sub"] = "Под старым кладбищем" if floor_n % 3 > 0 else ("Кувшин марида" if floor_n % 6 == 0 else "Логово дэва")
 	g.DTEXT["deep"] = d
 	Lvl._tex_cache.erase("deep%d" % (made + 99))
 	var lvl = Lvl.new()
@@ -124,6 +126,7 @@ func _open(g) -> void:
 	g.lamps = []
 	_blank(g)
 	fires = []
+	blasts = []
 	g.build_off = Vector2.ZERO
 	for r in rooms:
 		_furnish(g, r)
@@ -227,7 +230,7 @@ func _shape(g, b: Rect2i, c: Vector2) -> void:
 
 
 func _treasure(g, c: Vector2, rich: int) -> void:
-	Places._chest(g, c.x, c.y - 2.2, "Сундук" if rich < 3 else "Клад дэва", 26 + 12 * floor_n * rich, 1 + rich)
+	Places._chest(g, c.x, c.y - 2.2, "Сундук" if rich < 3 else ("Клад марида" if floor_n % 6 == 0 else "Клад дэва"), 26 + 12 * floor_n * rich, 1 + rich)
 	Places._loot(g, "coinpile", c.x - 1.6, c.y - 1.8, "Старые динары", 12 + 5 * floor_n, 0.6)
 	if randf() < 0.6 or rich > 2:
 		Tricks.iron(g, c.x + 1.7, c.y - 1.7)
@@ -292,10 +295,10 @@ func _wave(g, r: Dictionary) -> void:
 	r["marks"] = []
 	var b: Rect2i = r["box"]
 	if r["kind"] == "boss":
-		r["marks"] = [["dev", (Vector2(b.position) + Vector2(b.size) * 0.5) * TS]]
+		r["marks"] = [["marid" if floor_n % 6 == 0 else "dev", (Vector2(b.position) + Vector2(b.size) * 0.5) * TS]]
 		return
 	var n := 2 + mini(4, floor_n / 2 + randi() % 2)
-	var kinds := ["bones", "bones", "spark"] if floor_n == 1 else ["bones", "bones", "spark", "spark", "thug", "calf"]
+	var kinds := ["bones", "bones", "spark"] if floor_n == 1 else ["bones", "bones", "spark", "spark", "thug", "shield", "calf"]
 	if r["kind"] == "end" and r["waves"] == 1:
 		r["marks"].append(["calf", (Vector2(b.position) + Vector2(b.size) * 0.5) * TS])
 	for tries in 80:
@@ -365,6 +368,15 @@ func _sparks(g, dt: float) -> void:
 			f["t"] = 0.0
 			g._hurt_hero(1, f["pos"])
 	fires = fires.filter(func(f): return f["t"] > 0.0)
+	for b in blasts:
+		b["t"] += dt
+		if b["t"] >= FUSE:
+			g._fx_burst(b["pos"] + Vector2(0, -10), 18, Color("6ad0ff"), 170.0, 0.5)
+			g._flash(b["pos"], 200.0, 0.9, 0.3, Color(0.5, 0.8, 1.0))
+			g._sfx("smash", b["pos"], -10.0)
+			if b["pos"].distance_to(h.pos) < 60.0 and h.roll_t <= 0.0 and h.inv_t <= 0.0 and not h.dead:
+				g._hurt_hero(1, b["pos"])
+	blasts = blasts.filter(func(b): return b["t"] < FUSE)
 
 
 # ---------- наверх ----------
@@ -383,6 +395,7 @@ func leave(g) -> void:
 	run = {}
 	rooms = []
 	fires = []
+	blasts = []
 	floor_n = 0
 	_blank(g)
 	g._leave_everything()
@@ -447,11 +460,15 @@ func _draw_bar(_g, c: CanvasItem, p: Dictionary) -> void:
 
 
 func draw_low(g, c: CanvasItem) -> void:
+	for b in blasts:
+		c.draw_circle(b["pos"], 60.0, Color(1.0, 0.24, 0.14, 0.26))
+		c.draw_circle(b["pos"], 60.0 * b["t"] / FUSE, Color(1.0, 0.3, 0.12, 0.42))
+		c.draw_arc(b["pos"], 60.0, 0.0, TAU, 32, Color("ff8a5a"), 4.0)
 	for r in rooms:
 		if r["step"] == "spawn":
 			for m in r["marks"]:
 				var k := clampf(r["t"] / 0.8, 0.0, 1.0)
-				var big := 64.0 if m[0] == "dev" else 28.0
+				var big := 64.0 if m[0] in ["dev", "marid"] else 28.0
 				c.draw_circle(m[1], big, Color(0.9, 0.2, 0.2, 0.18))
 				c.draw_circle(m[1], big * k, Color(1.0, 0.35, 0.2, 0.35))
 				c.draw_arc(m[1], big, 0.0, TAU, 28, Color("ff7a4a"), 2.0)
@@ -463,8 +480,8 @@ func draw_low(g, c: CanvasItem) -> void:
 # летящие искры: поверх темноты, чтобы их было видно всегда
 func draw_high(g, c: CanvasItem) -> void:
 	for f in fires:
-		c.draw_circle(f["pos"] + Vector2(0, -20), 13.0 + 2.0 * sin(g.time * 20.0), Color(1.0, 0.45, 0.1, 0.45))
-		c.draw_circle(f["pos"] + Vector2(0, -20), 8.0, Color("ffb83a"))
+		c.draw_circle(f["pos"] + Vector2(0, -20), 13.0 + 2.0 * sin(g.time * 20.0), Color(0.2, 0.6, 1.0, 0.45) if f.get("blue", false) else Color(1.0, 0.45, 0.1, 0.45))
+		c.draw_circle(f["pos"] + Vector2(0, -20), 8.0, Color("7ad8ff") if f.get("blue", false) else Color("ffb83a"))
 		c.draw_circle(f["pos"] + Vector2(0, -20), 4.0, Color("fff6c8"))
 
 
@@ -475,4 +492,4 @@ func draw_hud(g, c: CanvasItem) -> void:
 			c.draw_rect(r.grow(4.0), Color("140c14"))
 			c.draw_rect(r, Color("3a1a24"))
 			c.draw_rect(Rect2(r.position, Vector2(r.size.x * clampf(float(e.hp) / float(e.job["full"]), 0.0, 1.0), r.size.y)), Color("d83a3a"))
-			c.draw_string(ThemeDB.fallback_font, Vector2(0, 72), "Дэв", HORIZONTAL_ALIGNMENT_CENTER, 1280.0, 20, Color("ffd8a0"))
+			c.draw_string(ThemeDB.fallback_font, Vector2(0, 72), "Марид" if e.job["kind"] == "marid" else "Дэв", HORIZONTAL_ALIGNMENT_CENTER, 1280.0, 20, Color("ffd8a0"))

@@ -156,6 +156,45 @@ static func run(game) -> String:
 	g._interact()
 	_ok("up", g.town == town and g.hero.coins == c1 and c1 > 70, c1)
 	_tick(10)
+	# марид: колдует, устаёт, лезет в кувшин, и там его бить вдвое выгоднее
+	D.enter(g)
+	D.floor_n = 6
+	D._open(g)
+	room = D.rooms[-1]
+	g.hero.pos = _mid(room) + Vector2(-330, 60)
+	g.hero.inv_t = 999.0
+	_tick(70)
+	var m = room["foes"][0]
+	_ok("marid", m.job["kind"] == "marid", m.job["kind"])
+	var ring := false
+	var burn := false
+	for i in 1500:
+		_tick(1)
+		ring = ring or not D.fires.is_empty()
+		burn = burn or not D.blasts.is_empty()
+		if m.job["step"] == "jug":
+			break
+	_ok("marid_casts", ring and burn and m.job["step"] == "jug", [ring, burn, m.job["step"]])
+	hp = m.hp
+	g._hurt_enemy(m, 1, Vector2.RIGHT, 0.0)
+	_ok("jug_double", m.hp == hp - 2, [hp, m.hp])
+	# огонь под ногами: кто стоит — обжёгся, кто отошёл — цел
+	g.hero.hp = 5
+	g.hero.inv_t = 0.0
+	g.enemies.clear()
+	D.fires = []
+	D.blasts = [{"pos": g.hero.pos + Vector2(90, 0), "t": 0.0}]
+	_tick(70)
+	_ok("blast_miss", g.hero.hp == 5, g.hero.hp)
+	D.blasts = [{"pos": g.hero.pos, "t": 0.0}]
+	_tick(70)
+	_ok("blast_hit", g.hero.hp == 4, g.hero.hp)
+	# стражник внизу дерётся, но колокол не зовёт
+	var sh = foes.make(g, "shield", g.hero.pos + Vector2(150, 0), 2)
+	g.hero.inv_t = 999.0
+	_tick(660)
+	_ok("no_bell", not g.bell_done and not sh.dead and sh.pos.distance_to(g.hero.pos) < 140.0, [g.bell_done, sh.pos.distance_to(g.hero.pos)])
+	D.leave(g)
 	# новая вылазка из подземелья ничего не ломает
 	D.enter(g)
 	g.city_on = true
