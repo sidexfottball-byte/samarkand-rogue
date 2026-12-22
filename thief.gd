@@ -165,6 +165,12 @@ func headdress(st: Dictionary,style: String,x: int,y: int,dir: String):
 			box(nose-3,y+9,7,2,complexion)
 
 func paint(style: String,dir: String,anim: String,frame: int) -> Image:
+	var blend := 0.0
+	if anim.begins_with("smooth_"):
+		anim = anim.trim_prefix("smooth_")
+		var phase := clampf(frame/8.0,0,3)
+		frame = int(phase)
+		blend = smoothstep(0.0,1.0,phase-frame)
 	var st: Dictionary = Rig.STYLES[style]
 	var hero := style.begins_with("hero")
 	if not hero:
@@ -182,6 +188,14 @@ func paint(style: String,dir: String,anim: String,frame: int) -> Image:
 	var t := TAU*k/12.0
 	var idle := anim=="breathe"
 	var pose := Rig._pose("sneak" if anim=="prowl" else ("idle" if idle else anim),k/3 if loop else frame)
+	if blend>0:
+		var upcoming := Rig._pose(anim,frame+1)
+		for prop in ["lean","by","hd","crouch"]:
+			pose[prop] = roundi(lerpf(pose[prop],upcoming[prop],blend))
+		if pose.arm!=null and upcoming.arm!=null:
+			for limb in ["near","far"]:
+				for axis in 3:
+					pose.arm[limb][axis] = lerpf(pose.arm[limb][axis],upcoming.arm[limb][axis],blend)
 	var wave := sin(t) if walking else 0.0
 	var crouch := int(pose.crouch)*2
 	var bob := -roundi(absf(wave)*(3 if running else 2)) if walking else int(pose.by)*2
@@ -223,6 +237,11 @@ func paint(style: String,dir: String,anim: String,frame: int) -> Image:
 		var width := w+(2 if coat and j>y+11 else 0)
 		box(mid-width,j,2*width+1,1,dark)
 		box(mid-width+2,j,2*width-4,1,robe)
+		box(mid-width+2,j,1,1,robe.lightened(0.24))
+		box(mid+width-3,j,2,1,robe.darkened(0.21))
+		if coat and j>y+12:
+			for d in [-1,1]:
+				box(mid+d*6,j,1,1,st.trim if j%3==0 else dark)
 		if j>y+11:
 			box(mid-4,j,2,1,dark)
 			box(mid+2,j,1,1,robe.lightened(0.18))
@@ -291,10 +310,13 @@ func paint(style: String,dir: String,anim: String,frame: int) -> Image:
 			hand.y -= roundi(signum*cos(t)*2)
 		if pose.arm!=null:
 			var arm: Array = pose.arm.near if signum==1 else pose.arm.far
-			hand = sh+Vector2i(arm[0]*2 if side or diag else signum*arm[2],arm[1]*2)
+			hand = sh+Vector2i(roundi(arm[0]*2 if side or diag else signum*arm[2]),roundi(arm[1]*2))
 		if signum==1: grip = Vector2(hand)
 		stroke(sh,hand,6,dark)
 		stroke(sh,hand,4,sleeve)
+		var cuff := Vector2(hand).lerp(sh,0.28).round()
+		box(int(cuff.x)-2,int(cuff.y),5,1,st.trim)
+		box(int(cuff.x)-2,int(cuff.y)-1,4,1,sleeve.darkened(0.32))
 		if not hero:
 			box(sh.x-2,sh.y,4,2,st.trim)
 			box(sh.x-1,sh.y+2,2,1,st.robe2)

@@ -193,6 +193,9 @@ func prop(c,nm: String,p: Vector2):
 			var droop := 2+roundi(2*sin(elapsed*2.7+k*0.7+p.x)+wind)
 			c.draw_rect(Rect2(x,y,15,23+droop),col)
 			c.draw_rect(Rect2(x,y,3,23+droop),col.darkened(0.22))
+			c.draw_rect(Rect2(x+11,y,3,22),col.lightened(0.18))
+			for j in 3:
+				c.draw_rect(Rect2(x+3+j*3,y+10+absi(1-j)*3,3,3),Color("f7c579") if k%2==0 else tint)
 			c.draw_rect(Rect2(x,y+21,15,3),Color("8f5134"))
 			c.draw_rect(Rect2(x+3,y+24,9,5+droop),col)
 			c.draw_rect(Rect2(x+6+roundi(wind),y+28+droop,4,5),Color("efbb55"))

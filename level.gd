@@ -130,6 +130,7 @@ const DISTRICTS := {
 static var _tex_cache := {}   # запечённые картинки районов: не печём заново при каждом забеге
 
 var key := "bazaar"
+var route_variant := 0
 var rooms: Array = []
 var halls: Array = []
 var grid: Array = []
@@ -145,7 +146,14 @@ var bell_pos := Vector2(20.5, 34.6)
 func build() -> void:
 	var d: Dictionary = DISTRICTS[key]
 	rooms = d["rooms"]
-	halls = d["halls"]
+	halls = d["halls"].duplicate()
+	if route_variant==1:
+		if key=="bazaar": halls.append([34,16,2,6])
+		if key=="mahalla": halls.append([18,16,2,5])
+	elif route_variant==2:
+		if key=="bazaar": halls.append([48,34,4,2])
+		if key=="mahalla": halls.append([44,16,2,5])
+	var cache_id := key+str(route_variant)
 	gate_tile = d["gate"]
 	gate_pos = Vector2((gate_tile.x + 1) * TS, (gate_tile.y + 3.4) * TS)
 	start_pos = d["start"]
@@ -160,12 +168,12 @@ func build() -> void:
 		_carve(r[0], r[1], r[2], r[3])
 	for r in halls:
 		_carve(r[0], r[1], r[2], r[3])
-	if _tex_cache.has(key):
-		texture = _tex_cache[key][0]
-		torches = _tex_cache[key][1]
+	if _tex_cache.has(cache_id):
+		texture = _tex_cache[cache_id][0]
+		torches = _tex_cache[cache_id][1]
 	else:
 		_bake()
-		_tex_cache[key] = [texture, torches]
+		_tex_cache[cache_id] = [texture, torches]
 	astar = AStarGrid2D.new()
 	astar.region = Rect2i(0, 0, W, H)
 	astar.cell_size = Vector2(1, 1)
@@ -303,6 +311,7 @@ func _bake() -> void:
 				Pix._side_wall(im, p, px, py, TILE, is_floor(x + 1, y), 7)
 			elif _near_floor(x, y):
 				_cap_tile(im, p, x, y)
+	_lattice(im,torch_cells)
 	# порталы медресе поверх лицевых стен
 	for ps in d["pish"]:
 		Pix._pishtaq(im, p, ps[0], ps[1] * TILE, ps[2], ps[3], ps[1] == gate_tile.y)
@@ -373,6 +382,10 @@ func _floor_tile(im: Image, p: Dictionary, tx: int, ty: int) -> void:
 					base = base.lerp(p["hi"],0.7)
 				if not is_floor(tx,ty-1):
 					base = base.darkened(0.38*(1-ly/16.0))
+			# Полоса глазурованной плитки вдоль стен.
+			if ly<4 and not is_floor(tx,ty-1):
+				var tile: Color = {"bazaar":Color("357e80"),"mahalla":Color("a15e39"),"registan":Color("375697"),"shahizinda":Color("177e91"),"palace":Color("903d50")}.get(key,base)
+				base = Color("d7ac66") if ly==3 or absi(lx%8-4)==ly else tile.darkened(0.28)
 			if lx == TILE - 1 or ly == TILE - 1:
 				base = p["grout"]
 			elif lx == 0 or ly == 0:
@@ -553,3 +566,26 @@ func los(a: Vector2, b: Vector2) -> bool:
 		if not is_floor(t.x, t.y):
 			return false
 	return true
+
+# Запекаем деревянные решётки и глазурованную кайму один раз на район.
+func _lattice(im: Image,torches_at: Array):
+	var glaze: Color = {"bazaar":Color("27877c"),"mahalla":Color("ac6036"),"registan":Color("395394"),"shahizinda":Color("168396"),"palace":Color("91364a")}.get(key,Color("277473"))
+	for y in range(2,H-1):
+		for x in range(2,W-2):
+			if (x+2*y+route_variant)%4!=0 or Vector2i(x,y) in torches_at: continue
+			if not is_floor(x,y+1) or not is_floor(x-1,y+1) or not is_floor(x+1,y+1): continue
+			if is_floor(x,y) or is_floor(x,y-1): continue
+			var u := x*TILE+8
+			var v := y*TILE-9
+			for j in 20:
+				var half := mini(6,1+j)
+				Pix._r(im,u-half,v+j,half*2+1,1,Color("473038"))
+				if j<2: continue
+				for q in range(1-half,half):
+					var col := Color("292338")
+					if absi(q)==half-1: col=glaze
+					elif (j+q)%5==0 or (j-q)%5==0: col=Color("c08954")
+					elif (j+q)%5==1: col=Color("6d4240")
+					Pix._p(im,u+q,v+j,col)
+			Pix._r(im,u-7,v+20,15,2,Color("673c2e"))
+			Pix._r(im,u-7,v+20,15,1,Color("eabe72"))

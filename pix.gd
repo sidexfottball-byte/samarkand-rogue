@@ -332,22 +332,90 @@ static func _make(name: String, frame: int) -> Image:
 			_r(i, 0, 30, 12, 4, Color("a8986f"))
 			_r(i, 0, 30, 12, 1, Color("d8c9a0"))
 			return _outline(_shade(i))
+		"matchlock":
+			var i := _img(26,9)
+			_r(i,0,4,8,3,Color("713a2d"))
+			_r(i,0,5,4,3,Color("aa6234"))
+			_r(i,6,3,17,3,Color("a25a31"))
+			_r(i,6,2,20,2,Color("435265"))
+			_r(i,7,2,18,1,Color("b1c8cc"))
+			for q in [1,8,14,21,24]:
+				_r(i,q,3 if q==1 else 2,1,4,Color("f4be60"))
+			_r(i,6,0,1,3,Color("edc875"))
+			_p(i,7,0,Color("ff6937"))
+			_r(i,7,6,2,1,Color("583027"))
+			return i
+		"sword","shamshir":
+			var i := _img(25,9)
+			_r(i,0,3,6,3,Color("693330"))
+			for q in [0,2,4]: _p(i,q,4,Color("fac477"))
+			_r(i,5,1,1,7,Color("deb050"))
+			_r(i,4,3,3,3,Color("ffdf80"))
+			_p(i,5,4,Color("268989"))
+			for q in range(7,25):
+				var y := 3-int(pow((q-7)/17.0,3)*(3 if name=="shamshir" else 2))
+				_r(i,q,y,1,3 if q<23 else 1,Color("63788e"))
+				_p(i,q,y,Color("f4f6db"))
+				if q<23: _p(i,q,y+1,Color("73d6cf") if name=="shamshir" else Color("b0c7d7"))
+			return i
+		"divan":
+			var i := _img(38,20)
+			var tone := Color("913349") if frame<4 else Color("166669")
+			for q in [2,33]: _r(i,q,14,3,6,Color("58312a"))
+			_r(i,1,1,36,16,Color("723723"))
+			_r(i,2,0,34,2,Color("d89550"))
+			_r(i,3,2,32,12,tone.darkened(0.28))
+			for q in 3:
+				var x := 4+q*10
+				_r(i,x,3,9,7,tone.lightened(0.14))
+				_r(i,x+1,3,7,1,Color("fac982"))
+				_r(i,x+3,6,3,1,Color("ffd790"))
+				_r(i,x+4,5,1,3,Color("ffd790"))
+				_r(i,x,10,9,4,tone)
+				_r(i,x,10,9,1,tone.lightened(0.4))
+			for q in [0,34]:
+				_r(i,q,7,4,8,Color("9d5534"))
+				_r(i,q,7,4,2,Color("ffca73"))
+			for q in range(3,36,4): _r(i,q,15,2,1,Color("edb065"))
+			if frame%4==2:
+				_r(i,1,1,36,13,Color("7c412d"))
+				for q in 7: _r(i,2+q*5,2,4,11,tone)
+				_r(i,1,1,36,2,Color("d8944d"))
+			if frame%2==1:
+				i.rotate_90(CLOCKWISE if frame%4==1 else COUNTERCLOCKWISE)
+			return _outline(i)
 		"stall":
-			var i := _img(30, 26)
-			_r(i, 1, 8, 2, 18, Color("5a3a1c"))
-			_r(i, 27, 8, 2, 18, Color("5a3a1c"))
-			_r(i, 3, 16, 24, 10, Color("7a4f26"))
-			_r(i, 3, 16, 24, 2, Color("9a6a36"))
-			for k in 5:
-				var col: Color = [Color("d63a2f"), Color("f0dcb0"), Color("e0b040"), Color("2ec4d6"), Color("b8392b")][k]
-				_ell(i, 6 + k * 4, 21, 1, 1, col)
-				_ell(i, 8 + k * 4, 24, 1, 1, col)
-			for x in 30:
-				var c1 := Color("c0392b") if (x / 5) % 2 == 0 else Color("f0dcb0")
-				_r(i, x, 0, 1, 8, c1)
-				_p(i, x, 8, c1 if x % 5 != 0 and x % 5 != 4 else Color(0, 0, 0, 0))
-				_p(i, x, 9, c1 if x % 5 == 2 else Color(0, 0, 0, 0))
-			_r(i, 0, 0, 30, 1, Color("8a2a20"))
+			var i := _img(30,26)
+			var dye: Color = [Color("ad3736"),Color("167778"),Color("70447c"),Color("305e89")][frame%4]
+			for x in [1,27]:
+				_r(i,x,5,2,21,Color("6d3b27"))
+				_r(i,x,6,1,19,Color("d5935a"))
+				_r(i,x-1,12,4,2,Color("f2bb61"))
+			_r(i,3,17,24,9,Color("683229"))
+			for j in 6:
+				_r(i,3+4*j,19,3,6,Color("a3673e"))
+				_p(i,4+4*j,20,Color("f8c573"))
+			_r(i,1,16,28,2,Color("edaa5b"))
+			_r(i,10,17,10,8,dye)
+			for j in 5:
+				_r(i,10+2*j,24,1,2,Color("ffd68e"))
+				_p(i,10+2*j,19+mini(j,4-j),Color("ffde8e"))
+			for j in 3:
+				var col: Color = [Color("d44827"),Color("70a249"),Color("ec9630"),Color("8d5799")][(j+frame)%4]
+				for k in 3:
+					var u := 5+j*8+k*2
+					_ell(i,u,15-k%2,1,1,col)
+					_p(i,u,14-k%2,col.lightened(0.45))
+			for q in 6:
+				var color := dye if q%2==0 else Color("edd4a1")
+				var x := q*5
+				_r(i,x,1,5,8,color)
+				_r(i,x,2,1,6,color.lightened(0.24))
+				_r(i,x+4,2,1,6,color.darkened(0.23))
+				_r(i,x,8,5,2,color.darkened(0.28))
+				_r(i,x+1,10,3,1,color)
+				_p(i,x+2,11,Color("ffd170"))
+			_r(i,0,0,30,1,Color("75452c"))
 			return _outline(_shade(i))
 		"fountain":
 			var i := _img(52, 38)
@@ -382,6 +450,11 @@ static func _make(name: String, frame: int) -> Image:
 			_ell(i, 10, 5, 3, 5, Color("3f8a45"))
 			_ell(i, 7, 4, 3, 4, Color("57a85a"))
 			_ell(i, 7, 7, 5, 3, Color("2f6e38"))
+			for j in 15:
+				var u := 2+(j*7)%11
+				var v := 2+(j*3+u)%8
+				_r(i,u-1,v,2,1,Color("88b451") if j%2 else Color("246249"))
+				if j%4==0: _p(i,u,v-1,Color("f49e5f"))
 			_r(i, 2, 11, 10, 2, Color("c0703f"))
 			_r(i, 3, 13, 8, 5, Color("b0562f"))
 			_r(i, 3, 14, 8, 1, Color("f2c230"))
@@ -478,16 +551,6 @@ static func _make(name: String, frame: int) -> Image:
 			_r(i, 4, 1, 8, 1, Color("f2f6fa"))
 			_r(i, 4, 0, 6, 1, Color("aab4c0"))
 			_r(i, 4, 2, 6, 1, Color("aab4c0"))
-			return i
-		"sword":
-			var i := _img(22, 5)
-			_r(i, 0, 2, 4, 1, Color("6b3f22"))
-			_r(i, 4, 0, 1, 5, Color("f2c230"))
-			_r(i, 5, 2, 14, 1, Color("f2f6fa"))
-			_r(i, 5, 1, 12, 1, Color("aab4c0"))
-			_r(i, 5, 3, 10, 1, Color("8a98ab"))
-			_r(i, 19, 1, 2, 1, Color("f2f6fa"))
-			_p(i, 21, 1, Color("aab4c0"))
 			return i
 		"spear":
 			# листовидный наконечник с красной кистью
@@ -1336,7 +1399,7 @@ static func hand_of(name: String, frame: int, pos: Vector2, flip: bool) -> Vecto
 
 
 # оружие в ладони: hx — за какое место держат (пиксели картинки от рукояти)
-const GRIP_X := {"dagger": 1.5, "pchak": 2.5, "sword": 2.0, "spear": 11.0, "mace": 2.5, "axe": 3.0, "bow": 5.0, "sling": 1.5, "bl_pchak": 2.5, "bl_sabre": 2.0, "bl_star": 2.5, "shield": 6.0}
+const GRIP_X := {"matchlock": 5.0, "shamshir": 2.0, "dagger": 1.5, "pchak": 2.5, "sword": 2.0, "spear": 11.0, "mace": 2.5, "axe": 3.0, "bow": 5.0, "sling": 1.5, "bl_pchak": 2.5, "bl_sabre": 2.0, "bl_star": 2.5, "shield": 6.0}
 static func held(c: CanvasItem, name: String, hand: Vector2, ang: float, skin: Color = Color("e6a16c"), grip := -1.0) -> void:
 	var t := tex(name, 0)
 	# влево смотрящее оружие переворачиваем, чтобы клинок не оказался вверх ногами
@@ -1742,8 +1805,11 @@ static func bake_room(key: String, tw: int, th: int, seed: int = 1, glow_k: floa
 	var im := Image.create(w, h, false, Image.FORMAT_RGBA8)
 	im.fill(p["void"])
 	var floor_r := Rect2i(TILE, 2 * TILE, tw * TILE, th * TILE)
-	_floor(im, p, floor_r, seed)
-	var mx := 1 if tw < 10 else 3
+	if key=="lair":
+		_wood(im,floor_r,seed)
+	else:
+		_floor(im, p, floor_r, seed)
+	var mx := (4 if big else 2) if key=="lair" else (1 if tw < 10 else 3)
 	var carpet_r := Rect2i(TILE + mx * TILE, 2 * TILE + TILE, (tw - 2 * mx) * TILE, (th - 2) * TILE)
 	_carpet(im, p, carpet_r, seed)
 	var mrad := mini(carpet_r.size.y / 2 - 6, 38)
@@ -1958,3 +2024,15 @@ static func _star8(im: Image, p: Dictionary, cx: int, cy: int, r: int) -> void:
 
 static func texture(im: Image) -> ImageTexture:
 	return ImageTexture.create_from_image(im)
+static func _wood(im: Image,r: Rect2i,seed: int):
+	for y in range(r.position.y,r.end.y):
+		var row := y/8
+		for x in range(r.position.x,r.end.x):
+			var u := x+(row%3)*13
+			var b := Color("ba7849").darkened(_h(u/40,row,seed)*0.24)
+			var knot := absi(u%40-16)+absi(y%8-4)*3
+			if u%40==0 or y%8==7: b = Color("603834")
+			elif y%8==0: b = b.lightened(0.18)
+			elif knot in [1,4,8] or _h(u/8,y,seed)<0.19: b = b.darkened(0.1)
+			elif u%40 in [2,38] and y%8 in [2,5]: b = Color("704437")
+			im.set_pixel(x,y,b)
