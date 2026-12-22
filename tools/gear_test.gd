@@ -44,12 +44,53 @@ static func run(g) -> bool:
 	h.atk_t=0
 	h.atk_cd=0
 	h.inv.append({"k":"weapon","id":"axe","dur":4})
+	h.inv.append({"k":"weapon","id":"spear","dur":6})
+	h.inv.append({"k":"weapon","id":"mace","dur":8})
+	var wheel=g.arsenal
 	g.inp.attack=true
 	g.inp.left_click=true
-	g.arsenal.handle(g,g.arsenal.cell(1).get_center())
+	wheel.handle(g,wheel.CENTER,0.016)
 	if g.inp.attack or h.weapon==null or g._weapon_def().spr!="axe": return false
-	g.inp.left_click=true
-	g.arsenal.handle(g,g.arsenal.cell(0).get_center())
+	g.inp.left_click=false
+	wheel.handle(g,Vector2.ZERO,0.12)
+	if not is_equal_approx(wheel.progress,0.5) or wheel.previous!="halberd": return false
+	wheel.cycle(g,1)
+	wheel.handle(g,Vector2.ZERO,0.13)
+	if g._weapon_def().spr!="spear": return false
+	wheel.handle(g,Vector2.ZERO,0.25)
+	for expected in ["mace","halberd","axe","spear"]:
+		wheel.cycle(g,1)
+		wheel.handle(g,Vector2.ZERO,0.25)
+		if g._weapon_def().spr!=expected: return false
+	wheel.cycle(g,-1)
+	if g._weapon_def().spr!="axe": return false
+	var was_live=g.live
+	g.live=true
+	var key=InputEventKey.new()
+	key.pressed=true
+	key.keycode=KEY_4
+	g._input(key)
+	var direct=g._weapon_def().spr=="mace"
+	key.keycode=KEY_9
+	g._input(key)
+	direct=direct and g._weapon_def().spr=="mace"
+	key.keycode=KEY_1
+	g._input(key)
+	wheel.handle(g,Vector2.ZERO,0.25)
+	var scroll=InputEventMouseButton.new()
+	scroll.pressed=true
+	scroll.button_index=MOUSE_BUTTON_WHEEL_UP
+	g._input(scroll)
+	direct=direct and g._weapon_def().spr=="mace"
+	wheel.handle(g,Vector2.ZERO,0.25)
+	scroll.button_index=MOUSE_BUTTON_WHEEL_DOWN
+	g._input(scroll)
+	g.live=was_live
+	if not direct or g._weapon_def().spr!="halberd" or h.inv.size()!=2: return false
+	wheel.handle(g,Vector2.ZERO,0.25)
+	h.atk_t=0.1
+	wheel.cycle(g,1)
+	h.atk_t=0
 	if g._weapon_def().spr!="halberd": return false
 	if not g._cloth_activate("leather") or g._hero_style()!="hero_leather": return false
 	g._begin_dodge(Vector2.LEFT,h.pos+Vector2.RIGHT*50)

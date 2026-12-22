@@ -976,6 +976,7 @@ func _restore_stock_hand() -> void:
 
 
 func _new_run(begin_excursion: bool = true) -> void:
+	arsenal.reset()
 	if mode == "lair":
 		_remember_stock_hand()
 	streets.reset_run()
@@ -2648,7 +2649,7 @@ func _update_play(dt: float) -> void:
 	if not autotest and streets.street(self,dt):
 		_update_fx(dt)
 		return
-	if live: arsenal.handle(self,get_viewport().get_mouse_position())
+	if live: arsenal.handle(self,get_viewport().get_mouse_position(),dt)
 	_update_hero(dt)
 	for e: Enemy in enemies:
 		var start := e.pos
@@ -9919,6 +9920,12 @@ func _activate_title_item(item: int) -> void:
 
 
 func _input(event: InputEvent) -> void:
+	if live and mode=="play" and event is InputEventKey and event.pressed and not event.echo:
+		if event.keycode>=KEY_1 and event.keycode<=KEY_9:
+			arsenal.cycle(self,0,event.keycode-KEY_1+1)
+	if live and mode=="play" and pause.open=="" and event is InputEventMouseButton and event.pressed:
+		if event.button_index in [MOUSE_BUTTON_WHEEL_UP,MOUSE_BUTTON_WHEEL_DOWN] and hero.trade==null:
+			arsenal.cycle(self,1 if event.button_index==MOUSE_BUTTON_WHEEL_DOWN else -1)
 	if event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT:
 		_left_double_pending = event.pressed and event.double_click
 	if pause.open == "inv" and event is InputEventMouseButton and event.pressed:
