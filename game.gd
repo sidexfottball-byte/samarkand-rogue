@@ -657,7 +657,7 @@ func _ready() -> void:
 				_win()
 			elif parts[0] in ["trade", "steal", "caught"]:
 				_demo_fair(parts[0])
-			elif parts[0] in ["barrel", "fountain", "crowd", "sell", "blade", "scribe", "hunger", "meal", "dusk", "bed", "home", "kazan", "cover", "uniform", "wardrobe", "inspect", "jail", "garden", "pen", "pets", "field", "changer", "captain", "tree", "fx", "takedown", "stun", "hound", "kick", "coop", "spar"]:
+			elif parts[0] in ["barrel", "fountain", "crowd", "sell", "blade", "scribe", "hunger", "meal", "dusk", "bed", "home", "kazan", "cover", "uniform", "wardrobe", "inspect", "jail", "garden", "pen", "pets", "field", "changer", "captain", "tree", "fx", "takedown", "stun", "hound", "kick", "coop", "spar", "smash"]:
 				_demo_new(parts[0])
 			elif parts[0] == "name":
 				mode = "name"
@@ -1040,7 +1040,10 @@ func _load_district() -> void:
 	lvl.key = dk
 	lvl.route_variant = runs%3 if dk in ["mahalla","bazaar"] else 0
 	lvl.season = season()
+	var t0 := Time.get_ticks_msec()
 	lvl.build()
+	if shot != "":
+		print("BAKE ", Time.get_ticks_msec() - t0, " мс")
 	RenderingServer.set_default_clear_color(Pix.PAL[dk]["void"])
 	enemies = []
 	props = []
@@ -2485,6 +2488,9 @@ func _process(delta: float) -> void:
 		_event_shots()
 	if shot != "" and time > shot_wait:
 		if film > 0:
+			if smash_demo and film_n in [6, 26]:
+				hero.atk_cd = 0.0
+				_start_attack(hero.pos + (Vector2(4, -60) if film_n == 6 else Vector2(-60, 0)))
 			if spar != null:
 				_spar_step()
 			get_viewport().get_texture().get_image().save_png(shot.replace(".png", "_%03d.png" % film_n))
@@ -2492,12 +2498,13 @@ func _process(delta: float) -> void:
 			if film_n < film:
 				return
 		get_viewport().get_texture().get_image().save_png(shot)
-		print("SHOT ", shot)
+		print("SHOT ", shot, "  вызовов рисования: ", Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME), ", расчёт кадра: %.1f мс" % (Performance.get_monitor(Performance.TIME_PROCESS) * 1000.0))
 		get_tree().quit()
 
 
 # снимок поединка: удары по счёту кадров
 var spar: Enemy
+var smash_demo := false
 func _spar_step() -> void:
 	var to := spar.pos + Vector2(0, -26)
 	spar.stun = 1.0
@@ -6974,6 +6981,13 @@ func _draw_trade(c: CanvasItem) -> void:
 	c.draw_rect(r, Color("a06a3a"), false, 2.0)
 	c.draw_rect(Rect2(r.position, Vector2(r.size.x, 5)), Color("1f6f78"))
 	c.draw_string(f, r.position + Vector2(16, 34), "Прохожий" if citizen else m.nm, HORIZONTAL_ALIGNMENT_LEFT, -1, 22, Color("e8d2a0"))
+	# лицо того, с кем говоришь: по нему видно настроение
+	var face := Rect2(Vector2(r.end.x - 154, r.end.y + 10), Vector2(150, 150))
+	if face.end.y < 560.0:
+		c.draw_rect(face.grow(4), Color(0.05, 0.03, 0.06, 0.9))
+		c.draw_rect(face.grow(4), Color("a06a3a"), false, 2.0)
+		var temper := "angry" if hero.sell != null or m.mood < 0.25 else ("glad" if m.mood > 0.6 else "calm")
+		c.draw_texture_rect(Portrait.tex(m.style, temper, m.doze or fmod(time, 3.7) < 0.13), face, false)
 	var stt := "смотрит на тебя"
 	var sc := Color("ffb08a")
 	if m.state == "busy":
@@ -7931,6 +7945,16 @@ func _demo_new(kind: String) -> void:
 			friend["face"] = 0.0
 			_float("Карим: «Сейчас!»", hero.pos + Vector2(-60, -110), Color("cfe8ff"))
 			floaters[floaters.size() - 1]["t"] = 30.0
+		"smash":
+			# разнести бочки и ящик у стены
+			god = true
+			kits_own = ["knife", "sling", "sabre"]
+			kit = "sabre"
+			smash_demo = true
+			hero.pos = Vector2(24.0, 24.6) * TS
+			hero.face = -PI / 2.0
+			_prop("urn", 24.9, 24.3, [], false)
+			_prop("crate", 23.0, 24.6, [], false)
 		"spar":
 			# поединок на Базаре: удар, парирование, удар с разворота
 			god = true
@@ -9350,6 +9374,17 @@ func _spr_rig_on(c: CanvasItem, style: String, face: float, anim: String, frame:
 # Four approved story pages use the same lacquer, copper and tile lettering as the title.
 const ILLUMINATED_STORIES := {"prologue":"b77358","fence_intro":"c49b62","seal":"77b0ae","friend":"91ac84","letter_bazaar":"d2a460","letter_registan":"7da7b7","letter_mahalla":"af9171","letter_shahizinda":"b99bb0","maid":"bea0b3","betrayal":"b97567","palace":"83aca5","end_throne":"c9ac72","end_rob":"8ba1bd"}
 
+const Portrait := preload("res://portrait.gd")
+func _portrait_who(speaker: String) -> String:
+	return Portrait.WHO.get(speaker, _hero_style())
+
+
+# портрет говорящего: моргает раз в несколько секунд
+func _draw_face(c: CanvasItem, r: Rect2, who: String, mood: String, opacity := 1.0) -> void:
+	var blink := fmod(time + who.length() * 0.7, 3.7) < 0.13
+	c.draw_texture_rect(Portrait.tex(who, mood, blink), r, false, Color(1, 1, 1, opacity))
+
+
 func _story_page(c:CanvasItem) -> void:
 	var id:String = scene.id
 	var born:float = float(scene.get("opened_at",time-1.0))
@@ -9372,11 +9407,11 @@ func _story_page(c:CanvasItem) -> void:
 	var speaker := _story_fill(String(ln[0]))
 	if opening > 0.0:
 		c.draw_rect(art,Color(Color("1c3339"),opening))
-		if id == "prologue":
+		if id == "prologue" and not STORY_STYLES.has(speaker):
 			_draw_coup_art(c,art,opening)
 		elif id in ["end_throne","end_rob"] and speaker == "":
 			_draw_end_art(c,art,id,opening)
-		elif id.begins_with("letter_"):
+		elif id.begins_with("letter_") and speaker == "":
 			_draw_letter_art(c,art,opening)
 			# Colour of the wax and a stamped eight-point rosette identify each document.
 			var wax := art.position+Vector2(90,240)
@@ -9386,17 +9421,7 @@ func _story_page(c:CanvasItem) -> void:
 				var ray := Vector2.RIGHT.rotated(j*PI/4)
 				c.draw_line(wax+ray*3,wax+ray*11,Color(Color("eed7af"),opening),1.4,true)
 		else:
-			var center := art.position+Vector2(150,162)
-			for k in 6:
-				c.draw_circle(center,134.0-k*18.0,Color(a,0.055*opening))
-			for j in 9:
-				var x := art.position.x+29+j*30
-				c.draw_line(Vector2(x,art.position.y+26),Vector2(x,art.position.y+78+11*cos(j*1.1)),Color(a,0.12*opening),1)
-			c.draw_arc(center,125,PI,TAU,48,Color(a,0.47*opening),2,true)
-			c.draw_arc(center,116,PI,TAU,48,Color(a,0.21*opening),1,true)
-			c.draw_rect(Rect2(art.position+Vector2(0,258),Vector2(300,42)),Color(Color("172529"),opening))
-			var style := String(STORY_STYLES.get(speaker,_hero_style()))
-			_spr_rig_on(c,style,PI/2,"idle",int(time*2.0)%2,art.position+Vector2(150,274),6,opening)
+			_draw_face(c,art,_portrait_who(speaker),Portrait.mood_of(String(ln[1]),_portrait_who(speaker)),opening)
 		# A brief vellum wash unifies the illustration with the moving panel.
 		c.draw_rect(art,Color(Color("102025"),0.02*opening))
 		c.draw_rect(art,Color(a,0.84*opening),false,2)
@@ -9450,12 +9475,8 @@ func _draw_scene(c: CanvasItem) -> void:
 		_draw_coup_art(c, art)
 	elif sd.get("art", "") == "end" and who == "":
 		_draw_end_art(c, art, String(scene["id"]))
-	elif who != "" and STORY_STYLES.has(who):
-		_draw_portrait_bg(c, art)
-		_spr_rig_on(c, STORY_STYLES[who], PI / 2.0, "idle", int(time * 2.0) % 2, art.position + Vector2(150, 262), 6)
-	elif who == _story_fill("{name}"):
-		_draw_portrait_bg(c, art)
-		_spr_rig_on(c, _hero_style(), PI / 2.0, "idle", int(time * 2.0) % 2, art.position + Vector2(150, 262), 6)
+	elif who != "":
+		_draw_face(c, art, _portrait_who(who), Portrait.mood_of(String(ln[1]), _portrait_who(who)))
 	else:
 		_draw_letter_art(c, art)
 	c.draw_rect(art, Color("6e4521"), false, 2.0)
