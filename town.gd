@@ -18,7 +18,7 @@ const GRID := [
 ]
 const NEAR := Vector2(1500, 1150)    # что живёт вокруг вора, мировые пиксели от него
 const KEEP := 2                      # картинки дальше стольких кусков выгружаются
-const VERSION := 2                   # поменялась рисовка мостовой — поднять, и кэш обновится
+const VERSION := 3                   # поменялась рисовка мостовой — поднять, и кэш обновится
 # проходы старых районов на улицы (координаты района)
 const LINKS := {
 	"bazaar": [[-1, 33, 5, 3], [32, 39, 4, 7], [61, 30, 4, 3], [56, -2, 2, 10], [33, -2, 3, 12]],
@@ -463,7 +463,7 @@ func _day_turn(g) -> void:
 		else:
 			# те, кто на виду, идут домой сами (game._civs_home), остальных просто уже нет на улице
 			for e in people_all:
-				if e.type == "citizen" and not e in g.enemies and not e.job.has("cell"):
+				if e.type == "citizen" and not e in g.enemies and not e.job.has("run"):
 					e.gone = true
 				elif e.type == "merchant" and cells[cell_at(e.pos)]["id"] != "shahizinda":
 					e.doze = true

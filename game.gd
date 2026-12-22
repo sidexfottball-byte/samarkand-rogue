@@ -225,6 +225,7 @@ const Places := preload("res://places.gd")
 const Town := preload("res://town.gd")
 const Caravan := preload("res://caravan.gd")
 const Koksaray := preload("res://koksaray.gd")
+const Tricks := preload("res://tricks.gd")
 const DISTRICTS := ["bazaar", "registan", "mahalla", "shahizinda", "palace", "school", "home", "koksaray", "gur", "bibi", "observatory", "craft", "caravan", "rich", "slums", "village", "oldgrave"]
 var GOAL_VALUE := {"bazaar": 100, "registan": 200, "mahalla": 150, "shahizinda": 180, "palace": 250, "school": 0}   # сколько стоит цель района при сдаче
 var DTEXT := {
@@ -299,6 +300,7 @@ class Hero:
 	var combo_t := 0.0
 	var steal = null
 	var pick = null
+	var ride = null         # бежит по крышам или скользит по канату сам (tricks.gd)
 	var knives := 4
 	var weapon = null
 	var coins := 0
@@ -1192,6 +1194,7 @@ func _load_district() -> void:
 	hero.trade = null
 	hero.carry = null
 	hero.hide = null
+	hero.ride = null
 	hero.crowd = false
 	hero.sell = null
 	hero.pos = first * TS
@@ -2800,8 +2803,8 @@ func _update_play(dt: float) -> void:
 		e.step_dir = e.pos-start
 		if e.moving:
 			e.gait = fposmod(e.gait+e.step_dir.length()/(6.0 if e.state in ["chase","grab","flee"] else 5.0),12.0)
-	if lvl.key == "caravan":
-		Caravan.update(self, dt)
+	if town != null:
+		Places.update(self, dt)
 	_update_projs(dt)
 	for s in strikes:
 		s["t"] -= dt
@@ -3355,6 +3358,9 @@ func _update_hero(dt: float) -> void:
 		h.moving = false
 		h.crowd = false
 		_update_hide(dt)
+		return
+	if h.ride != null:
+		Tricks.ride(self, dt)
 		return
 	if h.faint_t > 0.0:
 		h.moving = false
@@ -6979,8 +6985,8 @@ func _update_citizen(e: Enemy, dt: float) -> void:
 	e.anim = ""
 	if e.job.has("hand") and Caravan.porter(self, e, dt):
 		return
-	if e.job.has("cell"):
-		Koksaray.prisoner(self, e, dt)
+	if e.job.has("run"):
+		e.job["run"].call(self, e, dt)
 		return
 	var h := hero
 	var dialog: bool = h.trade != null and h.trade.get("citizen",false) and h.trade["p"]["m"] == e
@@ -7799,7 +7805,7 @@ func _demo_fair(kind: String) -> void:
 # Толпа: днём стоишь или крадёшься среди двух и больше прохожих — стража не различает. Кража или удар выдают.
 
 func _hero_hidden() -> bool:
-	return (hero.hide != null and hero.hide["phase"] == "inside") or hero.crowd or hero.cover_t > 0.0
+	return (hero.hide != null and hero.hide["phase"] == "inside") or hero.crowd or hero.cover_t > 0.0 or hero.ride != null
 
 
 func _in_cover() -> bool:
@@ -7925,7 +7931,7 @@ func _update_crowd() -> void:
 	var reach := 140.0 if was else 105.0
 	var n := 0
 	for e: Enemy in enemies:
-		if e.type == "citizen" and not e.dead and e.state != "flee" and not e.job.has("cell") and e.pos.distance_to(h.pos) < reach:
+		if e.type == "citizen" and not e.dead and e.state != "flee" and not e.job.has("run") and e.pos.distance_to(h.pos) < reach:
 			n += 1
 	# стоя или крадучись хватает одного человека рядом, на ходу нужны двое
 	var walking: bool = h.moving and not h.sneaking and not local
@@ -9051,7 +9057,7 @@ func _tick_clock(dt: float) -> void:
 func _civs_home() -> void:
 	bahshi = null
 	for e: Enemy in enemies:
-		if e.type == "citizen" and not e.job.has("cell") and not e.dead and e.stun <= 0.0 and not (hero.trade != null and hero.trade.get("citizen", false) and hero.trade["p"]["m"] == e):
+		if e.type == "citizen" and not e.job.has("run") and not e.dead and e.stun <= 0.0 and not (hero.trade != null and hero.trade.get("citizen", false) and hero.trade["p"]["m"] == e):
 			_drop_customer(e)
 			if e.shop != null and e.shop["m"] != null and e.shop["m"].customer == e:
 				e.shop["m"].customer = null
@@ -10035,6 +10041,7 @@ func _leave_everything() -> void:
 	hero.sell = null
 	hero.carry = null
 	hero.hide = null
+	hero.ride = null
 	hero.crowd = false
 	hero.roll_t = 0.0
 	hero.atk_t = 0.0

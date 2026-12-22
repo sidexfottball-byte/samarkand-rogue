@@ -25,12 +25,12 @@ const MAPS := {
 	},
 	"gur": {
 		"look": "registan",
-		"rooms": [[20, 24, 24, 13, 6, "gr_court"], [25, 7, 14, 11, 9, "gr_tomb"], [6, 8, 12, 11, 6, "gr_medrese"], [46, 8, 12, 11, 6, "gr_khanaka"], [4, 28, 8, 10, 0, "gr_crypt"]],
+		"rooms": [[20, 24, 24, 13, 6, "gr_court"], [25, 7, 14, 11, 9, "gr_tomb"], [6, 8, 12, 11, 6, "gr_medrese"], [46, 8, 12, 11, 6, "gr_khanaka"], [4, 30, 13, 11, 0, "gr_crypt"]],
 		"halls": [[31, 18, 2, 6], [14, 19, 3, 6], [14, 25, 6, 3], [47, 19, 3, 6], [44, 25, 6, 3]],
 		"links": [[30, 37, 4, 9], [-1, 12, 7, 3], [58, 12, 7, 3]],
 		"carpets": [[8, 11, 8, 4, 4]], "gate": NONE, "start": Vector2(32.0, 35.4), "bell": Vector2(40.0, 30.0),
 		"brick": ["gr_court", "gr_crypt"], "pish": [[512, 5, 80, "gold"], [192, 6, 64, "stars"], [832, 6, 64, "stars"]],
-		"traps": [[31, 16], [6, 33], [9, 31], [32, 14]], "closed": ["gr_tomb", "gr_crypt"],
+		"closed": ["gr_tomb", "gr_crypt"],
 	},
 	"bibi": {
 		"look": "registan",
@@ -213,6 +213,15 @@ static func _go(g, p: Dictionary) -> void:
 
 # ---------- места ----------
 
+# у места своя жизнь: воины склепа, носильщики, огонёк... Зовётся каждый кадр, пока вор здесь
+const LIFE := {"caravan": "res://caravan.gd", "gur": "res://gur.gd"}
+
+static func update(g, dt: float) -> void:
+	preload("res://tricks.gd").update(g, dt)
+	if LIFE.has(g.lvl.key):
+		load(LIFE[g.lvl.key]).update(g, dt)
+
+
 static func fill(g, id: String) -> void:
 	match id:
 		"home": _home(g)
@@ -290,35 +299,7 @@ static func _koksaray(g) -> void:
 
 
 static func _gur(g) -> void:
-	_hatch(g, 21.4, 35.6)
-	_trees(g, [Vector2(22.4, 26.6), Vector2(41.6, 26.6), Vector2(41.6, 35.4)])
-	g._prop("fountain", 32.0, 31.0, [[Vector2(0, -22), 66.0]])
-	_lamps(g, [Vector2(29.6, 25.4), Vector2(34.6, 25.4)])
-	_hide(g, 24.0, 35.8)
-	# мавзолей: чёрный нефрит в середине, вокруг подсвечники
-	g._prop("sagana", 32.0, 11.6, g._circ(22), false, "deco")
-	_pillars(g, [Vector2(27.0, 10.0), Vector2(37.0, 10.0)])
-	_loot(g, "candle", 28.6, 8.6, "Серебряный подсвечник", 38, 0.9, 10.0)
-	_loot(g, "candle", 35.4, 8.6, "Серебряный подсвечник", 38, 0.9, 10.0)
-	_way(g, "well", Vector2(37.2, 16.8), "Спуститься в склеп", "rope", Vector2(10.4, 29.4), "Подняться")
-	# склеп
-	_chest(g, 6.0, 36.6, "Тайник хранителя", 0, 4, true)
-	_loot(g, "coinpile", 10.4, 36.8, "Старые дирхемы", 36, 1.0)
-	g._prop("bones", 5.4, 30.4, [], false, "deco")
-	g._prop("bones", 10.0, 34.0, [], false, "deco")
-	# медресе и ханака
-	_loot(g, "scrolls", 7.4, 9.6, "Коран с золотом", 42, 1.1, 22.0)
-	_loot(g, "scrolls", 16.4, 9.6, "Родословная Тимуридов", 30, 1.1, 22.0)
-	_chest(g, 12.0, 9.4, "Сундук мутавалли", 46)
-	_loot(g, "suzani", 47.6, 17.6, "Молитвенный ковёр", 28, 1.0)
-	_loot(g, "kumgan", 56.4, 9.6, "Медный кумган", 20, 0.7)
-	_chest(g, 52.0, 9.4, "Пожертвования", 40)
-	g._prop("urn", 56.8, 17.6, [], false, "heart", {"label": "Целебный кувшин", "time": 0.0})
-	g._enemy("guard", 23.0, 33.4, [Vector2(23, 33.4), Vector2(41, 33.4)])
-	g._enemy("watch", 25.0, 28.2, [Vector2(25, 28.2), Vector2(39.6, 28.2)])
-	g._enemy("shield", 32.0, 16.0, [Vector2(32, 16)], PI / 2.0)
-	g._enemy("guard", 8.0, 15.0, [Vector2(8, 15), Vector2(16, 15)])
-	g._enemy("guard", 48.0, 14.0, [Vector2(48, 14), Vector2(56, 14)])
+	load("res://gur.gd").fill(g)
 
 
 static func _bibi(g) -> void:

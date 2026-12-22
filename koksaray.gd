@@ -50,7 +50,7 @@ static func fill(g) -> void:
 		e.state = "cell"
 		e.robbed = true                  # карманы пусты, и торговать ему нечем
 		e.offer = {"done": true}
-		e.job = {"cell": k, "n": who[k], "step": "locked", "org": g.build_off, "wait": 0.0, "look": 0.0, "seen": [], "called": false}
+		e.job = {"run": prisoner, "cell": k, "n": who[k], "step": "locked", "org": g.build_off, "wait": 0.0, "look": 0.0, "seen": [], "called": false}
 		var p := Places._use(g, "cell_door", DOORS[k], BARS, [[Vector2(0, -6), 25.0]], "", _door)
 		p["man"] = e
 		p["open"] = false

@@ -44,7 +44,7 @@ static func make(name: String, frame: int) -> Image:
 		"news_board": return F.rim(_news_board(frame))
 		"farfor", "ivory", "chai", "spice", "gilam", "karakul", "firuza", "yantar", "sobol", "ladan", "pearl", "mini", \
 		"star_vase", "star_ruby", "star_rug", "star_dagger", "star_fur", "star_pearl": return F.rim(_ware(name))
-	return null
+	return preload("res://wonders.gd").make(name, frame)
 
 
 const Things := preload("res://things.gd")

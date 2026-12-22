@@ -485,7 +485,7 @@ static func _day() -> void:
 	_tick(30)
 	var left := 0
 	for e in g.town.people_all:
-		if e.type == "citizen" and not e.gone and not e in g.enemies and not e.job.has("cell"):      # узники сидят и ночью
+		if e.type == "citizen" and not e.gone and not e in g.enemies and not e.job.has("run"):      # узники сидят и ночью
 			left += 1
 	_say("night_empty", left == 0 and not g._is_day(), left)
 	# наутро дальние места расставлены заново: украденное вчера снова на месте
