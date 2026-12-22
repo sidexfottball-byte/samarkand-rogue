@@ -3,7 +3,7 @@ extends RefCounted
 # Без --place проверяет все места подряд.
 const City := preload("res://tools/city_test.gd")
 const TS := 48.0
-const ALL := ["gur"]
+const ALL := ["gur", "bibi", "observatory"]
 static var g
 
 
@@ -30,6 +30,8 @@ static func run(game) -> String:
 static func call_place(id: String) -> void:
 	match id:
 		"gur": _gur()
+		"bibi": _bibi()
+		"observatory": _observatory()
 		_: _ok("unknown_" + id, false)
 
 
@@ -127,3 +129,80 @@ static func _gur() -> void:
 			burned = g.Tricks.fire_state(g, f["haz"])
 			break
 	_ok("fire", burned == 2, burned)
+
+
+static func _bibi() -> void:
+	# канат: туда над айваном, вор цел и стоит на лесах
+	_go("bibi", Vector2(16.8, 5.9))
+	var tg: Dictionary = g._interact_target()
+	_ok("rope_target", tg.get("label", "") == "Скользнуть по канату", tg.get("label", ""))
+	g._interact()
+	_ok("riding", g.hero.ride != null and g._hero_hidden())
+	City._tick(400)
+	_ok("across", g.hero.ride == null and _room() == "bb_top" and g.hero.pos.x > _at("bibi", Vector2(46, 0)).x and _free_spot(), g.hero.pos / TS - g.town.cell_off("bibi"))
+	# доска: крадучись держит, бегом проваливается внутрь кладовой
+	var plank: Dictionary = _haz("bibi", "plank")[0]
+	for quiet in [true, false]:
+		City._put(plank["pos"] + Vector2(-70, 0))
+		for e in g.enemies:
+			e.gone = true
+		g.enemies = []
+		g.inp["move"] = Vector2.RIGHT
+		g.inp["sneak"] = quiet
+		for i in 60 if quiet else 25:
+			City._tick()
+			g.inp["move"] = Vector2.RIGHT if quiet or g.hero.pos.x < plank["pos"].x else Vector2.ZERO
+			g.inp["sneak"] = quiet
+		if quiet:
+			_ok("plank_holds", not plank["haz"]["down"] and plank["haz"]["t"] < 0.0, plank["haz"])
+	City._still()
+	City._tick(30)
+	_ok("plank_breaks", plank["haz"]["down"] and _room() == "bb_west" and _free_spot(), _room())
+	# груз убивает того, кто под ним, и того же вора бьёт, а стоящего в стороне нет
+	_go("bibi", Vector2(20.2, 25.4))
+	g.hero.hp = 5
+	var load: Dictionary = _all("bibi", "load")[0]
+	var under = g._enemy("guard", load["pos"].x / TS, load["pos"].y / TS, [])
+	tg = g._interact_target()
+	_ok("winch", tg.get("label", "") == "Отпустить груз", tg.get("label", ""))
+	g._interact()
+	City._tick(60)
+	_ok("dropped", load["down"] and under.dead and g.hero.hp == 5, [load["high"], under.dead, g.hero.hp])
+
+
+static func _observatory() -> void:
+	var plate: Dictionary = _all("observatory", "star_plate")[0]
+	var K = preload("res://observ.gd")
+	_go("observatory", K.STARS[0])
+	# мимо линии звёзды гаснут
+	City._tick(2)
+	_ok("first", plate["last"] == 0 and plate["list"][0]["lit"], plate["last"])
+	City._put(_at("observatory", K.STARS[3]))
+	City._tick(2)
+	_ok("reset", not plate["list"][0]["lit"] and plate["last"] == -1, plate["last"])
+	# с другого конца, ногами
+	for k in [6, 5, 4, 3, 2, 1, 0]:
+		City._put(_at("observatory", K.STARS[k]))
+		g.hero.inv_t = 9.0
+		City._tick(2)
+	_ok("seven", plate["open"], plate["last"])
+	City._put(plate["pos"] + Vector2(0, 30))
+	for e in g.enemies:
+		e.gone = true
+	g.enemies = []
+	var tg: Dictionary = g._interact_target()
+	_ok("scroll_target", tg.get("obj", {}).get("good", "") == "chertej", tg.get("label", ""))
+	g._interact()
+	City._tick(60)
+	_ok("scroll", g.hero.bag.size() == 1 and g.hero.bag[0]["id"] == "chertej", g.hero.bag)
+	# между звёздами по прямой пройти можно
+	for k in 6:
+		_ok("star_path", not g.town.path(_at("observatory", K.STARS[k]), _at("observatory", K.STARS[k + 1])).is_empty(), k)
+	# шар сбивает с ног
+	var ball: Dictionary = _haz("observatory", "ball")[0]
+	City._put((ball["haz"]["a"] + ball["haz"]["b"]) * 0.5)
+	g.hero.hp = 5
+	g.hero.inv_t = 0.0
+	g.enemies = []
+	City._tick(260)
+	_ok("ball", g.hero.hp < 5 and _free_spot(), g.hero.hp)

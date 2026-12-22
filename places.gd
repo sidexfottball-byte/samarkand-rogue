@@ -214,7 +214,7 @@ static func _go(g, p: Dictionary) -> void:
 # ---------- места ----------
 
 # у места своя жизнь: воины склепа, носильщики, огонёк... Зовётся каждый кадр, пока вор здесь
-const LIFE := {"caravan": "res://caravan.gd", "gur": "res://gur.gd"}
+const LIFE := {"caravan": "res://caravan.gd", "gur": "res://gur.gd", "bibi": "res://bibi.gd", "observatory": "res://observ.gd"}
 
 static func update(g, dt: float) -> void:
 	preload("res://tricks.gd").update(g, dt)
@@ -228,7 +228,7 @@ static func fill(g, id: String) -> void:
 		"koksaray": _koksaray(g)
 		"gur": _gur(g)
 		"bibi": _bibi(g)
-		"observatory": _observatory(g)
+		"observatory": load("res://observ.gd").fill(g)
 		"craft": _craft(g)
 		"caravan": _caravan(g)
 		"rich": _rich(g)
@@ -303,37 +303,7 @@ static func _gur(g) -> void:
 
 
 static func _bibi(g) -> void:
-	_hatch(g, 17.4, 32.6)
-	# двор стройки: кирпич, брёвна, леса
-	for v: Vector2 in [Vector2(20.0, 20.0), Vector2(21.6, 20.4), Vector2(43.0, 21.0), Vector2(27.0, 27.0), Vector2(38.4, 28.4)]:
-		g._prop("bricks", v.x, v.y, g._circ(24))
-	g._prop("cart", 33.0, 21.6, [[Vector2(-20, -8), 24.0], [Vector2(20, -8), 24.0]], true)
-	_box(g, [Vector2(46.6, 16.4), Vector2(46.8, 31.6)])
-	_hide(g, 24.0, 32.4)
-	_hide(g, 45.0, 23.6)
-	_lamps(g, [Vector2(26.0, 17.0), Vector2(38.0, 17.0)])
-	_weapon(g, 28.6, 28.8, "warhammer")
-	# путь по лесам: лестница вверх, мостки и лестница вниз, прямо за спину охране
-	_way(g, "ladder", Vector2(18.0, 15.4), "Залезть на леса", "ladder_top", Vector2(15.8, 6.9), "Спуститься во двор")
-	_way(g, "ladder_top", Vector2(5.6, 6.9), "Спуститься внутрь", "ladder", Vector2(5.4, 19.4), "Залезть на леса")
-	_way(g, "ladder", Vector2(46.0, 15.4), "Залезть на леса", "ladder_top", Vector2(48.2, 6.9), "Спуститься во двор")
-	_way(g, "ladder_top", Vector2(58.4, 6.9), "Спуститься внутрь", "ladder", Vector2(58.6, 19.4), "Залезть на леса")
-	_loot(g, "sack", 10.6, 5.6, "Сусальное золото", 26, 0.8)
-	_loot(g, "sack", 53.4, 5.6, "Лазурит в мешке", 34, 0.8)
-	# кладовые за охраной
-	_chest(g, 7.4, 30.6, "Шкатулка зодчего", 0, 4, true)
-	_loot(g, "coinpile", 9.6, 20.0, "Плата каменщикам", 40, 1.0)
-	_chest(g, 56.4, 30.6, "Сундук подрядчика", 58, 3)
-	_loot(g, "kumgan", 54.4, 20.0, "Серебряный кумган", 30, 0.7)
-	# главный айван
-	_pillars(g, [Vector2(25.0, 7.0), Vector2(39.0, 7.0)])
-	_loot(g, "scrolls", 23.4, 5.4, "Чертежи арки", 26, 1.1, 22.0)
-	_loot(g, "candle", 40.6, 5.4, "Бронзовый светильник", 36, 0.9, 10.0)
-	g._enemy("shield", 14.6, 29.2, [Vector2(14.6, 29.2)], 0.0)
-	g._enemy("shield", 49.6, 29.2, [Vector2(49.6, 29.2)], PI)
-	g._enemy("watch", 24.0, 24.0, [Vector2(24, 24), Vector2(40, 24), Vector2(40, 30.6), Vector2(24, 30.6)])
-	g._enemy("guard", 28.0, 18.4, [Vector2(28, 18.4), Vector2(37, 18.4)])
-	g._enemy("archer", 32.4, 8.4, [Vector2(32.4, 8.4)], PI / 2.0)
+	load("res://bibi.gd").fill(g)
 
 
 # Загадка: три круга с знаками. Нужный знак выложен на полу того зала, чей цвет у круга.

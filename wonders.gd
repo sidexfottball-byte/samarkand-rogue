@@ -21,6 +21,14 @@ static func make(name: String, frame: int) -> Image:
 		"rake": return F.rim(_rake(frame))
 		"ball": return F.rim(_ball(frame))
 		"post": return F.rim(_post())
+		"bibi_portal": return _bibi_portal()
+		"load": return F.rim(_load())
+		"winch": return F.rim(_winch())
+		"star_tower": return _star_tower()
+		"floor_star": return _floor_star(frame)
+		"star_plate": return _star_plate(frame)
+		"sphere": return F.rim(_sphere())
+		"chertej": return F.rim(_chertej())
 	return null
 
 
@@ -234,4 +242,200 @@ static func _post() -> Image:
 	F.box(i, 6, 2, 11, 5, F.tone(TIMBER, 0.2))
 	for k in 4:
 		F.box(i, 7, 10 + k * 3, 9, 2, F.tone(Color("d8c08a"), -0.1 * (k % 2)))
+	return i
+
+
+# портал Биби-Ханым: исполинская арка, верх не достроен, вокруг леса и журавль
+static func _bibi_portal() -> Image:
+	var i := F.blank(300, 214)
+	var brick := Color("c9ab78")
+	var base := 212
+	# башни по краям: левая готова, правая ещё в кирпиче
+	Roofs.minaret(i, Vector2i(46, base), 160, brick, Color("2478b4"))
+	for j in 104:
+		for x in range(-11, 12):
+			var u := x / 11.0
+			var row := j / 4
+			var gap := j % 4 == 3 or posmod(x + row * 5, 9) == 0
+			F.px(i, 254 + x, base - j, F.tone(brick, (0.12 - 0.5 * maxf(0.0, u)) - (0.25 if gap else 0.0)))
+	for k in 7:
+		F.box(i, 243 + k * 3, base - 104 - int(F.h(k, 1, 981) * 7), 3, 8, F.tone(brick, -0.1 * (k % 2)))
+	# стена портала
+	for x in range(66, 236):
+		var top := 150
+		if x > 150:
+			top = 150 - int((x - 150) * 0.62) - (x / 8 % 3) * 3      # рваный недостроенный верх
+		for j in top:
+			var y := base - j
+			var row := j / 4
+			var gap := j % 4 == 3 or posmod(x + row * 5, 10) == 0
+			var q := F.tone(brick, 0.04 - (0.22 if gap else 0.0))
+			# изразцовая рама успела лечь только слева
+			if x < 84 and x > 68 and j > 6 and x < 200:
+				var st := F.star(posmod(x, 16) - 8, posmod(j, 16) - 8)
+				q = Color("f1e3bd") if st < 5.0 else (Color("2fa3b4") if st < 7.4 else Color("1f4f8f"))
+			F.px(i, x, y, q)
+	# арка: тёмный проём с килевидным верхом
+	for j in 118:
+		var t := j / 118.0
+		var half := 50 if t < 0.55 else int(50.0 * sqrt(maxf(0.0, 1.0 - pow((t - 0.55) / 0.45, 1.7))))
+		for x in range(-half, half + 1):
+			var edge: bool = absi(x) > half - 5
+			var q := Color("1f4f8f") if edge and posmod(j + absi(x), 8) < 4 else (Color("e6c35a") if edge else Color("231a28"))
+			F.px(i, 150 + x, base - j, q)
+	for k in 5:
+		F.box(i, 112 + k * 17, base - 40, 10, 40, F.tone(Color("3a2c38"), 0.1))
+		F.box(i, 114 + k * 17, base - 36, 6, 36, Color("150e1a"))
+	# леса справа
+	for k in 5:
+		F.plank(i, Rect2i(160 + k * 22, base - 134 + k * 6, 3, 134 - k * 6), TIMBER)
+	for k in 5:
+		F.plank(i, Rect2i(156, base - 24 - k * 24, 100, 3), F.tone(TIMBER, 0.1), true)
+	for k in 4:
+		F.line(i, Vector2(160 + k * 22, base - 24 - k * 24), Vector2(182 + k * 22, base - 48 - k * 24), 2, F.tone(TIMBER, -0.2))
+	# журавль с канатом
+	F.plank(i, Rect2i(200, 26, 4, 110), F.tone(TIMBER, -0.1))
+	F.line(i, Vector2(170, 44), Vector2(268, 22), 4, TIMBER)
+	F.line(i, Vector2(266, 24), Vector2(266, 74), 1, Color("d8c08a"))
+	F.box(i, 258, 74, 17, 11, CLAY)
+	F.box(i, 258, 74, 17, 1, F.tone(CLAY, 0.5))
+	return i
+
+
+# связка кирпичей на канате
+static func _load() -> Image:
+	var i := F.blank(60, 70)
+	F.line(i, Vector2(30, 0), Vector2(6, 30), 2, Color("d8c08a"))
+	F.line(i, Vector2(30, 0), Vector2(53, 30), 2, Color("d8c08a"))
+	F.plank(i, Rect2i(2, 60, 56, 5), TIMBER, true)
+	for row in 5:
+		for k in 6:
+			var c := F.tone(CLAY, F.h(k, row, 991) * 0.3 - 0.15)
+			F.box(i, 5 + k * 8 + (row % 2) * 2, 54 - row * 6, 7, 6, c)
+			F.box(i, 5 + k * 8 + (row % 2) * 2, 54 - row * 6, 7, 1, F.tone(c, 0.4))
+			F.box(i, 5 + k * 8 + (row % 2) * 2, 59 - row * 6, 7, 1, F.tone(c, -0.45))
+	F.box(i, 16, 28, 3, 36, Color("d8c08a"))
+	F.box(i, 41, 28, 3, 36, Color("b89c68"))
+	return i
+
+
+# ворот: барабан с канатом и ручкой
+static func _winch() -> Image:
+	var i := F.blank(48, 46)
+	for x: int in [4, 38]:
+		F.plank(i, Rect2i(x, 10, 6, 34), TIMBER)
+	F.plank(i, Rect2i(2, 40, 44, 5), F.tone(TIMBER, -0.2), true)
+	for k in 9:
+		F.box(i, 11 + k * 3, 14, 3, 13, F.tone(Color("d8c08a"), 0.1 - 0.18 * (k % 2)))
+	F.box(i, 10, 14, 28, 2, Color("f0dca8"))
+	F.box(i, 10, 25, 28, 2, Color("8a7048"))
+	F.box(i, 43, 18, 4, 3, IRON)
+	F.box(i, 45, 8, 2, 13, IRON)
+	F.box(i, 42, 5, 6, 4, Color("a8352f"))
+	return i
+
+
+# обсерватория Улугбека: круглая башня в три яруса арок
+static func _star_tower() -> Image:
+	var i := F.blank(272, 168)
+	var base := 166
+	var mid := 136
+	var body := Color("b8a684")
+	for tier in 3:
+		var r := 128 - tier * 6
+		var y0 := base - tier * 46
+		for x in range(-r, r + 1):
+			var u := float(x) / r
+			var shade := 0.18 - 0.6 * maxf(0.0, u) - 0.25 * maxf(0.0, -u - 0.6)
+			# арки сжимаются к краям: башня круглая
+			var a := asin(clampf(u, -1.0, 1.0)) / PI * 14.0
+			var w := absf(fposmod(a, 1.0) - 0.5) * 2.0
+			for j in 46:
+				var q := body
+				if j < 4:
+					q = Color("8f7c5c")
+				elif j > 40:
+					q = Color("2478b4") if posmod(int(floorf(a * 4.0)) + j / 2, 3) else Color("efe2c0")
+				elif w < 0.62 and j < 30.0 + 6.0 * sqrt(maxf(0.0, 1.0 - pow(w / 0.62, 2.0))):
+					q = Color("1b1c3a") if w < 0.48 else Color("2f8fb8")
+					if w < 0.16 and j > 12 and j < 24 and posmod(int(floorf(a)) + tier, 3) == 0:
+						q = Color("ffc96a")
+				elif j % 5 == 0:
+					q = F.tone(body, -0.16)
+				F.px(i, mid + x, y0 - j, F.tone(q, shade))
+		F.box(i, mid - r - 1, y0 - 46, r * 2 + 3, 2, F.tone(Color("e6cfa0"), 0.1))
+	# прорезь секстанта и флаги звёзд наверху
+	F.box(i, mid - 5, base - 138, 11, 26, Color("0f1230"))
+	for k in 5:
+		F.box(i, mid - 2 + (k % 2) * 3, base - 134 + k * 4, 1, 1, Color("bfe6ff"))
+	for k in 9:
+		var x := mid - 108 + k * 27
+		F.box(i, x, base - 151, 1, 13, F.tone(TIMBER, -0.1))
+		F.box(i, x + 1, base - 151, 8, 5, Color("e6b422") if k % 2 else Color("2fa3b4"))
+	return i
+
+
+static func _floor_star(frame: int) -> Image:
+	var i := F.blank(34, 34)
+	F.ell(i, 16.5, 17, 16, 14, Color(0.06, 0.06, 0.16, 0.7))
+	var c := Color("bff2ff") if frame == 1 else Color("c9a552")
+	for y in range(-14, 15):
+		for x in range(-14, 15):
+			var q := F.star(x, int(y * 1.15))
+			if q < 13.0:
+				F.px(i, 17 + x, 17 + y, F.tone(c, 0.25 - q * 0.05) if q < 10.5 else F.tone(c, -0.5))
+	F.ell(i, 17, 17, 3, 2.6, Color.WHITE if frame == 1 else F.tone(c, 0.5))
+	return i
+
+
+static func _star_plate(frame: int) -> Image:
+	var i := F.blank(58, 46)
+	if frame == 1:
+		F.box(i, 1, 1, 56, 44, F.tone(STONE, -0.3))
+		F.box(i, 4, 4, 50, 38, Color("0e1026"))
+		for k in 14:
+			F.px(i, 6 + int(F.h(k, 1, 995) * 46), 6 + int(F.h(k, 2, 995) * 34), Color("bfe6ff"))
+		return i
+	F.slab(i, Rect2i(1, 1, 56, 44), F.tone(STONE, 0.02), F.tone(STONE, -0.5))
+	F.ell(i, 28.5, 22.5, 18, 15, F.tone(STONE, -0.35))
+	F.ell(i, 28.5, 22.5, 16, 13, Color("1c2348"))
+	for y in range(-9, 10):
+		for x in range(-9, 10):
+			if F.star(x, y) < 8.0:
+				F.px(i, 29 + x, 22 + y, Color("e6c35a"))
+	return i
+
+
+# армиллярная сфера на ножке
+static func _sphere() -> Image:
+	var i := F.blank(54, 72)
+	F.lathe(i, 26.5, 48, F.curve([[0, 3.0], [8, 4.0], [14, 8.0], [22, 14.0]]), Color("9a7038"), 0.4)
+	var gold := Color("e0ac48")
+	for ring in 3:
+		for k in 160:
+			var a := k * TAU / 160.0
+			var v := Vector2(cos(a) * 24.0, sin(a) * 24.0)
+			if ring == 1:
+				v.y *= 0.35
+			elif ring == 2:
+				v = Vector2(v.x * 0.35, v.y).rotated(0.5)
+			F.box(i, int(26 + v.x), int(26 + v.y), 2, 2, F.tone(gold, 0.35 if sin(a) < 0 else -0.25))
+	F.ell(i, 26.5, 26.5, 6, 6, Color("2478b4"))
+	F.ell(i, 25, 25, 2.4, 2.2, Color("9fe4ff"))
+	return i
+
+
+# свиток-чертёж: синяя бумага, белые дуги
+static func _chertej() -> Image:
+	var i := F.blank(32, 28)
+	F.box(i, 3, 5, 26, 18, Color("2a5c9a"))
+	F.box(i, 3, 5, 26, 1, Color("5a90cc"))
+	for k in 12:
+		var a := PI + k * PI / 11.0
+		F.px(i, int(16 + cos(a) * 9), int(20 + sin(a) * 11), Color("e8f4ff"))
+	F.line(i, Vector2(16, 20), Vector2(23, 9), 1, Color("e8f4ff"))
+	F.box(i, 7, 20, 18, 1, Color("e8f4ff"))
+	for x: int in [1, 27]:
+		F.box(i, x, 3, 4, 22, Color("d9bd84"))
+		F.box(i, x, 3, 1, 22, Color("f6e6bc"))
 	return i
