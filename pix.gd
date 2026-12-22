@@ -21,8 +21,8 @@ const PAL := {
 		"glow": Color(1.0, 0.62, 0.25), "niche": true,
 	},
 	"registan": {
-		"name": "Регистан", "void": Color("0b0d1a"), "floor1": Color("958d98"), "floor2": Color("867f8f"),
-		"grout": Color("565062"), "hi": Color("b9b0b6"), "wall1": Color("b9a982"), "wall2": Color("a8986f"),
+		"name": "Регистан", "void": Color("0b0d1a"), "floor1": Color("aca397"), "floor2": Color("9c9388"),
+		"grout": Color("6a625c"), "hi": Color("d0c7b7"), "wall1": Color("b9a982"), "wall2": Color("a8986f"),
 		"mortar": Color("7d6f50"), "cornice": Color("d8c9a0"), "band1": Color("1d5fa8"), "band2": Color("17b0c4"),
 		"trim": Color("e6b422"), "carpet": Color("17508f"), "carpet2": Color("1d86b8"), "gold": Color("e6b422"),
 		"glow": Color(1.0, 0.7, 0.35), "niche": true,
@@ -1454,7 +1454,7 @@ static func spr(c: CanvasItem, name: String, pos: Vector2, s: int = 3, frame: in
 	# pos: низ по центру спрайта (ноги)
 	var fine := s>=3 and name.begins_with("rig:")
 	var t := detailed(name,frame) if fine else tex(name,frame)
-	var sz := Vector2(t.get_width(), t.get_height()) * (s/3.0 if fine else s*0.5)
+	var sz := t.get_size() * (s * 0.5)
 	var x := roundf(pos.x - sz.x / 2.0)
 	var y := roundf(pos.y - sz.y)
 	if flip:

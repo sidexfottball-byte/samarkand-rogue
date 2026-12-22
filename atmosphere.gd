@@ -101,7 +101,7 @@ func bushes(g,c,y: float):
 func update(g,dt: float):
 	elapsed += dt
 	var clock: float = g.clock
-	sun = g._sun_here()
+	sun = g._sun_seen()
 	slant = clampf((390.0-clock)/345.0,-1,1) if sun>0 else 0.19
 	amber = smoothstep(0.5,1.0,absf(slant))*smoothstep(0,0.5,sun)
 	wind = sin(elapsed*1.3)+0.4*sin(elapsed*3.1)

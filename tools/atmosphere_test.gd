@@ -33,7 +33,7 @@ static func run(g) -> bool:
 	ok = ok and a.beam==0
 	for k in 8:
 		var frame: Image = preload("res://pix.gd").costume("rig:hero:right:stride",k)
-		ok = ok and frame.get_used_rect().size.y>35
+		ok = ok and frame.get_used_rect().size.y>23
 	var fronts: Array = g.lvl.city.fronts
 	if fronts.is_empty(): return false
 	for f in fronts:

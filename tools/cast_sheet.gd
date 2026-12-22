@@ -17,11 +17,12 @@ func _initialize():
 		sheet.fill_rect(Rect2i(p.x-1,p.y-4,96,100),Color("27364a") if i%2 else Color("203144"))
 		var name := "rig:%s:"%CAST[i]
 		var pic := Pix.costume(name+("ne:stride" if i==19 else "down:breathe"),0)
+		pic.resize(93,90,Image.INTERPOLATE_NEAREST)
 		sheet.blend_rect(pic,Rect2i(0,0,93,90),p)
 		for dir in ["right","down","se","ne","up"]:
 			for anim in ["breathe","dash","die"]:
 				var frame := Pix.costume(name+dir+":"+anim,2)
-				if frame.get_used_rect().size.x<20 or frame.get_size()!=Vector2i(93,90):
+				if frame.get_used_rect().size.x<20 or frame.get_size()!=Vector2i(62,60):
 					push_error(name+dir+":"+anim)
 					quit(1)
 					return

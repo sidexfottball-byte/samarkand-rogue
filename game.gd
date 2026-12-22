@@ -692,11 +692,12 @@ func _ready() -> void:
 
 
 func _prewarm() -> void:
-	for st in ["hero", "hero_chapan", "hero_doppi", "hero_chapan_doppi", "guard", "archer", "watch"] + CIV_STYLES:
-		for d in ["right", "down", "up"]:
-			for an in Rig.FRAMES.keys():
-				for f in Rig.FRAMES[an]:
-					Pix.tex("rig:%s:%s:%s" % [st, d, an], f)
+	# походка вора и стражи нужна сразу, остальные позы рисуются по мере надобности
+	for st in ["hero", "guard"]:
+		for d in ["right", "down", "up", "se", "ne"]:
+			for f in 12:
+				Pix.detailed("rig:%s:%s:upper_stride" % [st, d], f)
+				Pix.detailed("rig:%s:%s:feet_stride" % [st, d], f)
 	for n in ["c_chapan", "c_doppi", "c_uniform", "kurpacha", "f_kovyor", "kovyor_roll", "f_kovyor_floor", "f_tahta", "f_dastarkhan", "f_kazan", "kazan", "f_sunduk", "hbarrel", "keyscroll", "bl_pchak", "bl_sabre", "bl_star", "ic_scribe", "barrel", "crate", "sack", "plant", "urn", "stall", "pillar", "fountain", "table", "cushion", "chest", "coin", "heart", "heart0", "dagger", "spear", "bow", "mace", "sword", "kumgan", "scrolls", "candle", "suzani", "astrolabe", "lampstand", "lantern", "axe", "pchak", "shield", "armor", "plov", "samsa", "non", "melon", "grapes", "lagan", "atlas"]:
 		Pix.tex(n)
 	Pix.tex("astrolabe", 1)
@@ -4622,12 +4623,27 @@ func _bake_light() -> void:
 	var r: Dictionary = load("res://lightmap.gd").new().build(self)
 	light_mat.set_shader_parameter("baked", r["map"])
 	light_mat.set_shader_parameter("solid", r["solid"])
+	light_img = r["map"].get_image()
+
+
+# Ночью луна красит всё в синий. Людям возвращаем их цвета: лицо, чалма и халат узнаются и в тени,
+# а у огня поправка тает, чтобы одежда не выгорала. k — насколько рядом огонь.
+var light_img: Image
+func _skin_light(at: Vector2) -> Color:
+	var night: float = 1.0 - minf(1.0, air.sun * 1.6)
+	if night <= 0.0 or mode == "lair" or light_img == null:
+		return Color.WHITE
+	var x := clampi(int(at.x / 12.0), 0, light_img.get_width() - 1)
+	var y := clampi(int(at.y / 12.0), 0, light_img.get_height() - 1)
+	var m := light_img.get_pixel(x, y)
+	var k := clampf((m.r * 1.2 + m.g + m.b) * 1.5, 0.0, 1.0)
+	return Color.WHITE.lerp(Color(1.56, 1.36, 1.14).lerp(Color(1.12, 1.08, 1.05), k), night)
 
 
 # свет неба: ночью луна, на заре розовый, днём солнце, на закате медь; в непогоду тусклее и серее
 func _sky_light() -> Color:
 	var sun: float = air.sun
-	var moon := Color(0.38, 0.49, 0.96)
+	var moon := Color(0.42, 0.51, 0.90)
 	var noon := Color(1.05, 1.01, 0.93)
 	var gold := Color(1.10, 0.80, 0.60)
 	var c := moon.lerp(noon, smoothstep(0.0, 0.75, sun)).lerp(gold, air.amber * 0.8)
@@ -4716,12 +4732,12 @@ func _dir_flip(angle: float) -> Array:
 func _spr_rig(style: String, face: float, anim: String, frame: int, pos: Vector2, mod: Color = Color.WHITE, step_dir := Vector2.ZERO, gait := "stride", phase := 0) -> void:
 	var df := Pix.Thief.facing(Vector2.from_angle(face))
 	# ночью люди чуть светлее мостовой: силуэт и лицо читаются и в тени
-	var lift := lerpf(1.42, 1.0, minf(1.0, air.sun * 1.6))
-	mod = Color(mod.r * lift, mod.g * lift, mod.b * lift, mod.a)
+	var lift := _skin_light(pos)
+	mod = Color(mod.r * lift.r, mod.g * lift.g, mod.b * lift.b, mod.a)
 	if not step_dir.is_zero_approx():
 		# Ступни направлены по ходу движения, оружие и голова следуют за прицелом.
 		var feet := Pix.Thief.facing(step_dir)
-		Pix.spr(world,"rig:hero:%s:feet_%s"%[feet[0],gait],pos,3,phase,feet[1],mod)
+		Pix.spr(world,"rig:%s:%s:feet_%s"%[style,feet[0],gait],pos,3,phase,feet[1],mod)
 		anim = "upper_"+anim
 	Pix.spr(world, "rig:%s:%s:%s" % [style, df[0], anim], pos, 3, frame, df[1], mod)
 
@@ -4975,6 +4991,10 @@ func _draw_prop(p: Dictionary) -> void:
 			c.draw_circle(pos + Vector2(0, -52), 30.0, Color(1, 0.85, 0.35, 0.07 + 0.05 * sin(time * 3.0)))
 	if tall and not hiding and hero.pos.y<pos.y and hero.pos.y>pos.y-98 and absf(hero.pos.x-pos.x)<(21 if slim else 59):
 		mod.a = 0.42
+	if nm in ["tut", "plant"]:
+		# листва в тени не проваливается в черноту
+		var leaf := _skin_light(pos)
+		mod = Color(mod.r * lerpf(1.0, leaf.r, 0.7), mod.g * lerpf(1.0, leaf.r, 0.8), mod.b * lerpf(1.0, leaf.b, 0.8), mod.a)
 	if nm=="tut" and not hiding and hero.pos.y<pos.y and hero.pos.y>pos.y-142 and absf(hero.pos.x-pos.x)<72:
 		mod.a = 0.36
 	if p["kind"] == "grocery":
@@ -7395,13 +7415,13 @@ func _scribe() -> bool:
 func _spr_rig_clip(style: String, face: float, anim: String, frame: int, pos: Vector2, clip_y: float, mod: Color = Color.WHITE) -> void:
 	var df := Pix.Thief.facing(Vector2.from_angle(face))
 	var t := Pix.detailed("rig:%s:%s:%s" % [style, df[0], anim], frame)
-	var sz := Vector2(t.get_width(), t.get_height())
+	var sz := t.get_size() * 1.5
 	var x := roundf(pos.x - sz.x / 2.0)
 	var y := roundf(pos.y - sz.y)
 	var vis := floorf(clampf(clip_y - y, 0.0, sz.y))
 	if vis <= 0.0:
 		return
-	var src := Rect2(0, 0, t.get_width(), vis)
+	var src := Rect2(0, 0, t.get_width(), vis / 1.5)
 	if df[1]:
 		world.draw_texture_rect_region(t, Rect2(x, y, -sz.x, vis), src, mod)
 	else:
@@ -8070,6 +8090,11 @@ func _sun_here() -> float:
 	if mode == "lair" or not (DISTRICTS[district] in DAY_DISTRICTS):
 		return 0.0
 	return _sun()
+
+
+# как выглядит небо: рассвет виден в любом районе. Заметность вора по-прежнему считает _sun_here
+func _sun_seen() -> float:
+	return 0.0 if mode == "lair" else _sun()
 
 
 func _phase_name() -> String:

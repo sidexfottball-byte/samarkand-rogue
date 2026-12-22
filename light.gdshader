@@ -83,6 +83,9 @@ void fragment() {
 		}
 	}
 	vec3 light = mix(shade, sky, open);
+	// яркое и тёплое (лица, красные халаты, золото) луна не перекрашивает в синий
+	float flesh = smoothstep(0.66, 0.92, base.r) * smoothstep(0.16, 0.34, base.r - base.b) * night * map_on;
+	light = mix(light, vec3(0.68, 0.61, 0.62) * mix(0.8, 1.0, open), flesh * 0.85);
 	light += heat * mix(0.55, 1.0, night);
 	// тихое сжатие сверху, чтобы у огня не выгорали цвета
 	light = light / (1.0 + max(vec3(0.0), light - 1.0) * 0.55);
@@ -90,7 +93,7 @@ void fragment() {
 	// в тени цвета гаснут, как их видит глаз ночью
 	float lum = dot(col, vec3(0.3, 0.55, 0.15));
 	float warm = clamp(dot(heat, vec3(0.6, 0.4, 0.2)) * 1.6, 0.0, 1.0);
-	col = mix(mix(col, vec3(lum) * vec3(0.80, 0.94, 1.32), 0.26 * night * open), col, warm);
+	col = mix(mix(col, vec3(lum) * vec3(0.80, 0.94, 1.32), 0.26 * night * open * (1.0 - flesh)), col, warm);
 	// дымка вокруг огня
 	col += heat * 0.035 * night;
 	// глазурь и золото ловят свет: бегущий блик и редкие искры

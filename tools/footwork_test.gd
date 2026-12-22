@@ -9,7 +9,7 @@ static func run(g) -> bool:
 				var f: int = i if moving else i*2
 				var artist = g.Pix.Thief.new()
 				var image: Image = artist.paint("guard",dir,action,f)
-				var boots := image.get_region(Rect2i(0,72,93,18))
+				var boots := image.get_region(Rect2i(0,48,62,12))
 				if boots.is_empty() or boots.get_used_rect().size.x<7: return false
 				var pixels := boots.get_data()
 				if not poses.has(pixels): poses.append(pixels)
@@ -22,5 +22,5 @@ static func run(g) -> bool:
 		for gait in ["feet_stride","feet_dash","feet_prowl"]:
 			for f in 12:
 				var feet: Image = g.Pix.Thief.new().paint("hero",dir,gait,f)
-				if feet.get_used_rect().position.y<44 or feet.get_used_rect().end.y<80: return false
+				if feet.get_used_rect().position.y<29 or feet.get_used_rect().end.y<53: return false
 	return true
