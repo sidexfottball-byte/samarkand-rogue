@@ -2676,7 +2676,7 @@ func _update_cam(dt: float) -> void:
 	var target := focus - Vector2(640, 380)
 	target.x = clampf(target.x, 0.0, Lvl.W * TS - 1280.0)
 	target.y = clampf(target.y, 0.0, Lvl.H * TS - 720.0)
-	cam_f = cam_f.lerp(target, minf(1.0, dt * 7.0))
+	cam_f = cam_f.lerp(target, 1.0-exp(-7.5*dt))
 	cam = cam_f.round()
 	world.position = -cam + (Vector2(randf() - 0.5, randf() - 0.5) * shake * 14.0).round()
 
@@ -4562,6 +4562,7 @@ func _update_lights() -> void:
 			var lsp2 := _lantern_pos(e) - cam
 			if lsp2.x > -300.0 and lsp2.x < 1580.0 and lsp2.y > -300.0 and lsp2.y < 1020.0:
 				cands.append(Vector4(lsp2.x, lsp2.y, 230.0, 0.8 * (0.94 + 0.06 * sin(time * 11.0 + e.pos.x))))
+	lvl.city.lighting(cam,air.sun,cands)
 	if cands.size() > 21:
 		cands.sort_custom(func(a, b): return Vector2(a.x, a.y).distance_squared_to(Vector2(640, 360)) < Vector2(b.x, b.y).distance_squared_to(Vector2(640, 360)))
 		cands.resize(21)
@@ -4818,7 +4819,7 @@ func _draw_prop(p: Dictionary) -> void:
 	if hiding and nm == "hbarrel" and hero.hide["phase"] == "inside" and float(hero.hide["left"]) < 2.5:
 		# ноги затекают: бочка ходит ходуном
 		pos += Vector2(roundf(sin(time * 38.0) * 2.0), 0)
-	var tall := nm in ["pillar", "fountain", "stall", "lampstand"]
+	var tall := nm in ["tut","pillar", "fountain", "stall", "lampstand"]
 	var slim := nm in ["pillar", "lampstand"]
 	if tall:
 		if not air.outside(self,pos):
@@ -4841,8 +4842,10 @@ func _draw_prop(p: Dictionary) -> void:
 		mod = Color.WHITE
 		if not p["taken"]:
 			c.draw_circle(pos + Vector2(0, -52), 30.0, Color(1, 0.85, 0.35, 0.07 + 0.05 * sin(time * 3.0)))
-	if tall and hero.pos.y<pos.y and hero.pos.y>pos.y-98 and absf(hero.pos.x-pos.x)<(21 if slim else 59):
+	if tall and not hiding and hero.pos.y<pos.y and hero.pos.y>pos.y-98 and absf(hero.pos.x-pos.x)<(21 if slim else 59):
 		mod.a = 0.42
+	if nm=="tut" and not hiding and hero.pos.y<pos.y and hero.pos.y>pos.y-142 and absf(hero.pos.x-pos.x)<72:
+		mod.a = 0.36
 	if p["kind"] == "grocery":
 		if p["grocer"]:
 			streets.person(c, "cook", pos + Vector2(-64, -6), Vector2.DOWN, time, true)

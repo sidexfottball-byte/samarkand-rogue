@@ -739,24 +739,37 @@ static func _make(name: String, frame: int) -> Image:
 			_p(i, 9, 6, Color("a8282a"))
 			_p(i, 13, 6, Color("4a8a45"))
 			return _outline(_shade(i))
-		"tut":
-			# тутовник: толстый ствол и густая крона, на ней ягоды
-			var i := _img(38, 46)
-			_r(i, 16, 26, 6, 20, Color("5a3a20"))
-			_r(i, 17, 26, 2, 20, Color("6e4a2a"))
-			_r(i, 13, 43, 12, 3, Color("4a2e18"))
-			_r(i, 12, 28, 5, 2, Color("5a3a20"))
-			_r(i, 21, 25, 6, 2, Color("5a3a20"))
-			_ell(i, 19, 16, 18, 13, Color("2a5a2a"))
-			_ell(i, 11, 14, 9, 8, Color("356e30"))
-			_ell(i, 27, 13, 9, 8, Color("356e30"))
-			_ell(i, 19, 8, 10, 7, Color("43843a"))
-			_ell(i, 14, 21, 7, 5, Color("2f6030"))
-			_ell(i, 25, 21, 7, 5, Color("2f6030"))
-			for k in 14:
-				var bx := 5 + (k * 7) % 28
-				var by := 6 + (k * 5) % 20
-				_p(i, bx, by, Color("3a1a3a") if k % 3 else Color("f0e8e0"))
+		"tut","anar":
+			var i := _img(42,46)
+			for j in 25:
+				var u := 17+roundi(sin(j*0.22)*2)
+				_r(i,u,21+j,7,1,Color("522b2b"))
+				_r(i,u+1,21+j,3,1,Color("945635"))
+				_p(i,u+2+j%2,21+j,Color("bc7c46"))
+			for d in [-1,1]:
+				for j in 13:
+					_r(i,19+j*d,31-j,4,3,Color("673929"))
+					_r(i,19+j*d,43+j/6,4,1,Color("65382a"))
+			var green := [Color("193e39"),Color("255643"),Color("347343"),Color("65963c"),Color("98b44b")]
+			for layer in 3:
+				for j in 8:
+					var u := 20+roundi(cos(j*2.4)*(15-layer*3))
+					var v := 20+roundi(sin(j*2.4)*7)-layer*5
+					_ell(i,u,v,6,6,green[layer])
+					_ell(i,u-1,v-2,5,4,green[layer+1])
+					for leaf in 6:
+						_r(i,u-4+((j+leaf*5)%8),v-5+((j*3+leaf)%5),2,1,green[layer+2])
+			for j in 11:
+				var u := 5+(j*7)%31
+				var v := 11+(j*11)%15
+				if name=="anar":
+					_ell(i,u,v,2,2,Color("822e2c"))
+					_r(i,u-1,v-1,3,2,Color("d94b2d"))
+					_p(i,u-1,v-1,Color("ffbc54"))
+					_p(i,u,v-3,Color("b3362b"))
+				else:
+					_r(i,u,v,2,3,Color("512346"))
+					_p(i,u,v,Color("f2c1a6"))
 			return _outline(_shade(i))
 		"aivan":
 			# айван: терраса на резных столбах под виноградным навесом, на ней тахта

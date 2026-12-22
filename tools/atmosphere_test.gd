@@ -34,5 +34,18 @@ static func run(g) -> bool:
 	for k in 8:
 		var frame: Image = preload("res://pix.gd").costume("rig:hero:right:stride",k)
 		ok = ok and frame.get_used_rect().size.y>35
+	var fronts: Array = g.lvl.city.fronts
+	if fronts.is_empty(): return false
+	for f in fronts:
+		var origin: Vector2i = f.p / 16
+		for x in range(origin.x,origin.x+4):
+			for y in range(origin.y-4,origin.y):
+				if g.lvl.is_floor(x,y): return false
+	var lights := []
+	var cam := Vector2(fronts[0].p)*3
+	g.lvl.city.lighting(cam,1.0,lights)
+	if not lights.is_empty(): return false
+	g.lvl.city.lighting(cam,0.0,lights)
+	ok = ok and not lights.is_empty()
 	a.forced = -1
 	return ok

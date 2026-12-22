@@ -742,6 +742,7 @@ func draw_inside(g,c) -> void:
 			for k in 4:
 				Decor.block(c,r.position.x+12,r.end.y-21-k*5,r.size.x-24,3,Color("875041"))
 			Decor.facade(c,r,sector+i,day)
+			preload("res://city.gd").rooftop(c,r,g.time,day,sector+i)
 			# Верх лестницы возле переднего края, отдельно от люка в дом.
 			var lp := center + Vector2(0,104)
 			for sx in [-18,18]:

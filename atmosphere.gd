@@ -1,9 +1,10 @@
 extends RefCounted
+const City = preload("res://city.gd")
 # Один цикл неба для света, осадков, звуков шагов и обзора.
 const Pix = preload("res://pix.gd")
 const NAMES = ["Ясно","Дождь","Туман","Песчаная буря"]
 const KEYS = ["clear","rain","fog","sand"]
-const SHADE = {"stall":Vector2(124,104),"pillar":Vector2(38,107),"fountain":Vector2(120,74),"lampstand":Vector2(27,95),"tree":Vector2(116,113)}
+const SHADE = {"stall":Vector2(124,104),"pillar":Vector2(38,107),"fountain":Vector2(120,74),"lampstand":Vector2(27,95),"tut":Vector2(112,113)}
 const COVER = ["vault","library","house","mosque","tillakori","tomb","throne","treasury","dungeon","harem","gallery","guardhall","m_w1","m_w2","m_w3","m_e1","m_e2","m_e3"]
 var forced := -1
 var kind := 0
@@ -21,6 +22,7 @@ var elapsed := 0.0
 var shade: Array[Rect2] = []
 var marks: Array[Vector3] = []
 var birds: Array[Dictionary] = []
+var fruit_trees: Array[Vector2] = []
 var patches: Array[Vector2] = []
 var foot := 1
 var sky := Color.WHITE
@@ -35,6 +37,10 @@ func setup(g):
 	marks.clear()
 	birds.clear()
 	patches.clear()
+	fruit_trees.clear()
+	for f in g.lvl.city.fronts:
+		if f.seed%3==0:
+			fruit_trees.append(Vector2(f.p)*3+Vector2(35,-3))
 	for pr in g.props:
 		var nm: String = pr.name
 		if SHADE.has(nm) and outside(g,pr.pos):
@@ -135,6 +141,13 @@ func shadow(c,p: Vector2,w: float,h: float,power: float):
 	c.draw_polygon(PackedVector2Array([p-side,p+side,p+d+side,p+d-side]),PackedColorArray([a,a,b,b]))
 
 func ground(g,c):
+	g.lvl.city.draw(g,c,self)
+	g.lvl.city.canal(g,c,self)
+	for at in fruit_trees:
+		if not g._in_view(at,180): continue
+		City.treeshade(c,at,delta(108),0.22+beam*0.27,wind)
+		Pix.spr(c,"anar",at,3)
+		City.foliage(c,at,wind,true)
 	garlands(g,c)
 	if beam>0 and g._in_view(cloud_center(),500):
 		c.draw_set_transform(cloud_center(),0,Vector2(1,0.526))
@@ -143,7 +156,12 @@ func ground(g,c):
 		c.draw_set_transform(Vector2.ZERO,0,Vector2.ONE)
 	for item in shade:
 		if g._in_view(item.position,260):
-			shadow(c,item.position,item.size.x,item.size.y,0.19+0.30*beam)
+			if item.size==SHADE.tut:
+				City.treeshade(c,item.position,delta(item.size.y),0.2+0.29*beam,wind)
+			else:
+				shadow(c,item.position,item.size.x,item.size.y,0.19+0.30*beam)
+			if wet>0.02:
+				City.sheen(c,item.position,wet,sun,elapsed)
 	if beam>0.02:
 		for e in g.enemies:
 			if not e.dead and g._in_view(e.pos,120) and outside(g,e.pos):
@@ -184,7 +202,9 @@ func ground(g,c):
 				c.draw_rect(Rect2((p+v).round(),Vector2(12,9)),Color("eed496"))
 
 func prop(c,nm: String,p: Vector2):
-	if nm=="stall":
+	if nm=="tut":
+		City.foliage(c,p,wind,false)
+	elif nm=="stall":
 		var tint: Color = [Color("168995"),Color("c54c36"),Color("533e8a"),Color("1b8161")][int(p.x/48.0)%4]
 		for k in 6:
 			var x := p.x-45+k*15

@@ -131,6 +131,7 @@ static var _tex_cache := {}   # запечённые картинки район
 
 var key := "bazaar"
 var route_variant := 0
+var city := preload("res://city.gd").new()
 var rooms: Array = []
 var halls: Array = []
 var grid: Array = []
@@ -168,6 +169,7 @@ func build() -> void:
 		_carve(r[0], r[1], r[2], r[3])
 	for r in halls:
 		_carve(r[0], r[1], r[2], r[3])
+	city.plan(self)
 	if _tex_cache.has(cache_id):
 		texture = _tex_cache[cache_id][0]
 		torches = _tex_cache[cache_id][1]
@@ -312,6 +314,7 @@ func _bake() -> void:
 			elif _near_floor(x, y):
 				_cap_tile(im, p, x, y)
 	_lattice(im,torch_cells)
+	city.bake(im)
 	# порталы медресе поверх лицевых стен
 	for ps in d["pish"]:
 		Pix._pishtaq(im, p, ps[0], ps[1] * TILE, ps[2], ps[3], ps[1] == gate_tile.y)
