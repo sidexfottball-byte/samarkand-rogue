@@ -49,9 +49,9 @@ static func lit(c: Color,k: float) -> Color:
 	return c.lerp(Color(0.13,0.07,0.21),minf(1,-k)) if k<0 else c.lerp(Color(1.0,0.94,0.74),minf(1,k))
 
 # Ткани: полосатый бекасам, икат, стёжка, парча, кольчуга, фартук. Возвращает цвет точки одежды.
-const CLOTH = {"elder":"stripe","merchant":"stripe","citizen":"stripe","trader_w":"ikat","citizen_w":"ikat","changer":"brocade","emir":"brocade","hero_chapan":"quilt","hero_chapan_doppi":"quilt","guard":"mail","captain":"mail","shield":"mail","watch":"mail","cook":"apron","smith":"apron","archer":"leather"}
-const LONG = {"elder":27,"trader_w":28,"citizen_w":28,"emir":28,"changer":27,"merchant":24,"watch":24,"captain":23,"guard":21,"shield":21,"citizen":23,"cook":22,"hero_chapan":24,"hero_chapan_doppi":24}
-const STOUT = {"cook":2,"changer":2,"smith":1,"captain":1,"elder":-1,"citizen_w":-1,"trader_w":0,"archer":-1}
+const CLOTH = {"girl":"ikat","elder":"stripe","merchant":"stripe","citizen":"stripe","trader_w":"ikat","citizen_w":"ikat","changer":"brocade","emir":"brocade","hero_chapan":"quilt","hero_chapan_doppi":"quilt","guard":"mail","captain":"mail","shield":"mail","watch":"mail","cook":"apron","smith":"apron","archer":"leather"}
+const LONG = {"boy":14,"girl":20,"elder":27,"trader_w":28,"citizen_w":28,"emir":28,"changer":27,"merchant":24,"watch":24,"captain":23,"guard":21,"shield":21,"citizen":23,"cook":22,"hero_chapan":24,"hero_chapan_doppi":24}
+const STOUT = {"boy":-2,"girl":-2,"cook":2,"changer":2,"smith":1,"captain":1,"elder":-1,"citizen_w":-1,"trader_w":0,"archer":-1}
 
 func cloth(kind: String,st: Dictionary,robe: Color,i: int,j: int,deep: int) -> Color:
 	var trim: Color = st.trim
@@ -367,7 +367,7 @@ func paint(style: String,dir: String,anim: String,frame: int) -> Image:
 		bob = -1 if frame in [2,3,4,5,10,11,12,13] else 0
 	var lean := int(pose.lean)*2 if side or diag else 0
 	var x := 31+lean
-	var y := 27+bob+crouch
+	var y := 27+bob+crouch+(8 if st.get("kid",false) else 0)
 	var robe := Color("206474") if coat else Color("384478")
 	var dark := Color("133548") if coat else Color("202442")
 	var sleeve := robe if coat else Linen
@@ -442,7 +442,19 @@ func paint(style: String,dir: String,anim: String,frame: int) -> Image:
 		for i in 4: dot(24+i%2*2,y+13+i,Color("e8d27a"))
 	arms(st,style,dir,anim,pose,x,y,w,t,wave,walking,side,diag,hero,dark,sleeve,robe,kind)
 	var hy := y-12+(0 if idle or walking else int(pose.hd))
-	head(st,style,x,hy,dir,(idle and frame==7) or anim=="doze" or pose.has("lie"),-1 if idle and frame in [11,12,13] else 0,drift)
+	var gape: bool = anim=="yawn" and frame%8 in [2,3,4,5]
+	head(st,style,x,hy,dir,(idle and frame==7) or gape or anim=="doze" or pose.has("lie"),-1 if idle and frame in [11,12,13] else 0,drift)
+	if gape and not back:
+		oval(x+(9 if side else (3 if dir=="se" else 0)),hy+9,1,2,Color("4a1a1c"))
+	if anim=="sip" and not back:
+		tool("piala",anim,Vector2i(grip))
+	if style=="girl":
+		# две косы с лентами качаются на бегу
+		for d in ([-1,1] if not side else [-1]):
+			for j in 11:
+				var u: int = x+d*(9 if not side else 7)+roundi(drift*j/4.0)
+				box(u-1,hy+3+j,3,1,lit(st.hair,0.18 if j%3==0 else 0.0))
+			box(x+d*(9 if not side else 7)-1+roundi(drift*2.5),hy+13,3,2,st.trim)
 	if not hero:
 		headdress(st,style,x,hy,dir,drift)
 	else:
@@ -568,6 +580,10 @@ func tool(item: String,anim: String,hand: Vector2i):
 	elif item=="spoon":
 		oval(hand.x+4,hand.y-9,3,3,Edge)
 		stroke(hand,hand+Vector2i(4,-9),2,Boot)
+	elif item=="piala":
+		oval(hand.x,hand.y-2,3,2,Color("e9eef0"))
+		box(hand.x-3,hand.y-4,7,1,Color("fdfdfa"))
+		box(hand.x-2,hand.y-2,5,1,Color("2f6fb4"))
 	elif item=="dutar":
 		# дутар: корпус-груша, длинный гриф, две струны
 		oval(hand.x-3,hand.y+1,6,6,Color("6d3a28"))
@@ -672,7 +688,7 @@ func _legs(dir: String,anim: String,frame: int,blend: float,y: int,t: float,walk
 					spread = 1+2*pulse
 					bend += 3*pulse
 					lift = 2 if not lead and frame in [1,2] else 0
-				"play","search","beckon","eat","crouch","doze","idle","breathe":
+				"yawn","warm","sip","point","play","search","beckon","eat","crouch","doze","idle","breathe":
 					var shift := sin(frame*TAU/16) if anim=="breathe" else float(frame%2)
 					bend += (3 if low else 0)+foot*shift
 					if anim in ["play","search","beckon"] and lead:
@@ -680,7 +696,7 @@ func _legs(dir: String,anim: String,frame: int,blend: float,y: int,t: float,walk
 						reach = 3*shift
 		var bx := 31+foot*(3 if side else 5)+roundi(reach*forward+foot*spread)
 		var by := 56-roundi(lift)+roundi(clampf(reach*depth*0.35,-4,2))
-		var hip := Vector2i(31+foot*3,mini(y+12,42))
+		var hip := Vector2i(31+foot*3,mini(y+12,45))
 		var ankle := Vector2i(bx,by-4)
 		var knee := Vector2i(Vector2(hip).lerp(ankle,0.5).round())
 		knee.x += roundi(bend*(forward+foot*(1.0-forward)*0.55))

@@ -165,6 +165,22 @@ const STYLES := {
 		"pants": Color("3a3a44"), "pants2": Color("26262e"), "boots": Color("5a3418"), "boots2": Color("3a2010"),
 		"skirt": false, "mustache": true, "must": Color("1a100a"), "lw": 2, "hr": 4, "hry": 4, "sw": 5, "vest": true, "tw": 3,
 	},
+	# дети: мальчик в доппи и жилете, девочка в пёстром платье
+	"boy": {
+		"robe": Color("d9a13a"), "robe2": Color("a87420"), "trim": Color("f4efe6"), "sash": Color("b8392b"), "sash2": Color("8a2418"), "buckle": Color("fff0a0"),
+		"shirt": Color("efe6d4"), "shirt2": Color("c9bca0"), "sleeve": Color("efe6d4"), "sleeve2": Color("c9bca0"),
+		"skin": Color("dfab7e"), "skin2": Color("b9845a"), "mouth": Color("9a4a3a"), "eye": Color("2a1a12"),
+		"hair": Color("2a1a12"), "hair2": Color("4a3020"), "hat": "doppi", "hatc": Color("1f3a5a"), "hatc2": Color("142840"), "gem": Color("f4efe6"),
+		"pants": Color("4a5a6a"), "pants2": Color("33404c"), "boots": Color("5a3418"), "boots2": Color("3a2010"),
+		"skirt": false, "mustache": false, "lw": 2, "hr": 4, "hry": 4, "sw": 5, "vest": true, "tw": 3, "kid": true,
+	},
+	"girl": {
+		"robe": Color("d2527a"), "robe2": Color("9a2f56"), "trim": Color("ffe08a"), "sash": Color("36a6a0"), "sash2": Color("1f7a76"), "buckle": Color("fff0a0"),
+		"skin": Color("e4b48a"), "skin2": Color("bd8a60"), "mouth": Color("a04a4a"), "eye": Color("2a1a12"),
+		"hair": Color("2a1a12"), "hair2": Color("4a3020"), "hat": "doppi", "hatc": Color("a8324a"), "hatc2": Color("74203a"), "gem": Color("ffe08a"),
+		"pants": Color("6a4a8a"), "pants2": Color("4a3264"), "boots": Color("7a3a2a"), "boots2": Color("55261a"),
+		"skirt": true, "mustache": false, "lw": 2, "hr": 4, "hry": 4, "sw": 5, "vest": false, "tw": 3, "kid": true,
+	},
 	"citizen_w": {
 		"robe": Color("2a8a6a"), "robe2": Color("1a6a4a"), "trim": Color("f2c230"), "sash": Color("f2c230"), "sash2": Color("c08a10"), "buckle": Color("fff0a0"),
 		"skin": Color("dcaa80"), "skin2": Color("b8845a"), "mouth": Color("a04a4a"), "eye": Color("2a1a12"),
@@ -428,6 +444,25 @@ static func _pose(anim: String, f: int) -> Dictionary:
 			# стражник ищет: ладонь козырьком, оглядывается
 			pz["arm"] = {"near": [2, -3, 3], "far": [1, 5, 0]}
 			pz["lean"] = -1 if f == 0 else 1
+		"yawn":
+			# зевает: ладонь ко рту, голова назад
+			var up: float = [0.0, 0.5, 1.0, 1.0, 1.0, 1.0, 0.6, 0.2][f % 8]
+			pz["by"] = -1 if f % 8 in [2, 3, 4, 5] else 0
+			pz["hd"] = -1 if f % 8 in [2, 3, 4, 5] else 0
+			pz["arm"] = {"near": [lerpf(1, 4, up), lerpf(5, -3.0, up), lerpf(0, -6, up)], "far": [0, 5, 0]}
+		"warm":
+			# греет ладони у огня
+			var rub: float = [0.0, 0.5, 1.0, 0.5][f % 4]
+			pz["crouch"] = 1
+			pz["lean"] = 1
+			pz["arm"] = {"near": [5, 2.0 + rub * 0.5, -4.0 + rub], "far": [4, 2.5 - rub * 0.5, -4.0 + rub]}
+		"sip":
+			# пьёт чай из пиалы
+			var up: float = [0.0, 0.0, 0.0, 0.3, 0.8, 1.0, 1.0, 0.5][f % 8]
+			pz["arm"] = {"near": [lerpf(3, 4, up), lerpf(3.5, -2.2, up), lerpf(-3, -6, up)], "far": [2, 4.5, -2]}
+		"point":
+			pz["arm"] = {"near": [6, 0, 5], "far": [1, 5, 0]}
+			pz["by"] = -(f % 2)
 		"doze":
 			# дремлет: голова на груди, плечи опущены
 			pz["crouch"] = 1

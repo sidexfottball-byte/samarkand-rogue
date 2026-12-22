@@ -379,6 +379,9 @@ class Enemy:
 	var bark_cd := 0.0
 	var brk_t := 0.0         # щитоносец сбит пинком: щит опущен
 	var chase_p2 := false    # гонится за вторым вором
+	var gaze := 0.0          # прохожий провожает взглядом: 0 своё дело, 1 смотрит на вора
+	var gaze_t := 0.0
+	var gone := false        # ушёл домой
 	var boss := ""           # босс-цель кражи: changer (меняла Базара) или captain (начальник ночной стражи)
 
 
@@ -392,6 +395,7 @@ var msgs: Array = []
 var world: Node2D
 var light_mat: ShaderMaterial
 var floor_layer: Node2D      # мостовая и тени на ней
+var folk = preload("res://folk.gd").new()   # живая улица: дети, чаёвники, пар, дым
 var puddles                  # лужи и отражения
 var world_top: Node2D        # слой поверх света: подсказки и метки
 var lights_cache: Array = []
@@ -1136,6 +1140,7 @@ func _load_district() -> void:
 			a["pos"] = hero.pos + Vector2(-40, 16)
 	air.setup(self)
 	puddles.fill()
+	folk.fill(self)
 	if shot_tp.x >= 0.0:
 		hero.pos = shot_tp * TS
 	_bake_light()
@@ -2699,6 +2704,8 @@ func _update_fx(dt: float) -> void:
 		p["pos"] += p["vel"] * dt
 	fx_parts = fx_parts.filter(func(p): return p["t"] > 0.0)
 	juice.step(dt, _open_at)
+	if mode == "play":
+		folk.step(dt)
 	for f in flashes:
 		f["t"] -= dt
 	flashes = flashes.filter(func(f): return f["t"] > 0.0)
@@ -4890,6 +4897,7 @@ func _draw_world() -> void:
 		if _in_view(e.pos, 160.0):
 			ents.append([e.pos.y - (40.0 if e.dead else 0.0), "enemy", e])
 	ents.append([hero.pos.y, "hero", hero])
+	folk.ents(ents)
 	for ry: float in air.rows:
 		if ry > cam.y - 20.0 and ry < cam.y + 770.0:
 			ents.append([ry, "cotton", ry])
@@ -4913,6 +4921,10 @@ func _draw_world() -> void:
 					world.draw_circle(it[2].pos + Vector2(0, -104), 4.0, Color("7ee0ff"))   # можно убрать тихо
 			"cotton":
 				air.bushes(self, c, it[2])
+			"extra":
+				_draw_enemy(it[2])
+			"tea":
+				folk.draw_tea(it[2])
 			"hero":
 				_draw_hero()
 			"pet":
@@ -4921,6 +4933,7 @@ func _draw_world() -> void:
 				_draw_friend()
 			"p2":
 				_draw_p2()
+	folk.draw_air(c)
 	air.sky_pass(self,c)
 	_draw_fx(c)
 	# снаряды
@@ -5111,6 +5124,8 @@ func _draw_prop(p: Dictionary) -> void:
 			Pix.spr(c,nm,pos,3,variant,false,mod)
 	if mod.a>0.8:
 		air.prop(c,nm,pos)
+	if nm == "stall" and p["kind"] != "trade" and air.sun < 0.5 and p["taken"]:
+		Pix.spr(c, "cover", pos + Vector2(0, 2), 3, int(pos.x / 48.0) % 4)
 	if hiding:
 		_draw_hide_hero(p)
 	if p["kind"] == "trade":
@@ -5119,6 +5134,10 @@ func _draw_prop(p: Dictionary) -> void:
 		for k in mini(gl.size(), 3):
 			var g: Dictionary = GOODS[gl[k]]
 			var gp: Vector2 = pos + Vector2(-26 + k * 26, -31)
+			var seller = p["m"]
+			if seller != null and seller.state == "busy" and seller.customer == null and not seller.doze and int(time * 0.7) % mini(gl.size(), 3) == k:
+				# перекладывает товар: берёт, осматривает, кладёт на место
+				gp += (Vector2(fmod(time * 0.7, 1.0) * 6.0, -14.0 * sin(fmod(time * 0.7, 1.0) * PI)) / 1.5).round() * 1.5
 			if g.get("item", false):
 				Pix.spr(c, g["spr"], gp, 2)
 			else:
@@ -5345,6 +5364,18 @@ func _draw_hero_weapon() -> void:
 	cut_look = [h.pos+Vector2.UP*34,rng*0.95,a0+trail if h.reverse_cut else a0-trail,a0,26.0,Color(1.0,0.97,0.86,0.95*sin(PI*prog))]
 
 
+# скучающая ночная стража: зевает раз в тринадцать секунд, у факела греет руки
+func _guard_idle(e: Enemy) -> String:
+	if air.sun > 0.5:
+		return ""
+	if fmod(e.t, 13.0) < 1.75:
+		return "yawn"
+	for t: Vector2 in lvl.torches:
+		if absf(t.x - e.pos.x) < 85.0 and e.pos.y - t.y > 0.0 and e.pos.y - t.y < 190.0 and fmod(e.t, 13.0) > 6.0:
+			return "warm"
+	return ""
+
+
 func _draw_enemy(e: Enemy) -> void:
 	var c := world
 	if e.type == "hound":
@@ -5353,6 +5384,7 @@ func _draw_enemy(e: Enemy) -> void:
 	var style := e.style if e.style != "" else e.type
 	var anim := "idle"
 	var frame := 0
+	var look := e.face if e.gaze <= 0.0 else lerp_angle(e.face, (hero.pos - e.pos).angle(), e.gaze)
 	if e.dead:
 		anim = "die"
 		frame = 0 if e.dead_t < 0.15 else (1 if e.dead_t < 0.4 else 2)
@@ -5392,6 +5424,12 @@ func _draw_enemy(e: Enemy) -> void:
 	elif e.state in ["search", "look", "investigate"] and not _is_civ(e) and e.alert > 0.3:
 		anim = "search"
 		frame = int(e.t * 1.2) % 2
+	elif e.anim in ["sip", "point"]:
+		anim = e.anim
+		frame = int(e.t * 4.0) % (8 if anim == "sip" else 2)
+	elif not _is_civ(e) and e.state == "patrol" and e.alert < 0.05 and _guard_idle(e) != "":
+		anim = _guard_idle(e)
+		frame = int(fmod(e.t, 13.0) * 4.5) if anim == "yawn" else int(e.t * 3.0) % 4
 	elif e.type == "merchant" and _is_day() and int(e.t * 0.4 + e.cyc) % 3 == 0:
 		# торговец зазывает покупателей
 		anim = "beckon"
@@ -5419,7 +5457,7 @@ func _draw_enemy(e: Enemy) -> void:
 	if behind:
 		_draw_enemy_weapon(e,style,pose,frame)
 	var gait := "dash" if e.state in ["chase","grab","flee"] else "stride"
-	_spr_rig(style,e.face,anim,frame,e.pos+Vector2(0,8 if e.dead else 0),mod,motion,gait,int(e.gait))
+	_spr_rig(style,look,anim,frame,e.pos+Vector2(0,8 if e.dead else 0),mod,motion,gait,int(e.gait))
 	if not behind:
 		_draw_enemy_weapon(e,style,pose,frame)
 	elif rest_spear and not back_view:
@@ -5955,6 +5993,17 @@ func _trade_stall(tx: float, ty: float, d: Dictionary) -> void:
 		if GOODS[gid]["kind"] == "food" and randf() < (0.15 if _is_day() else 0.35):
 			bad.append(gid)
 	_prop("stall", tx, ty, [[Vector2(-24, -16), 24.0], [Vector2(24, -16), 24.0]], true, "trade", {"label": d["name"], "def": d, "goods": (d["goods"] as Array).duplicate(), "disc": {}, "m": null, "time": 0.0, "spoiled": bad})
+
+
+# человек для декорации: рисуется как все, в списке enemies его нет
+func _new_man(style: String, pos: Vector2) -> Enemy:
+	var e := Enemy.new()
+	e.type = "citizen"
+	e.style = style
+	e.pos = pos
+	e.armed = false
+	e.state = "walk"
+	return e
 
 
 func _civ(type: String, style: String, pos: Vector2) -> Enemy:
@@ -8243,10 +8292,25 @@ func _tick_clock(dt: float) -> void:
 		for e: Enemy in enemies:
 			if e.type == "merchant" and lvl.key != "shahizinda":
 				e.doze = true
+		_civs_home()
 		_say("Ночь: стража хватает всех.", 5.0)
 	elif not was_day and _sun_here() > 0.0 and before >= DUSK_END and clock < DAWN_END:
 		_say("Светает: вора теперь видно издалека.", 4.0)
 	was_day = now_day
+
+
+# солнце село: прохожие расходятся по домам, на улице остаются стража и сонные торговцы
+func _civs_home() -> void:
+	bahshi = null
+	for e: Enemy in enemies:
+		if e.type == "citizen" and not e.dead and e.stun <= 0.0 and not (hero.trade != null and hero.trade.get("citizen", false) and hero.trade["p"]["m"] == e):
+			_drop_customer(e)
+			if e.shop != null and e.shop["m"] != null and e.shop["m"].customer == e:
+				e.shop["m"].customer = null
+			e.shop = null
+			e.gone = true
+			folk._go_home(e, 62.0)
+	enemies = enemies.filter(func(e): return not e.gone)
 
 
 # кровать-курпача в логове: проспать до вечера или до утра (сон до утра — день у писца)

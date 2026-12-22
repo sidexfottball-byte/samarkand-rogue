@@ -71,12 +71,9 @@ func draw(g,c,a):
 			for k in 11:
 				var p := Vector2(base.x+17+k*15,top+18+roundi(sin(k*PI/10)*15))
 				c.draw_rect(Rect2(p,Vector2(16,2)),Color("593534"))
-				if k in [2,5,8]:
-					var dye: Color = TILES[(k+n)%5]
-					for j in 6:
-						var at := p+Vector2(roundi(j*a.wind*0.8)-4,2+4*j)
-						c.draw_rect(Rect2(at,Vector2(22,4)),TRIM if j==4 else dye.lightened(0.12))
-						c.draw_rect(Rect2(at+Vector2(5,0),Vector2(3,4)),Color(0,0,0,0.2))
+			for k: int in [2,5,8]:
+				var hook := Vector2(base.x+17+k*15,top+20+roundi(sin(k*PI/10)*15))
+				g.folk.drape(c,(k+n)%15,hook-Vector2(4,0),a.gust(hook)*4.5,Color.WHITE.lerp(Color(0.92,0.86,0.96),night))
 
 # Отражения в арыке прерываются на мостиках. Тонкие полосы дают рябь без второго прохода камеры.
 func canal(g,c,a):

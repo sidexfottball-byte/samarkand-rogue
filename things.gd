@@ -17,6 +17,10 @@ const DYES := [Color("b23a35"), Color("1d8280"), Color("7a4a8c"), Color("34669c"
 
 static func make(name: String, frame: int) -> Image:
 	match name:
+		"pigeon": return F.rim(_pigeon(frame))
+		"drape": return _drape(frame)
+		"apple", "pear", "peach", "onion": return F.rim(_fruit(name))
+		"cover": return F.rim(_cover(frame))
 		"barrel": return F.rim(_barrel(20, 26, false))
 		"hbarrel": return F.rim(_barrel(32, 42, true))
 		"crate": return F.rim(_crate())
@@ -1579,4 +1583,111 @@ static func _sling() -> Image:
 	F.ell(i, 16, 5, 2.4, 2.4, Color("9c98a2"))
 	F.box(i, 15, 3, 2, 1, Color("e2dfe2"))
 	F.box(i, 0, 3, 3, 5, Color("5a3428"))
+	return i
+
+
+# голубь: вид*6 + поза (0 стоит, 1 клюёт, 2 шаг, 3–5 полёт)
+static func _pigeon(frame: int) -> Image:
+	var i := F.blank(18, 15)
+	var kind: int = frame / 6
+	var f: int = frame % 6
+	var body: Color = [Color("8d9bb0"), Color("e9e6df"), Color("a8795c")][kind % 3]
+	var dark := F.tone(body, -0.32)
+	var neck: Color = [Color("4f8f84"), Color("cfc8bc"), Color("7a4a3a")][kind % 3]
+	var y := 9 if f < 3 else 8
+	# хвост и тело
+	F.box(i, 1, y, 4, 2, dark)
+	F.box(i, 0, y + 1, 3, 1, F.tone(dark, -0.2))
+	F.ell(i, 7, y, 4.4, 2.8, body)
+	F.box(i, 4, y - 2, 5, 1, F.tone(body, 0.25))
+	F.box(i, 5, y + 2, 5, 1, dark)
+	if f < 3:
+		# сложенное крыло с двумя полосами
+		F.ell(i, 6, y, 3.2, 1.6, F.tone(body, -0.12))
+		F.box(i, 4, y, 1, 2, F.tone(dark, -0.35))
+		F.box(i, 6, y, 1, 2, F.tone(dark, -0.35))
+		var hx := 12 if f != 1 else 13
+		var hy := y - 4 if f != 1 else y + 2
+		F.line(i, Vector2(10, y - 1), Vector2(hx, hy), 1, neck)
+		F.line(i, Vector2(9, y - 1), Vector2(hx - 1, hy), 1, neck)
+		F.box(i, 10, y - 1, 2, 2, F.tone(neck, 0.2))
+		F.ell(i, hx, hy, 1.5, 1.5, F.tone(body, -0.08))
+		F.px(i, hx + 1, hy, Color("e0632a"))
+		F.box(i, hx + 2, hy + 1, 2, 1, Color("e8c48a"))
+		for q: int in [0, 1]:
+			F.box(i, 7 + q * 2 + (q if f == 2 else 0), y + 3, 1, 2, Color("c9533a"))
+	else:
+		F.ell(i, 12, y - 1, 1.6, 1.6, neck)
+		F.px(i, 12, y - 2, Color("e0632a"))
+		F.box(i, 14, y - 1, 2, 1, Color("e8c48a"))
+		var up: int = [-6, 0, 4][f - 3]
+		for k in 6:
+			var u := float(k) / 5.0
+			var wy := y - 1 + roundi(up * u)
+			F.box(i, 7 - k, wy, 3, 2, F.tone(body, 0.12 - 0.3 * u))
+			F.px(i, 7 - k, wy + (1 if up < 0 else 0), dark)
+	return i
+
+
+# полотно на верёвке: пять красок, икат и сюзане
+static func _drape(frame: int) -> Image:
+	var i := F.blank(20, 26)
+	var c: Color = [Color("b23a35"), Color("1d8280"), Color("d9a13a"), Color("7a4a8c"), Color("34669c")][frame % 5]
+	for y in 25:
+		for x in 20:
+			var k := 0.10 * sin(x * 0.9) - 0.006 * y
+			var t := c
+			match frame % 3:
+				0:
+					var z := absi((x + 100) % 10 - 5) * 2 + absi((y + 100) % 16 - 8)
+					if z < 5: t = F.IVORY
+					elif z < 7: t = F.tone(c, -0.35)
+				1:
+					if y % 6 < 2: t = F.tone(c, 0.35)
+					if y % 6 == 0: t = GOLD
+				_:
+					var s := F.star(x - 10, (y + 6) % 12 - 6)
+					if s < 5.0: t = GOLD if s > 3.4 else F.IVORY
+			F.px(i, x, y, F.tone(t, k))
+		F.px(i, 0, y, F.tone(c, 0.28))
+		F.px(i, 19, y, F.tone(c, -0.36))
+	F.box(i, 0, 0, 20, 1, F.tone(c, 0.3))
+	F.box(i, 0, 23, 20, 1, GOLD)
+	for x in 10:
+		F.px(i, x * 2, 25, GOLD)
+	return i
+
+
+static func _fruit(name: String) -> Image:
+	var i := F.blank(9, 10)
+	var c: Color = {"apple": Color("c8372f"), "pear": Color("b9b542"), "peach": Color("e79a52"), "onion": Color("c08aa0")}[name]
+	F.ell(i, 4, 6, 3.6, 3.2, c)
+	if name == "pear": F.ell(i, 4, 3, 2.0, 2.2, c)
+	F.ell(i, 3, 5, 1.6, 1.3, F.tone(c, 0.35))
+	F.px(i, 2, 4, Color("fff2d8"))
+	for x in 9:
+		for y in range(7, 10): F.soft(i, x, y, -0.10 * (y - 6))
+	F.box(i, 4, 1, 1, 2, F.BEAM)
+	F.box(i, 5, 1, 2, 1, Color("5c9a44"))
+	return i
+
+
+# лавка закрыта на ночь: полотно спущено и подвязано, на нём узор
+static func _cover(frame: int) -> Image:
+	var i := F.blank(64, 30)
+	var c: Color = [Color("7c5a48"), Color("5a6478"), Color("73604a"), Color("5f4a63")][frame % 4]
+	for y in 29:
+		for x in 64:
+			var fold := sin(x * 0.55 + sin(y * 0.12) * 1.2)
+			F.px(i, x, y, F.tone(c, 0.16 * fold - 0.007 * y))
+	for k in 5:
+		# верёвка крест-накрест и узлы
+		F.line(i, Vector2(2 + k * 12, 4), Vector2(13 + k * 12, 24), 1, Color("cbb083"))
+		F.line(i, Vector2(13 + k * 12, 4), Vector2(2 + k * 12, 24), 1, Color("b1935f"))
+	for k in 5:
+		F.box(i, 6 + k * 12, 13, 3, 3, Color("e0c896"))
+	F.box(i, 0, 0, 64, 2, F.tone(c, 0.3))
+	for x in 64:
+		if (x / 4) % 2 == 0: F.px(i, x, 29, F.tone(c, -0.3))
+	F.box(i, 0, 27, 64, 1, F.tone(GOLD, -0.35))
 	return i

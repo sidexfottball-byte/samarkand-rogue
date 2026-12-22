@@ -53,8 +53,8 @@ func setup(g):
 			var p := Vector2(room[0]+room[2]*(0.17+0.21*i),room[1]+room[3]*(0.24+0.16*((i*3)%4)))*48
 			patches.append(p)
 		var center := Vector2(room[0]+room[2]*0.33,room[1]+room[3]*0.54)*48
-		for i in 3:
-			birds.append({"p":center+Vector2(34*i,17*(i%2)),"fly":-1.0,"side":1 if i!=1 else -1})
+		for i in 6:
+			birds.append({"p":center+Vector2(17*i+9*sin(i*2.1),13*(i%3)+4*cos(i*1.7)),"fly":-1.0,"side":1 if i%3!=1 else -1,"seed":i*5+int(center.x)%7})
 	plant_cotton(g)
 	update(g,0.0)
 
@@ -131,6 +131,8 @@ func update(g,dt: float):
 	for b in birds:
 		if b.fly<0 and b.p.distance_to(g.hero.pos)<(62 if g.hero.sneaking else 145):
 			b.fly = 0.0
+			b.side = 1 if b.p.x>g.hero.pos.x else -1
+			g.juice.dust(b.p,1,Vector2.ZERO,0.4)
 		if b.fly>=0:
 			b.fly += dt
 			if b.fly>24 and b.p.distance_to(g.hero.pos)>790:
@@ -331,14 +333,17 @@ func airborne(g,c,o: Vector2):
 			p += Vector2(b.side*f*195,-f*195-65*sin(minf(f,1.0)*PI/2))
 		if not g._in_view(p):
 			continue
-		var a := roundi(9*sin(elapsed*18+p.x*0.004)) if f>=0 else 0
-		if f<0:
-			c.draw_rect(Rect2(p,Vector2(14,4)),Color(0,0,0,0.36))
-		c.draw_rect(Rect2(p+Vector2(0,-9),Vector2(13,9)),Color("9eafbc"))
-		c.draw_rect(Rect2(p+Vector2(9,-14+roundi(sin(elapsed*4+p.x)*2)),Vector2(6,7)),Color("4a5e72"))
-		c.draw_rect(Rect2(p+Vector2(15,-11),Vector2(4,3)),Color("edbf71"))
-		for k in 4:
-			c.draw_rect(Rect2(p+Vector2(5-4*k,-8+a*k/3.0),Vector2(5,5)),Color("d4d8cb") if k<3 else Color("62667c"))
+		var id := int(b.seed)
+		var pose := 0
+		if f>=0:
+			pose = 3+int(elapsed*14.0+id)%3
+		else:
+			# ходит, клюёт, замирает
+			var beat := fposmod(elapsed*0.9+id*0.37,4.0)
+			pose = 1 if beat<1.4 and int(elapsed*5.0+id)%2==0 else (2 if beat>3.2 and int(elapsed*6.0)%2==0 else 0)
+			if beat>3.2: p.x += (beat-3.2)*8.0*b.side
+			c.draw_rect(Rect2(p+Vector2(-9,-2),Vector2(18,3)),Color(0.05,0.02,0.1,0.32))
+		Pix.spr(c,"pigeon",(p/1.5).round()*1.5,3,(id%3)*6+pose,b.side<0)
 	if shelter:
 		return
 	if beam>0.02:
