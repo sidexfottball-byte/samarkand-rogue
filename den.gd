@@ -10,7 +10,9 @@ const Masonry = preload("res://masonry.gd")
 const DECOR := {"divan": ["бордовый диван", 45], "divan_blue": ["бирюзовый диван", 45], "plant": ["цветок", 15], "lantern": ["фонарь", 20], "cushion": ["подушка", 10], "urn": ["кувшин", 25], "f_kovyor_floor": ["коврик", 40]}
 const RECIPES := {"plov": {"need": {"ris": 1, "oil": 1, "gosht": 1, "sabzi": 1, "piyoz": 1}, "count": 2, "name": "плов"}, "samsa": {"need": {"un": 1, "gosht": 1, "piyoz": 1}, "count": 3, "name": "самсу"}}
 var decor_pick := 0
+const Pets := preload("res://pets.gd")
 var pet_pick := 0
+var glad := {}               # кого погладили: {id, t}
 const FOR_SALE := {"dog": ["щенка", 60], "cat": ["котёнка", 40]}
 const ROOM_ART := {
 	"living": ["lair", Vector2(432, 0), 16, 13],
@@ -606,7 +608,7 @@ func _pets(g, out: Array) -> void:
 			if g.bank < int(FOR_SALE[sale][1]) or g.pen.size() >= g._pen_cap():
 				return false
 			g.bank -= int(FOR_SALE[sale][1])
-			g.pen.append({"kind": sale, "owner": "", "hid": -1, "own": true, "with": false})
+			g.pen.append({"kind": sale, "owner": "", "hid": -1, "lv": 1, "own": true, "with": g.pen.filter(func(x): return x.get("with", false)).size() < Pets.TEAM})
 			g._save()
 			return true,
 		"fail": "Некуда: нужен загон", "alt": "другой", "alt_act": func(): pet_pick += 1})
@@ -616,15 +618,25 @@ func _pets(g, out: Array) -> void:
 		# звери не стоят столбом: переступают туда-сюда
 		var at: Vector2 = Vector2(580 + i * 150 + sin(g.time * 0.7 + i * 2.0) * 34.0, 994) if open else [Vector2(668, 414), Vector2(700, 470), Vector2(640, 470), Vector2(716, 414)][i % 4]
 		var own: bool = a.get("own", false)
-		var o := {"kind": "animal", "id": a["kind"], "pos": at, "r": 66.0, "verb": "погладить", "info": an["name"] + (" · идёт с тобой" if a.get("with", false) else ""),
-			"with": a.get("with", false),
+		var beast: bool = Pets.fighter(a)
+		var fee: int = Pets.cost(a) if beast else 0
+		var o := {"kind": "animal", "id": a["kind"], "pos": at, "r": 66.0, "verb": "учить " + String(Pets.STATS[a["kind"]]["learn"][Pets.lv(a) - 1]) if fee > 0 else "погладить",
+			"info": (Pets.title(a) if beast else String(an["name"])) + (" · идёт с тобой" if a.get("with", false) else ""), "lv": Pets.lv(a),
+			"with": a.get("with", false), "price": fee if fee > 0 else -1,
 			"act": func():
+				if fee > 0 and not Pets.teach(g, a):
+					return false
+				glad = {"id": i, "t": g.time}
 				hearts(at)
 				g._sfx("coin", null, -16.0)
 				return true,
 			"alt": "оставить" if a.get("with", false) else "взять с собой", "alt_act": func():
+				if not a.get("with", false) and g.pen.filter(func(x): return x.get("with", false)).size() >= Pets.TEAM:
+					pop("С тобой идут только двое", at + Vector2(-70, -136))
+					return
 				a["with"] = not a.get("with", false)
 				g._save(),
+			"glad": glad.get("id", -1) == i and g.time - float(glad.get("t", -9.0)) < 1.6, "n": i,
 			"sell": func(): g._pen_sell(i), "sell_price": int(an["price"]), "sale_item": a}
 		if not own and int(a["hid"]) == 0:
 			o["cover"] = an["cover"]
@@ -1107,12 +1119,20 @@ func _draw_object(g, c, o: Dictionary) -> void:
 				_text(c, "x%d" % o["count"], p + Vector2(0, -44), 16, GOLD)
 		"animal":
 			Pix.shadow(c, p + Vector2(0, -3), 34.0 if o["id"] == "camel" else 18.0, 0.4)
-			Pix.spr(c, "a_" + String(o["id"]), p, 3, 0, cos(g.time * 0.7 + p.x * 0.01) < 0.0)
+			if o["id"] == "camel":
+				Pix.spr(c, "a_camel", p, 3, 0, cos(g.time * 0.7 + p.x * 0.01) < 0.0)
+			else:
+				# гуляют, садятся, ночью спят
+				var turn := cos(g.time * 0.7 + int(o["n"]) * 2.0)
+				var mood := "walk" if absf(turn) > 0.45 else "sit"
+				if not g._clock_is_day(): mood = "sleep"
+				if o["glad"]: mood = "happy"
+				Pets.sprite(c, o["id"], o["lv"], mood, int(g.time * (2.0 if mood == "sleep" else 9.0)), p, 3, turn < 0.0)
 			if o.get("with", false):
 				c.draw_circle(p + Vector2(0, -64), 4.0, Color("7ee0a0"))
 		"petshop":
 			Pix.shadow(c, p + Vector2(0, -3), 24.0, 0.4)
 			Pix.spr(c, "crate", p, 3)
-			Pix.spr(c, "a_" + String(o["id"]), p + Vector2(0, -30), 2)
+			Pets.sprite(c, o["id"], 1, "sit", int(g.time * 6.0), p + Vector2(0, -30), 3, false)
 		"door":
 			pass   # дверь нарисована вместе с проёмом

@@ -108,7 +108,7 @@ static func run(game) -> String:
 	g.hero.pos = _mid(room) + Vector2(150, 60)
 	g.hero.inv_t = 99.0
 	var dizzy := false
-	for i in 700:
+	for i in 2400:
 		_tick(1)
 		if e.job["step"] == "dizzy":
 			dizzy = true

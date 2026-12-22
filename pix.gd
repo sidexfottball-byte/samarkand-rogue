@@ -1477,12 +1477,13 @@ static func img(name: String, frame: int = 0) -> Image:
 # Предмет мелким пикселем: точка вдвое мельче старой, размер на экране прежний (size_of).
 const Fine := preload("res://fine.gd")
 const Things := preload("res://things.gd")
+const PetsArt := preload("res://pets_art.gd")
 static var _fines := {}
 static func fine(name: String, frame: int = 0) -> Image:
 	var key := "%s#%d" % [name, frame]
 	_door.lock()
 	if not _fines.has(key):
-		var i: Image = Things.make(name, frame)
+		var i: Image = PetsArt.make(name, frame) if name.begins_with("pet:") else Things.make(name, frame)
 		if i == null:
 			i = img(name, frame)
 			if name != "a_cat":

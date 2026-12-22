@@ -96,6 +96,7 @@ const ROOMS := [
 # Животные: на Базаре можно увести пса чайханщика, кошку с прилавка и верблюда из двора.
 # У каждого примета, по ней хозяин и стража узнают своё. Скрыть: сменить ошейник (навсегда),
 # постричь или перекрасить хной (на несколько дней, потом примета проступает). Продать можно скупщику.
+const Pets := preload("res://pets.gd")
 const ANIMALS := {
 	"dog": {"name": "Пёс", "price": 30, "mark": "белое пятно на морде", "cover": "постричь", "cover_days": 3, "cover_cost": 0, "use": "Лает на чужих: обыск реже на 10%."},
 	"cat": {"name": "Кошка", "price": 15, "mark": "ошейник с колокольчиком", "cover": "сменить ошейник", "cover_days": -1, "cover_cost": 5, "use": "Ловит мышей: запасы с огорода лежат на день дольше."},
@@ -932,7 +933,7 @@ func _load_save() -> void:
 			pen = []
 			for a in d.get("pen", []):
 				if a is Dictionary and ANIMALS.has(String(a.get("kind", ""))):
-					pen.append({"kind": String(a["kind"]), "owner": String(a.get("owner", "")), "hid": int(a.get("hid", 0)), "own": bool(a.get("own", false)), "with": bool(a.get("with", false))})
+					pen.append({"kind": String(a["kind"]), "owner": String(a.get("owner", "")), "hid": int(a.get("hid", 0)), "lv": int(a.get("lv", 1)), "own": bool(a.get("own", false)), "with": bool(a.get("with", false))})
 			hot_stock = {}
 			var hs = d.get("hot_stock", {})
 			if hs is Dictionary:
@@ -2064,7 +2065,6 @@ func _kick(aim: Vector2) -> void:
 
 func _draw_hound(e: Enemy) -> void:
 	var c := world
-	var fr := int(e.t * 10.0) % 2 if e.moving else 0
 	var flip := cos(e.face) < 0.0
 	var mod := Color(0.55, 0.45, 0.42)
 	if e.flash > 0.0:
@@ -2076,7 +2076,7 @@ func _draw_hound(e: Enemy) -> void:
 		by = -6.0
 	if not e.dead:
 		Pix.shadow(c, e.pos + Vector2(0, -3), 20.0, 0.45)
-	Pix.spr(c, "a_dog", e.pos + Vector2(0, by), 4, fr, flip, mod)
+	Pets.hound(self, e, mod, by)
 	# ошейник стражи
 	if not e.dead:
 		c.draw_rect(Rect2(e.pos + Vector2(14 if not flip else -22, -34 + by), Vector2(8, 4)), Color("c0392b"))
@@ -3583,13 +3583,8 @@ func _actions(_dt: float) -> void:
 		return
 	if inp.get("call", false):
 		# пёс бежит к прицелу и лает: стража идёт на лай
-		for a in h.pets:
-			if a["kind"] == "dog":
-				var at: Vector2 = aim if h.pos.distance_to(aim) < 420.0 else h.pos + (aim - h.pos).limit_length(420.0)
-				a["pos"] = at
-				_noise(at, 6.0)
-				_float("Гав!", at + Vector2(-20, -50), Color("ffe08a"))
-				break
+		Pets.order(self, h.pos + (aim - h.pos).limit_length(420.0))
+
 	if inp.get("kick", false) and h.kick_cd <= 0.0 and h.atk_t <= 0.0:
 		_kick(aim)
 		return
@@ -4043,6 +4038,8 @@ func _hurt_hero(dmg: int, from: Vector2) -> void:
 	shake = 0.6
 	juice.bump(h.pos - from, 8.0)
 	juice.star(h.pos + Vector2(0, -46), 30.0, Color("ff9a80"))
+	if h.hp <= 0 and lvl.key != "school" and Pets.save_life(self):
+		return
 	if h.hp <= 0 and lvl.key == "school":
 		school.fail(self, "Ещё раз!")
 	elif h.hp <= 0 and lvl.key == "deep":
@@ -4060,7 +4057,7 @@ func _pets_home() -> void:
 		return
 	for a in hero.pets:
 		if a.get("own", false):
-			pen.append({"kind": a["kind"], "owner": a["owner"], "hid": int(a.get("hid", 0)), "own": true, "with": bool(a.get("with", false))})
+			pen.append({"kind": a["kind"], "owner": a["owner"], "hid": int(a.get("hid", 0)), "lv": int(a.get("lv", 1)), "own": true, "with": bool(a.get("with", false))})
 	hero.pets = hero.pets.filter(func(a): return not a.get("own", false))
 
 
@@ -4070,7 +4067,7 @@ func _pets_out() -> void:
 		if pen[i].get("with", false):
 			var a: Dictionary = pen[i]
 			pen.remove_at(i)
-			hero.pets.append({"kind": a["kind"], "owner": a["owner"], "hid": a["hid"], "own": true, "with": true, "pos": Vector2.ZERO})
+			hero.pets.append({"kind": a["kind"], "owner": a["owner"], "hid": a["hid"], "lv": int(a.get("lv", 1)), "own": true, "with": true, "pos": Vector2.ZERO})
 
 
 func _arrest(msg: String) -> void:
@@ -4746,7 +4743,7 @@ func _bank_loot(amount: int) -> void:
 	hero.furn = []
 	for a in hero.pets:
 		if pen.size() < _pen_cap():
-			pen.append({"kind": a["kind"], "owner": a["owner"], "hid": int(a.get("hid", 0)), "own": bool(a.get("own", false)), "with": bool(a.get("with", false))})
+			pen.append({"kind": a["kind"], "owner": a["owner"], "hid": int(a.get("hid", 0)), "lv": int(a.get("lv", 1)), "own": bool(a.get("own", false)), "with": bool(a.get("with", false))})
 		else:
 			scribe_news = (scribe_news + " " if scribe_news != "" else "") + "Животное некуда деть: %s убежал(а). Открой загон." % ANIMALS[a["kind"]]["name"].to_lower()
 	hero.pets = []
@@ -5685,6 +5682,11 @@ func _draw_prop(p: Dictionary) -> void:
 		return
 	var pos: Vector2 = p["pos"]
 	var nm: String = p["name"]
+	if nm in ["a_dog", "a_cat"]:
+		if not p["taken"]:
+			Pix.shadow(c, pos + Vector2(0, -3), 18.0, 0.4)
+			Pets.sprite(c, nm.trim_prefix("a_"), 2, "sit", int(time * 5.0), pos, 3, hero.pos.x < pos.x)
+		return
 	if nm in ["stash", "stone_door"]:
 		Pix.spr(c, nm, pos, 3, 1 if p.get("open", false) else 0)
 		return
@@ -9865,33 +9867,13 @@ func _pen_has(kind: String) -> bool:
 	return false
 
 
-# уведённые животные идут за вором гуськом
+# звери вора: идут следом и дерутся (pets.gd)
 func _update_pets(dt: float) -> void:
-	var lead: Vector2 = hero.pos
-	for k in hero.pets.size():
-		var a: Dictionary = hero.pets[k]
-		var gap := 46.0 if a["kind"] != "camel" else 70.0
-		var to: Vector2 = lead - a["pos"]
-		# запас, чтобы животное не дёргалось между «идёт» и «стоит»
-		if to.length() > gap + (0.0 if a.get("walk", false) else 14.0):
-			var step := minf(to.length() - gap, 320.0 * dt)
-			var np: Vector2 = _slide(a["pos"], to.normalized() * step, 10.0)
-			# застрял за прилавком: животное протискивается напрямую
-			if np.distance_to(a["pos"]) < step * 0.4:
-				np = a["pos"] + to.normalized() * step
-			a["pos"] = np
-			a["walk"] = true
-		else:
-			a["walk"] = false
-		a["face"] = 1 if to.x >= 0.0 else -1
-		lead = a["pos"]
+	Pets.update(self, dt)
 
 
 func _draw_pet(a: Dictionary) -> void:
-	var pos: Vector2 = a["pos"]
-	var bob := Vector2(0, -absf(sin(time * 12.0)) * 3.0) if a.get("walk", false) else Vector2.ZERO
-	Pix.shadow(world, pos + Vector2(0, -3), 18.0 if a["kind"] != "camel" else 34.0, 0.4)
-	Pix.spr(world, "a_" + String(a["kind"]), pos + bob, 3, int(time * 8.0) % 2 if a.get("walk", false) else 0, int(a.get("face", 1)) < 0)
+	Pets.draw(self, a)
 
 
 func _pen_hide_mark(i: int) -> bool:
