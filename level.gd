@@ -323,6 +323,7 @@ func _bake() -> void:
 	var torch_xs := []
 	for c in torch_cells:
 		torch_xs.append(c.x * TILE + 8)
+	preload("res://roofs.gd").paint(im, self)
 	# лицевая стена одной полосой
 	var strip := Image.create(W * N, 64, false, Image.FORMAT_RGBA8)
 	M.wall_face(strip, p, W * N, torch_xs, "check" if key == "mahalla" else "girih")
@@ -340,8 +341,6 @@ func _bake() -> void:
 				M.bottom_wall(im, p, px, py)
 			elif is_floor(x + 1, y) or is_floor(x - 1, y):
 				M.side_wall(im, p, px, py, is_floor(x + 1, y))
-			elif _near_floor(x, y):
-				M.cap(im, p, px, py)
 	_lattice(im, torch_cells, glaze)
 	city.bake(im)
 	# порталы медресе поверх лицевых стен

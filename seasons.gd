@@ -105,7 +105,7 @@ static func winter(im: Image, lvl) -> void:
 				if not lvl.is_floor(x, y + 1): _bank(im, at + Vector2i(0, T - 1), Vector2i(0, -1), x)
 				if not lvl.is_floor(x - 1, y): _bank(im, at, Vector2i(1, 0), y)
 				if not lvl.is_floor(x + 1, y): _bank(im, at + Vector2i(T - 1, 0), Vector2i(-1, 0), y)
-			elif not lvl.is_floor(x, y + 1) and not lvl.is_floor(x, y + 2) and _by_floor(lvl, x, y) and not fronts.has(Vector2i(x, y)):
+			elif not lvl.is_floor(x, y + 1) and not lvl.is_floor(x, y + 2) and (lvl.is_floor(x - 1, y) or lvl.is_floor(x + 1, y) or lvl.is_floor(x, y - 1)) and not fronts.has(Vector2i(x, y)):
 				im.blend_rect(_thick, src, at)
 	for y in lvl.H:
 		for x in lvl.W:
@@ -121,13 +121,6 @@ static func winter(im: Image, lvl) -> void:
 		_cap(im, x, top + 41, 128, x)
 		if int(f["seed"]) % 3 == 1:
 			_cap(im, x + 17, top - 25, 20, x + 3)
-
-
-static func _by_floor(lvl, x: int, y: int) -> bool:
-	for d in [Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, -1), Vector2i(1, 1), Vector2i(-1, 1), Vector2i(1, -1), Vector2i(-1, -1), Vector2i(0, 3), Vector2i(1, 2), Vector2i(-1, 2), Vector2i(1, 3), Vector2i(-1, 3)]:
-		if lvl.is_floor(x + d.x, y + d.y):
-			return true
-	return false
 
 
 # снежная шапка: неровный нижний край, голубая тень
