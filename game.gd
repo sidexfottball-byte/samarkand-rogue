@@ -6370,7 +6370,6 @@ func draw_hud(c: CanvasItem) -> void:
 		if _is_day():
 			under = "Ярмарка Сиаб" if district == 0 else ("Дневная улица" if town == null else under)
 		Frame.title(c, String(intro["name"]), under, TitleScreen.MOSAIC, f, 3.2 - title_t, 3.2)
-	Frame.panel(c, Rect2(24, 16, maxf(118.0, 24.0 * hero.max_hp + 14.0), 86))
 	draw_vitals(c, Vector2(42, 32))
 	if worn.get("body","") in ["lamellar","leather"]:
 		var x := 38+maxf(118,24*hero.max_hp+14)
