@@ -306,6 +306,8 @@ class Hero:
 	var steal = null
 	var pick = null
 	var hush := 1.0         # рядом ревёт мельница: шагов не слышно (craft.gd)
+	var runes := {}         # руны этой вылазки: имя -> ступень (runes.gd)
+	var blood := 0          # руна крови: копится до лечения
 	var calm := 1.0         # дар джинна: тихий шаг до конца вылазки
 	var ride = null         # бежит по крышам или скользит по канату сам (tricks.gd)
 	var knives := 4
@@ -827,6 +829,7 @@ func _load_save() -> void:
 			streets.restore(d.get("streets", {}))
 			tutor.restore(d.get("tutor", {}))
 			smithy.restore(d.get("smith", {}))
+			runes.restore(d.get("runes", {}))
 			bank = int(d.get("bank", 0))
 			runs = int(d.get("runs", 0))
 			daytime = bool(d.get("day", false))
@@ -976,7 +979,7 @@ func _save() -> void:
 	var f := FileAccess.open(save_path, FileAccess.WRITE)
 	if f == null:
 		return
-	f.store_string(JSON.stringify({"streets": streets.data(), "tutor": tutor.data(), "bank": bank, "runs": runs, "up": up, "day": daytime, "blades": blades_own, "scripts": scripts, "hunger": hunger, "clock": clock, "day_n": day_n, "rooms": rooms_open, "furn": furn_stock, "placed": placed, "rested": rested, "clothes": clothes_own, "worn": worn, "stash": stash, "heat": heat, "hot_stock": hot_stock, "hot_slots": hot_slots, "jail": jail, "beds": beds, "pantry": pantry, "garden_day": garden_day, "pen": pen, "dest": dest, "seen": places_seen, "name": hero_name, "story": story, "diff": difficulty, "kit": kit, "kits": kits_own, "inv": stock_inv, "inventory_hand": stock_hand, "larder": larder, "furn_pos": furn_pos,"hall_v2":true, "decor": decor, "sling_start": true, "music": music_on, "smith": smithy.data()}))
+	f.store_string(JSON.stringify({"streets": streets.data(), "tutor": tutor.data(), "bank": bank, "runs": runs, "up": up, "day": daytime, "blades": blades_own, "scripts": scripts, "hunger": hunger, "clock": clock, "day_n": day_n, "rooms": rooms_open, "furn": furn_stock, "placed": placed, "rested": rested, "clothes": clothes_own, "worn": worn, "stash": stash, "heat": heat, "hot_stock": hot_stock, "hot_slots": hot_slots, "jail": jail, "beds": beds, "pantry": pantry, "garden_day": garden_day, "pen": pen, "dest": dest, "seen": places_seen, "name": hero_name, "story": story, "diff": difficulty, "kit": kit, "kits": kits_own, "inv": stock_inv, "inventory_hand": stock_hand, "larder": larder, "furn_pos": furn_pos,"hall_v2":true, "decor": decor, "sling_start": true, "music": music_on, "smith": smithy.data(), "runes": runes.data()}))
 	autosave_elapsed = 0.0
 
 
@@ -1038,6 +1041,7 @@ var hit_pause := 0.0
 var scars := []
 var arsenal = preload("res://arsenal.gd").new()
 var pause = preload("res://bag.gd").new()
+var runes = preload("res://runes.gd").new()     # руны и камень предков
 var smithy = preload("res://smithy.gd").new()   # горн и наковальня в логове
 # продукты с базара: из них дома готовят плов и самсу
 const INGREDIENTS := {"ris": ["Рис", 6], "gosht": ["Мясо", 10], "sabzi": ["Морковь", 3], "piyoz": ["Лук", 2], "un": ["Мука", 4], "oil": ["Масло", 5]}
@@ -1093,6 +1097,8 @@ func _new_run(begin_excursion: bool = true) -> void:
 	hero.hp = hero.max_hp
 	hero.knives = (4 if scn or autotest else 0) + _up("knives") + (2 if rested else 0)
 	hero.inv = stock_inv.duplicate(true)
+	if begin_excursion:
+		runes.fresh(self)
 	pause.open = ""
 	strikes = []
 	juice.clear()
@@ -1278,6 +1284,8 @@ func _fill_place(dk: String) -> void:
 		_merchants()
 	_place_hideouts(dk)
 	_place_letter(dk)
+	if town != null:
+		runes.add(self, dk)
 	if dk == "bazaar":
 		# мебель для логова, которую можно унести: казан чайханщика и свёрнутый ковёр во дворе
 		_prop("kazan", 56.8, 34.8, [], false, "furn", {"furn": "kazan", "label": "Казан чайханщика", "time": 1.6})
@@ -3410,6 +3418,7 @@ func _update_hero(dt: float) -> void:
 		var speed := 215.0
 		if h.sneaking:
 			speed = 105.0
+		speed *= runes.speed(self)
 		if h.numb_t > 0.0:
 			speed *= 0.45
 		if _starving():
@@ -3503,7 +3512,7 @@ func _begin_dodge(move: Vector2, aim: Vector2):
 	h.dodge_distance = {"retreat":86.0,"sidestep":104.0,"tumble":138.0}[h.dodge]
 	h.roll_t = h.dodge_duration
 	Caravan.shaken(self)
-	h.roll_cd = 0.50 if _wearing("leather") else 0.75
+	h.roll_cd = (0.50 if _wearing("leather") else 0.75) * runes.roll(self)
 	h.inv_t = maxf(h.inv_t,h.roll_t)
 	h.step_dir = Vector2.ZERO
 
@@ -3912,6 +3921,7 @@ func _hurt_enemy(e: Enemy, dmg: int, dir: Vector2, stun: float) -> void:
 		if e.state != "chase":
 			_set_chase(e)
 		return
+	dmg += runes.power(self)
 	e.hp -= dmg
 	e.flash = 0.18
 	e.kb = dir * 260.0
@@ -3925,6 +3935,7 @@ func _hurt_enemy(e: Enemy, dmg: int, dir: Vector2, stun: float) -> void:
 	if stun > 0.0:
 		e.stun = stun
 		e.windup = 0.0
+	runes.hit(self, e)
 	if e.hp <= 0:
 		_kill_enemy(e, false)
 		return
@@ -3947,6 +3958,7 @@ func _kill_enemy(e: Enemy, silent: bool) -> void:
 	e.state = "dead"
 	e.windup = 0.0
 	stat["kills"] += 1
+	runes.slain(self, e)
 	if e.armed:
 		var wid := e.wid
 		var dur: int = int(WEAPONS[wid]["max"]) / 2 + randi() % 3
@@ -4468,9 +4480,9 @@ func _take_prop(p: Dictionary) -> void:
 			if p.has("good"):
 				_to_bag(p["good"])
 				return
-			h.coins += int(p["value"])
+			h.coins += runes.coins(self, int(p["value"]))
 			stat["loot"] += 1
-			_float("+%d" % int(p["value"]), h.pos + Vector2(0, -90), Color("f4d03f"))
+			_float("+%d" % runes.coins(self, int(p["value"])), h.pos + Vector2(0, -90), Color("f4d03f"))
 		"weapon":
 			if not p["taken"] and _give_weapon(p["wid"], int(WEAPONS[p["wid"]]["max"]), "stall:"):
 				p["taken"] = true
@@ -5538,6 +5550,7 @@ func _draw_marks() -> void:
 	if mode in ["title", "name", "settings", "diff", "lair"]:
 		return
 	_draw_strikes()
+	runes.draw_over(self, c)
 	juice.draw_high(c)
 	if lvl.key == "school" and mode == "play":
 		school.draw_marks(self, c)
@@ -6345,6 +6358,7 @@ func draw_hud(c: CanvasItem) -> void:
 		c.draw_rect(Rect2(kp.x + 6, kp.y - 2, 24, 5), Color("f4d03f"))
 		c.draw_rect(Rect2(kp.x + 22, kp.y + 3, 4, 6), Color("f4d03f"))
 		c.draw_rect(Rect2(kp.x + 28, kp.y + 3, 3, 4), Color("f4d03f"))
+	runes.draw_hud(self, c, 138.0 if hero.key or town != null and trophies > 0 else 106.0)
 	# район и время; ниже — только то, что сейчас важно
 	var dname: String = "%s  %d/%d" % [dtx["name"], district + 1, 2] if district < 2 and town == null else String(dtx["name"])
 	var ctext := _clock_text()

@@ -184,6 +184,7 @@ func objects(g) -> Array:
 	_decor(g, out)
 	_pets(g, out)
 	g.smithy.objects(g, out)
+	g.runes.objects(g, out)
 	return out
 
 
@@ -979,6 +980,8 @@ func _draw_prompt(g, c, o: Dictionary) -> void:
 func _draw_object(g, c, o: Dictionary) -> void:
 	var p: Vector2 = o["pos"]
 	match o["kind"]:
+		"elder_stone":
+			g.runes.draw_home(g, c, p)
 		"anvil", "melt":
 			g.smithy.draw(g, c, o)
 		"lessons":

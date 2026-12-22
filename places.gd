@@ -218,7 +218,8 @@ const LIFE := {"bazaar": "res://bazaar.gd", "caravan": "res://caravan.gd", "gur"
 	"craft": "res://craft.gd", "rich": "res://rich.gd", "slums": "res://slums.gd", "village": "res://village.gd", "oldgrave": "res://grave.gd"}
 
 static func update(g, dt: float) -> void:
-	g.hero.hush = g.hero.calm
+	g.hero.hush = g.hero.calm * g.runes.hush(g)
+	g.runes.update(g, dt)
 	preload("res://jinn.gd").update(g, dt)
 	preload("res://tricks.gd").update(g, dt)
 	if LIFE.has(g.lvl.key):

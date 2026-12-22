@@ -10,6 +10,8 @@ const BLUE := Color("1f8fb0")
 
 
 static func make(name: String, frame: int) -> Image:
+	if name.begins_with("rune_") and name != "rune_stone":
+		return F.rim(_rune(name.substr(5)))
 	match name:
 		"gur_dome": return _gur_dome()
 		"stone_man": return F.rim(_stone_man(frame))
@@ -31,6 +33,7 @@ static func make(name: String, frame: int) -> Image:
 		"chertej": return F.rim(_chertej())
 		"kiln": return _kiln()
 		"horn": return F.rim(_horn())
+		"rune_stone": return F.rim(_rune_stone(frame))
 		"silk": return F.rim(_silk(frame))
 		"shield_rack": return F.rim(_shield_rack(frame))
 		"gem_case": return F.rim(_gem_case(frame))
@@ -1073,4 +1076,42 @@ static func _arba(frame: int) -> Image:
 	for a in 5:
 		F.line(i, Vector2(22, 32) - Vector2.from_angle(a * PI / 5.0) * 13.0, Vector2(22, 32) + Vector2.from_angle(a * PI / 5.0) * 13.0, 1, F.tone(TIMBER, -0.1))
 	F.ell(i, 22, 32, 3, 3, Color("d8a848"))
+	return i
+
+
+# каменная плашка со светящимся знаком
+static func _rune(id: String) -> Image:
+	var i := F.blank(18, 22)
+	var d: Dictionary = preload("res://runes.gd").LIST.get(id, {})
+	F.ell(i, 8.5, 11, 8, 10, Color("2a2f3e"))
+	F.ell(i, 8.0, 10.5, 7, 9, Color("3c4456"))
+	if d.is_empty():
+		return i
+	for l in d["line"]:
+		F.line(i, Vector2(5 + l[0] * 0.9, 6 + l[1]), Vector2(5 + l[2] * 0.9, 6 + l[3]), 2, F.tone(d["hue"], -0.25))
+	for l in d["line"]:
+		F.line(i, Vector2(5 + l[0] * 0.9, 6 + l[1]), Vector2(5 + l[2] * 0.9, 6 + l[3]), 1, d["hue"])
+	return i
+
+
+# камень с письменами: 0 — светится, 1 — потух
+static func _rune_stone(frame: int) -> Image:
+	var i := F.blank(40, 62)
+	var c := Color("7a8290")
+	F.ell(i, 20, 57, 17, 4, F.tone(c, -0.45))
+	for y in 54:
+		var half := 9.0 + 5.0 * sqrt(clampf(y / 14.0, 0.0, 1.0)) + sin(y * 0.4) * 0.7
+		for x in range(int(20 - half), int(20 + half)):
+			var u := (x - 20) / half
+			F.px(i, x, 3 + y, F.tone(c, 0.16 - 0.42 * maxf(0.0, u) - 0.12 * float(posmod(x * 7 + y * 13, 11) == 0)))
+	F.line(i, Vector2(12, 8), Vector2(17, 16), 1, F.tone(c, -0.5))
+	F.line(i, Vector2(29, 40), Vector2(25, 50), 1, F.tone(c, -0.5))
+	var hue := Color("7af0d0") if frame == 0 else F.tone(c, -0.35)
+	var ids := ["temir", "yashin", "ot", "muz", "soya", "oltin"]
+	for k in 6:
+		for l in preload("res://runes.gd").LIST[ids[k]]["line"]:
+			var o := Vector2(11 + k % 2 * 11, 11 + k / 2 * 13)
+			F.line(i, o + Vector2(l[0], l[1]) * 0.85, o + Vector2(l[2], l[3]) * 0.85, 1, hue)
+	for k in 5:
+		F.ell(i, 8 + k * 6, 57 - k % 2, 3, 1.6, Color("5a8a4a"))
 	return i
