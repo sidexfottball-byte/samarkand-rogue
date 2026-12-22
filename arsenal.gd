@@ -121,12 +121,10 @@ func draw(g,c,mouse:Vector2):
 	var h=g.hero
 	var wd:Dictionary=g._weapon_def()
 	var hover:=mouse.distance_to(CENTER)<=RADIUS
-	c.draw_circle(CENTER+Vector2.DOWN*3,59,Color("080919bd"))
-	c.draw_circle(CENTER,58,INK)
-	c.draw_circle(CENTER,55,GOLD if hover else Color("bf8a4c"))
-	c.draw_circle(CENTER,53,Color("263449"))
-	c.draw_circle(CENTER,46,INK)
-	c.draw_circle(CENTER,44,Color("15373e") if hover else Color("1b2334"))
+	# Только ободки: между делениями и под оружием виден игровой мир.
+	c.draw_arc(CENTER,56.5,0,TAU,128,INK,3)
+	c.draw_arc(CENTER,54,0,TAU,128,GOLD if hover else Color("bf8a4c"),2)
+	c.draw_arc(CENTER,45,0,TAU,128,INK,2)
 	for i in 16:
 		var axis:=Vector2.from_angle(i*PI/8)
 		var point:=CENTER+axis*49.5
