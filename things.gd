@@ -54,6 +54,8 @@ static func make(name: String, frame: int) -> Image:
 		"astrolabe": return F.rim(_astrolabe(frame == 0))
 		"aivan": return F.rim(_aivan())
 		"darvoza": return F.rim(_darvoza())
+		"house_door": return F.rim(_house_door())
+		"roof_ladder": return _roof_ladder(frame)
 		"divan": return F.rim(_divan(frame))
 		"f_tahta": return F.rim(_tahta())
 		"f_dastarkhan": return F.rim(_dastarkhan())
@@ -968,6 +970,60 @@ static func _darvoza() -> Image:
 		F.ell(i, x + 0.5, 38, 2.6, 2.6, GOLD)
 		F.ell(i, x + 0.5, 38.4, 1.2, 1.2, F.tone(WOOD, -0.4))
 	return i
+
+
+# входная дверь дома: арка в глазури, ступень, горящий фонарь — чтобы отличалась от нарисованных на фасаде
+static func _house_door() -> Image:
+	var i := F.blank(44, 56)
+	var wall := Color("d9b583")
+	F.plaster(i, Rect2i(3, 4, 34, 48), wall, 8)
+	F.box(i, 1, 1, 38, 4, F.tone(TEAL, -0.30))
+	for k in 9:
+		F.box(i, 3 + k * 4, 2, 2, 2, GOLD if k % 2 == 0 else TEAL)
+	F.box(i, 1, 0, 38, 1, IVORY)
+	F.arch(i, 20, 10, 41, 12, TEAL, 1, 3)
+	F.plank(i, Rect2i(1, 51, 38, 5), Color("a99a86"), true)
+	F.box(i, 8, 51, 24, 1, IVORY)
+	# фонарь на кронштейне
+	F.box(i, 37, 14, 5, 1, IRON)
+	F.box(i, 38, 15, 5, 2, F.tone(GOLD, -0.3))
+	F.box(i, 38, 17, 5, 7, Color("ffb648"))
+	F.box(i, 39, 18, 3, 4, Color("fff0b0"))
+	F.box(i, 38, 24, 5, 1, F.tone(GOLD, -0.4))
+	return i
+
+
+# приставная лестница на крышу. frame: 1 — дом высокий, 2 — на ней бирюзовый платок заказа
+static func _roof_ladder(frame: int) -> Image:
+	var hh := 118 if frame % 2 == 1 else 98
+	var i := F.blank(30, hh)
+	for y in range(6, hh, 9):
+		if y < hh - 5:
+			F.plank(i, Rect2i(5, y, 17, 3), Color("c98f55"), true)
+	for y in hh:
+		# вверху жерди сходятся
+		var u := int(3.0 * (1.0 - float(y) / hh))
+		for x: int in [3 + u, 21 - u]:
+			F.box(i, x, y, 4, 1, WOOD)
+			F.px(i, x, y, F.tone(WOOD, 0.34))
+			F.px(i, x + 3, y, F.tone(WOOD, -0.36))
+	for y: int in [6, hh - 14]:
+		F.box(i, 4, y, 5, 3, Color("d8c08a"))
+		F.box(i, 19, y, 5, 3, Color("d8c08a"))
+	var rag := TEAL if frame >= 2 else RED
+	F.box(i, 18, 30, 7, 4, rag)
+	F.box(i, 20, 34, 4, 12, rag)
+	F.box(i, 21, 34, 1, 11, F.tone(rag, 0.35))
+	F.box(i, 18, 33, 7, 1, F.tone(rag, -0.35))
+	i = F.rim(i)
+	# тень на стене
+	var out := F.blank(i.get_width() + 6, i.get_height())
+	for y in i.get_height() - 8:
+		for x in i.get_width():
+			if i.get_pixel(x, y).a > 0.5:
+				F.px(out, x + 5, y + 4, Color(0.10, 0.05, 0.14, 0.38))
+	out.blend_rect(i, Rect2i(Vector2i.ZERO, i.get_size()), Vector2i.ZERO)
+	return out
 
 
 static func _divan(frame: int) -> Image:

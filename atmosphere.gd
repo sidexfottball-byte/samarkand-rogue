@@ -6,6 +6,7 @@ const NAMES = ["Ясно","Дождь","Туман","Песчаная буря"]
 const KEYS = ["clear","rain","fog","sand"]
 const SHADE = {"stall":Vector2(124,104),"pillar":Vector2(38,107),"fountain":Vector2(120,74),"lampstand":Vector2(27,95),"tut":Vector2(112,113)}
 const COVER = ["vault","library","house","mosque","tillakori","tomb","throne","treasury","dungeon","harem","gallery","guardhall","m_w1","m_w2","m_w3","m_e1","m_e2","m_e3"]
+const SNOW_TRACK := 45.0      # сколько секунд виден след вора на снегу
 var forced := -1
 var kind := 0
 var strength := 0.0
@@ -145,7 +146,7 @@ func update(g,dt: float):
 	sky = Color("98b4ed").lerp(Color("ffdfaa"),sun).lerp(Color("ff9750"),amber)
 	shelter = not outside(g,g.hero.pos)
 	for i in range(marks.size()-1,-1,-1):
-		if elapsed-marks[i].z>4.5:
+		if elapsed-marks[i].z>(SNOW_TRACK if snowy else 4.5):
 			marks.remove_at(i)
 	for b in birds:
 		if b.fly<0 and b.p.distance_to(g.hero.pos)<(62 if g.hero.sneaking else 145):
@@ -174,7 +175,7 @@ func trail(g,p: Vector2):
 		return
 	foot = -foot
 	marks.append(Vector3(p.x+foot*5,p.y-2,elapsed))
-	if marks.size()>15:
+	if marks.size()>(90 if snowy else 15):
 		marks.pop_front()
 
 func delta(height: float) -> Vector2:
@@ -255,6 +256,12 @@ func ground(g,c):
 		if g.hero.hide==null: fire_shadow(g,c,g.hero.pos)
 	for m in marks:
 		var age := elapsed-m.z
+		if snowy:
+			# след в снегу: вдавленная подошва и светлый край, со временем заметает
+			var left: float = minf(1.0,(SNOW_TRACK-age)/15.0)
+			c.draw_rect(Rect2(m.x-3,m.y-6,6,9),Color(0.42,0.49,0.67,0.62*left))
+			c.draw_rect(Rect2(m.x-3,m.y+3,6,1.5),Color(0.96,0.98,1.0,0.7*left))
+			continue
 		c.draw_rect(Rect2(m.x-3,m.y-6,7,10),Color(0.09,0.055,0.08,0.35*(1-age/4.5)))
 		if age<0.36:
 			for i in 4:

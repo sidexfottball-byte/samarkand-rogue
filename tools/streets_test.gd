@@ -12,12 +12,28 @@ static func run(g) -> bool:
 	var alarm := true
 	var safe_roof := true
 	var errands := true
+	var wall := true
 	for area in ["bazaar","mahalla"]:
 		g.start_district = g.DISTRICTS.find(area)
 		g.dest = area
 		g.daytime = false
 		g._new_run()
 		route = route and s.doors.size()==3
+		# двери и лестницы у стен домов при любой планировке проулков
+		for variant in 3:
+			g.lvl.route_variant = variant
+			g.lvl.build()
+			s.arrive(g)
+			for at: Vector2 in s.doors+s.ladders:
+				var t: Vector2i = g.lvl.tile_of(at)
+				var held: bool = not g._blocked(at,20) and g._prop_pen(at,20)<=0
+				for up in range(1,5):
+					held = held and not g.lvl.is_floor(t.x,t.y-up)
+				held = held and not g.lvl.path(g.lvl.start_pos*48.0,at).is_empty()
+				if not held or at.y-s.wall_foot(at).y>30:
+					wall = false
+					print("Дверь не у стены: ",area," ",variant," ",at)
+		g._new_run()
 		for i in 3:
 			s.index = i
 			route = route and not g._blocked(s.doors[i],20) and g._prop_pen(s.doors[i],20)==0 and s.near_door(s.doors[i])==i
@@ -94,8 +110,8 @@ static func run(g) -> bool:
 	s.job = -1
 	g._load_save()
 	old = old and s.job==4 and s.delivered==2
-	print("STREETS routes=",route," alarms=",alarm," orders=",loot," roof_loot=",safe_roof," events=",errands," save=",old)
-	return route and alarm and loot and safe_roof and errands and old
+	print("STREETS walls=",wall," routes=",route," alarms=",alarm," orders=",loot," roof_loot=",safe_roof," events=",errands," save=",old)
+	return wall and route and alarm and loot and safe_roof and errands and old
 
 static func reachable(s) -> bool:
 	var pending := [s.window_pos,s.screen_pos,s.bed,s.chest(),s.table_pos]

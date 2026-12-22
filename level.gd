@@ -137,6 +137,7 @@ var halls: Array = []
 var grid: Array = []
 var torches: Array = []       # Vector2, мировые координаты пламени
 var texture: ImageTexture
+var trodden := {}              # клетки, где ходят: зимой там утоптанный снег
 var floor_im: Image            # картинка пола до расстановки деревьев: лепестки ложатся под них
 var astar: AStarGrid2D
 var gate_tile := Vector2i(56, 6)
@@ -371,6 +372,7 @@ func _trails(im: Image, p: Dictionary) -> void:
 	spots.append(gate_pos)
 	var dust := M.glow(34, F.tone(p["hi"], 0.16), 0.30)
 	var done := {}
+	trodden = done
 	for i in spots.size():
 		for j in range(i + 1, spots.size()):
 			if spots[i].distance_to(spots[j]) > 1400.0:

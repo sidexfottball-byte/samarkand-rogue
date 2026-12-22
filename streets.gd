@@ -167,10 +167,9 @@ func arrive(g) -> void:
 		return
 	sector = 0 if area == "bazaar" else 3
 	for tile in SITES[area]:
-		var base: Vector2 = tile * 48.0
-		var ladder := clear_point(g,base)
-		ladders.append(ladder)
-		doors.append(door_beside(g,ladder))
+		var spot := house_spot(g,tile * 48.0)
+		doors.append(spot[0])
+		ladders.append(spot[1])
 	taken = [false,false,false]
 	searched = [false,false,false]
 	exposed = [false,false,false]
@@ -179,26 +178,61 @@ func arrive(g) -> void:
 	event_time = 100.0
 	event_pos = clear_point(g,ladders[0]+Vector2(145,60))
 
-# Дверь и лестница различимы без подписей; обе точки доступны с одной улицы.
-func door_beside(g, ladder: Vector2) -> Vector2:
-	for span in [84.0,66.0]:
-		for angle in [PI,0.0,PI*0.75,PI*0.25,-PI*0.75,-PI*0.25,PI/2,-PI/2]:
-			var dst: Vector2 = (ladder+Vector2.RIGHT.rotated(angle)*span).round()
-			var free := true
-			for i in range(1,8):
-				var pt := ladder.lerp(dst,i/7.0)
-				if g._blocked(pt,20) or g._prop_pen(pt,20)>0:
-					free = false
-					break
-			if free:
-				return dst
-	return clear_point(g,ladder+Vector2(-84,0))
+# Дверь стоит в стене дома, лестница прислонена рядом. Возвращает точки, где встаёт вор: [у двери, у лестницы].
+func house_spot(g, base: Vector2) -> Array[Vector2]:
+	var bays := []                      # свободные проёмы фасадов: [точка у стены, высокий ли дом, висит ли ткань]
+	for f: Dictionary in g.lvl.city.fronts:
+		for k in 3:
+			var at := Vector2(f.p)*3+Vector2(38+57*k,24)
+			if at.distance_to(base)<720 and bay_free(g,at):
+				bays.append([at,f.high,int(f.seed)%3==k])
+	var best: Array[Vector2] = []
+	var least := INF
+	for d: Array in bays:
+		for l: Array in bays:
+			var gap := absf(d[0].x-l[0].x)
+			if d[0].y!=l[0].y or gap<90 or gap>260 or not one_wall(g,d[0],l[0]):
+				continue
+			var cost: float = base.distance_to(d[0])+base.distance_to(l[0])*0.5+gap+(0 if d[1] else 120)+(90 if d[2] else 0)
+			if cost<least:
+				least = cost
+				best = [d[0],l[0]]
+	if best.is_empty():
+		push_error("Нет стены для двери: "+area)
+		best = [clear_point(g,base),clear_point(g,base+Vector2(84,0))]
+	return best
+
+# между дверью и лестницей нет проулка: это стена одного квартала
+func one_wall(g, a: Vector2, b: Vector2) -> bool:
+	var row := floori(a.y/48)-1
+	for x in range(floori(minf(a.x,b.x)/48),floori(maxf(a.x,b.x)/48)+1):
+		if g.lvl.is_floor(x,row):
+			return false
+	return true
+
+func bay_free(g, at: Vector2) -> bool:
+	if g._blocked(at,20) or g._prop_pen(at,20)>0:
+		return false
+	for t: Vector2 in g.lvl.torches:
+		if absf(t.x-at.x)<34 and absf(t.y-at.y)<150:
+			return false
+	for e: Vector2 in doors+ladders:
+		if e.distance_to(at)<170:
+			return false
+	for p: Dictionary in g.props:
+		if p.pos.distance_to(at)<66:
+			return false
+	return true
+
+# линия, где стена дома встречается с мостовой
+static func wall_foot(p: Vector2) -> Vector2:
+	return Vector2(p.x,floorf(p.y/48)*48)
 
 func clear_point(g,base: Vector2) -> Vector2:
 	for radius in range(0,241,24):
 		for n in 12:
 			var p := base + Vector2.RIGHT.rotated(n*PI/6)*radius
-			if not g._blocked(p,20) and g._prop_pen(p,20) <= 0:
+			if not g._blocked(p,20) and g._prop_pen(p,20) <= 0 and not (doors+ladders).any(func(e): return e.distance_to(p)<84):
 				return p.round()
 	return g.lvl.start_pos
 
@@ -673,29 +707,23 @@ func status(g) -> String:
 
 func draw_street(g,c) -> void:
 	for i in doors.size():
-		var entry := doors[i]
-		c.draw_rect(Rect2(entry-Vector2(25,65),Vector2(50,65)),Color("53372f"))
-		c.draw_rect(Rect2(entry-Vector2(20,60),Vector2(40,58)),Color("955e3b"))
-		c.draw_rect(Rect2(entry+Vector2(10,-32),Vector2(5,5)),GOLD)
-		var p := ladders[i]
-		var col := TEAL if sector+i==job else GOLD
-		# Деревянная приставная лестница с навесом.
-		c.draw_rect(Rect2(p-Vector2(29,98),Vector2(58,98)),Color("382531"))
-		c.draw_rect(Rect2(p-Vector2(34,104),Vector2(68,10)),col)
-		for s in [-1,1]:
-			c.draw_rect(Rect2(p+Vector2(17*s-3,-92),Vector2(6,94)),Color("a76939"))
-		for k in 6:
-			c.draw_rect(Rect2(p+Vector2(-19,-87+k*15),Vector2(38,5)),Color("e0b270"))
+		Pix.spr(c,"house_door",wall_foot(doors[i])+Vector2(0,5),3)
+		var p := wall_foot(ladders[i])
+		var tall := false
+		for f: Dictionary in g.lvl.city.fronts:
+			if Rect2(Vector2(f.p)*3-Vector2(0,9),Vector2(192,18)).has_point(p):
+				tall = f.high
+		Pix.spr(c,"roof_ladder",p+Vector2(6,12),3,(1 if tall else 0)+(2 if sector+i==job else 0))
 		if g.heat>0:
 			# листовка: кого ищут и сколько дают
-			var paper := p+Vector2(37,-104)
+			var paper := p+Vector2(30 if doors[i].x<p.x else -114,-120)
 			c.draw_rect(Rect2(paper-Vector2(2,2),Vector2(84,108)),INK)
 			c.draw_rect(Rect2(paper,Vector2(80,104)),Color("e1bb83"))
 			label(c,paper+Vector2(0,17),"РОЗЫСК",15,Color("8a1f1f"),80)
 			c.draw_rect(Rect2(paper+Vector2(10,22),Vector2(60,2)),Color("8a1f1f"))
 			Pix.spr(c,"rig:hero:down:idle",paper+Vector2(40,80),2,0,false,Color("815035"))
 			label(c,paper+Vector2(0,97),"%d монет"%(25*g.heat),14,INK,80)
-	if event_time>0 and not doors.is_empty():
+	if event_time>0 and not doors.is_empty() and not g.clean_shot:
 		person(c,["citizen_w","citizen2","elder"][event],event_pos,Vector2.ZERO,g.time)
 		label(c,event_pos+Vector2(-5,-87),"!",25,TEAL)
 

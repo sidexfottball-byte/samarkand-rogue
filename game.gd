@@ -1458,7 +1458,7 @@ func _props_mahalla() -> void:
 	_prop("tut", 23.0, 25.2, [[Vector2(0, -8), 16.0]], true)
 	_prop("tut", 55.0, 25.2, [[Vector2(0, -8), 16.0]], true)
 	_prop("barrel", 29.5, 22.3, _circ(16))
-	_prop("barrel", 46.3, 22.4, _circ(16))
+	_prop("barrel", 48.0, 22.4, _circ(16))
 	_prop("crate", 4.6, 22.6, _circ(20))
 	# дом сборщика податей: айван с виноградом, тахта, сундук с податями
 	_prop("aivan", 12.5, 8.8, [[Vector2(-58, -12), 16.0], [Vector2(0, -12), 30.0], [Vector2(58, -12), 16.0]])
@@ -5001,8 +5001,7 @@ func _draw_world() -> void:
 					if k % 2 == 0:
 						c.draw_line(a.lerp(b, float(k) / float(segs)), a.lerp(b, float(k + 1) / float(segs)), Color(1, 0.75, 0.3, 0.55), 3.0)
 			c.draw_circle(e.pos + Vector2(0, -4), 10.0, Color(1, 0.4, 0.3, 0.35))
-	if not clean_shot:
-		streets.draw_street(self,c)
+	streets.draw_street(self,c)
 	# список рисуемых: [y, kind, obj]
 	var ents := []
 	for p in props:
@@ -5742,11 +5741,11 @@ func draw_hud(c: CanvasItem) -> void:
 		c.draw_rect(Rect2(kp.x + 28, kp.y + 3, 3, 4), Color("f4d03f"))
 	# район и время; ниже — только то, что сейчас важно
 	var dname: String = "%s  %d/%d" % [dtx["name"], district + 1, 2] if district < 2 else String(dtx["name"])
-	var pw := maxf(150.0, f.get_string_size(dname, HORIZONTAL_ALIGNMENT_LEFT, -1, 18).x + 34.0)
-	Frame.panel(c, Rect2(1264.0 - pw, 12, pw, 62))
-	c.draw_string(f, Vector2(0, 34), dname, HORIZONTAL_ALIGNMENT_RIGHT, 1250.0, 18, Color("f1ddb2"))
 	var ctext := _clock_text()
 	var stext: String = Seasons.NAMES[season()]
+	var pw := _clock_width(f, dname, stext, ctext)
+	Frame.panel(c, Rect2(1264.0 - pw, 12, pw, 62))
+	c.draw_string(f, Vector2(0, 34), dname, HORIZONTAL_ALIGNMENT_RIGHT, 1250.0, 18, Color("f1ddb2"))
 	c.draw_string(f, Vector2(1278.0 - pw, 62), stext, HORIZONTAL_ALIGNMENT_LEFT, -1, 14, [Color("f7c9d6"), Color("cfe39a"), Color("f0b45a"), Color("cfe0f5")][season()])
 	_draw_sun_icon(c, Vector2(1250.0 - f.get_string_size(ctext, HORIZONTAL_ALIGNMENT_LEFT, -1, 15).x - 28.0, 57))
 	c.draw_string(f, Vector2(0, 63), ctext, HORIZONTAL_ALIGNMENT_RIGHT, 1250.0, 15, Color("ffe08a"))
@@ -8474,6 +8473,13 @@ func _sleep() -> void:
 		msg += " " + scribe_news
 		scribe_news = ""
 	_lair_say(msg)
+
+
+# ширина рамки часов: название района сверху, под ним время года, светило и часы — и никто никого не задевает
+func _clock_width(f: Font, dname: String, stext: String, ctext: String) -> float:
+	var name_w := f.get_string_size(dname, HORIZONTAL_ALIGNMENT_LEFT, -1, 18).x
+	var row := f.get_string_size(stext, HORIZONTAL_ALIGNMENT_LEFT, -1, 14).x + f.get_string_size(ctext, HORIZONTAL_ALIGNMENT_LEFT, -1, 15).x
+	return ceilf(maxf(name_w + 34.0, row + 84.0))
 
 
 func _draw_sun_icon(c: CanvasItem, at: Vector2) -> void:

@@ -6,18 +6,21 @@ const NAMES := ["весна", "лето", "осень", "зима"]
 const DAYS := 4
 static var _snow: Image
 static var _thick: Image
+static var _far: Image
+static var _paths: Array[Image] = []
 
 
 static func of_day(day: int) -> int:
 	return (maxi(1, day) - 1) / DAYS % 4
 
 
-# бесшовный кусок 256×256: снег с рваными краями по решётке; cover — какая доля укрыта
-static func _field(cover: float, seed: int) -> Image:
+# бесшовный кусок 256×256: ровный снег, мягкие перекаты тона, редкие гребешки и искры
+static func _field(alpha: float, seed: int) -> Image:
 	var n := FastNoiseLite.new()
 	n.seed = seed
-	n.frequency = 0.016
-	n.fractal_octaves = 3
+	n.frequency = 0.011
+	n.fractal_octaves = 2
+	var tones := [Color("c6d3e6"), Color("d3deed"), Color("dfe8f4"), Color("ebf2fb")]
 	var im := Image.create(256, 256, false, Image.FORMAT_RGBA8)
 	for y in 256:
 		for x in 256:
@@ -26,17 +29,35 @@ static func _field(cover: float, seed: int) -> Image:
 			var v := y / 256.0
 			var a := lerpf(n.get_noise_2d(x, y), n.get_noise_2d(x - 256, y), u)
 			var b := lerpf(n.get_noise_2d(x, y - 256), n.get_noise_2d(x - 256, y - 256), u)
-			var k := lerpf(a, b, v) * 1.5 + 0.5 + cover - 0.5
-			var d := F.h(x, y, 401)
-			# от проталины к сугробу: крупа, тонкий снег, плотный
-			var grain := ((x + y * 2) % 4 + 0.5) / 4.0 * 0.6 + d * 0.4
-			var full := smoothstep(0.34, 0.62, k)
-			if full > grain:
-				var c := Color("d3deee")
-				if full < 0.6: c = Color("a9b9d2")
-				elif k > 0.80 and d > 0.4: c = Color("e9f0fa")
-				elif d < 0.06: c = Color("bccae0")
-				im.set_pixel(x, y, Color(c, 0.94 if full > 0.6 else 0.8))
+			var k := lerpf(a, b, v) * 1.6 + 1.6 + (((x + y * 2) % 4 + 0.5) / 4.0 - 0.5) * 0.55 + (F.h(x, y, 401) - 0.5) * 0.5
+			im.set_pixel(x, y, Color(tones[clampi(int(k), 0, 3)], alpha))
+	for i in 70:
+		# гребешок: светлая дужка и голубая тень под ней
+		var x := int(F.h(i, seed, 402) * 238.0) + 4
+		var y := int(F.h(seed, i, 403) * 246.0) + 4
+		var w := 5 + int(F.h(i, i, 404) * 8.0)
+		for q in w:
+			var up := int(1.6 * sin(PI * q / (w - 1)))
+			im.set_pixel(x + q, y - up, Color(Color("f6faff"), alpha))
+			im.set_pixel(x + q, y - up + 1, Color(Color("b9c8e0"), alpha))
+	return im
+
+
+# утоптанное пятно тропинки: сплошной наст, рыхлый край, вмятины шагов. Пятна ложатся внахлёст и сливаются в дорожку
+static func _tread(seed: int) -> Image:
+	var im := F.blank(40, 32)
+	for y in 32:
+		for x in 40:
+			var r := Vector2((x - 19.5) / 19.5, (y - 15.5) / 15.5).length()
+			var grain := ((x + y * 2) % 4 + 0.5) / 4.0 * 0.5 + F.h(x, y, seed + 1) * 0.5
+			if smoothstep(1.0, 0.66, r) > grain:
+				var q := F.h(x / 3, y / 2, seed + 2)
+				im.set_pixel(x, y, Color("b6c2d6") if q < 0.55 else (Color("c0cbdd") if q < 0.88 else Color("a8b3c9")))
+	for i in 4:
+		var x := 11 + int(F.h(i, seed, 405) * 16.0)
+		var y := 8 + int(F.h(seed, i, 406) * 13.0)
+		F.box(im, x, y, 3, 4, Color("95a1ba"))
+		F.box(im, x, y + 4, 3, 1, Color("d3dcea"))
 	return im
 
 
@@ -90,10 +111,14 @@ static func _leaf(im: Image, lvl, x: int, y: int, cols: Array, k: int) -> void:
 
 static func winter(im: Image, lvl) -> void:
 	if _snow == null:
-		_snow = _field(0.62, 7)
-		_thick = _field(0.86, 9)
+		_snow = _field(0.92, 7)
+		_thick = _field(0.80, 9)
+		_far = _field(0.26, 11)
+		for k in 4:
+			_paths.append(_tread(430 + k * 5))
 	var T := F.T
 	var fronts := {}
+	var open := {}                  # заснеженная мостовая
 	for f in lvl.city.fronts:
 		for i in 4:
 			for j in 4:
@@ -113,13 +138,26 @@ static func winter(im: Image, lvl) -> void:
 				if lvl.room_name_at(x, y) in cover or lvl.in_arik(Vector2(x + 0.5, y + 0.5) * 48.0):
 					continue
 				im.blend_rect(_snow, src, at)
-				# сугробы у стен
-				if not lvl.is_floor(x, y - 1): _bank(im, at + Vector2i(0, 6), Vector2i(0, 1), x)
-				if not lvl.is_floor(x, y + 1): _bank(im, at + Vector2i(0, T - 1), Vector2i(0, -1), x)
-				if not lvl.is_floor(x - 1, y): _bank(im, at, Vector2i(1, 0), y)
-				if not lvl.is_floor(x + 1, y): _bank(im, at + Vector2i(T - 1, 0), Vector2i(-1, 0), y)
-			elif not lvl.is_floor(x, y + 1) and not lvl.is_floor(x, y + 2) and (lvl.is_floor(x - 1, y) or lvl.is_floor(x + 1, y) or lvl.is_floor(x, y - 1)) and not fronts.has(Vector2i(x, y)):
-				im.blend_rect(_thick, src, at)
+				open[Vector2i(x, y)] = true
+			elif not lvl.is_floor(x, y + 1) and not lvl.is_floor(x, y + 2) and not fronts.has(Vector2i(x, y)):
+				var close: bool = lvl.is_floor(x - 1, y) or lvl.is_floor(x + 1, y) or lvl.is_floor(x, y - 1)
+				im.blend_rect(_thick if close else _far, src, at)
+	# тропинки там, где ходят люди: пятно на клетке и на полпути к соседней
+	for q: Vector2i in lvl.trodden:
+		if not open.has(q):
+			continue
+		var here := _sway(q)
+		for d: Vector2i in [Vector2i(0, 0), Vector2i(1, 0), Vector2i(0, 1), Vector2i(1, 1), Vector2i(-1, 1)]:
+			if lvl.trodden.has(q + d) and open.has(q + d):
+				var at := (here + _sway(q + d)) / 2
+				im.blend_rect(_paths[posmod(q.x * 3 + q.y + d.x * 2 + d.y, 4)], Rect2i(0, 0, 40, 32), at - Vector2i(20, 16))
+	# сугробы у стен
+	for q: Vector2i in open:
+		var at := q * T
+		if not lvl.is_floor(q.x, q.y - 1): _bank(im, at + Vector2i(0, 6), Vector2i(0, 1), q.x)
+		if not lvl.is_floor(q.x, q.y + 1): _bank(im, at + Vector2i(0, T - 1), Vector2i(0, -1), q.x)
+		if not lvl.is_floor(q.x - 1, q.y): _bank(im, at, Vector2i(1, 0), q.y)
+		if not lvl.is_floor(q.x + 1, q.y): _bank(im, at + Vector2i(T - 1, 0), Vector2i(-1, 0), q.y)
 	for y in lvl.H:
 		for x in lvl.W:
 			if not lvl.is_floor(x, y) and not lvl.is_floor(x, y + 1) and lvl.is_floor(x, y + 2) and not fronts.has(Vector2i(x, y)):
@@ -136,6 +174,11 @@ static func winter(im: Image, lvl) -> void:
 			_cap(im, x + 17, top - 25, 20, x + 3)
 
 
+# дорожка чуть виляет
+static func _sway(q: Vector2i) -> Vector2i:
+	return q * F.T + Vector2i(16 + int(sin(q.x * 1.7 + q.y) * 5.0), 16 + int(cos(q.y * 1.3 + q.x) * 4.0))
+
+
 # снежная шапка: неровный нижний край, голубая тень
 static func _cap(im: Image, x: int, y: int, w: int, s: int) -> void:
 	for i in w:
@@ -147,9 +190,13 @@ static func _cap(im: Image, x: int, y: int, w: int, s: int) -> void:
 		F.px(im, x + i, y, Color("ffffff"))
 
 
+# сугроб: волнистый край, белая спина, голубая тень с наветренной стороны
 static func _bank(im: Image, at: Vector2i, dir: Vector2i, s: int) -> void:
 	for i in F.T:
-		var h := 4 + int(4.0 * absf(sin((i + s * 32) * 0.11)) + 2.0 * F.h((i + s * 32) / 4, s, 431))
+		var u := i + s * 32
+		var h := 7 + int(4.0 * sin(u * 0.071) + 2.5 * sin(u * 0.19 + 1.3) + 1.5 * F.h(u / 3, s, 431))
 		for j in h:
 			var p := at + (Vector2i(i, 0) if dir.y != 0 else Vector2i(0, i)) + dir * j
-			F.px(im, p.x, p.y, Color("b4c4e0") if j == h - 1 else (Color("e2ebf7") if j > h - 4 else Color("f3f8ff")))
+			var left := h - 1 - j
+			var c := Color("a9bbda") if left == 0 else (Color("c8d6ea") if left == 1 else (Color("e3ecf8") if left < 4 else Color("f4f8ff")))
+			F.px(im, p.x, p.y, c)
