@@ -165,12 +165,19 @@ func headdress(st: Dictionary,style: String,x: int,y: int,dir: String):
 			box(nose-3,y+9,7,2,complexion)
 
 func paint(style: String,dir: String,anim: String,frame: int) -> Image:
+	# Одежда и ноги кэшируются раздельно, без произведения всех фаз шага и удара.
+	var upper := anim.begins_with("upper_")
+	var feet := anim.begins_with("feet_")
+	anim = anim.trim_prefix("upper_").trim_prefix("feet_")
 	var blend := 0.0
 	if anim.begins_with("smooth_"):
 		anim = anim.trim_prefix("smooth_")
 		var phase := clampf(frame/8.0,0,3)
 		frame = int(phase)
 		blend = smoothstep(0.0,1.0,phase-frame)
+	var leg_action := anim
+	if anim=="pivot": anim = "slash"
+	if anim=="brace": anim = "return_cut"
 	var st: Dictionary = Rig.STYLES[style]
 	var hero := style.begins_with("hero")
 	if not hero:
@@ -211,25 +218,11 @@ func paint(style: String,dir: String,anim: String,frame: int) -> Image:
 		robe = st.robe
 		dark = st.robe2
 		sleeve = robe.lightened(0.1)
+	if not upper:
+		_legs(dir,leg_action,frame,blend,y,t,walking,running)
+	if feet:
+		return _finish(false)
 	var fw := 1 if diag else 0
-	for signum in [-1,1]:
-		var step: float = signum*wave
-		var bx: int = 31+signum*(2 if side else 5)+roundi(step*(8 if side else 4*fw))
-		var by := 56-roundi(maxf(0,cos(t)*signum)*(5 if running else 4)) if walking else 56
-		if anim=="vault":
-			bx += signum*[2,5,6,4,6,2][frame%6]
-			by -= [0,3,6,7,3,0][frame%6]+signum*2
-		if anim=="kick" and signum==1:
-			bx += [2,9,14,4][frame%4]
-			by -= [3,9,13,5][frame%4]
-		var leg := Vector2i(bx,by-4)
-		stroke(Vector2i(31+signum*3,y+12),leg,6,Ink)
-		stroke(Vector2i(31+signum*3,y+12),leg,4,Color("40435b"))
-		box(bx-3,by-6,7,7,Boot)
-		box(bx-3,by-6,7,1,Edge)
-		box(bx-3,by-1,9,2,Ink)
-		box(bx-2,by-2,8,2,Boot)
-		box(bx+2,by-2,3,1,Edge)
 	var w := 6 if side else (7 if diag else 8)
 	var hem := y+(19 if coat else 15)
 	for j in range(y,hem):
@@ -357,12 +350,16 @@ func paint(style: String,dir: String,anim: String,frame: int) -> Image:
 		box(x-6,scarf-2,12,1,Silk)
 		box(x-2,scarf,7,1,Silk)
 		box(x-7,scarf+1,2,3,Gold)
+	return _finish(pose.has("lie"))
+
+
+func _finish(lying: bool) -> Image:
 	var art := im.duplicate() as Image
 	for iy in range(1,59):
 		for ix in range(1,61):
 			if im.get_pixel(ix,iy).a==0 and (im.get_pixel(ix-1,iy).a+im.get_pixel(ix+1,iy).a+im.get_pixel(ix,iy-1).a+im.get_pixel(ix,iy+1).a)>0:
 				art.set_pixel(ix,iy,Ink)
-	if pose.has("lie"):
+	if lying:
 		art.rotate_90(COUNTERCLOCKWISE)
 		var r := art.get_used_rect()
 		var result := Image.create(62,60,false,Image.FORMAT_RGBA8)
@@ -370,3 +367,94 @@ func paint(style: String,dir: String,anim: String,frame: int) -> Image:
 		art = result
 	art.resize(93,90,Image.INTERPOLATE_NEAREST)
 	return art
+
+
+# Координаты в пикселях спрайта. Носок опорной ноги остаётся на земле.
+func _legs(dir: String,anim: String,frame: int,blend: float,y: int,t: float,walking: bool,running: bool):
+	var side := dir=="right"
+	var forward := 1.0 if side else (0.65 if dir in ["ne","se"] else 0.0)
+	var depth := (1.0-forward)*(-1 if dir in ["ne","up"] else 1)
+	var low := anim in ["prowl","sneak","crouch"]
+	var u := (frame+blend)/3.0
+	for foot: int in [-1,1]:
+		var reach := 0.0
+		var lift := 0.0
+		var spread := 0.0
+		var bend := 1.0
+		if walking:
+			var stride := 11.0 if running else (6.0 if low else 9.0)
+			var swing := maxf(0,cos(t)*foot)
+			reach = sin(t)*foot*stride
+			lift = swing*(7 if running else (3 if low else 5))
+			bend += swing*4+(3 if low else 0)
+		else:
+			var lead := foot==1
+			var pulse := sin(PI*u)
+			match anim:
+				"slash","return_cut","stab","throw","takedown","fire","reload","kick":
+					var recoil := anim in ["return_cut","fire","reload"]
+					var step := lead!=recoil
+					var power := 12.0 if anim=="stab" else (5.0 if anim in ["fire","reload"] else 9.0)
+					var plant := smoothstep(0,0.42,u)-smoothstep(0.68,1,u)
+					reach = (power if lead else -power)*plant if step else 0.0
+					spread = plant*(3 if step else 1)
+					lift = (sin(PI*clampf(u/0.42,0,1))*4+sin(PI*clampf((u-0.68)/0.32,0,1))*3) if step else 0.0
+					bend += (4 if lead else 2)*pulse
+					if anim=="kick" and lead:
+						reach = 16*pulse
+						lift = 14*pulse
+				"pivot":
+					# Одна стопа служит осью, другая описывает полукруг.
+					if lead:
+						reach = 10*pulse
+						lift = 5*pulse
+						spread = 3*pulse
+					bend += 3*pulse
+				"brace":
+					if not lead:
+						reach = -9*pulse
+						lift = 3*sin(PI*clampf(u*2,0,1))
+						spread = 4*pulse
+					bend += 4*pulse
+				"vault":
+					reach = foot*[2,5,7,5,6,2][frame%6]
+					lift = [0,4,8,7,3,0][frame%6]+(3 if lead and frame in [1,2,3] else 0)
+					bend += 4
+				"climb":
+					lift = 9 if lead==(frame%2==0) else 0
+					spread = lift*0.4
+				"hurt","alert","die":
+					var shift := 1.0 if frame==0 else 0.35
+					reach = -8*shift if not lead else 0.0
+					spread = shift*3
+					lift = shift*3 if not lead else 0.0
+					bend += (3 if anim=="die" else 2)
+				"steal","pick","dig","drag":
+					reach = (4+4*pulse) if lead else -2.0
+					spread = 1+2*pulse
+					bend += 3*pulse
+					lift = 2 if not lead and frame in [1,2] else 0
+				"play","search","beckon","eat","crouch","doze","idle","breathe":
+					var shift := sin(frame*TAU/16) if anim=="breathe" else float(frame%2)
+					bend += (3 if low else 0)+foot*shift
+					if anim in ["play","search","beckon"] and lead:
+						lift = 2*shift
+						reach = 3*shift
+		var bx := 31+foot*(3 if side else 5)+roundi(reach*forward+foot*spread)
+		var by := 56-roundi(lift)+roundi(clampf(reach*depth*0.35,-4,2))
+		var hip := Vector2i(31+foot*3,mini(y+12,42))
+		var ankle := Vector2i(bx,by-4)
+		var knee := Vector2i(Vector2(hip).lerp(ankle,0.5).round())
+		knee.x += roundi(bend*(forward+foot*(1.0-forward)*0.55))
+		knee.y -= roundi(lift*0.35)
+		for width in [6,4]:
+			var cloth := Ink if width==6 else (Color("40435b") if foot==1 else Color("31324b"))
+			stroke(hip,knee,width,cloth)
+			stroke(knee,ankle,width,cloth)
+		box(knee.x-1,knee.y-1,3,1,Color("63627b"))
+		box(bx-3,by-6,7,7,Boot)
+		box(bx-3,by-6,7,1,Edge)
+		var toe := bx-3 if side or dir in ["ne","se"] else bx-4
+		box(toe,by-1,9,2,Ink)
+		box(toe+1,by-2,8,2,Boot)
+		box(toe+5,by-2,3,1,Edge)

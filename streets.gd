@@ -31,6 +31,8 @@ var walls: Array[Rect2]
 var blocks: Array[Rect2]
 var route: Array[Vector2]
 var gait := 0.0
+var displaced := Vector2.ZERO
+var resident_gait := 0.0
 var velocity := Vector2.ZERO
 var land_t := 0.0
 var buffered := 0.0
@@ -309,6 +311,7 @@ func roof() -> void:
 	place = "roof"
 	pos = ROOFS[index].get_center()+Vector2(0,80)
 	motion = Vector2.ZERO
+	displaced = Vector2.ZERO
 	jump = 0
 
 func enter(g,window: bool) -> void:
@@ -328,6 +331,7 @@ func enter(g,window: bool) -> void:
 	notice = 0
 	progress = 0
 	motion = Vector2.ZERO
+	displaced = Vector2.ZERO
 	cops = []
 	lock = {}
 	cop_t = -1.0
@@ -377,6 +381,7 @@ func tick_inside(g,dt: float) -> void:
 	motion = g.inp.move.limit_length(1)
 	if g.hero.faint_t > 0:
 		motion = Vector2.ZERO
+	displaced = Vector2.ZERO
 	if motion != Vector2.ZERO:
 		face = motion
 	var step := motion * (112 if g.inp.sneak else 225) * dt
@@ -394,7 +399,8 @@ func tick_inside(g,dt: float) -> void:
 		velocity = velocity.move_toward(motion*sprint,dt*(2100 if motion.length()>0 else 3000))
 		var before := pos
 		pos = walk(pos,velocity*dt,ROOFS[index].grow(-18),[])
-		gait += pos.distance_to(before)/20.0
+		displaced = pos-before
+		gait = fposmod(gait+displaced.length()/(4.0 if g.inp.sneak else 6.0),12.0)
 		if g.inp.roll and g.hero.faint_t <= 0:
 			buffered = 0.18
 		buffered = maxf(0,buffered-dt)
@@ -420,7 +426,10 @@ func tick_inside(g,dt: float) -> void:
 			for cop in cops:
 				cop.saw_hide = cop.sees
 			return
+		var before := pos
 		pos = walk(pos,step,ROOM_BOUNDS,blocks)
+		displaced = pos-before
+		gait = fposmod(gait+displaced.length()/(4.0 if g.inp.sneak else 5.0),12.0)
 		if use and lock.is_empty() and pos.distance_to(door) < 70:
 			leave(g)
 		elif use and lock.is_empty() and pos.distance_to(window_pos) < 65:
@@ -461,7 +470,9 @@ func tick_room(g,dt: float) -> void:
 	if awake:
 		resident_dir = resident.direction_to(route[patrol])
 		var goal: Vector2 = route[patrol]
+		var before := resident
 		resident = resident.move_toward(goal,dt*78)
+		resident_gait = fposmod(resident_gait+before.distance_to(resident)/5.0,12.0)
 		if resident == goal:
 			patrol = (patrol+1)%route.size()
 		var visible := not hidden and d < (165 if g.inp.sneak else 275)
@@ -615,6 +626,7 @@ func tick_cops(g,dt: float) -> bool:
 		cop.moving = cop.pos.distance_to(before) > 0.1
 		if cop.moving:
 			cop.face = before.direction_to(cop.pos)
+			cop.gait = fposmod(float(cop.get("gait",0))+before.distance_to(cop.pos)/5.0,12.0)
 		if (not hidden or cop.saw_hide) and cop.pos.distance_to(pos) < 44.0 and g.hero.faint_t <= 0.0:
 			arrest(g)
 			return true
@@ -649,12 +661,12 @@ func panel(c,r: Rect2) -> void:
 	c.draw_rect(r,INK)
 	c.draw_rect(r.grow(-3),Color("936946"),false,2)
 
-func person(c,style: String,p: Vector2,v: Vector2,t: float,still:=false) -> void:
+func person(c,style: String,p: Vector2,v: Vector2,t: float,still:=false,phase: float = -1.0) -> void:
 	Pix.shadow(c,p,22,0.42)
 	var f := face if v == Vector2.ZERO else v
 	var look := Pix.Thief.facing(f)
 	var moving := v.length()>0 and not still
-	Pix.spr(c,"rig:%s:%s:%s"%[style,look[0],"stride" if moving else "breathe"],p.round(),3,int(t*(24 if moving else 5))%(12 if moving else 16),look[1])
+	Pix.spr(c,"rig:%s:%s:%s"%[style,look[0],"stride" if moving else "breathe"],p.round(),3,int(phase if phase>=0 else t*24)%12 if moving else int(t*5)%16,look[1])
 
 func status(g) -> String:
 	return "Уважение %+d    Розыск %d    Награда за голову %d" % [rep,g.heat,g.heat*25]
@@ -763,14 +775,14 @@ func draw_inside(g,c) -> void:
 				g.air.shaft(c,window_pos+Vector2(k*30-30,-47),Vector2(dx,318),25,g.air.beam*0.36)
 		for cop in cops:
 			var cp: Vector2 = cop.pos
-			person(c,"guard",cp,cop.face,g.time,not cop.moving)
+			person(c,"guard",cp,cop.face,g.time,not cop.moving,cop.get("gait",0))
 			if cop.sees:
 				Pix.weapon(c,"spear",cp+Vector2(0,-30),(pos-cp).angle(),3)
 				label(c,cp+Vector2(-6,-92),"!",28,Color("ff6a5a"))
 			else:
 				Pix.weapon(c,"spear",cp+Vector2(18,-4),-PI/2.0,3)
 		if awake:
-			person(c,PEOPLE[sector+index],resident,resident_dir,g.time)
+			person(c,PEOPLE[sector+index],resident,resident_dir,g.time,false,resident_gait)
 		else:
 			Pix.spr(c,"rig:%s:down:die"%PEOPLE[sector+index],bed,3,2)
 			label(c,bed+Vector2(28,-49+sin(g.time*2)*4),"Zzz",16,TEAL)
@@ -808,7 +820,7 @@ func blocked_by(r: Rect2,a: Vector2,b: Vector2) -> bool:
 
 func draw_actor(g,c) -> void:
 	var style: String = g._hero_style()
-	var f := face if motion.length()<0.01 else motion
+	var f := face if displaced.is_zero_approx() else displaced
 	var dir := "right" if absf(f.x)>absf(f.y) else ("down" if f.y>=0 else "up")
 	var flip := dir=="right" and f.x<0
 	var anim := "idle"
@@ -828,9 +840,8 @@ func draw_actor(g,c) -> void:
 	elif place=="room" and progress>0:
 		anim = "pick"
 		frame = int(g.time*9)%4
-	elif motion.length()>0.05 or (place=="roof" and velocity.length()>20):
+	elif not displaced.is_zero_approx():
 		anim = "sneak" if g.inp.sneak else ("run" if place=="roof" else "walk")
-		frame = int(gait if place=="roof" else g.time*10)%4
 	if anim!="vault":
 		var look := Pix.Thief.facing(f)
 		dir = look[0]
@@ -840,6 +851,6 @@ func draw_actor(g,c) -> void:
 			frame = int(g.time*5)%16
 		elif anim in ["run","walk","sneak"]:
 			anim = "prowl" if anim=="sneak" else ("dash" if anim=="run" else "stride")
-			frame = int(gait*3 if place=="roof" else g.time*(20 if g.inp.sneak else 30))%12
+			frame = int(gait)
 	Pix.shadow(c,pos,22-lift*0.1,0.48-lift*0.003)
 	Pix.spr(c,"rig:%s:%s:%s"%[style,dir,anim],(pos-Vector2(0,lift)).round(),3,frame,flip)

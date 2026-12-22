@@ -249,6 +249,7 @@ class Hero:
 	var atk_hit := true
 	var atk_cd := 0.0
 	var reverse_cut := false
+	var parried := false
 	var fired := false
 	var throwing := false
 	var last_kit := ""
@@ -264,9 +265,10 @@ class Hero:
 	var dead_t := 0.0
 	var t := 0.0
 	var moving := false
+	var step_dir := Vector2.ZERO
+	var gait := 0.0
 	var sneaking := false
 	var kb := Vector2.ZERO
-	var stride_distance := 0.0
 	var step_t := 0.0
 	var flash := 0.0
 	var holster := false
@@ -336,6 +338,8 @@ class Enemy:
 	var dead := false
 	var dead_t := 0.0
 	var moving := false
+	var step_dir := Vector2.ZERO
+	var gait := 0.0
 	var base_face := 0.0
 	var robbed := false
 	var offer := {}          # сделка с прохожим: что купит или продаст
@@ -2142,15 +2146,16 @@ func _draw_p2() -> void:
 		anim = "die"
 		fr = 2
 	elif float(p2["strike_t"]) > 0.0:
-		anim = "stab"
-		fr = clampi(int((1.0 - float(p2["strike_t"]) / 0.25) * 4.0), 0, 3)
+		anim = "smooth_stab"
+		fr = clampi(roundi((1.0 - float(p2["strike_t"]) / 0.25) * 24), 0, 24)
 	elif p2["steal"] != null:
 		anim = "steal"
 		fr = int(float(p2["t"]) * 5.0) % 4
 	elif p2["moving"]:
-		anim = "sneak" if p2["sneak"] else "run"
-		fr = int(float(p2["t"]) * (8.0 if p2["sneak"] else 12.0)) % 4
-	_spr_rig("citizen2", float(p2["face"]), anim, fr, pp)
+		anim = "prowl" if p2.sneak else "dash"
+		fr = int(p2.get("gait",0))
+	var stride: Vector2 = p2.get("step_dir",Vector2.ZERO) if p2.moving and anim!="die" else Vector2.ZERO
+	_spr_rig("citizen2",float(p2.face),anim,fr,pp,Color.WHITE,stride,"prowl" if p2.sneak else "dash",int(p2.get("gait",0)))
 	# метка игрока 2 и его сердца
 	var f := ThemeDB.fallback_font
 	world.draw_string(f, pp + Vector2(-8, -108), "2", HORIZONTAL_ALIGNMENT_LEFT, -1, 18, Color("7ee0ff"))
@@ -2554,7 +2559,11 @@ func _update_play(dt: float) -> void:
 		return
 	_update_hero(dt)
 	for e: Enemy in enemies:
+		var start := e.pos
 		_update_enemy(e, dt)
+		e.step_dir = e.pos-start
+		if e.moving:
+			e.gait = fposmod(e.gait+e.step_dir.length()/(6.0 if e.state in ["chase","grab","flee"] else 5.0),12.0)
 	_update_projs(dt)
 	for s in strikes:
 		s["t"] -= dt
@@ -3023,8 +3032,9 @@ func _update_hero(dt: float) -> void:
 			var v := mv.normalized() * speed
 			var old_pos := h.pos
 			h.pos = _slide(h.pos,v*dt,HERO_R)
-			h.stride_distance += h.pos.distance_to(old_pos)
-			h.moving = true
+			h.step_dir = h.pos-old_pos
+			h.gait = fposmod(h.gait+h.step_dir.length()/(4.0 if h.sneaking else 5.0),12.0)
+			h.moving = not h.step_dir.is_zero_approx()
 			if h.atk_t <= 0.0:
 				h.face = v.angle()
 			h.step_t -= dt
@@ -3051,7 +3061,11 @@ func _update_hero(dt: float) -> void:
 	h.kick_cd = maxf(0.0, h.kick_cd - dt)
 	_update_pets(dt)
 	_update_friend(dt)
+	var prev: Vector2 = p2.pos if p2!=null else Vector2.ZERO
 	_update_p2(dt)
+	if p2!=null and p2.moving:
+		p2.step_dir = p2.pos-prev
+		p2.gait = fposmod(float(p2.get("gait",0))+p2.step_dir.length()/(4.0 if p2.sneak else 6.0),12.0)
 	_update_drag()
 	if h.atk_t > 0.0:
 		h.atk_t -= dt
@@ -3192,6 +3206,7 @@ func _start_attack(aim: Vector2) -> void:
 	if h.last_kit != kit or _stolen_active() or _blade_active():
 		h.combo = 0
 	h.last_kit = kit
+	h.parried = false
 	h.reverse_cut = h.combo == 1 and w.spr in ["sword","shamshir"]
 	h.spin = kit == "sabre" and not _stolen_active() and not _blade_active() and h.combo >= 2
 	_sfx("whoosh", null, -9.0, 0.2)
@@ -4503,6 +4518,7 @@ func _parry(e: Enemy) -> bool:
 	e.windup = 0.0
 	e.swing = 0.0
 	e.kb = toward.normalized()*110
+	h.parried = true
 	h.inv_t = 0.16
 	_float("Парирование!",h.pos+Vector2(-46,-100),Color("ffe199"))
 	return true
@@ -4656,8 +4672,13 @@ func _dir_flip(angle: float) -> Array:
 	return ["down" if v.y > 0.0 else "up", false]
 
 
-func _spr_rig(style: String, face: float, anim: String, frame: int, pos: Vector2, mod: Color = Color.WHITE) -> void:
+func _spr_rig(style: String, face: float, anim: String, frame: int, pos: Vector2, mod: Color = Color.WHITE, step_dir := Vector2.ZERO, gait := "stride", phase := 0) -> void:
 	var df := Pix.Thief.facing(Vector2.from_angle(face))
+	if not step_dir.is_zero_approx():
+		# Ступни направлены по ходу движения, оружие и голова следуют за прицелом.
+		var feet := Pix.Thief.facing(step_dir)
+		Pix.spr(world,"rig:hero:%s:feet_%s"%[feet[0],gait],pos,3,phase,feet[1],mod)
+		anim = "upper_"+anim
 	Pix.spr(world, "rig:%s:%s:%s" % [style, df[0], anim], pos, 3, frame, df[1], mod)
 
 
@@ -4977,18 +4998,18 @@ func _draw_hero() -> void:
 		anim = "sneak"
 		frame = 0
 	elif h.kick_t > 0.0:
-		anim = "kick"
-		frame = clampi(int((1.0 - h.kick_t / 0.36) * 4.0), 0, 3)
+		anim = "smooth_kick"
+		frame = clampi(roundi((1.0 - h.kick_t / 0.36) * 24), 0, 24)
 	elif h.td_t > 0.0:
-		anim = "takedown"
-		frame = clampi(int((1.0 - h.td_t / 0.42) * 4.0), 0, 3)
+		anim = "smooth_takedown"
+		frame = clampi(roundi((1.0 - h.td_t / 0.42) * 24), 0, 24)
 	elif h.hurt_t > 0.0:
 		anim = "hurt"
 		frame = 0 if h.hurt_t > 0.14 else 1
 	elif h.atk_t > 0.0:
 		anim = "smooth_"+_atk_anim()
 		frame = clampi(roundi((1.0 - h.atk_t / h.atk_dur) * 24.0), 0, 24)
-	elif h.fired and h.atk_cd>0 and _weapon_def().kind=="gun" and not h.moving and h.pick==null and h.steal==null and h.carry==null:
+	elif h.fired and h.atk_cd>0 and _weapon_def().kind=="gun" and h.pick==null and h.steal==null and h.carry==null:
 		anim = "smooth_reload"
 		frame = roundi(_reload_phase()*24)
 	elif h.steal != null:
@@ -5009,7 +5030,7 @@ func _draw_hero() -> void:
 		frame = int(h.t * 5.0) % 2
 	elif h.moving:
 		anim = "prowl" if h.sneaking else "stride"
-		frame = int(h.stride_distance/(5.4 if h.sneaking else 7.0))%12
+		frame = int(h.gait)
 	else:
 		anim = "crouch" if h.sneaking else "idle"
 		frame = int(h.t * 1.5) % 2
@@ -5033,7 +5054,8 @@ func _draw_hero() -> void:
 		c.draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 	if h.atk_t>0 and h.spin:
 		face += TAU * smoothstep(0.0,1.0,1.0-h.atk_t/h.atk_dur)
-	hero_look = [style, anim, frame,face]
+	var motion := h.step_dir if h.moving and not h.dead and h.kick_t<=0 and h.roll_t<=0 and h.cover_t<=0 and h.faint_t<=0 else Vector2.ZERO
+	hero_look = [style,anim if motion.is_zero_approx() else "upper_"+anim,frame,face]
 	# если вор смотрит от нас, оружие за телом
 	var back_view: bool = String(Pix.Thief.facing(Vector2.from_angle(face))[0]) in ["up", "ne"]
 	var rest_spear: bool = h.atk_t <= 0.0 and _stolen_active() and h.weapon["id"] == "spear" and h.carry == null
@@ -5041,10 +5063,11 @@ func _draw_hero() -> void:
 	if behind and not h.dead and h.roll_t <= 0.0 and h.cover_t <= 0.0:
 		_draw_hero_weapon()
 		_draw_hero_hold()
+	var gait := "prowl" if h.sneaking else "stride"
 	if h.atk_t > 0.0 and h.spin:
 		# круговой удар саблей: вор крутится на месте
 		var sp := 1.0 - h.atk_t / h.atk_dur
-		_spr_rig(style,face,anim,frame,h.pos,mod)
+		_spr_rig(style,face,anim,frame,h.pos,mod,motion,gait,int(h.gait))
 		c.draw_arc(h.pos + Vector2(0, -34), 110.0, 0.0, TAU * sp, 24, Color(1, 1, 1, 0.5), 6.0)
 	elif h.roll_t > 0.0:
 		var prog := 1.0 - h.roll_t / 0.3
@@ -5054,7 +5077,7 @@ func _draw_hero() -> void:
 		_spr_rig(style, face, anim, frame, Vector2(0, 34), mod)
 		c.draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 	else:
-		_spr_rig(style, face, anim, frame, h.pos, mod)
+		_spr_rig(style,face,anim,frame,h.pos,mod,motion,gait,int(h.gait))
 	if h.cover_t > 0.0:
 		# голова спрятана в чапан: на полу просто полосатая куча
 		c.draw_set_transform(h.pos + Vector2(0, -16), 0.0, Vector2(1.5, 0.6))
@@ -5084,6 +5107,8 @@ func _atk_anim() -> String:
 	var w := _weapon_def()
 	if hero.throwing: return "stab"
 	if w.kind=="gun": return "fire"
+	if hero.spin: return "pivot"
+	if hero.parried: return "brace"
 	if hero.reverse_cut: return "return_cut"
 	if w["kind"] == "sling":
 		return "throw"
@@ -5165,11 +5190,12 @@ func _draw_enemy(e: Enemy) -> void:
 		anim = "alert"
 		frame = clampi(int((1.0 - e.jump / 0.45) * 3.0), 0, 2)
 	elif e.windup > 0.0:
-		anim = "slash" if e.wid in ["sabre", "mace"] else "stab"
-		frame = 0
+		anim = "smooth_slash" if e.wid in ["sabre", "mace"] else "smooth_stab"
+		var duration := 0.7 if e.type=="archer" else (0.5 if e.armed else 0.32)
+		frame = roundi(5*smoothstep(0,duration,duration-e.windup))
 	elif e.swing > 0.0:
 		anim = "smooth_slash" if e.wid in ["sabre", "mace"] else "smooth_stab"
-		frame = clampi(roundi((1.0 - e.swing / 0.3) * 24), 0, 24)
+		frame = clampi(5+roundi((1.0 - e.swing / 0.3) * 19), 5, 24)
 	elif e.stun > 0.0:
 		# оглушён: шатается, над головой кружат звёздочки
 		anim = "hurt"
@@ -5180,7 +5206,7 @@ func _draw_enemy(e: Enemy) -> void:
 	elif e.moving:
 		var fast := e.state in ["chase", "grab", "flee"]
 		anim = "dash" if fast else "stride"
-		frame = int(e.t * (36.0 if fast else 24.0)) % 12
+		frame = int(e.gait)
 	elif e.anim == "steal":
 		anim = "steal"
 		frame = int(e.t * 5.0) % 4
@@ -5218,13 +5244,16 @@ func _draw_enemy(e: Enemy) -> void:
 	# копьё в дозоре стоит за плечом, чтобы древко не пересекало лицо
 	var rest_spear: bool = e.type == "guard" and e.wid != "sabre" and e.armed and not e.dead and not (e.windup > 0.0 or e.swing > 0.0 or e.state == "chase")
 	var behind: bool = back_view or rest_spear
+	var motion := e.step_dir if e.moving and not e.dead else Vector2.ZERO
+	var pose := anim if motion.is_zero_approx() else "upper_"+anim
 	if behind:
-		_draw_enemy_weapon(e, style, anim, frame)
-	_spr_rig(style, e.face, anim, frame, e.pos + Vector2(0, 0 if not e.dead else 8), mod)
+		_draw_enemy_weapon(e,style,pose,frame)
+	var gait := "dash" if e.state in ["chase","grab","flee"] else "stride"
+	_spr_rig(style,e.face,anim,frame,e.pos+Vector2(0,8 if e.dead else 0),mod,motion,gait,int(e.gait))
 	if not behind:
-		_draw_enemy_weapon(e, style, anim, frame)
+		_draw_enemy_weapon(e,style,pose,frame)
 	elif rest_spear and not back_view:
-		Pix.fist(c, _hand(style, anim, frame, e.face, e.pos), Rig.STYLES[style]["skin"])
+		Pix.fist(c, _hand(style, pose, frame, e.face, e.pos), Rig.STYLES[style]["skin"])
 	if e.type == "watch":
 		if e.dead:
 			Pix.spr(c, "lantern", e.pos + Vector2(30, 4), 3, 1)
@@ -11779,6 +11808,7 @@ func _run_scenarios() -> void:
 	var ok34: bool = spawn34 and walk34 and leash34 and chase34 and whistle34 and kill34 and loot34ok and up34
 	out.append("34 coop spawn=%s walk=%s leash=%s guard_chases_p2=%s whistle=%s backstab=%s shared_loot=%s revive=%s ok=%s" % [str(spawn34), str(walk34), str(leash34), str(chase34), str(whistle34), str(kill34), str(loot34ok), str(up34), str(ok34)])
 	out.append("35 streets ok=%s" % str(preload("res://tools/streets_test.gd").run(self)))
+	out.append("40 footwork ok=%s"%str(preload("res://tools/footwork_test.gd").run(self)))
 	out.append("39 duel ok=%s"%str(preload("res://tools/duel_test.gd").run(self)))
 	out.append("38 workshop ok=%s"%str(preload("res://tools/workshop_test.gd").run(self)))
 	out.append("36 atmosphere ok=%s" % str(preload("res://tools/atmosphere_test.gd").run(self)))

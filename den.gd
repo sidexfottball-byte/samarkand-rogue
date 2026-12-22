@@ -39,6 +39,7 @@ const SALE_REAIM_SQ := 144.0
 var pos := START
 var face := Vector2.DOWN
 var motion := Vector2.ZERO
+var gait := 0.0
 var used := false          # вор хоть раз что-то сделал в этот заход (для обучения)
 var pops: Array = []       # короткие всплывающие слова
 var tex := {}
@@ -671,13 +672,17 @@ func update(g, dt: float) -> void:
 			solids.append(o["solid"])
 	motion = g.inp["move"].limit_length(1.0)
 	if not cook.is_empty():
+		motion = Vector2.ZERO
 		_order_reveal = 0.0
 		_sale_target = {}
 		_tick_cook(g, dt)
 		return
 	if motion.length() > 0.0:
 		face = motion
+		var before := pos
 		pos = walk(g, pos, motion * SPEED * dt, solids)
+		gait = fposmod(gait+pos.distance_to(before)/5.0,12.0)
+		motion = before.direction_to(pos)
 	if carry != "":
 		_order_reveal = 0.0
 		_sale_target = {}
@@ -802,14 +807,14 @@ func draw(g, c) -> void:
 	var hero_done := false
 	for o in order:
 		if not hero_done and o["pos"].y > pos.y:
-			g.streets.person(c, g._hero_style(), pos, motion if motion.length() > 0.0 else face, g.time, motion.length() == 0.0)
+			g.streets.person(c, g._hero_style(), pos, motion if motion.length() > 0.0 else face, g.time, motion.length() == 0.0,gait)
 			hero_done = true
 		if preview_order and o["kind"] == "board":
 			_draw_unclaimed_orders(g, c, o["pos"])
 		else:
 			_draw_object(g, c, o)
 	if not hero_done:
-		g.streets.person(c, g._hero_style(), pos, motion if motion.length() > 0.0 else face, g.time, motion.length() == 0.0)
+		g.streets.person(c, g._hero_style(), pos, motion if motion.length() > 0.0 else face, g.time, motion.length() == 0.0,gait)
 	for o in list:
 		var price: int = o.get("price", -1)
 		if price > 0 and o["kind"] != "scribe" and o["kind"] != "table":

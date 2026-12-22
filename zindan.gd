@@ -18,6 +18,7 @@ const DOOR := Vector2(870, 300)
 var pos := START
 var face := Vector2.DOWN
 var motion := Vector2.ZERO
+var gait := 0.0
 var key := false        # ключ у вора
 var scoops := 0
 var lock := {}          # полоска, пока тянется ключ
@@ -64,7 +65,10 @@ func update(g, dt: float) -> void:
 	motion = g.inp["move"].limit_length(1.0)
 	if motion.length() > 0.1:
 		face = motion
+		var before := pos
 		pos = (pos + motion * SPEED * dt).clamp(CELL.position, CELL.end)
+		gait = fposmod(gait+pos.distance_to(before)/5.0,12.0)
+		motion = before.direction_to(pos)
 		lock = {}
 	if not lock.is_empty():
 		_tick_lock(g, dt)
@@ -181,7 +185,7 @@ func draw(g, c) -> void:
 	Pix.shadow(c, pos, 20.0, 0.5)
 	var look: Array = Pix.Thief.facing(face)
 	var moving := motion.length() > 0.1
-	Pix.spr(c, "rig:%s:%s:%s" % [g._hero_style(), look[0], "stride" if moving else "breathe"], pos.round(), 3, int(g.time * (24 if moving else 5)) % (12 if moving else 16), look[1])
+	Pix.spr(c, "rig:%s:%s:%s" % [g._hero_style(), look[0], "stride" if moving else "breathe"], pos.round(), 3, int(gait) if moving else int(g.time*5)%16, look[1])
 	# решётка и дверь
 	for k in 14:
 		var y := 150 + k * 33
