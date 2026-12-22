@@ -391,6 +391,8 @@ var floaters: Array = []
 var msgs: Array = []
 var world: Node2D
 var light_mat: ShaderMaterial
+var floor_layer: Node2D      # мостовая и тени на ней
+var puddles                  # лужи и отражения
 var world_top: Node2D        # слой поверх света: подсказки и метки
 var lights_cache: Array = []
 var cam := Vector2.ZERO
@@ -585,6 +587,13 @@ func _ready() -> void:
 				var pr := kv.split(":")
 				if pr.size() == 2:
 					up[pr[0]] = int(pr[1])
+	# снизу вверх: мостовая, отражения в лужах, всё остальное
+	floor_layer = Node2D.new()
+	floor_layer.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	floor_layer.draw.connect(_draw_floor)
+	add_child(floor_layer)
+	puddles = load("res://puddles.gd").new()
+	add_child(puddles.start(self))
 	world = Node2D.new()
 	world.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	world.draw.connect(_draw_world)
@@ -1120,6 +1129,7 @@ func _load_district() -> void:
 		if a.get("own", false):
 			a["pos"] = hero.pos + Vector2(-40, 16)
 	air.setup(self)
+	puddles.fill()
 	if shot_tp.x >= 0.0:
 		hero.pos = shot_tp * TS
 	_bake_light()
@@ -2418,6 +2428,7 @@ func _process(delta: float) -> void:
 			mode_t = last_mode_time
 		Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 		world.queue_redraw()
+		floor_layer.queue_redraw()
 		world_top.queue_redraw()
 		return
 	if live:
@@ -2452,6 +2463,8 @@ func _process(delta: float) -> void:
 	_update_amb()
 	_update_music(dt)
 	world.queue_redraw()
+	floor_layer.queue_redraw()
+	puddles.refresh()
 	world_top.queue_redraw()
 	if shotdir != "":
 		_event_shots()
@@ -2699,6 +2712,7 @@ func _update_cam(dt: float) -> void:
 		cam = Vector2.ZERO
 		cam_f = cam
 		world.position = Vector2.ZERO if jail != null else -den.cam(self)
+		floor_layer.position = world.position
 		return
 	var focus := hero.pos
 	if p2 != null and not hero.dead and not _p2_afk():
@@ -2710,6 +2724,8 @@ func _update_cam(dt: float) -> void:
 	cam = cam_f.round()
 	world.position = -cam + (Vector2(randf() - 0.5, randf() - 0.5) * shake * 14.0).round()
 	world_top.position = world.position
+	floor_layer.position = world.position
+	puddles.node.position = world.position
 
 
 # ---------- столкновения ----------
@@ -4734,12 +4750,17 @@ func _spr_rig(style: String, face: float, anim: String, frame: int, pos: Vector2
 	# ночью люди чуть светлее мостовой: силуэт и лицо читаются и в тени
 	var lift := _skin_light(pos)
 	mod = Color(mod.r * lift.r, mod.g * lift.g, mod.b * lift.b, mod.a)
+	var shine: bool = mode != "lair" and puddles.near(pos) and air.outside(self, pos)
 	if not step_dir.is_zero_approx():
 		# Ступни направлены по ходу движения, оружие и голова следуют за прицелом.
 		var feet := Pix.Thief.facing(step_dir)
 		Pix.spr(world,"rig:%s:%s:feet_%s"%[style,feet[0],gait],pos,3,phase,feet[1],mod)
+		if shine:
+			puddles.add("rig:%s:%s:feet_%s"%[style,feet[0],gait],pos,3,phase,feet[1],Color(mod,mod.a))
 		anim = "upper_"+anim
 	Pix.spr(world, "rig:%s:%s:%s" % [style, df[0], anim], pos, 3, frame, df[1], mod)
+	if shine:
+		puddles.add("rig:%s:%s:%s" % [style, df[0], anim], pos, 3, frame, df[1], mod)
 
 
 func _in_view(p: Vector2, margin: float = 120.0) -> bool:
@@ -4747,15 +4768,33 @@ func _in_view(p: Vector2, margin: float = 120.0) -> bool:
 	return sp.x > -margin and sp.x < 1280.0 + margin and sp.y > -margin - 120.0 and sp.y < 720.0 + margin + 120.0
 
 
+func _draw_floor() -> void:
+	if mode in ["title", "name", "settings", "diff", "lair"]:
+		return
+	floor_layer.draw_texture_rect(lvl.texture, Rect2(Vector2.ZERO, Vector2(Lvl.W, Lvl.H) * TS), false)
+	air.ground(self, floor_layer)
+
+
+# то, что отразится в воде этого кадра
+func _mirror_prop(p: Dictionary) -> void:
+	var nm: String = p["name"]
+	if nm in ["stall", "lampstand", "pillar", "tut", "barrel", "hbarrel", "plant", "jug", "crate"] and puddles.near(p["pos"]) and air.outside(self, p["pos"]):
+		var pos: Vector2 = p["pos"]
+		if nm == "stall":
+			puddles.add("awning", pos + Vector2(0, 24), 3, int(pos.x / 48.0) % 4 * 8, false, Color(1, 1, 1, 0.9))
+			puddles.add("stall", pos, 3, 4, false, Color(0.9, 0.9, 0.95, 0.9))
+		else:
+			puddles.add(nm, pos, 3, 0, false, Color(0.95, 0.95, 1.0, 0.9))
+
+
 func _draw_world() -> void:
 	var c := world
+	puddles.list.clear()
 	if mode in ["title", "name", "settings", "diff"]:
 		return
 	if mode == "lair":
 		_draw_lair()
 		return
-	c.draw_texture_rect(lvl.texture, Rect2(Vector2.ZERO, Vector2(Lvl.W, Lvl.H) * TS), false)
-	air.ground(self,c)
 	# пламя факелов
 	for tp: Vector2 in lvl.torches:
 		if _in_view(tp, 60.0):
@@ -4818,6 +4857,7 @@ func _draw_world() -> void:
 		match it[1]:
 			"prop":
 				_draw_prop(it[2])
+				_mirror_prop(it[2])
 			"enemy":
 				_draw_enemy(it[2])
 				if it[2].boss != "" and not it[2].dead:

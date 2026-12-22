@@ -119,7 +119,7 @@ func update(g,dt: float):
 	rain = strength if kind==1 else 0
 	mist = strength if kind==2 else 0
 	sand = strength if kind==3 else 0
-	wet = move_toward(wet,rain,dt*(0.25 if rain>wet else 0.022))
+	wet = move_toward(wet,rain,dt*(0.25 if rain>wet else 0.007))
 	if forced>=0:
 		wet = rain
 	beam = sun*(1.0-strength*0.91)
@@ -232,19 +232,6 @@ func ground(g,c):
 		for e in g.enemies:
 			if not e.dead and g._in_view(e.pos,60): fire_shadow(g,c,e.pos)
 		if g.hero.hide==null: fire_shadow(g,c,g.hero.pos)
-	if wet>0.02:
-		for p in patches:
-			if not g._in_view(p):
-				continue
-			for i in 9:
-				var w := roundi((1.0-absf(i-4.0)/5.5)*55+sin(p.x+i)*7)
-				c.draw_rect(Rect2(p.x-w,p.y+3*i,w*2,3),Color(0.36,0.62,0.77,0.36*wet))
-				if i%2==0:
-					c.draw_rect(Rect2(p.x-w+7,p.y+3*i,14+i,2),Color(0.76,0.9,1,0.57*wet))
-			var hero: Vector2 = g.hero.pos
-			if absf(hero.x-p.x)<39 and absf(hero.y-p.y)<20:
-				for k in 6:
-					c.draw_rect(Rect2(hero.x-10+sin(elapsed*6+k)*3,p.y+4*k,19,3),Color(0.1,0.09,0.2,0.44*wet))
 	for m in marks:
 		var age := elapsed-m.z
 		c.draw_rect(Rect2(m.x-3,m.y-6,7,10),Color(0.09,0.055,0.08,0.35*(1-age/4.5)))
