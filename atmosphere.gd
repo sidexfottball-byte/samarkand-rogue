@@ -13,6 +13,7 @@ var rain := 0.0
 var mist := 0.0
 var sand := 0.0
 var wet := 0.0
+var snowy := false
 var sun := 0.0
 var amber := 0.0
 var slant := 0.0
@@ -119,8 +120,9 @@ func update(g,dt: float):
 	rain = strength if kind==1 else 0
 	mist = strength if kind==2 else 0
 	sand = strength if kind==3 else 0
-	wet = move_toward(wet,rain,dt*(0.25 if rain>wet else 0.007))
-	if forced>=0:
+	snowy = g.lvl != null and g.lvl.season==3
+	wet = 0.0 if snowy else move_toward(wet,rain,dt*(0.25 if rain>wet else 0.007))
+	if forced>=0 and not snowy:
 		wet = rain
 	beam = sun*(1.0-strength*0.91)
 	sky = Color("98b4ed").lerp(Color("ffdfaa"),sun).lerp(Color("ff9750"),amber)
@@ -209,7 +211,7 @@ func ground(g,c):
 	for at in fruit_trees:
 		if not g._in_view(at,180): continue
 		City.treeshade(c,at,delta(108),0.22+beam*0.27,wind)
-		Pix.sway(c,"anar",at,3,0,gust(at)*5.0)
+		Pix.sway(c,"anar",at,3,g.lvl.season,gust(at)*5.0)
 	garlands(g,c)
 	if beam>0 and g._in_view(cloud_center(),500):
 		c.draw_set_transform(cloud_center(),0,Vector2(1,0.526))
@@ -363,16 +365,46 @@ func airborne(g,c,o: Vector2):
 				shaft(c,p,Vector2(dx,high),112,beam*0.47)
 				shaft(c,p+Vector2(86,0),Vector2(dx,high*0.91),24,beam*0.33)
 	weather_pass(c,o)
-	for i in 14:
-		var p := o+Vector2(fposmod(i*193+elapsed*(23.0+2*i)-o.x*1.12,1340)-30,fposmod(i*73+elapsed*31+22*sin(elapsed+i)-o.y*1.12,800)-40)
-		c.draw_rect(Rect2(p.round(),Vector2(4+3*(i%3),4)),Color(0.94,0.66,0.26,0.38))
+	drifting(g,c,o)
+
+# что несёт ветер: лепестки весной, пыль летом, листья осенью, снежинки зимой
+func drifting(g,c,o: Vector2):
+	var s: int = g.lvl.season
+	var n: int = [26,14,30,90][s]
+	for i in n:
+		var fall: float = [27.0,0.0,46.0,58.0+i%5*9][s]
+		var blow: float = [30.0,23.0,26.0,16.0][s]+2*(i%9)
+		var p := o+Vector2(fposmod(i*193+elapsed*blow+(14*sin(elapsed*1.6+i) if s!=1 else 0.0)-o.x*1.12,1340)-30,fposmod(i*73+elapsed*(31+fall)+22*sin(elapsed+i)-o.y*1.12,800)-40)
+		p = (p/1.5).round()*1.5
+		match s:
+			0:
+				var w := 3.0+1.5*(int(elapsed*3+i)%2)
+				c.draw_rect(Rect2(p,Vector2(w,3)),Color("f6b9cb") if i%3 else Color("fff2f4"))
+				c.draw_rect(Rect2(p+Vector2(1.5,3),Vector2(1.5,1.5)),Color("d07a98"))
+			2:
+				var dye: Color = [Color("d9862c"),Color("b9502a"),Color("e8b83c")][i%3]
+				var flip := int(elapsed*4+i)%2
+				c.draw_rect(Rect2(p,Vector2(7.5,3) if flip else Vector2(3,6)),dye)
+				c.draw_rect(Rect2(p+(Vector2(6,1.5) if flip else Vector2(1.5,6)),Vector2(1.5,1.5)),dye.darkened(0.4))
+			3:
+				var q := 1.5*(1+i%3)
+				c.draw_rect(Rect2(p,Vector2(q,q)),Color(0.94,0.97,1.0,0.85))
+			_:
+				c.draw_rect(Rect2(p.round(),Vector2(4+3*(i%3),4)),Color(0.94,0.66,0.26,0.38))
 
 func weather_pass(c,o: Vector2):
 	if strength<0.01:
 		return
 	var color := Color("57719c") if rain>0 else (Color("abb9cb") if mist>0 else Color("e7a056"))
 	c.draw_rect(Rect2(o-Vector2(32,32),Vector2(1344,784)),Color(color,rain*0.14+mist*0.18+sand*0.25))
-	if rain>0 or sand>0:
+	if rain>0 and snowy:
+		# снегопад вместо ливня
+		for k in 190:
+			var rate := 0.7+(k%7)*0.09
+			var p := Vector2(k*163,k*307)+Vector2(-60+26*sin(elapsed*0.8+k),120)*rate*elapsed-o*(1.0+0.07*(k%3))
+			var w := 1.5*(1+k%4)
+			c.draw_rect(Rect2(((o+Vector2(fposmod(p.x,1370)-45,fposmod(p.y,810)-45))/1.5).round()*1.5,Vector2(w,w)),Color(0.95,0.98,1,strength*(0.55+0.1*(k%4))))
+	elif rain>0 or sand>0:
 		for k in 230:
 			var rate := 0.7+(k%7)*0.09
 			var flow := Vector2(-210,620) if rain>0 else Vector2(510,-27)

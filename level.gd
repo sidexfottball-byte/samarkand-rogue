@@ -139,6 +139,7 @@ var torches: Array = []       # Vector2, мировые координаты п�
 var texture: ImageTexture
 var astar: AStarGrid2D
 var gate_tile := Vector2i(56, 6)
+var season := 1
 var gate_pos := Vector2(57.0 * 48.0, 9.4 * 48.0)
 var start_pos := Vector2(6.5, 35.5)
 var bell_pos := Vector2(20.5, 34.6)
@@ -356,6 +357,7 @@ func _bake() -> void:
 		im.blend_rect(tb, Rect2i(Vector2i.ZERO, tb.get_size()), Vector2i(cx - 4, top + 24))
 		torches.append(Vector2(c.x * TILE + 9, (c.y - 1) * TILE + 15) * 3.0)
 	M.gate(im, p, gate_tile.x * N, gate_tile.y * N)
+	preload("res://seasons.gd").paint(im, self, season)
 	texture = ImageTexture.create_from_image(im)
 
 

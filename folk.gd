@@ -223,6 +223,25 @@ func draw_air(c: CanvasItem) -> void:
 					c.draw_rect(Rect2((p / 1.5).round() * 1.5 + Vector2(-1.5, -1.5), Vector2(1.5, 1.5)), Color(0.8, 0.85, 0.95, 0.5))
 
 
+	if g.lvl.season == 3:
+		# на морозе видно дыхание
+		for e in g.enemies + kids:
+			if not e.dead and g._in_view(e.pos, 40.0):
+				_breath(c, e.pos, e.face, e.t + e.pos.x * 0.0)
+		if g.hero.hide == null:
+			_breath(c, g.hero.pos, g.hero.face, t)
+
+
+func _breath(c: CanvasItem, at: Vector2, face: float, clock: float) -> void:
+	var ph := fmod(clock, 2.6)
+	if ph > 1.0:
+		return
+	var d := Vector2.from_angle(face)
+	var p := at + Vector2(d.x * (13 + 15 * ph), -58 + d.y * 6 - 8 * ph)
+	var s := roundf((7.0 + 10.0 * ph) / 1.5) * 1.5
+	c.draw_texture_rect(g.juice.puffs[clampi(int(ph * 5.0), 0, 4)], Rect2((p / 1.5).round() * 1.5 - Vector2(s, s) * 0.5, Vector2(s, s)), false, Color(0.95, 0.98, 1.0, 0.55 * (1.0 - ph)))
+
+
 func _cloud(c: CanvasItem, at: Vector2, n: int, high: float, wide: float, col: Color, wind: float) -> void:
 	for k in n:
 		var ph := fposmod(t * 0.42 + float(k) / n + at.x * 0.013, 1.0)

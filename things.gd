@@ -38,7 +38,7 @@ static func make(name: String, frame: int) -> Image:
 		"f_sunduk": return F.rim(_chest(24, 20))
 		"torch": return F.rim(_torch())
 		"flame": return _flame(frame)
-		"tut", "anar": return F.rim(_tree(name))
+		"tut", "anar": return F.rim(_tree(name, frame))
 		"lampstand": return F.rim(_lampstand())
 		"lantern": return F.rim(_lantern(frame == 0))
 		"hatch": return F.rim(_hatch())
@@ -528,7 +528,8 @@ static func _flame(frame: int) -> Image:
 	return i
 
 
-static func _tree(name: String) -> Image:
+# season: 0 весна, 1 лето, 2 осень, 3 зима
+static func _tree(name: String, season := 1) -> Image:
 	var i := F.blank(84, 92)
 	var bark := Color("7d4d39")
 	# корни
@@ -553,6 +554,13 @@ static func _tree(name: String) -> Image:
 	var g := [Color("1c4038"), Color("285742"), Color("3b7641"), Color("639a40"), Color("9cc052")]
 	if name == "anar":
 		g = [Color("1f4537"), Color("2f603c"), Color("4a7f3c"), Color("7ba342"), Color("b9c956")]
+	if season == 3:
+		return _bare(i, bark)
+	if season == 0:
+		# урюк в цвету: розово-белая пена; тутовник в молодой листве
+		g = [Color("a4567a"), Color("cf7f9f"), Color("eda9bf"), Color("f9d3dd"), Color("fff6f5")] if name == "anar" else [Color("2a5a34"), Color("3f7d3a"), Color("66a344"), Color("93c653"), Color("c8e678")]
+	elif season == 2:
+		g = [Color("6a2a20"), Color("9c3f22"), Color("cc6a28"), Color("e79a34"), Color("f5cc58")] if name == "anar" else [Color("5e3a1e"), Color("8f5a22"), Color("c08a2a"), Color("dfb23c"), Color("f2da74")]
 	var spots := [[18, 40, 16, 13], [66, 40, 16, 13], [42, 44, 20, 12], [27, 27, 19, 15], [58, 27, 19, 15], [42, 16, 22, 14], [42, 31, 24, 15]]
 	for k in spots.size():
 		var s: Array = spots[k]
@@ -567,6 +575,15 @@ static func _tree(name: String) -> Image:
 		var v := 12 + int(F.h(k, 4, 92) * 36)
 		if i.get_pixel(clampi(u, 0, 83), v).a < 0.5:
 			continue
+		if season == 0:
+			if name == "anar":
+				# отдельные цветы: пять лепестков и тёмная серединка
+				F.box(i, u - 1, v, 3, 1, Color("fffaf8"))
+				F.box(i, u, v - 1, 1, 3, Color("fffaf8"))
+				F.px(i, u, v, Color("b23a62"))
+			continue
+		if season == 2 and k % 3 > 0:
+			continue
 		if name == "anar":
 			F.ell(i, u, v, 3.2, 3.2, Color("8f2a2b"))
 			F.ell(i, u - 0.6, v - 0.6, 2.4, 2.4, Color("d8462f"))
@@ -579,6 +596,24 @@ static func _tree(name: String) -> Image:
 			F.px(i, u, v + 1, Color("7c3a68"))
 			F.px(i, u, v, Color("e3a6bf"))
 			F.px(i, u + 1, v + 3, Color("7c3a68"))
+	return i
+
+
+# зимнее дерево: голые ветви, на каждой снег
+static func _bare(i: Image, bark: Color) -> Image:
+	var tips := [[42, 58, 42, 26, 4], [42, 56, 20, 34, 4], [42, 56, 64, 34, 4], [42, 38, 28, 16, 3], [42, 36, 57, 14, 3], [42, 28, 43, 6, 2], [22, 36, 8, 26, 2], [22, 36, 18, 18, 2], [62, 36, 77, 25, 2], [62, 36, 67, 18, 2], [30, 20, 18, 10, 2], [56, 18, 68, 8, 2], [28, 40, 10, 42, 2], [56, 41, 74, 42, 2], [36, 28, 34, 8, 1], [50, 26, 52, 4, 1]]
+	for t in tips:
+		F.line(i, Vector2(t[0], t[1]), Vector2(t[2], t[3]), t[4] + 1, F.tone(bark, -0.35))
+		F.line(i, Vector2(t[0], t[1]), Vector2(t[2], t[3]), t[4], F.tone(bark, -0.08))
+	for t in tips:
+		var a := Vector2(t[0], t[1])
+		var b := Vector2(t[2], t[3])
+		for k in 14:
+			var q := a.lerp(b, 0.2 + k * 0.058).round()
+			if F.h(k, int(b.x), 441) < 0.82:
+				F.box(i, int(q.x) - 1, int(q.y) - 2, 3, 2, Color("eef4fc"))
+				F.px(i, int(q.x) + 1, int(q.y) - 1, Color("b4c4e0"))
+	F.ell(i, 42, 88, 13, 2.4, Color("dfe8f5"))
 	return i
 
 

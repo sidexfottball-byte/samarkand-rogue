@@ -565,6 +565,8 @@ func _ready() -> void:
 			shotdir = a.substr(10)
 		if a.begins_with("--wait="):
 			shot_wait = float(a.substr(7))
+		if a.begins_with("--season="):
+			season_force = int(a.substr(9))
 		if a.begins_with("--film="):
 			film = int(a.substr(7))       # сколько кадров снять подряд
 		if a == "--clean":
@@ -1037,6 +1039,7 @@ func _load_district() -> void:
 	lvl = Lvl.new()
 	lvl.key = dk
 	lvl.route_variant = runs%3 if dk in ["mahalla","bazaar"] else 0
+	lvl.season = season()
 	lvl.build()
 	RenderingServer.set_default_clear_color(Pix.PAL[dk]["void"])
 	enemies = []
@@ -1839,6 +1842,7 @@ func _kick(aim: Vector2) -> void:
 	h.atk_hit = true
 	_sfx("whoosh", null, -6.0, 0.2)
 	_noise(h.pos, 3.0 * _quiet_k(), true)
+	_smash_around(KICK_RANGE, 2.2)
 	var best: Enemy = null
 	var bd := KICK_RANGE
 	for e: Enemy in enemies:
@@ -3371,9 +3375,59 @@ func _hero_strike() -> void:
 				_hurt_enemy(e, 1, to.normalized(), 0.0)
 			if spin:
 				e.kb = to.normalized() * 420.0
+	if _smash_around(float(w["range"]), 6.3 if spin else float(w["arc"])):
+		juice.bump(Vector2.from_angle(h.face), 3.0)
 	if hit_any:
 		_use_weapon()
 		shake = maxf(shake, 0.12)
+
+
+# ---------- бьющееся ----------
+# Кувшины, цветочные горшки, ящики и бочки разлетаются от удара. Грохот слышен: этим можно и выдать себя, и отвлечь стражу.
+const FRAGILE := {
+	"urn": {"noise": 4.0, "sfx": "click", "n": 14, "cols": [Color("c8794a"), Color("8f4a2c"), Color("e0a06a"), Color("2f7f8f")]},
+	"plant": {"noise": 4.0, "sfx": "click", "n": 13, "cols": [Color("b8623a"), Color("7c3f28"), Color("4f8a3c"), Color("4a3226")]},
+	"crate": {"noise": 5.0, "sfx": "thud", "n": 15, "cols": [Color("a8713f"), Color("7a4c2a"), Color("d09a5c")]},
+	"barrel": {"noise": 5.0, "sfx": "thud", "n": 16, "cols": [Color("8a5a34"), Color("5f3b24"), Color("b98048"), Color("6d7486")]},
+}
+
+
+func _fragile(p: Dictionary) -> bool:
+	return p["kind"] == "deco" and FRAGILE.has(p["name"]) and not p.get("broken", false) and p.get("hide", "") == ""
+
+
+func _smash_around(reach: float, arc: float) -> bool:
+	var any := false
+	for p in props:
+		if not _fragile(p):
+			continue
+		var to: Vector2 = p["pos"] + Vector2(0, -8) - hero.pos
+		if to.length() < reach + 12.0 and (_angle_diff(hero.face, to.angle()) < arc * 0.5 or to.length() < 26.0):
+			_smash(p, to.normalized())
+			any = true
+	# задетый прилавок роняет фрукты
+	for p in props:
+		if p["name"] == "stall" and p["pos"].distance_to(hero.pos) < reach + 30.0 and _angle_diff(hero.face, (p["pos"] - hero.pos).angle()) < arc * 0.5:
+			for k in 3:
+				juice.roll(p["pos"] + Vector2(-20 + k * 20, 4), Pix.tex(["apple", "pear", "peach"][k]), Vector2.from_angle(hero.face))
+	return any
+
+
+func _smash(p: Dictionary, dir: Vector2) -> void:
+	var f: Dictionary = FRAGILE[p["name"]]
+	var at: Vector2 = p["pos"]
+	p["broken"] = true
+	p["cols"] = []
+	juice.chips(at + Vector2(0, -8), int(f["n"]), f["cols"], dir, 1.0, 26.0)
+	juice.dust(at, 6, dir, 1.1)
+	juice.star(at + Vector2(0, -20), 22.0)
+	if p["name"] in ["crate", "barrel"]:
+		var what: Array = [["apple", "pear"], ["peach", "apple"], ["onion", "onion"]][int(at.x / 48.0) % 3]
+		for k in 5:
+			juice.roll(at, Pix.tex(what[k % 2]), dir, 20.0)
+	_sfx(f["sfx"], at, 1.0, 0.2)
+	_sfx("hit", at, -6.0, 0.2)
+	_noise(at, float(f["noise"]), true)
 
 
 # вплотную со спины: тихо придушить, чем бы вор ни был вооружён
@@ -4643,6 +4697,15 @@ func _projectile_step(dt: float) -> void:
 				juice.chips(back, 5, [Color("a89a86"), Color("7f7264")], -(p["vel"] as Vector2).normalized(), 0.7, 3.0)
 				juice.dust(back, 3)
 			continue
+		if p["own"] == "hero" and p["kind"] in ["stone", "ball"]:
+			# камень разбивает кувшин или горшок и падает; ящикам он не страшен
+			for pr in props:
+				if pr["name"] in ["urn", "plant"] and _fragile(pr) and (pr["pos"] + Vector2(0, -12)).distance_to(p["pos"]) < 17.0:
+					_smash(pr, (p["vel"] as Vector2).normalized())
+					p["life"] = 0.0
+					break
+			if p["life"] <= 0.0:
+				continue
 		if p["own"] == "hero":
 			for e: Enemy in enemies:
 				if e.dead:
@@ -4713,6 +4776,8 @@ func _skin_light(at: Vector2) -> Color:
 func _sky_light() -> Color:
 	var sun: float = air.sun
 	var moon := Color(0.42, 0.51, 0.90)
+	if lvl != null and lvl.season == 3:
+		moon = Color(0.46, 0.53, 0.74)     # снег и так светлый: синевы меньше
 	var noon := Color(1.05, 1.01, 0.93)
 	var gold := Color(1.10, 0.80, 0.60)
 	var c := moon.lerp(noon, smoothstep(0.0, 0.75, sun)).lerp(gold, air.amber * 0.8)
@@ -4837,7 +4902,7 @@ func _mirror_prop(p: Dictionary) -> void:
 			puddles.add("awning", pos + Vector2(0, 24), 3, int(pos.x / 48.0) % 4 * 8, false, Color(1, 1, 1, 0.9))
 			puddles.add("stall", pos, 3, 4, false, Color(0.9, 0.9, 0.95, 0.9))
 		else:
-			puddles.add(nm, pos, 3, 0, false, Color(0.95, 0.95, 1.0, 0.9))
+			puddles.add(nm, pos, 3, lvl.season if nm == "tut" else 0, false, Color(0.95, 0.95, 1.0, 0.9))
 
 
 func _draw_world() -> void:
@@ -4889,6 +4954,8 @@ func _draw_world() -> void:
 	# список рисуемых: [y, kind, obj]
 	var ents := []
 	for p in props:
+		if p.get("broken", false):
+			continue
 		if p["taken"] and (p["kind"] in ["drop", "knives", "heart", "keyscroll", "furn", "animal", "snack", "keyring", "letter", "ring", "treat"] or p["name"] in PORTABLE or p["name"] == "coin"):
 			continue
 		if _in_view(p["pos"], 160.0):
@@ -5116,6 +5183,8 @@ func _draw_prop(p: Dictionary) -> void:
 				c.draw_rect(Rect2(at,Vector2(6,2)),dye.lightened(0.35))
 	else:
 		var variant := (int(pos.x/48)+int(pos.y/48)+runs)%4 if nm=="stall" else int(nm=="astrolabe" and p["taken"])
+		if nm=="tut":
+			variant = lvl.season
 		if nm=="stall" and p["kind"]=="trade":
 			variant += 4   # на прилавке лежит товар торговца, корзины не нужны
 		if nm in ["tut","plant"]:
@@ -5615,6 +5684,8 @@ func draw_hud(c: CanvasItem) -> void:
 	var dname: String = "%s  %d/%d" % [dtx["name"], district + 1, 2] if district < 2 else String(dtx["name"])
 	c.draw_string(f, Vector2(0, 34), dname, HORIZONTAL_ALIGNMENT_RIGHT, 1250.0, 18, Color("e8d2a0"))
 	var ctext := _clock_text()
+	var stext: String = Seasons.NAMES[season()]
+	c.draw_string(f, Vector2(1250.0 - f.get_string_size(stext, HORIZONTAL_ALIGNMENT_LEFT, -1, 14).x, 82), stext, HORIZONTAL_ALIGNMENT_LEFT, -1, 14, [Color("f7c9d6"), Color("cfe39a"), Color("f0b45a"), Color("cfe0f5")][season()])
 	_draw_sun_icon(c, Vector2(1250.0 - f.get_string_size(ctext, HORIZONTAL_ALIGNMENT_LEFT, -1, 15).x - 28.0, 57))
 	c.draw_string(f, Vector2(0, 63), ctext, HORIZONTAL_ALIGNMENT_RIGHT, 1250.0, 15, Color("ffe08a"))
 	var ry := 86.0
@@ -5969,6 +6040,7 @@ func _draw_sleep(c: CanvasItem) -> void:
 # если стражи рядом нет, торговец сам догоняет и вырывает товар.
 
 
+const Seasons := preload("res://seasons.gd")
 const DAY_DISTRICTS := ["bazaar", "shahizinda"]
 
 
@@ -8243,6 +8315,11 @@ func _sun_here() -> float:
 # как выглядит небо: рассвет виден в любом районе. Заметность вора по-прежнему считает _sun_here
 func _sun_seen() -> float:
 	return 0.0 if mode == "lair" else _sun()
+
+
+var season_force := -1       # снимки: --season=0..3
+func season() -> int:
+	return season_force if season_force >= 0 else Seasons.of_day(day_n)
 
 
 func _phase_name() -> String:
