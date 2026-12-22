@@ -155,12 +155,12 @@ static func pebble(im: Image, x: int, y: int, c: Color) -> void:
 
 # песок, наметённый к стене: точки редеют от стены к середине
 static func drift(im: Image, x: int, y: int, dir: Vector2i, c: Color, s: int) -> void:
-	for k in 46:
+	for k in 28:
 		var a := int(h(x + k, y, s) * T)
 		var d := int(pow(h(x, y + k, s + 1), 1.9) * 15.0)
 		var u := x + (a if dir.y != 0 else (d if dir.x > 0 else T - 1 - d))
 		var v := y + (a if dir.x != 0 else (d if dir.y > 0 else T - 1 - d))
-		box(im, u, v, 2 if d < 6 else 1, 1, tone(c, 0.24 if k % 3 else 0.10))
+		box(im, u, v, 2 if d < 6 else 1, 1, tone(c, 0.12 if k % 3 else -0.04))
 
 
 static func flagstones(im: Image, p: Dictionary, tx: int, ty: int) -> void:

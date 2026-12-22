@@ -170,6 +170,25 @@ func shade_at(p: Vector2) -> bool:
 func cloud_center() -> Vector2:
 	return Vector2(360+fposmod(elapsed*23+1000,4040)-620,1380+sin(elapsed*0.12)*194)
 
+# ночью тень человека падает от ближних огней: чем ближе огонь, тем она гуще
+func fire_shadow(g,c,p: Vector2):
+	var best := []
+	for t: Vector2 in g.lvl.torches: _weigh(best,p,t+Vector2(0,70),330.0,1.0)
+	for l: Vector4 in g.lamps: _weigh(best,p,Vector2(l.x,l.y+60),l.z,l.w)
+	best.sort_custom(func(m,n): return m[0]>n[0])
+	for k in mini(2,best.size()):
+		var way: Vector2 = (best[k][1]*Vector2(1,0.62)).normalized()*Vector2(1,0.7)
+		var far: float = 46.0+22.0*(1.0-best[k][0])
+		var side := Vector2(-way.y,way.x)*Vector2(9,6)+Vector2(4*absf(way.y),0)
+		var dark := Color(0.05,0.02,0.10,0.50*minf(1.0,best[k][0]*1.6)*(1.0-beam))
+		var at := p+Vector2(0,-3)
+		c.draw_polygon(PackedVector2Array([at-side,at+side,at+way*far+side*1.5,at+way*far*1.12,at+way*far-side*1.5]),PackedColorArray([dark,dark,Color(dark,dark.a*0.25),Color(dark,0.0),Color(dark,dark.a*0.25)]))
+
+func _weigh(best: Array,p: Vector2,at: Vector2,r: float,w: float):
+	var d := p-at
+	var t := 1.0-(d*Vector2(1,1.3)).length()/r
+	if t>0.06 and d.length()>12: best.append([t*w,d])
+
 func daylight(p: Vector2) -> float:
 	var dist := ((p-cloud_center())*Vector2(1,1.9)).length()
 	var cloud := (1.0-smoothstep(130,470,dist))*0.28*beam
@@ -209,6 +228,10 @@ func ground(g,c):
 				shadow(c,e.pos,23,55,0.32*beam)
 		if not shelter and g.hero.hide==null:
 			shadow(c,g.hero.pos,25,60,0.34*beam)
+	if beam<0.6:
+		for e in g.enemies:
+			if not e.dead and g._in_view(e.pos,60): fire_shadow(g,c,e.pos)
+		if g.hero.hide==null: fire_shadow(g,c,g.hero.pos)
 	if wet>0.02:
 		for p in patches:
 			if not g._in_view(p):

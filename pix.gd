@@ -21,8 +21,8 @@ const PAL := {
 		"glow": Color(1.0, 0.62, 0.25), "niche": true,
 	},
 	"registan": {
-		"name": "Регистан", "void": Color("0b0d1a"), "floor1": Color("46506e"), "floor2": Color("3f4964"),
-		"grout": Color("2a3048"), "hi": Color("5c6788"), "wall1": Color("b9a982"), "wall2": Color("a8986f"),
+		"name": "Регистан", "void": Color("0b0d1a"), "floor1": Color("958d98"), "floor2": Color("867f8f"),
+		"grout": Color("565062"), "hi": Color("b9b0b6"), "wall1": Color("b9a982"), "wall2": Color("a8986f"),
 		"mortar": Color("7d6f50"), "cornice": Color("d8c9a0"), "band1": Color("1d5fa8"), "band2": Color("17b0c4"),
 		"trim": Color("e6b422"), "carpet": Color("17508f"), "carpet2": Color("1d86b8"), "gold": Color("e6b422"),
 		"glow": Color(1.0, 0.7, 0.35), "niche": true,

@@ -170,12 +170,6 @@ func build() -> void:
 	for r in halls:
 		_carve(r[0], r[1], r[2], r[3])
 	city.plan(self)
-	if _tex_cache.has(cache_id):
-		texture = _tex_cache[cache_id][0]
-		torches = _tex_cache[cache_id][1]
-	else:
-		_bake()
-		_tex_cache[cache_id] = [texture, torches]
 	astar = AStarGrid2D.new()
 	astar.region = Rect2i(0, 0, W, H)
 	astar.cell_size = Vector2(1, 1)
@@ -185,6 +179,12 @@ func build() -> void:
 		for x in W:
 			if not is_floor(x, y):
 				astar.set_point_solid(Vector2i(x, y), true)
+	if _tex_cache.has(cache_id):
+		texture = _tex_cache[cache_id][0]
+		torches = _tex_cache[cache_id][1]
+	else:
+		_bake()
+		_tex_cache[cache_id] = [texture, torches]
 
 
 func _carve(x: int, y: int, w: int, h: int) -> void:
@@ -281,6 +281,8 @@ func _bake() -> void:
 			if not is_floor(x, y - 1):
 				F.drift(im, x * N, y * N + 6, Vector2i(0, 1), dust, 307)
 				F.skirt(im, x, y, glaze)
+	if key != "palace":
+		_trails(im, p)
 	# арыки и мостики
 	for a in d.get("ariks", []):
 		for yy in range(a[1], a[1] + a[3]):
@@ -355,6 +357,29 @@ func _bake() -> void:
 		torches.append(Vector2(c.x * TILE + 9, (c.y - 1) * TILE + 15) * 3.0)
 	M.gate(im, p, gate_tile.x * N, gate_tile.y * N)
 	texture = ImageTexture.create_from_image(im)
+
+
+# натоптанные дорожки: камень светлее и глаже там, где ходят от двора к двору
+func _trails(im: Image, p: Dictionary) -> void:
+	var spots := []
+	for r in rooms:
+		spots.append(Vector2(r[0] + r[2] * 0.5, r[1] + r[3] * 0.62) * TS)
+	spots.append(start_pos * TS)
+	spots.append(gate_pos)
+	var dust := M.glow(34, F.tone(p["hi"], 0.16), 0.30)
+	var done := {}
+	for i in spots.size():
+		for j in range(i + 1, spots.size()):
+			if spots[i].distance_to(spots[j]) > 1400.0:
+				continue
+			var way := path(spots[i], spots[j])
+			for k in way.size():
+				var t := Vector2i(way[k])
+				if done.has(t):
+					continue
+				done[t] = true
+				var at := Vector2(t * F.T) + Vector2(16, 16) + Vector2(sin(t.x * 1.7 + t.y) * 7.0, cos(t.y * 1.3 + t.x) * 6.0)
+				im.blend_rect(dust, Rect2i(Vector2i.ZERO, dust.get_size()), Vector2i(at) - dust.get_size() / 2)
 
 
 func _wall_shadows(im: Image) -> void:

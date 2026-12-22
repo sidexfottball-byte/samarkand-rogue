@@ -391,6 +391,7 @@ var floaters: Array = []
 var msgs: Array = []
 var world: Node2D
 var light_mat: ShaderMaterial
+var world_top: Node2D        # слой поверх света: подсказки и метки
 var lights_cache: Array = []
 var cam := Vector2.ZERO
 var cam_f := Vector2.ZERO
@@ -601,6 +602,11 @@ func _ready() -> void:
 	hud.main = self
 	hud.z_index = 60
 	add_child(hud)
+	world_top = Node2D.new()
+	world_top.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	world_top.z_index = 55
+	world_top.draw.connect(_draw_marks)
+	add_child(world_top)
 	_prewarm()
 	_bake_lair()
 	# Loading a saved den only needs the prepared map, not a second paid expedition.
@@ -1115,6 +1121,7 @@ func _load_district() -> void:
 	air.setup(self)
 	if shot_tp.x >= 0.0:
 		hero.pos = shot_tp * TS
+	_bake_light()
 	cam_f = hero.pos - Vector2(640, 360)
 	cam = cam_f.round()
 	var goal_line: String = DTEXT[dk]["goal_line"]
@@ -2410,6 +2417,7 @@ func _process(delta: float) -> void:
 			mode_t = last_mode_time
 		Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 		world.queue_redraw()
+		world_top.queue_redraw()
 		return
 	if live:
 		var aiming: bool = mode == "play" and streets.place == "street" and hero.trade == null and not hero.dead
@@ -2443,6 +2451,7 @@ func _process(delta: float) -> void:
 	_update_amb()
 	_update_music(dt)
 	world.queue_redraw()
+	world_top.queue_redraw()
 	if shotdir != "":
 		_event_shots()
 	if shot != "" and time > shot_wait:
@@ -2649,6 +2658,9 @@ func _update_fx(dt: float) -> void:
 		p["vel"].y += float(p["g"]) * dt
 		p["pos"] += p["vel"] * dt
 	fx_parts = fx_parts.filter(func(p): return p["t"] > 0.0)
+	for f in flashes:
+		f["t"] -= dt
+	flashes = flashes.filter(func(f): return f["t"] > 0.0)
 
 
 # облачко частиц: пыль, брызги, искры
@@ -2696,6 +2708,7 @@ func _update_cam(dt: float) -> void:
 	cam_f = cam_f.lerp(target, 1.0-exp(-7.5*dt))
 	cam = cam_f.round()
 	world.position = -cam + (Vector2(randf() - 0.5, randf() - 0.5) * shake * 14.0).round()
+	world_top.position = world.position
 
 
 # ---------- столкновения ----------
@@ -4601,54 +4614,80 @@ func _projectile_step(dt: float) -> void:
 
 # ---------- свет ----------
 
+const FIRE := Color(1.0, 0.60, 0.27, 1.0)
+const HONEY := Color(1.0, 0.78, 0.45, 1.0)
+var dyn_lights: Array = []   # движущийся свет этого кадра: [экранная точка с радиусом и силой, цвет]
+
+func _bake_light() -> void:
+	var r: Dictionary = load("res://lightmap.gd").new().build(self)
+	light_mat.set_shader_parameter("baked", r["map"])
+	light_mat.set_shader_parameter("solid", r["solid"])
+
+
+# свет неба: ночью луна, на заре розовый, днём солнце, на закате медь; в непогоду тусклее и серее
+func _sky_light() -> Color:
+	var sun: float = air.sun
+	var moon := Color(0.38, 0.49, 0.96)
+	var noon := Color(1.05, 1.01, 0.93)
+	var gold := Color(1.10, 0.80, 0.60)
+	var c := moon.lerp(noon, smoothstep(0.0, 0.75, sun)).lerp(gold, air.amber * 0.8)
+	return c.lerp(Color(0.62, 0.68, 0.80) * (0.62 + 0.38 * sun), 0.55 * air.strength)
+
+
 func _update_lights() -> void:
-	var arr := PackedVector4Array()
 	var home := mode == "lair"
-	light_mat.set_shader_parameter("ambient",0.52 if home else lerpf(0.48,0.085,air.sun)+0.06*air.strength)
-	light_mat.set_shader_parameter("dark_color",Color("0a0515") if home else Color("101b40").lerp(Color("652845"),air.amber))
-	light_mat.set_shader_parameter("warm",Color("ff9939") if home else Color("ffac56").lerp(Color("ff8545"),air.amber))
-	light_mat.set_shader_parameter("sky_power",0.0 if home or air.shelter else air.sun*(0.058+0.12*air.amber)*(1-0.8*air.strength))
-	light_mat.set_shader_parameter("sky_color",air.sky)
-	if mode == "lair":
+	light_mat.set_shader_parameter("time", fmod(time, 600.0))
+	light_mat.set_shader_parameter("cam", Vector2.ZERO if home else cam)
+	light_mat.set_shader_parameter("map_on", 0.0 if home else 1.0)
+	light_mat.set_shader_parameter("vignette", 0.42 if home else lerpf(0.32, 0.16, air.sun))
+	light_mat.set_shader_parameter("night", 1.0 if home else 1.0 - air.sun)
+	if home:
+		light_mat.set_shader_parameter("sky", Vector3(0.46, 0.36, 0.42))
 		_lair_lights()
 		return
-	# факелы, фонари и фонари дозорных; если их больше, чем влезает в шейдер, берём ближние к центру экрана
-	var cands := []
-	var i := 0
-	for tp in lvl.torches:
-		var sp: Vector2 = tp - cam
-		if sp.x > -450.0 and sp.x < 1730.0 and sp.y > -450.0 and sp.y < 1170.0:
-			var fl := 0.9 + 0.1 * sin(time * 9.0 + float(i) * 2.1) + 0.05 * sin(time * 23.0 + float(i))
-			cands.append(Vector4(sp.x, sp.y + 12.0, 330.0, (1.0-0.66*air.sun)*fl))
-		i += 1
-	for lp: Vector4 in lamps:
-		var lsp := Vector2(lp.x, lp.y) - cam
-		if lsp.x > -350.0 and lsp.x < 1630.0 and lsp.y > -350.0 and lsp.y < 1070.0:
-			var fl2 := 0.92 + 0.08 * sin(time * 7.0 + lp.x * 0.01)
-			cands.append(Vector4(lsp.x, lsp.y, lp.z, lp.w * fl2*(1.0-0.66*air.sun)))
+	var sky := _sky_light()
+	light_mat.set_shader_parameter("sky", Vector3(sky.r, sky.g, sky.b))
+	var roof := Color(0.36, 0.34, 0.52).lerp(Color(0.70, 0.62, 0.60), air.sun)
+	light_mat.set_shader_parameter("shade", Vector3(roof.r, roof.g, roof.b))
+	var day := 1.0 - 0.62 * air.sun
+	light_mat.set_shader_parameter("power", Vector3(1.25 * day, 1.05 * day, 0.95 * (1.0 - air.sun)))
+	# в карте лежит всё неподвижное, здесь только то, что ходит и летает
+	dyn_lights = []
 	for e: Enemy in enemies:
 		if e.type == "watch" and not e.dead:
-			var lsp2 := _lantern_pos(e) - cam
-			if lsp2.x > -300.0 and lsp2.x < 1580.0 and lsp2.y > -300.0 and lsp2.y < 1020.0:
-				cands.append(Vector4(lsp2.x, lsp2.y, 230.0, 0.8 * (0.94 + 0.06 * sin(time * 11.0 + e.pos.x))))
-	lvl.city.lighting(cam,air.sun,cands)
-	if cands.size() > 21:
-		cands.sort_custom(func(a, b): return Vector2(a.x, a.y).distance_squared_to(Vector2(640, 360)) < Vector2(b.x, b.y).distance_squared_to(Vector2(640, 360)))
-		cands.resize(21)
-	for cv in cands:
-		arr.append(cv)
-	var hp := hero.pos - cam + Vector2(0, -30)
-	arr.append(Vector4(hp.x, hp.y, 150.0, 0.42))
+			var at := _lantern_pos(e) - cam
+			if at.x > -300.0 and at.x < 1580.0 and at.y > -300.0 and at.y < 1020.0:
+				dyn_lights.append([Vector4(at.x, at.y + 20.0, 230.0, 0.85 * (0.94 + 0.06 * sin(time * 11.0 + e.pos.x))), HONEY])
+	var hp := hero.pos - cam
+	dyn_lights.append([Vector4(hp.x, hp.y - 24.0, 150.0, 0.40), Color(0.86, 0.84, 0.92, 0.0)])
 	for p in projs:
-		if arr.size() >= 24:
-			break
 		var pp: Vector2 = p["pos"] - cam
-		arr.append(Vector4(pp.x, pp.y, 70.0, 0.35))
-	var n := arr.size()
+		dyn_lights.append([Vector4(pp.x, pp.y, 70.0, 0.35), Color(1.0, 0.85, 0.6, 0.0)])
+	for f in flashes:
+		var fp: Vector2 = f["pos"] - cam
+		dyn_lights.append([Vector4(fp.x, fp.y, f["r"], f["k"] * f["t"] / f["life"]), f["col"]])
+	_push_lights(dyn_lights)
+
+
+# короткие вспышки: искры клинков, выстрел, колокол
+var flashes: Array = []
+func _flash(at: Vector2, r: float, k: float, life: float, col: Color) -> void:
+	flashes.append({"pos": at, "r": r, "k": k, "t": life, "life": life, "col": Color(col, 0.0)})
+
+
+func _push_lights(list: Array) -> void:
+	var arr := PackedVector4Array()
+	var tints := PackedVector4Array()
+	for it in list.slice(0, 24):
+		arr.append(it[0])
+		var c: Color = it[1]
+		tints.append(Vector4(c.r, c.g, c.b, c.a))
+	light_mat.set_shader_parameter("light_count", arr.size())
 	while arr.size() < 24:
 		arr.append(Vector4(0, 0, 1, 0))
+		tints.append(Vector4.ZERO)
 	light_mat.set_shader_parameter("lights", arr)
-	light_mat.set_shader_parameter("light_count", n)
+	light_mat.set_shader_parameter("tints", tints)
 
 
 # ---------- рисование мира ----------
@@ -4676,6 +4715,9 @@ func _dir_flip(angle: float) -> Array:
 
 func _spr_rig(style: String, face: float, anim: String, frame: int, pos: Vector2, mod: Color = Color.WHITE, step_dir := Vector2.ZERO, gait := "stride", phase := 0) -> void:
 	var df := Pix.Thief.facing(Vector2.from_angle(face))
+	# ночью люди чуть светлее мостовой: силуэт и лицо читаются и в тени
+	var lift := lerpf(1.42, 1.0, minf(1.0, air.sun * 1.6))
+	mod = Color(mod.r * lift, mod.g * lift, mod.b * lift, mod.a)
 	if not step_dir.is_zero_approx():
 		# Ступни направлены по ходу движения, оружие и голова следуют за прицелом.
 		var feet := Pix.Thief.facing(step_dir)
@@ -4790,6 +4832,13 @@ func _draw_world() -> void:
 		c.draw_line(hero.pos + Vector2(8, -52), stone, Color("c8a070"), 2.0)
 		c.draw_circle(stone, 6.0, Color("b8b4a8"))
 		c.draw_arc(hc, 36.0, -PI / 2.0, -PI / 2.0 + TAU * hero.charge / 0.6, 24, Color("7ee0a0") if hero.charge >= 0.6 else Color("f4d03f"), 3.0)
+
+
+# Подсказки, шкалы, числа и метки тревоги лежат поверх света: ночью они такие же яркие, как днём.
+func _draw_marks() -> void:
+	var c := world_top
+	if mode in ["title", "name", "settings", "diff", "lair"]:
+		return
 	# подсказка у цели
 	if mode == "play" and not hero.dead and hero.steal == null and hero.pick == null and hero.trade == null and hero.hide == null and hero.faint_t <= 0.0:
 		var tg := _interact_target(true)
@@ -4866,19 +4915,22 @@ func _draw_cone(e: Enemy) -> void:
 		col = Color(1.0, 0.25, 0.2, 0.2)
 	elif e.alert > 0.3 or e.state in ["suspicious", "investigate", "search"]:
 		col = Color(1.0, 0.6, 0.2, 0.18)
+	# ночью синий свет гасит жёлтый: конус плотнее и с ясным краем, иначе его не разглядеть
+	col.a *= lerpf(1.75, 1.0, air.sun)
 	world.draw_colored_polygon(pts, col)
+	world.draw_polyline(pts.slice(1), Color(col, minf(0.55, col.a * 1.9)), 1.5)
 
 
 func _draw_mark(e: Enemy) -> void:
 	var p := e.pos + Vector2(0, -92 - (sin(e.t * 8.0) * 3.0 if e.state == "chase" else 0.0))
 	if e.state == "chase":
-		world.draw_rect(Rect2(p.x - 5, p.y - 14, 12, 28), Color("14101c"))
-		world.draw_rect(Rect2(p.x - 3, p.y - 12, 8, 17), Color("ff4a3a"))
-		world.draw_rect(Rect2(p.x - 3, p.y + 8, 8, 8), Color("ff4a3a"))
+		world_top.draw_rect(Rect2(p.x - 5, p.y - 14, 12, 28), Color("14101c"))
+		world_top.draw_rect(Rect2(p.x - 3, p.y - 12, 8, 17), Color("ff4a3a"))
+		world_top.draw_rect(Rect2(p.x - 3, p.y + 8, 8, 8), Color("ff4a3a"))
 	elif e.alert > 0.3 or e.state in ["suspicious", "investigate", "search"]:
 		var fill := clampf(e.alert, 0.0, 1.0)
-		world.draw_string(ThemeDB.fallback_font, p + Vector2(-8, 10), "?", HORIZONTAL_ALIGNMENT_LEFT, -1, 34, Color(0, 0, 0, 0.8))
-		world.draw_string(ThemeDB.fallback_font, p + Vector2(-9, 9), "?", HORIZONTAL_ALIGNMENT_LEFT, -1, 32, Color(1.0, 0.8 - 0.3 * fill, 0.2, 1.0))
+		world_top.draw_string(ThemeDB.fallback_font, p + Vector2(-8, 10), "?", HORIZONTAL_ALIGNMENT_LEFT, -1, 34, Color(0, 0, 0, 0.8))
+		world_top.draw_string(ThemeDB.fallback_font, p + Vector2(-9, 9), "?", HORIZONTAL_ALIGNMENT_LEFT, -1, 32, Color(1.0, 0.8 - 0.3 * fill, 0.2, 1.0))
 
 
 func _draw_prop(p: Dictionary) -> void:
@@ -5351,17 +5403,17 @@ func _draw_proj(p: Dictionary) -> void:
 func _draw_pick() -> void:
 	var pk: Dictionary = hero.pick
 	var bp: Vector2 = hero.pos + Vector2(-90, -135)
-	world.draw_rect(Rect2(bp.x - 6, bp.y - 6, 192, 46), Color(0, 0, 0, 0.78))
-	world.draw_rect(Rect2(bp.x, bp.y + 14, 180, 14), Color("2a2438"))
+	world_top.draw_rect(Rect2(bp.x - 6, bp.y - 6, 192, 46), Color(0, 0, 0, 0.78))
+	world_top.draw_rect(Rect2(bp.x, bp.y + 14, 180, 14), Color("2a2438"))
 	var zone: float = pk["zone"]
 	var half: float = pk["w"] / 2.0 if pk.has("who") else 0.075 + 0.02 * float(_up("picks"))
-	world.draw_rect(Rect2(bp.x + 180.0 * (zone - half), bp.y + 14, 360.0 * half, 14), Color("49b36a"))
+	world_top.draw_rect(Rect2(bp.x + 180.0 * (zone - half), bp.y + 14, 360.0 * half, 14), Color("49b36a"))
 	var mx: float = bp.x + 180.0 * float(pk["pos"])
-	world.draw_rect(Rect2(mx - 2, bp.y + 9, 5, 24), Color("ffe08a") if pk["flash"] <= 0.0 else Color("ffffff"))
+	world_top.draw_rect(Rect2(mx - 2, bp.y + 9, 5, 24), Color("ffe08a") if pk["flash"] <= 0.0 else Color("ffffff"))
 	for i in int(pk["pins"]):
 		var col := Color("f4d03f") if i < int(pk["cur"]) else Color("5a5470")
-		world.draw_rect(Rect2(bp.x + i * 22, bp.y - 2, 16, 8), col)
-	world.draw_string(ThemeDB.fallback_font, Vector2(bp.x, bp.y + 38), "E в зелёном", HORIZONTAL_ALIGNMENT_LEFT, -1, 14, Color(1, 1, 1, 0.8))
+		world_top.draw_rect(Rect2(bp.x + i * 22, bp.y - 2, 16, 8), col)
+	world_top.draw_string(ThemeDB.fallback_font, Vector2(bp.x, bp.y + 38), "E в зелёном", HORIZONTAL_ALIGNMENT_LEFT, -1, 14, Color(1, 1, 1, 0.8))
 
 
 # ---------- интерфейс ----------
@@ -5711,16 +5763,11 @@ func _lair_activate() -> void:
 
 
 func _lair_lights() -> void:
-	var arr := PackedVector4Array()
-	if jail != null:
-		arr = zindan.lights()
-	else:
-		arr = den.lights(self, time)
-	var n := arr.size()
-	while arr.size() < 24:
-		arr.append(Vector4(0, 0, 1, 0))
-	light_mat.set_shader_parameter("lights", arr)
-	light_mat.set_shader_parameter("light_count", n)
+	var list := []
+	for v: Vector4 in (zindan.lights() if jail != null else den.lights(self, time)):
+		# сильные — огонь факелов, слабые — ровный свет фонарей зала
+		list.append([v, Color(1.0, 0.64, 0.32, 0.0) if v.w > 0.74 else Color(0.80, 0.62, 0.42, 0.0)])
+	_push_lights(list)
 
 
 func _coin_tier() -> int:
@@ -6587,36 +6634,36 @@ func _draw_civ_mark(e: Enemy) -> void:
 	var f := ThemeDB.fallback_font
 	var p := e.pos + Vector2(0, -92)
 	if e.state in ["shout", "grab"] or (e.type == "citizen" and e.jump > 0.0):
-		world.draw_rect(Rect2(p.x - 5, p.y - 14, 12, 28), Color("14101c"))
-		world.draw_rect(Rect2(p.x - 3, p.y - 12, 8, 17), Color("ff4a3a"))
-		world.draw_rect(Rect2(p.x - 3, p.y + 8, 8, 8), Color("ff4a3a"))
+		world_top.draw_rect(Rect2(p.x - 5, p.y - 14, 12, 28), Color("14101c"))
+		world_top.draw_rect(Rect2(p.x - 3, p.y - 12, 8, 17), Color("ff4a3a"))
+		world_top.draw_rect(Rect2(p.x - 3, p.y + 8, 8, 8), Color("ff4a3a"))
 	elif e.notice > 0.05:
 		var fill := clampf(e.notice, 0.0, 1.0)
-		world.draw_string(f, p + Vector2(-8, 10), "?", HORIZONTAL_ALIGNMENT_LEFT, -1, 34, Color(0, 0, 0, 0.8))
-		world.draw_string(f, p + Vector2(-9, 9), "?", HORIZONTAL_ALIGNMENT_LEFT, -1, 32, Color(1.0, 0.8 - 0.5 * fill, 0.2, 1.0))
+		world_top.draw_string(f, p + Vector2(-8, 10), "?", HORIZONTAL_ALIGNMENT_LEFT, -1, 34, Color(0, 0, 0, 0.8))
+		world_top.draw_string(f, p + Vector2(-9, 9), "?", HORIZONTAL_ALIGNMENT_LEFT, -1, 32, Color(1.0, 0.8 - 0.5 * fill, 0.2, 1.0))
 	elif e.state == "perform":
 		# дутар в руках и ноты над бахши
 		var db := e.pos + Vector2(8, -30)
-		world.draw_line(db, db + Vector2(26, -30), Color("5a3a1c"), 3.0)
-		world.draw_set_transform(db, -0.6, Vector2(1.0, 0.7))
-		world.draw_circle(Vector2.ZERO, 9.0, Color("8a5a2e"))
-		world.draw_circle(Vector2(-1, -1), 6.0, Color("a8723a"))
-		world.draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+		world_top.draw_line(db, db + Vector2(26, -30), Color("5a3a1c"), 3.0)
+		world_top.draw_set_transform(db, -0.6, Vector2(1.0, 0.7))
+		world_top.draw_circle(Vector2.ZERO, 9.0, Color("8a5a2e"))
+		world_top.draw_circle(Vector2(-1, -1), 6.0, Color("a8723a"))
+		world_top.draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 		for k in 3:
 			var ph := fmod(time * 0.7 + float(k) * 0.33, 1.0)
 			var np := e.pos + Vector2(18.0 + sin(ph * 5.0 + float(k)) * 12.0, -70.0 - ph * 50.0)
 			var nc := Color(1.0, 0.9, 0.55, 1.0 - ph)
-			world.draw_circle(np, 3.5, nc)
-			world.draw_line(np + Vector2(3, 0), np + Vector2(3, -12), nc, 2.0)
-			world.draw_line(np + Vector2(3, -12), np + Vector2(9, -9), nc, 2.0)
+			world_top.draw_circle(np, 3.5, nc)
+			world_top.draw_line(np + Vector2(3, 0), np + Vector2(3, -12), nc, 2.0)
+			world_top.draw_line(np + Vector2(3, -12), np + Vector2(9, -9), nc, 2.0)
 	elif e.type == "merchant" and e.state == "busy":
 		var txt := "z z" if e.doze else ". . ."
-		world.draw_string(f, p + Vector2(-12, 6 - 3.0 * sin(e.t * 3.0)), txt, HORIZONTAL_ALIGNMENT_LEFT, -1, 18, Color(0.8, 0.95, 1.0, 0.8))
+		world_top.draw_string(f, p + Vector2(-12, 6 - 3.0 * sin(e.t * 3.0)), txt, HORIZONTAL_ALIGNMENT_LEFT, -1, 18, Color(0.8, 0.95, 1.0, 0.8))
 	# имя торговца, когда вор рядом
 	if (e.type == "merchant" or e.state == "perform") and hero.pos.distance_to(e.pos) < 230.0:
 		var w := f.get_string_size(e.nm, HORIZONTAL_ALIGNMENT_LEFT, -1, 14).x
-		world.draw_rect(Rect2(e.pos.x - w / 2.0 - 4, e.pos.y + 6, w + 8, 18), Color(0, 0, 0, 0.55))
-		world.draw_string(f, Vector2(e.pos.x - w / 2.0, e.pos.y + 20), e.nm, HORIZONTAL_ALIGNMENT_LEFT, -1, 14, Color("e8d2a0"))
+		world_top.draw_rect(Rect2(e.pos.x - w / 2.0 - 4, e.pos.y + 6, w + 8, 18), Color(0, 0, 0, 0.55))
+		world_top.draw_string(f, Vector2(e.pos.x - w / 2.0, e.pos.y + 20), e.nm, HORIZONTAL_ALIGNMENT_LEFT, -1, 14, Color("e8d2a0"))
 
 
 # что вор держит в руках: краденая ценность или взятое оружие

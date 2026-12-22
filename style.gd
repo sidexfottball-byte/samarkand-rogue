@@ -49,6 +49,10 @@ func _process(delta: float) -> void:
 			arr.append(Vector4(0, 0, 1, 0))
 		light_mat.set_shader_parameter("lights", arr)
 		light_mat.set_shader_parameter("light_count", mock_lights.size())
+		var warm := PackedVector4Array()
+		warm.resize(24)
+		warm.fill(Vector4(1.0, 0.64, 0.32, 0.0))
+		light_mat.set_shader_parameter("tints", warm)
 	if shot != "" and t > 0.8:
 		get_viewport().get_texture().get_image().save_png(shot)
 		print("SHOT ", shot)
