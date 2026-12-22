@@ -41,6 +41,14 @@ static func run(g) -> Array:
 	g.clock = 390.0
 	g.air.update(g, 0.0)
 	if g.air.sun < 0.9 or absf(g._light_at(g.hero.pos) - dark) > 0.001: bad.append("registan_day")
+	# деревья у стен не закрывают двери и лестницы
+	for di in 5:
+		g.start_district = di
+		g._new_run()
+		for at: Vector2 in g.air.fruit_trees:
+			for e: Vector2 in g.streets.doors + g.streets.ladders:
+				if absf(e.x - at.x) < 62.0 and absf(e.y - at.y) < 150.0: bad.append("tree_door_%d" % di)
+		if g.lvl.floor_im != null: bad.append("carpet_%d" % di)
 	# годы, портреты, камера
 	var S = preload("res://seasons.gd")
 	if [S.of_day(1), S.of_day(4), S.of_day(5), S.of_day(9), S.of_day(13), S.of_day(17)] != [0, 0, 1, 2, 3, 0]: bad.append("season")

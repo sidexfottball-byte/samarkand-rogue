@@ -59,6 +59,7 @@ func setup(g):
 		if f.seed%3==0:
 			var spot := tree_spot(g,f)
 			if spot!=Vector2.INF: fruit_trees.append(spot)
+	preload("res://seasons.gd").carpet(g.lvl,fruit_trees)
 	for pr in g.props:
 		var nm: String = pr.name
 		if SHADE.has(nm) and outside(g,pr.pos):

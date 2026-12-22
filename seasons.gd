@@ -40,23 +40,36 @@ static func _field(cover: float, seed: int) -> Image:
 	return im
 
 
+const FALL := {
+	0: [Color("f7c9d6"), Color("fff0f2"), Color("e79ab4")],
+	2: [Color("d9862c"), Color("b9502a"), Color("e8b83c"), Color("8c4a24")],
+}
+
+
 static func paint(im: Image, lvl, season: int) -> void:
 	match season:
-		0: _petals(im, lvl, [Color("f7c9d6"), Color("fff0f2"), Color("e79ab4")], 34)
-		2: _petals(im, lvl, [Color("d9862c"), Color("b9502a"), Color("e8b83c"), Color("8c4a24")], 46)
+		0, 2: _petals(im, lvl, FALL[season])
 		3: winter(im, lvl)
 
 
-# лепестки и листья: гуще под деревьями и у стен, куда их сметает ветер
-static func _petals(im: Image, lvl, cols: Array, per: int) -> void:
+# ковёр под деревьями: места известны, только когда на улице уже стоят двери (atmosphere.gd tree_spot)
+static func carpet(lvl, trees: Array[Vector2]) -> void:
+	var im: Image = lvl.floor_im
+	lvl.floor_im = null
+	if im == null or not FALL.has(lvl.season) or trees.is_empty():
+		return
+	for at in trees:
+		var c := (at / 1.5).round() + Vector2(1, 10)
+		for k in (102 if lvl.season == 0 else 138):
+			var a := F.h(k, int(c.x), 411) * TAU
+			var r := sqrt(F.h(int(c.y), k, 412)) * 52.0
+			_leaf(im, lvl, int(c.x + cos(a) * r), int(c.y + absf(sin(a)) * r * 0.62), FALL[lvl.season], k)
+	lvl.texture.update(im)
+
+
+# лепестки и листья: гуще у стен, куда их сметает ветер
+static func _petals(im: Image, lvl, cols: Array) -> void:
 	var T := F.T
-	for f in lvl.city.fronts:
-		if int(f["seed"]) % 3 == 0:
-			var c := Vector2(f["p"]) * 2.0 + Vector2(24, 8)
-			for k in per * 3:
-				var a := F.h(k, int(c.x), 411) * TAU
-				var r := sqrt(F.h(int(c.y), k, 412)) * 52.0
-				_leaf(im, lvl, int(c.x + cos(a) * r), int(c.y + absf(sin(a)) * r * 0.62), cols, k)
 	for y in lvl.H:
 		for x in lvl.W:
 			if not lvl.is_floor(x, y) or lvl.room_name_at(x, y) in preload("res://atmosphere.gd").COVER:

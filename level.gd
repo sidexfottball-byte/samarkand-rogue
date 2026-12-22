@@ -137,6 +137,7 @@ var halls: Array = []
 var grid: Array = []
 var torches: Array = []       # Vector2, мировые координаты пламени
 var texture: ImageTexture
+var floor_im: Image            # картинка пола до расстановки деревьев: лепестки ложатся под них
 var astar: AStarGrid2D
 var gate_tile := Vector2i(56, 6)
 var season := 1
@@ -358,6 +359,7 @@ func _bake() -> void:
 	M.gate(im, p, gate_tile.x * N, gate_tile.y * N)
 	preload("res://seasons.gd").paint(im, self, season)
 	texture = ImageTexture.create_from_image(im)
+	floor_im = im
 
 
 # натоптанные дорожки: камень светлее и глаже там, где ходят от двора к двору
