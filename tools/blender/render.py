@@ -15,6 +15,7 @@ UP = v3(0, sin(TILT), cos(TILT))
 LIGHT = unit(v3(-0.55, -0.55, 0.72))
 out = sys.argv[sys.argv.index("--") + 1:]
 folder, names = out[0], out[1:]
+look = names.pop(0)[7:] if names and names[0].startswith("--look=") else ""     # одежда: на диск идёт только разница с голым вором
 tmp = os.path.join(folder, "_%d.png" % os.getpid())
 
 for o in list(bpy.data.objects): bpy.data.objects.remove(o)
@@ -129,7 +130,7 @@ for name in names:
     parts = [[], [], [], [], []]; at = 0
     for fr in range(n):
         # лицом к нам оружие держит та рука, что справа на экране: поза зеркальная, а удар берём встречный
-        plain = body.build(moves.pose(name, fr)); swap = mirror(*body.build(moves.pose(OTHER.get(name, name), fr)))
+        plain = body.build(moves.pose(name, fr), look); swap = mirror(*body.build(moves.pose(OTHER.get(name, name), fr), look))
         for row, (d, yaw) in enumerate(DIRS.items()):
             (v, nn, c, ids, f), grip, face = swap if d in ("down", "se") else plain
             if name == "die" and fr: yaw = 90 if fr == 2 else (yaw + 90) / 2      # лежит всегда боком к нам
@@ -147,9 +148,17 @@ for name in names:
         for r in range(5):
             strips.append(np.hstack([picture(A[r][q], B[r][q], cells[r, q][0] if kind != "feet" else None, cells[r, q][1]) for q in range(n)]))
     px = np.vstack(strips); h, w, _ = px.shape
+    if look:
+        was = bpy.data.images.load(os.path.join(folder, name + ".png")); was.colorspace_settings.name = "Non-Color"; was.alpha_mode = "CHANNEL_PACKED"
+        q = np.empty(w * h * 4, np.float32); was.pixels.foreach_get(q); q = q.reshape(h, w, 4)[::-1]; bpy.data.images.remove(was)
+        px = np.round(px * 42) / 42                                # меньше оттенков: файл легче
+        same = (np.abs(px - q) < .02).all(-1); gone = (q[..., 3] > .5) & (px[..., 3] < .5)
+        px[same] = 0; px[gone] = (0, 0, 0, .1)                    # почти прозрачное значит «стереть»
+        folder_out = os.path.join(folder, look); os.makedirs(folder_out, exist_ok=True)
+    else: folder_out = folder
     im = bpy.data.images.new(name, w, h, alpha=True); im.colorspace_settings.name = "Non-Color"; im.alpha_mode = "CHANNEL_PACKED"
-    im.pixels.foreach_set(px[::-1].astype(np.float32).ravel()); im.filepath_raw = os.path.join(folder, name + ".png"); im.file_format = "PNG"; im.save()
+    im.pixels.foreach_set(px[::-1].astype(np.float32).ravel()); im.filepath_raw = os.path.join(folder_out, name + ".png"); im.file_format = "PNG"; im.save()
     bpy.data.images.remove(im)
-    json.dump(grips, open(os.path.join(folder, name + ".json"), "w"))
+    if not look: json.dump(grips, open(os.path.join(folder, name + ".json"), "w"))
     print("DONE", name, flush=True)
 if os.path.exists(tmp): os.remove(tmp)

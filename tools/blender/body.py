@@ -71,7 +71,12 @@ def bend(a, b, l1, l2, pole):
     return a + u * x + unit(q) * h, b
 
 
-def build(p):
+# одежда: цвет корпуса, рукава, длина полы
+COAT, PLATE, HIDE = rgb("1f7383"), rgb("7f9fae"), rgb("96502f")
+LOOKS = {"": (VEST, LINEN, -4.6), "doppi": (VEST, LINEN, -4.6), "chapan": (COAT, COAT * 1.05, -11.0), "lamellar": (PLATE, rgb("657e93"), -7.0), "leather": (HIDE, rgb("bb7345"), -7.0)}
+
+def build(p, look=""):
+    VEST, SLEEVE, LOW = LOOKS[look]; plates = look in ("lamellar", "leather")
     """p — поза из moves.py. Возвращает сетку и точки: ладонь, глаза"""
     m = Mesh()
     pel = v3(p["px"], -p["fwd"], 17.0 + p["pz"])
@@ -102,13 +107,14 @@ def build(p):
             P[i, j] = at(w[i] * sin(q), d[i] * cos(q), z)
             off = abs((q + pi) % (2 * pi) - pi); cut = np.interp(z, [3, 5, 12], [0.0, 0.16, 0.62])
             C[i, j] = LINEN if off < cut else (GOLD if off < cut + 0.2 and z > 3 else VEST)
+            if plates: C[i, j] = VEST * (0.55 if i % 4 == 0 else (1.18 if (j // 3 + i // 4) % 2 else 0.92))
     m.grid(P, C, TORSO)
     # полы жилета ниже пояса, качаются
-    zs = np.linspace(2.6, -4.6, 7); P = np.empty((7, 40, 3)); C = np.empty((7, 40, 3))
+    zs = np.linspace(2.6, LOW, 7); P = np.empty((7, 40, 3)); C = np.empty((7, 40, 3))
     for i, z in enumerate(zs):
         k = i / 6
         for j, q in enumerate(a):
-            P[i, j] = at((5.9 + 1.9 * k) * sin(q), (4.4 + 1.6 * k) * cos(q) - p["drift"] * k * 1.6, z)
+            P[i, j] = at((5.9 + (1.9 if LOW > -9 else 2.8) * k) * sin(q), (4.4 + (1.6 if LOW > -9 else 3.6) * k) * cos(q) - p["drift"] * k * 1.6, z)
             C[i, j] = GOLD if i == 5 and j % 3 else (VEST * 0.92 if i < 6 else NIGHT)
     m.grid(P, C, TORSO)
     ring = lambda z, wx, wy: [at(wx * sin(q), wy * cos(q), z) for q in np.linspace(0, 2 * pi, 25)]
@@ -128,7 +134,8 @@ def build(p):
         hand = at(h[0], h[1], 10.0 + h[2])
         elbow, hand = bend(sh, hand, 7.0, 7.0, Rc @ v3(-sgn * 0.75, 0.9, -0.8))
         tint = 1.0 if part == ARM_R else 0.94
-        m.tube([sh, sh * .4 + elbow * .6, elbow, elbow * .3 + hand * .7], [2.7, 2.6, 2.5, 2.1], LINEN * tint, part)
+        m.tube([sh, sh * .4 + elbow * .6, elbow, elbow * .3 + hand * .7], [2.7, 2.6, 2.5, 2.1], SLEEVE * tint, part)
+        if plates: m.ball(sh + v3(0, 0, .6), (3.4, 3.4, 2.6), VEST * 1.1, part)
         c = elbow * .28 + hand * .72; u = unit(hand - elbow)
         m.tube([c - u * .9, c + u * .9], [2.7, 2.6], EDGE, part, cap=False)
         m.ball(hand + u * 0.6, (2.35, 2.35, 2.35), SKIN * tint, part)
@@ -159,8 +166,17 @@ def build(p):
         c = [LOCK, HAIR * 1.15, HAIR, LOCK, HAIR, GLINT][k % 6]
         m.tube([base, base * .5 + tip * .5, tip], [2.5, 1.7, 0.3], np.array([HAIR, c, c]), HAIRS, n=8)
     for x, l, c in ((-7.4, 6.4, HAIR * 1.1), (-4.6, 5.2, LOCK), (-1.8, 4.0, GLINT * 0.9), (1.4, 5.0, LOCK), (4.6, 4.0, HAIR * 1.1), (7.4, 6.4, LOCK)):
-        b = hp(x * 0.8, 5.6, 8.2); q = 8.9 - x * x * 0.055
-        m.tube([b, hp(x, q - .4, 7.0), hp(x + 1.0 + sway * 0.4, q, 7.4 - l)], [2.6, 2.0, 0.4], np.array([HAIR, c, c]), HAIRS, n=8)
+        b = hp(x * 0.8, 5.6, 8.2 if look != "doppi" else 4.6); q = 8.9 - x * x * 0.055
+        m.tube([b, hp(x, q - .4, 7.0 if look != "doppi" else 4.4), hp(x + 1.0 + sway * 0.4, q, 7.4 - l)], [2.6, 2.0, 0.4], np.array([HAIR, c, c]), HAIRS, n=8)
+    if look == "doppi":
+        # тюбетейка: золотой кант, бирюзовый узор, гранёный верх
+        zc = (4.6, 5.6, 6.6, 7.6, 8.6, 10.4, 12.0, 12.6); rc = (10.9, 10.9, 10.8, 10.7, 10.5, 9.4, 6.0, 1.0)
+        a = np.linspace(0, 2 * pi, 32, endpoint=False); P = np.empty((8, 32, 3)); C = np.empty((8, 32, 3))
+        for i in range(8):
+            for j, q in enumerate(a):
+                P[i, j] = hp(rc[i] * sin(q), -0.6 + rc[i] * 1.0 * cos(q), zc[i])
+                C[i, j] = GOLD if i < 2 else (SILK if i in (3, 4) and (j + i) % 4 < 2 else DEEP * (1.35 if j % 8 == 0 else 1.0))
+        m.grid(P, C, HAIRS)
     # --- шарф: ворот и два конца по ветру
     n0 = at(0, 0.4, 11.2)
     for z, r, c in ((0.0, 5.1, JADE), (1.5, 4.6, SILK)):

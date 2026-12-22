@@ -122,7 +122,7 @@
 
 Вор снят с 3D-модели; F2 в игре показывает прежнего. Новый снят с 3D-модели:
 `tools/blender/body.py` это тело и одежда, `moves.py` движения, `render.py` съёмка в пиксели, `pack.gd` укладка в `art/hero`.
-В другой одежде пока рисуется прежний (`thief.gd`).
+Одежда (`art/hero/chapan` и другие) хранит только отличия от вора без неё: `render.py -- кадры --look=chapan stride`. Прочих людей рисует `thief.gd`.
 
 ```bash
 blender -b --factory-startup --python tools/blender/render.py -- кадры stride slash

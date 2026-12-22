@@ -6,7 +6,7 @@ static func run(g) -> String:
 	var ok := _all(g, H)
 	H.on = was
 	for k in g.Pix._texs.keys():
-		if String(k).begins_with("fine:rig:hero:"):
+		if String(k).begins_with("fine:rig:hero"):
 			g.Pix._texs.erase(k)
 			g.Pix._grips.erase(k)
 	return "hero3d ok=%s" % ok
@@ -18,8 +18,14 @@ static func _all(g, H) -> bool:
 	var old: PackedByteArray = g.Pix.detailed("rig:hero:right:stride", 3).get_image().get_data()
 	H.toggle(g.Pix._texs, g.Pix._grips)
 	if g.Pix.detailed("rig:hero:right:stride", 3).get_image().get_data() == old: return _no("F2 не сменил вора")
-	for style in ["hero_doppi", "hero_chapan", "guard"]:
-		if not H.frame(style, "down", "stride", 0).is_empty(): return _no("чужая одежда " + style)
+	if not H.frame("guard", "down", "stride", 0).is_empty(): return _no("стражу рисует вор")
+	# вся одежда во всех движениях и не похожа на голого вора
+	for style in ["hero_doppi", "hero_chapan", "hero_chapan_doppi", "hero_lamellar", "hero_leather", "hero_doppi_lamellar", "hero_doppi_leather"]:
+		for anim in H.Grips.HAND:
+			var bare: Array = H.frame("hero", "se", anim, 1)
+			var worn: Array = H.frame(style, "se", anim, 1)
+			if worn.is_empty(): return _no("нет одежды %s %s" % [style, anim])
+			if worn[0].get_data() == bare[0].get_data() or worn[1] != bare[1]: return _no("одежда не видна %s %s" % [style, anim])
 	if not H.frame("hero", "down", "нет_такого", 0).is_empty(): return _no("кадр из ниоткуда")
 	# всё, что просит игра в бою и на ходу
 	for anim in ["breathe", "idle", "crouch", "stride", "prowl", "dash", "hurt", "die", "steal", "pick", "drag", "eat", "climb", "vault", "yawn", "sip", "play", "doze", "warm", "point", "search", "beckon", "dig", "alert", "walk", "run", "sneak"] + ["slash", "return_cut", "stab", "throw", "kick", "takedown", "sidestep", "retreat", "tumble", "pivot", "brace", "crush", "hook", "haul", "sweep", "toss", "drawbow", "loose", "span", "blast", "prime", "fire", "reload"].map(func(a): return "smooth_" + a):

@@ -14,6 +14,13 @@ func _init() -> void:
 		im.convert(Image.FORMAT_RGBA8)
 		im.save_png("res://art/hero/%s.png" % n)
 		code += "\t\"%s\": %s,\n" % [n, FileAccess.get_file_as_string(from.path_join(n + ".json")).strip_edges()]
+	for look in ["doppi", "chapan", "lamellar", "leather"]:
+		DirAccess.make_dir_recursive_absolute("res://art/hero/" + look)
+		for n in names:
+			var im := Image.load_from_file(from.path_join(look).path_join(n + ".png"))
+			if im == null: continue
+			im.convert(Image.FORMAT_RGBA8)
+			im.save_webp("res://art/hero/%s/%s.webp" % [look, n])
 	FileAccess.open("res://art/hero/grips.gd", FileAccess.WRITE).store_string(code + "}\n")
 	print("packed ", names.size())
 	quit()
