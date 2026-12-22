@@ -356,6 +356,9 @@ func drop(g) -> void:
 	g._sfx("click", null, -8.0)
 	g._save()
 
+const PLACE_CELLS := [Rect2(351,594,226,40),Rect2(577,594,213,40),Rect2(790,594,139,40)]
+const PLACE_LABELS := ["ЛКМ / E   поставить","ПКМ   повернуть","Отмена  ×"]
+
 func _preview(g,c,list: Array):
 	var ok := valid_placement(g,list)
 	var dye := Color("78ecc3") if ok else Color("ff775d")
@@ -371,9 +374,15 @@ func _preview(g,c,list: Array):
 		var a := r.get_center()
 		var v := Vector2.DOWN.rotated(turn*PI/2)
 		c.draw_colored_polygon(PackedVector2Array([a+v*16,a-v*4+v.orthogonal()*7,a-v*4-v.orthogonal()*7]),dye)
-	var origin := cam(g)+Vector2(351,594)
-	c.draw_rect(Rect2(origin,Vector2(578,40)),INK)
-	_text(c,"ЛКМ / E   поставить      ПКМ   повернуть      Отмена  ×",origin+Vector2(14,26),18,dye)
+	var off := cam(g)
+	var font := ThemeDB.fallback_font
+	for i in PLACE_CELLS.size():
+		var cell: Rect2 = PLACE_CELLS[i]
+		cell.position += off
+		c.draw_rect(cell,Color("542b35") if i==2 else INK)
+		c.draw_rect(cell.grow(-1),Color("ad794d"),false,2)
+		var baseline := roundf((font.get_ascent(18)-font.get_descent(18))*0.5)
+		_text(c,PLACE_LABELS[i],cell.get_center()+Vector2(0,baseline),18,Color("ffdfad") if i==2 else dye)
 
 func _piece(g,c,o: Dictionary,sprite: String):
 	var facing := _turn(g,o.key)
@@ -688,7 +697,7 @@ func update(g, dt: float) -> void:
 		_sale_target = {}
 		if g.inp.get("throw",false):
 			turn = (turn+1)%4
-		elif g.inp.get("left_click",false) and Rect2(790,594,139,40).has_point(g.get_viewport().get_mouse_position()):
+		elif g.inp.get("left_click",false) and PLACE_CELLS[2].has_point(g.get_viewport().get_mouse_position()):
 			if pending_price>0:
 				g.bank+=pending_price
 				g.decor.remove_at(int(carry.substr(1)))

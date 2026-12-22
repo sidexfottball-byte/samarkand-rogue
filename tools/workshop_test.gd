@@ -2,6 +2,10 @@ extends RefCounted
 
 static func run(g) -> bool:
 	g._enter_lair()
+	for i in g.den.PLACE_CELLS.size():
+		var size := ThemeDB.fallback_font.get_string_size(g.den.PLACE_LABELS[i],HORIZONTAL_ALIGNMENT_LEFT,-1,18)
+		var cell: Rect2 = g.den.PLACE_CELLS[i]
+		if not cell.grow(-5).encloses(Rect2(cell.get_center()-size/2,size)): return false
 	g.rooms_open = ["living","kitchen"]
 	g.bank = 200
 	g.hero.coins = 0
