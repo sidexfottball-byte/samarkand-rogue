@@ -27,6 +27,8 @@ static func make(name: String, frame: int) -> Image:
 		"loom": return F.rim(_loom())
 		"mill": return F.rim(_mill(frame))
 		"bars": return F.rim(_bars())
+		"cell_door": return F.rim(_cell_door(frame))
+		"cell_wall": return F.rim(_cell_wall())
 		"bricks": return F.rim(_bricks())
 		"cart": return F.rim(_cart())
 		"hay": return F.rim(_hay())
@@ -276,6 +278,50 @@ static func _bars() -> Image:
 	for k in 5:
 		F.box(i, 2 + k * 7, 0, 3, 60, iron)
 		F.box(i, 2 + k * 7, 0, 1, 60, F.tone(iron, 0.45))
+	return i
+
+
+# дверь камеры: та же решётка в раме с замком. 1 — распахнута внутрь, видна ребром
+static func _cell_door(frame: int) -> Image:
+	var i := F.blank(33, 66)
+	var iron := Color("8a7452")
+	F.box(i, 0, 4, 2, 60, F.tone(iron, -0.2))
+	F.box(i, 31, 4, 2, 60, F.tone(iron, -0.3))
+	F.box(i, 0, 3, 33, 3, iron)
+	F.box(i, 0, 3, 33, 1, F.tone(iron, 0.45))
+	if frame == 1:
+		for y: int in [8, 34, 56]:
+			F.box(i, 2, y - 2, 6, 4, iron)
+		for k in 2:
+			F.box(i, 3 + k * 3, 4 - k * 2, 2, 56, F.tone(iron, 0.2 - 0.3 * k))
+		return i
+	for y: int in [12, 32, 55]:
+		F.box(i, 2, y, 29, 3, iron)
+		F.box(i, 2, y, 29, 1, F.tone(iron, 0.4))
+	for k in 4:
+		F.box(i, 5 + k * 7, 6, 3, 57, iron)
+		F.box(i, 5 + k * 7, 6, 1, 57, F.tone(iron, 0.45))
+	F.slab(i, Rect2i(19, 28, 11, 12), Color("d9a94a"), Color("6a4a20"))
+	F.ell(i, 24, 33, 1.6, 1.6, F.INK)
+	F.box(i, 24, 33, 1, 4, F.INK)
+	return i
+
+
+# глухая стенка между камерами, уходит от решётки к дальней стене
+static func _cell_wall() -> Image:
+	var i := F.blank(18, 150)
+	var clay := Color("b08a62")
+	F.box(i, 1, 0, 16, 118, F.tone(clay, 0.12))
+	for y in range(0, 118, 7):
+		F.box(i, 1, y, 16, 1, F.tone(clay, -0.18))
+		F.box(i, 5 + (y / 7 % 2) * 6, y, 1, 7, F.tone(clay, -0.18))
+	F.box(i, 1, 0, 2, 118, F.tone(clay, 0.32))
+	F.box(i, 1, 117, 16, 2, F.tone(clay, 0.4))
+	for y in range(119, 149):
+		for x in range(1, 17):
+			var row := (y - 119) / 6
+			var joint := (y - 119) % 6 == 5 or (x + row * 5) % 9 == 0
+			F.px(i, x, y, F.tone(clay, -0.5 if joint else -0.12 - x * 0.012))
 	return i
 
 

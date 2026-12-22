@@ -20,10 +20,11 @@ fail=0
 
 # бот, проверка механик и проверка города идут одновременно, у каждого своя папка сохранений
 TMP=$(mktemp -d)
-mkdir -p "$TMP/bot" "$TMP/scn" "$TMP/city"
+mkdir -p "$TMP/bot" "$TMP/scn" "$TMP/city" "$TMP/kok"
 XDG_DATA_HOME="$TMP/bot" timeout 150 "$GODOT" --headless --fixed-fps 60 --path . -- --autotest >"$TMP/bot.log" 2>&1 &
 XDG_DATA_HOME="$TMP/scn" timeout 300 "$GODOT" --headless --fixed-fps 60 --path . -- --scn >"$TMP/scn.log" 2>&1 &
 XDG_DATA_HOME="$TMP/city" timeout 300 "$GODOT" --headless --fixed-fps 60 --path . -- --scn --only=city_test >"$TMP/city.log" 2>&1 &
+XDG_DATA_HOME="$TMP/kok" timeout 300 "$GODOT" --headless --fixed-fps 60 --path . -- --scn --only=koksaray_test >"$TMP/kok.log" 2>&1 &
 wait
 
 out=$(cat "$TMP/bot.log")
@@ -37,6 +38,10 @@ echo "$out" | grep -E "^ONLY |^CITY_FRAME|SCRIPT ERROR|Parse Error" || true
 grep -qE "SCRIPT ERROR|Parse Error" <<< "$out" && { echo "ПЛОХО: ошибки в скриптах города"; fail=1; }
 grep -q "ONLY city ok=true" <<< "$out" || { echo "ПЛОХО: город (дойти до всего, красть, донести домой, сутки, сюжет, разбойники)"; fail=1; }
 
+out=$(cat "$TMP/kok.log")
+echo "$out" | grep -E "^ONLY |SCRIPT ERROR|Parse Error" || true
+grep -qE "SCRIPT ERROR|Parse Error" <<< "$out" && { echo "ПЛОХО: ошибки в скриптах Кок-Сарая"; fail=1; }
+grep -q "ONLY koksaray ok=true" <<< "$out" || { echo "ПЛОХО: темница Кок-Сарая (ключи, камеры, помощь узников)"; fail=1; }
 out=$(cat "$TMP/scn.log")
 echo "$out" | grep -E "^SCN |SCRIPT ERROR|Parse Error" || true
 grep -qE "SCRIPT ERROR|Parse Error" <<< "$out" && { echo "ПЛОХО: ошибки в скриптах"; fail=1; }

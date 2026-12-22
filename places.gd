@@ -269,14 +269,8 @@ static func _koksaray(g) -> void:
 	_loot(g, "coinpile", 13.4, 16.6, "Груда золота", 48, 1.2)
 	_loot(g, "kumgan", 14.6, 7.4, "Серебряный кумган", 32, 0.7)
 	_box(g, [Vector2(5.2, 18.4)])
-	# темница
-	for y in [9.0, 14.0]:
-		_bars(g, 49.0, y, 10)
-	_box(g, [Vector2(49.2, 22.4)], "barrel", 16.0)
-	var man := _use(g, "rig:elder:down:idle", 57.0, 7.6, g._circ(14), "Выпустить узника", _free)
-	man["stash"] = Vector2(6.0, 37.6)
-	g._prop("bones", 51.0, 11.8, [], false, "deco")
-	_loot(g, "scrolls", 58.6, 17.4, "Списки узников", 16, 1.0, 14.0)
+	# темница: камеры, узники и тюремщик живут в koksaray.gd
+	load("res://koksaray.gd").fill(g)
 	# казарма и кладовая
 	_weapon(g, 5.6, 28.4, "halberd")
 	_weapon(g, 9.0, 28.4, "sabre")
@@ -291,34 +285,8 @@ static func _koksaray(g) -> void:
 	g._enemy("shield", 32.4, 21.0, [Vector2(32.4, 21.0)], PI / 2.0)
 	g._enemy("guard", 25.0, 22.0, [Vector2(25, 22), Vector2(40, 22)])
 	g._enemy("watch", 27.0, 9.4, [Vector2(27, 9.4), Vector2(38, 9.4)])
-	g._enemy("shield", 8.0, 12.0, [Vector2(8, 12), Vector2(13, 12), Vector2(13, 17), Vector2(8, 17)])
-	g._enemy("guard", 50.0, 18.6, [Vector2(50, 18.6), Vector2(58, 18.6), Vector2(58, 21), Vector2(50, 21)])
+	g._enemy("shield", 8.0, 12.0, [Vector2(8, 12), Vector2(13, 12), Vector2(13, 17), Vector2(8, 17)]).job = {"vault": true}
 	g._enemy("guard", 7.0, 35.6, [Vector2(7, 35.6), Vector2(13.4, 35.6)])
-
-
-# решётка темницы: ряд прутьев с проёмом у края
-static func _bars(g, x: float, y: float, n: int) -> void:
-	for k in n:
-		if k != n / 2:
-			g._prop("bars", x + k + 0.0, y, [[Vector2(0, -6), 25.0]], false, "deco")
-
-
-static func _free(g, p: Dictionary) -> void:
-	p["taken"] = true
-	p["kind"] = "deco"
-	p["gone"] = true
-	p["cols"] = []
-	g.streets.rep = mini(10, g.streets.rep + 2)
-	g._sfx("coin", null, -4.0)
-	var at: Vector2 = p["stash"]
-	g.build_off = g.town.cell_off(g.lvl.key) if g.town != null else Vector2.ZERO
-	_loot(g, "coinpile", at.x, at.y, "Тайник узника", 90, 0.8)
-	g.build_off = Vector2.ZERO
-	g._say("Узник: «Спасибо, брат. Мои деньги в казарме, в углу. Забирай.»", 6.0)
-	# узник убегает своей дорогой
-	var e = g._civ("citizen", "elder", p["pos"])
-	e.state = "flee"
-	e.cyc = 6.0
 
 
 static func _gur(g) -> void:

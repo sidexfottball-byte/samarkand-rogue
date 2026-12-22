@@ -224,6 +224,7 @@ const PORTABLE := ["kumgan", "candle", "suzani"]
 const Places := preload("res://places.gd")
 const Town := preload("res://town.gd")
 const Caravan := preload("res://caravan.gd")
+const Koksaray := preload("res://koksaray.gd")
 const DISTRICTS := ["bazaar", "registan", "mahalla", "shahizinda", "palace", "school", "home", "koksaray", "gur", "bibi", "observatory", "craft", "caravan", "rich", "slums", "village", "oldgrave"]
 var GOAL_VALUE := {"bazaar": 100, "registan": 200, "mahalla": 150, "shahizinda": 180, "palace": 250, "school": 0}   # сколько стоит цель района при сдаче
 var DTEXT := {
@@ -338,6 +339,7 @@ class Hero:
 	var hurt_t := 0.0       # отшатнулся от удара
 	var eat_t := 0.0        # жуёт
 	var keyring := false    # связка ключей начальника стражи: замки Регистана открываются сразу
+	var cellkeys := false   # ключи темницы Кок-Сарая: камеры открываются сразу
 	var letters: Array = [] # найденные письма: прочтёшь в логове, когда сдашь добычу
 	var pets: Array = []    # уведённые животные: идут следом, станут твоими, когда сдашь добычу
 	var snack := 0          # узелок с едой с дастархана
@@ -723,6 +725,9 @@ func _ready() -> void:
 			elif parts[0] == "bale":
 				# --district=city:caravan --day --demo=bale:секунды — поездка в тюке
 				Caravan.demo(self, float(parts[1]) if parts.size() > 1 else 20.0)
+			elif parts[0] == "cells":
+				# --district=city:koksaray --demo=cells:секунды — узники на воле столько секунд, 0 — ещё сидят
+				Koksaray.demo(self, float(parts[1]) if parts.size() > 1 else 0.0)
 			elif parts[0] == "map":
 				hero.coins = 0
 				places_seen = ["home", "bazaar", "registan", "mahalla", "craft", "slums", "caravan", "village"]
@@ -3927,6 +3932,8 @@ func _kill_enemy(e: Enemy, silent: bool) -> void:
 		e.loot = 0
 	if not silent:
 		_noise(e.pos, 4.0)
+	if e.job.has("keys") and not e.robbed:
+		Koksaray.drop_keys(self, e)
 	if e.boss != "":
 		_boss_down(e)
 
@@ -4556,6 +4563,9 @@ func _pocket_done(e: Enemy) -> void:
 	if e.boss != "":
 		_boss_robbed(e)
 		return
+	if e.job.has("keys"):
+		Koksaray.keys(self)
+		return
 	var gain := (3 + randi() % 8) if _is_civ(e) else (8 + randi() % 12 + 5 * _up("fingers"))
 	hero.coins += gain
 	_sfx("coin", null, -8.0)
@@ -4633,6 +4643,9 @@ func _to_bag(id: String) -> void:
 
 
 func _open_chest(p: Dictionary) -> void:
+	if p.has("man"):
+		Koksaray.unlock(self, p)
+		return
 	var h := hero
 	_sfx("coin", null, -2.0)
 	_fx_coins(p["pos"])
@@ -6107,6 +6120,8 @@ func _draw_enemy(e: Enemy) -> void:
 			Pix.spr(c, "lantern", e.pos + Vector2(30, 4), 3, 1)
 		elif not lantern_back:
 			Pix.spr(c, "lantern", _lantern_pos(e) + Vector2(0, 14), 3, 0)
+	if e.job.has("keys") and not e.robbed and not e.dead:
+		Pix.spr(c, "keyring", e.pos + Vector2(-13, -22 + (2 if e.moving and int(e.gait) % 6 < 3 else 0)), 2)
 
 
 func _draw_enemy_weapon(e: Enemy, style: String, anim: String, frame: int) -> void:
@@ -6963,6 +6978,9 @@ func _update_citizen(e: Enemy, dt: float) -> void:
 	e.shout_cd = maxf(0.0, e.shout_cd - dt)
 	e.anim = ""
 	if e.job.has("hand") and Caravan.porter(self, e, dt):
+		return
+	if e.job.has("cell"):
+		Koksaray.prisoner(self, e, dt)
 		return
 	var h := hero
 	var dialog: bool = h.trade != null and h.trade.get("citizen",false) and h.trade["p"]["m"] == e
@@ -7907,7 +7925,7 @@ func _update_crowd() -> void:
 	var reach := 140.0 if was else 105.0
 	var n := 0
 	for e: Enemy in enemies:
-		if e.type == "citizen" and not e.dead and e.state != "flee" and e.pos.distance_to(h.pos) < reach:
+		if e.type == "citizen" and not e.dead and e.state != "flee" and not e.job.has("cell") and e.pos.distance_to(h.pos) < reach:
 			n += 1
 	# стоя или крадучись хватает одного человека рядом, на ходу нужны двое
 	var walking: bool = h.moving and not h.sneaking and not local
@@ -9033,7 +9051,7 @@ func _tick_clock(dt: float) -> void:
 func _civs_home() -> void:
 	bahshi = null
 	for e: Enemy in enemies:
-		if e.type == "citizen" and not e.dead and e.stun <= 0.0 and not (hero.trade != null and hero.trade.get("citizen", false) and hero.trade["p"]["m"] == e):
+		if e.type == "citizen" and not e.job.has("cell") and not e.dead and e.stun <= 0.0 and not (hero.trade != null and hero.trade.get("citizen", false) and hero.trade["p"]["m"] == e):
 			_drop_customer(e)
 			if e.shop != null and e.shop["m"] != null and e.shop["m"].customer == e:
 				e.shop["m"].customer = null
