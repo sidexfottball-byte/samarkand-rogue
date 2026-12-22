@@ -417,6 +417,7 @@ var sfx_log := {}
 var sfx_ready := false        # звуки собираются в фоновом потоке при запуске
 # частицы: пыль, брызги, искры, монеты; вспышка колокола на весь экран
 var fx_parts: Array = []
+var juice = preload("res://juice.gd").new()   # искры, пыль, осколки, толчок камеры
 var bell_flash := 0.0
 var time := 0.0
 var mode := "play"          # lair, play, dead, win
@@ -435,6 +436,8 @@ var autotest := false
 var god := false
 var shot := ""
 var shot_wait := 1.0
+var film := 0
+var film_n := 0
 var shot_tp := Vector2(-1, -1)
 var bot := {}
 var noise_vis := 0.0
@@ -558,6 +561,8 @@ func _ready() -> void:
 			shotdir = a.substr(10)
 		if a.begins_with("--wait="):
 			shot_wait = float(a.substr(7))
+		if a.begins_with("--film="):
+			film = int(a.substr(7))       # сколько кадров снять подряд
 		if a == "--clean":
 			clean_shot = true
 		if a.begins_with("--weather="):
@@ -646,7 +651,7 @@ func _ready() -> void:
 				_win()
 			elif parts[0] in ["trade", "steal", "caught"]:
 				_demo_fair(parts[0])
-			elif parts[0] in ["barrel", "fountain", "crowd", "sell", "blade", "scribe", "hunger", "meal", "dusk", "bed", "home", "kazan", "cover", "uniform", "wardrobe", "inspect", "jail", "garden", "pen", "pets", "field", "changer", "captain", "tree", "fx", "takedown", "stun", "hound", "kick", "coop"]:
+			elif parts[0] in ["barrel", "fountain", "crowd", "sell", "blade", "scribe", "hunger", "meal", "dusk", "bed", "home", "kazan", "cover", "uniform", "wardrobe", "inspect", "jail", "garden", "pen", "pets", "field", "changer", "captain", "tree", "fx", "takedown", "stun", "hound", "kick", "coop", "spar"]:
 				_demo_new(parts[0])
 			elif parts[0] == "name":
 				mode = "name"
@@ -974,6 +979,7 @@ func _new_run(begin_excursion: bool = true) -> void:
 	hero.inv = stock_inv.duplicate(true)
 	pause.open = ""
 	strikes = []
+	juice.clear()
 	hero.snack = 1 if _has_furn("dastarkhan") else 0
 	for k in ["body", "head"]:
 		if worn[k] != "" and (not (worn[k] in clothes_own) or _stash_has("cloth", worn[k])):
@@ -2469,9 +2475,29 @@ func _process(delta: float) -> void:
 	if shotdir != "":
 		_event_shots()
 	if shot != "" and time > shot_wait:
+		if film > 0:
+			if spar != null:
+				_spar_step()
+			get_viewport().get_texture().get_image().save_png(shot.replace(".png", "_%03d.png" % film_n))
+			film_n += 1
+			if film_n < film:
+				return
 		get_viewport().get_texture().get_image().save_png(shot)
 		print("SHOT ", shot)
 		get_tree().quit()
+
+
+# снимок поединка: удары по счёту кадров
+var spar: Enemy
+func _spar_step() -> void:
+	var to := spar.pos + Vector2(0, -26)
+	spar.stun = 1.0
+	spar.pos = spar.pos.lerp(hero.pos + Vector2(66, 4), 0.12)
+	if film_n in [2, 16, 30, 62]:
+		hero.atk_cd = 0.0
+		_start_attack(to)
+	if film_n == 46:
+		_clash((hero.pos + spar.pos) * 0.5 + Vector2(0, -40), PI)
 
 
 func _sfx_build() -> void:
@@ -2672,9 +2698,14 @@ func _update_fx(dt: float) -> void:
 		p["vel"].y += float(p["g"]) * dt
 		p["pos"] += p["vel"] * dt
 	fx_parts = fx_parts.filter(func(p): return p["t"] > 0.0)
+	juice.step(dt, _open_at)
 	for f in flashes:
 		f["t"] -= dt
 	flashes = flashes.filter(func(f): return f["t"] > 0.0)
+
+
+func _open_at(p: Vector2) -> bool:
+	return lvl.is_floor(int(p.x / TS), int(p.y / TS))
 
 
 # облачко частиц: пыль, брызги, искры
@@ -2697,6 +2728,7 @@ func _fx_coins(pos: Vector2) -> void:
 
 
 func _draw_fx(c: CanvasItem) -> void:
+	juice.draw_low(c, _in_view)
 	for p in fx_parts:
 		var a: float = clampf(float(p["t"]) / float(p["life"]), 0.0, 1.0)
 		var col: Color = p["col"]
@@ -2722,7 +2754,7 @@ func _update_cam(dt: float) -> void:
 	target.y = clampf(target.y, 0.0, Lvl.H * TS - 720.0)
 	cam_f = cam_f.lerp(target, 1.0-exp(-7.5*dt))
 	cam = cam_f.round()
-	world.position = -cam + (Vector2(randf() - 0.5, randf() - 0.5) * shake * 14.0).round()
+	world.position = -cam + (Vector2(randf() - 0.5, randf() - 0.5) * shake * 14.0 + juice.kick).round()
 	world_top.position = world.position
 	floor_layer.position = world.position
 	puddles.node.position = world.position
@@ -3081,7 +3113,7 @@ func _update_hero(dt: float) -> void:
 				else:
 					_sfx("step_soft" if h.sneaking else "step", null, -8.0, 0.12)
 					if not h.sneaking:
-						_fx_burst(h.pos + Vector2(0, -2), 2, Color(0.7, 0.6, 0.45, 0.5), 30.0, 0.35)
+						juice.dust(h.pos + Vector2(0, -2), 1, -(inp["move"] as Vector2), 0.6, _dust_col(h.pos))
 				if in_arik and int(h.t * 2.0) % 3 == 0:
 					_float("плюх", h.pos + Vector2(-16, -70), Color("9ad0ec"))
 		if live and not h.sneaking and h.atk_t <= 0.0 and h.hide == null:
@@ -3134,7 +3166,7 @@ func _actions(_dt: float) -> void:
 		h.inv_t = maxf(h.inv_t, 0.3)
 		_noise(h.pos, 3.0 * _quiet_k(), true)
 		_sfx("whoosh", null, -6.0)
-		_fx_burst(h.pos, 6, Color(0.7, 0.6, 0.45, 0.6), 60.0, 0.45)
+		juice.dust(h.pos, 7, -h.roll_dir, 1.0, _dust_col(h.pos))
 		return
 	# Открытая сумка уже перехватывает Q. На ходу это только оружие в руке.
 	if live and inp["switch"] and h.atk_t <= 0.0 and h.kick_t <= 0.0 and not inp["attack"] and not inp["throw"] and _drop_active_weapon():
@@ -3264,8 +3296,11 @@ func _hero_strike() -> void:
 		var shot := _shot_dir()
 		if shot.is_zero_approx(): shot = Vector2.from_angle(h.face)
 		var muzzle := _hand(_hero_style(),"smooth_fire",12,h.face,h.pos)+shot*63
-		_fx_burst(muzzle,12,Color("ffb747"),200,0.18)
-		_fx_burst(muzzle,8,Color("ccc1aa"),74,0.42)
+		juice.sparks(muzzle, shot.angle(), 16, Color("ffb747"))
+		juice.star(muzzle, 40.0)
+		juice.dust(muzzle, 7, shot * 1.6, 1.1, Color(0.82, 0.80, 0.78, 0.7))
+		juice.bump(shot, -7.0)
+		_flash(muzzle, 280.0, 1.3, 0.14, Color(1.0, 0.74, 0.40))
 		_sfx("thud",h.pos,3.0,0.18)
 		h.kb = -shot*104
 		projs.append({"pos":h.pos+shot*12,"vel":shot*1050,"dmg":dmg,"own":"hero","kind":"ball","life":0.8,"lift":SHOT_LIFT})
@@ -3361,10 +3396,22 @@ func _strike_look(w: Dictionary, spin: bool) -> void:
 		h.kb = Vector2.from_angle(h.face) * 300.0      # третий удар — выпад
 	if wid == "mace":
 		shake = maxf(shake, 0.25)
+		var hit_at := h.pos + Vector2.from_angle(h.face) * 52.0
+		juice.dust(hit_at, 9, Vector2.ZERO, 1.3)
+		juice.chips(hit_at, 6, [Color("8c7a68"), Color("6a5a50")], Vector2.ZERO, 0.7, 3.0)
 		_noise(h.pos + Vector2.from_angle(h.face) * 50.0, 4.0, true)
 
 
+# пыль под ногами: в дождь её нет, вместо неё брызги
+func _dust_col(p: Vector2) -> Color:
+	return Color(0.62, 0.74, 0.90, 0.45) if air.wet > 0.25 and air.outside(self, p) else Color(0.80, 0.69, 0.55, 0.55)
+
+
+var cut_look: Array = []      # серп клинка в этом кадре: центр, радиус, от, до, ширина, цвет
 func _draw_strikes() -> void:
+	var c := world_top
+	if not cut_look.is_empty():
+		juice.slash(c, cut_look[0], cut_look[1], cut_look[2], cut_look[3], cut_look[4], cut_look[5])
 	for s in strikes:
 		var u := 1.0 - float(s["t"]) / 0.24
 		var p: Vector2 = s["p"]
@@ -3375,42 +3422,29 @@ func _draw_strikes() -> void:
 		var dir := Vector2.from_angle(a)
 		match s["k"]:
 			"clash":
-				for j in 10:
-					var ray := Vector2.from_angle(a+j*2.4)
-					var speed := 25.0+float((j*23)%49)
-					var end := p+ray*speed*u+Vector2.DOWN*32*u*u
-					world.draw_line(end-ray*(11-9*u),end,col if j%3 else Color(1,0.45,0.11,1-u),3.0-1.6*u)
-				if u<0.24:
-					world.draw_circle(p,10*(1-u*4),Color("fffbe4"))
+				if u < 0.3:
+					c.draw_circle(p, 12.0 * (1.0 - u * 3.0), Color("fffbe4"))
 			"thrust":
 				for k in 3:
 					var side := dir.orthogonal() * float(k - 1) * 7.0
-					world.draw_line(p + side + dir * r * u * 0.5, p + side * 0.3 + dir * r * (0.55 + 0.45 * u), col, 4.0 - absf(k - 1.0) * 2.0)
+					c.draw_line(p + side + dir * r * u * 0.5, p + side * 0.3 + dir * r * (0.55 + 0.45 * u), col, 4.0 - absf(k - 1.0) * 2.0)
 			"slam":
 				var at := p + Vector2(0, 26) + dir * 52.0
-				world.draw_arc(at, 18.0 + 62.0 * u, 0.0, TAU, 28, col, 7.0 * (1.0 - u) + 1.0)
+				c.draw_arc(at, 18.0 + 62.0 * u, 0.0, TAU, 28, col, 7.0 * (1.0 - u) + 1.0)
 				for k in 7:
 					var d2 := Vector2.from_angle(float(k) * TAU / 7.0)
-					world.draw_line(at + d2 * 14.0, at + d2 * (26.0 + 40.0 * u), col, 3.0)
+					c.draw_line(at + d2 * 14.0, at + d2 * (26.0 + 40.0 * u), col, 3.0)
 			"chop":
-				world.draw_arc(p, r * 0.85, a - 1.3 + 2.0 * u, a - 0.3 + 2.0 * u, 12, col, 12.0 * (1.0 - u) + 2.0)
-				world.draw_line(p + dir * r * 0.6, p + dir * (r * 0.6 + 26.0 * u) + Vector2(0, 18), col, 4.0)
+				juice.slash(c, p, r * 0.95, a - 1.3, a - 1.3 + 2.6 * minf(1.0, u * 1.7), 30.0 * (1.0 - u), col)
 			"bash":
 				for k in 3:
-					world.draw_arc(p, 30.0 + 46.0 * u + float(k) * 12.0, a - 0.8, a + 0.8, 10, col, 5.0 - float(k))
+					c.draw_arc(p, 30.0 + 46.0 * u + float(k) * 12.0, a - 0.8, a + 0.8, 10, col, 5.0 - float(k))
 			"double":
 				for k in [-1.0, 1.0]:
 					var side: Vector2 = dir.orthogonal() * float(k) * 10.0
-					world.draw_line(p + side + dir * 18.0, p - side * 0.4 + dir * (30.0 + r * 0.6 * u), col, 3.0)
-			"jab":
-				world.draw_arc(p, r * 0.75, a - 0.7, a - 0.7 + 1.4 * minf(1.0, u * 2.0), 10, col, 4.0)
-			"ring":
-				world.draw_arc(p, r + 14.0, a, a + TAU * minf(1.0, u * 1.6), 32, col, 10.0 * (1.0 - u) + 2.0)
-			_:
-				var sweep: float = s["arc"]
-				var span := sweep * minf(1.0,u*1.8)
-				var first := a+sweep/2-span if s.get("reverse",false) else a-sweep/2
-				world.draw_arc(p,r*0.9,first,first+span,16,col,9.0*(1.0-u)+2.0)
+					c.draw_line(p + side + dir * 18.0, p - side * 0.4 + dir * (30.0 + r * 0.6 * u), col, 3.0)
+			"jab", "ring", "arc":
+				pass     # клинок сам ведёт за собой серп
 
 
 func _use_weapon() -> void:
@@ -3439,7 +3473,12 @@ func _hurt_enemy(e: Enemy, dmg: int, dir: Vector2, stun: float) -> void:
 	e.flash = 0.18
 	e.kb = dir * 260.0
 	_sfx("hit", e.pos, -2.0, 0.15)
-	_fx_burst(e.pos + Vector2(0, -50), 7, Color("ffe8a0"), 160.0, 0.3)
+	_fx_burst(e.pos + Vector2(0, -50), 4, Color("ffe8a0"), 160.0, 0.3)
+	juice.star(e.pos + Vector2(0, -46) - dir * 10.0, 24.0 + 5.0 * dmg)
+	juice.sparks(e.pos + Vector2(0, -46), dir.angle(), 7 + 2 * dmg, Color("ffc36a"), 0.8)
+	juice.dust(e.pos, 3, dir)
+	juice.bump(dir, 3.0 + dmg)
+	_flash(e.pos + Vector2(0, -30), 130.0, 0.6, 0.12, Color(1.0, 0.86, 0.62))
 	if stun > 0.0:
 		e.stun = stun
 		e.windup = 0.0
@@ -3454,7 +3493,7 @@ func _hurt_enemy(e: Enemy, dmg: int, dir: Vector2, stun: float) -> void:
 
 func _kill_enemy(e: Enemy, silent: bool) -> void:
 	_sfx("thud" if silent else "hit", e.pos, -3.0)
-	_fx_burst(e.pos + Vector2(0, -20), 8, Color(0.6, 0.5, 0.4, 0.7), 70.0, 0.5)
+	juice.dust(e.pos + Vector2(0, -4), 9, Vector2.ZERO, 1.25)
 	e.dead = true
 	e.dead_t = 0.0
 	e.state = "dead"
@@ -3521,6 +3560,8 @@ func _hurt_hero(dmg: int, from: Vector2) -> void:
 	h.flash = 0.25
 	h.kb = (h.pos - from).normalized() * 320.0
 	shake = 0.6
+	juice.bump(h.pos - from, 8.0)
+	juice.star(h.pos + Vector2(0, -46), 30.0, Color("ff9a80"))
 	if h.hp <= 0:
 		h.dead = true
 		h.dead_t = 0.0
@@ -4533,6 +4574,10 @@ func _update_chase(e: Enemy, dt: float, see: float) -> void:
 
 func _clash(at: Vector2, angle: float):
 	strikes.append({"k":"clash","t":0.24,"p":at,"a":angle,"r":0.0,"c":Color("fff0a8")})
+	juice.sparks(at, angle, 26)
+	juice.star(at, 34.0)
+	juice.bump(Vector2.from_angle(angle), -5.0)
+	_flash(at, 210.0, 1.1, 0.16, Color(1.0, 0.72, 0.38))
 	_sfx("coin",at,-6.0,0.08)
 	_sfx("hit",at,-4.0,0.1)
 
@@ -4588,7 +4633,8 @@ func _projectile_step(dt: float) -> void:
 				var back: Vector2 = p["pos"] - (p["vel"] as Vector2).normalized() * 30.0
 				_noise(back, 5.0)
 				_sfx("click", back, 2.0, 0.3)
-				_fx_burst(back, 5, Color(0.7, 0.65, 0.55, 0.8), 70.0, 0.35)
+				juice.chips(back, 5, [Color("a89a86"), Color("7f7264")], -(p["vel"] as Vector2).normalized(), 0.7, 3.0)
+				juice.dust(back, 3)
 			continue
 		if p["own"] == "hero":
 			for e: Enemy in enemies:
@@ -4790,6 +4836,7 @@ func _mirror_prop(p: Dictionary) -> void:
 func _draw_world() -> void:
 	var c := world
 	puddles.list.clear()
+	cut_look = []
 	if mode in ["title", "name", "settings", "diff"]:
 		return
 	if mode == "lair":
@@ -4879,7 +4926,6 @@ func _draw_world() -> void:
 	# снаряды
 	for p in projs:
 		_draw_proj(p)
-	_draw_strikes()
 	# раскрутка пращи над головой
 	if hero.charge > 0.0:
 		var hc: Vector2 = hero.pos + Vector2(0, -92)
@@ -4895,6 +4941,8 @@ func _draw_marks() -> void:
 	var c := world_top
 	if mode in ["title", "name", "settings", "diff", "lair"]:
 		return
+	_draw_strikes()
+	juice.draw_high(c)
 	# подсказка у цели
 	if mode == "play" and not hero.dead and hero.steal == null and hero.pick == null and hero.trade == null and hero.hide == null and hero.faint_t <= 0.0:
 		var tg := _interact_target(true)
@@ -5192,7 +5240,7 @@ func _draw_hero() -> void:
 		# круговой удар саблей: вор крутится на месте
 		var sp := 1.0 - h.atk_t / h.atk_dur
 		_spr_rig(style,face,anim,frame,h.pos,mod,motion,gait,int(h.gait))
-		c.draw_arc(h.pos + Vector2(0, -34), 110.0, 0.0, TAU * sp, 24, Color(1, 1, 1, 0.5), 6.0)
+		cut_look = [h.pos + Vector2(0, -34), 112.0, maxf(0.0, TAU * sp - 2.6), TAU * sp, 34.0, Color(1.0, 0.97, 0.86, 0.95 * sin(PI * minf(1.0, sp + 0.12)))]
 	elif h.roll_t > 0.0:
 		var prog := 1.0 - h.roll_t / 0.3
 		var sgn := 1.0 if cos(h.face) >= 0.0 else -1.0
@@ -5293,10 +5341,8 @@ func _draw_hero_weapon() -> void:
 	if h.spin: return
 	var trail := arc*minf(0.42,prog)*(1.0-smoothstep(0.87,0.95,prog))
 	if trail<=0.01: return
-	var first := a0 if h.reverse_cut else a0-trail
-	var center := h.pos+Vector2.UP*34
-	for k in 3:
-		world.draw_arc(center,rng*(0.89-k*0.045),first,first+trail,14,Color(0.85,0.94,1,(0.68-0.18*k)*sin(PI*prog)),3.0)
+	# серп за клинком рисуется поверх света: см. _draw_strikes
+	cut_look = [h.pos+Vector2.UP*34,rng*0.95,a0+trail if h.reverse_cut else a0-trail,a0,26.0,Color(1.0,0.97,0.86,0.95*sin(PI*prog))]
 
 
 func _draw_enemy(e: Enemy) -> void:
@@ -7764,6 +7810,19 @@ func _demo_new(kind: String) -> void:
 			friend["face"] = 0.0
 			_float("Карим: «Сейчас!»", hero.pos + Vector2(-60, -110), Color("cfe8ff"))
 			floaters[floaters.size() - 1]["t"] = 30.0
+		"spar":
+			# поединок на Базаре: удар, парирование, удар с разворота
+			god = true
+			kits_own = ["knife", "sling", "sabre"]
+			kit = "sabre"
+			for e: Enemy in enemies:
+				if e.armed and not _is_civ(e):
+					e.pos = hero.pos + Vector2(64, 4)
+					e.face = PI
+					e.hp = 99
+					spar = e
+					break
+			_set_chase(spar)
 		"fx":
 			# вор вскрыл сундук: монеты взлетают, а стражник уже бьёт в колокол
 			var cp_: Dictionary = {}
