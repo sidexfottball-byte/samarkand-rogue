@@ -249,6 +249,7 @@ static func fill(g, id: String) -> void:
 		"oldgrave":
 			_oldgrave(g)
 			load("res://grave.gd").add(g)
+			g.deep.well(g)
 	load("res://jinn.gd").add(g, id)
 	for tr in MAPS[id].get("traps", []):
 		g.traps.append({"t": Vector2i(tr[0], tr[1]) + Vector2i(g.build_off), "seen": false, "sprung": false})

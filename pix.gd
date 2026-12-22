@@ -14,6 +14,13 @@ static var _texs := {}
 static var last_torches: Array = []
 
 const PAL := {
+	"deep": {
+		"name": "Подземелье", "void": Color("08070c"), "floor1": Color("6f7078"), "floor2": Color("65666f"),
+		"grout": Color("44454e"), "hi": Color("8f9098"), "wall1": Color("5c5866"), "wall2": Color("504c5a"),
+		"mortar": Color("36323e"), "cornice": Color("7a7484"), "band1": Color("2f5f6a"), "band2": Color("9a9484"),
+		"trim": Color("a8864a"), "carpet": Color("5a2630"), "carpet2": Color("7a3440"), "gold": Color("a8864a"),
+		"glow": Color(1.0, 0.62, 0.30), "niche": true,
+	},
 	"bazaar": {
 		"name": "Базар", "void": Color("120c10"), "floor1": Color("a37351"), "floor2": Color("996949"),
 		"grout": Color("74503e"), "hi": Color("d69c69"), "wall1": Color("7a4a2e"), "wall2": Color("6b3f27"),

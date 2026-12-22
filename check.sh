@@ -29,6 +29,8 @@ mkdir -p "$TMP/smithy"
 XDG_DATA_HOME="$TMP/smithy" timeout 300 "$GODOT" --headless --fixed-fps 60 --path . -- --scn --only=smithy_test >"$TMP/smithy.log" 2>&1 &
 mkdir -p "$TMP/runes"
 XDG_DATA_HOME="$TMP/runes" timeout 300 "$GODOT" --headless --fixed-fps 60 --path . -- --scn --only=runes_test >"$TMP/runes.log" 2>&1 &
+mkdir -p "$TMP/deep"
+XDG_DATA_HOME="$TMP/deep" timeout 300 "$GODOT" --headless --fixed-fps 60 --path . -- --scn --only=deep_test >"$TMP/deep.log" 2>&1 &
 mkdir -p "$TMP/jinn"
 XDG_DATA_HOME="$TMP/jinn" timeout 300 "$GODOT" --headless --fixed-fps 60 --path . -- --scn --only=jinn_test >"$TMP/jinn.log" 2>&1 &
 PLACES="gur bibi observatory craft rich slums village oldgrave bazaar"
@@ -47,6 +49,11 @@ out=$(cat "$TMP/runes.log")
 echo "$out" | grep -E "^ONLY |SCRIPT ERROR|Parse Error" || true
 echo "$out" | grep -qE "SCRIPT ERROR|Parse Error" && fail=1
 grep -q "ONLY runes ok=true" <<< "$out" || { echo "ПЛОХО: руны"; fail=1; }
+
+out=$(cat "$TMP/deep.log")
+echo "$out" | grep -E "^ONLY |SCRIPT ERROR|Parse Error" || true
+echo "$out" | grep -qE "SCRIPT ERROR|Parse Error" && fail=1
+grep -q "ONLY deep ok=true" <<< "$out" || { echo "ПЛОХО: подземелье"; fail=1; }
 
 out=$(cat "$TMP/jinn.log")
 echo "$out" | grep -E "^ONLY |SCRIPT ERROR|Parse Error" || true

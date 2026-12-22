@@ -33,6 +33,11 @@ static func make(name: String, frame: int) -> Image:
 		"chertej": return F.rim(_chertej())
 		"kiln": return _kiln()
 		"horn": return F.rim(_horn())
+		"undead": return F.rim(_undead(frame))
+		"imp": return F.rim(_imp(frame))
+		"dev": return F.rim(_dev(frame))
+		"spikes": return F.rim(_spikes())
+		"pit_stair": return _pit_stair()
 		"rune_stone": return F.rim(_rune_stone(frame))
 		"silk": return F.rim(_silk(frame))
 		"shield_rack": return F.rim(_shield_rack(frame))
@@ -1114,4 +1119,181 @@ static func _rune_stone(frame: int) -> Image:
 			F.line(i, o + Vector2(l[0], l[1]) * 0.85, o + Vector2(l[2], l[3]) * 0.85, 1, hue)
 	for k in 5:
 		F.ell(i, 8 + k * 6, 57 - k % 2, 3, 1.6, Color("5a8a4a"))
+	return i
+
+
+# оживший воин Тимура: 0,1 шаг, 2 замах, 3 удар, 4 груда костей
+static func _undead(frame: int) -> Image:
+	var i := F.blank(48, 46)
+	var b := Color("e2d8bc")
+	var arm := Color("5f7a80")
+	if frame == 4:
+		F.ell(i, 23, 41, 14, 3.6, F.tone(b, -0.4))
+		for k in 6:
+			F.line(i, Vector2(11 + k * 4, 41 - k % 2 * 3), Vector2(17 + k * 4, 38 + k % 3 * 2), 2, F.tone(b, -0.1 * (k % 3)))
+		F.ell(i, 25, 35, 5.4, 5, b)
+		F.box(i, 22, 34, 2, 3, F.INK)
+		F.box(i, 27, 34, 2, 3, F.INK)
+		F.lathe(i, 14, 32, F.curve([[0, 1.0], [3, 4.5], [7, 6.0]]), arm, 0.4)
+		return i
+	var s := 2 if frame == 1 else 0
+	# ноги
+	F.line(i, Vector2(20, 30), Vector2(18 - s, 43), 2, b)
+	F.line(i, Vector2(27, 30), Vector2(29 + s, 43), 2, F.tone(b, -0.15))
+	F.box(i, 16 - s, 42, 5, 2, F.tone(b, -0.1))
+	F.box(i, 28 + s, 42, 5, 2, F.tone(b, -0.2))
+	# рёбра и ржавые пластины
+	F.box(i, 22, 17, 3, 13, F.tone(b, -0.1))
+	for k in 4:
+		F.box(i, 18, 18 + k * 3, 11, 1, b)
+	F.slab(i, Rect2i(17, 24, 13, 8), arm, F.tone(arm, -0.35))
+	for k in 3:
+		F.box(i, 18 + k * 4, 26, 3, 2, F.tone(arm, 0.25))
+	F.box(i, 17, 31, 13, 2, Color("7a3a2a"))
+	F.ell(i, 17, 18, 4, 3, F.tone(arm, 0.1))
+	F.ell(i, 30, 18, 4, 3, F.tone(arm, -0.1))
+	# череп в остром шлеме
+	F.ell(i, 24, 12, 5.6, 5.4, b)
+	F.box(i, 21, 15, 7, 3, F.tone(b, -0.08))
+	F.box(i, 22, 17, 1, 1, F.INK)
+	F.box(i, 25, 17, 1, 1, F.INK)
+	F.box(i, 21, 11, 3, 3, F.INK)
+	F.box(i, 26, 11, 3, 3, F.INK)
+	F.box(i, 22, 12, 1, 1, Color("5af0ff"))
+	F.box(i, 27, 12, 1, 1, Color("5af0ff"))
+	F.lathe(i, 24, 1, F.curve([[0, 0.6], [3, 1.6], [6, 5.0], [9, 6.6]]), arm, 0.45)
+	F.box(i, 18, 9, 13, 1, Color("c8a050"))
+	# щит за спиной и рука с саблей
+	F.line(i, Vector2(17, 20), Vector2(13, 27), 2, b)
+	F.ell(i, 12, 27, 4.4, 5.4, Color("7a4a30"))
+	F.ell(i, 12, 27, 1.6, 1.8, Color("c8a050"))
+	if frame == 2:
+		F.line(i, Vector2(31, 19), Vector2(36, 12), 2, b)
+		F.line(i, Vector2(36, 12), Vector2(30, 1), 2, Color("c8d4dc"))
+	elif frame == 3:
+		F.line(i, Vector2(31, 20), Vector2(38, 23), 2, b)
+		F.line(i, Vector2(38, 23), Vector2(47, 27), 2, Color("e6f0f6"))
+	else:
+		F.line(i, Vector2(31, 20), Vector2(35, 27), 2, b)
+		F.line(i, Vector2(35, 27), Vector2(42, 17), 2, Color("b8c4cc"))
+	return i
+
+
+# малый джинн из огня: 0 летит, 1 раздувается перед броском
+static func _imp(frame: int) -> Image:
+	var i := F.blank(32, 40)
+	var c := Color("e0602a")
+	for j in 16:
+		var t := j / 16.0
+		F.ell(i, 15.5 + sin(t * 5.0) * 4.0 * t, 23 + j, 7.0 * (1.0 - t) + 1.0, 2.0, F.tone(c, -0.05 - t * 0.3))
+	F.ell(i, 15.5, 20, 8, 6, c)
+	F.ell(i, 13, 18, 4, 3, F.tone(c, 0.25))
+	F.ell(i, 15.5, 11, 7, 7, F.tone(c, 0.08))
+	F.line(i, Vector2(10, 6), Vector2(6, 1), 2, Color("ffe0a0"))
+	F.line(i, Vector2(21, 6), Vector2(25, 1), 2, Color("ffe0a0"))
+	F.box(i, 11, 9, 4, 3, Color("fff6b0"))
+	F.box(i, 17, 9, 4, 3, Color("fff6b0"))
+	F.box(i, 13, 10, 1, 2, F.INK)
+	F.box(i, 18, 10, 1, 2, F.INK)
+	if frame == 1:
+		F.ell(i, 15.5, 15.4, 3, 2.4, Color("4a1010"))
+		F.line(i, Vector2(8, 19), Vector2(3, 11), 3, c)
+		F.line(i, Vector2(23, 19), Vector2(28, 11), 3, F.tone(c, -0.1))
+		F.ell(i, 3, 9, 3, 3, Color("ffd24a"))
+		F.ell(i, 28, 9, 3, 3, Color("ffd24a"))
+	else:
+		F.box(i, 12, 15, 7, 1, Color("4a1010"))
+		F.box(i, 13, 16, 1, 1, Color("fff6e0"))
+		F.box(i, 17, 16, 1, 1, Color("fff6e0"))
+		F.line(i, Vector2(8, 19), Vector2(5, 25), 3, c)
+		F.line(i, Vector2(23, 19), Vector2(26, 25), 3, F.tone(c, -0.1))
+	return i
+
+
+# дэв: рогатый великан с дубиной. 0,1 шаг, 2 замах, 3 врезался и видит звёзды
+static func _dev(frame: int) -> Image:
+	var i := F.blank(92, 84)
+	var c := Color("9a4438")
+	var cx := 42
+	var s := 3 if frame == 1 else 0
+	var y := 3 if frame == 3 else 0
+	# ноги и шаровары
+	for sx: int in [-1, 1]:
+		var fx := cx + sx * (10 + (s if sx > 0 else -s))
+		F.box(i, fx - 5, 66, 11, 13, F.tone(c, -0.1 - 0.1 * sx))
+		F.box(i, fx - 7, 77, 15, 5, F.tone(c, -0.25))
+		for k in 3:
+			F.box(i, fx - 6 + k * 5, 80, 3, 2, Color("e8dcc0"))
+	F.ell(i, cx, 62 + y, 21, 10, Color("3f6a5a"))
+	F.ell(i, cx - 7, 60 + y, 9, 7, Color("4f8270"))
+	for k in 7:
+		F.box(i, cx - 17 + k * 5, 66 + y, 3, 3, Color("d8b050"))
+	F.box(i, cx - 21, 52 + y, 43, 5, Color("6a3a22"))
+	F.ell(i, cx, 54 + y, 5, 4.4, Color("e8c050"))
+	F.ell(i, cx, 54 + y, 2.4, 2.2, Color("c83a2a"))
+	# туловище с брюхом
+	F.ell(i, cx, 40 + y, 23, 16, c)
+	F.ell(i, cx - 8, 35 + y, 11, 8, F.tone(c, 0.18))
+	F.ell(i, cx + 1, 46 + y, 14, 8, F.tone(c, 0.12))
+	F.box(i, cx, 47 + y, 2, 2, F.tone(c, -0.4))
+	for k in 5:
+		F.box(i, cx - 8 + k * 4, 33 + y + k % 2, 2, 3, F.tone(c, -0.35))
+	# руки
+	F.line(i, Vector2(cx - 20, 33 + y), Vector2(cx - 29, 48 + y), 10, F.tone(c, 0.08))
+	F.ell(i, cx - 30, 51 + y, 6, 5.4, F.tone(c, 0.02))
+	F.box(i, cx - 33, 43 + y, 9, 4, Color("d8b050"))
+	if frame == 2:
+		F.line(i, Vector2(cx + 20, 32), Vector2(cx + 27, 16), 10, F.tone(c, -0.1))
+		F.line(i, Vector2(cx + 27, 14), Vector2(cx + 8, 3), 7, Color("7a5230"))
+		F.ell(i, cx + 6, 4, 9, 4, Color("8a6038"))
+		F.ell(i, cx + 28, 14, 6, 5, F.tone(c, -0.05))
+	else:
+		F.line(i, Vector2(cx + 20, 33 + y), Vector2(cx + 28, 47 + y), 10, F.tone(c, -0.12))
+		F.line(i, Vector2(cx + 30, 52 + y), Vector2(cx + 37, 24 + y), 6, Color("7a5230"))
+		F.ell(i, cx + 38, 22 + y, 7, 11, Color("8a6038"))
+		for k in 4:
+			F.box(i, cx + 33 + k % 2 * 8, 15 + y + k * 4, 3, 3, Color("c8d0d8"))
+		F.ell(i, cx + 30, 50 + y, 6, 5.4, F.tone(c, -0.05))
+	# голова: рога, клыки, маленькие глаза близко друг к другу
+	F.ell(i, cx, 18 + y, 14, 12, F.tone(c, 0.06))
+	F.ell(i, cx - 4, 13 + y, 7, 5, F.tone(c, 0.2))
+	for sx: int in [-1, 1]:
+		F.line(i, Vector2(cx + sx * 11, 11 + y), Vector2(cx + sx * 21, 7 + y), 5, Color("d8ccac"))
+		F.line(i, Vector2(cx + sx * 21, 7 + y), Vector2(cx + sx * 22, maxi(0, y - 1)), 3, Color("fff6dc"))
+		F.ell(i, cx + sx * 14, 20 + y, 3, 4, F.tone(c, -0.1))
+		F.ell(i, cx + sx * 15, 25 + y, 2, 2, Color("e8c050"))
+	F.box(i, cx - 8, 14 + y, 17, 2, F.tone(c, -0.45))
+	for sx: int in [-1, 1]:
+		F.ell(i, cx + sx * 4.5, 18 + y, 2.8, 2.6, Color("fff0b0"))
+		if frame == 3:
+			F.box(i, int(cx + sx * 4.5) - 1, 17 + y, 3, 3, Color("8a2020"))
+		else:
+			F.box(i, int(cx + sx * 4.5) - (1 if sx > 0 else 0), 18 + y, 2, 2, F.INK)
+	F.ell(i, cx, 23 + y, 4.6, 3, F.tone(c, -0.12))
+	F.box(i, cx - 3, 23 + y, 2, 1, F.INK)
+	F.box(i, cx + 2, 23 + y, 2, 1, F.INK)
+	F.box(i, cx - 8, 27 + y, 17, 3 if frame != 3 else 4, Color("3a1010"))
+	for sx: int in [-1, 1]:
+		F.box(i, cx + sx * 7, 23 + y, 2, 6, Color("fff6e0"))
+	return i
+
+
+static func _spikes() -> Image:
+	var i := F.blank(12, 40)
+	F.lathe(i, 5.5, 2, F.curve([[0, 0.5], [8, 2.6], [36, 3.0]]), Color("7a8490"), 0.5)
+	F.box(i, 1, 14, 10, 2, Color("c8a050"))
+	F.box(i, 1, 30, 10, 2, Color("c8a050"))
+	F.ell(i, 5.5, 38, 5, 2, Color("3a3440"))
+	return i
+
+
+# лестница вниз в темноту
+static func _pit_stair() -> Image:
+	var i := F.blank(52, 40)
+	F.slab(i, Rect2i(1, 1, 50, 38), Color("8a8478"), Color("5a5450"))
+	F.box(i, 5, 5, 42, 30, Color("08060c"))
+	for k in 5:
+		F.box(i, 7 + k * 2, 30 - k * 5, 38 - k * 4, 4, F.tone(Color("8a8478"), -0.1 - k * 0.17))
+	for x: int in [2, 46]:
+		F.box(i, x, 3, 4, 4, Color("c8a050"))
 	return i

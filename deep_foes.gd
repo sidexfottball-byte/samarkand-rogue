@@ -1,0 +1,320 @@
+extends RefCounted
+# Враги подземелья. У каждого своя повадка, и удар всегда виден заранее.
+# bones — оживший воин: рассыпается и встаёт снова, если не добить кости.
+# spark — малый джинн: держится вдали и бросает искры. thug — разбойник.
+# calf и dev — дэвы: сильные, но глуповатые. Разбегаются по прямой, врезаются в стену и стоят со звёздами.
+const TS := 48.0
+const Pix := preload("res://pix.gd")
+const Places := preload("res://places.gd")
+
+
+static func make(g, kind: String, at: Vector2, floor_n: int):
+	if kind == "thug":
+		var t = Places.gang(g, at.x / TS, at.y / TS, [])
+		if t == null:
+			t = g.enemies[-1]
+		t.state = "chase"
+		t.alert = 1.0
+		t.last_seen = g.hero.pos
+		return t
+	var e = g._enemy("guard", at.x / TS, at.y / TS, [])
+	e.armed = false
+	e.gang = true
+	e.robbed = true
+	e.state = "chase"
+	e.alert = 1.0
+	var more := floor_n / 3
+	e.hp = {"bones": 3 + more, "spark": 2 + more, "calf": 8 + 2 * more, "dev": 26 + 12 * more}[kind]
+	e.job = {"kind": kind, "brain": think, "draw": draw, "low": low, "ward": ward, "end": end, "step": "walk", "t": randf() * 0.6, "full": e.hp, "lv": floor_n,
+		"big": kind in ["calf", "dev"], "boss": kind == "dev", "dir": Vector2.RIGHT, "raised": false, "called": false, "hit": false, "side": 1.0 if randf() < 0.5 else -1.0}
+	return e
+
+
+static func _to(e, step: String) -> void:
+	e.job["step"] = step
+	e.job["t"] = 0.0
+	e.job["hit"] = false
+
+
+static func _walk(g, e, v: Vector2, dt: float) -> float:
+	# не толпиться
+	for o in g.enemies:
+		if o != e and not o.dead:
+			var d: Vector2 = e.pos - o.pos
+			if d.length() < 40.0 and d.length() > 0.1:
+				v += d.normalized() * 60.0
+	var was: Vector2 = e.pos
+	e.pos = g._slide(e.pos, v * dt, 13.0)
+	e.moving = true
+	return e.pos.distance_to(was)
+
+
+static func _bite(g, e, from: Vector2) -> void:
+	if g.hero.roll_t > 0.0 or g.hero.inv_t > 0.0 or e.job["hit"]:
+		return
+	e.job["hit"] = true
+	g._hurt_hero(1, from)
+
+
+static func think(g, e, dt: float) -> void:
+	var j: Dictionary = e.job
+	var h = g.hero
+	j["t"] += dt
+	e.state = "chase"
+	e.alert = 1.0
+	if h.dead:
+		return
+	var to: Vector2 = h.pos - e.pos
+	if j["step"] in ["walk", "rest"]:
+		e.face = lerp_angle(e.face, to.angle(), minf(1.0, dt * 8.0))
+	match j["kind"]:
+		"bones": _bones(g, e, dt, to)
+		"spark": _spark(g, e, dt, to)
+		_: _dev(g, e, dt, to)
+
+
+# ---------- повадки ----------
+
+static func _bones(g, e, dt: float, to: Vector2) -> void:
+	var j: Dictionary = e.job
+	match j["step"]:
+		"walk":
+			_walk(g, e, to.normalized() * 96.0, dt)
+			if to.length() < 66.0:
+				j["dir"] = to.normalized()
+				_to(e, "wind")
+		"wind":
+			if j["t"] > 0.5:
+				_to(e, "cut")
+				g._sfx("whoosh", e.pos, -6.0, 0.2)
+		"cut":
+			if to.length() < 88.0 and absf(angle_difference(to.angle(), (j["dir"] as Vector2).angle())) < 0.95:
+				_bite(g, e, e.pos)
+			if j["t"] > 0.14:
+				_to(e, "rest")
+		"rest":
+			if j["t"] > 0.7:
+				_to(e, "walk")
+		"bones":
+			if j["t"] > 4.5:
+				e.hp = 2
+				j["raised"] = true
+				_to(e, "rest")
+				g._sfx("scrape", e.pos, -4.0)
+				g._float("Встал!", e.pos + Vector2(-26, -90), Color("bff2ff"))
+
+
+static func _spark(g, e, dt: float, to: Vector2) -> void:
+	var j: Dictionary = e.job
+	match j["step"]:
+		"walk":
+			var v: Vector2 = to.normalized().orthogonal() * float(j["side"]) * 60.0
+			if to.length() > 270.0:
+				v += to.normalized() * 90.0
+			elif to.length() < 180.0:
+				v -= to.normalized() * 105.0
+			if _walk(g, e, v, dt) < 0.2:
+				j["side"] = -j["side"]
+			if j["t"] > 1.9 and g._los(e.pos, g.hero.pos):
+				_to(e, "wind")
+		"wind":
+			if j["t"] > 0.6:
+				var n := 1 if j["lv"] < 3 else 3
+				for k in n:
+					var a := to.angle() + (k - (n - 1) * 0.5) * 0.35
+					g.deep.fires.append({"pos": e.pos, "vel": Vector2.from_angle(a) * 215.0, "t": 3.0})
+				g._sfx("whoosh", e.pos, -4.0, 0.2)
+				_to(e, "walk")
+		_:
+			_to(e, "walk")
+
+
+static func _dev(g, e, dt: float, to: Vector2) -> void:
+	var j: Dictionary = e.job
+	var boss: bool = j["boss"]
+	var reach := 125.0 if boss else 84.0
+	match j["step"]:
+		"walk":
+			_walk(g, e, to.normalized() * (74.0 if boss else 88.0), dt)
+			if boss and not j["called"] and e.hp * 2 < int(j["full"]):
+				j["called"] = true
+				g._float("Вставайте, кости!", e.pos + Vector2(-80, -190), Color("ff9a6a"))
+				for k: int in [-1, 1]:
+					for r in g.deep.rooms:
+						if r["kind"] == "boss":
+							r["foes"].append(make(g, "bones", e.pos + Vector2(k * 130, 40), j["lv"]))
+			# вблизи бьёт дубиной, но не два раза подряд
+			if j["t"] > 0.5 and to.length() < reach * 0.8 and not j.get("slammed", false):
+				j["slammed"] = true
+				_to(e, "lift")
+			elif j["t"] > 1.2:
+				j["slammed"] = false
+				j["dir"] = to.normalized()
+				_to(e, "aim")
+				g._sfx("draw", e.pos, -2.0)
+		"lift":
+			if j["t"] > 0.75:
+				g.shake = 0.5
+				g._sfx("smash", e.pos, 0.0)
+				g.juice.dust(e.pos, 14, Vector2.ZERO, 1.6)
+				if to.length() < reach:
+					_bite(g, e, e.pos)
+				_to(e, "rest")
+		"aim":
+			# сначала целится за вором, потом направление уже не меняет
+			if j["t"] < 0.45:
+				j["dir"] = (j["dir"] as Vector2).slerp(to.normalized(), minf(1.0, dt * 9.0))
+				e.face = (j["dir"] as Vector2).angle()
+			if j["t"] > 0.85:
+				_to(e, "dash")
+		"dash":
+			var was: Vector2 = e.pos
+			var way := 610.0 * dt
+			e.pos = g._slide(e.pos, (j["dir"] as Vector2) * way, 13.0)
+			e.moving = true
+			g.juice.dust(e.pos, 1, -(j["dir"] as Vector2), 1.0)
+			if to.length() < (56.0 if boss else 42.0):
+				_bite(g, e, e.pos)
+			if (e.pos - was).dot(j["dir"]) < way * 0.72:
+				_crash(g, e)
+			elif j["t"] > 1.3:
+				_to(e, "rest")
+		"dizzy":
+			if j["t"] > (2.6 if boss else 2.2):
+				_to(e, "walk")
+		_:
+			if j["t"] > 0.9:
+				_to(e, "walk")
+
+
+# врезался лбом: колонна рушится, дэв видит звёзды
+static func _crash(g, e) -> void:
+	_to(e, "dizzy")
+	g.shake = 0.6
+	g._sfx("smash", e.pos, 0.0)
+	g._float("БАМ!", e.pos + Vector2(-24, -150), Color("ffe08a"))
+	for p in g.props:
+		if p["name"] in ["pillar", "crate"] and p["pos"].distance_to(e.pos + (e.job["dir"] as Vector2) * 40.0) < 52.0:
+			p["cols"] = []
+			p["gone"] = true
+			p["los"] = false
+			g.juice.chips(p["pos"] + Vector2(0, -40), 14, [Color("b8a890"), Color("8a7a68")], Vector2.ZERO, 1.2, 4.0)
+	g.props = g.props.filter(func(p): return not (p["name"] in ["pillar", "crate"] and p.get("gone", false)))
+
+
+# ---------- удары по врагу ----------
+
+static func ward(g, e) -> bool:
+	if e.job["step"] == "bones":
+		crumble(g, e)
+		return true
+	if e.job["step"] == "dizzy" and not g.runes.deep:
+		e.hp -= 1                # пока видит звёзды, бить выгоднее
+	return false
+
+
+static func end(g, e) -> void:
+	if e.job["kind"] == "bones" and not e.job["raised"]:
+		e.hp = 1
+		e.kb = Vector2.ZERO
+		_to(e, "bones")
+		g._sfx("smash", e.pos, -6.0)
+		g._fx_burst(e.pos + Vector2(0, -30), 12, Color("e8dcc0"), 150.0, 0.5)
+		return
+	crumble(g, e)
+
+
+static func crumble(g, e) -> void:
+	if e.dead:
+		return
+	e.dead = true
+	e.gone = true
+	e.state = "dead"
+	g.stat["kills"] += 1
+	g.runes.slain(g, e)
+	var hue: Color = {"bones": Color("e8dcc0"), "spark": Color("ff9a3a")}.get(e.job["kind"], Color("c84a3a"))
+	g._fx_burst(e.pos + Vector2(0, -40), 40 if e.job["big"] else 18, hue, 220.0, 0.8)
+	g._sfx("hit" if not e.job["big"] else "smash", e.pos, -2.0)
+	g.juice.dust(e.pos, 8, Vector2.ZERO, 1.3)
+	var pay: int = {"bones": 2, "spark": 3, "calf": 9, "dev": 60}[e.job["kind"]]
+	g.deep._coins(g, e.pos, pay)
+	if e.job["boss"]:
+		g.shake = 1.0
+		g._float("Дэв повержен!", e.pos + Vector2(-80, -200), Color("ffe08a"))
+
+
+# ---------- рисование ----------
+
+# что лежит на полу под ногами: куда придётся удар
+static func low(g, e) -> void:
+	var c: CanvasItem = g.world
+	var j: Dictionary = e.job
+	var red := Color(1.0, 0.22, 0.12, 0.42)
+	match j["step"]:
+		"wind":
+			if j["kind"] == "bones":
+				var a: float = (j["dir"] as Vector2).angle()
+				var pts := PackedVector2Array([e.pos])
+				for k in 9:
+					pts.append(e.pos + Vector2.from_angle(a - 0.95 + k * 1.9 / 8.0) * 88.0 * clampf(j["t"] / 0.45, 0.3, 1.0))
+				c.draw_colored_polygon(pts, red)
+		"lift":
+			var r := 125.0 if j["boss"] else 84.0
+			c.draw_circle(e.pos, r, Color(1.0, 0.24, 0.14, 0.26))
+			c.draw_circle(e.pos, r * clampf(j["t"] / 0.75, 0.0, 1.0), red)
+			c.draw_arc(e.pos, r, 0.0, TAU, 40, Color("ff8a5a"), 4.0)
+		"aim":
+			var d: Vector2 = j["dir"]
+			var n := d.orthogonal() * (44.0 if j["boss"] else 30.0)
+			var far: Vector2 = e.pos + d * 620.0 * clampf(j["t"] / 0.6, 0.15, 1.0)
+			c.draw_colored_polygon(PackedVector2Array([e.pos + n, e.pos - n, far - n, far + n]), red)
+			c.draw_line(e.pos + n, far + n, Color("ff8a5a"), 4.0)
+			c.draw_line(e.pos - n, far - n, Color("ff8a5a"), 4.0)
+
+
+static func draw(g, e) -> void:
+	var c: CanvasItem = g.world
+	var j: Dictionary = e.job
+	var at: Vector2 = e.pos + (Vector2(sin(g.time * 50.0) * 3.0, 0) if e.flash > 0.0 else Vector2.ZERO)
+	var left := cos(e.face) < 0.0
+	var tint := Color(1.7, 1.5, 1.5) if e.flash > 0.0 else Color.WHITE
+	match j["kind"]:
+		"bones":
+			Pix.shadow(c, e.pos + Vector2(0, -2), 18.0, 0.4)
+			if j["step"] == "bones":
+				if j["t"] > 3.4:
+					at.x += roundf(sin(g.time * 60.0) * 2.0)
+				Pix.spr(c, "undead", at, 4, 4, left)
+				return
+			var f := int(e.t * 7.0) % 2 if e.moving else 0
+			if j["step"] == "wind": f = 2
+			elif j["step"] == "cut": f = 3
+			Pix.spr(c, "undead", at, 4, f, left, tint)
+			if j["step"] == "cut":
+				var a: float = (j["dir"] as Vector2).angle()
+				c.draw_arc(e.pos + Vector2(0, -26), 66.0, a - 0.9, a + 0.9, 16, Color(0.8, 0.95, 1.0, 0.8), 7.0)
+		"spark":
+			Pix.shadow(c, e.pos + Vector2(0, -2), 14.0, 0.35)
+			var up := Vector2(0, -8.0 + sin(g.time * 4.0 + e.t) * 5.0)
+			if j["step"] == "wind":
+				c.draw_circle(at + up + Vector2(0, -34), 20.0 + 16.0 * j["t"], Color(1.0, 0.55, 0.15, 0.35))
+			Pix.spr(c, "imp", at + up, 3, 1 if j["step"] == "wind" else 0, left, tint)
+		_:
+			var boss: bool = j["boss"]
+			var k := 5 if boss else 3
+			Pix.shadow(c, e.pos + Vector2(0, -3), 44.0 if boss else 28.0, 0.5)
+			var f := int(e.t * (12.0 if j["step"] == "dash" else 5.0)) % 2 if e.moving else 0
+			if j["step"] == "lift": f = 2
+			elif j["step"] == "dizzy": f = 3
+			elif j["step"] == "aim":
+				at.x += roundf(sin(g.time * 45.0) * 2.0)
+			Pix.spr(c, "dev", at, k, f, left, tint)
+			if j["step"] == "dizzy":
+				for q in 4:
+					var a: float = g.time * 5.0 + q * TAU / 4.0
+					c.draw_circle(e.pos + Vector2(cos(a) * 34.0, (-190.0 if boss else -118.0) + sin(a) * 9.0), 5.0, Color("ffe08a"))
+	if not j["boss"] and e.hp < int(j["full"]) and e.hp > 0:
+		var w := 40.0
+		var top := -140.0 if j["big"] else -100.0
+		c.draw_rect(Rect2(e.pos + Vector2(-w * 0.5 - 1, top - 1), Vector2(w + 2, 7)), Color("140c14"))
+		c.draw_rect(Rect2(e.pos + Vector2(-w * 0.5, top), Vector2(w * float(e.hp) / float(j["full"]), 5)), Color("e0503a"))

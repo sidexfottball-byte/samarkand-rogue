@@ -231,7 +231,7 @@ const Town := preload("res://town.gd")
 const Caravan := preload("res://caravan.gd")
 const Koksaray := preload("res://koksaray.gd")
 const Tricks := preload("res://tricks.gd")
-const DISTRICTS := ["bazaar", "registan", "mahalla", "shahizinda", "palace", "school", "home", "koksaray", "gur", "bibi", "observatory", "craft", "caravan", "rich", "slums", "village", "oldgrave"]
+const DISTRICTS := ["bazaar", "registan", "mahalla", "shahizinda", "palace", "school", "home", "koksaray", "gur", "bibi", "observatory", "craft", "caravan", "rich", "slums", "village", "oldgrave", "deep"]
 var GOAL_VALUE := {"bazaar": 100, "registan": 200, "mahalla": 150, "shahizinda": 180, "palace": 250, "school": 0}   # сколько стоит цель района при сдаче
 var DTEXT := {
 	"bazaar": {
@@ -874,7 +874,7 @@ func _load_save() -> void:
 					pantry.append({"id": String(it["id"]), "day": int(it.get("day", 1))})
 			garden_day = int(d.get("garden_day", day_n))
 			dest = String(d.get("dest", "bazaar"))
-			if not (dest in DISTRICTS) or dest == "school":
+			if not (dest in DISTRICTS) or dest in ["school", "deep"]:
 				dest = "home"
 			for id in d.get("seen", []):
 				if id in DISTRICTS and not (id in places_seen):
@@ -1041,6 +1041,7 @@ var hit_pause := 0.0
 var scars := []
 var arsenal = preload("res://arsenal.gd").new()
 var pause = preload("res://bag.gd").new()
+var deep = preload("res://deep.gd").new()       # подземелье под кладбищем
 var runes = preload("res://runes.gd").new()     # руны и камень предков
 var smithy = preload("res://smithy.gd").new()   # горн и наковальня в логове
 # продукты с базара: из них дома готовят плов и самсу
@@ -1070,6 +1071,8 @@ func _restore_stock_hand() -> void:
 
 
 func _new_run(begin_excursion: bool = true) -> void:
+	deep.run = {}
+	deep.rooms = []
 	arsenal.reset()
 	if mode == "lair":
 		_remember_stock_hand()
@@ -2825,6 +2828,8 @@ func _update_play(dt: float) -> void:
 			e.gait = fposmod(e.gait+e.step_dir.length()/(6.0 if e.state in ["chase","grab","flee"] else 5.0),12.0)
 	if town != null:
 		Places.update(self, dt)
+	elif lvl.key == "deep":
+		deep.update(self, dt)
 	_update_projs(dt)
 	for s in strikes:
 		s["t"] -= dt
@@ -4039,6 +4044,8 @@ func _hurt_hero(dmg: int, from: Vector2) -> void:
 	juice.star(h.pos + Vector2(0, -46), 30.0, Color("ff9a80"))
 	if h.hp <= 0 and lvl.key == "school":
 		school.fail(self, "Ещё раз!")
+	elif h.hp <= 0 and lvl.key == "deep":
+		deep.fail(self)
 	elif h.hp <= 0:
 		h.dead = true
 		h.dead_t = 0.0
@@ -5327,7 +5334,13 @@ func _update_lights() -> void:
 				var gp: Vector2 = gl[0] - cam_view
 				dyn_lights.append([Vector4(gp.x, gp.y, gl[1], gl[2]), Color(gl[3], 0.0)])
 	var hp := hero.pos - cam_view
-	dyn_lights.append([Vector4(hp.x, hp.y - 24.0, 150.0, 0.40), Color(0.86, 0.84, 0.92, 0.0)])
+	if lvl.key == "deep":
+		dyn_lights.append([Vector4(hp.x, hp.y - 24.0, 380.0, 0.85), Color(1.0, 0.86, 0.66, 0.0)])     # внизу у вора свой огонёк
+		for e: Enemy in enemies:
+			if e.job.get("kind", "") == "spark" and not e.dead:
+				dyn_lights.append([Vector4(e.pos.x - cam_view.x, e.pos.y - cam_view.y - 34.0, 150.0, 0.8), Color(1.0, 0.62, 0.3, 0.0)])
+	else:
+		dyn_lights.append([Vector4(hp.x, hp.y - 24.0, 150.0, 0.40), Color(0.86, 0.84, 0.92, 0.0)])
 	for p in projs:
 		var pp: Vector2 = p["pos"] - cam_view
 		dyn_lights.append([Vector4(pp.x, pp.y, 70.0, 0.35), Color(1.0, 0.85, 0.6, 0.0)])
@@ -5472,6 +5485,8 @@ func _draw_world() -> void:
 						c.draw_line(a.lerp(b, float(k) / float(segs)), a.lerp(b, float(k + 1) / float(segs)), Color(1, 0.75, 0.3, 0.55), 3.0)
 			c.draw_circle(e.pos + Vector2(0, -4), 10.0, Color(1, 0.4, 0.3, 0.35))
 	streets.draw_street(self,c)
+	if lvl.key == "deep":
+		deep.draw_low(self, c)
 	# список рисуемых: [y, kind, obj]
 	var ents := []
 	for p in props:
@@ -5551,6 +5566,8 @@ func _draw_marks() -> void:
 		return
 	_draw_strikes()
 	runes.draw_over(self, c)
+	if lvl.key == "deep":
+		deep.draw_high(self, c)
 	juice.draw_high(c)
 	if lvl.key == "school" and mode == "play":
 		school.draw_marks(self, c)
@@ -5603,7 +5620,7 @@ func _draw_marks() -> void:
 		if not e.dead and _in_view(e.pos):
 			if _is_civ(e):
 				_draw_civ_mark(e)
-			else:
+			elif not e.job.has("brain"):
 				_draw_mark(e)
 
 
@@ -6421,7 +6438,9 @@ func draw_hud(c: CanvasItem) -> void:
 	for e: Enemy in enemies:
 		if not e.dead and e.state == "chase":
 			chasing += 1
-	if chasing > 0:
+	if lvl.key == "deep":
+		deep.draw_hud(self, c)
+	elif chasing > 0:
 		c.draw_string(f, Vector2(0, 140 if hs != "" or lvl.key == "school" else 108), "ПОГОНЯ", HORIZONTAL_ALIGNMENT_CENTER, 1280.0, 26, Color("ff5a4a"))
 	# сообщение: одно, самое свежее, внизу между панелями
 	if mode == "play" and not msgs.is_empty():
@@ -9037,6 +9056,8 @@ func _clock_is_day() -> bool:
 
 # свет солнца 0..1: на рассвете растёт, на закате гаснет
 func _sun() -> float:
+	if lvl != null and lvl.key == "deep":
+		return 0.0
 	if clock < DAWN_END:
 		return clock / DAWN_END
 	if clock < DAY_END:

@@ -176,6 +176,8 @@ var bell_pos := Vector2(20.5, 34.6)
 
 # описание района: старые лежат здесь, новые места города — в places.gd
 static func map_of(id: String) -> Dictionary:
+	if id == "deep":
+		return load("res://deep.gd").plan
 	return DISTRICTS[id] if DISTRICTS.has(id) else load("res://places.gd").MAPS[id]
 
 
