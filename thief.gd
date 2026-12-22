@@ -331,6 +331,9 @@ func paint(style: String,dir: String,anim: String,frame: int) -> Image:
 	var leg_action := anim
 	if anim=="pivot": anim = "slash"
 	if anim=="brace": anim = "return_cut"
+	var plates := style.ends_with("_lamellar")
+	var hide := style.ends_with("_leather")
+	style = style.trim_suffix("_lamellar").trim_suffix("_leather")
 	var st: Dictionary = Rig.STYLES[style]
 	var hero := style.begins_with("hero")
 	if not hero:
@@ -440,6 +443,33 @@ func paint(style: String,dir: String,anim: String,frame: int) -> Image:
 		box(24,y+12,5,1,Gold)
 	elif style=="captain":
 		for i in 4: dot(24+i%2*2,y+13+i,Color("e8d27a"))
+	if plates or hide:
+		var cycle := wave if walking else (sin(PI*(frame+blend)/3) if not idle else sin(frame*TAU/16))
+		var shift := roundi(cycle*2)
+		for j in 4:
+			var row := y+2+3*j
+			var center := roundi(lerpf(x,31,j*0.25))
+			var left := center-w
+			box(left,row,w*2,3,Ink)
+			if plates:
+				for tile in range(0,w*2-2,3):
+					var shine := absi(tile-w-shift*2)<3
+					box(left+tile+1,row,2,2,Color("d4e4dc") if shine else Color("7795a7"))
+					dot(left+tile+1,row+1,Color("be8d49"))
+			else:
+				box(left+1,row,w*2-2,2,Color("995432") if j%2==0 else Color("743622"))
+				box(left+2+j*2,row,2,3,Gold)
+		for signum in [-1,1]:
+			var px: int = 31+signum*(w-3)+shift
+			var py: int = y+14+signum*shift
+			box(px-2,py,5,5,Ink)
+			box(px-1,py,3,4,Color("7591a1") if plates else Color("b46035"))
+			box(px-1,py+3,3,1,Gold)
+		if hide:
+			var tip := Vector2i(23+shift*2,y+21-abs(shift))
+			stroke(Vector2i(28,y+12),tip,3,Color("713a2a"))
+			box(tip.x-1,tip.y,3,2,Gold)
+		sleeve=Color("657e93") if plates else Color("bb7345")
 	arms(st,style,dir,anim,pose,x,y,w,t,wave,walking,side,diag,hero,dark,sleeve,robe,kind)
 	var hy := y-12+(0 if idle or walking else int(pose.hd))
 	var gape: bool = anim=="yawn" and frame%8 in [2,3,4,5]
@@ -645,7 +675,7 @@ func _legs(dir: String,anim: String,frame: int,blend: float,y: int,t: float,walk
 			var lead := foot==1
 			var pulse := sin(PI*u)
 			match anim:
-				"slash","return_cut","stab","throw","takedown","fire","reload","kick","drawbow","toss","loose","span":
+				"slash","return_cut","stab","throw","takedown","fire","reload","kick","drawbow","toss","loose","span","blast","prime":
 					var recoil := anim in ["return_cut","fire","reload"]
 					var step := lead!=recoil
 					var power := 12.0 if anim=="stab" else (5.0 if anim in ["fire","reload"] else 9.0)
@@ -657,7 +687,7 @@ func _legs(dir: String,anim: String,frame: int,blend: float,y: int,t: float,walk
 					if anim=="kick" and lead:
 						reach = 16*pulse
 						lift = 14*pulse
-				"crush","hook":
+				"crush","hook","haul","sweep":
 					var heavy := anim=="crush"
 					var plant := smoothstep(0.12,0.49,u)-smoothstep(0.64,1,u)
 					reach = plant*((11 if heavy else 8) if lead else -3)

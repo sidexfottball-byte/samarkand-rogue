@@ -332,6 +332,34 @@ static func _make(name: String, frame: int) -> Image:
 			_r(i, 0, 30, 12, 4, Color("a8986f"))
 			_r(i, 0, 30, 12, 1, Color("d8c9a0"))
 			return _outline(_shade(i))
+		"halberd":
+			var i := _img(39,15)
+			_r(i,0,6,37,3,Color("3a2330"))
+			_r(i,1,7,36,1,Color("ca8052"))
+			for x in [1,6,12,23,26,30]:
+				_r(i,x,6,2,3,Color("edbf68"))
+			for x in 9:
+				var tall := 6-absi(x-4)
+				_r(i,25+x,6-tall,1,tall,Color("4b526a"))
+				_r(i,25+x,6-tall,1,2,Color("cbe8ee"))
+				_r(i,25+x,6-tall,1,1,Color("fff9d8"))
+			for x in 6:
+				_r(i,27+x,9,1,6-x,Color("508ca2"))
+				_r(i,32+x,6+x/3,1,3-2*(x/3),Color("e1faff"))
+			_r(i,24,9,2,5,Color("b53839"))
+			return i
+		"scatter":
+			var i := _img(18,13)
+			for x in 5:
+				_r(i,1+x,8-x/2,4,5,Color("482534"))
+				_r(i,2+x,8-x/2,2,4,Color("ac5631"))
+			_r(i,2,4,15,5,Color("352638"))
+			_r(i,3,5,14,2,Color("b8d5db"))
+			_r(i,14,3,4,6,Color("c68238"))
+			_r(i,14,4,4,1,Color("ffe190"))
+			_r(i,3,2,2,4,Color("f8c962"))
+			_r(i,6,7,5,2,Color("e59a41"))
+			return i
 		"crossbow":
 			var i := _img(26,23)
 			_r(i,0,9,25,5,Color("3c2330"))
@@ -1069,6 +1097,21 @@ static func _make(name: String, frame: int) -> Image:
 			_r(i, 5, 4, 2, 3, Color("f2c230"))
 			_r(i, 1, 0, 10, 2, Color("c07a3a"))
 			return _outline(_shade(i))
+		"c_lamellar","c_leather":
+			var i := _img(18,18)
+			var metal := name=="c_lamellar"
+			_r(i,1,1,16,6,K)
+			_r(i,4,3,10,14,K)
+			for k in [2,12]:
+				_r(i,k,2,4,4,Color("a4c5c6") if metal else Color("d18a44"))
+			for j in 4:
+				for k in 3:
+					_r(i,5+k*3,5+j*3,2,2,Color("82a6b0") if metal else Color("ae6133"))
+					_p(i,5+k*3,5+j*3,Color("eee3ba"))
+			_r(i,4,12,10,2,Color("713829"))
+			_r(i,8,12,3,2,Color("efbb60"))
+			_r(i,6,0,6,4,Color.TRANSPARENT)
+			return i
 		"c_chapan":
 			# чапан до пят: полосатый стёганый халат
 			var i := _img(14, 16)
@@ -1477,7 +1520,7 @@ static func hand_of(name: String, frame: int, pos: Vector2, flip: bool) -> Vecto
 
 
 # оружие в ладони: hx — за какое место держат (пиксели картинки от рукояти)
-const GRIP_X := {"crossbow":6.0,"warhammer":4.0,"sickle":3.0,"matchlock": 5.0, "shamshir": 2.0, "dagger": 1.5, "pchak": 2.5, "sword": 2.0, "spear": 11.0, "mace": 2.5, "axe": 3.0, "bow": 5.0, "sling": 1.5, "bl_pchak": 2.5, "bl_sabre": 2.0, "bl_star": 2.5, "shield": 6.0}
+const GRIP_X := {"halberd":8.0,"scatter":4.0,"crossbow":6.0,"warhammer":4.0,"sickle":3.0,"matchlock": 5.0, "shamshir": 2.0, "dagger": 1.5, "pchak": 2.5, "sword": 2.0, "spear": 11.0, "mace": 2.5, "axe": 3.0, "bow": 5.0, "sling": 1.5, "bl_pchak": 2.5, "bl_sabre": 2.0, "bl_star": 2.5, "shield": 6.0}
 static func held(c: CanvasItem, name: String, hand: Vector2, ang: float, skin: Color = Color("e6a16c"), grip := -1.0) -> void:
 	var t := tex(name, 0)
 	# влево смотрящее оружие переворачиваем, чтобы клинок не оказался вверх ногами

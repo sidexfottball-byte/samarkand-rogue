@@ -362,7 +362,7 @@ static func _pose(anim: String, f: int) -> Dictionary:
 			pz["by"] = a["by"]
 			pz["lean"] = a["lean"]
 			pz["arm"] = a
-		"return_cut", "fire", "reload", "crush", "hook", "retreat", "sidestep", "tumble", "toss", "drawbow", "loose", "span":
+		"return_cut", "fire", "reload", "blast", "prime", "sweep", "haul", "crush", "hook", "retreat", "sidestep", "tumble", "toss", "drawbow", "loose", "span":
 			# Продольный вынос ладони, высота, боковое смещение и наклон корпуса.
 			var keys: Array
 			match anim:
@@ -371,6 +371,16 @@ static func _pose(anim: String, f: int) -> Dictionary:
 				"span":
 					keys = [[2,5,1,0],[4,5,3,1],[2,3,1,-1],[2,5,1,0]]
 					pz.crouch = [0,2,1,0][f%4]
+				"blast":
+					keys = [[2,5,1,0],[7,1,1,1],[3,-1,2,-2],[2,5,1,0]]
+				"prime":
+					keys = [[2,5,1,0],[1,2,4,1],[4,4,1,1],[2,5,1,0]]
+					pz.crouch = [0,1,2,0][f%4]
+				"sweep":
+					keys = [[2,5,1,0],[3,1,5,-1],[7,4,0,2],[2,5,1,0]]
+					pz.crouch = [0,2,1,0][f%4]
+				"haul":
+					keys = [[2,5,1,0],[7,4,3,2],[1,2,2,-2],[1,5,1,0]]
 				"crush":
 					keys = [[1,5,1,0],[8,-2,4,0],[7,6,2,2],[1,5,1,0]]
 					pz.crouch = [0,0,2,0][f%4]

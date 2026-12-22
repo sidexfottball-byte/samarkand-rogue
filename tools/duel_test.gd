@@ -32,10 +32,11 @@ static func run(g) -> bool:
 	if absf(g._reload_phase()-0.5)>0.001: return false
 	for face in [0.0,PI]:
 		if absf(angle_difference(g._fire_angle(face,face,0.5),face))>0.001: return false
-	for anim in ["return_cut","fire","reload","loose","span","crush","hook"]:
+	for anim in ["return_cut","fire","reload","loose","span","crush","hook","haul","blast","prime","sweep"]:
 		for dir in ["right","up","down","se","ne"]:
 			for frame in 25:
 				var artist = g.Pix.Thief.new()
 				var pic = artist.paint("hero",dir,"smooth_"+anim,frame)
+				if not Rect2i(Vector2i.ZERO,pic.get_size()).has_point(Vector2i(artist.grip)): return false
 				if pic.get_pixelv(Vector2i(artist.grip)).a==0: return false
 	return true

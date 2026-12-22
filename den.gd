@@ -436,8 +436,8 @@ func _hall(g, out: Array) -> void:
 		var id: String = g.KIT_ORDER[i]
 		var kd: Dictionary = g.KITS[id]
 		var own: bool = id in g.kits_own
-		out.append({"kind": "kit", "id": id, "pos": Vector2(494 + i * 44, 128), "r": 72.0,
-			"info": kd.desc if id in ["sickle","warhammer","crossbow"] else "", "verb": ("взять" if own else "купить") + ": " + String(kd["name"]).to_lower(), "price": -1 if own else int(kd["cost"]),
+		out.append({"kind": "kit", "id": id, "pos": Vector2(494 + i * 44, 128) if i<8 else Vector2(520+100*(i-8),218), "r": 72.0 if i<8 else 52.0,
+			"info": kd.desc if id in ["sickle","warhammer","crossbow","scatter","halberd"] else "", "verb": ("взять" if own else "купить") + ": " + String(kd["name"]).to_lower(), "price": -1 if own else int(kd["cost"]),
 			"act": func(): return g._arms_act(i), "done": "С собой"})
 	var k := 0
 	for b in g.BLADES.keys():
@@ -490,8 +490,8 @@ func _hall(g, out: Array) -> void:
 		if not own and int(cd["price"]) < 0:
 			continue
 		var worn: bool = g._wearing(cid)
-		var o := {"kind": "cloth", "id": cid, "pos": Vector2(686 + cx * 62, 534), "r": 46.0, "worn": worn,
-			"hid": g._stash_has("cloth", cid),
+		var o := {"kind": "cloth", "id": cid, "pos": Vector2(678 + cx * 55, 534), "r": 46.0, "worn": worn,
+			"hid": g._stash_has("cloth", cid), "info": cd.use if cid in ["lamellar","leather"] else "",
 			"verb": ("снять" if worn else "надеть") if own else "купить: " + String(cd["name"]).to_lower(),
 			"price": -1 if own else int(cd["price"]),
 			"act": func(): return g._cloth_activate(cid)}
@@ -948,7 +948,7 @@ func _draw_prompt(g, c, o: Dictionary) -> void:
 	var height := 46.0 if info != "" else 28.0
 	var at: Vector2 = o["pos"]
 	# у северной стены подсказка под предметом, чтобы не уезжать за экран
-	var top := at.y + 34.0 if at.y < 210.0 else at.y - 108.0 - height + 28.0
+	var top := at.y + 34.0 if at.y < 225.0 else at.y - 108.0 - height + 28.0
 	var x := at.x - width / 2.0
 	var off := cam(g)
 	x = clampf(x, off.x + 8.0, off.x + 1272.0 - width)
@@ -976,10 +976,10 @@ func _draw_object(g, c, o: Dictionary) -> void:
 			c.draw_rect(Rect2(p.x - 40, 10, 80, 8), GOLD)
 		"kit":
 			var kd: Dictionary = g.KITS[o["id"]]
-			c.draw_rect(Rect2(p.x - 21, 33, 42, 67), Color(0.1, 0.05, 0.03, 0.55))
-			Pix.weapon(c, String(g.WEAPONS[kd["wid"]]["spr"]), Vector2(p.x, 90), -PI / 2.0 + 0.12, 2 if o.id in ["crossbow","warhammer","sickle"] else 3)
+			c.draw_rect(Rect2(p.x - 21, p.y-95, 42, 67), Color(0.1, 0.05, 0.03, 0.55))
+			Pix.weapon(c, String(g.WEAPONS[kd["wid"]]["spr"]), Vector2(p.x, p.y-38), -PI / 2.0 + 0.12, 2 if o.id in ["crossbow","warhammer","sickle","halberd"] else 3)
 			if g.kit == o["id"]:
-				c.draw_rect(Rect2(p.x - 22, 100, 44, 5), Color("7ee0a0"))
+				c.draw_rect(Rect2(p.x - 22, p.y-28, 44, 5), Color("7ee0a0"))
 		"blade":
 			if not o["hid"]:
 				if g._blade_known(o["id"]):

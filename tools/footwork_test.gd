@@ -2,7 +2,7 @@ extends RefCounted
 
 static func run(g) -> bool:
 	for dir in ["right","up","down","se","ne"]:
-		for action in ["stride","dash","prowl","smooth_stab","smooth_slash","smooth_return_cut","smooth_kick","smooth_pivot","smooth_brace","smooth_fire","smooth_reload","smooth_takedown","smooth_throw","smooth_loose","smooth_span","smooth_crush","smooth_hook","smooth_toss","smooth_drawbow","smooth_retreat","smooth_tumble","smooth_sidestep"]:
+		for action in ["stride","dash","prowl","smooth_stab","smooth_slash","smooth_return_cut","smooth_kick","smooth_pivot","smooth_brace","smooth_fire","smooth_reload","smooth_takedown","smooth_throw","smooth_loose","smooth_span","smooth_crush","smooth_hook","smooth_haul","smooth_blast","smooth_prime","smooth_sweep","smooth_toss","smooth_drawbow","smooth_retreat","smooth_tumble","smooth_sidestep"]:
 			var poses := []
 			var moving: bool = not action.begins_with("smooth_")
 			for i in [0,2,4,6,8,10]:
