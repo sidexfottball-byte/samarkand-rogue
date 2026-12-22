@@ -34,6 +34,21 @@ func outside(g,p: Vector2) -> bool:
 	var tile: Vector2i = g.lvl.tile_of(p)
 	return g.lvl.is_floor(tile.x,tile.y) and not g.lvl.room_name_at(tile.x,tile.y) in COVER
 
+# Дерево растёт в простенке: на стыке домов, иначе у внутренней колонны. Двери и калитки не закрывает.
+func tree_spot(g,f: Dictionary) -> Vector2:
+	var entries: Array = g.streets.doors+g.streets.ladders
+	for pr in g.props:
+		if pr.name=="darvoza": entries.append(pr.pos)
+	for u: int in [192,0,70,127]:
+		var side: int = f.p.x/16+(4 if u==192 else -1)
+		if u in [192,0] and g.lvl.is_floor(side,f.p.y/16-1): continue
+		var at := Vector2(f.p)*3+Vector2(u,-3)
+		var clear := true
+		for e: Vector2 in entries:
+			if absf(e.x-at.x)<62 and absf(e.y-at.y)<150: clear = false
+		if clear: return at
+	return Vector2.INF
+
 func setup(g):
 	shade.clear()
 	marks.clear()
@@ -42,7 +57,8 @@ func setup(g):
 	fruit_trees.clear()
 	for f in g.lvl.city.fronts:
 		if f.seed%3==0:
-			fruit_trees.append(Vector2(f.p)*3+Vector2(35,-3))
+			var spot := tree_spot(g,f)
+			if spot!=Vector2.INF: fruit_trees.append(spot)
 	for pr in g.props:
 		var nm: String = pr.name
 		if SHADE.has(nm) and outside(g,pr.pos):
