@@ -27,6 +27,7 @@ var made := 0
 func well(g) -> void:
 	var p := Places._use(g, "well", WELL.x, WELL.y, g._circ(26), "Спуститься в подземелье", func(gm, _p): enter(gm))
 	p["deep"] = true
+	p["draw"] = func(c, q): _draw_well(g, c, q)
 	p["glow"] = func(): return [p["pos"] + Vector2(0, -20), 150.0, 0.7 + 0.12 * sin(g.time * 3.0), Color(1.0, 0.42, 0.3)]
 	Places._use(g, "bones", WELL.x - 1.5, WELL.y + 0.5, [], "", func(_g, _p): pass)["kind"] = "deco"
 
@@ -268,6 +269,7 @@ func update(g, dt: float) -> void:
 						_wave(g, r)
 					else:
 						_win(g, r)
+	g.enemies = g.enemies.filter(func(e): return not e.gone)
 	for e in g.enemies:
 		if e.job.get("big", false):
 			e.stun = minf(e.stun, 0.1)      # дэва камнем не оглушить: он сам врежется
@@ -426,6 +428,17 @@ func fail(g) -> void:
 
 
 # ---------- рисование ----------
+
+# этот колодец не спутать с другими: из него красный свет и искры
+func _draw_well(g, c: CanvasItem, p: Dictionary) -> void:
+	Pix.spr(c, "well", p["pos"], 3)
+	var hole: Vector2 = p["pos"] + Vector2(0, -20)
+	c.draw_circle(hole, 40.0, Color(1.0, 0.25, 0.12, 0.13 + 0.05 * sin(g.time * 3.0)))
+	c.draw_circle(hole, 22.0, Color(1.0, 0.4, 0.15, 0.22))
+	for k in 6:
+		var ph := fmod(g.time * 0.5 + k / 6.0, 1.0)
+		c.draw_rect(Rect2(hole + Vector2(sin(ph * 7.0 + k * 1.7) * 16.0, -ph * 90.0), Vector2(5, 5) * (1.0 - ph * 0.5)), Color(1.0, 0.55, 0.2, 1.0 - ph))
+
 
 func _draw_bar(_g, c: CanvasItem, p: Dictionary) -> void:
 	p["up"] = minf(1.0, float(p["up"]) + 0.12)

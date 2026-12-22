@@ -147,7 +147,7 @@ static func run(game) -> String:
 		if room["step"] == "open":
 			break
 		_tick(60)
-	_ok("boss_down", room["step"] == "open")
+	_ok("boss_down", room["step"] == "open" and g.enemies.is_empty(), g.enemies.size())
 	for label in ["Спуститься глубже", "Подняться наверх"]:
 		var q: Dictionary = g.props.filter(func(p): return p.get("label", "") == label and p["pos"].distance_to(_mid(room)) < 700.0)[0]
 		g.hero.pos = q["pos"] + Vector2(0, 24)

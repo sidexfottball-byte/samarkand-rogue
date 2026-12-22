@@ -515,5 +515,14 @@ static func _bazaar() -> void:
 		B.loupe(g, j, 0.02)
 		_ok("loupe_%s" % eye, (j.job["cry"] == 0.0) == eye, j.job["cry"])
 		g.hero.steal = null
+	# сосед без лупы не мешает: у каждого своя витрина
+	var other = _all("bazaar", "chest").filter(func(p): return p.has("k"))[0]["seller"]
+	other.job["eye"] = false
+	other.job["t"] = 0.0
+	other.job["cry"] = 0.0
+	g.hero.steal = {"p": case, "t": 0.0, "time": 9.0, "label": ""}
+	B.loupe(g, other, 0.02)
+	g.hero.steal = null
+	_ok("neighbour", other.job["cry"] == 0.0)
 	_ok("sellers", _all("bazaar", "stall").filter(func(p): return p["kind"] == "trade").size() >= 14, _all("bazaar", "stall").size())
 	g.clock = g.NIGHT_START

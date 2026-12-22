@@ -91,7 +91,7 @@ static func _jeweller(g, x: float, y: float, k: int, day: bool) -> void:
 	p["draw"] = func(c, q): _draw_case(g, c, q)
 
 
-# смотрит в лупу и ничего вокруг не видит, потом поднимает голову
+# смотрит в лупу и ничего вокруг не видит, потом поднимает голову. Следит только за своей витриной
 static func loupe(g, e, dt: float) -> void:
 	var j: Dictionary = e.job
 	var h = g.hero
@@ -109,7 +109,7 @@ static func loupe(g, e, dt: float) -> void:
 				_shout(g, e, "Мой камень! Вор!")
 			else:
 				g._float("Где мой камень?!", e.pos + Vector2(-60, -110), Color("ffd08a"))
-	if not j["eye"] and j["cry"] <= 0.0 and h.pos.distance_to(e.pos) < 230.0 and g._crime_now() and not g._hero_hidden() and not h.dead:
+	if not j["eye"] and j["cry"] <= 0.0 and h.pos.distance_to(e.pos) < 125.0 and g._crime_now() and not g._hero_hidden() and not h.dead:
 		_shout(g, e, "Руки прочь! Стража!")
 
 

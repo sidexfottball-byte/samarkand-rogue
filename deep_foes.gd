@@ -24,7 +24,7 @@ static func make(g, kind: String, at: Vector2, floor_n: int):
 	e.state = "chase"
 	e.alert = 1.0
 	var more := floor_n / 3
-	e.hp = {"bones": 3 + more, "spark": 2 + more, "calf": 8 + 2 * more, "dev": 26 + 12 * more}[kind]
+	e.hp = {"bones": 3 + more, "spark": 2 + more, "calf": 8 + 2 * more, "dev": 36 + 14 * more}[kind]
 	e.job = {"kind": kind, "brain": think, "draw": draw, "low": low, "ward": ward, "end": end, "step": "walk", "t": randf() * 0.6, "full": e.hp, "lv": floor_n,
 		"big": kind in ["calf", "dev"], "boss": kind == "dev", "dir": Vector2.RIGHT, "raised": false, "called": false, "hit": false, "side": 1.0 if randf() < 0.5 else -1.0}
 	return e
