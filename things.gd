@@ -88,7 +88,7 @@ static func make(name: String, frame: int) -> Image:
 		"bow": return _bow()
 		"matchlock": return _matchlock()
 		"sling": return F.rim(_sling())
-	return null
+	return preload("res://stuff.gd").make(name, frame)
 
 
 static func _barrel(w: int, hh: int, open: bool) -> Image:

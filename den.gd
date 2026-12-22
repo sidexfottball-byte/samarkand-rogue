@@ -448,6 +448,9 @@ func _hall(g, out: Array) -> void:
 				"verb": "достать клинок" if hid else "спрятать клинок",
 				"act": func(): return g._stash_activate(idx), "done": "Готово", "fail": "Под полом нет места"})
 			k += 1
+	# чучело: пройти уроки Ходжи Салима ещё раз
+	out.append({"kind": "lessons", "pos": Vector2(800, 672), "r": 60.0, "verb": "повторить уроки вора", "info": "пять комнат, ничего не теряешь",
+		"act": func(): g.school.start(g), "keep": true, "solid": Rect2(782, 654, 36, 20)})
 	var job: int = g.streets.job
 	out.append({"kind": "board", "pos": Vector2(1140, 132), "r": 76.0,
 		"verb": "взять заказ" if job < 0 else "другой заказ",
@@ -967,6 +970,9 @@ func _draw_prompt(g, c, o: Dictionary) -> void:
 func _draw_object(g, c, o: Dictionary) -> void:
 	var p: Vector2 = o["pos"]
 	match o["kind"]:
+		"lessons":
+			Pix.shadow(c, p, 22.0, 0.4)
+			Pix.spr(c, "straw", p + Vector2(0, 4), 3)
 		"exit":
 			# лестница наверх в северной стене
 			c.draw_rect(Rect2(p.x - 40, 14, 80, 92), Color("20130c"))

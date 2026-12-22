@@ -18,13 +18,20 @@ fi
 
 fail=0
 
-out=$(timeout 150 "$GODOT" --headless --fixed-fps 60 --path . -- --autotest 2>&1)
+# бот и проверка механик идут одновременно, у каждого своя папка сохранений
+TMP=$(mktemp -d)
+mkdir -p "$TMP/bot" "$TMP/scn"
+XDG_DATA_HOME="$TMP/bot" timeout 150 "$GODOT" --headless --fixed-fps 60 --path . -- --autotest >"$TMP/bot.log" 2>&1 &
+XDG_DATA_HOME="$TMP/scn" timeout 300 "$GODOT" --headless --fixed-fps 60 --path . -- --scn >"$TMP/scn.log" 2>&1 &
+wait
+
+out=$(cat "$TMP/bot.log")
 echo "$out" | grep -E "AUTOTEST_RESULT|SCRIPT ERROR|Parse Error" || true
 grep -q "AUTOTEST_RESULT mode=win" <<< "$out" || { echo "ПЛОХО: бот не прошёл уровень"; fail=1; }
 grep -q "AUTOTEST_RESULT mode=win .*district=registan" <<< "$out" || { echo "ПЛОХО: бот не дошёл до конца Регистана"; fail=1; }
 grep -qE "SCRIPT ERROR|Parse Error" <<< "$out" && { echo "ПЛОХО: ошибки в скриптах"; fail=1; }
 
-out=$(timeout 300 "$GODOT" --headless --fixed-fps 60 --path . -- --scn 2>&1)
+out=$(cat "$TMP/scn.log")
 echo "$out" | grep -E "^SCN |SCRIPT ERROR|Parse Error" || true
 grep -qE "SCRIPT ERROR|Parse Error" <<< "$out" && { echo "ПЛОХО: ошибки в скриптах"; fail=1; }
 grep -q "SCN 2 backstab dead=true" <<< "$out" || { echo "ПЛОХО: удар в спину не работает"; fail=1; }
@@ -80,9 +87,11 @@ grep -q "SCN 41 graphics ok=true" <<< "$out" || { echo "ПЛОХО: живая �
 grep -q "SCN 36 atmosphere ok=true" <<< "$out" || { echo "ПЛОХО: тени, погода и анимация"; fail=1; }
 grep -q "SCN 42 evasion ok=true" <<< "$out" || { echo "ПЛОХО: уклонения и оружие"; fail=1; }
 grep -q "SCN 43 gear ok=true" <<< "$out" || { echo "ПЛОХО: броня, оружие и быстрый выбор"; fail=1; }
+grep -q "SCN 44 school ok=true" <<< "$out" || { echo "ПЛОХО: бот не прошёл уроки Ходжи Салима, или уроки тронули сохранение"; fail=1; }
 grep -q "SCN 40 footwork ok=true" <<< "$out" || { echo "ПЛОХО: шаги и боевые позы"; fail=1; }
 grep -q "SCN 39 duel ok=true" <<< "$out" || { echo "ПЛОХО: парирование, серия и перезарядка"; fail=1; }
 grep -q "SCN 38 workshop ok=true" <<< "$out" || { echo "ПЛОХО: кухня, расстановка, оружие"; fail=1; }
 
+rm -rf "$TMP"
 [ "$fail" = 0 ] && echo "ВСЁ ОК" || echo "ЕСТЬ ОШИБКИ"
 exit $fail

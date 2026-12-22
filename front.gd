@@ -12,7 +12,7 @@ func fill(game) -> void:
 	g = game
 	list.clear()
 	var lvl = g.lvl
-	var look: Array = Roofs.LOOK.get(lvl.key, Roofs.LOOK["bazaar"])
+	var look: Array = Roofs.LOOK.get(lvl.look, Roofs.LOOK["bazaar"])
 	var last := -99
 	for y in range(1, lvl.H - 3):
 		last = -99
@@ -27,7 +27,7 @@ func fill(game) -> void:
 				continue
 			last = x
 			var tex: Texture2D
-			if Pix._h(y, x, 612) < 0.62 or lvl.key in ["registan", "palace"]:
+			if Pix._h(y, x, 612) < 0.62 or lvl.look in ["registan", "palace"]:
 				var r := 24 + int(Pix._h(x, y, 613) * 12.0)
 				var im := Image.create(r * 2 + 8, int(r * 2.2) + 14, false, Image.FORMAT_RGBA8)
 				Roofs.dome(im, Vector2i(r + 4, im.get_height() - 1), r, look[2], look[3], lvl.season == 3)

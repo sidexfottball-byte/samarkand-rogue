@@ -22,7 +22,7 @@ static func paint(im: Image, lvl) -> void:
 	for y in H:
 		for x in W:
 			free[y * W + x] = 0 if lvl.is_floor(x, y) or lvl.is_floor(x, y + 1) or lvl.is_floor(x, y + 2) or lvl.is_floor(x, y - 1) or lvl.is_floor(x - 1, y) or lvl.is_floor(x + 1, y) else 1
-	var look: Array = LOOK.get(lvl.key, LOOK["bazaar"])
+	var look: Array = LOOK.get(lvl.look, LOOK["bazaar"])
 	var domes := []
 	var n := 0
 	for y in H:
@@ -45,7 +45,7 @@ static func paint(im: Image, lvl) -> void:
 		var kind: int = d[1] % 5
 		var luck := F.h(r.position.x, r.position.y, 521)
 		c.x += int((F.h(r.position.y, r.position.x, 522) - 0.5) * (r.size.x - 60)) if r.size.x > 64 else 0
-		if r.size.x >= 64 and r.size.y >= 64 and luck < (0.46 if lvl.key in ["shahizinda", "registan"] else 0.34):
+		if r.size.x >= 64 and r.size.y >= 64 and luck < (0.46 if lvl.look in ["shahizinda", "registan"] else 0.34):
 			dome(im, c, mini(mini(c.x - r.position.x, r.end.x - c.x) - 3, 12 + int(luck * 34.0)), look[2], look[3], lvl.season == 3)
 		elif luck > 0.90 and r.size.y >= 64 and _open_above(lvl, r.end.x - 16, r.end.y - 14):
 			minaret(im, Vector2i(r.end.x - 16, r.end.y - 14), 70, look[0], look[2], lvl.season == 3)
@@ -230,7 +230,7 @@ static func minaret(im: Image, at: Vector2i, hgt: int, brick: Color, tile: Color
 static func _haze(im: Image, lvl) -> void:
 	var W: int = lvl.W
 	var H: int = lvl.H
-	var tint: Color = {"bazaar": Color("2a1a26"), "registan": Color("161c33"), "mahalla": Color("241a20"), "shahizinda": Color("10252e"), "palace": Color("2a0f1c")}.get(lvl.key, Color("1a1420"))
+	var tint: Color = {"bazaar": Color("2a1a26"), "registan": Color("161c33"), "mahalla": Color("241a20"), "shahizinda": Color("10252e"), "palace": Color("2a0f1c")}.get(lvl.look, Color("1a1420"))
 	var veil := Image.create(W, H, false, Image.FORMAT_RGBA8)
 	for y in H:
 		for x in W:

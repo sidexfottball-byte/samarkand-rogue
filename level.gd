@@ -125,6 +125,27 @@ const DISTRICTS := {
 		"grass": [],
 		"pish": [[480, 2, 64, "stars"]],
 	},
+	# Двор Ходжи Салима: обучение, пять комнат подряд. Уроки и двери между комнатами — в school.gd.
+	"school": {
+		"look": "mahalla",
+		"rooms": [
+			[4, 29, 9, 11, 0, "yard"],
+			[13, 33, 6, 3, 0, "yard"],
+			[19, 29, 6, 11, 0, "yard"],
+			[28, 31, 29, 7, 6, "s_dark"],
+			[44, 15, 14, 11, 6, "s_shop"],
+			[15, 14, 25, 12, 6, "s_cellar"],
+			[15, 4, 36, 7, 6, "s_exam"],
+			[54, 4, 8, 8, 0, "yard"],
+		],
+		"halls": [[25, 33, 3, 3], [51, 26, 3, 5], [40, 19, 4, 3], [17, 11, 3, 3], [51, 6, 3, 3]],
+		"carpets": [[47, 19, 7, 4, 3]],
+		"gate": Vector2i(57, 2),
+		"start": Vector2(6.5, 36.5),
+		"bell": Vector2(18.5, 7.5),
+		"brick": [],
+		"pish": [],
+	},
 }
 
 static var _tex_cache := {}   # запечённые картинки районов: не печём заново при каждом забеге
@@ -142,6 +163,7 @@ var floor_im: Image            # картинка пола до расстано
 var astar: AStarGrid2D
 var gate_tile := Vector2i(56, 6)
 var season := 1
+var look := "bazaar"      # палитра и крыши: у школы и города свои районы, а краски — знакомые
 var gate_pos := Vector2(57.0 * 48.0, 9.4 * 48.0)
 var start_pos := Vector2(6.5, 35.5)
 var bell_pos := Vector2(20.5, 34.6)
@@ -149,6 +171,7 @@ var bell_pos := Vector2(20.5, 34.6)
 
 func build() -> void:
 	var d: Dictionary = DISTRICTS[key]
+	look = d.get("look", key)
 	rooms = d["rooms"]
 	halls = d["halls"].duplicate()
 	if route_variant==1:
@@ -243,12 +266,12 @@ const M := preload("res://masonry.gd")
 const GLAZE := {"bazaar":Color("2f7f7e"),"mahalla":Color("a15e39"),"registan":Color("375697"),"shahizinda":Color("177e91"),"palace":Color("903d50")}
 
 func _bake() -> void:
-	var p: Dictionary = Pix.PAL[key]
+	var p: Dictionary = Pix.PAL[look]
 	var d: Dictionary = DISTRICTS[key]
 	var N := F.T
 	var im := Image.create(W * N, H * N, false, Image.FORMAT_RGBA8)
 	im.fill(p["void"])
-	var glaze: Color = GLAZE.get(key, Color("2f7f7e"))
+	var glaze: Color = GLAZE.get(look, Color("2f7f7e"))
 	# пол
 	for y in H:
 		for x in W:
@@ -263,9 +286,9 @@ func _bake() -> void:
 				F.steps(im, p, x, y)
 			elif rn in d["brick"]:
 				F.bricks(im, p, x, y, F.tone(glaze, 0.1), {"square": 4, "south": 4}.get(rn, 0))
-			elif key == "palace":
+			elif look == "palace":
 				F.marble(im, p, x, y)
-			elif key == "mahalla":
+			elif look == "mahalla":
 				F.clay(im, p, x, y)
 			else:
 				F.flagstones(im, p, x, y)
@@ -328,7 +351,7 @@ func _bake() -> void:
 	preload("res://roofs.gd").paint(im, self)
 	# лицевая стена одной полосой
 	var strip := Image.create(W * N, 64, false, Image.FORMAT_RGBA8)
-	M.wall_face(strip, p, W * N, torch_xs, "check" if key == "mahalla" else "girih")
+	M.wall_face(strip, p, W * N, torch_xs, "check" if look == "mahalla" else "girih")
 	for y in H:
 		for x in W:
 			if is_floor(x, y):

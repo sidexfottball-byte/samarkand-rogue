@@ -19,10 +19,11 @@ var step := 0
 var t := 0.0
 var attacked := false
 var rolled := false
+var schooled := false     # прошёл уроки Ходжи Салима: уличные подсказки уже не нужны, только цель
 
 
 func data() -> Dictionary:
-	return {"done": done, "step": step}
+	return {"done": done, "step": step, "school": schooled}
 
 
 func restore(d) -> void:
@@ -30,11 +31,12 @@ func restore(d) -> void:
 		d = {}
 	done = bool(d.get("done", false))
 	step = clampi(int(d.get("step", 0)), 0, STEPS.size() - 1)
+	schooled = bool(d.get("school", false))
 
 
 # шаг, который сейчас на экране; "" — ничего не показываем
 func current(g) -> String:
-	if not enabled or done or g.mode != STEPS[step][0] or g.scene != null or g.jail != null or g.inspect != null:
+	if not enabled or done or g.school.active or g.mode != STEPS[step][0] or g.scene != null or g.jail != null or g.inspect != null:
 		return ""
 	return STEPS[step][1]
 
@@ -48,7 +50,19 @@ func text(g) -> String:
 	return STEPS[step][2]
 
 
+# после уроков остаётся показать логово и цель; пропустил уроки — подсказок не будет
+func after_school(skipped: bool) -> void:
+	schooled = true
+	if skipped:
+		done = true
+	elif not done:
+		step = 1
+		t = 0.0
+
+
 func _first_play() -> int:
+	if schooled:
+		return STEPS.size() - 1
 	for i in STEPS.size():
 		if STEPS[i][0] == "play":
 			return i
@@ -64,6 +78,8 @@ func _next(g) -> void:
 		finish(g)
 		return
 	step += 1
+	if schooled and STEPS[step][0] == "play":
+		step = STEPS.size() - 1
 	if g.mode == "lair":
 		g._save()
 
@@ -74,7 +90,7 @@ func finish(g) -> void:
 
 
 func update(g, dt: float) -> void:
-	if not enabled or done:
+	if not enabled or done or g.school.active:
 		return
 	# вышел на дело, не дочитав про логово: переходим к подсказкам на улице
 	if g.mode == "play" and STEPS[step][0] == "lair":

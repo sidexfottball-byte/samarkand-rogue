@@ -201,8 +201,8 @@ const STALLS := [["Пряности", 18], ["Ткани", 24], ["Лампы", 14
 const PORTABLE := ["kumgan", "candle", "suzani"]
 
 # районы забега по порядку: ворота одного ведут в следующий, ворота последнего — домой с победой
-const DISTRICTS := ["bazaar", "registan", "mahalla", "shahizinda", "palace"]
-const GOAL_VALUE := {"bazaar": 100, "registan": 200, "mahalla": 150, "shahizinda": 180, "palace": 250}   # сколько стоит цель района при сдаче
+const DISTRICTS := ["bazaar", "registan", "mahalla", "shahizinda", "palace", "school"]
+const GOAL_VALUE := {"bazaar": 100, "registan": 200, "mahalla": 150, "shahizinda": 180, "palace": 250, "school": 0}   # сколько стоит цель района при сдаче
 const DTEXT := {
 	"bazaar": {
 		"name": "Базар", "sub": "Ночной базар Сиаб",
@@ -238,6 +238,12 @@ const DTEXT := {
 		"got": "Перстень Зулмат-бека у тебя! Уходи через ворота зала стражи.", "got_float": "Перстень!",
 		"hud": "Перстень: к воротам зала стражи!", "gate_open": "Уйти с перстнем", "gate_locked": "Ворота: сначала перстень",
 		"gate_msg": "Без перстня Зулмат-бека уходить незачем.", "goal": "Перстень", "left": "Перстень остался у Зулмат-бека",
+	},
+	"school": {
+		"name": "Уроки вора", "sub": "Двор Ходжи Салима",
+		"goal_line": "", "got": "Кошель у тебя! Беги к воротам.", "got_float": "Кошель Салима!",
+		"hud": "К воротам!", "gate_open": "Выйти в город", "gate_locked": "Сначала кошель",
+		"gate_msg": "Ходжа Салим ждёт свой кошель.", "goal": "Кошель", "left": "Кошель остался в сундуке",
 	},
 }
 
@@ -343,6 +349,7 @@ class Enemy:
 	var swing := 0.0
 	var cd := 0.0
 	var armed := true
+	var straw := false       # чучело на уроке: стоит, не видит и не слышит
 	var wid := "spear"
 	var flash := 0.0
 	var t := 0.0
@@ -666,6 +673,10 @@ func _ready() -> void:
 					if parts[0] == "jump":
 						streets.pos.x += 130
 						streets.start_jump()
+			elif parts[0] == "lesson":
+				# --district=school --demo=lesson:НОМЕР — урок с этого шага
+				school.jump(self, hero.coins)
+				hero.coins = 0
 			elif parts[0] == "escape":
 				_escape()
 			elif parts[0] == "win":
@@ -883,6 +894,8 @@ func _load_save() -> void:
 
 
 func _save() -> void:
+	if school.active:
+		return      # на уроке вещи и деньги ненастоящие
 	if mode == "lair":
 		_remember_stock_hand()
 	var f := FileAccess.open(save_path, FileAccess.WRITE)
@@ -959,6 +972,7 @@ var stock_inv: Array = []
 var stock_hand: Dictionary = {}  # донесённое оружие в руке не занимает ячейку сумки
 const CITIZEN_WARES := ["non", "samsa", "melon", "grapes", "plov"]      # вещи, донесённые до логова: идут с вором в следующий забег
 var tutor = preload("res://tutor.gd").new()
+var school = preload("res://school.gd").new()   # уроки Ходжи Салима: пять комнат перед первым делом
 var pending_ending := ""
 
 
@@ -1066,7 +1080,7 @@ func _load_district() -> void:
 	lvl.build()
 	if shot != "":
 		print("BAKE ", Time.get_ticks_msec() - t0, " мс")
-	RenderingServer.set_default_clear_color(Pix.PAL[dk]["void"])
+	RenderingServer.set_default_clear_color(Pix.PAL[lvl.look]["void"])
 	enemies = []
 	props = []
 	projs = []
@@ -1110,6 +1124,8 @@ func _load_district() -> void:
 	elif dk == "palace":
 		_props_palace()
 		_enemies_palace()
+	elif dk == "school":
+		school.build(self)
 	else:
 		_props_bazaar()
 		_enemies_bazaar()
@@ -1659,22 +1675,24 @@ func _update_traps() -> void:
 			_noise(tc, 6.0, true)
 
 
+# Плита торчит из пола, в стене над ней дырки, рядом кости: опасное видно заранее и без слов
 func _draw_traps(c: CanvasItem) -> void:
 	for tr in traps:
-		if not tr["seen"]:
+		var t: Vector2i = tr["t"]
+		var tc := lvl.center_of(t)
+		if not _in_view(tc, 200.0):
 			continue
-		var tc := lvl.center_of(tr["t"])
-		if not _in_view(tc, 60.0):
-			continue
-		var a := 0.55 if tr["sprung"] else 0.9
-		c.draw_rect(Rect2(tc - Vector2(20, 20), Vector2(40, 40)), Color(0.35, 0.3, 0.25, a))
-		c.draw_rect(Rect2(tc - Vector2(20, 20), Vector2(40, 40)), Color(0.15, 0.1, 0.08, a), false, 3.0)
-		for k in 4:
-			var o := Vector2(-9 + (k % 2) * 18, -9 + (k / 2) * 18)
-			c.draw_circle(tc + o, 3.5, Color(0.08, 0.05, 0.04, a))
-		if not tr["sprung"]:
+		for k in range(1, 7):
+			if not lvl.is_floor(t.x, t.y - k):
+				if k < 6:
+					Pix.spr(c, "dart_holes", Vector2(tc.x, (t.y - k + 1) * TS - 18.0), 3)
+				break
+		if (t.x + t.y * 3) % 2 == 0 and lvl.key != "school" and lvl.is_floor(t.x + 1, t.y):
+			Pix.spr(c, "bones", tc + Vector2(44, 6), 3)
+		Pix.spr(c, "trap", tc + Vector2(0, 24), 3, 1 if tr["sprung"] else 0)
+		if not tr["sprung"] and tc.distance_to(hero.pos) < 150.0:
 			var pulse := 0.25 + 0.2 * sin(time * 5.0)
-			c.draw_rect(Rect2(tc - Vector2(22, 22), Vector2(44, 44)), Color(1, 0.55, 0.3, pulse), false, 2.0)
+			c.draw_rect(Rect2(tc - Vector2(22, 24), Vector2(44, 44)), Color(1, 0.55, 0.3, pulse), false, 2.0)
 
 
 # ---------- дворец эмира: финал ----------
@@ -2643,13 +2661,17 @@ func _update_amb() -> void:
 
 func _update_play(dt: float) -> void:
 	title_t = maxf(0.0, title_t - dt)
-	_tick_clock(dt)
+	if lvl.key != "school":
+		_tick_clock(dt)
+		_update_hunger(dt)
 	air.update(self,dt)
-	_update_hunger(dt)
 	if not autotest and streets.street(self,dt):
 		_update_fx(dt)
 		return
 	if live: arsenal.update(self,dt)
+	school.update(self, dt)
+	if mode != "play":
+		return
 	_update_hero(dt)
 	for e: Enemy in enemies:
 		var start := e.pos
@@ -2940,7 +2962,7 @@ func _light_at(p: Vector2) -> float:
 		# днём светло: тень только в переулке, а в хранилище полумрак; на рассвете и закате светлеет и темнеет
 		var tt := lvl.tile_of(p)
 		var rn := lvl.room_name_at(tt.x, tt.y)
-		var direct := float({"vault":0.3,"alley":0.6}.get(rn,0.85))*sun
+		var direct := float({"vault":0.3,"alley":0.6,"s_dark":0.0,"s_shop":0.45,"s_cellar":0.45,"s_exam":0.0}.get(rn,0.85))*sun
 		if air.outside(self,p):
 			l *= 1.0-0.64*sun
 			direct *= air.daylight(p)
@@ -3779,7 +3801,9 @@ func _hurt_hero(dmg: int, from: Vector2) -> void:
 	shake = 0.6
 	juice.bump(h.pos - from, 8.0)
 	juice.star(h.pos + Vector2(0, -46), 30.0, Color("ff9a80"))
-	if h.hp <= 0:
+	if h.hp <= 0 and lvl.key == "school":
+		school.fail(self, "Ещё раз!")
+	elif h.hp <= 0:
 		h.dead = true
 		h.dead_t = 0.0
 		h.hp = 0
@@ -4102,7 +4126,9 @@ func _interact() -> void:
 			else:
 				_say("Пустым в логово? Сначала укради что-нибудь.", 2.5)
 		"gate":
-			if h.key and DISTRICTS[district] == "bazaar":
+			if h.key and lvl.key == "school":
+				school.finish(self, false)
+			elif h.key and DISTRICTS[district] == "bazaar":
 				_next_district()
 			elif h.key:
 				_win()
@@ -5125,7 +5151,7 @@ func _draw_world() -> void:
 	_draw_traps(c)
 	# конусы зрения
 	for e: Enemy in enemies:
-		if not e.dead and e.stun <= 0.0 and _in_view(e.pos, 500.0) and e.type != "citizen":
+		if not e.dead and e.stun <= 0.0 and _in_view(e.pos, 500.0) and e.type != "citizen" and not e.straw:
 			if e.type == "merchant" and e.state != "watch":
 				continue
 			_draw_cone(e)
@@ -5160,6 +5186,8 @@ func _draw_world() -> void:
 			ents.append([e.pos.y - (40.0 if e.dead else 0.0), "enemy", e])
 	ents.append([hero.pos.y, "hero", hero])
 	folk.ents(ents)
+	if lvl.key == "school":
+		school.ents(ents)
 	for ry: float in air.rows:
 		if ry > cam.y - 20.0 and ry < cam.y + 770.0:
 			ents.append([ry, "cotton", ry])
@@ -5187,6 +5215,8 @@ func _draw_world() -> void:
 				_draw_enemy(it[2])
 			"tea":
 				folk.draw_tea(it[2])
+			"school_sack":
+				school.draw_sack(self, it[2])
 			"hero":
 				_draw_hero()
 			"pet":
@@ -5221,6 +5251,8 @@ func _draw_marks() -> void:
 		return
 	_draw_strikes()
 	juice.draw_high(c)
+	if lvl.key == "school" and mode == "play":
+		school.draw_marks(self, c)
 	# подсказка у цели
 	if mode == "play" and not hero.dead and hero.steal == null and hero.pick == null and hero.trade == null and hero.hide == null and hero.faint_t <= 0.0:
 		var tg := _interact_target(true)
@@ -5317,6 +5349,9 @@ func _draw_mark(e: Enemy) -> void:
 
 func _draw_prop(p: Dictionary) -> void:
 	var c := world
+	if p.has("draw"):
+		p["draw"].call(c, p)
+		return
 	var pos: Vector2 = p["pos"]
 	var nm: String = p["name"]
 	if nm == "bag_drop":
@@ -5744,6 +5779,9 @@ func _draw_enemy(e: Enemy) -> void:
 	if e.type == "hound":
 		_draw_hound(e)
 		return
+	if e.straw:
+		school.draw_straw(self, e)
+		return
 	var style := e.style if e.style != "" else e.type
 	var anim := "idle"
 	var frame := 0
@@ -6062,7 +6100,7 @@ func draw_hud(c: CanvasItem) -> void:
 		if not e.dead and e.state == "chase":
 			chasing += 1
 	if chasing > 0:
-		c.draw_string(f, Vector2(0, 140 if hs != "" else 108), "ПОГОНЯ", HORIZONTAL_ALIGNMENT_CENTER, 1280.0, 26, Color("ff5a4a"))
+		c.draw_string(f, Vector2(0, 140 if hs != "" or lvl.key == "school" else 108), "ПОГОНЯ", HORIZONTAL_ALIGNMENT_CENTER, 1280.0, 26, Color("ff5a4a"))
 	# сообщение: одно, самое свежее, внизу между панелями
 	if mode == "play" and not msgs.is_empty():
 		var m: Dictionary = msgs[msgs.size() - 1]
@@ -6072,6 +6110,8 @@ func draw_hud(c: CanvasItem) -> void:
 		Frame.panel(c, Rect2(640.0 - sz.x / 2.0 - 18.0, top - 8.0, sz.x + 36.0, sz.y + 16.0), a, false)
 		c.draw_multiline_string(f, Vector2(310, top + f.get_ascent(18)), m["text"], HORIZONTAL_ALIGNMENT_CENTER, 660.0, 18, 2, Color(1, 1, 1, a))
 	tutor.draw(self, c)
+	if lvl.key == "school" and mode == "play":
+		school.draw_hud(self, c)
 	if hero.trade != null and mode == "play":
 		_draw_trade(c)
 	# курсор-прицел
@@ -6337,7 +6377,7 @@ func _draw_sleep(c: CanvasItem) -> void:
 
 const Frame := preload("res://frame.gd")
 const Seasons := preload("res://seasons.gd")
-const DAY_DISTRICTS := ["bazaar", "shahizinda"]
+const DAY_DISTRICTS := ["bazaar", "shahizinda", "school"]
 
 
 func _is_day() -> bool:
@@ -9488,6 +9528,10 @@ const STORY_SCENES := {
 		["", "Через щель я видел людей с саблями. Впереди шёл человек с перстнем: чёрный камень и золотой лев."],
 		["", "Мать заслонила сундук собой. Больше я её не видел."],
 		["", "Утром меня подобрал на базаре скупщик Ходжа Салим. От той ночи остался только медальон на шее."]]},
+	"school_done": {"title": "Последний урок", "lines": [
+		["Ходжа Салим", "Кошель принёс, стражу оставил с носом. Больше мне учить тебя нечему, {name}."],
+		["Ходжа Салим", "Живи в моём старом погребе. Краденое неси ко мне: дам честную цену. Почти честную."],
+		["", "Мне шестнадцать, и весь Самарканд снаружи."]]},
 	"fence_intro": {"title": "Скупщик", "lines": [
 		["Ходжа Салим", "Ну что, {name}, принёс? Помни, кто кормил тебя под своим прилавком."],
 		["Ходжа Салим", "И не свети тем медальоном на базаре. Люди эмира не любят старых печатей."],
@@ -9626,6 +9670,9 @@ func _scene_next() -> void:
 		return
 	var closed: String = scene["id"]
 	scene = null
+	if closed == "prologue" and live and not tutor.done and not tutor.schooled:
+		school.start(self)
+		return
 	_story_check_after(closed)
 
 
@@ -9661,6 +9708,22 @@ func _scene_skip() -> void:
 		_scene_next()
 
 
+# бросить всё, чем занят вор: кражу, торг, укрытие, ношу
+func _leave_everything() -> void:
+	hero.steal = null
+	hero.pick = null
+	hero.trade = null
+	hero.sell = null
+	hero.carry = null
+	hero.hide = null
+	hero.crowd = false
+	hero.roll_t = 0.0
+	hero.atk_t = 0.0
+	hero.charge = 0.0
+	hero.cover_t = 0.0
+	hero_drag = null
+
+
 func _update_scene(key_enter: bool) -> void:
 	var num: int = inp["num"]
 	if num >= 1 and num <= 2:
@@ -9675,7 +9738,7 @@ func _spr_rig_on(c: CanvasItem, style: String, face: float, anim: String, frame:
 
 
 # Four approved story pages use the same lacquer, copper and tile lettering as the title.
-const ILLUMINATED_STORIES := {"prologue":"b77358","fence_intro":"c49b62","seal":"77b0ae","friend":"91ac84","letter_bazaar":"d2a460","letter_registan":"7da7b7","letter_mahalla":"af9171","letter_shahizinda":"b99bb0","maid":"bea0b3","betrayal":"b97567","palace":"83aca5","end_throne":"c9ac72","end_rob":"8ba1bd"}
+const ILLUMINATED_STORIES := {"prologue":"b77358","school_done":"c49b62","fence_intro":"c49b62","seal":"77b0ae","friend":"91ac84","letter_bazaar":"d2a460","letter_registan":"7da7b7","letter_mahalla":"af9171","letter_shahizinda":"b99bb0","maid":"bea0b3","betrayal":"b97567","palace":"83aca5","end_throne":"c9ac72","end_rob":"8ba1bd"}
 
 const Portrait := preload("res://portrait.gd")
 func _portrait_who(speaker: String) -> String:
@@ -9877,6 +9940,7 @@ var title_screen := TitleScreen.new()
 
 
 func _return_to_title_from_pause() -> void:
+	school.quit(self)
 	_pets_home()
 	_save()
 	_returned_from_pause = true
@@ -9901,8 +9965,16 @@ func _play_from_title() -> void:
 		hero.coins = 0
 		hero.purse0 = 0
 		_enter_lair()
+		_school_if_new()
 	else:
 		mode = "lair"
+		_school_if_new()
+
+
+# новичок вышел посреди уроков: начинаем их снова. Кто уже ходил на дело, того не трогаем
+func _school_if_new() -> void:
+	if live and runs == 0 and scene == null and not tutor.done and not tutor.schooled and _story_seen("prologue"):
+		school.start(self)
 
 
 func _activate_title_item(item: int) -> void:
@@ -10363,6 +10435,12 @@ func _crack_pocket() -> void:
 
 func _run_scenarios() -> void:
 	var out := []
+	for a in OS.get_cmdline_user_args():
+		if a.begins_with("--only="):
+			# одна проверка из tools: --scn --only=school_test
+			print("ONLY ", load("res://tools/%s.gd" % a.substr(7)).run(self))
+			get_tree().quit()
+			return
 	# 1. карманная кража со спины
 	enemies = []
 	var a := _enemy("guard", 30.0, 24.2, [Vector2(30, 24.2)], 0.0)
@@ -12468,6 +12546,8 @@ func _run_scenarios() -> void:
 	out.append("39 duel ok=%s"%str(preload("res://tools/duel_test.gd").run(self)))
 	out.append("38 workshop ok=%s"%str(preload("res://tools/workshop_test.gd").run(self)))
 	out.append("36 atmosphere ok=%s" % str(preload("res://tools/atmosphere_test.gd").run(self)))
+	var lessons: Array = preload("res://tools/school_test.gd").run(self)
+	out.append("44 school ok=%s %s" % [str(lessons[0]), lessons[1]])
 	var pretty: Array = preload("res://tools/graphics_test.gd").run(self)
 	out.append("41 graphics ok=%s %s" % [str(pretty.is_empty()), ",".join(pretty)])
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(save_path))
