@@ -23,6 +23,8 @@ const LOOK := {
 	"bulat": ["f0f6fa", "8794a4", "2e3444", "7a3a2c", 27.0, 0.0, 0.0, {"trait": 1}],
 	"my_pchak": ["f6fbff", "c4d2d8", "2f7a72", "2f7a72", 15.0, 0.0, 0.0, {"grain": FINE}],
 	"my_axe": ["f2f6f4", "9aa9b0", "5a4438", "a45a34", 42.0, 6.0, 0.60, {"trait": 4, "grain": CLOD}],
+	"my_mace": ["fff0c4", "b8b0a4", "6a4a34", "2f7a72", 40.0, 6.0, 0.62, {"trait": 4, "grain": CLOD}],
+	"my_spear": ["f4fbff", "a8c4c4", "2f5a66", "a45a34", 20.0, 0.0, 0.0, {"trait": 5, "grain": FINE}],
 	"sickle": ["d8fff6", "6fd8cc", "2f7f86", "a8683a", 19.0, 0.0, 0.0, {"trait": 4, "grain": FINE}],
 	"warhammer": ["e6edf4", "8a9cb8", "3e4a6a", "a8683a", 48.0, 5.0, 0.70, {"grain": CLOD}],
 	"halberd": ["eef6fa", "8fa6ba", "4d5f86", "b06c3c", 38.0, 7.0, 0.66, {"split": 2.0}],
@@ -57,7 +59,7 @@ const LOOK := {
 	"wave": ["fff6e0", "d8ccb4", "8a7c74", "8a7c74", 10.0, 0.0, 0.0, {}],
 }
 const DUST := {
-	"dagger": [0, 0, 0, ""], "kit_sabre": [2, 0, 0, ""], "shamshir": [1, 0, 4, "8effea"], "bulat": [2, 0, 5, "cfe0ff"], "my_pchak": [0, 0, 3, "7fe0d0"], "my_axe": [3, 3, 0, ""],
+	"dagger": [0, 0, 0, ""], "kit_sabre": [2, 0, 0, ""], "shamshir": [1, 0, 4, "8effea"], "bulat": [2, 0, 5, "cfe0ff"], "my_pchak": [0, 0, 3, "7fe0d0"], "my_axe": [3, 3, 0, ""], "my_mace": [2, 2, 4, "ffd890"], "my_spear": [2, 0, 4, "9fe8e0"],
 	"sickle": [1, 0, 3, "7ff0dc"], "warhammer": [2, 2, 0, ""], "halberd": [4, 1, 3, "ffc880"], "sabre": [2, 0, 0, ""], "pchak": [0, 0, 3, "ffe6c0"], "axe": [3, 3, 0, ""], "mace": [2, 1, 5, "ffd060"], "spear": [2, 0, 3, "ffe6b8"],
 	"shield": [4, 0, 0, ""], "blade_pchak": [0, 0, 5, "ffd76a"], "blade_sabre": [2, 0, 8, "ffce54"], "blade_star": [1, 0, 8, "d8ccff"]}
 const LONG := {"arrow": 84.0, "bolt": 96.0, "stone": 54.0, "ball": 90.0}
@@ -93,8 +95,8 @@ func hero(g, w: Dictionary, spin: bool) -> void:
 		swing(g, h, id, reach, h.face + PI, TAU, 1.0, 0.25)
 	else:
 		match id:
-			"spear", "shield": stab(g, h, id, reach, h.face)
-			"warhammer", "mace": chop(g, h, id, reach, h.face, arc)
+			"spear", "my_spear", "shield": stab(g, h, id, reach, h.face)
+			"warhammer", "mace", "my_mace": chop(g, h, id, reach, h.face, arc)
 			"axe", "my_axe":
 				if turn % 2 == 1:
 					chop(g, h, id, reach, h.face, arc)
