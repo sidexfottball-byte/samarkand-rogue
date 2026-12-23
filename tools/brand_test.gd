@@ -75,7 +75,7 @@ static func run(game) -> String:
 	_tick()
 	_ok("pick", h.torch == 2 and _low().is_empty(), [h.torch, g._interact_target(true).get("label")])
 	# сквозь стену не бросить
-	var up := Vector2(mid.x, b.position.y * 48.0 + 70.0)
+	var up := Vector2((b.position.x + 2.6) * 48.0, b.position.y * 48.0 + 70.0)
 	h.pos = up
 	_ok("wall", not g._blocked(g.torch.landing(g, up + Vector2(0, -400)), 9.0) and g.torch.landing(g, up + Vector2(0, -400)).y > b.position.y * 48.0)
 	# двуручным: факел падает, одноручным — остаётся
