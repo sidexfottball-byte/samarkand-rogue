@@ -1,8 +1,12 @@
 extends CanvasLayer
 
-const FILM := "user://prologue-44adfe32.ogv"
-const DIGEST := "44adfe32e9d151c32f4b2430a2fcaaafd95beb2d810646dbd23508fa40135309"
-const LENGTH := 36.0
+const FILMS := {
+	"prologue": {"duration":36.0, "parts":4, "sha":"44adfe32e9d151c32f4b2430a2fcaaafd95beb2d810646dbd23508fa40135309"},
+	"school_done": {"duration":54.0, "parts":6, "sha":"c8fc433b50004c2952b805cc6f894a88c7471fcbd0a61d5587d5829e90496332"},
+}
+var story_id: String
+var duration: float
+var movie_path: String
 var player: VideoStreamPlayer
 var hint: Label
 var age := 0.0
@@ -12,28 +16,33 @@ var stalled := 0.0
 
 # VideoStreamTheora читает непрерывный файл. Части .res входят и в экспорт Godot.
 func prepare() -> bool:
-	if FileAccess.file_exists(FILM) and FileAccess.get_sha256(FILM) == DIGEST:
+	var data: Dictionary = FILMS[story_id]
+	duration = data.duration
+	var digest: String = data.sha
+	movie_path = "user://%s-%s.ogv" % [story_id, digest.left(8)]
+	if FileAccess.file_exists(movie_path) and FileAccess.get_sha256(movie_path) == digest:
 		return true
-	var tmp := FILM + ".tmp"
+	var tmp := movie_path + ".tmp"
 	var output := FileAccess.open(tmp, FileAccess.WRITE)
 	if output == null: return false
-	for i in 4:
-		var path := "res://cinema/prologue_%02d.res" % i
+	for i in int(data.parts):
+		var path := "res://cinema/%s_%02d.res" % [story_id, i]
 		if not ResourceLoader.exists(path): break
 		var part := ResourceLoader.load(path, "", ResourceLoader.CACHE_MODE_IGNORE)
 		if part == null or not part.has_meta("bytes"): break
 		if not output.store_buffer(part.get_meta("bytes")): break
 	output.close()
 	var dir := DirAccess.open("user://")
-	if FileAccess.get_sha256(tmp) == DIGEST and dir.rename(tmp, FILM) == OK:
+	if FileAccess.get_sha256(tmp) == digest and dir.rename(tmp, movie_path) == OK:
 		return true
 	dir.remove(tmp)
 	return false
 
-func start(game) -> bool:
+func start(game, id: String) -> bool:
+	story_id = id
 	if not prepare(): return false
 	var stream := VideoStreamTheora.new()
-	stream.file = FILM
+	stream.file = movie_path
 	layer = 100
 	game.add_child(self)
 	var background := ColorRect.new()
@@ -67,7 +76,7 @@ func tick(dt: float) -> bool:
 	var pos := player.stream_position
 	stalled = stalled + dt if is_equal_approx(pos, last_position) else 0.0
 	last_position = maxf(last_position, pos)
-	return player.is_playing() and stalled < 4.0 and last_position < LENGTH
+	return player.is_playing() and stalled < 4.0 and last_position < duration
 
 func close():
 	player.stop()
