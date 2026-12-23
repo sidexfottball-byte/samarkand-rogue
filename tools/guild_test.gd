@@ -97,8 +97,8 @@ static func run(g) -> String:
 	ok.call("проиграл", G.show["end"] and G.losses == 1 and g.Talk.on != null)
 	# ---- всё пропало, побег по крышам
 	h.bag = [{"id": "kumgan", "from": ""}]
-	g.Talk.on["opts"][0]["act"].call()
-	g.Talk.close()
+	g.Talk.close()                  # ушёл, не ответив: итог тот же, в запертом круге не остаёшься
+	G.update(g, 0.03)
 	ok.call("обобрали", h.coins == 0 and h.bag.is_empty() and h.weapon == null)
 	ok.call("на крыше", g.houses.on and g.houses.home["kind"] == "roofs" and not G.flee.is_empty())
 	# через каждый проулок можно перепрыгнуть, а шагом нельзя

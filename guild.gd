@@ -537,6 +537,8 @@ static func _bump(g, foe, from: Vector2) -> void:
 
 
 static func input(g, dt: float) -> void:
+	if show.get("end", false) and show["t"] - show["done"] < 1.5:      # добежать мимо слов Устоза с разгона нельзя
+		g.inp["move"] = Vector2.ZERO
 	if not flee.is_empty():
 		for k in ["attack", "left_click", "throw", "call"]:
 			g.inp[k] = false
@@ -571,7 +573,11 @@ static func _duel(g, dt: float) -> void:
 	var h = g.hero
 	show["t"] += dt
 	show["roar"] = maxf(0.0, show["roar"] - dt * 0.5)
-	if show["end"] or show["t"] < 0.0:
+	if show["end"]:
+		if Talk.on == null:
+			_settle()
+		return
+	if show["t"] < 0.0:
 		return
 	# кубок: катится, ждёт или в руках
 	if show["who"] == null:
@@ -726,6 +732,7 @@ static func _hop(g, e, dir: Vector2, far: float) -> bool:
 
 static func _finish(g) -> void:
 	show["end"] = true
+	show["done"] = show["t"]
 	var best = null
 	var top: float = show["me"]
 	for e in show["men"]:
@@ -747,14 +754,30 @@ static func _won(g) -> void:
 	respect += 2 if show["captive"] else 1
 	var id: String = ["star_ruby", "star_dagger", "star_pearl", "farfor", "firuza"][(g.day_n + wins) % 5]
 	var pay := 90 if show["captive"] else STAKE * 2 + 25
-	Talk.open(g, null, "Устоз Каландар", "elder", "%d секунд! Кубок твой, и круг тебя запомнит. Уважение: %d." % [int(show["me"]), respect], [
-		{"t": "Забрать добычу", "sub": "%d" % pay, "act": func():
-			g.hero.coins += pay
-			g._to_bag(id)
-			g._fx_coins(g.hero.pos)
-			g._sfx("coins", null, 0.0)
-			over(g)
-			return ""}])
+	_verdict(g, "%d секунд! Кубок твой, и круг тебя запомнит. Уважение: %d." % [int(show["me"]), respect], "Забрать добычу", "%d" % pay, func():
+		g.hero.coins += pay
+		g._to_bag(id)
+		g._fx_coins(g.hero.pos)
+		g._sfx("coins", null, 0.0)
+		over(g))
+
+
+# слово Устоза; ушёл от разговора или нажал ответ, итог один и тот же
+static func _verdict(g, text: String, reply: String, sub: String, act: Callable) -> void:
+	show["then"] = act
+	var o := {"t": reply, "act": func():
+		_settle()
+		return ""}
+	if sub != "":
+		o["sub"] = sub
+	Talk.open(g, null, "Устоз Каландар", "elder", text, [o])
+
+
+static func _settle() -> void:
+	var act = show.get("then")
+	if act is Callable:
+		show.erase("then")
+		act.call()
 
 
 # круг окончен: ворота и дверь открыты
@@ -772,14 +795,11 @@ static func _lost(g, best) -> void:
 	losses += 1
 	var who: String = best.nm if best != null else "Никто"
 	if not show["captive"]:
-		Talk.open(g, null, "Устоз Каландар", "elder", "%s держал дольше. Ставка наша, а ты приходи ещё." % who, [{"t": "В другой раз", "act": func():
-			over(g)
-			return ""}])
+		_verdict(g, "%s держал дольше. Ставка наша, а ты приходи ещё." % who, "В другой раз", "", func(): over(g))
 		return
-	Talk.open(g, null, "Устоз Каландар", "elder", "%s держал дольше. Всё, что при тебе, теперь наше. А сам беги, если ноги целы." % who, [{"t": "По крышам!", "act": func():
+	_verdict(g, "%s держал дольше. Всё, что при тебе, теперь наше. А сам беги, если ноги целы." % who, "По крышам!", "", func():
 		strip(g)
-		roofs(g)
-		return ""}])
+		roofs(g))
 
 
 # что с собой, то пропало; дома всё цело
@@ -823,7 +843,7 @@ static func roofs(g) -> void:
 		e.hp = 99
 		men.append(e)
 	flee = {"men": men, "hits": 0, "t": 0.0}
-	g._say("Беги вправо! Пробел у края — прыжок на соседнюю крышу. Лестница на последней.", 7.0)
+	g._say("Вещи остались у гильдии. Беги вправо! Пробел у края: прыжок на соседнюю крышу, на последней лестница.", 7.0)
 
 
 static func roof_rect(g, k: int) -> Rect2:
