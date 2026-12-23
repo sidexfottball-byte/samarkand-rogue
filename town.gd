@@ -256,6 +256,9 @@ func fill(g) -> void:
 
 func _fill_cell(g, c: Dictionary) -> void:
 	_set_place(g, c)
+	var today: int = g.day_n
+	c["day"] = g.net.world.cell_day(g, c["n"])
+	g.day_n = c["day"]          # место помнит свой день: у двоих по сети вещи встанут одинаково
 	g.props = []
 	g.enemies = []
 	g.traps = []
@@ -264,6 +267,7 @@ func _fill_cell(g, c: Dictionary) -> void:
 	g._fill_place(c["id"])
 	Strangers.fill(g, c["id"])
 	Alleys.fill(g, self, c)
+	g.day_n = today
 	g.build_off = Vector2.ZERO
 	c["props"] = g.props
 	c["people"] = g.enemies
@@ -273,6 +277,7 @@ func _fill_cell(g, c: Dictionary) -> void:
 		p["uid"] = next_id
 		p["cell"] = c["n"]
 		next_id += 1
+	g.net.world.stamp(g, g.props, c["id"], c["day"])
 
 
 # собрать общие списки из кусков
@@ -475,6 +480,8 @@ func _day_turn(g) -> void:
 					e.job["run"].call(g, e, 0.0)
 				elif e.type == "merchant" and cells[cell_at(e.pos)]["id"] != "shahizinda":
 					e.doze = true
+	if g.net.world.pinned:
+		return          # вдвоём утро в каждом месте объявляет хозяин (net_world.gd)
 	for c in cells:
 		if not c["stale"] or c["n"] == now:
 			continue

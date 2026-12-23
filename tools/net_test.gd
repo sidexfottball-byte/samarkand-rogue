@@ -124,6 +124,8 @@ func _host() -> void:
 	g.god = true
 	await _wait(0.5)
 	_ok("closed_at_first", g.net.role == g.net.OFF and g.net.wire == null and g.net.seek == null)
+	# украдено ещё до того, как город открыли: друг должен это узнать при входе
+	g._take_prop(_thing("Сюзане на верёвке"))
 	# открыть город из паузы
 	await _key(KEY_ESCAPE)
 	await _until(func(): return g.pause._pause_level >= 1.0, 3.0)
@@ -148,6 +150,7 @@ func _host() -> void:
 		await _tour([[[KEY_S], 1.2], [[KEY_A], 1.6], [[], 0.5], [[KEY_D], 2.6], [[KEY_W], 0.6], [[KEY_D, KEY_W], 0.7]])
 	await _stand("apart")
 	_ok("seen", g.net.seen_by(g))
+	await _things_host()
 	await _until(func(): return g.net.ghost != null and g.net.ghost_at["place"] == g.net.Place.LAIR, 25.0)
 	_ok("friend_home", g.net.with_friend() and g.net.ghost_at["place"] == g.net.Place.LAIR and not g.net.seen_by(g), g.net.ghost_at)
 	_ok("friend_left", await _until(func(): return not g.net.there, 30.0))
@@ -168,7 +171,8 @@ func _host() -> void:
 	_ok("shut", g.net.wire == null and g.net.seek == null)
 	g._save()
 	var d = JSON.parse_string(FileAccess.get_file_as_string(SAVE))
-	_ok("host_save", d is Dictionary and d["name"] == "Рустам" and int(d["bank"]) + int(g.hero.purse0) == 120 and int(d["day_n"]) == 4, d)
+	# дважды вышел днём, оба раза взял из тайника по 60
+	_ok("host_save", d is Dictionary and d["name"] == "Рустам" and int(d["bank"]) == 0 and int(d["day_n"]) == 4, d)
 
 
 func _guest() -> void:
@@ -197,6 +201,7 @@ func _guest() -> void:
 	_ok("same_clock", absf(g.net.host_time - g.net._life(g)) < 0.5, [g.net.host_time, g.net._life(g)])
 	g._save()
 	_ok("save_untouched", FileAccess.get_file_as_string(SAVE) == before)
+	await _things_guest()
 	g._enter_lair()
 	g.scene = null
 	await _wait(1.5)
@@ -215,6 +220,73 @@ func _guest() -> void:
 	await _boot(was)
 	_ok("thrown_home", not g.foreign and g.hero_name == "Тимур" and g.bank == 77 and g.menu.page == "ask" and "пропала" in String(g.menu.ask["text"]), [g.mode, g.hero_name, g.menu.ask])
 	_ok("save_still", FileAccess.get_file_as_string(SAVE) == before)
+
+
+# вещь города по надписи, где бы она ни стояла
+func _thing(label: String) -> Dictionary:
+	for p in g.town.props_all:
+		if p.get("label", "") == label:
+			return p
+	return {}
+
+
+# имена всех вещей города: у двоих они должны совпасть до последней бочки
+func _set_mark() -> void:
+	var ids: Array = g.town.props_all.filter(func(p): return p.has("net") and not p.has("bag_kind") and p["kind"] != "drop").map(func(p): return p["net"])
+	ids.sort()
+	print("NET_SET %s %d %d" % [who, ids.size(), hash(ids)])
+
+
+func _fallen() -> Array:
+	return g.props.filter(func(p): return p["kind"] == "drop" and p.has("bag_item"))
+
+
+func _named(n: String) -> Array:
+	return g.town.props_all.filter(func(p): return p["name"] == n)
+
+
+func _things_host() -> void:
+	_set_mark()
+	# взять, разбить, открыть загадкой дверь, уронить булаву, обчистить дом
+	g._take_prop(_thing("Книги переписчика"))
+	var crate: Dictionary = _named("crate")[0]
+	g._smash(crate, Vector2.RIGHT)
+	var dials := _named("dial")
+	for d in dials:
+		d["sign"] = posmod(int(d["want"]) - (1 if d == dials[0] else 0), 4)
+	g.Places._turn(g, dials[0])
+	g.hero.weapon = {"id": "mace", "dur": 7, "max": 10, "src": ""}
+	g.hero.holster = false
+	g.hero.blade_on = ""
+	_ok("dropped", g._drop_active_weapon())
+	g.houses.robbed[g.houses.doors[5]["id"]] = g.day_n
+	# вещи в чужом конце города смотрим сразу все: в игре их видит тот, кто рядом
+	g.net.world._scan(g, g.town.props_all)
+	_ok("mace_taken_by_friend", await _until(func(): return _fallen().size() == 1 and _fallen()[0]["taken"], 20.0), _fallen())
+	# выйти из логова заново: собранное не выросло
+	g._enter_lair()
+	g.scene = null
+	await _wait(0.5)
+	g.dest = "home"
+	g._new_run()
+	g.scene = null
+	await _wait(1.0)
+	_ok("still_gone", _thing("Книги переписчика")["taken"] and _thing("Сюзане на верёвке")["taken"] and _named("stone_door")[0]["cols"].is_empty() and not _thing("Медный кумган")["taken"])
+
+
+func _things_guest() -> void:
+	_set_mark()
+	_ok("stolen_before", _thing("Сюзане на верёвке")["taken"])
+	_ok("stolen", await _until(func(): return _thing("Книги переписчика")["taken"], 10.0))
+	_ok("smashed", await _until(func(): return _named("crate")[0].get("broken", false), 3.0))
+	var door: Dictionary = _named("stone_door")[0]
+	_ok("door", await _until(func(): return door["cols"].is_empty() and door.get("open", false) and not door["los"], 3.0), door)
+	_ok("house", await _until(func(): return g.houses.robbed.get(g.houses.doors[5]["id"]) == 4, 3.0), g.houses.robbed)
+	_ok("mace_seen", await _until(func(): return not _fallen().is_empty(), 5.0))
+	if not _fallen().is_empty():
+		g._take_prop(_fallen()[0])
+		_ok("mace_mine", g.hero.inv.any(func(it): return it["id"] == "mace" and it["dur"] == 7) , g.hero.inv)
+	await _wait(3.5)
 
 
 # прошёл список [клавиши, секунды]; при --pics снимает кадры по ходу

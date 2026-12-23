@@ -16,7 +16,7 @@ const LETTER_MAX := 4096
 const FLOOD := 300             # больше писем в секунду честная игра не шлёт
 const BAD_MAX := 20
 enum {OFF, HOST, GUEST}
-enum Msg {HELLO = 1, WELCOME, REFUSE, READY, POSE}
+enum Msg {HELLO = 1, WELCOME, REFUSE, READY, POSE, PROP, THING, HOME, CELL}
 enum Why {NONE, VERSION, BUSY, CLOSED}
 enum Place {STREET, HOUSE, DEEP, LAIR, AWAY}
 const DIFFS := ["pickpocket", "shadow", "base"]
@@ -51,6 +51,7 @@ var ghost_swings := -1
 var host_time := -1.0              # сколько прожил город хозяина, секунды
 var news := ""                     # что сказать в главном меню после пересборки сцены
 var wait_t := 0.0
+var world = preload("res://net_world.gd").new(self)      # общие вещи, дома и утро
 static var _map := 0
 
 
@@ -209,10 +210,26 @@ func _forget_friend() -> void:
 	ghost_swings = -1
 	friend_name = ""
 	bad = 0
+	world.drop()
 
 
 func guest() -> bool:
 	return role == GUEST and joined
+
+
+# письмо, которое обязано дойти
+func say(p: Pen) -> void:
+	if far != null and there:
+		far.send(0, p.s.data_array, ENetPacketPeer.FLAG_RELIABLE)
+
+
+# точка вора на улице: и когда он в доме или под землёй
+func street_pos(g) -> Vector2:
+	if g.houses.on:
+		return g.houses.run["at"]
+	if not g.deep.run.is_empty():
+		return g.deep.run["pos"]
+	return g.hero.pos
 
 
 func with_friend() -> bool:
@@ -263,6 +280,9 @@ func tick(g, dt: float) -> void:
 		send_t = RATE
 		far.send(1, pose(g), 0)
 	_move_ghost(g, dt)
+	world.tick(g, dt)
+	if far == null:
+		return
 	if guest():
 		_follow_time(g)
 	_tell(g)
@@ -406,10 +426,19 @@ func _read(g, peer: ENetPacketPeer, data: PackedByteArray) -> void:
 				good = role == HOST and not there and l.done()
 				if good:
 					there = true
+					world.catch_up(g)
 					peer.set_timeout(32, 6000, 12000)
 					news = "%s пришёл в город." % friend_name
 			Msg.POSE:
 				good = there and _on_pose(g, l)
+			Msg.PROP:
+				good = there and world.on_prop(g, l)
+			Msg.THING:
+				good = there and world.on_thing(g, l)
+			Msg.HOME:
+				good = there and world.on_home(g, l)
+			Msg.CELL:
+				good = there and world.on_cell(g, l)
 	if not good:
 		_blame(peer, 1)
 
@@ -442,7 +471,11 @@ func _on_hello(g, peer: ENetPacketPeer, l: Letter) -> bool:
 	far = peer
 	wait_t = 60.0
 	friend_name = nm
+	world.pin(g)
 	var p := Pen.new(Msg.WELCOME)
+	p.s.put_u32(world.salt)
+	for n in 16:
+		p.s.put_u16(world.days[n])
 	p.text(clean_name(g.hero_name))
 	p.s.put_u16(g.day_n)
 	p.s.put_float(g.clock)
@@ -457,7 +490,11 @@ func _on_hello(g, peer: ENetPacketPeer, l: Letter) -> bool:
 
 
 func _on_welcome(g, l: Letter) -> bool:
-	var w := {"host": clean_name(l.text(NAME_MAX)), "day": l.u16(), "clock": l.num(0.0, g.CYCLE), "diff": DIFFS[mini(l.u8(), DIFFS.size() - 1)], "runs": l.u16(), "seen": [], "name": clean_name(g.hero_name)}
+	var salt := l.u32()
+	var days := []
+	for n in 16:
+		days.append(l.u16())
+	var w := {"salt": salt, "days": days, "host": clean_name(l.text(NAME_MAX)), "day": l.u16(), "clock": l.num(0.0, g.CYCLE), "diff": DIFFS[mini(l.u8(), DIFFS.size() - 1)], "runs": l.u16(), "seen": [], "name": clean_name(g.hero_name)}
 	var known: Array = g.STORY_SCENES.keys() + g.LETTER_SPOTS.keys().map(func(k): return "letter_" + k)
 	for k in l.u8():
 		var id := l.text(24)
@@ -493,6 +530,9 @@ func dress(g) -> void:
 	g.city_on = true
 	g.start_lair = false
 	host_time = _life(g)
+	world.salt = welcome["salt"]
+	world.days = welcome["days"].duplicate()
+	world.pinned = true
 
 
 func arrived(g) -> void:

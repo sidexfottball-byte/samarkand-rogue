@@ -306,6 +306,7 @@ func enter(g, d: Dictionary, by_roof := false) -> void:
 	g.projs = []
 	g.build_off = Vector2.ZERO
 	_furnish(g, order)
+	g.net.world.stamp(g, g.props, d["id"], g.day_n)
 	_people(g)
 	_clean(g)
 	var at: Vector2 = plan.exit_at * TS + Vector2(0, -26)

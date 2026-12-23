@@ -17,6 +17,7 @@ grep -qE "SCRIPT ERROR|Parse Error" "$T"/*.log && ok=0
 # где хозяин видит себя, там его должен видеть гость, и наоборот (не дальше 2 точек)
 awk '/^NET_AT/ {k=$2; a[k]=$5; b[k]=$6; c[k]=$8; d[k]=$9} function far(x,y){return x-y>2||y-x>2}
   END {exit (a["host"]==""||a["guest"]==""||far(a["host"],c["guest"])||far(b["host"],d["guest"])||far(a["guest"],c["host"])||far(b["guest"],d["host"]))}' "$T/host.log" "$T/guest.log" || { echo "NET места не совпали"; ok=0; }
+[ "$(grep -h ^NET_SET "$T/host.log" | cut -d' ' -f3-)" = "$(grep -h ^NET_SET "$T/guest.log" | cut -d' ' -f3-)" ] || { echo "NET вещи в двух городах разные"; ok=0; }
 [ "$ok" = 1 ] && echo "NET_CHECK ok" || echo "NET_CHECK ПЛОХО"
 rm -rf "$T"
 [ "$ok" = 1 ]

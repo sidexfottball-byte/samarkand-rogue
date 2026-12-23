@@ -1174,6 +1174,7 @@ func _new_run(begin_excursion: bool = true) -> void:
 	if mode == "lair":
 		_remember_stock_hand()
 	streets.reset_run()
+	net.world.pick_salt()
 	pending_ending = ""
 	mode = "play"
 	mode_t = 0.0
@@ -1576,7 +1577,7 @@ func _props_bazaar() -> void:
 			ex = {"wid": "sabre", "label": "Сабля", "time": 0.7}
 		else:
 			var st = STALLS[(k * 2 + 1) % STALLS.size()]
-			ex = {"label": st[0], "value": st[1] + randi() % 8, "time": 0.9}
+			ex = {"label": st[0], "value": st[1] + net.world.luck(self, st[0]).randi() % 8, "time": 0.9}
 		_prop("stall", sx[k], 26.8, [[Vector2(-24, -16), 24.0], [Vector2(24, -16), 24.0]], true, kind, ex)
 	var sx2 := [26.5, 32.0, 40.0, 45.0]
 	for k in 4:
@@ -1591,7 +1592,7 @@ func _props_bazaar() -> void:
 			ex = {"wid": "mace", "label": "Булава", "time": 0.7}
 		else:
 			var st = STALLS[(k * 3 + 2) % STALLS.size()]
-			ex = {"label": st[0], "value": st[1] + randi() % 8, "time": 0.9}
+			ex = {"label": st[0], "value": st[1] + net.world.luck(self, st[0]).randi() % 8, "time": 0.9}
 		_prop("stall", sx2[k], 36.2, [[Vector2(-24, -16), 24.0], [Vector2(24, -16), 24.0]], true, kind, ex)
 	_prop("fountain", 34.5, 32.0, [[Vector2(0, -22), 66.0]])
 	_prop("pillar", 27.5, 31.5, [[Vector2(0, -6), 18.0]], true)
@@ -1677,8 +1678,8 @@ func _props_registan() -> void:
 	# площадь: фонари на столбах, менялы, звезда в мостовой
 	for lp in [Vector2(24.0, 24.0), Vector2(40.0, 24.0), Vector2(24.0, 32.6), Vector2(40.0, 32.6)]:
 		_prop("lampstand", lp.x, lp.y, [[Vector2(0, -4), 10.0]], true)
-	_prop("stall", 21.5, 28.6, [[Vector2(-24, -16), 24.0], [Vector2(24, -16), 24.0]], true, "loot", {"label": "Лавка менялы", "value": 30 + randi() % 8, "time": 0.9})
-	_prop("stall", 43.0, 28.6, [[Vector2(-24, -16), 24.0], [Vector2(24, -16), 24.0]], true, "loot", {"label": "Бухарский шёлк", "value": 26 + randi() % 8, "time": 0.9})
+	_prop("stall", 21.5, 28.6, [[Vector2(-24, -16), 24.0], [Vector2(24, -16), 24.0]], true, "loot", {"label": "Лавка менялы", "value": 30 + net.world.luck(self, "Лавка менялы").randi() % 8, "time": 0.9})
+	_prop("stall", 43.0, 28.6, [[Vector2(-24, -16), 24.0], [Vector2(24, -16), 24.0]], true, "loot", {"label": "Бухарский шёлк", "value": 26 + net.world.luck(self, "Бухарский шёлк").randi() % 8, "time": 0.9})
 	_prop("kumgan", 19.0, 35.4, [[Vector2(0, -4), 12.0]], false, "loot", {"label": "Медный кумган", "value": 22, "time": 0.7})
 	_prop("crate", 44.8, 21.2, _circ(20))
 	_prop("barrel", 19.0, 21.0, _circ(16))

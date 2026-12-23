@@ -333,13 +333,14 @@ static func _observatory(g) -> void:
 	_hide(g, 19.4, 29.0)
 	_box(g, [Vector2(44.6, 26.4)])
 	var secret := []
+	var luck: RandomNumberGenerator = g.net.world.luck(g, "signs")
 	for k in 3:
-		secret.append(randi() % 4)
+		secret.append(luck.randi() % 4)
 	var dials := []
 	for k in 3:
 		var d := _use(g, "dial", 26.0 + 6.0 * k, 8.4, g._circ(24), "Повернуть круг", _turn)
 		d["k"] = k
-		d["sign"] = (int(secret[k]) + 1 + randi() % 3) % 4
+		d["sign"] = (int(secret[k]) + 1 + luck.randi() % 3) % 4
 		d["want"] = secret[k]
 		d["draw"] = func(c, p): _draw_dial(g, c, p)
 		dials.append(d)

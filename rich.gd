@@ -12,7 +12,7 @@ const GOLD := 130
 
 static func add(g) -> void:
 	Tricks.wonder(g, "balahana", 32.0, 4.9)
-	var real := randi() % POTS.size()
+	var real: int = g.net.world.luck(g, "pots").randi() % POTS.size()
 	var pots := []
 	for k in POTS.size():
 		var p := Places._use(g, "blue_pot", POTS[k].x, POTS[k].y, g._circ(12), "Заглянуть под кувшин", look)
