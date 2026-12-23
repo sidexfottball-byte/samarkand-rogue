@@ -11,7 +11,7 @@ var spent := 0.0
 var worst := 0.0
 var draws := 0.0
 var most := 0
-const ARMS := ["sabre", "knife", "spear", "my_axe", "warhammer", "sickle", "halberd", "shield", "sling", "matchlock", "scatter", "crossbow", "bow", "roll", "clash"]
+const ARMS := ["sabre", "knife", "spear", "my_axe", "warhammer", "sickle", "halberd", "shield", "sling", "matchlock", "scatter", "crossbow", "bow", "roll", "clash", "block", "throw", "hurt"]
 const SPAN := 18                    # кадров на одно оружие
 
 
@@ -63,6 +63,7 @@ static func start(g, name: String, more: String) -> void:
 			g.hero.pos = d.mid + Vector2(-90, 40)
 			g.hero.face = 0.0
 			d.who = [g._enemy("guard", (d.mid.x) / TS, (d.mid.y + 40) / TS, [])]
+			d.who[0].armed = false
 			g.kits_own = g.KIT_ORDER.duplicate()
 		"foes":
 			g.hero.pos = d.mid + Vector2(0, 150)
@@ -154,7 +155,7 @@ func film(g, n: int) -> void:
 				h.atk_cd = 0.0
 				h.roll_t = 0.0
 				h.kb = Vector2.ZERO
-				h.weapon = {"id": id, "dur": 9} if id in ["spear", "shield", "bow"] else null
+				h.weapon = {"id": id, "dur": 9} if id in ["spear", "shield", "bow"] else ({"id": "shield", "dur": 9} if id == "block" else null)
 				if id in g.KITS:
 					g.kit = id
 				g.projs = []
@@ -162,7 +163,7 @@ func film(g, n: int) -> void:
 				g.fx.high.clear()
 				g.fx.marks.clear()
 				g.juice.clear()
-				e.pos = h.pos + Vector2(170 if id in ["sling", "matchlock", "scatter", "crossbow", "bow", "roll"] else (92 if id in ["spear", "sickle", "halberd"] else 62), 0)
+				e.pos = h.pos + Vector2(170 if id in ["sling", "matchlock", "scatter", "crossbow", "bow", "roll", "throw"] else (92 if id in ["spear", "sickle", "halberd"] else 62), 0)
 				e.hp = 30 if id != "sabre" else 2
 				e.dead = false
 				h.combo = 2 if id == "sabre" else 0
@@ -170,12 +171,25 @@ func film(g, n: int) -> void:
 			e.state = "chase"
 			e.kb *= 0.6
 			h.inv_t = 0.0
+			if at < 3:
+				h.face = 0.0
 			if at == 2:
-				var to: Vector2 = e.pos + Vector2(0, -34 if id in ["sling", "matchlock", "scatter", "crossbow"] else 0)
+				var to: Vector2 = e.pos + Vector2(0, -34 if id in ["sling", "matchlock", "scatter", "crossbow", "bow"] else 0)
 				match id:
 					"roll":
 						g._begin_dodge(Vector2(0.9, 0.3), e.pos)
 						g.fx.roll(g)
+					"block":
+						g._hurt_hero(1, e.pos)
+					"hurt":
+						g.god = false
+						g.hero.hp = 5
+						g._hurt_hero(1, e.pos)
+						g.god = true
+					"throw":
+						h.knives = 3
+						g.aim_at = to + Vector2(0, -34)
+						g.projs.append({"pos": h.pos + g._shot_dir() * 20.0, "vel": g._shot_dir() * 720.0, "dmg": 1, "own": "hero", "kind": "knife", "life": 1.2, "lift": g.SHOT_LIFT})
 					"clash": g._clash(h.pos + Vector2(34, -40), 0.0)
 					_:
 						if id == "sling":

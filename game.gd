@@ -3756,9 +3756,11 @@ func _hero_strike() -> void:
 		projs.append({"pos":h.pos+shot*12,"vel":shot*1050,"dmg":dmg,"own":"hero","kind":"ball","life":0.8,"lift":SHOT_LIFT})
 		return
 	if w["kind"] == "bow":
-		var dir := Vector2.from_angle(h.face)
-		projs.append({"pos": h.pos + dir * 24.0, "vel": dir * 780.0, "dmg": dmg, "own": "hero", "kind": "arrow", "life": 1.4})
-		fx.twang(h.pos + Vector2(0, -20) + dir * 24.0, h.face)
+		# стрела летит от лука, а не от сапог, и ровно в прицел
+		var dir := _shot_dir()
+		if dir.is_zero_approx(): dir = Vector2.from_angle(h.face)
+		projs.append({"pos": h.pos + dir * 24.0, "vel": dir * 780.0, "dmg": dmg, "own": "hero", "kind": "arrow", "life": 1.4, "lift": SHOT_LIFT if live else 0.0})
+		fx.twang(h.pos + Vector2(0, -SHOT_LIFT) + dir * 24.0, dir.angle())
 		_use_weapon()
 		return
 	if w["kind"] == "sling":
@@ -4105,6 +4107,7 @@ func _hurt_hero(dmg: int, from: Vector2) -> void:
 	shake = 0.6
 	juice.bump(h.pos - from, 8.0)
 	juice.star(h.pos + Vector2(0, -46), 30.0, Color("ff9a80"))
+	fx.hurt(self, from)
 	if h.hp <= 0 and lvl.key != "school" and Pets.save_life(self):
 		return
 	if h.hp <= 0 and lvl.key == "school":
@@ -5219,8 +5222,10 @@ func _enemy_strike(e: Enemy) -> void:
 	e.swing = 0.3
 	if e.type == "archer" and e.armed:
 		projs.append({"pos": e.pos + e.atk_dir * 22.0 + Vector2(0, -20), "vel": e.atk_dir * 440.0, "dmg": 1, "own": "enemy", "kind": "arrow", "life": 1.6})
+		fx.twang(e.pos + e.atk_dir * 26.0 + Vector2(0, -20), e.atk_dir.angle())
 		return
 	var reach := (116.0 if e.type == "watch" else 130.0) if e.armed else 70.0
+	fx.jab(self, e, reach)
 	var to := hero.pos - e.pos
 	if to.length() < reach + 12.0 and _angle_diff(e.atk_dir.angle(), to.angle()) < (0.6 if e.armed else 0.9):
 		if not _parry(e):

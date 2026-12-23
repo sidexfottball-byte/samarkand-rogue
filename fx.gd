@@ -532,6 +532,27 @@ func block(at: Vector2, a: float) -> void:
 		lens(at + Vector2.from_angle(a) * (4.0 + k * 9.0), a + PI * 0.5, 66.0 - k * 14.0, 6.0, Color("bfe4ff"), 0.16, 0.0, k * 0.03)
 
 
+# чужой удар: выпад копья или взмах
+func jab(g, e, reach: float) -> void:
+	var d: Vector2 = e.atk_dir
+	if not g._in_view(e.pos) or d.is_zero_approx():
+		return
+	if e.armed:
+		lens(e.pos + Vector2(0, -34) + d * reach * 0.55, d.angle(), reach * 0.8, 6.0, Color(1.0, 0.80, 0.66, 0.85), 0.14, 240.0)
+	puff(e.pos, d * 40.0, 0.4, _dusty(g, e.pos), false)
+
+
+# вору досталось
+func hurt(g, from: Vector2) -> void:
+	var at: Vector2 = g.hero.pos + Vector2(0, -42)
+	var a: float = (g.hero.pos - from).angle()
+	lens(at, a + 0.9, 92.0, 9.0, Color("ff8a6a"), 0.18)
+	lens(at, a - 0.6, 70.0, 6.0, Color("ffc0a0"), 0.2, 0.0, 0.03)
+	ring(at, 10.0, 58.0, Color(1.0, 0.45, 0.34, 0.9), 0.22, 5.0)
+	for i in 3:
+		puff(g.hero.pos + Vector2(r(-8, 8), 0), Vector2.from_angle(a + r(-0.5, 0.5)) * r(50, 120), 0.45, _dusty(g, g.hero.pos), false)
+
+
 # третий удар саблей по кругу
 func whirl(g, at: Vector2, reach: float) -> void:
 	ring_dust(at, 11, reach * 2.6, _dusty(g, at))
