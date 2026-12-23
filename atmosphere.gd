@@ -3,6 +3,7 @@ const City = preload("res://city.gd")
 # Один цикл неба для света, осадков, звуков шагов и обзора.
 const Pix = preload("res://pix.gd")
 const Motes = preload("res://motes.gd")
+const Opt := preload("res://options.gd")
 const NAMES = ["Ясно","Дождь","Туман","Песчаная буря"]
 const KEYS = ["clear","rain","fog","sand"]
 const SHADE = {"stall":Vector2(124,104),"pillar":Vector2(38,107),"fountain":Vector2(120,74),"lampstand":Vector2(27,95),"tut":Vector2(112,113)}
@@ -433,7 +434,7 @@ func airborne(g,c,o: Vector2):
 		Pix.spr(c,"pigeon",(p/1.5).round()*1.5,3,(id%3)*6+pose,b.side<0)
 	if shelter:
 		return
-	if beam>0.02:
+	if beam>0.02 and Opt.v["weather"]:
 		ray_pts.clear()
 		ray_cols.clear()
 		ray_ids.clear()
@@ -492,10 +493,10 @@ func pigeon(g,c,b: Dictionary):
 # что несёт ветер: лепестки весной, пыль летом, листья осенью, снежинки зимой
 func drifting(g,c,o: Vector2):
 	var s: int = g.lvl.season
-	if s in [0,2] and Motes.on():
+	if s in [0,2] and Motes.on() and Opt.v["weather"]:
 		Motes.drift(c,o,s,elapsed)
 		return
-	var n: int = [26,14,30,90][s]
+	var n: int = [26,14,30,90][s] if Opt.v["weather"] else [8,5,9,28][s]
 	for i in n:
 		var fall: float = [27.0,0.0,46.0,58.0+i%5*9][s]
 		var blow: float = [30.0,23.0,26.0,16.0][s]+2*(i%9)
@@ -524,14 +525,14 @@ func weather_pass(c,o: Vector2,floor_of=null):
 	c.draw_rect(Rect2(o-Vector2(32,32),Vector2(1344,784)),Color(color,rain*0.14+mist*0.18+sand*0.25))
 	if rain>0 and snowy:
 		# снегопад вместо ливня
-		for k in 190:
+		for k in (190 if Opt.v["weather"] else 60):
 			var rate := 0.7+(k%7)*0.09
 			var p := Vector2(k*163,k*307)+Vector2(-60+26*sin(elapsed*0.8+k),120)*rate*elapsed-o*(1.0+0.07*(k%3))
 			var w := 1.5*(1+k%4)
 			c.draw_rect(Rect2(((o+Vector2(fposmod(p.x,1370)-45,fposmod(p.y,810)-45))/1.5).round()*1.5,Vector2(w,w)),Color(0.95,0.98,1,strength*(0.55+0.1*(k%4))))
 	elif rain>0 or sand>0:
-		if rain>0 and Motes.on(): Motes.rain(c,o,elapsed,rain,floor_of)
-		for k in 230:
+		if rain>0 and Motes.on() and Opt.v["weather"]: Motes.rain(c,o,elapsed,rain,floor_of)
+		for k in (230 if Opt.v["weather"] else 70):
 			var rate := 0.7+(k%7)*0.09
 			var flow := Vector2(-210,620) if rain>0 else Vector2(510,-27)
 			var p := Vector2(k*163,k*307)+flow*rate*elapsed-o*(1.0+0.07*(k%3))
@@ -542,7 +543,7 @@ func weather_pass(c,o: Vector2,floor_of=null):
 				var u := fposmod(elapsed*2+k*0.127,1)
 				var q := o+Vector2(fposmod(k*127-o.x,1280),fposmod(k*221-o.y,720))
 				c.draw_arc(q,u*12,0.14,3.0,9,Color(0.78,0.9,1,0.54*rain*(1-u)),2)
-	if mist+sand>0:
+	if mist+sand>0 and Opt.v["weather"]:
 		for i in 9:
 			var p := Vector2(fposmod(i*467+elapsed*(17+i*3)-o.x*0.68,2110)-415,fposmod(i*197-o.y*0.68,960)-120)
 			c.draw_set_transform(o+p,0,Vector2(1,0.28))

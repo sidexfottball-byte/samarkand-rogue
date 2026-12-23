@@ -10,19 +10,11 @@ const EDGE := Color("203e49")
 const CYCLE_SECONDS := 72.0
 const CANVAS := Rect2(0, 0, 1280, 720)
 const LAMPS := [Vector2(428, 211), Vector2(589, 297), Vector2(381, 305), Vector2(496, 308), Vector2(624, 311), Vector2(549, 315), Vector2(515, 318), Vector2(574, 330), Vector2(438, 333), Vector2(503, 342)]
-enum Action { PLAY, SETTINGS, EXIT }
-const MENU_LABELS := ["Играть", "Настройки", "Выход"]
+enum Action { PLAY, SETTINGS, EXIT, NEW }
+const MENU_LABELS := {Action.PLAY: "Играть", Action.NEW: "Новая игра", Action.SETTINGS: "Настройки", Action.EXIT: "Выход"}
 const MENU_ORIGIN := Vector2(86, 424)
 const MENU_STEP := 52.0
 const MENU_SIZE := 31
-enum SettingsRow { SOUND, GRAPHICS, CONTROLS, BACK, SAVE, DEFAULTS }
-const SETTINGS_LABELS := ["ЗВУК", "ГРАФИКА", "УПРАВЛЕНИЕ", "НАЗАД", "СОХРАНИТЬ", "ПО УМОЛЧАНИЮ"]
-const SETTINGS_BASELINES := [
-	Vector2(86, 343), Vector2(86, 397), Vector2(86, 451),
-	Vector2(86, 558), Vector2(205, 558), Vector2(384, 558),
-]
-const SETTINGS_CATEGORY_SIZE := 30
-const SETTINGS_ACTION_SIZE := 24
 const SETTINGS_TRANSITION_SECS := 0.60
 enum NamePart { FIELD, NEXT, BACK }
 const FIELD := Rect2(86, 349, 424, 58)
@@ -41,7 +33,8 @@ const IVORY := Color("fff0d4")
 const SAND := Color("eabf86")
 const MUTE := Color("b1c9ca")
 var focused_item: int = Action.PLAY
-var settings_focus: int = SettingsRow.SOUND
+var saved := ""            # чья игра сохранена: тогда есть «Продолжить» и «Новая игра»
+var menu = null            # menu.gd: рисует настройки
 var _settings_from := 0.0
 var _settings_to := 0.0
 var _settings_started := 0.0
@@ -189,7 +182,7 @@ func _draw_settings_transition(c: CanvasItem, f: Font, t: float) -> void:
 	if title_alpha > 0.0:
 		_title_overlay(c, f, title_alpha, _main_shift(amount))
 	if settings_alpha > 0.0:
-		_settings_overlay(c, f, settings_alpha, _settings_shift(settings_alpha))
+		menu.draw_settings(c, settings_alpha, _settings_shift(settings_alpha))
 
 func _opacity(color: Color, amount: float) -> Color:
 	return Color(color, color.a * amount)
@@ -208,8 +201,12 @@ func _inscription(c: CanvasItem, baseline: Vector2, label: String, px: int, alph
 	if px >= 60:
 		c.draw_string(TILE_INLAY, baseline, label, HORIZONTAL_ALIGNMENT_LEFT, -1, px, _opacity(GLAZE, alpha))
 
+func items() -> Array:
+	return [Action.PLAY, Action.NEW, Action.SETTINGS, Action.EXIT] if saved != "" else [Action.PLAY, Action.SETTINGS, Action.EXIT]
+
+
 func _menu_label(item: int) -> String:
-	return MENU_LABELS[item].to_upper()
+	return "ПРОДОЛЖИТЬ" if item == Action.PLAY and saved != "" else String(MENU_LABELS[item]).to_upper()
 
 func _menu_label_width(item: int) -> float:
 	return MOSAIC.get_string_size(_menu_label(item), HORIZONTAL_ALIGNMENT_LEFT, -1, MENU_SIZE).x
@@ -219,7 +216,7 @@ func menu_item_at(at: Vector2, t: float) -> int:
 		return -1
 	var amount := _settings_amount(t)
 	var offset := _main_shift(amount) + Vector2(0, -6.0 * (1.0 - _title_alpha(amount)))
-	for item in MENU_LABELS.size():
+	for item in items():
 		var baseline := _menu_baseline(item) + offset
 		var width := _menu_label_width(item)
 		if Rect2(baseline - Vector2(10, 32), Vector2(width + 24, 46)).has_point(at):
@@ -227,39 +224,26 @@ func menu_item_at(at: Vector2, t: float) -> int:
 	return -1
 
 func step_focus(direction: int) -> void:
-	focused_item = posmod(focused_item + direction, MENU_LABELS.size())
+	var list := items()
+	focused_item = list[posmod(list.find(focused_item) + direction, list.size())]
 
 func _menu_baseline(item: int) -> Vector2:
-	return MENU_ORIGIN + Vector2(0, item * MENU_STEP)
+	return MENU_ORIGIN + Vector2(0, items().find(item) * MENU_STEP)
 
 func _menu(c: CanvasItem, f: Font, offset: Vector2, alpha: float) -> void:
-	for item in MENU_LABELS.size():
+	if saved != "":
+		c.draw_string(f, MENU_ORIGIN + Vector2(1, -39) + offset, saved, HORIZONTAL_ALIGNMENT_LEFT, -1, 17, Color(0.04, 0.07, 0.13, 0.80 * alpha))
+		c.draw_string(f, MENU_ORIGIN + Vector2(0, -40) + offset, saved, HORIZONTAL_ALIGNMENT_LEFT, -1, 17, _opacity(Color("efdfc4"), alpha))
+	for item in items():
 		var baseline := _menu_baseline(item) + offset
-		var selected := item == focused_item
+		var selected: bool = item == focused_item
 		var color := SAND if selected else IVORY
 		# Letters only. A tiny shadow preserves readability as sun lights up the walls.
 		c.draw_string(MOSAIC, baseline + Vector2(1, 2), _menu_label(item), HORIZONTAL_ALIGNMENT_LEFT, -1, MENU_SIZE, Color(0.04, 0.07, 0.13, 0.80 * alpha))
 		c.draw_string(MOSAIC, baseline, _menu_label(item), HORIZONTAL_ALIGNMENT_LEFT, -1, MENU_SIZE, _opacity(color, alpha))
-	c.draw_string(f, MENU_ORIGIN + Vector2(0, 157) + offset, "↑ ↓  ·  Enter", HORIZONTAL_ALIGNMENT_LEFT, -1, 16, _opacity(MUTE, alpha))
-
-func _settings_label_size(index: int) -> int:
-	return SETTINGS_CATEGORY_SIZE if index < SettingsRow.BACK else SETTINGS_ACTION_SIZE
-
-func _settings_label_width(index: int) -> float:
-	return MOSAIC.get_string_size(SETTINGS_LABELS[index], HORIZONTAL_ALIGNMENT_LEFT, -1, _settings_label_size(index)).x
-
-func settings_item_at(at: Vector2, t: float) -> int:
-	if not settings_controls_visible(t):
-		return -1
-	var offset := _settings_shift(_settings_alpha(_settings_amount(t)))
-	for i in SETTINGS_LABELS.size():
-		var baseline: Vector2 = SETTINGS_BASELINES[i] + offset
-		if Rect2(baseline - Vector2(10, 32), Vector2(_settings_label_width(i) + 24, 46)).has_point(at):
-			return i
-	return -1
+	c.draw_string(f, MENU_ORIGIN + Vector2(0, MENU_STEP * items().size() + 1) + offset, "↑ ↓  ·  Enter", HORIZONTAL_ALIGNMENT_LEFT, -1, 16, _opacity(MUTE, alpha))
 
 func open_settings(t: float) -> void:
-	settings_focus = SettingsRow.SOUND
 	_start_settings_transition(1.0, t)
 
 func close_settings(t: float) -> void:
@@ -268,31 +252,6 @@ func close_settings(t: float) -> void:
 func clear_settings_transition() -> void:
 	_settings_from = 0.0
 	_settings_to = 0.0
-
-func step_settings_focus(direction: int, horizontal: bool = false) -> void:
-	if horizontal:
-		if settings_focus >= SettingsRow.BACK:
-			var n := SETTINGS_LABELS.size() - SettingsRow.BACK
-			settings_focus = SettingsRow.BACK + posmod(settings_focus - SettingsRow.BACK + direction, n)
-	else:
-		# Up/down see the footer as one row; left/right move within that row.
-		settings_focus = posmod(mini(settings_focus, SettingsRow.BACK) + direction, SettingsRow.BACK + 1)
-
-func _settings_overlay(c: CanvasItem, f: Font, alpha: float, offset: Vector2) -> void:
-	_inscription(c, Vector2(82,256) + offset, "НАСТРОЙКИ", 70, alpha)
-	for i in SETTINGS_LABELS.size():
-		var baseline: Vector2 = SETTINGS_BASELINES[i] + offset
-		var selected := i == settings_focus
-		var back := i == SettingsRow.BACK
-		var px := _settings_label_size(i)
-		var col := Color("dad4c5") if selected else Color("a7b3b9")
-		if back:
-			col = Color("ffe1ac") if selected else SAND
-		c.draw_string(MOSAIC, baseline + Vector2(1, 2), SETTINGS_LABELS[i], HORIZONTAL_ALIGNMENT_LEFT, -1, px, Color(0.04, 0.07, 0.13, 0.8 * alpha))
-		c.draw_string(MOSAIC, baseline, SETTINGS_LABELS[i], HORIZONTAL_ALIGNMENT_LEFT, -1, px, _opacity(col, alpha))
-	for tile in 5:
-		c.draw_rect(Rect2(Vector2(86 + tile * 9, 505) + offset, Vector2(5, 2)), _opacity(Color("629595"), alpha))
-	c.draw_string(f, Vector2(86,607) + offset, "↑ ↓ ← →  ·  Выбор    Esc  ·  Назад", HORIZONTAL_ALIGNMENT_LEFT, -1, 16, _opacity(MUTE, alpha))
 
 func seal(c: CanvasItem, at: Vector2) -> void:
 	var ps := PackedVector2Array()

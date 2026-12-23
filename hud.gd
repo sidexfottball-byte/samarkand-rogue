@@ -11,3 +11,5 @@ func _process(_delta: float) -> void:
 func _draw() -> void:
 	if main:
 		main.draw_hud(self)
+		if main.Opt.v["count"]:
+			main._ink(self, ThemeDB.fallback_font, Vector2(0, 714), "%d" % Engine.get_frames_per_second(), HORIZONTAL_ALIGNMENT_RIGHT, 1270.0, 14, Color("9be8a0"))

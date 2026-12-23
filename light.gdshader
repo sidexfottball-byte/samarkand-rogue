@@ -25,6 +25,7 @@ uniform vec2 screen_size = vec2(1280.0, 720.0);
 uniform float pix = 3.0;
 uniform float zoom = 1.0;          // приближение камеры
 uniform float vignette = 0.30;
+uniform float plain = 0.0;         // настройка «Свет: простой»: без теней от ходячих огней, дыхания пламени и бликов
 
 // решётка Байера 4×4 без массива: на телефонах так заметно дешевле
 float bayer2(vec2 a) {
@@ -70,7 +71,7 @@ void fragment() {
 	vec4 m = texture(baked, at / world) * map_on;
 	float open = mix(1.0, m.a, map_on);
 	// пламя дышит: каждое место со своей фазой
-	float flick = 0.90 + 0.20 * noise(at / 260.0 + vec2(time * 3.1, -time * 2.3)) - 0.10;
+	float flick = plain > 0.5 ? 0.90 : 0.90 + 0.20 * noise(at / 260.0 + vec2(time * 3.1, -time * 2.3)) - 0.10;
 	vec3 heat = fire * step_light(m.r / 0.7 * power.x * flick, d);
 	heat += lamp * step_light(m.g / 0.7 * power.y * mix(1.0, flick, 0.35), d);
 	heat += glow * step_light(m.b / 0.7 * power.z, d);
@@ -80,7 +81,7 @@ void fragment() {
 		float t = 1.0 - length(v) / L.z;
 		if (t > 0.0) {
 			float s = t * t * L.w;
-			if (tints[i].a > 0.5) {
+			if (tints[i].a > 0.5 && plain < 0.5) {
 				s *= reach(L.xy + cam, at);
 			}
 			heat += tints[i].rgb * step_light(s, d);
@@ -105,7 +106,7 @@ void fragment() {
 	// глазурь и золото ловят свет: бегущий блик и редкие искры
 	float glaze = smoothstep(0.10, 0.24, min(base.g, base.b) - base.r) * smoothstep(0.30, 0.45, base.b);
 	float gold = smoothstep(0.30, 0.45, base.r - base.b) * smoothstep(0.62, 0.75, base.r) * smoothstep(0.50, 0.62, base.g);
-	float shine = max(glaze, gold * 0.8);
+	float shine = plain > 0.5 ? 0.0 : max(glaze, gold * 0.8);
 	if (shine > 0.02) {
 		vec2 cell = floor(at / 3.0);
 		float band = pow(0.5 + 0.5 * sin(dot(at, vec2(0.021, 0.013)) - time * 0.55), 14.0);

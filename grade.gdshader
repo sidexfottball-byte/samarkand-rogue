@@ -10,6 +10,7 @@ uniform float night = 0.0;
 uniform float snow = 0.0;
 uniform sampler2D clouds : repeat_enable, filter_linear;      // шум для тумана
 uniform float time = 0.0;
+uniform float puffs = 1.0;              // настройка «Туман по земле»
 varying vec2 at;
 
 void vertex() { at = VERTEX; }
@@ -45,9 +46,12 @@ void fragment() {
 			float sat = (high - min(c.r, min(c.g, c.b))) / max(high, 0.01);
 			float own = smoothstep(0.52, 0.72, sat) * smoothstep(0.38, 0.62, high);      // изразец и золото
 			c = mix(c, m, k * (1.0 - own * 0.85));
-			float f = texture(clouds, p / 1150.0 + vec2(time * 0.0050, time * 0.0014)).r;
-			f = floor(smoothstep(0.44, 0.82, f) * 5.0 + grain.x + 0.5) / 5.0;
-			COLOR.rgb = mix(c, a4.rgb, clamp(f, 0.0, 1.0) * mist * k);
+			COLOR.rgb = c;
+			if (puffs > 0.5) {
+				float f = texture(clouds, p / 1150.0 + vec2(time * 0.0050, time * 0.0014)).r;
+				f = floor(smoothstep(0.44, 0.82, f) * 5.0 + grain.x + 0.5) / 5.0;
+				COLOR.rgb = mix(c, a4.rgb, clamp(f, 0.0, 1.0) * mist * k);
+			}
 		}
 	}
 }

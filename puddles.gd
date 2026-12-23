@@ -2,6 +2,7 @@ extends RefCounted
 # Лужи и отражения. Маска луж считается один раз на район; дождь поднимает уровень воды,
 # после дождя лужи медленно сохнут, а у фонтана мокро всегда.
 const Pix = preload("res://pix.gd")
+const Opt := preload("res://options.gd")
 var STEP := 3.0                     # мировых пикселей на точку маски
 const SKY_NIGHT := Color("8a94b4")
 const SKY_DAY := Color("9fc6dc")
@@ -104,6 +105,8 @@ func _blob(data: PackedByteArray, w: int, h: int, c: Vector2, r: float, deep: fl
 
 # есть ли у ног вода, в которой видно отражение
 func near(p: Vector2) -> bool:
+	if not Opt.v["water"]:
+		return false
 	if g.air.wet > 0.04:
 		return true
 	for r in forever:
@@ -117,7 +120,7 @@ func add(name: String, p: Vector2, s: int, frame: int, flip: bool, mod: Color) -
 
 
 func refresh() -> void:
-	node.visible = g.mode != "lair" and g.mode != "title" and (g.air.wet > 0.02 or not forever.is_empty())
+	node.visible = Opt.v["water"] and g.mode != "lair" and g.mode != "title" and (g.air.wet > 0.02 or not forever.is_empty())
 	if not node.visible:
 		return
 	_give("wet", clampf(g.air.wet, 0.0, 1.0))

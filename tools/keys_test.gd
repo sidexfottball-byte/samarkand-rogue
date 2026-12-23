@@ -138,7 +138,12 @@ func _go() -> void:
 	await _key(KEY_ESCAPE)
 	await _wait(0.5)
 	await _key(KEY_DOWN)
+	await _key(KEY_DOWN)
 	await _key(KEY_ENTER)
+	await _wait(0.3)
+	if g.menu.page == "ask":      # есть что терять: спросит, согласимся
+		await _key(KEY_UP)
+		await _key(KEY_ENTER)
 	_ok("to_menu", await _until(func(): return g.mode == "title", 3.0), g.mode)
 	await _wait(1.0)
 	await _key(KEY_ENTER)

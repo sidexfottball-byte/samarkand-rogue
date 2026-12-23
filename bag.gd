@@ -4,8 +4,8 @@ extends RefCounted
 
 const Pix = preload("res://pix.gd")
 const TitleArt = preload("res://title_screen.gd")
-const PAUSE_ROWS := [Vector2(86, 382), Vector2(86, 437)]
-const PAUSE_LABELS := ["ИГРАТЬ", "ВЫЙТИ ИЗ ИГРЫ"]
+const PAUSE_ROWS := [Vector2(86, 372), Vector2(86, 424), Vector2(86, 476), Vector2(86, 528)]
+const PAUSE_LABELS := ["ПРОДОЛЖИТЬ", "НАСТРОЙКИ", "В ГЛАВНОЕ МЕНЮ", "ВЫЙТИ ИЗ ИГРЫ"]
 const PAUSE_SIZE := 31
 const PAUSE_FADE := 0.26
 const CAP := 10          # столько вещей помещается
@@ -243,12 +243,17 @@ func _pause_frame(g, dt: float, click: bool, accept_action: bool) -> bool:
 			sel = hovered
 			confirm = confirm or click
 	if confirm:
-		if sel == 0:
-			open = ""
-		else:
-			open = ""
-			_returning_to_title = true
+		match sel:
+			0: open = ""
+			1: g.menu.settings()
+			2: g.menu.leave(false)
+			3: g.menu.leave(true)
 	return true
+
+
+func to_title() -> void:
+	open = ""
+	_returning_to_title = true
 
 
 func _consume_modal_input(g, lmb: bool) -> void:
@@ -282,9 +287,17 @@ func update(g, dt: float) -> bool:
 			g.inp["left_click"] = false
 		else:
 			_suppress_attack = false
-	if g.inspect != null:
-		# Вопрос стражника — модальное окно: ни Esc, ни Tab не открывают другие меню.
+	var menu_busy: bool = g.menu.page != "" or g.menu.ate
+	g.menu.ate = false
+	if menu_busy and is_game_paused():
+		# настройки или вопрос поверх паузы: клавиши этого кадра уже у них
 		g._jp(KEY_ESCAPE)
+		return _pause_frame(g, dt, false, false)
+	if g.inspect != null and not is_game_paused():
+		# Вопрос стражника ждёт ответа: сумку не открыть, а пауза его не отменит.
+		if g._jp(KEY_ESCAPE):
+			toggle("pause")
+			return _pause_frame(g, dt, false, false)
 		return false
 	if g.mode in ["title", "settings"]:
 		g._jp(KEY_ESCAPE)
@@ -324,7 +337,7 @@ func update(g, dt: float) -> bool:
 			return _pause_frame(g, dt, false, false)
 		return open != ""
 	# E и Tab уже прочитаны в _poll_input — берём оттуда
-	var tab: bool = g.inp.get("tab", false) and (g.mode != "play" or h.trade == null) and open != "map"
+	var tab: bool = g.inp.get("tab", false) and g.inspect == null and (g.mode != "play" or h.trade == null) and open != "map"
 	if tab:
 		if open == "inv":
 			_close_inventory(g, lmb)
@@ -539,12 +552,18 @@ func _draw_pause(g, c: CanvasItem) -> void:
 		c.draw_polyline(seal, gold, 1.0)
 		c.draw_rect(Rect2(center-Vector2(3,3),Vector2(6,6)),gold)
 	c.draw_line(Vector2(133,157)+offset,Vector2(305,157)+offset,copper,1)
+	if g.menu.page == "set":
+		c.draw_rect(Rect2(0, 0, 1280, 720), Color(0.035, 0.045, 0.072, 0.62 * alpha))      # подписи игры не спорят с настройками
+		g.menu.draw_settings(c, alpha, offset)
+		return
 	g.title_screen._inscription(c, Vector2(82,271) + offset, "ПАУЗА", 91, alpha)
 	for i in PAUSE_ROWS.size():
 		var baseline: Vector2 = PAUSE_ROWS[i] + offset
 		var ink := Color(TitleArt.SAND if i == sel else TitleArt.IVORY, alpha)
 		c.draw_string(TitleArt.MOSAIC, baseline + Vector2(1,2), PAUSE_LABELS[i], HORIZONTAL_ALIGNMENT_LEFT, -1, PAUSE_SIZE, Color(0.04,0.07,0.13,0.80 * alpha))
 		c.draw_string(TitleArt.MOSAIC, baseline, PAUSE_LABELS[i], HORIZONTAL_ALIGNMENT_LEFT, -1, PAUSE_SIZE, ink)
+	if g.menu.page == "ask":
+		g.menu.draw_ask(c)
 
 
 func draw(g, c) -> void:

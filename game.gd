@@ -13,6 +13,7 @@ const Sfx := preload("res://sfx.gd")
 const Mus := preload("res://music.gd")
 const TS := 48.0
 const HERO_R := 13.0
+const Opt := preload("res://options.gd")      # настройки: графика, звук, эффекты
 const SAVE := "user://save.json"
 const AUTOSAVE_SECONDS := 60.0
 
@@ -482,7 +483,7 @@ var sfx_rr := 0
 var amb_player: AudioStreamPlayer = null
 var mus_player: AudioStreamPlayer = null
 var mus_ready := false        # музыка собирается в фоне после звуков
-var music_on := true          # настройка музыки в сохранении
+var music_on := true          # в проверках музыку выключают целиком; громкость — в options.gd
 var mus_cur := ""             # что играет сейчас
 var mus_vol := -40.0          # текущая громкость (для плавной смены)
 var mus_calm := 0.0
@@ -628,16 +629,22 @@ func _ready() -> void:
 		DTEXT[id] = Places.text(id)
 	if "--seed" in OS.get_cmdline_user_args():
 		seed(7)
+	Opt.sound()      # дорожки «Музыка» и «Звуки» нужны проигрывателям
+	menu.g = self
+	title_screen.menu = menu
 	if DisplayServer.get_name() != "headless":
 		for k in 10:
 			var ap := AudioStreamPlayer.new()
+			ap.bus = "Sounds"
 			add_child(ap)
 			sfx_players.append(ap)
 		amb_player = AudioStreamPlayer.new()
+		amb_player.bus = "Sounds"
 		add_child(amb_player)
 		mus_player = AudioStreamPlayer.new()
+		mus_player.bus = "Music"
 		add_child(mus_player)
-		WorkerThreadPool.add_task(_sfx_build)
+		sfx_job = WorkerThreadPool.add_task(_sfx_build)
 	for a in OS.get_cmdline_user_args():
 		if a == "--scn":
 			scn = true
@@ -686,6 +693,10 @@ func _ready() -> void:
 		save_path = "user://save_test.json"
 		start_lair = false
 	else:
+		Opt.saves = true
+		Opt.read()
+		get_tree().auto_accept_quit = false      # крестик окна сначала спросит, если есть что терять
+		Strangers.restore({})                    # общие для всех сцен числа: новая игра начинает с нуля
 		_load_save()
 	for a in OS.get_cmdline_user_args():
 		if a == "--lair":
@@ -718,7 +729,6 @@ func _ready() -> void:
 	world.draw.connect(_draw_world)
 	people_mat = ShaderMaterial.new()
 	people_mat.shader = load("res://people.gdshader")
-	world.material = people_mat
 	add_child(world)
 	var cr := ColorRect.new()
 	cr.size = Vector2(1280, 720)
@@ -738,6 +748,7 @@ func _ready() -> void:
 	world_top.z_index = 55
 	world_top.draw.connect(_draw_marks)
 	add_child(world_top)
+	Opt.apply(self)
 	var live_start := not scn and not autotest and shot == "" and shotdir == ""
 	_prewarm()
 	_bake_lair()
@@ -855,6 +866,11 @@ func _ready() -> void:
 	# Обычный запуск открывает главное меню; тесты и демо обходят его.
 	if not scn and not autotest and shot == "" and shotdir == "":
 		mode = "title"
+		if not fresh_start.is_empty():
+			# новая игра поверх старой: имя и сложность уже выбраны
+			name_buf = fresh_start["name"]
+			_diff_input(int(fresh_start["diff"]))
+			fresh_start = {}
 	if scn:
 		call_deferred("_run_scenarios")
 
@@ -978,7 +994,6 @@ func _load_save() -> void:
 			if not (kit in kits_own):
 				kit = "sling"
 			difficulty = String(d.get("diff", "pickpocket"))
-			music_on = bool(d.get("music", true))
 			if not DIFFS.has(difficulty):
 				difficulty = "pickpocket"
 			var sto = d.get("story", {})
@@ -998,6 +1013,7 @@ func _load_save() -> void:
 			hot_slots = []
 			for k in d.get("hot_slots", []):
 				hot_slots.append(String(k))
+			inspect = _inspect_from(d.get("inspect", null))
 			jail = null
 			var jd = d.get("jail", null)
 			if jd is Dictionary:
@@ -1034,7 +1050,7 @@ func _save() -> void:
 		return      # на уроке вещи и деньги ненастоящие
 	if mode == "lair":
 		_remember_stock_hand()
-	var data := JSON.stringify({"streets": streets.data(), "houses": houses.data(), "tutor": tutor.data(), "bank": bank, "runs": runs, "up": up, "day": daytime, "blades": blades_own, "scripts": scripts, "hunger": hunger, "clock": clock, "day_n": day_n, "rooms": rooms_open, "furn": furn_stock, "placed": placed, "rested": rested, "clothes": clothes_own, "worn": worn, "stash": stash, "heat": heat, "hot_stock": hot_stock, "hot_slots": hot_slots, "jail": jail, "beds": beds, "pantry": pantry, "garden_day": garden_day, "pen": pen, "dest": dest, "first_out": first_out, "seen": places_seen, "name": hero_name, "story": story, "diff": difficulty, "kit": kit, "kits": kits_own, "inv": stock_inv, "inventory_hand": stock_hand, "larder": larder, "furn_pos": furn_pos,"hall_v2":true, "decor": decor, "sling_start": true, "music": music_on, "smith": smithy.data(), "runes": runes.data(), "strangers": Strangers.data(), "night": night.data()})
+	var data := JSON.stringify({"streets": streets.data(), "houses": houses.data(), "tutor": tutor.data(), "bank": bank, "runs": runs, "up": up, "day": daytime, "blades": blades_own, "scripts": scripts, "hunger": hunger, "clock": clock, "day_n": day_n, "rooms": rooms_open, "furn": furn_stock, "placed": placed, "rested": rested, "clothes": clothes_own, "worn": worn, "stash": stash, "heat": heat, "hot_stock": hot_stock, "hot_slots": hot_slots, "jail": jail, "beds": beds, "pantry": pantry, "garden_day": garden_day, "pen": pen, "dest": dest, "first_out": first_out, "seen": places_seen, "name": hero_name, "story": story, "diff": difficulty, "kit": kit, "kits": kits_own, "inv": stock_inv, "inventory_hand": stock_hand, "larder": larder, "furn_pos": furn_pos,"hall_v2":true, "decor": decor, "sling_start": true, "inspect": _inspect_data(), "smith": smithy.data(), "runes": runes.data(), "strangers": Strangers.data(), "night": night.data()})
 	# пишем рядом и подменяем: свет погас посреди записи — старое сохранение цело
 	var f := FileAccess.open(save_path + ".new", FileAccess.WRITE)
 	if f == null:
@@ -3116,7 +3132,7 @@ func _open_at(p: Vector2) -> bool:
 func _fx_burst(pos: Vector2, n: int, col: Color, speed: float, life: float) -> void:
 	if fx_parts.size() > 260:
 		return
-	for k in n:
+	for k in Opt.few(n):
 		var a := randf() * TAU
 		var v := Vector2.from_angle(a) * speed * randf_range(0.4, 1.0)
 		v.y *= 0.6
@@ -3152,7 +3168,7 @@ var zoom_hit := 0.0              # сколько ещё держать круп
 func _zoom_step(dt: float) -> void:
 	zoom_hit = maxf(0.0, zoom_hit - dt)
 	var want := zoom_shot
-	if mode == "play" and not hero.dead and not autotest and not scn:
+	if mode == "play" and not hero.dead and not autotest and not scn and Opt.v["zoom"]:
 		if zoom_hit > 0.0:
 			want = 1.12
 		elif hero.steal != null or hero.pick != null:
@@ -3188,7 +3204,7 @@ func _update_cam(dt: float) -> void:
 	cam_f = cam_f.lerp(target, 1.0-exp(-7.5*dt))
 	cam = cam_f.round()
 	_zoom_step(dt)
-	world.position = -cam_view * zoom + (Vector2(randf() - 0.5, randf() - 0.5) * shake * 14.0 + juice.kick).round()
+	world.position = -cam_view * zoom + ((Vector2(randf() - 0.5, randf() - 0.5) * shake * 14.0 + juice.kick) * float(Opt.v["shake"])).round()
 	world_top.position = world.position
 	floor_layer.position = world.position
 	puddles.node.position = world.position
@@ -5585,7 +5601,7 @@ func _people_light() -> void:
 # короткие вспышки: искры клинков, выстрел, колокол
 var flashes: Array = []
 func _flash(at: Vector2, r: float, k: float, life: float, col: Color) -> void:
-	flashes.append({"pos": at, "r": r, "k": k, "t": life, "life": life, "col": Color(col, 0.0)})
+	flashes.append({"pos": at, "r": r, "k": k * float(Opt.v["flash"]), "t": life, "life": life, "col": Color(col, 0.0)})
 
 
 func _push_lights(list: Array) -> void:
@@ -6620,11 +6636,17 @@ func draw_hud(c: CanvasItem) -> void:
 		c.draw_rect(Rect2(0, 0, 1280, 720), Color(0.03, 0.02, 0.05, minf(1.0, blink * 1.4)))
 	if bell_flash > 0.0:
 		# колокол: экран вспыхивает тревожным красно-золотым
-		var bf := bell_flash * (0.6 + 0.4 * sin(time * 30.0))
+		# слабая вспышка не мигает
+		var bf: float = bell_flash * (0.6 + 0.4 * sin(time * 30.0) if Opt.v["flash"] >= 1.0 else 0.8) * float(Opt.v["flash"])
 		c.draw_rect(Rect2(0, 0, 1280, 720), Color(0.9, 0.35, 0.15, 0.22 * bf))
 		c.draw_rect(Rect2(0, 0, 1280, 720), Color(1.0, 0.7, 0.3, 0.6 * bf), false, 10.0)
 	if mode in ["title", "name", "settings", "diff"]:
+		title_screen.saved = "" if hero_name.strip_edges() == "" else menu.about(hero_name, day_n, bank)
 		title_screen.render(c, mode, name_buf, time, get_viewport().get_mouse_position(), DIFFS, 0 if difficulty == "pickpocket" else 1)
+		if menu.waiting:
+			menu.draw_wait(c)
+		elif menu.page == "ask":
+			menu.draw_ask(c)
 		return
 	if mode == "lair":
 		_draw_lair_hud(c)
@@ -9764,6 +9786,18 @@ func _start_inspect() -> void:
 	lair_msg_t = 0.0
 
 
+# обыск в сохранении: вопросы и ответы, без того, что нужно только экрану
+func _inspect_data():
+	return null if inspect == null else {"q": inspect["q"], "i": inspect["i"], "fails": inspect["fails"], "log": inspect["log"]}
+
+
+func _inspect_from(d):
+	if not d is Dictionary or not d.get("q") is Array:
+		return null
+	var out := {"q": d["q"], "i": int(d.get("i", 0)), "fails": int(d.get("fails", 0)), "log": d.get("log", [])}
+	return out if out["i"] >= 0 and out["i"] < out["q"].size() else null
+
+
 func _answer_chance(qd: Dictionary, k: int) -> float:
 	return clampf(float(qd["ans"][k][1]) - 0.05 * float(heat), 0.05, 0.9)
 
@@ -9787,6 +9821,7 @@ func _inspection_row(k:int) -> Rect2:
 
 func _update_inspect(dt:float) -> void:
 	if inspect.get("ui_question",-1) != inspect.i:
+		_save()      # выйти из игры посреди обыска — не способ его отменить
 		inspect.ui_question = inspect.i
 		inspect.sel = 0
 		inspect.glow = 0.0
@@ -10651,9 +10686,32 @@ func _draw_coup_art(c: CanvasItem, r: Rect2, opacity: float = 1.0) -> void:
 
 const TitleScreen = preload("res://title_screen.gd")
 var title_screen := TitleScreen.new()
+var menu = preload("res://menu.gd").new()       # настройки, вопросы «точно выйти?», новая игра
+var sfx_job := -1
+
+
+# новая игра или копия: сцена собирается заново, поэтому от старой игры ничего не остаётся
+static var fresh_start := {}
+func _restart(start: Dictionary) -> void:
+	menu.waiting = true
+	fresh_start = start
+	for k in 3:
+		await get_tree().process_frame      # успеть показать «Готовим город»
+	if sfx_job >= 0:
+		WorkerThreadPool.wait_for_task_completion(sfx_job)
+		sfx_job = -1
+	if town != null:
+		town.finish_work()
+	get_tree().reload_current_scene()
+
+
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_WM_CLOSE_REQUEST and live and menu.g != null:
+		menu.window_close()
 
 
 func _return_to_title_from_pause() -> void:
+	menu.settle()
 	school.quit(self)
 	houses.leave(self, Vector2.INF, true)
 	_pets_home()
@@ -10707,16 +10765,29 @@ func _activate_title_item(item: int) -> void:
 	match item:
 		TitleScreen.Action.PLAY:
 			_play_from_title()
+		TitleScreen.Action.NEW:
+			menu.new_game(func():
+				menu.kept = difficulty
+				name_buf = ""
+				title_screen.clear_settings_transition()
+				title_screen.open_name(time)
+				mode = "name")
 		TitleScreen.Action.SETTINGS:
 			title_screen.open_settings(time)
+			menu.settings(_settings_back)
 			mode = "settings"
 		TitleScreen.Action.EXIT:
-			if not hero_name.strip_edges().is_empty():
-				_save()
-			get_tree().quit()
+			menu.quit_now()
 
 
 func _input(event: InputEvent) -> void:
+	if live and event is InputEventKey and event.pressed and not event.echo and event.keycode == KEY_F11:
+		Opt.put("full", not Opt.v["full"])
+		Opt.write()
+		Opt.screen(get_window())
+		return
+	if menu.input(event):
+		return
 	if live and event is InputEventKey and event.pressed and not event.echo and event.keycode == KEY_F2:
 		Pix.Hero3D.toggle(Pix._texs, Pix._grips)
 		for n in Pix.Hero3D.ICONS:
@@ -10759,9 +10830,6 @@ func _input(event: InputEvent) -> void:
 				KEY_ENTER, KEY_KP_ENTER:
 					if title_screen.title_controls_visible(time):
 						_activate_title_item(title_screen.focused_item)
-		return
-	if mode == "settings":
-		_settings_menu_input(event)
 		return
 	if mode == "name":
 		_name_menu_input(event)
@@ -10811,36 +10879,8 @@ func _settings_back() -> void:
 	mode = "title"
 
 
-func _settings_menu_input(event: InputEvent) -> void:
-	if event is InputEventMouseMotion:
-		var hover := title_screen.settings_item_at(event.position, time)
-		if hover >= 0:
-			title_screen.settings_focus = hover
-	elif event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT:
-		var item := title_screen.settings_item_at(event.position, time)
-		if item >= 0:
-			# A click only confirms what a hover shows unless this is Back.
-			title_screen.settings_focus = item
-			if item == TitleScreen.SettingsRow.BACK:
-				_settings_back()
-	elif event is InputEventKey and event.pressed and not event.echo:
-		match event.keycode:
-			KEY_ESCAPE:
-				_settings_back()
-			KEY_UP:
-				title_screen.step_settings_focus(-1)
-			KEY_DOWN:
-				title_screen.step_settings_focus(1)
-			KEY_LEFT:
-				title_screen.step_settings_focus(-1, true)
-			KEY_RIGHT:
-				title_screen.step_settings_focus(1, true)
-			KEY_ENTER, KEY_KP_ENTER:
-				if title_screen.settings_focus == TitleScreen.SettingsRow.BACK and title_screen.settings_controls_visible(time):
-					_settings_back()
-
-
 func _name_back() -> void:
+	menu.unpick()
 	title_screen.focused_item = TitleScreen.Action.PLAY
 	mode = "title"
 
@@ -10912,6 +10952,9 @@ func _name_input(ch: String) -> void:
 func _diff_input(k: int) -> void:
 	difficulty = ["pickpocket", "shadow"][clampi(k, 0, 1)]
 	var nm := name_buf.strip_edges()
+	if hero_name.strip_edges() != "":
+		menu.begin(nm, k)      # была другая игра: она уходит в копию, город собирается заново
+		return
 	_enter_lair()
 	# новая игра начинается у своей двери, а не посреди чужого Базара
 	first_out = true

@@ -3,6 +3,7 @@ extends RefCounted
 # Только картинка. У частиц свои случайные числа, поэтому на игру и тесты они не влияют.
 const CAP := 340
 const Fx := preload("res://fx.gd")
+const Opt := preload("res://options.gd")
 var rng := RandomNumberGenerator.new()
 var low: Array = []       # пыль и осколки: лежат в сцене, под светом
 var high: Array = []      # искры и вспышки: светятся сами, поверх света
@@ -43,7 +44,7 @@ func bump(dir: Vector2, power: float) -> void:
 
 # сноп искр: летят от удара, тянут за собой хвост, падают дугой
 func sparks(at: Vector2, angle: float, n: int, col := Color("ffd27a"), power := 1.0) -> void:
-	for k in n:
+	for k in Opt.few(n):
 		if high.size() > CAP:
 			return
 		var a := angle + r(-1.15, 1.15) + (PI if k % 4 == 0 else 0.0)
@@ -53,11 +54,11 @@ func sparks(at: Vector2, angle: float, n: int, col := Color("ffd27a"), power := 
 
 # звезда в точке удара
 func star(at: Vector2, size: float, col := Color("fff3c8")) -> void:
-	high.append({"k": "star", "p": at, "v": Vector2.ZERO, "t": 0.13, "life": 0.13, "col": col, "g": 0.0, "drag": 0.0, "w": size, "a": r(0, TAU)})
+	high.append({"k": "star", "p": at, "v": Vector2.ZERO, "t": 0.13, "life": 0.13, "col": Color(col, col.a * float(Opt.v["flash"])), "g": 0.0, "drag": 0.0, "w": size, "a": r(0, TAU)})
 
 
 func dust(at: Vector2, n: int, dir := Vector2.ZERO, size := 1.0, col := Color(0.80, 0.69, 0.55, 0.62)) -> void:
-	for k in n:
+	for k in Opt.few(n):
 		if low.size() > CAP:
 			return
 		var life := r(0.38, 0.72) * (0.7 + 0.3 * size)
@@ -66,7 +67,7 @@ func dust(at: Vector2, n: int, dir := Vector2.ZERO, size := 1.0, col := Color(0.
 
 # осколки и щепки: подлетают, стукаются о землю и лежат
 func chips(at: Vector2, n: int, cols: Array, dir := Vector2.ZERO, power := 1.0, stay := 6.0) -> void:
-	for k in n:
+	for k in Opt.few(n):
 		if low.size() > CAP:
 			low.pop_front()
 		var life := stay * r(0.7, 1.0)

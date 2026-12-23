@@ -6,6 +6,7 @@ extends RefCounted
 const TS := 48.0
 const PX := 1.5
 const Pix := preload("res://pix.gd")
+const Opt := preload("res://options.gd")
 const CAP := 240                    # частиц в слое, не больше
 const MARKS := 14                   # проломов и пятен на полу
 const CELL := {"rock": [20, 20], "bone": [22, 22], "crater": [168, 134], "crater_s": [116, 92], "crack": [100, 80], "scorch": [60, 44], "puff": [40, 40], "puff_s": [22, 22],
@@ -86,7 +87,9 @@ func _bit(list: Array[Bit], k: int, at: Vector2, life: float) -> Bit:
 	b.t = life
 	b.life = life
 	if list.size() < CAP and not off:
-		list.append(b)
+		# настройка «Частицы»: редеют пыль, камни и угли, знаки удара остаются
+		if Opt.v["bits"] >= 1.0 or not k in [PUFF, STONE, EMBER] or rng.randf() < Opt.v["bits"]:
+			list.append(b)
 	return b
 
 
