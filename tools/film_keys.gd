@@ -123,6 +123,11 @@ func _step(line: String) -> void:
 			g.Mate.pos = g.hero.pos
 		"knows": for k in g.Weak.LIST: g.Weak.known[k] = true
 		"arm": g.hero.weapon = null if w[1] == "-" else {"id": w[1], "dur": 99, "max": 99, "src": "film"}
+		"blade":
+			g.blades_own[w[1]] = {"read": true, "days": -1}
+			g.scripts = ["ar", "fa"]
+			g.hero.blades = [w[1]]
+			g.hero.blade_on = w[1]
 		"kit":
 			g.kits_own = [w[1]]
 			g.kit = w[1]

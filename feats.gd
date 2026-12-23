@@ -71,7 +71,7 @@ static func full(h) -> bool:
 
 
 static func charging(g) -> bool:
-	return g.hero.charge > 0.06 and LIST.has(id(g))
+	return g.hero.charge > 0.06 and g.hero.atk_t <= 0.0 and LIST.has(id(g))
 
 
 static func loose(g) -> bool:
@@ -85,9 +85,15 @@ static func press(g, dt: float, aim: Vector2) -> bool:
 	var h = g.hero
 	if g.inp["left_click"] and h.charge <= 0.0:
 		h.primed = false
-	if h.atk_t > 0.0:
-		return false
 	var w := id(g)
+	if h.atk_t > 0.0:
+		# удар уже прошёл, а кнопка всё ещё внизу: замах копится сразу
+		if not g.inp["attack"]:
+			h.charge = 0.0
+			h.primed = false
+		elif h.primed and h.atk_hit and not g._weapon_def()["kind"] in LOOSE:
+			h.charge = minf(FULL * 0.95, h.charge + dt * FULL / float(LIST[w]["need"]))
+		return false
 	if g.inp["attack"]:
 		if h.kick_t > 0.0:
 			return false
@@ -429,6 +435,7 @@ static func strike(g) -> bool:
 		"hurl":
 			h.hurl = {"dir": dir, "t": 0.0, "dur": 0.42, "far": _clear(g, dir, float(f["far"])), "hit": null, "at": h.pos}
 			g._sfx("chain", null, 1.0)
+			Art.hurl(g, h.hurl)
 		"shot":
 			_shoot(g, w, f, dmg)
 			hits = 0

@@ -6795,6 +6795,11 @@ func _draw_hero_weapon() -> void:
 	var hand := _hand(hero_look[0],hero_look[1],hero_look[2],hero_look[3],h.pos)
 	if held and Feats.Art.turning(self, hand) or Feats.Art.swing(self, hand, prog):
 		return
+	_draw_hero_swing(h, w, prog, hand, held)
+	Feats.Art.tip = Pix.tip if w["kind"] != "bow" else hand + Vector2.from_angle(h.face) * 26.0
+
+
+func _draw_hero_swing(h: Hero, w: Dictionary, prog: float, hand: Vector2, held: bool) -> void:
 	var dir := Vector2.from_angle(h.face)
 	if w.kind=="scatter":
 		var aim := _shot_dir()

@@ -16,6 +16,7 @@ const LONG := {"kisten": 34.0, "flail": 13.0}
 static var later_ := []                   # отложенные вспышки: [через сколько, что]
 static var lash := {}                     # кнут на супере: {t, dur, to, coil}
 static var gleam := 0.0
+static var tip := Vector2.ZERO           # остриё в руке вора: там горит искра замаха
 
 
 static func later(sec: float, what: Callable) -> void:
@@ -50,11 +51,11 @@ static func tick(g, dt: float) -> void:
 				if int(h.spun / 0.075) % 4 == 0:
 					g._sfx("sw_spear", null, -9.0, 0.1)
 		elif g.fx.rng.randf() < dt * 12.0:
-			g.fx.embers(Pix.tip, 1, tint, 26.0, 0.45, 34.0)
+			g.fx.embers(tip, 1, tint, 26.0, 0.45, 34.0)
 	elif g.fx.rng.randf() < dt * 26.0:
 		# искры слетаются к острию
 		var a: float = g.fx.rng.randf() * TAU
-		var from: Vector2 = Pix.tip + Vector2.from_angle(a) * 26.0
+		var from: Vector2 = tip + Vector2.from_angle(a) * 26.0
 		g.fx.embers(from, 1, tint, 4.0, 0.22, 0.0, -Vector2.from_angle(a) * 110.0)
 
 
@@ -176,14 +177,15 @@ static func swing(g, hand: Vector2, prog: float) -> bool:
 		"flail", "kisten":
 			var long: float = LONG[w]
 			Pix.held(c, w, hand, a)
-			var tip := hand + Vector2.from_angle(a) * (27.0 if w == "flail" else 13.0)
+			var end_ := hand + Vector2.from_angle(a) * (27.0 if w == "flail" else 13.0)
 			# груз отстаёт на замахе и обгоняет руку на ударе
 			var lag := lerpf(1.7, -0.35, smoothstep(0.2, 0.62, prog)) * side * (-1.0 if h.reverse_cut else 1.0)
 			var b := a - lag
-			var end := tip + Vector2.from_angle(b) * long * lerpf(0.8, 1.25 if w == "kisten" else 1.0, u)
+			var end := end_ + Vector2.from_angle(b) * long * lerpf(0.8, 1.25 if w == "kisten" else 1.0, u)
 			if h.hurl.is_empty():
-				chain(c, tip, end, 0.0)
+				chain(c, end_, end, 0.0)
 				_head(c, w, end, b)
+				tip = end
 			return true
 		"twin", "claws":
 			var first: bool = not h.reverse_cut
@@ -193,13 +195,16 @@ static func swing(g, hand: Vector2, prog: float) -> bool:
 			var spr := String(def["spr"])
 			Pix.held(c, spr, off, wait if first else strike_)
 			Pix.held(c, spr, hand, strike_ if first else wait)
+			tip = Pix.tip
 			return true
 		"kard":
 			var out := sin(clampf(prog, 0.0, 1.0) * PI)
 			Pix.held(c, "kard", hand + Vector2.from_angle(h.face) * out * 9.0, h.face, SKIN)
+			tip = Pix.tip
 			return true
 		"staff":
 			Pix.held(c, "staff", hand, a, SKIN, 15.0)
+			tip = Pix.tip
 			Pix.fist(c, hand + Vector2.from_angle(a) * 13.0, SKIN)
 			return true
 	return false
@@ -228,11 +233,11 @@ static func hold(g, hand: Vector2) -> bool:
 			_coil(c, hand + Vector2.from_angle(a) * 10.0, h)
 		"flail", "kisten":
 			Pix.held(c, w, hand, a)
-			var tip := hand + Vector2.from_angle(a) * (27.0 if w == "flail" else 13.0)
+			var end_ := hand + Vector2.from_angle(a) * (27.0 if w == "flail" else 13.0)
 			if h.hurl.is_empty():
-				var end := tip + hang(h, LONG[w] * (0.62 if w == "kisten" else 0.9))
-				chain(c, tip, end, 0.0)
-				_head(c, w, end, (end - tip).angle())
+				var end := end_ + hang(h, LONG[w] * (0.62 if w == "kisten" else 0.9))
+				chain(c, end_, end, 0.0)
+				_head(c, w, end, (end - end_).angle())
 		"twin", "claws":
 			Pix.held(c, spr, other(h, hand), a)
 			Pix.held(c, spr, hand, a)
@@ -297,7 +302,7 @@ static func _whip(c: CanvasItem, h, hand: Vector2, to: Vector2, k: float, prog: 
 		var out := hand + dir * far * u + norm * wave
 		return loop.lerp(out, clampf(k * 1.9 - u * 0.9, 0.0, 1.0)), maxf(110.0, far))
 	rope(c, pts, 4.5, 1.5, LEATHER)
-	Pix.tip = pts[-1]
+	tip = pts[-1]
 
 
 # супер кнута и рывок за товаром: петля на цели
@@ -343,9 +348,9 @@ static func wind(g) -> float:
 
 static func ready(g, w: String) -> void:
 	var tint := Color(Feats.LIST[w]["tint"])
-	g.juice.star(Pix.tip, 40.0, tint)
-	g.fx.ring(Pix.tip, 4.0, 26.0, tint, 0.2, 4.0)
-	g.fx.embers(Pix.tip, 9, tint, 120.0, 0.45, 10.0)
+	g.juice.star(tip, 40.0, tint)
+	g.fx.ring(tip, 4.0, 26.0, tint, 0.2, 4.0)
+	g.fx.embers(tip, 9, tint, 120.0, 0.45, 10.0)
 
 
 # кольцо точек у ног наполняется, на острие горит звезда
@@ -366,7 +371,7 @@ static func marks(g, c: CanvasItem) -> void:
 		if lit:
 			c.draw_rect(Rect2(p, Vector2(3, 3)), tint.lerp(Color.WHITE, 0.55 * pulse) if done else tint)
 	if done and not w in ["flail", "staff"]:
-		spark(c, Pix.tip, tint, 1.0 + pulse)
+		spark(c, tip, tint, 1.0 + pulse)
 
 
 # четырёхлучевая звёздочка из точек
@@ -418,7 +423,7 @@ static func quake(g, at: Vector2, r: float) -> void:
 	var h = g.hero
 	var fx = g.fx
 	fx.smear.chop(g, h, Feats.id(g), float(g._weapon_def()["range"]), h.face, 2.4, 0.28)
-	fx.slam(g, at, true, 16)
+	fx.slam(g, at, true, 9)
 	var dust: Color = fx._dusty(g, at)
 	fx.ring(at, 16.0, r, Color(dust.lightened(0.3), 1.0), 0.34, 14.0)
 	fx.ring(at, 10.0, r * 0.72, Color("ffe2a8"), 0.30, 7.0, 0.05)
@@ -426,8 +431,8 @@ static func quake(g, at: Vector2, r: float) -> void:
 		var d := Vector2.from_angle(TAU * i / 6.0 + fx.r(-0.3, 0.3))
 		d.y *= 0.7
 		later(0.05 + 0.02 * i, func():
-			fx.mark(g, "crack", at + d * r * 0.58, fx.ground(g, at), 30.0)
-			fx.stones(at + d * r * 0.6, 4, fx.ground(g, at), 0.8, d, 2.5)
+			if i % 2 == 0: fx.mark(g, "crack", at + d * r * 0.58, fx.ground(g, at), 20.0)
+			fx.stones(at + d * r * 0.6, 2, fx.ground(g, at).lightened(0.25), 0.8, d, 2.0)
 			fx.puff(at + d * r * 0.7, d * 90.0 + Vector2(0, -20), 0.7, dust, true))
 	g.shake = maxf(g.shake, 0.55)
 	g._sfx("slam", at, -4.0)
@@ -446,7 +451,7 @@ static func line(g, w: String, f: Dictionary, far: float) -> void:
 			later(0.028 * i, func():
 				var at: Vector2 = h.pos + dir * i * 40.0 + dir.orthogonal() * fx.r(-9, 9)
 				fx.mark(g, "crack", at, fx.ground(g, at), 40.0)
-				fx.stones(at, 5, fx.ground(g, at), 1.0, dir * 0.4, 3.0)
+				fx.stones(at, 3, fx.ground(g, at).lightened(0.2), 1.0, dir * 0.4, 2.0)
 				fx.puff(at, Vector2(fx.r(-40, 40), -50), 0.7, fx._dusty(g, at), true)
 				fx.embers(at, 3, Color("ffb060"), 60.0, 0.5, 90.0)
 				fx.lens(at + Vector2(0, -14), -PI / 2.0 + fx.r(-0.3, 0.3), 58.0, 13.0, Color("ffd9a0"), 0.18, 60.0))
@@ -515,6 +520,8 @@ static func lasso(g, f: Dictionary, e) -> void:
 	lash = {"t": 0.0, "dur": 0.46, "to": e if e != null else h.pos + dir * far, "coil": e != null, "back": e == null}
 	h.atk_t = maxf(h.atk_t, 0.40)      # пока тянет, рука впереди
 	var at: Vector2 = e.pos if e != null else h.pos + dir * far
+	g.fx.smear.stab(g, h, "whip", maxf(60.0, at.distance_to(h.pos) + 14.0), h.pos.angle_to_point(at), 0.22, 14.0)
+	g.fx.smear.swing(g, h, "whip", 74.0, h.face - way(h) * 0.5, 2.4, way(h), 0.20, 34.0)
 	g.fx.ring(at + Vector2(0, -8), 6.0, 34.0, Color("ffe0a0"), 0.2, 5.0, 0.08)
 	g.fx.ring_dust(at, 8, 130.0, g.fx._dusty(g, at))
 
@@ -574,3 +581,12 @@ static func crack(g) -> void:
 	g.juice.star(at, 30.0, Color("fff0c8"))
 	g.fx.ring(at, 3.0, 20.0, Color("ffe6b0"), 0.14, 3.0)
 	g.juice.sparks(at, h.face, 6, Color("ffe0a0"), 0.8)
+
+
+# гиря ушла во всю цепь: широкий мах от плеча и толстый след за ней
+static func hurl(g, q: Dictionary) -> void:
+	var h = g.hero
+	var fx = g.fx
+	fx.smear.swing(g, h, "kisten", 78.0, h.face - way(h) * 0.7, 2.2, way(h), 0.20, 32.0)
+	later(0.05, func(): fx.smear.stab(g, h, "kisten", float(q["far"]), h.face, 0.26, 28.0))
+	fx.puff(h.pos - q["dir"] * 12.0, -q["dir"] * 80.0 + Vector2(0, -10), 0.5, fx._dusty(g, h.pos), true)
