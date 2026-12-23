@@ -13,6 +13,7 @@ static func make(name: String, frame: int) -> Image:
 	if name.begins_with("rune_") and name != "rune_stone":
 		return F.rim(_rune(name.substr(5)))
 	match name:
+		"wine_jug", "dev_pit", "stall_wreck": return preload("res://night_art.gd").make(name, frame)
 		"gur_dome": return _gur_dome()
 		"stone_man": return F.rim(_stone_man(frame))
 		"jade": return F.rim(_jade())

@@ -8,6 +8,7 @@ const TS := 48.0
 const Pix := preload("res://pix.gd")
 const Places := preload("res://places.gd")
 const Mob := preload("res://mob3d.gd")
+const Fool := preload("res://fool.gd")
 
 
 static func make(g, kind: String, at: Vector2, floor_n: int):
@@ -37,6 +38,8 @@ static func make(g, kind: String, at: Vector2, floor_n: int):
 	e.hp = {"bones": 3 + more, "spark": 2 + more, "calf": 8 + 2 * more, "dev": 36 + 14 * more, "marid": 32 + 12 * more}[kind]
 	e.job = {"kind": kind, "brain": think, "draw": draw, "low": low, "ward": ward, "end": end, "step": "walk", "t": randf() * 0.6, "full": e.hp, "lv": floor_n,
 		"big": kind in ["calf", "dev", "marid"], "boss": kind in ["dev", "marid"], "casts": 0, "dir": Vector2.RIGHT, "raised": false, "called": false, "hit": false, "side": 1.0 if randf() < 0.5 else -1.0}
+	if kind in ["calf", "dev"]:
+		e.job["fool"] = true         # глуп: см. fool.gd
 	return e
 
 
@@ -72,6 +75,8 @@ static func think(g, e, dt: float) -> void:
 	j["t"] += dt
 	e.state = "chase"
 	e.alert = 1.0
+	if j.has("fool") and Fool.step(g, e, dt):
+		return
 	if h.dead:
 		return
 	var to: Vector2 = h.pos - e.pos
@@ -196,7 +201,7 @@ static func _dev(g, e, dt: float, to: Vector2) -> void:
 	var reach := 125.0 if boss else 84.0
 	match j["step"]:
 		"walk":
-			_walk(g, e, to.normalized() * (74.0 if boss else 88.0), dt)
+			_walk(g, e, to.normalized() * (74.0 if boss else 88.0) + Fool.shy(g, e), dt)
 			if boss and not j["called"] and e.hp * 2 < int(j["full"]):
 				j["called"] = true
 				g._float("Вставайте, кости!", e.pos + Vector2(-80, -190), Color("ff9a6a"))
@@ -269,8 +274,9 @@ static func ward(g, e) -> bool:
 	if e.job["step"] == "bones":
 		crumble(g, e)
 		return true
-	if e.job["step"] in ["dizzy", "jug"] and not g.runes.deep:
-		e.hp -= 1                # пока видит звёзды или сидит в кувшине, бить выгоднее
+	if e.job["step"] in ["dizzy", "jug", "sleep", "pit"] and not g.runes.deep:
+		e.hp -= 1                # пока видит звёзды, спит, застрял или сидит в кувшине, бить выгоднее
+		Fool.poke(g, e)
 	return false
 
 
@@ -311,7 +317,7 @@ static func low(g, e) -> void:
 	var c: CanvasItem = g.world
 	var j: Dictionary = e.job
 	var red := Color(1.0, 0.22, 0.12, 0.42)
-	match j["step"]:
+	match "lift" if j["step"] == "club" else j["step"]:
 		"wind":
 			if j["kind"] == "bones":
 				var a: float = (j["dir"] as Vector2).angle()
@@ -393,6 +399,8 @@ static func draw(g, e) -> void:
 		_:
 			var boss: bool = j["boss"]
 			var k := 5 if boss else 3
+			if Fool.draw_sunk(g, c, e, "dev" if boss else "calf", tint):
+				return
 			Pix.shadow(c, e.pos + Vector2(0, -3), 44.0 if boss else 28.0, 0.5)
 			var f := int(e.t * (12.0 if j["step"] == "dash" else 5.0)) % 2 if e.moving else 0
 			if j["step"] == "lift": f = 2
@@ -409,6 +417,9 @@ static func draw(g, e) -> void:
 				"aim": act = "aim"; n = int(j["t"] * 9.0)
 				"dash": act = "dash"; n = int(j["t"] * (17.0 if boss else 26.0))
 				"dizzy": act = "dizzy"; n = int(j["t"] * 7.0)
+			var silly := Fool.pose(e)
+			if not silly.is_empty() and Mob.draw(c, kin, silly[0], silly[1], at, look, tint, silly[2]):
+				return
 			if not Mob.draw(c, kin, act, n, at, look, tint, act != "lift"):
 				Pix.spr(c, "dev", at, k, f, left, tint)
 			if j["step"] == "dizzy":

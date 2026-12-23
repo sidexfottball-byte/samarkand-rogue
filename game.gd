@@ -235,6 +235,7 @@ const Town := preload("res://town.gd")
 const Caravan := preload("res://caravan.gd")
 const Koksaray := preload("res://koksaray.gd")
 const Tricks := preload("res://tricks.gd")
+const Fool := preload("res://fool.gd")
 const DISTRICTS := ["bazaar", "registan", "mahalla", "shahizinda", "palace", "school", "home", "koksaray", "gur", "bibi", "observatory", "craft", "caravan", "rich", "slums", "village", "oldgrave", "deep"]
 var GOAL_VALUE := {"bazaar": 100, "registan": 200, "mahalla": 150, "shahizinda": 180, "palace": 250, "school": 0}   # сколько стоит цель района при сдаче
 var DTEXT := {
@@ -751,6 +752,8 @@ func _ready() -> void:
 				# --district=city:oldgrave --demo=foes — чудища подземелья рядом, каждое в своём движении
 				hero.coins = 0
 				deep.demo(self)
+			elif parts[0] == "fool":
+				Fool.demo(self, hero.coins)
 			elif parts[0] == "map":
 				hero.coins = 0
 				places_seen = ["home", "bazaar", "registan", "mahalla", "craft", "slums", "caravan", "village"]
@@ -842,6 +845,7 @@ func _load_save() -> void:
 			smithy.restore(d.get("smith", {}))
 			runes.restore(d.get("runes", {}))
 			Strangers.restore(d.get("strangers", {}))
+			night.restore(d.get("night", {}))
 			bank = int(d.get("bank", 0))
 			runs = int(d.get("runs", 0))
 			daytime = bool(d.get("day", false))
@@ -991,7 +995,7 @@ func _save() -> void:
 	var f := FileAccess.open(save_path, FileAccess.WRITE)
 	if f == null:
 		return
-	f.store_string(JSON.stringify({"streets": streets.data(), "tutor": tutor.data(), "bank": bank, "runs": runs, "up": up, "day": daytime, "blades": blades_own, "scripts": scripts, "hunger": hunger, "clock": clock, "day_n": day_n, "rooms": rooms_open, "furn": furn_stock, "placed": placed, "rested": rested, "clothes": clothes_own, "worn": worn, "stash": stash, "heat": heat, "hot_stock": hot_stock, "hot_slots": hot_slots, "jail": jail, "beds": beds, "pantry": pantry, "garden_day": garden_day, "pen": pen, "dest": dest, "seen": places_seen, "name": hero_name, "story": story, "diff": difficulty, "kit": kit, "kits": kits_own, "inv": stock_inv, "inventory_hand": stock_hand, "larder": larder, "furn_pos": furn_pos,"hall_v2":true, "decor": decor, "sling_start": true, "music": music_on, "smith": smithy.data(), "runes": runes.data(), "strangers": Strangers.data()}))
+	f.store_string(JSON.stringify({"streets": streets.data(), "tutor": tutor.data(), "bank": bank, "runs": runs, "up": up, "day": daytime, "blades": blades_own, "scripts": scripts, "hunger": hunger, "clock": clock, "day_n": day_n, "rooms": rooms_open, "furn": furn_stock, "placed": placed, "rested": rested, "clothes": clothes_own, "worn": worn, "stash": stash, "heat": heat, "hot_stock": hot_stock, "hot_slots": hot_slots, "jail": jail, "beds": beds, "pantry": pantry, "garden_day": garden_day, "pen": pen, "dest": dest, "seen": places_seen, "name": hero_name, "story": story, "diff": difficulty, "kit": kit, "kits": kits_own, "inv": stock_inv, "inventory_hand": stock_hand, "larder": larder, "furn_pos": furn_pos,"hall_v2":true, "decor": decor, "sling_start": true, "music": music_on, "smith": smithy.data(), "runes": runes.data(), "strangers": Strangers.data(), "night": night.data()}))
 	autosave_elapsed = 0.0
 
 
@@ -1055,6 +1059,7 @@ var arsenal = preload("res://arsenal.gd").new()
 var pause = preload("res://bag.gd").new()
 var deep = preload("res://deep.gd").new()       # подземелье под кладбищем
 var runes = preload("res://runes.gd").new()     # руны и камень предков
+var night = preload("res://night.gd").new()     # дэв выходит в город, спасённые торговцы
 var smithy = preload("res://smithy.gd").new()   # горн и наковальня в логове
 # продукты с базара: из них дома готовят плов и самсу
 const INGREDIENTS := {"ris": ["Рис", 6], "gosht": ["Мясо", 10], "sabzi": ["Морковь", 3], "piyoz": ["Лук", 2], "un": ["Мука", 4], "oil": ["Масло", 5]}
@@ -3207,6 +3212,9 @@ func _noise(pos: Vector2, radius_tiles: float, source_hero: bool = false) -> voi
 	for e: Enemy in enemies:
 		if e.dead or e.stun > 0.0 or _is_civ(e):
 			continue
+		if e.job.has("fool"):
+			Fool.hear(self, e, pos, r, source_hero)
+			continue
 		if e.state == "chase":
 			continue
 		var d := e.pos.distance_to(pos)
@@ -4191,6 +4199,9 @@ func _interact_target(include_house := false) -> Dictionary:
 		if best["kind"] in ["loot", "furn", "animal"]:
 			return {"type": "prop", "obj": best, "label": "Своровать: " + lab}
 		return {"type": "prop", "obj": best, "label": "Взять: " + lab}
+	var wine := Fool.offer(self)
+	if not wine.is_empty():
+		return wine
 	# прохожие: кошелёк со спины
 	for e: Enemy in enemies:
 		if e.dead or e.robbed or e.type != "citizen" or e.stun > 0.0 or e.alert > 0.5:
@@ -5237,6 +5248,8 @@ func _projectile_step(dt: float) -> void:
 						_float("Тихо!", e.pos + Vector2(0, -90), Color("7ee0ff"))
 						_kill_enemy(e, true)
 						stat["backstab"] += 1
+					elif e.job.has("fool") and p["kind"] in ["stone", "ball"] and Fool.pelt(self, e):
+						pass       # дэв решил, что камень кинул стражник
 					elif p["kind"] == "stone":
 						# камень оглушает; в погоню стражник бросается, только если уже видел вора
 						e.stun = float(p.get("stun", 1.6))

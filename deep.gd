@@ -8,6 +8,7 @@ const Places := preload("res://places.gd")
 const Tricks := preload("res://tricks.gd")
 const Lvl := preload("res://level.gd")
 const Foes := preload("res://deep_foes.gd")
+const Fool := preload("res://fool.gd")
 const WELL := Vector2(56.4, 23.0)
 const MID := [Vector2i(11, 11), Vector2i(32, 11), Vector2i(53, 11), Vector2i(11, 32), Vector2i(32, 32), Vector2i(53, 32)]
 const ROADS := [[0, 1, 2, 5, 4, 3], [3, 4, 5, 2, 1, 0], [2, 1, 0, 3, 4, 5], [5, 4, 3, 0, 1, 2], [0, 3, 4, 1, 2, 5], [3, 0, 1, 4, 5, 2], [2, 5, 4, 1, 0, 3], [5, 2, 1, 4, 3, 0]]
@@ -190,6 +191,12 @@ func _furnish(g, r: Dictionary) -> void:
 			for x: float in [-11.0, -4.0, 4.0, 11.0]:
 				_pillar(g, c + Vector2(x, -2.4))
 				_pillar(g, c + Vector2(x, 3.2))
+			if floor_n % 6 > 0:
+				# логово дэва: чем его обмануть
+				for x: float in [-7.5, 7.5]:
+					Fool.trap(g, c.x + x, c.y + 0.6)
+				Fool.jug(g, b.position.x + 1.6, b.end.y - 1.2)
+				Fool.jug(g, b.end.x - 1.6, b.end.y - 1.2)
 		_:
 			_shape(g, b, c)
 			if randf() < 0.3:
