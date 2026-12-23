@@ -135,6 +135,7 @@ def golem(anim, t, k, n):
         m.box(sh + Rs @ v3(-s * .6, 0, 6.2), (3.7, 4.2, 1.1), m.clay(), part, Rs @ rz(.2)); m.box(sh + Rs @ v3(0, 0, -2.0), (4.2, 4.6, 1.4), m.clay(), part, Rs @ rz(.12))
         u = unit(elbow - sh); F = frame(u, v3(0, 1, .15)); m.box(sh + u * 5.6, (3.4, 3.5, 1.7), m.clay(), part, F); m.box(sh + u * 9.2, (3.7, 3.8, 1.7), tone(m.clay(), -.1), part, F @ rz(.3))
         u = unit(hand - elbow); F = frame(u, v3(0, 1, .15))
+        setattr(m, "tool" if s > 0 else "tool2", [(sh, 4.4, CLAY), (elbow, 3.9, tone(CLAY, -.08)), (elbow + u * 8, 4.8, tone(CLAY, .05)), (elbow + u * 11, 5.4, IRON), (elbow + u * 18, 6.4, PALE)])      # для маха: smear.py
         if s > 0:
             right_arm(m, part, elbow, u, F)
         else:                                                        # левая: кирпичный кулак в заклёпках

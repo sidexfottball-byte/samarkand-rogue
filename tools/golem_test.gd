@@ -74,6 +74,7 @@ static func run(game) -> String:
 	for anim in {"idle": 8, "walk": 12, "slam": 15, "stuck": 6, "hurt": 3, "rise": 14, "fall": 12, "heap": 2, "cold": 1}:
 		var t = Golem.Mob.strip("golem", anim)
 		_ok("strip " + anim, t != null and Golem.Mob.frames("golem", anim) == {"idle": 8, "walk": 12, "slam": 15, "stuck": 6, "hurt": 3, "rise": 14, "fall": 12, "heap": 2, "cold": 1}[anim])
+	_ok("smear", Golem.Smear.sheet("golem_slam") != null)
 	# крадучись мимо — спит, бегом — проснулся
 	var e = _pass(true, 60.0)
 	_ok("quiet_pass", e.job["step"] == "heap" and g.hero.pos.x > mid.x + 200.0 and e.state != "chase", [e.job["step"], g.hero.pos.x - mid.x])

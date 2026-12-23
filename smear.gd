@@ -205,7 +205,7 @@ func clear() -> void:
 
 # ---------- дуга, снятая с самой модели ----------
 # рядом с полосой движения лежит art/fx/smear_<кто>_<движение>.webp: пять сторон, шесть кадров
-const CELL := {"dev_lift": [300, 270, 62], "calf_lift": [186, 166, 38]}
+const CELL := {"dev_lift": [300, 270, 62], "calf_lift": [186, 166, 38], "golem_slam": [270, 250, 76]}
 const FRAMES := 6
 const SHOW := 0.24                  # столько дуга живёт
 static var _sheets := {}

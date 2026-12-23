@@ -6,6 +6,7 @@ extends RefCounted
 const TS := 48.0
 const Pix := preload("res://pix.gd")
 const Mob := preload("res://mob3d.gd")
+const Smear := preload("res://smear.gd")
 const CLAY := Color(1.12, 0.80, 0.54)
 const IRON := Color(0.62, 0.66, 0.76)
 const HEAT := Color("ff9a3a")
@@ -366,6 +367,8 @@ static func draw(g, e) -> void:
 		c.draw_rect(Rect2(at + Vector2(-44, -tall), Vector2(88, tall)), Color("b07a4a"))
 		c.draw_rect(Rect2(at + Vector2(-44, -tall), Vector2(88, 10)), Color("5f6672"))
 		c.draw_rect(Rect2(at + Vector2(-9, -tall * 0.6), Vector2(18, 12)), HEAT)
+	elif j["step"] in ["cut", "stuck"]:
+		Smear.baked(c, "golem", "slam", j["t"] + (0.08 if j["step"] == "stuck" else 0.0), at, Vector2.from_angle(e.face))
 	if e.hp < int(j["full"]) and e.hp > 0 and j["step"] != "heap":
 		var w := 56.0
 		c.draw_rect(Rect2(e.pos + Vector2(-w * 0.5 - 1, -179), Vector2(w + 2, 7)), Color("140c14"))
