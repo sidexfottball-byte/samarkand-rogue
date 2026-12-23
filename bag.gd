@@ -405,6 +405,7 @@ func update(g, dt: float) -> bool:
 
 func open_map(g) -> void:
 	open = "map"
+	g.convoy.here = ""
 	sel = 0
 	for i in PLACES.size():
 		if PLACES[i][0] == (g.lvl.key if g.mode == "play" else g.dest):
@@ -464,6 +465,11 @@ func _update_map(g, mouse: Vector2, click: bool) -> void:
 	if g.mode == "play":
 		if go:
 			var id: String = PLACES[sel][0]
+			if g.convoy.here != "":
+				if g.convoy.go(g, id):
+					open = ""
+					_consume_modal_input(g, click)
+				return
 			g.town.mark = "" if g.town.mark == id else id
 			g._sfx("ui_ok", null, 0.0)
 			open = ""
@@ -507,7 +513,7 @@ func _draw_map(g, c) -> void:
 		_inv_diamond(c, Vector2(x,89),4,SAND)
 	c.draw_line(Vector2(230,89),Vector2(434,89),Color("385758"))
 	c.draw_line(Vector2(846,89),Vector2(1050,89),Color("385758"))
-	_map_heading(c, "САМАРКАНД", 105)
+	_map_heading(c, "САМАРКАНД" if g.convoy.here == "" else "КУДА ЕХАТЬ?", 105)
 	var dl: Array = g._dests()
 	Chart.draw(g, c, PLACES, sel, dl)
 	var line := Chart.hint(g, PLACES[sel][0], dl)

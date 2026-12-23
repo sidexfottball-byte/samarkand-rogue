@@ -188,6 +188,8 @@ func objects(g) -> Array:
 	_pets(g, out)
 	g.smithy.objects(g, out)
 	g.runes.objects(g, out)
+	g.bounty.objects(g, out)
+	g.museum.objects(g, out)
 	if g.net.den.on(g):
 		g.net.den.objects(g, out)
 	return out
@@ -831,6 +833,8 @@ func draw(g, c) -> void:
 		if is_open(g, id):
 			for t: Vector2 in torches.get(id, []):
 				Pix.spr(c, "flame", t + Vector2(0, 9), 3, int(g.time * 11.0 + t.x) % 8)
+	if is_open(g, "trophy"):
+		g.museum.draw(g, c)
 	# ковры зала
 	Masonry.rug(c,Vector2(864,387),Vector2(324,252),Color("903448"))
 	if is_open(g,"kitchen"):
@@ -1006,6 +1010,11 @@ func _draw_object(g, c, o: Dictionary) -> void:
 	match o["kind"]:
 		"friend":
 			g.net.den.draw_friend(g, c)
+		"exhibit":
+			g.museum.draw_item(g, c, o, absf(pos.x - p.x) < 15.0 and pos.distance_to(p) < 44.0)
+		"bounty":
+			if g.bounty.gold > 0:
+				g.bounty.paper(c, p + Vector2(0, -68), g.bounty.gold, 1.15, 0.03)
 		"elder_stone":
 			g.runes.draw_home(g, c, p)
 		"anvil", "melt":

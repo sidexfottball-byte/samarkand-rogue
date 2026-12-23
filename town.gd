@@ -267,6 +267,8 @@ func _fill_cell(g, c: Dictionary) -> void:
 	g._fill_place(c["id"])
 	Strangers.fill(g, c["id"])
 	Alleys.fill(g, self, c)
+	preload("res://convoy.gd").fill(g, c["id"])
+	g.bounty.fill(g, self, c)
 	g.day_n = today
 	g.build_off = Vector2.ZERO
 	c["props"] = g.props

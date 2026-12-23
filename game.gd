@@ -626,6 +626,9 @@ var bank_overflow := 0        # сколько не влезло в тайник
 var clothes_own: Array = []   # купленная или снятая одежда (сохраняется)
 var worn := {"body": "", "head": ""}   # что надето
 var stash := {"coins": 0, "items": []}  # тайник под полом: монеты и вещи {"type": blade|cloth, "id"}
+var museum = preload("res://museum.gd").new()      # коллекция редкостей в комнате трофеев
+var convoy = preload("res://convoy.gd").new()      # караван между районами
+var bounty = preload("res://bounty.gd").new()      # награда за голову и плакаты
 var heat := 0                 # насколько вора ищут: шумные забеги и побеги поднимают, тихие опускают
 var hot_stock := {}           # краденая мебель в запасе: id -> сколько
 var hot_slots: Array = []     # места в доме, где стоит краденая мебель
@@ -724,6 +727,8 @@ func _ready() -> void:
 	for a in OS.get_cmdline_user_args():
 		if a == "--lair":
 			start_lair = true
+		if a.begins_with("--bounty="):
+			bounty.gold = int(a.substr(9))
 		if a.begins_with("--bank="):
 			bank = int(a.substr(7))
 		if a.begins_with("--sel="):
@@ -860,7 +865,7 @@ func _ready() -> void:
 				_demo_new(parts[0])
 			elif parts[0] == "name":
 				mode = "name"
-				name_buf = "Тимур"
+				name_buf = ""
 			elif parts[0] == "arms":
 				_enter_lair()
 				lair_tab = "arms"
@@ -870,7 +875,7 @@ func _ready() -> void:
 				arms_sel = 2
 			elif parts[0] == "diff":
 				mode = "diff"
-				name_buf = "Тимур"
+				name_buf = ""
 				difficulty = "shadow"
 				title_screen.show_difficulty(true, time - TitleScreen.DIFF_TRANSITION_SECS)
 			elif parts[0] == "friend":
@@ -879,8 +884,6 @@ func _ready() -> void:
 				_spawn_friend()
 				_demo_new("friend")
 			elif parts[0].begins_with("scene_"):
-				if hero_name == "":
-					hero_name = "Тимур"
 				_enter_lair()
 				msgs = []
 				_story_play(parts[0].substr(6))
@@ -994,6 +997,8 @@ func _apply_save(d: Dictionary) -> bool:
 			if it is Dictionary:
 				stash["items"].append({"type": String(it.get("type", "")), "id": String(it.get("id", ""))})
 	heat = int(d.get("heat", 0))
+	bounty.restore(d.get("bounty", null), heat)
+	museum.restore(d.get("museum", null))
 	beds = []
 	for b in d.get("beds", []):
 		if b is Dictionary:
@@ -1114,7 +1119,7 @@ func _save() -> void:
 		return      # файл не прочитался: пустой игрой его не затираем
 	if mode == "lair":
 		_remember_stock_hand()
-	var data := JSON.stringify({"streets": streets.data(), "houses": houses.data(), "tutor": tutor.data(), "bank": bank + den.pending_price, "walls": wall_known, "own_purse": own_purse, "guests": guests, "runs": runs, "up": up, "day": daytime, "blades": blades_own, "scripts": scripts, "hunger": hunger, "clock": clock, "day_n": day_n, "rooms": rooms_open, "furn": furn_stock, "placed": placed, "rested": rested, "clothes": clothes_own, "worn": worn, "stash": stash, "heat": heat, "hot_stock": hot_stock, "hot_slots": hot_slots, "jail": jail, "beds": beds, "pantry": pantry, "garden_day": garden_day, "pen": _pen_with_walkers(), "dest": dest, "first_out": first_out, "seen": places_seen, "name": hero_name, "story": story, "diff": difficulty, "kit": kit, "kits": kits_own, "inv": stock_inv, "inventory_hand": stock_hand, "larder": larder, "furn_pos": furn_pos,"hall_v2":true, "decor": decor.slice(0, decor.size() - (1 if den.pending_price > 0 else 0)), "sling_start": true, "inspect": _inspect_data(), "smith": smithy.data(), "runes": runes.data(), "strangers": Strangers.data(), "night": night.data()})
+	var data := JSON.stringify({"streets": streets.data(), "houses": houses.data(), "tutor": tutor.data(), "bank": bank + den.pending_price, "walls": wall_known, "own_purse": own_purse, "guests": guests, "runs": runs, "up": up, "day": daytime, "blades": blades_own, "scripts": scripts, "hunger": hunger, "clock": clock, "day_n": day_n, "rooms": rooms_open, "furn": furn_stock, "placed": placed, "rested": rested, "clothes": clothes_own, "worn": worn, "stash": stash, "heat": heat, "bounty": bounty.data(), "museum": museum.data(), "hot_stock": hot_stock, "hot_slots": hot_slots, "jail": jail, "beds": beds, "pantry": pantry, "garden_day": garden_day, "pen": _pen_with_walkers(), "dest": dest, "first_out": first_out, "seen": places_seen, "name": hero_name, "story": story, "diff": difficulty, "kit": kit, "kits": kits_own, "inv": stock_inv, "inventory_hand": stock_hand, "larder": larder, "furn_pos": furn_pos,"hall_v2":true, "decor": decor.slice(0, decor.size() - (1 if den.pending_price > 0 else 0)), "sling_start": true, "inspect": _inspect_data(), "smith": smithy.data(), "runes": runes.data(), "strangers": Strangers.data(), "night": night.data()})
 	# пишем рядом и подменяем: свет погас посреди записи — старое сохранение цело
 	var f := FileAccess.open(save_path + ".new", FileAccess.WRITE)
 	if f == null:
@@ -1268,6 +1273,9 @@ func _new_run(begin_excursion: bool = true) -> void:
 	inp["num"] = 0
 	ever_chase = false
 	trophies = 0
+	museum.got = []
+	museum.fresh = []
+	museum.worth = 0
 	stat = {"kills": 0, "backstab": 0, "pickpocket": 0, "disarm": 0, "loot": 0, "hits": 0, "bell": 0, "picks": 0, "bought": 0, "stolen": 0, "caught": 0, "sold": 0}
 	# свои звери, оставшиеся от прошлого выхода, сперва возвращаются домой
 	_pets_home()
@@ -2857,7 +2865,7 @@ func _process(delta: float) -> void:
 		mode_t += dt
 	_poll_input()
 	ears.menus(self)
-	if live and not (shot != "" and pause.open == "map") and pause.update(self, dt):
+	if live and not (shot != "" and shot_wait < 900.0 and pause.open == "map") and pause.update(self, dt):
 		school.looked = school.looked or pause.open == "inv"   # с открытой сумкой урок стоит, а заглянул — засчитано
 		# Freeze the visual clock too; the short UI fade has its own update step.
 		if not was_paused and pause.is_game_paused():
@@ -3114,6 +3122,7 @@ func enter_place(first: bool) -> void:
 
 # цель места взята: она идёт в трофеи и сдаётся дома вместе с добычей
 func _trophy(id: String) -> void:
+	museum.got.append(id)
 	trophies += int(GOAL_VALUE[id])
 	town.gone[id] = true
 	_say(DTEXT[id]["got"] if Places.NAMES.has(id) else String(Places.CITY[id][1]), 5.0)
@@ -3126,8 +3135,9 @@ func go_home(tunnel := false) -> void:
 		if not tunnel and not e.dead and e.state == "chase" and not e.far and e.pos.distance_to(hero.pos) < 700.0:
 			_say("Погоня! Нельзя вести их к своей двери.", 3.0)
 			return
-	var total := hero.coins + _bag_value()
 	var empty: bool = pending_ending == "" and not _can_use_hatch()
+	museum.keep(self)
+	var total := hero.coins + _bag_value()
 	if pending_ending != "" and story.get("ending", "") == "":
 		story["ending"] = pending_ending
 	pending_ending = ""
@@ -4452,6 +4462,8 @@ func _interact_target(include_house := false) -> Dictionary:
 			return {"type": "hide", "obj": best, "label": lab}
 		if best["kind"] == "use":
 			return {"type": "use", "obj": best, "label": lab}
+		if best["kind"] == "poster":
+			return {"type": "prop", "obj": best, "label": bounty.label(best)}
 		if best["kind"] == "npc":
 			return {"type": "prop", "obj": best, "label": lab}
 		if best["kind"] == "hatch":
@@ -4760,6 +4772,9 @@ func _take_prop(p: Dictionary) -> void:
 				h.food_loot.append(gid)
 			_float("+ %s" % INGREDIENTS[gid][0], h.pos + Vector2(-30, -90), Color("f4d03f"))
 			return
+		"poster":
+			bounty.rip(self, p)
+			return
 		"npc":
 			_say(String(p["say"]), 5.0)
 			return
@@ -5063,6 +5078,7 @@ func _bank_loot(amount: int, counts := true) -> void:
 			story["letters"].append(lt)
 	hero.letters = []
 	# розыск: шумный забег поднимает, тихий опускает
+	bounty.grow(amount + museum.worth - hero.purse_left if counts else 0, ever_chase or int(stat.get("caught", 0)) > 0)
 	if not counts:
 		pass
 	elif ever_chase or int(stat.get("caught", 0)) > 0:
@@ -5086,6 +5102,7 @@ func _win() -> void:
 	if lvl.key == "palace" and hero.key and pending_ending != "" and story.get("ending", "") == "":
 		story["ending"] = pending_ending
 	pending_ending = ""
+	museum.keep(self)
 	var total := hero.coins + _bag_value()
 	var bonus := 0
 	if not ever_chase:
@@ -5102,6 +5119,7 @@ func _win() -> void:
 
 # уход через люк: добыча и трофеи прошлых районов сданы, но без цели района и без бонусов
 func _escape() -> void:
+	museum.keep(self)
 	var total := hero.coins + _bag_value()
 	total += int(streets.finish(self))
 	_bank_loot(total + trophies)
@@ -5236,6 +5254,8 @@ func _update_enemy(e: Enemy, dt: float) -> void:
 		# днём вор для стражи прохожий: тревогу поднимает только кража или драка на глазах
 		if not wanted and not _crime_now():
 			if not _trespass():
+				if bounty.known(self, e, see, dt):
+					return
 				see = 0.0
 		else:
 			gain *= 2.5
@@ -5372,18 +5392,19 @@ func _update_chase(e: Enemy, dt: float, see: float) -> void:
 	var to := hero.pos - e.pos
 	var d := to.length()
 	var hidden := _hero_hidden()
-	if see > 0.0 or (d < 110.0 and not hidden):
+	var dust: float = air.dust(self, hero.pos)       # в песчаной буре вора теряют быстрее и бегут за ним тяжелее
+	if see > 0.0 or (d < 110.0 - 50.0 * dust and not hidden):
 		e.last_seen = hero.pos
 		e.unseen = 0.0
 	else:
 		e.unseen += dt
 		# вор в укрытии: стражник быстро теряет его и начинает искать там, где видел
-		if e.unseen > (1.6 if hidden else 4.0):
+		if e.unseen > (1.6 if hidden else lerpf(4.0, 1.2, dust)):
 			e.state = "search"
 			e.look_t = 0.0
 			e.alert = 0.6
 			e.path_goal = Vector2i(-1, -1)
-			if hidden:
+			if hidden or dust > 0.4:
 				_float(["Куда он делся?", "Где он?!", "Только что был здесь..."][randi() % 3], e.pos + Vector2(-60, -100), Color("ffd08a"))
 			return
 	if e.windup > 0.0:
@@ -5418,7 +5439,7 @@ func _update_chase(e: Enemy, dt: float, see: float) -> void:
 		e.atk_dir = to.normalized()
 		e.cd = 1.0
 		return
-	_follow(e, e.last_seen if see <= 0.0 else hero.pos, 118.0 if e.type == "shield" else 148.0, dt)
+	_follow(e, e.last_seen if see <= 0.0 else hero.pos, (118.0 if e.type == "shield" else 148.0) * (1.0 - 0.12 * dust), dt)
 
 
 func _clash(at: Vector2, angle: float):
@@ -6910,7 +6931,7 @@ func draw_hud(c: CanvasItem) -> void:
 	if houses.on:
 		dname = houses.title()
 	var ctext := _clock_text()
-	var stext: String = Seasons.NAMES[season()]
+	var stext: String = Seasons.NAMES[season()] + ("" if air.strength < 0.3 or houses.on or lvl.key == "deep" else ", " + String(air.NAMES[air.kind]).to_lower())
 	var pw := _clock_width(f, dname, stext, ctext)
 	Frame.panel(c, Rect2(1264.0 - pw, 12, pw, 62))
 	c.draw_string(f, Vector2(0, 34), dname, HORIZONTAL_ALIGNMENT_RIGHT, 1250.0, 18, Color("f1ddb2"))
@@ -6923,6 +6944,9 @@ func draw_hud(c: CanvasItem) -> void:
 		ry += 20.0
 	elif heat > 0:
 		_ink(c, f, Vector2(0, ry), "Розыск %d" % heat, HORIZONTAL_ALIGNMENT_RIGHT, 1250.0, 14, Color("ff9a7a"))
+		ry += 20.0
+	if bounty.gold > 0 and lvl.key != "school":
+		_ink(c, f, Vector2(0, ry), bounty.text(), HORIZONTAL_ALIGNMENT_RIGHT, 1250.0, 14, Color("ffc46a"))
 		ry += 20.0
 	if town != null:
 		ry = _draw_way(c, f, ry)
@@ -7091,6 +7115,10 @@ func _draw_run_result(c:CanvasItem) -> void:
 		if int(win_info.bonus)>0:
 			c.draw_string(f,p+Vector2(28,194),"Бонус за тихое прохождение: +%d" % win_info.bonus,HORIZONTAL_ALIGNMENT_CENTER,r.size.x-56,18,Color(Color("a8d1c3"),rise))
 		c.draw_string(f,p+Vector2(28,232),"В логове теперь %d монет" % win_info.bank,HORIZONTAL_ALIGNMENT_CENTER,r.size.x-56,22,Color(trim,rise))
+		if not museum.fresh.is_empty():
+			c.draw_string(f,p+Vector2(28,174),"Для коллекции: "+", ".join(museum.fresh),HORIZONTAL_ALIGNMENT_CENTER,r.size.x-56,16,Color(Color("ffe08a"),rise))
+		if bounty.gain>0:
+			c.draw_string(f,p+Vector2(28,262),"Награда за твою голову: %d  (+%d)" % [bounty.gold,bounty.gain],HORIZONTAL_ALIGNMENT_CENTER,r.size.x-56,16,Color(Color("e8a27c"),rise))
 	var footer:=p+Vector2(34,r.size.y-59)
 	c.draw_line(footer,footer+Vector2(r.size.x-68,0),Color(trim,0.48*rise),1)
 	if _run_result_ready():
@@ -7203,6 +7231,8 @@ func _update_lair(dt: float, key_enter: bool) -> void:
 		clock = fposmod(clock + dt, CYCLE)
 	lair_msg_t -= dt
 	_garden_sync()
+	if jail == null and inspect == null:
+		museum.morning(self)
 	net.den.alone(self)
 	if jail != null:
 		if not net.den.jail(self, dt):
@@ -8611,6 +8641,7 @@ func _leave_hide(forced: bool) -> void:
 			_noise(h.pos, 5.0, true)
 	else:
 		h.wet_t = 4.0
+		air.cool = air.COOL
 		_noise(h.pos, 2.0, true)
 		if forced:
 			# воздух кончился: вынырнул и кашляет на всю площадь
@@ -9666,7 +9697,7 @@ func _update_hunger(dt: float) -> void:
 	var h := hero
 	if h.dead:
 		return
-	var k := 1.3 if h.moving and not h.sneaking else 1.0
+	var k: float = (1.3 if h.moving and not h.sneaking else 1.0) * (1.0 + 0.6 * air.sweat(self))
 	hunger = maxf(0.0, hunger - HUNGER_DRAIN * k * dt)
 	h.sick_t = maxf(0.0, h.sick_t - dt)
 	if h.sick_t > 0.0:
@@ -10253,6 +10284,9 @@ func _answer_inspect(k: int, roll: float = -1.0) -> bool:
 
 func _to_jail(days: int, msg: String) -> void:
 	jail = {"days": days, "served": 0, "dig": 0, "robbed": false}
+	if bounty.paid() > 0:
+		msg += " Награду за тебя выплатили, плакаты сняли."
+		jail_news = msg
 	net.den.sentence(self)
 	zindan.enter()
 	inspect = null
@@ -10378,6 +10412,7 @@ func _jail_free(msg: String, escaped: bool) -> void:
 	jail = null
 	if escaped:
 		heat += 2
+		bounty.escaped()
 	_save()
 	_lair_say(msg)
 
@@ -11621,6 +11656,7 @@ func _crack_pocket() -> void:
 
 
 func _run_scenarios() -> void:
+	bounty.on = false
 	var out := []
 	for a in OS.get_cmdline_user_args():
 		if a.begins_with("--only="):

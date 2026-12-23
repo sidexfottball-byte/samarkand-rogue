@@ -4,8 +4,11 @@ const City = preload("res://city.gd")
 const Pix = preload("res://pix.gd")
 const Motes = preload("res://motes.gd")
 const Opt := preload("res://options.gd")
-const NAMES = ["Ясно","Дождь","Туман","Песчаная буря"]
-const KEYS = ["clear","rain","fog","sand"]
+const NAMES = ["Ясно","Дождь","Туман","Песчаная буря","Жара"]
+const KEYS = ["clear","rain","fog","sand","heat"]
+# что погода меняет в игре: говорится один раз, когда она начинается
+const NEWS = ["","Дождь: шаги тише, видно хуже.","Туман: стража видит недалеко.","Песчаная буря! В ней стража быстро тебя теряет.","Жара: стража щурится, а голод сильнее. Окунись в фонтан."]
+const COOL := 90.0           # столько секунд помогает фонтан
 const SHADE = {"stall":Vector2(124,104),"pillar":Vector2(38,107),"fountain":Vector2(120,74),"lampstand":Vector2(27,95),"tut":Vector2(112,113)}
 const COVER = ["deep","vault","library","house","mosque","tillakori","tomb","throne","treasury","dungeon","harem","gallery","guardhall","m_w1","m_w2","m_w3","m_e1","m_e2","m_e3","s_dark","s_shop","s_cellar","s_exam",
 	"ks_hall","ks_guard","ks_treasury","ks_prison","ks_barracks","ks_stores","gr_tomb","gr_crypt","gr_medrese","gr_khanaka","bb_main","bb_west","bb_east",
@@ -17,6 +20,9 @@ var strength := 0.0
 var rain := 0.0
 var mist := 0.0
 var sand := 0.0
+var hot := 0.0
+var cool := 0.0              # ещё столько вору не жарко
+var told := -1               # о какой погоде уже сказали
 var wet := 0.0
 var snowy := false
 var sun := 0.0
@@ -137,6 +143,8 @@ func update(g,dt: float):
 	var phase := fposmod(clock,150.0)
 	kind = [0,1,0,3,0,2,1,2][(slot+int(g.day_n)*3+5)%8]
 	strength = smoothstep(15,35,phase)*(1.0-smoothstep(104,136,phase))
+	if kind==0 and g.season()==1 and clock>g.DAWN_END and clock<g.DAY_END:
+		kind = 4          # летом ясный день это жара
 	if g.autotest or g.scn:
 		kind = 0
 	if forced>=0:
@@ -147,11 +155,17 @@ func update(g,dt: float):
 	rain = strength if kind==1 else 0
 	mist = strength if kind==2 else 0
 	sand = strength if kind==3 else 0
+	hot = strength if kind==4 else 0
+	cool = maxf(0.0,cool-dt)
+	if kind==0 or strength<0.05: told = -1
+	elif told!=kind and strength>0.3:
+		told = kind
+		if g.live and g.mode=="play" and g.town!=null and outside(g,g.hero.pos): g._say(NEWS[kind],5.0)
 	snowy = g.lvl != null and g.lvl.season==3
 	wet = 0.0 if snowy else move_toward(wet,rain,dt*(0.25 if rain>wet else 0.007))
 	if forced>=0 and not snowy:
 		wet = rain
-	beam = sun*(1.0-strength*0.91)
+	beam = sun*(1.0-strength*(0.91 if kind!=4 else 0.0))
 	sky = Color("98b4ed").lerp(Color("ffdfaa"),sun).lerp(Color("ff9750"),amber)
 	shelter = not outside(g,g.hero.pos)
 	Motes.step(g,elapsed)
@@ -171,13 +185,21 @@ func update(g,dt: float):
 				b.fly = -1.0
 
 func cycle(g):
-	forced = (forced+2)%5-1
+	forced = (forced+2)%6-1
 	g._say("Погода по часам" if forced<0 else "Погода • "+NAMES[forced],2.0)
 
 func vision(g,p: Vector2) -> float:
 	if strength<0.001 or not outside(g,p):
 		return 1.0
-	return 1.0-0.31*mist-0.39*sand-0.06*rain
+	return 1.0-0.31*mist-0.5*sand-0.06*rain-0.12*hot
+
+# насколько вокруг этой точки метёт песок: 0 в доме, 1 в самой буре
+func dust(g,p: Vector2) -> float:
+	return sand if sand>0.0 and outside(g,p) else 0.0
+
+# вору жарко: на солнце, не под навесом и не после купания
+func sweat(g) -> float:
+	return hot if hot>0.0 and cool<=0.0 and not shelter and not shade_at(g.hero.pos) else 0.0
 
 func steps(g,p: Vector2) -> float:
 	return 1.0-0.34*rain if rain>0 and outside(g,p) else 1.0
@@ -227,7 +249,7 @@ func _weigh(best: Array,p: Vector2,at: Vector2,r: float,w: float):
 func daylight(p: Vector2) -> float:
 	var dist := ((p-cloud_center())*Vector2(1,1.9)).length()
 	var cloud := (1.0-smoothstep(130,470,dist))*0.28*beam
-	return (0.33 if shade_at(p) else 1.0)*(1.0-0.38*strength)*(1.0-cloud)
+	return (0.33 if shade_at(p) else 1.0)*(1.0-0.38*(strength-hot))*(1.0-cloud)
 
 func shadow(c,p: Vector2,w: float,h: float,power: float):
 	var d := delta(h)
@@ -519,8 +541,55 @@ func drifting(g,c,o: Vector2):
 			_:
 				c.draw_rect(Rect2(p.round(),Vector2(4+3*(i%3),4)),Color(0.94,0.66,0.26,0.38))
 
+# жара: воздух желтее, над мостовой дрожат светлые струйки
+func haze(c,o: Vector2):
+	c.draw_rect(Rect2(o-Vector2(32,32),Vector2(1344,784)),Color(1.0,0.72,0.30,0.10*hot))
+	if not Opt.v["weather"]: return
+	for i in 26:
+		var base := Vector2(fposmod(i*211-o.x,1360)-40,fposmod(i*137-o.y,800)-40)
+		var life := fposmod(elapsed*0.35+i*0.37,1.0)
+		var pts := PackedVector2Array()
+		for k in 9:
+			pts.append(o+base+Vector2(sin(elapsed*4.0+k*0.9+i)*3.0,-k*7.0-life*34.0))
+		c.draw_polyline(pts,Color(1.0,0.93,0.72,0.20*hot*sin(life*PI)),3.0)
+
+# песчаная буря: вокруг вора ещё видно, дальше стена песка; низом летят длинные струи и клубы
+func storm(c,o: Vector2):
+	var rich: bool = Opt.v["weather"]
+	var dye := Color("cf9450")
+	c.draw_rect(Rect2(o-Vector2(32,32),Vector2(1344,784)),Color(dye,0.20*sand))
+	var mid := o+Vector2(640,350)
+	var gust_k := 0.92+0.08*sin(elapsed*1.7)
+	var ring := [[190.0,0.0],[260.0,0.10],[340.0,0.30],[430.0,0.54],[540.0,0.74],[680.0,0.85],[960.0,0.90]]
+	for r in 6:
+		for k in 24:
+			var a := Vector2.from_angle(k*TAU/24.0)*Vector2(1.25,0.92)
+			var b := Vector2.from_angle((k+1)*TAU/24.0)*Vector2(1.25,0.92)
+			var near := Color(dye,ring[r][1]*sand*gust_k)
+			var far := Color(dye.darkened(0.10),ring[r+1][1]*sand*gust_k)
+			c.draw_polygon(PackedVector2Array([mid+a*ring[r][0],mid+b*ring[r][0],mid+b*ring[r+1][0],mid+a*ring[r+1][0]]),PackedColorArray([near,near,far,far]))
+	for k in (260 if rich else 70):
+		var rate := 0.75+(k%9)*0.09
+		var p := Vector2(k*163,k*307)+Vector2(820,-46+30*sin(elapsed*0.9+k))*rate*elapsed-o*(1.0+0.07*(k%3))
+		p = o+Vector2(fposmod(p.x,1420)-70,fposmod(p.y,810)-45)
+		var long := 14.0+(k%6)*9.0
+		c.draw_line(p.round(),(p+Vector2(long,-long*0.06)).round(),Color(Color("ffe2ac") if k%3 else Color("a8692e"),sand*(0.22+0.08*(k%4))),1.5+1.5*(k%2))
+	if rich:
+		for i in 12:
+			var p := o+Vector2(fposmod(i*331+elapsed*(260+i%4*70)-o.x,1900)-300,fposmod(i*173-o.y*0.9+22*sin(elapsed+i),820)-50)
+			c.draw_set_transform(p,-0.05,Vector2(1.0,0.26))
+			for j in 5:
+				c.draw_circle(Vector2.ZERO,230-j*40,Color(Color("e9b877"),0.045*sand))
+			c.draw_set_transform(Vector2.ZERO,0,Vector2.ONE)
+
 func weather_pass(c,o: Vector2,floor_of=null):
 	if strength<0.01:
+		return
+	if hot>0:
+		haze(c,o)
+		return
+	if sand>0:
+		storm(c,o)
 		return
 	var color := Color("57719c") if rain>0 else (Color("abb9cb") if mist>0 else Color("e7a056"))
 	c.draw_rect(Rect2(o-Vector2(32,32),Vector2(1344,784)),Color(color,rain*0.14+mist*0.18+sand*0.25))
@@ -531,7 +600,7 @@ func weather_pass(c,o: Vector2,floor_of=null):
 			var p := Vector2(k*163,k*307)+Vector2(-60+26*sin(elapsed*0.8+k),120)*rate*elapsed-o*(1.0+0.07*(k%3))
 			var w := 1.5*(1+k%4)
 			c.draw_rect(Rect2(((o+Vector2(fposmod(p.x,1370)-45,fposmod(p.y,810)-45))/1.5).round()*1.5,Vector2(w,w)),Color(0.95,0.98,1,strength*(0.55+0.1*(k%4))))
-	elif rain>0 or sand>0:
+	elif rain>0:
 		if rain>0 and Motes.on() and Opt.v["weather"]: Motes.rain(c,o,elapsed,rain,floor_of)
 		for k in (230 if Opt.v["weather"] else 70):
 			var rate := 0.7+(k%7)*0.09

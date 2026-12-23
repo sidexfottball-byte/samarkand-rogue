@@ -208,6 +208,9 @@ func _state(g) -> PackedByteArray:
 	for d in list:
 		s.put_u8(g.den.DECOR.keys().find(d["id"]))
 		_spot(s, Vector2(d["x"], d["y"]), int(d.get("turn", 0)))
+	var ids: Array = g.museum.ITEMS.map(func(it): return it[0])
+	for st in [g.museum.WAITS, g.museum.SHOWN]:
+		s.put_u16(_mask(ids, ids.filter(func(id): return g.museum.state.get(id, 0) == st)))
 	return s.data_array
 
 
@@ -251,6 +254,11 @@ func on_den(g, l) -> bool:
 			return false
 		it["id"] = g.den.DECOR.keys()[i]
 		things.append(it)
+	var ids: Array = g.museum.ITEMS.map(func(it): return it[0])
+	var shelf := {}
+	for st in [g.museum.WAITS, g.museum.SHOWN]:
+		for id in _pick(ids, l.u16()):
+			shelf[id] = st
 	if not l.done() or money > 1000000:
 		return false
 	g.bank = money
@@ -269,6 +277,7 @@ func on_den(g, l) -> bool:
 				g.placed[key] = r["slots"][int(String(key).get_slice(":", 1))]
 				g.furn_pos[key] = stand[key]
 	g.decor = things
+	g.museum.state = shelf
 	return true
 
 

@@ -6,7 +6,7 @@ extends RefCounted
 const Lanes := preload("res://lanes.gd")
 const Lvl := preload("res://level.gd")
 const TS := 48.0
-const PROTO := 3               # поменялись письма: поднять, старые копии не войдут
+const PROTO := 4               # поменялись письма: поднять, старые копии не войдут
 static var port := 27431       # игра (ENet); проверки берут другие, чтобы идти рядом
 static var seek_port := 27432  # «есть кто?» от друга
 const RATE := 0.05             # своя поза уходит 20 раз в секунду
@@ -567,6 +567,7 @@ func _on_hello(g, peer: ENetPacketPeer, l: Letter) -> bool:
 	p.s.put_u8(maxi(0, DIFFS.find(g.difficulty)))
 	p.s.put_u16(mini(g.runs, 65535))
 	p.s.put_u32(clampi(int(g.guests.get(nm, 0)), 0, 100000))      # что осталось в кошельке с прошлого раза
+	p.s.put_u16(clampi(g.bounty.gold, 0, g.bounty.TOP))      # чьё лицо на плакатах: город хозяина, и награда его
 	var seen: Array = g.story["seen"].slice(0, 80)
 	p.s.put_u8(seen.size())
 	for id in seen:
@@ -580,7 +581,7 @@ func _on_welcome(g, l: Letter) -> bool:
 	var days := []
 	for n in 16:
 		days.append(l.u16())
-	var w := {"salt": salt, "days": days, "host": clean_name(l.text(NAME_MAX)), "day": l.u16(), "clock": l.num(0.0, g.CYCLE), "diff": DIFFS[mini(l.u8(), DIFFS.size() - 1)], "runs": l.u16(), "purse": l.u32(), "seen": [], "name": clean_name(g.hero_name)}
+	var w := {"salt": salt, "days": days, "host": clean_name(l.text(NAME_MAX)), "day": l.u16(), "clock": l.num(0.0, g.CYCLE), "diff": DIFFS[mini(l.u8(), DIFFS.size() - 1)], "runs": l.u16(), "purse": l.u32(), "bounty": l.u16(), "seen": [], "name": clean_name(g.hero_name)}
 	var known: Array = g.STORY_SCENES.keys() + g.LETTER_SPOTS.keys().map(func(k): return "letter_" + k)
 	for k in l.u8():
 		var id := l.text(24)
@@ -609,6 +610,7 @@ func dress(g) -> void:
 	g.difficulty = welcome["diff"]
 	g.runs = welcome["runs"]
 	g.own_purse = clampi(welcome["purse"], 0, 100000)
+	g.bounty.gold = clampi(welcome["bounty"], 0, g.bounty.TOP)
 	g.story["seen"] = welcome["seen"]
 	g.tutor.done = true
 	g.tutor.schooled = true

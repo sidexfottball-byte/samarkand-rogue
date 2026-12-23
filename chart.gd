@@ -5,6 +5,7 @@ extends RefCounted
 const Town := preload("res://town.gd")
 const Lvl := preload("res://level.gd")
 const Lanes := preload("res://lanes.gd")
+const Convoy := preload("res://convoy.gd")
 const K := 1.64                        # точек экрана на плитку
 const ORIGIN := Vector2(238, 142)
 const INK := Color("3b3028")
@@ -87,6 +88,19 @@ static func draw(g, c: CanvasItem, list: Array, sel: int, open: Array) -> void:
 		var mid := b.get_center() + Vector2(0, 4)
 		c.draw_rect(Rect2(mid.x - w / 2 - 5, mid.y - 13, w + 10, 18), Color(0.96, 0.86, 0.64, 0.92))
 		c.draw_string(f, Vector2(mid.x - w / 2, mid.y), name, HORIZONTAL_ALIGNMENT_LEFT, -1, 13, INK)
+	# стоянки каравана
+	for id in Convoy.STOPS:
+		if not id in g.places_seen or not play:
+			continue
+		var p := at(Convoy.at(id))
+		var lit: bool = g.convoy.here != ""
+		if lit and id == list[sel][0]:
+			c.draw_circle(p, 13.0, Color("f8e8c0"))
+		c.draw_circle(p, 9.0 if lit else 6.5, Color("8a3a24"))
+		# верблюжий горб двумя дугами
+		var k := 1.0 if lit else 0.7
+		c.draw_arc(p + Vector2(-2.5, 1.5) * k, 3.0 * k, PI, TAU, 8, Color("f8e8c0"), 2.0)
+		c.draw_arc(p + Vector2(3.0, 1.5) * k, 3.0 * k, PI, TAU, 8, Color("f8e8c0"), 2.0)
 	# дом, метка и вор
 	var home := ORIGIN + (Vector2(Lanes.CELLS[14][1].position + Lanes.CELLS[14][2]) + Vector2(40, 14)) * K
 	c.draw_colored_polygon(PackedVector2Array([home + Vector2(-9, 0), home + Vector2(0, -9), home + Vector2(9, 0)]), Color("a8352f"))
@@ -119,6 +133,8 @@ static func draw(g, c: CanvasItem, list: Array, sel: int, open: Array) -> void:
 
 
 static func hint(g, id: String, open: Array) -> String:
+	if g.convoy.here != "" and g.mode == "play":
+		return g.convoy.hint(g, id)
 	if g.mode == "play":
 		return "E  снять метку" if g.town.mark == id else "E  поставить метку      M  закрыть"
 	if id == "palace" and id in g.places_seen and not (id in open):

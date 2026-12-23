@@ -3,7 +3,7 @@ extends SceneTree
 # xvfb-run -a godot --rendering-driver opengl3 --fixed-fps 60 --path . -s res://tools/film_keys.gd -- \
 #   --shot=папка/f.png --wait=99999 --district=city:bazaar --day --play="D .6; D+Shift .5; D+space .1; aim 200,-40; lmb .1; wait .3"
 # Шаг: клавиши через «+», потом сколько секунд держать. hold X / free X — зажать и отпустить. aim x,y — прицел от вора.
-# at x,y — поставить вора (в плитках), call имя — вызвать подготовку из PREP. --every=N — каждый N-й кадр, --quiet — без снимков.
+# near вид [dx,dy] — встать у ближайшей такой вещи. at x,y — поставить вора (в плитках), call имя — вызвать подготовку из PREP. --every=N — каждый N-й кадр, --quiet — без снимков.
 const KEYS := {"W": KEY_W, "A": KEY_A, "S": KEY_S, "D": KEY_D, "Shift": KEY_SHIFT, "space": KEY_SPACE, "E": KEY_E, "V": KEY_V, "C": KEY_C, "Q": KEY_Q, "F": KEY_F, "G": KEY_G, "T": KEY_T, "R": KEY_R, "X": KEY_X, "Z": KEY_Z, "Tab": KEY_TAB, "1": KEY_1, "2": KEY_2, "3": KEY_3}
 var g
 var shot := ""
@@ -12,6 +12,7 @@ var n := 0
 var kept := 0
 var quiet := false
 var aim := Vector2(200, 0)
+var fixed := Vector2.INF
 var log := []
 
 
@@ -41,12 +42,31 @@ func _step(line: String) -> void:
 	if w.is_empty(): return
 	match w[0]:
 		"wait": await _run(float(w[1]))
-		"aim": aim = _v(w[1])
+		"aim":
+			aim = _v(w[1])
+			fixed = Vector2.INF
+		"mouse": fixed = _v(w[1])       # мышь в точке экрана, а не от вора
 		"light": g.menu.Opt.put("quality", w[1]); g.menu.Opt.apply(g)      # light full|mid|light
 		"plate": g.title_t = 0.0        # убрать вывеску места
 		"at":
 			g.hero.pos = _v(w[1]) * 48.0
 			g.cam_f = g.hero.pos - Vector2(640, 380)
+		"near":    # near вид — встать у ближайшей вещи этого вида (или с таким именем)
+			var best = null
+			for p in (g.town.props_all if g.town != null else g.props):
+				if (p["kind"] == w[1] or p["name"] == w[1]) and not p.get("gone", false) and not p["taken"] and (best == null or p["pos"].distance_to(g.hero.pos) < best["pos"].distance_to(g.hero.pos)):
+					best = p
+			if best != null:
+				g.hero.pos = best["pos"] + (_v(w[2]) if w.size() > 2 else Vector2(0, 40))
+				g.cam_f = g.hero.pos - Vector2(640, 380)
+				log.append([w[1], best["pos"] / 48.0])
+		"seen": g.places_seen.assign(Array(w[1].split(",")))       # где вор уже бывал
+		"shelf":     # shelf сколько — открыть комнату трофеев, выставить столько редкостей и ещё две положить рядом
+			for id in ["trophy", "bedroom"]:
+				if not id in g.rooms_open: g.rooms_open.append(id)
+			for k in g.museum.ITEMS.size():
+				if k < int(w[1]) + 2: g.museum.state[g.museum.ITEMS[k][0]] = g.museum.SHOWN if k < int(w[1]) else g.museum.WAITS
+		"den": g.den.pos = _v(w[1])       # где вор стоит в логове
 		"set":
 			g.hero.set(w[1], str_to_var(w[2]))
 		"put":     # put вид,dx,dy — враг рядом с вором
@@ -61,6 +81,7 @@ func _step(line: String) -> void:
 		"wear": g.worn = {"body": w[1] if w[1] != "-" else "", "head": w[2] if w.size() > 2 else ""}
 		"hold": _press(w[1], true)
 		"free": _press(w[1], false)
+		"map": log.append([g.pause.open, g.pause.PLACES[g.pause.sel][0], g.pause._map_mouse])
 		"say": log.append([w[1], g.hero.get(w[1])])
 		_:
 			var keys := w[0].split("+")
@@ -89,7 +110,7 @@ func _press(k: String, down: bool) -> void:
 
 
 func _mouse() -> Vector2:
-	return (g.hero.pos + aim - g.cam_view) * g.zoom
+	return fixed if fixed != Vector2.INF else (g.hero.pos + aim - g.cam_view) * g.zoom
 
 
 func _run(secs: float) -> void:

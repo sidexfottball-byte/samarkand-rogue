@@ -47,6 +47,10 @@ slot; XDG_DATA_HOME="$TMP/leaps" timeout 300 "$GODOT" --headless --fixed-fps 60 
 slot; XDG_DATA_HOME="$TMP/walls" timeout 300 "$GODOT" --headless --fixed-fps 60 --path . -- --scn --only=walls_test >"$TMP/walls.log" 2>&1 &
 slot; XDG_DATA_HOME="$TMP/parkour" timeout 300 "$GODOT" --headless --fixed-fps 60 --path . -- --scn --only=parkour_test >"$TMP/parkour.log" 2>&1 &
 slot; XDG_DATA_HOME="$TMP/brand" timeout 300 "$GODOT" --headless --fixed-fps 60 --path . -- --scn --only=brand_test >"$TMP/brand.log" 2>&1 &
+mkdir -p "$TMP/bounty" "$TMP/convoy" "$TMP/museum"
+slot; XDG_DATA_HOME="$TMP/bounty" timeout 300 "$GODOT" --headless --fixed-fps 60 --path . -- --scn --district=city --only=bounty_test >"$TMP/bounty.log" 2>&1 &
+slot; XDG_DATA_HOME="$TMP/convoy" timeout 300 "$GODOT" --headless --fixed-fps 60 --path . -- --scn --district=city --only=convoy_test >"$TMP/convoy.log" 2>&1 &
+slot; XDG_DATA_HOME="$TMP/museum" timeout 300 "$GODOT" --headless --fixed-fps 60 --path . -- --scn --only=museum_test >"$TMP/museum.log" 2>&1 &
 mkdir -p "$TMP/torch"
 slot; XDG_DATA_HOME="$TMP/torch" timeout 300 "$GODOT" --headless --fixed-fps 60 --path . -- --scn --only=torch_test >"$TMP/torch.log" 2>&1 &
 mkdir -p "$TMP/fool"
@@ -157,6 +161,11 @@ grep -E "^ONLY |SCRIPT ERROR|Parse Error" "$TMP/sound.log" || true
 grep -q "ONLY sound ok=true" "$TMP/sound.log" && ! grep -qE "SCRIPT ERROR|Parse Error" "$TMP/sound.log" || { echo "ПЛОХО: звуки (имя без файла, шаги стражи, замах дэва, стороны)"; fail=1; }
 grep -E "^ONLY |SCRIPT ERROR|Parse Error" "$TMP/golem.log" || true
 grep -q "ONLY golem ok=true" "$TMP/golem.log" && ! grep -qE "SCRIPT ERROR|Parse Error" "$TMP/golem.log" || { echo "ПЛОХО: кирпичный голем (сон, удар, кирпич в спине)"; fail=1; }
+for one in "bounty награда за голову и плакаты" "convoy караван между районами" "museum коллекция редкостей дома"; do
+  name=${one%% *}
+  grep -E "^ONLY |SCRIPT ERROR|Parse Error" "$TMP/$name.log" || true
+  grep -q "ONLY $name ok=true" "$TMP/$name.log" && ! grep -qE "SCRIPT ERROR|Parse Error" "$TMP/$name.log" || { echo "ПЛОХО: ${one#* }"; fail=1; }
+done
 for part in doors life; do
   grep -E "^ONLY |^HOUSES |SCRIPT ERROR|Parse Error" "$TMP/h_$part.log" || true
   grep -q "ONLY houses $part ok=true" "$TMP/h_$part.log" && ! grep -qE "SCRIPT ERROR|Parse Error" "$TMP/h_$part.log" || { echo "ПЛОХО: дома изнутри ($part)"; fail=1; }

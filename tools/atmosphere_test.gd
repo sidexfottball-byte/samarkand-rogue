@@ -13,7 +13,7 @@ static func run(g) -> bool:
 	a.forced = 0
 	a.update(g,0.1)
 	var ok: bool = a.shade_at(p) and not a.shade_at(street) and g._light_at(p)<g._light_at(street)
-	for i in range(1,4):
+	for i in range(1,5):
 		a.forced = i
 		a.update(g,0.1)
 		ok = ok and a.vision(g,street)<1.0 and a.vision(g,indoor)==1.0 and a.steps(g,indoor)==1.0
@@ -21,6 +21,34 @@ static func run(g) -> bool:
 			ok = ok and a.steps(g,street)<0.7
 		else:
 			ok = ok and a.steps(g,street)==1.0
+	# песчаная буря: видно вдвое хуже, погоня теряет вора втрое быстрее
+	var lose := []
+	for k in [0,3]:
+		a.forced = k
+		a.update(g,0.1)
+		g.enemies = []
+		g._reset_actor(Vector2(34,29),false)
+		var e = g._enemy("guard",40.0,29.0,[],0.0)
+		e.state = "chase"
+		e.last_seen = e.pos
+		e.wps = []
+		var t := 0.0
+		while e.state=="chase" and t<9.0:
+			e.pos = Vector2(40,29)*48.0
+			e.face = 0.0
+			g._update_chase(e,0.1,0.0)
+			t += 0.1
+		lose.append(t)
+	ok = ok and lose[0]>3.9 and lose[1]<1.6 and a.vision(g,street)<=0.5
+	# жара: голод сильнее, фонтан и тень спасают
+	a.forced = 4
+	a.cool = 0.0
+	g._reset_actor(Vector2(34,29),false)
+	a.update(g,0.1)
+	ok = ok and a.sweat(g)>0.9 and a.dust(g,street)==0.0
+	a.cool = a.COOL
+	ok = ok and a.sweat(g)==0.0
+	if not ok: print("ATMO ",lose," ",a.vision(g,street)," ",a.sweat(g))
 	a.forced = 0
 	g.clock = 120
 	a.update(g,0)

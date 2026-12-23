@@ -782,7 +782,7 @@ func person(c,style: String,p: Vector2,v: Vector2,t: float,still:=false,phase: f
 	Pix.spr(c,"rig:%s:%s:%s"%[style,look[0],"stride" if moving else "breathe"],p.round(),3,int(phase if phase>=0 else t*24)%12 if moving else int(t*5)%16,look[1])
 
 func status(g) -> String:
-	return "Уважение %+d    Розыск %d    Награда за голову %d" % [rep,g.heat,g.heat*25]
+	return "Уважение %+d    Розыск %d    Награда за голову %d" % [rep,g.heat,g.bounty.gold]
 
 func draw_street(g,c) -> void:
 	if g.town!=null:
@@ -811,15 +811,6 @@ func _doors_on(g,c) -> void:
 			if Rect2(Vector2(f.p)*3-Vector2(0,9),Vector2(192,18)).has_point(p):
 				tall = f.high
 		Pix.spr(c,"roof_ladder",p+Vector2(6,12),3,(1 if tall else 0)+(2 if ordered(i) else 0))
-		if g.heat>0:
-			# листовка: кого ищут и сколько дают
-			var paper := p+Vector2(26 if doors[i].x<p.x else -72,-82)
-			c.draw_rect(Rect2(paper-Vector2(2,2),Vector2(50,62)),INK)
-			c.draw_rect(Rect2(paper,Vector2(46,58)),Color("e1bb83"))
-			label(c,paper+Vector2(0,10),"РОЗЫСК",9,Color("8a1f1f"),46)
-			c.draw_rect(Rect2(paper+Vector2(5,13),Vector2(36,1)),Color("8a1f1f"))
-			Pix.spr(c,"rig:hero:down:idle",paper+Vector2(23,44),1,0,false,Color("815035"))
-			label(c,paper+Vector2(0,55),"%d"%(25*g.heat),11,INK,46)
 	if event_time>0 and not doors.is_empty() and not g.clean_shot:
 		person(c,["citizen_w","citizen2","elder"][event],event_pos,Vector2.ZERO,g.time)
 		label(c,event_pos+Vector2(-5,-87),"!",25,TEAL)

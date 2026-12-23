@@ -6,7 +6,7 @@ extends RefCounted
 # и только когда рядом нет ни одного из двоих.
 const TS := 48.0
 const SCAN := 0.2
-const KINDS := ["deco", "chest", "use", "loot", "keychest", "hide", "trade", "drop", "heart", "keyring", "ring", "weapon", "treat", "snack", "furn", "animal", "letter", "keyscroll", "grocery", "npc"]
+const KINDS := ["deco", "chest", "use", "loot", "keychest", "hide", "trade", "drop", "heart", "keyring", "ring", "weapon", "treat", "snack", "furn", "animal", "letter", "keyscroll", "grocery", "npc", "poster"]
 const FALLEN := ["drop", "loot", "keyring", "heart"]     # что может появиться на земле посреди игры
 const FALLEN_NAMES := ["sack", "weapon_drop", "bag_drop", "coin", "coinpile", "keyring", "urn"]
 const HOUSE := ["trust", "robbed", "opened", "gave"]
