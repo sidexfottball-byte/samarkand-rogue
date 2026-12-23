@@ -11,6 +11,7 @@ const WALLS := {
 	"tea": {"void": Color("0b0809"), "wall1": Color("a8683f"), "wall2": Color("985c37"), "mortar": Color("6a3d26"), "cornice": Color("c08a50"), "band1": Color("b8392b"), "band2": Color("f0dcb0"), "trim": Color("e0b040"), "niche": true},
 	"bath": {"void": Color("070c10"), "wall1": Color("9fb9bd"), "wall2": Color("8faab0"), "mortar": Color("5d7a84"), "cornice": Color("cfe0de"), "band1": Color("1f6f9a"), "band2": Color("e8f2ee"), "trim": Color("59b9c4"), "niche": false},
 }
+const MINE := {"void": Color("0b0809"), "wall1": Color("c0905f"), "wall2": Color("ad7f54"), "mortar": Color("7a5538"), "cornice": Color("94623e"), "band1": Color("8f4a34"), "band2": Color("d8b98a"), "trim": Color("a87444"), "niche": false}
 const TRADES := ["clay", "coins", "tea", "loom", "books", "garden"]     # ремесло: порядок как в streets.HOMES
 
 var kind := "poor"
@@ -42,6 +43,7 @@ func draft(what: String, seed_n: int, work := "") -> void:
 		"rich": _rich()
 		"tea": _tea()
 		"bath": _bath()
+		"mine": _yard()
 	_settle()
 	def = {"rooms": rooms, "halls": halls, "carpets": [], "gate": Vector2i(-9, -9), "start": exit_at, "bell": Vector2(-9, -9), "brick": [], "pish": []}
 
@@ -109,6 +111,13 @@ func _door(m: Rect2i, x := -1) -> void:
 		x = m.position.x + rng.randi_range(1, m.size.x - 3)
 	halls.append([x, m.end.y, 2, 1])
 	exit_at = Vector2(x + 1.0, m.end.y + 0.72)
+
+
+# свой двор: пустырь за забором, остальное построит вор (yard.gd)
+func _yard() -> void:
+	_room(0, 0, 26, 15, "yard", OPEN)
+	halls.append([12, 15, 2, 1])
+	exit_at = Vector2(13.0, 15.72)
 
 
 # глиняный дом: одна комната с печью и, может быть, чулан или спальня
@@ -320,7 +329,7 @@ func build() -> void:
 func _paint() -> Image:
 	_busy.lock()
 	var N := F.T
-	var p: Dictionary = WALLS[kind]
+	var p: Dictionary = MINE if kind == "mine" else WALLS[kind]
 	var im := Image.create(W * N, H * N, false, Image.FORMAT_RGBA8)
 	im.fill(p["void"])
 	for k in rooms.size():
@@ -344,7 +353,7 @@ func _paint() -> Image:
 					else:
 						_tile(im, "marble" if kind == "rich" else ("tile" if kind == "bath" else "clay"), p, x, y)
 	var strip := Image.create(W * N, 64, false, Image.FORMAT_RGBA8)
-	if kind == "poor":
+	if kind in ["poor", "mine"]:
 		_mud(strip, p)
 	else:
 		M.wall_face(strip, p, W * N, [], "check" if kind in ["upper", "bath"] else "girih")
@@ -370,6 +379,7 @@ func _paint() -> Image:
 func _tile(im: Image, what: String, p: Dictionary, x: int, y: int) -> void:
 	match what:
 		"grass": F.meadow(im, x, y)
+		"yard": F.clay(im, Pix.PAL["mahalla"], x, y)
 		"marble", "carpet": F.marble(im, Pix.PAL["palace"], x, y)
 		"brick": F.bricks(im, Pix.PAL["shahizinda"], x, y, Color("2f7fa3"), 4)
 		"tile": F.marble(im, Pix.PAL["shahizinda"], x, y)

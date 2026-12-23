@@ -1,0 +1,992 @@
+extends RefCounted
+# Лавка во дворе вора: товар с прилавков покупают прохожие. Торгует сам вор, пока он во дворе, или нанятый работник.
+# Пока вора нет, продажи считаются по часам города, а он во дворе — покупатели приходят ногами.
+# Слава от 0 до 100: честная цена и чистый товар поднимают, дорогая и краденое, которое узнали, роняют.
+# Работник: дешёвый подворовывает, с поручителем почти нет. Пропажу видно в книге; после заката можно пройти за ним до тайника.
+const TS := 48.0
+const Pix := preload("res://pix.gd")
+const Talk := preload("res://talk.gd")
+const Fest := preload("res://fest.gd")
+const Strangers := preload("res://strangers.gd")
+const Places := preload("res://places.gd")
+# людно ли тут и что за публика
+const FLOW := {"bazaar": 1.6, "registan": 1.5, "rich": 1.1, "bibi": 1.2, "caravan": 1.2, "mahalla": 1.0, "home": 1.0, "shahizinda": 1.0, "gur": 0.9, "craft": 0.9, "observatory": 0.8, "koksaray": 0.8, "village": 0.6, "slums": 0.7, "oldgrave": 0.5}
+const PURSE := {"rich": 1.2, "registan": 1.12, "bazaar": 1.05, "village": 0.9, "slums": 0.85, "oldgrave": 0.9}
+const GAP := 62.0                   # секунд города между покупателями в обычном месте
+const RATES := [["дёшево", 0.8, 1.0, 0.8], ["честно", 1.0, 0.85, 0.4], ["дорого", 1.4, 0.5, -0.8]]      # слово, цена, как охотно берут, слава за продажу
+const HOT := 3                      # столько дней краденое могут узнать
+const KNOWN := 0.05
+const TAX_EVERY := 4
+const TAX := 0.12
+const SAFE := 8                     # столько вещей прячет один сундук
+const OUTLAW := 850.0               # после этого часа ночью приходят гости
+const LAST := 70.0                  # столько громят, пока хозяин бежит домой
+const CRIMES := {"bandits": "разбойники", "guards": "стража", "calf": "телёнок дэва"}
+const MEN := [["Зокир", "citizen"], ["Анвар", "citizen2"], ["Бобур", "porter"], ["Карима", "citizen_w"], ["Насиба", "weaver"], ["Эркин", "smith"], ["Шавкат", "trader"], ["Мухаббат", "trader_w"]]
+const LORDS := ["Бек Фарход", "Ходжа Насир", "Меняла Абдулла-бай", "Мударрис Икром", "Вдова Зебо-бегим"]
+
+static var walkers: Array = []      # покупатели во дворе
+static var next_t := 0.0
+static var live_raid := {}          # разбой на глазах: {kind, foes, t}
+static var sneak = null             # работник, что крадётся к тайнику
+
+
+static func fresh() -> Dictionary:
+	return {"goods": [], "till": 0, "rate": 1, "rep": 40.0, "t": -1.0, "man": {}, "book": [], "sold": 0, "earned": 0, "due": 0, "tax_day": 0, "order": {}, "raid": {}, "wary": 0, "best": 0, "week": 0, "nights": 0}
+
+
+static func restore(d) -> Dictionary:
+	var s := fresh()
+	if d is Dictionary:
+		for k in s:
+			if d.has(k) and typeof(d[k]) in [typeof(s[k]), TYPE_FLOAT, TYPE_INT]:
+				s[k] = d[k]
+		s["goods"] = s["goods"].filter(func(x): return x is Dictionary and x.has("id"))
+		for k in ["till", "rate", "sold", "earned", "due", "tax_day", "wary", "best", "week", "nights"]:
+			s[k] = int(s[k])
+		s["rate"] = clampi(s["rate"], 0, 2)
+	return s
+
+
+static func now(g) -> float:
+	return g.day_n * g.CYCLE + g.clock
+
+
+static func place_says(cell: String) -> String:
+	var f: float = FLOW.get(cell, 1.0)
+	return "Народу тут много, место дорогое." if f >= 1.2 else ("Покупателей хватает." if f >= 0.9 else "Народу мало, зато дёшево и тихо.")
+
+
+# ---------- витрина ----------
+
+static func slots(lot: Dictionary) -> int:
+	return g_yard().count(lot, "counter") * 2 + g_yard().count(lot, "shelf") * 3
+
+
+static func g_yard():
+	return load("res://yard.gd")
+
+
+# 0 — нет прилавка, 1 — есть, но пусто, 2 — есть чем торговать
+static func stage(lot: Dictionary) -> int:
+	if lot.is_empty() or slots(lot) == 0:
+		return 0
+	return 1 if lot["shop"]["goods"].is_empty() else 2
+
+
+# лавка, куда уходит добыча: первая, где есть прилавок
+static func any() -> Dictionary:
+	for l in g_yard().lots:
+		if stage(l) > 0:
+			return l
+	return {}
+
+
+static func price(g, lot: Dictionary, good: Dictionary) -> int:
+	var k: float = float(RATES[lot["shop"]["rate"]][1]) * float(PURSE.get(lot["cell"], 1.0)) * Fest.rich(g)
+	return maxi(1, int(round(float(g.GOODS[good["id"]]["price"]) * k)))
+
+
+static func ware(g, id: String, stolen := true) -> Dictionary:
+	return {"id": id, "day": g.day_n, "hot": stolen}
+
+
+static func is_hot(g, good: Dictionary) -> bool:
+	return bool(good.get("hot", false)) and g.day_n - int(good.get("day", 0)) < HOT
+
+
+# добыча с дела уходит в лавку, а не за бесценок на базар. Вернёт, сколько вещей
+static func take_bag(g) -> int:
+	var lot := any()
+	if lot.is_empty() or g.net.den.on(g):
+		return 0
+	var n: int = g.hero.bag.size()
+	for it in g.hero.bag:
+		lot["shop"]["goods"].append(ware(g, it["id"]))
+	g.hero.bag = []
+	if n > 0:
+		g.scribe_news = (g.scribe_news + " " if g.scribe_news != "" else "") + "Вещей ушло в лавку: %d." % n
+	return n
+
+
+static func stow(g, lot: Dictionary) -> void:
+	var n: int = g.hero.bag.size()
+	for it in g.hero.bag:
+		lot["shop"]["goods"].append(ware(g, it["id"]))
+	g.hero.bag = []
+	g_yard().unload(g, false)
+	g._sfx("chest", null, -4.0)
+	g._say("Сложил вещей: %d. На складе: %s." % [n, g_yard().stock_text(g)], 4.0)
+	g._save()
+
+
+static func draw_goods(g, c: CanvasItem, lot: Dictionary, k: String, at: Vector2, id: String) -> void:
+	# у каждого прилавка свои номера товара по порядку клеток
+	var from := 0
+	for q in lot["blocks"]:
+		if q == k:
+			break
+		if int(lot["blocks"][q][1]) > 0:
+			from += int(g_yard().B.LIST[lot["blocks"][q][0]].get("slots", 0))
+	var goods: Array = lot["shop"]["goods"]
+	var n: int = g_yard().B.LIST[id]["slots"]
+	for i in n:
+		if from + i >= goods.size():
+			return
+		var spot := at + (Vector2(-12 + i * 24, -34) if id == "counter" else Vector2(0, -14 - i * 22))
+		Pix.spr(c, g.GOODS[goods[from + i]["id"]]["spr"], spot, 2)
+
+
+# ---------- торговля по часам ----------
+
+static func gap(g, lot: Dictionary) -> float:
+	var s: Dictionary = lot["shop"]
+	var k: float = float(FLOW.get(lot["cell"], 1.0)) * (0.55 + 0.9 * float(s["rep"]) / 100.0)
+	if g_yard().has(lot, "sign"):
+		k *= 1.2
+	if g_yard().has(lot, "bench"):
+		k *= 1.1
+	if Fest.today(g) != "":
+		k *= 1.3
+	k *= g.net.shop_share(g, lot) if g.net.has_method("shop_share") else 1.0
+	return GAP / maxf(0.1, k)
+
+
+static func sunny(g, t: float) -> bool:
+	var c := fposmod(t, g.CYCLE)
+	return c > g.DAWN_END and c < g.DAY_END
+
+
+static func note(g, lot: Dictionary, words: String) -> void:
+	var b: Array = lot["shop"]["book"]
+	b.append([g.day_n, words])
+	while b.size() > 9:
+		b.pop_front()
+
+
+# прошло время: пересчитать всё, что случилось без вора. Зовётся каждый кадр и дёшева, если прошёл миг
+static func tick(g) -> void:
+	if g.net.den.on(g) or g.lvl == null or g.lvl.key == "school":
+		return
+	for lot in g_yard().lots:
+		_tick(g, lot)
+
+
+static func _tick(g, lot: Dictionary) -> void:
+	var s: Dictionary = lot["shop"]
+	var t := now(g)
+	if float(s["t"]) < 0.0 or float(s["t"]) > t:
+		s["t"] = t
+		s["tax_day"] = g.day_n
+		return
+	var home: bool = g_yard().here(g) == lot
+	var was: float = s["t"]
+	if t - was < 1.0 and int(was / g.CYCLE) == int(t / g.CYCLE):
+		return
+	# по суткам: прошёл день — платёж, кража, записи; прошёл час разбоя — гости
+	while was < t:
+		var day_end: float = (floorf(was / g.CYCLE) + 1.0) * g.CYCLE
+		var till := minf(t, day_end)
+		_trade(g, lot, was, till, home)
+		var dark: float = floorf(was / g.CYCLE) * g.CYCLE + OUTLAW
+		if was < dark and till >= dark:
+			_night(g, lot, home, t - dark < 5.0)
+		if till >= day_end:
+			_day(g, lot, int(day_end / g.CYCLE))
+		was = till
+	s["t"] = t
+	if not s["raid"].is_empty() and live_raid.is_empty() and t > float(s["raid"]["until"]):
+		_loss(g, lot, s["raid"]["kind"], 1.0)
+		s["raid"] = {}
+
+
+static func served(lot: Dictionary) -> bool:
+	return not lot["shop"]["man"].is_empty() and int(lot["shop"]["due"]) <= 400
+
+
+static func _trade(g, lot: Dictionary, a: float, b: float, home: bool) -> void:
+	var s: Dictionary = lot["shop"]
+	if stage(lot) < 2 or home or not served(lot):
+		return
+	var step := gap(g, lot)
+	var t := a + fmod(step - fmod(a, step), step)
+	var n := 0
+	while t < b and n < 60 and not s["goods"].is_empty():
+		if sunny(g, t):
+			n += 1
+			if randf() < float(RATES[s["rate"]][2]):
+				sell(g, lot, randi() % mini(s["goods"].size(), maxi(1, slots(lot))))
+		t += step
+
+
+# продать вещь. Вернёт, сколько выручили; −1 — вещь узнали
+static func sell(g, lot: Dictionary, i: int) -> int:
+	var s: Dictionary = lot["shop"]
+	var good: Dictionary = s["goods"][i]
+	s["goods"].remove_at(i)
+	if is_hot(g, good) and randf() < KNOWN:
+		s["rep"] = maxf(0.0, float(s["rep"]) - 9.0)
+		s["wary"] = int(s["wary"]) + 1
+		note(g, lot, "узнали краденое: %s. Обещали стражу." % String(g.GOODS[good["id"]]["name"]).to_lower())
+		return -1
+	var sum := price(g, lot, good)
+	s["till"] = int(s["till"]) + sum
+	s["sold"] = int(s["sold"]) + 1
+	s["earned"] = int(s["earned"]) + sum
+	s["week"] = int(s["week"]) + sum
+	s["due_from"] = int(s.get("due_from", 0)) + sum
+	s["rep"] = clampf(float(s["rep"]) + float(RATES[s["rate"]][3]), 0.0, 100.0)
+	# честная лавка нравится соседям: они и от стражи прикроют
+	if int(s["rate"]) < 2 and int(s["sold"]) % 8 == 0:
+		g.houses.trust[lot["cell"]] = clampi(int(g.houses.trust.get(lot["cell"], 0)) + 1, -5, 3)
+	return sum
+
+
+# ---------- новый день ----------
+
+static func _day(g, lot: Dictionary, day: int) -> void:
+	var s: Dictionary = lot["shop"]
+	if int(s["sold"]) > 0:
+		note(g, lot, "продано %d на %d, в кассе %d" % [s["sold"], s["earned"], s["till"]])
+	s["sold"] = 0
+	s["earned"] = 0
+	if day % 7 == 0:
+		s["best"] = maxi(int(s["best"]), int(s["week"]))
+		s["last_week"] = int(s["week"])
+		s["week"] = 0
+	_wage(g, lot)
+	# налог: эмир берёт с выручки; сам эмир себе не платит
+	if day - int(s["tax_day"]) >= TAX_EVERY and not g._story_seen("end_throne"):
+		s["tax_day"] = day
+		if stage(lot) > 0:
+			s["due"] = int(s["due"] * 1.3) + maxi(10, int(float(s.get("due_from", 0)) * TAX))
+			s["due_from"] = 0
+			if served(lot) and int(s["till"]) >= int(s["due"]):
+				s["till"] = int(s["till"]) - int(s["due"])
+				note(g, lot, "сборщик податей взял %d" % s["due"])
+				s["due"] = 0
+			else:
+				note(g, lot, "сборщик податей ждёт %d" % s["due"])
+	if day % 3 == 1 and stage(lot) > 0:
+		_order(g, lot, day)
+	elif not s["order"].is_empty() and day > int(s["order"]["till"]):
+		note(g, lot, "%s не дождался заказа" % s["order"]["who"])
+		s["order"] = {}
+
+
+static func _order(g, lot: Dictionary, day: int) -> void:
+	var r := RandomNumberGenerator.new()
+	r.seed = hash("%s %d" % [lot["id"], day])
+	var ids: Array = g.GOODS.keys().filter(func(x): return g.GOODS[x]["kind"] == "valuable" and not x in ["chertej", "hot_brick"])
+	var id: String = ids[r.randi() % ids.size()]
+	lot["shop"]["order"] = {"id": id, "who": LORDS[r.randi() % LORDS.size()], "pay": int(float(g.GOODS[id]["price"]) * 2.4), "till": day + 4}
+
+
+static func _wage(g, lot: Dictionary) -> void:
+	var s: Dictionary = lot["shop"]
+	var m: Dictionary = s["man"]
+	if m.is_empty():
+		return
+	if int(s["till"]) >= int(m["wage"]):
+		s["till"] = int(s["till"]) - int(m["wage"])
+	elif g.bank >= int(m["wage"]):
+		g.bank -= int(m["wage"])
+	else:
+		note(g, lot, "%s ушёл: платить нечем" % m["nm"])
+		s["man"] = {}
+		return
+	# рука тянется к кассе: чаще, когда хозяин в зиндане; пёс во дворе отучает
+	var sly: float = float(m["sly"]) * (1.7 if g.jail != null else 1.0) * (0.5 if int(lot["dog"]) > 0 else 1.0)
+	if randf() < sly:
+		steal(g, lot)
+
+
+static func steal(_g, lot: Dictionary) -> void:
+	var s: Dictionary = lot["shop"]
+	var m: Dictionary = s["man"]
+	var stash: Dictionary = m.get("stash", {"goods": [], "coins": 0})
+	if int(s["till"]) >= 12 and (s["goods"].is_empty() or randf() < 0.5):
+		var n := int(float(s["till"]) * randf_range(0.2, 0.4))
+		s["till"] = int(s["till"]) - n
+		stash["coins"] = int(stash["coins"]) + n
+	elif not s["goods"].is_empty():
+		stash["goods"].append(s["goods"].pop_at(randi() % s["goods"].size()))
+	else:
+		return
+	m["stash"] = stash
+	m["took"] = int(m.get("took", 0)) + 1
+
+
+# ---------- гости ночью ----------
+
+static func rich(lot: Dictionary) -> int:
+	return int(lot["shop"]["till"]) + lot["shop"]["goods"].size() * 30
+
+
+static func _night(g, lot: Dictionary, home: bool, fresh_now: bool) -> void:
+	var s: Dictionary = lot["shop"]
+	s["nights"] = int(s["nights"]) + 1
+	if lot["blocks"].is_empty() or not s["raid"].is_empty():
+		return
+	var kind := ""
+	var dog: float = 0.35 if int(lot["dog"]) > 0 else 1.0
+	if int(s["wary"]) > 0 and randf() < 0.6:
+		kind = "guards"
+		s["wary"] = 0
+	elif rich(lot) > 220 and randf() < 0.3 * dog:
+		kind = "bandits"
+	elif int(s["nights"]) > 5 and randf() < 0.06:
+		kind = "calf"
+	if kind == "":
+		return
+	raid(g, lot, kind, home, fresh_now)
+
+
+static func raid(g, lot: Dictionary, kind: String, home: bool, fresh_now := true) -> void:
+	var s: Dictionary = lot["shop"]
+	if home:
+		_storm(g, lot, kind)
+		return
+	if fresh_now and g.mode == "play" and g.town != null:
+		s["raid"] = {"kind": kind, "until": now(g) + LAST}
+		g._say("Твой двор громят: %s! Место «%s», беги!" % [CRIMES[kind], g.DTEXT[lot["cell"]]["name"]], 7.0)
+		g._sfx("bell", null, -8.0)
+		return
+	_loss(g, lot, kind, 1.0)
+
+
+static func raided(_g, lot: Dictionary) -> bool:
+	return not lot["shop"]["raid"].is_empty() or not live_raid.is_empty()
+
+
+# хозяина не было: что унесли и сломали
+static func _loss(g, lot: Dictionary, kind: String, k: float) -> void:
+	var s: Dictionary = lot["shop"]
+	var keys: Array = lot["blocks"].keys().filter(func(q): return g_yard().whole(lot, q) and g_yard().B.LIST[lot["blocks"][q][0]].get("hp", 1) < 9)
+	keys.shuffle()
+	var broke := 0
+	for q in keys.slice(0, int(({"bandits": 3, "guards": 3, "calf": 7}[kind]) * k + 0.5)):
+		if int(lot["blocks"][q][1]) <= 3 or randf() < 0.4:
+			lot["blocks"][q][1] = 0
+			broke += 1
+		else:
+			lot["blocks"][q][1] = int(lot["blocks"][q][1]) - 2
+	var gone := 0
+	var hid: int = g_yard().count(lot, "chest") * SAFE
+	if kind == "guards":
+		for i in range(s["goods"].size() - 1, hid - 1, -1):
+			if is_hot(g, s["goods"][i]):
+				s["goods"].remove_at(i)
+				gone += 1
+	elif kind == "bandits":
+		for n in int(maxi(0, s["goods"].size() - hid) * 0.5 * k + 0.5):
+			s["goods"].pop_back()
+			gone += 1
+		var coins := int(float(s["till"]) * 0.5 * k)
+		s["till"] = int(s["till"]) - coins
+	note(g, lot, "ночью были %s: сломано %d, пропало вещей %d" % [CRIMES[kind] if kind != "guards" else "стражники", broke, gone])
+	g.scribe_news = (g.scribe_news + " " if g.scribe_news != "" else "") + "Двор разгромили (%s): сломано %d, пропало вещей %d." % [CRIMES[kind], broke, gone]
+
+
+# вор дома: гости входят в ворота
+static func _storm(g, lot: Dictionary, kind: String) -> void:
+	if not live_raid.is_empty():
+		return
+	lot["shop"]["raid"] = {}
+	for e in walkers:
+		e.gone = true
+	walkers = []
+	var foes := []
+	var Foes = load("res://deep_foes.gd")
+	var door: Vector2 = g_yard().foot(g, g_yard().GATE) + Vector2(24, -30)
+	var n: int = {"bandits": 3, "guards": 2, "calf": 1}[kind]
+	for k in n:
+		var at := door + Vector2((k - 1) * 40, -8.0 * k)
+		var e
+		if kind == "bandits":
+			e = Places.gang(g, at.x / TS, at.y / TS, [])
+			if e == null:
+				e = g.enemies[-1]
+		elif kind == "guards":
+			e = g._enemy("guard", at.x / TS, at.y / TS, [])
+		else:
+			e = Foes.make(g, "calf", at, 1)
+			e.job["mercy"] = g.difficulty != "shadow"
+		e.state = "patrol"
+		e.alert = 0.0
+		e.job["wreck"] = {"t": 0.0, "goal": "", "was": e.job.get("brain")}
+		e.job["brain"] = wreck
+		foes.append(e)
+	live_raid = {"kind": kind, "foes": foes, "t": 0.0, "lot": lot, "broke": 0}
+	g._sfx("shout" if kind != "calf" else "roar", null, 0.0)
+	g._say({"bandits": "Разбойники ломятся во двор! Прогони их.", "guards": "Обыск! Ищут краденое.", "calf": "Телёнок дэва крушит двор!"}[kind], 5.0)
+
+
+# громит: идёт к ближайшей детали и бьёт. Вор рядом — берётся за вора
+static func wreck(g, e, dt: float) -> void:
+	var j: Dictionary = e.job
+	var w: Dictionary = j["wreck"]
+	var lot: Dictionary = live_raid.get("lot", {})
+	w["t"] += dt
+	var h = g.hero
+	if lot.is_empty() or e.hp <= 0:
+		return
+	var near: float = e.pos.distance_to(h.pos)
+	if not h.dead and near < 150.0 and not g._hero_hidden() and g._los(e.pos, h.pos) or e.stun > 0.0 or w.has("mad"):
+		w["mad"] = true
+		if w["was"] != null:
+			w["was"].call(g, e, dt)       # телёнок дерётся по-своему
+		else:
+			j.erase("brain")
+			g._set_chase(e)
+		return
+	if w["goal"] == "" or not g_yard().whole(lot, w["goal"]):
+		var best := 1e9
+		w["goal"] = ""
+		for k in lot["blocks"]:
+			if not g_yard().whole(lot, k) or lot["blocks"][k][0] == "cellar":
+				continue
+			var d: float = g_yard().foot(g, g_yard().cell(k)).distance_to(e.pos)
+			if g_yard().B.LIST[lot["blocks"][k][0]].has("slots"):
+				d *= 0.6
+			if d < best:
+				best = d
+				w["goal"] = k
+		if w["goal"] == "":
+			return
+	var at: Vector2 = g_yard().foot(g, g_yard().cell(w["goal"])) - Vector2(0, 20)
+	if e.pos.distance_to(at) > 58.0:
+		var was: Vector2 = e.pos
+		g._follow(e, at, 110.0, dt)
+		if e.pos.distance_to(was) < 0.2:
+			w["stuck"] = float(w.get("stuck", 0.0)) + dt
+			if w["stuck"] > 0.8:
+				# прямой дороги нет: бьёт то, что мешает
+				w["stuck"] = 0.0
+				var next := _wall_near(g, lot, e.pos)
+				if next != "":
+					w["goal"] = next
+					w["force"] = true
+		if not w.get("force", false):
+			return
+	e.face = (at - e.pos).angle()
+	e.moving = false
+	if w["t"] > (1.0 if live_raid["kind"] != "calf" else 0.7):
+		w["t"] = 0.0
+		w["force"] = false
+		e.swing = 0.3
+		if g_yard().hit(g, lot, w["goal"]):
+			live_raid["broke"] += 1
+
+
+static func _wall_near(g, lot: Dictionary, p: Vector2) -> String:
+	var best := 130.0
+	var out := ""
+	for k in lot["blocks"]:
+		if g_yard().whole(lot, k):
+			var d: float = (g_yard().foot(g, g_yard().cell(k)) - Vector2(0, 20)).distance_to(p)
+			if d < best:
+				best = d
+				out = k
+	return out
+
+
+static func _raid_step(g, lot: Dictionary, dt: float) -> void:
+	live_raid["t"] += dt
+	var alive: Array = live_raid["foes"].filter(func(e): return not e.dead and not e.gone)
+	# пёс хватает того, кто ближе к будке
+	if int(lot["dog"]) > 0 and fmod(live_raid["t"], 2.6) < dt and not alive.is_empty():
+		var e = alive[randi() % alive.size()]
+		if not e.job.get("big", false):
+			e.stun = maxf(e.stun, 1.2)
+			g._sfx("bark", e.pos, 0.0)
+			g._float("Гав!", e.pos + Vector2(-20, -90), Color("ffe08a"))
+	if alive.is_empty():
+		var kind: String = live_raid["kind"]
+		live_raid = {}
+		lot["shop"]["rep"] = minf(100.0, float(lot["shop"]["rep"]) + 4.0)
+		g._say("Отбил двор! Соседи рассказывают об этом всем.", 5.0)
+		note(g, lot, "хозяин отбил двор: %s" % CRIMES[kind])
+		g.houses.trust[lot["cell"]] = clampi(int(g.houses.trust.get(lot["cell"], 0)) + 1, -5, 5)
+	elif live_raid["t"] > 45.0 and not alive.any(func(e): return e.state == "chase"):
+		var kind: String = live_raid["kind"]
+		for e in alive:
+			e.gone = true
+		live_raid = {}
+		_loss(g, lot, kind, 0.4)
+		g_yard().rebuild(g)
+		g._say("Ушли с добычей. Книга лавки помнит, что пропало.", 5.0)
+
+
+# ---------- вор во дворе ----------
+
+static func arrive(g, lot: Dictionary) -> void:
+	walkers = []
+	live_raid = {}
+	next_t = 4.0
+	var s: Dictionary = lot["shop"]
+	if not s["raid"].is_empty():
+		var kind: String = s["raid"]["kind"]
+		_storm(g, lot, kind)
+		return
+	if not s["man"].is_empty() and g._is_day():
+		_clerk(g, lot)
+	if lot["blocks"].is_empty():
+		g._say("Пустой двор. B — строить. На складе: %s." % g_yard().stock_text(g), 7.0)
+	elif stage(lot) == 1:
+		g._say("Прилавки пустые: E у прилавка, чтобы выложить товар.", 4.0)
+	elif int(s["due"]) > 0:
+		g._say("Сборщик податей ждёт %d. Заплатить можно у прилавка." % s["due"], 4.0)
+
+
+# место перед прилавком, куда встанет человек
+static func _front(g, lot: Dictionary) -> Vector2:
+	var list: Array = lot["blocks"].keys().filter(func(k): return g_yard().whole(lot, k) and lot["blocks"][k][0] in ["counter", "shelf"])
+	list.shuffle()
+	for k in list:
+		for d: Vector2i in [Vector2i.DOWN, Vector2i.LEFT, Vector2i.RIGHT, Vector2i.UP]:
+			var c: Vector2i = g_yard().cell(k) + d
+			var t: Vector2i = g_yard().org(g) + c
+			if g_yard().inside(c) and g.lvl.is_floor(t.x, t.y) and not g.lvl.astar.is_point_solid(t):
+				var at: Vector2 = g_yard().foot(g, c) - Vector2(0, 20)
+				if g.lvl.path(g_yard().foot(g, g_yard().GATE) - Vector2(-24, 24), at).size() > 0:
+					return at
+	return Vector2.INF
+
+
+static func _clerk(g, lot: Dictionary) -> void:
+	var m: Dictionary = lot["shop"]["man"]
+	var at := _front(g, lot)
+	if at == Vector2.INF:
+		at = g_yard().foot(g, g_yard().GATE) + Vector2(60, -60)
+	var e = Strangers._man(g, m["style"], at.x / TS, at.y / TS, func(_g, _e, _dt): pass, {"clerk": true})
+	e.nm = m["nm"]
+
+
+static func clerk(g):
+	for e in g.enemies:
+		if e.job.has("clerk") and not e.dead:
+			return e
+	return null
+
+
+static func update(g, dt: float) -> void:
+	var lot: Dictionary = g_yard().here(g)
+	if lot.is_empty():
+		return
+	if not live_raid.is_empty():
+		_raid_step(g, lot, dt)
+		return
+	var s: Dictionary = lot["shop"]
+	if g._is_day() and stage(lot) == 2 and int(s["due"]) <= 400 and not g_yard().building:
+		next_t -= dt
+		if next_t <= 0.0 and walkers.size() < 5:
+			next_t = clampf(gap(g, lot) * 0.16, 3.5, 16.0) * randf_range(0.7, 1.3)
+			_guest(g, lot)
+	walkers = walkers.filter(func(e): return not e.gone and not e.dead)
+	_collector(g, lot)
+
+
+static func _guest(g, lot: Dictionary) -> void:
+	var at := _front(g, lot)
+	if at == Vector2.INF:
+		return
+	var door: Vector2 = g_yard().foot(g, g_yard().GATE) + Vector2(24, -30)
+	var e = Strangers._man(g, ["citizen", "citizen2", "citizen_w", "elder", "merchant", "trader_w"][randi() % 6], door.x / TS, door.y / TS, _shopper, {"to": at, "door": door})
+	e.job["step"] = "in"
+	walkers.append(e)
+
+
+static func _shopper(g, e, dt: float) -> void:
+	var j: Dictionary = e.job
+	var lot: Dictionary = g_yard().here(g)
+	j["t"] += dt
+	if lot.is_empty():
+		return
+	match j["step"]:
+		"in":
+			g._follow(e, j["to"], 92.0, dt)
+			if e.pos.distance_to(j["to"]) < 20.0 or j["t"] > 14.0:
+				j["step"] = "look"
+				j["t"] = 0.0
+				e.moving = false
+		"look":
+			if j["t"] < 1.6:
+				return
+			j["step"] = "out"
+			j["t"] = 0.0
+			var s: Dictionary = lot["shop"]
+			if s["goods"].is_empty():
+				return
+			if randf() > float(RATES[s["rate"]][2]):
+				g._float(["Дорого!", "Я подумаю.", "На базаре дешевле."][randi() % 3], e.pos + Vector2(-40, -100), Color("ffd0b0"))
+				return
+			var i: int = randi() % mini(s["goods"].size(), maxi(1, slots(lot)))
+			var nm: String = g.GOODS[s["goods"][i]["id"]]["name"]
+			var sum := sell(g, lot, i)
+			if sum < 0:
+				g._float("Да это же моё! Вор!", e.pos + Vector2(-60, -100), Color("ff8a7a"))
+				g._say("Краденое узнали. Ночью жди обыска: горячее спрячь в сундук.", 6.0)
+			else:
+				g._sfx("coin", e.pos, 0.0)
+				g._float("%s +%d" % [nm, sum], e.pos + Vector2(-40, -100), Color("f4d03f"))
+		"out":
+			g._follow(e, j["door"], 96.0, dt)
+			if e.pos.distance_to(j["door"]) < 22.0 or j["t"] > 14.0:
+				e.gone = true
+
+
+# сборщик податей приходит сам, если должен платить, а вор дома
+static func _collector(g, lot: Dictionary) -> void:
+	var s: Dictionary = lot["shop"]
+	if int(s["due"]) <= 0 or not g._is_day() or int(s.get("called", -1)) == g.day_n:
+		return
+	s["called"] = g.day_n
+	var door: Vector2 = g_yard().foot(g, g_yard().GATE) + Vector2(24, -30)
+	var e = Strangers._man(g, "changer", door.x / TS, door.y / TS, func(gm, m, d): _tax_walk(gm, m, d), {"door": door})
+	e.nm = "Сборщик податей"
+	e.job["step"] = "in"
+	walkers.append(e)
+
+
+static func _tax_walk(g, e, dt: float) -> void:
+	var j: Dictionary = e.job
+	j["t"] += dt
+	if j["step"] == "in":
+		if e.pos.distance_to(g.hero.pos) > 74.0 and j["t"] < 30.0:
+			g._follow(e, g.hero.pos, 88.0, dt)
+		elif Talk.on == null and not g_yard().building:
+			j["step"] = "talk"
+			_ask_tax(g, e)
+	elif Talk.on == null or Talk.on["e"] != e:
+		g._follow(e, j["door"], 96.0, dt)
+		if e.pos.distance_to(j["door"]) < 22.0 or j["t"] > 60.0:
+			e.gone = true
+
+
+static func _ask_tax(g, e) -> void:
+	var lot: Dictionary = g_yard().here(g)
+	var s: Dictionary = lot["shop"]
+	Talk.open(g, e, "Сборщик податей", "changer", "Именем эмира! С твоей лавки причитается %d." % s["due"], [
+		{"t": "Заплатить", "sub": "%d" % s["due"], "act": func(): return pay_tax(g, lot)},
+		{"t": "Торговля плохая, скинь", "act": func():
+			if s.get("begged", -1) == g.day_n:
+				return "Второй раз не проси."
+			s["begged"] = g.day_n
+			if randf() < 0.5 + 0.004 * float(s["rep"]):
+				s["due"] = int(int(s["due"]) * 0.6)
+				return "Ладно, вижу. Давай %d, и я тебя не видел." % s["due"]
+			s["due"] = int(int(s["due"]) * 1.25)
+			return "Прибедняешься? Теперь %d." % s["due"]},
+		{"t": "Приходи завтра", "act": func(): return ""}])
+
+
+static func pay_tax(g, lot: Dictionary) -> String:
+	var s: Dictionary = lot["shop"]
+	var from: int = mini(int(s["till"]), int(s["due"]))
+	var rest: int = int(s["due"]) - from
+	if g.hero.coins + g.bank < rest:
+		return "Тут не хватает. Долг растёт на треть, помни."
+	s["till"] = int(s["till"]) - from
+	if rest > 0:
+		g_yard()._pay(g, rest)
+	s["due"] = 0
+	g._sfx("coins", null, 0.0)
+	note(g, lot, "подать заплачена")
+	return ""
+
+
+# ---------- разговор у прилавка ----------
+
+static func menu(g, lot: Dictionary) -> void:
+	var m := _main(g, lot)
+	Talk.open(g, clerk(g), "Лавка" if lot["shop"]["man"].is_empty() else String(lot["shop"]["man"]["nm"]), "merchant" if lot["shop"]["man"].is_empty() else lot["shop"]["man"]["style"], m["line"], m["opts"])
+
+
+static func _main(g, lot: Dictionary) -> Dictionary:
+	var s: Dictionary = lot["shop"]
+	var n: int = g.hero.bag.size()
+	var opts := []
+	if n > 0:
+		opts.append({"t": "Выложить товар из сумки", "sub": "%d шт." % n, "act": func():
+			stow(g, lot)
+			return _main(g, lot)})
+	opts.append({"t": "Забрать выручку", "sub": "%d" % int(s["till"]), "act": func():
+		g.hero.coins += int(s["till"])
+		if int(s["till"]) > 0:
+			g._sfx("coins", null, 0.0)
+		s["till"] = 0
+		return _main(g, lot)})
+	opts.append({"t": "Цены: %s" % RATES[s["rate"]][0], "act": func():
+		s["rate"] = (int(s["rate"]) + 1) % 3
+		return _main(g, lot)})
+	opts.append({"t": "Книга лавки", "act": func(): return _book(g, lot)})
+	opts.append({"t": "Работник: " + ("нанять" if s["man"].is_empty() else String(s["man"]["nm"])), "act": func(): return _staff(g, lot)})
+	if int(s["due"]) > 0:
+		opts.append({"t": "Заплатить подать", "sub": "%d" % int(s["due"]), "act": func():
+			var no := pay_tax(g, lot)
+			var back := _main(g, lot)
+			if no != "":
+				back["line"] = no
+			return back})
+	elif not s["order"].is_empty():
+		opts.append({"t": "Заказ: %s" % String(g.GOODS[s["order"]["id"]]["name"]).to_lower(), "sub": "%d" % int(s["order"]["pay"]), "act": func(): return _deliver(g, lot)})
+	if opts.size() < 6:
+		opts.append({"t": "Уйти", "act": func(): return ""})
+	var hot: int = s["goods"].filter(func(x): return is_hot(g, x)).size()
+	var line := "Вещей %d, места на витрине %d. Слава %d из 100." % [s["goods"].size(), slots(lot), int(s["rep"])]
+	if hot > 0:
+		line += " Свежего краденого %d: его могут узнать ещё %s." % [hot, g._days(HOT)]
+	if s["man"].is_empty():
+		line += " Без работника торговля идёт, только пока ты здесь."
+	return {"line": line, "opts": opts}
+
+
+static func _back(g, lot: Dictionary) -> Dictionary:
+	return {"t": "Назад", "act": func(): return _main(g, lot)}
+
+
+static func _book(g, lot: Dictionary) -> Dictionary:
+	var words := []
+	for b in lot["shop"]["book"].slice(-5):
+		words.append("День %d: %s." % [int(b[0]), b[1]])
+	var s: Dictionary = lot["shop"]
+	if not s["order"].is_empty():
+		words.append("%s ищет: %s, даёт %d до дня %d." % [s["order"]["who"], String(g.GOODS[s["order"]["id"]]["name"]).to_lower(), int(s["order"]["pay"]), int(s["order"]["till"])])
+	return {"line": "\n".join(words) if not words.is_empty() else "Книга пустая: пока ничего не продано.", "opts": [_back(g, lot)]}
+
+
+static func _deliver(g, lot: Dictionary) -> Dictionary:
+	var s: Dictionary = lot["shop"]
+	var o: Dictionary = s["order"]
+	for i in s["goods"].size():
+		if s["goods"][i]["id"] == o["id"]:
+			s["goods"].remove_at(i)
+			s["till"] = int(s["till"]) + int(o["pay"])
+			s["rep"] = minf(100.0, float(s["rep"]) + 7.0)
+			note(g, lot, "%s забрал заказ за %d" % [o["who"], int(o["pay"])])
+			s["order"] = {}
+			g._sfx("good", null, 0.0)
+			var back := _main(g, lot)
+			back["line"] = "%s доволен. %d уже в кассе." % [o["who"], int(o["pay"])]
+			return back
+	return {"line": "%s ищет вещь: %s. Даёт %d, ждёт до дня %d. Откуда она возьмётся, он не спросит." % [o["who"], String(g.GOODS[o["id"]]["name"]).to_lower(), int(o["pay"]), int(o["till"])], "opts": [_back(g, lot)]}
+
+
+# ---------- работник ----------
+
+static func hands(g, lot: Dictionary) -> Array:
+	var r := RandomNumberGenerator.new()
+	r.seed = hash("%s %d hands" % [lot["id"], g.day_n])
+	var out := []
+	var from := r.randi() % MEN.size()
+	for k in 3:
+		var who: Array = MEN[(from + k * 3) % MEN.size()]
+		out.append({"nm": who[0], "style": who[1], "wage": [6, 12, 22][k], "sly": [0.42, 0.18, 0.03][k], "bond": k == 2})
+	return out
+
+
+static func _staff(g, lot: Dictionary) -> Dictionary:
+	var s: Dictionary = lot["shop"]
+	var m: Dictionary = s["man"]
+	if m.is_empty():
+		var opts := []
+		for w in hands(g, lot):
+			opts.append({"t": "%s%s" % [w["nm"], ", с поручителем" if w["bond"] else ""], "sub": "%d в день" % w["wage"], "act": func():
+				s["man"] = w
+				if g._is_day() and clerk(g) == null:
+					_clerk(g, lot)
+				note(g, lot, "нанят работник: %s" % w["nm"])
+				g._save()
+				var back := _main(g, lot)
+				back["line"] = "%s: «Не подведу, хозяин.»" % w["nm"]
+				return back})
+		opts.append(_back(g, lot))
+		return {"line": "Сегодня работу ищут трое. Дешёвый бывает нечист на руку, а за дорогого ручается мулла квартала.", "opts": opts}
+	var opts := []
+	if m.has("proof"):
+		opts.append({"t": "Верни всё и убирайся", "act": func(): return _judge(g, lot, "out")})
+		opts.append({"t": "Прощаю. Но в последний раз", "act": func(): return _judge(g, lot, "mercy")})
+		opts.append({"t": "Отработаешь: месяц за полцены", "act": func(): return _judge(g, lot, "debt")})
+	else:
+		opts.append({"t": "Ты у меня не воруешь?", "act": func(): return "Обижаешь, хозяин! Всё в книге." if int(m.get("took", 0)) == 0 or randf() < 0.75 else "Я?.. Нет! С чего ты взял? (Отводит глаза.)"})
+		opts.append({"t": "Рассчитать", "act": func(): return _judge(g, lot, "out")})
+	opts.append(_back(g, lot))
+	var line := "%s, %d в день." % [m["nm"], int(m["wage"])]
+	if m.has("proof"):
+		line = "Ты нашёл его тайник. %s бледнеет и молчит." % m["nm"]
+	elif int(m.get("took", 0)) > 0:
+		line += " В книге одно, в сундуке другое. После заката проследи, куда он ходит: крыши рядом."
+	return {"line": line, "opts": opts}
+
+
+static func _judge(g, lot: Dictionary, how: String) -> Dictionary:
+	var s: Dictionary = lot["shop"]
+	var m: Dictionary = s["man"]
+	var words := ""
+	match how:
+		"out":
+			_return(lot)
+			words = "%s ушёл." % m["nm"]
+			s["man"] = {}
+			var e = clerk(g)
+			if e != null:
+				e.gone = true
+		"mercy":
+			_return(lot)
+			m["sly"] = float(m["sly"]) * (0.25 if not m.has("forgiven") else 1.4)
+			m["forgiven"] = true
+			words = "«Век не забуду, хозяин»."
+			s["rep"] = minf(100.0, float(s["rep"]) + 2.0)
+		"debt":
+			_return(lot)
+			m["wage"] = maxi(3, int(m["wage"]) / 2)
+			m["sly"] = float(m["sly"]) * 0.7
+			words = "«Отработаю». Теперь %d в день." % m["wage"]
+	m.erase("proof")
+	m["took"] = 0
+	g._save()
+	var back := _main(g, lot)
+	back["line"] = words
+	return back
+
+
+static func _return(lot: Dictionary) -> void:
+	var m: Dictionary = lot["shop"]["man"]
+	var st: Dictionary = m.get("stash", {})
+	for x in st.get("goods", []):
+		lot["shop"]["goods"].append(x)
+	lot["shop"]["till"] = int(lot["shop"]["till"]) + int(st.get("coins", 0))
+	m["stash"] = {"goods": [], "coins": 0}
+
+
+# ---------- слежка: после заката он идёт к тайнику ----------
+
+static func street(g, _dt: float) -> void:
+	if g.net.there:
+		return
+	if sneak != null and (sneak.gone or sneak.dead):
+		sneak = null
+	if sneak != null or g.clock < g.DAY_END + 6.0 or g.clock > g.DUSK_END + 90.0:
+		return
+	for lot in g_yard().lots:
+		var m: Dictionary = lot["shop"]["man"]
+		if m.is_empty() or int(m.get("walk", -1)) == g.day_n or m.has("proof"):
+			continue
+		var st: Dictionary = m.get("stash", {})
+		if st.is_empty() or st["goods"].is_empty() and int(st["coins"]) == 0:
+			continue
+		var door := _door(g, lot)
+		if door == Vector2.INF or door.distance_to(g.hero.pos) > 760.0:
+			continue
+		m["walk"] = g.day_n
+		var goal := stash_at(g, lot, door)
+		if goal == Vector2.INF:
+			continue
+		var was: Vector2 = g.build_off
+		g.build_off = Vector2.ZERO
+		sneak = Strangers._man(g, m["style"], door.x / TS, door.y / TS + 0.5, _sneak, {"goal": goal, "door": door, "lot": lot["id"], "look": 0.0})
+		sneak.job.erase("day")
+		sneak.job["step"] = "go"
+		g.build_off = was
+		g._float("%s уходит с узлом" % m["nm"], door + Vector2(-70, -80), Color("ffd08a"))
+
+
+static func _door(g, lot: Dictionary) -> Vector2:
+	for d in g.houses.doors:
+		if d["id"] == lot["id"]:
+			return d["at"]
+	return Vector2.INF
+
+
+# тайник всегда на одном месте: ровный пол того же квартала, не близко
+static func stash_at(g, lot: Dictionary, door: Vector2) -> Vector2:
+	var r := RandomNumberGenerator.new()
+	r.seed = hash(lot["id"] + String(lot["shop"]["man"].get("nm", "")))
+	for k in 300:
+		var at := door + Vector2.from_angle(r.randf() * TAU) * r.randf_range(480.0, 1000.0)
+		var t: Vector2i = g.town.tile_of(at)
+		if not g.town.is_floor(t.x, t.y) or g.town.astar.is_point_solid(t) or g.town.closed.has(g.town.room_name_at(t.x, t.y)) or not g.air.outside(g, at):
+			continue
+		var way: Array = g.town.path(door + Vector2(0, 30), at)
+		if way.size() > 6 and way.size() < 60:
+			return g.town.center_of(t)
+	return Vector2.INF
+
+
+static func _sneak(g, e, dt: float) -> void:
+	var j: Dictionary = e.job
+	var h = g.hero
+	j["t"] += dt
+	j["look"] = float(j["look"]) - dt
+	if j["step"] == "back":
+		g._follow(e, j["door"], 110.0, dt)
+		if e.pos.distance_to(j["door"]) < 40.0 or j["t"] > 40.0:
+			e.gone = true
+		return
+	if j["step"] == "dig":
+		e.moving = false
+		if j["t"] > 2.4:
+			_leave_stash(g, j)
+			j["step"] = "back"
+			j["t"] = 0.0
+		return
+	# оглядывается: каждые три секунды замирает и смотрит назад
+	if j["look"] < 0.0 and j["look"] > -0.8:
+		e.moving = false
+		e.face += dt * 6.0
+		var d: float = e.pos.distance_to(h.pos)
+		var seen: bool = d < 260.0 and not g._hero_hidden() and h.ride == null and not (h.sneaking and d > 130.0) and g._los(e.pos, h.pos)
+		if seen:
+			g._float("Кто тут?.. Домой, домой.", e.pos + Vector2(-70, -110), Color("ffb0a0"))
+			g._say("Заметил тебя и повернул. Завтра попробуй тише, крадучись или по крышам.", 5.0)
+			j["step"] = "back"
+			j["t"] = 0.0
+		return
+	if j["look"] <= -0.8:
+		j["look"] = 3.0
+	g._follow(e, j["goal"], 86.0, dt)
+	if e.pos.distance_to(j["goal"]) < 26.0:
+		j["step"] = "dig"
+		j["t"] = 0.0
+	elif j["t"] > 60.0:
+		e.gone = true
+
+
+static func _leave_stash(g, j: Dictionary) -> void:
+	if g.props.any(func(p): return p.has("thief_stash") and not p.get("gone", false)):
+		return
+	var was: Vector2 = g.build_off
+	g.build_off = Vector2.ZERO
+	var at: Vector2 = j["goal"] / TS
+	var p := Places._use(g, "sack", at.x, at.y, [], "Тайник работника: забрать своё", func(gm, q): _find(gm, q, j["lot"]))
+	p["thief_stash"] = true
+	g.build_off = was
+	g._sfx("thud", j["goal"], -6.0)
+
+
+static func _find(g, p: Dictionary, id: String) -> void:
+	p["gone"] = true
+	p["kind"] = "deco"
+	p["taken"] = true
+	var lot: Dictionary = g_yard().lot_of(id)
+	if lot.is_empty() or lot["shop"]["man"].is_empty():
+		return
+	var m: Dictionary = lot["shop"]["man"]
+	var st: Dictionary = m.get("stash", {"goods": [], "coins": 0})
+	for x in st["goods"]:
+		g.hero.bag.append({"id": x["id"], "from": ""})
+	g.hero.coins += int(st["coins"])
+	g._fx_coins(p["pos"])
+	g._sfx("coins", null, 0.0)
+	g._say("Нашёл тайник: вещей %d, монет %d. Теперь поговори с ним в лавке." % [st["goods"].size(), int(st["coins"])], 6.0)
+	m["stash"] = {"goods": [], "coins": 0}
+	m["proof"] = true
+
+
+# ---------- рисование ----------
+
+static func draw_marks(g, c: CanvasItem, lot: Dictionary) -> void:
+	var e = clerk(g)
+	if e != null and lot["shop"]["man"].has("proof"):
+		c.draw_string(ThemeDB.fallback_font, e.pos + Vector2(-4, -112), "!", HORIZONTAL_ALIGNMENT_LEFT, -1, 26, Color("ffd76a"))

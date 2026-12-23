@@ -4,7 +4,7 @@ extends SceneTree
 #   --shot=папка/f.png --wait=99999 --district=city:bazaar --day --play="D .6; D+Shift .5; D+space .1; aim 200,-40; lmb .1; wait .3"
 # Шаг: клавиши через «+», потом сколько секунд держать. hold X / free X — зажать и отпустить. aim x,y — прицел от вора.
 # near вид [dx,dy] — встать у ближайшей такой вещи. at x,y — поставить вора (в плитках), call имя — вызвать подготовку из PREP. --every=N — каждый N-й кадр, --quiet — без снимков.
-const KEYS := {"W": KEY_W, "A": KEY_A, "S": KEY_S, "D": KEY_D, "Shift": KEY_SHIFT, "space": KEY_SPACE, "E": KEY_E, "V": KEY_V, "C": KEY_C, "Q": KEY_Q, "F": KEY_F, "G": KEY_G, "T": KEY_T, "R": KEY_R, "X": KEY_X, "Z": KEY_Z, "Tab": KEY_TAB, "1": KEY_1, "2": KEY_2, "3": KEY_3}
+const KEYS := {"W": KEY_W, "A": KEY_A, "S": KEY_S, "D": KEY_D, "Shift": KEY_SHIFT, "space": KEY_SPACE, "E": KEY_E, "V": KEY_V, "C": KEY_C, "Q": KEY_Q, "F": KEY_F, "G": KEY_G, "T": KEY_T, "R": KEY_R, "X": KEY_X, "B": KEY_B, "4": KEY_4, "Z": KEY_Z, "Tab": KEY_TAB, "1": KEY_1, "2": KEY_2, "3": KEY_3}
 var g
 var shot := ""
 var every := 3
@@ -97,6 +97,29 @@ func _step(line: String) -> void:
 		"dress": g.dress.on = w[1]
 		"story":     # story сцена,сцена — что вор уже видел
 			for id in w[1].split(","): g.story["seen"].append(id)
+		"yard":      # yard место[,вид x y,..] — купить двор, дать материал, поставить детали и войти
+			for d in g.houses.doors:
+				if d["kind"] == "mine" and d["cell"] == w[1]:
+					g.hero.pos = d["at"]
+					if g.Yard.lot_of(d["id"]).is_empty():
+						g.Yard.lots.append(g.Yard.make(d["id"], d["cell"]))
+					for r in g.Yard.res:
+						g.Yard.res[r] = 300
+					g.smithy.iron = 60
+					g.houses.enter(g, d)
+					for q in Array(line.split("|")).slice(1):
+						var b: PackedStringArray = q.strip_edges().split(" ")
+						g.Yard.put(g, g.Yard.here(g), Vector2i(int(b[1]), int(b[2])), b[0])
+					break
+		"goods":     # goods сколько — товар в лавку
+			for k in int(w[1]):
+				g.Yard.lots[0]["shop"]["goods"].append(g.Shop.ware(g, ["kumgan", "atlas", "lagan", "suzani", "farfor", "gilam"][k % 6], false))
+		"spot": g.hero.pos = g.Yard.foot(g, Vector2i(_v(w[1]))) - Vector2(0, 20)
+		"build": g.inp["build"] = true
+		"clerk":
+			g.Yard.lots[0]["shop"]["man"] = g.Shop.hands(g, g.Yard.lots[0])[int(w[1])]
+			g.Shop._clerk(g, g.Yard.lots[0])
+		"raid": g.Shop._storm(g, g.Yard.lots[0], w[1])
 		"gifts": g.Guide.own.assign(g.Guide.GIFTS.keys())
 		"hold": _press(w[1], true)
 		"free": _press(w[1], false)

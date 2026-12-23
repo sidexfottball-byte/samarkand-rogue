@@ -1,0 +1,425 @@
+extends RefCounted
+# Детали для своего двора (yard.gd). Клетка двора 48 точек мира, картинка рисуется кодом 32 точки на клетку.
+# Стена сама понимает соседей: спереди видно кладку, сзади только верх. Крыша ложится над закрытой комнатой.
+const F := preload("res://fine.gd")
+const K := 1.5
+const TALL := 44            # высота стены на картинке
+# cost — что уходит со склада; hp — сколько ударов выдержит; solid — не пройти; dark — не видно насквозь; low — ниже пояса
+const LIST := {
+	"fence": {"name": "Плетень", "cost": {"wood": 1}, "hp": 1, "solid": true, "low": true},
+	"clay_wall": {"name": "Глиняная стена", "cost": {"clay": 2}, "hp": 2, "solid": true, "dark": true, "wall": true},
+	"wood_wall": {"name": "Дощатая стена", "cost": {"wood": 2}, "hp": 2, "solid": true, "dark": true, "wall": true},
+	"brick_wall": {"name": "Кирпичная стена", "cost": {"brick": 2}, "hp": 4, "solid": true, "dark": true, "wall": true},
+	"stone_wall": {"name": "Каменная стена", "cost": {"stone": 2}, "hp": 6, "solid": true, "dark": true, "wall": true},
+	"window": {"name": "Окно с решёткой", "cost": {"brick": 1, "wood": 1}, "hp": 2, "solid": true, "wall": true},
+	"door": {"name": "Дверь", "cost": {"wood": 2}, "hp": 3, "wall": true},
+	"counter": {"name": "Прилавок на две вещи", "cost": {"wood": 2}, "hp": 2, "solid": true, "low": true, "slots": 2},
+	"shelf": {"name": "Полка на три вещи", "cost": {"wood": 3}, "hp": 2, "solid": true, "slots": 3},
+	"chest": {"name": "Сундук: прячет товар", "cost": {"wood": 3, "iron": 1}, "hp": 4, "solid": true, "low": true},
+	"sign": {"name": "Вывеска: зовёт людей", "cost": {"wood": 1}, "hp": 1, "solid": true, "low": true},
+	"lamp": {"name": "Фонарь", "cost": {"iron": 1}, "hp": 1, "solid": true},
+	"kennel": {"name": "Будка для пса", "cost": {"wood": 3}, "hp": 2, "solid": true, "low": true},
+	"stable": {"name": "Стойло для осла или коня", "cost": {"wood": 4}, "hp": 2, "low": true},
+	"cellar": {"name": "Погреб: ход в логово", "cost": {"stone": 4, "wood": 2}, "hp": 9, "low": true, "one": true},
+	"bench": {"name": "Топчан", "cost": {"wood": 2}, "hp": 1, "solid": true, "low": true},
+	"tree": {"name": "Тутовник", "cost": {"coins": 8}, "hp": 3, "solid": true},
+	"pot": {"name": "Цветок в горшке", "cost": {"clay": 1}, "hp": 1, "solid": true, "low": true},
+}
+const FLOORS := {
+	"planks": {"name": "Дощатый пол", "cost": {"wood": 1}},
+	"tiles": {"name": "Кирпичный пол", "cost": {"brick": 1}},
+	"rug": {"name": "Ковёр", "cost": {"coins": 6}},
+}
+# готовые части: список [вид, x, y] от левого верхнего угла; floor — чем выстлать внутри
+const KITS := {
+	"room": {"name": "Комната 5 на 4", "w": 5, "h": 4, "wall": "clay_wall", "door": 2, "windows": [], "floor": "planks", "more": []},
+	"shop": {"name": "Лавка 7 на 5", "w": 7, "h": 5, "wall": "clay_wall", "door": 3, "windows": [1, 5], "floor": "planks", "more": [["counter", 1, 2], ["counter", 2, 2], ["counter", 4, 2], ["counter", 5, 2]]},
+	"house": {"name": "Кирпичный дом 9 на 6", "w": 9, "h": 6, "wall": "brick_wall", "door": 4, "windows": [2, 6], "floor": "tiles", "more": [["shelf", 1, 1], ["shelf", 2, 1], ["shelf", 6, 1], ["shelf", 7, 1], ["counter", 2, 3], ["counter", 6, 3]]},
+	"yard": {"name": "Плетень 6 клеток", "w": 6, "h": 1, "row": "fence"},
+}
+const RES := {"wood": "дерево", "clay": "глина", "brick": "кирпич", "stone": "камень", "iron": "железо", "coins": "монеты"}
+const TINT := {"wood": Color("b98048"), "clay": Color("c98a5a"), "brick": Color("d88850"), "stone": Color("a8b0bc"), "iron": Color("c8d4e4"), "coins": Color("f4d03f")}
+
+static var cache := {}
+
+
+# из чего сложена готовая часть: клетки стен, двери, окна и начинка
+static func kit_cells(id: String) -> Array:
+	var k: Dictionary = KITS[id]
+	var out := []
+	for y in int(k["h"]):
+		for x in int(k["w"]):
+			if k.has("row"):
+				out.append([k["row"], x, y])
+				continue
+			var edge: bool = x == 0 or y == 0 or x == int(k["w"]) - 1 or y == int(k["h"]) - 1
+			if not edge:
+				continue
+			var what: String = k["wall"]
+			if y == int(k["h"]) - 1 and x == int(k["door"]):
+				what = "door"
+			elif y == int(k["h"]) - 1 and x in k["windows"]:
+				what = "window"
+			out.append([what, x, y])
+	for m in k.get("more", []):
+		out.append(m.duplicate())
+	return out
+
+
+static func kit_floor(id: String) -> Array:
+	var k: Dictionary = KITS[id]
+	var out := []
+	if k.has("floor"):
+		for y in range(1, int(k["h"])):
+			for x in range(1, int(k["w"]) - 1):
+				if y < int(k["h"]) - 1 or x == int(k["door"]):
+					out.append([k["floor"], x, y])
+	return out
+
+
+static func price(id: String) -> Dictionary:
+	if LIST.has(id):
+		return LIST[id]["cost"]
+	if FLOORS.has(id):
+		return FLOORS[id]["cost"]
+	var sum := {}
+	for c in kit_cells(id):
+		_add(sum, LIST[c[0]]["cost"])
+	for c in kit_floor(id):
+		_add(sum, FLOORS[c[0]]["cost"])
+	return sum
+
+
+static func _add(sum: Dictionary, more: Dictionary) -> void:
+	for r in more:
+		sum[r] = int(sum.get(r, 0)) + int(more[r])
+
+
+static func name_of(id: String) -> String:
+	return (LIST[id] if LIST.has(id) else (FLOORS[id] if FLOORS.has(id) else KITS[id]))["name"]
+
+
+# ---------- картинки ----------
+
+static func tex(name: String) -> ImageTexture:
+	if not cache.has(name):
+		cache[name] = ImageTexture.create_from_image(_make(name))
+	return cache[name]
+
+
+static func spr(c: CanvasItem, name: String, foot: Vector2, mod := Color.WHITE, k := K) -> void:
+	var t := tex(name)
+	var s: Vector2 = t.get_size() * k
+	c.draw_texture_rect(t, Rect2((foot - Vector2(s.x * 0.5, s.y)).round(), s), false, mod)
+
+
+static func _make(name: String) -> Image:
+	var bits := name.split(":")
+	match bits[0]:
+		"cap": return _cap(bits[1])
+		"face": return _face(bits[1])
+		"door": return _door(bits[1] == "open")
+		"window": return _window()
+		"roof": return _roof()
+		"floor": return _floor(bits[1])
+		"rubble": return F.rim(_rubble())
+	return F.rim(_thing(bits[0]))
+
+
+const CLAY := Color("c9925f")
+const BRICK := Color("c9793f")
+const STONE := Color("98a0ac")
+
+
+static func _base(kind: String) -> Color:
+	return {"clay_wall": CLAY, "wood_wall": F.WOOD, "brick_wall": BRICK, "stone_wall": STONE}.get(kind, CLAY)
+
+
+# верх стены
+static func _cap(kind: String) -> Image:
+	var i := F.blank(32, 32)
+	var c := _base(kind)
+	F.box(i, 0, 0, 32, 32, F.tone(c, 0.12))
+	for y in 32:
+		for x in 32:
+			var n := F.h(x / 3, y / 2, 7)
+			F.px(i, x, y, F.tone(c, 0.10 + (n - 0.5) * 0.12))
+	if kind == "wood_wall":
+		for x in [0, 8, 16, 24]:
+			F.box(i, x, 0, 1, 32, F.tone(c, -0.18))
+	elif kind in ["brick_wall", "stone_wall"]:
+		for y in [0, 10, 21]:
+			F.box(i, 0, y, 32, 1, F.tone(c, -0.16))
+			F.box(i, (y * 7) % 32, y, 1, 11, F.tone(c, -0.16))
+	F.box(i, 0, 0, 32, 1, F.tone(c, 0.3))
+	F.box(i, 0, 30, 32, 2, F.tone(c, -0.12))
+	return i
+
+
+# лицо стены
+static func _face(kind: String) -> Image:
+	var i := F.blank(32, TALL)
+	var c := _base(kind)
+	match kind:
+		"wood_wall":
+			for k in 4:
+				var t := F.tone(c, [-0.04, 0.05, -0.1, 0.0][k])
+				F.box(i, k * 8, 0, 8, TALL, t)
+				F.box(i, k * 8, 0, 1, TALL, F.tone(c, -0.3))
+				F.box(i, k * 8 + 1, 0, 1, TALL, F.tone(c, 0.14))
+				F.px(i, k * 8 + 4, 5, F.INK)
+				F.px(i, k * 8 + 4, TALL - 8, F.INK)
+				for y in range(9, TALL - 9, 7):
+					F.box(i, k * 8 + 3 + (y + k) % 3, y, 1, 4, F.tone(c, -0.18))
+			F.box(i, 0, 9, 32, 3, F.tone(F.BEAM, 0.05))
+			F.box(i, 0, TALL - 14, 32, 3, F.tone(F.BEAM, 0.05))
+		"brick_wall", "stone_wall":
+			var hgt := 6 if kind == "brick_wall" else 9
+			var wid := 11 if kind == "brick_wall" else 16
+			F.box(i, 0, 0, 32, TALL, F.tone(c, -0.32))
+			var row := 0
+			for y in range(0, TALL, hgt):
+				for x in range(-wid + (row % 2) * wid / 2, 32, wid):
+					var t := F.tone(c, (F.h(x, y, 3) - 0.5) * 0.3)
+					for v in range(y, mini(TALL, y + hgt - 1)):
+						for u in range(maxi(0, x), mini(32, x + wid - 1)):
+							F.px(i, u, v, t if v > y else F.tone(t, 0.16))
+				row += 1
+			if kind == "brick_wall":
+				# пояс голубой плитки
+				for k in 4:
+					F.box(i, k * 8, 7, 7, 5, Color("2f8f9a") if k % 2 == 0 else Color("e8dcc0"))
+		_:
+			for y in TALL:
+				for x in 32:
+					var n := F.h(x / 2, y / 2, 5) * 0.6 + F.h(x, y, 9) * 0.4
+					F.px(i, x, y, F.tone(c, (n - 0.5) * 0.14 - 0.10 * float(y) / TALL))
+			for k in 7:
+				var at := Vector2(F.h(k, 1, 2) * 30.0, 6 + F.h(k, 2, 2) * (TALL - 12))
+				F.line(i, at, at + Vector2(3, 1), 1, F.tone(Color("e6c88a"), -0.05))      # солома в глине
+			for x in [6, 22]:
+				F.ell(i, x, 6, 2.4, 2.4, F.tone(F.WOOD, -0.2))
+				F.ell(i, x, 5.6, 1.5, 1.5, F.tone(F.WOOD, 0.1))
+	F.box(i, 0, 0, 32, 2, F.tone(c, 0.26))
+	for x in 32:
+		F.soft(i, x, 2, -0.25)
+	F.box(i, 0, TALL - 4, 32, 4, F.tone(c, -0.28))
+	return i
+
+
+static func _door(open: bool) -> Image:
+	var i := F.blank(32, TALL)
+	F.box(i, 0, 0, 32, TALL, Color(0, 0, 0, 0))
+	F.box(i, 0, 0, 4, TALL, F.BEAM)
+	F.box(i, 28, 0, 4, TALL, F.BEAM)
+	F.box(i, 0, 0, 32, 5, F.tone(F.BEAM, 0.1))
+	F.box(i, 0, 0, 32, 1, F.tone(F.BEAM, 0.35))
+	if open:
+		F.box(i, 4, 5, 24, TALL - 5, Color(0.08, 0.05, 0.09, 0.55))
+		F.box(i, 4, 5, 5, TALL - 5, F.tone(F.WOOD, -0.1))
+		F.box(i, 8, 5, 1, TALL - 5, F.INK)
+		return i
+	for s in 2:
+		var x := 4 + s * 12
+		F.box(i, x, 5, 12, TALL - 5, F.tone(F.WOOD, 0.02 - 0.06 * s))
+		F.box(i, x, 5, 1, TALL - 5, F.INK)
+		F.box(i, x + 3, 9, 6, 12, F.tone(F.WOOD, -0.22))
+		F.box(i, x + 4, 10, 4, 10, F.tone(F.WOOD, 0.14))
+		F.box(i, x + 3, 25, 6, 13, F.tone(F.WOOD, -0.22))
+		F.box(i, x + 4, 26, 4, 11, F.tone(F.WOOD, 0.14))
+	F.ell(i, 14, 24, 1.6, 1.6, F.GOLD)
+	F.ell(i, 18, 24, 1.6, 1.6, F.GOLD)
+	return i
+
+
+static func _window() -> Image:
+	var i := _face("clay_wall")
+	F.box(i, 6, 10, 20, 22, F.BEAM)
+	F.box(i, 8, 12, 16, 18, Color("33405a"))
+	F.box(i, 8, 12, 16, 5, Color("4a6078"))
+	for k in 4:
+		F.box(i, 10 + k * 4, 12, 1, 18, F.tone(F.WOOD, 0.1))
+	for k in 3:
+		F.box(i, 8, 16 + k * 5, 16, 1, F.tone(F.WOOD, 0.1))
+	F.box(i, 5, 32, 22, 3, F.tone(F.WOOD, 0.2))
+	return i
+
+
+static func _roof() -> Image:
+	var i := F.blank(32, 32)
+	var c := Color("bd8a5a")
+	for y in 32:
+		for x in 32:
+			var n := F.h(x / 2, y / 2, 21) * 0.7 + F.h(x, y, 4) * 0.3
+			F.px(i, x, y, F.tone(c, (n - 0.5) * 0.12))
+	for k in 5:
+		var at := Vector2(F.h(k, 7, 1) * 28.0, F.h(k, 9, 1) * 30.0)
+		F.line(i, at, at + Vector2(4, 1), 1, F.tone(Color("e2c488"), 0.0))
+	return i
+
+
+static func _floor(kind: String) -> Image:
+	var i := F.blank(32, 32)
+	match kind:
+		"planks":
+			for k in 4:
+				var t := F.tone(F.WOOD, [0.06, -0.03, 0.02, -0.07][k])
+				F.box(i, 0, k * 8, 32, 8, t)
+				F.box(i, 0, k * 8, 32, 1, F.tone(t, -0.26))
+				F.box(i, (k * 13 + 5) % 32, k * 8, 1, 8, F.tone(t, -0.26))
+				F.box(i, (k * 9 + 3) % 22, k * 8 + 4, 9, 1, F.tone(t, -0.1))
+		"tiles":
+			F.box(i, 0, 0, 32, 32, F.tone(BRICK, -0.22))
+			for y in 4:
+				for x in 2:
+					var t := F.tone(BRICK, 0.08 + (F.h(x, y, 11) - 0.5) * 0.18)
+					F.box(i, x * 16 + (y % 2) * 8 - (16 if x * 16 + (y % 2) * 8 > 24 else 0), y * 8, 15, 7, t)
+					F.box(i, x * 16 + (y % 2) * 8, y * 8, 15, 7, t)
+		_:
+			F.box(i, 0, 0, 32, 32, Color("8e2433"))
+			for k in 3:
+				var g := 2 + k * 3
+				for s in 2:
+					F.box(i, g, g + s * (31 - g * 2), 32 - g * 2, 1, [Color("efbe75"), Color("2f8f9a"), Color("f4e6c0")][k])
+					F.box(i, g + s * (31 - g * 2), g, 1, 32 - g * 2, [Color("efbe75"), Color("2f8f9a"), Color("f4e6c0")][k])
+			F.ell(i, 16, 16, 4, 4, Color("efbe75"))
+			F.ell(i, 16, 16, 2, 2, Color("8e2433"))
+	return i
+
+
+static func _rubble() -> Image:
+	var i := F.blank(36, 24)
+	for k in 16:
+		var at := Vector2(5 + F.h(k, 3, 8) * 24.0, 10 + F.h(k, 5, 8) * 10.0)
+		var c: Color = [BRICK, CLAY, F.WOOD, STONE][k % 4]
+		F.box(i, int(at.x), int(at.y), 5, 3, F.tone(c, -0.05))
+		F.box(i, int(at.x), int(at.y), 5, 1, F.tone(c, 0.15))
+	return i
+
+
+static func _thing(kind: String) -> Image:
+	match kind:
+		"fence":
+			var i := F.blank(34, 30)
+			for k in 4:
+				F.box(i, 2 + k * 9, 4 + k % 2, 3, 24, F.tone(F.WOOD, -0.15))
+				F.box(i, 2 + k * 9, 4 + k % 2, 1, 24, F.tone(F.WOOD, 0.15))
+			for k in 5:
+				for x in range(1, 33):
+					F.box(i, x, 9 + k * 4 + (1 if (x / 9 + k) % 2 == 0 else 0), 1, 2, F.tone(Color("b08a54"), -0.08 * (k % 2)))
+			return i
+		"counter":
+			var i := F.blank(34, 32)
+			F.box(i, 1, 8, 32, 8, F.tone(F.WOOD, 0.16))
+			F.box(i, 1, 8, 32, 1, F.tone(F.WOOD, 0.4))
+			F.box(i, 1, 16, 32, 14, F.tone(F.WOOD, -0.12))
+			for k in 4:
+				F.box(i, 1 + k * 8, 16, 1, 14, F.tone(F.WOOD, -0.36))
+			# сюзане свисает с прилавка
+			F.box(i, 8, 14, 18, 11, Color("a8283c"))
+			F.box(i, 8, 24, 18, 2, F.GOLD)
+			F.ell(i, 17, 19, 3.4, 3.4, Color("f4e6c0"))
+			F.ell(i, 17, 19, 1.8, 1.8, Color("2f8f9a"))
+			return i
+		"shelf":
+			var i := F.blank(34, 52)
+			F.box(i, 1, 1, 32, 49, F.tone(F.WOOD, -0.32))
+			F.box(i, 1, 1, 3, 49, F.WOOD)
+			F.box(i, 30, 1, 3, 49, F.WOOD)
+			for k in 4:
+				F.box(i, 1, 1 + k * 15, 32, 3, F.tone(F.WOOD, 0.14))
+				F.box(i, 1, 1 + k * 15, 32, 1, F.tone(F.WOOD, 0.36))
+			return i
+		"chest":
+			var i := F.blank(34, 28)
+			F.box(i, 3, 9, 28, 17, F.tone(F.WOOD, -0.08))
+			F.ell(i, 17, 9, 14, 6, F.tone(F.WOOD, 0.12))
+			F.box(i, 3, 13, 28, 1, F.INK)
+			for x in [6, 25]:
+				F.box(i, x, 5, 3, 21, Color("7d8794"))
+				F.box(i, x, 5, 1, 21, Color("b8c4d0"))
+			F.box(i, 14, 11, 6, 7, F.GOLD)
+			F.box(i, 16, 14, 2, 3, F.INK)
+			return i
+		"sign":
+			var i := F.blank(34, 40)
+			F.box(i, 15, 14, 4, 25, F.tone(F.WOOD, -0.18))
+			F.box(i, 2, 3, 30, 15, F.tone(F.WOOD, 0.08))
+			F.box(i, 2, 3, 30, 1, F.tone(F.WOOD, 0.38))
+			F.box(i, 4, 5, 26, 11, Color("1f6f78"))
+			F.ell(i, 17, 10, 4.4, 4.2, F.GOLD)
+			F.ell(i, 17, 10, 2.8, 2.6, Color("1f6f78"))
+			F.box(i, 7, 9, 4, 2, F.GOLD)
+			F.box(i, 23, 9, 4, 2, F.GOLD)
+			return i
+		"lamp":
+			var i := F.blank(22, 50)
+			F.box(i, 9, 14, 4, 34, F.tone(F.WOOD, -0.25))
+			F.box(i, 6, 45, 10, 4, F.tone(F.WOOD, -0.1))
+			F.box(i, 5, 3, 12, 13, Color("5a4a3c"))
+			F.box(i, 7, 5, 8, 9, Color("ffd27a"))
+			F.box(i, 9, 7, 4, 6, Color("fff4c8"))
+			F.box(i, 7, 1, 8, 2, Color("5a4a3c"))
+			return i
+		"kennel":
+			var i := F.blank(36, 34)
+			F.box(i, 5, 13, 26, 19, F.tone(F.WOOD, -0.04))
+			for y in [17, 22, 27]:
+				F.box(i, 5, y, 26, 1, F.tone(F.WOOD, -0.26))
+			for k in 11:
+				F.box(i, 17 - k * 16 / 10 - 2, 3 + k, k * 32 / 10 + 5, 1, F.tone(BRICK, 0.05 * (k % 3)))
+			F.ell(i, 18, 25, 6.4, 7.5, F.INK)
+			F.box(i, 11, 26, 14, 6, F.INK)
+			return i
+		"stable":
+			var i := F.blank(64, 58)
+			for x in [3, 58]:
+				F.box(i, x, 14, 4, 42, F.tone(F.WOOD, -0.2))
+				F.box(i, x, 14, 1, 42, F.tone(F.WOOD, 0.12))
+			for k in 12:
+				F.box(i, 1, 3 + k, 62, 1, F.tone(Color("d0a858"), 0.12 - 0.03 * k + 0.05 * (k % 2)))
+			for x in range(2, 62, 4):
+				F.box(i, x, 14, 2, 3 + (x / 4) % 3, Color("c09a4c"))
+			F.box(i, 36, 42, 20, 9, F.tone(F.WOOD, -0.1))
+			F.ell(i, 46, 42, 9, 3.4, Color("d8c060"))
+			return i
+		"cellar":
+			var i := F.blank(38, 32)
+			F.box(i, 2, 4, 34, 26, F.tone(STONE, -0.1))
+			F.box(i, 2, 4, 34, 2, F.tone(STONE, 0.24))
+			F.box(i, 6, 8, 26, 19, Color("1a1220"))
+			for k in 4:
+				F.box(i, 7, 10 + k * 5, 24, 3, F.tone(STONE, -0.12 - 0.1 * (3 - k)))
+			return i
+		"bench":
+			var i := F.blank(40, 28)
+			F.box(i, 2, 8, 36, 9, Color("a8283c"))
+			for k in 5:
+				F.box(i, 4 + k * 7, 8, 3, 9, [Color("efbe75"), Color("2f8f9a")][k % 2])
+			F.box(i, 2, 17, 36, 4, F.tone(F.WOOD, 0.08))
+			for x in [4, 32]:
+				F.box(i, x, 21, 4, 6, F.tone(F.WOOD, -0.2))
+			return i
+		"tree":
+			var i := F.blank(56, 74)
+			F.box(i, 25, 42, 6, 30, F.tone(F.WOOD, -0.25))
+			F.box(i, 26, 42, 2, 30, F.tone(F.WOOD, 0.02))
+			for k in 26:
+				var a := k * 2.4
+				var r := 4.0 + 17.0 * sqrt(k / 26.0)
+				var at := Vector2(28 + cos(a) * r, 26 + sin(a) * r * 0.85)
+				F.ell(i, at.x, at.y, 7, 6, F.tone(Color("5a9a48"), 0.14 - 0.012 * at.y))
+			for k in 9:
+				F.ell(i, 14 + F.h(k, 1, 4) * 30, 12 + F.h(k, 2, 4) * 28, 1.4, 1.8, Color("5a2048"))
+			return i
+		"pot":
+			var i := F.blank(26, 34)
+			F.box(i, 7, 20, 12, 12, F.tone(CLAY, -0.05))
+			F.box(i, 5, 18, 16, 4, F.tone(CLAY, 0.12))
+			for k in 9:
+				var a := k * 2.4
+				F.ell(i, 13 + cos(a) * 6.0, 12 + sin(a) * 5.0, 3.4, 3.2, F.tone(Color("4f9a50"), 0.05 * (k % 3)))
+			for k in 5:
+				F.ell(i, 6 + k * 3.6, 7 + (k * 5) % 8, 1.8, 1.8, [Color("f0607a"), Color("ffd76a")][k % 2])
+			return i
+	return F.blank(8, 8)

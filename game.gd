@@ -640,6 +640,8 @@ var convoy = preload("res://convoy.gd").new()      # караван между �
 const Weak := preload("res://weak.gd")
 const Prowl := preload("res://prowl.gd")
 const Mate := preload("res://mate.gd")
+const Yard := preload("res://yard.gd")
+const Shop := preload("res://shop.gd")
 const Dress := preload("res://dress.gd")
 var dress = Dress.new()                            # наряды по сюжету
 var bounty = preload("res://bounty.gd").new()      # награда за голову и плакаты
@@ -733,6 +735,9 @@ func _ready() -> void:
 		Opt.saves = true
 		Opt.read()
 		get_tree().auto_accept_quit = false      # крестик окна сначала спросит, если есть что терять
+		Weak.restore(null)
+		Mate.restore(null)
+		Yard.restore(null)
 		Fest.restore(null)
 		Dwellers.restore(null)
 		Guide.restore(null)
@@ -1134,6 +1139,7 @@ func _apply_save(d: Dictionary) -> bool:
 	dress.restore(self, d.get("dress", null))
 	Weak.restore(d.get("weak", null))
 	Mate.restore(d.get("mate", null))
+	Yard.restore(d.get("yard", null))
 	seized = d["seized"] if d.get("seized") is Dictionary else {}
 	return true
 
@@ -1145,7 +1151,7 @@ func _save() -> void:
 		return      # файл не прочитался: пустой игрой его не затираем
 	if mode == "lair":
 		_remember_stock_hand()
-	var data := JSON.stringify({"streets": streets.data(), "houses": houses.data(), "tutor": tutor.data(), "bank": bank + den.pending_price, "walls": wall_known, "own_purse": own_purse, "guests": guests, "runs": runs, "up": up, "day": daytime, "blades": blades_own, "scripts": scripts, "hunger": hunger, "clock": clock, "day_n": day_n, "rooms": rooms_open, "furn": furn_stock, "placed": placed, "rested": rested, "clothes": clothes_own, "worn": worn, "stash": stash, "heat": heat, "bounty": bounty.data(), "dress": dress.data(), "weak": Weak.data(), "mate": Mate.data(), "seized": seized, "museum": museum.data(), "hot_stock": hot_stock, "hot_slots": hot_slots, "jail": jail, "beds": beds, "pantry": pantry, "garden_day": garden_day, "pen": _pen_with_walkers(), "dest": dest, "first_out": first_out, "seen": places_seen, "name": hero_name, "story": story, "diff": difficulty, "kit": kit, "kits": kits_own, "inv": stock_inv, "inventory_hand": stock_hand, "larder": larder, "furn_pos": furn_pos,"hall_v2":true, "decor": decor.slice(0, decor.size() - (1 if den.pending_price > 0 else 0)), "sling_start": true, "inspect": _inspect_data(), "smith": smithy.data(), "runes": runes.data(), "strangers": Strangers.data(), "fest": Fest.data(), "dwellers": Dwellers.data(), "guide": Guide.data(), "night": night.data()})
+	var data := JSON.stringify({"streets": streets.data(), "houses": houses.data(), "tutor": tutor.data(), "bank": bank + den.pending_price, "walls": wall_known, "own_purse": own_purse, "guests": guests, "runs": runs, "up": up, "day": daytime, "blades": blades_own, "scripts": scripts, "hunger": hunger, "clock": clock, "day_n": day_n, "rooms": rooms_open, "furn": furn_stock, "placed": placed, "rested": rested, "clothes": clothes_own, "worn": worn, "stash": stash, "heat": heat, "bounty": bounty.data(), "dress": dress.data(), "weak": Weak.data(), "mate": Mate.data(), "yard": Yard.data(), "seized": seized, "museum": museum.data(), "hot_stock": hot_stock, "hot_slots": hot_slots, "jail": jail, "beds": beds, "pantry": pantry, "garden_day": garden_day, "pen": _pen_with_walkers(), "dest": dest, "first_out": first_out, "seen": places_seen, "name": hero_name, "story": story, "diff": difficulty, "kit": kit, "kits": kits_own, "inv": stock_inv, "inventory_hand": stock_hand, "larder": larder, "furn_pos": furn_pos,"hall_v2":true, "decor": decor.slice(0, decor.size() - (1 if den.pending_price > 0 else 0)), "sling_start": true, "inspect": _inspect_data(), "smith": smithy.data(), "runes": runes.data(), "strangers": Strangers.data(), "fest": Fest.data(), "dwellers": Dwellers.data(), "guide": Guide.data(), "night": night.data()})
 	# пишем рядом и подменяем: свет погас посреди записи — старое сохранение цело
 	var f := FileAccess.open(save_path + ".new", FileAccess.WRITE)
 	if f == null:
@@ -2855,6 +2861,10 @@ func _poll_input() -> void:
 	inp["map"] = _jp(KEY_M)
 	inp["cover"] = _jp(KEY_C)
 	inp["call"] = _jp(KEY_G)
+	inp["build"] = _jp(KEY_B)
+	inp["mask"] = _jp(KEY_X)
+	inp["wheel"] = wheel
+	wheel = 0
 	inp["kick"] = _jp(KEY_V)
 	inp["torch"] = Input.is_key_pressed(KEY_R)
 	if coop:
@@ -3086,6 +3096,8 @@ func _update_play(dt: float) -> void:
 		return
 	Talk.update(self, dt)
 	Fest.pull(self, dt)
+	Yard.input(self, dt)
+	Shop.tick(self)
 	_update_hero(dt)
 	parkour.update(self)
 	torch.update(self, dt)
@@ -3102,6 +3114,7 @@ func _update_play(dt: float) -> void:
 		Fest.update(self, dt)
 		night.update(self, dt)
 		Prowl.update(self, dt)
+		Shop.street(self, dt)
 	elif lvl.key == "deep":
 		deep.update(self, dt)
 	elif houses.on:
@@ -3186,6 +3199,8 @@ func go_home(tunnel := false) -> void:
 			return
 	var empty: bool = pending_ending == "" and not _can_use_hatch()
 	museum.keep(self)
+	Yard.unload(self, false)
+	Shop.take_bag(self)
 	var total := hero.coins + _bag_value()
 	if pending_ending != "" and story.get("ending", "") == "":
 		story["ending"] = pending_ending
@@ -4434,6 +4449,7 @@ func _give_back() -> String:
 
 func _arrest(msg: String) -> void:
 	msg += _seize()
+	Yard.drop_all()
 	houses.leave(self, Vector2.INF, true)
 	_pets_home()
 	stock_inv = []      # при аресте всё отбирают
@@ -7135,6 +7151,7 @@ func draw_hud(c: CanvasItem) -> void:
 	if hero.trade != null and mode == "play":
 		_draw_trade(c)
 	if mode == "play":
+		Yard.draw_hud(self, c, f)
 		Talk.draw(self, c, f)
 	# курсор-прицел
 	if live and mode == "play" and hero.trade == null and Talk.on == null and pause.open == "" and not pause.is_game_paused() and not hero.dead:
@@ -7346,6 +7363,7 @@ func _update_lair(dt: float, key_enter: bool) -> void:
 		_update_scene(key_enter)
 		return
 	hero.t += dt
+	Shop.tick(self)
 	sleep_t = maxf(0.0, sleep_t - dt)
 	if clock + dt >= CYCLE:
 		day_n += 1       # рассвет застал дома: день сменился и здесь
@@ -8873,7 +8891,7 @@ func _loot_total() -> int:
 
 func _can_use_hatch() -> bool:
 	var h := hero
-	return streets.cargo or h.coins > h.purse_left or trophies > 0 or smithy.bag > 0 or not h.bag.is_empty() or not h.furn.is_empty() or not h.found.is_empty() \
+	return Yard.load_n() > 0 or streets.cargo or h.coins > h.purse_left or trophies > 0 or smithy.bag > 0 or not h.bag.is_empty() or not h.furn.is_empty() or not h.found.is_empty() \
 		or not h.letters.is_empty() or not h.new_clothes.is_empty() or not h.food_loot.is_empty() or h.pets.any(func(a): return not a.get("own", false)) or _new_arms()
 
 
@@ -11240,6 +11258,7 @@ var sfx_job := -1
 # новая игра или копия: сцена собирается заново, поэтому от старой игры ничего не остаётся
 static var fresh_start := {}
 static var net = preload("res://net.gd").new()      # игра с другом по Wi-Fi: переживает пересборку сцены
+var wheel := 0                # колесо мыши за кадр: в стройке листает детали
 var foreign := false          # вор в чужом городе: это состояние не сохраняем
 func _restart(start: Dictionary) -> void:
 	menu.waiting = true
@@ -11362,11 +11381,14 @@ func _input(event: InputEvent) -> void:
 		Pix.Props.forget([Pix._texs, Pix._fines, load("res://house_art.gd")._texs])
 		return
 	if live and mode=="play" and event is InputEventKey and event.pressed and not event.echo:
-		if event.keycode>=KEY_1 and event.keycode<=KEY_9:
+		if event.keycode>=KEY_1 and event.keycode<=KEY_9 and not Yard.building:
 			arsenal.cycle(self,0,event.keycode-KEY_1+1)
 	if live and mode=="play" and pause.open=="" and event is InputEventMouseButton and event.pressed:
 		if event.button_index in [MOUSE_BUTTON_WHEEL_UP,MOUSE_BUTTON_WHEEL_DOWN] and hero.trade==null:
-			arsenal.cycle(self,1 if event.button_index==MOUSE_BUTTON_WHEEL_DOWN else -1)
+			if Yard.building:
+				wheel=1 if event.button_index==MOUSE_BUTTON_WHEEL_DOWN else -1
+			else:
+				arsenal.cycle(self,1 if event.button_index==MOUSE_BUTTON_WHEEL_DOWN else -1)
 	if event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT:
 		_left_double_pending = event.pressed and event.double_click
 	if pause.open == "inv" and event is InputEventMouseButton and event.pressed:
