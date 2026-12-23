@@ -872,6 +872,9 @@ func _load_save() -> void:
 	if FileAccess.file_exists(save_path):
 		var f := FileAccess.open(save_path, FileAccess.READ)
 		var d = JSON.parse_string(f.get_as_text())
+		if not d is Dictionary:
+			# испорченный файл не затираем новой игрой: вдруг его ещё можно спасти
+			DirAccess.copy_absolute(save_path, save_path.trim_suffix(".json") + "_bad.json")
 		if d is Dictionary:
 			streets.restore(d.get("streets", {}))
 			houses.restore(d.get("houses", {}))
@@ -1026,10 +1029,18 @@ func _save() -> void:
 		return      # на уроке вещи и деньги ненастоящие
 	if mode == "lair":
 		_remember_stock_hand()
-	var f := FileAccess.open(save_path, FileAccess.WRITE)
+	var data := JSON.stringify({"streets": streets.data(), "houses": houses.data(), "tutor": tutor.data(), "bank": bank, "runs": runs, "up": up, "day": daytime, "blades": blades_own, "scripts": scripts, "hunger": hunger, "clock": clock, "day_n": day_n, "rooms": rooms_open, "furn": furn_stock, "placed": placed, "rested": rested, "clothes": clothes_own, "worn": worn, "stash": stash, "heat": heat, "hot_stock": hot_stock, "hot_slots": hot_slots, "jail": jail, "beds": beds, "pantry": pantry, "garden_day": garden_day, "pen": pen, "dest": dest, "seen": places_seen, "name": hero_name, "story": story, "diff": difficulty, "kit": kit, "kits": kits_own, "inv": stock_inv, "inventory_hand": stock_hand, "larder": larder, "furn_pos": furn_pos,"hall_v2":true, "decor": decor, "sling_start": true, "music": music_on, "smith": smithy.data(), "runes": runes.data(), "strangers": Strangers.data(), "night": night.data()})
+	# пишем рядом и подменяем: свет погас посреди записи — старое сохранение цело
+	var f := FileAccess.open(save_path + ".new", FileAccess.WRITE)
 	if f == null:
 		return
-	f.store_string(JSON.stringify({"streets": streets.data(), "houses": houses.data(), "tutor": tutor.data(), "bank": bank, "runs": runs, "up": up, "day": daytime, "blades": blades_own, "scripts": scripts, "hunger": hunger, "clock": clock, "day_n": day_n, "rooms": rooms_open, "furn": furn_stock, "placed": placed, "rested": rested, "clothes": clothes_own, "worn": worn, "stash": stash, "heat": heat, "hot_stock": hot_stock, "hot_slots": hot_slots, "jail": jail, "beds": beds, "pantry": pantry, "garden_day": garden_day, "pen": pen, "dest": dest, "seen": places_seen, "name": hero_name, "story": story, "diff": difficulty, "kit": kit, "kits": kits_own, "inv": stock_inv, "inventory_hand": stock_hand, "larder": larder, "furn_pos": furn_pos,"hall_v2":true, "decor": decor, "sling_start": true, "music": music_on, "smith": smithy.data(), "runes": runes.data(), "strangers": Strangers.data(), "night": night.data()}))
+	f.store_string(data)
+	f.close()
+	if DirAccess.rename_absolute(save_path + ".new", save_path) != OK:
+		f = FileAccess.open(save_path, FileAccess.WRITE)
+		if f == null:
+			return
+		f.store_string(data)
 	autosave_elapsed = 0.0
 
 
@@ -6593,7 +6604,7 @@ func draw_hud(c: CanvasItem) -> void:
 		var ready := 1.0-hero.armor_cd/18 if worn.body=="lamellar" else 1.0-hero.roll_cd/0.5
 		Frame.bar(c,Rect2(x+5,59,39,4),clampf(ready,0,1),Color("6fe4d2"))
 	Pix.spr_center(c, "coin", Vector2(48, 81), 3)
-	c.draw_string(f, Vector2(66, 89), "%d" % hero.coins, HORIZONTAL_ALIGNMENT_LEFT, 72.0, 22, Color("f4d03f"))
+	_ink(c, f, Vector2(66, 89), "%d" % hero.coins, HORIZONTAL_ALIGNMENT_LEFT, 72.0, 22, Color("f4d03f"))
 	var dtx: Dictionary = DTEXT[DISTRICTS[district]]
 	if hero.key or town != null and trophies > 0:
 		# цель у вора: золотой ключик вместо длинной надписи
@@ -6619,15 +6630,15 @@ func draw_hud(c: CanvasItem) -> void:
 	c.draw_string(f, Vector2(0, 63), ctext, HORIZONTAL_ALIGNMENT_RIGHT, 1250.0, 15, Color("ffe08a"))
 	var ry := 94.0
 	if _is_day() and wanted:
-		c.draw_string(f, Vector2(0, ry), "Тебя ищут!", HORIZONTAL_ALIGNMENT_RIGHT, 1250.0, 16, Color("ff6a5a"))
+		_ink(c, f, Vector2(0, ry), "Тебя ищут!", HORIZONTAL_ALIGNMENT_RIGHT, 1250.0, 16, Color("ff6a5a"))
 		ry += 20.0
 	elif heat > 0:
-		c.draw_string(f, Vector2(0, ry), "Розыск %d" % heat, HORIZONTAL_ALIGNMENT_RIGHT, 1250.0, 14, Color("ff9a7a"))
+		_ink(c, f, Vector2(0, ry), "Розыск %d" % heat, HORIZONTAL_ALIGNMENT_RIGHT, 1250.0, 14, Color("ff9a7a"))
 		ry += 20.0
 	if town != null:
 		ry = _draw_way(c, f, ry)
 	if streets.task() != "":
-		c.draw_string(f, Vector2(0, ry), streets.task(), HORIZONTAL_ALIGNMENT_RIGHT, 1250.0, 14, Color("86e5d1"))
+		_ink(c, f, Vector2(0, ry), streets.task(), HORIZONTAL_ALIGNMENT_RIGHT, 1250.0, 14, Color("86e5d1"))
 	arsenal.draw(self,c,get_viewport().get_mouse_position())
 	# краденое в мешке: красная метка — торговец узнает (клеймо)
 	if not hero.bag.is_empty():
@@ -6701,6 +6712,12 @@ func draw_hud(c: CanvasItem) -> void:
 
 
 # под часами: куда идти домой и к метке на карте
+# надпись без подложки: тёмный ободок, чтобы читалась и на светлой мостовой днём
+func _ink(c: CanvasItem, f: Font, at: Vector2, text: String, side: int, width: float, size: int, col: Color) -> void:
+	c.draw_string_outline(f, at, text, side, width, size, 5, Color(0.07, 0.05, 0.05, 0.85))
+	c.draw_string(f, at, text, side, width, size, col)
+
+
 func _draw_way(c: CanvasItem, f: Font, y: float) -> float:
 	var list := [["Дом", (town.cell_off("home") + Vector2(40.0, 14.6)) * TS]]
 	if town.mark != "" and town.mark != lvl.key:
@@ -6714,8 +6731,9 @@ func _draw_way(c: CanvasItem, f: Font, y: float) -> float:
 		var v := to.normalized()
 		var side := Vector2(-v.y, v.x)
 		var o := Vector2(1240, y - 5)
+		c.draw_colored_polygon(PackedVector2Array([o + v * 13.0, o - v * 9.5 + side * 9.5, o - v * 5.0, o - v * 9.5 - side * 9.5]), Color(0.07, 0.05, 0.05, 0.85))
 		c.draw_colored_polygon(PackedVector2Array([o + v * 9.0, o - v * 6.0 + side * 6.0, o - v * 2.5, o - v * 6.0 - side * 6.0]), Color("ffe08a"))
-		c.draw_string(f, Vector2(0, y), String(it[0]), HORIZONTAL_ALIGNMENT_RIGHT, 1222.0, 14, Color("f1ddb2"))
+		_ink(c, f, Vector2(0, y), String(it[0]), HORIZONTAL_ALIGNMENT_RIGHT, 1222.0, 14, Color("f1ddb2"))
 		y += 20.0
 	return y
 
