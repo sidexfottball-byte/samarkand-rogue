@@ -616,6 +616,8 @@ var heat := 0                 # насколько вора ищут: шумны
 var hot_stock := {}           # краденая мебель в запасе: id -> сколько
 var hot_slots: Array = []     # места в доме, где стоит краденая мебель
 var inspect = null            # обыск: {"q": вопросы, "i": текущий, "fails": провалы, "log": итог}
+var own_purse := 0           # кошелёк дома, когда вас двое: сундук общий, это своё
+var guests := {}             # кошельки друзей, что приходили по сети: имя -> монеты
 var jail = null               # зиндан: {"days": осталось, "served": отсижено, "dig": ночей подкопа, "robbed": логово обнесли}
 var stash_sel := 0
 var beds: Array = []          # грядки: {"crop": "" или id, "grow": дней роста, "dry": дней без полива, "watered": последний день полива, "rot": сгнило}
@@ -916,6 +918,11 @@ func _load_save() -> void:
 			Strangers.restore(d.get("strangers", {}))
 			night.restore(d.get("night", {}))
 			bank = int(d.get("bank", 0))
+			own_purse = maxi(0, int(d.get("own_purse", 0)))
+			var gu = d.get("guests", {})
+			if gu is Dictionary:
+				for nm in gu:
+					guests[String(nm)] = maxi(0, int(gu[nm]))
 			runs = int(d.get("runs", 0))
 			daytime = bool(d.get("day", false))
 			hunger = clampf(float(d.get("hunger", 100.0)), 0.0, 100.0)
@@ -1062,7 +1069,7 @@ func _save() -> void:
 		return      # на уроке вещи и деньги ненастоящие, в чужом городе вор в гостях
 	if mode == "lair":
 		_remember_stock_hand()
-	var data := JSON.stringify({"streets": streets.data(), "houses": houses.data(), "tutor": tutor.data(), "bank": bank, "runs": runs, "up": up, "day": daytime, "blades": blades_own, "scripts": scripts, "hunger": hunger, "clock": clock, "day_n": day_n, "rooms": rooms_open, "furn": furn_stock, "placed": placed, "rested": rested, "clothes": clothes_own, "worn": worn, "stash": stash, "heat": heat, "hot_stock": hot_stock, "hot_slots": hot_slots, "jail": jail, "beds": beds, "pantry": pantry, "garden_day": garden_day, "pen": pen, "dest": dest, "first_out": first_out, "seen": places_seen, "name": hero_name, "story": story, "diff": difficulty, "kit": kit, "kits": kits_own, "inv": stock_inv, "inventory_hand": stock_hand, "larder": larder, "furn_pos": furn_pos,"hall_v2":true, "decor": decor, "sling_start": true, "inspect": _inspect_data(), "smith": smithy.data(), "runes": runes.data(), "strangers": Strangers.data(), "night": night.data()})
+	var data := JSON.stringify({"streets": streets.data(), "houses": houses.data(), "tutor": tutor.data(), "bank": bank, "own_purse": own_purse, "guests": guests, "runs": runs, "up": up, "day": daytime, "blades": blades_own, "scripts": scripts, "hunger": hunger, "clock": clock, "day_n": day_n, "rooms": rooms_open, "furn": furn_stock, "placed": placed, "rested": rested, "clothes": clothes_own, "worn": worn, "stash": stash, "heat": heat, "hot_stock": hot_stock, "hot_slots": hot_slots, "jail": jail, "beds": beds, "pantry": pantry, "garden_day": garden_day, "pen": pen, "dest": dest, "first_out": first_out, "seen": places_seen, "name": hero_name, "story": story, "diff": difficulty, "kit": kit, "kits": kits_own, "inv": stock_inv, "inventory_hand": stock_hand, "larder": larder, "furn_pos": furn_pos,"hall_v2":true, "decor": decor, "sling_start": true, "inspect": _inspect_data(), "smith": smithy.data(), "runes": runes.data(), "strangers": Strangers.data(), "night": night.data()})
 	# пишем рядом и подменяем: свет погас посреди записи — старое сохранение цело
 	var f := FileAccess.open(save_path + ".new", FileAccess.WRITE)
 	if f == null:
@@ -1233,8 +1240,11 @@ func _new_run(begin_excursion: bool = true) -> void:
 		elif not (DISTRICTS[to_d] in DAY_DISTRICTS):
 			daytime = false
 		if daytime:
-			var purse := mini(bank, 60)
-			bank -= purse
+			var purse := mini(own_purse if net.den.on(self) else bank, 60)
+			if net.den.on(self):
+				own_purse -= purse
+			else:
+				bank -= purse
 			hero.coins = purse
 			hero.purse0 = purse
 			_save()
@@ -4233,6 +4243,9 @@ func _interact_target(include_house := false) -> Dictionary:
 	var h := hero
 	if h.ride != null:
 		return {}          # на канате и на бегу по крышам руки заняты
+	var pit: Dictionary = net.den.pit_target(self)
+	if not pit.is_empty():
+		return pit
 	var can_route: bool = include_house and not autotest and streets.place == "street" and hero_drag == null and h.sell == null and h.faint_t <= 0 and h.atk_t <= 0
 	if can_route:
 		var doorway: Dictionary = streets.access_target(h.pos,22.0)
@@ -4889,9 +4902,13 @@ func _bank_loot(amount: int) -> void:
 			_remember_stock_hand()
 		hero.weapon = null
 	stock_inv = hero.inv.duplicate(true)
-	var room := maxi(0, _bank_cap() - bank)
-	bank_overflow = maxi(0, amount - room)
-	bank += mini(amount, room)
+	net.den.bring(self)
+	if net.den.on(self):
+		net.den.pocket(self, amount)
+	else:
+		var room := maxi(0, _bank_cap() - bank)
+		bank_overflow = maxi(0, amount - room)
+		bank += mini(amount, room)
 	runs += 1
 	for cl in hero.new_clothes:
 		if not (cl in clothes_own):
@@ -5824,7 +5841,10 @@ func _draw_world() -> void:
 			"p2":
 				_draw_p2()
 			"net":
-				net.draw_ghost(self)
+				if it[2] is Vector2:
+					net.den.draw_pit(self)
+				else:
+					net.draw_ghost(self)
 	# ценники поверх вещей: мешок или кувшин впереди их не закроет
 	for tag: Array in price_tags:
 		var tw: float = ThemeDB.fallback_font.get_string_size(tag[1], HORIZONTAL_ALIGNMENT_LEFT, -1, 12).x + 12.0
@@ -6941,6 +6961,8 @@ func _enter_lair() -> void:
 	mode_t = 0.0
 	lair_sel = 0
 	den.enter()
+	if came == "dead":
+		net.den.caught(self)
 	# дома инвентарь — это то, что донесено
 	hero.inv = stock_inv
 	_restore_stock_hand()
@@ -6955,7 +6977,7 @@ func _enter_lair() -> void:
 	lair_msg = ""
 	lair_msg_t = 0.0
 	if came == "win":
-		_lair_say("Добыча в тайнике.")
+		_lair_say("Добыча у тебя. В общий сундук положишь сам, если захочешь." if net.den.on(self) else "Добыча в тайнике.")
 	elif came == "dead":
 		_lair_say("Еле унёс ноги.")
 	if scribe_news != "":
@@ -6968,12 +6990,12 @@ func _enter_lair() -> void:
 		# схватили: стража отводит вора в зиндан
 		heat += 1
 		var jd: int = int(DIFFS[difficulty]["jail"])
-		var lost := int(float(bank) * float(DIFFS[difficulty]["bank_loss"]))
+		var lost := 0 if net.den.on(self) else int(float(bank) * float(DIFFS[difficulty]["bank_loss"]))
 		bank -= lost
 		_to_jail(jd, "Стража схватила вора и бросила в зиндан на %s.%s" % ["день" if jd == 1 else _days(jd), (" Из тайника растащили %d монет." % lost) if lost > 0 else ""])
-	elif came == "win" and not scn and randf() < _inspect_chance():
+	elif came == "win" and not scn and not foreign and randf() < _inspect_chance():
 		_start_inspect()
-	if not booting:
+	if not booting and not foreign:
 		_story_check()
 
 
@@ -6996,8 +7018,10 @@ func _update_lair(dt: float, key_enter: bool) -> void:
 		clock = fposmod(clock + dt, CYCLE)
 	lair_msg_t -= dt
 	_garden_sync()
+	net.den.alone(self)
 	if jail != null:
-		_update_jail()
+		if not net.den.jail(self, dt):
+			_update_jail()
 		return
 	if inspect != null:
 		_update_inspect(dt)
@@ -7077,6 +7101,9 @@ func _draw_lair_hud(c: CanvasItem) -> void:
 	c.draw_string(f, Vector2(68, 48), "%d / %d" % [bank, _bank_cap()], HORIZONTAL_ALIGNMENT_LEFT, 156.0, 20, Color("f4d03f"))
 	_draw_sun_icon(c, Vector2(50, 66))
 	c.draw_string(f, Vector2(76, 72), "день %d, %s" % [day_n, _clock_text()], HORIZONTAL_ALIGNMENT_LEFT, 150.0, 14, Color(1, 1, 1, 0.75))
+	if net.den.on(self):
+		Frame.panel(c, Rect2(24, 92, 214, 34))
+		c.draw_string(f, Vector2(38, 115), "твой кошелёк: %d" % own_purse, HORIZONTAL_ALIGNMENT_LEFT, 190.0, 17, Color("f4d03f"))
 	if lair_msg_t > 0.0 and lair_msg != "":
 		var a := clampf(lair_msg_t, 0.0, 1.0)
 		var sz := f.get_multiline_string_size(lair_msg, HORIZONTAL_ALIGNMENT_CENTER, 640.0, 17, 2)
@@ -9943,6 +9970,7 @@ func _answer_inspect(k: int, roll: float = -1.0) -> bool:
 
 func _to_jail(days: int, msg: String) -> void:
 	jail = {"days": days, "served": 0, "dig": 0, "robbed": false}
+	net.den.sentence(self)
 	zindan.enter()
 	inspect = null
 	hunger = minf(hunger, 70.0)
@@ -9963,6 +9991,8 @@ func _jail_act(k: int, roll: float = -1.0) -> bool:
 	if roll < 0.0:
 		roll = randf()
 	var night := not _clock_is_day()
+	if net.den.on(self):
+		return net.den.jail_act(self, k, roll)
 	match k:
 		0:
 			_jail_day()

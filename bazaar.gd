@@ -209,7 +209,10 @@ static func send(g, p: Dictionary) -> void:
 	var home := n - int(ceilf(n * FEE))
 	g.hero.coins = 0
 	g.hero.bag = g.hero.bag.filter(func(it): return int(g.GOODS[it["id"]].get("value", 0)) == 0)
-	g.bank += home
+	if g.net.den.on(g):
+		g.own_purse += home
+	else:
+		g.bank += home
 	g._save()
 	g._sfx("coin", null, 0.0)
 	g._fx_coins(p["pos"])

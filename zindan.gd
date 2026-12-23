@@ -47,7 +47,7 @@ func objects(g) -> Array:
 		out.append({"kind": "hole", "pos": HOLE, "r": 80.0, "verb": "копать"})
 	if key:
 		out.append({"kind": "door", "pos": DOOR, "r": 90.0, "verb": "отпереть"})
-	return out
+	return g.net.den.jail_objects(g, out)
 
 
 func nearest(list: Array) -> Dictionary:
@@ -247,12 +247,14 @@ func draw(g, c) -> void:
 func hud(g, c) -> void:
 	var f := ThemeDB.fallback_font
 	c.draw_rect(Rect2(30, 22, 200, 60), Color(0, 0, 0, 0.55))
-	c.draw_string(f, Vector2(42, 48), "Зиндан: %s" % g._days(int(g.jail["days"])), HORIZONTAL_ALIGNMENT_LEFT, -1, 20, Color("ff8a70"))
+	c.draw_string(f, Vector2(42, 48), g.net.den.jail_title(g) if g.net.den.on(g) else "Зиндан: %s" % g._days(int(g.jail["days"])), HORIZONTAL_ALIGNMENT_LEFT, -1, 20, Color("ff8a70"))
 	g._draw_sun_icon(c, Vector2(54, 66))
 	c.draw_string(f, Vector2(76, 72), "день %d, %s" % [g.day_n, g._clock_text()], HORIZONTAL_ALIGNMENT_LEFT, 150.0, 14, Color(1, 1, 1, 0.75))
 	# что вообще можно сделать, чтобы выйти
 	var way := "Отпереть дверь: ключ у тебя" if key else ("День: дать монет надзирателю у решётки или ждать ночи у окошка" if g._clock_is_day() \
 		else "Ночь: стащить ключ у спящего надзирателя или копать пол в углу")
+	if g.net.den.on(g) and not key:
+		way = g.net.den.jail_hint()
 	var ww := f.get_string_size(way, HORIZONTAL_ALIGNMENT_LEFT, -1, 16).x
 	c.draw_rect(Rect2(640.0 - ww / 2.0 - 12.0, 28, ww + 24.0, 28), Color(0, 0, 0, 0.55))
 	c.draw_string(f, Vector2(640.0 - ww / 2.0, 47), way, HORIZONTAL_ALIGNMENT_LEFT, -1, 16, Color("f0dcae"))

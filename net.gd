@@ -6,7 +6,7 @@ extends RefCounted
 const Lanes := preload("res://lanes.gd")
 const Lvl := preload("res://level.gd")
 const TS := 48.0
-const PROTO := 1               # поменялись письма: поднять, старые копии не войдут
+const PROTO := 2               # поменялись письма: поднять, старые копии не войдут
 static var port := 27431       # игра (ENet); проверки берут другие, чтобы идти рядом
 static var seek_port := 27432  # «есть кто?» от друга
 const RATE := 0.05             # своя поза уходит 20 раз в секунду
@@ -16,9 +16,9 @@ const LETTER_MAX := 4096
 const FLOOD := 300             # больше писем в секунду честная игра не шлёт
 const BAD_MAX := 20
 enum {OFF, HOST, GUEST}
-enum Msg {HELLO = 1, WELCOME, REFUSE, READY, POSE, PROP, THING, HOME, CELL, MEN, STRIKE, REACH, NOISE, SHOT}
+enum Msg {HELLO = 1, WELCOME, REFUSE, READY, POSE, PROP, THING, HOME, CELL, MEN, STRIKE, REACH, NOISE, SHOT, DEN, ASK, GIVE, RESCUE}
 enum Why {NONE, VERSION, BUSY, CLOSED}
-enum Place {STREET, HOUSE, DEEP, LAIR, AWAY}
+enum Place {STREET, HOUSE, DEEP, LAIR, AWAY, JAIL}
 const DIFFS := ["pickpocket", "shadow", "base"]
 const WORN := ["", "chapan", "uniform", "lamellar", "leather"]
 const DODGES := ["tumble", "sidestep", "retreat", "rush", "somersault", "wallflip", "landing"]
@@ -53,6 +53,7 @@ var host_time := -1.0              # сколько прожил город хо
 var news := ""                     # что сказать в главном меню после пересборки сцены
 var wait_t := 0.0
 var men = preload("res://net_men.gd").new(self)          # общая стража
+var den = preload("res://net_den.gd").new(self)          # общее логово, сундук и зиндан
 var me = null                      # свой вор, пока на его месте чужой
 var swapped := false               # сейчас на месте своего вора стоит чужой
 var world = preload("res://net_world.gd").new(self)      # общие вещи, дома и утро
@@ -226,6 +227,7 @@ func _forget_friend() -> void:
 	bad = 0
 	world.drop()
 	men.drop()
+	den.drop()
 
 
 func guest() -> bool:
@@ -299,6 +301,7 @@ func tick(g, dt: float) -> void:
 	_move_ghost(g, dt)
 	world.tick(g, dt)
 	men.tick(g, dt)
+	den.tick(g, dt)
 	if far == null:
 		return
 	if guest():
@@ -468,6 +471,14 @@ func _read(g, peer: ENetPacketPeer, data: PackedByteArray) -> void:
 				good = there and men.on_noise(g, l)
 			Msg.SHOT:
 				good = there and men.on_shot(g, l)
+			Msg.DEN:
+				good = there and den.on_den(g, l)
+			Msg.ASK:
+				good = there and den.on_ask(g, l)
+			Msg.GIVE:
+				good = there and den.on_give(g, l)
+			Msg.RESCUE:
+				good = there and den.on_rescue(g, l)
 	if not good:
 		_blame(peer, 1)
 
@@ -510,6 +521,7 @@ func _on_hello(g, peer: ENetPacketPeer, l: Letter) -> bool:
 	p.s.put_float(g.clock)
 	p.s.put_u8(maxi(0, DIFFS.find(g.difficulty)))
 	p.s.put_u16(mini(g.runs, 65535))
+	p.s.put_u32(clampi(int(g.guests.get(nm, 0)), 0, 100000))      # что осталось в кошельке с прошлого раза
 	var seen: Array = g.story["seen"].slice(0, 80)
 	p.s.put_u8(seen.size())
 	for id in seen:
@@ -523,7 +535,7 @@ func _on_welcome(g, l: Letter) -> bool:
 	var days := []
 	for n in 16:
 		days.append(l.u16())
-	var w := {"salt": salt, "days": days, "host": clean_name(l.text(NAME_MAX)), "day": l.u16(), "clock": l.num(0.0, g.CYCLE), "diff": DIFFS[mini(l.u8(), DIFFS.size() - 1)], "runs": l.u16(), "seen": [], "name": clean_name(g.hero_name)}
+	var w := {"salt": salt, "days": days, "host": clean_name(l.text(NAME_MAX)), "day": l.u16(), "clock": l.num(0.0, g.CYCLE), "diff": DIFFS[mini(l.u8(), DIFFS.size() - 1)], "runs": l.u16(), "purse": l.u32(), "seen": [], "name": clean_name(g.hero_name)}
 	var known: Array = g.STORY_SCENES.keys() + g.LETTER_SPOTS.keys().map(func(k): return "letter_" + k)
 	for k in l.u8():
 		var id := l.text(24)
@@ -551,6 +563,7 @@ func dress(g) -> void:
 	g.clock = fposmod(welcome["clock"], g.CYCLE)
 	g.difficulty = welcome["diff"]
 	g.runs = welcome["runs"]
+	g.own_purse = clampi(welcome["purse"], 0, 100000)
 	g.story["seen"] = welcome["seen"]
 	g.tutor.done = true
 	g.tutor.schooled = true
@@ -592,7 +605,7 @@ func clock_step(g, dt: float) -> float:
 
 func _where(g) -> int:
 	if g.mode == "lair":
-		return Place.LAIR
+		return Place.LAIR if g.jail == null else Place.JAIL
 	if not g.mode in ["play", "dead", "win"] or g.school.active or g.streets.place != "street":
 		return Place.AWAY
 	if g.lvl.key == "deep":
@@ -609,19 +622,21 @@ func _home(g) -> int:
 func pose(g) -> PackedByteArray:
 	var h = g.hero
 	var p := Pen.new(Msg.POSE)
-	p.s.put_u8(_where(g))
+	var place := _where(g)
+	var at: Vector2 = g.den.pos if place == Place.LAIR else h.pos      # дома вор ходит по логову, а не по карте
+	p.s.put_u8(place)
 	p.s.put_u32(_home(g))
 	p.s.put_u16(g.day_n)
 	p.s.put_float(g.clock)
-	p.s.put_float(h.pos.x)
-	p.s.put_float(h.pos.y)
-	p.s.put_float(wrapf(h.face, -PI, PI))
+	p.s.put_float(at.x)
+	p.s.put_float(at.y)
+	p.s.put_float(wrapf(g.den.face.angle() if place == Place.LAIR else h.face, -PI, PI))
 	var step: Vector2 = h.step_dir.limit_length(20.0)
 	p.s.put_float(step.x)
 	p.s.put_float(step.y)
-	p.s.put_u8(int(h.gait) % 12)
+	p.s.put_u8(int(g.den.gait if place == Place.LAIR else h.gait) % 12)
 	var bits := 0
-	for it in [[h.moving, Bit.MOVING], [h.sneaking, Bit.SNEAK], [h.dead, Bit.DEAD], [h.hide != null, Bit.HIDDEN], [h.steal != null, Bit.STEAL],
+	for it in [[g.den.motion.length() > 0.0 if place == Place.LAIR else h.moving, Bit.MOVING], [h.sneaking, Bit.SNEAK], [h.dead, Bit.DEAD], [h.hide != null, Bit.HIDDEN], [h.steal != null, Bit.STEAL],
 			[h.pick != null, Bit.PICK], [g._wearing("doppi"), Bit.DOPPI], [h.reverse_cut, Bit.REVERSE], [h.spin, Bit.SPIN], [h.fired, Bit.FIRED],
 			[h.cover_t > 0.0, Bit.LIE], [h.faint_t > 0.0, Bit.FAINT], [h.throwing, Bit.THROW], [h.hurt_t > 0.0, Bit.HURT],
 			[not g._stolen_active() and not g._blade_active(), Bit.OWN], [g.wanted, Bit.WANTED], [h.burned, Bit.BURNED], [h.crowd, Bit.CROWD]]:
@@ -657,7 +672,7 @@ func _on_pose(g, l: Letter) -> bool:
 	var dodge := l.u8()
 	var roll := [l.num(0.0, 5.0), l.num(0.05, 5.0)]
 	var swung := l.u8()
-	if not l.done() or place > Place.AWAY or gait > 11 or coat >= WORN.size() or arm >= g.WEAPONS.size() or dodge >= DODGES.size():
+	if not l.done() or place > Place.JAIL or gait > 11 or coat >= WORN.size() or arm >= g.WEAPONS.size() or dodge >= DODGES.size():
 		return false
 	if role == GUEST:
 		host_time = maxf(host_time, life)
@@ -792,6 +807,8 @@ func bodies(g) -> Array:
 func ents(g, list: Array) -> void:
 	if seen_by(g):
 		list.append([ghost.pos.y, "net", ghost])
+	if there and _where(g) == Place.STREET and den.pit_pos(g).distance_to(g.hero.pos) < 1400.0:
+		list.append([den.pit_pos(g).y - 60.0, "net", Vector2.ZERO])
 
 
 func draw_ghost(g) -> void:
@@ -807,10 +824,12 @@ func draw_over(g, c: CanvasItem) -> void:
 
 
 # строка под часами: где друг. Стрелку к нему рисует _draw_way
-func way(_g) -> Array:
+func way(g) -> Array:
 	if not with_friend():
 		return []
-	var tail: String = {Place.HOUSE: " (в доме)", Place.DEEP: " (в подземелье)", Place.LAIR: " (в логове)", Place.AWAY: " (отошёл)"}.get(ghost_at["place"], "")
+	var tail: String = {Place.HOUSE: " (в доме)", Place.DEEP: " (в подземелье)", Place.LAIR: " (в логове)", Place.AWAY: " (отошёл)", Place.JAIL: " (в зиндане)"}.get(ghost_at["place"], "")
+	if ghost_at["place"] == Place.JAIL and g.town != null:
+		return [friend_name + tail, den.pit_pos(g)]
 	return [friend_name + tail, last_street if ghost_at["place"] != Place.STREET else ghost.pos]
 
 

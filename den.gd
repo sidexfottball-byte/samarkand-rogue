@@ -188,6 +188,8 @@ func objects(g) -> Array:
 	_pets(g, out)
 	g.smithy.objects(g, out)
 	g.runes.objects(g, out)
+	if g.net.den.on(g):
+		g.net.den.objects(g, out)
 	return out
 
 
@@ -838,6 +840,8 @@ func draw(g, c) -> void:
 	Masonry.rug(c,Vector2(864,627),Vector2(440,120),Color("276268"))
 	var list := objects(g)
 	var order := list.duplicate()
+	if g.net.den.friend_here(g):
+		order.append({"kind": "friend", "pos": g.net.ghost.pos})
 	order.sort_custom(func(a, b): return a["pos"].y < b["pos"].y)
 	var near := nearest(list)
 	# №14 — доска только до принятия. №15 и другие подсказки рисуются точно прежним путём.
@@ -995,6 +999,8 @@ func _draw_prompt(g, c, o: Dictionary) -> void:
 func _draw_object(g, c, o: Dictionary) -> void:
 	var p: Vector2 = o["pos"]
 	match o["kind"]:
+		"friend":
+			g.net.den.draw_friend(g, c)
 		"elder_stone":
 			g.runes.draw_home(g, c, p)
 		"anvil", "melt":

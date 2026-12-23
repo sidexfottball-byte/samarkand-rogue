@@ -203,7 +203,7 @@ func _guest() -> void:
 	_ok("joined", await _until(func(): return g.net.joined, 15.0), g.net.news)
 	await _boot(was)
 	_ok("inside", g.foreign and g.mode == "play" and g.town != null and g.hero_name == "Тимур", [g.mode, g.hero_name])
-	_ok("host_world", g.day_n == 4 and (absf(g.clock - 300.0) < 90.0 or part == "chase") and g.difficulty == "shadow" and g.bank == 0, [g.day_n, g.clock, g.difficulty])
+	_ok("host_world", g.day_n == 4 and (absf(g.clock - 300.0) < 90.0 or part == "chase") and g.difficulty == "shadow" and g.own_purse == 0, [g.day_n, g.clock, g.difficulty])
 	_ok("sees_host", await _until(func(): return g.net.with_friend(), 10.0) and g.net.friend_name == "Рустам", g.net.friend_name)
 	g.god = true
 	if part != "meet":
@@ -401,6 +401,126 @@ func _men_guest() -> void:
 # ---------- съёмка: один крадёт, за другим погоня (только с --pics) ----------
 
 # зажать клавиши на столько игровых секунд и снимать каждый кадр
+# логово: дома оба, вещь по виду
+func _home() -> void:
+	g._enter_lair()
+	g.scene = null
+	g.inspect = null
+
+
+func _use(kind: String, alt := false, id := "") -> void:
+	for o in g.den.objects(g):
+		if o["kind"] == kind and (id == "" or o.get("id", "") == id):
+			g.den.use(g, o, alt)
+			return
+	_ok("вещь " + kind + id, false)
+
+
+func _den_mark(tag: String) -> void:
+	var kits: Array = g.kits_own.duplicate()
+	var clothes: Array = g.clothes_own.duplicate()
+	kits.sort()
+	clothes.sort()
+	print("NET_SET %s %s %d %s %s %s %d" % [who, tag, g.bank, kits, clothes, g.UPGRADES.map(func(u): return g._up(u["id"])), int(g.placed.size())])
+
+
+func _den_host() -> void:
+	var pal = g.net.den
+	g.placed["living:0"] = "kovyor"
+	_home()
+	_ok("друг дома", await _until(func(): return pal.friend_here(g), 20.0))
+	_ok("добыча не в сундуке", g.bank == 60 and g.own_purse == 0, [g.bank, g.own_purse])
+	_ok("друг положил", await _until(func(): return g.bank == 160, 20.0), g.bank)
+	_ok("форма в логове", "uniform" in g.clothes_own, g.clothes_own)
+	_ok("друг купил нож", await _until(func(): return "knife" in g.kits_own, 20.0) and g.bank == 160 - int(g.KITS["knife"]["cost"]), [g.kits_own, g.bank])
+	var was: int = g.bank
+	_use("chest", true)
+	_ok("взял себе", g.own_purse == mini(50, was) and g.bank == was - g.own_purse, [g.own_purse, g.bank])
+	await _act([KEY_A, KEY_S], 0.7)
+	await _wait(0.8)
+	_den_mark("логово")
+	# друг в зиндане: идём во дворец
+	_ok("друг попался", await _until(func(): return pal.friend_caught(), 30.0), g.net.ghost_at)
+	g._new_run()
+	g.scene = null
+	g.hero.pos = pal.pit_pos(g) + Vector2(0, 60)
+	g.town.tick = 0.0
+	await _wait(1.0)
+	_ok("яма рядом", not pal.pit_target(g).is_empty() and g._interact_target(true).get("type", "") == "use", g._interact_target(true))
+	var near := _around(g.hero.pos, 900.0)
+	print("NET стражи у ямы ", near.map(func(e): return int(e.pos.distance_to(g.hero.pos))))
+	for e in near:
+		e.stun = 30.0
+	await _key(KEY_E)
+	await _film(1.2)
+	await _until(func(): return pal.haul >= 1.0, 5.0)
+	_ok("тянет", pal.haul >= 1.0)
+	print("NET тянул ", pal.haul, " hurt ", g.hero.hurt_t, " ушёл ", g.hero.pos.distance_to(pal.haul_at))
+	_ok("друг на воле", await _until(func(): return g.net.seen_by(g), 10.0) and g.net.ghost.pos.distance_to(g.hero.pos) < 200.0, g.net.ghost_at)
+	await _film(1.5)
+	_ok("друг ушёл", await _until(func(): return not g.net.there, 40.0))
+	_ok("кошелёк друга записан", int(g.guests.get("Тимур", -1)) > 0, g.guests)
+	g.own_purse = 30
+	var purse: int = g.own_purse
+	was = g.bank
+	_home()
+	await _wait(0.5)
+	_ok("один: своё в сундуке", purse > 0 and g.bank == was + purse and g.own_purse == 0, [purse, was, g.bank, g.own_purse])
+	g._save()
+	var d = JSON.parse_string(FileAccess.get_file_as_string(SAVE))
+	_ok("сохранение хозяина", int(d["bank"]) == g.bank and d["name"] == "Рустам" and d["guests"].has("Тимур") and "knife" in d["kits"], d)
+
+
+func _den_guest() -> void:
+	var before := FileAccess.get_file_as_string(SAVE)
+	var pal = g.net.den
+	_ok("логово хозяина", await _until(func(): return g.bank == 60 and g.placed.has("living:0"), 10.0), [g.bank, g.placed])
+	g.hero.coins = 200
+	g.ever_chase = true
+	g.hero.new_clothes = ["uniform"]
+	g.go_home()
+	_ok("дошёл", g.mode == "win", g.mode)
+	_home()
+	_ok("добыча своя", g.own_purse == 200 and g.bank == 60, [g.own_purse, g.bank])
+	_ok("хозяин дома", await _until(func(): return pal.friend_here(g), 20.0))
+	await _wait(1.0)
+	_use("chest")
+	_use("chest")
+	_ok("положил сам", g.own_purse == 100 and await _until(func(): return g.bank == 160, 3.0), [g.own_purse, g.bank])
+	_use("bed")
+	_ok("чужое хозяйство", g.sleep_t <= 0.0 and g.bank == 160)
+	await _wait(1.0)
+	_use("kit", false, "knife")
+	_ok("нож куплен", await _until(func(): return "knife" in g.kits_own, 5.0), g.kits_own)
+	_use("kit", false, "knife")
+	_ok("нож с собой", g.kit == "knife", g.kit)
+	await _act([KEY_D, KEY_S], 0.7)
+	await _wait(2.3)
+	_den_mark("логово")
+	# схватили с добычей, друг вытащит
+	g._new_run()
+	g.scene = null
+	g.hero.coins = 77
+	g.hero.inv = [{"k": "weapon", "id": "sabre", "dur": 3, "max": 5, "src": ""}]
+	var purse: int = g.own_purse
+	g._arrest("Проверка.")
+	_home()
+	_ok("в зиндане", g.jail != null and g.jail["left"] > 60.0 and g.zindan.objects(g).all(func(o): return not o["kind"] in ["bed", "hole"]), g.jail)
+	await _film(1.0)
+	_ok("вытащили", await _until(func(): return g.mode == "play" and g.jail == null, 40.0), g.jail)
+	_ok("добыча цела", g.hero.coins == 77 and g.hero.inv.size() == 1 and g.own_purse == purse, [g.hero.coins, g.hero.inv, g.own_purse, purse])
+	_ok("у ямы", g.hero.pos.distance_to(pal.pit_pos(g)) < 120.0)
+	await _wait(3.0)
+	# никто не пришёл: срок вышел, но без добычи
+	g._arrest("Проверка.")
+	_home()
+	g.jail["left"] = 1.0
+	_ok("отпустили", await _until(func(): return g.jail == null, 5.0))
+	_ok("без добычи", g.mode == "lair" and g.own_purse == purse and g.stock_inv.is_empty(), [g.own_purse, purse, g.stock_inv])
+	_ok("своё сохранение цело", FileAccess.get_file_as_string(SAVE) == before)
+	await _wait(1.0)
+
+
 func _act(codes: Array, secs: float) -> void:
 	for c in codes:
 		_press(c, true)
