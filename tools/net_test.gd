@@ -37,7 +37,10 @@ func _initialize() -> void:
 		quit(1)
 		return
 	var f := FileAccess.open(SAVE, FileAccess.WRITE)
-	f.store_string(JSON.stringify(HOST_SAVE if who == "host" else GUEST_SAVE))
+	var d: Dictionary = (HOST_SAVE if who == "host" else GUEST_SAVE).duplicate()
+	if part == "chase":
+		d["clock"] = 850.0       # съёмка ночью
+	f.store_string(JSON.stringify(d))
 	f.close()
 	change_scene_to_file("res://game.tscn")
 	_go.call_deferred()
@@ -200,7 +203,7 @@ func _guest() -> void:
 	_ok("joined", await _until(func(): return g.net.joined, 15.0), g.net.news)
 	await _boot(was)
 	_ok("inside", g.foreign and g.mode == "play" and g.town != null and g.hero_name == "Тимур", [g.mode, g.hero_name])
-	_ok("host_world", g.day_n == 4 and absf(g.clock - 300.0) < 90.0 and g.difficulty == "shadow" and g.bank == 0, [g.day_n, g.clock, g.difficulty])
+	_ok("host_world", g.day_n == 4 and (absf(g.clock - 300.0) < 90.0 or part == "chase") and g.difficulty == "shadow" and g.bank == 0, [g.day_n, g.clock, g.difficulty])
 	_ok("sees_host", await _until(func(): return g.net.with_friend(), 10.0) and g.net.friend_name == "Рустам", g.net.friend_name)
 	g.god = true
 	if part != "meet":
@@ -393,6 +396,78 @@ func _men_guest() -> void:
 	await _until(func(): return g.net.ghost.pos.distance_to(g.hero.pos) < 900.0, 20.0)
 	_ok("newcomer", await _until(func(): return g.enemies.any(func(e): return g.net.men.born.has(e.net)), 5.0))
 	await _wait(1.0)
+
+
+# ---------- съёмка: один крадёт, за другим погоня (только с --pics) ----------
+
+# зажать клавиши на столько игровых секунд и снимать каждый кадр
+func _act(codes: Array, secs: float) -> void:
+	for c in codes:
+		_press(c, true)
+	var end: float = g.time + secs
+	while g.time < end:
+		await _film(0.01)
+	for c in codes:
+		_press(c, false)
+
+
+func _chase_host() -> void:
+	_jump_to("bazaar", 31.0, 27.5)
+	await _until(func(): return g.net.ghost.pos.distance_to(g.hero.pos) < 900.0, 20.0)
+	await _wait(0.5)
+	var well := Vector2.ZERO
+	for p in g.props:
+		if p["name"] == "fountain" and p["pos"].distance_to((g.town.cell_off("bazaar") + Vector2(34.5, 32)) * TS) < 500.0:
+			well = p["pos"]
+	_ok("фонтан на месте", well != Vector2.ZERO)
+	await _wait(4.0)
+	# стать на глазах у ближайшего стражника: дальше всё сам и клавишами
+	var list := _around(well, 1100.0)
+	list.sort_custom(func(a, b): return a.pos.distance_to(well) < b.pos.distance_to(well))
+	var e = list[0]
+	g.hero.pos = e.pos + (well - e.pos).normalized() * 130.0
+	e.face = (g.hero.pos - e.pos).angle()
+	await _until(func(): return list.any(func(q): return q.state == "chase" and not q.far), 8.0)
+	var end: float = g.time + 13.0
+	var k := roundi((g.hero.pos - well).angle() / (TAU / 8.0))
+	while g.time < end:
+		var to: Vector2 = well + Vector2(cos(k * TAU / 8.0) * 125.0, sin(k * TAU / 8.0) * 100.0)
+		var d: Vector2 = to - g.hero.pos
+		if d.length() < 40.0:
+			k += 1
+			continue
+		var keys := []
+		if absf(d.x) > 16.0:
+			keys.append(KEY_D if d.x > 0.0 else KEY_A)
+		if absf(d.y) > 16.0:
+			keys.append(KEY_S if d.y > 0.0 else KEY_W)
+		var was: Vector2 = g.hero.pos
+		await _act(keys, 0.12)
+		if g.hero.pos.distance_to(was) < 3.0:      # упёрся в столб: дальше по кругу
+			k += 1
+	print("NET_FILM погоня ", list.map(func(q): return [q.state, q.far]), " hp ", g.hero.hp)
+
+
+func _around(at: Vector2, r: float) -> Array:
+	return g.enemies.filter(func(e): return g.net.men.plain(e) and e.pos.distance_to(at) < r)
+
+
+func _chase_guest() -> void:
+	await _until(func(): return g.net.ghost.pos.distance_to(g.town.cell_off("bazaar") * TS) < 3500.0, 20.0)
+	_jump_to("bazaar", 26.4, 34.0)
+	await _until(func(): return _around(g.net.ghost.pos, 1000.0).any(func(e): return e.state == "chase" and e.far), 20.0)
+	await _act([], 0.8)
+	await _act([KEY_W], 0.9)
+	await _act([KEY_SHIFT, KEY_W], 0.4)
+	await _act([KEY_E], 0.1)
+	await _act([], 1.3)
+	await _act([KEY_SHIFT, KEY_S], 0.5)
+	await _act([KEY_SHIFT, KEY_D], 2.4)
+	await _act([KEY_D], 1.6)
+	await _act([KEY_W], 0.3)
+	await _act([KEY_E], 0.1)
+	await _act([], 1.4)
+	print("NET_FILM добыча ", g.hero.coins, " ", g.hero.pos / TS - g.town.cell_off("bazaar"))
 
 
 # прошёл список [клавиши, секунды]; при --pics снимает кадры по ходу
