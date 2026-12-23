@@ -336,7 +336,7 @@ static func _fuzz() -> void:
 				if rng.randf() < 0.05:
 					N.wine = 1
 				# E наугад, но не в люк: иначе вор просто уходит домой с добычей
-				g.inp["interact"] = rng.randf() < 0.1 and g._interact_target().get("type", "") != "hatch"
+				g.inp["interact"] = rng.randf() < 0.1 and not g._interact_target().get("type", "") in ["hatch", "gate"] and g._interact_target(true).get("type", "") != "hatch"
 				if N.dev != null and rng.randf() < 0.1:
 					g.projs.append({"pos": N.dev.pos + Vector2(-60, -22), "vel": Vector2(600, 0), "dmg": 1, "own": "hero", "kind": "stone", "life": 1.0})
 			else:
