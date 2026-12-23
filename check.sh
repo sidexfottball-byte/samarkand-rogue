@@ -44,6 +44,7 @@ mkdir -p "$TMP/strangers"
 slot; XDG_DATA_HOME="$TMP/strangers" timeout 300 "$GODOT" --headless --fixed-fps 60 --path . -- --scn --only=strangers_test >"$TMP/strangers.log" 2>&1 &
 mkdir -p "$TMP/leaps"
 slot; XDG_DATA_HOME="$TMP/leaps" timeout 300 "$GODOT" --headless --fixed-fps 60 --path . -- --scn --only=leaps_test >"$TMP/leaps.log" 2>&1 &
+slot; XDG_DATA_HOME="$TMP/brand" timeout 300 "$GODOT" --headless --fixed-fps 60 --path . -- --scn --only=brand_test >"$TMP/brand.log" 2>&1 &
 mkdir -p "$TMP/torch"
 slot; XDG_DATA_HOME="$TMP/torch" timeout 300 "$GODOT" --headless --fixed-fps 60 --path . -- --scn --only=torch_test >"$TMP/torch.log" 2>&1 &
 mkdir -p "$TMP/fool"

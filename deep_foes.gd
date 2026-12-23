@@ -89,7 +89,7 @@ static func think(g, e, dt: float) -> void:
 		return
 	if h.dead:
 		return
-	var to: Vector2 = h.pos - e.pos
+	var to: Vector2 = g.torch.quarry(g, e, dt) - e.pos      # в темноте ищет там, где видел (torch.gd)
 	if j["step"] in ["walk", "rest"]:
 		e.face = lerp_angle(e.face, to.angle(), minf(1.0, dt * 8.0))
 	match j["kind"]:
@@ -105,8 +105,8 @@ static func _bones(g, e, dt: float, to: Vector2) -> void:
 	var j: Dictionary = e.job
 	match j["step"]:
 		"walk":
-			_walk(g, e, to.normalized() * 96.0, dt)
-			if to.length() < 66.0:
+			_walk(g, e, to.normalized() * (96.0 if not j.get("blind", false) else 58.0), dt)
+			if to.length() < 66.0 and not j.get("blind", false):
 				j["dir"] = to.normalized()
 				_to(e, "wind")
 		"wind":
@@ -136,6 +136,9 @@ static func _spark(g, e, dt: float, to: Vector2) -> void:
 	var j: Dictionary = e.job
 	match j["step"]:
 		"walk":
+			if j.get("blind", false):
+				_walk(g, e, to.normalized() * 70.0, dt)
+				return
 			var v: Vector2 = to.normalized().orthogonal() * float(j["side"]) * 60.0
 			if to.length() > 270.0:
 				v += to.normalized() * 90.0
@@ -143,7 +146,7 @@ static func _spark(g, e, dt: float, to: Vector2) -> void:
 				v -= to.normalized() * 105.0
 			if _walk(g, e, v, dt) < 0.2:
 				j["side"] = -j["side"]
-			if j["t"] > 1.9 and g._los(e.pos, g.hero.pos):
+			if j["t"] > 1.9 and not j.get("blind", false) and g._los(e.pos, g.hero.pos):
 				_to(e, "wind")
 		"wind":
 			g.fx.gather(e.pos + Vector2(0, -42), dt, false)

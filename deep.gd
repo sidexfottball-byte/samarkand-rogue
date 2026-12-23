@@ -144,6 +144,8 @@ func _open(g) -> void:
 	g.was_day = g._is_day()
 	g.blink = 1.0
 	g._sfx("hatch", null, 0.0)
+	if g.hero.torch == 0 and floor_n == 1:
+		g._say("Темно. Сними факел со светильника: E.", 6.0)
 
 
 func _blank(g) -> void:
@@ -202,6 +204,8 @@ func _furnish(g, r: Dictionary) -> void:
 				Fool.jug(g, b.end.x - 1.6, b.end.y - 1.2)
 		_:
 			_shape(g, b, c)
+			if randf() < 0.45:
+				g.torch.jar(g, b.position.x + 2.2, b.position.y + 2.4)
 			if randf() < 0.3:
 				_urn(g, Vector2(b.end.x - 2.0, b.position.y + 1.8))
 	if r["kind"] in ["fight", "end", "boss"]:
@@ -235,6 +239,8 @@ func _shape(g, b: Rect2i, c: Vector2) -> void:
 			Tricks.ball(g, Vector2(b.position.x + 1.4, c.y + 0.2), Vector2(b.end.x - 1.4, c.y + 0.2), 5.0)
 			_pillar(g, c + Vector2(0, -2.4))
 		4:
+			g.torch.jar(g, c.x - 1.6, c.y + 1.4)
+			g.torch.jar(g, c.x + 1.9, c.y - 0.6)
 			Places._box(g, [Vector2(b.position.x + 1.6, b.end.y - 1.4), Vector2(b.position.x + 2.6, b.end.y - 1.3), Vector2(b.end.x - 1.8, b.end.y - 1.5)])
 			_pillar(g, c)
 

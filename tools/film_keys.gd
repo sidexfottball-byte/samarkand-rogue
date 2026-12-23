@@ -42,6 +42,8 @@ func _step(line: String) -> void:
 	match w[0]:
 		"wait": await _run(float(w[1]))
 		"aim": aim = _v(w[1])
+		"light": g.menu.Opt.put("quality", w[1]); g.menu.Opt.apply(g)      # light full|mid|light
+		"plate": g.title_t = 0.0        # убрать вывеску места
 		"at":
 			g.hero.pos = _v(w[1]) * 48.0
 			g.cam_f = g.hero.pos - Vector2(640, 380)
