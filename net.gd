@@ -1,0 +1,777 @@
+extends RefCounted
+# Игра с другом по одному Wi-Fi. План и что дальше: docs/NET.md.
+# Город живёт у хозяина (HOST), друг заходит гостем (GUEST). Каждый компьютер сам считает то, что рядом с его вором.
+# Объект один на всю программу (static в game.gd): он переживает пересборку сцены, когда гость входит в чужой город.
+# Всё, что пришло по сети, считаем чужим и непроверенным: длина, числа и границы проверяются в Letter и _on_*.
+const Lanes := preload("res://lanes.gd")
+const Lvl := preload("res://level.gd")
+const TS := 48.0
+const PROTO := 1               # поменялись письма: поднять, старые копии не войдут
+const PORT := 27431            # игра (ENet)
+const SEEK_PORT := 27432       # «есть кто?» от друга
+const RATE := 0.05             # своя поза уходит 20 раз в секунду
+const LAG := 0.1               # друга рисуем с таким запасом: движение ровное, даже если письмо опоздало
+const NAME_MAX := 14
+const LETTER_MAX := 4096
+const FLOOD := 300             # больше писем в секунду честная игра не шлёт
+const BAD_MAX := 20
+enum {OFF, HOST, GUEST}
+enum Msg {HELLO = 1, WELCOME, REFUSE, READY, POSE}
+enum Why {NONE, VERSION, BUSY, CLOSED}
+enum Place {STREET, HOUSE, DEEP, LAIR, AWAY}
+const DIFFS := ["pickpocket", "shadow", "base"]
+const WORN := ["", "chapan", "uniform", "lamellar", "leather"]
+const DODGES := ["tumble", "sidestep", "retreat"]
+# что делает друг: биты позы
+enum Bit {MOVING = 1, SNEAK = 2, DEAD = 4, HIDDEN = 8, STEAL = 16, PICK = 32, DOPPI = 64, REVERSE = 128, SPIN = 256, FIRED = 512, LIE = 1024, FAINT = 2048, THROW = 4096, HURT = 8192, OWN = 16384}
+
+var role := OFF
+var wire: ENetConnection = null
+var far: ENetPacketPeer = null     # друг, которого впустили (у гостя — хозяин)
+var seek: PacketPeerUDP = null     # хозяин слушает вопросы, гость их задаёт
+var token := 0
+var found: Array = []              # гость: [{"id", "ip", "port", "name", "busy", "t"}]
+var seek_t := 0.0
+var my_id := 0
+var answers := 0                   # сколько раз ответили за эту секунду
+var second := 0.0
+var heard := 0                     # писем от друга за эту секунду
+var bad := 0
+var joined := false                # гость внутри чужого города
+var there := false                 # друг уже ходит по городу
+var welcome := {}
+var friend_name := ""
+var ghost = null                   # чужой вор: обычный Hero, ходит по точкам trail
+var ghost_at := {}                 # place, home, worn
+var trail: Array = []
+var last_street := Vector2.ZERO
+var send_t := 0.0
+var swings := 0                    # счётчик своих ударов: друг увидит дугу
+var ghost_swings := -1
+var host_time := -1.0              # сколько прожил город хозяина, секунды
+var news := ""                     # что сказать в главном меню после пересборки сцены
+var wait_t := 0.0
+static var _map := 0
+
+
+# ---------- письма ----------
+
+# читалка чужого письма: за край не выйдет, испорченное помечает
+class Letter:
+	var b: PackedByteArray
+	var at := 0
+	var ok := true
+
+	func _init(data: PackedByteArray) -> void:
+		b = data
+
+	func _has(n: int) -> bool:
+		if at + n > b.size():
+			ok = false
+			return false
+		at += n
+		return true
+
+	func u8() -> int:
+		return b[at - 1] if _has(1) else 0
+
+	func u16() -> int:
+		return b.decode_u16(at - 2) if _has(2) else 0
+
+	func u32() -> int:
+		return b.decode_u32(at - 4) if _has(4) else 0
+
+	# число в границах: не число и бесконечность — письмо испорчено
+	func num(lo: float, hi: float) -> float:
+		if not _has(4):
+			return lo
+		var x := b.decode_float(at - 4)
+		if not is_finite(x) or x < lo or x > hi:
+			ok = false
+			return lo
+		return x
+
+	func text(longest: int) -> String:
+		var n := u8()
+		if n > longest * 4 or not _has(n):
+			ok = false
+			return ""
+		return b.slice(at - n, at).get_string_from_utf8()
+
+	func done() -> bool:
+		return ok and at == b.size()
+
+
+class Pen:
+	var s := StreamPeerBuffer.new()
+
+	func _init(kind: int) -> void:
+		s.put_u8(kind)
+
+	func text(t: String) -> void:
+		var raw := t.to_utf8_buffer()
+		s.put_u8(raw.size())
+		s.put_data(raw)
+
+
+# имя из чужих рук: только буквы, цифры, пробел и дефис
+static func clean_name(t: String) -> String:
+	var out := ""
+	for ch in t:
+		if out.length() < NAME_MAX and (ch == " " or ch == "-" or ch.to_upper() != ch.to_lower() or ch.is_valid_int()):
+			out += ch
+	out = out.strip_edges()
+	return out if out != "" else "Друг"
+
+
+# отпечаток карты: у обоих должен быть один и тот же город
+static func map_mark() -> int:
+	if _map == 0:
+		var all := [Lanes.SIZE, Lanes.CELLS, Lanes.SHUT, Lanes.LANES, Lanes.ARCHES, Lanes.HOLES]
+		for c in Lanes.CELLS:
+			all.append(Lvl.map_of(c[0]))
+		_map = var_to_str(all).hash() & 0xffffffff
+	return _map
+
+
+# только домашняя сеть и этот же компьютер
+static func near_ip(ip: String) -> bool:
+	var p := ip.trim_prefix("::ffff:").split(".")
+	if p.size() != 4:
+		return false
+	var a := int(p[0])
+	var b := int(p[1])
+	return a in [10, 127] or a == 192 and b == 168 or a == 172 and b >= 16 and b <= 31 or a == 169 and b == 254
+
+
+# ---------- открыть, найти, зайти, закрыть ----------
+
+func open_city() -> String:
+	close()
+	wire = ENetConnection.new()
+	# второе место нужно, чтобы вежливо отказать третьему
+	if wire.create_host_bound("0.0.0.0", PORT, 2, 2) != OK:
+		close()
+		return "Не вышло: город уже открыт в другой копии игры."
+	seek = PacketPeerUDP.new()
+	if seek.bind(SEEK_PORT, "0.0.0.0") != OK:
+		close()
+		return "Не вышло: порт занят другой программой."
+	role = HOST
+	my_id = randi() | 1
+	return ""
+
+
+func look_around() -> void:
+	close()
+	found = []
+	seek_t = 0.0
+	token = randi() | 1
+	seek = PacketPeerUDP.new()
+	seek.bind(0, "0.0.0.0")
+	seek.set_broadcast_enabled(true)
+
+
+func join(ip: String, port: int, nm: String) -> void:
+	close()
+	wire = ENetConnection.new()
+	if not near_ip(ip) or wire.create_host(1, 2) != OK:
+		_lost("Не вышло подключиться.")
+		return
+	far = wire.connect_to_host(ip, port, 2)
+	role = GUEST
+	wait_t = 8.0
+	friend_name = nm
+
+
+func close() -> void:
+	if wire != null:
+		for p in wire.get_peers():
+			p.peer_disconnect_now()
+		wire.flush()
+		wire.destroy()
+	if seek != null:
+		seek.close()
+	wire = null
+	seek = null
+	role = OFF
+	joined = false
+	host_time = -1.0
+	_forget_friend()
+
+
+func _forget_friend() -> void:
+	far = null
+	there = false
+	ghost = null
+	ghost_at = {}
+	trail = []
+	ghost_swings = -1
+	friend_name = ""
+	bad = 0
+
+
+func guest() -> bool:
+	return role == GUEST and joined
+
+
+func with_friend() -> bool:
+	return there and ghost != null
+
+
+# связь кончилась. Гость вернётся в главное меню, хозяин играет дальше
+func _lost(text: String) -> void:
+	news = text
+	close()
+
+
+# ---------- каждый кадр ----------
+
+func tick(g, dt: float) -> void:
+	if role == OFF and seek == null:
+		_tell(g)
+		return
+	second += dt
+	if second >= 1.0:
+		second = 0.0
+		answers = 0
+		heard = 0
+	if role == HOST:
+		_answer_seekers(g)
+	elif role == OFF:
+		_seek(g, dt)
+	var was_in := joined
+	if wire != null:
+		_listen(g)
+	if role == GUEST and not joined:
+		wait_t -= dt
+		if wait_t <= 0.0:
+			_lost("Город не отвечает. Проверь, что вы в одном Wi-Fi.")
+	if was_in and role == OFF:
+		g._restart({})        # чужого города больше нет: своя игра читается заново
+		return
+	if not there:
+		_tell(g)
+		return
+	send_t -= dt
+	if send_t <= 0.0:
+		send_t = RATE
+		far.send(1, pose(g), 0)
+	_move_ghost(g, dt)
+	if guest():
+		_follow_time(g)
+	_tell(g)
+
+
+func _tell(g) -> void:
+	if news == "" or g.menu.waiting:
+		return
+	if g.mode in ["play", "lair"]:
+		if g.mode == "lair":
+			g._lair_say(news)
+		else:
+			g._say(news, 6.0)
+		news = ""
+	elif g.mode == "title":
+		g.menu.question("ИГРА С ДРУГОМ", news, [["ПОНЯТНО", Callable()]])
+		news = ""
+
+
+# ---------- список игр ----------
+
+func _question() -> PackedByteArray:
+	var p := Pen.new(63)                    # «?»
+	p.s.put_u32(0x4b524d53)
+	p.s.put_u16(PROTO)
+	p.s.put_u32(token)
+	var pad := PackedByteArray()
+	pad.resize(64)
+	p.s.put_data(pad)   # вопрос не короче ответа: через нас не усилить чужой поток
+	return p.s.data_array
+
+
+func _answer_seekers(g) -> void:
+	for k in 16:
+		if seek.get_available_packet_count() <= 0:
+			return
+		var l := Letter.new(seek.get_packet())
+		var ip := seek.get_packet_ip()
+		var port := seek.get_packet_port()
+		if l.b.size() != 75 or not near_ip(ip) or answers >= 20 or l.u8() != 63 or l.u32() != 0x4b524d53:
+			continue
+		l.u16()              # чужую версию тоже покажем в списке: при входе скажем, что она другая
+		answers += 1
+		var p := Pen.new(33)                # «!»
+		p.s.put_u32(l.u32())
+		p.s.put_u32(my_id)
+		p.s.put_u16(PORT)
+		p.s.put_u8(1 if far != null else 0)
+		p.text(clean_name(g.hero_name))
+		seek.set_dest_address(ip, port)
+		seek.put_packet(p.s.data_array)
+
+
+func _seek(g, dt: float) -> void:
+	seek_t -= dt
+	if seek_t <= 0.0:
+		seek_t = 1.0
+		var to := {"255.255.255.255": true, "127.0.0.1": true}
+		for ip in IP.get_local_addresses():
+			if near_ip(ip) and not ip.begins_with("127."):
+				to[ip.get_slice(".", 0) + "." + ip.get_slice(".", 1) + "." + ip.get_slice(".", 2) + ".255"] = true
+		for ip in to:
+			seek.set_dest_address(ip, SEEK_PORT)
+			seek.put_packet(_question())
+	for k in 32:
+		if seek.get_available_packet_count() <= 0:
+			break
+		var l := Letter.new(seek.get_packet())
+		var ip := seek.get_packet_ip()
+		if l.b.size() > 80 or not near_ip(ip) or l.u8() != 33 or l.u32() != token:
+			continue
+		var it := {"id": l.u32(), "ip": ip, "port": l.u16(), "busy": l.u8() != 0, "name": clean_name(l.text(NAME_MAX)), "t": 3.5}
+		if not l.done():
+			continue
+		var known := found.filter(func(f): return f["id"] == it["id"])
+		if known.is_empty():
+			if found.size() < 5:
+				found.append(it)
+		else:
+			known[0]["t"] = 3.5
+			known[0]["busy"] = it["busy"]
+	for f in found:
+		f["t"] -= dt
+	found = found.filter(func(f): return f["t"] > 0.0)
+	if g.menu.page == "ask" and g.menu.ask.has("live"):
+		_show_found(g)
+
+
+# ---------- связь ----------
+
+func _listen(g) -> void:
+	for k in 128:
+		if wire == null:
+			return
+		var ev := wire.service(0)
+		var peer: ENetPacketPeer = ev[1]
+		match int(ev[0]):
+			ENetConnection.EVENT_CONNECT:
+				# город у гостя собирается несколько секунд, и всё это время он молчит
+				peer.set_timeout(32, 25000, 40000)
+				if role == HOST:
+					if not near_ip(peer.get_remote_address()):
+						peer.peer_disconnect_now()
+				else:
+					var p := Pen.new(Msg.HELLO)
+					p.s.put_u16(PROTO)
+					p.s.put_u32(map_mark())
+					p.text(clean_name(g.hero_name))
+					peer.send(0, p.s.data_array, ENetPacketPeer.FLAG_RELIABLE)
+			ENetConnection.EVENT_DISCONNECT:
+				if peer != far:
+					continue
+				if role == HOST:
+					if there:
+						news = "%s ушёл из города." % friend_name
+					_forget_friend()
+				else:
+					_lost({Why.VERSION: "У вас разные версии игры. Обновите обе.", Why.BUSY: "В этом городе уже двое."}.get(int(ev[2]), "Связь с городом пропала." if joined else "Не вышло зайти в город."))
+				return
+			ENetConnection.EVENT_RECEIVE:
+				_read(g, peer, peer.get_packet())
+			_:
+				return
+
+
+func _read(g, peer: ENetPacketPeer, data: PackedByteArray) -> void:
+	heard += 1
+	if data.size() > LETTER_MAX or heard > FLOOD:
+		_blame(peer, BAD_MAX)
+		return
+	var l := Letter.new(data)
+	var kind := l.u8()
+	var good := false
+	if role == HOST and kind == Msg.HELLO and peer != far:
+		good = _on_hello(g, peer, l)
+	elif peer == far:
+		match kind:
+			Msg.WELCOME:
+				good = role == GUEST and not joined and _on_welcome(g, l)
+			Msg.READY:
+				good = role == HOST and not there and l.done()
+				if good:
+					there = true
+					peer.set_timeout(32, 6000, 12000)
+					news = "%s пришёл в город." % friend_name
+			Msg.POSE:
+				good = there and _on_pose(g, l)
+	if not good:
+		_blame(peer, 1)
+
+
+# испорченное письмо просто выбрасываем; если их много, связь рвём
+func _blame(peer: ENetPacketPeer, n: int) -> void:
+	bad += n
+	if bad < BAD_MAX and peer == far:
+		return
+	peer.peer_disconnect()
+	if peer == far and role == GUEST:
+		_lost("Город прислал непонятное. Связь оборвана.")
+	elif peer == far:
+		_forget_friend()
+
+
+func _on_hello(g, peer: ENetPacketPeer, l: Letter) -> bool:
+	var proto := l.u16()
+	var map := l.u32()
+	var nm := clean_name(l.text(NAME_MAX))
+	if proto != PROTO or map != map_mark():
+		peer.peer_disconnect_later(Why.VERSION)
+		return true
+	if not l.done():
+		return false
+	if far != null:
+		peer.peer_disconnect_later(Why.BUSY)
+		return true
+	_forget_friend()
+	far = peer
+	friend_name = nm
+	var p := Pen.new(Msg.WELCOME)
+	p.text(clean_name(g.hero_name))
+	p.s.put_u16(g.day_n)
+	p.s.put_float(g.clock)
+	p.s.put_u8(maxi(0, DIFFS.find(g.difficulty)))
+	p.s.put_u16(mini(g.runs, 65535))
+	var seen: Array = g.story["seen"].slice(0, 80)
+	p.s.put_u8(seen.size())
+	for id in seen:
+		p.text(String(id).left(24))
+	peer.send(0, p.s.data_array, ENetPacketPeer.FLAG_RELIABLE)
+	return true
+
+
+func _on_welcome(g, l: Letter) -> bool:
+	var w := {"host": clean_name(l.text(NAME_MAX)), "day": l.u16(), "clock": l.num(0.0, g.CYCLE), "diff": DIFFS[mini(l.u8(), DIFFS.size() - 1)], "runs": l.u16(), "seen": [], "name": clean_name(g.hero_name)}
+	var known: Array = g.STORY_SCENES.keys() + g.LETTER_SPOTS.keys().map(func(k): return "letter_" + k)
+	for k in l.u8():
+		var id := l.text(24)
+		if not l.ok:
+			return false
+		if id in known:
+			w["seen"].append(id)
+	if not l.done():
+		return false
+	welcome = w
+	friend_name = w["host"]
+	joined = true
+	g.menu.page = ""
+	g._restart({})
+	return true
+
+
+# ---------- гость в чужом городе ----------
+
+# вместо своего сохранения: чистый вор и время хозяина
+func dress(g) -> void:
+	g.foreign = true          # это состояние никогда не ляжет в сохранение гостя
+	g.hero_name = welcome["name"]
+	g.day_n = maxi(1, welcome["day"])
+	g.clock = fposmod(welcome["clock"], g.CYCLE)
+	g.difficulty = welcome["diff"]
+	g.runs = welcome["runs"]
+	g.story["seen"] = welcome["seen"]
+	g.tutor.done = true
+	g.tutor.schooled = true
+	g.garden_day = g.day_n
+	g.dest = "home"
+	g.city_on = true
+	g.start_lair = false
+	host_time = _life(g)
+
+
+func arrived(g) -> void:
+	there = true
+	far.set_timeout(32, 6000, 12000)
+	far.send(0, Pen.new(Msg.READY).s.data_array, ENetPacketPeer.FLAG_RELIABLE)
+	g._say("Ты в городе вора по имени %s. Своя игра ждёт дома нетронутой." % friend_name, 7.0)
+
+
+static func _life(g) -> float:
+	return g.day_n * g.CYCLE + g.clock
+
+
+# сутки ведёт хозяин. На улице ход времени идёт через _tick_clock (люди расходятся по домам), дома просто ставим
+func _follow_time(g) -> void:
+	if host_time >= 0.0 and (g.mode != "play" or host_time - _life(g) > 5.0):
+		g.day_n = int(host_time / g.CYCLE)
+		g.clock = fposmod(host_time, g.CYCLE)
+
+
+func clock_step(g, dt: float) -> float:
+	if not guest() or host_time < 0.0:
+		return dt
+	return clampf(host_time - _life(g), 0.0, 5.0)
+
+
+# ---------- поза ----------
+
+func _where(g) -> int:
+	if g.mode == "lair":
+		return Place.LAIR
+	if not g.mode in ["play", "dead", "win"] or g.school.active or g.streets.place != "street":
+		return Place.AWAY
+	if g.lvl.key == "deep":
+		return Place.DEEP
+	if g.houses.on:
+		return Place.HOUSE
+	return Place.STREET if g.town != null else Place.AWAY
+
+
+func _home(g) -> int:
+	return String(g.houses.home["id"]).hash() & 0xffffffff if g.houses.on else 0
+
+
+func pose(g) -> PackedByteArray:
+	var h = g.hero
+	var p := Pen.new(Msg.POSE)
+	p.s.put_u8(_where(g))
+	p.s.put_u32(_home(g))
+	p.s.put_u16(g.day_n)
+	p.s.put_float(g.clock)
+	p.s.put_float(h.pos.x)
+	p.s.put_float(h.pos.y)
+	p.s.put_float(wrapf(h.face, -PI, PI))
+	var step: Vector2 = h.step_dir.limit_length(20.0)
+	p.s.put_float(step.x)
+	p.s.put_float(step.y)
+	p.s.put_u8(int(h.gait) % 12)
+	var bits := 0
+	for it in [[h.moving, Bit.MOVING], [h.sneaking, Bit.SNEAK], [h.dead, Bit.DEAD], [h.hide != null, Bit.HIDDEN], [h.steal != null, Bit.STEAL],
+			[h.pick != null, Bit.PICK], [g._wearing("doppi"), Bit.DOPPI], [h.reverse_cut, Bit.REVERSE], [h.spin, Bit.SPIN], [h.fired, Bit.FIRED],
+			[h.cover_t > 0.0, Bit.LIE], [h.faint_t > 0.0, Bit.FAINT], [h.throwing, Bit.THROW], [h.hurt_t > 0.0, Bit.HURT],
+			[not g._stolen_active() and not g._blade_active(), Bit.OWN]]:
+		if it[0]:
+			bits |= int(it[1])
+	p.s.put_u16(bits)
+	p.s.put_u8(clampi(h.hp, 0, 99))
+	p.s.put_u8(maxi(0, WORN.find(String(g.worn["body"]))))
+	p.s.put_u8(g.WEAPONS.values().find(g._weapon_def()))
+	p.s.put_float(clampf(h.atk_t, 0.0, 5.0))
+	p.s.put_float(clampf(h.atk_dur, 0.05, 5.0))
+	p.s.put_u8(maxi(0, DODGES.find(h.dodge)))
+	p.s.put_float(clampf(h.roll_t, 0.0, 5.0))
+	p.s.put_float(clampf(h.dodge_duration, 0.05, 5.0))
+	p.s.put_u8(swings & 255)
+	return p.s.data_array
+
+
+func _on_pose(g, l: Letter) -> bool:
+	var place := l.u8()
+	var home := l.u32()
+	var life := l.u16() * float(g.CYCLE) + l.num(0.0, g.CYCLE)
+	var side := maxf(Lanes.SIZE.x, Lanes.SIZE.y) * TS
+	var pos := Vector2(l.num(-side, side), l.num(-side, side))
+	var face := l.num(-7.0, 7.0)
+	var step := Vector2(l.num(-20.0, 20.0), l.num(-20.0, 20.0))
+	var gait := l.u8()
+	var bits := l.u16()
+	var hp := l.u8()
+	var coat := l.u8()
+	var arm := l.u8()
+	var atk := [l.num(0.0, 5.0), l.num(0.05, 5.0)]
+	var dodge := l.u8()
+	var roll := [l.num(0.0, 5.0), l.num(0.05, 5.0)]
+	var swung := l.u8()
+	if not l.done() or place > Place.AWAY or gait > 11 or coat >= WORN.size() or arm >= g.WEAPONS.size() or dodge >= DODGES.size():
+		return false
+	if role == GUEST:
+		host_time = maxf(host_time, life)
+	if ghost == null:
+		ghost = g.Hero.new()
+	var h = ghost
+	if ghost_at.get("place", -1) != place or ghost_at.get("home", 0) != home:
+		trail = []            # вошёл в дверь: не тянуть его через весь город
+	ghost_at = {"place": place, "home": home, "worn": {"body": WORN[coat], "head": "doppi" if bits & Bit.DOPPI else ""}}
+	trail.append([Time.get_ticks_msec() * 0.001, pos, face])
+	if trail.size() > 40:
+		trail.pop_front()
+	if place == Place.STREET:
+		last_street = pos
+	h.step_dir = step
+	h.gait = gait
+	h.hp = hp
+	h.moving = bits & Bit.MOVING != 0
+	h.sneaking = bits & Bit.SNEAK != 0
+	if h.dead != (bits & Bit.DEAD != 0):
+		h.dead = not h.dead
+		h.dead_t = 0.0
+	h.hide = {} if bits & Bit.HIDDEN else null
+	h.steal = {"t": 0.5, "total": 1.0} if bits & Bit.STEAL else null
+	h.pick = {} if bits & Bit.PICK else null
+	h.reverse_cut = bits & Bit.REVERSE != 0
+	h.spin = bits & Bit.SPIN != 0
+	h.fired = bits & Bit.FIRED != 0
+	h.throwing = bits & Bit.THROW != 0
+	h.cover_t = 1.0 if bits & Bit.LIE else 0.0
+	h.faint_t = 1.0 if bits & Bit.FAINT else 0.0
+	h.hurt_t = 0.1 if bits & Bit.HURT else 0.0
+	# своё оружие на поясе не видно, чужое торчит за спиной
+	var wid: String = g.WEAPONS.keys()[arm]
+	h.weapon = {"id": wid, "dur": 1, "max": 1}
+	ghost_at["kit"] = "sling"
+	if bits & Bit.OWN:
+		for k in g.KITS:
+			if g.KITS[k]["wid"] == wid:
+				h.weapon = null
+				ghost_at["kit"] = k
+	h.atk_t = atk[0]
+	h.atk_dur = atk[1]
+	h.dodge = DODGES[dodge]
+	h.roll_t = roll[0]
+	h.dodge_duration = roll[1]
+	h.roll_dir = Vector2.from_angle(face)
+	if ghost_swings >= 0 and swung != ghost_swings and seen_by(g):
+		_as_ghost(g, func(): g.fx.smear.hero(g, g._weapon_def(), h.spin))
+		g._sfx("whoosh", h.pos, -6.0, 0.2)
+	ghost_swings = swung
+	return true
+
+
+func _move_ghost(g, dt: float) -> void:
+	if ghost == null or trail.is_empty():
+		return
+	var h = ghost
+	h.t += dt
+	h.atk_t = maxf(0.0, h.atk_t - dt)
+	h.roll_t = maxf(0.0, h.roll_t - dt)
+	if h.dead:
+		h.dead_t += dt
+	var at := Time.get_ticks_msec() * 0.001 - LAG
+	while trail.size() > 1 and trail[1][0] <= at:
+		trail.pop_front()
+	var a: Array = trail[0]
+	if trail.size() > 1 and at > a[0] and a[1].distance_to(trail[1][1]) < 400.0:
+		var b: Array = trail[1]
+		var k: float = (at - a[0]) / maxf(0.001, b[0] - a[0])
+		h.pos = a[1].lerp(b[1], k)
+		h.face = lerp_angle(a[2], b[2], k)
+	else:
+		h.pos = a[1]
+		h.face = a[2]
+	# шаги друга слышно, если он рядом
+	if h.moving and not h.sneaking and seen_by(g) and int(h.t * 3.0) != int((h.t - dt) * 3.0):
+		g._sfx("step", h.pos, -10.0, 0.2)
+
+
+# ---------- рисование ----------
+
+# друг в том же месте, где ты
+func seen_by(g) -> bool:
+	return with_friend() and ghost_at["place"] in [Place.STREET, Place.HOUSE] and ghost_at["place"] == _where(g) and ghost_at["home"] == _home(g)
+
+
+# на время дела чужой вор встаёт на место своего: весь код рисования вора годится и для него
+func _as_ghost(g, what: Callable) -> void:
+	var mine := [g.hero, g.worn, g.hero_look, g.hero_drag, g.aim_at, g.kit]
+	g.hero = ghost
+	g.worn = ghost_at["worn"]
+	g.kit = ghost_at["kit"]
+	g.hero_drag = null
+	g.aim_at = ghost.pos + Vector2.from_angle(ghost.face) * 300.0
+	what.call()
+	g.hero = mine[0]
+	g.worn = mine[1]
+	g.hero_look = mine[2]
+	g.hero_drag = mine[3]
+	g.aim_at = mine[4]
+	g.kit = mine[5]
+
+
+# все воры, кого здесь видно: для теней и крыш, что прячут людей
+func friends(g) -> Array:
+	return [ghost] if seen_by(g) and ghost.hide == null else []
+
+
+func bodies(g) -> Array:
+	return ([g.hero] if g.hero.hide == null else []).map(func(h): return h.pos) + friends(g).map(func(h): return h.pos)
+
+
+func ents(g, list: Array) -> void:
+	if seen_by(g):
+		list.append([ghost.pos.y, "net", ghost])
+
+
+func draw_ghost(g) -> void:
+	_as_ghost(g, g._draw_hero)
+
+
+func draw_over(g, c: CanvasItem) -> void:
+	if not seen_by(g):
+		return
+	var f := ThemeDB.fallback_font
+	var w := f.get_string_size(friend_name, HORIZONTAL_ALIGNMENT_LEFT, -1, 15).x
+	g._ink(c, f, ghost.pos + Vector2(-w * 0.5, -104), friend_name, HORIZONTAL_ALIGNMENT_LEFT, -1.0, 15, Color("7ee0ff"))
+
+
+# строка под часами: где друг. Стрелку к нему рисует _draw_way
+func way(_g) -> Array:
+	if not with_friend():
+		return []
+	var tail: String = {Place.HOUSE: " (в доме)", Place.DEEP: " (в подземелье)", Place.LAIR: " (в логове)", Place.AWAY: " (отошёл)"}.get(ghost_at["place"], "")
+	return [friend_name + tail, last_street if ghost_at["place"] != Place.STREET else ghost.pos]
+
+
+# ---------- окна ----------
+
+# хозяин: из паузы
+func host_menu(g) -> void:
+	if guest():
+		g.menu.question("ИГРА С ДРУГОМ", "Ты в гостях, город открыл %s." % friend_name, [["НАЗАД", Callable()]])
+	elif role == HOST:
+		var who := "В городе вместе с тобой: %s." % friend_name if there else "Город открыт, друга пока нет."
+		g.menu.question("ИГРА С ДРУГОМ", who + "\n\nПусть друг в том же Wi-Fi выберет в главном меню «Играть с другом».", [["ЗАКРЫТЬ ГОРОД", close], ["НАЗАД", Callable()]])
+	else:
+		g.menu.question("ИГРА С ДРУГОМ", "Друг в том же Wi-Fi увидит твой город и зайдёт. Гулять будете каждый сам. Сохраняется только твоя игра.\n\nWindows может спросить про доступ к сети: разреши для частных сетей.",
+			[["ОТКРЫТЬ ГОРОД", func(): _opened(g)], ["НАЗАД", Callable()]])
+
+
+func _opened(g) -> void:
+	var err := open_city()
+	if err != "":
+		g.menu.question("ИГРА С ДРУГОМ", err, [["НАЗАД", Callable()]])
+	else:
+		host_menu(g)
+
+
+# гость: из главного меню
+func guest_menu(g) -> void:
+	look_around()
+	_show_found(g)
+	g.menu.ask["live"] = true
+
+
+# окно живое: города появляются и пропадают, выбранная строка остаётся выбранной
+func _show_found(g) -> void:
+	var items := []
+	for f in found:
+		items.append(["%s%s" % [String(f["name"]).to_upper(), "  (УЖЕ ДВОЕ)" if f["busy"] else ""], _enter.bind(g, f)])
+	items.append(["НАЗАД", close])
+	var text := "Ищу города в этом Wi-Fi.\n\nПусть друг откроет свой: Esc, «Играть с другом», «Открыть город»." if found.is_empty() else "Выбери город. Твоя собственная игра останется как есть."
+	if g.menu.page != "ask" or not g.menu.ask.has("live"):
+		g.menu.question("ИГРА С ДРУГОМ", text, items)
+		return
+	var was: int = g.menu.ask["items"].size()
+	var sel: int = g.menu.ask["sel"]
+	g.menu.ask["items"] = items
+	g.menu.ask["text"] = text
+	if was == 1 and items.size() > 1:
+		sel = 0                                  # нашёлся первый город: Enter сразу ведёт в него
+	elif sel >= was - 1:
+		sel = items.size() - 1
+	g.menu.ask["sel"] = clampi(sel, 0, items.size() - 1)
+
+
+func _enter(g, f: Dictionary) -> void:
+	join(f["ip"], f["port"], f["name"])
+	if role == GUEST:
+		g.menu.question("ИГРА С ДРУГОМ", "Стучусь в город: %s." % f["name"], [["ОТМЕНА", close]])

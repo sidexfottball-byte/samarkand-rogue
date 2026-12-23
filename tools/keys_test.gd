@@ -139,6 +139,7 @@ func _go() -> void:
 	await _wait(0.5)
 	await _key(KEY_DOWN)
 	await _key(KEY_DOWN)
+	await _key(KEY_DOWN)
 	await _key(KEY_ENTER)
 	await _wait(0.3)
 	if g.menu.page == "ask":      # есть что терять: спросит, согласимся

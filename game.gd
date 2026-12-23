@@ -699,7 +699,10 @@ func _ready() -> void:
 		Opt.read()
 		get_tree().auto_accept_quit = false      # крестик окна сначала спросит, если есть что терять
 		Strangers.restore({})                    # общие для всех сцен числа: новая игра начинает с нуля
-		_load_save()
+		if net.guest():
+			net.dress(self)
+		else:
+			_load_save()
 	for a in OS.get_cmdline_user_args():
 		if a == "--lair":
 			start_lair = true
@@ -875,6 +878,9 @@ func _ready() -> void:
 			name_buf = fresh_start["name"]
 			_diff_input(int(fresh_start["diff"]))
 			fresh_start = {}
+		if foreign:
+			mode = "play"
+			net.arrived(self)
 	if scn:
 		call_deferred("_run_scenarios")
 
@@ -1050,8 +1056,8 @@ func _load_save() -> void:
 
 
 func _save() -> void:
-	if school.active:
-		return      # на уроке вещи и деньги ненастоящие
+	if school.active or foreign:
+		return      # на уроке вещи и деньги ненастоящие, в чужом городе вор в гостях
 	if mode == "lair":
 		_remember_stock_hand()
 	var data := JSON.stringify({"streets": streets.data(), "houses": houses.data(), "tutor": tutor.data(), "bank": bank, "runs": runs, "up": up, "day": daytime, "blades": blades_own, "scripts": scripts, "hunger": hunger, "clock": clock, "day_n": day_n, "rooms": rooms_open, "furn": furn_stock, "placed": placed, "rested": rested, "clothes": clothes_own, "worn": worn, "stash": stash, "heat": heat, "hot_stock": hot_stock, "hot_slots": hot_slots, "jail": jail, "beds": beds, "pantry": pantry, "garden_day": garden_day, "pen": pen, "dest": dest, "first_out": first_out, "seen": places_seen, "name": hero_name, "story": story, "diff": difficulty, "kit": kit, "kits": kits_own, "inv": stock_inv, "inventory_hand": stock_hand, "larder": larder, "furn_pos": furn_pos,"hall_v2":true, "decor": decor, "sling_start": true, "inspect": _inspect_data(), "smith": smithy.data(), "runes": runes.data(), "strangers": Strangers.data(), "night": night.data()})
@@ -2727,6 +2733,7 @@ func _process(delta: float) -> void:
 	var was_paused := live and pause.is_game_paused()
 	var last_time := time
 	var last_mode_time := mode_t
+	net.tick(self, dt)
 	if not was_paused:
 		time += dt
 		mode_t += dt
@@ -2922,7 +2929,7 @@ func _update_play(dt: float) -> void:
 		_warn_closed()
 	blink = maxf(0.0, blink - dt * 2.5)
 	if lvl.key != "school":
-		_tick_clock(dt)
+		_tick_clock(net.clock_step(self, dt))
 		_update_hunger(dt)
 	air.update(self,dt)
 	if not autotest and streets.street(self,dt):
@@ -3837,6 +3844,7 @@ func _hero_strike() -> void:
 		projs.append({"pos": h.pos + sd * 20.0, "vel": sd * (520.0 + 420.0 * k if live else 640.0), "dmg": 2 if k >= 1.0 else 1, "own": "hero", "kind": "stone", "life": 1.1, "stun": float(w["stun"]) * (0.5 + k), "lift": SHOT_LIFT if live else 0.0})
 		return
 	_strike_look(w, spin)
+	net.swings += 1
 	fx.by = fx.way(w)
 	fx.fine = spin or dmg > int(w["dmg"])
 	if spin:
@@ -5766,6 +5774,7 @@ func _draw_world() -> void:
 		ents.append([friend["pos"].y, "friend", friend])
 	if p2 != null:
 		ents.append([p2["pos"].y, "p2", p2])
+	net.ents(self, ents)
 	ents.sort_custom(func(a, b): return a[0] < b[0])
 	for it in ents:
 		match it[1]:
@@ -5794,6 +5803,8 @@ func _draw_world() -> void:
 				_draw_friend()
 			"p2":
 				_draw_p2()
+			"net":
+				net.draw_ghost(self)
 	# ценники поверх вещей: мешок или кувшин впереди их не закроет
 	for tag: Array in price_tags:
 		var tw: float = ThemeDB.fallback_font.get_string_size(tag[1], HORIZONTAL_ALIGNMENT_LEFT, -1, 12).x + 12.0
@@ -5835,6 +5846,7 @@ func _draw_marks() -> void:
 		houses.draw_high(self, c)
 	juice.draw_high(c)
 	fx.draw_high(self, c)
+	net.draw_over(self, c)
 	if lvl.key == "school" and mode == "play":
 		school.draw_marks(self, c)
 	# метки тревоги и имена: под подсказкой, а не поверх
@@ -6783,6 +6795,8 @@ func _draw_way(c: CanvasItem, f: Font, y: float) -> float:
 		list.append([String(DTEXT[town.mark]["name"]) if town.mark in places_seen else "Метка", town.cell_of(town.mark)["start"] * TS])
 	if night.on and not night.won:
 		list.append(["Дэв", night.spot])
+	if net.with_friend():
+		list.append(net.way(self))
 	for it in list:
 		var to: Vector2 = it[1] - hero.pos
 		if to.length() < 420.0:
@@ -9487,6 +9501,9 @@ func _civs_home() -> void:
 
 # кровать-курпача в логове: проспать до вечера или до утра (сон до утра — день у писца)
 func _sleep() -> void:
+	if foreign:
+		_lair_say("В гостях не спится: время идёт у хозяина.")
+		return
 	var to_morning := not _clock_is_day()
 	_advance_clock_to(DAY_START if to_morning else NIGHT_START)
 	hunger = maxf(0.0, hunger - (5.0 if _has_furn("tahta") else 20.0))
@@ -10682,6 +10699,8 @@ var sfx_job := -1
 
 # новая игра или копия: сцена собирается заново, поэтому от старой игры ничего не остаётся
 static var fresh_start := {}
+static var net = preload("res://net.gd").new()      # игра с другом по Wi-Fi: переживает пересборку сцены
+var foreign := false          # вор в чужом городе: это состояние не сохраняем
 func _restart(start: Dictionary) -> void:
 	menu.waiting = true
 	fresh_start = start
@@ -10701,6 +10720,10 @@ func _notification(what: int) -> void:
 
 
 func _return_to_title_from_pause() -> void:
+	net.close()
+	if foreign:
+		_restart({})      # из гостей: своя игра читается с диска заново
+		return
 	menu.settle()
 	school.quit(self)
 	houses.leave(self, Vector2.INF, true)
@@ -10762,6 +10785,8 @@ func _activate_title_item(item: int) -> void:
 				title_screen.clear_settings_transition()
 				title_screen.open_name(time)
 				mode = "name")
+		TitleScreen.Action.FRIEND:
+			net.guest_menu(self)
 		TitleScreen.Action.SETTINGS:
 			title_screen.open_settings(time)
 			menu.settings(_settings_back)

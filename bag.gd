@@ -4,8 +4,8 @@ extends RefCounted
 
 const Pix = preload("res://pix.gd")
 const TitleArt = preload("res://title_screen.gd")
-const PAUSE_ROWS := [Vector2(86, 372), Vector2(86, 424), Vector2(86, 476), Vector2(86, 528)]
-const PAUSE_LABELS := ["ПРОДОЛЖИТЬ", "НАСТРОЙКИ", "В ГЛАВНОЕ МЕНЮ", "ВЫЙТИ ИЗ ИГРЫ"]
+const PAUSE_ROWS := [Vector2(86, 372), Vector2(86, 424), Vector2(86, 476), Vector2(86, 528), Vector2(86, 580)]
+const PAUSE_LABELS := ["ПРОДОЛЖИТЬ", "НАСТРОЙКИ", "ИГРАТЬ С ДРУГОМ", "В ГЛАВНОЕ МЕНЮ", "ВЫЙТИ ИЗ ИГРЫ"]
 const PAUSE_SIZE := 31
 const PAUSE_FADE := 0.26
 const CAP := 10          # столько вещей помещается
@@ -246,8 +246,9 @@ func _pause_frame(g, dt: float, click: bool, accept_action: bool) -> bool:
 		match sel:
 			0: open = ""
 			1: g.menu.settings()
-			2: g.menu.leave(false)
-			3: g.menu.leave(true)
+			2: g.net.host_menu(g)
+			3: g.menu.leave(false)
+			4: g.menu.leave(true)
 	return true
 
 

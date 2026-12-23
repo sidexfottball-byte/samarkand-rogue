@@ -10,8 +10,8 @@ const EDGE := Color("203e49")
 const CYCLE_SECONDS := 72.0
 const CANVAS := Rect2(0, 0, 1280, 720)
 const LAMPS := [Vector2(428, 211), Vector2(589, 297), Vector2(381, 305), Vector2(496, 308), Vector2(624, 311), Vector2(549, 315), Vector2(515, 318), Vector2(574, 330), Vector2(438, 333), Vector2(503, 342)]
-enum Action { PLAY, SETTINGS, EXIT, NEW }
-const MENU_LABELS := {Action.PLAY: "Играть", Action.NEW: "Новая игра", Action.SETTINGS: "Настройки", Action.EXIT: "Выход"}
+enum Action { PLAY, SETTINGS, EXIT, NEW, FRIEND }
+const MENU_LABELS := {Action.PLAY: "Играть", Action.NEW: "Новая игра", Action.FRIEND: "Играть с другом", Action.SETTINGS: "Настройки", Action.EXIT: "Выход"}
 const MENU_ORIGIN := Vector2(86, 424)
 const MENU_STEP := 52.0
 const MENU_SIZE := 31
@@ -202,7 +202,7 @@ func _inscription(c: CanvasItem, baseline: Vector2, label: String, px: int, alph
 		c.draw_string(TILE_INLAY, baseline, label, HORIZONTAL_ALIGNMENT_LEFT, -1, px, _opacity(GLAZE, alpha))
 
 func items() -> Array:
-	return [Action.PLAY, Action.NEW, Action.SETTINGS, Action.EXIT] if saved != "" else [Action.PLAY, Action.SETTINGS, Action.EXIT]
+	return [Action.PLAY, Action.NEW, Action.FRIEND, Action.SETTINGS, Action.EXIT] if saved != "" else [Action.PLAY, Action.FRIEND, Action.SETTINGS, Action.EXIT]
 
 
 func _menu_label(item: int) -> String:

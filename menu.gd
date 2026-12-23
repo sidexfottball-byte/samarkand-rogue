@@ -443,6 +443,7 @@ func quit_now() -> void:
 		g._pets_home()
 		g._save()
 	Opt.write()
+	g.net.close()
 	g.get_tree().quit()
 
 

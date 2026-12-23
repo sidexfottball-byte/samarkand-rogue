@@ -65,7 +65,7 @@ func draw(c: CanvasItem) -> void:
 		if g.lvl.city.fronts.any(func(h): return h.has("pic") and still.intersects(Rect2(Vector2(h["p"]) * 3.0 - Vector2(0, 170), Vector2(192, 170)))):
 			continue           # и дома из Blender
 		var a := 1.0
-		for e in [g.hero] + g.enemies:
+		for e in [g.hero] + g.net.friends(g) + g.enemies:
 			if box.grow(6.0).has_point(e.pos + Vector2(0, -20)) or box.has_point(e.pos + Vector2(0, -60)):
 				a = 0.25
 		c.draw_texture_rect(tex, box, false, Color(0.60, 0.58, 0.66, a))

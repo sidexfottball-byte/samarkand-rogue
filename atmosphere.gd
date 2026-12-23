@@ -260,12 +260,12 @@ func ground(g,c):
 		for e in g.enemies:
 			if not e.dead and g._in_view(e.pos,120) and outside(g,e.pos):
 				shadow(c,e.pos,23,55,0.32*beam)
-		if not shelter and g.hero.hide==null:
-			shadow(c,g.hero.pos,25,60,0.34*beam)
+		if not shelter:
+			for at in g.net.bodies(g): shadow(c,at,25,60,0.34*beam)
 	if beam<0.6:
 		for e in g.enemies:
 			if not e.dead and g._in_view(e.pos,60): fire_shadow(g,c,e.pos)
-		if g.hero.hide==null: fire_shadow(g,c,g.hero.pos)
+		for at in g.net.bodies(g): fire_shadow(g,c,at)
 	for m in marks:
 		var age := elapsed-m.z
 		if snowy:

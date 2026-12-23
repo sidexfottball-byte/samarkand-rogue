@@ -142,9 +142,9 @@ func _db(bus: String) -> float:
 
 
 func _settings() -> void:
-	_ok("title", g.mode == "title" and g.hero_name == "Рустам" and g.title_screen.items().size() == 4, [g.mode, g.hero_name])
+	_ok("title", g.mode == "title" and g.hero_name == "Рустам" and g.title_screen.items().size() == 5, [g.mode, g.hero_name])
 	await _pic("01_menu")
-	await _key(KEY_DOWN, 2)
+	await _key(KEY_DOWN, 3)
 	await _key(KEY_ENTER)
 	await _wait(0.8)
 	_ok("open", g.mode == "settings" and g.menu.page == "set", g.mode)
@@ -225,7 +225,7 @@ func _exits() -> void:
 	g.hero.bag = [{"id": g.GOODS.keys()[0], "from": ""}, {"id": g.GOODS.keys()[1], "from": ""}]
 	g.hero.weapon = {"id": "mace", "dur": 9, "max": 9, "src": ""}
 	await _pause()
-	await _key(KEY_DOWN, 2)
+	await _key(KEY_DOWN, 3)
 	await _key(KEY_ENTER)
 	await _wait(0.3)
 	_ok("warned", g.menu.page == "ask" and "48 монет" in g.menu.ask["text"] and "2 вещи" in g.menu.ask["text"], g.menu.ask)
