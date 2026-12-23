@@ -97,6 +97,7 @@ const ROOMS := [
 # У каждого примета, по ней хозяин и стража узнают своё. Скрыть: сменить ошейник (навсегда),
 # постричь или перекрасить хной (на несколько дней, потом примета проступает). Продать можно скупщику.
 const Pets := preload("res://pets.gd")
+const Mob := preload("res://mob3d.gd")
 const ANIMALS := {
 	"dog": {"name": "Пёс", "price": 30, "mark": "белое пятно на морде", "cover": "постричь", "cover_days": 3, "cover_cost": 0, "use": "Лает на чужих: обыск реже на 10%."},
 	"cat": {"name": "Кошка", "price": 15, "mark": "ошейник с колокольчиком", "cover": "сменить ошейник", "cover_days": -1, "cover_cost": 5, "use": "Ловит мышей: запасы с огорода лежат на день дольше."},
@@ -744,6 +745,10 @@ func _ready() -> void:
 			elif parts[0] == "cells":
 				# --district=city:koksaray --demo=cells:секунды — узники на воле столько секунд, 0 — ещё сидят
 				Koksaray.demo(self, float(parts[1]) if parts.size() > 1 else 0.0)
+			elif parts[0] == "foes":
+				# --district=city:oldgrave --demo=foes — чудища подземелья рядом, каждое в своём движении
+				hero.coins = 0
+				deep.demo(self)
 			elif parts[0] == "map":
 				hero.coins = 0
 				places_seen = ["home", "bazaar", "registan", "mahalla", "craft", "slums", "caravan", "village"]
@@ -5689,6 +5694,8 @@ func _draw_prop(p: Dictionary) -> void:
 			Pix.shadow(c, pos + Vector2(0, -3), 18.0, 0.4)
 			Pets.sprite(c, nm.trim_prefix("a_"), 2, "sit", int(time * 5.0), pos, 3, hero.pos.x < pos.x)
 		return
+	if nm == "a_camel" and not p["taken"] and Mob.draw(c, "camel", "idle", int(time * 5.0), pos, Vector2(hero.pos.x - pos.x, 0.0)):
+		return
 	if nm in ["stash", "stone_door"]:
 		Pix.spr(c, nm, pos, 3, 1 if p.get("open", false) else 0)
 		return
@@ -10291,7 +10298,8 @@ func _draw_end_art(c: CanvasItem, r: Rect2, id: String, opacity: float = 1.0) ->
 		c.draw_circle(r.position + Vector2(30 + k * 60, 222), 30.0, Color(Color("7a5c38"),opacity))
 	c.draw_rect(Rect2(r.position + Vector2(0, 230), Vector2(r.size.x, 70)), Color(Color("7a5c38"),opacity))
 	var step := int(time * 4.0) % 2
-	Pix.spr(c, "a_camel", r.position + Vector2(110, 258), 5, step, false, Color(Color.WHITE,opacity))
+	if not Mob.draw(c, "camel", "walk", int(time * 8.0), r.position + Vector2(110, 262), Vector2.RIGHT, Color(Color.WHITE,opacity), true, 1.6):
+		Pix.spr(c, "a_camel", r.position + Vector2(110, 258), 5, step, false, Color(Color.WHITE,opacity))
 	_spr_rig_on(c, _hero_style(), 0.0, "walk", int(time * 6.0) % 4, r.position + Vector2(210, 262), 4, opacity)
 
 

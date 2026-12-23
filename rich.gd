@@ -46,6 +46,18 @@ static func look(g, p: Dictionary) -> void:
 	g._float("Золото бека: +%d" % GOLD, p["pos"] + Vector2(-70, -80), Color("f4d03f"))
 
 
+# клетка с кувшином занята, к ней дороги нет: идём к свободной рядом, последние шаги прямо
+static func _walk(g, e, to: Vector2, dt: float) -> bool:
+	if e.pos.distance_to(to) < 100.0:
+		return g._follow(e, to, 78.0, dt)
+	var t: Vector2i = g.lvl.tile_of(to)
+	for d: Vector2i in [Vector2i.ZERO, Vector2i(0, 1), Vector2i(-1, 1), Vector2i(1, 1), Vector2i(-1, 0), Vector2i(1, 0)]:
+		if not g.lvl.astar.is_point_solid(t + d):
+			g._follow(e, to if d == Vector2i.ZERO else g.lvl.center_of(t + d), 78.0, dt)
+			return false
+	return g._follow(e, to, 78.0, dt)
+
+
 # бек: сидит, потом идёт к своему кувшину, озирается, смотрит и возвращается
 static func bek(g, e, dt: float) -> void:
 	var j: Dictionary = e.job
@@ -73,7 +85,7 @@ static func bek(g, e, dt: float) -> void:
 				if near < 700.0:
 					g._float("Как там моё золото?", e.pos + Vector2(-80, -110), Color("ffe08a"))
 		"go":
-			if g._follow(e, pot["pos"] + Vector2(0, 30), 78.0, dt):
+			if _walk(g, e, pot["pos"] + Vector2(0, 30), dt):
 				j["step"] = "look"
 				j["wait"] = 3.2
 		"look":
@@ -92,7 +104,7 @@ static func bek(g, e, dt: float) -> void:
 				else:
 					g._float("Хе-хе", e.pos + Vector2(-20, -110), Color("ffe08a"))
 		"back":
-			if g._follow(e, (SEAT + j["org"]) * TS, 78.0, dt):
+			if _walk(g, e, (SEAT + j["org"]) * TS, dt):
 				j["step"] = "sit"
 				j["wait"] = randf_range(9.0, 14.0)
 

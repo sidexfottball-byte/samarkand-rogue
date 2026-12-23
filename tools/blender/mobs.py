@@ -284,6 +284,12 @@ def beast(kind, anim, t, k, n):
             for f in (-2.6, 0, 2.6): m.ball(v3(s * 5.0, y(f), z - 1.4), (.8, .9, 1.0), GOLD, GEAR, n=6)
             if anim in ("walk", "idle", "ride", "wait"): m.ball(v3(s * (F + 2.4), y(-4.4), z - F * .95), (3.0, 3.6, 3.8), rgb("b98a4e"), POUCH_, n=10); line(m, [v3(s * (F + 2.4), y(-7.4), z - 2.4), v3(s * (F + 2.4), y(-1.6), z - 2.4)], .8, rgb("6a4424"), GEAR, n=6)
     if kind == "camel":
+        if anim.startswith("load"):                                   # вьюки: цвет ткани как у каравана (caravan.gd, cloth)
+            c = LOADS[int(anim[4:])]
+            for s in (1, -1):
+                m.tube([v3(s * 9.6, y(5), z - 3.4), v3(s * 10.4, y(-1.5), z - 3.8), v3(s * 9.6, y(-8), z - 3.4)], [4.2, 5.6, 4.2], c, ARM_R if s > 0 else ARM_L, n=12)
+                for f in (3, -6): line(m, [v3(s * (10 + 5.8 * cos(u)), y(f), z - 3.6 + 5.8 * sin(u)) for u in np.linspace(0, 2 * pi, 15)], .6, rgb("d8c08a"), GEAR, cap=False, n=6)
+            m.tube([v3(-6, y(-1.5), z + 11), v3(0, y(-1.5), z + 11.8), v3(6, y(-1.5), z + 11)], [3.2, 4.2, 3.2], tone(c, .14), HAT, n=12)
         m.ball(v3(0, y(-1.5), z + 1.0), (5.0, 6.4, 6.2), tone(fur, -.03), TORSO, n=12); m.ball(v3(0, y(-1.5), z + 5.6), (2.8, 3.4, 2.4), dark, HAIRS, n=9)
         m.tube([v3(0, y(4.5), z + 1.2), v3(0, y(-1.5), z + 3.6), v3(0, y(-7.5), z + 1.0)], [6.6, 7.4, 6.6], np.array([rgb("a8323c"), rgb("c8482e"), rgb("a8323c")]), SASH, side=v3(1, 0, 0), flat=.52, n=16)
         for s in (1, -1):
@@ -302,6 +308,7 @@ def beast(kind, anim, t, k, n):
         r, _, fc = people.build(p, "elder"); shift = v3(0, 1.5, 0); m.v += [r[0] + shift]; m.n += [r[1]]; m.c += [r[2]]; m.i += [r[3]]; m.f += [r[4] + m.k]; m.k += len(r[0])
         for s, (e, d) in zip((1, -1), fc["eyes"]): m.ball(e + shift + v3(0, -1.0, 0), (1.3, .9, 1.7 if k != n - 1 else .4), INK, GLOW, n=6); m.ball(e + shift + v3(.4, -1.9, .5), (.45, .4, .5), rgb("fff6e0"), GLOW, n=5)
     return m
+LOADS = [rgb("b8343a"),rgb("e08a2a"),rgb("8a2432"),rgb("2a7f86"),rgb("4a6a94"),rgb("5a3f86")]
 TAIL_, POUCH_ = body.TAIL, body.POUCH
 def kite(anim, t, k, n):
     """змей: ромб из бумаги с дутым узором, хвост из бантиков"""
@@ -317,7 +324,7 @@ def donkey(anim, t, k, n): return beast("donkey", anim, t, k, n)
 def camel(anim, t, k, n): return beast("camel", anim, t, k, n)
 def sheep(anim, t, k, n): return beast("sheep", anim, t, k, n)
 
-ONE = {"heap": 0, "jug": 0, "sleep": 90, "soar": 0}                               # снято с одной стороны
+ONE = {"heap": 0, "jug": 0, "sleep": 90, "soar": 0} | {"load%d" % q: 90 for q in range(6)}                               # снято с одной стороны
 # вид: (кто строит, увеличение, ширина, высота, земля, стороны, {движение: кадров})
 MOBS = {
     "bones": (bones, 1.0, 96, 78, 7, FIVE, {"walk": 12, "idle": 8, "slash": 9, "rise": 6, "heap": 2}),
@@ -327,7 +334,7 @@ MOBS = {
     "marid": (marid, 1.75, 116, 136, 8, FIVE, {"idle": 8, "cast": 8, "jug": 6}),
     "jinn": (jinn, 1.6, 104, 124, 6, ["down"], {"idle": 8, "cast": 8, "tired": 8}),
     "donkey": (donkey, 1.0, 72, 74, 8, FIVE, {"walk": 8, "idle": 6, "ride": 8, "wait": 6}),
-    "camel": (camel, 1.12, 84, 80, 14, FIVE, {"walk": 8, "idle": 6, "lie": 6}),
+    "camel": (camel, 1.12, 84, 84, 14, FIVE, {"walk": 8, "idle": 6, "lie": 6} | {"load%d" % q: 4 for q in range(6)}),
     "sheep": (sheep, 1.0, 44, 40, 7, FIVE, {"walk": 8, "idle": 4, "graze": 6}),
     "kite": (kite, .8, 40, 60, 5, ["down"], {"soar": 8}),
 }

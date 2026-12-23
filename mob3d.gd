@@ -1,0 +1,49 @@
+extends RefCounted
+# Чудища и животные из Blender (tools/blender/mobs.py). Одна картинка на движение: строки — стороны, столбцы — кадры.
+# F2 возвращает прежние рисунки: тогда draw() отвечает «нет», и зовущий рисует по-старому.
+const Pix := preload("res://pix.gd")
+const DIRS := ["down", "se", "right", "ne", "up"]
+# ширина, высота, сколько точек под ногами
+const SIZE := {"bones": [96, 78, 7], "spark": [62, 72, 6], "calf": [128, 112, 17], "dev": [208, 184, 28], "marid": [116, 136, 8], "jinn": [104, 124, 6],
+	"donkey": [72, 74, 8], "camel": [84, 84, 14], "sheep": [44, 40, 7], "kite": [40, 60, 5]}
+static var _strips := {}
+
+
+static func strip(kind: String, anim: String) -> Texture2D:
+	var key := kind + "/" + anim
+	if not _strips.has(key):
+		var im: Image = Pix.Hero3D._read("res://art/mobs/%s.webp" % key, true)
+		_strips[key] = null if im == null else ImageTexture.create_from_image(im)
+	return _strips[key]
+
+
+static func frames(kind: String, anim: String) -> int:
+	return strip(kind, anim).get_width() / int(SIZE[kind][0])
+
+
+# тяжёлые картинки читаем заранее, пока чудище ещё не вышло
+static func warm(kind: String) -> void:
+	for f in DirAccess.get_files_at("res://art/mobs/" + kind):
+		strip(kind, f.get_basename().get_basename() if f.ends_with(".import") else f.get_basename())
+
+
+# at — где стоит; look — куда смотрит; loop — крутить по кругу или застыть на последнем кадре
+static func draw(c: CanvasItem, kind: String, anim: String, f: int, at: Vector2, look := Vector2.DOWN, mod := Color.WHITE, loop := true, k := 1.0) -> bool:
+	if not Pix.Hero3D.on:
+		return false
+	var t := strip(kind, anim)
+	if t == null:
+		return false
+	var w: int = SIZE[kind][0]
+	var h: int = SIZE[kind][1]
+	var n := t.get_width() / w
+	var side: Array = Pix.Thief.facing(look) if look != Vector2.ZERO else ["down", false]
+	var row := DIRS.find(side[0]) if t.get_height() > h else 0
+	var flip: bool = side[1]
+	var i := posmod(f, n) if loop else clampi(f, 0, n - 1)
+	var s := 1.5 * k
+	var r := Rect2(roundf(at.x - w * s * 0.5), roundf(at.y - (h - int(SIZE[kind][2]) + 4) * s), w * s, h * s)
+	if flip:
+		r.size.x = -r.size.x
+	c.draw_texture_rect_region(t, r, Rect2(i * w, row * h, w, h), mod)
+	return true

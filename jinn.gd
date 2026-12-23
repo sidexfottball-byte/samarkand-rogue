@@ -5,6 +5,7 @@ extends RefCounted
 # В бою он дым, и удары идут насквозь; плотным становится, только когда колдует. Круги на земле — куда ударит огонь.
 const TS := 48.0
 const Pix := preload("res://pix.gd")
+const Mob := preload("res://mob3d.gd")
 const Places := preload("res://places.gd")
 # где может стоять кувшин; каждый день открыты три места из всех
 const SPOTS := {
@@ -261,7 +262,9 @@ static func _draw_thing(g, c: CanvasItem, q: Dictionary) -> void:
 
 
 static func _body(g, c: CanvasItem, at: Vector2, frame: int, a: float) -> void:
-	Pix.spr(c, "jinn", (at + Vector2(sin(g.time * 1.6) * 5.0, sin(g.time * 2.3) * 5.0)).round(), 3, frame, false, Color(1, 1, 1, a))
+	at = (at + Vector2(sin(g.time * 1.6) * 5.0, sin(g.time * 2.3) * 5.0)).round()
+	if not Mob.draw(c, "jinn", ["idle", "cast", "tired"][frame], int(g.time * (12.0 if frame == 1 else 8.0)), at, Vector2.DOWN, Color(1, 1, 1, a)):
+		Pix.spr(c, "jinn", at, 3, frame, false, Color(1, 1, 1, a))
 
 
 static func _draw_foe(g, e) -> void:

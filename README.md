@@ -137,6 +137,13 @@ blender -b --factory-startup --python tools/blender/render.py -- кадры --wh
 python3 tools/blender/pack_crowd.py people кадры
 ```
 
+Мобы сняты так же: модели в `tools/blender/mobs.py`, съёмка `render_mobs.py`, ленты лежат в `art/mobs`, рисует их `mob3d.gd`. Нет ленты: рисуется прежний облик кодом, как и по F2.
+
+```
+blender -b --factory-startup --python tools/blender/render_mobs.py -- кадры dev marid
+python3 tools/blender/pack_crowd.py mobs кадры
+```
+
 ### Питомцы
 
 - Собаку и кошку можно купить дома или увести с Базара. С вором идут двое. Они сами кидаются на тех, кто уже гонится за вором, а крадущегося вора не выдают.

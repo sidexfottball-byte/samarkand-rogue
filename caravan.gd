@@ -4,6 +4,7 @@ extends RefCounted
 # Носильщики живут здесь (porter), game.gd зовёт их из _update_citizen.
 const TS := 48.0
 const Pix := preload("res://pix.gd")
+const Mob := preload("res://mob3d.gd")
 const Places := preload("res://places.gd")
 
 # goods — что лежит на трёх прилавках, в кельях и во вьюках; star — редкость из ларя
@@ -182,8 +183,9 @@ static func _camel(g, at: Vector2, n: int, id: String) -> void:
 		Pix.shadow(c, q["pos"] + Vector2(0, -4), 40.0, 0.4)
 		var bob := Vector2(0, -3.0 if float(q["cry"]) > 0.0 and int(g.time * 12.0) % 2 == 0 else 0.0)
 		if q["taken"]:
-			Pix.spr(c, "a_camel", q["pos"] + bob, 3, int(g.time * 0.8 + q["pos"].x) % 2)
-		else:
+			if not Mob.draw(c, "camel", "idle", int(g.time * 5.0 + q["pos"].x), q["pos"] + bob, Vector2.RIGHT):
+				Pix.spr(c, "a_camel", q["pos"] + bob, 3, int(g.time * 0.8 + q["pos"].x) % 2)
+		elif not Mob.draw(c, "camel", "load%d" % (n % 6), int(g.time * 4.0 + q["pos"].x), q["pos"] + bob):
 			Pix.spr(c, "camel_load", q["pos"] + bob, 3, n)
 
 

@@ -11,6 +11,7 @@ const DECOR := {"divan": ["бордовый диван", 45], "divan_blue": ["б
 const RECIPES := {"plov": {"need": {"ris": 1, "oil": 1, "gosht": 1, "sabzi": 1, "piyoz": 1}, "count": 2, "name": "плов"}, "samsa": {"need": {"un": 1, "gosht": 1, "piyoz": 1}, "count": 3, "name": "самсу"}}
 var decor_pick := 0
 const Pets := preload("res://pets.gd")
+const Mob := preload("res://mob3d.gd")
 var pet_pick := 0
 var glad := {}               # кого погладили: {id, t}
 const FOR_SALE := {"dog": ["щенка", 60], "cat": ["котёнка", 40]}
@@ -1120,7 +1121,8 @@ func _draw_object(g, c, o: Dictionary) -> void:
 		"animal":
 			Pix.shadow(c, p + Vector2(0, -3), 34.0 if o["id"] == "camel" else 18.0, 0.4)
 			if o["id"] == "camel":
-				Pix.spr(c, "a_camel", p, 3, 0, cos(g.time * 0.7 + p.x * 0.01) < 0.0)
+				if not Mob.draw(c, "camel", "lie", int(g.time * 3.0), p, Vector2.RIGHT):
+					Pix.spr(c, "a_camel", p, 3, 0, cos(g.time * 0.7 + p.x * 0.01) < 0.0)
 			else:
 				# гуляют, садятся, ночью спят
 				var turn := cos(g.time * 0.7 + int(o["n"]) * 2.0)

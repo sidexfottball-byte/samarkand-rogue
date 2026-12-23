@@ -440,6 +440,28 @@ func fail(g) -> void:
 	g._say("Очнулся у колодца. Найденное внизу осталось там.", 5.0)
 
 
+# снимок: все чудища в логове дэва, никто не дерётся
+func demo(g) -> void:
+	floor_n = 3
+	_open(g)
+	var b: Rect2i = rooms[-1]["box"]
+	rooms[-1]["step"] = "open"
+	var mid := (Vector2(b.position) + Vector2(b.size) * 0.5) * TS
+	g.hero.pos = mid + Vector2(20, 70)
+	g.hero.face = -PI / 2.0
+	g.god = true
+	for q in [["dev", -330, 60, "lift", 0.6, 0.6], ["dev", 330, 80, "walk", 0.0, 2.6], ["calf", -110, 20, "dash", 0.1, 0.0], ["calf", 130, 10, "dizzy", 0.2, 1.2], ["bones", -190, 230, "cut", 0.05, 0.0], ["bones", -90, 220, "bones", 1.0, 1.6],
+			["bones", 170, 220, "walk", 0.0, 2.2], ["spark", 60, 210, "wind", 0.4, 1.5], ["spark", 330, 230, "walk", 0.0, 2.4], ["marid", 180, -120, "wind", 0.3, 1.6], ["marid", -200, -120, "walk", 0.0, 0.8], ["marid", -340, 250, "jug", 0.5, 1.6]]:
+		var e = Foes.make(g, q[0], mid + Vector2(q[1], q[2]), 1)
+		e.job["step"] = q[3]
+		e.job["t"] = q[4]
+		e.job["dir"] = Vector2.from_angle(q[5])
+		e.face = q[5]
+		e.moving = q[3] in ["walk", "dash"]
+		e.job["brain"] = func(_g, x, _dt): x.moving = q[3] in ["walk", "dash"]
+		e.job.erase("low")
+
+
 # ---------- рисование ----------
 
 # этот колодец не спутать с другими: из него красный свет и искры

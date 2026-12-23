@@ -31,6 +31,8 @@ KIT = {
 # какие движения кому снимать
 FOLK = "breathe stride dash hurt die alert steal doze sip point beckon play slash stab eat".split()
 FIGHT = "breathe stride dash hurt die alert steal doze sip point search yawn warm slash stab".split()
+# платки: поле, узор, середина узора, кайма
+SCARF = {"trader_w": (rgb("e9dcc4"), rgb("b8324a"), rgb("2a5f8a"), rgb("8a2050")), "citizen_w": (rgb("35639f"), rgb("f2e4bc"), rgb("d0583a"), rgb("b8402e"))}
 MOVES = {w: FOLK for w in KIT} | {w: FIGHT for w in ("captain", "shield", "watch", "bandit")} | {"archer": FIGHT + ["drawbow"], "dervish": FOLK + ["sit"], "saqqo": FOLK + ["pour"], "dorboz": FOLK + ["balance"], "boy": FOLK + ["fly", "look"], "girl": FOLK + ["fly", "look"], "citizen2": FOLK + "prowl crouch pick search warm yawn".split(),
     "guard": None}                    # форму стражника надевает вор: ей нужны все движения
 
@@ -217,19 +219,40 @@ def hats(m, hp, Rk, st, kit, who, sway, p):
             m.tube([hp(0, 11.2 + big, 8.4), hp(.4, 11.6 + big - sway * .4, 13), hp(1.4, 10 + big - sway, 17.5 + big)], [.7, 1.5, .5], np.array([trim, c, c]), HAT, n=8)
         if kit.get("tail"):
             m.tube([hp(3, -9.8, 4), hp(4.2, -11.4 - sway * .3, -3), hp(4.4, -10.8 - sway, -10), hp(4.4, -10.6 - sway * 1.3, -12)], [2.0, 2.2, 2.2, 2.0], np.array([tone(cap, -.05)] * 3 + [trim]), HAT, side=Rk @ v3(1, 0, 0), flat=.4)
-    elif hat == "hood":
-        veil = who != "archer"; long = 10.5 if veil else 6.5
+    elif hat == "hood" and who == "archer":
         m.ball(hp(0, -1.5, 1.4), (10.7, 9.9, 9.9), tone(cap, .04), HAT, Rk, 18)
-        zc = np.linspace(3, -long, 12); P = []; C = []
-        for i, z in enumerate(zc):
+        P = []; C = []
+        for i, z in enumerate(np.linspace(3, -6.5, 12)):
             t = i / 11
             def r(q):
-                u = abs((q + pi) % (2 * pi) - pi); full = 10.5 + (1.6 * t if veil else .8 * t) + .35 * cos(q * 9) * t
-                return np.interp(u, [.75, 1.15], [2.0, full])
+                u = abs((q + pi) % (2 * pi) - pi); return np.interp(u, [.75, 1.15], [2.0, 10.5 + (.8 + .35 * cos(q * 9)) * t])
             P.append([hp(r(q) * sin(q), -1.2 + r(q) * .92 * cos(q) - sway * t, z) for q in a]); C.append([trim if i == 11 else (tone(cap, -.14) if cos(q * 9) < -.5 else cap) for q in a])
         m.grid(np.array(P), np.array(C), HAT)
-        if veil:
-            for t in np.linspace(-.8, .8, 7): m.ball(hp(9.6 * sin(t), 8.7 * cos(t) - .5, 4.5 - 1.2 * abs(t)), (.9, .8, 1.0), GOLD if abs(t) > .1 else rgb("e04a5a"), HAT, n=6)
+    elif hat == "hood":                                               # платок: набивной узор, кайма, складки, край через плечо
+        base, mark, dot, edge = SCARF[who]; a = np.linspace(0, 2 * pi, 120, endpoint=False)
+        def cloth_(q, z):
+            fold = cos(q * 8 + z * .35)
+            if z < -9.6: return tone(edge, -.2 if fold < -.4 else .05)
+            if z < -11.0 + 2.6 and z > -9.6: return dot
+            u = (q / (2 * pi) * 14 + (int(np.floor((z + 40) / 5.2)) % 2) * .5) % 1.0; v = ((z + 40) / 5.2) % 1.0
+            d = abs(u - .5) * 1.25 + abs(v - .5)
+            c = dot if d < .17 else (mark if d < .37 else base)
+            return tone(c, -.24) if fold < -.62 else c
+        zc = np.concatenate([np.linspace(11.3, 3, 14), np.linspace(2.2, -11.4, 22)]); P = []; C = []
+        for z in zc:
+            t = max(0, (3 - z) / 14.4); cr = 10.7 * np.sqrt(max(.002, 1 - ((z - 1.4) / 9.95) ** 2)) if z > 3 else 10.6
+            def r(q):
+                u = abs((q + pi) % (2 * pi) - pi); full = cr + (2.2 * t + (.2 + .75 * t) * cos(q * 8 + z * .35))
+                if z > 5.2: return full
+                return np.interp(u, [.75, 1.1], [2.0, full])
+            P.append([hp(r(q) * sin(q), -1.3 + r(q) * .93 * cos(q) - sway * t, z) for q in a]); C.append([cloth_(q, z) for q in a])
+        m.grid(np.array(P), np.array(C), HAT)
+        brow = np.linspace(-1.25, 1.25, 15)                           # валик надо лбом и вдоль щёк
+        m.tube([hp(10.7 * sin(q), -1.0 + 10.0 * cos(q), 5.6 - 1.3 * abs(q) ** 2) for q in brow], [1.35] * 15, np.array([edge if k % 4 else dot for k in range(15)]), HAT, n=8)
+        for s in (-1, 1):
+            m.tube([hp(s * 10.0, 2.2, 3.4), hp(s * 9.9, 3.2, -2), hp(s * 7.6, 5.6, -7.6), hp(s * 2.6, 7.6, -10.6)], [1.3, 1.5, 1.7, 1.3], np.array([edge, base, base, edge]), HAT, n=8)
+        m.tube([hp(4, 7.4, -10.4), hp(-3, 8.4, -11.6), hp(-9.5, 4.0, -11.2), hp(-10.6, -3.6 - sway * .4, -14), hp(-9.6, -6.8 - sway, -20)], [1.7, 2.3, 2.7, 2.9, 3.1], np.array([base, base, mark, base, edge]), HAT, n=10)
+        for t in np.linspace(-.8, .8, 7): m.ball(hp(10.4 * sin(t), 9.7 * cos(t) - .4, 4.0 - 1.2 * abs(t)), (.8, .7, .9), GOLD if abs(t) > .1 else rgb("e04a5a"), HAT, n=6)
     elif hat == "doppi":
         # тюбетейка: борт прямой, верх из четырёх граней, на каждой белый «перец»
         zc = (3.6, 4.6, 5.4, 6.2, 7.0, 7.8, 8.6, 9.6, 11.4, 12.6, 12.9); rc = (10.5, 10.6, 10.6, 10.6, 10.5, 10.4, 10.2, 9.2, 5.6, 2.0, .2); white = rgb("fbf6ea") if who != "girl" else trim

@@ -7,6 +7,7 @@ extends RefCounted
 const TS := 48.0
 const Pix := preload("res://pix.gd")
 const Places := preload("res://places.gd")
+const Mob := preload("res://mob3d.gd")
 
 
 static func make(g, kind: String, at: Vector2, floor_n: int):
@@ -31,6 +32,7 @@ static func make(g, kind: String, at: Vector2, floor_n: int):
 	e.robbed = true
 	e.state = "chase"
 	e.alert = 1.0
+	Mob.warm(kind)
 	var more := floor_n / 3
 	e.hp = {"bones": 3 + more, "spark": 2 + more, "calf": 8 + 2 * more, "dev": 36 + 14 * more, "marid": 32 + 12 * more}[kind]
 	e.job = {"kind": kind, "brain": think, "draw": draw, "low": low, "ward": ward, "end": end, "step": "walk", "t": randf() * 0.6, "full": e.hp, "lv": floor_n,
@@ -337,18 +339,31 @@ static func draw(g, e) -> void:
 	var at: Vector2 = e.pos + (Vector2(sin(g.time * 50.0) * 3.0, 0) if e.flash > 0.0 else Vector2.ZERO)
 	var left := cos(e.face) < 0.0
 	var tint := Color(1.7, 1.5, 1.5) if e.flash > 0.0 else Color.WHITE
+	var look := Vector2.from_angle(e.face)
 	match j["kind"]:
 		"bones":
 			Pix.shadow(c, e.pos + Vector2(0, -2), 18.0, 0.4)
 			if j["step"] == "bones":
 				if j["t"] > 3.4:
 					at.x += roundf(sin(g.time * 60.0) * 2.0)
-				Pix.spr(c, "undead", at, 4, 4, left)
+				if j["t"] < 0.35 and Mob.draw(c, "bones", "rise", 5 - int(j["t"] / 0.06), at, look, tint, false):
+					return
+				if not Mob.draw(c, "bones", "heap", int(g.time * 24.0) if j["t"] > 3.4 else 0, at, Vector2.DOWN, tint):
+					Pix.spr(c, "undead", at, 4, 4, left)
 				return
 			var f := int(e.t * 7.0) % 2 if e.moving else 0
 			if j["step"] == "wind": f = 2
 			elif j["step"] == "cut": f = 3
-			Pix.spr(c, "undead", at, 4, f, left, tint)
+			var act := "walk" if e.moving else "idle"
+			var n := int(e.t * (17.0 if e.moving else 9.0))
+			if j["step"] == "wind": act = "slash"; n = int(j["t"] / 0.5 * 3.99)
+			elif j["step"] == "cut": act = "slash"; n = 4 + int(j["t"] / 0.14 * 2.0)
+			elif j["step"] == "rest" and j["raised"] and not j.get("stood", false):
+				act = "rise"; n = int(j["t"] / 0.4 * 5.0)
+				j["stood"] = j["t"] > 0.45
+			elif j["step"] == "rest" and j["t"] < 0.3: act = "slash"; n = 7 + int(j["t"] / 0.15)
+			if not Mob.draw(c, "bones", act, n, at, look, tint, act in ["walk", "idle"]):
+				Pix.spr(c, "undead", at, 4, f, left, tint)
 			if j["step"] == "cut":
 				var a: float = (j["dir"] as Vector2).angle()
 				c.draw_arc(e.pos + Vector2(0, -26), 66.0, a - 0.9, a + 0.9, 16, Color(0.8, 0.95, 1.0, 0.8), 7.0)
@@ -357,20 +372,24 @@ static func draw(g, e) -> void:
 			var up := Vector2(0, -8.0 + sin(g.time * 4.0 + e.t) * 5.0)
 			if j["step"] == "wind":
 				c.draw_circle(at + up + Vector2(0, -34), 20.0 + 16.0 * j["t"], Color(1.0, 0.55, 0.15, 0.35))
-			Pix.spr(c, "imp", at + up, 3, 1 if j["step"] == "wind" else 0, left, tint)
+			var puff: bool = j["step"] == "wind"
+			if not Mob.draw(c, "spark", "cast" if puff else "idle", int(j["t"] / 0.6 * 4.0) if puff else int(e.t * 10.0), at + up, look, tint, not puff):
+				Pix.spr(c, "imp", at + up, 3, 1 if puff else 0, left, tint)
 		"marid":
 			if j["step"] == "jug":
 				if j["t"] > 2.2:
 					at.x += roundf(sin(g.time * 55.0) * 3.0)
 				Pix.shadow(c, e.pos + Vector2(0, -3), 34.0, 0.5)
-				Pix.spr(c, "marid", at, 4, 2, left, tint)
+				if not Mob.draw(c, "marid", "jug", int(g.time * 6.0), at, Vector2.DOWN, tint):
+					Pix.spr(c, "marid", at, 4, 2, left, tint)
 			else:
 				Pix.shadow(c, e.pos + Vector2(0, -3), 30.0, 0.4)
 				var hang := Vector2(0, -10.0 + sin(g.time * 3.0) * 7.0)
 				var cast: bool = j["step"] in ["wind", "burn"]
 				if cast:
 					c.draw_circle(at + hang + Vector2(0, -100), 60.0 + 10.0 * sin(g.time * 18.0), Color(0.4, 0.8, 1.0, 0.18))
-				Pix.spr(c, "marid", at + hang, 4, 1 if cast else 0, left, tint)
+				if not Mob.draw(c, "marid", "cast" if cast else "idle", int(g.time * 9.0), at + hang, look, tint):
+					Pix.spr(c, "marid", at + hang, 4, 1 if cast else 0, left, tint)
 		_:
 			var boss: bool = j["boss"]
 			var k := 5 if boss else 3
@@ -380,13 +399,24 @@ static func draw(g, e) -> void:
 			elif j["step"] == "dizzy": f = 3
 			elif j["step"] == "aim":
 				at.x += roundf(sin(g.time * 45.0) * 2.0)
-			Pix.spr(c, "dev", at, k, f, left, tint)
+			var kin := "dev" if boss else "calf"
+			var act := "walk" if e.moving else "idle"
+			var n := int(e.t * ((7.5 if boss else 14.0) if e.moving else 5.0))
+			match j["step"]:
+				"lift": act = "lift"; n = int(j["t"] / 0.75 * 6.0)
+				"rest":
+					if j.get("slammed", false) and j["t"] < 0.4: act = "lift"; n = 6 + int(j["t"] / 0.15)
+				"aim": act = "aim"; n = int(j["t"] * 9.0)
+				"dash": act = "dash"; n = int(j["t"] * (17.0 if boss else 26.0))
+				"dizzy": act = "dizzy"; n = int(j["t"] * 7.0)
+			if not Mob.draw(c, kin, act, n, at, look, tint, act != "lift"):
+				Pix.spr(c, "dev", at, k, f, left, tint)
 			if j["step"] == "dizzy":
 				for q in 4:
 					var a: float = g.time * 5.0 + q * TAU / 4.0
-					c.draw_circle(e.pos + Vector2(cos(a) * 34.0, (-190.0 if boss else -118.0) + sin(a) * 9.0), 5.0, Color("ffe08a"))
+					c.draw_circle(e.pos + Vector2(cos(a) * 34.0, (-226.0 if boss else -138.0) + sin(a) * 9.0), 5.0, Color("ffe08a"))
 	if not j["boss"] and e.hp < int(j["full"]) and e.hp > 0:
 		var w := 40.0
-		var top := -140.0 if j["big"] else -100.0
+		var top := -158.0 if j["big"] else -108.0
 		c.draw_rect(Rect2(e.pos + Vector2(-w * 0.5 - 1, top - 1), Vector2(w + 2, 7)), Color("140c14"))
 		c.draw_rect(Rect2(e.pos + Vector2(-w * 0.5, top), Vector2(w * float(e.hp) / float(j["full"]), 5)), Color("e0503a"))

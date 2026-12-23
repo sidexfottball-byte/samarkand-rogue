@@ -3,6 +3,7 @@ extends RefCounted
 # Ловушка: грабли в траве.
 const TS := 48.0
 const Pix := preload("res://pix.gd")
+const Mob := preload("res://mob3d.gd")
 const Tricks := preload("res://tricks.gd")
 # кольцо: выпас, улица, двор старосты, улица, двор чабана, улица, выпас
 const RING := [Vector2(47.5, 34.0), Vector2(47.5, 25.0), Vector2(47.5, 20.0), Vector2(53.0, 19.6), Vector2(53.0, 15.0), Vector2(53.0, 10.4), Vector2(49.0, 9.0), Vector2(53.0, 10.4), Vector2(53.0, 15.0), Vector2(53.0, 19.6),
@@ -75,6 +76,8 @@ static func update(g, dt: float) -> void:
 		var was: Vector2 = p["pos"]
 		p["pos"] = was.move_toward(to, PACE * 1.7 * dt)
 		p["walk"] = was.distance_to(p["pos"]) > 0.1
+		if p["walk"]:
+			p["way"] = to - was
 		if absf(to.x - was.x) > 3.0:
 			p["flip"] = to.x < was.x
 	if randf() < dt * 0.25:
@@ -86,4 +89,7 @@ static func update(g, dt: float) -> void:
 static func _draw_sheep(g, c: CanvasItem, p: Dictionary) -> void:
 	Pix.shadow(c, p["pos"] + Vector2(0, -2), 18.0, 0.4)
 	var bob := roundf(absf(sin(g.time * 8.0 + p["n"])) * 3.0) if p["walk"] else 0.0
+	var calm := "graze" if int(g.time * 0.3 + p["n"] * 0.7) % 3 else "idle"
+	if Mob.draw(c, "sheep", "walk" if p["walk"] else calm, int(g.time * (11.0 if p["walk"] else 4.0)) + int(p["n"]) * 3, p["pos"], p.get("way", Vector2.RIGHT)):
+		return
 	Pix.spr(c, "sheep", p["pos"] - Vector2(0, bob), 3, 0 if p["walk"] else int(g.time * 0.7 + p["n"]) % 2, p["flip"])
