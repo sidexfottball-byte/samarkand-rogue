@@ -104,8 +104,9 @@ static func run(game) -> String:
 	_ok("spark", shot and g.hero.hp < 5, [shot, g.hero.hp])
 	g.enemies.clear()
 	D.fires = []
-	e = foes.make(g, "calf", _mid(room) + Vector2(0, 60), 1)
-	g.hero.pos = _mid(room) + Vector2(150, 60)
+	# не напротив прохода: решёток тут нет, и он убегал бы в коридор, не встретив стены
+	e = foes.make(g, "calf", _mid(room) + Vector2(0, 130), 1)
+	g.hero.pos = _mid(room) + Vector2(150, 130)
 	g.hero.inv_t = 99.0
 	var dizzy := false
 	for i in 2400:
