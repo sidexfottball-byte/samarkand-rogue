@@ -406,6 +406,6 @@ static func icon(id: String) -> Image:
 			if out.get_pixel(x, y).a < 0.5:
 				for s: Vector2i in [Vector2i.LEFT, Vector2i.RIGHT, Vector2i.UP, Vector2i.DOWN]:
 					if out.get_pixelv(Vector2i(x, y) + s).a > 0.5:
-						rim.set_pixel(x, y, Color("1e1628"))
+						rim.set_pixel(x, y, Color("7a7296") if id == "black" else Color("1e1628"))      # чёрное видно и на тёмном
 						break
 	return rim.get_region(rim.get_used_rect())
