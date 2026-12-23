@@ -228,8 +228,8 @@ static func _dev(g, e, dt: float, to: Vector2) -> void:
 			if j["t"] > 0.5 and to.length() < reach * 0.8 and not j.get("slammed", false):
 				j["slammed"] = true
 				_to(e, "lift")
-			elif j["t"] > 1.0 and j["hop"] <= 0.0 and to.length() > 120.0 and to.length() < 560.0 and g._los(e.pos, g.hero.pos):
-				hop(g, e)
+			elif j["t"] > 1.0 and j["hop"] <= 0.0 and to.length() > 120.0 and to.length() < 560.0 and hop(g, e):
+				pass
 			elif j["t"] > 1.2:
 				j["slammed"] = false
 				j["dir"] = to.normalized()
@@ -279,12 +279,21 @@ const WAIT := 1.1                    # после падения приходи�
 static func wide(e) -> float: return 112.0 if e.job["boss"] else 76.0
 
 
-static func hop(g, e) -> void:
+# сюда можно упасть: свободный пол, и стены на пути нет
+static func _spot(g, e, at: Vector2) -> bool:
+	return not g._blocked(at, 13.0) and g._los(e.pos, at)
+
+
+# прыгнуть некуда — вернёт «нет», и дэв побежит
+static func hop(g, e) -> bool:
+	if not _spot(g, e, g.hero.pos):
+		return false
 	e.job["slammed"] = false
 	e.job["to"] = g.hero.pos
 	e.job["z"] = 0.0
 	_to(e, "crouch")
 	g._sfx("draw", e.pos, -2.0)
+	return true
 
 
 # появляется прыжком с потолка: сам никого не бьёт, но пол уже проломлен
@@ -302,7 +311,7 @@ static func _leap(g, e, dt: float, to: Vector2) -> void:
 	var boss: bool = j["boss"]
 	match j["step"]:
 		"crouch":
-			if j["t"] < AIM and not g._blocked(g.hero.pos, 13.0):
+			if j["t"] < AIM and _spot(g, e, g.hero.pos):
 				j["to"] = g.hero.pos
 				e.face = to.angle()
 			if fmod(j["t"], 0.07) < dt:
@@ -322,6 +331,8 @@ static func _leap(g, e, dt: float, to: Vector2) -> void:
 				j["hop"] = 6.0 if boss else 7.5
 				var quiet: bool = j.has("drop")
 				j.erase("drop")
+				if g._blocked(e.pos, 13.0):
+					e.pos = g.night._free(g, e.pos)
 				_to(e, "land")
 				g._sfx("smash", e.pos, 3.0)
 				g._sfx("thud", e.pos, 4.0)

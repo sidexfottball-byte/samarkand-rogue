@@ -495,9 +495,8 @@ func brain(g, e, dt: float) -> void:
 				j["cool"] = 6.0
 				j["dir"] = to.normalized()
 				j["turn"] = int(j.get("turn", 0)) + 1
-				if d >= 95.0 and j["turn"] % 2 == 1:
-					Foes.hop(g, e)        # через раз прыгает, а не бежит
-					return
+				if d >= 95.0 and j["turn"] % 2 == 1 and Foes.hop(g, e):
+					return                # через раз прыгает, а не бежит
 				Fool._to(e, "lift" if d < 95.0 else "aim")
 				g._sfx("draw", e.pos, -2.0)
 				return

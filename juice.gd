@@ -164,7 +164,8 @@ func draw_high(c: CanvasItem) -> void:
 				var d := Vector2.from_angle(float(p["a"]) + k * PI * 0.5)
 				var n := d.orthogonal() * s * 0.12 * left
 				var far := s if k % 2 == 0 else s * 0.6
-				c.draw_colored_polygon(PackedVector2Array([at - n, at + d * far, at + n]), Color(col, left))
+				var hue := Color(col, left)
+				c.draw_primitive(PackedVector2Array([at - n, at + d * far, at + n]), PackedColorArray([hue, hue, hue]), PackedVector2Array())
 			c.draw_circle(at, s * 0.22 * left, Color(1, 1, 1, left))
 
 

@@ -313,6 +313,7 @@ static func _fuzz() -> void:
 	N.restore({})
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 11
+	var lands := 0
 	var ends := {}
 	var peak := 0
 	var sum := 0
@@ -346,6 +347,10 @@ static func _fuzz() -> void:
 			peak = maxi(peak, us)
 			sum += us
 			steps += 1
+			if N.dev != null and N.dev.job["step"] == "land" and N.dev.job["t"] == 0.0:
+				lands += 1
+				if g._blocked(N.dev.pos, 6.0):
+					_ok("land_%d" % turn, false, [N.dev.pos, N.dev.job["from"], N.dev.job["to"], g.hero.pos])
 			if g.mode != "play":
 				break
 			if not N.on:
@@ -357,7 +362,7 @@ static func _fuzz() -> void:
 			_ok("dev_floor_%d" % turn, not g._blocked(N.dev.pos, 6.0), N.dev.pos)
 		City._still()
 		N.wrecks = {}
-	print("DBG ", ends, " шаг %.2f мс, пик %.1f мс" % [sum / float(steps) / 1000.0, peak / 1000.0])
+	print("DBG прыжков ", lands, " ", ends, " шаг %.2f мс, пик %.1f мс" % [sum / float(steps) / 1000.0, peak / 1000.0])
 
 
 # прогнанный дэв доходит до дыры с любой стороны и нигде не встаёт столбом

@@ -778,13 +778,17 @@ func draw_high(g, c: CanvasItem) -> void:
 				var d := Vector2.from_angle(b.spin)
 				var side := d.orthogonal() * b.wide * 0.5 * left
 				var half := d * b.size * 0.5 * (1.12 - 0.25 * left)
-				c.draw_colored_polygon(PackedVector2Array([b.p - half, b.p - half * 0.2 + side, b.p + half, b.p - half * 0.2 - side]), Color(b.col, b.col.a * minf(1.0, left * 1.7)))
+				# примитив, а не многоугольник: совсем тонкий росчерк Godot не может разбить на треугольники
+				var hue := Color(b.col, b.col.a * minf(1.0, left * 1.7))
+				c.draw_primitive(PackedVector2Array([b.p - half, b.p - half * 0.2 + side, b.p + half, b.p - half * 0.2 - side]), PackedColorArray([hue, hue, hue, hue]), PackedVector2Array())
 				c.draw_line(b.p - half * 0.8, b.p + half * 0.85, Color(1, 1, 1, minf(1.0, left * 1.7)), 1.5)
 			RING:
 				var u := 1.0 - left
 				# волна: четыре серпа, острые с концов
 				var rad := lerpf(b.size, b.turn, 1.0 - left * left)
 				var fat := b.wide * 1.7 * (1.0 - u * 0.75)
+				if rad < 5.0:
+					continue
 				var col := Color(b.col, b.col.a * minf(1.0, left * 1.5))
 				for q in 4:
 					var a0 := TAU * 0.25 * q + b.spin + 0.35 * sin(q * 2.7 + b.spin)
