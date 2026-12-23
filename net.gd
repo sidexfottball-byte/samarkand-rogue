@@ -890,7 +890,7 @@ func draw_over(g, c: CanvasItem) -> void:
 		return
 	var f := ThemeDB.fallback_font
 	var w := f.get_string_size(friend_name, HORIZONTAL_ALIGNMENT_LEFT, -1, 15).x
-	g._ink(c, f, ghost.pos + Vector2(-w * 0.5, -104), friend_name, HORIZONTAL_ALIGNMENT_LEFT, -1.0, 15, Color("7ee0ff"))
+	g._ink(c, f, ghost.pos + Vector2(-w * 0.5, -104 if ghost.ride == null else -216), friend_name, HORIZONTAL_ALIGNMENT_LEFT, -1.0, 15, Color("7ee0ff"))
 
 
 # строка под часами: где друг. Стрелку к нему рисует _draw_way

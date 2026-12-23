@@ -691,10 +691,15 @@ func _boss_host() -> void:
 	# друг едет на первом големе
 	_ok("друг верхом", await _until(func(): return g.net.deep.friend_rides(gol), 30.0), gol.job["step"])
 	_ok("голема ведёт друг", g.net.men.is_puppet(gol))
+	if pics != "":
+		g.hero.pos = gol.pos + Vector2(150, 90)
+		await _film(2.5)
 	_ok("голем приручён", await _until(func(): return gol.job.get("tame", false) and g.net.ghost.ride["step"] == "drive", 10.0), gol.job)
 	var wall: Dictionary = g.GolemRide.niche(g, Vector2(b.position.x + 5.0, b.position.y + 0.3), 3)
 	g.net.deep._name(g, g.props)
 	await _wait(3.5)
+	if pics != "":
+		await _film(1.0)
 	print("NET_SET host голем %d %d" % [roundi(gol.pos.x / 4.0), roundi(gol.pos.y / 4.0)])
 	_ok("друг проломил стену", await _until(func(): return wall["open"], 10.0))
 	await _wait(0.5)
