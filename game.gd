@@ -2133,7 +2133,7 @@ func _kick(aim: Vector2) -> void:
 	h.atk_hit = true
 	_sfx("sw_kick", null, 0.0)
 	_noise(h.pos, 3.0 * _quiet_k(), true)
-	fx.smear.stab(self, h, "boot", KICK_RANGE, h.face, 0.17, 18.0)
+	fx.smear.swing(self, h, "boot", KICK_RANGE, h.face, 2.2, 1.0 if cos(h.face) >= 0.0 else -1.0, 0.18, 14.0)
 	_smash_around(KICK_RANGE, 2.2)
 	var best: Enemy = null
 	var bd := KICK_RANGE
@@ -2337,7 +2337,7 @@ func _p2_strike() -> void:
 	p2["cd"] = 0.45
 	p2["strike_t"] = 0.25
 	_sfx("sw_light", p2["pos"], 0.0)
-	fx.smear.swing(self, p2, "knife", 80.0, float(p2["face"]), 2.4)
+	fx.smear.swing(self, p2, "dagger", 80.0, float(p2["face"]), 2.4)
 	var pp: Vector2 = p2["pos"]
 	for e: Enemy in enemies:
 		if e.dead or _is_civ(e):
@@ -3820,6 +3820,7 @@ func _hero_strike() -> void:
 		h.charge = 0.0
 		if _quiet_takedown(62.0):
 			return
+		fx.smear.swing(self, h, "sling", 46.0, h.face - 0.6, 5.0, 1.0, 0.2, 52.0)
 		var sd := _shot_dir()
 		projs.append({"pos": h.pos + sd * 20.0, "vel": sd * (520.0 + 420.0 * k if live else 640.0), "dmg": 2 if k >= 1.0 else 1, "own": "hero", "kind": "stone", "life": 1.1, "stun": float(w["stun"]) * (0.5 + k), "lift": SHOT_LIFT if live else 0.0})
 		return
