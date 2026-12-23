@@ -244,6 +244,7 @@ const Town := preload("res://town.gd")
 const Caravan := preload("res://caravan.gd")
 const Koksaray := preload("res://koksaray.gd")
 const Tricks := preload("res://tricks.gd")
+const Leaps := preload("res://leaps.gd")
 const Fool := preload("res://fool.gd")
 const DISTRICTS := ["bazaar", "registan", "mahalla", "shahizinda", "palace", "school", "home", "koksaray", "gur", "bibi", "observatory", "craft", "caravan", "rich", "slums", "village", "oldgrave", "deep"]
 var GOAL_VALUE := {"bazaar": 100, "registan": 200, "mahalla": 150, "shahizinda": 180, "palace": 250, "school": 0}   # сколько стоит цель района при сдаче
@@ -305,6 +306,10 @@ class Hero:
 	var armor_cd := 0.0
 	var roll_cd := 0.0
 	var roll_dir := Vector2.RIGHT
+	var breath := 1.0       # дыхание на рывок, сальто и прыжок от стены (leaps.gd)
+	var leap := {}          # откуда и куда летит
+	var after_t := 0.0      # только что встал из переката: ещё можно в рывок
+	var eager := 0.0        # щёлкнул на лету: ударит, когда приземлится
 	var atk_t := 0.0
 	var atk_dur := 0.3
 	var hooked_enemy: Enemy
@@ -453,6 +458,7 @@ class Enemy:
 	var last_dir: Array = []  # сторона спрайта в прошлом кадре (без мигания у диагонали)
 	var fed_t := 0.0         # пёс накормлен: не лает
 	var bark_cd := 0.0
+	var over_t := 0.0        # вор перелетел через него: сперва теряет из виду, потом знает эту хитрость
 	var brk_t := 0.0         # щитоносец сбит пинком: щит опущен
 	var chase_p2 := false    # гонится за вторым вором
 	var gaze := 0.0          # прохожий провожает взглядом: 0 своё дело, 1 смотрит на вора
@@ -3469,6 +3475,8 @@ func _update_hero(dt: float) -> void:
 	h.td_t = maxf(0.0, h.td_t - dt)
 	h.hurt_t = maxf(0.0, h.hurt_t - dt)
 	h.eat_t = maxf(0.0, h.eat_t - dt)
+	h.after_t = maxf(0.0, h.after_t - dt)
+	Leaps.tick(self, dt)
 	h.wet_t = maxf(0.0, h.wet_t - dt)
 	blade_card_t = maxf(0.0, blade_card_t - dt)
 	lock_msg_t = maxf(0.0, lock_msg_t - dt)
@@ -3499,8 +3507,15 @@ func _update_hero(dt: float) -> void:
 	if h.kb.length() > 5.0:
 		h.pos = _slide(h.pos, h.kb * dt, HERO_R)
 		h.kb *= maxf(0.0, 1.0 - dt * 9.0)
+	if h.roll_t > 0.0 or h.after_t > 0.0 and not rooted:
+		Leaps.again(self)
 	if h.roll_t > 0.0:
-		_advance_dodge(dt)
+		if Leaps.mine(h):
+			Leaps.advance(self, dt)
+		else:
+			_advance_dodge(dt)
+			if h.roll_t <= 0.0:
+				h.after_t = 0.16
 		h.moving = true
 	elif rooted:
 		if mv.length() > 0.1:
@@ -3630,11 +3645,17 @@ func _actions(_dt: float) -> void:
 	var h := hero
 	var aim: Vector2 = inp["aim"]
 	if inp["roll"] and h.roll_cd <= 0.0 and h.atk_t <= 0.0 and h.numb_t <= 0.0:
+		if Leaps.press(self, inp.move, aim):
+			return
 		_begin_dodge(inp.move,aim)
 		_noise(h.pos, 3.0 * _quiet_k(), true)
 		_sfx("roll", null, 0.0)
 		juice.dust(h.pos, 3, -h.roll_dir, 1.0, _dust_col(h.pos))
 		fx.roll(self)
+		return
+	if h.eager > 0.0 and h.atk_cd <= 0.0 and h.atk_t <= 0.0 and not (live and kit == "sling" and not _stolen_active() and not _blade_active()):
+		h.eager = 0.0
+		_start_attack(aim)
 		return
 	# Открытая сумка уже перехватывает Q. На ходу это только оружие в руке.
 	if live and inp["switch"] and h.atk_t <= 0.0 and h.kick_t <= 0.0 and not inp["attack"] and not inp["throw"] and _drop_active_weapon():
@@ -4982,8 +5003,11 @@ func _update_enemy(e: Enemy, dt: float) -> void:
 		return
 	e.cd = maxf(0.0, e.cd - dt)
 	e.moving = false
+	e.over_t = maxf(0.0, e.over_t - dt)
 	if e.stun > 0.0:
 		e.stun -= dt
+		return
+	if e.over_t > Leaps.FOOLED - Leaps.LOST:
 		return
 	if e.type == "merchant":
 		_update_merchant(e, dt)
@@ -5369,7 +5393,7 @@ func _projectile_step(dt: float) -> void:
 						_hurt_enemy(e, int(p["dmg"]), p["vel"].normalized(), 0.0)
 					break
 		else:
-			if (hero.pos + Vector2(0, -22)).distance_to(p["pos"]) < 18.0 and hero.roll_t <= 0.0 and not _in_cover():
+			if (hero.pos + Vector2(0, -22)).distance_to(p["pos"]) < 18.0 and (hero.roll_t <= 0.0 or hero.dodge == "rush") and not _in_cover():
 				p["life"] = 0.0
 				_hurt_hero(int(p["dmg"]), p["pos"] - p["vel"])
 	projs = projs.filter(func(p): return p["life"] > 0.0)
@@ -5815,6 +5839,8 @@ func _draw_marks() -> void:
 				_draw_civ_mark(e)
 			elif not e.job.has("brain"):
 				_draw_mark(e)
+	if mode == "play":
+		Leaps.draw_breath(self, c)
 	# подсказка у цели
 	if mode == "play" and not hero.dead and hero.steal == null and hero.pick == null and hero.trade == null and hero.hide == null and hero.faint_t <= 0.0:
 		var tg := _interact_target(true)
@@ -6132,7 +6158,8 @@ func _draw_hero() -> void:
 		mod = Color(0.82, 0.86, 0.95, 0.72)
 	elif h.sick_t > 0.0:
 		mod = Color(0.8, 1.05, 0.7)
-	Pix.shadow(c, h.pos + Vector2(0, -3), 22.0, 0.5)
+	var aloft := Leaps.lift(h)
+	Pix.shadow(c, h.pos + Vector2(0, -3), 22.0 - aloft * 0.09, 0.5 - aloft * 0.002)
 	if h.crowd:
 		# зелёное кольцо: растворился среди людей
 		c.draw_set_transform(h.pos + Vector2(0, -3), 0.0, Vector2(1.0, 0.45))
@@ -6153,12 +6180,17 @@ func _draw_hero() -> void:
 	if h.atk_t > 0.0 and h.spin:
 		# круговой удар саблей: вор крутится на месте
 		_spr_rig(style,face,anim,frame,h.pos,mod,motion,gait,int(h.gait))
+	elif Leaps.mine(h) and Pix.Hero3D.on:
+		Leaps.draw(self, style, frame, mod)
+	elif h.roll_t > 0.0 and h.dodge == "tumble" and Pix.Hero3D.on:
+		_spr_rig(style,face,anim,frame,h.pos,mod)
 	elif h.roll_t > 0.0:
 		var prog := 1.0-h.roll_t/h.dodge_duration
 		var lift := sin(PI*prog)
-		if h.dodge=="tumble":
+		if h.dodge=="tumble" or Leaps.TIME.has(h.dodge):
+			anim = "smooth_tumble"          # прежний вор (F2) новых движений не знает
 			var sgn := 1.0 if cos(h.face)>=0 else -1.0
-			c.draw_set_transform(h.pos+Vector2(0,-34-5*lift),smoothstep(0.06,0.94,prog)*TAU*sgn,Vector2.ONE)
+			c.draw_set_transform(h.pos+Vector2(0,-34-5*lift-aloft),smoothstep(0.06,0.94,prog)*TAU*sgn,Vector2.ONE)
 			_spr_rig(style,face,anim,frame,Vector2(0,34),mod)
 			c.draw_set_transform(Vector2.ZERO,0,Vector2.ONE)
 		else:

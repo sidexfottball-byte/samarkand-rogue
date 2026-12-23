@@ -46,7 +46,7 @@ static func _all(g, H) -> bool:
 			if worn[0].get_data() == bare[0].get_data() or worn[1] != bare[1]: return _no("одежда не видна %s %s" % [style, anim])
 	if not H.frame("hero", "down", "нет_такого", 0).is_empty(): return _no("кадр из ниоткуда")
 	# всё, что просит игра в бою и на ходу
-	for anim in ["breathe", "idle", "crouch", "stride", "prowl", "dash", "hurt", "die", "steal", "pick", "drag", "eat", "climb", "vault", "yawn", "sip", "play", "doze", "warm", "point", "search", "beckon", "dig", "alert", "walk", "run", "sneak"] + ["slash", "return_cut", "stab", "throw", "kick", "takedown", "sidestep", "retreat", "tumble", "pivot", "brace", "crush", "hook", "haul", "sweep", "toss", "drawbow", "loose", "span", "blast", "prime", "fire", "reload"].map(func(a): return "smooth_" + a):
+	for anim in ["breathe", "idle", "crouch", "stride", "prowl", "dash", "hurt", "die", "steal", "pick", "drag", "eat", "climb", "vault", "yawn", "sip", "play", "doze", "warm", "point", "search", "beckon", "dig", "alert", "walk", "run", "sneak"] + ["slash", "return_cut", "stab", "throw", "kick", "takedown", "sidestep", "retreat", "tumble", "rush", "somersault", "wallflip", "landing", "pivot", "brace", "crush", "hook", "haul", "sweep", "toss", "drawbow", "loose", "span", "blast", "prime", "fire", "reload"].map(func(a): return "smooth_" + a):
 		var smooth: bool = anim.begins_with("smooth_")
 		for dir in ["down", "se", "right", "ne", "up"]:
 			var seen := {}
@@ -57,7 +57,7 @@ static func _all(g, H) -> bool:
 				if full[0].get_size() != Vector2i(62, 60) or full[1] != top[1]: return _no("размер или ладонь %s %s" % [anim, dir])
 				if not Rect2(0, 0, 62, 60).has_point(full[1]): return _no("ладонь вне кадра %s %s %d %s" % [anim, dir, f, full[1]])
 				var used: Rect2i = full[0].get_used_rect()
-				if used.get_area() < 500 or (anim != "smooth_tumble" and anim != "vault" and anim != "smooth_retreat" and used.end.y < 52): return _no("вор висит в воздухе %s %s %d %s" % [anim, dir, f, used])
+				if used.get_area() < 500 or (not anim in ["smooth_tumble", "smooth_rush", "smooth_somersault", "smooth_wallflip", "smooth_landing"] and anim != "vault" and anim != "smooth_retreat" and used.end.y < 52): return _no("вор висит в воздухе %s %s %d %s" % [anim, dir, f, used])
 				seen[full[0].get_data()] = true
 			if seen.size() < 2: return _no("застыл %s %s" % [anim, dir])
 	for gait in ["stride", "prowl", "dash"]:

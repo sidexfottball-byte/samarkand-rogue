@@ -49,7 +49,9 @@ func _step(line: String) -> void:
 			g.hero.set(w[1], str_to_var(w[2]))
 		"put":     # put вид,dx,dy — враг рядом с вором
 			var q := w[1].split(",")
-			g._spawn(q[0], g.hero.pos + Vector2(float(q[1]), float(q[2])))
+			var at: Vector2 = (g.hero.pos + Vector2(float(q[1]), float(q[2]))) / 48.0 - g.build_off
+			var e = g._enemy(q[0], at.x, at.y, [at], PI)
+			if q.size() > 3: g._set_chase(e)
 		"arm": g.hero.weapon = null if w[1] == "-" else {"id": w[1], "dur": 99, "max": 99, "src": "film"}
 		"kit":
 			g.kits_own = [w[1]]

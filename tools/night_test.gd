@@ -341,6 +341,7 @@ static func _fuzz() -> void:
 					g.projs.append({"pos": N.dev.pos + Vector2(-60, -22), "vel": Vector2(600, 0), "dmg": 1, "own": "hero", "kind": "stone", "life": 1.0})
 			else:
 				g.inp["roll"] = false
+				g.inp["interact"] = false      # нажал один раз: иначе добежит до люка с зажатой E
 			g.streets.place = "street"
 			var t := Time.get_ticks_usec()
 			City._tick()

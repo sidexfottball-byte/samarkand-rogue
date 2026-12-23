@@ -14,13 +14,27 @@ def exact(job):
     """карты света и оружие: без округления цвета"""
     a = np.array(Image.open(job[0]).convert("RGBA")); a[a[..., 3] == 0] = 0
     if job[0].endswith("_n.png"): q = a[..., 3] > 0; a[q, :2] = np.round(np.round(a[q, :2] / 17.0) * 17)      # наклону хватает 16 ступеней, файл на четверть легче
-    os.makedirs(os.path.dirname(job[1]), exist_ok=True); Image.fromarray(a).save(job[1], "WEBP", lossless=True, method=5, quality=90)
+    os.makedirs(os.path.dirname(job[1]), exist_ok=True); Image.fromarray(a).save(job[1], *(("PNG",) if job[1].endswith(".png") else ("WEBP",)), **({"optimize": True} if job[1].endswith(".png") else dict(lossless=True, method=5, quality=90)))
 
 if __name__ == "__main__":
     what, src = sys.argv[1:3]; out = os.path.join(root, "art", what); jobs = []; maps = []; table = {}
     if what == "arms":                                                            # полосы оружия и значки: python3 pack_crowd.py arms <папка>
         for d in ("", "icons"): jobs += [(os.path.join(src, d, f), os.path.join(out, d, f[:-4] + ".webp")) for f in sorted(os.listdir(os.path.join(src, d))) if f.endswith(".png") and not f.startswith("_")]
         list(map(exact, jobs)); print("packed", len(jobs)); sys.exit()
+    if what == "hero":                                                            # только переснятые движения вора, остальные как были
+        grips = os.path.join(out, "grips.gd"); table = dict(re.findall(r'\t"(\w+)": (\{.*\}),\n', open(grips).read()))
+        for d in ("", "doppi", "chapan", "lamellar", "leather"):
+            for f in sorted(os.listdir(os.path.join(src, d))):
+                if f.endswith("_n.png"): jobs.append((os.path.join(src, d, f), os.path.join(out, "n", d, f[:-6] + ".webp")))
+                elif f.endswith(".png") and not f.startswith("_"): jobs.append((os.path.join(src, d, f), os.path.join(out, d, f[:-4] + (".webp" if d else ".png"))))
+                elif f.endswith(".json") and not d:
+                    g = json.load(open(os.path.join(src, f))); table[f[:-5]] = json.dumps({k: [[min(61, max(0, x)), min(59, max(0, y))] for x, y in v] for k, v in g.items()})
+        list(map(exact, jobs))
+        with open(grips, "w") as f:
+            f.write("extends RefCounted\n# Где ладонь в каждом кадре. Пишут tools/blender/pack.gd и pack_crowd.py hero, руками не править.\nconst HAND := {\n")
+            for k in sorted(table): f.write('\t"%s": %s,\n' % (k, table[k]))
+            f.write("}\n")
+        print("packed", len(jobs)); sys.exit()
     if what == "people" and os.path.exists(os.path.join(out, "grips.gd")):        # кого не переснимали, остаётся как был
         for who, inner in re.findall(r'\t"(\w+)": \{(.*)\},\n', open(os.path.join(out, "grips.gd")).read()):
             table[who] = dict(re.findall(r'"(\w+)": PackedByteArray\(\[([\d,]*)\]\)', inner))

@@ -113,7 +113,7 @@ var grid: AStarGrid2D
 const HINTS := {
 	"access": "E — войти у двери или подняться у лестницы",
 	"room": "E у двери — на улицу, у окна — на крышу",
-	"roof": "E у люка — в дом, у лестницы — вниз. Пробел — прыжок",
+	"roof": "E у люка — в дом, у лестницы — вниз. Пробел — прыжок, у нижнего края — на землю",
 	"chest": "E — открыть сундук",
 	"lock": "Нажми E, когда метка в зелёной зоне",
 	"table": "E — взять лепёшку",
@@ -509,6 +509,11 @@ func tick_inside(g,dt: float) -> void:
 			enter(g,true)
 		elif use and pos.distance_to(roof_ladder()) < 48:
 			leave(g)
+		elif buffered>0 and motion.y>0.5 and pos.y>ROOFS[index].end.y-34:
+			# к нижнему краю и Пробел: вниз, на улицу. С Shift тихо
+			buffered = 0
+			leave(g)
+			preload("res://leaps.gd").drop(g, bool(g.inp.sneak))
 		elif buffered>0 and absf(pos.x-ROOFS[index].get_center().x)>=100:
 			if motion.x*(pos.x-ROOFS[index].get_center().x)>=0:
 				start_jump()

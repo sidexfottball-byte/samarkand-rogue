@@ -1,6 +1,6 @@
 extends RefCounted
-# Уроки Ходжи Салима: пять комнат, в каждой одно новое. Двор — ходьба и перекат, тёмный коридор — свет и шум,
-# лавка — кража и укрытие, подвал — оружие, экзамен — всё вместе.
+# Уроки Ходжи Салима: пять комнат, в каждой одно новое. Двор — ходьба, перекат и рывок, тёмный коридор — свет и шум,
+# лавка — кража и укрытие, подвал — оружие, сальто и прыжок от стены, экзамен — всё вместе.
 # Учит сама комната: предмет, стрелка над ним и клавиша на полу. Шаг сделан — открывается дверь дальше.
 # Здесь ничего не теряешь: попался — начинаешь с начала комнаты. Backspace пропускает всё.
 # Пока идёт урок, сохранение не трогаем (game._save), а вещи и часы игрока вернутся как были.
@@ -15,6 +15,7 @@ const STEPS := [
 	[0, "rope", ["ПРОБЕЛ"], "Под верёвкой — перекатом."],
 	[0, "sack", ["ПРОБЕЛ"], "Мешок качается. Поймай миг и проскочи."],
 	[0, "apples", ["ПРОБЕЛ"], "Карим кидает яблоки. Вбок — шаг, назад — отскок."],
+	[0, "dash", ["ПРОБЕЛ", "ПРОБЕЛ"], "Гонятся? Перекат — и сразу Пробел ещё раз: рывок."],
 	[1, "light", ["SHIFT"], "На свету тебя видно. Крадись по тёмной стороне."],
 	[1, "noise", ["SHIFT"], "Этот спит. Побежишь — проснётся."],
 	[2, "pocket", ["E"], "Подойди к нему со спины. Потом E, когда бегунок в зелёном."],
@@ -26,6 +27,8 @@ const STEPS := [
 	[3, "knife", ["ПКМ"], "А это — ножом."],
 	[3, "quiet", ["ЛКМ"], "Подойди вплотную со спины и бей. Тихо."],
 	[3, "swap", ["E", "КОЛЁСИКО"], "Возьми булаву. Колёсико меняет оружие."],
+	[3, "flip", ["ПРОБЕЛ"], "Беги прямо на Карима — и Пробел. Через голову!"],
+	[3, "wall", ["ПРОБЕЛ"], "Прижали? Беги прямо в стену — и Пробел."],
 	[3, "spar", ["ПРОБЕЛ", "ЛКМ"], "Карим замахнулся — уйди. Потом бей. Три раза."],
 	[3, "kick", ["V"], "Проход завален. Пни."],
 	[4, "trap", ["SHIFT"], "Плита торчит, рядом кости. Думай, куда ступаешь."],
@@ -386,7 +389,16 @@ func _enter(g) -> void:
 		"swap":
 			g.arsenal.number = 0
 			g._prop("weapon_drop", 24.6, 21.4, [], false, "drop", {"wid": "mace", "dur": 10, "label": "Булава", "time": 0.0})
+		"flip":
+			_spar_on(g)
+			guard.state = "patrol"
+			guard.face = 0.0
+			guard.job["brain"] = func(gm, e, dt): e.face = lerp_angle(e.face, (gm.hero.pos - e.pos).angle(), minf(1.0, dt * 3.0))
+		"wall":
+			g._float("Ого!", guard.pos + Vector2(-20, -100), Color("cfe8ff"))
 		"spar":
+			if guard != null:
+				g.enemies.erase(guard)
 			_spar_on(g)
 		"kick":
 			g._float("Сдаюсь!", people["karim"].pos + Vector2(-20, -100), Color("cfe8ff"))
@@ -538,6 +550,14 @@ func update(g, dt: float) -> void:
 				_next(g)
 		"apples":
 			if dodged >= 3:
+				_next(g)
+		"dash":
+			if h.dodge == "rush" and h.roll_t > 0.0:
+				_next(g)
+		"flip", "wall":
+			var want := "somersault" if id() == "flip" else "wallflip"
+			if h.dodge == want and h.roll_t > 0.0 and h.leap.get("down", false) and (want == "wallflip" or h.leap.has("foe")):
+				h.breath = 1.0
 				_next(g)
 		"light":
 			if guard != null and guard.state == "chase":
@@ -901,6 +921,7 @@ func _target(g) -> Vector2:
 		"quiet": return straw["q"].pos + Vector2(0, -106)
 		"swap": return Vector2(24.6, 21.4) * TS + Vector2(0, -44) if g.hero.weapon == null and g.hero.inv.is_empty() else Vector2.INF
 		"kick": return Vector2(18.5, 12.8) * TS + Vector2(0, -60)
+		"flip": return guard.pos + Vector2(0, -106)
 		"purse": return purse["pos"] + Vector2(0, -60)
 		"run": return g.lvl.gate_pos + Vector2(0, -96)
 	return Vector2.INF
