@@ -52,9 +52,9 @@ static func run(game) -> String:
 	for a in OS.get_cmdline_user_args():
 		if a.begins_with("--place="):
 			part = a.substr(8)
-	for q in {"places": _places, "clock": _clock, "tricks": _tricks, "friend": _friend, "lost": _lost, "fuzz": _fuzz}.keys():
+	for q in {"places": _places, "clock": _clock, "tricks": _tricks, "friend": _friend, "lost": _lost, "fuzz": _fuzz, "home": _home}.keys():
 		if part == "" or part == q:
-			{"places": _places, "clock": _clock, "tricks": _tricks, "friend": _friend, "lost": _lost, "fuzz": _fuzz}[q].call()
+			{"places": _places, "clock": _clock, "tricks": _tricks, "friend": _friend, "lost": _lost, "fuzz": _fuzz, "home": _home}[q].call()
 	N.restore({})
 	g.runs = runs0
 	g.god = false
@@ -358,3 +358,58 @@ static func _fuzz() -> void:
 		City._still()
 		N.wrecks = {}
 	print("DBG ", ends, " шаг %.2f мс, пик %.1f мс" % [sum / float(steps) / 1000.0, peak / 1000.0])
+
+
+# прогнанный дэв доходит до дыры с любой стороны и нигде не встаёт столбом
+static func _home() -> void:
+	N.restore({})
+	var slow := 0
+	for k in 7:
+		g.day_n = 200 + k * 4
+		var id: String = Night.ORDER[k]
+		_raid(id, false)
+		for a in 13:
+			if not N.on:
+				# тот же город, новый дэв из той же дыры
+				for e in N.men:
+					e.gone = true
+				g.props.erase(N.hole)
+				N.hole["gone"] = true
+				N.force = id
+				City._tick(2)
+			var h: Vector2 = N.hole["pos"]
+			# вокруг дыры по кругу, а последний раз от самой лавки
+			var from: Vector2 = Night._free(g, h + Vector2.from_angle(a * TAU / 12.0) * 150.0 if a < 12 else N.spot + Vector2(-24, 62))
+			N.dev.pos = from
+			N.won = true
+			Fool._to(N.dev, "walk")
+			var stood := 0
+			var worst := 0
+			var n := 0
+			while N.on and n < 700:
+				var was: Vector2 = N.dev.pos
+				City._tick()
+				n += 1
+				if N.dev != null and N.dev.job["step"] == "walk":
+					stood = stood + 1 if N.dev.pos.distance_to(was) < 0.5 else 0
+					worst = maxi(worst, stood)
+			slow = maxi(slow, n)
+			_ok("home_%s_%d" % [id, a], not N.on and worst < 25, [n, worst, (from - h).round()])
+			N.on = false
+		# и до лавки тоже: откуда бы его ни занесло
+		for a in 12:
+			if not N.on:
+				for e in N.men:
+					e.gone = true
+				g.props.erase(N.hole)
+				N.hole["gone"] = true
+				N.force = id
+				City._tick(2)
+			N.won = false
+			N.left = 100.0
+			N.dev.job["cool"] = 9999.0
+			N.dev.pos = Night._free(g, (N.hole["pos"] if a % 2 == 0 else N.spot) + Vector2.from_angle(a * TAU / 12.0) * 170.0)
+			var start: Vector2 = N.dev.pos
+			Fool._to(N.dev, "walk")
+			_ok("to_stall_%s_%d" % [id, a], _until(func(): return N.dev.job["step"] == "stall", 500), [((start - N.spot)).round(), (N.dev.pos - N.spot).round(), N.dev.job.get("held"), N.dev.job.get("side_t"), N.dev.job.get("side"), g.lvl.path(N.dev.pos, N.spot + Vector2(-24, 62)).size()])
+	_ok("quick", slow < 500, slow)

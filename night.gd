@@ -501,7 +501,33 @@ func brain(g, e, dt: float) -> void:
 			if e.pos.distance_to(front) < 34.0:
 				Fool._to(e, "stall")
 			else:
-				g._follow(e, front, 92.0, dt)
+				# после разбега его могло занести к столбу, откуда дороги по клеткам нет
+				j["held"] = maxf(0.0, float(j.get("held", 0.0)) - dt)
+				if j["held"] > 1.0:
+					_steer(g, e, front, 92.0, dt)
+				else:
+					g._follow(e, front, 92.0, dt)
+					if not e.moving:
+						j["held"] += dt * 3.0
+						if j["held"] > 0.4:
+							j["held"] = 3.0
+
+
+# прямо к цели, а если упёрся в столб или бочку, то боком вокруг неё
+static func _steer(g, e, to: Vector2, speed: float, dt: float) -> void:
+	var j: Dictionary = e.job
+	j["side_t"] = float(j.get("side_t", 0.0)) - dt
+	var turns: Array = [0.0, 0.8, -0.8, 1.6, -1.6, 2.4, -2.4] if j["side_t"] <= 0.0 else [j["side"], 0.0]
+	for a: float in turns:
+		var np: Vector2 = g._slide(e.pos, (to - e.pos).normalized().rotated(a) * speed * dt, 13.0)
+		if np.distance_to(e.pos) > speed * dt * 0.7:
+			if a != 0.0 and j["side_t"] <= 0.0:
+				j["side"] = a
+				j["side_t"] = 0.35
+			e.face = (np - e.pos).angle()
+			e.pos = np
+			e.moving = true
+			return
 
 
 # к дыре: клетки вокруг неё заняты, поэтому сперва к ближайшей свободной, а последние шаги прямо
@@ -509,8 +535,8 @@ func _home(g, e, dt: float) -> void:
 	var j: Dictionary = e.job
 	var h: Vector2 = hole["pos"]
 	var d: float = e.pos.distance_to(h)
-	if d < 72.0:
-		Fool.tumble(g, e)
+	# край дыры овальный: решает только сама яма, а он идёт к ней, пока не упал
+	if d < 90.0 and Fool.tumble(g, e):
 		return
 	if not j.has("door"):
 		var c: Vector2i = g.lvl.tile_of(h)
@@ -524,15 +550,18 @@ func _home(g, e, dt: float) -> void:
 	if not j.has("door") or e.pos.distance_to(j["door"]) < 30.0 or d < 110.0:
 		j["near"] = true
 	if j.get("near", false):
-		e.pos = g._slide(e.pos, (h - e.pos).normalized() * 120.0 * dt, 13.0)
-		e.moving = true
-		e.face = (h - e.pos).angle()
+		_steer(g, e, h, 120.0, dt)
+		if d > 150.0 and j["side_t"] <= 0.0:
+			j.erase("near")          # выбрался: дальше снова по дороге
+			j.erase("door")
 	else:
 		g._follow(e, j["door"], 120.0, dt)
-	if j["t"] > 14.0:
-		Fool.tumble(g, e)             # где-то зацепился
-		if j["step"] != "fall":
+	if j["t"] > 10.0:
+		# зацепился: пока вор не видит, исчезнет, а на глазах перешагнёт помеху
+		if not g._in_view(e.pos, 120.0):
 			e.gone = true
+		else:
+			e.pos = e.pos.move_toward(h, 60.0 * dt)
 
 
 func _smash(g, e) -> void:
