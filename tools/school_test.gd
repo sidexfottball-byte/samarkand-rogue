@@ -92,6 +92,7 @@ static func run(game) -> Array:
 	g.kits_own = ["sling", "sabre"]
 	g.kit = "sabre"
 	g.clock = 500.0
+	g.first_out = false                   # уроки повторяет тот, кто уже выходил: часы должны вернуться
 	g.hunger = 41.0
 	g.stock_inv = [{"k": "food", "id": "non", "bad": false}]
 	g.tutor.done = false
