@@ -275,7 +275,7 @@ func bay_free(g, at: Vector2) -> bool:
 	if g._blocked(at,20) or g._prop_pen(at,20)>0:
 		return false
 	for t: Vector2 in g.lvl.torches:
-		if absf(t.x-at.x)<34 and absf(t.y-at.y)<150:
+		if absf(t.x-at.x)<28 and absf(t.y-at.y)<150:
 			return false
 	for e: Vector2 in doors+ladders:
 		if e.distance_to(at)<170:

@@ -12639,8 +12639,8 @@ func _run_scenarios() -> void:
 	var sling28: bool = stunned28 and not gs28.dead
 	# праща: стук о стену уводит стражника на звук
 	enemies = []
-	_reset_actor(Vector2(30.0, 23.4), false)
-	var gw28 := _enemy("guard", 34.0, 24.0, [Vector2(34.0, 24.0)], PI / 2.0)
+	_reset_actor(Vector2(27.4, 23.4), false)
+	var gw28 := _enemy("guard", 31.8, 24.0, [Vector2(31.8, 24.0)], PI / 2.0)
 	_start_attack(hero.pos + Vector2(0, -300))
 	_step(0.8)
 	var lure28: bool = gw28.state in ["investigate", "search"] and gw28.noise_pos.y < 23.0 * TS
