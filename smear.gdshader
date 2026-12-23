@@ -21,6 +21,7 @@ uniform float head = 0.0;          // какая часть толщины — �
 uniform int trait = 0;             // 1 узор булата, 2 вязь, 3 звёзды, 4 зубья, 5 долы, 6 огонь
 uniform float split = 1.0;         // на сколько полос рассечена: когти, алебарда
 uniform vec2 grain = vec2(0.22, 0.035);   // лохмотья: первое мельче поперёк, второе короче вдоль
+uniform bool own = true;           // мах самого вора
 uniform vec2 thief = vec2(9999.0);  // где вор: поверх него дуга редеет, чтобы его было видно
 varying vec2 at;
 
@@ -157,8 +158,8 @@ void fragment() {
 	if (edge < 1.5 && mode != 5) c.rgb = ink;
 	if (hairs) c.rgb = strand;
 	if (mode < 4) {
-		vec2 z = (p - thief) / vec2(24.0, 42.0);
-		if (dot(z, z) < 1.0 && (hairs || u < 0.80)) discard;
+		vec2 z = (p - thief) / (own ? vec2(24.0, 42.0) : vec2(15.0, 34.0));
+		if (dot(z, z) < 1.0 && (hairs || u < (own ? 0.80 : 0.66))) discard;
 	}
 	COLOR = vec4(c.rgb * COLOR.rgb, 1.0);
 }

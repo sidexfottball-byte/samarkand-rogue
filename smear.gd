@@ -239,6 +239,7 @@ func _start(g, who, kind: String, mode: int, reach: float, a: float, span: float
 	m.set_shader_parameter("segs", float(q[5]) * (span / 2.0 if mode in [0, 3] else 1.0))
 	m.set_shader_parameter("head", float(q[6]))
 	m.set_shader_parameter("seed", rng.randf_range(0.0, 9.0))
+	m.set_shader_parameter("own", is_same(who, g.hero))
 	n.set_meta("size", ceilf((reach + 4.0) / PX) * PX)
 	list.append({"node": n, "top": top, "who": who, "up": up, "t": -wait, "life": life, "kind": kind, "mode": mode, "reach": reach, "a": a, "span": span})
 	_place(list[-1])
