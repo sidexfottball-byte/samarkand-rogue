@@ -44,8 +44,8 @@ static func _spot(g, door: Vector2) -> Vector2:
 		for q in g.props:
 			if q["pos"].distance_to(p) < 66.0:
 				free = false
-		for e in g.enemies:
-			if e.pos.distance_to(p) < 60.0:
+		for e in g.enemies:      # прохожие ходят у каждого по-своему: вдвоём место музыкантов должно совпасть
+			if e.type == "merchant" and e.pos.distance_to(p) < 60.0:
 				free = false
 		if free:
 			return p

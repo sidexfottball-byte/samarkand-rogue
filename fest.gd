@@ -140,7 +140,7 @@ static func _free(g, x: float, y: float, room := 44.0, wide := 0.0) -> Vector2:
 					var u: Vector2i = g.lvl.tile_of(p + Vector2(-wide + s * wide / 4.0, 0))
 					ok = ok and g.lvl.is_floor(u.x, u.y)
 				ok = ok and not g.props.any(func(q): return absf(q["pos"].x - p.x) < wide + 24.0 and q["pos"].y > p.y - 40.0 and q["pos"].y < p.y + 60.0)
-				ok = ok and not g.enemies.any(func(e): return absf(e.pos.x - p.x) < wide + 16.0 and absf(e.pos.y - p.y) < 34.0)
+				ok = ok and not g.enemies.any(func(e): return (e.job.has("run") or e.type == "merchant") and absf(e.pos.x - p.x) < wide + 16.0 and absf(e.pos.y - p.y) < 34.0)
 			for q in g.props:
 				if ok and not q.get("gone", false) and q["pos"].distance_to(p) < room + 26.0:
 					ok = false
