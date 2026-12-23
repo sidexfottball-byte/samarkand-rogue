@@ -61,7 +61,7 @@ const SCRIBE_WAIT := 20      # подождать день у писца: еда
 
 # Укрытия: в бочке затекают ноги, в фонтане кончается воздух; потом вор вылезает сам.
 # В толпе (только днём) можно стоять или красться среди прохожих.
-const HIDE_TIME := {"barrel": 8.0, "fountain": 6.0, "tree": 12.0, "bale": 90.0}
+const HIDE_TIME := {"nook": 45.0, "barrel": 8.0, "fountain": 6.0, "tree": 12.0, "bale": 90.0}
 const HIDE_IN := 0.5
 const HIDE_OUT := 0.4
 
@@ -760,6 +760,10 @@ func _ready() -> void:
 			elif parts[0] == "cells":
 				# --district=city:koksaray --demo=cells:секунды — узники на воле столько секунд, 0 — ещё сидят
 				Koksaray.demo(self, float(parts[1]) if parts.size() > 1 else 0.0)
+			elif parts[0] == "house":
+				# --district=city:home --demo=house:poor|upper|rich|tea|bath[:up|cops|hide][:номер]
+				hero.coins = 0
+				houses.demo(self, parts[1], parts[2] if parts.size() > 2 else "", int(parts[3]) if parts.size() > 3 else 0)
 			elif parts[0] == "foes":
 				# --district=city:oldgrave --demo=foes — чудища подземелья рядом, каждое в своём движении
 				hero.coins = 0
@@ -853,6 +857,7 @@ func _load_save() -> void:
 		var d = JSON.parse_string(f.get_as_text())
 		if d is Dictionary:
 			streets.restore(d.get("streets", {}))
+			houses.restore(d.get("houses", {}))
 			tutor.restore(d.get("tutor", {}))
 			smithy.restore(d.get("smith", {}))
 			runes.restore(d.get("runes", {}))
@@ -1007,7 +1012,7 @@ func _save() -> void:
 	var f := FileAccess.open(save_path, FileAccess.WRITE)
 	if f == null:
 		return
-	f.store_string(JSON.stringify({"streets": streets.data(), "tutor": tutor.data(), "bank": bank, "runs": runs, "up": up, "day": daytime, "blades": blades_own, "scripts": scripts, "hunger": hunger, "clock": clock, "day_n": day_n, "rooms": rooms_open, "furn": furn_stock, "placed": placed, "rested": rested, "clothes": clothes_own, "worn": worn, "stash": stash, "heat": heat, "hot_stock": hot_stock, "hot_slots": hot_slots, "jail": jail, "beds": beds, "pantry": pantry, "garden_day": garden_day, "pen": pen, "dest": dest, "seen": places_seen, "name": hero_name, "story": story, "diff": difficulty, "kit": kit, "kits": kits_own, "inv": stock_inv, "inventory_hand": stock_hand, "larder": larder, "furn_pos": furn_pos,"hall_v2":true, "decor": decor, "sling_start": true, "music": music_on, "smith": smithy.data(), "runes": runes.data(), "strangers": Strangers.data(), "night": night.data()}))
+	f.store_string(JSON.stringify({"streets": streets.data(), "houses": houses.data(), "tutor": tutor.data(), "bank": bank, "runs": runs, "up": up, "day": daytime, "blades": blades_own, "scripts": scripts, "hunger": hunger, "clock": clock, "day_n": day_n, "rooms": rooms_open, "furn": furn_stock, "placed": placed, "rested": rested, "clothes": clothes_own, "worn": worn, "stash": stash, "heat": heat, "hot_stock": hot_stock, "hot_slots": hot_slots, "jail": jail, "beds": beds, "pantry": pantry, "garden_day": garden_day, "pen": pen, "dest": dest, "seen": places_seen, "name": hero_name, "story": story, "diff": difficulty, "kit": kit, "kits": kits_own, "inv": stock_inv, "inventory_hand": stock_hand, "larder": larder, "furn_pos": furn_pos,"hall_v2":true, "decor": decor, "sling_start": true, "music": music_on, "smith": smithy.data(), "runes": runes.data(), "strangers": Strangers.data(), "night": night.data()}))
 	autosave_elapsed = 0.0
 
 
@@ -1063,6 +1068,7 @@ func _steal_k() -> float:
 
 var air := preload("res://atmosphere.gd").new()
 var streets = preload("res://streets.gd").new()
+var houses = preload("res://houses.gd").new()   # дома изнутри и память махалли
 var den = preload("res://den.gd").new()
 var zindan = preload("res://zindan.gd").new()
 var hit_pause := 0.0
@@ -1102,6 +1108,7 @@ func _restore_stock_hand() -> void:
 func _new_run(begin_excursion: bool = true) -> void:
 	deep.run = {}
 	deep.rooms = []
+	houses.reset()
 	arsenal.reset()
 	if mode == "lair":
 		_remember_stock_hand()
@@ -1251,6 +1258,7 @@ func _load_district() -> void:
 	if big:
 		town.fill(self)
 		streets.settle(self)
+		houses.settle(self)
 	else:
 		_fill_place(dk)
 		streets.arrive(self)
@@ -2859,6 +2867,8 @@ func _update_play(dt: float) -> void:
 		Strangers.update(self, dt)
 	elif lvl.key == "deep":
 		deep.update(self, dt)
+	elif houses.on:
+		houses.update(self, dt)
 	_update_projs(dt)
 	for s in strikes:
 		s["t"] -= dt
@@ -2892,6 +2902,8 @@ func _update_play(dt: float) -> void:
 
 # днём в чужие комнаты и дворы нельзя: увидят — поднимут тревогу. Переодетому стражником можно
 func _trespass() -> bool:
+	if houses.on:
+		return houses.private(self)
 	if town == null or _wearing("uniform") and not hero.burned:
 		return false
 	var t := lvl.tile_of(hero.pos)
@@ -3220,6 +3232,7 @@ func _light_at(p: Vector2) -> float:
 func _noise(pos: Vector2, radius_tiles: float, source_hero: bool = false) -> void:
 	if source_hero:
 		noise_vis = maxf(noise_vis, clampf(radius_tiles / 6.0, 0.0, 1.0))
+	houses.hear(self, pos, radius_tiles)
 	var r := radius_tiles * TS
 	for e: Enemy in enemies:
 		if e.dead or e.stun > 0.0 or _is_civ(e):
@@ -4102,6 +4115,7 @@ func _pets_out() -> void:
 
 
 func _arrest(msg: String) -> void:
+	houses.leave(self, Vector2.INF, true)
 	_pets_home()
 	stock_inv = []      # при аресте всё отбирают
 	stock_hand = {}
@@ -4131,6 +4145,8 @@ func _interact_target(include_house := false) -> Dictionary:
 	var can_route: bool = include_house and not autotest and streets.place == "street" and hero_drag == null and h.sell == null and h.faint_t <= 0 and h.atk_t <= 0
 	if can_route:
 		var doorway: Dictionary = streets.access_target(h.pos,22.0)
+		if doorway.is_empty():
+			doorway = houses.near(h.pos, 22.0)
 		if not doorway.is_empty():
 			var body := _nearby_guard_uniform(h.pos)
 			if not body.is_empty():
@@ -4177,6 +4193,8 @@ func _interact_target(include_house := false) -> Dictionary:
 			best = p
 	if can_route:
 		var access: Dictionary = streets.access_target(h.pos, bd)
+		if access.is_empty():
+			access = houses.near(h.pos, bd)
 		if not access.is_empty():
 			return access
 	if best != null:
@@ -4333,7 +4351,10 @@ func _interact() -> void:
 		"use":
 			tg["obj"]["use"].call(self, tg["obj"])
 		"house_access":
-			streets.enter_from_street(self,tg)
+			if tg.has("house"):
+				houses.enter(self, tg["house"])
+			else:
+				streets.enter_from_street(self,tg)
 		"disarm":
 			var e: Enemy = tg["obj"]
 			if not _give_weapon(e.wid, int(WEAPONS[e.wid]["max"]) * 3 / 4, "guard"):
@@ -5598,6 +5619,7 @@ func _draw_world() -> void:
 						c.draw_line(a.lerp(b, float(k) / float(segs)), a.lerp(b, float(k + 1) / float(segs)), Color(1, 0.75, 0.3, 0.55), 3.0)
 			c.draw_circle(e.pos + Vector2(0, -4), 10.0, Color(1, 0.4, 0.3, 0.35))
 	streets.draw_street(self,c)
+	houses.draw_street(self, c)
 	if town != null:
 		Strangers.draw_low(self, c)
 	if lvl.key == "deep":
@@ -5659,7 +5681,8 @@ func _draw_world() -> void:
 	front.draw(c)
 	for mark in scars:
 		if mark.axis!=Vector2.ZERO: _bolt(mark.pos,mark.axis)
-	air.sky_pass(self,c)
+	if not houses.on:
+		air.sky_pass(self,c)
 	_draw_fx(c)
 	# снаряды
 	for p in projs:
@@ -5684,6 +5707,8 @@ func _draw_marks() -> void:
 	Strangers.draw_over(self, c)
 	if lvl.key == "deep":
 		deep.draw_high(self, c)
+	if houses.on:
+		houses.draw_high(self, c)
 	juice.draw_high(c)
 	if lvl.key == "school" and mode == "play":
 		school.draw_marks(self, c)
@@ -6512,6 +6537,8 @@ func draw_hud(c: CanvasItem) -> void:
 	runes.draw_hud(self, c, 138.0 if hero.key or town != null and trophies > 0 else 106.0)
 	# район и время; ниже — только то, что сейчас важно
 	var dname: String = "%s  %d/%d" % [dtx["name"], district + 1, 2] if district < 2 and town == null else String(dtx["name"])
+	if houses.on:
+		dname = houses.title()
 	var ctext := _clock_text()
 	var stext: String = Seasons.NAMES[season()]
 	var pw := _clock_width(f, dname, stext, ctext)
@@ -6882,7 +6909,7 @@ const DAY_DISTRICTS := ["bazaar", "shahizinda", "school"]
 
 
 func _is_day() -> bool:
-	if town != null:
+	if town != null or houses.on:
 		return _clock_is_day()
 	return daytime and DISTRICTS[district] in DAY_DISTRICTS and _clock_is_day()
 
@@ -8029,6 +8056,8 @@ func _enter_hide(p: Dictionary) -> void:
 		spot = p["pos"] + Vector2(0, -84)
 	elif kind == "bale":
 		spot = p["pos"] + Vector2(0, -40)
+	elif kind == "nook":
+		spot = p["pos"]
 	else:
 		var w: Vector2 = p["pos"] + Vector2(0, -39)
 		var d := h.pos - w
@@ -8042,8 +8071,8 @@ func _enter_hide(p: Dictionary) -> void:
 	h.roll_t = 0.0
 	h.atk_t = 0.0
 	h.face = (spot - h.pos).angle()
-	_noise(h.pos, {"barrel": 1.2, "tree": 1.6, "bale": 1.0}.get(kind, 2.2) * _quiet_k(), true)
-	_sfx({"barrel": "thud", "tree": "rustle", "bale": "rustle"}.get(kind, "splash"), null, -3.0)
+	_noise(h.pos, {"barrel": 1.2, "tree": 1.6, "bale": 1.0, "nook": 1.0}.get(kind, 2.2) * _quiet_k(), true)
+	_sfx({"barrel": "thud", "tree": "rustle", "bale": "rustle", "nook": "rustle"}.get(kind, "splash"), null, -3.0)
 
 
 func _update_hide(dt: float) -> void:
@@ -8063,7 +8092,7 @@ func _update_hide(dt: float) -> void:
 						_float("Вылезай, я видел!", e.pos + Vector2(-60, -100), Color("ff6a5a"))
 						_leave_hide(false)
 						return
-				_say({"barrel": "Спрятался в бочке. E — вылезти.", "tree": "Залез на тутовник: сверху видно, где ходит стража. E — слезть.", "bale": "Сиди тихо: носильщик понесёт тюк вместе с тобой." if _is_day() else "В тюке тебя не видно. E — вылезти."}.get(hd["kind"], "Нырнул в фонтан. E — вынырнуть."), 2.5)
+				_say({"nook": "Сиди тихо. E — вылезти.", "barrel": "Спрятался в бочке. E — вылезти.", "tree": "Залез на тутовник: сверху видно, где ходит стража. E — слезть.", "bale": "Сиди тихо: носильщик понесёт тюк вместе с тобой." if _is_day() else "В тюке тебя не видно. E — вылезти."}.get(hd["kind"], "Нырнул в фонтан. E — вынырнуть."), 2.5)
 		"inside":
 			hd["left"] -= dt
 			if inp["interact"] or inp["roll"]:
@@ -8093,6 +8122,11 @@ func _leave_hide(forced: bool) -> void:
 			h.numb_t = 3.0
 			_float("Ноги затекли!", h.pos + Vector2(-50, -100), Color("ffd08a"))
 			_say("Вывалился!", 2.5)
+	elif hd["kind"] == "nook":
+		_noise(h.pos, 1.0 * _quiet_k(), true)
+		if forced:
+			h.numb_t = 2.0
+			_float("Душно!", h.pos + Vector2(-30, -100), Color("ffd08a"))
 	elif hd["kind"] == "bale":
 		_noise(h.pos, 1.0 * _quiet_k(), true)
 		Caravan.left(self, hd["p"])

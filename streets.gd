@@ -335,6 +335,8 @@ func enter_from_street(g, tg: Dictionary) -> void:
 	index = tg.index
 	if tg.ladder:
 		roof()
+	elif g.town != null:
+		g.houses.enter_site(g,index)      # в большом городе дом настоящий (houses.gd)
 	else:
 		enter(g,false)
 
@@ -407,6 +409,10 @@ func roof() -> void:
 	jump = 0
 
 func enter(g,window: bool) -> void:
+	if g.town != null:
+		place = "street"
+		g.houses.enter_site(g,index,window)
+		return
 	configure()
 	velocity = Vector2.ZERO
 	hidden = false

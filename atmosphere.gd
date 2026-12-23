@@ -7,7 +7,7 @@ const KEYS = ["clear","rain","fog","sand"]
 const SHADE = {"stall":Vector2(124,104),"pillar":Vector2(38,107),"fountain":Vector2(120,74),"lampstand":Vector2(27,95),"tut":Vector2(112,113)}
 const COVER = ["deep","vault","library","house","mosque","tillakori","tomb","throne","treasury","dungeon","harem","gallery","guardhall","m_w1","m_w2","m_w3","m_e1","m_e2","m_e3","s_dark","s_shop","s_cellar","s_exam",
 	"ks_hall","ks_guard","ks_treasury","ks_prison","ks_barracks","ks_stores","gr_tomb","gr_crypt","gr_medrese","gr_khanaka","bb_main","bb_west","bb_east",
-	"ob_hall","ob_books","ob_tools","ob_vault","cr_forge","cr_weavers","cv_cell1","cv_cell2","cv_cell3","cv_stable","cv_store","cv_owner","rc_house","hm_shop","sl_den","og_chapel","og_kariz","og_cave"]
+	"ob_hall","ob_books","ob_tools","ob_vault","cr_forge","cr_weavers","cv_cell1","cv_cell2","cv_cell3","cv_stable","cv_store","cv_owner","rc_house","hm_shop","sl_den","og_chapel","og_kariz","og_cave","hovli"]
 const SNOW_TRACK := 45.0      # сколько секунд виден след вора на снегу
 var forced := -1
 var kind := 0
