@@ -1060,3 +1060,108 @@ func _junk() -> void:
 		print("JUNK round %d %s" % [round, sent])
 		w.destroy()
 	quit(0)
+
+
+# ---------- дворы и лавки ----------
+
+func _yard_door(cell: String) -> Dictionary:
+	return g.houses.doors.filter(func(d): return d["kind"] == "mine" and d["cell"] == cell)[0]
+
+
+func _yard_host() -> void:
+	var Y = g.Yard
+	var S = g.Shop
+	g.bank = 900
+	g.own_purse = 900
+	var d := _yard_door("mahalla")
+	_ok("купил", Y._buy(g, d) == "" and Y.lots.size() == 1 and Y.lots[0]["own"] == "", Y.lots.size())
+	for r in Y.res:
+		Y.res[r] = 90
+	g.hero.pos = d["at"] + Vector2(0, 20)
+	g.houses.enter(g, d)
+	var lot: Dictionary = Y.here(g)
+	for q in [[4, 4], [6, 4], [8, 4]]:
+		Y.put(g, lot, Vector2i(q[0], q[1]), "counter")
+	for k in 5:
+		lot["shop"]["goods"].append(S.ware(g, "kumgan", false))
+	lot["dog"] = 1
+	g.houses.leave(g, Vector2.INF, true)
+	# друг купил свой двор и построил прилавок
+	_ok("двор друга", await _until(func(): return Y.lots.size() == 2 and Y.lots[1]["own"] == "Тимур" and Y.lots[1]["blocks"].size() == 2, 30.0), Y.lots.map(func(l): return [l["own"], l["blocks"].size()]))
+	_ok("склад друга", int(Y.wards.get("Тимур", {}).get("wood", 0)) == 46, Y.wards)
+	_ok("соперник", not g.net.yard.rival(g).is_empty() and not g.net.yard.mine(g, Y.lots[1]))
+	# друг купил вещь днём и стянул ночью: пёс поднял шум
+	_ok("друг купил", await _until(func(): return lot["shop"]["goods"].size() == 4 and int(lot["shop"]["till"]) > 0, 20.0), [lot["shop"]["goods"].size(), lot["shop"]["till"]])
+	_ok("грабят", await _until(func(): return g.net.yard.alarm > 0.0, 20.0) and lot["shop"]["goods"].size() == 3, lot["shop"]["goods"].size())
+	g.hero.pos = d["at"] + Vector2(0, 20)
+	g.houses.enter(g, d)
+	await _until(func(): return g.net.with_friend(), 5.0)
+	g.hero.pos = g.net.ghost.pos + Vector2(30, 0)
+	await _wait(0.3)
+	_ok("схватить", not g.net.yard.target(g).is_empty(), [g.net.yard.alarm, g.net.with_friend()])
+	g.net.yard.caught(g)
+	g.Talk.on["opts"][2]["act"].call()
+	g.Talk.close()
+	_ok("товар назад", await _until(func(): return lot["shop"]["goods"].size() == 4, 10.0), lot["shop"]["goods"].size())
+	# общий двор: друг ставит у меня стену
+	Y.shared = true
+	_ok("друг строит у меня", await _until(func(): return lot["blocks"].has("10,8"), 20.0), lot["blocks"].keys())
+	_ok("хозяин тот же", lot["own"] == "")
+	print("NET_SET дворы ", _yards())
+	await _until(func(): return not g.net.there, 30.0)
+	# сохранение помнит двор друга
+	g._save()
+	var kept = JSON.parse_string(FileAccess.get_file_as_string(g.save_path))
+	_ok("сохранил двор друга", kept["yard"]["lots"].size() == 2 and kept["yard"]["wards"].has("Тимур"))
+
+
+func _yards() -> String:
+	return " ".join(g.Yard.lots.map(func(l): return "%s:%s:%d:%d" % [l["id"], l["own"], l["blocks"].size(), l["shop"]["goods"].size()]))
+
+
+func _yard_guest() -> void:
+	var Y = g.Yard
+	_ok("вижу двор", await _until(func(): return Y.lots.size() == 1 and Y.lots[0]["shop"]["goods"].size() == 5, 30.0), Y.lots.size())
+	if Y.lots.is_empty():
+		return
+	var lot: Dictionary = Y.lots[0]
+	_ok("не мой", lot["own"] == "" and not g.net.yard.mine(g, lot))
+	g.own_purse = 600
+	g.hero.coins = 100
+	var d := _yard_door("bazaar")
+	_ok("купил", Y._buy(g, d) == "" and Y.lots.size() == 2 and Y.lots[1]["own"] == "Тимур" and g.own_purse < 600, [Y.lots.size(), g.own_purse])
+	Y.res["wood"] = 50
+	g.hero.pos = d["at"] + Vector2(0, 20)
+	g.houses.enter(g, d)
+	Y.put(g, Y.here(g), Vector2i(5, 5), "counter")
+	Y.put(g, Y.here(g), Vector2i(8, 5), "counter")
+	await _wait(2.5)
+	g.houses.leave(g, Vector2.INF, true)
+	# в лавке хозяина: днём покупаю
+	d = g.houses.doors.filter(func(q): return q["id"] == lot["id"])[0]
+	_ok("дверь", d["kind"] == "mine" and "хозяин" in Y.label(d, g), Y.label(d, g))
+	g.hero.pos = d["at"] + Vector2(0, 20)
+	g.houses.enter(g, d)
+	lot = Y.here(g)
+	g.hero.coins = 100
+	g.net.yard.counter(g, lot)
+	g.Talk.on["opts"][0]["act"].call()
+	g.Talk.close()
+	_ok("покупка", g.hero.bag.size() == 1 and g.hero.coins < 100, [g.hero.bag.size(), g.hero.coins])
+	await _wait(2.0)
+	# ночью стягиваю: часы у гостя подвинем на миг
+	var was: float = g.clock
+	g.clock = 900.0
+	g.net.yard.counter(g, lot)
+	g.clock = was
+	_ok("стянул", g.hero.bag.size() == 2 and g.net.yard.swiped.size() == 1)
+	_ok("поймали", await _until(func(): return not g.houses.on, 20.0) and g.hero.bag.size() == 1 and g.net.yard.swiped.is_empty(), [g.houses.on, g.hero.bag.size()])
+	_ok("общий", await _until(func(): return Y.shared, 10.0) and g.net.yard.mine(g, Y.lots[0]))
+	g.hero.pos = d["at"] + Vector2(0, 20)
+	g.houses.enter(g, d)
+	lot = Y.here(g)
+	_ok("стена", Y.put(g, lot, Vector2i(10, 8), "fence"))
+	await _wait(3.0)
+	print("NET_SET дворы ", _yards())
+	g.net.close()
+	await _wait(0.5)
