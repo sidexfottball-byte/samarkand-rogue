@@ -42,7 +42,7 @@ mkdir -p "$TMP/jinn"
 slot; XDG_DATA_HOME="$TMP/jinn" timeout 300 "$GODOT" --headless --fixed-fps 60 --path . -- --scn --only=jinn_test >"$TMP/jinn.log" 2>&1 &
 mkdir -p "$TMP/strangers"
 slot; XDG_DATA_HOME="$TMP/strangers" timeout 300 "$GODOT" --headless --fixed-fps 60 --path . -- --scn --only=strangers_test >"$TMP/strangers.log" 2>&1 &
-mkdir -p "$TMP/leaps"
+mkdir -p "$TMP/leaps" "$TMP/brand"
 slot; XDG_DATA_HOME="$TMP/leaps" timeout 300 "$GODOT" --headless --fixed-fps 60 --path . -- --scn --only=leaps_test >"$TMP/leaps.log" 2>&1 &
 slot; XDG_DATA_HOME="$TMP/brand" timeout 300 "$GODOT" --headless --fixed-fps 60 --path . -- --scn --only=brand_test >"$TMP/brand.log" 2>&1 &
 mkdir -p "$TMP/torch"
@@ -88,9 +88,10 @@ echo "$out" | grep -E "^ONLY |SCRIPT ERROR|Parse Error" || true
 echo "$out" | grep -qE "SCRIPT ERROR|Parse Error" && fail=1
 grep -q "ONLY smithy ok=true" <<< "$out" || { echo "ПЛОХО: кузница в логове"; fail=1; }
 
-out=$(cat "$TMP/leaps.log")
+out=$(cat "$TMP/leaps.log" "$TMP/brand.log")
 grep "ONLY" <<< "$out"
 grep -q "ONLY leaps ok=true" <<< "$out" || { echo "ПЛОХО: рывок, сальто, прыжок от стены или шаг вора"; fail=1; }
+grep -q "ONLY brand ok=true" <<< "$out" || { echo "ПЛОХО: факел в руке или темнота в подземелье"; fail=1; }
 
 out=$(cat "$TMP/torch.log")
 echo "$out" | grep -E "^ONLY |TORCH|SCRIPT ERROR|Parse Error" || true
