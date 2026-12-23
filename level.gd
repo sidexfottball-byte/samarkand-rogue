@@ -579,15 +579,33 @@ func _near_floor(x: int, y: int) -> bool:
 
 
 func path(from: Vector2, to: Vector2) -> Array:
-	var a := tile_of(from)
-	var b := tile_of(to)
-	if not astar.is_in_boundsv(a) or not astar.is_in_boundsv(b):
-		return []
-	if astar.is_point_solid(a):
-		return []
-	if astar.is_point_solid(b):
+	var a := _way_tile(from)
+	var b := _way_tile(to)
+	if a.x < 0 or b.x < 0:
 		return []
 	return astar.get_id_path(a, b)
+
+
+# Клетка рядом с бочкой или колонной для поиска пути закрыта целиком, хотя стоять там можно.
+# Кто встал вплотную к вещи, до того путь ищем через соседнюю свободную клетку, а не «пути нет».
+func _way_tile(p: Vector2) -> Vector2i:
+	var t := tile_of(p)
+	if not astar.is_in_boundsv(t):
+		return Vector2i(-1, -1)
+	if not astar.is_point_solid(t):
+		return t
+	var best := Vector2i(-1, -1)
+	if not is_floor(t.x, t.y):
+		return best
+	var bd := 90.0
+	for y in range(t.y - 1, t.y + 2):
+		for x in range(t.x - 1, t.x + 2):
+			var q := Vector2i(x, y)
+			var d := center_of(q).distance_to(p)
+			if d < bd and astar.is_in_boundsv(q) and not astar.is_point_solid(q) and los(p, center_of(q)):
+				bd = d
+				best = q
+	return best
 
 
 func los(a: Vector2, b: Vector2) -> bool:

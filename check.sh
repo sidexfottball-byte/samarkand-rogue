@@ -62,8 +62,13 @@ for pl in $PLACES; do
   mkdir -p "$TMP/p_$pl"
   slot; XDG_DATA_HOME="$TMP/p_$pl" timeout 300 "$GODOT" --headless --fixed-fps 60 --path . -- --scn --only=places_test --place=$pl >"$TMP/p_$pl.log" 2>&1 &
 done
+# настоящая игра клавишами: чистое сохранение, меню, пролог, уроки, логово, выход в город
+mkdir -p "$TMP/keys"
+slot; XDG_DATA_HOME="$TMP/keys" timeout 200 "$GODOT" --headless --fixed-fps 60 --path . -s res://tools/keys_test.gd >"$TMP/keys.log" 2>&1 &
 wait
 
+grep -E "^KEYS_RESULT|SCRIPT ERROR|Parse Error" "$TMP/keys.log" || true
+grep -q "^KEYS_RESULT true" "$TMP/keys.log" && ! grep -qE "SCRIPT ERROR|Parse Error" "$TMP/keys.log" || { echo "ПЛОХО: новая игра с клавиатуры (меню, пролог, уроки, логово, город)"; fail=1; }
 out=$(cat "$TMP/smithy.log")
 echo "$out" | grep -E "^ONLY |SCRIPT ERROR|Parse Error" || true
 echo "$out" | grep -qE "SCRIPT ERROR|Parse Error" && fail=1

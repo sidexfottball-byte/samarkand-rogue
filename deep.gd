@@ -333,6 +333,12 @@ func _win(g, r: Dictionary) -> void:
 			p["gone"] = true
 			g.juice.dust(p["pos"], 3, Vector2.ZERO)
 	g.props = g.props.filter(func(p): return not (p.has("bar") and p.get("gone", false)))
+	# решётка ушла: проход снова открыт и для поиска пути
+	for v: Vector2i in r["bars"]:
+		for y in range(v.y - 2, v.y + 3):
+			for x in range(v.x - 2, v.x + 3):
+				if g.lvl.is_floor(x, y) and g._prop_pen(g.lvl.center_of(Vector2i(x, y)), 14.0) <= 0.0:
+					g.lvl.astar.set_point_solid(Vector2i(x, y), false)
 	g._sfx("hatch", null, -4.0)
 	var b: Rect2i = r["box"]
 	var c := Vector2(b.position) + Vector2(b.size) * 0.5

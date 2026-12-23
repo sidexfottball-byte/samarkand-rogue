@@ -56,6 +56,7 @@ var wake := 0.0                    # насколько спящий услыш�
 var guard                          # стражник комнаты
 var spar_hits := 0
 var spar_dodges := 0
+var looked := false                # заглянул в сумку
 var _was_windup := false
 var moved := 0.0
 var _last := Vector2.ZERO
@@ -348,6 +349,8 @@ func _enter(g) -> void:
 			people["buyer"] = b
 		"stall":
 			people["buyer"].robbed = true
+		"bag":
+			looked = false
 		"hide":
 			hidden_t = 0.0
 			g._float("Эй! Моя самса! Стража!", stall["m"].pos + Vector2(-80, -110), Color("ff6a5a"))
@@ -517,6 +520,8 @@ func update(g, dt: float) -> void:
 				_break(g, e)
 	_apples(g, dt)
 	_sacks(g)
+	if id() != "run":
+		g.chase_time = 0.0     # подкрепление на уроки не зовём, как бы долго Карим ни гонял
 	# сытость и часы на уроке стоят
 	match id():
 		"walk":
@@ -560,7 +565,7 @@ func update(g, dt: float) -> void:
 		"hide":
 			_hunt(g, dt)
 		"bag":
-			if g.pause.open == "inv" or t > 14.0:
+			if looked or g.pause.open == "inv" or t > 14.0:
 				_next(g)
 		"lock":
 			if lockdoor["taken"]:

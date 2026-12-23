@@ -561,6 +561,7 @@ var lair_msg := ""
 var lair_msg_t := 0.0
 var lmb_prev := false
 var start_lair := true
+var booting := false          # игра ещё запускается, впереди главное меню
 var district := 0             # номер района в DISTRICTS
 var town = null               # весь город одной картой (town.gd); null — отдельный район или урок
 var city_on := false          # --district=city: город и в проверках
@@ -735,13 +736,17 @@ func _ready() -> void:
 	world_top.z_index = 55
 	world_top.draw.connect(_draw_marks)
 	add_child(world_top)
+	var live_start := not scn and not autotest and shot == "" and shotdir == ""
 	_prewarm()
 	_bake_lair()
 	# Loading a saved den only needs the prepared map, not a second paid expedition.
 	_new_run(not (start_lair and not hero_name.strip_edges().is_empty()))
 	if start_lair:
 		var keep := lair_sel
+		# сцену покажем после «Играть»: иначе она считалась бы увиденной ещё в главном меню
+		booting = live_start
 		_enter_lair()
+		booting = false
 		lair_sel = keep
 	for a in OS.get_cmdline_user_args():
 		if a.begins_with("--demo="):
@@ -1301,6 +1306,9 @@ func _load_district() -> void:
 	cam_f = hero.pos - Vector2(640, 360)
 	cam = cam_f.round()
 	var goal_line: String = DTEXT[dk]["goal_line"]
+	if big and Places.CITY.has(dk):
+		# в городе у старых мест свои слова: добычу несут домой, а не к воротам
+		goal_line = String(Places.CITY[dk][0]) if dk != "palace" or _story_seen("palace") else ""
 	if goal_line != "":
 		_say(("Пока ты добирался, стемнело. " if dusk_walk else "") + goal_line, 6.0)
 	title_t = 3.2
@@ -2674,6 +2682,7 @@ func _process(delta: float) -> void:
 		mode_t += dt
 	_poll_input()
 	if live and not (shot != "" and pause.open == "map") and pause.update(self, dt):
+		school.looked = school.looked or pause.open == "inv"   # с открытой сумкой урок стоит, а заглянул — засчитано
 		# Freeze the visual clock too; the short UI fade has its own update step.
 		if not was_paused and pause.is_game_paused():
 			time = last_time
@@ -4808,7 +4817,8 @@ func _open_chest(p: Dictionary) -> void:
 		_float(dgt["got_float"], h.pos + Vector2(0, -90), Color("f4d03f"))
 	else:
 		h.coins += int(p["value"])
-		_float("+%d" % int(p["value"]), h.pos + Vector2(0, -90), Color("f4d03f"))
+		if int(p["value"]) > 0:
+			_float("+%d" % int(p["value"]), h.pos + Vector2(0, -90), Color("f4d03f"))
 	if String(p.get("blade", "")) != "":
 		_find_blade(p["blade"])
 		p["blade"] = ""
@@ -6509,7 +6519,7 @@ func _draw_proj(p: Dictionary) -> void:
 func _draw_pick() -> void:
 	var pk: Dictionary = hero.pick
 	var bp: Vector2 = hero.pos + Vector2(-90, -135)
-	world_top.draw_rect(Rect2(bp.x - 6, bp.y - 6, 192, 46), Color(0, 0, 0, 0.78))
+	world_top.draw_rect(Rect2(bp.x - 6, bp.y - 6, 192, 58), Color(0, 0, 0, 0.78))
 	world_top.draw_rect(Rect2(bp.x, bp.y + 14, 180, 14), Color("2a2438"))
 	var zone: float = pk["zone"]
 	var half: float = pk["w"] / 2.0 if pk.has("who") else 0.075 + 0.02 * float(_up("picks"))
@@ -6519,7 +6529,7 @@ func _draw_pick() -> void:
 	for i in int(pk["pins"]):
 		var col := Color("f4d03f") if i < int(pk["cur"]) else Color("5a5470")
 		world_top.draw_rect(Rect2(bp.x + i * 22, bp.y - 2, 16, 8), col)
-	world_top.draw_string(ThemeDB.fallback_font, Vector2(bp.x, bp.y + 38), "E в зелёном", HORIZONTAL_ALIGNMENT_LEFT, -1, 14, Color(1, 1, 1, 0.8))
+	world_top.draw_string(ThemeDB.fallback_font, Vector2(bp.x, bp.y + 47), "E в зелёном", HORIZONTAL_ALIGNMENT_LEFT, -1, 14, Color(1, 1, 1, 0.8))
 
 
 # ---------- интерфейс ----------
@@ -6634,8 +6644,9 @@ func draw_hud(c: CanvasItem) -> void:
 		hs = "Форма стражи"
 	if hs != "":
 		var hw := f.get_string_size(hs, HORIZONTAL_ALIGNMENT_LEFT, -1, 18).x
-		Frame.panel(c, Rect2(640 - hw / 2.0 - 16, 83, hw + 32, 33), 1.0, false)
-		c.draw_string(f, Vector2(0, 106), hs, HORIZONTAL_ALIGNMENT_CENTER, 1280.0, 18, Color("cfe8ff"))
+		var hy := 104.0 if school.active else 83.0     # на уроке сверху слова Салима
+		Frame.panel(c, Rect2(640 - hw / 2.0 - 16, hy, hw + 32, 33), 1.0, false)
+		c.draw_string(f, Vector2(0, hy + 23), hs, HORIZONTAL_ALIGNMENT_CENTER, 1280.0, 18, Color("cfe8ff"))
 	if blade_card_t > 0.0 and blade_card != "":
 		_draw_blade_card(c)
 	# заметность: свет и шум
@@ -6836,7 +6847,8 @@ func _enter_lair() -> void:
 		_to_jail(jd, "Стража схватила вора и бросила в зиндан на %s.%s" % ["день" if jd == 1 else _days(jd), (" Из тайника растащили %d монет." % lost) if lost > 0 else ""])
 	elif came == "win" and not scn and randf() < _inspect_chance():
 		_start_inspect()
-	_story_check()
+	if not booting:
+		_story_check()
 
 
 func _lair_say(text: String) -> void:
@@ -6850,6 +6862,8 @@ func _update_lair(dt: float, key_enter: bool) -> void:
 		return
 	hero.t += dt
 	sleep_t = maxf(0.0, sleep_t - dt)
+	if clock + dt >= CYCLE:
+		day_n += 1       # рассвет застал дома: день сменился и здесь
 	clock = fposmod(clock + dt, CYCLE)
 	lair_msg_t -= dt
 	_garden_sync()
@@ -9871,7 +9885,7 @@ func _jail_day(skip_clock: bool = true) -> void:
 	jail["days"] = int(jail["days"]) - 1
 	jail["served"] = int(jail["served"]) + 1
 	_scribe_day()
-	var msg := "Прошёл день. Из тайника пропало %d." % lost
+	var msg := "Прошёл день." + (" Из тайника пропало %d." % lost if lost > 0 else "")
 	if int(jail["served"]) >= JAIL_ROB_DAY and not jail["robbed"]:
 		jail["robbed"] = true
 		_rob_lair()
@@ -10249,10 +10263,7 @@ func _story_check() -> void:
 func _story_play(id: String) -> void:
 	var sd: Dictionary = _scene_def(id)
 	scene = {"id": id, "lines": (sd["lines"] as Array).duplicate(), "i": 0, "choice": sd.get("choice", []), "picked": ""}
-	# клавиша, которой начали игру, не должна сразу перелистнуть первую строку
-	for k in [KEY_ENTER, KEY_E, KEY_SPACE]:
-		if Input.is_key_pressed(k):
-			prev_keys[k] = true
+	_hold_keys()
 	if ILLUMINATED_STORIES.has(id):
 		scene.opened_at = time
 		scene.page_at = time
@@ -10580,7 +10591,15 @@ func _return_to_title_from_pause() -> void:
 	mode_t = 0.0
 
 
+# клавиша, которой нажали «Играть» или «Начать», не должна сразу перелистнуть первую строку сцены
+func _hold_keys() -> void:
+	for k in [KEY_ENTER, KEY_E, KEY_SPACE]:
+		if Input.is_key_pressed(k):
+			prev_keys[k] = true
+
+
 func _play_from_title() -> void:
+	_hold_keys()
 	title_screen.clear_settings_transition()
 	if hero_name.strip_edges().is_empty():
 		_returned_from_pause = false
@@ -10597,6 +10616,8 @@ func _play_from_title() -> void:
 		_school_if_new()
 	else:
 		mode = "lair"
+		if scene == null and inspect == null and jail == null:
+			_story_check()
 		_school_if_new()
 
 

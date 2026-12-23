@@ -151,6 +151,12 @@ func draw(g, c) -> void:
 	var glow := 0.65 + 0.35 * sin(g.time * 4.0)
 	c.draw_rect(r, Color(0.06, 0.08, 0.13, 0.93))
 	c.draw_rect(r, Color(0.96, 0.8, 0.5, glow), false, 2.0)
-	c.draw_string(f, r.position + Vector2(16, 22), "Обучение  %d/%d" % [step + 1, STEPS.size()], HORIZONTAL_ALIGNMENT_LEFT, -1, 14, Color("86e5d1"))
+	# после уроков Ходжи Салима остаётся три подсказки: вещь, лестница, цель
+	var at: int = [0, 1, 2, 3, 3, 3, 3][step] if schooled else step + 1
+	c.draw_string(f, r.position + Vector2(16, 22), "Обучение  %d/%d" % [maxi(1, at), 3 if schooled else STEPS.size()], HORIZONTAL_ALIGNMENT_LEFT, -1, 14, Color("86e5d1"))
 	c.draw_string(f, r.position + Vector2(0, 22), "Backspace — пропустить", HORIZONTAL_ALIGNMENT_RIGHT, r.size.x - 16.0, 13, Color(1, 1, 1, 0.55))
-	c.draw_string(f, r.position + Vector2(16, 46), text(g), HORIZONTAL_ALIGNMENT_LEFT, r.size.x - 32.0, 18, Color("f9ebce"))
+	# длинная подсказка мельчает, но не обрезается
+	var size := 18
+	while size > 12 and f.get_string_size(text(g), HORIZONTAL_ALIGNMENT_LEFT, -1, size).x > r.size.x - 32.0:
+		size -= 1
+	c.draw_string(f, r.position + Vector2(16, 46), text(g), HORIZONTAL_ALIGNMENT_LEFT, r.size.x - 32.0, size, Color("f9ebce"))
