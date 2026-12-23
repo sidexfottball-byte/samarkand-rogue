@@ -646,7 +646,7 @@ func _deep_guest() -> void:
 	_ok("вылез у входа", await _until(func(): return g.hero.roll_t <= 0.0 and g.hero.pos.distance_to(g.parkour.safe) < 20.0, 3.0))
 	await _wait(0.5)
 	g.hero.pos = _pit_prize()["pos"] + Vector2(0, 30)
-	g._take_prop(_pit_prize())
+	g._open_chest(_pit_prize())
 	await _wait(1.0)
 	_deep_in(5)
 	await _wait(4.0)
