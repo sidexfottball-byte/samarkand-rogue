@@ -103,6 +103,7 @@ func _gate(k: int, _box: Rect2i, t: Vector2i) -> void:
 
 
 func _open(g) -> void:
+	g.net.deep.sow(g)          # вдвоём ярус у обоих один
 	_draft()
 	made += 1
 	g.town = null
@@ -132,6 +133,7 @@ func _open(g) -> void:
 	g.build_off = Vector2.ZERO
 	for r in rooms:
 		_furnish(g, r)
+	g.net.deep.reap(g)
 	_place_hero(g, lvl.start_pos * TS)
 	g.front.fill(g)
 	g.front.list.clear()
@@ -292,7 +294,7 @@ func update(g, dt: float) -> void:
 					if r["waves"] > 0:
 						_wave(g, r)
 					else:
-						_win(g, r)
+						g.net.deep.win(g, r)
 	g.enemies = g.enemies.filter(func(e): return not e.gone)
 	for e in g.enemies:
 		if e.job.get("big", false):
@@ -301,13 +303,18 @@ func update(g, dt: float) -> void:
 
 
 func _shut(g, r: Dictionary) -> void:
+	_bars(g, r)
+	_wave(g, r)
+	g.net.deep.shut(g, r)
+
+
+func _bars(g, r: Dictionary) -> void:
 	for v: Vector2i in r["bars"]:
 		var p: Dictionary = g._prop("spikes", v.x + 0.5, v.y + 0.9, [[Vector2(0, -20), 25.0]], false, "deco", {"bar": r["id"]})
 		p["draw"] = func(c, q): _draw_bar(g, c, q)
 		p["up"] = 0.0
 	g._sfx("bars", null, 0.0)
 	g.shake = 0.3
-	_wave(g, r)
 
 
 func _wave(g, r: Dictionary) -> void:
@@ -422,6 +429,7 @@ func leave(g) -> void:
 	g.traps = run["traps"]
 	g.lamps = run["lamps"]
 	run = {}
+	g.net.deep.left(g)
 	rooms = []
 	fires = []
 	blasts = []

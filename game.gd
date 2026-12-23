@@ -3309,7 +3309,7 @@ func _light_at(p: Vector2) -> float:
 			var d3 := ((p - _lantern_pos(e)) * Vector2(1.0, 1.3)).length()
 			var t3 := clampf(1.0 - d3 / 230.0, 0.0, 1.0)
 			l += t3 * t3 * 0.9
-	l += torch.light_at(self, p)
+	l += torch.light_at(self, p) + net.light_at(self, p)
 	var sun := _sun_here()
 	if sun > 0.0:
 		# днём светло: тень только в переулке, а в хранилище полумрак; на рассвете и закате светлеет и темнеет
@@ -5584,6 +5584,7 @@ func _update_lights() -> void:
 	else:
 		dyn_lights.append([Vector4(hp.x, hp.y - 24.0, 150.0, 0.40), Color(0.86, 0.84, 0.92, 0.0)])
 	torch.lights(self, dyn_lights)
+	net.lights(self, dyn_lights)
 	for p in projs:
 		var pp: Vector2 = p["pos"] - cam_view
 		dyn_lights.append([Vector4(pp.x, pp.y, 70.0, 0.35), Color(1.0, 0.85, 0.6, 0.0)])

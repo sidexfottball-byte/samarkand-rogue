@@ -5,6 +5,7 @@ extends RefCounted
 # а strikes замечает перемену и просит хозяина записать её у себя.
 # Стражник хозяина видит обоих воров: на его ход чужой вор встаёт на место своего (net.as_ghost).
 const TS := 48.0
+const Deep := preload("res://net_deep.gd")
 const TYPES := ["guard", "archer", "watch", "hound", "shield"]
 const STATES := ["patrol", "look", "suspicious", "investigate", "search", "chase", "dead"]
 const SHOTS := ["knife", "bolt", "ball", "arrow", "stone"]
@@ -12,7 +13,7 @@ const FAST := 0.1             # рядом с обоими: десять раз 
 const SLOW := 0.5             # остальные: чтобы сосед принял стражника свежим
 const BATCH := 20
 const SMART := ["brain", "run", "fool", "ward", "hear"]     # у этих своя голова и своя история: их каждый видит сам
-enum Is {DEAD = 1, ARMED = 2, ROBBED = 4, STRIPPED = 8, MOVING = 16, GANG = 32, GUEST = 64, HIDDEN = 128, SEEN = 256, BORN = 512}
+enum Is {STEP = 1024, DEAD = 1, ARMED = 2, ROBBED = 4, STRIPPED = 8, MOVING = 16, GANG = 32, GUEST = 64, HIDDEN = 128, SEEN = 256, BORN = 512}
 
 var net
 var by_id := {}              # имя -> стражник нынешнего города
@@ -32,7 +33,14 @@ func _init(n) -> void:
 	net = n
 
 
+# где стража общая: улица или один на двоих ярус подземелья
+func arena(g) -> bool:
+	return net._where(g) == net.Place.STREET or net.deep.with_me(g)
+
+
 static func plain(e) -> bool:
+	if Deep.foe(e):
+		return true
 	if not e.type in TYPES or e.straw:
 		return false
 	for k in SMART:
@@ -77,6 +85,12 @@ func rebuilt() -> void:
 	led = {}
 
 
+func forget(ids: Array) -> void:
+	for id in ids:
+		for d in [by_id, last, puppet, goal, base, hold, led, born]:
+			d.erase(id)
+
+
 func is_puppet(e) -> bool:
 	return e.net != 0 and puppet.get(e.net, 0.0) > clock
 
@@ -99,8 +113,10 @@ func run(g, e, dt: float) -> void:
 
 # за кем стражнику смотреть: кого уже гонит, а если никого — кого видит за делом
 func _picks_friend(g, e) -> bool:
-	if e.dead or not net.with_friend() or net.ghost_at["place"] != net.Place.STREET or net.ghost.dead:
+	if e.dead or not net.with_friend() or not arena(g) or net._where(g) != net.ghost_at["place"] or net.ghost.dead:
 		return false
+	if Deep.foe(e):
+		return net.deep.picks_friend(g, e)
 	if e.state == "chase" or e.windup > 0.0 or e.swing > 0.0:
 		if not e.far:
 			return false
@@ -133,6 +149,10 @@ func _follow(g, e, dt: float) -> void:
 	e.stun = maxf(0.0, e.stun - dt)
 	if e.dead:
 		e.dead_t += dt
+	if Deep.foe(e):
+		net.deep.follow(g, e, dt)
+		if e.job["step"] == "leap":
+			return
 	if not goal.has(e.net) or g.hero_drag != null and is_same(g.hero_drag, e):
 		return
 	var to: Vector2 = goal[e.net][0]
@@ -149,20 +169,21 @@ func _follow(g, e, dt: float) -> void:
 
 func tick(g, dt: float) -> void:
 	clock += dt
-	var street: bool = net._where(g) == net.Place.STREET
+	var street := arena(g)
 	if street:
 		_shots(g)
+	var deep: int = net.deep.floor_of(g)
 	fast_t -= dt
 	slow_t -= dt
 	if not street:
-		if not led.is_empty():
+		if not led.is_empty() and deep == 0:
 			_bye(g, led.keys())
 			led = {}
 		return
 	if fast_t > 0.0:
 		return
 	fast_t = FAST
-	var slow := slow_t <= 0.0
+	var slow := slow_t <= 0.0 or deep > 0
 	if slow:
 		slow_t = SLOW
 	var near := []
@@ -175,6 +196,8 @@ func tick(g, dt: float) -> void:
 			e.net = randi() | 1        # подмога по колоколу и прочие, кого не было с утра
 			born[e.net] = true
 			by_id[e.net] = e
+			if deep > 0:
+				net.deep.enlist(e)
 		if is_puppet(e):
 			continue
 		now[e.net] = true
@@ -197,12 +220,14 @@ func _bye(g, ids: Array) -> void:
 
 # рядом с другом, если он на улице
 func _in_sight(at: Vector2) -> bool:
+	if net.ghost_at.get("place") == net.Place.DEEP:
+		return true
 	return net.ghost_at.get("place") == net.Place.STREET and absf(at.x - net.last_street.x) < 1500.0 and absf(at.y - net.last_street.y) < 1150.0
 
 
 # стражник уходит из своего круга к другу: погоню не гасим, её продолжат там
 func hands_over(e) -> bool:
-	return net.there and e.net != 0 and (e.far or _in_sight(e.pos))
+	return net.there and e.net != 0 and (e.far or net.ghost_at.get("place") != net.Place.DEEP and _in_sight(e.pos))
 
 
 # хозяин: друг вошёл, показать ему всех, кого уже тронули
@@ -218,6 +243,7 @@ func _send(g, list: Array, live: bool, sure: bool) -> void:
 		var part := list.slice(from, from + BATCH)
 		var p = net.Pen.new(net.Msg.MEN)
 		p.s.put_u8(1 if live else 0)
+		p.s.put_u8(net.deep.floor_of(g))
 		p.s.put_u8(part.size())
 		for e in part:
 			var r := _record(e)
@@ -232,11 +258,12 @@ func _send(g, list: Array, live: bool, sure: bool) -> void:
 func _record(e) -> Dictionary:
 	var f := 0
 	var for_guest: bool = e.far == (net.role == net.HOST)
-	for it in [[e.dead, Is.DEAD], [e.armed, Is.ARMED], [e.robbed, Is.ROBBED], [e.stripped, Is.STRIPPED], [e.moving, Is.MOVING], [e.gang, Is.GANG], [for_guest, Is.GUEST],
+	var foe: bool = Deep.foe(e)
+	for it in [[e.dead, Is.DEAD], [e.armed, Is.ARMED], [e.robbed, Is.ROBBED], [Deep.brick_out(e) if foe else e.stripped, Is.STRIPPED], [e.moving, Is.MOVING], [e.gang, Is.GANG], [for_guest, Is.GUEST],
 			[e.body_hidden, Is.HIDDEN], [e.body_seen, Is.SEEN], [born.has(e.net), Is.BORN]]:
 		if it[0]:
 			f |= int(it[1])
-	return {"id": e.net, "type": maxi(0, TYPES.find(e.type)), "wid": e.wid, "hp": clampi(e.hp, 0, 60), "flags": f, "state": maxi(0, STATES.find(e.state)), "alert": clampf(e.alert, 0.0, 2.0),
+	return {"id": e.net, "kind": Deep.KINDS.find(e.job["kind"]) + 1 if foe else 0, "job": e.job.duplicate() if foe else {}, "type": maxi(0, TYPES.find(e.type)), "wid": e.wid, "hp": clampi(e.hp, 0, 250), "flags": f, "state": maxi(0, STATES.find(e.state)), "alert": clampf(e.alert, 0.0, 2.0),
 		"pos": e.pos, "face": wrapf(e.face, -PI, PI), "aim": wrapf(e.atk_dir.angle(), -PI, PI), "windup": clampf(e.windup, 0.0, 2.0), "swing": clampf(e.swing, 0.0, 2.0),
 		"stun": clampf(e.stun, 0.0, 10.0), "brk": clampf(e.brk_t, 0.0, 10.0), "cut": e.cut & 255, "loot": clampi(e.loot, 0, 250), "seen": e.last_seen, "wpi": clampi(e.wpi, 0, 255)}
 
@@ -257,6 +284,9 @@ func _write(g, s: StreamPeerBuffer, r: Dictionary) -> void:
 	s.put_u8(r["cut"])
 	s.put_u8(r["loot"])
 	s.put_u8(r["wpi"])
+	s.put_u8(r["kind"])
+	if r["kind"] > 0:
+		Deep.write(s, r["job"])
 
 
 func _read(g, l) -> Dictionary:
@@ -264,8 +294,12 @@ func _read(g, l) -> Dictionary:
 	var r := {"id": l.u32(), "type": l.u8(), "wid": l.u8(), "hp": l.u8(), "flags": l.u16(), "state": l.u8(),
 		"pos": Vector2(l.num(-100.0, side), l.num(-100.0, side)), "seen": Vector2(l.num(-100.0, side), l.num(-100.0, side)),
 		"alert": l.half(0.0, 2.1), "face": l.half(-3.2, 3.2), "aim": l.half(-3.2, 3.2), "windup": l.half(0.0, 2.1), "swing": l.half(0.0, 2.1), "stun": l.half(0.0, 10.1), "brk": l.half(0.0, 10.1),
-		"cut": l.u8(), "loot": l.u8(), "wpi": l.u8()}
-	if not l.ok or r["type"] >= TYPES.size() or r["wid"] >= g.WEAPONS.size() or r["state"] >= STATES.size() or r["hp"] > 60 or r["id"] == 0:
+		"cut": l.u8(), "loot": l.u8(), "wpi": l.u8(), "kind": l.u8(), "job": {}}
+	if r["kind"] > Deep.KINDS.size():
+		l.ok = false
+	elif r["kind"] > 0:
+		r["job"] = Deep.read(l)
+	if not l.ok or r["type"] >= TYPES.size() or r["wid"] >= g.WEAPONS.size() or r["state"] >= STATES.size() or r["hp"] > 250 or r["id"] == 0:
 		l.ok = false
 		return {}
 	r["wid"] = g.WEAPONS.keys()[r["wid"]]
@@ -274,6 +308,7 @@ func _read(g, l) -> Dictionary:
 
 func on_men(g, l) -> bool:
 	var live: bool = l.u8() == 1
+	var level: int = l.u8()
 	var n: int = l.u8()
 	if n > BATCH:
 		return false
@@ -285,7 +320,9 @@ func on_men(g, l) -> bool:
 		got.append(r)
 	if not l.done():
 		return false
-	var street: bool = net._where(g) == net.Place.STREET
+	var street: bool = arena(g) and net.deep.floor_of(g) == level
+	if level > 0 and not street:
+		return true
 	for r in got:
 		var id: int = r["id"]
 		if hold.get(id, 0.0) > clock:
@@ -301,10 +338,19 @@ func on_men(g, l) -> bool:
 			if not r["flags"] & Is.BORN or not street or by_id.size() > 4000:
 				continue
 			born[id] = true
-			e = g._enemy(TYPES[r["type"]], 0.0, 0.0, [])
+			if r["kind"] > 0:
+				if level == 0 or r["flags"] & Is.DEAD:
+					continue
+				e = net.deep.arrive(g, Deep.KINDS[r["kind"] - 1], r["pos"])
+			else:
+				e = g._enemy(TYPES[r["type"]], 0.0, 0.0, [])
 			e.net = id
 			e.pos = r["pos"]
 			by_id[id] = e
+			if level > 0:
+				net.deep.enlist(e)
+		if Deep.foe(e) != (r["kind"] > 0):
+			return false
 		if live and net.role == net.GUEST and street:
 			puppet[id] = clock + 0.6
 			_put(g, e, r, not goal.has(id))
@@ -315,6 +361,15 @@ func on_men(g, l) -> bool:
 
 func _put(g, e, r: Dictionary, jump: bool) -> void:
 	var f: int = r["flags"]
+	if r["kind"] > 0:
+		if e.dead:
+			return
+		if f & Is.DEAD:
+			net.deep.perish(g, e)
+			return
+		if f & Is.STRIPPED and e.job.get("brick") is Dictionary:
+			e.job["brick"]["taken"] = true
+		net.deep.put(g, e, r["job"], jump)
 	var was_dead: bool = e.dead
 	var was: String = e.state
 	e.dead = f & Is.DEAD != 0
@@ -369,11 +424,14 @@ func _put(g, e, r: Dictionary, jump: bool) -> void:
 # ---------- свой удар по кукле ----------
 
 func _face(e) -> Array:
+	if Deep.foe(e):
+		return [e.hp, e.dead, [e.job["step"], e.job.get("loose", false)], Deep.brick_out(e)]
 	return [e.hp, e.dead, e.robbed, e.stripped, e.armed, e.loot, e.state, e.body_hidden]
 
 
 func strikes(g) -> void:
-	for e in g.enemies:
+	# рассыпавшихся чудищ игра уже убрала с яруса, а удар ещё не послан
+	for e in g.enemies + net.deep.crew.values().filter(func(q): return q.gone):
 		if not is_puppet(e) or not base.has(e.net):
 			continue
 		var now := _face(e)
@@ -381,11 +439,14 @@ func strikes(g) -> void:
 		var hit: bool = e.kb.length() > 20.0 or e.stun > float(last[e.net]["stun"]) + 0.05 or e.brk_t > float(last[e.net]["brk"]) + 0.05
 		if now == base[e.net] and not dragged and not hit:
 			continue
+		var turned: bool = Deep.foe(e) and base[e.net][2] != now[2]
 		base[e.net] = now
 		hold[e.net] = clock + 0.25
 		if e.dead or dragged:
 			goal[e.net] = [e.pos, e.face]
 		var r := _record(e)
+		if turned:
+			r["flags"] |= Is.STEP
 		last[e.net] = r
 		var p = net.Pen.new(net.Msg.STRIKE)
 		_write(g, p.s, r)
@@ -408,6 +469,10 @@ func on_strike(g, l) -> bool:
 	if not net.with_friend() or e.pos.distance_to(net.ghost.pos) > 1300.0:
 		return true
 	var f: int = r["flags"]
+	if Deep.foe(e) != (r["kind"] > 0):
+		return false
+	if r["kind"] > 0 and e.dead:
+		return true
 	e.hp = mini(e.hp, r["hp"])
 	e.stun = maxf(e.stun, r["stun"])
 	e.brk_t = maxf(e.brk_t, r["brk"])
@@ -420,6 +485,14 @@ func on_strike(g, l) -> bool:
 	if kb.length() > 20.0:
 		e.kb = kb
 		e.flash = 0.18
+	if r["kind"] > 0:
+		if f & Is.STRIPPED and e.job.get("brick") is Dictionary:
+			e.job["brick"]["taken"] = true
+		if f & Is.DEAD:
+			net.deep.perish(g, e)
+		elif f & Is.STEP:
+			net.deep.put(g, e, r["job"], false)
+		return true
 	if e.dead:
 		e.pos = r["pos"]
 		e.body_hidden = f & Is.HIDDEN != 0
@@ -475,7 +548,7 @@ func on_reach(g, l) -> bool:
 	var dmg: int = l.u8()
 	if net.role != net.GUEST or not l.done() or dmg > 5:
 		return false
-	if net._where(g) != net.Place.STREET or g.mode != "play":
+	if not arena(g) or g.mode != "play":
 		return true
 	var e = by_id.get(id)
 	if id != 0 and e != null:
@@ -507,7 +580,7 @@ func on_noise(g, l) -> bool:
 	var tiles: float = l.num(0.0, 20.0)
 	if net.role != net.HOST or not l.done():
 		return false
-	if net._where(g) == net.Place.STREET and net.with_friend():
+	if arena(g) and net.with_friend():
 		net.as_ghost(g, func(): g._noise(pos, tiles))
 	return true
 
@@ -537,7 +610,7 @@ func on_shot(g, l) -> bool:
 	var lift: float = l.num(0.0, 200.0)
 	if not l.done() or kind >= SHOTS.size() or g.projs.size() > 200:
 		return false
-	if net._where(g) != net.Place.STREET:
+	if not arena(g):
 		return true
 	# выстрел друга только видно: попал он или нет, решил его компьютер. Стрела стражи ранит по-настоящему
 	g.projs.append({"pos": pos, "vel": vel, "dmg": 0 if thief else 1, "own": "friend" if thief else "enemy", "kind": SHOTS[kind], "life": life, "lift": lift, "pierced": null, "net": true})

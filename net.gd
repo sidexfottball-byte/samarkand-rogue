@@ -16,7 +16,7 @@ const LETTER_MAX := 4096
 const FLOOD := 300             # больше писем в секунду честная игра не шлёт
 const BAD_MAX := 20
 enum {OFF, HOST, GUEST}
-enum Msg {HELLO = 1, WELCOME, REFUSE, READY, POSE, PROP, THING, HOME, CELL, MEN, STRIKE, REACH, NOISE, SHOT, DEN, ASK, GIVE, RESCUE}
+enum Msg {HELLO = 1, WELCOME, REFUSE, READY, POSE, PROP, THING, HOME, CELL, MEN, STRIKE, REACH, NOISE, SHOT, DEN, ASK, GIVE, RESCUE, ROOM, SPARK}
 enum Why {NONE, VERSION, BUSY, CLOSED}
 enum Place {STREET, HOUSE, DEEP, LAIR, AWAY, JAIL}
 const DIFFS := ["pickpocket", "shadow", "base"]
@@ -24,7 +24,7 @@ const WORN := ["", "chapan", "uniform", "lamellar", "leather"]
 const DODGES := ["tumble", "sidestep", "retreat", "rush", "somersault", "wallflip", "landing"]
 const HIGH := {"somersault": 62.0, "wallflip": 44.0}      # высота полёта, см. leaps.gd
 # что делает друг: биты позы
-enum Bit {MOVING = 1, SNEAK = 2, DEAD = 4, HIDDEN = 8, STEAL = 16, PICK = 32, DOPPI = 64, REVERSE = 128, SPIN = 256, FIRED = 512, LIE = 1024, FAINT = 2048, THROW = 4096, HURT = 8192, OWN = 16384, WANTED = 32768, BURNED = 65536, CROWD = 131072}
+enum Bit {MOVING = 1, SNEAK = 2, DEAD = 4, HIDDEN = 8, STEAL = 16, PICK = 32, DOPPI = 64, REVERSE = 128, SPIN = 256, FIRED = 512, LIE = 1024, FAINT = 2048, THROW = 4096, HURT = 8192, OWN = 16384, WANTED = 32768, BURNED = 65536, CROWD = 131072, TORCH = 262144}
 
 var role := OFF
 var wire: ENetConnection = null
@@ -53,6 +53,7 @@ var host_time := -1.0              # сколько прожил город хо
 var news := ""                     # что сказать в главном меню после пересборки сцены
 var wait_t := 0.0
 var men = preload("res://net_men.gd").new(self)          # общая стража
+var deep = preload("res://net_deep.gd").new(self)        # общее подземелье
 var den = preload("res://net_den.gd").new(self)          # общее логово, сундук и зиндан
 var me = null                      # свой вор, пока на его месте чужой
 var swapped := false               # сейчас на месте своего вора стоит чужой
@@ -228,6 +229,7 @@ func _forget_friend() -> void:
 	world.drop()
 	men.drop()
 	den.drop()
+	deep.drop()
 
 
 func guest() -> bool:
@@ -279,7 +281,7 @@ func tick(g, dt: float) -> void:
 				_forget_friend()
 	elif role == OFF:
 		_seek(g, dt)
-	if there and _where(g) == Place.STREET:
+	if there and men.arena(g):
 		men.strikes(g)        # свои удары прошлого кадра: раньше, чем их затрёт присланное
 	var was_in := joined
 	if wire != null:
@@ -300,6 +302,7 @@ func tick(g, dt: float) -> void:
 		far.send(1, pose(g), 0)
 	_move_ghost(g, dt)
 	world.tick(g, dt)
+	deep.tick(g)
 	men.tick(g, dt)
 	den.tick(g, dt)
 	if far == null:
@@ -477,6 +480,10 @@ func _read(g, peer: ENetPacketPeer, data: PackedByteArray) -> void:
 				good = there and den.on_ask(g, l)
 			Msg.GIVE:
 				good = there and den.on_give(g, l)
+			Msg.ROOM:
+				good = there and deep.on_room(g, l)
+			Msg.SPARK:
+				good = there and deep.on_spark(g, l)
 			Msg.RESCUE:
 				good = there and den.on_rescue(g, l)
 	if not good:
@@ -616,6 +623,8 @@ func _where(g) -> int:
 
 
 func _home(g) -> int:
+	if g.lvl != null and g.lvl.key == "deep":
+		return deep.floor_of(g)
 	return String(g.houses.home["id"]).hash() & 0xffffffff if g.houses.on else 0
 
 
@@ -639,7 +648,7 @@ func pose(g) -> PackedByteArray:
 	for it in [[g.den.motion.length() > 0.0 if place == Place.LAIR else h.moving, Bit.MOVING], [h.sneaking, Bit.SNEAK], [h.dead, Bit.DEAD], [h.hide != null, Bit.HIDDEN], [h.steal != null, Bit.STEAL],
 			[h.pick != null, Bit.PICK], [g._wearing("doppi"), Bit.DOPPI], [h.reverse_cut, Bit.REVERSE], [h.spin, Bit.SPIN], [h.fired, Bit.FIRED],
 			[h.cover_t > 0.0, Bit.LIE], [h.faint_t > 0.0, Bit.FAINT], [h.throwing, Bit.THROW], [h.hurt_t > 0.0, Bit.HURT],
-			[not g._stolen_active() and not g._blade_active(), Bit.OWN], [g.wanted, Bit.WANTED], [h.burned, Bit.BURNED], [h.crowd, Bit.CROWD]]:
+			[not g._stolen_active() and not g._blade_active(), Bit.OWN], [g.wanted, Bit.WANTED], [h.burned, Bit.BURNED], [h.crowd, Bit.CROWD], [h.torch == 2, Bit.TORCH]]:
 		if it[0]:
 			bits |= int(it[1])
 	p.s.put_u32(bits)
@@ -698,6 +707,7 @@ func _on_pose(g, l: Letter) -> bool:
 	h.hide = {"kind": "barrel", "phase": "inside", "p": {}, "t": 0.0, "left": 9.0, "from": pos} if bits & Bit.HIDDEN else null
 	h.burned = bits & Bit.BURNED != 0
 	h.crowd = bits & Bit.CROWD != 0
+	h.torch = 2 if bits & Bit.TORCH else 0
 	ghost_at["wanted"] = bits & Bit.WANTED != 0
 	h.steal = {"t": 0.5, "total": 1.0} if bits & Bit.STEAL else null
 	h.pick = {} if bits & Bit.PICK else null
@@ -766,6 +776,8 @@ func _move_ghost(g, dt: float) -> void:
 
 # друг в том же месте, где ты
 func seen_by(g) -> bool:
+	if deep.with_me(g):
+		return true
 	return with_friend() and ghost_at["place"] in [Place.STREET, Place.HOUSE] and ghost_at["place"] == _where(g) and ghost_at["home"] == _home(g)
 
 
@@ -800,6 +812,16 @@ func friends(g) -> Array:
 	return [ghost] if seen_by(g) and ghost.hide == null else []
 
 
+# факел в руке друга светит и мне, и на меня
+func lights(g, list: Array) -> void:
+	if seen_by(g) and ghost.torch == 2:
+		list.append([Vector4(ghost.pos.x - g.cam_view.x, ghost.pos.y - g.cam_view.y - 44.0, g.torch.HAND[0], g.torch.HAND[1] * (0.95 + 0.05 * sin(g.time * 11.0))), Color(g.torch.FIRE, 1.0)])
+
+
+func light_at(g, p: Vector2) -> float:
+	return g.torch._pool(p, ghost.pos, g.torch.HAND[0], g.torch.HAND[1]) if seen_by(g) and ghost.torch == 2 else 0.0
+
+
 func bodies(g) -> Array:
 	return ([g.hero] if g.hero.hide == null else []).map(func(h): return h.pos) + friends(g).map(func(h): return h.pos)
 
@@ -830,7 +852,7 @@ func way(g) -> Array:
 	var tail: String = {Place.HOUSE: " (в доме)", Place.DEEP: " (в подземелье)", Place.LAIR: " (в логове)", Place.AWAY: " (отошёл)", Place.JAIL: " (в зиндане)"}.get(ghost_at["place"], "")
 	if ghost_at["place"] == Place.JAIL and g.town != null:
 		return [friend_name + tail, den.pit_pos(g)]
-	return [friend_name + tail, last_street if ghost_at["place"] != Place.STREET else ghost.pos]
+	return [friend_name + tail, last_street if ghost_at["place"] != Place.STREET and not deep.with_me(g) else ghost.pos]
 
 
 # ---------- окна ----------
