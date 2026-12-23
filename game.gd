@@ -230,6 +230,10 @@ const GOODS := {
 	"a_mirror": {"name": "Зеркальный доспех", "kind": "armor", "suit": "mirror", "spr": "c_mirror", "price": 190, "item": true},
 	"a_black": {"name": "Чёрный доспех", "kind": "armor", "suit": "black", "spr": "c_black", "price": 155, "item": true},
 	"a_pocket": {"name": "Куртка с карманами", "kind": "armor", "suit": "pocket", "spr": "c_pocket", "price": 115, "item": true},
+	"d_farmer": {"name": "Одежда дехканина", "kind": "cloth", "dress": "farmer", "spr": "c_farmer", "price": 25, "item": true},
+	"d_water": {"name": "Одежда водоноса", "kind": "cloth", "dress": "water", "spr": "c_water", "price": 30, "item": true},
+	"d_trader": {"name": "Одежда купца", "kind": "cloth", "dress": "trader", "spr": "c_trader", "price": 60, "item": true},
+	"d_dervish": {"name": "Хирка дервиша", "kind": "cloth", "dress": "dervish", "spr": "c_dervish", "price": 40, "item": true},
 	"a_felt": {"name": "Войлочный доспех", "kind": "armor", "suit": "felt", "spr": "c_felt", "price": 70, "item": true},
 }
 
@@ -3725,6 +3729,7 @@ func _update_hero(dt: float) -> void:
 	h.inv_t = maxf(0.0, h.inv_t - dt)
 	h.armor_cd = maxf(0,h.armor_cd-dt)
 	Suits.tick(self, dt)
+	Dress.Plain.tick(self)
 	h.roll_cd = maxf(0.0, h.roll_cd - dt)
 	h.atk_cd = maxf(0.0, h.atk_cd - dt)
 	h.flash = maxf(0.0, h.flash - dt)
@@ -4363,6 +4368,8 @@ func _set_chase(e: Enemy) -> void:
 		e.unseen = 0.0
 		e.path_goal = Vector2i(-1, -1)
 		ever_chase = ever_chase or not e.gang
+		if not _is_civ(e) and not e.gang:
+			Dress.Plain.spot(self)
 		# соседи слышат тревогу
 		for o: Enemy in enemies:
 			if o != e and not o.dead and not _is_civ(o) and o.gang == e.gang and o.state in ["patrol", "look", "suspicious"]:
@@ -5405,6 +5412,8 @@ func _update_enemy(e: Enemy, dt: float) -> void:
 		_update_chase(e, dt, see)
 		return
 	var gain := 1.9 * _vig()
+	if see > 0.0 and Dress.Plain.fooled(self, e):      # в простой одежде на своём месте замечают не все
+		see = 0.0
 	var pact: bool = night.pact(self, e)      # дэв рядом: страже не до вора (night.gd)
 	if pact:
 		if _crime_now():
@@ -8348,6 +8357,9 @@ func _apply_good(id: String, stolen: bool, m: Enemy) -> bool:
 				_say("Такая броня у тебя уже есть.", 3.0)
 				return false
 			Suits.take(self, suit)
+		"cloth":
+			if not Dress.Plain.buy(self, g["dress"]):
+				return false
 		"rare":
 			if id == "r_plan" and smithy.plan or id == "r_script" and SCRIPTS.keys().all(func(k): return k in scripts):
 				_say("Это ты уже знаешь: платить не за что.", 3.0)
@@ -8649,7 +8661,7 @@ func _draw_trade(c: CanvasItem) -> void:
 		var ry := y0 + i * 34
 		_draw_trade_row(c,_trade_row(TRADE_ROWS_Y,i),i==int(tr["sel"]),pointer)
 		_draw_good_icon(c, gl[i], Vector2(r.position.x + 58, ry + 15))
-		var what: String = String(CLOTHES[g["suit"]]["short"]) if g["kind"] == "armor" else {"weapon": "оружие", "food": "лечит", "valuable": "ценность", "rare": "редкость"}[g["kind"]]
+		var what: String = String(CLOTHES[g["suit"]]["short"]) if g["kind"] == "armor" else {"weapon": "оружие", "food": "лечит", "valuable": "ценность", "rare": "редкость", "cloth": "меньше узнают"}[g["kind"]]
 		c.draw_string(f, Vector2(r.position.x + 92, ry + 21), g["name"], HORIZONTAL_ALIGNMENT_LEFT, -1, 18, Color(1, 1, 1, 0.92))
 		c.draw_string(f, Vector2(r.position.x + 290, ry + 21), what, HORIZONTAL_ALIGNMENT_LEFT, -1, 14, Color(1, 1, 1, 0.5))
 		var price := int(m.offer["price"]) if citizen else _good_price(p,i)

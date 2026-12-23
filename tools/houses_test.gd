@@ -128,7 +128,7 @@ static func _every() -> void:
 		cells[d["cell"]] = true
 		g.hero.pos = d["at"]
 		if g._blocked(d["at"], 12.0) or g._prop_pen(d["at"], 12.0) > 6.0:
-			stuck.append("дверь " + d["id"])
+			stuck.append("дверь %s %s" % [d["id"], d["at"] / 48.0])
 		var t0 := Time.get_ticks_usec()
 		hs.enter(g, d)
 		var ms := int((Time.get_ticks_usec() - t0) / 1000.0)

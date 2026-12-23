@@ -7,16 +7,18 @@ const Rig := preload("res://rig.gd")
 const Grips := preload("res://art/hero/grips.gd")
 const Tips := preload("res://art/hero/tips.gd")
 const Suits := preload("res://suits.gd")
+const Plain := preload("res://plain.gd")
 const Crowd := preload("res://art/people/grips.gd")
 const DIRS := ["down", "se", "right", "ne", "up"]
 const W := 62
 const H := 60
 
 const LOOKS := ["patch", "chapan", "lamellar", "leather", "mail", "heavy", "black", "spike", "mirror", "dev", "pocket", "felt", "doppi", "turban", "wrap"]      # одежда поверх голого вора, шапка последней
-const DRESSES := ["rags", "night", "guest", "noble", "emir"]      # наряды по сюжету: строки таблиц art/hero/dress
+const DRESSES := ["rags", "night", "guest", "noble", "emir", "farmer", "water", "trader", "dervish"]      # строки таблиц art/hero/dress; последние четыре красит tools/plain_dye.py
 static var lit := true          # живой свет на людях (people.gdshader)
 static var on := true           # F2 в игре: люди из Blender или прежние
 const SAME := {"walk": ["stride", 3], "run": ["stride", 3], "sneak": ["prowl", 3]}      # короткие походки: каждый третий кадр
+const FLIPS := ["somersault", "wallflip", "wallup", "plunge", "tumble", "roll", "die"]      # тут вор вверх ногами
 static var _strips := {}
 const WALKS := {"idle": ["breathe", 8], "walk": ["stride", 3], "run": ["dash", 3], "sneak": ["prowl", 3]}
 const SPAN := {"breathe": 16}  # у жителей дыхание снято через кадр
@@ -65,7 +67,7 @@ static func frame(style: String, dir: String, anim: String, f: int) -> Array:
 	_dye(art, dress, "base")
 	for l in looks:
 		if Suits.base(l) != l:
-			Suits.legs(art, strip, i * W, row * H, l, anim in ["somersault", "wallflip", "wallup", "plunge", "tumble", "roll", "die"])
+			Suits.legs(art, strip, i * W, row * H, l, anim in FLIPS)
 	for l in LOOKS:
 		if l in looks:
 			var b := Suits.base(l)
@@ -83,6 +85,8 @@ static func frame(style: String, dir: String, anim: String, f: int) -> Array:
 			for l in looks:
 				if Suits.base(l) != l:
 					Suits.paint(art, over, i * W, row * H, l, dir, 2)      # рукав с факелом той же краски
+	if Plain.KINDS.has(dress):
+		Plain.paint(art, strip, i * W, row * H, dress, dir, part, _strip("chapan/" + anim) if "chapan" in looks else null, anim in FLIPS)
 	var map := _map(anim, i * W, row * H, looks, hot)
 	if part != 2 and not (dir in ["up", "ne"] and anim in ["sip", "eat", "play"]):
 		_hold(art, anim, clampi(int(f / 8.0), 0, 3) if smooth else f, hand, map)

@@ -84,12 +84,16 @@ const DRESS := {
 	"guest": {"robe": Color("2f8a52"), "trim": Color("f2c851"), "cloth": "stripe", "hat": "doppi", "cap": Color("1b1722"), "gem": IVORY, "scarf": Color("eab850"), "field": Color("6a4a1e")},
 	"noble": {"robe": Color("7c2140"), "trim": Color("ffd56a"), "cloth": "brocade", "hat": "turban", "cap": Color("f6efe0"), "gem": Color("2ec4a6"), "feather": true, "scarf": Color("d8607a"), "field": Color("24405a")},
 	"emir": {"robe": Color("efe4c8"), "trim": Color("e6b422"), "cloth": "brocade", "hat": "turban", "cap": Color("1f8a56"), "gem": Color("d8283a"), "feather": true, "scarf": Color("3fae70"), "field": Color("4a0f18")},
+	"farmer": {"robe": Color("8d9a5a"), "trim": Color("e9e2cc"), "cloth": "plain", "hat": "doppi", "cap": Color("3a3a44"), "gem": IVORY, "scarf": Color("c9b98e"), "field": Color("4a5230")},
+	"water": {"robe": Color("5a88a0"), "trim": Color("d9d2bc"), "cloth": "plain", "hat": "band", "cap": Color("d9d2bc"), "scarf": Color("d9d2bc"), "field": Color("24405a")},
+	"trader": {"robe": Color("7a3f86"), "trim": Color("f0c458"), "cloth": "stripe", "hat": "turban", "cap": Color("f0ead8"), "gem": GOLD, "scarf": Color("e0a83c"), "field": Color("5a3418")},
+	"dervish": {"robe": Color("8a7352"), "trim": Color("a8583c"), "cloth": "quilt", "hat": "turban", "cap": Color("7a8a6a"), "gem": Color("a8583c"), "scarf": Color("8a7a5c"), "field": Color("3a4438")},
 }
 static func _dressed(who: String) -> Dictionary:
 	var bits := who.get_slice("@", 1).split("_")
 	var m := look("hero").duplicate()
 	m.merge(DRESS.get(bits[0], {}), true)
-	if "doppi" in bits and bits[0] != "guest":
+	if "doppi" in bits and not bits[0] in ["guest", "farmer"]:
 		m.merge({"hat": "doppi", "cap": Color("125064"), "gem": GOLD}, true)
 	return m
 

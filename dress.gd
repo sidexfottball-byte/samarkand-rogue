@@ -4,6 +4,7 @@ extends RefCounted
 # Ткани меняет hero3d.gd по таблицам art/hero/dress (tools/blender/dress.py), стиль пишется как «hero@night_wrap».
 const Pix := preload("res://pix.gd")
 const Suits := preload("res://suits.gd")
+const Plain := preload("res://plain.gd")
 
 # порядок виден сети и сохранению: новые наряды только в конец. top — что надето поверх, from — после какой сцены
 const SETS := {
@@ -13,11 +14,18 @@ const SETS := {
 	"guest": {"name": "Гость базара", "from": "friend", "top": "chapan_doppi", "tale": "Зелёный чапан и тюбетейка: Карим принёс, чтобы ты сошёл за купца."},
 	"noble": {"name": "Бекзода", "from": "letter_shahizinda", "top": "turban", "tale": "Бордовый шёлк и белая чалма. Так одевались при отце."},
 	"emir": {"name": "Наряд эмира", "from": "end", "top": "chapan_turban", "tale": "Парча и чалма с рубином. Перстень теперь тоже твой."},
+	# простая одежда с базара: в своих местах вора узнаёт меньше людей (plain.gd)
+	"farmer": {"name": "Одежда дехканина", "from": "shop", "top": "doppi", "tale": "Льняная рубаха и старая тюбетейка."},
+	"water": {"name": "Одежда водоноса", "from": "shop", "top": "patch", "tale": "Синяя рубаха, повязка и бурдюк за спиной."},
+	"trader": {"name": "Одежда купца", "from": "shop", "top": "chapan_turban", "tale": "Полосатый халат из бекасама и белая чалма."},
+	"dervish": {"name": "Хирка дервиша", "from": "shop", "top": "chapan_turban", "tale": "Халат из лоскутов и зелёная чалма."},
 }
 const RISE := ["rags", "thief", "night", "guest", "noble", "emir"]      # от оборванца к эмиру
 
 var on := "thief"
 var picked := false          # игрок выбрал сам: новый наряд не надеваем за него
+var bought := []             # простая одежда с базара
+var marks := {}              # одежда -> день, до которого её помнят
 
 
 static func style(id: String, body: String, doppi: bool, masked := false) -> String:
@@ -60,6 +68,8 @@ func has(g, id: String) -> bool:
 	match String(SETS[id]["from"]):
 		"":
 			return true
+		"shop":
+			return id in bought
 		"school_done":
 			return g.runs > 0 or g.tutor.done or g.tutor.schooled or g.tutor.legacy or g._story_seen("school_done")
 		"end":
@@ -69,7 +79,7 @@ func has(g, id: String) -> bool:
 
 
 func owned(g) -> Array:
-	return RISE.filter(func(id): return has(g, id))
+	return (RISE + Plain.KINDS.keys()).filter(func(id): return has(g, id))
 
 
 # сцена закрыта: пришёл ли с ней наряд
@@ -89,7 +99,7 @@ func turn(g, way: int) -> bool:
 	on = all[posmod(all.find(on) + way, all.size())]
 	picked = true
 	g._sfx("rustle", null, -4.0)
-	g._lair_say("%s. %s" % [SETS[on]["name"], SETS[on]["tale"]])
+	g._lair_say("%s. %s" % [SETS[on]["name"], "%s Узнаёт меньше людей: %s." % [SETS[on]["tale"], Plain.note(g, on)] if Plain.KINDS.has(on) and not Plain.marked(g, on) else (Plain.note(g, on) if Plain.KINDS.has(on) else SETS[on]["tale"])])
 	g._save()
 	return true
 
@@ -97,7 +107,12 @@ func turn(g, way: int) -> bool:
 func object(g) -> Dictionary:
 	var all := owned(g)
 	var many := all.size() > 1
-	var o := {"kind": "mirror", "pos": Vector2(606, 650), "r": 58.0, "verb": "другой наряд" if many else "зеркало", "info": "%s · %d из %d" % [SETS[on]["name"], all.size(), SETS.size()],
+	var info := "%s · %d из %d" % [SETS[on]["name"], all.size(), SETS.size()]
+	if Plain.KINDS.has(on):
+		info = "%s · %s" % [SETS[on]["name"], Plain.note(g, on)]
+	elif bought.is_empty():
+		info += " · простую продаёт Ойша на Базаре"
+	var o := {"kind": "mirror", "pos": Vector2(606, 650), "r": 58.0, "verb": "другой наряд" if many else "зеркало", "info": info,
 		"act": func(): return turn(g, 1), "keep": true, "fail": "Новые наряды приходят с историей", "solid": Rect2(582, 634, 48, 18)}
 	if many:
 		o["alt"] = "предыдущий"
@@ -124,13 +139,23 @@ func draw(g, c: CanvasItem, p: Vector2) -> void:
 
 
 func data() -> Dictionary:
-	return {"on": on, "picked": picked}
+	return {"on": on, "picked": picked, "bought": bought, "marks": marks}
 
 
 func restore(g, d) -> void:
 	on = "thief"
 	picked = false
+	bought = []
+	marks = {}
 	if d is Dictionary:
+		for id in Array(d.get("bought", [])):
+			if Plain.KINDS.has(str(id)) and not str(id) in bought:
+				bought.append(str(id))
+		var m = d.get("marks", {})
+		if m is Dictionary:
+			for id in m:
+				if Plain.KINDS.has(str(id)):
+					marks[str(id)] = int(m[id])
 		picked = bool(d.get("picked", false))
 		if SETS.has(String(d.get("on", ""))):
 			on = String(d["on"])
