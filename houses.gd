@@ -278,7 +278,7 @@ func enter(g, d: Dictionary, by_roof := false) -> void:
 	var order: bool = not d["site"].is_empty() and s.ordered(d["site"][1])
 	s._store()
 	run = {"town": town, "at": d["at"], "props": g.props, "enemies": g.enemies, "traps": g.traps, "lamps": g.lamps, "projs": g.projs,
-		"chasers": after, "light": g.light_img, "weapon": null, "knives": -1}
+		"chasers": after, "light": g.light_img, "weapon": null, "bath": false}
 	for k in ["world", "baked", "solid"]:
 		run[k] = g.light_mat.get_shader_parameter(k)
 	# мелочь улицы откладываем как есть: на выходе она вернётся без пересчёта
@@ -336,9 +336,8 @@ func enter(g, d: Dictionary, by_roof := false) -> void:
 		g._say("Хозяева спят. Скрипучие половицы обходи.", 3.0)
 	if d["kind"] == "bath":
 		run["weapon"] = h.weapon
-		run["knives"] = h.knives
+		run["bath"] = true
 		h.weapon = null
-		h.knives = 0
 
 
 func _place(g, at: Vector2, face: float) -> void:
@@ -382,9 +381,8 @@ func leave(g, to := Vector2.INF, quiet := false) -> void:
 		return
 	var town = run["town"]
 	var h = g.hero
-	if int(run["knives"]) >= 0:
+	if run["bath"]:
 		h.weapon = run["weapon"] if h.weapon == null else h.weapon
-		h.knives += int(run["knives"])
 	g._leave_everything()
 	g.town = town
 	g.lvl = town

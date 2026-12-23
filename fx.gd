@@ -453,7 +453,7 @@ func perish(g, kind: String, at: Vector2) -> void:
 # ---------- вор ----------
 
 const WAY := {"spear": "pierce", "crossbow": "pierce", "bow": "pierce", "halberd": "axe", "axe": "axe", "my_axe": "axe", "mace": "blunt", "warhammer": "blunt", "shield": "shield", "sickle": "hook",
-	"knife": "pierce", "arrow": "pierce", "bolt": "pierce", "stone": "stone", "ball": "ball"}
+	"arrow": "pierce", "bolt": "pierce", "stone": "stone", "ball": "ball"}
 
 
 static func way(w: Dictionary) -> String:
@@ -578,7 +578,7 @@ func twang(at: Vector2, a: float) -> void:
 	puff(at, Vector2.from_angle(a) * 50.0, 0.35, Color(0.9, 0.88, 0.84, 0.5), false)
 
 
-# пуля, стрела или нож ударили в стену
+# пуля или стрела ударили в стену
 func wall(g, p: Dictionary) -> void:
 	var d: Vector2 = (p["vel"] as Vector2).normalized()
 	var at: Vector2 = p["pos"] + Vector2(0, -float(p.get("lift", 0.0))) - d * 10.0
@@ -589,7 +589,7 @@ func wall(g, p: Dictionary) -> void:
 			g.juice.chips(at, 6, [Color("b1a696"), Color("87796d")], -d, 0.7, 2.0)
 			g.juice.sparks(at, (-d).angle(), 8, Color("ffc36a"), 0.8)
 			puff(at, -d * 60.0, 0.55, _dusty(g, at), false)
-		"knife", "arrow":
+		"arrow":
 			g.juice.sparks(at, (-d).angle(), 5, Color("ffe6a8"), 0.6)
 			puff(at, -d * 40.0, 0.4, _dusty(g, at), false)
 
@@ -679,7 +679,7 @@ func _trails(g, dt: float) -> void:
 		if not p.has("tail"):
 			p["tail"] = true
 			smear.streak(g, p)
-		if rng.randf() < dt * 34.0 and p["kind"] in ["ball", "stone", "knife", "bolt"]:
+		if rng.randf() < dt * 34.0 and p["kind"] in ["ball", "stone", "bolt"]:
 			var at: Vector2 = p["pos"] + Vector2(0, -float(p.get("lift", 0.0)))
 			if p["kind"] == "ball":
 				puff(at, Vector2.ZERO, 0.4, Color(0.86, 0.84, 0.86, 0.5), false)

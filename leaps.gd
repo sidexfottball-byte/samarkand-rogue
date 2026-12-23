@@ -31,7 +31,7 @@ static func ready(h) -> bool:
 
 static func tick(g, dt: float) -> void:
 	var h = g.hero
-	h.breath = minf(1.0, h.breath + dt / (BREATH * (0.8 if g._wearing("leather") else 1.0) * g.runes.roll(g)))
+	h.breath = minf(1.0, h.breath + dt / (BREATH * (0.8 if g._wearing("leather") else 1.0) * g.runes.roll(g) * (0.8 if h.fresh else 1.0) / (1.0 + 0.15 * g._up("wind"))))
 	h.eager = maxf(0.0, h.eager - dt)
 	if h.roll_t > 0.0 and g.inp.get("left_click", false):
 		h.eager = 0.3          # щёлкнул на лету — ударит, как только встанет на ноги

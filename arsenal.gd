@@ -149,7 +149,7 @@ func draw(g,c,mouse:Vector2):
 	else:
 		icon(c,wd.spr,0)
 	var f:=ThemeDB.fallback_font
-	var text:="у банщика" if bare else "ПКМ ×%d"%h.knives
+	var text:="у банщика" if bare else ""
 	c.draw_string(f,CENTER+Vector2(-55,74),text,HORIZONTAL_ALIGNMENT_CENTER,112,14,INK)
 	c.draw_string(f,CENTER+Vector2(-56,73),text,HORIZONTAL_ALIGNMENT_CENTER,112,14,GOLD)
 	if hover or (name_time>0 and current==wd.spr):

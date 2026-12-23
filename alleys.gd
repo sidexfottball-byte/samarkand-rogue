@@ -148,7 +148,7 @@ static func _nook(g, c: Dictionary, r: Rect2i, i: int, rng) -> void:
 		"craft":      # мастерская под открытым небом
 			g._prop("loom" if i % 16 < 8 else "anvil", mid.x - 1.4, o.y + 1.4, [[Vector2(0, -8), 24.0]])
 			Places._loot(g, thing[0], mid.x + 1.0, o.y + 0.7, thing[1], thing[2], 1.0)
-			Places._knives(g, e.x - 0.6, o.y + 0.7, 2)
+			Places._nuts(g, e.x - 0.6, o.y + 0.7, 2)
 			if g._is_day():
 				_tenant(g, mid + Vector2(0.4, 1.0), i)
 		"den":        # разбойники делят добычу

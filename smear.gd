@@ -5,7 +5,7 @@ extends RefCounted
 #   g.fx.smear.chop(кто, "mace", радиус, куда, раствор)                       сверху через голову, а по полу тонкая волна во весь раствор
 #   g.fx.smear.stab(кто, "spear", длина, куда)                                укол или толчок
 #   Smear.baked(c, "dev", "lift", t, место, взгляд)                           дуга, снятая с модели в Blender (tools/blender/smear.py)
-#   g.fx.smear.streak(g, снаряд, "arrow")                                   хвост за стрелой, камнем, ножом
+#   g.fx.smear.streak(g, снаряд, "arrow")                                   хвост за стрелой, камнем
 # У каждого оружия своя строка в LOOK: край, тело, тень, древко, толщина, швы, доля головы, дальше что особенного:
 #   trait 1 узор булата, 2 вязь, 3 звёзды, 4 зубья, 5 дол, 6 огонь; gem — цвет вязи и звёзд; split — рассечена на полосы; grain — лохмотья мельче или крупнее.
 # DUST: что летит с дуги — клубы пыли, камешки, искры и их цвет.
@@ -60,7 +60,7 @@ const DUST := {
 	"dagger": [0, 0, 0, ""], "kit_sabre": [2, 0, 0, ""], "shamshir": [1, 0, 4, "8effea"], "bulat": [2, 0, 5, "cfe0ff"], "my_pchak": [0, 0, 3, "7fe0d0"], "my_axe": [3, 3, 0, ""],
 	"sickle": [1, 0, 3, "7ff0dc"], "warhammer": [2, 2, 0, ""], "halberd": [4, 1, 3, "ffc880"], "sabre": [2, 0, 0, ""], "pchak": [0, 0, 3, "ffe6c0"], "axe": [3, 3, 0, ""], "mace": [2, 1, 5, "ffd060"], "spear": [2, 0, 3, "ffe6b8"],
 	"shield": [4, 0, 0, ""], "blade_pchak": [0, 0, 5, "ffd76a"], "blade_sabre": [2, 0, 8, "ffce54"], "blade_star": [1, 0, 8, "d8ccff"]}
-const LONG := {"arrow": 84.0, "bolt": 96.0, "stone": 54.0, "ball": 90.0, "knife": 66.0}
+const LONG := {"arrow": 84.0, "bolt": 96.0, "stone": 54.0, "ball": 90.0}
 static var _names := {}
 
 var list: Array = []                # живые махи: {node, who, off, t, life…}
@@ -133,7 +133,7 @@ func streak(g, p: Dictionary) -> void:
 	var kind: String = p["kind"]
 	if not LONG.has(kind):
 		return
-	_start(g, p, "throw" if kind == "knife" else kind, 1, LONG[kind], (p["vel"] as Vector2).angle(), 1.0, 1.0, 0.30, float(p.get("lift", 0.0)), 0.0)
+	_start(g, p, kind, 1, LONG[kind], (p["vel"] as Vector2).angle(), 1.0, 1.0, 0.30, float(p.get("lift", 0.0)), 0.0)
 	if not list.is_empty() and list[-1]["who"] is Dictionary and list[-1]["who"].get("vel") == p["vel"]:
 		list[-1]["from"] = p["pos"]
 

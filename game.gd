@@ -1,6 +1,6 @@
 extends Node2D
 # Тень Самарканда: Базар. Вор, скрытность, кража, бой.
-# Управление: WASD ходьба, Shift красться, Пробел перекат, ЛКМ удар, ПКМ нож,
+# Управление: WASD ходьба, Shift красться, Пробел перекат, ЛКМ удар,
 # E украсть или взять, Tab — сумка.
 # Между забегами: логово вора (mode = "lair"), где добыча тратится на улучшения.
 # Тест: Godot --headless --fixed-fps 60 --path . -- --autotest
@@ -121,7 +121,7 @@ const BEDS := 3
 const PANTRY_DAYS := 3
 const FURN := {
 	"kovyor": {"name": "Ковёр", "price": 70, "use": "Уют и отдых: +1 сердце в каждом забеге."},
-	"tahta": {"name": "Сандал-тахта", "price": 90, "use": "Кровать: сон почти без голода (−5), выспался — +2 ножа в следующий забег."},
+	"tahta": {"name": "Сандал-тахта", "price": 90, "use": "Кровать: сон почти без голода (−5), выспался — в следующем забеге дыхание возвращается быстрее."},
 	"dastarkhan": {"name": "Дастархан", "price": 60, "use": "Хранит еду: в забег берёшь узелок, вор съест его сам, когда проголодается (+40)."},
 	"kazan": {"name": "Казан", "price": 80, "use": "Две порции плова из риса, мяса, масла, лука и моркови."},
 	"sunduk": {"name": "Сундук", "price": 60, "use": "Место под добычу: тайник вмещает ещё 400 монет."},
@@ -225,7 +225,7 @@ const CIV_STYLES := ["merchant", "smith", "cook", "elder", "trader_w", "citizen"
 const UPGRADES := [
 	{"id": "hp", "name": "Стёганый чапан", "who": "Портниха с Сиаба", "desc": "Ватный халат держит удар: +1 сердце за уровень.", "costs": [60, 140, 260]},
 	{"id": "quiet", "name": "Мягкие ичиги", "who": "Сапожник из махалли", "desc": "Сапожки из мягкой кожи: шаги и перекат тише на 20% за уровень.", "costs": [50, 120, 220]},
-	{"id": "knives", "name": "Пояс метателя", "who": "Кузнец у Железных ворот", "desc": "+1 метательный нож в начале забега за уровень.", "costs": [40, 90, 170]},
+	{"id": "wind", "name": "Пояс канатоходца", "who": "Канатоходец с площади", "desc": "Дыхание возвращается на 15% быстрее за уровень: чаще рывок и сальто.", "costs": [40, 90, 170]},
 	{"id": "edge", "name": "Точильный камень", "who": "Точильщик с базара", "desc": "Украденное оружие служит на 30% дольше за уровень.", "costs": [70, 160]},
 	{"id": "picks", "name": "Отмычки мастера", "who": "Старый взломщик Юсуф", "desc": "Зелёная зона замка шире, и одна лишняя попытка за уровень.", "costs": [60, 150]},
 	{"id": "fingers", "name": "Ловкие пальцы", "who": "Фокусник с площади", "desc": "Крадёшь на 20% быстрее, кошельки дают +5 монет за уровень.", "costs": [70, 170]},
@@ -331,7 +331,7 @@ class Hero:
 	var blood := 0          # руна крови: копится до лечения
 	var calm := 1.0         # дар джинна: тихий шаг до конца вылазки
 	var ride = null         # бежит по крышам или скользит по канату сам (tricks.gd)
-	var knives := 4
+	var fresh := false      # выспался на тахте: дышится легче
 	var weapon = null
 	var coins := 0
 	var key := false
@@ -1048,7 +1048,7 @@ func _load_save() -> void:
 			var u = d.get("up", {})
 			if u is Dictionary:
 				for k in u.keys():
-					up[String(k)] = int(u[k])
+					up["wind" if k == "knives" else String(k)] = int(u[k])      # пояс метателя из старых сохранений — теперь пояс канатоходца
 			blades_own = {}
 			var bl = d.get("blades", {})
 			if bl is Dictionary:
@@ -1201,7 +1201,7 @@ func _new_run(begin_excursion: bool = true) -> void:
 	_restore_stock_hand()
 	hero.max_hp = 5 + _up("hp") + (1 if _has_furn("kovyor") else 0) + int(DIFFS[difficulty]["hp"])
 	hero.hp = hero.max_hp
-	hero.knives = (4 if scn or autotest else 0) + _up("knives") + (2 if rested else 0)
+	hero.fresh = rested
 	hero.inv = stock_inv.duplicate(true)
 	if begin_excursion:
 		runes.fresh(self)
@@ -1567,7 +1567,7 @@ func _props_bazaar() -> void:
 	_prop("plant", 16.5, 37.9, _circ(14))
 	_prop("barrel", 10.0, 31.3, _circ(16))
 	_prop("urn", 12.5, 37.8, _circ(12), false, "deco")
-	_prop("sack", 12.6, 36.0, [], false, "knives", {"time": 0.0, "amount": 3, "label": "Метательные ножи"})
+	_prop("sack", 12.6, 36.0, [], false, "loot", {"time": 0.4, "value": 9, "label": "Мешок миндаля"})
 	_prop("hatch", 8.5, 33.4, [], false, "hatch", {"time": 0.0, "label": "Люк в подземный ход"})
 	# рынок: лавки
 	var sx := [26.0, 31.0, 40.0, 45.0]
@@ -1613,13 +1613,13 @@ func _props_bazaar() -> void:
 	_prop("cushion", 54.0, 33.2, [], false, "deco")
 	_prop("cushion", 59.3, 28.6, [], false, "deco")
 	_prop("chest", 59.4, 27.5, _circ(20), false, "chest", {"locked": true, "pins": 2, "value": 48, "label": "Сундучок чайханщика", "time": 0.0, "speed": 1.0})
-	_prop("sack", 53.6, 34.8, [], false, "knives", {"time": 0.0, "amount": 3, "label": "Метательные ножи"})
+	_prop("sack", 53.6, 34.8, [], false, "loot", {"time": 0.4, "value": 9, "label": "Мешок миндаля"})
 	# переулок
 	_prop("barrel", 30.0, 11.6, _circ(16))
 	_prop("barrel", 31.1, 11.5, _circ(16))
 	_prop("crate", 38.0, 14.8, _circ(20))
 	_prop("barrel", 44.5, 14.7, _circ(16))
-	_prop("sack", 36.0, 14.4, [], false, "knives", {"time": 0.0, "amount": 3, "label": "Метательные ножи"})
+	_prop("sack", 36.0, 14.4, [], false, "loot", {"time": 0.4, "value": 9, "label": "Мешок миндаля"})
 	# хранилище
 	_prop("chest", 12.0, 9.3, _circ(22), false, "keychest", {"locked": true, "pins": 4, "label": "Сундук с золотым ключом", "time": 0.0, "speed": 1.25})
 	_prop("chest", 8.3, 9.3, _circ(20), false, "chest", {"locked": true, "pins": 2, "value": 60, "label": "Сундук с монетами", "time": 0.0, "speed": 1.0})
@@ -1679,7 +1679,7 @@ func _props_registan() -> void:
 	_prop("crate", 26.8, 38.8, _circ(20))
 	_prop("barrel", 36.4, 38.7, _circ(16))
 	_prop("barrel", 37.2, 39.6, _circ(16))
-	_prop("sack", 35.8, 41.9, [], false, "knives", {"time": 0.0, "amount": 3, "label": "Метательные ножи"})
+	_prop("sack", 35.8, 41.9, [], false, "loot", {"time": 0.4, "value": 9, "label": "Мешок миндаля"})
 	# площадь: фонари на столбах, менялы, звезда в мостовой
 	for lp in [Vector2(24.0, 24.0), Vector2(40.0, 24.0), Vector2(24.0, 32.6), Vector2(40.0, 32.6)]:
 		_prop("lampstand", lp.x, lp.y, [[Vector2(0, -4), 10.0]], true)
@@ -1710,7 +1710,7 @@ func _props_registan() -> void:
 	for cx in [51.5, 55.0, 58.5]:
 		_prop("pillar", cx, 10.8, [[Vector2(0, -6), 18.0]], true)
 	_prop("kumgan", 59.6, 8.3, [[Vector2(0, -4), 12.0]], false, "loot", {"label": "Медный кумган", "value": 22, "time": 0.7})
-	_prop("sack", 59.6, 13.2, [], false, "knives", {"time": 0.0, "amount": 3, "label": "Метательные ножи"})
+	_prop("sack", 59.6, 13.2, [], false, "loot", {"time": 0.4, "value": 9, "label": "Мешок миндаля"})
 	# медресе Шердор
 	_prop("fountain", 55.0, 25.6, [[Vector2(0, -22), 66.0]])
 	for tp in [Vector2(53.2, 19.8), Vector2(59.6, 19.8), Vector2(50.0, 30.9)]:
@@ -1723,7 +1723,7 @@ func _props_registan() -> void:
 func _props_mahalla() -> void:
 	# хлопковое поле: здесь вор входит, рядом люк в кяриз
 	_prop("hatch", 4.6, 40.2, [], false, "hatch", {"time": 0.0, "label": "Люк в кяриз"})
-	_prop("sack", 8.5, 32.6, [], false, "knives", {"time": 0.0, "amount": 3, "label": "Метательные ножи"})
+	_prop("sack", 8.5, 32.6, [], false, "loot", {"time": 0.4, "value": 9, "label": "Мешок миндаля"})
 	_prop("sack", 25.0, 33.5, _circ(14), false, "loot", {"label": "Мешок хлопка", "value": 12, "time": 1.0})
 	_prop("sack", 15.5, 40.2, _circ(14), false, "loot", {"label": "Мешок хлопка", "value": 12, "time": 1.0})
 	_prop("urn", 28.4, 40.6, _circ(12), false, "deco")
@@ -1774,7 +1774,7 @@ func _props_mahalla() -> void:
 	_prop("chest", 59.4, 14.2, _circ(20), false, "chest", {"locked": true, "pins": 2, "value": 40, "label": "Касса чайханщика", "time": 0.0, "speed": 1.0})
 	_prop("lampstand", 47.0, 13.0, [[Vector2(0, -4), 10.0]], true)
 	_prop("lampstand", 56.0, 13.0, [[Vector2(0, -4), 10.0]], true)
-	_prop("sack", 44.4, 14.6, [], false, "knives", {"time": 0.0, "amount": 3, "label": "Метательные ножи"})
+	_prop("sack", 44.4, 14.6, [], false, "loot", {"time": 0.4, "value": 9, "label": "Мешок миндаля"})
 
 
 func _enemies_mahalla() -> void:
@@ -1807,9 +1807,9 @@ const TRAP_SEE := 1.5
 
 
 func _props_shahizinda() -> void:
-	# площадь у ворот: люк в кяриз, ножи, фонари
+	# площадь у ворот: люк в кяриз, миндаль, фонари
 	_prop("hatch", 25.4, 41.4, [], false, "hatch", {"time": 0.0, "label": "Люк в кяриз"})
-	_prop("sack", 37.0, 37.4, [], false, "knives", {"time": 0.0, "amount": 3, "label": "Метательные ножи"})
+	_prop("sack", 37.0, 37.4, [], false, "loot", {"time": 0.4, "value": 9, "label": "Мешок миндаля"})
 	_prop("lampstand", 29.0, 37.0, [[Vector2(0, -4), 10.0]], true)
 	_prop("lampstand", 35.0, 37.0, [[Vector2(0, -4), 10.0]], true)
 	_prop("barrel", 38.6, 41.2, _circ(16))
@@ -1846,7 +1846,7 @@ func _props_shahizinda() -> void:
 	_prop("barrel", 14.6, 11.0, _circ(16))
 	_prop("barrel", 49.4, 36.6, _circ(16))
 	_prop("grapes_plate", 9.0, 36.4, [], false, "snack", {"label": "Лепёшка паломника", "food": "Лепёшка", "fill": 12, "time": 0.6})
-	_prop("sack", 57.6, 11.0, [], false, "knives", {"time": 0.0, "amount": 2, "label": "Метательные ножи"})
+	_prop("sack", 57.6, 11.0, [], false, "loot", {"time": 0.4, "value": 6, "label": "Мешок миндаля"})
 	for tr in Lvl.DISTRICTS["shahizinda"].get("traps", []):
 		traps.append({"t": Vector2i(tr[0], tr[1]) + Vector2i(build_off), "seen": false, "sprung": false})
 
@@ -1973,7 +1973,7 @@ func _props_palace() -> void:
 	_prop("lampstand", 27.0, 29.0, [[Vector2(0, -4), 10.0]], true)
 	_prop("lampstand", 37.0, 29.0, [[Vector2(0, -4), 10.0]], true)
 	_prop("urn", 23.0, 35.0, [], false, "heart", {"label": "Целебный кувшин", "time": 0.0})
-	_prop("sack", 41.0, 39.6, [], false, "knives", {"time": 0.0, "amount": 3, "label": "Метательные ножи"})
+	_prop("sack", 41.0, 39.6, [], false, "loot", {"time": 0.4, "value": 9, "label": "Мешок миндаля"})
 	_prop("barrel", 22.8, 40.2, _circ(16))
 	# казна: сундуки и груды монет
 	_prop("chest", 58.4, 31.4, _circ(20), false, "chest", {"locked": true, "pins": 4, "value": 120, "label": "Казна эмира", "time": 0.0, "speed": 1.3})
@@ -2003,7 +2003,7 @@ func _props_palace() -> void:
 	_prop("kumgan", 19.0, 5.2, [[Vector2(0, -4), 12.0]], false, "loot", {"label": "Золотой кумган", "value": 40, "time": 0.7})
 	# зал стражи
 	_prop("table", 55.0, 7.0, [[Vector2(0, -8), 30.0]])
-	_prop("sack", 58.6, 11.4, [], false, "knives", {"time": 0.0, "amount": 2, "label": "Метательные ножи"})
+	_prop("sack", 58.6, 11.4, [], false, "loot", {"time": 0.4, "value": 6, "label": "Мешок миндаля"})
 
 
 func _enemies_palace() -> void:
@@ -2055,7 +2055,7 @@ func _ring_taken(how: String) -> void:
 # Пёс ходит с дозором и чует вора за два с половиной шага: в бочке, в толпе, в хлопке и в темноте.
 # Учуял — лает, лай слышно далеко: стража идёт смотреть. Не чует только в воде (фонтан, арык)
 # и на дереве. Лепёшка (E рядом) — пёс грызёт её полминуты и молчит. Убить можно, но визжит.
-# Щитоносец спереди отбивает удары, ножи и камни; со спины или после пинка (V) щит опущен.
+# Щитоносец спереди отбивает удары и камни; со спины или после пинка (V) щит опущен.
 const HOUND_NOSE := 125.0
 const KICK_RANGE := 78.0
 
@@ -2384,7 +2384,7 @@ func _p2_use() -> void:
 	var best = null
 	var bd := 80.0
 	for p in props:
-		if p["taken"] or not (p["kind"] in ["loot", "knives", "heart", "snack", "treat"]):
+		if p["taken"] or not (p["kind"] in ["loot", "heart", "snack", "treat"]):
 			continue
 		var d: float = pp.distance_to(p["pos"])
 		if d < bd:
@@ -2412,10 +2412,6 @@ func _p2_finish(st: Dictionary) -> void:
 			p["taken"] = true
 			p2["hp"] = mini(3, int(p2["hp"]) + 1)
 			_float("Карим: +сердце", p2["pos"] + Vector2(-40, -90), Color("ff8a8a"))
-		"knives":
-			p["taken"] = true
-			hero.knives += int(p.get("amount", 2))
-			_float("Ножи — первому", p2["pos"] + Vector2(-40, -90), Color("cfe8ff"))
 		_:
 			# добыча идёт в общий мешок (у первого вора)
 			_take_prop(p)
@@ -3699,20 +3695,6 @@ func _actions(_dt: float) -> void:
 		if goods.get("type","")=="grocery":
 			_start_grocery_theft(goods.obj)
 			return
-	if inp["throw"] and h.knives > 0 and h.atk_t <= 0.0:
-		h.knives -= 1
-		_sfx("throw", null, 0.0)
-		h.face = (aim - h.pos).angle()
-		aim_at = aim
-		var dir := _shot_dir()
-		projs.append({"pos": h.pos + dir * 20.0, "vel": dir * 720.0, "dmg": 1, "own": "hero", "kind": "knife", "life": 1.2, "lift": SHOT_LIFT if live else 0.0})
-		h.atk_t = 0.2
-		h.atk_dur = 0.2
-		h.atk_hit = true
-		h.atk_cd = maxf(h.atk_cd,0.25)
-		h.spin = false
-		h.throwing = true
-		return
 	if inp.get("call", false):
 		# пёс бежит к прицелу и лает: стража идёт на лай
 		Pets.order(self, h.pos + (aim - h.pos).limit_length(420.0))
@@ -3748,7 +3730,7 @@ func _actions(_dt: float) -> void:
 		_interact()
 
 
-# камень и нож летят от груди ровно в курсор
+# камень летит от груди ровно в курсор
 const SHOT_LIFT := 26.0
 var aim_at := Vector2.ZERO
 
@@ -4696,10 +4678,6 @@ func _take_prop(p: Dictionary) -> void:
 				_say("Прочитано: %s." % SCRIPTS[sc], 5.0)
 			else:
 				_say("%s: %s — выбрать в сумке." % [SCRIPTS[sc], ", ".join(names)], 5.0)
-		"knives":
-			p["taken"] = true
-			h.knives += int(p["amount"])
-			_float("+%d ножа" % int(p["amount"]), h.pos + Vector2(0, -90), Color("cfe8ff"))
 		"heart":
 			p["taken"] = true
 			h.hp = mini(h.max_hp, h.hp + 2)
@@ -5346,9 +5324,7 @@ func _projectile_step(dt: float) -> void:
 			if p["kind"] != "stone":
 				_sfx("stone_hit" if p["kind"] == "ball" else "stick", p["pos"], 0.0 if p["own"] == "hero" else -4.0)
 			p["life"] = 0.0
-			if p["kind"] == "knife":
-				_noise(p["pos"], 2.0)
-			elif p["kind"] == "stone":
+			if p["kind"] == "stone":
 				# стук камня о стену: стража идёт проверить
 				var back: Vector2 = p["pos"] - (p["vel"] as Vector2).normalized() * 30.0
 				_noise(back, 5.0)
@@ -5394,11 +5370,7 @@ func _projectile_step(dt: float) -> void:
 				if hit:
 					p["life"] = 0.0
 					var unaware: bool = e.state != "chase" and e.alert < 0.95
-					if p["kind"] == "knife" and unaware:
-						_float("Тихо!", e.pos + Vector2(0, -90), Color("7ee0ff"))
-						_kill_enemy(e, true)
-						stat["backstab"] += 1
-					elif e.job.has("fool") and p["kind"] in ["stone", "ball"] and Fool.pelt(self, e):
+					if e.job.has("fool") and p["kind"] in ["stone", "ball"] and Fool.pelt(self, e):
 						pass       # дэв решил, что камень кинул стражник
 					elif p["kind"] == "stone":
 						# камень оглушает; в погоню стражник бросается, только если уже видел вора
@@ -5770,7 +5742,7 @@ func _draw_world() -> void:
 	for p in props:
 		if p.get("broken", false) or p["taken"] and p.get("vanish", false):
 			continue
-		if p["taken"] and (p["kind"] in ["drop", "knives", "heart", "keyscroll", "furn", "animal", "snack", "keyring", "letter", "ring", "treat"] or p["name"] in PORTABLE or p["name"] == "coin"):
+		if p["taken"] and (p["kind"] in ["drop", "heart", "keyscroll", "furn", "animal", "snack", "keyring", "letter", "ring", "treat"] or p["name"] in PORTABLE or p["name"] == "coin"):
 			continue
 		if _in_view(p["pos"], 380.0 if p.has("big") else 160.0):
 			ents.append([p["pos"].y, "prop", p])
@@ -6090,7 +6062,7 @@ func _draw_prop(p: Dictionary) -> void:
 		var kk := 0.5 + 0.5 * sin(time * 3.0)
 		c.draw_rect(Rect2(pos.x - 27, pos.y - 36, 54, 36), Color(1, 0.85, 0.4, 0.06 + 0.08 * kk), false, 3.0)
 	# блеск на добыче
-	if not p["taken"] and p["kind"] in ["loot", "weapon", "chest", "keychest", "knives", "heart", "keyscroll", "furn"]:
+	if not p["taken"] and p["kind"] in ["loot", "weapon", "chest", "keychest", "heart", "keyscroll", "furn"]:
 		var k := 0.5 + 0.5 * sin(time * 4.0 + pos.x * 0.01)
 		var col := Color(1, 0.9, 0.4, 0.5 * k)
 		if p["kind"] == "weapon":
@@ -6614,13 +6586,9 @@ func _draw_proj(p: Dictionary) -> void:
 		world.draw_circle(pos, 5.0, Color("8a8478"))
 		world.draw_circle(pos + Vector2(-1, -1), 2.5, Color("b0a898"))
 		return
-	if p["kind"] == "knife":
-		world.draw_line(pos - dir * 8.0, pos + dir * 8.0, Color("e6eef6"), 3.0)
-		world.draw_rect(Rect2(pos.x - 2, pos.y - 2, 4, 4), Color("ffffff"))
-	else:
-		var col := Color("d8c8a0") if p["own"] == "hero" else Color("ffb08a")
-		world.draw_line(pos - dir * 18.0, pos + dir * 6.0, col, 3.0)
-		world.draw_rect(Rect2(pos.x - 3, pos.y - 3, 6, 6), Color("f2f6fa"))
+	var col := Color("d8c8a0") if p["own"] == "hero" else Color("ffb08a")
+	world.draw_line(pos - dir * 18.0, pos + dir * 6.0, col, 3.0)
+	world.draw_rect(Rect2(pos.x - 3, pos.y - 3, 6, 6), Color("f2f6fa"))
 
 
 func _draw_pick() -> void:
@@ -11945,13 +11913,13 @@ func _run_scenarios() -> void:
 		if en214[i].get("want", "") in ["tahta", "sunduk"]:
 			_home_activate(i)
 	var cap_ok14: bool = _bank_cap() == BANK_BASE * 4
-	# сон на тахте: почти без голода, выспался — ножи
+	# сон на тахте: почти без голода, выспался — дышится легче
 	hunger = 80.0
 	clock = 300.0
 	_sleep()
 	var slept14: bool = hunger == 75.0 and rested
 	_new_run()
-	var effects14: bool = hero.max_hp == 5 + _up("hp") + 1 and hero.knives == 4 + _up("knives") + 2 and hero.snack == 1 and not rested
+	var effects14: bool = hero.max_hp == 5 + _up("hp") + 1 and hero.fresh and hero.snack == 1 and not rested
 	_reset_actor(Vector2(30.0, 30.0), false)
 	hero.snack = 1
 	hunger = 10.0
@@ -12588,7 +12556,7 @@ func _run_scenarios() -> void:
 		var from24: Vector2 = lvl.start_pos * TS
 		var goals24 := [{"label": "ворота", "pos": lvl.gate_pos + Vector2(0, 20)}]
 		for p in props:
-			if p["kind"] in ["loot", "chest", "keychest", "hatch", "animal", "snack", "knives", "heart", "furn", "keyscroll", "trade", "hide", "treat", "npc"]:
+			if p["kind"] in ["loot", "chest", "keychest", "hatch", "animal", "snack", "heart", "furn", "keyscroll", "trade", "hide", "treat", "npc"]:
 				goals24.append({"label": String(p.get("label", p["name"])), "pos": p["pos"]})
 		for g in goals24:
 			var ok24 := false

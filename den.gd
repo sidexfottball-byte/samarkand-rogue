@@ -515,7 +515,7 @@ func _hall(g, out: Array) -> void:
 		"act": func(): g._sleep(), "done": "Выспался"})
 
 
-const SHORT := {"hp": "+1 сердце", "quiet": "тише шаги", "knives": "+1 нож", "edge": "оружие крепче", "picks": "замки легче", "fingers": "крадёшь быстрее"}
+const SHORT := {"hp": "+1 сердце", "quiet": "тише шаги", "wind": "дыхание быстрее", "edge": "оружие крепче", "picks": "замки легче", "fingers": "крадёшь быстрее"}
 # где стоит мебель в комнатах
 const SLOTS := {
 	"living:0": Vector2(980, 540), "bedroom:0": Vector2(200, 230), "kitchen:0": Vector2(140, 540), "kitchen:1": Vector2(300, 540),
