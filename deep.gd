@@ -9,6 +9,7 @@ const Tricks := preload("res://tricks.gd")
 const Lvl := preload("res://level.gd")
 const Foes := preload("res://deep_foes.gd")
 const Fool := preload("res://fool.gd")
+const Golem := preload("res://golem.gd")
 const WELL := Vector2(56.4, 23.0)
 const MID := [Vector2i(11, 11), Vector2i(32, 11), Vector2i(53, 11), Vector2i(11, 32), Vector2i(32, 32), Vector2i(53, 32)]
 const ROADS := [[0, 1, 2, 5, 4, 3], [3, 4, 5, 2, 1, 0], [2, 1, 0, 3, 4, 5], [5, 4, 3, 0, 1, 2], [0, 3, 4, 1, 2, 5], [3, 0, 1, 4, 5, 2], [2, 5, 4, 1, 0, 3], [5, 2, 1, 4, 3, 0]]
@@ -187,6 +188,8 @@ func _furnish(g, r: Dictionary) -> void:
 			_treasure(g, c, 1)
 			for k in 4:
 				Tricks.fire(g, c.x - 3.0 + k * 2.0, c.y + 1.9, k * 0.65)
+			if floor_n > 1 and randf() < 0.7:
+				Golem.lay(g, c + Vector2(3.0, -0.9), floor_n, b)      # клад сторожит груда кирпича
 		"boss":
 			for x: float in [-11.0, -4.0, 4.0, 11.0]:
 				_pillar(g, c + Vector2(x, -2.4))
@@ -312,7 +315,7 @@ func _wave(g, r: Dictionary) -> void:
 	var n := 2 + mini(4, floor_n / 2 + randi() % 2)
 	var kinds := ["bones", "bones", "spark"] if floor_n == 1 else ["bones", "bones", "spark", "spark", "thug", "shield", "calf"]
 	if r["kind"] == "end" and r["waves"] == 1:
-		r["marks"].append(["calf", (Vector2(b.position) + Vector2(b.size) * 0.5) * TS])
+		r["marks"].append(["golem" if floor_n > 3 and randf() < 0.35 else "calf", (Vector2(b.position) + Vector2(b.size) * 0.5) * TS])
 	for tries in 80:
 		if r["marks"].size() >= n:
 			break

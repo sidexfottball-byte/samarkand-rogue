@@ -2,7 +2,7 @@
 # Снимаются со всех пяти сторон; джинн и куча костей — только спереди. zoom — во сколько раз крупнее человека.
 import numpy as np
 from math import sin, cos, pi
-import body, moves
+import body, moves, golem as brick
 from body import Mesh, rgb, unit, v3, rx, ry, rz, INK, GOLD, HEAD, HAIRS, TORSO, SASH, ARM_R, ARM_L, LEG_R, LEG_L
 from people import tone, HAT, BEARD, GEAR
 GLOW = 15                                                             # светится само: тени не ложатся
@@ -322,6 +322,7 @@ def kite(anim, t, k, n):
     tail = [v3(3.4 * sin(a + s * 1.3) * (s / 6), 0, 24 - s * 3.7) for s in range(7)]; line(m, tail, .55, rgb("f4efe2"), LEG_R, n=6)
     for i, p0 in enumerate(tail[1:]): c = cols[i % 3]; line(m, [p0 + v3(-2.6, 0, 1.2), p0, p0 + v3(2.6, 0, -1.2)], [1.3, .5, 1.3], c, ARM_R if i % 2 else ARM_L, n=7)
     return m
+def golem(anim, t, k, n): return brick.golem(anim, t, k, n)
 def donkey(anim, t, k, n): return beast("donkey", anim, t, k, n)
 def camel(anim, t, k, n): return beast("camel", anim, t, k, n)
 def sheep(anim, t, k, n): return beast("sheep", anim, t, k, n)
@@ -333,6 +334,7 @@ MOBS = {
     "spark": (spark, 1.0, 62, 72, 6, FIVE, {"idle": 8, "cast": 4}),
     "calf": (dev, 1.42, 128, 112, 17, FIVE, {"walk": 12, "idle": 6, "dash": 12, "aim": 4, "lift": 9, "dizzy": 6, "drink": 5, "sleep": 6, "fall": 4}),
     "dev": (dev, 2.35, 208, 184, 28, FIVE, {"walk": 12, "idle": 6, "dash": 12, "aim": 4, "lift": 9, "dizzy": 6, "drink": 5, "sleep": 6, "fall": 4}),
+    "golem": (golem, 2.0, 184, 180, 38, FIVE, brick.MOVES),
     "marid": (marid, 1.75, 116, 136, 8, FIVE, {"idle": 8, "cast": 8, "jug": 6}),
     "jinn": (jinn, 1.6, 104, 124, 6, ["down"], {"idle": 8, "cast": 8, "tired": 8}),
     "donkey": (donkey, 1.32, 96, 100, 10, FIVE, {"walk": 8, "idle": 6, "ride": 8, "wait": 6}),

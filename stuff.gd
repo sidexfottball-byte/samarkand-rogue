@@ -43,7 +43,7 @@ static func make(name: String, frame: int) -> Image:
 		"tent": return F.rim(_tent(frame))
 		"news_board": return F.rim(_news_board(frame))
 		"farfor", "ivory", "chai", "spice", "gilam", "karakul", "firuza", "yantar", "sobol", "ladan", "pearl", "mini", \
-		"star_vase", "star_ruby", "star_rug", "star_dagger", "star_fur", "star_pearl": return F.rim(_ware(name))
+		"star_vase", "star_ruby", "star_rug", "star_dagger", "star_fur", "star_pearl", "hot_brick": return F.rim(_ware(name))
 	return preload("res://wonders.gd").make(name, frame)
 
 
@@ -719,6 +719,16 @@ static func _ware(name: String) -> Image:
 			F.box(i, 6, 5, 12, 6, Color("4a9aa8"))
 			F.ell(i, 12, 11, 2, 3, Color("d8433a"))
 			F.box(i, 6, 13, 12, 1, Color("d8a030"))
+			return i
+		"hot_brick":
+			var i := F.blank(26, 18)
+			F.slab(i, Rect2i(2, 4, 22, 12), Color("e8762a"), Color("9a3c1c"))
+			F.box(i, 5, 6, 16, 5, Color("ffb040"))
+			F.box(i, 8, 7, 9, 3, Color("ffeca8"))
+			F.line(i, Vector2(4, 13), Vector2(9, 11), 1, Color("ffd070"))
+			F.line(i, Vector2(17, 11), Vector2(22, 14), 1, Color("ffd070"))
+			F.box(i, 2, 4, 4, 2, Color("5a2c20"))
+			F.box(i, 20, 13, 4, 2, Color("5a2c20"))
 			return i
 		"star_ruby", "star_pearl":
 			var i := F.blank(26, 24)

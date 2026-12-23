@@ -3,15 +3,19 @@ extends RefCounted
 # bones — оживший воин: рассыпается и встаёт снова, если не добить кости.
 # spark — малый джинн: держится вдали и бросает искры. thug — разбойник.
 # shield — стражник с щитом: заблудился тут с обходом. marid — старший джинн: устав, прячется в кувшин отдохнуть.
+# golem — кирпичный голем: см. golem.gd.
 # calf и dev — дэвы: сильные, но глуповатые. Разбегаются по прямой, врезаются в стену и стоят со звёздами.
 const TS := 48.0
 const Pix := preload("res://pix.gd")
 const Places := preload("res://places.gd")
 const Mob := preload("res://mob3d.gd")
 const Fool := preload("res://fool.gd")
+const Golem := preload("res://golem.gd")
 
 
 static func make(g, kind: String, at: Vector2, floor_n: int):
+	if kind == "golem":
+		return Golem.make(g, at, floor_n)
 	if kind == "thug":
 		var t = Places.gang(g, at.x / TS, at.y / TS, [])
 		if t == null:

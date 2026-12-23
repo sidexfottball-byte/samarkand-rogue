@@ -116,6 +116,8 @@ void fragment() {
 	}
 	// глаза оживших воинов горят сами: их два цвета (EYE и SPARK в tools/blender/mobs.py) темнота не гасит
 	float eye = step(min(distance(base, vec3(0.302, 1.0, 0.851)), distance(base, vec3(0.80, 1.0, 0.949))), 0.02);
+	// и жар голема (EMBER и HOT в tools/blender/golem.py)
+	eye = max(eye, step(min(distance(base, vec3(1.0, 0.6, 0.2)), distance(base, vec3(1.0, 0.95, 0.4))), 0.02));
 	col = mix(col, base * 1.1, eye);
 	float v = length((UV - 0.5) * vec2(1.25, 1.0));
 	col *= 1.0 - v * v * vignette * 1.6;

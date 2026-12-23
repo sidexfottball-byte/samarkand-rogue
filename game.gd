@@ -191,6 +191,7 @@ const GOODS := {
 	"sobol": {"name": "Соболий мех", "kind": "valuable", "value": 46, "spr": "sobol", "price": 58, "item": true},
 	"yantar": {"name": "Янтарь", "kind": "valuable", "value": 34, "spr": "yantar", "price": 43, "item": true},
 	"ladan": {"name": "Ладан", "kind": "valuable", "value": 30, "spr": "ladan", "price": 38, "item": true},
+	"hot_brick": {"name": "Жаркий кирпич", "kind": "valuable", "value": 64, "spr": "hot_brick", "price": 80, "item": true},      # сердце голема (golem.gd)
 	"pearl": {"name": "Жемчуг", "kind": "valuable", "value": 46, "spr": "pearl", "price": 58, "item": true},
 	"chertej": {"name": "Чертёж булата", "kind": "valuable", "value": 140, "spr": "chertej", "price": 175, "item": true},
 	# редкий товар: только у спасённых торговцев (night.gd)
@@ -798,6 +799,8 @@ func _ready() -> void:
 				night.demo(self, hero.coins)
 			elif parts[0] == "fx":
 				load("res://tools/fx_demo.gd").start(self, parts[1], parts[2] if parts.size() > 2 else "")
+			elif parts[0] == "golem":
+				load("res://tools/golem_demo.gd").start(self, parts[1], int(parts[2]) if parts.size() > 2 else 1)
 			elif parts[0] == "air":
 				load("res://tools/air_demo.gd").start(self, parts[1])
 			elif parts[0] == "fool":
@@ -3312,6 +3315,9 @@ func _noise(pos: Vector2, radius_tiles: float, source_hero: bool = false) -> voi
 			continue
 		if e.job.has("fool"):
 			Fool.hear(self, e, pos, r, source_hero)
+			continue
+		if e.job.has("hear"):
+			e.job["hear"].call(self, e, pos, r)      # груда голема (golem.gd)
 			continue
 		if e.state == "chase":
 			continue
