@@ -98,6 +98,7 @@ static func draw(g, c: CanvasItem, list: Array, sel: int, open: Array) -> void:
 					var m := box(i).position + Vector2(18, 24)
 					c.draw_line(m, m - Vector2(0, 16), INK, 2.0)
 					c.draw_colored_polygon(PackedVector2Array([m - Vector2(0, 16), m + Vector2(12, -12), m - Vector2(0, 7)]), Color("d8432f"))
+		g.night.draw_map(g, c, at(g.night.spot))
 		var me := at(g.hero.pos)
 		var beat := 0.5 + 0.5 * sin(g.time * 5.0)
 		c.draw_circle(me, 9.0 + 3.0 * beat, Color(0.1, 0.5, 0.55, 0.35))

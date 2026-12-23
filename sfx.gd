@@ -16,7 +16,7 @@ static func get_stream(name: String) -> AudioStreamWAV:
 
 
 # все имена звуков (для проверок)
-const NAMES := ["step", "step_soft", "splash", "coin", "shout", "bell", "hit", "hurt", "whoosh", "click", "scrape", "thud", "rustle", "hatch", "eat", "camel", "smash", "amb_night", "amb_day", "amb_lair"]
+const NAMES := ["step", "step_soft", "splash", "coin", "shout", "bell", "hit", "hurt", "whoosh", "click", "scrape", "thud", "rustle", "hatch", "eat", "camel", "smash", "roar", "amb_night", "amb_day", "amb_lair"]
 
 
 static func _rnd() -> float:
@@ -50,6 +50,8 @@ static func _make(name: String) -> AudioStreamWAV:
 			s = _whoosh(0.2)
 		"click":
 			s = _tone(0.035, 3200.0, 0.25, 90.0)
+		"roar":
+			s = _roar()
 		"scrape":
 			s = _scrape(0.26)
 		"thud":
@@ -151,6 +153,22 @@ static func _coin() -> PackedFloat32Array:
 
 
 # крик «Эй!»: пила с изменением высоты через два формантных фильтра
+# рёв дэва: низкая пила, что ползёт вниз и дрожит
+static func _roar() -> PackedFloat32Array:
+	var n := int(RATE * 1.5)
+	var s := PackedFloat32Array()
+	s.resize(n)
+	var ph := 0.0
+	var soft := 0.0
+	for i in n:
+		var t := float(i) / n
+		ph += (96.0 - 44.0 * t + 7.0 * sin(t * 70.0)) / RATE
+		var saw := fposmod(ph, 1.0) * 2.0 - 1.0
+		soft += ((saw * 0.75 + _rnd() * 0.5) - soft) * 0.16
+		s[i] = soft * minf(1.0, t * 9.0) * pow(1.0 - t, 1.1) * (0.8 + 0.2 * sin(t * 150.0)) * 0.95
+	return s
+
+
 static func _shout() -> PackedFloat32Array:
 	var s := _buf(0.42)
 	var n := s.size()

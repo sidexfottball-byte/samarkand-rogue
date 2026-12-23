@@ -18,37 +18,45 @@ fi
 
 fail=0
 
+# одновременно не больше проверок, чем ядер: иначе они мешают друг другу и не успевают
+slot() { while [ "$(jobs -rp | wc -l)" -ge "$(nproc)" ]; do wait -n; done; }
+
 # бот, проверка механик и проверка города идут одновременно, у каждого своя папка сохранений
 TMP=$(mktemp -d)
 mkdir -p "$TMP/bot" "$TMP/scn" "$TMP/city" "$TMP/kok"
-XDG_DATA_HOME="$TMP/bot" timeout 150 "$GODOT" --headless --fixed-fps 60 --path . -- --autotest >"$TMP/bot.log" 2>&1 &
-XDG_DATA_HOME="$TMP/scn" timeout 300 "$GODOT" --headless --fixed-fps 60 --path . -- --scn >"$TMP/scn.log" 2>&1 &
-XDG_DATA_HOME="$TMP/city" timeout 300 "$GODOT" --headless --fixed-fps 60 --path . -- --scn --only=city_test >"$TMP/city.log" 2>&1 &
-XDG_DATA_HOME="$TMP/kok" timeout 300 "$GODOT" --headless --fixed-fps 60 --path . -- --scn --only=koksaray_test >"$TMP/kok.log" 2>&1 &
+slot; XDG_DATA_HOME="$TMP/bot" timeout 150 "$GODOT" --headless --fixed-fps 60 --path . -- --autotest >"$TMP/bot.log" 2>&1 &
+slot; XDG_DATA_HOME="$TMP/scn" timeout 300 "$GODOT" --headless --fixed-fps 60 --path . -- --scn >"$TMP/scn.log" 2>&1 &
+slot; XDG_DATA_HOME="$TMP/city" timeout 300 "$GODOT" --headless --fixed-fps 60 --path . -- --scn --only=city_test >"$TMP/city.log" 2>&1 &
+slot; XDG_DATA_HOME="$TMP/kok" timeout 300 "$GODOT" --headless --fixed-fps 60 --path . -- --scn --only=koksaray_test >"$TMP/kok.log" 2>&1 &
 mkdir -p "$TMP/smithy"
-XDG_DATA_HOME="$TMP/smithy" timeout 300 "$GODOT" --headless --fixed-fps 60 --path . -- --scn --only=smithy_test >"$TMP/smithy.log" 2>&1 &
+slot; XDG_DATA_HOME="$TMP/smithy" timeout 300 "$GODOT" --headless --fixed-fps 60 --path . -- --scn --only=smithy_test >"$TMP/smithy.log" 2>&1 &
 mkdir -p "$TMP/runes"
-XDG_DATA_HOME="$TMP/runes" timeout 300 "$GODOT" --headless --fixed-fps 60 --path . -- --scn --only=runes_test >"$TMP/runes.log" 2>&1 &
+slot; XDG_DATA_HOME="$TMP/runes" timeout 300 "$GODOT" --headless --fixed-fps 60 --path . -- --scn --only=runes_test >"$TMP/runes.log" 2>&1 &
 mkdir -p "$TMP/pets"
-XDG_DATA_HOME="$TMP/pets" timeout 300 "$GODOT" --headless --fixed-fps 60 --path . -- --scn --only=pets_test >"$TMP/pets.log" 2>&1 &
+slot; XDG_DATA_HOME="$TMP/pets" timeout 300 "$GODOT" --headless --fixed-fps 60 --path . -- --scn --only=pets_test >"$TMP/pets.log" 2>&1 &
 mkdir -p "$TMP/hero3d"
-XDG_DATA_HOME="$TMP/hero3d" timeout 300 "$GODOT" --headless --fixed-fps 60 --path . -- --scn --only=hero3d_test >"$TMP/hero3d.log" 2>&1 &
+slot; XDG_DATA_HOME="$TMP/hero3d" timeout 300 "$GODOT" --headless --fixed-fps 60 --path . -- --scn --only=hero3d_test >"$TMP/hero3d.log" 2>&1 &
 mkdir -p "$TMP/deep"
-XDG_DATA_HOME="$TMP/deep" timeout 300 "$GODOT" --headless --fixed-fps 60 --path . -- --scn --only=deep_test >"$TMP/deep.log" 2>&1 &
+slot; XDG_DATA_HOME="$TMP/deep" timeout 300 "$GODOT" --headless --fixed-fps 60 --path . -- --scn --only=deep_test >"$TMP/deep.log" 2>&1 &
 mkdir -p "$TMP/jinn"
-XDG_DATA_HOME="$TMP/jinn" timeout 300 "$GODOT" --headless --fixed-fps 60 --path . -- --scn --only=jinn_test >"$TMP/jinn.log" 2>&1 &
+slot; XDG_DATA_HOME="$TMP/jinn" timeout 300 "$GODOT" --headless --fixed-fps 60 --path . -- --scn --only=jinn_test >"$TMP/jinn.log" 2>&1 &
 mkdir -p "$TMP/strangers"
-XDG_DATA_HOME="$TMP/strangers" timeout 300 "$GODOT" --headless --fixed-fps 60 --path . -- --scn --only=strangers_test >"$TMP/strangers.log" 2>&1 &
+slot; XDG_DATA_HOME="$TMP/strangers" timeout 300 "$GODOT" --headless --fixed-fps 60 --path . -- --scn --only=strangers_test >"$TMP/strangers.log" 2>&1 &
 mkdir -p "$TMP/fool"
-XDG_DATA_HOME="$TMP/fool" timeout 300 "$GODOT" --headless --fixed-fps 60 --path . -- --scn --only=fool_test >"$TMP/fool.log" 2>&1 &
+slot; XDG_DATA_HOME="$TMP/fool" timeout 300 "$GODOT" --headless --fixed-fps 60 --path . -- --scn --only=fool_test >"$TMP/fool.log" 2>&1 &
 for part in doors life; do
   mkdir -p "$TMP/h_$part"
-  XDG_DATA_HOME="$TMP/h_$part" timeout 300 "$GODOT" --headless --fixed-fps 60 --path . -- --scn --only=houses_test --part=$part >"$TMP/h_$part.log" 2>&1 &
+  slot; XDG_DATA_HOME="$TMP/h_$part" timeout 300 "$GODOT" --headless --fixed-fps 60 --path . -- --scn --only=houses_test --part=$part >"$TMP/h_$part.log" 2>&1 &
+done
+NIGHT="places clock tricks friend lost fuzz"
+for pl in $NIGHT; do
+  mkdir -p "$TMP/n_$pl"
+  slot; XDG_DATA_HOME="$TMP/n_$pl" timeout 300 "$GODOT" --headless --fixed-fps 60 --path . -- --scn --only=night_test --place=$pl >"$TMP/n_$pl.log" 2>&1 &
 done
 PLACES="gur bibi observatory craft rich slums village oldgrave bazaar"
 for pl in $PLACES; do
   mkdir -p "$TMP/p_$pl"
-  XDG_DATA_HOME="$TMP/p_$pl" timeout 300 "$GODOT" --headless --fixed-fps 60 --path . -- --scn --only=places_test --place=$pl >"$TMP/p_$pl.log" 2>&1 &
+  slot; XDG_DATA_HOME="$TMP/p_$pl" timeout 300 "$GODOT" --headless --fixed-fps 60 --path . -- --scn --only=places_test --place=$pl >"$TMP/p_$pl.log" 2>&1 &
 done
 wait
 
@@ -93,6 +101,11 @@ grep -q "ONLY fool ok=true" <<< "$out" || { echo "ПЛОХО: обмануть �
 for part in doors life; do
   grep -E "^ONLY |^HOUSES |SCRIPT ERROR|Parse Error" "$TMP/h_$part.log" || true
   grep -q "ONLY houses $part ok=true" "$TMP/h_$part.log" && ! grep -qE "SCRIPT ERROR|Parse Error" "$TMP/h_$part.log" || { echo "ПЛОХО: дома изнутри ($part)"; fail=1; }
+done
+
+for pl in $NIGHT; do
+  grep -E "^ONLY |SCRIPT ERROR|Parse Error" "$TMP/n_$pl.log" || true
+  grep -q "ONLY night $pl ok=true" "$TMP/n_$pl.log" && ! grep -qE "SCRIPT ERROR|Parse Error" "$TMP/n_$pl.log" || { echo "ПЛОХО: ночь дэва ($pl)"; fail=1; }
 done
 
 for pl in $PLACES; do

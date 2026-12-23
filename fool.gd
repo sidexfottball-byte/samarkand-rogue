@@ -49,11 +49,11 @@ static func _take(g, p: Dictionary) -> void:
 
 
 # рядом дэв, а в мешке вино: поставить кувшин под ноги
-static func offer(g) -> Dictionary:
+static func offer(g, near := 620.0) -> Dictionary:
 	if g.night.wine <= 0:
 		return {}
 	for e in g.enemies:
-		if e.job.has("fool") and not e.dead and not e.job["step"] in DOWN and e.pos.distance_to(g.hero.pos) < 620.0:
+		if e.job.has("fool") and not e.dead and not e.job["step"] in DOWN and e.pos.distance_to(g.hero.pos) < near:
 			return {"type": "use", "obj": {"use": func(gm, _p): put(gm)}, "label": "Поставить кувшин вина"}
 	return {}
 
@@ -356,6 +356,8 @@ static func pose(e) -> Array:
 		"club": return ["lift", int(j["t"] / 0.6 * 6.0), false]
 		"pant": return ["lift", 6 + int(j["t"] / 0.2), false] if j["t"] < 0.6 else ["idle", int(e.t * 5.0), true]
 		"heed": return ["idle", int(e.t * 12.0), true]
+		"stall": return ["lift", int(j["t"] / 0.75 * 6.0), false]
+		"puff": return ["lift", 6 + int(j["t"] / 0.2), false] if j["t"] < 0.6 else ["idle", int(e.t * 5.0), true]
 	return []
 
 

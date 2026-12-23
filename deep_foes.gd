@@ -66,6 +66,11 @@ static func _bite(g, e, from: Vector2) -> void:
 	if g.hero.roll_t > 0.0 or g.hero.inv_t > 0.0 or e.job["hit"]:
 		return
 	e.job["hit"] = true
+	if e.job.get("mercy", false) and g.hero.hp <= 1:
+		g.hero.kb = (g.hero.pos - from).normalized() * 420.0      # в городе последнее сердце не отнимает
+		g.hero.inv_t = 1.2
+		g._float("Брысь, козявка!", e.pos + Vector2(-70, -200), Color("ffd08a"))
+		return
 	g._hurt_hero(1, from)
 
 

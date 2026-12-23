@@ -191,6 +191,11 @@ const GOODS := {
 	"ladan": {"name": "Ладан", "kind": "valuable", "value": 30, "spr": "ladan", "price": 38, "item": true},
 	"pearl": {"name": "Жемчуг", "kind": "valuable", "value": 46, "spr": "pearl", "price": 58, "item": true},
 	"chertej": {"name": "Чертёж булата", "kind": "valuable", "value": 140, "spr": "chertej", "price": 175, "item": true},
+	# редкий товар: только у спасённых торговцев (night.gd)
+	"r_iron": {"name": "Связка железа, 3 шт.", "kind": "rare", "spr": "ingots", "price": 45, "item": true},
+	"r_plan": {"name": "Секрет булата", "kind": "rare", "spr": "chertej", "price": 140, "item": true},
+	"r_script": {"name": "Ключ к вязи", "kind": "rare", "spr": "mini", "price": 95, "item": true},
+	"r_tumar": {"name": "Тумар: +1 сердце", "kind": "rare", "spr": "star_ruby", "price": 60, "item": true},
 	"star_vase": {"name": "Императорская ваза", "kind": "valuable", "value": 190, "spr": "star_vase", "price": 230, "item": true, "fragile": true},
 	"star_ruby": {"name": "Рубин Бадахшана", "kind": "valuable", "value": 160, "spr": "star_ruby", "price": 200, "item": true},
 	"star_rug": {"name": "Ковёр падишаха", "kind": "valuable", "value": 150, "spr": "star_rug", "price": 190, "item": true},
@@ -768,6 +773,8 @@ func _ready() -> void:
 				# --district=city:oldgrave --demo=foes — чудища подземелья рядом, каждое в своём движении
 				hero.coins = 0
 				deep.demo(self)
+			elif parts[0] == "night":
+				night.demo(self, hero.coins)
 			elif parts[0] == "fool":
 				Fool.demo(self, hero.coins)
 			elif parts[0] == "map":
@@ -1255,6 +1262,7 @@ func _load_district() -> void:
 	hero.pos = first * TS
 	hero.face = -PI / 2.0 if dk == "registan" else 0.0
 	lamps = []
+	night.begin(self)
 	if big:
 		town.fill(self)
 		streets.settle(self)
@@ -1325,6 +1333,7 @@ func _fill_place(dk: String) -> void:
 	_place_hideouts(dk)
 	_place_letter(dk)
 	if town != null:
+		night.fill(self, dk)
 		runes.add(self, dk)
 	if dk == "bazaar":
 		# мебель для логова, которую можно унести: казан чайханщика и свёрнутый ковёр во дворе
@@ -2865,6 +2874,7 @@ func _update_play(dt: float) -> void:
 	if town != null:
 		Places.update(self, dt)
 		Strangers.update(self, dt)
+		night.update(self, dt)
 	elif lvl.key == "deep":
 		deep.update(self, dt)
 	elif houses.on:
@@ -4174,6 +4184,9 @@ func _interact_target(include_house := false) -> Dictionary:
 	var uniform := _nearby_guard_uniform(h.pos)
 	if not uniform.is_empty():
 		return uniform
+	var jug := Fool.offer(self, 330.0)      # дэв рядом: вино важнее бочки под рукой
+	if not jug.is_empty():
+		return jug
 	var best = null
 	var bd := 90.0
 	for p in props:
@@ -4202,6 +4215,8 @@ func _interact_target(include_house := false) -> Dictionary:
 		if best["kind"] == "trade":
 			var tm: Enemy = best["m"]
 			var gl: Array = best["goods"]
+			if night.can_hide(self, best):
+				return {"type": "use", "obj": {"use": func(gm, _p): gm.night.shelter(gm, best)}, "label": "Спрятаться у друга"}
 			if gl.is_empty():
 				if tm != null and not tm.dead and tm.refuse_t <= 0.0 and not _sell_list().is_empty():
 					return {"type": "trade", "obj": best, "label": "Продать краденое: %s" % tm.nm}
@@ -5621,6 +5636,7 @@ func _draw_world() -> void:
 	streets.draw_street(self,c)
 	houses.draw_street(self, c)
 	if town != null:
+		night.draw_low(self, c)
 		Strangers.draw_low(self, c)
 	if lvl.key == "deep":
 		deep.draw_low(self, c)
@@ -5707,6 +5723,7 @@ func _draw_marks() -> void:
 	_draw_strikes()
 	runes.draw_over(self, c)
 	Strangers.draw_over(self, c)
+	night.draw_over(self, c)
 	if lvl.key == "deep":
 		deep.draw_high(self, c)
 	if houses.on:
@@ -6636,6 +6653,8 @@ func _draw_way(c: CanvasItem, f: Font, y: float) -> float:
 	var list := [["Дом", (town.cell_off("home") + Vector2(40.0, 14.6)) * TS]]
 	if town.mark != "" and town.mark != lvl.key:
 		list.append([String(DTEXT[town.mark]["name"]) if town.mark in places_seen else "Метка", town.cell_of(town.mark)["start"] * TS])
+	if night.on and not night.won:
+		list.append(["Дэв", night.spot])
 	for it in list:
 		var to: Vector2 = it[1] - hero.pos
 		if to.length() < 420.0:
@@ -6927,6 +6946,9 @@ func _crime_now() -> bool:
 
 
 func _trade_stall(tx: float, ty: float, d: Dictionary) -> void:
+	if night.broken(d["name"], day_n):
+		night.wreck(self, tx, ty, d)
+		return
 	# часть еды несвежая (ночью на прилавке пролежала дольше): над ней вьются мухи
 	var bad := []
 	for gid in d["goods"]:
@@ -7128,6 +7150,7 @@ func _merchant_alarm(e: Enemy, line: String) -> void:
 	if e == null or e.dead or e.state in ["shout", "grab"]:
 		return
 	_sfx("shout", e.pos, 1.0, 0.1)
+	night.wronged(self, e)
 	var h := hero
 	if h.steal != null and h.steal.get("m") == e:
 		h.steal = null
@@ -7356,7 +7379,7 @@ func _drop_customer(m: Enemy) -> void:
 func _good_price(p: Dictionary, gi: int) -> int:
 	var id: String = p["goods"][gi]
 	var disc := float(p["disc"].get(id, 0.0))
-	return maxi(1, int(round(float(GOODS[id]["price"]) * (1.0 - disc))))
+	return maxi(1, int(round(float(GOODS[id]["price"]) * (1.0 - disc) * night.price(self, p))))
 
 
 func _open_trade(p: Dictionary) -> void:
@@ -7655,6 +7678,8 @@ func _apply_good(id: String, stolen: bool, m: Enemy) -> bool:
 			h.max_hp += 1
 			h.hp += 1
 			_float("Кольчуга: +1 сердце", h.pos + Vector2(-40, -90), Color("cfe8ff"))
+		"rare":
+			night.give(self, id)
 		"food":
 			var bad := false
 			if m != null and m.stall != null and id in m.stall.get("spoiled", []):
@@ -7941,7 +7966,7 @@ func _draw_trade(c: CanvasItem) -> void:
 		var ry := y0 + i * 34
 		_draw_trade_row(c,_trade_row(TRADE_ROWS_Y,i),i==int(tr["sel"]),pointer)
 		_draw_good_icon(c, gl[i], Vector2(r.position.x + 58, ry + 15))
-		var what: String = {"weapon": "оружие", "armor": "+1 сердце", "food": "лечит", "valuable": "ценность"}[g["kind"]]
+		var what: String = {"weapon": "оружие", "armor": "+1 сердце", "food": "лечит", "valuable": "ценность", "rare": "редкость"}[g["kind"]]
 		c.draw_string(f, Vector2(r.position.x + 92, ry + 21), g["name"], HORIZONTAL_ALIGNMENT_LEFT, -1, 18, Color(1, 1, 1, 0.92))
 		c.draw_string(f, Vector2(r.position.x + 290, ry + 21), what, HORIZONTAL_ALIGNMENT_LEFT, -1, 14, Color(1, 1, 1, 0.5))
 		var price := int(m.offer["price"]) if citizen else _good_price(p,i)
@@ -8094,7 +8119,7 @@ func _update_hide(dt: float) -> void:
 						_float("Вылезай, я видел!", e.pos + Vector2(-60, -100), Color("ff6a5a"))
 						_leave_hide(false)
 						return
-				_say({"nook": "Сиди тихо. E — вылезти.", "barrel": "Спрятался в бочке. E — вылезти.", "tree": "Залез на тутовник: сверху видно, где ходит стража. E — слезть.", "bale": "Сиди тихо: носильщик понесёт тюк вместе с тобой." if _is_day() else "В тюке тебя не видно. E — вылезти."}.get(hd["kind"], "Нырнул в фонтан. E — вынырнуть."), 2.5)
+				_say(hd["p"]["hide_say"] if hd["p"].has("hide_say") else {"nook": "Сиди тихо. E — вылезти.", "barrel": "Спрятался в бочке. E — вылезти.", "tree": "Залез на тутовник: сверху видно, где ходит стража. E — слезть.", "bale": "Сиди тихо: носильщик понесёт тюк вместе с тобой." if _is_day() else "В тюке тебя не видно. E — вылезти."}.get(hd["kind"], "Нырнул в фонтан. E — вынырнуть."), 2.5)
 		"inside":
 			hd["left"] -= dt
 			if inp["interact"] or inp["roll"]:
@@ -8264,6 +8289,8 @@ func _recognize(it: Dictionary, m: Enemy) -> String:
 		return ""
 	if String(it.get("from", "")) != "" and it["from"] == m.nm:
 		return "own"
+	if night.is_friend(m):
+		return ""            # друг берёт краденое без вопросов
 	if it.get("guard", false):
 		return "guard"
 	if GOODS[it["id"]].has("mark"):
