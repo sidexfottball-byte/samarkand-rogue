@@ -634,13 +634,13 @@ func _deep_guest() -> void:
 	var r: Dictionary = g.deep.rooms[1]
 	_ok("друг закрыл комнату", await _until(func(): return r["step"] == "friend", 15.0), r["step"])
 	_ok("решётка пускает", g.props.filter(func(p): return p.get("bar", -1) == r["id"]).all(func(p): return p["cols"].is_empty()))
+	var had: int = g.hero.coins       # до входа: пока я шёл, хозяин мог и всю комнату закончить
 	_deep_in(1)
 	await _wait(1.5)
 	_ok("за спиной закрылась", g.props.any(func(p): return p.get("bar", -1) == r["id"] and not p["cols"].is_empty()))
 	await _until(func(): return not g.enemies.is_empty(), 5.0)
 	print("NET_SET guest враги ", g.enemies.size())
 	_ok("куклы", g.enemies.all(func(e): return g.net.men.is_puppet(e)))
-	var had: int = g.hero.coins       # до боя: хозяин мог уже кого-то уложить
 	await _until(func(): return g.enemies.any(func(e): return not e.far and not e.dead), 20.0)      # пусть сперва кто-то выберет меня
 	await _wait(1.0)
 	_ok("комната пройдена", await _deep_fight(1, func(e): return not e.far), g.enemies.map(func(e): return [e.hp, e.dead, e.job["step"]]))
