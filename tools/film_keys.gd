@@ -84,6 +84,10 @@ func _step(line: String) -> void:
 			g.kits_own = [w[1]]
 			g.kit = w[1]
 		"wear": g.worn = {"body": w[1] if w[1] != "-" else "", "head": w[2] if w.size() > 2 else ""}
+		"dress": g.dress.on = w[1]
+		"story":     # story сцена,сцена — что вор уже видел
+			for id in w[1].split(","): g.story["seen"].append(id)
+		"gifts": g.Guide.own.assign(g.Guide.GIFTS.keys())
 		"hold": _press(w[1], true)
 		"free": _press(w[1], false)
 		"map": log.append([g.pause.open, g.pause.PLACES[g.pause.sel][0], g.pause._map_mouse])
