@@ -497,7 +497,11 @@ static func _jail() -> void:
 	hs.leave(g, Vector2.INF, true)
 	_tick(60)
 	_ok("dusk", g.town != null and not hs.on)
-	# выход в меню из дома
+	# выход в меню из дома: вор снова на улице, потом новый выход
+	_go("bath")
+	g._return_to_title_from_pause()
+	_ok("to_title", not hs.on and g.town != null and g.mode == "title", g.mode)
+	g.mode = "play"
 	_go("poor")
 	g.city_on = true
 	g._new_run()

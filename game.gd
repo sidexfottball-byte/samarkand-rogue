@@ -10503,6 +10503,7 @@ var title_screen := TitleScreen.new()
 
 func _return_to_title_from_pause() -> void:
 	school.quit(self)
+	houses.leave(self, Vector2.INF, true)
 	_pets_home()
 	_save()
 	_returned_from_pause = true
