@@ -10,6 +10,7 @@ const Lvl := preload("res://level.gd")
 const Foes := preload("res://deep_foes.gd")
 const Fool := preload("res://fool.gd")
 const Golem := preload("res://golem.gd")
+const Parkour := preload("res://parkour.gd")
 const WELL := Vector2(56.4, 23.0)
 const MID := [Vector2i(11, 11), Vector2i(32, 11), Vector2i(53, 11), Vector2i(11, 32), Vector2i(32, 32), Vector2i(53, 32)]
 const ROADS := [[0, 1, 2, 5, 4, 3], [3, 4, 5, 2, 1, 0], [2, 1, 0, 3, 4, 5], [5, 4, 3, 0, 1, 2], [0, 3, 4, 1, 2, 5], [3, 0, 1, 4, 5, 2], [2, 5, 4, 1, 0, 3], [5, 2, 1, 4, 3, 0]]
@@ -53,6 +54,8 @@ func _draft() -> void:
 	var boss := floor_n % 3 == 0
 	var road: Array = [0, 1, 2, BOSS] if boss else ROADS[randi() % ROADS.size()]
 	rooms = []
+	# комната с провалом: на первом ярусе всегда третьей, глубже через раз
+	var leap: int = -1 if boss else (3 if floor_n == 1 else ([3, 4][randi() % 2] if randf() < 0.6 else -1))
 	for k in road.size():
 		var id: int = road[k]
 		var box := HALL
@@ -60,7 +63,10 @@ func _draft() -> void:
 			var size := Vector2i(randi_range(12, 16), randi_range(9, 12))
 			box = Rect2i(MID[id] - size / 2, size)
 		var kind := "fight"
-		if k == 0:
+		if k == leap:
+			kind = "leap"
+			box = Rect2i(MID[id] - Vector2i(8, 7), Vector2i(16, 12))
+		elif k == 0:
 			kind = "start"
 		elif id == BOSS:
 			kind = "boss"
@@ -129,6 +135,7 @@ func _open(g) -> void:
 	_blank(g)
 	fires = []
 	blasts = []
+	g.parkour.clear()
 	g.build_off = Vector2.ZERO
 	for r in rooms:
 		_furnish(g, r)
@@ -176,6 +183,9 @@ func _place_hero(g, at: Vector2) -> void:
 func _furnish(g, r: Dictionary) -> void:
 	var b: Rect2i = r["box"]
 	var c := Vector2(b.position) + Vector2(b.size) * 0.5
+	if r["kind"] == "leap":
+		_leap(g, r)
+		return
 	for x: float in [b.position.x + 0.9, b.end.x - 0.9]:
 		g._prop("lampstand", x, b.position.y + 1.1, [[Vector2(0, -4), 10.0]], true)
 	match r["kind"]:
@@ -213,6 +223,16 @@ func _furnish(g, r: Dictionary) -> void:
 		r["waves"] = 1 if r["kind"] == "boss" or floor_n == 1 else randi_range(1, 2)
 	else:
 		r["step"] = "open"
+
+
+# провал, следы на стене и клад на том берегу
+func _leap(g, r: Dictionary) -> void:
+	r["step"] = "open"
+	var how := 0 if g.wall_known == 0 else randi() % 2
+	var c: Vector2 = g.parkour.build(g, r, Parkour.free_side(r), randf() < 0.5, how)
+	Places._chest(g, c.x, c.y, "Сундук за провалом", 40 + 16 * floor_n, 2)
+	if how == 1 or randf() < 0.5:
+		Tricks.iron(g, c.x - 0.2, c.y + 0.6)
 
 
 func _urn(g, at: Vector2) -> void:
@@ -425,6 +445,7 @@ func leave(g) -> void:
 	rooms = []
 	fires = []
 	blasts = []
+	g.parkour.clear()
 	floor_n = 0
 	_blank(g)
 	g._leave_everything()

@@ -179,6 +179,9 @@ static func _air(f: Dictionary) -> Vector2:
 
 
 func _lie(g, at: Vector2, loud: float) -> void:
+	if g.parkour.at(at):      # улетел в провал
+		g._sfx("stick", at, -12.0)
+		return
 	g.fx.embers(at + Vector2(0, -8), 9, Color("ffb040"), 90.0, 0.6, 50.0)
 	g._sfx("stick", at, -2.0)
 	g._noise(at, loud)
