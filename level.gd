@@ -5,6 +5,7 @@ extends RefCounted
 const Pix := preload("res://pix.gd")
 const TILE := 16
 const TS := 48.0
+const Facades := preload("res://facades.gd")
 var W := 64
 var H := 44
 
@@ -161,6 +162,7 @@ var city := preload("res://city.gd").new()
 var rooms: Array = []
 var halls: Array = []
 var grid: Array = []
+var pad := Vector2i.ZERO           # в большом городе карта места сдвинута внутри своего куска
 var torches: Array = []       # Vector2, мировые координаты пламени
 var texture: ImageTexture
 var trodden := {}              # клетки, где ходят: зимой там утоптанный снег
@@ -308,10 +310,11 @@ func _bake() -> void:
 	texture = ImageTexture.create_from_image(floor_im)
 
 
-# факелы висят на лицевых стенах с шагом комнаты
-func _torch_cells() -> Array:
-	var d := def
-	var torch_cells := []
+# факелы висят на лицевых стенах с шагом комнаты, но всегда в простенке: не на двери, окне, лавке или большом здании.
+# Возвращает [середина в точках мелкого рисунка, ряд стены]
+func _torch_spots() -> Array:
+	var spots := []
+	var last := Vector2i(-999, -1)
 	for y in H:
 		for x in range(1, W - 1):
 			if is_floor(x, y) or not is_floor(x, y + 1):
@@ -321,16 +324,54 @@ func _torch_cells() -> Array:
 			var st := room_step_at(x, y + 1)
 			if st == 0 or x % st != st / 2:
 				continue
-			if x >= gate_tile.x - 2 and x <= gate_tile.x + 3 and y == gate_tile.y + 1:
+			var at := _sconce(x * F.T + 16, y)
+			if at < 0 or last.y == y and at - last.x < 60:
 				continue
-			var in_pish := false
-			for ps in d["pish"]:
-				if y == ps[1] + 1 and absf(float(x * TILE + 8 - int(ps[0]))) < float(ps[2]) / 2.0 + 6.0:
-					in_pish = true
-			if in_pish:
-				continue
-			torch_cells.append(Vector2i(x, y))
-	return torch_cells
+			last = Vector2i(at, y)
+			spots.append(last)
+	return spots
+
+
+# ближайшее к задуманному место в простенке; −1, если рядом такого нет
+func _sconce(cx: int, y: int) -> int:
+	var best := -1
+	var free := []
+	var on_house := false
+	for f in city.fronts:
+		if f["p"].y == (y + 1) * TILE and cx + 90 > f["p"].x * 2 and cx - 90 < f["p"].x * 2 + 128:
+			free.append_array(Facades.sconces(f))
+			on_house = on_house or cx >= f["p"].x * 2 and cx < f["p"].x * 2 + 128
+	if not on_house:
+		free = range(cx - 64, cx + 65, 4)
+	for at: int in free:
+		if absi(at - cx) > 90 or best >= 0 and absi(at - cx) >= absi(best - cx):
+			continue
+		var ok := true
+		for u in [at - 7, at + 7]:
+			ok = ok and not is_floor(floori(u / 32.0), y) and is_floor(floori(u / 32.0), y + 1)
+		if not on_house:
+			ok = ok and not city.fronts.any(func(f): return f["p"].y == (y + 1) * TILE and at > f["p"].x * 2 - 5 and at < f["p"].x * 2 + 133)
+		for hole in _holes(y):
+			ok = ok and (at + 6 < hole[0] or at - 6 > hole[1])
+		if ok:
+			best = at
+	return best
+
+
+# что ещё закрывает стену в этом ряду: порталы, ворота, большие здания
+func _holes(y: int) -> Array:
+	var out := []
+	for ps in def["pish"]:
+		if y == ps[1] + 1:
+			out.append([ps[0] * 2 - ps[2] - 6, ps[0] * 2 + ps[2] + 6])
+	if y == gate_tile.y + 1:
+		out.append([(gate_tile.x - 2) * F.T, (gate_tile.x + 4) * F.T])
+	if Facades.BIG.has(key):
+		var b: Array = Facades.BIG[key]
+		var foot := (float(b[1]) + pad.y) * F.T
+		if (y + 1) * F.T <= foot + 40.0 and (y + 1) * F.T > foot - b[3]:
+			out.append([(b[0] + pad.x) * F.T - b[2] / 2.0, (b[0] + pad.x) * F.T + b[2] / 2.0])
+	return out
 
 
 # вся картинка района; работает и в фоновом потоке
@@ -403,10 +444,10 @@ func _paint() -> Image:
 	if d.has("medallion"):
 		var m: Array = d["medallion"]
 		M.medallion(im, p, m[0] * 2, m[1] * 2, m[2] * 2)
-	var torch_cells := _torch_cells()
+	var torch_spots := _torch_spots()
 	var torch_xs := []
-	for c in torch_cells:
-		torch_xs.append(c.x * TILE + 8)
+	for c in torch_spots:
+		torch_xs.append(c.x / 2)
 	preload("res://roofs.gd").paint(im, self)
 	# лицевая стена одной полосой
 	var strip := Image.create(W * N, 64, false, Image.FORMAT_RGBA8)
@@ -431,7 +472,7 @@ func _paint() -> Image:
 				M.bottom_wall(im, q, px, py)
 			elif is_floor(x + 1, y) or is_floor(x - 1, y):
 				M.side_wall(im, q, px, py, is_floor(x + 1, y))
-	_lattice(im, torch_cells, glaze)
+	_lattice(im, torch_spots, glaze)
 	city.bake(im)
 	# порталы медресе поверх лицевых стен
 	for ps in d["pish"]:
@@ -440,8 +481,8 @@ func _paint() -> Image:
 	# кронштейны факелов и позиции света
 	torches = []
 	var tb := Pix.fine("torch")
-	for c in torch_cells:
-		var cx: int = c.x * N + 16
+	for c in torch_spots:
+		var cx: int = c.x
 		var top: int = (c.y - 1) * N
 		im.blend_rect(tb, Rect2i(Vector2i.ZERO, tb.get_size()), Vector2i(cx - 4, top + 24))
 		torches.append(flame_at(c))
@@ -485,7 +526,7 @@ func is_own(x: int, y: int) -> bool:
 
 
 static func flame_at(c: Vector2i) -> Vector2:
-	return Vector2(c.x * TILE + 9, (c.y - 1) * TILE + 15) * 3.0
+	return Vector2(c.x * 1.5 + 3.0, ((c.y - 1) * TILE + 15) * 3.0)
 
 
 # натоптанные дорожки: камень светлее и глаже там, где ходят от двора к двору
@@ -563,7 +604,7 @@ func los(a: Vector2, b: Vector2) -> bool:
 func _lattice(im: Image, torches_at: Array, glaze: Color) -> void:
 	for y in range(2, H - 1):
 		for x in range(2, W - 2):
-			if (x + 2 * y + route_variant) % 4 != 0 or Vector2i(x, y) in torches_at:
+			if (x + 2 * y + route_variant) % 4 != 0 or torches_at.any(func(c): return c.y == y and absi(c.x - x * F.T - 16) < 27):
 				continue
 			if not is_floor(x, y + 1) or not is_floor(x - 1, y + 1) or not is_floor(x + 1, y + 1):
 				continue

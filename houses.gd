@@ -118,10 +118,10 @@ func settle(g) -> void:
 			crowd[k] = []
 		crowd[k].append(p["pos"])
 	for t: Vector2 in town.torches_all:
-		var k := _spot_key(t + Vector2(0, 100))
+		var k := _spot_key(t + Vector2(0, 75))
 		if not crowd.has(k):
 			crowd[k] = []
-		crowd[k].append(t + Vector2(0, 108))
+		crowd[k].append(t + Vector2(0, 75))
 	var sites := []
 	for id in town.cells.map(func(c): return c["id"]):
 		var yard: Dictionary = g.streets.yards.get(id, {})

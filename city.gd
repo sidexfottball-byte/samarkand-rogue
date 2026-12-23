@@ -26,6 +26,7 @@ func plan(level):
 			for col in range(x,x+4):
 				for row in range(y-4,y):
 					if level.is_floor(col,row): clear = false
+			clear = clear and not fronts.any(func(f): return f["p"].y == y*16 and absi(f["p"].x/16-x) < 4)      # комнаты заходят друг на друга: дома не внахлёст
 			if not clear:
 				x += 1
 				continue

@@ -11,6 +11,8 @@ const LAND := {
 	"nook": ["poor", "balahana", "poor", "town"], "sl": ["poor", "poor", "poor", "balahana"], "vl": ["poor", "poor", "balahana"],
 	"rc": ["rich", "rich", "balahana", "rich", "town"], "cr": ["town", "poor", "balahana", "town"], "cv": ["town", "tea", "town"], "hm": ["town", "balahana", "tea", "rich"],
 	"tea": ["tea"], "market": ["town", "balahana", "tea", "town", "bath"], "square": ["town", "balahana", "rich", "bath", "tea"], "": ["town", "balahana", "poor", "rich", "tea", "town", "bath"]}
+# большие здания поверх стены: место в клетках и размер картинки (их ставит Tricks.wonder)
+const BIG := {"bibi": [32.0, 3.9, 300, 214], "craft": [30.0, 4.9, 250, 150], "oldgrave": [51.5, 5.9, 196, 170], "gur": [32.0, 5.2, 268, 226], "observatory": [32.0, 3.9, 272, 168], "rich": [32.0, 4.9, 256, 134], "slums": [39.0, 3.9, 172, 150], "village": [31.5, 5.0, 172, 150]}
 static var sheets := {}              # вид → [картинка для пола, текстура для ночных огней]
 
 
@@ -71,6 +73,12 @@ static func bays(f: Dictionary) -> Array:
 				k = j
 		out[k] = d
 	return out
+
+
+# где на этом доме висеть факелу, в точках мелкого рисунка от левого края карты
+static func sconces(f: Dictionary) -> Array:
+	var x0: int = f["p"].x * 2
+	return (Info.ALL[f["kind"]][f["v"]]["torch"] if f.has("pic") else [44, 82]).map(func(x): return x0 + int(x))
 
 
 static func draw(c, f: Dictionary, a) -> void:

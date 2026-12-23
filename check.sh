@@ -42,6 +42,8 @@ mkdir -p "$TMP/jinn"
 slot; XDG_DATA_HOME="$TMP/jinn" timeout 300 "$GODOT" --headless --fixed-fps 60 --path . -- --scn --only=jinn_test >"$TMP/jinn.log" 2>&1 &
 mkdir -p "$TMP/strangers"
 slot; XDG_DATA_HOME="$TMP/strangers" timeout 300 "$GODOT" --headless --fixed-fps 60 --path . -- --scn --only=strangers_test >"$TMP/strangers.log" 2>&1 &
+mkdir -p "$TMP/torch"
+slot; XDG_DATA_HOME="$TMP/torch" timeout 300 "$GODOT" --headless --fixed-fps 60 --path . -- --scn --only=torch_test >"$TMP/torch.log" 2>&1 &
 mkdir -p "$TMP/fool"
 slot; XDG_DATA_HOME="$TMP/fool" timeout 300 "$GODOT" --headless --fixed-fps 60 --path . -- --scn --only=fool_test >"$TMP/fool.log" 2>&1 &
 mkdir -p "$TMP/fx"
@@ -66,6 +68,11 @@ out=$(cat "$TMP/smithy.log")
 echo "$out" | grep -E "^ONLY |SCRIPT ERROR|Parse Error" || true
 echo "$out" | grep -qE "SCRIPT ERROR|Parse Error" && fail=1
 grep -q "ONLY smithy ok=true" <<< "$out" || { echo "ПЛОХО: кузница в логове"; fail=1; }
+
+out=$(cat "$TMP/torch.log")
+echo "$out" | grep -E "^ONLY |TORCH|SCRIPT ERROR|Parse Error" || true
+echo "$out" | grep -qE "SCRIPT ERROR|Parse Error" && fail=1
+grep -q "ONLY torch ok=true" <<< "$out" || { echo "ПЛОХО: факел на двери или окне, либо палитры мест"; fail=1; }
 
 out=$(cat "$TMP/runes.log")
 echo "$out" | grep -E "^ONLY |SCRIPT ERROR|Parse Error" || true

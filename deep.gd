@@ -454,8 +454,8 @@ func fail(g) -> void:
 
 
 # снимок: все чудища в логове дэва, никто не дерётся
-func demo(g) -> void:
-	floor_n = 3
+func demo(g, n := 3) -> void:
+	floor_n = n
 	_open(g)
 	var b: Rect2i = rooms[-1]["box"]
 	rooms[-1]["step"] = "open"

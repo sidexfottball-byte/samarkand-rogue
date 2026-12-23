@@ -19,7 +19,7 @@ const GRID := [
 ]
 const NEAR := Vector2(1500, 1150)    # что живёт вокруг вора, мировые пиксели от него
 const KEEP := 2                      # картинки дальше стольких кусков выгружаются
-const VERSION := 4                   # поменялась рисовка мостовой — поднять, и кэш обновится
+const VERSION := 5                   # поменялась рисовка мостовой — поднять, и кэш обновится
 # проходы старых районов на улицы (координаты района)
 const LINKS := {
 	"bazaar": [[-1, 33, 5, 3], [32, 39, 4, 7], [61, 30, 4, 3], [56, -2, 2, 10], [33, -2, 3, 12]],
@@ -119,7 +119,7 @@ func build() -> void:
 		sub.outer = grid
 		sub.corner = c["base"]
 		sub.city.plan(sub)
-		for t in sub._torch_cells():
+		for t in sub._torch_spots():
 			sub.torches.append(flame_at(t))
 	room_ids.resize(W * H)
 	room_ids.fill(-1)
@@ -166,6 +166,7 @@ func _make_cell(n: int) -> Dictionary:
 	sub.open_edge = true
 	sub.season = season
 	sub.route_variant = n
+	sub.pad = pad
 	var plan := map_of(id)
 	if id == "bazaar":
 		plan = load("res://bazaar.gd").grow(plan)     # ряды Большого Базара

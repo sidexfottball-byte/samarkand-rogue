@@ -28,6 +28,7 @@ def poor(s, n):
     s.pot(dx + 16, 0, 1.0); s.pot(dx + 23, 0, .7, rgb("8a4a34"))
     if n % 3 == 0: s.awning(dx - 18, dx + 18, 45, FABRIC[n % 4], out=10, drop=5)
     if n % 3 == 1:                                                                          # лестница на крышу
+        s.holes.append((step - 15, step - 6, 0, top))
         for q in (0, 7): s.tube([v3(step - 14 + q, -7, 0), v3(step - 14 + q, -1.5, top + 6)], [.9, .9], OAK, WOOD, n=6)
         for k in range(10): s.box(step - 14, step - 7, -7 + k * .55, -6 + k * .55, 5 + k * 6.2, 6.4 + k * 6.2, tone(OAK, .1))
     return {"door": dx, "windows": [[x, 30] for x in wx] + [[dx + (22 if n % 2 else -2), 55]], "smoke": None, "roof": top}
@@ -36,13 +37,13 @@ def balahana(s, n):
     """верхняя комната нависает над улицей на балках, под ней прохладная тень"""
     wall, tile = LIME[n % 4], TILE[n % 5]; mid, top, out = 48, 96, 13
     s.wall(0, W, 0, mid, tone(wall, -.10), y=0, deep=40); x0, x1 = (10, 90) if n % 2 else (38, 118); s.wall(0, W, mid, 74, tone(wall, .02), y=3, deep=36); s.merlons(0, W, 74, wall, y=3)
-    s.box(x0, x1, -out, 20, mid, mid + 4, BEAM, WOOD); s.beams(x0 + 1, x1 - 1, mid - 1.5, 9, 1.9, 1, y=-out + 1)
+    s.under.append((x0, x1)); s.box(x0, x1, -out, 20, mid, mid + 4, BEAM, WOOD); s.beams(x0 + 1, x1 - 1, mid - 1.5, 9, 1.9, 1, y=-out + 1)
     for x in (x0 + 5, (x0 + x1) / 2, x1 - 5): s.tube([v3(x, 0, mid - 17), v3(x, -out * .5, mid - 8), v3(x, -out + 2, mid - 1)], [1.6, 1.9, 1.6], OAK, WOOD, n=8)         # подкосы
     s.wall(x0 + 2, x1 - 2, mid + 4, top, wall, y=-out + 2, deep=34); s.belt(x0 + 2, x1 - 2, top - 12, top - 3, tile, -out + 2); s.box(x0 - 2, x1 + 2, -out - 4, 22, top, top + 3, tone(OAK, -.1), WOOD, tone(wall, .1)); s.beams(x0 + 2, x1 - 2, top - 1.6, 8, 1.4, 3, y=-out + 1)
     cs = np.linspace(x0 + 15, x1 - 15, 3); wins = []
     for k, c in enumerate(cs): s.arch(c, mid + 9, 15, 22, DARK, tile if k % 2 else tone(tile, .2), GRID, -out + 2, 1.7); wins.append([c, mid + 18])
     s.rail(x0 + 3, x1 - 3, mid + 4, -out - .5, 7.5)
-    dx = 64; s.door(dx, 0, 20, 34, OAK, tile); ox = 109 if n % 2 else 19; s.window(ox, 20, 10, 13, BEAM, 0, tone(tile, .05)); wins.append([ox, 27]); s.pot(dx - 17, 0, 1.0, tone(tile, .2)); s.pot(dx + 17, 0, .8)
+    dx = 64; s.door(dx, 0, 20, 34, OAK, tile); ox = 114 if n % 2 else 14; s.window(ox, 20, 10, 13, BEAM, 0, tone(tile, .05)); wins.append([ox, 27]); s.pot(dx - 17, 0, 1.0, tone(tile, .2)); s.pot(dx + 17, 0, .8)
     if n % 3 != 1: s.carpet(x0 + (8 if n % 2 else 50), mid + 11, 16, 17, TILE[(n + 2) % 5], -out - 1.6)
     b0 = x0 + 6; q = top + 3                                                                 # на верхней крыше живут: ковёр, подушки, кувшин, бельё
     if n % 2: s.box(b0, b0 + 26, 0, 15, q, q + 1, TILE[(n + 1) % 5], CLOTH); s.box(b0 + 3, b0 + 23, 3, 12, q + 1, q + 1.4, GOLD, CLOTH); s.ball(v3(b0 + 6, 9, q + 3), (4, 3, 2.2), rgb("b8323c"), CLOTH, n=9); s.pot(b0 + 40, q, .8, tone(tile, .2), 4)
@@ -61,7 +62,7 @@ def rich(s, n):
     s.box(a0, a1, -8, 8, 0, 5, rgb("d8cbb2"), STONE, rgb("e6dcc6"))                                   # каменный помост айвана
     c = (a0 + a1) / 2; s.arch(c, 5, 30, 52, rgb("5a2e34"), GOLD, GIRIH, 8, 2.2); s.door(c, 5, 19, 38, OAK, tile, 7.4); wins = []
     for q in (-26, 26): s.arch(c + q, 14, 14, 28, DARK, tile, GRID, 8, 1.7); wins.append([c + q, 26]); s.arch(c + q, 47, 12, 17, tone(tile, -.1), IVORY, GIRIH, 8, 1.2)
-    s.box(a0 - 3, a1 + 3, -11, 10, 68, 73, tone(OAK, -.05), WOOD, tone(wall, .15)); s.belt(a0 - 3, a1 + 3, 62, 67, tone(TILE[2], -.1), -9, 1.0); s.beams(a0 - 1, a1 + 1, 74, 7, 1.3, 2.5, y=-10)
+    s.holes.append((a0 - 3, a1 + 3, 0, 74)); s.box(a0 - 3, a1 + 3, -11, 10, 68, 73, tone(OAK, -.05), WOOD, tone(wall, .15)); s.belt(a0 - 3, a1 + 3, 62, 67, tone(TILE[2], -.1), -9, 1.0); s.beams(a0 - 1, a1 + 1, 74, 7, 1.3, 2.5, y=-10)
     for x in np.linspace(a0 + 4, a1 - 4, 4): s.column(x, 5, 62, -7, 2.1, OAK)
     s.wall(g0, g1, 0, 46, tone(wall, .05), PLASTER, y=2, deep=8); s.belt(g0, g1, 34, 42, tile, 2); s.box(g0, g1, .6, 11, 46, 49, tone(wall, .22)); m = (g0 + g1) / 2; s.arch(m, 6, 20, 24, tone(tile, -.15), IVORY, GIRIH, 2, 1.6)
     for k, (dx, h, r, col) in enumerate(((-12, 62, 13, "3f7a42"), (9, 70, 14, "55883a"), (0, 56, 10, "7a9a40"))): s.crown(m + dx, 16 + k * 3, h, r, rgb(col), 26, n * 5 + k)
@@ -108,7 +109,7 @@ def town(s, n):
     s.wall(0, W, 0, top, wall, PLASTER, y=8, deep=28); s.belt(0, W, top - 16, top - 3, tile, 8, 1.6); s.merlons(0, W, top, wall, 16, 11, 9, 8); wins = []
     for k in range(3): x = 24 + k * 40; s.arch(x, deck + 7, 20, 27, DARK, tone(tile, .12 * (k % 2)), GRID, 8, 1.9); wins.append([x, deck + 18])
     for k in range(2): x = 44 + k * 40; s.shape([(x, deck + 30), (x - 4.5, deck + 25.5), (x, deck + 21), (x + 4.5, deck + 25.5)], 7.2, GOLD, PLAIN); s.ball(v3(x, 7, deck + 25.5), (2, .8, 2), TILE[(n + 2) % 5], n=7)
-    s.box(0, W, -8, 9, deck, deck + 4, BEAM, WOOD, tone(OAK, .1)); s.beams(0, W, deck - 1.8, 8, 1.8, 1, y=-7); s.rail(1, W - 1, deck + 4, -7.4, 8.5)
+    s.under.append((0, W)); s.box(0, W, -8, 9, deck, deck + 4, BEAM, WOOD, tone(OAK, .1)); s.beams(0, W, deck - 1.8, 8, 1.8, 1, y=-7); s.rail(1, W - 1, deck + 4, -7.4, 8.5)
     s.box(0, W, 7, 8, 0, deck, tone(wall, -.24), PLASTER); order = [0, 1, 2]; order = order[n % 3:] + order[:n % 3]; dx = 64
     for k, x in enumerate((24, 64, 104)):
         q = order[k]
@@ -133,7 +134,7 @@ if __name__ == "__main__":
         for n in range(KINDS[kind]):
             s = Set(); s.box(0, W, *PORCH[kind], -1.2, 0, rgb("a5805a"), STONE, rgb("c09a70")); q = globals()[kind](s, n); seed = n * 7 + len(kind); day, lamp = picture(s, W, H, GROUND, seed=seed, night=True); a = q8(day); b = q8(picture(s, W, H, GROUND, seed=seed, snow=True)); b[(a == b).all(-1)] = 0; y = n * H
             sheet[y:y + H, :W] = a; sheet[y:y + H, W:2 * W] = b; sheet[y:y + H, 2 * W:] = q8(lamp)
-            info[n] = '{"door": %d, "win": %s, "smoke": %s}' % (round(q["door"]), [[round(x), round(z * K)] for x, z in q["windows"]], q["smoke"] and [round(q["smoke"][0]), round(q["smoke"][1] * K)] or [])
+            info[n] = '{"door": %d, "win": %s, "smoke": %s, "torch": %s}' % (round(q["door"]), [[round(x), round(z * K)] for x, z in q["windows"]], q["smoke"] and [round(q["smoke"][0]), round(q["smoke"][1] * K)] or [], sconces(s, W))
         Image.fromarray(sheet).save(os.path.join(folder, kind + ".webp"), "WEBP", lossless=True, method=6, quality=100)
         open(os.path.join(folder, kind + ".txt"), "w").write('\t"%s": [%s],\n' % (kind, ", ".join(info[k] for k in range(KINDS[kind])))); print("DONE", kind, flush=True)
     have = [os.path.join(folder, k + ".txt") for k in KINDS]

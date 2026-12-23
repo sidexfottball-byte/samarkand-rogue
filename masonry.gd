@@ -56,7 +56,7 @@ static func wall_face(im: Image, p: Dictionary, w: int, torch_xs: Array, style: 
 		while cx < w - 24:
 			var busy := false
 			for tx in torch_xs:
-				if absi(int(tx) * 2 - cx) < 16:
+				if absi(int(tx) * 2 - cx) < 23:
 					busy = true
 			if not busy:
 				F.arch(im, cx, 28, 30, 11, F.tone(p["trim"], -0.25), 2 if n % 2 == 0 else 0, n)

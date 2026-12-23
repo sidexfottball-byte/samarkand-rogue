@@ -656,6 +656,8 @@ func _ready() -> void:
 			season_force = int(a.substr(9))
 		if a.begins_with("--film="):
 			film = int(a.substr(7))       # сколько кадров снять подряд
+		if a == "--no-grade":
+			grade_on = false          # снимок «до»: без палитр
 		if a == "--clean":
 			clean_shot = true
 		if a == "--old-art":
@@ -771,9 +773,9 @@ func _ready() -> void:
 				hero.coins = 0
 				houses.demo(self, parts[1], parts[2] if parts.size() > 2 else "", int(parts[3]) if parts.size() > 3 else 0)
 			elif parts[0] == "foes":
-				# --district=city:oldgrave --demo=foes — чудища подземелья рядом, каждое в своём движении
+				# --district=city:oldgrave --demo=foes[:ярус] — чудища подземелья рядом, каждое в своём движении
 				hero.coins = 0
-				deep.demo(self)
+				deep.demo(self, int(parts[1]) if parts.size() > 1 else 3)
 			elif parts[0] == "night":
 				night.demo(self, hero.coins)
 			elif parts[0] == "fx":
@@ -5391,6 +5393,9 @@ func _sky_light() -> Color:
 	var c := moon.lerp(noon, smoothstep(0.0, 0.75, sun)).lerp(gold, air.amber * 0.8)
 	# у каждого района свой воздух: Базар золотой, Регистан синий, дворец красно-золотой
 	var own: Color = AIR.get(DISTRICTS[district], Color.WHITE)
+	if grade_on and _palette() != Palettes.PLAIN:
+		var tint: Array = _palette()["air"]
+		own = own.lerp(Color(tint[0], tint[1], tint[2]), 1.0 - sun if lvl.key != "deep" else 1.0)
 	if town != null:
 		# на границе мест воздух меняется плавно
 		own_air = own_air.lerp(own, 0.03)
@@ -5452,40 +5457,40 @@ func _update_lights() -> void:
 	_grade()
 
 
-# своя палитра места: четыре цвета от тени к свету, туман и насколько сильно красить днём и ночью
-const GRADES := {
-	"koksaray": {"c": [Color("0a0e2c"), Color("18386f"), Color("4a86bf"), Color("d2eef8")], "fog": Color("8cb8f0"), "mist": [0.05, 0.28], "k": [0.62, 0.88], "sky": Color(0.86, 1.0, 1.22)},
-}
+# палитры мест (palettes.gd): карта цветов на весь город, в подземелье свой цвет у каждых трёх ярусов
+const Palettes := preload("res://palettes.gd")
 var grade_on := true
 var grade_at := ""
+func _palette() -> Dictionary:
+	if not grade_on or houses.on:
+		return Palettes.PLAIN
+	if lvl.key == "deep":
+		return Palettes.DEEP[(deep.floor_n - 1) / 3 % Palettes.DEEP.size()]
+	return Palettes.of(lvl)
+
+
 func _grade() -> void:
-	var id: String = lvl.key
-	if not GRADES.has(id) or town == null or not grade_on:
-		if grade_at != "" and (town == null or not grade_on or not _in_view_box(grade_at)):
-			grade_at = ""
-			grade_mat.set_shader_parameter("grade", 0.0)
-			puddles.pool.modulate = Color.WHITE
-	elif grade_at != id:
+	var q := _palette()
+	var id := "town" if town != null and lvl == town else "%s:%s" % [lvl.key, q["fog"]]
+	if not grade_on or houses.on:
+		id = "off"
+	if grade_at != id:
 		grade_at = id
-		var q: Dictionary = GRADES[id]
-		for k in 4:
-			grade_mat.set_shader_parameter("c%d" % k, q["c"][k])
-		grade_mat.set_shader_parameter("fog", q["fog"])
-		var box: Rect2 = town.area(town.cell_of(id))
-		grade_mat.set_shader_parameter("area", Vector4(box.position.x, box.position.y, box.end.x, box.end.y))
+		grade_mat.set_shader_parameter("grade", 0.0 if id == "off" else 1.0)
+		if id == "off":
+			puddles.pool.modulate = Color.WHITE
+			return
+		grade_mat.set_shader_parameter("zones", Palettes.town_map(town) if id == "town" else Palettes.flat(q))
+		grade_mat.set_shader_parameter("houses", Palettes.house_mask(town) if id == "town" else null)
 		grade_mat.set_shader_parameter("world", Vector2(lvl.W, lvl.H) * TS)
-		grade_mat.set_shader_parameter("baked", light_mat.get_shader_parameter("baked"))
-	if grade_at != "":
-		var q: Dictionary = GRADES[grade_at]
-		grade_mat.set_shader_parameter("grade", lerpf(q["k"][1], q["k"][0], air.sun))
-		grade_mat.set_shader_parameter("mist", lerpf(q["mist"][1], q["mist"][0], air.sun))
-		grade_mat.set_shader_parameter("night", 1.0 - air.sun)
-		puddles.pool.modulate = Color.WHITE.lerp(q["fog"] * 1.5, 0.7)
-		grade_mat.set_shader_parameter("time", fmod(time, 600.0))
-
-
-func _in_view_box(id: String) -> bool:
-	return town.area(town.cell_of(id)).grow(120.0).intersects(Rect2(cam_view, Vector2(1280, 720)))
+	if id == "off":
+		return
+	grade_mat.set_shader_parameter("baked", light_mat.get_shader_parameter("baked"))
+	grade_mat.set_shader_parameter("night", 1.0 - air.sun)
+	grade_mat.set_shader_parameter("snow", 1.0 if lvl.season == 3 and id == "town" else 0.0)
+	grade_mat.set_shader_parameter("time", fmod(time, 600.0))
+	var wet := Color.WHITE.lerp(Color(q["fog"]) * 1.4, 0.7 * lerpf(q["k"][0], q["k"][1], 1.0 - air.sun))
+	puddles.pool.modulate = puddles.pool.modulate.lerp(Color(wet, 1.0), 0.05)
 
 
 # откуда светит на людей: солнце идёт по небу, ночью луна, рядом факелы, фонари и окна

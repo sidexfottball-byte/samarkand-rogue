@@ -19,7 +19,7 @@ def soft(a, b, s=0):
 
 
 class Set:
-    def __init__(self): self.v, self.n, self.c, self.p, self.m, self.f, self.k, self.part = [], [], [], [], [], [], 0, 1
+    def __init__(self): self.v, self.n, self.c, self.p, self.m, self.f, self.k, self.part = [], [], [], [], [], [], 0, 1; self.holes, self.under = [], []      # проёмы и ткани; навесы: тут огню не место
 
     def new(self): self.part += 1; return self.part
 
@@ -59,7 +59,7 @@ class Set:
 
     def arch(self, cx, z, w, h, fill=DARK, frame=None, mat=GRID, y=0.0, rim=2.2, out=1.6):
         """стрельчатый проём: рама валиком, внутри решётка, дверь или темнота"""
-        s = h - w * .62; pts = [(cx - w / 2, z), (cx - w / 2, z + s)]
+        self.holes.append((cx - w / 2 - rim, cx + w / 2 + rim, z, z + h)); s = h - w * .62; pts = [(cx - w / 2, z), (cx - w / 2, z + s)]
         for t in np.linspace(0, 1, 9)[1:]: pts.append((cx - w / 2 * cos(t * pi / 2) ** .9, z + s + (h - s) * sin(t * pi / 2) ** 1.15))
         pts += [(2 * cx - a, b) for a, b in pts[-2::-1]]
         self.shape(pts, y - .25, fill, mat)
@@ -71,7 +71,7 @@ class Set:
         for s in (-1, 1): self.ball(v3(cx + s * 3.2, y - 1.4, z + h * .42), (1.1, .9, 1.1), GOLD, n=7)
 
     def window(self, cx, z, w, h, frame, y=0.0, shut=None):
-        self.box(cx - w / 2 - 1.6, cx + w / 2 + 1.6, y - 1.4, y, z - 1.6, z + h + 1.6, frame); self.box(cx - w / 2, cx + w / 2, y - 1.6, y - .4, z, z + h, DARK, GRID)
+        e = 3 if shut is None else 7.5; self.holes.append((cx - w / 2 - e, cx + w / 2 + e, z, z + h)); self.box(cx - w / 2 - 1.6, cx + w / 2 + 1.6, y - 1.4, y, z - 1.6, z + h + 1.6, frame); self.box(cx - w / 2, cx + w / 2, y - 1.6, y - .4, z, z + h, DARK, GRID)
         if shut is not None:
             for s in (-1, 1): self.box(cx + s * (w / 2 + 4.2) - 2.8, cx + s * (w / 2 + 4.2) + 2.8, y - 1.3, y, z - .6, z + h + .6, shut, PLANK)
         self.box(cx - w / 2 - 3, cx + w / 2 + 3, y - 3.2, y, z - 3.2, z - 1.4, tone(frame, .15))
@@ -97,7 +97,7 @@ class Set:
 
     def awning(self, x0, x1, z, cols, y=0.0, out=15, drop=7, sag=2.2, n=22):
         """навес провисает между жердями, край фестонами"""
-        self.new(); P, C = [], []
+        self.holes.append((x0, x1, z - drop - 5, z + 2)); self.new(); P, C = [], []
         for j in range(7):
             t = j / 6; row, cl = [], []
             for i in range(n):
@@ -110,7 +110,7 @@ class Set:
         self.raw(P.reshape(-1, 3), N.reshape(-1, 3), C.reshape(-1, 3), CLOTH, f)
 
     def carpet(self, x, z, w, h, col, y=0.0):
-        self.box(x, x + w, y - .8, y, z - h, z, col, CLOTH); self.box(x + 2, x + w - 2, y - 1.0, y, z - h + 2, z - 2, tone(col, -.35)); self.box(x + 3, x + w - 3, y - 1.2, y, z - h + 3, z - 3, col)
+        self.holes.append((x, x + w, z - h, z)); self.box(x, x + w, y - .8, y, z - h, z, col, CLOTH); self.box(x + 2, x + w - 2, y - 1.0, y, z - h + 2, z - 2, tone(col, -.35)); self.box(x + 3, x + w - 3, y - 1.2, y, z - h + 3, z - 3, col)
         for k in range(int(h // 9)): c = z - h + 6 + k * 9; self.shape([(x + w / 2 - w * .26, c), (x + w / 2, c - 3.4), (x + w / 2 + w * .26, c), (x + w / 2, c + 3.4)], y - 1.4, GOLD, PLAIN)
         for k in range(int(w // 2)): self.box(x + k * 2 + .3, x + k * 2 + 1.2, y - .8, y, z - h - 2.4, z - h, IVORY, new=k == 0)
 
@@ -135,6 +135,18 @@ class Set:
     def logs(self, x0, x1, z, rows=4, r=2.2, y=-6.0):
         for j in range(rows):
             for x in np.arange(x0 + r + (j % 2) * r, x1 - r + .1, 2 * r): self.tube([v3(x, y + 6, z + r + j * r * 1.75), v3(x, y, z + r + j * r * 1.75)], [r, r], rgb("7a4a30"), WOOD, n=9, cap=False); self.ball(v3(x, y - .1, z + r + j * r * 1.75), (r * .86, .5, r * .86), rgb("d8a468") if (x * 7 + j) % 3 > 1 else rgb("c48c52"), n=8)
+
+
+def sconces(s, w, z0=24, z1=54, half=4.5):
+    """где на стене можно повесить факел: подальше от окон, дверей, товара и ткани, лучше не под балконом"""
+    out = []
+    for x in range(6, w - 5):
+        near = [max(a - x, x - b) - half for a, b, lo, hi in s.holes if hi > z0 and lo < z1]; gap = min(near + [x - 3, w - 3 - x, 12])
+        if gap >= 1: out.append((gap - (9 if any(a - 5 < x < b + 5 for a, b in s.under) else 0), x))
+    best = []; out = [q for q in out if q[0] >= 1] or out
+    for g, x in sorted(out, key=lambda q: (-q[0], abs(q[1] - w / 2))):
+        if all(abs(x - o) > 22 for o in best): best.append(x)
+    return best[:3]
 
 
 def pattern(c, mat, u, w, seed):
