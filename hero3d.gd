@@ -86,6 +86,8 @@ static func frame(style: String, dir: String, anim: String, f: int) -> Array:
 				if Suits.base(l) != l:
 					Suits.paint(art, over, i * W, row * H, l, dir, 2)      # рукав с факелом той же краски
 	if Plain.KINDS.has(dress):
+		if dress == "dervish" and "turban" in looks:
+			Plain.unplume(art, _strip("turban/" + anim), i * W, row * H)
 		Plain.paint(art, strip, i * W, row * H, dress, dir, part, _strip("chapan/" + anim) if "chapan" in looks else null, anim in FLIPS)
 	var map := _map(anim, i * W, row * H, looks, hot)
 	if part != 2 and not (dir in ["up", "ne"] and anim in ["sip", "eat", "play"]):
