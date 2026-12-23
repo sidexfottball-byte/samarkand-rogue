@@ -79,7 +79,7 @@ func region(lvl, box: Rect2i, from: Dictionary, margin := 7) -> Image:
 		_spread(at - o, base - o, lp.z, lp.w, 1)
 	for f in from["fronts"]:
 		var p := Vector2(f["p"]) * 3.0 + Vector2(96, -56) - o
-		_spread(p, p + Vector2(0, 74), 190.0, 0.85, 2)
+		_spread(p, p + Vector2(0, 74), 190.0, 0.58 if f.has("pic") else 0.85, 2)
 	_sky(lvl)
 	var m := margin * per
 	var im := Image.create(w - m * 2, h - m * 2, false, Image.FORMAT_RGBA8)

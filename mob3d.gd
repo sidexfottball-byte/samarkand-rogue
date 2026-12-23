@@ -13,7 +13,7 @@ static func strip(kind: String, anim: String) -> Texture2D:
 	var key := kind + "/" + anim
 	if not _strips.has(key):
 		var im: Image = Pix.Hero3D._read("res://art/mobs/%s.webp" % key, true)
-		_strips[key] = null if im == null else ImageTexture.create_from_image(im)
+		_strips[key] = null if im == null else Pix._relief(im, Pix.Hero3D._read("res://art/mobs/%s/n/%s.webp" % [kind, anim], true) if Pix.Hero3D.lit else null)
 	return _strips[key]
 
 

@@ -2,6 +2,7 @@ extends RefCounted
 # Дополнительные маршруты. В сохранение попадает только прогресс между делами.
 const Decor = preload("res://decor.gd")
 const Pix = preload("res://pix.gd")
+const Facades = preload("res://facades.gd")
 const SITES = {
 	"bazaar": [Vector2(10,32), Vector2(30,24), Vector2(55,28)],
 	"mahalla": [Vector2(8,23), Vector2(28,23), Vector2(54,23)]
@@ -241,9 +242,11 @@ func house_spot(g, base: Vector2, must := true) -> Array[Vector2]:
 	var bays := []                      # свободные проёмы фасадов: [точка у стены, высокий ли дом, висит ли ткань]
 	for f: Dictionary in g.lvl.city.fronts:
 		for k in 3:
-			var at := Vector2(f.p)*3+Vector2(38+57*k,24)
+			var x: float = Facades.bays(f)[k]      # у дома из Blender дверь уже нарисована: вход встаёт прямо в неё
+			var at := Vector2(f.p)*3+Vector2(x,24)
+			var own: bool = f.has("door")
 			if at.distance_to(base)<(720 if g.town==null else 1200) and bay_free(g,at):
-				bays.append([at,f.high,int(f.seed)%3==k])
+				bays.append([at,f.high,not own and int(f.seed)%3==k,own and absf(x-f.door*1.5)<1])
 	var best: Array[Vector2] = []
 	var least := INF
 	for d: Array in bays:
@@ -251,7 +254,7 @@ func house_spot(g, base: Vector2, must := true) -> Array[Vector2]:
 			var gap := absf(d[0].x-l[0].x)
 			if d[0].y!=l[0].y or gap<90 or gap>260 or not one_wall(g,d[0],l[0]):
 				continue
-			var cost: float = base.distance_to(d[0])+base.distance_to(l[0])*0.5+gap+(0 if d[1] else 120)+(90 if d[2] else 0)
+			var cost: float = base.distance_to(d[0])+base.distance_to(l[0])*0.5+gap+(0 if d[1] else 120)+(90 if d[2] else 0)-(240 if d[3] else 0)+(200 if l[3] else 0)
 			if cost<least:
 				least = cost
 				best = [d[0],l[0]]
@@ -789,7 +792,7 @@ func draw_street(g,c) -> void:
 
 func _doors_on(g,c) -> void:
 	for i in doors.size():
-		Pix.spr(c,"house_door",wall_foot(doors[i])+Vector2(0,5),3)
+		if not Facades.painted(g.lvl.city.fronts,wall_foot(doors[i])): Pix.spr(c,"house_door",wall_foot(doors[i])+Vector2(0,5),3)
 		var p := wall_foot(ladders[i])
 		var tall := false
 		for f: Dictionary in g.lvl.city.fronts:

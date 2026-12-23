@@ -2,6 +2,7 @@ extends RefCounted
 # Фасады занимают только непроходимые клетки. Размеры в пикселях исходного арта.
 const Pix = preload("res://pix.gd")
 const Fine = preload("res://fine.gd")
+const Facades = preload("res://facades.gd")      # дома из Blender
 const INK = Color("322635")
 const BEAM = Color("683835")
 const OAK = Color("a15c39")
@@ -19,6 +20,7 @@ func plan(level):
 		var y: int = room[1]
 		if y < 4: continue      # у городской стены фасаду не хватает высоты
 		var x: int = room[0]
+		var near: Array = []
 		while x+4<=room[0]+room[2]:
 			var clear := true
 			for col in range(x,x+4):
@@ -30,11 +32,15 @@ func plan(level):
 			var seed_value: int = x*73+y*37+level.route_variant*13
 			var style: int = {"registan":1,"palace":4,"shahizinda":0}.get(level.key,(seed_value/3)%4)
 			fronts.append({"p":Vector2i(x*16,y*16),"seed":seed_value,"style":style,"high":(x/4+y)%3!=0})
+			if Facades.have():
+				near.append(Facades.pick(room[5],seed_value,near))
+				fronts.back().merge(near.back(),true)
 			x += 4
 
 func bake(im: Image):
 	for f in fronts:
-		Fine.facade(im,f,TILES,PLASTER)
+		if f.has("pic"): Facades.bake(im,f)
+		else: Fine.facade(im,f,TILES,PLASTER)
 
 func lighting(cam: Vector2,sun: float,lights: Array):
 	if sun>=0.98: return
@@ -47,6 +53,9 @@ func draw(g,c,a):
 	for f in fronts:
 		var base := Vector2(f.p)*3
 		if not g._in_view(base,230): continue
+		if f.has("pic"):
+			Facades.draw(c,f,a)
+			continue
 		var n: int = f.seed
 		var top := base.y-(153 if f.high else 123)
 		var night: float = 1-a.sun

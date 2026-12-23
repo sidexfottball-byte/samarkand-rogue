@@ -17,7 +17,7 @@ const SAME := {"walk": ["stride", 3], "run": ["stride", 3], "sneak": ["prowl", 3
 static var _strips := {}
 const WALKS := {"idle": ["breathe", 8], "walk": ["stride", 3], "run": ["dash", 3], "sneak": ["prowl", 3]}
 const SPAN := {"breathe": 16}  # у жителей дыхание снято через кадр
-const KEEP := 40               # столько полос жителей держим развёрнутыми, остальные перечитаем
+const KEEP := 60               # столько полос жителей держим развёрнутыми, остальные перечитаем
 static var _crowd := {}
 
 
@@ -109,9 +109,14 @@ static func _citizen(who: String, dir: String, anim: String, f: int) -> Array:
 		return []
 	var art := strip.get_region(Rect2i(i * W, (part * 5 + row) * H, W, H))
 	var hand := Vector2(hands[(row * n + i) * 2], hands[(row * n + i) * 2 + 1])
+	var map: Image = null
+	if lit:
+		var turned := _people_strip(who + "/n/" + anim)
+		if turned != null and turned.get_height() == strip.get_height():
+			map = turned.get_region(Rect2i(i * W, (part * 5 + row) * H, W, H))
 	if part != 2 and not (dir in ["up", "ne"] and anim in ["sip", "eat", "play"]):
-		_hold(art, anim, clampi(int(f / 8.0), 0, 3) if smooth else f, hand)
-	return [art, hand]
+		_hold(art, anim, clampi(int(f / 8.0), 0, 3) if smooth else f, hand, map)
+	return [art, hand, map]
 
 
 static func _people_strip(key: String) -> Image:

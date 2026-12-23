@@ -61,6 +61,9 @@ func draw(c: CanvasItem) -> void:
 		var box := Rect2((at - Vector2(size.x * 0.5, size.y)).round(), size)
 		if big.any(func(p): return p["big"].intersects(box)):
 			continue           # не заслонять Гур-Эмир и другие большие здания
+		var still := Rect2(f[0] - Vector2(size.x * 0.5, size.y), size).grow(-10.0)
+		if g.lvl.city.fronts.any(func(h): return h.has("pic") and still.intersects(Rect2(Vector2(h["p"]) * 3.0 - Vector2(0, 170), Vector2(192, 170)))):
+			continue           # и дома из Blender
 		var a := 1.0
 		for e in [g.hero] + g.enemies:
 			if box.grow(6.0).has_point(e.pos + Vector2(0, -20)) or box.has_point(e.pos + Vector2(0, -60)):

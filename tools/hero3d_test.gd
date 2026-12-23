@@ -18,7 +18,7 @@ static func _all(g, H) -> bool:
 	var old: PackedByteArray = _pic(g.Pix.detailed("rig:hero:right:stride", 3))
 	H.toggle(g.Pix._texs, g.Pix._grips)
 	if _pic(g.Pix.detailed("rig:hero:right:stride", 3)) == old: return _no("F2 не сменил вора")
-	if not _people(g, H): return false
+	if not _people(g, H) or not _houses(): return false
 	# оружие: 33 поворота, рядом карта света, ладонь в середине клетки, значок того же размера, что раньше
 	for id in H.ICONS:
 		var strip: Image = H.arm(id)
@@ -92,11 +92,42 @@ static func _people(g, H) -> bool:
 					if full[0].get_used_rect().get_area() < 380: return _no("пустой кадр %s %s %s %d" % [who, anim, dir, f])
 					seen[full[0].get_data()] = true
 				if seen.size() < 2 and anim.begins_with("smooth_"): return _no("застыл %s %s %s" % [who, anim, dir])
+		var shot: Array = H.frame(who, "se", "stride", 3)
+		if shot.size() < 3 or shot[2] == null: return _no("нет карты света " + who)
+		var off := 0
+		for y in 60:
+			for x in 62:
+				if (shot[0].get_pixel(x, y).a > 0.5) != (shot[2].get_pixel(x, y).a > 0.5): off += 1
+		if off > 40: return _no("карта света мимо %s %d" % [who, off])
 		for f in 12:
 			for gait in ["feet_stride", "feet_dash"]:
 				if H.frame(who, "se", gait, f).is_empty(): return _no("нет ног %s" % who)
 		if g.Pix.costume("rig:%s:down:breathe" % who, 0).get_data() == H.frame(who, "down", "breathe", 0)[0].get_data(): return _no("житель нарисован по-старому %s" % who)
 	return H._crowd.size() <= H.KEEP
+
+
+# дома: шесть видов, у каждого стена до мостовой, дверь на месте, снег сверху и свет в окнах; соседи в ряду разные
+static func _houses() -> bool:
+	var F := preload("res://facades.gd")
+	for kind in F.Info.ALL:
+		var sheet: Array = F.sheet(kind)
+		if sheet.is_empty(): return _no("нет домов " + kind)
+		for v in F.Info.ALL[kind].size():
+			var inf: Dictionary = F.Info.ALL[kind][v]
+			var at := Vector2i(0, v * F.H)
+			var im: Image = sheet[0]
+			for x in F.W:
+				if im.get_pixel(at.x + x, at.y + F.FOOT - 3).a < 0.5: return _no("дом висит над мостовой %s %d %d" % [kind, v, x])
+			if inf["door"] < 16 or inf["door"] > F.W - 16: return _no("дверь за краем %s %d" % [kind, v])
+			if im.get_region(Rect2i(at + Vector2i(F.W, 0), Vector2i(F.W, 80))).get_used_rect().get_area() < 900: return _no("нет снега %s %d" % [kind, v])
+			for w in inf["win"]:
+				if im.get_region(Rect2i(at + Vector2i(F.W * 2 + w[0] - 6, F.FOOT - w[1] - 6), Vector2i(12, 12))).get_used_rect().get_area() < 30: return _no("окно не светится %s %d %s" % [kind, v, w])
+	for room in F.LAND:
+		var row := []
+		for k in 12:
+			row.append(F.pick(room, 317 + k * 292, row))
+			if room != "tea" and k > 0 and row[k]["pic"] == row[k - 1]["pic"]: return _no("два одинаковых дома подряд " + room)
+	return true
 
 
 static func _no(why: String) -> bool:

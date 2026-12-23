@@ -45,6 +45,7 @@ func tree_spot(g,f: Dictionary) -> Vector2:
 	for u: int in [192,0,70,127]:
 		var side: int = f.p.x/16+(4 if u==192 else -1)
 		if u in [192,0] and g.lvl.is_floor(side,f.p.y/16-1): continue
+		if f.has("pic") and (u in [70,127] or g.lvl.city.fronts.any(func(o): return o.p==f.p+Vector2i(64 if u==192 else -64,0))): continue   # дома из Blender деревом не заслоняем
 		var at := Vector2(f.p)*3+Vector2(u,-3)
 		var clear := true
 		for e: Vector2 in entries:

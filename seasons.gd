@@ -128,7 +128,8 @@ static func winter(im: Image, lvl) -> void:
 	for f in lvl.city.fronts:
 		for i in 4:
 			for j in 4:
-				fronts[Vector2i(f["p"].x / 16 + i, f["p"].y / 16 - 1 - j)] = true
+				if j < 3 or not f.has("pic"):          # дома из Blender ниже четырёх клеток: стена за ними тоже в снегу
+					fronts[Vector2i(f["p"].x / 16 + i, f["p"].y / 16 - 1 - j)] = true
 	var arches: Array = lvl.def["pish"]
 	for ps in arches:
 		var half: float = float(ps[2]) + 12.0
@@ -171,6 +172,9 @@ static func winter(im: Image, lvl) -> void:
 	for ps in arches:
 		_cap(im, int(ps[0] * 2 - ps[2]) - 2, int(ps[1]) * T - 63, int(ps[2] * 2) + 4, int(ps[0]))
 	for f in lvl.city.fronts:
+		if f.has("pic"):
+			preload("res://facades.gd").snow(im, f)
+			continue
 		var x: int = f["p"].x * 2
 		var top: int = f["p"].y * 2 - (102 if f["high"] else 82)
 		for k in 8:
