@@ -16,7 +16,7 @@ def ease(x): x = np.clip(x, 0, 1); return x * x * (3 - 2 * x)
 
 class Heap(Mesh):
     """сетка, где каждый кирпич помнит себя: kind говорит, куда ему лечь в груде"""
-    def __init__(self): super().__init__(); self.kind = []; self.rng = np.random.default_rng(11)
+    def __init__(self): super().__init__(); self.kind = []; self.rim = []; self.seat = None; self.sway = 0; self.rng = np.random.default_rng(11)
     def grid(self, P, col, part, kind=""): super().grid(P, col, part); self.kind.append(kind)
     def box(self, at, half, col, part, R=np.eye(3), kind=""):
         half = np.array(half, float); P, N, k = [], [], 0
@@ -77,9 +77,33 @@ def head(m, p, Rk, hp):
     b(8.4, 5.4, 5.4, 3.0, MORTAR, HAT, "tower"); b(12.0, 6.5, 6.5, .8, IRON, HAT, "tower"); b(13.0, 5.0, 5.0, .4, SOOT, HAT, "tower")
     for x in (-1, 0, 1):
         for y in (-1, 0, 1):
-            if (x or y) and (x, y) != (1, -1): box(hp(x * 5.1, y * 5.1, 14.2), (1.4, 1.4, 1.5), m.clay(), HAT, Rk, "tower")
-    box(hp(5.1, -5.1, 13.2), (1.4, 1.4, .5), DARK, HAT, Rk @ rx(.3), "tower")
+            if (x or y) and (x, y) != (1, -1): m.rim.append(len(m.v)); box(hp(x * 5.1, y * 5.1, 14.2), (1.4, 1.4, 1.5), m.clay(), HAT, Rk, "tower")
+    m.rim.append(len(m.v)); box(hp(5.1, -5.1, 13.2), (1.4, 1.4, .5), DARK, HAT, Rk @ rx(.3), "tower")
+    m.seat = hp(0, -1.4, 13.2)                                       # вор стоит на башне между зубцами
 
+
+# ---------- вор сверху: клинок в башне, по кладке пошли трещины ----------
+def hilt(m, Rk, hp):
+    """торчит рукоять: какой бы клинок ни был, над полом башни видно только её"""
+    b = lambda z, half, c, part=GEAR: (m.rim.append(len(m.v)), m.box(hp(0, 2.6, z), half, c, part, Rk))
+    b(15.9, (.5, .42, 2.3), rgb("5a2e2a")); b(18.6, (.8, .7, .55), rgb("f6bc55")); b(13.9, (2.3, .6, .45), rgb("f6bc55")); b(13.3, (1.1, .5, .5), rgb("dfeef2"))
+    for x, y, l, q in ((3.4, 3.2, 1.7, .9), (-3.2, 3.6, 1.8, -.8), (2.6, .2, 1.4, 2.1), (-2.8, .6, 1.5, -2.0)): m.box(hp(x, y, 13.5), (l, .36, .3), HOT, GLOW, Rk @ rz(q))
+
+SPLIT = ((-5.6, 15.4, 1.5, .8), (6.4, 17.2, 1.7, -.7), (-8.4, 18.4, 1.3, -.3), (8.0, 12.6, 1.4, .5), (-9.6, 13.4, 1.4, .7), (2.2, 17.6, 1.6, .2), (5.0, 3.2, 1.3, -.6), (-4.6, 2.6, 1.3, .5))
+def cracks(m, at, Rc, deep):
+    """трещины по корпусу: на второй ступени их вдвое больше и они белеют"""
+    for q, (x, z, l, a) in enumerate(SPLIT):
+        if q % 2 and not deep: continue
+        i = min(6, int((z - .6) / 3.05 + .5)); d = (6.6, 7.2, 8.0, 9.0, 9.8, 10.0, 9.2)[i]; w = (7.6, 8.4, 9.6, 11.2, 12.6, 13.4, 13.0)[i]; k = 1.45 if deep else 1.0; c = HOT if deep and q % 3 else EMBER
+        for side in (1, -1): m.box(at(x * side, side * (d + .35), z), (.42 * k, .35, l * k), c, GLOW, Rc @ ry(a * side)); m.box(at(x * side + .9, side * (d + .35), z + l * k * 1.2), (.36 * k, .35, l * .7 * k), c, GLOW, Rc @ ry(-a * side))
+        if q < 5:
+            for side in (1, -1): m.box(at(side * (w + .3), (q - 2) * 2.6, z), (.35, .42 * k, l * k), c, GLOW, Rc @ rx(a))
+
+def veins(m, base, u, F, w, part, deep):
+    """и по рукам"""
+    for ax in range(4):
+        Rq = F @ rz(ax * pi / 2 + .1)
+        for h, x, a in (((2.0, .8, .6), (6.0, -1.0, -.5), (9.0, 1.4, .4)) if deep else ((4.4, .6, .55),)): m.box(base + u * h + Rq @ v3(x, -w - .25, 0), (.42, .4, 1.5), HOT if deep and ax % 2 else EMBER, GLOW, Rq @ ry(a))
 
 # ---------- позы: плечи, кулаки и ступни в точках тела ----------
 def base(): return dict(z=0, lean=.10, twist=0, roll=0, hr=(17.5, 3.5, -5.0), hl=(-17.5, 3.5, -5.0), fr=(6.2, .5, 0), fl=(-6.2, .5, 0), nod=0, look=0, heat=0)
@@ -104,10 +128,13 @@ def pose(anim, t, k, n):
     if anim == "idle": return of(z=-.5 + .5 * sin(a), hr=(17.5, 3.5, -4.6 + .5 * sin(a)), hl=(-17.5, 3.5, -4.6 + .5 * sin(a + .5)), nod=.03 * sin(a), heat=.5 + .5 * sin(a))
     if anim == "slam": return key(SLAM, t)
     if anim == "stuck": p = dict(DOWN); p.update(hr=(9, 24, 12.5 + .6 * max(0, sin(a))), hl=(-9, 24, 12.5 + .6 * max(0, -sin(a))), roll=.05 * sin(a), z=-5.0 + .5 * abs(sin(a)), heat=.5 + .5 * cos(a)); return p      # кулаки увязли, тянет
+    if anim == "buck":                                                # сбрасывает вора: кренится, хватает руками воздух. Кадр — крен от -1 до 1
+        q = 2 * t - 1; return of(z=-1.6 + 1.2 * abs(q), lean=.02, hr=(21 - 2 * q, 1, 10 + 9 * max(0, q) - 5 * max(0, -q)), hl=(-21 - 2 * q, 1, 10 + 9 * max(0, -q) - 5 * max(0, q)), fr=(8, 1.5, 0), fl=(-8, -1, 0), nod=-.12, heat=1)
     if anim == "hurt": s = [1, .8, .35][k % 3]; return of(lean=.10 - .34 * s, twist=.22 * s, roll=-.10 * s, z=-1.2 * s, nod=-.25 * s, hr=(19 + 2 * s, 1 - 2 * s, -2 + 8 * s), hl=(-19 - 2 * s, 1, -2 + 4 * s), fr=(7, 1 - 2 * s, 0), heat=1)
     return of()
 
 def golem(anim, t, k, n):
+    heat = 2 if anim.endswith("2") else (1 if anim[1:] in RIDDEN and anim[0] == "r" else 0); full = anim; anim = anim.rstrip("2")[1:] if heat else anim      # rwalk, rwalk2: под вором
     p = pose(anim, t, k, n); m = Heap(); pel = v3(0, 0, 13.0 + p["z"]); Rc = rx(p["lean"]) @ ry(p["roll"]) @ rz(p["twist"]); at = lambda x, f, z: pel + Rc @ v3(-x, -f, z); I = np.eye(3)
     # ноги: короткие столбы
     for part, s, foot in ((LEG_R, 1, p["fr"]), (LEG_L, -1, p["fl"])):
@@ -135,6 +162,7 @@ def golem(anim, t, k, n):
         m.box(sh + Rs @ v3(-s * .6, 0, 6.2), (3.7, 4.2, 1.1), m.clay(), part, Rs @ rz(.2)); m.box(sh + Rs @ v3(0, 0, -2.0), (4.2, 4.6, 1.4), m.clay(), part, Rs @ rz(.12))
         u = unit(elbow - sh); F = frame(u, v3(0, 1, .15)); m.box(sh + u * 5.6, (3.4, 3.5, 1.7), m.clay(), part, F); m.box(sh + u * 9.2, (3.7, 3.8, 1.7), tone(m.clay(), -.1), part, F @ rz(.3))
         u = unit(hand - elbow); F = frame(u, v3(0, 1, .15))
+        if heat: veins(m, elbow, u, F, 4.7, part, heat > 1); w = unit(elbow - sh); veins(m, sh + w * 4.5, w, frame(w, v3(0, 1, .15)), 3.7, part, False)
         setattr(m, "tool" if s > 0 else "tool2", [(sh, 4.4, CLAY), (elbow, 3.9, tone(CLAY, -.08)), (elbow + u * 8, 4.8, tone(CLAY, .05)), (elbow + u * 11, 5.4, IRON), (elbow + u * 18, 6.4, PALE)])      # для маха: smear.py
         if s > 0:
             right_arm(m, part, elbow, u, F)
@@ -148,6 +176,8 @@ def golem(anim, t, k, n):
     # голова
     Rk = Rc @ rx(p["nod"] - p["lean"] * .55) @ rz(p["look"]); o = at(0, 3.4, 20.6); hp = lambda x, f, z: o + Rk @ v3(-x, -f, z)
     head(m, p, Rk, hp)
+    if anim == "buck": m.sway = (2 * t - 1) * .36
+    if heat: hilt(m, Rk, lambda x, f, z: hp(x * 1.18, f * 1.18, z * 1.18)); cracks(m, at, Rc, heat > 1)
     if anim == "cold":                                                # остыл: кирпич вынут, жар погас
         for q in range(len(m.v)):
             if m.i[q][0] == GLOW: m.c[q] = m.c[q] * 0 + SOOT; m.i[q] = m.i[q] * 0 + GEAR
@@ -180,4 +210,5 @@ def scatter(m, anim, t, k):
         if not lone and 0 < far < 1: a, _, b = np.linalg.svd(turn); turn = a @ b
         jit = v3(.5 * (1 if (q + k) % 2 else -1) * (k % 2), 0, 0) if anim == "heap" and k < 2 else 0
         m.v[q] = (v - c) * (1 + (.22 * far if not name else 0)) @ turn.T + here + jit; m.n[q] = m.n[q] @ turn.T
-MOVES = {"idle": 8, "walk": 12, "slam": 15, "stuck": 6, "hurt": 3, "rise": 14, "fall": 12, "heap": 2, "cold": 1}
+RIDDEN = ("idle", "walk", "slam")
+MOVES = {"idle": 8, "walk": 12, "slam": 15, "stuck": 6, "hurt": 3, "rise": 14, "fall": 12, "heap": 2, "cold": 1, "buck": 11, "ridle": 8, "rwalk": 12, "rslam": 15, "ridle2": 8, "rwalk2": 12, "rslam2": 15}

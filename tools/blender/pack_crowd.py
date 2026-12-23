@@ -56,6 +56,11 @@ if __name__ == "__main__":
                 g = json.load(open(os.path.join(src, who, f)))
                 table.setdefault(who, {})[f[:-5]] = ",".join("%d,%d" % (min(61, max(0, x)), min(59, max(0, y))) for d in ("down", "se", "right", "ne", "up") for x, y in g[d])
     with ThreadPoolExecutor(4) as pool: list(pool.map(pack, jobs)); list(pool.map(exact, maps))
+    if what == "mobs":                                                            # где стоит вор на голове голема: точка кадра по сторонам
+        for who in [w for w in os.listdir(src) if w.endswith("_top")]:
+            path = os.path.join(out, who, "seats.gd"); had = dict(re.findall(r'\t"(\w+)": (\{.*\}),\n', open(path).read())) if os.path.exists(path) else {}
+            had.update({f[:-5]: open(os.path.join(src, who, f)).read() for f in os.listdir(os.path.join(src, who)) if f.endswith(".json")})
+            open(path, "w").write("extends RefCounted\n# Где стоит седок в каждом кадре: сторона, x и y. Пишет tools/blender/pack_crowd.py mobs, руками не править.\nconst AT := {\n" + "".join('\t"%s": %s,\n' % q for q in sorted(had.items())) + "}\n")
     if what == "people":
         with open(os.path.join(out, "grips.gd"), "w") as f:
             f.write("extends RefCounted\n# Где ладонь в каждом кадре: пять сторон подряд, x и y. Пишет tools/blender/pack_crowd.py, руками не править.\nstatic var HAND := {\n")

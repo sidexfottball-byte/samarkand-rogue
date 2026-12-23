@@ -192,6 +192,7 @@ func _furnish(g, r: Dictionary) -> void:
 				Tricks.fire(g, c.x - 3.0 + k * 2.0, c.y + 1.9, k * 0.65)
 			if floor_n > 1 and randf() < 0.7:
 				Golem.lay(g, c + Vector2(3.0, -0.9), floor_n, b)      # клад сторожит груда кирпича
+				Golem.Ride.niche(g, Vector2(c.x - 4.0, b.position.y + 0.3), floor_n)      # а за слабой стеной ещё один: стену возьмёт только сам голем
 		"boss":
 			for x: float in [-11.0, -4.0, 4.0, 11.0]:
 				_pillar(g, c + Vector2(x, -2.4))
@@ -281,7 +282,7 @@ func update(g, dt: float) -> void:
 							g.fx.arrive(g, f[0], f[1])
 					r["marks"] = []
 			"fight":
-				var left: Array = r["foes"].filter(func(e): return not e.dead)
+				var left: Array = r["foes"].filter(func(e): return not e.dead and not e.job.get("tame", false))
 				# последние кости без хозяев рассыпаются
 				if not left.is_empty() and left.all(func(e): return e.job.get("step", "") == "bones"):
 					for e in left:

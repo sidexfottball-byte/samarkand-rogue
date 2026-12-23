@@ -7,6 +7,7 @@ const TS := 48.0
 const Pix := preload("res://pix.gd")
 const Mob := preload("res://mob3d.gd")
 const Smear := preload("res://smear.gd")
+const Ride := preload("res://golem_ride.gd")
 const CLAY := Color(1.12, 0.80, 0.54)
 const IRON := Color(0.62, 0.66, 0.76)
 const HEAT := Color("ff9a3a")
@@ -30,11 +31,11 @@ static func make(g, at: Vector2, floor_n: int, awake := true, home := Rect2()):
 	e.hp = 16 + 5 * (floor_n / 3)
 	e.face = PI * 0.5
 	e.job = {"kind": "golem", "brain": think, "draw": draw, "low": low, "ward": ward, "end": end, "hear": hear, "step": "rise" if awake else "heap", "t": 0.0, "full": e.hp, "lv": floor_n,
-		"big": true, "boss": false, "dir": Vector2.DOWN, "spot": at, "wide": WIDE, "hit": false, "behind": 0.0, "out": 0.0, "bed": at, "room": home, "loose": false, "raised": true}
+		"big": true, "boss": false, "dir": Vector2.DOWN, "spot": at, "wide": WIDE, "hit": false, "behind": 0.0, "out": 0.0, "bed": at, "room": home, "loose": false, "raised": true, "hold": STUCK}
 	var p: Dictionary = g._prop("hot_brick", at.x / TS, at.y / TS, [], false, "deco", {"label": "Жаркий кирпич", "value": 0, "good": "hot_brick", "time": PULL, "vanish": true})
 	p["pos"] = at
 	p["draw"] = func(_c, _p): pass          # виден на самом големе
-	p["glow"] = func(): return [_back(e) + Vector2(0, -30), 70.0 if e.job["step"] == "heap" else 110.0, 0.35 + 0.08 * sin(g.time * 3.0), Color(1.0, 0.55, 0.2)]
+	p["glow"] = func(): return [e.pos + Vector2(0, -60), 400.0, 1.0 + 0.10 * sin(g.time * 5.0), Color(1.0, 0.62, 0.28)] if e.job.get("tame", false) else [e.pos + Vector2(0, -60), 260.0, 0.75, Color(1.0, 0.6, 0.25)] if e.job.has("rider") else [_back(e) + Vector2(0, -30), 70.0 if e.job["step"] == "heap" else 110.0, 0.35 + 0.08 * sin(g.time * 3.0), Color(1.0, 0.55, 0.2)]
 	e.job["brick"] = p
 	_calm(e, awake)
 	return e
@@ -84,6 +85,9 @@ static func think(g, e, dt: float) -> void:
 	j["t"] += dt
 	var p: Dictionary = j["brick"]
 	p["pos"] = _back(e)
+	if j.has("rider"):
+		Ride.think(g, e)                     # вор наверху: см. golem_ride.gd
+		return
 	p["kind"] = "loot" if j["step"] == "heap" or j["step"] == "stuck" and j["loose"] else "deco"
 	p["time"] = PULL if j["step"] == "heap" else 0.7
 	if p["taken"] and j["step"] != "fall":
@@ -144,6 +148,8 @@ static func think(g, e, dt: float) -> void:
 			if j["t"] > 0.9:
 				_to(e, "heap")
 		"fall":
+			if j.get("burst", false) and j["t"] > 0.3:
+				Ride.burst(g, e)
 			if j["t"] > 0.75:
 				_gone(g, e)
 
@@ -233,7 +239,7 @@ static func _home(g, e, dt: float, to: Vector2) -> void:
 static func ward(g, e) -> bool:
 	var j: Dictionary = e.job
 	match j["step"]:
-		"fall", "sink": return true
+		"fall", "sink", "ridden": return true
 		"heap":
 			wake(g, e)
 			return false
@@ -317,6 +323,8 @@ static func _gone(g, e) -> void:
 
 static func low(g, e) -> void:
 	var j: Dictionary = e.job
+	if j.has("rider"):
+		Ride.low(g, e)
 	if not j["step"] in ["wind", "cut"]:
 		return
 	var c: CanvasItem = g.world
@@ -353,6 +361,9 @@ static func _cold(c: CanvasItem, at: Vector2) -> void:
 static func draw(g, e) -> void:
 	var c: CanvasItem = g.world
 	var j: Dictionary = e.job
+	if j.has("rider") and Ride.on(g.hero) and g.hero.ride["golem"] == e:
+		Ride.draw(g, e)
+		return
 	var at: Vector2 = e.pos
 	if e.flash > 0.0 or j["step"] == "wind" and j["t"] > 0.55:
 		at.x += roundf(sin(g.time * 50.0) * (3.0 if e.flash > 0.0 else 2.0))

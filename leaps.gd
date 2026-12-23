@@ -234,7 +234,7 @@ static func lift(h) -> float:
 			return 74.0 * smoothstep(0.02, 0.44, now) * (1.0 - x) + 4.0 * x * (1.0 - x) * float(h.leap["high"])
 		"somersault":
 			var x := _air(now, 0.14, 0.80)
-			return 4.0 * x * (1.0 - x) * float(h.leap["high"])
+			return 4.0 * x * (1.0 - x) * float(h.leap["high"]) + (1.0 - x * x) * float(h.leap.get("top", 0.0))      # top — прыгнул с головы голема
 		"wallflip":
 			var x := _air(now, 0.30, 0.82)
 			return 36.0 * smoothstep(0.04, 0.26, now) * (1.0 - x) + 4.0 * x * (1.0 - x) * float(h.leap["high"])

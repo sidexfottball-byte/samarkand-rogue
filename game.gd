@@ -246,6 +246,7 @@ const Koksaray := preload("res://koksaray.gd")
 const Tricks := preload("res://tricks.gd")
 const Leaps := preload("res://leaps.gd")
 const Torch := preload("res://torch.gd")
+const GolemRide := preload("res://golem_ride.gd")
 const Fool := preload("res://fool.gd")
 const DISTRICTS := ["bazaar", "registan", "mahalla", "shahizinda", "palace", "school", "home", "koksaray", "gur", "bibi", "observatory", "craft", "caravan", "rich", "slums", "village", "oldgrave", "deep"]
 var GOAL_VALUE := {"bazaar": 100, "registan": 200, "mahalla": 150, "shahizinda": 180, "palace": 250, "school": 0}   # сколько стоит цель района при сдаче
@@ -3507,7 +3508,7 @@ func _update_hero(dt: float) -> void:
 		h.crowd = false
 		_update_hide(dt)
 		return
-	if h.ride != null:
+	if h.ride != null and not GolemRide.on(h):
 		Tricks.ride(self, dt)
 		return
 	if h.faint_t > 0.0:
@@ -3528,7 +3529,9 @@ func _update_hero(dt: float) -> void:
 		h.kb *= maxf(0.0, 1.0 - dt * 9.0)
 	if h.roll_t > 0.0 or h.after_t > 0.0 and not rooted:
 		Leaps.again(self)
-	if h.roll_t > 0.0:
+	if h.ride != null:
+		GolemRide.tick(self, dt)
+	elif h.roll_t > 0.0:
 		if Leaps.mine(h):
 			Leaps.advance(self, dt)
 		else:
@@ -3663,6 +3666,8 @@ func _advance_dodge(dt: float):
 func _actions(_dt: float) -> void:
 	var h := hero
 	var aim: Vector2 = inp["aim"]
+	if inp["roll"] and GolemRide.hop(self):
+		return
 	if inp["roll"] and h.roll_cd <= 0.0 and h.atk_t <= 0.0 and h.numb_t <= 0.0:
 		if Leaps.press(self, inp.move, aim):
 			return
@@ -4128,6 +4133,9 @@ func _hurt_hero(dmg: int, from: Vector2) -> void:
 	var h := hero
 	if h.inv_t > 0.0 or h.dead or _in_cover() or Leaps.Walls.safe(self, from):
 		return
+	if GolemRide.on(h):
+		GolemRide.shield(self, dmg, from)
+		return
 	# щит в руке держит удар спереди
 	if _stolen_active() and WEAPONS[h.weapon["id"]].get("block", false) and _angle_diff(h.face, (from - h.pos).angle()) < 1.0:
 		h.inv_t = 0.4
@@ -4222,7 +4230,11 @@ func _interact_target(include_house := false) -> Dictionary:
 	var h := hero
 	if h.ride != null:
 		return {}          # на канате и на бегу по крышам руки заняты
-	var can_route: bool = include_house and not autotest and streets.place == "street" and hero_drag == null and h.sell == null and h.faint_t <= 0 and h.atk_t <= 0
+	if lvl.key == "deep":
+		var giant := GolemRide.offer(self)
+		if not giant.is_empty():
+			return giant
+	var can_route: bool = include_house and not autotest and lvl.key != "deep" and streets.place == "street" and hero_drag == null and h.sell == null and h.faint_t <= 0 and h.atk_t <= 0
 	if can_route:
 		var doorway: Dictionary = streets.access_target(h.pos,22.0)
 		if doorway.is_empty():
@@ -4440,6 +4452,8 @@ func _interact() -> void:
 				houses.enter(self, tg["house"])
 			else:
 				streets.enter_from_street(self,tg)
+		"climb":
+			GolemRide.mount(self, tg["obj"])
 		"disarm":
 			var e: Enemy = tg["obj"]
 			if not _give_weapon(e.wid, int(WEAPONS[e.wid]["max"]) * 3 / 4, "guard"):
@@ -5836,6 +5850,7 @@ func _draw_marks() -> void:
 	night.draw_over(self, c)
 	if lvl.key == "deep":
 		deep.draw_high(self, c)
+		GolemRide.draw_over(self, c)
 	if houses.on:
 		houses.draw_high(self, c)
 	juice.draw_high(c)
@@ -6098,6 +6113,8 @@ func _draw_hero() -> void:
 	var c := world
 	if h.hide != null:
 		return   # вор в укрытии: рисуется вместе с бочкой или фонтаном (_draw_hide_hero)
+	if GolemRide.on(h):
+		return   # на голове голема: рисуется вместе с ним (golem_ride.gd)
 	var style := _hero_style()
 	var anim := "idle"
 	var frame := 0
@@ -8220,7 +8237,7 @@ func _demo_fair(kind: String) -> void:
 # Толпа: днём стоишь или крадёшься среди двух и больше прохожих — стража не различает. Кража или удар выдают.
 
 func _hero_hidden() -> bool:
-	return (hero.hide != null and hero.hide["phase"] == "inside") or hero.crowd or hero.cover_t > 0.0 or hero.ride != null
+	return (hero.hide != null and hero.hide["phase"] == "inside") or hero.crowd or hero.cover_t > 0.0 or hero.ride != null and not GolemRide.on(hero)
 
 
 func _in_cover() -> bool:
