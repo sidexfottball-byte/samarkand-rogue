@@ -2044,8 +2044,9 @@ func _update_hound(e: Enemy, dt: float) -> void:
 		if e.fed_t <= 0.0:
 			e.state = "patrol"
 		return
-	var smell := _hound_smells(e)
-	var see := _vision(e)
+	var pact: bool = night.pact(self, e) and e.state != "chase"
+	var smell := not pact and _hound_smells(e)
+	var see := 0.0 if pact else _vision(e)
 	if e.windup > 0.0:
 		e.windup -= dt
 		if e.windup <= 0.0:
@@ -2139,6 +2140,8 @@ func _kick(aim: Vector2) -> void:
 	else:
 		_float("Пинок!", best.pos + Vector2(-30, -100), Color("ffe08a"))
 	if best.state != "chase":
+		if night.pact(self, best):
+			_set_chase(best)
 		best.alert = 1.0
 		best.last_seen = h.pos
 	stat["kicks"] = int(stat.get("kicks", 0)) + 1
@@ -3821,6 +3824,8 @@ func _hero_strike() -> void:
 		var d := to.length()
 		if d > float(w["range"]) + 14.0:
 			continue
+		if night.on and night.spares(self, e, float(w["range"])):
+			continue
 		if spin:
 			if d > float(w["range"]) + 24.0:
 				continue
@@ -3929,7 +3934,7 @@ func _smash(p: Dictionary, dir: Vector2) -> void:
 # вплотную со спины: тихо придушить, чем бы вор ни был вооружён
 func _quiet_takedown(reach: float) -> bool:
 	for e: Enemy in enemies:
-		if e.dead or _is_civ(e) or e.state == "chase" or e.alert >= 0.95 or e.type == "hound":
+		if e.dead or _is_civ(e) or e.state == "chase" or e.alert >= 0.95 or e.type == "hound" or night.pact(self, e):
 			continue
 		var to := e.pos - hero.pos
 		if to.length() < reach and _angle_diff(e.face, to.angle()) < _behind_angle():
@@ -5023,7 +5028,13 @@ func _update_enemy(e: Enemy, dt: float) -> void:
 		_update_chase(e, dt, see)
 		return
 	var gain := 1.9 * _vig()
-	if _wearing("uniform") and not hero.burned and not wanted and not _crime_now() and not e.gang:
+	var pact: bool = night.pact(self, e)      # дэв рядом: страже не до вора (night.gd)
+	if pact:
+		if _crime_now():
+			gain *= 2.5
+		else:
+			see = 0.0
+	elif _wearing("uniform") and not hero.burned and not wanted and not _crime_now() and not e.gang:
 		# в форме свой: стражник не поднимает тревогу на вид, но вблизи присматривается к лицу
 		if see > 0.0 and e.pos.distance_to(hero.pos) < 120.0:
 			e.recog += dt
@@ -5048,7 +5059,7 @@ func _update_enemy(e: Enemy, dt: float) -> void:
 	# второй вор: если его видно лучше, стражник следит за ним
 	e.chase_p2 = false
 	var see2 := _vision_p2(e)
-	if _is_day() and not wanted and (p2 == null or p2["steal"] == null):
+	if (_is_day() or pact) and not wanted and (p2 == null or p2["steal"] == null):
 		see2 = 0.0
 	if see2 > see:
 		see = see2
@@ -6688,6 +6699,8 @@ func draw_hud(c: CanvasItem) -> void:
 	var hs := ""
 	if hero.hide != null and hero.hide["phase"] == "inside":
 		hs = "E — вылезти"
+	elif night.sign_text(self) != "":
+		hs = night.sign_text(self)
 	elif hero.crowd:
 		hs = ""      # достаточно зелёного кольца под вором
 	elif hero.cover_t > 0.0:
@@ -7053,7 +7066,7 @@ func _is_civ(e: Enemy) -> bool:
 # вор сейчас делает что-то, за что хватают: тянет товар, обчищает карман, взламывает, бьёт
 func _crime_now() -> bool:
 	var h := hero
-	return h.steal != null or h.pick != null or h.atk_t > 0.0
+	return h.steal != null or h.pick != null or h.atk_t > 0.0 and not night.truce(self)      # бить дэва не преступление
 
 
 func _trade_stall(tx: float, ty: float, d: Dictionary) -> void:

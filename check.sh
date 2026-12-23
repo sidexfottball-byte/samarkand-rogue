@@ -54,7 +54,7 @@ for part in doors life; do
   mkdir -p "$TMP/h_$part"
   slot; XDG_DATA_HOME="$TMP/h_$part" timeout 300 "$GODOT" --headless --fixed-fps 60 --path . -- --scn --only=houses_test --part=$part >"$TMP/h_$part.log" 2>&1 &
 done
-NIGHT="places clock tricks friend lost fuzz home"
+NIGHT="places clock tricks friend lost fuzz home truce"
 for pl in $NIGHT; do
   mkdir -p "$TMP/n_$pl"
   slot; XDG_DATA_HOME="$TMP/n_$pl" timeout 300 "$GODOT" --headless --fixed-fps 60 --path . -- --scn --only=night_test --place=$pl >"$TMP/n_$pl.log" 2>&1 &

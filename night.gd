@@ -4,6 +4,8 @@ extends RefCounted
 # Обмануть можно вином, дырой, из которой он вылез, и камнем (fool.gd), а ещё он трижды бьётся лбом и сдаётся.
 # Спас — торговец друг: скидка, краденое берёт без вопросов, прячет от погони, изредка держит редкий товар.
 # Не спас — лавка разбита два дня, и цены в этом ряду выше.
+# Пока дэв буянит, у вора со стражей этого места перемирие, а прогнали — ещё минута уйти.
+# Тронул стражника или попался на краже — перемирию конец.
 const TS := 48.0
 const Pix := preload("res://pix.gd")
 const Places := preload("res://places.gd")
@@ -29,6 +31,8 @@ const POUND := 9.0             # один удар дубиной, из ста
 const RUIN := 2                # дней без лавки
 const DEARER := 1.3
 const CHEAPER := 0.8
+const PEACE := 60.0            # столько стража не трогает вора, когда дэва прогнали
+const GRACE := 15.0            # а столько, если лавку не спасли
 const RARE := ["r_iron", "r_plan", "r_script", "r_tumar"]
 const CRY := ["Назад, шайтан!", "Копья держи!", "Зовите мираба!", "Ох и здоров!"]
 
@@ -46,6 +50,8 @@ var place := ""
 var spot := Vector2.ZERO
 var left := 100.0
 var seen := false
+var calm := 0.0                # сколько ещё держится перемирие после драки
+var broke := false             # вор его нарушил
 var stall := {}
 var hole := {}
 var dev = null
@@ -94,6 +100,8 @@ func _clean() -> void:
 	wait = DELAY
 	rest = 0.0
 	seen = false
+	calm = 0.0
+	broke = false
 
 
 # новая вылазка. Ушёл домой посреди ночи, не вступившись, — лавку дэв разбил
@@ -266,6 +274,7 @@ func update(g, dt: float) -> void:
 	for it in leaving:
 		_leave(g, it[0], it[1])
 	leaving = []
+	_keep(g, dt)
 	if not on:
 		if rest > 0.0:
 			rest -= dt
@@ -292,6 +301,7 @@ func update(g, dt: float) -> void:
 				seen = true
 				left = maxf(left, 72.0)
 				_scatter(g)
+				_agree(g)
 		if not seen or not dev in g.enemies:
 			left -= 100.0 / LONG * dt
 		if left <= 0.0:
@@ -615,6 +625,9 @@ func _gone_down(g, e) -> void:
 
 func win(g, line: String) -> void:
 	won = true
+	calm = PEACE
+	if truce(g):
+		_shout(g, "Минута твоя, вор. Уходи!")
 	g._sfx("coin", null, 0.0)
 	var m = stall["m"]
 	m.refuse_t = 0.0
@@ -636,6 +649,7 @@ func lose(g) -> void:
 	var m = stall["m"]
 	left = 0.0
 	won = true
+	calm = GRACE
 	wrecks[m.nm] = [g.day_n, place]
 	_ruin(stall)
 	stall["goods"] = []
@@ -651,6 +665,80 @@ func lose(g) -> void:
 	g._save()
 
 
+# ---------- перемирие ----------
+
+# действует только там, где дэв: в соседних местах стража вора ловит, как всегда
+func truce(g) -> bool:
+	return seen and not broke and (on and not won or calm > 0.0) and g.town != null and not g.houses.on \
+		and g.town.cells[g.town.cell_at(g.hero.pos)]["id"] == place
+
+
+# этот стражник сейчас вора не трогает. Разбойникам закон не писан
+func pact(g, e) -> bool:
+	return truce(g) and not g._is_civ(e) and not e.gang and not e.job.has("fool")
+
+
+# дэв под клинком: удар достаётся ему, а не стражнику рядом
+func spares(g, e, reach: float) -> bool:
+	return on and dev != null and dev in g.enemies and dev.pos.distance_to(g.hero.pos) < reach + 14.0 and pact(g, e)
+
+
+# надпись вверху экрана
+func sign_text(g) -> String:
+	if not truce(g):
+		return ""
+	return "Перемирие со стражей" if on and not won else "Перемирие: ещё %d с" % ceili(calm)
+
+
+func _shout(g, line: String) -> void:
+	var best = null
+	for e in g.enemies:
+		if not e.dead and e.stun <= 0.0 and e.type != "hound" and pact(g, e) and (best == null or e.pos.distance_to(g.hero.pos) < best.pos.distance_to(g.hero.pos)):
+			best = e
+	if best != null and g._in_view(best.pos, 0.0):
+		g._float(line, best.pos + Vector2(-90, -130), Color("9fe4a0"))
+
+
+# дэв страшнее вора: кто гнался, бросает погоню
+func _agree(g) -> void:
+	if not truce(g):
+		return
+	for e in g.enemies:
+		if not e.dead and pact(g, e) and e.state in ["chase", "search", "suspicious"]:
+			e.state = "patrol"
+			e.alert = 0.0
+			e.windup = 0.0
+	_shout(g, "Вор? Потом! Сначала дэв!")
+	g._say("Страже не до тебя: пока дэв здесь, перемирие. Не тронь их и не попадись на краже.", 5.0)
+
+
+func _keep(g, dt: float) -> void:
+	if not seen or broke:
+		return
+	if truce(g):
+		for e in g.enemies:
+			if e.pos.distance_to(g.hero.pos) < 800.0 and pact(g, e) and (e.state == "chase" or e.dead and e.dead_t < 0.2):
+				broke = true
+				g._say("Перемирию конец: стража снова ловит тебя!", 4.0)
+				return
+	if calm > 0.0:
+		var was := truce(g)
+		calm -= dt
+		if calm <= 0.0 and was:
+			g._say("Минута вышла: стража снова ловит тебя." if left > 0.0 else "Перемирие кончилось: стража снова ловит тебя.", 4.0)
+
+
+# драка кончилась, глаза свободны: кражу заметит
+static func _spot(g, e, dt: float) -> bool:
+	var see: float = g._vision(e) if g._crime_now() else 0.0
+	e.alert = e.alert + see * dt * 4.75 if see > 0.0 else maxf(0.0, e.alert - dt)
+	if e.alert < 1.0:
+		return false
+	e.job.erase("brain")
+	g._set_chase(e)
+	return true
+
+
 # ---------- стража вокруг дэва ----------
 
 func ring(g, e, dt: float) -> void:
@@ -658,11 +746,14 @@ func ring(g, e, dt: float) -> void:
 	if e.state == "chase":
 		j.erase("brain")          # вора увидели на краже или он сам полез
 		return
-	e.alert = 0.0
+	if not won:
+		e.alert = 0.0             # дерётся и по сторонам не смотрит
 	e.state = "patrol"
 	e.swing = maxf(0.0, e.swing - dt)
 	if dev == null or dev.gone or won and dev.job["step"] != "sleep":
 		j["brain"] = go
+		return
+	if won and _spot(g, e, dt):
 		return
 	var to: Vector2 = dev.pos - e.pos
 	if e.windup > 0.0:
@@ -688,13 +779,19 @@ func ring(g, e, dt: float) -> void:
 			e.cd = randf_range(1.6, 3.0)
 
 
-# всё кончилось: расходятся, вора в суматохе не ищут
+# всё кончилось: расходятся, вора не трогают, пока не вышла минута
 func go(g, e, dt: float) -> void:
 	if e.state == "chase":
 		e.job.erase("brain")
 		return
-	e.alert = 0.0
 	e.state = "patrol"
+	if _spot(g, e, dt):
+		return
+	if seen and not truce(g) and g._in_view(e.pos, 0.0):
+		e.job.erase("brain")      # снова обычный стражник
+		e.wps = [e.pos]
+		e.base_face = e.face
+		return
 	var out: Vector2 = g.town.cell_of(place)["bell"] * TS if place != "" else e.pos
 	if g._follow(e, out, 95.0, dt) or not g._in_view(e.pos, 200.0):
 		if not g._in_view(e.pos, 60.0):
@@ -785,6 +882,16 @@ func demo(g, n: int) -> void:
 			Fool._to(dev, "puff")
 			var h: Vector2 = hole["pos"]
 			g._noise(h + (h - dev.pos).normalized() * 70.0, 9.0)
+		6, 7:
+			# перемирие: пока дерутся и в последнюю минуту
+			dev.pos = spot + Vector2(-60, 62)
+			Fool._to(dev, "puff" if n == 6 else "sleep")
+			dev.job["cool"] = 99.0
+			for k in 3:
+				men[k].pos = dev.pos + Vector2(cos(men[k].job["a"]) * 165.0, sin(men[k].job["a"]) * 105.0)
+			if n == 7:
+				seen = true
+				win(g, "Дэв уснул, лавка цела!")
 		5:
 			g.places_seen = PLAN.keys() + ["home", "slums", "village"]
 			g.pause.open_map(g)

@@ -52,9 +52,9 @@ static func run(game) -> String:
 	for a in OS.get_cmdline_user_args():
 		if a.begins_with("--place="):
 			part = a.substr(8)
-	for q in {"places": _places, "clock": _clock, "tricks": _tricks, "friend": _friend, "lost": _lost, "fuzz": _fuzz, "home": _home}.keys():
+	for q in {"places": _places, "clock": _clock, "tricks": _tricks, "friend": _friend, "lost": _lost, "fuzz": _fuzz, "home": _home, "truce": _truce}.keys():
 		if part == "" or part == q:
-			{"places": _places, "clock": _clock, "tricks": _tricks, "friend": _friend, "lost": _lost, "fuzz": _fuzz, "home": _home}[q].call()
+			{"places": _places, "clock": _clock, "tricks": _tricks, "friend": _friend, "lost": _lost, "fuzz": _fuzz, "home": _home, "truce": _truce}[q].call()
 	N.restore({})
 	g.runs = runs0
 	g.god = false
@@ -418,3 +418,121 @@ static func _home() -> void:
 			Fool._to(N.dev, "walk")
 			_ok("to_stall_%s_%d" % [id, a], _until(func(): return N.dev.job["step"] == "stall", 500), [((start - N.spot)).round(), (N.dev.pos - N.spot).round(), N.dev.job.get("held"), N.dev.job.get("side_t"), N.dev.job.get("side"), g.lvl.path(N.dev.pos, N.spot + Vector2(-24, 62)).size()])
 	_ok("quick", slow < 500, slow)
+
+
+# обычный стражник рядом с вором, смотрит прямо на него
+static func _watcher(at := Vector2(110, 0)):
+	var e = g._enemy("guard", 0, 0, [])
+	e.pos = Night._free(g, g.hero.pos + at)
+	e.wps = [e.pos]
+	e.face = (g.hero.pos - e.pos).angle()
+	e.base_face = e.face
+	return e
+
+
+static func _stare(e) -> void:
+	e.face = (g.hero.pos - e.pos).angle()
+	e.base_face = e.face
+
+
+# вор у лавки, дэв бьёт её и к вору не лезет, прочих стражников убрали. Рядом один, он смотрит на вора
+static func _fight(id: String, day: int):
+	g.day_n = day
+	N.friends = {}
+	_open(id)
+	N.force = id
+	City._tick()
+	N.dev.job["cool"] = 9999.0
+	N.dev.job["t"] = 9.0
+	City._put(Night._free(g, N.spot + Vector2(120, 210)))
+	g.enemies = g.enemies.filter(func(q): return q.job.has("brain") or g._is_civ(q))
+	var e = _watcher()
+	e.state = "chase"
+	e.last_seen = g.hero.pos
+	City._tick(2)
+	return e
+
+
+# перемирие: пока дэв здесь, стража вора не трогает, потом даёт минуту; удар или кража его рвут
+static func _truce() -> void:
+	N.restore({})
+	for k in 7:
+		var id: String = Night.ORDER[k]
+		var e = _fight(id, 300 + k * 4)
+		_ok("agree_" + id, N.truce(g) and e.state != "chase" and N.sign_text(g) == "Перемирие со стражей", [N.seen, N.broke, e.state, N.sign_text(g)])
+		for i in 250:
+			_stare(e)
+			N.left = 90.0
+			City._tick()
+		_ok("spared_" + id, e.state != "chase" and N.truce(g) and g._vision(e) > 0.0, [e.state, N.broke, g._vision(e), g.hero.pos.distance_to(e.pos)])
+		# прогнали: идёт минута, и она кончается
+		N.win(g, "")
+		_ok("minute_" + id, N.sign_text(g) == "Перемирие: ещё 60 с", N.sign_text(g))
+		N.dev.gone = true
+		for i in 2900:
+			if i % 10 == 0:
+				_stare(e)
+			City._tick()
+		_ok("kept_" + id, e.state != "chase" and N.truce(g), [e.state, N.calm, N.broke])
+		_ok("ends_" + id, _until(func(): return not N.truce(g), 150) and N.sign_text(g) == "", N.calm)
+		_ok("again_" + id, _until(func(): _stare(e); return e.state == "chase", 400), [e.state, e.alert, g._vision(e), g.hero.pos.distance_to(e.pos)])
+	# в соседнем месте стража ловит, как всегда
+	var e = _fight("bazaar", 340)
+	var far: Vector2 = g.town.cell_of("mahalla")["start"] * TS
+	City._put(Night._free(g, far))
+	g.enemies = g.enemies.filter(func(q): return g._is_civ(q))
+	e = _watcher()
+	_ok("only_here", not N.truce(g) and N.sign_text(g) == "" and _until(func(): _stare(e); return e.state == "chase", 400), [N.truce(g), e.state])
+	# кража на глазах
+	e = _fight("craft", 344)
+	g.hero.steal = {"kind": "prop", "obj": N.stall, "t": 99.0, "total": 99.0}
+	_ok("caught", _until(func(): _stare(e); return N.broke, 300) and not N.truce(g), [e.state, e.alert])
+	g.hero.steal = null
+	# после драки кражу видят и те, кто дрался
+	e = _fight("craft", 348)
+	e.gone = true
+	g.enemies.erase(e)
+	N.win(g, "")
+	N.dev.gone = true
+	City._tick(2)
+	var m = N.men[0]
+	m.pos = Night._free(g, g.hero.pos + Vector2(100, 0))
+	City._tick(20)
+	_ok("walks_by", m.state != "chase" and N.truce(g), m.state)
+	g.hero.steal = {"kind": "prop", "obj": N.stall, "t": 99.0, "total": 99.0}
+	_ok("caught_after", _until(func(): m.pos = Night._free(g, g.hero.pos + Vector2(100, 0)); _stare(m); return N.broke, 300) and m.state == "chase", [m.state, m.alert])
+	g.hero.steal = null
+	# ударил, пнул, убил — перемирию конец
+	for how in ["hit", "kick", "kill"]:
+		e = _fight("registan", 352)
+		g.hero.face = (e.pos - g.hero.pos).angle()
+		match how:
+			"hit":
+				g._hurt_enemy(e, 1, Vector2.RIGHT, 0.0)
+			"kick":
+				e.pos = Night._free(g, g.hero.pos + Vector2(50, 0))
+				g._kick(e.pos)
+			"kill":
+				g._kill_enemy(e, true)
+		City._tick(2)
+		_ok("broke_" + how, N.broke and not N.truce(g), [e.state, e.dead])
+	# замах по дэву стражника рядом не задевает, и прохожие на это не кричат
+	e = _fight("rich", 360)
+	N.men[0].pos = N.dev.pos + Vector2(20, 10)
+	City._put(N.dev.pos + Vector2(0, 55))
+	var hp: int = N.men[0].hp
+	for i in 6:
+		g.inp["aim"] = N.dev.pos
+		g.inp["attack"] = true
+		City._tick()
+		_ok("no_crime", not g._crime_now())
+		g.inp["attack"] = false
+		City._tick(25)
+	_ok("spares", not N.men[0].dead and N.men[0].hp == hp and N.truce(g), [N.men[0].hp, N.broke])
+	# лавку не спас: четверть минуты
+	e = _fight("caravan", 364)
+	N.lose(g)
+	_ok("grace", N.sign_text(g) == "Перемирие: ещё 15 с", N.sign_text(g))
+	# на другой вечер всё сначала
+	e = _fight("caravan", 368)
+	_ok("fresh", N.truce(g) and not N.broke)
