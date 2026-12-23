@@ -1200,7 +1200,7 @@ func _new_run(begin_excursion: bool = true) -> void:
 
 # В настоящей игре вор выходит в общий город. Уроки, проверки и снимки могут открыть один район отдельно.
 func _use_city() -> bool:
-	return city_on or live and not scn and start_district == 0
+	return not school.active and (city_on or live and not scn and start_district == 0)
 
 
 # загрузка района: карта, предметы, стража, свет. Герой и его добыча переходят как есть.
@@ -10239,6 +10239,10 @@ func _story_check() -> void:
 func _story_play(id: String) -> void:
 	var sd: Dictionary = _scene_def(id)
 	scene = {"id": id, "lines": (sd["lines"] as Array).duplicate(), "i": 0, "choice": sd.get("choice", []), "picked": ""}
+	# клавиша, которой начали игру, не должна сразу перелистнуть первую строку
+	for k in [KEY_ENTER, KEY_E, KEY_SPACE]:
+		if Input.is_key_pressed(k):
+			prev_keys[k] = true
 	if ILLUMINATED_STORIES.has(id):
 		scene.opened_at = time
 		scene.page_at = time
