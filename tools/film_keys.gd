@@ -79,6 +79,16 @@ func _step(line: String) -> void:
 			var at: Vector2 = (g.hero.pos + Vector2(float(q[1]), float(q[2]))) / 48.0 - g.build_off
 			var e = g._enemy(q[0], at.x, at.y, [at], PI)
 			if q.size() > 3: g._set_chase(e)
+		"foe":     # foe кости|телёнок..,dx,dy — ночная тварь рядом (prowl.gd)
+			var q := w[1].split(",")
+			g.Prowl.spawn(g, q[0], g.hero.pos + Vector2(float(q[1]), float(q[2])))
+		"pet":     # pet вид,ступень — зверь рядом с вором
+			var q := w[1].split(",")
+			g.hero.pets.append({"kind": q[0], "owner": "", "hid": -1, "lv": int(q[1]), "own": true, "mine": true, "with": true, "pos": g.hero.pos + Vector2(-50, 10)})
+		"mate":
+			g.Mate.have = true
+			g.Mate.pos = g.hero.pos
+		"knows": for k in g.Weak.LIST: g.Weak.known[k] = true
 		"arm": g.hero.weapon = null if w[1] == "-" else {"id": w[1], "dur": 99, "max": 99, "src": "film"}
 		"kit":
 			g.kits_own = [w[1]]
