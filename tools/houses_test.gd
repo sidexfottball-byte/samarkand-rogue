@@ -88,6 +88,7 @@ static func run(game) -> String:
 	if part != "life":
 		_every()
 		_street()
+		_facade()
 		_order()
 		_roof()
 	if part != "doors":
@@ -175,6 +176,27 @@ static func _flood(from: Vector2) -> Dictionary:
 		for v: Vector2i in [Vector2i.LEFT, Vector2i.RIGHT, Vector2i.UP, Vector2i.DOWN]:
 			list.append(t + v)
 	return seen
+
+
+# фасад сам говорит, что это за дом и где у него дверь: внутри то же самое
+static func _facade() -> void:
+	var f: Dictionary = {}
+	for d in hs.doors:
+		if d["kind"] == "poor" and d["site"].is_empty():
+			for q in g.town.fronts_all:
+				if "%d_%d" % [q["p"].x, q["p"].y] == d["id"]:
+					f = q
+			break
+	f["kind"] = "balahana"
+	f["door"] = 25
+	hs.settle(g)
+	for d in hs.doors:
+		if d["id"] == "%d_%d" % [f["p"].x, f["p"].y]:
+			_ok("facade_kind", d["kind"] == "upper", d["kind"])
+			_ok("facade_door", not d["painted"] or is_equal_approx(d["at"].x, f["p"].x * 3.0 + 37.0), d["at"])
+	f.erase("kind")
+	f.erase("door")
+	hs.settle(g)
 
 
 # дверь открывается клавишей, стража на улице видит нормально, снаружи ничего не стоит на месте

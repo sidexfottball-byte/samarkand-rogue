@@ -14,6 +14,8 @@ const Alleys := preload("res://alleys.gd")
 const Caravan := preload("res://caravan.gd")
 
 const NAMES := {"poor": "Дом бедняка", "upper": "Дом с балаханой", "rich": "Дом богача", "tea": "Чайхана", "bath": "Баня"}
+# вид дома может задать фасад (city.gd: kind, door): тогда снаружи и внутри одно и то же, а дверь уже нарисована
+const LOOKS := {"poor": "poor", "balahana": "upper", "rich": "rich", "tea": "tea", "bath": "bath"}
 const DOORS := {"poor": "door_poor", "rich": "door_rich", "tea": "door_tea", "bath": "door_bath"}
 # сколько из десяти домов бедные и богатые, остальные с балаханой
 const MIX := {"rich": [0, 7], "slums": [10, 0], "village": [8, 0], "oldgrave": [8, 0], "craft": [4, 1], "bazaar": [2, 3], "registan": [2, 3], "gur": [5, 2], "caravan": [5, 1]}
@@ -133,18 +135,19 @@ func settle(g) -> void:
 		var c: Dictionary = town.cells[town.cell_at(base + Vector2(96, 24))]
 		if c["id"] in SHUT and town.room_name_at(tile.x, tile.y) == "garden" or town.room_name_at(tile.x, tile.y) in NO_ROOM:
 			continue
-		var d := {"id": "%d_%d" % [f["p"].x, f["p"].y], "cell": c["id"], "seed": int(f["seed"]), "kind": "", "trade": "", "at": Vector2.ZERO, "site": []}
+		var d := {"id": "%d_%d" % [f["p"].x, f["p"].y], "cell": c["id"], "seed": int(f["seed"]), "kind": "", "trade": "", "at": Vector2.ZERO, "site": [], "painted": false}
 		for s in sites:
 			if s[2] >= 0 and absf(s[0].y - base.y - 24.0) < 30.0 and s[0].x > base.x and s[0].x < base.x + 192.0:
 				d["at"] = s[0]
 				d["site"] = [s[1], s[2]]
 				d["trade"] = Plans.TRADES[s[3]]
 				d["kind"] = {"coins": "rich", "tea": "tea", "garden": "poor"}.get(d["trade"], "upper")
+		d["kind"] = LOOKS.get(f.get("kind", ""), d["kind"])
 		if d["site"].is_empty():
 			var best := -1.0
-			for n in 3:
+			for n in range(-1 if f.has("door") else 0, 3):
 				var k := (n + int(f["seed"])) % 3
-				var at := base + Vector2(38 + 57 * k, 24)
+				var at := base + Vector2(38 + 57 * k if n >= 0 else int(float(f["door"]) * 1.5), 24)
 				var room := 90.0
 				for s in sites:
 					room = minf(room, absf(s[0].x - at.x) * 0.9 if absf(s[0].y - at.y) < 40.0 else 90.0)
@@ -158,6 +161,9 @@ func settle(g) -> void:
 				if room > best + 4.0:
 					best = room
 					d["at"] = at
+					d["painted"] = n < 0
+				if n < 0 and room >= 26.0:
+					break                 # к нарисованной двери можно подойти: она и есть вход
 			if best < 26.0:
 				continue
 		if not by_cell.has(c["id"]):
@@ -217,7 +223,7 @@ func draw_street(g, c: CanvasItem) -> void:
 		for x in range(a.x, b.x + 1):
 			for d in near_map.get(Vector2i(x, y), []):
 				var foot := Vector2(d["at"].x, floorf(d["at"].y / TS) * TS + 5.0)
-				if d["site"].is_empty():
+				if d["site"].is_empty() and not d["painted"]:
 					if DOORS.has(d["kind"]):
 						Art.spr(c, DOORS[d["kind"]], foot)
 					else:
