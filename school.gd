@@ -115,6 +115,8 @@ func _restore(g) -> void:
 func finish(g, skipped: bool) -> void:
 	_restore(g)
 	g.tutor.after_school(skipped)
+	if g.first_out:
+		g.clock = g.FIRST_EVENING - 60.0       # уроки кончились под вечер
 	g._enter_lair()
 	g._save()
 	if skipped:

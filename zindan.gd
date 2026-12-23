@@ -250,6 +250,12 @@ func hud(g, c) -> void:
 	c.draw_string(f, Vector2(42, 48), "Зиндан: %s" % g._days(int(g.jail["days"])), HORIZONTAL_ALIGNMENT_LEFT, -1, 20, Color("ff8a70"))
 	g._draw_sun_icon(c, Vector2(54, 66))
 	c.draw_string(f, Vector2(76, 72), "день %d, %s" % [g.day_n, g._clock_text()], HORIZONTAL_ALIGNMENT_LEFT, 150.0, 14, Color(1, 1, 1, 0.75))
+	# что вообще можно сделать, чтобы выйти
+	var way := "Отпереть дверь: ключ у тебя" if key else ("День: дать монет надзирателю у решётки или ждать ночи у окошка" if g._clock_is_day() \
+		else "Ночь: стащить ключ у спящего надзирателя или копать пол в углу")
+	var ww := f.get_string_size(way, HORIZONTAL_ALIGNMENT_LEFT, -1, 16).x
+	c.draw_rect(Rect2(640.0 - ww / 2.0 - 12.0, 28, ww + 24.0, 28), Color(0, 0, 0, 0.55))
+	c.draw_string(f, Vector2(640.0 - ww / 2.0, 47), way, HORIZONTAL_ALIGNMENT_LEFT, -1, 16, Color("f0dcae"))
 	var o := nearest(objects(g))
 	if not o.is_empty() and lock.is_empty():
 		var s := "E  " + String(o["verb"])

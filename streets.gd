@@ -801,13 +801,13 @@ func _doors_on(g,c) -> void:
 		Pix.spr(c,"roof_ladder",p+Vector2(6,12),3,(1 if tall else 0)+(2 if ordered(i) else 0))
 		if g.heat>0:
 			# листовка: кого ищут и сколько дают
-			var paper := p+Vector2(30 if doors[i].x<p.x else -114,-120)
-			c.draw_rect(Rect2(paper-Vector2(2,2),Vector2(84,108)),INK)
-			c.draw_rect(Rect2(paper,Vector2(80,104)),Color("e1bb83"))
-			label(c,paper+Vector2(0,17),"РОЗЫСК",15,Color("8a1f1f"),80)
-			c.draw_rect(Rect2(paper+Vector2(10,22),Vector2(60,2)),Color("8a1f1f"))
-			Pix.spr(c,"rig:hero:down:idle",paper+Vector2(40,80),2,0,false,Color("815035"))
-			label(c,paper+Vector2(0,97),"%d монет"%(25*g.heat),14,INK,80)
+			var paper := p+Vector2(26 if doors[i].x<p.x else -72,-82)
+			c.draw_rect(Rect2(paper-Vector2(2,2),Vector2(50,62)),INK)
+			c.draw_rect(Rect2(paper,Vector2(46,58)),Color("e1bb83"))
+			label(c,paper+Vector2(0,10),"РОЗЫСК",9,Color("8a1f1f"),46)
+			c.draw_rect(Rect2(paper+Vector2(5,13),Vector2(36,1)),Color("8a1f1f"))
+			Pix.spr(c,"rig:hero:down:idle",paper+Vector2(23,44),1,0,false,Color("815035"))
+			label(c,paper+Vector2(0,55),"%d"%(25*g.heat),11,INK,46)
 	if event_time>0 and not doors.is_empty() and not g.clean_shot:
 		person(c,["citizen_w","citizen2","elder"][event],event_pos,Vector2.ZERO,g.time)
 		label(c,event_pos+Vector2(-5,-87),"!",25,TEAL)

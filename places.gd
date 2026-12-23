@@ -516,11 +516,12 @@ static func _stash(g, x: float, y: float, value: int) -> void:
 		p["taken"] = true
 		p["kind"] = "deco"
 		p["open"] = true
-		gm.hero.coins += value
+		var sum: int = gm.runes.coins(gm, value)
+		gm.hero.coins += sum
 		gm.stat["loot"] += 1
 		gm._fx_coins(p["pos"])
 		gm._sfx("coin", null, -3.0)
-		gm._float("Тайник: +%d" % value, p["pos"] + Vector2(-40, -60), Color("f4d03f")))
+		gm._float("Тайник: +%d" % sum, p["pos"] + Vector2(-40, -60), Color("f4d03f")))
 
 
 static func _slums(g) -> void:

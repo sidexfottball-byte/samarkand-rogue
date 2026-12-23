@@ -28,6 +28,23 @@ const LOOK := {
 	"guard": {"skin": Color("d39a6c"), "hair": Color("2a1a12"), "eye": Color("5a3a22"), "robe": Color("b8392b"), "trim": Color("f2c230"), "cloth": "mail", "hat": "turban", "cap": Color("efe2c0"), "gem": Color("2ec4d6"), "beard": "mustache", "stern": true, "field": Color("2a3a4a")},
 	"mother": {"like": "trader_w", "robe": Color("3f5fa0"), "cap": Color("e9eef6"), "eye": Color("3f8f7c"), "trim": GOLD, "field": Color("5a2a1e")},
 	"maid": {"like": "trader_w", "robe": Color("6a3f8a"), "cap": Color("e79ab0"), "eye": Color("6a4326"), "field": Color("24484a")},
+	# торговцы: наряд тот же, что у фигурки, а лицо у каждого своё
+	"Оружейник Карим": {"like": "merchant", "skin": Color("b97d50"), "hair": Color("1a100d"), "eye": Color("4a3420"), "beard": "mustache", "stout": 0, "stern": true, "field": Color("5a2320")},
+	"Сабельник Искандар": {"like": "merchant", "skin": Color("e0ab7c"), "hair": Color("6a3a20"), "eye": Color("3f7f8c"), "beard": "goatee", "stout": 0, "stern": true, "field": Color("24405a")},
+	"Ткач Шерзод": {"like": "merchant", "skin": Color("e2b088"), "hair": Color("3a2418"), "eye": Color("5a7a3a"), "beard": "", "stout": 0, "young": true, "field": Color("5a2a4a")},
+	"Шёлковник Мирзо": {"like": "merchant", "skin": Color("d8a072"), "hair": Color("cfc6b6"), "eye": Color("5a5a4a"), "beard": "goatee", "stout": 1, "old": true, "field": Color("3a2f6a")},
+	"Халвачи Навруз": {"like": "merchant", "skin": Color("dca577"), "hair": Color("4a2a1a"), "eye": Color("7a5a2a"), "beard": "mustache", "stout": 2, "field": Color("8a5a1e")},
+	"Щитник Тахир": {"like": "smith", "skin": Color("d39a6c"), "hair": Color("7a3f20"), "eye": Color("3f7f6c"), "stout": 2, "field": Color("24405a")},
+	"Ножовщик из Чуста": {"like": "smith", "skin": Color("c98f62"), "hair": Color("20130f"), "eye": Color("4a6fa0"), "beard": "mustache", "stout": 0, "stern": true, "field": Color("2a5a4a")},
+	"Гончар Мумин": {"like": "smith", "skin": Color("b97d50"), "hair": Color("d8d0c0"), "eye": Color("6a5a3a"), "beard": "long", "stout": 0, "old": true, "field": Color("6a3a1e")},
+	"Пекарь Тургун": {"like": "cook", "skin": Color("e2b189"), "hair": Color("5a3420"), "eye": Color("5a7a3a"), "beard": "full", "stout": 2, "field": Color("5a2320")},
+	"Шашлычник Гулям": {"like": "cook", "skin": Color("b97d50"), "hair": Color("1a100d"), "eye": Color("4a3420"), "beard": "goatee", "stout": 0, "young": true, "field": Color("24484a")},
+	"Книжник Сабир": {"like": "elder", "skin": Color("e0b48a"), "hair": Color("8a8478"), "eye": Color("4a6fa0"), "beard": "goatee", "stout": 0, "field": Color("1f4a5a")},
+	"Свечник Ориф": {"like": "elder", "skin": Color("b98058"), "hair": Color("f0ece2"), "eye": Color("7a5a2a"), "beard": "full", "stout": 1, "field": Color("6a4a1e")},
+	"Зухра-опа": {"like": "trader_w", "skin": Color("cf9668"), "hair": Color("1a100d"), "eye": Color("6a4326"), "stout": 1, "field": Color("5a2a4a")},
+	"Ковровщица Ойдин": {"like": "trader_w", "skin": Color("d8a47a"), "hair": Color("b8b0a4"), "eye": Color("5a5a4a"), "old": true, "field": Color("6b2f1e")},
+	"Пряничная Саодат": {"like": "trader_w", "skin": Color("ecc09a"), "hair": Color("7a3f20"), "eye": Color("3f7f8c"), "young": true, "stout": 1, "field": Color("8a5a1e")},
+	"Водонос Хуршида": {"like": "trader_w", "skin": Color("c48a5c"), "hair": Color("20130f"), "eye": Color("3f8f7c"), "young": true, "field": Color("1f4a5a")},
 }
 const WHO := {"Мать": "mother", "Ходжа Салим": "merchant", "Мирзо-домла": "elder", "Карим": "citizen2", "Нигора": "maid", "Зулмат-бек": "emir"}
 static var _cache := {}
@@ -40,7 +57,29 @@ static func tex(who: String, mood := "calm", blink := false) -> ImageTexture:
 	return _cache[key]
 
 
+# торговец со своим лицом или общий облик его наряда
+static func face_of(nm: String, style: String) -> String:
+	return nm if LOOK.has(nm) else style + "/" + nm
+
+
+# приезжий купец: наряд его, а кожа, волосы, глаза и борода выпадают по имени, всегда одни и те же
+static func _guest(who: String) -> Dictionary:
+	var l: Dictionary = look(who.get_slice("/", 0)).duplicate()
+	var n := absi(hash(who.get_slice("/", 1)))
+	l["skin"] = [Color("e2b189"), Color("d39a6c"), Color("c08458"), Color("a86e46"), Color("e8bb92")][n % 5]
+	l["eye"] = [Color("6a4326"), Color("3f7f6c"), Color("4a6fa0"), Color("4a3420"), Color("7a5a2a")][n / 5 % 5]
+	l["field"] = [Color("24405a"), Color("5a2a4a"), Color("24484a"), Color("6a3a1e"), Color("3a2f6a")][n / 25 % 5]
+	if not l.get("old", false):
+		l["hair"] = [Color("1a100d"), Color("3a2418"), Color("5a3420"), Color("2c1b16")][n / 125 % 4]
+	if not l.get("woman", false):
+		l["beard"] = ["full", "mustache", "goatee", "long"][n / 500 % 4]
+		l["stout"] = n / 2000 % 3
+	return l
+
+
 static func look(who: String) -> Dictionary:
+	if "/" in who:
+		return _guest(who)
 	var l: Dictionary = LOOK.get(who, LOOK["citizen"])
 	if l.has("like"):
 		var m: Dictionary = (LOOK[l["like"]] as Dictionary).duplicate()

@@ -212,7 +212,7 @@ static func _dig(g, p: Dictionary) -> void:
 	if found == g.day_n or stash_of(g.day_n)[0] != p["place"]:
 		return
 	found = g.day_n
-	var sum: int = 45 + randi() % 26
+	var sum: int = g.runes.coins(g, 45 + randi() % 26)
 	g.hero.coins += sum
 	g.stat["loot"] += 1
 	g._sfx("scrape", p["pos"], -4.0)

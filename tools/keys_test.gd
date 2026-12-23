@@ -108,6 +108,18 @@ func _go() -> void:
 	await _wait(1.0)
 	_ok("skip", g.mode == "lair" and not g.school.active, g.mode)
 	await _read()
+	# первый выход: вечер, светло, своя дверь за спиной; ею же и домой
+	await _wait(1.0)
+	await _key(KEY_W, 0.6)
+	await _key(KEY_E)
+	await _wait(1.5)
+	_ok("first_evening", g.mode == "play" and g.town != null and g.lvl.key == "home" and _stands() and g._is_day() and g.clock >= g.FIRST_EVENING and g.clock < g.FIRST_EVENING + 10.0, [g.mode, g.lvl.key, g.clock])
+	_ok("door_near", g.hero.pos.distance_to((g.town.cell_off("home") + Vector2(40.0, 14.6)) * TS) < 220.0, g.hero.pos / TS)
+	await _key(KEY_W, 0.35)
+	await _key(KEY_E)
+	await _wait(1.0)
+	_ok("back_home", g.mode == "lair", g.mode)
+	await _read()
 	# рассвет в логове: день сменился
 	var day: int = g.day_n
 	g.clock = g.CYCLE - 0.5
@@ -120,6 +132,8 @@ func _go() -> void:
 	_ok("city", g.mode == "play" and g.town != null and _stands(), [g.mode, g.lvl.key, g.hero.pos / TS])
 	_ok("goal_line", g.msgs.all(func(m): return not "северн" in String(m["text"])), g.msgs)
 	_corner()
+	_small()
+	await _house()
 	# пауза, меню и снова «Играть»
 	await _key(KEY_ESCAPE)
 	await _wait(0.5)
@@ -141,6 +155,38 @@ func _read() -> void:
 			return
 		await _key(KEY_E)
 		await _wait(0.2)
+
+
+# лица у торговцев разные, руна золота действует и на сундуки
+func _small() -> void:
+	var P = load("res://portrait.gd")
+	var faces := {}
+	for d in g.STALL_TRADERS:
+		faces[P.make(P.face_of(d["name"], d["style"])).get_data()] = true
+	_ok("own_faces", faces.size() == g.STALL_TRADERS.size(), faces.size())
+	var had: Dictionary = g.hero.runes.duplicate()
+	g.hero.runes["oltin"] = 2
+	var was: int = g.hero.coins
+	g._open_chest({"kind": "chest", "value": 40, "pos": g.hero.pos, "taken": false, "label": ""})
+	_ok("gold_rune_chest", g.hero.coins - was == 60, g.hero.coins - was)
+	g.hero.runes = had
+
+
+# пока стража обыскивает дом, вор ещё не «просто прохожий»
+func _house() -> void:
+	var at: Vector2 = g.hero.pos
+	g.houses.enter(g, g.houses.doors[0])
+	await _wait(0.3)
+	g.wanted = true
+	g.wanted_t = 0.05
+	g.houses.cop_t = 5.0
+	await _wait(0.5)
+	_ok("still_wanted", g.wanted and g.houses.on, [g.wanted, g.houses.on])
+	g.houses.cop_t = -1.0
+	g.wanted = false
+	g.houses.leave(g)
+	g.hero.pos = at
+	await _wait(0.3)
 
 
 # кто встал вплотную к вещи, до того всё равно есть дорога

@@ -44,7 +44,7 @@ func current(g) -> String:
 func text(g) -> String:
 	if STEPS[step][1] == "goal":
 		if g.town != null:
-			return "Бери всё, что плохо лежит, и неси домой. M — карта, стрелка под часами ведёт к дому"
+			return "Бери, что плохо лежит, и неси домой. M — карта, стрелка под часами ведёт к дому"
 		if g.lvl.key != "bazaar":
 			return "Цель: забрать добычу и уйти с ней через ворота или люк"
 		if g.hero.key:

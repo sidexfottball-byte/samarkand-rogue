@@ -96,12 +96,12 @@ static func answer(g, q: Dictionary) -> void:
 	var p: Dictionary = q["jug_of"]
 	var j: Dictionary = p["jug"]
 	if q["name"] == j["ask"]["a"][0]:
-		g._float("Верно!", p["pos"] + Vector2(-30, -190), Color("9fe4ff"))
+		g._float("Верно!", p["pos"] + Vector2(-30, -222), Color("9fe4ff"))
 		g._sfx("coin", null, 0.0)
 		reward(g, p)
 	else:
 		_clear(p)
-		g._float("Ха! Не угадал!", p["pos"] + Vector2(-70, -190), Color("ff8a6a"))
+		g._float("Ха! Не угадал!", p["pos"] + Vector2(-70, -222), Color("ff8a6a"))
 		fight(g, p)
 
 
@@ -202,7 +202,7 @@ static func end(g, e) -> void:
 	g.shake = 0.5
 	g._sfx("whoosh", e.pos, 0.0)
 	g._fx_burst(e.pos + Vector2(0, -60), 36, Color("5aa8ff"), 260.0, 1.0)
-	g._float("Твоя взяла, вор!", p["pos"] + Vector2(-80, -190), Color("9fe4ff"))
+	g._float("Твоя взяла, вор!", p["pos"] + Vector2(-80, -222), Color("9fe4ff"))
 	reward(g, p)
 
 

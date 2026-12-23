@@ -80,6 +80,7 @@ const DAWN_END := 90.0
 const DAY_END := 690.0
 const DUSK_END := 780.0
 const DAY_START := 140.0      # выход «днём», если сейчас ночь: утро, 08:00
+const FIRST_EVENING := 660.0  # первый выход новой игры: у своей двери, 18:24, ещё светло
 const NIGHT_START := 803.4    # выход «ночью», если сейчас день: вечер, 21:00
 
 # Логово как дом: комнаты открываются за деньги, в каждой места под свою мебель.
@@ -587,6 +588,7 @@ var lock_msg_t := 0.0
 var bahshi: Enemy = null
 var hunger := 100.0           # сытость вора (сохраняется)
 var clock := 400.0            # время суток в секундах цикла (сохраняется)
+var first_out := false        # новая игра, вор ещё ни разу не выходил из логова (сохраняется)
 var day_n := 1                # какой по счёту день
 var was_day := false          # днём на ярмарке: заметить, когда сядет солнце
 var sleep_t := 0.0            # затемнение, пока вор спит в логове
@@ -929,6 +931,7 @@ func _load_save() -> void:
 					pantry.append({"id": String(it["id"]), "day": int(it.get("day", 1))})
 			garden_day = int(d.get("garden_day", day_n))
 			dest = String(d.get("dest", "bazaar"))
+			first_out = bool(d.get("first_out", false))
 			if not (dest in DISTRICTS) or dest in ["school", "deep"]:
 				dest = "home"
 			for id in d.get("seen", []):
@@ -1031,7 +1034,7 @@ func _save() -> void:
 		return      # на уроке вещи и деньги ненастоящие
 	if mode == "lair":
 		_remember_stock_hand()
-	var data := JSON.stringify({"streets": streets.data(), "houses": houses.data(), "tutor": tutor.data(), "bank": bank, "runs": runs, "up": up, "day": daytime, "blades": blades_own, "scripts": scripts, "hunger": hunger, "clock": clock, "day_n": day_n, "rooms": rooms_open, "furn": furn_stock, "placed": placed, "rested": rested, "clothes": clothes_own, "worn": worn, "stash": stash, "heat": heat, "hot_stock": hot_stock, "hot_slots": hot_slots, "jail": jail, "beds": beds, "pantry": pantry, "garden_day": garden_day, "pen": pen, "dest": dest, "seen": places_seen, "name": hero_name, "story": story, "diff": difficulty, "kit": kit, "kits": kits_own, "inv": stock_inv, "inventory_hand": stock_hand, "larder": larder, "furn_pos": furn_pos,"hall_v2":true, "decor": decor, "sling_start": true, "music": music_on, "smith": smithy.data(), "runes": runes.data(), "strangers": Strangers.data(), "night": night.data()})
+	var data := JSON.stringify({"streets": streets.data(), "houses": houses.data(), "tutor": tutor.data(), "bank": bank, "runs": runs, "up": up, "day": daytime, "blades": blades_own, "scripts": scripts, "hunger": hunger, "clock": clock, "day_n": day_n, "rooms": rooms_open, "furn": furn_stock, "placed": placed, "rested": rested, "clothes": clothes_own, "worn": worn, "stash": stash, "heat": heat, "hot_stock": hot_stock, "hot_slots": hot_slots, "jail": jail, "beds": beds, "pantry": pantry, "garden_day": garden_day, "pen": pen, "dest": dest, "first_out": first_out, "seen": places_seen, "name": hero_name, "story": story, "diff": difficulty, "kit": kit, "kits": kits_own, "inv": stock_inv, "inventory_hand": stock_hand, "larder": larder, "furn_pos": furn_pos,"hall_v2":true, "decor": decor, "sling_start": true, "music": music_on, "smith": smithy.data(), "runes": runes.data(), "strangers": Strangers.data(), "night": night.data()})
 	# пишем рядом и подменяем: свет погас посреди записи — старое сохранение цело
 	var f := FileAccess.open(save_path + ".new", FileAccess.WRITE)
 	if f == null:
@@ -1188,6 +1191,12 @@ func _new_run(begin_excursion: bool = true) -> void:
 		hero.holster = true
 	# днём вор берёт из тайника кошелёк на покупки (при смерти пропадёт вместе с добычей)
 	hero.purse0 = 0
+	# первый выход: вечер, ещё светло, ночь придёт сама. Кто проспал дома, выходит в своё время
+	var first_eve := first_out and begin_excursion and _use_city() and day_n == 1 and clock < DAY_END
+	if begin_excursion and _use_city():
+		first_out = false
+	if first_eve and clock < FIRST_EVENING:
+		clock = FIRST_EVENING
 	var to_d: int = start_district if start_district != 0 else maxi(0, DISTRICTS.find(dest))
 	if begin_excursion:
 		if _use_city():
@@ -1210,6 +1219,8 @@ func _new_run(begin_excursion: bool = true) -> void:
 	was_day = _is_day()
 	if hero.purse0 > 0:
 		_say("Взял из тайника кошелёк на базар: %d монет." % hero.purse0, 5.0)
+	if first_eve:
+		_say("Вечереет. Это твоя дверь: сюда неси добычу. Базар на севере, за махаллёй.", 9.0)
 	bot = {"stage": 0, "t": 0.0, "stuck": 0.0, "last": Vector2.ZERO}
 	friend = null
 	# Старый спутник доступен только в явно заданном сценарии автотеста.
@@ -2348,7 +2359,7 @@ func _p2_finish(st: Dictionary) -> void:
 	if st["kind"] == "enemy":
 		var e: Enemy = st["obj"]
 		e.robbed = true
-		var gain := 8 + randi() % 12
+		var gain: int = runes.coins(self, 8 + randi() % 12)
 		hero.coins += gain
 		stat["pickpocket"] += 1
 		_sfx("coin", p2["pos"], -8.0)
@@ -2932,7 +2943,7 @@ func _update_play(dt: float) -> void:
 		for e: Enemy in enemies:
 			if not e.dead and not _is_civ(e) and not e.gang and e.state in ["chase", "search"]:
 				hunting = true
-		if hunting:
+		if hunting or houses.on and houses.sought():
 			wanted_t = 12.0
 		else:
 			wanted_t -= dt
@@ -4730,7 +4741,7 @@ func _pocket_done(e: Enemy) -> void:
 	if e.job.has("keys"):
 		Koksaray.keys(self)
 		return
-	var gain := (3 + randi() % 8) if _is_civ(e) else (8 + randi() % 12 + 5 * _up("fingers"))
+	var gain: int = runes.coins(self, (3 + randi() % 8) if _is_civ(e) else (8 + randi() % 12 + 5 * _up("fingers")))
 	hero.coins += gain
 	_sfx("coin", null, -8.0)
 	_float("+%d" % gain, hero.pos + Vector2(0, -90), Color("f4d03f"))
@@ -4832,9 +4843,10 @@ func _open_chest(p: Dictionary) -> void:
 		_say(dgt["got"], 5.0)
 		_float(dgt["got_float"], h.pos + Vector2(0, -90), Color("f4d03f"))
 	else:
-		h.coins += int(p["value"])
-		if int(p["value"]) > 0:
-			_float("+%d" % int(p["value"]), h.pos + Vector2(0, -90), Color("f4d03f"))
+		var sum: int = runes.coins(self, int(p["value"]))
+		h.coins += sum
+		if sum > 0:
+			_float("+%d" % sum, h.pos + Vector2(0, -90), Color("f4d03f"))
 	if String(p.get("blade", "")) != "":
 		_find_blade(p["blade"])
 		p["blade"] = ""
@@ -5799,6 +5811,13 @@ func _draw_marks() -> void:
 	fx.draw_high(self, c)
 	if lvl.key == "school" and mode == "play":
 		school.draw_marks(self, c)
+	# метки тревоги и имена: под подсказкой, а не поверх
+	for e: Enemy in enemies:
+		if not e.dead and _in_view(e.pos):
+			if _is_civ(e):
+				_draw_civ_mark(e)
+			elif not e.job.has("brain"):
+				_draw_mark(e)
 	# подсказка у цели
 	if mode == "play" and not hero.dead and hero.steal == null and hero.pick == null and hero.trade == null and hero.hide == null and hero.faint_t <= 0.0:
 		var tg := _interact_target(true)
@@ -5843,13 +5862,6 @@ func _draw_marks() -> void:
 		var col: Color = f["col"]
 		col.a = clampf(f["t"] * 2.0, 0.0, 1.0)
 		c.draw_string(ThemeDB.fallback_font, f["pos"] + Vector2(-30, 0), f["text"], HORIZONTAL_ALIGNMENT_LEFT, -1, 22, col)
-	# метки тревоги
-	for e: Enemy in enemies:
-		if not e.dead and _in_view(e.pos):
-			if _is_civ(e):
-				_draw_civ_mark(e)
-			elif not e.job.has("brain"):
-				_draw_mark(e)
 
 
 func _cone_edge(e: Enemy, half: float, rng: float) -> PackedVector2Array:
@@ -6905,7 +6917,10 @@ func _update_lair(dt: float, key_enter: bool) -> void:
 	sleep_t = maxf(0.0, sleep_t - dt)
 	if clock + dt >= CYCLE:
 		day_n += 1       # рассвет застал дома: день сменился и здесь
-	clock = fposmod(clock + dt, CYCLE)
+	if first_out and day_n == 1 and clock < FIRST_EVENING:
+		clock = minf(clock + dt, FIRST_EVENING)     # новичок осматривается в логове: вечер его дождётся
+	else:
+		clock = fposmod(clock + dt, CYCLE)
 	lair_msg_t -= dt
 	_garden_sync()
 	if jail != null:
@@ -7983,7 +7998,7 @@ func _draw_trade(c: CanvasItem) -> void:
 	if face.end.y < 632.0:
 		Frame.panel(c, face.grow(6), 1.0, false)
 		var temper := "angry" if hero.sell != null or m.mood < 0.25 else ("glad" if m.mood > 0.6 else "calm")
-		c.draw_texture_rect(Portrait.tex(m.style, temper, m.doze or fmod(time, 3.7) < 0.13), face, false)
+		c.draw_texture_rect(Portrait.tex(Portrait.face_of(m.nm, m.style), temper, m.doze or fmod(time, 3.7) < 0.13), face, false)
 	var stt := "смотрит на тебя"
 	var sc := Color("ffb08a")
 	if m.state == "busy":
@@ -8289,7 +8304,7 @@ func _update_crowd() -> void:
 				h.crowd = true
 				h.field = true
 				if not was:
-					_float("В хлопке", h.pos + Vector2(-30, -100), Color("cfe8ff"))
+					_float("В хлопке", h.pos + Vector2(-30, -128), Color("cfe8ff"))
 				return
 	if not _is_day() or h.dead or h.hide != null or _crime_now() or h.roll_t > 0.0:
 		return
@@ -8305,7 +8320,7 @@ func _update_crowd() -> void:
 	var walking: bool = h.moving and not h.sneaking and not local
 	h.crowd = n >= (2 if walking else 1)
 	if h.crowd and not was:
-		_float("В толпе", h.pos + Vector2(-30, -100), Color("cfe8ff"))
+		_float("В толпе", h.pos + Vector2(-30, -128), Color("cfe8ff"))
 
 
 # бахши с дутаром у фонтана: вокруг собираются слушатели, в этой толпе можно затеряться
@@ -10879,6 +10894,9 @@ func _diff_input(k: int) -> void:
 	difficulty = ["pickpocket", "shadow"][clampi(k, 0, 1)]
 	var nm := name_buf.strip_edges()
 	_enter_lair()
+	# новая игра начинается у своей двери, а не посреди чужого Базара
+	first_out = true
+	dest = "home"
 	hero_name = nm
 	_save()
 	_story_play("prologue")

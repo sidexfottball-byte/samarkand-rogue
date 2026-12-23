@@ -769,6 +769,7 @@ func _feel(g, p: Dictionary) -> void:
 		n += 25
 		tips.erase(id)
 	opened[id] = g.day_n
+	n = g.runes.coins(g, n)
 	g.hero.coins += n
 	g.stat["loot"] += 1
 	g._fx_coins(p["pos"])
@@ -1158,6 +1159,11 @@ func _to_check(g, k: int) -> Array:
 				out = [hd["p"]]
 				break
 	return out
+
+
+# вора ещё ищут в этом доме: стража идёт, стучит или обыскивает
+func sought() -> bool:
+	return cop_t >= 0.0 or cover_t >= 0.0 or cops.any(func(e): return not e.gone and not e.dead)
 
 
 func _search(g, e, dt: float) -> void:

@@ -658,6 +658,8 @@ func nearest(list: Array) -> Dictionary:
 		if r <= 0.0:
 			continue
 		var d: float = pos.distance_to(o.get("near", o["pos"])) / r
+		if o["kind"] == "door":
+			d *= 0.8            # у закрытой двери важнее дверь, а не оружие рядом
 		if d < bd:
 			bd = d
 			best = o
