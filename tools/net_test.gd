@@ -401,7 +401,7 @@ func _men_guest() -> void:
 	_ok("hit_stays", a.hp == 3 and a.stun > 0.0, [a.hp, a.stun])
 	g._kill_enemy(list[2], true)
 	list[3].robbed = true
-	await _wait(1.0)
+	await _wait(1.0 if part != "bad" else 2.5)
 	_ok("dead_stays", list[2].dead and list[3].robbed)
 	g.projs.append({"pos": g.hero.pos, "vel": Vector2(0, -400), "dmg": 1, "own": "hero", "kind": "stone", "life": 1.0, "lift": 20.0, "stun": 1.0})
 	await _wait(1.5)
@@ -640,9 +640,9 @@ func _deep_guest() -> void:
 	await _until(func(): return not g.enemies.is_empty(), 5.0)
 	print("NET_SET guest враги ", g.enemies.size())
 	_ok("куклы", g.enemies.all(func(e): return g.net.men.is_puppet(e)))
+	var had: int = g.hero.coins       # до боя: хозяин мог уже кого-то уложить
 	await _until(func(): return g.enemies.any(func(e): return not e.far and not e.dead), 20.0)      # пусть сперва кто-то выберет меня
 	await _wait(1.0)
-	var had: int = g.hero.coins
 	_ok("комната пройдена", await _deep_fight(1, func(e): return not e.far), g.enemies.map(func(e): return [e.hp, e.dead, e.job["step"]]))
 	_ok("монеты обоим", g.hero.coins > had)
 	await _wait(1.0)
