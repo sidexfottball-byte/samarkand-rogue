@@ -29,6 +29,9 @@ func _initialize() -> void:
 			var net = load("res://net.gd")
 			net.port = int(a.substr(7))
 			net.seek_port = net.port + 1
+	if who == "wire":
+		_wire.call_deferred()
+		return
 	if who == "junk":
 		_junk.call_deferred()
 		return
@@ -38,7 +41,7 @@ func _initialize() -> void:
 		return
 	var f := FileAccess.open(SAVE, FileAccess.WRITE)
 	var d: Dictionary = (HOST_SAVE if who == "host" else GUEST_SAVE).duplicate()
-	if part == "chase":
+	if part in ["chase", "save"]:
 		d["clock"] = 850.0       # съёмка ночью
 	f.store_string(JSON.stringify(d))
 	f.close()
@@ -153,6 +156,10 @@ func _host() -> void:
 	print("NET_READY")
 	_ok("friend_came", await _until(func(): return g.net.with_friend(), 90.0))
 	_ok("friend_name", g.net.friend_name == "Тимур", g.net.friend_name)
+	if part == "bad":
+		await _men_host()
+		await _until(func(): return not g.net.there, 30.0)
+		return
 	if part != "meet":
 		await call("_%s_host" % part)
 		await _until(func(): return not g.net.there, 30.0)
@@ -196,6 +203,16 @@ func _guest() -> void:
 	await _key(KEY_DOWN)
 	await _key(KEY_DOWN)
 	await _key(KEY_ENTER)
+	if part == "bad":
+		await _by_address()
+		await _boot(was)
+		_ok("зашёл по адресу", g.foreign and g.mode == "play")
+		await _until(func(): return g.net.with_friend(), 15.0)
+		g.god = true
+		await _men_guest()
+		g.net.close()
+		await _wait(0.5)
+		return
 	_ok("list", await _until(func(): return g.menu.page == "ask" and not g.net.found.is_empty(), 60.0), g.net.found)
 	_ok("list_name", g.net.found.size() == 1 and g.net.found[0]["name"] == "Рустам", g.net.found)
 	await _film(0.8)
@@ -203,7 +220,7 @@ func _guest() -> void:
 	_ok("joined", await _until(func(): return g.net.joined, 15.0), g.net.news)
 	await _boot(was)
 	_ok("inside", g.foreign and g.mode == "play" and g.town != null and g.hero_name == "Тимур", [g.mode, g.hero_name])
-	_ok("host_world", g.day_n == 4 and (absf(g.clock - 300.0) < 90.0 or part == "chase") and g.difficulty == "shadow" and g.own_purse == 0, [g.day_n, g.clock, g.difficulty])
+	_ok("host_world", g.day_n == 4 and (absf(g.clock - 300.0) < 90.0 or part in ["chase", "save"]) and g.difficulty == "shadow" and g.own_purse == 0, [g.day_n, g.clock, g.difficulty])
 	_ok("sees_host", await _until(func(): return g.net.with_friend(), 10.0) and g.net.friend_name == "Рустам", g.net.friend_name)
 	g.god = true
 	if part != "meet":
@@ -380,7 +397,7 @@ func _men_guest() -> void:
 	a.hp = 4
 	await _wait(0.4)
 	g._hurt_enemy(a, a.hp - 3, Vector2.RIGHT, 2.0)
-	await _wait(0.6)
+	await _wait(0.6 if part != "bad" else 2.0)
 	_ok("hit_stays", a.hp == 3 and a.stun > 0.0, [a.hp, a.stun])
 	g._kill_enemy(list[2], true)
 	list[3].robbed = true
@@ -557,7 +574,8 @@ func _deep_host() -> void:
 	print("NET_SET host враги ", r["foes"].size())
 	_ok("видит друга", g.net.seen_by(g))
 	# ближе к другу — бросится на друга
-	_ok("враг выбрал друга", await _until(func(): return g.enemies.any(func(e): return e.far), 8.0))
+	g.hero.pos.x = (r["box"].end.x - 1.4) * TS          # отошёл в дальний угол
+	_ok("враг выбрал друга", await _until(func(): return g.enemies.any(func(e): return e.far), 20.0))
 	_ok("комната пройдена", await _deep_fight(1, func(e): return not e.far), r["foes"].map(func(e): return [e.hp, e.dead, e.job]))
 	await _wait(1.0)
 	_deep_mark("награда")
@@ -672,6 +690,44 @@ func _boss_guest() -> void:
 	await _wait(2.0)
 
 
+# съёмка: друг в зиндане, хозяин пришёл во дворец и вытащил
+func _save_host() -> void:
+	var pal = g.net.den
+	await _until(func(): return pal.friend_caught(), 30.0)
+	g.hero.pos = pal.pit_pos(g) + Vector2(-48, 470)
+	g.town.tick = 0.0
+	await _wait(2.5)
+	for e in _around(pal.pit_pos(g), 1400.0):      # стражу у темницы он уже оглушил
+		e.stun = 90.0
+	await _act([KEY_W], 1.9)
+	await _until(func(): return g.net.ghost_at["place"] == g.net.Place.JAIL, 1.0)
+	while g.hero.pos.distance_to(pal.pit_pos(g)) > 62.0 and g.hero.pos.y > pal.pit_pos(g).y:
+		var d: Vector2 = pal.pit_pos(g) - g.hero.pos
+		await _act([KEY_W] if absf(d.x) < 20.0 else [KEY_D if d.x > 0.0 else KEY_A], 0.1)
+	await _act([KEY_E], 0.1)
+	var end: float = g.time + 9.0
+	while g.time < end and not g.net.seen_by(g):
+		await _film(0.1)
+	await _act([], 0.7)
+	await _act([KEY_S], 2.2)
+	_ok("спас", g.net.seen_by(g))
+
+
+func _save_guest() -> void:
+	g.hero.coins = 120
+	g._arrest("Тебя схватили.")
+	_home()
+	await _until(func(): return g.net.last_street.distance_to(g.net.den.pit_pos(g)) < 600.0, 25.0)
+	await _wait(2.0)
+	while g.jail != null:
+		await _act([KEY_A], 0.5)
+		if g.jail != null:
+			await _act([KEY_D], 0.5)
+	await _act([], 1.0)
+	await _act([KEY_S], 2.0)
+	_ok("на воле с добычей", g.hero.coins == 120, g.hero.coins)
+
+
 func _act(codes: Array, secs: float) -> void:
 	for c in codes:
 		_press(c, true)
@@ -776,6 +832,102 @@ func _film(secs: float) -> void:
 		await process_frame
 
 
+# ---------- плохая связь и обрывы ----------
+
+# адрес цифрами: клавишами, как это сделает друг
+func _by_address() -> void:
+	await _until(func(): return not g.net.found.is_empty(), 60.0)
+	await _pick("ВВЕСТИ")
+	for k in 15:
+		await _key(KEY_BACKSPACE)
+	for ch in "127.0.0.x1":
+		var e := InputEventKey.new()
+		e.keycode = KEY_PERIOD if ch == "." else (KEY_X if ch == "x" else KEY_0 + int(ch))
+		e.unicode = ch.unicode_at(0)
+		e.pressed = true
+		Input.parse_input_event(e)
+		await process_frame
+	_ok("адрес набран", g.menu.ask.get("typed", "") == "127.0.0.1", g.menu.ask)
+	g.net.port += 5                  # там сидит плохой провод
+	await _key(KEY_ENTER)
+	_ok("впустили", await _until(func(): return g.net.joined, 15.0), g.net.news)
+
+
+# провод между игрой и игрой: задержка 40–160 мс, каждое двадцатое письмо пропадает, порядок путается
+func _wire() -> void:
+	var net = load("res://net.gd")
+	var near := PacketPeerUDP.new()
+	var far := PacketPeerUDP.new()
+	near.bind(net.port + 5, "127.0.0.1")
+	far.bind(0, "127.0.0.1")
+	far.set_dest_address("127.0.0.1", net.port)
+	var line := []
+	var back := 0
+	var lost := 0
+	var sent := 0
+	var idle := Time.get_ticks_msec()
+	while Time.get_ticks_msec() - idle < (90000 if back == 0 else 8000):
+		var now := Time.get_ticks_msec()
+		for side in [near, far]:
+			while side.get_available_packet_count() > 0:
+				var b: PackedByteArray = side.get_packet()
+				if side == near:
+					back = near.get_packet_port()
+					near.set_dest_address("127.0.0.1", back)
+				idle = now
+				sent += 1
+				if randf() < 0.05:
+					lost += 1
+				else:
+					line.append([now + randi_range(40, 160), far if side == near else near, b])
+		for it in line:
+			if it[0] <= now:
+				it[1].put_packet(it[2])
+		line = line.filter(func(it): return it[0] > now)
+		OS.delay_msec(2)
+	print("NET_WIRE писем %d, пропало %d" % [sent, lost])
+	quit(0)
+
+
+# у друга выключили компьютер
+func _cut_guest() -> void:
+	_jump_to("bazaar", 30.0, 30.0)
+	await _wait(2.0)
+	print("NET_RESULT guest true []")
+	await _wait(0.2)
+	OS.kill(OS.get_process_id())
+
+
+func _cut_host() -> void:
+	_jump_to("bazaar", 33.0, 30.0)
+	_ok("друг рядом", await _until(func(): return g.net.seen_by(g), 15.0))
+	var t := Time.get_ticks_msec()
+	_ok("друг пропал", await _until(func(): return not g.net.there, 25.0))
+	print("NET заметил за ", Time.get_ticks_msec() - t)
+	await _wait(1.0)
+	_ok("игра идёт", g.mode == "play" and g.net.role == g.net.HOST and g.net.ghost == null and g.enemies.all(func(e): return not e.far))
+	g._save()
+	var d = JSON.parse_string(FileAccess.get_file_as_string(SAVE))
+	_ok("сохранение цело", d is Dictionary and d["name"] == "Рустам")
+
+
+# выключили компьютер хозяина
+func _gone_host() -> void:
+	await _wait(3.0)
+	print("NET_RESULT host true []")
+	await _wait(0.2)
+	OS.kill(OS.get_process_id())
+
+
+func _gone_guest() -> void:
+	var before := FileAccess.get_file_as_string(SAVE)
+	var was: int = g.get_instance_id()
+	g.deep.enter(g)
+	await _boot(was)
+	_ok("вернулся к себе", not g.foreign and g.hero_name == "Тимур" and g.bank == 77 and "пропала" in String(g.menu.ask.get("text", "")), [g.foreign, g.hero_name, g.bank, g.menu.ask])
+	_ok("сохранение цело", FileAccess.get_file_as_string(SAVE) == before)
+
+
 # вредитель: случайные байты, обрезанные и раздутые письма, позы без входа
 func _junk() -> void:
 	var rng := RandomNumberGenerator.new()
@@ -790,6 +942,14 @@ func _junk() -> void:
 			for i in rng.randi_range(0, 200):
 				b.append(rng.randi() & 255)
 			u.put_packet(b)
+	# молчуны занимают все места: через пять секунд их выставят
+	for k in 3:
+		var q := ENetConnection.new()
+		q.create_host(1, 2)
+		q.connect_to_host("127.0.0.1", net.port, 2)
+		for j in 20:
+			q.service(5)
+		set_meta("mute%d" % k, q)
 	for round in 6:
 		var w := ENetConnection.new()
 		w.create_host(1, 2)

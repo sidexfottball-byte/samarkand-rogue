@@ -289,6 +289,8 @@ func _ask_input(e: InputEvent) -> void:
 			ask["sel"] = at
 			if e is InputEventMouseButton and e.pressed and e.button_index == MOUSE_BUTTON_LEFT and level > 0.6:
 				_answer(at)
+	elif e is InputEventKey and e.pressed and ask.has("typed") and _type_address(e):
+		pass
 	elif e is InputEventKey and e.pressed and not e.echo:
 		match e.keycode:
 			KEY_ESCAPE:
@@ -300,6 +302,24 @@ func _ask_input(e: InputEvent) -> void:
 			KEY_ENTER, KEY_KP_ENTER, KEY_E:
 				if level > 0.6:
 					_answer(int(ask["sel"]))
+
+
+# строка для адреса: только цифры и точки, Ctrl+V тоже
+func _type_address(e: InputEventKey) -> bool:
+	var add := ""
+	if e.keycode == KEY_BACKSPACE:
+		ask["typed"] = String(ask["typed"]).left(-1)
+	elif e.keycode == KEY_V and e.is_command_or_control_pressed():
+		add = DisplayServer.clipboard_get()
+	else:
+		add = String.chr(e.unicode) if e.unicode > 0 else ""
+	var fits := ""
+	for ch in add:
+		if ch in "0123456789.," and String(ask["typed"]).length() + fits.length() < 15:
+			fits += ch.replace(",", ".")
+	ask["typed"] += fits
+	ask["text"] = "%s\n\n%s_" % [ask["lead"], ask["typed"]]
+	return fits != "" or e.keycode == KEY_BACKSPACE
 
 
 func draw_ask(c: CanvasItem) -> void:

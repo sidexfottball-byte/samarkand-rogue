@@ -15,6 +15,7 @@ const NAME_MAX := 14
 const LETTER_MAX := 4096
 const FLOOD := 300             # больше писем в секунду честная игра не шлёт
 const BAD_MAX := 20
+const QUIET := 8.0             # столько друг может молчать: дальше считаем, что его нет
 enum {OFF, HOST, GUEST}
 enum Msg {HELLO = 1, WELCOME, REFUSE, READY, POSE, PROP, THING, HOME, CELL, MEN, STRIKE, REACH, NOISE, SHOT, DEN, ASK, GIVE, RESCUE, ROOM, SPARK}
 enum Why {NONE, VERSION, BUSY, CLOSED}
@@ -52,6 +53,8 @@ var ghost_swings := -1
 var host_time := -1.0              # сколько прожил город хозяина, секунды
 var news := ""                     # что сказать в главном меню после пересборки сцены
 var wait_t := 0.0
+var quiet := 0.0
+var knock := {}                    # кто подключился, но ещё не назвался: сколько ему ждать
 var men = preload("res://net_men.gd").new(self)          # общая стража
 var deep = preload("res://net_deep.gd").new(self)        # общее подземелье
 var den = preload("res://net_den.gd").new(self)          # общее логово, сундук и зиндан
@@ -211,6 +214,7 @@ func close() -> void:
 		seek.close()
 	wire = null
 	seek = null
+	knock = {}
 	role = OFF
 	joined = false
 	host_time = -1.0
@@ -223,6 +227,7 @@ func _forget_friend() -> void:
 	ghost = null
 	ghost_at = {}
 	trail = []
+	quiet = 0.0
 	ghost_swings = -1
 	friend_name = ""
 	bad = 0
@@ -274,6 +279,11 @@ func tick(g, dt: float) -> void:
 		heard = 0
 	if role == HOST:
 		_answer_seekers(g)
+		for p in knock.keys():
+			knock[p] -= dt
+			if knock[p] <= 0.0:        # молчит: место нужно другу
+				knock.erase(p)
+				p.reset()
 		if far != null and not there:
 			wait_t -= dt
 			if wait_t <= 0.0:          # постучался и пропал: место освобождаем
@@ -295,6 +305,10 @@ func tick(g, dt: float) -> void:
 		return
 	if not there:
 		_tell(g)
+		return
+	quiet += minf(dt, 0.25)
+	if quiet > QUIET:
+		_vanished(g)
 		return
 	send_t -= dt
 	if send_t <= 0.0:
@@ -410,6 +424,8 @@ func _listen(g) -> void:
 				if role == HOST:
 					if not near_ip(peer.get_remote_address()):
 						peer.peer_disconnect_now()
+					else:
+						knock[peer] = 5.0
 				else:
 					var p := Pen.new(Msg.HELLO)
 					p.s.put_u16(PROTO)
@@ -417,12 +433,11 @@ func _listen(g) -> void:
 					p.text(clean_name(g.hero_name))
 					peer.send(0, p.s.data_array, ENetPacketPeer.FLAG_RELIABLE)
 			ENetConnection.EVENT_DISCONNECT:
+				knock.erase(peer)
 				if peer != far:
 					continue
 				if role == HOST:
-					if there:
-						news = "%s ушёл из города." % friend_name
-					_forget_friend()
+					_gone_friend()
 				else:
 					_lost({Why.VERSION: "У вас разные версии игры. Обновите обе.", Why.BUSY: "В этом городе уже двое."}.get(int(ev[2]), "Связь с городом пропала." if joined else "Не вышло зайти в город."))
 				return
@@ -432,8 +447,26 @@ func _listen(g) -> void:
 				return
 
 
+func _gone_friend() -> void:
+	if there:
+		news = "%s ушёл из города." % friend_name
+	_forget_friend()
+
+
+# компьютер друга выключили или Wi-Fi пропал: прощального письма не будет
+func _vanished(g) -> void:
+	far.reset()
+	if role == HOST:
+		_gone_friend()
+		return
+	_lost("Связь с городом пропала.")
+	g._restart({})
+
+
 func _read(g, peer: ENetPacketPeer, data: PackedByteArray) -> void:
 	heard += 1
+	if peer == far:
+		quiet = 0.0
 	if data.size() > LETTER_MAX or heard > FLOOD:
 		_blame(peer, BAD_MAX)
 		return
@@ -516,6 +549,7 @@ func _on_hello(g, peer: ENetPacketPeer, l: Letter) -> bool:
 		return true
 	_forget_friend()
 	far = peer
+	knock.erase(peer)
 	wait_t = 60.0
 	friend_name = nm
 	world.pin(g)
@@ -863,7 +897,7 @@ func host_menu(g) -> void:
 		g.menu.question("ИГРА С ДРУГОМ", "Ты в гостях, город открыл %s." % friend_name, [["НАЗАД", Callable()]])
 	elif role == HOST:
 		var who := "В городе вместе с тобой: %s." % friend_name if there else "Город открыт, друга пока нет."
-		g.menu.question("ИГРА С ДРУГОМ", who + "\n\nПусть друг в том же Wi-Fi выберет в главном меню «Играть с другом».", [["ЗАКРЫТЬ ГОРОД", close], ["НАЗАД", Callable()]])
+		g.menu.question("ИГРА С ДРУГОМ", who + "\n\nПусть друг в том же Wi-Fi выберет в главном меню «Играть с другом»." + ("" if my_ips().is_empty() else "\nНе видит города? Твой адрес: %s." % " или ".join(my_ips())), [["ЗАКРЫТЬ ГОРОД", close], ["НАЗАД", Callable()]])
 	else:
 		g.menu.question("ИГРА С ДРУГОМ", "Друг в том же Wi-Fi увидит твой город и зайдёт. Гулять будете каждый сам. Сохраняется только твоя игра.\n\nWindows может спросить про доступ к сети: разреши для частных сетей.",
 			[["ОТКРЫТЬ ГОРОД", func(): _opened(g)], ["НАЗАД", Callable()]])
@@ -889,6 +923,7 @@ func _show_found(g) -> void:
 	var items := []
 	for f in found:
 		items.append(["%s%s" % [String(f["name"]).to_upper(), "  (УЖЕ ДВОЕ)" if f["busy"] else ""], _enter.bind(g, f)])
+	items.append(["ВВЕСТИ АДРЕС", _address_menu.bind(g)])
 	items.append(["НАЗАД", close])
 	var text := "Ищу города в этом Wi-Fi.\n\nПусть друг откроет свой: Esc, «Играть с другом», «Открыть город»." if found.is_empty() else "Выбери город. Твоя собственная игра останется как есть."
 	if g.menu.page != "ask" or not g.menu.ask.has("live"):
@@ -898,11 +933,40 @@ func _show_found(g) -> void:
 	var sel: int = g.menu.ask["sel"]
 	g.menu.ask["items"] = items
 	g.menu.ask["text"] = text
-	if was == 1 and items.size() > 1:
+	if was == 2 and items.size() > 2:
 		sel = 0                                  # нашёлся первый город: Enter сразу ведёт в него
 	elif sel >= was - 1:
 		sel = items.size() - 1
 	g.menu.ask["sel"] = clampi(sel, 0, items.size() - 1)
+
+
+# список пуст (роутер прячет игры друг от друга): адрес хозяина цифрами
+func _address_menu(g) -> void:
+	close()
+	var mine := my_ips()
+	var lead := "Адрес друг видит у себя: Esc, «Играть с другом»."
+	g.menu.question("АДРЕС ГОРОДА", "", [["ЗАЙТИ", func(): _by_address(g)], ["НАЗАД", guest_menu.bind(g)]])
+	g.menu.ask["sel"] = 0
+	g.menu.ask["lead"] = lead
+	g.menu.ask["typed"] = mine[0].left(mine[0].rfind(".") + 1) if not mine.is_empty() else "192.168."
+	g.menu.ask["text"] = "%s\n\n%s_" % [lead, g.menu.ask["typed"]]
+
+
+func _by_address(g) -> void:
+	var ip: String = g.menu.ask["typed"]
+	if not ip.is_valid_ip_address() or not near_ip(ip):
+		g.menu.question("АДРЕС ГОРОДА", "Это не адрес домашней сети. Он похож на 192.168.1.5.", [["ЕЩЁ РАЗ", _address_menu.bind(g)], ["НАЗАД", Callable()]])
+		return
+	_enter(g, {"ip": ip, "port": port, "name": ip})
+
+
+# свои адреса в домашней сети
+static func my_ips() -> Array:
+	var out := []
+	for ip in IP.get_local_addresses():
+		if near_ip(ip) and not ip.begins_with("127.") and not ip.begins_with("169.") and not ":" in ip:
+			out.append(ip)
+	return out.slice(0, 2)
 
 
 func _enter(g, f: Dictionary) -> void:

@@ -2,17 +2,21 @@
 # Игра вдвоём: пары «хозяин и гость» на одной машине, у каждой части своя пара портов и папок.
 #   meet   вход, видят друг друга, места совпали, сохранения целы, хозяин закрыл город, мусор из сети не роняет
 #   things кражи, двери, разбитое, выпавшее, дома     men  стража: погоня, удары, тела, шум
-#   den    общий сундук и покупки, кошелёк свой, зиндан и спасение
+#   den    общий сундук и покупки, кошелёк свой, зиндан и спасение     deep, boss  подземелье: ярус, комнаты, дэв, голем
+#   bad    вход по адресу и стража через плохой провод     cut, gone  у друга или у хозяина выключили компьютер
 # Запуск: bash tools/net_check.sh ПУТЬ_К_GODOT [часть...]    Успех: «NET_CHECK ok».
 cd "$(dirname "$0")/.."
 G="$1"; shift
-PARTS="${*:-meet things men den}"
+PARTS="${*:-meet things men den deep boss bad cut gone}"
 T=$(mktemp -d); port=27460; ok=1
 pair() {
   local p=$1 n=$2 d="$T/$1"
   mkdir -p "$d/a" "$d/b" "$d/c"
   XDG_DATA_HOME="$d/a" timeout 200 "$G" --headless --path . -s res://tools/net_test.gd -- --role=host --part=$p --port=$n >"$d/host.log" 2>&1 &
   XDG_DATA_HOME="$d/b" timeout 200 "$G" --headless --path . -s res://tools/net_test.gd -- --role=guest --part=$p --port=$n >"$d/guest.log" 2>&1 &
+  if [ "$p" = bad ]; then
+    timeout 200 "$G" --headless --path . -s res://tools/net_test.gd -- --role=wire --port=$n >"$d/wire.log" 2>&1 &
+  fi
   if [ "$p" = meet ]; then      # гость ушёл: очередь вредителя
     for k in $(seq 190); do grep -q "NET_ALONE\|NET_RESULT" "$d/host.log" && break; sleep 1; done
     XDG_DATA_HOME="$d/c" timeout 60 "$G" --headless --path . -s res://tools/net_test.gd -- --role=junk --port=$n >"$d/junk.log" 2>&1

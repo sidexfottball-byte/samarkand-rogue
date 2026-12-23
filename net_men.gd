@@ -441,7 +441,8 @@ func strikes(g) -> void:
 			continue
 		var turned: bool = Deep.foe(e) and base[e.net][2] != now[2]
 		base[e.net] = now
-		hold[e.net] = clock + 0.25
+		# пока удар едет туда, а ответ обратно, присланное ещё старое
+		hold[e.net] = clock + clampf(0.15 + 0.002 * net.far.get_statistic(ENetPacketPeer.PEER_ROUND_TRIP_TIME), 0.25, 1.2)
 		if e.dead or dragged:
 			goal[e.net] = [e.pos, e.face]
 		var r := _record(e)
