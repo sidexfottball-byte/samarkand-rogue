@@ -86,6 +86,7 @@ static func run(g) -> String:
 	var forge := func(id: String, again: bool) -> void:
 		for r in S.todo(g):
 			if r["id"] == id and r.has("temper") == again:
+				g.Yard.res = {"wood": 20, "clay": 0, "brick": 0, "stone": 20}
 				S.start(g, r)
 				for k in S.HITS:
 					S.strike(g, true)
