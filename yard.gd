@@ -615,7 +615,7 @@ static func input(g, dt: float) -> bool:
 	mended = maxf(0.0, mended - dt)
 	if g.inp.get("build", false):
 		building = not building
-		g._sfx("ui_open" if building else "ui_ok", null, -6.0)
+		g._sfx("ui_ok" if building else "ui_back", null, -6.0)
 		if not building:
 			g._bake_light()
 			g._save()

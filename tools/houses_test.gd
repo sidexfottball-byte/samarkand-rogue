@@ -1,5 +1,6 @@
 extends RefCounted
 # Проверка домов изнутри: --scn --only=houses_test --part=doors (каждая дверь города) или --part=life (хозяева, стража, совесть)
+const OWN := ["mine", "site", "ruin", "guild"]      # их проверяют yard_test, works_test и guild_test
 const City := preload("res://tools/city_test.gd")
 const TS := 48.0
 static var g
@@ -133,6 +134,9 @@ static func _every() -> void:
 		var ms := int((Time.get_ticks_usec() - t0) / 1000.0)
 		worst = maxi(worst, ms)
 		sum += ms
+		if d["kind"] in OWN and not hs.on:
+			g.Talk.close()        # двор на продаже, стройка и дом гильдии: у двери разговор, а внутрь не пускают
+			continue
 		if not hs.on:
 			stuck.append("не вошёл " + d["id"])
 			continue
@@ -154,7 +158,7 @@ static func _every() -> void:
 		if g.town != town or g.lvl != town or g.hero.pos != d["at"]:
 			stuck.append("не вышел " + d["id"])
 	_ok("doors", hs.doors.size() >= fronts * 0.93, "%d из %d" % [hs.doors.size(), fronts])
-	_ok("kinds", by.size() == 5 and by["poor"] > 60 and by["upper"] > 60 and by["rich"] > 15 and by["tea"] >= 12 and by["bath"] >= 12, by)
+	_ok("kinds", by.keys().all(func(k): return k in OWN or k in ["poor", "upper", "rich", "tea", "bath"]) and by["poor"] > 60 and by["upper"] > 60 and by["rich"] > 15 and by["tea"] >= 12 and by["bath"] >= 12, by)
 	_ok("cells", cells.size() >= 15, cells.size())
 	_ok("reach", stuck.is_empty(), stuck.slice(0, 12))
 	_ok("same_town", town.props_all.size() == props, "%d %d" % [town.props_all.size(), props])

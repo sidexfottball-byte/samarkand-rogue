@@ -63,7 +63,7 @@ static func data() -> Dictionary:
 
 static func fill(g, id: String) -> void:
 	if id == "bazaar":
-		var spot := Fest._free(g, 30, 22, 30.0)
+		var spot := Fest._free(g, 38, 30, 30.0)
 		if spot.x > 0.0:
 			var p := Places._use(g, "ledger", spot.x, spot.y, [[Vector2(0, -6), 10.0]], "Доска купцов: кто больше наторговал", func(gm, q): load("res://shop.gd").board(gm, q))
 			p["draw"] = func(c, w):
