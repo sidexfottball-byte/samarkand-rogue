@@ -2,6 +2,7 @@ extends RefCounted
 # Сочность: искры, пыль, осколки, росчерки клинков, толчок камеры.
 # Только картинка. У частиц свои случайные числа, поэтому на игру и тесты они не влияют.
 const CAP := 340
+const Fx := preload("res://fx.gd")
 var rng := RandomNumberGenerator.new()
 var low: Array = []       # пыль и осколки: лежат в сцене, под светом
 var high: Array = []      # искры и вспышки: светятся сами, поверх света
@@ -119,9 +120,12 @@ func draw_low(c: CanvasItem, seen: Callable) -> void:
 		match p["k"]:
 			"dust":
 				var f := clampi(int((1.0 - left) * 5.0), 0, 4)
-				var s: float = 24.0 * float(p["w"]) * (0.75 + 0.6 * (1.0 - left))
-				s = roundf(s / 1.5) * 1.5
-				c.draw_texture_rect(puffs[f], Rect2((at / 1.5).round() * 1.5 - Vector2(s, s) * 0.5, Vector2(s, s)), false, Color(col, col.a * minf(1.0, left * 1.8)))
+				if Fx.sheet("puff") == null:
+					var s: float = roundf(24.0 * float(p["w"]) * (0.75 + 0.6 * (1.0 - left)) / 1.5) * 1.5
+					c.draw_texture_rect(puffs[f], Rect2((at / 1.5).round() * 1.5 - Vector2(s, s) * 0.5, Vector2(s, s)), false, Color(col, col.a * minf(1.0, left * 1.8)))
+				else:
+					var w := 40 if float(p["w"]) > 1.35 else 22
+					c.draw_texture_rect_region(Fx.sheet("puff" if w == 40 else "puff_s"), Rect2(((at - Vector2(w, w) * 0.75) / 1.5).round() * 1.5, Vector2(w, w) * 1.5), Rect2(clampi(int((1.0 - left) * 8.0), 0, 7) * w, int(float(p["w"]) * 97.0) % 3 * w, w, w), Color(col, minf(1.0, col.a * 1.15)))
 			"chip":
 				var z: float = p["z"]
 				var fade := minf(1.0, float(p["t"]) * 1.2)

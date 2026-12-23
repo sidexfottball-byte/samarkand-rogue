@@ -169,7 +169,7 @@ static func tumble(g, e) -> bool:
 	_to(e, "fall")
 	g.shake = 0.6
 	g._sfx("smash", p["pos"], 0.0)
-	g._fx_burst(p["pos"], 24, Color("8a6a4a"), 200.0, 0.7)
+	g.fx.fall(g, p["pos"])
 	g._float("А-а-а-а!", e.pos + Vector2(-40, -200), Color("ffe08a"))
 	return true
 
@@ -224,7 +224,8 @@ static func step(g, e, dt: float) -> bool:
 			e.pos = g._slide(e.pos, to.normalized() * minf(to.length(), 345.0 * dt), 13.0)
 			e.moving = true
 			e.face = to.angle()
-			g.juice.dust(e.pos, 1, -to.normalized(), 0.9)
+			if fmod(j["t"], 0.13) < dt:
+				g.fx.stomp(g, e.pos, to.normalized(), false)
 			if tumble(g, e):
 				return true
 			if to.length() < 46.0 or j["t"] > 2.6 or j["t"] > 0.2 and e.pos.distance_to(was) < 345.0 * dt * 0.3:
@@ -297,7 +298,7 @@ static func _cool(g, e) -> void:
 static func _maul(g, e) -> void:
 	g.shake = 0.45
 	g._sfx("smash", e.pos, -1.0)
-	g.juice.dust(e.pos, 14, Vector2.ZERO, 1.6)
+	g.fx.slam(g, e.pos + Vector2.from_angle(e.face) * 46.0, true, 12)
 	var n := 0
 	for o in g.enemies:
 		if o == e or o.dead or g._is_civ(o) or o.job.has("fool") or o.pos.distance_to(e.pos) > 125.0:

@@ -455,7 +455,7 @@ func brain(g, e, dt: float) -> void:
 	e.kb = Vector2.ZERO
 	if j["step"] == "rise":
 		if j["t"] < 0.6 and fmod(j["t"], 0.2) < dt:
-			g.juice.dust(e.pos, 8, Vector2.ZERO, 1.5)
+			g.fx.fall(g, e.pos)
 		if j["t"] > 1.8:
 			e.pos = Fool._brink(g, hole["pos"], spot - hole["pos"])
 			j["deaf"] = 1.5
@@ -467,7 +467,7 @@ func brain(g, e, dt: float) -> void:
 		return
 	var to: Vector2 = h.pos - e.pos
 	match j["step"]:
-		"lift", "aim", "dash", "dizzy":
+		"lift", "aim", "dash", "dizzy", "crouch", "leap", "land":
 			var was: String = j["step"]
 			Foes._dev(g, e, dt, to)
 			if j["step"] == "dizzy" and was != "dizzy":
@@ -494,6 +494,10 @@ func brain(g, e, dt: float) -> void:
 				# вор под носом: отмахнётся или разбежится, но далеко за ним не пойдёт
 				j["cool"] = 6.0
 				j["dir"] = to.normalized()
+				j["turn"] = int(j.get("turn", 0)) + 1
+				if d >= 95.0 and j["turn"] % 2 == 1:
+					Foes.hop(g, e)        # через раз прыгает, а не бежит
+					return
 				Fool._to(e, "lift" if d < 95.0 else "aim")
 				g._sfx("draw", e.pos, -2.0)
 				return

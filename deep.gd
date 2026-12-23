@@ -264,7 +264,12 @@ func update(g, dt: float) -> void:
 				if r["t"] > 0.8:
 					r["step"] = "fight"
 					for f in r["marks"]:
-						r["foes"].append(Foes.make(g, f[0], f[1], floor_n))
+						var e = Foes.make(g, f[0], f[1], floor_n)
+						r["foes"].append(e)
+						if f[0] == "dev":
+							Foes.drop(g, e)      # хозяин логова падает сверху
+						else:
+							g.fx.arrive(g, f[0], f[1])
 					r["marks"] = []
 			"fight":
 				var left: Array = r["foes"].filter(func(e): return not e.dead)
@@ -370,16 +375,17 @@ func _sparks(g, dt: float) -> void:
 		var t: Vector2i = g.lvl.tile_of(f["pos"])
 		if not g.lvl.is_floor(t.x, t.y) or g._prop_pen(f["pos"], 4.0) > 0.0:
 			f["t"] = 0.0
-			g._fx_burst(f["pos"] + Vector2(0, -20), 6, Color("ff9a3a"), 90.0, 0.3)
+			g.fx.fire_hit(f["pos"] + Vector2(0, -20), f.get("blue", false))
 		elif not h.dead and f["pos"].distance_to(h.pos) < 22.0 and h.roll_t <= 0.0 and h.inv_t <= 0.0:
 			f["t"] = 0.0
+			g.fx.fire_hit(f["pos"] + Vector2(0, -20), f.get("blue", false))
 			g._hurt_hero(1, f["pos"])
 	fires = fires.filter(func(f): return f["t"] > 0.0)
 	for b in blasts:
 		b["t"] += dt
 		if b["t"] >= FUSE:
-			g._fx_burst(b["pos"] + Vector2(0, -10), 18, Color("6ad0ff"), 170.0, 0.5)
-			g._flash(b["pos"], 200.0, 0.9, 0.3, Color(0.5, 0.8, 1.0))
+			g.fx.pillar_fire(g, b["pos"], true)
+			g._flash(b["pos"], 200.0, 0.8, 0.45, Color(0.5, 0.8, 1.0))
 			g._sfx("smash", b["pos"], -10.0)
 			if b["pos"].distance_to(h.pos) < 60.0 and h.roll_t <= 0.0 and h.inv_t <= 0.0 and not h.dead:
 				g._hurt_hero(1, b["pos"])
@@ -509,6 +515,8 @@ func draw_low(g, c: CanvasItem) -> void:
 # летящие искры: поверх темноты, чтобы их было видно всегда
 func draw_high(g, c: CanvasItem) -> void:
 	for f in fires:
+		if g.fx.orb(g, c, f["pos"] + Vector2(0, -20), f.get("blue", false)):
+			continue
 		c.draw_circle(f["pos"] + Vector2(0, -20), 13.0 + 2.0 * sin(g.time * 20.0), Color(0.2, 0.6, 1.0, 0.45) if f.get("blue", false) else Color(1.0, 0.45, 0.1, 0.45))
 		c.draw_circle(f["pos"] + Vector2(0, -20), 8.0, Color("7ad8ff") if f.get("blue", false) else Color("ffb83a"))
 		c.draw_circle(f["pos"] + Vector2(0, -20), 4.0, Color("fff6c8"))

@@ -33,3 +33,9 @@ ig.gd: разборная модель человека (спереди, сза�
 - Портреты: `portrait.gd` (150×150, настроения calm, glad, sad, angry, fear, sly). Рамки интерфейса и заставка района: `frame.gd`.
 - Воздух районов: `AIR` и `HEARTH` в `game.gd`. Крупный план: `zoom`, `cam_view`; прицел и свет о масштабе знают.
 - Доски: `tools/people_sheet.gd`, `portraits_sheet.gd`, `map_sheet.gd`. Снимки: `--season=0..3`, `--film=N` (N кадров подряд), `--demo=spar|smash`. Проверка: `SCN 41 graphics`.
+
+## Эффекты боя (23.12.2026)
+- `fx.gd`: пролом под дэвом, камни, кости, клубы пыли, огонь джиннов, след у каждого вида оружия. Картинки из Blender: `tools/blender/fx.py` → `art/fx`. Серые камни и пыль красятся под пол района (`ground`).
+- Три слоя: `marks` на полу, `low` в сцене под светом, `high` светится поверх темноты. Не больше 240 частиц в слое и 14 следов на полу. Рядом с вором пыль прозрачнее. На урон, шум и случайность игры не влияет.
+- Прыжок дэва и телёнка: `deep_foes.gd`, шаги crouch → leap → land. Место падения видно за 0,95 с, простым шагом уйти можно.
+- Снимки: `--district=city:oldgrave --demo=fx:leap|calf|slam|crash|pit|roar|foes|fire|hero --film=N`, ночь: `--district=city:bazaar --clock=900 --demo=fx:night`. Замер скорости: `--demo=fx:many` и `fx:many:off`. Проверка: `--scn --only=fx_test`.

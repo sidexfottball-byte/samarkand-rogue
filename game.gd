@@ -495,6 +495,7 @@ var sfx_ready := false        # звуки собираются в фоново�
 # частицы: пыль, брызги, искры, монеты; вспышка колокола на весь экран
 var fx_parts: Array = []
 var juice = preload("res://juice.gd").new()   # искры, пыль, осколки, толчок камеры
+var fx = preload("res://fx.gd").new()         # эффекты боя: пролом, камни, огонь, следы оружия
 var bell_flash := 0.0
 var time := 0.0
 var mode := "play"          # lair, play, dead, win
@@ -775,6 +776,8 @@ func _ready() -> void:
 				deep.demo(self)
 			elif parts[0] == "night":
 				night.demo(self, hero.coins)
+			elif parts[0] == "fx":
+				load("res://tools/fx_demo.gd").start(self, parts[1], parts[2] if parts.size() > 2 else "")
 			elif parts[0] == "fool":
 				Fool.demo(self, hero.coins)
 			elif parts[0] == "map":
@@ -2724,7 +2727,10 @@ func _process(delta: float) -> void:
 				_start_attack(hero.pos + (Vector2(4, -60) if film_n == 6 else Vector2(-60, 0)))
 			if spar != null:
 				_spar_step()
-			get_viewport().get_texture().get_image().save_png(shot.replace(".png", "_%03d.png" % film_n))
+			if fx_demo != null:
+				fx_demo.film(self, film_n)
+			if fx_demo == null or fx_demo.scene != "many":
+				get_viewport().get_texture().get_image().save_png(shot.replace(".png", "_%03d.png" % film_n))
 			film_n += 1
 			if film_n < film:
 				return
@@ -2736,6 +2742,7 @@ func _process(delta: float) -> void:
 # снимок поединка: удары по счёту кадров
 var spar: Enemy
 var smash_demo := false
+var fx_demo = null            # tools/fx_demo.gd: постановка для съёмки эффектов
 func _spar_step() -> void:
 	var to := spar.pos + Vector2(0, -26)
 	spar.stun = 1.0
@@ -3055,6 +3062,7 @@ func _update_fx(dt: float) -> void:
 		p["pos"] += p["vel"] * dt
 	fx_parts = fx_parts.filter(func(p): return p["t"] > 0.0)
 	juice.step(dt, _open_at)
+	fx.step(self, dt)
 	if mode == "play":
 		folk.step(dt)
 	for f in flashes:
@@ -3087,6 +3095,7 @@ func _fx_coins(pos: Vector2) -> void:
 
 func _draw_fx(c: CanvasItem) -> void:
 	juice.draw_low(c, _in_view)
+	fx.draw_low(self, c)
 	for p in fx_parts:
 		var a: float = clampf(float(p["t"]) / float(p["life"]), 0.0, 1.0)
 		var col: Color = p["col"]
@@ -3595,7 +3604,8 @@ func _actions(_dt: float) -> void:
 		_begin_dodge(inp.move,aim)
 		_noise(h.pos, 3.0 * _quiet_k(), true)
 		_sfx("whoosh", null, -6.0)
-		juice.dust(h.pos, 7, -h.roll_dir, 1.0, _dust_col(h.pos))
+		juice.dust(h.pos, 3, -h.roll_dir, 1.0, _dust_col(h.pos))
+		fx.roll(self)
 		return
 	# Открытая сумка уже перехватывает Q. На ходу это только оружие в руке.
 	if live and inp["switch"] and h.atk_t <= 0.0 and h.kick_t <= 0.0 and not inp["attack"] and not inp["throw"] and _drop_active_weapon():
@@ -3723,6 +3733,7 @@ func _hero_strike() -> void:
 		projs.append({"pos":h.pos+flight*14,"vel":flight*890,"dmg":dmg,"own":"hero","kind":"bolt","life":1.15,"lift":SHOT_LIFT,"pierced":null})
 		_sfx("click",h.pos,1.0,0.12)
 		juice.bump(flight,-2.5)
+		fx.twang(h.pos+Vector2(0,-SHOT_LIFT)+flight*34,flight.angle())
 		return
 	if w.kind in ["gun","scatter"]:
 		h.fired = true
@@ -3732,7 +3743,7 @@ func _hero_strike() -> void:
 		var muzzle := _hand(_hero_style(),"smooth_blast" if short else "smooth_fire",12,h.face,h.pos)+shot*(40 if short else 63)*Pix.ARM
 		juice.sparks(muzzle, shot.angle(), 16, Color("ffb747"))
 		juice.star(muzzle, 40.0)
-		juice.dust(muzzle, 7, shot * 1.6, 1.1, Color(0.82, 0.80, 0.78, 0.7))
+		fx.muzzle(muzzle, shot.angle(), short)
 		juice.bump(shot, -7.0)
 		_flash(muzzle, 280.0, 1.3, 0.14, Color(1.0, 0.74, 0.40))
 		_sfx("thud",h.pos,3.0,0.18)
@@ -3747,6 +3758,7 @@ func _hero_strike() -> void:
 	if w["kind"] == "bow":
 		var dir := Vector2.from_angle(h.face)
 		projs.append({"pos": h.pos + dir * 24.0, "vel": dir * 780.0, "dmg": dmg, "own": "hero", "kind": "arrow", "life": 1.4})
+		fx.twang(h.pos + Vector2(0, -20) + dir * 24.0, h.face)
 		_use_weapon()
 		return
 	if w["kind"] == "sling":
@@ -3759,7 +3771,10 @@ func _hero_strike() -> void:
 		projs.append({"pos": h.pos + sd * 20.0, "vel": sd * (520.0 + 420.0 * k if live else 640.0), "dmg": 2 if k >= 1.0 else 1, "own": "hero", "kind": "stone", "life": 1.1, "stun": float(w["stun"]) * (0.5 + k), "lift": SHOT_LIFT if live else 0.0})
 		return
 	_strike_look(w, spin)
+	fx.by = fx.way(w)
+	fx.fine = spin or dmg > int(w["dmg"])
 	if spin:
+		fx.whirl(self, h.pos, float(w["range"]))
 		_float("Круговой!", h.pos + Vector2(-40, -110), Color("ffe08a"))
 	var hit_any := false
 	for e: Enemy in enemies:
@@ -3813,6 +3828,8 @@ func _hero_strike() -> void:
 				_hurt_enemy(e, 1, to.normalized(), 0.0)
 			if spin:
 				e.kb = to.normalized() * 420.0
+	fx.by = ""
+	fx.fine = false
 	if _smash_around(float(w["range"]), 6.3 if spin else float(w["arc"])):
 		juice.bump(Vector2.from_angle(h.face), 3.0)
 	if hit_any:
@@ -3897,9 +3914,7 @@ func _strike_look(w: Dictionary, spin: bool) -> void:
 	if wid in ["mace","warhammer"]:
 		shake = maxf(shake, 0.25)
 		var hit_at := h.pos + Vector2.from_angle(h.face) * 52.0
-		if wid=="warhammer": _scar(hit_at)
-		juice.dust(hit_at, 9, Vector2.ZERO, 1.3)
-		juice.chips(hit_at, 6, [Color("8c7a68"), Color("6a5a50")], Vector2.ZERO, 0.7, 3.0)
+		fx.slam(self, hit_at, false, 9 if wid == "warhammer" else 6)
 		_noise(h.pos + Vector2.from_angle(h.face) * 50.0, 4.0, true)
 
 
@@ -3934,11 +3949,7 @@ func _draw_strikes() -> void:
 				var tip := hero.hooked_enemy.pos+Vector2.UP*38-dir*12
 				c.draw_arc(tip,17,a-1.6,a+1.6,14,Color(0.42,1,0.92,1-u),3)
 			"slam":
-				var at := p + Vector2(0, 26) + dir * 52.0
-				c.draw_arc(at, 18.0 + 62.0 * u, 0.0, TAU, 28, col, 7.0 * (1.0 - u) + 1.0)
-				for k in 7:
-					var d2 := Vector2.from_angle(float(k) * TAU / 7.0)
-					c.draw_line(at + d2 * 14.0, at + d2 * (26.0 + 40.0 * u), col, 3.0)
+				pass     # трещину, камни и пыль кладёт fx.slam
 			"chop":
 				juice.slash(c, p, r * 0.95, a - 1.3, a - 1.3 + 2.6 * minf(1.0, u * 1.7), 30.0 * (1.0 - u), col)
 			"bash":
@@ -3982,14 +3993,15 @@ func _hurt_enemy(e: Enemy, dmg: int, dir: Vector2, stun: float) -> void:
 	e.kb = dir * 260.0
 	_sfx("hit", e.pos, -2.0, 0.15)
 	_fx_burst(e.pos + Vector2(0, -50), 4, Color("ffe8a0"), 160.0, 0.3)
-	juice.star(e.pos + Vector2(0, -46) - dir * 10.0, 24.0 + 5.0 * dmg)
-	juice.sparks(e.pos + Vector2(0, -46), dir.angle(), 7 + 2 * dmg, Color("ffc36a"), 0.8)
+	juice.star(e.pos + Vector2(0, -46) - dir * 10.0, 24.0 + 5.0 * mini(dmg, 5))
+	juice.sparks(e.pos + Vector2(0, -46), dir.angle(), 7 + 2 * mini(dmg, 5), Color("ffc36a"), 0.8)
 	juice.dust(e.pos, 3, dir)
 	juice.bump(dir, 3.0 + dmg)
 	_flash(e.pos + Vector2(0, -30), 130.0, 0.6, 0.12, Color(1.0, 0.86, 0.62))
 	if stun > 0.0:
 		e.stun = stun
 		e.windup = 0.0
+	fx.hit(self, e, dmg, dir)
 	runes.hit(self, e)
 	if e.hp <= 0:
 		_kill_enemy(e, false)
@@ -4066,6 +4078,7 @@ func _hurt_hero(dmg: int, from: Vector2) -> void:
 	if _stolen_active() and WEAPONS[h.weapon["id"]].get("block", false) and _angle_diff(h.face, (from - h.pos).angle()) < 1.0:
 		h.inv_t = 0.4
 		_clash(h.pos+Vector2.from_angle(h.face)*32+Vector2.UP*38,h.face)
+		fx.block(h.pos + Vector2.from_angle(h.face) * 30.0 + Vector2.UP * 38, h.face)
 		_float("Блок!", h.pos + Vector2(0, -90), Color("cfe8ff"))
 		_use_weapon()
 		return
@@ -5174,7 +5187,8 @@ func _update_chase(e: Enemy, dt: float, see: float) -> void:
 func _clash(at: Vector2, angle: float):
 	_impact(0.03)
 	strikes.append({"k":"clash","t":0.24,"p":at,"a":angle,"r":0.0,"c":Color("fff0a8")})
-	juice.sparks(at, angle, 26)
+	juice.sparks(at, angle, 18)
+	fx.clash(at, angle)
 	juice.star(at, 34.0)
 	juice.bump(Vector2.from_angle(angle), -5.0)
 	_flash(at, 210.0, 1.1, 0.16, Color(1.0, 0.72, 0.38))
@@ -5223,6 +5237,7 @@ func _update_projs(dt: float) -> void:
 	var steps := maxi(1,ceili(dt*1050.0/15.0))
 	for step in steps:
 		_projectile_step(dt/steps)
+	fx.by = ""
 
 func _projectile_step(dt: float) -> void:
 	for p in projs:
@@ -5245,6 +5260,7 @@ func _projectile_step(dt: float) -> void:
 				var point:Vector2=p.pos+Vector2.UP*p.lift
 				juice.chips(point,5,[Color("b1a696"),Color("87796d")],-p.vel.normalized(),0.55,1.5)
 				juice.dust(point,4)
+			fx.wall(self, p)
 			p["life"] = 0.0
 			if p["kind"] == "knife":
 				_noise(p["pos"], 2.0)
@@ -5275,6 +5291,8 @@ func _projectile_step(dt: float) -> void:
 					# прицельный выстрел: попадание в любую часть тела, от ног до шапки
 					var at: Vector2 = p["pos"] + Vector2(0, -lift)
 					hit = Geometry2D.get_closest_point_to_segment(at, e.pos + Vector2(0, -60), e.pos + Vector2(0, -8)).distance_to(at) < 19.0
+				if hit:
+					fx.by = fx.WAY.get(p["kind"], "")
 				if hit and p.kind=="bolt":
 					if p.pierced==e: continue
 					var flight: Vector2 = p.vel.normalized()
@@ -5575,6 +5593,7 @@ func _draw_floor() -> void:
 		floor_layer.draw_texture_rect(lvl.texture, Rect2(Vector2.ZERO, Vector2(lvl.W, lvl.H) * TS), false)
 	air.ground(self, floor_layer)
 	_ground_cracks(floor_layer)
+	fx.draw_marks(self, floor_layer)
 
 
 # то, что отразится в воде этого кадра
@@ -5643,6 +5662,7 @@ func _draw_world() -> void:
 		deep.draw_low(self, c)
 	if houses.on:
 		houses.draw_low(self, c)
+	fx.draw_ghosts(self, c)
 	# список рисуемых: [y, kind, obj]
 	var ents := []
 	for p in props:
@@ -5730,6 +5750,7 @@ func _draw_marks() -> void:
 	if houses.on:
 		houses.draw_high(self, c)
 	juice.draw_high(c)
+	fx.draw_high(self, c)
 	if lvl.key == "school" and mode == "play":
 		school.draw_marks(self, c)
 	# подсказка у цели

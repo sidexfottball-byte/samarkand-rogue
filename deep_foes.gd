@@ -122,6 +122,7 @@ static func _bones(g, e, dt: float, to: Vector2) -> void:
 				j["raised"] = true
 				_to(e, "rest")
 				g._sfx("scrape", e.pos, -4.0)
+				g.fx.bones_rise(e.pos)
 				g._float("Встал!", e.pos + Vector2(-26, -90), Color("bff2ff"))
 
 
@@ -139,7 +140,9 @@ static func _spark(g, e, dt: float, to: Vector2) -> void:
 			if j["t"] > 1.9 and g._los(e.pos, g.hero.pos):
 				_to(e, "wind")
 		"wind":
+			g.fx.gather(e.pos + Vector2(0, -42), dt, false)
 			if j["t"] > 0.6:
+				g.fx.cast(e.pos + Vector2(0, -42), false)
 				var n := 1 if j["lv"] < 3 else 3
 				for k in n:
 					var a := to.angle() + (k - (n - 1) * 0.5) * 0.35
@@ -166,9 +169,12 @@ static func _marid(g, e, dt: float, to: Vector2) -> void:
 				_to(e, "jug" if j["casts"] >= 3 else "wind")
 				if j["step"] == "jug":
 					g._sfx("whoosh", e.pos, -2.0, 0.2)
+					g.fx.jug_in(e.pos)
 					g._float("Уф, устал…", e.pos + Vector2(-50, -120), Color("bfe8ff"))
 		"wind":
+			g.fx.gather(e.pos + Vector2(0, -92), dt, true)
 			if j["t"] > 0.8:
+				g.fx.cast(e.pos + Vector2(0, -92), true)
 				if j["casts"] % 2 == 0:
 					var n := 14
 					for k in n:
@@ -194,7 +200,7 @@ static func _marid(g, e, dt: float, to: Vector2) -> void:
 			if j["t"] > 3.0:
 				j["casts"] = 0
 				_to(e, "walk")
-				g._fx_burst(e.pos + Vector2(0, -40), 24, Color("6ad0ff"), 200.0, 0.6)
+				g.fx.jug_out(g, e.pos)
 				g._sfx("whoosh", e.pos, 0.0, 0.2)
 		_:
 			_to(e, "walk")
@@ -204,12 +210,16 @@ static func _dev(g, e, dt: float, to: Vector2) -> void:
 	var j: Dictionary = e.job
 	var boss: bool = j["boss"]
 	var reach := 125.0 if boss else 84.0
+	j["hop"] = float(j.get("hop", 3.0)) - dt
 	match j["step"]:
+		"crouch", "leap", "land": _leap(g, e, dt, to)
 		"walk":
 			_walk(g, e, to.normalized() * (74.0 if boss else 88.0) + Fool.shy(g, e), dt)
 			if boss and not j["called"] and e.hp * 2 < int(j["full"]):
 				j["called"] = true
 				g._float("Вставайте, кости!", e.pos + Vector2(-80, -190), Color("ff9a6a"))
+				g.fx.roar(g, e.pos)
+				g._sfx("roar", e.pos, 0.0)
 				for k: int in [-1, 1]:
 					for r in g.deep.rooms:
 						if r["kind"] == "boss":
@@ -218,6 +228,8 @@ static func _dev(g, e, dt: float, to: Vector2) -> void:
 			if j["t"] > 0.5 and to.length() < reach * 0.8 and not j.get("slammed", false):
 				j["slammed"] = true
 				_to(e, "lift")
+			elif j["t"] > 1.0 and j["hop"] <= 0.0 and to.length() > 120.0 and to.length() < 560.0 and g._los(e.pos, g.hero.pos):
+				hop(g, e)
 			elif j["t"] > 1.2:
 				j["slammed"] = false
 				j["dir"] = to.normalized()
@@ -227,7 +239,7 @@ static func _dev(g, e, dt: float, to: Vector2) -> void:
 			if j["t"] > 0.75:
 				g.shake = 0.5
 				g._sfx("smash", e.pos, 0.0)
-				g.juice.dust(e.pos, 14, Vector2.ZERO, 1.6)
+				g.fx.slam(g, e.pos + Vector2.from_angle(e.face) * (52.0 if boss else 30.0), boss, 14 if boss else 7)
 				if to.length() < reach:
 					_bite(g, e, e.pos)
 				_to(e, "rest")
@@ -243,7 +255,8 @@ static func _dev(g, e, dt: float, to: Vector2) -> void:
 			var way := 610.0 * dt
 			e.pos = g._slide(e.pos, (j["dir"] as Vector2) * way, 13.0)
 			e.moving = true
-			g.juice.dust(e.pos, 1, -(j["dir"] as Vector2), 1.0)
+			if fmod(j["t"], 0.09) < dt:
+				g.fx.stomp(g, e.pos, j["dir"], boss)
 			if to.length() < (56.0 if boss else 42.0):
 				_bite(g, e, e.pos)
 			if (e.pos - was).dot(j["dir"]) < way * 0.72:
@@ -258,24 +271,90 @@ static func _dev(g, e, dt: float, to: Vector2) -> void:
 				_to(e, "walk")
 
 
+# прыжок: присел, взмыл, рухнул. Куда упадёт, видно на полу: круг и тень. Пока присел — целится, потом место уже не меняет.
+const SQUAT := 0.65
+const AIM := 0.45                    # с этой секунды место падения не меняется: у вора ещё 0,95 с, чтобы уйти
+const AIR := 0.75
+const WAIT := 1.1                    # после падения приходит в себя
+static func wide(e) -> float: return 112.0 if e.job["boss"] else 76.0
+
+
+static func hop(g, e) -> void:
+	e.job["slammed"] = false
+	e.job["to"] = g.hero.pos
+	e.job["z"] = 0.0
+	_to(e, "crouch")
+	g._sfx("draw", e.pos, -2.0)
+
+
+# появляется прыжком с потолка: сам никого не бьёт, но пол уже проломлен
+static func drop(g, e) -> void:
+	e.job["from"] = e.pos
+	e.job["to"] = e.pos
+	e.job["drop"] = true
+	_to(e, "leap")
+	e.job["t"] = AIR * 0.25
+	g._sfx("whoosh", e.pos, 2.0, 0.1)
+
+
+static func _leap(g, e, dt: float, to: Vector2) -> void:
+	var j: Dictionary = e.job
+	var boss: bool = j["boss"]
+	match j["step"]:
+		"crouch":
+			if j["t"] < AIM and not g._blocked(g.hero.pos, 13.0):
+				j["to"] = g.hero.pos
+				e.face = to.angle()
+			if fmod(j["t"], 0.07) < dt:
+				g.fx.crouch(g, e.pos)
+			if j["t"] > SQUAT:
+				j["from"] = e.pos
+				_to(e, "leap")
+				g._sfx("whoosh", e.pos, 2.0, 0.1)
+				g.fx.leap(g, e.pos, boss)
+		"leap":
+			var u := clampf(j["t"] / AIR, 0.0, 1.0)
+			e.pos = (j["from"] as Vector2).lerp(j["to"], u)
+			e.kb = Vector2.ZERO
+			j["z"] = sin(u * PI) * (175.0 if boss else 130.0) if not j.has("drop") else (1.0 - u * u) * 520.0
+			if u >= 1.0:
+				j["z"] = 0.0
+				j["hop"] = 6.0 if boss else 7.5
+				var quiet: bool = j.has("drop")
+				j.erase("drop")
+				_to(e, "land")
+				g._sfx("smash", e.pos, 3.0)
+				g._sfx("thud", e.pos, 4.0)
+				g.fx.land(g, e.pos, boss)
+				if not quiet and to.length() < wide(e):
+					_bite(g, e, e.pos)
+				Fool.tumble(g, e)        # допрыгался: прямо в яму
+		"land":
+			if j["t"] > WAIT:
+				_to(e, "walk")
+
+
 # врезался лбом: колонна рушится, дэв видит звёзды
 static func _crash(g, e) -> void:
 	_to(e, "dizzy")
 	g.shake = 0.6
 	g._sfx("smash", e.pos, 0.0)
 	g._float("БАМ!", e.pos + Vector2(-24, -150), Color("ffe08a"))
+	g.fx.crash(g, e.pos, e.job["dir"])
 	for p in g.props:
 		if p["name"] in ["pillar", "crate"] and p["pos"].distance_to(e.pos + (e.job["dir"] as Vector2) * 40.0) < 52.0:
 			p["cols"] = []
 			p["gone"] = true
 			p["los"] = false
-			g.juice.chips(p["pos"] + Vector2(0, -40), 14, [Color("b8a890"), Color("8a7a68")], Vector2.ZERO, 1.2, 4.0)
+			g.fx.pillar(g, p["pos"])
 	g.props = g.props.filter(func(p): return not (p["name"] in ["pillar", "crate"] and p.get("gone", false)))
 
 
 # ---------- удары по врагу ----------
 
 static func ward(g, e) -> bool:
+	if e.job["step"] == "leap":
+		return true              # он в воздухе
 	if e.job["step"] == "bones":
 		crumble(g, e)
 		return true
@@ -291,7 +370,7 @@ static func end(g, e) -> void:
 		e.kb = Vector2.ZERO
 		_to(e, "bones")
 		g._sfx("smash", e.pos, -6.0)
-		g._fx_burst(e.pos + Vector2(0, -30), 12, Color("e8dcc0"), 150.0, 0.5)
+		g.fx.bones_fall(e.pos)
 		return
 	crumble(g, e)
 
@@ -304,10 +383,8 @@ static func crumble(g, e) -> void:
 	e.state = "dead"
 	g.stat["kills"] += 1
 	g.runes.slain(g, e)
-	var hue: Color = {"bones": Color("e8dcc0"), "spark": Color("ff9a3a"), "marid": Color("6ad0ff")}.get(e.job["kind"], Color("c84a3a"))
-	g._fx_burst(e.pos + Vector2(0, -40), 40 if e.job["big"] else 18, hue, 220.0, 0.8)
+	g.fx.perish(g, e.job["kind"], e.pos)
 	g._sfx("hit" if not e.job["big"] else "smash", e.pos, -2.0)
-	g.juice.dust(e.pos, 8, Vector2.ZERO, 1.3)
 	var pay: int = {"bones": 2, "spark": 3, "calf": 9, "dev": 60, "marid": 80}[e.job["kind"]]
 	g.deep._coins(g, e.pos, pay)
 	if e.job["boss"]:
@@ -330,6 +407,17 @@ static func low(g, e) -> void:
 				for k in 9:
 					pts.append(e.pos + Vector2.from_angle(a - 0.95 + k * 1.9 / 8.0) * 88.0 * clampf(j["t"] / 0.45, 0.3, 1.0))
 				c.draw_colored_polygon(pts, red)
+		"crouch", "leap":
+			if j.has("drop"):
+				return
+			var r := wide(e)
+			var at: Vector2 = j["to"]
+			var u: float = (j["t"] + (SQUAT if j["step"] == "leap" else 0.0)) / (SQUAT + AIR)
+			c.draw_circle(at, r, Color(1.0, 0.24, 0.14, 0.26))
+			c.draw_circle(at, r * clampf(u, 0.0, 1.0), red)
+			c.draw_arc(at, r, 0.0, TAU, 40, Color("ff8a5a"), 4.0)
+			if j["step"] == "leap":
+				c.draw_circle(at, r * (0.25 + 0.35 * clampf(j["t"] / AIR, 0.0, 1.0)), Color(0.05, 0.02, 0.08, 0.45))
 		"lift":
 			var r := 125.0 if j["boss"] else 84.0
 			c.draw_circle(e.pos, r, Color(1.0, 0.24, 0.14, 0.26))
@@ -377,7 +465,7 @@ static func draw(g, e) -> void:
 				Pix.spr(c, "undead", at, 4, f, left, tint)
 			if j["step"] == "cut":
 				var a: float = (j["dir"] as Vector2).angle()
-				c.draw_arc(e.pos + Vector2(0, -26), 66.0, a - 0.9, a + 0.9, 16, Color(0.8, 0.95, 1.0, 0.8), 7.0)
+				g.juice.slash(c, e.pos + Vector2(0, -26), 78.0, a - 1.0, a + 1.0, 26.0 * (1.0 - j["t"] / 0.18), Color(0.75, 0.95, 1.0, 0.9))
 		"spark":
 			Pix.shadow(c, e.pos + Vector2(0, -2), 14.0, 0.35)
 			var up := Vector2(0, -8.0 + sin(g.time * 4.0 + e.t) * 5.0)
@@ -406,12 +494,15 @@ static func draw(g, e) -> void:
 			var k := 5 if boss else 3
 			if Fool.draw_sunk(g, c, e, "dev" if boss else "calf", tint):
 				return
-			Pix.shadow(c, e.pos + Vector2(0, -3), 44.0 if boss else 28.0, 0.5)
+			var high: float = j.get("z", 0.0) if j["step"] == "leap" else 0.0
+			Pix.shadow(c, e.pos + Vector2(0, -3), (44.0 if boss else 28.0) * (1.0 - minf(high, 300.0) / 600.0), 0.5)
+			at.y -= high
 			var f := int(e.t * (12.0 if j["step"] == "dash" else 5.0)) % 2 if e.moving else 0
 			if j["step"] == "lift": f = 2
 			elif j["step"] == "dizzy": f = 3
-			elif j["step"] == "aim":
+			elif j["step"] in ["aim", "crouch"]:
 				at.x += roundf(sin(g.time * 45.0) * 2.0)
+			elif j["step"] == "leap": f = 2
 			var kin := "dev" if boss else "calf"
 			var act := "walk" if e.moving else "idle"
 			var n := int(e.t * ((7.5 if boss else 14.0) if e.moving else 5.0))
@@ -420,6 +511,12 @@ static func draw(g, e) -> void:
 				"rest":
 					if j.get("slammed", false) and j["t"] < 0.4: act = "lift"; n = 6 + int(j["t"] / 0.15)
 				"aim": act = "aim"; n = int(j["t"] * 9.0)
+				"crouch": act = "aim"; n = int(j["t"] * 14.0)
+				"leap":
+					# взмыл с дубиной над головой, у самой земли опускает
+					act = "lift"; n = 5 if j["t"] > AIR - 0.07 else (4 if j["t"] > AIR * 0.8 else (3 if j["t"] > 0.16 else 2))
+				"land":
+					act = "lift" if j["t"] < 0.75 else "idle"; n = mini(8, 6 + int(j["t"] / 0.16)) if act == "lift" else n
 				"dash": act = "dash"; n = int(j["t"] * (17.0 if boss else 26.0))
 				"dizzy": act = "dizzy"; n = int(j["t"] * 7.0)
 			var silly := Fool.pose(e)
