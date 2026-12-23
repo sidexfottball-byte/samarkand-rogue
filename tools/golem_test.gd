@@ -71,9 +71,9 @@ static func run(game) -> String:
 	g.clock = 300.0
 	g.deep.enter(g)
 	# картинки на месте: пять сторон и карта света
-	for anim in {"idle": 8, "walk": 12, "slam": 15, "stuck": 6, "hurt": 3, "rise": 14, "fall": 12, "heap": 2}:
+	for anim in {"idle": 8, "walk": 12, "slam": 15, "stuck": 6, "hurt": 3, "rise": 14, "fall": 12, "heap": 2, "cold": 1}:
 		var t = Golem.Mob.strip("golem", anim)
-		_ok("strip " + anim, t != null and Golem.Mob.frames("golem", anim) == {"idle": 8, "walk": 12, "slam": 15, "stuck": 6, "hurt": 3, "rise": 14, "fall": 12, "heap": 2}[anim])
+		_ok("strip " + anim, t != null and Golem.Mob.frames("golem", anim) == {"idle": 8, "walk": 12, "slam": 15, "stuck": 6, "hurt": 3, "rise": 14, "fall": 12, "heap": 2, "cold": 1}[anim])
 	# крадучись мимо — спит, бегом — проснулся
 	var e = _pass(true, 60.0)
 	_ok("quiet_pass", e.job["step"] == "heap" and g.hero.pos.x > mid.x + 200.0 and e.state != "chase", [e.job["step"], g.hero.pos.x - mid.x])
@@ -168,6 +168,15 @@ static func run(game) -> String:
 	_hall()
 	e = _lay()
 	g._kill_enemy(e, true)
+	_hall()
+	e = _lay()
+	g.hero.pos = mid + Vector2(-60, 0)
+	g._start_attack(e.pos)
+	_tick(30)
+	_ok("blow_wakes", not e.dead and e.job["step"] != "heap", e.job["step"])
+	_hall()
+	e = _lay()
+	g._kill_enemy(e, true)
 	_ok("no_choke", not e.dead and e.job["step"] == "stir", e.job["step"])
 	# вор вышел из комнаты — голем вернулся и лёг
 	_until(e, "walk", 200)
@@ -192,6 +201,7 @@ static func run(game) -> String:
 	_ok("not_at_once", not e.dead and e.job["step"] == "fall", e.job["step"])
 	_tick(60)
 	var left: Array = g.props.filter(func(p): return p["name"] == "hot_brick" and not p["taken"])
+	_ok("cold", g.props.filter(func(p): return p["name"] == "cold_heap").size() == 1)
 	_ok("drop", e.dead and left.size() == 1 and left[0]["kind"] == "loot", left.size())
 	g.hero.pos = left[0]["pos"] + Vector2(0, 30)
 	g._interact()

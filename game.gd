@@ -5387,7 +5387,8 @@ func _projectile_step(dt: float) -> void:
 						e.windup = 0.0
 						e.flash = 0.18
 						_sfx("hit", e.pos, -6.0, 0.2)
-						_float("Оглушён", e.pos + Vector2(-30, -90), Color("cfe8ff"))
+						if not e.job.get("big", false):      # великана камнем не оглушить
+							_float("Оглушён", e.pos + Vector2(-30, -90), Color("cfe8ff"))
 						if not unaware:
 							_hurt_enemy(e, 1, p["vel"].normalized(), float(p.get("stun", 1.6)))
 						else:

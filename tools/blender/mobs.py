@@ -328,7 +328,7 @@ def donkey(anim, t, k, n): return beast("donkey", anim, t, k, n)
 def camel(anim, t, k, n): return beast("camel", anim, t, k, n)
 def sheep(anim, t, k, n): return beast("sheep", anim, t, k, n)
 
-ONE = {"heap": 0, "jug": 0, "sleep": 90, "soar": 0} | {"load%d" % q: 90 for q in range(6)}                               # снято с одной стороны
+ONE = {"heap": 0, "cold": 0, "jug": 0, "sleep": 90, "soar": 0} | {"load%d" % q: 90 for q in range(6)}                               # снято с одной стороны
 # вид: (кто строит, увеличение, ширина, высота, земля, стороны, {движение: кадров})
 MOBS = {
     "bones": (bones, 1.0, 96, 78, 7, FIVE, {"walk": 12, "idle": 8, "slash": 9, "rise": 6, "heap": 2}),

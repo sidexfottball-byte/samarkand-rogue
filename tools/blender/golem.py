@@ -144,10 +144,14 @@ def golem(anim, t, k, n):
                 Rq = F @ rz(ax * pi / 2)
                 for x in (-1, 1): m.box(g + Rq @ v3(x * 3.6, -6.0, 0), (.9, .3, .9), IRON, GEAR, Rq, "fist")
             m.box(elbow + u * 18.4, (4.9, 4.9, .7), DARK, part, F, "fist")
-    # голова: барабан с прорезями глаз, над ним рёбра голубого купола
+    # голова
     Rk = Rc @ rx(p["nod"] - p["lean"] * .55) @ rz(p["look"]); o = at(0, 3.4, 20.6); hp = lambda x, f, z: o + Rk @ v3(-x, -f, z)
     head(m, p, Rk, hp)
-    if anim in ("heap", "rise", "fall"): scatter(m, anim, t, k)
+    if anim == "cold":                                                # остыл: кирпич вынут, жар погас
+        for q in range(len(m.v)):
+            if m.i[q][0] == GLOW: m.c[q] = m.c[q] * 0 + SOOT; m.i[q] = m.i[q] * 0 + GEAR
+            if m.kind[q] == "key": m.v[q] = m.v[q] * 0 + m.v[q].mean(0)
+    if anim in ("heap", "cold", "rise", "fall"): scatter(m, anim, t, k)
     return m
 
 def scatter(m, anim, t, k):
@@ -164,7 +168,7 @@ def scatter(m, anim, t, k):
             r = u[0] ** .55; g = 2 * pi * u[1]; goal = v3(19.5 * r * cos(g), 11.0 * r * sin(g), 1.2 + 12.5 * (1 - r) ** .8 * (.25 + .75 * u[2])); R = rz(6 * u[3]) @ rx((u[4] - .5) * 1.5) @ ry((u[5] - .5) * 1.2)
             if name in ("spark", "core"): goal[2] = 1.0
         low = np.clip(c[2] / top, 0, 1)
-        if anim == "heap": far = 1.0
+        if anim in ("heap", "cold"): far = 1.0
         elif anim == "rise": far = 1 - ease((t * 1.05 - .52 * low - .08 * u[6]) / .42)
         else: far = np.clip((t * 1.12 - .22 * low - .10 * u[6]) / .62, 0, 1)
         if anim == "fall":                                           # падение: сперва вниз, раскатывается у пола, раз подскочив
@@ -175,4 +179,4 @@ def scatter(m, anim, t, k):
         if not lone and 0 < far < 1: a, _, b = np.linalg.svd(turn); turn = a @ b
         jit = v3(.5 * (1 if (q + k) % 2 else -1) * (k % 2), 0, 0) if anim == "heap" and k < 2 else 0
         m.v[q] = (v - c) * (1 + (.22 * far if not name else 0)) @ turn.T + here + jit; m.n[q] = m.n[q] @ turn.T
-MOVES = {"idle": 8, "walk": 12, "slam": 15, "stuck": 6, "hurt": 3, "rise": 14, "fall": 12, "heap": 2}
+MOVES = {"idle": 8, "walk": 12, "slam": 15, "stuck": 6, "hurt": 3, "rise": 14, "fall": 12, "heap": 2, "cold": 1}

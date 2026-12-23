@@ -46,7 +46,7 @@ static func lay(g, at: Vector2, floor_n: int, room: Rect2i):
 
 static func _calm(e, awake: bool) -> void:
 	e.state = "chase" if awake else "patrol"
-	e.alert = 1.0 if awake else 0.0
+	e.alert = 1.0                            # и спящую груду не придушить со спины: любой удар её будит
 
 
 static func _to(e, step: String) -> void:
@@ -293,9 +293,9 @@ static func _gone(g, e) -> void:
 	e.state = "dead"
 	g.stat["kills"] += 1
 	g.runes.slain(g, e)
-	g.fx.mark(g, "rubble", e.pos + Vector2(0, -4), CLAY, 240.0)
-	for k: float in [-1.0, 1.0]:
-		g.fx.mark(g, "rubble", e.pos + Vector2(k * 44.0, 6), CLAY, 240.0)
+	# груда так и лежит, только остывшая
+	var bed: Vector2 = e.pos
+	g._prop("cold_heap", bed.x / TS, bed.y / TS, [], false, "deco", {"draw": func(c, _q): _cold(c, bed)})["pos"] = bed
 	g.fx.stones(e.pos, 12, CLAY, 0.6, Vector2.ZERO, 8.0, "rock", 44.0)
 	g.fx.stones(e.pos, 5, IRON, 0.6, Vector2.ZERO, 8.0, "rock", 34.0)
 	_dust(g, e.pos, 12, 130.0)
@@ -343,6 +343,12 @@ static func pose(e) -> Array:
 		"sink": return ["fall", int(t / 0.9 * 12.0)]
 		"fall": return ["fall", int(t / 0.75 * 12.0)]
 	return ["walk", int(e.t * 10.0) % 12] if e.moving else ["idle", int(e.t * 7.0) % 8]
+
+
+static func _cold(c: CanvasItem, at: Vector2) -> void:
+	Pix.shadow(c, at + Vector2(0, -3), 46.0, 0.5)
+	if not Mob.draw(c, "golem", "cold", 0, at, Vector2.DOWN, Color.WHITE, false):
+		c.draw_rect(Rect2(at + Vector2(-44, -26), Vector2(88, 26)), Color("b07a4a"))
 
 
 static func draw(g, e) -> void:
