@@ -1612,7 +1612,13 @@ static func held(c: CanvasItem, name: String, hand: Vector2, ang: float, skin: C
 
 
 # пальцы поверх рукояти
+# великан: пока big больше 1, люди и оружие рисуются крупнее от точки foot (боссы, bosses.gd)
+static var big := 1.0
+static var foot := Vector2.ZERO
+
 static func fist(c: CanvasItem, hand: Vector2, skin: Color) -> void:
+	if big != 1.0:
+		hand = foot + (hand - foot) * big
 	c.draw_rect(Rect2(hand.x - 4.0, hand.y - 4.0, 8.0, 8.0), Color("20192c"))
 	c.draw_rect(Rect2(hand.x - 3.0, hand.y - 3.0, 6.0, 6.0), skin)
 	c.draw_rect(Rect2(hand.x - 3.0, hand.y + 1.0, 6.0, 2.0), skin.darkened(0.28))
@@ -1622,6 +1628,9 @@ static func spr(c: CanvasItem, name: String, pos: Vector2, s: int = 3, frame: in
 	var fine := s>=3 and name.begins_with("rig:")
 	var t := detailed(name,frame) if fine else tex(name,frame)
 	var sz := t.get_size() * (s * 0.5)
+	if big != 1.0:
+		sz *= big
+		pos = foot + (pos - foot) * big
 	var x := roundf(pos.x - sz.x / 2.0)
 	var y := roundf(pos.y - sz.y)
 	if flip:
@@ -1657,7 +1666,9 @@ static func spr_center(c: CanvasItem, name: String, pos: Vector2, s: int = 3, fr
 
 static func weapon(c: CanvasItem, name: String, pos: Vector2, ang: float, s: int = 3) -> void:
 	var t := tex(name, 0)
-	c.draw_set_transform(pos, ang, Vector2(s, s) * 0.5)
+	if big != 1.0:
+		pos = foot + (pos - foot) * big
+	c.draw_set_transform(pos, ang, Vector2(s, s) * 0.5 * big)
 	c.draw_texture(t, Vector2(0, -t.get_height() / 2.0))
 	c.draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 

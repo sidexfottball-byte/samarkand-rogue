@@ -89,7 +89,7 @@ static func _force(key: String) -> void:
 		var dodge := _dodge()
 		var foe = e
 		for m in B.F["men"]:
-			if not m.dead and not m.gone and m.pos.distance_to(h.pos) < 120.0:
+			if not m.dead and not m.gone and m.type != "shield" and m.pos.distance_to(h.pos) < 120.0:
 				foe = m
 		var to: Vector2 = foe.pos - h.pos
 		_aim(foe.pos)
@@ -99,7 +99,7 @@ static func _force(key: String) -> void:
 				g.inp["roll"] = true
 		else:
 			var open: bool = foe != e or B.F["step"] in ["dizzy", "rest", "greed", "relight", "stars", "throw"]
-			var want := 52.0 if open else 150.0
+			var want := 36.0 if open else 150.0
 			if t < 60 * 24:            # сперва держится далеко, потом вплотную: так видны все повадки
 				open = false
 				want = 270.0 if t < 60 * 18 else 60.0
@@ -188,8 +188,43 @@ static func run(game) -> String:
 		_force(key)
 		g.pending_ending = ""
 		_trick(key)
-	if g.houses.on:
-		g.houses.leave(g, g.houses.home["at"], true)
+	g.pending_ending = ""
+	# вышел победителем: на базаре менялы больше нет
+	_enter("bazaar")
+	B.F["over"] = "force"
+	var town = g.town
+	g.houses.leave(g, g.houses.home["at"], true)
+	_ok("менялы нет", not g.houses.on and B.F.is_empty() and not g.enemies.any(func(e): return e.boss == "changer" and not e.gone))
+	# проиграл: зиндан, дом закрыт, бой забыт
+	B.beaten.erase("slums")
+	B.lost = {}
+	_enter("slums")
+	g.hero.hp = 1
+	g.hero.inv_t = 0.0
+	g._hurt_hero(1, g.hero.pos + Vector2(9, 0))
+	for k in 400:
+		g.time += 1.0 / 60.0
+		g._update_play(1.0 / 60.0)
+	_ok("проигрыш", not g.houses.on and B.F.is_empty() and int(B.lost.get("slums", 0)) == 1, [g.houses.on, B.lost, g.mode])
+	B.beaten["slums"] = "force"
+	# двери четырёх залов стоят в городе, пока хозяин не побит
+	B.restore(null)
+	g.city_on = true
+	g.dest = "home"
+	g.jail = null
+	g._new_run()
+	g.mode = "play"
+	var there := {}
+	for c in g.town.cells:
+		for p in c.get("props", []):
+			if p["name"] == "boss_gate":
+				there[c["id"]] = p["pos"] / 48.0 - Vector2(c["org"])
+				for d in g.houses.doors:
+					_ok("дверь дома рядом с " + c["id"], d["at"].distance_to(p["pos"]) > 70.0, d["id"])
+	_ok("двери", there.size() == 4, there)
+	print("BOSS двери ", there)
+	for key: String in B.LIST:
+		B.beaten[key] = "force"
 	var saved: Dictionary = JSON.parse_string(JSON.stringify(B.data()))
 	B.restore(saved)
 	_ok("сохранение", B.beaten.size() == 5, B.beaten)

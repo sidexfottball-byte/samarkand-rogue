@@ -13,13 +13,13 @@ const Talk := preload("res://talk.gd")
 const W := 22
 const H := 12
 const LIST := {
-	"bazaar": {"hall": "Дом менялы", "name": "Меняла Абдулла-бай", "style": "changer", "wid": "mace", "armed": false, "hp": 16, "at": Vector2(28.6, 11.3), "floor": "planks",
-		"cry": "Моё серебро! Нукеры, вора держи!", "use": "Положить двойную книгу на стол"},
-	"registan": {"hall": "Караульня", "name": "Начальник ночной стражи", "style": "captain", "wid": "sabre", "armed": true, "hp": 22, "at": Vector2(55.0, 19.2), "floor": "tile",
+	"bazaar": {"hall": "Дом менялы", "name": "Меняла Абдулла-бай", "style": "changer", "wid": "mace", "armed": false, "hp": 16, "at": Vector2(20.5, 11.3), "floor": "planks",
+		"cry": "Моё серебро! Нукер, держи вора!", "use": "Раскрыть двойную книгу на столе"},
+	"registan": {"hall": "Караульня", "name": "Начальник ночной стражи", "style": "captain", "wid": "sabre", "armed": true, "hp": 22, "at": Vector2(59.4, 18.3), "floor": "tile",
 		"cry": "Сам пришёл. Удобно.", "use": "Показать приказ с печатью"},
-	"slums": {"hall": "Берлога атамана", "name": "Атаман Кара-Буран", "style": "bandit", "wid": "sabre", "armed": true, "hp": 20, "at": Vector2(57.0, 30.4), "floor": "clay",
+	"slums": {"hall": "Берлога атамана", "name": "Атаман Кара-Буран", "style": "bandit", "wid": "sabre", "armed": true, "hp": 20, "at": Vector2(30.8, 18.3), "floor": "clay",
 		"cry": "Один? Ко мне? Уважаю. Режь его!", "use": "Высыпать утаённую долю"},
-	"observatory": {"hall": "Зал звездочёта", "name": "Звездочёт эмира", "style": "elder", "wid": "dagger", "armed": false, "hp": 16, "at": Vector2(28.0, 5.4), "floor": "marble",
+	"observatory": {"hall": "Зал звездочёта", "name": "Звездочёт эмира", "style": "elder", "wid": "dagger", "armed": false, "hp": 16, "at": Vector2(40.0, 4.3), "floor": "marble",
 		"cry": "Звёзды сказали: сегодня ты сгоришь.", "use": "Вставить кривую линзу"},
 	"palace": {"hall": "Тронный зал", "name": "Зулмат-бек", "style": "emir", "wid": "sabre", "armed": true, "hp": 30, "at": Vector2(-1, -1), "floor": "marble",
 		"cry": "Сын Данияла. Я ждал тебя с той ночи.", "use": "Отпереть лебёдку крюком"},
@@ -63,7 +63,7 @@ static func fill(g, id: String) -> void:
 	if not LIST.has(id) or LIST[id]["at"].x < 0.0 or beaten.has(id):
 		return
 	var b: Dictionary = LIST[id]
-	var spot := preload("res://fest.gd")._free(g, b["at"].x, b["at"].y, 30.0)
+	var spot := _wall(g, b["at"])
 	if spot.x < 0.0:
 		return
 	var p := Places._use(g, "boss_gate", spot.x, spot.y, [[Vector2(0, -8), 16.0]], "Войти: %s" % b["hall"], func(gm, q): _knock(gm, id, q["pos"] + Vector2(0, 30)))
@@ -71,6 +71,36 @@ static func fill(g, id: String) -> void:
 		Pix.shadow(c, q["pos"] + Vector2(0, -2), 34.0, 0.4)
 		Art.spr(c, "gate:" + id, q["pos"] + Vector2(0, 2))
 	p["glow"] = func(): return [p["pos"] + Vector2(0, -40), 130.0, 0.6 + 0.08 * sin(g.time * 4.0), Color(1.0, 0.6, 0.35)]
+
+
+# дверь стоит в стене: над ней две плитки камня, перед ней свободно. Место подобрано руками, занято — ближайшее
+static func _wall(g, near: Vector2) -> Vector2:
+	var at0: Vector2 = (near + g.build_off) * TS
+	for q in g.props:      # горшок у стены подвинется
+		if q["name"] == "plant" and q["pos"].distance_to(at0) < 100.0:
+			q["pos"] += Vector2(-98, 8)
+	if _fits(g, near, 44.0):
+		return near
+	var best := Vector2(-1, -1)
+	var far := 18.0
+	for x in range(int(near.x) - 16, int(near.x) + 17):
+		for y in range(int(near.y) - 14, int(near.y) + 15):
+			var v := Vector2(x + 0.5, y + 0.3)
+			if v.distance_to(near) < far and _fits(g, v, 74.0):
+				far = v.distance_to(near)
+				best = v
+	return best
+
+
+static func _fits(g, v: Vector2, room: float) -> bool:
+	var p: Vector2 = (v + g.build_off) * TS
+	var t: Vector2i = g.lvl.tile_of(p)
+	for k in range(-1, 2):
+		if g.lvl.is_floor(t.x + k, t.y - 1) or g.lvl.is_floor(t.x + k, t.y - 2) or not g.lvl.is_floor(t.x + k, t.y) or not g.lvl.is_floor(t.x + k, t.y + 1):
+			return false
+	if g.props.any(func(q): return not q.get("gone", false) and absf(q["pos"].x - p.x) < room and absf(q["pos"].y - p.y) < 84.0):
+		return false
+	return not g.enemies.any(func(e): return e.type == "merchant" and e.pos.distance_to(p) < 80.0) and not g.houses.doors.any(func(q): return q["at"].distance_to(p) < 110.0)
 
 
 # первый раз дверь спрашивает: внутри бой
@@ -82,7 +112,7 @@ static func _knock(g, id: String, back: Vector2) -> void:
 	var opts := [{"t": "Войти", "act": func():
 		go(g, id, back)
 		return ""}, {"t": "Не сейчас", "act": func(): return ""}]
-	var hint := "За дверью %s." % b["name"]
+	var hint := "За дверью %s." % (b["name"] if id == "palace" else b["name"][0].to_lower() + b["name"].substr(1))
 	if Vaults.got.has(id):
 		hint += " %s при тебе: можно хитростью." % Vaults.SETS[id]["what"]
 	elif lost.get(id, 0) > 0 or beaten.is_empty():
@@ -112,7 +142,11 @@ static func enter(g) -> void:
 	for x: float in [4.6, 17.4]:
 		for y: float in [4.2, 9.0]:
 			var u := _u(g, x, y)
-			g._prop("pillar", u.x, u.y, [[Vector2(0, -6), 20.0]], true)
+			if key in ["slums", "bazaar"]:
+				var p: Dictionary = g._prop("crate", u.x, u.y, [[Vector2(0, -8), 22.0]], true)
+				p["draw"] = _pile.bind("crate" if key == "slums" else "sack")
+			else:
+				g._prop("pillar", u.x, u.y, [[Vector2(0, -6), 20.0]], true)
 	for x: float in [2.0, 8.0, 14.0, 20.0]:
 		var u := _u(g, x, 0.9)
 		var p: Dictionary = g._prop("lampstand", u.x, u.y, [[Vector2(0, -4), 10.0]], true)
@@ -136,9 +170,96 @@ static func enter(g) -> void:
 		"observatory": _set_observatory(g)
 		"palace": _set_palace(g)
 	_trick_spot(g)
+	_decor(g, key)
+	g._bake_light()
 	_exit(g, false)
 	g._say(b["name"] + ": «" + b["cry"] + "»", 4.0)
 	g._sfx("bars", null, 0.0)
+
+
+# красное на полу само светится: видно и в темноте
+static func lights(g, out: Array) -> void:
+	if not on(g):
+		return
+	for m in F["marks"].slice(0, 9):
+		if m.get("spikes", false):
+			continue
+		var at0: Vector2 = m["at"]
+		var r: float = m.get("r", 60.0) * 1.7
+		if m["kind"] != "circle":
+			at0 += m["dir"] * m["len"] * 0.5
+			r = m["len"] * 0.75
+		at0 -= g.cam_view
+		out.append([Vector4(at0.x, at0.y, r, 0.7), Color(0.6, 0.8, 1.0, 0.0) if m.get("star", false) else Color(1.0, 0.5, 0.35, 0.0)])
+	var e = F["e"]
+	if F["dark"] > 0.0 and F["over"] == "":
+		out.append([Vector4(e.pos.x - g.cam_view.x, e.pos.y - g.cam_view.y - 30.0, 170.0, 0.8), Color(1.0, 0.7, 0.35, 0.0) if F["key"] == "registan" else Color(0.6, 0.4, 1.0, 0.0)])
+
+
+# груда ящиков или мешков вместо колонны
+static func _pile(c, q, what: String) -> void:
+	var p: Vector2 = q["pos"]
+	Pix.shadow(c, p + Vector2(0, -4), 40.0, 0.5)
+	for v: Vector2 in ([Vector2(-19, -14), Vector2(19, -14), Vector2(-20, 4), Vector2(20, 4), Vector2(0, -38), Vector2(0, -62)] if what == "crate" else [Vector2(-22, -12), Vector2(0, -16), Vector2(22, -12), Vector2(-12, 4), Vector2(13, 4), Vector2(-10, -34), Vector2(12, -34), Vector2(0, -54)]):
+		Pix.spr(c, what, p + v, 3)
+
+
+# вещи вдоль стен: чем живёт хозяин
+const DECOR := {
+	"bazaar": [["cupboard", 3.6], ["shelf", 5.4], ["casket", 7.0], ["scrolls", 9.0], ["suzani", 13.0], ["shelf", 15.2], ["cupboard", 17.6], ["samovar", 19.0]],
+	"registan": [["arms", 3.6], ["banner", 5.6], ["arms", 7.0], ["banner", 9.4], ["banner", 12.6], ["arms", 15.2], ["banner", 16.8], ["arms", 18.6]],
+	"slums": [["barrel", 3.4], ["sack", 4.6], ["hearth", 6.4], ["barrel", 9.6], ["arms", 12.6], ["barrel", 15.4], ["sack", 16.4], ["sack", 18.2]],
+	"observatory": [["shelf", 3.7], ["scrolls", 5.8], ["shelf", 7.0], ["map", 9.4], ["map", 12.6], ["shelf", 15.4], ["scrolls", 17.0], ["shelf", 18.6]],
+	"palace": [["suzani", 4.0], ["banner", 6.0], ["suzani", 7.2], ["banner", 9.0], ["banner", 13.0], ["suzani", 15.0], ["banner", 16.4], ["suzani", 18.2]],
+}
+
+static func _decor(g, key: String) -> void:
+	var n := 0
+	for it in DECOR[key]:
+		n += 1
+		var hung: bool = it[0] in ["arms", "banner", "map", "suzani", "shelf"]
+		var u := _u(g, it[1], 0.12 if hung else 0.8)
+		if it[0] in ["arms", "banner", "map", "suzani"]:
+			var p: Dictionary = g._prop("suzani", u.x, u.y, [], false, "deco")
+			p["draw"] = _hung.bind(it[0], key, n)
+		else:
+			g.houses._own(g, it[0], u.x, u.y, [] if hung else [[Vector2(-10, -4), 14.0], [Vector2(10, -4), 14.0]], "deco", {"frame": n % 3 if it[0] == "shelf" else 0})
+	for k in 6:      # мелочь по углам, где не дерутся
+		var u := _u(g, [0.9, 21.1, 0.9, 21.1, 1.0, 21.0][k], [3.0, 3.0, 8.4, 8.4, 11.4, 11.4][k])
+		g._prop({"bazaar": ["sack", "urn"], "registan": ["barrel", "crate"], "slums": ["barrel", "sack"], "observatory": ["urn", "plant"], "palace": ["plant", "urn"]}[key][k % 2], u.x, u.y, [[Vector2(0, -4), 14.0]])
+
+
+static func _hung(c, q, what: String, key: String, n: int) -> void:
+	var p: Vector2 = q["pos"] + Vector2(0, -26)
+	match what:
+		"suzani": Pix.spr(c, "suzani", p + Vector2(0, 8), 3)
+		"arms":      # щит и две сабли крест-накрест
+			Pix.weapon(c, "shamshir", p + Vector2(-26, 10), -0.7, 3)
+			Pix.weapon(c, "shamshir", p + Vector2(26, 10), PI + 0.7, 3)
+			Pix.spr(c, "shield", p + Vector2(0, 12), 3)
+		"banner":
+			var a := Color("8f2b30") if key == "palace" else Color("23507e")
+			c.draw_rect(Rect2(p + Vector2(-20, -38), Vector2(40, 4)), Color("3a2414"))
+			c.draw_colored_polygon(PackedVector2Array([p + Vector2(-16, -34), p + Vector2(16, -34), p + Vector2(16, 14), p + Vector2(0, 26), p + Vector2(-16, 14)]), a.darkened(0.25))
+			c.draw_colored_polygon(PackedVector2Array([p + Vector2(-13, -34), p + Vector2(13, -34), p + Vector2(13, 11), p + Vector2(0, 21), p + Vector2(-13, 11)]), a)
+			c.draw_circle(p + Vector2(0, -8), 7.0, Color("e0b24a"))
+			c.draw_circle(p + Vector2(3, -9), 5.5, a)
+		"map":      # карта неба
+			c.draw_rect(Rect2(p + Vector2(-34, -36), Vector2(68, 50)), Color("3a2a1c"))
+			c.draw_rect(Rect2(p + Vector2(-31, -33), Vector2(62, 44)), Color("152a4c"))
+			c.draw_arc(p + Vector2(0, -11), 17.0, 0, TAU, 24, Color("8fb8e0"), 1.5)
+			var was := Vector2.ZERO
+			for k in 7:
+				var v := Vector2(posmod(hash(k * 7 + n), 52) - 26, posmod(hash(k * 13 + n * 5), 36) - 29)
+				c.draw_rect(Rect2(p + v, Vector2(3, 3)), Color("ffe9a8"))
+				if k > 0 and k < 5:
+					c.draw_line(p + was + Vector2.ONE, p + v + Vector2.ONE, Color(1, 0.9, 0.6, 0.35), 1.0)
+				was = v
+
+
+# свет зала: дневной сюда не достаёт
+static func sky() -> Color:
+	return Color(0.17, 0.16, 0.27) if F["dark"] > 0.0 else {"bazaar": Color(0.94, 0.80, 0.64), "registan": Color(0.80, 0.82, 0.90), "slums": Color(0.86, 0.74, 0.64), "observatory": Color(0.62, 0.70, 0.94), "palace": Color(0.92, 0.74, 0.70)}[F["key"]]
 
 
 static func _u(g, x: float, y: float) -> Vector2:
@@ -151,9 +272,20 @@ static func _exit(g, open: bool) -> void:
 			p["kind"] = "use" if open else "deco"
 
 
-static func leave(_g) -> void:
-	if not F.is_empty() and F["over"] == "":
+static func leave(g) -> void:
+	if F.is_empty():
+		return
+	if F["over"] == "":
 		lost[F["key"]] = int(lost.get(F["key"], 0)) + 1
+	else:
+		# снаружи уже знают, кто победил: погоня встала, самого хозяина в городе нет
+		var who: String = {"bazaar": "changer", "registan": "captain", "palace": "zulmat"}.get(F["key"], "")
+		for e in g.houses.run.get("enemies", []):
+			if e.state == "chase":
+				e.state = "patrol"
+				e.alert = 0.0
+			if who != "" and e.boss == who:
+				e.gone = true
 	F = {}
 
 
@@ -229,11 +361,14 @@ static func _go(g, e, to: Vector2, speed: float, dt: float) -> bool:
 		return true
 	var was: Vector2 = e.pos
 	e.pos = g._slide(e.pos, v.normalized() * minf(speed * dt, v.length()), 14.0)
-	e.moving = e.pos.distance_to(was) > 0.05
+	e.moving = true
 	e.face = lerp_angle(e.face, v.angle(), minf(1.0, dt * 9.0))
-	if not e.moving:      # упёрся в столб: обходит
-		e.pos = g._slide(e.pos, v.normalized().orthogonal() * speed * dt, 14.0)
-		e.moving = true
+	if (e.pos - was).dot(v.normalized()) < speed * dt * 0.4:      # упёрся: обходит, а если и там стена, то с другой стороны
+		var side: float = e.job.get("side", 1.0)
+		was = e.pos
+		e.pos = g._slide(e.pos, v.normalized().orthogonal() * side * speed * dt, 14.0)
+		if e.pos.distance_to(was) < speed * dt * 0.4:
+			e.job["side"] = -side
 	return false
 
 
@@ -289,6 +424,7 @@ static func brain(g, e, dt: float) -> void:
 		return
 	F["st"] += dt
 	e.swing = maxf(0.0, e.swing - dt)
+	e.atk_dir = F.get("dir", Vector2.from_angle(e.face))
 	var h = g.hero
 	var to: Vector2 = h.pos - e.pos
 	if F["over"] != "":
@@ -380,7 +516,7 @@ static func _set_bazaar(g) -> void:
 		var u := _u(g, [3.0, 11.0, 19.0][k], [6.6, 9.8, 6.6][k])
 		var p := Places._use(g, "boss_coffer", u.x, u.y, [[Vector2(0, -4), 18.0]], "Опрокинуть сундук с серебром", func(gm, q): _spill(gm, q))
 		p["draw"] = func(c, q): Pix.spr(c, "chest" if q["kind"] == "use" else "coinpile", q["pos"], 3)
-	_call_men(g, 2, "guard", "spear")
+	_call_men(g, 1, "guard", "spear")
 
 
 static func _spill(g, p: Dictionary) -> void:
@@ -667,7 +803,7 @@ static func _set_palace(g) -> void:
 	F["lamp_at"] = at(g, 11.0, 6.6)
 	F["lamp_up"] = 0.0       # 0 висит, 1 упала; потом поднимается
 	F["lamp_s"] = 0.0
-	u = _u(g, 20.4, 5.2)
+	u = _u(g, 16.2, 6.5)       # встал тут, и он идёт к тебе прямо под люстрой
 	var p := Places._use(g, "boss_winch", u.x, u.y, [[Vector2(0, -4), 14.0]], "", func(gm, q): _winch(gm, q))
 	p["label"] = LIST["palace"]["use"]
 	if not Vaults.got.has("palace"):
@@ -710,7 +846,7 @@ static func _lamp(g, e, dt: float) -> void:
 		g.fx.ring_dust(F["lamp_at"], 14, 200.0)
 		if g.hero.pos.distance_to(F["lamp_at"]) < 90.0:
 			g._hurt_hero(1, F["lamp_at"])
-		if e.pos.distance_to(F["lamp_at"]) < 104.0 and F["over"] == "":
+		if e.pos.distance_to(F["lamp_at"]) < 150.0 and F["over"] == "":
 			e.pos = F["lamp_at"] + Vector2(0, 8)
 			trick(g)
 	elif s > 2.4 and F["over"] == "":      # мимо: поднимается обратно
@@ -749,6 +885,7 @@ static func _shade(g, p: Vector2):
 static func _shade_brain(g, s, dt: float) -> void:
 	var j: Dictionary = s.job
 	j["t"] += dt
+	s.atk_dir = j.get("dir", Vector2.from_angle(s.face))
 	if F.is_empty() or F["over"] != "":
 		s.gone = true
 		return
@@ -999,6 +1136,8 @@ static func update(g, dt: float) -> void:
 static func draw_low(g, c: CanvasItem) -> void:
 	if not on(g):
 		return
+	if F["key"] in ["bazaar", "slums", "registan"]:
+		_rug(c, Rect2(at(g, 6.4, 3.2), Vector2(9.2, 6.6) * TS), {"bazaar": Color("1f5a4c"), "slums": Color("5c3a2c"), "registan": Color("27466e")}[F["key"]], F["key"] == "slums")
 	if F["key"] == "palace":
 		c.draw_rect(Rect2(at(g, 9.4, 2.2), Vector2(3.2, 9.8) * TS), Color("6e1f26"))
 		c.draw_rect(Rect2(at(g, 9.55, 2.2), Vector2(2.9, 9.8) * TS), Color("8f2b30"))
@@ -1014,12 +1153,48 @@ static func draw_low(g, c: CanvasItem) -> void:
 		_draw_mark(g, c, m)
 
 
+# большой ковёр посреди зала; у атамана старый, в дырах
+static func _rug(c: CanvasItem, r: Rect2, dye: Color, worn: bool) -> void:
+	c.draw_rect(Rect2(r.position + Vector2(3, 5), r.size), Color(0, 0, 0, 0.25))
+	for k in int(r.size.y / 9.0):      # бахрома
+		for x in [r.position.x - 7.0, r.end.x]:
+			c.draw_rect(Rect2(x, r.position.y + 3 + k * 9.0, 7, 3), Color("d8c49a"))
+	c.draw_rect(r, dye.darkened(0.45))
+	c.draw_rect(r.grow(-5), Color("c9a04e").darkened(0.15 if not worn else 0.4))
+	c.draw_rect(r.grow(-9), dye.darkened(0.25))
+	c.draw_rect(r.grow(-30), Color("c9a04e").darkened(0.25 if not worn else 0.45))
+	c.draw_rect(r.grow(-33), dye)
+	var gold := Color("e2c27a") if not worn else Color("8a6a48")
+	var step := 27.0
+	for x in int((r.size.x - 18.0) / step):      # ромбы по кайме
+		for y in [r.position.y + 19.5, r.end.y - 19.5]:
+			_gem(c, Vector2(r.position.x + 22.0 + x * step, y), 7.0, gold)
+	for y in range(1, int((r.size.y - 30.0) / step)):
+		for x in [r.position.x + 19.5, r.end.x - 19.5]:
+			_gem(c, Vector2(x, r.position.y + 22.0 + y * step), 7.0, gold)
+	for k in 3:
+		var m := r.get_center() + Vector2((k - 1) * r.size.x * 0.27, 0)
+		_gem(c, m, 58.0, gold.darkened(0.2))
+		_gem(c, m, 52.0, Color("7e2a2c") if not worn else dye.darkened(0.2))
+		_gem(c, m, 30.0, gold.darkened(0.1))
+		_gem(c, m, 25.0, dye.darkened(0.3))
+		_gem(c, m, 10.0, gold)
+	if worn:
+		for v in [Vector2(0.16, 0.2), Vector2(0.7, 0.78), Vector2(0.9, 0.3), Vector2(0.36, 0.86)]:
+			c.draw_circle(r.position + r.size * v, 17.0, Color("5a4632"))
+			c.draw_circle(r.position + r.size * v + Vector2(11, 6), 11.0, Color("5a4632"))
+
+
+static func _gem(c: CanvasItem, m: Vector2, s: float, dye: Color) -> void:
+	c.draw_colored_polygon(PackedVector2Array([m + Vector2(-s, 0), m + Vector2(0, -s), m + Vector2(s, 0), m + Vector2(0, s)]), dye)
+
+
 static func _draw_mark(g, c: CanvasItem, m: Dictionary) -> void:
 	var u: float = clampf(m["t"] / m["max"], 0.0, 1.0)
 	var hot := Color(1.0, 0.94, 0.6) if m.get("light", false) else (Color(0.6, 0.8, 1.0) if m.get("star", false) else Color(1.0, 0.28, 0.2))
-	var base := Color(hot, 0.16 + 0.10 * u)
-	var full := Color(hot, 0.34)
-	var edge := Color(hot, 0.55 + 0.35 * u)
+	var base := Color(hot, 0.26 + 0.12 * u)
+	var full := Color(hot, 0.46)
+	var edge := Color(hot, 0.8 + 0.2 * u)
 	match m["kind"]:
 		"circle":
 			c.draw_set_transform(m["at"], 0.0, Vector2(1.0, 0.83))
@@ -1059,6 +1234,13 @@ static func _draw_mark(g, c: CanvasItem, m: Dictionary) -> void:
 
 
 static func draw_boss(g, e) -> void:
+	Pix.big = 1.3
+	Pix.foot = e.pos
+	_boss_body(g, e)
+	Pix.big = 1.0
+
+
+static func _boss_body(g, e) -> void:
 	var c: CanvasItem = g.world
 	if F.is_empty():
 		return
@@ -1135,6 +1317,7 @@ static func draw_high(g, c: CanvasItem) -> void:
 			c.draw_circle(Vector2.ZERO, 78.0, Color(0, 0, 0, 0.18 + 0.2 * F["lamp_up"]))
 			c.draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 		var o := a + Vector2(0, up - 20.0)
+		c.draw_line(F["winch"]["pos"] + Vector2(0, -16), F["winch"]["pos"] + Vector2(-90, -420), Color("2a2018"), 4.0)      # цепь от лебёдки
 		c.draw_line(o + Vector2(0, -400), o + Vector2(0, -30), Color("2a2018"), 5.0)
 		var see := Color(1, 1, 1, 0.55 if F["lamp_up"] < 0.2 and g.hero.pos.distance_to(o) < 130.0 else 1.0)
 		for w in [[84.0, 0.0], [54.0, -26.0]]:
@@ -1152,7 +1335,7 @@ static func draw_hud(g, c: CanvasItem, f: Font) -> void:
 	if not on(g):
 		return
 	var e = F["e"]
-	var box := Rect2(390, 14, 500, 50)
+	var box := Rect2(390, 604, 500, 50)
 	Talk.Frame.panel(c, box, 0.94)
 	c.draw_string(f, box.position + Vector2(0, 21), F["name"], HORIZONTAL_ALIGNMENT_CENTER, box.size.x, 17, Color("ffe0b0"))
 	var r := Rect2(box.position + Vector2(18, 29), Vector2(box.size.x - 36, 11))

@@ -5846,23 +5846,24 @@ func _sky_light() -> Color:
 
 func _update_lights() -> void:
 	var home := mode == "lair"
+	var sun: float = air.sun if not houses.on or Bosses.F.is_empty() else 0.0      # в зале босса светят только лампы
 	light_mat.set_shader_parameter("time", fmod(time, 600.0))
 	light_mat.set_shader_parameter("cam", Vector2.ZERO if home else cam_view)
 	light_mat.set_shader_parameter("zoom", 1.0 if home else zoom)
 	light_mat.set_shader_parameter("map_on", 0.0 if home else 1.0)
-	light_mat.set_shader_parameter("vignette", 0.42 if home else lerpf(0.32, 0.16, air.sun))
-	light_mat.set_shader_parameter("night", 1.0 if home or lvl.key == "deep" else 1.0 - air.sun)
+	light_mat.set_shader_parameter("vignette", 0.42 if home else lerpf(0.32, 0.16, sun))
+	light_mat.set_shader_parameter("night", 1.0 if home or lvl.key == "deep" else 1.0 - sun)
 	if home:
 		light_mat.set_shader_parameter("sky", Vector3(0.46, 0.36, 0.42))
 		_lair_lights()
 		return
-	var sky := _sky_light()
+	var sky := _sky_light() if sun > 0.0 or Bosses.F.is_empty() else Bosses.sky()
 	light_mat.set_shader_parameter("sky", Vector3(sky.r, sky.g, sky.b))
-	var roof := Color(0.36, 0.34, 0.52).lerp(Color(0.70, 0.62, 0.60), air.sun) if lvl.key != "deep" else sky
+	var roof: Color = Color(0.36, 0.34, 0.52).lerp(Color(0.70, 0.62, 0.60), sun) if lvl.key != "deep" else sky
 	light_mat.set_shader_parameter("shade", Vector3(roof.r, roof.g, roof.b))
 	light_mat.set_shader_parameter("fire", HEARTH.get(DISTRICTS[district], Color(1.0, 0.60, 0.27)))
-	var day := 1.0 - 0.62 * (air.sun if lvl.key != "deep" else 0.0)
-	light_mat.set_shader_parameter("power", Vector3(1.25 * day, 1.05 * day, 0.95 * (1.0 - air.sun)))
+	var day := 1.0 - 0.62 * (sun if lvl.key != "deep" else 0.0)
+	light_mat.set_shader_parameter("power", Vector3(1.25 * day, 1.05 * day, 0.95 * (1.0 - sun)))
 	# в карте лежит всё неподвижное, здесь только то, что ходит и летает
 	dyn_lights = []
 	for e: Enemy in enemies:
@@ -5891,6 +5892,7 @@ func _update_lights() -> void:
 	else:
 		dyn_lights.append([Vector4(hp.x, hp.y - 24.0, 150.0, 0.40), Color(0.86, 0.84, 0.92, 0.0)])
 	Prowl.lights(self, dyn_lights)
+	Bosses.lights(self, dyn_lights)
 	Mate.lights(self, dyn_lights)
 	torch.lights(self, dyn_lights)
 	net.lights(self, dyn_lights)
@@ -6099,7 +6101,7 @@ func _draw_world() -> void:
 		if not e.dead and e.stun <= 0.0 and _in_view(e.pos, 500.0) and e.type != "citizen" and not e.straw and not e.job.has("brain"):
 			if e.type == "merchant" and e.state != "watch":
 				continue
-			if not (e.job.has("from_roof") and e.state == "chase"):      # толпа гильдии и так тебя видит
+			if not (e.job.has("from_roof") and e.state == "chase") and (Bosses.F.is_empty() or not houses.on):      # толпа гильдии и люди босса и так тебя видят
 				_draw_cone(e)
 	# с тутовника видны маршруты обходов стражи
 	if _in_cover() and hero.hide["kind"] == "tree":
