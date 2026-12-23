@@ -2740,6 +2740,10 @@ func _poll_input() -> void:
 # ---------- главный цикл ----------
 
 func _process(delta: float) -> void:
+	if story_video != null:
+		if not story_video.tick(delta):
+			_finish_movie(story_video.last_position >= story_video.duration - 0.25)
+		return
 	var dt := minf(delta, 0.05)
 	var was_paused := live and pause.is_game_paused()
 	var last_time := time
@@ -10403,6 +10407,22 @@ func _story_check() -> void:
 			return
 
 
+const StoryVideo = preload("res://prologue.gd")
+var story_video: StoryVideo
+
+func _finish_movie(completed: bool) -> void:
+	if story_video == null: return
+	var closed := story_video.story_id
+	story_video.close()
+	story_video = null
+	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+	_hold_keys()
+	prev_keys[KEY_ESCAPE] = Input.is_key_pressed(KEY_ESCAPE)
+	if completed and scene != null and scene.id == closed:
+		scene.i = scene.lines.size() - 1
+		_scene_next()
+
+
 func _story_play(id: String) -> void:
 	var sd: Dictionary = _scene_def(id)
 	scene = {"id": id, "lines": (sd["lines"] as Array).duplicate(), "i": 0, "choice": sd.get("choice", []), "picked": ""}
@@ -10419,6 +10439,13 @@ func _story_play(id: String) -> void:
 	if told != "" and not (told in places_seen):
 		places_seen.append(told)
 	_save()
+	if StoryVideo.FILMS.has(id) and live and shot.is_empty() and shotdir.is_empty():
+		var movie := StoryVideo.new()
+		if movie.start(self, id):
+			story_video = movie
+			Input.mouse_mode = Input.MOUSE_MODE_HIDDEN
+		else:
+			movie.free()
 
 
 func _scene_def(id: String) -> Dictionary:
@@ -10818,6 +10845,10 @@ func _input(event: InputEvent) -> void:
 		Opt.put("full", not Opt.v["full"])
 		Opt.write()
 		Opt.screen(get_window())
+		return
+	if story_video != null:
+		if event is InputEventKey and event.pressed and not event.echo and event.keycode == KEY_ESCAPE:
+			_finish_movie(true)
 		return
 	if menu.input(event):
 		return
