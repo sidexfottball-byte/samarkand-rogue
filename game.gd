@@ -6020,7 +6020,8 @@ func _cone_edge(e: Enemy, half: float, rng: float) -> PackedVector2Array:
 			if not lvl.is_floor(t.x, t.y):
 				break
 			r += 14.0
-		pts.append(e.pos + Vector2(0, -6) + dir * r)
+		if r > 0.0:              # луч, упёршийся в стену сразу, даёт точку в самом глазу: из таких многоугольник не собрать
+			pts.append(e.pos + Vector2(0, -6) + dir * r)
 	return pts
 
 
@@ -6035,6 +6036,8 @@ func _draw_cone(e: Enemy) -> void:
 	if stale:
 		e.cone = [e.pos, e.face, rng, _cone_edge(e, half, rng)]
 	var pts: PackedVector2Array = Transform2D(0.0, e.pos - e.cone[0]) * (e.cone[3] as PackedVector2Array)
+	if pts.size() < 3:
+		return
 	var col := Color(1.0, 0.92, 0.45, 0.13)
 	if e.type == "merchant":
 		col = Color(0.65, 0.9, 1.0, 0.11 + 0.25 * clampf(e.notice, 0.0, 1.0))
