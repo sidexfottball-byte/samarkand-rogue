@@ -122,7 +122,7 @@ def kiln(s):
     w = rgb("b98a5c"); s.box(8, 242, 20, 50, 0, 38, w, PLASTER, tone(w, .15)); s.box(7, 243, 18.6, 24, 36, 39, tone(w, .25))
     for n in range(2):
         cx, r, h = 72 + n * 108, 46 - n * 4, 112 - n * 11; c = rgb("c07a4c"); s.box(cx - r * .7, cx + r * .7, -2, 14, 0, 5, tone(c, -.3), BRICK)
-        zs = np.linspace(0, 1, 14); s.tube([v3(cx, r, 4 + h * t) for t in zs], [r * max(.26, (1 - t ** 2.7) ** .5) for t in zs], c, BRICK, n=36, cap=False); z = 4 + h; s.tube([v3(cx, r, z - 1), v3(cx, r, z + 9)], [12.4, 13.6], tone(c, -.3), BRICK, n=24, cap=False); s.tube([v3(cx, r, z + 8.6), v3(cx, r, z + 9)], [11.6] * 2, rgb("2a1c20"), n=20)
+        zs = np.linspace(0, 1, 14); s.tube([v3(cx, r, 4 + h * t) for t in zs], [r * max(.26, (1 - t ** 2.7) ** .5) for t in zs], c, BRICK, n=36, cap=False); z = 4 + h; s.tube([v3(cx, r, z - 1), v3(cx, r, z + 9)], [12.4, 13.6], tone(c, -.3), BRICK, n=24, cap=False); s.ball(v3(cx, r, z + 9), (11.6, 11.6, .5), rgb("2a1c20"), n=20)
         for t in (.34, .66): ring(s, cx, r, 4 + h * t, r * (1 - t ** 2.7) ** .5, tone(c, -.18), 2.6, 36)
         s.box(cx - 21, cx + 21, -3, 20, 4, 14, tone(c, -.05), BRICK); s.arch(cx, 4, 42, 40, tone(c, -.12), tone(c, .2), BRICK, -2.6, 2.4); s.arch(cx, 5, 29, 30, rgb("e0561e"), rgb("3a2220"), GLOW, -3.6, 2.0); s.arch(cx, 5, 20, 21, FIRE, None, GLOW, -4.4); s.arch(cx, 5, 11, 12, rgb("ffeaa0"), None, GLOW, -5)
         s.logs(cx - 21, cx - 13, 0, 2, 1.8, -8)
