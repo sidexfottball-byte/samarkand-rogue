@@ -11,7 +11,8 @@ const DIRS := ["down", "se", "right", "ne", "up"]
 const W := 62
 const H := 60
 
-const LOOKS := ["chapan", "lamellar", "leather", "doppi"]      # одежда поверх голого вора, шапка последней
+const LOOKS := ["patch", "chapan", "lamellar", "leather", "doppi", "turban", "wrap"]      # одежда поверх голого вора, шапка последней
+const DRESSES := ["rags", "night", "guest", "noble", "emir"]      # наряды по сюжету: строки таблиц art/hero/dress
 static var lit := true          # живой свет на людях (people.gdshader)
 static var on := true           # F2 в игре: люди из Blender или прежние
 const SAME := {"walk": ["stride", 3], "run": ["stride", 3], "sneak": ["prowl", 3]}      # короткие походки: каждый третий кадр
@@ -31,6 +32,7 @@ static func frame(style: String, dir: String, anim: String, f: int) -> Array:
 	if not style.begins_with("hero"):
 		return []
 	var looks := style.split("_").slice(1)
+	var dress := style.get_slice("_", 0).get_slice("@", 1) if "@" in style else ""      # чьи ткани
 	var torch := "torch" in looks            # факел в левой руке: отдельный слой поверх одежды
 	if torch:
 		looks.remove_at(looks.find("torch"))
@@ -59,17 +61,18 @@ static func frame(style: String, dir: String, anim: String, f: int) -> Array:
 		return []
 	var art := strip.get_region(Rect2i(i * W, row * H, W, H))
 	var hand := Vector2(hands[i][0], hands[i][1])
+	_dye(art, dress, "base")
 	for l in LOOKS:
 		if l in looks:
 			var over := _strip(l + "/" + anim)
 			if over == null:
 				return []
-			_wear(art, over, i * W, row * H)
+			_wear(art, over, i * W, row * H, dress, l)
 	var hot := _torch(looks) + "/" + anim if torch and part != 2 and Tips.TIP.has(anim) else ""
 	if hot != "":
 		var over := _strip(hot)
 		if over != null:
-			_wear(art, over, i * W, row * H)
+			_wear(art, over, i * W, row * H, dress, "chapan" if "chapan" in looks else "base")
 	var map := _map(anim, i * W, row * H, looks, hot)
 	if part != 2 and not (dir in ["up", "ne"] and anim in ["sip", "eat", "play"]):
 		_hold(art, anim, clampi(int(f / 8.0), 0, 3) if smooth else f, hand, map)
@@ -187,12 +190,41 @@ static func _hold(art: Image, anim: String, f: int, hand: Vector2, map: Image = 
 
 
 # в полосе одежды только отличия; почти прозрачная точка значит «стереть»
-static func _wear(art: Image, over: Image, x0: int, y0: int) -> void:
+# таблица красок: столбец — цвет на полосе, строка — наряд (tools/blender/dress.py)
+static var _dyes := {}
+static func _inks(dress: String, layer: String) -> Dictionary:
+	if dress == "" or layer in ["lamellar", "leather"]:
+		return {}
+	var key := dress + "/" + layer
+	if not _dyes.has(key):
+		var inks := {}
+		var im := _read("res://art/hero/dress/%s.png" % layer, false)
+		var row := DRESSES.find(dress) + 1
+		if im != null and row > 0:
+			for x in im.get_width():
+				inks[im.get_pixel(x, 0).to_rgba32()] = im.get_pixel(x, row)
+		_dyes[key] = inks
+	return _dyes[key]
+
+
+static func _dye(art: Image, dress: String, layer: String) -> void:
+	var inks := _inks(dress, layer)
+	if inks.is_empty():
+		return
+	for y in H:
+		for x in W:
+			var c := art.get_pixel(x, y)
+			if c.a > 0.5:
+				art.set_pixel(x, y, inks.get(c.to_rgba32(), c))
+
+
+static func _wear(art: Image, over: Image, x0: int, y0: int, dress := "", layer := "") -> void:
+	var inks := _inks(dress, layer)
 	for y in H:
 		for x in W:
 			var c := over.get_pixel(x0 + x, y0 + y)
 			if c.a > 0.5:
-				art.set_pixel(x, y, c)
+				art.set_pixel(x, y, inks.get(c.to_rgba32(), c) if not inks.is_empty() else c)
 			elif c.a > 0.04:
 				art.set_pixel(x, y, Color(0, 0, 0, 0))
 

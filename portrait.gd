@@ -77,7 +77,26 @@ static func _guest(who: String) -> Dictionary:
 	return l
 
 
+# вор в наряде по сюжету (dress.gd): своё платье, шарф и шапка
+const DRESS := {
+	"rags": {"robe": Color("7a5c42"), "trim": Color("a8875a"), "cloth": "plain", "hat": "band", "cap": Color("8a5242"), "scarf": Color("8a5242"), "field": Color("4a3a30")},
+	"night": {"robe": Color("26283c"), "trim": Color("8f97a8"), "cloth": "plain", "hat": "band", "cap": Color("2b2c42"), "scarf": Color("5a1f30"), "field": Color("1a1c30")},
+	"guest": {"robe": Color("2f8a52"), "trim": Color("f2c851"), "cloth": "stripe", "hat": "doppi", "cap": Color("1b1722"), "gem": IVORY, "scarf": Color("eab850"), "field": Color("6a4a1e")},
+	"noble": {"robe": Color("7c2140"), "trim": Color("ffd56a"), "cloth": "brocade", "hat": "turban", "cap": Color("f6efe0"), "gem": Color("2ec4a6"), "feather": true, "scarf": Color("d8607a"), "field": Color("24405a")},
+	"emir": {"robe": Color("efe4c8"), "trim": Color("e6b422"), "cloth": "brocade", "hat": "turban", "cap": Color("1f8a56"), "gem": Color("d8283a"), "feather": true, "scarf": Color("3fae70"), "field": Color("4a0f18")},
+}
+static func _dressed(who: String) -> Dictionary:
+	var bits := who.get_slice("@", 1).split("_")
+	var m := look("hero").duplicate()
+	m.merge(DRESS.get(bits[0], {}), true)
+	if "doppi" in bits and bits[0] != "guest":
+		m.merge({"hat": "doppi", "cap": Color("125064"), "gem": GOLD}, true)
+	return m
+
+
 static func look(who: String) -> Dictionary:
+	if "@" in who:
+		return _dressed(who)
 	if "/" in who:
 		return _guest(who)
 	var l: Dictionary = LOOK.get(who, LOOK["citizen"])

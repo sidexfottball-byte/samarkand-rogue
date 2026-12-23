@@ -102,6 +102,11 @@ const ROOMS := [
 const Pets := preload("res://pets.gd")
 const Mob := preload("res://mob3d.gd")
 const Strangers := preload("res://strangers.gd")
+const Band := preload("res://band.gd")
+const Fest := preload("res://fest.gd")
+const Talk := preload("res://talk.gd")
+const Dwellers := preload("res://dwellers.gd")
+const Guide := preload("res://guide.gd")
 const ANIMALS := {
 	"dog": {"name": "Пёс", "price": 30, "mark": "белое пятно на морде", "cover": "постричь", "cover_days": 3, "cover_cost": 0, "use": "Лает на чужих: обыск реже на 10%."},
 	"cat": {"name": "Кошка", "price": 15, "mark": "ошейник с колокольчиком", "cover": "сменить ошейник", "cover_days": -1, "cover_cost": 5, "use": "Ловит мышей: запасы с огорода лежат на день дольше."},
@@ -628,6 +633,8 @@ var worn := {"body": "", "head": ""}   # что надето
 var stash := {"coins": 0, "items": []}  # тайник под полом: монеты и вещи {"type": blade|cloth, "id"}
 var museum = preload("res://museum.gd").new()      # коллекция редкостей в комнате трофеев
 var convoy = preload("res://convoy.gd").new()      # караван между районами
+const Dress := preload("res://dress.gd")
+var dress = Dress.new()                            # наряды по сюжету
 var bounty = preload("res://bounty.gd").new()      # награда за голову и плакаты
 var heat := 0                 # насколько вора ищут: шумные забеги и побеги поднимают, тихие опускают
 var hot_stock := {}           # краденая мебель в запасе: id -> сколько
@@ -719,6 +726,9 @@ func _ready() -> void:
 		Opt.saves = true
 		Opt.read()
 		get_tree().auto_accept_quit = false      # крестик окна сначала спросит, если есть что терять
+		Fest.restore(null)
+		Dwellers.restore(null)
+		Guide.restore(null)
 		Strangers.restore({})                    # общие для всех сцен числа: новая игра начинает с нуля
 		if net.guest():
 			net.dress(self)
@@ -727,6 +737,8 @@ func _ready() -> void:
 	for a in OS.get_cmdline_user_args():
 		if a == "--lair":
 			start_lair = true
+		if a.begins_with("--fest="):
+			Fest.force = a.substr(7)
 		if a.begins_with("--bounty="):
 			bounty.gold = int(a.substr(9))
 		if a.begins_with("--bank="):
@@ -957,6 +969,9 @@ func _apply_save(d: Dictionary) -> bool:
 	smithy.restore(d.get("smith", {}))
 	runes.restore(d.get("runes", {}))
 	Strangers.restore(d.get("strangers", {}))
+	Fest.restore(d.get("fest", null))
+	Dwellers.restore(d.get("dwellers", null))
+	Guide.restore(d.get("guide", null))
 	night.restore(d.get("night", {}))
 	bank = int(d.get("bank", 0))
 	own_purse = maxi(0, int(d.get("own_purse", 0)))
@@ -1109,6 +1124,7 @@ func _apply_save(d: Dictionary) -> bool:
 		for k in sc:
 			if SCRIPTS.has(String(k)):
 				scripts.append(String(k))
+	dress.restore(self, d.get("dress", null))
 	return true
 
 
@@ -1119,7 +1135,7 @@ func _save() -> void:
 		return      # файл не прочитался: пустой игрой его не затираем
 	if mode == "lair":
 		_remember_stock_hand()
-	var data := JSON.stringify({"streets": streets.data(), "houses": houses.data(), "tutor": tutor.data(), "bank": bank + den.pending_price, "walls": wall_known, "own_purse": own_purse, "guests": guests, "runs": runs, "up": up, "day": daytime, "blades": blades_own, "scripts": scripts, "hunger": hunger, "clock": clock, "day_n": day_n, "rooms": rooms_open, "furn": furn_stock, "placed": placed, "rested": rested, "clothes": clothes_own, "worn": worn, "stash": stash, "heat": heat, "bounty": bounty.data(), "museum": museum.data(), "hot_stock": hot_stock, "hot_slots": hot_slots, "jail": jail, "beds": beds, "pantry": pantry, "garden_day": garden_day, "pen": _pen_with_walkers(), "dest": dest, "first_out": first_out, "seen": places_seen, "name": hero_name, "story": story, "diff": difficulty, "kit": kit, "kits": kits_own, "inv": stock_inv, "inventory_hand": stock_hand, "larder": larder, "furn_pos": furn_pos,"hall_v2":true, "decor": decor.slice(0, decor.size() - (1 if den.pending_price > 0 else 0)), "sling_start": true, "inspect": _inspect_data(), "smith": smithy.data(), "runes": runes.data(), "strangers": Strangers.data(), "night": night.data()})
+	var data := JSON.stringify({"streets": streets.data(), "houses": houses.data(), "tutor": tutor.data(), "bank": bank + den.pending_price, "walls": wall_known, "own_purse": own_purse, "guests": guests, "runs": runs, "up": up, "day": daytime, "blades": blades_own, "scripts": scripts, "hunger": hunger, "clock": clock, "day_n": day_n, "rooms": rooms_open, "furn": furn_stock, "placed": placed, "rested": rested, "clothes": clothes_own, "worn": worn, "stash": stash, "heat": heat, "bounty": bounty.data(), "dress": dress.data(), "museum": museum.data(), "hot_stock": hot_stock, "hot_slots": hot_slots, "jail": jail, "beds": beds, "pantry": pantry, "garden_day": garden_day, "pen": _pen_with_walkers(), "dest": dest, "first_out": first_out, "seen": places_seen, "name": hero_name, "story": story, "diff": difficulty, "kit": kit, "kits": kits_own, "inv": stock_inv, "inventory_hand": stock_hand, "larder": larder, "furn_pos": furn_pos,"hall_v2":true, "decor": decor.slice(0, decor.size() - (1 if den.pending_price > 0 else 0)), "sling_start": true, "inspect": _inspect_data(), "smith": smithy.data(), "runes": runes.data(), "strangers": Strangers.data(), "fest": Fest.data(), "dwellers": Dwellers.data(), "guide": Guide.data(), "night": night.data()})
 	# пишем рядом и подменяем: свет погас посреди записи — старое сохранение цело
 	var f := FileAccess.open(save_path + ".new", FileAccess.WRITE)
 	if f == null:
@@ -1206,7 +1222,7 @@ func _edge_k() -> float:
 
 
 func _steal_k() -> float:
-	return 1.0 - 0.2 * float(_up("fingers"))
+	return (1.0 - 0.2 * float(_up("fingers"))) * Fest.luck(self)
 
 
 # ---------- запуск забега ----------
@@ -1254,6 +1270,8 @@ func _restore_stock_hand() -> void:
 
 
 func _new_run(begin_excursion: bool = true) -> void:
+	Talk.close()
+	Guide.tour = null
 	deep.run = {}
 	deep.rooms = []
 	houses.reset()
@@ -2980,13 +2998,24 @@ func _music_want() -> String:
 		return "mus_chase"
 	if mus_cur == "mus_chase" and mus_calm < 3.0:
 		return "mus_chase"
-	if _is_day():
-		return "mus_day"
+	if town != null and Fest.by and Fest.on(self):
+		return "mus_at_fest"
+	if town != null and Band.by:
+		return "mus_at_tea"
 	if lvl != null and lvl.key == "shahizinda":
 		return "mus_shz"
 	if lvl != null and lvl.key == "palace":
 		return "mus_palace"
-	return "mus_night"
+	if town != null and Mus.TUNES.has(lvl.key):
+		return "mus_at_" + String(lvl.key) + ("" if _is_day() else "_n")
+	return "mus_day" if _is_day() else "mus_night"
+
+
+# громкость дорожки; за монету чайхана играет громче
+func _mus_loud(name: String) -> float:
+	if name == "mus_at_tea":
+		return -6.0 if Band.loud > 0.0 else -10.0
+	return float(MUS_VOL.get(name, -14.0))
 
 
 func _update_music(dt: float) -> void:
@@ -2996,6 +3025,9 @@ func _update_music(dt: float) -> void:
 		mus_cur = want
 		return
 	var fast: bool = want == "mus_chase" or mus_cur == "mus_chase"
+	if want != mus_cur and want != "" and not Mus.ready(want):
+		mus_player.volume_db = mus_vol       # пьеса района ещё собирается в фоне: доигрываем прежнюю
+		return
 	if want != mus_cur:
 		mus_vol -= dt * (60.0 if fast else 25.0)
 		if mus_vol <= -38.0 or not mus_player.playing:
@@ -3007,7 +3039,7 @@ func _update_music(dt: float) -> void:
 				mus_player.stream = Mus.get_stream(want)
 				mus_player.play()
 	elif want != "":
-		mus_vol = minf(float(MUS_VOL[want]), mus_vol + dt * (40.0 if fast else 12.0))
+		mus_vol = minf(_mus_loud(want), mus_vol + dt * (40.0 if fast else 12.0))
 	mus_player.volume_db = mus_vol
 
 
@@ -3041,6 +3073,8 @@ func _update_play(dt: float) -> void:
 	school.update(self, dt)
 	if mode != "play":
 		return
+	Talk.update(self, dt)
+	Fest.pull(self, dt)
 	_update_hero(dt)
 	parkour.update(self)
 	torch.update(self, dt)
@@ -3053,6 +3087,8 @@ func _update_play(dt: float) -> void:
 	if town != null:
 		Places.update(self, dt)
 		Strangers.update(self, dt)
+		Band.update(self, dt)
+		Fest.update(self, dt)
 		night.update(self, dt)
 	elif lvl.key == "deep":
 		deep.update(self, dt)
@@ -3126,6 +3162,7 @@ func _trophy(id: String) -> void:
 	trophies += int(GOAL_VALUE[id])
 	town.gone[id] = true
 	_say(DTEXT[id]["got"] if Places.NAMES.has(id) else String(Places.CITY[id][1]), 5.0)
+	Dwellers.tell(self, "Слыхал? Из места «%s» вынесли главную ценность. Стража рвёт на себе усы." % DTEXT[id]["name"])
 	_float("%s +%d" % [DTEXT[id]["got_float"], int(GOAL_VALUE[id])], hero.pos + Vector2(-60, -90), Color("f4d03f"))
 
 
@@ -3429,7 +3466,7 @@ func _noise(pos: Vector2, radius_tiles: float, source_hero: bool = false) -> voi
 		noise_vis = maxf(noise_vis, clampf(radius_tiles / 6.0, 0.0, 1.0))
 	net.men.heard(self, pos, radius_tiles)
 	houses.hear(self, pos, radius_tiles)
-	var r := radius_tiles * TS
+	var r := radius_tiles * TS * (Band.hush(self, pos) if source_hero and town != null else 1.0)      # у чайханы шаги тонут в музыке
 	for e: Enemy in enemies:
 		if e.dead or e.stun > 0.0 or _is_civ(e) or net.men.is_puppet(e):
 			continue
@@ -3650,7 +3687,7 @@ func _update_hero(dt: float) -> void:
 	var mv: Vector2 = inp["move"]
 	h.sneaking = bool(inp["sneak"])
 	h.moving = false
-	var rooted := h.steal != null or h.pick != null or h.trade != null
+	var rooted := h.steal != null or h.pick != null or h.trade != null or Talk.on != null
 	if h.kb.length() > 5.0:
 		h.pos = _slide(h.pos, h.kb * dt, HERO_R)
 		h.kb *= maxf(0.0, 1.0 - dt * 9.0)
@@ -4371,7 +4408,7 @@ func _nearby_guard_uniform(at: Vector2) -> Dictionary:
 
 func _interact_target(include_house := false) -> Dictionary:
 	var h := hero
-	if h.ride != null:
+	if h.ride != null or Fest.tug != null or Talk.on != null:
 		return {}          # на канате и на бегу по крышам руки заняты
 	var pit: Dictionary = net.den.pit_target(self)
 	if not pit.is_empty():
@@ -4412,6 +4449,11 @@ func _interact_target(include_house := false) -> Dictionary:
 	var uniform := _nearby_guard_uniform(h.pos)
 	if not uniform.is_empty():
 		return uniform
+	var mate := Guide.near(self)
+	if mate.is_empty():
+		mate = Dwellers.near(self)
+	if not mate.is_empty():
+		return mate
 	var jug := Fool.offer(self, 330.0)      # дэв рядом: вино важнее бочки под рукой
 	if not jug.is_empty():
 		return jug
@@ -4515,7 +4557,7 @@ func _citizen_sale_price(e: Enemy, item: Dictionary) -> int:
 	var quote := _citizen_quote(e,item)
 	if not quote.is_empty():
 		return int(quote["price"])
-	return maxi(1,int(round(float(GOODS[item["id"]]["value"])*0.6)))
+	return maxi(1,int(round(float(GOODS[item["id"]]["value"])*0.6*Fest.rich(self))))
 
 
 # у вора есть добыча — прохожий готов купить; нет — сам что-нибудь предлагает
@@ -4893,6 +4935,7 @@ func _start_pocket(e: Enemy) -> void:
 
 func _pocket_caught(e: Enemy) -> void:
 	hero.pick = null
+	Dwellers.caught(self, e)
 	_say("Заметил!", 1.5)
 	if e.dead:
 		return
@@ -4924,6 +4967,8 @@ func _pocket_done(e: Enemy) -> void:
 	if e.job.has("keys"):
 		Koksaray.keys(self)
 		return
+	Fest.guilt(self)
+	Dwellers.pocketed(self, e)
 	var gain: int = runes.coins(self, (3 + randi() % 8) if _is_civ(e) else (8 + randi() % 12 + 5 * _up("fingers")))
 	hero.coins += gain
 	_sfx("coin", null, -2.0)
@@ -5078,7 +5123,7 @@ func _bank_loot(amount: int, counts := true) -> void:
 			story["letters"].append(lt)
 	hero.letters = []
 	# розыск: шумный забег поднимает, тихий опускает
-	bounty.grow(amount + museum.worth - hero.purse_left if counts else 0, ever_chase or int(stat.get("caught", 0)) > 0)
+	bounty.grow(amount + museum.worth - hero.purse_left if counts else 0, ever_chase or int(stat.get("caught", 0)) > 0, 2.0 if Fest.today(self) == "hayit" else 1.0)
 	if not counts:
 		pass
 	elif ever_chase or int(stat.get("caught", 0)) > 0:
@@ -5146,7 +5191,7 @@ func _sight(e: Enemy) -> float:
 	if e.type == "citizen":
 		return 230.0
 	var base: float = {"watch": 470.0, "hound": 260.0, "shield": 380.0}.get(e.type, 400.0)
-	return base * air.vision(self,e.pos) * float(DIFFS[difficulty]["sight"]) * (1.0 + 0.04 * mini(heat,5))
+	return base * air.vision(self,e.pos) * Fest.dim(self, e.pos) * float(DIFFS[difficulty]["sight"]) * (1.0 + 0.04 * mini(heat,5))
 
 
 # стража Регистана бдительнее: тревога растёт быстрее
@@ -6060,6 +6105,7 @@ func _draw_marks() -> void:
 	_draw_strikes()
 	runes.draw_over(self, c)
 	Strangers.draw_over(self, c)
+	Fest.draw_over(self, c)
 	night.draw_over(self, c)
 	if lvl.key == "deep":
 		deep.draw_high(self, c)
@@ -6932,6 +6978,8 @@ func draw_hud(c: CanvasItem) -> void:
 		dname = houses.title()
 	var ctext := _clock_text()
 	var stext: String = Seasons.NAMES[season()] + ("" if air.strength < 0.3 or houses.on or lvl.key == "deep" else ", " + String(air.NAMES[air.kind]).to_lower())
+	if Fest.title(self) != "":
+		stext = Seasons.NAMES[season()] + ", " + Fest.title(self)
 	var pw := _clock_width(f, dname, stext, ctext)
 	Frame.panel(c, Rect2(1264.0 - pw, 12, pw, 62))
 	c.draw_string(f, Vector2(0, 34), dname, HORIZONTAL_ALIGNMENT_RIGHT, 1250.0, 18, Color("f1ddb2"))
@@ -6947,6 +6995,9 @@ func draw_hud(c: CanvasItem) -> void:
 		ry += 20.0
 	if bounty.gold > 0 and lvl.key != "school":
 		_ink(c, f, Vector2(0, ry), bounty.text(), HORIZONTAL_ALIGNMENT_RIGHT, 1250.0, 14, Color("ffc46a"))
+		ry += 20.0
+	if Dwellers.task != null and town != null:
+		_ink(c, f, Vector2(0, ry), "Поручение: " + Dwellers.goal(self), HORIZONTAL_ALIGNMENT_RIGHT, 1250.0, 14, Color("9fe0c0"))
 		ry += 20.0
 	if town != null:
 		ry = _draw_way(c, f, ry)
@@ -7001,7 +7052,7 @@ func draw_hud(c: CanvasItem) -> void:
 	elif chasing > 0:
 		c.draw_string(f, Vector2(0, 140 if hs != "" or lvl.key == "school" else 108), "ПОГОНЯ", HORIZONTAL_ALIGNMENT_CENTER, 1280.0, 26, Color("ff5a4a"))
 	# сообщение: одно, самое свежее, внизу между панелями
-	if mode == "play" and not msgs.is_empty():
+	if mode == "play" and not msgs.is_empty() and Talk.on == null:
 		var m: Dictionary = msgs[msgs.size() - 1]
 		var a := clampf(m["t"], 0.0, 1.0)
 		var sz := f.get_multiline_string_size(m["text"], HORIZONTAL_ALIGNMENT_CENTER, 660.0, 18, 2)
@@ -7013,8 +7064,10 @@ func draw_hud(c: CanvasItem) -> void:
 		school.draw_hud(self, c)
 	if hero.trade != null and mode == "play":
 		_draw_trade(c)
+	if mode == "play":
+		Talk.draw(self, c, f)
 	# курсор-прицел
-	if live and mode == "play" and hero.trade == null and pause.open == "" and not pause.is_game_paused() and not hero.dead:
+	if live and mode == "play" and hero.trade == null and Talk.on == null and pause.open == "" and not pause.is_game_paused() and not hero.dead:
 		var at := get_viewport().get_mouse_position()
 		var gap := 7.0 - 4.0 * hero.charge / 0.6
 		for d in [Vector2.LEFT, Vector2.RIGHT, Vector2.UP, Vector2.DOWN]:
@@ -8792,8 +8845,8 @@ func _sale_price(it: Dictionary) -> int:
 	var g: Dictionary = GOODS[it["id"]]
 	if it["src"] == "weapon" and hero.weapon != null:
 		var k := clampf(float(hero.weapon["dur"]) / float(maxi(1, int(hero.weapon["max"]))), 0.2, 1.0)
-		return maxi(1, int(round(float(g["price"]) * 0.6 * k)))
-	return maxi(1, int(round(float(g["price"]) * 0.9)))
+		return maxi(1, int(round(float(g["price"]) * 0.6 * k * Fest.rich(self))))
+	return maxi(1, int(round(float(g["price"]) * 0.9 * Fest.rich(self))))
 
 
 func _sale_inventory_index(it: Dictionary) -> int:
@@ -9996,15 +10049,7 @@ func _hero_style() -> String:
 
 
 func _hero_dress() -> String:
-	if worn.get("body","") in ["lamellar","leather"]:
-		return ("hero_doppi" if _wearing("doppi") else "hero")+"_"+worn.body
-	if _wearing("uniform"):
-		return "guard"
-	if _wearing("chapan"):
-		return "hero_chapan_doppi" if _wearing("doppi") else "hero_chapan"
-	if _wearing("doppi"):
-		return "hero_doppi"
-	return "hero"
+	return Dress.style(dress.on, String(worn.get("body", "")), _wearing("doppi"))
 
 
 # лежит под чапаном: стражник, наступивший рядом, находит; душно — встаёт сам
@@ -10413,6 +10458,7 @@ func _jail_free(msg: String, escaped: bool) -> void:
 	if escaped:
 		heat += 2
 		bounty.escaped()
+		Dwellers.tell(self, "Из зиндана кто-то сбежал! Надзиратель клянётся, что не спал.")
 	_save()
 	_lair_say(msg)
 
@@ -10842,6 +10888,7 @@ func _scene_next() -> void:
 		return
 	var closed: String = scene["id"]
 	scene = null
+	dress.after(self, closed)
 	if closed == "prologue" and live and not tutor.done and not tutor.schooled:
 		school.start(self)
 		return
@@ -11128,6 +11175,7 @@ func _restart(start: Dictionary) -> void:
 	if sfx_job >= 0:
 		WorkerThreadPool.wait_for_task_completion(sfx_job)
 		sfx_job = -1
+	Mus.finish()
 	if town != null:
 		town.finish_work()
 	get_tree().reload_current_scene()
@@ -11657,6 +11705,7 @@ func _crack_pocket() -> void:
 
 func _run_scenarios() -> void:
 	bounty.on = false
+	Fest.off = true
 	var out := []
 	for a in OS.get_cmdline_user_args():
 		if a.begins_with("--only="):

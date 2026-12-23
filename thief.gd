@@ -338,7 +338,7 @@ func paint(style: String,dir: String,anim: String,frame: int) -> Image:
 	if anim=="brace": anim = "return_cut"
 	var plates := style.ends_with("_lamellar")
 	var hide := style.ends_with("_leather")
-	style = style.trim_suffix("_lamellar").trim_suffix("_leather")
+	style = load("res://dress.gd").plain(style).trim_suffix("_lamellar").trim_suffix("_leather")
 	var st: Dictionary = Rig.STYLES[style]
 	var hero := style.begins_with("hero")
 	if not hero:

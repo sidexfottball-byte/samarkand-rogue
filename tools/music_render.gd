@@ -10,7 +10,10 @@ func _init() -> void:
 		if a.begins_with("--out="):
 			out = a.substr(6)
 	DirAccess.make_dir_recursive_absolute(out)
-	for n in Mus.NAMES:
+	var all: Array = Mus.NAMES.duplicate()
+	for k in Mus.TUNES:
+		all.append_array(["mus_at_" + k, "mus_at_" + k + "_n"])
+	for n in all:
 		var t0 := Time.get_ticks_msec()
 		var w: AudioStreamWAV = Mus.get_stream(n)
 		w.save_to_wav(out + "/" + n + ".wav")

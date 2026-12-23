@@ -25,7 +25,7 @@ if __name__ == "__main__":
         grips = os.path.join(out, "grips.gd"); table = dict(re.findall(r'\t"(\w+)": (\{.*\}),\n', open(grips).read()))
         tips = os.path.join(out, "tips.gd"); wick = dict(re.findall(r'\t"(\w+)": (\{.*\}),\n', open(tips).read())) if os.path.exists(tips) else {}
         line = lambda g: json.dumps({k: [[min(61, max(0, x)), min(59, max(0, y))] for x, y in v] for k, v in g.items()})
-        for d in ("", "doppi", "chapan", "lamellar", "leather", "torch", "chapan_torch", "lamellar_torch", "leather_torch"):
+        for d in ("", "doppi", "turban", "wrap", "patch", "chapan", "lamellar", "leather", "torch", "chapan_torch", "lamellar_torch", "leather_torch"):
             if not os.path.isdir(os.path.join(src, d)): continue
             for f in sorted(os.listdir(os.path.join(src, d))):
                 if f.endswith("_n.png"): jobs.append((os.path.join(src, d, f), os.path.join(out, "n", d, f[:-6] + ".webp")))

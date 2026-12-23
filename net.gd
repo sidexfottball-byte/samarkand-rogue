@@ -6,7 +6,7 @@ extends RefCounted
 const Lanes := preload("res://lanes.gd")
 const Lvl := preload("res://level.gd")
 const TS := 48.0
-const PROTO := 4               # поменялись письма: поднять, старые копии не войдут
+const PROTO := 5               # поменялись письма: поднять, старые копии не войдут
 static var port := 27431       # игра (ENet); проверки берут другие, чтобы идти рядом
 static var seek_port := 27432  # «есть кто?» от друга
 const RATE := 0.05             # своя поза уходит 20 раз в секунду
@@ -693,7 +693,7 @@ func pose(g) -> PackedByteArray:
 			bits |= int(it[1])
 	p.s.put_u32(bits)
 	p.s.put_u8(clampi(h.hp, 0, 99))
-	p.s.put_u8(maxi(0, WORN.find(String(g.worn["body"]))))
+	p.s.put_u8(maxi(0, WORN.find(String(g.worn["body"]))) | maxi(0, g.Dress.SETS.keys().find(g.dress.on)) << 4)      # одежда и наряд
 	p.s.put_u8(g.WEAPONS.values().find(g._weapon_def()))
 	p.s.put_float(clampf(h.atk_t, 0.0, 5.0))
 	p.s.put_float(clampf(h.atk_dur, 0.05, 5.0))
@@ -726,6 +726,8 @@ func _on_pose(g, l: Letter) -> bool:
 	var bits := l.u32()
 	var hp := l.u8()
 	var coat := l.u8()
+	var gown := coat >> 4
+	coat &= 15
 	var arm := l.u8()
 	var atk := [l.num(0.0, 5.0), l.num(0.05, 5.0)]
 	var dodge := l.u8()
@@ -733,7 +735,7 @@ func _on_pose(g, l: Letter) -> bool:
 	var fly := {"high": l.half(0.0, 401.0), "drop": l.half(0.0, 401.0), "n": Vector2.from_angle(l.half(-3.2, 3.2)), "t": Vector2.from_angle(l.half(-3.2, 3.2)), "k": l.half(0.0, 5.1), "dist": l.half(0.0, 2001.0)}
 	var swung := l.u8()
 	var ride: Dictionary = deep.read_ride(l) if bits & Bit.RIDE else {}
-	if not l.done() or place > Place.JAIL or gait > 11 or coat >= WORN.size() or arm >= g.WEAPONS.size() or dodge >= DODGES.size():
+	if not l.done() or place > Place.JAIL or gait > 11 or coat >= WORN.size() or gown >= g.Dress.SETS.size() or arm >= g.WEAPONS.size() or dodge >= DODGES.size():
 		return false
 	if role == GUEST:
 		host_time = maxf(host_time, life)
@@ -742,7 +744,7 @@ func _on_pose(g, l: Letter) -> bool:
 	var h = ghost
 	if ghost_at.get("place", -1) != place or ghost_at.get("home", 0) != home:
 		trail = []            # вошёл в дверь: не тянуть его через весь город
-	ghost_at = {"place": place, "home": home, "worn": {"body": WORN[coat], "head": "doppi" if bits & Bit.DOPPI else ""}}
+	ghost_at = {"place": place, "home": home, "worn": {"body": WORN[coat], "head": "doppi" if bits & Bit.DOPPI else ""}, "dress": g.Dress.SETS.keys()[gown]}
 	trail.append([Time.get_ticks_msec() * 0.001, pos, face])
 	if trail.size() > 40:
 		trail.pop_front()
@@ -837,18 +839,20 @@ func seen_by(g) -> bool:
 
 # на время дела чужой вор встаёт на место своего: весь код рисования вора годится и для него
 func as_ghost(g, what: Callable) -> void:
-	var mine := [g.hero, g.worn, g.hero_look, g.hero_drag, g.aim_at, g.kit, g.wanted, g.wanted_t, g.ever_chase, g.shake, g.noise_vis]
+	var mine := [g.hero, g.worn, g.hero_look, g.hero_drag, g.aim_at, g.kit, g.wanted, g.wanted_t, g.ever_chase, g.shake, g.noise_vis, g.dress.on]
 	swapped = true
 	me = g.hero
 	g.wanted = ghost_at.get("wanted", false)
 	g.hero = ghost
 	g.worn = ghost_at["worn"]
+	g.dress.on = ghost_at.get("dress", "thief")
 	g.kit = ghost_at["kit"]
 	g.hero_drag = null
 	g.aim_at = ghost.pos + Vector2.from_angle(ghost.face) * 300.0
 	what.call()
 	g.hero = mine[0]
 	g.worn = mine[1]
+	g.dress.on = mine[-1]
 	g.hero_look = mine[2]
 	g.hero_drag = mine[3]
 	g.aim_at = mine[4]

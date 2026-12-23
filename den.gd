@@ -472,6 +472,9 @@ func _hall(g, out: Array) -> void:
 	# чучело: пройти уроки Ходжи Салима ещё раз
 	out.append({"kind": "lessons", "pos": Vector2(800, 672), "r": 60.0, "verb": "повторить уроки вора", "info": "пять комнат, ничего не теряешь",
 		"act": func(): g.school.start(g), "keep": true, "solid": Rect2(782, 654, 36, 20)})
+	out.append(g.dress.object(g))
+	if not g.Guide.own.is_empty():
+		out.append(g.Guide.shelf(g))
 	var job: int = g.streets.job
 	out.append({"kind": "board", "pos": Vector2(1140, 132), "r": 76.0,
 		"verb": "взять заказ" if job < 0 else "другой заказ",
@@ -1084,6 +1087,10 @@ func _draw_object(g, c, o: Dictionary) -> void:
 				Pix.spr_center(c, "c_" + String(o["id"]), p + Vector2(0, -44), 2)
 			if o["worn"]:
 				c.draw_rect(Rect2(p.x - 14, p.y + 4, 28, 5), Color("7ee0a0"))
+		"mirror":
+			g.dress.draw(g, c, p)
+		"gifts":
+			g.Guide.draw_shelf(c, p)
 		"bed":
 			Pix.shadow(c, p + Vector2(0, -3), 40.0, 0.35)
 			Pix.spr(c, "kurpacha", p, 3)

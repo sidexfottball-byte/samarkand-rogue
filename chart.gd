@@ -113,6 +113,13 @@ static func draw(g, c: CanvasItem, list: Array, sel: int, open: Array) -> void:
 					c.draw_line(m, m - Vector2(0, 16), INK, 2.0)
 					c.draw_colored_polygon(PackedVector2Array([m - Vector2(0, 16), m + Vector2(12, -12), m - Vector2(0, 7)]), Color("d8432f"))
 		g.night.draw_map(g, c, at(g.night.spot))
+		g.Guide.draw_map(g, c, at)
+		var job: Vector2 = g.Dwellers.spot(g)
+		if job.x >= 0.0:          # поручение
+			var j := at(job)
+			c.draw_circle(j, 9.0, Color("f8e8c0"))
+			c.draw_circle(j, 7.0, Color("2f6a4a"))
+			c.draw_string(f, j + Vector2(-3, 5), "!", HORIZONTAL_ALIGNMENT_LEFT, -1, 14, Color("fff6dc"))
 		var me := at(g.hero.pos)
 		var beat := 0.5 + 0.5 * sin(g.time * 5.0)
 		c.draw_circle(me, 9.0 + 3.0 * beat, Color(0.1, 0.5, 0.55, 0.35))

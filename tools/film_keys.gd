@@ -51,6 +51,11 @@ func _step(line: String) -> void:
 		"at":
 			g.hero.pos = _v(w[1]) * 48.0
 			g.cam_f = g.hero.pos - Vector2(640, 380)
+		"person":   # person имя — встать у жителя или гида
+			for e in g.town.people_all:
+				if String(e.job.get("dweller", "guide" if e.job.has("guide") else "")) == w[1]:
+					g.hero.pos = e.pos + Vector2(0, 52)
+					g.cam_f = g.hero.pos - Vector2(640, 380)
 		"near":    # near вид — встать у ближайшей вещи этого вида (или с таким именем)
 			var best = null
 			for p in (g.town.props_all if g.town != null else g.props):

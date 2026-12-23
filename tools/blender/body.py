@@ -140,14 +140,28 @@ def lay(mesh, grip, face, p):
 
 # одежда: цвет корпуса, рукава, длина полы
 COAT, PLATE, HIDE = rgb("1f7383"), rgb("7f9fae"), rgb("96502f")
-LOOKS = {"": (VEST, LINEN, -4.6), "doppi": (VEST, LINEN, -4.6), "chapan": (COAT, COAT * 1.05, -11.0), "lamellar": (PLATE, rgb("657e93"), -7.0), "leather": (HIDE, rgb("bb7345"), -7.0)}
+CHALMA, STONE, PLUME, WRAP, PATCH = map(rgb, ("f2ead8", "c0282a", "fbf6ea", "39324a", "c4a06a"))      # чалма, камень, перо, тёмный платок, заплаты
+# наряды по сюжету: те же модели, другие ткани. Цвет меняет игра по таблице art/hero/dress (dress.py), поэтому полосы одни на всех
+DRESSES = {
+    "rags": dict(LINEN="b7a07c", VEST="7a5c42", PANTS="6f6250", BOOT="6a4a38", EDGE="8f7650", RED="8d7a55", GOLD="8f7a52", JADE="7d4a3a", SILK="9a6248", NIGHT="3f2f2a"),
+    "night": dict(LINEN="3a3850", VEST="26283c", PANTS="2c2c40", BOOT="33262e", EDGE="5a4650", RED="7a2434", GOLD="8f97a8", JADE="5a1f30", SILK="86304a", NIGHT="171726", WRAP="2b2c42"),
+    "guest": dict(LINEN="f3ead2", VEST="2f7a4a", PANTS="6a5238", BOOT="5a3426", EDGE="c08a3e", RED="d07a2a", GOLD="f2c851", JADE="c98a2e", SILK="eab850", NIGHT="1c4a30", COAT="2f8a52", DEEP="1b1722"),
+    "noble": dict(LINEN="f7efdc", VEST="7c2140", PANTS="4a2440", BOOT="4a2030", EDGE="d8a040", RED="e0a83c", GOLD="ffd56a", JADE="b03a56", SILK="d8607a", NIGHT="4a1228", COAT="962a48", CHALMA="f6efe0", STONE="2ec4a6"),
+    "emir": dict(LINEN="fbf4e2", VEST="d8b25a", PANTS="efe2c4", BOOT="8a2430", EDGE="f0c050", RED="b8202e", GOLD="ffdc78", JADE="1f7a4c", SILK="3fae70", NIGHT="a8742c", COAT="efe4c8", CHALMA="1f8a56", STONE="d8283a", PLUME="fff8e8"),
+}
+def dress(name):
+    """переодеть вора: дальше build красит новыми тканями"""
+    globals().update({k: rgb(c) for k, c in DRESSES.get(name, {}).items()}); LOOKS.update(looks())
+looks = lambda: {**{k: (VEST, LINEN, -4.6) for k in ("", "doppi", "turban", "wrap", "patch")}, "chapan": (COAT, COAT * 1.05, -11.0), "lamellar": (PLATE, rgb("657e93"), -7.0), "leather": (HIDE, rgb("bb7345"), -7.0)}
+LOOKS = looks()
 
+CAPS = ("doppi", "turban", "wrap")          # шапки: чёлка ниже, макушка закрыта
 def build(p, look=""):
     VEST, SLEEVE, LOW = LOOKS[look]; plates = look in ("lamellar", "leather")
     """p — поза из moves.py. Возвращает сетку и точки: ладонь, глаза"""
     m = Mesh()
     pel, Rh, Rc, at = skeleton(p)
-    legs(m, p, pel, Rh, PANTS, BOOT, EDGE)
+    bones = legs(m, p, pel, Rh, PANTS, BOOT, EDGE)
     # --- туловище: жилет, в вырезе рубаха, золотая тесьма
     zs = np.linspace(-2.0, 12.2, 22); a = np.linspace(0, 2 * pi, 40, endpoint=False)
     w = np.interp(zs, [-2, 1, 3.5, 8, 10.5, 12.2], [6.6, 6.3, 5.8, 7.5, 6.6, 3.2]); d = np.interp(zs, [-2, 1, 3.5, 8, 10.5, 12.2], [4.9, 4.7, 4.3, 5.1, 4.5, 2.8])
@@ -193,13 +207,13 @@ def build(p, look=""):
     m.tube([neck - v3(0, 0, 1), head], [2.7, 2.7], SHADE, HEAD)
     m.ball(hp(0, 0.8, -0.8), (9.2, 8.5, 8.9), SKIN, HEAD, Rk, 16)
     m.ball(hp(0, 9.3, -2.6), (1.3, 1.5, 1.2), SKIN * 1.08, HEAD, Rk, 6)
-    for sgn in (1, -1):
+    for sgn in (1, -1) if look != "wrap" else ():
         m.ball(hp(sgn * 9.4, -0.2, -2.2), (1.3, 1.9, 2.5), SKIN * 0.95, HEAD, Rk, 8)
-    m.ball(hp(-9.9, 0.2, -5.2), (0.9, 0.9, 1.0), GOLD, HEAD, n=6)
+    if look != "wrap": m.ball(hp(-9.9, 0.2, -5.2), (0.9, 0.9, 1.0), GOLD, HEAD, n=6)
     # --- волосы: густая копна, вихры торчат вверх и назад
     m.ball(hp(0, -1.3, 1.6), (10.0, 9.4, 9.6), HAIR, HAIRS, Rk, 18)
     sway = p["sway"]
-    for k in range(56):
+    for k in range(56 if look != "wrap" else 0):
         el = 0.25 + 1.25 * ((k * 0.618) % 1.0); az = k * 2.39996
         dirv = v3(sin(az) * cos(el), cos(az) * cos(el), sin(el))
         if dirv[1] < -0.25 and el < 0.75: continue            # лицо открыто
@@ -211,8 +225,8 @@ def build(p, look=""):
         c = [LOCK, HAIR * 1.15, HAIR, LOCK, HAIR, GLINT][k % 6]
         m.tube([base, base * .5 + tip * .5, tip], [2.5, 1.7, 0.3], np.array([HAIR, c, c]), HAIRS, n=8)
     for x, l, c in ((-7.4, 6.4, HAIR * 1.1), (-4.6, 5.2, LOCK), (-1.8, 4.0, GLINT * 0.9), (1.4, 5.0, LOCK), (4.6, 4.0, HAIR * 1.1), (7.4, 6.4, LOCK)):
-        b = hp(x * 0.8, 5.6, 8.2 if look != "doppi" else 4.6); q = 8.9 - x * x * 0.055
-        m.tube([b, hp(x, q - .4, 7.0 if look != "doppi" else 4.4), hp(x + 1.0 + sway * 0.4, q, 7.4 - l)], [2.6, 2.0, 0.4], np.array([HAIR, c, c]), HAIRS, n=8)
+        b = hp(x * 0.8, 5.6, 8.2 if look not in CAPS else 4.6); q = 8.9 - x * x * 0.055
+        m.tube([b, hp(x, q - .4, 7.0 if look not in CAPS else 4.4), hp(x + 1.0 + sway * 0.4, q, 7.4 - l)], [2.6, 2.0, 0.4], np.array([HAIR, c, c]), HAIRS, n=8)
     if look == "doppi":
         # тюбетейка: золотой кант, бирюзовый узор, гранёный верх
         zc = (4.6, 5.6, 6.6, 7.6, 8.6, 10.4, 12.0, 12.6); rc = (10.9, 10.9, 10.8, 10.7, 10.5, 9.4, 6.0, 1.0)
@@ -222,6 +236,33 @@ def build(p, look=""):
                 P[i, j] = hp(rc[i] * sin(q), -0.6 + rc[i] * 1.0 * cos(q), zc[i])
                 C[i, j] = GOLD if i < 2 else (SILK if i in (3, 4) and (j + i) % 4 < 2 else DEEP * (1.35 if j % 8 == 0 else 1.0))
         m.grid(P, C, HAIRS)
+    if look == "turban":
+        # чалма: косые витки, тёмная щель между ними, камень с пером надо лбом, конец ткани на спину
+        a = np.linspace(0, 2 * pi, 48, endpoint=False); zc = np.linspace(4.2, 13.4, 12); rc = np.interp(np.linspace(0, 1, 12), [0, .14, .42, .72, 1], [10.6, 12.0, 12.9, 11.0, 5.6])
+        wound = lambda i, z, q: CHALMA * .72 if i == 0 else CHALMA * (.70 if ((q * 9 + z * 2.2) % 9) < 1.6 else (1.06 if ((q * 9 + z * 2.2) % 9) < 3 else .94))
+        m.grid(np.array([[hp(r * sin(q), -.8 + r * .97 * cos(q), z) for q in a] for z, r in zip(zc, rc)]), np.array([[wound(i, z, q) for q in a] for i, z in enumerate(zc)]), HAIRS)
+        m.ball(hp(0, -.8, 12.8), (5.6, 5.4, 2.8), CHALMA * .86, HAIRS, Rk, 10)
+        m.ball(hp(0, 11.6, 7.6), (2.2, 1.1, 2.5), GOLD, HEAD, Rk, 8); m.ball(hp(0, 12.5, 7.6), (1.2, .8, 1.4), STONE, HEAD, Rk, 8)
+        m.tube([hp(0, 11.6, 9.4), hp(.4, 11.8 - sway * .4, 13.6), hp(1.6, 10.2 - sway, 18.2)], [.8, 1.6, .5], np.array([GOLD, PLUME, PLUME]), HEAD, n=8)
+        m.tube([hp(3, -10.2, 5), hp(4.4, -11.8 - sway * .3, -2), hp(4.6, -11.0 - sway, -8.5), hp(4.6, -10.8 - sway * 1.3, -10.5)], [2.0, 2.2, 2.2, 2.0], np.array([CHALMA * .9] * 3 + [GOLD]), HAIRS, side=Rk @ v3(1, 0, 0), flat=.4)
+    if look == "wrap":
+        # ночной платок: голова укутана, нижняя половина лица закрыта, узел и два хвоста сзади
+        a = np.linspace(0, 2 * pi, 48, endpoint=False); zc = np.concatenate([np.linspace(12.2, 3.4, 10), np.linspace(2.4, -8.6, 10)]); P = []; C = []
+        for z in zc:
+            cr = 11.6 * np.sqrt(max(.01, 1 - ((z - 1.4) / 11.0) ** 2)) if z > 3 else 11.2 - .10 * (3 - z)
+            u = np.abs((a + pi) % (2 * pi) - pi); rr = np.where((u < .95) & (z < 3.6) & (z > -3.0), 5.0, cr)      # прорезь для глаз
+            P.append([hp(r * sin(q), -1.0 + r * .95 * cos(q), z) for r, q in zip(rr, a)]); C.append([WRAP * (.72 if cos(q * 7 + z * .5) < -.6 else 1.0) for q in a])
+        m.grid(np.array(P), np.array(C), HAIRS)
+        m.tube([hp(11.0 * sin(q), -.8 + 10.7 * cos(q), 4.6 - .5 * abs(q)) for q in np.linspace(-1.9, 1.9, 17)], [1.3] * 17, WRAP * 1.25, HEAD, n=8)
+        m.ball(hp(0, 3.4, -5.8), (9.6, 7.6, 4.6), WRAP * 1.12, HEAD, Rk, 14)
+        for s in (0, 1): m.tube([hp(-4, -10.2, 4.4), hp(-6 - s, -12.4 - sway * .5, -s), hp(-6.5 - 2 * s, -13 - sway, -6 + s * 2)], [1.4, 1.6, .9], WRAP * 1.12, HAIRS, flat=.5, n=8)
+    if look == "patch":
+        # лохмотья: повязка на лбу, заплаты на жилете и коленях, рваный край
+        m.tube([hp(10.3 * sin(q), -.8 + 9.8 * cos(q), 5.4) for q in np.linspace(0, 2 * pi, 25)], [1.2] * 25, JADE, HEAD, cap=False, n=8)
+        for s in (0, 1): m.tube([hp(-4, -9.8, 5.0), hp(-6 - s, -11.6 - sway * .5, 1 - s), hp(-6.5 - 2 * s, -12 - sway, -4 + s * 2)], [1.1, 1.2, .8], JADE, HAIRS, flat=.5, n=8)
+        for x, f, z, r in ((3.6, 4.7, 7.4, 1.9), (-3.4, -4.5, 5.6, 2.1), (4.4, 5.0, -2.4, 1.7)): m.ball(at(x, f, z), (r, .9, r), PATCH, TORSO, Rc, 7)
+        for hip, knee, ankle, toe in bones[:1]: m.ball(knee + Rh @ v3(0, -2.9, .2), (2.1, 1.7, 2.2), PATCH, LEG_R, Rh, 7)
+        for hip, knee, ankle, toe in bones[1:]: m.ball(hip * .5 + knee * .5 + Rh @ v3(0, -3.2, 0), (1.8, 1.6, 1.8), PATCH * .85, LEG_L, Rh, 7)
     # --- шарф: ворот и два конца по ветру
     n0 = at(0, 0.4, 11.2)
     for z, r, c in ((0.0, 5.1, JADE), (1.5, 4.6, SILK)):
@@ -236,5 +277,5 @@ def build(p, look=""):
         cs = np.repeat(col[None], 8, 0); cs[-1] = GOLD
         m.tube(pts, [1.5, 1.7, 1.8, 1.9, 2.0, 2.0, 1.9, 1.7], cs, TAIL, side=v3(0, 0, 1) if p["flow"] > .5 else v3(1, 0, 0), flat=0.45, n=10)
     eyes = [(hp(sgn * 4.1, 7.0, -0.8), Rk @ unit(v3(-sgn * 0.55, -1, 0))) for sgn in (1, -1)]
-    face = {"eyes": eyes, "nose": (hp(0, 9.3, -2.4), Rk @ v3(0, -1, 0)), "mouth": (hp(0, 7.8, -6.2), Rk @ v3(0, -1, 0)), "tip": (wick, v3(0, 0, 1)), "blink": p["blink"]}
+    face = {"eyes": eyes, "nose": (hp(0, 9.3, -2.4), Rk @ v3(0, -1, 0)), "mouth": (hp(0, 7.8, -6.2), Rk @ v3(0, -1, 0)), "tip": (wick, v3(0, 0, 1)), "blink": p["blink"], **({"lips": None} if look == "wrap" else {})}
     return lay(m.done(), grip, face, p)

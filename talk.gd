@@ -1,0 +1,120 @@
+extends RefCounted
+# Окно разговора: лицо, слова и до шести ответов. Вор стоит, мир идёт своим чередом.
+# open(g, e, имя, облик, слова, ответы); ответ — {"t": текст, "sub": цена справа, "act": Callable, "off": почему нельзя}.
+# act возвращает новые слова (разговор продолжается с теми же ответами), словарь {"line", "opts"} или "" — закрыть.
+const Frame := preload("res://frame.gd")
+const Portrait := preload("res://portrait.gd")
+const BOX := Rect2(256, 0, 812, 0)
+
+static var on = null
+static var keys := {}
+
+
+static func open(g, e, nm: String, style: String, line: String, opts: Array, mood := "calm") -> void:
+	on = {"e": e, "nm": nm, "style": style, "line": line, "opts": opts, "sel": 0, "mood": mood, "t": 0.0}
+	keys = {"up": true, "down": true, "e": true}
+	if e != null:
+		g.hero.face = (e.pos - g.hero.pos).angle()
+	g._sfx("ui_ok", null, -8.0)
+
+
+static func close() -> void:
+	on = null
+
+
+static func _row(i: int) -> Rect2:
+	var n: int = on["opts"].size()
+	return Rect2(BOX.position.x + 176, 694.0 - n * 30.0 + i * 30.0 - 8.0, BOX.size.x - 190, 28)
+
+
+static func _edge(name: String, down: bool) -> bool:
+	var was: bool = keys.get(name, false)
+	keys[name] = down
+	return down and not was
+
+
+# зовётся до хода вора: пока идёт разговор, кнопки действий вору не достаются
+static func update(g, dt: float) -> void:
+	if on == null:
+		return
+	var h = g.hero
+	on["t"] += dt
+	var e = on["e"]
+	if h.dead or h.hurt_t > 0.0 or g.mode != "play" or e != null and (e.dead or e.pos.distance_to(h.pos) > 170.0 or e.state == "flee") or g.inp["move"].length() > 0.4 and on["t"] > 0.25 or g.inp.get("throw", false):
+		close()
+		return
+	var opts: Array = on["opts"]
+	var pick := -1
+	var pointer: Vector2 = g.get_viewport().get_mouse_position() if g.is_inside_tree() else Vector2.ZERO
+	if g.inp.get("left_click", false):
+		for i in opts.size():
+			if _row(i).has_point(pointer):
+				pick = i
+	if g.inp["num"] > 0 and g.inp["num"] <= opts.size():
+		pick = g.inp["num"] - 1
+	if g.live:
+		if _edge("up", Input.is_key_pressed(KEY_UP)):
+			on["sel"] = posmod(on["sel"] - 1, opts.size())
+			g._sfx("ui_move", null, -10.0)
+		if _edge("down", Input.is_key_pressed(KEY_DOWN)):
+			on["sel"] = posmod(on["sel"] + 1, opts.size())
+			g._sfx("ui_move", null, -10.0)
+	if g.inp["interact"] and on["t"] > 0.15:
+		pick = on["sel"]
+	for k in ["interact", "attack", "roll", "cover", "haggle", "steal2"]:
+		g.inp[k] = false
+	g.inp["left_click"] = false
+	g.inp["num"] = 0
+	h.moving = false
+	if pick >= 0:
+		choose(g, pick)
+
+
+static func choose(g, i: int) -> void:
+	var it: Dictionary = on["opts"][i]
+	on["sel"] = i
+	if it.get("off", "") != "":
+		on["line"] = it["off"]
+		return
+	g._sfx("ui_ok", null, -8.0)
+	var was = on
+	var back = it["act"].call() if it.has("act") else ""
+	if on != was:
+		return          # ответ сам открыл другой разговор или закрыл этот
+	if back is Dictionary:
+		on["line"] = back["line"]
+		on["opts"] = back["opts"]
+		on["sel"] = 0
+		on["mood"] = back.get("mood", on["mood"])
+	elif String(back) == "":
+		close()
+	else:
+		on["line"] = String(back)
+
+
+static func draw(g, c: CanvasItem, f: Font) -> void:
+	if on == null:
+		return
+	var opts: Array = on["opts"]
+	var n := opts.size()
+	var words: Vector2 = f.get_multiline_string_size(on["line"], HORIZONTAL_ALIGNMENT_LEFT, BOX.size.x - 200, 18)
+	var tall := maxf(168.0, 52.0 + words.y + n * 30.0 + 18.0)
+	var r := Rect2(BOX.position.x, 700.0 - tall, BOX.size.x, tall)
+	Frame.panel(c, r, 1.1)
+	var face := Rect2(r.position + Vector2(14, 14), Vector2(146, 146))
+	var who := Portrait.face_of(on["nm"], on["style"])
+	c.draw_texture_rect(Portrait.tex(who, on["mood"], fmod(g.time, 3.7) < 0.13), face, false)
+	c.draw_rect(face, Color("6e4521"), false, 2.0)
+	c.draw_string(f, r.position + Vector2(180, 32), on["nm"], HORIZONTAL_ALIGNMENT_LEFT, -1, 20, Color("7ec8d0"))
+	c.draw_string(f, Vector2(r.position.x, r.position.y + 32), "у тебя %d монет" % g.hero.coins, HORIZONTAL_ALIGNMENT_RIGHT, r.size.x - 16, 14, Color("f4d03f"))
+	c.draw_multiline_string(f, r.position + Vector2(180, 58), on["line"], HORIZONTAL_ALIGNMENT_LEFT, BOX.size.x - 200, 18, -1, Color(1, 0.98, 0.93, 0.96))
+	for i in n:
+		var row := _row(i)
+		var it: Dictionary = opts[i]
+		if i == on["sel"]:
+			c.draw_rect(row, Color(0.94, 0.79, 0.46, 0.18))
+			c.draw_rect(Rect2(row.position, Vector2(3, row.size.y)), Color("e6b84e"))
+		var tint := Color(1, 1, 1, 0.45) if it.get("off", "") != "" else Color("ffe9a0")
+		c.draw_string(f, row.position + Vector2(12, 20), "%d  %s" % [i + 1, it["t"]], HORIZONTAL_ALIGNMENT_LEFT, -1, 17, tint)
+		if it.has("sub"):
+			c.draw_string(f, Vector2(row.position.x, row.position.y + 20), it["sub"], HORIZONTAL_ALIGNMENT_RIGHT, row.size.x - 12, 15, Color("f4d03f"))

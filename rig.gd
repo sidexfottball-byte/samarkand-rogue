@@ -567,7 +567,7 @@ static func _pose(anim: String, f: int) -> Dictionary:
 
 
 static func make(style: String, dir: String, anim: String, frame: int) -> Image:
-	var st: Dictionary = STYLES[style]
+	var st: Dictionary = STYLES[load("res://dress.gd").plain(style)]
 	var pz := _pose(anim, frame)
 	var im := Image.create(W, H, false, Image.FORMAT_RGBA8)
 	im.fill(Color(0, 0, 0, 0))

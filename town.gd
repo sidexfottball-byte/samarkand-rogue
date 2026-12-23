@@ -266,9 +266,13 @@ func _fill_cell(g, c: Dictionary) -> void:
 	g.build_off = c["org"]
 	g._fill_place(c["id"])
 	Strangers.fill(g, c["id"])
+	preload("res://fest.gd").fill(g, c)
+	preload("res://dwellers.gd").fill(g, c["id"])
+	preload("res://guide.gd").fill(g, c["id"])
 	Alleys.fill(g, self, c)
 	preload("res://convoy.gd").fill(g, c["id"])
 	g.bounty.fill(g, self, c)
+	preload("res://band.gd").fill(g, self, c)
 	g.day_n = today
 	g.build_off = Vector2.ZERO
 	c["props"] = g.props

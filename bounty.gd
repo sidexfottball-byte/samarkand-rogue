@@ -52,12 +52,12 @@ func level() -> int:
 
 
 # вернулся с добычей: stolen — сколько унёс, seen — видели ли его
-func grow(stolen: int, seen: bool) -> void:
+func grow(stolen: int, seen: bool, k := 1.0) -> void:
 	gain = 0
 	if not on or stolen <= 0:
 		return
 	var was := gold
-	gold = mini(TOP, gold + int(ceil(stolen * (SEEN if seen else QUIET))))
+	gold = mini(TOP, gold + int(ceil(stolen * (SEEN if seen else QUIET) * k)))
 	gain = gold - was
 
 
@@ -184,7 +184,7 @@ func _masked(g) -> bool:
 
 # день, вор ничего не крадёт, а стражник смотрит прямо на него. true — погнался
 func known(g, e, see: float, dt: float) -> bool:
-	if not on or g.net.swapped or level() < 3:
+	if not on or g.net.swapped or level() < 3 or preload("res://dwellers.gd").lie_day == g.day_n:
 		return false
 	if see <= 0.0 or _masked(g) or e.pos.distance_to(g.hero.pos) > 150.0:
 		e.recog = maxf(0.0, e.recog - dt * 0.7)

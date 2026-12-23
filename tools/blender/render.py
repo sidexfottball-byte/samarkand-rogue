@@ -15,6 +15,7 @@ UP = v3(0, sin(TILT), cos(TILT))
 LIGHT = unit(v3(-0.55, -0.55, 0.72))
 out = sys.argv[sys.argv.index("--") + 1:]
 folder, names = out[0], out[1:]
+if names and names[0].startswith("--dress="): body.dress(names.pop(0)[8:])           # наряд по сюжету: другие ткани (dress.py)
 look = names.pop(0)[7:] if names and names[0].startswith("--look=") else ""     # одежда: на диск идёт только разница с голым вором
 torch = bool(names) and names[0] == "--torch" and bool(names.pop(0))              # факел в левой руке: разница с тем же вором без факела, папка look_torch
 whole = bool(names) and names[0] == "--full" and bool(names.pop(0))                 # одетый вор целиком в папку full_look: нужен, чтобы снять к нему факел
