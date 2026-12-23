@@ -19,6 +19,7 @@ var told := -1                 # какой кошелёк хозяин запи
 var loot = null                # вор, каким его взяли: добыча вернётся, если вытащит друг
 var haul := -1.0               # тянем друга из ямы: сколько уже секунд
 var haul_at := Vector2.ZERO
+var free_t := 0.0              # уже вытащил: пока друг вылезает, второй раз не предлагаем
 
 
 func _init(n) -> void:
@@ -56,6 +57,7 @@ func tick(g, dt: float) -> void:
 	elif g.own_purse != told:
 		told = g.own_purse
 		_ask(Ask.PURSE, told)
+	free_t = maxf(0.0, free_t - dt)
 	_pull(g, dt)
 
 
@@ -429,7 +431,7 @@ func friend_caught() -> bool:
 
 
 func pit_target(g) -> Dictionary:
-	if not friend_caught() or haul >= 0.0 or g.town == null or net._where(g) != net.Place.STREET:
+	if not friend_caught() or haul >= 0.0 or free_t > 0.0 or g.town == null or net._where(g) != net.Place.STREET:
 		return {}
 	var at := pit_pos(g)
 	if g.hero.pos.distance_to(at) > REACH:
@@ -456,6 +458,7 @@ func _pull(g, dt: float) -> void:
 		g._sfx("dig", null, 0.0)
 	if haul >= HAUL:
 		haul = -1.0
+		free_t = 10.0
 		net.say(net.Pen.new(net.Msg.RESCUE))
 		g._float("Вытащил!", pit_pos(g) + Vector2(-34, -90), Color("7ee0a0"))
 
@@ -477,8 +480,12 @@ func on_rescue(g, l) -> bool:
 		for k in CARRIED:
 			g.hero.set(k, mine[k])
 		g.trophies = mine["trophies"]
-	g.hero.pos = pit_pos(g) + Vector2(0, 40)
+	g.deep._place_hero(g, pit_pos(g) + Vector2(0, 40))
 	g.town.tick = 0.0
+	g.town.still_t = 0
+	g.town.stream(g, 1.0)
+	g.town.ready_now(g)              # пол дворца сразу, а не через пару секунд
+	g.blink = 1.0
 	g._say("%s вытащил тебя из зиндана. Добыча при тебе, уходите!" % net.friend_name, 6.0)
 	return true
 

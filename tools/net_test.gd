@@ -694,8 +694,11 @@ func _boss_guest() -> void:
 func _save_host() -> void:
 	var pal = g.net.den
 	await _until(func(): return pal.friend_caught(), 30.0)
-	g.hero.pos = pal.pit_pos(g) + Vector2(-48, 470)
+	g.deep._place_hero(g, pal.pit_pos(g) + Vector2(-48, 470))
 	g.town.tick = 0.0
+	g.town.still_t = 0
+	g.town.stream(g, 1.0)
+	g.town.ready_now(g)
 	await _wait(2.5)
 	for e in _around(pal.pit_pos(g), 1400.0):      # стражу у темницы он уже оглушил
 		e.stun = 90.0
