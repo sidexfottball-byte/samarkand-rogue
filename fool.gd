@@ -5,6 +5,7 @@ extends RefCounted
 # Занятость дэва лежит в e.job["step"], как и остальные его движения (deep_foes.gd).
 const TS := 48.0
 const Pix := preload("res://pix.gd")
+const Smear := preload("res://smear.gd")
 const Mob := preload("res://mob3d.gd")
 const Places := preload("res://places.gd")
 const CALM := ["walk", "rest", "stall", "puff"]      # в эти минуты его можно отвлечь
@@ -354,10 +355,10 @@ static func pose(e) -> Array:
 		"drink": return ["drink", int(j["t"] / 0.32), false]
 		"sleep": return ["sleep", int(j["t"] * 4.0), true]
 		"run": return ["dash", int(j["t"] * 15.0), true]
-		"club": return ["lift", int(j["t"] / 0.6 * 6.0), false]
+		"club": return ["lift", Smear.raise(j["t"], 0.6), false]
 		"pant": return ["lift", 6 + int(j["t"] / 0.2), false] if j["t"] < 0.6 else ["idle", int(e.t * 5.0), true]
 		"heed": return ["idle", int(e.t * 12.0), true]
-		"stall": return ["lift", int(j["t"] / 0.75 * 6.0), false]
+		"stall": return ["lift", Smear.raise(j["t"], 0.75), false]
 		"puff": return ["lift", 6 + int(j["t"] / 0.2), false] if j["t"] < 0.6 else ["idle", int(e.t * 5.0), true]
 	return []
 

@@ -7,6 +7,7 @@ const TS := 48.0
 const PX := 1.5
 const Pix := preload("res://pix.gd")
 const Opt := preload("res://options.gd")
+var smear = preload("res://smear.gd").new()      # толстые дуги махов
 const CAP := 240                    # частиц в слое, не больше
 const MARKS := 14                   # проломов и пятен на полу
 const CELL := {"rock": [20, 20], "bone": [22, 22], "crater": [168, 134], "crater_s": [116, 92], "crack": [100, 80], "scorch": [60, 44], "puff": [40, 40], "puff_s": [22, 22],
@@ -70,6 +71,7 @@ static func rows(art: String) -> int:
 
 
 func clear() -> void:
+	smear.clear()
 	low.clear()
 	high.clear()
 	marks.clear()
@@ -540,8 +542,7 @@ func jab(g, e, reach: float) -> void:
 	var d: Vector2 = e.atk_dir
 	if not g._in_view(e.pos) or d.is_zero_approx():
 		return
-	if e.armed:
-		lens(e.pos + Vector2(0, -34) + d * reach * 0.55, d.angle(), reach * 0.8, 6.0, Color(1.0, 0.80, 0.66, 0.85), 0.14, 240.0)
+	smear.foe(g, e, reach, 0.6 if e.armed else 0.9)
 	puff(e.pos, d * 40.0, 0.4, _dusty(g, e.pos), false)
 
 
@@ -612,6 +613,8 @@ func step(g, dt: float) -> void:
 	if lvl != g.lvl:
 		lvl = g.lvl
 		clear()
+	smear.off = off
+	smear.step(dt)
 	_trails(g, dt)
 	for m in marks:
 		m["t"] += dt

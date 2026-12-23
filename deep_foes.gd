@@ -7,6 +7,7 @@ extends RefCounted
 # calf и dev — дэвы: сильные, но глуповатые. Разбегаются по прямой, врезаются в стену и стоят со звёздами.
 const TS := 48.0
 const Pix := preload("res://pix.gd")
+const Smear := preload("res://smear.gd")
 const Places := preload("res://places.gd")
 const Mob := preload("res://mob3d.gd")
 const Fool := preload("res://fool.gd")
@@ -112,6 +113,7 @@ static func _bones(g, e, dt: float, to: Vector2) -> void:
 			if j["t"] > 0.5:
 				_to(e, "cut")
 				g._sfx("whoosh", e.pos, -6.0, 0.2)
+				g.fx.smear.swing(g, e, "bones", 88.0, (j["dir"] as Vector2).angle(), 1.9, 1.0 if j["dir"].x >= 0.0 else -1.0)
 		"cut":
 			if to.length() < 88.0 and absf(angle_difference(to.angle(), (j["dir"] as Vector2).angle())) < 0.95:
 				_bite(g, e, e.pos)
@@ -247,6 +249,7 @@ static func _dev(g, e, dt: float, to: Vector2) -> void:
 				if to.length() < reach:
 					_bite(g, e, e.pos)
 				_to(e, "rest")
+				j["aim"] = e.face
 		"aim":
 			# сначала целится за вором, потом направление уже не меняет
 			if j["t"] < 0.45:
@@ -271,6 +274,8 @@ static func _dev(g, e, dt: float, to: Vector2) -> void:
 			if j["t"] > (2.6 if boss else 2.2):
 				_to(e, "walk")
 		_:
+			if j.get("slammed", false) and j["t"] < 0.5:
+				e.face = j.get("aim", e.face)      # дубина ещё на полу: головой не вертит
 			if j["t"] > 0.9:
 				_to(e, "walk")
 
@@ -478,9 +483,6 @@ static func draw(g, e) -> void:
 			elif j["step"] == "rest" and j["t"] < 0.3: act = "slash"; n = 7 + int(j["t"] / 0.15)
 			if not Mob.draw(c, "bones", act, n, at, look, tint, act in ["walk", "idle"]):
 				Pix.spr(c, "undead", at, 4, f, left, tint)
-			if j["step"] == "cut":
-				var a: float = (j["dir"] as Vector2).angle()
-				g.juice.slash(c, e.pos + Vector2(0, -26), 78.0, a - 1.0, a + 1.0, 26.0 * (1.0 - j["t"] / 0.18), Color(0.75, 0.95, 1.0, 0.9))
 		"spark":
 			Pix.shadow(c, e.pos + Vector2(0, -2), 14.0, 0.35)
 			var up := Vector2(0, -8.0 + sin(g.time * 4.0 + e.t) * 5.0)
@@ -522,7 +524,7 @@ static func draw(g, e) -> void:
 			var act := "walk" if e.moving else "idle"
 			var n := int(e.t * ((7.5 if boss else 14.0) if e.moving else 5.0))
 			match j["step"]:
-				"lift": act = "lift"; n = int(j["t"] / 0.75 * 6.0)
+				"lift": act = "lift"; n = Smear.raise(j["t"], 0.75)
 				"rest":
 					if j.get("slammed", false) and j["t"] < 0.4: act = "lift"; n = 6 + int(j["t"] / 0.15)
 				"aim": act = "aim"; n = int(j["t"] * 9.0)
@@ -535,10 +537,16 @@ static func draw(g, e) -> void:
 				"dash": act = "dash"; n = int(j["t"] * (17.0 if boss else 26.0))
 				"dizzy": act = "dizzy"; n = int(j["t"] * 7.0)
 			var silly := Fool.pose(e)
+			if act == "lift" and n == 3 and high == 0.0 or not silly.is_empty() and silly[0] == "lift" and silly[1] == 3:
+				at.x += roundf(sin(g.time * 55.0)) * 1.5        # держит дубину над головой, руки дрожат
+			var fell: float = j["t"] if j["step"] in ["land", "pant", "puff"] or j["step"] == "rest" and j.get("slammed", false) else -1.0
 			if not silly.is_empty() and Mob.draw(c, kin, silly[0], silly[1], at, look, tint, silly[2]):
+				Smear.baked(c, kin, "lift", fell, at, look)
 				return
 			if not Mob.draw(c, kin, act, n, at, look, tint, act != "lift"):
 				Pix.spr(c, "dev", at, k, f, left, tint)
+			else:
+				Smear.baked(c, kin, "lift", fell, at, look)
 			if j["step"] == "dizzy":
 				for q in 4:
 					var a: float = g.time * 5.0 + q * TAU / 4.0

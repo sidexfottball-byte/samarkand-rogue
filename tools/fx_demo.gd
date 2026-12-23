@@ -65,6 +65,18 @@ static func start(g, name: String, more: String) -> void:
 			d.who = [g._enemy("guard", (d.mid.x) / TS, (d.mid.y + 40) / TS, [])]
 			d.who[0].armed = false
 			g.kits_own = g.KIT_ORDER.duplicate()
+		"guards":                        # стража, разбойники и кости бьют по очереди
+			g.hero.pos = d.mid + Vector2(0, 230)
+			var k := 0
+			for q in [["guard", "spear"], ["watch", "sabre"], ["shield", "mace"], ["guard", "gang"], ["guard", "none"], ["bones", ""]]:
+				var at: Vector2 = d.mid + Vector2(-400 + 330 * (k % 3), -40 + 180 * (k / 3))
+				var e = Foes.make(g, "bones", at, 1) if q[0] == "bones" else g._enemy(q[0], at.x / TS, at.y / TS, [])
+				k += 1
+				if q[0] != "bones":
+					e.gang = q[1] == "gang"
+					e.armed = q[1] != "none"
+				e.job["brain"] = func(_g, x, dt): x.job["t"] = float(x.job.get("t", 0.0)) + dt
+				d.who.append(e)
 		"foes":
 			g.hero.pos = d.mid + Vector2(0, 150)
 			for q in [["bones", -260, 30], ["bones", -130, -40], ["spark", 40, -20], ["marid", 230, 40]]:
@@ -109,6 +121,7 @@ func film(g, n: int) -> void:
 				e.job["dir"] = Vector2.RIGHT
 				if scene == "roar":
 					e.hp = 10
+				e.job["slammed"] = scene == "slam"
 				Foes._to(e, {"slam": "lift", "crash": "dash", "pit": "dash", "roar": "walk"}[scene])
 		"leap", "calf", "night":
 			if n == 0:
@@ -118,6 +131,27 @@ func film(g, n: int) -> void:
 			if n > 130:
 				who[0].job["step"] = "rest"
 				who[0].job["t"] = 0.0
+		"guards":
+			g.cam_f = mid - Vector2(700, 470)
+			for k in who.size():
+				var e = who[k]
+				var at := (n + 40 - k * 3) % 40
+				var a := 0.0 if n < 40 else 2.4
+				e.face = a
+				if e.job.get("kind", "") == "bones":
+					e.job["dir"] = Vector2.from_angle(a)
+					if at == 1: Foes._to(e, "wind")
+					if at == 16:
+						Foes._to(e, "cut")
+						g.fx.smear.swing(g, e, "bones", 88.0, a, 1.9)
+					if at == 21: Foes._to(e, "rest")
+					continue
+				e.stun = 0.0
+				e.atk_dir = Vector2.from_angle(a)
+				e.windup = 0.5 - (at - 1) / 30.0 if at > 0 and at < 16 else 0.0
+				e.swing = maxf(0.0, 0.3 - (at - 16) / 30.0) if at >= 16 else 0.0
+				if at == 16:
+					g._enemy_strike(e)
 		"foes":
 			if n == 34:
 				for k in 2:
@@ -167,6 +201,7 @@ func film(g, n: int) -> void:
 				e.hp = 30 if id != "sabre" else 2
 				e.dead = false
 				h.combo = 2 if id == "sabre" else 0
+				h.combo_t = 1.0
 			e.stun = 1.0
 			e.state = "chase"
 			e.kb *= 0.6

@@ -381,6 +381,7 @@ class Enemy:
 	var type := "guard"
 	var pos := Vector2.ZERO
 	var face := 0.0
+	var cut := 0                    # который удар: бойцы бьют по-разному, см. smear.gd
 	var hp := 4
 	var state := "patrol"
 	var alert := 0.0
@@ -2132,6 +2133,7 @@ func _kick(aim: Vector2) -> void:
 	h.atk_hit = true
 	_sfx("whoosh", null, -6.0, 0.2)
 	_noise(h.pos, 3.0 * _quiet_k(), true)
+	fx.smear.stab(self, h, "boot", KICK_RANGE, h.face, 0.17, 18.0)
 	_smash_around(KICK_RANGE, 2.2)
 	var best: Enemy = null
 	var bd := KICK_RANGE
@@ -2335,6 +2337,7 @@ func _p2_strike() -> void:
 	p2["cd"] = 0.45
 	p2["strike_t"] = 0.25
 	_sfx("whoosh", p2["pos"], -6.0, 0.2)
+	fx.smear.swing(self, p2, "knife", 80.0, float(p2["face"]), 2.4)
 	var pp: Vector2 = p2["pos"]
 	for e: Enemy in enemies:
 		if e.dead or _is_civ(e):
@@ -2431,6 +2434,7 @@ func _update_chase_p2(e: Enemy, dt: float) -> void:
 		if e.windup <= 0.0:
 			e.swing = 0.3
 			var reach := 130.0 if e.armed else 70.0
+			fx.jab(self, e, reach)
 			if (p2["pos"] - e.pos).length() < reach:
 				_p2_hurt(e.pos)
 		return
@@ -3976,6 +3980,7 @@ func _strike_look(w: Dictionary, spin: bool) -> void:
 	var wid: String = h.weapon["id"] if _stolen_active() else ("blade" if _blade_active() else kit)
 	var look: String = {"spear": "thrust", "mace": "slam", "warhammer":"slam", "sickle":"hook", "axe": "chop", "shield": "bash", "pchak": "double", "knife": "jab", "sabre": "arc", "blade": "arc", "my_pchak": "double", "my_axe": "chop"}.get(wid, "arc")
 	strikes.append({"reverse":h.reverse_cut,"k": "ring" if spin else look, "p": h.pos + Vector2(0, -28), "a": h.face, "r": float(w["range"]), "arc": float(w["arc"]), "t": 0.24, "c": Color("7ee0ff") if wid == "blade" else Color("fff2c8")})
+	fx.smear.hero(self, w, spin)
 	if wid == "knife" and h.combo == 0:
 		h.kb = Vector2.from_angle(h.face) * 300.0      # третий удар — выпад
 	if wid in ["mace","warhammer"]:
@@ -3990,11 +3995,8 @@ func _dust_col(p: Vector2) -> Color:
 	return Color(0.62, 0.74, 0.90, 0.45) if air.wet > 0.25 and air.outside(self, p) else Color(0.80, 0.69, 0.55, 0.55)
 
 
-var cut_look: Array = []      # серп клинка в этом кадре: центр, радиус, от, до, ширина, цвет
 func _draw_strikes() -> void:
 	var c := world_top
-	if not cut_look.is_empty():
-		juice.slash(c, cut_look[0], cut_look[1], cut_look[2], cut_look[3], cut_look[4], cut_look[5])
 	for s in strikes:
 		var u := 1.0 - float(s["t"]) / 0.24
 		var p: Vector2 = s["p"]
@@ -4007,27 +4009,12 @@ func _draw_strikes() -> void:
 			"clash":
 				if u < 0.3:
 					c.draw_circle(p, 12.0 * (1.0 - u * 3.0), Color("fffbe4"))
-			"thrust":
-				for k in 3:
-					var side := dir.orthogonal() * float(k - 1) * 7.0
-					c.draw_line(p + side + dir * r * u * 0.5, p + side * 0.3 + dir * r * (0.55 + 0.45 * u), col, 4.0 - absf(k - 1.0) * 2.0)
 			"hook":
 				if hero.hooked_enemy==null or hero.hooked_enemy.dead: continue
 				var tip := hero.hooked_enemy.pos+Vector2.UP*38-dir*12
 				c.draw_arc(tip,17,a-1.6,a+1.6,14,Color(0.42,1,0.92,1-u),3)
-			"slam":
-				pass     # трещину, камни и пыль кладёт fx.slam
-			"chop":
-				juice.slash(c, p, r * 0.95, a - 1.3, a - 1.3 + 2.6 * minf(1.0, u * 1.7), 30.0 * (1.0 - u), col)
-			"bash":
-				for k in 3:
-					c.draw_arc(p, 30.0 + 46.0 * u + float(k) * 12.0, a - 0.8, a + 0.8, 10, col, 5.0 - float(k))
-			"double":
-				for k in [-1.0, 1.0]:
-					var side: Vector2 = dir.orthogonal() * float(k) * 10.0
-					c.draw_line(p + side + dir * 18.0, p - side * 0.4 + dir * (30.0 + r * 0.6 * u), col, 3.0)
-			"jab", "ring", "arc":
-				pass     # клинок сам ведёт за собой серп
+			_:
+				pass     # дугу ведёт fx.smear, трещину и пыль кладёт fx.slam
 
 
 func _use_weapon() -> void:
@@ -5700,7 +5687,6 @@ var price_tags: Array = []    # ценники бакалейщика этого
 func _draw_world() -> void:
 	var c := world
 	puddles.list.clear()
-	cut_look = []
 	if mode in ["title", "name", "settings", "diff"]:
 		return
 	if mode == "lair":
@@ -6194,9 +6180,7 @@ func _draw_hero() -> void:
 	var gait := "prowl" if h.sneaking else "stride"
 	if h.atk_t > 0.0 and h.spin:
 		# круговой удар саблей: вор крутится на месте
-		var sp := 1.0 - h.atk_t / h.atk_dur
 		_spr_rig(style,face,anim,frame,h.pos,mod,motion,gait,int(h.gait))
-		cut_look = [h.pos + Vector2(0, -34), 112.0, maxf(0.0, TAU * sp - 2.6), TAU * sp, 34.0, Color(1.0, 0.97, 0.86, 0.95 * sin(PI * minf(1.0, sp + 0.12)))]
 	elif h.roll_t > 0.0:
 		var prog := 1.0-h.roll_t/h.dodge_duration
 		var lift := sin(PI*prog)
@@ -6327,8 +6311,6 @@ func _draw_hero_weapon() -> void:
 		var angle := lerp_angle(_side_ang(h.face,0.28),h.face+arc,smoothstep(0,0.23,prog)-smoothstep(0.78,1,prog))
 		Pix.held(world,w.spr,hand,angle)
 		Pix.fist(world,hand+Vector2.from_angle(angle)*15,Color("e6a16c"))
-		if prog>0.29 and prog<0.76:
-			cut_look=[hand+Vector2.DOWN*12*sin(angle),70.0,angle-side*0.9,angle,15.0,Color("ffcc8099")]
 		return
 	if w.kind=="crossbow":
 		var aim := _shot_dir()
@@ -6366,7 +6348,6 @@ func _draw_hero_weapon() -> void:
 		Pix.held(world,w.spr,hand,ang)
 		if not hammer and prog>0.26 and prog<0.72:
 			var tip:=hand+Vector2.from_angle(ang)*34
-			cut_look=[hand+Vector2.DOWN*7*sin(ang),51.0,ang+side*0.95,ang,12.0,Color("69eddac7")]
 			world.draw_line(tip-Vector2.UP*4,tip+Vector2.UP*4,Color("ffffdc"),2)
 			world.draw_line(tip-Vector2.RIGHT*4,tip+Vector2.RIGHT*4,Color("ffffdc"),2)
 			if h.hooked_enemy!=null and not h.hooked_enemy.dead:
@@ -6384,11 +6365,6 @@ func _draw_hero_weapon() -> void:
 		var swing := smoothstep(0,0.14,prog)-smoothstep(0.90,1,prog)
 		a0 = lerp_angle(rest,a0,swing)
 	Pix.held(world, spr, hand, a0)
-	if h.spin: return
-	var trail := arc*minf(0.42,prog)*(1.0-smoothstep(0.87,0.95,prog))
-	if trail<=0.01: return
-	# серп за клинком рисуется поверх света: см. _draw_strikes
-	cut_look = [h.pos+Vector2.UP*34,rng*0.95,a0+trail if h.reverse_cut else a0-trail,a0,26.0,Color(1.0,0.97,0.86,0.95*sin(PI*prog))]
 
 
 # скучающая ночная стража: зевает раз в тринадцать секунд, у факела греет руки
@@ -6527,13 +6503,17 @@ func _draw_enemy_weapon(e: Enemy, style: String, anim: String, frame: int) -> vo
 	var face := dir.angle()
 	var sx := 1.0 if cos(face) >= -0.01 else -1.0
 	var swing_k := 1.0 - e.swing / 0.3
+	# обратный удар идёт снизу вверх: оружие отведено в другую сторону
+	var hx := sx
+	if e.armed and (e.windup > 0.0 or e.swing > 0.0) and fx.smear.now(e) == "back":
+		hx = -sx
 	if e.type == "shield":
 		# щит впереди (сбит пинком — опущен), булава в руке
 		var ma := _side_ang(face, 0.85)
 		if e.windup > 0.0:
-			ma = face - 1.6 * sx
+			ma = face - 1.6 * hx
 		elif e.swing > 0.0:
-			ma = face + (-1.6 + 2.2 * swing_k) * sx
+			ma = face + (-1.6 + 2.2 * swing_k) * hx
 		Pix.held(c, "mace", hand, ma, skin)
 		var sp := e.pos + dir * (20.0 if e.brk_t <= 0.0 else 8.0) + Vector2(0, -30 if e.brk_t <= 0.0 else -10)
 		if sin(e.face) < -0.3:
@@ -6543,9 +6523,9 @@ func _draw_enemy_weapon(e: Enemy, style: String, anim: String, frame: int) -> vo
 		# разбойник бьёт сплеча тем, что нашёл
 		var ga := _side_ang(face, 0.75)
 		if e.windup > 0.0:
-			ga = face - 1.8 * sx
+			ga = face - 1.8 * hx
 		elif e.swing > 0.0:
-			ga = face + (-1.8 + 2.5 * swing_k) * sx
+			ga = face + (-1.8 + 2.5 * swing_k) * hx
 		Pix.held(c, {"dagger": "dagger", "mace": "mace"}.get(e.wid, "shamshir"), hand, ga, skin)
 	elif e.type == "guard" and e.wid != "sabre":
 		if fight:
@@ -6554,7 +6534,10 @@ func _draw_enemy_weapon(e: Enemy, style: String, anim: String, frame: int) -> vo
 				ext = sin(swing_k * PI) * 40.0
 			elif e.windup > 0.0:
 				ext = -14.0
-			Pix.held(c, "spear", hand, face, skin, maxf(0.0, 11.0 - ext / 3.0))
+			# третий удар — древком вбок
+			var side: bool = fx.smear.now(e) == "side"
+			var turn := (0.9 if e.windup > 0.0 else 0.9 - 1.8 * swing_k) * sx if side and (e.windup > 0.0 or e.swing > 0.0) else 0.0
+			Pix.held(c, "spear", hand, face - turn, skin, maxf(0.0, 11.0 - (0.0 if side else ext) / 3.0))
 		else:
 			# копьё стоймя, остриём вверх
 			Pix.held(c, "spear", hand, -PI / 2.0 + 0.17 * sx, skin, 6.0)
@@ -6562,9 +6545,9 @@ func _draw_enemy_weapon(e: Enemy, style: String, anim: String, frame: int) -> vo
 		# сабля: в замахе отведена назад, в ударе проходит дугой
 		var sa := _side_ang(face, 0.75)
 		if e.windup > 0.0:
-			sa = face - 2.0 * sx
+			sa = face - 2.0 * hx
 		elif e.swing > 0.0:
-			sa = face + (-2.0 + 2.8 * swing_k) * sx
+			sa = face + (-2.0 + 2.8 * swing_k) * hx
 		Pix.held(c, "sword", hand, sa, skin)
 	else:
 		# лук: целится по выстрелу, в дозоре держит стоймя

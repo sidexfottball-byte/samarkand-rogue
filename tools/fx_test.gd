@@ -52,6 +52,51 @@ static func _jump(kind: String, go: Vector2) -> Dictionary:
 	return out
 
 
+# махи: дуга ровно по мерке удара, у одного бойца они разные, листов не больше меры
+static func _smears(mid: Vector2) -> void:
+	var sm = g.fx.smear
+	g.enemies.clear()
+	g.hero.pos = mid
+	g.cam_f = mid - Vector2(640, 380)
+	g.cam = g.cam_f.round()
+	for key: String in sm.CELL:
+		var t: Texture2D = sm.sheet(key)
+		_ok("smear_" + key, t != null and t.get_width() == int(sm.CELL[key][0]) * sm.FRAMES and t.get_height() == int(sm.CELL[key][1]) * 5)
+	for id: String in g.WEAPONS:
+		var w: Dictionary = g.WEAPONS[id]
+		if w["kind"] != "melee":
+			continue
+		sm.clear()
+		g.hero.face = 0.7
+		sm.hero(g, w, false)
+		_ok("reach_" + id, sm.list.any(func(q): return is_equal_approx(q["reach"], w["range"]) and is_equal_approx(q["a"], 0.7) and (q["mode"] in [1, 2] or is_equal_approx(q["span"], w["arc"]))), sm.list)
+		_ok("over_" + id, sm.list.all(func(q): return q["reach"] <= float(w["range"]) + 0.1))
+	for q in [["guard", false], ["guard", true], ["watch", false], ["shield", false]]:
+		var e = g._enemy(q[0], mid.x / TS + 2.0, mid.y / TS, [])
+		e.gang = q[1]
+		e.atk_dir = Vector2.LEFT
+		var seen := {}
+		for i in 6:
+			sm.clear()
+			seen[sm.form(e)] = true
+			g._enemy_strike(e)
+			_ok("foe_%s%s" % q, sm.list.any(func(x): return is_equal_approx(x["reach"], 116.0 if q[0] == "watch" else 130.0)), sm.list)
+			_ok("same", sm.now(e) == sm.form({"cut": i, "type": e.type, "armed": true, "gang": e.gang, "wid": e.wid}))
+			e.swing = 0.0
+		_ok("many_%s%s" % q, seen.size() >= 2, seen.keys())
+	for i in 60:
+		sm.swing(g, g.hero, "sabre", 100.0, i, 2.0)
+	_ok("pool", sm.list.size() <= sm.POOL, sm.list.size())
+	g.enemies.clear()
+	_tick(60)
+	_ok("faded", sm.list.is_empty(), sm.list.size())
+	# замах: поднял быстро, держит долго
+	var held := 0
+	for i in 75:
+		held += 1 if sm.raise(i / 100.0, 0.75) == 3 else 0
+	_ok("hold", held > 40 and sm.raise(0.0, 0.75) == 0 and sm.raise(0.74, 0.75) == 4, held)
+
+
 static func run(game) -> String:
 	g = game
 	City.g = game
@@ -113,5 +158,6 @@ static func run(game) -> String:
 			fx.perish(g, kind, e.pos)
 	fx.by = ""
 	fx.fine = false
+	_smears(mid)
 	g._enter_lair()
 	return "fx ok=%s bad=%s" % [City.bad.is_empty(), City.bad]

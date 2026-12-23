@@ -166,6 +166,7 @@ def dev(anim, t, k, n):
         m.tube([o - u * 5.5, o - u * 3, o + u * .5, o + u * 4, o + u * 6.4], [3.0, 5.4, 6.0, 2.6, 3.4], np.array([rgb("a85c34"), rgb("bb6a3c"), rgb("e0b060"), rgb("bb6a3c"), rgb("2f8f9a")]), GEAR, n=12)
     elif anim != "fall":
         m.tube([grip - d * 5, grip + d * 6, grip + d * 16, grip + d * 23, grip + d * 26], [1.8, 2.2, 4.2, 5.2, 3.6], np.array([iron * .85, iron, tone(iron, .08), tone(iron, .12), iron]), GEAR, n=12)
+        m.tool = [(at(11.6, .2, 10.4), 4.2, skin), (grip - d * 3, 3.6, skin), (grip + d * 7, 2.8, iron), (grip + d * 15, 5.0, tone(iron, .08)), (grip + d * 27.5, 6.6, tone(iron, .12))]      # для маха: smear.py
         u = unit(np.cross(d, v3(0, 1, .2))); w = np.cross(d, u)
         for q in range(9): b = q * 2.4; o = u * cos(b) + w * sin(b); c = grip + d * (14 + q * 1.1); line(m, [c + o * 3.6, c + o * 7.6], [1.1, .2], rgb("cfd8e0"), HAT, n=6)
         line(m, [grip + d * 9.4, grip + d * 10.6], 3.5, rgb("5c6670"), HAT, cap=False)
