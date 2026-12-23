@@ -81,11 +81,17 @@ slot; XDG_DATA_HOME="$TMP/keys" timeout 200 "$GODOT" --headless --fixed-fps 60 -
 # меню клавишами и мышью: настройки действуют и помнятся, новая игра поверх старой, выход посреди дела
 mkdir -p "$TMP/menu"
 slot; XDG_DATA_HOME="$TMP/menu" timeout 300 "$GODOT" --headless --fixed-fps 60 --path . -s res://tools/menu_test.gd >"$TMP/menu.log" 2>&1 &
+# вещи и сохранение не теряются (находки QA 23.12)
+mkdir -p "$TMP/qa"
+slot; XDG_DATA_HOME="$TMP/qa" timeout 200 "$GODOT" --headless --fixed-fps 60 --path . -s res://tools/qa_test.gd >"$TMP/qa.log" 2>&1 &
 wait
 # две копии по сети живут в настоящем времени: им нужна свободная машина, поэтому после остальных
 bash tools/net_check.sh "$GODOT" >"$TMP/net.log" 2>&1 || true
 grep -E "^NET_|ПЛОХО|SCRIPT ERROR|Parse Error" "$TMP/net.log" || true
 grep -q "^NET_CHECK ok" "$TMP/net.log" || { echo "ПЛОХО: игра с другом по сети"; fail=1; }
+
+grep -E "^QA .*ПЛОХО|^QA_RESULT" "$TMP/qa.log" || true
+grep -q "^QA_RESULT true" "$TMP/qa.log" || { echo "ПЛОХО: проверки по QA-отчёту"; fail=1; }
 
 grep -E "^KEYS_RESULT|SCRIPT ERROR|Parse Error" "$TMP/keys.log" || true
 grep -q "^KEYS_RESULT true" "$TMP/keys.log" && ! grep -qE "SCRIPT ERROR|Parse Error" "$TMP/keys.log" || { echo "ПЛОХО: новая игра с клавиатуры (меню, пролог, уроки, логово, город)"; fail=1; }

@@ -354,6 +354,7 @@ class Hero:
 	var holster := false
 	var trade = null        # открытый прилавок: {"p": прилавок, "sel": номер товара}
 	var carry = null        # краденое в руках: {"id": товар, "m": торговец}
+	var claim = null        # выброшенное или съеденное краденое: торговец всё равно помнит
 	var purse0 := 0         # сколько монет взял из тайника на дневной базар
 	var hide = null         # укрытие: {"kind": barrel|fountain, "p": предмет, "phase": in|inside|out, "t", "left", "from"}
 	var crowd := false      # днём смешался с толпой
@@ -929,186 +930,226 @@ func _prewarm() -> void:
 
 
 func _load_save() -> void:
+	save_broken = false
 	if FileAccess.file_exists(save_path):
-		var f := FileAccess.open(save_path, FileAccess.READ)
-		var d = JSON.parse_string(f.get_as_text())
-		if not d is Dictionary:
-			# испорченный файл не затираем новой игрой: вдруг его ещё можно спасти
-			DirAccess.copy_absolute(save_path, save_path.trim_suffix(".json") + "_bad.json")
+		var text := FileAccess.get_file_as_string(save_path)
+		save_seen = text.hash()
+		var d = JSON.parse_string(text)
+		var ok = false
 		if d is Dictionary:
-			streets.restore(d.get("streets", {}))
-			houses.restore(d.get("houses", {}))
-			tutor.restore(d.get("tutor", {}))
-			smithy.restore(d.get("smith", {}))
-			runes.restore(d.get("runes", {}))
-			Strangers.restore(d.get("strangers", {}))
-			night.restore(d.get("night", {}))
-			bank = int(d.get("bank", 0))
-			own_purse = maxi(0, int(d.get("own_purse", 0)))
-			var gu = d.get("guests", {})
-			if gu is Dictionary:
-				for nm in gu:
-					guests[String(nm)] = maxi(0, int(gu[nm]))
-			runs = int(d.get("runs", 0))
-			daytime = bool(d.get("day", false))
-			hunger = clampf(float(d.get("hunger", 100.0)), 0.0, 100.0)
-			clock = fposmod(float(d.get("clock", 400.0)), CYCLE)
-			rooms_open = ["living"]
-			for r in d.get("rooms", []):
-				if not (String(r) in rooms_open):
-					rooms_open.append(String(r))
-			furn_stock = {}
-			var fs = d.get("furn", {})
-			if fs is Dictionary:
-				for k in fs.keys():
-					if FURN.has(String(k)):
-						furn_stock[String(k)] = int(fs[k])
-			placed = {}
-			var pl = d.get("placed", {})
-			if pl is Dictionary:
-				for k in pl.keys():
-					if FURN.has(String(pl[k])):
-						placed[String(k)] = String(pl[k])
-			rested = bool(d.get("rested", false))
-			clothes_own = []
-			for k in d.get("clothes", []):
-				if CLOTHES.has(String(k)):
-					clothes_own.append(String(k))
-			var st = d.get("stash", {})
-			stash = {"coins": 0, "items": []}
-			if st is Dictionary:
-				stash["coins"] = int(st.get("coins", 0))
-				for it in st.get("items", []):
-					if it is Dictionary:
-						stash["items"].append({"type": String(it.get("type", "")), "id": String(it.get("id", ""))})
-			heat = int(d.get("heat", 0))
-			beds = []
-			for b in d.get("beds", []):
-				if b is Dictionary:
-					beds.append({"crop": String(b.get("crop", "")), "grow": int(b.get("grow", 0)), "dry": int(b.get("dry", 0)), "watered": int(b.get("watered", 0)), "rot": bool(b.get("rot", false))})
-			pantry = []
-			for it in d.get("pantry", []):
-				if it is Dictionary and CROPS.has(String(it.get("id", ""))):
-					pantry.append({"id": String(it["id"]), "day": int(it.get("day", 1))})
-			garden_day = int(d.get("garden_day", day_n))
-			dest = String(d.get("dest", "bazaar"))
-			first_out = bool(d.get("first_out", false))
-			if not (dest in DISTRICTS) or dest in ["school", "deep"]:
-				dest = "home"
-			for id in d.get("seen", []):
-				if id in DISTRICTS and not (id in places_seen):
-					places_seen.append(id)
-			if not d.has("seen") and runs > 0:
-				# старое сохранение: в этих районах вор уже бывал
-				places_seen.append_array(["bazaar", "mahalla", "registan"])
-			hero_name = String(d.get("name", ""))
-			# старые сохранения: бесплатного ножа больше нет, все начинают с пращой
-			var fresh: bool = bool(d.get("sling_start", false))
-			larder = {}
-			for lk in d.get("larder", {}):
-				if INGREDIENTS.has(lk):
-					larder[lk] = int(d["larder"][lk])
-			var pen_shift := 0 if d.get("hall_v2",false) else 144
-			furn_pos = {}
-			for fk in d.get("furn_pos", {}):
-				var fv: Array = d["furn_pos"][fk] if d["furn_pos"][fk] is Array else []
-				if fv.size() >= 2:
-					furn_pos[fk] = [float(fv[0]),float(fv[1])+pen_shift if float(fv[1])>=720 else float(fv[1]),int(fv[2])%4 if fv.size()>2 else 0]
-			decor = []
-			for dc in d.get("decor", []):
-				if dc is Dictionary and den.DECOR.has(dc.get("id", "")):
-					decor.append({"id": dc["id"], "x": float(dc["x"]), "y": float(dc["y"])+pen_shift if float(dc["y"])>=720 else float(dc["y"]), "turn": int(dc.get("turn",0))%4})
-			stock_inv = []
-			for it in d.get("inv", []):
-				if it is Dictionary and it.get("k", "") == "weapon" and WEAPONS.has(it.get("id", "")):
-					stock_inv.append({"k": "weapon", "id": it["id"], "dur": int(it["dur"]), "max": int(it["max"]), "src": String(it.get("src", ""))})
-				elif it is Dictionary and it.get("k", "") == "food" and GOODS.has(it.get("id", "")):
-					stock_inv.append({"k": "food", "id": it["id"], "bad": bool(it.get("bad", false))})
-			stock_hand = {}
-			var hand = d.get("inventory_hand", {})
-			if hand is Dictionary and WEAPONS.has(hand.get("id", "")) and not BLADES.has(hand["id"]) and int(hand.get("dur", 0)) > 0:
-				stock_hand = hand.duplicate(true)
-				stock_hand["dur"] = int(hand["dur"])
-				stock_hand["max"] = maxi(int(hand.get("max", 0)), stock_hand["dur"])
-				stock_hand["src"] = str(hand.get("src", ""))
-			kits_own = ["sling"]
-			for kk in d.get("kits", []):
-				if KITS.has(String(kk)) and not (String(kk) in kits_own) and (fresh or String(kk) != "knife"):
-					kits_own.append(String(kk))
-			kit = String(d.get("kit", "sling"))
-			if not (kit in kits_own):
-				kit = "sling"
-			difficulty = String(d.get("diff", "pickpocket"))
-			if not DIFFS.has(difficulty):
-				difficulty = "pickpocket"
-			var sto = d.get("story", {})
-			if sto is Dictionary:
-				for k in story.keys():
-					if sto.has(k):
-						story[k] = sto[k]
-			pen = []
-			for a in d.get("pen", []):
-				if a is Dictionary and ANIMALS.has(String(a.get("kind", ""))):
-					pen.append({"kind": String(a["kind"]), "owner": String(a.get("owner", "")), "hid": int(a.get("hid", 0)), "lv": int(a.get("lv", 1)), "own": bool(a.get("own", false)), "with": bool(a.get("with", false))})
-			hot_stock = {}
-			var hs = d.get("hot_stock", {})
-			if hs is Dictionary:
-				for k in hs.keys():
-					hot_stock[String(k)] = int(hs[k])
-			hot_slots = []
-			for k in d.get("hot_slots", []):
-				hot_slots.append(String(k))
-			inspect = _inspect_from(d.get("inspect", null))
-			jail = null
-			var jd = d.get("jail", null)
-			if jd is Dictionary:
-				jail = {"days": int(jd.get("days", 1)), "served": int(jd.get("served", 0)), "dig": int(jd.get("dig", 0)), "robbed": bool(jd.get("robbed", false))}
-			worn = {"body": "", "head": ""}
-			var wd = d.get("worn", {})
-			if wd is Dictionary:
-				for k in ["body", "head"]:
-					var cid := String(wd.get(k, ""))
-					if cid in clothes_own:
-						worn[k] = cid
-			day_n = int(d.get("day_n", 1))
-			wall_known = int(d.get("walls", 0))
-			up = {}
-			var u = d.get("up", {})
-			if u is Dictionary:
-				for k in u.keys():
-					up["wind" if k == "knives" else String(k)] = int(u[k])      # пояс метателя из старых сохранений — теперь пояс канатоходца
-			blades_own = {}
-			var bl = d.get("blades", {})
-			if bl is Dictionary:
-				for k in bl.keys():
-					if BLADES.has(String(k)) and bl[k] is Dictionary:
-						blades_own[String(k)] = {"read": bool(bl[k].get("read", false)), "days": int(bl[k].get("days", -1))}
-			scripts = []
-			var sc = d.get("scripts", [])
-			if sc is Array:
-				for k in sc:
-					if SCRIPTS.has(String(k)):
-						scripts.append(String(k))
+			ok = _apply_save(d)
+		if ok != true:
+			# испорченный (целиком или частью) файл сохраняем рядом: вдруг его ещё можно спасти
+			DirAccess.copy_absolute(save_path, save_path.trim_suffix(".json") + "_bad.json")
+			save_broken = true
+
+
+# возвращает true, только если прочитано всё: на ошибке посреди чтения функция обрывается
+func _apply_save(d: Dictionary) -> bool:
+	streets.restore(d.get("streets", {}))
+	houses.restore(d.get("houses", {}))
+	tutor.restore(d.get("tutor", {}))
+	smithy.restore(d.get("smith", {}))
+	runes.restore(d.get("runes", {}))
+	Strangers.restore(d.get("strangers", {}))
+	night.restore(d.get("night", {}))
+	bank = int(d.get("bank", 0))
+	own_purse = maxi(0, int(d.get("own_purse", 0)))
+	var gu = d.get("guests", {})
+	if gu is Dictionary:
+		for nm in gu:
+			guests[String(nm)] = maxi(0, int(gu[nm]))
+	runs = int(d.get("runs", 0))
+	daytime = bool(d.get("day", false))
+	hunger = clampf(float(d.get("hunger", 100.0)), 0.0, 100.0)
+	clock = fposmod(float(d.get("clock", 400.0)), CYCLE)
+	rooms_open = ["living"]
+	for r in d.get("rooms", []):
+		if not (String(r) in rooms_open):
+			rooms_open.append(String(r))
+	furn_stock = {}
+	var fs = d.get("furn", {})
+	if fs is Dictionary:
+		for k in fs.keys():
+			if FURN.has(String(k)):
+				furn_stock[String(k)] = int(fs[k])
+	placed = {}
+	var pl = d.get("placed", {})
+	if pl is Dictionary:
+		for k in pl.keys():
+			if FURN.has(String(pl[k])):
+				placed[String(k)] = String(pl[k])
+	rested = bool(d.get("rested", false))
+	clothes_own = []
+	for k in d.get("clothes", []):
+		if CLOTHES.has(String(k)):
+			clothes_own.append(String(k))
+	var st = d.get("stash", {})
+	stash = {"coins": 0, "items": []}
+	if st is Dictionary:
+		stash["coins"] = int(st.get("coins", 0))
+		for it in st.get("items", []):
+			if it is Dictionary:
+				stash["items"].append({"type": String(it.get("type", "")), "id": String(it.get("id", ""))})
+	heat = int(d.get("heat", 0))
+	beds = []
+	for b in d.get("beds", []):
+		if b is Dictionary:
+			beds.append({"crop": String(b.get("crop", "")), "grow": int(b.get("grow", 0)), "dry": int(b.get("dry", 0)), "watered": int(b.get("watered", 0)), "rot": bool(b.get("rot", false))})
+	pantry = []
+	for it in d.get("pantry", []):
+		if it is Dictionary and CROPS.has(String(it.get("id", ""))):
+			pantry.append({"id": String(it["id"]), "day": int(it.get("day", 1))})
+	garden_day = int(d.get("garden_day", day_n))
+	dest = String(d.get("dest", "bazaar"))
+	first_out = bool(d.get("first_out", false))
+	if not (dest in DISTRICTS) or dest in ["school", "deep"]:
+		dest = "home"
+	for id in d.get("seen", []):
+		if id in DISTRICTS and not (id in places_seen):
+			places_seen.append(id)
+	if not d.has("seen") and runs > 0:
+		# старое сохранение: в этих районах вор уже бывал
+		places_seen.append_array(["bazaar", "mahalla", "registan"])
+	hero_name = String(d.get("name", ""))
+	# старые сохранения: бесплатного ножа больше нет, все начинают с пращой
+	var fresh: bool = bool(d.get("sling_start", false))
+	larder = {}
+	for lk in d.get("larder", {}):
+		if INGREDIENTS.has(lk):
+			larder[lk] = int(d["larder"][lk])
+	var pen_shift := 0 if d.get("hall_v2",false) else 144
+	furn_pos = {}
+	for fk in d.get("furn_pos", {}):
+		var fv: Array = d["furn_pos"][fk] if d["furn_pos"][fk] is Array else []
+		if fv.size() >= 2:
+			furn_pos[fk] = [float(fv[0]),float(fv[1])+pen_shift if float(fv[1])>=720 else float(fv[1]),int(fv[2])%4 if fv.size()>2 else 0]
+	decor = []
+	for dc in d.get("decor", []):
+		if dc is Dictionary and den.DECOR.has(dc.get("id", "")):
+			decor.append({"id": dc["id"], "x": float(dc["x"]), "y": float(dc["y"])+pen_shift if float(dc["y"])>=720 else float(dc["y"]), "turn": int(dc.get("turn",0))%4})
+	stock_inv = []
+	for it in d.get("inv", []):
+		if it is Dictionary and it.get("k", "") == "weapon" and WEAPONS.has(it.get("id", "")):
+			var wmax := int(it.get("max", WEAPONS[it["id"]]["max"]))
+			stock_inv.append({"k": "weapon", "id": it["id"], "dur": int(it.get("dur", wmax)), "max": wmax, "src": String(it.get("src", ""))})
+		elif it is Dictionary and it.get("k", "") == "food" and GOODS.has(it.get("id", "")):
+			stock_inv.append({"k": "food", "id": it["id"], "bad": bool(it.get("bad", false))})
+	stock_hand = {}
+	var hand = d.get("inventory_hand", {})
+	if hand is Dictionary and WEAPONS.has(hand.get("id", "")) and not BLADES.has(hand["id"]) and int(hand.get("dur", 0)) > 0:
+		stock_hand = hand.duplicate(true)
+		stock_hand["dur"] = int(hand["dur"])
+		stock_hand["max"] = maxi(int(hand.get("max", 0)), stock_hand["dur"])
+		stock_hand["src"] = str(hand.get("src", ""))
+	kits_own = ["sling"]
+	for kk in d.get("kits", []):
+		if KITS.has(String(kk)) and not (String(kk) in kits_own) and (fresh or String(kk) != "knife"):
+			kits_own.append(String(kk))
+	kit = String(d.get("kit", "sling"))
+	if not (kit in kits_own):
+		kit = "sling"
+	difficulty = String(d.get("diff", "pickpocket"))
+	if not DIFFS.has(difficulty):
+		difficulty = "pickpocket"
+	var sto = d.get("story", {})
+	if sto is Dictionary:
+		for k in story.keys():
+			if sto.has(k):
+				story[k] = sto[k]
+	pen = []
+	for a in d.get("pen", []):
+		if a is Dictionary and ANIMALS.has(String(a.get("kind", ""))):
+			pen.append({"kind": String(a["kind"]), "owner": String(a.get("owner", "")), "hid": int(a.get("hid", 0)), "lv": int(a.get("lv", 1)), "own": bool(a.get("own", false)), "with": bool(a.get("with", false))})
+	hot_stock = {}
+	var hs = d.get("hot_stock", {})
+	if hs is Dictionary:
+		for k in hs.keys():
+			hot_stock[String(k)] = int(hs[k])
+	hot_slots = []
+	for k in d.get("hot_slots", []):
+		hot_slots.append(String(k))
+	inspect = _inspect_from(d.get("inspect", null))
+	jail = null
+	var jd = d.get("jail", null)
+	if jd is Dictionary:
+		jail = {"days": int(jd.get("days", 1)), "served": int(jd.get("served", 0)), "dig": int(jd.get("dig", 0)), "robbed": bool(jd.get("robbed", false))}
+	worn = {"body": "", "head": ""}
+	var wd = d.get("worn", {})
+	if wd is Dictionary:
+		for k in ["body", "head"]:
+			var cid := String(wd.get(k, ""))
+			if cid in clothes_own:
+				worn[k] = cid
+	day_n = int(d.get("day_n", 1))
+	wall_known = int(d.get("walls", 0))
+	up = {}
+	var u = d.get("up", {})
+	if u is Dictionary:
+		for k in u.keys():
+			up["wind" if k == "knives" else String(k)] = int(u[k])      # пояс метателя из старых сохранений — теперь пояс канатоходца
+	blades_own = {}
+	var bl = d.get("blades", {})
+	if bl is Dictionary:
+		for k in bl.keys():
+			if BLADES.has(String(k)) and bl[k] is Dictionary:
+				blades_own[String(k)] = {"read": bool(bl[k].get("read", false)), "days": int(bl[k].get("days", -1))}
+	scripts = []
+	var sc = d.get("scripts", [])
+	if sc is Array:
+		for k in sc:
+			if SCRIPTS.has(String(k)):
+				scripts.append(String(k))
+	return true
 
 
 func _save() -> void:
 	if school.active or foreign:
 		return      # на уроке вещи и деньги ненастоящие, в чужом городе вор в гостях
+	if save_broken and hero_name.strip_edges() == "":
+		return      # файл не прочитался: пустой игрой его не затираем
 	if mode == "lair":
 		_remember_stock_hand()
-	var data := JSON.stringify({"streets": streets.data(), "houses": houses.data(), "tutor": tutor.data(), "bank": bank, "walls": wall_known, "own_purse": own_purse, "guests": guests, "runs": runs, "up": up, "day": daytime, "blades": blades_own, "scripts": scripts, "hunger": hunger, "clock": clock, "day_n": day_n, "rooms": rooms_open, "furn": furn_stock, "placed": placed, "rested": rested, "clothes": clothes_own, "worn": worn, "stash": stash, "heat": heat, "hot_stock": hot_stock, "hot_slots": hot_slots, "jail": jail, "beds": beds, "pantry": pantry, "garden_day": garden_day, "pen": pen, "dest": dest, "first_out": first_out, "seen": places_seen, "name": hero_name, "story": story, "diff": difficulty, "kit": kit, "kits": kits_own, "inv": stock_inv, "inventory_hand": stock_hand, "larder": larder, "furn_pos": furn_pos,"hall_v2":true, "decor": decor, "sling_start": true, "inspect": _inspect_data(), "smith": smithy.data(), "runes": runes.data(), "strangers": Strangers.data(), "night": night.data()})
+	var data := JSON.stringify({"streets": streets.data(), "houses": houses.data(), "tutor": tutor.data(), "bank": bank, "walls": wall_known, "own_purse": own_purse, "guests": guests, "runs": runs, "up": up, "day": daytime, "blades": blades_own, "scripts": scripts, "hunger": hunger, "clock": clock, "day_n": day_n, "rooms": rooms_open, "furn": furn_stock, "placed": placed, "rested": rested, "clothes": clothes_own, "worn": worn, "stash": stash, "heat": heat, "hot_stock": hot_stock, "hot_slots": hot_slots, "jail": jail, "beds": beds, "pantry": pantry, "garden_day": garden_day, "pen": _pen_with_walkers(), "dest": dest, "first_out": first_out, "seen": places_seen, "name": hero_name, "story": story, "diff": difficulty, "kit": kit, "kits": kits_own, "inv": stock_inv, "inventory_hand": stock_hand, "larder": larder, "furn_pos": furn_pos,"hall_v2":true, "decor": decor, "sling_start": true, "inspect": _inspect_data(), "smith": smithy.data(), "runes": runes.data(), "strangers": Strangers.data(), "night": night.data()})
 	# пишем рядом и подменяем: свет погас посреди записи — старое сохранение цело
 	var f := FileAccess.open(save_path + ".new", FileAccess.WRITE)
 	if f == null:
 		return
 	f.store_string(data)
 	f.close()
+	# диск мог кончиться посреди записи: недописанный файл не подменяет исправный
+	if FileAccess.get_file_as_string(save_path + ".new") != data:
+		DirAccess.remove_absolute(save_path + ".new")
+		_save_failed()
+		return
 	if DirAccess.rename_absolute(save_path + ".new", save_path) != OK:
-		f = FileAccess.open(save_path, FileAccess.WRITE)
-		if f == null:
-			return
-		f.store_string(data)
+		_save_failed()
+		return
+	save_seen = data.hash()
 	autosave_elapsed = 0.0
+
+
+func _save_failed() -> void:
+	var text := "Не удалось записать сохранение: проверь место на диске. Прежнее цело."
+	if mode == "lair":
+		_lair_say(text)
+	else:
+		_say(text, 5.0)
+
+
+# свои звери на прогулке тоже в сохранении: иначе после обрыва игры их нет ни с вором, ни в загоне
+func _pen_with_walkers() -> Array:
+	var out := pen.duplicate()
+	if hero != null:
+		for a in hero.pets:
+			if a.get("own", false):
+				out.append({"kind": a["kind"], "owner": a["owner"], "hid": int(a.get("hid", 0)), "lv": int(a.get("lv", 1)), "own": true, "with": bool(a.get("with", false))})
+	return out
+
+
+# другая копия игры переписала сохранение, пока эта стояла на заставке
+func _save_stale() -> bool:
+	return live and not foreign and FileAccess.file_exists(save_path) and FileAccess.get_file_as_string(save_path).hash() != save_seen
 
 
 # ---------- улучшения ----------
@@ -1179,6 +1220,9 @@ const INGREDIENTS := {"ris": ["Рис", 6], "gosht": ["Мясо", 10], "sabzi": 
 var larder := {}               # что лежит на кухне
 var furn_pos := {}             # куда переставлена мебель в логове
 var decor: Array = []          # купленные украшения: {"id", "x", "y"}
+var loot_tag := 0              # номер краденого экземпляра
+var save_seen := 0             # что в файле сохранения, по мнению этой копии игры
+var save_broken := false       # сохранение не прочиталось или прочиталось не целиком
 var stock_inv: Array = []
 var stock_hand: Dictionary = {}  # донесённое оружие в руке не занимает ячейку сумки
 const CITIZEN_WARES := ["non", "samsa", "melon", "grapes", "plov"]      # вещи, донесённые до логова: идут с вором в следующий забег
@@ -4092,6 +4136,7 @@ func _use_weapon() -> void:
 	hero.weapon["dur"] -= 1
 	if hero.weapon["dur"] <= 0:
 		_say("%s сломалось!" % WEAPONS[hero.weapon["id"]]["name"], 2.5)
+		_carry_release(hero.weapon)
 		hero.weapon = null
 
 
@@ -4462,6 +4507,7 @@ func _deal(e: Enemy, sale_index := 0) -> void:
 		return
 	var price: int = of["price"]
 	if of["sell"]:
+		_carry_release(hero.bag[sale_index])
 		hero.bag.remove_at(sale_index)
 		hero.coins += price
 		stat["sold"] += 1
@@ -4630,6 +4676,7 @@ func _drop_active_weapon() -> bool:
 	item["k"] = "weapon"
 	if not _put_bag_item_on_ground("weapon", item):
 		return false
+	_carry_release(item)
 	h.weapon = null
 	h.holster = false
 	# _weapon_def() уже умеет возвращать личное оружие при пустой руке.
@@ -4994,6 +5041,8 @@ func _bank_loot(amount: int) -> void:
 		if not blades_own.has(b):
 			blades_own[b] = {"read": false, "days": -1}
 	hero.found = []
+	smithy.iron += smithy.bag
+	smithy.bag = 0
 	_scribe_day()
 	_save()
 
@@ -7451,7 +7500,7 @@ func _merchant_alarm(e: Enemy, line: String) -> void:
 # торговец догнал вора и вырвал своё (или взял плату за обиду)
 func _merchant_reclaim(e: Enemy) -> void:
 	var h := hero
-	var c = h.carry
+	var c = h.carry if h.carry != null else h.claim
 	e.tug = 0.0
 	e.state = "home"
 	e.wary_t = 40.0
@@ -7459,37 +7508,78 @@ func _merchant_reclaim(e: Enemy) -> void:
 	e.refuse_t = 30.0
 	if c != null and c["m"] == e:
 		var g: Dictionary = GOODS[c["id"]]
+		var back := true       # вещь и правда вернулась на прилавок
 		if c.has("sale_entry"):
-			if not _remove_sold(c["sale_entry"]) and g["kind"] == "valuable":
-				h.coins = maxi(0,h.coins-int(g["value"]))
+			if not _remove_sold(c["sale_entry"]):
+				if g["kind"] == "valuable":
+					h.coins = maxi(0,h.coins-int(g["value"]))
+				else:
+					back = false
 		else:
 			match g["kind"]:
 				"weapon":
-					if h.weapon != null and h.weapon["id"] == g["wid"]:
-						h.weapon = null
+					back = _take_tagged(int(c.get("tag", 0)))
 				"armor":
 					h.max_hp = maxi(1, h.max_hp - 1)
 					h.hp = mini(h.hp, h.max_hp)
 				"valuable":
-					var bi := -1
-					for k in h.bag.size():
-						if h.bag[k]["id"] == c["id"]:
-							bi = k
-					if bi >= 0:
-						h.bag.remove_at(bi)
-					else:
+					if not _take_tagged(int(c.get("tag", 0))):
 						h.coins = maxi(0, h.coins - int(g["value"]))
 				"food":
-					h.coins = maxi(0, h.coins - int(g["price"]))
-		e.stall["goods"].append(c["id"])
+					if not _take_tagged(int(c.get("tag", 0))):
+						h.coins = maxi(0, h.coins - int(g["price"]))
+						back = false       # съедено: платит, но на прилавок возвращать нечего
+				"rare":
+					if c["id"] == "r_iron" and smithy.bag >= 3:
+						smithy.bag -= 3
+					elif c["id"] == "r_tumar":
+						h.max_hp = maxi(1, h.max_hp - 1)
+						h.hp = mini(h.hp, h.max_hp)
+					else:
+						back = false       # выученное назад не отберёшь
 		h.carry = null
-		_float("Отнял: %s" % g["name"], e.pos + Vector2(-50, -100), Color("ff9a7a"))
-		_say("%s вырвал у тебя: %s." % [e.nm, String(g["name"]).to_lower()], 3.0)
+		h.claim = null
+		if back:
+			e.stall["goods"].append(c["id"])
+			_float("Отнял: %s" % g["name"], e.pos + Vector2(-50, -100), Color("ff9a7a"))
+			_say("%s вырвал у тебя: %s." % [e.nm, String(g["name"]).to_lower()], 3.0)
+		else:
+			_say("%s: «Попадёшься ещё!»" % e.nm, 3.0)
 	else:
 		var fine := mini(h.coins, 15)
 		h.coins -= fine
 		_float("-%d" % fine, h.pos + Vector2(0, -90), Color("ff9a7a"))
 		_say("%s взял с тебя %d монет за обиду." % [e.nm, fine], 3.0)
+
+
+# забрать помеченный экземпляр, где бы он ни был: в руке, в сумке, в мешке или на земле
+func _take_tagged(tag: int) -> bool:
+	var h := hero
+	if tag == 0:
+		return false
+	if h.weapon != null and int(h.weapon.get("tag", 0)) == tag:
+		h.weapon = null
+		h.holster = false
+		return true
+	for bucket in [h.inv, h.bag]:
+		for i in bucket.size():
+			if int(bucket[i].get("tag", 0)) == tag:
+				bucket.remove_at(i)
+				return true
+	for p in props:
+		if p.get("bag_kind", "") != "" and not p["taken"] and int(p["bag_item"].get("tag", 0)) == tag:
+			p["taken"] = true
+			p["gone"] = true
+			return true
+	return false
+
+
+# вещь продали, выбросили или съели: в руках её больше нет
+func _carry_release(item) -> void:
+	var h := hero
+	if h.carry != null and item != null and int(item.get("tag", 0)) != 0 and int(h.carry.get("tag", 0)) == int(item["tag"]):
+		h.claim = h.carry     # торговец всё ещё помнит, что у него взяли
+		h.carry = null
 
 
 func _hurt_civ(e: Enemy, dmg: int, dir: Vector2, stun: float) -> void:
@@ -7946,6 +8036,7 @@ func _haggle(m: Enemy, gi: int, roll: float = -1.0) -> bool:
 func _apply_good(id: String, stolen: bool, m: Enemy) -> bool:
 	var h := hero
 	var g: Dictionary = GOODS[id]
+	var stored := false
 	match g["kind"]:
 		"weapon":
 			var nm: String = m.nm if m != null else ""
@@ -7963,7 +8054,8 @@ func _apply_good(id: String, stolen: bool, m: Enemy) -> bool:
 				bad = true
 				(m.stall["spoiled"] as Array).erase(id)
 			# в игре еда ложится в инвентарь: Tab открыть, E съесть
-			if live and pause.store_food(self, id, bad):
+			stored = live and pause.store_food(self, id, bad)
+			if stored:
 				_float("+ %s" % g["name"], h.pos + Vector2(-40, -90), Color("7ee0a0"))
 			else:
 				_eat(id, bad)
@@ -7977,7 +8069,16 @@ func _apply_good(id: String, stolen: bool, m: Enemy) -> bool:
 				h.coins += int(g["value"])
 				_float("+%d" % int(g["value"]), h.pos + Vector2(0, -90), Color("f4d03f"))
 	if stolen:
-		h.carry = {"id": id, "m": m}
+		# метка на самом экземпляре: отобрать или выбросить можно только его, не такой же свой
+		loot_tag += 1
+		if g["kind"] == "weapon":
+			h.weapon["tag"] = loot_tag
+		elif g["kind"] == "valuable":
+			h.bag[-1]["tag"] = loot_tag
+		elif g["kind"] == "food" and stored:
+			h.inv[-1]["tag"] = loot_tag
+		h.carry = {"id": id, "m": m, "tag": loot_tag}
+		h.claim = null
 		stat["stolen"] += 1
 	return true
 
@@ -8606,7 +8707,7 @@ func _remove_sold(it: Dictionary) -> bool:
 	else:
 		h.weapon = null
 		h.holster = false
-	if h.carry != null and h.carry["id"] == it["id"]:
+	if h.carry != null and h.carry["id"] == it["id"] and int(h.carry.get("tag", 0)) in [0, int(it.get("ref", {}).get("tag", 0))]:
 		h.carry = null
 	return true
 
@@ -10509,6 +10610,9 @@ func _story_cond(id: String) -> bool:
 func _story_check() -> void:
 	if scene != null or jail != null or inspect != null or hero_name == "":
 		return
+	# игру закрыли посреди сцены, а выбор не сделан: сцена повторится
+	if _story_seen("betrayal") and String(story.get("fence", "")) == "":
+		story["seen"].erase("betrayal")
 	for id in STORY_ORDER:
 		if not _story_seen(id) and _story_cond(id):
 			_story_play(id)
@@ -10561,8 +10665,9 @@ func _scene_def(id: String) -> Dictionary:
 		return STORY_SCENES[id]
 	var ed: Dictionary = ENDINGS[id]
 	var ls: Array = (ed["lines"] as Array).duplicate()
-	var fk: String = "spare" if story.get("fence", "") == "spare" else "kill"
-	ls.append(ed[fk])
+	var fk := String(story.get("fence", ""))
+	if fk in ["spare", "kill"]:      # без выбора его последствия вору не приписываем
+		ls.append(ed[fk])
 	ls.append_array(ed["last"])
 	return {"title": ed["title"], "lines": ls, "art": "end"}
 
@@ -10630,6 +10735,7 @@ func _leave_everything() -> void:
 	hero.trade = null
 	hero.sell = null
 	hero.carry = null
+	hero.claim = null
 	hero.hide = null
 	hero.ride = null
 	hero.crowd = false
@@ -10930,15 +11036,21 @@ func _play_from_title() -> void:
 
 # новичок вышел посреди уроков: начинаем их снова. Кто уже ходил на дело, того не трогаем
 func _school_if_new() -> void:
-	if live and runs == 0 and scene == null and not tutor.done and not tutor.schooled and _story_seen("prologue"):
+	if live and runs == 0 and scene == null and not tutor.done and not tutor.schooled and not tutor.legacy and _story_seen("prologue"):
 		school.start(self)
 
 
 func _activate_title_item(item: int) -> void:
 	title_screen.focused_item = item
+	if item in [TitleScreen.Action.PLAY, TitleScreen.Action.NEW] and _save_stale():
+		_restart({})      # сохранение поменяли: сначала читаем свежее
+		return
 	match item:
 		TitleScreen.Action.PLAY:
-			_play_from_title()
+			if save_broken and hero_name.strip_edges() == "" and menu.copy_about() != "":
+				menu.broken_save(_play_from_title)
+			else:
+				_play_from_title()
 		TitleScreen.Action.NEW:
 			menu.new_game(func():
 				menu.kept = difficulty

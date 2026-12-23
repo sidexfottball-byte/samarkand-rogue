@@ -20,10 +20,11 @@ var t := 0.0
 var attacked := false
 var rolled := false
 var schooled := false     # прошёл уроки Ходжи Салима: уличные подсказки уже не нужны, только цель
+var legacy := false       # начал играть до уроков: их ему не навязываем
 
 
 func data() -> Dictionary:
-	return {"done": done, "step": step, "school": schooled}
+	return {"done": done, "step": step, "school": schooled, "legacy": legacy}
 
 
 func restore(d) -> void:
@@ -32,6 +33,7 @@ func restore(d) -> void:
 	done = bool(d.get("done", false))
 	step = clampi(int(d.get("step", 0)), 0, STEPS.size() - 1)
 	schooled = bool(d.get("school", false))
+	legacy = bool(d.get("legacy", not d.has("school") and int(d.get("step", 0)) > 0))
 
 
 # шаг, который сейчас на экране; "" — ничего не показываем

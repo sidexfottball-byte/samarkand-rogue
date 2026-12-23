@@ -385,7 +385,9 @@ func losses() -> Array:
 	var coins: int = h.coins + g.trophies
 	if coins > 0:
 		out.append(_count(coins, "монета", "монеты", "монет") + (" вместе с кошельком из дома" if h.purse0 > 0 else ""))
-	var things: int = h.bag.size() + h.furn.size() + h.letters.size() + h.new_clothes.size() + (1 if h.key else 0) + (1 if h.carry != null else 0)
+	var things: int = h.bag.size() + h.furn.size() + h.letters.size() + h.new_clothes.size() + (1 if h.key else 0)
+	if h.carry != null and g.GOODS[h.carry["id"]]["kind"] in ["armor", "rare"]:
+		things += 1      # сумка и оружие уже посчитаны выше, второй раз не считаем
 	# оружие и еда, которых не было дома
 	var had := {}
 	for it in g.stock_inv + ([g.stock_hand] if not g.stock_hand.is_empty() else []):
@@ -460,7 +462,8 @@ func unpick() -> void:
 func quit_now() -> void:
 	unpick()
 	settle()
-	if g.hero_name.strip_edges() != "":
+	# с заставки писать нечего: всё уже записано, а простоявшая копия затёрла бы свежую игру
+	if g.hero_name.strip_edges() != "" and not g.mode in ["title", "name", "diff", "settings"]:
 		g.school.quit(g)
 		g._pets_home()
 		g._save()
@@ -511,6 +514,16 @@ func new_game(start: Callable) -> void:
 		items.append(["ВЕРНУТЬ КОПИЮ", swap])
 	items.append(["ОСТАВИТЬ КАК ЕСТЬ", Callable()])
 	question("НОВАЯ ИГРА", text, items)
+
+
+# основной файл не читается: сначала предлагаем копию, а не новую игру
+func broken_save(start: Callable) -> void:
+	question("СОХРАНЕНИЕ НЕ ЧИТАЕТСЯ", "Оно отложено в save_bad.json. Есть копия: %s." % copy_about(), [["ВЕРНУТЬ КОПИЮ", restore_copy], ["НАЧАТЬ ЗАНОВО", start], ["НАЗАД", Callable()]])
+
+
+func restore_copy() -> void:
+	DirAccess.copy_absolute(_copy_path(), g.save_path)
+	g._restart({})
 
 
 # сохранение и копия меняются местами: ничего не пропадает

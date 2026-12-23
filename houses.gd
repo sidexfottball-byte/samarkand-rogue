@@ -382,8 +382,13 @@ func leave(g, to := Vector2.INF, quiet := false) -> void:
 		return
 	var town = run["town"]
 	var h = g.hero
-	if run["bath"]:
-		h.weapon = run["weapon"] if h.weapon == null else h.weapon
+	if run["bath"] and run["weapon"] != null:
+		# взятое в бане из сумки возвращается в сумку, банщик отдаёт сданное
+		if h.weapon != null and not g.pause.store_weapon(g, h.weapon):
+			var spare: Dictionary = h.weapon.duplicate(true)
+			spare["k"] = "weapon"
+			h.inv.append(spare)
+		h.weapon = run["weapon"]
 	g._leave_everything()
 	g.town = town
 	g.lvl = town

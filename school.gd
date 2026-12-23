@@ -48,6 +48,7 @@ var fade := 0.0
 var said := ""
 var said_t := 0.0
 var kept := {}
+var first_time := false            # первые уроки, а не повтор у чучела
 var gates := {}                    # имя -> {"p": предмет, "open": 0..1, "want": открыта ли}
 var people := {}                   # Салим, Карим, спящий: только рисуются
 var straw := {}                    # чучела по шагам
@@ -74,6 +75,10 @@ var crates: Array = []
 
 func start(g) -> void:
 	kept = {}
+	# в логове сумку и руку меняли после последней записи: берём то, что есть сейчас
+	if g.mode == "lair" and g.hero != null:
+		g._remember_stock_hand()
+	first_time = not g.tutor.done and not g.tutor.schooled
 	for k in KEEP:
 		var v = g.get(k)
 		kept[k] = v.duplicate(true) if v is Array or v is Dictionary else v
@@ -116,7 +121,7 @@ func _restore(g) -> void:
 func finish(g, skipped: bool) -> void:
 	_restore(g)
 	g.tutor.after_school(skipped)
-	if g.first_out:
+	if g.first_out and first_time:
 		g.clock = g.FIRST_EVENING - 60.0       # уроки кончились под вечер
 	g._enter_lair()
 	g._save()

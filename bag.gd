@@ -108,6 +108,7 @@ func use(g, e: Dictionary) -> void:
 		"food":
 			var f: Dictionary = h.inv[e["i"]]
 			h.inv.remove_at(e["i"])
+			g._carry_release(f)
 			g._eat(f["id"], bool(f.get("bad", false)))
 
 
@@ -128,6 +129,7 @@ func _drop_selected(g, entry: Dictionary) -> bool:
 	if not g._put_bag_item_on_ground(entry["k"], item):
 		return false
 	bucket.remove_at(index)
+	g._carry_release(item)
 	return true
 
 
