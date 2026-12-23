@@ -22,6 +22,11 @@ const LOST := 0.8              # столько ищет вора, пока то
 const LOW := ["barrel", "hbarrel", "crate", "chest", "keychest", "table", "sack", "urn", "kumgan", "jug", "coinpile", "scrolls", "spice", "ivory", "plant", "tandir", "anvil", "bales", "hay", "well", "jinn_jug", "camel_load", "suzani", "candle"]
 
 
+static func breathe(g, dt: float) -> void:
+	var h = g.hero
+	h.breath = minf(1.0, h.breath + dt / (BREATH * (0.8 if g._wearing("leather") else 1.0) * g.runes.roll(g) * (0.8 if h.fresh else 1.0) / (1.0 + 0.15 * g._up("wind"))))
+
+
 static func mine(h) -> bool:
 	return h.roll_t > 0.0 and TIME.has(h.dodge)
 
@@ -33,10 +38,12 @@ static func ready(h) -> bool:
 static func tick(g, dt: float) -> void:
 	var h = g.hero
 	if not Walls.on(h):
-		h.breath = minf(1.0, h.breath + dt / (BREATH * (0.8 if g._wearing("leather") else 1.0) * g.runes.roll(g) * (0.8 if h.fresh else 1.0) / (1.0 + 0.15 * g._up("wind"))))
+		breathe(g, dt)
 	h.eager = maxf(0.0, h.eager - dt)
+	if h.roll_t > 0.0 and g.inp.get("throw", false):
+		h.grip = true          # нажал заранее: зацепится, как только перекат кончится
 	if h.roll_t > 0.0 and g.inp.get("left_click", false):
-		h.eager = 0.3          # щёлкнул на лету — ударит, как только встанет на ноги
+		h.eager = h.roll_t + 0.15      # щёлкнул на лету — ударит, как только встанет на ноги
 
 
 # Пробел на земле. true — вышло сальто или прыжок от стены, false — обычный перекат

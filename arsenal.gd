@@ -134,7 +134,7 @@ func draw(g,c,mouse:Vector2):
 		else:
 			c.draw_circle(point,1.5,GOLD)
 	if g._stolen_active():
-		var k:=clampf(float(h.weapon.dur)/maxi(1,wd.max),0,1)
+		var k:=clampf(float(h.weapon.dur)/maxi(1,int(h.weapon.get("max",wd.max))),0,1)
 		c.draw_arc(CENTER,43,PI/2,PI/2+TAU*k,64,GOLD if k>0.22 else Color("f06954"),3)
 	if h.atk_cd>0:
 		var ready:=clampf(1-h.atk_cd/wd.cd,0,1)

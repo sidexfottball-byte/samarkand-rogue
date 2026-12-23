@@ -68,7 +68,7 @@ static func _walk(g, e, v: Vector2, dt: float) -> float:
 
 
 static func _bite(g, e, from: Vector2) -> void:
-	if g.hero.roll_t > 0.0 or g.hero.inv_t > 0.0 or e.job["hit"]:
+	if g._rolled_away() or g.hero.inv_t > 0.0 or e.job["hit"]:
 		return
 	e.job["hit"] = true
 	if e.job.get("mercy", false) and g.hero.hp <= 1:
@@ -232,7 +232,12 @@ static func _dev(g, e, dt: float, to: Vector2) -> void:
 				for k: int in [-1, 1]:
 					for r in g.deep.rooms:
 						if r["kind"] == "boss":
-							r["foes"].append(make(g, "bones", e.pos + Vector2(k * 130, 40), j["lv"]))
+							var at: Vector2 = e.pos + Vector2(k * 130, 40)
+							if g._blocked(at, 16.0) or not g.lvl.los(e.pos, at):
+								at = e.pos + Vector2(-k * 90, 40)      # с этой стороны стена
+							if g._blocked(at, 16.0) or not g.lvl.los(e.pos, at):
+								at = e.pos
+							r["foes"].append(make(g, "bones", at, j["lv"]))
 			# вблизи бьёт дубиной, но не два раза подряд
 			if j["t"] > 0.5 and to.length() < reach * 0.8 and not j.get("slammed", false):
 				j["slammed"] = true

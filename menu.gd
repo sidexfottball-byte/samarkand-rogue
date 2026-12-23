@@ -178,7 +178,7 @@ func _set_input(e: InputEvent) -> void:
 			elif row <= n:
 				if not e.echo or _rows()[row - 1][2].is_empty():
 					_turn(_rows()[row - 1], way)
-			else:
+			elif n > 0:      # на странице клавиш кнопка внизу одна
 				row = n + 1 if row == n + 2 else n + 2
 
 
@@ -386,6 +386,7 @@ func losses() -> Array:
 	if coins > 0:
 		out.append(_count(coins, "монета", "монеты", "монет") + (" вместе с кошельком из дома" if h.purse0 > 0 else ""))
 	var things: int = h.bag.size() + h.furn.size() + h.letters.size() + h.new_clothes.size() + (1 if h.key else 0)
+	things += h.food_loot.size()
 	if h.carry != null and g.GOODS[h.carry["id"]]["kind"] in ["armor", "rare"]:
 		things += 1      # сумка и оружие уже посчитаны выше, второй раз не считаем
 	# оружие и еда, которых не было дома
@@ -465,6 +466,7 @@ func quit_now() -> void:
 	# с заставки писать нечего: всё уже записано, а простоявшая копия затёрла бы свежую игру
 	if g.hero_name.strip_edges() != "" and not g.mode in ["title", "name", "diff", "settings"]:
 		g.school.quit(g)
+		g.den.cancel(g)
 		g._pets_home()
 		g._save()
 	Opt.write()

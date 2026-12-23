@@ -154,6 +154,40 @@ func _go() -> void:
 	g.school.finish(g, true)
 	_ok("48 урок", _arms() == before and g.hero.weapon["id"] == "spear", [before, _arms()])
 
+	# 42: смена сезона посреди выхода; 40: гости чайханы по часам; 82: брошенное в доме
+	await _again(BASE)
+	await _lair()
+	await _out()
+	g.day_n = 13
+	g.town._reseason(g)
+	_ok("42 сезон", g.lvl.season == g.season(), [g.lvl.season, g.season()])
+	var tea = null
+	for d in g.houses.doors:
+		if d["kind"] == "tea":
+			tea = d
+			break
+	g.clock = 900.0
+	g.houses.enter(g, tea)
+	var at_night: int = g.houses.folk.size()
+	g.clock = 300.0
+	await _wait(0.3)
+	var at_day: int = g.houses.folk.size()
+	g.clock = 900.0
+	await _wait(0.3)
+	_ok("40 гости чайханы", at_day > at_night and g.houses.folk.size() == at_night, [at_night, at_day, g.houses.folk.size()])
+	g.hero.inv = [{"k": "food", "id": "samsa", "bad": false}]
+	g.pause._drop_selected(g, {"k": "food", "i": 0})
+	g.houses.leave(g, Vector2.INF, true)
+	g.houses.enter(g, tea)
+	_ok("82 брошенное на месте", g.props.any(func(p): return p.get("bag_kind", "") == "food" and not p["taken"]), g.hero.inv)
+	g.houses.leave(g, Vector2.INF, true)
+
+	# 30: арест записан целиком сразу
+	var bank_was: int = g.bank
+	g._arrest("проверка")
+	var rec := _read()
+	_ok("30 приговор записан", rec.get("jail") != null and int(rec.get("bank", 0)) < bank_was, rec.get("jail"))
+
 	# 02: выбор о скупщике не пропадает, если закрыть игру посреди сцены
 	var st := BASE.duplicate(true)
 	st["story"] = {"seen": ["prologue", "school_done", "fence_intro", "seal", "friend", "letter_bazaar", "letter_mahalla", "betrayal"], "letters": ["bazaar", "mahalla"], "friend": true}

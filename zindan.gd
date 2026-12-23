@@ -62,6 +62,12 @@ func nearest(list: Array) -> Dictionary:
 
 
 func update(g, dt: float) -> void:
+	if g.jail != null and g.jail.get("key", false):
+		key = true
+	# 81: рассвело, надзиратель проснулся: ночная затея прерывается без попытки
+	if not lock.is_empty() and g._clock_is_day():
+		lock = {}
+		g._lair_say("Надзиратель проснулся. Ключ только ночью.")
 	motion = g.inp["move"].limit_length(1.0)
 	if motion.length() > 0.1:
 		face = motion
@@ -82,6 +88,7 @@ func update(g, dt: float) -> void:
 		"bed":
 			scoops = 0
 			key = false
+			g.jail.erase("key")
 			g._jail_act(0)
 		"window":
 			g._jail_act(1)
@@ -96,6 +103,7 @@ func update(g, dt: float) -> void:
 			if scoops >= SCOOPS:
 				scoops = 0
 				key = false
+				g.jail.erase("key")
 				g._jail_act(4)
 		"door":
 			g._jail_free("Замок щёлкнул. Свобода!", true)
@@ -117,6 +125,8 @@ func _tick_lock(g, dt: float) -> void:
 		if lock["cur"] >= lock["pins"]:
 			lock = {}
 			key = true
+			g.jail["key"] = true
+			g._save()
 			g._lair_say("Ключ у тебя. К двери.")
 	else:
 		lock = {}

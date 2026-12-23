@@ -65,7 +65,11 @@ var force := ""                # проверки и снимки: место, �
 
 
 func data() -> Dictionary:
-	return {"wine": wine, "raids": raids, "done": done, "friends": friends, "wrecks": wrecks}
+	var broke_now := wrecks
+	if on and not won and not stall.is_empty():
+		broke_now = wrecks.duplicate()      # игру закрыли посреди нападения: перезапуск лавку не спасает
+		broke_now[stall["def"]["name"]] = [done, place]
+	return {"wine": wine, "raids": raids, "done": done, "friends": friends, "wrecks": broke_now}
 
 
 func restore(d) -> void:

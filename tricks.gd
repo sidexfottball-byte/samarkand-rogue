@@ -29,6 +29,9 @@ static func start_ride(g, pts: Array, speed: float, how: String) -> void:
 static func ride(g, dt: float) -> void:
 	var h = g.hero
 	var r: Dictionary = h.ride
+	if h.faint_t > 0.0 and r["how"] == "roof":
+		h.moving = false
+		return
 	r["t"] += dt
 	h.moving = r["how"] == "roof"
 	h.sneaking = false
@@ -168,6 +171,8 @@ static func update(g, dt: float) -> void:
 					g._float("Ай, угли!", h.pos + Vector2(-40, -100), Color("ff9a5a"))
 			"plank":
 				if d["down"]:
+					if on and near < 26.0 and h.roll_t <= 0.0:
+						_fall(g, d["to"], 1)
 					continue
 				if d["t"] >= 0.0:
 					d["t"] += dt
@@ -207,7 +212,8 @@ static func update(g, dt: float) -> void:
 					g._noise(p["pos"], 9.0, true)
 					g._float("Дзынь!", p["pos"] + Vector2(-26, -60), Color("ffe08a"))
 			"ball":
-				var k := 0.5 - 0.5 * cos(g.time * TAU / float(d["every"]))
+				d["clock"] = float(d.get("clock", g.time)) + dt
+				var k := 0.5 - 0.5 * cos(float(d["clock"]) * TAU / float(d["every"]))
 				var was: Vector2 = p["pos"]
 				p["pos"] = d["a"].lerp(d["b"], k)
 				d["roll"] = float(d.get("roll", 0.0)) + p["pos"].x - was.x + p["pos"].y - was.y

@@ -313,6 +313,16 @@ func _turn(g,key: String) -> int:
 	var v: Array = g.furn_pos.get(key,[])
 	return int(v[2]) if v.size()>2 else 0
 
+# бросил расставлять: купленное, но не поставленное, возвращается в лавку
+func cancel(g) -> void:
+	if pending_price > 0:
+		g.bank += pending_price
+		g.decor.remove_at(int(carry.substr(1)))
+		pending_price = 0
+		g._save()
+	carry = ""
+
+
 func _take(g,key: String):
 	turn = _turn(g,key)
 	carry = key
@@ -729,12 +739,7 @@ func update(g, dt: float) -> void:
 		if g.inp.get("throw",false):
 			turn = (turn+1)%4
 		elif g.inp.get("left_click",false) and PLACE_CELLS[2].has_point(g.get_viewport().get_mouse_position()):
-			if pending_price>0:
-				g.bank+=pending_price
-				g.decor.remove_at(int(carry.substr(1)))
-				pending_price=0
-				g._save()
-			carry = ""
+			cancel(g)
 		elif g.inp["interact"] or g.inp.get("left_click",false):
 			drop(g)
 		return

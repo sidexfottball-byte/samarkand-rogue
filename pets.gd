@@ -45,8 +45,10 @@ static func _go(a: Dictionary, st: String) -> void:
 
 static func update(g, dt: float) -> void:
 	var lead: Vector2 = g.hero.pos
+	var fighting := 0      # дерутся не больше TEAM: уведённый сверх этого просто идёт следом
 	for a in g.hero.pets:
-		if fighter(a):
+		if fighter(a) and fighting < TEAM:
+			fighting += 1
 			_ready_pet(a)
 			for k in ["cd", "safe", "flash", "bark"]:
 				a[k] = maxf(0.0, a[k] - dt)
@@ -90,6 +92,7 @@ static func _follow(g, a: Dictionary, lead: Vector2, dt: float) -> void:
 			np = a["pos"] + to.normalized() * step
 		a["pos"] = np
 		a["walk"] = true
+		a["dir"] = to.normalized()      # вверх и вниз у верблюда и осла свои картинки
 	else:
 		a["walk"] = false
 	a["face"] = 1 if to.x >= 0.0 else -1
@@ -362,7 +365,7 @@ static func draw(g, a: Dictionary) -> void:
 	if not fighter(a):
 		var bob := Vector2(0, -absf(sin(g.time * 12.0)) * 3.0) if a.get("walk", false) else Vector2.ZERO
 		Pix.shadow(c, at + Vector2(0, -3), 34.0, 0.4)
-		if a["kind"] in ["camel", "donkey"] and Mob.draw(c, a["kind"], "walk" if a.get("walk", false) else "idle", int(g.time * (11.0 if a.get("walk", false) else 5.0)), at, Vector2(a.get("face", 1), 0.0)):
+		if a["kind"] in ["camel", "donkey"] and Mob.draw(c, a["kind"], "walk" if a.get("walk", false) else "idle", int(g.time * (11.0 if a.get("walk", false) else 5.0)), at, a.get("dir", Vector2(a.get("face", 1), 0.0))):
 			return
 		if a["kind"] == "donkey":
 			load("res://strangers.gd").ass(c, "walk" if a.get("walk", false) else "idle", int(g.time * 11.0), at, Vector2(a.get("face", 1), 0.0))

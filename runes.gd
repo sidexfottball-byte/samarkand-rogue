@@ -79,8 +79,9 @@ func offer(g, n: int) -> Array:
 
 func give(g, id: String, quiet := false) -> void:
 	var h = g.hero
-	h.runes[id] = mini(TOP, lv(g, id) + 1)
-	if id == "tosh":
+	var had := lv(g, id)
+	h.runes[id] = mini(TOP, had + 1)
+	if id == "tosh" and int(h.runes[id]) > had:
 		h.max_hp += 1
 		h.hp += 1
 	if quiet:
@@ -264,6 +265,8 @@ func update(g, dt: float) -> void:
 	bolts = bolts.filter(func(b): return b["t"] > 0.0)
 	for f in fires:
 		var e = f["e"]
+		if not e in g.enemies:
+			continue
 		f["t"] -= dt
 		if f["t"] <= 0.0 and not e.dead:
 			f["t"] = 0.8

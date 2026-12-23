@@ -60,13 +60,18 @@ static func news(g) -> void:
 	g._say("Гонец: в караван-сарай пришёл караван из %s." % today(g)["from"], 5.0)
 
 
+static var here := -1       # день, чей караван сейчас расставлен
+
+
 static func board(g) -> String:
-	return "Сегодня: %s. Завтра: %s." % [today(g)["in"], LIST[index(g.day_n + 1)]["in"]]
+	var day: int = here if here >= 0 else g.day_n
+	return "Сегодня: %s. Завтра: %s." % [LIST[index(day)]["in"], LIST[index(day + 1)]["in"]]
 
 
 # ---------- расстановка ----------
 
 static func fill(g) -> void:
+	here = g.day_n
 	var n := index(g.day_n)
 	var d: Dictionary = LIST[n]
 	var w: Array = d["wares"]
@@ -93,7 +98,7 @@ static func fill(g) -> void:
 	for v: Vector2 in [Vector2(6.4, 16.8), Vector2(10.2, 18.6), Vector2(6.4, 21.0), Vector2(22.0, 34.2), Vector2(41.6, 34.2)]:
 		_camel(g, v, n, w[load % 3])
 		load += 1
-	g._prop("hay", 11.2, 31.0, g._circ(26), false, "hide", {"hide": "barrel", "label": "Спрятаться в стоге"})
+	g._prop("hay", 11.2, 31.0, g._circ(26), false, "hide", {"hide": "barrel", "label": "Спрятаться в стоге", "hide_say": "Зарылся в стог. E — вылезти."})
 	Places._snack(g, 5.4, 30.6, "Ужин погонщика", "Лепёшка", 14)
 
 	# три кельи: товар на полу, днём сюда нельзя
@@ -253,6 +258,9 @@ static func _drop(e) -> void:
 # true — работает; false — испугался или уснул, дальше живёт как обычный прохожий
 static func porter(g, e, dt: float) -> bool:
 	var j: Dictionary = e.job
+	if not g._is_day():
+		_drop(e)      # стемнело: тюк на землю, самому спать
+		return false
 	if e.state != "porter":
 		_drop(e)
 		if e.state != "flee":

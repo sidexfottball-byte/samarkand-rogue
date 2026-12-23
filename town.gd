@@ -464,6 +464,8 @@ func _day_turn(g) -> void:
 	var sun: bool = g._clock_is_day()
 	if sun != was_day:
 		was_day = sun
+		if sun and season != g.season():
+			_reseason(g)
 		if sun:
 			for c in cells:
 				c["stale"] = true
@@ -476,6 +478,8 @@ func _day_turn(g) -> void:
 			# те, кто на виду, идут домой сами (game._civs_home), остальных просто уже нет на улице
 			for e in people_all:
 				if e.type == "citizen" and not e in g.enemies and not e.job.has("run"):
+					if e.job.has("hand"):
+						preload("res://caravan.gd")._drop(e)
 					e.gone = true
 				elif e.job.has("day") and not e in g.enemies:
 					e.job["run"].call(g, e, 0.0)
@@ -506,6 +510,11 @@ func _refill(g, c: Dictionary) -> void:
 			if is_floor(x, y):
 				astar.set_point_solid(Vector2i(x, y), false)
 	_fill_cell(g, c)
+	if gone.has(c["id"]):
+		for p in c["props"]:
+			if p["kind"] == "keychest":
+				p["taken"] = true
+				p["locked"] = false
 	props_all.append_array(c["props"])
 	lamps_all.append_array(c["lamps"])
 	_clear_holes()
@@ -523,6 +532,21 @@ func _refill(g, c: Dictionary) -> void:
 
 
 # ---------- картинка ----------
+
+# на рассвете наступило новое время года: картинки улиц перерисовываются
+func _reseason(g) -> void:
+	finish_work()
+	season = g.season()
+	for c in cells:
+		c["sub"].season = season
+		for k in ["parts", "out", "unsaved"]:
+			c.erase(k)
+		c["tiles"] = []
+		c["state"] = ""
+		c["lit"] = false
+	g.air.setup(g)
+	ready_now(g)
+
 
 # прошлый выход был в тот же сезон: готовые картинки берём оттуда
 func adopt(old) -> void:

@@ -82,6 +82,10 @@ func entries(g) -> Array:
 
 func use(g, e: Dictionary) -> void:
 	var h = g.hero
+	if h.atk_t > 0.0 and e["k"] != "food":
+		# начатый удар отменяется: новое оружие не стреляет чужим замахом
+		h.atk_t = 0.0
+		h.atk_hit = true
 	match e["k"]:
 		"kit":
 			h.holster = true
@@ -109,6 +113,8 @@ func use(g, e: Dictionary) -> void:
 			var f: Dictionary = h.inv[e["i"]]
 			h.inv.remove_at(e["i"])
 			g._carry_release(f)
+			if f.has("took") and g.deep.run.has("eaten"):
+				g.deep.run["eaten"].append(int(f["took"]))
 			g._eat(f["id"], bool(f.get("bad", false)))
 
 
@@ -425,11 +431,11 @@ func _tick_map_motion(dt: float, previous: int) -> void:
 
 
 func _map_prev_pressed() -> bool:
-	return Input.is_key_pressed(KEY_A) or Input.is_key_pressed(KEY_LEFT) or Input.is_key_pressed(KEY_W)
+	return Input.is_key_pressed(KEY_A) or Input.is_key_pressed(KEY_LEFT) or Input.is_key_pressed(KEY_W) or Input.is_key_pressed(KEY_UP)
 
 
 func _map_next_pressed() -> bool:
-	return Input.is_key_pressed(KEY_D) or Input.is_key_pressed(KEY_RIGHT) or Input.is_key_pressed(KEY_S)
+	return Input.is_key_pressed(KEY_D) or Input.is_key_pressed(KEY_RIGHT) or Input.is_key_pressed(KEY_S) or Input.is_key_pressed(KEY_DOWN)
 
 
 func _update_map(g, mouse: Vector2, click: bool) -> void:

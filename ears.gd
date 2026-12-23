@@ -441,7 +441,7 @@ func _run_bed(g, dt: float) -> void:
 # ---------- кадр ----------
 
 func update(g, dt: float) -> void:
-	var live: bool = g.mode == "play" and g.lvl != null and g.streets.place == "street"
+	var live: bool = g.mode == "play" and g.lvl != null and g.streets.place in ["street", "roof"]
 	if live:
 		for e in g.enemies:
 			var d: float = e.pos.distance_to(g.hero.pos)
@@ -459,6 +459,8 @@ func update(g, dt: float) -> void:
 		AudioServer.set_bus_effect_enabled(AudioServer.get_bus_index("Hall"), 0, echo)
 	elif not live:
 		dull = false
+		if g.mode != "play":      # эхо склепа не тянется в меню и логово
+			AudioServer.set_bus_effect_enabled(AudioServer.get_bus_index("Hall"), 0, false)
 	_run_loops(g, dt, live)
 	if tick <= 0.0:
 		tick = 0.25
@@ -466,7 +468,9 @@ func update(g, dt: float) -> void:
 	# долгий звук остаётся на своём месте, а вор идёт мимо
 	for v in voices:
 		if v.pos != null and v.p.playing:
-			v.p.volume_db = v.vol + fade((v.pos as Vector2).distance_to(g.hero.pos), v.far) - (5.0 if v.p.bus.begins_with("W") else 0.0)
+			var d: float = (v.pos as Vector2).distance_to(g.hero.pos)
+			v.p.bus = _way(g, v.pos, d)
+			v.p.volume_db = v.vol + fade(d, v.far) - (5.0 if v.p.bus.begins_with("W") else 0.0)
 
 
 # меню: щёлкает, когда выбор сдвинулся. Зовётся каждый кадр, на паузе тоже

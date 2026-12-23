@@ -185,7 +185,7 @@ static func brain(g, e, dt: float) -> void:
 				g._sfx("blast", e.pos)
 				for m: Vector2 in j["marks"]:
 					g._fx_burst(m + Vector2(0, -14), 14, Color("ff9a3a"), 170.0, 0.5)
-					if m.distance_to(h.pos) < 44.0 and h.roll_t <= 0.0 and h.inv_t <= 0.0:
+					if m.distance_to(h.pos) < 44.0 and not g._rolled_away() and h.inv_t <= 0.0:
 						g._hurt_hero(1, m + Vector2(0, 10))
 						h.inv_t = maxf(h.inv_t, 0.8)
 		"tired":
@@ -200,6 +200,7 @@ static func end(g, e) -> void:
 	var p: Dictionary = e.job["jug"]
 	p["jug"]["e"] = null
 	g.stat["kills"] += 1
+	g.runes.slain(g, e)
 	g.shake = 0.5
 	g._sfx("jinn_gone", e.pos)
 	g._fx_burst(e.pos + Vector2(0, -60), 36, Color("5aa8ff"), 260.0, 1.0)

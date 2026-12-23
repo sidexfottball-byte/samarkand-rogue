@@ -590,7 +590,7 @@ static func _village(g) -> void:
 	_box(g, [Vector2(58.4, 11.6)])
 	g._prop("urn", 25.6, 11.4, [], false, "heart", {"label": "Целебный кувшин", "time": 0.0})
 	# выпас: стог. Отара — в village.gd
-	g._prop("hay", 57.0, 29.0, g._circ(26), false, "hide", {"hide": "barrel", "label": "Спрятаться в стоге"})
+	g._prop("hay", 57.0, 29.0, g._circ(26), false, "hide", {"hide": "barrel", "label": "Спрятаться в стоге", "hide_say": "Зарылся в стог. E — вылезти."})
 	_trees(g, [Vector2(7.0, 19.4), Vector2(27.0, 19.0), Vector2(41.0, 19.2), Vector2(37.6, 28.6), Vector2(58.6, 39.4)])
 	_hide(g, 23.4, 18.2)
 	_hide(g, 4.8, 12.0)

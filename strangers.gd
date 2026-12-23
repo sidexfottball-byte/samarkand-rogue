@@ -124,6 +124,7 @@ static func _dervish(g, x: float, y: float) -> void:
 	e.job["on_rob"] = _jinx
 	var p := Places._use(g, "bowl", x + 0.55, y + 0.35, [], "", _ask)
 	p["m"] = e
+	p["who"] = [e]
 	p["draw"] = func(c, q): _draw_bowl(c, q)
 	e.job["bowl"] = p
 
@@ -566,11 +567,16 @@ static func ass(c: CanvasItem, anim: String, f: int, at: Vector2, look: Vector2)
 
 # ---------- дети со змеем ----------
 
+static var kids: Array = []
+
+
 static func _kite(g, x: float, y: float) -> void:
 	var boy = _man(g, "boy", x, y, _fly)
 	var girl = _man(g, "girl", x + 1.6, y + 0.4, _fly)
 	var p := Places._use(g, "kids_spot", x + 0.8, y + 0.3, [], "", _treat)
 	p["m"] = boy
+	p["who"] = [boy, girl]
+	kids = [boy, girl]
 	p["draw"] = func(_c, _q): pass
 	var reel: Dictionary = g._prop("reel", x - 1.5, y + 0.7, [], false, "loot", {"label": "Запасного змея", "value": 9, "time": 0.8})
 	reel["draw"] = func(c, q): _draw_reel(c, q)
@@ -643,6 +649,8 @@ static func _watch(g, dt: float) -> void:
 	spy_t = maxf(0.0, spy_t - dt)
 	if pals != g.day_n or g.town == null or not g._is_day() or g.lvl.key != "mahalla" or g.hero.dead or whistle > 0.0:
 		return
+	if not kids.is_empty() and kids.all(func(e): return e.dead or e.stun > 0.0):
+		return      # свистеть некому
 	var best = null
 	var bd := 560.0
 	for e in g.enemies:

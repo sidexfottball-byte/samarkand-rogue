@@ -83,6 +83,7 @@ static func think(g, e, dt: float) -> void:
 	var j: Dictionary = e.job
 	var h = g.hero
 	j["t"] += dt
+	_loosen(g, e)
 	var p: Dictionary = j["brick"]
 	p["pos"] = _back(e)
 	if j.has("rider"):
@@ -213,9 +214,11 @@ static func _slam(g, e) -> void:
 	g.juice.bump(Vector2(0, 1), 8.0)
 	g.fx.slam(g, at, true, 14)
 	g.fx.stones(at, 5, CLAY, 0.7, Vector2.ZERO, 4.0)
-	if h.pos.distance_to(at) < float(j["wide"]) and h.roll_t <= 0.0 and h.inv_t <= 0.0 and not h.dead:
+	if h.pos.distance_to(at) < float(j["wide"]) and not g._rolled_away() and h.inv_t <= 0.0 and not h.dead:
+		var was = g.lvl
 		g._hurt_hero(HARD, e.pos)
-		h.kb = (h.pos - e.pos).normalized() * 460.0
+		if g.lvl == was:      # упал замертво и очнулся у колодца: отброс туда не тянется
+			h.kb = (h.pos - e.pos).normalized() * 460.0
 
 
 # обратно к кладу. Дорогу загородили — ляжет там, где стоит
@@ -252,13 +255,18 @@ static func ward(g, e) -> bool:
 			j["told"] = true
 			g._float("По жару!", e.pos + Vector2(-36, -176), Color("ffc46a"))
 	g.fx.stones(e.pos, 3 if weak else 2, CLAY, 0.6, -from.normalized() * 0.5, 2.0, "rock", 20.0)
+	_loosen(g, e)
+	return false
+
+
+static func _loosen(g, e) -> void:
+	var j: Dictionary = e.job
 	if not j["loose"] and e.hp * 2 <= int(j["full"]) + 2:
 		j["loose"] = true
 		g._float("Кирпич расшатан!", e.pos + Vector2(-84, -200), Color("ffe08a"))
 		g.fx.embers(_back(e) + Vector2(0, -70), 22, HEAT, 230.0, 0.9, 70.0)
 		if j["step"] in ["walk", "up"]:
 			_to(e, "jolt")
-	return false
 
 
 # убит в бою: жаркий кирпич остаётся в обломках

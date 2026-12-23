@@ -42,8 +42,10 @@ func enter(g) -> void:
 		return
 	g.town.finish_work()
 	var h = g.hero
+	for i in h.inv.size():
+		h.inv[i]["took"] = i + 1      # по этой метке узнаём, что из городского съели внизу
 	run = {"town": g.town, "district": g.district, "pos": h.pos, "props": g.props, "enemies": g.enemies, "traps": g.traps, "lamps": g.lamps,
-		"coins": h.coins, "bag": h.bag.duplicate(true), "inv": h.inv.duplicate(true), "weapon": h.weapon, "iron": g.smithy.bag, "trophies": g.trophies, "parkour": g.parkour}
+		"eaten": [], "coins": h.coins, "bag": h.bag.duplicate(true), "inv": h.inv.duplicate(true), "weapon": h.weapon, "iron": g.smithy.bag, "trophies": g.trophies, "parkour": g.parkour}
 	floor_n = 1
 	_open(g)
 
@@ -172,8 +174,8 @@ func _place_hero(g, at: Vector2) -> void:
 	h.pos = at
 	h.kb = Vector2.ZERO
 	h.inv_t = 1.0
-	for a in h.pets:
-		a["pos"] = at + Vector2(-40, 16)
+	for i in h.pets.size():
+		h.pets[i]["pos"] = at + Vector2(-40 - 46 * i, 16)
 	if g.friend != null:
 		g.friend["pos"] = at + Vector2(-50, 20)
 	if g.p2 != null:
@@ -420,7 +422,7 @@ func _sparks(g, dt: float) -> void:
 			f["t"] = 0.0
 			g.fx.fire_hit(f["pos"] + Vector2(0, -20), f.get("blue", false))
 			g._sfx("fire_hit", f["pos"])
-		elif not h.dead and f["pos"].distance_to(h.pos) < 22.0 and h.roll_t <= 0.0 and h.inv_t <= 0.0:
+		elif not h.dead and f["pos"].distance_to(h.pos) < 22.0 and not g._rolled_away() and h.inv_t <= 0.0:
 			f["t"] = 0.0
 			g.fx.fire_hit(f["pos"] + Vector2(0, -20), f.get("blue", false))
 			g._hurt_hero(1, f["pos"])
@@ -431,7 +433,7 @@ func _sparks(g, dt: float) -> void:
 			g.fx.pillar_fire(g, b["pos"], true)
 			g._flash(b["pos"], 200.0, 0.8, 0.45, Color(0.5, 0.8, 1.0))
 			g._sfx("blast", b["pos"], 0.0)
-			if b["pos"].distance_to(h.pos) < 60.0 and h.roll_t <= 0.0 and h.inv_t <= 0.0 and not h.dead:
+			if b["pos"].distance_to(h.pos) < 60.0 and not g._rolled_away() and h.inv_t <= 0.0 and not h.dead:
 				g._hurt_hero(1, b["pos"])
 	blasts = blasts.filter(func(b): return b["t"] < FUSE)
 
@@ -489,8 +491,11 @@ func fail(g) -> void:
 	var h = g.hero
 	h.coins = mini(h.coins, int(run["coins"]))
 	h.bag = run["bag"]
-	h.inv = run["inv"]
+	var eaten: Array = run["eaten"]
+	h.inv = run["inv"].filter(func(it): return not int(it.get("took", 0)) in eaten)
 	h.weapon = run["weapon"]
+	if h.weapon != null and int(h.weapon["dur"]) <= 0:
+		h.weapon = null      # сломалось об чудище: сломанным и осталось
 	g.smithy.bag = run["iron"]
 	h.max_hp -= int(h.runes.get("tosh", 0))
 	h.runes = {}

@@ -113,7 +113,7 @@ var grid: AStarGrid2D
 const HINTS := {
 	"access": "E — войти у двери или подняться у лестницы",
 	"room": "E у двери — на улицу, у окна — на крышу",
-	"roof": "E у люка — в дом, у лестницы — вниз. Пробел — прыжок, у нижнего края — на землю",
+	"roof": "E — люк или лестница. Пробел — прыжок, S+Пробел у края — вниз",
 	"chest": "E — открыть сундук",
 	"lock": "Нажми E, когда метка в зелёной зоне",
 	"table": "E — взять лепёшку",
@@ -413,8 +413,11 @@ func roof() -> void:
 
 func enter(g,window: bool) -> void:
 	if g.town != null:
+		var was := place
 		place = "street"
 		g.houses.enter_site(g,index,window)
+		if was == "roof" and not g.houses.on:
+			place = "roof"      # не пустили: вор так и стоит у люка
 		return
 	configure()
 	velocity = Vector2.ZERO
@@ -483,8 +486,12 @@ func tick_inside(g,dt: float) -> void:
 	if g.hero.faint_t > 0:
 		motion = Vector2.ZERO
 	displaced = Vector2.ZERO
+	preload("res://leaps.gd").breathe(g, dt)
 	if motion != Vector2.ZERO:
 		face = motion
+	# голод считает по тому, идёт ли вор сейчас, а не по тому, как он сюда вошёл
+	g.hero.moving = motion != Vector2.ZERO
+	g.hero.sneaking = bool(g.inp.sneak)
 	var step := motion * (112 if g.inp.sneak else 225) * dt
 	if place == "roof":
 		land_t = maxf(0,land_t-dt)

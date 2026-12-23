@@ -30,6 +30,7 @@ const LIMIT := 5
 # что помнит город: уходит в сохранение
 var trust := {}                    # место -> от -5 до 5
 var robbed := {}                   # дом -> день, когда обчистили
+var dropped := {}                  # дом -> что вор выбросил здесь за эту вылазку
 var opened := {}                   # тайник дома -> день
 var gave := {}                     # дом -> день подарка
 var tips := {}                     # дом, о котором проболтались в чайхане
@@ -82,6 +83,7 @@ func reset() -> void:
 	_forget()
 	doors = []
 	near_map = {}
+	dropped = {}
 
 
 func _forget() -> void:
@@ -248,8 +250,9 @@ func title() -> String:
 	return NAMES[home["kind"]] if on else ""
 
 
-func _chasers(g, r := 420.0) -> Array:
-	return g.enemies.filter(func(e): return not e.dead and not e.gang and not g._is_civ(e) and e.state == "chase" and not e.far and e.pos.distance_to(g.hero.pos) < r)
+func _chasers(g, r := 420.0, at := Vector2.INF) -> Array:
+	var from: Vector2 = g.hero.pos if at == Vector2.INF else at
+	return g.enemies.filter(func(e): return not e.dead and not e.gang and not g._is_civ(e) and e.state == "chase" and not e.far and e.pos.distance_to(from) < r)
 
 
 func enter_site(g, index: int, by_roof := false) -> void:
@@ -267,7 +270,7 @@ func enter(g, d: Dictionary, by_roof := false) -> void:
 	if g.town == null or on:
 		return
 	var h = g.hero
-	var after := _chasers(g)
+	var after := _chasers(g, 420.0, d["at"] if by_roof else Vector2.INF)
 	if not after.is_empty() and d["kind"] in ["poor", "upper"] and liked(d["cell"]) < 0:
 		g._float("Уходи, вор!", d["at"] + Vector2(-50, -90), Color("ff9a7a"))
 		g._say("Махалля помнит обиду: дверь не открыли.", 3.0)
@@ -275,7 +278,7 @@ func enter(g, d: Dictionary, by_roof := false) -> void:
 		return
 	var town = g.town
 	var s = g.streets
-	var order: bool = not d["site"].is_empty() and s.ordered(d["site"][1])
+	var order: bool = not d["site"].is_empty() and s.ordered(d["site"][1]) and not s.cargo
 	s._store()
 	run = {"town": town, "at": d["at"], "props": g.props, "enemies": g.enemies, "traps": g.traps, "lamps": g.lamps, "projs": g.projs,
 		"chasers": after, "light": g.light_img, "weapon": null, "bath": false}
@@ -306,6 +309,7 @@ func enter(g, d: Dictionary, by_roof := false) -> void:
 	g.projs = []
 	g.build_off = Vector2.ZERO
 	_furnish(g, order)
+	g.props.append_array(dropped.get(d["id"], []))
 	g.net.world.stamp(g, g.props, d["id"], g.day_n)
 	_people(g)
 	_clean(g)
@@ -390,6 +394,7 @@ func leave(g, to := Vector2.INF, quiet := false) -> void:
 			h.inv.append(spare)
 		h.weapon = run["weapon"]
 	g._leave_everything()
+	dropped[home["id"]] = g.props.filter(func(p): return p.get("bag_kind", "") != "" and not p["taken"])
 	g.town = town
 	g.lvl = town
 	g.props = run["props"]
@@ -565,6 +570,8 @@ func _furnish(g, order: bool) -> void:
 				if day:
 					_lamp(g, Vector2(x, y + 0.9) * TS, 300.0, 0.9)
 			"suzani":
+				if empty:
+					continue
 				var p: Dictionary = g._prop("suzani", x, y + 0.02, [], false, "loot", {"label": "Сюзане со стены", "value": 24, "time": 1.0, "vanish": true})
 				p["pos"].y -= 0.0
 				p["draw"] = func(c, q): Pix.spr(c, "suzani", q["pos"] + Vector2(0, -22), 3)
@@ -883,8 +890,28 @@ func _people(g) -> void:
 			_man(g, faces[k], plan.beds[k] if k < plan.beds.size() else plan.spots[0][0], "sleep", "host")
 	if not day and kind == "bath":
 		folk[0].job["step"] = "stand"          # банщик топит баню и ночью
+	folk_day = day
 	if kind == "tea" and not day or kind == "bath" and not day:
 		return
+	_guests(g, rng)
+
+
+var folk_day := false
+
+
+# рассвело или стемнело, пока вор в чайхане: гости приходят и расходятся
+func _reseat(g) -> void:
+	folk_day = g._clock_is_day()
+	for e in folk.filter(func(e): return e.job["role"] == "tea"):
+		folk.erase(e)
+		g.enemies.erase(e)
+	g.props = g.props.filter(func(p): return p["name"] != "ear")
+	if folk_day:
+		_guests(g, plan.rng)
+
+
+func _guests(g, rng: RandomNumberGenerator) -> void:
+	var kind: String = home["kind"]
 	var guests := ["elder", "citizen", "merchant", "citizen2", "elder", "smith", "citizen"]
 	for k in plan.seats.size():
 		var q: Array = plan.seats[k]
@@ -1280,6 +1307,8 @@ func _beside(g, p: Dictionary) -> Vector2:
 # ---------- кадр ----------
 
 func update(g, dt: float) -> void:
+	if on and home.get("kind", "") == "tea" and not raised and g._clock_is_day() != folk_day:
+		_reseat(g)
 	in_t += dt
 	var h = g.hero
 	g.hero.hush = g.hero.calm * g.runes.hush(g)

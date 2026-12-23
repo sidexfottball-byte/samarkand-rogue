@@ -76,12 +76,26 @@ static func step(g, plate: Dictionary, k: int) -> void:
 		p["pos"] = plate["pos"] + Vector2(0, 4)
 
 
+# далеко ли вор от отрезка до следующей звезды
+static func _strayed(at: Vector2, list: Array, last: int, way: int) -> bool:
+	var a: Vector2 = list[last]["pos"]
+	var b: Vector2 = list[clampi(last + way, 0, list.size() - 1)]["pos"]
+	return at.distance_to(Geometry2D.get_closest_point_to_segment(at, a, b)) > 150.0
+
+
 static func update(g, _dt: float) -> void:
 	if g.hero.dead or g.hero.ride != null:
 		return
 	for p in g.props:
 		if p["name"] != "star_plate" or p["open"]:
 			continue
+		var last: int = p["last"]
+		if last >= 0 and _strayed(g.hero.pos, p["list"], last, int(p["way"])):
+			for q in p["list"]:
+				q["lit"] = false
+			p["last"] = -1
+			p["way"] = 0
+			g._sfx("scrape", p["list"][last]["pos"], 0.0)
 		for q in p["list"]:
 			var off: Vector2 = g.hero.pos - q["pos"]
 			if Vector2(off.x, off.y * 1.2).length() < 28.0:

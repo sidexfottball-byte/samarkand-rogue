@@ -139,7 +139,7 @@ func landing(g, aim: Vector2) -> Vector2:
 	var best := from
 	for k in range(1, n + 1):
 		var q := from + way * k / n
-		if g._blocked(q, 9.0):
+		if g._blocked(q, 9.0) or g._in_pillar(q):
 			break
 		best = q
 	return best
@@ -227,6 +227,8 @@ func _burn(g, dt: float) -> void:
 					_touch(q["pos"])
 			continue
 		q["burn"] -= dt
+		if q["burn"] <= 0.0:
+			q["burn"] = -1.0      # выгорела: ровный ноль снова загорелся бы
 		q["next"] -= dt
 		if g.fx.rng.randf() < dt * 16.0:
 			g.fx.embers(q["pos"] + Vector2(g.fx.r(-40, 40), g.fx.r(-22, 14)), 1, Color("ffa030"), 40.0, 0.7, 80.0)
@@ -243,7 +245,7 @@ func _burn(g, dt: float) -> void:
 				if p["name"] == "oil_jar" and not p.get("broken", false) and _inside(q, p["pos"]):
 					g._smash(p, Vector2.DOWN)
 		if _inside(q, h.pos) and h.roll_t <= 0.0 and h.inv_t <= 0.0 and not h.dead:
-			g._hurt_hero(1, q["pos"])
+			g._hurt_hero(1, q["pos"], false)      # стоит в огне: щит под ногами не спасает
 			h.inv_t = maxf(h.inv_t, 0.9)
 			g._float("Горячо!", h.pos + Vector2(-36, -100), Color("ff9a5a"))
 	pools = pools.filter(func(q): return q["burn"] >= 0.0)

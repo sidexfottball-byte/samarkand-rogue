@@ -356,6 +356,8 @@ class Hero:
 	var carry = null        # краденое в руках: {"id": товар, "m": торговец}
 	var claim = null        # выброшенное или съеденное краденое: торговец всё равно помнит
 	var purse0 := 0         # сколько монет взял из тайника на дневной базар
+	var purse_left := 0     # сколько из этого кошелька ещё не потрачено
+	var food_loot: Array = []      # краденые продукты: лягут на кухню, когда донесёт
 	var hide = null         # укрытие: {"kind": barrel|fountain, "p": предмет, "phase": in|inside|out, "t", "left", "from"}
 	var crowd := false      # днём смешался с толпой
 	var numb_t := 0.0       # затекли ноги после бочки: идёт медленно
@@ -1074,6 +1076,8 @@ func _apply_save(d: Dictionary) -> bool:
 	var jd = d.get("jail", null)
 	if jd is Dictionary:
 		jail = {"days": int(jd.get("days", 1)), "served": int(jd.get("served", 0)), "dig": int(jd.get("dig", 0)), "robbed": bool(jd.get("robbed", false))}
+		if jd.get("key", false):
+			jail["key"] = true
 	worn = {"body": "", "head": ""}
 	var wd = d.get("worn", {})
 	if wd is Dictionary:
@@ -1110,7 +1114,7 @@ func _save() -> void:
 		return      # файл не прочитался: пустой игрой его не затираем
 	if mode == "lair":
 		_remember_stock_hand()
-	var data := JSON.stringify({"streets": streets.data(), "houses": houses.data(), "tutor": tutor.data(), "bank": bank, "walls": wall_known, "own_purse": own_purse, "guests": guests, "runs": runs, "up": up, "day": daytime, "blades": blades_own, "scripts": scripts, "hunger": hunger, "clock": clock, "day_n": day_n, "rooms": rooms_open, "furn": furn_stock, "placed": placed, "rested": rested, "clothes": clothes_own, "worn": worn, "stash": stash, "heat": heat, "hot_stock": hot_stock, "hot_slots": hot_slots, "jail": jail, "beds": beds, "pantry": pantry, "garden_day": garden_day, "pen": _pen_with_walkers(), "dest": dest, "first_out": first_out, "seen": places_seen, "name": hero_name, "story": story, "diff": difficulty, "kit": kit, "kits": kits_own, "inv": stock_inv, "inventory_hand": stock_hand, "larder": larder, "furn_pos": furn_pos,"hall_v2":true, "decor": decor, "sling_start": true, "inspect": _inspect_data(), "smith": smithy.data(), "runes": runes.data(), "strangers": Strangers.data(), "night": night.data()})
+	var data := JSON.stringify({"streets": streets.data(), "houses": houses.data(), "tutor": tutor.data(), "bank": bank + den.pending_price, "walls": wall_known, "own_purse": own_purse, "guests": guests, "runs": runs, "up": up, "day": daytime, "blades": blades_own, "scripts": scripts, "hunger": hunger, "clock": clock, "day_n": day_n, "rooms": rooms_open, "furn": furn_stock, "placed": placed, "rested": rested, "clothes": clothes_own, "worn": worn, "stash": stash, "heat": heat, "hot_stock": hot_stock, "hot_slots": hot_slots, "jail": jail, "beds": beds, "pantry": pantry, "garden_day": garden_day, "pen": _pen_with_walkers(), "dest": dest, "first_out": first_out, "seen": places_seen, "name": hero_name, "story": story, "diff": difficulty, "kit": kit, "kits": kits_own, "inv": stock_inv, "inventory_hand": stock_hand, "larder": larder, "furn_pos": furn_pos,"hall_v2":true, "decor": decor.slice(0, decor.size() - (1 if den.pending_price > 0 else 0)), "sling_start": true, "inspect": _inspect_data(), "smith": smithy.data(), "runes": runes.data(), "strangers": Strangers.data(), "night": night.data()})
 	# пишем рядом и подменяем: свет погас посреди записи — старое сохранение цело
 	var f := FileAccess.open(save_path + ".new", FileAccess.WRITE)
 	if f == null:
@@ -1143,7 +1147,7 @@ func _pen_with_walkers() -> Array:
 	if hero != null:
 		for a in hero.pets:
 			if a.get("own", false):
-				out.append({"kind": a["kind"], "owner": a["owner"], "hid": int(a.get("hid", 0)), "lv": int(a.get("lv", 1)), "own": true, "with": bool(a.get("with", false))})
+				out.append({"kind": a["kind"], "owner": a["owner"], "hid": int(a.get("hid", 0)), "lv": int(a.get("lv", 1)), "own": bool(a.get("mine", true)), "with": bool(a.get("with", false))})
 	return out
 
 
@@ -1276,6 +1280,12 @@ func _new_run(begin_excursion: bool = true) -> void:
 	hero.hp = hero.max_hp
 	hero.fresh = rested
 	hero.inv = stock_inv.duplicate(true)
+	# принесённое из дома помечено: добычей считается только взятое на этой вылазке
+	if hero.weapon != null:
+		hero.weapon["old"] = true
+	for it in hero.inv:
+		if it["k"] == "weapon":
+			it["old"] = true
 	if begin_excursion:
 		runes.fresh(self)
 	pause.open = ""
@@ -1318,6 +1328,7 @@ func _new_run(begin_excursion: bool = true) -> void:
 				bank -= purse
 			hero.coins = purse
 			hero.purse0 = purse
+			hero.purse_left = purse
 			_save()
 		# выбор «днём» или «ночью» подводит часы: ночью до утра, днём до вечера
 		if daytime and not _clock_is_day():
@@ -1488,12 +1499,12 @@ func _fill_place(dk: String) -> void:
 		_prop("kovyor_roll", 14.0, 36.6, [], false, "furn", {"furn": "kovyor", "label": "Свёрнутый ковёр", "time": 1.4})
 		# животные: пёс чайханщика, кошка у прилавков, верблюд во дворе
 		# уведённое и не возвращённое хозяину животное на базар не вернётся
-		if not _pen_has("dog"):
+		if not _have_beast("dog", "Чайханщик"):
 			_prop("a_dog", 59.6, 34.4, [], false, "animal", {"animal": "dog", "owner": "Чайханщик", "label": "пса чайханщика", "time": 1.3})
-		if not _pen_has("cat"):
+		if not _have_beast("cat", "Медник Анвар-ака"):
 			_prop("a_cat", 40.6, 23.6, [], false, "animal", {"animal": "cat", "owner": "Медник Анвар-ака", "label": "кошку медника", "time": 0.9})
 		# верблюд привязан у ворот, и в люк он не пролезет: уводить только через ворота
-		if not _pen_has("camel"):
+		if not _have_beast("camel", "Караванщик"):
 			_prop("a_camel", 59.8, 11.8, [], false, "animal", {"animal": "camel", "owner": "Караванщик", "label": "верблюда караванщика", "time": 2.2})
 	for p in props:
 		if p["name"] == "stall":
@@ -1605,6 +1616,7 @@ func _means() -> int:
 func _spend(price: int) -> void:
 	var own := mini(hero.coins, price)
 	hero.coins -= own
+	hero.purse_left = maxi(0, hero.purse_left - own)
 	if net.den.on(self):
 		own_purse -= price - own
 	else:
@@ -3115,19 +3127,16 @@ func go_home(tunnel := false) -> void:
 			_say("Погоня! Нельзя вести их к своей двери.", 3.0)
 			return
 	var total := hero.coins + _bag_value()
-	var empty: bool = trophies <= 0 and total <= hero.purse0 and pending_ending == "" and not _can_use_hatch()
+	var empty: bool = pending_ending == "" and not _can_use_hatch()
 	if pending_ending != "" and story.get("ending", "") == "":
 		story["ending"] = pending_ending
 	pending_ending = ""
 	var bonus := 0 if ever_chase else int(maxi(0, total - hero.purse0) * 0.3)
 	total += int(streets.finish(self))
-	var was := [runs, heat]
-	_bank_loot(total + bonus + trophies)
+	_bank_loot(total + bonus + trophies, not empty)
 	town.finish_work()
 	if empty:
 		# зашёл домой пустым: это не выход на дело
-		runs = was[0]
-		heat = was[1]
 		_enter_lair()
 		return
 	win_info = {"coins": total, "bonus": bonus, "key": trophies, "goal": 0, "district": lvl.key, "bank": bank, "escaped": tunnel, "city": true}
@@ -3692,7 +3701,7 @@ func _update_hero(dt: float) -> void:
 			if h.atk_t <= 0.0:
 				h.face = v.angle()
 			h.step_t -= dt
-			if h.step_t <= 0.0:
+			if h.step_t <= 0.0 and h.moving:
 				h.step_t = 0.4 if not h.sneaking else 0.5
 				# в арыке каждый шаг плещет, даже крадучись
 				air.trail(self,h.pos)
@@ -3961,12 +3970,14 @@ func _hero_strike() -> void:
 		var d := to.length()
 		if d > float(w["range"]) + 14.0:
 			continue
+		if d > 30.0 and not lvl.los(h.pos, e.pos):
+			continue          # сквозь сплошную стену не достать
 		if night.on and night.spares(self, e, float(w["range"])):
 			continue
 		if spin:
 			if d > float(w["range"]) + 24.0:
 				continue
-		elif _angle_diff(h.face, to.angle()) > float(w["arc"]) * 0.5 and d > 26.0:
+		elif _angle_diff(h.face, to.angle()) > float(w["arc"]) * 0.5 and _angle_diff(h.face, (to + Vector2(0, -34)).angle()) > float(w["arc"]) * 0.5 and d > 26.0:
 			continue
 		hit_any = true
 		var unaware: bool = e.state != "chase" and e.alert < 0.95
@@ -4146,13 +4157,14 @@ func _hurt_enemy(e: Enemy, dmg: int, dir: Vector2, stun: float) -> void:
 	if _is_civ(e):
 		_hurt_civ(e, dmg, dir, stun)
 		return
-	if _shield_blocks(e, dir):
+	if dir != Vector2.ZERO and _shield_blocks(e, dir):
 		e.flash = 0.08
 		_sfx("block", e.pos)
 		_clash(e.pos+Vector2.from_angle(e.face)*22+Vector2.UP*40,e.face)
 		_fx_burst(e.pos + Vector2.from_angle(e.face) * 22.0 + Vector2(0, -40), 6, Color("cfe8ff"), 180.0, 0.25)
 		_float("Щит!", e.pos + Vector2(-20, -100), Color("cfe8ff"))
-		hero.kb = dir * -160.0
+		if e.pos.distance_to(hero.pos) < 150.0:
+			hero.kb = dir * -160.0
 		if e.state != "chase":
 			_set_chase(e)
 		return
@@ -4239,7 +4251,12 @@ func _set_chase(e: Enemy) -> void:
 	e.last_seen = hero.pos
 
 
-func _hurt_hero(dmg: int, from: Vector2) -> void:
+# от удара по площади спасает только перекат: рывок быстрый, но не щит
+func _rolled_away() -> bool:
+	return hero.roll_t > 0.0 and not hero.dodge in ["rush", "wallrun"]
+
+
+func _hurt_hero(dmg: int, from: Vector2, shield := true) -> void:
 	var h := hero
 	if net.swapped:
 		net.men.hurt(self, dmg, from)      # достали друга: что с ним стало, решит его игра
@@ -4250,7 +4267,7 @@ func _hurt_hero(dmg: int, from: Vector2) -> void:
 		GolemRide.shield(self, dmg, from)
 		return
 	# щит в руке держит удар спереди
-	if _stolen_active() and WEAPONS[h.weapon["id"]].get("block", false) and _angle_diff(h.face, (from - h.pos).angle()) < 1.0:
+	if shield and _stolen_active() and WEAPONS[h.weapon["id"]].get("block", false) and _angle_diff(h.face, (from - h.pos).angle()) < 1.0:
 		h.inv_t = 0.4
 		_clash(h.pos+Vector2.from_angle(h.face)*32+Vector2.UP*38,h.face)
 		_sfx("block", null)
@@ -4302,7 +4319,7 @@ func _pets_home() -> void:
 		return
 	for a in hero.pets:
 		if a.get("own", false):
-			pen.append({"kind": a["kind"], "owner": a["owner"], "hid": int(a.get("hid", 0)), "lv": int(a.get("lv", 1)), "own": true, "with": bool(a.get("with", false))})
+			pen.append({"kind": a["kind"], "owner": a["owner"], "hid": int(a.get("hid", 0)), "lv": int(a.get("lv", 1)), "own": bool(a.get("mine", true)), "with": bool(a.get("with", false))})
 	hero.pets = hero.pets.filter(func(a): return not a.get("own", false))
 
 
@@ -4312,7 +4329,7 @@ func _pets_out() -> void:
 		if pen[i].get("with", false):
 			var a: Dictionary = pen[i]
 			pen.remove_at(i)
-			hero.pets.append({"kind": a["kind"], "owner": a["owner"], "hid": a["hid"], "lv": int(a.get("lv", 1)), "own": true, "with": true, "pos": Vector2.ZERO})
+			hero.pets.append({"kind": a["kind"], "owner": a["owner"], "hid": a["hid"], "lv": int(a.get("lv", 1)), "own": true, "mine": bool(a.get("own", false)), "with": true, "pos": Vector2.ZERO})
 
 
 func _arrest(msg: String) -> void:
@@ -4326,6 +4343,9 @@ func _arrest(msg: String) -> void:
 	mode_t = 0.0
 	runs += 1
 	_scribe_day()
+	jail_news = ""
+	if not net.den.on(self):
+		_sentence()      # срок, розыск и убыток сразу: перезапуск на экране «Пойман» их не отменит
 	_save()
 	_say(msg, 6.0)
 
@@ -4392,6 +4412,8 @@ func _interact_target(include_house := false) -> Dictionary:
 			continue
 		var k: String = p["kind"]
 		if k in ["deco"]:
+			continue
+		if p.has("who") and p["who"].all(func(e): return e.dead or e.stun > 0.0):
 			continue
 		var d: float = h.pos.distance_to(p["pos"])
 		if p.get("grocer",false): d=minf(d,h.pos.distance_to(p.pos-Vector2(64,6)))
@@ -4731,7 +4753,11 @@ func _take_prop(p: Dictionary) -> void:
 	match p["kind"]:
 		"grocery":
 			var gid: String = p["good"]
-			_to_larder(gid)
+			stat["stolen"] += 1
+			if foreign:
+				_to_larder(gid)
+			else:
+				h.food_loot.append(gid)
 			_float("+ %s" % INGREDIENTS[gid][0], h.pos + Vector2(-30, -90), Color("f4d03f"))
 			return
 		"npc":
@@ -4996,7 +5022,8 @@ func _open_chest(p: Dictionary) -> void:
 
 
 # сдача добычи: всё, что вор вынес из района, переходит в тайник логова
-func _bank_loot(amount: int) -> void:
+# counts: это был выход на дело (считается вылазкой, двигает розыск и писца)
+func _bank_loot(amount: int, counts := true) -> void:
 	# Если в сумке нет места, донесённое оружие остаётся в отдельном слоте руки.
 	stock_hand = {}
 	if hero.weapon != null:
@@ -5011,7 +5038,11 @@ func _bank_loot(amount: int) -> void:
 		var room := maxi(0, _bank_cap() - bank)
 		bank_overflow = maxi(0, amount - room)
 		bank += mini(amount, room)
-	runs += 1
+	if counts:
+		runs += 1
+	for id in hero.food_loot:
+		_to_larder(id)
+	hero.food_loot = []
 	for cl in hero.new_clothes:
 		if not (cl in clothes_own):
 			clothes_own.append(cl)
@@ -5032,7 +5063,9 @@ func _bank_loot(amount: int) -> void:
 			story["letters"].append(lt)
 	hero.letters = []
 	# розыск: шумный забег поднимает, тихий опускает
-	if ever_chase or int(stat.get("caught", 0)) > 0:
+	if not counts:
+		pass
+	elif ever_chase or int(stat.get("caught", 0)) > 0:
 		heat += 1
 	else:
 		heat = maxi(0, heat - 1)
@@ -5043,7 +5076,8 @@ func _bank_loot(amount: int) -> void:
 	hero.found = []
 	smithy.iron += smithy.bag
 	smithy.bag = 0
-	_scribe_day()
+	if counts:
+		_scribe_day()
 	_save()
 
 
@@ -5402,7 +5436,7 @@ func _parry(e: Enemy) -> bool:
 	var h := hero
 	if not e.armed or h.dead or h.inv_t>0 or h.atk_hit or h.atk_t<=0 or h.atk_dur-h.atk_t>0.13:
 		return false
-	if _weapon_def().spr not in ["sickle","sword","shamshir","bl_sabre","dagger","pchak","bl_pchak"]:
+	if _weapon_def().spr not in ["sickle","sword","shamshir","bl_sabre","dagger","pchak","bl_pchak","bl_star"]:
 		return false
 	var toward := e.pos-h.pos
 	if _angle_diff(h.face,toward.angle())>0.88: return false
@@ -5454,11 +5488,26 @@ func _update_projs(dt: float) -> void:
 		_projectile_step(dt/steps)
 	fx.by = ""
 
+# высокая сплошная колонна (не ящик и не бочка: через них снаряд перелетает)
+func _in_pillar(at: Vector2) -> bool:
+	for pr in props:
+		if pr["name"] == "pillar":
+			for c in pr["cols"]:
+				if at.distance_to(pr["pos"] + c[0]) < float(c[1]):
+					return true
+	return false
+
+
 func _projectile_step(dt: float) -> void:
 	for p in projs:
 		p["pos"] += p["vel"] * dt
 		p["life"] -= dt
 		var t := lvl.tile_of(p["pos"])
+		if _in_pillar(p["pos"]):
+			p["life"] = 0.0
+			_sfx("stick", p["pos"], -4.0)
+			juice.dust(p["pos"] + Vector2(0, -float(p.get("lift", 0.0))), 3)
+			continue
 		if p.kind=="bolt":
 			var axis:Vector2=p.vel.normalized()
 			var point:Vector2=p.pos+Vector2.UP*p.lift
@@ -5499,7 +5548,7 @@ func _projectile_step(dt: float) -> void:
 				continue
 		if p["own"] == "hero":
 			for e: Enemy in enemies:
-				if e.dead:
+				if e.dead or e.job.has("jug") and e.job.get("step", "") == "smoke":
 					continue
 				var lift: float = p.get("lift", 0.0)
 				var hit: bool = (e.pos + Vector2(0, -22)).distance_to(p["pos"]) < 20.0
@@ -5528,6 +5577,8 @@ func _projectile_step(dt: float) -> void:
 					var unaware: bool = e.state != "chase" and e.alert < 0.95
 					if e.job.has("fool") and p["kind"] in ["stone", "ball"] and Fool.pelt(self, e):
 						pass       # дэв решил, что камень кинул стражник
+					elif p["kind"] == "stone" and _shield_blocks(e, (p["vel"] as Vector2).normalized()):
+						_hurt_enemy(e, int(p["dmg"]), (p["vel"] as Vector2).normalized(), 0.0)      # звякнул о щит
 					elif p["kind"] == "stone":
 						# камень оглушает; в погоню стражник бросается, только если уже видел вора
 						e.stun = float(p.get("stun", 1.6))
@@ -5537,7 +5588,7 @@ func _projectile_step(dt: float) -> void:
 						if not e.job.get("big", false):      # великана камнем не оглушить
 							_float("Оглушён", e.pos + Vector2(-30, -90), Color("cfe8ff"))
 						if not unaware:
-							_hurt_enemy(e, 1, p["vel"].normalized(), float(p.get("stun", 1.6)))
+							_hurt_enemy(e, int(p["dmg"]), p["vel"].normalized(), float(p.get("stun", 1.6)))
 						else:
 							e.alert = maxf(e.alert, 0.5)
 							e.last_seen = hero.pos
@@ -7108,16 +7159,29 @@ func _enter_lair() -> void:
 		_lair_say("Тайник полон: %d монет пропало. Нужен сундук." % bank_overflow)
 		bank_overflow = 0
 	if came == "dead":
-		# схватили: стража отводит вора в зиндан
-		heat += 1
-		var jd: int = int(DIFFS[difficulty]["jail"])
-		var lost := 0 if net.den.on(self) else int(float(bank) * float(DIFFS[difficulty]["bank_loss"]))
-		bank -= lost
-		_to_jail(jd, "Стража схватила вора и бросила в зиндан на %s.%s" % ["день" if jd == 1 else _days(jd), (" Из тайника растащили %d монет." % lost) if lost > 0 else ""])
+		if jail != null and jail_news != "":
+			_lair_say(jail_news)
+		else:
+			_sentence()
+			_lair_say(jail_news)
+		jail_news = ""
 	elif came == "win" and not scn and not foreign and randf() < _inspect_chance():
 		_start_inspect()
 	if not booting and not foreign:
 		_story_check()
+
+
+var jail_news := ""
+
+
+# схватили: стража отводит вора в зиндан
+func _sentence() -> void:
+	heat += 1
+	var jd: int = int(DIFFS[difficulty]["jail"])
+	var lost := 0 if net.den.on(self) else int(float(bank) * float(DIFFS[difficulty]["bank_loss"]))
+	bank -= lost
+	jail_news = "Стража схватила вора и бросила в зиндан на %s.%s" % ["день" if jd == 1 else _days(jd), (" Из тайника растащили %d монет." % lost) if lost > 0 else ""]
+	_to_jail(jd, jail_news)
 
 
 func _lair_say(text: String) -> void:
@@ -7891,7 +7955,7 @@ func _update_trade_sale(tr: Dictionary, m: Enemy, list: Array, rows: int, step: 
 			hero.trade = null
 		else:
 			_sell_item(m,it)
-	elif tr["citizen"] and inp["haggle"]:
+	elif tr["citizen"] and (inp["haggle"] or inp.get("throw",false)):
 		_haggle_deal(m,-1.0,it["i"])
 		if m.offer.get("done", false):
 			hero.trade = null
@@ -7993,6 +8057,7 @@ func _trade_buy() -> bool:
 	if not _apply_good(id, false, m):
 		return false
 	hero.coins -= price
+	hero.purse_left = maxi(0, hero.purse_left - price)
 	(p["goods"] as Array).remove_at(gi)
 	p["disc"].erase(id)
 	m.mood = minf(1.0, m.mood + 0.15)
@@ -8047,6 +8112,9 @@ func _apply_good(id: String, stolen: bool, m: Enemy) -> bool:
 			h.hp += 1
 			_float("Кольчуга: +1 сердце", h.pos + Vector2(-40, -90), Color("cfe8ff"))
 		"rare":
+			if id == "r_plan" and smithy.plan or id == "r_script" and SCRIPTS.keys().all(func(k): return k in scripts):
+				_say("Это ты уже знаешь: платить не за что.", 3.0)
+				return false
 			night.give(self, id)
 		"food":
 			var bad := false
@@ -8280,7 +8348,7 @@ func _draw_trade(c: CanvasItem) -> void:
 	c.draw_string(f, Vector2(r.position.x, r.position.y + 34), stt, HORIZONTAL_ALIGNMENT_RIGHT, r.size.x - 16, 18, sc)
 	c.draw_string(f, r.position + Vector2(16, 58), "Настроение", HORIZONTAL_ALIGNMENT_LEFT, -1, 14, Color(1, 1, 1, 0.6))
 	Frame.bar(c, Rect2(r.position.x + 110, r.position.y + 48, 120, 8), m.mood, Color("6cc98e") if m.mood > 0.45 else Color("e8a23a"))
-	c.draw_string(f, Vector2(r.position.x, r.position.y + 58), "у тебя %d монет" % hero.coins, HORIZONTAL_ALIGNMENT_RIGHT, r.size.x - 16, 15, Color("f4d03f"))
+	c.draw_string(f, Vector2(r.position.x, r.position.y + 58), ("с тайником %d монет" % _means() if hero.trade != null and hero.trade.get("citizen", false) and _means() > hero.coins else "у тебя %d монет" % hero.coins), HORIZONTAL_ALIGNMENT_RIGHT, r.size.x - 16, 15, Color("f4d03f"))
 	var y0 := r.position.y + 68
 	if hero.sell != null:
 		# торговец узнал вещь: что ответишь?
@@ -8649,7 +8717,17 @@ func _loot_total() -> int:
 
 
 func _can_use_hatch() -> bool:
-	return streets.cargo or _loot_total() > 0 or not hero.furn.is_empty() or not hero.found.is_empty() or not hero.pets.is_empty() or not hero.letters.is_empty()
+	var h := hero
+	return streets.cargo or h.coins > h.purse_left or trophies > 0 or smithy.bag > 0 or not h.bag.is_empty() or not h.furn.is_empty() or not h.found.is_empty() \
+		or not h.letters.is_empty() or not h.new_clothes.is_empty() or not h.food_loot.is_empty() or h.pets.any(func(a): return not a.get("own", false)) or _new_arms()
+
+
+# есть ли оружие, добытое на этой вылазке (не своё из дома и не купленное)
+func _new_arms() -> bool:
+	var list: Array = hero.inv.filter(func(it): return it["k"] == "weapon")
+	if hero.weapon != null:
+		list.append(hero.weapon)
+	return list.any(func(w): return not w.get("old", false) and not String(w.get("src", "")).begins_with("bought:"))
 
 
 # что можно продать: ценности из мешка и оружие в руках (если такое продают на ярмарке)
@@ -8705,11 +8783,25 @@ func _remove_sold(it: Dictionary) -> bool:
 	if it["src"] == "bag":
 		h.bag.remove_at(_sale_inventory_index(it))
 	else:
+		if h.weapon.get("old", false):
+			_unstock(h.weapon)
 		h.weapon = null
 		h.holster = false
 	if h.carry != null and h.carry["id"] == it["id"] and int(h.carry.get("tag", 0)) in [0, int(it.get("ref", {}).get("tag", 0))]:
 		h.carry = null
 	return true
+
+
+# вещь из дома ушла насовсем: деньги за неё уже потрачены, дома её больше нет
+func _unstock(w: Dictionary) -> void:
+	if not stock_hand.is_empty() and stock_hand["id"] == w["id"] and int(stock_hand["dur"]) >= int(w["dur"]):
+		stock_hand = {}
+		return
+	for i in stock_inv.size():
+		var s: Dictionary = stock_inv[i]
+		if s["k"] == "weapon" and s["id"] == w["id"] and int(s["dur"]) >= int(w["dur"]):
+			stock_inv.remove_at(i)
+			return
 
 
 func _sell_item(m: Enemy, it: Dictionary) -> bool:
@@ -9692,6 +9784,13 @@ func _clock_text() -> String:
 
 
 # перевести часы вперёд до нужного времени (через полночь — новый день)
+# отсидел день: и перед рассветом это уже следующее утро, а не то же самое
+func _next_morning() -> void:
+	if clock < DAY_START:
+		day_n += 1
+	_advance_clock_to(DAY_START)
+
+
 func _advance_clock_to(t: float) -> void:
 	if t < clock:
 		day_n += 1
@@ -9725,6 +9824,8 @@ func _civs_home() -> void:
 			if e.shop != null and e.shop["m"] != null and e.shop["m"].customer == e:
 				e.shop["m"].customer = null
 			e.shop = null
+			if e.job.has("hand"):
+				Caravan._drop(e)
 			e.gone = true
 			folk._go_home(e, 62.0)
 	enemies = enemies.filter(func(e): return not e.gone)
@@ -9911,6 +10012,9 @@ func _toggle_cloth(id: String) -> void:
 
 func _cloth_activate(id: String) -> bool:
 	if id in clothes_own:
+		if _stash_has("cloth", id):
+			_lair_say("Сначала достань из-под пола.")
+			return false
 		_toggle_cloth(id)
 		return true
 	var price: int = CLOTHES[id]["price"]
@@ -9961,9 +10065,9 @@ func _stash_activate(i: int) -> bool:
 			stash["coins"] = int(stash["coins"]) + put
 			_lair_say("Спрятал под пол %d монет (там %d из %d)." % [put, stash["coins"], STASH_COINS])
 		else:
-			var take := mini(50, int(stash["coins"]))
+			var take := mini(50, mini(int(stash["coins"]), maxi(0, _bank_cap() - bank)))
 			if take <= 0:
-				_lair_say("Под полом пусто.")
+				_lair_say("Под полом пусто." if int(stash["coins"]) <= 0 else "Тайник полон: класть некуда.")
 				return false
 			stash["coins"] = int(stash["coins"]) - take
 			bank += take
@@ -10019,6 +10123,7 @@ func _inspect_questions() -> Array:
 
 
 func _start_inspect() -> void:
+	_garden_sync()      # шерсть отросла за эти дни: сначала считаем, потом спрашиваем
 	var q := _inspect_questions()
 	if q.is_empty():
 		_lair_say("Был обыск: чисто.")
@@ -10214,7 +10319,7 @@ func _jail_act(k: int, roll: float = -1.0) -> bool:
 			if not night:
 				_lair_say("Копать можно только ночью, когда никто не слышит.")
 				return false
-			_advance_clock_to(DAY_START)
+			_next_morning()
 			if roll < 0.2:
 				jail["dig"] = 0
 				jail["days"] = int(jail["days"]) + 2
@@ -10226,6 +10331,8 @@ func _jail_act(k: int, roll: float = -1.0) -> bool:
 				_jail_free("Лаз вышел к арыку. Сбежал!", true)
 				return true
 			_jail_day(false)
+			if jail == null:
+				return true      # последняя ночь срока: выпустили раньше, чем докопал
 			_lair_say("Подкоп %d из %d." % [jail["dig"], DIG_NIGHTS])
 			return true
 	return false
@@ -10234,7 +10341,7 @@ func _jail_act(k: int, roll: float = -1.0) -> bool:
 # прошёл день в зиндане: срок меньше, голод больше, из логова тащат
 func _jail_day(skip_clock: bool = true) -> void:
 	if skip_clock:
-		_advance_clock_to(DAY_START)
+		_next_morning()
 	hunger = maxf(0.0, hunger - 25.0)
 	var lost := bank / 10
 	bank -= lost
@@ -10245,7 +10352,7 @@ func _jail_day(skip_clock: bool = true) -> void:
 	if int(jail["served"]) >= JAIL_ROB_DAY and not jail["robbed"]:
 		jail["robbed"] = true
 		_rob_lair()
-		msg += " Логово обнесли: осталось только то, что под полом."
+		msg += " Логово обнесли: пропали деньги из тайника и мебель. Под полом всё цело."
 	if int(jail["days"]) <= 0:
 		_jail_free(msg + " Срок вышел, вора отпустили.", false)
 		return
@@ -10285,6 +10392,8 @@ func _draw_jail_room(c: CanvasItem) -> void:
 func _inspection_consequence(kind: String) -> String:
 	if kind in ["uniform","animal"]:
 		return "Не поверят — заберут и отправят в зиндан."
+	if kind == "coins":
+		return "Не поверят — заберут половину денег. Два провала — зиндан."
 	return "Не поверят — вещь заберут. Два провала — зиндан."
 
 
@@ -10409,7 +10518,7 @@ func _garden_act(i: int) -> bool:
 			return true
 		"ripe":
 			pantry.append({"id": b["crop"], "day": day_n})
-			_lair_say("Собрал: %s. Лежит в запасах, но испортится через %s." % [CROPS[b["crop"]]["name"].to_lower(), _days(PANTRY_DAYS + (2 if _has_furn("dastarkhan") else 0))])
+			_lair_say("Собрал: %s. Лежит в запасах и не испортится ещё %s." % [CROPS[b["crop"]]["name"].to_lower(), _days(PANTRY_DAYS + (2 if _has_furn("dastarkhan") else 0) + (1 if _pen_has("cat") else 0))])
 			beds[i] = {"crop": "", "grow": 0, "dry": 0, "watered": 0, "rot": false}
 			_save()
 			return true
@@ -10445,6 +10554,11 @@ func _eat_pantry() -> bool:
 
 func _pen_cap() -> int:
 	return PEN_CAP if "pen" in rooms_open else 1
+
+
+# этот зверь уже у вора: в загоне или идёт рядом
+func _have_beast(kind: String, owner: String) -> bool:
+	return (pen + (hero.pets if hero != null else [])).any(func(a): return a["kind"] == kind and String(a.get("owner", "")) == owner)
 
 
 func _pen_has(kind: String) -> bool:
@@ -10486,6 +10600,9 @@ func _pen_hide_mark(i: int) -> bool:
 func _pen_sell(i: int) -> bool:
 	var a: Dictionary = pen[i]
 	var an: Dictionary = ANIMALS[a["kind"]]
+	if int(a["hid"]) != 0 and not net.den.on(self) and bank + int(an["price"]) > _bank_cap():
+		_lair_say("Тайник полон: сначала освободи место под %d монет." % an["price"])
+		return false
 	pen.remove_at(i)
 	pen_sel = clampi(pen_sel, 0, maxi(0, pen.size() - 1))
 	if int(a["hid"]) == 0:
@@ -10993,6 +11110,7 @@ func _return_to_title_from_pause() -> void:
 		return
 	menu.settle()
 	school.quit(self)
+	den.cancel(self)
 	houses.leave(self, Vector2.INF, true)
 	_pets_home()
 	_save()
@@ -13290,6 +13408,7 @@ func _run_scenarios() -> void:
 	god = old_god
 	var saved31 = JSON.parse_string(FileAccess.get_file_as_string(save_path))
 	rob31 = rob31 and mode == "dead" and saved31["story"]["ending"] == ""
+	jail = null      # приговор записывается уже в миг ареста, а сценарию дальше нужен свободный вор
 	_new_run()
 	rob31 = rob31 and pending_ending == ""
 	_ring_taken("rob")
