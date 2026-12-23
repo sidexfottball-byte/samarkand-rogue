@@ -29,6 +29,15 @@ const LOOK := {
 	"warhammer": ["e6edf4", "8a9cb8", "3e4a6a", "a8683a", 48.0, 5.0, 0.70, {"grain": CLOD}],
 	"halberd": ["eef6fa", "8fa6ba", "4d5f86", "b06c3c", 38.0, 7.0, 0.66, {"split": 2.0}],
 	"sling": ["f0e0b8", "a88452", "5e4228", "5e4228", 10.0, 0.0, 0.0, {"grain": FINE}],
+	# новое (24.12)
+	"whip": ["fff0c8", "d08a48", "6a3424", "6a3424", 11.0, 0.0, 0.0, {"grain": FINE}],
+	"flail": ["f6e2b4", "a8683c", "4e2c2a", "56627e", 36.0, 6.0, 0.52, {"trait": 4, "grain": CLOD}],
+	"twin": ["f4ffff", "7fd8d4", "1f6a74", "1f7f86", 13.0, 0.0, 0.0, {"grain": FINE}],
+	"kard": ["fffbe8", "c4ccd4", "a07a34", "efe2c0", 17.0, 0.0, 0.0, {"trait": 5, "grain": FINE}],
+	"kisten": ["eef4ff", "7a8cb4", "33415e", "56627e", 30.0, 5.0, 0.58, {"trait": 4}],
+	"staff": ["fff2d0", "c08a50", "5e3a26", "2f9fa8", 17.0, 0.0, 0.0, {}],
+	"chekan": ["f4fafc", "8ea4bc", "3c4a66", "2fb8a0", 26.0, 0.0, 0.46, {}],
+	"claws": ["f4fffa", "a8d8c8", "3a6a5c", "7a4326", 26.0, 0.0, 0.0, {"split": 4.0, "grain": FINE}],
 	# краденое
 	"sabre": ["f4f8fc", "a4b2c4", "52607c", "8a2a34", 25.0, 0.0, 0.0, {}],
 	"pchak": ["f4fbff", "b9c8d4", "7a3440", "4a2c34", 14.0, 0.0, 0.0, {}],
@@ -61,7 +70,8 @@ const LOOK := {
 const DUST := {
 	"dagger": [0, 0, 0, ""], "kit_sabre": [2, 0, 0, ""], "shamshir": [1, 0, 4, "8effea"], "bulat": [2, 0, 5, "cfe0ff"], "my_pchak": [0, 0, 3, "7fe0d0"], "my_axe": [3, 3, 0, ""], "my_mace": [2, 2, 4, "ffd890"], "my_spear": [2, 0, 4, "9fe8e0"],
 	"sickle": [1, 0, 3, "7ff0dc"], "warhammer": [2, 2, 0, ""], "halberd": [4, 1, 3, "ffc880"], "sabre": [2, 0, 0, ""], "pchak": [0, 0, 3, "ffe6c0"], "axe": [3, 3, 0, ""], "mace": [2, 1, 5, "ffd060"], "spear": [2, 0, 3, "ffe6b8"],
-	"shield": [4, 0, 0, ""], "blade_pchak": [0, 0, 5, "ffd76a"], "blade_sabre": [2, 0, 8, "ffce54"], "blade_star": [1, 0, 8, "d8ccff"]}
+	"shield": [4, 0, 0, ""], "blade_pchak": [0, 0, 5, "ffd76a"], "blade_sabre": [2, 0, 8, "ffce54"], "blade_star": [1, 0, 8, "d8ccff"],
+	"whip": [0, 0, 3, "ffd28a"], "flail": [4, 3, 2, "ffb060"], "twin": [0, 0, 3, "8ff0ff"], "kard": [0, 0, 3, "ffe6a8"], "kisten": [2, 1, 4, "cfe0ff"], "staff": [3, 0, 0, ""], "chekan": [2, 2, 3, "ffd890"], "claws": [0, 0, 4, "9affc8"]}
 const LONG := {"arrow": 84.0, "bolt": 96.0, "stone": 54.0, "ball": 90.0}
 static var _names := {}
 
@@ -96,6 +106,14 @@ func hero(g, w: Dictionary, spin: bool) -> void:
 	else:
 		match id:
 			"spear", "my_spear", "shield": stab(g, h, id, reach, h.face)
+			"kard", "whip": stab(g, h, id, reach, h.face, 0.21 if id == "kard" else 0.16)
+			"chekan": chop(g, h, id, reach, h.face, arc)
+			"flail", "kisten", "staff": swing(g, h, id, reach, h.face, arc, -way if h.reverse_cut else way, 0.24)
+			"twin":
+				swing(g, h, id, reach, h.face, arc, -way if h.reverse_cut else way, 0.17)
+				if h.streak >= 2:
+					swing(g, h, id, reach * 0.84, h.face, arc * 0.9, way if h.reverse_cut else -way, 0.17, 38.0, 0.04)
+			"claws": swing(g, h, id, reach, h.face, arc, -way if h.reverse_cut else way, 0.19)
 			"warhammer", "mace", "my_mace": chop(g, h, id, reach, h.face, arc)
 			"axe", "my_axe":
 				if turn % 2 == 1:

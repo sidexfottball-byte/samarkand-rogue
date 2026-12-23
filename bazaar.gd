@@ -21,6 +21,8 @@ const SELLERS := [
 	["alley", 26.4, 12.4, {"name": "Щитник Тахир", "style": "smith", "goods": ["shield", "armor", "mace"]}],
 	["alley", 41.4, 12.4, {"name": "Сабельник Искандар", "style": "merchant", "goods": ["sabre", "spear", "axe"]}],
 ]
+# третья вещь у двух оружейников каждый день новая (feats.gd)
+const FRESH := ["whip", "kard", "staff", "twin", "kisten", "claws", "flail", "chekan"]
 const GEMS := [["Рубин", 52], ["Нитка жемчуга", 44], ["Бирюзовый перстень", 38]]
 # загон, выход, круг по площади вокруг фонтана, обратно в загон
 const RUN := [Vector2(24.0, 47.4), Vector2(23.6, 44.0), Vector2(23.6, 38.8), Vector2(24.8, 34.0), Vector2(24.8, 29.4), Vector2(29.0, 28.8), Vector2(39.0, 28.8), Vector2(43.4, 30.0),
@@ -41,7 +43,11 @@ static func add(g) -> void:
 	var day: bool = g._is_day()
 	for q in SELLERS:
 		if day:
-			g._trade_stall(q[1], q[2], q[3])
+			var who: Dictionary = q[3]
+			if q[0] == "alley":
+				who = who.duplicate(true)
+				who["goods"][2] = FRESH[(g.day_n * 2 + (1 if q[1] > 30.0 else 0)) % FRESH.size()]
+			g._trade_stall(q[1], q[2], who)
 	# ткани
 	for k in SILKS.size():
 		var v: Vector2 = SILKS[k]

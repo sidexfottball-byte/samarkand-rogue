@@ -14,6 +14,7 @@ var quiet := false
 var aim := Vector2(200, 0)
 var fixed := Vector2.INF
 var log := []
+var mid := Vector2.ZERO
 
 
 func _initialize() -> void:
@@ -51,6 +52,9 @@ func _step(line: String) -> void:
 		"at":
 			g.hero.pos = _v(w[1]) * 48.0
 			g.cam_f = g.hero.pos - Vector2(640, 380)
+		"by":      # by dx,dy — сдвинуть вора от того места, где стоит
+			g.hero.pos += _v(w[1])
+			g.cam_f = g.hero.pos - Vector2(640, 380)
 		"person":   # person имя — встать у жителя или гида
 			for e in g.town.people_all:
 				if String(e.job.get("dweller", "guide" if e.job.has("guide") else "")) == w[1]:
@@ -79,6 +83,35 @@ func _step(line: String) -> void:
 			var at: Vector2 = (g.hero.pos + Vector2(float(q[1]), float(q[2]))) / 48.0 - g.build_off
 			var e = g._enemy(q[0], at.x, at.y, [at], PI)
 			if q.size() > 3: g._set_chase(e)
+		"dummy":   # dummy вид,dx,dy[,hp] — стоит столбом и смотрит на вора: показать удар
+			var q := w[1].split(",")
+			var at: Vector2 = (g.hero.pos + Vector2(float(q[1]), float(q[2]))) / 48.0 - g.build_off
+			var e = g._enemy(q[0], at.x, at.y, [at], (Vector2(-float(q[1]), -float(q[2]))).angle())
+			e.state = "chase"
+			e.over_t = 999.0
+			e.hp = int(q[3]) if q.size() > 3 else 40
+			if q.size() > 4: e.job["brain"] = func(_g, _e, _dt): pass      # и без конуса взгляда
+		"stage":   # stage ярус — пустая комната подземелья при свете: сцена для ударов
+			g.deep.enter(g)
+			g.deep.floor_n = int(w[1])
+			g.deep._open(g)
+			g.deep.rooms[-1]["step"] = "open"
+			var b: Rect2i = g.deep.rooms[-1]["box"]
+			g.hero.pos = (Vector2(b.position) + Vector2(b.size) * 0.5) * 48.0 + Vector2(-110, 10)
+			g.cam_f = g.hero.pos - Vector2(560, 380)
+			g.title_t = 0.0
+			g.god = true
+			mid = g.hero.pos
+		"home": g.hero.pos = mid
+		"clean":   # пустая улица: ни стражи, ни прохожих рядом
+			g.enemies.clear()
+			g.projs.clear()
+			g.hero.weapon = null
+			g.hero.blade_on = ""
+			g.hero.atk_cd = 0.0
+			g.hero.streak = 0
+			g.fx.clear()
+			g.wanted = false
 		"foe":     # foe кости|телёнок..,dx,dy — ночная тварь рядом (prowl.gd)
 			var q := w[1].split(",")
 			g.Prowl.spawn(g, q[0], g.hero.pos + Vector2(float(q[1]), float(q[2])))

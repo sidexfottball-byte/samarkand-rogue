@@ -242,7 +242,7 @@ static func _strip(anim: String) -> Image:
 # оружие из Blender: полоса из 33 поворотов, сверху цвет, снизу карта света; null — такого нет
 const TURNS := 33
 static func arm(name: String) -> Image:
-	if not on:
+	if not on and not name in FRESH:
 		return null
 	var key := "arm/" + name
 	if not _strips.has(key):
@@ -252,11 +252,12 @@ static func arm(name: String) -> Image:
 
 # то же оружие лёжа: сумка, прилавок, земля
 static func icon(name: String) -> Image:
-	return _read("res://art/arms/icons/%s.webp" % name, true) if on and name in ICONS else null
+	return _read("res://art/arms/icons/%s.webp" % name, true) if on and name in ICONS or name in FRESH else null
+const FRESH := ["whip", "flail", "flail_bar", "twin", "kard", "kisten", "kisten_ball", "staff", "chekan", "claws"]      # этих до Blender не было: рисунок один и для F2
 
 
 const BUILT := ["gur_dome", "bibi_portal", "star_tower", "old_dome", "kiln", "balahana", "clay_hill"]      # большие здания (tools/blender/wonders.py)
-const ICONS := ["dagger", "pchak", "sword", "shamshir", "spear", "mace", "axe", "bow", "crossbow", "matchlock", "scatter", "halberd", "warhammer", "sickle", "sling", "shield", "bl_pchak", "bl_sabre", "bl_star"]
+const ICONS := ["dagger", "pchak", "sword", "shamshir", "spear", "mace", "axe", "bow", "crossbow", "matchlock", "scatter", "halberd", "warhammer", "sickle", "sling", "shield", "bl_pchak", "bl_sabre", "bl_star", "whip", "flail", "twin", "kard", "kisten", "staff", "chekan", "claws"]
 static func _read(path: String, webp: bool) -> Image:
 	var im: Image = null
 	if FileAccess.file_exists(path):
