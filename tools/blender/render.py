@@ -16,13 +16,15 @@ LIGHT = unit(v3(-0.55, -0.55, 0.72))
 out = sys.argv[sys.argv.index("--") + 1:]
 folder, names = out[0], out[1:]
 look = names.pop(0)[7:] if names and names[0].startswith("--look=") else ""     # одежда: на диск идёт только разница с голым вором
+torch = bool(names) and names[0] == "--torch" and bool(names.pop(0))              # факел в левой руке: разница с тем же вором без факела, папка look_torch
+whole = bool(names) and names[0] == "--full" and bool(names.pop(0))                 # одетый вор целиком в папку full_look: нужен, чтобы снять к нему факел
 who = names.pop(0)[6:] if names and names[0].startswith("--who=") else ""         # житель из people.py: полные кадры в папку с его именем
 if who:
     import people
     folder = os.path.join(folder, who); os.makedirs(folder, exist_ok=True)
     names = names or people.MOVES[who] or [n for n in moves.FRAMES if n != "idle" and n not in moves.EXTRA]      # без списка — всё, что ему нужно
 CALM = {"stride": "stroll"}                                                        # вор бегает, житель ходит
-sculpt = (lambda p: people.build(p, who)) if who else (lambda p: body.build(p, look))
+sculpt = (lambda p: people.build(p, who)) if who else (lambda p: body.build(dict(p, torch=torch), look))
 tmp = os.path.join(folder, "_%d.png" % os.getpid())
 
 for o in list(bpy.data.objects): bpy.data.objects.remove(o)
@@ -146,7 +148,7 @@ KINDS = {"full": lambda i: i > 0, "upper": lambda i: ~np.isin(i, body.LEGS), "fe
 OTHER = {"slash": "return_cut", "return_cut": "slash"}
 def mirror(mesh, grip, face):
     m = v3(-1, 1, 1); v, n, c, ids, f = mesh
-    return (v * m, n * m, c, ids, f), grip * m, {k: ([(a * m, b * m) for a, b in x] if k == "eyes" else ((x[0] * m, x[1] * m) if k in ("nose", "mouth") else x)) for k, x in face.items()}
+    return (v * m, n * m, c, ids, f), grip * m, {k: ([(a * m, b * m) for a, b in x] if k == "eyes" else ((x[0] * m, x[1] * m) if k in ("nose", "mouth", "tip") else x)) for k, x in face.items()}
 
 def save(px, path):
     h, w, _ = px.shape
@@ -157,7 +159,7 @@ def save(px, path):
 for name in names:
     move = CALM.get(name, name) if who else name
     # людям хватает половины кадров: у ударов 7 из 13, у дыхания 8 из 16
-    picks = list(range(0, moves.FRAMES[name], 2 if who and moves.FRAMES[name] in (13, 16) else 1)); n = len(picks); grips = {}; cells = {}
+    picks = list(range(0, moves.FRAMES[name], 2 if who and moves.FRAMES[name] in (13, 16) else 1)); n = len(picks); grips = {}; tips = {}; cells = {}
     parts = [[], [], [], [], [], []]; at = 0
     for fr, at_frame in enumerate(picks):
         # лицом к нам оружие держит та рука, что справа на экране: поза зеркальная, а удар берём встречный
@@ -171,6 +173,7 @@ for name in names:
             for box, x in zip(parts, (v2 + shift, c, np.stack([(n2 @ LIGHT) * .5 + .5, ids / 16.0, (v2 @ VIEW) / DEEP + .5], 1), ids, f + at, np.stack([n2[:, 0] * .5 + .5, (n2 @ UP) * .5 + .5, ids * 0.0], 1))): box.append(x)
             at += len(v)
             grips.setdefault(d, []).append([int(q) for q in np.floor(spot(R @ grip))])
+            if torch: tips.setdefault(d, []).append([int(q) for q in np.floor(spot(R @ face["tip"][0]))])
     v, c, data, ids, f, turn = (np.concatenate(x) for x in parts)
     strips = []; turns = []
     for kind in ("full", "upper", "feet")[:3 if name in ("stride", "prowl", "dash") else 2]:
@@ -180,19 +183,22 @@ for name in names:
             both = [picture(A[r][q], B[r][q], cells[r, q][0] if kind != "feet" else None, cells[r, q][1], T[r][q]) for q in range(n)]
             strips.append(np.hstack([x[0] for x in both])); turns.append(np.hstack([x[1] for x in both]))
     px = np.vstack(strips); nm = np.vstack(turns); h, w, _ = px.shape
-    if look:
-        was = bpy.data.images.load(os.path.join(folder, name + ".png")); was.colorspace_settings.name = "Non-Color"; was.alpha_mode = "CHANNEL_PACKED"
+    if whole: folder_out = os.path.join(folder, "full_" + look); os.makedirs(folder_out, exist_ok=True)
+    elif look or torch:
+        home = os.path.join(folder, "full_" + look) if torch and look else folder
+        was = bpy.data.images.load(os.path.join(home, name + ".png")); was.colorspace_settings.name = "Non-Color"; was.alpha_mode = "CHANNEL_PACKED"
         q = np.empty(w * h * 4, np.float32); was.pixels.foreach_get(q); q = q.reshape(h, w, 4)[::-1]; bpy.data.images.remove(was)
         px = np.round(px * 42) / 42                                # меньше оттенков: файл легче
         same = (np.abs(px - q) < .02).all(-1); gone = (q[..., 3] > .5) & (px[..., 3] < .5)
         px[same] = 0; px[gone] = (0, 0, 0, .1)                    # почти прозрачное значит «стереть»
-        was = bpy.data.images.load(os.path.join(folder, name + "_n.png")); was.colorspace_settings.name = "Non-Color"; was.alpha_mode = "CHANNEL_PACKED"
+        was = bpy.data.images.load(os.path.join(home, name + "_n.png")); was.colorspace_settings.name = "Non-Color"; was.alpha_mode = "CHANNEL_PACKED"
         q = np.empty(w * h * 4, np.float32); was.pixels.foreach_get(q); q = q.reshape(h, w, 4)[::-1]; bpy.data.images.remove(was)
         nm[(np.abs(nm - q) < .02).all(-1)] = 0; nm[gone] = (0, 0, 0, .1)
-        folder_out = os.path.join(folder, look); os.makedirs(folder_out, exist_ok=True)
+        folder_out = os.path.join(folder, look + "_torch" * torch if look else "torch"); os.makedirs(folder_out, exist_ok=True)
     else: folder_out = folder
     if who: px = np.round(px * 20) / 20
     save(px, os.path.join(folder_out, name + ".png")); save(nm, os.path.join(folder_out, name + "_n.png"))
-    if not look: json.dump(grips, open(os.path.join(folder, name + ".json"), "w"))
+    if torch: json.dump(tips, open(os.path.join(folder_out, name + ".json"), "w"))
+    elif not look and not whole: json.dump(grips, open(os.path.join(folder, name + ".json"), "w"))
     print("DONE", name, flush=True)
 if os.path.exists(tmp): os.remove(tmp)

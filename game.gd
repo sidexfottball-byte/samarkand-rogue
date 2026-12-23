@@ -245,6 +245,7 @@ const Caravan := preload("res://caravan.gd")
 const Koksaray := preload("res://koksaray.gd")
 const Tricks := preload("res://tricks.gd")
 const Leaps := preload("res://leaps.gd")
+const Torch := preload("res://torch.gd")
 const Fool := preload("res://fool.gd")
 const DISTRICTS := ["bazaar", "registan", "mahalla", "shahizinda", "palace", "school", "home", "koksaray", "gur", "bibi", "observatory", "craft", "caravan", "rich", "slums", "village", "oldgrave", "deep"]
 var GOAL_VALUE := {"bazaar": 100, "registan": 200, "mahalla": 150, "shahizinda": 180, "palace": 250, "school": 0}   # сколько стоит цель района при сдаче
@@ -306,6 +307,7 @@ class Hero:
 	var armor_cd := 0.0
 	var roll_cd := 0.0
 	var roll_dir := Vector2.RIGHT
+	var torch := 0          # факел: 0 нет, 1 за поясом, 2 горит в левой руке (torch.gd)
 	var breath := 1.0       # дыхание на рывок, сальто и прыжок от стены (leaps.gd)
 	var leap := {}          # откуда и куда летит
 	var after_t := 0.0      # только что встал из переката: ещё можно в рывок
@@ -490,6 +492,7 @@ var cam := Vector2.ZERO
 var cam_f := Vector2.ZERO
 var shake := 0.0
 # звук: пул проигрывателей, фон района, счётчик сыгранного (для проверок без звуковой карты)
+var torch := Torch.new()
 var ears := Ears.new()       # что звучит, с какой стороны и насколько громко
 var mus_player: AudioStreamPlayer = null
 var mus_ready := false        # музыка собирается в фоне после звуков
@@ -803,6 +806,17 @@ func _ready() -> void:
 				# --district=city:oldgrave --demo=foes[:ярус] — чудища подземелья рядом, каждое в своём движении
 				hero.coins = 0
 				deep.demo(self, int(parts[1]) if parts.size() > 1 else 3)
+			elif parts[0] == "torch":
+				# --district=city:oldgrave --demo=torch[:0 нет|1 за поясом|2 в руке][:ярус][:комната] — живое подземелье и факел
+				hero.torch = hero.coins
+				deep.enter(self)
+				if parts.size() > 2 and int(parts[2]) > 1:
+					deep.floor_n = int(parts[2])
+					deep._open(self)
+				if parts.size() > 3:
+					var b: Rect2i = deep.rooms[int(parts[3])]["box"]
+					hero.pos = Vector2(b.get_center()) * TS
+				hero.coins = 0
 			elif parts[0] == "night":
 				night.demo(self, hero.coins)
 			elif parts[0] == "fx":
@@ -2152,7 +2166,7 @@ func _kick(aim: Vector2) -> void:
 	h.atk_hit = true
 	_sfx("sw_kick", null, 0.0)
 	_noise(h.pos, 3.0 * _quiet_k(), true)
-	fx.smear.stab(self, h, "boot", KICK_RANGE, h.face, 0.17, 18.0)
+	fx.smear.swing(self, h, "boot", KICK_RANGE, h.face, 2.2, 1.0 if cos(h.face) >= 0.0 else -1.0, 0.18, 14.0)
 	_smash_around(KICK_RANGE, 2.2)
 	var best: Enemy = null
 	var bd := KICK_RANGE
@@ -2356,7 +2370,7 @@ func _p2_strike() -> void:
 	p2["cd"] = 0.45
 	p2["strike_t"] = 0.25
 	_sfx("sw_light", p2["pos"], 0.0)
-	fx.smear.swing(self, p2, "knife", 80.0, float(p2["face"]), 2.4)
+	fx.smear.swing(self, p2, "dagger", 80.0, float(p2["face"]), 2.4)
 	var pp: Vector2 = p2["pos"]
 	for e: Enemy in enemies:
 		if e.dead or _is_civ(e):
@@ -2721,6 +2735,7 @@ func _poll_input() -> void:
 	inp["cover"] = _jp(KEY_C)
 	inp["call"] = _jp(KEY_G)
 	inp["kick"] = _jp(KEY_V)
+	inp["torch"] = Input.is_key_pressed(KEY_R)
 	if coop:
 		_poll_p2()
 	inp["num"] = 0
@@ -2929,6 +2944,7 @@ func _update_play(dt: float) -> void:
 	if mode != "play":
 		return
 	_update_hero(dt)
+	torch.update(self, dt)
 	for e: Enemy in enemies:
 		var start := e.pos
 		net.men.run(self, e, dt)
@@ -3155,6 +3171,7 @@ func _fx_coins(pos: Vector2) -> void:
 func _draw_fx(c: CanvasItem) -> void:
 	juice.draw_low(c, _in_view)
 	fx.draw_low(self, c)
+	torch.draw_world(self, c)
 	for p in fx_parts:
 		var a: float = clampf(float(p["t"]) / float(p["life"]), 0.0, 1.0)
 		var col: Color = p["col"]
@@ -3292,6 +3309,7 @@ func _light_at(p: Vector2) -> float:
 			var d3 := ((p - _lantern_pos(e)) * Vector2(1.0, 1.3)).length()
 			var t3 := clampf(1.0 - d3 / 230.0, 0.0, 1.0)
 			l += t3 * t3 * 0.9
+	l += torch.light_at(self, p)
 	var sun := _sun_here()
 	if sun > 0.0:
 		# днём светло: тень только в переулке, а в хранилище полумрак; на рассвете и закате светлеет и темнеет
@@ -3850,6 +3868,7 @@ func _hero_strike() -> void:
 		h.charge = 0.0
 		if _quiet_takedown(62.0):
 			return
+		fx.smear.swing(self, h, "sling", 46.0, h.face - 0.6, 5.0, 1.0, 0.2, 52.0)
 		var sd := _shot_dir()
 		projs.append({"pos": h.pos + sd * 20.0, "vel": sd * (520.0 + 420.0 * k if live else 640.0), "dmg": 2 if k >= 1.0 else 1, "own": "hero", "kind": "stone", "life": 1.1, "stun": float(w["stun"]) * (0.5 + k), "lift": SHOT_LIFT if live else 0.0})
 		return
@@ -3930,6 +3949,7 @@ const FRAGILE := {
 	"urn": {"noise": 4.0, "sfx": "pot", "n": 14, "cols": [Color("c8794a"), Color("8f4a2c"), Color("e0a06a"), Color("2f7f8f")]},
 	"plant": {"noise": 4.0, "sfx": "pot", "n": 13, "cols": [Color("b8623a"), Color("7c3f28"), Color("4f8a3c"), Color("4a3226")]},
 	"crate": {"noise": 5.0, "sfx": "crate", "n": 15, "cols": [Color("a8713f"), Color("7a4c2a"), Color("d09a5c")]},
+	"oil_jar": {"noise": 4.0, "sfx": "pot", "n": 12, "cols": [Color("a8713a"), Color("7a4a24"), Color("2a160c"), Color("e8a838")]},
 	"barrel": {"noise": 5.0, "sfx": "crate", "n": 16, "cols": [Color("8a5a34"), Color("5f3b24"), Color("b98048"), Color("6d7486")]},
 }
 
@@ -3960,7 +3980,7 @@ func _smash(p: Dictionary, dir: Vector2) -> void:
 	var at: Vector2 = p["pos"]
 	p["broken"] = true
 	p["cols"] = []
-	var bits: Array = Pix.Props.shards(p["name"])      # вещь раскалывается на собственные куски
+	var bits: Array = Pix.Props.shards(p["name"] if p["name"] != "oil_jar" else "urn")      # вещь раскалывается на собственные куски
 	for b in bits:
 		juice.roll(at + b[1] * Vector2(1.0, 0.25), b[0], dir * 0.7 + (b[1] as Vector2) * 0.012, 24.0)
 	juice.chips(at + Vector2(0, -8), int(f["n"]) / (2 if bits.size() > 0 else 1), f["cols"], dir, 1.0, 26.0)
@@ -3972,6 +3992,8 @@ func _smash(p: Dictionary, dir: Vector2) -> void:
 			juice.roll(at, Pix.tex(what[k % 2]), dir, 20.0)
 	_sfx(f["sfx"], at, 0.0, 0.1)
 	_noise(at, float(f["noise"]), true)
+	if p["name"] == "oil_jar":
+		torch.spill(self, at)
 
 
 # вплотную со спины: тихо придушить, чем бы вор ни был вооружён
@@ -5017,6 +5039,8 @@ func _vision(e: Enemy) -> float:
 		vis *= 0.65
 	if hero.roll_t > 0.0:
 		vis *= 1.2
+	if Torch.lit(hero) and _sun_here() < 0.5:
+		vis *= 1.35          # огонь в темноте видно издалека
 	var rng := _sight(e) * vis
 	var near := d < 80.0
 	var ang := _angle_diff(e.face, to.angle())
@@ -5488,6 +5512,10 @@ var AIR := {"bazaar": Color(1.12, 1.02, 0.86), "registan": Color(0.99, 1.01, 1.0
 const HEARTH := {"bazaar": Color(1.0, 0.62, 0.27), "registan": Color(1.0, 0.68, 0.36), "mahalla": Color(1.0, 0.60, 0.26), "shahizinda": Color(1.0, 0.70, 0.40), "palace": Color(1.0, 0.55, 0.22)}
 var own_air := Color.WHITE
 func _sky_light() -> Color:
+	if lvl != null and lvl.key == "deep":
+		# под землёй неба нет: еле видный отсвет камня в цвет яруса, остальное — огонь
+		var hue: Array = _palette()["air"]
+		return Color(hue[0], hue[1], hue[2]) * Color(0.85, 0.98, 1.22) * Torch.DARK
 	var sun: float = air.sun
 	var moon := Color(0.42, 0.51, 0.90)
 	if lvl != null and lvl.season == 3:
@@ -5516,17 +5544,17 @@ func _update_lights() -> void:
 	light_mat.set_shader_parameter("zoom", 1.0 if home else zoom)
 	light_mat.set_shader_parameter("map_on", 0.0 if home else 1.0)
 	light_mat.set_shader_parameter("vignette", 0.42 if home else lerpf(0.32, 0.16, air.sun))
-	light_mat.set_shader_parameter("night", 1.0 if home else 1.0 - air.sun)
+	light_mat.set_shader_parameter("night", 1.0 if home or lvl.key == "deep" else 1.0 - air.sun)
 	if home:
 		light_mat.set_shader_parameter("sky", Vector3(0.46, 0.36, 0.42))
 		_lair_lights()
 		return
 	var sky := _sky_light()
 	light_mat.set_shader_parameter("sky", Vector3(sky.r, sky.g, sky.b))
-	var roof := Color(0.36, 0.34, 0.52).lerp(Color(0.70, 0.62, 0.60), air.sun)
+	var roof := Color(0.36, 0.34, 0.52).lerp(Color(0.70, 0.62, 0.60), air.sun) if lvl.key != "deep" else sky
 	light_mat.set_shader_parameter("shade", Vector3(roof.r, roof.g, roof.b))
 	light_mat.set_shader_parameter("fire", HEARTH.get(DISTRICTS[district], Color(1.0, 0.60, 0.27)))
-	var day := 1.0 - 0.62 * air.sun
+	var day := 1.0 - 0.62 * (air.sun if lvl.key != "deep" else 0.0)
 	light_mat.set_shader_parameter("power", Vector3(1.25 * day, 1.05 * day, 0.95 * (1.0 - air.sun)))
 	# в карте лежит всё неподвижное, здесь только то, что ходит и летает
 	dyn_lights = []
@@ -5544,7 +5572,6 @@ func _update_lights() -> void:
 				dyn_lights.append([Vector4(gp.x, gp.y, gl[1], gl[2]), Color(gl[3], 0.0)])
 	var hp := hero.pos - cam_view
 	if lvl.key == "deep":
-		dyn_lights.append([Vector4(hp.x, hp.y - 24.0, 380.0, 0.85), Color(1.0, 0.86, 0.66, 0.0)])     # внизу у вора свой огонёк
 		for e: Enemy in enemies:
 			if e.job.get("kind", "") == "spark" and not e.dead:
 				dyn_lights.append([Vector4(e.pos.x - cam_view.x, e.pos.y - cam_view.y - 34.0, 150.0, 0.8), Color(1.0, 0.62, 0.3, 0.0)])
@@ -5556,6 +5583,7 @@ func _update_lights() -> void:
 				dyn_lights.append([Vector4(e.pos.x + ahead.x - cam_view.x, e.pos.y + ahead.y - cam_view.y - (12.0 if low else 36.0), 88.0, (0.4 if low else 0.85) * beat), Color(0.5, 0.95, 0.9, 0.0)])
 	else:
 		dyn_lights.append([Vector4(hp.x, hp.y - 24.0, 150.0, 0.40), Color(0.86, 0.84, 0.92, 0.0)])
+	torch.lights(self, dyn_lights)
 	for p in projs:
 		var pp: Vector2 = p["pos"] - cam_view
 		dyn_lights.append([Vector4(pp.x, pp.y, 70.0, 0.35), Color(1.0, 0.85, 0.6, 0.0)])
@@ -5607,7 +5635,7 @@ func _grade() -> void:
 func _people_light() -> void:
 	var list := []
 	var fire: Color = HEARTH.get(DISTRICTS[district], Color(1.0, 0.60, 0.27))
-	var day := 1.0 - 0.8 * air.sun
+	var day := 1.0 - 0.8 * (air.sun if lvl.key != "deep" else 0.0)
 	for t: Vector2 in lvl.torches:
 		if _in_view(t, 260.0):
 			list.append([Vector4(t.x, t.y + 34.0, 330.0, 1.0 * day), fire])
@@ -5714,6 +5742,7 @@ func _draw_floor() -> void:
 	air.ground(self, floor_layer)
 	_ground_cracks(floor_layer)
 	fx.draw_marks(self, floor_layer)
+	torch.draw_floor(self, floor_layer)
 
 
 # то, что отразится в воде этого кадра
@@ -5898,6 +5927,7 @@ func _draw_marks() -> void:
 				_draw_mark(e)
 	if mode == "play":
 		Leaps.draw_breath(self, c)
+		torch.draw_top(self, c)
 	# подсказка у цели
 	if mode == "play" and not hero.dead and hero.steal == null and hero.pick == null and hero.trade == null and hero.hide == null and hero.faint_t <= 0.0:
 		var tg := _interact_target(true)
@@ -6226,6 +6256,9 @@ func _draw_hero() -> void:
 		face += TAU * smoothstep(0.0,1.0,1.0-h.atk_t/h.atk_dur)
 	var motion := h.step_dir if h.moving and not h.dead and h.kick_t<=0 and h.roll_t<=0 and h.cover_t<=0 and h.faint_t<=0 else Vector2.ZERO
 	hero_look = [style,anim if motion.is_zero_approx() else "upper_"+anim,frame,face]
+	var flame_back := torch.behind(self)
+	if flame_back:
+		torch.draw_hand(self)
 	# если вор смотрит от нас, оружие за телом
 	var back_view: bool = String(Pix.Thief.facing(Vector2.from_angle(face))[0]) in ["up", "ne"]
 	var rest_spear: bool = h.atk_t <= 0.0 and _stolen_active() and h.weapon["id"] == "spear" and h.carry == null
@@ -6272,6 +6305,8 @@ func _draw_hero() -> void:
 		_draw_hero_hold()
 	elif rest_spear and not back_view and not h.dead and h.roll_t <= 0.0 and h.steal == null and h.pick == null:
 		Pix.fist(c, _hand(style, anim, frame, face, h.pos), Color("e6a16c"))
+	if not flame_back:
+		torch.draw_hand(self)
 	if h.wet_t > 0.0:
 		# с мокрого халата капает
 		for k in 4:
@@ -9686,6 +9721,11 @@ func _wearing(id: String) -> bool:
 
 
 func _hero_style() -> String:
+	var look := _hero_dress()
+	return look + "_torch" if Torch.lit(hero) and look != "guard" and Pix.Hero3D.on else look
+
+
+func _hero_dress() -> String:
 	if worn.get("body","") in ["lamellar","leather"]:
 		return ("hero_doppi" if _wearing("doppi") else "hero")+"_"+worn.body
 	if _wearing("uniform"):

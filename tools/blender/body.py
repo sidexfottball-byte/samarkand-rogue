@@ -6,7 +6,7 @@ def rgb(h): return np.array([int(h[i:i + 2], 16) / 255 for i in (0, 2, 4)])
 INK, SILK, JADE, DEEP, GOLD = map(rgb, ("20192c", "36cfc3", "138987", "115064", "f6bc55"))
 SKIN, SHADE, HAIR, LOCK, GLINT = map(rgb, ("e6a16c", "b76747", "2c1b26", "472630", "7a3f2e"))
 BOOT, EDGE, LINEN, PANTS, VEST, NIGHT, RED = map(rgb, ("77403a", "af633b", "f1d8a4", "4a4e6b", "3f4c86", "262a50", "b8323c"))
-HEAD, HAIRS, TORSO, ARM_R, ARM_L, LEG_R, LEG_L, SCARF, SASH, POUCH, TAIL = range(1, 12)
+HEAD, HAIRS, TORSO, ARM_R, ARM_L, LEG_R, LEG_L, SCARF, SASH, POUCH, TAIL, BRAND = range(1, 13)
 LEGS = (LEG_R, LEG_L)
 
 def rx(a): c, s = cos(a), sin(a); return np.array([[1, 0, 0], [0, c, -s], [0, s, c]])
@@ -112,6 +112,7 @@ def arms(m, p, Rc, at, SLEEVE, EDGE, SKIN, pad=None, wide=7.0, rad=(2.7, 2.6, 2.
         m.tube([c - u * .9, c + u * .9], [2.7, 2.6], EDGE, part, cap=False)
         m.ball(hand + u * 0.6, (2.35, 2.35, 2.35), SKIN * tint, part)
         if part == ARM_R: grip = hand + u * 0.6
+        else: m.left = hand + u * 0.6
     return grip
 
 def lay(mesh, grip, face, p):
@@ -121,13 +122,13 @@ def lay(mesh, grip, face, p):
         up = v3(0, 0, .6 - mesh[0][:, 2].min()) if p["ground"] else v3(0, 0, max(0, .6 - mesh[0][:, 2].min())); mesh[0] = mesh[0] + up
         at = lambda q: R @ (q - c) + c + up
         grip = at(grip)
-        for k in ("nose", "mouth"): face[k] = (at(face[k][0]), R @ face[k][1])
+        for k in {"nose", "mouth", "tip"} & face.keys(): face[k] = (at(face[k][0]), R @ face[k][1])
         face["eyes"] = [(at(q), R @ d) for q, d in face["eyes"]]
     if p["fall"]:
         # падает навзничь: всё тело поворачивается вокруг пяток
         R = rx(-p["fall"]); up = v3(0, -25 * sin(p["fall"]), 5.5 * sin(p["fall"]))
         mesh[0] = mesh[0] @ R.T + up; mesh[1] = mesh[1] @ R.T; grip = R @ grip + up
-        for k in ("nose", "mouth"): face[k] = (R @ face[k][0] + up, R @ face[k][1])
+        for k in {"nose", "mouth", "tip"} & face.keys(): face[k] = (R @ face[k][0] + up, R @ face[k][1])
         face["eyes"] = [(R @ q + up, R @ d) for q, d in face["eyes"]]
     return mesh, grip, face
 
@@ -170,7 +171,14 @@ def build(p, look=""):
     bag = at(-7.2, 0.6, 1.2 + p["bag"])
     m.ball(bag, (1.9, 2.9, 3.0), BOOT * 1.1, POUCH, Rc); m.ball(bag + Rc @ v3(0.4, 0, 1.4), (1.8, 3.0, 1.6), EDGE, POUCH, Rc)
     m.ball(bag + Rc @ v3(1.9, -0.4, 0.8), (0.7, 0.8, 0.8), GOLD, POUCH)
+    if p.get("torch"):                       # факел в левой: рука поднята и чуть живёт вместе с движением
+        q = p["hand_l"]; p = dict(p, hand_l=(-13.4 + .10 * (q[0] + 8.8), 9.6 + .12 * (q[1] - 1.6), 6.4 + .12 * (q[2] + 10.8)))
     grip = arms(m, p, Rc, at, SLEEVE, EDGE, SKIN, VEST * 1.1 if plates else None)
+    wick = m.left
+    if p.get("torch"):
+        d = Rc @ unit(v3(.40, -.40, 1)); wick = m.left + d * 11.5; wood = rgb("6b4426")
+        m.tube([m.left - d * 5.5, m.left + d * 6.5], [1.15, 1.35], wood, BRAND, n=8)
+        m.tube([m.left + d * 5.4, m.left + d * 8.0, m.left + d * 10.6], [2.3, 2.8, 2.2], np.array([rgb("7a4a34"), rgb("3a2226"), rgb("b0502a")]), BRAND, n=10)
     # --- шея, голова
     neck = at(0, 0.3, 11.6)
     Rk = rz(p["look"]) @ rx(p["nod"]) @ rx(p["lean"] * 0.35)
@@ -222,5 +230,5 @@ def build(p, look=""):
         cs = np.repeat(col[None], 8, 0); cs[-1] = GOLD
         m.tube(pts, [1.5, 1.7, 1.8, 1.9, 2.0, 2.0, 1.9, 1.7], cs, TAIL, side=v3(0, 0, 1) if p["flow"] > .5 else v3(1, 0, 0), flat=0.45, n=10)
     eyes = [(hp(sgn * 4.1, 7.0, -0.8), Rk @ unit(v3(-sgn * 0.55, -1, 0))) for sgn in (1, -1)]
-    face = {"eyes": eyes, "nose": (hp(0, 9.3, -2.4), Rk @ v3(0, -1, 0)), "mouth": (hp(0, 7.8, -6.2), Rk @ v3(0, -1, 0)), "blink": p["blink"]}
+    face = {"eyes": eyes, "nose": (hp(0, 9.3, -2.4), Rk @ v3(0, -1, 0)), "mouth": (hp(0, 7.8, -6.2), Rk @ v3(0, -1, 0)), "tip": (wick, v3(0, 0, 1)), "blink": p["blink"]}
     return lay(m.done(), grip, face, p)

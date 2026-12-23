@@ -7,6 +7,7 @@ const TS := 48.0
 const PX := 1.5
 const Pix := preload("res://pix.gd")
 const Opt := preload("res://options.gd")
+var game = null                      # чья сцена: ставит step
 var smear = preload("res://smear.gd").new()      # толстые дуги махов
 const CAP := 240                    # частиц в слое, не больше
 const MARKS := 14                   # проломов и пятен на полу
@@ -16,7 +17,7 @@ const FOOT := {"flame": 12, "rubble": 18}        # сколько точек н�
 const EARTH := Color(0.86, 0.76, 0.64)
 const SMOKE := Color(0.50, 0.46, 0.52)
 const BLUE := Color("8fe0ff")
-enum {PUFF, SHOT, STONE, EMBER, PULL, LENS, RING}
+enum {PUFF, SHOT, STONE, EMBER, PULL}
 
 class Bit:
 	var k := 0
@@ -176,25 +177,15 @@ func shot(art: String, row: int, at: Vector2, life: float, wait := 0.0, flip := 
 	return b
 
 
-# росчерк в точке удара
+# росчерк и волна в точке удара: тот же рваный мазок, что у махов
 func lens(at: Vector2, ang: float, len: float, wide: float, col: Color, life := 0.15, slip := 0.0, wait := 0.0) -> void:
-	var b := _bit(high, LENS, at, life)
-	b.spin = ang
-	b.size = len
-	b.wide = wide
-	b.col = col
-	b.v = Vector2.from_angle(ang) * slip
-	b.wait = wait
+	if game != null and not off:
+		smear.gash(game, at, ang, len, wide, col, life, slip, wait)
 
 
 func ring(at: Vector2, from: float, to: float, col: Color, life := 0.28, wide := 4.0, wait := 0.0) -> void:
-	var b := _bit(high, RING, at, life)
-	b.size = from
-	b.spin = r(0, TAU)
-	b.turn = to
-	b.wide = wide
-	b.col = col
-	b.wait = wait
+	if game != null and not off:
+		smear.blast(game, at, from, to, col, life, wide, wait)
 
 
 # слетается к месту: кости в скелет, дым в кувшин
@@ -290,7 +281,8 @@ func land(g, at: Vector2, big: bool) -> void:
 func slam(g, at: Vector2, big: bool, n := 9) -> void:
 	var tint := ground(g, at)
 	mark(g, "crack", at, tint, 60.0)
-	ring(at, 12.0, 96.0 if big else 48.0, Color(1.0, 0.93, 0.78, 0.7), 0.16, 6.0 if big else 4.0)
+	if big:
+		ring(at, 12.0, 96.0, Color(_dusty(g, at).lightened(0.15), 1.0), 0.2, 7.0)
 	ring_dust(at, 14 if big else 7, 300.0 if big else 170.0, _dusty(g, at))
 	stones(at, n, tint, 0.85 if big else 0.6, Vector2.ZERO, 4.0)
 
@@ -476,21 +468,17 @@ func hit(g, e, dmg: int, dir: Vector2) -> void:
 	match by:
 		"cut":
 			var side: float = 1.0 if g.hero.combo % 2 else -1.0
-			lens(at, a + side * 1.05, 84.0 * k, 9.0 * k, Color("fff4d0"), 0.16)
 			if fine:
-				lens(at, a - side * 0.7, 96.0, 8.0, Color("ffd27a"), 0.2, 0.0, 0.04)
+				lens(at, a - side * 0.7, 88.0, 13.0, Color("ffd27a"), 0.18, 0.0, 0.03)
 			g.juice.sparks(at, a + side * 0.9, 5, Color("ffe6a8"), 0.9)
 		"pierce":
-			lens(at + dir * 14.0, a, 104.0 * k, 7.0, Color("fff8e4"), 0.14, 220.0)
-			ring(at - dir * 8.0, 4.0, 20.0, Color("ffe0a0"), 0.14, 3.0)
+			lens(at + dir * 14.0, a, 70.0 * k, 11.0, Color("ffe8b8"), 0.14, 220.0)
 			g.juice.sparks(at + dir * 16.0, a, 5, Color("ffe6a8"), 1.2)
 		"axe":
-			lens(at, a + 1.2, 78.0 * k, 17.0, Color("fff0d0"), 0.15)
-			lens(at, a - 0.25, 60.0 * k, 12.0, Color("ffb86a"), 0.2, 0.0, 0.03)
+			g.juice.sparks(at, a, 6, Color("ffc88a"), 1.1)
 			stones(at + Vector2(0, 40), 3, Color(0.9, 0.7, 0.5), 0.5, dir, 1.2)
 		"blunt":
-			ring(at, 10.0, 62.0 * k, Color("fff0c8"), 0.2, 7.0)
-			ring(at, 4.0, 36.0 * k, Color("ffb86a"), 0.26, 4.0, 0.04)
+			ring(at, 10.0, 52.0 * k, Color("ffd090"), 0.2, 6.0)
 			ring_dust(e.pos, 6, 150.0, _dusty(g, e.pos))
 		"shield":
 			ring(at - dir * 12.0, 14.0, 50.0, Color("cfe8ff"), 0.18, 6.0)
@@ -517,8 +505,8 @@ func hit(g, e, dmg: int, dir: Vector2) -> void:
 			puff(at, dir * 70.0, 0.5, Color(0.48, 0.74, 1.0, 0.7), false)
 	if e.hp <= 0 and by != "" and not e.job.has("kind"):
 		# добивающий удар
-		for i in 5:
-			lens(at, a + (i - 2) * 0.42, 76.0, 6.0, Color("ffe6a8"), 0.22, 260.0, 0.02)
+		for i in 3:
+			lens(at, a + (i - 1) * 0.7, 62.0, 11.0, Color("ffd890"), 0.2, 240.0, 0.02)
 		ring(at, 8.0, 54.0, Color("fff4d0"), 0.24, 5.0)
 		for i in 4:
 			puff(e.pos + Vector2(r(-14, 14), 0), dir * r(40, 120) + Vector2(0, -16), 0.6, _dusty(g, e.pos), i < 2)
@@ -533,8 +521,8 @@ func clash(at: Vector2, a: float) -> void:
 
 # щит принял удар: дуга перед вором
 func block(at: Vector2, a: float) -> void:
-	for k in 3:
-		lens(at + Vector2.from_angle(a) * (4.0 + k * 9.0), a + PI * 0.5, 66.0 - k * 14.0, 6.0, Color("bfe4ff"), 0.16, 0.0, k * 0.03)
+	for k in 2:
+		lens(at + Vector2.from_angle(a) * (4.0 + k * 11.0), a + PI * 0.5, 66.0 - k * 20.0, 12.0, Color("a8d4f4"), 0.18, 0.0, k * 0.03)
 
 
 # чужой удар: выпад копья или взмах
@@ -560,7 +548,6 @@ func hurt(g, from: Vector2) -> void:
 # третий удар саблей по кругу
 func whirl(g, at: Vector2, reach: float) -> void:
 	ring_dust(at, 11, reach * 2.6, _dusty(g, at))
-	ring(at + Vector2(0, -24), reach * 0.5, reach + 10.0, Color("fff0c0"), 0.24, 4.0)
 
 
 func roll(g) -> void:
@@ -610,6 +597,7 @@ func wall(g, p: Dictionary) -> void:
 # ---------- каждый кадр ----------
 
 func step(g, dt: float) -> void:
+	game = g
 	if lvl != g.lvl:
 		lvl = g.lvl
 		clear()
@@ -688,6 +676,9 @@ func _trails(g, dt: float) -> void:
 			if rng.randf() < dt * 26.0:
 				embers(f["pos"] + Vector2(0, -20), 1, BLUE if f.get("blue", false) else Color("ffb84a"), 30.0, 0.5, 16.0, -(f["vel"] as Vector2) * 0.3)
 	for p in g.projs:
+		if not p.has("tail"):
+			p["tail"] = true
+			smear.streak(g, p)
 		if rng.randf() < dt * 34.0 and p["kind"] in ["ball", "stone", "knife", "bolt"]:
 			var at: Vector2 = p["pos"] + Vector2(0, -float(p.get("lift", 0.0)))
 			if p["kind"] == "ball":
@@ -779,32 +770,6 @@ func draw_high(g, c: CanvasItem) -> void:
 			EMBER:
 				var s := b.size if left > 0.35 else 1.5
 				c.draw_rect(Rect2((b.p / PX).round() * PX, Vector2(s, s)), Color(b.col.lerp(Color.WHITE, maxf(0.0, left - 0.6)), minf(1.0, left * 2.2)))
-			LENS:
-				# острый с двух концов, тает к середине
-				var d := Vector2.from_angle(b.spin)
-				var side := d.orthogonal() * b.wide * 0.5 * left
-				var half := d * b.size * 0.5 * (1.12 - 0.25 * left)
-				# примитив, а не многоугольник: совсем тонкий росчерк Godot не может разбить на треугольники
-				var hue := Color(b.col, b.col.a * minf(1.0, left * 1.7))
-				c.draw_primitive(PackedVector2Array([b.p - half, b.p - half * 0.2 + side, b.p + half, b.p - half * 0.2 - side]), PackedColorArray([hue, hue, hue, hue]), PackedVector2Array())
-				c.draw_line(b.p - half * 0.8, b.p + half * 0.85, Color(1, 1, 1, minf(1.0, left * 1.7)), 1.5)
-			RING:
-				var u := 1.0 - left
-				# волна: четыре серпа, острые с концов
-				var rad := lerpf(b.size, b.turn, 1.0 - left * left)
-				var fat := b.wide * 1.7 * (1.0 - u * 0.75)
-				if rad < 5.0:
-					continue
-				var col := Color(b.col, b.col.a * minf(1.0, left * 1.5))
-				for q in 4:
-					var a0 := TAU * 0.25 * q + b.spin + 0.35 * sin(q * 2.7 + b.spin)
-					var long := TAU * 0.25 * (0.96 - 0.4 * u)
-					var pts := PackedVector2Array()
-					for i in 8:
-						pts.append(b.p + Vector2.from_angle(a0 + long * i / 7.0) * rad)
-					for i in range(6, 0, -1):
-						pts.append(b.p + Vector2.from_angle(a0 + long * i / 7.0) * maxf(rad - fat * sin(PI * i / 7.0), rad * 0.3))
-					c.draw_colored_polygon(pts, col)
 
 
 # летящий огонь джинна

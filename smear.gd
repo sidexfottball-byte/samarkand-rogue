@@ -5,66 +5,149 @@ extends RefCounted
 #   g.fx.smear.chop(кто, "mace", радиус, куда, раствор)                       сверху через голову, а по полу тонкая волна во весь раствор
 #   g.fx.smear.stab(кто, "spear", длина, куда)                                укол или толчок
 #   Smear.baked(c, "dev", "lift", t, место, взгляд)                           дуга, снятая с модели в Blender (tools/blender/smear.py)
-# Своё оружие добавь строкой в LOOK: край, тело, тень, древко, толщина, швы, доля головы.
+#   g.fx.smear.streak(g, снаряд, "arrow")                                   хвост за стрелой, камнем, ножом
+# У каждого оружия своя строка в LOOK: край, тело, тень, древко, толщина, швы, доля головы, дальше что особенного:
+#   trait 1 узор булата, 2 вязь, 3 звёзды, 4 зубья, 5 дол, 6 огонь; gem — цвет вязи и звёзд; split — рассечена на полосы; grain — лохмотья мельче или крупнее.
+# DUST: что летит с дуги — клубы пыли, камешки, искры и их цвет.
 const PX := 1.5
-const POOL := 14
+const POOL := 26
 const SOLID := 0.095                # столько дуга цельная
 const Pix := preload("res://pix.gd")
+const FINE := Vector2(0.34, 0.022)  # длинные нити
+const CLOD := Vector2(0.13, 0.055)  # крупные клочья
 const LOOK := {
-	"knife": ["f4fbff", "aebfce", "5a6a86", "74452c", 13.0, 0.0, 0.0],
-	"pchak": ["f4fbff", "b9c8d4", "4a2c34", "4a2c34", 16.0, 0.0, 0.0],
-	"sabre": ["f6fcff", "aebfce", "5a6a86", "8a2a34", 25.0, 0.0, 0.0],
-	"shamshir": ["dffcf4", "7fd8d0", "2f6f7c", "1f5a66", 23.0, 0.0, 0.0],
-	"blade": ["fff0b8", "9fdcd8", "2f5f8a", "24406e", 27.0, 0.0, 0.0],
-	"axe": ["eef6fa", "9fb2c2", "4f5f7a", "8a5434", 40.0, 6.0, 0.62],
-	"halberd": ["eef6fa", "8fa6ba", "4d6a86", "a8683a", 36.0, 7.0, 0.62],
-	"mace": ["ffe9a0", "e0a838", "8a5a24", "74452c", 38.0, 6.0, 0.66],
-	"hammer": ["dfeaf2", "8a9cb8", "465474", "a8683a", 46.0, 5.0, 0.68],
-	"sickle": ["d8fff6", "6fd8cc", "2f7f86", "a8683a", 21.0, 0.0, 0.0],
-	"spear": ["f4fbff", "c8a070", "7a4a2c", "a8683a", 17.0, 0.0, 0.0],
-	"shield": ["eef6fa", "c04a4c", "6a2834", "74452c", 52.0, 0.0, 0.0],
-	"boot": ["e8b07a", "a86444", "5a3030", "4a4e6b", 30.0, 0.0, 0.0],
-	"fist": ["ffd8a8", "d8905c", "8a4a38", "8a4a38", 26.0, 4.0, 0.0],
-	"claw": ["fff4e0", "d8c8b0", "7a5a48", "7a5a48", 15.0, 0.0, 0.0],
-	"wave": ["fff6e0", "d8ccb4", "8a7c74", "8a7c74", 9.0, 0.0, 0.0],
-	"bones": ["f2ffff", "a8d8e4", "3f6f8a", "9a4a2c", 28.0, 0.0, 0.0],
+	# своё оружие вора
+	"dagger": ["f4fbff", "b4c4d2", "566680", "74452c", 12.0, 0.0, 0.0, {"grain": FINE}],
+	"kit_sabre": ["fffdf0", "c2cfda", "5e6c86", "9a3038", 24.0, 0.0, 0.0, {"trait": 5}],
+	"shamshir": ["e4fff8", "84d8d0", "2c6a7a", "1f5a66", 21.0, 0.0, 0.0, {"trait": 5, "grain": FINE}],
+	"bulat": ["f0f6fa", "8794a4", "2e3444", "7a3a2c", 27.0, 0.0, 0.0, {"trait": 1}],
+	"my_pchak": ["f6fbff", "c4d2d8", "2f7a72", "2f7a72", 15.0, 0.0, 0.0, {"grain": FINE}],
+	"my_axe": ["f2f6f4", "9aa9b0", "5a4438", "a45a34", 42.0, 6.0, 0.60, {"trait": 4, "grain": CLOD}],
+	"sickle": ["d8fff6", "6fd8cc", "2f7f86", "a8683a", 19.0, 0.0, 0.0, {"trait": 4, "grain": FINE}],
+	"warhammer": ["e6edf4", "8a9cb8", "3e4a6a", "a8683a", 48.0, 5.0, 0.70, {"grain": CLOD}],
+	"halberd": ["eef6fa", "8fa6ba", "4d5f86", "b06c3c", 38.0, 7.0, 0.66, {"split": 2.0}],
+	"sling": ["f0e0b8", "a88452", "5e4228", "5e4228", 10.0, 0.0, 0.0, {"grain": FINE}],
+	# краденое
+	"sabre": ["f4f8fc", "a4b2c4", "52607c", "8a2a34", 25.0, 0.0, 0.0, {}],
+	"pchak": ["f4fbff", "b9c8d4", "7a3440", "4a2c34", 14.0, 0.0, 0.0, {}],
+	"axe": ["eaf0f4", "93a4b4", "4a566e", "8a5434", 38.0, 6.0, 0.58, {"grain": CLOD}],
+	"mace": ["ffeeb0", "e2aa3c", "8a5a24", "74452c", 38.0, 6.0, 0.66, {"grain": CLOD}],
+	"spear": ["f4fbff", "c8a070", "7a4a2c", "a8683a", 18.0, 0.0, 0.0, {"grain": FINE}],
+	"shield": ["eef6fa", "c04a4c", "6a2834", "74452c", 52.0, 0.0, 0.0, {}],
+	# зачарованные
+	"blade_pchak": ["fffbe0", "a8dcd0", "245a66", "24406e", 17.0, 0.0, 0.0, {"trait": 2, "gem": "ffd76a"}],
+	"blade_sabre": ["fff4c4", "8fcfd0", "1f4a72", "24406e", 29.0, 0.0, 0.0, {"trait": 2, "gem": "ffce54"}],
+	"blade_star": ["f0ecff", "6a6cc8", "24205e", "24406e", 30.0, 0.0, 0.0, {"trait": 3, "gem": "fff6c0"}],
+	"boot": ["ffc890", "c87848", "7a4032", "7a4032", 17.0, 0.0, 0.0, {}],
+	# чужое: сталь темнее, край тёплый, тень красная — видно, что бьют тебя
+	"foe_spear": ["ffe6c4", "c08a5c", "7a2f2c", "8a4a30", 21.0, 0.0, 0.0, {"grain": FINE}],
+	"foe_sabre": ["ffe8d0", "a8a4b8", "74303c", "8a2a34", 27.0, 0.0, 0.0, {}],
+	"foe_mace": ["ffdc90", "c8802c", "7a3422", "74452c", 40.0, 6.0, 0.66, {"grain": CLOD}],
+	"foe_shamshir": ["ffe0c0", "b89a8c", "6a2a4a", "5a2a3a", 23.0, 0.0, 0.0, {"trait": 5}],
+	"foe_knife": ["ffe8d8", "b8a8b0", "74303c", "5a2a2a", 13.0, 0.0, 0.0, {"grain": FINE}],
+	"fist": ["ffd8a8", "d8905c", "8a4a38", "8a4a38", 27.0, 4.0, 0.0, {}],
+	"claw": ["fff4e0", "e0c8a8", "8a4a40", "7a5a48", 24.0, 0.0, 0.0, {"split": 3.0, "grain": FINE}],
+	"bones": ["f2ffff", "8fd0e4", "2f5f8a", "5a7a8a", 27.0, 0.0, 0.0, {"trait": 6, "gem": "d8fff0"}],
+	# хвосты за тем, что летит
+	"arrow": ["fff2d8", "c89a64", "7a4a2c", "7a4a2c", 7.0, 0.0, 0.0, {"grain": FINE}],
+	"bolt": ["e0fff8", "6fd0c4", "2a6a74", "2a6a74", 9.0, 0.0, 0.0, {"grain": FINE}],
+	"stone": ["f0e8d8", "b0a290", "6a5e54", "6a5e54", 12.0, 0.0, 0.0, {"grain": CLOD}],
+	"ball": ["fff0c0", "f0a040", "8a3a24", "8a3a24", 10.0, 0.0, 0.0, {}],
+	"throw": ["f4fbff", "a8b8cc", "566680", "566680", 9.0, 0.0, 0.0, {"grain": FINE}],
+	"wave": ["fff6e0", "d8ccb4", "8a7c74", "8a7c74", 10.0, 0.0, 0.0, {}],
 }
-const OF := {"dagger": "knife", "pchak": "pchak", "bl_pchak": "pchak", "sword": "sabre", "shamshir": "shamshir", "bl_sabre": "blade", "bl_star": "blade", "axe": "axe", "halberd": "halberd", "mace": "mace",
-	"warhammer": "hammer", "sickle": "sickle", "spear": "spear", "shield": "shield"}
+const DUST := {
+	"dagger": [0, 0, 0, ""], "kit_sabre": [2, 0, 0, ""], "shamshir": [1, 0, 4, "8effea"], "bulat": [2, 0, 5, "cfe0ff"], "my_pchak": [0, 0, 3, "7fe0d0"], "my_axe": [3, 3, 0, ""],
+	"sickle": [1, 0, 3, "7ff0dc"], "warhammer": [2, 2, 0, ""], "halberd": [4, 1, 3, "ffc880"], "sabre": [2, 0, 0, ""], "pchak": [0, 0, 3, "ffe6c0"], "axe": [3, 3, 0, ""], "mace": [2, 1, 5, "ffd060"], "spear": [2, 0, 3, "ffe6b8"],
+	"shield": [4, 0, 0, ""], "blade_pchak": [0, 0, 5, "ffd76a"], "blade_sabre": [2, 0, 8, "ffce54"], "blade_star": [1, 0, 8, "d8ccff"]}
+const LONG := {"arrow": 84.0, "bolt": 96.0, "stone": 54.0, "ball": 90.0, "knife": 66.0}
+static var _names := {}
 
 var list: Array = []                # живые махи: {node, who, off, t, life…}
-var free: Array = []                # листы, что ждут
+var free: Array = [[], []]          # листы, что ждут: в сцене под светом и поверх темноты
 var home: Node2D = null
+var game = null
 var off := false
 var turn := 0                       # который удар вора
 var rng := RandomNumberGenerator.new()
 
 
+# ключ оружия по его описанию
+static func of(g, w: Dictionary) -> String:
+	if _names.is_empty():
+		for id: String in g.WEAPONS:
+			_names[g.WEAPONS[id]["name"]] = id
+	var id: String = _names.get(w.get("name", ""), "sabre")
+	return id if LOOK.has(id) else "sabre"
+
+
 # удар вора: радиус и раствор берём у самого оружия
 func hero(g, w: Dictionary, spin: bool) -> void:
 	var h = g.hero
-	var kind := of(String(w["spr"]))
+	var id := of(g, w)
 	var reach := float(w["range"])
 	var arc := float(w["arc"])
 	var way := 1.0 if cos(h.face) >= -0.01 else -1.0
 	turn += 1
 	if spin:
-		swing(g, h, kind, reach, h.face + PI, TAU, 1.0, 0.24)
-	elif kind in ["spear", "shield"]:
-		stab(g, h, kind, reach, h.face)
-	elif kind in ["hammer", "mace"] or kind == "axe" and turn % 2 == 1:
-		chop(g, h, kind, reach, h.face, arc)
-	elif kind in ["halberd", "axe"]:
-		swing(g, h, kind, reach, h.face, arc, way, 0.24)
-	elif kind == "sickle":
-		swing(g, h, kind, reach, h.face, arc, -way)
-	elif kind == "knife" and h.combo == 0 and g.kit == "knife":
-		swing(g, h, kind, reach, h.face, arc, 1.0, 0.18)
-		stab(g, h, "knife", reach, h.face, 0.2)                     # третий удар — выпад
+		swing(g, h, id, reach, h.face + PI, TAU, 1.0, 0.25)
 	else:
-		swing(g, h, kind, reach, h.face, arc, -1.0 if h.reverse_cut or kind == "knife" and h.combo == 2 else 1.0, 0.18 if kind in ["knife", "pchak"] else 0.21)
-		if w.has("double") or w["spr"] == "pchak":
-			swing(g, h, kind, reach * 0.86, h.face, arc * 0.8, 1.0 if h.reverse_cut else -1.0, 0.18, 34.0, 0.06)      # второй укол следом
+		match id:
+			"spear", "shield": stab(g, h, id, reach, h.face)
+			"warhammer", "mace": chop(g, h, id, reach, h.face, arc)
+			"axe", "my_axe":
+				if turn % 2 == 1:
+					chop(g, h, id, reach, h.face, arc)
+				else:
+					swing(g, h, id, reach, h.face, arc, way, 0.24)
+			"halberd": swing(g, h, id, reach, h.face, arc, way, 0.25)
+			"sickle": swing(g, h, id, reach, h.face, arc, -way)
+			"dagger":
+				swing(g, h, id, reach, h.face, arc, -1.0 if h.combo == 2 else 1.0, 0.18)
+				if h.combo == 0 and g.kit == "knife":
+					stab(g, h, id, reach, h.face, 0.2)                     # третий удар — выпад
+			"pchak", "my_pchak":
+				swing(g, h, id, reach, h.face, arc, 1.0, 0.18)
+				swing(g, h, id, reach * 0.86, h.face, arc * 0.8, -1.0, 0.18, 34.0, 0.06)      # второй укол следом
+			_: swing(g, h, id, reach, h.face, arc, -1.0 if h.reverse_cut else 1.0, 0.18 if id == "blade_pchak" else 0.22)
+	_spray(g, h, id, reach, h.face, TAU if spin else arc)
+
+
+# с дуги срывается своё: пыль с пола, камешки, искры
+func _spray(g, h, id: String, reach: float, a: float, arc: float) -> void:
+	var q: Array = DUST.get(id, [0, 0, 0, ""])
+	var fx = g.fx
+	for i in int(q[0]):
+		var d := Vector2.from_angle(a + rng.randf_range(-0.5, 0.5) * arc)
+		fx.puff(h.pos + d * reach * rng.randf_range(0.7, 0.95), d.orthogonal() * rng.randf_range(20, 60) + Vector2(0, -10), 0.45, fx._dusty(g, h.pos), false)
+	if q[1] > 0:
+		var d := Vector2.from_angle(a)
+		fx.stones(h.pos + d * reach * 0.8, q[1], fx.ground(g, h.pos + d * reach * 0.8), 0.4, d, 1.6)
+	for i in int(q[2]):
+		var d := Vector2.from_angle(a + rng.randf_range(-0.5, 0.5) * arc)
+		fx.embers(h.pos + Vector2(0, -28) + d * reach * rng.randf_range(0.75, 1.0), 1, Color(q[3]), 24.0, 0.5, 14.0, d.orthogonal() * 70.0)
+
+
+# хвост за снарядом: растёт из ствола или тетивы, не длиннее пути
+func streak(g, p: Dictionary) -> void:
+	var kind: String = p["kind"]
+	if not LONG.has(kind):
+		return
+	_start(g, p, "throw" if kind == "knife" else kind, 1, LONG[kind], (p["vel"] as Vector2).angle(), 1.0, 1.0, 0.30, float(p.get("lift", 0.0)), 0.0)
+	if not list.is_empty() and list[-1]["who"] is Dictionary and list[-1]["who"].get("vel") == p["vel"]:
+		list[-1]["from"] = p["pos"]
+
+
+# волна от удара: рваное кольцо
+func blast(g, at: Vector2, from: float, to: float, col: Color, life: float, wide: float, wait: float) -> void:
+	_start(g, {"pos": at}, "wave", 4, maxf(from, to), 0.0, 1.0, 1.0, life, 0.0, wait, col, wide * 2.3, from if from < to else to)
+
+
+# росчерк в точке удара
+func gash(g, at: Vector2, a: float, long: float, wide: float, col: Color, life: float, slip: float, wait: float) -> void:
+	_start(g, {"pos": at}, "wave", 5, long, a, 1.0, 1.0, life, 0.0, wait, col, wide * 1.5)
+	if not list.is_empty():
+		list[-1]["slip"] = Vector2.from_angle(a) * slip
 
 
 # чем машет стражник или разбойник: то же, что нарисовано у него в руке
@@ -84,6 +167,8 @@ static func arm(e) -> String:
 func foe(g, e, reach: float, half: float) -> void:
 	var a: float = (e.atk_dir as Vector2).angle()
 	var kind := arm(e)
+	if LOOK.has("foe_" + kind):
+		kind = "foe_" + kind
 	var way := 1.0 if cos(a) >= -0.01 else -1.0
 	match form(e):
 		"stab": stab(g, e, kind, reach, a)
@@ -106,21 +191,16 @@ static func form(e) -> String:
 	return row[int(e.cut) % row.size()]
 
 
-# чем бьёт: по картинке оружия
-static func of(spr: String) -> String:
-	return OF.get(spr, "sabre")
-
-
-func _node(g) -> Node2D:
+func _node(g, top: bool) -> Node2D:
 	if home != g.world:
 		home = g.world
-		free = []
+		free = [[], []]
 		list = []
-	if not free.is_empty():
-		return free.pop_back()
-	if list.size() >= POOL:
-		var old: Dictionary = list.pop_front()
-		return old["node"]
+	while list.size() >= POOL:
+		_drop(0)
+	var pile: Array = free[int(top)]
+	if not pile.is_empty():
+		return pile.pop_back()
 	var n := Node2D.new()
 	n.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	n.use_parent_material = false
@@ -130,29 +210,38 @@ func _node(g) -> Node2D:
 	n.draw.connect(func():
 		var s: float = n.get_meta("size", 0.0)
 		n.draw_rect(Rect2(-s, -s, s * 2.0, s * 2.0), n.get_meta("tint", Color.WHITE)))
-	home.add_child(n)
+	(g.world_top if top else g.world).add_child(n)
 	return n
 
 
-func _start(g, who, kind: String, mode: int, reach: float, a: float, span: float, sense: float, life: float, up: float, wait: float) -> void:
+func _start(g, who, kind: String, mode: int, reach: float, a: float, span: float, sense: float, life: float, up: float, wait: float, paint := Color(0, 0, 0, 0), wide := 0.0, inner := 0.0) -> void:
 	if off or who == null or not g._in_view(who.pos, 60.0):
 		return
-	var n := _node(g)
+	game = g
+	var top := mode >= 4                 # знак удара светится, оружие лежит под светом
+	var n := _node(g, top)
 	var q: Array = LOOK.get(kind, LOOK["sabre"])
+	var more: Dictionary = q[7]
 	var m: ShaderMaterial = n.material
 	for k in 4:
-		m.set_shader_parameter(["rim", "body", "deep", "haft"][k], Color(q[k]))
+		m.set_shader_parameter(["rim", "body", "deep", "haft"][k], Color(q[k]) if paint.a <= 0.0 else [paint.lightened(0.45), paint, paint.darkened(0.35), paint][k])
 	m.set_shader_parameter("mode", mode)
 	m.set_shader_parameter("reach", reach)
-	m.set_shader_parameter("band", float(q[4]))
+	m.set_shader_parameter("band", float(q[4]) if wide <= 0.0 else maxf(wide, 5.0))
+	m.set_shader_parameter("inner", inner)
+	m.set_shader_parameter("trait", int(more.get("trait", 0)))
+	m.set_shader_parameter("gem", Color(more.get("gem", "ffd76a")))
+	m.set_shader_parameter("split", float(more.get("split", 1.0)))
+	m.set_shader_parameter("grain", more.get("grain", Vector2(0.22, 0.035)))
 	m.set_shader_parameter("mid", a)
 	m.set_shader_parameter("span", span)
 	m.set_shader_parameter("sense", sense)
 	m.set_shader_parameter("segs", float(q[5]) * (span / 2.0 if mode in [0, 3] else 1.0))
 	m.set_shader_parameter("head", float(q[6]))
 	m.set_shader_parameter("seed", rng.randf_range(0.0, 9.0))
+	m.set_shader_parameter("own", is_same(who, g.hero))
 	n.set_meta("size", ceilf((reach + 4.0) / PX) * PX)
-	list.append({"node": n, "who": who, "up": up, "t": -wait, "life": life, "kind": kind, "mode": mode, "reach": reach, "a": a, "span": span})
+	list.append({"node": n, "top": top, "who": who, "up": up, "t": -wait, "life": life, "kind": kind, "mode": mode, "reach": reach, "a": a, "span": span})
 	_place(list[-1])
 	n.queue_redraw()
 
@@ -175,13 +264,22 @@ func stab(g, who, kind: String, reach: float, a: float, life := 0.19, up := 30.0
 
 func _place(q: Dictionary) -> void:
 	var n: Node2D = q["node"]
-	n.position = (((q["who"].pos as Vector2) - Vector2(0, q["up"])) / PX).round() * PX
 	var m: ShaderMaterial = n.material
 	var t: float = q["t"]
+	var at: Vector2 = q["who"].pos - Vector2(0, q["up"]) + q.get("slip", Vector2.ZERO) * maxf(t, 0.0)
+	if q.has("from"):
+		# хвост летит за снарядом и не длиннее его пути
+		var path: Vector2 = q["who"].pos - q["from"]
+		var long := clampf(path.length(), 6.0, q["reach"])
+		m.set_shader_parameter("reach", long)
+		at -= Vector2.from_angle(q["a"]) * long
+	n.position = (at / PX).round() * PX
+	if game != null:
+		m.set_shader_parameter("thief", game.hero.pos + Vector2(0, -34) - n.position)
 	n.visible = t >= 0.0
-	m.set_shader_parameter("grow", clampf(0.62 + t / 0.045 * 0.38, 0.62, 1.0))
+	m.set_shader_parameter("grow", 1.0 if q.has("from") else clampf(0.62 + t / 0.045 * 0.38, 0.62, 1.0))
 	# сперва цельная, потом рвётся
-	m.set_shader_parameter("ph", 0.42 * t / SOLID if t < SOLID else 0.42 + 0.58 * (t - SOLID) / maxf(0.01, float(q["life"]) - SOLID))
+	m.set_shader_parameter("ph", clampf(t / q["life"], 0.0, 1.0) if q["mode"] >= 4 else 0.42 * t / SOLID if t < SOLID else 0.42 + 0.58 * (t - SOLID) / maxf(0.01, float(q["life"]) - SOLID))
 
 
 func step(dt: float) -> void:
@@ -189,18 +287,21 @@ func step(dt: float) -> void:
 		var q: Dictionary = list[i]
 		q["t"] += dt
 		if q["t"] >= q["life"]:
-			q["node"].visible = false
-			free.append(q["node"])
-			list.remove_at(i)
+			_drop(i)
 		else:
 			_place(q)
 
 
 func clear() -> void:
-	for q in list:
-		q["node"].visible = false
-		free.append(q["node"])
-	list = []
+	while not list.is_empty():
+		_drop(0)
+
+
+func _drop(i: int) -> void:
+	var q: Dictionary = list[i]
+	q["node"].visible = false
+	free[int(q["top"])].append(q["node"])
+	list.remove_at(i)
 
 
 # ---------- дуга, снятая с самой модели ----------

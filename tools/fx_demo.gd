@@ -12,6 +12,8 @@ var worst := 0.0
 var draws := 0.0
 var most := 0
 const ARMS := ["sabre", "knife", "spear", "my_axe", "warhammer", "sickle", "halberd", "shield", "sling", "matchlock", "scatter", "crossbow", "bow", "roll", "clash", "block", "throw", "hurt"]
+const ROW := ["dagger", "kit_sabre", "kit_sabre2", "kit_sabre3", "shamshir", "bulat", "my_pchak", "my_axe", "sickle", "warhammer", "halberd", "sabre", "pchak", "axe", "axe2", "mace", "spear", "shield", "blade_pchak", "blade_sabre", "blade_star", "kick", "throw", "sling", "bow", "crossbow", "matchlock", "scatter"]
+const CUT := 24                     # кадров на оружие в листе: --demo=fx:arms:С,СКОЛЬКО[,город]
 const SPAN := 18                    # кадров на одно оружие
 
 
@@ -22,13 +24,16 @@ static func start(g, name: String, more: String) -> void:
 	g.fx_demo = d
 	g.hero.coins = 0
 	g.god = true
-	if name != "night":
+	if name != "night" and not (name in ["arms", "mobs"] and more.split(",").has("city")):
 		g.deep.enter(g)
 		g.deep.floor_n = 3
 		g.deep._open(g)
 		g.deep.rooms[-1]["step"] = "open"
 		var b: Rect2i = g.deep.rooms[-1]["box"]
 		d.mid = (Vector2(b.position) + Vector2(b.size) * 0.5) * TS
+	if name in ["arms", "mobs"]:
+		d._arms(g, more)
+		return
 	if name == "night":
 		g.night.demo(g, 1)               # --district=city:bazaar --clock=900
 		d.who = [g.night.dev]
@@ -96,7 +101,127 @@ static func start(g, name: String, more: String) -> void:
 	g.cam = g.cam_f.round()
 
 
+# лист оружия: вор стоит сам, бьёт настоящей мышью и клавишами
+var from_ := 0
+var side := 1.0
+func _arms(g, more: String) -> void:
+	from_ = int(more.split(",")[0])
+	var q := more.split(",")
+	if q.size() > 3:
+		g.deep.floor_n = int(q[3])
+	if mid == Vector2.ZERO:
+		mid = g.hero.pos
+	g.title_t = 0.0
+	g.kits_own = g.KIT_ORDER.duplicate()
+	g.scripts = ["ar", "fa"]
+	for id: String in g.BLADES:
+		g.blades_own[id] = {"read": true, "days": -1}
+	g.enemies.clear()
+	g.hero.pos = mid
+
+
+func _tap(ev: InputEvent, down: bool) -> void:
+	ev.pressed = down
+	Input.parse_input_event(ev)
+
+
+func _arm(g, n: int) -> void:
+	var id: String = ROW[(from_ + n / CUT) % ROW.size()]
+	var at := n % CUT
+	var h = g.hero
+	var key := id.rstrip("23")
+	var far: float = {"spear": 104.0, "halberd": 92.0, "sickle": 80.0, "throw": 170.0, "sling": 170.0, "bow": 170.0, "crossbow": 170.0, "matchlock": 170.0, "scatter": 130.0, "shamshir": 84.0}.get(key, 62.0)
+	if at == 0:
+		h.atk_t = 0.0
+		h.atk_cd = 0.0
+		h.kick_cd = 0.0
+		h.kb = Vector2.ZERO
+		h.knives = 3
+		g.projs = []
+		g.fx.clear()
+		g.juice.clear()
+		h.weapon = {"id": key, "dur": 9} if key in ["sabre", "pchak", "axe", "mace", "spear", "shield", "bow"] else null
+		h.blade_on = key if key.begins_with("blade_") else ""
+		h.blades = [key] if key.begins_with("blade_") else []
+		for k: String in g.KITS:
+			if g.KITS[k]["wid"] == key:
+				g.kit = k
+		h.last_kit = g.kit
+		h.combo = 1 if id == "kit_sabre2" else (2 if id == "kit_sabre3" else 0)
+		h.combo_t = 1.5
+		g.fx.smear.turn = 1 if id == "axe2" else 0
+		g.enemies.clear()
+		who = [g._enemy("guard", (h.pos.x + far) / TS, h.pos.y / TS, [])]
+		who[0].armed = false
+		who[0].hp = 30
+		g.cam_f = h.pos - Vector2(560, 380)
+		g.cam = g.cam_f.round()
+	who[0].stun = 1.0
+	who[0].state = "chase"
+	h.inv_t = 0.0
+	var p: Vector2 = who[0].pos + Vector2(0, -30)
+	var mm := InputEventMouseMotion.new()
+	mm.position = (p - g.cam_view) * g.zoom
+	Input.parse_input_event(mm)
+	g.get_viewport().warp_mouse(mm.position)
+	if key == "kick":
+		var e := InputEventKey.new()
+		e.keycode = KEY_V
+		e.physical_keycode = KEY_V
+		if at in [3, 5]: _tap(e, at == 3)
+	else:
+		var e := InputEventMouseButton.new()
+		e.button_index = MOUSE_BUTTON_RIGHT if key == "throw" else MOUSE_BUTTON_LEFT
+		e.position = mm.position
+		if at == 2 or at == (11 if key == "sling" else 4): _tap(e, at == 2)
+
+
+# лист врагов: каждый сам подходит и бьёт, вор стоит: --demo=fx:mobs:С,СКОЛЬКО
+const CROWD := ["guard", "watch", "shield", "gang:sabre", "gang:dagger", "gang:mace", "bare", "hound", "bones", "calf", "dev", "golem"]
+const LOOK_AT := 84
+func _mob(g, n: int) -> void:
+	var id: String = CROWD[(from_ + n / LOOK_AT) % CROWD.size()]
+	var h = g.hero
+	if n % LOOK_AT == 0:
+		g.enemies.clear()
+		g.fx.clear()
+		g.juice.clear()
+		h.pos = mid
+		h.kb = Vector2.ZERO
+		h.inv_t = 0.0
+		h.hp = 5
+		var at: Vector2 = h.pos + Vector2(-150, -20)
+		var e
+		if id in ["bones", "calf", "dev", "golem"]:
+			e = Foes.make(g, id, at, 3)
+			e.job["hop"] = 99.0
+			if id == "calf":
+				e.pos += Vector2(90, 0)
+			if id == "golem":
+				Foes.Golem._to(e, "walk")
+		else:
+			var gang := id.begins_with("gang")
+			e = g._enemy("guard" if gang or id == "bare" else id, at.x / TS, at.y / TS, [])
+			e.gang = gang
+			if gang:
+				e.wid = id.split(":")[1]
+			if id == "bare":
+				e.armed = false
+			e.state = "chase"
+			e.last_seen = h.pos
+		who = [e]
+		g.cam_f = h.pos - Vector2(700, 400)
+		g.cam = g.cam_f.round()
+	h.hp = 5
+
+
 func film(g, n: int) -> void:
+	if scene == "mobs":
+		_mob(g, n)
+		return
+	if scene == "arms":
+		_arm(g, n)
+		return
 	g.hero.inv_t = 0.5 if scene != "hero" else g.hero.inv_t
 	match scene:
 		"many":

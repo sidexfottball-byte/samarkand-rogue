@@ -23,12 +23,21 @@ if __name__ == "__main__":
         list(map(exact, jobs)); print("packed", len(jobs)); sys.exit()
     if what == "hero":                                                            # только переснятые движения вора, остальные как были
         grips = os.path.join(out, "grips.gd"); table = dict(re.findall(r'\t"(\w+)": (\{.*\}),\n', open(grips).read()))
-        for d in ("", "doppi", "chapan", "lamellar", "leather"):
+        tips = os.path.join(out, "tips.gd"); wick = dict(re.findall(r'\t"(\w+)": (\{.*\}),\n', open(tips).read())) if os.path.exists(tips) else {}
+        line = lambda g: json.dumps({k: [[min(61, max(0, x)), min(59, max(0, y))] for x, y in v] for k, v in g.items()})
+        for d in ("", "doppi", "chapan", "lamellar", "leather", "torch", "chapan_torch", "lamellar_torch", "leather_torch"):
+            if not os.path.isdir(os.path.join(src, d)): continue
             for f in sorted(os.listdir(os.path.join(src, d))):
                 if f.endswith("_n.png"): jobs.append((os.path.join(src, d, f), os.path.join(out, "n", d, f[:-6] + ".webp")))
                 elif f.endswith(".png") and not f.startswith("_"): jobs.append((os.path.join(src, d, f), os.path.join(out, d, f[:-4] + (".webp" if d else ".png"))))
                 elif f.endswith(".json") and not d:
-                    g = json.load(open(os.path.join(src, f))); table[f[:-5]] = json.dumps({k: [[min(61, max(0, x)), min(59, max(0, y))] for x, y in v] for k, v in g.items()})
+                    table[f[:-5]] = line(json.load(open(os.path.join(src, f))))
+                elif f.endswith(".json") and d == "torch": wick[f[:-5]] = line(json.load(open(os.path.join(src, d, f))))
+        if wick:
+            with open(tips, "w") as f:
+                f.write("extends RefCounted\n# Где фитиль факела в каждом кадре. Пишет tools/blender/pack_crowd.py hero, руками не править.\nconst TIP := {\n")
+                for k in sorted(wick): f.write('\t"%s": %s,\n' % (k, wick[k]))
+                f.write("}\n")
         list(map(exact, jobs))
         with open(grips, "w") as f:
             f.write("extends RefCounted\n# Где ладонь в каждом кадре. Пишут tools/blender/pack.gd и pack_crowd.py hero, руками не править.\nconst HAND := {\n")

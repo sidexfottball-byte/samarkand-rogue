@@ -5,6 +5,7 @@ extends RefCounted
 const Thief := preload("res://thief.gd")
 const Rig := preload("res://rig.gd")
 const Grips := preload("res://art/hero/grips.gd")
+const Tips := preload("res://art/hero/tips.gd")
 const Crowd := preload("res://art/people/grips.gd")
 const DIRS := ["down", "se", "right", "ne", "up"]
 const W := 62
@@ -30,6 +31,9 @@ static func frame(style: String, dir: String, anim: String, f: int) -> Array:
 	if not style.begins_with("hero"):
 		return []
 	var looks := style.split("_").slice(1)
+	var torch := "torch" in looks            # факел в левой руке: отдельный слой поверх одежды
+	if torch:
+		looks.remove_at(looks.find("torch"))
 	for l in looks:
 		if not l in LOOKS:
 			return []
@@ -61,14 +65,19 @@ static func frame(style: String, dir: String, anim: String, f: int) -> Array:
 			if over == null:
 				return []
 			_wear(art, over, i * W, row * H)
-	var map := _map(anim, i * W, row * H, looks)
+	var hot := _torch(looks) + "/" + anim if torch and part != 2 and Tips.TIP.has(anim) else ""
+	if hot != "":
+		var over := _strip(hot)
+		if over != null:
+			_wear(art, over, i * W, row * H)
+	var map := _map(anim, i * W, row * H, looks, hot)
 	if part != 2 and not (dir in ["up", "ne"] and anim in ["sip", "eat", "play"]):
 		_hold(art, anim, clampi(int(f / 8.0), 0, 3) if smooth else f, hand, map)
 	return [art, hand, map]
 
 
 # куда повёрнута каждая точка кадра (для people.gdshader) или null, если карты не сняты
-static func _map(anim: String, x: int, y: int, looks: Array) -> Image:
+static func _map(anim: String, x: int, y: int, looks: Array, hot := "") -> Image:
 	if not lit:
 		return null
 	var strip := _strip("n/" + anim)
@@ -80,7 +89,36 @@ static func _map(anim: String, x: int, y: int, looks: Array) -> Image:
 			var over := _strip("n/" + l + "/" + anim)
 			if over != null:
 				_wear(map, over, x, y)
+	if hot != "":
+		var arm_ := _strip("n/" + hot)
+		if arm_ != null:
+			_wear(map, arm_, x, y)
 	return map
+
+
+# рукав у каждой одежды свой, поэтому и слой с факелом свой
+static func _torch(looks: Array) -> String:
+	for l in ["chapan", "lamellar", "leather"]:
+		if l in looks:
+			return l + "_torch"
+	return "torch"
+
+
+# где фитиль в этом кадре, или null, если с факелом такого не снято
+static func tip(style: String, dir: String, anim: String, f: int):
+	if not on or not style.ends_with("_torch"):
+		return null
+	anim = anim.trim_prefix("upper_").trim_prefix("feet_")
+	var smooth := anim.begins_with("smooth_")
+	anim = anim.trim_prefix("smooth_")
+	if SAME.has(anim):
+		f = f % 4 * int(SAME[anim][1])
+		anim = SAME[anim][0]
+	if not Tips.TIP.has(anim):
+		return null
+	var list: Array = Tips.TIP[anim][dir]
+	var i := roundi(f / 24.0 * (list.size() - 1)) if smooth else posmod(f, list.size())
+	return Vector2(list[i][0], list[i][1])
 
 
 # житель, стражник, ребёнок: [картинка, ладонь] или пусто
