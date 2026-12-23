@@ -85,10 +85,11 @@ func film(g, n: int) -> void:
 			if j["step"] == "heap":
 				g._noise(h.pos, 3.4, true)
 			var go: Vector2 = want - h.pos
-			h.moving = go.length() > 6.0 and h.steal == null
-			if h.moving:
-				h.pos = g._slide(h.pos, go.limit_length(6.4), 13.0)
-				h.face = go.angle()
+			# шагает сама игра, как от клавиш: иначе вор едет с застывшими ногами
+			g.demo_move = go.normalized() if go.length() > 6.0 and h.steal == null else Vector2.ZERO
+			g.demo_aim = who.pos
+			if g.demo_move != Vector2.ZERO:
+				pass
 			elif j["step"] == "stuck" and not who.dead:
 				h.face = (who.pos - h.pos).angle()
 				if j["loose"] and h.steal == null and j["t"] > 0.3:

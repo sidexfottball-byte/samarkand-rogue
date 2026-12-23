@@ -618,6 +618,8 @@ var garden_sel := 0
 var seed_pick := "sabzi"
 var pen: Array = []           # животные в загоне: {"kind", "owner", "hid": дней скрыта примета (-1 навсегда, 0 видна)}
 var pen_sel := 0
+var demo_move := Vector2.ZERO  # для съёмки: идёт туда настоящим шагом, как от клавиш
+var demo_aim := Vector2.ZERO   # для съёмки: куда смотрит, вместо мыши
 var demo_sneak := false       # для снимков: вор всё время крадётся
 var dest := "bazaar"          # куда выходить из логова: Базар (потом Регистан) или Махалля      # днём у фонтана играет бахши, вокруг толпа
 
@@ -2690,7 +2692,7 @@ func _poll_input() -> void:
 		mv.y -= 1.0
 	if Input.is_key_pressed(KEY_S) or (Input.is_key_pressed(KEY_DOWN) and world_arrows):
 		mv.y += 1.0
-	inp["move"] = mv
+	inp["move"] = mv if demo_move.is_zero_approx() else demo_move
 	inp["sneak"] = Input.is_key_pressed(KEY_SHIFT) or demo_sneak
 	inp["roll"] = _jp(KEY_SPACE)
 	inp["interact"] = _jp(KEY_E)
@@ -2717,7 +2719,7 @@ func _poll_input() -> void:
 	var rmb := Input.is_mouse_button_pressed(MOUSE_BUTTON_RIGHT)
 	inp["throw"] = rmb and not prev_keys.get("rmb", false)
 	prev_keys["rmb"] = rmb
-	inp["aim"] = get_viewport().get_mouse_position() / zoom + cam_view
+	inp["aim"] = get_viewport().get_mouse_position() / zoom + cam_view if demo_aim.is_zero_approx() else demo_aim
 
 
 # ---------- главный цикл ----------
@@ -3567,6 +3569,8 @@ func _update_hero(dt: float) -> void:
 			speed *= 0.8
 		if h.atk_t > 0.0:
 			speed *= 0.45
+		if h.kick_t > 0.0:
+			speed *= 0.2       # стоит на одной ноге: иначе едет по земле без шагов
 		# торговец вцепился в вора и тянет товар к себе
 		for e: Enemy in enemies:
 			if e.type == "merchant" and not e.dead and e.state == "grab" and e.tug > 0.0:

@@ -126,8 +126,7 @@ func film(g, n: int) -> void:
 		"leap", "calf", "night":
 			if n == 0:
 				Foes.hop(g, who[0])
-			if n > 24 and n < 42 and scene != "night" or n > 24 and n < 40:
-				g.hero.pos += Vector2(-9, 2)      # вор успел отойти
+			g.demo_move = Vector2(-9, 2).normalized() if n > 24 and n < 62 else Vector2.ZERO      # вор успел отбежать, своими ногами
 			if n > 130:
 				who[0].job["step"] = "rest"
 				who[0].job["t"] = 0.0
