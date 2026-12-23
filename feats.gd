@@ -51,6 +51,7 @@ const LIST := {
 const LOOSE := ["bow", "crossbow", "gun", "scatter"]      # у стрельбы копится сразу
 const PCHAK := ["pchak", "my_pchak"]
 const CHAIN := ["whip", "flail", "kisten"]                 # гибкое: рисуется цепью, а не одной картинкой
+const STEP := 9.0                                          # толчок вслед за врагом
 const FLAIL_R := [82.0, 158.0]
 const FLAIL_LONG := 2.2                                    # за сколько раскрутится во всю ширь
 const FLAIL_MAX := 3.6                                     # дольше голова закружится
@@ -157,6 +158,11 @@ static func release(g, aim: Vector2) -> void:
 			h.combo = 0
 			h.spin = f["how"] in ["ring", "stars"]
 			h.reverse_cut = false
+			if f["how"] in ["one", "hush"]:
+				# враг отлетел от первого удара: вор делает шаг за ним
+				var e = _front(g, float(f["far"]) + 64.0)
+				if e != null:
+					h.kb = h.pos.direction_to(e.pos) * clampf((h.pos.distance_to(e.pos) - 56.0) * STEP, 0.0, 700.0)
 
 
 # удар, бросок или обморок сбивают замах
