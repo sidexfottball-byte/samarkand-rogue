@@ -1316,7 +1316,8 @@ func _draw_man(g, e) -> void:
 			c.draw_set_transform(e.pos + Vector2(0, -4), 0.0, Vector2(1.0, 0.35))
 			c.draw_arc(Vector2.ZERO, 24.0 + 4.0 * sin(g.time * 2.0 + e.pos.x), 0.0, TAU, 20, Color(0.85, 0.97, 1.0, 0.6), 2.0)
 			c.draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
-			g._spr_rig_clip(e.style, PI / 2.0, "idle", int(g.time * 5.0) % 16, e.pos + Vector2(0, 38.0 + 2.0 * sin(g.time * 1.5 + e.pos.x)), e.pos.y)
+			var who: String = ("bather2" if e.style in ["elder", "merchant", "changer"] else "bather") if Pix.Hero3D.on else e.style      # без одежды сняты только в Blender
+			g._spr_rig_clip(who, PI / 2.0, "breathe" if Pix.Hero3D.on else "idle", int(g.time * 5.0) % 16, e.pos + Vector2(0, 38.0 + 2.0 * sin(g.time * 1.5 + e.pos.x)), e.pos.y)
 			return
 		var beat := int(g.time * 6.0 + e.pos.x) % 60
 		g._spr_rig_clip(e.style, e.face, "sip" if beat < 20 else "breathe", beat, e.pos + Vector2(0, -16), e.pos.y - 36.0)

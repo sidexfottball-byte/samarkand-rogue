@@ -16,6 +16,10 @@ def styles():
         for flag in ("skirt", "mustache", "vest", "kid"): res[name][flag] = ('"%s": true' % flag) in inner
     return res
 STYLES = styles()
+# купальщики в бане: голые плечи и полотенце на поясе, в rig.gd их нет, без Blender в воде сидят в своём
+def bare(src, towel, stripe, **more):
+    s = dict(STYLES[src]); skin = s["skin"] * 1.04; s.update(robe=towel, trim=stripe, sash=towel, buckle=towel, sleeve=skin, shirt=skin, pants=skin, boots=skin, vest=True, skirt=False, hat="hair"); s.update(more); return s
+STYLES["bather"] = bare("citizen2", rgb("efe6d4"), rgb("c0483a")); STYLES["bather2"] = bare("elder", rgb("e4ecec"), rgb("2f8fa8"))
 
 # подол: сколько точек от плеч вниз; stout — полнота; beard — длина бороды; mood — бровь (1 суровая, 2 густая)
 KIT = {
@@ -28,6 +32,7 @@ KIT = {
     "girl": dict(cloth="ikat", long=21, stout=-1, woman=True, kid=True, beads=True, braids=True),
 }
 
+KIT["bather"] = dict(cloth="bare", long=17); KIT["bather2"] = dict(cloth="bare", long=17, stout=1, beard=6, old=True)
 # какие движения кому снимать
 FOLK = "breathe stride dash hurt die alert steal doze sip point beckon play slash stab eat".split()
 GAZERS = ("citizen", "citizen2", "citizen_w", "elder")              # стоят в толпе у каната и смотрят вверх
@@ -36,6 +41,7 @@ FIGHT = "breathe stride dash hurt die alert steal doze sip point search yawn war
 SCARF = {"trader_w": (rgb("e9dcc4"), rgb("b8324a"), rgb("2a5f8a"), rgb("8a2050")), "citizen_w": (rgb("35639f"), rgb("f2e4bc"), rgb("d0583a"), rgb("b8402e"))}
 MOVES = {w: FOLK for w in KIT} | {w: FIGHT for w in ("captain", "shield", "watch", "bandit")} | {"archer": FIGHT + ["drawbow"], "dervish": FOLK + ["sit"], "saqqo": FOLK + ["pour"], "dorboz": FOLK + ["balance"], "boy": FOLK + ["fly", "look"], "girl": FOLK + ["fly", "look"], "citizen2": FOLK + "prowl crouch pick search warm yawn".split(),
     "guard": None}                    # форму стражника надевает вор: ей нужны все движения
+MOVES["bather"] = MOVES["bather2"] = ["breathe", "sip"]
 for w in GAZERS: MOVES[w] = MOVES[w] + ["look"]
 
 def tone(c, k):
@@ -45,6 +51,7 @@ def tone(c, k):
 def cloth(kind, st, i, j, front):
     """узор ткани: i — точки вокруг тела от середины груди, j — от плеч вниз; тот же, что рисовал thief.gd"""
     robe, trim = st["robe"], st["trim"]
+    if kind == "bare": return st["sleeve"] if j < 9.4 else (trim if j in (13, 15) else robe)
     if kind == "stripe":
         m = int(i + 48) % 6
         return robe if m < 3 else (tone(robe, -.26) if m == 3 else (tone(trim, -.12) if m == 4 else tone(robe, .14)))
@@ -147,7 +154,7 @@ def build(p, who):
     sleeve = st["sleeve"] if st["vest"] and "sleeve" in st else (tone(robe, .08) if kind != "leather" or who != "bandit" else tone(robe, .2))
     wide = 7.2 + fat * .8 - (1.0 if woman else 0)
     rad = (2.7, 2.7, 2.8, 2.9) if woman or who in ("elder", "emir", "changer") else ((2.5, 2.4, 2.3, 2.0) if kid or kit.get("slim") else (2.8, 2.7, 2.6, 2.2))
-    grip = body.arms(m, p, Rc, at, sleeve, trim, skin, tone(st["trim"], -.12) if kind == "mail" else None, wide, rad)
+    grip = body.arms(m, p, Rc, at, sleeve, sleeve if kind == "bare" else trim, skin, tone(st["trim"], -.12) if kind == "mail" else None, wide, rad)
     if kit.get("staff"):
         if p["splay"]:                                                # сидит: посох на плече, в правой чаша
             m.tube([at(-8.6, 3.4, -7), at(-9.6, 1.0, 4), at(-10.4, -2.0, 25)], [.9, .9, .9], rgb("7a5232"), GEAR, n=7)

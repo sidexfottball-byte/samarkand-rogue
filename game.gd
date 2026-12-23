@@ -5583,8 +5583,9 @@ func _mirror_prop(p: Dictionary) -> void:
 	if nm in ["stall", "lampstand", "pillar", "tut", "barrel", "hbarrel", "plant", "jug", "crate"] and puddles.near(p["pos"]) and air.outside(self, p["pos"]):
 		var pos: Vector2 = p["pos"]
 		if nm == "stall":
-			puddles.add("awning", pos + Vector2(0, 24), 3, int(pos.x / 48.0) % 4 * 8, false, Color(1, 1, 1, 0.9))
-			puddles.add("stall", pos, 3, 4, false, Color(0.9, 0.9, 0.95, 0.9))
+			var shop := Facades.stall(p, int(pos.x/48.0)%4)
+			puddles.add("awning", pos + Vector2(0, 24), 3, int(pos.x / 48.0) % 4 * 8 + (32 if shop >= 0 else 0), false, Color(1, 1, 1, 0.9))
+			puddles.add("stall", pos, 3, maxi(4, shop), false, Color(0.9, 0.9, 0.95, 0.9))
 		else:
 			puddles.add(nm, pos, 3, lvl.season if nm == "tut" else 0, false, Color(0.95, 0.95, 1.0, 0.9))
 
@@ -5918,12 +5919,14 @@ func _draw_prop(p: Dictionary) -> void:
 		var variant := (int(pos.x/48)+int(pos.y/48)+runs)%4 if nm=="stall" else int(nm=="astrolabe" and p["taken"])
 		if nm=="tut":
 			variant = lvl.season
-		if nm=="stall" and p["kind"]=="trade":
-			variant += 4   # на прилавке лежит товар торговца, корзины не нужны
+		if nm=="stall":
+			var shop := Facades.stall(p, int(pos.x/48.0)%4)
+			if shop >= 0: variant = shop      # лавка из Blender, товар по ряду
+			elif p["kind"]=="trade": variant += 4   # на прилавке лежит товар торговца, корзины не нужны
 		if nm in ["tut","plant"]:
 			Pix.sway(c,nm,pos,3,variant,air.gust(pos)*(5.0 if nm=="tut" else 2.5),mod)
 		else:
-			Pix.spr(c,nm,pos,3,variant,false,mod)
+			Pix.spr(c,nm,pos + Vector2(0, 9 if nm=="stall" and variant>=8 else 0),3,variant,false,mod)
 	if mod.a>0.8:
 		air.prop(c,nm,pos)
 	if nm == "stall" and p["kind"] != "trade" and air.sun < 0.5 and p["taken"]:
@@ -6926,6 +6929,7 @@ func _draw_sleep(c: CanvasItem) -> void:
 
 const Frame := preload("res://frame.gd")
 const Seasons := preload("res://seasons.gd")
+const Facades := preload("res://facades.gd")
 const DAY_DISTRICTS := ["bazaar", "shahizinda", "school"]
 
 

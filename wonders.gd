@@ -2,6 +2,7 @@ extends RefCounted
 # Рисунки для доведённых мест города: здания-приметы, ловушки, свои вещи. Зовёт stuff.gd, если там имени нет.
 const F := preload("res://fine.gd")
 const Roofs := preload("res://roofs.gd")
+const Hero3D := preload("res://hero3d.gd")
 const STONE := Color("b3a692")
 const TIMBER := Color("a5703f")
 const IRON := Color("6a7280")
@@ -12,6 +13,10 @@ const BLUE := Color("1f8fb0")
 static func make(name: String, frame: int) -> Image:
 	if name.begins_with("rune_") and name != "rune_stone":
 		return F.rim(_rune(name.substr(5)))
+	if name in Hero3D.BUILT and Hero3D.on:
+		var im: Image = Hero3D._read("res://art/wonders/%s.webp" % name, true)
+		if im != null:
+			return im
 	match name:
 		"wine_jug", "dev_pit", "stall_wreck": return preload("res://night_art.gd").make(name, frame)
 		"gur_dome": return _gur_dome()

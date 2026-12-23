@@ -105,3 +105,40 @@ static func draw(c, f: Dictionary, a) -> void:
 		var big: float = 0.5 if f["kind"] == "tea" else 1.0
 		var p := base + Vector2(inf["smoke"][0], -inf["smoke"][1]) * 1.5 + Vector2(t * (a.wind * 21 + 14) + sin(t * 9 + n) * 5, -66 * t) * big
 		c.draw_rect(Rect2((p / 1.5).round() * 1.5, (Vector2(6 + 9 * t, 5 + 7 * t) * big).round() * 1.5), Color(0.96, 0.95, 0.94, (1 - t) * 0.30) if steam else Color(0.95, 0.87, 0.77, (1 - t) * 0.26))
+
+
+# ---------- лавки ----------
+const SOFT := ["atlas", "suzani", "gilam", "karakul", "sobol", "star_rug", "star_fur"]
+const FRUIT := ["melon", "grapes"]
+static var _stalls := {}
+
+
+static func _shop(name: String) -> Image:
+	if not _stalls.has(name):
+		_stalls[name] = Hero3D._read("res://art/stalls/%s.webp" % name, true)
+	return _stalls[name]
+
+
+# какой картинкой рисовать лавку: ряд по товару (0 фрукты, 1 ткани, 2 оружие, 3 съестное, 4 медь), краска по месту. −1: по-старому
+static func stall(p: Dictionary, dye: int) -> int:
+	if not Hero3D.on or _shop("stalls") == null:
+		return -1
+	if not p.has("row"):
+		var votes := [0.0, 0.0, 0.0, 0.0, 0.0]
+		var all: Array = p.get("def", {}).get("goods", p.get("goods", []))
+		for id: String in all:
+			var kind: String = load("res://game.gd").GOODS[id]["kind"]
+			votes[1 if id in SOFT else (0 if id in FRUIT else (2 if kind in ["weapon", "armor"] else (3 if kind == "food" or id in ["spice", "chai"] else 4)))] += 1.0
+		var label := String(p.get("label", "")).to_lower()
+		p["row"] = votes.find(votes.max()) if not all.is_empty() else (1 if "шёлк" in label else (4 if "менял" in label else 0))
+	return 8 + int(p["row"]) * 4 + posmod(dye, 4)
+
+
+static func stall_image(frame: int) -> Image:
+	var im := _shop("stalls")
+	return im.get_region(Rect2i((frame - 8) % 4 * 76, (frame - 8) / 4 * 66, 76, 66))
+
+
+# навес: краска × 8 + положение; низ картинки на 20 точек выше земли
+static func awning_image(frame: int) -> Image:
+	return _shop("awnings").get_region(Rect2i(frame % 8 * 80, frame / 8 % 4 * 48, 80, 48))

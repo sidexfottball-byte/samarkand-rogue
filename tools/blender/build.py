@@ -4,7 +4,7 @@ import numpy as np, render as R
 from body import rgb, v3, unit, GOLD, INK
 from math import sin, cos, pi, radians
 
-PLASTER, BRICK, WOOD, GIRIH, GRID, PLANK, CLOTH, DOME, LEAF, STONE, GLOW, PLAIN, ROOF, KUFIC, REED = range(1, 16)
+PLASTER, BRICK, WOOD, GIRIH, GRID, PLANK, CLOTH, DOME, LEAF, STONE, GLOW, PLAIN, ROOF, KUFIC, REED, MOSAIC = range(1, 17)
 IVORY, OAK, BEAM, DARK = rgb("ffe6ac"), rgb("a15c39"), rgb("683835"), rgb("2a1c2a")
 
 def tilt(deg):
@@ -160,6 +160,11 @@ def pattern(c, mat, u, w, seed):
         c = np.where((m & (g == 0))[..., None], rgb("fff0c0"), c); c = np.where((m & (g == 1))[..., None], tone(c, .42), c); c = np.where((m & (g == 2))[..., None], GOLD, c); c = np.where((m & (g == 3))[..., None], tone(c, -.28), c)
     m = mat == KUFIC                                                   # глазурованный кирпич надписью
     if m.any(): g = h2(np.floor(u / 4), np.floor(w / 4), seed + 9) > .62; c = np.where((m & g & (Wd % 4 != 0))[..., None], rgb("2a86b8"), c)
+    m = mat == MOSAIC                                                  # осыпавшаяся мозаика: квадратики вразнобой, местами голый кирпич
+    if m.any():
+        g = h2(np.floor(u / 4), np.floor(w / 4), seed + 6)
+        for lo, col in ((.45, "2f98a8"), (.28, "1f5f8c"), (.16, "55b8c0"), (-.1, "a8977a")): c = np.where((m & (g > lo) & (g <= lo + (.6 if lo > .4 else .18)))[..., None], rgb(col), c)
+        c = np.where((m & (Wd % 4 == 0))[..., None], tone(c, -.14), c)
     return c
 
 

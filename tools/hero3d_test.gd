@@ -103,6 +103,9 @@ static func _people(g, H) -> bool:
 			for gait in ["feet_stride", "feet_dash"]:
 				if H.frame(who, "se", gait, f).is_empty(): return _no("нет ног %s" % who)
 		if g.Pix.costume("rig:%s:down:breathe" % who, 0).get_data() == H.frame(who, "down", "breathe", 0)[0].get_data(): return _no("житель нарисован по-старому %s" % who)
+	for who in ["bather", "bather2"]:
+		for anim in ["breathe", "sip"]:
+			if H.frame(who, "down", anim, 0).is_empty(): return _no("нет купальщика " + who)
 	return H._crowd.size() <= H.KEEP
 
 
@@ -122,6 +125,20 @@ static func _houses() -> bool:
 			if im.get_region(Rect2i(at + Vector2i(F.W, 0), Vector2i(F.W, 80))).get_used_rect().get_area() < 900: return _no("нет снега %s %d" % [kind, v])
 			for w in inf["win"]:
 				if im.get_region(Rect2i(at + Vector2i(F.W * 2 + w[0] - 6, F.FOOT - w[1] - 6), Vector2i(12, 12))).get_used_rect().get_area() < 30: return _no("окно не светится %s %d %s" % [kind, v, w])
+	# лавки: товар решает ряд, навес качается; большие здания того же размера, что прежние рисунки
+	for q in [["atlas", 1], ["sabre", 2], ["non", 3], ["kumgan", 4], ["melon", 0]]:
+		if F.stall({"goods": [q[0]]}, 2) != 8 + q[1] * 4 + 2: return _no("лавка не по товару " + q[0])
+	for k in 20:
+		if F.stall_image(8 + k).get_used_rect().get_area() < 2000: return _no("пустая лавка %d" % k)
+	for k in 32:
+		if F.awning_image(k).get_used_rect().get_area() < 1500 or F.awning_image(k).get_data() == F.awning_image(k / 8 * 8 + (k + 1) % 8).get_data(): return _no("навес застыл %d" % k)
+	var W := preload("res://wonders.gd")
+	for name in F.Hero3D.BUILT:
+		var new := W.make(name, 0)
+		F.Hero3D.on = false
+		var old := W.make(name, 0)
+		F.Hero3D.on = true
+		if new.get_size() != old.get_size() or new.get_data() == old.get_data(): return _no("здание " + name)
 	for room in F.LAND:
 		var row := []
 		for k in 12:

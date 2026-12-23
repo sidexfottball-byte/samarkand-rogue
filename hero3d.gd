@@ -185,6 +185,7 @@ static func icon(name: String) -> Image:
 	return _read("res://art/arms/icons/%s.webp" % name, true) if on and name in ICONS else null
 
 
+const BUILT := ["gur_dome", "bibi_portal", "star_tower", "old_dome", "kiln", "balahana", "clay_hill"]      # большие здания (tools/blender/wonders.py)
 const ICONS := ["dagger", "pchak", "sword", "shamshir", "spear", "mace", "axe", "bow", "crossbow", "matchlock", "scatter", "halberd", "warhammer", "sickle", "sling", "shield", "bl_pchak", "bl_sabre", "bl_star"]
 static func _read(path: String, webp: bool) -> Image:
 	var im: Image = null
@@ -207,7 +208,7 @@ static func _read(path: String, webp: bool) -> Image:
 static func toggle(texs: Dictionary, grips: Dictionary) -> void:
 	on = not on
 	for k in texs.keys():
-		if String(k).begins_with("arm:") or String(k).get_slice("#", 0) in ICONS:
+		if String(k).begins_with("arm:") or String(k).get_slice("#", 0) in ICONS + BUILT:
 			texs.erase(k)
 		elif String(k).begins_with("fine:rig:"):
 			texs.erase(k)

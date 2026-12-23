@@ -173,6 +173,22 @@ blender -b --factory-startup --python tools/blender/render_mobs.py -- кадры
 python3 tools/blender/pack_crowd.py mobs кадры
 ```
 
+### Дома, большие здания и лавки из Blender
+
+Общие кирпичики (стена, арка, дверь, купол, колонна, узоры материалов, тени) лежат в `tools/blender/build.py`.
+
+- `houses.py` → `art/houses`: шесть видов фасадов, у каждого несколько лиц. В листе три столбца: дом, снежная шапка, ночные огни. `info.gd` рядом пишет сам скрипт: где дверь, окна и дым. Какие дома в каком квартале, решает `facades.gd` (список `LAND`).
+- `stalls.py` → `art/stalls`: прилавки пяти рядов (фрукты, ткани, оружие, съестное, медь) и навес в восьми положениях. Ряд выбирает `Facades.stall` по товару.
+- `wonders.py` → `art/wonders`: Гур-Эмир, портал Биби-Ханым, обсерватория, старый купол, гончарные печи, большая балахана, глиняная горка. Размер картинки тот же, что у рисунка кодом в `wonders.gd`.
+
+```
+blender -b --factory-startup --python tools/blender/houses.py -- art/houses
+blender -b --factory-startup --python tools/blender/stalls.py -- art/stalls
+blender -b --factory-startup --python tools/blender/wonders.py -- art/wonders
+```
+
+Обычные городские стены, мостовая и дальние крыши собираются из плиток по карте: их рисует код (`masonry.gd`, `roofs.gd`).
+
 ### Питомцы
 
 - Собаку и кошку можно купить дома или увести с Базара. С вором идут двое. Они сами кидаются на тех, кто уже гонится за вором, а крадущегося вора не выдают.
