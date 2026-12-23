@@ -6,7 +6,7 @@ extends RefCounted
 const Lanes := preload("res://lanes.gd")
 const Lvl := preload("res://level.gd")
 const TS := 48.0
-const PROTO := 6               # поменялись письма: поднять, старые копии не войдут
+const PROTO := 7               # поменялись письма: поднять, старые копии не войдут
 static var port := 27431       # игра (ENet); проверки берут другие, чтобы идти рядом
 static var seek_port := 27432  # «есть кто?» от друга
 const RATE := 0.05             # своя поза уходит 20 раз в секунду
@@ -21,7 +21,7 @@ enum Msg {HELLO = 1, WELCOME, REFUSE, READY, POSE, PROP, THING, HOME, CELL, MEN,
 enum Why {NONE, VERSION, BUSY, CLOSED}
 enum Place {STREET, HOUSE, DEEP, LAIR, AWAY, JAIL}
 const DIFFS := ["pickpocket", "shadow", "base"]
-const WORN := ["", "chapan", "uniform", "lamellar", "leather"]
+const WORN := ["", "chapan", "uniform", "lamellar", "leather", "mail", "heavy", "black", "spike", "mirror", "dev", "pocket", "felt"]
 const DODGES := ["tumble", "sidestep", "retreat", "rush", "somersault", "wallflip", "landing", "wallrun", "wallup", "walloff", "plunge"]
 # что делает друг: биты позы
 enum Bit {MOVING = 1, SNEAK = 2, DEAD = 4, HIDDEN = 8, STEAL = 16, PICK = 32, DOPPI = 64, REVERSE = 128, SPIN = 256, FIRED = 512, LIE = 1024, FAINT = 2048, THROW = 4096, HURT = 8192, OWN = 16384, WANTED = 32768, BURNED = 65536, CROWD = 131072, TORCH = 262144, RIDE = 524288}

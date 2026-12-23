@@ -605,6 +605,7 @@ func beaten(g, e) -> void:
 	if not won:
 		g.deep._coins(g, e.pos, 40)
 		win(g, "Дэв бежит домой, под землю!")
+		g.Suits.skin(g, e.pos)
 	Fool._to(e, "walk")
 
 

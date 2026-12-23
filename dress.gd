@@ -3,6 +3,7 @@ extends RefCounted
 # Новый наряд приходит после своей сцены и сразу надет, пока игрок сам не выбрал другой. Сменить: зеркало в логове.
 # Ткани меняет hero3d.gd по таблицам art/hero/dress (tools/blender/dress.py), стиль пишется как «hero@night_wrap».
 const Pix := preload("res://pix.gd")
+const Suits := preload("res://suits.gd")
 
 # порядок виден сети и сохранению: новые наряды только в конец. top — что надето поверх, from — после какой сцены
 const SETS := {
@@ -44,11 +45,12 @@ static func style(id: String, body: String, doppi: bool, masked := false) -> Str
 # вид без наряда: для прежнего рисовальщика и портретов
 static func plain(look: String) -> String:
 	if not "@" in look:
-		return look
+		return "_".join(Array(look.split("_")).map(func(l): return Suits.base(l)))
 	var bits := look.get_slice("@", 1).split("_")
 	bits.remove_at(0)
 	var name := "hero"
 	for l in bits:
+		l = Suits.base(l)
 		if l in ["chapan", "lamellar", "leather", "doppi"]:
 			name += "_" + l
 	return name

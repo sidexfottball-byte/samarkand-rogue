@@ -148,6 +148,14 @@ const CLOTHES := {
 	"chapan": {"name": "Чапан до пят", "price": 50, "slot": "body", "use": "C — лечь и спрятать голову в чапан: стража не видит, пока не наступит (до 10 с). В длинных рукавах крадёшь с прилавка незаметнее. Тяжёлый: чуть медленнее."},
 	"doppi": {"name": "Тюбетейка махалли", "price": 30, "slot": "head", "use": "Днём сливаешься с местными: хватит одного прохожего рядом, и можно идти, а не только стоять."},
 	"uniform": {"name": "Форма стражника", "price": -1, "slot": "body", "use": "Стража не трогает на вид даже ночью и пропускает посты. Вблизи стражник присматривается: узнал лицо — тревога. Сними форму с поверженного стражника (E у тела)."},
+	"mail": {"name": "Кольчуга", "price": 110, "slot": "body", "short": "+1 сердце, звенит на бегу", "use": "Держит клинок: +1 сердце. На бегу звенит, стража слышит издалека."},
+	"heavy": {"name": "Тяжёлый панцирь", "price": 260, "slot": "body", "short": "держит лучше всех, но тяжёлый", "use": "+1 сердце и съедает 1 урон раз в 7 с. Бегаешь медленнее, прыжок и перекат короче."},
+	"black": {"name": "Чёрный доспех", "price": 190, "slot": "body", "short": "шагов почти не слышно", "use": "Шаги в три раза тише. Защита слабая: съедает 1 урон раз в 45 с."},
+	"spike": {"name": "Шипастый доспех", "price": 170, "slot": "body", "short": "ударил вора, укололся сам", "use": "Кто бьёт тебя вплотную, ранится сам. Съедает 1 урон раз в 30 с."},
+	"mirror": {"name": "Зеркальный доспех", "price": 230, "slot": "body", "short": "на солнце слепит врага", "use": "Чар-айна, четыре зеркала. В солнечный день на улице слепит того, кто замахнулся рядом, раз в 9 с. Ночью обычная броня."},
+	"dev": {"name": "Броня из шкуры дэва", "price": 120, "slot": "body", "short": "не берёт огонь", "use": "Огонь и жар не берут. Съедает 1 урон раз в 16 с. Шьётся из шкуры дэва."},
+	"pocket": {"name": "Куртка с карманами", "price": 140, "slot": "body", "short": "+5 мест в сумке, крадёшь быстрее", "use": "В сумку влезает на 5 вещей больше, с прилавка тянешь быстрее. От ударов не спасает."},
+	"felt": {"name": "Войлочный доспех", "price": 90, "slot": "body", "short": "пастуший войлок, греет", "use": "Тёплый войлок пастухов: съедает 1 урон раз в 24 с."},
 }
 const COVER_TIME := 10.0
 
@@ -180,7 +188,7 @@ const GOODS := {
 	"spear": {"name": "Копьё", "kind": "weapon", "wid": "spear", "spr": "spear", "price": 30},
 	"mace": {"name": "Булава", "kind": "weapon", "wid": "mace", "spr": "mace", "price": 36},
 	"shield": {"name": "Щит", "kind": "weapon", "wid": "shield", "spr": "shield", "price": 30, "item": true},
-	"armor": {"name": "Кольчуга", "kind": "armor", "spr": "armor", "price": 55, "item": true},
+	"armor": {"name": "Кольчуга", "kind": "armor", "suit": "mail", "spr": "armor", "price": 55, "item": true},
 	"plov": {"name": "Плов", "kind": "food", "heal": 2, "fill": 60, "spr": "plov", "price": 12, "item": true},
 	"samsa": {"name": "Самса", "kind": "food", "heal": 1, "fill": 30, "spr": "samsa", "price": 5, "item": true},
 	"non": {"name": "Лепёшка", "kind": "food", "heal": 1, "fill": 22, "spr": "non", "price": 4, "item": true},
@@ -216,6 +224,13 @@ const GOODS := {
 	"star_dagger": {"name": "Кинжал шаха", "kind": "valuable", "value": 155, "spr": "star_dagger", "price": 195, "item": true},
 	"star_fur": {"name": "Горностаевая мантия", "kind": "valuable", "value": 150, "spr": "star_fur", "price": 190, "item": true},
 	"star_pearl": {"name": "Жемчужина Бахрейна", "kind": "valuable", "value": 170, "spr": "star_pearl", "price": 210, "item": true},
+	# броня с прилавка (suits.gd): купил или стащил, и она сразу на плечах
+	"a_heavy": {"name": "Панцирь", "kind": "armor", "suit": "heavy", "spr": "c_heavy", "price": 210, "item": true},
+	"a_spike": {"name": "Шипастый доспех", "kind": "armor", "suit": "spike", "spr": "c_spike", "price": 140, "item": true},
+	"a_mirror": {"name": "Зеркальный доспех", "kind": "armor", "suit": "mirror", "spr": "c_mirror", "price": 190, "item": true},
+	"a_black": {"name": "Чёрный доспех", "kind": "armor", "suit": "black", "spr": "c_black", "price": 155, "item": true},
+	"a_pocket": {"name": "Куртка с карманами", "kind": "armor", "suit": "pocket", "spr": "c_pocket", "price": 115, "item": true},
+	"a_felt": {"name": "Войлочный доспех", "kind": "armor", "suit": "felt", "spr": "c_felt", "price": 70, "item": true},
 }
 
 # торговцы Базара по прилавкам: верхний ряд слева направо, потом нижний.
@@ -648,6 +663,7 @@ const Mask := preload("res://mask.gd")
 const Guild := preload("res://guild.gd")
 const Vaults := preload("res://vaults.gd")
 const Bosses := preload("res://bosses.gd")
+const Suits := preload("res://suits.gd")
 const Dress := preload("res://dress.gd")
 var dress = Dress.new()                            # наряды по сюжету
 var bounty = preload("res://bounty.gd").new()      # награда за голову и плакаты
@@ -748,6 +764,7 @@ func _ready() -> void:
 		Guild.restore(null)
 		Vaults.restore(null)
 		Bosses.restore(null)
+		Suits.restore(null)
 		Fest.restore(null)
 		Dwellers.restore(null)
 		Guide.restore(null)
@@ -1154,6 +1171,7 @@ func _apply_save(d: Dictionary) -> bool:
 	Guild.restore(d.get("guild", null))
 	Vaults.restore(d.get("vaults", null))
 	Bosses.restore(d.get("bosses", null))
+	Suits.restore(d.get("suits", null))
 	seized = d["seized"] if d.get("seized") is Dictionary else {}
 	return true
 
@@ -1165,7 +1183,7 @@ func _save() -> void:
 		return      # файл не прочитался: пустой игрой его не затираем
 	if mode == "lair":
 		_remember_stock_hand()
-	var data := JSON.stringify({"streets": streets.data(), "houses": houses.data(), "tutor": tutor.data(), "bank": bank + den.pending_price, "walls": wall_known, "own_purse": own_purse, "guests": guests, "runs": runs, "up": up, "day": daytime, "blades": blades_own, "scripts": scripts, "hunger": hunger, "clock": clock, "day_n": day_n, "rooms": rooms_open, "furn": furn_stock, "placed": placed, "rested": rested, "clothes": clothes_own, "worn": worn, "stash": stash, "heat": heat, "bounty": bounty.data(), "dress": dress.data(), "weak": Weak.data(), "mate": Mate.data(), "yard": Yard.data(), "works": Works.data(), "guild": Guild.data(), "vaults": Vaults.data(), "bosses": Bosses.data(), "seized": seized, "museum": museum.data(), "hot_stock": hot_stock, "hot_slots": hot_slots, "jail": jail, "beds": beds, "pantry": pantry, "garden_day": garden_day, "pen": _pen_with_walkers(), "dest": dest, "first_out": first_out, "seen": places_seen, "name": hero_name, "story": story, "diff": difficulty, "kit": kit, "kits": kits_own, "inv": stock_inv, "inventory_hand": stock_hand, "larder": larder, "furn_pos": furn_pos,"hall_v2":true, "decor": decor.slice(0, decor.size() - (1 if den.pending_price > 0 else 0)), "sling_start": true, "inspect": _inspect_data(), "smith": smithy.data(), "runes": runes.data(), "strangers": Strangers.data(), "fest": Fest.data(), "dwellers": Dwellers.data(), "guide": Guide.data(), "night": night.data()})
+	var data := JSON.stringify({"streets": streets.data(), "houses": houses.data(), "tutor": tutor.data(), "bank": bank + den.pending_price, "walls": wall_known, "own_purse": own_purse, "guests": guests, "runs": runs, "up": up, "day": daytime, "blades": blades_own, "scripts": scripts, "hunger": hunger, "clock": clock, "day_n": day_n, "rooms": rooms_open, "furn": furn_stock, "placed": placed, "rested": rested, "clothes": clothes_own, "worn": worn, "stash": stash, "heat": heat, "bounty": bounty.data(), "dress": dress.data(), "weak": Weak.data(), "mate": Mate.data(), "yard": Yard.data(), "works": Works.data(), "guild": Guild.data(), "vaults": Vaults.data(), "bosses": Bosses.data(), "suits": Suits.data(), "seized": seized, "museum": museum.data(), "hot_stock": hot_stock, "hot_slots": hot_slots, "jail": jail, "beds": beds, "pantry": pantry, "garden_day": garden_day, "pen": _pen_with_walkers(), "dest": dest, "first_out": first_out, "seen": places_seen, "name": hero_name, "story": story, "diff": difficulty, "kit": kit, "kits": kits_own, "inv": stock_inv, "inventory_hand": stock_hand, "larder": larder, "furn_pos": furn_pos,"hall_v2":true, "decor": decor.slice(0, decor.size() - (1 if den.pending_price > 0 else 0)), "sling_start": true, "inspect": _inspect_data(), "smith": smithy.data(), "runes": runes.data(), "strangers": Strangers.data(), "fest": Fest.data(), "dwellers": Dwellers.data(), "guide": Guide.data(), "night": night.data()})
 	# пишем рядом и подменяем: свет погас посреди записи — старое сохранение цело
 	var f := FileAccess.open(save_path + ".new", FileAccess.WRITE)
 	if f == null:
@@ -1353,6 +1371,7 @@ func _new_run(begin_excursion: bool = true) -> void:
 	for k in ["body", "head"]:
 		if worn[k] != "" and (not (worn[k] in clothes_own) or _stash_has("cloth", worn[k])):
 			worn[k] = ""
+	Suits.fit(self, "", String(worn["body"]))
 	if begin_excursion:
 		rested = false
 	# прочитанные клинки из логова идут с вором; первый сразу в руке
@@ -3705,6 +3724,7 @@ func _update_hero(dt: float) -> void:
 	h.t += dt
 	h.inv_t = maxf(0.0, h.inv_t - dt)
 	h.armor_cd = maxf(0,h.armor_cd-dt)
+	Suits.tick(self, dt)
 	h.roll_cd = maxf(0.0, h.roll_cd - dt)
 	h.atk_cd = maxf(0.0, h.atk_cd - dt)
 	h.flash = maxf(0.0, h.flash - dt)
@@ -3777,6 +3797,7 @@ func _update_hero(dt: float) -> void:
 			speed *= 0.8
 		if _wearing("chapan"):
 			speed *= 0.93
+		speed *= Suits.val(self, "speed", 1.0)
 		speed *= Guild.drag(self)
 		if hero_drag != null:
 			speed *= 0.55
@@ -3806,7 +3827,7 @@ func _update_hero(dt: float) -> void:
 				h.step_t = 0.4 if not h.sneaking else 0.5
 				# в арыке каждый шаг плещет, даже крадучись
 				air.trail(self,h.pos)
-				_noise(h.pos, air.steps(self,h.pos) * (0.9 if h.sneaking else 3.4) * _quiet_k() * (2.2 if in_arik else 1.0), true)
+				_noise(h.pos, air.steps(self,h.pos) * (0.9 if h.sneaking else 3.4) * _quiet_k() * Suits.val(self, "noise", 1.0) * (2.2 if in_arik else 1.0), true)
 				if in_arik:
 					_sfx("splash", null, -4.0 if h.sneaking else 0.0, 0.1)
 					_fx_burst(h.pos + Vector2(0, -4), 6, Color("9ad0ec"), 90.0, 0.4)
@@ -3865,7 +3886,8 @@ func _begin_dodge(move: Vector2, aim: Vector2):
 	h.dodge_distance = {"retreat":86.0,"sidestep":104.0,"tumble":138.0}[h.dodge]
 	h.roll_t = h.dodge_duration
 	Caravan.shaken(self)
-	h.roll_cd = (0.50 if _wearing("leather") else 0.75) * runes.roll(self)
+	h.dodge_distance *= Suits.val(self, "dodge", 1.0)
+	h.roll_cd = (0.50 if _wearing("leather") else (1.0 if _wearing("heavy") else 0.75)) * runes.roll(self)
 	h.inv_t = maxf(h.inv_t,h.roll_t)
 	h.step_dir = Vector2.ZERO
 
@@ -4376,10 +4398,8 @@ func _hurt_hero(dmg: int, from: Vector2, shield := true) -> void:
 		_float("Блок!", h.pos + Vector2(0, -90), Color("cfe8ff"))
 		_use_weapon()
 		return
-	if _wearing("lamellar") and h.armor_cd<=0 and dmg>0:
-		h.armor_cd = 18
-		_clash(h.pos+Vector2.UP*40,(from-h.pos).angle())
-		_float("Доспех",h.pos+Vector2(-30,-90),Color("8fead8"))
+	Suits.answer(self, from)
+	if Suits.soak(self, dmg, from):
 		dmg-=1
 		if dmg==0:
 			h.inv_t=0.55
@@ -4956,7 +4976,7 @@ func _take_prop(p: Dictionary) -> void:
 				if p["bag_kind"] == "loot":
 					h.bag.append(item.duplicate(true))
 				else:
-					if h.inv.size() >= pause.CAP:
+					if h.inv.size() >= pause.room(self):
 						_float("В сумке нет места", h.pos + Vector2(-60, -90), Color("eabf86"))
 						return
 					h.inv.append(item.duplicate(true))
@@ -7081,11 +7101,11 @@ func draw_hud(c: CanvasItem) -> void:
 			under = "Ярмарка Сиаб" if district == 0 else ("Дневная улица" if town == null else under)
 		Frame.title(c, String(intro["name"]), under, TitleScreen.MOSAIC, f, 3.2 - title_t, 3.2)
 	draw_vitals(c, Vector2(42, 32))
-	if worn.get("body","") in ["lamellar","leather"]:
+	if Suits.on(self) != "":
 		var x := 38+maxf(118,24*hero.max_hp+14)
 		Frame.panel(c,Rect2(x,16,49,54),1,false)
 		Pix.spr_center(c,"c_"+worn.body,Vector2(x+24,39),2)
-		var ready := 1.0-hero.armor_cd/18 if worn.body=="lamellar" else 1.0-hero.roll_cd/0.5
+		var ready: float = 1.0-hero.armor_cd/Suits.val(self,"plate",1.0) if Suits.val(self,"plate",0.0)>0.0 else 1.0-hero.roll_cd/0.5
 		Frame.bar(c,Rect2(x+5,59,39,4),clampf(ready,0,1),Color("6fe4d2"))
 	Pix.spr_center(c, "coin", Vector2(48, 81), 3)
 	_ink(c, f, Vector2(66, 89), "%d" % hero.coins, HORIZONTAL_ALIGNMENT_LEFT, 72.0, 22, Color("f4d03f"))
@@ -7800,8 +7820,7 @@ func _merchant_reclaim(e: Enemy) -> void:
 				"weapon":
 					back = _take_tagged(int(c.get("tag", 0)))
 				"armor":
-					h.max_hp = maxi(1, h.max_hp - 1)
-					h.hp = mini(h.hp, h.max_hp)
+					back = Suits.give_back(self, g["suit"])
 				"valuable":
 					if not _take_tagged(int(c.get("tag", 0))):
 						h.coins = maxi(0, h.coins - int(g["value"]))
@@ -8324,9 +8343,11 @@ func _apply_good(id: String, stolen: bool, m: Enemy) -> bool:
 			if not _give_weapon(g["wid"], int(WEAPONS[g["wid"]]["max"]), ("stall:" if stolen else "bought:") + nm):
 				return false
 		"armor":
-			h.max_hp += 1
-			h.hp += 1
-			_float("Кольчуга: +1 сердце", h.pos + Vector2(-40, -90), Color("cfe8ff"))
+			var suit: String = g["suit"]
+			if suit in clothes_own or suit in h.new_clothes:
+				_say("Такая броня у тебя уже есть.", 3.0)
+				return false
+			Suits.take(self, suit)
 		"rare":
 			if id == "r_plan" and smithy.plan or id == "r_script" and SCRIPTS.keys().all(func(k): return k in scripts):
 				_say("Это ты уже знаешь: платить не за что.", 3.0)
@@ -8371,7 +8392,7 @@ func _apply_good(id: String, stolen: bool, m: Enemy) -> bool:
 
 # дорогая вещь тянется дольше: лепёшка меньше секунды, кольчуга почти две с половиной
 func _steal_time(id: String) -> float:
-	return (0.6 + float(GOODS[id]["price"]) / 30.0) * _steal_k()
+	return minf(4.6, 0.6 + float(GOODS[id]["price"]) / 30.0) * _steal_k() * (0.8 if _wearing("pocket") else 1.0)
 
 
 func _start_stall_theft(p: Dictionary, gi: int) -> void:
@@ -8628,7 +8649,7 @@ func _draw_trade(c: CanvasItem) -> void:
 		var ry := y0 + i * 34
 		_draw_trade_row(c,_trade_row(TRADE_ROWS_Y,i),i==int(tr["sel"]),pointer)
 		_draw_good_icon(c, gl[i], Vector2(r.position.x + 58, ry + 15))
-		var what: String = {"weapon": "оружие", "armor": "+1 сердце", "food": "лечит", "valuable": "ценность", "rare": "редкость"}[g["kind"]]
+		var what: String = String(CLOTHES[g["suit"]]["short"]) if g["kind"] == "armor" else {"weapon": "оружие", "food": "лечит", "valuable": "ценность", "rare": "редкость"}[g["kind"]]
 		c.draw_string(f, Vector2(r.position.x + 92, ry + 21), g["name"], HORIZONTAL_ALIGNMENT_LEFT, -1, 18, Color(1, 1, 1, 0.92))
 		c.draw_string(f, Vector2(r.position.x + 290, ry + 21), what, HORIZONTAL_ALIGNMENT_LEFT, -1, 14, Color(1, 1, 1, 0.5))
 		var price := int(m.offer["price"]) if citizen else _good_price(p,i)

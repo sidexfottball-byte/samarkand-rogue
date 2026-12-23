@@ -6,12 +6,13 @@ const Thief := preload("res://thief.gd")
 const Rig := preload("res://rig.gd")
 const Grips := preload("res://art/hero/grips.gd")
 const Tips := preload("res://art/hero/tips.gd")
+const Suits := preload("res://suits.gd")
 const Crowd := preload("res://art/people/grips.gd")
 const DIRS := ["down", "se", "right", "ne", "up"]
 const W := 62
 const H := 60
 
-const LOOKS := ["patch", "chapan", "lamellar", "leather", "doppi", "turban", "wrap"]      # одежда поверх голого вора, шапка последней
+const LOOKS := ["patch", "chapan", "lamellar", "leather", "mail", "heavy", "black", "spike", "mirror", "dev", "pocket", "felt", "doppi", "turban", "wrap"]      # одежда поверх голого вора, шапка последней
 const DRESSES := ["rags", "night", "guest", "noble", "emir"]      # наряды по сюжету: строки таблиц art/hero/dress
 static var lit := true          # живой свет на людях (people.gdshader)
 static var on := true           # F2 в игре: люди из Blender или прежние
@@ -62,17 +63,26 @@ static func frame(style: String, dir: String, anim: String, f: int) -> Array:
 	var art := strip.get_region(Rect2i(i * W, row * H, W, H))
 	var hand := Vector2(hands[i][0], hands[i][1])
 	_dye(art, dress, "base")
+	for l in looks:
+		if Suits.base(l) != l:
+			Suits.legs(art, strip, i * W, row * H, l, anim in ["somersault", "wallflip", "wallup", "plunge", "tumble", "roll", "die"])
 	for l in LOOKS:
 		if l in looks:
-			var over := _strip(l + "/" + anim)
+			var b := Suits.base(l)
+			var over := _strip(b + "/" + anim)
 			if over == null:
 				return []
-			_wear(art, over, i * W, row * H, dress, l)
+			_wear(art, over, i * W, row * H, dress if b == l else "", l)
+			if b != l:
+				Suits.paint(art, over, i * W, row * H, l, dir, part)
 	var hot := _torch(looks) + "/" + anim if torch and part != 2 and Tips.TIP.has(anim) else ""
 	if hot != "":
 		var over := _strip(hot)
 		if over != null:
 			_wear(art, over, i * W, row * H, dress, "chapan" if "chapan" in looks else "base")
+			for l in looks:
+				if Suits.base(l) != l:
+					Suits.paint(art, over, i * W, row * H, l, dir, 2)      # рукав с факелом той же краски
 	var map := _map(anim, i * W, row * H, looks, hot)
 	if part != 2 and not (dir in ["up", "ne"] and anim in ["sip", "eat", "play"]):
 		_hold(art, anim, clampi(int(f / 8.0), 0, 3) if smooth else f, hand, map)
@@ -89,7 +99,7 @@ static func _map(anim: String, x: int, y: int, looks: Array, hot := "") -> Image
 	var map := strip.get_region(Rect2i(x, y, W, H))
 	for l in LOOKS:
 		if l in looks:
-			var over := _strip("n/" + l + "/" + anim)
+			var over := _strip("n/" + Suits.base(l) + "/" + anim)
 			if over != null:
 				_wear(map, over, x, y)
 	if hot != "":
@@ -101,9 +111,9 @@ static func _map(anim: String, x: int, y: int, looks: Array, hot := "") -> Image
 
 # рукав у каждой одежды свой, поэтому и слой с факелом свой
 static func _torch(looks: Array) -> String:
-	for l in ["chapan", "lamellar", "leather"]:
-		if l in looks:
-			return l + "_torch"
+	for l in looks:
+		if Suits.base(l) in ["chapan", "lamellar", "leather"]:
+			return Suits.base(l) + "_torch"
 	return "torch"
 
 

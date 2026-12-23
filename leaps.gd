@@ -109,7 +109,7 @@ static func again(g) -> bool:
 	if h.inv_t <= h.roll_t + 0.03:
 		h.inv_t = minf(h.inv_t, 0.05)      # неуязвим только перекат: рывок быстрый, но не щит
 	_go(g, "rush", dir, h.pos, 0.0)
-	h.leap["far"] = DASH * (0.7 if h.sneaking else 1.0)
+	h.leap["far"] = DASH * (0.7 if h.sneaking else 1.0) * g.Suits.val(g, "dodge", 1.0)
 	return true
 
 

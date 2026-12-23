@@ -201,7 +201,7 @@ static func brain(g, e, dt: float) -> void:
 				g._sfx("blast", e.pos)
 				for m: Vector2 in j["marks"]:
 					g._fx_burst(m + Vector2(0, -14), 14, Color("ff9a3a"), 170.0, 0.5)
-					if m.distance_to(h.pos) < 44.0 and not g._rolled_away() and h.inv_t <= 0.0:
+					if m.distance_to(h.pos) < 44.0 and not g._rolled_away() and h.inv_t <= 0.0 and not g.Suits.fireproof(g):
 						g._hurt_hero(1, m + Vector2(0, 10))
 						h.inv_t = maxf(h.inv_t, 0.8)
 		"tired":

@@ -244,7 +244,7 @@ func _burn(g, dt: float) -> void:
 			for p in g.props:
 				if p["name"] == "oil_jar" and not p.get("broken", false) and _inside(q, p["pos"]):
 					g._smash(p, Vector2.DOWN)
-		if _inside(q, h.pos) and h.roll_t <= 0.0 and h.inv_t <= 0.0 and not h.dead:
+		if _inside(q, h.pos) and h.roll_t <= 0.0 and h.inv_t <= 0.0 and not h.dead and not g.Suits.fireproof(g):
 			g._hurt_hero(1, q["pos"], false)      # стоит в огне: щит под ногами не спасает
 			h.inv_t = maxf(h.inv_t, 0.9)
 			g._float("Горячо!", h.pos + Vector2(-36, -100), Color("ff9a5a"))
