@@ -280,6 +280,9 @@ func _breath(c: CanvasItem, at: Vector2, face: float, clock: float) -> void:
 
 
 func _cloud(c: CanvasItem, at: Vector2, n: int, high: float, wide: float, col: Color, wind: float) -> void:
+	if Pix.Props.has("puff"):
+		preload("res://motes.gd").plume(c, at, n, high, wide, Color(col, col.a * 1.15), wind)
+		return
 	for k in n:
 		var ph := fposmod(t * 0.42 + float(k) / n + at.x * 0.013, 1.0)
 		var p := at + Vector2(sin(ph * 5.0 + k * 2.0) * wide * 0.35 + wind * ph * wide * 0.5, -high * ph)

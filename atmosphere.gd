@@ -2,6 +2,7 @@ extends RefCounted
 const City = preload("res://city.gd")
 # Один цикл неба для света, осадков, звуков шагов и обзора.
 const Pix = preload("res://pix.gd")
+const Motes = preload("res://motes.gd")
 const NAMES = ["Ясно","Дождь","Туман","Песчаная буря"]
 const KEYS = ["clear","rain","fog","sand"]
 const SHADE = {"stall":Vector2(124,104),"pillar":Vector2(38,107),"fountain":Vector2(120,74),"lampstand":Vector2(27,95),"tut":Vector2(112,113)}
@@ -152,6 +153,7 @@ func update(g,dt: float):
 	beam = sun*(1.0-strength*0.91)
 	sky = Color("98b4ed").lerp(Color("ffdfaa"),sun).lerp(Color("ff9750"),amber)
 	shelter = not outside(g,g.hero.pos)
+	Motes.step(g,elapsed)
 	for i in range(marks.size()-1,-1,-1):
 		if elapsed-marks[i].z>(SNOW_TRACK if snowy else 4.5):
 			marks.remove_at(i)
@@ -160,6 +162,7 @@ func update(g,dt: float):
 			b.fly = 0.0
 			b.side = 1 if b.p.x>g.hero.pos.x else -1
 			g.juice.dust(b.p,1,Vector2.ZERO,0.4)
+			if int(b.seed)%4==0: Motes.note("feather",b.p,int(b.seed)%6)
 		if b.fly>=0:
 			b.fly += dt
 			if b.fly>24 and b.p.distance_to(g.hero.pos)>790:
@@ -181,6 +184,7 @@ func trail(g,p: Vector2):
 	if not outside(g,p):
 		return
 	foot = -foot
+	if wet>0.1 or g.puddles.forever.any(func(r): return r.grow(-14.0).has_point(p)): Motes.note("splash",p+Vector2(foot*5,0))
 	marks.append(Vector3(p.x+foot*5,p.y-2,elapsed))
 	if marks.size()>(90 if snowy else 15):
 		marks.pop_front()
@@ -300,6 +304,10 @@ func prop(c,nm: String,p: Vector2):
 		if sun<=0.72:
 			for k in 7:
 				c.draw_circle(hook-Vector2(0,10),8+9*k,Color(1.0,0.57,0.16,(0.09-0.011*k)*(1-sun)*(0.94+0.06*sin(elapsed*7+p.x))))
+	elif nm=="lampstand":
+		if sun<0.4 and not snowy and rain<0.2: Motes.moths(c,p+Vector2(0,-80),elapsed,1.0-sun*2.5)
+	elif nm=="tandir":
+		Motes.embers(c,p+Vector2(0,-46),elapsed,5,44.0,wind)
 	elif nm=="fountain" and Pix.Props.has(nm):
 		jets(c,p)
 	elif nm=="fountain":
@@ -366,7 +374,11 @@ func shaft(c,p: Vector2,offset: Vector2,w: float,amount: float):
 	for k in 13:
 		var u := fposmod(k*0.618+elapsed*0.045,1)
 		var at := p+offset*u+Vector2(sin(k*17+elapsed)*w*(0.15+u*0.5),0)
-		c.draw_rect(Rect2(at.round(),Vector2(3,3)),Color(tint,minf(1,amount*2.7)*sin(u*PI)))
+		# пылинка сторонится вора и вспыхивает, когда повернётся к солнцу
+		var off := at-Motes.stir-Vector2(0,-34)
+		if off.length_squared()<4900.0: at += off.normalized()*(70.0-off.length())*0.55
+		var big := 3.0 if k%3 else 4.5
+		c.draw_rect(Rect2((at/1.5).round()*1.5,Vector2(big,3)),Color(tint,minf(1,amount*2.7)*sin(u*PI)*(0.55+0.45*sin(elapsed*2.7+k*1.9))))
 
 func sky_pass(g,c):
 	var o: Vector2 = g.cam
@@ -390,9 +402,18 @@ func garlands(g,c):
 						c.draw_colored_polygon(PackedVector2Array([at,at+Vector2(16,0),at+Vector2(8,0)+flutter]),col)
 
 func airborne(g,c,o: Vector2):
+	Motes.draw(c,g._in_view)
+	if Motes.on():
+		for at in fruit_trees:
+			if g._in_view(at,120): Motes.shed(c,at,true,g.lvl.season,elapsed,wind)
+		for pr in g.props:
+			if pr.name=="tut" and g._in_view(pr.pos,120): Motes.shed(c,pr.pos,false,g.lvl.season,elapsed,wind)
 	for b in birds:
 		var f: float = b.fly
 		if f>5:
+			continue
+		if Pix.Props.has("pigeon"):
+			pigeon(g,c,b)
 			continue
 		var p: Vector2 = b.p
 		if f>=0:
@@ -436,12 +457,44 @@ func airborne(g,c,o: Vector2):
 				shaft(c,p+Vector2(86,0),Vector2(dx,high*0.91),24,beam*0.33)
 		if not ray_ids.is_empty():
 			RenderingServer.canvas_item_add_triangle_array(c.get_canvas_item(),ray_ids,ray_pts,ray_cols)
-	weather_pass(c,o)
+	weather_pass(c,o,g.lvl)
 	drifting(g,c,o)
+
+# голубь из Blender: стая срывается не разом, сначала бьёт крыльями, потом идёт дугой с плавным махом
+func pigeon(g,c,b: Dictionary):
+	var id := int(b.seed)
+	var f: float = b.fly-(id%5)*0.09
+	var p: Vector2 = b.p
+	if not g._in_view(p,60.0+maxf(0.0,f)*330.0):
+		return
+	var pose := 0
+	var faces: float = b.side
+	if b.fly<0:
+		# ходит, клюёт, замирает
+		var beat := fposmod(elapsed*0.9+id*0.37,4.0)
+		pose = 1+int(elapsed*6.0+id)%2 if beat<1.4 else (3 if beat>3.2 and int(elapsed*6.0)%2==0 else 0)
+		if beat<1.4: p.x += (beat-0.7)*7.0*faces
+		elif beat>3.2: p.x += (4.0-beat)*6.0*faces
+		else: p.x += 4.9*faces*(1.0-(beat-1.4)/1.8)
+	elif f<0:
+		pose = 0
+	else:
+		var climb := 34.0*f+92.0*f*f
+		p += Vector2(faces*(70.0*f+95.0*f*f)+sin(f*2.0+id)*9.0,-climb+sin(f*5.0+id)*4.0)
+		pose = 4+(int(f*26.0+id)%8 if f<1.2 or fposmod(f+id*0.3,1.3)<0.7 else 2)
+		if g._in_view(p+Vector2(0,climb),20):
+			var w := maxf(6.0,18.0-climb*0.05)
+			c.draw_rect(Rect2(((p+Vector2(-w*0.5,climb-2))/1.5).round()*1.5,Vector2(w,3)),Color(0.05,0.02,0.1,maxf(0.0,0.30-climb*0.0016)))
+	if b.fly<0 or f<0:
+		c.draw_rect(Rect2(p+Vector2(-9,-2),Vector2(18,3)),Color(0.05,0.02,0.1,0.32))
+	Pix.spr(c,"pigeon",(p/1.5).round()*1.5,3,(id%3)*12+pose,faces<0)
 
 # что несёт ветер: лепестки весной, пыль летом, листья осенью, снежинки зимой
 func drifting(g,c,o: Vector2):
 	var s: int = g.lvl.season
+	if s in [0,2] and Motes.on():
+		Motes.drift(c,o,s,elapsed)
+		return
 	var n: int = [26,14,30,90][s]
 	for i in n:
 		var fall: float = [27.0,0.0,46.0,58.0+i%5*9][s]
@@ -464,7 +517,7 @@ func drifting(g,c,o: Vector2):
 			_:
 				c.draw_rect(Rect2(p.round(),Vector2(4+3*(i%3),4)),Color(0.94,0.66,0.26,0.38))
 
-func weather_pass(c,o: Vector2):
+func weather_pass(c,o: Vector2,floor_of=null):
 	if strength<0.01:
 		return
 	var color := Color("57719c") if rain>0 else (Color("abb9cb") if mist>0 else Color("e7a056"))
@@ -477,6 +530,7 @@ func weather_pass(c,o: Vector2):
 			var w := 1.5*(1+k%4)
 			c.draw_rect(Rect2(((o+Vector2(fposmod(p.x,1370)-45,fposmod(p.y,810)-45))/1.5).round()*1.5,Vector2(w,w)),Color(0.95,0.98,1,strength*(0.55+0.1*(k%4))))
 	elif rain>0 or sand>0:
+		if rain>0 and Motes.on(): Motes.rain(c,o,elapsed,rain,floor_of)
 		for k in 230:
 			var rate := 0.7+(k%7)*0.09
 			var flow := Vector2(-210,620) if rain>0 else Vector2(510,-27)
@@ -484,7 +538,7 @@ func weather_pass(c,o: Vector2):
 			p = o+Vector2(fposmod(p.x,1370)-45,fposmod(p.y,810)-45)
 			var v := Vector2(-6,18)*rate if rain>0 else Vector2(6+(k%4)*4,-2)
 			c.draw_line(p.round(),(p+v).round(),Color(Color("b2d8fa") if rain>0 else Color("ffcd82"),strength*(0.18+0.07*(k%4))),2)
-			if rain>0 and k%9==0:
+			if rain>0 and k%9==0 and not Motes.on():
 				var u := fposmod(elapsed*2+k*0.127,1)
 				var q := o+Vector2(fposmod(k*127-o.x,1280),fposmod(k*221-o.y,720))
 				c.draw_arc(q,u*12,0.14,3.0,9,Color(0.78,0.9,1,0.54*rain*(1-u)),2)

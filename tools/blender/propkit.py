@@ -92,7 +92,7 @@ def grain(c, mat, u, w, seed):
     return tone(c, k)
 
 
-def shot(s, w, h, seed=1, cast=True, soft_edge=.36, rim=True):
+def shot(s, w, h, seed=1, cast=True, soft_edge=.36, rim=True, wear=0.0):
     """предмет в просторный кадр; потом trim обрежет все кадры одинаково. Возвращает цвет, карту света и строку низа"""
     v, n, c = (np.concatenate(x) for x in (s.v, s.n, s.c)); p, m = np.concatenate(s.p).astype(float), np.concatenate(s.m).astype(float); f = np.concatenate(s.f)
     G = 40; W, H = w + 2 * G, h + 2 * G; R.setup(W, H, G); R.PAD = max(W, H) + 8; R.DEEP = 4.0 * R.PAD
@@ -113,6 +113,8 @@ def shot(s, w, h, seed=1, cast=True, soft_edge=.36, rim=True):
             q = np.roll(res, (-dy, -dx), (0, 1)); hit = free & np.roll(a, (-dy, -dx), (0, 1)); res[hit, :3] = R.lit(q[hit, :3], np.full(hit.sum(), -.72)); res[hit, 3] = 1; free &= ~hit
     code = np.where(a & ~e & ~glow, 1 + step, 0); nrm = np.round(np.clip(T[..., :2], 0, 1) * 31) / 31
     tm = np.dstack([np.where((code > 0)[..., None], nrm, .5), code * 16 / 255, (res[..., 3] > .5).astype(float)])
+    if wear > 0:      # дым рвётся: дыры растут от края
+        yy, xx = np.mgrid[0:H, 0:W]; hole = soft(xx / 3.4, yy / 3.0, 5) * .8 + h2(xx * 1.0, yy * 1.0, 2) * .2 < wear; res[hole] = 0; tm[hole] = 0
     rows = np.where((res[..., 3] > .5).any(1))[0]; return res, tm, int(rows[-1]) + 1
 
 
@@ -122,6 +124,7 @@ def trim(shots, w, h, name):
     H2 = max(h, int(low - rows[0])); W2 = max(w, 2 * max(W // 2 - int(cols[0]), int(cols[-1]) + 1 - W // 2))
     if (H2, W2) != (h, w): print("  %s: рамка выросла %d×%d → %d×%d" % (name, w, h, W2, H2))
     if rows[-1] >= low: print("  %s: кадр вылез вниз на %d" % (name, rows[-1] + 1 - low))
+    if name in ("puff", "leaf"): low = shots[0][0].shape[0] - 40 + (0 if name == "leaf" else 0)      # парит: место в кадре постоянное
     x0 = W // 2 - W2 // 2; return [(s[0][low - H2:low, x0:x0 + W2], s[1][low - H2:low, x0:x0 + W2]) for s in shots], W2, H2
 
 

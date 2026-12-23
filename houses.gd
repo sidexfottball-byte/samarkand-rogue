@@ -6,6 +6,7 @@ extends RefCounted
 const TS := 48.0
 const Pix := preload("res://pix.gd")
 const Art := preload("res://house_art.gd")
+const Motes := preload("res://motes.gd")
 const Plans := preload("res://house_plans.gd")
 const Places := preload("res://places.gd")
 const Tricks := preload("res://tricks.gd")
@@ -228,7 +229,9 @@ func draw_street(g, c: CanvasItem) -> void:
 						Art.spr(c, DOORS[d["kind"]], foot)
 					else:
 						Pix.spr(c, "house_door", foot, 3)
-				if d["kind"] == "bath":
+				if d["kind"] == "bath" and Pix.Props.has("puff"):
+					Motes.plume(c, foot + Vector2(0, -90), 5, 66.0, 16.0, Color(0.92, 0.96, 0.97, 0.42), g.air.wind, 0.30)
+				elif d["kind"] == "bath":
 					for k in 4:
 						var ph := fmod(g.time * 0.3 + k * 0.25, 1.0)
 						c.draw_circle(foot + Vector2(sin(ph * 5.0 + k) * 9.0, -96.0 - ph * 60.0), 6.0 + ph * 12.0, Color(0.9, 0.95, 0.96, (1.0 - ph) * 0.3))
@@ -429,9 +432,13 @@ func leave(g, to := Vector2.INF, quiet := false) -> void:
 # что лежит на полу: рисуется раньше всех, по нему ходят и в нём сидят
 const FLAT := ["sill", "cloth", "bed", "rug", "board", "pool", "hauz"]
 
-func draw_low(_g, c: CanvasItem) -> void:
+func draw_low(g, c: CanvasItem) -> void:
 	for f in flat:
 		Art.spr(c, f[1], f[0]["pos"] + Vector2(0, f[2]), int(f[0].get("frame", 0)))
+		if f[1] in ["pool", "hauz"]:
+			var full: Vector2 = Art.tex(f[1]).get_size() * 1.5
+			var rim := Vector2(26, 34) if f[1] == "pool" else Vector2(14, 14)
+			Motes.pool(c, Rect2(f[0]["pos"] + Vector2(-full.x * 0.5, f[2] - full.y) + rim, full - rim * 2.0), g.time)
 
 
 func _own(g, art: String, x: float, y: float, cols: Array, kind := "deco", extra := {}, los := false) -> Dictionary:
@@ -1343,6 +1350,10 @@ func _busy(e) -> bool:
 
 func draw_high(g, c: CanvasItem) -> void:
 	if home["kind"] != "bath":
+		return
+	if Pix.Props.has("puff"):
+		for at: Vector2 in steam:
+			Motes.plume(c, at, 3, 120.0, 60.0, Color(0.93, 0.97, 0.98, 0.22), 0.0, 0.14, 4.5)
 		return
 	for k in steam.size():
 		var ph := fmod(g.time * 0.16 + k * 0.137, 1.0)

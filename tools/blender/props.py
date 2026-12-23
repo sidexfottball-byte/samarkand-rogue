@@ -31,7 +31,7 @@ def barrel(s, k): coopered(s, 9.3, 21, 11, 1, False)
 def hbarrel(s, k): coopered(s, 15.2, 34, 15, 4, True)
 
 def crate(s, k):
-    c = rgb("9c5f34"); s.box(-13, 13, -8, 8, 0, 19, tone(c, -.35), WOOD, tone(c, -.45))
+    c = rgb("8c4c2a"); s.box(-13, 13, -8, 8, 0, 19, tone(c, -.35), WOOD, tone(c, -.45))
     for z in (0, 6.4, 12.8): s.box(-13.4, 13.4, -8.6, -8, z + .4, z + 5.9, tone(c, -.20 + .12 * h2(z, 1., 2)), WOOD)
     s.beam((-11, -9, 2), (11, -9, 17), 1.6, 3.4, tone(c, .10))
     for x in (-12.2, 12.2): s.box(x - 1.6, x + 1.6, -9.6, -7.8, 0, 19, tone(c, .12), WOOD); s.ball(v3(x, -9.8, 2.6), (.8, .5, .8), IRONC, METAL, n=6); s.ball(v3(x, -9.8, 16.4), (.8, .5, .8), IRONC, METAL, n=6)
@@ -578,7 +578,59 @@ def h_door_rich(s, k):
 BATCH.update({"bale": (42, 36, 12), "bales": (78, 68, 6), "bricks": (52, 42, 1), "anvil": (46, 42, 1), "loom": (66, 60, 1), "mill": (74, 74, 8), "arch2": (86, 102, 4), "arch3": (118, 102, 4), "laundry2": (72, 42, 8), "laundry3": (104, 42, 8), "silk": (42, 48, 16), "fence": (32, 24, 1), "post": (26, 68, 1), "ingots": (38, 28, 1),
     "coinpile0": (20, 14, 1), "coinpile1": (28, 18, 1), "coinpile2": (36, 22, 1), "coinpile3": (44, 26, 1), "cotton": (32, 28, 15), "scrolls": (34, 38, 1), "darvoza": (46, 62, 4), "house_door": (46, 58, 4), "aivan": (118, 82, 1), "blue_pot": (48, 46, 1), "divan": (78, 42, 4), "divan_side": (42, 78, 4), "f_tahta": (58, 30, 1), "kurpacha": (54, 22, 1), "kovyor_roll": (38, 18, 1), "suzani": (34, 22, 1), "atlas": (30, 18, 1),
     "h_cupboard": (44, 68, 5), "h_topchan": (86, 52, 2), "h_tray": (36, 22, 1), "h_blanket": (48, 26, 5), "h_hearth": (50, 76, 4), "h_samovar": (40, 58, 1), "h_shelf": (48, 30, 5), "h_bench": (72, 32, 1), "h_bundle": (26, 22, 5), "h_casket": (40, 32, 6), "h_wheel": (46, 50, 4), "h_door_poor": (40, 56, 4), "h_door_rich": (56, 70, 4)})
-TILT = {"hatch": 62, "tut": 17, "anar": 17, "fountain": 20, "arch2": 17, "arch3": 17, "darvoza": 17, "house_door": 17, "h_door_poor": 17, "h_door_rich": 17, "mill": 14, "f_tahta": 30, "suzani": 24, "h_topchan": 30, "h_blanket": 40, "cushion": 42}
+# ---------- воздух: дым, пламя, листья, брызги, голуби ----------
+def puff(s, k):
+    """клуб дыма: десять стадий, от плотного комка до рваного облака"""
+    t = k / 9; g = np.random.default_rng(3); R0 = 3.6 + 8.2 * t ** .7
+    for q in range(9):
+        a = q * 2.4; d = (0 if q == 0 else (.62 if q < 5 else .95)) * R0 * .62; r = R0 * (.62 if q == 0 else .46 - .02 * (q % 3)) * (1 - .35 * max(0, t - .55) * (q % 2 + .6)); s.ball(v3(d * cos(a + t * .9), -2 + (q % 3), 14 + d * .82 * sin(a + t * .9)), (r, r, r * .92), rgb("ffffff"), n=12)
+        s.p[-1][:] = 1
+def flame(s, k):
+    """язык пламени: три слоя, верх рвётся и уходит искрой"""
+    ph = k * 2 * pi / 8
+    for q, (H, w, c, y) in enumerate(((25, 6.2, rgb("e8481c"), 0), (18.5, 4.5, rgb("ff8e22"), -1), (12.5, 3.1, rgb("ffc94a"), -2), (7.4, 1.9, rgb("fff6c4"), -3))):
+        for e, (x0, hk, wk, sh) in enumerate(((0, 1, 1, 0), (-2.9, .62, .62, 1.9), (2.9, .70, .6, 3.7))):
+            if q == 3 and e: continue
+            h_ = H * hk * (1 + .13 * sin(ph * (2 if e else 1) + sh + q)); L_, R_ = [], []
+            for j in np.linspace(0, 1, 11): w_ = w * wk * (1 - j) ** .72 * (.70 + .5 * sin(min(1, j * 2.4 + .3) * pi * .62)); x = x0 * (1 - j * .5) + sin(ph + j * 3.2 + sh) * j * 3.0; L_.append((x - w_, j * h_)); R_.append((x + w_, j * h_))
+            s.shape(L_ + R_[::-1], y - e * .1, c, GLOW)
+    x = 4 * sin(ph); s.ball(v3(x, -4, 20 + k * .9), (.8, .5, .9), rgb("ffb648"), GLOW, n=6) if k < 6 else None; s.ball(v3(-x * .8, -4, 17 + ((k + 4) % 8) * 1.0), (.7, .5, .7), rgb("ff7a2c"), GLOW, n=6)
+
+LEAFS = ("f7b8cc", "7fae48", "e2a332", "c4502a", "e9ecf2")
+def leaf(s, k):
+    """лепесток, зелёный, жёлтый и красный лист, перо: каждый кувыркается за восемь кадров"""
+    kind, a = k // 8, (k % 8) * pi / 4; c = rgb(LEAFS[kind]); long, wide = ((2.4, 1.9), (3.5, 1.7), (3.5, 1.8), (3.6, 2.2), (4.6, 1.2))[kind]; P, C = [], []
+    from body import rx, ry, rz
+    M = rz(a * .5 + .6) @ rx(a) @ ry(.5 + .4 * sin(a))
+    for u in np.linspace(-1, 1, 9):
+        w = wide * (1 - abs(u) ** 2.2) ** .8 * (1 if kind != 0 else (1.15 if u > 0 else .7)); P.append([v3(u * long, v * w, .9 * (v * v) + .5 * u * u) @ M.T + v3(0, 0, 6) for v in (-1, -.5, 0, .5, 1)]); C.append([tone(c, (.25 if v == 0 and kind else 0) + .12 * u) for v in (-1, -.5, 0, .5, 1)])
+    s.sheet(P, C, PLAIN)
+
+def splash(s, k):
+    """венчик от капли: шесть стадий, капли разлетаются"""
+    t = k / 5; r = 2 + 7 * t ** .7; hh = 7 * sin(pi * min(1, t * 1.15 + .12)); c = rgb("bfeaf6"); w = rgb("f4feff")
+    s.lathe(0, 0, [(r + .8, 0), (r + 1.2, .3), (r + .6, .5)], c, PLAIN, squash=.8)
+    if hh > .6: s.lathe(0, 0, [(r * .72, .2), (r * .95, hh * .55)], tone(c, .1), PLAIN, squash=.8, n=28); [s.ball(v3(r * (1 + .25 * (q % 2)) * cos(a), r * .8 * sin(a), hh * (.8 + .35 * (q % 3))), (.95 - .3 * t,) * 3, w, GLOW, n=6) for q, a in enumerate(np.linspace(0, 2 * pi, 9)[:-1])]
+
+def pigeon(s, k):
+    """голубь боком: стоит, два шага, клюёт, восемь взмахов; три окраски"""
+    kind, f = k // 12, k % 12; body = rgb(("8d9bb0", "ebe8e0", "a8795c")[kind]); neck = rgb(("3f8f7c", "d6cfc2", "7a4636")[kind]); dark = tone(body, -.42); fly = f >= 4; peck = f == 3; z = 6.8 if not fly else 11; head = v3(5.6, -.4, z + 4.6) if not (peck or fly) else (v3(7.4, -.4, z - 4.2) if peck else v3(7.2, -.4, z + 1.8)); lift = 0 if not peck else -1
+    if f == 1: head = head + v3(1.2, 0, 0)
+    s.tube([v3(-5.4, 0, z - .6 - lift), v3(-1, 0, z), v3(3, 0, z + .6 + lift)], [1.7, 3.2, 2.7], body, n=12); s.tube([v3(-4.4, 0, z - .4), v3(-8.4, 0, z - 1.0 + (1.2 if fly else 0))], [1.7, 1.4], dark, n=8, flat=.4)
+    s.tube([v3(3, -.2, z + .8 + lift), (v3(3, -.2, z + .8) + head) / 2, head], [2.2, 1.7, 1.5], neck, SHINE, n=9); s.ball(head, (1.75, 1.6, 1.6), tone(body, -.05), n=9); s.tube([head + v3(1.4, 0, -.2), head + v3(3.4, 0, -.7)], [.7, .25], rgb("e8c48a"), n=6); s.ball(head + v3(.7, -1.5, .3), (.55, .4, .55), rgb("e0632a"), GLOW, n=5)
+    if not fly:
+        s.ball(v3(-1.4, -2.2, z + .2), (4.4, 1.4, 2.3), tone(body, -.10), n=10); [s.box(x - .5, x + .5, -3.9, -3.4, z - 1.6, z + 1.6, tone(dark, -.35)) for x in (-3, -.6)]
+        d = (0, 1.7, -1.7, 0)[f]; [s.tube([v3(x, y, z - 2.6), v3(x + e, y, .2)], [.42, .4], rgb("b8604a"), n=5) for x, y, e in ((1.0, -1, d), (-.8, 1, -d))]
+    else:
+        a = (f - 4) * 2 * pi / 8; up = sin(a) * 1.05 + .18
+        for e in (1, -1):
+            P, C = [], []
+            for u in np.linspace(0, 1, 8): fold = up - .55 * cos(a) * u; y = -e * (1.4 + 11 * u * cos(fold)); zz = z + 1 + 11 * u * sin(fold); P.append([v3(x0, y, zz) for x0 in (3.0 - 3.4 * u, 1 - 2.6 * u, -1.6 - 2.6 * u, -4.2 - 1.8 * u)]); C.append([tone(body, .1 - .25 * u), body, tone(body, -.1), dark if u < .8 else tone(dark, -.3)])
+            s.sheet(P, C)
+
+BATCH.update({"puff": (28, 28, 10), "flame": (18, 28, 8), "leaf": (11, 11, 40), "splash": (24, 14, 6), "pigeon": (26, 24, 36)})
+AIR = ("puff", "flame", "leaf", "splash", "pigeon")
+TILT = {"puff": 0, "flame": 0, "leaf": 20, "splash": 26, "pigeon": 28, "hatch": 62, "tut": 17, "anar": 17, "fountain": 20, "arch2": 17, "arch3": 17, "darvoza": 17, "house_door": 17, "h_door_poor": 17, "h_door_rich": 17, "mill": 14, "f_tahta": 30, "suzani": 24, "h_topchan": 30, "h_blanket": 40, "cushion": 42}
 SCALE = {"h_hearth": (1, 1, .94), "plant": (1, .7, 1), "urn": (1, .7, .97), "kumgan": (1, .7, 1), "tandir": (1, .9, .92), "arch2": (1, 1, .97), "arch3": (1, 1, .97), "tut": (.95, .95, .92), "anar": (.95, .95, .92), "fountain": (1, 1, .84), "throne": (1, 1, .87), "kazan": (.88, .88, .88), "hay": (.95, .95, .88), "candle": (1, 1, .88), "cart": (.95, 1, .95), "lampstand": (1, 1, .97), "cushion": (.95, 1, 1)}
 if __name__ == "__main__":
     quick = "--quick" in only; only = [q for q in only if q != "--quick"]; note = os.path.join(folder, "info.gd"); info = json.loads(open(note).read().split("ALL := ")[1]) if os.path.exists(note) else {}
@@ -586,7 +638,7 @@ if __name__ == "__main__":
         w, h, n = BATCH[name]; out = []; B.tilt(TILT.get(name, 24))
         for k in range(n):
             if quick and n > 6 and k % WAVES: continue
-            s = Prop(); globals()[name](s, k); s.scale(*SCALE.get(name, (1, 1, 1))); out.append(shot(s, w, h, len(name)))
+            s = Prop(); globals()[name](s, k); s.scale(*SCALE.get(name, (1, 1, 1))); out.append(shot(s, w, h, len(name), **({"cast": False, "rim": name in ("pigeon",), "soft_edge": .15} if name in AIR else {}), wear=max(0.0, k / 9 - .35) * .82 if name == "puff" else 0.0))
         out, w, h = trim(out, w, h, name)
         pack(out, os.path.join(folder, name + ".webp")); info[name] = [w, h, len(out)]; print("DONE", name, len(out), flush=True)
     open(note, "w").write("extends RefCounted\n# Пишет tools/blender/props.py: имя → ширина, высота, сколько кадров\nconst ALL := {\n" + ",\n".join("\t\"%s\": %s" % (q, info[q]) for q in sorted(info)) + "}\n")

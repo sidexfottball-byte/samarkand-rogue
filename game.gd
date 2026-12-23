@@ -785,6 +785,8 @@ func _ready() -> void:
 				night.demo(self, hero.coins)
 			elif parts[0] == "fx":
 				load("res://tools/fx_demo.gd").start(self, parts[1], parts[2] if parts.size() > 2 else "")
+			elif parts[0] == "air":
+				load("res://tools/air_demo.gd").start(self, parts[1])
 			elif parts[0] == "fool":
 				Fool.demo(self, hero.coins)
 			elif parts[0] == "map":
@@ -5643,6 +5645,7 @@ func _mirror_prop(p: Dictionary) -> void:
 			puddles.add(nm, pos, 3, lvl.season if nm == "tut" else 0, false, Color(0.95, 0.95, 1.0, 0.9))
 
 
+var price_tags: Array = []    # ценники бакалейщика этого кадра
 func _draw_world() -> void:
 	var c := world
 	puddles.list.clear()
@@ -5656,9 +5659,12 @@ func _draw_world() -> void:
 	for tp: Vector2 in lvl.torches:
 		if _in_view(tp, 60.0):
 			Pix.spr(c, "flame", tp + Vector2(0, 9), 3, int(time * 11.0 + tp.x) % 8)
-			for k in 2:
-				var ph := fmod(time * 0.9 + float(k) * 0.5 + tp.x * 0.01, 1.0)
-				c.draw_rect(Rect2(tp.x + sin(ph * 6.0 + float(k)) * 8.0, tp.y - 20.0 - ph * 50.0, 3, 3), Color(1, 0.6, 0.2, 1.0 - ph))
+			if Pix.Props.has("puff"):
+				air.Motes.torch(c, tp, time, air.wind)
+			else:
+				for k in 2:
+					var ph := fmod(time * 0.9 + float(k) * 0.5 + tp.x * 0.01, 1.0)
+					c.draw_rect(Rect2(tp.x + sin(ph * 6.0 + float(k)) * 8.0, tp.y - 20.0 - ph * 50.0, 3, 3), Color(1, 0.6, 0.2, 1.0 - ph))
 	# метка ворот
 	if hero.key:
 		var g: Vector2 = lvl.gate_pos
@@ -5750,6 +5756,12 @@ func _draw_world() -> void:
 				_draw_friend()
 			"p2":
 				_draw_p2()
+	# ценники поверх вещей: мешок или кувшин впереди их не закроет
+	for tag: Array in price_tags:
+		var tw: float = ThemeDB.fallback_font.get_string_size(tag[1], HORIZONTAL_ALIGNMENT_LEFT, -1, 12).x + 12.0
+		c.draw_rect(Rect2(tag[0].x - tw * 0.5, tag[0].y + 4, tw, 17), Color(0, 0, 0, 0.6))
+		c.draw_string(ThemeDB.fallback_font, Vector2(tag[0].x - tw * 0.5, tag[0].y + 17), tag[1], HORIZONTAL_ALIGNMENT_CENTER, tw, 12, Color("f4d03f"))
+	price_tags.clear()
 	folk.draw_air(c)
 	front.draw(c)
 	for mark in scars:
@@ -5957,9 +5969,7 @@ func _draw_prop(p: Dictionary) -> void:
 	if p["kind"] == "grocery":
 		if p["grocer"]:
 			streets.person(c, "cook", pos + Vector2(-64, -6), Vector2.DOWN, time, true)
-		var tag := "%s %d" % [p["label"], INGREDIENTS[p["good"]][1]]
-		c.draw_rect(Rect2(pos.x - 39, pos.y + 4, 78, 17), Color(0, 0, 0, 0.6))
-		c.draw_string(ThemeDB.fallback_font, Vector2(pos.x - 39, pos.y + 17), tag, HORIZONTAL_ALIGNMENT_CENTER, 78.0, 12, Color("f4d03f"))
+		price_tags.append([pos, "%s %d" % [p["label"], INGREDIENTS[p["good"]][1]]])
 	if p.kind=="grocery":
 		Pix.spr(c,"crate",pos,2)
 		if p.good=="oil":
@@ -5983,7 +5993,7 @@ func _draw_prop(p: Dictionary) -> void:
 			if shop >= 0: variant = shop      # лавка из Blender, товар по ряду
 			elif p["kind"]=="trade": variant += 4   # на прилавке лежит товар торговца, корзины не нужны
 		if nm in ["tut","plant"]:
-			Pix.Props.green(c,nm,pos,variant,time,air.gust(pos)*(5.0 if nm=="tut" else 2.5),mod)
+			Pix.Props.green(c,nm,pos,variant,time,air.gust(pos)*(5.0 if nm=="tut" else 2.5)+(_brush(pos) if nm=="plant" else 0.0),mod)
 		else:
 			Pix.spr(c,nm,pos + Vector2(0, 9 if nm=="stall" and variant>=8 else 0),3,variant,false,mod)
 	if mod.a>0.8:
@@ -6029,6 +6039,12 @@ func _draw_prop(p: Dictionary) -> void:
 		c.draw_rect(Rect2(sp.x - 3, sp.y - 3, 6, 6), col)
 		c.draw_rect(Rect2(sp.x - 9, sp.y - 1, 18, 2), Color(col, col.a * 0.6))
 		c.draw_rect(Rect2(sp.x - 1, sp.y - 9, 2, 18), Color(col, col.a * 0.6))
+
+
+# задел куст на ходу: ветки отклоняются
+func _brush(at: Vector2) -> float:
+	var d := at - hero.pos
+	return signf(d.x + 0.01) * 9.0 * (1.0 - absf(d.x) / 44.0) if hero.moving and absf(d.x) < 44.0 and absf(d.y) < 30.0 else 0.0
 
 
 func _draw_hero() -> void:

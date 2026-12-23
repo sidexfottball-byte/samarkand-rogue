@@ -108,6 +108,9 @@ static func draw(c, f: Dictionary, a) -> void:
 	if inf["smoke"].is_empty():
 		return
 	var steam: bool = f["kind"] != "town"
+	if preload("res://props.gd").has("puff"):
+		preload("res://motes.gd").plume(c, base + Vector2(inf["smoke"][0], -inf["smoke"][1]) * 1.5, 4 if f["kind"] == "tea" else 6, 36.0 if f["kind"] == "tea" else 88.0, 12.0 if f["kind"] == "tea" else 20.0, Color(0.96, 0.95, 0.94, 0.44) if steam else Color(0.80, 0.73, 0.70, 0.46), a.wind, 0.36 if steam else 0.24)
+		return
 	for k in (5 if f["kind"] == "tea" else 7):
 		var t := fposmod(a.elapsed * (0.42 if steam else 0.30) + k / 7.0 + n * 0.13, 1.0)
 		var big: float = 0.5 if f["kind"] == "tea" else 1.0
