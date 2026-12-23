@@ -127,6 +127,48 @@ static func paint(art: Image, raw: Image, x0: int, y0: int, id: String, dir: Str
 				_skin(art, neck, axis, dir)
 
 
+# чалма дервиша без пера и камня: торчащее стереть, остальное закрасить тканью
+static func unplume(art: Image, over: Image, x0: int, y0: int) -> void:
+	if over == null:
+		return
+	var cloth: Array[Vector2i] = []
+	var odd: Array[Vector2i] = []
+	var all: Array[Vector2i] = []
+	for y in art.get_height():
+		for x in art.get_width():
+			var c := over.get_pixel(x0 + x, y0 + y)
+			if c.a < 0.5:
+				continue
+			var p := Vector2i(x, y)
+			all.append(p)
+			if c.v > 0.95 and c.s < 0.12 or c.s > 0.36 and c.v > 0.42:
+				odd.append(p)
+			elif c.v > 0.66 and c.s < 0.2:
+				cloth.append(p)
+	if cloth.size() < 20:
+		return
+	var o := Vector2.ZERO
+	for p in cloth:
+		o += Vector2(p)
+	o /= cloth.size()
+	var far: Array = cloth.map(func(p): return Vector2(p).distance_to(o))
+	far.sort()
+	var r: float = far[int(far.size() * 0.93)] + 2.0
+	for p in odd:
+		for k in range(1, 9):
+			var q := Vector2i((Vector2(p) + (o - Vector2(p)).normalized() * k + Vector2(0, 0)).round())
+			if q in cloth:
+				art.set_pixelv(p, art.get_pixelv(q))
+				break
+			q = p + Vector2i(k if p.x <= o.x else -k, 0)
+			if q in cloth:
+				art.set_pixelv(p, art.get_pixelv(q))
+				break
+	for p in all:
+		if Vector2(p).distance_to(o) > r and p.y < o.y + 3.0:
+			art.set_pixelv(p, Color(0, 0, 0, 0))
+
+
 static func _robe(art: Image, robe: Image, x0: int, y0: int, ink: Callable) -> void:
 	if robe == null:
 		return
@@ -180,6 +222,13 @@ static func _skin(art: Image, neck: Vector2, axis: Vector2, dir: String) -> void
 			var q := Vector2i((neck + axis * (2.0 + i * 0.8) + back * (-6.0 + i * 1.0)).round())
 			if q.x >= 0 and q.y >= 0 and q.x < art.get_width() and q.y < art.get_height() and art.get_pixelv(q).a > 0.5:
 				art.set_pixelv(q, Color("4a2e22"))
+
+
+# бурдюк отдельно: для прилавка (needs.gd)
+static func bag() -> Image:
+	var im := Image.create(24, 24, false, Image.FORMAT_RGBA8)
+	_skin(im, Vector2(12, 4), Vector2(0, 1), "up")
+	return im.get_region(im.get_used_rect())
 
 
 # вид на прилавке: одна одежда, без вора; крашеные точки и есть ткань

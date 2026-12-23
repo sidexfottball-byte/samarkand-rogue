@@ -632,7 +632,8 @@ func _furnish(g, order: bool) -> void:
 			"wheel": _own(g, "wheel", x, y, [[Vector2(0, -8), 22.0]])
 			"scrolls": g._prop("scrolls", x, y, [[Vector2(0, -8), 24.0]])
 			"kazan": g._prop("kazan", x, y, g._circ(18))
-			"samovar": _own(g, "samovar", x, y, g._circ(18))
+			"samovar":
+				_own(g, "samovar", x, y, g._circ(18), "use", {"label": "Пиала чая: %d монеты" % g.Needs.TEA, "use": g.Needs.tea, "time": 0.0} if not empty else {}) if kind == "tea" else _own(g, "samovar", x, y, g._circ(18))
 			"cloth":
 				_own(g, "cloth", x, y, [])
 				if kind != "rich":

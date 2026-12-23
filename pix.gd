@@ -1495,6 +1495,8 @@ static func fine(name: String, frame: int = 0) -> Image:
 		var arm: Image = Hero3D.icon(name)
 		if arm != null:
 			i = arm
+		if name == "waterskin":
+			i = Hero3D.Plain.bag()
 		if name.begins_with("c_") and Hero3D.Plain.KINDS.has(name.substr(2)) and Hero3D.on:
 			i = Hero3D.Plain.icon(name.substr(2))
 		if name.begins_with("c_") and Hero3D.Suits.KINDS.has(name.substr(2)) and Hero3D.on:
