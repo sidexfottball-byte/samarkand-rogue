@@ -6,11 +6,14 @@ extends RefCounted
 const TS := 48.0
 const WELL := 7                 # кусок города, где колодец: Старое кладбище
 const KINDS := ["bones", "spark", "calf", "dev", "marid", "golem"]
-const STEPS := ["walk", "rest", "aim", "back", "bones", "burn", "climb", "club", "crouch", "cut", "dash", "dizzy", "drink", "fall", "heap", "heed", "hunt", "jolt", "jug", "land", "leap", "lift", "open", "pant", "pit", "rise", "run", "sink", "sleep", "sniff", "step", "stir", "stuck", "up", "wind"]
+const STEPS := ["walk", "rest", "aim", "back", "bones", "burn", "climb", "club", "crouch", "cut", "dash", "dizzy", "drink", "fall", "heap", "heed", "hunt", "jolt", "jug", "land", "leap", "lift", "open", "pant", "pit", "ridden", "rise", "run", "sink", "sleep", "sniff", "step", "stir", "stuck", "up", "wind"]
 const NUMS := ["t", "z", "hop", "side", "wide", "behind", "out", "aim"]
 const SPOTS := ["dir", "to", "from", "spot"]
-const FLAGS := ["raised", "called", "hit", "slammed", "loose", "told", "blind", "drop"]
-const SHOUT := {"cut": "sw_blade", "lift": "dev_draw", "aim": "dev_draw", "leap": "leap", "dizzy": "crash", "stuck": "golem_slam", "rise": "golem_rise", "stir": "golem_stir", "bones": "bone_fall", "jug": "jug_in"}
+const FLAGS := ["raised", "called", "hit", "slammed", "loose", "told", "blind", "drop", "rider", "tame", "burst"]
+const BRIEF := ["drop", "rider", "tame", "burst"]        # важны, только пока есть
+const SHOUT := {"cut": "sw_blade", "lift": "dev_draw", "aim": "dev_draw", "leap": "leap", "dizzy": "crash", "stuck": "golem_slam", "rise": "golem_rise", "stir": "golem_stir", "bones": "bone_fall", "jug": "jug_in", "ridden": "golem_climb", "fall": "golem_fall"}
+const RIDE := ["mount", "hold", "stab", "drive"]
+const ACT := ["none", "wind", "cut", "stuck", "up"]
 enum Room {SHUT, OPEN}
 enum Spark {FIRE, BLUE, BLAST}
 
@@ -19,6 +22,7 @@ var sown := 0                   # номер общего яруса, 0 — яр
 var things: Array = []          # вещи яруса, за которыми следим
 var crew := {}                  # чудища яруса: имя -> враг
 var was_with := false
+var mine := 0                   # имя голема, на котором еду я: его веду я, кем бы я ни был
 
 
 func _init(n) -> void:
@@ -102,6 +106,7 @@ func drop() -> void:
 func tick(g) -> void:
 	if floor_of(g) == 0:
 		return
+	_late(g)
 	var now := with_me(g)
 	if now and not was_with:
 		_catch_up(g)
@@ -123,6 +128,26 @@ func tick(g) -> void:
 			for p in g.props:
 				if p.get("bar", -1) == r["id"]:
 					p["cols"] = p["cols0"]
+
+
+# вещи, что появились посреди боя: тайник за слабой стеной и жаркий кирпич из обломков
+func _late(g) -> void:
+	for p in things:
+		if p.has("weak") and p["open"] and not p.get("named", false):
+			if not p.get("bare", false):
+				g.GolemRide._breach(g, p)          # стену сломал друг
+			p["named"] = true
+			_name(g, g.props)
+			return
+	for e in crew.values():
+		var p = e.job.get("brick")
+		if e.gone and p is Dictionary and not p.has("net"):
+			p["net"] = ("кирпич|%d" % e.net).hash() & 0xffffffff
+			p["cell"] = WELL
+			p["cols0"] = p["cols"]
+			p["sig"] = net.world._sig(p)
+			net.world.by_name[p["net"]] = p
+			things.append(p)
 
 
 # друг пришёл на мой ярус: что здесь уже было
@@ -281,7 +306,7 @@ static func write(s: StreamPeerBuffer, j: Dictionary) -> void:
 			if j[FLAGS[k]]:
 				m[3] |= 1 << k
 	for x in m:
-		s.put_u8(x)
+		s.put_u16(x)
 	for k in NUMS:
 		if j.has(k):
 			s.put_float(clampf(float(j[k]), -999.0, 999.0))
@@ -296,7 +321,7 @@ static func read(l) -> Dictionary:
 	var j := {}
 	if i < STEPS.size():
 		j["step"] = STEPS[i]
-	var m := [l.u8(), l.u8(), l.u8(), l.u8()]
+	var m := [l.u16(), l.u16(), l.u16(), l.u16()]
 	for k in NUMS.size():
 		if m[0] & 1 << k:
 			j[NUMS[k]] = l.num(-1000.0, 1000.0)
@@ -322,9 +347,9 @@ func arrive(g, kind: String, at: Vector2):
 
 func put(g, e, j: Dictionary, jump: bool) -> void:
 	var was: String = e.job["step"]
-	for k in FLAGS:
+	for k in BRIEF:
 		if not j.has(k):
-			e.job.erase(k) if k == "drop" else null
+			e.job.erase(k)
 	for k in j:
 		e.job[k] = j[k]
 	if jump or not j.has("step") or j["step"] == was:
@@ -378,15 +403,67 @@ func perish(g, e) -> void:
 	if e.dead:
 		return
 	if e.job["kind"] == "golem":
-		if not brick_out(e):
-			e.job["brick"]["taken"] = true       # жаркий кирпич остаётся у того, кто голема добил
 		g.deep.Golem._gone(g, e)
 	else:
 		g.deep.Foes.crumble(g, e)
 
 
+# ---------- верхом на големе ----------
+
+# раскладка комнаты с провалом зависит от того, умеет ли вор: вдвоём смотрим только на ярус
+func wall_wise(g) -> bool:
+	return g.wall_known > 0 if sown == 0 else sown > 1
+
+
+func note_ride(g) -> void:
+	mine = g.hero.ride["golem"].net if g.hero != null and g.hero.ride != null and g.hero.ride.has("golem") else 0
+
+
+func friend_rides(e) -> bool:
+	return net.ghost != null and net.ghost.ride != null and is_same(net.ghost.ride["golem"], e) and e.job.has("rider")
+
+
+# вместе с позой: как друг держится и что делает голем под ним
+func write_ride(s: StreamPeerBuffer, r: Dictionary) -> void:
+	s.put_u32(r["golem"].net)
+	s.put_u8(maxi(0, RIDE.find(r["step"])))
+	s.put_u8(maxi(0, ACT.find(r.get("act", "none"))))
+	s.put_float(clampf(r["from"].x, -900.0, 9000.0))
+	s.put_float(clampf(r["from"].y, -900.0, 9000.0))
+	for k in ["t", "slip", "lean", "grip", "left", "gait", "at", "goal"]:
+		s.put_half(clampf(float(r.get(k, 0.0)), -99.0, 99.0))
+
+
+func read_ride(l) -> Dictionary:
+	var r := {"id": l.u32(), "step": l.u8(), "act": l.u8(), "from": Vector2(l.num(-1000.0, 9001.0), l.num(-1000.0, 9001.0)), "torch": false}
+	for k in ["t", "slip", "lean", "grip", "left", "gait", "at", "goal"]:
+		r[k] = l.half(-100.0, 100.0)
+	if r["step"] >= RIDE.size() or r["act"] >= ACT.size():
+		l.ok = false
+		return {}
+	r["step"] = RIDE[r["step"]]
+	r["act"] = ACT[r["act"]]
+	return r
+
+
+func seat(g, h, r: Dictionary) -> void:
+	var e = net.men.by_id.get(r.get("id", 0))
+	if r.is_empty() or e == null or not foe(e) or e.job["kind"] != "golem" or e.dead or not with_me(g):
+		h.ride = null
+		return
+	if h.ride != null and h.ride["act"] == "cut" and r["act"] == "stuck":
+		var at: Vector2 = e.pos + Vector2.from_angle(e.face) * 68.0
+		g._sfx("golem_slam", at)
+		g.shake = maxf(g.shake, 0.5)
+		g.fx.slam(g, at, true, 14)
+	r["golem"] = e
+	h.ride = r
+
+
 # на кого смотреть: кто ближе, и только если он в той же комнате
 func picks_friend(g, e) -> bool:
+	if e.net == mine:
+		return false
 	if not e.job["step"] in ["walk", "rest", "heap"]:
 		return e.far
 	for r in g.deep.rooms:

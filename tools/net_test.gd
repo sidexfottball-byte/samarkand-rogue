@@ -542,7 +542,9 @@ func _den_guest() -> void:
 func _deep_mark(tag: String) -> void:
 	var list: Array = g.net.deep.things.filter(func(p): return not p["taken"]).map(func(p): return int(p["net"]))
 	list.sort()
-	print("NET_SET %s %s %d %s %d %d" % [who, tag, g.deep.floor_n, g.deep.rooms.map(func(r): return r["box"]), list.size(), list.hash()])
+	var pit: Array = g.parkour.tiles.keys() if g.parkour.live else []
+	pit.sort()
+	print("NET_SET %s %s %d %s %d %d провал %d %d" % [who, tag, g.deep.floor_n, g.deep.rooms.map(func(r): return [r["box"], r["kind"]]), list.size(), list.hash(), pit.size(), pit.hash()])
 
 
 func _deep_in(k: int) -> void:
@@ -561,9 +563,27 @@ func _deep_fight(k: int, mine: Callable) -> bool:
 		return r["step"] == "open", 40.0)
 
 
-func _deep_host() -> void:
+# каждый ярус у обоих один, хотя друг по стенам уже бегал, а хозяин нет
+func _deep_floors() -> void:
+	if who == "guest":
+		g.wall_known = 2
 	g.deep.enter(g)
+	for n in [2, 4, 5, 1]:
+		await _until(func(): return g.net.deep.with_me(g), 20.0)
+		await _wait(1.0)
+		_deep_mark("ярус %d" % g.deep.floor_n)
+		g.deep.floor_n = n - 1
+		g.deep.down(g)
+
+
+# комната с провалом: друг падает, потом берёт клад на том берегу
+func _pit_prize() -> Dictionary:
+	return g.props.filter(func(p): return p.get("label", "") == "Сундук за провалом")[0]
+
+
+func _deep_host() -> void:
 	var d = g.net.deep
+	await _deep_floors()
 	_ok("вместе на ярусе", await _until(func(): return d.with_me(g), 20.0), [d.sown, g.net.ghost_at])
 	await _wait(1.0)
 	_deep_mark("ярус")
@@ -579,15 +599,18 @@ func _deep_host() -> void:
 	_ok("комната пройдена", await _deep_fight(1, func(e): return not e.far), r["foes"].map(func(e): return [e.hp, e.dead, e.job]))
 	await _wait(1.0)
 	_deep_mark("награда")
+	_ok("друг упал в провал", await _until(func(): return g.net.ghost.dodge == "plunge" and g.net.ghost.roll_t > 0.0, 20.0))
+	_ok("друг взял клад", await _until(func(): return _pit_prize()["taken"], 10.0))
+	_ok("друг над провалом не упал зря", not g.parkour.at(g.net.ghost.pos))
 	# вторую комнату открывает друг
-	var q: Dictionary = g.deep.rooms[3]
+	var q: Dictionary = g.deep.rooms[5]
 	_ok("друг начал бой", await _until(func(): return q["step"] == "friend", 10.0), q["step"])
 	_ok("враги друга здесь", await _until(func(): return g.enemies.size() >= 2 and g.enemies.all(func(e): return not g.net.men.is_puppet(e)), 5.0), g.enemies.size())
 	_ok("друг ушёл наверх", await _until(func(): return not d.with_me(g), 25.0))
 	await _wait(0.5)
 	_ok("дальше веду я", q["step"] in ["fight", "spawn", "open"], q["step"])
-	_deep_in(3)
-	_ok("закончил один", await _deep_fight(3, func(_e): return true), q["step"])
+	_deep_in(5)
+	_ok("закончил один", await _deep_fight(5, func(_e): return true), q["step"])
 	_ok("поднялся", true)
 	g.deep.leave(g)
 	await _wait(0.5)
@@ -597,8 +620,7 @@ func _deep_host() -> void:
 
 func _deep_guest() -> void:
 	var d = g.net.deep
-	await _until(func(): return g.net.ghost_at["place"] == g.net.Place.DEEP, 20.0)
-	g.deep.enter(g)
+	await _deep_floors()
 	_ok("вместе на ярусе", await _until(func(): return d.with_me(g), 20.0))
 	await _wait(1.0)
 	_deep_mark("ярус")
@@ -611,14 +633,24 @@ func _deep_guest() -> void:
 	await _until(func(): return not g.enemies.is_empty(), 5.0)
 	print("NET_SET guest враги ", g.enemies.size())
 	_ok("куклы", g.enemies.all(func(e): return g.net.men.is_puppet(e)))
+	await _until(func(): return g.enemies.any(func(e): return not e.far and not e.dead), 20.0)      # пусть сперва кто-то выберет меня
+	await _wait(1.0)
 	var had: int = g.hero.coins
 	_ok("комната пройдена", await _deep_fight(1, func(e): return not e.far), g.enemies.map(func(e): return [e.hp, e.dead, e.job["step"]]))
 	_ok("монеты обоим", g.hero.coins > had)
 	await _wait(1.0)
 	_deep_mark("награда")
-	_deep_in(3)
+	await _wait(1.0)
+	g.hero.pos = (Vector2(g.parkour.tiles.keys()[0]) + Vector2(0.5, 0.5)) * TS
+	_ok("упал", await _until(func(): return g.hero.dodge == "plunge", 2.0))
+	_ok("вылез у входа", await _until(func(): return g.hero.roll_t <= 0.0 and g.hero.pos.distance_to(g.parkour.safe) < 20.0, 3.0))
+	await _wait(0.5)
+	g.hero.pos = _pit_prize()["pos"] + Vector2(0, 30)
+	g._take_prop(_pit_prize())
+	await _wait(1.0)
+	_deep_in(5)
 	await _wait(4.0)
-	_ok("мой бой", g.deep.rooms[3]["step"] == "fight" and not g.enemies.is_empty(), g.deep.rooms[3]["step"])
+	_ok("мой бой", g.deep.rooms[5]["step"] == "fight" and not g.enemies.is_empty(), g.deep.rooms[5]["step"])
 	g.deep.leave(g)
 	_ok("наверху", g.town != null and d.sown == 0)
 	_ok("снова вместе", await _until(func(): return g.net.seen_by(g), 60.0))
@@ -656,6 +688,19 @@ func _boss_host() -> void:
 	_deep_mark("клад")
 	var b: Rect2i = r["box"]
 	var gol = g.deep.Foes.make(g, "golem", (Vector2(b.position) + Vector2(5, 6)) * TS, 3)
+	# друг едет на первом големе
+	_ok("друг верхом", await _until(func(): return g.net.deep.friend_rides(gol), 30.0), gol.job["step"])
+	_ok("голема ведёт друг", g.net.men.is_puppet(gol))
+	_ok("голем приручён", await _until(func(): return gol.job.get("tame", false) and g.net.ghost.ride["step"] == "drive", 10.0), gol.job)
+	var wall: Dictionary = g.GolemRide.niche(g, Vector2(b.position.x + 5.0, b.position.y + 0.3), 3)
+	g.net.deep._name(g, g.props)
+	await _wait(3.5)
+	print("NET_SET host голем %d %d" % [roundi(gol.pos.x / 4.0), roundi(gol.pos.y / 4.0)])
+	_ok("друг проломил стену", await _until(func(): return wall["open"], 10.0))
+	await _wait(0.5)
+	_ok("клад из стены", g.props.filter(func(p): return p.get("label", "") == "Тайник" and p.has("net")).size() == 1)
+	_ok("слез, голем рассыпался", await _until(func(): return gol.dead and g.net.ghost.ride == null, 10.0), gol.job)
+	gol = g.deep.Foes.make(g, "golem", (Vector2(b.position) + Vector2(5, 6)) * TS, 3)
 	await _wait(3.0)
 	_ok("голем цел", not gol.dead and gol.job["step"] != "fall", gol.job["step"])
 	_ok("друг вынул кирпич", await _until(func(): return gol.dead, 30.0), gol.job["step"])
@@ -679,6 +724,33 @@ func _boss_guest() -> void:
 	_deep_mark("клад")
 	_ok("голем пришёл", await _until(func(): return g.enemies.any(func(e): return e.job.get("kind", "") == "golem"), 30.0))
 	var gol = g.enemies.filter(func(e): return e.job.get("kind", "") == "golem")[0]
+	var h = g.hero
+	h.pos = gol.pos + Vector2(0, 70)
+	await _until(func(): return gol.job["step"] == "stuck" and gol.job["t"] < 1.0, 30.0)
+	h.pos = gol.job["spot"]
+	g.GolemRide.mount(g, gol)
+	_ok("влез", await _until(func(): return h.ride != null and h.ride["step"] == "hold", 5.0), h.ride)
+	await _wait(0.4)
+	h.ride["need"] = 1
+	h.ride["phase"] = "lull"
+	h.ride["pt"] = 0.0
+	g.GolemRide._pierce(g, h.ride, gol)
+	_ok("еду", h.ride != null and h.ride["step"] == "drive" and not g.net.men.is_puppet(gol))
+	g.GolemRide.niche(g, Vector2(r["box"].position.x + 5.0, r["box"].position.y + 0.3), 3)
+	g.net.deep._name(g, g.props)
+	var from: Vector2 = gol.pos
+	await _hold([KEY_D], 1.6)
+	await _wait(2.0)
+	_ok("голем идёт", gol.pos.distance_to(from) > 60.0, gol.pos - from)
+	print("NET_SET guest голем %d %d" % [roundi(gol.pos.x / 4.0), roundi(gol.pos.y / 4.0)])
+	g.GolemRide.slam(g, gol, (Vector2(r["box"].position) + Vector2(5.0, 0.8)) * TS, 92.0, 9)
+	await _wait(1.0)
+	_ok("клад из стены", g.props.filter(func(p): return p.get("label", "") == "Тайник" and p.has("net")).size() == 1)
+	await _key(KEY_SPACE)
+	_ok("спрыгнул", await _until(func(): return h.ride == null, 2.0))
+	_ok("голем рассыпался и у меня", await _until(func(): return gol.dead, 4.0), gol.job["step"])
+	_ok("второй пришёл", await _until(func(): return g.enemies.any(func(e): return e.job.get("kind", "") == "golem" and not e.dead), 10.0))
+	gol = g.enemies.filter(func(e): return e.job.get("kind", "") == "golem" and not e.dead)[0]
 	await _wait(3.0)
 	_ok("голем кукла", g.net.men.is_puppet(gol) and gol.job["brick"]["pos"].distance_to(gol.pos) < 40.0)
 	g._hurt_enemy(gol, gol.hp / 2, Vector2.RIGHT, 0.0)

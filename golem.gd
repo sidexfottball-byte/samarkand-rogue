@@ -323,7 +323,9 @@ static func _gone(g, e) -> void:
 
 static func low(g, e) -> void:
 	var j: Dictionary = e.job
-	if j.has("rider"):
+	if g.net.deep.friend_rides(e):
+		g.net.as_ghost(g, func(): Ride.low(g, e))
+	elif j.has("rider"):
 		Ride.low(g, e)
 	if not j["step"] in ["wind", "cut"]:
 		return
@@ -363,6 +365,9 @@ static func draw(g, e) -> void:
 	var j: Dictionary = e.job
 	if j.has("rider") and Ride.on(g.hero) and g.hero.ride["golem"] == e:
 		Ride.draw(g, e)
+		return
+	if g.net.deep.friend_rides(e):
+		g.net.as_ghost(g, func(): Ride.draw(g, e))
 		return
 	var at: Vector2 = e.pos
 	if e.flash > 0.0 or j["step"] == "wind" and j["t"] > 0.55:

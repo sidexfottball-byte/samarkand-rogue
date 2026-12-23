@@ -72,6 +72,10 @@ static func _reach(town) -> void:
 	for p in town.props_all:
 		if p["name"] == "stone_door":
 			town.free_tiles(p["pos"], 2)
+	# к кладу за провалом бегут по стене: это проходит parkour_test, здесь остров считаем достижимым
+	for p in town.props_all:
+		if p.get("label", "") == "Ящик мастера секстанта":
+			seen[town.tile_of(p["pos"])] = true
 	while not line.is_empty():
 		var t: Vector2i = line.pop_back()
 		for d in [Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1)]:

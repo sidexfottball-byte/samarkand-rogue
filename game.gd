@@ -245,6 +245,7 @@ const Caravan := preload("res://caravan.gd")
 const Koksaray := preload("res://koksaray.gd")
 const Tricks := preload("res://tricks.gd")
 const Leaps := preload("res://leaps.gd")
+const Parkour := preload("res://parkour.gd")
 const Torch := preload("res://torch.gd")
 const GolemRide := preload("res://golem_ride.gd")
 const Fool := preload("res://fool.gd")
@@ -498,6 +499,8 @@ var cam_f := Vector2.ZERO
 var shake := 0.0
 # звук: пул проигрывателей, фон района, счётчик сыгранного (для проверок без звуковой карты)
 var torch := Torch.new()
+var parkour := Parkour.new()      # провалы и следы на стенах
+var wall_known := 0               # 1 — бегал по стене над провалом, 2 — прыгал с неё
 var ears := Ears.new()       # что звучит, с какой стороны и насколько громко
 var mus_player: AudioStreamPlayer = null
 var mus_ready := false        # музыка собирается в фоне после звуков
@@ -812,11 +815,15 @@ func _ready() -> void:
 				hero.coins = 0
 				deep.demo(self, int(parts[1]) if parts.size() > 1 else 3)
 			elif parts[0] == "torch":
-				# --district=city:oldgrave --demo=torch[:0 нет|1 за поясом|2 в руке][:ярус][:комната] — живое подземелье и факел
+				# --district=city:oldgrave --demo=torch[:0 нет|1 за поясом|2 в руке][:ярус][:комната][:зерно][:0 стен не знает|1 бегал|2 прыгал] — живое подземелье и факел
 				hero.torch = hero.coins
 				deep.enter(self)
-				if parts.size() > 2 and int(parts[2]) > 1:
+				if parts.size() > 2 and int(parts[2]) > 1 or parts.size() > 4:
 					deep.floor_n = int(parts[2])
+					if parts.size() > 4:
+						seed(int(parts[4]))
+					if parts.size() > 5:
+						wall_known = int(parts[5])
 					deep._open(self)
 				if parts.size() > 3:
 					var b: Rect2i = deep.rooms[int(parts[3])]["box"]
@@ -1064,6 +1071,7 @@ func _load_save() -> void:
 					if cid in clothes_own:
 						worn[k] = cid
 			day_n = int(d.get("day_n", 1))
+			wall_known = int(d.get("walls", 0))
 			up = {}
 			var u = d.get("up", {})
 			if u is Dictionary:
@@ -1088,7 +1096,7 @@ func _save() -> void:
 		return      # на уроке вещи и деньги ненастоящие, в чужом городе вор в гостях
 	if mode == "lair":
 		_remember_stock_hand()
-	var data := JSON.stringify({"streets": streets.data(), "houses": houses.data(), "tutor": tutor.data(), "bank": bank, "own_purse": own_purse, "guests": guests, "runs": runs, "up": up, "day": daytime, "blades": blades_own, "scripts": scripts, "hunger": hunger, "clock": clock, "day_n": day_n, "rooms": rooms_open, "furn": furn_stock, "placed": placed, "rested": rested, "clothes": clothes_own, "worn": worn, "stash": stash, "heat": heat, "hot_stock": hot_stock, "hot_slots": hot_slots, "jail": jail, "beds": beds, "pantry": pantry, "garden_day": garden_day, "pen": pen, "dest": dest, "first_out": first_out, "seen": places_seen, "name": hero_name, "story": story, "diff": difficulty, "kit": kit, "kits": kits_own, "inv": stock_inv, "inventory_hand": stock_hand, "larder": larder, "furn_pos": furn_pos,"hall_v2":true, "decor": decor, "sling_start": true, "inspect": _inspect_data(), "smith": smithy.data(), "runes": runes.data(), "strangers": Strangers.data(), "night": night.data()})
+	var data := JSON.stringify({"streets": streets.data(), "houses": houses.data(), "tutor": tutor.data(), "bank": bank, "walls": wall_known, "own_purse": own_purse, "guests": guests, "runs": runs, "up": up, "day": daytime, "blades": blades_own, "scripts": scripts, "hunger": hunger, "clock": clock, "day_n": day_n, "rooms": rooms_open, "furn": furn_stock, "placed": placed, "rested": rested, "clothes": clothes_own, "worn": worn, "stash": stash, "heat": heat, "hot_stock": hot_stock, "hot_slots": hot_slots, "jail": jail, "beds": beds, "pantry": pantry, "garden_day": garden_day, "pen": pen, "dest": dest, "first_out": first_out, "seen": places_seen, "name": hero_name, "story": story, "diff": difficulty, "kit": kit, "kits": kits_own, "inv": stock_inv, "inventory_hand": stock_hand, "larder": larder, "furn_pos": furn_pos,"hall_v2":true, "decor": decor, "sling_start": true, "inspect": _inspect_data(), "smith": smithy.data(), "runes": runes.data(), "strangers": Strangers.data(), "night": night.data()})
 	# пишем рядом и подменяем: свет погас посреди записи — старое сохранение цело
 	var f := FileAccess.open(save_path + ".new", FileAccess.WRITE)
 	if f == null:
@@ -2951,6 +2959,7 @@ func _update_play(dt: float) -> void:
 	if mode != "play":
 		return
 	_update_hero(dt)
+	parkour.update(self)
 	torch.update(self, dt)
 	for e: Enemy in enemies:
 		var start := e.pos
@@ -3273,11 +3282,12 @@ func _slide(p: Vector2, d: Vector2, r: float) -> Vector2:
 	var base_pen := _prop_pen(p, r)
 	var np := p + Vector2(d.x, 0.0)
 	var pen1 := _prop_pen(np, r)
-	if _blocked(np, r) or pen1 > base_pen + 0.001:
+	var edge := not parkour.tiles.is_empty() and not parkour.at(p)      # край провала держит
+	if _blocked(np, r) or pen1 > base_pen + 0.001 or edge and parkour.at(np):
 		np.x = p.x
 		pen1 = base_pen
 	var np2 := np + Vector2(0.0, d.y)
-	if _blocked(np2, r) or _prop_pen(np2, r) > pen1 + 0.001:
+	if _blocked(np2, r) or _prop_pen(np2, r) > pen1 + 0.001 or edge and parkour.at(np2):
 		np2.y = np.y
 	return np2
 
@@ -5743,6 +5753,7 @@ func _draw_floor() -> void:
 	air.ground(self, floor_layer)
 	_ground_cracks(floor_layer)
 	fx.draw_marks(self, floor_layer)
+	parkour.draw_floor(self, floor_layer)
 	torch.draw_floor(self, floor_layer)
 
 
@@ -5929,7 +5940,8 @@ func _draw_marks() -> void:
 				_draw_mark(e)
 	if mode == "play":
 		Leaps.draw_breath(self, c)
-		torch.draw_top(self, c)
+		parkour.draw_top(self, c)
+	torch.draw_top(self, c)
 	# подсказка у цели
 	if mode == "play" and not hero.dead and hero.steal == null and hero.pick == null and hero.trade == null and hero.hide == null and hero.faint_t <= 0.0:
 		var tg := _interact_target(true)

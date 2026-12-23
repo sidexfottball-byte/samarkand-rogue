@@ -499,6 +499,7 @@ static func niche(g, at: Vector2, floor_n: int) -> Dictionary:
 
 static func _breach(g, p: Dictionary) -> void:
 	p["open"] = true
+	p["bare"] = true
 	var n: int = p["weak"]
 	var at: Vector2 = p["pos"] / TS
 	g._sfx("crash", p["pos"])
@@ -506,7 +507,7 @@ static func _breach(g, p: Dictionary) -> void:
 	g.fx.ring_dust(p["pos"], 10, 150.0)
 	g._float("Тайник!", p["pos"] + Vector2(-34, -110), Color("ffe08a"))
 	g._prop("coinpile", at.x - 0.6, at.y + 0.55, [], false, "loot", {"label": "Тайник", "value": 30 + 10 * n, "time": 0.5, "vanish": true})
-	var id: String = ["star_ruby", "star_dagger", "star_pearl", "star_rug"][randi() % 4]
+	var id: String = ["star_ruby", "star_dagger", "star_pearl", "star_rug"][int(p["net"]) % 4 if p.has("net") else randi() % 4]
 	g._prop("lagan", at.x + 0.7, at.y + 0.6, [], false, "loot", {"label": g.GOODS[id]["name"], "value": 0, "good": id, "time": 0.5, "vanish": true})["name"] = g.GOODS[id]["spr"]
 
 

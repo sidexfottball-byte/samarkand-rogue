@@ -12,7 +12,7 @@ const Walls := preload("res://walls.gd")      # бег по стенам, пра
 const TS := 48.0
 const R := 13.0
 const BREATH := 3.0
-const TIME := {"rush": 0.24, "somersault": 0.52, "wallflip": 0.62, "landing": 0.5, "wallrun": 0.95, "wallup": 0.86, "walloff": 0.44}
+const TIME := {"rush": 0.24, "somersault": 0.52, "wallflip": 0.62, "landing": 0.5, "wallrun": 0.95, "wallup": 0.86, "walloff": 0.44, "plunge": 0.55}
 const SPIN := {"somersault": [0.16, 0.82, 1.0], "wallflip": [0.12, 0.84, -1.0], "wallup": [0.46, 0.88, -1.0]}      # как SPINS в moves.py
 const DASH := 190.0
 const REACH := 100.0           # с какого расстояния перелетает врага
@@ -186,7 +186,10 @@ static func advance(g, dt: float) -> void:
 	if not l["down"] and now >= touch:
 		l["down"] = true
 		_touch(g)
-	if h.roll_t <= 0.0:
+	if h.roll_t <= 0.0 and h.dodge == "plunge":
+		h.leap = {}
+		g.parkour.out(g)
+	elif h.roll_t <= 0.0:
 		h.chain_t = 0.2 if h.dodge == "walloff" else 0.0
 		h.leap = {}
 
@@ -325,6 +328,10 @@ static func draw(g, style: String, frame: int, mod: Color) -> void:
 	var back: bool = String(Pix.Thief.facing(Vector2.from_angle(h.face))[0]) in ["up", "ne"]
 	if back:
 		_arm(g, style, move, frame, up)
+	if h.dodge == "plunge":      # проваливается: тонет в темноте
+		var k := u(h)
+		g._spr_rig(style, h.face, "smooth_landing", 3, h.pos + Vector2(0, 46.0 * k * k), Color(1.0 - k, 1.0 - k, 1.0 - k, 1.0 - smoothstep(0.35, 0.9, k)))
+		return
 	g._spr_rig(style, h.face, move, frame, h.pos + up, mod)
 	if not back:
 		_arm(g, style, move, frame, up)

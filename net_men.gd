@@ -13,7 +13,7 @@ const FAST := 0.1             # рядом с обоими: десять раз 
 const SLOW := 0.5             # остальные: чтобы сосед принял стражника свежим
 const BATCH := 20
 const SMART := ["brain", "run", "fool", "ward", "hear"]     # у этих своя голова и своя история: их каждый видит сам
-enum Is {STEP = 1024, DEAD = 1, ARMED = 2, ROBBED = 4, STRIPPED = 8, MOVING = 16, GANG = 32, GUEST = 64, HIDDEN = 128, SEEN = 256, BORN = 512}
+enum Is {STEP = 1024, RIDDEN = 2048, DEAD = 1, ARMED = 2, ROBBED = 4, STRIPPED = 8, MOVING = 16, GANG = 32, GUEST = 64, HIDDEN = 128, SEEN = 256, BORN = 512}
 
 var net
 var by_id := {}              # имя -> стражник нынешнего города
@@ -92,7 +92,7 @@ func forget(ids: Array) -> void:
 
 
 func is_puppet(e) -> bool:
-	return e.net != 0 and puppet.get(e.net, 0.0) > clock
+	return e.net != 0 and puppet.get(e.net, 0.0) > clock and e.net != net.deep.mine
 
 
 # ---------- чей ход ----------
@@ -260,7 +260,7 @@ func _record(e) -> Dictionary:
 	var for_guest: bool = e.far == (net.role == net.HOST)
 	var foe: bool = Deep.foe(e)
 	for it in [[e.dead, Is.DEAD], [e.armed, Is.ARMED], [e.robbed, Is.ROBBED], [Deep.brick_out(e) if foe else e.stripped, Is.STRIPPED], [e.moving, Is.MOVING], [e.gang, Is.GANG], [for_guest, Is.GUEST],
-			[e.body_hidden, Is.HIDDEN], [e.body_seen, Is.SEEN], [born.has(e.net), Is.BORN]]:
+			[e.body_hidden, Is.HIDDEN], [e.body_seen, Is.SEEN], [born.has(e.net), Is.BORN], [e.net == net.deep.mine, Is.RIDDEN]]:
 		if it[0]:
 			f |= int(it[1])
 	return {"id": e.net, "kind": Deep.KINDS.find(e.job["kind"]) + 1 if foe else 0, "job": e.job.duplicate() if foe else {}, "type": maxi(0, TYPES.find(e.type)), "wid": e.wid, "hp": clampi(e.hp, 0, 250), "flags": f, "state": maxi(0, STATES.find(e.state)), "alert": clampf(e.alert, 0.0, 2.0),
@@ -328,6 +328,23 @@ func on_men(g, l) -> bool:
 		if hold.get(id, 0.0) > clock:
 			continue
 		var e = by_id.get(id)
+		# голема ведёт тот, кто на нём сидит
+		if id == net.deep.mine:
+			if r["flags"] & Is.RIDDEN and net.role == net.GUEST:
+				g.GolemRide._off(g, Vector2.DOWN, true)      # влезли разом: голем достался хозяину
+				net.deep.note_ride(g)
+			else:
+				continue
+		if e != null and net.role == net.HOST and street and (r["flags"] & Is.RIDDEN or is_puppet(e)):
+			if r["kind"] == 0 or Deep.KINDS[r["kind"] - 1] != "golem":
+				return false
+			last[id] = r
+			_put(g, e, r, false)
+			if r["flags"] & Is.RIDDEN and not e.dead:
+				puppet[id] = clock + 0.6
+			else:
+				puppet.erase(id)             # слез: дальше голема снова веду я
+			continue
 		# хозяин сам ведёт тех, кто рядом с ним: слово гостя о них опоздало
 		if net.role == net.HOST and street and e != null and e in g.enemies:
 			continue
@@ -461,8 +478,10 @@ func strikes(g) -> void:
 func on_strike(g, l) -> bool:
 	var r := _read(g, l)
 	var kb := Vector2(l.num(-900.0, 900.0), l.num(-900.0, 900.0))
-	if r.is_empty() or not l.done() or net.role != net.HOST:
+	if r.is_empty() or not l.done():
 		return false
+	if net.role != net.HOST:
+		return true                  # по голему, на котором я сижу: его не ранить
 	var e = by_id.get(r["id"])
 	if e == null:
 		return true

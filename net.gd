@@ -22,9 +22,9 @@ enum Why {NONE, VERSION, BUSY, CLOSED}
 enum Place {STREET, HOUSE, DEEP, LAIR, AWAY, JAIL}
 const DIFFS := ["pickpocket", "shadow", "base"]
 const WORN := ["", "chapan", "uniform", "lamellar", "leather"]
-const DODGES := ["tumble", "sidestep", "retreat", "rush", "somersault", "wallflip", "landing", "wallrun", "wallup", "walloff"]
+const DODGES := ["tumble", "sidestep", "retreat", "rush", "somersault", "wallflip", "landing", "wallrun", "wallup", "walloff", "plunge"]
 # что делает друг: биты позы
-enum Bit {MOVING = 1, SNEAK = 2, DEAD = 4, HIDDEN = 8, STEAL = 16, PICK = 32, DOPPI = 64, REVERSE = 128, SPIN = 256, FIRED = 512, LIE = 1024, FAINT = 2048, THROW = 4096, HURT = 8192, OWN = 16384, WANTED = 32768, BURNED = 65536, CROWD = 131072, TORCH = 262144}
+enum Bit {MOVING = 1, SNEAK = 2, DEAD = 4, HIDDEN = 8, STEAL = 16, PICK = 32, DOPPI = 64, REVERSE = 128, SPIN = 256, FIRED = 512, LIE = 1024, FAINT = 2048, THROW = 4096, HURT = 8192, OWN = 16384, WANTED = 32768, BURNED = 65536, CROWD = 131072, TORCH = 262144, RIDE = 524288}
 
 var role := OFF
 var wire: ENetConnection = null
@@ -290,6 +290,7 @@ func tick(g, dt: float) -> void:
 				_forget_friend()
 	elif role == OFF:
 		_seek(g, dt)
+	deep.note_ride(g)
 	if there and men.arena(g):
 		men.strikes(g)        # свои удары прошлого кадра: раньше, чем их затрёт присланное
 	var was_in := joined
@@ -681,7 +682,7 @@ func pose(g) -> PackedByteArray:
 	for it in [[g.den.motion.length() > 0.0 if place == Place.LAIR else h.moving, Bit.MOVING], [h.sneaking, Bit.SNEAK], [h.dead, Bit.DEAD], [h.hide != null, Bit.HIDDEN], [h.steal != null, Bit.STEAL],
 			[h.pick != null, Bit.PICK], [g._wearing("doppi"), Bit.DOPPI], [h.reverse_cut, Bit.REVERSE], [h.spin, Bit.SPIN], [h.fired, Bit.FIRED],
 			[h.cover_t > 0.0, Bit.LIE], [h.faint_t > 0.0, Bit.FAINT], [h.throwing, Bit.THROW], [h.hurt_t > 0.0, Bit.HURT],
-			[not g._stolen_active() and not g._blade_active(), Bit.OWN], [g.wanted, Bit.WANTED], [h.burned, Bit.BURNED], [h.crowd, Bit.CROWD], [h.torch == 2, Bit.TORCH]]:
+			[not g._stolen_active() and not g._blade_active(), Bit.OWN], [g.wanted, Bit.WANTED], [h.burned, Bit.BURNED], [h.crowd, Bit.CROWD], [h.torch == 2, Bit.TORCH], [h.ride != null and h.ride.has("golem"), Bit.RIDE]]:
 		if it[0]:
 			bits |= int(it[1])
 	p.s.put_u32(bits)
@@ -695,13 +696,15 @@ func pose(g) -> PackedByteArray:
 	p.s.put_float(clampf(h.dodge_duration, 0.05, 5.0))
 	# полёт и бег по стене: высота, начало, стена
 	var l: Dictionary = h.leap if h.roll_t > 0.0 else {}
-	p.s.put_half(clampf(l.get("high", 0.0), 0.0, 200.0))
-	p.s.put_half(clampf(l.get("drop", l.get("start", 0.0)), 0.0, 200.0))
+	p.s.put_half(clampf(l.get("high", 0.0), 0.0, 400.0))
+	p.s.put_half(clampf(l.get("drop", l.get("start", l.get("top", 0.0))), 0.0, 400.0))
 	p.s.put_half((l.get("n", Vector2.RIGHT) as Vector2).angle())
 	p.s.put_half((l.get("t", Vector2.RIGHT) as Vector2).angle())
 	p.s.put_half(clampf(l.get("k", 0.0), 0.0, 5.0))
 	p.s.put_half(clampf(l.get("dist", 0.0), 0.0, 2000.0))
 	p.s.put_u8(swings & 255)
+	if bits & Bit.RIDE:
+		deep.write_ride(p.s, h.ride)
 	return p.s.data_array
 
 
@@ -721,8 +724,9 @@ func _on_pose(g, l: Letter) -> bool:
 	var atk := [l.num(0.0, 5.0), l.num(0.05, 5.0)]
 	var dodge := l.u8()
 	var roll := [l.num(0.0, 5.0), l.num(0.05, 5.0)]
-	var fly := {"high": l.half(0.0, 201.0), "drop": l.half(0.0, 201.0), "n": Vector2.from_angle(l.half(-3.2, 3.2)), "t": Vector2.from_angle(l.half(-3.2, 3.2)), "k": l.half(0.0, 5.1), "dist": l.half(0.0, 2001.0)}
+	var fly := {"high": l.half(0.0, 401.0), "drop": l.half(0.0, 401.0), "n": Vector2.from_angle(l.half(-3.2, 3.2)), "t": Vector2.from_angle(l.half(-3.2, 3.2)), "k": l.half(0.0, 5.1), "dist": l.half(0.0, 2001.0)}
 	var swung := l.u8()
+	var ride: Dictionary = deep.read_ride(l) if bits & Bit.RIDE else {}
 	if not l.done() or place > Place.JAIL or gait > 11 or coat >= WORN.size() or arm >= g.WEAPONS.size() or dodge >= DODGES.size():
 		return false
 	if role == GUEST:
@@ -772,9 +776,10 @@ func _on_pose(g, l: Letter) -> bool:
 	h.atk_t = atk[0]
 	h.atk_dur = atk[1]
 	h.dodge = DODGES[dodge]
+	deep.seat(g, h, ride)
 	if roll[0] > h.roll_t or h.leap.is_empty() or h.dodge == "wallrun":
 		h.leap = {"from": pos, "to": pos, "high": fly["high"], "tail": []}
-		h.leap.merge({"n": fly["n"], "t": fly["t"], "k": fly["k"], "dist": fly["dist"]} if h.dodge == "wallrun" else {"drop" if h.dodge == "landing" else "start": fly["drop"]})
+		h.leap.merge({"n": fly["n"], "t": fly["t"], "k": fly["k"], "dist": fly["dist"]} if h.dodge == "wallrun" else {{"landing": "drop", "somersault": "top"}.get(h.dodge, "start"): fly["drop"]})
 	h.roll_t = roll[0]
 	h.dodge_duration = roll[1]
 	h.roll_dir = Vector2.from_angle(face)

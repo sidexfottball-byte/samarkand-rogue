@@ -62,7 +62,7 @@ static func tick(g, dt: float) -> bool:
 static func start(g, w: Dictionary) -> bool:
 	var h = g.hero
 	if w["t"] == Vector2.ZERO:
-		for far in range(200, 50, -10):
+		for far in _tries(200, h.pos, w["n"], g):
 			var to: Vector2 = h.pos + w["n"] * far
 			if g.Leaps._way(g, h.pos, to):
 				g.Leaps._go(g, "wallup", -w["n"], to, 58.0)
@@ -164,7 +164,7 @@ static func off(g) -> void:
 	var high := height(h)
 	var left: float = h.breath
 	var along: Vector2 = l["t"] if dir.dot(l["t"]) > -0.1 else -l["t"]
-	for far in range(210, 50, -10):
+	for far in _tries(210, h.pos, dir, g):
 		var to: Vector2 = h.pos + dir * far
 		if g.Leaps._way(g, h.pos, to):
 			g.Leaps._go(g, "walloff", dir, to, 30.0)
@@ -176,6 +176,13 @@ static func off(g) -> void:
 			h.inv_t = maxf(h.inv_t, 0.25)
 			return
 	finish(g, 1.0)
+
+
+# куда прыгать: сперва подальше, но на твёрдое; в провал — если другого места нет
+static func _tries(most: int, from: Vector2, dir: Vector2, g) -> Array:
+	var all := range(most, 50, -10)
+	var firm: Array = all.filter(func(k): return not g.parkour.at(from + dir * k))
+	return firm + all.filter(func(k): return not (k in firm))
 
 
 # сбили стрелой или великан достал

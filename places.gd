@@ -328,7 +328,7 @@ const HUES := [Color("e0564a"), Color("f0c04a"), Color("4ac0d0")]
 
 static func _observatory(g) -> void:
 	_hatch(g, 44.6, 35.6)
-	_trees(g, [Vector2(20.4, 22.6), Vector2(43.6, 22.6), Vector2(20.4, 35.4)])
+	_trees(g, [Vector2(20.4, 22.6), Vector2(44.4, 32.2), Vector2(20.4, 35.4)])
 	_lamps(g, [Vector2(28.6, 21.6), Vector2(35.6, 21.6)])
 	_hide(g, 19.4, 29.0)
 	_box(g, [Vector2(44.6, 26.4)])
