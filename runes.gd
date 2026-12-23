@@ -1,12 +1,14 @@
 extends RefCounted
 # Руны. В городе и в подземелье стоят камни: коснулся — выбираешь одну руну из трёх.
-# Руны живут до конца вылазки. Навсегда остаётся навык: камень предков дома даёт случайные руны на выходе.
+# Руны остаются с вором, пока его не поймали: донёс домой — завтра выйдет с ними же. Поймали — погасли все.
+# Камень предков дома поднимает новые руны взамен погасших и помогает удержать больше сразу.
 const TS := 48.0
 const Pix := preload("res://pix.gd")
 const Places := preload("res://places.gd")
 const TOP := 3               # сильнее третьей ступени руна не бывает
 const COSTS := [80, 180, 320]
 const HOME := Vector2(500, 668)
+const HOLD := 6              # сколько ступеней рун держит вор, и по 2 сверху за каждую ступень камня
 const PER_DAY := 6
 # знаки — древнетюркское письмо; line — палочки знака в клетке 8×10
 const LIST := {
@@ -22,6 +24,7 @@ const LIST := {
 }
 
 var level := 0               # ступень камня предков, хранится в сейве
+var kept := {}               # руны, с которыми вор вернулся домой
 var fires: Array = []        # горящие враги: {e, n, t}
 var bolts: Array = []        # молнии на экране: {a, b, t}
 var hits := 0
@@ -31,19 +34,46 @@ var deep := false            # удар от самой руны: не запу�
 # ---------- навык ----------
 
 func data() -> Dictionary:
-	return {"level": level}
+	return {"level": level, "kept": kept}
 
 
 func restore(d) -> void:
 	level = clampi(int(d.get("level", 0)), 0, COSTS.size()) if d is Dictionary else 0
+	kept = {}
+	if d is Dictionary and d.get("kept") is Dictionary:
+		for id in d["kept"]:
+			if LIST.has(String(id)) and int(d["kept"][id]) > 0:
+				kept[String(id)] = mini(TOP, int(d["kept"][id]))
 
 
-# новая вылазка: старые руны пропали, камень предков даёт свои
+# вернулся домой: руны при нём; попался — погасли
+func come_home(g, came: String) -> void:
+	if came == "win":
+		kept = g.hero.runes.duplicate()
+	elif came == "dead":
+		kept = {}
+
+
+func room() -> int:
+	return HOLD + 2 * level
+
+
+static func sum(d: Dictionary) -> int:
+	var n := 0
+	for id in d:
+		n += int(d[id])
+	return n
+
+
+# новая вылазка: руны, что донёс, снова с ним; не хватает до ступени камня предков — камень добавит
 func fresh(g) -> void:
 	fires = []
 	bolts = []
 	hits = 0
-	for k in level:
+	for id in kept:
+		for k in int(kept[id]):
+			give(g, id, true)
+	for k in maxi(0, level - sum(kept)):
 		var ids := offer(g, 1)
 		if not ids.is_empty():
 			give(g, ids[0], true)
@@ -52,7 +82,7 @@ func fresh(g) -> void:
 func objects(g, out: Array) -> void:
 	var full := level >= COSTS.size()
 	out.append({"kind": "elder_stone", "pos": HOME, "r": 58.0, "solid": Rect2(HOME + Vector2(-20, -16), Vector2(40, 18)), "verb": "камень предков", "price": 0 if full else COSTS[level],
-		"info": "рун на каждой вылазке: %d" % level, "act": func(): return grow(g), "done": "Камень проснулся", "fail": "Не хватает монет" if not full else "Сильнее некуда"})
+		"info": "рун поднимет: %d · удержишь: %d" % [level, room()], "act": func(): return grow(g), "done": "Камень проснулся", "fail": "Не хватает монет" if not full else "Сильнее некуда"})
 
 
 func grow(g) -> bool:
@@ -86,6 +116,20 @@ func give(g, id: String, quiet := false) -> void:
 		h.hp += 1
 	if quiet:
 		return
+	# больше, чем удержать, нельзя: гаснет самая слабая из старых
+	if sum(h.runes) > room():
+		var out := ""
+		for k in h.runes:
+			if k != id and int(h.runes[k]) > 0 and (out == "" or int(h.runes[k]) < int(h.runes[out])):
+				out = k
+		if out != "":
+			h.runes[out] = int(h.runes[out]) - 1
+			if h.runes[out] <= 0:
+				h.runes.erase(out)
+			if out == "tosh":
+				h.max_hp -= 1
+				h.hp = mini(h.hp, h.max_hp)
+			g._say("Больше рун не удержать: погасла «%s»." % LIST[out]["name"], 4.0)
 	g._sfx("rune", null, 0.0)
 	g._fx_burst(h.pos + Vector2(0, -50), 26, LIST[id]["hue"], 200.0, 0.8)
 	g._float("%s: %s" % [LIST[id]["name"], LIST[id]["tip"]], h.pos + Vector2(-90, -110), LIST[id]["hue"])

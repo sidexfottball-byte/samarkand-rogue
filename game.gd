@@ -30,6 +30,8 @@ const WEAPONS := {
 	# сковано дома (smithy.gd)
 	"my_pchak": {"name": "Чустский пчак", "spr": "pchak", "range": 76.0, "arc": 2.0, "dmg": 2, "dur": 0.24, "cd": 0.28, "noise": 1.0, "max": -1, "kind": "melee", "double": true},
 	"my_axe": {"name": "Ойболта", "spr": "axe", "range": 96.0, "arc": 2.5, "dmg": 3, "dur": 0.48, "cd": 0.7, "noise": 4.0, "max": -1, "stun": 0.7, "kind": "melee", "cleave": true, "push": 420.0},
+	"my_mace": {"name": "Шашпар", "spr": "mace", "range": 92.0, "arc": 1.9, "dmg": 2, "dur": 0.44, "cd": 0.62, "noise": 4.0, "max": -1, "stun": 0.5, "kind": "melee", "cleave": true, "push": 260.0},
+	"my_spear": {"name": "Найза", "spr": "spear", "range": 152.0, "arc": 0.8, "dmg": 3, "dur": 0.42, "cd": 0.58, "noise": 2.2, "max": -1, "kind": "melee", "push": 420.0},
 	"bulat": {"name": "Булатная сабля", "spr": "bl_sabre", "range": 114.0, "arc": 2.5, "dmg": 3, "dur": 0.33, "cd": 0.4, "noise": 2.4, "max": -1, "kind": "melee", "cleave": true},
 	"sling": {"name": "Праща", "spr": "sling", "range": 56.0, "arc": 1.8, "dmg": 1, "dur": 0.32, "cd": 0.7, "noise": 0.6, "max": -1, "kind": "sling", "stun": 1.6},
 	"kit_sabre": {"name": "Своя сабля", "spr": "sword", "range": 100.0, "arc": 2.5, "dmg": 2, "dur": 0.34, "cd": 0.44, "noise": 3.2, "max": -1, "kind": "melee"},
@@ -110,6 +112,8 @@ const Guide := preload("res://guide.gd")
 const ANIMALS := {
 	"dog": {"name": "Пёс", "price": 30, "mark": "белое пятно на морде", "cover": "постричь", "cover_days": 3, "cover_cost": 0, "use": "Лает на чужих: обыск реже на 10%."},
 	"cat": {"name": "Кошка", "price": 15, "mark": "ошейник с колокольчиком", "cover": "сменить ошейник", "cover_days": -1, "cover_cost": 5, "use": "Ловит мышей: запасы с огорода лежат на день дольше."},
+	"monkey": {"name": "Обезьянка", "price": 55, "mark": "красная жилетка", "cover": "перешить жилетку", "cover_days": -1, "cover_cost": 6, "use": "Прыгает стражнику на голову: тот вора не видит."},
+	"falcon": {"name": "Сокол", "price": 70, "mark": "кольцо бека на лапе", "cover": "снять кольцо", "cover_days": -1, "cover_cost": 8, "use": "Кружит в небе: стража задирает головы."},
 	"camel": {"name": "Верблюд", "price": 120, "mark": "клеймо на боку", "cover": "замазать хной", "cover_days": 3, "cover_cost": 8, "use": "Дорого стоит у скупщика, но клеймо проступает быстро."},
 	"donkey": {"name": "Осёл", "price": 60, "mark": "рваное ухо", "cover": "замазать хной", "cover_days": 3, "cover_cost": 6, "use": "Старик ищет его по всему городу. Скупщик даёт хорошую цену."},
 }
@@ -633,6 +637,9 @@ var worn := {"body": "", "head": ""}   # что надето
 var stash := {"coins": 0, "items": []}  # тайник под полом: монеты и вещи {"type": blade|cloth, "id"}
 var museum = preload("res://museum.gd").new()      # коллекция редкостей в комнате трофеев
 var convoy = preload("res://convoy.gd").new()      # караван между районами
+const Weak := preload("res://weak.gd")
+const Prowl := preload("res://prowl.gd")
+const Mate := preload("res://mate.gd")
 const Dress := preload("res://dress.gd")
 var dress = Dress.new()                            # наряды по сюжету
 var bounty = preload("res://bounty.gd").new()      # награда за голову и плакаты
@@ -1125,6 +1132,9 @@ func _apply_save(d: Dictionary) -> bool:
 			if SCRIPTS.has(String(k)):
 				scripts.append(String(k))
 	dress.restore(self, d.get("dress", null))
+	Weak.restore(d.get("weak", null))
+	Mate.restore(d.get("mate", null))
+	seized = d["seized"] if d.get("seized") is Dictionary else {}
 	return true
 
 
@@ -1135,7 +1145,7 @@ func _save() -> void:
 		return      # файл не прочитался: пустой игрой его не затираем
 	if mode == "lair":
 		_remember_stock_hand()
-	var data := JSON.stringify({"streets": streets.data(), "houses": houses.data(), "tutor": tutor.data(), "bank": bank + den.pending_price, "walls": wall_known, "own_purse": own_purse, "guests": guests, "runs": runs, "up": up, "day": daytime, "blades": blades_own, "scripts": scripts, "hunger": hunger, "clock": clock, "day_n": day_n, "rooms": rooms_open, "furn": furn_stock, "placed": placed, "rested": rested, "clothes": clothes_own, "worn": worn, "stash": stash, "heat": heat, "bounty": bounty.data(), "dress": dress.data(), "museum": museum.data(), "hot_stock": hot_stock, "hot_slots": hot_slots, "jail": jail, "beds": beds, "pantry": pantry, "garden_day": garden_day, "pen": _pen_with_walkers(), "dest": dest, "first_out": first_out, "seen": places_seen, "name": hero_name, "story": story, "diff": difficulty, "kit": kit, "kits": kits_own, "inv": stock_inv, "inventory_hand": stock_hand, "larder": larder, "furn_pos": furn_pos,"hall_v2":true, "decor": decor.slice(0, decor.size() - (1 if den.pending_price > 0 else 0)), "sling_start": true, "inspect": _inspect_data(), "smith": smithy.data(), "runes": runes.data(), "strangers": Strangers.data(), "fest": Fest.data(), "dwellers": Dwellers.data(), "guide": Guide.data(), "night": night.data()})
+	var data := JSON.stringify({"streets": streets.data(), "houses": houses.data(), "tutor": tutor.data(), "bank": bank + den.pending_price, "walls": wall_known, "own_purse": own_purse, "guests": guests, "runs": runs, "up": up, "day": daytime, "blades": blades_own, "scripts": scripts, "hunger": hunger, "clock": clock, "day_n": day_n, "rooms": rooms_open, "furn": furn_stock, "placed": placed, "rested": rested, "clothes": clothes_own, "worn": worn, "stash": stash, "heat": heat, "bounty": bounty.data(), "dress": dress.data(), "weak": Weak.data(), "mate": Mate.data(), "seized": seized, "museum": museum.data(), "hot_stock": hot_stock, "hot_slots": hot_slots, "jail": jail, "beds": beds, "pantry": pantry, "garden_day": garden_day, "pen": _pen_with_walkers(), "dest": dest, "first_out": first_out, "seen": places_seen, "name": hero_name, "story": story, "diff": difficulty, "kit": kit, "kits": kits_own, "inv": stock_inv, "inventory_hand": stock_hand, "larder": larder, "furn_pos": furn_pos,"hall_v2":true, "decor": decor.slice(0, decor.size() - (1 if den.pending_price > 0 else 0)), "sling_start": true, "inspect": _inspect_data(), "smith": smithy.data(), "runes": runes.data(), "strangers": Strangers.data(), "fest": Fest.data(), "dwellers": Dwellers.data(), "guide": Guide.data(), "night": night.data()})
 	# пишем рядом и подменяем: свет погас посреди записи — старое сохранение цело
 	var f := FileAccess.open(save_path + ".new", FileAccess.WRITE)
 	if f == null:
@@ -2305,6 +2315,7 @@ func _kick(aim: Vector2) -> void:
 		_float("Щит выбит!", best.pos + Vector2(-50, -100), Color("ffe08a"))
 	elif best.type == "hound":
 		_float("Скулит!", best.pos + Vector2(-30, -70), Color("ffd08a"))
+		Weak.boot(self, best)
 	else:
 		_float("Пинок!", best.pos + Vector2(-30, -100), Color("ffe08a"))
 	if best.state != "chase":
@@ -3090,6 +3101,7 @@ func _update_play(dt: float) -> void:
 		Band.update(self, dt)
 		Fest.update(self, dt)
 		night.update(self, dt)
+		Prowl.update(self, dt)
 	elif lvl.key == "deep":
 		deep.update(self, dt)
 	elif houses.on:
@@ -3441,7 +3453,7 @@ func _light_at(p: Vector2) -> float:
 		var t2 := clampf(1.0 - d2 / lp.z, 0.0, 1.0)
 		l += t2 * t2 * lp.w
 	for e: Enemy in enemies:
-		if e.type == "watch" and not e.dead:
+		if e.type == "watch" and not e.dead and not e.job.get("dark", false):
 			var d3 := ((p - _lantern_pos(e)) * Vector2(1.0, 1.3)).length()
 			var t3 := clampf(1.0 - d3 / 230.0, 0.0, 1.0)
 			l += t3 * t3 * 0.9
@@ -3521,12 +3533,14 @@ const KITS := {
 	"shamshir": {"name":"Шамшир","wid":"shamshir","cost":140,"desc":"Кончик клинка наносит двойной урон."},
 	"my_pchak": {"name": "Чустский пчак", "wid": "my_pchak", "cost": 0, "forged": true, "desc": "Своя работа. Второй укол следом, почти без шума."},
 	"my_axe": {"name": "Ойболта", "wid": "my_axe", "cost": 0, "forged": true, "desc": "Своя работа. Сбивает щиты и отбрасывает."},
+	"my_mace": {"name": "Шашпар", "wid": "my_mace", "cost": 0, "forged": true, "desc": "Своя работа. Дробит кости и щиты, оглушает."},
+	"my_spear": {"name": "Найза", "wid": "my_spear", "cost": 0, "forged": true, "desc": "Своя работа. Длинное копьё, отталкивает врага."},
 	"bulat": {"name": "Булатная сабля", "wid": "bulat", "cost": 0, "forged": true, "desc": "Своя работа. Режет щиты, 3 урона."},
 	"sling": {"name": "Праща", "wid": "sling", "cost": 0, "desc": "Держи кнопку — раскрути, отпусти — кинь. Вплотную со спины — тихо."},
 	"knife": {"name": "Нож", "wid": "dagger", "cost": 60, "desc": "Быстрый, третий удар — выпад. Со спины убивает тихо."},
 	"sabre": {"name": "Сабля", "wid": "kit_sabre", "cost": 120, "desc": "Широкий взмах по 2 урона, третий удар — круговой по всем вокруг. Шумная, со спины убивает громко."},
 }
-const KIT_ORDER := ["sling", "knife", "sabre", "shamshir", "matchlock", "sickle", "warhammer", "crossbow", "halberd", "scatter", "my_pchak", "my_axe", "bulat"]
+const KIT_ORDER := ["sling", "knife", "sabre", "shamshir", "matchlock", "sickle", "warhammer", "crossbow", "halberd", "scatter", "my_pchak", "my_axe", "bulat", "my_mace", "my_spear"]
 
 
 var arms_sel := 0
@@ -3946,7 +3960,7 @@ func _start_attack(aim: Vector2) -> void:
 func _hero_strike() -> void:
 	var h := hero
 	var w := _weapon_def()
-	var dmg: int = int(w["dmg"])
+	var dmg: int = int(w["dmg"]) + smithy.edge(self)
 	var spin := h.spin
 	if not _stolen_active() and not _blade_active() and h.combo >= 3:
 		dmg += 1
@@ -4149,12 +4163,12 @@ func _quiet_takedown(reach: float) -> bool:
 func _strike_look(w: Dictionary, spin: bool) -> void:
 	var h := hero
 	var wid: String = h.weapon["id"] if _stolen_active() else ("blade" if _blade_active() else kit)
-	var look: String = {"spear": "thrust", "mace": "slam", "warhammer":"slam", "sickle":"hook", "axe": "chop", "shield": "bash", "pchak": "double", "knife": "jab", "sabre": "arc", "blade": "arc", "my_pchak": "double", "my_axe": "chop"}.get(wid, "arc")
+	var look: String = {"spear": "thrust", "my_spear": "thrust", "mace": "slam", "my_mace": "slam", "warhammer":"slam", "sickle":"hook", "axe": "chop", "shield": "bash", "pchak": "double", "knife": "jab", "sabre": "arc", "blade": "arc", "my_pchak": "double", "my_axe": "chop"}.get(wid, "arc")
 	strikes.append({"reverse":h.reverse_cut,"k": "ring" if spin else look, "p": h.pos + Vector2(0, -28), "a": h.face, "r": float(w["range"]), "arc": float(w["arc"]), "t": 0.24, "c": Color("7ee0ff") if wid == "blade" else Color("fff2c8")})
 	fx.smear.hero(self, w, spin)
 	if wid == "knife" and h.combo == 0:
 		h.kb = Vector2.from_angle(h.face) * 300.0      # третий удар — выпад
-	if wid in ["mace","warhammer"]:
+	if wid in ["mace","my_mace","warhammer"]:
 		shake = maxf(shake, 0.25)
 		var hit_at := h.pos + Vector2.from_angle(h.face) * 52.0
 		fx.slam(self, hit_at, false, 9 if wid == "warhammer" else 6)
@@ -4215,7 +4229,7 @@ func _hurt_enemy(e: Enemy, dmg: int, dir: Vector2, stun: float) -> void:
 		if e.state != "chase":
 			_set_chase(e)
 		return
-	dmg += runes.power(self)
+	dmg = Weak.hit(self, e, dmg, dir) + runes.power(self)
 	e.hp -= dmg
 	e.flash = 0.18
 	e.kb = dir * 260.0
@@ -4379,7 +4393,47 @@ func _pets_out() -> void:
 			hero.pets.append({"kind": a["kind"], "owner": a["owner"], "hid": a["hid"], "lv": int(a.get("lv", 1)), "own": true, "mine": bool(a.get("own", false)), "with": true, "pos": Vector2.ZERO})
 
 
+# что было в руках, забирает стража; домашнее оружие и сундуки целы. Сбежал из зиндана — забрал своё из караулки
+var seized := {}
+func _seize() -> String:
+	seized = {}
+	if net.den.on(self):
+		return ""
+	var names := []
+	if _blade_active():
+		seized["blade"] = hero.blade_on
+		seized["read"] = blades_own.get(hero.blade_on, {})
+		blades_own.erase(hero.blade_on)
+		names.append(String(BLADES[hero.blade_on]["name"]).to_lower())
+	elif kit != "sling" and kit in kits_own:
+		seized["kit"] = kit
+		seized["temper"] = int(smithy.temper.get(kit, 0))
+		kits_own.erase(kit)
+		smithy.temper.erase(kit)
+		names.append(String(KITS[kit]["name"]).to_lower())
+		if not "sling" in kits_own:
+			kits_own.append("sling")
+		kit = "sling"
+	return " Отобрали: %s." % ", ".join(names) if not names.is_empty() else ""
+
+
+func _give_back() -> String:
+	var what := ""
+	if seized.has("kit") and KITS.has(seized["kit"]) and not seized["kit"] in kits_own:
+		kits_own.append(seized["kit"])
+		if int(seized.get("temper", 0)) > 0:
+			smithy.temper[seized["kit"]] = int(seized["temper"])
+		kit = seized["kit"]
+		what = KITS[kit]["name"]
+	if seized.has("blade") and BLADES.has(seized["blade"]):
+		blades_own[seized["blade"]] = {"read": bool(seized["read"].get("read", false)), "days": int(seized["read"].get("days", -1))}
+		what = BLADES[seized["blade"]]["name"]
+	seized = {}
+	return " В караулке нашёл своё: %s." % what.to_lower() if what != "" else ""
+
+
 func _arrest(msg: String) -> void:
+	msg += _seize()
 	houses.leave(self, Vector2.INF, true)
 	_pets_home()
 	stock_inv = []      # при аресте всё отбирают
@@ -5191,6 +5245,10 @@ func _sight(e: Enemy) -> float:
 	if e.type == "citizen":
 		return 230.0
 	var base: float = {"watch": 470.0, "hound": 260.0, "shield": 380.0}.get(e.type, 400.0)
+	if e.job.get("dark", false):
+		base *= 0.45          # фонарь разбит (weak.gd)
+	if Prowl.fierce(e):
+		base *= Prowl.KEEN
 	return base * air.vision(self,e.pos) * Fest.dim(self, e.pos) * float(DIFFS[difficulty]["sight"]) * (1.0 + 0.04 * mini(heat,5))
 
 
@@ -5206,7 +5264,7 @@ func _lantern_pos(e: Enemy) -> Vector2:
 
 
 func _vision(e: Enemy) -> float:
-	if hero.dead or _hero_hidden() or e.job.has("paid"):
+	if hero.dead or _hero_hidden() or e.job.has("paid") or e.job.get("rider", 0.0) > time:
 		return 0.0
 	var to := hero.pos - e.pos
 	var d := to.length()
@@ -5263,6 +5321,8 @@ func _update_enemy(e: Enemy, dt: float) -> void:
 		e.job["brain"].call(self, e, dt)     # джинн (jinn.gd)
 		return
 	e.brk_t = maxf(0.0, e.brk_t - dt)
+	if Pets.busy(self, e, dt):
+		return
 	if e.type == "hound":
 		_update_hound(e, dt)
 		return
@@ -5476,15 +5536,15 @@ func _update_chase(e: Enemy, dt: float, see: float) -> void:
 		if los_ok and not hidden and d < 480.0 and e.cd <= 0.0:
 			e.windup = 0.7
 			e.atk_dir = to.normalized()
-			e.cd = 1.6
+			e.cd = 1.6 if not Prowl.fierce(e) else 1.3
 		return
 	var reach := (108.0 if e.type == "watch" else 120.0) if e.armed else 62.0
 	if d < reach and not hidden and _los(e.pos, hero.pos) and e.cd <= 0.0:
-		e.windup = 0.5 if e.armed else 0.32
+		e.windup = (0.5 if e.armed else 0.32) * (Prowl.QUICK if Prowl.fierce(e) else 1.0)
 		e.atk_dir = to.normalized()
 		e.cd = 1.0
 		return
-	_follow(e, e.last_seen if see <= 0.0 else hero.pos, (118.0 if e.type == "shield" else 148.0) * (1.0 - 0.12 * dust), dt)
+	_follow(e, e.last_seen if see <= 0.0 else hero.pos, (118.0 if e.type == "shield" else 148.0) * (1.0 - 0.12 * dust) * (Prowl.FAST if Prowl.fierce(e) else 1.0), dt)
 
 
 func _clash(at: Vector2, angle: float):
@@ -5646,8 +5706,9 @@ func _projectile_step(dt: float) -> void:
 					elif p["kind"] == "stone" and _shield_blocks(e, (p["vel"] as Vector2).normalized()):
 						_hurt_enemy(e, int(p["dmg"]), (p["vel"] as Vector2).normalized(), 0.0)      # звякнул о щит
 					elif p["kind"] == "stone":
+						Weak.stone(self, e)
 						# камень оглушает; в погоню стражник бросается, только если уже видел вора
-						e.stun = float(p.get("stun", 1.6))
+						e.stun = maxf(e.stun, float(p.get("stun", 1.6)))
 						e.windup = 0.0
 						e.flash = 0.18
 						_sfx("hit_blunt", e.pos, -3.0)
@@ -5754,7 +5815,7 @@ func _update_lights() -> void:
 	# в карте лежит всё неподвижное, здесь только то, что ходит и летает
 	dyn_lights = []
 	for e: Enemy in enemies:
-		if e.type == "watch" and not e.dead:
+		if e.type == "watch" and not e.dead and not e.job.get("dark", false):
 			var at := _lantern_pos(e) - cam_view
 			if at.x > -300.0 and at.x < 1580.0 and at.y > -300.0 and at.y < 1020.0:
 				dyn_lights.append([Vector4(at.x, at.y + 20.0, 230.0, 0.85 * (0.94 + 0.06 * sin(time * 11.0 + e.pos.x))), HONEY])
@@ -5778,6 +5839,8 @@ func _update_lights() -> void:
 				dyn_lights.append([Vector4(e.pos.x + ahead.x - cam_view.x, e.pos.y + ahead.y - cam_view.y - (12.0 if low else 36.0), 88.0, (0.4 if low else 0.85) * beat), Color(0.5, 0.95, 0.9, 0.0)])
 	else:
 		dyn_lights.append([Vector4(hp.x, hp.y - 24.0, 150.0, 0.40), Color(0.86, 0.84, 0.92, 0.0)])
+	Prowl.lights(self, dyn_lights)
+	Mate.lights(self, dyn_lights)
 	torch.lights(self, dyn_lights)
 	net.lights(self, dyn_lights)
 	for p in projs:
@@ -6006,6 +6069,7 @@ func _draw_world() -> void:
 	houses.draw_street(self, c)
 	if town != null:
 		night.draw_low(self, c)
+		Prowl.draw_low(self)
 		Strangers.draw_low(self, c)
 	if lvl.key == "deep":
 		deep.draw_low(self, c)
@@ -6032,7 +6096,9 @@ func _draw_world() -> void:
 		if ry > cam.y - 20.0 and ry < cam.y + 770.0:
 			ents.append([ry, "cotton", ry])
 	for a in hero.pets:
-		ents.append([a["pos"].y, "pet", a])
+		ents.append([a["pos"].y + (6.0 if a.get("lift", 0.0) > 50.0 else 0.0), "pet", a])      # на чужой голове: поверх
+	if Mate.have and Mate.pos != Vector2.INF:
+		ents.append([(Mate.big["at"].y if not Mate.big.is_empty() else Mate.pos.y), "mate", null])
 	if friend != null:
 		ents.append([friend["pos"].y, "friend", friend])
 	if p2 != null:
@@ -6050,6 +6116,8 @@ func _draw_world() -> void:
 					_draw_boss_tag(it[2])
 				if mode == "play" and _can_takedown(it[2]):
 					world.draw_circle(it[2].pos + Vector2(0, -104), 4.0, Color("7ee0ff"))   # можно убрать тихо
+			"mate":
+				Mate.draw(self)
 			"cotton":
 				air.bushes(self, c, it[2])
 			"extra":
@@ -6107,6 +6175,7 @@ func _draw_marks() -> void:
 	Strangers.draw_over(self, c)
 	Fest.draw_over(self, c)
 	night.draw_over(self, c)
+	Weak.draw(self, c)
 	if lvl.key == "deep":
 		deep.draw_high(self, c)
 		GolemRide.draw_over(self, c)
@@ -6237,7 +6306,7 @@ func _draw_prop(p: Dictionary) -> void:
 		return
 	var pos: Vector2 = p["pos"]
 	var nm: String = p["name"]
-	if nm in ["a_dog", "a_cat"]:
+	if nm in ["a_dog", "a_cat", "a_monkey", "a_falcon"]:
 		if not p["taken"]:
 			Pix.shadow(c, pos + Vector2(0, -3), 18.0, 0.4)
 			Pets.sprite(c, nm.trim_prefix("a_"), 2, "sit", int(time * 5.0), pos, 3, hero.pos.x < pos.x)
@@ -6783,6 +6852,7 @@ func _draw_enemy(e: Enemy) -> void:
 			Pix.spr(c, "lantern", e.pos + Vector2(30, 4), 3, 1)
 		elif not lantern_back:
 			Pix.spr(c, "lantern", _lantern_pos(e) + Vector2(0, 14), 3, 0)
+	Prowl.eyes(self, e)
 	if e.job.has("keys") and not e.robbed and not e.dead:
 		Pix.spr(c, "keyring", e.pos + Vector2(-13, -22 + (2 if e.moving and int(e.gait) % 6 < 3 else 0)), 2)
 
@@ -7220,6 +7290,7 @@ func _enter_lair() -> void:
 	hero.inv = stock_inv
 	_restore_stock_hand()
 	smithy.come_home(self, came)
+	runes.come_home(self, came)
 	hero.bag = []
 	hero.pick = null
 	hero.charge = 0.0
@@ -10459,6 +10530,8 @@ func _jail_free(msg: String, escaped: bool) -> void:
 		heat += 2
 		bounty.escaped()
 		Dwellers.tell(self, "Из зиндана кто-то сбежал! Надзиратель клянётся, что не спал.")
+		msg += _give_back()
+	seized = {}
 	_save()
 	_lair_say(msg)
 
@@ -10652,6 +10725,7 @@ func _pen_has(kind: String) -> bool:
 # звери вора: идут следом и дерутся (pets.gd)
 func _update_pets(dt: float) -> void:
 	Pets.update(self, dt)
+	Mate.update(self, dt)
 
 
 func _draw_pet(a: Dictionary) -> void:
@@ -11705,6 +11779,7 @@ func _crack_pocket() -> void:
 
 func _run_scenarios() -> void:
 	bounty.on = false
+	Prowl.off = true
 	Fest.off = true
 	var out := []
 	for a in OS.get_cmdline_user_args():

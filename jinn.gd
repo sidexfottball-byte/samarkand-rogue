@@ -7,6 +7,8 @@ const TS := 48.0
 const Pix := preload("res://pix.gd")
 const Mob := preload("res://mob3d.gd")
 const Places := preload("res://places.gd")
+const Mate := preload("res://mate.gd")
+const Prowl := preload("res://prowl.gd")
 # где может стоять кувшин; каждый день открыты три места из всех
 const SPOTS := {
 	"gur": Vector2(52.0, 15.0), "observatory": Vector2(27.4, 25.0), "caravan": Vector2(39.0, 20.0),
@@ -24,6 +26,7 @@ const ASK := [
 	{"q": "Луна со звёздами, из огня вышла", "a": ["non", "Лепёшка"], "no": [["lantern", "Фонарь"], ["kumgan", "Кумган"]]},
 ]
 const GIFTS := [["heart", "Здоровье"], ["coinpile", "Золото"], ["ic_quiet", "Тихий шаг"]]
+const SERVANT := ["jinn_jug", "Джинн-слуга"]      # когда вор одолел уже двоих (mate.gd)
 const GOLD := 90
 const CALM := 0.35           # тихий шаг до конца вылазки
 const FAR := 640.0
@@ -61,8 +64,8 @@ static func _lay(g, p: Dictionary, list: Array, label: String, what: Callable) -
 	_clear(p)
 	var was: Vector2 = g.build_off
 	g.build_off = Vector2.ZERO
-	for k in 3:
-		var at: Vector2 = p["pos"] / TS + Vector2((k - 1) * 1.9, 1.9)
+	for k in list.size():
+		var at: Vector2 = p["pos"] / TS + Vector2((k - (list.size() - 1) * 0.5) * 1.9, 1.9)
 		var q := Places._use(g, list[k][0], at.x, at.y, [], label + String(list[k][1]), what)
 		q["jug_of"] = p
 		q["n"] = k
@@ -109,7 +112,8 @@ static func answer(g, q: Dictionary) -> void:
 static func reward(g, p: Dictionary) -> void:
 	p["jug"]["step"] = "gift"
 	p["jug"]["t"] = 0.0
-	_lay(g, p, GIFTS, "Дар: ", gift)
+	Mate.wins += 1
+	_lay(g, p, GIFTS + [SERVANT] if Mate.wins > Mate.NEED and not Mate.have else GIFTS, "Дар: ", gift)
 
 
 static func gift(g, q: Dictionary) -> void:
@@ -119,12 +123,15 @@ static func gift(g, q: Dictionary) -> void:
 			g.hero.hp = g.hero.max_hp
 			g._float("Как новенький", g.hero.pos + Vector2(-60, -100), Color("ff9a9a"))
 		1:
-			g.hero.coins += GOLD
+			var gold: int = GOLD * (2 if p["jug"].get("red", false) else 1)      # ифрит богаче
+			g.hero.coins += gold
 			g._fx_coins(q["pos"])
-			g._float("+%d" % GOLD, g.hero.pos + Vector2(-10, -100), Color("f4d03f"))
+			g._float("+%d" % gold, g.hero.pos + Vector2(-10, -100), Color("f4d03f"))
 		2:
 			g.hero.calm = CALM
 			g._float("Шаги почти не слышны", g.hero.pos + Vector2(-90, -100), Color("9fe4ff"))
+		3:
+			Mate.join(g)
 	g._sfx("rune", null, 0.0)
 	_clear(p)
 	p["jug"]["step"] = "done"
@@ -141,9 +148,14 @@ static func fight(g, p: Dictionary) -> void:
 	e.armed = false
 	e.gang = true              # сам по себе, со стражей не заодно
 	e.robbed = true
-	e.hp = HP
+	# после полуночи в кувшине сидит ифрит: красный, живучий, и огня под ногами больше
+	var red: bool = Prowl.deep(g)
+	p["jug"]["red"] = red
+	e.hp = HP + (4 if red else 0)
 	e.state = "chase"
-	e.job = {"brain": brain, "draw": _draw_foe, "ward": ward, "end": end, "jug": p, "step": "smoke", "t": 0.0, "marks": []}
+	e.job = {"brain": brain, "draw": _draw_foe, "ward": ward, "end": end, "jug": p, "step": "smoke", "t": 0.0, "marks": [], "red": red, "full": e.hp}
+	if red:
+		g._float("ИФРИТ!", p["pos"] + Vector2(-40, -250), Color("ff6a4a"))
 	p["jug"]["step"] = "fight"
 	p["jug"]["e"] = e
 
@@ -151,6 +163,8 @@ static func fight(g, p: Dictionary) -> void:
 static func ward(g, e) -> bool:
 	if e.job["step"] == "cast" or e.job["step"] == "tired":
 		return false
+	if g.Weak.iron(g) and not g.runes.deep and (g.live or g.Weak.on):
+		return false              # железо, что сковал сам, достаёт и дым (weak.gd)
 	g._float("Сквозь дым", e.pos + Vector2(-40, -150), Color("9fc8ff"))
 	return true
 
@@ -172,10 +186,12 @@ static func brain(g, e, dt: float) -> void:
 				e.pos += (to.normalized() * 105.0 + side) * dt
 			else:
 				e.pos += side * dt
-			if j["t"] > 2.0 and to.length() < 420.0:
+			if j["t"] > (1.4 if j["red"] else 2.0) and to.length() < 420.0:
 				j["step"] = "cast"
 				j["t"] = 0.0
 				j["marks"] = [h.pos, h.pos + h.step_dir.normalized() * 100.0 if h.moving else h.pos + Vector2(84, 0), h.pos + to.normalized().orthogonal() * 84.0]
+				if j["red"]:
+					j["marks"].append_array([h.pos - to.normalized().orthogonal() * 84.0, h.pos - to.normalized() * 96.0])
 				g._sfx("jinn_draw", e.pos)
 		"cast":
 			if j["t"] > 0.85:
@@ -263,10 +279,10 @@ static func _draw_thing(g, c: CanvasItem, q: Dictionary) -> void:
 	Pix.spr_center(c, q["name"], at + Vector2(0, -16), 3)
 
 
-static func _body(g, c: CanvasItem, at: Vector2, frame: int, a: float) -> void:
+static func _body(g, c: CanvasItem, at: Vector2, frame: int, a: float, red := false) -> void:
 	at = (at + Vector2(sin(g.time * 1.6) * 5.0, sin(g.time * 2.3) * 5.0)).round()
-	if not Mob.draw(c, "jinn", ["idle", "cast", "tired"][frame], int(g.time * (12.0 if frame == 1 else 8.0)), at, Vector2.DOWN, Color(1, 1, 1, a)):
-		Pix.spr(c, "jinn", at, 3, frame, false, Color(1, 1, 1, a))
+	if not Mob.draw(c, "jinn", ["idle", "cast", "tired"][frame], int(g.time * (12.0 if frame == 1 else 8.0)), at, Vector2.DOWN, Color(2.6, 0.62, 0.42, a) if red else Color(1, 1, 1, a)):
+		Pix.spr(c, "jinn", at, 3, frame, false, Color(2.6, 0.62, 0.42, a) if red else Color(1, 1, 1, a))
 
 
 static func _draw_foe(g, e) -> void:
@@ -283,6 +299,6 @@ static func _draw_foe(g, e) -> void:
 			Pix.spr(c, "flame", m + Vector2(0, 14), 7, int(g.time * 16.0 + m.x) % 8)
 	Pix.shadow(c, e.pos + Vector2(0, -3), 30.0, 0.35)
 	var a: float = 0.38 if j["step"] == "smoke" else 1.0
-	_body(g, c, e.pos + (Vector2(sin(g.time * 40.0) * 4.0, 0) if e.flash > 0.0 else Vector2.ZERO), 1 if j["step"] == "cast" else (2 if j["step"] == "tired" else 0), a)
-	for k in HP:
-		c.draw_rect(Rect2(e.pos + Vector2(-32 + k * 8, -156), Vector2(6, 5)), Color("7fc0f0") if k < e.hp else Color(0.1, 0.1, 0.2, 0.7))
+	_body(g, c, e.pos + (Vector2(sin(g.time * 40.0) * 4.0, 0) if e.flash > 0.0 else Vector2.ZERO), 1 if j["step"] == "cast" else (2 if j["step"] == "tired" else 0), a, j["red"])
+	for k in int(j["full"]):
+		c.draw_rect(Rect2(e.pos + Vector2(-32 + k * 8, -156), Vector2(6, 5)), (Color("ff7a4a") if j["red"] else Color("7fc0f0")) if k < e.hp else Color(0.1, 0.1, 0.2, 0.7))

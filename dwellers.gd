@@ -9,6 +9,7 @@ const Strangers := preload("res://strangers.gd")
 const Places := preload("res://places.gd")
 const Fest := preload("res://fest.gd")
 const Talk := preload("res://talk.gd")
+const Weak := preload("res://weak.gd")
 
 const PAY := 18              # плата за поручение, и по 4 сверху за каждое прошлое
 const PAY_TOP := 42
@@ -332,9 +333,15 @@ static func rumour(g, id: String) -> String:
 		list.append("Только тебе скажу: кто-то спрятал деньги под камнем. Место зовётся «%s»." % g.DTEXT[Strangers.stash_of(g.day_n)[0]]["name"])
 	else:
 		list.append("Есть слух про спрятанные деньги, но я тебя пока плохо знаю.")
+	# как бить того, кого вор ещё не раскусил: старики видали всякое
+	var foe := Weak.tip(g.day_n + hash(id) % 7)
+	if foe != "":
+		list.append("Меня старый нукер учил. " + Weak.LIST[foe])
 	var m := of(id)
 	var k: int = m.get("heard", hash(id) % list.size())
 	m["heard"] = k + 1
+	if foe != "" and k % list.size() == list.size() - 1:
+		Weak.learn(g, foe)
 	return list[k % list.size()]
 
 

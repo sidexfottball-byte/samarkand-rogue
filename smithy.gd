@@ -12,17 +12,21 @@ const LIST := [
 	{"id": "my_pchak", "iron": 2, "tip": "Второй укол следом, почти без шума"},
 	{"id": "my_axe", "iron": 3, "tip": "Сбивает щиты и отбрасывает"},
 	{"id": "bulat", "iron": 5, "tip": "Режет щиты, 3 урона", "secret": true},
+	{"id": "my_mace", "iron": 3, "tip": "Дробит кости и доспех, оглушает"},
+	{"id": "my_spear", "iron": 3, "tip": "Достаёт дальше сабли и отталкивает"},
 ]
+const TOP := 2               # закалок у одного клинка, каждая +1 к удару
 
 var iron := 0                # железо дома
 var plan := false            # знает секрет булата
 var bag := 0                 # железо, взятое на этом деле
 var pick := 0
-var work := {}               # идёт ковка: {id, ring, hit, miss, flash}
+var work := {}               # идёт ковка: {id, ring, hit, miss, flash, temper}
+var temper := {}             # закалка своего железа: вид -> сколько раз
 
 
 func data() -> Dictionary:
-	return {"iron": iron, "plan": plan}
+	return {"iron": iron, "plan": plan, "temper": temper}
 
 
 func restore(d) -> void:
@@ -31,6 +35,15 @@ func restore(d) -> void:
 	if d is Dictionary:
 		iron = maxi(0, int(d.get("iron", 0)))
 		plan = bool(d.get("plan", false))
+	temper = {}
+	if d is Dictionary and d.get("temper") is Dictionary:
+		for id in d["temper"]:
+			temper[String(id)] = clampi(int(d["temper"][id]), 0, TOP)
+
+
+# прибавка к удару от закалки: только для своего железа в руке
+func edge(g) -> int:
+	return 0 if g._stolen_active() or g._blade_active() else int(temper.get(g.kit, 0))
 
 
 # вернулся домой: железо и чертёж остаются, если вор не попался
@@ -47,9 +60,14 @@ func learn(g) -> void:
 		g._say("Секрет булата! Теперь дома можно сковать булатную саблю.", 5.0)
 
 
-# что ещё не сковано
+# что можно сделать у наковальни: сковать новое или закалить своё
 func todo(g) -> Array:
-	return LIST.filter(func(r): return not (r["id"] in g.kits_own))
+	var out: Array = LIST.filter(func(r): return not (r["id"] in g.kits_own))
+	for r in LIST:
+		var n := int(temper.get(r["id"], 0))
+		if r["id"] in g.kits_own and n < TOP:
+			out.append({"id": r["id"], "iron": 2 + 2 * n, "tip": "удар станет сильнее на 1", "temper": true})
+	return out
 
 
 # чужое оружие в сумке или в руке, которое можно переплавить
@@ -80,12 +98,12 @@ func objects(g, out: Array) -> void:
 		var r: Dictionary = left[pick % left.size()]
 		var known: bool = plan or not r.has("secret")
 		out.append({"kind": "anvil", "pos": ANVIL, "r": 62.0, "solid": Rect2(ANVIL + Vector2(-28, -18), Vector2(56, 20)), "id": r["id"],
-			"verb": "ковать: " + String(g.KITS[r["id"]]["name"]).to_lower(),
+			"verb": ("закалить: " if r.has("temper") else "ковать: ") + String(g.KITS[r["id"]]["name"]).to_lower(),
 			"info": "железо %d/%d · %s" % [iron, r["iron"], r["tip"]] if known else "нужен чертёж из Обсерватории",
 			"act": func(): return start(g, r), "fail": "Мало железа" if known else "Нет чертежа",
 			"alt": "другое" if left.size() > 1 else "", "alt_act": func(): pick += 1})
 	else:
-		out.append({"kind": "anvil", "pos": ANVIL, "r": 62.0, "solid": Rect2(ANVIL + Vector2(-28, -18), Vector2(56, 20)), "id": "", "verb": "наковальня", "info": "всё уже сковано", "act": func(): return true})
+		out.append({"kind": "anvil", "pos": ANVIL, "r": 62.0, "solid": Rect2(ANVIL + Vector2(-28, -18), Vector2(56, 20)), "id": "", "verb": "наковальня", "info": "всё сковано и закалено", "act": func(): return true})
 	var i := scrap(g)
 	var name := ""
 	if i != -1:
@@ -101,7 +119,7 @@ func start(g, r: Dictionary) -> bool:
 	# встать сбоку, чтобы заготовку было видно
 	g.den.pos = ANVIL + Vector2(-48, 10)
 	g.den.face = Vector2.RIGHT
-	work = {"id": r["id"], "iron": int(r["iron"]), "ring": 90.0, "hit": 0, "miss": 0, "flash": 0.0}
+	work = {"id": r["id"], "temper": r.has("temper"), "iron": int(r["iron"]), "ring": 90.0, "hit": 0, "miss": 0, "flash": 0.0}
 	return true
 
 
@@ -136,7 +154,14 @@ func strike(g, good: bool) -> void:
 	elif work["hit"] >= HITS:
 		var id: String = work["id"]
 		iron -= int(work["iron"])
+		var again: bool = work["temper"]
 		work = {}
+		if again:
+			temper[id] = int(temper.get(id, 0)) + 1
+			g._sfx("quench", null, 0.0)
+			g.den.pop("Закалил: +%d" % int(temper[id]), ANVIL + Vector2(0, -120))
+			g._save()
+			return
 		g.kits_own.append(id)
 		g.kit = id
 		g._sfx("good", null, 0.0)

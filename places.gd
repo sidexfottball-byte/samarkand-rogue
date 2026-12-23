@@ -473,6 +473,9 @@ static func _grind(g, _p: Dictionary) -> void:
 
 static func _caravan(g) -> void:
 	preload("res://caravan.gd").fill(g)
+	# обезьянка бродячего фокусника: пока он спорит с хозяином, она сидит на тюке
+	if not g._have_beast("monkey", "Фокусник"):
+		g._prop("a_monkey", 34.6, 32.6, [], false, "animal", {"animal": "monkey", "owner": "Фокусник", "label": "обезьянку фокусника", "time": 1.6})
 
 
 static func _rich(g) -> void:
@@ -502,6 +505,8 @@ static func _rich(g) -> void:
 	g._prop("urn", 36.4, 31.8, [], false, "heart", {"label": "Целебный кувшин", "time": 0.0})
 	_hide(g, 59.0, 39.6)
 	_hide(g, 58.8, 21.6)
+	if not g._have_beast("falcon", "Сокольничий бека"):
+		g._prop("a_falcon", 23.4, 35.6, [], false, "animal", {"animal": "falcon", "owner": "Сокольничий бека", "label": "сокола бека", "time": 1.8})
 	_lamps(g, [Vector2(9.0, 21.4), Vector2(28.0, 21.4), Vector2(40.0, 21.4), Vector2(55.0, 21.4)])
 	g._prop("non", 6.0, 24.4, [], false, "treat", {"label": "Лепёшка (для пса)", "time": 0.0})
 	g._enemy("watch", 6.0, 23.2, [Vector2(6, 23.2), Vector2(58, 23.2)])

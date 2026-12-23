@@ -2,6 +2,7 @@ extends RefCounted
 # Кошки и собаки. Каждый кадр собирается из позы: куда поставлены лапы, как согнута спина, что делает хвост.
 # Имя картинки: pet:<dog|cat>:<ступень 1..3>:<движение>
 const F := preload("res://fine.gd")
+const More := preload("res://pets_more.gd")
 const W := 60
 const H := 48
 const GROUND := 44.0
@@ -15,6 +16,8 @@ const COAT := {
 
 static func make(name: String, frame: int) -> Image:
 	var parts := name.split(":")
+	if parts[1] in ["monkey", "falcon"]:
+		return More.make(parts[1], int(parts[2]), parts[3], frame % int(FRAMES[parts[3]]), int(FRAMES[parts[3]]))
 	return F.rim(_beast(parts[1], int(parts[2]), pose(parts[1], parts[3], frame % int(FRAMES[parts[3]]))))
 
 

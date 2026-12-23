@@ -1,6 +1,7 @@
 extends RefCounted
 # Питомцы в бою. Собака валит врага с ног, кошка прыгает и царапает. Сами выбирают, кого бить.
 # Бьют только тех, кто уже гонится за вором: крадущегося вора питомец не выдаст.
+# Обезьянка и сокол не дерутся, а отвлекают: G — обезьянка прыгает стражнику на голову, сокол кружит, и стража смотрит вверх.
 # Упал — отлежится и встанет, рядом с вором быстрее. Насовсем питомец не погибает.
 const Pix := preload("res://pix.gd")
 const Mob := preload("res://mob3d.gd")
@@ -11,9 +12,13 @@ const COSTS := [80, 180]
 const STATS := {
 	"dog": {"hp": [5, 8, 12], "dmg": [1, 1, 2], "rest": [2.4, 2.0, 1.7], "run": 300.0, "names": ["Щенок", "Пёс", "Волкодав"], "learn": ["держать врага зубами", "оглушать лаем"]},
 	"cat": {"hp": [3, 5, 7], "dmg": [1, 1, 1], "rest": [2.0, 1.6, 1.2], "run": 370.0, "names": ["Котёнок", "Кошка", "Царица кошек"], "learn": ["таскать монеты", "спасти от гибели"]},
+	"monkey": {"hp": [3, 4, 5], "dmg": [0, 0, 0], "rest": [13.0, 11.0, 9.0], "run": 380.0, "names": ["Обезьянка", "Озорница", "Любимица базара"], "learn": ["обчищать карманы стражи", "отнимать оружие"], "busy": [3.2, 4.2, 5.4]},
+	"falcon": {"hp": [3, 4, 5], "dmg": [0, 0, 0], "rest": [15.0, 13.0, 11.0], "run": 460.0, "names": ["Соколёнок", "Сокол", "Белый кречет"], "learn": ["сбивать лучников", "отвлекать погоню"], "busy": [5.0, 6.5, 8.0]},
 }
 const SEE := 330.0                # дальше от вора врага не ищет
 const DOWN := 9.0
+const HELP := ["monkey", "falcon"]      # не дерутся, а отвлекают
+const LOOK := 230.0                     # отсюда стража видит сокола
 
 
 static func fighter(a: Dictionary) -> bool:
@@ -53,6 +58,15 @@ static func update(g, dt: float) -> void:
 			for k in ["cd", "safe", "flash", "bark"]:
 				a[k] = maxf(0.0, a[k] - dt)
 			a["t"] += dt
+			if a["kind"] in HELP:
+				var from: Vector2 = a["pos"]
+				_help(g, a, lead, dt)
+				a["gait"] += from.distance_to(a["pos"]) / 11.0
+				if a["st"] == "follow":
+					a["quick"] = from.distance_to(a["pos"]) > 190.0 * dt
+					a["still"] = 0.0 if a.get("walk", false) else a["still"] + dt
+					lead = a["pos"]
+				continue
 			if a["st"] == "down":
 				_lie(g, a, dt)
 				continue
@@ -304,6 +318,20 @@ static func _lie(g, a: Dictionary, dt: float) -> void:
 
 # свист: пёс бежит к прицелу и лает, стража идёт на лай
 static func order(g, at: Vector2) -> bool:
+	# помощников зовёт по одному: кто дольше отдыхал, тот и бежит
+	var free: Array = g.hero.pets.filter(func(a): return a["kind"] in HELP and a.get("st", "follow") == "follow" and a.get("cd", 0.0) <= 0.0)
+	free.sort_custom(func(a, b): return a.get("sent", -1.0) < b.get("sent", -1.0))
+	for a in free:
+		_ready_pet(a)
+		a["sent"] = g.time
+		a["order"] = at
+		a["foe"] = _mark(g, a, at)
+		if a["kind"] == "falcon":
+			g._sfx("falcon", a["pos"], -2.0)
+		_go(a, "order")
+		return true
+	if g.Mate.order(g, at):
+		return true
 	for a in g.hero.pets:
 		if a["kind"] == "dog":
 			_ready_pet(a)
@@ -314,6 +342,151 @@ static func order(g, at: Vector2) -> bool:
 			a["lift"] = 0.0
 			_go(a, "order")
 			return true
+	return false
+
+
+# ---------- помощники ----------
+
+# к кому бежать обезьянке: ближайший к прицелу, у кого есть голова
+static func _mark(g, a: Dictionary, at: Vector2):
+	if a["kind"] != "monkey":
+		return null
+	var best = null
+	var near := 190.0
+	for e in g.enemies:
+		if e.dead or g._is_civ(e) or e.straw or e.type == "hound" or e.job.has("brain") or e.job.get("rider", 0.0) > g.time or e.boss != "":
+			continue
+		var d: float = e.pos.distance_to(at)
+		if d < near and g._los(g.hero.pos, e.pos):
+			near = d
+			best = e
+	return best
+
+
+static func _help(g, a: Dictionary, lead: Vector2, dt: float) -> void:
+	var s: Dictionary = STATS[a["kind"]]
+	var fly: bool = a["kind"] == "falcon"
+	match a["st"]:
+		"order":
+			var e = a["foe"]
+			if e != null and (e.dead or e.gone or not e in g.enemies):
+				e = null
+				a["foe"] = null
+			var goal: Vector2 = e.pos if e != null else a["order"]
+			var way: Vector2 = goal - a["pos"]
+			var step := way.limit_length(float(s["run"]) * dt)
+			a["face"] = 1 if way.x >= 0.0 else -1
+			a["lift"] = move_toward(float(a["lift"]), 96.0, dt * 260.0) if fly else 0.0
+			var np: Vector2 = a["pos"] + step if fly else g._slide(a["pos"], step, 9.0)
+			if not fly and np.distance_to(a["pos"]) < step.length() * 0.4:
+				np = a["pos"] + step          # обезьянка перелезет через что угодно
+			a["pos"] = np
+			if way.length() < (22.0 if fly else 34.0) or a["t"] > 3.0:
+				_go(a, "busy")
+				if fly:
+					a["order"] = a["pos"]
+				elif e != null:
+					e.job["rider"] = g.time + float(s["busy"][lv(a) - 1])
+					e.job["chased"] = e.state == "chase"
+					g._sfx("chatter", a["pos"])
+					g._float(["Слезь! Слезь с меня!", "Моя шапка!", "Кто это?!"][randi() % 3], e.pos + Vector2(-70, -150), Color("ffe08a"))
+				else:
+					g._noise(a["pos"], 6.0)
+					g._sfx("chatter", a["pos"])
+		"busy":
+			if fly:
+				_circle(g, a, dt)
+			else:
+				_ride(g, a)
+			if a["t"] > float(s["busy"][lv(a) - 1]):
+				a["cd"] = float(s["rest"][lv(a) - 1])
+				a["foe"] = null
+				a["did"] = false
+				_go(a, "follow")
+		_:
+			a["lift"] = move_toward(float(a["lift"]), 0.0, dt * 200.0)
+			if fly:
+				# летит за вором, на стоянке садится
+				var off: Vector2 = lead - a["pos"]
+				var far := off.length() > (46.0 if not a.get("walk", false) else 40.0)
+				a["walk"] = far
+				if far:
+					a["pos"] += off.normalized() * minf(off.length() - 36.0, 360.0 * dt)
+					a["lift"] = move_toward(float(a["lift"]), 44.0, dt * 420.0)
+					a["face"] = 1 if off.x >= 0.0 else -1
+			else:
+				_follow(g, a, lead, dt)
+
+
+# обезьянка сидит на голове: стражник крутится и никого не видит
+static func _ride(g, a: Dictionary) -> void:
+	var e = a["foe"]
+	if e == null or e.dead or e.gone or not e in g.enemies:
+		a["lift"] = 0.0
+		return
+	a["pos"] = e.pos + Vector2(sin(g.time * 9.0) * 3.0, 1.0)
+	a["lift"] = 74.0
+	a["face"] = 1 if fmod(g.time, 1.2) < 0.6 else -1
+	e.face += 0.09
+	e.windup = 0.0
+	e.swing = 0.0
+	if not a.get("did", false) and a["t"] > 1.4:
+		a["did"] = true
+		if lv(a) >= 2 and not e.robbed:
+			var n := 4 + randi() % 7
+			g.hero.coins += n
+			g._fx_coins(e.pos)
+			g._float("+%d" % n, e.pos + Vector2(-10, -120), Color("f4d03f"))
+		if lv(a) >= 3 and e.armed:
+			e.armed = false
+			g._sfx("clash", e.pos, -6.0)
+			g._float("Обезоружен!", e.pos + Vector2(-50, -130), Color("ffe08a"))
+	if a["t"] > float(STATS["monkey"]["busy"][lv(a) - 1]) - 0.05:
+		# слезла: погоня остыла, но про вора стражник помнит
+		e.state = "search" if e.job.get("chased", false) else "patrol"
+		e.alert = 0.5 if e.job.get("chased", false) else 0.0
+		e.look_t = 0.0
+		e.path_goal = Vector2i(-1, -1)
+		a["lift"] = 0.0
+
+
+# сокол кружит: стража задрала головы. Третья ступень уводит даже погоню
+static func _circle(g, a: Dictionary, dt: float) -> void:
+	var w: float = a["t"] * 2.6
+	var was: Vector2 = a["pos"]
+	a["pos"] = (a["order"] as Vector2) + Vector2(cos(w) * 74.0, sin(w) * 34.0)
+	a["face"] = 1 if a["pos"].x >= was.x else -1
+	a["lift"] = move_toward(float(a["lift"]), 104.0, dt * 200.0)
+	for e in g.enemies:
+		if e.dead or g._is_civ(e) or e.straw or e.job.has("brain") or e.type == "hound" or e.pos.distance_to(a["order"]) > LOOK:
+			continue
+		if e.state == "chase":
+			if lv(a) >= 2 and e.type == "archer" and e.armed and not a.get("did", false):
+				a["did"] = true
+				e.armed = false
+				e.stun = maxf(e.stun, 1.4)
+				g._sfx("falcon", e.pos)
+				g._float("Мой лук!", e.pos + Vector2(-40, -120), Color("ffe08a"))
+			if lv(a) < 3:
+				continue
+			e.state = "search"
+			e.alert = 0.5
+			e.look_t = 0.0
+			e.path_goal = Vector2i(-1, -1)
+		if e.job.get("bird", 0.0) < g.time:
+			g._float(["Сокол!", "Гляди, кружит", "Чья это птица?"][randi() % 3], e.pos + Vector2(-40, -112), Color("ffe8b0"))
+		e.job["bird"] = g.time + 0.3
+		e.job["sky"] = a["order"]
+
+
+# стражник занят питомцем: вора не видит и с места не идёт. Зовётся из game._update_enemy
+static func busy(g, e, dt: float) -> bool:
+	if e.job.get("rider", 0.0) > g.time:
+		return true
+	if e.job.get("bird", 0.0) > g.time and e.state != "chase":
+		e.face = lerp_angle(e.face, ((e.job["sky"] as Vector2) - e.pos).angle(), minf(1.0, dt * 6.0))
+		e.alert = maxf(0.0, e.alert - dt * 0.4)
+		return true
 	return false
 
 
@@ -375,7 +548,20 @@ static func draw(g, a: Dictionary) -> void:
 	_ready_pet(a)
 	var anim := "idle"
 	var f := int(g.time * 7.0)
-	match a["st"]:
+	if a["kind"] in HELP:
+		var fly: bool = a["kind"] == "falcon"
+		if a["st"] == "order":
+			anim = "run"; f = int(g.time * (16.0 if fly else 0.0) + (0.0 if fly else a["gait"]))
+		elif a["st"] == "busy":
+			anim = "walk" if fly else ("bite" if a["foe"] != null else "bark")
+			f = int(g.time * 9.0)
+		elif a.get("walk", false) or fly and a["lift"] > 4.0:
+			anim = "run" if a.get("quick", false) else "walk"
+			f = int(g.time * 15.0) if fly else int(a["gait"])
+		elif a["still"] > 2.2:
+			anim = "sit"
+			f = int(g.time * 5.0)
+	else: match a["st"]:
 		"down": anim = "down"; f = int(g.time * 2.0)
 		"hunt", "order": anim = "run"; f = int(a["gait"])
 		"prowl": anim = "walk"; f = int(a["gait"] * 1.8)

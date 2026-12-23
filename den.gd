@@ -14,7 +14,7 @@ const Pets := preload("res://pets.gd")
 const Mob := preload("res://mob3d.gd")
 var pet_pick := 0
 var glad := {}               # кого погладили: {id, t}
-const FOR_SALE := {"dog": ["щенка", 60], "cat": ["котёнка", 40]}
+const FOR_SALE := {"dog": ["щенка", 60], "cat": ["котёнка", 40], "monkey": ["обезьянку", 90], "falcon": ["соколёнка", 110]}
 const ROOM_ART := {
 	"living": ["lair", Vector2(432, 0), 16, 13],
 	"bedroom": ["lair", Vector2(0, 0), 7, 4],
