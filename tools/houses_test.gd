@@ -239,7 +239,12 @@ static func _day() -> void:
 	_tick(5)
 	_ok("day_not_at_once", not hs.raised)
 	for k in 200:
-		e.face = (g.hero.pos - e.pos).angle()
+		# хозяин ходит по дому: стоим там, где его не загородила мебель
+		for d in [Vector2(0, 80), Vector2(80, 0), Vector2(-80, 0), Vector2(0, -80)]:
+			g.hero.pos = e.pos + d
+			e.face = d.angle()
+			if g._vision(e) > 0.0:
+				break
 		_tick()
 	_ok("day_shout", hs.raised and g.heat > 0, e.notice)
 	hs.leave(g)
