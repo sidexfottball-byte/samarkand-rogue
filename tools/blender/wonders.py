@@ -47,12 +47,11 @@ def gur_dome(s):
     drum(s, x, y, 0, 66, r - 4, SAND); ring(s, x, y, 5, r - 3.6, CREAM, 3); ring(s, x, y, 64, r - 3.6, CREAM, 3)
     for k in range(-26, 27): around(s, x, y, r - 4, k * .058, 7.4, 11, .02, BLUE if k % 2 else CREAM); around(s, x, y, r - 4, k * .058, 57, 61, .02, BLUE if k % 2 else CREAM)
     a = r - 4; s.tube([v3(x, y, 14), v3(x, y, 54)], [a + .5] * 2, NAVY, PLAIN, n=48, cap=False); ring(s, x, y, 14, a + .6, GOLD, 1.8); ring(s, x, y, 54, a + .6, GOLD, 1.8)
-    bar = lambda t0, t1, z0, z1: [around(s, x, y, a, u, z0, z1, .024, CREAM, out=1.1) for u in np.arange(t0 + .024, t1, .048)]
-    for k in range(-6, 7):                                                                   # огромные буквы куфи по кругу
-        c = k * .25; bar(c - .10, c - .05, 18, 50); bar(c - .05, c + .10, 18, 23.5); g = k % 3
-        if g == 0: bar(c + .05, c + .10, 23.5, 42); bar(c - .05, c + .05, 36.5, 42)
-        elif g == 1: bar(c + .05, c + .10, 30, 50); bar(c, c + .05, 30, 35.5)
-        else: bar(c + .02, c + .07, 23.5, 50); bar(c - .05, c + .02, 44.5, 50)
+    for k in range(-8, 9):                                                                   # пояс из ступенчатых ромбов: чистая геометрия, не надпись
+        c = k * .19
+        for q, col, o in ((15, CREAM, .9), (11.5, NAVY, 1.2), (8, SKY, 1.5), (4, GOLD, 1.8)):
+            for z in np.arange(-q, q, 2.5): around(s, x, y, a, c, 34 + z, 36.5 + z, max(.012, .085 * q / 15 * (1 - abs(z + 1.25) / (q + 1.5))), col, out=o)
+        for z in (19, 49): around(s, x, y, a, c + .095, z - 2.4, z + 2.4, .03, CREAM, out=.9); around(s, x, y, a, c + .095, z - 1, z + 1, .013, GOLD, out=1.3)
     s.dome(x, y, 68, r - 1, BLUE, SKY, 32, 1.52, 0); s.tube([v3(x, y, 66), v3(x, y, 69)], [r - 1, r + 1], rgb("e6cfa0"), n=48, cap=False)
     squash(s, .55)
 
