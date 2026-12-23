@@ -43,7 +43,7 @@ func enter(g) -> void:
 	g.town.finish_work()
 	var h = g.hero
 	run = {"town": g.town, "district": g.district, "pos": h.pos, "props": g.props, "enemies": g.enemies, "traps": g.traps, "lamps": g.lamps,
-		"coins": h.coins, "bag": h.bag.duplicate(true), "inv": h.inv.duplicate(true), "weapon": h.weapon, "iron": g.smithy.bag, "trophies": g.trophies}
+		"coins": h.coins, "bag": h.bag.duplicate(true), "inv": h.inv.duplicate(true), "weapon": h.weapon, "iron": g.smithy.bag, "trophies": g.trophies, "parkour": g.parkour}
 	floor_n = 1
 	_open(g)
 
@@ -135,7 +135,7 @@ func _open(g) -> void:
 	_blank(g)
 	fires = []
 	blasts = []
-	g.parkour.clear()
+	g.parkour = Parkour.new()
 	g.build_off = Vector2.ZERO
 	for r in rooms:
 		_furnish(g, r)
@@ -441,11 +441,12 @@ func leave(g) -> void:
 	g.enemies = run["enemies"]
 	g.traps = run["traps"]
 	g.lamps = run["lamps"]
+	var city = run["parkour"]
 	run = {}
 	rooms = []
 	fires = []
 	blasts = []
-	g.parkour.clear()
+	g.parkour = city
 	floor_n = 0
 	_blank(g)
 	g._leave_everything()

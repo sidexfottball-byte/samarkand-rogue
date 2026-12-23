@@ -81,6 +81,7 @@ static func run(game) -> String:
 				rev = back
 				_room(kind, "%s%s%d" % [s, "-" if back else "+", kind])
 	_deep()
+	_city()
 	return "parkour ok=%s %s" % [bad.is_empty(), bad]
 
 
@@ -98,7 +99,7 @@ static func _room(kind: int, id: String) -> void:
 	g.parkour.build(g, {"box": b, "bars": []}, side, rev, kind)
 	h.pos = _at(maxf(1.6, from - 1.0), 7.0)
 	_free()
-	_ok("tip_" + id, not g.parkour.tip.is_empty())
+	_ok("tip_" + id, not g.parkour.tip.is_empty() and g.parkour.live)
 	# шагом, перекатом и рывком через край не попасть
 	_go(_at(from + 1.0, 5.5))
 	g.inp["move"] = _dir(0, -1)
@@ -188,3 +189,50 @@ static func _deep() -> void:
 			var path = g.lvl.astar.get_id_path(doors[0], Vector2i(floori(chest[0]["pos"].x / TS), floori(chest[0]["pos"].y / TS)))
 			_ok("far", path.is_empty(), box)
 		_ok("safe", not g.parkour.at(g.parkour.safe) and not g._blocked(g.parkour.safe, 12.0))
+
+
+# траншея в обсерватории: та же комната посреди города. Спуск в подземелье и новый день её не портят
+static func _city() -> void:
+	g.deep.leave(g)
+	g.wall_known = 1
+	g.dest = "observatory"
+	g._new_run()
+	var pk = g.parkour
+	_ok("city_live", pk.live and pk.tiles.size() > 25, pk.tiles.size())
+	var chest: Array = g.props.filter(func(p): return p.get("label", "") == "Ящик мастера секстанта")
+	_ok("city_chest", chest.size() == 1 and not pk.at(chest[0]["pos"]), chest.size())
+	var steps: int = pk.marks.size()
+	var holes: int = pk.tiles.size()
+	g.deep.enter(g)
+	_ok("deep_own", g.parkour != pk)
+	g.deep.leave(g)
+	g._update_play(1.0 / 60.0)
+	_ok("city_back", g.parkour == pk and pk.live)
+	g.town.fill(g)
+	_ok("same_day", pk.marks.size() == steps and pk.tiles.size() == holes, [steps, pk.marks.size()])
+	var o: Vector2 = Vector2(chest[0]["pos"]) - Vector2(26.7, 1.9) * TS      # угол двора
+	b = Rect2i(Vector2i((o / TS).round()), Vector2i(28, 17))
+	side = "n"
+	rev = false
+	var h = g.hero
+	g.enemies.clear()
+	g.town.people_all.clear()
+	h.hp = h.max_hp
+	h.inv_t = 0.0
+	h.pos = _at(17.6, 3.0)
+	_tick(2)
+	g.enemies.clear()
+	_go(_at(18.4, 0.4))
+	h.breath = 1.0
+	_hold(_dir(1, -0.25))
+	for k in 120:
+		_tick()
+		g.enemies.clear()
+		if Walls.on(h) and _uv().x > 20 + JUMP:
+			g.inp["move"] = _dir(1, 1)
+			g.inp["roll"] = true
+			_tick()
+			g.inp["wall"] = false
+			break
+	_tick(50)
+	_ok("city_jump", _uv().x > 25.0 and _uv().y < 3.0 and h.hp == h.max_hp, [_uv(), h.hp])

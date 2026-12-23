@@ -16,6 +16,10 @@ static func fill(g) -> void:
 	Tricks.ball(g, Vector2(52.4, 30.2), Vector2(58.6, 30.2), 4.2)
 	g._prop("sphere", 24.6, 23.4, g._circ(20), false, "deco")
 	Places._stash(g, 15.4, 18.6, 45)
+	# траншея под новый секстант: на том берегу ящик мастера, по стене к нему натоптано
+	var org := Vector2i(g.build_off)
+	var far: Vector2 = g.parkour.build(g, {"box": Rect2i(18 + org.x, 20 + org.y, 28, 17)}, "n", false, 1)
+	Places._chest(g, far.x, far.y, "Ящик мастера секстанта", 90, 3)
 	var list := []
 	for k in STARS.size():
 		var p: Dictionary = g._prop("floor_star", STARS[k].x, STARS[k].y, [], false, "deco", {"k": k, "lit": false})

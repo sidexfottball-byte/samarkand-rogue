@@ -12,8 +12,11 @@ const FALL := 0.55
 var tiles := {}                # клетки провала
 var safe := Vector2.ZERO       # куда выбирается упавший
 var marks: Array = []          # следы на стене: {p, k, big}
-var tip := {}                  # картинка с кнопками, пока вор не научился: {p, key, how}
+var tip := {}                  # картинки с кнопками, пока вор не научился: {run, jump, key, how}
+var home = null                # чей это пол: город, ярус; в чужом доме провала нет
+var live := false
 var over := false              # бежал по стене над провалом
+var leapt := false             # и прыгнул с неё
 
 
 func clear() -> void:
@@ -21,10 +24,12 @@ func clear() -> void:
 	marks = []
 	tip = {}
 	over = false
+	home = null
+	live = false
 
 
 func at(p: Vector2) -> bool:
-	return tiles.has(Vector2i(floori(p.x / TS), floori(p.y / TS)))
+	return live and tiles.has(Vector2i(floori(p.x / TS), floori(p.y / TS)))
 
 
 # ---------- комната ----------
@@ -52,7 +57,13 @@ static func spot(b: Rect2i, side: String, rev: bool, u: float, v: float) -> Vect
 	return Vector2(b.end.x - v, b.position.y + u)
 
 
+# комната считается в клетках уровня, build_off уже внутри. Повторный вызов (новый день) ставит только вещи
 func build(g, r: Dictionary, side: String, rev: bool, kind: int) -> Vector2:
+	if home != g.lvl:
+		clear()
+		home = g.lvl
+	live = true
+	var again := not tiles.is_empty()
 	var b: Rect2i = r["box"]
 	var long := b.size.x if side in ["n", "s"] else b.size.y
 	var from := long - 8
@@ -69,28 +80,27 @@ func build(g, r: Dictionary, side: String, rev: bool, kind: int) -> Vector2:
 	var last := long - 2.8 if kind == 0 else from + 3.6
 	var u := from - 1.1
 	var k := 0
-	while u < last:
+	while u < last and not again:
 		var high := 40.0 * smoothstep(0.0, 1.0, (u - from + 1.1) / 0.9) + (4.0 if k % 2 == 0 else -4.0)
 		if kind == 0:
 			high *= smoothstep(0.0, 1.0, (last - u) / 1.2)
 		marks.append({"p": spot(b, side, rev, u, 0.0) * TS + _on_wall(side, high), "k": k, "big": false, "side": side})
 		u += 0.62
 		k += 1
-	if kind == 1:
+	if kind == 1 and not again:
 		marks.append({"p": spot(b, side, rev, last, 0.0) * TS + _on_wall(side, 40.0), "k": k, "big": true, "side": side})
 	# клад и свеча при нём видны издалека; лампа на краю закрывает короткий путь по торцевой стене
-	var c := spot(b, side, rev, long - 1.3, 1.9)
-	var lamp := spot(b, side, rev, long - 2.6, 2.5)
+	var c: Vector2 = spot(b, side, rev, long - 1.3, 1.9) - g.build_off
+	var lamp: Vector2 = spot(b, side, rev, long - 2.6, 2.5) - g.build_off
 	var wick: Dictionary = g._prop("candle", lamp.x, lamp.y, [])
 	wick["glow"] = func(): return [wick["pos"] + Vector2(0, -30), 210.0, 0.85 + 0.05 * sin(g.time * 9.0), Color(1.0, 0.72, 0.4)]
-	lamp = spot(b, side, rev, long - 0.35, 5.35)
+	lamp = spot(b, side, rev, long - 0.35, 5.35) - g.build_off
 	g._prop("lampstand", lamp.x, lamp.y, [[Vector2.ZERO, 10.0]], true)
 	var key: String = {"n": "D", "s": "D", "w": "S", "e": "S"}[side]
 	if rev:
 		key = {"D": "A", "S": "W"}[key]
-	if g.wall_known <= kind:
-		var where := spot(b, side, rev, from - 1.0 if kind == 0 else last, 0.0) * TS + _on_wall(side, 40.0)
-		tip = {"p": where + n * (104.0 if side in ["n", "s"] else 58.0), "key": key, "how": kind}
+	var down := n * (104.0 if side in ["n", "s"] else 58.0) + _on_wall(side, 40.0)
+	tip = {"run": spot(b, side, rev, from - 1.0, 0.0) * TS + down, "jump": spot(b, side, rev, last, 0.0) * TS + down, "key": key, "how": kind}
 	return c
 
 
@@ -105,7 +115,8 @@ static func _on_wall(side: String, high: float) -> Vector2:
 # ---------- падение ----------
 
 func update(g) -> void:
-	if tiles.is_empty():
+	live = home == g.lvl and not tiles.is_empty()
+	if not live:
 		return
 	var h = g.hero
 	var here := at(h.pos)
@@ -113,18 +124,14 @@ func update(g) -> void:
 	if g.Leaps.Walls.on(h) and here:
 		over = true
 	if h.dodge == "walloff" and h.roll_t > 0.0 and here and over:
-		g.wall_known = maxi(g.wall_known, 1)
-		over = false
-		tip = {} if tip.get("how", 0) == 0 else tip
-		if tip.get("how", 0) == 1:
-			tip["done"] = true
+		leapt = true
 	if h.dead or up or h.dodge == "plunge" and h.roll_t > 0.0:
 		return
 	if not here:
-		if over or tip.get("done", false):
-			g.wall_known = maxi(g.wall_known, 2 if tip.get("done", false) else 1)
-			over = false
-			tip = {}
+		if over:
+			g.wall_known = maxi(g.wall_known, 2 if leapt else 1)      # научился: картинки больше не нужны
+		over = false
+		leapt = false
 		return
 	# сел на самый край — выбрался
 	for d in [8.0, 14.0]:
@@ -134,8 +141,7 @@ func update(g) -> void:
 				h.pos = q
 				return
 	over = false
-	if tip.has("done"):
-		tip.erase("done")
+	leapt = false
 	h.dodge = "plunge"
 	h.dodge_duration = FALL
 	h.roll_t = FALL
@@ -168,6 +174,8 @@ func out(g) -> void:
 # ---------- рисунок ----------
 
 func draw_floor(g, c: CanvasItem) -> void:
+	if not live:
+		return
 	for t: Vector2i in tiles:
 		var p := Vector2(t) * TS
 		if not g._in_view(p, 80.0):
@@ -221,14 +229,16 @@ func _scuff(c: CanvasItem, m: Dictionary) -> void:
 
 # первая комната учит сама: клавиша и мышь с горящей правой кнопкой над следами
 func draw_top(g, c: CanvasItem) -> void:
-	if tip.is_empty() or g.hero.pos.distance_to(tip["p"]) > 330.0 or g.hero.dead:
+	if not live or tip.is_empty() or g.wall_known > tip["how"] or g.hero.dead:
 		return
 	var f := ThemeDB.fallback_font
 	var beat := 0.5 + 0.5 * sin(g.time * 5.0)
-	var p: Vector2 = tip["p"] + Vector2(-42, -20 + 3.0 * sin(g.time * 3.0))
-	if tip["how"] == 1:
-		preload("res://school.gd").keycap(c, f, p + Vector2(0, 0), "ПРОБЕЛ", beat)
+	var sway := Vector2(-42, -20 + 3.0 * sin(g.time * 3.0))
+	if tip["how"] == 1 and g.hero.pos.distance_to(tip["jump"]) < 400.0:
+		preload("res://school.gd").keycap(c, f, tip["jump"] + sway, "ПРОБЕЛ", beat)
+	if g.wall_known > 0 or g.hero.pos.distance_to(tip["run"]) > 330.0:
 		return
+	var p: Vector2 = tip["run"] + sway
 	preload("res://school.gd").keycap(c, f, p, tip["key"], beat)
 	var m := p + Vector2(48, -4)
 	c.draw_rect(Rect2(m + Vector2(3, 0), Vector2(24, 39)), Color("20192c"))
