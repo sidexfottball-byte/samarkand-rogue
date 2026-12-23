@@ -10434,7 +10434,7 @@ func _story_play(id: String) -> void:
 	if told != "" and not (told in places_seen):
 		places_seen.append(told)
 	_save()
-	if StoryVideo.FILMS.has(id) and live and shot.is_empty() and shotdir.is_empty():
+	if StoryVideo.FILMS.has(id) and live and DisplayServer.get_name() != "headless" and shot.is_empty() and shotdir.is_empty():
 		var movie := StoryVideo.new()
 		if movie.start(self, id):
 			story_video = movie
