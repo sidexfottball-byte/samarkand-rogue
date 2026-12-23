@@ -414,6 +414,8 @@ static func crumble(g, e) -> void:
 	g._sfx({"bones": "bone_fall", "spark": "fire_hit", "marid": "jinn_gone", "calf": "dev_hurt"}.get(e.job["kind"], "dev_fall"), e.pos)
 	var pay: int = {"bones": 2, "spark": 3, "calf": 9, "dev": 60, "marid": 80}[e.job["kind"]]
 	g.deep._coins(g, e.pos, pay)
+	if e.job["kind"] == "dev":
+		g.Suits.skin(g, e.pos)
 	if e.job["boss"]:
 		g.shake = 1.0
 		g._float("Марид побеждён!" if e.job["kind"] == "marid" else "Дэв повержен!", e.pos + Vector2(-80, -200), Color("ffe08a"))

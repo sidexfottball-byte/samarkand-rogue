@@ -10,6 +10,9 @@ const ROAR := 760.0          # докуда слышно мельницу
 
 static func add(g) -> void:
 	Tricks.wonder(g, "kiln", 30.0, 4.9)
+	if g._is_day():      # бронники на улице мастеров
+		g._trade_stall(34.0, 21.4, {"name": "Бронник Саид", "style": "smith", "goods": ["a_heavy", "a_spike", "a_mirror"]})
+		g._trade_stall(39.6, 25.6, {"name": "Кожевник Юнус", "style": "elder", "goods": ["a_pocket", "a_black", "a_felt"]})
 	for v: Vector2 in [Vector2(13.6, 6.9), Vector2(13.9, 8.5), Vector2(15.3, 9.3)]:
 		Tricks.coals(g, v.x, v.y)
 	for v: Vector2 in [Vector2(5.4, 9.0), Vector2(6.6, 15.0), Vector2(17.0, 12.0)]:

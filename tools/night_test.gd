@@ -242,7 +242,7 @@ static func _friend() -> void:
 	_ok("rare_seldom", range(50, 110).filter(func(d): return Night.rare("Гончар Мумин", d) != "").size() in range(10, 32))
 	g.day_n = day
 	_open("craft", 400.0)
-	var p: Dictionary = g.town.cell_of("craft")["props"].filter(func(q): return q["kind"] == "trade")[0]
+	var p: Dictionary = g.town.cell_of("craft")["props"].filter(func(q): return q["kind"] == "trade" and q.get("label", "") == "Гончар Мумин")[0]
 	var m = p["m"]
 	_ok("rare_there", p["goods"].size() == 4 and p["goods"][3] in Night.RARE, p["goods"])
 	var full: int = int(g.GOODS[p["goods"][0]]["price"])

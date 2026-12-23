@@ -1106,9 +1106,9 @@ static func _make(name: String, frame: int) -> Image:
 			_r(i, 5, 4, 2, 3, Color("f2c230"))
 			_r(i, 1, 0, 10, 2, Color("c07a3a"))
 			return _outline(_shade(i))
-		"c_lamellar","c_leather":
+		"c_lamellar","c_leather","c_mail","c_heavy","c_black","c_spike","c_mirror","c_dev","c_pocket","c_felt":
 			var i := _img(18,18)
-			var metal := name=="c_lamellar"
+			var metal := name in ["c_lamellar","c_mail","c_heavy","c_mirror"]
 			_r(i,1,1,16,6,K)
 			_r(i,4,3,10,14,K)
 			for k in [2,12]:
@@ -1495,6 +1495,10 @@ static func fine(name: String, frame: int = 0) -> Image:
 		var arm: Image = Hero3D.icon(name)
 		if arm != null:
 			i = arm
+		if name.begins_with("c_") and Hero3D.Plain.KINDS.has(name.substr(2)) and Hero3D.on:
+			i = Hero3D.Plain.icon(name.substr(2))
+		if name.begins_with("c_") and Hero3D.Suits.KINDS.has(name.substr(2)) and Hero3D.on:
+			i = Hero3D.Suits.icon(name.substr(2))
 		if i == null:
 			i = img(name, frame)
 			if name != "a_cat":

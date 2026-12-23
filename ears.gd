@@ -215,6 +215,11 @@ func floor_at(g, at: Vector2) -> String:
 func hero_step(g) -> void:
 	var h = g.hero
 	var ground := floor_at(g, h.pos)
+	if g._wearing("mail") and not h.sneaking:
+		g._sfx("latch", null, -9.0, 0.2)      # кольца звенят
+	if g._wearing("black") and not h.sneaking:
+		g._sfx("step_soft", null, 0.0, 0.12)
+		return
 	if h.sneaking:
 		g._sfx("step_soft", null, 0.0, 0.12)
 		if ground in ["snow", "grass", "wood"]:

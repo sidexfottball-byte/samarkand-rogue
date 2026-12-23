@@ -515,6 +515,7 @@ func _hall(g, out: Array) -> void:
 	out.append({"kind": "lessons", "pos": Vector2(800, 672), "r": 60.0, "verb": "повторить уроки вора", "info": "пять комнат, ничего не теряешь",
 		"act": func(): g.school.start(g), "keep": true, "solid": Rect2(782, 654, 36, 20)})
 	out.append(g.dress.object(g))
+	out.append(g.Suits.object(g))
 	out.append(preload("res://works.gd").fence(g))
 	if not g.Guide.own.is_empty():
 		out.append(g.Guide.shelf(g))
@@ -557,8 +558,8 @@ func _hall(g, out: Array) -> void:
 	for cid in g.CLOTHES.keys():
 		var cd: Dictionary = g.CLOTHES[cid]
 		var own: bool = cid in g.clothes_own
-		if not own and int(cd["price"]) < 0:
-			continue
+		if not own and int(cd["price"]) < 0 or cid in g.Suits.NEW:
+			continue      # новая броня висит на стойке (suits.gd)
 		var worn: bool = g._wearing(cid)
 		var o := {"kind": "cloth", "id": cid, "pos": Vector2(678 + cx * 55, 534), "r": 46.0, "worn": worn,
 			"hid": g._stash_has("cloth", cid), "info": cd.use if cid in ["lamellar","leather"] else "",
@@ -1134,6 +1135,8 @@ func _draw_object(g, c, o: Dictionary) -> void:
 				c.draw_rect(Rect2(p.x - 14, p.y + 4, 28, 5), Color("7ee0a0"))
 		"mirror":
 			g.dress.draw(g, c, p)
+		"suits":
+			g.Suits.draw_stand(g, c, p)
 		"gifts":
 			g.Guide.draw_shelf(c, p)
 		"bed":

@@ -768,7 +768,7 @@ static func _stargazer(g, e, dt: float, to: Vector2) -> void:
 		"beam":
 			F["beam"] += dt * F["turn"] * (1.25 if F["phase"] == 1 else 1.7)
 			var d := Vector2.from_angle(F["beam"])
-			if inside({"kind": "line", "at": e.pos + d * 34.0, "dir": d, "len": 900.0, "wide": 26.0}, g.hero.pos) and g._los(e.pos, g.hero.pos) and g.Leaps.lift(g.hero) < 24.0:
+			if inside({"kind": "line", "at": e.pos + d * 34.0, "dir": d, "len": 900.0, "wide": 26.0}, g.hero.pos) and g._los(e.pos, g.hero.pos) and g.Leaps.lift(g.hero) < 24.0 and g.hero.inv_t <= 0.0 and not g.Suits.fireproof(g):
 				g._hurt_hero(1, e.pos)
 			for p in g.props:
 				if p.get("mirror", false) and p["set"] > 0.0 and absf(angle_difference(F["beam"], (p["pos"] - e.pos).angle())) < 0.09:

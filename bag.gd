@@ -139,8 +139,13 @@ func _drop_selected(g, entry: Dictionary) -> bool:
 	return true
 
 
+# куртка с карманами вмещает больше
+func room(g) -> int:
+	return CAP + (g.Suits.POCKETS if g._wearing("pocket") else 0)
+
+
 func store_weapon(g, w: Dictionary) -> bool:
-	if g.hero.inv.size() >= CAP:
+	if g.hero.inv.size() >= room(g):
 		return false
 	var item := w.duplicate(true)
 	item["k"] = "weapon"
@@ -150,7 +155,7 @@ func store_weapon(g, w: Dictionary) -> bool:
 
 
 func store_food(g, id: String, bad: bool) -> bool:
-	if g.hero.inv.size() >= CAP:
+	if g.hero.inv.size() >= room(g):
 		return false
 	g.hero.inv.append({"k": "food", "id": id, "bad": bad})
 	return true

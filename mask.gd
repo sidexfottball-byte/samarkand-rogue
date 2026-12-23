@@ -46,7 +46,7 @@ static func update(g) -> void:
 		return
 	clean = false
 	var id: String = g.lvl.key
-	if paid.get(id, -1) == g.day_n or not known(g, id) or dark(g) and id != "home":
+	if g.Dress.Plain.fits(g) or paid.get(id, -1) == g.day_n or not known(g, id) or dark(g) and id != "home":
 		return
 	paid[id] = g.day_n
 	g.houses.trust[id] = maxi(-5, int(g.houses.trust.get(id, 0)) - 1)
