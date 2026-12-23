@@ -161,7 +161,10 @@ static func run(game) -> String:
 	var dev = Foes.make(g, "dev", mid + Vector2(70, 0), 3)
 	g.enemies = [dev]
 	g.sfx_log = {}
-	_tick(120)
+	for k in 30:            # чем начнёт, прыжком или дубиной, решает случай: ждём и то и другое
+		if _heard("dev_draw") > 0 and _heard("slam") > 0:
+			break
+		_tick(20)
 	_ok("dev_warns", _heard("dev_draw") > 0 and _heard("slam") > 0, g.sfx_log)
 	g._hurt_enemy(dev, 1, Vector2.RIGHT, 0.0)
 	_tick(2)
