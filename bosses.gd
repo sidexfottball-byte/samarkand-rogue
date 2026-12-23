@@ -1317,8 +1317,16 @@ static func draw_high(g, c: CanvasItem) -> void:
 			c.draw_circle(Vector2.ZERO, 78.0, Color(0, 0, 0, 0.18 + 0.2 * F["lamp_up"]))
 			c.draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 		var o := a + Vector2(0, up - 20.0)
-		c.draw_line(F["winch"]["pos"] + Vector2(0, -16), F["winch"]["pos"] + Vector2(-90, -420), Color("2a2018"), 4.0)      # цепь от лебёдки
-		c.draw_line(o + Vector2(0, -400), o + Vector2(0, -30), Color("2a2018"), 5.0)
+		# верёвка: люстра, кольцо над троном, кольцо над лебёдкой, лебёдка
+		var top := at(g, 11.0, -1.62)
+		var turn := at(g, 15.2, -1.62)
+		Art.rope(c, turn, top)
+		Art.rope(c, F["winch"]["pos"] + Vector2(-2, -14), turn)
+		Art.rope(c, top, o + Vector2(0, -72))
+		Art.ring(c, top)
+		Art.ring(c, turn)
+		for v: Vector2 in [Vector2(-54, -26), Vector2(54, -26), Vector2(-20, -8), Vector2(20, -8)]:
+			c.draw_line(o + Vector2(0, -72), o + v, Color("2a2018"), 3.0)
 		var see := Color(1, 1, 1, 0.55 if F["lamp_up"] < 0.2 and g.hero.pos.distance_to(o) < 130.0 else 1.0)
 		for w in [[84.0, 0.0], [54.0, -26.0]]:
 			c.draw_set_transform(o + Vector2(0, w[1]), 0.0, Vector2(1.0, 0.36))

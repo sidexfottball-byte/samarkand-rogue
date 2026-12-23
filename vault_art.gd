@@ -30,6 +30,35 @@ static func flat(c: CanvasItem, name: String, center: Vector2, mod := Color.WHIT
 	c.draw_texture_rect(t, Rect2((center - s * 0.5).round(), s), false, mod)
 
 
+# верёвка с витками
+static func rope(c: CanvasItem, a: Vector2, b: Vector2) -> void:
+	c.draw_line(a, b, Color("1c1613"), 7.0)
+	c.draw_line(a, b, Color("8a7a62"), 4.0)
+	var d := (b - a).normalized()
+	for k in int(a.distance_to(b) / 9.0):
+		var p := a + d * (k * 9.0 + 4.0)
+		c.draw_line(p - d.orthogonal() * 2.0, p + d * 3.0 + d.orthogonal() * 2.0, Color("5c4e3c"), 1.5)
+
+
+# балка с железным кольцом, на чём висит
+static func ring(c: CanvasItem, p: Vector2) -> void:
+	c.draw_rect(Rect2(p + Vector2(-21, -21), Vector2(42, 16)), Color("1c1613"))
+	c.draw_rect(Rect2(p + Vector2(-19, -19), Vector2(38, 12)), Color("7a4c2c"))
+	c.draw_rect(Rect2(p + Vector2(-19, -19), Vector2(38, 3)), Color("a06c40"))
+	for x in [-15.0, 11.0]:
+		c.draw_rect(Rect2(p + Vector2(x, -15), Vector2(4, 4)), Color("c9ced6"))
+	c.draw_arc(p, 7.0, 0.0, TAU, 16, Color("14161c"), 6.0)
+	c.draw_arc(p, 7.0, 0.0, TAU, 16, Color("9aa4b2"), 3.0)
+
+
+# железная скоба в стене, за неё держится цепь
+static func eye(c: CanvasItem, p: Vector2) -> void:
+	c.draw_rect(Rect2(p + Vector2(-8, -9), Vector2(16, 13)), Color("14161c"))
+	c.draw_rect(Rect2(p + Vector2(-6, -7), Vector2(12, 9)), Color("6c7684"))
+	c.draw_rect(Rect2(p + Vector2(-6, -7), Vector2(12, 2)), Color("aeb8c6"))
+	c.draw_rect(Rect2(p + Vector2(-2, -2), Vector2(4, 5)), Color("14161c"))
+
+
 static func _make(name: String) -> Image:
 	var bits := name.split(":")
 	match bits[0]:

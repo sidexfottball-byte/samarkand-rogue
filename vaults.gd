@@ -344,7 +344,10 @@ static func _cell(g, ch: String, x: int, y: int) -> void:
 			_pit(g, c, true)
 			run["bars"].append(mid)
 			var p: Dictionary = g._prop("vault_bar", u.x, u.y + 0.3, [], false, "deco")
-			p["draw"] = func(cv, q): Art.spr(cv, "bar", q["pos"] + Vector2(roundf(sin(g.time * 1.6 + q["pos"].x) * 2.0), -58))
+			p["draw"] = func(cv, q):
+				Art.spr(cv, "bar", q["pos"] + Vector2(roundf(sin(g.time * 1.6 + q["pos"].x) * 2.0), -58))
+				for side in [-24.0, 26.0]:
+					Art.eye(cv, q["pos"] + Vector2(side, -170))
 		"p":
 			_pit(g, c, true)
 			_blade(g, c, mid, u)
@@ -1011,17 +1014,23 @@ static func draw_low(g, c: CanvasItem) -> void:
 				Art.flat(c, "relief:" + _right(), at(g, x + 0.5, y + 0.05), Color(1, 1, 1, 0.92 + 0.08 * sin(g.time * 3.0)))
 
 
+const RING := 212.0      # кольцо маятника: балка на карнизе стены
+
 static func _draw_blade(g, c: CanvasItem, b: Dictionary) -> void:
 	var t: float = run["t"]
 	var p := blade_at(b, t)
 	var u := swing(b, t)
-	var hook: Vector2 = b["at"] + Vector2(0, -330)
-	Pix.shadow(c, Vector2(p.x, b["at"].y + 6.0), 34.0 - 12.0 * absf(u), 0.45 - 0.2 * absf(u))
-	c.draw_line(hook, p + Vector2(0, -58), Color("1c1613"), 7.0)
-	c.draw_line(hook, p + Vector2(0, -58), Color("8a7a62"), 3.0)
-	c.draw_set_transform(p + Vector2(0, -26), -u * 0.42, Vector2.ONE)
+	# верёвка, рукоять и лезвие лежат на одной прямой от кольца в стене
+	var hook: Vector2 = b["at"] + Vector2(0, -RING)
+	var mid := p + Vector2(0, -26)
+	var tilt := (hook - mid).angle() + PI * 0.5
 	var tx := Art.tex("blade")
 	var s: Vector2 = tx.get_size() * Art.K
+	var haft := mid + Vector2(0, -s.y * 0.72 + 5.0).rotated(tilt)
+	Pix.shadow(c, Vector2(p.x, b["at"].y + 6.0), 34.0 - 12.0 * absf(u), 0.45 - 0.2 * absf(u))
+	Art.rope(c, hook, haft)
+	Art.ring(c, hook)
+	c.draw_set_transform(mid, tilt, Vector2.ONE)
 	c.draw_texture_rect(tx, Rect2(-s.x * 0.5, -s.y * 0.72, s.x, s.y), false)
 	c.draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 	if absf(u) < 0.62 and g.hero.pos.distance_to(b["at"]) < 260.0:
