@@ -13,7 +13,7 @@ static func iron(g, x: float, y: float) -> void:
 		p["kind"] = "deco"
 		p["gone"] = true
 		gm.smithy.bag += 1
-		gm._sfx("click", null, -2.0)
+		gm._sfx("brick", null, 0.0)
 		gm._float("+1 железо", p["pos"] + Vector2(-40, -60), Color("cfe0f0")))
 
 
@@ -23,7 +23,7 @@ static func iron(g, x: float, y: float) -> void:
 static func start_ride(g, pts: Array, speed: float, how: String) -> void:
 	g._leave_everything()
 	g.hero.ride = {"pts": pts, "i": 0, "speed": speed, "how": how, "t": 0.0}
-	g._sfx("whoosh" if how == "rope" else "step", null, -3.0)
+	g._sfx("rope" if how == "rope" else "step_dirt", null, 0.0)
 
 
 static func ride(g, dt: float) -> void:
@@ -47,7 +47,7 @@ static func ride(g, dt: float) -> void:
 			h.kb = Vector2.ZERO
 			g.juice.dust(h.pos, 6, Vector2.ZERO, 1.0)
 			g._noise(h.pos, 1.5, true)
-			g._sfx("thud", null, -8.0)
+			g._sfx("step_dirt", null, 5.0)
 
 
 # канат между двумя столбами: по нему скользят туда, а если two — и обратно
@@ -173,19 +173,19 @@ static func update(g, dt: float) -> void:
 					d["t"] += dt
 					if d["t"] > 0.55:
 						d["down"] = true
-						g._sfx("smash", p["pos"], -2.0)
+						g._sfx("crate", p["pos"])
 						g._fx_burst(p["pos"], 10, Color("a5703f"), 140.0, 0.5)
 						if on and near < 36.0:
 							_fall(g, d["to"], 1)
 				elif on and near < 30.0 and h.moving and not h.sneaking:
 					d["t"] = 0.0
-					g._sfx("click", p["pos"], 0.0)
+					g._sfx("plank", p["pos"])
 					g._float("Хрусь!", p["pos"] + Vector2(-26, -70), Color("ffd08a"))
 			"pit":
 				if on and near < 28.0 and h.roll_t <= 0.0:
 					if not d["down"]:
 						d["down"] = true
-						g._sfx("smash", p["pos"], -4.0)
+						g._sfx("plank", p["pos"])
 						g._fx_burst(p["pos"], 12, Color("8a6a4a"), 120.0, 0.6)
 					_fall(g, d["to"], 0)
 			"rake":
@@ -195,7 +195,7 @@ static func update(g, dt: float) -> void:
 					h.numb_t = 1.4
 					h.hurt_t = 0.3
 					g.shake = 0.3
-					g._sfx("thud", p["pos"], 0.0)
+					g._sfx("hit_blunt", p["pos"])
 					g._noise(p["pos"], 6.0, true)
 					g._float("БАЦ!", h.pos + Vector2(-20, -110), Color("ffe08a"))
 			"wire":
@@ -203,7 +203,7 @@ static func update(g, dt: float) -> void:
 				var foot: Vector2 = Geometry2D.get_closest_point_to_segment(h.pos, d["a"], d["b"])
 				if on and foot.distance_to(h.pos) < 15.0 and h.moving and not h.sneaking and h.roll_t <= 0.0 and d["t"] <= 0.0:
 					d["t"] = 2.0
-					g._sfx("smash", p["pos"], -2.0)
+					g._sfx("smash", p["pos"])
 					g._noise(p["pos"], 9.0, true)
 					g._float("Дзынь!", p["pos"] + Vector2(-26, -60), Color("ffe08a"))
 			"ball":
@@ -215,7 +215,7 @@ static func update(g, dt: float) -> void:
 					g._hurt_hero(1, p["pos"])
 					h.inv_t = maxf(h.inv_t, 1.0)
 					h.kb = (h.pos - p["pos"]).normalized() * 420.0
-					g._sfx("thud", p["pos"], 0.0)
+					g._sfx("hit_blunt", p["pos"])
 
 
 static func _fall(g, to: Vector2, dmg: int) -> void:
@@ -226,7 +226,7 @@ static func _fall(g, to: Vector2, dmg: int) -> void:
 	g.blink = 1.0
 	g.shake = 0.4
 	g.juice.dust(to, 10, Vector2.ZERO, 1.4)
-	g._sfx("thud", null, 0.0)
+	g._sfx("body", null, 0.0)
 	g._noise(to, 3.0, true)
 	if dmg > 0:
 		g._hurt_hero(dmg, to + Vector2(0, 40))

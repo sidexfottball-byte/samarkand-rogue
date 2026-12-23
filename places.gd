@@ -207,7 +207,7 @@ static func _go(g, p: Dictionary) -> void:
 	g.hero.pos = p["to"]
 	g.hero.kb = Vector2.ZERO
 	g.cam_f = g.hero.pos - Vector2(640, 380)
-	g._sfx("hatch" if p["name"] in ["well", "rope"] else "click", null, -8.0)
+	g._sfx("rope" if p["name"] in ["well", "rope"] else "hatch", null, -2.0)
 	g.blink = 1.0
 
 
@@ -373,7 +373,7 @@ static func _observatory(g) -> void:
 static func _turn(g, p: Dictionary) -> void:
 	p["sign"] = (int(p["sign"]) + 1) % 4
 	p["spin"] = 1.0
-	g._sfx("click", null, -4.0)
+	g._sfx("lever", null, 0.0)
 	g._noise(p["pos"], 1.5, true)
 	for d in p["dials"]:
 		if d["sign"] != d["want"]:
@@ -395,7 +395,7 @@ static func _turn(g, p: Dictionary) -> void:
 	for d in p["dials"]:
 		d["kind"] = "deco"
 	g.shake = 0.4
-	g._sfx("hatch", null, 0.0)
+	g._sfx("slab", null, 0.0)
 	g._say("Каменная дверь отъехала. Она на востоке, во дворе.", 5.0)
 
 
@@ -465,7 +465,7 @@ static func _grind(g, _p: Dictionary) -> void:
 		g._say("Нужен клинок в руке.", 2.5)
 		return
 	w["dur"] = int(w["max"])
-	g._sfx("click", null, 0.0)
+	g._sfx("scrape", null, 2.0)
 	g._noise(g.hero.pos, 5.0, true)
 	g.juice.sparks(g.hero.pos + Vector2(20, -30), 0.0, 14)
 	g._float("Наточено!", g.hero.pos + Vector2(-40, -100), Color("ffe08a"))
@@ -521,7 +521,7 @@ static func _stash(g, x: float, y: float, value: int) -> void:
 		gm.hero.coins += sum
 		gm.stat["loot"] += 1
 		gm._fx_coins(p["pos"])
-		gm._sfx("coin", null, -3.0)
+		gm._sfx("coins", null, 0.0)
 		gm._float("Тайник: +%d" % sum, p["pos"] + Vector2(-40, -60), Color("f4d03f")))
 
 
@@ -530,7 +530,7 @@ static func _slums(g) -> void:
 	_use(g, "well", 33.0, 20.4, g._circ(26), "Напиться", func(gm, p):
 		p["kind"] = "deco"
 		gm.hero.hp = mini(gm.hero.max_hp, gm.hero.hp + 1)
-		gm._sfx("eat", null, -6.0)
+		gm._sfx("drink", null, 0.0)
 		gm._float("+здоровье", gm.hero.pos + Vector2(0, -90), Color("ff9a9a")))
 	g._trade_stall(55.0, 8.6, {"name": "Скупщик Хасан", "style": "changer", "goods": ["samsa", "pchak", "non"]})
 	_box(g, [Vector2(51.0, 6.6), Vector2(58.6, 11.6)])

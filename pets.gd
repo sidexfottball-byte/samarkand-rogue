@@ -249,7 +249,7 @@ static func _roar(g, a: Dictionary) -> void:
 
 
 static func _bark(g, a: Dictionary, text: String) -> void:
-	g._sfx("shout", a["pos"], -4.0, 0.3)
+	g._sfx("bark" if a["kind"] == "dog" else "meow", a["pos"], 0.0)
 	g._float(text, a["pos"] + Vector2(-24, -64), Color("ffe08a"))
 
 
@@ -282,7 +282,7 @@ static func hurt(g, a: Dictionary, push: Vector2) -> void:
 	if a["hp"] <= 0:
 		a["foe"] = null
 		_go(a, "down")
-		g._sfx("thud", a["pos"], -4.0)
+		g._sfx("whine" if a["kind"] == "dog" else "meow", a["pos"], 0.0)
 		g._float("Тяв…" if a["kind"] == "dog" else "Мяу…", a["pos"] + Vector2(-24, -56), Color("ffb0a0"))
 
 
@@ -328,7 +328,7 @@ static func save_life(g) -> bool:
 				e.stun = maxf(e.stun, 1.6)
 				e.windup = 0.0
 			g._fx_burst(h.pos + Vector2(0, -40), 30, Color("ffd76a"), 230.0, 0.8)
-			g._sfx("shout", h.pos, -4.0, 0.9)
+			g._sfx("meow", h.pos, 2.0)
 			g._float("Кошка спасла тебя!", h.pos + Vector2(-90, -120), Color("ffe08a"))
 			return true
 	return false
@@ -345,7 +345,7 @@ static func teach(g, a: Dictionary) -> bool:
 		return false
 	g.bank -= cost(a)
 	a["lv"] = lv(a) + 1
-	g._sfx("coin", null, -2.0)
+	g._sfx("good", null, 0.0)
 	g._save()
 	return true
 

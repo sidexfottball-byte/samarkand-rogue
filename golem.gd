@@ -68,7 +68,7 @@ static func wake(g, e) -> void:
 	if e.job["step"] == "heap":
 		_to(e, "stir")
 		_calm(e, true)
-		g._sfx("scrape", e.pos, -4.0, 0.1)
+		g._sfx("golem_stir", e.pos)
 		g._float("Груда шевелится!", e.pos + Vector2(-80, -84), Color("ffb070"))
 
 
@@ -102,17 +102,17 @@ static func think(g, e, dt: float) -> void:
 				g.fx.stones(e.pos, 1, CLAY, 0.3, Vector2.ZERO, 0.6, "rock", 40.0)
 			if j["t"] > 0.55:
 				_to(e, "rise")
-				g._sfx("scrape", e.pos, 0.0, 0.1)
+				g._sfx("golem_rise", e.pos)
 				_dust(g, e.pos, 8)
 		"rise":
 			e.face = to.angle()
 			if fmod(j["t"], 0.16) < dt:
-				g._sfx("click", e.pos, -6.0, 0.3)
+				g._sfx("brick", e.pos, 0.0, 0.1)
 				g.fx.puff(e.pos + Vector2(g.fx.r(-50, 50), g.fx.r(-60, 0)), Vector2(0, -20), 0.5, Color(0.93, 0.78, 0.60, 0.6), false)
 			if j["t"] > RISE:
 				_to(e, "walk")
 				g.shake = maxf(g.shake, 0.3)
-				g._sfx("thud", e.pos, 2.0)
+				g._sfx("golem_step", e.pos, 5.0)
 				_dust(g, e.pos, 10, 160.0)
 		"walk": _walk(g, e, dt, to)
 		"wind":
@@ -122,7 +122,7 @@ static func think(g, e, dt: float) -> void:
 				j["spot"] = e.pos + (j["dir"] as Vector2) * AHEAD
 			if j["t"] > WIND:
 				_to(e, "cut")
-				g._sfx("whoosh", e.pos, 2.0, 0.1)
+				g._sfx("club", e.pos)
 		"cut":
 			if j["t"] > 0.08:
 				_slam(g, e)
@@ -131,7 +131,7 @@ static func think(g, e, dt: float) -> void:
 				g.fx.embers(_back(e) + Vector2(0, -70), 1, HEAT, 50.0, 0.7, 60.0)
 			if j["t"] > STUCK:
 				_to(e, "up")
-				g._sfx("scrape", e.pos, -4.0, 0.1)
+				g._sfx("golem_stir", e.pos, -5.0)
 				g.fx.stones(j["spot"], 4, g.fx.ground(g, j["spot"]), 0.5, Vector2.ZERO, 2.0)
 		"up":
 			if j["t"] > 0.4:
@@ -159,7 +159,7 @@ static func _step(g, e, v: Vector2, dt: float) -> float:
 	e.moving = true
 	var beat: float = fmod(e.t, 0.6)
 	if beat < dt:                            # тяжёлая поступь: слышно, что идёт
-		g._sfx("thud", e.pos, -9.0, 0.1)
+		g._sfx("golem_step", e.pos, 0.0)
 		g.fx.puff(e.pos + Vector2(g.fx.r(-22, 22), 0), Vector2(0, -10), 0.5, Color(0.93, 0.78, 0.60, 0.6), false)
 	return e.pos.distance_to(was)
 
@@ -193,7 +193,7 @@ static func _walk(g, e, dt: float, to: Vector2) -> void:
 	else:
 		return
 	_to(e, "wind")
-	g._sfx("draw", e.pos, 0.0)
+	g._sfx("golem_draw", e.pos)
 
 
 static func _slam(g, e) -> void:
@@ -202,8 +202,7 @@ static func _slam(g, e) -> void:
 	var at: Vector2 = j["spot"]
 	_to(e, "stuck")
 	g.shake = maxf(g.shake, 0.8)
-	g._sfx("smash", at, 2.0)
-	g._sfx("thud", at, 4.0)
+	g._sfx("golem_slam", at)
 	g._impact(0.06)
 	g.juice.bump(Vector2(0, 1), 8.0)
 	g.fx.slam(g, at, true, 14)
@@ -225,7 +224,7 @@ static func _home(g, e, dt: float, to: Vector2) -> void:
 		j["lost"] = float(j["lost"]) + dt
 	if way.length() <= 8.0 or float(j["lost"]) > 1.0:
 		_to(e, "sink")
-		g._sfx("smash", e.pos, -6.0)
+		g._sfx("golem_stir", e.pos)
 		_dust(g, e.pos, 8)
 
 
@@ -269,8 +268,7 @@ static func _fall(g, e) -> void:
 	e.hp = 0
 	e.kb = Vector2.ZERO
 	_to(e, "fall")
-	g._sfx("smash", e.pos, 2.0)
-	g._sfx("scrape", e.pos, 0.0)
+	g._sfx("golem_fall", e.pos)
 	g.shake = maxf(g.shake, 0.5)
 
 
@@ -279,7 +277,7 @@ static func _undone(g, e) -> void:
 	var quiet: bool = e.job["step"] == "heap"
 	g._float("Тихо!" if quiet else "Рассыпался!", e.pos + Vector2(-40, -110), Color("7ee0ff") if quiet else Color("ffe08a"))
 	if quiet:
-		g._sfx("scrape", e.pos, -14.0)
+		g._sfx("golem_pull", e.pos)
 		_gone(g, e)
 	else:
 		_fall(g, e)
@@ -300,7 +298,7 @@ static func _gone(g, e) -> void:
 	g.fx.stones(e.pos, 12, CLAY, 0.6, Vector2.ZERO, 8.0, "rock", 44.0)
 	g.fx.stones(e.pos, 5, IRON, 0.6, Vector2.ZERO, 8.0, "rock", 34.0)
 	_dust(g, e.pos, 12, 130.0)
-	g._sfx("thud", e.pos, 0.0)
+	g._sfx("thud", e.pos, -4.0)
 	g.deep._coins(g, e.pos, 10 + 2 * int(e.job["lv"]))
 	if p["taken"]:
 		return

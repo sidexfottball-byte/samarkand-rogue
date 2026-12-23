@@ -247,7 +247,7 @@ func finish_cook(g, ok: bool) -> void:
 	_spend(g, rec)
 	if not ok:
 		pop("Пригорело!", pos + Vector2(0, -110))
-		g._sfx("scrape", null, -4.0)
+		g._sfx("scrape", null, 0.0)
 		g._save()
 		return
 	var made := 0
@@ -255,7 +255,7 @@ func finish_cook(g, ok: bool) -> void:
 		if g.pause.store_food(g, rec, false):
 			made += 1
 	pop("Готово: %d" % made, pos + Vector2(0, -110))
-	g._sfx("eat", null, -6.0)
+	g._sfx("good", null, 0.0)
 	g._save()
 
 
@@ -274,12 +274,12 @@ func _tick_cook(g, dt: float) -> void:
 		cook["cur"] += 1
 		cook["flash"] = 0.2
 		cook["zone"] = randf_range(0.15, 0.85)
-		g._sfx("click", null, -6.0)
+		g._sfx("pin", null, 0.0)
 		if cook["cur"] >= 3:
 			finish_cook(g, true)
 	else:
 		cook["fails"] += 1
-		g._sfx("scrape", null, -8.0)
+		g._sfx("scrape", null, 0.0)
 		if cook["fails"] >= 2:
 			finish_cook(g, false)
 
@@ -359,7 +359,7 @@ func drop(g) -> void:
 		g.furn_pos[carry] = [at.x,at.y,turn]
 	carry = ""
 	pending_price = 0
-	g._sfx("click", null, -8.0)
+	g._sfx("ui_ok", null, 0.0)
 	g._save()
 
 const PLACE_CELLS := [Rect2(351,594,226,40),Rect2(577,594,213,40),Rect2(790,594,139,40)]
@@ -629,7 +629,7 @@ func _pets(g, out: Array) -> void:
 					return false
 				glad = {"id": i, "t": g.time}
 				hearts(at)
-				g._sfx("coin", null, -16.0)
+				g._sfx("coin", null, -6.0)
 				return true,
 			"alt": "оставить" if a.get("with", false) else "взять с собой", "alt_act": func():
 				if not a.get("with", false) and g.pen.filter(func(x): return x.get("with", false)).size() >= Pets.TEAM:

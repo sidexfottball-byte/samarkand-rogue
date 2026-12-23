@@ -115,6 +115,14 @@ def arms(m, p, Rc, at, SLEEVE, EDGE, SKIN, pad=None, wide=7.0, rad=(2.7, 2.6, 2.
     return grip
 
 def lay(mesh, grip, face, p):
+    if p["flip"]:
+        # кувырок: всё тело вокруг живота; перекат ещё и лежит на земле
+        R = rx(p["flip"]); c = v3(0, -p["fwd"], p["axis"]); mesh[0] = (mesh[0] - c) @ R.T + c; mesh[1] = mesh[1] @ R.T
+        up = v3(0, 0, .6 - mesh[0][:, 2].min()) if p["ground"] else v3(0, 0, max(0, .6 - mesh[0][:, 2].min())); mesh[0] = mesh[0] + up
+        at = lambda q: R @ (q - c) + c + up
+        grip = at(grip)
+        for k in ("nose", "mouth"): face[k] = (at(face[k][0]), R @ face[k][1])
+        face["eyes"] = [(at(q), R @ d) for q, d in face["eyes"]]
     if p["fall"]:
         # падает навзничь: всё тело поворачивается вокруг пяток
         R = rx(-p["fall"]); up = v3(0, -25 * sin(p["fall"]), 5.5 * sin(p["fall"]))

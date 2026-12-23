@@ -282,13 +282,13 @@ static func _night() -> void:
 		if hs.creaks.is_empty():
 			hs.leave(g, Vector2.INF, true)
 			continue
-		g.sfx_log.erase("scrape")
+		g.sfx_log.erase("creak")
 		g.hero.pos = hs.creaks[0][0] + Vector2(-34, 0)
 		g.inp["move"] = Vector2.RIGHT
 		g.inp["sneak"] = false
 		_tick(12)
 		City._still()
-		_ok("creak", int(g.sfx_log.get("scrape", 0)) > 0)
+		_ok("creak", int(g.sfx_log.get("creak", 0)) > 0)
 		break
 	hs.leave(g, Vector2.INF, true)
 

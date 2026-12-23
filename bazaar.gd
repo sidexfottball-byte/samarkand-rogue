@@ -140,7 +140,7 @@ static func topple(g, p: Dictionary) -> void:
 	p["down"] = true
 	p["cols"] = []
 	g.shake = 0.35
-	g._sfx("smash", p["pos"], 0.0)
+	g._sfx("stall", p["pos"], -3.0)
 	g._noise(p["pos"], 9.0, true)
 	g.juice.dust(p["pos"] + Vector2(0, 30), 12, Vector2.ZERO, 1.4)
 	_daze(g, p["pos"] + Vector2(0, 40), 120.0, 3.5)
@@ -150,7 +150,7 @@ static func topple(g, p: Dictionary) -> void:
 static func pepper(g, p: Dictionary) -> void:
 	p["kind"] = "deco"
 	p["cloud"] = 5.0
-	g._sfx("whoosh", p["pos"], -2.0)
+	g._sfx("hit_smoke", p["pos"], 4.0)
 	g._fx_burst(p["pos"] + Vector2(0, -20), 30, Color("e0482a"), 220.0, 0.9)
 
 
@@ -189,7 +189,7 @@ static func stampede(g, p: Dictionary) -> void:
 	head["go"] = true
 	head["at"] = 0.0
 	p["kind"] = "deco"
-	g._sfx("shout", p["pos"], -6.0, 0.7)
+	g._sfx("sheep", p["pos"], 2.0)
 	g._float("Бе-е-е!", p["pos"] + Vector2(-30, -80), Color("efe6d0"))
 
 
@@ -263,7 +263,7 @@ static func update(g, dt: float) -> void:
 				e.stun = 3.0
 				e.windup = 0.0
 				e.kb = (e.pos - was).normalized() * 260.0
-				g._sfx("thud", e.pos, -4.0)
+				g._sfx("body", e.pos, 0.0)
 				g._float("Овцы!", e.pos + Vector2(-26, -110), Color("ffe08a"))
 	if last:
 		head["go"] = false

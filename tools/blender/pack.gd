@@ -1,5 +1,6 @@
 extends SceneTree
 # Кадры из Blender → art/hero: ужатые картинки и файл с ладонями.
+# Одно-два движения проще добавить так: python3 tools/blender/pack_crowd.py hero <папка с кадрами>
 # godot --headless --path . -s tools/blender/pack.gd -- <папка с кадрами>
 func _init() -> void:
 	var from: String = OS.get_cmdline_user_args()[0]

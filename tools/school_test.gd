@@ -133,12 +133,21 @@ static func run(game) -> Array:
 				g.inp["roll"] = true
 		_tick()
 	_still()
-	ok = _step("apples", s.id() == "light") and ok
+	ok = _step("apples", s.id() == "dash") and ok
+	_tick(60)
+	g.inp["move"] = Vector2.LEFT
+	g.inp["aim"] = h.pos + Vector2(-200, 0)
+	_press("roll")
+	_tick(5)
+	_press("roll")
+	_tick(30)
+	_still()
+	ok = _step("dash", s.id() == "light") and ok
 	# на свету во весь рост ловят, в темноте крадучись — нет
 	var bank0: int = g.bank
 	_go(Vector2(29.0, 34.5))
 	_go(Vector2(34.6, 34.2), false, 3.0)
-	for k in 200:
+	for k in 520:            # стражник водит головой: полный круг девять секунд
 		if s.fade > 0.5:
 			break
 		_tick()
@@ -214,7 +223,23 @@ static func run(game) -> Array:
 	_tick(40)
 	g.arsenal.cycle(g, 1)
 	_tick(30)
-	ok = _step("swap", s.id() == "spar") and ok
+	ok = _step("swap", s.id() == "flip") and ok
+	_go((s.guard.pos + Vector2(80, 0)) / TS)
+	_tick(170)
+	g.inp["move"] = s.guard.pos - h.pos
+	g.inp["aim"] = s.guard.pos
+	_press("roll")
+	_tick(40)
+	_still()
+	ok = _step("flip", s.id() == "wall") and ok
+	_go(Vector2(18.0, 23.0))
+	g.inp["move"] = Vector2.DOWN
+	g.inp["aim"] = h.pos + Vector2(0, 200)
+	_tick(80)
+	_press("roll")
+	_tick(40)
+	_still()
+	ok = _step("wall", s.id() == "spar") and ok
 	g.arsenal.cycle(g, 1)
 	_tick(30)
 	for k in 6000:

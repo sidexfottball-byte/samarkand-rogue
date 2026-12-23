@@ -91,7 +91,7 @@ func cycle(g,step:int,direct:=0):
 	current=g._weapon_def().spr
 	direction=step
 	progress=0
-	g._sfx("click",null,-8)
+	g._sfx("gear",null,0)
 
 func update(g,dt:float):
 	name_time=maxf(0,name_time-dt)

@@ -60,7 +60,7 @@ func grow(g) -> bool:
 		return false
 	g.bank -= COSTS[level]
 	level += 1
-	g._sfx("coin", null, -2.0)
+	g._sfx("rune", null, 0.0)
 	g._save()
 	return true
 
@@ -85,7 +85,7 @@ func give(g, id: String, quiet := false) -> void:
 		h.hp += 1
 	if quiet:
 		return
-	g._sfx("coin", null, 0.0)
+	g._sfx("rune", null, 0.0)
 	g._fx_burst(h.pos + Vector2(0, -50), 26, LIST[id]["hue"], 200.0, 0.8)
 	g._float("%s: %s" % [LIST[id]["name"], LIST[id]["tip"]], h.pos + Vector2(-90, -110), LIST[id]["hue"])
 
@@ -240,7 +240,7 @@ func stone(g, at: Vector2) -> Dictionary:
 
 func touch(g, p: Dictionary) -> void:
 	p["kind"] = "deco"
-	g._sfx("hatch", p["pos"], -4.0)
+	g._sfx("slab", p["pos"])
 	g.shake = 0.2
 	var was: Vector2 = g.build_off
 	g.build_off = Vector2.ZERO

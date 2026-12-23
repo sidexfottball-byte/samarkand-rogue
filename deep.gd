@@ -299,7 +299,7 @@ func _shut(g, r: Dictionary) -> void:
 		var p: Dictionary = g._prop("spikes", v.x + 0.5, v.y + 0.9, [[Vector2(0, -20), 25.0]], false, "deco", {"bar": r["id"]})
 		p["draw"] = func(c, q): _draw_bar(g, c, q)
 		p["up"] = 0.0
-	g._sfx("hatch", null, 0.0)
+	g._sfx("bars", null, 0.0)
 	g.shake = 0.3
 	_wave(g, r)
 
@@ -342,7 +342,7 @@ func _win(g, r: Dictionary) -> void:
 			for x in range(v.x - 2, v.x + 3):
 				if g.lvl.is_floor(x, y) and g._prop_pen(g.lvl.center_of(Vector2i(x, y)), 14.0) <= 0.0:
 					g.lvl.astar.set_point_solid(Vector2i(x, y), false)
-	g._sfx("hatch", null, -4.0)
+	g._sfx("slab", null, 0.0)
 	var b: Rect2i = r["box"]
 	var c := Vector2(b.position) + Vector2(b.size) * 0.5
 	var boss: bool = r["kind"] == "boss"
@@ -385,6 +385,7 @@ func _sparks(g, dt: float) -> void:
 		if not g.lvl.is_floor(t.x, t.y) or g._prop_pen(f["pos"], 4.0) > 0.0:
 			f["t"] = 0.0
 			g.fx.fire_hit(f["pos"] + Vector2(0, -20), f.get("blue", false))
+			g._sfx("fire_hit", f["pos"])
 		elif not h.dead and f["pos"].distance_to(h.pos) < 22.0 and h.roll_t <= 0.0 and h.inv_t <= 0.0:
 			f["t"] = 0.0
 			g.fx.fire_hit(f["pos"] + Vector2(0, -20), f.get("blue", false))
@@ -395,7 +396,7 @@ func _sparks(g, dt: float) -> void:
 		if b["t"] >= FUSE:
 			g.fx.pillar_fire(g, b["pos"], true)
 			g._flash(b["pos"], 200.0, 0.8, 0.45, Color(0.5, 0.8, 1.0))
-			g._sfx("smash", b["pos"], -10.0)
+			g._sfx("blast", b["pos"], 0.0)
 			if b["pos"].distance_to(h.pos) < 60.0 and h.roll_t <= 0.0 and h.inv_t <= 0.0 and not h.dead:
 				g._hurt_hero(1, b["pos"])
 	blasts = blasts.filter(func(b): return b["t"] < FUSE)

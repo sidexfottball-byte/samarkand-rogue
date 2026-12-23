@@ -34,7 +34,7 @@ static func add(g) -> void:
 static func look(g, p: Dictionary) -> void:
 	p["kind"] = "deco"
 	p["open"] = true
-	g._sfx("scrape", p["pos"], -3.0)
+	g._sfx("lid", p["pos"], 0.0)
 	if not p["real"]:
 		g._float("Пусто!", p["pos"] + Vector2(-26, -70), Color("c9b9a0"))
 		g._noise(p["pos"], 5.0, true)
@@ -42,7 +42,7 @@ static func look(g, p: Dictionary) -> void:
 	g.hero.coins += GOLD
 	g.stat["loot"] += 1
 	g._fx_coins(p["pos"])
-	g._sfx("coin", null, -3.0)
+	g._sfx("coins", null, 0.0)
 	g._float("Золото бека: +%d" % GOLD, p["pos"] + Vector2(-70, -80), Color("f4d03f"))
 
 
@@ -118,7 +118,7 @@ static func update(g, dt: float) -> void:
 		var near: float = p["pos"].distance_to(h.pos)
 		if p["cry"] <= 0.0 and near < 165.0 and h.moving and not h.sneaking and not h.dead and h.hide == null:
 			p["cry"] = 5.0
-			g._sfx("shout", p["pos"], -2.0, 0.6)
+			g._sfx("peacock", p["pos"], 0.0)
 			g._float("Аааа-у!", p["pos"] + Vector2(-34, -110), Color("7fe0d0"))
 			g._noise(h.pos, 11.0, true)
 		if p["cry"] > 3.4:

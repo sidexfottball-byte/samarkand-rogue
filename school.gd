@@ -1,6 +1,6 @@
 extends RefCounted
-# Уроки Ходжи Салима: пять комнат, в каждой одно новое. Двор — ходьба и перекат, тёмный коридор — свет и шум,
-# лавка — кража и укрытие, подвал — оружие, экзамен — всё вместе.
+# Уроки Ходжи Салима: пять комнат, в каждой одно новое. Двор — ходьба, перекат и рывок, тёмный коридор — свет и шум,
+# лавка — кража и укрытие, подвал — оружие, сальто и прыжок от стены, экзамен — всё вместе.
 # Учит сама комната: предмет, стрелка над ним и клавиша на полу. Шаг сделан — открывается дверь дальше.
 # Здесь ничего не теряешь: попался — начинаешь с начала комнаты. Backspace пропускает всё.
 # Пока идёт урок, сохранение не трогаем (game._save), а вещи и часы игрока вернутся как были.
@@ -15,6 +15,7 @@ const STEPS := [
 	[0, "rope", ["ПРОБЕЛ"], "Под верёвкой — перекатом."],
 	[0, "sack", ["ПРОБЕЛ"], "Мешок качается. Поймай миг и проскочи."],
 	[0, "apples", ["ПРОБЕЛ"], "Карим кидает яблоки. Вбок — шаг, назад — отскок."],
+	[0, "dash", ["ПРОБЕЛ", "ПРОБЕЛ"], "Гонятся? Перекат — и сразу Пробел ещё раз: рывок."],
 	[1, "light", ["SHIFT"], "На свету тебя видно. Крадись по тёмной стороне."],
 	[1, "noise", ["SHIFT"], "Этот спит. Побежишь — проснётся."],
 	[2, "pocket", ["E"], "Подойди к нему со спины. Потом E, когда бегунок в зелёном."],
@@ -26,6 +27,8 @@ const STEPS := [
 	[3, "knife", ["ПКМ"], "А это — ножом."],
 	[3, "quiet", ["ЛКМ"], "Подойди вплотную со спины и бей. Тихо."],
 	[3, "swap", ["E", "КОЛЁСИКО"], "Возьми булаву. Колёсико меняет оружие."],
+	[3, "flip", ["ПРОБЕЛ"], "Беги прямо на Карима — и Пробел. Через голову!"],
+	[3, "wall", ["ПРОБЕЛ"], "Прижали? Беги прямо в стену — и Пробел."],
 	[3, "spar", ["ПРОБЕЛ", "ЛКМ"], "Карим замахнулся — уйди. Потом бей. Три раза."],
 	[3, "kick", ["V"], "Проход завален. Пни."],
 	[4, "trap", ["SHIFT"], "Плита торчит, рядом кости. Думай, куда ступаешь."],
@@ -267,7 +270,7 @@ func _open(g, id: String) -> void:
 	gates[id]["want"] = true
 	gates[id]["p"]["cols"] = []
 	gates[id]["p"]["los"] = false
-	g._sfx("thud", null, -6.0)
+	g._sfx("bars", null, -8.0)
 	g.juice.dust(gates[id]["p"]["pos"], 6, Vector2.ZERO, 1.0)
 
 
@@ -299,7 +302,7 @@ func _next(g) -> void:
 	var was := room()
 	step += 1
 	t = 0.0
-	g._sfx("coin", null, -10.0)
+	g._sfx("good", null, -4.0)
 	if room() != was:
 		g.hero.hp = g.hero.max_hp
 	_enter(g)
@@ -356,7 +359,7 @@ func _enter(g) -> void:
 		"hide":
 			hidden_t = 0.0
 			g._float("Эй! Моя самса! Стража!", stall["m"].pos + Vector2(-80, -110), Color("ff6a5a"))
-			g._sfx("shout", stall["m"].pos, 0.0)
+			g._sfx("thief", stall["m"].pos, 0.0)
 			stall["m"].jump = 0.45
 			guard = null
 		"lock":
@@ -386,7 +389,16 @@ func _enter(g) -> void:
 		"swap":
 			g.arsenal.number = 0
 			g._prop("weapon_drop", 24.6, 21.4, [], false, "drop", {"wid": "mace", "dur": 10, "label": "Булава", "time": 0.0})
+		"flip":
+			_spar_on(g)
+			guard.state = "patrol"
+			guard.face = 0.0
+			guard.job["brain"] = func(gm, e, dt): e.face = lerp_angle(e.face, (gm.hero.pos - e.pos).angle(), minf(1.0, dt * 3.0))
+		"wall":
+			g._float("Ого!", guard.pos + Vector2(-20, -100), Color("cfe8ff"))
 		"spar":
+			if guard != null:
+				g.enemies.erase(guard)
 			_spar_on(g)
 		"kick":
 			g._float("Сдаюсь!", people["karim"].pos + Vector2(-20, -100), Color("cfe8ff"))
@@ -538,6 +550,14 @@ func update(g, dt: float) -> void:
 				_next(g)
 		"apples":
 			if dodged >= 3:
+				_next(g)
+		"dash":
+			if h.dodge == "rush" and h.roll_t > 0.0:
+				_next(g)
+		"flip", "wall":
+			var want := "somersault" if id() == "flip" else "wallflip"
+			if h.dodge == want and h.roll_t > 0.0 and h.leap.get("down", false) and (want == "wallflip" or h.leap.has("foe")):
+				h.breath = 1.0
 				_next(g)
 		"light":
 			if guard != null and guard.state == "chase":
@@ -707,7 +727,7 @@ func _sacks(g) -> void:
 			h.kb = Vector2(-430, 0)
 			h.inv_t = 0.7
 			h.hurt_t = 0.28
-			g._sfx("thud", null, -3.0)
+			g._sfx("hit_blunt", null, 0.0)
 			g.juice.dust(h.pos, 6, Vector2.LEFT, 1.0)
 			g._float("Ох!", h.pos + Vector2(-10, -100), Color("ffd08a"))
 
@@ -723,7 +743,7 @@ func _apples(g, dt: float) -> void:
 			toss = 1.7
 			var from: Vector2 = k.pos + Vector2(0, -20)
 			apples.append({"p": from, "v": (h.pos - from).normalized() * 330.0, "t": 1.5})
-			g._sfx("whoosh", k.pos, -6.0)
+			g._sfx("throw", k.pos, 0.0)
 	for a in apples:
 		a["p"] += a["v"] * dt
 		a["t"] -= dt
@@ -734,7 +754,7 @@ func _apples(g, dt: float) -> void:
 			h.kb = a["v"].normalized() * 260.0
 			h.inv_t = 0.5
 			h.hurt_t = 0.28
-			g._sfx("thud", null, -5.0)
+			g._sfx("hit_blunt", null, -5.0)
 			g._float("Бам!", h.pos + Vector2(-10, -100), Color("ffd08a"))
 		elif a["t"] <= 0.0 or g._blocked(a["p"], 4.0):
 			if a["t"] > -5.0:
@@ -753,7 +773,7 @@ func _break(g, e) -> void:
 	e.body_hidden = true
 	g.juice.chips(e.pos + Vector2(0, -30), 18, [Color("d9ab55"), Color("a8352f"), Color("efe2c0")], Vector2.from_angle(e.face + PI), 1.0, 26.0)
 	g.juice.dust(e.pos, 7, Vector2.ZERO, 1.1)
-	g._sfx("thud", e.pos, -2.0)
+	g._sfx("crate", e.pos, -4.0)
 
 
 # Карим бьёт палкой с большим замахом и не всерьёз; считаем удачные уклонения и удары
@@ -901,6 +921,7 @@ func _target(g) -> Vector2:
 		"quiet": return straw["q"].pos + Vector2(0, -106)
 		"swap": return Vector2(24.6, 21.4) * TS + Vector2(0, -44) if g.hero.weapon == null and g.hero.inv.is_empty() else Vector2.INF
 		"kick": return Vector2(18.5, 12.8) * TS + Vector2(0, -60)
+		"flip": return guard.pos + Vector2(0, -106)
 		"purse": return purse["pos"] + Vector2(0, -60)
 		"run": return g.lvl.gate_pos + Vector2(0, -96)
 	return Vector2.INF

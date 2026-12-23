@@ -10,6 +10,7 @@ const Pix := preload("res://pix.gd")
 const Rig := preload("res://rig.gd")
 const Lvl := preload("res://level.gd")
 const Sfx := preload("res://sfx.gd")
+const Ears := preload("res://ears.gd")
 const Mus := preload("res://music.gd")
 const TS := 48.0
 const HERO_R := 13.0
@@ -243,6 +244,7 @@ const Town := preload("res://town.gd")
 const Caravan := preload("res://caravan.gd")
 const Koksaray := preload("res://koksaray.gd")
 const Tricks := preload("res://tricks.gd")
+const Leaps := preload("res://leaps.gd")
 const Fool := preload("res://fool.gd")
 const DISTRICTS := ["bazaar", "registan", "mahalla", "shahizinda", "palace", "school", "home", "koksaray", "gur", "bibi", "observatory", "craft", "caravan", "rich", "slums", "village", "oldgrave", "deep"]
 var GOAL_VALUE := {"bazaar": 100, "registan": 200, "mahalla": 150, "shahizinda": 180, "palace": 250, "school": 0}   # сколько стоит цель района при сдаче
@@ -304,6 +306,10 @@ class Hero:
 	var armor_cd := 0.0
 	var roll_cd := 0.0
 	var roll_dir := Vector2.RIGHT
+	var breath := 1.0       # дыхание на рывок, сальто и прыжок от стены (leaps.gd)
+	var leap := {}          # откуда и куда летит
+	var after_t := 0.0      # только что встал из переката: ещё можно в рывок
+	var eager := 0.0        # щёлкнул на лету: ударит, когда приземлится
 	var atk_t := 0.0
 	var atk_dur := 0.3
 	var hooked_enemy: Enemy
@@ -414,6 +420,7 @@ class Enemy:
 	var moving := false
 	var step_dir := Vector2.ZERO
 	var gait := 0.0
+	var heard := {}            # что от него уже прозвучало (ears.gd)
 	var base_face := 0.0
 	var robbed := false
 	var offer := {}          # сделка с прохожим: что купит или продаст
@@ -451,6 +458,7 @@ class Enemy:
 	var last_dir: Array = []  # сторона спрайта в прошлом кадре (без мигания у диагонали)
 	var fed_t := 0.0         # пёс накормлен: не лает
 	var bark_cd := 0.0
+	var over_t := 0.0        # вор перелетел через него: сперва теряет из виду, потом знает эту хитрость
 	var brk_t := 0.0         # щитоносец сбит пинком: щит опущен
 	var chase_p2 := false    # гонится за вторым вором
 	var net := 0             # имя для игры вдвоём (net_men.gd)
@@ -482,9 +490,7 @@ var cam := Vector2.ZERO
 var cam_f := Vector2.ZERO
 var shake := 0.0
 # звук: пул проигрывателей, фон района, счётчик сыгранного (для проверок без звуковой карты)
-var sfx_players: Array = []
-var sfx_rr := 0
-var amb_player: AudioStreamPlayer = null
+var ears := Ears.new()       # что звучит, с какой стороны и насколько громко
 var mus_player: AudioStreamPlayer = null
 var mus_ready := false        # музыка собирается в фоне после звуков
 var music_on := true          # в проверках музыку выключают целиком; громкость — в options.gd
@@ -495,7 +501,6 @@ var mus_calm := 0.0
 var coop := false             # P в логове — включить второго игрока
 var p2 = null                 # {pos, face, hp, down, cd, steal, whistle, t, moving, sneak}
 var inp2 := {"move": Vector2.ZERO, "sneak": false, "strike": false, "use": false, "whistle": false}           # сколько секунд нет погони (музыка погони держится ещё немного)
-var amb_name := ""
 var sfx_log := {}
 var sfx_ready := false        # звуки собираются в фоновом потоке при запуске
 # частицы: пыль, брызги, искры, монеты; вспышка колокола на весь экран
@@ -639,14 +644,7 @@ func _ready() -> void:
 	menu.g = self
 	title_screen.menu = menu
 	if DisplayServer.get_name() != "headless":
-		for k in 10:
-			var ap := AudioStreamPlayer.new()
-			ap.bus = "Sounds"
-			add_child(ap)
-			sfx_players.append(ap)
-		amb_player = AudioStreamPlayer.new()
-		amb_player.bus = "Sounds"
-		add_child(amb_player)
+		ears.setup(self)
 		mus_player = AudioStreamPlayer.new()
 		mus_player.bus = "Music"
 		add_child(mus_player)
@@ -1914,15 +1912,15 @@ func _update_traps() -> void:
 		if h.sneaking and not tr["seen"] and tc.distance_to(h.pos) < TRAP_SEE * TS:
 			tr["seen"] = true
 			_float("Плита-ловушка!", tc + Vector2(-60, -60), Color("ffd08a"))
-			_sfx("click", tc, -10.0, 0.2)
+			_sfx("click", tc, -4.0, 0.2)
 		if tr["t"] == ht and h.roll_t <= 0.0:
 			if h.sneaking:
 				continue
 			tr["sprung"] = true
 			tr["seen"] = true
 			stat["traps"] = int(stat.get("traps", 0)) + 1
-			_sfx("click", tc, -2.0)
-			_sfx("whoosh", tc, -4.0, 0.1)
+			_sfx("latch", tc, 2.0)
+			_sfx("throw", tc, 2.0, 0.1)
 			var side := Vector2(-1, 0) if lvl.is_floor(ht.x - 3, ht.y) == false else Vector2(1, 0)
 			_fx_burst(h.pos + Vector2(0, -50), 6, Color("c9b48a"), 160.0, 0.3)
 			_float("Дротик!", h.pos + Vector2(-30, -100), Color("ff8a6a"))
@@ -2094,7 +2092,7 @@ func _update_hound(e: Enemy, dt: float) -> void:
 		if e.bark_cd <= 0.0:
 			e.bark_cd = 1.3
 			e.jump = 0.3
-			_sfx("shout", e.pos, -2.0, 0.3)
+			_sfx("bark", e.pos, 0.0, 0.08)
 			_float("Гав! Гав!", e.pos + Vector2(-34, -70), Color("ffd08a"))
 			_noise(hero.pos, 7.0)
 		var d := e.pos.distance_to(hero.pos)
@@ -2142,7 +2140,7 @@ func _kick(aim: Vector2) -> void:
 	h.atk_t = 0.25
 	h.atk_dur = 0.25
 	h.atk_hit = true
-	_sfx("whoosh", null, -6.0, 0.2)
+	_sfx("sw_kick", null, 0.0)
 	_noise(h.pos, 3.0 * _quiet_k(), true)
 	fx.smear.stab(self, h, "boot", KICK_RANGE, h.face, 0.17, 18.0)
 	_smash_around(KICK_RANGE, 2.2)
@@ -2162,7 +2160,7 @@ func _kick(aim: Vector2) -> void:
 	best.windup = 0.0
 	best.stun = 2.0 if best.type == "hound" else 1.3
 	best.flash = 0.12
-	_sfx("thud", best.pos, -3.0)
+	_sfx("hit_blunt", best.pos, -2.0)
 	_fx_burst(best.pos + Vector2(0, -30), 6, Color(0.7, 0.6, 0.45, 0.7), 120.0, 0.3)
 	if best.type == "shield":
 		best.brk_t = 2.4
@@ -2336,7 +2334,7 @@ func _update_p2(dt: float) -> void:
 	if inp2["whistle"] and float(p2["whistle"]) <= 0.0:
 		p2["whistle"] = 6.0
 		_noise(p2["pos"], 6.0)
-		_sfx("shout", p2["pos"], -8.0, 0.4)
+		_sfx("whistle", p2["pos"], 0.0)
 		_float("Фьюить!", p2["pos"] + Vector2(-30, -100), Color("cfe8ff"))
 	if inp2["strike"] and float(p2["cd"]) <= 0.0:
 		_p2_strike()
@@ -2347,7 +2345,7 @@ func _update_p2(dt: float) -> void:
 func _p2_strike() -> void:
 	p2["cd"] = 0.45
 	p2["strike_t"] = 0.25
-	_sfx("whoosh", p2["pos"], -6.0, 0.2)
+	_sfx("sw_light", p2["pos"], 0.0)
 	fx.smear.swing(self, p2, "knife", 80.0, float(p2["face"]), 2.4)
 	var pp: Vector2 = p2["pos"]
 	for e: Enemy in enemies:
@@ -2463,7 +2461,7 @@ func _update_chase_p2(e: Enemy, dt: float) -> void:
 func _p2_hurt(from: Vector2) -> void:
 	p2["hp"] = int(p2["hp"]) - 1
 	p2["steal"] = null
-	_sfx("hurt", p2["pos"], -4.0)
+	_sfx("hurt", p2["pos"], 0.0)
 	_fx_burst(p2["pos"] + Vector2(0, -50), 8, Color("ff6a5a"), 140.0, 0.35)
 	p2["pos"] = _slide(p2["pos"], (p2["pos"] - from).normalized() * 40.0, 13.0)
 	if int(p2["hp"]) <= 0:
@@ -2743,6 +2741,7 @@ func _process(delta: float) -> void:
 		time += dt
 		mode_t += dt
 	_poll_input()
+	ears.menus(self)
 	if live and not (shot != "" and pause.open == "map") and pause.update(self, dt):
 		school.looked = school.looked or pause.open == "inv"   # с открытой сумкой урок стоит, а заглянул — засчитано
 		# Freeze the visual clock too; the short UI fade has its own update step.
@@ -2785,7 +2784,7 @@ func _process(delta: float) -> void:
 	tutor.update(self, dt)
 	_update_cam(dt)
 	_update_lights()
-	_update_amb()
+	ears.update(self, dt)
 	_update_music(dt)
 	world.queue_redraw()
 	floor_layer.queue_redraw()
@@ -2829,7 +2828,7 @@ func _spar_step() -> void:
 
 func _sfx_build() -> void:
 	for n in Sfx.NAMES:
-		Sfx.get_stream(n)
+		Sfx.takes(n)
 	set_deferred("sfx_ready", true)
 	for n in Mus.NAMES:
 		Mus.get_stream(n)
@@ -2889,42 +2888,17 @@ func _update_music(dt: float) -> void:
 	mus_player.volume_db = mus_vol
 
 
-# сыграть звук; pos — где он раздался (тише вдали от вора), vol — громкость в децибелах
-func _sfx(name: String, pos = null, vol: float = 0.0, pv: float = 0.08) -> void:
+# сыграть звук; pos — где он раздался (без места — у самого вора), vol — громче или тише обычного в дБ, pv — разброс высоты
+func _sfx(name: String, pos = null, vol: float = 0.0, pv: float = 0.06) -> void:
 	sfx_log[name] = int(sfx_log.get(name, 0)) + 1
-	if sfx_players.is_empty() or not sfx_ready:
+	if net.swapped:
+		# ход чужого вора: шумит он, а слушает свой
+		var other := hero
+		hero = net.me
+		ears.play(self, name, pos if pos != null else other.pos, vol, pv)
+		hero = other
 		return
-	var v := vol
-	if pos != null:
-		var d: float = (pos as Vector2).distance_to(hero.pos if not net.swapped else net.me.pos)
-		if d > 1500.0:
-			return
-		v -= d / 90.0
-	var ap: AudioStreamPlayer = null
-	for p: AudioStreamPlayer in sfx_players:
-		if not p.playing:
-			ap = p
-			break
-	if ap == null:
-		sfx_rr = (sfx_rr + 1) % sfx_players.size()
-		ap = sfx_players[sfx_rr]
-	ap.stream = Sfx.get_stream(name)
-	ap.volume_db = v
-	ap.pitch_scale = 1.0 + randf_range(-pv, pv)
-	ap.play()
-
-
-# фон: в логове треск очага, днём гул базара, ночью ветер и сверчки
-func _update_amb() -> void:
-	var want := "amb_lair" if mode == "lair" else ("amb_day" if _is_day() else "amb_night")
-	if want == amb_name or not sfx_ready:
-		return
-	amb_name = want
-	if amb_player == null:
-		return
-	amb_player.stream = Sfx.get_stream(want)
-	amb_player.volume_db = {"amb_lair": -10.0, "amb_day": -6.0, "amb_night": -8.0}[want]
-	amb_player.play()
+	ears.play(self, name, pos, vol, pv)
 
 
 func _update_play(dt: float) -> void:
@@ -3411,7 +3385,7 @@ func _arms_act(i: int) -> bool:
 	bank -= cost
 	kits_own.append(id)
 	kit = id
-	_sfx("coin", null, -4.0)
+	_sfx("good", null, 0.0)
 	_save()
 	_lair_say("Купил: %s. Берёшь её на дело." % KITS[id]["name"].to_lower())
 	return true
@@ -3521,6 +3495,8 @@ func _update_hero(dt: float) -> void:
 	h.td_t = maxf(0.0, h.td_t - dt)
 	h.hurt_t = maxf(0.0, h.hurt_t - dt)
 	h.eat_t = maxf(0.0, h.eat_t - dt)
+	h.after_t = maxf(0.0, h.after_t - dt)
+	Leaps.tick(self, dt)
 	h.wet_t = maxf(0.0, h.wet_t - dt)
 	blade_card_t = maxf(0.0, blade_card_t - dt)
 	lock_msg_t = maxf(0.0, lock_msg_t - dt)
@@ -3551,8 +3527,15 @@ func _update_hero(dt: float) -> void:
 	if h.kb.length() > 5.0:
 		h.pos = _slide(h.pos, h.kb * dt, HERO_R)
 		h.kb *= maxf(0.0, 1.0 - dt * 9.0)
+	if h.roll_t > 0.0 or h.after_t > 0.0 and not rooted:
+		Leaps.again(self)
 	if h.roll_t > 0.0:
-		_advance_dodge(dt)
+		if Leaps.mine(h):
+			Leaps.advance(self, dt)
+		else:
+			_advance_dodge(dt)
+			if h.roll_t <= 0.0:
+				h.after_t = 0.16
 		h.moving = true
 	elif rooted:
 		if mv.length() > 0.1:
@@ -3605,10 +3588,10 @@ func _update_hero(dt: float) -> void:
 				air.trail(self,h.pos)
 				_noise(h.pos, air.steps(self,h.pos) * (0.9 if h.sneaking else 3.4) * _quiet_k() * (2.2 if in_arik else 1.0), true)
 				if in_arik:
-					_sfx("splash", null, -6.0, 0.15)
+					_sfx("splash", null, -4.0 if h.sneaking else 0.0, 0.1)
 					_fx_burst(h.pos + Vector2(0, -4), 6, Color("9ad0ec"), 90.0, 0.4)
 				else:
-					_sfx("step_soft" if h.sneaking else "step", null, -8.0, 0.12)
+					ears.hero_step(self)
 					if not h.sneaking:
 						juice.dust(h.pos + Vector2(0, -2), 1, -(inp["move"] as Vector2), 0.6, _dust_col(h.pos))
 				if in_arik and int(h.t * 2.0) % 3 == 0:
@@ -3682,11 +3665,17 @@ func _actions(_dt: float) -> void:
 	var h := hero
 	var aim: Vector2 = inp["aim"]
 	if inp["roll"] and h.roll_cd <= 0.0 and h.atk_t <= 0.0 and h.numb_t <= 0.0:
+		if Leaps.press(self, inp.move, aim):
+			return
 		_begin_dodge(inp.move,aim)
 		_noise(h.pos, 3.0 * _quiet_k(), true)
-		_sfx("whoosh", null, -6.0)
+		_sfx("roll", null, 0.0)
 		juice.dust(h.pos, 3, -h.roll_dir, 1.0, _dust_col(h.pos))
 		fx.roll(self)
+		return
+	if h.eager > 0.0 and h.atk_cd <= 0.0 and h.atk_t <= 0.0 and not (live and kit == "sling" and not _stolen_active() and not _blade_active()):
+		h.eager = 0.0
+		_start_attack(aim)
 		return
 	# Открытая сумка уже перехватывает Q. На ходу это только оружие в руке.
 	if live and inp["switch"] and h.atk_t <= 0.0 and h.kick_t <= 0.0 and not inp["attack"] and not inp["throw"] and _drop_active_weapon():
@@ -3714,7 +3703,7 @@ func _actions(_dt: float) -> void:
 			return
 	if inp["throw"] and h.knives > 0 and h.atk_t <= 0.0:
 		h.knives -= 1
-		_sfx("whoosh", null, -4.0, 0.2)
+		_sfx("throw", null, 0.0)
 		h.face = (aim - h.pos).angle()
 		aim_at = aim
 		var dir := _shot_dir()
@@ -3789,7 +3778,7 @@ func _start_attack(aim: Vector2) -> void:
 	h.parried = false
 	h.reverse_cut = h.combo == 1 and w.spr in ["sword","shamshir"]
 	h.spin = kit == "sabre" and not _stolen_active() and not _blade_active() and h.combo >= 2
-	_sfx("whoosh", null, -9.0, 0.2)
+	_sfx(ears.swing(w), null, 0.0, 0.08)
 	h.atk_cd = float(w["cd"])
 	if not _stolen_active() and not _blade_active():
 		h.combo += 1
@@ -3812,7 +3801,7 @@ func _hero_strike() -> void:
 		if flight.is_zero_approx(): flight = Vector2.from_angle(h.face)
 		h.fired = true
 		projs.append({"pos":h.pos+flight*14,"vel":flight*890,"dmg":dmg,"own":"hero","kind":"bolt","life":1.15,"lift":SHOT_LIFT,"pierced":null})
-		_sfx("click",h.pos,1.0,0.12)
+		_sfx("crossbow",null,0.0)
 		juice.bump(flight,-2.5)
 		fx.twang(h.pos+Vector2(0,-SHOT_LIFT)+flight*34,flight.angle())
 		return
@@ -3827,7 +3816,7 @@ func _hero_strike() -> void:
 		fx.muzzle(muzzle, shot.angle(), short)
 		juice.bump(shot, -7.0)
 		_flash(muzzle, 280.0, 1.3, 0.14, Color(1.0, 0.74, 0.40))
-		_sfx("thud",h.pos,3.0,0.18)
+		_sfx("gun",null,0.0)
 		h.kb = -shot*104
 		if short:
 			for n in [-1,0,1]:
@@ -3842,6 +3831,7 @@ func _hero_strike() -> void:
 		if dir.is_zero_approx(): dir = Vector2.from_angle(h.face)
 		projs.append({"pos": h.pos + dir * 24.0, "vel": dir * 780.0, "dmg": dmg, "own": "hero", "kind": "arrow", "life": 1.4, "lift": SHOT_LIFT if live else 0.0})
 		fx.twang(h.pos + Vector2(0, -SHOT_LIFT) + dir * 24.0, dir.angle())
+		_sfx("bow", null)
 		_use_weapon()
 		return
 	if w["kind"] == "sling":
@@ -3927,10 +3917,10 @@ func _hero_strike() -> void:
 # ---------- бьющееся ----------
 # Кувшины, цветочные горшки, ящики и бочки разлетаются от удара. Грохот слышен: этим можно и выдать себя, и отвлечь стражу.
 const FRAGILE := {
-	"urn": {"noise": 4.0, "sfx": "click", "n": 14, "cols": [Color("c8794a"), Color("8f4a2c"), Color("e0a06a"), Color("2f7f8f")]},
-	"plant": {"noise": 4.0, "sfx": "click", "n": 13, "cols": [Color("b8623a"), Color("7c3f28"), Color("4f8a3c"), Color("4a3226")]},
-	"crate": {"noise": 5.0, "sfx": "thud", "n": 15, "cols": [Color("a8713f"), Color("7a4c2a"), Color("d09a5c")]},
-	"barrel": {"noise": 5.0, "sfx": "thud", "n": 16, "cols": [Color("8a5a34"), Color("5f3b24"), Color("b98048"), Color("6d7486")]},
+	"urn": {"noise": 4.0, "sfx": "pot", "n": 14, "cols": [Color("c8794a"), Color("8f4a2c"), Color("e0a06a"), Color("2f7f8f")]},
+	"plant": {"noise": 4.0, "sfx": "pot", "n": 13, "cols": [Color("b8623a"), Color("7c3f28"), Color("4f8a3c"), Color("4a3226")]},
+	"crate": {"noise": 5.0, "sfx": "crate", "n": 15, "cols": [Color("a8713f"), Color("7a4c2a"), Color("d09a5c")]},
+	"barrel": {"noise": 5.0, "sfx": "crate", "n": 16, "cols": [Color("8a5a34"), Color("5f3b24"), Color("b98048"), Color("6d7486")]},
 }
 
 
@@ -3970,8 +3960,7 @@ func _smash(p: Dictionary, dir: Vector2) -> void:
 		var what: Array = [["apple", "pear"], ["peach", "apple"], ["onion", "onion"]][int(at.x / 48.0) % 3]
 		for k in 5:
 			juice.roll(at, Pix.tex(what[k % 2]), dir, 20.0)
-	_sfx(f["sfx"], at, 1.0, 0.2)
-	_sfx("hit", at, -6.0, 0.2)
+	_sfx(f["sfx"], at, 0.0, 0.1)
 	_noise(at, float(f["noise"]), true)
 
 
@@ -4052,6 +4041,7 @@ func _hurt_enemy(e: Enemy, dmg: int, dir: Vector2, stun: float) -> void:
 		return
 	if _shield_blocks(e, dir):
 		e.flash = 0.08
+		_sfx("block", e.pos)
 		_clash(e.pos+Vector2.from_angle(e.face)*22+Vector2.UP*40,e.face)
 		_fx_burst(e.pos + Vector2.from_angle(e.face) * 22.0 + Vector2(0, -40), 6, Color("cfe8ff"), 180.0, 0.25)
 		_float("Щит!", e.pos + Vector2(-20, -100), Color("cfe8ff"))
@@ -4063,7 +4053,7 @@ func _hurt_enemy(e: Enemy, dmg: int, dir: Vector2, stun: float) -> void:
 	e.hp -= dmg
 	e.flash = 0.18
 	e.kb = dir * 260.0
-	_sfx("hit", e.pos, -2.0, 0.15)
+	_sfx(ears.flesh(e, fx.by), e.pos, mini(dmg - 1, 3), 0.08)
 	_fx_burst(e.pos + Vector2(0, -50), 4, Color("ffe8a0"), 160.0, 0.3)
 	juice.star(e.pos + Vector2(0, -46) - dir * 10.0, 24.0 + 5.0 * mini(dmg, 5))
 	juice.sparks(e.pos + Vector2(0, -46), dir.angle(), 7 + 2 * mini(dmg, 5), Color("ffc36a"), 0.8)
@@ -4088,8 +4078,8 @@ func _kill_enemy(e: Enemy, silent: bool) -> void:
 	if e.job.has("end"):
 		e.job["end"].call(self, e)
 		return
-	_sfx("thud" if silent else "hit", e.pos, -3.0)
 	if silent:
+		_sfx("choke", e.pos)
 		zoom_hit = 0.55
 	juice.dust(e.pos + Vector2(0, -4), 9, Vector2.ZERO, 1.25)
 	e.dead = true
@@ -4153,6 +4143,7 @@ func _hurt_hero(dmg: int, from: Vector2) -> void:
 	if _stolen_active() and WEAPONS[h.weapon["id"]].get("block", false) and _angle_diff(h.face, (from - h.pos).angle()) < 1.0:
 		h.inv_t = 0.4
 		_clash(h.pos+Vector2.from_angle(h.face)*32+Vector2.UP*38,h.face)
+		_sfx("block", null)
 		fx.block(h.pos + Vector2.from_angle(h.face) * 30.0 + Vector2.UP * 38, h.face)
 		_float("Блок!", h.pos + Vector2(0, -90), Color("cfe8ff"))
 		_use_weapon()
@@ -4167,7 +4158,7 @@ func _hurt_hero(dmg: int, from: Vector2) -> void:
 			return
 	stat["hits"] += 1
 	h.hurt_t = 0.28
-	_sfx("hurt", null, -3.0)
+	_sfx("hurt", null, 0.0)
 	_fx_burst(h.pos + Vector2(0, -50), 8, Color("ff6a5a"), 140.0, 0.35)
 	if god:
 		h.inv_t = 0.6
@@ -4191,6 +4182,7 @@ func _hurt_hero(dmg: int, from: Vector2) -> void:
 		h.dead = true
 		h.dead_t = 0.0
 		h.hp = 0
+		_sfx("hero_down", null, 0.0, 0.0)
 		_arrest("Тебя схватили. Вся несданная добыча потеряна.")
 
 
@@ -4411,7 +4403,7 @@ func _deal(e: Enemy, sale_index := 0) -> void:
 		var own := mini(hero.coins, price)
 		hero.coins -= own
 		bank -= price - own
-	_sfx("coin", null, -6.0)
+	_sfx("coin", null, 0.0)
 	e.offer = {"done": true}
 	e.sale_quotes.clear()
 	_float("«Рахмат!»", e.pos + Vector2(-30, -90), Color("cfe8ff"))
@@ -4479,7 +4471,7 @@ func _interact() -> void:
 			fe.state = "fed"
 			fe.alert = 0.0
 			fe.windup = 0.0
-			_sfx("eat", fe.pos, -6.0)
+			_sfx("eat", fe.pos, 0.0)
 			_float("Пёс грызёт лепёшку", fe.pos + Vector2(-70, -60), Color("7ee0a0"))
 		"pickpocket":
 			_start_pocket(tg["obj"])
@@ -4527,7 +4519,7 @@ func _interact() -> void:
 					if a["kind"] == "camel":
 						h.pets.erase(a)
 						_say("Верблюд в люк не лезет.", 4.0)
-				_sfx("hatch", null, -3.0)
+				_sfx("hatch", null, 0.0)
 				if town != null:
 					go_home(true)
 				else:
@@ -4629,14 +4621,14 @@ func _take_prop(p: Dictionary) -> void:
 		"treat":
 			p["taken"] = true
 			h.treats += 1
-			_sfx("rustle", null, -8.0)
+			_sfx("rustle", null, 0.0)
 			_float("Лепёшка для пса", h.pos + Vector2(-60, -90), Color("f4d03f"))
 			return
 		"ring":
 			p["taken"] = true
 			_ring_taken("throne")
 		"loot":
-			_sfx("coin", null, -4.0)
+			_sfx("coin", null, 0.0)
 			_fx_coins(p["pos"])
 			p["taken"] = true
 			if p["name"] in PORTABLE or p.get("vanish", false) and not p.has("camel"):
@@ -4669,7 +4661,7 @@ func _take_prop(p: Dictionary) -> void:
 		"letter":
 			p["taken"] = true
 			h.letters.append(p["letter"])
-			_sfx("rustle", null, -6.0)
+			_sfx("paper", null, 0.0)
 			_float("Старая бумага: прочтёшь в логове", h.pos + Vector2(-110, -100), Color("f4d03f"))
 		"keyring":
 			p["taken"] = true
@@ -4679,7 +4671,7 @@ func _take_prop(p: Dictionary) -> void:
 			_say("Замки открыты.", 4.0)
 		"snack":
 			h.eat_t = 0.8
-			_sfx("eat", null, -4.0)
+			_sfx("eat", null, 0.0)
 			p["taken"] = true
 			hunger = minf(100.0, hunger + float(p["fill"]))
 			_float("%s: сытость +%d" % [p["food"], int(p["fill"])], h.pos + Vector2(-60, -90), Color("7ee0a0"))
@@ -4778,7 +4770,7 @@ func _pocket_done(e: Enemy) -> void:
 		return
 	var gain: int = runes.coins(self, (3 + randi() % 8) if _is_civ(e) else (8 + randi() % 12 + 5 * _up("fingers")))
 	hero.coins += gain
-	_sfx("coin", null, -8.0)
+	_sfx("coin", null, -2.0)
 	_float("+%d" % gain, hero.pos + Vector2(0, -90), Color("f4d03f"))
 	if e.job.has("on_rob"):
 		e.job["on_rob"].call(self, e)
@@ -4819,7 +4811,7 @@ func _update_pick(dt: float) -> void:
 			pk["cur"] += 1
 			pk["flash"] = 0.2
 			pk["zone"] = randf_range(0.15, 0.85)
-			_sfx("click", null, -4.0)
+			_sfx("pin", null, 0.0)
 			if pk["cur"] >= pk["pins"]:
 				if pk.has("who"):
 					_pocket_done(pk["who"])
@@ -4842,7 +4834,7 @@ func _update_pick(dt: float) -> void:
 			pk["dir"] = 1.0
 			_noise(h.pos, 3.5, true)
 			_float("Скрежет!", h.pos + Vector2(0, -90), Color("ffb08a"))
-			_sfx("scrape", null, -3.0)
+			_sfx("scrape", null, 0.0)
 			if pk["fails"] >= 3 + _up("picks"):
 				h.pick = null
 				_say("Отмычка сломалась. Попробуй снова.", 2.0)
@@ -4862,7 +4854,8 @@ func _open_chest(p: Dictionary) -> void:
 		Koksaray.unlock(self, p)
 		return
 	var h := hero
-	_sfx("coin", null, -2.0)
+	_sfx("chest", null)
+	_sfx("coins", null)
 	_fx_coins(p["pos"])
 	p["taken"] = true
 	p["locked"] = false
@@ -5034,8 +5027,11 @@ func _update_enemy(e: Enemy, dt: float) -> void:
 		return
 	e.cd = maxf(0.0, e.cd - dt)
 	e.moving = false
+	e.over_t = maxf(0.0, e.over_t - dt)
 	if e.stun > 0.0:
 		e.stun -= dt
+		return
+	if e.over_t > Leaps.FOOLED - Leaps.LOST:
 		return
 	if e.type == "merchant":
 		_update_merchant(e, dt)
@@ -5276,8 +5272,7 @@ func _clash(at: Vector2, angle: float):
 	juice.star(at, 34.0)
 	juice.bump(Vector2.from_angle(angle), -5.0)
 	_flash(at, 210.0, 1.1, 0.16, Color(1.0, 0.72, 0.38))
-	_sfx("coin",at,-6.0,0.08)
-	_sfx("hit",at,-4.0,0.1)
+	_sfx("clash",at)
 
 
 func _parry(e: Enemy) -> bool:
@@ -5346,6 +5341,7 @@ func _projectile_step(dt: float) -> void:
 				if pr.name not in ["crate","barrel"] or not _fragile(pr): continue
 				if p.pos.distance_squared_to(pr.pos)>484: continue
 				_scar(point,axis)
+				_sfx("stick",p.pos)
 				juice.chips(point,7,[Color("bd8344"),Color("f6cf8c")],-axis,0.6,2.0)
 				p.life=0
 				break
@@ -5356,6 +5352,8 @@ func _projectile_step(dt: float) -> void:
 				juice.chips(point,5,[Color("b1a696"),Color("87796d")],-p.vel.normalized(),0.55,1.5)
 				juice.dust(point,4)
 			fx.wall(self, p)
+			if p["kind"] != "stone":
+				_sfx("stone_hit" if p["kind"] == "ball" else "stick", p["pos"], 0.0 if p["own"] == "hero" else -4.0)
 			p["life"] = 0.0
 			if p["kind"] == "knife":
 				_noise(p["pos"], 2.0)
@@ -5363,7 +5361,7 @@ func _projectile_step(dt: float) -> void:
 				# стук камня о стену: стража идёт проверить
 				var back: Vector2 = p["pos"] - (p["vel"] as Vector2).normalized() * 30.0
 				_noise(back, 5.0)
-				_sfx("click", back, 2.0, 0.3)
+				_sfx("stone_hit", back, 0.0)
 				juice.chips(back, 5, [Color("a89a86"), Color("7f7264")], -(p["vel"] as Vector2).normalized(), 0.7, 3.0)
 				juice.dust(back, 3)
 			continue
@@ -5416,7 +5414,7 @@ func _projectile_step(dt: float) -> void:
 						e.stun = float(p.get("stun", 1.6))
 						e.windup = 0.0
 						e.flash = 0.18
-						_sfx("hit", e.pos, -6.0, 0.2)
+						_sfx("hit_blunt", e.pos, -3.0)
 						if not e.job.get("big", false):      # великана камнем не оглушить
 							_float("Оглушён", e.pos + Vector2(-30, -90), Color("cfe8ff"))
 						if not unaware:
@@ -5428,7 +5426,7 @@ func _projectile_step(dt: float) -> void:
 						_hurt_enemy(e, int(p["dmg"]), p["vel"].normalized(), 0.0)
 					break
 		elif p["own"] != "friend":
-			if (hero.pos + Vector2(0, -22)).distance_to(p["pos"]) < 18.0 and hero.roll_t <= 0.0 and not _in_cover():
+			if (hero.pos + Vector2(0, -22)).distance_to(p["pos"]) < 18.0 and (hero.roll_t <= 0.0 or hero.dodge == "rush") and not _in_cover():
 				p["life"] = 0.0
 				_hurt_hero(int(p["dmg"]), p["pos"] - p["vel"])
 	projs = projs.filter(func(p): return p["life"] > 0.0)
@@ -5878,6 +5876,8 @@ func _draw_marks() -> void:
 				_draw_civ_mark(e)
 			elif not e.job.has("brain"):
 				_draw_mark(e)
+	if mode == "play":
+		Leaps.draw_breath(self, c)
 	# подсказка у цели
 	if mode == "play" and not hero.dead and hero.steal == null and hero.pick == null and hero.trade == null and hero.hide == null and hero.faint_t <= 0.0:
 		var tg := _interact_target(true)
@@ -6195,7 +6195,8 @@ func _draw_hero() -> void:
 		mod = Color(0.82, 0.86, 0.95, 0.72)
 	elif h.sick_t > 0.0:
 		mod = Color(0.8, 1.05, 0.7)
-	Pix.shadow(c, h.pos + Vector2(0, -3), 22.0, 0.5)
+	var aloft := Leaps.lift(h)
+	Pix.shadow(c, h.pos + Vector2(0, -3), 22.0 - aloft * 0.09, 0.5 - aloft * 0.002)
 	if h.crowd:
 		# зелёное кольцо: растворился среди людей
 		c.draw_set_transform(h.pos + Vector2(0, -3), 0.0, Vector2(1.0, 0.45))
@@ -6216,12 +6217,17 @@ func _draw_hero() -> void:
 	if h.atk_t > 0.0 and h.spin:
 		# круговой удар саблей: вор крутится на месте
 		_spr_rig(style,face,anim,frame,h.pos,mod,motion,gait,int(h.gait))
+	elif Leaps.mine(h) and Pix.Hero3D.on:
+		Leaps.draw(self, style, frame, mod)
+	elif h.roll_t > 0.0 and h.dodge == "tumble" and Pix.Hero3D.on:
+		_spr_rig(style,face,anim,frame,h.pos,mod)
 	elif h.roll_t > 0.0:
 		var prog := 1.0-h.roll_t/h.dodge_duration
 		var lift := sin(PI*prog)
-		if h.dodge=="tumble":
+		if h.dodge=="tumble" or Leaps.TIME.has(h.dodge):
+			anim = "smooth_tumble"          # прежний вор (F2) новых движений не знает
 			var sgn := 1.0 if cos(h.face)>=0 else -1.0
-			c.draw_set_transform(h.pos+Vector2(0,-34-5*lift),smoothstep(0.06,0.94,prog)*TAU*sgn,Vector2.ONE)
+			c.draw_set_transform(h.pos+Vector2(0,-34-5*lift-aloft),smoothstep(0.06,0.94,prog)*TAU*sgn,Vector2.ONE)
 			_spr_rig(style,face,anim,frame,Vector2(0,34),mod)
 			c.draw_set_transform(Vector2.ZERO,0,Vector2.ONE)
 		else:
@@ -7321,7 +7327,7 @@ func _update_merchant(e: Enemy, dt: float) -> void:
 func _merchant_alarm(e: Enemy, line: String) -> void:
 	if e == null or e.dead or e.state in ["shout", "grab"]:
 		return
-	_sfx("shout", e.pos, 1.0, 0.1)
+	_sfx("thief", e.pos, 0.0)
 	night.wronged(self, e)
 	var h := hero
 	if h.steal != null and h.steal.get("m") == e:
@@ -8271,7 +8277,7 @@ func _enter_hide(p: Dictionary) -> void:
 	h.atk_t = 0.0
 	h.face = (spot - h.pos).angle()
 	_noise(h.pos, {"barrel": 1.2, "tree": 1.6, "bale": 1.0, "nook": 1.0}.get(kind, 2.2) * _quiet_k(), true)
-	_sfx({"barrel": "thud", "tree": "rustle", "bale": "rustle", "nook": "rustle"}.get(kind, "splash"), null, -3.0)
+	_sfx({"barrel": "lid", "tree": "rustle", "bale": "rustle", "nook": "rustle"}.get(kind, "dive"), null, 0.0)
 
 
 func _update_hide(dt: float) -> void:
@@ -8308,6 +8314,7 @@ func _leave_hide(forced: bool) -> void:
 	var hd: Dictionary = h.hide
 	hd["phase"] = "out"
 	hd["t"] = 0.0
+	_sfx({"barrel": "lid", "tree": "rustle", "bale": "rustle", "nook": "rustle"}.get(hd["kind"], "emerge"), null)
 	if hd["kind"] == "tree":
 		_noise(h.pos, 1.4 * _quiet_k(), true)
 		if forced:
@@ -8330,6 +8337,7 @@ func _leave_hide(forced: bool) -> void:
 		_noise(h.pos, 1.0 * _quiet_k(), true)
 		Caravan.left(self, hd["p"])
 		if forced:
+			_sfx("sneeze", null)
 			_float("А-а-апчхи!", h.pos + Vector2(-50, -100), Color("ffd08a"))
 			_say("Чихнул от пыли!", 2.5)
 			_noise(h.pos, 5.0, true)
@@ -8338,6 +8346,7 @@ func _leave_hide(forced: bool) -> void:
 		_noise(h.pos, 2.0, true)
 		if forced:
 			# воздух кончился: вынырнул и кашляет на всю площадь
+			_sfx("cough", null)
 			_float("Кхе! Кхе!", h.pos + Vector2(-30, -100), Color("cfe8ff"))
 			_say("Воздух кончился: вор вынырнул и закашлялся.", 2.5)
 			_noise(h.pos, 4.0, true)
@@ -9340,7 +9349,7 @@ func _demo_new(kind: String) -> void:
 func _eat(id: String, bad: bool) -> void:
 	var h := hero
 	h.eat_t = 0.8
-	_sfx("eat", null, -4.0)
+	_sfx("eat", null, 0.0)
 	var g: Dictionary = GOODS[id]
 	if bad:
 		# несвежее: насыщает вполовину, не лечит, потом тошнит
@@ -11055,7 +11064,7 @@ func _update_friend(dt: float) -> void:
 		if to.length() < 12.0:
 			# свистит и машет руками: стража бежит на шум, Карим убегает и вернётся позже
 			_noise(friend["go"], 7.0)
-			_sfx("shout", friend["go"], -2.0, 0.2)
+			_sfx("whistle", friend["go"], 0.0)
 			_float("Эй, стража! Ловите!", friend["go"] + Vector2(-80, -100), Color("ffd08a"))
 			friend["go"] = null
 			friend["away"] = 8.0
@@ -12519,13 +12528,10 @@ func _run_scenarios() -> void:
 	var t22 := Time.get_ticks_msec()
 	var bad22 := []
 	for nm22 in Sfx.NAMES:
-		var w22: AudioStreamWAV = Sfx.get_stream(nm22)
-		var pk22 := 0
-		for bi in range(0, w22.data.size(), 2):
-			pk22 = maxi(pk22, absi(w22.data.decode_s16(bi)))
-		var loop_ok: bool = (w22.loop_mode == AudioStreamWAV.LOOP_FORWARD) == nm22.begins_with("amb_")
-		if w22.data.size() < 400 or pk22 < 1500 or pk22 >= 32000 or not loop_ok:
-			bad22.append("%s:%d" % [nm22, pk22])
+		for w22: AudioStreamOggVorbis in Sfx.takes(nm22):
+			var loop_ok: bool = w22.loop == (nm22.begins_with("amb_") or nm22.begins_with("lp_"))
+			if w22.get_length() < 0.03 or not loop_ok:
+				bad22.append(nm22)
 	var gen_ms := Time.get_ticks_msec() - t22
 	daytime = false
 	start_district = 0
@@ -12547,7 +12553,7 @@ func _run_scenarios() -> void:
 	var g22 := _enemy("guard", 8.0, 35.5, [])
 	_set_chase(g22)
 	_ring_bell()
-	var heard22: bool = sfx_log.get("step", 0) > 0 and sfx_log.get("coin", 0) > 0 and sfx_log.get("shout", 0) > 0 and sfx_log.get("bell", 0) > 0 and bell_flash > 0.0
+	var heard22: bool = sfx_log.keys().any(func(k): return k.begins_with("step_")) and sfx_log.get("coin", 0) > 0 and sfx_log.get("shout", 0) > 0 and sfx_log.get("bell", 0) > 0 and bell_flash > 0.0
 	var ok_sfx: bool = bad22.is_empty() and heard22 and coins_fx
 	out.append("22 sound sounds=%d bad=%s gen_ms=%d heard=%s log=%s particles=%s ok=%s" % [Sfx.NAMES.size(), str(bad22), gen_ms, str(heard22), str(sfx_log), str(coins_fx), str(ok_sfx)])
 	mode = "play"

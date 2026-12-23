@@ -42,6 +42,8 @@ mkdir -p "$TMP/jinn"
 slot; XDG_DATA_HOME="$TMP/jinn" timeout 300 "$GODOT" --headless --fixed-fps 60 --path . -- --scn --only=jinn_test >"$TMP/jinn.log" 2>&1 &
 mkdir -p "$TMP/strangers"
 slot; XDG_DATA_HOME="$TMP/strangers" timeout 300 "$GODOT" --headless --fixed-fps 60 --path . -- --scn --only=strangers_test >"$TMP/strangers.log" 2>&1 &
+mkdir -p "$TMP/leaps"
+slot; XDG_DATA_HOME="$TMP/leaps" timeout 300 "$GODOT" --headless --fixed-fps 60 --path . -- --scn --only=leaps_test >"$TMP/leaps.log" 2>&1 &
 mkdir -p "$TMP/torch"
 slot; XDG_DATA_HOME="$TMP/torch" timeout 300 "$GODOT" --headless --fixed-fps 60 --path . -- --scn --only=torch_test >"$TMP/torch.log" 2>&1 &
 mkdir -p "$TMP/fool"
@@ -50,6 +52,8 @@ mkdir -p "$TMP/props"
 slot; XDG_DATA_HOME="$TMP/props" timeout 300 "$GODOT" --headless --fixed-fps 60 --path . -- --scn --only=props_test >"$TMP/props.log" 2>&1 &
 mkdir -p "$TMP/fx"
 slot; XDG_DATA_HOME="$TMP/fx" timeout 300 "$GODOT" --headless --fixed-fps 60 --path . -- --scn --only=fx_test >"$TMP/fx.log" 2>&1 &
+mkdir -p "$TMP/sound"
+slot; XDG_DATA_HOME="$TMP/sound" timeout 300 "$GODOT" --headless --fixed-fps 60 --path . -- --scn --only=sound_test >"$TMP/sound.log" 2>&1 &
 mkdir -p "$TMP/golem"
 slot; XDG_DATA_HOME="$TMP/golem" timeout 300 "$GODOT" --headless --fixed-fps 60 --path . -- --scn --only=golem_test >"$TMP/golem.log" 2>&1 &
 for part in doors life; do
@@ -86,6 +90,10 @@ out=$(cat "$TMP/smithy.log")
 echo "$out" | grep -E "^ONLY |SCRIPT ERROR|Parse Error" || true
 echo "$out" | grep -qE "SCRIPT ERROR|Parse Error" && fail=1
 grep -q "ONLY smithy ok=true" <<< "$out" || { echo "ПЛОХО: кузница в логове"; fail=1; }
+
+out=$(cat "$TMP/leaps.log")
+grep "ONLY" <<< "$out"
+grep -q "ONLY leaps ok=true" <<< "$out" || { echo "ПЛОХО: рывок, сальто, прыжок от стены или шаг вора"; fail=1; }
 
 out=$(cat "$TMP/torch.log")
 echo "$out" | grep -E "^ONLY |TORCH|SCRIPT ERROR|Parse Error" || true
@@ -129,6 +137,8 @@ grep -E "^ONLY |SCRIPT ERROR|Parse Error" "$TMP/props.log" || true
 grep -q "ONLY props ok=true" "$TMP/props.log" && ! grep -qE "SCRIPT ERROR|Parse Error" "$TMP/props.log" || { echo "ПЛОХО: предметы из Blender"; fail=1; }
 grep -E "^ONLY |SCRIPT ERROR|Parse Error" "$TMP/fx.log" || true
 grep -q "ONLY fx ok=true" "$TMP/fx.log" && ! grep -qE "SCRIPT ERROR|Parse Error" "$TMP/fx.log" || { echo "ПЛОХО: прыжок дэва и эффекты боя"; fail=1; }
+grep -E "^ONLY |SCRIPT ERROR|Parse Error" "$TMP/sound.log" || true
+grep -q "ONLY sound ok=true" "$TMP/sound.log" && ! grep -qE "SCRIPT ERROR|Parse Error" "$TMP/sound.log" || { echo "ПЛОХО: звуки (имя без файла, шаги стражи, замах дэва, стороны)"; fail=1; }
 grep -E "^ONLY |SCRIPT ERROR|Parse Error" "$TMP/golem.log" || true
 grep -q "ONLY golem ok=true" "$TMP/golem.log" && ! grep -qE "SCRIPT ERROR|Parse Error" "$TMP/golem.log" || { echo "ПЛОХО: кирпичный голем (сон, удар, кирпич в спине)"; fail=1; }
 for part in doors life; do

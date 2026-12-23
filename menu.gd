@@ -220,9 +220,9 @@ func draw_settings(c: CanvasItem, alpha: float, offset: Vector2) -> void:
 			c.draw_string(f, Vector2(x + 306, y), "›", HORIZONTAL_ALIGNMENT_LEFT, -1, 24, Color(ink, ink.a * (1.0 if on else 0.4)))
 	if rows.is_empty():
 		for i in Opt.KEYS.size():
-			var at := Vector2(92 + 398 * (i / 8), 300 + 32 * (i % 8)) + offset
+			var at := Vector2(92 + 398 * (i / 9), 292 + 30 * (i % 9)) + offset
 			c.draw_string(f, at, Opt.KEYS[i][0], HORIZONTAL_ALIGNMENT_LEFT, 150, 16, Color(SAND, alpha))
-			c.draw_string(f, at + Vector2(100 if i >= 8 else 134, 0), Opt.KEYS[i][1], HORIZONTAL_ALIGNMENT_LEFT, 260 if i < 8 else 214, 15, Color(IVORY, alpha))
+			c.draw_string(f, at + Vector2(100 if i >= 9 else 134, 0), Opt.KEYS[i][1], HORIZONTAL_ALIGNMENT_LEFT, 260 if i < 9 else 214, 15, Color(IVORY, alpha))
 	c.draw_string(f, Vector2(92, BOX.end.y - 16) + offset, note, HORIZONTAL_ALIGNMENT_LEFT, 700, 15, Color(MUTE, alpha))
 	for i in 2:
 		var on: bool = row == rows.size() + 1 + i

@@ -33,8 +33,8 @@ static func add(g) -> void:
 static func turn(g, gate: Dictionary) -> void:
 	gate["open"] = not gate["open"]
 	gate["label"] = "Закрыть шлюз" if gate["open"] else "Открыть шлюз"
-	g._sfx("scrape", gate["pos"], 0.0)
-	g._sfx("splash", gate["pos"], 0.0)
+	g._sfx("lever", gate["pos"], 4.0)
+	g._sfx("dive", gate["pos"], -4.0)
 	var box: Dictionary = gate["box"]
 	if not box["taken"]:
 		box["gone"] = gate["open"]

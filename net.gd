@@ -21,7 +21,8 @@ enum Why {NONE, VERSION, BUSY, CLOSED}
 enum Place {STREET, HOUSE, DEEP, LAIR, AWAY}
 const DIFFS := ["pickpocket", "shadow", "base"]
 const WORN := ["", "chapan", "uniform", "lamellar", "leather"]
-const DODGES := ["tumble", "sidestep", "retreat"]
+const DODGES := ["tumble", "sidestep", "retreat", "rush", "somersault", "wallflip", "landing"]
+const HIGH := {"somersault": 62.0, "wallflip": 44.0}      # высота полёта, см. leaps.gd
 # что делает друг: биты позы
 enum Bit {MOVING = 1, SNEAK = 2, DEAD = 4, HIDDEN = 8, STEAL = 16, PICK = 32, DOPPI = 64, REVERSE = 128, SPIN = 256, FIRED = 512, LIE = 1024, FAINT = 2048, THROW = 4096, HURT = 8192, OWN = 16384, WANTED = 32768, BURNED = 65536, CROWD = 131072}
 
@@ -704,12 +705,15 @@ func _on_pose(g, l: Letter) -> bool:
 	h.atk_t = atk[0]
 	h.atk_dur = atk[1]
 	h.dodge = DODGES[dodge]
+	if roll[0] > h.roll_t or h.leap.is_empty():
+		h.leap = {"from": pos, "to": pos, "high": HIGH.get(h.dodge, 0.0), "tail": []}
 	h.roll_t = roll[0]
 	h.dodge_duration = roll[1]
 	h.roll_dir = Vector2.from_angle(face)
 	if ghost_swings >= 0 and swung != ghost_swings and seen_by(g):
-		as_ghost(g, func(): g.fx.smear.hero(g, g._weapon_def(), h.spin))
-		g._sfx("whoosh", h.pos, -6.0, 0.2)
+		as_ghost(g, func():
+			g.fx.smear.hero(g, g._weapon_def(), h.spin)
+			g._sfx(g.ears.swing(g._weapon_def()), null, 0.0, 0.08))
 	ghost_swings = swung
 	return true
 
@@ -726,6 +730,9 @@ func _move_ghost(g, dt: float) -> void:
 	var at := Time.get_ticks_msec() * 0.001 - LAG
 	while trail.size() > 1 and trail[1][0] <= at:
 		trail.pop_front()
+	if h.roll_t > 0.0 and h.dodge == "rush":
+		h.leap["tail"].push_front(h.pos)
+		h.leap["tail"].resize(mini(8, h.leap["tail"].size()))
 	var a: Array = trail[0]
 	if trail.size() > 1 and at > a[0] and a[1].distance_to(trail[1][1]) < 400.0:
 		var b: Array = trail[1]
@@ -737,7 +744,7 @@ func _move_ghost(g, dt: float) -> void:
 		h.face = a[2]
 	# шаги друга слышно, если он рядом
 	if h.moving and not h.sneaking and seen_by(g) and int(h.t * 3.0) != int((h.t - dt) * 3.0):
-		g._sfx("step", h.pos, -10.0, 0.2)
+		as_ghost(g, func(): g.ears.hero_step(g))
 
 
 # ---------- рисование ----------
