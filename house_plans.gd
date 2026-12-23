@@ -342,7 +342,7 @@ func _paint() -> Image:
 					if kind_here == "planks":
 						M.planks(im, Rect2i(x * N, y * N, N, N), 5)
 					else:
-						_tile(im, "marble" if kind == "rich" and r[2] > 1 else ("tile" if kind == "bath" else "clay"), p, x, y)
+						_tile(im, "marble" if kind == "rich" else ("tile" if kind == "bath" else "clay"), p, x, y)
 	var strip := Image.create(W * N, 64, false, Image.FORMAT_RGBA8)
 	if kind == "poor":
 		_mud(strip, p)

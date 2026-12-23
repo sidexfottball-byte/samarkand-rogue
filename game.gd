@@ -5624,6 +5624,8 @@ func _draw_world() -> void:
 		Strangers.draw_low(self, c)
 	if lvl.key == "deep":
 		deep.draw_low(self, c)
+	if houses.on:
+		houses.draw_low(self, c)
 	# список рисуемых: [y, kind, obj]
 	var ents := []
 	for p in props:

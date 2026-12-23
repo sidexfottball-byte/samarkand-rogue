@@ -49,6 +49,7 @@ var stole := false
 var in_t := 0.0
 var creaks: Array = []
 var steam: Array = []
+var flat: Array = []
 
 
 func data() -> Dictionary:
@@ -87,6 +88,7 @@ func _forget() -> void:
 	cops = []
 	creaks = []
 	steam = []
+	flat = []
 	cop_t = -1.0
 	cover_t = -1.0
 	raised = false
@@ -418,16 +420,31 @@ func leave(g, to := Vector2.INF, quiet := false) -> void:
 
 # ---------- вещи ----------
 
+# что лежит на полу: рисуется раньше всех, по нему ходят и в нём сидят
+const FLAT := ["sill", "cloth", "bed", "rug", "board", "pool", "hauz"]
+
+func draw_low(_g, c: CanvasItem) -> void:
+	for f in flat:
+		Art.spr(c, f[1], f[0]["pos"] + Vector2(0, f[2]), int(f[0].get("frame", 0)))
+
+
 func _own(g, art: String, x: float, y: float, cols: Array, kind := "deco", extra := {}, los := false) -> Dictionary:
 	var p: Dictionary = g._prop(art, x, y, cols, los, kind, extra)
 	var frame := int(extra.get("frame", 0))
-	if not p.has("draw"):
+	if art in FLAT:
+		flat.append([p, art, 0.0])
+		p["draw"] = _nothing
+	elif not p.has("draw"):
 		p["draw"] = func(c, q): _draw_thing(g, c, q, art, frame)
 	return p
 
 
+func _nothing(_c, _p) -> void:
+	pass
+
+
 func _draw_thing(g, c: CanvasItem, p: Dictionary, art: String, frame: int) -> void:
-	if not art in ["window", "shelf", "sill", "cloth", "bed", "rug", "board", "pool", "hauz", "out"]:
+	if not art in ["window", "shelf", "out"]:
 		Pix.shadow(c, p["pos"] + Vector2(0, -3), 30.0 if art in ["cupboard", "hearth", "bench"] else 18.0, 0.4)
 	var hid: bool = g.hero.hide != null and g.hero.hide["p"] == p
 	if hid:
@@ -542,7 +559,7 @@ func _furnish(g, order: bool) -> void:
 			"kazan": g._prop("kazan", x, y, g._circ(18))
 			"samovar": _own(g, "samovar", x, y, g._circ(18))
 			"cloth":
-				_own(g, "cloth", x, y, [])["flat"] = true
+				_own(g, "cloth", x, y, [])
 				if kind != "rich":
 					Places._snack(g, x - 0.35, y - 0.18, "Лепёшка", "Лепёшка", 14 if kind == "poor" else 20)
 					g.props[-1]["draw"] = func(c, q): Pix.spr(c, "non", q["pos"] + Vector2(0, -8), 2)
@@ -580,7 +597,6 @@ func _furnish(g, order: bool) -> void:
 				_lock(p, empty)
 			"pool":
 				var p := _own(g, "pool", x, y, [])
-				p["low"] = true
 				for u: float in [-96.0, -48.0, 0.0, 48.0, 96.0]:
 					for v: float in [-118.0, -78.0, -38.0]:
 						if absf(u) < 90.0 or v == -78.0:
@@ -589,8 +605,7 @@ func _furnish(g, order: bool) -> void:
 				for k in 14:
 					steam.append(Vector2(x * TS + randf_range(-200, 200), (y - 1.6) * TS + randf_range(-90, 110)))
 			"hauz":
-				var p := _own(g, "hauz", x, y, [[Vector2(-54, -44), 34.0], [Vector2(0, -44), 34.0], [Vector2(54, -44), 34.0]])
-				p["low"] = true
+				_own(g, "hauz", x, y, [[Vector2(-54, -44), 34.0], [Vector2(0, -44), 34.0], [Vector2(54, -44), 34.0]])
 			"bench": _own(g, "bench", x, y, [[Vector2(-30, -10), 18.0], [Vector2(0, -10), 18.0], [Vector2(30, -10), 18.0]])
 			"bundle":
 				if not empty:
@@ -650,7 +665,8 @@ func _free_way(g) -> void:
 
 func _exit(g) -> void:
 	var p := Places._use(g, "sill", plan.exit_at.x, plan.exit_at.y + 0.2, [], "Выйти на улицу", func(gm, _p): leave(gm))
-	p["draw"] = func(c, q): Art.spr(c, "sill", q["pos"] + Vector2(0, 2))
+	p["draw"] = _nothing
+	flat.append([p, "sill", 2.0])
 
 
 # заказ с доски лежит в своём сундуке
@@ -720,7 +736,7 @@ func _feel(g, p: Dictionary) -> void:
 				has = false          # тайник один: под верхним ковром
 	g._noise(p["pos"], 1.2 * g._quiet_k(), true)
 	if p["spot"] == "rug":
-		p["draw"] = func(c, q): Art.spr(c, "rug", q["pos"], 2 if not has or q.get("bare", false) else 1)
+		p["frame"] = 1 if has else 2
 	if not has:
 		g._sfx("rustle", null, -6.0)
 		g._float(["Пыль", "Пусто", "Ничего"][randi() % 3], p["pos"] + Vector2(-20, -60), Color("c9b9a0"))
