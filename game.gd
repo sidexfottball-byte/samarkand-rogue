@@ -13262,6 +13262,8 @@ func _run_scenarios() -> void:
 	out.append("25 fuzz runs=%d ok=%s" % [runs25, str(runs25 == 7)])
 	mode = "play"
 	# 26. сюжет: имя, пролог, сцены по ходу забегов, письма, друг-сирота, служанка, выбор о скупщике, дворец открыт
+	jail = null          # случайная игра могла кончиться зинданом: в тюрьме сцен дома нет
+	inspect = null
 	story = {"seen": [], "letters": [], "fence": "", "friend": false, "keys": false, "ending": ""}
 	hero_name = ""
 	name_buf = ""
