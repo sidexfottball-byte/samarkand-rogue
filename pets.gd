@@ -364,6 +364,9 @@ static func draw(g, a: Dictionary) -> void:
 		Pix.shadow(c, at + Vector2(0, -3), 34.0, 0.4)
 		if a["kind"] in ["camel", "donkey"] and Mob.draw(c, a["kind"], "walk" if a.get("walk", false) else "idle", int(g.time * (11.0 if a.get("walk", false) else 5.0)), at, Vector2(a.get("face", 1), 0.0)):
 			return
+		if a["kind"] == "donkey":
+			load("res://strangers.gd").ass(c, "walk" if a.get("walk", false) else "idle", int(g.time * 11.0), at, Vector2(a.get("face", 1), 0.0))
+			return
 		Pix.spr(c, "a_" + String(a["kind"]), at + bob, 3, int(g.time * 8.0) % 2 if a.get("walk", false) else 0, int(a.get("face", 1)) < 0)
 		return
 	_ready_pet(a)

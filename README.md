@@ -137,6 +137,8 @@ blender -b --factory-startup --python tools/blender/render.py -- кадры --wh
 python3 tools/blender/pack_crowd.py people кадры
 ```
 
+Пятеро с улицы (дервиш, канатоходец с зеваками, водонос, старик на осле, дети со змеем) живут в `strangers.gd`, проверка `--scn --only=strangers_test`.
+
 Мобы сняты так же: модели в `tools/blender/mobs.py`, съёмка `render_mobs.py`, ленты лежат в `art/mobs`, рисует их `mob3d.gd`. Нет ленты: рисуется прежний облик кодом, как и по F2.
 
 ```

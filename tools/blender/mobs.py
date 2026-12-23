@@ -305,8 +305,8 @@ def beast(kind, anim, t, k, n):
     if anim in ("ride", "wait"):                                      # старик верхом
         import people
         p = moves.base(); p.update(pz=z - 17 + 2.0, lean=.06 + .02 * sin(a * 2), nod=.03 * sin(a), foot_r=(7.4, 1.5, z - 12, .1), foot_l=(-7.4, 1.5, z - 12, .1), splay=3.0, hand_r=(3.4, 8.2, -7.0), hand_l=(-3.4, 8.2, -7.4), blink=k == n - 1, sway=.4 * sin(a)); p["mount"] = True
-        r, _, fc = people.build(p, "elder"); shift = v3(0, 1.5, 0); m.v += [r[0] + shift]; m.n += [r[1]]; m.c += [r[2]]; m.i += [r[3]]; m.f += [r[4] + m.k]; m.k += len(r[0])
-        for s, (e, d) in zip((1, -1), fc["eyes"]): m.ball(e + shift + v3(0, -1.0, 0), (1.3, .9, 1.7 if k != n - 1 else .4), INK, GLOW, n=6); m.ball(e + shift + v3(.4, -1.9, .5), (.45, .4, .5), rgb("fff6e0"), GLOW, n=5)
+        r, _, fc = people.build(p, "elder"); small = .78; fit = lambda q: (q - v3(0, 0, z)) * small + v3(0, 1.5, z + .6); m.v += [fit(r[0])]; m.n += [r[1]]; m.c += [r[2]]; m.i += [r[3]]; m.f += [r[4] + m.k]; m.k += len(r[0])
+        for s, (e, d) in zip((1, -1), fc["eyes"]): m.ball(fit(e) + v3(0, -.8, 0), (1.0, .7, 1.35 if k != n - 1 else .3), INK, GLOW, n=6); m.ball(fit(e) + v3(.3, -1.5, .4), (.35, .3, .4), rgb("fff6e0"), GLOW, n=5)
     return m
 LOADS = [rgb("b8343a"),rgb("e08a2a"),rgb("8a2432"),rgb("2a7f86"),rgb("4a6a94"),rgb("5a3f86")]
 TAIL_, POUCH_ = body.TAIL, body.POUCH
@@ -333,7 +333,7 @@ MOBS = {
     "dev": (dev, 2.35, 208, 184, 28, FIVE, {"walk": 12, "idle": 6, "dash": 12, "aim": 4, "lift": 9, "dizzy": 6, "drink": 5, "sleep": 6, "fall": 4}),
     "marid": (marid, 1.75, 116, 136, 8, FIVE, {"idle": 8, "cast": 8, "jug": 6}),
     "jinn": (jinn, 1.6, 104, 124, 6, ["down"], {"idle": 8, "cast": 8, "tired": 8}),
-    "donkey": (donkey, 1.0, 72, 74, 8, FIVE, {"walk": 8, "idle": 6, "ride": 8, "wait": 6}),
+    "donkey": (donkey, 1.32, 96, 100, 10, FIVE, {"walk": 8, "idle": 6, "ride": 8, "wait": 6}),
     "camel": (camel, 1.12, 84, 84, 14, FIVE, {"walk": 8, "idle": 6, "lie": 6} | {"load%d" % q: 4 for q in range(6)}),
     "sheep": (sheep, 1.0, 44, 40, 7, FIVE, {"walk": 8, "idle": 4, "graze": 6}),
     "kite": (kite, .8, 40, 60, 5, ["down"], {"soar": 8}),

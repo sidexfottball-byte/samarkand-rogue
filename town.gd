@@ -9,6 +9,7 @@ const Places := preload("res://places.gd")
 const Self := preload("res://level.gd")
 const Lightmap := preload("res://lightmap.gd")
 const Lanes := preload("res://lanes.gd")
+const Strangers := preload("res://strangers.gd")
 const Alleys := preload("res://alleys.gd")
 const GRID := [
 	["village", "craft", "shahizinda", "observatory"],
@@ -260,6 +261,7 @@ func _fill_cell(g, c: Dictionary) -> void:
 	g.lamps = []
 	g.build_off = c["org"]
 	g._fill_place(c["id"])
+	Strangers.fill(g, c["id"])
 	Alleys.fill(g, self, c)
 	g.build_off = Vector2.ZERO
 	c["props"] = g.props
@@ -468,6 +470,8 @@ func _day_turn(g) -> void:
 			for e in people_all:
 				if e.type == "citizen" and not e in g.enemies and not e.job.has("run"):
 					e.gone = true
+				elif e.job.has("day") and not e in g.enemies:
+					e.job["run"].call(g, e, 0.0)
 				elif e.type == "merchant" and cells[cell_at(e.pos)]["id"] != "shahizinda":
 					e.doze = true
 	for c in cells:

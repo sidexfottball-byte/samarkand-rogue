@@ -98,10 +98,12 @@ const ROOMS := [
 # постричь или перекрасить хной (на несколько дней, потом примета проступает). Продать можно скупщику.
 const Pets := preload("res://pets.gd")
 const Mob := preload("res://mob3d.gd")
+const Strangers := preload("res://strangers.gd")
 const ANIMALS := {
 	"dog": {"name": "Пёс", "price": 30, "mark": "белое пятно на морде", "cover": "постричь", "cover_days": 3, "cover_cost": 0, "use": "Лает на чужих: обыск реже на 10%."},
 	"cat": {"name": "Кошка", "price": 15, "mark": "ошейник с колокольчиком", "cover": "сменить ошейник", "cover_days": -1, "cover_cost": 5, "use": "Ловит мышей: запасы с огорода лежат на день дольше."},
 	"camel": {"name": "Верблюд", "price": 120, "mark": "клеймо на боку", "cover": "замазать хной", "cover_days": 3, "cover_cost": 8, "use": "Дорого стоит у скупщика, но клеймо проступает быстро."},
+	"donkey": {"name": "Осёл", "price": 60, "mark": "рваное ухо", "cover": "замазать хной", "cover_days": 3, "cover_cost": 6, "use": "Старик ищет его по всему городу. Скупщик даёт хорошую цену."},
 }
 const PEN_CAP := 4
 
@@ -839,6 +841,7 @@ func _load_save() -> void:
 			tutor.restore(d.get("tutor", {}))
 			smithy.restore(d.get("smith", {}))
 			runes.restore(d.get("runes", {}))
+			Strangers.restore(d.get("strangers", {}))
 			bank = int(d.get("bank", 0))
 			runs = int(d.get("runs", 0))
 			daytime = bool(d.get("day", false))
@@ -988,7 +991,7 @@ func _save() -> void:
 	var f := FileAccess.open(save_path, FileAccess.WRITE)
 	if f == null:
 		return
-	f.store_string(JSON.stringify({"streets": streets.data(), "tutor": tutor.data(), "bank": bank, "runs": runs, "up": up, "day": daytime, "blades": blades_own, "scripts": scripts, "hunger": hunger, "clock": clock, "day_n": day_n, "rooms": rooms_open, "furn": furn_stock, "placed": placed, "rested": rested, "clothes": clothes_own, "worn": worn, "stash": stash, "heat": heat, "hot_stock": hot_stock, "hot_slots": hot_slots, "jail": jail, "beds": beds, "pantry": pantry, "garden_day": garden_day, "pen": pen, "dest": dest, "seen": places_seen, "name": hero_name, "story": story, "diff": difficulty, "kit": kit, "kits": kits_own, "inv": stock_inv, "inventory_hand": stock_hand, "larder": larder, "furn_pos": furn_pos,"hall_v2":true, "decor": decor, "sling_start": true, "music": music_on, "smith": smithy.data(), "runes": runes.data()}))
+	f.store_string(JSON.stringify({"streets": streets.data(), "tutor": tutor.data(), "bank": bank, "runs": runs, "up": up, "day": daytime, "blades": blades_own, "scripts": scripts, "hunger": hunger, "clock": clock, "day_n": day_n, "rooms": rooms_open, "furn": furn_stock, "placed": placed, "rested": rested, "clothes": clothes_own, "worn": worn, "stash": stash, "heat": heat, "hot_stock": hot_stock, "hot_slots": hot_slots, "jail": jail, "beds": beds, "pantry": pantry, "garden_day": garden_day, "pen": pen, "dest": dest, "seen": places_seen, "name": hero_name, "story": story, "diff": difficulty, "kit": kit, "kits": kits_own, "inv": stock_inv, "inventory_hand": stock_hand, "larder": larder, "furn_pos": furn_pos,"hall_v2":true, "decor": decor, "sling_start": true, "music": music_on, "smith": smithy.data(), "runes": runes.data(), "strangers": Strangers.data()}))
 	autosave_elapsed = 0.0
 
 
@@ -2836,6 +2839,7 @@ func _update_play(dt: float) -> void:
 			e.gait = fposmod(e.gait+e.step_dir.length()/(6.0 if e.state in ["chase","grab","flee"] else 5.0),12.0)
 	if town != null:
 		Places.update(self, dt)
+		Strangers.update(self, dt)
 	elif lvl.key == "deep":
 		deep.update(self, dt)
 	_update_projs(dt)
@@ -3682,7 +3686,7 @@ func _hero_strike() -> void:
 		var shot := _shot_dir()
 		if shot.is_zero_approx(): shot = Vector2.from_angle(h.face)
 		var short: bool = w.kind=="scatter"
-		var muzzle := _hand(_hero_style(),"smooth_blast" if short else "smooth_fire",12,h.face,h.pos)+shot*(40 if short else 63)
+		var muzzle := _hand(_hero_style(),"smooth_blast" if short else "smooth_fire",12,h.face,h.pos)+shot*(40 if short else 63)*Pix.ARM
 		juice.sparks(muzzle, shot.angle(), 16, Color("ffb747"))
 		juice.star(muzzle, 40.0)
 		juice.dust(muzzle, 7, shot * 1.6, 1.1, Color(0.82, 0.80, 0.78, 0.7))
@@ -4192,7 +4196,7 @@ func _interact_target(include_house := false) -> Dictionary:
 		if e.dead or e.robbed or e.type != "citizen" or e.stun > 0.0 or e.alert > 0.5:
 			continue
 		var to := h.pos - e.pos
-		if to.length() < 70.0 and _angle_diff(e.face, to.angle()) > 1.9:
+		if to.length() < 70.0 and (_angle_diff(e.face, to.angle()) > 1.9 or e.job.has("gaze")):
 			return {"type": "pickpocket", "obj": e, "label": "Залезть в карман"}
 	# с любым прохожим можно поторговаться
 	for e: Enemy in enemies:
@@ -4584,6 +4588,10 @@ func _start_pocket(e: Enemy) -> void:
 	var pins := 1 if _is_civ(e) else int({"changer": 3, "captain": 3, "zulmat": 4}.get(e.boss, 2))
 	var speed := 0.75 if _is_civ(e) else (1.2 if e.boss != "" else 0.95)
 	hero.pick = {"who": e, "pins": pins, "cur": 0, "pos": 0.0, "dir": 1.0, "speed": speed * _steal_k(), "w": 0.1, "zone": randf_range(0.35, 0.7), "fails": 0, "flash": 0.0}
+	if e.job.has("gaze"):
+		# зевака смотрит на канат: руки в кармане не чует
+		hero.pick["speed"] *= 0.7
+		hero.pick["w"] = 0.17
 	hero.face = (e.pos - hero.pos).angle()
 
 
@@ -4624,6 +4632,9 @@ func _pocket_done(e: Enemy) -> void:
 	hero.coins += gain
 	_sfx("coin", null, -8.0)
 	_float("+%d" % gain, hero.pos + Vector2(0, -90), Color("f4d03f"))
+	if e.job.has("on_rob"):
+		e.job["on_rob"].call(self, e)
+		return
 	if e.armed and randf() < 0.65:
 		if _give_weapon(e.wid, int(WEAPONS[e.wid]["max"]) * 3 / 4, "guard"):
 			e.armed = false
@@ -5490,6 +5501,8 @@ func _draw_world() -> void:
 						c.draw_line(a.lerp(b, float(k) / float(segs)), a.lerp(b, float(k + 1) / float(segs)), Color(1, 0.75, 0.3, 0.55), 3.0)
 			c.draw_circle(e.pos + Vector2(0, -4), 10.0, Color(1, 0.4, 0.3, 0.35))
 	streets.draw_street(self,c)
+	if town != null:
+		Strangers.draw_low(self, c)
 	if lvl.key == "deep":
 		deep.draw_low(self, c)
 	# список рисуемых: [y, kind, obj]
@@ -5571,6 +5584,7 @@ func _draw_marks() -> void:
 		return
 	_draw_strikes()
 	runes.draw_over(self, c)
+	Strangers.draw_over(self, c)
 	if lvl.key == "deep":
 		deep.draw_high(self, c)
 	juice.draw_high(c)
@@ -5996,7 +6010,7 @@ func _span_phase() -> float:
 
 
 func _bolt(tip: Vector2, axis: Vector2):
-	var tail := tip-axis*35
+	var tail := tip-axis*27
 	world.draw_line(tail,tip,Color("422638"),5)
 	world.draw_line(tail,tip,Color("efc378"),2)
 	for side: int in [-1,1]:
@@ -6007,16 +6021,16 @@ func _bolt(tip: Vector2, axis: Vector2):
 
 func _crossbow(hand: Vector2, angle: float, tension: float, loaded: bool, reach := false, insert := 1.0):
 	var axis := Vector2.from_angle(angle)
-	var nock := hand+axis*(40-33*tension)
+	var nock := hand+axis*(40-33*tension)*Pix.ARM
 	if hero.atk_t>0 and hero.atk_hit:
 		var age := hero.atk_dur*0.5-hero.atk_t
 		nock+=axis*sin(age*110)*6*exp(-age*18)
 	Pix.held(world,"crossbow",hand,angle)
 	for side: int in [-1,1]:
-		var end := hand+axis*39+axis.orthogonal()*side*30
+		var end := hand+(axis*39+axis.orthogonal()*side*30)*Pix.ARM
 		world.draw_line(end,nock,Color("ffefbb"),1.6)
 	if loaded:
-		var tip:=nock+axis*38+Vector2.UP*(1-insert)*20
+		var tip:=nock+axis*38*Pix.ARM+Vector2.UP*(1-insert)*20
 		_bolt(tip,axis)
 		if insert<1: Pix.fist(world,tip-axis*24,Color("e6a16c"))
 	if reach:
@@ -6042,9 +6056,9 @@ func _draw_hero_weapon() -> void:
 		var arc := side*lerpf(-1.25,1.15,smoothstep(0.23,0.75,prog))
 		var angle := lerp_angle(_side_ang(h.face,0.28),h.face+arc,smoothstep(0,0.23,prog)-smoothstep(0.78,1,prog))
 		Pix.held(world,w.spr,hand,angle)
-		Pix.fist(world,hand+Vector2.from_angle(angle)*20,Color("e6a16c"))
+		Pix.fist(world,hand+Vector2.from_angle(angle)*15,Color("e6a16c"))
 		if prog>0.29 and prog<0.76:
-			cut_look=[hand+Vector2.DOWN*12*sin(angle),86.0,angle-side*0.9,angle,15.0,Color("ffcc8099")]
+			cut_look=[hand+Vector2.DOWN*12*sin(angle),70.0,angle-side*0.9,angle,15.0,Color("ffcc8099")]
 		return
 	if w.kind=="crossbow":
 		var aim := _shot_dir()
@@ -6081,7 +6095,7 @@ func _draw_hero_weapon() -> void:
 		var ang := lerp_angle(_side_ang(h.face,0.31),h.face+side*offset,smoothstep(0,0.27 if hammer else 0.19,prog)-smoothstep(0.71,1,prog))
 		Pix.held(world,w.spr,hand,ang)
 		if not hammer and prog>0.26 and prog<0.72:
-			var tip:=hand+Vector2.from_angle(ang)*44
+			var tip:=hand+Vector2.from_angle(ang)*34
 			cut_look=[hand+Vector2.DOWN*7*sin(ang),51.0,ang+side*0.95,ang,12.0,Color("69eddac7")]
 			world.draw_line(tip-Vector2.UP*4,tip+Vector2.UP*4,Color("ffffdc"),2)
 			world.draw_line(tip-Vector2.RIGHT*4,tip+Vector2.RIGHT*4,Color("ffffdc"),2)
@@ -6089,7 +6103,7 @@ func _draw_hero_weapon() -> void:
 				var fold:=h.hooked_enemy.pos+Vector2.UP*38
 				world.draw_line(fold,fold.move_toward(tip,14),Color("823831"),6)
 				world.draw_line(fold,fold.move_toward(tip,14),Color("ffb973"),2)
-		if hammer: Pix.fist(world,hand+Vector2.from_angle(ang)*12,Color("e6a16c"))
+		if hammer: Pix.fist(world,hand+Vector2.from_angle(ang)*10,Color("e6a16c"))
 		return
 	var arc: float = float(w["arc"])
 	prog = smoothstep(0.02,0.96,prog)
@@ -6288,8 +6302,8 @@ func _draw_enemy_weapon(e: Enemy, style: String, anim: String, frame: int) -> vo
 			var pull := smoothstep(0,0.7,0.7-e.windup)
 			var nock := hand-dir*(9+22*pull)
 			for k in [-1,1]:
-				c.draw_line(hand+dir.orthogonal()*24*k,nock,Color("f7ddb3"),1.5)
-			c.draw_line(nock,nock+dir*49,Color("eab879"),3)
+				c.draw_line(hand+dir.orthogonal()*18*k,nock,Color("f7ddb3"),1.5)
+			c.draw_line(nock,nock+dir*42,Color("eab879"),3)
 			Pix.fist(c,nock,skin)
 		Pix.held(c, "bow", hand + (dir * 4.0 if fight else Vector2(sx * 9.0, 0.0)), face if fight else _side_ang(face, 0.0), skin)
 
@@ -7653,7 +7667,7 @@ func _load_gun(hand: Vector2, face: float, t: float):
 	var angle := _side_ang(face,0.48-1.63*lift)
 	var axis := Vector2.from_angle(angle)
 	var grip := 5.0+12.0*lift
-	var muzzle := hand+axis*(26.0-grip)*3.0
+	var muzzle := hand+axis*(26.0-grip)*3.0*Pix.ARM
 	Pix.held(world,"matchlock",hand,angle,Color("e6a16c"),grip)
 	if t>0.24 and t<0.75:
 		var step := (t-0.24)/0.51
@@ -7680,7 +7694,7 @@ func _draw_hero_hold() -> void:
 		var angle := _side_ang(h.face,0.5-1.6*sin(u*PI))
 		Pix.held(world,"scatter",hand,angle)
 		if u>0.18 and u<0.86:
-			Pix.fist(world,hand+Vector2.from_angle(angle)*(29-20*smoothstep(0.35,0.72,u)),Color("ebb580"))
+			Pix.fist(world,hand+Vector2.from_angle(angle)*(29-20*smoothstep(0.35,0.72,u))*Pix.ARM,Color("ebb580"))
 	elif _weapon_def().kind=="crossbow":
 		var u := _span_phase() if h.fired else 1.0
 		var tilt := smoothstep(0,0.25,u)-smoothstep(0.74,1,u)
@@ -8037,7 +8051,7 @@ func _update_crowd() -> void:
 	var reach := 140.0 if was else 105.0
 	var n := 0
 	for e: Enemy in enemies:
-		if e.type == "citizen" and not e.dead and e.state != "flee" and not e.job.has("run") and e.pos.distance_to(h.pos) < reach:
+		if e.type == "citizen" and not e.dead and e.state != "flee" and (not e.job.has("run") or e.job.has("gaze")) and e.pos.distance_to(h.pos) < reach:
 			n += 1
 	# стоя или крадучись хватает одного человека рядом, на ходу нужны двое
 	var walking: bool = h.moving and not h.sneaking and not local

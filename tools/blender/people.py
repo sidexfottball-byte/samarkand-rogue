@@ -30,11 +30,13 @@ KIT = {
 
 # какие движения кому снимать
 FOLK = "breathe stride dash hurt die alert steal doze sip point beckon play slash stab eat".split()
+GAZERS = ("citizen", "citizen2", "citizen_w", "elder")              # стоят в толпе у каната и смотрят вверх
 FIGHT = "breathe stride dash hurt die alert steal doze sip point search yawn warm slash stab".split()
 # платки: поле, узор, середина узора, кайма
 SCARF = {"trader_w": (rgb("e9dcc4"), rgb("b8324a"), rgb("2a5f8a"), rgb("8a2050")), "citizen_w": (rgb("35639f"), rgb("f2e4bc"), rgb("d0583a"), rgb("b8402e"))}
 MOVES = {w: FOLK for w in KIT} | {w: FIGHT for w in ("captain", "shield", "watch", "bandit")} | {"archer": FIGHT + ["drawbow"], "dervish": FOLK + ["sit"], "saqqo": FOLK + ["pour"], "dorboz": FOLK + ["balance"], "boy": FOLK + ["fly", "look"], "girl": FOLK + ["fly", "look"], "citizen2": FOLK + "prowl crouch pick search warm yawn".split(),
     "guard": None}                    # форму стражника надевает вор: ей нужны все движения
+for w in GAZERS: MOVES[w] = MOVES[w] + ["look"]
 
 def tone(c, k):
     """как lit() в fine.gd: тень уходит в лиловый, свет в охру"""

@@ -1542,12 +1542,28 @@ static func hand_of(name: String, frame: int, pos: Vector2, flip: bool) -> Vecto
 
 # оружие в ладони: hx — за какое место держат (пиксели картинки от рукояти)
 const GRIP_X := {"halberd":8.0,"scatter":4.0,"crossbow":6.0,"warhammer":4.0,"sickle":3.0,"matchlock": 5.0, "shamshir": 2.0, "dagger": 1.5, "pchak": 2.5, "sword": 2.0, "spear": 11.0, "mace": 2.5, "axe": 3.0, "bow": 5.0, "sling": 1.5, "bl_pchak": 2.5, "bl_sabre": 2.0, "bl_star": 2.5, "shield": 6.0}
+# в руках оружие меньше, чем в сумке и на прилавке: длина клинка — две трети человека. Урон и дальность тут ни при чём
+const ARM := 0.76
+static func arm_tex(name: String) -> ImageTexture:
+	var key := "arm:" + name
+	if not _texs.has(key):
+		var im: Image = fine(name, 0).duplicate()
+		im.convert(Image.FORMAT_RGBA8)
+		im.resize(maxi(1, roundi(im.get_width() * ARM)), maxi(1, roundi(im.get_height() * ARM)), Image.INTERPOLATE_BILINEAR)
+		for y in im.get_height():
+			for x in im.get_width():
+				var q := im.get_pixel(x, y)
+				im.set_pixel(x, y, Color(q, 1.0) if q.a > 0.42 else Color(0, 0, 0, 0))
+		_texs[key] = ImageTexture.create_from_image(im)
+	return _texs[key]
+
+
 static func held(c: CanvasItem, name: String, hand: Vector2, ang: float, skin: Color = Color("e6a16c"), grip := -1.0) -> void:
-	var t := tex(name, 0)
+	var t := arm_tex(name)
 	# влево смотрящее оружие переворачиваем, чтобы клинок не оказался вверх ногами
 	var side := 3.0 if cos(ang) >= -0.01 else -3.0
 	c.draw_set_transform(hand, ang, Vector2(1.5, side * 0.5))
-	c.draw_texture(t, Vector2(-2.0 * (grip if grip >= 0.0 else float(GRIP_X.get(name, 2.0))), -t.get_height() / 2.0))
+	c.draw_texture(t, Vector2(-2.0 * ARM * (grip if grip >= 0.0 else float(GRIP_X.get(name, 2.0))), -t.get_height() / 2.0))
 	c.draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 	fist(c, hand, skin)
 

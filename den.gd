@@ -1123,6 +1123,8 @@ func _draw_object(g, c, o: Dictionary) -> void:
 			if o["id"] == "camel":
 				if not Mob.draw(c, "camel", "lie", int(g.time * 3.0), p, Vector2.RIGHT):
 					Pix.spr(c, "a_camel", p, 3, 0, cos(g.time * 0.7 + p.x * 0.01) < 0.0)
+			elif o["id"] == "donkey":
+				g.Strangers.ass(c, "idle", int(g.time * 4.0), p, Vector2(cos(g.time * 0.5 + int(o["n"])), 0.0))
 			else:
 				# гуляют, садятся, ночью спят
 				var turn := cos(g.time * 0.7 + int(o["n"]) * 2.0)
