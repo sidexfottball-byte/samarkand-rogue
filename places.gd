@@ -535,7 +535,7 @@ static func _slums(g) -> void:
 	_use(g, "well", 33.0, 20.4, g._circ(26), "Напиться", func(gm, p):
 		p["kind"] = "deco"
 		gm.hero.hp = mini(gm.hero.max_hp, gm.hero.hp + 1)
-		gm._sfx("drink", null, 0.0)
+		gm.Needs.drink(gm)
 		gm._float("+здоровье", gm.hero.pos + Vector2(0, -90), Color("ff9a9a")))
 	g._trade_stall(55.0, 8.6, {"name": "Скупщик Хасан", "style": "changer", "goods": ["samsa", "pchak", "non"]})
 	_box(g, [Vector2(51.0, 6.6), Vector2(58.6, 11.6)])

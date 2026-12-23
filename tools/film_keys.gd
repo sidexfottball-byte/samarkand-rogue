@@ -95,6 +95,13 @@ func _step(line: String) -> void:
 			g.kit = w[1]
 		"wear": g.worn = {"body": w[1] if w[1] != "-" else "", "head": w[2] if w.size() > 2 else ""}
 		"dress": g.dress.on = w[1]
+		"need":      # need сытость,вода[,до обморока] — голод и жажда (needs.gd), бурдюк на поясе
+			var n := w[1].split(",")
+			g.hunger = float(n[0])
+			g.Needs.water = float(n[1])
+			g.Needs.skin = true
+			g.Needs.sips = 2
+			if n.size() > 2: g.hero.faint_cd = float(n[2])
 		"story":     # story сцена,сцена — что вор уже видел
 			for id in w[1].split(","): g.story["seen"].append(id)
 		"yard":      # yard место[,вид x y,..] — купить двор, дать материал, поставить детали и войти

@@ -182,6 +182,13 @@ static func _skin(art: Image, neck: Vector2, axis: Vector2, dir: String) -> void
 				art.set_pixelv(q, Color("4a2e22"))
 
 
+# бурдюк отдельно: для прилавка (needs.gd)
+static func bag() -> Image:
+	var im := Image.create(24, 24, false, Image.FORMAT_RGBA8)
+	_skin(im, Vector2(12, 4), Vector2(0, 1), "up")
+	return im.get_region(im.get_used_rect())
+
+
 # вид на прилавке: одна одежда, без вора; крашеные точки и есть ткань
 static func icon(id: String) -> Image:
 	var H3 = load("res://hero3d.gd")

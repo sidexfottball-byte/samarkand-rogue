@@ -498,7 +498,8 @@ func _hall(g, out: Array) -> void:
 		scribe["price"] = g.SCRIBE_COST if days < 0 else g.SCRIBE_WAIT
 		scribe["info"] = "" if days < 0 else "ещё %s" % g._days(days)
 	out.append(scribe)
-	out.append({"kind": "table", "pos": Vector2(590, 300), "r": 70.0, "verb": "съесть плов или самсу из сумки",
+	out.append({"kind": "jug", "pos": Vector2(668, 300), "r": 46.0, "verb": "напиться", "info": g.Needs.note(), "act": func(): return g.Needs.jug(g), "keep": true, "done": "Напился", "fail": "Пить не хочется", "solid": Rect2(654, 290, 28, 14)})
+	out.append({"kind": "table", "pos": Vector2(590, 300), "r": 70.0, "verb": "поесть",
 		"act": func(): return g._lair_meal(), "done": "Поел", "keep":true, "solid": Rect2(550, 274, 80, 34)})
 	# улучшения: шесть подставок посреди зала
 	for i in g.UPGRADES.size():
@@ -1093,6 +1094,9 @@ func _draw_object(g, c, o: Dictionary) -> void:
 			g.dress.draw(g, c, p)
 		"suits":
 			g.Suits.draw_stand(g, c, p)
+		"jug":
+			Pix.shadow(c, p + Vector2(0, -2), 16.0, 0.45)
+			Pix.spr(c, "urn", p, 3)
 		"gifts":
 			g.Guide.draw_shelf(c, p)
 		"bed":

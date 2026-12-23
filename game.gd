@@ -69,10 +69,10 @@ const HIDE_TIME := {"nook": 45.0, "barrel": 8.0, "fountain": 6.0, "tree": 12.0, 
 const HIDE_IN := 0.5
 const HIDE_OUT := 0.4
 
-# Голод: сытость 0..100 падает за забег (быстрее на бегу), хранится между забегами.
+# Голод: сытость 0..100 падает за забег (быстрее на бегу), хранится между забегами. За сутки уходит примерно один обед (плов).
 # Ниже HUNGRY урчит живот (слышно рядом), на нуле вор слабеет, медленнее и иногда падает в обморок.
 # Еда на прилавках иногда несвежая (над ней мухи): от неё тошнит.
-const HUNGER_DRAIN := 100.0 / (12.0 * 60.0)  # в секунду: от полной до нуля за 12 минут
+const HUNGER_DRAIN := 100.0 / (38.0 * 60.0)  # в секунду: от полной до нуля почти двое суток
 const HUNGRY := 25.0
 
 
@@ -192,8 +192,8 @@ const GOODS := {
 	"plov": {"name": "Плов", "kind": "food", "heal": 2, "fill": 60, "spr": "plov", "price": 12, "item": true},
 	"samsa": {"name": "Самса", "kind": "food", "heal": 1, "fill": 30, "spr": "samsa", "price": 5, "item": true},
 	"non": {"name": "Лепёшка", "kind": "food", "heal": 1, "fill": 22, "spr": "non", "price": 4, "item": true},
-	"melon": {"name": "Дыня", "kind": "food", "heal": 1, "fill": 25, "spr": "melon", "price": 6, "item": true},
-	"grapes": {"name": "Виноград", "kind": "food", "heal": 1, "fill": 15, "spr": "grapes", "price": 5, "item": true},
+	"melon": {"name": "Дыня", "kind": "food", "heal": 1, "fill": 25, "wet": 30, "spr": "melon", "price": 6, "item": true},
+	"grapes": {"name": "Виноград", "kind": "food", "heal": 1, "fill": 15, "wet": 15, "spr": "grapes", "price": 5, "item": true},
 	"kumgan": {"name": "Медный кумган", "kind": "valuable", "value": 26, "spr": "kumgan", "price": 32, "item": true, "mark": "клеймо медника Анвар-ака", "local": true},
 	"lagan": {"name": "Риштанский ляган", "kind": "valuable", "value": 22, "spr": "lagan", "price": 28, "item": true, "mark": "клеймо риштанского гончара"},
 	"atlas": {"name": "Хан-атлас", "kind": "valuable", "value": 30, "spr": "atlas", "price": 38, "item": true},
@@ -230,6 +230,7 @@ const GOODS := {
 	"a_mirror": {"name": "Зеркальный доспех", "kind": "armor", "suit": "mirror", "spr": "c_mirror", "price": 190, "item": true},
 	"a_black": {"name": "Чёрный доспех", "kind": "armor", "suit": "black", "spr": "c_black", "price": 155, "item": true},
 	"a_pocket": {"name": "Куртка с карманами", "kind": "armor", "suit": "pocket", "spr": "c_pocket", "price": 115, "item": true},
+	"skin": {"name": "Бурдюк для воды", "kind": "skin", "spr": "waterskin", "price": 18, "item": true},
 	"d_farmer": {"name": "Одежда дехканина", "kind": "cloth", "dress": "farmer", "spr": "c_farmer", "price": 25, "item": true},
 	"d_water": {"name": "Одежда водоноса", "kind": "cloth", "dress": "water", "spr": "c_water", "price": 30, "item": true},
 	"d_trader": {"name": "Одежда купца", "kind": "cloth", "dress": "trader", "spr": "c_trader", "price": 60, "item": true},
@@ -668,6 +669,7 @@ const Guild := preload("res://guild.gd")
 const Vaults := preload("res://vaults.gd")
 const Bosses := preload("res://bosses.gd")
 const Suits := preload("res://suits.gd")
+const Needs := preload("res://needs.gd")             # жажда, бурдюк и вид голода
 const Dress := preload("res://dress.gd")
 var dress = Dress.new()                            # наряды по сюжету
 var bounty = preload("res://bounty.gd").new()      # награда за голову и плакаты
@@ -769,6 +771,7 @@ func _ready() -> void:
 		Vaults.restore(null)
 		Bosses.restore(null)
 		Suits.restore(null)
+		Needs.restore(null)
 		Fest.restore(null)
 		Dwellers.restore(null)
 		Guide.restore(null)
@@ -1176,6 +1179,7 @@ func _apply_save(d: Dictionary) -> bool:
 	Vaults.restore(d.get("vaults", null))
 	Bosses.restore(d.get("bosses", null))
 	Suits.restore(d.get("suits", null))
+	Needs.restore(d.get("needs", null))
 	seized = d["seized"] if d.get("seized") is Dictionary else {}
 	return true
 
@@ -1187,7 +1191,7 @@ func _save() -> void:
 		return      # файл не прочитался: пустой игрой его не затираем
 	if mode == "lair":
 		_remember_stock_hand()
-	var data := JSON.stringify({"streets": streets.data(), "houses": houses.data(), "tutor": tutor.data(), "bank": bank + den.pending_price, "walls": wall_known, "own_purse": own_purse, "guests": guests, "runs": runs, "up": up, "day": daytime, "blades": blades_own, "scripts": scripts, "hunger": hunger, "clock": clock, "day_n": day_n, "rooms": rooms_open, "furn": furn_stock, "placed": placed, "rested": rested, "clothes": clothes_own, "worn": worn, "stash": stash, "heat": heat, "bounty": bounty.data(), "dress": dress.data(), "weak": Weak.data(), "mate": Mate.data(), "yard": Yard.data(), "works": Works.data(), "guild": Guild.data(), "vaults": Vaults.data(), "bosses": Bosses.data(), "suits": Suits.data(), "seized": seized, "museum": museum.data(), "hot_stock": hot_stock, "hot_slots": hot_slots, "jail": jail, "beds": beds, "pantry": pantry, "garden_day": garden_day, "pen": _pen_with_walkers(), "dest": dest, "first_out": first_out, "seen": places_seen, "name": hero_name, "story": story, "diff": difficulty, "kit": kit, "kits": kits_own, "inv": stock_inv, "inventory_hand": stock_hand, "larder": larder, "furn_pos": furn_pos,"hall_v2":true, "decor": decor.slice(0, decor.size() - (1 if den.pending_price > 0 else 0)), "sling_start": true, "inspect": _inspect_data(), "smith": smithy.data(), "runes": runes.data(), "strangers": Strangers.data(), "fest": Fest.data(), "dwellers": Dwellers.data(), "guide": Guide.data(), "night": night.data()})
+	var data := JSON.stringify({"streets": streets.data(), "houses": houses.data(), "tutor": tutor.data(), "bank": bank + den.pending_price, "walls": wall_known, "own_purse": own_purse, "guests": guests, "runs": runs, "up": up, "day": daytime, "blades": blades_own, "scripts": scripts, "hunger": hunger, "clock": clock, "day_n": day_n, "rooms": rooms_open, "furn": furn_stock, "placed": placed, "rested": rested, "clothes": clothes_own, "worn": worn, "stash": stash, "heat": heat, "bounty": bounty.data(), "dress": dress.data(), "weak": Weak.data(), "mate": Mate.data(), "yard": Yard.data(), "works": Works.data(), "guild": Guild.data(), "vaults": Vaults.data(), "bosses": Bosses.data(), "suits": Suits.data(), "needs": Needs.data(), "seized": seized, "museum": museum.data(), "hot_stock": hot_stock, "hot_slots": hot_slots, "jail": jail, "beds": beds, "pantry": pantry, "garden_day": garden_day, "pen": _pen_with_walkers(), "dest": dest, "first_out": first_out, "seen": places_seen, "name": hero_name, "story": story, "diff": difficulty, "kit": kit, "kits": kits_own, "inv": stock_inv, "inventory_hand": stock_hand, "larder": larder, "furn_pos": furn_pos,"hall_v2":true, "decor": decor.slice(0, decor.size() - (1 if den.pending_price > 0 else 0)), "sling_start": true, "inspect": _inspect_data(), "smith": smithy.data(), "runes": runes.data(), "strangers": Strangers.data(), "fest": Fest.data(), "dwellers": Dwellers.data(), "guide": Guide.data(), "night": night.data()})
 	# пишем рядом и подменяем: свет погас посреди записи — старое сохранение цело
 	var f := FileAccess.open(save_path + ".new", FileAccess.WRITE)
 	if f == null:
@@ -1322,6 +1326,8 @@ func _restore_stock_hand() -> void:
 
 
 func _new_run(begin_excursion: bool = true) -> void:
+	if autotest or scn:
+		Needs.water = 100.0
 	Talk.close()
 	Guide.tour = null
 	deep.run = {}
@@ -1987,7 +1993,7 @@ func _enemies_mahalla() -> void:
 # Крадучись вор замечает плиту за полтора шага и обходит её.
 const SHZ_TRADERS := [
 	{"name": "Свечник Ориф", "style": "elder", "goods": ["non", "grapes", "samsa"]},
-	{"name": "Водонос Хуршида", "style": "trader_w", "goods": ["melon", "non", "grapes"]},
+	{"name": "Водонос Хуршида", "style": "trader_w", "goods": ["melon", "non", "grapes", "skin"]},
 ]
 const TRAP_SEE := 1.5
 
@@ -2904,6 +2910,7 @@ func _poll_input() -> void:
 	inp["call"] = _jp(KEY_G)
 	inp["build"] = _jp(KEY_B)
 	inp["mask"] = _jp(KEY_X)
+	inp["sip"] = _jp(KEY_H)
 	inp["wheel"] = wheel
 	wheel = 0
 	inp["kick"] = _jp(KEY_V)
@@ -3140,6 +3147,7 @@ func _update_play(dt: float) -> void:
 	Yard.input(self, dt)
 	Shop.tick(self)
 	Mask.update(self)
+	Needs.keys(self)
 	Guild.input(self, dt)
 	_update_hero(dt)
 	if not Vaults.catch(self):
@@ -3803,6 +3811,8 @@ func _update_hero(dt: float) -> void:
 		if _wearing("chapan"):
 			speed *= 0.93
 		speed *= Suits.val(self, "speed", 1.0)
+		if Needs.parched() and not _starving():
+			speed *= 0.8
 		speed *= Guild.drag(self)
 		if hero_drag != null:
 			speed *= 0.55
@@ -4655,6 +4665,9 @@ func _interact_target(include_house := false) -> Dictionary:
 		var to := h.pos - e.pos
 		if to.length() < 70.0 and (_angle_diff(e.face, to.angle()) > 1.9 or e.job.has("gaze")):
 			return {"type": "pickpocket", "obj": e, "label": "Залезть в карман"}
+	var wet := Needs.offer(self)
+	if not wet.is_empty():
+		return wet
 	# с любым прохожим можно поторговаться
 	for e: Enemy in enemies:
 		if not _citizen_trade_available(e):
@@ -7070,9 +7083,11 @@ func draw_vitals(c: CanvasItem, first_heart: Vector2) -> void:
 	for k in hero.max_hp:
 		var bob := 0 if hunger >= 25 else roundi(sin(time * 5 + k) * 1.5)
 		Pix.spr_center(c, art, first_heart + Vector2(k * 24, 21 + bob), 2, clampi(halves - 2 * k, 0, 2))
+	Needs.draw(self, c, first_heart + Vector2(0, 42))
 
 
 func draw_hud(c: CanvasItem) -> void:
+	Needs.screen(self)
 	if mode == "play" and streets.place != "street":
 		streets.draw_inside(self,c)
 		pause.draw(self, c)
@@ -7111,24 +7126,24 @@ func draw_hud(c: CanvasItem) -> void:
 		Frame.title(c, String(intro["name"]), under, TitleScreen.MOSAIC, f, 3.2 - title_t, 3.2)
 	draw_vitals(c, Vector2(42, 32))
 	if Suits.on(self) != "":
-		var x := 38+maxf(118,24*hero.max_hp+14)
+		var x := 38+maxf(118,24*hero.max_hp+14)+(34.0 if Needs.skin else 0.0)
 		Frame.panel(c,Rect2(x,16,49,54),1,false)
 		Pix.spr_center(c,"c_"+worn.body,Vector2(x+24,39),2)
 		var ready: float = 1.0-hero.armor_cd/Suits.val(self,"plate",1.0) if Suits.val(self,"plate",0.0)>0.0 else 1.0-hero.roll_cd/0.5
 		Frame.bar(c,Rect2(x+5,59,39,4),clampf(ready,0,1),Color("6fe4d2"))
-	Pix.spr_center(c, "coin", Vector2(48, 81), 3)
-	_ink(c, f, Vector2(66, 89), "%d" % hero.coins, HORIZONTAL_ALIGNMENT_LEFT, 72.0, 22, Color("f4d03f"))
+	Pix.spr_center(c, "coin", Vector2(48, 102), 3)
+	_ink(c, f, Vector2(66, 110), "%d" % hero.coins, HORIZONTAL_ALIGNMENT_LEFT, 72.0, 22, Color("f4d03f"))
 	var dtx: Dictionary = DTEXT[DISTRICTS[district]]
 	if hero.key or town != null and trophies > 0:
 		# цель у вора: золотой ключик вместо длинной надписи
-		var kp := Vector2(46, 116)
-		Frame.panel(c, Rect2(24, 106, 66, 28), 1.0, false)
+		var kp := Vector2(46, 137)
+		Frame.panel(c, Rect2(24, 127, 66, 28), 1.0, false)
 		c.draw_circle(kp, 8.0, Color("f4d03f"))
 		c.draw_circle(kp, 3.0, Color("2a2438"))
 		c.draw_rect(Rect2(kp.x + 6, kp.y - 2, 24, 5), Color("f4d03f"))
 		c.draw_rect(Rect2(kp.x + 22, kp.y + 3, 4, 6), Color("f4d03f"))
 		c.draw_rect(Rect2(kp.x + 28, kp.y + 3, 3, 4), Color("f4d03f"))
-	runes.draw_hud(self, c, 138.0 if hero.key or town != null and trophies > 0 else 106.0)
+	runes.draw_hud(self, c, 159.0 if hero.key or town != null and trophies > 0 else 127.0)
 	# район и время; ниже — только то, что сейчас важно
 	var dname: String = "%s  %d/%d" % [dtx["name"], district + 1, 2] if district < 2 and town == null else String(dtx["name"])
 	if houses.on:
@@ -8357,6 +8372,9 @@ func _apply_good(id: String, stolen: bool, m: Enemy) -> bool:
 				_say("Такая броня у тебя уже есть.", 3.0)
 				return false
 			Suits.take(self, suit)
+		"skin":
+			if not Needs.buy(self):
+				return false
 		"cloth":
 			if not Dress.Plain.buy(self, g["dress"]):
 				return false
@@ -8661,7 +8679,7 @@ func _draw_trade(c: CanvasItem) -> void:
 		var ry := y0 + i * 34
 		_draw_trade_row(c,_trade_row(TRADE_ROWS_Y,i),i==int(tr["sel"]),pointer)
 		_draw_good_icon(c, gl[i], Vector2(r.position.x + 58, ry + 15))
-		var what: String = String(CLOTHES[g["suit"]]["short"]) if g["kind"] == "armor" else {"weapon": "оружие", "food": "лечит", "valuable": "ценность", "rare": "редкость", "cloth": "меньше узнают"}[g["kind"]]
+		var what: String = String(CLOTHES[g["suit"]]["short"]) if g["kind"] == "armor" else {"weapon": "оружие", "food": "лечит", "valuable": "ценность", "rare": "редкость", "cloth": "меньше узнают", "skin": "4 глотка"}[g["kind"]]
 		c.draw_string(f, Vector2(r.position.x + 92, ry + 21), g["name"], HORIZONTAL_ALIGNMENT_LEFT, -1, 18, Color(1, 1, 1, 0.92))
 		c.draw_string(f, Vector2(r.position.x + 290, ry + 21), what, HORIZONTAL_ALIGNMENT_LEFT, -1, 14, Color(1, 1, 1, 0.5))
 		var price := int(m.offer["price"]) if citizen else _good_price(p,i)
@@ -9903,7 +9921,8 @@ func _eat(id: String, bad: bool) -> void:
 		return
 	hunger = minf(100.0, hunger + float(g["fill"]))
 	h.hp = mini(h.max_hp, h.hp + int(g["heal"]))
-	h.faint_cd = maxf(h.faint_cd, 15.0)
+	h.faint_cd = maxf(h.faint_cd, Needs.WARN + 4.0)
+	Needs.water = minf(100.0, Needs.water + float(g.get("wet", 0)))
 	_float("%s: сытость +%d" % [g["name"], int(g["fill"])], h.pos + Vector2(-50, -90), Color("ffcf8a"))
 
 
@@ -9918,6 +9937,7 @@ func _update_hunger(dt: float) -> void:
 		return
 	var k: float = (1.3 if h.moving and not h.sneaking else 1.0) * (1.0 + 0.6 * air.sweat(self))
 	hunger = maxf(0.0, hunger - HUNGER_DRAIN * k * dt)
+	Needs.tick(self, dt)
 	h.sick_t = maxf(0.0, h.sick_t - dt)
 	if h.sick_t > 0.0:
 		h.retch_cd -= dt
@@ -9938,9 +9958,11 @@ func _update_hunger(dt: float) -> void:
 	if h.faint_t > 0.0:
 		h.faint_t -= dt
 		if h.faint_t <= 0.0:
-			_say("Вор очнулся. Надо поесть.", 2.0)
+			_say("Вор очнулся. Надо %s." % ("попить" if Needs.parched() and not _starving() else "поесть"), 2.0)
 		return
-	if _starving():
+	if not _starving() and not Needs.parched():
+		h.faint_cd = maxf(h.faint_cd, Needs.WARN + 4.0)      # успеть поесть: сперва всё плывёт (needs.gd)
+	else:
 		h.faint_cd -= dt
 		if h.faint_cd <= 0.0 and h.hide == null and h.roll_t <= 0.0:
 			h.faint_cd = randf_range(18.0, 32.0)
@@ -9949,22 +9971,30 @@ func _update_hunger(dt: float) -> void:
 			h.pick = null
 			h.trade = null
 			h.sell = null
-			_float("Обморок от голода!", h.pos + Vector2(-70, -100), Color("ff9a7a"))
-			_say("Голодный обморок!", 3.5)
+			var dry: bool = Needs.parched() and not _starving()
+			_float("Обморок от жажды!" if dry else "Обморок от голода!", h.pos + Vector2(-70, -100), Color("ff9a7a"))
+			_say("Нужна вода: колодец, арык, фонтан." if dry else "Голодный обморок!", 3.5)
 
 
 func _lair_meal() -> bool:
 	if hunger >= 99.0:
 		_lair_say("Ты сыт. Дастархан подождёт.")
 		return false
+	# вор ест любую еду: сперва самую сытную из сумки, потом урожай с грядок
+	var best := -1
 	for i in hero.inv.size():
 		var item: Dictionary = hero.inv[i]
-		if item.k=="food" and item.id in ["plov","samsa"] and not item.get("bad",false):
-			hero.inv.remove_at(i)
-			_eat(item.id,false)
-			_save()
-			return true
-	_lair_say("Сначала приготовь плов или самсу на кухне.")
+		if item.k=="food" and not item.get("bad",false) and (best < 0 or GOODS[item.id]["fill"] > GOODS[hero.inv[best].id]["fill"]):
+			best = i
+	if best >= 0:
+		var id: String = hero.inv[best].id
+		hero.inv.remove_at(best)
+		_eat(id,false)
+		_save()
+		return true
+	if not pantry.is_empty():
+		return _eat_pantry()
+	_lair_say("Еды нет. Купи на базаре, собери с грядок или приготовь на кухне.")
 	return false
 
 
@@ -10089,6 +10119,7 @@ func _sleep() -> void:
 	var to_morning := not _clock_is_day()
 	_advance_clock_to(DAY_START if to_morning else NIGHT_START)
 	hunger = maxf(0.0, hunger - (5.0 if _has_furn("tahta") else 20.0))
+	Needs.water = maxf(0.0, Needs.water - 20.0)
 	if _has_furn("tahta"):
 		rested = true
 	if to_morning:
@@ -10588,6 +10619,7 @@ func _jail_day(skip_clock: bool = true) -> void:
 	if skip_clock:
 		_next_morning()
 	hunger = maxf(0.0, hunger - 25.0)
+	Needs.water = maxf(40.0, Needs.water)
 	var lost := bank / 10
 	bank -= lost
 	jail["days"] = int(jail["days"]) - 1
@@ -10794,6 +10826,8 @@ func _eat_pantry() -> bool:
 	var it: Dictionary = pantry[best]
 	pantry.remove_at(best)
 	hunger = minf(100.0, hunger + float(CROPS[it["id"]]["fill"]))
+	if it["id"] == "qovun":
+		Needs.water = minf(100.0, Needs.water + 30.0)
 	_save()
 	_lair_say("Съел из запасов: %s. Сытость %d." % [CROPS[it["id"]]["name"].to_lower(), int(hunger)])
 	return true
@@ -12399,6 +12433,7 @@ func _run_scenarios() -> void:
 	_new_run()
 	enemies = []
 	_reset_actor(Vector2(30.0, 30.0), false)
+	Needs.restore(null)
 	hunger = 50.0
 	_step(10.0)
 	var drained: bool = hunger < 50.0 - HUNGER_DRAIN * 9.0 and hunger > 50.0 - HUNGER_DRAIN * 14.0
