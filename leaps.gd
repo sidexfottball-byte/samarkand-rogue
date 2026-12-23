@@ -49,6 +49,8 @@ static func tick(g, dt: float) -> void:
 # Пробел на земле. true — вышло сальто или прыжок от стены, false — обычный перекат
 static func press(g, move: Vector2, aim: Vector2) -> bool:
 	var h = g.hero
+	if g.Vaults.gap(g, move.normalized() if move.length() >= 0.1 else Vector2.from_angle(h.face)):
+		return true
 	if not ready(h) or g.hero_drag != null:
 		return false
 	var dir: Vector2 = move.normalized() if move.length() >= 0.1 else h.pos.direction_to(aim)

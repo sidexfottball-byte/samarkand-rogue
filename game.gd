@@ -646,6 +646,7 @@ const Shop := preload("res://shop.gd")
 const Works := preload("res://works.gd")
 const Mask := preload("res://mask.gd")
 const Guild := preload("res://guild.gd")
+const Vaults := preload("res://vaults.gd")
 const Dress := preload("res://dress.gd")
 var dress = Dress.new()                            # наряды по сюжету
 var bounty = preload("res://bounty.gd").new()      # награда за голову и плакаты
@@ -744,6 +745,7 @@ func _ready() -> void:
 		Yard.restore(null)
 		Works.restore(null)
 		Guild.restore(null)
+		Vaults.restore(null)
 		Fest.restore(null)
 		Dwellers.restore(null)
 		Guide.restore(null)
@@ -1148,6 +1150,7 @@ func _apply_save(d: Dictionary) -> bool:
 	Yard.restore(d.get("yard", null))
 	Works.restore(d.get("works", null))
 	Guild.restore(d.get("guild", null))
+	Vaults.restore(d.get("vaults", null))
 	seized = d["seized"] if d.get("seized") is Dictionary else {}
 	return true
 
@@ -1159,7 +1162,7 @@ func _save() -> void:
 		return      # файл не прочитался: пустой игрой его не затираем
 	if mode == "lair":
 		_remember_stock_hand()
-	var data := JSON.stringify({"streets": streets.data(), "houses": houses.data(), "tutor": tutor.data(), "bank": bank + den.pending_price, "walls": wall_known, "own_purse": own_purse, "guests": guests, "runs": runs, "up": up, "day": daytime, "blades": blades_own, "scripts": scripts, "hunger": hunger, "clock": clock, "day_n": day_n, "rooms": rooms_open, "furn": furn_stock, "placed": placed, "rested": rested, "clothes": clothes_own, "worn": worn, "stash": stash, "heat": heat, "bounty": bounty.data(), "dress": dress.data(), "weak": Weak.data(), "mate": Mate.data(), "yard": Yard.data(), "works": Works.data(), "guild": Guild.data(), "seized": seized, "museum": museum.data(), "hot_stock": hot_stock, "hot_slots": hot_slots, "jail": jail, "beds": beds, "pantry": pantry, "garden_day": garden_day, "pen": _pen_with_walkers(), "dest": dest, "first_out": first_out, "seen": places_seen, "name": hero_name, "story": story, "diff": difficulty, "kit": kit, "kits": kits_own, "inv": stock_inv, "inventory_hand": stock_hand, "larder": larder, "furn_pos": furn_pos,"hall_v2":true, "decor": decor.slice(0, decor.size() - (1 if den.pending_price > 0 else 0)), "sling_start": true, "inspect": _inspect_data(), "smith": smithy.data(), "runes": runes.data(), "strangers": Strangers.data(), "fest": Fest.data(), "dwellers": Dwellers.data(), "guide": Guide.data(), "night": night.data()})
+	var data := JSON.stringify({"streets": streets.data(), "houses": houses.data(), "tutor": tutor.data(), "bank": bank + den.pending_price, "walls": wall_known, "own_purse": own_purse, "guests": guests, "runs": runs, "up": up, "day": daytime, "blades": blades_own, "scripts": scripts, "hunger": hunger, "clock": clock, "day_n": day_n, "rooms": rooms_open, "furn": furn_stock, "placed": placed, "rested": rested, "clothes": clothes_own, "worn": worn, "stash": stash, "heat": heat, "bounty": bounty.data(), "dress": dress.data(), "weak": Weak.data(), "mate": Mate.data(), "yard": Yard.data(), "works": Works.data(), "guild": Guild.data(), "vaults": Vaults.data(), "seized": seized, "museum": museum.data(), "hot_stock": hot_stock, "hot_slots": hot_slots, "jail": jail, "beds": beds, "pantry": pantry, "garden_day": garden_day, "pen": _pen_with_walkers(), "dest": dest, "first_out": first_out, "seen": places_seen, "name": hero_name, "story": story, "diff": difficulty, "kit": kit, "kits": kits_own, "inv": stock_inv, "inventory_hand": stock_hand, "larder": larder, "furn_pos": furn_pos,"hall_v2":true, "decor": decor.slice(0, decor.size() - (1 if den.pending_price > 0 else 0)), "sling_start": true, "inspect": _inspect_data(), "smith": smithy.data(), "runes": runes.data(), "strangers": Strangers.data(), "fest": Fest.data(), "dwellers": Dwellers.data(), "guide": Guide.data(), "night": night.data()})
 	# пишем рядом и подменяем: свет погас посреди записи — старое сохранение цело
 	var f := FileAccess.open(save_path + ".new", FileAccess.WRITE)
 	if f == null:
@@ -3109,7 +3112,8 @@ func _update_play(dt: float) -> void:
 	Mask.update(self)
 	Guild.input(self, dt)
 	_update_hero(dt)
-	parkour.update(self)
+	if not Vaults.catch(self):
+		parkour.update(self)
 	torch.update(self, dt)
 	for e: Enemy in enemies:
 		var start := e.pos
@@ -6489,6 +6493,9 @@ func _draw_hero() -> void:
 		return   # вор в укрытии: рисуется вместе с бочкой или фонтаном (_draw_hide_hero)
 	if GolemRide.on(h):
 		return   # на голове голема: рисуется вместе с ним (golem_ride.gd)
+	if h.ride != null and h.ride.get("how", "") == "hang":
+		Vaults.draw_hang(self)      # висит на краю или на перекладине
+		return
 	var style := _hero_style()
 	var anim := "idle"
 	var frame := 0

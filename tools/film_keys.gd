@@ -124,6 +124,11 @@ func _step(line: String) -> void:
 					break
 			g.town.last_at = Vector2(-1e6, -1e6)
 		"rob": g.Works.begin(g)
+		"vault":     # vault место [комната]
+			if not g.houses.on:
+				g.Vaults.go(g, w[1], g.hero.pos)
+			if w.size() > 2:
+				g.hero.pos = g.Vaults.at(g, g.Vaults.starts(w[1])[int(w[2])] + 0.7, 4.6)
 		"guild":     # guild come|call|duel|roofs — чужой вор, толпа, круг, побег
 			var U = g.Guild
 			if w[1] == "come": U.come(g)

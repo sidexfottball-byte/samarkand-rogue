@@ -29,6 +29,9 @@ static func start_ride(g, pts: Array, speed: float, how: String) -> void:
 static func ride(g, dt: float) -> void:
 	var h = g.hero
 	var r: Dictionary = h.ride
+	if r["how"] == "hang":
+		g.Vaults.hang(g, dt)
+		return
 	if h.faint_t > 0.0 and r["how"] == "roof":
 		h.moving = false
 		return

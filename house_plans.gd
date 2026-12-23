@@ -22,6 +22,7 @@ var beds: Array = []                # где спят
 var spots: Array = []               # где хозяин занят днём: [место, куда смотрит]
 var seats: Array = []               # гости: [место, кто: tea или bath]
 var exit_at := Vector2.ZERO         # клетка порога
+var vault_at := Vector2i.ZERO       # левый верхний угол тайника (vaults.gd)
 var floors: Array = []              # чем выложен пол каждой комнаты
 var rng := RandomNumberGenerator.new()
 
@@ -47,6 +48,7 @@ func draft(what: String, seed_n: int, work := "") -> void:
 		"mine": _yard()
 		"guild": _lair()
 		"roofs": _roofs()
+		"vault": _vault()
 	_settle()
 	def = {"rooms": rooms, "halls": halls, "carpets": [], "gate": Vector2i(-9, -9), "start": exit_at, "bell": Vector2(-9, -9), "brick": [], "pish": []}
 
@@ -135,6 +137,13 @@ func _roofs() -> void:
 	for r in load("res://guild.gd").ROOFS:
 		_room(r[0], r[1], r[2], r[3], "roof", OPEN)
 	exit_at = Vector2(rooms[-1][0] + 6.4, rooms[-1][1] + 2.6)
+
+
+# тайник: пол вырезан по буквам из vaults.gd
+func _vault() -> void:
+	for r in load("res://vaults.gd").boxes(trade):
+		_room(r[0], r[1], r[2], r[3], "vault")
+	exit_at = Vector2(0.95, 6.3)
 
 
 # глиняный дом: одна комната с печью и, может быть, чулан или спальня
@@ -326,6 +335,7 @@ func _settle() -> void:
 	for s in spots + seats:
 		s[0] += Vector2(d)
 	exit_at += Vector2(d)
+	vault_at += d
 
 
 # ---------- карта и картинка ----------
@@ -346,7 +356,7 @@ func build() -> void:
 func _paint() -> Image:
 	_busy.lock()
 	var N := F.T
-	var p: Dictionary = MINE if kind == "mine" else (LAIR if kind in ["guild", "roofs"] else WALLS[kind])
+	var p: Dictionary = MINE if kind == "mine" else (LAIR if kind in ["guild", "roofs"] else (load("res://vaults.gd").LOOK[trade] if kind == "vault" else WALLS[kind]))
 	var im := Image.create(W * N, H * N, false, Image.FORMAT_RGBA8)
 	im.fill(p["void"])
 	if kind == "roofs":
@@ -475,6 +485,7 @@ func _roof_stuff(im: Image, a: Vector2i, s: Vector2i, k: int, tone: Color) -> vo
 func _tile(im: Image, what: String, p: Dictionary, x: int, y: int) -> void:
 	match what:
 		"grass": F.meadow(im, x, y)
+		"vault": _flags(im, load("res://vaults.gd").LOOK[trade], x, y)
 		"yard": F.clay(im, Pix.PAL["mahalla"], x, y)
 		"marble", "carpet": F.marble(im, Pix.PAL["palace"], x, y)
 		"brick": F.bricks(im, Pix.PAL["shahizinda"], x, y, Color("2f7fa3"), 4)
@@ -487,6 +498,21 @@ func _tile(im: Image, what: String, p: Dictionary, x: int, y: int) -> void:
 					var c := im.get_pixel(u, v)
 					if c.g > c.r:
 						im.set_pixel(u, v, F.tone(Pix.PAL["mahalla"]["floor1"], 0.02))
+
+
+# каменные плиты тайника: крупные, сбитые, с тёмными швами
+static func _flags(im: Image, p: Dictionary, x: int, y: int) -> void:
+	var c: Color = F.tone(p["wall2"], -0.34)
+	for v in F.T:
+		for u in F.T:
+			var gx := x * F.T + u
+			var gy := y * F.T + v
+			var row := gy / 24
+			var col := (gx + (row % 2) * 15) / 30
+			var edge := gy % 24 == 0 or (gx + (row % 2) * 15) % 30 == 0
+			var lit := gy % 24 == 1 or (gx + (row % 2) * 15) % 30 == 1
+			var n := F.h(col, row, 41) * 0.16 + F.h(gx / 3, gy / 2, 43) * 0.08 - 0.12
+			im.set_pixel(gx, gy, F.tone(c, -0.38 if edge else n + (0.1 if lit else 0.0)))
 
 
 # голая глиняная стена с балками наверху
