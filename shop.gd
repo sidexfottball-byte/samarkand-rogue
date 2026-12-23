@@ -4,6 +4,7 @@ extends RefCounted
 # Слава от 0 до 100: честная цена и чистый товар поднимают, дорогая и краденое, которое узнали, роняют.
 # Работник: дешёвый подворовывает, с поручителем почти нет. Пропажу видно в книге; после заката можно пройти за ним до тайника.
 const TS := 48.0
+const Bosses := preload("res://bosses.gd")
 const Pix := preload("res://pix.gd")
 const Talk := preload("res://talk.gd")
 const Fest := preload("res://fest.gd")
@@ -380,7 +381,7 @@ static func _night(g, lot: Dictionary, home: bool, fresh_now: bool) -> void:
 	if int(s["wary"]) > 0 and randf() < 0.6:
 		kind = "guards"
 		s["wary"] = 0
-	elif rich(lot) > 220 and randf() < 0.3 * dog:
+	elif rich(lot) > 220 and randf() < 0.3 * dog and not Bosses.beaten.has("slums"):
 		kind = "bandits"
 	elif int(s["nights"]) > 5 and randf() < 0.06:
 		kind = "calf"

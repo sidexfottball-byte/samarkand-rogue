@@ -647,6 +647,7 @@ const Works := preload("res://works.gd")
 const Mask := preload("res://mask.gd")
 const Guild := preload("res://guild.gd")
 const Vaults := preload("res://vaults.gd")
+const Bosses := preload("res://bosses.gd")
 const Dress := preload("res://dress.gd")
 var dress = Dress.new()                            # наряды по сюжету
 var bounty = preload("res://bounty.gd").new()      # награда за голову и плакаты
@@ -746,6 +747,7 @@ func _ready() -> void:
 		Works.restore(null)
 		Guild.restore(null)
 		Vaults.restore(null)
+		Bosses.restore(null)
 		Fest.restore(null)
 		Dwellers.restore(null)
 		Guide.restore(null)
@@ -1151,6 +1153,7 @@ func _apply_save(d: Dictionary) -> bool:
 	Works.restore(d.get("works", null))
 	Guild.restore(d.get("guild", null))
 	Vaults.restore(d.get("vaults", null))
+	Bosses.restore(d.get("bosses", null))
 	seized = d["seized"] if d.get("seized") is Dictionary else {}
 	return true
 
@@ -1162,7 +1165,7 @@ func _save() -> void:
 		return      # файл не прочитался: пустой игрой его не затираем
 	if mode == "lair":
 		_remember_stock_hand()
-	var data := JSON.stringify({"streets": streets.data(), "houses": houses.data(), "tutor": tutor.data(), "bank": bank + den.pending_price, "walls": wall_known, "own_purse": own_purse, "guests": guests, "runs": runs, "up": up, "day": daytime, "blades": blades_own, "scripts": scripts, "hunger": hunger, "clock": clock, "day_n": day_n, "rooms": rooms_open, "furn": furn_stock, "placed": placed, "rested": rested, "clothes": clothes_own, "worn": worn, "stash": stash, "heat": heat, "bounty": bounty.data(), "dress": dress.data(), "weak": Weak.data(), "mate": Mate.data(), "yard": Yard.data(), "works": Works.data(), "guild": Guild.data(), "vaults": Vaults.data(), "seized": seized, "museum": museum.data(), "hot_stock": hot_stock, "hot_slots": hot_slots, "jail": jail, "beds": beds, "pantry": pantry, "garden_day": garden_day, "pen": _pen_with_walkers(), "dest": dest, "first_out": first_out, "seen": places_seen, "name": hero_name, "story": story, "diff": difficulty, "kit": kit, "kits": kits_own, "inv": stock_inv, "inventory_hand": stock_hand, "larder": larder, "furn_pos": furn_pos,"hall_v2":true, "decor": decor.slice(0, decor.size() - (1 if den.pending_price > 0 else 0)), "sling_start": true, "inspect": _inspect_data(), "smith": smithy.data(), "runes": runes.data(), "strangers": Strangers.data(), "fest": Fest.data(), "dwellers": Dwellers.data(), "guide": Guide.data(), "night": night.data()})
+	var data := JSON.stringify({"streets": streets.data(), "houses": houses.data(), "tutor": tutor.data(), "bank": bank + den.pending_price, "walls": wall_known, "own_purse": own_purse, "guests": guests, "runs": runs, "up": up, "day": daytime, "blades": blades_own, "scripts": scripts, "hunger": hunger, "clock": clock, "day_n": day_n, "rooms": rooms_open, "furn": furn_stock, "placed": placed, "rested": rested, "clothes": clothes_own, "worn": worn, "stash": stash, "heat": heat, "bounty": bounty.data(), "dress": dress.data(), "weak": Weak.data(), "mate": Mate.data(), "yard": Yard.data(), "works": Works.data(), "guild": Guild.data(), "vaults": Vaults.data(), "bosses": Bosses.data(), "seized": seized, "museum": museum.data(), "hot_stock": hot_stock, "hot_slots": hot_slots, "jail": jail, "beds": beds, "pantry": pantry, "garden_day": garden_day, "pen": _pen_with_walkers(), "dest": dest, "first_out": first_out, "seen": places_seen, "name": hero_name, "story": story, "diff": difficulty, "kit": kit, "kits": kits_own, "inv": stock_inv, "inventory_hand": stock_hand, "larder": larder, "furn_pos": furn_pos,"hall_v2":true, "decor": decor.slice(0, decor.size() - (1 if den.pending_price > 0 else 0)), "sling_start": true, "inspect": _inspect_data(), "smith": smithy.data(), "runes": runes.data(), "strangers": Strangers.data(), "fest": Fest.data(), "dwellers": Dwellers.data(), "guide": Guide.data(), "night": night.data()})
 	# пишем рядом и подменяем: свет погас посреди записи — старое сохранение цело
 	var f := FileAccess.open(save_path + ".new", FileAccess.WRITE)
 	if f == null:
@@ -2167,7 +2170,7 @@ func _props_palace() -> void:
 
 
 func _enemies_palace() -> void:
-	if story.get("ending", "") == "":
+	if story.get("ending", "") == "" and not Bosses.beaten.has("palace"):
 		var z := _enemy("guard", 26.0, 10.2, [Vector2(26.0, 10.2), Vector2(38.0, 10.2)])
 		z.boss = "zulmat"
 		z.style = "emir"
@@ -2678,6 +2681,8 @@ const CHANGER_SPILL := 50
 
 
 func _boss_changer() -> void:
+	if town != null and Bosses.beaten.get("bazaar", "") == "force":
+		return      # меняла побит и уехал
 	var c := _enemy("guard", 34.5, 11.6, [Vector2(34.5, 11.6)], PI / 2.0)
 	c.boss = "changer"
 	c.style = "changer"
@@ -2690,6 +2695,8 @@ func _boss_changer() -> void:
 
 
 func _boss_captain() -> void:
+	if town != null and Bosses.beaten.get("registan", "") == "force":
+		return
 	var c := _enemy("watch", 20.5, 22.0, [Vector2(20.5, 22.0), Vector2(43.5, 22.0), Vector2(43.5, 34.4), Vector2(20.5, 34.4)])
 	c.boss = "captain"
 	c.style = "captain"
@@ -3131,6 +3138,7 @@ func _update_play(dt: float) -> void:
 		Shop.street(self, dt)
 		Works.update(self, dt)
 		Guild.street(self, dt)
+		Bosses.watch(self)
 	elif lvl.key == "deep":
 		deep.update(self, dt)
 	elif houses.on:
@@ -3606,7 +3614,7 @@ func _behind_angle() -> float:
 
 # можно убрать тихо: стражник не в погоне, не насторожен, вор у него за спиной и достаёт
 func _can_takedown(e: Enemy) -> bool:
-	if e.dead or _is_civ(e) or e.state == "chase" or e.alert >= 0.95 or hero.dead:
+	if e.dead or _is_civ(e) or e.state == "chase" or e.alert >= 0.95 or hero.dead or e.job.has("bossy"):
 		return false
 	var w := _weapon_def()
 	if w["kind"] != "melee":
@@ -4521,7 +4529,7 @@ func _interact_target(include_house := false) -> Dictionary:
 			return doorway
 	# обезоружить: стражник замахивается рядом
 	for e: Enemy in enemies:
-		if e.dead or not e.armed:
+		if e.dead or not e.armed or e.job.has("bossy"):
 			continue
 		if e.windup > 0.0 and e.pos.distance_to(h.pos) < 110.0:
 			return {"type": "disarm", "obj": e, "label": "Обезоружить"}
@@ -7168,7 +7176,7 @@ func draw_hud(c: CanvasItem) -> void:
 	if lvl.key == "deep":
 		deep.draw_hud(self, c)
 	elif chasing > 0:
-		c.draw_string(f, Vector2(0, 140 if hs != "" or lvl.key == "school" else 108), "" if not Guild.show.is_empty() else "ПОГОНЯ", HORIZONTAL_ALIGNMENT_CENTER, 1280.0, 26, Color("ff5a4a"))
+		c.draw_string(f, Vector2(0, 140 if hs != "" or lvl.key == "school" else 108), "" if not Guild.show.is_empty() or not Bosses.F.is_empty() else "ПОГОНЯ", HORIZONTAL_ALIGNMENT_CENTER, 1280.0, 26, Color("ff5a4a"))
 	# сообщение: одно, самое свежее, внизу между панелями
 	if mode == "play" and not msgs.is_empty() and Talk.on == null:
 		var m: Dictionary = msgs[msgs.size() - 1]
@@ -7185,6 +7193,7 @@ func draw_hud(c: CanvasItem) -> void:
 	if mode == "play":
 		Yard.draw_hud(self, c, f)
 		Guild.draw_hud(self, c, f)
+		Bosses.draw_hud(self, c, f)
 		Talk.draw(self, c, f)
 	# курсор-прицел
 	if live and mode == "play" and hero.trade == null and Talk.on == null and pause.open == "" and not pause.is_game_paused() and not hero.dead:
@@ -11838,6 +11847,7 @@ func _run_scenarios() -> void:
 	Fest.off = true
 	Works.off = true
 	Guild.off = true
+	Bosses.off = true
 	var out := []
 	for a in OS.get_cmdline_user_args():
 		if a.begins_with("--only="):

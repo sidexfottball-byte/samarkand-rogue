@@ -1,0 +1,199 @@
+extends RefCounted
+# Пять боссов: --scn --district=city --only=bosses_test
+# Бот играет настоящими нажатиями: видит красное на полу, уходит, бьёт, когда босс открыт.
+# Каждого проходит дважды: силой и хитростью (вещь из тайника).
+static var g
+static var B
+static var bad := []
+static var hurt := 0
+
+
+static func _ok(what: String, good: bool, more = "") -> void:
+	if not good:
+		bad.append("%s %s" % [what, str(more)])
+
+
+static func _tick() -> void:
+	g.time += 1.0 / 60.0
+	if g.Talk.on != null:
+		g.Talk.choose(g, 0)
+	g._update_play(1.0 / 60.0)
+	for k in ["roll", "throw", "interact", "attack"]:
+		g.inp[k] = false
+	if g.hero.hp < 4:
+		hurt += 4 - g.hero.hp
+		g.hero.hp = 4
+
+
+static func _risk(p: Vector2) -> float:
+	var r := 0.0
+	for m in B.F["marks"]:
+		if m.get("dmg", 1) == 0 and m["kind"] != "line":
+			continue
+		for d in [Vector2.ZERO, Vector2(16, 0), Vector2(-16, 0), Vector2(0, 16), Vector2(0, -16)]:
+			if B.inside(m, p + d):
+				r += 1.0
+	if B.F["beam"] != -1.0:
+		var e = B.F["e"]
+		var v: Vector2 = p - e.pos
+		var ahead: float = angle_difference(B.F["beam"], v.angle()) * B.F["turn"]
+		if ahead > -0.15 and ahead < 1.1:
+			r += 1.5 - ahead
+	return r
+
+
+# куда шагнуть, чтобы не стоять под ударом
+static func _dodge() -> Vector2:
+	var h = g.hero
+	var best := Vector2.ZERO
+	var least: float = _risk(h.pos)
+	if least <= 0.0:
+		return Vector2.ZERO
+	least += 9.0
+	for far: float in [50.0, 90.0, 140.0, 200.0]:
+		for k in 16:
+			var v := Vector2.from_angle(k * TAU / 16.0)
+			var p: Vector2 = h.pos + v * far
+			if g._blocked(p, 14.0) or g._prop_pen(p, 14.0) > 0.0 or g._blocked(h.pos + v * 26.0, 12.0):
+				continue
+			var r := _risk(p) + far * 0.004
+			if r < least:
+				least = r
+				best = v
+	return best
+
+
+static func _enter(key: String) -> void:
+	if g.houses.on:
+		g.houses.leave(g, g.houses.home["at"], true)
+	B.go(g, key, g.hero.pos)
+	g.hero.hp = 9
+	g.hero.faint_t = 0.0
+
+
+static func _aim(at: Vector2) -> void:
+	g.inp["aim"] = (at - g.hero.pos).normalized()
+
+
+static func _force(key: String) -> void:
+	B.beaten.erase(key)
+	_enter(key)
+	hurt = 0
+	var e = B.F["e"]
+	var seen := {}
+	var t := 0
+	while t < 60 * 150 and not B.F.is_empty() and B.F["over"] == "":
+		t += 1
+		seen[B.F["step"]] = true
+		var h = g.hero
+		var dodge := _dodge()
+		var foe = e
+		for m in B.F["men"]:
+			if not m.dead and not m.gone and m.pos.distance_to(h.pos) < 120.0:
+				foe = m
+		var to: Vector2 = foe.pos - h.pos
+		_aim(foe.pos)
+		if dodge != Vector2.ZERO:
+			g.inp["move"] = dodge
+			if t % 30 == 0:
+				g.inp["roll"] = true
+		else:
+			var open: bool = foe != e or B.F["step"] in ["dizzy", "rest", "greed", "relight", "stars", "throw"]
+			var want := 52.0 if open else 150.0
+			if t < 60 * 24:            # сперва держится далеко, потом вплотную: так видны все повадки
+				open = false
+				want = 270.0 if t < 60 * 18 else 60.0
+			g.inp["move"] = to.normalized() if to.length() > want else (Vector2.ZERO if open else -to.normalized() * 0.6)
+			if t > 60 * 24 and to.length() < 70.0 and B.F["step"] != "guard" and t % 14 == 0:
+				g.inp["attack"] = true
+		_tick()
+	_ok(key + " силой", B.beaten.get(key, "") == "force", [e.hp, t / 60, B.F.get("step", "?")])
+	print("BOSS %s сила: %d с, ударов по герою %d, повадки %s" % [key, t / 60, hurt, seen.keys()])
+	_finish(key, "force")
+
+
+static func _finish(key: String, how: String) -> void:
+	g.inp["move"] = Vector2.ZERO
+	var coins: int = g.hero.coins
+	for k in 200:
+		_tick()
+	if key == "palace":
+		_ok("перстень " + how, g.pending_ending != "" and B.F.get("ring", false), g.pending_ending)
+	else:
+		_ok(key + " награда " + how, g.hero.coins > coins - 1 and B.F.get("win", 0.0) > 0.0, g.hero.coins - coins)
+	var open := false
+	for p in g.props:
+		if p["name"] == "sill" and p["kind"] == "use":
+			open = true
+	_ok(key + " дверь открыта", open)
+
+
+static func _use(name: String) -> bool:
+	for p in g.props:
+		if p["name"] == name and p["kind"] == "use":
+			g.hero.pos = p["pos"] + Vector2(-20 if name == "boss_winch" else 0, 30)
+			g.inp["move"] = Vector2.ZERO
+			g.hero.hurt_t = 0.0
+			g.hero.numb_t = 0.0
+			g.inp["interact"] = true
+			_tick()
+			return true
+	return false
+
+
+static func _trick(key: String) -> void:
+	B.beaten.erase(key)
+	g.Vaults.got.erase(key)
+	_enter(key)
+	_ok(key + " без вещи не пускает", not _use("boss_desk") and not _use("boss_winch"))
+	g.houses.leave(g, g.houses.home["at"], true)
+	g.Vaults.got[key] = true
+	_enter(key)
+	hurt = 0
+	for k in 100:
+		_tick()
+	if key == "palace":
+		_ok("лебёдка отперта", _use("boss_winch") and B.F.get("open", false))
+		B.F["e"].pos = B.F["lamp_at"]
+		_ok("лебёдка дёрнута", _use("boss_winch"))
+		for k in 60:
+			B.F["e"].pos = B.F["lamp_at"] if B.F["over"] == "" else B.F["e"].pos
+			_tick()
+	else:
+		_ok(key + " место для вещи", _use("boss_desk"))
+	_ok(key + " хитростью", B.beaten.get(key, "") == "trick", B.F.get("over", "?"))
+	_finish(key, "trick")
+
+
+static func run(game) -> String:
+	g = game
+	B = g.Bosses
+	bad = []
+	g.save_path = "user://bosses_test.json"
+	g.city_on = true
+	g.dest = "home"
+	g.day_n = 6
+	g.daytime = true
+	g.clock = 300.0
+	g.jail = null
+	g.god = false
+	g.houses.reset()
+	g._new_run()
+	g.mode = "play"
+	seed(5)
+	g.hero.pets = []
+	for key: String in B.LIST:
+		g.story["ending"] = ""
+		g.pending_ending = ""
+		_force(key)
+		g.pending_ending = ""
+		_trick(key)
+	if g.houses.on:
+		g.houses.leave(g, g.houses.home["at"], true)
+	var saved: Dictionary = JSON.parse_string(JSON.stringify(B.data()))
+	B.restore(saved)
+	_ok("сохранение", B.beaten.size() == 5, B.beaten)
+	B.restore(null)
+	_ok("старое сохранение", B.beaten.is_empty())
+	g.pending_ending = ""
+	return "bosses ok=%s %s" % [str(bad.is_empty()), " | ".join(bad)]

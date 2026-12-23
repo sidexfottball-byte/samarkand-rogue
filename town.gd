@@ -275,6 +275,7 @@ func _fill_cell(g, c: Dictionary) -> void:
 	preload("res://band.gd").fill(g, self, c)
 	preload("res://works.gd").fill(g, c["id"])
 	preload("res://vaults.gd").fill(g, c["id"])
+	preload("res://bosses.gd").fill(g, c["id"])
 	g.day_n = today
 	g.build_off = Vector2.ZERO
 	c["props"] = g.props

@@ -18,8 +18,9 @@ const Shop := preload("res://shop.gd")
 const Works := preload("res://works.gd")
 const Guild := preload("res://guild.gd")
 const Vaults := preload("res://vaults.gd")
+const Bosses := preload("res://bosses.gd")
 
-const NAMES := {"poor": "Дом бедняка", "upper": "Дом с балаханой", "rich": "Дом богача", "tea": "Чайхана", "bath": "Баня", "mine": "Твой двор", "site": "Стройка", "ruin": "Разбитый дом", "guild": "Дом гильдии воров", "roofs": "Крыши Трущоб", "vault": "Старый лаз"}
+const NAMES := {"poor": "Дом бедняка", "upper": "Дом с балаханой", "rich": "Дом богача", "tea": "Чайхана", "bath": "Баня", "mine": "Твой двор", "site": "Стройка", "ruin": "Разбитый дом", "guild": "Дом гильдии воров", "roofs": "Крыши Трущоб", "vault": "Старый лаз", "boss": "Зал"}
 # вид дома может задать фасад (city.gd: kind, door): тогда снаружи и внутри одно и то же, а дверь уже нарисована
 const LOOKS := {"poor": "poor", "balahana": "upper", "town": "upper", "rich": "rich", "tea": "tea", "bath": "bath"}
 const DOORS := {"poor": "door_poor", "rich": "door_rich", "tea": "door_tea", "bath": "door_bath"}
@@ -267,6 +268,8 @@ func draw_street(g, c: CanvasItem) -> void:
 func title() -> String:
 	if on and home["kind"] == "vault":
 		return Vaults.SETS[home["trade"]]["name"]
+	if on and home["kind"] == "boss":
+		return Bosses.LIST[home["trade"]]["hall"]
 	return NAMES[home["kind"]] if on else ""
 
 
@@ -346,6 +349,8 @@ func enter(g, d: Dictionary, by_roof := false) -> void:
 		Guild.enter(g)
 	elif d["kind"] == "vault":
 		Vaults.enter(g)
+	elif d["kind"] == "boss":
+		Bosses.enter(g)
 	g._bake_light()
 	_dry(g)
 	g._sfx("door", null, 0.0)
@@ -357,7 +362,7 @@ func enter(g, d: Dictionary, by_roof := false) -> void:
 		else:
 			cop_t = 3.0
 			g._say("Стража видела, куда ты нырнул!", 3.0)
-	elif d["kind"] in ["mine", "guild", "roofs", "vault"]:
+	elif d["kind"] in ["mine", "guild", "roofs", "vault", "boss"]:
 		pass
 	elif d["kind"] == "bath":
 		g._say("В бане все без оружия: банщик забрал твоё.", 3.5)
@@ -423,6 +428,7 @@ func leave(g, to := Vector2.INF, quiet := false) -> void:
 		h.weapon = run["weapon"]
 	g._leave_everything()
 	Vaults.leave(g)
+	Bosses.leave(g)
 	Yard.building = false
 	dropped[home["id"]] = g.props.filter(func(p): return p.get("bag_kind", "") != "" and not p["taken"])
 	g.town = town
@@ -476,6 +482,7 @@ func draw_low(g, c: CanvasItem) -> void:
 		Yard.draw_floor(g, c)
 	Guild.draw_low(g, c)
 	Vaults.draw_low(g, c)
+	Bosses.draw_low(g, c)
 	for f in flat:
 		Art.spr(c, f[1], f[0]["pos"] + Vector2(0, f[2]), int(f[0].get("frame", 0)))
 		if f[1] in ["pool", "hauz"]:
@@ -916,7 +923,7 @@ func _man(g, style: String, at: Vector2, step: String, role: String):
 
 
 func _people(g) -> void:
-	if home["kind"] in ["mine", "guild", "roofs", "vault"]:
+	if home["kind"] in ["mine", "guild", "roofs", "vault", "boss"]:
 		return
 	var day: bool = g._clock_is_day()
 	var kind: String = home["kind"]
@@ -1139,7 +1146,7 @@ func hear(g, at: Vector2, tiles: float) -> void:
 
 # чужой ли это дом прямо сейчас: чайхана и баня днём для всех
 func private(g) -> bool:
-	return not home["kind"] in ["mine", "guild", "roofs", "vault"] and not (home["kind"] == "bath" or home["kind"] == "tea" and g._clock_is_day())
+	return not home["kind"] in ["mine", "guild", "roofs", "vault", "boss"] and not (home["kind"] == "bath" or home["kind"] == "tea" and g._clock_is_day())
 
 
 func _host_says(g, line: String) -> void:
@@ -1356,6 +1363,7 @@ func update(g, dt: float) -> void:
 		Shop.update(g, dt)
 	Guild.update(g, dt)
 	Vaults.update(g, dt)
+	Bosses.update(g, dt)
 	if home.is_empty():
 		return
 	var h = g.hero
@@ -1449,6 +1457,7 @@ func draw_high(g, c: CanvasItem) -> void:
 		Yard.draw_high(g, c)
 	Guild.draw_high(g, c)
 	Vaults.draw_high(g, c)
+	Bosses.draw_high(g, c)
 	if home["kind"] != "bath":
 		return
 	if Pix.Props.has("puff"):

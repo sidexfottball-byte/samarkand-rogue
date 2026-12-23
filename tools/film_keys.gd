@@ -124,6 +124,12 @@ func _step(line: String) -> void:
 					break
 			g.town.last_at = Vector2(-1e6, -1e6)
 		"rob": g.Works.begin(g)
+		"boss":      # boss место [вещь]: зал босса, со второй буквой item вещь из тайника уже есть
+			if w.size() > 2:
+				g.Vaults.got[w[1]] = true
+			g.Bosses.go(g, w[1], g.hero.pos)
+			g.god = true
+		"bosshp": g.Bosses.F["e"].hp = int(w[1])
 		"vault":     # vault место [комната]
 			if not g.houses.on:
 				g.Vaults.go(g, w[1], g.hero.pos)

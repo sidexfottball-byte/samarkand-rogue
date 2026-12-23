@@ -1,0 +1,1163 @@
+extends RefCounted
+# Пять боссов города. У каждого свой зал, своя повадка и два пути: силой или хитростью.
+#   Сила: каждый удар сперва виден на полу (красный круг, клин или полоса), потом бьёт. Устал или попался — стой и бей.
+#   Хитрость: вещь со дна тайника (vaults.gd). В зале есть место, куда её положить.
+# Зал — дом изнутри (houses.gd, kind "boss"). Бой идёт, пока F не пуст.
+const TS := 48.0
+const Pix := preload("res://pix.gd")
+const Art := preload("res://vault_art.gd")
+const Vaults := preload("res://vaults.gd")
+const Places := preload("res://places.gd")
+const Strangers := preload("res://strangers.gd")
+const Talk := preload("res://talk.gd")
+const W := 22
+const H := 12
+const LIST := {
+	"bazaar": {"hall": "Дом менялы", "name": "Меняла Абдулла-бай", "style": "changer", "wid": "mace", "armed": false, "hp": 16, "at": Vector2(28.6, 11.3), "floor": "planks",
+		"cry": "Моё серебро! Нукеры, вора держи!", "use": "Положить двойную книгу на стол"},
+	"registan": {"hall": "Караульня", "name": "Начальник ночной стражи", "style": "captain", "wid": "sabre", "armed": true, "hp": 22, "at": Vector2(55.0, 19.2), "floor": "tile",
+		"cry": "Сам пришёл. Удобно.", "use": "Показать приказ с печатью"},
+	"slums": {"hall": "Берлога атамана", "name": "Атаман Кара-Буран", "style": "bandit", "wid": "sabre", "armed": true, "hp": 20, "at": Vector2(57.0, 30.4), "floor": "clay",
+		"cry": "Один? Ко мне? Уважаю. Режь его!", "use": "Высыпать утаённую долю"},
+	"observatory": {"hall": "Зал звездочёта", "name": "Звездочёт эмира", "style": "elder", "wid": "dagger", "armed": false, "hp": 16, "at": Vector2(28.0, 5.4), "floor": "marble",
+		"cry": "Звёзды сказали: сегодня ты сгоришь.", "use": "Вставить кривую линзу"},
+	"palace": {"hall": "Тронный зал", "name": "Зулмат-бек", "style": "emir", "wid": "sabre", "armed": true, "hp": 30, "at": Vector2(-1, -1), "floor": "marble",
+		"cry": "Сын Данияла. Я ждал тебя с той ночи.", "use": "Отпереть лебёдку крюком"},
+}
+const PAY := {"bazaar": [160, 220], "registan": [90, 60], "slums": [110, 140], "observatory": [90, 90], "palace": [0, 0]}      # силой, хитростью
+
+static var off := false            # в проверках Зулмат-бек в зал не зовёт
+static var beaten := {}            # ключ -> "force" или "trick"
+static var lost := {}              # сколько раз проиграл
+static var F := {}                 # идёт бой
+
+
+static func restore(d) -> void:
+	beaten = {}
+	lost = {}
+	F = {}
+	if d is Dictionary:
+		for k: Variant in d.get("beaten", {}):
+			if LIST.has(str(k)):
+				beaten[str(k)] = "trick" if str(d["beaten"][k]) == "trick" else "force"
+		for k: Variant in d.get("lost", {}):
+			if LIST.has(str(k)):
+				lost[str(k)] = int(d["lost"][k])
+
+
+static func data() -> Dictionary:
+	return {"beaten": beaten, "lost": lost}
+
+
+static func on(g) -> bool:
+	return not F.is_empty() and g.houses.on
+
+
+static func at(g, x: float, y: float) -> Vector2:
+	return (Vector2(g.houses.plan.vault_at) + Vector2(x, y)) * TS
+
+
+# ---------- вход ----------
+
+static func fill(g, id: String) -> void:
+	if not LIST.has(id) or LIST[id]["at"].x < 0.0 or beaten.has(id):
+		return
+	var b: Dictionary = LIST[id]
+	var spot := preload("res://fest.gd")._free(g, b["at"].x, b["at"].y, 30.0)
+	if spot.x < 0.0:
+		return
+	var p := Places._use(g, "boss_gate", spot.x, spot.y, [[Vector2(0, -8), 16.0]], "Войти: %s" % b["hall"], func(gm, q): _knock(gm, id, q["pos"] + Vector2(0, 30)))
+	p["draw"] = func(c, q):
+		Pix.shadow(c, q["pos"] + Vector2(0, -2), 34.0, 0.4)
+		Art.spr(c, "gate:" + id, q["pos"] + Vector2(0, 2))
+	p["glow"] = func(): return [p["pos"] + Vector2(0, -40), 130.0, 0.6 + 0.08 * sin(g.time * 4.0), Color(1.0, 0.6, 0.35)]
+
+
+# первый раз дверь спрашивает: внутри бой
+static func _knock(g, id: String, back: Vector2) -> void:
+	if beaten.has(id):
+		g._say("Дом пуст, хозяина больше нет.", 3.0)
+		return
+	var b: Dictionary = LIST[id]
+	var opts := [{"t": "Войти", "act": func():
+		go(g, id, back)
+		return ""}, {"t": "Не сейчас", "act": func(): return ""}]
+	var hint := "За дверью %s." % b["name"]
+	if Vaults.got.has(id):
+		hint += " %s при тебе: можно хитростью." % Vaults.SETS[id]["what"]
+	elif lost.get(id, 0) > 0 or beaten.is_empty():
+		hint += " Говорят, его слабость спрятана на дне старого лаза: %s." % Vaults.SETS[id]["name"]
+	Talk.open(g, null, b["hall"], b["style"], hint, opts)
+
+
+static func go(g, key: String, back: Vector2) -> void:
+	g.houses.enter(g, {"id": "boss_" + key, "cell": key, "seed": 5, "kind": "boss", "trade": key, "at": back, "site": [], "painted": false, "base": back})
+
+
+# Зулмат-бек заметил вора во дворце: дальше только тронный зал
+static func watch(g) -> void:
+	if off or g.town == null or g.houses.on or beaten.has("palace"):
+		return
+	for e in g.enemies:
+		if e.boss == "zulmat" and not e.dead and not e.gone and not e.robbed and e.state == "chase" and e.pos.distance_to(g.hero.pos) < 420.0:
+			go(g, "palace", g.hero.pos)
+			return
+
+
+static func enter(g) -> void:
+	var key: String = g.houses.home["trade"]
+	var b: Dictionary = LIST[key]
+	F = {"key": key, "name": b["name"], "t": 0.0, "step": "talk", "st": 0.0, "phase": 1, "marks": [], "over": "", "n": 0, "props": {}, "rest": 0.0, "stun": 0.0, "dark": 0.0, "beam": -1.0,
+		"men": [], "last": "", "hits": 0, "cd": {}, "win": 0.0}
+	for x: float in [4.6, 17.4]:
+		for y: float in [4.2, 9.0]:
+			var u := _u(g, x, y)
+			g._prop("pillar", u.x, u.y, [[Vector2(0, -6), 20.0]], true)
+	for x: float in [2.0, 8.0, 14.0, 20.0]:
+		var u := _u(g, x, 0.9)
+		var p: Dictionary = g._prop("lampstand", u.x, u.y, [[Vector2(0, -4), 10.0]], true)
+		g.lamps.append(Vector4(p["pos"].x, p["pos"].y - 60.0, 420.0, 1.0))
+	var at0 := _u(g, 11.0, 3.6)
+	var e = g._enemy("guard", at0.x, at0.y, [], PI / 2.0)
+	e.gang = true
+	e.robbed = true
+	e.style = b["style"]
+	e.nm = b["name"]
+	e.wid = b["wid"]
+	e.armed = b["armed"]
+	e.hp = int(b["hp"])
+	e.state = "patrol"
+	e.job = {"brain": brain, "ward": ward, "end": end, "draw": draw_boss, "big": true, "bossy": true}
+	F["e"] = e
+	F["full"] = e.hp
+	match key:
+		"bazaar": _set_bazaar(g)
+		"registan": _set_registan(g)
+		"observatory": _set_observatory(g)
+		"palace": _set_palace(g)
+	_trick_spot(g)
+	_exit(g, false)
+	g._say(b["name"] + ": «" + b["cry"] + "»", 4.0)
+	g._sfx("bars", null, 0.0)
+
+
+static func _u(g, x: float, y: float) -> Vector2:
+	return Vector2(g.houses.plan.vault_at) + Vector2(x, y)
+
+
+static func _exit(g, open: bool) -> void:
+	for p in g.props:
+		if p["name"] == "sill":
+			p["kind"] = "use" if open else "deco"
+
+
+static func leave(_g) -> void:
+	if not F.is_empty() and F["over"] == "":
+		lost[F["key"]] = int(lost.get(F["key"], 0)) + 1
+	F = {}
+
+
+# место для вещи из тайника: дальний угол зала, туда ещё надо дойти под ударами
+static func _trick_spot(g) -> void:
+	var key: String = F["key"]
+	if key == "palace":
+		return                 # там лебёдка
+	var u := _u(g, 11.0, 1.7)
+	var have := Vaults.got.has(key)
+	var p := Places._use(g, "boss_desk", u.x, u.y, [[Vector2(-16, -4), 16.0], [Vector2(16, -4), 16.0]], LIST[key]["use"], func(gm, _p): trick(gm))
+	if not have:
+		p["kind"] = "deco"
+	p["draw"] = func(c, q):
+		if key == "observatory":
+			Pix.spr(c, "astrolabe", q["pos"], 3)
+		else:
+			Pix.spr(c, "table", q["pos"], 3)
+		if F.get("over", "") == "trick":
+			Art.spr(c, Vaults.SETS[key]["item"], q["pos"] + Vector2(0, -34))
+	p["glow"] = func(): return [p["pos"], 150.0, 0.8, Color(1.0, 0.86, 0.5)] if p["kind"] == "use" else []
+
+
+# ---------- удары, которые видно заранее ----------
+
+# вид: circle {at, r}, cone {at, dir, len, half}, line {at, dir, len, wide}; max — через сколько бьёт
+static func mark(g, kind: String, m: Dictionary) -> Dictionary:
+	m["kind"] = kind
+	m["t"] = 0.0
+	F["marks"].append(m)
+	if m.get("cry", "") != "":
+		g._sfx(m["cry"], m["at"], -4.0)
+	return m
+
+
+static func inside(m: Dictionary, p: Vector2) -> bool:
+	var v: Vector2 = p - m["at"]
+	match m["kind"]:
+		"circle": return Vector2(v.x, v.y * 1.2).length() < m["r"] + 8.0
+		"cone": return v.length() < m["len"] + 8.0 and absf(angle_difference((m["dir"] as Vector2).angle(), v.angle())) < m["half"]
+	var along := v.dot(m["dir"])
+	return along > -14.0 and along < m["len"] + 10.0 and absf(v.dot((m["dir"] as Vector2).orthogonal())) < m["wide"] * 0.5 + 8.0
+
+
+static func _marks(g, dt: float) -> void:
+	var keep := []
+	for m in F["marks"]:
+		m["t"] += dt
+		if m["t"] < m["max"]:
+			keep.append(m)
+			continue
+		if F["over"] != "":
+			continue
+		if m.has("done"):
+			m["done"].call(m)
+		var from: Vector2 = m["at"]
+		if inside(m, g.hero.pos) and (not m.get("low", false) or g.Leaps.lift(g.hero) < 20.0) and not (m.get("shade", false) and not g._los(from, g.hero.pos)):
+			if m.get("dmg", 1) > 0:
+				g._hurt_hero(int(m.get("dmg", 1)), from if m["kind"] != "circle" else from + Vector2(0, 1))
+			if m.has("caught"):
+				m["caught"].call()
+	F["marks"] = keep
+
+
+static func _to(step: String) -> void:
+	F["step"] = step
+	F["st"] = 0.0
+
+
+static func _go(g, e, to: Vector2, speed: float, dt: float) -> bool:
+	var v: Vector2 = to - e.pos
+	if v.length() < 6.0:
+		return true
+	var was: Vector2 = e.pos
+	e.pos = g._slide(e.pos, v.normalized() * minf(speed * dt, v.length()), 14.0)
+	e.moving = e.pos.distance_to(was) > 0.05
+	e.face = lerp_angle(e.face, v.angle(), minf(1.0, dt * 9.0))
+	if not e.moving:      # упёрся в столб: обходит
+		e.pos = g._slide(e.pos, v.normalized().orthogonal() * speed * dt, 14.0)
+		e.moving = true
+	return false
+
+
+# рывок по прямой: true — врезался
+static func _dash(g, e, dir: Vector2, speed: float, dt: float) -> bool:
+	var was: Vector2 = e.pos
+	e.pos = g._slide(e.pos, dir * speed * dt, 14.0)
+	e.moving = true
+	e.face = dir.angle()
+	if int(F["st"] * 20.0) % 2 == 0:
+		g.juice.dust(e.pos, 1, -dir, 1.0)
+	return (e.pos - was).dot(dir) < speed * dt * 0.6
+
+
+static func _dizzy(g, e, long: float, word: String) -> void:
+	F["rest"] = long
+	_to("dizzy")
+	g.shake = 0.35
+	g._sfx("crash", e.pos, -2.0)
+	g._float(word, e.pos + Vector2(-40, -120), Color("ffe08a"))
+	g.juice.dust(e.pos, 10, Vector2.ZERO, 1.3)
+
+
+static func _swing(g, e, dir: Vector2, reach: float, long := 0.3) -> void:
+	e.swing = long
+	e.face = dir.angle()
+	g._sfx("sw_heavy", e.pos, 0.0, 0.08)
+	g.fx.smear.swing(g, e, "sabre", reach, dir.angle(), 2.2, 1.0, 0.24, 26.0)
+
+
+static func _call_men(g, n: int, style: String, wid: String) -> void:
+	for k in n:
+		var u := _u(g, 2.4 if k % 2 == 0 else 19.6, 7.0 + k / 2)
+		var m = Places.gang(g, u.x, u.y, [])
+		if m == null:
+			m = g.enemies[-1]
+		m.style = style
+		m.wid = wid
+		m.hp = 3
+		m.robbed = true
+		m.state = "chase"
+		m.alert = 1.0
+		m.last_seen = g.hero.pos
+		m.jump = 0.45
+		F["men"].append(m)
+		g.fx.smoke(m.pos, 6, Color(0.8, 0.7, 0.6, 0.6))
+
+
+# ---------- голова босса ----------
+
+static func brain(g, e, dt: float) -> void:
+	if F.is_empty() or F["e"] != e:
+		return
+	F["st"] += dt
+	e.swing = maxf(0.0, e.swing - dt)
+	var h = g.hero
+	var to: Vector2 = h.pos - e.pos
+	if F["over"] != "":
+		_after(g, e, dt)
+		return
+	if F["step"] == "talk":
+		e.face = to.angle()
+		if F["st"] > 1.5:
+			e.state = "chase"
+			_to("walk")
+		return
+	if F["step"] == "dizzy":
+		if F["st"] > F["rest"]:
+			_to("walk")
+		return
+	if F["step"] == "rest":
+		e.face = lerp_angle(e.face, to.angle(), minf(1.0, dt * 3.0))
+		if F["st"] > F["rest"]:
+			_to("walk")
+		return
+	# половина жизни: вторая повадка
+	var share: float = float(e.hp) / F["full"]
+	if F["phase"] == 1 and share <= (0.66 if F["key"] == "palace" else 0.5):
+		F["phase"] = 2
+		_turn(g, e)
+		return
+	if F["phase"] == 2 and F["key"] == "palace" and share <= 0.33:
+		F["phase"] = 3
+		_turn(g, e)
+		return
+	match F["key"]:
+		"bazaar": _changer(g, e, dt, to)
+		"registan": _captain(g, e, dt, to)
+		"slums": _ataman(g, e, dt, to)
+		"observatory": _stargazer(g, e, dt, to)
+		"palace": _emir(g, e, dt, to)
+
+
+static func _rest(t: float) -> void:
+	F["rest"] = t
+	_to("rest")
+
+
+# смена повадки: крик, на миг неуязвим
+static func _turn(g, e) -> void:
+	F["marks"] = []
+	g.shake = 0.5
+	g.fx.roar(g, e.pos)
+	g._sfx("shout", e.pos, 2.0)
+	var word := ""
+	match F["key"]:
+		"bazaar":
+			word = "Нукеры! Все сюда!"
+			_call_men(g, 2, "guard", "spear")
+		"registan":
+			word = "Гасите свет. Посмотрим, кто тут тень."
+			_dark(g, true)
+		"slums":
+			word = "Братва, наружу!"
+			_call_men(g, 2, "bandit", "dagger")
+		"observatory":
+			word = "Небо, упади!"
+		"palace":
+			word = "Стража! Щиты!" if F["phase"] == 2 else "Теперь ты увидишь Зулмат, тьму."
+			if F["phase"] == 2:
+				_call_men(g, 2, "shield", "mace")
+			else:
+				_dark(g, true)
+				_shades(g, e)
+	g._float(word, e.pos + Vector2(-90, -130), Color("ff9a6a"))
+	g._say("%s: «%s»" % [F["name"], word], 3.0)
+	_rest(0.9)
+
+
+static func _dark(g, yes: bool) -> void:
+	F["dark"] = 1.0 if yes else 0.0
+	for k in g.lamps.size():
+		var l: Vector4 = g.lamps[k]
+		l.z = 190.0 if yes else 420.0
+		l.w = 0.5 if yes else 1.0
+		g.lamps[k] = l
+	g._bake_light()
+
+
+# ---------- меняла: мешки, цепь от весов, жадность ----------
+
+static func _set_bazaar(g) -> void:
+	for k in 3:
+		var u := _u(g, [3.0, 11.0, 19.0][k], [6.6, 9.8, 6.6][k])
+		var p := Places._use(g, "boss_coffer", u.x, u.y, [[Vector2(0, -4), 18.0]], "Опрокинуть сундук с серебром", func(gm, q): _spill(gm, q))
+		p["draw"] = func(c, q): Pix.spr(c, "chest" if q["kind"] == "use" else "coinpile", q["pos"], 3)
+	_call_men(g, 2, "guard", "spear")
+
+
+static func _spill(g, p: Dictionary) -> void:
+	if F["over"] != "":
+		return
+	p["kind"] = "deco"
+	p["cols"] = []
+	g._sfx("coins", null, 2.0)
+	g._fx_coins(p["pos"])
+	g._float("Моё серебро!", F["e"].pos + Vector2(-60, -120), Color("ffe08a"))
+	F["greed"] = p["pos"] + Vector2(0, 30)
+	F["marks"] = []
+	_to("greed")
+
+
+static func _changer(g, e, dt: float, to: Vector2) -> void:
+	match F["step"]:
+		"greed":
+			if _go(g, e, F["greed"], 250.0, dt) or F["st"] > 2.0:
+				_dizzy(g, e, 3.4, "Собирает монеты")
+		"walk":
+			var want: Vector2 = e.pos - to.normalized() * 120.0 if to.length() < 170.0 else (g.hero.pos if to.length() > 330.0 else e.pos + to.orthogonal().normalized() * 90.0)
+			_go(g, e, want, 96.0, dt)
+			e.face = to.angle()
+			if to.length() < 120.0 and F["st"] > 0.5:
+				mark(g, "circle", {"at": e.pos, "r": 128.0, "max": 0.75, "cry": "sw_heavy", "done": func(_m):
+					_swing(g, e, to.normalized(), 128.0)
+					g.shake = 0.25})
+				_to("chain")
+			elif F["st"] > 1.3:
+				var n := 3 if F["phase"] == 1 else 5
+				for k in n:
+					var spread := Vector2.ZERO if k == 0 else Vector2.from_angle(randf() * TAU) * randf_range(50.0, 130.0)
+					mark(g, "circle", {"at": g.hero.pos + spread, "r": 60.0, "max": 0.95 + k * 0.24, "bag": e.pos, "cry": "sling" if k == 0 else "", "done": func(m):
+						g._sfx("coins", m["at"], -2.0)
+						g.shake = 0.15
+						g.juice.dust(m["at"], 8, Vector2.ZERO, 1.2)
+						g._fx_coins(m["at"])})
+				_to("throw")
+		"chain":
+			if F["st"] > 0.75:
+				_rest(1.1)
+		"throw":
+			e.swing = 0.15
+			if F["st"] > 1.2 + 0.24 * (3 if F["phase"] == 1 else 5):
+				_dizzy(g, e, 1.8, "Отдувается")
+
+
+# ---------- начальник ночной стражи: сабля, фонарь в глаза, рывок ----------
+
+static func _set_registan(g) -> void:
+	F["snuffed"] = 0
+	for k in 4:
+		var u := _u(g, [2.0, 8.0, 14.0, 20.0][k], 1.7)
+		if k in [0, 3]:
+			var p := Places._use(g, "boss_wick", u.x, u.y, [], "Погасить светильник", func(gm, q): _snuff(gm, q, k))
+			p["draw"] = func(_c, _q): pass
+
+
+static func _snuff(g, p: Dictionary, k: int) -> void:
+	p["kind"] = "deco"
+	F["snuffed"] += 1
+	F["lit"] = p
+	g._sfx("quench", null, 0.0)
+	var l: Vector4 = g.lamps[k]
+	l.w = 0.05
+	g.lamps[k] = l
+	g._bake_light()
+	g._float("Кто погасил?!", F["e"].pos + Vector2(-60, -130), Color("ffe08a"))
+	F["marks"] = []
+	F["lamp"] = k
+	_to("relight")
+
+
+static func _captain(g, e, dt: float, to: Vector2) -> void:
+	match F["step"]:
+		"relight":      # идёт зажигать, спиной к вору
+			if _go(g, e, F["lit"]["pos"] + Vector2(0, 34), 170.0, dt) or F["st"] > 4.0:
+				F["lit"]["kind"] = "use"
+				var l: Vector4 = g.lamps[F["lamp"]]
+				l.w = 0.5 if F["dark"] > 0.0 else 1.0
+				g.lamps[F["lamp"]] = l
+				g._bake_light()
+				_dizzy(g, e, 2.0, "Возится с огнивом")
+		"walk":
+			_go(g, e, g.hero.pos, 128.0 if F["phase"] == 1 else 150.0, dt)
+			var far := to.length()
+			if far < 112.0 and F["st"] > 0.35:
+				var d := to.normalized()
+				F["dir"] = d
+				mark(g, "cone", {"at": e.pos, "dir": d, "len": 128.0, "half": 0.95, "max": 0.55, "done": func(_m): _swing(g, e, d, 124.0)})
+				_to("cut")
+			elif far > 200.0 and F["st"] > 0.9:
+				var d := to.normalized()
+				F["dir"] = d
+				F["n"] += 1
+				if F["n"] % 2 == 1:
+					mark(g, "cone", {"at": e.pos, "dir": d, "len": 430.0, "half": 0.42, "max": 0.85, "dmg": 0, "light": true, "shade": true, "cry": "sw_light", "caught": func():
+						g.hero.numb_t = 1.3
+						g.hero.hurt_t = 0.28
+						g._float("Глаза!", g.hero.pos + Vector2(-26, -110), Color("fff2b0"))})
+					_to("flash")
+				else:
+					mark(g, "line", {"at": e.pos, "dir": d, "len": 430.0, "wide": 58.0, "max": 0.65, "dmg": 0, "cry": "bow_draw"})
+					_to("aim")
+		"cut":
+			e.windup = maxf(0.0, 0.55 - F["st"])
+			e.face = (F["dir"] as Vector2).angle()
+			if F["st"] > 0.62:
+				if F["phase"] == 2 and not F.get("twice", false):
+					F["twice"] = true
+					var d := to.normalized()
+					F["dir"] = d
+					mark(g, "cone", {"at": e.pos, "dir": d, "len": 140.0, "half": 0.8, "max": 0.42, "done": func(_m): _swing(g, e, d, 136.0)})
+					_to("cut")
+				else:
+					F["twice"] = false
+					_rest(0.85)
+		"flash":
+			e.face = (F["dir"] as Vector2).angle()
+			if F["st"] > 0.9:
+				_to("walk")
+		"aim":
+			e.face = (F["dir"] as Vector2).angle()
+			if F["st"] > 0.65:
+				_to("dash")
+				F["hit"] = false
+		"dash":
+			var wall := _dash(g, e, F["dir"], 640.0, dt)
+			if not F["hit"] and e.pos.distance_to(g.hero.pos) < 46.0:
+				F["hit"] = true
+				g._hurt_hero(1, e.pos)
+			if wall and F["st"] > 0.08:
+				_dizzy(g, e, 2.4, "Влетел в столб!")
+			elif F["st"] > 0.72:
+				_rest(0.7)
+
+
+# ---------- атаман: три рывка, дым ----------
+
+static func _ataman(g, e, dt: float, to: Vector2) -> void:
+	match F["step"]:
+		"walk":
+			_go(g, e, g.hero.pos + to.orthogonal().normalized() * 60.0, 150.0, dt)
+			if F["st"] > (0.8 if F["phase"] == 1 else 0.5):
+				F["n"] += 1
+				if F["n"] % 3 == 0:
+					g.fx.smoke(e.pos, 16, Color(0.35, 0.32, 0.34, 0.85), 34.0, 50.0)
+					g._sfx("hit_smoke", e.pos, 0.0)
+					_to("smoke")
+				else:
+					F["left"] = 3
+					_slash(g, e, to)
+		"slash":
+			e.windup = maxf(0.0, 0.44 - F["st"])
+			e.face = (F["dir"] as Vector2).angle()
+			if F["st"] > 0.44:
+				F["hit"] = false
+				g._sfx("sw_blade", e.pos, 0.0, 0.1)
+				_to("lunge")
+		"lunge":
+			e.swing = 0.2
+			var wall := _dash(g, e, F["dir"], 780.0, dt)
+			if not F["hit"] and e.pos.distance_to(g.hero.pos) < 48.0:
+				F["hit"] = true
+				g._hurt_hero(1, e.pos)
+			if wall and F["st"] > 0.05:
+				_dizzy(g, e, 2.4, "Сабля застряла!")
+			elif F["st"] > 0.34:
+				F["left"] -= 1
+				if F["left"] > 0:
+					_slash(g, e, to)
+				else:
+					_rest(1.1)
+		"smoke":      # исчез, потом встаёт за спиной
+			if F["st"] > 0.75:
+				var back: Vector2 = g.hero.pos - Vector2.from_angle(g.hero.face) * 62.0
+				if g._blocked(back, 14.0) or g._prop_pen(back, 14.0) > 0.0:
+					back = g.hero.pos + Vector2.from_angle(g.hero.face) * 62.0
+				if g._blocked(back, 14.0):
+					back = e.pos
+				e.pos = back
+				g.fx.smoke(e.pos, 10, Color(0.35, 0.32, 0.34, 0.85), 26.0, 40.0)
+				mark(g, "circle", {"at": e.pos, "r": 96.0, "max": 0.6, "cry": "whistle", "done": func(_m): _swing(g, e, (g.hero.pos - e.pos).normalized(), 96.0)})
+				_to("behind")
+		"behind":
+			e.face = to.angle()
+			e.windup = maxf(0.0, 0.6 - F["st"])
+			if F["st"] > 0.65:
+				_rest(0.9)
+
+
+static func _slash(g, e, to: Vector2) -> void:
+	var d := to.normalized()
+	F["dir"] = d
+	mark(g, "line", {"at": e.pos, "dir": d, "len": 280.0, "wide": 54.0, "max": 0.44, "dmg": 0})
+	_to("slash")
+
+
+# ---------- звездочёт: луч по кругу, падающие звёзды, зеркала ----------
+
+static func _set_observatory(g) -> void:
+	for k in 2:
+		var u := _u(g, [5.0, 17.0][k], 6.7)
+		var p := Places._use(g, "boss_mirror", u.x, u.y, [[Vector2(0, 0), 14.0]], "Повернуть зеркало к лучу", func(gm, q):
+			q["set"] = 7.0
+			q["kind"] = "deco"
+			gm._sfx("creak", null, 0.0))
+		p["set"] = 0.0
+		p["mirror"] = true
+		p["draw"] = func(c, q):
+			Pix.shadow(c, q["pos"] + Vector2(0, 6), 18.0, 0.4)
+			Art.spr(c, "mirror:a" if q["set"] > 0.0 else "mirror:b", q["pos"] + Vector2(0, 16))
+			if q["set"] > 0.0:
+				c.draw_circle(q["pos"] + Vector2(0, -20), 22.0 + 3.0 * sin(q["set"] * 9.0), Color(1.0, 0.95, 0.6, 0.22))
+
+
+static func _stargazer(g, e, dt: float, to: Vector2) -> void:
+	for p in g.props:
+		if p.get("mirror", false) and p["set"] > 0.0:
+			p["set"] = maxf(0.0, p["set"] - dt)
+			if p["set"] == 0.0:
+				p["kind"] = "use"
+	match F["step"]:
+		"walk":
+			_go(g, e, at(g, 11.0, 5.6), 140.0, dt)
+			e.face = to.angle()
+			if F["st"] > 0.9:
+				F["n"] += 1
+				if F["n"] % 2 == 1:
+					F["beam"] = to.angle() + 1.5
+					F["turn"] = -1.0 if F["n"] % 4 == 1 else 1.0
+					if F["turn"] > 0.0:
+						F["beam"] = to.angle() - 1.5
+					g._sfx("fire_hit", e.pos, -4.0)
+					_to("warm")
+				else:
+					var n := 5 if F["phase"] == 1 else 9
+					for k in n:
+						var p: Vector2 = g.hero.pos if k % 3 == 0 else at(g, randf_range(1.0, 21.0), randf_range(2.4, 11.2))
+						mark(g, "circle", {"at": p, "r": 66.0, "max": 1.0 + k * 0.2, "star": true, "done": func(m):
+							g._sfx("blast", m["at"], -10.0, 0.1)
+							g.fx.fire_hit(m["at"], true)
+							g.shake = 0.15})
+					_to("stars")
+		"warm":      # тонкий луч показывает, откуда пойдёт
+			if F["st"] > 0.8:
+				_to("beam")
+		"beam":
+			F["beam"] += dt * F["turn"] * (1.25 if F["phase"] == 1 else 1.7)
+			var d := Vector2.from_angle(F["beam"])
+			if inside({"kind": "line", "at": e.pos + d * 34.0, "dir": d, "len": 900.0, "wide": 26.0}, g.hero.pos) and g._los(e.pos, g.hero.pos) and g.Leaps.lift(g.hero) < 24.0:
+				g._hurt_hero(1, e.pos)
+			for p in g.props:
+				if p.get("mirror", false) and p["set"] > 0.0 and absf(angle_difference(F["beam"], (p["pos"] - e.pos).angle())) < 0.09:
+					p["set"] = 0.0
+					p["kind"] = "use"
+					_burn(g, e, 3)
+					return
+			if F["st"] > (4.2 if F["phase"] == 1 else 3.4):
+				F["beam"] = -1.0
+				_rest(1.3)
+		"stars":
+			e.anim = "alert"
+			if F["st"] > (2.2 if F["phase"] == 1 else 3.0):
+				e.anim = ""
+				_rest(1.2)
+
+
+static func _burn(g, e, dmg: int) -> void:
+	F["beam"] = -1.0
+	g.fx.fire_hit(e.pos, false)
+	g._float("Своим же лучом!", e.pos + Vector2(-70, -130), Color("ffe08a"))
+	e.hp = maxi(1, e.hp - dmg)
+	e.flash = 0.2
+	_dizzy(g, e, 2.8, "Ослеп")
+
+
+# ---------- Зулмат-бек: дуэль, шипы трона, тьма ----------
+
+static func _set_palace(g) -> void:
+	var u := _u(g, 11.0, 1.8)
+	g._prop("throne", u.x, u.y, [[Vector2(0, -14), 34.0]], true, "deco")
+	F["lamp_at"] = at(g, 11.0, 6.6)
+	F["lamp_up"] = 0.0       # 0 висит, 1 упала; потом поднимается
+	F["lamp_s"] = 0.0
+	u = _u(g, 20.4, 5.2)
+	var p := Places._use(g, "boss_winch", u.x, u.y, [[Vector2(0, -4), 14.0]], "", func(gm, q): _winch(gm, q))
+	p["label"] = LIST["palace"]["use"]
+	if not Vaults.got.has("palace"):
+		p["kind"] = "deco"
+	p["draw"] = func(c, q): Art.spr(c, "lever:on" if F.get("open", false) else "lever:off", q["pos"] + Vector2(0, 10))
+	p["glow"] = func(): return [p["pos"], 140.0, 0.8, Color(1.0, 0.86, 0.5)] if p["kind"] == "use" else []
+	F["winch"] = p
+
+
+static func _winch(g, p: Dictionary) -> void:
+	if F["over"] != "" or F["lamp_s"] != 0.0:
+		return
+	if not F.get("open", false):
+		F["open"] = true
+		p["label"] = "Уронить люстру"
+		g._sfx("unlock", null, 0.0)
+		g._say("Лебёдка отперта. Замани его под люстру и дёргай ещё раз.", 5.0)
+		return
+	F["lamp_s"] = 0.001
+	p["kind"] = "deco"
+	g._sfx("lever", null, 0.0)
+	g._sfx("bars", null, 0.0)
+
+
+static func _lamp(g, e, dt: float) -> void:
+	if F["lamp_s"] == 0.0:
+		return
+	F["lamp_s"] += dt
+	var s: float = F["lamp_s"]
+	if s < 0.5:
+		F["lamp_up"] = smoothstep(0.1, 0.5, s)
+	elif F["lamp_up"] == 1.0 and s < 0.6 and not F.get("fell", false):
+		pass
+	if s >= 0.5 and not F.get("fell", false):
+		F["fell"] = true
+		F["lamp_up"] = 1.0
+		g.shake = 0.8
+		g._sfx("crash", null, 4.0)
+		g.fx.stones(F["lamp_at"], 14, Color("e0b24a"), 1.0)
+		g.fx.ring_dust(F["lamp_at"], 14, 200.0)
+		if g.hero.pos.distance_to(F["lamp_at"]) < 90.0:
+			g._hurt_hero(1, F["lamp_at"])
+		if e.pos.distance_to(F["lamp_at"]) < 104.0 and F["over"] == "":
+			e.pos = F["lamp_at"] + Vector2(0, 8)
+			trick(g)
+	elif s > 2.4 and F["over"] == "":      # мимо: поднимается обратно
+		F["lamp_up"] = maxf(0.0, F["lamp_up"] - dt / 4.0)
+		if F["lamp_up"] == 0.0:
+			F["lamp_s"] = 0.0
+			F["fell"] = false
+			F["winch"]["kind"] = "use"
+
+
+static func _shades(g, e) -> void:
+	for k: int in [-1, 1]:
+		var p: Vector2 = e.pos + Vector2(k * 130, 30)
+		if g._blocked(p, 14.0):
+			p = e.pos
+		F["men"].append(_shade(g, p))
+
+
+# тень: такой же, но рассыпается от одного удара
+static func _shade(g, p: Vector2):
+	var s = g._enemy("guard", p.x / TS, p.y / TS, [])
+	s.gang = true
+	s.robbed = true
+	s.style = "emir"
+	s.wid = "sabre"
+	s.hp = 1
+	s.state = "chase"
+	s.job = {"brain": _shade_brain, "draw": _draw_shade, "end": func(gm, q):
+		q.dead = true
+		q.gone = true
+		gm.fx.smoke(q.pos, 14, Color(0.12, 0.08, 0.16, 0.9), 26.0, 60.0), "bossy": true, "t": randf(), "step": "walk"}
+	g.fx.smoke(p, 10, Color(0.12, 0.08, 0.16, 0.9), 26.0, 40.0)
+	return s
+
+
+static func _shade_brain(g, s, dt: float) -> void:
+	var j: Dictionary = s.job
+	j["t"] += dt
+	if F.is_empty() or F["over"] != "":
+		s.gone = true
+		return
+	var to: Vector2 = g.hero.pos - s.pos
+	if j["step"] == "walk":
+		_go(g, s, g.hero.pos, 120.0, dt)
+		if to.length() < 80.0 and j["t"] > 1.0:
+			j["step"] = "cut"
+			j["t"] = 0.0
+			var d := to.normalized()
+			j["dir"] = d
+			mark(g, "cone", {"at": s.pos, "dir": d, "len": 100.0, "half": 0.7, "max": 0.6, "who": s, "done": func(_m):
+				if not s.gone:
+					_swing(g, s, d, 96.0)})
+	else:
+		s.windup = maxf(0.0, 0.6 - j["t"])
+		s.face = (j["dir"] as Vector2).angle()
+		if j["t"] > 1.4:
+			j["step"] = "walk"
+			j["t"] = 0.0
+
+
+static func _emir(g, e, dt: float, to: Vector2) -> void:
+	match F["step"]:
+		"walk":
+			_go(g, e, g.hero.pos, [118.0, 132.0, 150.0][F["phase"] - 1], dt)
+			var far := to.length()
+			if far < 118.0 and F["st"] > 0.4:
+				F["n"] += 1
+				var d := to.normalized()
+				F["dir"] = d
+				if F["n"] % 3 == 0:
+					F["parry"] = false
+					g._sfx("clash", e.pos, -6.0)
+					_to("guard")
+				else:
+					F["left"] = 1 if F["phase"] == 1 else 2
+					mark(g, "cone", {"at": e.pos, "dir": d, "len": 132.0, "half": 0.9, "max": 0.5, "done": func(_m): _swing(g, e, d, 128.0)})
+					_to("cut")
+			elif far > 190.0 and F["st"] > 1.1:
+				F["n"] += 1
+				var d := to.normalized()
+				F["dir"] = d
+				if F["phase"] >= 2 and F["n"] % 2 == 0:
+					# шипы трона: полосы по залу, одна свободна
+					var free := randi_range(1, 5)
+					for k in 7:
+						if k != free and k != free + 1:
+							mark(g, "line", {"at": at(g, 1.6 + k * 3.1, 2.4), "dir": Vector2.DOWN, "len": 9.4 * TS, "wide": 126.0, "max": 1.25, "low": true, "spikes": true, "done": func(_m): g.shake = 0.3})
+					g._sfx("scrape", null, 0.0)
+					_to("spikes")
+				else:
+					mark(g, "line", {"at": e.pos, "dir": d, "len": 330.0, "wide": 52.0, "max": 0.55, "dmg": 0, "cry": "bow_draw"})
+					_to("aim")
+		"cut":
+			e.windup = maxf(0.0, 0.5 - F["st"])
+			e.face = (F["dir"] as Vector2).angle()
+			if F["st"] > 0.56:
+				F["left"] -= 1
+				if F["left"] > 0:
+					var d := to.normalized()
+					F["dir"] = d
+					mark(g, "cone", {"at": e.pos, "dir": d, "len": 140.0, "half": 0.8, "max": 0.44, "done": func(_m): _swing(g, e, d, 136.0)})
+					_to("cut")
+				else:
+					_rest(0.95)
+		"guard":      # клинок поперёк: ударишь сейчас, ответит
+			e.face = lerp_angle(e.face, to.angle(), minf(1.0, dt * 8.0))
+			if F["parry"]:
+				F["parry"] = false
+				var d := to.normalized()
+				F["dir"] = d
+				F["left"] = 1
+				mark(g, "cone", {"at": e.pos, "dir": d, "len": 140.0, "half": 0.7, "max": 0.32, "done": func(_m): _swing(g, e, d, 136.0)})
+				_to("cut")
+			elif F["st"] > 1.3:
+				_rest(1.0)        # никто не ударил: открылся
+		"aim":
+			e.face = (F["dir"] as Vector2).angle()
+			if F["st"] > 0.55:
+				F["hit"] = false
+				_to("dash")
+		"dash":
+			e.swing = 0.2
+			var wall := _dash(g, e, F["dir"], 700.0, dt)
+			if not F["hit"] and e.pos.distance_to(g.hero.pos) < 46.0:
+				F["hit"] = true
+				g._hurt_hero(1, e.pos)
+			if wall and F["st"] > 0.06:
+				_dizzy(g, e, 2.0, "Клинок в камне!")
+			elif F["st"] > 0.46:
+				_rest(0.7)
+		"spikes":
+			if F["st"] > 1.6:
+				_rest(1.2)
+
+
+# ---------- удар по боссу ----------
+
+# true — удар не прошёл
+static func ward(g, e) -> bool:
+	if F.is_empty():
+		return false
+	if F["over"] != "" or F["step"] in ["talk", "smoke"]:
+		return true
+	if F["step"] == "guard":
+		F["parry"] = true
+		g._clash(e.pos + Vector2.from_angle(e.face) * 24.0 + Vector2.UP * 40.0, e.face)
+		g._sfx("block", e.pos, 0.0)
+		g._float("Отбил!", e.pos + Vector2(-26, -120), Color("cfe8ff"))
+		return true
+	if F["step"] == "dizzy":
+		e.hp -= 1                  # пока открыт, бить выгоднее
+	F["hits"] += 1
+	return false
+
+
+static func end(g, e) -> void:
+	e.hp = 1
+	_win(g, "force")
+
+
+# вещь из тайника легла на место
+static func trick(g) -> void:
+	if F.is_empty() or F["over"] != "" or not Vaults.got.has(F["key"]):
+		return
+	_win(g, "trick")
+
+
+static func _win(g, how: String) -> void:
+	var key: String = F["key"]
+	var e = F["e"]
+	F["over"] = how
+	F["win"] = 0.0
+	F["marks"] = []
+	F["beam"] = -1.0
+	F["st"] = 0.0
+	beaten[key] = how
+	e.state = "patrol"
+	e.windup = 0.0
+	e.swing = 0.0
+	e.stun = 0.0
+	e.kb = Vector2.ZERO
+	g.zoom_hit = 0.55
+	g.shake = 0.5
+	if F["dark"] > 0.0:
+		_dark(g, false)
+	g._sfx("good" if how == "trick" else "hero_down", null, 0.0)
+	var words: Array = {
+		"bazaar": ["Забирай, только жизнь оставь…", "Нукеры читают книгу. Нукеры снимают шапки менялы и уходят."],
+		"registan": ["Ключи… возьми ключи.", "Печать эмира. Слушаюсь. Смена сдана."],
+		"slums": ["Хорош… Улица твоя.", "Братва молча считает монеты. Потом смотрит на атамана."],
+		"observatory": ["Звёзды соврали…", "Луч дрогнул, согнулся и ударил в самого звездочёта."],
+		"palace": ["Добей или уходи, сын Данияла.", "Люстра прижала Зулмат-бека к полу. Перстень блестит у самой руки."]}[key]
+	g._say(words[0 if how == "force" else 1], 6.0)
+	# люди босса больше не враги: при хитрости уходят сами, при силе разбегаются
+	for m in F["men"]:
+		if not m.dead and not m.gone:
+			m.state = "patrol"
+			m.windup = 0.0
+			m.job = {"brain": _walk_off, "bossy": true}
+
+
+static func _walk_off(g, m, dt: float) -> void:
+	m.state = "patrol"
+	if _go(g, m, g.houses.plan.exit_at * TS + Vector2(0, -14), 130.0, dt) or g.houses.in_t > 600.0:
+		m.gone = true
+
+
+# после победы: миг тишины, потом награда и дверь
+static func _after(g, e, _dt: float) -> void:
+	e.moving = false
+	if F["st"] < 1.6 or F["win"] > 0.0:
+		return
+	F["win"] = 1.0
+	var key: String = F["key"]
+	var how: String = F["over"]
+	var pay: int = PAY[key][0 if how == "force" else 1]
+	if pay > 0:
+		g.hero.coins += pay
+		g._fx_coins(g.hero.pos)
+		g._float("+%d" % pay, g.hero.pos + Vector2(-20, -110), Color("f4d03f"))
+	match key:
+		"bazaar":
+			g._to_bag("star_dagger" if how == "force" else "star_ruby")
+			g._say("Серебро менялы твоё. Базар выдохнул.", 5.0)
+		"registan":
+			g.hero.keyring = true
+			g.story["keys"] = true
+			g.wanted = false
+			g.heat = 0
+			g._say("Ключи стражи твои, розыск снят: замки открыты.", 5.0)
+		"slums":
+			g.Guild.respect += 2
+			g._say("Шайка разошлась: разбойники больше не ломятся в твою лавку.", 5.0)
+		"observatory":
+			g._to_bag("star_pearl")
+			g.Works.tip = true
+			g._say("Книга звёзд твоя. Завтра она укажет богатую дверь.", 5.0)
+		"palace":
+			Talk.open(g, null, "Перстень Зулмат-бека", "emir", "Чёрный камень, золотой лев. Тот самый перстень с той ночи.", [
+				{"t": "Снять и уйти из города", "act": func():
+					_ring(g, "rob")
+					return ""},
+				{"t": "Поднять и сесть на трон", "act": func():
+					_ring(g, "throne")
+					return ""}])
+			return
+	_open_up(g)
+
+
+static func _ring(g, how: String) -> void:
+	if F.get("ring", false):
+		return
+	F["ring"] = true
+	g._ring_taken(how)
+	_open_up(g)
+
+
+static func _open_up(g) -> void:
+	_exit(g, true)
+	g._sfx("bars", null, 0.0)
+	g._save()
+
+
+# ---------- каждый кадр ----------
+
+static func update(g, dt: float) -> void:
+	if not on(g):
+		return
+	F["t"] += dt
+	var e = F["e"]
+	e.kb *= 0.6                    # великого человека не отбросить
+	if e.stun > 0.0:
+		e.stun = minf(e.stun, 0.12)
+	e.robbed = true
+	_marks(g, dt)
+	if F["key"] == "palace":
+		_lamp(g, e, dt)
+		# ушёл от разговора о перстне: выбор ждёт у тела
+		if F["win"] > 0.0 and not F.get("ring", false) and Talk.on == null:
+			F["win"] = 0.0
+			F["st"] = -1.5
+
+
+# ---------- рисунок ----------
+
+static func draw_low(g, c: CanvasItem) -> void:
+	if not on(g):
+		return
+	if F["key"] == "palace":
+		c.draw_rect(Rect2(at(g, 9.4, 2.2), Vector2(3.2, 9.8) * TS), Color("6e1f26"))
+		c.draw_rect(Rect2(at(g, 9.55, 2.2), Vector2(2.9, 9.8) * TS), Color("8f2b30"))
+		for k in 9:
+			Art.flat(c, "sign:sun", at(g, 11.0, 2.9 + k * 1.04), Color(1, 0.9, 0.7, 0.32))
+	elif F["key"] == "observatory":
+		for r in [70.0, 150.0, 232.0]:
+			c.draw_arc(at(g, 11.0, 5.6), r, 0.0, TAU, 48, Color(0.55, 0.75, 1.0, 0.3), 3.0)
+		for k in 12:
+			var v := Vector2.from_angle(k * TAU / 12.0)
+			c.draw_line(at(g, 11.0, 5.6) + v * 70.0, at(g, 11.0, 5.6) + v * 232.0, Color(0.55, 0.75, 1.0, 0.16), 3.0)
+	for m in F["marks"]:
+		_draw_mark(g, c, m)
+
+
+static func _draw_mark(g, c: CanvasItem, m: Dictionary) -> void:
+	var u: float = clampf(m["t"] / m["max"], 0.0, 1.0)
+	var hot := Color(1.0, 0.94, 0.6) if m.get("light", false) else (Color(0.6, 0.8, 1.0) if m.get("star", false) else Color(1.0, 0.28, 0.2))
+	var base := Color(hot, 0.16 + 0.10 * u)
+	var full := Color(hot, 0.34)
+	var edge := Color(hot, 0.55 + 0.35 * u)
+	match m["kind"]:
+		"circle":
+			c.draw_set_transform(m["at"], 0.0, Vector2(1.0, 0.83))
+			c.draw_circle(Vector2.ZERO, m["r"], base)
+			c.draw_circle(Vector2.ZERO, m["r"] * u, full)
+			c.draw_arc(Vector2.ZERO, m["r"], 0.0, TAU, 36, edge, 3.0)
+			c.draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+		"cone":
+			for k in 2:
+				var pts := PackedVector2Array([m["at"]])
+				var far: float = m["len"] * (1.0 if k == 0 else u)
+				for s in 15:
+					pts.append(m["at"] + (m["dir"] as Vector2).rotated(lerpf(-m["half"], m["half"], s / 14.0)) * maxf(4.0, far))
+				c.draw_colored_polygon(pts, base if k == 0 else full)
+				if k == 0:
+					pts.append(m["at"])
+					c.draw_polyline(pts, edge, 3.0)
+		"line":
+			var d: Vector2 = m["dir"]
+			var n: Vector2 = d.orthogonal() * m["wide"] * 0.5
+			var a: Vector2 = m["at"]
+			var b: Vector2 = a + d * m["len"]
+			c.draw_colored_polygon(PackedVector2Array([a + n, b + n, b - n, a - n]), base)
+			var q: Vector2 = a.lerp(b, u) if not m.get("spikes", false) else b
+			c.draw_colored_polygon(PackedVector2Array([a + n, q + n, q - n, a - n]), full if not m.get("spikes", false) else Color(hot, 0.05 + 0.2 * u))
+			c.draw_polyline(PackedVector2Array([a + n, b + n, b - n, a - n, a + n]), edge, 3.0)
+			if m.get("spikes", false):
+				var st := 1 if u > 0.55 else 0
+				if u > 0.93:
+					st = 3
+				for y in int(m["len"] / TS):
+					for x in 2:
+						var p := a + Vector2(-TS * 0.6 + x * TS * 1.2, 24.0 + y * TS)
+						Art.flat(c, "holes", p)
+						if st > 0:
+							Art.flat(c, "spike:%d" % st, p + Vector2(0, -3))
+
+
+static func draw_boss(g, e) -> void:
+	var c: CanvasItem = g.world
+	if F.is_empty():
+		return
+	if F["over"] != "" and F["st"] > 0.2:
+		# на коленях или под люстрой
+		Pix.shadow(c, e.pos + Vector2(0, -3), 26.0, 0.5)
+		g._spr_rig(e.style, e.face, "hurt" if F["over"] == "force" or F["key"] != "registan" else "breathe", 1 if F["over"] == "force" or F["key"] != "registan" else int(g.time * 5.0) % 16, e.pos)
+		return
+	if F["step"] == "smoke":
+		return
+	if F["step"] == "guard":
+		Pix.shadow(c, e.pos + Vector2(0, -3), 26.0, 0.5)
+		g._spr_rig(e.style, e.face, "smooth_slash", 4, e.pos)
+		var o: Vector2 = e.pos + Vector2(0, -44) + Vector2.from_angle(e.face) * 26.0
+		c.draw_arc(o - Vector2.from_angle(e.face) * 26.0, 46.0, e.face - 0.8, e.face + 0.8, 16, Color(0.75, 0.92, 1.0, 0.6 + 0.3 * sin(g.time * 14.0)), 5.0)
+		return
+	if F["step"] in ["flash"] or F["key"] == "registan":
+		var hand: Vector2 = e.pos + Vector2.from_angle(e.face) * 20.0 + Vector2(0, -36)
+		c.draw_circle(hand, 26.0 if F["step"] != "flash" else 40.0, Color(1.0, 0.86, 0.5, 0.18))
+	e.job.erase("draw")
+	var was: float = e.stun
+	if F["step"] == "dizzy":
+		e.stun = 0.1
+	g._draw_enemy(e)
+	e.stun = was
+	e.job["draw"] = draw_boss
+	if F["key"] == "registan":
+		Pix.spr(c, "lantern", e.pos + Vector2.from_angle(e.face + 0.9) * 22.0 + Vector2(0, -14), 3, 0)
+
+
+static func _draw_shade(g, s) -> void:
+	Pix.shadow(g.world, s.pos + Vector2(0, -3), 20.0, 0.3)
+	var anim := "smooth_slash" if s.windup > 0.0 or s.swing > 0.0 else ("stride" if s.moving else "breathe")
+	g._spr_rig("emir", s.face, anim, 4 if s.windup > 0.0 else int(s.gait), s.pos, Color(0.32, 0.22, 0.46, 0.78))
+
+
+static func draw_high(g, c: CanvasItem) -> void:
+	if not on(g):
+		return
+	var e = F["e"]
+	# мешки и звёзды летят к своим кругам
+	for m in F["marks"]:
+		var u: float = clampf(m["t"] / m["max"], 0.0, 1.0)
+		if m.has("bag"):
+			var p: Vector2 = (m["bag"] as Vector2).lerp(m["at"], u) + Vector2(0, -170.0 * sin(PI * u) - 20.0 * (1.0 - u))
+			Pix.spr(c, "sack", p, 3)
+		elif m.get("star", false) and u > 0.5:
+			var k := (u - 0.5) * 2.0
+			var p: Vector2 = m["at"] + Vector2(120.0, -420.0) * (1.0 - k)
+			c.draw_line(p, p + Vector2(26, -92), Color(0.6, 0.8, 1.0, 0.5), 9.0)
+			c.draw_circle(p, 11.0, Color(0.85, 0.95, 1.0))
+	if F["key"] == "observatory" and F["step"] in ["warm", "beam"] and F["beam"] != -1.0:
+		var d := Vector2.from_angle(F["beam"])
+		var from: Vector2 = e.pos + Vector2(0, -40) + d * 20.0
+		var far := 900.0
+		for k in range(2, 60):      # до стены или столба
+			var p: Vector2 = e.pos + d * k * 16.0
+			if g._blocked(p, 3.0) or not g._los(e.pos, p):
+				far = k * 16.0
+				break
+		var b: Vector2 = from + d * far
+		if F["step"] == "warm":
+			c.draw_line(from, b, Color(1.0, 0.8, 0.4, 0.5), 3.0)
+		else:
+			c.draw_line(from, b, Color(1.0, 0.6, 0.2, 0.25), 30.0)
+			c.draw_line(from, b, Color(1.0, 0.8, 0.4, 0.7), 14.0)
+			c.draw_line(from, b, Color(1, 1, 0.9), 5.0)
+			c.draw_circle(b, 16.0 + 4.0 * sin(g.time * 30.0), Color(1.0, 0.8, 0.4, 0.6))
+	if F["key"] == "palace":
+		var a: Vector2 = F["lamp_at"]
+		var up: float = lerpf(-250.0, 0.0, F["lamp_up"])
+		if F["lamp_up"] < 1.0:
+			c.draw_set_transform(a, 0.0, Vector2(1.0, 0.5))
+			c.draw_circle(Vector2.ZERO, 78.0, Color(0, 0, 0, 0.18 + 0.2 * F["lamp_up"]))
+			c.draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+		var o := a + Vector2(0, up - 20.0)
+		c.draw_line(o + Vector2(0, -400), o + Vector2(0, -30), Color("2a2018"), 5.0)
+		var see := Color(1, 1, 1, 0.55 if F["lamp_up"] < 0.2 and g.hero.pos.distance_to(o) < 130.0 else 1.0)
+		for w in [[84.0, 0.0], [54.0, -26.0]]:
+			c.draw_set_transform(o + Vector2(0, w[1]), 0.0, Vector2(1.0, 0.36))
+			c.draw_arc(Vector2.ZERO, w[0], 0.0, TAU, 32, Color("5a3a14") * see, 16.0)
+			c.draw_arc(Vector2.ZERO, w[0], 0.0, TAU, 32, Color("e0b24a") * see, 8.0)
+			c.draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+			for k in 8:
+				var v := Vector2.from_angle(k * TAU / 8.0) * Vector2(w[0], w[0] * 0.36) + Vector2(0, w[1])
+				c.draw_rect(Rect2(o + v + Vector2(-2, -13), Vector2(5, 13)), Color("f0e4c4") * see)
+				c.draw_circle(o + v + Vector2(0, -17), 4.0 + sin(g.time * 11.0 + k), Color(1.0, 0.8, 0.35) * see)
+
+
+static func draw_hud(g, c: CanvasItem, f: Font) -> void:
+	if not on(g):
+		return
+	var e = F["e"]
+	var box := Rect2(390, 14, 500, 50)
+	Talk.Frame.panel(c, box, 0.94)
+	c.draw_string(f, box.position + Vector2(0, 21), F["name"], HORIZONTAL_ALIGNMENT_CENTER, box.size.x, 17, Color("ffe0b0"))
+	var r := Rect2(box.position + Vector2(18, 29), Vector2(box.size.x - 36, 11))
+	c.draw_rect(r, Color(0, 0, 0, 0.6))
+	var k: float = 0.0 if F["over"] == "force" else clampf(float(e.hp) / F["full"], 0.0, 1.0)
+	c.draw_rect(Rect2(r.position + Vector2(1, 1), Vector2((r.size.x - 2) * k, r.size.y - 2)), Color("d8543c") if F["step"] != "dizzy" else Color("ffd76a"))
+	for s in ([0.66, 0.33] if F["key"] == "palace" else [0.5]):
+		c.draw_rect(Rect2(r.position + Vector2(r.size.x * s - 1, 0), Vector2(2, r.size.y)), Color("1a1010"))
