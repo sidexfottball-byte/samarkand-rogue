@@ -238,6 +238,11 @@ func tick(g, dt: float) -> void:
 		heard = 0
 	if role == HOST:
 		_answer_seekers(g)
+		if far != null and not there:
+			wait_t -= dt
+			if wait_t <= 0.0:          # постучался и пропал: место освобождаем
+				far.peer_disconnect_now()
+				_forget_friend()
 	elif role == OFF:
 		_seek(g, dt)
 	var was_in := joined
@@ -435,6 +440,7 @@ func _on_hello(g, peer: ENetPacketPeer, l: Letter) -> bool:
 		return true
 	_forget_friend()
 	far = peer
+	wait_t = 60.0
 	friend_name = nm
 	var p := Pen.new(Msg.WELCOME)
 	p.text(clean_name(g.hero_name))
