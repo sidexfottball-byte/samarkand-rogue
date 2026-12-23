@@ -541,6 +541,7 @@ static func _fly(g, dir: Vector2, to: Vector2, grab: Dictionary) -> void:
 	h.inv_t = minf(h.inv_t, 0.12)      # в полёте маятник достанет
 	if not grab.is_empty():
 		h.leap["grab"] = grab
+		h.leap["down"] = true          # не приземляется: пыли и стука нет
 
 
 # долетел до края или перекладины: повис. Зовёт игра сразу после шага вора
@@ -558,9 +559,8 @@ static func catch(g) -> bool:
 		h.face = (w["dir"] as Vector2).angle()
 		h.ride = {"how": "hang", "t": 0.0, "bar": w.has("bar"), "to": w.get("lip", Vector2.ZERO), "dir": w["dir"]}
 		g._sfx("rope" if w.has("bar") else "body", null, -4.0)
-		g.juice.dust(h.pos, 3, Vector2.ZERO, 0.7)
 		return true
-	return false
+	return h.roll_t > 0.0 and h.dodge == "somersault" and Leaps.u(h) < 0.78      # летит: яма под ним не в счёт
 
 
 # висит: Пробел или клавиша в сторону края — вперёд. Зовёт tricks.ride
@@ -599,11 +599,11 @@ static func draw_hang(g) -> void:
 	if r["bar"]:
 		var sway := sin(r["t"] * 3.4) * 8.0 * maxf(0.25, 1.0 - r["t"] * 0.4)
 		Pix.shadow(c, h.pos + Vector2(0, 4), 12.0, 0.3)
-		g._spr_rig(g._hero_style(), h.face, "smooth_walloff", 9, h.pos + Vector2(roundf(sway), -34))
+		g._spr_rig(g._hero_style(), h.face, "climb", int(r["t"] * 1.5) % 2, h.pos + Vector2(roundf(sway), 32))
 		return
 	# на краю: видно голову и руки, остальное ниже пола
 	var shake := roundf(sin(r["t"] * 40.0) * 2.0) if r["t"] > 1.6 else 0.0
-	g._spr_rig(g._hero_style(), h.face, "smooth_wallup", 7, h.pos + Vector2(shake, 26.0 if r["dir"].y >= -0.5 else 34.0))
+	g._spr_rig(g._hero_style(), h.face, "climb", int(r["t"] * 3.0) % 2, h.pos + Vector2(shake, 34.0))
 
 
 # ---------- ошибка ----------
@@ -726,7 +726,7 @@ static func update(g, dt: float) -> void:
 
 static func _blade(g, _c: Vector2i, mid: Vector2, u: Vector2) -> void:
 	var n: int = run["blades"].size()
-	var b := {"at": mid + Vector2(0, TS * 0.5), "every": [2.6, 3.0, 2.3][n % 3], "shift": n * 0.9, "wide": 1.9 * TS}
+	var b := {"at": mid + Vector2(0, TS * 0.5), "every": [2.6, 3.0, 2.3][n % 3], "shift": n * 0.9, "wide": 1.6 * TS}
 	run["blades"].append(b)
 	var p: Dictionary = g._prop("vault_blade", u.x, u.y + 1.2, [], false, "deco")
 	p["draw"] = func(cv, _q): _draw_blade(g, cv, b)
@@ -1072,6 +1072,6 @@ static func draw_high(g, c: CanvasItem) -> void:
 			c.draw_line(a, b, Color(1, 1, 1, 0.9), 2.0)
 	# первый раз клавиша над краем: пока ни одного тайника не прошёл
 	if got.is_empty() and g.hero.ride != null and g.hero.ride.get("how", "") == "hang":
-		preload("res://school.gd").keycap(c, ThemeDB.fallback_font, g.hero.pos + Vector2(-42, -120), "ПРОБЕЛ", 0.5 + 0.5 * sin(g.time * 5.0))
+		preload("res://school.gd").keycap(c, ThemeDB.fallback_font, g.hero.pos + Vector2(-42, 66), "ПРОБЕЛ", 0.5 + 0.5 * sin(g.time * 5.0))
 	elif got.is_empty() and run["room"] == 1 and run["key"] == "bazaar" and g.hero.pos.x < at(g, run["starts"][1] + 2.4, 0).x:
 		preload("res://school.gd").keycap(c, ThemeDB.fallback_font, at(g, run["starts"][1] + 1.6, 3.0), "ПРОБЕЛ", 0.5 + 0.5 * sin(g.time * 5.0))

@@ -36,9 +36,10 @@ static func _go(to: Vector2, most := 240) -> bool:
 
 # бывает ли тут опасно хоть когда-нибудь
 static func _ever(x: float, y: float) -> bool:
-	for k in 160:
-		if V.danger(V.at(g, x, y), k * 0.1) != Vector2.INF:
-			return true
+	for k in 320:
+		for more in [-0.12, 0.26]:
+			if V.danger(V.at(g, x + more, y), k * 0.05) != Vector2.INF:
+				return true
 	return false
 
 
@@ -48,11 +49,11 @@ static func _pit(x: float, y: float) -> bool:
 
 # пробежать отсюда до x: свободно ли всю дорогу, если побежать сейчас
 static func _clear(x0: float, x1: float, y: float, speed: float, wait := 0.0) -> bool:
-	var n := maxi(2, int(absf(x1 - x0) * 48.0 / 6.0))
+	var n := maxi(2, int(absf(x1 - x0) * 48.0 / 4.0))
 	for k in n + 1:
 		var x := lerpf(x0, x1, float(k) / n)
 		var t: float = V.run["t"] + wait + absf(x - x0) * 48.0 / speed
-		for more in [0.0, 0.07]:
+		for more in [-0.06, 0.0, 0.06, 0.12]:
 			if V.danger(V.at(g, x, y), t + more) != Vector2.INF:
 				return false
 	return true
@@ -72,7 +73,7 @@ static func _right(goal: float, y: float, most := 2600) -> bool:
 			_tick(80)
 			g.hero.hp = 6
 			hp0 = 6
-			_go(Vector2(p.x, y), 60)
+			_go(Vector2(_loc().x, y), 60)
 			continue
 		if p.x >= goal and g.hero.ride == null and g.hero.roll_t <= 0.0:
 			g.inp["move"] = Vector2.ZERO
@@ -102,7 +103,7 @@ static func _right(goal: float, y: float, most := 2600) -> bool:
 			stop += 0.3
 		if absf(p.y - y) > 0.1:
 			_go(Vector2(p.x, y), 30)
-		if stop - p.x < 0.35 or _clear(p.x, stop + 0.3, y, 205.0):
+		if stop - p.x < 0.35 or _clear(p.x, stop + 0.12, y, 208.0):
 			var hp1: int = g.hero.hp
 			while _loc().x < stop and g.hero.hp == hp1 and g.hero.roll_t <= 0.0 and not _pit(_loc().x + 0.45, y):
 				g.inp["move"] = Vector2(1.0, clampf((y - _loc().y) * 2.0, -0.5, 0.5)).normalized()
@@ -162,15 +163,17 @@ static func _room(name: String, x0: int) -> void:
 			for m in V.run["mirrors"]:
 				if want.has(m["c"]) and m["how"] != want[m["c"]]:
 					var c: Vector2i = m["c"]
-					_go(Vector2(c.x - 0.6, 4.5), 400)
+					var aisle := 5.35 if name == "deepmirrors" else 4.5
+					_go(Vector2(_loc().x, aisle))
+					_go(Vector2(c.x - 0.6, aisle), 400)
 					_go(Vector2(c.x - 0.6, 4.5 if c.y == 4 else (c.y + 0.6 if c.y < 4 else c.y + 0.4)), 200)
 					g.hero.face = 0.0
 					g._interact()
 					_tick(2)
 					_ok("зеркало %s" % str(c), m["how"] == want[c], g._interact_target(true).get("label", "-"))
-					_go(Vector2(c.x - 0.8, 4.5), 200)
+					_go(Vector2(c.x - 0.8, aisle), 200)
 			_ok("луч не дошёл", V.run["gems"].all(func(q): return q["on"]), V.run["beam"])
-			good = _go(at.call(wide - 4.4, 4.5), 500) and _right(x0 + wide - 1.5, 4.5)
+			good = _go(at.call(wide - 4.6, 5.35), 500) and _right(x0 + wide - 1.5, 4.5)
 		_:
 			good = _right(x0 + wide - 1.5, 4.5)
 	_ok("комната " + name, good, "%s жизнь %d" % [str(_loc() - Vector2(x0, 0)), g.hero.hp])
@@ -201,6 +204,7 @@ static func run(game) -> String:
 		var town = g.town
 		town.ready_at(g, key) if town.has_method("ready_at") else null
 		var home: Vector2 = h.pos
+		var pits = g.parkour
 		V.go(g, key, h.pos)
 		_ok("не вошёл " + key, g.houses.on and V.on(g))
 		if not g.houses.on:
@@ -238,7 +242,7 @@ static func run(game) -> String:
 		_go(Vector2(from[-1] + 8.4, 6.3))
 		g._interact()
 		_tick(2)
-		_ok("наверх " + key, not g.houses.on and V.run.is_empty() and g.town == town and h.pos.distance_to(home) < 60.0 and not g.parkour.live, g._interact_target(true).get("label", "-"))
+		_ok("наверх " + key, not g.houses.on and V.run.is_empty() and g.town == town and h.pos.distance_to(home) < 60.0 and g.parkour == pits, [g.houses.on, V.run.size(), g.town == town, h.pos.distance_to(home), g.parkour.live])
 	var back: Dictionary = JSON.parse_string(JSON.stringify(V.data()))
 	V.restore(back)
 	_ok("сохранение", V.got.size() == 5 and V.last.size() == 5)
