@@ -14,7 +14,7 @@ const Pets := preload("res://pets.gd")
 const Mob := preload("res://mob3d.gd")
 var pet_pick := 0
 var glad := {}               # кого погладили: {id, t}
-const FOR_SALE := {"dog": ["щенка", 60], "cat": ["котёнка", 40], "monkey": ["обезьянку", 90], "falcon": ["соколёнка", 110]}
+const FOR_SALE := {"dog": ["щенка", 60], "cat": ["котёнка", 40], "monkey": ["обезьянку", 90], "falcon": ["соколёнка", 110], "donkey": ["осла под груз", 90], "horse": ["вьючного коня", 190]}
 const ROOM_ART := {
 	"living": ["lair", Vector2(432, 0), 16, 13],
 	"bedroom": ["lair", Vector2(0, 0), 7, 4],
@@ -627,7 +627,7 @@ func _pets(g, out: Array) -> void:
 			if g.bank < int(FOR_SALE[sale][1]) or g.pen.size() >= g._pen_cap():
 				return false
 			g.bank -= int(FOR_SALE[sale][1])
-			g.pen.append({"kind": sale, "owner": "", "hid": -1, "lv": 1, "own": true, "with": g.pen.filter(func(x): return x.get("with", false)).size() < Pets.TEAM})
+			g.pen.append({"kind": sale, "owner": "", "hid": -1, "lv": 1, "own": true, "with": not sale in ["dog", "cat", "monkey", "falcon"] or g.pen.filter(func(x): return x.get("with", false) and Pets.fighter(x)).size() < Pets.TEAM})
 			g._save()
 			return true,
 		"fail": "Некуда: нужен загон", "alt": "другой", "alt_act": func(): pet_pick += 1})
@@ -650,8 +650,8 @@ func _pets(g, out: Array) -> void:
 				g._sfx("coin", null, -6.0)
 				return true,
 			"alt": "оставить" if a.get("with", false) else "взять с собой", "alt_act": func():
-				if not a.get("with", false) and g.pen.filter(func(x): return x.get("with", false)).size() >= Pets.TEAM:
-					pop("С тобой идут только двое", at + Vector2(-70, -136))
+				if not a.get("with", false) and Pets.fighter(a) and g.pen.filter(func(x): return x.get("with", false) and Pets.fighter(x)).size() >= Pets.TEAM:
+					pop("С тобой дерутся только двое", at + Vector2(-70, -136))
 					return
 				a["with"] = not a.get("with", false)
 				g._save(),
@@ -1153,7 +1153,9 @@ func _draw_object(g, c, o: Dictionary) -> void:
 			if o["id"] == "camel":
 				if not Mob.draw(c, "camel", "lie", int(g.time * 3.0), p, Vector2.RIGHT):
 					Pix.spr(c, "a_camel", p, 3, 0, cos(g.time * 0.7 + p.x * 0.01) < 0.0)
-			elif o["id"] == "donkey":
+			elif o["id"] == "horse" and Mob.draw(c, "horse", "idle", int(g.time * 4.0), p, Vector2(cos(g.time * 0.5 + int(o["n"])), 0.0)):
+				pass
+			elif o["id"] in ["donkey", "horse"]:
 				g.Strangers.ass(c, "idle", int(g.time * 4.0), p, Vector2(cos(g.time * 0.5 + int(o["n"])), 0.0))
 			else:
 				# гуляют, садятся, ночью спят
@@ -1170,6 +1172,10 @@ func _draw_object(g, c, o: Dictionary) -> void:
 		"petshop":
 			Pix.shadow(c, p + Vector2(0, -3), 24.0, 0.4)
 			Pix.spr(c, "crate", p, 3)
-			Pets.sprite(c, o["id"], 1, "sit", int(g.time * 6.0), p + Vector2(0, -30), 3, false)
+			if o["id"] in ["donkey", "horse"]:
+				if not Mob.draw(c, o["id"], "idle", int(g.time * 4.0), p, Vector2.RIGHT):
+					g.Strangers.ass(c, "idle", int(g.time * 4.0), p, Vector2.RIGHT)
+			else:
+				Pets.sprite(c, o["id"], 1, "sit", int(g.time * 6.0), p + Vector2(0, -30), 3, false)
 		"door":
 			pass   # дверь нарисована вместе с проёмом

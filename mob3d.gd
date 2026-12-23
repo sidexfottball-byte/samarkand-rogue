@@ -5,7 +5,7 @@ const Pix := preload("res://pix.gd")
 const DIRS := ["down", "se", "right", "ne", "up"]
 # ширина, высота, сколько точек под ногами
 const SIZE := {"bones": [96, 78, 7], "spark": [62, 72, 6], "calf": [128, 112, 17], "dev": [208, 184, 28], "marid": [116, 136, 8], "golem": [184, 180, 38], "golem_top": [72, 56, 0], "jinn": [104, 124, 6],
-	"donkey": [96, 100, 10], "camel": [84, 84, 14], "sheep": [44, 40, 7], "kite": [40, 60, 5]}
+	"donkey": [96, 100, 10], "horse": [96, 100, 12], "camel": [84, 84, 14], "sheep": [44, 40, 7], "kite": [40, 60, 5]}
 static var _strips := {}
 
 

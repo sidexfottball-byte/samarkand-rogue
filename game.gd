@@ -114,8 +114,9 @@ const ANIMALS := {
 	"cat": {"name": "Кошка", "price": 15, "mark": "ошейник с колокольчиком", "cover": "сменить ошейник", "cover_days": -1, "cover_cost": 5, "use": "Ловит мышей: запасы с огорода лежат на день дольше."},
 	"monkey": {"name": "Обезьянка", "price": 55, "mark": "красная жилетка", "cover": "перешить жилетку", "cover_days": -1, "cover_cost": 6, "use": "Прыгает стражнику на голову: тот вора не видит."},
 	"falcon": {"name": "Сокол", "price": 70, "mark": "кольцо бека на лапе", "cover": "снять кольцо", "cover_days": -1, "cover_cost": 8, "use": "Кружит в небе: стража задирает головы."},
-	"camel": {"name": "Верблюд", "price": 120, "mark": "клеймо на боку", "cover": "замазать хной", "cover_days": 3, "cover_cost": 8, "use": "Дорого стоит у скупщика, но клеймо проступает быстро."},
-	"donkey": {"name": "Осёл", "price": 60, "mark": "рваное ухо", "cover": "замазать хной", "cover_days": 3, "cover_cost": 6, "use": "Старик ищет его по всему городу. Скупщик даёт хорошую цену."},
+	"camel": {"name": "Верблюд", "price": 120, "mark": "клеймо на боку", "cover": "замазать хной", "cover_days": 3, "cover_cost": 8, "use": "Возит материал для двора: ещё 44. Клеймо проступает быстро."},
+	"donkey": {"name": "Осёл", "price": 60, "mark": "рваное ухо", "cover": "замазать хной", "cover_days": 3, "cover_cost": 6, "use": "Возит материал для двора: ещё 20 на спине."},
+	"horse": {"name": "Конь", "price": 120, "mark": "белая полоса на морде", "cover": "замазать хной", "cover_days": 3, "cover_cost": 8, "use": "Возит материал для двора: ещё 34 на спине."},
 }
 const PEN_CAP := 4
 
@@ -10800,7 +10801,7 @@ func _pen_sell(i: int) -> bool:
 		return false
 	bank += int(an["price"])
 	_save()
-	_lair_say("Продал скупщику: %s за %d монет." % [an["name"].to_lower(), an["price"]])
+	_lair_say("Продал на скотном рынке: %s за %d монет." % [an["name"].to_lower(), an["price"]])
 	return true
 
 

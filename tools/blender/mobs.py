@@ -255,6 +255,7 @@ def jinn(anim, t, k, n): return genie(anim, t, k, n, rgb("3f7fd0"), rgb("eeb83e"
 KINDS = {   # высота спины, длина, толщина, ноги, шея (вперёд, вверх), морда, цвета
     "donkey": dict(back=17, long=9.5, fat=5.6, leg=1.7, neck=(6.5, 9.0), head=3.9, muzzle=6.2, fur="8c8078", belly="d8cfc0", dark="4a3f3c", ears=7.5),
     "camel": dict(back=27, long=13, fat=7.4, leg=2.2, neck=(13, 13), head=4.2, muzzle=6.8, fur="c08a4e", belly="d9b27a", dark="7a4e28", ears=2.6),
+    "horse": dict(back=22, long=11.0, fat=5.7, leg=1.55, neck=(8.0, 12.0), head=3.7, muzzle=7.0, fur="9a5230", belly="b0683e", dark="2c1c1a", ears=3.4),
     "sheep": dict(back=10.5, long=6.4, fat=5.6, leg=1.4, neck=(4.6, 3.6), head=3.4, muzzle=3.8, fur="efe6d2", belly="ddd0b4", dark="3a2c28", ears=3.4),
 }
 def beast(kind, anim, t, k, n):
@@ -286,6 +287,17 @@ def beast(kind, anim, t, k, n):
         for s in (1, -1):
             for f in (-2.6, 0, 2.6): m.ball(v3(s * 5.0, y(f), z - 1.4), (.8, .9, 1.0), GOLD, GEAR, n=6)
             if anim in ("walk", "idle", "ride", "wait"): m.ball(v3(s * (F + 2.4), y(-4.4), z - F * .95), (3.0, 3.6, 3.8), rgb("b98a4e"), POUCH_, n=10); line(m, [v3(s * (F + 2.4), y(-7.4), z - 2.4), v3(s * (F + 2.4), y(-1.6), z - 2.4)], .8, rgb("6a4424"), GEAR, n=6)
+    if kind == "horse":
+        for i in range(8): p0 = base * (1 - i / 7) + head * (i / 7); line(m, [p0 + v3(0, 2.0, 2.0), p0 + v3(.9, 3.4 + .4 * sin(a + i), 3.6), p0 + v3(2.8, 4.0 + .5 * sin(a + i), .2)], [1.7, 1.5, .4], dark, HAIRS, n=7)
+        line(m, [H_(0, 0, q["head"]), H_(.4, 2.6, q["head"] * .9), H_(.2, 4.4, q["head"] * .4)], [1.3, 1.2, .3], dark, HAIRS, n=6)
+        line(m, [H_(0, 2.4, 2.9), H_(0, 5.6, 2.2)], [.9, .6], rgb("f0e6d8"), GEAR, n=6)
+        line(m, [v3(0, y(-L - 1.4), z - F * .5), v3(1.0 * sin(a), y(-L - 4.6), z - F * 1.1), v3(1.8 * sin(a), y(-L - 5.4), z - F * 2.4), v3(2.4 * sin(a), y(-L - 4.8), z - F * 3.3)], [1.4, 2.0, 2.2, .5], dark, TAIL_)
+        m.tube([v3(0, y(3.6), z + .4), v3(0, y(0), z + .8), v3(0, y(-4.2), z + .4)], [4.6, 5.4, 4.6], np.array([rgb("1f6f78"), rgb("2f8f9a"), rgb("1f6f78")]), SASH, side=v3(1, 0, 0), flat=.42, n=14)
+        m.ball(v3(0, y(.4), z + 2.0), (3.0, 3.8, 1.3), rgb("7a3f24"), GEAR, n=10)
+        for s in (1, -1):
+            for f in (-3.4, 0, 3.0): m.ball(v3(s * 5.2, y(f), z - 1.6), (.8, .9, 1.0), GOLD, GEAR, n=6)
+            m.ball(v3(s * (F + 2.6), y(-5.2), z - F * .9), (3.0, 4.0, 4.2), rgb("a8323c"), POUCH_, n=10); line(m, [v3(s * (F + 2.6), y(-8.6), z - 2.2), v3(s * (F + 2.6), y(-1.8), z - 2.2)], .8, rgb("6a4424"), GEAR, n=6)
+        line(m, [H_(4.0 * sin(u), q["muzzle"] * .62, 3.3 * cos(u)) for u in np.linspace(0, 2 * pi, 15)], .5, rgb("a8323c"), GEAR, cap=False, n=6)
     if kind == "camel":
         if anim.startswith("load"):                                   # вьюки: цвет ткани как у каравана (caravan.gd, cloth)
             c = LOADS[int(anim[4:])]
@@ -325,6 +337,7 @@ def kite(anim, t, k, n):
     return m
 def golem(anim, t, k, n): return brick.golem(anim, t, k, n)
 def donkey(anim, t, k, n): return beast("donkey", anim, t, k, n)
+def horse(anim, t, k, n): return beast("horse", anim, t, k, n)
 def camel(anim, t, k, n): return beast("camel", anim, t, k, n)
 def sheep(anim, t, k, n): return beast("sheep", anim, t, k, n)
 
@@ -339,6 +352,7 @@ MOBS = {
     "marid": (marid, 1.75, 116, 136, 8, FIVE, {"idle": 8, "cast": 8, "jug": 6}),
     "jinn": (jinn, 1.6, 104, 124, 6, ["down"], {"idle": 8, "cast": 8, "tired": 8}),
     "donkey": (donkey, 1.32, 96, 100, 10, FIVE, {"walk": 8, "idle": 6, "ride": 8, "wait": 6}),
+    "horse": (horse, 1.18, 96, 100, 12, FIVE, {"walk": 8, "idle": 6}),
     "camel": (camel, 1.12, 84, 84, 14, FIVE, {"walk": 8, "idle": 6, "lie": 6} | {"load%d" % q: 4 for q in range(6)}),
     "sheep": (sheep, 1.0, 44, 40, 7, FIVE, {"walk": 8, "idle": 4, "graze": 6}),
     "kite": (kite, .8, 40, 60, 5, ["down"], {"soar": 8}),

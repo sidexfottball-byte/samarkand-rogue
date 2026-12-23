@@ -2,6 +2,7 @@ extends RefCounted
 # Кузница в логове: железо с дела и переплавленное чужое оружие — в свой клинок.
 # Ковка руками: кольцо искр сжимается к заготовке, бей молотом, когда оно ляжет на светлый круг.
 const Pix := preload("res://pix.gd")
+const Yard := preload("res://yard.gd")
 const ANVIL := Vector2(1070, 672)
 const FIRE := Vector2(1172, 672)
 const HITS := 4
@@ -9,11 +10,11 @@ const RING := 26.0           # куда должно сжаться кольцо
 const SLACK := 9.0
 # что куём: сколько железа, что умеет. secret — нужен чертёж из Обсерватории
 const LIST := [
-	{"id": "my_pchak", "iron": 2, "tip": "Второй укол следом, почти без шума"},
-	{"id": "my_axe", "iron": 3, "tip": "Сбивает щиты и отбрасывает"},
-	{"id": "bulat", "iron": 5, "tip": "Режет щиты, 3 урона", "secret": true},
-	{"id": "my_mace", "iron": 3, "tip": "Дробит кости и доспех, оглушает"},
-	{"id": "my_spear", "iron": 3, "tip": "Достаёт дальше сабли и отталкивает"},
+	{"id": "my_pchak", "iron": 2, "wood": 1, "tip": "Второй укол следом, почти без шума"},
+	{"id": "my_axe", "iron": 3, "wood": 3, "tip": "Сбивает щиты и отбрасывает"},
+	{"id": "bulat", "iron": 5, "stone": 2, "tip": "Режет щиты, 3 урона", "secret": true},
+	{"id": "my_mace", "iron": 3, "wood": 2, "stone": 1, "tip": "Дробит кости и доспех, оглушает"},
+	{"id": "my_spear", "iron": 3, "wood": 4, "tip": "Достаёт дальше сабли и отталкивает"},
 ]
 const TOP := 2               # закалок у одного клинка, каждая +1 к удару
 
@@ -99,8 +100,8 @@ func objects(g, out: Array) -> void:
 		var known: bool = plan or not r.has("secret")
 		out.append({"kind": "anvil", "pos": ANVIL, "r": 62.0, "solid": Rect2(ANVIL + Vector2(-28, -18), Vector2(56, 20)), "id": r["id"],
 			"verb": ("закалить: " if r.has("temper") else "ковать: ") + String(g.KITS[r["id"]]["name"]).to_lower(),
-			"info": "железо %d/%d · %s" % [iron, r["iron"], r["tip"]] if known else "нужен чертёж из Обсерватории",
-			"act": func(): return start(g, r), "fail": "Мало железа" if known else "Нет чертежа",
+			"info": "%s · %s" % [_need(r), r["tip"]] if known else "нужен чертёж из Обсерватории",
+			"act": func(): return start(g, r), "fail": "Не хватает материала" if known else "Нет чертежа",
 			"alt": "другое" if left.size() > 1 else "", "alt_act": func(): pick += 1})
 	else:
 		out.append({"kind": "anvil", "pos": ANVIL, "r": 62.0, "solid": Rect2(ANVIL + Vector2(-28, -18), Vector2(56, 20)), "id": "", "verb": "наковальня", "info": "всё сковано и закалено", "act": func(): return true})
@@ -113,13 +114,22 @@ func objects(g, out: Array) -> void:
 		"act": func(): return melt(g), "done": "+1 железо", "fail": "Нужно чужое оружие"})
 
 
+# дерево на рукоять и камень на точило: со склада двора и логова
+func _need(r: Dictionary) -> String:
+	var out := ["железо %d/%d" % [iron, r["iron"]]]
+	for q in [["wood", "дерево"], ["stone", "камень"]]:
+		if r.has(q[0]):
+			out.append("%s %d/%d" % [q[1], int(Yard.res[q[0]]), int(r[q[0]])])
+	return ", ".join(out)
+
+
 func start(g, r: Dictionary) -> bool:
-	if r.has("secret") and not plan or iron < int(r["iron"]):
+	if r.has("secret") and not plan or iron < int(r["iron"]) or ["wood", "stone"].any(func(q): return int(Yard.res[q]) < int(r.get(q, 0))):
 		return false
 	# встать сбоку, чтобы заготовку было видно
 	g.den.pos = ANVIL + Vector2(-48, 10)
 	g.den.face = Vector2.RIGHT
-	work = {"id": r["id"], "temper": r.has("temper"), "iron": int(r["iron"]), "ring": 90.0, "hit": 0, "miss": 0, "flash": 0.0}
+	work = {"id": r["id"], "temper": r.has("temper"), "iron": int(r["iron"]), "wood": int(r.get("wood", 0)), "stone": int(r.get("stone", 0)), "ring": 90.0, "hit": 0, "miss": 0, "flash": 0.0}
 	return true
 
 
@@ -154,6 +164,8 @@ func strike(g, good: bool) -> void:
 	elif work["hit"] >= HITS:
 		var id: String = work["id"]
 		iron -= int(work["iron"])
+		for q in ["wood", "stone"]:
+			Yard.res[q] = int(Yard.res[q]) - int(work.get(q, 0))
 		var again: bool = work["temper"]
 		work = {}
 		if again:
