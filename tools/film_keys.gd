@@ -111,6 +111,19 @@ func _step(line: String) -> void:
 						var b: PackedStringArray = q.strip_edges().split(" ")
 						g.Yard.put(g, g.Yard.here(g), Vector2i(int(b[1]), int(b[2])), b[0])
 					break
+		"node":      # node вид|site|ruin,место — встать у дерева, глины, печи, стройки
+			var place: String = w[2] if w.size() > 2 else ""
+			for p in g.town.props_all:
+				if (p.get("node", "") == w[1] or p["name"] == w[1]) and (place == "" or g.town.cells[g.town.cell_at(p["pos"])]["id"] == place):
+					g.hero.pos = p["pos"] + Vector2(-46, 26)
+					break
+			for d in g.houses.doors:
+				if (d["kind"] == w[1] or w[1] == "ruin" and d["kind"] == "upper") and (place == "" or d["cell"] == place):
+					if w[1] == "ruin": g.Works._ruin(g, d)
+					g.hero.pos = d["at"] + Vector2(0, 80)
+					break
+			g.town.last_at = Vector2(-1e6, -1e6)
+		"rob": g.Works.begin(g)
 		"goods":     # goods сколько — товар в лавку
 			for k in int(w[1]):
 				g.Yard.lots[0]["shop"]["goods"].append(g.Shop.ware(g, ["kumgan", "atlas", "lagan", "suzani", "farfor", "gilam"][k % 6], false))

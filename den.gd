@@ -473,6 +473,7 @@ func _hall(g, out: Array) -> void:
 	out.append({"kind": "lessons", "pos": Vector2(800, 672), "r": 60.0, "verb": "повторить уроки вора", "info": "пять комнат, ничего не теряешь",
 		"act": func(): g.school.start(g), "keep": true, "solid": Rect2(782, 654, 36, 20)})
 	out.append(g.dress.object(g))
+	out.append(preload("res://works.gd").fence(g))
 	if not g.Guide.own.is_empty():
 		out.append(g.Guide.shelf(g))
 	var job: int = g.streets.job
@@ -1163,6 +1164,9 @@ func _draw_object(g, c, o: Dictionary) -> void:
 				Pets.sprite(c, o["id"], o["lv"], mood, int(g.time * (2.0 if mood == "sleep" else 9.0)), p, 3, turn < 0.0)
 			if o.get("with", false):
 				c.draw_circle(p + Vector2(0, -64), 4.0, Color("7ee0a0"))
+		"fence":
+			Pix.shadow(c, p + Vector2(0, -3), 22.0, 0.45)
+			g._spr_rig(o["id"], PI / 2.0, "breathe", int(g.time * 5.0) % 16, p)
 		"petshop":
 			Pix.shadow(c, p + Vector2(0, -3), 24.0, 0.4)
 			Pix.spr(c, "crate", p, 3)

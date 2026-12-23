@@ -116,6 +116,8 @@ static func spr(c: CanvasItem, name: String, foot: Vector2, mod := Color.WHITE, 
 static func _make(name: String) -> Image:
 	var bits := name.split(":")
 	match bits[0]:
+		"raw": return _raw()
+		"shell": return _shell()
 		"cap": return _cap(bits[1])
 		"face": return _face(bits[1])
 		"door": return _door(bits[1] == "open")
@@ -133,6 +135,35 @@ const STONE := Color("98a0ac")
 
 static func _base(kind: String) -> Color:
 	return {"clay_wall": CLAY, "wood_wall": F.WOOD, "brick_wall": BRICK, "stone_wall": STONE}.get(kind, CLAY)
+
+
+# голая кладка стройки
+static func _raw() -> Image:
+	var i := F.blank(128, 92)
+	F.box(i, 0, 0, 128, 92, F.tone(BRICK, -0.36))
+	for y in range(0, 92, 5):
+		for x in range(-10, 128, 10):
+			var t := F.tone(BRICK, (F.h(x, y, 3) - 0.5) * 0.26 - 0.04)
+			var at := x + (y / 5 % 2) * 5
+			F.box(i, maxi(0, at), y, 9 + mini(0, at), 4, t)
+			F.box(i, maxi(0, at), y, 9 + mini(0, at), 1, F.tone(t, 0.14))
+	for s in 2:           # проёмы под окна
+		F.box(i, 26 + s * 58, 40, 18, 22, F.INK)
+		F.box(i, 24 + s * 58, 37, 22, 4, F.BEAM)
+	return i
+
+
+# что видно за недостроенной стеной: балки и пустота
+static func _shell() -> Image:
+	var i := F.blank(128, 92)
+	for y in 92:
+		F.box(i, 0, y, 128, 1, F.tone(Color("4a3528"), -0.12 - 0.1 * y / 92.0))
+	for x in range(6, 128, 19):
+		F.box(i, x, 4, 4, 88, F.tone(F.WOOD, -0.34))
+		F.box(i, x, 4, 1, 88, F.tone(F.WOOD, -0.1))
+	F.box(i, 0, 4, 128, 5, F.tone(F.WOOD, -0.22))
+	F.box(i, 0, 48, 128, 4, F.tone(F.WOOD, -0.28))
+	return i
 
 
 # верх стены
@@ -421,5 +452,88 @@ static func _thing(kind: String) -> Image:
 				F.ell(i, 13 + cos(a) * 6.0, 12 + sin(a) * 5.0, 3.4, 3.2, F.tone(Color("4f9a50"), 0.05 * (k % 3)))
 			for k in 5:
 				F.ell(i, 6 + k * 3.6, 7 + (k * 5) % 8, 1.8, 1.8, [Color("f0607a"), Color("ffd76a")][k % 2])
+			return i
+		"poplar":
+			var i := F.blank(40, 108)
+			F.box(i, 17, 70, 6, 36, Color("8d8a78"))
+			F.box(i, 18, 70, 2, 36, Color("c4c2ae"))
+			for y in [76, 84, 95]:
+				F.box(i, 18, y, 4, 1, Color("5a564a"))
+			for k in 40:
+				var t := k / 40.0
+				var w := 11.0 * sin(clampf(t * 1.15 + 0.12, 0.0, 1.0) * PI * 0.72)
+				var at := Vector2(20 + (F.h(k, 3, 6) - 0.5) * 2.0 * w, 8 + t * 68.0)
+				F.ell(i, at.x, at.y, 5.5, 6.5, F.tone(Color("5f9a4a"), 0.16 - 0.26 * F.h(k, 8, 1) + (0.08 if at.x < 20 else -0.06)))
+			return i
+		"stump":
+			var i := F.blank(24, 16)
+			F.box(i, 6, 6, 12, 8, Color("8d8a78"))
+			F.ell(i, 12, 6, 6, 3, Color("dcc090"))
+			F.ell(i, 12, 6, 3, 1.4, Color("b08a54"))
+			return i
+		"clay", "dug":
+			var i := F.blank(40, 24)
+			var wet := kind == "clay"
+			F.ell(i, 20, 14, 17, 8, F.tone(CLAY, -0.30))
+			F.ell(i, 20, 15, 14, 6, F.tone(CLAY, -0.44 if not wet else -0.2))
+			if wet:
+				for k in 6:
+					var at := Vector2(9 + F.h(k, 2, 5) * 22, 9 + F.h(k, 4, 5) * 8)
+					F.ell(i, at.x, at.y, 5, 3.4, F.tone(Color("b87850"), 0.02 * k))
+					F.ell(i, at.x - 1, at.y - 1, 2, 1, F.tone(Color("e0a878"), 0.0))
+			return i
+		"rock", "ore":
+			var i := F.blank(38, 32)
+			for q in [[13, 20, 11, 10], [26, 22, 9, 8], [19, 13, 9, 9]]:
+				F.ell(i, q[0], q[1], q[2], q[3], F.tone(STONE, -0.18))
+				F.ell(i, q[0] - 1, q[1] - 2, q[2] - 2, q[3] - 3, F.tone(STONE, 0.04))
+				F.ell(i, q[0] - 3, q[1] - 4, q[2] * 0.4, q[3] * 0.3, F.tone(STONE, 0.22))
+			if kind == "ore":
+				for k in 6:
+					var at := Vector2(9 + F.h(k, 1, 9) * 20, 9 + F.h(k, 6, 9) * 16)
+					F.box(i, int(at.x), int(at.y), 4, 2, Color("b4562c"))
+					F.box(i, int(at.x), int(at.y), 2, 1, Color("ffb070"))
+			return i
+		"gravel":
+			var i := F.blank(30, 14)
+			for k in 9:
+				F.ell(i, 4 + F.h(k, 1, 3) * 22, 5 + F.h(k, 2, 3) * 6, 2.4, 1.8, F.tone(STONE, -0.2 + 0.05 * (k % 5)))
+			return i
+		"kiln":
+			var i := F.blank(60, 60)
+			for y in range(8, 56):
+				var w := int(26.0 - 13.0 * pow(1.0 - (y - 8) / 48.0, 2.0))
+				for x in range(30 - w, 30 + w):
+					var n := F.h((x + (y / 5 % 2) * 4) / 8, y / 5, 3)
+					var edge := absf(x - 30) / float(w)
+					F.px(i, x, y, F.tone(BRICK, (n - 0.5) * 0.2 - edge * edge * 0.24 - (0.2 if y % 5 == 0 else 0.0)))
+			F.box(i, 23, 3, 14, 8, F.tone(BRICK, -0.2))
+			F.box(i, 23, 3, 14, 2, F.tone(BRICK, 0.1))
+			F.ell(i, 30, 44, 10, 11, F.INK)
+			F.box(i, 20, 45, 20, 10, F.INK)
+			F.ell(i, 30, 49, 7, 6, Color("e8642c"))
+			F.ell(i, 30, 51, 4, 3.4, Color("ffd070"))
+			return i
+		"boards":
+			var i := F.blank(46, 28)
+			for k in 5:
+				F.box(i, 2 + (k * 5) % 6, 6 + k * 4, 38, 4, F.tone(F.WOOD, 0.14 - 0.07 * (k % 3)))
+				F.box(i, 2 + (k * 5) % 6, 6 + k * 4, 38, 1, F.tone(F.WOOD, 0.34))
+				F.box(i, 38 + (k * 5) % 6, 6 + k * 4, 2, 4, F.tone(F.WOOD, 0.5))
+			return i
+		"bricks":
+			var i := F.blank(42, 32)
+			for y in 5:
+				for x in (3 if y == 0 else 4):
+					var at := Vector2i(3 + x * 9 + (y % 2) * 3 + (4 if y == 0 else 0), 4 + y * 5)
+					F.box(i, at.x, at.y, 8, 4, F.tone(BRICK, 0.10 - 0.18 * F.h(x, y, 2)))
+					F.box(i, at.x, at.y, 8, 1, F.tone(BRICK, 0.28))
+			return i
+		"hole":
+			var i := F.blank(40, 44)
+			for k in 12:
+				F.ell(i, 20 + (F.h(k, 1, 7) - 0.5) * 18, 20 + (F.h(k, 2, 7) - 0.5) * 22, 7, 7, Color("171019"))
+			for k in 6:
+				F.box(i, 6 + k * 5, 34 + k % 3, 5, 3, F.tone(BRICK, -0.1 + 0.05 * k))
 			return i
 	return F.blank(8, 8)

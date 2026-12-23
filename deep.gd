@@ -192,6 +192,8 @@ func _furnish(g, r: Dictionary) -> void:
 		return
 	for x: float in [b.position.x + 0.9, b.end.x - 0.9]:
 		g._prop("lampstand", x, b.position.y + 1.1, [[Vector2(0, -4), 10.0]], true)
+	if r["kind"] in ["fight", "rune", "loot"]:
+		preload("res://works.gd").deep(g, b, floor_n, rooms.find(r))
 	match r["kind"]:
 		"start":
 			Places._use(g, "rope", c.x - 2.2, c.y - 0.4, [], "Подняться наверх", func(gm, _p): leave(gm))

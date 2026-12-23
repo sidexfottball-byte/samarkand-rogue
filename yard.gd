@@ -22,6 +22,7 @@ const TABS := [["Готовое", ["room", "shop", "house", "yard"]], ["Стен
 
 static var lots: Array = []               # свои дворы: {id, cell, blocks, floors, shop, dog}
 static var res := {"wood": 0, "clay": 0, "brick": 0, "stone": 0}                      # склад: общий на все дворы и логово
+static var picks := 0                     # тонкие отмычки: на один штырь меньше
 static var bag := {}                      # что вор несёт сейчас
 static var building := false
 static var tab := 0
@@ -35,17 +36,19 @@ static func fresh() -> void:
 	lots = []
 	res = {"wood": 0, "clay": 0, "brick": 0, "stone": 0}
 	bag = {}
+	picks = 0
 	building = false
 
 
 static func data() -> Dictionary:
-	return {"lots": lots, "res": res}
+	return {"lots": lots, "res": res, "picks": picks}
 
 
 static func restore(d) -> void:
 	fresh()
 	if not d is Dictionary:
 		return
+	picks = int(d.get("picks", 0))
 	if d.get("res") is Dictionary:
 		for r in res:
 			res[r] = maxi(0, int(d["res"].get(r, 0)))

@@ -15,8 +15,9 @@ const Alleys := preload("res://alleys.gd")
 const Caravan := preload("res://caravan.gd")
 const Yard := preload("res://yard.gd")
 const Shop := preload("res://shop.gd")
+const Works := preload("res://works.gd")
 
-const NAMES := {"poor": "Дом бедняка", "upper": "Дом с балаханой", "rich": "Дом богача", "tea": "Чайхана", "bath": "Баня", "mine": "Твой двор"}
+const NAMES := {"poor": "Дом бедняка", "upper": "Дом с балаханой", "rich": "Дом богача", "tea": "Чайхана", "bath": "Баня", "mine": "Твой двор", "site": "Стройка", "ruin": "Разбитый дом"}
 # вид дома может задать фасад (city.gd: kind, door): тогда снаружи и внутри одно и то же, а дверь уже нарисована
 const LOOKS := {"poor": "poor", "balahana": "upper", "town": "upper", "rich": "rich", "tea": "tea", "bath": "bath"}
 const DOORS := {"poor": "door_poor", "rich": "door_rich", "tea": "door_tea", "bath": "door_bath"}
@@ -140,7 +141,7 @@ func settle(g) -> void:
 		var c: Dictionary = town.cells[town.cell_at(base + Vector2(96, 24))]
 		if c["id"] in SHUT and town.room_name_at(tile.x, tile.y) == "garden" or town.room_name_at(tile.x, tile.y) in NO_ROOM:
 			continue
-		var d := {"id": "%d_%d" % [f["p"].x, f["p"].y], "cell": c["id"], "seed": int(f["seed"]), "kind": "", "trade": "", "at": Vector2.ZERO, "site": [], "painted": false}
+		var d := {"id": "%d_%d" % [f["p"].x, f["p"].y], "cell": c["id"], "seed": int(f["seed"]), "kind": "", "trade": "", "at": Vector2.ZERO, "site": [], "painted": false, "base": base}
 		for s in sites:
 			if s[2] >= 0 and absf(s[0].y - base.y - 24.0) < 30.0 and s[0].x > base.x and s[0].x < base.x + 192.0:
 				d["at"] = s[0]
@@ -177,6 +178,7 @@ func settle(g) -> void:
 	for id in by_cell:
 		_share(id, by_cell[id])
 	Yard.mark(g, doors)
+	Works.mark(g, doors)
 	for d in doors:
 		var k := _spot_key(d["at"])
 		if not near_map.has(k):
@@ -219,6 +221,8 @@ func near(p: Vector2, reach: float) -> Dictionary:
 func _door_label(d: Dictionary) -> String:
 	if d["kind"] == "mine":
 		return Yard.label(d)
+	if d["kind"] in ["site", "ruin"]:
+		return Works.label(d)
 	return "Войти: " + NAMES[d["kind"]].to_lower()
 
 
@@ -238,6 +242,8 @@ func draw_street(g, c: CanvasItem) -> void:
 						Pix.spr(c, "house_door", foot, 3)
 				if d["kind"] == "mine":
 					Yard.draw_door(g, c, d, foot)
+				elif d["kind"] in ["site", "ruin"]:
+					Works.draw_door(g, c, d, foot)
 				if d["kind"] == "bath" and Pix.Props.has("puff"):
 					Motes.plume(c, foot + Vector2(0, -90), 5, 66.0, 16.0, Color(0.92, 0.96, 0.97, 0.42), g.air.wind, 0.30)
 				elif d["kind"] == "bath":
@@ -274,7 +280,7 @@ func liked(id := "") -> int:
 
 
 func enter(g, d: Dictionary, by_roof := false) -> void:
-	if g.town == null or on or d["kind"] == "mine" and Yard.offer(g, d):
+	if g.town == null or on or d["kind"] == "mine" and Yard.offer(g, d) or Works.door(g, d):
 		return
 	var h = g.hero
 	var after := _chasers(g, 420.0, d["at"] if by_roof else Vector2.INF)

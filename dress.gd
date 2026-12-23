@@ -19,7 +19,7 @@ var on := "thief"
 var picked := false          # игрок выбрал сам: новый наряд не надеваем за него
 
 
-static func style(id: String, body: String, doppi: bool) -> String:
+static func style(id: String, body: String, doppi: bool, masked := false) -> String:
 	if body == "uniform":
 		return "guard"
 	var top: Array = [] if id == "thief" else Array(String(SETS[id]["top"]).split("_", false))
@@ -30,7 +30,11 @@ static func style(id: String, body: String, doppi: bool) -> String:
 		top = top.filter(func(k): return not k in ["turban", "wrap"])
 		if not "doppi" in top:
 			top.append("doppi")
-	var name := "hero" if id == "thief" else "hero@" + id
+	if masked:
+		top = top.filter(func(k): return k != "turban")
+		if not "wrap" in top:
+			top.append("wrap")
+	var name := "hero" if id == "thief" and not masked else "hero@" + id
 	for l in Pix.Hero3D.LOOKS:
 		if l in top:
 			name += "_" + l
