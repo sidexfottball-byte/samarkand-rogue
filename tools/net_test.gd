@@ -1,8 +1,9 @@
 extends SceneTree
 # Игра по сети: две настоящие копии рядом. Хозяин открывает город из паузы, гость находит его в списке и заходит,
 # оба ходят клавишами, потом сверяют, где кто стоит. Запуск двух копий и сверка: tools/net_check.sh
-#   godot --path . -s res://tools/net_test.gd -- --role=host|guest|junk [--pics=ПАПКА]
+#   godot --path . -s res://tools/net_test.gd -- --role=host|guest|junk --part=meet|things|men [--port=N] [--pics=ПАПКА]
 # Время здесь настоящее (без --fixed-fps): копии должны жить в одном темпе.
+const TS := 48.0
 const SAVE := "user://save.json"
 const HOST_SAVE := {"name": "Рустам", "runs": 5, "day_n": 4, "bank": 120, "diff": "shadow", "sling_start": true, "clock": 300.0,
 	"tutor": {"done": true, "step": 6, "school": true}, "story": {"seen": ["prologue", "school_done", "fence_intro"]}, "seen": ["home", "bazaar"]}
@@ -11,6 +12,7 @@ const GUEST_SAVE := {"name": "Тимур", "runs": 2, "day_n": 9, "bank": 77, "d
 var g
 var who := ""
 var pics := ""
+var part := "meet"
 var bad := []
 var shots := 0
 
@@ -21,6 +23,12 @@ func _initialize() -> void:
 			who = a.substr(7)
 		if a.begins_with("--pics="):
 			pics = a.substr(7)
+		if a.begins_with("--part="):
+			part = a.substr(7)
+		if a.begins_with("--port="):
+			var net = load("res://net.gd")
+			net.port = int(a.substr(7))
+			net.seek_port = net.port + 1
 	if who == "junk":
 		_junk.call_deferred()
 		return
@@ -142,6 +150,10 @@ func _host() -> void:
 	print("NET_READY")
 	_ok("friend_came", await _until(func(): return g.net.with_friend(), 90.0))
 	_ok("friend_name", g.net.friend_name == "Тимур", g.net.friend_name)
+	if part != "meet":
+		await call("_%s_host" % part)
+		await _until(func(): return not g.net.there, 30.0)
+		return
 	await _wait(0.6)
 	await _film(0.6)
 	# свой шаг в сторону, пока друг ходит в другую
@@ -150,7 +162,6 @@ func _host() -> void:
 		await _tour([[[KEY_S], 1.2], [[KEY_A], 1.6], [[], 0.5], [[KEY_D], 2.6], [[KEY_W], 0.6], [[KEY_D, KEY_W], 0.7]])
 	await _stand("apart")
 	_ok("seen", g.net.seen_by(g))
-	await _things_host()
 	await _until(func(): return g.net.ghost != null and g.net.ghost_at["place"] == g.net.Place.LAIR, 25.0)
 	_ok("friend_home", g.net.with_friend() and g.net.ghost_at["place"] == g.net.Place.LAIR and not g.net.seen_by(g), g.net.ghost_at)
 	_ok("friend_left", await _until(func(): return not g.net.there, 30.0))
@@ -171,8 +182,8 @@ func _host() -> void:
 	_ok("shut", g.net.wire == null and g.net.seek == null)
 	g._save()
 	var d = JSON.parse_string(FileAccess.get_file_as_string(SAVE))
-	# дважды вышел днём, оба раза взял из тайника по 60
-	_ok("host_save", d is Dictionary and d["name"] == "Рустам" and int(d["bank"]) == 0 and int(d["day_n"]) == 4, d)
+	# вышел днём: взял из тайника 60 на базар
+	_ok("host_save", d is Dictionary and d["name"] == "Рустам" and int(d["bank"]) == 60 and int(d["day_n"]) == 4, d)
 
 
 func _guest() -> void:
@@ -192,6 +203,11 @@ func _guest() -> void:
 	_ok("host_world", g.day_n == 4 and absf(g.clock - 300.0) < 90.0 and g.difficulty == "shadow" and g.bank == 0, [g.day_n, g.clock, g.difficulty])
 	_ok("sees_host", await _until(func(): return g.net.with_friend(), 10.0) and g.net.friend_name == "Рустам", g.net.friend_name)
 	g.god = true
+	if part != "meet":
+		await call("_%s_guest" % part)
+		g.net.close()
+		await _wait(0.3)
+		return
 	await _film(0.8)
 	await _walk([[[KEY_S], 0.6], [[KEY_D], 1.6], [[KEY_S], 0.5]])
 	if pics != "":
@@ -201,7 +217,6 @@ func _guest() -> void:
 	_ok("same_clock", absf(g.net.host_time - g.net._life(g)) < 0.5, [g.net.host_time, g.net._life(g)])
 	g._save()
 	_ok("save_untouched", FileAccess.get_file_as_string(SAVE) == before)
-	await _things_guest()
 	g._enter_lair()
 	g.scene = null
 	await _wait(1.5)
@@ -213,7 +228,7 @@ func _guest() -> void:
 	_ok("save_same", FileAccess.get_file_as_string(SAVE) == before)
 	# хозяин закрыл город, пока друг внутри
 	was = g.get_instance_id()
-	g.net.join("127.0.0.1", g.net.PORT, "Рустам")
+	g.net.join("127.0.0.1", g.net.port, "Рустам")
 	await _boot(was)
 	was = g.get_instance_id()
 	_ok("again", g.foreign and g.net.joined)
@@ -289,6 +304,97 @@ func _things_guest() -> void:
 	await _wait(3.5)
 
 
+# ---------- стража ----------
+
+func _men_mark() -> void:
+	var ids: Array = g.town.people_all.filter(func(e): return g.net.men.plain(e)).map(func(e): return e.net)
+	ids.sort()
+	print("NET_SET %s стража %d %d" % [who, ids.size(), hash(ids)])
+
+
+# трое во дворе Кок-Сарая и дозорный кишлака, по их первым точкам обхода
+func _guards(cell: String) -> Array:
+	var spots := [Vector2(26, 35), Vector2(40, 0), Vector2(25, 22), Vector2(32.4, 29.4)] if cell == "koksaray" else [Vector2(8, 35.6)]
+	var all: Array = g.town.cell_of(cell)["people"].filter(func(e): return g.net.men.plain(e) and not e.wps.is_empty())
+	return spots.map(func(s):
+		var best = all[0]
+		for e in all:
+			if e.wps[0].distance_to((s + g.town.cell_off(cell)) * TS) < best.wps[0].distance_to((s + g.town.cell_off(cell)) * TS):
+				best = e
+		return best)
+
+
+func _jump_to(cell: String, x: float, y: float) -> void:
+	g.hero.pos = (g.town.cell_off(cell) + Vector2(x, y)) * TS
+	g.hero.hide = null
+	g.town.tick = 0.0
+
+
+func _men_host() -> void:
+	_men_mark()
+	await _wait(3.0)
+	g._advance_clock_to(900.0)
+	# двор Кок-Сарая: оба рядом, стражу ведёт хозяин
+	_jump_to("koksaray", 24.0, 38.0)
+	var list := _guards("koksaray")
+	var a = list[0]
+	await _until(func(): return g.net.ghost.pos.distance_to(g.hero.pos) < 900.0, 20.0)
+	g.hero.hide = {"kind": "barrel", "phase": "inside", "p": g._prop("barrel", 0, 0, []), "t": 0.0, "left": 99.0, "from": g.hero.pos}
+	_ok("chases_friend", await _until(func(): return a.state == "chase" and a.far, 15.0), [a.state, a.far, a.pos, g.net.ghost.pos])
+	_ok("not_me", g._music_want() != "mus_chase" and not g.menu.hunted())
+	_ok("friend_hits", await _until(func(): return a.hp == 3 and a.stun > 0.0, 15.0), [a.hp, a.stun])
+	var b = list[2]
+	_ok("friend_kills", await _until(func(): return b.dead, 10.0))
+	_ok("friend_robs", await _until(func(): return list[3].robbed, 5.0))
+	_ok("weapon_once", await _until(func(): return g.props.filter(func(p): return p["kind"] == "drop" and p.get("wid") == b.wid and p["pos"].distance_to(b.pos) < 90.0).size() == 1, 5.0))
+	_ok("friend_shot", await _until(func(): return g.projs.any(func(p): return p["own"] == "friend"), 10.0))
+	# друг ушёл в кишлак один и убрал там дозорного: хозяин придёт и найдёт тело
+	await _until(func(): return g.net.last_street.distance_to(g.hero.pos) > 4000.0, 20.0)
+	var far = _guards("village")[0]
+	_ok("far_dead", await _until(func(): return far.dead, 10.0))
+	_ok("far_place", far.pos.distance_to(g.net.last_street) < 1500.0, [far.pos, g.net.last_street])
+	g.hero.hide = null
+	_jump_to("village", 12.0, 36.0)
+	await _wait(1.5)
+	_ok("still_dead", far.dead and far in g.enemies)
+	# подмога, которой с утра не было, видна и другу
+	var e = g._enemy("guard", 0.0, 0.0, [])
+	e.pos = g.hero.pos + Vector2(200, 0)
+	e.straw = false
+	await _wait(3.0)
+
+
+func _men_guest() -> void:
+	_men_mark()
+	await _until(func(): return g.net.ghost.pos.distance_to(g.town.cell_off("koksaray") * TS) < 4000.0 and not g._is_day(), 20.0)
+	_jump_to("koksaray", 32.0, 36.0)
+	var list := _guards("koksaray")
+	var a = list[0]
+	_ok("puppets", await _until(func(): return g.net.men.is_puppet(a), 5.0))
+	_ok("chases_me", await _until(func(): return a.state == "chase" and not a.far, 15.0), [a.state, a.far])
+	_ok("hits_me", await _until(func(): return int(g.stat["hits"]) > 0, 15.0), a.pos.distance_to(g.hero.pos))
+	_ok("hunted", g.menu.hunted() and g._music_want() == "mus_chase")
+	a.hp = 4
+	await _wait(0.4)
+	g._hurt_enemy(a, a.hp - 3, Vector2.RIGHT, 2.0)
+	await _wait(0.6)
+	_ok("hit_stays", a.hp == 3 and a.stun > 0.0, [a.hp, a.stun])
+	g._kill_enemy(list[2], true)
+	list[3].robbed = true
+	await _wait(1.0)
+	_ok("dead_stays", list[2].dead and list[3].robbed)
+	g.projs.append({"pos": g.hero.pos, "vel": Vector2(0, -400), "dmg": 1, "own": "hero", "kind": "stone", "life": 1.0, "lift": 20.0, "stun": 1.0})
+	await _wait(1.5)
+	_jump_to("village", 12.0, 36.0)
+	await _wait(1.0)
+	var far = _guards("village")[0]
+	_ok("mine_here", not g.net.men.is_puppet(far) and far in g.enemies)
+	g._kill_enemy(far, true)
+	await _until(func(): return g.net.ghost.pos.distance_to(g.hero.pos) < 900.0, 20.0)
+	_ok("newcomer", await _until(func(): return g.enemies.any(func(e): return g.net.men.born.has(e.net)), 5.0))
+	await _wait(1.0)
+
+
 # прошёл список [клавиши, секунды]; при --pics снимает кадры по ходу
 func _walk(steps: Array) -> void:
 	for s in steps:
@@ -331,7 +437,7 @@ func _junk() -> void:
 	var net = load("res://net.gd").new()
 	var u := PacketPeerUDP.new()
 	u.bind(0, "0.0.0.0")
-	for port in [net.PORT, net.SEEK_PORT]:
+	for port in [net.port, net.seek_port]:
 		u.set_dest_address("127.0.0.1", port)
 		for k in 400:
 			var b := PackedByteArray()
@@ -341,7 +447,7 @@ func _junk() -> void:
 	for round in 6:
 		var w := ENetConnection.new()
 		w.create_host(1, 2)
-		var p := w.connect_to_host("127.0.0.1", net.PORT, 2)
+		var p := w.connect_to_host("127.0.0.1", net.port, 2)
 		var sent := false
 		for k in 60:
 			var ev := w.service(10)

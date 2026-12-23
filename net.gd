@@ -7,8 +7,8 @@ const Lanes := preload("res://lanes.gd")
 const Lvl := preload("res://level.gd")
 const TS := 48.0
 const PROTO := 1               # поменялись письма: поднять, старые копии не войдут
-const PORT := 27431            # игра (ENet)
-const SEEK_PORT := 27432       # «есть кто?» от друга
+static var port := 27431       # игра (ENet); проверки берут другие, чтобы идти рядом
+static var seek_port := 27432  # «есть кто?» от друга
 const RATE := 0.05             # своя поза уходит 20 раз в секунду
 const LAG := 0.1               # друга рисуем с таким запасом: движение ровное, даже если письмо опоздало
 const NAME_MAX := 14
@@ -16,14 +16,14 @@ const LETTER_MAX := 4096
 const FLOOD := 300             # больше писем в секунду честная игра не шлёт
 const BAD_MAX := 20
 enum {OFF, HOST, GUEST}
-enum Msg {HELLO = 1, WELCOME, REFUSE, READY, POSE, PROP, THING, HOME, CELL}
+enum Msg {HELLO = 1, WELCOME, REFUSE, READY, POSE, PROP, THING, HOME, CELL, MEN, STRIKE, REACH, NOISE, SHOT}
 enum Why {NONE, VERSION, BUSY, CLOSED}
 enum Place {STREET, HOUSE, DEEP, LAIR, AWAY}
 const DIFFS := ["pickpocket", "shadow", "base"]
 const WORN := ["", "chapan", "uniform", "lamellar", "leather"]
 const DODGES := ["tumble", "sidestep", "retreat"]
 # что делает друг: биты позы
-enum Bit {MOVING = 1, SNEAK = 2, DEAD = 4, HIDDEN = 8, STEAL = 16, PICK = 32, DOPPI = 64, REVERSE = 128, SPIN = 256, FIRED = 512, LIE = 1024, FAINT = 2048, THROW = 4096, HURT = 8192, OWN = 16384}
+enum Bit {MOVING = 1, SNEAK = 2, DEAD = 4, HIDDEN = 8, STEAL = 16, PICK = 32, DOPPI = 64, REVERSE = 128, SPIN = 256, FIRED = 512, LIE = 1024, FAINT = 2048, THROW = 4096, HURT = 8192, OWN = 16384, WANTED = 32768, BURNED = 65536, CROWD = 131072}
 
 var role := OFF
 var wire: ENetConnection = null
@@ -51,6 +51,9 @@ var ghost_swings := -1
 var host_time := -1.0              # сколько прожил город хозяина, секунды
 var news := ""                     # что сказать в главном меню после пересборки сцены
 var wait_t := 0.0
+var men = preload("res://net_men.gd").new(self)          # общая стража
+var me = null                      # свой вор, пока на его месте чужой
+var swapped := false               # сейчас на месте своего вора стоит чужой
 var world = preload("res://net_world.gd").new(self)      # общие вещи, дома и утро
 static var _map := 0
 
@@ -87,6 +90,16 @@ class Letter:
 		if not _has(4):
 			return lo
 		var x := b.decode_float(at - 4)
+		if not is_finite(x) or x < lo or x > hi:
+			ok = false
+			return lo
+		return x
+
+	# короткое число: половина точности и половина места
+	func half(lo: float, hi: float) -> float:
+		if not _has(2):
+			return lo
+		var x := b.decode_half(at - 2)
 		if not is_finite(x) or x < lo or x > hi:
 			ok = false
 			return lo
@@ -151,11 +164,11 @@ func open_city() -> String:
 	close()
 	wire = ENetConnection.new()
 	# второе место нужно, чтобы вежливо отказать третьему
-	if wire.create_host_bound("0.0.0.0", PORT, 2, 2) != OK:
+	if wire.create_host_bound("0.0.0.0", port, 2, 3) != OK:
 		close()
 		return "Не вышло: город уже открыт в другой копии игры."
 	seek = PacketPeerUDP.new()
-	if seek.bind(SEEK_PORT, "0.0.0.0") != OK:
+	if seek.bind(seek_port, "0.0.0.0") != OK:
 		close()
 		return "Не вышло: порт занят другой программой."
 	role = HOST
@@ -173,13 +186,13 @@ func look_around() -> void:
 	seek.set_broadcast_enabled(true)
 
 
-func join(ip: String, port: int, nm: String) -> void:
+func join(ip: String, at: int, nm: String) -> void:
 	close()
 	wire = ENetConnection.new()
-	if not near_ip(ip) or wire.create_host(1, 2) != OK:
+	if not near_ip(ip) or wire.create_host(1, 3) != OK:
 		_lost("Не вышло подключиться.")
 		return
-	far = wire.connect_to_host(ip, port, 2)
+	far = wire.connect_to_host(ip, at, 3)
 	role = GUEST
 	wait_t = 8.0
 	friend_name = nm
@@ -211,6 +224,7 @@ func _forget_friend() -> void:
 	friend_name = ""
 	bad = 0
 	world.drop()
+	men.drop()
 
 
 func guest() -> bool:
@@ -262,6 +276,8 @@ func tick(g, dt: float) -> void:
 				_forget_friend()
 	elif role == OFF:
 		_seek(g, dt)
+	if there and _where(g) == Place.STREET:
+		men.strikes(g)        # свои удары прошлого кадра: раньше, чем их затрёт присланное
 	var was_in := joined
 	if wire != null:
 		_listen(g)
@@ -281,6 +297,7 @@ func tick(g, dt: float) -> void:
 		far.send(1, pose(g), 0)
 	_move_ghost(g, dt)
 	world.tick(g, dt)
+	men.tick(g, dt)
 	if far == null:
 		return
 	if guest():
@@ -321,7 +338,7 @@ func _answer_seekers(g) -> void:
 			return
 		var l := Letter.new(seek.get_packet())
 		var ip := seek.get_packet_ip()
-		var port := seek.get_packet_port()
+		var back := seek.get_packet_port()
 		if l.b.size() != 75 or not near_ip(ip) or answers >= 20 or l.u8() != 63 or l.u32() != 0x4b524d53:
 			continue
 		l.u16()              # чужую версию тоже покажем в списке: при входе скажем, что она другая
@@ -329,10 +346,10 @@ func _answer_seekers(g) -> void:
 		var p := Pen.new(33)                # «!»
 		p.s.put_u32(l.u32())
 		p.s.put_u32(my_id)
-		p.s.put_u16(PORT)
+		p.s.put_u16(port)
 		p.s.put_u8(1 if far != null else 0)
 		p.text(clean_name(g.hero_name))
-		seek.set_dest_address(ip, port)
+		seek.set_dest_address(ip, back)
 		seek.put_packet(p.s.data_array)
 
 
@@ -345,7 +362,7 @@ func _seek(g, dt: float) -> void:
 			if near_ip(ip) and not ip.begins_with("127."):
 				to[ip.get_slice(".", 0) + "." + ip.get_slice(".", 1) + "." + ip.get_slice(".", 2) + ".255"] = true
 		for ip in to:
-			seek.set_dest_address(ip, SEEK_PORT)
+			seek.set_dest_address(ip, seek_port)
 			seek.put_packet(_question())
 	for k in 32:
 		if seek.get_available_packet_count() <= 0:
@@ -427,6 +444,7 @@ func _read(g, peer: ENetPacketPeer, data: PackedByteArray) -> void:
 				if good:
 					there = true
 					world.catch_up(g)
+					men.catch_up(g)
 					peer.set_timeout(32, 6000, 12000)
 					news = "%s пришёл в город." % friend_name
 			Msg.POSE:
@@ -439,6 +457,16 @@ func _read(g, peer: ENetPacketPeer, data: PackedByteArray) -> void:
 				good = there and world.on_home(g, l)
 			Msg.CELL:
 				good = there and world.on_cell(g, l)
+			Msg.MEN:
+				good = there and men.on_men(g, l)
+			Msg.STRIKE:
+				good = there and men.on_strike(g, l)
+			Msg.REACH:
+				good = there and men.on_reach(g, l)
+			Msg.NOISE:
+				good = there and men.on_noise(g, l)
+			Msg.SHOT:
+				good = there and men.on_shot(g, l)
 	if not good:
 		_blame(peer, 1)
 
@@ -595,10 +623,10 @@ func pose(g) -> PackedByteArray:
 	for it in [[h.moving, Bit.MOVING], [h.sneaking, Bit.SNEAK], [h.dead, Bit.DEAD], [h.hide != null, Bit.HIDDEN], [h.steal != null, Bit.STEAL],
 			[h.pick != null, Bit.PICK], [g._wearing("doppi"), Bit.DOPPI], [h.reverse_cut, Bit.REVERSE], [h.spin, Bit.SPIN], [h.fired, Bit.FIRED],
 			[h.cover_t > 0.0, Bit.LIE], [h.faint_t > 0.0, Bit.FAINT], [h.throwing, Bit.THROW], [h.hurt_t > 0.0, Bit.HURT],
-			[not g._stolen_active() and not g._blade_active(), Bit.OWN]]:
+			[not g._stolen_active() and not g._blade_active(), Bit.OWN], [g.wanted, Bit.WANTED], [h.burned, Bit.BURNED], [h.crowd, Bit.CROWD]]:
 		if it[0]:
 			bits |= int(it[1])
-	p.s.put_u16(bits)
+	p.s.put_u32(bits)
 	p.s.put_u8(clampi(h.hp, 0, 99))
 	p.s.put_u8(maxi(0, WORN.find(String(g.worn["body"]))))
 	p.s.put_u8(g.WEAPONS.values().find(g._weapon_def()))
@@ -620,7 +648,7 @@ func _on_pose(g, l: Letter) -> bool:
 	var face := l.num(-7.0, 7.0)
 	var step := Vector2(l.num(-20.0, 20.0), l.num(-20.0, 20.0))
 	var gait := l.u8()
-	var bits := l.u16()
+	var bits := l.u32()
 	var hp := l.u8()
 	var coat := l.u8()
 	var arm := l.u8()
@@ -651,7 +679,10 @@ func _on_pose(g, l: Letter) -> bool:
 	if h.dead != (bits & Bit.DEAD != 0):
 		h.dead = not h.dead
 		h.dead_t = 0.0
-	h.hide = {} if bits & Bit.HIDDEN else null
+	h.hide = {"kind": "barrel", "phase": "inside", "p": {}, "t": 0.0, "left": 9.0, "from": pos} if bits & Bit.HIDDEN else null
+	h.burned = bits & Bit.BURNED != 0
+	h.crowd = bits & Bit.CROWD != 0
+	ghost_at["wanted"] = bits & Bit.WANTED != 0
 	h.steal = {"t": 0.5, "total": 1.0} if bits & Bit.STEAL else null
 	h.pick = {} if bits & Bit.PICK else null
 	h.reverse_cut = bits & Bit.REVERSE != 0
@@ -677,7 +708,7 @@ func _on_pose(g, l: Letter) -> bool:
 	h.dodge_duration = roll[1]
 	h.roll_dir = Vector2.from_angle(face)
 	if ghost_swings >= 0 and swung != ghost_swings and seen_by(g):
-		_as_ghost(g, func(): g.fx.smear.hero(g, g._weapon_def(), h.spin))
+		as_ghost(g, func(): g.fx.smear.hero(g, g._weapon_def(), h.spin))
 		g._sfx("whoosh", h.pos, -6.0, 0.2)
 	ghost_swings = swung
 	return true
@@ -717,8 +748,11 @@ func seen_by(g) -> bool:
 
 
 # на время дела чужой вор встаёт на место своего: весь код рисования вора годится и для него
-func _as_ghost(g, what: Callable) -> void:
-	var mine := [g.hero, g.worn, g.hero_look, g.hero_drag, g.aim_at, g.kit]
+func as_ghost(g, what: Callable) -> void:
+	var mine := [g.hero, g.worn, g.hero_look, g.hero_drag, g.aim_at, g.kit, g.wanted, g.wanted_t, g.ever_chase, g.shake, g.noise_vis]
+	swapped = true
+	me = g.hero
+	g.wanted = ghost_at.get("wanted", false)
 	g.hero = ghost
 	g.worn = ghost_at["worn"]
 	g.kit = ghost_at["kit"]
@@ -731,6 +765,12 @@ func _as_ghost(g, what: Callable) -> void:
 	g.hero_drag = mine[3]
 	g.aim_at = mine[4]
 	g.kit = mine[5]
+	g.wanted = mine[6]
+	g.wanted_t = mine[7]
+	g.ever_chase = mine[8]
+	g.shake = mine[9]
+	g.noise_vis = mine[10]
+	swapped = false
 
 
 # все воры, кого здесь видно: для теней и крыш, что прячут людей
@@ -748,7 +788,7 @@ func ents(g, list: Array) -> void:
 
 
 func draw_ghost(g) -> void:
-	_as_ghost(g, g._draw_hero)
+	as_ghost(g, g._draw_hero)
 
 
 func draw_over(g, c: CanvasItem) -> void:

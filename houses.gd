@@ -249,7 +249,7 @@ func title() -> String:
 
 
 func _chasers(g, r := 420.0) -> Array:
-	return g.enemies.filter(func(e): return not e.dead and not e.gang and not g._is_civ(e) and e.state == "chase" and e.pos.distance_to(g.hero.pos) < r)
+	return g.enemies.filter(func(e): return not e.dead and not e.gang and not g._is_civ(e) and e.state == "chase" and not e.far and e.pos.distance_to(g.hero.pos) < r)
 
 
 func enter_site(g, index: int, by_roof := false) -> void:

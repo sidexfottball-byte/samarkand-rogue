@@ -278,6 +278,7 @@ func _fill_cell(g, c: Dictionary) -> void:
 		p["cell"] = c["n"]
 		next_id += 1
 	g.net.world.stamp(g, g.props, c["id"], c["day"])
+	g.net.men.stamp(g, g.enemies, c["id"], c["day"])
 
 
 # собрать общие списки из кусков
@@ -410,7 +411,7 @@ func stream(g, dt: float) -> void:
 		left.append(e)
 		if _close(e.pos, at) or not e.dead and e.state == "chase" and _close(e.pos, at, 1.6) or (e.job.has("ends") or e.job.has("cell")) and _close(e.pos, at, 2.2):
 			crowd.append(e)
-		elif e.state in ["chase", "search", "investigate", "suspicious"]:
+		elif e.state in ["chase", "search", "investigate", "suspicious"] and not g.net.men.hands_over(e):
 			e.state = "patrol"
 			e.alert = 0.0
 	people_all = left

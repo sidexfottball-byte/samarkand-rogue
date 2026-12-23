@@ -349,7 +349,7 @@ func hunted() -> bool:
 	if g.mode != "play" or g.school.active or g.hero.dead or g.lvl.key == "deep":
 		return false
 	for e in g.enemies:
-		if not e.dead and e.state == "chase" and not e.gang and not g._is_civ(e) and not e.straw:
+		if not e.dead and e.state == "chase" and not e.far and not e.gang and not g._is_civ(e) and not e.straw:
 			return true
 	return false
 

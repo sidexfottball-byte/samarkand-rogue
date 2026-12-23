@@ -281,7 +281,7 @@ func update(g, dt: float) -> void:
 		elif not away.is_empty():
 			_back(g)
 		wait -= dt
-		if force != "" or wait <= 0.0 and g.runs >= 1 and done != g.day_n and g.clock > FROM and g.clock < TILL and not g.hero.dead:
+		if force != "" or wait <= 0.0 and not g.net.there and g.runs >= 1 and done != g.day_n and g.clock > FROM and g.clock < TILL and not g.hero.dead:
 			_rise(g)
 		return
 	if dev == null or dev.gone:

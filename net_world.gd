@@ -85,6 +85,7 @@ func tick(g, dt: float) -> void:
 	var here: int = net._where(g)
 	if here == net.Place.STREET and g.town != town:
 		town = g.town
+		net.men.rebuilt()
 		_unlay(0)             # город собран заново: упавшее положим ещё раз
 	if here == net.Place.HOUSE and net._home(g) != spot:
 		_unlay(net._home(g))
@@ -397,6 +398,9 @@ func pin(g) -> void:
 		for p in town.props_all:
 			if p.has("net"):
 				by_name[p["net"]] = p
+		for e in town.people_all:
+			if e.net != 0:
+				net.men.by_id[e.net] = e
 	pinned = true
 
 

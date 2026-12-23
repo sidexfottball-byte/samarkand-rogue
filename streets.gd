@@ -440,7 +440,7 @@ func enter(g,window: bool) -> void:
 	# стража идёт следом: за вором гнались, его здесь уже видели или он в розыске
 	var chased := false
 	for e in g.enemies:
-		if not e.dead and e.state == "chase" and e.pos.distance_to(g.hero.pos) < 420.0:
+		if not e.dead and e.state == "chase" and not e.far and e.pos.distance_to(g.hero.pos) < 420.0:
 			chased = true
 	if chased:
 		cop_t = 2.0

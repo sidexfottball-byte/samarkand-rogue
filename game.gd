@@ -453,6 +453,8 @@ class Enemy:
 	var bark_cd := 0.0
 	var brk_t := 0.0         # щитоносец сбит пинком: щит опущен
 	var chase_p2 := false    # гонится за вторым вором
+	var net := 0             # имя для игры вдвоём (net_men.gd)
+	var far := false         # занят чужим вором, не мной
 	var gaze := 0.0          # прохожий провожает взглядом: 0 своё дело, 1 смотрит на вора
 	var gaze_t := 0.0
 	var gone := false        # ушёл домой
@@ -2849,7 +2851,7 @@ func _music_want() -> String:
 		return "mus_lair"
 	var chasing := false
 	for e: Enemy in enemies:
-		if not e.dead and not _is_civ(e) and e.state == "chase":
+		if not e.dead and not _is_civ(e) and e.state == "chase" and not e.far:
 			chasing = true
 	if chasing:
 		mus_calm = 0.0
@@ -2894,7 +2896,7 @@ func _sfx(name: String, pos = null, vol: float = 0.0, pv: float = 0.08) -> void:
 		return
 	var v := vol
 	if pos != null:
-		var d: float = (pos as Vector2).distance_to(hero.pos)
+		var d: float = (pos as Vector2).distance_to(hero.pos if not net.swapped else net.me.pos)
 		if d > 1500.0:
 			return
 		v -= d / 90.0
@@ -2945,7 +2947,7 @@ func _update_play(dt: float) -> void:
 	_update_hero(dt)
 	for e: Enemy in enemies:
 		var start := e.pos
-		_update_enemy(e, dt)
+		net.men.run(self, e, dt)
 		e.step_dir = e.pos-start
 		if e.moving:
 			e.gait = fposmod(e.gait+e.step_dir.length()/(6.0 if e.state in ["chase","grab","flee"] else 5.0),12.0)
@@ -2965,7 +2967,7 @@ func _update_play(dt: float) -> void:
 	# колокол: если долго гоняют, приходит подкрепление
 	var chasing := false
 	for e: Enemy in enemies:
-		if not e.dead and e.state == "chase" and not e.gang:
+		if not e.dead and e.state == "chase" and not e.gang and not e.far:
 			chasing = true
 	if chasing:
 		chase_time += dt
@@ -2977,7 +2979,7 @@ func _update_play(dt: float) -> void:
 	if wanted:
 		var hunting := false
 		for e: Enemy in enemies:
-			if not e.dead and not _is_civ(e) and not e.gang and e.state in ["chase", "search"]:
+			if not e.dead and not _is_civ(e) and not e.gang and not e.far and e.state in ["chase", "search"]:
 				hunting = true
 		if hunting or houses.on and houses.sought():
 			wanted_t = 12.0
@@ -3030,7 +3032,7 @@ func _trophy(id: String) -> void:
 # вор вернулся домой: своей дверью или подземным ходом
 func go_home(tunnel := false) -> void:
 	for e: Enemy in enemies:
-		if not tunnel and not e.dead and e.state == "chase" and e.pos.distance_to(hero.pos) < 700.0:
+		if not tunnel and not e.dead and e.state == "chase" and not e.far and e.pos.distance_to(hero.pos) < 700.0:
 			_say("Погоня! Нельзя вести их к своей двери.", 3.0)
 			return
 	var total := hero.coins + _bag_value()
@@ -3077,6 +3079,8 @@ func _ring_bell() -> void:
 
 
 func _say(text: String, t: float = 3.0) -> void:
+	if net.swapped:
+		return       # это сказали бы другу
 	msgs.append({"text": text, "t": t})
 	if msgs.size() > 4:
 		msgs.pop_front()
@@ -3322,10 +3326,11 @@ func _light_at(p: Vector2) -> float:
 func _noise(pos: Vector2, radius_tiles: float, source_hero: bool = false) -> void:
 	if source_hero:
 		noise_vis = maxf(noise_vis, clampf(radius_tiles / 6.0, 0.0, 1.0))
+	net.men.heard(self, pos, radius_tiles)
 	houses.hear(self, pos, radius_tiles)
 	var r := radius_tiles * TS
 	for e: Enemy in enemies:
-		if e.dead or e.stun > 0.0 or _is_civ(e):
+		if e.dead or e.stun > 0.0 or _is_civ(e) or net.men.is_puppet(e):
 			continue
 		if e.job.has("fool"):
 			Fool.hear(self, e, pos, r, source_hero)
@@ -4139,6 +4144,9 @@ func _set_chase(e: Enemy) -> void:
 
 func _hurt_hero(dmg: int, from: Vector2) -> void:
 	var h := hero
+	if net.swapped:
+		net.men.hurt(self, dmg, from)      # достали друга: что с ним стало, решит его игра
+		return
 	if h.inv_t > 0.0 or h.dead or _in_cover():
 		return
 	# щит в руке держит удар спереди
@@ -5301,13 +5309,22 @@ func _enemy_strike(e: Enemy) -> void:
 	fx.jab(self, e, reach)
 	var to := hero.pos - e.pos
 	if to.length() < reach + 12.0 and _angle_diff(e.atk_dir.angle(), to.angle()) < (0.6 if e.armed else 0.9):
-		if not _parry(e):
-			if e.gang and hero.coins > 0 and hero.inv_t <= 0.0 and not hero.dead:
-				var take := mini(hero.coins, 8 + randi() % 10)
-				hero.coins -= take
-				e.loot += take
-				_float("Отобрал %d монет" % take, hero.pos + Vector2(-60, -120), Color("ffb07a"))
-			_hurt_hero(1, e.pos)
+		if net.swapped:
+			net.men.reached(self, e)
+		else:
+			_struck(e)
+
+
+# удар стражника дошёл до вора
+func _struck(e: Enemy) -> void:
+	if _parry(e):
+		return
+	if e.gang and hero.coins > 0 and hero.inv_t <= 0.0 and not hero.dead:
+		var take := mini(hero.coins, 8 + randi() % 10)
+		hero.coins -= take
+		e.loot += take
+		_float("Отобрал %d монет" % take, hero.pos + Vector2(-60, -120), Color("ffb07a"))
+	_hurt_hero(1, e.pos)
 
 
 func _update_projs(dt: float) -> void:
@@ -5410,7 +5427,7 @@ func _projectile_step(dt: float) -> void:
 					else:
 						_hurt_enemy(e, int(p["dmg"]), p["vel"].normalized(), 0.0)
 					break
-		else:
+		elif p["own"] != "friend":
 			if (hero.pos + Vector2(0, -22)).distance_to(p["pos"]) < 18.0 and hero.roll_t <= 0.0 and not _in_cover():
 				p["life"] = 0.0
 				_hurt_hero(int(p["dmg"]), p["pos"] - p["vel"])
@@ -6755,7 +6772,7 @@ func draw_hud(c: CanvasItem) -> void:
 	# тревога
 	var chasing := 0
 	for e: Enemy in enemies:
-		if not e.dead and e.state == "chase":
+		if not e.dead and e.state == "chase" and not e.far:
 			chasing += 1
 	if lvl.key == "deep":
 		deep.draw_hud(self, c)

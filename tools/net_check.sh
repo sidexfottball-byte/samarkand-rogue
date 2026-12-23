@@ -1,23 +1,42 @@
 #!/usr/bin/env bash
-# Хозяин и гость на одной машине: зашёл, увидели друг друга, места совпали, сохранения целы, мусор из сети не роняет.
-# Запуск: bash tools/net_check.sh ПУТЬ_К_GODOT    Успех: «NET_CHECK ok».
+# Игра вдвоём: пары «хозяин и гость» на одной машине, у каждой части своя пара портов и папок.
+#   meet   вход, видят друг друга, места совпали, сохранения целы, хозяин закрыл город, мусор из сети не роняет
+#   things кражи, двери, разбитое, выпавшее, дома     men  стража: погоня, удары, тела, шум
+# Запуск: bash tools/net_check.sh ПУТЬ_К_GODOT [часть...]    Успех: «NET_CHECK ok».
 cd "$(dirname "$0")/.."
-G="$1"; T=$(mktemp -d); mkdir -p "$T/a" "$T/b" "$T/c"
-XDG_DATA_HOME="$T/a" timeout 280 "$G" --headless --path . -s res://tools/net_test.gd -- --role=host >"$T/host.log" 2>&1 &
-XDG_DATA_HOME="$T/b" timeout 280 "$G" --headless --path . -s res://tools/net_test.gd -- --role=guest >"$T/guest.log" 2>&1 &
-guest=$!
-# гость ушёл: теперь очередь вредителя
-for k in $(seq 260); do grep -q "NET_ALONE\|NET_RESULT" "$T/host.log" && break; sleep 1; done
-XDG_DATA_HOME="$T/c" timeout 60 "$G" --headless --path . -s res://tools/net_test.gd -- --role=junk >"$T/junk.log" 2>&1
+G="$1"; shift
+PARTS="${*:-meet things men}"
+T=$(mktemp -d); port=27460; ok=1
+pair() {
+  local p=$1 n=$2 d="$T/$1"
+  mkdir -p "$d/a" "$d/b" "$d/c"
+  XDG_DATA_HOME="$d/a" timeout 200 "$G" --headless --path . -s res://tools/net_test.gd -- --role=host --part=$p --port=$n >"$d/host.log" 2>&1 &
+  XDG_DATA_HOME="$d/b" timeout 200 "$G" --headless --path . -s res://tools/net_test.gd -- --role=guest --part=$p --port=$n >"$d/guest.log" 2>&1 &
+  if [ "$p" = meet ]; then      # гость ушёл: очередь вредителя
+    for k in $(seq 190); do grep -q "NET_ALONE\|NET_RESULT" "$d/host.log" && break; sleep 1; done
+    XDG_DATA_HOME="$d/c" timeout 60 "$G" --headless --path . -s res://tools/net_test.gd -- --role=junk --port=$n >"$d/junk.log" 2>&1
+  fi
+  wait
+}
+# не больше пары на два ядра: копии живут в настоящем времени
+for p in $PARTS; do
+  while [ "$(jobs -rp | wc -l)" -ge "$(( ($(nproc) + 1) / 2 ))" ]; do wait -n; done
+  port=$((port + 10)); pair $p $port &
+done
 wait
-cat "$T/host.log" "$T/guest.log" "$T/junk.log" | grep -E "^NET|ПЛОХО|SCRIPT ERROR|Parse Error|^JUNK"
-ok=1
-grep -q "NET_RESULT host true" "$T/host.log" && grep -q "NET_RESULT guest true" "$T/guest.log" || ok=0
-grep -qE "SCRIPT ERROR|Parse Error" "$T"/*.log && ok=0
+for p in $PARTS; do
+  d="$T/$p"
+  cat "$d"/*.log | grep -E "^NET|ПЛОХО|SCRIPT ERROR|Parse Error|^JUNK"
+  grep -q "NET_RESULT host true" "$d/host.log" && grep -q "NET_RESULT guest true" "$d/guest.log" || { echo "NET $p ПЛОХО"; ok=0; }
+  grep -qE "SCRIPT ERROR|Parse Error" "$d"/*.log && ok=0
+  # одинаковые вещи и стража в двух городах
+  [ "$(grep -h ^NET_SET "$d/host.log" | cut -d' ' -f3-)" = "$(grep -h ^NET_SET "$d/guest.log" | cut -d' ' -f3-)" ] || { echo "NET $p: города разные"; ok=0; }
+done
 # где хозяин видит себя, там его должен видеть гость, и наоборот (не дальше 2 точек)
-awk '/^NET_AT/ {k=$2; a[k]=$5; b[k]=$6; c[k]=$8; d[k]=$9} function far(x,y){return x-y>2||y-x>2}
-  END {exit (a["host"]==""||a["guest"]==""||far(a["host"],c["guest"])||far(b["host"],d["guest"])||far(a["guest"],c["host"])||far(b["guest"],d["host"]))}' "$T/host.log" "$T/guest.log" || { echo "NET места не совпали"; ok=0; }
-[ "$(grep -h ^NET_SET "$T/host.log" | cut -d' ' -f3-)" = "$(grep -h ^NET_SET "$T/guest.log" | cut -d' ' -f3-)" ] || { echo "NET вещи в двух городах разные"; ok=0; }
+if [ -d "$T/meet" ]; then
+  awk '/^NET_AT/ {k=$2; a[k]=$5; b[k]=$6; c[k]=$8; d[k]=$9} function far(x,y){return x-y>2||y-x>2}
+    END {exit (a["host"]==""||a["guest"]==""||far(a["host"],c["guest"])||far(b["host"],d["guest"])||far(a["guest"],c["host"])||far(b["guest"],d["host"]))}' "$T/meet/host.log" "$T/meet/guest.log" || { echo "NET места не совпали"; ok=0; }
+fi
 [ "$ok" = 1 ] && echo "NET_CHECK ok" || echo "NET_CHECK ПЛОХО"
 rm -rf "$T"
 [ "$ok" = 1 ]
