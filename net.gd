@@ -6,7 +6,7 @@ extends RefCounted
 const Lanes := preload("res://lanes.gd")
 const Lvl := preload("res://level.gd")
 const TS := 48.0
-const PROTO := 2               # поменялись письма: поднять, старые копии не войдут
+const PROTO := 3               # поменялись письма: поднять, старые копии не войдут
 static var port := 27431       # игра (ENet); проверки берут другие, чтобы идти рядом
 static var seek_port := 27432  # «есть кто?» от друга
 const RATE := 0.05             # своя поза уходит 20 раз в секунду
@@ -206,7 +206,8 @@ func join(ip: String, at: int, nm: String) -> void:
 func close() -> void:
 	if wire != null:
 		for p in wire.get_peers():
-			p.peer_disconnect_now()
+			if p.is_active():          # пропавшего без вести уже сбросили
+				p.peer_disconnect_now()
 		wire.flush()
 		wire.destroy()
 	if seek != null:
@@ -296,6 +297,9 @@ func tick(g, dt: float) -> void:
 	var was_in := joined
 	if wire != null:
 		_listen(g)
+	if role == HOST and g.menu.page == "ask" and g.menu.ask.get("city", there) != there:
+		g.menu.ask["city"] = there
+		g.menu.ask["text"] = _city_text()
 	if role == GUEST and not joined:
 		wait_t -= dt
 		if wait_t <= 0.0:
@@ -910,11 +914,17 @@ func host_menu(g) -> void:
 	if guest():
 		g.menu.question("ИГРА С ДРУГОМ", "Ты в гостях, город открыл %s." % friend_name, [["НАЗАД", Callable()]])
 	elif role == HOST:
-		var who := "В городе вместе с тобой: %s." % friend_name if there else "Город открыт, друга пока нет."
-		g.menu.question("ИГРА С ДРУГОМ", who + "\n\nПусть друг в том же Wi-Fi выберет в главном меню «Играть с другом»." + ("" if my_ips().is_empty() else "\nНе видит города? Твой адрес: %s." % " или ".join(my_ips())), [["ЗАКРЫТЬ ГОРОД", close], ["НАЗАД", Callable()]])
+		g.menu.question("ИГРА С ДРУГОМ", _city_text(), [["ЗАКРЫТЬ ГОРОД", close], ["НАЗАД", Callable()]])
+		g.menu.ask["city"] = there               # окно живое: друг мог прийти или уйти, пока оно открыто
 	else:
 		g.menu.question("ИГРА С ДРУГОМ", "Друг в том же Wi-Fi увидит твой город и зайдёт. Гулять будете каждый сам. Сохраняется только твоя игра.\n\nWindows может спросить про доступ к сети: разреши для частных сетей.",
 			[["ОТКРЫТЬ ГОРОД", func(): _opened(g)], ["НАЗАД", Callable()]])
+
+
+func _city_text() -> String:
+	if there:
+		return "В городе вместе с тобой: %s." % friend_name
+	return "Город открыт, друга пока нет.\n\nПусть друг в том же Wi-Fi выберет в главном меню «Играть с другом»." + ("" if my_ips().is_empty() else "\nНе видит города? Твой адрес: %s." % " или ".join(my_ips()))
 
 
 func _opened(g) -> void:

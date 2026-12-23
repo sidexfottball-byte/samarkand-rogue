@@ -231,6 +231,8 @@ func draw_settings(c: CanvasItem, alpha: float, offset: Vector2) -> void:
 		_word(c, FOOT_AT[i] + offset, FOOT[i], 24, SAND if on else (IVORY if i == 0 else MUTE), alpha)
 		if on:
 			c.draw_line(FOOT_AT[i] + offset + Vector2(0, 8), FOOT_AT[i] + offset + Vector2(_foot_box(i).size.x - 20, 8), Color(GLAZE, alpha), 1.5)
+	if g != null and g.mode != "settings":
+		c.draw_rect(Rect2(Vector2(76, 649) + offset, Vector2(404, 28)), Color(0.03, 0.05, 0.07, 0.94 * alpha))      # за подсказкой просвечивали «Свет» и «Шум»
 	c.draw_string(f, Vector2(86, 668) + offset, "↑ ↓ строка   ·   ← → изменить   ·   Esc назад", HORIZONTAL_ALIGNMENT_LEFT, -1, 16, Color(MUTE, alpha))
 
 

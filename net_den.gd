@@ -9,7 +9,7 @@ const REACH := 110.0
 const PIT := Vector2(10.5, 17.0)      # решётка над ямой: темница во дворце
 const MINE := ["exit", "kit", "upgrade", "chest", "cloth", "table"]     # чем в чужом логове пользуется друг
 const CARRIED := ["coins", "purse0", "bag", "inv", "weapon", "holster", "furn", "found", "new_clothes", "letters"]
-enum Ask {PUT, TAKE, UP, KIT, CLOTH, FURN, BLADE, CLOTHES, PURSE}
+enum Ask {PUT, TAKE, UP, KIT, CLOTH, FURN, BLADE, CLOTHES, PURSE, FOOD}
 
 var net
 var sent := PackedByteArray()  # что друг уже знает о логове
@@ -149,6 +149,12 @@ func on_ask(g, l) -> bool:
 				return true
 			g.blades_own[id] = {"read": false, "days": -1}
 			_news(g, "%s принёс в логово: %s." % [net.friend_name, String(g.BLADES[id]["name"]).to_lower()])
+		Ask.FOOD:
+			if n >= g.INGREDIENTS.size():
+				return false
+			var id: String = g.INGREDIENTS.keys()[n]
+			if int(g.larder.get(id, 0)) < 1000:
+				g.larder[id] = int(g.larder.get(id, 0)) + 1
 		Ask.PURSE:
 			if n > 100000:
 				return false
@@ -276,6 +282,11 @@ func bring(g) -> void:
 				_ask(it[0], it[2].find(id))
 	g.hero.furn = []
 	g.hero.found = []
+
+
+# еда, которую гость купил или стащил, нужна там, где готовят
+func food(g, id: String) -> void:
+	_ask(Ask.FOOD, g.INGREDIENTS.keys().find(id))
 
 
 # добыча после дела: в свой кошелёк. Друг о ней не узнает
@@ -418,6 +429,8 @@ func jail_title(g) -> String:
 
 
 func jail_hint() -> String:
+	if friend_caught():
+		return "%s тоже в зиндане. Кто выйдет первым, может вытащить другого" % net.friend_name
 	return "%s может вытащить тебя: темница во дворце. Тогда добыча останется при тебе" % net.friend_name
 
 

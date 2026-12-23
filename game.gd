@@ -1538,7 +1538,7 @@ func _market_draw(c,tr: Dictionary):
 	c.draw_rect(Rect2(394,115,492,469),Color("c08c50"),false,2)
 	Pix.spr(c,"rig:cook:down:breathe",Vector2(455,205),3,int(time*5)%16)
 	c.draw_string(font,Vector2(511,157),"Рынок  /  Бакалейщик",0,342,24,gold)
-	c.draw_string(font,Vector2(511,189),"Доступно  %d монет"%[bank+hero.coins],0,342,17,paper)
+	c.draw_string(font,Vector2(511,189),"Доступно  %d монет"%[_means()],0,342,17,paper)
 	for i in INGREDIENTS.size():
 		var id: String = INGREDIENTS.keys()[i]
 		var item: Array = INGREDIENTS[id]
@@ -1548,21 +1548,40 @@ func _market_draw(c,tr: Dictionary):
 		if i==tr.sel: c.draw_rect(r,Color("e1ac59"),false,2)
 		c.draw_string(font,r.position+Vector2(15,27),item[0],0,144,18,paper)
 		c.draw_string(font,r.position+Vector2(160,27),"Дома  %d"%den.have(self,id),0,100,16,Color("8dddd0"))
-		c.draw_string(font,r.position+Vector2(265,27),"Купить за %d мон."%item[1],2,175,17,gold if item[1]<=bank+hero.coins else Color("fc9279"))
+		c.draw_string(font,r.position+Vector2(265,27),"Купить за %d мон."%item[1],2,175,17,gold if item[1]<=_means() else Color("fc9279"))
 	c.draw_string(font,Vector2(417,523),"Плов   •   рис, мясо, морковь, лук, масло",0,451,16,paper)
 	c.draw_string(font,Vector2(417,548),"Самса   •   мука, мясо, лук",0,451,16,paper)
 	c.draw_string(font,Vector2(417,574),"ЛКМ купить  ·  E повторить  ·  ПКМ закрыть",0,451,16,gold)
 
+# чем вор платит на улице: монеты с собой, потом тайник. Вдвоём сундук общий, поэтому вместо него свой кошелёк
+func _means() -> int:
+	return hero.coins + (own_purse if net.den.on(self) else bank)
+
+
+func _spend(price: int) -> void:
+	var own := mini(hero.coins, price)
+	hero.coins -= own
+	if net.den.on(self):
+		own_purse -= price - own
+	else:
+		bank -= price - own
+
+
+# еда на кухню; гость несёт её в логово хозяина
+func _to_larder(id: String) -> void:
+	larder[id] = int(larder.get(id, 0)) + 1
+	if foreign:
+		net.den.food(self, id)
+
+
 func _buy_grocery(p: Dictionary) -> void:
 	var id: String = p["good"]
 	var price: int = INGREDIENTS[id][1]
-	if hero.coins + bank < price:
+	if _means() < price:
 		_say("Не хватает монет.", 1.5)
 		return
-	var own := mini(hero.coins, price)
-	hero.coins -= own
-	bank -= price - own
-	larder[id] = int(larder.get(id, 0)) + 1
+	_spend(price)
+	_to_larder(id)
 	_sfx("coin", null, -6.0)
 	_float("+ %s" % INGREDIENTS[id][0], p["pos"] + Vector2(-24, -60), Color("7ee0a0"))
 	_save()
@@ -4448,14 +4467,12 @@ func _deal(e: Enemy, sale_index := 0) -> void:
 		stat["sold"] += 1
 		_float("+%d" % price, hero.pos + Vector2(0, -90), Color("f4d03f"))
 	else:
-		if hero.coins + bank < price:
+		if _means() < price:
 			_float("Мало монет", e.pos + Vector2(-40, -90), Color("ff8a7a"))
 			return
 		if not _apply_good(of["id"], false, null):
 			return
-		var own := mini(hero.coins, price)
-		hero.coins -= own
-		bank -= price - own
+		_spend(price)
 	_sfx("coin", null, 0.0)
 	e.offer = {"done": true}
 	e.sale_quotes.clear()
@@ -4667,7 +4684,7 @@ func _take_prop(p: Dictionary) -> void:
 	match p["kind"]:
 		"grocery":
 			var gid: String = p["good"]
-			larder[gid] = int(larder.get(gid, 0)) + 1
+			_to_larder(gid)
 			_float("+ %s" % INGREDIENTS[gid][0], h.pos + Vector2(-30, -90), Color("f4d03f"))
 			return
 		"npc":
@@ -5371,7 +5388,9 @@ func _enemy_strike(e: Enemy) -> void:
 func _struck(e: Enemy) -> void:
 	if _parry(e):
 		return
-	if e.gang and hero.coins > 0 and hero.inv_t <= 0.0 and not hero.dead:
+	# до вора на стене, верхом на големе и в укрытии руки не дотянутся: монеты целы
+	var far: bool = GolemRide.on(hero) or Leaps.Walls.safe(self, e.pos) or _in_cover()
+	if e.gang and hero.coins > 0 and hero.inv_t <= 0.0 and not hero.dead and not far:
 		var take := mini(hero.coins, 8 + randi() % 10)
 		hero.coins -= take
 		e.loot += take

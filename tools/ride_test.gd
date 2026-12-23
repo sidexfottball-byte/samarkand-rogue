@@ -185,6 +185,16 @@ static func run(game) -> String:
 	g.hero.inv_t = 0.0
 	g._hurt_hero(1, e.pos + Vector2(50, 0))
 	_ok("shields", g.hero.hp == hp and g.hero.ride["left"] < left)
+	# разбойник бьёт голема, но до кошелька наверху не дотянется
+	var thug = g._enemy("guard", 0.0, 0.0, [])
+	thug.pos = e.pos + Vector2(50, 0)
+	thug.gang = true
+	g.hero.coins = 100
+	g.hero.inv_t = 0.0
+	g._struck(thug)
+	_ok("purse_safe", g.hero.coins == 100 and Ride.on(g.hero), g.hero.coins)
+	thug.dead = true
+	g.enemies.erase(thug)
 	g._hurt_enemy(e, 5, Vector2.RIGHT, 0.0)
 	_ok("own_safe", e.hp > 0 and not e.dead and e.job["step"] == "ridden")
 	# ящики, колонна и слабая стена

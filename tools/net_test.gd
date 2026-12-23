@@ -453,6 +453,7 @@ func _den_host() -> void:
 	var was: int = g.bank
 	_use("chest", true)
 	_ok("взял себе", g.own_purse == mini(50, was) and g.bank == was - g.own_purse, [g.own_purse, g.bank])
+	_ok("друг принёс рис", await _until(func(): return int(g.larder.get("ris", 0)) == 1, 5.0), g.larder)
 	await _act([KEY_A, KEY_S], 0.7)
 	await _wait(0.8)
 	_den_mark("логово")
@@ -511,6 +512,12 @@ func _den_guest() -> void:
 	_ok("нож куплен", await _until(func(): return "knife" in g.kits_own, 5.0), g.kits_own)
 	_use("kit", false, "knife")
 	_ok("нож с собой", g.kit == "knife", g.kit)
+	# рис с базара: платит из своего кошелька, рис уходит на кухню хозяина
+	var had: int = g.own_purse
+	var chest: int = g.bank
+	g.hero.coins = 0
+	g._buy_grocery({"good": "ris", "pos": g.hero.pos})
+	_ok("еда на свои", g.own_purse == had - 6 and g.bank == chest, [had, g.own_purse, g.bank])
 	await _act([KEY_D, KEY_S], 0.7)
 	await _wait(2.3)
 	_den_mark("логово")
