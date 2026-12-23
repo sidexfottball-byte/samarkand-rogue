@@ -353,6 +353,8 @@ func lights(g, list: Array) -> void:
 	var cam: Vector2 = g.cam_view
 	if lit(h):
 		var at: Vector2 = h.pos.lerp(tip(g) + Vector2(0, 40), 0.6) - cam + Vector2(0, -14)
+		if g.Leaps.lift(h) > 0.0:
+			at = h.pos - cam + Vector2(0, 6)      # на стене огонь внутри кладки сам себя заслонил бы
 		var beat: float = 0.95 + 0.05 * sin(g.time * 12.0) + 0.03 * sin(g.time * 29.0)
 		list.append([Vector4(at.x, at.y, HAND[0], HAND[1] * beat), Color(FIRE, 1.0)])
 	elif g.lvl.key == "deep":

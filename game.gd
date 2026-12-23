@@ -311,6 +311,10 @@ class Hero:
 	var breath := 1.0       # дыхание на рывок, сальто и прыжок от стены (leaps.gd)
 	var leap := {}          # откуда и куда летит
 	var after_t := 0.0      # только что встал из переката: ещё можно в рывок
+	var grip := false       # правая кнопка зажата ради стены (walls.gd)
+	var chain_t := 0.0      # только что сел после прыжка со стены
+	var along := Vector2.ZERO
+	var off := Vector2.ZERO
 	var eager := 0.0        # щёлкнул на лету: ударит, когда приземлится
 	var atk_t := 0.0
 	var atk_dur := 0.3
@@ -519,7 +523,7 @@ var bell_done := false
 var ever_chase := false
 var stat := {"kills": 0, "backstab": 0, "pickpocket": 0, "disarm": 0, "loot": 0, "hits": 0, "bell": 0, "picks": 0, "bought": 0, "stolen": 0, "caught": 0, "sold": 0}
 var win_info := {}
-var inp := {"move": Vector2.ZERO, "sneak": false, "roll": false, "attack": false, "throw": false, "interact": false, "switch": false, "aim": Vector2.ZERO, "steal2": false, "haggle": false, "num": 0, "tab": false, "cover": false, "map": false, "left_click": false, "left_double": false}
+var inp := {"move": Vector2.ZERO, "sneak": false, "roll": false, "attack": false, "throw": false, "wall": false, "interact": false, "switch": false, "aim": Vector2.ZERO, "steal2": false, "haggle": false, "num": 0, "tab": false, "cover": false, "map": false, "left_click": false, "left_double": false}
 var prev_keys := {}
 var _left_double_pending := false
 var autotest := false
@@ -2727,6 +2731,7 @@ func _poll_input() -> void:
 	prev_keys["lmb"] = lmb
 	var rmb := Input.is_mouse_button_pressed(MOUSE_BUTTON_RIGHT)
 	inp["throw"] = rmb and not prev_keys.get("rmb", false)
+	inp["wall"] = rmb
 	prev_keys["rmb"] = rmb
 	inp["aim"] = get_viewport().get_mouse_position() / zoom + cam_view if demo_aim.is_zero_approx() else demo_aim
 
@@ -3695,6 +3700,10 @@ func _actions(_dt: float) -> void:
 		if goods.get("type","")=="grocery":
 			_start_grocery_theft(goods.obj)
 			return
+	if inp["throw"]:
+		h.grip = true          # кнопка не понадобилась прилавку: держится за стену
+	if Leaps.Walls.tick(self, _dt):
+		return
 	if inp.get("call", false):
 		# пёс бежит к прицелу и лает: стража идёт на лай
 		Pets.order(self, h.pos + (aim - h.pos).limit_length(420.0))
@@ -4117,7 +4126,7 @@ func _set_chase(e: Enemy) -> void:
 
 func _hurt_hero(dmg: int, from: Vector2) -> void:
 	var h := hero
-	if h.inv_t > 0.0 or h.dead or _in_cover():
+	if h.inv_t > 0.0 or h.dead or _in_cover() or Leaps.Walls.safe(self, from):
 		return
 	# щит в руке держит удар спереди
 	if _stolen_active() and WEAPONS[h.weapon["id"]].get("block", false) and _angle_diff(h.face, (from - h.pos).angle()) < 1.0:
@@ -5389,7 +5398,7 @@ func _projectile_step(dt: float) -> void:
 						_hurt_enemy(e, int(p["dmg"]), p["vel"].normalized(), 0.0)
 					break
 		else:
-			if (hero.pos + Vector2(0, -22)).distance_to(p["pos"]) < 18.0 and (hero.roll_t <= 0.0 or hero.dodge == "rush") and not _in_cover():
+			if (hero.pos + Vector2(0, -22)).distance_to(p["pos"]) < 18.0 and (hero.roll_t <= 0.0 or hero.dodge in ["rush", "wallrun"]) and not _in_cover():
 				p["life"] = 0.0
 				_hurt_hero(int(p["dmg"]), p["pos"] - p["vel"])
 	projs = projs.filter(func(p): return p["life"] > 0.0)
@@ -6105,6 +6114,9 @@ func _draw_hero() -> void:
 	elif h.roll_t > 0.0:
 		anim = "smooth_"+h.dodge
 		frame = clampi(roundi((1.0-h.roll_t/h.dodge_duration)*24),0,24)
+		if h.dodge == "wallrun":
+			anim = Leaps.Walls.anim(h)
+			frame = Leaps.Walls.frame(h)
 	elif h.kick_t > 0.0:
 		anim = "smooth_kick"
 		frame = clampi(roundi((1.0 - h.kick_t / 0.36) * 24), 0, 24)

@@ -8,11 +8,12 @@ extends RefCounted
 # Стены и двери закрыты по-прежнему: путь проверяется до прыжка, негде сесть — выйдет простой перекат.
 # Движения сняты в Blender (tools/blender/moves.py, LEAPS), высоту полёта добавляем здесь.
 const Pix := preload("res://pix.gd")
+const Walls := preload("res://walls.gd")      # бег по стенам, правая кнопка
 const TS := 48.0
 const R := 13.0
 const BREATH := 3.0
-const TIME := {"rush": 0.24, "somersault": 0.52, "wallflip": 0.62, "landing": 0.5}
-const SPIN := {"somersault": [0.16, 0.82, 1.0], "wallflip": [0.12, 0.84, -1.0]}      # как SPINS в moves.py
+const TIME := {"rush": 0.24, "somersault": 0.52, "wallflip": 0.62, "landing": 0.5, "wallrun": 0.95, "wallup": 0.86, "walloff": 0.44}
+const SPIN := {"somersault": [0.16, 0.82, 1.0], "wallflip": [0.12, 0.84, -1.0], "wallup": [0.46, 0.88, -1.0]}      # как SPINS в moves.py
 const DASH := 190.0
 const REACH := 100.0           # с какого расстояния перелетает врага
 const FOOLED := 6.0            # второй раз подряд того же врага не обмануть
@@ -31,7 +32,8 @@ static func ready(h) -> bool:
 
 static func tick(g, dt: float) -> void:
 	var h = g.hero
-	h.breath = minf(1.0, h.breath + dt / (BREATH * (0.8 if g._wearing("leather") else 1.0) * g.runes.roll(g) * (0.8 if h.fresh else 1.0) / (1.0 + 0.15 * g._up("wind"))))
+	if not Walls.on(h):
+		h.breath = minf(1.0, h.breath + dt / (BREATH * (0.8 if g._wearing("leather") else 1.0) * g.runes.roll(g) * (0.8 if h.fresh else 1.0) / (1.0 + 0.15 * g._up("wind"))))
 	h.eager = maxf(0.0, h.eager - dt)
 	if h.roll_t > 0.0 and g.inp.get("left_click", false):
 		h.eager = 0.3          # щёлкнул на лету — ударит, как только встанет на ноги
@@ -80,6 +82,10 @@ static func press(g, move: Vector2, aim: Vector2) -> bool:
 # Пробел второй раз, пока катится или только что встал: рывок, можно в новую сторону
 static func again(g) -> bool:
 	var h = g.hero
+	if Walls.on(h):
+		if g.inp["roll"]:
+			Walls.off(g)
+		return true
 	if not g.inp["roll"] or not ready(h) or h.numb_t > 0.0 or h.atk_t > 0.0 or g.hero_drag != null:
 		return false
 	if h.roll_t > 0.0:
@@ -118,17 +124,19 @@ static func _go(g, what: String, dir: Vector2, to: Vector2, high: float) -> void
 	h.roll_cd = h.dodge_duration + 0.25
 	h.after_t = 0.0
 	h.leap = {"from": h.pos, "to": to, "high": high, "down": false, "tail": []}
-	if what in ["somersault", "wallflip"]:
+	if what in ["somersault", "wallflip", "wallup"]:
 		h.inv_t = maxf(h.inv_t, h.dodge_duration * 0.78)
 	if what == "landing":
 		return
-	g._noise(h.pos, {"rush": 4.0, "somersault": 3.4, "wallflip": 3.6}[what] * (0.5 if h.sneaking else 1.0) * g._quiet_k(), true)
+	g._noise(h.pos, {"rush": 4.0, "somersault": 3.4, "wallflip": 3.6, "wallup": 3.6, "walloff": 3.0}[what] * (0.5 if h.sneaking else 1.0) * g._quiet_k(), true)
 	var hush := -6.0 if h.sneaking else 0.0
-	if what == "somersault":
+	if what == "walloff":
+		g._sfx("wall_off", null, hush, 0.08)
+	elif what == "somersault":
 		g._sfx("roll", null, hush, 0.12)
 	else:
 		g._sfx("sw_light", null, hush, 0.12)
-	g.juice.dust(h.pos, 5, -dir if what != "wallflip" else dir, 1.1, g._dust_col(h.pos))
+	g.juice.dust(h.pos, 5, -dir if not what.begins_with("wall") else dir, 1.1, g._dust_col(h.pos))
 	g.fx.roll(g)
 
 
@@ -138,6 +146,9 @@ static func u(h) -> float:
 
 static func advance(g, dt: float) -> void:
 	var h = g.hero
+	if Walls.on(h):
+		Walls.advance(g, dt)
+		return
 	var was := u(h)
 	h.roll_t = maxf(0.0, h.roll_t - dt)
 	var now := u(h)
@@ -155,16 +166,28 @@ static func advance(g, dt: float) -> void:
 				g.juice.dust(h.pos + h.roll_dir * 14.0, 4, h.roll_dir, 1.0, g._dust_col(h.pos))
 		"somersault":
 			h.pos = l["from"].lerp(l["to"], _air(now, 0.14, 0.80))
+		"landing":
+			if l.has("v"):
+				h.pos = g._slide(h.pos, l["v"] * dt * (1.0 - now), R)
+		"walloff":
+			h.pos = l["from"].lerp(l["to"], _air(now, 0.04, 0.80))
+		"wallup":
+			h.pos = l["from"].lerp(l["to"], _air(now, 0.46, 0.88))
+			for k in [0.10, 0.22, 0.34, 0.46]:      # три шага по кладке и толчок
+				if was < k and now >= k:
+					g.juice.dust(h.pos + h.roll_dir * 14.0 + Vector2(0, -10 - lift(h)), 2, -h.roll_dir, 0.7, g._dust_col(h.pos))
+					g._sfx("wall_off" if k > 0.4 else "wall_step", null, -2.0, 0.08)
 		"wallflip":
 			h.pos = l["from"].lerp(l["to"], _air(now, 0.30, 0.82))
 			if was < 0.28 and now >= 0.28:      # толчок: пыль со стены
 				g.juice.dust(h.pos + h.roll_dir * 16.0 + Vector2(0, -36), 4, -h.roll_dir, 0.9, g._dust_col(h.pos))
 				g._sfx("step_stone", null, 0.0, 0.1)
-	var touch: float = {"somersault": 0.80, "wallflip": 0.82, "landing": 0.42}.get(h.dodge, 2.0)
+	var touch: float = {"somersault": 0.80, "wallflip": 0.82, "landing": 0.42, "wallup": 0.88, "walloff": 0.80}.get(h.dodge, 2.0)
 	if not l["down"] and now >= touch:
 		l["down"] = true
 		_touch(g)
 	if h.roll_t <= 0.0:
+		h.chain_t = 0.2 if h.dodge == "walloff" else 0.0
 		h.leap = {}
 
 
@@ -201,6 +224,14 @@ static func lift(h) -> float:
 		return 0.0
 	var now := u(h)
 	match h.dodge:
+		"wallrun":
+			return Walls.height(h)
+		"walloff":
+			var x := _air(now, 0.0, 0.80)
+			return float(h.leap.get("start", 0.0)) * (1.0 - x) + 4.0 * x * (1.0 - x) * float(h.leap["high"])
+		"wallup":
+			var x := _air(now, 0.46, 0.88)
+			return 74.0 * smoothstep(0.02, 0.44, now) * (1.0 - x) + 4.0 * x * (1.0 - x) * float(h.leap["high"])
 		"somersault":
 			var x := _air(now, 0.14, 0.80)
 			return 4.0 * x * (1.0 - x) * float(h.leap["high"])
@@ -209,7 +240,7 @@ static func lift(h) -> float:
 			return 36.0 * smoothstep(0.04, 0.26, now) * (1.0 - x) + 4.0 * x * (1.0 - x) * float(h.leap["high"])
 		"landing":
 			var x := minf(1.0, now / 0.42)
-			return (1.0 - x * x) * 150.0
+			return (1.0 - x * x) * float(h.leap.get("drop", 150.0))
 	return 0.0
 
 
@@ -284,6 +315,7 @@ static func _way(g, a: Vector2, b: Vector2) -> bool:
 static func draw(g, style: String, frame: int, mod: Color) -> void:
 	var h = g.hero
 	var up := Vector2(0, -roundf(lift(h)))
+	var move: String = Walls.anim(h) if h.dodge == "wallrun" else "smooth_" + h.dodge
 	if h.dodge == "rush":
 		# след: вор двоится, как от быстрой кисти
 		var tail: Array = h.leap.get("tail", [])
@@ -292,14 +324,14 @@ static func draw(g, style: String, frame: int, mod: Color) -> void:
 				g._spr_rig(style, h.face, "smooth_rush", maxi(6, frame - k), tail[k], Color(0.55, 1.15, 1.2, 0.44 - 0.055 * k))
 	var back: bool = String(Pix.Thief.facing(Vector2.from_angle(h.face))[0]) in ["up", "ne"]
 	if back:
-		_arm(g, style, frame, up)
-	g._spr_rig(style, h.face, "smooth_" + h.dodge, frame, h.pos + up, mod)
+		_arm(g, style, move, frame, up)
+	g._spr_rig(style, h.face, move, frame, h.pos + up, mod)
 	if not back:
-		_arm(g, style, frame, up)
+		_arm(g, style, move, frame, up)
 
 
 # оружие остаётся в руке и крутится вместе с вором
-static func _arm(g, style: String, frame: int, up: Vector2) -> void:
+static func _arm(g, style: String, move: String, frame: int, up: Vector2) -> void:
 	var h = g.hero
 	if h.carry != null or g.houses.bare():
 		return
@@ -319,7 +351,7 @@ static func _arm(g, style: String, frame: int, up: Vector2) -> void:
 			ang = -rest
 	else:
 		ang += spin
-	var hand: Vector2 = g._hand(style, "smooth_" + h.dodge, frame, h.face, h.pos + up)
+	var hand: Vector2 = g._hand(style, move, frame, h.face, h.pos + up)
 	Pix.held(g.world, spr, hand, g._side_ang(h.face, ang), Color("e6a16c"), 6.0 if spr == "spear" else -1.0)
 
 

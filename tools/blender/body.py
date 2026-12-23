@@ -116,6 +116,12 @@ def arms(m, p, Rc, at, SLEEVE, EDGE, SKIN, pad=None, wide=7.0, rad=(2.7, 2.6, 2.
     return grip
 
 def lay(mesh, grip, face, p):
+    if p.get("bank"):
+        # бежит по стене: тело отклонено вбок вокруг подошв
+        a = p["bank"]; R = np.array([[cos(a), 0, sin(a)], [0, 1, 0], [-sin(a), 0, cos(a)]]); by = v3(-10.0 * np.sign(a), 0, 0)      # подошвы у стены, голова в кадре
+        mesh[0] = mesh[0] @ R.T + by; mesh[1] = mesh[1] @ R.T; grip = R @ grip + by
+        for k in {"nose", "mouth", "tip"} & face.keys(): face[k] = (R @ face[k][0] + by, R @ face[k][1])
+        face["eyes"] = [(R @ q + by, R @ d) for q, d in face["eyes"]]
     if p["flip"]:
         # кувырок: всё тело вокруг живота; перекат ещё и лежит на земле
         R = rx(p["flip"]); c = v3(0, -p["fwd"], p["axis"]); mesh[0] = (mesh[0] - c) @ R.T + c; mesh[1] = mesh[1] @ R.T
