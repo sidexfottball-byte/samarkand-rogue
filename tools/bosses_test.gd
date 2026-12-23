@@ -223,6 +223,28 @@ static func run(game) -> String:
 					_ok("дверь дома рядом с " + c["id"], d["at"].distance_to(p["pos"]) > 70.0, d["id"])
 	_ok("двери", there.size() == 4, there)
 	print("BOSS двери ", there)
+	# эмир во дворце заметил вора: дальше тронный зал, победил — в городе его больше нет
+	var z = null
+	for e in g.town.people_all:
+		if e.boss == "zulmat":
+			z = e
+	_ok("эмир во дворце", z != null)
+	if z != null:
+		g.hero.pos = z.pos + Vector2(60, 0)
+		if not g.enemies.has(z):
+			g.enemies.append(z)
+		z.state = "chase"
+		B.watch(g)
+		_ok("в проверках не зовёт", not g.houses.on)
+		B.off = false
+		B.watch(g)
+		_ok("тронный зал открылся", g.houses.on and B.F.get("key", "") == "palace")
+		B.F["over"] = "force"
+		B.beaten["palace"] = "force"
+		g.houses.leave(g, g.houses.home["at"], true)
+		B.watch(g)
+		_ok("эмира в городе нет", z.gone and not g.houses.on)
+		B.off = true
 	for key: String in B.LIST:
 		B.beaten[key] = "force"
 	var saved: Dictionary = JSON.parse_string(JSON.stringify(B.data()))
