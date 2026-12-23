@@ -203,7 +203,7 @@ func _share(id: String, list: Array) -> void:
 
 
 # дверь, у которой стоит вор
-func near(p: Vector2, reach: float) -> Dictionary:
+func near(p: Vector2, reach: float, g = null) -> Dictionary:
 	if on or near_map.is_empty():
 		return {}
 	var best := minf(44.0, reach)
@@ -215,12 +215,12 @@ func near(p: Vector2, reach: float) -> Dictionary:
 				if d["site"].is_empty() and d["at"].distance_to(p) < best:
 					best = d["at"].distance_to(p)
 					got = d
-	return {} if got.is_empty() else {"type": "house_access", "house": got, "label": _door_label(got)}
+	return {} if got.is_empty() else {"type": "house_access", "house": got, "label": _door_label(got, g)}
 
 
-func _door_label(d: Dictionary) -> String:
+func _door_label(d: Dictionary, g) -> String:
 	if d["kind"] == "mine":
-		return Yard.label(d)
+		return Yard.label(d, g)
 	if d["kind"] in ["site", "ruin"]:
 		return Works.label(d)
 	return "Войти: " + NAMES[d["kind"]].to_lower()

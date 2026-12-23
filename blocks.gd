@@ -529,6 +529,18 @@ static func _thing(kind: String) -> Image:
 					F.box(i, at.x, at.y, 8, 4, F.tone(BRICK, 0.10 - 0.18 * F.h(x, y, 2)))
 					F.box(i, at.x, at.y, 8, 1, F.tone(BRICK, 0.28))
 			return i
+		"ledger":
+			var i := F.blank(46, 56)
+			for x in [5, 37]:
+				F.box(i, x, 6, 4, 48, F.tone(F.WOOD, -0.2))
+				F.box(i, x, 6, 1, 48, F.tone(F.WOOD, 0.14))
+			F.box(i, 2, 8, 42, 30, F.tone(F.WOOD, -0.05))
+			F.box(i, 4, 10, 38, 26, Color("efe2c0"))
+			for k in 4:
+				F.box(i, 8, 14 + k * 5, 18 - k * 2, 2, Color("6a4a3a"))
+				F.box(i, 32, 14 + k * 5, 6, 2, Color("a8283c"))
+			F.box(i, 1, 5, 44, 4, F.tone(F.WOOD, 0.16))
+			return i
 		"hole":
 			var i := F.blank(40, 44)
 			for k in 12:

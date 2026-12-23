@@ -4489,6 +4489,9 @@ func _interact_target(include_house := false) -> Dictionary:
 	var pit: Dictionary = net.den.pit_target(self)
 	if not pit.is_empty():
 		return pit
+	pit = net.yard.target(self)
+	if not pit.is_empty():
+		return pit
 	if lvl.key == "deep":
 		var giant := GolemRide.offer(self)
 		if not giant.is_empty():
@@ -4497,7 +4500,7 @@ func _interact_target(include_house := false) -> Dictionary:
 	if can_route:
 		var doorway: Dictionary = streets.access_target(h.pos,22.0)
 		if doorway.is_empty():
-			doorway = houses.near(h.pos, 22.0)
+			doorway = houses.near(h.pos, 22.0, self)
 		if not doorway.is_empty():
 			var body := _nearby_guard_uniform(h.pos)
 			if not body.is_empty():
@@ -4555,7 +4558,7 @@ func _interact_target(include_house := false) -> Dictionary:
 	if can_route:
 		var access: Dictionary = streets.access_target(h.pos, bd)
 		if access.is_empty():
-			access = houses.near(h.pos, bd)
+			access = houses.near(h.pos, bd, self)
 		if not access.is_empty():
 			return access
 	if best != null:

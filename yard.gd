@@ -21,6 +21,8 @@ const TABS := [["Готовое", ["room", "shop", "house", "yard"]], ["Стен
 	["Лавка", ["counter", "shelf", "chest", "sign", "lamp", "bench", "kennel", "stable", "cellar", "tree", "pot"]], ["Пол", ["planks", "tiles", "rug"]]]
 
 static var lots: Array = []               # свои дворы: {id, cell, blocks, floors, shop, dog}
+static var shared := false                # вдвоём: двор на двоих, решает хозяин города
+static var wards := {}                    # склад друга ждёт его по имени
 static var res := {"wood": 0, "clay": 0, "brick": 0, "stone": 0}                      # склад: общий на все дворы и логово
 static var picks := 0                     # тонкие отмычки: на один штырь меньше
 static var bag := {}                      # что вор несёт сейчас
@@ -37,11 +39,13 @@ static func fresh() -> void:
 	res = {"wood": 0, "clay": 0, "brick": 0, "stone": 0}
 	bag = {}
 	picks = 0
+	shared = false
+	wards = {}
 	building = false
 
 
 static func data() -> Dictionary:
-	return {"lots": lots, "res": res, "picks": picks}
+	return {"lots": lots, "res": res, "picks": picks, "shared": shared, "wards": wards}
 
 
 static func restore(d) -> void:
@@ -52,24 +56,35 @@ static func restore(d) -> void:
 	if d.get("res") is Dictionary:
 		for r in res:
 			res[r] = maxi(0, int(d["res"].get(r, 0)))
+	shared = bool(d.get("shared", false))
+	for n in d.get("wards", {}):
+		if d["wards"][n] is Dictionary:
+			wards[String(n)] = d["wards"][n]
 	for l in d.get("lots", []):
-		if not l is Dictionary or not l.has("id"):
-			continue
-		var lot := make(String(l["id"]), String(l.get("cell", "home")))
-		for k in l.get("blocks", {}):
-			var b: Array = l["blocks"][k]
-			if B.LIST.has(String(b[0])):
-				lot["blocks"][String(k)] = [String(b[0]), int(b[1])]
-		for k in l.get("floors", {}):
-			if B.FLOORS.has(String(l["floors"][k])):
-				lot["floors"][String(k)] = String(l["floors"][k])
-		lot["dog"] = int(l.get("dog", 0))
-		lot["shop"] = Shop.restore(l.get("shop", null))
-		lots.append(lot)
+		var lot := clean(l)
+		if not lot.is_empty():
+			lots.append(lot)
 
 
-static func make(id: String, cell: String) -> Dictionary:
-	return {"id": id, "cell": cell, "blocks": {}, "floors": {}, "dog": 0, "shop": Shop.fresh()}
+# двор из сохранения или из письма друга: всё лишнее и битое отбрасываем. Пусто — это не двор
+static func clean(l) -> Dictionary:
+	if not l is Dictionary or not l.get("id") is String or not PRICE.has(String(l.get("cell", ""))) or not l.get("blocks", {}) is Dictionary or not l.get("floors", {}) is Dictionary:
+		return {}
+	var lot := make(String(l["id"]).left(24), String(l["cell"]), String(l.get("own", "")).left(56))
+	for k in l.get("blocks", {}):
+		var b = l["blocks"][k]
+		if b is Array and b.size() == 2 and B.LIST.has(String(b[0])) and inside(cell(String(k))) and lot["blocks"].size() < W * H:
+			lot["blocks"][key(cell(String(k)))] = [String(b[0]), clampi(int(b[1]), 0, int(B.LIST[String(b[0])]["hp"]))]
+	for k in l.get("floors", {}):
+		if B.FLOORS.has(String(l["floors"][k])) and inside(cell(String(k))):
+			lot["floors"][key(cell(String(k)))] = String(l["floors"][k])
+	lot["dog"] = clampi(int(l.get("dog", 0)), 0, 3)
+	lot["shop"] = Shop.restore(l.get("shop", null))
+	return lot
+
+
+static func make(id: String, c: String, own := "") -> Dictionary:
+	return {"id": id, "cell": c, "own": own, "blocks": {}, "floors": {}, "dog": 0, "shop": Shop.fresh()}
 
 
 static func lot_of(id: String) -> Dictionary:
@@ -105,15 +120,26 @@ static func mark(g, doors: Array) -> void:
 		for d in list.slice(0, PER_CELL):
 			d["was"] = d["kind"]
 			d["kind"] = "mine"
-	for l in lots:            # купленный двор остаётся двором, даже если карта сдвинула порядок
+	claim(doors)
+
+
+# купленный двор остаётся двором, даже если карта сдвинула порядок
+static func claim(doors: Array) -> void:
+	for l in lots:
 		for d in doors:
-			if d["id"] == l["id"]:
+			if d["id"] == l["id"] and d["kind"] != "mine":
+				d["was"] = d.get("was", d["kind"])
 				d["kind"] = "mine"
 
 
-static func label(d: Dictionary) -> String:
-	if not lot_of(d["id"]).is_empty():
-		return "Войти: свой двор"
+static func own(g) -> Array:
+	return lots.filter(func(l): return g.net.yard.mine(g, l))
+
+
+static func label(d: Dictionary, g) -> String:
+	var lot := lot_of(d["id"])
+	if not lot.is_empty():
+		return "Войти: свой двор" if g == null or lot["own"] == g.net.yard.me() or shared else "Войти: лавка, хозяин %s" % (lot["own"] if lot["own"] != "" else g.net.friend_name)
 	return "Двор продаётся: %d монет" % cost(d["cell"])
 
 
@@ -130,19 +156,23 @@ static func offer(g, d: Dictionary) -> bool:
 		return false
 	var name: String = g.DTEXT[d["cell"]]["name"] if g.DTEXT.has(d["cell"]) else ""
 	var opts := [{"t": "Купить этот двор", "sub": "%d" % cost(d["cell"]), "act": func(): return _buy(g, d)}, {"t": "Уйти", "act": func(): return ""}]
-	if lots.size() >= limit(g):
-		var old: Dictionary = lots[0]
-		opts[0] = {"t": "Переехать сюда, старый двор продать", "sub": "%d" % maxi(0, cost(d["cell"]) - cost(old["cell"]) / 2), "act": func(): return _move(g, d)}
+	var have_lots: Array = lots.filter(func(l): return l["own"] == g.net.yard.me())
+	if have_lots.size() >= limit(g):
+		var old: Dictionary = have_lots[0]
+		opts[0] = {"t": "Переехать сюда, старый двор продать", "sub": "%d" % maxi(0, cost(d["cell"]) - cost(old["cell"]) / 2), "act": func(): return _move(g, d, old)}
 	Talk.open(g, null, "Маклер Собир", "merchant", "Пустырь за забором, место «%s». Строй что хочешь: хоть дом, хоть лавку. %s" % [name, Shop.place_says(d["cell"])], opts)
 	return true
 
 
 static func _pay(g, n: int) -> bool:
-	if g.hero.coins + g.bank < n:
+	if have(g, "coins") < n:
 		return false
 	var from: int = mini(g.hero.coins, n)
 	g.hero.coins -= from
-	g.bank -= n - from
+	if g.net.den.on(g):
+		g.own_purse -= n - from       # вдвоём каждый платит своими
+	else:
+		g.bank -= n - from
 	g._sfx("coins", null, 0.0)
 	return true
 
@@ -150,24 +180,23 @@ static func _pay(g, n: int) -> bool:
 static func _buy(g, d: Dictionary) -> String:
 	if not _pay(g, cost(d["cell"])):
 		return "Не хватает: беру и из сумки, и из твоего тайника."
-	lots.append(make(d["id"], d["cell"]))
+	lots.append(make(d["id"], d["cell"], g.net.yard.me()))
 	g._say("Двор твой! Внутри нажми B, чтобы строить.", 6.0)
 	g._save()
 	return ""
 
 
-static func _move(g, d: Dictionary) -> String:
-	var old: Dictionary = lots[0]
+static func _move(g, d: Dictionary, old: Dictionary) -> String:
 	if not _pay(g, maxi(0, cost(d["cell"]) - cost(old["cell"]) / 2)):
 		return "Не хватает: беру и из сумки, и из твоего тайника."
 	# стены разбираются, половина материала возвращается
 	for k in old["blocks"]:
 		for r in B.LIST[old["blocks"][k][0]]["cost"]:
 			gain(g, r, int(B.LIST[old["blocks"][k][0]]["cost"][r]) / 2)
-	var fresh_lot := make(d["id"], d["cell"])
+	var fresh_lot := make(d["id"], d["cell"], old["own"])
 	fresh_lot["shop"] = old["shop"]
 	fresh_lot["dog"] = old["dog"]
-	lots[0] = fresh_lot
+	lots[lots.find(old)] = fresh_lot
 	g._say("Переехал. Товар и касса с тобой, стены разобраны.", 6.0)
 	g._save()
 	return ""
@@ -231,7 +260,7 @@ static func gain(g, r: String, n: int) -> void:
 
 static func have(g, r: String) -> int:
 	if r == "coins":
-		return g.hero.coins + g.bank
+		return g.hero.coins + (g.own_purse if g.net.den.on(g) else g.bank)
 	return g.smithy.iron if r == "iron" else int(res.get(r, 0))
 
 
@@ -344,6 +373,12 @@ static func rebuild(g, light := true) -> void:
 
 
 static func _use(g, lot: Dictionary, p: Dictionary, id: String) -> void:
+	if not g.net.yard.mine(g, lot):
+		if id in ["counter", "shelf"]:
+			p["kind"] = "use"
+			p["label"] = "Купить" if g._is_day() else "Стянуть с прилавка"
+			p["use"] = func(gm, _q): gm.net.yard.counter(gm, lot)
+		return
 	match id:
 		"counter", "shelf":
 			p["kind"] = "use"
@@ -429,8 +464,11 @@ static func count(lot: Dictionary, id: String) -> int:
 # вошёл
 static func enter(g) -> void:
 	building = false
-	unload(g, true)
 	rebuild(g, false)
+	if not g.net.yard.mine(g, here(g)):
+		g.net.yard.swiped = []
+		return
+	unload(g, true)
 	Shop.arrive(g, here(g))
 
 
@@ -571,7 +609,7 @@ static func hit(g, lot: Dictionary, k: String, n := 1) -> bool:
 # клавиши стройки. true — вор занят, остальным кнопки не достаются
 static func input(g, dt: float) -> bool:
 	var lot := here(g)
-	if lot.is_empty() or Talk.on != null:
+	if lot.is_empty() or Talk.on != null or not g.net.yard.mine(g, lot):
 		building = false
 		return false
 	mended = maxf(0.0, mended - dt)
@@ -583,6 +621,10 @@ static func input(g, dt: float) -> bool:
 			g._save()
 	if not building:
 		return false
+	if g.inp["num"] == 5 and g.net.there and not g.foreign:
+		shared = not shared
+		g._sfx("ui_ok", null, -6.0)
+		g._say("Двор теперь общий: %s строит и торгует вместе с тобой." % g.net.friend_name if shared else "Двор снова только твой. Друг может купить свой.", 5.0)
 	if g.inp["num"] > 0 and g.inp["num"] <= TABS.size():
 		tab = g.inp["num"] - 1
 		pick = 0
@@ -739,4 +781,4 @@ static func draw_hud(g, c: CanvasItem, f: Font) -> void:
 	for q in need:
 		words.append("%s %d" % [B.RES[q], int(need[q])])
 	c.draw_string(f, r.position + Vector2(22, 122), "%s: %s" % [B.name_of(id), ", ".join(words)], HORIZONTAL_ALIGNMENT_LEFT, -1, 16, Color("fff4d8") if can(g, need) else Color("ffb0a0"))
-	c.draw_string(f, Vector2(r.position.x, r.position.y + 122), "ЛКМ поставить  ПКМ разобрать  Q другое  B готово", HORIZONTAL_ALIGNMENT_RIGHT, r.size.x - 22, 14, Color(1, 1, 1, 0.7))
+	c.draw_string(f, Vector2(r.position.x, r.position.y + 122), ("5 двор на двоих: %s   " % ("да" if shared else "нет") if g.net.there and not g.foreign else "") + "ЛКМ поставить  ПКМ разобрать  Q другое  B готово", HORIZONTAL_ALIGNMENT_RIGHT, r.size.x - 22, 14, Color(1, 1, 1, 0.7))

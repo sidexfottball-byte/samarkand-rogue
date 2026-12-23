@@ -6,7 +6,7 @@ extends RefCounted
 const Lanes := preload("res://lanes.gd")
 const Lvl := preload("res://level.gd")
 const TS := 48.0
-const PROTO := 5               # поменялись письма: поднять, старые копии не войдут
+const PROTO := 6               # поменялись письма: поднять, старые копии не войдут
 static var port := 27431       # игра (ENet); проверки берут другие, чтобы идти рядом
 static var seek_port := 27432  # «есть кто?» от друга
 const RATE := 0.05             # своя поза уходит 20 раз в секунду
@@ -17,7 +17,7 @@ const FLOOD := 300             # больше писем в секунду че�
 const BAD_MAX := 20
 const QUIET := 8.0             # столько друг может молчать: дальше считаем, что его нет
 enum {OFF, HOST, GUEST}
-enum Msg {HELLO = 1, WELCOME, REFUSE, READY, POSE, PROP, THING, HOME, CELL, MEN, STRIKE, REACH, NOISE, SHOT, DEN, ASK, GIVE, RESCUE, ROOM, SPARK}
+enum Msg {HELLO = 1, WELCOME, REFUSE, READY, POSE, PROP, THING, HOME, CELL, MEN, STRIKE, REACH, NOISE, SHOT, DEN, ASK, GIVE, RESCUE, ROOM, SPARK, YARD}
 enum Why {NONE, VERSION, BUSY, CLOSED}
 enum Place {STREET, HOUSE, DEEP, LAIR, AWAY, JAIL}
 const DIFFS := ["pickpocket", "shadow", "base"]
@@ -57,6 +57,7 @@ var knock := {}                    # кто подключился, но ещё 
 var men = preload("res://net_men.gd").new(self)          # общая стража
 var deep = preload("res://net_deep.gd").new(self)        # общее подземелье
 var den = preload("res://net_den.gd").new(self)          # общее логово, сундук и зиндан
+var yard = preload("res://net_yard.gd").new(self)        # дворы и лавки
 var me = null                      # свой вор, пока на его месте чужой
 var swapped := false               # сейчас на месте своего вора стоит чужой
 var world = preload("res://net_world.gd").new(self)      # общие вещи, дома и утро
@@ -235,6 +236,7 @@ func _forget_friend() -> void:
 	men.drop()
 	den.drop()
 	deep.drop()
+	yard.drop()
 
 
 func guest() -> bool:
@@ -323,6 +325,7 @@ func tick(g, dt: float) -> void:
 	deep.tick(g)
 	men.tick(g, dt)
 	den.tick(g, dt)
+	yard.tick(g, dt)
 	if far == null:
 		return
 	if guest():
@@ -523,6 +526,8 @@ func _read(g, peer: ENetPacketPeer, data: PackedByteArray) -> void:
 				good = there and deep.on_spark(g, l)
 			Msg.RESCUE:
 				good = there and den.on_rescue(g, l)
+			Msg.YARD:
+				good = there and yard.on_yard(g, l)
 	if not good:
 		_blame(peer, 1)
 

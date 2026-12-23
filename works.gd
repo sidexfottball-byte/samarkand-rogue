@@ -62,6 +62,13 @@ static func data() -> Dictionary:
 # ---------- добыча ----------
 
 static func fill(g, id: String) -> void:
+	if id == "bazaar":
+		var spot := Fest._free(g, 30, 22, 30.0)
+		if spot.x > 0.0:
+			var p := Places._use(g, "ledger", spot.x, spot.y, [[Vector2(0, -6), 10.0]], "Доска купцов: кто больше наторговал", func(gm, q): load("res://shop.gd").board(gm, q))
+			p["draw"] = func(c, w):
+				Pix.shadow(c, w["pos"] + Vector2(0, -3), 22.0, 0.4)
+				B.spr(c, "ledger", w["pos"])
 	for k in NODES.get(id, []).size():
 		var q: Array = NODES[id][k]
 		var at := Fest._free(g, q[1], q[2], 30.0)
@@ -318,7 +325,7 @@ static func update(g, dt: float) -> void:
 	for d in g.houses.doors:
 		if d["kind"] in ["site", "ruin"] and d["at"].distance_to(g.hero.pos) < 1150.0:
 			_stage(g, d)
-	if raid.is_empty() and (g.live and not off or on) and not g.net.there:
+	if raid.is_empty() and (g.live and not off or on) and not g.net.den.on(g):
 		_trouble(g)
 
 

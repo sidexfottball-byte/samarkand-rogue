@@ -26,6 +26,7 @@ const MEN := [["Зокир", "citizen"], ["Анвар", "citizen2"], ["Бобу�
 const LORDS := ["Бек Фарход", "Ходжа Насир", "Меняла Абдулла-бай", "Мударрис Икром", "Вдова Зебо-бегим"]
 
 static var walkers: Array = []      # покупатели во дворе
+static var jailed := false          # хозяин в зиндане: работник смелеет
 static var next_t := 0.0
 static var live_raid := {}          # разбой на глазах: {kind, foes, t}
 static var sneak = null             # работник, что крадётся к тайнику
@@ -41,11 +42,50 @@ static func restore(d) -> Dictionary:
 		for k in s:
 			if d.has(k) and typeof(d[k]) in [typeof(s[k]), TYPE_FLOAT, TYPE_INT]:
 				s[k] = d[k]
-		s["goods"] = s["goods"].filter(func(x): return x is Dictionary and x.has("id"))
 		for k in ["till", "rate", "sold", "earned", "due", "tax_day", "wary", "best", "week", "nights"]:
 			s[k] = int(s[k])
 		s["rate"] = clampi(s["rate"], 0, 2)
+		s["rep"] = clampf(s["rep"], 0.0, 100.0)
+		s["due_from"] = maxi(0, int(d.get("due_from", 0))) if d.get("due_from", 0) is float or d.get("due_from", 0) is int else 0
+		s["last_week"] = int(d.get("last_week", 0)) if d.get("last_week", 0) is float or d.get("last_week", 0) is int else 0
+		s["called"] = -1
+		s["goods"] = _goods(s["goods"])
+		s["man"] = _hand(s["man"])
+		var all: Dictionary = _wares()
+		var o: Dictionary = s["order"]
+		if not all.has(str(o.get("id", ""))) or not o.has_all(["who", "pay", "till"]):
+			s["order"] = {}
+		if not CRIMES.has(str(s["raid"].get("kind", ""))) or not s["raid"].has("until"):
+			s["raid"] = {}
+		s["book"] = s["book"].filter(func(b): return b is Array and b.size() == 2 and b[1] is String).slice(-9)
 	return s
+
+
+# что из товара бывает на свете: сохранение и письма друга проверяются по списку игры
+static func _wares() -> Dictionary:
+	return load("res://game.gd").GOODS
+
+
+static func _goods(list) -> Array:
+	var all: Dictionary = _wares()
+	var out := []
+	for x in (list if list is Array else []):
+		if x is Dictionary and all.has(str(x.get("id", ""))) and out.size() < 600:
+			out.append({"id": String(x["id"]), "day": int(x.get("day", 0)), "hot": bool(x.get("hot", false))})
+	return out
+
+
+static func _hand(m: Dictionary) -> Dictionary:
+	if not m.has_all(["nm", "style", "wage", "sly"]) or not MEN.any(func(q): return q[1] == str(m["style"])):
+		return {}
+	var out := {"nm": String(str(m["nm"])).left(20), "style": String(m["style"]), "wage": clampi(int(m["wage"]), 1, 99), "sly": clampf(float(m["sly"]), 0.0, 9.0), "bond": bool(m.get("bond", false)), "took": int(m.get("took", 0)), "walk": int(m.get("walk", -1))}
+	var st = m.get("stash", {})
+	if st is Dictionary:
+		out["stash"] = {"goods": _goods(st.get("goods", [])), "coins": maxi(0, int(st.get("coins", 0)))}
+	for k in ["proof", "forgiven"]:
+		if m.has(k):
+			out[k] = true
+	return out
 
 
 static func now(g) -> float:
@@ -75,8 +115,8 @@ static func stage(lot: Dictionary) -> int:
 
 
 # лавка, куда уходит добыча: первая, где есть прилавок
-static func any() -> Dictionary:
-	for l in g_yard().lots:
+static func any(g) -> Dictionary:
+	for l in g_yard().own(g):
 		if stage(l) > 0:
 			return l
 	return {}
@@ -97,8 +137,8 @@ static func is_hot(g, good: Dictionary) -> bool:
 
 # добыча с дела уходит в лавку, а не за бесценок на базар. Вернёт, сколько вещей
 static func take_bag(g) -> int:
-	var lot := any()
-	if lot.is_empty() or g.net.den.on(g):
+	var lot := any(g)
+	if lot.is_empty():
 		return 0
 	var n: int = g.hero.bag.size()
 	for it in g.hero.bag:
@@ -148,7 +188,7 @@ static func gap(g, lot: Dictionary) -> float:
 		k *= 1.1
 	if Fest.today(g) != "":
 		k *= 1.3
-	k *= g.net.shop_share(g, lot) if g.net.has_method("shop_share") else 1.0
+	k *= g.net.yard.share(g, lot)
 	return GAP / maxf(0.1, k)
 
 
@@ -166,10 +206,14 @@ static func note(g, lot: Dictionary, words: String) -> void:
 
 # прошло время: пересчитать всё, что случилось без вора. Зовётся каждый кадр и дёшева, если прошёл миг
 static func tick(g) -> void:
-	if g.net.den.on(g) or g.lvl == null or g.lvl.key == "school":
+	if g.lvl == null or g.lvl.key == "school":
 		return
+	jailed = g.jail != null or jailed and g.mode != "play"
 	for lot in g_yard().lots:
-		_tick(g, lot)
+		if g.net.yard.boss(g, lot):
+			_tick(g, lot)
+		else:
+			lot["shop"]["t"] = now(g)
 
 
 static func _tick(g, lot: Dictionary) -> void:
@@ -252,6 +296,9 @@ static func _day(g, lot: Dictionary, day: int) -> void:
 	s["earned"] = 0
 	if day % 7 == 0:
 		s["best"] = maxi(int(s["best"]), int(s["week"]))
+		if int(s["week"]) > rivals(day / 7 - 1).map(func(q): return q[1]).max():
+			s["rep"] = minf(100.0, float(s["rep"]) + 8.0)
+			note(g, lot, "первая лавка недели: на доске купцов твоё имя")
 		s["last_week"] = int(s["week"])
 		s["week"] = 0
 	_wage(g, lot)
@@ -296,7 +343,7 @@ static func _wage(g, lot: Dictionary) -> void:
 		s["man"] = {}
 		return
 	# рука тянется к кассе: чаще, когда хозяин в зиндане; пёс во дворе отучает
-	var sly: float = float(m["sly"]) * (1.7 if g.jail != null else 1.0) * (0.5 if int(lot["dog"]) > 0 else 1.0)
+	var sly: float = float(m["sly"]) * (1.7 if jailed else 1.0) * (0.5 if int(lot["dog"]) > 0 else 1.0)
 	if randf() < sly:
 		steal(g, lot)
 
@@ -339,7 +386,7 @@ static func _night(g, lot: Dictionary, home: bool, fresh_now: bool) -> void:
 		kind = "calf"
 	if kind == "":
 		return
-	raid(g, lot, kind, home, fresh_now)
+	raid(g, lot, kind, home, fresh_now and not g.net.den.on(g))
 
 
 static func raid(g, lot: Dictionary, kind: String, home: bool, fresh_now := true) -> void:
@@ -572,7 +619,7 @@ static func clerk(g):
 
 static func update(g, dt: float) -> void:
 	var lot: Dictionary = g_yard().here(g)
-	if lot.is_empty():
+	if lot.is_empty() or not g.net.yard.boss(g, lot):
 		return
 	if not live_raid.is_empty():
 		_raid_step(g, lot, dt)
@@ -869,7 +916,7 @@ static func street(g, _dt: float) -> void:
 		sneak = null
 	if sneak != null or g.clock < g.DAY_END + 6.0 or g.clock > g.DUSK_END + 90.0:
 		return
-	for lot in g_yard().lots:
+	for lot in g_yard().own(g):
 		var m: Dictionary = lot["shop"]["man"]
 		if m.is_empty() or int(m.get("walk", -1)) == g.day_n or m.has("proof"):
 			continue
@@ -982,6 +1029,32 @@ static func _find(g, p: Dictionary, id: String) -> void:
 	g._say("Нашёл тайник: вещей %d, монет %d. Теперь поговори с ним в лавке." % [st["goods"].size(), int(st["coins"])], 6.0)
 	m["stash"] = {"goods": [], "coins": 0}
 	m["proof"] = true
+
+
+# ---------- доска купцов на базаре ----------
+
+# с кем соперничает лавка: два старых купца, выручка за неделю у каждого своя
+static func rivals(week: int) -> Array:
+	var out := []
+	for k in 2:
+		out.append([["Лавка Абдуллы", "Караван-лавка Шавката"][k], [150, 240][k] + posmod(hash("%d %d" % [week, k]), 160)])
+	return out
+
+
+static func board(g, _p = null) -> void:
+	var rows := []
+	var part: float = (posmod(g.day_n, 7) + g.clock / g.CYCLE) / 7.0
+	for q in rivals(g.day_n / 7):
+		rows.append([q[0], int(q[1] * part)])
+	for l in g_yard().lots:
+		if stage(l) > 0:
+			var me: bool = l["own"] == g.net.yard.me()
+			rows.append([("Твоя лавка" if me else "Лавка: %s" % (l["own"] if l["own"] != "" else g.net.friend_name)), int(l["shop"]["week"])])
+	rows.sort_custom(func(a, b): return a[1] > b[1])
+	var words := []
+	for i in rows.size():
+		words.append("%d. %s: %d" % [i + 1, rows[i][0], rows[i][1]])
+	Talk.open(g, null, "Доска купцов", "elder", "Выручка за неделю:\n" + "\n".join(words), [{"t": "Понятно", "act": func(): return ""}])
 
 
 # ---------- рисование ----------
