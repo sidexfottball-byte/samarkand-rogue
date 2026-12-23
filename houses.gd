@@ -15,7 +15,7 @@ const Caravan := preload("res://caravan.gd")
 
 const NAMES := {"poor": "Дом бедняка", "upper": "Дом с балаханой", "rich": "Дом богача", "tea": "Чайхана", "bath": "Баня"}
 # вид дома может задать фасад (city.gd: kind, door): тогда снаружи и внутри одно и то же, а дверь уже нарисована
-const LOOKS := {"poor": "poor", "balahana": "upper", "rich": "rich", "tea": "tea", "bath": "bath"}
+const LOOKS := {"poor": "poor", "balahana": "upper", "town": "upper", "rich": "rich", "tea": "tea", "bath": "bath"}
 const DOORS := {"poor": "door_poor", "rich": "door_rich", "tea": "door_tea", "bath": "door_bath"}
 # сколько из десяти домов бедные и богатые, остальные с балаханой
 const MIX := {"rich": [0, 7], "slums": [10, 0], "village": [8, 0], "oldgrave": [8, 0], "craft": [4, 1], "bazaar": [2, 3], "registan": [2, 3], "gur": [5, 2], "caravan": [5, 1]}
@@ -184,7 +184,7 @@ func _share(id: String, list: Array) -> void:
 	free.sort_custom(func(a, b): return hash(a["id"]) < hash(b["id"]))
 	if not list.any(func(d): return d["kind"] == "tea") and free.size() > 3:
 		free.pop_back()["kind"] = "tea"
-	if free.size() > 3:
+	if not list.any(func(d): return d["kind"] == "bath") and free.size() > 3:
 		free.pop_back()["kind"] = "bath"
 	var mix: Array = MIX.get(id, [5, 1])
 	for k in free.size():
