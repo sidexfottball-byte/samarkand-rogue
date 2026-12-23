@@ -277,6 +277,7 @@ static func run(game) -> Array:
 	# пропуск и старое сохранение
 	g.tutor.done = false
 	g.tutor.schooled = false
+	g.first_out = false
 	s.start(g)
 	s.finish(g, true)
 	ok = _step("skip", g.mode == "lair" and g.tutor.done and g.bank == 77) and ok

@@ -995,6 +995,10 @@ func _watch(g, e, dt: float) -> void:
 		if e.notice < 0.4 and e.notice + see * rate * dt >= 0.4 and j["cry"] <= 0.0:
 			j["cry"] = 3.0
 			g._float("Ты кто такой?" if not crime else "Эй! Положи!", e.pos + Vector2(-60, -110), Color("ffd08a"))
+			# спросил — и ждёт ответа: не уходит по своим делам, повернувшись к чужаку спиной
+			if j["step"] in ["walk", "back", "stand"]:
+				j["t"] = maxf(j["t"], 2.6) if j["step"] == "stand" else 2.6
+				j["step"] = "stand"
 		e.notice += see * rate * dt
 		e.face = lerp_angle(e.face, (h.pos - e.pos).angle(), minf(1.0, dt * 6.0))
 		if e.notice >= 1.0:

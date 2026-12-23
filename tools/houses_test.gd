@@ -221,6 +221,16 @@ static func _street() -> void:
 	_ok("street_door", false)
 
 
+# поставить вора рядом с хозяином там, где его видно: не в стену и не за шкаф
+static func _near(e) -> bool:
+	for d: Vector2 in [Vector2(0, 80), Vector2(80, 0), Vector2(-80, 0), Vector2(0, -80), Vector2(60, 60), Vector2(-60, 60)]:
+		g.hero.pos = e.pos + d
+		e.face = d.angle()
+		if not g._blocked(g.hero.pos, 13.0) and g._vision(e) > 0.3:
+			return true
+	return false
+
+
 static func _day() -> void:
 	_open(400.0)
 	_go("poor")
@@ -234,19 +244,15 @@ static func _day() -> void:
 	_ok("day_walk", walked)
 	# чужака днём замечают не сразу, но замечают
 	var e = hs.folk[0]
-	g.hero.pos = e.pos + Vector2(0, 80)
-	e.face = PI / 2.0
+	e.job["step"] = "stand"
+	e.job["t"] = 0.6          # вот-вот пойдёт дальше по дому, но чужака не бросит
+	_ok("day_spot", _near(e))
 	_tick(5)
 	_ok("day_not_at_once", not hs.raised)
-	for k in 200:
-		# хозяин ходит по дому: стоим там, где его не загородила мебель
-		for d in [Vector2(0, 80), Vector2(80, 0), Vector2(-80, 0), Vector2(0, -80)]:
-			g.hero.pos = e.pos + d
-			e.face = d.angle()
-			if g._vision(e) > 0.0:
-				break
+	for k in 240:
+		e.face = (g.hero.pos - e.pos).angle()
 		_tick()
-	_ok("day_shout", hs.raised and g.heat > 0, e.notice)
+	_ok("day_shout", hs.raised and g.heat > 0, [e.notice, e.job["step"], g.hero.pos - e.pos, g._vision(e)])
 	hs.leave(g)
 
 
