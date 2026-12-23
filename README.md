@@ -118,15 +118,23 @@
 - Руны живут до конца вылазки. **Камень предков** в логове покупается навсегда: он даёт случайные руны на каждом выходе.
 - Код: `runes.gd`, проверка: `--scn --only=runes_test`.
 
-### Вор из Blender
+### Люди из Blender
 
-Вор снят с 3D-модели; F2 в игре показывает прежнего. Новый снят с 3D-модели:
-`tools/blender/body.py` это тело и одежда, `moves.py` движения, `render.py` съёмка в пиксели, `pack.gd` укладка в `art/hero`.
-Одежда (`art/hero/chapan` и другие) хранит только отличия от вора без неё: `render.py -- кадры --look=chapan stride`. Прочих людей рисует `thief.gd`.
+Вор, стража, торговцы, прохожие и дети сняты с 3D-моделей; F2 в игре показывает прежних, нарисованных кодом.
+Скелет и движения у всех одни, меняются лицо, шапка и платье:
+
+- `tools/blender/body.py`: тело вора, скелет, ноги, руки. `people.py`: жители (список `KIT`, цвета берутся из `rig.gd`). `moves.py`: движения. `render.py`: съёмка в пиксели.
+- Вор лежит в `art/hero`, жители в `art/people`, кадры достаёт `hero3d.gd`. Чего не снято, рисует `thief.gd`.
+- Одежда вора (`art/hero/chapan` и другие) хранит только отличия от вора без неё: `render.py -- кадры --look=chapan stride`.
+- Новый житель: цвета в `rig.gd`, строка в `KIT`, потом три команды ниже.
 
 ```bash
+# вор
 blender -b --factory-startup --python tools/blender/render.py -- кадры stride slash
 godot --headless --path . -s tools/blender/pack.gd -- кадры
+# житель: без списка движений снимает всё, что ему нужно
+blender -b --factory-startup --python tools/blender/render.py -- кадры --who=elder
+python3 tools/blender/pack_crowd.py people кадры
 ```
 
 ### Питомцы

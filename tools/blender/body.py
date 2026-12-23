@@ -71,24 +71,21 @@ def bend(a, b, l1, l2, pole):
     return a + u * x + unit(q) * h, b
 
 
-# одежда: цвет корпуса, рукава, длина полы
-COAT, PLATE, HIDE = rgb("1f7383"), rgb("7f9fae"), rgb("96502f")
-LOOKS = {"": (VEST, LINEN, -4.6), "doppi": (VEST, LINEN, -4.6), "chapan": (COAT, COAT * 1.05, -11.0), "lamellar": (PLATE, rgb("657e93"), -7.0), "leather": (HIDE, rgb("bb7345"), -7.0)}
-
-def build(p, look=""):
-    VEST, SLEEVE, LOW = LOOKS[look]; plates = look in ("lamellar", "leather")
-    """p — поза из moves.py. Возвращает сетку и точки: ладонь, глаза"""
-    m = Mesh()
+def skeleton(p):
+    """таз, поворот бёдер, поворот корпуса и точка корпуса: x вправо от человека, f вперёд, z от таза"""
     pel = v3(p["px"], -p["fwd"], 17.0 + p["pz"])
     Rh = rz(p["hips"]); Rc = rx(p["lean"]) @ ry(p["roll"]) @ rz(p["twist"])
-    at = lambda x, f, z: pel + Rc @ v3(-x, -f, z)          # x вправо от вора, f вперёд, z от таза
-    # --- ноги
+    return pel, Rh, Rc, lambda x, f, z: pel + Rc @ v3(-x, -f, z)
+
+def legs(m, p, pel, Rh, PANTS, BOOT, EDGE):
+    """возвращает точки ног: по ним расходится подол"""
+    bones = []
     for part, sgn, foot in ((LEG_R, 1, p["foot_r"]), (LEG_L, -1, p["foot_l"])):
         hip = pel + Rh @ v3(-sgn * 3.3, 0, 0.5)
         f = Rh @ v3(-foot[0], 0, 0) * 1.0 + v3(0, -foot[1], foot[2])
         ankle = f + v3(0, 0, 3.4)
         yaw = Rh @ rz(sgn * -0.12)
-        knee, ankle = bend(hip, ankle, 7.8, 7.8, yaw @ v3(-sgn * 0.25, -1, 0.1))
+        knee, ankle = bend(hip, ankle, 7.8, 7.8, yaw @ v3(-sgn * (0.25 + p["splay"]), -1, 0.1))
         tint = 1.0 if part == LEG_R else 0.9
         m.tube([hip + v3(0, 0, 1), hip * .5 + knee * .5, knee, knee * .55 + ankle * .45], [3.9, 4.3, 3.9, 3.1], PANTS * tint, part)
         shin = unit(ankle - knee)
@@ -98,6 +95,44 @@ def build(p, look=""):
         Rf = yaw @ rx(foot[3])
         sole = ankle - v3(0, 0, 0.6)
         m.tube([sole + Rf @ v3(0, 1.6, -1.2), sole + Rf @ v3(0, -2.4, -1.4), sole + Rf @ v3(0, -5.2, -1.3), sole + Rf @ v3(0, -6.8, 0.3)], [2.5, 2.6, 1.9, 0.7], BOOT * tint, part)
+        bones.append((hip, knee, ankle, sole + Rf @ v3(0, -5.2, -1.3)))
+    return bones
+
+def arms(m, p, Rc, at, SLEEVE, EDGE, SKIN, pad=None, wide=7.0, rad=(2.7, 2.6, 2.5, 2.1)):
+    """возвращает правую ладонь"""
+    grip = None
+    for part, sgn, h in ((ARM_R, 1, p["hand_r"]), (ARM_L, -1, p["hand_l"])):
+        sh = at(sgn * wide, 0.2, 9.6)
+        hand = at(h[0], h[1], 10.0 + h[2])
+        elbow, hand = bend(sh, hand, 7.0, 7.0, Rc @ v3(-sgn * 0.75, 0.9, -0.8))
+        tint = 1.0 if part == ARM_R else 0.94
+        m.tube([sh, sh * .4 + elbow * .6, elbow, elbow * .3 + hand * .7], rad, SLEEVE * tint, part)
+        if pad is not None: m.ball(sh + v3(0, 0, .6), (3.4, 3.4, 2.6), pad, part)
+        c = elbow * .28 + hand * .72; u = unit(hand - elbow)
+        m.tube([c - u * .9, c + u * .9], [2.7, 2.6], EDGE, part, cap=False)
+        m.ball(hand + u * 0.6, (2.35, 2.35, 2.35), SKIN * tint, part)
+        if part == ARM_R: grip = hand + u * 0.6
+    return grip
+
+def lay(mesh, grip, face, p):
+    if p["fall"]:
+        # падает навзничь: всё тело поворачивается вокруг пяток
+        R = rx(-p["fall"]); up = v3(0, -25 * sin(p["fall"]), 5.5 * sin(p["fall"]))
+        mesh[0] = mesh[0] @ R.T + up; mesh[1] = mesh[1] @ R.T; grip = R @ grip + up
+        for k in ("nose", "mouth"): face[k] = (R @ face[k][0] + up, R @ face[k][1])
+        face["eyes"] = [(R @ q + up, R @ d) for q, d in face["eyes"]]
+    return mesh, grip, face
+
+# одежда: цвет корпуса, рукава, длина полы
+COAT, PLATE, HIDE = rgb("1f7383"), rgb("7f9fae"), rgb("96502f")
+LOOKS = {"": (VEST, LINEN, -4.6), "doppi": (VEST, LINEN, -4.6), "chapan": (COAT, COAT * 1.05, -11.0), "lamellar": (PLATE, rgb("657e93"), -7.0), "leather": (HIDE, rgb("bb7345"), -7.0)}
+
+def build(p, look=""):
+    VEST, SLEEVE, LOW = LOOKS[look]; plates = look in ("lamellar", "leather")
+    """p — поза из moves.py. Возвращает сетку и точки: ладонь, глаза"""
+    m = Mesh()
+    pel, Rh, Rc, at = skeleton(p)
+    legs(m, p, pel, Rh, PANTS, BOOT, EDGE)
     # --- туловище: жилет, в вырезе рубаха, золотая тесьма
     zs = np.linspace(-2.0, 12.2, 22); a = np.linspace(0, 2 * pi, 40, endpoint=False)
     w = np.interp(zs, [-2, 1, 3.5, 8, 10.5, 12.2], [6.6, 6.3, 5.8, 7.5, 6.6, 3.2]); d = np.interp(zs, [-2, 1, 3.5, 8, 10.5, 12.2], [4.9, 4.7, 4.3, 5.1, 4.5, 2.8])
@@ -127,19 +162,7 @@ def build(p, look=""):
     bag = at(-7.2, 0.6, 1.2 + p["bag"])
     m.ball(bag, (1.9, 2.9, 3.0), BOOT * 1.1, POUCH, Rc); m.ball(bag + Rc @ v3(0.4, 0, 1.4), (1.8, 3.0, 1.6), EDGE, POUCH, Rc)
     m.ball(bag + Rc @ v3(1.9, -0.4, 0.8), (0.7, 0.8, 0.8), GOLD, POUCH)
-    # --- руки
-    grip = None
-    for part, sgn, h in ((ARM_R, 1, p["hand_r"]), (ARM_L, -1, p["hand_l"])):
-        sh = at(sgn * 7.0, 0.2, 9.6)
-        hand = at(h[0], h[1], 10.0 + h[2])
-        elbow, hand = bend(sh, hand, 7.0, 7.0, Rc @ v3(-sgn * 0.75, 0.9, -0.8))
-        tint = 1.0 if part == ARM_R else 0.94
-        m.tube([sh, sh * .4 + elbow * .6, elbow, elbow * .3 + hand * .7], [2.7, 2.6, 2.5, 2.1], SLEEVE * tint, part)
-        if plates: m.ball(sh + v3(0, 0, .6), (3.4, 3.4, 2.6), VEST * 1.1, part)
-        c = elbow * .28 + hand * .72; u = unit(hand - elbow)
-        m.tube([c - u * .9, c + u * .9], [2.7, 2.6], EDGE, part, cap=False)
-        m.ball(hand + u * 0.6, (2.35, 2.35, 2.35), SKIN * tint, part)
-        if part == ARM_R: grip = hand + u * 0.6
+    grip = arms(m, p, Rc, at, SLEEVE, EDGE, SKIN, VEST * 1.1 if plates else None)
     # --- шея, голова
     neck = at(0, 0.3, 11.6)
     Rk = rz(p["look"]) @ rx(p["nod"]) @ rx(p["lean"] * 0.35)
@@ -192,11 +215,4 @@ def build(p, look=""):
         m.tube(pts, [1.5, 1.7, 1.8, 1.9, 2.0, 2.0, 1.9, 1.7], cs, TAIL, side=v3(0, 0, 1) if p["flow"] > .5 else v3(1, 0, 0), flat=0.45, n=10)
     eyes = [(hp(sgn * 4.1, 7.0, -0.8), Rk @ unit(v3(-sgn * 0.55, -1, 0))) for sgn in (1, -1)]
     face = {"eyes": eyes, "nose": (hp(0, 9.3, -2.4), Rk @ v3(0, -1, 0)), "mouth": (hp(0, 7.8, -6.2), Rk @ v3(0, -1, 0)), "blink": p["blink"]}
-    mesh = m.done()
-    if p["fall"]:
-        # падает навзничь: всё тело поворачивается вокруг пяток
-        R = rx(-p["fall"]); up = v3(0, -25 * sin(p["fall"]), 5.5 * sin(p["fall"]))
-        mesh[0] = mesh[0] @ R.T + up; mesh[1] = mesh[1] @ R.T; grip = R @ grip + up
-        for k in ("nose", "mouth"): face[k] = (R @ face[k][0] + up, R @ face[k][1])
-        face["eyes"] = [(R @ q + up, R @ d) for q, d in face["eyes"]]
-    return mesh, grip, face
+    return lay(m.done(), grip, face, p)

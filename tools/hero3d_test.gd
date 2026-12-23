@@ -1,12 +1,12 @@
 extends RefCounted
-# Вор из Blender: все движения на месте, ладонь в кадре, переключение туда и обратно, другая одежда рисуется по-старому
+# Люди из Blender: все движения на месте, ладонь в кадре, переключение туда и обратно, чего не снято, рисуется по-старому
 static func run(g) -> String:
 	var H = g.Pix.Hero3D
 	var was: bool = H.on
 	var ok := _all(g, H)
 	H.on = was
 	for k in g.Pix._texs.keys():
-		if String(k).begins_with("fine:rig:hero"):
+		if String(k).begins_with("fine:rig:"):
 			g.Pix._texs.erase(k)
 			g.Pix._grips.erase(k)
 	return "hero3d ok=%s" % ok
@@ -18,7 +18,7 @@ static func _all(g, H) -> bool:
 	var old: PackedByteArray = g.Pix.detailed("rig:hero:right:stride", 3).get_image().get_data()
 	H.toggle(g.Pix._texs, g.Pix._grips)
 	if g.Pix.detailed("rig:hero:right:stride", 3).get_image().get_data() == old: return _no("F2 не сменил вора")
-	if not H.frame("guard", "down", "stride", 0).is_empty(): return _no("стражу рисует вор")
+	if not _people(g, H): return false
 	# вся одежда во всех движениях и не похожа на голого вора
 	for style in ["hero_doppi", "hero_chapan", "hero_chapan_doppi", "hero_lamellar", "hero_leather", "hero_doppi_lamellar", "hero_doppi_leather"]:
 		for anim in H.Grips.HAND:
@@ -50,6 +50,35 @@ static func _all(g, H) -> bool:
 	H.toggle(g.Pix._texs, g.Pix._grips)
 	if g.Pix.detailed("rig:hero:right:stride", 3).get_image().get_data() != old: return _no("прежний вор не вернулся")
 	return true
+
+
+# каждый житель из rig.gd снят: ходит, дышит, падает; стража бьёт, форма стражника умеет всё, что вор
+static func _people(g, H) -> bool:
+	for who in g.Pix.Rig.STYLES:
+		if who.begins_with("hero"): continue
+		var need := ["breathe", "idle", "stride", "walk", "dash", "run", "hurt", "die", "alert", "steal", "doze", "sip", "point", "smooth_stab", "smooth_slash"]
+		if who in ["captain", "shield", "watch", "archer", "bandit"]: need += ["search", "yawn", "warm"]
+		elif who != "guard": need += ["beckon", "play"]
+		if who == "archer": need.append("smooth_drawbow")
+		if who == "citizen2": need += ["prowl", "sneak", "pick"]
+		if who == "guard":
+			for anim in H.Grips.HAND: need.append(anim)
+		for anim in need:
+			for dir in ["down", "se", "right", "ne", "up", "left"]:
+				var seen := {}
+				for f in [0, 6, 12, 18, 24]:
+					var full: Array = H.frame(who, dir, anim, f)
+					var top: Array = H.frame(who, dir, "upper_" + anim, f)
+					if full.is_empty() or top.is_empty(): return _no("нет кадра %s %s %s %d" % [who, anim, dir, f])
+					if full[0].get_size() != Vector2i(62, 60) or full[1] != top[1] or not Rect2(0, 0, 62, 60).has_point(full[1]): return _no("размер или ладонь %s %s %s" % [who, anim, dir])
+					if full[0].get_used_rect().get_area() < 380: return _no("пустой кадр %s %s %s %d" % [who, anim, dir, f])
+					seen[full[0].get_data()] = true
+				if seen.size() < 2 and anim.begins_with("smooth_"): return _no("застыл %s %s %s" % [who, anim, dir])
+		for f in 12:
+			for gait in ["feet_stride", "feet_dash"]:
+				if H.frame(who, "se", gait, f).is_empty(): return _no("нет ног %s" % who)
+		if g.Pix.costume("rig:%s:down:breathe" % who, 0).get_data() == H.frame(who, "down", "breathe", 0)[0].get_data(): return _no("житель нарисован по-старому %s" % who)
+	return H._crowd.size() <= H.KEEP
 
 
 static func _no(why: String) -> bool:

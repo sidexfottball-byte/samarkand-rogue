@@ -16,12 +16,19 @@ LIGHT = unit(v3(-0.55, -0.55, 0.72))
 out = sys.argv[sys.argv.index("--") + 1:]
 folder, names = out[0], out[1:]
 look = names.pop(0)[7:] if names and names[0].startswith("--look=") else ""     # одежда: на диск идёт только разница с голым вором
+who = names.pop(0)[6:] if names and names[0].startswith("--who=") else ""         # житель из people.py: полные кадры в папку с его именем
+if who:
+    import people
+    folder = os.path.join(folder, who); os.makedirs(folder, exist_ok=True)
+    names = names or people.MOVES[who] or [n for n in moves.FRAMES if n != "idle" and n not in moves.EXTRA]      # без списка — всё, что ему нужно
+CALM = {"stride": "stroll"}                                                        # вор бегает, житель ходит
+sculpt = (lambda p: people.build(p, who)) if who else (lambda p: body.build(p, look))
 tmp = os.path.join(folder, "_%d.png" % os.getpid())
 
 for o in list(bpy.data.objects): bpy.data.objects.remove(o)
 sc = bpy.context.scene
 sc.render.engine = "BLENDER_WORKBENCH"
-sc.render.resolution_x, sc.render.resolution_y, sc.render.resolution_percentage = W, H, 100
+sc.render.resolution_percentage = 100
 sc.render.film_transparent = True
 sc.render.filepath = tmp
 sc.render.image_settings.file_format = "PNG"; sc.render.image_settings.color_mode = "RGBA"; sc.render.image_settings.color_depth = "16"
@@ -29,10 +36,14 @@ sc.display.render_aa = "OFF"
 sh = sc.display.shading; sh.light = "FLAT"; sh.color_type = "VERTEX"; sh.show_cavity = sh.show_shadows = sh.show_object_outline = False
 sc.view_settings.view_transform = "Raw"; sc.render.dither_intensity = 0
 cam = bpy.data.objects.new("cam", bpy.data.cameras.new("cam")); sc.collection.objects.link(cam); sc.camera = cam
-cam.data.type = "ORTHO"; cam.data.ortho_scale = W; cam.data.clip_end = 400
-mid = UP * (H / 2 - GROUND)
-cam.location = mid + VIEW * 150
+cam.data.type = "ORTHO"; cam.data.clip_end = 1200
 cam.rotation_euler = (radians(90) - TILT, 0, 0)
+
+def setup(w, h, ground):
+    """размер кадра: у людей 62×60, у чудищ и домов свой"""
+    global W, H, mid, PAD, DEEP
+    W, H = w, h; mid = UP * (h / 2 - ground); PAD = max(84, max(w, h) + 22); DEEP = 80 if h == 60 else 4.0 * max(w, h)      # DEEP — размах глубины
+setup(W, H, GROUND)
 
 
 def spot(p):
@@ -40,7 +51,7 @@ def spot(p):
     return np.array([W / 2 + p[0], H / 2 - (p - mid).dot(UP)])
 
 
-PAD = 84                          # клетка с запасом: соседние кадры не задевают друг друга
+# клетка PAD с запасом: соседние кадры не задевают друг друга
 def shoot(v, col, f, rows, cols):
     """всё движение снимается разом: клетки разнесены в плоскости экрана"""
     me = bpy.data.meshes.new("m"); me.vertices.add(len(v)); me.vertices.foreach_set("co", v.astype(np.float32).ravel())
@@ -54,7 +65,7 @@ def shoot(v, col, f, rows, cols):
     w, h = cols * PAD, rows * PAD
     sc.render.resolution_x, sc.render.resolution_y = w, h
     cam.data.sensor_fit = "HORIZONTAL"; cam.data.ortho_scale = w
-    cam.location = mid + VIEW * 150 + v3((cols - 1) * PAD / 2, 0, 0) - UP * ((rows - 1) * PAD / 2)
+    cam.location = mid + VIEW * 500 + v3((cols - 1) * PAD / 2, 0, 0) - UP * ((rows - 1) * PAD / 2)
     bpy.ops.render.render(write_still=True)
     im = bpy.data.images.load(tmp); im.colorspace_settings.name = "Non-Color"; im.alpha_mode = "CHANNEL_PACKED"
     px = np.empty(w * h * 4, np.float32); im.pixels.foreach_get(px)
@@ -70,10 +81,11 @@ def lit(c, k):
 def picture(base, data, face, R):
     """кадр: цвет + свет ступенями + границы частей + лицо + контур"""
     a = base[..., 3] > .5
-    ndl = data[..., 0] * 2 - 1; part = np.where(a, np.round(data[..., 1] * 16), 0); z = np.where(a, (data[..., 2] - .5) * 80, -99)
+    ndl = data[..., 0] * 2 - 1; part = np.where(a, np.round(data[..., 1] * 16), 0); z = np.where(a, (data[..., 2] - .5) * DEEP, -999)
     # свет ступенями, как в пиксельной рисовке
     k = np.select([ndl > .80, ndl > .42, ndl > .02, ndl > -.35], [.24, .08, -.06, -.24], -.42)
     k = np.where((part == body.HAIRS) & (k > 0), k * .4, k)          # волосы тёмные, без седого блеска
+    k = np.where(part == 15, .1, k)                                 # 15 — светится само
     rgb = lit(base[..., :3], k)
     # граница частей: дальняя сторона темнее
     edge = np.zeros((H, W), bool)
@@ -103,7 +115,11 @@ def features(img, face, R, z, a):
         if d.dot(VIEW) < .2: continue
         x, y = np.floor(spot(p)).astype(int)
         if not (0 <= x < W and 0 <= y < H) or z[y, x] > p.dot(VIEW) + 3.0: continue
-        for i in range(-1, 2): put(x + i, y - 4, body.HAIR)
+        inner = 1 if p[0] < turn[0] * 9 else -1; brow = face.get("brow", body.HAIR); mood = face.get("mood", 0)
+        for i in range(-1, 2): put(x + i, y - 4 + (1 if mood and i == inner else 0), brow)
+        if mood == 2:
+            for i in range(-1, 2): put(x + i, y - 5 + (1 if i == inner else 0), brow)
+        if face.get("lash"): put(x - 2 * inner, y - 2, body.INK)
         if face["blink"]:
             for i in range(-1, 2): put(x + i, y, body.INK)
             continue
@@ -111,10 +127,10 @@ def features(img, face, R, z, a):
         for i in range(-1, 2):
             for j in range(-2, 2): put(x + i, y + j, body.INK)
         put(x + (-1 if look else (1 if p[0] < turn[0] * 9 else -1)), y, np.array([.95, .9, .82])); put(x + (-1 if look else (1 if p[0] < turn[0] * 9 else -1)), y - 1, np.array([.95, .9, .82]))
-        put(x, y, body.rgb("3f8f7c")); put(x, y + 1, body.rgb("5cc0a4")); put(x, y - 1, np.array([1, .96, .85]))
-    if turn.dot(VIEW) > .1:
+        put(x, y, face.get("iris", body.rgb("3f8f7c"))); put(x, y + 1, body.rgb("5cc0a4") if "iris" not in face else lit(face["iris"], .25)); put(x, y - 1, np.array([1, .96, .85]))
+    if turn.dot(VIEW) > .1 and face.get("lips", True) is not None:
         x, y = np.floor(spot(R @ face["mouth"][0])).astype(int)
-        for i in range(-1 if not side else 0, 2): put(x + i, y, body.lit_mouth)
+        for i in range(-1 if not side else 0, 2): put(x + i, y, face.get("lips", body.lit_mouth))
 
 
 body.lit_mouth = body.rgb("8a4638")
@@ -123,21 +139,29 @@ KINDS = {"full": lambda i: i > 0, "upper": lambda i: ~np.isin(i, body.LEGS), "fe
 OTHER = {"slash": "return_cut", "return_cut": "slash"}
 def mirror(mesh, grip, face):
     m = v3(-1, 1, 1); v, n, c, ids, f = mesh
-    return (v * m, n * m, c, ids, f), grip * m, {k: ([(a * m, b * m) for a, b in x] if k == "eyes" else ((x[0] * m, x[1] * m) if k != "blink" else x)) for k, x in face.items()}
+    return (v * m, n * m, c, ids, f), grip * m, {k: ([(a * m, b * m) for a, b in x] if k == "eyes" else ((x[0] * m, x[1] * m) if k in ("nose", "mouth") else x)) for k, x in face.items()}
+
+def save(px, path):
+    h, w, _ = px.shape
+    im = bpy.data.images.new("strip", w, h, alpha=True); im.colorspace_settings.name = "Non-Color"; im.alpha_mode = "CHANNEL_PACKED"
+    im.pixels.foreach_set(px[::-1].astype(np.float32).ravel()); im.filepath_raw = path; im.file_format = "PNG"; im.save()
+    bpy.data.images.remove(im)
 
 for name in names:
-    n = moves.FRAMES[name]; grips = {}; cells = {}
+    move = CALM.get(name, name) if who else name
+    # людям хватает половины кадров: у ударов 7 из 13, у дыхания 8 из 16
+    picks = list(range(0, moves.FRAMES[name], 2 if who and moves.FRAMES[name] in (13, 16) else 1)); n = len(picks); grips = {}; cells = {}
     parts = [[], [], [], [], []]; at = 0
-    for fr in range(n):
+    for fr, at_frame in enumerate(picks):
         # лицом к нам оружие держит та рука, что справа на экране: поза зеркальная, а удар берём встречный
-        plain = body.build(moves.pose(name, fr), look); swap = mirror(*body.build(moves.pose(OTHER.get(name, name), fr), look))
+        plain = sculpt(moves.pose(move, at_frame)); swap = mirror(*sculpt(moves.pose(OTHER.get(move, move), at_frame)))
         for row, (d, yaw) in enumerate(DIRS.items()):
             (v, nn, c, ids, f), grip, face = swap if d in ("down", "se") else plain
             if name == "die" and fr: yaw = 90 if fr == 2 else (yaw + 90) / 2      # лежит всегда боком к нам
             R = rz(radians(yaw)); cells[row, fr] = (face, R)
             v2, n2 = v @ R.T, nn @ R.T
             shift = v3(fr * PAD, 0, 0) - UP * row * PAD
-            for box, x in zip(parts, (v2 + shift, c, np.stack([(n2 @ LIGHT) * .5 + .5, ids / 16.0, (v2 @ VIEW) / 80 + .5], 1), ids, f + at)): box.append(x)
+            for box, x in zip(parts, (v2 + shift, c, np.stack([(n2 @ LIGHT) * .5 + .5, ids / 16.0, (v2 @ VIEW) / DEEP + .5], 1), ids, f + at)): box.append(x)
             at += len(v)
             grips.setdefault(d, []).append([int(q) for q in np.floor(spot(R @ grip))])
     v, c, data, ids, f = (np.concatenate(x) for x in parts)
@@ -156,9 +180,8 @@ for name in names:
         px[same] = 0; px[gone] = (0, 0, 0, .1)                    # почти прозрачное значит «стереть»
         folder_out = os.path.join(folder, look); os.makedirs(folder_out, exist_ok=True)
     else: folder_out = folder
-    im = bpy.data.images.new(name, w, h, alpha=True); im.colorspace_settings.name = "Non-Color"; im.alpha_mode = "CHANNEL_PACKED"
-    im.pixels.foreach_set(px[::-1].astype(np.float32).ravel()); im.filepath_raw = os.path.join(folder_out, name + ".png"); im.file_format = "PNG"; im.save()
-    bpy.data.images.remove(im)
+    if who: px = np.round(px * 20) / 20
+    save(px, os.path.join(folder_out, name + ".png"))
     if not look: json.dump(grips, open(os.path.join(folder, name + ".json"), "w"))
     print("DONE", name, flush=True)
 if os.path.exists(tmp): os.remove(tmp)

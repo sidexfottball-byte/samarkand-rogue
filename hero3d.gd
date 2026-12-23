@@ -1,23 +1,32 @@
 extends RefCounted
-# Вор из Blender: 3D-модель снята в пиксели (tools/blender), здесь кадры достаются из полос.
-# Чего в полосах нет (другая одежда, редкие сценки), рисует прежний thief.gd.
+# Люди из Blender: 3D-модели сняты в пиксели (tools/blender), здесь кадры достаются из полос.
+# Вор лежит в art/hero, жители, стража и дети в art/people. Чего в полосах нет, рисует прежний thief.gd.
 
 const Thief := preload("res://thief.gd")
 const Rig := preload("res://rig.gd")
 const Grips := preload("res://art/hero/grips.gd")
+const Crowd := preload("res://art/people/grips.gd")
 const DIRS := ["down", "se", "right", "ne", "up"]
 const W := 62
 const H := 60
 
 const LOOKS := ["chapan", "lamellar", "leather", "doppi"]      # одежда поверх голого вора, шапка последней
-static var on := true           # F2 в игре: новый вор или прежний
+static var on := true           # F2 в игре: люди из Blender или прежние
 const SAME := {"walk": ["stride", 3], "run": ["stride", 3], "sneak": ["prowl", 3]}      # короткие походки: каждый третий кадр
 static var _strips := {}
+const WALKS := {"idle": ["breathe", 8], "walk": ["stride", 3], "run": ["dash", 3], "sneak": ["prowl", 3]}
+const SPAN := {"breathe": 16}  # у жителей дыхание снято через кадр
+const KEEP := 40               # столько полос жителей держим развёрнутыми, остальные перечитаем
+static var _crowd := {}
 
 
 # [картинка, ладонь] или пусто, если такого кадра нет
 static func frame(style: String, dir: String, anim: String, f: int) -> Array:
-	if not on or not style.begins_with("hero"):
+	if not on:
+		return []
+	if Crowd.HAND.has(style):
+		return _citizen(style, dir, anim, f)
+	if not style.begins_with("hero"):
 		return []
 	var looks := style.split("_").slice(1)
 	for l in looks:
@@ -56,6 +65,49 @@ static func frame(style: String, dir: String, anim: String, f: int) -> Array:
 	return [art, hand]
 
 
+# житель, стражник, ребёнок: [картинка, ладонь] или пусто
+static func _citizen(who: String, dir: String, anim: String, f: int) -> Array:
+	var part := 0
+	if anim.begins_with("upper_"):
+		part = 1
+	elif anim.begins_with("feet_"):
+		part = 2
+	anim = anim.trim_prefix("upper_").trim_prefix("feet_")
+	var smooth := anim.begins_with("smooth_")
+	anim = anim.trim_prefix("smooth_")
+	var moves: Dictionary = Crowd.HAND[who]
+	if WALKS.has(anim):
+		f = f % 4 * int(WALKS[anim][1])
+		anim = WALKS[anim][0]
+	if not moves.has(anim):
+		return []
+	var row := maxi(0, DIRS.find(dir))
+	var hands: PackedByteArray = moves[anim]
+	var n := hands.size() / 10
+	var span: int = SPAN.get(anim, n)
+	var i := roundi(f / 24.0 * (n - 1)) if smooth else posmod(f, span) * n / span
+	var strip := _people_strip(who + "/" + anim)
+	if strip == null or ((part * 5 + row) + 1) * H > strip.get_height():
+		return []
+	var art := strip.get_region(Rect2i(i * W, (part * 5 + row) * H, W, H))
+	var hand := Vector2(hands[(row * n + i) * 2], hands[(row * n + i) * 2 + 1])
+	if part != 2 and not (dir in ["up", "ne"] and anim in ["sip", "eat", "play"]):
+		_hold(art, anim, clampi(int(f / 8.0), 0, 3) if smooth else f, hand)
+	return [art, hand]
+
+
+static func _people_strip(key: String) -> Image:
+	if _crowd.has(key):
+		var was: Image = _crowd[key]
+		_crowd.erase(key)          # недавно нужные стоят в конце
+		_crowd[key] = was
+		return was
+	if _crowd.size() >= KEEP:
+		_crowd.erase(_crowd.keys()[0])
+	_crowd[key] = _read("res://art/people/%s.webp" % key, true)
+	return _crowd[key]
+
+
 # нож, отмычка, кошелёк и лепёшка те же, что у прежнего вора
 static func _hold(art: Image, anim: String, f: int, hand: Vector2) -> void:
 	if not anim in ["takedown", "steal", "pick", "eat", "sip", "play", "dig"]:
@@ -81,28 +133,34 @@ static func _wear(art: Image, over: Image, x0: int, y0: int) -> void:
 static func _strip(anim: String) -> Image:
 	if not _strips.has(anim):
 		var cloth := anim.contains("/")
-		var path := "res://art/hero/%s.%s" % [anim, "webp" if cloth else "png"]
-		var im: Image = null
-		if FileAccess.file_exists(path):
-			im = Image.new()
-			var raw := FileAccess.get_file_as_bytes(path)
-			if cloth:
-				im.load_webp_from_buffer(raw)
-			else:
-				im.load_png_from_buffer(raw)
-		elif not ResourceLoader.exists(path):
+		var im := _read("res://art/hero/%s.%s" % [anim, "webp" if cloth else "png"], cloth)
+		if im == null:
 			return null
-		else:
-			im = (load(path) as Texture2D).get_image()      # в собранной игре лежит только импорт
-		im.convert(Image.FORMAT_RGBA8)
 		_strips[anim] = im
 	return _strips[anim]
 
 
-# сменить вора на лету: забываем нарисованные кадры
+static func _read(path: String, webp: bool) -> Image:
+	var im: Image = null
+	if FileAccess.file_exists(path):
+		im = Image.new()
+		var raw := FileAccess.get_file_as_bytes(path)
+		if webp:
+			im.load_webp_from_buffer(raw)
+		else:
+			im.load_png_from_buffer(raw)
+	elif not ResourceLoader.exists(path):
+		return null
+	else:
+		im = (load(path) as Texture2D).get_image()      # в собранной игре лежит только импорт
+	im.convert(Image.FORMAT_RGBA8)
+	return im
+
+
+# сменить людей на лету: забываем нарисованные кадры
 static func toggle(texs: Dictionary, grips: Dictionary) -> void:
 	on = not on
 	for k in texs.keys():
-		if String(k).begins_with("fine:rig:hero"):
+		if String(k).begins_with("fine:rig:"):
 			texs.erase(k)
 			grips.erase(k)

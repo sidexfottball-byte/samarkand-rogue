@@ -1,7 +1,7 @@
 # Движения вора. Каждое — поза от времени. Стопа: (вправо, вперёд, вверх, наклон носка); ладонь: (вправо, вперёд, вверх от плеч).
 from math import sin, cos, pi, radians as deg
 
-FRAMES = {"breathe": 16, "idle": 2, "stride": 12, "prowl": 12, "crouch": 2, "slash": 13, "return_cut": 13, "stab": 13, "throw": 13, "dash": 12}
+FRAMES = {"breathe": 16, "idle": 2, "stride": 12, "prowl": 12, "crouch": 2, "slash": 13, "return_cut": 13, "stab": 13, "throw": 13, "dash": 12, "stroll": 12}      # stroll — спокойный шаг жителей: в их папке он лежит под именем stride
 
 def mix(a, b, t): return a + (b - a) * t
 def ease(t): t = max(0.0, min(1.0, t)); return t * t * (3 - 2 * t)
@@ -16,7 +16,7 @@ def keys(t, table):
     return table[-1][1]
 
 def base():
-    return dict(px=0.0, fwd=0.0, pz=0.0, hips=0.0, lean=0.05, roll=0.0, twist=0.0, look=0.0, nod=0.0, drift=0.0, bag=0.0, sway=0.0, flow=0.0, wave=0.0, blink=False, fall=0.0,
+    return dict(px=0.0, fwd=0.0, pz=0.0, hips=0.0, lean=0.05, roll=0.0, twist=0.0, look=0.0, nod=0.0, drift=0.0, bag=0.0, sway=0.0, flow=0.0, wave=0.0, blink=False, fall=0.0, splay=0.0,
         foot_r=(4.0, 1.0, 0.0, 0.0), foot_l=(4.0 * -1, -0.6, 0.0, 0.0), hand_r=(8.8, 2.4, -10.6), hand_l=(-8.8, 1.6, -10.8))
 
 # Остальные движения: ключевые позы (время, правая рука, левая рука, поворот, наклон, вперёд, вниз, правая стопа, левая стопа).
@@ -68,6 +68,8 @@ ACTS.update({
     "alert": (3, [K(0, (9, 5, -2), (-9, 5, -2), ln=-.15), K(.5, (9, 4, 4), (-9, 4, 4), ln=-.3, dz=.6), K(1, (8, 7, 0), (-9, 5, 0), ln=-.12)]),
 })
 FRAMES.update({k: v[0] for k, v in ACTS.items()})
+FRAMES.update({"sit": 8, "balance": 12, "fly": 8, "pour": 8, "look": 4})      # дервиш, канатоходец, змей, водонос, зевака
+EXTRA = ("stroll", "sit", "balance", "fly", "pour", "look")                    # вору и страже не нужны
 
 def act(p, name, f):
     n, table = ACTS[name]; t = f / max(1, n - 1); v = keys(t, table); swing = sin(pi * t) if n == 13 else 0.0
@@ -83,6 +85,23 @@ def act(p, name, f):
 def pose(name, f):
     p = base(); n = FRAMES[name]; a = 2 * pi * f / n
     if name in ACTS: return act(p, name, f)
+    s = sin(a)
+    if name == "sit":                         # по-турецки, в руке чаша
+        p.update(pz=-12.4 + .25 * s, lean=.10 + .02 * s, nod=.05 * s, splay=2.6, foot_r=(-2.6, 5.6, -.6, 0), foot_l=(3.4, 4.2, -.6, 0), hand_r=(5.0, 9.6, -6.4 + .3 * s), hand_l=(-8.4, 4.6, -8.6), blink=f in (3,), sway=.3 * s)
+        return p
+    if name == "balance":                     # по канату: стопа за стопой, в руках шест
+        c = cos(a)
+        p.update(pz=-1.6 + .8 * abs(s), roll=.10 * sin(a + .6), px=1.0 * sin(a + .6), hips=-.10 * c, look=.08 * s, drift=.5 * s, sway=.5 * s, foot_r=(.6, 7.5 * c, 3.0 * max(0, -s), .3 * max(0, -s)), foot_l=(-.6, -7.5 * c, 3.0 * max(0, s), .3 * max(0, s)), hand_r=(9.4, 6.6, -5.6), hand_l=(-9.4, 6.6, -5.6))
+        return p
+    if name == "fly":                         # держит бечёвку змея и смотрит в небо
+        p.update(pz=-.6 + .4 * s, lean=-.06, nod=-.34, hand_r=(6.0, 7.0, 7.4 + 1.6 * s), hand_l=(-5.0, 8.0, 1.0 - 1.4 * s), twist=.12 * s, sway=.6 * s, foot_l=(-4.4, -2.4, 0, 0))
+        return p
+    if name == "look":                        # задрал голову
+        p.update(pz=-.6, lean=-.05, nod=-.36, look=.14 * s, hand_r=(8.6, 2.6, -10.2) if f % 4 else (6.5, 8.0, 7.0), sway=.2 * s)
+        return p
+    if name == "pour":                        # льёт из бурдюка
+        p.update(pz=-2.2, lean=.42, nod=-.1, twist=-.25, hand_r=(6.0, 9.8, -7.0 + .5 * s), hand_l=(-5.0, 9.0, -4.0), foot_r=(4.6, 3.0, 0, 0), foot_l=(-4.6, -3.0, 0, .2), sway=.4 * s)
+        return p
     if name in ("breathe", "idle", "crouch"):
         if n == 2: a += pi / 2                # два кадра: вдох и выдох, а не две середины
         s = sin(a)
@@ -91,12 +110,13 @@ def pose(name, f):
         p["look"] = 0.25 * keys(f, [(9, (0,)), (11, (1,)), (13, (1,)), (15, (0,))])[0] if name == "breathe" else 0.0
         if name == "crouch":
             p.update(pz=-5.0 + 0.4 * s, lean=0.45, foot_r=(4.6, 3.6, 0, 0), foot_l=(-4.6, -3.4, 0, 0.35), hand_r=(6.5, 6.5, -7.0), hand_l=(-6.0, 6.0, -7.6))
-    elif name in ("stride", "dash", "prowl"):
+    elif name in ("stride", "dash", "prowl", "stroll"):
         low = name == "prowl"
-        A, H = (7.5, 3.6) if low else (12.0, 8.5)
+        calm = .62 if name == "stroll" else 1.0
+        A, H = (7.5, 3.6) if low else (12.0 * (.72 if calm < 1 else 1), 8.5 * (.45 if calm < 1 else 1))
         def foot(q, side):
             swing = max(0.0, -sin(q)); back = max(0.0, -sin(q - 0.7))
-            return (side * (3.6 if not low else 4.4), A * cos(q) - (1.5 if not low else 0), H * swing ** 1.2 + (0 if low else 2.0 * back), (0.9 if not low else 0.4) * back - 0.35 * max(0.0, cos(q)) * swing)
+            return (side * (3.6 if not low else 4.4), A * cos(q) - (1.5 * (calm == 1) if not low else 0), H * swing ** 1.2 + (0 if low else 2.0 * back), (0.9 if not low else 0.4) * back - 0.35 * max(0.0, cos(q)) * swing)
         p.update(foot_r=foot(a, 1), foot_l=foot(a + pi, -1), wave=2 * a, flow=0.95 if not low else 0.35)
         c, s2 = cos(a), abs(sin(a))
         if low:
@@ -106,6 +126,9 @@ def pose(name, f):
             p.update(pz=-2.6 + 3.0 * s2, fwd=1.0, lean=0.30, twist=0.42 * c, hips=-0.26 * c, roll=0.05 * sin(a), nod=-0.12, sway=1.3 + 0.7 * sin(2 * a), drift=1.3 + 0.6 * sin(2 * a + 1), bag=0.8 * sin(2 * a))
             arm = lambda q, side: (side * (8.2 - 1.8 * max(0, -q)), 1.0 - 8.0 * q, -8.6 + 2.6 * max(0, -q) + 1.0 * max(0, q))
             p["hand_r"] = arm(c, 1); p["hand_l"] = arm(-c, -1)
+            if calm < 1:
+                p.update(pz=-1.5 + 1.5 * s2, fwd=0.0, lean=0.09, twist=.24 * c, hips=-.16 * c, nod=0.0, sway=.5 + .4 * sin(2 * a), drift=.7 + .4 * sin(2 * a + 1), flow=.4, bag=.4 * sin(2 * a))
+                p["hand_r"], p["hand_l"] = ((x, y * .62 + 1.0, z * .7 - 3.2) for x, y, z in (p["hand_r"], p["hand_l"]))
     else:
         t = f / (n - 1)
         rest_r, rest_l = p["hand_r"], p["hand_l"]

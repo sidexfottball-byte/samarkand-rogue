@@ -1,0 +1,31 @@
+# Жители и чудища из Blender → art/people и art/mobs: webp без потерь. Нужен Pillow (python3 -m pip install pillow).
+# python3 tools/blender/pack_crowd.py people <папка с кадрами>      python3 tools/blender/pack_crowd.py mobs <папка>
+import sys, os, json, re
+from concurrent.futures import ThreadPoolExecutor
+from PIL import Image
+import numpy as np
+root = os.path.join(os.path.dirname(os.path.abspath(__file__)), "../..")
+
+def pack(job):
+    a = np.array(Image.open(job[0]).convert("RGBA")); a[..., :3] = np.round(np.round(a[..., :3] / 255 * 20) * 12.75); a[a[..., 3] == 0] = 0
+    os.makedirs(os.path.dirname(job[1]), exist_ok=True); Image.fromarray(a).save(job[1], "WEBP", lossless=True, method=6, quality=100)
+
+if __name__ == "__main__":
+    what, src = sys.argv[1:3]; out = os.path.join(root, "art", what); jobs = []; table = {}
+    if what == "people" and os.path.exists(os.path.join(out, "grips.gd")):        # кого не переснимали, остаётся как был
+        for who, inner in re.findall(r'\t"(\w+)": \{(.*)\},\n', open(os.path.join(out, "grips.gd")).read()):
+            table[who] = dict(re.findall(r'"(\w+)": PackedByteArray\(\[([\d,]*)\]\)', inner))
+    for who in sorted(os.listdir(src)):
+        if not os.path.isdir(os.path.join(src, who)): continue
+        for f in sorted(os.listdir(os.path.join(src, who))):
+            if f.endswith(".png") and not f.startswith("_"): jobs.append((os.path.join(src, who, f), os.path.join(out, who, f[:-4] + ".webp")))
+            if f.endswith(".json"):
+                g = json.load(open(os.path.join(src, who, f)))
+                table.setdefault(who, {})[f[:-5]] = ",".join("%d,%d" % (min(61, max(0, x)), min(59, max(0, y))) for d in ("down", "se", "right", "ne", "up") for x, y in g[d])
+    with ThreadPoolExecutor(4) as pool: list(pool.map(pack, jobs))
+    if what == "people":
+        with open(os.path.join(out, "grips.gd"), "w") as f:
+            f.write("extends RefCounted\n# Где ладонь в каждом кадре: пять сторон подряд, x и y. Пишет tools/blender/pack_crowd.py, руками не править.\nstatic var HAND := {\n")
+            for who in sorted(table): f.write('\t"%s": {%s},\n' % (who, ", ".join('"%s": PackedByteArray([%s])' % q for q in sorted(table[who].items()))))
+            f.write("}\n")
+    print("packed", len(jobs))

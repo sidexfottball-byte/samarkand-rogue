@@ -1,0 +1,23 @@
+# blender -b --factory-startup --python render_mobs.py -- <папка> <вид> [движение…]
+# Чудища по одному движению на полосу: строки — стороны, столбцы — кадры. Свет, ступени и контур те же, что у людей.
+import sys, os
+at = sys.argv.index("--"); folder, kind, only = sys.argv[at + 1], sys.argv[at + 2], sys.argv[at + 3:]
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+sys.argv = sys.argv[:at + 1] + [folder]                              # render.py готовит сцену, но сам ничего не снимает
+import numpy as np, render as R, mobs, body
+from math import radians
+make, zoom, W, H, ground, dirs, anims = mobs.MOBS[kind]
+R.setup(W, H, ground)
+os.makedirs(os.path.join(folder, kind), exist_ok=True)
+for anim in only or anims:
+    n = anims[anim]; rows = dirs if anim not in mobs.ONE else [mobs.ONE[anim]]; box = [[], [], [], []]; k = 0
+    for q in range(n):
+        v, nn, c, ids, f = make(anim, q / max(1, n - 1), q, n).done(); v = v * zoom
+        for r, d in enumerate(rows):
+            T = body.rz(radians(R.DIRS.get(d, d))); v2, n2 = v @ T.T, nn @ T.T
+            for b, x in zip(box, (v2 + body.v3(q * R.PAD, 0, 0) - R.UP * r * R.PAD, c, np.stack([(n2 @ R.LIGHT) * .5 + .5, ids / 16.0, (v2 @ R.VIEW) / R.DEEP + .5], 1), f + k)): b.append(x)
+            k += len(v)
+    v, c, data, f = (np.concatenate(x) for x in box)
+    A, B = R.shoot(v, np.clip(c, 0, 1), f, len(rows), n), R.shoot(v, data, f, len(rows), n)
+    px = np.vstack([np.hstack([R.picture(A[r][q], B[r][q], None, None) for q in range(n)]) for r in range(len(rows))])
+    R.save(np.round(px * 20) / 20, os.path.join(folder, kind, anim + ".png")); print("DONE", kind, anim, flush=True)

@@ -646,6 +646,8 @@ func _ready() -> void:
 			film = int(a.substr(7))       # сколько кадров снять подряд
 		if a == "--clean":
 			clean_shot = true
+		if a == "--old-art":
+			Pix.Hero3D.on = false          # снимок «до»: всё нарисовано кодом, как по F2
 		if a.begins_with("--weather="):
 			air.forced = air.KEYS.find(a.substr(10))
 		if a == "--day":

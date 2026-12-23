@@ -287,6 +287,11 @@ func headdress(st: Dictionary,style: String,x: int,y: int,dir: String,sway: floa
 					dot(x+dx,y-2,Color("e04a5a"))
 		"doppi":
 			doppi(st,style,x,y,cap,low,trim)
+		"kulah":
+			for j in range(-20,-3):
+				var half := 9-roundi((-3-j)*0.32)
+				for i in range(-half,half+1): dot(x+i,y+j,lit(cap,0.16-absf(float(i)/half+0.3)*0.34))
+			box(x-10,y-4,21,2,low)
 		"hair":
 			if style=="citizen2":
 				box(x-9,y-5,20,2,st.sash)

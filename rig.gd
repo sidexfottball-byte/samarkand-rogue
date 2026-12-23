@@ -174,6 +174,31 @@ const STYLES := {
 		"pants": Color("3a3a44"), "pants2": Color("26262e"), "boots": Color("5a3418"), "boots2": Color("3a2010"),
 		"skirt": false, "mustache": true, "must": Color("1a100a"), "lw": 2, "hr": 4, "hry": 4, "sw": 5, "vest": true, "tw": 3,
 	},
+	# странствующий суфий: войлочный колпак, халат из лоскутов
+	"dervish": {
+		"robe": Color("8c7650"), "robe2": Color("5f4e34"), "trim": Color("c9a24a"), "sash": Color("6a3a2a"), "sash2": Color("4a261c"), "buckle": Color("c9a24a"),
+		"skin": Color("b98258"), "skin2": Color("936040"), "mouth": Color("8a4a3a"), "eye": Color("2a1a12"),
+		"hair": Color("6e665c"), "hair2": Color("9a9184"), "hat": "kulah", "hatc": Color("cdb68a"), "hatc2": Color("9c8458"), "gem": Color("2f7a5a"),
+		"pants": Color("5a4a38"), "pants2": Color("3c3126"), "boots": Color("7a5232"), "boots2": Color("553720"),
+		"skirt": true, "mustache": true, "must": Color("8f8678"), "lw": 2, "hr": 4, "hry": 4, "sw": 5, "vest": false, "tw": 3,
+	},
+	# водонос: бурдюк за спиной
+	"saqqo": {
+		"robe": Color("5c86a4"), "robe2": Color("3f6078"), "trim": Color("e6dcc0"), "sash": Color("8a5a2e"), "sash2": Color("6a4220"), "buckle": Color("d9b45a"),
+		"skin": Color("c08a5c"), "skin2": Color("99683f"), "mouth": Color("8a3a2a"), "eye": Color("2a1a12"),
+		"hair": Color("1f140e"), "hair2": Color("3a2418"), "hat": "doppi", "hatc": Color("23405c"), "hatc2": Color("16293c"), "gem": Color("f4efe6"),
+		"pants": Color("8a7a60"), "pants2": Color("665842"), "boots": Color("6a4224"), "boots2": Color("482c16"),
+		"skirt": false, "mustache": true, "must": Color("1f140e"), "lw": 2, "hr": 4, "hry": 4, "sw": 5, "vest": false, "tw": 3,
+	},
+	# дорбоз, канатоходец: алый жилет, жёлтые рукава, бирюзовые шаровары
+	"dorboz": {
+		"robe": Color("cc3a34"), "robe2": Color("8f2424"), "trim": Color("f6c84a"), "sash": Color("2a8f9a"), "sash2": Color("1c6670"), "buckle": Color("fff0a0"),
+		"shirt": Color("f2e2b0"), "shirt2": Color("c9b88e"), "sleeve": Color("eebb3e"), "sleeve2": Color("c08a20"),
+		"skin": Color("cf9466"), "skin2": Color("a56d45"), "mouth": Color("9a4a3a"), "eye": Color("2a1a12"),
+		"hair": Color("20130e"), "hair2": Color("43291c"), "hat": "hair",
+		"pants": Color("2f8f9a"), "pants2": Color("1f626c"), "boots": Color("a8402c"), "boots2": Color("742a1c"),
+		"skirt": false, "mustache": true, "must": Color("20130e"), "lw": 2, "hr": 4, "hry": 4, "sw": 5, "vest": true, "tw": 3,
+	},
 	# дети: мальчик в доппи и жилете, девочка в пёстром платье
 	"boy": {
 		"robe": Color("d9a13a"), "robe2": Color("a87420"), "trim": Color("f4efe6"), "sash": Color("b8392b"), "sash2": Color("8a2418"), "buckle": Color("fff0a0"),
