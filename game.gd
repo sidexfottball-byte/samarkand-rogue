@@ -7981,7 +7981,7 @@ func _load_gun(hand: Vector2, face: float, t: float):
 
 func _draw_hero_hold() -> void:
 	var h := hero
-	if h.atk_t > 0.0 or h.steal != null or h.pick != null:
+	if h.atk_t > 0.0 or h.steal != null or h.pick != null or houses.bare() and h.carry == null:
 		return
 	var hand := _hand(hero_look[0], hero_look[1], hero_look[2], h.face, h.pos)
 	if h.carry != null and GOODS[h.carry["id"]]["kind"] == "valuable":

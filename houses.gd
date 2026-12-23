@@ -1165,6 +1165,11 @@ func _to_check(g, k: int) -> Array:
 	return out
 
 
+# в бане все без оружия: клинок остался у банщика
+func bare() -> bool:
+	return on and home.get("kind", "") == "bath"
+
+
 # вора ещё ищут в этом доме: стража идёт, стучит или обыскивает
 func sought() -> bool:
 	return cop_t >= 0.0 or cover_t >= 0.0 or cops.any(func(e): return not e.gone and not e.dead)

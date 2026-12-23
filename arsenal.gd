@@ -139,14 +139,17 @@ func draw(g,c,mouse:Vector2):
 	if h.atk_cd>0:
 		var ready:=clampf(1-h.atk_cd/wd.cd,0,1)
 		c.draw_arc(CENTER,55,-PI/2,-PI/2+TAU*ready,72,JADE,4)
-	if progress<1 and current==wd.spr:
+	var bare:bool=g.houses.bare()
+	if bare:
+		pass          # в бане без оружия
+	elif progress<1 and current==wd.spr:
 		var u:=smoothstep(0,1,progress)
 		icon(c,previous,direction*u)
 		icon(c,current,direction*(u-1))
 	else:
 		icon(c,wd.spr,0)
 	var f:=ThemeDB.fallback_font
-	var text:="ПКМ ×%d"%h.knives
+	var text:="у банщика" if bare else "ПКМ ×%d"%h.knives
 	c.draw_string(f,CENTER+Vector2(-55,74),text,HORIZONTAL_ALIGNMENT_CENTER,112,14,INK)
 	c.draw_string(f,CENTER+Vector2(-56,73),text,HORIZONTAL_ALIGNMENT_CENTER,112,14,GOLD)
 	if hover or (name_time>0 and current==wd.spr):
