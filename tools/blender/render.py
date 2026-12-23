@@ -78,12 +78,13 @@ def lit(c, k):
     return np.where(k < 0, c + (np.array([.13, .07, .21]) - c) * np.minimum(1, -k), c + (np.array([1, .94, .74]) - c) * np.minimum(1, np.maximum(k, 0)))
 
 
-def picture(base, data, face, R):
-    """кадр: цвет + свет ступенями + границы частей + лицо + контур"""
+LEVELS = (.24, .08, -.06, -.24, -.42)
+def picture(base, data, face, R, turn=None):
+    """кадр: цвет + свет ступенями + границы частей + лицо + контур. turn — нормали: тогда рядом вернётся карта для живого света"""
     a = base[..., 3] > .5
     ndl = data[..., 0] * 2 - 1; part = np.where(a, np.round(data[..., 1] * 16), 0); z = np.where(a, (data[..., 2] - .5) * DEEP, -999)
     # свет ступенями, как в пиксельной рисовке
-    k = np.select([ndl > .80, ndl > .42, ndl > .02, ndl > -.35], [.24, .08, -.06, -.24], -.42)
+    step = np.select([ndl > .80, ndl > .42, ndl > .02, ndl > -.35], [0, 1, 2, 3], 4); k = np.array(LEVELS)[step]
     k = np.where((part == body.HAIRS) & (k > 0), k * .4, k)          # волосы тёмные, без седого блеска
     k = np.where(part == 15, .1, k)                                 # 15 — светится само
     rgb = lit(base[..., :3], k)
@@ -94,6 +95,7 @@ def picture(base, data, face, R):
         edge |= a & (w > 0) & (((w != part) & (q > z + .9)) | (q > z + 4.0))
     rgb = np.where(edge[..., None], lit(rgb, np.full((H, W), -.52)), rgb)
     img = np.dstack([np.clip(rgb, 0, 1), a.astype(float)])
+    bare = img.copy()
     if face: features(img, face, R, z, a)
     # общий контур своим тёмным оттенком
     res = img.copy(); free = ~a
@@ -102,7 +104,12 @@ def picture(base, data, face, R):
         q[ys, xs] = img[slice(max(0, dy), H - max(0, -dy)), slice(max(0, dx), W - max(0, -dx))]
         hit = free & (q[..., 3] > .5)
         res[hit, :3] = lit(q[hit, :3], np.full(hit.sum(), -.74)); res[hit, 3] = 1; free &= ~hit
-    return res
+    if turn is None: return res
+    # нормаль в красном и зелёном, в синем номер ступени, что уже лежит в цвете: шейдер снимет её и положит свою
+    code = np.where(part == body.HAIRS, 6, 1) + step
+    code = np.where(a & (part != 15) & ~edge & (np.abs(img - bare).max(-1) < .01), code, 0)
+    n = np.round(np.clip(turn[..., :2], 0, 1) * 31) / 31
+    return res, np.dstack([np.where((code > 0)[..., None], n, .5), code * 16 / 255, (res[..., 3] > .5).astype(float)])
 
 def features(img, face, R, z, a):
     """глаза, нос и рот ставятся точками поверх модели: так лицо читается"""
@@ -151,7 +158,7 @@ for name in names:
     move = CALM.get(name, name) if who else name
     # людям хватает половины кадров: у ударов 7 из 13, у дыхания 8 из 16
     picks = list(range(0, moves.FRAMES[name], 2 if who and moves.FRAMES[name] in (13, 16) else 1)); n = len(picks); grips = {}; cells = {}
-    parts = [[], [], [], [], []]; at = 0
+    parts = [[], [], [], [], [], []]; at = 0
     for fr, at_frame in enumerate(picks):
         # лицом к нам оружие держит та рука, что справа на экране: поза зеркальная, а удар берём встречный
         plain = sculpt(moves.pose(move, at_frame)); swap = mirror(*sculpt(moves.pose(OTHER.get(move, move), at_frame)))
@@ -161,27 +168,31 @@ for name in names:
             R = rz(radians(yaw)); cells[row, fr] = (face, R)
             v2, n2 = v @ R.T, nn @ R.T
             shift = v3(fr * PAD, 0, 0) - UP * row * PAD
-            for box, x in zip(parts, (v2 + shift, c, np.stack([(n2 @ LIGHT) * .5 + .5, ids / 16.0, (v2 @ VIEW) / DEEP + .5], 1), ids, f + at)): box.append(x)
+            for box, x in zip(parts, (v2 + shift, c, np.stack([(n2 @ LIGHT) * .5 + .5, ids / 16.0, (v2 @ VIEW) / DEEP + .5], 1), ids, f + at, np.stack([n2[:, 0] * .5 + .5, (n2 @ UP) * .5 + .5, ids * 0.0], 1))): box.append(x)
             at += len(v)
             grips.setdefault(d, []).append([int(q) for q in np.floor(spot(R @ grip))])
-    v, c, data, ids, f = (np.concatenate(x) for x in parts)
-    strips = []
+    v, c, data, ids, f, turn = (np.concatenate(x) for x in parts)
+    strips = []; turns = []
     for kind in ("full", "upper", "feet")[:3 if name in ("stride", "prowl", "dash") else 2]:
         g = f[KINDS[kind](ids)[f[:, 0]]]
-        A, B = shoot(v, np.clip(c, 0, 1), g, 5, n), shoot(v, data, g, 5, n)
+        A, B, T = shoot(v, np.clip(c, 0, 1), g, 5, n), shoot(v, data, g, 5, n), shoot(v, turn, g, 5, n)
         for r in range(5):
-            strips.append(np.hstack([picture(A[r][q], B[r][q], cells[r, q][0] if kind != "feet" else None, cells[r, q][1]) for q in range(n)]))
-    px = np.vstack(strips); h, w, _ = px.shape
+            both = [picture(A[r][q], B[r][q], cells[r, q][0] if kind != "feet" else None, cells[r, q][1], T[r][q]) for q in range(n)]
+            strips.append(np.hstack([x[0] for x in both])); turns.append(np.hstack([x[1] for x in both]))
+    px = np.vstack(strips); nm = np.vstack(turns); h, w, _ = px.shape
     if look:
         was = bpy.data.images.load(os.path.join(folder, name + ".png")); was.colorspace_settings.name = "Non-Color"; was.alpha_mode = "CHANNEL_PACKED"
         q = np.empty(w * h * 4, np.float32); was.pixels.foreach_get(q); q = q.reshape(h, w, 4)[::-1]; bpy.data.images.remove(was)
         px = np.round(px * 42) / 42                                # меньше оттенков: файл легче
         same = (np.abs(px - q) < .02).all(-1); gone = (q[..., 3] > .5) & (px[..., 3] < .5)
         px[same] = 0; px[gone] = (0, 0, 0, .1)                    # почти прозрачное значит «стереть»
+        was = bpy.data.images.load(os.path.join(folder, name + "_n.png")); was.colorspace_settings.name = "Non-Color"; was.alpha_mode = "CHANNEL_PACKED"
+        q = np.empty(w * h * 4, np.float32); was.pixels.foreach_get(q); q = q.reshape(h, w, 4)[::-1]; bpy.data.images.remove(was)
+        nm[(np.abs(nm - q) < .02).all(-1)] = 0; nm[gone] = (0, 0, 0, .1)
         folder_out = os.path.join(folder, look); os.makedirs(folder_out, exist_ok=True)
     else: folder_out = folder
     if who: px = np.round(px * 20) / 20
-    save(px, os.path.join(folder_out, name + ".png"))
+    save(px, os.path.join(folder_out, name + ".png")); save(nm, os.path.join(folder_out, name + "_n.png"))
     if not look: json.dump(grips, open(os.path.join(folder, name + ".json"), "w"))
     print("DONE", name, flush=True)
 if os.path.exists(tmp): os.remove(tmp)

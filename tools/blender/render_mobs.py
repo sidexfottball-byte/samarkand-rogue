@@ -10,14 +10,15 @@ make, zoom, W, H, ground, dirs, anims = mobs.MOBS[kind]
 R.setup(W, H, ground)
 os.makedirs(os.path.join(folder, kind), exist_ok=True)
 for anim in only or anims:
-    n = anims[anim]; rows = dirs if anim not in mobs.ONE else [mobs.ONE[anim]]; box = [[], [], [], []]; k = 0
+    n = anims[anim]; rows = dirs if anim not in mobs.ONE else [mobs.ONE[anim]]; box = [[], [], [], [], []]; k = 0
     for q in range(n):
         v, nn, c, ids, f = make(anim, q / max(1, n - 1), q, n).done(); v = v * zoom
         for r, d in enumerate(rows):
             T = body.rz(radians(R.DIRS.get(d, d))); v2, n2 = v @ T.T, nn @ T.T
-            for b, x in zip(box, (v2 + body.v3(q * R.PAD, 0, 0) - R.UP * r * R.PAD, c, np.stack([(n2 @ R.LIGHT) * .5 + .5, ids / 16.0, (v2 @ R.VIEW) / R.DEEP + .5], 1), f + k)): b.append(x)
+            for b, x in zip(box, (v2 + body.v3(q * R.PAD, 0, 0) - R.UP * r * R.PAD, c, np.stack([(n2 @ R.LIGHT) * .5 + .5, ids / 16.0, (v2 @ R.VIEW) / R.DEEP + .5], 1), f + k, np.stack([n2[:, 0] * .5 + .5, (n2 @ R.UP) * .5 + .5, ids * 0.0], 1))): b.append(x)
             k += len(v)
-    v, c, data, f = (np.concatenate(x) for x in box)
-    A, B = R.shoot(v, np.clip(c, 0, 1), f, len(rows), n), R.shoot(v, data, f, len(rows), n)
-    px = np.vstack([np.hstack([R.picture(A[r][q], B[r][q], None, None) for q in range(n)]) for r in range(len(rows))])
+    v, c, data, f, turn = (np.concatenate(x) for x in box)
+    A, B = R.shoot(v, np.clip(c, 0, 1), f, len(rows), n), R.shoot(v, data, f, len(rows), n); C = R.shoot(v, turn, f, len(rows), n)
+    both = [[R.picture(A[r][q], B[r][q], None, None, C[r][q]) for q in range(n)] for r in range(len(rows))]
+    px, nm = (np.vstack([np.hstack([x[i] for x in row]) for row in both]) for i in (0, 1)); R.save(nm, os.path.join(folder, kind, anim + "_n.png"))
     R.save(np.round(px * 20) / 20, os.path.join(folder, kind, anim + ".png")); print("DONE", kind, anim, flush=True)

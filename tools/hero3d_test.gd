@@ -15,10 +15,28 @@ static func run(g) -> String:
 static func _all(g, H) -> bool:
 	H.on = false
 	if not H.frame("hero", "down", "stride", 0).is_empty(): return _no("выключенный вор всё равно рисуется")
-	var old: PackedByteArray = g.Pix.detailed("rig:hero:right:stride", 3).get_image().get_data()
+	var old: PackedByteArray = _pic(g.Pix.detailed("rig:hero:right:stride", 3))
 	H.toggle(g.Pix._texs, g.Pix._grips)
-	if g.Pix.detailed("rig:hero:right:stride", 3).get_image().get_data() == old: return _no("F2 не сменил вора")
+	if _pic(g.Pix.detailed("rig:hero:right:stride", 3)) == old: return _no("F2 не сменил вора")
 	if not _people(g, H): return false
+	# оружие: 33 поворота, рядом карта света, ладонь в середине клетки, значок того же размера, что раньше
+	for id in H.ICONS:
+		var strip: Image = H.arm(id)
+		if strip == null or H.icon(id) == null: return _no("нет оружия " + id)
+		var n := strip.get_height() / 2
+		if strip.get_width() != n * H.TURNS: return _no("полоса оружия " + id)
+		for k in [0, 16, 32]:
+			if strip.get_region(Rect2i(k * n, 0, n, n)).get_used_rect().get_area() < 40: return _no("пустой поворот %s %d" % [id, k])
+	# карта света совпадает с вором точка в точку, в одежде тоже
+	for style in ["hero", "hero_chapan", "hero_doppi_lamellar"]:
+		for anim in H.Grips.HAND:
+			var shot: Array = H.frame(style, "se", anim, 1)
+			if shot.size() < 3 or shot[2] == null: return _no("нет карты света %s %s" % [style, anim])
+			var off := 0
+			for y in 60:
+				for x in 62:
+					if (shot[0].get_pixel(x, y).a > 0.5) != (shot[2].get_pixel(x, y).a > 0.5): off += 1
+			if off > 40: return _no("карта света мимо %s %s %d" % [style, anim, off])
 	# вся одежда во всех движениях и не похожа на голого вора
 	for style in ["hero_doppi", "hero_chapan", "hero_chapan_doppi", "hero_lamellar", "hero_leather", "hero_doppi_lamellar", "hero_doppi_leather"]:
 		for anim in H.Grips.HAND:
@@ -48,7 +66,7 @@ static func _all(g, H) -> bool:
 				var feet: Array = H.frame("hero", dir, "feet_" + gait, f)
 				if feet.is_empty() or feet[0].get_used_rect().position.y < 24: return _no("ноги %s %s %d" % [gait, dir, f])
 	H.toggle(g.Pix._texs, g.Pix._grips)
-	if g.Pix.detailed("rig:hero:right:stride", 3).get_image().get_data() != old: return _no("прежний вор не вернулся")
+	if _pic(g.Pix.detailed("rig:hero:right:stride", 3)) != old: return _no("прежний вор не вернулся")
 	return true
 
 
@@ -84,3 +102,6 @@ static func _people(g, H) -> bool:
 static func _no(why: String) -> bool:
 	print("HERO3D: ", why)
 	return false
+
+static func _pic(t: Texture2D) -> PackedByteArray:
+	return (t.diffuse_texture if t is CanvasTexture else t).get_image().get_data()

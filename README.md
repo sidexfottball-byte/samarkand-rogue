@@ -137,6 +137,17 @@ blender -b --factory-startup --python tools/blender/render.py -- кадры --wh
 python3 tools/blender/pack_crowd.py people кадры
 ```
 
+Оружие (`tools/blender/arms.py` → `art/arms`) снято 33 раза, от «остриём вверх» до «остриём вниз»: `Pix.held` берёт ближайший поворот, поэтому точки не мнутся. `icons` это то же оружие лёжа, для сумки и прилавка.
+
+Живой свет как в Dead Cells: рядом с каждым кадром снята карта нормалей (`*_n.png`, в игре папка `n`), `people.gdshader` по ней кладёт свет от факела с нужной стороны. Откуда светит, решает `game._people_light()`. Нет карты: картинка рисуется как есть.
+
+Цвет места: `grade.gdshader` перекрашивает пол и стены по яркости, палитры лежат в `game.GRADES` (пока только Кок-Сарай). У огня камень остаётся тёплым.
+
+```
+blender -b --factory-startup --python tools/blender/arms.py -- кадры
+python3 tools/blender/pack_crowd.py arms кадры
+```
+
 Пятеро с улицы (дервиш, канатоходец с зеваками, водонос, старик на осле, дети со змеем) живут в `strangers.gd`, проверка `--scn --only=strangers_test`.
 
 Мобы сняты так же: модели в `tools/blender/mobs.py`, съёмка `render_mobs.py`, ленты лежат в `art/mobs`, рисует их `mob3d.gd`. Нет ленты: рисуется прежний облик кодом, как и по F2.

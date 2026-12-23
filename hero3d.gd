@@ -11,6 +11,7 @@ const W := 62
 const H := 60
 
 const LOOKS := ["chapan", "lamellar", "leather", "doppi"]      # одежда поверх голого вора, шапка последней
+static var lit := true          # живой свет на людях (people.gdshader)
 static var on := true           # F2 в игре: люди из Blender или прежние
 const SAME := {"walk": ["stride", 3], "run": ["stride", 3], "sneak": ["prowl", 3]}      # короткие походки: каждый третий кадр
 static var _strips := {}
@@ -60,9 +61,26 @@ static func frame(style: String, dir: String, anim: String, f: int) -> Array:
 			if over == null:
 				return []
 			_wear(art, over, i * W, row * H)
+	var map := _map(anim, i * W, row * H, looks)
 	if part != 2 and not (dir in ["up", "ne"] and anim in ["sip", "eat", "play"]):
-		_hold(art, anim, clampi(int(f / 8.0), 0, 3) if smooth else f, hand)
-	return [art, hand]
+		_hold(art, anim, clampi(int(f / 8.0), 0, 3) if smooth else f, hand, map)
+	return [art, hand, map]
+
+
+# куда повёрнута каждая точка кадра (для people.gdshader) или null, если карты не сняты
+static func _map(anim: String, x: int, y: int, looks: Array) -> Image:
+	if not lit:
+		return null
+	var strip := _strip("n/" + anim)
+	if strip == null:
+		return null
+	var map := strip.get_region(Rect2i(x, y, W, H))
+	for l in LOOKS:
+		if l in looks:
+			var over := _strip("n/" + l + "/" + anim)
+			if over != null:
+				_wear(map, over, x, y)
+	return map
 
 
 # житель, стражник, ребёнок: [картинка, ладонь] или пусто
@@ -109,14 +127,20 @@ static func _people_strip(key: String) -> Image:
 
 
 # нож, отмычка, кошелёк и лепёшка те же, что у прежнего вора
-static func _hold(art: Image, anim: String, f: int, hand: Vector2) -> void:
+static func _hold(art: Image, anim: String, f: int, hand: Vector2, map: Image = null) -> void:
 	if not anim in ["takedown", "steal", "pick", "eat", "sip", "play", "dig"]:
 		return
 	var arm = Rig._pose(anim, f).arm
 	if arm != null and arm.get("item", "") != "":
 		var painter = Thief.new()
 		painter.im = art
+		var bare: Image = null if map == null else art.duplicate()
 		painter.tool(arm.item, anim, Vector2i(hand))
+		if map != null:
+			for y in H:
+				for x in W:
+					if art.get_pixel(x, y) != bare.get_pixel(x, y):
+						map.set_pixel(x, y, Color(0.5, 0.5, 0.0, 1.0))      # вещь поверх тела света не меняет
 
 
 # в полосе одежды только отличия; почти прозрачная точка значит «стереть»
@@ -132,7 +156,7 @@ static func _wear(art: Image, over: Image, x0: int, y0: int) -> void:
 
 static func _strip(anim: String) -> Image:
 	if not _strips.has(anim):
-		var cloth := anim.contains("/")
+		var cloth := anim.contains("/")          # одежда и карты света лежат в webp
 		var im := _read("res://art/hero/%s.%s" % [anim, "webp" if cloth else "png"], cloth)
 		if im == null:
 			return null
@@ -140,6 +164,23 @@ static func _strip(anim: String) -> Image:
 	return _strips[anim]
 
 
+# оружие из Blender: полоса из 33 поворотов, сверху цвет, снизу карта света; null — такого нет
+const TURNS := 33
+static func arm(name: String) -> Image:
+	if not on:
+		return null
+	var key := "arm/" + name
+	if not _strips.has(key):
+		_strips[key] = _read("res://art/arms/%s.webp" % name, true)
+	return _strips[key]
+
+
+# то же оружие лёжа: сумка, прилавок, земля
+static func icon(name: String) -> Image:
+	return _read("res://art/arms/icons/%s.webp" % name, true) if on and name in ICONS else null
+
+
+const ICONS := ["dagger", "pchak", "sword", "shamshir", "spear", "mace", "axe", "bow", "crossbow", "matchlock", "scatter", "halberd", "warhammer", "sickle", "sling", "shield", "bl_pchak", "bl_sabre", "bl_star"]
 static func _read(path: String, webp: bool) -> Image:
 	var im: Image = null
 	if FileAccess.file_exists(path):
@@ -161,6 +202,8 @@ static func _read(path: String, webp: bool) -> Image:
 static func toggle(texs: Dictionary, grips: Dictionary) -> void:
 	on = not on
 	for k in texs.keys():
-		if String(k).begins_with("fine:rig:"):
+		if String(k).begins_with("arm:") or String(k).get_slice("#", 0) in ICONS:
+			texs.erase(k)
+		elif String(k).begins_with("fine:rig:"):
 			texs.erase(k)
 			grips.erase(k)

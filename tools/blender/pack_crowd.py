@@ -10,15 +10,24 @@ def pack(job):
     a = np.array(Image.open(job[0]).convert("RGBA")); a[..., :3] = np.round(np.round(a[..., :3] / 255 * 20) * 12.75); a[a[..., 3] == 0] = 0
     os.makedirs(os.path.dirname(job[1]), exist_ok=True); Image.fromarray(a).save(job[1], "WEBP", lossless=True, method=6, quality=100)
 
+def exact(job):
+    """карты света и оружие: без округления цвета"""
+    a = np.array(Image.open(job[0]).convert("RGBA")); a[a[..., 3] == 0] = 0
+    os.makedirs(os.path.dirname(job[1]), exist_ok=True); Image.fromarray(a).save(job[1], "WEBP", lossless=True, method=6, quality=100)
+
 if __name__ == "__main__":
     what, src = sys.argv[1:3]; out = os.path.join(root, "art", what); jobs = []; table = {}
+    if what == "arms":                                                            # полосы оружия и значки: python3 pack_crowd.py arms <папка>
+        for d in ("", "icons"): jobs += [(os.path.join(src, d, f), os.path.join(out, d, f[:-4] + ".webp")) for f in sorted(os.listdir(os.path.join(src, d))) if f.endswith(".png") and not f.startswith("_")]
+        list(map(exact, jobs)); print("packed", len(jobs)); sys.exit()
     if what == "people" and os.path.exists(os.path.join(out, "grips.gd")):        # кого не переснимали, остаётся как был
         for who, inner in re.findall(r'\t"(\w+)": \{(.*)\},\n', open(os.path.join(out, "grips.gd")).read()):
             table[who] = dict(re.findall(r'"(\w+)": PackedByteArray\(\[([\d,]*)\]\)', inner))
     for who in sorted(os.listdir(src)):
         if not os.path.isdir(os.path.join(src, who)): continue
         for f in sorted(os.listdir(os.path.join(src, who))):
-            if f.endswith(".png") and not f.startswith("_"): jobs.append((os.path.join(src, who, f), os.path.join(out, who, f[:-4] + ".webp")))
+            if f.endswith("_n.png"): exact((os.path.join(src, who, f), os.path.join(out, who, "n", f[:-6] + ".webp")))
+            elif f.endswith(".png") and not f.startswith("_"): jobs.append((os.path.join(src, who, f), os.path.join(out, who, f[:-4] + ".webp")))
             if f.endswith(".json"):
                 g = json.load(open(os.path.join(src, who, f)))
                 table.setdefault(who, {})[f[:-5]] = ",".join("%d,%d" % (min(61, max(0, x)), min(59, max(0, y))) for d in ("down", "se", "right", "ne", "up") for x, y in g[d])

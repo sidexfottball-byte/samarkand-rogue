@@ -1485,6 +1485,9 @@ static func fine(name: String, frame: int = 0) -> Image:
 	_door.lock()
 	if not _fines.has(key):
 		var i: Image = PetsArt.make(name, frame) if name.begins_with("pet:") else Things.make(name, frame)
+		var arm: Image = Hero3D.icon(name)
+		if arm != null:
+			i = arm
 		if i == null:
 			i = img(name, frame)
 			if name != "a_cat":
@@ -1514,13 +1517,25 @@ static func costume(name: String,frame: int) -> Image:
 	var parts := name.split(":")
 	return Thief.new().paint(parts[1],parts[2],parts[3],frame)
 
-static func detailed(name: String,frame: int) -> ImageTexture:
+# картинка вместе с картой нормалей
+static func _relief(art: Image, map: Image) -> Texture2D:
+	var t := ImageTexture.create_from_image(art)
+	if map == null:
+		return t
+	var both := CanvasTexture.new()
+	both.diffuse_texture = t
+	both.normal_texture = ImageTexture.create_from_image(map)
+	both.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	return both
+
+
+static func detailed(name: String,frame: int) -> Texture2D:
 	var key := "fine:%s#%d"%[name,frame]
 	if not _texs.has(key):
 		var parts := name.split(":")
 		var shot: Array = Hero3D.frame(parts[1],parts[2],parts[3],frame)
 		if not shot.is_empty():
-			_texs[key] = ImageTexture.create_from_image(shot[0])
+			_texs[key] = _relief(shot[0], shot[2] if shot.size() > 2 else null)
 			_grips[key] = shot[1]
 			return _texs[key]
 		var painter = Thief.new()
@@ -1559,6 +1574,23 @@ static func arm_tex(name: String) -> ImageTexture:
 
 
 static func held(c: CanvasItem, name: String, hand: Vector2, ang: float, skin: Color = Color("e6a16c"), grip := -1.0) -> void:
+	var strip := Hero3D.arm(name)
+	if strip != null:
+		# снято со всех сторон: берём ближайший поворот, влево смотрит зеркало
+		var left := cos(ang) < -0.01
+		var a := wrapf(PI - ang if left else ang, -PI, PI)
+		var k := clampi(roundi((a / PI + 0.5) * (Hero3D.TURNS - 1)), 0, Hero3D.TURNS - 1)
+		var key := "arm:%s:%d" % [name, k]
+		var n := strip.get_height() / 2
+		if not _texs.has(key):
+			var map: Image = strip.get_region(Rect2i(k * n, n, n, n)) if Hero3D.lit else null
+			_texs[key] = _relief(strip.get_region(Rect2i(k * n, 0, n, n)), map)
+		var home := float(GRIP_X.get(name, 2.0))
+		var at := hand + Vector2.from_angle(ang) * (home - (grip if grip >= 0.0 else home)) * 3.0 * ARM
+		var side_ := n * 1.5
+		c.draw_texture_rect(_texs[key], Rect2(roundf(at.x - side_ * 0.5), roundf(at.y - side_ * 0.5), -side_ if left else side_, side_), false)
+		fist(c, hand, skin)
+		return
 	var t := arm_tex(name)
 	# влево смотрящее оружие переворачиваем, чтобы клинок не оказался вверх ногами
 	var side := 3.0 if cos(ang) >= -0.01 else -3.0

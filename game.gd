@@ -459,6 +459,8 @@ var floaters: Array = []
 var msgs: Array = []
 var world: Node2D
 var light_mat: ShaderMaterial
+var grade_mat: ShaderMaterial     # палитра места: пол и стены (grade.gdshader)
+var people_mat: ShaderMaterial    # свет на людях от огня рядом
 var floor_layer: Node2D      # мостовая и тени на ней
 var folk = preload("res://folk.gd").new()   # живая улица: дети, чаёвники, пар, дым
 var front = preload("res://front.gd").new() # передний план: купола и кроны за нижними стенами
@@ -690,12 +692,22 @@ func _ready() -> void:
 	floor_layer = Node2D.new()
 	floor_layer.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	floor_layer.draw.connect(_draw_floor)
+	grade_mat = ShaderMaterial.new()
+	grade_mat.shader = load("res://grade.gdshader")
+	floor_layer.material = grade_mat
+	var puffs := FastNoiseLite.new()
+	puffs.frequency = 0.03
+	puffs.fractal_octaves = 2
+	grade_mat.set_shader_parameter("clouds", ImageTexture.create_from_image(puffs.get_seamless_image(128, 128)))
 	add_child(floor_layer)
 	puddles = load("res://puddles.gd").new()
 	add_child(puddles.start(self))
 	world = Node2D.new()
 	world.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	world.draw.connect(_draw_world)
+	people_mat = ShaderMaterial.new()
+	people_mat.shader = load("res://people.gdshader")
+	world.material = people_mat
 	add_child(world)
 	var cr := ColorRect.new()
 	cr.size = Vector2(1280, 720)
@@ -5377,6 +5389,78 @@ func _update_lights() -> void:
 		var fp: Vector2 = f["pos"] - cam_view
 		dyn_lights.append([Vector4(fp.x, fp.y, f["r"], f["k"] * f["t"] / f["life"]), f["col"]])
 	_push_lights(dyn_lights)
+	_people_light()
+	_grade()
+
+
+# своя палитра места: четыре цвета от тени к свету, туман и насколько сильно красить днём и ночью
+const GRADES := {
+	"koksaray": {"c": [Color("0a0e2c"), Color("18386f"), Color("4a86bf"), Color("d2eef8")], "fog": Color("8cb8f0"), "mist": [0.05, 0.28], "k": [0.62, 0.88], "sky": Color(0.86, 1.0, 1.22)},
+}
+var grade_on := true
+var grade_at := ""
+func _grade() -> void:
+	var id: String = lvl.key
+	if not GRADES.has(id) or town == null or not grade_on:
+		if grade_at != "" and (town == null or not grade_on or not _in_view_box(grade_at)):
+			grade_at = ""
+			grade_mat.set_shader_parameter("grade", 0.0)
+			puddles.pool.modulate = Color.WHITE
+	elif grade_at != id:
+		grade_at = id
+		var q: Dictionary = GRADES[id]
+		for k in 4:
+			grade_mat.set_shader_parameter("c%d" % k, q["c"][k])
+		grade_mat.set_shader_parameter("fog", q["fog"])
+		var box: Rect2 = town.area(town.cell_of(id))
+		grade_mat.set_shader_parameter("area", Vector4(box.position.x, box.position.y, box.end.x, box.end.y))
+		grade_mat.set_shader_parameter("world", Vector2(lvl.W, lvl.H) * TS)
+		grade_mat.set_shader_parameter("baked", light_mat.get_shader_parameter("baked"))
+	if grade_at != "":
+		var q: Dictionary = GRADES[grade_at]
+		grade_mat.set_shader_parameter("grade", lerpf(q["k"][1], q["k"][0], air.sun))
+		grade_mat.set_shader_parameter("mist", lerpf(q["mist"][1], q["mist"][0], air.sun))
+		grade_mat.set_shader_parameter("night", 1.0 - air.sun)
+		puddles.pool.modulate = Color.WHITE.lerp(q["fog"] * 1.5, 0.7)
+		grade_mat.set_shader_parameter("time", fmod(time, 600.0))
+
+
+func _in_view_box(id: String) -> bool:
+	return town.area(town.cell_of(id)).grow(120.0).intersects(Rect2(cam_view, Vector2(1280, 720)))
+
+
+# откуда светит на людей: солнце идёт по небу, ночью луна, рядом факелы, фонари и окна
+func _people_light() -> void:
+	var list := []
+	var fire: Color = HEARTH.get(DISTRICTS[district], Color(1.0, 0.60, 0.27))
+	var day := 1.0 - 0.8 * air.sun
+	for t: Vector2 in lvl.torches:
+		if _in_view(t, 260.0):
+			list.append([Vector4(t.x, t.y + 34.0, 330.0, 1.0 * day), fire])
+	for l: Vector4 in lamps:
+		if _in_view(Vector2(l.x, l.y), 260.0):
+			list.append([Vector4(l.x, l.y + 24.0, l.z, l.w * day), HONEY])
+	for q in dyn_lights:
+		if q[0].z > 160.0:
+			list.append([Vector4(q[0].x + cam_view.x, q[0].y + cam_view.y, q[0].z, q[0].w * day), q[1]])
+	if list.size() > 12:
+		var mid := cam_view + Vector2(640, 360)
+		list.sort_custom(func(a, b): return Vector2(a[0].x, a[0].y).distance_squared_to(mid) < Vector2(b[0].x, b[0].y).distance_squared_to(mid))
+		list.resize(12)
+	var at := PackedVector4Array()
+	var tint := PackedColorArray()
+	for k in 12:
+		at.append(list[k][0] if k < list.size() else Vector4(0, 0, 1, 0))
+		tint.append(Color(list[k][1], 1.0) if k < list.size() else Color.BLACK)
+	people_mat.set_shader_parameter("fires", at)
+	people_mat.set_shader_parameter("glows", tint)
+	people_mat.set_shader_parameter("count", list.size())
+	# утром солнце справа, к вечеру слева; луна стоит слева
+	var hour := _clock_hours()
+	var side := clampf((13.0 - hour) / 7.0, -1.0, 1.0) * 0.8
+	var dir := Vector3(-0.5, 0.62, 0.6).lerp(Vector3(side if absf(side) > 0.12 else -0.12, 0.62, 0.66), smoothstep(0.1, 0.6, air.sun))
+	people_mat.set_shader_parameter("sky", dir.normalized())
+	people_mat.set_shader_parameter("sky_k", lerpf(0.75, 1.0, air.sun))
 
 
 # короткие вспышки: искры клинков, выстрел, колокол
@@ -10436,6 +10520,8 @@ func _activate_title_item(item: int) -> void:
 func _input(event: InputEvent) -> void:
 	if live and event is InputEventKey and event.pressed and not event.echo and event.keycode == KEY_F2:
 		Pix.Hero3D.toggle(Pix._texs, Pix._grips)
+		for n in Pix.Hero3D.ICONS:
+			Pix._fines.erase(n + "#0")
 		return
 	if live and mode=="play" and event is InputEventKey and event.pressed and not event.echo:
 		if event.keycode>=KEY_1 and event.keycode<=KEY_9:
