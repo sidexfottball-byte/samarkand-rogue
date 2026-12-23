@@ -92,7 +92,7 @@ func update(g, dt: float) -> void:
 				lock = {"cur": 0, "pins": 2, "pos": 0.0, "dir": 1.0, "zone": randf_range(0.35, 0.7), "flash": 0.0}
 		"hole":
 			scoops += 1
-			g._sfx("scrape", null, -6.0)
+			g._sfx("dig", null, 0.0)
 			if scoops >= SCOOPS:
 				scoops = 0
 				key = false
@@ -113,14 +113,14 @@ func _tick_lock(g, dt: float) -> void:
 		lock["cur"] += 1
 		lock["flash"] = 0.2
 		lock["zone"] = randf_range(0.15, 0.85)
-		g._sfx("click", null, -4.0)
+		g._sfx("pin", null, 0.0)
 		if lock["cur"] >= lock["pins"]:
 			lock = {}
 			key = true
 			g._lair_say("Ключ у тебя. К двери.")
 	else:
 		lock = {}
-		g._sfx("shout", null, -4.0)
+		g._sfx("shout", null, -2.0)
 		g._jail_act(3, 1.0)
 
 

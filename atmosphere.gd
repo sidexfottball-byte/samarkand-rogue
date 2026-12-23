@@ -163,6 +163,7 @@ func update(g,dt: float):
 			b.fly = 0.0
 			b.side = 1 if b.p.x>g.hero.pos.x else -1
 			g.juice.dust(b.p,1,Vector2.ZERO,0.4)
+			if int(b.seed)%3==0: g._sfx("flap",b.p)
 			if int(b.seed)%4==0: Motes.note("feather",b.p,int(b.seed)%6)
 		if b.fly>=0:
 			b.fly += dt

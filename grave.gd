@@ -53,7 +53,7 @@ static func update(g, dt: float) -> void:
 			p["off"] = 7.0
 			g._fx_burst(p["pos"] + Vector2(0, -40), 14, Color("6ff0dc"), 130.0, 0.6)
 			g._float("Погас...", p["pos"] + Vector2(-34, -90), Color("6ff0dc"))
-			g._sfx("whoosh", p["pos"], -8.0)
+			g._sfx("fire_hit", p["pos"], -2.0)
 			continue
 		var to: Vector2 = p["pts"][p["i"]]
 		if p["pos"].distance_to(to) > 2.0:
@@ -64,7 +64,7 @@ static func update(g, dt: float) -> void:
 			else:
 				p["done"] = true
 				g._fx_burst(p["pos"] + Vector2(0, -30), 26, Color("6ff0dc"), 200.0, 0.9)
-				g._sfx("hatch", p["pos"], -2.0)
+				g._sfx("slab", p["pos"])
 				g._float("Здесь!", p["pos"] + Vector2(-24, -100), Color("6ff0dc"))
 				var was: Vector2 = g.build_off
 				g.build_off = Vector2.ZERO

@@ -87,7 +87,7 @@ static func update(g, dt: float) -> void:
 		if p["wake"] <= 0.0:
 			p["wake"] = 0.01
 			g.shake = 0.5
-			g._sfx("scrape", p["pos"], 0.0)
+			g._sfx("slab", p["pos"])
 			if p["home"].distance_to(p["cup"]["pos"]) < 250.0 and p["home"].x < p["cup"]["pos"].x:
 				g._say("Каменные воины проснулись. Смотри на них, и они замрут!", 5.0)
 		if p["wake"] < 1.0:
@@ -108,4 +108,4 @@ static func update(g, dt: float) -> void:
 			p["hit"] = 1.4
 			g._hurt_hero(1, p["pos"])
 			h.kb = to.normalized() * 380.0
-			g._sfx("thud", p["pos"], 0.0)
+			g._sfx("hit_blunt", p["pos"])

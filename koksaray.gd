@@ -93,7 +93,7 @@ static func _door(g, p: Dictionary) -> void:
 
 static func keys(g) -> void:
 	g.hero.cellkeys = true
-	g._sfx("click", null, -2.0)
+	g._sfx("unlock", null, 0.0)
 	g._float("Ключи темницы!", g.hero.pos + Vector2(-60, -90), Color("f4d03f"))
 
 
@@ -118,7 +118,7 @@ static func unlock(g, p: Dictionary) -> void:
 	var t: Vector2i = g.lvl.tile_of(p["pos"])
 	for y in range(t.y - 2, t.y + 2):
 		g.lvl.astar.set_point_solid(Vector2i(t.x, y), false)
-	g._sfx("hatch", p["pos"], -4.0)
+	g._sfx("bars", p["pos"], -6.0)
 	g._noise(p["pos"], 1.5, true)
 	var e = p["man"]
 	if e.dead:
@@ -212,7 +212,7 @@ static func _deed(g, e, act: String) -> void:
 				if p["kind"] == "keychest" and not p["taken"]:
 					p["pins"] = 1
 					p["speed"] = 0.8
-					g._sfx("scrape", p["pos"], 0.0)
+					g._sfx("unlock", p["pos"])
 					g._fx_burst(p["pos"] + Vector2(0, -20), 10, Color("ffd27a"), 140.0, 0.4)
 					g._float("Замок сбит!", p["pos"] + Vector2(-50, -80), Color("7ee0a0"))
 		"fist":
@@ -222,13 +222,13 @@ static func _deed(g, e, act: String) -> void:
 				foe.windup = 0.0
 				foe.state = "patrol"
 				foe.alert = 0.0
-				g._sfx("thud", foe.pos, 0.0)
+				g._sfx("hit_blunt", foe.pos)
 				g._float("Бум!", foe.pos + Vector2(-20, -100), Color("ffe08a"))
 		"stash":
 			g.build_off = org
 			Places._loot(g, "coinpile", 6.0, 37.6, "Тайник узника", 90, 0.8)
 			g.build_off = Vector2.ZERO
-			g._sfx("coin", e.pos, -4.0)
+			g._sfx("coins", e.pos)
 		"way":
 			for p in g.town.cell_of("koksaray")["props"]:
 				if p.has("plate"):
@@ -240,7 +240,7 @@ static func _deed(g, e, act: String) -> void:
 			for p in g.props:
 				if p["name"] == "stash" and p.has("to"):
 					p["open"] = true
-			g._sfx("hatch", e.pos, 0.0)
+			g._sfx("slab", e.pos)
 
 
 # для снимков: вор с ключами у камер, все трое выпущены столько-то секунд назад (0 — ещё сидят)

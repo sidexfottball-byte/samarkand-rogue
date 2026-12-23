@@ -163,7 +163,7 @@ static func _ask(g, p: Dictionary) -> void:
 			return
 		h.coins -= COIN
 		told = g.day_n
-		g._sfx("coin", p["pos"], -6.0)
+		g._sfx("coin", p["pos"], 0.0)
 		g._fx_coins(p["pos"])
 	if found == g.day_n:
 		g._say("Дервиш: «Сегодняшний тайник уже пуст. Приходи завтра».", 5.0)
@@ -176,7 +176,7 @@ static func _jinx(g, e) -> void:
 	curse = g.day_n
 	trip = 12.0
 	e.jump = 0.45
-	g._sfx("bell", e.pos, -14.0)
+	g._sfx("rune", e.pos, 0.0)
 	g._float("Не будет тебе удачи!", e.pos + Vector2(-80, -96), Color("c8a8ff"))
 	g._say("Тучка над головой до завтра: вор будет спотыкаться и ронять монеты.", 6.0)
 
@@ -200,7 +200,7 @@ static func stumble(g) -> void:
 	h.coins -= lost
 	h.hurt_t = 0.25
 	h.kb = Vector2.from_angle(h.face) * 130.0
-	g._sfx("thud", null, -5.0)
+	g._sfx("body", null, -3.0)
 	g.juice.dust(h.pos, 6, Vector2.ZERO, 1.0)
 	g._noise(h.pos, 4.0, true)
 	if lost > 0:
@@ -215,8 +215,8 @@ static func _dig(g, p: Dictionary) -> void:
 	var sum: int = g.runes.coins(g, 45 + randi() % 26)
 	g.hero.coins += sum
 	g.stat["loot"] += 1
-	g._sfx("scrape", p["pos"], -4.0)
-	g._sfx("coin", null, -3.0)
+	g._sfx("dig", p["pos"])
+	g._sfx("coins", null, 0.0)
 	g._fx_coins(p["pos"])
 	g._float("Тайник дня: +%d" % sum, p["pos"] + Vector2(-60, -70), Color("f4d03f"))
 
@@ -402,7 +402,7 @@ static func spill(g, e, at: Vector2, big: float) -> Dictionary:
 	w["wet"] = WET
 	w["wide"] = big
 	w["slid"] = {}
-	g._sfx("splash", at, -10.0 if big < 1.5 else -4.0)
+	g._sfx("splash", at, -4.0 if big < 1.5 else 3.0)
 	return w
 
 
@@ -434,8 +434,8 @@ static func _pools(g, dt: float) -> void:
 				e.stun = 2.0
 				e.windup = 0.0
 				e.kb = Vector2.from_angle(e.face) * 170.0
-				g._sfx("thud", e.pos, 0.0)
-				g._sfx("splash", e.pos, -6.0)
+				g._sfx("body", e.pos)
+				g._sfx("splash", e.pos)
 				g._fx_burst(e.pos, 8, Color("7fc8ea"), 130.0, 0.4)
 				g._float("Шлёп!", e.pos + Vector2(-26, -110), Color("9fd8f0"))
 
@@ -526,7 +526,7 @@ static func _ride(g, e, dt: float) -> void:
 				e.jump = 0.45
 				g._float("Мой осёл! Где мой осёл?!", e.pos + Vector2(-90, -112), Color("ff9a7a"))
 				if h.pos.distance_to(e.pos) < 420.0 and not g._hero_hidden():
-					g._sfx("shout", e.pos, -3.0, 0.4)
+					g._sfx("thief", e.pos, 0.0)
 					g._alarm(h.pos, 9.0)
 
 
@@ -540,7 +540,7 @@ static func _beg(g, p: Dictionary) -> void:
 	j["wait"] = 0.6
 	j["cry"] = 6.0
 	g._float("Иду, иду... Но, мой хороший!", p["pos"] + Vector2(-110, -120), Color("eadfc4"))
-	g._sfx("step", p["pos"], -6.0)
+	g._sfx("donkey", p["pos"], -4.0)
 
 
 static func _draw_ass(g, c: CanvasItem, p: Dictionary) -> void:
@@ -601,7 +601,7 @@ static func _fly(g, e, dt: float) -> void:
 			j["cry"] = 9.0
 			e.jump = 0.45
 			j["pair"][1].jump = 0.45
-			g._sfx("shout", e.pos, -3.0, 0.7)
+			g._sfx("thief", e.pos, 0.0)
 			g._float("Вор! Вон он, вор!", e.pos + Vector2(-70, -100), Color("ff6a5a"))
 			g._alarm(h.pos, 12.0)
 		return
@@ -632,7 +632,7 @@ static func _treat(g, p: Dictionary) -> void:
 	h.treats -= 1
 	pals = g.day_n
 	whistle = 0.0
-	g._sfx("eat", null, -4.0)
+	g._sfx("eat", null, 0.0)
 	g._float("Спасибо! Мы посторожим!", e.pos + Vector2(-90, -100), Color("7ee0a0"))
 	g._say("Дети со змеем до вечера свистят, когда к тебе идёт стража махалли.", 5.0)
 
@@ -659,7 +659,7 @@ static func _watch(g, dt: float) -> void:
 	spy_t = 5.0
 	var off: Vector2 = best.pos - g.hero.pos
 	var side := ("справа" if off.x > 0.0 else "слева") if absf(off.x) > absf(off.y) else ("снизу" if off.y > 0.0 else "сверху")
-	g._sfx("whoosh", null, -8.0, 0.0)
+	g._sfx("whistle", null, 0.0)
 	g._float("Фью-ю! Стража %s!" % side, g.hero.pos + Vector2(-70, -124), Color("ffe9a0"))
 
 

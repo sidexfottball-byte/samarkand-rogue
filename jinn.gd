@@ -85,7 +85,7 @@ static func open(g, p: Dictionary) -> void:
 	j["step"] = "ask"
 	j["t"] = 0.0
 	g.shake = 0.35
-	g._sfx("whoosh", p["pos"], 0.0)
+	g._sfx("jug_out", p["pos"])
 	g._fx_burst(p["pos"] + Vector2(0, -40), 24, Color("5aa8ff"), 180.0, 0.9)
 	var list: Array = [j["ask"]["a"]] + j["ask"]["no"]
 	list.shuffle()
@@ -97,10 +97,11 @@ static func answer(g, q: Dictionary) -> void:
 	var j: Dictionary = p["jug"]
 	if q["name"] == j["ask"]["a"][0]:
 		g._float("Верно!", p["pos"] + Vector2(-30, -222), Color("9fe4ff"))
-		g._sfx("coin", null, 0.0)
+		g._sfx("good", null, 0.0)
 		reward(g, p)
 	else:
 		_clear(p)
+		g._sfx("jinn_laugh", p["pos"])
 		g._float("Ха! Не угадал!", p["pos"] + Vector2(-70, -222), Color("ff8a6a"))
 		fight(g, p)
 
@@ -124,7 +125,7 @@ static func gift(g, q: Dictionary) -> void:
 		2:
 			g.hero.calm = CALM
 			g._float("Шаги почти не слышны", g.hero.pos + Vector2(-90, -100), Color("9fe4ff"))
-	g._sfx("coin", null, -2.0)
+	g._sfx("rune", null, 0.0)
 	_clear(p)
 	p["jug"]["step"] = "done"
 	g._fx_burst(p["pos"] + Vector2(0, -60), 24, Color("5aa8ff"), 220.0, 0.9)
@@ -175,13 +176,13 @@ static func brain(g, e, dt: float) -> void:
 				j["step"] = "cast"
 				j["t"] = 0.0
 				j["marks"] = [h.pos, h.pos + h.step_dir.normalized() * 100.0 if h.moving else h.pos + Vector2(84, 0), h.pos + to.normalized().orthogonal() * 84.0]
-				g._sfx("draw", e.pos, -2.0)
+				g._sfx("jinn_draw", e.pos)
 		"cast":
 			if j["t"] > 0.85:
 				j["step"] = "tired"
 				j["t"] = 0.0
 				g.shake = 0.3
-				g._sfx("smash", e.pos, -3.0)
+				g._sfx("blast", e.pos)
 				for m: Vector2 in j["marks"]:
 					g._fx_burst(m + Vector2(0, -14), 14, Color("ff9a3a"), 170.0, 0.5)
 					if m.distance_to(h.pos) < 44.0 and h.roll_t <= 0.0 and h.inv_t <= 0.0:
@@ -200,7 +201,7 @@ static func end(g, e) -> void:
 	p["jug"]["e"] = null
 	g.stat["kills"] += 1
 	g.shake = 0.5
-	g._sfx("whoosh", e.pos, 0.0)
+	g._sfx("jinn_gone", e.pos)
 	g._fx_burst(e.pos + Vector2(0, -60), 36, Color("5aa8ff"), 260.0, 1.0)
 	g._float("Твоя взяла, вор!", p["pos"] + Vector2(-80, -222), Color("9fe4ff"))
 	reward(g, p)

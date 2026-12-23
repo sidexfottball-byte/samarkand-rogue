@@ -55,17 +55,17 @@ static func step(g, plate: Dictionary, k: int) -> void:
 				p["lit"] = false
 			plate["last"] = -1
 			plate["way"] = 0
-			g._sfx("scrape", list[k]["pos"], -8.0)
+			g._sfx("scrape", list[k]["pos"], 0.0)
 		if not start:
 			return
 		plate["way"] = 1 if k == 0 else -1
 	plate["last"] = k
 	list[k]["lit"] = true
-	g._sfx("click", list[k]["pos"], -4.0)
+	g._sfx("pin", list[k]["pos"], 0.0)
 	if list.all(func(p): return p["lit"]):
 		plate["open"] = true
 		g.shake = 0.4
-		g._sfx("hatch", plate["pos"], 0.0)
+		g._sfx("slab", plate["pos"])
 		g._float("Семь разбойников!", plate["pos"] + Vector2(-90, -80), Color("9fe4ff"))
 		var it: Dictionary = g.GOODS["chertej"]
 		var p: Dictionary = g._prop("chertej", 0.0, 0.0, [], false, "loot", {"label": it["name"], "value": it["value"], "time": 0.6, "vanish": true, "good": "chertej"})

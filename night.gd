@@ -508,7 +508,7 @@ func brain(g, e, dt: float) -> void:
 				if d >= 95.0 and j["turn"] % 2 == 1 and Foes.hop(g, e):
 					return                # через раз прыгает, а не бежит
 				Fool._to(e, "lift" if d < 95.0 else "aim")
-				g._sfx("draw", e.pos, -2.0)
+				g._sfx("dev_draw", e.pos)
 				return
 			var front := spot + Vector2(-24.0, 62.0)
 			if e.pos.distance_to(front) < 34.0:
@@ -581,7 +581,7 @@ func _smash(g, e) -> void:
 	if seen:
 		left -= POUND
 	g.shake = maxf(g.shake, 0.25)
-	g._sfx("smash", spot, -3.0)
+	g._sfx("stall", spot, -2.0)
 	g.juice.chips(spot + Vector2(0, -40), 9, [Color("bd8344"), Color("f6cf8c"), Color("b8443a")], Vector2.ZERO, 1.0, 3.0)
 	g.juice.dust(spot, 5, Vector2.ZERO, 1.2)
 	if g.hero.pos.distance_to(e.pos + (spot - e.pos).normalized() * 50.0) < 62.0:
@@ -617,7 +617,7 @@ func _gone_down(g, e) -> void:
 	e.gone = true
 	e.dead = true
 	g.shake = 0.7
-	g._sfx("thud", e.pos, 3.0)
+	g._sfx("land", e.pos, -2.0)
 	g.juice.dust(e.pos, 16, Vector2.ZERO, 1.8)
 	if not won and left > 0.0:
 		win(g, "Дэв улетел туда, откуда вылез!")
@@ -628,7 +628,8 @@ func win(g, line: String) -> void:
 	calm = PEACE
 	if truce(g):
 		_shout(g, "Минута твоя, вор. Уходи!")
-	g._sfx("coin", null, 0.0)
+		g._sfx("karnay", spot)
+	g._sfx("good", null, 0.0)
 	var m = stall["m"]
 	m.refuse_t = 0.0
 	m.state = "watch"
@@ -659,7 +660,7 @@ func lose(g) -> void:
 	m.gone = true
 	g.enemies.erase(m)
 	g.shake = maxf(g.shake, 0.4)
-	g._sfx("smash", spot, 2.0)
+	g._sfx("stall", spot, 0.0)
 	g.juice.dust(spot, 20, Vector2.ZERO, 2.0)
 	g._say("Дэв разбил лавку: %s. Два дня её не будет, и цены рядом вырастут." % m.nm, 6.0)
 	g._save()
@@ -762,7 +763,7 @@ func ring(g, e, dt: float) -> void:
 			e.swing = 0.3
 			if to.length() < 190.0:
 				g.juice.sparks(dev.pos - to.normalized() * 34.0 + Vector2(0, -60), to.angle() + PI, 5)
-				g._sfx("click", e.pos, -6.0, 0.2)
+				g._sfx("hit_pierce", e.pos, 0.0)
 		return
 	j["cry"] -= dt
 	if j["cry"] <= 0.0:

@@ -114,7 +114,7 @@ static func pelt(g, e) -> bool:
 	e.job["mad"] = FIGHT
 	_to(e, "hunt")
 	e.flash = 0.12
-	g._sfx("hit", e.pos, -6.0, 0.2)
+	g._sfx("hit_blunt", e.pos, -3.0)
 	g._float("Это ты кинул?!", e.pos + Vector2(-70, -200), Color("ff9a6a"))
 	return true
 

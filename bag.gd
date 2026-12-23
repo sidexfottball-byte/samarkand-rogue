@@ -456,14 +456,14 @@ func _update_map(g, mouse: Vector2, click: bool) -> void:
 		if go:
 			var id: String = PLACES[sel][0]
 			g.town.mark = "" if g.town.mark == id else id
-			g._sfx("click", null, -8.0)
+			g._sfx("ui_ok", null, 0.0)
 			open = ""
 			_consume_modal_input(g, click)
 		return
 	if go and PLACES[sel][0] in g._dests():
 		g.dest = PLACES[sel][0]
 		g._save()
-		g._sfx("click", null, -8.0)
+		g._sfx("ui_move", null, 0.0)
 		open = ""
 
 

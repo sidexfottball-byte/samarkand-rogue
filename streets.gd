@@ -627,7 +627,7 @@ func tick_lock(g,dt: float) -> bool:
 			lock.cur += 1
 			lock.flash = 0.2
 			lock.zone = randf_range(0.15,0.85)
-			g._sfx("click",null,-4.0)
+			g._sfx("pin",null,0.0)
 			if lock.cur >= lock.pins:
 				lock = {}
 				progress = 0
@@ -637,7 +637,7 @@ func tick_lock(g,dt: float) -> bool:
 			lock.fails += 1
 			lock.pos = 0.0
 			lock.dir = 1.0
-			g._sfx("scrape",null,-3.0)
+			g._sfx("scrape",null,0.0)
 			awake = true
 			notice = clampf(notice+0.35,0,1)
 			message("Скрежет!")

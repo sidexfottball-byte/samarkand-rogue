@@ -271,7 +271,7 @@ func enter(g, d: Dictionary, by_roof := false) -> void:
 	if not after.is_empty() and d["kind"] in ["poor", "upper"] and liked(d["cell"]) < 0:
 		g._float("Уходи, вор!", d["at"] + Vector2(-50, -90), Color("ff9a7a"))
 		g._say("Махалля помнит обиду: дверь не открыли.", 3.0)
-		g._sfx("thud", null, -6.0)
+		g._sfx("latch", null, 0.0)
 		return
 	var town = g.town
 	var s = g.streets
@@ -317,7 +317,7 @@ func enter(g, d: Dictionary, by_roof := false) -> void:
 	g.title_t = 0.0
 	g._bake_light()
 	_dry(g)
-	g._sfx("click", null, -4.0)
+	g._sfx("door", null, 0.0)
 	var angry := liked() < 0
 	if not after.is_empty():
 		if d["kind"] in ["poor", "upper"] and liked() > 0:
@@ -421,7 +421,7 @@ func leave(g, to := Vector2.INF, quiet := false) -> void:
 	town.still_t = 0
 	town.stream(g, 0.0)
 	town.ready_now(g)
-	g._sfx("click", null, -4.0)
+	g._sfx("door", null, 0.0)
 	if hunted and not quiet:
 		g._alarm(at, 9.0)
 		g._say("Жильцы подняли тревогу!", 3.0)
@@ -712,7 +712,7 @@ func _climb(g, p: Dictionary) -> void:
 		if q["name"] in ["ladder", "ladder_top"] and q != p:
 			_place(g, q["pos"] + Vector2(0, 40), PI / 2.0)
 			g._noise(g.hero.pos, 1.6 * g._quiet_k(), true)
-			g._sfx("step", null, -4.0)
+			g._sfx("ladder", null, 0.0)
 			for e in cops:
 				if e.state == "chase":
 					e.job["climb"] = 1.6
@@ -761,7 +761,7 @@ func _feel(g, p: Dictionary) -> void:
 	if p["spot"] == "rug":
 		p["frame"] = 1 if has else 2
 	if not has:
-		g._sfx("rustle", null, -6.0)
+		g._sfx("rustle", null, 0.0)
 		g._float(["Пыль", "Пусто", "Ничего"][randi() % 3], p["pos"] + Vector2(-20, -60), Color("c9b9a0"))
 		return
 	var n: int = {"poor": 14, "upper": 34, "rich": 70, "tea": 30}.get(home["kind"], 20) + hash(id) % 12
@@ -773,7 +773,7 @@ func _feel(g, p: Dictionary) -> void:
 	g.hero.coins += n
 	g.stat["loot"] += 1
 	g._fx_coins(p["pos"])
-	g._sfx("coin", null, -3.0)
+	g._sfx("coins", null, 0.0)
 	g._float("Тайник: +%d" % n, p["pos"] + Vector2(-40, -70), Color("f4d03f"))
 	_took(g, 1)
 
@@ -806,7 +806,7 @@ func _give(g, p: Dictionary) -> void:
 	g.hero.coins -= GIFT
 	gave[home["id"]] = g.day_n
 	_fill_bowl(g, p)
-	g._sfx("coin", null, -2.0)
+	g._sfx("coin", null, 0.0)
 	g._fx_coins(p["pos"])
 	_change(g, 1)
 	for e in folk:
@@ -955,7 +955,7 @@ func _live(g, e, dt: float) -> void:
 			if j["cry"] <= 0.0:
 				j["cry"] = 4.5
 				g._float(["Воры!", "Стража!", "Держи вора!"][randi() % 3], e.pos + Vector2(-34, -110), Color("ff6a5a"))
-				g._sfx("shout", e.pos, -4.0)
+				g._sfx("shout", e.pos, 0.0)
 			if e.pos.distance_to(h.pos) < 230.0 and not j.has("seat"):
 				var v: Vector2 = (e.pos - h.pos).normalized() * 120.0 * dt
 				var was: Vector2 = e.pos
@@ -1014,7 +1014,7 @@ func _shout(g, e, line := "Воры! Стража!") -> void:
 	j["step"] = "panic"
 	j["cry"] = 4.5
 	g._float(line, e.pos + Vector2(-60, -112), Color("ff6a5a"))
-	g._sfx("shout", e.pos, 0.0)
+	g._sfx("thief", e.pos, 0.0)
 	g.stat["caught"] += 1
 	for o in folk:
 		if o != e and not o.dead and o.job["step"] in ["sleep", "stand", "walk", "back"]:
@@ -1105,7 +1105,7 @@ func _listen(g, p: Dictionary) -> void:
 		g._say("Сегодня тут больше ничего нового.", 3.0)
 		return
 	heard[home["id"]] = g.day_n
-	g._sfx("rustle", null, -8.0)
+	g._sfx("hmm", null, -6.0)
 	g._say("«%s»" % _rumour(g), 9.0)
 
 
@@ -1254,7 +1254,7 @@ func _search(g, e, dt: float) -> void:
 	if j["peek"] > 1.5:
 		j["peek"] = 0.0
 		todo.pop_front()
-		g._sfx("thud", p["pos"], -4.0)
+		g._sfx("lid", p["pos"], 2.0)
 		if g.hero.hide != null and g.hero.hide["p"] == p and g.hero.hide["phase"] != "out":
 			g._leave_hide(false)
 			g._float("Вот ты где!", e.pos + Vector2(-50, -112), Color("ff6a5a"))
@@ -1291,14 +1291,14 @@ func update(g, dt: float) -> void:
 		var by: bool = h.hide == null and h.moving and h.pos.distance_to(q[0]) < 26.0
 		if by and not q[1]:
 			g._noise(q[0], (2.0 if h.sneaking else 5.0) * g._quiet_k(), true)
-			g._sfx("scrape", q[0], -8.0 if h.sneaking else -3.0)
+			g._sfx("creak", q[0], -8.0 if h.sneaking else 0.0)
 			g._float("скрип", q[0] + Vector2(-20, -30), Color("ffd08a"))
 		q[1] = by
 	if cover_t >= 0.0:
 		var was := cover_t
 		cover_t -= dt
 		if was > 4.0 and cover_t <= 4.0:
-			g._sfx("thud", null, -2.0)
+			g._sfx("knock", plan.exit_at * TS)
 			g._float("Тук-тук! Стража!", plan.exit_at * TS + Vector2(-60, -60), Color("ff9a7a"))
 		elif was > 2.0 and cover_t <= 2.0:
 			_host_says(g, "Нет тут никого, начальник!")

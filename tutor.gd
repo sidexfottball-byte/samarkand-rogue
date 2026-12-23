@@ -75,7 +75,7 @@ func _next(g) -> void:
 	t = 0.0
 	attacked = false
 	rolled = false
-	g._sfx("coin", null, -10.0)
+	g._sfx("good", null, -6.0)
 	if step >= STEPS.size() - 1:
 		finish(g)
 		return

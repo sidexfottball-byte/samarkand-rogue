@@ -267,7 +267,7 @@ func _open(g, id: String) -> void:
 	gates[id]["want"] = true
 	gates[id]["p"]["cols"] = []
 	gates[id]["p"]["los"] = false
-	g._sfx("thud", null, -6.0)
+	g._sfx("bars", null, -8.0)
 	g.juice.dust(gates[id]["p"]["pos"], 6, Vector2.ZERO, 1.0)
 
 
@@ -299,7 +299,7 @@ func _next(g) -> void:
 	var was := room()
 	step += 1
 	t = 0.0
-	g._sfx("coin", null, -10.0)
+	g._sfx("good", null, -4.0)
 	if room() != was:
 		g.hero.hp = g.hero.max_hp
 	_enter(g)
@@ -356,7 +356,7 @@ func _enter(g) -> void:
 		"hide":
 			hidden_t = 0.0
 			g._float("Эй! Моя самса! Стража!", stall["m"].pos + Vector2(-80, -110), Color("ff6a5a"))
-			g._sfx("shout", stall["m"].pos, 0.0)
+			g._sfx("thief", stall["m"].pos, 0.0)
 			stall["m"].jump = 0.45
 			guard = null
 		"lock":
@@ -707,7 +707,7 @@ func _sacks(g) -> void:
 			h.kb = Vector2(-430, 0)
 			h.inv_t = 0.7
 			h.hurt_t = 0.28
-			g._sfx("thud", null, -3.0)
+			g._sfx("hit_blunt", null, 0.0)
 			g.juice.dust(h.pos, 6, Vector2.LEFT, 1.0)
 			g._float("Ох!", h.pos + Vector2(-10, -100), Color("ffd08a"))
 
@@ -723,7 +723,7 @@ func _apples(g, dt: float) -> void:
 			toss = 1.7
 			var from: Vector2 = k.pos + Vector2(0, -20)
 			apples.append({"p": from, "v": (h.pos - from).normalized() * 330.0, "t": 1.5})
-			g._sfx("whoosh", k.pos, -6.0)
+			g._sfx("throw", k.pos, 0.0)
 	for a in apples:
 		a["p"] += a["v"] * dt
 		a["t"] -= dt
@@ -734,7 +734,7 @@ func _apples(g, dt: float) -> void:
 			h.kb = a["v"].normalized() * 260.0
 			h.inv_t = 0.5
 			h.hurt_t = 0.28
-			g._sfx("thud", null, -5.0)
+			g._sfx("hit_blunt", null, -5.0)
 			g._float("Бам!", h.pos + Vector2(-10, -100), Color("ffd08a"))
 		elif a["t"] <= 0.0 or g._blocked(a["p"], 4.0):
 			if a["t"] > -5.0:
@@ -753,7 +753,7 @@ func _break(g, e) -> void:
 	e.body_hidden = true
 	g.juice.chips(e.pos + Vector2(0, -30), 18, [Color("d9ab55"), Color("a8352f"), Color("efe2c0")], Vector2.from_angle(e.face + PI), 1.0, 26.0)
 	g.juice.dust(e.pos, 7, Vector2.ZERO, 1.1)
-	g._sfx("thud", e.pos, -2.0)
+	g._sfx("crate", e.pos, -4.0)
 
 
 # Карим бьёт палкой с большим замахом и не всерьёз; считаем удачные уклонения и удары

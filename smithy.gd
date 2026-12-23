@@ -69,7 +69,7 @@ func melt(g) -> bool:
 	else:
 		g.hero.inv.remove_at(i)
 	iron += 1
-	g._sfx("scrape", null, -4.0)
+	g._sfx("scrape", null, 0.0)
 	g._save()
 	return true
 
@@ -123,10 +123,10 @@ func strike(g, good: bool) -> void:
 	work["flash"] = 0.16
 	if good:
 		work["hit"] += 1
-		g._sfx("click", null, 0.0)
+		g._sfx("anvil", null, 0.0)
 	else:
 		work["miss"] += 1
-		g._sfx("scrape", null, -6.0)
+		g._sfx("scrape", null, 0.0)
 	if work["miss"] >= 3:
 		# заготовка треснула: пропал один кусок железа
 		iron = maxi(0, iron - 1)
@@ -139,7 +139,7 @@ func strike(g, good: bool) -> void:
 		work = {}
 		g.kits_own.append(id)
 		g.kit = id
-		g._sfx("coin", null, -2.0)
+		g._sfx("good", null, 0.0)
 		g.den.pop("Сковал: %s!" % String(g.KITS[id]["name"]).to_lower(), ANVIL + Vector2(0, -120))
 		g._save()
 

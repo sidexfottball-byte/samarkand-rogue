@@ -112,7 +112,7 @@ static func _bones(g, e, dt: float, to: Vector2) -> void:
 		"wind":
 			if j["t"] > 0.5:
 				_to(e, "cut")
-				g._sfx("whoosh", e.pos, -6.0, 0.2)
+				g._sfx("sw_blade", e.pos)
 				g.fx.smear.swing(g, e, "bones", 88.0, (j["dir"] as Vector2).angle(), 1.9, 1.0 if j["dir"].x >= 0.0 else -1.0)
 		"cut":
 			if to.length() < 88.0 and absf(angle_difference(to.angle(), (j["dir"] as Vector2).angle())) < 0.95:
@@ -127,7 +127,7 @@ static func _bones(g, e, dt: float, to: Vector2) -> void:
 				e.hp = 2
 				j["raised"] = true
 				_to(e, "rest")
-				g._sfx("scrape", e.pos, -4.0)
+				g._sfx("bone_rise", e.pos)
 				g.fx.bones_rise(e.pos)
 				g._float("Встал!", e.pos + Vector2(-26, -90), Color("bff2ff"))
 
@@ -153,7 +153,7 @@ static func _spark(g, e, dt: float, to: Vector2) -> void:
 				for k in n:
 					var a := to.angle() + (k - (n - 1) * 0.5) * 0.35
 					g.deep.fires.append({"pos": e.pos, "vel": Vector2.from_angle(a) * 215.0, "t": 3.0})
-				g._sfx("whoosh", e.pos, -4.0, 0.2)
+				g._sfx("jinn_cast", e.pos, -2.0)
 				_to(e, "walk")
 		_:
 			_to(e, "walk")
@@ -174,7 +174,7 @@ static func _marid(g, e, dt: float, to: Vector2) -> void:
 			if j["t"] > 1.3:
 				_to(e, "jug" if j["casts"] >= 3 else "wind")
 				if j["step"] == "jug":
-					g._sfx("whoosh", e.pos, -2.0, 0.2)
+					g._sfx("jug_in", e.pos)
 					g.fx.jug_in(e.pos)
 					g._float("Уф, устал…", e.pos + Vector2(-50, -120), Color("bfe8ff"))
 		"wind":
@@ -193,7 +193,7 @@ static func _marid(g, e, dt: float, to: Vector2) -> void:
 				else:
 					j["left"] = 4
 					_to(e, "burn")
-				g._sfx("whoosh", e.pos, -2.0, 0.2)
+				g._sfx("jinn_cast", e.pos)
 				j["casts"] += 1
 		"burn":
 			if j["t"] > 0.45:
@@ -207,7 +207,7 @@ static func _marid(g, e, dt: float, to: Vector2) -> void:
 				j["casts"] = 0
 				_to(e, "walk")
 				g.fx.jug_out(g, e.pos)
-				g._sfx("whoosh", e.pos, 0.0, 0.2)
+				g._sfx("jug_out", e.pos)
 		_:
 			_to(e, "walk")
 
@@ -240,11 +240,11 @@ static func _dev(g, e, dt: float, to: Vector2) -> void:
 				j["slammed"] = false
 				j["dir"] = to.normalized()
 				_to(e, "aim")
-				g._sfx("draw", e.pos, -2.0)
+				g._sfx("dev_draw", e.pos)
 		"lift":
 			if j["t"] > 0.75:
 				g.shake = 0.5
-				g._sfx("smash", e.pos, 0.0)
+				g._sfx("slam", e.pos)
 				g.fx.slam(g, e.pos + Vector2.from_angle(e.face) * (52.0 if boss else 30.0), boss, 14 if boss else 7)
 				if to.length() < reach:
 					_bite(g, e, e.pos)
@@ -301,7 +301,7 @@ static func hop(g, e) -> bool:
 	e.job["to"] = g.hero.pos
 	e.job["z"] = 0.0
 	_to(e, "crouch")
-	g._sfx("draw", e.pos, -2.0)
+	g._sfx("dev_draw", e.pos)
 	return true
 
 
@@ -312,7 +312,7 @@ static func drop(g, e) -> void:
 	e.job["drop"] = true
 	_to(e, "leap")
 	e.job["t"] = AIR * 0.25
-	g._sfx("whoosh", e.pos, 2.0, 0.1)
+	g._sfx("leap", e.pos)
 
 
 static func _leap(g, e, dt: float, to: Vector2) -> void:
@@ -328,7 +328,7 @@ static func _leap(g, e, dt: float, to: Vector2) -> void:
 			if j["t"] > SQUAT:
 				j["from"] = e.pos
 				_to(e, "leap")
-				g._sfx("whoosh", e.pos, 2.0, 0.1)
+				g._sfx("leap", e.pos)
 				g.fx.leap(g, e.pos, boss)
 		"leap":
 			var u := clampf(j["t"] / AIR, 0.0, 1.0)
@@ -343,8 +343,7 @@ static func _leap(g, e, dt: float, to: Vector2) -> void:
 				if g._blocked(e.pos, 13.0):
 					e.pos = g.night._free(g, e.pos)
 				_to(e, "land")
-				g._sfx("smash", e.pos, 3.0)
-				g._sfx("thud", e.pos, 4.0)
+				g._sfx("land", e.pos)
 				g.fx.land(g, e.pos, boss)
 				if not quiet and to.length() < wide(e):
 					_bite(g, e, e.pos)
@@ -358,7 +357,7 @@ static func _leap(g, e, dt: float, to: Vector2) -> void:
 static func _crash(g, e) -> void:
 	_to(e, "dizzy")
 	g.shake = 0.6
-	g._sfx("smash", e.pos, 0.0)
+	g._sfx("crash", e.pos)
 	g._float("БАМ!", e.pos + Vector2(-24, -150), Color("ffe08a"))
 	g.fx.crash(g, e.pos, e.job["dir"])
 	for p in g.props:
@@ -389,7 +388,7 @@ static func end(g, e) -> void:
 		e.hp = 1
 		e.kb = Vector2.ZERO
 		_to(e, "bones")
-		g._sfx("smash", e.pos, -6.0)
+		g._sfx("bone_fall", e.pos)
 		g.fx.bones_fall(e.pos)
 		return
 	crumble(g, e)
@@ -404,7 +403,7 @@ static func crumble(g, e) -> void:
 	g.stat["kills"] += 1
 	g.runes.slain(g, e)
 	g.fx.perish(g, e.job["kind"], e.pos)
-	g._sfx("hit" if not e.job["big"] else "smash", e.pos, -2.0)
+	g._sfx({"bones": "bone_fall", "spark": "fire_hit", "marid": "jinn_gone", "calf": "dev_hurt"}.get(e.job["kind"], "dev_fall"), e.pos)
 	var pay: int = {"bones": 2, "spark": 3, "calf": 9, "dev": 60, "marid": 80}[e.job["kind"]]
 	g.deep._coins(g, e.pos, pay)
 	if e.job["boss"]:
