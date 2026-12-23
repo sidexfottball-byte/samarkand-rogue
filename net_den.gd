@@ -8,7 +8,7 @@ const HAUL := 4.0              # столько тянут верёвку
 const REACH := 110.0
 const PIT := Vector2(10.5, 17.0)      # решётка над ямой: темница во дворце
 const MINE := ["exit", "kit", "upgrade", "chest", "cloth", "table"]     # чем в чужом логове пользуется друг
-const CARRIED := ["coins", "purse0", "bag", "inv", "weapon", "holster", "furn", "found", "new_clothes", "letters", "knives"]
+const CARRIED := ["coins", "purse0", "bag", "inv", "weapon", "holster", "furn", "found", "new_clothes", "letters"]
 enum Ask {PUT, TAKE, UP, KIT, CLOTH, FURN, BLADE, CLOTHES, PURSE}
 
 var net

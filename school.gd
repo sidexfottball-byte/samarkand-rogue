@@ -24,7 +24,6 @@ const STEPS := [
 	[2, "bag", ["TAB"], "Загляни в сумку: самса там. Можно съесть."],
 	[2, "lock", ["E"], "Дверь заперта. E, когда метка в зелёном."],
 	[3, "sling", ["ЛКМ"], "Зажми, раскрути, отпусти. Два чучела."],
-	[3, "knife", ["ПКМ"], "А это — ножом."],
 	[3, "quiet", ["ЛКМ"], "Подойди вплотную со спины и бей. Тихо."],
 	[3, "swap", ["E", "КОЛЁСИКО"], "Возьми булаву. Колёсико меняет оружие."],
 	[3, "flip", ["ПРОБЕЛ"], "Беги прямо на Карима — и Пробел. Через голову!"],
@@ -93,7 +92,6 @@ func start(g) -> void:
 	g.mode = "play"
 	g._new_run(false)
 	g.p2 = null
-	g.hero.knives = 0
 	g.hero.snack = 0
 	g.hero.blades = []
 	g.hero.blade_on = ""
@@ -380,11 +378,7 @@ func _enter(g) -> void:
 			people.erase("buyer")
 			straw["a0"] = _straw(g, Vector2(24.6, 16.2), 0.0)
 			straw["a1"] = _straw(g, Vector2(23.0, 17.8), 0.0)
-		"knife":
-			straw["a2"] = _straw(g, Vector2(20.4, 16.6), 0.0)
-			g.hero.knives = 3
 		"quiet":
-			g.hero.knives = maxi(1, g.hero.knives)
 			straw["q"] = _straw(g, Vector2(29.0, 21.6), PI)
 		"swap":
 			g.arsenal.number = 0
@@ -595,11 +589,6 @@ func update(g, dt: float) -> void:
 				_next(g)
 		"sling":
 			if straw["a0"].dead and straw["a1"].dead:
-				_next(g)
-		"knife":
-			if h.knives <= 0 and g.projs.is_empty() and not straw["a2"].dead:
-				h.knives = 3
-			if straw["a2"].dead:
 				_next(g)
 		"quiet":
 			if straw["q"].dead:
@@ -917,7 +906,6 @@ func _target(g) -> Vector2:
 		"hide": return BARREL * TS + Vector2(0, -76)
 		"lock": return lockdoor["pos"] + Vector2(16, -60)
 		"sling": return (straw["a0"] if not straw["a0"].dead else straw["a1"]).pos + Vector2(0, -106)
-		"knife": return straw["a2"].pos + Vector2(0, -106)
 		"quiet": return straw["q"].pos + Vector2(0, -106)
 		"swap": return Vector2(24.6, 21.4) * TS + Vector2(0, -44) if g.hero.weapon == null and g.hero.inv.is_empty() else Vector2.INF
 		"kick": return Vector2(18.5, 12.8) * TS + Vector2(0, -60)

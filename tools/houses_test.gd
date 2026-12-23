@@ -457,17 +457,16 @@ static func _tea() -> void:
 static func _bath() -> void:
 	_open(400.0)
 	g.hero.weapon = {"id": "sabre", "dur": 9}
-	g.hero.knives = 3
 	_go("bath")
 	_tick(5)
 	g.inp["attack"] = true
 	_tick(5)
 	City._still()
-	_ok("bath_unarmed", g.hero.weapon == null and g.hero.knives == 0 and g.hero.atk_t <= 0.0)
+	_ok("bath_unarmed", g.hero.weapon == null and g.hero.atk_t <= 0.0)
 	hs._bring_cops(g)
 	_ok("bath_cops", hs.cops.all(func(e): return not e.armed))
 	hs.leave(g, Vector2.INF, true)
-	_ok("bath_back", g.hero.weapon != null and g.hero.weapon["id"] == "sabre" and g.hero.knives == 3)
+	_ok("bath_back", g.hero.weapon != null and g.hero.weapon["id"] == "sabre")
 	g.hero.weapon = null
 
 

@@ -94,6 +94,7 @@ static func run(game) -> String:
 	g.hero.pos = _mid(room) + Vector2(-150, 60)
 	g.hero.inv_t = 0.0
 	g.hero.hp = 5
+	g.hero.torch = 2      # в темноте стоящего вора искра теряет, это проверяет brand_test
 	e = foes.make(g, "spark", g.hero.pos + Vector2(230, 0), 1)
 	var shot := false
 	for i in 400:

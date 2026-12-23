@@ -1419,14 +1419,18 @@ static func _make(name: String, frame: int) -> Image:
 			_r(i, 3, 11, 9, 1, Color("3a2616"))
 			_p(i, 10, 9, Color("8a5a30"))
 			return _outline(_shade(i))
-		"ic_knives":
-			# пояс с ножами
+		"ic_wind":
+			# пояс канатоходца: концы кушака летят по ветру
 			var i := _img(12, 12)
-			_r(i, 0, 6, 12, 3, Color("7a4a2a"))
-			_r(i, 5, 6, 2, 3, Color("f2c230"))
-			for k in 3:
-				_r(i, 1 + k * 4, 0, 1, 6, Color("dfe6ea"))
-				_r(i, 1 + k * 4, 9, 1, 3, Color("6b3f22"))
+			_r(i, 0, 2, 7, 3, Color("2ec7bf"))
+			_r(i, 0, 4, 7, 1, Color("1b8f8c"))
+			_r(i, 5, 1, 2, 5, Color("f2c230"))
+			_r(i, 7, 3, 4, 2, Color("2ec7bf"))
+			_r(i, 9, 2, 3, 1, Color("2ec7bf"))
+			_r(i, 6, 6, 3, 2, Color("1b8f8c"))
+			_r(i, 8, 8, 4, 1, Color("1b8f8c"))
+			_r(i, 1, 8, 4, 1, Color("dfe6ea"))
+			_r(i, 0, 10, 6, 1, Color("dfe6ea"))
 			return _outline(_shade(i))
 		"ic_edge":
 			# точильный камень и искры

@@ -22,8 +22,7 @@ enum Why {NONE, VERSION, BUSY, CLOSED}
 enum Place {STREET, HOUSE, DEEP, LAIR, AWAY, JAIL}
 const DIFFS := ["pickpocket", "shadow", "base"]
 const WORN := ["", "chapan", "uniform", "lamellar", "leather"]
-const DODGES := ["tumble", "sidestep", "retreat", "rush", "somersault", "wallflip", "landing"]
-const HIGH := {"somersault": 62.0, "wallflip": 44.0}      # высота полёта, см. leaps.gd
+const DODGES := ["tumble", "sidestep", "retreat", "rush", "somersault", "wallflip", "landing", "wallrun", "wallup", "walloff"]
 # что делает друг: биты позы
 enum Bit {MOVING = 1, SNEAK = 2, DEAD = 4, HIDDEN = 8, STEAL = 16, PICK = 32, DOPPI = 64, REVERSE = 128, SPIN = 256, FIRED = 512, LIE = 1024, FAINT = 2048, THROW = 4096, HURT = 8192, OWN = 16384, WANTED = 32768, BURNED = 65536, CROWD = 131072, TORCH = 262144}
 
@@ -694,6 +693,14 @@ func pose(g) -> PackedByteArray:
 	p.s.put_u8(maxi(0, DODGES.find(h.dodge)))
 	p.s.put_float(clampf(h.roll_t, 0.0, 5.0))
 	p.s.put_float(clampf(h.dodge_duration, 0.05, 5.0))
+	# полёт и бег по стене: высота, начало, стена
+	var l: Dictionary = h.leap if h.roll_t > 0.0 else {}
+	p.s.put_half(clampf(l.get("high", 0.0), 0.0, 200.0))
+	p.s.put_half(clampf(l.get("drop", l.get("start", 0.0)), 0.0, 200.0))
+	p.s.put_half((l.get("n", Vector2.RIGHT) as Vector2).angle())
+	p.s.put_half((l.get("t", Vector2.RIGHT) as Vector2).angle())
+	p.s.put_half(clampf(l.get("k", 0.0), 0.0, 5.0))
+	p.s.put_half(clampf(l.get("dist", 0.0), 0.0, 2000.0))
 	p.s.put_u8(swings & 255)
 	return p.s.data_array
 
@@ -714,6 +721,7 @@ func _on_pose(g, l: Letter) -> bool:
 	var atk := [l.num(0.0, 5.0), l.num(0.05, 5.0)]
 	var dodge := l.u8()
 	var roll := [l.num(0.0, 5.0), l.num(0.05, 5.0)]
+	var fly := {"high": l.half(0.0, 201.0), "drop": l.half(0.0, 201.0), "n": Vector2.from_angle(l.half(-3.2, 3.2)), "t": Vector2.from_angle(l.half(-3.2, 3.2)), "k": l.half(0.0, 5.1), "dist": l.half(0.0, 2001.0)}
 	var swung := l.u8()
 	if not l.done() or place > Place.JAIL or gait > 11 or coat >= WORN.size() or arm >= g.WEAPONS.size() or dodge >= DODGES.size():
 		return false
@@ -764,8 +772,9 @@ func _on_pose(g, l: Letter) -> bool:
 	h.atk_t = atk[0]
 	h.atk_dur = atk[1]
 	h.dodge = DODGES[dodge]
-	if roll[0] > h.roll_t or h.leap.is_empty():
-		h.leap = {"from": pos, "to": pos, "high": HIGH.get(h.dodge, 0.0), "tail": []}
+	if roll[0] > h.roll_t or h.leap.is_empty() or h.dodge == "wallrun":
+		h.leap = {"from": pos, "to": pos, "high": fly["high"], "tail": []}
+		h.leap.merge({"n": fly["n"], "t": fly["t"], "k": fly["k"], "dist": fly["dist"]} if h.dodge == "wallrun" else {"drop" if h.dodge == "landing" else "start": fly["drop"]})
 	h.roll_t = roll[0]
 	h.dodge_duration = roll[1]
 	h.roll_dir = Vector2.from_angle(face)

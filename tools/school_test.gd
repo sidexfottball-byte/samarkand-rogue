@@ -202,14 +202,7 @@ static func run(game) -> Array:
 	_shoot(s.straw["a0"])
 	_shoot(s.straw["a1"])
 	_tick(5)
-	ok = _step("sling", s.id() == "knife") and ok
-	for k in 4:
-		if s.id() != "knife":
-			break
-		g.inp["aim"] = s.straw["a2"].pos + Vector2(0, -34)
-		g.inp["throw"] = true
-		_tick(70)
-	ok = _step("knife", s.id() == "quiet") and ok
+	ok = _step("sling", s.id() == "quiet") and ok
 	var q = s.straw["q"]
 	_go((q.pos + Vector2(44, 6)) / TS, true)
 	g.inp["aim"] = q.pos

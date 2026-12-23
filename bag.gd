@@ -722,5 +722,4 @@ func _draw_inventory(g, c) -> void:
 	_inv_line(c, Vector2(196,589),Vector2(1084,589),Color("344a48"))
 	Pix.spr_center(c,"coin",Vector2(206,609),2)
 	_inv_label(c, Vector2(223,615),"Монеты %d" % g.hero.coins,15,SAND,114.0)
-	_inv_label(c, Vector2(342,615),"Ножи %d" % g.hero.knives,15,MUTED,78.0)
-	_inv_label(c, Vector2(426,615),"Лепёшки псу %d" % g.hero.treats,15,MUTED,220.0)
+	_inv_label(c, Vector2(342,615),"Лепёшки псу %d" % g.hero.treats,15,MUTED,220.0)

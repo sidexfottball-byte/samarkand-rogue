@@ -174,8 +174,8 @@ static func _chest(g, x: float, y: float, label: String, value: int, pins := 2, 
 	return g._prop("chest", x, y, g._circ(20), false, "keychest" if goal else "chest", {"locked": true, "pins": pins, "value": value, "label": label, "time": 0.0, "speed": 0.9 + 0.08 * pins})
 
 
-static func _knives(g, x: float, y: float, n := 3) -> void:
-	g._prop("sack", x, y, [], false, "knives", {"time": 0.0, "amount": n, "label": "Метательные ножи"})
+static func _nuts(g, x: float, y: float, n := 3) -> void:
+	g._prop("sack", x, y, [], false, "loot", {"time": 0.4, "value": 3 * n, "label": "Мешок миндаля"})
 
 
 static func _snack(g, x: float, y: float, label: String, food: String, fill: int) -> void:
@@ -299,7 +299,7 @@ static func _koksaray(g) -> void:
 	# казарма и кладовая
 	_weapon(g, 5.6, 28.4, "halberd")
 	_weapon(g, 9.0, 28.4, "sabre")
-	_knives(g, 14.4, 28.4)
+	_nuts(g, 14.4, 28.4)
 	g._prop("table", 10.0, 33.6, [[Vector2(0, -8), 30.0]])
 	_hide(g, 14.6, 37.8)
 	_box(g, [Vector2(49.4, 29.6), Vector2(50.8, 29.6), Vector2(58.6, 30.0)])
@@ -452,7 +452,7 @@ static func _craft(g) -> void:
 	_hide(g, 41.0, 21.6)
 	_box(g, [Vector2(22.4, 21.4), Vector2(35.0, 25.8)])
 	_lamps(g, [Vector2(16.0, 21.4), Vector2(48.0, 21.4)])
-	_knives(g, 11.4, 40.8)
+	_nuts(g, 11.4, 40.8)
 	g._enemy("guard", 8.0, 23.4, [Vector2(8, 23.4), Vector2(30, 23.4)])
 	g._enemy("guard", 56.0, 24.4, [Vector2(56, 24.4), Vector2(34, 24.4)])
 	g._enemy("watch", 8.0, 33.4, [Vector2(8, 33.4), Vector2(56, 33.4)])
@@ -547,7 +547,7 @@ static func _slums(g) -> void:
 	_chest(g, 14.6, 30.4, "Ржавый сундук", 28)
 	_loot(g, "coin", 35.4, 38.8, "Обронённый кошель", 14, 0.4, 0.0)
 	_snack(g, 44.0, 38.6, "Котёл похлёбки", "Похлёбка", 12)
-	_knives(g, 27.0, 11.8)
+	_nuts(g, 27.0, 11.8)
 	_hide(g, 5.4, 18.6)
 	_hide(g, 45.4, 19.4)
 	_hide(g, 22.4, 38.6)

@@ -11,8 +11,8 @@ var spent := 0.0
 var worst := 0.0
 var draws := 0.0
 var most := 0
-const ARMS := ["sabre", "knife", "spear", "my_axe", "warhammer", "sickle", "halberd", "shield", "sling", "matchlock", "scatter", "crossbow", "bow", "roll", "clash", "block", "throw", "hurt"]
-const ROW := ["dagger", "kit_sabre", "kit_sabre2", "kit_sabre3", "shamshir", "bulat", "my_pchak", "my_axe", "sickle", "warhammer", "halberd", "sabre", "pchak", "axe", "axe2", "mace", "spear", "shield", "blade_pchak", "blade_sabre", "blade_star", "kick", "throw", "sling", "bow", "crossbow", "matchlock", "scatter"]
+const ARMS := ["sabre", "knife", "spear", "my_axe", "warhammer", "sickle", "halberd", "shield", "sling", "matchlock", "scatter", "crossbow", "bow", "roll", "clash", "block", "hurt"]
+const ROW := ["dagger", "kit_sabre", "kit_sabre2", "kit_sabre3", "shamshir", "bulat", "my_pchak", "my_axe", "sickle", "warhammer", "halberd", "sabre", "pchak", "axe", "axe2", "mace", "spear", "shield", "blade_pchak", "blade_sabre", "blade_star", "kick", "sling", "bow", "crossbow", "matchlock", "scatter"]
 const CUT := 24                     # кадров на оружие в листе: --demo=fx:arms:С,СКОЛЬКО[,город]
 const SPAN := 18                    # кадров на одно оружие
 
@@ -130,13 +130,12 @@ func _arm(g, n: int) -> void:
 	var at := n % CUT
 	var h = g.hero
 	var key := id.rstrip("23")
-	var far: float = {"spear": 104.0, "halberd": 92.0, "sickle": 80.0, "throw": 170.0, "sling": 170.0, "bow": 170.0, "crossbow": 170.0, "matchlock": 170.0, "scatter": 130.0, "shamshir": 84.0}.get(key, 62.0)
+	var far: float = {"spear": 104.0, "halberd": 92.0, "sickle": 80.0, "sling": 170.0, "bow": 170.0, "crossbow": 170.0, "matchlock": 170.0, "scatter": 130.0, "shamshir": 84.0}.get(key, 62.0)
 	if at == 0:
 		h.atk_t = 0.0
 		h.atk_cd = 0.0
 		h.kick_cd = 0.0
 		h.kb = Vector2.ZERO
-		h.knives = 3
 		g.projs = []
 		g.fx.clear()
 		g.juice.clear()
@@ -171,7 +170,7 @@ func _arm(g, n: int) -> void:
 		if at in [3, 5]: _tap(e, at == 3)
 	else:
 		var e := InputEventMouseButton.new()
-		e.button_index = MOUSE_BUTTON_RIGHT if key == "throw" else MOUSE_BUTTON_LEFT
+		e.button_index = MOUSE_BUTTON_LEFT
 		e.position = mm.position
 		if at == 2 or at == (11 if key == "sling" else 4): _tap(e, at == 2)
 
@@ -321,7 +320,7 @@ func film(g, n: int) -> void:
 				g.fx.high.clear()
 				g.fx.marks.clear()
 				g.juice.clear()
-				e.pos = h.pos + Vector2(170 if id in ["sling", "matchlock", "scatter", "crossbow", "bow", "roll", "throw"] else (92 if id in ["spear", "sickle", "halberd"] else 62), 0)
+				e.pos = h.pos + Vector2(170 if id in ["sling", "matchlock", "scatter", "crossbow", "bow", "roll"] else (92 if id in ["spear", "sickle", "halberd"] else 62), 0)
 				e.hp = 30 if id != "sabre" else 2
 				e.dead = false
 				h.combo = 2 if id == "sabre" else 0
@@ -345,10 +344,6 @@ func film(g, n: int) -> void:
 						g.hero.hp = 5
 						g._hurt_hero(1, e.pos)
 						g.god = true
-					"throw":
-						h.knives = 3
-						g.aim_at = to + Vector2(0, -34)
-						g.projs.append({"pos": h.pos + g._shot_dir() * 20.0, "vel": g._shot_dir() * 720.0, "dmg": 1, "own": "hero", "kind": "knife", "life": 1.2, "lift": g.SHOT_LIFT})
 					"clash": g._clash(h.pos + Vector2(34, -40), 0.0)
 					_:
 						if id == "sling":
