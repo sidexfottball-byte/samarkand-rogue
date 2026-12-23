@@ -123,7 +123,11 @@ static func _go(g, what: String, dir: Vector2, to: Vector2, high: float) -> void
 	if what == "landing":
 		return
 	g._noise(h.pos, {"rush": 4.0, "somersault": 3.4, "wallflip": 3.6}[what] * (0.5 if h.sneaking else 1.0) * g._quiet_k(), true)
-	g._sfx("whoosh", null, -9.0 if h.sneaking else -4.0, 0.12)
+	var hush := -6.0 if h.sneaking else 0.0
+	if what == "somersault":
+		g._sfx("roll", null, hush, 0.12)
+	else:
+		g._sfx("sw_light", null, hush, 0.12)
 	g.juice.dust(h.pos, 5, -dir if what != "wallflip" else dir, 1.1, g._dust_col(h.pos))
 	g.fx.roll(g)
 
@@ -155,7 +159,7 @@ static func advance(g, dt: float) -> void:
 			h.pos = l["from"].lerp(l["to"], _air(now, 0.30, 0.82))
 			if was < 0.28 and now >= 0.28:      # толчок: пыль со стены
 				g.juice.dust(h.pos + h.roll_dir * 16.0 + Vector2(0, -36), 4, -h.roll_dir, 0.9, g._dust_col(h.pos))
-				g._sfx("step", null, -3.0, 0.1)
+				g._sfx("step_stone", null, 0.0, 0.1)
 	var touch: float = {"somersault": 0.80, "wallflip": 0.82, "landing": 0.42}.get(h.dodge, 2.0)
 	if not l["down"] and now >= touch:
 		l["down"] = true
@@ -169,13 +173,16 @@ static func _touch(g) -> void:
 	if h.dodge == "landing":
 		var quiet: bool = h.leap.get("quiet", false)
 		g._noise(h.pos, (0.8 if quiet else 6.0) * g._quiet_k(), true)
-		g._sfx("step_soft" if quiet else "thud", null, -4.0 if quiet else -1.0, 0.1)
+		if quiet:
+			g._sfx("step_soft", null, 0.0, 0.1)
+		else:
+			g._sfx("thud", null, 0.0, 0.1)
 		g.juice.dust(h.pos, 3 if quiet else 8, Vector2.ZERO, 0.8 if quiet else 1.4, g._dust_col(h.pos))
 		if not quiet:
 			g.fx.ring_dust(h.pos, 8, 110.0)
 			g.juice.bump(Vector2.DOWN, 3.0)
 		return
-	g._sfx("step_soft" if h.sneaking else "thud", null, -10.0, 0.15)
+	g.ears.hero_step(g)
 	g.juice.dust(h.pos, 4, Vector2.ZERO, 1.0, g._dust_col(h.pos))
 
 
