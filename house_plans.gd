@@ -426,6 +426,50 @@ func _paint_roofs(im: Image) -> void:
 		F.box(im, a.x, a.y + s.y - 6, s.x, 6, F.tone(tone, 0.2))
 		F.box(im, a.x + 20, a.y + 18, 26, 18, F.tone(tone, -0.3))       # лаз на крышу
 		F.box(im, a.x + 22, a.y + 20, 22, 14, Color("241a22"))
+		# торцы балок под краем, осыпавшаяся глина
+		for x in range(a.x + 8, a.x + s.x - 6, 14):
+			F.box(im, x, a.y + s.y + 6, 5, 5, F.tone(F.BEAM, -0.05))
+			F.box(im, x, a.y + s.y + 11, 5, 2, F.tone(tone, -0.6))
+		for n in 5:
+			var bx := a.x + 10 + int(F.h(n, k, 7) * (s.x - 30))
+			var by := a.y + s.y + 56 + int(F.h(k, n, 9) * 40)
+			for q in 3:
+				F.box(im, bx + (q % 2) * 4, by + q * 4, 9, 3, F.tone(tone, -0.3))
+		_roof_stuff(im, a, s, k, tone)
+
+
+# что сушат и держат на крыше: ковёр, урюк на ткани, дрова, глиняные трещины. Через всё можно бежать
+func _roof_stuff(im: Image, a: Vector2i, s: Vector2i, k: int, tone: Color) -> void:
+	for n in 3:
+		var x := a.x + 20 + int(F.h(n, k, 31) * (s.x - 50))
+		var y := a.y + 40 + int(F.h(k, n, 33) * (s.y - 60))
+		for q in 9:
+			im.set_pixel(x + q, y + int(F.h(q, n, k) * 3.0), F.tone(tone, -0.3))
+	var p := a + Vector2i(s.x - 58, 16)
+	match k % 3:
+		0:      # ковёр
+			F.box(im, p.x, p.y, 40, 26, Color("5a2226"))
+			F.box(im, p.x + 2, p.y + 2, 36, 22, Color("a8383a"))
+			F.box(im, p.x + 5, p.y + 5, 30, 16, Color("2f5a72"))
+			for q in 4:
+				F.box(im, p.x + 8 + q * 7, p.y + 10, 4, 6, Color("e0b458"))
+			for q in 10:
+				F.box(im, p.x + q * 4, p.y + 26, 2, 2, Color("e8dcc0"))
+		1:      # урюк сохнет на ткани
+			F.box(im, p.x, p.y, 38, 24, F.tone(Color("d8ccb0"), -0.25))
+			F.box(im, p.x, p.y, 37, 23, Color("d8ccb0"))
+			for u in 8:
+				for v in 5:
+					if F.h(u, v, k) > 0.18:
+						var c := Color("e08a34").lerp(Color("c8642a"), F.h(v, u, 5))
+						F.box(im, p.x + 3 + u * 4, p.y + 3 + v * 4, 3, 3, c)
+						im.set_pixel(p.x + 3 + u * 4, p.y + 3 + v * 4, F.tone(c, 0.3))
+		2:      # дрова на зиму
+			for v in 3:
+				for u in 5 - v:
+					F.box(im, p.x + u * 8 + v * 4, p.y + 16 - v * 7, 7, 7, Color("4a2e1e"))
+					F.box(im, p.x + u * 8 + v * 4 + 1, p.y + 17 - v * 7, 5, 5, Color("a87848"))
+					F.box(im, p.x + u * 8 + v * 4 + 3, p.y + 19 - v * 7, 2, 2, Color("6a4428"))
 
 
 func _tile(im: Image, what: String, p: Dictionary, x: int, y: int) -> void:

@@ -764,6 +764,7 @@ static func over(g) -> void:
 	show = {}
 	_gate(g, false)
 	_door_open(g, true)
+	g._say("Ворота и дверь открыты. Устоз Каландар ставит на новый круг.", 4.0)
 	g._save()
 
 
@@ -1020,12 +1021,14 @@ static func draw_high(g, c: CanvasItem) -> void:
 static func draw_hud(g, c: CanvasItem, f: Font) -> void:
 	if not mob.is_empty() and not mob.has("grab"):
 		var n: int = mob["foes"].filter(func(e): return not e.dead and not e.gone).size()
-		c.draw_string(f, Vector2(0, 168), "Гильдия: %d" % n, HORIZONTAL_ALIGNMENT_CENTER, 1280, 18, Color("ffb07a"))
+		Talk.Frame.panel(c, Rect2(555, 116, 170, 34), 0.94)
+		c.draw_string(f, Vector2(0, 139), "Гильдия: %d" % n, HORIZONTAL_ALIGNMENT_CENTER, 1280, 17, Color("ffb07a"))
 	if hunt.get("step", "") == "run":
 		var k := clampf(1.0 - hunt["t"] / RUN_T, 0.0, 1.0)
+		Talk.Frame.panel(c, Rect2(520, 116, 240, 56), 0.94)
 		c.draw_rect(Rect2(540, 150, 200, 12), Color(0, 0, 0, 0.6))
 		c.draw_rect(Rect2(542, 152, 196 * k, 8), Color("ff9a5a"))
-		c.draw_string(f, Vector2(0, 144), "Свистнет своих", HORIZONTAL_ALIGNMENT_CENTER, 1280, 15, Color("ffe0b0"))
+		c.draw_string(f, Vector2(0, 141), "Свистнет своих", HORIZONTAL_ALIGNMENT_CENTER, 1280, 15, Color("ffe0b0"))
 	if show.is_empty() or show["end"]:
 		return
 	var rows := [["Ты", show["me"], has_cup(g)]]
@@ -1034,7 +1037,7 @@ static func draw_hud(g, c: CanvasItem, f: Font) -> void:
 	var top := 1.0
 	for r in rows:
 		top = maxf(top, r[1])
-	var box := Rect2(470, 12, 340, 34 + rows.size() * 20)
+	var box := Rect2(12, 112, 340, 34 + rows.size() * 20)
 	Talk.Frame.panel(c, box, 0.94)
 	c.draw_string(f, box.position + Vector2(0, 24), "Кубок   %d с" % maxi(0, ceili(ROUND - maxf(0.0, show["t"]))), HORIZONTAL_ALIGNMENT_CENTER, box.size.x, 17, Color("ffe08a"))
 	for i in rows.size():

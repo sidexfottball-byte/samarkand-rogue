@@ -129,6 +129,16 @@ func _step(line: String) -> void:
 			if w[1] == "come": U.come(g)
 			elif w[1] == "run": U._quarrel(g)
 			elif w[1] == "call": U._call(g, U.hunt["e"])
+			elif w[1] == "last":
+				g.hero.inv_t = 0.0
+				U.grab(g, 99)
+			elif w[1] == "home":
+				U.respect = 3
+				g.hero.coins = 60
+				g.houses.enter(g, U.home(g))
+			elif w[1] == "win":
+				U.show["me"] = 60.0
+				U.show["t"] = 59.0
 			elif w[1] == "duel":
 				U.forced = true
 				g.houses.enter(g, U.home(g))

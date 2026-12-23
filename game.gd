@@ -6087,7 +6087,8 @@ func _draw_world() -> void:
 		if not e.dead and e.stun <= 0.0 and _in_view(e.pos, 500.0) and e.type != "citizen" and not e.straw and not e.job.has("brain"):
 			if e.type == "merchant" and e.state != "watch":
 				continue
-			_draw_cone(e)
+			if not (e.job.has("from_roof") and e.state == "chase"):      # толпа гильдии и так тебя видит
+				_draw_cone(e)
 	# с тутовника видны маршруты обходов стражи
 	if _in_cover() and hero.hide["kind"] == "tree":
 		for e: Enemy in enemies:
@@ -7160,7 +7161,7 @@ func draw_hud(c: CanvasItem) -> void:
 	if lvl.key == "deep":
 		deep.draw_hud(self, c)
 	elif chasing > 0:
-		c.draw_string(f, Vector2(0, 140 if hs != "" or lvl.key == "school" else 108), "ПОГОНЯ", HORIZONTAL_ALIGNMENT_CENTER, 1280.0, 26, Color("ff5a4a"))
+		c.draw_string(f, Vector2(0, 140 if hs != "" or lvl.key == "school" else 108), "" if not Guild.show.is_empty() else "ПОГОНЯ", HORIZONTAL_ALIGNMENT_CENTER, 1280.0, 26, Color("ff5a4a"))
 	# сообщение: одно, самое свежее, внизу между панелями
 	if mode == "play" and not msgs.is_empty() and Talk.on == null:
 		var m: Dictionary = msgs[msgs.size() - 1]
