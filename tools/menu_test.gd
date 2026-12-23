@@ -45,6 +45,15 @@ func _ok(name: String, good: bool, what = "") -> void:
 func _wait(secs: float) -> void:
 	for k in maxi(1, int(secs * 60.0)):
 		await process_frame
+		_film()
+
+
+# ролик пролога здесь не смотрим: закрываем, дальше идёт та же сцена словами
+var films := []
+func _film() -> void:
+	if is_instance_valid(g) and g.story_video != null:
+		films.append(g.story_video.story_id)
+		g._finish_movie(false)
 
 
 func _until(what: Callable, secs: float) -> bool:
@@ -52,6 +61,7 @@ func _until(what: Callable, secs: float) -> bool:
 		if what.call():
 			return true
 		await process_frame
+		_film()
 	return what.call()
 
 

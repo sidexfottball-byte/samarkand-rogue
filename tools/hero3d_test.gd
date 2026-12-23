@@ -80,7 +80,8 @@ static func _people(g, H) -> bool:
 		if who == "archer": need.append("smooth_drawbow")
 		if who == "citizen2": need += ["prowl", "sneak", "pick"]
 		if who == "guard":
-			for anim in H.Grips.HAND: need.append(anim)
+			for anim in H.Grips.HAND:
+				if not anim in ["mount", "cling", "plunge", "drive", "spur"]: need.append(anim)      # верхом на големе сидит только вор
 		for anim in need:
 			for dir in ["down", "se", "right", "ne", "up", "left"]:
 				var seen := {}

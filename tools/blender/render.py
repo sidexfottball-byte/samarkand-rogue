@@ -167,7 +167,9 @@ for name in names:
         for row, (d, yaw) in enumerate(DIRS.items()):
             (v, nn, c, ids, f), grip, face = swap if d in ("down", "se") else plain
             if name == "die" and fr: yaw = 90 if fr == 2 else (yaw + 90) / 2      # лежит всегда боком к нам
-            R = rz(radians(yaw)); cells[row, fr] = (face, R)
+            R = rz(radians(yaw))
+            if name in moves.TILT: R = body.ry(moves.TILT[name] * (2 * fr / (n - 1) - 1)) @ R      # крен вбок по экрану, ступни на месте
+            cells[row, fr] = (face, R)
             v2, n2 = v @ R.T, nn @ R.T
             shift = v3(fr * PAD, 0, 0) - UP * row * PAD
             for box, x in zip(parts, (v2 + shift, c, np.stack([(n2 @ LIGHT) * .5 + .5, ids / 16.0, (v2 @ VIEW) / DEEP + .5], 1), ids, f + at, np.stack([n2[:, 0] * .5 + .5, (n2 @ UP) * .5 + .5, ids * 0.0], 1))): box.append(x)

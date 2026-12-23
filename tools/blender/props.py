@@ -628,9 +628,28 @@ def pigeon(s, k):
             for u in np.linspace(0, 1, 8): fold = up - .55 * cos(a) * u; y = -e * (1.4 + 11 * u * cos(fold)); zz = z + 1 + 11 * u * sin(fold); P.append([v3(x0, y, zz) for x0 in (3.0 - 3.4 * u, 1 - 2.6 * u, -1.6 - 2.6 * u, -4.2 - 1.8 * u)]); C.append([tone(body, .1 - .25 * u), body, tone(body, -.1), dark if u < .8 else tone(dark, -.3)])
             s.sheet(P, C)
 
+def weak_wall(s, k):
+    """слабое место в стене подземелья: перекошенная кладка, в щелях тёплый свет; второй кадр — пролом с нишей"""
+    g = [rgb(q) for q in ("6f6a80", "807a90", "5f5a72")]; H = 38; W = 17.5
+    s.box(-W, W, 1, 3, 0, H, rgb("33293a") if not k else DARKIN, PLAIN)
+    if k: s.box(-10, 10, .4, 1, 2, 27, rgb("0e0914"), PLAIN); s.box(-9, 9, -.2, .6, 2, 9, rgb("3a2230"), PLAIN); s.box(-7, 7, -.8, .2, 2, 5, rgb("6a3a2c"), PLAIN)
+    for j in range(7):
+        z = j * 5.5
+        for q in range(-3, 4):
+            x = q * 9 + (4.5 if j % 2 else 0); a, b = max(-W, x - 4.2), min(W, x + 4.2); u = h2(x, z, 5)
+            if b - a < 2: continue
+            hole = (x / 11.5) ** 2 + ((z - 14) / 16.0) ** 2
+            if k and hole < 1.0 + .3 * (u - .5): continue
+            out = (.2 + 2.6 * u) * (1 if hole < 1.3 else .3); s.box(a + .3 * u, b - .3 * (1 - u), -1.6 - out, 1, z + .3 + .7 * u * (hole < 1.3), z + 5.0, tone(g[int(u * 3) % 3], (u - .5) * .3), STONE)
+    if not k:
+        for P in ([(-9, 4), (-5, 10), (-7, 16), (-1, 21), (-3, 27), (2, 33)], [(-5, 10), (2, 12), (7, 8)], [(-1, 21), (6, 23), (10, 29)]):
+            s.tube([v3(x, -4.6, z) for x, z in P], [.55] * len(P), rgb("ff9a3a"), GLOW, n=5)
+    for q in range(9 if k else 4): u, w = h2(q, 1., 9), h2(q, 2., 9); s.box(-15 + 30 * u - 2, -15 + 30 * u + 2 + 2 * w, -7 - 3 * w, -4, 0, 2 + 3 * w, tone(g[q % 3], (w - .5) * .3), STONE)
+BATCH.update({"weak_wall": (44, 44, 2)})
+
 BATCH.update({"puff": (28, 28, 10), "flame": (18, 28, 8), "leaf": (11, 11, 40), "splash": (24, 14, 6), "pigeon": (26, 24, 36)})
 AIR = ("puff", "flame", "leaf", "splash", "pigeon")
-TILT = {"puff": 0, "flame": 0, "leaf": 20, "splash": 26, "pigeon": 28, "hatch": 62, "tut": 17, "anar": 17, "fountain": 20, "arch2": 17, "arch3": 17, "darvoza": 17, "house_door": 17, "h_door_poor": 17, "h_door_rich": 17, "mill": 14, "f_tahta": 30, "suzani": 24, "h_topchan": 30, "h_blanket": 40, "cushion": 42}
+TILT = {"weak_wall": 12, "puff": 0, "flame": 0, "leaf": 20, "splash": 26, "pigeon": 28, "hatch": 62, "tut": 17, "anar": 17, "fountain": 20, "arch2": 17, "arch3": 17, "darvoza": 17, "house_door": 17, "h_door_poor": 17, "h_door_rich": 17, "mill": 14, "f_tahta": 30, "suzani": 24, "h_topchan": 30, "h_blanket": 40, "cushion": 42}
 SCALE = {"h_hearth": (1, 1, .94), "plant": (1, .7, 1), "urn": (1, .7, .97), "kumgan": (1, .7, 1), "tandir": (1, .9, .92), "arch2": (1, 1, .97), "arch3": (1, 1, .97), "tut": (.95, .95, .92), "anar": (.95, .95, .92), "fountain": (1, 1, .84), "throne": (1, 1, .87), "kazan": (.88, .88, .88), "hay": (.95, .95, .88), "candle": (1, 1, .88), "cart": (.95, 1, .95), "lampstand": (1, 1, .97), "cushion": (.95, 1, 1)}
 if __name__ == "__main__":
     quick = "--quick" in only; only = [q for q in only if q != "--quick"]; note = os.path.join(folder, "info.gd"); info = json.loads(open(note).read().split("ALL := ")[1]) if os.path.exists(note) else {}

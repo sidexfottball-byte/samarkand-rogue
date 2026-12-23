@@ -40,6 +40,15 @@ func _key(code: int, secs := 0.06) -> void:
 func _wait(secs: float) -> void:
 	for k in maxi(1, int(secs * 60.0)):
 		await process_frame
+		_film()
+
+
+# ролик пролога здесь не смотрим: закрываем, дальше идёт та же сцена словами
+var films := []
+func _film() -> void:
+	if is_instance_valid(g) and g.story_video != null:
+		films.append(g.story_video.story_id)
+		g._finish_movie(false)
 
 
 # ждать, пока сбудется, не дольше стольких секунд
@@ -48,6 +57,7 @@ func _until(what: Callable, secs: float) -> bool:
 		if what.call():
 			return true
 		await process_frame
+		_film()
 	return what.call()
 
 
@@ -84,6 +94,7 @@ func _go() -> void:
 	await _wait(0.6)
 	# клавиша, которой нажали «Начать», не листает пролог
 	_ok("prologue", g.scene != null and g.scene["id"] == "prologue" and int(g.scene["i"]) == 0, g.scene)
+	_ok("film", "prologue" in films, films)
 	await _read()
 	await _wait(0.5)
 	_ok("lessons", g.school.active and g.lvl.key == "school" and g.town == null and _stands(), [g.lvl.key, g.hero.pos / TS])

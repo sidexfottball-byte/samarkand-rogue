@@ -300,6 +300,7 @@ func quarry(g, e, dt: float) -> Vector2:
 	var d: float = e.pos.distance_to(h.pos)
 	var sees: bool = d < 105.0 and not (h.sneaking and absf(angle_difference(e.face, (h.pos - e.pos).angle())) > 1.9)
 	sees = sees or (lit(h) or g._light_at(h.pos) > 0.34) and g._los(e.pos, h.pos)
+	sees = sees or h.ride != null          # верхом на раскалённом големе не спрячешься
 	sees = sees or d < 260.0 and (h.atk_t > 0.0 or h.moving and not h.sneaking or h.roll_t > 0.0) or e.flash > 0.0
 	if sees or not j.has("seen"):
 		j["seen"] = h.pos
