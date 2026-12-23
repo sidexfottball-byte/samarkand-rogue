@@ -124,6 +124,19 @@ func _step(line: String) -> void:
 					break
 			g.town.last_at = Vector2(-1e6, -1e6)
 		"rob": g.Works.begin(g)
+		"guild":     # guild come|call|duel|roofs — чужой вор, толпа, круг, побег
+			var U = g.Guild
+			if w[1] == "come": U.come(g)
+			elif w[1] == "run": U._quarrel(g)
+			elif w[1] == "call": U._call(g, U.hunt["e"])
+			elif w[1] == "duel":
+				U.forced = true
+				g.houses.enter(g, U.home(g))
+				U.forced = false
+				U.duel(g, true)
+			elif w[1] == "roofs":
+				U.strip(g)
+				U.roofs(g)
 		"goods":     # goods сколько — товар в лавку
 			for k in int(w[1]):
 				g.Yard.lots[0]["shop"]["goods"].append(g.Shop.ware(g, ["kumgan", "atlas", "lagan", "suzani", "farfor", "gilam"][k % 6], false))

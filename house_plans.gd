@@ -12,6 +12,7 @@ const WALLS := {
 	"bath": {"void": Color("070c10"), "wall1": Color("9fb9bd"), "wall2": Color("8faab0"), "mortar": Color("5d7a84"), "cornice": Color("cfe0de"), "band1": Color("1f6f9a"), "band2": Color("e8f2ee"), "trim": Color("59b9c4"), "niche": false},
 }
 const MINE := {"void": Color("0b0809"), "wall1": Color("c0905f"), "wall2": Color("ad7f54"), "mortar": Color("7a5538"), "cornice": Color("94623e"), "band1": Color("8f4a34"), "band2": Color("d8b98a"), "trim": Color("a87444"), "niche": false}
+const LAIR := {"void": Color("090608"), "wall1": Color("6e4a3a"), "wall2": Color("5e3e32"), "mortar": Color("3a2620"), "cornice": Color("7a5240"), "band1": Color("8f2f34"), "band2": Color("c89a5a"), "trim": Color("a87444"), "niche": false}
 const TRADES := ["clay", "coins", "tea", "loom", "books", "garden"]     # ремесло: порядок как в streets.HOMES
 
 var kind := "poor"
@@ -44,6 +45,8 @@ func draft(what: String, seed_n: int, work := "") -> void:
 		"tea": _tea()
 		"bath": _bath()
 		"mine": _yard()
+		"guild": _lair()
+		"roofs": _roofs()
 	_settle()
 	def = {"rooms": rooms, "halls": halls, "carpets": [], "gate": Vector2i(-9, -9), "start": exit_at, "bell": Vector2(-9, -9), "brick": [], "pish": []}
 
@@ -118,6 +121,20 @@ func _yard() -> void:
 	_room(0, 0, 26, 15, "yard", OPEN)
 	halls.append([12, 15, 2, 1])
 	exit_at = Vector2(13.0, 15.72)
+
+
+# логово гильдии: один большой зал, круг и толпу ставит guild.gd
+func _lair() -> void:
+	_room(0, 0, 30, 19, "clay")
+	halls.append([14, 19, 2, 1])
+	exit_at = Vector2(15.0, 19.72)
+
+
+# побег: крыши через проулки, спуск на последней
+func _roofs() -> void:
+	for r in load("res://guild.gd").ROOFS:
+		_room(r[0], r[1], r[2], r[3], "roof", OPEN)
+	exit_at = Vector2(rooms[-1][0] + 6.4, rooms[-1][1] + 2.6)
 
 
 # глиняный дом: одна комната с печью и, может быть, чулан или спальня
@@ -329,9 +346,13 @@ func build() -> void:
 func _paint() -> Image:
 	_busy.lock()
 	var N := F.T
-	var p: Dictionary = MINE if kind == "mine" else WALLS[kind]
+	var p: Dictionary = MINE if kind == "mine" else (LAIR if kind in ["guild", "roofs"] else WALLS[kind])
 	var im := Image.create(W * N, H * N, false, Image.FORMAT_RGBA8)
 	im.fill(p["void"])
+	if kind == "roofs":
+		_paint_roofs(im)
+		_busy.unlock()
+		return im
 	for k in rooms.size():
 		var r: Array = rooms[k]
 		var px := Rect2i(r[0] * N, r[1] * N, r[2] * N, r[3] * N)
@@ -374,6 +395,37 @@ func _paint() -> Image:
 	_wall_shadows(im)
 	_busy.unlock()
 	return im
+
+
+# ночные крыши: плоская глина с бортиком, под ней тёмный фасад с окнами, внизу проулок
+func _paint_roofs(im: Image) -> void:
+	var N := F.T
+	for y in H * N:
+		F.box(im, 0, y, W * N, 1, Color("1a1826").lerp(Color("2a2230"), float(y) / (H * N)))
+	for k in rooms.size():
+		var r: Array = rooms[k]
+		var a := Vector2i(r[0], r[1]) * N
+		var s := Vector2i(r[2], r[3]) * N
+		var tone: Color = [Color("b08458"), Color("a87a50"), Color("b88c62")][k % 3]
+		# фасад вниз до самого проулка
+		F.box(im, a.x, a.y + s.y, s.x, H * N - a.y - s.y, F.tone(tone, -0.42))
+		F.box(im, a.x, a.y + s.y, s.x, 5, F.tone(tone, -0.2))
+		for w in range(a.x + 18, a.x + s.x - 22, 40):
+			F.box(im, w, a.y + s.y + 24, 16, 24, Color("1c1420"))
+			F.box(im, w + 2, a.y + s.y + 26, 12, 20, Color("e8a04a") if (w + k) % 3 == 0 else Color("2c2434"))
+			F.box(im, w + 7, a.y + s.y + 26, 2, 20, Color("1c1420"))
+		for y in range(a.y, a.y + s.y):
+			for x in range(a.x, a.x + s.x):
+				var n := F.h(x / 3, y / 2, 21 + k) * 0.6 + F.h(x, y, 4) * 0.4
+				im.set_pixel(x, y, F.tone(tone, (n - 0.5) * 0.12))
+		# бортик
+		F.box(im, a.x, a.y, s.x, 6, F.tone(tone, 0.16))
+		F.box(im, a.x, a.y + 6, s.x, 3, F.tone(tone, -0.26))
+		for x in [a.x, a.x + s.x - 5]:
+			F.box(im, x, a.y, 5, s.y, F.tone(tone, 0.12))
+		F.box(im, a.x, a.y + s.y - 6, s.x, 6, F.tone(tone, 0.2))
+		F.box(im, a.x + 20, a.y + 18, 26, 18, F.tone(tone, -0.3))       # лаз на крышу
+		F.box(im, a.x + 22, a.y + 20, 22, 14, Color("241a22"))
 
 
 func _tile(im: Image, what: String, p: Dictionary, x: int, y: int) -> void:

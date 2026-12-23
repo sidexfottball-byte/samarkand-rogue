@@ -541,6 +541,30 @@ static func _thing(kind: String) -> Image:
 				F.box(i, 32, 14 + k * 5, 6, 2, Color("a8283c"))
 			F.box(i, 1, 5, 44, 4, F.tone(F.WOOD, 0.16))
 			return i
+		"cup":
+			var i := F.blank(26, 30)
+			F.box(i, 7, 25, 12, 3, F.tone(F.GOLD, -0.2))
+			F.box(i, 11, 19, 4, 7, F.tone(F.GOLD, -0.08))
+			for y in 14:
+				var w := int(8.5 - 0.034 * y * y)
+				F.box(i, 13 - w, 5 + y, w * 2, 1, F.tone(F.GOLD, 0.1 - 0.014 * y))
+				F.box(i, 13 - w + 2, 5 + y, 2, 1, F.tone(F.GOLD, 0.45))
+			F.box(i, 4, 4, 18, 2, F.tone(F.GOLD, 0.35))
+			for s in [3, 21]:
+				F.box(i, s, 7, 2, 7, F.tone(F.GOLD, 0.05))
+			F.ell(i, 13, 11, 2.2, 2.2, Color("c8283c"))
+			F.ell(i, 12.4, 10.4, 0.8, 0.8, Color("ffb0b0"))
+			return i
+		"guild_mark":
+			# медная бляха: рука и монета
+			var i := F.blank(26, 26)
+			F.ell(i, 13, 13, 11, 11, Color("6a3b30"))
+			F.ell(i, 13, 13, 9.6, 9.6, Color("b06a40"))
+			F.box(i, 8, 12, 10, 8, Color("3a2418"))
+			for k in 4:
+				F.box(i, 8 + k * 3 - (1 if k == 3 else 0), 7 + absi(k - 1), 2, 7, Color("3a2418"))
+			F.ell(i, 13, 15, 2.6, 2.6, F.GOLD)
+			return i
 		"hole":
 			var i := F.blank(40, 44)
 			for k in 12:

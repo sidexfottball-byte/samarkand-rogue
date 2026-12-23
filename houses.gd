@@ -16,8 +16,9 @@ const Caravan := preload("res://caravan.gd")
 const Yard := preload("res://yard.gd")
 const Shop := preload("res://shop.gd")
 const Works := preload("res://works.gd")
+const Guild := preload("res://guild.gd")
 
-const NAMES := {"poor": "Дом бедняка", "upper": "Дом с балаханой", "rich": "Дом богача", "tea": "Чайхана", "bath": "Баня", "mine": "Твой двор", "site": "Стройка", "ruin": "Разбитый дом"}
+const NAMES := {"poor": "Дом бедняка", "upper": "Дом с балаханой", "rich": "Дом богача", "tea": "Чайхана", "bath": "Баня", "mine": "Твой двор", "site": "Стройка", "ruin": "Разбитый дом", "guild": "Дом гильдии воров", "roofs": "Крыши Трущоб"}
 # вид дома может задать фасад (city.gd: kind, door): тогда снаружи и внутри одно и то же, а дверь уже нарисована
 const LOOKS := {"poor": "poor", "balahana": "upper", "town": "upper", "rich": "rich", "tea": "tea", "bath": "bath"}
 const DOORS := {"poor": "door_poor", "rich": "door_rich", "tea": "door_tea", "bath": "door_bath"}
@@ -178,6 +179,7 @@ func settle(g) -> void:
 	for id in by_cell:
 		_share(id, by_cell[id])
 	Yard.mark(g, doors)
+	Guild.mark(doors)
 	Works.mark(g, doors)
 	for d in doors:
 		var k := _spot_key(d["at"])
@@ -242,6 +244,8 @@ func draw_street(g, c: CanvasItem) -> void:
 						Pix.spr(c, "house_door", foot, 3)
 				if d["kind"] == "mine":
 					Yard.draw_door(g, c, d, foot)
+				elif d["kind"] == "guild":
+					Guild.draw_door(c, foot)
 				elif d["kind"] in ["site", "ruin"]:
 					Works.draw_door(g, c, d, foot)
 				if d["kind"] == "bath" and Pix.Props.has("puff"):
@@ -280,7 +284,7 @@ func liked(id := "") -> int:
 
 
 func enter(g, d: Dictionary, by_roof := false) -> void:
-	if g.town == null or on or d["kind"] == "mine" and Yard.offer(g, d) or Works.door(g, d):
+	if g.town == null or on or d["kind"] == "mine" and Yard.offer(g, d) or Works.door(g, d) or Guild.door(g, d):
 		return
 	var h = g.hero
 	var after := _chasers(g, 420.0, d["at"] if by_roof else Vector2.INF)
@@ -335,6 +339,8 @@ func enter(g, d: Dictionary, by_roof := false) -> void:
 	g.title_t = 0.0
 	if d["kind"] == "mine":
 		Yard.enter(g)
+	elif d["kind"] == "guild":
+		Guild.enter(g)
 	g._bake_light()
 	_dry(g)
 	g._sfx("door", null, 0.0)
@@ -346,6 +352,8 @@ func enter(g, d: Dictionary, by_roof := false) -> void:
 		else:
 			cop_t = 3.0
 			g._say("Стража видела, куда ты нырнул!", 3.0)
+	elif d["kind"] in ["mine", "guild", "roofs"]:
+		pass
 	elif d["kind"] == "bath":
 		g._say("В бане все без оружия: банщик забрал твоё.", 3.5)
 	elif d["kind"] == "tea" and g._clock_is_day():
@@ -460,6 +468,7 @@ const FLAT := ["sill", "cloth", "bed", "rug", "board", "pool", "hauz"]
 func draw_low(g, c: CanvasItem) -> void:
 	if home["kind"] == "mine":
 		Yard.draw_floor(g, c)
+	Guild.draw_low(g, c)
 	for f in flat:
 		Art.spr(c, f[1], f[0]["pos"] + Vector2(0, f[2]), int(f[0].get("frame", 0)))
 		if f[1] in ["pool", "hauz"]:
@@ -716,6 +725,9 @@ func _free_way(g) -> void:
 
 
 func _exit(g) -> void:
+	if home["kind"] == "roofs":
+		Places._use(g, "ladder_top", plan.exit_at.x, plan.exit_at.y, [], "Спуститься в переулок", func(gm, _p): Guild.down(gm, true))
+		return
 	var p := Places._use(g, "sill", plan.exit_at.x, plan.exit_at.y + 0.2, [], "Выйти на улицу", func(gm, _p): leave(gm))
 	p["draw"] = _nothing
 	flat.append([p, "sill", 2.0])
@@ -894,7 +906,7 @@ func _man(g, style: String, at: Vector2, step: String, role: String):
 
 
 func _people(g) -> void:
-	if home["kind"] == "mine":
+	if home["kind"] in ["mine", "guild", "roofs"]:
 		return
 	var day: bool = g._clock_is_day()
 	var kind: String = home["kind"]
@@ -1117,7 +1129,7 @@ func hear(g, at: Vector2, tiles: float) -> void:
 
 # чужой ли это дом прямо сейчас: чайхана и баня днём для всех
 func private(g) -> bool:
-	return home["kind"] != "mine" and not (home["kind"] == "bath" or home["kind"] == "tea" and g._clock_is_day())
+	return not home["kind"] in ["mine", "guild", "roofs"] and not (home["kind"] == "bath" or home["kind"] == "tea" and g._clock_is_day())
 
 
 func _host_says(g, line: String) -> void:
@@ -1332,6 +1344,9 @@ func update(g, dt: float) -> void:
 	in_t += dt
 	if home.get("kind", "") == "mine":
 		Shop.update(g, dt)
+	Guild.update(g, dt)
+	if home.is_empty():
+		return
 	var h = g.hero
 	g.hero.hush = g.hero.calm * g.runes.hush(g)
 	g.runes.update(g, dt)
@@ -1421,6 +1436,7 @@ func _busy(e) -> bool:
 func draw_high(g, c: CanvasItem) -> void:
 	if home["kind"] == "mine":
 		Yard.draw_high(g, c)
+	Guild.draw_high(g, c)
 	if home["kind"] != "bath":
 		return
 	if Pix.Props.has("puff"):

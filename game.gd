@@ -645,6 +645,7 @@ const Yard := preload("res://yard.gd")
 const Shop := preload("res://shop.gd")
 const Works := preload("res://works.gd")
 const Mask := preload("res://mask.gd")
+const Guild := preload("res://guild.gd")
 const Dress := preload("res://dress.gd")
 var dress = Dress.new()                            # наряды по сюжету
 var bounty = preload("res://bounty.gd").new()      # награда за голову и плакаты
@@ -742,6 +743,7 @@ func _ready() -> void:
 		Mate.restore(null)
 		Yard.restore(null)
 		Works.restore(null)
+		Guild.restore(null)
 		Fest.restore(null)
 		Dwellers.restore(null)
 		Guide.restore(null)
@@ -1145,6 +1147,7 @@ func _apply_save(d: Dictionary) -> bool:
 	Mate.restore(d.get("mate", null))
 	Yard.restore(d.get("yard", null))
 	Works.restore(d.get("works", null))
+	Guild.restore(d.get("guild", null))
 	seized = d["seized"] if d.get("seized") is Dictionary else {}
 	return true
 
@@ -1156,7 +1159,7 @@ func _save() -> void:
 		return      # файл не прочитался: пустой игрой его не затираем
 	if mode == "lair":
 		_remember_stock_hand()
-	var data := JSON.stringify({"streets": streets.data(), "houses": houses.data(), "tutor": tutor.data(), "bank": bank + den.pending_price, "walls": wall_known, "own_purse": own_purse, "guests": guests, "runs": runs, "up": up, "day": daytime, "blades": blades_own, "scripts": scripts, "hunger": hunger, "clock": clock, "day_n": day_n, "rooms": rooms_open, "furn": furn_stock, "placed": placed, "rested": rested, "clothes": clothes_own, "worn": worn, "stash": stash, "heat": heat, "bounty": bounty.data(), "dress": dress.data(), "weak": Weak.data(), "mate": Mate.data(), "yard": Yard.data(), "works": Works.data(), "seized": seized, "museum": museum.data(), "hot_stock": hot_stock, "hot_slots": hot_slots, "jail": jail, "beds": beds, "pantry": pantry, "garden_day": garden_day, "pen": _pen_with_walkers(), "dest": dest, "first_out": first_out, "seen": places_seen, "name": hero_name, "story": story, "diff": difficulty, "kit": kit, "kits": kits_own, "inv": stock_inv, "inventory_hand": stock_hand, "larder": larder, "furn_pos": furn_pos,"hall_v2":true, "decor": decor.slice(0, decor.size() - (1 if den.pending_price > 0 else 0)), "sling_start": true, "inspect": _inspect_data(), "smith": smithy.data(), "runes": runes.data(), "strangers": Strangers.data(), "fest": Fest.data(), "dwellers": Dwellers.data(), "guide": Guide.data(), "night": night.data()})
+	var data := JSON.stringify({"streets": streets.data(), "houses": houses.data(), "tutor": tutor.data(), "bank": bank + den.pending_price, "walls": wall_known, "own_purse": own_purse, "guests": guests, "runs": runs, "up": up, "day": daytime, "blades": blades_own, "scripts": scripts, "hunger": hunger, "clock": clock, "day_n": day_n, "rooms": rooms_open, "furn": furn_stock, "placed": placed, "rested": rested, "clothes": clothes_own, "worn": worn, "stash": stash, "heat": heat, "bounty": bounty.data(), "dress": dress.data(), "weak": Weak.data(), "mate": Mate.data(), "yard": Yard.data(), "works": Works.data(), "guild": Guild.data(), "seized": seized, "museum": museum.data(), "hot_stock": hot_stock, "hot_slots": hot_slots, "jail": jail, "beds": beds, "pantry": pantry, "garden_day": garden_day, "pen": _pen_with_walkers(), "dest": dest, "first_out": first_out, "seen": places_seen, "name": hero_name, "story": story, "diff": difficulty, "kit": kit, "kits": kits_own, "inv": stock_inv, "inventory_hand": stock_hand, "larder": larder, "furn_pos": furn_pos,"hall_v2":true, "decor": decor.slice(0, decor.size() - (1 if den.pending_price > 0 else 0)), "sling_start": true, "inspect": _inspect_data(), "smith": smithy.data(), "runes": runes.data(), "strangers": Strangers.data(), "fest": Fest.data(), "dwellers": Dwellers.data(), "guide": Guide.data(), "night": night.data()})
 	# пишем рядом и подменяем: свет погас посреди записи — старое сохранение цело
 	var f := FileAccess.open(save_path + ".new", FileAccess.WRITE)
 	if f == null:
@@ -3104,6 +3107,7 @@ func _update_play(dt: float) -> void:
 	Yard.input(self, dt)
 	Shop.tick(self)
 	Mask.update(self)
+	Guild.input(self, dt)
 	_update_hero(dt)
 	parkour.update(self)
 	torch.update(self, dt)
@@ -3122,6 +3126,7 @@ func _update_play(dt: float) -> void:
 		Prowl.update(self, dt)
 		Shop.street(self, dt)
 		Works.update(self, dt)
+		Guild.street(self, dt)
 	elif lvl.key == "deep":
 		deep.update(self, dt)
 	elif houses.on:
@@ -3760,6 +3765,7 @@ func _update_hero(dt: float) -> void:
 			speed *= 0.8
 		if _wearing("chapan"):
 			speed *= 0.93
+		speed *= Guild.drag(self)
 		if hero_drag != null:
 			speed *= 0.55
 		var in_arik := lvl.in_arik(h.pos)
@@ -4372,6 +4378,8 @@ func _hurt_hero(dmg: int, from: Vector2, shield := true) -> void:
 	_fx_burst(h.pos + Vector2(0, -50), 8, Color("ff6a5a"), 140.0, 0.35)
 	if god:
 		h.inv_t = 0.6
+		return
+	if Guild.grab(self, dmg):
 		return
 	h.hp -= dmg
 	Caravan.shaken(self)
@@ -6878,7 +6886,7 @@ func _draw_enemy(e: Enemy) -> void:
 	if not behind:
 		_draw_enemy_weapon(e,style,pose,frame)
 	elif rest_spear and not back_view:
-		Pix.fist(c, _hand(style, pose, frame, e.face, e.pos), Rig.STYLES[style]["skin"])
+		Pix.fist(c, _hand(style, pose, frame, e.face, e.pos), Rig.STYLES[Dress.plain(style)]["skin"])
 	if e.type == "watch":
 		if e.dead:
 			Pix.spr(c, "lantern", e.pos + Vector2(30, 4), 3, 1)
@@ -6894,7 +6902,7 @@ func _draw_enemy_weapon(e: Enemy, style: String, anim: String, frame: int) -> vo
 		return
 	var c := world
 	var hand := _hand(style, anim, frame, e.face, e.pos)
-	var skin: Color = Rig.STYLES[style]["skin"]
+	var skin: Color = Rig.STYLES[Dress.plain(style)]["skin"]
 	var dir := Vector2.from_angle(e.face)
 	if e.windup > 0.0:
 		var ad := e.atk_dir
@@ -7168,6 +7176,7 @@ func draw_hud(c: CanvasItem) -> void:
 		_draw_trade(c)
 	if mode == "play":
 		Yard.draw_hud(self, c, f)
+		Guild.draw_hud(self, c, f)
 		Talk.draw(self, c, f)
 	# курсор-прицел
 	if live and mode == "play" and hero.trade == null and Talk.on == null and pause.open == "" and not pause.is_game_paused() and not hero.dead:
@@ -11820,6 +11829,7 @@ func _run_scenarios() -> void:
 	Prowl.off = true
 	Fest.off = true
 	Works.off = true
+	Guild.off = true
 	var out := []
 	for a in OS.get_cmdline_user_args():
 		if a.begins_with("--only="):

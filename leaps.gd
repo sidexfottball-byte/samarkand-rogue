@@ -54,6 +54,8 @@ static func press(g, move: Vector2, aim: Vector2) -> bool:
 	var dir: Vector2 = move.normalized() if move.length() >= 0.1 else h.pos.direction_to(aim)
 	if dir.is_zero_approx():
 		return false
+	if g.Guild.gap(g, dir):
+		return true
 	var foe = _foe(g, dir)
 	if foe != null:
 		for far in [56.0, 46.0, 66.0, 36.0]:
