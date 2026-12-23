@@ -3887,7 +3887,10 @@ func _smash(p: Dictionary, dir: Vector2) -> void:
 	var at: Vector2 = p["pos"]
 	p["broken"] = true
 	p["cols"] = []
-	juice.chips(at + Vector2(0, -8), int(f["n"]), f["cols"], dir, 1.0, 26.0)
+	var bits: Array = Pix.Props.shards(p["name"])      # вещь раскалывается на собственные куски
+	for b in bits:
+		juice.roll(at + b[1] * Vector2(1.0, 0.25), b[0], dir * 0.7 + (b[1] as Vector2) * 0.012, 24.0)
+	juice.chips(at + Vector2(0, -8), int(f["n"]) / (2 if bits.size() > 0 else 1), f["cols"], dir, 1.0, 26.0)
 	juice.dust(at, 6, dir, 1.1)
 	juice.star(at + Vector2(0, -20), 22.0)
 	if p["name"] in ["crate", "barrel"]:
@@ -5919,7 +5922,7 @@ func _draw_prop(p: Dictionary) -> void:
 		Pix.shadow(c, pos + Vector2(0, -3), 24.0, 0.4)
 	var mod := Color.WHITE
 	if p["kind"] in ["chest", "keychest"] and p["taken"]:
-		mod = Color(0.6, 0.6, 0.6)
+		mod = Color(0.6, 0.6, 0.6) if not Pix.Props.has(nm) else Color(0.82, 0.80, 0.82)      # открытый виден и так
 	if nm in ["stall", "scrolls"] and p["taken"]:
 		mod = Color(0.7, 0.7, 0.75)
 	if nm == "lampstand":
@@ -5960,12 +5963,16 @@ func _draw_prop(p: Dictionary) -> void:
 		var variant := (int(pos.x/48)+int(pos.y/48)+runs)%4 if nm=="stall" else int(nm=="astrolabe" and p["taken"])
 		if nm=="tut":
 			variant = lvl.season
+		if Pix.Props.LIDS.has(nm):
+			variant = Pix.Props.lid(p, nm, time)
+		if nm=="fountain" and Pix.Props.has(nm):
+			variant = int(time*7.0)%6
 		if nm=="stall":
 			var shop := Facades.stall(p, int(pos.x/48.0)%4)
 			if shop >= 0: variant = shop      # лавка из Blender, товар по ряду
 			elif p["kind"]=="trade": variant += 4   # на прилавке лежит товар торговца, корзины не нужны
 		if nm in ["tut","plant"]:
-			Pix.sway(c,nm,pos,3,variant,air.gust(pos)*(5.0 if nm=="tut" else 2.5),mod)
+			Pix.Props.green(c,nm,pos,variant,time,air.gust(pos)*(5.0 if nm=="tut" else 2.5),mod)
 		else:
 			Pix.spr(c,nm,pos + Vector2(0, 9 if nm=="stall" and variant>=8 else 0),3,variant,false,mod)
 	if mod.a>0.8:
@@ -10646,6 +10653,7 @@ func _input(event: InputEvent) -> void:
 		Pix.Hero3D.toggle(Pix._texs, Pix._grips)
 		for n in Pix.Hero3D.ICONS:
 			Pix._fines.erase(n + "#0")
+		Pix.Props.forget([Pix._texs, Pix._fines, load("res://house_art.gd")._texs])
 		return
 	if live and mode=="play" and event is InputEventKey and event.pressed and not event.echo:
 		if event.keycode>=KEY_1 and event.keycode<=KEY_9:

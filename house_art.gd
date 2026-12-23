@@ -2,6 +2,8 @@ extends RefCounted
 # Мебель и двери домов мелким пикселем (32 точки на плитку, как в fine.gd). Рисуется кодом один раз и хранится.
 const F := preload("res://fine.gd")
 const Things := preload("res://things.gd")
+const Pix := preload("res://pix.gd")
+const Props := preload("res://props.gd")
 const WOOD := F.WOOD
 const BEAM := F.BEAM
 const GOLD := Color("e9b84a")
@@ -16,10 +18,11 @@ const DYES := [RED, Color("1d8280"), Color("7a4a8c"), Color("34669c"), Color("b9
 static var _texs := {}
 
 
-static func tex(name: String, frame := 0) -> ImageTexture:
+static func tex(name: String, frame := 0) -> Texture2D:
 	var key := "%s#%d" % [name, frame]
 	if not _texs.has(key):
-		_texs[key] = ImageTexture.create_from_image(make(name, frame))
+		var art := Props.image("h_" + name, frame)
+		_texs[key] = Pix._relief(art, Props.map("h_" + name, frame)) if art != null else ImageTexture.create_from_image(make(name, frame))
 	return _texs[key]
 
 

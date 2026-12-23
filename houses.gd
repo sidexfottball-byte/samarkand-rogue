@@ -455,6 +455,8 @@ func _draw_thing(g, c: CanvasItem, p: Dictionary, art: String, frame: int) -> vo
 	var hid: bool = g.hero.hide != null and g.hero.hide["p"] == p
 	if hid:
 		frame = 1 if fmod(g.time, 2.4) < 1.9 and g.hero.hide["phase"] == "inside" else 0
+		if art == "cupboard" and Pix.Props.has("h_cupboard") and g.hero.hide["phase"] != "inside":
+			frame = Pix.Props.nook(g.hero.hide, _slip(g), art)
 	Art.spr(c, art, p["pos"], frame)
 	if p["kind"] in ["loot", "chest"] and not p["taken"]:
 		_glint(g, c, p["pos"] + Vector2(0, -34))
@@ -466,6 +468,12 @@ func _glint(g, c: CanvasItem, at: Vector2) -> void:
 	var k := 0.5 + 0.5 * sin(g.time * 4.0 + at.x * 0.01)
 	c.draw_rect(Rect2(at.x - 9, at.y - 1, 18, 2), Color(1, 0.9, 0.4, 0.35 * k))
 	c.draw_rect(Rect2(at.x - 1, at.y - 9, 2, 18), Color(1, 0.9, 0.4, 0.35 * k))
+
+
+# насколько вор уже забрался: 0 снаружи, 1 внутри
+func _slip(g) -> float:
+	var hd: Dictionary = g.hero.hide
+	return clampf(float(hd["t"]) / (g.HIDE_IN if hd["phase"] == "in" else g.HIDE_OUT), 0.0, 1.0)
 
 
 # вор лезет в шкаф, в сундук или под топчан: присел и пропал в щели
@@ -516,7 +524,7 @@ func _furnish(g, order: bool) -> void:
 		match t[0]:
 			"hearth":
 				var p := _own(g, "hearth", x, y, [[Vector2(-14, -8), 20.0], [Vector2(14, -8), 20.0]], "use", {"label": "Пошарить за печкой", "use": _feel, "time": 0.0, "spot": "hearth"})
-				p["draw"] = func(c, q): _draw_thing(g, c, q, "hearth", int(g.time * 6.0) % 2)
+				p["draw"] = func(c, q): _draw_thing(g, c, q, "hearth", int(g.time * 7.0) % Pix.Props.count("h_hearth", 2))
 				p["glow"] = func(): return [p["pos"] + Vector2(0, 30), 330.0, (0.5 if g._clock_is_day() else 1.0) + 0.06 * sin(g.time * 9.0), Color(1.0, 0.58, 0.26)]
 				_lamp(g, p["pos"] + Vector2(0, 26), 330.0, 0.8)
 			"cupboard": _nook(g, "cupboard", x, y, [[Vector2(0, -8), 22.0]], "Спрятаться в шкафу")
@@ -524,7 +532,9 @@ func _furnish(g, order: bool) -> void:
 				var p := _nook(g, "chest", x, y, g._circ(20), "Залезть в сундук")
 				p["draw"] = func(c, q):
 					Pix.shadow(c, q["pos"] + Vector2(0, -3), 20.0, 0.4)
-					Pix.spr(c, "chest", q["pos"], 3)
+					var hid: bool = g.hero.hide != null and g.hero.hide["p"] == q
+					var ajar: bool = hid and Pix.Props.has("chest")
+					Pix.spr(c, "chest", q["pos"], 3, (mini(3, Pix.Props.nook(g.hero.hide, _slip(g), "chest")) if g.hero.hide["phase"] != "inside" else 0) if ajar else 0)
 					if g.hero.hide != null and g.hero.hide["p"] == q:
 						if g.hero.hide["phase"] == "inside" and fmod(g.time, 2.4) < 1.9:
 							c.draw_rect(Rect2(q["pos"] + Vector2(-12, -27), Vector2(24, 5)), Color("120c16"))
@@ -537,7 +547,7 @@ func _furnish(g, order: bool) -> void:
 				hides.append(g.props[-1])
 			"tray":
 				var p := _own(g, "tray", x, y, [])
-				p["draw"] = func(c, q): Art.spr(c, "tray", q["pos"] + Vector2(0, -32))
+				p["draw"] = func(c, q): Art.spr(c, "tray", q["pos"] + Vector2(0, -39 if Pix.Props.has("h_tray") else -32))
 			"shelf": _wall(g, "shelf", x, y, -44.0, int(t[3]) if t[3] != null else 0)
 			"window":
 				_wall(g, "window", x, y, -28.0, 1 if day else 0)
@@ -597,7 +607,7 @@ func _furnish(g, order: bool) -> void:
 				var p: Dictionary = g._prop("casket", x, y, g._circ(18), false, "chest", {"locked": true, "pins": 4, "value": 75 + rng.randi() % 40, "label": "Шкатулка богача", "time": 0.0, "speed": 1.2})
 				p["draw"] = func(c, q):
 					Pix.shadow(c, q["pos"] + Vector2(0, -3), 18.0, 0.4)
-					Art.spr(c, "casket", q["pos"], 0, Color(0.6, 0.6, 0.6) if q["taken"] else Color.WHITE)
+					Art.spr(c, "casket", q["pos"], Pix.Props.lid(q, "h_casket", g.time), Color(0.6, 0.6, 0.6) if q["taken"] and not Pix.Props.has("h_casket") else Color.WHITE)
 					if not q["taken"]:
 						_glint(g, c, q["pos"] + Vector2(0, -50))
 				_lock(p, empty)

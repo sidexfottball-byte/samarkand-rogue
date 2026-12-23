@@ -278,7 +278,7 @@ static func _draw_silk(g, c: CanvasItem, p: Dictionary) -> void:
 	var d: Vector2 = g.hero.pos - p["pos"]
 	var a := 0.62 if absf(d.x) < 50.0 and d.y < 2.0 and d.y > -90.0 else 1.0
 	Pix.shadow(c, p["pos"] + Vector2(0, -2), 40.0, 0.3)
-	Pix.spr(c, "silk", p["pos"], 3, int(p["hue"]) * 2 + int(g.time * 1.6 + p["pos"].x * 0.01) % 2, false, Color(1, 1, 1, a))
+	Pix.spr(c, "silk", p["pos"], 3, int(p["hue"]) * 4 + int(g.time * 4.0 + p["pos"].x * 0.01) % 4 if Pix.Props.has("silk") else int(p["hue"]) * 2 + int(g.time * 1.6 + p["pos"].x * 0.01) % 2, false, Color(1, 1, 1, a))
 
 
 static func _draw_rack(_g, c: CanvasItem, p: Dictionary) -> void:

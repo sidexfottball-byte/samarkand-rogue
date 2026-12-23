@@ -22,7 +22,7 @@ static func add(g) -> void:
 	gate["wheels"] = wheels
 	for w in wheels:
 		w["gate"] = gate
-		w["draw"] = func(c, p): preload("res://pix.gd").spr(c, "mill", p["pos"], 3, int(g.time * 14.0) % 4 if gate["open"] else 0)
+		w["draw"] = func(c, p): preload("res://pix.gd").spr(c, "mill", p["pos"], 3, int(g.time * 14.0) % preload("res://pix.gd").Props.count("mill", 4) if gate["open"] else 0)
 	# ниша под средним колесом: пока оно крутится, рука не пролезет
 	var box := Places._chest(g, 38.0, 37.4, "Тайник мельника", 85, 2)
 	box["kind"] = "deco"

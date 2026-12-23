@@ -1479,12 +1479,15 @@ static func img(name: String, frame: int = 0) -> Image:
 const Fine := preload("res://fine.gd")
 const Things := preload("res://things.gd")
 const PetsArt := preload("res://pets_art.gd")
+const Props = preload("res://props.gd")         # предметы из Blender
 static var _fines := {}
 static func fine(name: String, frame: int = 0) -> Image:
 	var key := "%s#%d" % [name, frame]
 	_door.lock()
 	if not _fines.has(key):
-		var i: Image = PetsArt.make(name, frame) if name.begins_with("pet:") else Things.make(name, frame)
+		var i: Image = Props.image(name, frame)
+		if i == null:
+			i = PetsArt.make(name, frame) if name.begins_with("pet:") else Things.make(name, frame)
 		var arm: Image = Hero3D.icon(name)
 		if arm != null:
 			i = arm
@@ -1498,10 +1501,14 @@ static func fine(name: String, frame: int = 0) -> Image:
 	return done
 
 
-static func tex(name: String, frame: int = 0) -> ImageTexture:
+static func tex(name: String, frame: int = 0) -> Texture2D:
 	var key := "%s#%d" % [name, frame]
 	if not _texs.has(key):
-		_texs[key] = ImageTexture.create_from_image(fine(name, frame))
+		var art := fine(name, frame)
+		_door.lock()
+		var map := Props.map(name, frame)
+		_door.unlock()
+		_texs[key] = _relief(art, map)
 	return _texs[key]
 
 

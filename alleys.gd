@@ -187,7 +187,7 @@ static func _arch(g, c: Dictionary, a: Array, rng) -> void:
 
 
 static func _hang(cv: CanvasItem, p: Dictionary, g, w: int) -> void:
-	Pix.spr(cv, "laundry%d" % w, p["pos"] + Vector2(0, -48), 3, int(g.time * 1.6 + p["pos"].x) % 2, false, _see_through(g, p, w * 24.0, 90.0))
+	Pix.spr(cv, "laundry%d" % w, p["pos"] + Vector2(0, -48), 3, int(g.time * (6.0 if Pix.Props.has("laundry2") else 1.6) + p["pos"].x) % Pix.Props.count("laundry2", 2), false, _see_through(g, p, w * 24.0, 90.0))
 
 
 # лаз сквозь дом: вор пролезет, стража побежит кругом

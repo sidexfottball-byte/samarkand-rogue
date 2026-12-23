@@ -236,7 +236,7 @@ func ground(g,c):
 	for at in fruit_trees:
 		if not g._in_view(at,180): continue
 		City.treeshade(c,at,delta(108),0.22+beam*0.27,wind)
-		Pix.sway(c,"anar",at,3,g.lvl.season,gust(at)*5.0)
+		Pix.Props.green(c,"anar",at,g.lvl.season,elapsed,gust(at)*5.0)
 	garlands(g,c)
 	if beam>0 and g._in_view(cloud_center(),500):
 		c.draw_set_transform(cloud_center(),0,Vector2(1,0.526))
@@ -300,6 +300,8 @@ func prop(c,nm: String,p: Vector2):
 		if sun<=0.72:
 			for k in 7:
 				c.draw_circle(hook-Vector2(0,10),8+9*k,Color(1.0,0.57,0.16,(0.09-0.011*k)*(1-sun)*(0.94+0.06*sin(elapsed*7+p.x))))
+	elif nm=="fountain" and Pix.Props.has(nm):
+		jets(c,p)
 	elif nm=="fountain":
 		# струи падают из верхней чаши дугой, у воды расходятся круги
 		for side in [-1,1]:
@@ -318,6 +320,28 @@ func prop(c,nm: String,p: Vector2):
 			var f := fposmod(elapsed*0.6+k*0.37,1.0)
 			var at := p+Vector2(sin(k*2.4)*48,-35+cos(k*1.9)*9)
 			c.draw_rect(Rect2((at/1.5).round()*1.5,Vector2(3+3*(k%3),1.5)),Color(0.93,1,0.98,sin(f*PI)*0.8))
+
+# фонтан из Blender: столбик из навершия, струи с края верхней чаши, где упали — брызги
+func jets(c,p: Vector2):
+	var puff := 1.0+0.22*sin(elapsed*2.3+p.x)
+	for i in 14:
+		var u := fposmod(elapsed*1.9+i/14.0,1.0)
+		var side := -1.0 if i%2 else 1.0
+		var at := p+Vector2(side*u*(9+i%3*3),-108-sin(u*PI*0.92)*15*puff)
+		c.draw_rect(Rect2((at/1.5).round()*1.5,Vector2(1.5,3.0 if u<0.5 else 1.5)),Color(0.90,0.99,1,0.95-0.45*u))
+	for s in 6:
+		var a := s*TAU/6+0.52
+		var rim := Vector2(cos(a)*26,sin(a)*9)
+		var fall := p+Vector2(rim.x*1.5,-43+rim.y*1.25)      # куда ложится струя
+		var from := p+Vector2(rim.x,-103+rim.y)
+		for i in 11:
+			var u := fposmod(elapsed*1.7+i/11.0+s*0.13,1.0)
+			var at := Vector2(lerpf(from.x,fall.x,u),lerpf(from.y,fall.y,u*u))
+			c.draw_rect(Rect2((at/1.5).round()*1.5,Vector2(1.5,6.0 if u>0.45 else 3.0)),Color(0.82,0.97,1,0.85-0.25*u) if i%3 else Color(1,1,1,0.9))
+		for j in 3:
+			var u := fposmod(elapsed*2.4+j/3.0+s*0.21,1.0)
+			var at := fall+Vector2((j-1)*7*u,-9*sin(u*PI))
+			c.draw_rect(Rect2((at/1.5).round()*1.5,Vector2(1.5,1.5)),Color(0.94,1,1,1-u))
 
 # порыв ветра в точке: волна идёт по улице, деревья качаются по очереди
 func gust(p: Vector2) -> float:

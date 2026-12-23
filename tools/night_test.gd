@@ -353,7 +353,7 @@ static func _fuzz() -> void:
 		ends[id + str(turn)] = "друг" if N.wrecks.is_empty() else "разбита"
 		_ok("alive_%d" % turn, g.mode == "play" and not g._blocked(g.hero.pos, 6.0), [g.mode, g.hero.pos])
 		_ok("closed_%d" % turn, N.won or N.on, N.left)
-		if N.dev != null:
+		if N.dev != null and not g.houses.on:      # вор мог забежать в дом: там своя карта, по ней дэва не меряем
 			_ok("dev_floor_%d" % turn, not g._blocked(N.dev.pos, 6.0), N.dev.pos)
 		City._still()
 		N.wrecks = {}

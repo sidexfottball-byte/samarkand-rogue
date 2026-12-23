@@ -46,6 +46,8 @@ mkdir -p "$TMP/torch"
 slot; XDG_DATA_HOME="$TMP/torch" timeout 300 "$GODOT" --headless --fixed-fps 60 --path . -- --scn --only=torch_test >"$TMP/torch.log" 2>&1 &
 mkdir -p "$TMP/fool"
 slot; XDG_DATA_HOME="$TMP/fool" timeout 300 "$GODOT" --headless --fixed-fps 60 --path . -- --scn --only=fool_test >"$TMP/fool.log" 2>&1 &
+mkdir -p "$TMP/props"
+slot; XDG_DATA_HOME="$TMP/props" timeout 300 "$GODOT" --headless --fixed-fps 60 --path . -- --scn --only=props_test >"$TMP/props.log" 2>&1 &
 mkdir -p "$TMP/fx"
 slot; XDG_DATA_HOME="$TMP/fx" timeout 300 "$GODOT" --headless --fixed-fps 60 --path . -- --scn --only=fx_test >"$TMP/fx.log" 2>&1 &
 for part in doors life; do
@@ -112,6 +114,8 @@ out=$(cat "$TMP/fool.log")
 echo "$out" | grep -E "^ONLY |SCRIPT ERROR|Parse Error" || true
 echo "$out" | grep -qE "SCRIPT ERROR|Parse Error" && fail=1
 grep -q "ONLY fool ok=true" <<< "$out" || { echo "ПЛОХО: обмануть дэва (вино, яма, стравить со стражей)"; fail=1; }
+grep -E "^ONLY |SCRIPT ERROR|Parse Error" "$TMP/props.log" || true
+grep -q "ONLY props ok=true" "$TMP/props.log" && ! grep -qE "SCRIPT ERROR|Parse Error" "$TMP/props.log" || { echo "ПЛОХО: предметы из Blender"; fail=1; }
 grep -E "^ONLY |SCRIPT ERROR|Parse Error" "$TMP/fx.log" || true
 grep -q "ONLY fx ok=true" "$TMP/fx.log" && ! grep -qE "SCRIPT ERROR|Parse Error" "$TMP/fx.log" || { echo "ПЛОХО: прыжок дэва и эффекты боя"; fail=1; }
 for part in doors life; do
