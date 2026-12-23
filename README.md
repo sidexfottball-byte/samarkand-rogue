@@ -173,6 +173,8 @@ blender -b --factory-startup --python tools/blender/render_mobs.py -- кадры
 python3 tools/blender/pack_crowd.py mobs кадры
 ```
 
+У оживших воинов светлая кость (`BONE` в `mobs.py`, та же у разлетающихся костей в `fx.py`), а глаза горят и в темноте: `light.gdshader` узнаёт два их цвета (`EYE`, `SPARK`) и не гасит. Вокруг воина слабый холодный отсвет, на заметность вора он не влияет.
+
 ### Дома, большие здания и лавки из Blender
 
 Общие кирпичики (стена, арка, дверь, купол, колонна, узоры материалов, тени) лежат в `tools/blender/build.py`.

@@ -132,6 +132,15 @@ static func _houses() -> bool:
 		if F.stall_image(8 + k).get_used_rect().get_area() < 2000: return _no("пустая лавка %d" % k)
 	for k in 32:
 		if F.awning_image(k).get_used_rect().get_area() < 1500 or F.awning_image(k).get_data() == F.awning_image(k / 8 * 8 + (k + 1) % 8).get_data(): return _no("навес застыл %d" % k)
+	# глаза оживших воинов: ровно тот цвет, что light.gdshader оставляет гореть
+	for anim in ["walk", "idle", "slash", "rise", "heap"]:
+		var im: Image = F.Hero3D._read("res://art/mobs/bones/%s.webp" % anim, true)
+		var lit := 0
+		for y in im.get_height():
+			for x in im.get_width():
+				var q := im.get_pixel(x, y)
+				lit += int(q.a > 0.5 and Vector3(q.r - 0.302, q.g - 1.0, q.b - 0.851).length() < 0.02)
+		if lit < 8 * im.get_width() / 96: return _no("у воина не горят глаза " + anim)
 	var W := preload("res://wonders.gd")
 	for name in F.Hero3D.BUILT:
 		var new := W.make(name, 0)

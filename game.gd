@@ -5482,6 +5482,12 @@ func _update_lights() -> void:
 		for e: Enemy in enemies:
 			if e.job.get("kind", "") == "spark" and not e.dead:
 				dyn_lights.append([Vector4(e.pos.x - cam_view.x, e.pos.y - cam_view.y - 34.0, 150.0, 0.8), Color(1.0, 0.62, 0.3, 0.0)])
+			elif e.job.get("kind", "") == "bones" and not e.dead:
+				# холодный отсвет от горящих глаз: кости видно и там, куда не достаёт факел. На заметность вора не влияет
+				var low: bool = e.job["step"] == "bones"
+				var beat: float = 0.92 + 0.08 * sin(time * 7.0 + e.pos.x)
+				var ahead := Vector2(cos(e.face) * 16.0, sin(e.face) * 6.0) if not low else Vector2.ZERO
+				dyn_lights.append([Vector4(e.pos.x + ahead.x - cam_view.x, e.pos.y + ahead.y - cam_view.y - (12.0 if low else 36.0), 88.0, (0.4 if low else 0.85) * beat), Color(0.5, 0.95, 0.9, 0.0)])
 	else:
 		dyn_lights.append([Vector4(hp.x, hp.y - 24.0, 150.0, 0.40), Color(0.86, 0.84, 0.92, 0.0)])
 	for p in projs:

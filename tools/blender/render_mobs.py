@@ -19,6 +19,15 @@ for anim in only or anims:
             k += len(v)
     v, c, data, f, turn = (np.concatenate(x) for x in box)
     A, B = R.shoot(v, np.clip(c, 0, 1), f, len(rows), n), R.shoot(v, data, f, len(rows), n); C = R.shoot(v, turn, f, len(rows), n)
+    # на узких гранях цвет вершин изредка улетает за края: такую точку берём у соседа
+    known = np.unique(np.round(np.clip(c, 0, 1), 2), axis=0)
+    for row in A:
+        for cell in row:
+            for y, x in np.argwhere(cell[..., 3] > .5):
+                if np.linalg.norm(known - cell[y, x, :3], axis=1).min() > .16:
+                    near = [cell[y + j, x + i, :3] for j, i in ((0, 1), (0, -1), (1, 0), (-1, 0)) if 0 <= y + j < H and 0 <= x + i < W and cell[y + j, x + i, 3] > .5]
+                    near = [q for q in near if np.linalg.norm(known - q, axis=1).min() <= .16]
+                    if near: cell[y, x, :3] = near[0]
     both = [[R.picture(A[r][q], B[r][q], None, None, C[r][q]) for q in range(n)] for r in range(len(rows))]
     px, nm = (np.vstack([np.hstack([x[i] for x in row]) for row in both]) for i in (0, 1)); R.save(nm, os.path.join(folder, kind, anim + "_n.png"))
     R.save(np.round(px * 20) / 20, os.path.join(folder, kind, anim + ".png")); print("DONE", kind, anim, flush=True)

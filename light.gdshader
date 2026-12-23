@@ -113,6 +113,9 @@ void fragment() {
 		vec3 lit = heat * 0.9 + sky * open * 0.45;
 		col += shine * lit * (band * 0.24 + spark * 0.85);
 	}
+	// глаза оживших воинов горят сами: их два цвета (EYE и SPARK в tools/blender/mobs.py) темнота не гасит
+	float eye = step(min(distance(base, vec3(0.302, 1.0, 0.851)), distance(base, vec3(0.80, 1.0, 0.949))), 0.02);
+	col = mix(col, base * 1.1, eye);
 	float v = length((UV - 0.5) * vec2(1.25, 1.0));
 	col *= 1.0 - v * v * vignette * 1.6;
 	COLOR = vec4(col, 1.0);

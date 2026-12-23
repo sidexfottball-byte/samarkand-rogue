@@ -33,21 +33,23 @@ def head_of(p, at, up=11.0, f=.8):
 
 
 # ---------- оживший воин ----------
+BONE = rgb("fbf3dc")                                                  # та же кость, что разлетается в fx.py
+EYE, SPARK = rgb("33ffd9"), rgb("ccfff2")                             # этот цвет light.gdshader оставляет гореть в темноте
 def bones(anim, t, k, n):
     if anim == "walk": p = gait("stride", k, n); p["lean"] = .22
     elif anim == "idle": p = rest(k, n)
     elif anim == "slash": p = act("slash", .06 + .9 * t)
     else: p = rest(0, 8)
-    m = Mesh(); pel, Rh, Rc, at = body.skeleton(p); bone, steel, rust = rgb("e6dcc0"), rgb("6d8a92"), rgb("8a4630"); dark = tone(bone, -.35)
+    m = Mesh(); pel, Rh, Rc, at = body.skeleton(p); bone, steel, rust = BONE, rgb("4f6470"), rgb("9a4a2c"); dark = tone(bone, -.35)
     for part, s, foot in ((LEG_R, 1, p["foot_r"]), (LEG_L, -1, p["foot_l"])):
         hip = pel + Rh @ v3(-s * 3.2, 0, .5); ankle = Rh @ v3(-foot[0], 0, 0) + v3(0, -foot[1], foot[2] + 2.4)
-        knee, ankle = body.bend(hip, ankle, 8.2, 8.2, Rh @ v3(-s * .3, -1, .1)); c = bone if s > 0 else tone(bone, -.12)
-        line(m, [hip, knee], [1.5, 1.2], c, part); m.ball(knee, (1.9, 1.9, 1.8), c, part, n=7); line(m, [knee, ankle], [1.25, 1.1], c, part)
+        knee, ankle = body.bend(hip, ankle, 8.2, 8.2, Rh @ v3(-s * .3, -1, .1)); c = bone if s > 0 else tone(bone, -.08)
+        line(m, [hip, knee], [1.8, 1.5], c, part); m.ball(knee, (2.2, 2.2, 2.0), c, part, n=7); line(m, [knee, ankle], [1.5, 1.35], c, part)
         line(m, [ankle + v3(0, 1.5, -1), ankle + v3(0, -4.8, -1.3)], [1.5, 1.2], c, part)
-        line(m, [knee * .7 + ankle * .3, knee * .15 + ankle * .85], [2.5, 2.1], tone(steel, -.1), GEAR, side=None)
+        line(m, [knee * .55 + ankle * .45, knee * .15 + ankle * .85], [2.5, 2.1], tone(steel, -.1), GEAR, side=None)
     line(m, [at(0, -.6, -.5), at(0, -1.2, 5), at(0, -.6, 11.5)], 1.3, dark, TORSO)
     for z, w in ((5.0, 4.6), (6.9, 5.4), (8.8, 5.7), (10.5, 5.0)):
-        line(m, [at(w * sin(q), 4.0 * cos(q) + .2, z - .9 * cos(q)) for q in np.linspace(0, 2 * pi, 25)], .72, bone, TORSO, cap=False, n=7)
+        line(m, [at(w * sin(q), 4.0 * cos(q) + .2, z - .9 * cos(q)) for q in np.linspace(0, 2 * pi, 25)], .84, bone, TORSO, cap=False, n=7)
     a = np.linspace(0, 2 * pi, 28, endpoint=False); P, C = [], []                    # обрывок доспеха и юбка из пластин
     for i, z in enumerate((3.6, 2.2, 0.4, -1.8, -4.4)):
         P.append([at((5.3 + i * .55) * sin(q), (4.4 + i * .5) * cos(q), z - (1.2 if i == 4 and j % 4 < 2 else 0)) for j, q in enumerate(a)])
@@ -57,7 +59,7 @@ def bones(anim, t, k, n):
     grip = None
     for part, s, h in ((ARM_R, 1, p["hand_r"]), (ARM_L, -1, p["hand_l"])):
         sh, hand = at(s * 7.0, .2, 9.6), at(h[0], h[1], 10 + h[2]); elbow, hand = body.bend(sh, hand, 7.2, 7.2, Rc @ v3(-s * .75, .9, -.8))
-        line(m, [sh, elbow], [1.4, 1.2], bone, part); m.ball(elbow, (1.6, 1.6, 1.6), bone, part, n=7); line(m, [elbow, hand], [1.2, 1.1], bone, part); m.ball(hand, (1.9, 1.9, 1.8), bone, part, n=8)
+        line(m, [sh, elbow], [1.75, 1.5], bone, part); m.ball(elbow, (1.9, 1.9, 1.9), bone, part, n=7); line(m, [elbow, hand], [1.5, 1.4], bone, part); m.ball(hand, (2.1, 2.1, 2.0), bone, part, n=8)
         if s > 0: grip, fore = hand, unit(hand - elbow)
     # сабля: в покое опущена вперёд, в ударе продолжает руку
     swing = 1.0 if anim == "slash" else 0.0; d = unit(fore * (.35 + .9 * swing) + v3(0, -.9, .75) * (1 - .55 * swing) + unit(grip - at(0, 0, 9)) * swing)
@@ -70,11 +72,11 @@ def bones(anim, t, k, n):
     line(m, [neck - v3(0, 0, 1), hp(0, -1, -4)], 1.2, dark, TORSO)
     m.ball(hp(0, .2, 0), (7.6, 7.4, 7.2), bone, HEAD, Rk, 14); m.ball(hp(0, 3.4, -5.4), (4.8, 4.4, 2.9), tone(bone, -.06), HEAD, Rk, 10)
     for q in (-2.2, 0, 2.2): line(m, [hp(q, 7.7, -4.4), hp(q, 7.5, -6.9)], .42, INK, HEAD, n=5)
-    for s in (1, -1): m.ball(hp(s * 3.2, 6.1, -.6), (2.2, 1.7, 2.3), INK, HAIRS, Rk, 8)
-    glow_eyes(m, hp, Rk, 3.2, 7.3, -.6, (1.05, .8, 1.1), rgb("5af0ff"), rgb("f0ffff")); m.ball(hp(0, 7.4, -2.9), (.9, .7, 1.0), INK, HAIRS, Rk, 6)
-    P = [[hp(r * sin(q), .1 + r * .98 * cos(q), z) for q in a] for z, r in ((1.2, 8.4), (2.4, 8.5), (4.6, 8.0), (7.4, 6.0), (10.0, 3.0), (12.6, 1.1), (14.6, .1))]
+    for s in (1, -1): m.ball(hp(s * 3.2, 6.1, -.6), (2.7, 1.7, 2.8), INK, HAIRS, Rk, 8)
+    glow_eyes(m, hp, Rk, 3.2, 7.3, -.6, (1.8, .9, 1.9), EYE, SPARK); m.ball(hp(0, 7.4, -2.9), (.9, .7, 1.0), INK, HAIRS, Rk, 6)
+    P = [[hp(r * sin(q), .1 + r * .98 * cos(q), z) for q in a] for z, r in ((2.3, 8.3), (3.4, 8.4), (5.2, 7.9), (7.4, 6.0), (10.0, 3.0), (12.6, 1.1), (14.6, .1))]
     m.grid(np.array(P), np.array([[GOLD * .85 if i == 0 else tone(steel, .16 if j % 7 == 0 else 0) for j in range(28)] for i in range(7)]), HAT)
-    line(m, [hp(0, 8.4, 2), hp(0, 8.6, -2.6)], [1.1, .6], steel, HAT)
+    line(m, [hp(0, 8.4, 3), hp(0, 8.6, -1.4)], [1.1, .6], steel, HAT)
     if anim == "heap" or anim == "rise": scatter(m, 1.0 if anim == "heap" else 1 - t, k if anim == "heap" else 0)
     return m
 

@@ -91,7 +91,7 @@ def rock():
     A, B = snap([spin(m, 5 + k) for k, m in enumerate(kinds)], 20, 20, 10, 35)
     sheet("rock", [[solid(a, b) for a, b in zip(*r)] for r in zip(A, B)])
 
-BONE, SHADE = rgb("f0e4c4"), rgb("2a1a24")
+BONE, SHADE = rgb("fbf3dc"), rgb("2a1a24")
 def bone():
     def long(l, r):
         m = Mesh(); m.tube([v3(-l, 0, 0), v3(0, 0, .6), v3(l, 0, 0)], [r, r * .8, r], BONE, 2, n=8)
