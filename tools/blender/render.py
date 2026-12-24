@@ -99,7 +99,7 @@ def picture(base, data, face, R, turn=None):
     rgb = np.where(edge[..., None], lit(rgb, np.full((H, W), -.52)), rgb)
     img = np.dstack([np.clip(rgb, 0, 1), a.astype(float)])
     bare = img.copy()
-    if face: features(img, face, R, z, a)
+    if face: features(img, face, R, z, a, part)
     # общий контур своим тёмным оттенком
     res = img.copy(); free = ~a
     for dy, dx in ((1, 0), (-1, 0), (0, 1), (0, -1)):
@@ -114,7 +114,7 @@ def picture(base, data, face, R, turn=None):
     n = np.round(np.clip(turn[..., :2], 0, 1) * 31) / 31
     return res, np.dstack([np.where((code > 0)[..., None], n, .5), code * 16 / 255, (res[..., 3] > .5).astype(float)])
 
-def features(img, face, R, z, a):
+def features(img, face, R, z, a, part):
     """глаза, нос и рот ставятся точками поверх модели: так лицо читается"""
     def put(x, y, c):
         if 0 <= x < W and 0 <= y < H and a[y, x]: img[y, x, :3] = c
@@ -122,16 +122,16 @@ def features(img, face, R, z, a):
     side = -turn[1] < .45
     for p, d in face["eyes"]:
         p, d = R @ p, R @ d
-        if d.dot(VIEW) < .2: continue
+        if d.dot(VIEW) < .12: continue
         x, y = np.floor(spot(p)).astype(int)
-        if not (0 <= x < W and 0 <= y < H) or z[y, x] > p.dot(VIEW) + 3.0: continue
+        if not (0 <= x < W and 0 <= y < H) or z[y, x] > p.dot(VIEW) + (3.0 if part[y, x] != body.HEAD else 6.5): continue      # свой нос и щека глаз не прячут: иначе дальний мигает от кадра к кадру
         inner = 1 if p[0] < turn[0] * 9 else -1; brow = face.get("brow", body.HAIR); mood = face.get("mood", 0)
         for i in range(-1, 2): put(x + i, y - 4 + (1 if mood and i == inner else 0), brow)
         if mood == 2:
             for i in range(-1, 2): put(x + i, y - 5 + (1 if i == inner else 0), brow)
         if face.get("lash"): put(x - 2 * inner, y - 2, body.INK)
         if face["blink"]:
-            for i in range(-1, 2): put(x + i, y, body.INK)
+            for i in range(-1, 2): put(x + i - (1 if side else 0), y + (1 if side else 0), body.INK)       # в профиль ресницы отходят от края лица, а то сольются с контуром
             continue
         look = 1 if turn[0] > .3 else 0
         for i in range(-1, 2):
@@ -140,7 +140,10 @@ def features(img, face, R, z, a):
         put(x, y, face.get("iris", body.rgb("3f8f7c"))); put(x, y + 1, body.rgb("5cc0a4") if "iris" not in face else lit(face["iris"], .25)); put(x, y - 1, np.array([1, .96, .85]))
     if turn.dot(VIEW) > .1 and face.get("lips", True) is not None:
         x, y = np.floor(spot(R @ face["mouth"][0])).astype(int)
-        for i in range(-1 if not side else 0, 2): put(x + i, y, face.get("lips", body.lit_mouth))
+        # рот не красим по платку и рукам: под ртом всегда виден подбородок
+        y = next((q for q in range(y, y - 4, -1) if 0 <= q < H - 1 and 0 <= x < W and part[q, x] in (body.HEAD, body.HAIRS) and part[q + 1, x] in (body.HEAD, body.HAIRS)), None)
+        if y is not None:
+            for i in range(-1 if not side else 0, 2): put(x + i, y, face.get("lips", body.lit_mouth))
 
 
 body.lit_mouth = body.rgb("8a4638")

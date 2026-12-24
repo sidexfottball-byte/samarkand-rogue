@@ -4,6 +4,7 @@ extends RefCounted
 # Добавить своё: имя в конец DEEDS, tell() там, где это происходит, и ветка в play(). Подробно: docs/NET.md.
 const Feats := preload("res://feats.gd")
 const Art := preload("res://feats_art.gd")
+const Holds := preload("res://holds.gd")
 const Combos := preload("res://combos.gd")
 const DEEDS := ["ready", "whirl", "ring", "star", "quake", "line", "one", "reap", "lasso", "tug", "dash", "cut", "claws", "crack", "hurl", "caught", "fire", "kick", "hurt", "clash"]
 const FAR := 1700.0          # дальше друг этого не увидит
@@ -129,7 +130,9 @@ func tick(g, dt: float) -> void:
 		h.hurl["at"] = Feats.hurl_at(h)
 		if h.hurl["t"] >= h.hurl["dur"]:
 			h.hurl = {}
-	h.spun = h.spun + dt if Feats.full(h) else 0.0
+	net.as_ghost(g, func():
+		if Holds.id(g) == "sling": Holds.tick(g, dt)
+		else: h.spun = h.spun + dt if Feats.full(h) else 0.0)
 	if not net.seen_by(g):
 		return
 	net.as_ghost(g, func():

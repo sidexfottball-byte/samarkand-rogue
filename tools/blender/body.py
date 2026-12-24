@@ -103,8 +103,8 @@ def arms(m, p, Rc, at, SLEEVE, EDGE, SKIN, pad=None, wide=7.0, rad=(2.7, 2.6, 2.
     grip = None
     for part, sgn, h in ((ARM_R, 1, p["hand_r"]), (ARM_L, -1, p["hand_l"])):
         sh = at(sgn * wide, 0.2, 9.6)
-        hand = at(h[0], h[1], 10.0 + h[2])
-        elbow, hand = bend(sh, hand, 7.0, 7.0, Rc @ v3(-sgn * 0.75, 0.9, -0.8))
+        hand = at(h[0], h[1], 10.0 + h[2]) if not p.get("plant") else v3(p["px"] - h[0], -p["fwd"] - h[1], 27.0 + p["pz"] + h[2])      # plant: ладонь держит точку в мире, корпус вертится сам
+        long = 7.0 * (p.get("stretch", 1.0) if sgn > 0 else 1.0); elbow, hand = bend(sh, hand, long, long, Rc @ v3(-sgn * 0.75, 0.9, -0.8) if not p.get("plant") else v3(-0.7, 1.0, 0.25) if p.get("pull") and sgn > 0 else v3(-sgn * 0.45, 0.25, -1))
         tint = 1.0 if part == ARM_R else 0.94
         m.tube([sh, sh * .4 + elbow * .6, elbow, elbow * .3 + hand * .7], rad, SLEEVE * tint, part)
         if pad is not None: m.ball(sh + v3(0, 0, .6), (3.4, 3.4, 2.6), pad, part)

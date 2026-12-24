@@ -113,6 +113,7 @@ const ROOMS := [
 const Pets := preload("res://pets.gd")
 const Feats := preload("res://feats.gd")
 const Combos := preload("res://combos.gd")
+const Holds := preload("res://holds.gd")
 const Mob := preload("res://mob3d.gd")
 const Strangers := preload("res://strangers.gd")
 const Band := preload("res://band.gd")
@@ -6362,15 +6363,7 @@ func _draw_world() -> void:
 	# снаряды
 	for p in projs:
 		_draw_proj(p)
-	# раскрутка пращи над головой
 	Feats.Art.marks(self, c)
-	if hero.charge > 0.0 and not Feats.on(self):
-		var hc: Vector2 = hero.pos + Vector2(0, -92)
-		var spin_a: float = time * (14.0 + 22.0 * hero.charge / 0.6)
-		var stone: Vector2 = hc + Vector2(cos(spin_a) * 30.0, sin(spin_a) * 9.0)
-		c.draw_line(hero.pos + Vector2(8, -52), stone, Color("c8a070"), 2.0)
-		c.draw_circle(stone, 6.0, Color("b8b4a8"))
-		c.draw_arc(hc, 36.0, -PI / 2.0, -PI / 2.0 + TAU * hero.charge / 0.6, 24, Color("7ee0a0") if hero.charge >= 0.6 else Color("f4d03f"), 3.0)
 
 
 # Подсказки, шкалы, числа и метки тревоги лежат поверх света: ночью они такие же яркие, как днём.
@@ -6699,6 +6692,9 @@ func _hero_pose(style: String) -> Array:
 	elif Feats.charging(self) and h.pick == null and h.steal == null and h.carry == null:
 		anim = "smooth_"+_atk_anim()
 		frame = clampi(roundi(Feats.Art.wind(self) * 24.0), 0, 24)
+	elif Holds.whirling(self) and h.steal == null and h.pick == null:
+		anim = "whirl"
+		frame = int(h.spun) % 12
 	elif h.steal != null:
 		anim = "steal"
 		var s: Dictionary = h.steal
@@ -6718,6 +6714,10 @@ func _hero_pose(style: String) -> Array:
 		if Meals.on() and Pix.Hero3D.on:
 			anim = Meals.hero_anim()
 			frame = Meals.beat()
+	elif style.begins_with("hero") and Holds.ported(self):
+		var port := Holds.port(self)
+		anim = port[0]
+		frame = port[1]
 	elif h.moving:
 		anim = "prowl" if h.sneaking else "stride"
 		frame = int(h.gait)
@@ -6776,13 +6776,14 @@ func _draw_hero() -> void:
 	var rest_spear: bool = h.atk_t <= 0.0 and Feats.id(self) in ["spear", "my_spear"] and h.carry == null
 	var behind: bool = back_view or rest_spear
 	var dining: bool = anim in ["dine", "sup", "gnaw"]      # руки заняты едой
+	var ready_arm: bool = not dining and not h.dead and h.roll_t <= 0.0 and h.cover_t <= 0.0 and h.faint_t <= 0.0 and Holds.mine(self)      # лук, ружья, праща: готовый слой
 	var dish: Array = net.show.dish(self) if dining else []
 	if not dish.is_empty() and back_view:
 		Meals.food(self, c, style, anim, frame, face, h.pos, dish[0], dish[1])
-	if not dining and not h.dead and h.roll_t <= 0.0 and h.cover_t <= 0.0:
+	if not ready_arm and not dining and not h.dead and h.roll_t <= 0.0 and h.cover_t <= 0.0:
 		Combos.draw(self, false)
 		Feats.Art.hold_left(self, false)
-	if behind and not dining and not h.dead and h.roll_t <= 0.0 and h.cover_t <= 0.0:
+	if behind and not ready_arm and not dining and not h.dead and h.roll_t <= 0.0 and h.cover_t <= 0.0:
 		_draw_hero_weapon()
 		_draw_hero_hold()
 	var gait := "prowl" if h.sneaking else "stride"
@@ -6819,12 +6820,16 @@ func _draw_hero() -> void:
 			c.draw_line(Vector2(-24 + k * 15, -24), Vector2(-20 + k * 15, 26), Color("e0b040"), 3.0)
 		c.draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 		return
-	if not dining and not h.dead and h.roll_t <= 0.0:
+	if ready_arm:
+		Holds.draw(self, mod)
+	elif not dining and not h.dead and h.roll_t <= 0.0:
 		Combos.draw(self, true)
 		Feats.Art.hold_left(self, true)
 	if dining:
 		if not back_view and not dish.is_empty():
 			Meals.food(self, c, style, anim if motion.is_zero_approx() else "upper_" + anim, frame, face, h.pos, dish[0], dish[1])
+	elif ready_arm:
+		pass
 	elif not behind and not h.dead and h.roll_t <= 0.0:
 		_draw_hero_weapon()
 		_draw_hero_hold()

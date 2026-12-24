@@ -2,7 +2,7 @@
 # Цвета берутся из rig.gd (STYLES): перекрасил там — переснял здесь.
 import os, re, numpy as np
 from math import sin, cos, pi, atan2
-import body
+import body, moves
 from body import Mesh, rgb, unit, v3, rx, ry, rz, INK, GOLD, LINEN, HEAD, HAIRS, TORSO, SASH, POUCH, TAIL, ARM_R, ARM_L
 HAT, BEARD, GEAR = 12, 13, 14
 
@@ -39,6 +39,7 @@ GAZERS = ("citizen", "citizen2", "citizen_w", "elder")              # стоят
 FIGHT = "breathe stride dash hurt die alert steal doze sip point search yawn warm slash stab".split()
 # платки: поле, узор, середина узора, кайма
 SCARF = {"trader_w": (rgb("e9dcc4"), rgb("b8324a"), rgb("2a5f8a"), rgb("8a2050")), "citizen_w": (rgb("35639f"), rgb("f2e4bc"), rgb("d0583a"), rgb("b8402e"))}
+moves.ACTS[moves.ARCHER[0]] = moves.ARCHER[1]
 MOVES = {w: FOLK for w in KIT} | {w: FIGHT for w in ("captain", "shield", "watch", "bandit")} | {"archer": FIGHT + ["drawbow"], "dervish": FOLK + ["sit"], "saqqo": FOLK + ["pour"], "dorboz": FOLK + ["balance"], "boy": FOLK + ["fly", "look"], "girl": FOLK + ["fly", "look"], "citizen2": FOLK + "prowl crouch pick search warm yawn".split(),
     "guard": None}                    # форму стражника надевает вор: ей нужны все движения
 MOVES["bather"] = MOVES["bather2"] = ["breathe", "sip"]

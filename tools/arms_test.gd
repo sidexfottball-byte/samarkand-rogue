@@ -385,6 +385,24 @@ static func _series() -> void:
 				var r: Vector2 = H.frame("hero", dir, anim, f)[1]
 				far = maxf(far, Vector2(l[0], l[1]).distance_to(r))
 			_ok("левая ладонь %s %s" % [anim, dir], far > 4.0, far)
+	# лук, ружья, арбалет и праща: готовый слой есть в каждом кадре каждой стороны, и ладонь у этих движений снята
+	for w: String in g.Holds.TABLES:
+		var table: Dictionary = g.Holds.TABLES[w].AT
+		for q in C.LIST[w]:
+			_ok("%s: слой %s" % [w, q["m"]], table.has(q["m"]), table.keys())
+		for anim: String in table:
+			var wide := 5 if anim in g.Holds.TURNED else 1
+			var all: PackedInt32Array = table[anim]
+			var bare := 0
+			for i in range(0, all.size() / 6, wide):
+				if all[(i + wide / 2) * 6 + 2] <= 0:
+					bare += 1
+			_ok("%s %s: кадры со слоем" % [w, anim], H.Grips.HAND.has(anim) and bare * 8 <= all.size() / 6 / wide, [bare, all.size() / 6 / wide])
+		_ready_with(w)
+		_tick(2)
+		var act: Array = g._hero_pose("hero")
+		g.hero_look = ["hero", act[0], act[1], h.face]
+		_ok(w + ": в покое в руках", g.Holds.mine(g), g.hero_look)
 	# вплотную с пустым стволом бьют ложей: урон малый, отбрасывает, перезарядка не сбита; с заряженным — стреляют
 	for w: String in ["bow", "crossbow", "matchlock", "scatter"]:
 		_ready_with(w)

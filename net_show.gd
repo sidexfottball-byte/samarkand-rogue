@@ -4,7 +4,7 @@ extends RefCounted
 # Новая вещь в руках: дать ей имя в things() и вернуть её из _held(). Подробно: docs/NET.md, «Движения и вещи друга».
 const Grips := preload("res://art/hero/grips.gd")
 const Meals := preload("res://meals.gd")
-const LOCAL := ["idle", "breathe", "crouch", "stride", "prowl", "die"]      # это друг рисует сам по битам позы
+const LOCAL := ["idle", "breathe", "crouch", "stride", "prowl", "die", "port", "port_low", "whirl"]      # это друг рисует сам по битам позы
 const LOAD := ["reload", "span", "prime"]
 const FULL := 0.6                                                           # полный замах, как hero.charge
 # что ещё видно со стороны

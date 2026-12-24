@@ -4,6 +4,7 @@ extends RefCounted
 const Pix := preload("res://pix.gd")
 const Feats := preload("res://feats.gd")
 const Combos := preload("res://combos.gd")
+const Holds := preload("res://holds.gd")
 const PX := 1.5
 const INK := Color("20192c")
 const LEATHER := [Color("20141c"), Color("7a4326"), Color("c07a3e"), Color("f0b46c")]
@@ -25,6 +26,7 @@ static func later(sec: float, what: Callable) -> void:
 
 static func tick(g, dt: float) -> void:
 	gleam += dt
+	Holds.tick(g, dt)
 	for q in later_:
 		q[0] -= dt
 	var now := later_.filter(func(q): return q[0] <= 0.0)
@@ -391,10 +393,11 @@ static func ready(g, w: String) -> void:
 # кольцо точек у ног наполняется, на острие горит звезда
 static func marks(g, c: CanvasItem) -> void:
 	var h = g.hero
-	if not Feats.charging(g) or h.dead:
+	var stone: bool = Holds.whirling(g)
+	if not Feats.charging(g) and not stone or h.dead:
 		return
 	var w: String = Feats.id(g)
-	var tint := Color(Feats.LIST[w]["tint"])
+	var tint := Color(Feats.LIST[w]["tint"]) if not stone else Color("f0e6d0")
 	var k := clampf(h.charge / Feats.FULL, 0.0, 1.0)
 	var done: bool = Feats.full(h)
 	var pulse := 0.5 + 0.5 * sin(gleam * 14.0)
@@ -405,7 +408,7 @@ static func marks(g, c: CanvasItem) -> void:
 		c.draw_rect(Rect2(p - Vector2(PX, PX), Vector2(6, 6)), Color(0.06, 0.04, 0.10, 0.65 if lit else 0.35))
 		if lit:
 			c.draw_rect(Rect2(p, Vector2(3, 3)), tint.lerp(Color.WHITE, 0.55 * pulse) if done else tint)
-	if done and not w in ["flail", "staff"]:
+	if done and not w in ["flail", "staff", "sling"]:
 		spark(c, h.tip, tint, 1.0 + pulse)
 
 
@@ -657,7 +660,8 @@ static func fire(g, dir: Vector2, big: bool) -> void:
 		"gun", "scatter":
 			var wide := kind == "scatter"
 			var move := ("blast" if wide else "fire") if big else String(g._atk_anim())
-			var muzzle: Vector2 = g._hand(g._hero_style(), "smooth_" + move, 12, h.face, h.pos) + dir * (40 if wide else 63) * Pix.ARM
+			var muzzle: Vector2 = g._hand(g._hero_style(), "smooth_" + move, 12, h.face, h.pos)
+			muzzle = Holds.muzzle(g, muzzle, dir) if Holds.id(g) != "" else muzzle + dir * (40 if wide else 63) * Pix.ARM
 			g.juice.sparks(muzzle, dir.angle(), 30 if big else 16, Color("ffb747"), 1.4 if big else 1.0)
 			g.juice.star(muzzle, 64.0 if big else 40.0)
 			fx.muzzle(muzzle, dir.angle(), wide)
@@ -668,4 +672,4 @@ static func fire(g, dir: Vector2, big: bool) -> void:
 			g._sfx("gun", null, 2.0 if big else 0.0)
 			g.juice.bump(dir, -12.0 if big else -7.0)
 		"sling":
-			fx.smear.swing(g, h, "sling", 46.0, h.face - 0.6, 5.0, 1.0, 0.2, 52.0)
+			if h.move != "lob": fx.smear.swing(g, h, "sling", 46.0, h.face - 0.6, 5.0, 1.0, 0.2, 52.0)

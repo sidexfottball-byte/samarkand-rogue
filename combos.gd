@@ -43,7 +43,7 @@ const LIST := {
 	"blade_sabre": [{"m": "rise", "how": "rise"}, {"m": "slash", "how": "wide"}, {"m": "chop", "how": "chop"}],
 	"blade_star": [{"m": "slash", "how": "wide"}, {"m": "rise", "how": "rise"}, {"m": "wheel", "how": "round"}],
 	# стрельба: стоя, с колена или от бедра, и ложей вплотную
-	"bow": [{"m": "drawbow", "how": "shot"}, {"m": "bow_low", "how": "shot"}, {"m": "slash", "how": "wide", "club": true}],
+	"bow": [{"m": "drawbow", "how": "shot"}, {"m": "bow_low", "how": "shot"}, {"m": "twin_l", "how": "back", "club": true}],
 	"crossbow": [{"m": "loose", "how": "shot"}, {"m": "gun_low", "how": "shot"}, {"m": "butt", "how": "rise", "club": true}],
 	"matchlock": [{"m": "fire", "how": "shot"}, {"m": "gun_low", "how": "shot"}, {"m": "butt", "how": "rise", "club": true}],
 	"scatter": [{"m": "blast", "how": "shot"}, {"m": "hip", "how": "shot"}, {"m": "butt", "how": "rise", "club": true}],
