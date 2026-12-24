@@ -124,14 +124,20 @@ func _exit(g) -> Dictionary:
 
 # под ковром половицы, под половицами тайник: деньги, клинки и форма, там же склад материала
 func _rug(g) -> Dictionary:
-	var o := {"kind": "rug", "pos": RUG, "r": 74.0, "keep": true, "verb": "спрятать 50", "info": "под ковром монет %d · склад: %s" % [g.stash["coins"], g.Yard.stock_text(g)],
+	var stuff := []
+	for r in ["wood", "clay", "brick", "stone", "iron"]:
+		if g.Yard.have(g, r) > 0:
+			stuff.append("%s %d" % [g.Yard.B.RES[r], g.Yard.have(g, r)])
+	var o := {"kind": "rug", "pos": RUG, "r": 74.0, "keep": true, "verb": "спрятать 50", "info": " · ".join(["под ковром монет %d" % g.stash["coins"]] + stuff),
 		"act": func(): return g._stash_activate(0), "fail": "Нечего прятать", "alt": "достать 50", "alt_act": func(): return g._stash_activate(1)}
 	var things: Array = g._stash_entries().slice(2)
 	if not things.is_empty():
 		var i := posmod(hide_pick, things.size())
 		var e: Dictionary = things[i]
 		var name: String = g.BLADES[e["id"]]["name"] if e["type"] == "blade" else g.CLOTHES[e["id"]]["name"]
-		o["cover"] = ("достать: " if g._stash_has(e["type"], e["id"]) else "спрятать: ") + name.to_lower()
+		o["cover"] = ("достать " if g._stash_has(e["type"], e["id"]) else "спрятать ") + ("клинок" if e["type"] == "blade" else "форму")
+		if things.size() > 1:
+			o["info"] += " · %s" % name.to_lower()
 		o["cover_act"] = func():
 			g._stash_activate(i + 2)
 			hide_pick += 1
