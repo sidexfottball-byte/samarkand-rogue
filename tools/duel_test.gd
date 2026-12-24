@@ -20,7 +20,7 @@ static func run(g) -> bool:
 	h.inv_t = 0
 	e.stun = 0
 	g._start_attack(e.pos)
-	if not h.reverse_cut or g._atk_anim()!="return_cut": return false
+	if g._atk_anim()=="slash" or h.spin: return false      # второй удар серии другим движением (combos.gd)
 	h.atk_t -= 0.15
 	if g._parry(e): return false
 	g._start_attack(h.pos+Vector2.LEFT*80)

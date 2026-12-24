@@ -4010,6 +4010,8 @@ func _actions(_dt: float) -> void:
 	# Открытая сумка уже перехватывает Q. На ходу это только оружие в руке.
 	if live and inp["switch"] and h.atk_t <= 0.0 and h.kick_t <= 0.0 and not inp["attack"] and not inp["throw"] and _drop_active_weapon():
 		return
+	if Combos.club(self, aim):
+		return
 	var sling := live and kit == "sling" and not _stolen_active() and not _blade_active()
 	if sling:
 		if inp["attack"] and h.atk_cd <= 0.0 and h.atk_t <= 0.0:
@@ -4119,7 +4121,7 @@ func _start_attack(aim: Vector2) -> void:
 
 
 func _hero_strike() -> void:
-	if Feats.strike(self):
+	if Combos.strike(self) or Feats.strike(self):
 		return
 	var h := hero
 	var w := _weapon_def()
@@ -4145,7 +4147,7 @@ func _hero_strike() -> void:
 		var shot := _shot_dir()
 		if shot.is_zero_approx(): shot = Vector2.from_angle(h.face)
 		var short: bool = w.kind=="scatter"
-		var muzzle := _hand(_hero_style(),"smooth_blast" if short else "smooth_fire",12,h.face,h.pos)+shot*(40 if short else 63)*Pix.ARM
+		var muzzle := _hand(_hero_style(),"smooth_"+_atk_anim(),12,h.face,h.pos)+shot*(40 if short else 63)*Pix.ARM
 		juice.sparks(muzzle, shot.angle(), 16, Color("ffb747"))
 		juice.star(muzzle, 40.0)
 		fx.muzzle(muzzle, shot.angle(), short)
@@ -4338,7 +4340,7 @@ func _strike_look(w: Dictionary, spin: bool) -> void:
 	if wid in ["mace","my_mace","warhammer"]:
 		shake = maxf(shake, 0.25)
 		var hit_at := h.pos + Vector2.from_angle(h.face) * 52.0
-		fx.slam(self, hit_at, false, 9 if wid == "warhammer" else 6)
+		if Combos.ground(h): fx.slam(self, hit_at, false, 9 if wid == "warhammer" else 6)
 		_noise(h.pos + Vector2.from_angle(h.face) * 50.0, 4.0, true)
 
 
@@ -6756,7 +6758,7 @@ func _draw_hero() -> void:
 		torch.draw_hand(self)
 	# если вор смотрит от нас, оружие за телом
 	var back_view: bool = String(Pix.Thief.facing(Vector2.from_angle(face))[0]) in ["up", "ne"]
-	var rest_spear: bool = h.atk_t <= 0.0 and _stolen_active() and h.weapon["id"] == "spear" and h.carry == null
+	var rest_spear: bool = h.atk_t <= 0.0 and Feats.id(self) in ["spear", "my_spear"] and h.carry == null
 	var behind: bool = back_view or rest_spear
 	var dining: bool = anim in ["dine", "sup", "gnaw"]      # руки заняты едой
 	if dining and back_view:
@@ -6900,7 +6902,7 @@ func _crossbow(hand: Vector2, angle: float, tension: float, loaded: bool, reach 
 func _draw_hero_weapon() -> void:
 	var h := hero
 	var held := h.atk_t <= 0.0 and Feats.charging(self)
-	if h.atk_t <= 0.0 and not held or h.kick_t>0 or h.throwing or Combos.on(self):
+	if h.atk_t <= 0.0 and not held or h.kick_t>0 or h.throwing or Combos.mine(self):
 		return
 	var w := _weapon_def()
 	var prog := 1.0 - h.atk_t / h.atk_dur if not held else Feats.Art.wind(self)
@@ -6943,7 +6945,7 @@ func _draw_hero_swing(h: Hero, w: Dictionary, prog: float, hand: Vector2, held: 
 	if w["kind"] == "sling":
 		# раскрутка пращи над головой
 		var ra := prog * TAU * 2.0
-		var tip := hand + Vector2(0, -16) + Vector2.from_angle(ra) * 22.0
+		var tip := hand + Vector2(0, -16 if h.move != "lob" else 6) + Vector2.from_angle(ra) * 22.0
 		world.draw_line(hand, tip, Color("8a6a40"), 2.0)
 		world.draw_circle(tip, 4.0, Color("8a8478"))
 		return
@@ -8734,7 +8736,7 @@ func _draw_hero_hold() -> void:
 			world.draw_rect(Rect2(h.pos+Vector2(-20,5),Vector2(40*_reload_phase(),4)),Color("ffcf78"))
 		else:
 			Pix.held(world,"matchlock",hand,_side_ang(h.face,0.48))
-	elif _blade_active() or (_stolen_active() and h.weapon["id"] != "bow") or _weapon_def().spr in ["shamshir","sword","sickle","warhammer","halberd"]:
+	elif _blade_active() or (_stolen_active() and h.weapon["id"] != "bow") or _weapon_def().spr in ["shamshir","sword","sickle","warhammer","halberd","bl_sabre","pchak","axe","mace","spear"]:
 		var wd := _weapon_def()
 		var wspr := String(wd["spr"])
 		var rest := 0.75

@@ -8,7 +8,8 @@ const Hero3D := preload("res://hero3d.gd")
 const SKIN := Color("e6a16c")
 const WAIT := 0.75                     # столько серия помнит прошлый удар после того, как рука снова свободна
 
-# Серия оружия. m — движение; how — какая дуга: chop сверху, rise снизу, wide вбок, low по ногам, stab прямо, round кругом, cross две навстречу, rip две наружу
+# Серия оружия. m — движение; how — какая дуга: chop сверху, rise снизу, wide вбок, low по ногам, stab прямо, round кругом, cross две навстречу, rip две наружу.
+# shot — выстрел: здесь только тело, ствол и тетиву рисует game.gd. club — удар ложей: в серию не входит, им бьют вплотную, пока ствол пуст
 const LIST := {
 	"whip": [{"m": "toss", "how": "stab"}, {"m": "low", "how": "low"}, {"m": "twirl", "how": "lash", "pre": 58.0}],
 	"flail": [{"m": "chop", "how": "chop"}, {"m": "rise", "how": "rise"}, {"m": "wheel", "how": "round"}],
@@ -18,6 +19,35 @@ const LIST := {
 	"staff": [{"m": "smash", "how": "chop"}, {"m": "butt", "how": "rise"}, {"m": "low", "how": "low"}],
 	"chekan": [{"m": "chop", "how": "chop"}, {"m": "slash", "how": "wide"}, {"m": "tear", "how": "stab"}],
 	"claws": [{"m": "rake", "how": "chop"}, {"m": "rake_up", "how": "rise"}, {"m": "rip", "how": "rip"}],
+	# своё
+	"dagger": [{"m": "twin_r", "how": "wide"}, {"m": "rise", "how": "rise"}, {"m": "stab", "how": "stab"}],
+	"kit_sabre": [{"m": "slash", "how": "wide"}, {"m": "rise", "how": "rise"}, {"m": "pivot"}],      # третий у своей сабли круговой, его рисует game.gd
+	"shamshir": [{"m": "slash", "how": "wide"}, {"m": "rise", "how": "rise"}, {"m": "wheel", "how": "round"}],
+	"bulat": [{"m": "chop", "how": "chop"}, {"m": "slash", "how": "wide"}, {"m": "rise", "how": "rise"}],
+	"my_pchak": [{"m": "twin_r", "how": "wide"}, {"m": "stab", "how": "stab"}, {"m": "rise", "how": "rise"}],
+	"my_axe": [{"m": "smash", "how": "chop"}, {"m": "sweep", "how": "wide"}, {"m": "rise", "how": "rise"}],
+	"my_mace": [{"m": "slash", "how": "wide"}, {"m": "chop", "how": "chop"}, {"m": "wheel", "how": "round"}],
+	"my_spear": [{"m": "poke", "how": "stab"}, {"m": "sweep", "how": "wide"}, {"m": "smash", "how": "chop"}],
+	"sickle": [{"m": "hook", "how": "wide"}, {"m": "chop", "how": "chop"}, {"m": "twin_r", "how": "wide"}],
+	"warhammer": [{"m": "crush", "how": "chop"}, {"m": "sweep", "how": "wide"}, {"m": "heave", "how": "rise"}],
+	"halberd": [{"m": "sweep", "how": "wide"}, {"m": "poke", "how": "stab"}, {"m": "smash", "how": "chop"}],
+	# краденое
+	"sabre": [{"m": "slash", "how": "wide"}, {"m": "chop", "how": "chop"}, {"m": "stab", "how": "stab"}],
+	"pchak": [{"m": "stab", "how": "stab"}, {"m": "twin_r", "how": "wide"}, {"m": "chop", "how": "chop", "path": "ice"}],
+	"axe": [{"m": "chop", "how": "chop"}, {"m": "slash", "how": "wide"}, {"m": "rise", "how": "rise"}],
+	"mace": [{"m": "chop", "how": "chop"}, {"m": "slash", "how": "wide"}, {"m": "smash", "how": "chop"}],
+	"spear": [{"m": "poke", "how": "stab"}, {"m": "low", "how": "low"}, {"m": "butt", "how": "rise"}],
+	"shield": [{"m": "stab", "how": "stab"}, {"m": "slash", "how": "wide"}, {"m": "chop", "how": "chop"}],
+	# вязь
+	"blade_pchak": [{"m": "stab", "how": "stab"}, {"m": "rise", "how": "rise"}, {"m": "twin_r", "how": "wide"}],
+	"blade_sabre": [{"m": "rise", "how": "rise"}, {"m": "slash", "how": "wide"}, {"m": "chop", "how": "chop"}],
+	"blade_star": [{"m": "slash", "how": "wide"}, {"m": "rise", "how": "rise"}, {"m": "wheel", "how": "round"}],
+	# стрельба: стоя, с колена или от бедра, и ложей вплотную
+	"bow": [{"m": "drawbow", "how": "shot"}, {"m": "bow_low", "how": "shot"}, {"m": "slash", "how": "wide", "club": true}],
+	"crossbow": [{"m": "loose", "how": "shot"}, {"m": "gun_low", "how": "shot"}, {"m": "butt", "how": "rise", "club": true}],
+	"matchlock": [{"m": "fire", "how": "shot"}, {"m": "gun_low", "how": "shot"}, {"m": "butt", "how": "rise", "club": true}],
+	"scatter": [{"m": "blast", "how": "shot"}, {"m": "hip", "how": "shot"}, {"m": "butt", "how": "rise", "club": true}],
+	"sling": [{"m": "throw", "how": "shot"}, {"m": "lob", "how": "shot"}, {"m": "chop", "how": "chop", "club": true}],
 }
 # Куда смотрит оружие: [время, вбок, вверх] в градусах. Вбок плюс — к правой руке, вверх больше 90 — за спину.
 # slim — сбоку важнее, что рука идёт сверху или снизу, а не вбок.
@@ -43,9 +73,18 @@ const PATH := {
 	"butt": {"r": [[.25, 0, 30], [.50, 170, 40], [.70, 175, 28]], "both": true},
 	"tear": {"r": [[.24, 18, 116], [.38, 8, 70], [.46, 0, -4], [.56, 4, -16], [.74, 26, 12]]},
 	"poke": {"r": [[.26, 8, 4], [.44, 0, 0], [.70, 0, 0]], "both": true},
+	"sweep": {"r": [[.25, 116, 12], [.40, 70, 4], [.50, 0, 0], [.62, -64, 0], [.76, -112, 4]]},
+	"crush": {"r": [[.27, 4, 124], [.42, 2, 84], [.52, 0, 6], [.62, 0, -26], [.72, 0, -32]]},
+	"heave": {"r": [[.28, 14, -132], [.41, 8, -70], [.50, 0, -2], [.60, -4, 58], [.72, -8, 104]]},
+	"hook": {"r": [[.22, 74, 4], [.38, 44, 2], [.50, 8, 0], [.62, -40, 0], [.74, -48, 0]]},
 }
 # кнут длинный: ремень метёт уже руки и дольше держит цель
 const LASH := {"low": [[.27, 84, 0], [.40, 48, 0], [.52, 0, 0], [.68, -40, 0], [.82, -70, 0]], "twirl": [[.05, 40, 0], [.12, 150, 0], [.38, 640, 0], [.50, 718, 0], [.68, 712, 0], [.82, 680, 0]]}
+# вторая рука на древке: на сколько точек от первой; и как древко скользит в ладони: [в покое, в ударе, когда бьют пяткой]
+const TWO := {"warhammer": 10.0, "halberd": 15.0, "spear": 14.0, "my_spear": 14.0, "my_axe": 11.0, "crossbow": 11.0, "matchlock": 13.0, "scatter": 11.0}
+const SLIDE := {"staff": [13.0, 5.0, 23.0], "spear": [11.0, 2.0, 21.0], "my_spear": [11.0, 2.0, 21.0], "halberd": [8.0, 3.0, 16.0], "crossbow": [6.0, 6.0, 12.0], "matchlock": [5.0, 5.0, 13.0], "scatter": [4.0, 4.0, 9.0]}
+const REST := {"spear": -1.45, "mace": 0.9, "axe": 0.9, "shamshir": 0.28, "sword": 0.28, "sickle": 0.28, "warhammer": 0.28, "halberd": 0.28}
+const CLUB := {"reach": 64.0, "arc": 2.0, "dmg": 1, "stun": 0.35, "push": 300.0, "dur": 0.34, "noise": 1.6}
 const PAIR := ["twin", "claws"]
 
 
@@ -59,11 +98,17 @@ static func next(g) -> void:
 		stop(h)
 		return
 	var row: Array = LIST[w]
-	h.move_i = (h.move_i + 1) % row.size() if h.move_w == w and h.move_t > 0.0 else 0
+	var n := row.filter(func(q): return not q.get("club", false)).size()
+	h.move_i = (h.move_i + 1) % n if h.move_w == w and h.move_t > 0.0 and h.move_i < n else 0
+	if w in ["dagger", "kit_sabre"]:
+		h.move_i = (h.combo - 1) % n          # третий удар у них особый: выпад и круговой, его считает game.gd
 	h.move_w = w
 	h.move = row[h.move_i]["m"]
 	h.move_t = maxf(h.atk_dur, h.atk_cd) + WAIT
 	h.reverse_cut = false
+	if h.move == "pivot":
+		h.move = ""
+		return
 	h.spin = false
 	var pre: float = row[h.move_i].get("pre", 0.0)
 	if pre > 0.0:
@@ -83,7 +128,86 @@ static func tick(h, dt: float) -> void:
 # сейчас идёт удар из серии
 static func on(g) -> bool:
 	var h = g.hero
-	return h.move != "" and h.atk_t > 0.0 and not h.throwing and not h.parried and Hero3D.on
+	return h.move != "" and h.atk_t > 0.0 and not h.throwing and not h.parried and h.hooked_enemy == null and Hero3D.on
+
+
+# оружие в руке ведёт этот файл; при выстреле — game.gd
+static func mine(g) -> bool:
+	return on(g) and LIST[g.hero.move_w][g.hero.move_i]["how"] != "shot"
+
+
+# бьёт ли в землю: пыль и камни из-под молота летят только от удара сверху
+static func ground(h) -> bool:
+	return h.move == "" or not LIST.has(h.move_w) or LIST[h.move_w][h.move_i]["how"] == "chop"
+
+
+# ---------- ложей вплотную ----------
+
+# ствол пуст, тетива не натянута, а враг уже рядом: щелчок бьёт прикладом. Перезарядка идёт своим чередом
+static func club(g, aim: Vector2) -> bool:
+	var h = g.hero
+	var w: String = Feats.id(g)
+	if not g.live or not g.inp["left_click"] or h.atk_t > 0.0 or h.atk_cd <= 0.05 or h.charge > 0.0 or h.kick_t > 0.0 or not LIST.has(w) or not LIST[w][-1].get("club", false):
+		return false
+	var dir: Vector2 = h.pos.direction_to(aim)
+	if not g.enemies.any(func(e): return _near(g, e, dir)):
+		return false
+	h.face = dir.angle()
+	h.atk_dur = CLUB["dur"]
+	h.atk_t = h.atk_dur
+	h.atk_cd = maxf(h.atk_cd, h.atk_dur + 0.1)
+	h.atk_hit = false
+	h.hooked_enemy = null
+	h.throwing = false
+	h.parried = false
+	h.reverse_cut = false
+	h.spin = false
+	h.primed = true
+	h.feat = ""
+	h.move_w = w
+	h.move_i = LIST[w].size() - 1
+	h.move = LIST[w][-1]["m"]
+	h.move_t = 0.0
+	g._sfx(g.ears.swing(g.WEAPONS["staff"]), null, 0.0, 0.08)
+	return true
+
+
+static func _near(g, e, dir: Vector2) -> bool:
+	if e.dead or g._is_civ(e):
+		return false
+	var to: Vector2 = e.pos - g.hero.pos
+	return to.length() <= CLUB["reach"] + 14.0 and (absf(dir.angle_to(to)) <= CLUB["arc"] * 0.5 or to.length() < 26.0) and g.lvl.los(g.hero.pos, e.pos)
+
+
+static func clubbing(h) -> bool:
+	return h.move != "" and LIST.has(h.move_w) and LIST[h.move_w][h.move_i].get("club", false)
+
+
+# true — удар ложей нанесён здесь
+static func strike(g) -> bool:
+	var h = g.hero
+	if not clubbing(h):
+		return false
+	var dir := Vector2.from_angle(h.face)
+	g._noise(h.pos, CLUB["noise"], true)
+	club_smear(g, g.fx.smear)
+	g.net.swings += 1
+	for e in g.enemies:
+		if not _near(g, e, dir):
+			continue
+		var to: Vector2 = h.pos.direction_to(e.pos)
+		g._hurt_enemy(e, CLUB["dmg"], to, CLUB["stun"])
+		if not e.dead and not g._shield_blocks(e, to):
+			e.kb = to * CLUB["push"]
+	step(g)
+	return true
+
+
+static func club_smear(g, sm) -> bool:
+	if not clubbing(g.hero):
+		return false
+	_arc(g, sm, "staff", CLUB["reach"], CLUB["arc"])
+	return true
 
 
 # третий удар посоха подсекает ноги
@@ -175,7 +299,7 @@ static func left(g) -> Array:
 # зовут дважды: до тела и после. front — слой перед телом
 static func draw(g, front: bool) -> void:
 	var h = g.hero
-	if not on(g) or h.kick_t > 0.0:
+	if not mine(g) or h.kick_t > 0.0:
 		return
 	var c: CanvasItem = g.world
 	var w: String = h.move_w
@@ -183,7 +307,7 @@ static func draw(g, front: bool) -> void:
 	var t := clampf(1.0 - h.atk_t / h.atk_dur, 0.0, 1.0)
 	var hand: Vector2 = g._hand(g.hero_look[0], g.hero_look[1], g.hero_look[2], g.hero_look[3], h.pos)
 	var two := left(g)
-	var rest: float = g._side_ang(h.face, Feats.Art.REST.get(w, 0.5)) if not w in PAIR else Feats.Art.pair(g, false)
+	var rest: float = g._side_ang(h.face, Feats.Art.REST.get(w, REST.get(spr, 0.75))) if not w in PAIR else Feats.Art.pair(g, false)
 	var way := path(h)
 	var near: bool = two[2] if not two.is_empty() else true
 	if w in PAIR and not two.is_empty() and h.torch != 2 and two[1] == front:
@@ -202,20 +326,22 @@ static func draw(g, front: bool) -> void:
 	match w:
 		"whip": _whip(g, c, hand, t, a)
 		"flail", "kisten": _chain(g, c, w, hand, t, a, rest)
-		"staff":
-			# древко скользит в ладонях: к удару бьющий конец выходит вперёд
-			var far := smoothstep(0.30, 0.50, t) * (1.0 - smoothstep(0.70, 0.95, t))
-			var hold := lerpf(13.0, 23.0 if h.move == "butt" else 5.0, far)
-			Pix.held(c, "staff", hand, a, SKIN, hold)
-			if way.get("both", false) and not two.is_empty() and absf(cos(h.face)) > 0.6:
-				Pix.fist(c, two[0], SKIN)
-			else:
-				Pix.fist(c, hand + Vector2.from_angle(a) * (-11.0 if h.move == "butt" else 13.0), SKIN)
-			if h.move == "butt":
-				Pix.tip = hand - Vector2.from_angle(a) * 40.0
+		"sling": _pouch(c, hand, turn(g, "r", maxf(0.0, t - 0.06), rest))
 		_:
 			var out := float(way.get("out", 0.0)) * sin(t * PI)
-			Pix.held(c, spr, hand + Vector2.from_angle(h.face) * out, a, SKIN)
+			var hold := -1.0
+			if SLIDE.has(w):
+				# древко скользит в ладонях: к удару бьющий конец выходит вперёд
+				var far := smoothstep(0.30, 0.50, t) * (1.0 - smoothstep(0.70, 0.95, t))
+				var q: Array = SLIDE[w]
+				hold = lerpf(q[0], q[2] if h.move == "butt" else q[1], far)
+			Pix.held(c, spr, hand + Vector2.from_angle(h.face) * out, a, SKIN, hold)
+			if way.get("both", false) and not two.is_empty() and absf(cos(h.face)) > 0.6:
+				Pix.fist(c, two[0], SKIN)
+			elif w == "staff" or TWO.has(w) and (w != "my_axe" or h.move == "sweep"):
+				Pix.fist(c, hand + Vector2.from_angle(a) * (-11.0 if h.move == "butt" else TWO.get(w, 13.0)), SKIN)
+			if h.move == "butt":
+				Pix.tip = hand - Vector2.from_angle(a) * 40.0
 	if way.get("lead", "") != "l":
 		Feats.Art.tip = Pix.tip
 
@@ -234,6 +360,17 @@ static func _chain(g, c: CanvasItem, w: String, hand: Vector2, t: float, a: floa
 	var end := end_ + Vector2.from_angle(b) * long * lerpf(0.62 if w == "kisten" else 0.9, 1.25 if w == "kisten" else 1.1, pull)
 	Feats.Art.chain(c, end_, end, 0.0)
 	Feats.Art._head(c, w, end, b)
+	Pix.tip = end
+
+
+# праща в кулаке: ремень с камнем вместо дубинки
+static func _pouch(c: CanvasItem, hand: Vector2, a: float) -> void:
+	var end := hand + Vector2.from_angle(a) * 24.0
+	Feats.Art.rope(c, Feats.Art.curve(func(u: float) -> Vector2: return hand.lerp(end, u), 24.0), 1.5, 1.5, Feats.Art.LEATHER)
+	c.draw_rect(Rect2(Feats.Art.snap(end - Vector2(4.5, 4.5)), Vector2(9, 9)), Color("2a2430"))
+	c.draw_rect(Rect2(Feats.Art.snap(end - Vector2(3, 3)), Vector2(6, 6)), Color("8a8478"))
+	c.draw_rect(Rect2(Feats.Art.snap(end - Vector2(3, 3)), Vector2(3, 3)), Color("b0a898"))
+	Pix.fist(c, hand, SKIN)
 	Pix.tip = end
 
 
@@ -282,6 +419,15 @@ static func smear(g, sm, id: String, reach: float, arc: float) -> bool:
 	var h = g.hero
 	if h.move == "" or not LIST.has(id) or h.move_w != id:
 		return false
+	_arc(g, sm, id, reach, arc)
+	if id in ["pchak", "my_pchak"]:
+		var back := -1.0 if cos(h.face) >= -0.01 else 1.0
+		sm.swing(g, h, id, reach * 0.86, h.face, arc * 0.8, back, 0.18, 34.0, 0.06)      # второй укол следом
+	return true
+
+
+static func _arc(g, sm, id: String, reach: float, arc: float) -> void:
+	var h = g.hero
 	var a: float = h.face
 	var s := side(h, h.move)
 	var q: Dictionary = LIST[id][h.move_i]
@@ -298,7 +444,7 @@ static func smear(g, sm, id: String, reach: float, arc: float) -> bool:
 			sm.swing(g, h, id, reach * 0.62, a, 1.3, -s, 0.16, 34.0, 0.02)
 		"chop": sm.chop(g, h, id, reach, a, arc, 0.24, 28.0, lean)
 		"rise": sm.rise(g, h, id, reach, a, arc, 0.24, 28.0, lean)
-		"wide": sm.swing(g, h, id, reach, a, wide, s if h.move == "slash" else (way if aside and h.move == "twin_r" else -s), 0.20)
+		"wide": sm.swing(g, h, id, reach, a, wide, s if h.move in ["slash", "return_cut"] else (way if aside and h.move == "twin_r" else -s), 0.20)
 		"back": sm.swing(g, h, id, reach, a, wide, -way if aside else s, 0.20)
 		"low": sm.swing(g, h, id, reach, a, maxf(arc, 2.2), -s, 0.22, 9.0)
 		"round": sm.swing(g, h, id, reach, a, TAU * 0.92, s, 0.27, 24.0)
@@ -308,11 +454,10 @@ static func smear(g, sm, id: String, reach: float, arc: float) -> bool:
 		"rip":
 			for k in [-1.0, 1.0]:
 				sm.swing(g, h, id, reach, a + 0.62 * k, 1.5, k, 0.20, 28.0)
-	return true
 
 
 # короткий шаг за ударом: ноги уже шагнули, тело доезжает
 static func step(g) -> void:
 	var h = g.hero
 	if g.live and h.move != "" and h.kb.length() < 40.0 and h.ride == null:
-		h.kb = Vector2.from_angle(h.face) * {"low": 60.0, "tear": -90.0, "wheel": 120.0, "twin_x": 170.0, "rip": 170.0}.get(h.move, 100.0)
+		h.kb = Vector2.from_angle(h.face) * {"low": 60.0, "tear": -90.0, "wheel": 120.0, "twin_x": 170.0, "rip": 170.0, "poke": 130.0}.get(h.move, 100.0)

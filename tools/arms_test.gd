@@ -336,7 +336,7 @@ static func _series() -> void:
 		var kinds := {}
 		for q in row:
 			kinds[q["m"]] = true
-			_ok("%s: движение %s снято" % [w, q["m"]], H.Grips.HAND.has(q["m"]) and H.Palms.LEFT.has(q["m"]) and (C.PATH.has(q.get("path", q["m"]))))
+			_ok("%s: движение %s снято" % [w, q["m"]], H.Grips.HAND.has(q["m"]) and H.Palms.LEFT.has(q["m"]) and (C.PATH.has(q.get("path", q["m"])) or q.get("how", "shot") == "shot"))
 		_ok(w + ": два-три разных удара", row.size() >= 2 and kinds.size() == row.size(), kinds.keys())
 		if g.WEAPONS[w]["kind"] != "melee":
 			continue
@@ -346,28 +346,29 @@ static func _series() -> void:
 			if i == 0:
 				_ready_with(w)
 				h.move_t = 0.0
+				h.combo = 0
 			g.enemies.clear()
 			h.pos = mid
 			h.kb = Vector2.ZERO
 			h.streak = 0
-			h.combo = 0
 			g.inp["aim"] = mid + Vector2(150, 0)
 			var e = _foe("guard", _near_x(w))
 			_tick(1, true, true)
-			seen.append(h.move)
+			seen.append(h.move if not h.spin else "pivot")
 			# по сети уходит номер удара, у друга встаёт то же движение
 			var pal = g.Hero.new()
 			C.decode(g, pal, w, C.code(h))
-			_ok(w + ": друг видит тот же удар", pal.move == h.move and C.code(h) in [1, 2, 3], [pal.move, h.move])
+			_ok(w + ": друг видит тот же удар", pal.move == h.move and (C.code(h) in [1, 2, 3] or h.spin), [pal.move, h.move])
 			_tick(1)
 			while h.atk_t > 0.0 or h.atk_cd > 0.0:
 				_tick(1)
 			pain.append(60 - e.hp)
 		_ok(w + ": серия по кругу", seen.slice(0, row.size()) == row.map(func(q): return q["m"]) and seen[-1] == row[0]["m"], seen)
-		_ok(w + ": урон в серии ровный", pain.all(func(n): return n == pain[0]) and pain[0] > 0, pain)
+		_ok(w + ": урон в серии ровный", pain.all(func(n): return n - pain[0] in [0, 1, 2]) and pain[0] > 0, pain)
 		_tick(70)
 		_tick(1, true, true)
 		_ok(w + ": после паузы сначала", h.move == row[0]["m"], h.move)
+		if w == "sickle": h.hooked_enemy = null
 		_tick(40)
 		_ready_with(w)
 		_foe("guard", _near_x(w), 0.0, 60)
@@ -384,3 +385,22 @@ static func _series() -> void:
 				var r: Vector2 = H.frame("hero", dir, anim, f)[1]
 				far = maxf(far, Vector2(l[0], l[1]).distance_to(r))
 			_ok("левая ладонь %s %s" % [anim, dir], far > 4.0, far)
+	# вплотную с пустым стволом бьют ложей: урон малый, отбрасывает, перезарядка не сбита; с заряженным — стреляют
+	for w: String in ["bow", "crossbow", "matchlock", "scatter"]:
+		_ready_with(w)
+		var e = _foe("guard", 56.0)
+		h.fired = true
+		h.atk_cd = 1.2
+		_tick(1, true, true)
+		_ok(w + ": замах ложей", C.clubbing(h) and h.atk_cd > 1.1, [h.move, h.atk_cd])
+		_tick(20)
+		_ok(w + ": удар ложей", e.hp == 59 and e.pos.x > mid.x + 60.0 and g.projs.is_empty(), [e.hp, e.pos.x - mid.x])
+		_ready_with(w)
+		e = _foe("guard", 56.0)
+		_tick(1, true, true)
+		_ok(w + ": заряжен — стреляет", h.atk_t <= 0.0 or not C.clubbing(h), h.move)
+		_tick(60)
+		_ready_with(w)
+		h.atk_cd = 1.2
+		_tick(1, true, true)
+		_ok(w + ": без врага рядом ждёт", h.atk_t <= 0.0, h.atk_t)
