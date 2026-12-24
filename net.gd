@@ -17,7 +17,7 @@ const FLOOD := 300             # больше писем в секунду че�
 const BAD_MAX := 20
 const QUIET := 8.0             # столько друг может молчать: дальше считаем, что его нет
 enum {OFF, HOST, GUEST}
-enum Msg {HELLO = 1, WELCOME, REFUSE, READY, POSE, PROP, THING, HOME, CELL, MEN, STRIKE, REACH, NOISE, SHOT, DEN, ASK, GIVE, RESCUE, ROOM, SPARK, YARD, LIFE, DEED, BOSS}
+enum Msg {HELLO = 1, WELCOME, REFUSE, READY, POSE, PROP, THING, HOME, CELL, MEN, STRIKE, REACH, NOISE, SHOT, DEN, ASK, GIVE, RESCUE, ROOM, SPARK, YARD, LIFE, DEED, BOSS, ROPE}
 enum Why {NONE, VERSION, BUSY, CLOSED}
 enum Place {STREET, HOUSE, DEEP, LAIR, AWAY, JAIL}
 const DIFFS := ["pickpocket", "shadow", "base"]
@@ -63,6 +63,7 @@ var show = preload("res://net_show.gd").new(self)        # движения др
 var acts = preload("res://net_acts.gd").new(self)        # супер, выстрелы, пинок и боль друга
 var life = preload("res://net_life.gd").new(self)        # люди в скандале, их слова, брошенное копьё, баня и мухи
 var boss = preload("res://net_boss.gd").new(self)        # зал босса на двоих
+var ropes = preload("res://net_ropes.gd").new(self)      # канаты между крышами
 var me = null                      # свой вор, пока на его месте чужой
 var swapped := false               # сейчас на месте своего вора стоит чужой
 var world = preload("res://net_world.gd").new(self)      # общие вещи, дома и утро
@@ -502,6 +503,7 @@ func _read(g, peer: ENetPacketPeer, data: PackedByteArray) -> void:
 					there = true
 					world.catch_up(g)
 					men.catch_up(g)
+					ropes.catch_up(g)
 					peer.set_timeout(32, 6000, 12000)
 					news = "%s пришёл в город." % friend_name
 			Msg.POSE:
@@ -544,6 +546,8 @@ func _read(g, peer: ENetPacketPeer, data: PackedByteArray) -> void:
 				good = there and life.on_life(g, l)
 			Msg.BOSS:
 				good = there and boss.on_boss(g, l)
+			Msg.ROPE:
+				good = there and ropes.on_rope(g, l)
 	if not good:
 		_blame(peer, 1)
 
@@ -727,6 +731,7 @@ func pose(g) -> PackedByteArray:
 	p.s.put_half(clampf(l.get("drop", l.get("start", l.get("top", 0.0))), 0.0, 400.0))
 	p.s.put_half((l.get("n", Vector2.RIGHT) as Vector2).angle())
 	p.s.put_half((l.get("t", Vector2.RIGHT) as Vector2).angle())
+	p.s.put_half(clampf(l.get("land", 0.0), 0.0, 400.0))
 	p.s.put_half(clampf(l.get("k", 0.0), 0.0, 5.0))
 	p.s.put_half(clampf(l.get("dist", 0.0), 0.0, 2000.0))
 	p.s.put_u8(swings & 255)
@@ -763,7 +768,7 @@ func _on_pose(g, l: Letter) -> bool:
 	var atk := [l.num(0.0, 5.0), l.num(0.05, 5.0)]
 	var dodge := l.u8()
 	var roll := [l.num(0.0, 5.0), l.num(0.05, 5.0)]
-	var fly := {"high": l.half(0.0, 401.0), "drop": l.half(0.0, 401.0), "n": Vector2.from_angle(l.half(-3.2, 3.2)), "t": Vector2.from_angle(l.half(-3.2, 3.2)), "k": l.half(0.0, 5.1), "dist": l.half(0.0, 2001.0)}
+	var fly := {"high": l.half(0.0, 401.0), "drop": l.half(0.0, 401.0), "n": Vector2.from_angle(l.half(-3.2, 3.2)), "t": Vector2.from_angle(l.half(-3.2, 3.2)), "land": l.half(0.0, 401.0), "k": l.half(0.0, 5.1), "dist": l.half(0.0, 2001.0)}
 	var swung := l.u8()
 	var act: Dictionary = show.read(g, l)
 	var lit := l.u8()
@@ -829,6 +834,8 @@ func _on_pose(g, l: Letter) -> bool:
 	if roll[0] > h.roll_t or h.leap.is_empty() or h.dodge == "wallrun":
 		h.leap = {"from": pos, "to": pos, "high": fly["high"], "tail": []}
 		h.leap.merge({"n": fly["n"], "t": fly["t"], "k": fly["k"], "dist": fly["dist"]} if h.dodge == "wallrun" else {{"landing": "drop", "somersault": "top"}.get(h.dodge, "start"): fly["drop"]})
+		if fly["land"] > 0.0:
+			h.leap["land"] = fly["land"]
 	h.roll_t = roll[0]
 	h.dodge_duration = roll[1]
 	h.roll_dir = Vector2.from_angle(face)
@@ -953,7 +960,7 @@ func draw_over(g, c: CanvasItem) -> void:
 	as_ghost(g, func(): g.Feats.Art.marks(g, c))
 	var f := ThemeDB.fallback_font
 	var w := f.get_string_size(friend_name, HORIZONTAL_ALIGNMENT_LEFT, -1, 15).x
-	g._ink(c, f, ghost.pos + Vector2(-w * 0.5, -104 if ghost.ride == null else -216), friend_name, HORIZONTAL_ALIGNMENT_LEFT, -1.0, 15, Color("7ee0ff"))
+	g._ink(c, f, ghost.pos + Vector2(-w * 0.5, (-104 if ghost.ride == null else -216) - (ghost.rope["up"] if ghost.rope != null else 0.0)), friend_name, HORIZONTAL_ALIGNMENT_LEFT, -1.0, 15, Color("7ee0ff"))
 
 
 # строка под часами: где друг. Стрелку к нему рисует _draw_way

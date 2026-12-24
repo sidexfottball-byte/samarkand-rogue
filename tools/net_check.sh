@@ -9,11 +9,12 @@
 #   peace  мирное: еда за столом, скандал с людьми, копьё, баня
 #   coins  горсть монет: толпа друга и стража в ней
 #   hall   один босс на двоих: шаги, отметки, люди, удары гостя, победа, ведущий ушёл
+#   rope   канаты: друг наверху, стража лезет за ним, пинок и обрубленный канат
 #   bad    вход по адресу и стража через плохой провод     cut, gone  у друга или у хозяина выключили компьютер
 # Запуск: bash tools/net_check.sh ПУТЬ_К_GODOT [часть...]    Успех: «NET_CHECK ok».
 cd "$(dirname "$0")/.."
 G="$1"; shift
-PARTS="${*:-meet show fight peace coins things men den yard deep boss hall bad cut gone}"
+PARTS="${*:-meet show fight peace coins things men den yard deep boss hall rope bad cut gone}"
 T=$(mktemp -d); port=${NET_PORT:-27460}; ok=1
 pair() {
   local p=$1 n=$2 d="$T/$1"

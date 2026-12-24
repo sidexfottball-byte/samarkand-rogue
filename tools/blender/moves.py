@@ -200,6 +200,7 @@ RIDE = {
 }
 FRAMES.update({k: v[0] for k, v in RIDE.items()}); ACTS.update(RIDE)
 TILT = {"cling": .42}                                                          # крен вора по экрану на крайних кадрах
+FRAMES.update({"tight": 12, "teeter": 8})                                       # по канату: идёт, раскинув руки, и ловит равновесие
 FRAMES.update({"sit": 8, "balance": 12, "fly": 8, "pour": 8, "look": 4, "wallrun_l": 12, "wallrun_r": 12})      # дервиш, канатоходец, змей, водонос, зевака
 ARCHER = ("drawbow", (13, [S0, K(.3, (3, 11, -1), (-3, 11, -1), -.3, .05, 0, -2, (4, 0), (-4, 0)), K(.6, (4, 13, 0), (-7, 1, -1), .8, .0, 0, -2.5, (5, 0), (-5, 0)), K(.75, (4, 13, 0), (-9, -2, -1), .8, .0, 0, -2.5, (5, 0), (-5, 0)), S1]))      # лучник стражи тянет по-прежнему (people.py)
 EXTRA = ("stroll", "sit", "balance", "fly", "pour", "look") + tuple(RIDE) + tuple(BLOWS)                    # вору и страже не нужны
@@ -247,6 +248,16 @@ def pose(name, f):
     if name == "balance":                     # по канату: стопа за стопой, в руках шест
         c = cos(a)
         p.update(pz=-1.6 + .8 * abs(s), roll=.10 * sin(a + .6), px=1.0 * sin(a + .6), hips=-.10 * c, look=.08 * s, drift=.5 * s, sway=.5 * s, foot_r=(.6, 7.5 * c, 3.0 * max(0, -s), .3 * max(0, -s)), foot_l=(-.6, -7.5 * c, 3.0 * max(0, s), .3 * max(0, s)), hand_r=(9.4, 6.6, -5.6), hand_l=(-9.4, 6.6, -5.6))
+        return p
+    if name == "tight":                       # по канату без шеста: носок к пятке, руки раскинуты и сами ищут равновесие
+        c = cos(a); w = sin(a + .7)
+        p.update(pz=-1.5 + .8 * abs(s), roll=.11 * w, px=1.1 * w, hips=.25 - .10 * c, twist=.95 + .08 * c, look=-.55 + .05 * s, nod=.10, lean=.04, drift=.5 * s, sway=.6 * s, flow=.2, foot_r=(.6, 7.5 * c, 3.2 * max(0, -s), .3 * max(0, -s)), foot_l=(-.6, -7.5 * c, 3.2 * max(0, s), .3 * max(0, s)))
+        p["hand_r"] = (15.2, 1.2 + .8 * c, 1.4 - 3.4 * w); p["hand_l"] = (-15.2, 1.2 - .8 * c, 1.4 + 3.4 * w)
+        return p
+    if name == "teeter":                      # теряет равновесие: крен, руки мельницей, нога в воздухе
+        c = cos(a)
+        p.update(pz=-3.6 + .6 * abs(s), roll=.34 * s, px=2.4 * s, hips=.25 + .16 * s, twist=.95 + .20 * c, look=-.45 + .16 * s, nod=.14, lean=.16 - .10 * c, drift=1.6 * s, sway=1.6 * c, flow=.6, foot_r=(.6 + 5.0 * max(0, s), 1.6, 5.4 * max(0, s), 0.0), foot_l=(-.6 - 5.0 * max(0, -s), -1.6, 5.4 * max(0, -s), 0.0))
+        p["hand_r"] = (13.6 + 1.4 * s, 3.4 * c, 3.0 + 7.0 * sin(a + .8)); p["hand_l"] = (-13.6 + 1.4 * s, -3.4 * c, 3.0 - 7.0 * sin(a + .8))
         return p
     if name == "fly":                         # держит бечёвку змея и смотрит в небо
         p.update(pz=-.6 + .4 * s, lean=-.06, nod=-.34, hand_r=(6.0, 7.0, 7.4 + 1.6 * s), hand_l=(-5.0, 8.0, 1.0 - 1.4 * s), twist=.12 * s, sway=.6 * s, foot_l=(-4.4, -2.4, 0, 0))

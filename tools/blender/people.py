@@ -36,7 +36,7 @@ KIT["bather"] = dict(cloth="bare", long=17); KIT["bather2"] = dict(cloth="bare",
 # какие движения кому снимать
 FOLK = "breathe stride dash hurt die alert steal doze sip point beckon play slash stab eat".split()
 GAZERS = ("citizen", "citizen2", "citizen_w", "elder")              # стоят в толпе у каната и смотрят вверх
-FIGHT = "breathe stride dash hurt die alert steal doze sip point search yawn warm slash stab".split()
+FIGHT = "breathe stride dash hurt die alert steal doze sip point search yawn warm slash stab climb tight teeter".split()
 # платки: поле, узор, середина узора, кайма
 SCARF = {"trader_w": (rgb("e9dcc4"), rgb("b8324a"), rgb("2a5f8a"), rgb("8a2050")), "citizen_w": (rgb("35639f"), rgb("f2e4bc"), rgb("d0583a"), rgb("b8402e"))}
 moves.ACTS[moves.ARCHER[0]] = moves.ARCHER[1]

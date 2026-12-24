@@ -13,7 +13,7 @@ const FAST := 0.1             # рядом с обоими: десять раз 
 const SLOW := 0.5             # остальные: чтобы сосед принял стражника свежим
 const BATCH := 20
 const SMART := ["brain", "run", "fool", "ward", "hear"]     # у этих своя голова и своя история: их каждый видит сам
-enum Is {STEP = 1024, RIDDEN = 2048, DEAD = 1, ARMED = 2, ROBBED = 4, STRIPPED = 8, MOVING = 16, GANG = 32, GUEST = 64, HIDDEN = 128, SEEN = 256, BORN = 512}
+enum Is {STEP = 1024, RIDDEN = 2048, DEAD = 1, ARMED = 2, ROBBED = 4, STRIPPED = 8, MOVING = 16, GANG = 32, GUEST = 64, HIDDEN = 128, SEEN = 256, BORN = 512, ROPE = 4096}
 
 var net
 var by_id := {}              # имя -> стражник нынешнего города
@@ -151,6 +151,7 @@ func _follow(g, e, dt: float) -> void:
 	e.stun = maxf(0.0, e.stun - dt)
 	if e.dead:
 		e.dead_t += dt
+	net.ropes.follow(g, e, dt)
 	if Deep.foe(e):
 		net.deep.follow(g, e, dt)
 		if e.job["step"] == "leap":
@@ -262,12 +263,12 @@ func _record(e) -> Dictionary:
 	var for_guest: bool = e.far == (net.role == net.HOST)
 	var foe: bool = Deep.foe(e)
 	for it in [[e.dead, Is.DEAD], [e.armed, Is.ARMED], [e.robbed, Is.ROBBED], [Deep.brick_out(e) if foe else e.stripped, Is.STRIPPED], [e.moving, Is.MOVING], [e.gang, Is.GANG], [for_guest, Is.GUEST],
-			[e.body_hidden, Is.HIDDEN], [e.body_seen, Is.SEEN], [born.has(e.net), Is.BORN], [e.net == net.deep.mine, Is.RIDDEN]]:
+			[e.body_hidden, Is.HIDDEN], [e.body_seen, Is.SEEN], [born.has(e.net), Is.BORN], [e.net == net.deep.mine, Is.RIDDEN], [e.job.has("rope"), Is.ROPE]]:
 		if it[0]:
 			f |= int(it[1])
 	return {"id": e.net, "kind": Deep.KINDS.find(e.job["kind"]) + 1 if foe else 0, "job": e.job.duplicate() if foe else {}, "type": maxi(0, TYPES.find(e.type)), "wid": e.wid, "hp": clampi(e.hp, 0, 250), "flags": f, "state": maxi(0, STATES.find(e.state)), "alert": clampf(e.alert, 0.0, 2.0),
 		"pos": e.pos, "face": wrapf(e.face, -PI, PI), "aim": wrapf(e.atk_dir.angle(), -PI, PI), "windup": clampf(e.windup, 0.0, 2.0), "swing": clampf(e.swing, 0.0, 2.0),
-		"stun": clampf(e.stun, 0.0, 10.0), "brk": clampf(e.brk_t, 0.0, 10.0), "cut": e.cut & 255, "loot": clampi(e.loot, 0, 250), "seen": e.last_seen, "wpi": clampi(e.wpi, 0, 255)}
+		"stun": clampf(e.stun, 0.0, 10.0), "brk": clampf(e.brk_t, 0.0, 10.0), "cut": e.cut & 255, "loot": clampi(e.loot, 0, 250), "seen": e.last_seen, "wpi": clampi(e.wpi, 0, 255), "rope": e.job.get("rope", {})}
 
 
 func _write(g, s: StreamPeerBuffer, r: Dictionary) -> void:
@@ -289,6 +290,8 @@ func _write(g, s: StreamPeerBuffer, r: Dictionary) -> void:
 	s.put_u8(r["kind"])
 	if r["kind"] > 0:
 		Deep.write(s, r["job"])
+	if r["flags"] & Is.ROPE:
+		net.ropes.write_man(s, r["rope"])
 
 
 func _read(g, l) -> Dictionary:
@@ -301,6 +304,7 @@ func _read(g, l) -> Dictionary:
 		l.ok = false
 	elif r["kind"] > 0:
 		r["job"] = Deep.read(l)
+	r["rope"] = net.ropes.read_man(l) if r["flags"] & Is.ROPE else {}
 	if not l.ok or r["type"] >= TYPES.size() or r["wid"] >= g.WEAPONS.size() or r["state"] >= STATES.size() or r["hp"] > 250 or r["id"] == 0:
 		l.ok = false
 		return {}
@@ -415,6 +419,7 @@ func _put(g, e, r: Dictionary, jump: bool) -> void:
 	e.cut = r["cut"]
 	e.loot = r["loot"]
 	e.last_seen = r["seen"]
+	net.ropes.put_man(g, e, r["rope"], jump)
 	if not e.wps.is_empty():
 		e.wpi = int(r["wpi"]) % e.wps.size()
 	goal[r["id"]] = [r["pos"], r["face"]]
