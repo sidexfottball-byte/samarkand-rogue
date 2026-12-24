@@ -272,7 +272,7 @@ func _pit(g) -> void:
 func _roofs(g) -> void:
 	for y in 4:
 		_rope_v(g, Vector2(8.2, 10.6 + y))
-	if city.is_empty():                   # городские канаты и навесы ждут за забором: у двора свои места
+	if not g.Ropes.by.has(CORD):          # городские канаты и навесы ждут за забором: у двора свои места
 		city = [g.Ropes.by, g.Tents.list]
 	g.Ropes.by = {}
 	g.Tents.list = []
