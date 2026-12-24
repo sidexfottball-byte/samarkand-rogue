@@ -306,13 +306,20 @@ static func cloth(g, c: CanvasItem, p: Vector2, frame: int, t) -> void:
 		return
 	# порвано: дыра и два лоскута висят
 	Pix.spr(c, "awning", p, 3, frame)
-	var m := p + Vector2(0, -40)
-	c.draw_colored_polygon(PackedVector2Array([m + Vector2(-26, -8), m + Vector2(-8, -14), m + Vector2(14, -10), m + Vector2(27, -2), m + Vector2(16, 12), m + Vector2(2, 7), m + Vector2(-12, 14), m + Vector2(-24, 6)]), Color("2a1b26"))
-	var sway := sin(g.time * 2.3 + p.x) * 2.0
-	for s in [-1.0, 1.0]:
-		var a := m + Vector2(12.0 * s, 8)
-		c.draw_colored_polygon(PackedVector2Array([a + Vector2(-9, 0), a + Vector2(9, 0), a + Vector2(3 + sway, 26)]), Color("2a1b26"))
-		c.draw_colored_polygon(PackedVector2Array([a + Vector2(-7, 0), a + Vector2(7, 0), a + Vector2(3 + sway, 22)]), Color("e9d3a8"))
+	var m := (p + Vector2(0, -36)).round()
+	var seed_n := int(p.x) * 7 + int(p.y)
+	for row in 9:      # рваный край: ряды по три точки, как у всей картинки
+		var y := (row - 4) * 3.0
+		var half := 9.0 - absf(row - 4) * 1.5
+		var l := -roundf(half + posmod(hash(seed_n + row), 3) - 1.0) * 3.0
+		var r := roundf(half + posmod(hash(seed_n + row * 5 + 1), 3) - 1.0) * 3.0
+		c.draw_rect(Rect2(m + Vector2(l - 3, y), Vector2(r - l + 6, 3)), Color("7a4a3a"))
+		c.draw_rect(Rect2(m + Vector2(l, y), Vector2(r - l, 3)), Color("35211f") if row < 3 else Color("4a2f27"))
+	var sway := roundf(sin(g.time * 2.3 + p.x)) * 3.0
+	for it: Array in [[-15.0, 6, Color("efe2c0")], [9.0, 8, Color("d9c79c")]]:      # два лоскута висят вниз
+		for k: int in it[1]:
+			var w := 12.0 - floorf(k * 1.4) * 1.5
+			c.draw_rect(Rect2(m + Vector2(it[0] + (sway if k > 3 else 0.0), 6 + k * 3), Vector2(maxf(3.0, roundf(w / 3.0) * 3.0), 3)), it[2] if k > 0 else Color("7a4a3a"))
 
 
 # навес на четырёх столбах, под ним тюки
