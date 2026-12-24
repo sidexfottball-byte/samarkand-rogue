@@ -1,6 +1,7 @@
 extends RefCounted
-# Уроки Ходжи Салима: пять комнат, в каждой одно новое. Двор — ходьба, перекат и рывок, тёмный коридор — свет и шум,
-# лавка — кража и укрытие, подвал — оружие, сальто, прыжок от стены и бег по ней над ямой, экзамен — всё вместе.
+# Уроки Ходжи Салима: шесть комнат, в каждой одно новое. Двор — ходьба, перекат и рывок, тёмный коридор — свет и шум,
+# лавка — кража и укрытие, подвал — оружие, сальто, прыжок от стены и бег по ней над ямой,
+# крыши — канат, навес, чужой халат и горсть монет, экзамен — всё вместе.
 # Учит сама комната: предмет, стрелка над ним и клавиша на полу. Шаг сделан — открывается дверь дальше.
 # Здесь ничего не теряешь: попался — начинаешь с начала комнаты. Backspace пропускает всё.
 # Пока идёт урок, сохранение не трогаем (game._save), а вещи и часы игрока вернутся как были.
@@ -8,7 +9,7 @@ extends RefCounted
 const Pix := preload("res://pix.gd")
 const Frame := preload("res://frame.gd")
 const TS := 48.0
-const ROOM_NAMES := ["Двор", "Тёмный коридор", "Лавка", "Подвал", "Экзамен"]
+const ROOM_NAMES := ["Двор", "Тёмный коридор", "Лавка", "Подвал", "Крыши", "Экзамен"]
 # шаг: [комната, имя, клавиши, что сказать]
 const STEPS := [
 	[0, "walk", ["W", "A", "S", "D"], "Иди сюда, {name}."],
@@ -31,15 +32,24 @@ const STEPS := [
 	[3, "spar", ["ПРОБЕЛ", "ЛКМ"], "Карим замахнулся — уйди. Потом бей. Три раза."],
 	[3, "kick", ["V"], "Проход завален. Пни."],
 	[3, "pit", ["ПКМ"], "Яма. Беги вдоль стены и держи правую кнопку."],
-	[4, "trap", ["SHIFT"], "Плита торчит, рядом кости. Думай, куда ступаешь."],
-	[4, "purse", ["E"], "Мой кошель в том сундуке. Стражник настоящий."],
-	[4, "run", ["E"], "Забрал? Беги к воротам!"],
+	[4, "cord", ["E", "D"], "Забор. Лезь по лестнице и пройди по канату."],
+	[4, "awning", ["W", "ПРОБЕЛ"], "Внизу навес. Прыгай на него: он подбросит."],
+	[4, "robe", ["E"], "Стащи халат с верёвки. Издали стража тебя не узнает."],
+	[4, "coins", ["Z"], "А вблизи узнает! Брось горсть монет в толпу — и к двери."],
+	[5, "trap", ["SHIFT"], "Плита торчит, рядом кости. Думай, куда ступаешь."],
+	[5, "purse", ["E"], "Мой кошель в том сундуке. Стражник настоящий."],
+	[5, "run", ["E"], "Забрал? Беги к воротам!"],
 ]
 const POINT := {   # где вор начинает комнату заново, если попался
-	0: Vector2(6.5, 36.5), 1: Vector2(29.2, 34.5), 2: Vector2(52.0, 24.2), 3: Vector2(38.4, 20.4), 4: Vector2(18.4, 9.2)}
+	0: Vector2(6.5, 36.5), 1: Vector2(29.2, 34.5), 2: Vector2(52.0, 24.2), 3: Vector2(38.4, 20.4), 4: Vector2(3.5, 13.2), 5: Vector2(20.7, 9.2)}
 const KEEP := ["bank", "larder", "stock_inv", "stock_hand", "kit", "kits_own", "clock", "hunger", "heat", "runs", "daytime", "dest", "worn", "clothes_own", "day_n", "scribe_news", "rested", "start_district"]
 const PASS_Y := 34.5 * TS          # середина узкого прохода во дворе
 const PIT := Rect2i(7, 17, 4, 6)   # провал: перекатом не перелететь, а по стене хватит и с разбега от самой двери
+const CORD := 900                  # номер каната во дворе Салима: городские идут с нуля
+const LINE := Vector2(11.0, 6.4)   # верёвка с халатом
+const DOOR := Vector2(18.5, 7.5)   # дверь с крыш на экзамен
+const FOLK := [Vector2(14.0, 6.5), Vector2(15.3, 6.0), Vector2(16.0, 7.6), Vector2(14.9, 8.7), Vector2(13.6, 8.0)]
+const TAUGHT := {"pit": ["wall"], "cord": ["ladder"], "awning": ["tent"], "robe": ["robe"], "coins": ["coins"]}      # об этом в городе уже не говорят
 const BARREL := Vector2(46.0, 23.6)
 
 var active := false
@@ -71,6 +81,10 @@ var hidden_t := 0.0
 var lockdoor := {}
 var purse := {}
 var crates: Array = []
+var tent := {}
+var robe_line := {}
+var folk: Array = []
+var thrown := false
 
 
 # ---------- начало и конец ----------
@@ -113,6 +127,11 @@ func _restore(g) -> void:
 	for k in kept:
 		g.set(k, kept[k])
 	kept = {}
+	g.Ropes.by.erase(CORD)
+	g.Tents.list.erase(tent)
+	g.Robe.fresh()
+	g.Sochki.fresh()
+	folk = []
 	g.hero.weapon = null
 	g.hero.inv = []
 	g.hero.pets = []
@@ -208,6 +227,7 @@ func build(g) -> void:
 		crates.append(g._prop("crate", 15.7, 19.7 + i, []))
 	_gate(g, "cellar", Vector2(14.5, 20.5), true)
 	_pit(g)
+	_roofs(g)
 	# экзамен
 	g.traps = []
 	for q in [Vector2i(22, 6), Vector2i(22, 7), Vector2i(22, 5), Vector2i(23, 8), Vector2i(31, 9), Vector2i(31, 8), Vector2i(38, 5), Vector2i(38, 6)]:
@@ -243,6 +263,35 @@ func _pit(g) -> void:
 		var x := PIT.end.x + 0.7 - k * 0.75
 		var high := 40.0 * smoothstep(0.0, 0.9, k * 0.75) * smoothstep(0.0, 1.2, x - PIT.position.x + 0.9) + (4.0 if k % 2 == 0 else -4.0)
 		p.marks.append({"p": Vector2(x, PIT.position.y) * TS + p._on_wall("n", high), "k": k, "big": false, "side": "n"})
+
+
+# двор за подвалом: забор, над ним канат, за забором навес, верёвка с халатом и прохожие. Всё то же, что в городе
+func _roofs(g) -> void:
+	for y in 4:
+		_rope_v(g, Vector2(8.2, 10.6 + y))
+	var c := {"id": "school", "org": Vector2.ZERO, "n": -7}
+	g.Ropes._hang(g, c, CORD, ["school", 5, 14, 12])
+	g.Ropes.by[CORD]["firm"] = true       # этот канат не обрубить: без него дальше не пройти
+	g.Tents._put(g, c, Vector2(11.5, 10.5) * TS)
+	tent = g.Tents.list.back()
+	robe_line = g.Robe.hang(g, LINE * TS, "lineblue")
+	g._prop("barrel", 2.6, 10.7, g._circ(16))
+	g._prop("urn", 6.9, 10.5, g._circ(12))
+	g._prop("sack", 9.5, 4.8, g._circ(14))
+	g._prop("plant", 17.4, 9.6, g._circ(14))
+	g._prop("lampstand", 13.2, 4.6, [[Vector2(0, -4), 10.0]], true)
+	_gate(g, "roofs", DOOR, true)
+
+
+func _folk(g) -> void:
+	for e in folk:
+		g.enemies.erase(e)
+	folk = []
+	for k in FOLK.size():
+		var e = g._civ("citizen", ["citizen", "elder", "citizen2"][k % 3], FOLK[k] * TS)
+		e.face = (Vector2(15, 7.4) * TS - e.pos).angle()
+		e.robbed = true
+		folk.append(e)
 
 
 func _person(g, style: String, at: Vector2, face: float):
@@ -323,6 +372,8 @@ func _next(g) -> void:
 	if step >= STEPS.size() - 1:
 		return
 	var was := room()
+	for k in TAUGHT.get(id(), []):
+		g.tutor.tips.learn(k)
 	step += 1
 	t = 0.0
 	g._sfx("good", null, -4.0)
@@ -425,7 +476,21 @@ func _enter(g) -> void:
 			g.hero.breath = 1.0
 			for p in crates:
 				p["cols"] = g._circ(23)
+		"cord":
+			people["salim"].pos = Vector2(16.9, 5.2) * TS
+			people["salim"].face = PI
+			people.erase("karim")
+			_folk(g)
+		"coins":
+			thrown = false
+			g.hero.coins += g.Sochki.COST * 2
+			g._float("Салим дал тебе %d монет" % (g.Sochki.COST * 2), people["salim"].pos + Vector2(-100, -110), Color("f4d03f"))
+			_open(g, "roofs")
+			guard = g._enemy("guard", 19.3, 7.6, [], PI)
+			guard.robbed = true
+			guard.job["brain"] = _stroll
 		"trap":
+			_shut("roofs")
 			people["salim"].pos = Vector2(59.6, 9.0) * TS
 			people["salim"].face = PI * 0.9
 			_exam_guard(g)
@@ -433,6 +498,18 @@ func _enter(g) -> void:
 			_open(g, "exam")
 			g._ring_bell()
 			g.chase_time = 0.0
+
+
+# стражник идёт мимо: в чужом халате не узнаёт, пока не окажется вплотную
+func _stroll(g, e, dt: float) -> void:
+	e.alert = 0.0
+	g._follow(e, g.hero.pos, 105.0, dt)
+	if e.pos.x < 16.6 * TS and not thrown:
+		_shut("roofs")
+	if e.pos.distance_to(g.hero.pos) < 82.0:
+		e.job.erase("brain")
+		g._float("Стой! Это не твой халат!", e.pos + Vector2(-110, -110), Color("ff6a5a"))
+		g._set_chase(e)
 
 
 func _straw(g, at: Vector2, face: float):
@@ -464,6 +541,7 @@ func _exam_guard(g) -> void:
 	for e in g.enemies.duplicate():
 		if not e.straw:
 			g.enemies.erase(e)
+	folk = []
 	guard = g._enemy("guard", 45.0, 8.4, [Vector2(45.0, 8.4), Vector2(27.5, 8.8)], PI)
 	people.erase("karim")
 
@@ -509,6 +587,19 @@ func fail(g, why: String) -> void:
 				g.enemies.erase(guard)
 				_spar_on(g)
 		4:
+			if id() == "robe" or id() == "coins":
+				h.pos = Vector2(12.6, 11.6) * TS
+			if id() == "coins":            # халат снова на верёвке, народ на месте
+				step -= 1
+				g.enemies.erase(guard)
+				guard = null
+				g.Robe.fresh()
+				robe_line["taken"] = false
+				_shut("roofs")
+				_folk(g)
+				said = String(STEPS[step][3])
+			g.cam_f = h.pos - Vector2(640, 380)
+		5:
 			g.enemies = g.enemies.filter(func(e): return e.straw)
 			for tr in g.traps:
 				tr["sprung"] = false
@@ -552,6 +643,12 @@ func update(g, dt: float) -> void:
 			e.kb *= 0.3
 			if e.stun > 0.0:
 				_break(g, e)
+	for e in folk:                # стоят и болтают, пока не зазвенят монеты
+		if not e.dead and e.job.is_empty() and e.stun <= 0.0:
+			e.state = "idle"
+			e.cyc = 1.0
+			e.alert = 0.0
+			e.notice = 0.0
 	_apples(g, dt)
 	_sacks(g)
 	if id() != "run":
@@ -640,6 +737,21 @@ func update(g, dt: float) -> void:
 				_next(g)
 		"pit":
 			if h.pos.x < PIT.position.x * TS and absf(h.pos.y - 20.0 * TS) < 4.0 * TS:
+				_next(g)
+		"cord":
+			if h.pos.x > 13.0 * TS and h.rope != null or h.rope == null and h.pos.x > 8.9 * TS:
+				_next(g)
+		"awning":
+			if int(tent["n"]) > 0:
+				_next(g)
+		"robe":
+			if g.Robe.on != "":
+				_next(g)
+		"coins":
+			if not thrown and not g.Sochki.heaps.is_empty():
+				thrown = true
+				_open(g, "roofs")
+			if thrown and h.pos.x > 20.2 * TS:
 				_next(g)
 		"trap":
 			if h.pos.x > 26.0 * TS:
@@ -939,6 +1051,10 @@ func _target(g) -> Vector2:
 		"swap": return Vector2(24.6, 21.4) * TS + Vector2(0, -44) if g.hero.weapon == null and g.hero.inv.is_empty() else Vector2.INF
 		"kick": return Vector2(15.7, 20.5) * TS + Vector2(0, -60)
 		"pit": return Vector2(PIT.end.x + 0.6, PIT.position.y) * TS + Vector2(0, -8)
+		"cord": return Vector2(5.46, 9.4) * TS if g.hero.rope == null else Vector2(14.2, 8.7) * TS
+		"awning": return tent["pos"] + Vector2(0, -104) if g.hero.rope != null or g.hero.roll_t > 0.0 else Vector2(13.54, 9.4) * TS
+		"robe": return robe_line["pos"] + Vector2(0, -100)
+		"coins": return DOOR * TS + Vector2(0, -130) if thrown else Vector2.INF
 		"flip": return guard.pos + Vector2(0, -106)
 		"purse": return purse["pos"] + Vector2(0, -60)
 		"run": return g.lvl.gate_pos + Vector2(0, -96)
@@ -989,18 +1105,18 @@ func draw_hud(g, c) -> void:
 		var w := maxf(tw, 270.0) + kw + 122.0
 		var r := Rect2(640.0 - w / 2.0, 14, w, 82)
 		Frame.panel(c, r)
-		g._draw_face(c, Rect2(r.position + Vector2(8, 8), Vector2(66, 66)), g.Portrait.WHO.get("Ходжа Салим", "merchant"), "sly" if room() != 4 else "calm")
+		g._draw_face(c, Rect2(r.position + Vector2(8, 8), Vector2(66, 66)), g.Portrait.WHO.get("Ходжа Салим", "merchant"), "sly" if room() != 5 else "calm")
 		var show := line.substr(0, int(said_t * 46.0))
 		c.draw_string(f, r.position + Vector2(88, 32), "Ходжа Салим", HORIZONTAL_ALIGNMENT_LEFT, -1, 14, Color("8ed3c7"))
 		c.draw_string(f, r.position + Vector2(88, 58), show, HORIZONTAL_ALIGNMENT_LEFT, -1, 20, Color("fff0d4"))
 		var x := r.end.x - kw - 14.0
 		for k in keys:
 			x += keycap(c, f, Vector2(x, r.position.y + 22), k, 0.5 + 0.5 * sin(clock * 5.0)) + 8.0
-		# пять огоньков: какая это комната
-		for i in 5:
+		# шесть огоньков: какая это комната
+		for i in ROOM_NAMES.size():
 			var at := Vector2(r.position.x + 92 + i * 15, r.end.y - 12)
 			Frame.star(c, at, 4.5, Color("eabf86") if i <= room() else Color("50606a"), Color("8ed3c7") if i < room() else (Color("fff0d4") if i == room() else Color("22333a")))
-		c.draw_string(f, Vector2(r.position.x + 176, r.end.y - 7), ROOM_NAMES[room()], HORIZONTAL_ALIGNMENT_LEFT, -1, 13, Color("eabf86"))
+		c.draw_string(f, Vector2(r.position.x + 191, r.end.y - 7), ROOM_NAMES[room()], HORIZONTAL_ALIGNMENT_LEFT, -1, 13, Color("eabf86"))
 		c.draw_string(f, Vector2(r.position.x, r.end.y - 7), "Backspace — пропустить", HORIZONTAL_ALIGNMENT_RIGHT, w - 14.0, 12, Color(1, 1, 1, 0.5))
 		if room() == 1:
 			# на что смотреть внизу слева: свет или шум

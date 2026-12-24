@@ -68,7 +68,7 @@ static func _land(g) -> Vector2:
 
 
 static func input(g) -> void:
-	if not g.inp.get("sochki", false) or g.town == null or g.houses.on or wait > 0.0:
+	if not g.inp.get("sochki", false) or g.town == null and g.school.id() != "coins" or g.houses.on or wait > 0.0:
 		return
 	var h = g.hero
 	if h.dead or h.hide != null or h.trade != null or h.sell != null or h.pick != null or h.faint_t > 0.0 or h.roll_t > 0.0 or h.cover_t > 0.0 or h.ride != null or g.hero_drag != null:

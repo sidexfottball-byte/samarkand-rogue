@@ -80,9 +80,7 @@ static func fill(g, town, c: Dictionary) -> void:
 		picks.append(at)
 	for at: Vector2 in picks:
 		var id: String = Art.INKS.keys()[(picks.find(at) + int(c["n"])) % Art.INKS.size()]
-		var t: Vector2 = at / TS - g.build_off
-		var p: Dictionary = g._prop("line", t.x, t.y, [[Vector2(-87, -4), 7.0], [Vector2(87, -4), 7.0]], false, "robe", {"label": NAMES[id], "time": 0.9, "ink": id, "tug": -9.0})
-		p["draw"] = func(cv, q): draw_line(g, cv, q)
+		var p := hang(g, at, id)
 		if g._clock_is_day():
 			var e = g._civ("citizen", ["citizen", "elder"][int(at.x / TS) % 2], at + Vector2(130, 60))
 			e.cyc = 14.0 + int(at.y) % 9
@@ -124,6 +122,14 @@ static func take(g, p: Dictionary) -> void:
 	var chased: bool = knows.any(func(e): return e.state == "chase")
 	g._float("Чужой %s" % NAMES[on], g.hero.pos + Vector2(-80, -110), Color("cfe8ff"))
 	g._say("Погоня видела, как ты переоделся. Сначала уйди с глаз." if chased else "В чужом халате стража тебя не узнает. Только близко не подпускай.", 4.5)
+
+
+# верёвка с халатом: столбы и бельё
+static func hang(g, at: Vector2, id: String) -> Dictionary:
+	var t: Vector2 = at / TS - g.build_off
+	var p: Dictionary = g._prop("line", t.x, t.y, [[Vector2(-87, -4), 7.0], [Vector2(87, -4), 7.0]], false, "robe", {"label": NAMES[id], "time": 0.9, "ink": id, "tug": -9.0})
+	p["draw"] = func(cv, q): draw_line(g, cv, q)
+	return p
 
 
 static func _watchers(g) -> Array:

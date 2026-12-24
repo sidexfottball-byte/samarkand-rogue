@@ -6,7 +6,7 @@ extends SceneTree
 const TS := 48.0
 const SAVE := "user://save.json"
 const HOST_SAVE := {"name": "Рустам", "runs": 5, "day_n": 4, "bank": 120, "diff": "shadow", "sling_start": true, "clock": 300.0,
-	"tutor": {"done": true, "step": 6, "school": true}, "story": {"seen": ["prologue", "school_done", "fence_intro"]}, "seen": ["home", "bazaar"]}
+	"tutor": {"done": true, "step": 6, "school": true, "tips": {"known": ["robe"], "old": false, "quiet": false}}, "story": {"seen": ["prologue", "school_done", "fence_intro"]}, "seen": ["home", "bazaar"]}
 const GUEST_SAVE := {"name": "Тимур", "runs": 2, "day_n": 9, "bank": 77, "diff": "pickpocket", "sling_start": true, "clock": 900.0,
 	"tutor": {"done": true, "step": 6, "school": true}, "story": {"seen": ["prologue", "school_done"]}, "seen": ["home"]}
 var g
@@ -235,6 +235,15 @@ func _guest() -> void:
 	_ok("walked", g.hero.pos.distance_to(g.net.ghost.pos) > 90.0, [g.hero.pos, g.net.ghost.pos])
 	await _stand("apart")
 	_ok("same_clock", absf(g.net.host_time - g.net._life(g)) < 0.5, [g.net.host_time, g.net._life(g)])
+	# советы у гостя свои: что знал дома, помнит, а новое увидит и унесёт с собой
+	var tips = g.tutor.tips
+	_ok("tips_own", tips.known.has("robe") and not tips.old and tips.live(g), [tips.known, tips.old, g.tutor.enabled])
+	tips.rest = 0.0
+	g.hunger = 20.0
+	_ok("tips_show", await _until(func(): return tips.now == "food", 8.0), [tips.now, g.title_t])
+	g.hero.eat_t = 0.3
+	_ok("tips_done", await _until(func(): return tips.known.has("food"), 3.0))
+	g.hunger = 90.0
 	g._save()
 	_ok("save_untouched", FileAccess.get_file_as_string(SAVE) == before)
 	g._enter_lair()
@@ -245,6 +254,7 @@ func _guest() -> void:
 	g._return_to_title_from_pause()
 	await _boot(was)
 	_ok("own_game", not g.foreign and g.mode == "title" and g.hero_name == "Тимур" and g.bank == 77 and g.day_n == 9 and g.net.role == g.net.OFF, [g.mode, g.hero_name, g.bank, g.day_n])
+	_ok("tips_home", g.tutor.tips.known.has("food") and g.tutor.tips.known.has("robe"), g.tutor.tips.known)
 	_ok("save_same", FileAccess.get_file_as_string(SAVE) == before)
 	# хозяин закрыл город, пока друг внутри
 	was = g.get_instance_id()

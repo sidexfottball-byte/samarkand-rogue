@@ -1,5 +1,5 @@
 extends RefCounted
-# Бот проходит все пять комнат Ходжи Салима теми же клавишами, что и игрок, и проверяет, что попасться можно,
+# Бот проходит все шесть комнат Ходжи Салима теми же клавишами, что и игрок, и проверяет, что попасться можно,
 # а потерять ничего нельзя.
 const TS := 48.0
 static var g
@@ -282,9 +282,67 @@ static func run(game) -> Array:
 		_tick()
 	g.inp["wall"] = false
 	_still()
-	ok = _step("pit", s.id() == "trap" and not h.dead) and ok
-	_go(Vector2(3.4, 9.0), false)
-	_go(Vector2(18.0, 8.4), false)
+	ok = _step("pit", s.id() == "cord" and not h.dead) and ok
+	# крыши: забор не обойти, по канату можно, край не обрубить
+	_go(Vector2(10.0, 11.5), false, 5.0)
+	ok = _step("fence_holds", s.id() == "cord" and h.pos.x < 8.4 * TS) and ok
+	_go(Vector2(5.5, 13.2), false, 6.0)
+	_press("interact")
+	_tick(60)
+	ok = _step("on_cord", h.rope != null) and ok
+	_press("interact")
+	_tick(40)
+	g.inp["move"] = Vector2.RIGHT
+	for k in 500:
+		if s.id() != "cord":
+			break
+		_tick()
+	ok = _step("cord", s.id() == "awning" and h.rope != null and not g.Ropes.by[s.CORD]["cut"]) and ok
+	g.inp["move"] = Vector2.ZERO
+	_tick(10)
+	g.inp["move"] = s.tent["pos"] - h.pos
+	_press("roll")
+	for k in 200:
+		if s.id() != "awning":
+			break
+		_tick()
+	_still()
+	_tick(90)
+	ok = _step("awning", s.id() == "robe" and h.rope == null) and ok
+	_go(s.LINE + Vector2(0.0, 0.8), false, 8.0)
+	_press("interact")
+	_tick(70)
+	ok = _step("robe", s.id() == "coins" and g.Robe.on != "" and s.guard != null) and ok
+	# попался: халат снова на верёвке, народ на месте
+	s.fail(g, "Ещё раз!")
+	_tick(60)
+	ok = _step("roofs_again", s.id() == "robe" and g.Robe.on == "" and not s.robe_line["taken"] and s.guard == null and s.folk.size() == 5) and ok
+	_go(s.LINE + Vector2(0.0, 0.8), false, 8.0)
+	_press("interact")
+	_tick(70)
+	if s.guard == null:
+		return [false, " ".join(log_) + " id=%s pos=%s robe=%s" % [s.id(), h.pos / TS, g.Robe.on]]
+	for k in 700:                    # издали не узнаёт, вплотную узнал
+		if s.guard.state == "chase":
+			break
+		if s.guard.pos.distance_to(h.pos) > 100.0 and g.Robe.on == "":
+			log_.append("early=false")
+			ok = false
+			break
+		_tick()
+	_tick(3)
+	ok = _step("known_near", s.guard.state == "chase" and g.Robe.on == "" and not s.gates["roofs"]["want"]) and ok
+	var purse0: int = h.coins
+	g.inp["aim"] = Vector2(15.0, 7.4) * TS
+	g.inp["sochki"] = true
+	_tick()
+	g.inp["sochki"] = false
+	_tick()
+	ok = _step("coins", s.thrown and h.coins == purse0 - 10 and s.gates["roofs"]["want"]) and ok
+	_go(Vector2(17.0, 7.5), false, 8.0, "trap")
+	_go(Vector2(20.8, 7.5), false, 8.0, "trap")
+	ok = _step("roofs", s.id() == "trap" and not h.dead) and ok
+	_go(Vector2(20.6, 8.4), false)
 	# плита: бегом укол, крадучись можно
 	var hp0: int = h.hp
 	_go(Vector2(21.0, 6.5), false)
@@ -293,7 +351,7 @@ static func run(game) -> Array:
 	_still()
 	ok = _step("trap_bites", h.hp == hp0 - 1) and ok
 	g.traps.map(func(tr): tr["sprung"] = false)
-	h.pos = Vector2(20.0, 9.4) * TS
+	h.pos = Vector2(20.7, 9.4) * TS
 	hp0 = h.hp
 	g.enemies.clear()
 	_go(Vector2(26.6, 9.4), true, 10.0, "purse")
@@ -311,6 +369,9 @@ static func run(game) -> Array:
 	ok = _step("graduate", done and g.scene != null and g.scene["id"] == "school_done") and ok
 	# вещи, деньги и часы игрока вернулись
 	ok = _step("kept", g.bank == 77 and g.bank == bank0 and g.kit == "sabre" and "sabre" in g.kits_own and g.hunger == 41.0 and absf(g.clock - 500.0) < 1.0 and g.stock_inv.size() == 1) and ok
+	ok = _step("clean", not g.Ropes.by.has(s.CORD) and not s.tent in g.Tents.list and g.Robe.on == "" and g.Sochki.heaps.is_empty()) and ok
+	var t = g.tutor.tips.known
+	ok = _step("no_repeat", t.has("ladder") and t.has("tent") and t.has("robe") and t.has("coins") and t.has("wall") and not t.has("smith")) and ok
 	g.scene = null
 	# пропуск и старое сохранение
 	g.tutor.done = false

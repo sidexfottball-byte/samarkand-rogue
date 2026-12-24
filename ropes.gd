@@ -27,7 +27,7 @@ const LIST := [
 	["bazaar", 254, 265, 111], ["registan", 147, 159, 152], ["mahalla", 185, 202, 171], ["caravan", 279, 285, 175], ["gur", 5, 14, 231], ["rich", 173, 182, 231],
 	["home", 256, 262, 234], ["slums", 298, 308, 203],
 ]
-const POSTS := ["mahalla"]         # с левого края не крыша, а столб с площадкой
+const POSTS := ["mahalla", "school"]         # с левого края не крыша, а столб с площадкой
 # площадки на столбе без каната: с них прыгают на навесы Базара. Номера идут следом за канатами
 const PERCH := [["bazaar", Vector2(212.8, 94.4)], ["bazaar", Vector2(236.9, 103.7)]]
 
@@ -256,7 +256,7 @@ static func _climb(g, h, q: Dictionary, r: Dictionary) -> void:
 		return
 	_to(q, Phase.WALK)
 	h.face = 0.0 if q["from"] == 0 else PI
-	if not told and not g.tutor.tips.live(g):
+	if not told and not g.tutor.tips.live(g) and not g.school.active:
 		told = true
 		g._say("По канату: A и D. С правой кнопкой бегом, но можно сорваться. Пробел: спрыгнуть.", 5.0)
 
@@ -270,7 +270,7 @@ static func _steps(g, h, q: Dictionary, r: Dictionary, dt: float) -> void:
 	if edge:
 		q["w"] = 0.0
 		var side := side_of(r, q["u"])
-		if g.inp["interact"] and not r["cut"]:
+		if g.inp["interact"] and not r["cut"] and not r.get("firm", false):
 			_to(q, Phase.CUT)
 			q["from"] = side
 			h.face = 0.0 if side == 0 else PI
