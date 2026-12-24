@@ -183,11 +183,25 @@ func _step(line: String) -> void:
 					for r in g.Yard.res:
 						g.Yard.res[r] = 300
 					g.smithy.iron = 60
+					g.hero.coins += 500
 					g.houses.enter(g, d)
 					for q in Array(line.split("|")).slice(1):
 						var b: PackedStringArray = q.strip_edges().split(" ")
 						g.Yard.put(g, g.Yard.here(g), Vector2i(int(b[1]), int(b[2])), b[0])
 					break
+		"farm":      # farm — всходы, звери, трофеи и продукты на своём участке
+			var lot: Dictionary = g.Yard.here(g)
+			var i := 0
+			for k in lot["blocks"]:
+				if lot["blocks"][k][0] == "bed":
+					lot["beds"][k] = {"crop": ["sabzi", "piyoz", "qovun"][i % 3], "grow": [2, 2, 4, 1, 1, 2][i % 6], "dry": 0, "watered": g.day_n - (1 if i == 4 else 0), "rot": false}
+					i += 1
+			for q in ["dog", "horse", "cat", "donkey"]:
+				g.pen.append({"kind": q, "owner": "", "hid": -1, "lv": 2 if q == "dog" else 1, "own": true, "with": false})
+			for q in ["star_vase", "star_ruby", "registan", "gur", "star_dagger"]:
+				g.museum.state[q] = 2
+			for q in g.INGREDIENTS:
+				g.larder[q] = 4
 		"node":      # node вид|site|ruin,место — встать у дерева, глины, печи, стройки
 			var place: String = w[2] if w.size() > 2 else ""
 			for p in g.town.props_all:

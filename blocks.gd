@@ -46,8 +46,8 @@ const KITS := {
 	"shop": {"name": "Лавка 7 на 5", "w": 7, "h": 5, "wall": "clay_wall", "door": 3, "windows": [1, 5], "floor": "planks", "more": [["counter", 1, 2], ["counter", 2, 2], ["counter", 4, 2], ["counter", 5, 2]]},
 	"house": {"name": "Кирпичный дом 9 на 6", "w": 9, "h": 6, "wall": "brick_wall", "door": 4, "windows": [2, 6], "floor": "tiles", "more": [["shelf", 1, 1], ["shelf", 2, 1], ["shelf", 6, 1], ["shelf", 7, 1], ["counter", 2, 3], ["counter", 6, 3]]},
 	"yard": {"name": "Плетень 6 клеток", "w": 6, "h": 1, "row": "fence"},
-	"smithy": {"name": "Кузница 5 на 4", "w": 5, "h": 4, "wall": "brick_wall", "door": 2, "windows": [], "floor": "tiles", "more": [["horn", 1, 1], ["anvil", 3, 1]]},
-	"kitchen": {"name": "Кухня 6 на 4", "w": 6, "h": 4, "wall": "clay_wall", "door": 2, "windows": [4], "floor": "tiles", "more": [["tandir", 1, 1], ["kazan", 3, 1], ["larder", 4, 1]]},
+	"smithy": {"name": "Кузница 5 на 5", "w": 5, "h": 5, "wall": "brick_wall", "door": 2, "windows": [], "floor": "tiles", "more": [["horn", 1, 1], ["anvil", 3, 1]]},
+	"kitchen": {"name": "Кухня 6 на 5", "w": 6, "h": 5, "wall": "clay_wall", "door": 2, "windows": [4], "floor": "tiles", "more": [["tandir", 1, 1], ["kazan", 3, 1], ["larder", 4, 1]]},
 	"garden": {"name": "Огород на шесть грядок", "w": 3, "h": 2, "bare": true, "more": [["bed", 0, 0], ["bed", 1, 0], ["bed", 2, 0], ["bed", 0, 1], ["bed", 1, 1], ["bed", 2, 1]]},
 	"pen": {"name": "Загон 7 на 6", "w": 7, "h": 6, "wall": "fence", "gap": [3], "windows": [], "more": [["trough", 3, 1]]},
 }
@@ -352,6 +352,17 @@ static func _thing(kind: String) -> Image:
 	if made != null:
 		return made
 	match kind:
+		"fence_side":        # плетень вдоль взгляда: видно верхушки кольев, прутья уходят вглубь
+			var i := F.blank(12, 44)
+			for y in range(6, 42):
+				F.box(i, 3, y, 6, 1, F.tone(Color("b08a54"), 0.04 - 0.14 * float((y / 3) % 2)))
+				F.px(i, 3 + (y / 3) % 2, y, F.tone(Color("b08a54"), 0.2))
+				F.px(i, 8, y, F.tone(Color("b08a54"), -0.3))
+			for k in 4:
+				F.box(i, 4, 2 + k * 11, 4, 8, F.tone(F.WOOD, -0.12))
+				F.box(i, 4, 2 + k * 11, 1, 8, F.tone(F.WOOD, 0.16))
+				F.box(i, 4, 2 + k * 11, 4, 2, F.tone(F.WOOD, 0.3))
+			return i
 		"fence":
 			var i := F.blank(34, 30)
 			for k in 4:

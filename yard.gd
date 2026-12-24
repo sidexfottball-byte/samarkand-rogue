@@ -695,9 +695,12 @@ static func _draw_block(g, c: CanvasItem, p: Dictionary) -> void:
 		c.draw_texture_rect(B.tex("cap:" + (id if id in ["clay_wall", "wood_wall", "brick_wall", "stone_wall"] else "clay_wall")), Rect2(at + Vector2(-24, -B.TALL * B.K - 48.0), Vector2(48, 48)), false)
 		c.draw_texture_rect(B.tex(face), Rect2(at + Vector2(-24, -B.TALL * B.K), Vector2(48, B.TALL * B.K)), false)
 	else:
-		if not id in ["cellar", "bed"]:
+		var side := id == "fence" and _side(lot, p["block"])
+		if not id in ["cellar", "bed"] and not side:
 			Pix.shadow(c, at + Vector2(0, -4), 24.0 if not id in ["stable", "trough"] else 40.0, 0.4)
-		if id != "bed":
+		if side:
+			B.spr(c, "fence_side", at + Vector2(0, 7), mod)
+		elif id != "bed":
 			B.spr(c, id, at, mod)
 		Stead.draw_on(g, c, lot, p["block"], at, id)
 		if id in ["counter", "shelf"]:
@@ -709,6 +712,13 @@ static func _draw_block(g, c: CanvasItem, p: Dictionary) -> void:
 		for k in int(d["hp"]) - hp:
 			var q := at + Vector2(-14 + k * 9, -20 - (k * 13) % 30)
 			c.draw_polyline(PackedVector2Array([q, q + Vector2(5, 7), q + Vector2(1, 13), q + Vector2(7, 20)]), Color(0.14, 0.08, 0.1, 0.75), 2.0)
+
+
+# плетень идёт вверх-вниз, а по бокам никого
+static func _side(lot: Dictionary, k: String) -> bool:
+	var c := cell(k)
+	var has_f := func(d: Vector2i) -> bool: return lot["blocks"].get(key(c + d), ["", 0])[0] == "fence"
+	return has_f.call(Vector2i.UP) and not has_f.call(Vector2i.LEFT) and not has_f.call(Vector2i.RIGHT)
 
 
 static func _near(g, at: Vector2) -> bool:
