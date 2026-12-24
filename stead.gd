@@ -4,9 +4,11 @@ extends RefCounted
 # Здесь только место: что стоит на клетке, что с ним делают E и ПКМ и как оно выглядит, когда живёт.
 const Pix := preload("res://pix.gd")
 const Pets := preload("res://pets.gd")
-const Mob := preload("res://mob3d.gd")
+const Masonry := preload("res://masonry.gd")
 const Art := preload("res://stead_art.gd")
-const KINDS := ["horn", "anvil", "kazan", "tandir", "larder", "bed", "trough", "trophy"]
+const KINDS := ["horn", "anvil", "kazan", "tandir", "larder", "bed", "trough", "trophy", "rack", "armor", "mirror", "master", "stone", "jug", "gifts", "tahta", "dastarkhan"]
+# эти детали рисует не blocks.gd: у них своя живая картинка
+const OWN := ["bed", "mirror", "stone", "jug", "gifts", "tahta", "kovyor", "dastarkhan", "sunduk", "divan", "divan_blue", "plant", "lantern", "cushion", "urn"]
 const REACH := 78.0
 const PER_SHELF := 3
 const SPOTS := [Vector2(-66, 46), Vector2(70, 50), Vector2(-14, 78), Vector2(104, 92), Vector2(-104, 96), Vector2(44, 112)]
@@ -131,6 +133,29 @@ static func objects(g, lot: Dictionary) -> Array:
 					for i in g.pen.size():
 						g.pen[i]["with"] = false       # кто в загоне, тот отдыхает
 						out.append(den.beast(g, i, animal_at(g, lot, k, i)))
+			"rack":
+				out.append(den.kit_rack(g, at))
+			"armor":
+				out.append(den.cloth_rack(g, at))
+			"mirror":
+				out.append(_put(g.dress.object(g), at))
+			"master":
+				out.append(den.master(g, at))
+			"stone":
+				var one := []
+				g.runes.objects(g, one)
+				out.append(_put(one[0], at))
+			"gifts":
+				var o: Dictionary = _put(g.Guide.shelf(g), at)
+				if g.Guide.own.is_empty():
+					o["info"] = "пусто: сувениры дарят гости города"
+				out.append(o)
+			"jug":
+				out.append({"kind": "jug", "pos": at, "verb": "напиться", "info": g.Needs.note(), "act": func(): return g.Needs.jug(g), "done": "Напился", "fail": "Пить не хочется"})
+			"tahta":
+				out.append({"kind": "tahta", "pos": at, "verb": "спать", "info": "до вечера" if g._clock_is_day() else "до утра", "act": func(): return _rest(g), "fail": ""})
+			"dastarkhan":
+				out.append({"kind": "table", "pos": at, "verb": "поесть", "info": "узелок с едой пойдёт с тобой", "act": func(): return g._lair_meal(), "fail": ""})
 			"trophy":
 				var n := _order(lot, k, "trophy")
 				var row := shelf(g, n)
@@ -139,6 +164,22 @@ static func objects(g, lot: Dictionary) -> Array:
 					o["r"] = 50.0
 					out.append(o)
 	return out
+
+
+static func _put(o: Dictionary, at: Vector2) -> Dictionary:
+	o["pos"] = at
+	o.erase("solid")
+	return o
+
+
+# лечь в свою кровать. Пока во дворе чужие, не спится
+static func _rest(g) -> bool:
+	if g.enemies.any(func(e): return not e.dead and not g._is_civ(e) and e.state == "chase"):
+		g._lair_say("Не до сна: во дворе чужие.")
+		return false
+	g._sleep()
+	g.hero.fresh = g.rested
+	return true
 
 
 static func _larder(g, at: Vector2) -> Dictionary:
@@ -318,10 +359,13 @@ static func use(g, o: Dictionary, alt := false) -> void:
 	var cb: Callable = o["alt_act"] if alt else o["act"]
 	var price: int = 0 if alt else maxi(0, int(o.get("price", 0)))
 	g.lair_msg_t = 0.0
+	if g.foreign and o["kind"] in g.net.den.MINE:
+		price = 0                                # за общее платит общий сундук, решает хозяин города
 	if price > 0 and not Y(g)._pay(g, price):
 		g.den.pop("Не хватает монет", o["pos"] + Vector2(0, -110))
 		return
 	g.bank += price
+	var hearts: int = g._up("hp")
 	var before: int = g.bank
 	var ok = cb.call()
 	if busy(g):
@@ -329,6 +373,9 @@ static func use(g, o: Dictionary, alt := false) -> void:
 	if price > 0 and g.bank == before:       # не вышло: деньги назад
 		g.bank -= price
 		g.hero.coins += price
+	if g._up("hp") > hearts:                 # новое сердце сразу при воре
+		g.hero.max_hp += 1
+		g.hero.hp += 1
 	if o["kind"] == "animal" and alt:
 		_follow(g)
 	var text := ""
@@ -361,12 +408,49 @@ static func draw_on(g, c: CanvasItem, lot: Dictionary, k: String, at: Vector2, i
 		"bed":
 			var b := bed(lot, k)
 			Art.crop(c, at, b, g._bed_state(b), g.CROPS, int(b["watered"]) >= g.day_n, g.time)
+		"rack":
+			var o: Dictionary = g.den.kit_rack(g, at)
+			var by_hand: bool = near.get("kind", "") == "kit"
+			var set: Array = g.KIT_ORDER.filter(func(q): return q in g.kits_own).slice(0, 5)
+			for i in set.size():
+				Pix.weapon(c, g.WEAPONS[g.KITS[set[i]]["wid"]]["spr"], at + Vector2(-18 + i * 9, -9), -PI / 2.0 + (0.06 if i % 2 else -0.06), 2)
+			if by_hand:
+				var t: Texture2D = Pix.tex(g.WEAPONS[g.KITS[o["id"]]["wid"]]["spr"])
+				var s := t.get_size() * 1.5
+				c.draw_circle(at + Vector2(0, -86), 30.0, Color(1.0, 0.8, 0.45, 0.10))
+				c.draw_texture_rect(t, Rect2((at + Vector2(-s.x * 0.5, -86 - s.y * 0.5 + sin(g.time * 2.2) * 2.0)).round(), s), false, Color.WHITE if o["id"] in g.kits_own else Color(0.75, 0.78, 0.9))
+		"armor":
+			var o: Dictionary = g.den.cloth_rack(g, at)
+			var t: Texture2D = Pix.tex("c_" + String(o["id"]))
+			var s := t.get_size() * 2.0
+			c.draw_texture_rect(t, Rect2((at + Vector2(-s.x * 0.5, -64)).round(), s), false, Color.WHITE if o["id"] in g.clothes_own else Color(0.62, 0.66, 0.78))
+			if o["worn"]:
+				c.draw_rect(Rect2(at + Vector2(-13, -7), Vector2(26, 4)), Color("7ee0a0"))
+		"master":
+			var u: Dictionary = g.den.master(g, at)
+			Pix.spr_center(c, "ic_" + String(u["id"]), at + Vector2(0, -62 - absf(sin(g.time * 2.0)) * 3.0), 3)
+			for n in int(u["max"]):
+				c.draw_rect(Rect2(at + Vector2(-int(u["max"]) * 5 + n * 10 + 1, -12), Vector2(8, 5)), Color("f5cd7f") if n < int(u["lv"]) else Color("1c1422"))
+		"mirror": g.dress.draw(g, c, at)
+		"stone": g.runes.draw_home(g, c, at)
+		"gifts": g.Guide.draw_shelf(c, at)
+		"jug": Pix.spr(c, "urn", at, 3)
+		"tahta", "dastarkhan", "sunduk": Pix.spr(c, "f_" + id, at, 3)
+		"divan", "divan_blue": Pix.spr(c, "divan", at, 3, 4 if id == "divan_blue" else 0)
+		"plant", "lantern", "cushion", "urn": Pix.spr(c, id, at, 3)
 		"trophy":
 			var row := shelf(g, _order(lot, k, "trophy"))
 			for i in row.size():
 				var o := {"k": 0, "id": row[i][0], "st": int(g.museum.state.get(row[i][0], 0))}
 				if o["st"] != 0:
 					g.museum.draw_piece(g, c, row[i][2], at + Vector2(0, [-54, -31, -8][i]), o["st"], 0.62)
+
+
+# ковёр расстелен: по нему ходят, на нём стоят
+static func draw_floor(g, c: CanvasItem, lot: Dictionary) -> void:
+	for k in lot["blocks"]:
+		if lot["blocks"][k][0] == "kovyor" and Y(g).whole(lot, k):
+			Masonry.rug(c, Y(g).foot(g, Y(g).cell(k)) + Vector2(0, -24), Vector2(144, 92), Color("903448"))
 
 
 # звери загона среди людей: свои предметы на карте, чтобы вор проходил и перед ними, и за ними

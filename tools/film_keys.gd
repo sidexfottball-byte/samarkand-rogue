@@ -4,7 +4,7 @@ extends SceneTree
 #   --shot=папка/f.png --wait=99999 --district=city:bazaar --day --play="D .6; D+Shift .5; D+space .1; aim 200,-40; lmb .1; wait .3"
 # Шаг: клавиши через «+», потом сколько секунд держать. hold X / free X — зажать и отпустить. aim x,y — прицел от вора.
 # near вид [dx,dy] — встать у ближайшей такой вещи. at x,y — поставить вора (в плитках), call имя — вызвать подготовку из PREP. --every=N — каждый N-й кадр, --quiet — без снимков.
-const KEYS := {"W": KEY_W, "A": KEY_A, "S": KEY_S, "D": KEY_D, "Shift": KEY_SHIFT, "space": KEY_SPACE, "E": KEY_E, "V": KEY_V, "C": KEY_C, "Q": KEY_Q, "F": KEY_F, "G": KEY_G, "T": KEY_T, "R": KEY_R, "X": KEY_X, "J": KEY_J, "H": KEY_H, "B": KEY_B, "4": KEY_4, "5": KEY_5, "Z": KEY_Z, "Tab": KEY_TAB, "Enter": KEY_ENTER, "Down": KEY_DOWN, "1": KEY_1, "2": KEY_2, "3": KEY_3}
+const KEYS := {"W": KEY_W, "A": KEY_A, "S": KEY_S, "D": KEY_D, "Shift": KEY_SHIFT, "space": KEY_SPACE, "E": KEY_E, "V": KEY_V, "C": KEY_C, "Q": KEY_Q, "F": KEY_F, "G": KEY_G, "T": KEY_T, "R": KEY_R, "X": KEY_X, "J": KEY_J, "H": KEY_H, "B": KEY_B, "4": KEY_4, "5": KEY_5, "6": KEY_6, "7": KEY_7, "Z": KEY_Z, "Tab": KEY_TAB, "Enter": KEY_ENTER, "Down": KEY_DOWN, "1": KEY_1, "2": KEY_2, "3": KEY_3}
 var g
 var shot := ""
 var every := 3

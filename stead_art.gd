@@ -17,6 +17,9 @@ static func thing(kind: String) -> Image:
 		"larder": return _larder()
 		"trough": return _trough()
 		"trophy": return _shelf()
+		"rack": return _rack()
+		"armor": return _stand()
+		"master": return _master()
 	return null
 
 
@@ -134,6 +137,54 @@ static func _trough() -> Image:
 		F.line(i, at, at + Vector2(5 - (k % 3) * 4, -3), 1, F.tone(Color("d8b850"), 0.12 - 0.08 * (k % 4)))
 	for x in range(4, 54):
 		F.box(i, x, 12 + int(F.h(x, 3, 2) * 3), 1, 3, F.tone(Color("c8a444"), 0.06 - 0.12 * F.h(x, 5, 2)))
+	return i
+
+
+# стойка: два бруса, оружие вешает stead.gd
+static func _rack() -> Image:
+	var i := F.blank(36, 46)
+	for x in [2, 30]:
+		F.box(i, x, 2, 4, 42, F.tone(F.WOOD, -0.18))
+		F.box(i, x, 2, 1, 42, F.tone(F.WOOD, 0.18))
+	F.box(i, 6, 8, 24, 30, Color(0.12, 0.07, 0.08, 0.5))
+	for y in [7, 32]:
+		F.box(i, 0, y, 36, 4, F.tone(F.WOOD, 0.04))
+		F.box(i, 0, y, 36, 1, F.tone(F.WOOD, 0.34))
+	for x in range(6, 32, 6):
+		F.box(i, x, 11, 2, 2, F.GOLD)
+	F.box(i, 0, 41, 36, 4, F.tone(F.BEAM, -0.05))
+	return i
+
+
+# вешалка-крест с круглой подставкой
+static func _stand() -> Image:
+	var i := F.blank(34, 46)
+	F.ell(i, 17, 41, 12, 4, F.tone(F.WOOD, -0.2))
+	F.ell(i, 17, 40, 12, 3.4, F.tone(F.WOOD, 0.06))
+	F.box(i, 15, 4, 4, 37, F.tone(F.WOOD, -0.1))
+	F.box(i, 15, 4, 1, 37, F.tone(F.WOOD, 0.2))
+	F.box(i, 4, 10, 26, 3, F.tone(F.WOOD, 0.1))
+	F.box(i, 4, 10, 26, 1, F.tone(F.WOOD, 0.34))
+	return i
+
+
+# верстак мастера: инструмент, баночки, чертёж
+static func _master() -> Image:
+	var i := F.blank(38, 34)
+	for x in [3, 31]:
+		F.box(i, x, 16, 4, 17, F.tone(F.WOOD, -0.26))
+	F.box(i, 1, 12, 36, 5, F.tone(F.WOOD, 0.06))
+	F.box(i, 1, 12, 36, 1, F.tone(F.WOOD, 0.36))
+	F.box(i, 7, 17, 24, 11, F.tone(F.WOOD, -0.1))
+	F.box(i, 7, 22, 24, 1, F.tone(F.WOOD, -0.34))
+	F.box(i, 17, 19, 4, 1, F.GOLD)
+	F.box(i, 17, 25, 4, 1, F.GOLD)
+	F.box(i, 5, 9, 12, 3, Color("efe2c0"))
+	F.box(i, 7, 10, 7, 1, Color("8a5a4a"))
+	F.box(i, 25, 6, 4, 6, Color("2f8f9a"))
+	F.box(i, 25, 6, 4, 1, Color("8fe0d8"))
+	F.box(i, 31, 8, 3, 4, Color("a8283c"))
+	F.line(i, Vector2(19, 11), Vector2(24, 8), 1, Color("c0cad8"))
 	return i
 
 

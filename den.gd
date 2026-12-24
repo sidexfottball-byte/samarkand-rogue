@@ -474,6 +474,51 @@ func _decor(g, out: Array) -> void:
 		out.append({"kind": "decor", "key":key, "id": dc["id"], "pos": at, "r": 40.0, "verb": "переставить", "act": func(): _take(g,key)})
 
 
+# оружие на своём участке или у оружейника: всё одной стойкой
+func kit_rack(g, at: Vector2) -> Dictionary:
+	var list: Array = g.KIT_ORDER.filter(func(id): return id in g.kits_own or not g.KITS[id].has("forged"))
+	var id: String = list[posmod(rack_pick, list.size())]
+	var kd: Dictionary = g.KITS[id]
+	var own: bool = id in g.kits_own
+	return {"kind": "kit", "id": id, "pos": at, "r": 78.0, "keep": true, "price": -1 if own else int(kd["cost"]),
+		"info": "сейчас в руке" if g.kit == id else String(kd["desc"]), "verb": ("взять" if own else "купить") + ": " + String(kd["name"]).to_lower(),
+		"act": func(): return g._arms_act(g.KIT_ORDER.find(id)), "done": "С собой", "alt": "другое", "alt_act": func(): rack_pick += 1}
+
+
+# броня и одежда одной стойкой: новая броня по правилам suits.gd, остальное как раньше
+var cloth_pick := 0
+func cloth_rack(g, at: Vector2) -> Dictionary:
+	var list: Array = g.CLOTHES.keys().filter(func(q): return q in g.clothes_own or int(g.CLOTHES[q]["price"]) >= 0)
+	var id: String = list[posmod(cloth_pick, list.size())]
+	var cd: Dictionary = g.CLOTHES[id]
+	var own: bool = id in g.clothes_own
+	var worn: bool = g._wearing(id)
+	var o := {"kind": "cloth", "id": id, "worn": worn, "info": String(cd.get("short", cd["use"])), "price": -1 if own else int(cd["price"]),
+		"verb": ("снять: " if worn else "надеть: ") + String(cd["name"]).to_lower() if own else "купить: " + String(cd["name"]).to_lower(),
+		"act": func(): return g._cloth_activate(id), "keep": true}
+	if id in g.Suits.NEW:
+		g.Suits.pick = id
+		o = g.Suits.object(g)
+		o["kind"] = "cloth"
+		o["id"] = id
+	o.erase("solid")
+	o["pos"] = at
+	o["alt"] = "другое"
+	o["alt_act"] = func(): cloth_pick += 1
+	return o
+
+
+# стол мастера: шесть улучшений по очереди
+var craft_pick := 0
+func master(g, at: Vector2) -> Dictionary:
+	var u: Dictionary = g.UPGRADES[posmod(craft_pick, g.UPGRADES.size())]
+	var id: String = u["id"]
+	var cost: int = g._up_cost(id)
+	return {"kind": "upgrade", "id": id, "pos": at, "r": 78.0, "lv": g._up(id), "max": u["costs"].size(), "verb": String(u["name"]).to_lower(), "price": cost,
+		"info": "%s · %d из %d" % [SHORT.get(id, ""), g._up(id), u["costs"].size()], "act": func(): return g._buy(id), "done": SHORT.get(id, "Готово"), "fail": "Больше некуда",
+		"alt": "другое умение", "alt_act": func(): craft_pick += 1}
+
+
 # стойка с новым оружием (feats.gd): E берёт или покупает, F листает
 const RACK := Vector2(526, 556)
 var rack_pick := 0

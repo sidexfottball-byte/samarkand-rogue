@@ -19,13 +19,16 @@ const PRICE := {"village": 80, "slums": 80, "oldgrave": 90, "craft": 130, "mahal
 const CARRY := 12
 const BEASTS := {"donkey": 20, "horse": 34, "camel": 44}
 const TABS := [["Готовое", ["room", "shop", "house", "smithy", "kitchen", "garden", "pen", "yard"]], ["Стены", ["clay_wall", "wood_wall", "brick_wall", "stone_wall", "window", "door", "fence"]],
-	["Лавка", ["counter", "shelf", "chest", "sign", "lamp", "bench", "kennel", "stable", "cellar", "tree", "pot"]], ["Пол", ["planks", "tiles", "rug"]], ["Хозяйство", ["horn", "anvil", "kazan", "tandir", "larder", "bed", "trough", "trophy"]]]
+	["Лавка", ["counter", "shelf", "chest", "sign", "lamp", "kennel", "stable", "cellar"]], ["Пол", ["planks", "tiles", "rug"]], ["Хозяйство", ["horn", "anvil", "kazan", "tandir", "larder", "bed", "trough", "trophy"]],
+	["Дом", ["rack", "armor", "mirror", "master", "stone", "jug", "gifts", "tahta", "kovyor", "dastarkhan", "sunduk"]],
+	["Мебель", ["divan", "divan_blue", "plant", "lantern", "cushion", "urn", "bench", "pot", "tree"]]]
 
 static var lots: Array = []               # свои дворы: {id, cell, blocks, floors, shop, dog}
 static var shared := false                # вдвоём: двор на двоих, решает хозяин города
 static var wards := {}                    # склад друга ждёт его по имени
 static var res := {"wood": 0, "clay": 0, "brick": 0, "stone": 0}                      # склад: общий на все дворы и логово
 static var picks := 0                     # тонкие отмычки: на один штырь меньше
+static var crates := {}                   # что уже своё и стоит даром: вид -> сколько (вещи из старого логова)
 static var bag := {}                      # что вор несёт сейчас
 static var building := false
 static var tab := 0
@@ -39,6 +42,7 @@ static func fresh() -> void:
 	lots = []
 	res = {"wood": 0, "clay": 0, "brick": 0, "stone": 0}
 	bag = {}
+	crates = {}
 	picks = 0
 	shared = false
 	wards = {}
@@ -46,7 +50,7 @@ static func fresh() -> void:
 
 
 static func data() -> Dictionary:
-	return {"lots": lots, "res": res, "picks": picks, "shared": shared, "wards": wards}
+	return {"lots": lots, "res": res, "crates": crates, "picks": picks, "shared": shared, "wards": wards}
 
 
 static func restore(d) -> void:
@@ -57,6 +61,10 @@ static func restore(d) -> void:
 	if d.get("res") is Dictionary:
 		for r in res:
 			res[r] = maxi(0, int(d["res"].get(r, 0)))
+	if d.get("crates") is Dictionary:
+		for id in d["crates"]:
+			if B.LIST.has(String(id)) and int(d["crates"][id]) > 0:
+				crates[String(id)] = mini(int(d["crates"][id]), 99)
 	shared = bool(d.get("shared", false))
 	for n in d.get("wards", {}):
 		if d["wards"][n] is Dictionary:
@@ -503,6 +511,35 @@ static func ghost(c: Vector2i, id: String) -> Array:
 	return [[id, c, B.FLOORS.has(id)]]
 
 
+# сколько таких деталей уже своих: украденная мебель и вещи из старого логова ставятся даром
+static func stock(g, id: String) -> int:
+	return int(crates.get(id, 0)) + (int(g.furn_stock.get(id, 0)) if B.LIST.has(id) and B.LIST[id].get("furn", false) else 0)
+
+
+static func _use_stock(g, id: String) -> bool:
+	if int(crates.get(id, 0)) > 0:
+		crates[id] -= 1
+		return true
+	if stock(g, id) > 0:
+		g.furn_stock[id] = int(g.furn_stock[id]) - 1
+		return true
+	return false
+
+
+# что спросят за список деталей
+static func bill(g, list: Array) -> Dictionary:
+	var need := {}
+	var left := {}
+	for q in list:
+		if not left.has(q[0]):
+			left[q[0]] = stock(g, q[0])
+		if left[q[0]] > 0:
+			left[q[0]] -= 1
+		else:
+			B._add(need, (B.FLOORS if q[2] else B.LIST)[q[0]]["cost"])
+	return need
+
+
 static func fits(g, lot: Dictionary, q: Array) -> bool:
 	var c: Vector2i = q[1]
 	if not inside(c) or gate(c) and not q[2]:
@@ -532,14 +569,13 @@ static func put(g, lot: Dictionary, c: Vector2i, id: String) -> bool:
 	if B.KITS.has(id) and list.filter(func(q): return not q[2]).size() < B.kit_cells(id).size():
 		g._float("Тут тесно", foot(g, c) + Vector2(-30, -60), Color("ffb07a"))
 		return false
-	var need := {}
-	for q in list:
-		B._add(need, (B.FLOORS if q[2] else B.LIST)[q[0]]["cost"])
+	var need := bill(g, list)
 	if not can(g, need):
 		g._float("Не хватает: " + lack(g, need), foot(g, c) + Vector2(-60, -60), Color("ffb07a"))
 		return false
 	spend(g, need)
 	for q in list:
+		_use_stock(g, q[0])
 		if q[2]:
 			lot["floors"][key(q[1])] = q[0]
 		else:
@@ -585,7 +621,9 @@ static func take(g, lot: Dictionary, c: Vector2i) -> bool:
 		Stead.gone(lot, k)
 		if b[0] == "kennel" and int(lot["dog"]) > 0:
 			dog(g, lot)
-		if int(b[1]) > 0:
+		if B.LIST[b[0]].get("furn", false):
+			g.furn_stock[b[0]] = int(g.furn_stock.get(b[0], 0)) + 1       # мебель ждёт в запасе, а не превращается в монеты
+		elif int(b[1]) > 0:
 			for r in B.LIST[b[0]]["cost"]:
 				gain(g, r, int(B.LIST[b[0]]["cost"][r]))
 		lot["blocks"].erase(k)
@@ -633,7 +671,7 @@ static func input(g, dt: float) -> bool:
 			g._save()
 	if not building:
 		return false
-	if g.inp["num"] == 6 and g.net.there and not g.foreign:
+	if g.inp["num"] == 8 and g.net.there and not g.foreign:
 		shared = not shared
 		g._sfx("ui_ok", null, -6.0)
 		g._say("Двор теперь общий: %s строит и торгует вместе с тобой." % g.net.friend_name if shared else "Двор снова только твой. Друг может купить свой.", 5.0)
@@ -670,6 +708,7 @@ static func draw_floor(g, c: CanvasItem) -> void:
 	for k in lot["floors"]:
 		var at := foot(g, cell(k))
 		c.draw_texture_rect(B.tex("floor:" + lot["floors"][k]), Rect2(at - Vector2(24, 48), Vector2(48, 48)), false)
+	Stead.draw_floor(g, c, lot)
 	if building:
 		var o := Vector2(org(g)) * TS
 		for x in W + 1:
@@ -696,11 +735,11 @@ static func _draw_block(g, c: CanvasItem, p: Dictionary) -> void:
 		c.draw_texture_rect(B.tex(face), Rect2(at + Vector2(-24, -B.TALL * B.K), Vector2(48, B.TALL * B.K)), false)
 	else:
 		var side := id == "fence" and _side(lot, p["block"])
-		if not id in ["cellar", "bed"] and not side:
+		if not id in ["cellar", "bed", "kovyor"] and not side:
 			Pix.shadow(c, at + Vector2(0, -4), 24.0 if not id in ["stable", "trough"] else 40.0, 0.4)
 		if side:
 			B.spr(c, "fence_side", at + Vector2(0, 7), mod)
-		elif id != "bed":
+		elif not Stead.OWN.has(id):
 			B.spr(c, id, at, mod)
 		Stead.draw_on(g, c, lot, p["block"], at, id)
 		if id in ["counter", "shelf"]:
@@ -748,9 +787,7 @@ static func draw_high(g, c: CanvasItem) -> void:
 static func _draw_ghost(g, c: CanvasItem, lot: Dictionary) -> void:
 	var id := chosen()
 	var list := ghost(hot, id)
-	var need := {}
-	for q in list:
-		B._add(need, (B.FLOORS if q[2] else B.LIST)[q[0]]["cost"])
+	var need := bill(g, list)
 	var rich := can(g, need)
 	for q in list:
 		var at := foot(g, q[1])
@@ -780,9 +817,11 @@ static func draw_hud(g, c: CanvasItem, f: Font) -> void:
 		return
 	var r := Rect2(262, 548, 860, 160)
 	Talk.Frame.panel(c, r, 1.1)
+	var tx := 22.0
 	for i in TABS.size():
 		var on := i == tab
-		c.draw_string(f, r.position + Vector2(22 + i * 98, 28), "%d %s" % [i + 1, TABS[i][0]], HORIZONTAL_ALIGNMENT_LEFT, -1, 16, Color("ffe08a") if on else Color(1, 1, 1, 0.5))
+		c.draw_string(f, r.position + Vector2(tx, 28), "%d %s" % [i + 1, TABS[i][0]], HORIZONTAL_ALIGNMENT_LEFT, -1, 16, Color("ffe08a") if on else Color(1, 1, 1, 0.5))
+		tx += f.get_string_size("%d %s" % [i + 1, TABS[i][0]], HORIZONTAL_ALIGNMENT_LEFT, -1, 16).x + 20.0
 	c.draw_string(f, Vector2(r.position.x + 22, r.position.y + 146), stock_text(g), HORIZONTAL_ALIGNMENT_LEFT, -1, 14, Color("d8e4f0"))
 	var list: Array = TABS[tab][1]
 	for i in list.size():
@@ -799,13 +838,15 @@ static func draw_hud(g, c: CanvasItem, f: Font) -> void:
 		var t := B.tex(pic)
 		var k: float = minf(60.0 / t.get_width(), 48.0 / t.get_height())
 		var s: Vector2 = t.get_size() * k
-		c.draw_texture_rect(t, Rect2(box.get_center() - s * 0.5, s), false, Color.WHITE if can(g, B.price(id)) else Color(0.6, 0.5, 0.5))
+		c.draw_texture_rect(t, Rect2(box.get_center() - s * 0.5, s), false, Color.WHITE if stock(g, id) > 0 or can(g, B.price(id)) else Color(0.6, 0.5, 0.5))
+		if stock(g, id) > 0:
+			c.draw_string(f, box.position + Vector2(4, 15), "×%d" % stock(g, id), HORIZONTAL_ALIGNMENT_LEFT, -1, 14, Color("9fe08a"))
 	var id := chosen()
 	var words := []
 	var need := B.price(id)
 	for q in need:
 		words.append("%s %d" % [B.RES[q], int(need[q])])
-	c.draw_string(f, r.position + Vector2(22, 122), "%s: %s" % [B.name_of(id), ", ".join(words)], HORIZONTAL_ALIGNMENT_LEFT, -1, 16, Color("fff4d8") if can(g, need) else Color("ffb0a0"))
+	c.draw_string(f, r.position + Vector2(22, 122), "%s: %s" % [B.name_of(id), "есть в запасе" if stock(g, id) > 0 else ", ".join(words)], HORIZONTAL_ALIGNMENT_LEFT, -1, 16, Color("fff4d8") if stock(g, id) > 0 or can(g, need) else Color("ffb0a0"))
 	c.draw_string(f, Vector2(r.position.x, r.position.y + 146), "ЛКМ поставить  ПКМ разобрать  Q другое  B готово", HORIZONTAL_ALIGNMENT_RIGHT, r.size.x - 22, 14, Color(1, 1, 1, 0.7))
 	if g.net.there and not g.foreign:
-		c.draw_string(f, Vector2(r.position.x, r.position.y + 28), "6 двор на двоих: %s" % ("да" if shared else "нет"), HORIZONTAL_ALIGNMENT_RIGHT, r.size.x - 22, 14, Color("d8e4f0"))
+		c.draw_string(f, Vector2(r.position.x, r.position.y + 28), "8 двор на двоих: %s" % ("да" if shared else "нет"), HORIZONTAL_ALIGNMENT_RIGHT, r.size.x - 22, 14, Color("d8e4f0"))

@@ -164,6 +164,47 @@ static func run(g) -> String:
 	ok.call("полка", o.get("kind", "") == "exhibit" and o.get("id", "") == "star_vase", o.get("id", ""))
 	press.call("interact")
 	ok.call("выставил", g.museum.shown() == 1)
+	# ---- дом: стойки, стол мастера, кровать, ковёр, украденная мебель
+	for r in Y.res:
+		Y.res[r] = 300
+	h.coins = 900
+	g.bank = 0
+	g.up = {}
+	for q in [["rack", 2, 1], ["armor", 2, 4], ["master", 11, 8], ["tahta", 7, 9], ["kovyor", 9, 12]]:
+		ok.call("поставить " + q[0], Y.put(g, lot, Vector2i(q[1], q[2]), q[0]))
+	ok.call("ковёр греет сердце", g._has_furn("kovyor") and g._has_furn("tahta") and not g._has_furn("sunduk"))
+	var cap: int = g._bank_cap()
+	g.furn_stock = {"sunduk": 1}
+	var money: int = h.coins
+	ok.call("украденный сундук даром", Y.put(g, lot, Vector2i(11, 12), "sunduk") and h.coins == money and g._bank_cap() > cap and Y.stock(g, "sunduk") == 0)
+	ok.call("убрал в запас, а не в монеты", Y.take(g, lot, Vector2i(11, 12)) and h.coins == money and Y.stock(g, "sunduk") == 1)
+	Y.crates = {"horn": 1}
+	var brick: int = Y.res["brick"]
+	ok.call("вещь из старого логова даром", Y.put(g, lot, Vector2i(13, 12), "horn") and Y.res["brick"] == brick and Y.stock(g, "horn") == 0)
+	g.den.rack_pick = 0
+	for n in 30:
+		o = by.call("rack", Vector2(0, 14))
+		if int(o.get("price", -1)) > 0:
+			break
+		press.call("throw")
+	ok.call("на стойке есть что купить", o.get("kind", "") == "kit" and int(o["price"]) > 0, o.get("kind", ""))
+	var wish: String = o["id"]
+	press.call("interact")
+	ok.call("купил оружие", wish in g.kits_own and g.kit == wish and h.coins == money - int(o["price"]), [h.coins, money])
+	ok.call("стойка с одеждой", by.call("armor", Vector2(0, 14)).get("kind", "") == "cloth")
+	g.den.craft_pick = g.UPGRADES.map(func(u): return u["id"]).find("hp")
+	o = by.call("master", Vector2(0, 14))
+	var life: int = h.max_hp
+	press.call("interact")
+	ok.call("стол мастера дал сердце сразу", o.get("kind", "") == "upgrade" and g._up("hp") == 1 and h.max_hp == life + 1, [o.get("kind", ""), h.max_hp, life])
+	var dawn: int = g.day_n
+	var was: bool = g._clock_is_day()
+	by.call("tahta", Vector2(0, 14))
+	press.call("interact")
+	ok.call("выспался дома", g._clock_is_day() != was and g.rested and g.day_n >= dawn, [g.clock, g.rested])
+	for n in 30:
+		g._process(0.03)
+	ok.call("после сна всё на месте", g.houses.on and g.mode == "play" and not h.dead)
 	# ---- сохранение и письмо другу
 	g.bank = 100
 	h.coins = 100

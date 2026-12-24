@@ -2994,7 +2994,7 @@ func _poll_input() -> void:
 	if coop:
 		_poll_p2()
 	inp["num"] = 0
-	for nk in 5:
+	for nk in 8:
 		if _jp(KEY_1 + nk):
 			inp["num"] = nk + 1
 	var lmb := Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT)
@@ -10400,6 +10400,8 @@ func _furn_count(id: String) -> int:
 	for k in placed.keys():
 		if placed[k] == id and String(k).get_slice(":", 0) in rooms_open:
 			n += 1
+	if id != "kazan":
+		n += Stead.count(self, id)
 	return n
 
 
