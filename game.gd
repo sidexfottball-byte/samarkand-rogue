@@ -6722,7 +6722,7 @@ func _draw_hero() -> void:
 		torch.draw_hand(self)
 	# если вор смотрит от нас, оружие за телом
 	var back_view: bool = String(Pix.Thief.facing(Vector2.from_angle(face))[0]) in ["up", "ne"]
-	var rest_spear: bool = h.atk_t <= 0.0 and _stolen_active() and h.weapon["id"] == "spear" and h.carry == null
+	var rest_spear: bool = h.atk_t <= 0.0 and Feats.id(self) in ["spear", "my_spear"] and h.carry == null
 	var behind: bool = back_view or rest_spear
 	if not h.dead and h.roll_t <= 0.0 and h.cover_t <= 0.0:
 		Combos.draw(self, false)
@@ -8679,7 +8679,7 @@ func _draw_hero_hold() -> void:
 			world.draw_rect(Rect2(h.pos+Vector2(-20,5),Vector2(40*_reload_phase(),4)),Color("ffcf78"))
 		else:
 			Pix.held(world,"matchlock",hand,_side_ang(h.face,0.48))
-	elif _blade_active() or (_stolen_active() and h.weapon["id"] != "bow") or _weapon_def().spr in ["shamshir","sword","sickle","warhammer","halberd"]:
+	elif _blade_active() or (_stolen_active() and h.weapon["id"] != "bow") or _weapon_def().spr in ["shamshir","sword","sickle","warhammer","halberd","bl_sabre","pchak","axe","mace","spear"]:
 		var wd := _weapon_def()
 		var wspr := String(wd["spr"])
 		var rest := 0.75

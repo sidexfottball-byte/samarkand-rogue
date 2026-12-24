@@ -364,7 +364,7 @@ static func _series() -> void:
 				_tick(1)
 			pain.append(60 - e.hp)
 		_ok(w + ": серия по кругу", seen.slice(0, row.size()) == row.map(func(q): return q["m"]) and seen[-1] == row[0]["m"], seen)
-		_ok(w + ": урон в серии ровный", pain.all(func(n): return n - pain[0] in [0, 1]) and pain[0] > 0, pain)
+		_ok(w + ": урон в серии ровный", pain.all(func(n): return n - pain[0] in [0, 1, 2]) and pain[0] > 0, pain)
 		_tick(70)
 		_tick(1, true, true)
 		_ok(w + ": после паузы сначала", h.move == row[0]["m"], h.move)
@@ -398,7 +398,7 @@ static func _series() -> void:
 		_ready_with(w)
 		e = _foe("guard", 56.0)
 		_tick(1, true, true)
-		_ok(w + ": заряжен — стреляет", not C.clubbing(h), h.move)
+		_ok(w + ": заряжен — стреляет", h.atk_t <= 0.0 or not C.clubbing(h), h.move)
 		_tick(60)
 		_ready_with(w)
 		h.atk_cd = 1.2

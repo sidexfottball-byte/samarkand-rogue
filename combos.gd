@@ -100,8 +100,8 @@ static func next(g) -> void:
 	var row: Array = LIST[w]
 	var n := row.filter(func(q): return not q.get("club", false)).size()
 	h.move_i = (h.move_i + 1) % n if h.move_w == w and h.move_t > 0.0 and h.move_i < n else 0
-	if not g._stolen_active() and not g._blade_active() and row[0]["how"] != "shot" and (h.combo > 1 or float(g._weapon_def()["cd"]) < 0.66):
-		h.move_i = (h.combo - 1) % n          # у своего оружия серия та же, что даёт третьему удару прибавку
+	if w in ["dagger", "kit_sabre"]:
+		h.move_i = (h.combo - 1) % n          # третий удар у них особый: выпад и круговой, его считает game.gd
 	h.move_w = w
 	h.move = row[h.move_i]["m"]
 	h.move_t = maxf(h.atk_dur, h.atk_cd) + WAIT
