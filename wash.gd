@@ -185,7 +185,7 @@ static func harder(g, from: Vector2) -> int:
 static func draw(g, c: CanvasItem) -> void:
 	var h = g.hero
 	var at: Vector2 = h.pos + Vector2(0, -52)
-	var n := smell(g)
+	var n: int = smell(g) if not g.net.swapped else int(h.show.get("smell", 0))
 	var t: float = g.time
 	if n == 0:
 		return

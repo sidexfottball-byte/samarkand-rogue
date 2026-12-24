@@ -50,6 +50,13 @@ static func say(g, e, line: String, col := Color("ffb08a")) -> void:
 		now["hush"] = now["t"] + 1.1
 	var w: float = ThemeDB.fallback_font.get_string_size(line, HORIZONTAL_ALIGNMENT_LEFT, -1, 22).x
 	g._float(line, e.pos + Vector2(30.0 - w / 2.0, -110), col)
+	g.net.life.words(g, line, e.pos + Vector2(30.0 - w / 2.0, -110), col)
+
+
+# звук скандала слышит и друг
+static func _snd(g, id: String, pos: Vector2, vol: float) -> void:
+	g._sfx(id, pos, vol)
+	g.net.life.sound(g, id, pos)
 
 
 static func banned(g) -> bool:
@@ -215,7 +222,7 @@ static func _fight(g) -> void:
 	if h != null:
 		_join(g, h, "fight")
 		say(g, h, pick(HOST), Color("ff6a5a"))
-	g._sfx("thief", now["who"].pos, 0.0)
+	_snd(g, "thief", now["who"].pos, 0.0)
 	g._say("Навалились всем столом! Беги к двери или отдай, что взял." if g.houses.on else "За тобой бегут. Уноси ноги!", 4.0)
 
 
@@ -290,7 +297,7 @@ static func _miss(g) -> void:
 	now["say"] = 1.3
 	who.jump = 0.45
 	who.notice = 0.0
-	g._sfx("shout", who.pos, -3.0)
+	_snd(g, "shout", who.pos, -3.0)
 	say(g, who, pick(LOST) % NOM[now["id"]] if not now["seen"] else pick(YOU), Color("ff8a5a"))
 
 
@@ -348,7 +355,7 @@ static func _ask(g) -> void:
 		if randf() < 0.7:
 			var line := pick(PAY if now["ate"] else ASK)
 			say(g, who, line % ACC[now["id"]] if "%s" in line else line)
-			g._sfx("shout", who.pos, -8.0)
+			_snd(g, "shout", who.pos, -8.0)
 		else:
 			for o in _people(g):
 				if o != who and o.pos.distance_to(who.pos) < 360.0:
@@ -581,76 +588,94 @@ static func _shove(g, e, row: Dictionary, dt: float, to: Vector2) -> void:
 		if randf() < 0.5:
 			say(g, e, pick(PUSH))
 	h.kb = to.normalized() * 260.0
-	g._sfx("body", h.pos, -4.0)
+	_snd(g, "body", h.pos, -4.0)
 	g.juice.dust(h.pos, 3, -to.normalized())
 	g.shake = maxf(g.shake, 0.12)
 
 
 # ---------- вид ----------
 
-static func draw(g, e) -> void:
+# что человек делает сейчас: движение, кадр, ноги, скалка. Это же уходит другу по сети (net_life.gd)
+static func look(g, e) -> Dictionary:
 	var row: Dictionary = e.job.get("row", {})
-	var c: CanvasItem = g.world
-	var up := 0.0
-	if not row.is_empty() and row["hop"] > 0.0:
-		up = sin(row["hop"] / 0.3 * PI) * 12.0
-	if row.is_empty() or e.dead or e.stun > 0.0 or e.stagger_t > 0.0 or e.jump > 0.0:
+	var q := {"style": e.style, "face": e.face, "anim": "breathe", "frame": int(e.t * 5.0 + e.cyc * 7.0) % 16, "step": Vector2.ZERO, "legs": "stride", "gait": int(e.gait), "up": 0.0, "pin": false, "pin_a": -1.15, "flash": e.flash > 0.0}
+	if row.is_empty():                # торговец бежит или держит, чужак роется в узелке
+		q["up"] = sin(minf(1.0, e.jump / 0.45) * PI) * 12.0
+		q["pin_a"] = 0.0
+		if e.moving:
+			q["legs"] = "dash" if e.state in ["chase", "grab", "flee"] else "stride"
+			q["anim"] = q["legs"]
+			q["frame"] = int(e.gait)
+			q["step"] = e.step_dir
+		elif e.state == "grab" or e.job.get("step", "") == "sneak":
+			q["anim"] = "steal"
+			q["frame"] = int(e.t * 7.0) % 4
+		elif e.state == "shout":
+			q["anim"] = "point"
+			q["frame"] = int(e.t * 4.0) % 2
+		return q
+	q["up"] = sin(row["hop"] / 0.3 * PI) * 12.0 if row["hop"] > 0.0 else sin(minf(1.0, e.jump / 0.45) * PI) * 12.0
+	q["pin"] = row["pin"]
+	q["legs"] = "dash" if row["act"] == "fight" else "stride"
+	var hit: String = "smooth_slash" if row["pin"] else "smooth_stab"
+	if row["wind"] > 0.0:
+		q["anim"] = hit
+		var all := 0.5 if row["pin"] else 0.34
+		q["frame"] = roundi(6.0 * smoothstep(0.0, all, all - row["wind"]))
+		q["pin_a"] = lerpf(-1.15, -2.3, 1.0 - row["wind"] / 0.5)
+	elif row["hit"] > 0.0:
+		q["anim"] = hit
+		q["frame"] = roundi(lerpf(8.0, 22.0, 1.0 - row["hit"] / 0.3))
+		q["pin_a"] = lerpf(-1.6, 0.75, minf(1.0, (1.0 - row["hit"] / 0.3) * 2.2))
+	elif e.moving:
+		q["anim"] = q["legs"]
+		q["frame"] = int(e.gait)
+		q["step"] = e.step_dir
+	elif row.get("grip", 0.0) > 0.0:
+		q["anim"] = "steal"
+		q["frame"] = int(e.t * 7.0) % 4
+	elif row["act"] in ["ask", "warn"]:
+		q["anim"] = "point" if fmod(e.t, 2.4) < 1.1 else "beckon"      # то тычет пальцем, то тянет ладонь: «отдай»
+		q["frame"] = int(e.t * 4.0) % 2
+	return q
+
+
+static func draw(g, e) -> void:
+	if not e.job.has("row") or e.dead or e.stun > 0.0 or e.stagger_t > 0.0 or e.jump > 0.0:
 		var keep = e.job.get("draw", null)
 		e.job.erase("draw")
 		g._draw_enemy(e)
 		if keep != null:
 			e.job["draw"] = keep
 		return
-	var anim := "breathe"
-	var frame := int(e.t * 5.0 + e.cyc * 7.0) % 16
-	var hit: String = "smooth_slash" if row["pin"] else "smooth_stab"
-	var step := Vector2.ZERO
-	if row["wind"] > 0.0:
-		anim = hit
-		var all := 0.5 if row["pin"] else 0.34
-		frame = roundi(6.0 * smoothstep(0.0, all, all - row["wind"]))
-	elif row["hit"] > 0.0:
-		anim = hit
-		frame = roundi(lerpf(8.0, 22.0, 1.0 - row["hit"] / 0.3))
-	elif e.moving:
-		anim = "dash" if row["act"] == "fight" else "stride"
-		frame = int(e.gait)
-		step = e.step_dir
-	elif row.get("grip", 0.0) > 0.0:
-		anim = "steal"
-		frame = int(e.t * 7.0) % 4
-	elif row["act"] in ["ask", "warn"]:
-		var beat := fmod(e.t, 2.4)
-		anim = "point" if beat < 1.1 else "beckon"      # то тычет пальцем, то тянет ладонь: «отдай»
-		frame = int(e.t * 4.0) % 2
-	g.Pix.shadow(c, e.pos + Vector2(0, -3), 22.0, 0.5)
-	var back: bool = String(g.Pix.Thief.facing(Vector2.from_angle(e.face))[0]) in ["ne", "up"]
-	var at: Vector2 = e.pos + Vector2(0, -up)
-	var pose := anim if step.is_zero_approx() else "upper_" + anim
-	if row["pin"] and back:
-		_pin(g, c, e, row, pose, frame, at)
-	g._spr_rig(e.style, e.face, anim, frame, at, Color.WHITE if e.flash <= 0.0 else Color(1.7, 1.7, 1.7), step, "dash" if row["act"] == "fight" else "stride", int(e.gait))
-	if row["pin"] and not back:
-		_pin(g, c, e, row, pose, frame, at)
+	body(g, g.world, look(g, e), e.pos)
+
+
+static func body(g, c: CanvasItem, q: Dictionary, pos: Vector2) -> void:
+	g.Pix.shadow(c, pos + Vector2(0, -3), 22.0, 0.5)
+	var back: bool = String(g.Pix.Thief.facing(Vector2.from_angle(q["face"]))[0]) in ["ne", "up"]
+	var at: Vector2 = pos + Vector2(0, -q["up"])
+	if q["pin"] and back:
+		_pin(g, c, q, at)
+	g._spr_rig(q["style"], q["face"], q["anim"], q["frame"], at, Color(1.7, 1.7, 1.7) if q["flash"] else Color.WHITE, q["step"], q["legs"], q["gait"])
+	if q["pin"] and not back:
+		_pin(g, c, q, at)
 
 
 # скалка в руке хозяина: толстая середина, тонкие ручки
-static func _pin(g, c: CanvasItem, e, row: Dictionary, pose: String, frame: int, at: Vector2) -> void:
-	var hand: Vector2 = g._hand(e.style, pose, frame, e.face, at)
-	var side := 1.0 if cos(e.face) >= -0.01 else -1.0
-	var a := -1.15
-	if row["wind"] > 0.0:
-		a = lerpf(-1.15, -2.3, 1.0 - row["wind"] / 0.5)
-	elif row["hit"] > 0.0:
-		a = lerpf(-1.6, 0.75, minf(1.0, (1.0 - row["hit"] / 0.3) * 2.2))
+static func _pin(g, c: CanvasItem, q: Dictionary, at: Vector2) -> void:
+	var pose: String = q["anim"] if q["step"].is_zero_approx() else "upper_" + q["anim"]
+	var hand: Vector2 = g._hand(q["style"], pose, q["frame"], q["face"], at)
+	var side := 1.0 if cos(q["face"]) >= -0.01 else -1.0
+	var a: float = q["pin_a"]
 	var v := Vector2(cos(a) * side, sin(a))
 	var n := v.orthogonal()
 	for k in range(-3, 24):
 		var w := 1 if k < 4 or k > 19 else 3
 		var tone: Color = Color("8a5a34") if w == 1 else Color("c98a4e")
-		for q in range(-w - 1, w + 2):
-			var edge: bool = absi(q) == w + 1
+		for m in range(-w - 1, w + 2):
+			var edge: bool = absi(m) == w + 1
 			if edge and (k == -3 or k == 23):
 				continue
-			var col: Color = Color("3a2226") if edge or k in [-3, 23] or k in [4, 19] and absi(q) > 1 else (tone.lightened(0.22) if q == -w + (0 if w == 1 else 1) else (tone.darkened(0.2) if q == w else tone))
-			g.Meals.dot(c, hand + v * k * 1.5 + n * q * 1.5, col)
+			var col: Color = Color("3a2226") if edge or k in [-3, 23] or k in [4, 19] and absi(m) > 1 else (tone.lightened(0.22) if m == -w + (0 if w == 1 else 1) else (tone.darkened(0.2) if m == w else tone))
+			g.Meals.dot(c, hand + v * k * 1.5 + n * m * 1.5, col)

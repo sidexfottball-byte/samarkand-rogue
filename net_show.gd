@@ -51,6 +51,8 @@ func _held(g) -> Array:
 	var h = g.hero
 	if Meals.on():
 		return [Meals.now["id"], Meals.now["t"] / Meals.now["total"], false]
+	if g.Bath.soak >= 0.0:
+		return ["", clampf(g.Bath.soak / g.Bath.SOAK, 0.0, 1.0), false]
 	if h.carry != null:
 		return [String(h.carry["id"]), 0.0, true]
 	return ["", 0.0, false]

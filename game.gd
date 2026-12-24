@@ -6348,6 +6348,8 @@ func _draw_world() -> void:
 			"net":
 				if it[2] is Vector2:
 					net.den.draw_pit(self)
+				elif it[2] is Dictionary:
+					net.life.draw(self, it[2])
 				else:
 					net.draw_ghost(self)
 	# ценники поверх вещей: мешок или кувшин впереди их не закроет
@@ -6367,6 +6369,7 @@ func _draw_world() -> void:
 	for p in projs:
 		_draw_proj(p)
 	Javelin.draw_fly(self, c)
+	net.life.draw_fly(self, c)
 	# раскрутка пращи над головой
 	Feats.Art.marks(self, c)
 	if hero.charge > 0.0 and not Feats.on(self):
@@ -7999,6 +8002,7 @@ func _merchant_alarm(e: Enemy, line: String) -> void:
 	e.mood = minf(e.mood, 0.2)
 	stat["caught"] += 1
 	_float(line, e.pos + Vector2(-60, -110), Color("ff6a5a"))
+	net.life.words(self, line, e.pos + Vector2(-60, -110), Color("ff6a5a"))
 	_say("%s кричит: «%s»" % [e.nm, line], 3.0)
 	shake = maxf(shake, 0.2)
 	e.alerted_n = _alarm(h.pos, 12.0)

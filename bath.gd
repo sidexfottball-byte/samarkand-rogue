@@ -281,9 +281,14 @@ static func keeper(g, e) -> void:
 
 # вор в бассейне: true — нарисован
 static func draw_hero(g) -> bool:
-	if soak < 0.0 or g.net.swapped:
+	var show: Dictionary = g.hero.show if g.net.swapped else {}
+	if g.net.swapped and not show.get("water", false) or not g.net.swapped and soak < 0.0:
 		return false
-	var c: CanvasItem = g.world
+	_soaking(g, g.world, spot if not g.net.swapped else g.hero.pos, soak if not g.net.swapped else show["part"] * SOAK, grime if not g.net.swapped else int(show["smell"]))
+	return true
+
+
+static func _soaking(g, c: CanvasItem, spot: Vector2, soak: float, grime: int) -> void:
 	var left := clampf(1.0 - soak / SOAK, 0.0, 1.0)
 	if grime > 0:
 		# грязь расходится по воде и тает
@@ -304,4 +309,3 @@ static func draw_hero(g) -> bool:
 		c.draw_rect(Rect2(q - Vector2(r, r - 1.5), Vector2(r * 2.0, r * 2.0 - 3.0 if r > 1.5 else 1.5)), tone)
 		c.draw_rect(Rect2(q - Vector2(r - 1.5, r), Vector2(maxf(1.5, r * 2.0 - 3.0), 1.5)), tone)
 		c.draw_rect(Rect2(q + Vector2(1.5 - r, r - 1.5), Vector2(maxf(1.5, r * 2.0 - 3.0), 1.5)), Color(tone, tone.a * 0.7))
-	return true

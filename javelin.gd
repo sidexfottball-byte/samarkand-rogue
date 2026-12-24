@@ -24,9 +24,16 @@ static func bare(h) -> bool:
 	return h.weapon != null and h.weapon["id"] == "fist"
 
 
+# копьё брошено: у своего вора или у друга, когда рисуется он
+static func gone(g) -> bool:
+	return on() if not g.net.swapped else not g.net.life.spear.is_empty()
+
+
 # вор копит бросок или бросает: своя поза
 static func pose(g) -> bool:
 	var h = g.hero
+	if g.net.swapped:
+		return g.net.life.swing and h.atk_t > 0.0 or g.Feats.charging(g) and g.Feats.id(g) in IDS
 	return (h.feat in IDS or on() and out["swing"]) and h.atk_t > 0.0 or g.Feats.charging(g) and g.Feats.id(g) in IDS
 
 
@@ -51,18 +58,26 @@ static func cast(g, w: String, dmg: int) -> void:
 	g.juice.bump(dir, 8.0)
 	g.juice.dust(h.pos, 4, -dir, 1.0, g._dust_col(h.pos))
 	g.shake = maxf(g.shake, 0.18)
-	_tail(g, h.pos)
-
-
-# наш след: сперва сам выпад, потом хвост за летящим древком
-static func _tail(g, from: Vector2) -> void:
-	var kind: String = out["id"]
-	var fly := {"pos": out["pos"], "vel": out["dir"] * SPEED, "dir": out["dir"]}
-	out["fly"] = fly
-	g.fx.smear.stab(g, g.hero, kind, 150.0, out["dir"].angle(), 0.24, LIFT)
-	g.fx.smear.trail(g, fly, kind, 230.0, out["dir"], 0.30, LIFT)
+	out["fly"] = {"pos": out["pos"], "vel": dir * SPEED, "dir": dir}
 	out["puff"] = 0.16
-	g.fx.lens(from + Vector2(0, -LIFT) + out["dir"] * 60.0, out["dir"].angle(), 150.0, 14.0, Color(g.Feats.LIST[kind]["tint"]), 0.2, 260.0)
+	tail(g, h, out)
+
+
+# наш след: сперва сам выпад, потом хвост за летящим древком. o — своё копьё или копьё друга (net_life.gd)
+static func tail(g, h, o: Dictionary) -> void:
+	var kind: String = o["id"]
+	g.fx.smear.stab(g, h, kind, 150.0, o["dir"].angle(), 0.24, LIFT)
+	g.fx.smear.trail(g, o["fly"], kind, 230.0, o["dir"], 0.30, LIFT)
+	g.fx.lens(h.pos + Vector2(0, -LIFT) + o["dir"] * 60.0, o["dir"].angle(), 150.0, 14.0, Color(g.Feats.LIST[kind]["tint"]), 0.2, 260.0)
+
+
+# в полёте: след не отстаёт до самой стены
+static func sparks(g, o: Dictionary, dt: float) -> void:
+	o["puff"] -= dt
+	if o["puff"] <= 0.0:
+		o["puff"] = 0.11
+		g.fx.smear.trail(g, o["fly"], o["id"], 200.0, o["dir"], 0.24, LIFT)
+		g.fx.embers(o["pos"] + Vector2(0, -LIFT), 2, Color(g.Feats.LIST[o["id"]]["tint"]), 30.0, 0.35, 10.0, -o["dir"] * 60.0)
 
 
 static func tick(g, dt: float) -> void:
@@ -123,11 +138,7 @@ static func _fly(g, dt: float) -> void:
 			if _hit(g, e):
 				return
 	out["fly"]["pos"] = out["pos"]
-	out["puff"] -= dt
-	if out["puff"] <= 0.0:                # след не отстаёт до самой стены
-		out["puff"] = 0.11
-		g.fx.smear.trail(g, out["fly"], out["id"], 200.0, dir, 0.24, LIFT)
-		g.fx.embers(out["pos"] + Vector2(0, -LIFT), 2, Color(g.Feats.LIST[out["id"]]["tint"]), 30.0, 0.35, 10.0, -dir * 60.0)
+	sparks(g, out, dt)
 	if out["left"] <= 0.0:
 		_stick(g, "ground")
 
@@ -174,22 +185,28 @@ static func _stick(g, where: String) -> void:
 	out["stuck"] = where
 	out["t"] = 0.0
 	out["fly"]["pos"] = out["pos"]
-	var at: Vector2 = out["pos"]
-	var dir: Vector2 = out["dir"]
-	match where:
+	if where == "wall":
+		out["lift"] = 40.0 if out["dir"].y > -0.5 else 30.0
+	thud(g, out)
+	if where != "foe":
+		g._noise(out["pos"], 4.0 if where == "wall" else 3.0, true)
+	g.shake = maxf(g.shake, 0.14)
+	_prop(g)
+
+
+# щепки, пыль и стук
+static func thud(g, o: Dictionary) -> void:
+	var at: Vector2 = o["pos"]
+	var dir: Vector2 = o["dir"]
+	match o["stuck"]:
 		"wall":
-			out["lift"] = 40.0 if dir.y > -0.5 else 30.0
 			g._sfx("plank", at, 1.0)
 			g._sfx("thud", at, -2.0)
 			g.fx.embers(at + dir * 12.0 + Vector2(0, -LIFT), 8, Color("ffd9a0"), 120.0, 0.4, 60.0, -dir * 80.0)
 			g.fx.stones(at + dir * 6.0, 4, Color("b98a5c"), 1.0, -dir * 0.6, 2.0)
-			g._noise(at, 4.0, true)
 		"ground":
 			g._sfx("stick", at, 0.0)
 			g.juice.dust(at, 6, dir, 1.1, g._dust_col(at))
-			g._noise(at, 3.0, true)
-	g.shake = maxf(g.shake, 0.14)
-	_prop(g)
 
 
 # воткнулось в человека, а он упал: лежит рядом
@@ -262,7 +279,7 @@ static func draw_hand(g, prog: float, hand: Vector2) -> bool:
 	if not pose(g):
 		return false
 	var h = g.hero
-	if prog >= 0.5 or on():
+	if prog >= 0.5 or gone(g):
 		g.Pix.fist(g.world, hand, Color("e6a16c"))
 		return true
 	var dir := Vector2.from_angle(h.face)
@@ -273,11 +290,13 @@ static func draw_hand(g, prog: float, hand: Vector2) -> bool:
 
 
 static func draw_fly(g, c: CanvasItem) -> void:
-	if not on() or out["stuck"] != "" or g.net.swapped:
-		return
-	var at: Vector2 = out["pos"]
-	g.Pix.shadow(c, at, 20.0, 0.35)
-	g.Pix.piece(c, "spear", at + Vector2(0, -LIFT) - out["dir"] * 16.0, out["dir"].angle() + sin(out["t"] * 60.0) * 0.02)
+	if on() and out["stuck"] == "":
+		flying(g, c, out)
+
+
+static func flying(g, c: CanvasItem, o: Dictionary) -> void:
+	g.Pix.shadow(c, o["pos"], 20.0, 0.35)
+	g.Pix.piece(c, "spear", o["pos"] + Vector2(0, -LIFT) - o["dir"] * 16.0, o["dir"].angle() + sin(o["t"] * 60.0) * 0.02)
 
 
 # торчит и дрожит: чем дальше, тем тише
