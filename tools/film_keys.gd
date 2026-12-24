@@ -96,6 +96,11 @@ func _step(line: String) -> void:
 		"table":     # встать у стола гостей чайханы
 			for p in g.props:
 				if p.get("guests", false): g.hero.pos = p["pos"] + Vector2(0, 40); break
+		"away":      # ждать, пока гости отвернутся
+			for turn in [false, true]:
+				for k in 200:
+					if g.Meals.away(g, g.houses.plan.seats[0][0] * 48.0) == turn: break
+					await _run(0.05)
 		"feast":     # feast id — вор ест это сейчас
 			g._eat(w[1], false)
 		"stand": g.hero.face = deg_to_rad(float(w[1]))

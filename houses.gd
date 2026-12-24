@@ -1097,6 +1097,8 @@ func _watch(g, e, dt: float) -> void:
 	if see > 0.0:
 		if crime:
 			rate = 2.6
+			if j["role"] == "tea" and e.pos.distance_to(h.pos) > 100.0:      # за своим столом заняты едой
+				rate = 0.5
 		elif private(g):
 			var warm := liked()
 			if warm > 0 and not stole and g._clock_is_day() and home["kind"] != "rich":

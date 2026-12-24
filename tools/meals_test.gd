@@ -101,6 +101,24 @@ static func run(g) -> String:
 		g.houses._live(g, e, 0.1)
 		seen[e.job.get("away", false)] = true
 	say.call("отворачиваются", seen.size() == 2)
+	# пока гости отвернулись, со стола можно утянуть незаметно
+	h.hp = h.max_hp
+	g.houses.stole = false
+	g.houses.raised = false
+	for q in g.houses.folk:
+		q.notice = 0.0
+	if not plates.is_empty():
+		h.pos = plates[0]["pos"] + Vector2(0, 40)
+		var mine: Array = g.houses.folk.filter(func(q): return q.job["role"] == "tea" and q.pos.distance_to(h.pos) < 100.0)
+		while not M.away(g, mine[0].pos) or M.away(g, mine[0].pos) and fmod(g.time + floorf(mine[0].pos.y / 48.0) * 2.7, 8.0) > 5.5:
+			g.time += 0.05
+		h.steal = {"kind": "prop", "obj": plates[0], "t": 1.2, "total": 1.2}
+		for k in 24:
+			g.time += 0.05
+			for q in g.houses.folk.filter(func(q): return q.job["role"] == "tea"):
+				g.houses._live(g, q, 0.05)
+		say.call("не заметили", not g.houses.raised, g.houses.folk.map(func(q): return snappedf(q.notice, 0.1)))
+		h.steal = null
 	g.houses.leave(g)
 	g.Dishes.restore(null)
 	M.restore()
