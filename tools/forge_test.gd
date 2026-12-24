@@ -102,26 +102,25 @@ static func run(g) -> String:
 	ok.call("копьё длинное", g._weapon_def()["range"] > 140.0)
 	forge.call("my_spear", true)
 	forge.call("my_spear", true)
-	ok.call("закалка", S.edge(g) == 2 and S.iron == 120 - need - 6 and not S.todo(g).any(func(r): return r["id"] == "my_spear"), [S.edge(g), S.iron])
+	forge.call("my_spear", true)
+	ok.call("закалка", S.edge(g) == 3 and S.iron == 120 - need - 12 and not S.todo(g).any(func(r): return r["id"] == "my_spear"), [S.edge(g), S.iron])
 	S.restore(JSON.parse_string(JSON.stringify(S.data())))
-	ok.call("закалка в сохранении", S.edge(g) == 2)
-	# руны остаются, лишние гаснут
+	ok.call("закалка в сохранении", S.edge(g) == 3)
+	# руны: в слоты копья, лишняя в мешочек; донёс домой — завтра те же
 	var R = g.runes
 	R.restore({"level": 0})
-	h.runes = {}
+	R.sync(g, true)
 	for k in 3:
 		R.give(g, "ot")
-	for k in 3:
-		R.give(g, "temir")
-	ok.call("шесть держит", R.sum(h.runes) == 6)
 	R.give(g, "muz")
-	ok.call("седьмая гасит слабую", R.sum(h.runes) == 6 and h.runes["muz"] == 1, h.runes)
+	ok.call("три слота", R.inside("my_spear") == ["ot", "ot", "ot"] and R.lv(g, "ot") == 3 and R.bag == {"muz": 1}, R.data())
 	R.come_home(g, "win")
 	R.restore(JSON.parse_string(JSON.stringify(R.data())))
 	g.mode = "play"
 	g._new_run()
 	h = g.hero
-	ok.call("руны с собой завтра", R.sum(h.runes) == 6, h.runes)
+	ok.call("руны с собой завтра", R.total() == 4 and R.lv(g, "ot") == 3, [R.data(), h.runes])
+	R.give(g, "tosh")
 	# поймали: своё из рук пропало, дома цело; сбежал — вернул
 	g.kit = "my_spear"
 	h.weapon = null
@@ -130,10 +129,10 @@ static func run(g) -> String:
 	g._arrest("Поймали.")
 	ok.call("отобрали", not "my_spear" in g.kits_own and "bulat" in g.kits_own and g.kit == "sling" and S.edge(g) == 0, g.kits_own)
 	g._enter_lair()
-	ok.call("руны погасли", R.kept.is_empty(), R.kept)
+	ok.call("найденное пропало, мешочек цел", R.total() == 1 and R.bag == {"muz": 1}, R.data())
 	ok.call("сидит", g.jail != null)
 	g._jail_free("Сбежал.", true)
-	ok.call("вернул своё", "my_spear" in g.kits_own and g.kit == "my_spear" and S.edge(g) == 2, [g.kits_own, g.kit])
+	ok.call("вернул своё", "my_spear" in g.kits_own and g.kit == "my_spear" and S.edge(g) == 3 and R.inside("my_spear").size() == 3, [g.kits_own, g.kit, R.data()])
 	g.mode = "play"
 	g._arrest("Поймали.")
 	g._jail_free("Отсидел.", false)

@@ -4266,11 +4266,10 @@ func _smash_around(reach: float, arc: float) -> bool:
 		if to.length() < reach + 12.0 and (_angle_diff(hero.face, to.angle()) < arc * 0.5 or to.length() < 26.0):
 			_smash(p, to.normalized())
 			any = true
-	# задетый прилавок роняет фрукты
+	# от задетого прилавка летят щепки и лоскуты навеса. Еда на землю не падает никогда
 	for p in props:
 		if p["name"] == "stall" and p["pos"].distance_to(hero.pos) < reach + 30.0 and _angle_diff(hero.face, (p["pos"] - hero.pos).angle()) < arc * 0.5:
-			for k in 3:
-				juice.roll(p["pos"] + Vector2(-20 + k * 20, 4), Pix.tex(["apple", "pear", "peach"][k]), Vector2.from_angle(hero.face))
+			juice.chips(p["pos"] + Vector2(0, -6), 7, [Color("8a5a34"), Color("b07a48"), Color("e8dcc0"), Color("b8493c")], Vector2.from_angle(hero.face), 1.0, 14.0)
 	return any
 
 
@@ -4285,10 +4284,6 @@ func _smash(p: Dictionary, dir: Vector2) -> void:
 	juice.chips(at + Vector2(0, -8), int(f["n"]) / (2 if bits.size() > 0 else 1), f["cols"], dir, 1.0, 26.0)
 	juice.dust(at, 6, dir, 1.1)
 	juice.star(at + Vector2(0, -20), 22.0)
-	if p["name"] in ["crate", "barrel"]:
-		var what: Array = [["apple", "pear"], ["peach", "apple"], ["onion", "onion"]][int(at.x / 48.0) % 3]
-		for k in 5:
-			juice.roll(at, Pix.tex(what[k % 2]), dir, 20.0)
 	_sfx(f["sfx"], at, 0.0, 0.1)
 	_noise(at, float(f["noise"]), true)
 	if p["name"] == "oil_jar":
@@ -4571,21 +4566,30 @@ func _pets_out() -> void:
 
 # что было в руках, забирает стража; домашнее оружие и сундуки целы. Сбежал из зиндана — забрал своё из караулки
 var seized := {}
+# отобрали вместе с закалкой и рунами: вернёт своё, вернётся и это
+func _seize_edge(id: String) -> void:
+	seized["temper"] = int(smithy.temper.get(id, 0))
+	seized["runes"] = runes.inside(id).duplicate()
+	smithy.temper.erase(id)
+	runes.arms.erase(id)
+
+
 func _seize() -> String:
 	seized = {}
+	runes.roll_back(self)
 	if net.den.on(self):
 		return ""
 	var names := []
 	if _blade_active():
 		seized["blade"] = hero.blade_on
 		seized["read"] = blades_own.get(hero.blade_on, {})
+		_seize_edge(hero.blade_on)
 		blades_own.erase(hero.blade_on)
 		names.append(String(BLADES[hero.blade_on]["name"]).to_lower())
 	elif kit != "sling" and kit in kits_own:
 		seized["kit"] = kit
-		seized["temper"] = int(smithy.temper.get(kit, 0))
+		_seize_edge(kit)
 		kits_own.erase(kit)
-		smithy.temper.erase(kit)
 		names.append(String(KITS[kit]["name"]).to_lower())
 		if not "sling" in kits_own:
 			kits_own.append("sling")
@@ -4597,13 +4601,16 @@ func _give_back() -> String:
 	var what := ""
 	if seized.has("kit") and KITS.has(seized["kit"]) and not seized["kit"] in kits_own:
 		kits_own.append(seized["kit"])
-		if int(seized.get("temper", 0)) > 0:
-			smithy.temper[seized["kit"]] = int(seized["temper"])
 		kit = seized["kit"]
 		what = KITS[kit]["name"]
 	if seized.has("blade") and BLADES.has(seized["blade"]):
 		blades_own[seized["blade"]] = {"read": bool(seized["read"].get("read", false)), "days": int(seized["read"].get("days", -1))}
 		what = BLADES[seized["blade"]]["name"]
+	var back: String = str(seized.get("kit", seized.get("blade", "")))
+	if what != "" and int(seized.get("temper", 0)) > 0:
+		smithy.temper[back] = clampi(int(seized["temper"]), 0, smithy.TOP)
+		runes.arms[back] = Array(seized.get("runes", [])).map(func(x): return str(x)).filter(func(x): return x in runes.ARMS).slice(0, int(smithy.temper[back]))
+		runes.sync(self, true)
 	seized = {}
 	return " В караулке нашёл своё: %s." % what.to_lower() if what != "" else ""
 

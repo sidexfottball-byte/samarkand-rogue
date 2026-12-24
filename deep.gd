@@ -45,7 +45,7 @@ func enter(g) -> void:
 	for i in h.inv.size():
 		h.inv[i]["took"] = i + 1      # по этой метке узнаём, что из городского съели внизу
 	run = {"town": g.town, "district": g.district, "pos": h.pos, "props": g.props, "enemies": g.enemies, "traps": g.traps, "lamps": g.lamps,
-		"eaten": [], "coins": h.coins, "bag": h.bag.duplicate(true), "inv": h.inv.duplicate(true), "weapon": h.weapon, "iron": g.smithy.bag, "trophies": g.trophies, "parkour": g.parkour}
+		"eaten": [], "coins": h.coins, "bag": h.bag.duplicate(true), "inv": h.inv.duplicate(true), "weapon": h.weapon, "iron": g.smithy.bag, "runes": g.runes.copy(), "trophies": g.trophies, "parkour": g.parkour}
 	floor_n = 1
 	_open(g)
 
@@ -501,8 +501,7 @@ func fail(g) -> void:
 	if h.weapon != null and int(h.weapon["dur"]) <= 0:
 		h.weapon = null      # сломалось об чудище: сломанным и осталось
 	g.smithy.bag = run["iron"]
-	h.max_hp -= int(h.runes.get("tosh", 0))
-	h.runes = {}
+	g.runes.put_back(g, run["runes"])
 	h.hp = 2
 	leave(g)
 	h.inv_t = 3.0
