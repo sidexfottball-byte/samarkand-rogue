@@ -73,7 +73,7 @@ static func _all(g, H) -> bool:
 # каждый житель из rig.gd снят: ходит, дышит, падает; стража бьёт, форма стражника умеет всё, что вор
 static func _people(g, H) -> bool:
 	for who in g.Pix.Rig.STYLES:
-		if who.begins_with("hero"): continue
+		if who.begins_with("hero") or who == "father": continue      # Даниял не ходит: он сидит на ковре, его проверяют ниже
 		var need := ["breathe", "idle", "stride", "walk", "dash", "run", "hurt", "die", "alert", "steal", "doze", "sip", "point", "smooth_stab", "smooth_slash"]
 		if who in ["captain", "shield", "watch", "archer", "bandit"]: need += ["search", "yawn", "warm"]
 		elif who != "guard": need += ["beckon", "play"]
@@ -104,6 +104,14 @@ static func _people(g, H) -> bool:
 			for gait in ["feet_stride", "feet_dash"]:
 				if H.frame(who, "se", gait, f).is_empty(): return _no("нет ног %s" % who)
 		if g.Pix.costume("rig:%s:down:breathe" % who, 0).get_data() == H.frame(who, "down", "breathe", 0)[0].get_data(): return _no("житель нарисован по-старому %s" % who)
+	for anim in {"breathe": 1, "kneel": 8, "fade": 12}:
+		for dir in ["down", "se", "right", "ne", "up", "left"]:
+			var seen := {}
+			for f in {"breathe": 1, "kneel": 8, "fade": 12}[anim]:
+				var full: Array = H.frame("father", dir, anim, f)
+				if full.is_empty() or full[0].get_used_rect().get_area() < 380: return _no("нет кадра father %s %s %d" % [anim, dir, f])
+				seen[full[0].get_data()] = true
+			if anim != "breathe" and seen.size() < 4: return _no("Даниял застыл %s %s" % [anim, dir])
 	for who in ["bather", "bather2"]:
 		for anim in ["breathe", "sip"]:
 			if H.frame(who, "down", anim, 0).is_empty(): return _no("нет купальщика " + who)
