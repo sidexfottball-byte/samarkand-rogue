@@ -15,9 +15,8 @@ const BOTH := ["twin", "claws"]          # в обеих руках
 const LONG := {"kisten": 34.0, "flail": 13.0}
 
 static var later_ := []                   # отложенные вспышки: [через сколько, что]
-static var lash := {}                     # кнут на супере: {t, dur, to, coil}
 static var gleam := 0.0
-static var tip := Vector2.ZERO           # остриё в руке вора: там горит искра замаха
+# у вора: h.lash — кнут на супере {t, dur, to, coil}, h.tip — остриё в руке, там горит искра замаха
 
 
 static func later(sec: float, what: Callable) -> void:
@@ -32,11 +31,16 @@ static func tick(g, dt: float) -> void:
 	later_ = later_.filter(func(q): return q[0] > 0.0)
 	for q in now:
 		q[1].call()
-	if not lash.is_empty():
-		lash["t"] += dt
-		if lash["t"] >= lash["dur"] or g.hero.dead:
-			lash = {}
+	alive(g, dt)
+
+
+# живые части одного вора: кнут на супере, круги цепа и посоха, искры замаха. Для друга зовёт net_show.gd
+static func alive(g, dt: float) -> void:
 	var h = g.hero
+	if not h.lash.is_empty():
+		h.lash["t"] += dt
+		if h.lash["t"] >= h.lash["dur"] or h.dead:
+			h.lash = {}
 	if not Feats.charging(g):
 		return
 	var w: String = Feats.id(g)
@@ -52,11 +56,11 @@ static func tick(g, dt: float) -> void:
 				if int(h.spun / 0.075) % 4 == 0:
 					g._sfx("sw_spear", null, -9.0, 0.1)
 		elif g.fx.rng.randf() < dt * 12.0:
-			g.fx.embers(tip, 1, tint, 26.0, 0.45, 34.0)
+			g.fx.embers(h.tip, 1, tint, 26.0, 0.45, 34.0)
 	elif g.fx.rng.randf() < dt * 26.0:
 		# искры слетаются к острию
 		var a: float = g.fx.rng.randf() * TAU
-		var from: Vector2 = tip + Vector2.from_angle(a) * 26.0
+		var from: Vector2 = h.tip + Vector2.from_angle(a) * 26.0
 		g.fx.embers(from, 1, tint, 4.0, 0.22, 0.0, -Vector2.from_angle(a) * 110.0)
 
 
@@ -185,7 +189,7 @@ static func swing(g, hand: Vector2, prog: float) -> bool:
 			var far := float(def["range"])
 			var crack := smoothstep(0.24, 0.50, prog) * (1.0 - smoothstep(0.60, 0.98, prog))
 			Pix.held(c, "whip", hand, lerp_angle(g._side_ang(h.face, -2.3), h.face, smoothstep(0.1, 0.42, prog)))
-			if lash.is_empty():
+			if h.lash.is_empty():
 				_whip(c, h, hand, h.pos + Vector2(0, -28) + Vector2.from_angle(h.face) * far, crack, prog)
 			else:
 				_lasso(c, h, hand)
@@ -201,7 +205,7 @@ static func swing(g, hand: Vector2, prog: float) -> bool:
 			if h.hurl.is_empty():
 				chain(c, end_, end, 0.0)
 				_head(c, w, end, b)
-				tip = end
+				h.tip = end
 			return true
 		"twin", "claws":
 			var first: bool = not h.reverse_cut
@@ -211,16 +215,16 @@ static func swing(g, hand: Vector2, prog: float) -> bool:
 			var spr := String(def["spr"])
 			Pix.held(c, spr, off, wait if first else strike_)
 			Pix.held(c, spr, hand, strike_ if first else wait)
-			tip = Pix.tip
+			h.tip = Pix.tip
 			return true
 		"kard":
 			var out := sin(clampf(prog, 0.0, 1.0) * PI)
 			Pix.held(c, "kard", hand + Vector2.from_angle(h.face) * out * 9.0, h.face, SKIN)
-			tip = Pix.tip
+			h.tip = Pix.tip
 			return true
 		"staff":
 			Pix.held(c, "staff", hand, a, SKIN, 15.0)
-			tip = Pix.tip
+			h.tip = Pix.tip
 			Pix.fist(c, hand + Vector2.from_angle(a) * 13.0, SKIN)
 			return true
 	return false
@@ -331,12 +335,12 @@ static func _whip(c: CanvasItem, h, hand: Vector2, to: Vector2, k: float, prog: 
 		var out := hand + dir * far * u + norm * wave
 		return loop.lerp(out, clampf(k * 1.9 - u * 0.9, 0.0, 1.0)), maxf(110.0, far))
 	rope(c, pts, 4.5, 1.5, LEATHER)
-	tip = pts[-1]
+	h.tip = pts[-1]
 
 
 # супер кнута и рывок за товаром: петля на цели
 static func _lasso(c: CanvasItem, h, hand: Vector2) -> void:
-	var q := lash
+	var q: Dictionary = h.lash
 	var u0: float = q["t"] / q["dur"]
 	var k := smoothstep(0.0, 0.24, u0)
 	var to: Vector2 = q["to"].pos if q["to"] is Object else q["to"]
@@ -377,6 +381,8 @@ static func wind(g) -> float:
 
 static func ready(g, w: String) -> void:
 	var tint := Color(Feats.LIST[w]["tint"])
+	var tip: Vector2 = g.hero.tip
+	g.net.acts.tell(g, "ready", w)
 	g.juice.star(tip, 40.0, tint)
 	g.fx.ring(tip, 4.0, 26.0, tint, 0.2, 4.0)
 	g.fx.embers(tip, 9, tint, 120.0, 0.45, 10.0)
@@ -400,7 +406,7 @@ static func marks(g, c: CanvasItem) -> void:
 		if lit:
 			c.draw_rect(Rect2(p, Vector2(3, 3)), tint.lerp(Color.WHITE, 0.55 * pulse) if done else tint)
 	if done and not w in ["flail", "staff"]:
-		spark(c, tip, tint, 1.0 + pulse)
+		spark(c, h.tip, tint, 1.0 + pulse)
 
 
 # четырёхлучевая звёздочка из точек
@@ -418,6 +424,7 @@ static func spark(c: CanvasItem, at: Vector2, tint: Color, k: float) -> void:
 # ---------- супер-удары ----------
 
 static func ring(g, w: String, r: float, f: Dictionary) -> void:
+	g.net.acts.tell(g, "ring", w, Vector2.ZERO, r)
 	var h = g.hero
 	var tint := Color(f["tint"])
 	var fx = g.fx
@@ -438,6 +445,7 @@ static func ring(g, w: String, r: float, f: Dictionary) -> void:
 
 
 static func star(g, at: Vector2) -> void:
+	g.net.acts.tell(g, "star", "", at)
 	var tint := Color("d8ccff")
 	var fx = g.fx
 	fx.lens(at + Vector2(26, -150), 1.75, 190.0, 13.0, tint, 0.24, 260.0)
@@ -449,6 +457,7 @@ static func star(g, at: Vector2) -> void:
 
 
 static func quake(g, at: Vector2, r: float) -> void:
+	g.net.acts.tell(g, "quake", "", at, r)
 	var h = g.hero
 	var fx = g.fx
 	fx.smear.chop(g, h, Feats.id(g), float(g._weapon_def()["range"]), h.face, 2.4, 0.28)
@@ -468,6 +477,7 @@ static func quake(g, at: Vector2, r: float) -> void:
 
 
 static func line(g, w: String, f: Dictionary, far: float) -> void:
+	g.net.acts.tell(g, "line", w, Vector2.ZERO, far)
 	var h = g.hero
 	var fx = g.fx
 	var tint := Color(f["tint"])
@@ -500,6 +510,7 @@ static func line(g, w: String, f: Dictionary, far: float) -> void:
 
 
 static func one(g, w: String, f: Dictionary, e) -> void:
+	g.net.acts.tell(g, "one", w, e.pos if e != null else Vector2.ZERO, 0.0, e != null)
 	var h = g.hero
 	var fx = g.fx
 	var tint := Color(f["tint"])
@@ -530,6 +541,7 @@ static func one(g, w: String, f: Dictionary, e) -> void:
 
 
 static func reap(g, f: Dictionary) -> void:
+	g.net.acts.tell(g, "reap", "sickle")
 	var h = g.hero
 	var fx = g.fx
 	var far := float(f["far"])
@@ -543,10 +555,11 @@ static func reap(g, f: Dictionary) -> void:
 
 
 static func lasso(g, f: Dictionary, e) -> void:
+	g.net.acts.tell(g, "lasso", "whip", e.pos if e != null else Vector2.ZERO, 0.0, e != null)
 	var h = g.hero
 	var dir := Vector2.from_angle(h.face)
 	var far: float = Feats._clear(g, dir, float(f["far"]))
-	lash = {"t": 0.0, "dur": 0.46, "to": e if e != null else h.pos + dir * far, "coil": e != null, "back": e == null}
+	h.lash = {"t": 0.0, "dur": 0.46, "to": (e if e is Object else e.pos) if e != null else h.pos + dir * far, "coil": e != null, "back": e == null}
 	h.atk_t = maxf(h.atk_t, 0.40)      # пока тянет, рука впереди
 	var at: Vector2 = e.pos if e != null else h.pos + dir * far
 	g.fx.smear.stab(g, h, "whip", maxf(60.0, at.distance_to(h.pos) + 14.0), h.pos.angle_to_point(at), 0.22, 14.0)
@@ -557,19 +570,23 @@ static func lasso(g, f: Dictionary, e) -> void:
 
 # стянул вещь: кнут возвращается с ней
 static func tug(g, at: Vector2) -> void:
-	lash = {"t": 0.10, "dur": 0.42, "to": at, "coil": false, "back": true}
-	g.hero.atk_t = maxf(g.hero.atk_t, 0.32)
+	var h = g.hero
+	g.net.acts.tell(g, "tug", "", at)
+	h.lash = {"t": 0.10, "dur": 0.42, "to": at, "coil": false, "back": true}
+	h.atk_t = maxf(h.atk_t, 0.32)
 	g.juice.star(at + Vector2(0, -24), 34.0, Color("ffe0a0"))
 	g.fx.embers(at + Vector2(0, -20), 7, Color("ffd070"), 90.0, 0.5, 30.0)
 
 
 static func dash(g, w: String, f: Dictionary, dir: Vector2) -> void:
+	g.net.acts.tell(g, "dash", w, Vector2.ZERO, dir.angle())
 	var h = g.hero
 	var fx = g.fx
 	var tint := Color(f["tint"])
 	var far := float(f["far"])
 	fx.puff(h.pos, -dir * 80.0 + Vector2(0, -12), 0.6, fx._dusty(g, h.pos), true)
-	fx.smear.stab(g, h, w, float(g._weapon_def()["range"]) + 16.0, dir.angle(), 0.24)
+	var reach := float(g._weapon_def()["range"])
+	fx.smear.stab(g, h, w, reach + 16.0, dir.angle(), 0.24)
 	for i in 3:
 		later(0.05 + 0.03 * i, func(): fx.lens(h.pos + Vector2(0, -32 + (i - 1) * 9.0) - dir * 40.0, dir.angle(), far * 0.7, 7.0 + (4.0 if i == 1 else 0.0), tint if i != 1 else tint.lightened(0.5), 0.22, 60.0))
 	if f.get("ram", false):
@@ -578,10 +595,11 @@ static func dash(g, w: String, f: Dictionary, dir: Vector2) -> void:
 				fx.ring(h.pos + dir * 26.0 + Vector2(0, -34), 10.0, 36.0, tint, 0.16, 5.0)
 				fx.puff(h.pos, -dir * 70.0 + Vector2(0, -14), 0.5, fx._dusty(g, h.pos), true))
 	else:
-		later(0.17, func(): fx.smear.swing(g, h, w, float(g._weapon_def()["range"]), dir.angle(), 2.2, way(h), 0.22))
+		later(0.17, func(): fx.smear.swing(g, h, w, reach, dir.angle(), 2.2, way(h), 0.22))
 
 
 static func cut(g, w: String, at: Vector2, dir: Vector2) -> void:
+	g.net.acts.tell(g, "cut", w, at, dir.angle())
 	var tint := Color(Feats.LIST[w]["tint"])
 	var a := dir.angle()
 	g.fx.lens(at + Vector2(0, -42), a - 0.35, 118.0, 12.0, tint, 0.20, 120.0)
@@ -590,6 +608,7 @@ static func cut(g, w: String, at: Vector2, dir: Vector2) -> void:
 
 
 static func claw_land(g) -> void:
+	g.net.acts.tell(g, "claws")
 	var h = g.hero
 	var fx = g.fx
 	var a: float = h.face
@@ -604,6 +623,7 @@ static func claw_land(g) -> void:
 
 # щелчок на конце кнута
 static func crack(g) -> void:
+	g.net.acts.tell(g, "crack")
 	var h = g.hero
 	var dir := Vector2.from_angle(h.face)
 	var at: Vector2 = h.pos + Vector2(0, -28) + dir * minf(float(g._weapon_def()["range"]), Feats._clear(g, dir, 200.0))
@@ -614,8 +634,38 @@ static func crack(g) -> void:
 
 # гиря ушла во всю цепь: широкий мах от плеча и толстый след за ней
 static func hurl(g, q: Dictionary) -> void:
+	g.net.acts.tell(g, "hurl", "kisten", Vector2.ZERO, q["far"])
 	var h = g.hero
 	var fx = g.fx
 	fx.smear.swing(g, h, "kisten", 78.0, h.face - way(h) * 0.7, 2.2, way(h), 0.20, 32.0)
 	later(0.05, func(): fx.smear.stab(g, h, "kisten", float(q["far"]), h.face, 0.26, 28.0))
 	fx.puff(h.pos - q["dir"] * 12.0, -q["dir"] * 80.0 + Vector2(0, -10), 0.5, fx._dusty(g, h.pos), true)
+
+
+# выстрел: дым и вспышка у дула, дрожь тетивы, взмах пращи, звук. big — супер
+static func fire(g, dir: Vector2, big: bool) -> void:
+	var h = g.hero
+	var fx = g.fx
+	var kind := String(g._weapon_def()["kind"])
+	g.net.acts.tell(g, "fire", "", Vector2.ZERO, dir.angle(), big)
+	match kind:
+		"bow", "crossbow":
+			fx.twang(h.pos + Vector2(0, -g.SHOT_LIFT) + dir * (24.0 if kind == "bow" else 34.0), dir.angle())
+			g._sfx(kind, null, 0.0)
+			if kind == "crossbow":
+				g.juice.bump(dir, -5.0 if big else -2.5)
+		"gun", "scatter":
+			var wide := kind == "scatter"
+			var move := ("blast" if wide else "fire") if big else String(g._atk_anim())
+			var muzzle: Vector2 = g._hand(g._hero_style(), "smooth_" + move, 12, h.face, h.pos) + dir * (40 if wide else 63) * Pix.ARM
+			g.juice.sparks(muzzle, dir.angle(), 30 if big else 16, Color("ffb747"), 1.4 if big else 1.0)
+			g.juice.star(muzzle, 64.0 if big else 40.0)
+			fx.muzzle(muzzle, dir.angle(), wide)
+			if big:
+				fx.muzzle(muzzle + dir * 14.0, dir.angle(), wide)
+				fx.smoke(muzzle, 7, Color(0.75, 0.70, 0.66, 0.6), 18.0, 40.0)
+			g._flash(muzzle, 380.0 if big else 280.0, 1.6 if big else 1.3, 0.18 if big else 0.14, Color(1.0, 0.74, 0.40))
+			g._sfx("gun", null, 2.0 if big else 0.0)
+			g.juice.bump(dir, -12.0 if big else -7.0)
+		"sling":
+			fx.smear.swing(g, h, "sling", 46.0, h.face - 0.6, 5.0, 1.0, 0.2, 52.0)

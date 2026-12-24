@@ -386,6 +386,10 @@ class Hero:
 	var slid := 0.0         # только что пронёсся рывком
 	var spun := 0.0         # сколько держит полный замах
 	var lash_t := 0.0
+	var lash := {}          # кнут летит на супере (feats_art.gd)
+	var dust_t := 0.0       # пыль и след переката (fx.gd rolling)
+	var rolled := 0.0
+	var tip := Vector2.ZERO # остриё оружия на экране
 	var whirl_t := 0.0
 	var dash := {}
 	var pounce := {}
@@ -2395,6 +2399,7 @@ func _kick(aim: Vector2) -> void:
 	h.atk_hit = true
 	_sfx("sw_kick", null, 0.0)
 	_noise(h.pos, 3.0 * _quiet_k(), true)
+	net.acts.tell(self, "kick")
 	fx.smear.swing(self, h, "boot", KICK_RANGE, h.face, 2.2, 1.0 if cos(h.face) >= 0.0 else -1.0, 0.18, 14.0)
 	_smash_around(KICK_RANGE, 2.2)
 	var best: Enemy = null
@@ -4135,22 +4140,14 @@ func _hero_strike() -> void:
 		if flight.is_zero_approx(): flight = Vector2.from_angle(h.face)
 		h.fired = true
 		projs.append({"pos":h.pos+flight*14,"vel":flight*890,"dmg":dmg,"own":"hero","kind":"bolt","life":1.15,"lift":SHOT_LIFT,"pierced":null})
-		_sfx("crossbow",null,0.0)
-		juice.bump(flight,-2.5)
-		fx.twang(h.pos+Vector2(0,-SHOT_LIFT)+flight*34,flight.angle())
+		Feats.Art.fire(self, flight, false)
 		return
 	if w.kind in ["gun","scatter"]:
 		h.fired = true
 		var shot := _shot_dir()
 		if shot.is_zero_approx(): shot = Vector2.from_angle(h.face)
 		var short: bool = w.kind=="scatter"
-		var muzzle := _hand(_hero_style(),"smooth_"+_atk_anim(),12,h.face,h.pos)+shot*(40 if short else 63)*Pix.ARM
-		juice.sparks(muzzle, shot.angle(), 16, Color("ffb747"))
-		juice.star(muzzle, 40.0)
-		fx.muzzle(muzzle, shot.angle(), short)
-		juice.bump(shot, -7.0)
-		_flash(muzzle, 280.0, 1.3, 0.14, Color(1.0, 0.74, 0.40))
-		_sfx("gun",null,0.0)
+		Feats.Art.fire(self, shot, false)
 		h.kb = -shot*104
 		if short:
 			for n in [-1,0,1]:
@@ -4164,8 +4161,7 @@ func _hero_strike() -> void:
 		var dir := _shot_dir()
 		if dir.is_zero_approx(): dir = Vector2.from_angle(h.face)
 		projs.append({"pos": h.pos + dir * 24.0, "vel": dir * 780.0, "dmg": dmg, "own": "hero", "kind": "arrow", "life": 1.4, "lift": SHOT_LIFT if live else 0.0})
-		fx.twang(h.pos + Vector2(0, -SHOT_LIFT) + dir * 24.0, dir.angle())
-		_sfx("bow", null)
+		Feats.Art.fire(self, dir, false)
 		_use_weapon()
 		return
 	if w["kind"] == "sling":
@@ -4174,8 +4170,8 @@ func _hero_strike() -> void:
 		h.charge = 0.0
 		if _quiet_takedown(62.0):
 			return
-		fx.smear.swing(self, h, "sling", 46.0, h.face - 0.6, 5.0, 1.0, 0.2, 52.0)
 		var sd := _shot_dir()
+		Feats.Art.fire(self, sd, k >= 1.0)
 		projs.append({"pos": h.pos + sd * 20.0, "vel": sd * (520.0 + 420.0 * k if live else 640.0), "dmg": 2 if k >= 1.0 else 1, "own": "hero", "kind": "stone", "life": 1.1, "stun": float(w["stun"]) * (0.5 + k), "lift": SHOT_LIFT if live else 0.0, "hop": k >= 1.0})
 		return
 	_strike_look(w, spin)
@@ -4183,7 +4179,6 @@ func _hero_strike() -> void:
 	fx.by = fx.way(w)
 	fx.fine = spin or dmg > int(w["dmg"])
 	if spin:
-		fx.whirl(self, h.pos, float(w["range"]))
 		_float("Круговой!", h.pos + Vector2(-40, -110), Color("ffe08a"))
 	var hit_any := false
 	for e: Enemy in enemies:
@@ -4324,20 +4319,28 @@ func _quiet_takedown(reach: float) -> bool:
 	return false
 
 
+# дуга, вихрь кругового и пыль из-под булавы. Друг по сети видит ровно это же (net.gd)
+func _strike_fx(w: Dictionary, spin: bool) -> void:
+	var h := hero
+	fx.smear.hero(self, w, spin)
+	if spin:
+		fx.whirl(self, h.pos, float(w["range"]))
+	if String(w["spr"]) in ["mace", "warhammer"] and Combos.ground(h):
+		fx.slam(self, h.pos + Vector2.from_angle(h.face) * 52.0, false, 9 if w["spr"] == "warhammer" else 6)
+
+
 # след удара и то, что оружие делает помимо урона
 func _strike_look(w: Dictionary, spin: bool) -> void:
 	var h := hero
 	var wid: String = h.weapon["id"] if _stolen_active() else ("blade" if _blade_active() else kit)
 	var look: String = {"spear": "thrust", "my_spear": "thrust", "mace": "slam", "my_mace": "slam", "warhammer":"slam", "sickle":"hook", "axe": "chop", "shield": "bash", "pchak": "double", "knife": "jab", "sabre": "arc", "blade": "arc", "my_pchak": "double", "my_axe": "chop"}.get(wid, "arc")
 	strikes.append({"reverse":h.reverse_cut,"k": "ring" if spin else look, "p": h.pos + Vector2(0, -28), "a": h.face, "r": float(w["range"]), "arc": float(w["arc"]), "t": 0.24, "c": Color("7ee0ff") if wid == "blade" else Color("fff2c8")})
-	fx.smear.hero(self, w, spin)
+	_strike_fx(w, spin)
 	Combos.step(self)
 	if wid == "knife" and h.combo == 0:
 		h.kb = Vector2.from_angle(h.face) * 300.0      # третий удар — выпад
 	if wid in ["mace","my_mace","warhammer"]:
 		shake = maxf(shake, 0.25)
-		var hit_at := h.pos + Vector2.from_angle(h.face) * 52.0
-		if Combos.ground(h): fx.slam(self, hit_at, false, 9 if wid == "warhammer" else 6)
 		_noise(h.pos + Vector2.from_angle(h.face) * 50.0, 4.0, true)
 
 
@@ -4517,6 +4520,7 @@ func _hurt_hero(dmg: int, from: Vector2, shield := true) -> void:
 	stat["hits"] += 1
 	h.hurt_t = 0.28
 	Pain.hit(self, from)
+	net.acts.tell(self, "hurt", "", from)
 	_sfx("hurt", null, 0.0)
 	_fx_burst(h.pos + Vector2(0, -50), 8, Color("ff6a5a"), 140.0, 0.35)
 	if god:
@@ -5739,6 +5743,8 @@ func _update_chase(e: Enemy, dt: float, see: float) -> void:
 
 
 func _clash(at: Vector2, angle: float):
+	if at.distance_to(hero.pos) < 130.0:
+		net.acts.tell(self, "clash", "", at, angle)
 	_impact(0.03)
 	strikes.append({"k":"clash","t":0.24,"p":at,"a":angle,"r":0.0,"c":Color("fff0a8")})
 	juice.sparks(at, angle, 18)
@@ -6873,12 +6879,12 @@ func _side_ang(face: float, a: float) -> float:
 
 func _prime_phase() -> float:
 	var w: Dictionary = WEAPONS.scatter
-	return clampf(1.0-hero.atk_cd/(w.cd-w.dur),0,1)
+	return net.show.phase(hero) if net.swapped else clampf(1.0-hero.atk_cd/(w.cd-w.dur),0,1)
 
 
 func _span_phase() -> float:
 	var w: Dictionary = WEAPONS.crossbow
-	return clampf(1.0-hero.atk_cd/(w.cd-w.dur),0,1)
+	return net.show.phase(hero) if net.swapped else clampf(1.0-hero.atk_cd/(w.cd-w.dur),0,1)
 
 
 func _bolt(tip: Vector2, axis: Vector2):
@@ -6920,7 +6926,7 @@ func _draw_hero_weapon() -> void:
 	if held and Feats.Art.turning(self, hand) or Feats.Art.swing(self, hand, prog):
 		return
 	_draw_hero_swing(h, w, prog, hand, held)
-	Feats.Art.tip = Pix.tip if w["kind"] != "bow" else hand + Vector2.from_angle(h.face) * 26.0
+	h.tip = Pix.tip if w["kind"] != "bow" else hand + Vector2.from_angle(h.face) * 26.0
 
 
 func _draw_hero_swing(h: Hero, w: Dictionary, prog: float, hand: Vector2, held: bool) -> void:
@@ -8688,7 +8694,7 @@ func _draw_civ_mark(e: Enemy) -> void:
 # что вор держит в руках: краденая ценность или взятое оружие
 func _reload_phase() -> float:
 	var w: Dictionary = WEAPONS.matchlock
-	return clampf(1.0-hero.atk_cd/(w.cd-w.dur),0,1)
+	return net.show.phase(hero) if net.swapped else clampf(1.0-hero.atk_cd/(w.cd-w.dur),0,1)
 
 
 func _fire_angle(face: float, aim: float, t: float) -> float:

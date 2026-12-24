@@ -334,6 +334,14 @@ func _show_guest() -> void:
 	await load("res://tools/net_moves.gd").new(self).show_guest()
 
 
+func _fight_host() -> void:
+	await load("res://tools/net_moves.gd").new(self).fight_host()
+
+
+func _fight_guest() -> void:
+	await load("res://tools/net_moves.gd").new(self).fight_guest()
+
+
 # ---------- стража ----------
 
 func _men_mark() -> void:

@@ -102,3 +102,147 @@ func show_guest() -> void:
 	t._ok("empty_after", g.net.ghost.carry == null and g.net.ghost.show["move"] == "", g.net.ghost.show)
 	t._ok("bad_poses", junk())
 	await t._wait(0.3)
+
+
+# ---------- бой ----------
+
+const DT := 1.0 / 60.0
+var aim := Vector2(170, -10)
+var film := ""           # папка кадров: оба окна идут кадр в кадр и ждут друг друга
+var frame := 0
+var every := 2
+
+
+func _press(button: bool) -> void:
+	var m := InputEventMouseButton.new()
+	m.button_index = MOUSE_BUTTON_LEFT
+	m.pressed = button
+	m.position = (g.hero.pos + aim - g.cam_view) * g.zoom
+	Input.parse_input_event(m)
+
+
+func _point() -> void:
+	t.root.warp_mouse((g.hero.pos + aim - g.cam_view) * g.zoom)
+
+
+func run(secs: float) -> void:
+	if film == "":
+		var end := Time.get_ticks_msec() + int(secs * 1000)
+		while Time.get_ticks_msec() < end:
+			_point()
+			await t.process_frame
+		return
+	for k in maxi(1, roundi(secs / DT)):
+		_point()
+		await _pair()
+
+
+# кадр съёмки: дождаться второго окна, прожить кадр, снять
+func _pair() -> void:
+	frame += 1
+	var f := FileAccess.open("%s/%s.at" % [film, t.who], FileAccess.WRITE)
+	f.store_32(frame)
+	f.close()
+	var other := "%s/%s.at" % [film, "guest" if t.who == "host" else "host"]
+	var stop := Time.get_ticks_msec() + 20000
+	while Time.get_ticks_msec() < stop:
+		var o := FileAccess.open(other, FileAccess.READ)
+		if o != null and o.get_length() == 4 and o.get_32() >= frame - 1:
+			break
+		OS.delay_msec(1)
+	g.net.pace = frame * DT
+	await t.process_frame
+	if frame % every == 0:
+		await RenderingServer.frame_post_draw
+		t.root.get_texture().get_image().save_png("%s/%s_%05d.png" % [film, t.who, frame / every])
+
+
+# шаги: hit — щёлкнуть, super сек — держать и отпустить, arm/kit/blade — что в руке, aim x,y, key клавиши сек, wait сек
+func play(line: String) -> void:
+	for step in line.split(";", false):
+		var w := step.strip_edges().split(" ", false)
+		match w[0]:
+			"arm": g.hero.weapon = {"id": w[1], "dur": 99, "max": 99, "src": "film"}
+			"kit":
+				g.hero.weapon = null
+				g.kits_own = [w[1]]
+				g.kit = w[1]
+			"aim": aim = Vector2(float(w[1].get_slice(",", 0)), float(w[1].get_slice(",", 1)))
+			"wait": await run(float(w[1]))
+			"hit":
+				_press(true)
+				await run(0.06)
+				_press(false)
+				await run(float(w[1]))
+			"super":
+				_press(true)
+				await run(float(w[1]))
+				_press(false)
+				await run(float(w[2]))
+			"key":
+				for k in w[1].split("+"): t._press(OS.find_keycode_from_string(k), true)
+				await run(float(w[2]))
+				for k in w[1].split("+"): t._press(OS.find_keycode_from_string(k), false)
+			"hurt": g._hurt_hero(1, g.hero.pos + Vector2(-60, 0))
+			"eat": Meals.begin(g, w[1])
+
+
+const FIGHT := {
+	"sabre": "arm sabre; wait .3; hit .5; hit .5; hit .7; super 1.1 .7",
+	"twin": "kit twin; wait .4; hit .34; hit .34; hit .6; super 1.0 .8",
+	"mace": "arm mace; wait .4; hit .9; hit .9; hit .9; super 1.4 .8",
+	"whip": "kit whip; wait .4; hit .66; hit .66; hit .8; super 1.1 .8",
+	"kisten": "kit kisten; wait .4; hit .7; hit .7; hit .8; super 1.1 .8",
+	"flail": "kit flail; wait .4; super 1.9 .9",
+	"claws": "kit claws; wait .4; hit .38; hit .38; hit .6; super 1.0 1.0",
+	"axe": "arm axe; wait .4; hit .8; hit .8; hit .9; super 1.3 .8",
+	"spear": "arm spear; wait .4; hit .7; super 1.1 .8",
+	"bow": "arm bow; wait .4; hit .9; hit 1.0; super 1.2 .8",
+	"matchlock": "kit matchlock; wait .4; hit 2.6",
+}
+# что друг обязан увидеть: сколько разных ударов и какие супер-удары
+const WANT := {"sabre": [3, ["ring"]], "twin": [3, ["dash"]], "mace": [3, ["quake"]], "whip": [3, ["lasso", "crack"]], "kisten": [3, ["hurl"]], "flail": [0, ["ring"]], "claws": [3, []],
+	"axe": [3, ["one"]], "spear": [1, ["line"]], "bow": [2, ["fire"]], "matchlock": [1, ["fire"]]}
+
+
+func fight_host() -> void:
+	await ready_()
+	g.god = false
+	for id in FIGHT:
+		await play(FIGHT[id])
+	g._kick(g.hero.pos + Vector2(100, 0))
+	await run(0.8)
+	g.hero.inv_t = 0.0
+	g.Pain.t = 0.0
+	await play("hurt; wait .15")
+	t._ok("my_screen_red", g.Pain.t > 0.2, g.Pain.t)
+	await run(4.0)
+
+
+func fight_guest() -> void:
+	look()
+	var seen := {}         # оружие -> {удар: дуга}
+	var red := [0.0]
+	var blush := [0.0]
+	var full := {}
+	await watch(48.0, func():
+		var h = g.net.ghost
+		if h.weapon != null or g.net.ghost_at.has("kit"):
+			g.net.as_ghost(g, func():
+				var id: String = g.Feats.id(g)
+				if h.atk_t > 0.0 and h.move != "":
+					if not seen.has(id): seen[id] = {}
+					seen[id][h.move] = true
+				if g.Feats.full(h): full[id] = true)
+		red[0] = maxf(red[0], g.Pain.t)
+		blush[0] = maxf(blush[0], h.flash))
+	var did: Dictionary = g.net.acts.played
+	print("NET_FIGHT ", seen, " ", did, " ", full.keys())
+	for id in WANT:
+		t._ok("%s_moves" % id, seen.get(id, {}).size() >= WANT[id][0], seen.get(id, {}))
+		for what in WANT[id][1]:
+			t._ok("%s_%s" % [id, what], did.has(what), did)
+		t._ok("%s_charge" % id, full.has(id) or id == "matchlock", full)
+	t._ok("kick_seen", did.has("kick"), did)
+	t._ok("hurt_seen", did.has("hurt") and blush[0] > 0.0, did)
+	t._ok("not_my_pain", red[0] == 0.0, red)
