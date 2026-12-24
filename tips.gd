@@ -173,7 +173,7 @@ func update(g, dt: float) -> void:
 			at = p
 			t = 0.0
 			lost = 0.0
-			g._sfx("page", null, -10.0)
+			g._sfx("paper", null, -10.0)
 			return
 
 

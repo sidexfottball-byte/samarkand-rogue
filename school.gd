@@ -85,6 +85,7 @@ var tent := {}
 var robe_line := {}
 var folk: Array = []
 var thrown := false
+var city: Array = []               # канаты и навесы города на время урока
 
 
 # ---------- начало и конец ----------
@@ -127,8 +128,10 @@ func _restore(g) -> void:
 	for k in kept:
 		g.set(k, kept[k])
 	kept = {}
-	g.Ropes.by.erase(CORD)
-	g.Tents.list.erase(tent)
+	if not city.is_empty():
+		g.Ropes.by = city[0]
+		g.Tents.list = city[1]
+		city = []
 	g.Robe.fresh()
 	g.Sochki.fresh()
 	folk = []
@@ -269,6 +272,10 @@ func _pit(g) -> void:
 func _roofs(g) -> void:
 	for y in 4:
 		_rope_v(g, Vector2(8.2, 10.6 + y))
+	if city.is_empty():                   # городские канаты и навесы ждут за забором: у двора свои места
+		city = [g.Ropes.by, g.Tents.list]
+	g.Ropes.by = {}
+	g.Tents.list = []
 	var c := {"id": "school", "org": Vector2.ZERO, "n": -7}
 	g.Ropes._hang(g, c, CORD, ["school", 5, 14, 12])
 	g.Ropes.by[CORD]["firm"] = true       # этот канат не обрубить: без него дальше не пройти

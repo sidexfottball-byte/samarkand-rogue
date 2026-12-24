@@ -13383,6 +13383,9 @@ func _run_scenarios() -> void:
 		start_district = di
 		daytime = false
 		_new_run()
+		if lvl.key == "school":                    # над ямой бегут по стене, это проверяет урок (44)
+			for t24 in parkour.tiles:
+				lvl.astar.set_point_solid(t24, false)
 		var from24: Vector2 = lvl.start_pos * TS
 		var goals24 := [{"label": "ворота", "pos": lvl.gate_pos + Vector2(0, 20)}]
 		for p in props:

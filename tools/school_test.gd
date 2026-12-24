@@ -99,6 +99,8 @@ static func run(game) -> Array:
 	g.tutor.schooled = false
 	g.god = false
 	g.live = true
+	var stray := {"pos": Vector2(16.0, 11.6) * TS, "cell": 1, "prop": {}, "n": 0, "hit": -9.0, "torn": false}      # городской навес на том же месте карты
+	g.Tents.list.append(stray)
 	s.start(g)
 	var h = g.hero
 	var ok := _step("start", s.active and g.lvl.key == "school" and h.weapon == null and g.kit == "sling")
@@ -369,8 +371,9 @@ static func run(game) -> Array:
 	ok = _step("graduate", done and g.scene != null and g.scene["id"] == "school_done") and ok
 	# вещи, деньги и часы игрока вернулись
 	ok = _step("kept", g.bank == 77 and g.bank == bank0 and g.kit == "sabre" and "sabre" in g.kits_own and g.hunger == 41.0 and absf(g.clock - 500.0) < 1.0 and g.stock_inv.size() == 1) and ok
-	ok = _step("clean", not g.Ropes.by.has(s.CORD) and not s.tent in g.Tents.list and g.Robe.on == "" and g.Sochki.heaps.is_empty()) and ok
+	ok = _step("clean", not g.Ropes.by.has(s.CORD) and not s.tent in g.Tents.list and stray in g.Tents.list and g.Robe.on == "" and g.Sochki.heaps.is_empty()) and ok
 	var t = g.tutor.tips.known
+	g.Tents.list.erase(stray)
 	ok = _step("no_repeat", t.has("ladder") and t.has("tent") and t.has("robe") and t.has("coins") and t.has("wall") and not t.has("smith")) and ok
 	g.scene = null
 	# пропуск и старое сохранение

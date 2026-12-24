@@ -67,7 +67,7 @@ static func _tip(id: String, ready: bool, does: Callable) -> void:
 	_calm()
 
 
-static func run(game) -> Array:
+static func run(game) -> String:
 	g = game
 	bad = []
 	var was_opt: int = g.Opt.v["tips"]
@@ -197,4 +197,4 @@ static func run(game) -> Array:
 	g.tutor.enabled = false
 	g.Opt.v["tips"] = was_opt
 	_calm()
-	return [bad.is_empty(), bad]
+	return "tips ok=%s %s" % [bad.is_empty(), bad]
