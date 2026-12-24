@@ -106,7 +106,8 @@ static func draw(g, c: CanvasItem, f: Font) -> void:
 	c.draw_texture_rect(Portrait.tex(who, on["mood"], fmod(g.time, 3.7) < 0.13), face, false)
 	c.draw_rect(face, Color("6e4521"), false, 2.0)
 	c.draw_string(f, r.position + Vector2(180, 32), on["nm"], HORIZONTAL_ALIGNMENT_LEFT, -1, 20, Color("7ec8d0"))
-	c.draw_string(f, Vector2(r.position.x, r.position.y + 32), "у тебя %d монет" % g.hero.coins, HORIZONTAL_ALIGNMENT_RIGHT, r.size.x - 16, 14, Color("f4d03f"))
+	if on["style"] != "father":      # не до монет
+		c.draw_string(f, Vector2(r.position.x, r.position.y + 32), "у тебя %d монет" % g.hero.coins, HORIZONTAL_ALIGNMENT_RIGHT, r.size.x - 16, 14, Color("f4d03f"))
 	c.draw_multiline_string(f, r.position + Vector2(180, 58), on["line"], HORIZONTAL_ALIGNMENT_LEFT, BOX.size.x - 200, 18, -1, Color(1, 0.98, 0.93, 0.96))
 	for i in n:
 		var row := _row(i)

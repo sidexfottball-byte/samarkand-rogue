@@ -114,6 +114,10 @@ func _step(line: String) -> void:
 			var near: Array = g.Tents.list.duplicate()
 			near.sort_custom(func(x, y): return x["pos"].distance_to(g.hero.pos) < y["pos"].distance_to(g.hero.pos))
 			near[int(w[1])]["n"] = g.Tents.MOST
+		"tale":      # tale сцена [fence] — сцена истории в логове
+			g._enter_lair()
+			g.story["fence"] = w[2] if w.size() > 2 else ""
+			g._story_play(w[1])
 		"stand": g.hero.face = deg_to_rad(float(w[1]))
 		"thief": g.Bath.risk = w[1] == "1"      # thief 1 — к узелку вора подойдут
 		"anger": g.Scandal.now["t"] = 99.0      # терпение у обиженного кончилось

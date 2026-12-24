@@ -303,8 +303,8 @@ static func _day(g, lot: Dictionary, day: int) -> void:
 		s["last_week"] = int(s["week"])
 		s["week"] = 0
 	_wage(g, lot)
-	# налог: эмир берёт с выручки; сам эмир себе не платит
-	if day - int(s["tax_day"]) >= TAX_EVERY and not g._story_seen("end_throne"):
+	# налог: эмир берёт с выручки; после финала трон пуст и брать некому
+	if day - int(s["tax_day"]) >= TAX_EVERY and not g._story_seen("end_throne") and not g._story_seen("end_road"):
 		s["tax_day"] = day
 		if stage(lot) > 0:
 			s["due"] = int(s["due"] * 1.3) + maxi(10, int(float(s.get("due_from", 0)) * TAX))

@@ -12,6 +12,7 @@ const Strangers := preload("res://strangers.gd")
 const Talk := preload("res://talk.gd")
 const Arcs := preload("res://boss_arcs.gd")
 const Looks := preload("res://boss_looks.gd")
+const Father := preload("res://father.gd")
 const W := 22
 const H := 12
 const LIST := {
@@ -29,6 +30,7 @@ const LIST := {
 const PAY := {"bazaar": [160, 220], "registan": [90, 60], "slums": [110, 140], "observatory": [90, 90], "palace": [0, 0]}      # силой, хитростью
 
 static var off := false            # в проверках Зулмат-бек в зал не зовёт
+static var woke := false           # во дворце у него сняли перстень или ударили со спины: сейчас начнётся бой
 static var beaten := {}            # ключ -> "force" или "trick"
 static var lost := {}              # сколько раз проиграл
 static var F := {}                 # идёт бой
@@ -131,6 +133,10 @@ static func go(g, key: String, back: Vector2) -> void:
 # Зулмат-бек заметил вора во дворце: дальше только тронный зал
 static func watch(g) -> void:
 	if off or g.town == null or g.houses.on or beaten.has("palace"):
+		return
+	if woke:
+		woke = false
+		go(g, "palace", g.hero.pos)
 		return
 	for e in g.enemies:
 		if e.boss == "zulmat" and not e.dead and not e.gone and not e.robbed and e.state == "chase" and e.pos.distance_to(g.hero.pos) < 420.0:
@@ -293,6 +299,8 @@ static func leave(g) -> void:
 				e.alert = 0.0
 			if who != "" and e.boss == who:
 				e.gone = true
+		if F["key"] == "palace" and F.get("ring", false) and not g.foreign:
+			g.homeward = true      # из тронного зала сразу домой: Нигора вывела через калитку
 	F = {}
 
 
@@ -550,7 +558,10 @@ static func _turn(g, e) -> void:
 			word = "Небо, упади!"
 			F["howls"] = true
 		"palace":
-			word = "Стража! Щиты!" if F["phase"] == 2 else "Теперь ты увидишь Зулмат, тьму."
+			word = "Стража! Щиты!" if F["phase"] == 2 else "Хватит масок. Я Зулмат, тьма."
+			if Looks.on("palace"):
+				F["howls"] = true
+				F["out"] = true
 			if F["phase"] == 2:
 				_call_men(g, 2, "shield", "mace")
 			else:
@@ -558,7 +569,7 @@ static func _turn(g, e) -> void:
 				_shades(g, e)
 	g._float(word, e.pos + Vector2(-90, -130), Color("ff9a6a"))
 	g._say("%s: «%s»" % [F["name"], word] if not LIST[F["key"]].get("beast", false) else "%s. %s." % [F["name"], word], 3.0)
-	_rest(Looks.BORN if F.get("out", false) else 0.9)
+	_rest(Looks.BORN if F.get("howls", false) and F["key"] in ["slums", "palace"] else 0.9)
 
 
 static func _dark(g, yes: bool) -> void:
@@ -873,7 +884,7 @@ static func _set_palace(g) -> void:
 
 
 static func _winch(g, p: Dictionary) -> void:
-	if F["over"] != "" or F["lamp_s"] != 0.0:
+	if F["over"] != "" or F["lamp_s"] != 0.0 or g.net.boss.asks(g, p):
 		return
 	if not F.get("open", false):
 		F["open"] = true
@@ -906,8 +917,9 @@ static func _lamp(g, e, dt: float) -> void:
 		if g.hero.pos.distance_to(F["lamp_at"]) < 90.0:
 			g._hurt_hero(1, F["lamp_at"])
 		if e.pos.distance_to(F["lamp_at"]) < 150.0 and F["over"] == "":
-			e.pos = F["lamp_at"] + Vector2(0, 8)
-			trick(g)
+			if not F.get("far", false):
+				e.pos = F["lamp_at"] + Vector2(0, 8)
+				trick(g)
 	elif s > 2.4 and F["over"] == "":      # мимо: поднимается обратно
 		F["lamp_up"] = maxf(0.0, F["lamp_up"] - dt / 4.0)
 		if F["lamp_up"] == 0.0:
@@ -917,6 +929,8 @@ static func _lamp(g, e, dt: float) -> void:
 
 
 static func _shades(g, e) -> void:
+	if F.get("far", false):
+		return
 	for k: int in [-1, 1]:
 		var p: Vector2 = e.pos + Vector2(k * 130, 30)
 		if g._blocked(p, 14.0):
@@ -933,7 +947,7 @@ static func _shade(g, p: Vector2):
 	s.wid = "sabre"
 	s.hp = 1
 	s.state = "chase"
-	s.job = {"brain": _shade_brain, "draw": _draw_shade, "end": func(gm, q):
+	s.job = {"shade": true, "brain": _shade_brain, "draw": _draw_shade, "end": func(gm, q):
 		q.dead = true
 		q.gone = true
 		gm.fx.smoke(q.pos, 14, Color(0.12, 0.08, 0.16, 0.9), 26.0, 60.0), "bossy": true, "t": randf(), "step": "walk"}
@@ -968,6 +982,8 @@ static func _shade_brain(g, s, dt: float) -> void:
 
 
 static func _emir(g, e, dt: float, to: Vector2) -> void:
+	if F["step"] == "walk" and F["st"] <= dt * 1.5:      # каким лицом пойдёт: золотым рубит, тёмным зовёт шипы, под конец только тёмное
+		F["out"] = F["phase"] == 3 or F["phase"] == 2 and F["n"] % 2 == 1
 	match F["step"]:
 		"walk":
 			_go(g, e, g.hero.pos, [118.0, 132.0, 150.0][F["phase"] - 1], dt)
@@ -1053,6 +1069,7 @@ static func ward(g, e) -> bool:
 		return true
 	if F["step"] == "guard":
 		F["parry"] = true
+		g.net.boss.parry(g)
 		g._clash(e.pos + Vector2.from_angle(e.face) * 24.0 + Vector2.UP * 40.0, e.face)
 		g._sfx("block", e.pos, 0.0)
 		g._float("Отбил!", e.pos + Vector2(-26, -120), Color("cfe8ff"))
@@ -1102,7 +1119,7 @@ static func _win(g, how: String) -> void:
 		"registan": ["Зверь лёг. Ключи звякнули о пол.", "Зверь обнюхал печать эмира, лёг и положил ключи к твоим ногам."],
 		"slums": ["Хорош… Улица твоя.", "Братва молча считает монеты. Потом смотрит на атамана."],
 		"observatory": ["Звёзды соврали…", "Луч дрогнул, согнулся и ударил в самого звездочёта."],
-		"palace": ["Добей или уходи, сын Данияла.", "Люстра прижала Зулмат-бека к полу. Перстень блестит у самой руки."]}[key]
+		"palace": ["Личина треснула. Внутри кто-то есть.", "Люстра расколола личину. Внутри кто-то есть."]}[key]
 	g._say(words[0 if how == "force" else 1], 6.0)
 	# люди босса больше не враги: при хитрости уходят сами, при силе разбегаются
 	for m in F["men"]:
@@ -1119,8 +1136,11 @@ static func _walk_off(g, m, dt: float) -> void:
 
 
 # после победы: миг тишины, потом награда и дверь
-static func _after(g, e, _dt: float) -> void:
+static func _after(g, e, dt: float) -> void:
 	e.moving = false
+	if F["key"] == "palace":
+		Father.scene_(g, F, dt)
+		return
 	if F["st"] < 1.6 or F["win"] > 0.0:
 		return
 	F["win"] = 1.0
@@ -1148,23 +1168,19 @@ static func _after(g, e, _dt: float) -> void:
 			g._to_bag("star_pearl")
 			g.Works.tip = true
 			g._say("Книга звёзд твоя. Завтра она укажет богатую дверь.", 5.0)
-		"palace":
-			Talk.open(g, null, "Перстень Зулмат-бека", "emir", "Чёрный камень, золотой лев. Тот самый перстень с той ночи.", [
-				{"t": "Снять и уйти из города", "act": func():
-					_ring(g, "rob")
-					return ""},
-				{"t": "Поднять и сесть на трон", "act": func():
-					_ring(g, "throne")
-					return ""}])
-			return
 	_open_up(g)
 
 
-static func _ring(g, how: String) -> void:
+# перстень поднят: история закончена, дверь открыта (зовёт father.gd)
+static func ring(g) -> void:
 	if F.get("ring", false):
 		return
 	F["ring"] = true
-	g._ring_taken(how)
+	F["win"] = 1.0
+	if g.foreign:      # в чужом городе это чужая история
+		g._say("Это был его отец. Уходи тихо.", 6.0)
+	else:
+		g._ring_taken()
 	_open_up(g)
 
 
@@ -1204,10 +1220,6 @@ static func update(g, dt: float) -> void:
 		_touch(g, e)
 	if F["key"] == "palace":
 		_lamp(g, e, dt)
-		# ушёл от разговора о перстне: выбор ждёт у тела
-		if F["win"] > 0.0 and not F.get("ring", false) and Talk.on == null:
-			F["win"] = 0.0
-			F["st"] = -1.5
 
 
 # ---------- рисунок ----------
@@ -1323,6 +1335,9 @@ static func _boss_body(g, e) -> void:
 	var c: CanvasItem = g.world
 	if F.is_empty():
 		return
+	if F["key"] == "palace" and F["over"] != "" and F.get("act", "crack") != "crack":
+		Father.draw(g, F)
+		return
 	if F["step"] != "smoke" and Looks.draw(g, F, e):
 		return
 	if F["over"] != "" and F["st"] > 0.2:
@@ -1354,6 +1369,8 @@ static func _boss_body(g, e) -> void:
 
 static func _draw_shade(g, s) -> void:
 	Pix.shadow(g.world, s.pos + Vector2(0, -3), 20.0, 0.3)
+	if Looks.shade(g, s):
+		return
 	var anim := "smooth_slash" if s.windup > 0.0 or s.swing > 0.0 else ("stride" if s.moving else "breathe")
 	g._spr_rig("emir", s.face, anim, 4 if s.windup > 0.0 else int(s.gait), s.pos, Color(0.32, 0.22, 0.46, 0.78))
 
@@ -1419,7 +1436,7 @@ static func draw_high(g, c: CanvasItem) -> void:
 		Art.ring(c, turn)
 		for v: Vector2 in [Vector2(-54, -26), Vector2(54, -26), Vector2(-20, -8), Vector2(20, -8)]:
 			c.draw_line(o + Vector2(0, -72), o + v, Color("2a2018"), 3.0)
-		var see := Color(1, 1, 1, 0.55 if F["lamp_up"] < 0.2 and g.hero.pos.distance_to(o) < 130.0 else 1.0)
+		var see := Color(1, 1, 1, 0.16) if F["over"] == "force" and F["st"] > 0.4 else Color(1, 1, 1, 0.55 if F["lamp_up"] < 0.2 and g.hero.pos.distance_to(o) < 130.0 else 1.0)
 		for w in [[84.0, 0.0], [54.0, -26.0]]:
 			c.draw_set_transform(o + Vector2(0, w[1]), 0.0, Vector2(1.0, 0.36))
 			c.draw_arc(Vector2.ZERO, w[0], 0.0, TAU, 32, Color("5a3a14") * see, 16.0)
@@ -1435,6 +1452,8 @@ static func draw_hud(g, c: CanvasItem, f: Font) -> void:
 	if not on(g):
 		return
 	var e = F["e"]
+	if F["key"] == "palace" and F.get("act", "") != "":
+		return
 	var box := Rect2(390, 604, 500, 50)
 	Talk.Frame.panel(c, box, 0.94)
 	c.draw_string(f, box.position + Vector2(0, 21), F["name"], HORIZONTAL_ALIGNMENT_CENTER, box.size.x, 17, Color("ffe0b0"))
