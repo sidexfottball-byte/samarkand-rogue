@@ -6,7 +6,7 @@ extends RefCounted
 const Lanes := preload("res://lanes.gd")
 const Lvl := preload("res://level.gd")
 const TS := 48.0
-const PROTO := 10              # поменялись письма: поднять, старые копии не войдут
+const PROTO := 11              # поменялись письма: поднять, старые копии не войдут
 static var port := 27431       # игра (ENet); проверки берут другие, чтобы идти рядом
 static var seek_port := 27432  # «есть кто?» от друга
 const RATE := 0.05             # своя поза уходит 20 раз в секунду
@@ -24,7 +24,7 @@ const DIFFS := ["pickpocket", "shadow", "base"]
 const WORN := ["", "chapan", "uniform", "lamellar", "leather", "mail", "heavy", "black", "spike", "mirror", "dev", "pocket", "felt"]
 const DODGES := ["tumble", "sidestep", "retreat", "rush", "somersault", "wallflip", "landing", "wallrun", "wallup", "walloff", "plunge"]
 # что делает друг: биты позы
-enum Bit {MOVING = 1, SNEAK = 2, DEAD = 4, HIDDEN = 8, STEAL = 16, PICK = 32, DOPPI = 64, REVERSE = 128, SPIN = 256, FIRED = 512, LIE = 1024, FAINT = 2048, THROW = 4096, HURT = 8192, OWN = 16384, WANTED = 32768, BURNED = 65536, CROWD = 131072, TORCH = 262144, RIDE = 524288}
+enum Bit {MOVING = 1, SNEAK = 2, DEAD = 4, HIDDEN = 8, STEAL = 16, PICK = 32, DOPPI = 64, REVERSE = 128, SPIN = 256, FIRED = 512, LIE = 1024, FAINT = 2048, THROW = 4096, HURT = 8192, OWN = 16384, WANTED = 32768, BURNED = 65536, CROWD = 131072, TORCH = 262144, RIDE = 524288, MOVE_1 = 1048576, MOVE_2 = 2097152}
 
 var role := OFF
 var wire: ENetConnection = null
@@ -696,7 +696,7 @@ func pose(g) -> PackedByteArray:
 			[not g._stolen_active() and not g._blade_active(), Bit.OWN], [g.wanted, Bit.WANTED], [h.burned, Bit.BURNED], [h.crowd, Bit.CROWD], [h.torch == 2, Bit.TORCH], [h.ride != null and h.ride.has("golem"), Bit.RIDE]]:
 		if it[0]:
 			bits |= int(it[1])
-	p.s.put_u32(bits)
+	p.s.put_u32(bits | g.Combos.code(h) * Bit.MOVE_1)      # каким по счёту ударом серии бьёт
 	p.s.put_u8(clampi(h.hp, 0, 99))
 	p.s.put_u8(maxi(0, WORN.find("" if g.Bath.on else String(g.worn["body"]))) | maxi(0, g.Dress.SETS.keys().find("bath" if g.Bath.on else g.dress.on)) << 4)      # одежда и наряд
 	p.s.put_u8(g.WEAPONS.values().find(g._weapon_def()))
@@ -772,6 +772,7 @@ func _on_pose(g, l: Letter) -> bool:
 	h.pick = {} if bits & Bit.PICK else null
 	h.reverse_cut = bits & Bit.REVERSE != 0
 	h.spin = bits & Bit.SPIN != 0
+	g.Combos.decode(g, h, g.WEAPONS.keys()[arm], bits / Bit.MOVE_1 & 3)
 	h.fired = bits & Bit.FIRED != 0
 	h.throwing = bits & Bit.THROW != 0
 	h.cover_t = 1.0 if bits & Bit.LIE else 0.0

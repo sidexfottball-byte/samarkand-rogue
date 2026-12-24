@@ -6,6 +6,7 @@ const Thief := preload("res://thief.gd")
 const Rig := preload("res://rig.gd")
 const Grips := preload("res://art/hero/grips.gd")
 const Tips := preload("res://art/hero/tips.gd")
+const Palms := preload("res://art/hero/palms.gd")
 const Suits := preload("res://suits.gd")
 const Plain := preload("res://plain.gd")
 const Towel := preload("res://towel.gd")          # полотенце в бане
@@ -141,6 +142,22 @@ static func tip(style: String, dir: String, anim: String, f: int):
 	var list: Array = Tips.TIP[anim][dir]
 	var i := roundi(f / 24.0 * (list.size() - 1)) if smooth else posmod(f, list.size())
 	return Vector2(list[i][0], list[i][1])
+
+
+# левая ладонь вора в этом кадре: [x, y, что ближе к нам, чем грудь: 1 левая, 2 правая] или пусто
+static func palm(dir: String, anim: String, f: int) -> Array:
+	anim = anim.trim_prefix("upper_").trim_prefix("feet_")
+	var smooth := anim.begins_with("smooth_")
+	anim = anim.trim_prefix("smooth_")
+	if SAME.has(anim):
+		f = f % 4 * int(SAME[anim][1])
+		anim = SAME[anim][0]
+	if not on or not Palms.LEFT.has(anim):
+		return []
+	var all: PackedByteArray = Palms.LEFT[anim]
+	var n := all.size() / 15
+	var i := (DIRS.find(dir) * n + (roundi(f / 24.0 * (n - 1)) if smooth else posmod(f, n))) * 3
+	return [all[i], all[i + 1], all[i + 2]]
 
 
 # житель, стражник, ребёнок: [картинка, ладонь] или пусто

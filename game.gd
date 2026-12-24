@@ -112,6 +112,7 @@ const ROOMS := [
 # постричь или перекрасить хной (на несколько дней, потом примета проступает). Продать можно скупщику.
 const Pets := preload("res://pets.gd")
 const Feats := preload("res://feats.gd")
+const Combos := preload("res://combos.gd")
 const Mob := preload("res://mob3d.gd")
 const Strangers := preload("res://strangers.gd")
 const Band := preload("res://band.gd")
@@ -396,6 +397,10 @@ class Hero:
 	var last_kit := ""
 	var combo := 0
 	var combo_t := 0.0
+	var move := ""              # каким движением бьёт (combos.gd); пусто — прежний мах
+	var move_i := 0
+	var move_w := ""
+	var move_t := 0.0
 	var steal = null
 	var pick = null
 	var hush := 1.0         # рядом ревёт мельница: шагов не слышно (craft.gd)
@@ -3808,6 +3813,7 @@ func _update_hero(dt: float) -> void:
 	h.after_t = maxf(0.0, h.after_t - dt)
 	Leaps.tick(self, dt)
 	Feats.tick(self, dt)
+	Combos.tick(h, dt)
 	h.wet_t = maxf(0.0, h.wet_t - dt)
 	blade_card_t = maxf(0.0, blade_card_t - dt)
 	lock_msg_t = maxf(0.0, lock_msg_t - dt)
@@ -4105,6 +4111,7 @@ func _start_attack(aim: Vector2) -> void:
 		h.combo += 1
 		h.combo_t = 0.7
 	Feats.pace(self)
+	Combos.next(self)
 
 
 func _hero_strike() -> void:
@@ -4321,6 +4328,7 @@ func _strike_look(w: Dictionary, spin: bool) -> void:
 	var look: String = {"spear": "thrust", "my_spear": "thrust", "mace": "slam", "my_mace": "slam", "warhammer":"slam", "sickle":"hook", "axe": "chop", "shield": "bash", "pchak": "double", "knife": "jab", "sabre": "arc", "blade": "arc", "my_pchak": "double", "my_axe": "chop"}.get(wid, "arc")
 	strikes.append({"reverse":h.reverse_cut,"k": "ring" if spin else look, "p": h.pos + Vector2(0, -28), "a": h.face, "r": float(w["range"]), "arc": float(w["arc"]), "t": 0.24, "c": Color("7ee0ff") if wid == "blade" else Color("fff2c8")})
 	fx.smear.hero(self, w, spin)
+	Combos.step(self)
 	if wid == "knife" and h.combo == 0:
 		h.kb = Vector2.from_angle(h.face) * 300.0      # третий удар — выпад
 	if wid in ["mace","my_mace","warhammer"]:
@@ -6750,6 +6758,9 @@ func _draw_hero() -> void:
 	var dining: bool = anim in ["dine", "sup", "gnaw"]      # руки заняты едой
 	if dining and back_view:
 		Meals.food(self, c, style, anim, frame, face, h.pos, Meals.now["id"], Meals.now["t"] / Meals.now["total"])
+	if not dining and not h.dead and h.roll_t <= 0.0 and h.cover_t <= 0.0:
+		Combos.draw(self, false)
+		Feats.Art.hold_left(self, false)
 	if behind and not dining and not h.dead and h.roll_t <= 0.0 and h.cover_t <= 0.0:
 		_draw_hero_weapon()
 		_draw_hero_hold()
@@ -6787,6 +6798,9 @@ func _draw_hero() -> void:
 			c.draw_line(Vector2(-24 + k * 15, -24), Vector2(-20 + k * 15, 26), Color("e0b040"), 3.0)
 		c.draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 		return
+	if not dining and not h.dead and h.roll_t <= 0.0:
+		Combos.draw(self, true)
+		Feats.Art.hold_left(self, true)
 	if dining:
 		if not back_view:
 			Meals.food(self, c, style, anim if motion.is_zero_approx() else "upper_" + anim, frame, face, h.pos, Meals.now["id"], Meals.now["t"] / Meals.now["total"])
@@ -6812,6 +6826,7 @@ func _draw_hero() -> void:
 func _atk_anim() -> String:
 	var w := _weapon_def()
 	if hero.throwing: return "toss"
+	if Combos.on(self): return hero.move
 	if w.kind=="crossbow": return "loose"
 	if w.kind=="bow": return "drawbow"
 	if w.spr=="warhammer": return "crush"
@@ -6882,7 +6897,7 @@ func _crossbow(hand: Vector2, angle: float, tension: float, loaded: bool, reach 
 func _draw_hero_weapon() -> void:
 	var h := hero
 	var held := h.atk_t <= 0.0 and Feats.charging(self)
-	if h.atk_t <= 0.0 and not held or h.kick_t>0 or h.throwing:
+	if h.atk_t <= 0.0 and not held or h.kick_t>0 or h.throwing or Combos.on(self):
 		return
 	var w := _weapon_def()
 	var prog := 1.0 - h.atk_t / h.atk_dur if not held else Feats.Art.wind(self)

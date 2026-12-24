@@ -3,6 +3,7 @@ extends RefCounted
 # На урон, шум и случайность игры ничего отсюда не влияет.
 const Pix := preload("res://pix.gd")
 const Feats := preload("res://feats.gd")
+const Combos := preload("res://combos.gd")
 const PX := 1.5
 const INK := Color("20192c")
 const LEATHER := [Color("20141c"), Color("7a4326"), Color("c07a3e"), Color("f0b46c")]
@@ -142,8 +143,23 @@ static func hang(h, long: float) -> Vector2:
 	return Vector2.from_angle(PI / 2.0 + sway - drift) * long
 
 
+# под каким углом держит парное: сбоку правый клинок вниз, левый наготове, с остальных сторон — врозь, чтобы видно было оба
+static func pair(g, second: bool) -> float:
+	var h = g.hero
+	var df: Array = Pix.Thief.facing(Vector2.from_angle(h.face))
+	var out := -1.0 if df[1] else 1.0
+	if df[0] == "right":
+		return Vector2(cos(-0.42 if second else 0.98) * out, sin(-0.42 if second else 0.98)).angle()
+	var a := 0.62 if df[0] in ["down", "se"] else 0.30
+	return Vector2(cos(a) * out * (-1.0 if second else 1.0), sin(a)).angle()
+
+
 # вторая ладонь: по другую сторону тела
-static func other(h, hand: Vector2) -> Vector2:
+static func other(g, hand: Vector2) -> Vector2:
+	var h = g.hero
+	var palm: Array = Combos.left(g)
+	if not palm.is_empty():
+		return palm[0]
 	var side := String(Pix.Thief.facing(Vector2.from_angle(h.face))[0])
 	if side in ["down", "up"]:
 		return Vector2(2.0 * h.pos.x - hand.x, hand.y)
@@ -189,7 +205,7 @@ static func swing(g, hand: Vector2, prog: float) -> bool:
 			return true
 		"twin", "claws":
 			var first: bool = not h.reverse_cut
-			var off := other(h, hand)
+			var off := other(g, hand)
 			var strike_ := lerp_angle(g._side_ang(h.face, 0.6), a, smoothstep(0.0, 0.2, prog) - smoothstep(0.85, 1.0, prog))
 			var wait: float = h.face - side * 0.9
 			var spr := String(def["spr"])
@@ -239,13 +255,26 @@ static func hold(g, hand: Vector2) -> bool:
 				chain(c, end_, end, 0.0)
 				_head(c, w, end, (end - end_).angle())
 		"twin", "claws":
-			Pix.held(c, spr, other(h, hand), a)
-			Pix.held(c, spr, hand, a)
+			if Combos.left(g).is_empty() and h.torch != 2:
+				Pix.held(c, spr, other(g, hand), a)
+			Pix.held(c, spr, hand, pair(g, false))
 		"staff":
 			Pix.held(c, "staff", hand, a, SKIN, 12.0)
 		_:
 			Pix.held(c, spr, hand, a)
 	return true
+
+
+# левый клинок или коготь в покое и на ходу: свой слой, потому что левая рука бывает за телом, когда правая перед ним
+static func hold_left(g, front: bool) -> void:
+	var h = g.hero
+	var w: String = Feats.id(g)
+	if not w in BOTH or h.torch == 2 or h.dead or h.atk_t > 0.0 or h.steal != null or h.pick != null or h.carry != null or g.houses.bare() or Feats.charging(g):
+		return
+	var palm: Array = Combos.left(g)
+	if palm.is_empty() or palm[1] != front:
+		return
+	Pix.held(g.world, String(g._weapon_def()["spr"]), palm[0], pair(g, true))
 
 
 # полный замах цепа и посоха: они крутятся
