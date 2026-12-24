@@ -179,7 +179,9 @@ static func _nuts(g, x: float, y: float, n := 3) -> void:
 
 
 static func _snack(g, x: float, y: float, label: String, food: String, fill: int) -> void:
-	g._prop("grapes_plate", x, y, [], false, "snack", {"label": label, "food": food, "fill": fill, "time": 0.6})
+	var p: Dictionary = g._prop("grapes_plate", x, y, [], false, "snack", {"label": label, "food": food, "fill": fill, "time": 0.6})
+	if g.Meals.NAMES.has(food):
+		p["meal"] = g.Meals.NAMES[food]      # настоящая еда: можно унести (meals.gd)
 
 
 static func _weapon(g, x: float, y: float, id: String) -> void:

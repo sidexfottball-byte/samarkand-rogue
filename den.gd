@@ -260,7 +260,9 @@ func finish_cook(g, ok: bool) -> void:
 	for k in int(RECIPES[rec]["count"]):
 		if g.pause.store_food(g, rec, false):
 			made += 1
-	pop("Готово: %d" % made, pos + Vector2(0, -110))
+	pop("Готово: %d.  J съесть" % made if made > 0 else "Сумка полна", pos + Vector2(0, -110))
+	if made > 0:
+		g.Meals.fresh(g, g.hero.inv[-1])
 	g._sfx("good", null, 0.0)
 	g._save()
 
@@ -288,6 +290,14 @@ func _tick_cook(g, dt: float) -> void:
 		g._sfx("scrape", null, 0.0)
 		if cook["fails"] >= 2:
 			finish_cook(g, false)
+
+
+# вор в логове: идёт, стоит или ест
+func _draw_me(g, c: CanvasItem) -> void:
+	if g.Meals.on():
+		g.Meals.draw_home(g, c, pos)
+		return
+	g.streets.person(c, g._hero_style(), pos, motion if motion.length() > 0.0 else face, g.time, motion.length() == 0.0, gait)
 
 
 func _kitchen(g, out: Array) -> void:
@@ -768,6 +778,7 @@ func update(g, dt: float) -> void:
 		if o.has("solid"):
 			solids.append(o["solid"])
 	motion = g.inp["move"].limit_length(1.0)
+	g.Meals.tick_home(g, dt)
 	if not g.smithy.work.is_empty():
 		motion = Vector2.ZERO
 		_order_reveal = 0.0
@@ -795,6 +806,9 @@ func update(g, dt: float) -> void:
 			cancel(g)
 		elif g.inp["interact"] or g.inp.get("left_click",false):
 			drop(g)
+		return
+	if g.inp.get("bite", false):
+		g.Meals.home(g, self)
 		return
 	var near := nearest(list)
 	var pointer: Vector2 = g.get_viewport().get_mouse_position()
@@ -909,14 +923,14 @@ func draw(g, c) -> void:
 	var hero_done := false
 	for o in order:
 		if not hero_done and o["pos"].y > pos.y:
-			g.streets.person(c, g._hero_style(), pos, motion if motion.length() > 0.0 else face, g.time, motion.length() == 0.0,gait)
+			_draw_me(g, c)
 			hero_done = true
 		if preview_order and o["kind"] == "board":
 			_draw_unclaimed_orders(g, c, o["pos"])
 		else:
 			_draw_object(g, c, o)
 	if not hero_done:
-		g.streets.person(c, g._hero_style(), pos, motion if motion.length() > 0.0 else face, g.time, motion.length() == 0.0,gait)
+		_draw_me(g, c)
 	for o in list:
 		var price: int = o.get("price", -1)
 		if price > 0 and o["kind"] != "scribe" and o["kind"] != "table":

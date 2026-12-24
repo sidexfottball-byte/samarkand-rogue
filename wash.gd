@@ -158,7 +158,7 @@ static func beast(e) -> bool:
 
 
 static func fury(g, e) -> float:
-	return FURY if smell(g) > 0 and beast(e) else 1.0
+	return FURY if smell(g) > 0 and beast(e) and e != g.night.dev else 1.0      # дэв-погромщик занят лавкой
 
 
 # лишние чудища ночью

@@ -258,7 +258,7 @@ func _tea() -> void:
 	for k in tops.size():
 		var t: Vector2 = tops[k]
 		_put("topchan", t.x, t.y, k)
-		_put("tray", t.x, t.y + 0.05)
+		_put("tray", t.x, t.y + 0.01)      # гости поверх подноса: их коса перед ним
 		if k != 3 or rng.randf() < 0.5:
 			seats.append([t + Vector2(-0.9, 0.03), "tea"])
 			seats.append([t + Vector2(0.9, 0.03), "tea"])

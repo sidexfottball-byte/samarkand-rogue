@@ -13,6 +13,7 @@ static func _ok(name: String, ok: bool, more = "") -> void:
 
 
 static func _open(id: String, t := 803.4) -> void:
+	g.Wash.restore(g, null)      # чистота тут ни при чём
 	N.on = false
 	g.clock = t
 	City._fresh(id)
@@ -294,8 +295,6 @@ static func _lost() -> void:
 	# цены рядом
 	N.wrecks = {"Зухра-опа": [70, "bazaar"]}
 	g.day_n = 71
-	g.Wash.clean(g)
-	g.Wash.soaped = false      # чистый, но без скидки за свежесть
 	_open("bazaar", 400.0)
 	var p: Dictionary = g.town.cell_of("bazaar")["props"].filter(func(q): return q["kind"] == "trade")[0]
 	var full: int = int(g.GOODS[p["goods"][0]]["price"])
