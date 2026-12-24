@@ -226,6 +226,7 @@ static func _fight(g, a: Dictionary, dt: float) -> void:
 
 static func _bite(g, a: Dictionary, e, dir: Vector2) -> void:
 	_go(a, "bite")
+	g.fx.smear.swing(g, a, "claw", 52.0 if a["kind"] == "dog" else 46.0, dir.angle(), 1.7, 1.0 if dir.x >= 0.0 else -1.0, 0.2, 16.0)
 	if g._shield_blocks(e, dir):
 		e.flash = 0.08
 		g._float("Щит!", e.pos + Vector2(-20, -100), Color("cfe8ff"))

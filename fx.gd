@@ -674,6 +674,9 @@ func _trails(g, dt: float) -> void:
 	rolled = h.roll_t
 	if g.lvl.key == "deep":
 		for f in g.deep.fires:
+			if not f.has("tail"):
+				f["tail"] = true
+				smear.trail(g, f, "flame_blue" if f.get("blue", false) else "flame", 74.0, f["vel"], float(f["t"]), 20.0)
 			if rng.randf() < dt * 26.0:
 				embers(f["pos"] + Vector2(0, -20), 1, BLUE if f.get("blue", false) else Color("ffb84a"), 30.0, 0.5, 16.0, -(f["vel"] as Vector2) * 0.3)
 	for p in g.projs:

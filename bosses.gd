@@ -10,6 +10,7 @@ const Vaults := preload("res://vaults.gd")
 const Places := preload("res://places.gd")
 const Strangers := preload("res://strangers.gd")
 const Talk := preload("res://talk.gd")
+const Arcs := preload("res://boss_arcs.gd")
 const W := 22
 const H := 12
 const LIST := {
@@ -335,6 +336,7 @@ static func _marks(g, dt: float) -> void:
 	for m in F["marks"]:
 		m["t"] += dt
 		if m["t"] < m["max"]:
+			Arcs.fly(g, m)
 			keep.append(m)
 			continue
 		if F["over"] != "":
@@ -392,11 +394,12 @@ static func _dizzy(g, e, long: float, word: String) -> void:
 	g.juice.dust(e.pos, 10, Vector2.ZERO, 1.3)
 
 
-static func _swing(g, e, dir: Vector2, reach: float, long := 0.3) -> void:
-	e.swing = long
+# удар вблизи: дуга берёт радиус и раствор у красной отметки m, облик в boss_arcs.gd
+static func _swing(g, e, dir: Vector2, m: Dictionary, key := "") -> void:
+	e.swing = 0.3
 	e.face = dir.angle()
 	g._sfx("sw_heavy", e.pos, 0.0, 0.08)
-	g.fx.smear.swing(g, e, "sabre", reach, dir.angle(), 2.2, 1.0, 0.24, 26.0)
+	Arcs.swing(g, e, F["key"] if key == "" else key, m)
 
 
 static func _call_men(g, n: int, style: String, wid: String) -> void:
@@ -542,8 +545,8 @@ static func _changer(g, e, dt: float, to: Vector2) -> void:
 			_go(g, e, want, 96.0, dt)
 			e.face = to.angle()
 			if to.length() < 120.0 and F["st"] > 0.5:
-				mark(g, "circle", {"at": e.pos, "r": 128.0, "max": 0.75, "cry": "sw_heavy", "done": func(_m):
-					_swing(g, e, to.normalized(), 128.0)
+				mark(g, "circle", {"at": e.pos, "r": 128.0, "max": 0.75, "cry": "sw_heavy", "done": func(m):
+					_swing(g, e, to.normalized(), m)
 					g.shake = 0.25})
 				_to("chain")
 			elif F["st"] > 1.3:
@@ -551,6 +554,7 @@ static func _changer(g, e, dt: float, to: Vector2) -> void:
 				for k in n:
 					var spread := Vector2.ZERO if k == 0 else Vector2.from_angle(randf() * TAU) * randf_range(50.0, 130.0)
 					mark(g, "circle", {"at": g.hero.pos + spread, "r": 60.0, "max": 0.95 + k * 0.24, "bag": e.pos, "cry": "sling" if k == 0 else "", "done": func(m):
+						Arcs.fall(g, m)
 						g._sfx("coins", m["at"], -2.0)
 						g.shake = 0.15
 						g.juice.dust(m["at"], 8, Vector2.ZERO, 1.2)
@@ -607,7 +611,7 @@ static func _captain(g, e, dt: float, to: Vector2) -> void:
 			if far < 112.0 and F["st"] > 0.35:
 				var d := to.normalized()
 				F["dir"] = d
-				mark(g, "cone", {"at": e.pos, "dir": d, "len": 128.0, "half": 0.95, "max": 0.55, "done": func(_m): _swing(g, e, d, 124.0)})
+				mark(g, "cone", {"at": e.pos, "dir": d, "len": 128.0, "half": 0.95, "max": 0.55, "done": func(m): _swing(g, e, d, m)})
 				_to("cut")
 			elif far > 200.0 and F["st"] > 0.9:
 				var d := to.normalized()
@@ -630,7 +634,7 @@ static func _captain(g, e, dt: float, to: Vector2) -> void:
 					F["twice"] = true
 					var d := to.normalized()
 					F["dir"] = d
-					mark(g, "cone", {"at": e.pos, "dir": d, "len": 140.0, "half": 0.8, "max": 0.42, "done": func(_m): _swing(g, e, d, 136.0)})
+					mark(g, "cone", {"at": e.pos, "dir": d, "len": 140.0, "half": 0.8, "max": 0.42, "done": func(m): _swing(g, e, d, m)})
 					_to("cut")
 				else:
 					F["twice"] = false
@@ -644,6 +648,7 @@ static func _captain(g, e, dt: float, to: Vector2) -> void:
 			if F["st"] > 0.65:
 				_to("dash")
 				F["hit"] = false
+				Arcs.rush(g, e, "registan", F["dir"], 0.72)
 		"dash":
 			var wall := _dash(g, e, F["dir"], 640.0, dt)
 			if not F["hit"] and e.pos.distance_to(g.hero.pos) < 46.0:
@@ -677,6 +682,7 @@ static func _ataman(g, e, dt: float, to: Vector2) -> void:
 				F["hit"] = false
 				g._sfx("sw_blade", e.pos, 0.0, 0.1)
 				_to("lunge")
+				Arcs.rush(g, e, "slums", F["dir"], 0.36)
 		"lunge":
 			e.swing = 0.2
 			var wall := _dash(g, e, F["dir"], 780.0, dt)
@@ -700,7 +706,7 @@ static func _ataman(g, e, dt: float, to: Vector2) -> void:
 					back = e.pos
 				e.pos = back
 				g.fx.smoke(e.pos, 10, Color(0.35, 0.32, 0.34, 0.85), 26.0, 40.0)
-				mark(g, "circle", {"at": e.pos, "r": 96.0, "max": 0.6, "cry": "whistle", "done": func(_m): _swing(g, e, (g.hero.pos - e.pos).normalized(), 96.0)})
+				mark(g, "circle", {"at": e.pos, "r": 96.0, "max": 0.6, "cry": "whistle", "done": func(m): _swing(g, e, (g.hero.pos - e.pos).normalized(), m)})
 				_to("behind")
 		"behind":
 			e.face = to.angle()
@@ -758,6 +764,7 @@ static func _stargazer(g, e, dt: float, to: Vector2) -> void:
 					for k in n:
 						var p: Vector2 = g.hero.pos if k % 3 == 0 else at(g, randf_range(1.0, 21.0), randf_range(2.4, 11.2))
 						mark(g, "circle", {"at": p, "r": 66.0, "max": 1.0 + k * 0.2, "star": true, "done": func(m):
+							Arcs.fall(g, m)
 							g._sfx("blast", m["at"], -10.0, 0.1)
 							g.fx.fire_hit(m["at"], true)
 							g.shake = 0.15})
@@ -897,9 +904,9 @@ static func _shade_brain(g, s, dt: float) -> void:
 			j["t"] = 0.0
 			var d := to.normalized()
 			j["dir"] = d
-			mark(g, "cone", {"at": s.pos, "dir": d, "len": 100.0, "half": 0.7, "max": 0.6, "who": s, "done": func(_m):
+			mark(g, "cone", {"at": s.pos, "dir": d, "len": 100.0, "half": 0.7, "max": 0.6, "who": s, "done": func(m):
 				if not s.gone:
-					_swing(g, s, d, 96.0)})
+					_swing(g, s, d, m, "shade")})
 	else:
 		s.windup = maxf(0.0, 0.6 - j["t"])
 		s.face = (j["dir"] as Vector2).angle()
@@ -923,7 +930,7 @@ static func _emir(g, e, dt: float, to: Vector2) -> void:
 					_to("guard")
 				else:
 					F["left"] = 1 if F["phase"] == 1 else 2
-					mark(g, "cone", {"at": e.pos, "dir": d, "len": 132.0, "half": 0.9, "max": 0.5, "done": func(_m): _swing(g, e, d, 128.0)})
+					mark(g, "cone", {"at": e.pos, "dir": d, "len": 132.0, "half": 0.9, "max": 0.5, "done": func(m): _swing(g, e, d, m)})
 					_to("cut")
 			elif far > 190.0 and F["st"] > 1.1:
 				F["n"] += 1
@@ -948,7 +955,7 @@ static func _emir(g, e, dt: float, to: Vector2) -> void:
 				if F["left"] > 0:
 					var d := to.normalized()
 					F["dir"] = d
-					mark(g, "cone", {"at": e.pos, "dir": d, "len": 140.0, "half": 0.8, "max": 0.44, "done": func(_m): _swing(g, e, d, 136.0)})
+					mark(g, "cone", {"at": e.pos, "dir": d, "len": 140.0, "half": 0.8, "max": 0.44, "done": func(m): _swing(g, e, d, m)})
 					_to("cut")
 				else:
 					_rest(0.95)
@@ -959,7 +966,7 @@ static func _emir(g, e, dt: float, to: Vector2) -> void:
 				var d := to.normalized()
 				F["dir"] = d
 				F["left"] = 1
-				mark(g, "cone", {"at": e.pos, "dir": d, "len": 140.0, "half": 0.7, "max": 0.32, "done": func(_m): _swing(g, e, d, 136.0)})
+				mark(g, "cone", {"at": e.pos, "dir": d, "len": 140.0, "half": 0.7, "max": 0.32, "done": func(m): _swing(g, e, d, m)})
 				_to("cut")
 			elif F["st"] > 1.3:
 				_rest(1.0)        # никто не ударил: открылся
@@ -968,6 +975,7 @@ static func _emir(g, e, dt: float, to: Vector2) -> void:
 			if F["st"] > 0.55:
 				F["hit"] = false
 				_to("dash")
+				Arcs.rush(g, e, "palace", F["dir"], 0.48)
 		"dash":
 			e.swing = 0.2
 			var wall := _dash(g, e, F["dir"], 700.0, dt)
@@ -1285,12 +1293,9 @@ static func draw_high(g, c: CanvasItem) -> void:
 	for m in F["marks"]:
 		var u: float = clampf(m["t"] / m["max"], 0.0, 1.0)
 		if m.has("bag"):
-			var p: Vector2 = (m["bag"] as Vector2).lerp(m["at"], u) + Vector2(0, -170.0 * sin(PI * u) - 20.0 * (1.0 - u))
-			Pix.spr(c, "sack", p, 3)
+			Pix.spr(c, "sack", Arcs.at(m), 3)
 		elif m.get("star", false) and u > 0.5:
-			var k := (u - 0.5) * 2.0
-			var p: Vector2 = m["at"] + Vector2(120.0, -420.0) * (1.0 - k)
-			c.draw_line(p, p + Vector2(26, -92), Color(0.6, 0.8, 1.0, 0.5), 9.0)
+			var p := Arcs.at(m)
 			c.draw_circle(p, 11.0, Color(0.85, 0.95, 1.0))
 	if F["key"] == "observatory" and F["step"] in ["warm", "beam"] and F["beam"] != -1.0:
 		var d := Vector2.from_angle(F["beam"])
@@ -1302,6 +1307,14 @@ static func draw_high(g, c: CanvasItem) -> void:
 				far = k * 16.0
 				break
 		var b: Vector2 = from + d * far
+		var past: Array = F.get_or_add("past", [])
+		if F["step"] == "warm":
+			past.clear()
+		elif past.is_empty() or (past[-1][1] as Vector2).distance_to(b) > 1.0:
+			past.append([from + d * 14.0, b])
+			if past.size() > 26:
+				past.pop_front()
+		Arcs.glow(c, past)
 		if F["step"] == "warm":
 			c.draw_line(from, b, Color(1.0, 0.8, 0.4, 0.5), 3.0)
 		else:

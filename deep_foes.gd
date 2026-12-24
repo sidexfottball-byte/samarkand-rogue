@@ -265,6 +265,7 @@ static func _dev(g, e, dt: float, to: Vector2) -> void:
 				e.face = (j["dir"] as Vector2).angle()
 			if j["t"] > 0.85:
 				_to(e, "dash")
+				g.fx.smear.trail(g, e, "dev_rush", 230.0 if boss else 150.0, j["dir"], 1.3, 60.0 if boss else 34.0)
 		"dash":
 			var was: Vector2 = e.pos
 			var way := 610.0 * dt

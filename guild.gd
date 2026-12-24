@@ -638,6 +638,7 @@ static func _fighter(g, e, dt: float) -> void:
 		if e.windup <= 0.0:
 			e.windup = 0.0
 			e.swing = 0.3
+			g.fx.smear.stab(g, e, "fist", 66.0, (e.atk_dir as Vector2).angle(), 0.2)
 			if foe.pos.distance_to(e.pos) < 66.0:
 				_bump(g, foe, e.pos)
 		return
