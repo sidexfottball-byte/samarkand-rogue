@@ -47,8 +47,6 @@ var ghosts: Array = []              # тени переката: [поза, ме
 var by := ""                        # чем сейчас бьёт вор: "cut", "pierce", "blunt"…
 var fine := false                   # удар завершает серию
 var lvl = null
-var rolled := 0.0
-var tick := 0.0
 var off := false                    # замер скорости: всё считается как без эффектов
 
 
@@ -556,7 +554,7 @@ func roll(g) -> void:
 	for i in 4:
 		puff(h.pos + Vector2(r(-8, 8), r(-3, 2)), -h.roll_dir * r(30, 100) + Vector2(0, -10), 0.5, _dusty(g, h.pos), false)
 	stones(h.pos, 2, ground(g, h.pos), 0.35, -h.roll_dir, 0.8)
-	tick = 0.0
+	g.hero.dust_t = 0.0
 
 
 # выстрел: язык огня по стволу и дым, что долго висит
@@ -660,18 +658,23 @@ func _move(g, list: Array[Bit], dt: float) -> void:
 					b.p.x += sin(b.t * 9.0 + b.spin) * 22.0 * dt
 
 
-# то, что тянется следом: перекат, летящий огонь, пули
-func _trails(g, dt: float) -> void:
-	tick -= dt
+# перекат: пыль из-под ног и тающий след. Для друга зовёт net_acts.gd
+func rolling(g, dt: float) -> void:
 	var h = g.hero
+	h.dust_t -= dt
 	if h.roll_t > 0.0:
-		if tick <= 0.0:
-			tick = 0.045
+		if h.dust_t <= 0.0:
+			h.dust_t = 0.045
 			puff(h.pos + Vector2(r(-6, 6), r(-2, 3)), -h.roll_dir * r(10, 40), 0.42, _dusty(g, h.pos), false)
 			ghosts.append([g.hero_look.duplicate(), h.pos, 0.16])
-	elif rolled > 0.0 and not h.dead:
+	elif h.rolled > 0.0 and not h.dead:
 		ring_dust(h.pos, 5, 80.0, _dusty(g, h.pos))
-	rolled = h.roll_t
+	h.rolled = h.roll_t
+
+
+# то, что тянется следом: перекат, летящий огонь, пули
+func _trails(g, dt: float) -> void:
+	rolling(g, dt)
 	if g.lvl.key == "deep":
 		for f in g.deep.fires:
 			if not f.has("tail"):

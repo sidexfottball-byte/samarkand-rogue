@@ -6,7 +6,7 @@ extends RefCounted
 const Lanes := preload("res://lanes.gd")
 const Lvl := preload("res://level.gd")
 const TS := 48.0
-const PROTO := 13              # поменялись письма: поднять, старые копии не войдут
+const PROTO := 14              # поменялись письма: поднять, старые копии не войдут
 static var port := 27431       # игра (ENet); проверки берут другие, чтобы идти рядом
 static var seek_port := 27432  # «есть кто?» от друга
 const RATE := 0.05             # своя поза уходит 20 раз в секунду
@@ -17,7 +17,7 @@ const FLOOD := 300             # больше писем в секунду че�
 const BAD_MAX := 20
 const QUIET := 8.0             # столько друг может молчать: дальше считаем, что его нет
 enum {OFF, HOST, GUEST}
-enum Msg {HELLO = 1, WELCOME, REFUSE, READY, POSE, PROP, THING, HOME, CELL, MEN, STRIKE, REACH, NOISE, SHOT, DEN, ASK, GIVE, RESCUE, ROOM, SPARK, YARD, LIFE}
+enum Msg {HELLO = 1, WELCOME, REFUSE, READY, POSE, PROP, THING, HOME, CELL, MEN, STRIKE, REACH, NOISE, SHOT, DEN, ASK, GIVE, RESCUE, ROOM, SPARK, YARD, LIFE, DEED}
 enum Why {NONE, VERSION, BUSY, CLOSED}
 enum Place {STREET, HOUSE, DEEP, LAIR, AWAY, JAIL}
 const DIFFS := ["pickpocket", "shadow", "base"]
@@ -51,6 +51,7 @@ var swings := 0                    # счётчик своих ударов: д�
 var ghost_swings := -1
 var host_time := -1.0              # сколько прожил город хозяина, секунды
 var news := ""                     # что сказать в главном меню после пересборки сцены
+var pace := -1.0
 var wait_t := 0.0
 var quiet := 0.0
 var knock := {}                    # кто подключился, но ещё не назвался: сколько ему ждать
@@ -59,6 +60,7 @@ var deep = preload("res://net_deep.gd").new(self)        # общее подзе
 var den = preload("res://net_den.gd").new(self)          # общее логово, сундук и зиндан
 var yard = preload("res://net_yard.gd").new(self)        # дворы и лавки
 var show = preload("res://net_show.gd").new(self)        # движения друга и вещи в его руках
+var acts = preload("res://net_acts.gd").new(self)        # супер, выстрелы, пинок и боль друга
 var life = preload("res://net_life.gd").new(self)        # люди в скандале, их слова, брошенное копьё, баня и мухи
 var me = null                      # свой вор, пока на его месте чужой
 var swapped := false               # сейчас на месте своего вора стоит чужой
@@ -529,6 +531,8 @@ func _read(g, peer: ENetPacketPeer, data: PackedByteArray) -> void:
 				good = there and deep.on_room(g, l)
 			Msg.SPARK:
 				good = there and deep.on_spark(g, l)
+			Msg.DEED:
+				good = there and acts.on_deed(g, l)
 			Msg.RESCUE:
 				good = there and den.on_rescue(g, l)
 			Msg.YARD:
@@ -761,7 +765,7 @@ func _on_pose(g, l: Letter) -> bool:
 	if ghost_at.get("place", -1) != place or ghost_at.get("home", 0) != home:
 		trail = []            # вошёл в дверь: не тянуть его через весь город
 	ghost_at = {"place": place, "home": home, "worn": {"body": WORN[coat], "head": "doppi" if bits & Bit.DOPPI else ""}, "dress": g.Dress.SETS.keys()[gown]}
-	trail.append([Time.get_ticks_msec() * 0.001, pos, face])
+	trail.append([now(), pos, face])
 	if trail.size() > 40:
 		trail.pop_front()
 	if place == Place.STREET:
@@ -812,10 +816,15 @@ func _on_pose(g, l: Letter) -> bool:
 	h.roll_dir = Vector2.from_angle(face)
 	if ghost_swings >= 0 and swung != ghost_swings and seen_by(g) and not self.life.swing:      # у броска копья свой след
 		as_ghost(g, func():
-			g.fx.smear.hero(g, g._weapon_def(), h.spin)
-			g._sfx(g.ears.swing(g._weapon_def()), null, 0.0, 0.08))
+			g._strike_fx(g._weapon_def(), h.spin)
+			g._sfx(g.ears.swing(g.WEAPONS["staff"] if g.Combos.clubbing(h) else g._weapon_def()), null, 0.0, 0.08))
 	ghost_swings = swung
 	return true
+
+
+# часы для точек друга. Съёмка двух окон кадр в кадр ведёт их сама (tools/net_moves.gd)
+func now() -> float:
+	return pace if pace >= 0.0 else Time.get_ticks_msec() * 0.001
 
 
 func _move_ghost(g, dt: float) -> void:
@@ -828,7 +837,7 @@ func _move_ghost(g, dt: float) -> void:
 	h.roll_t = maxf(0.0, h.roll_t - dt)
 	if h.dead:
 		h.dead_t += dt
-	var at := Time.get_ticks_msec() * 0.001 - LAG
+	var at := now() - LAG
 	while trail.size() > 1 and trail[1][0] <= at:
 		trail.pop_front()
 	if h.roll_t > 0.0 and h.dodge == "rush":
@@ -843,6 +852,7 @@ func _move_ghost(g, dt: float) -> void:
 	else:
 		h.pos = a[1]
 		h.face = a[2]
+	acts.tick(g, dt)
 	# шаги друга слышно, если он рядом
 	if h.moving and not h.sneaking and seen_by(g) and int(h.t * 3.0) != int((h.t - dt) * 3.0):
 		as_ghost(g, func(): g.ears.hero_step(g))
@@ -859,7 +869,7 @@ func seen_by(g) -> bool:
 
 # на время дела чужой вор встаёт на место своего: весь код рисования вора годится и для него
 func as_ghost(g, what: Callable) -> void:
-	var mine := [g.hero, g.worn, g.hero_look, g.hero_drag, g.aim_at, g.kit, g.wanted, g.wanted_t, g.ever_chase, g.shake, g.noise_vis, g.dress.on]
+	var mine := [g.hero, g.worn, g.hero_look, g.hero_drag, g.aim_at, g.kit, g.wanted, g.wanted_t, g.ever_chase, g.shake, g.noise_vis, g.juice.kick, g.hit_pause, g.dress.on]
 	swapped = true
 	me = g.hero
 	g.wanted = ghost_at.get("wanted", false)
@@ -867,6 +877,7 @@ func as_ghost(g, what: Callable) -> void:
 	g.worn = ghost_at["worn"]
 	g.dress.on = ghost_at.get("dress", "thief")
 	g.kit = ghost_at["kit"]
+	g.hero_look = ghost.show.get("look", g.hero_look)
 	g.hero_drag = null
 	g.aim_at = ghost.pos + Vector2.from_angle(ghost.face) * 300.0
 	what.call()
@@ -882,6 +893,8 @@ func as_ghost(g, what: Callable) -> void:
 	g.ever_chase = mine[8]
 	g.shake = mine[9]
 	g.noise_vis = mine[10]
+	g.juice.kick = mine[11]
+	g.hit_pause = mine[12]
 	swapped = false
 
 
@@ -919,6 +932,7 @@ func draw_ghost(g) -> void:
 func draw_over(g, c: CanvasItem) -> void:
 	if not seen_by(g):
 		return
+	as_ghost(g, func(): g.Feats.Art.marks(g, c))
 	var f := ThemeDB.fallback_font
 	var w := f.get_string_size(friend_name, HORIZONTAL_ALIGNMENT_LEFT, -1, 15).x
 	g._ink(c, f, ghost.pos + Vector2(-w * 0.5, -104 if ghost.ride == null else -216), friend_name, HORIZONTAL_ALIGNMENT_LEFT, -1.0, 15, Color("7ee0ff"))

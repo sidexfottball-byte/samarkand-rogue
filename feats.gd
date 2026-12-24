@@ -369,7 +369,6 @@ static func strike(g) -> bool:
 	var dmg: int = int(f.get("dmg", 1)) + g.smithy.edge(g)
 	if g._starving():
 		dmg = maxi(1, dmg - 1)
-	g.net.swings += 1
 	g.fx.by = g.fx.way(def)
 	g.fx.fine = true
 	if f["how"] != "hush":
@@ -560,7 +559,6 @@ static func _dash(g, w: String, f: Dictionary, aim: Vector2) -> void:
 	h.dash = {"w": w, "past": [], "from": h.pos, "cut": []}
 	h.atk_cd = float(g._weapon_def()["cd"]) + 0.15
 	h.primed = false
-	g.net.swings += 1
 	g._sfx(g.ears.swing(g._weapon_def()), null, 0.0, 0.08)
 	Art.dash(g, w, f, dir)
 
@@ -637,7 +635,6 @@ static func _pounce_land(g) -> void:
 	var f: Dictionary = LIST[h.pounce["w"]]
 	var e = h.pounce["e"]
 	h.pounce = {}
-	g.net.swings += 1
 	Art.claw_land(g)
 	if e == null or e.dead or e.pos.distance_to(h.pos) > 92.0:
 		return
@@ -663,7 +660,6 @@ static func _hold(g, w: String, dt: float) -> void:
 			h.lash_t -= dt
 			if h.lash_t <= 0.0:
 				h.lash_t = 0.34
-				g.net.swings += 1
 				g._sfx("sw_heavy", null, -3.0, 0.08)
 				g._sfx("chain", null, -4.0)
 				g._noise(h.pos, 3.4, true)
@@ -704,7 +700,6 @@ static func _whirl_end(g) -> void:
 	h.feat = ""
 	h.primed = false
 	h.atk_cd = 0.7
-	g.net.swings += 1
 	g._sfx("sw_heavy", null, 0.0, 0.05)
 	g._noise(h.pos, 5.0, true)
 	_whirl_hit(g, r + 10.0, 2, 560.0)
@@ -734,6 +729,7 @@ static func _hurl_step(g, dt: float) -> void:
 			q["hit"] = e
 			q["far"] = maxf(30.0, at.distance_to(h.pos))
 			q["t"] = q["dur"] * 0.5
+			g.net.acts.tell(g, "caught", "kisten", at, q["far"])
 			g.fx.by = "blunt"
 			g.fx.fine = true
 			land(g, e, int(f["dmg"]) + g.smithy.edge(g), q["dir"], {"over": true, "stun": f["stun"], "push": 420.0})
@@ -758,30 +754,17 @@ static func _shoot(g, w: String, f: Dictionary, dmg: int) -> void:
 	if dir.is_zero_approx():
 		dir = Vector2.from_angle(h.face)
 	h.fired = true
+	Art.fire(g, dir, true)
 	var lift: float = g.SHOT_LIFT
 	var shot := func(d: Vector2, kind: String, fast: float, life: float) -> void:
 		g.projs.append({"pos": h.pos + d * 16.0, "vel": d * fast, "dmg": dmg, "own": "hero", "kind": kind, "life": life, "lift": lift, "feat": w, "past": [], "pierced": null})
 	match w:
 		"bow":
 			shot.call(dir, "arrow", 1080.0, 1.3)
-			g._sfx("bow", null)
-			g.fx.twang(h.pos + Vector2(0, -lift) + dir * 24.0, dir.angle())
 		"crossbow":
 			shot.call(dir, "bolt", 1120.0, 1.1)
-			g._sfx("crossbow", null, 0.0)
-			g.juice.bump(dir, -5.0)
-			g.fx.twang(h.pos + Vector2(0, -lift) + dir * 34.0, dir.angle())
 		_:
 			var wide: bool = w == "scatter"
-			var muzzle: Vector2 = g._hand(g._hero_style(), "smooth_blast" if wide else "smooth_fire", 12, h.face, h.pos) + dir * (40 if wide else 63) * Pix.ARM
-			g.juice.sparks(muzzle, dir.angle(), 30, Color("ffb747"), 1.4)
-			g.juice.star(muzzle, 64.0)
-			g.fx.muzzle(muzzle, dir.angle(), wide)
-			g.fx.muzzle(muzzle + dir * 14.0, dir.angle(), wide)
-			g.fx.smoke(muzzle, 7, Color(0.75, 0.70, 0.66, 0.6), 18.0, 40.0)
-			g._flash(muzzle, 380.0, 1.6, 0.18, Color(1.0, 0.74, 0.40))
-			g._sfx("gun", null, 2.0)
-			g.juice.bump(dir, -12.0)
 			h.kb = -dir * (520.0 if wide else 220.0)
 			if wide:
 				for n in 7:

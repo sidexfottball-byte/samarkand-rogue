@@ -43,7 +43,7 @@ const LIST := {
 	"blade_sabre": [{"m": "rise", "how": "rise"}, {"m": "slash", "how": "wide"}, {"m": "chop", "how": "chop"}],
 	"blade_star": [{"m": "slash", "how": "wide"}, {"m": "rise", "how": "rise"}, {"m": "wheel", "how": "round"}],
 	# стрельба: стоя, с колена или от бедра, и ложей вплотную
-	"bow": [{"m": "drawbow", "how": "shot"}, {"m": "bow_low", "how": "shot"}, {"m": "slash", "how": "wide", "club": true}],
+	"bow": [{"m": "drawbow", "how": "shot"}, {"m": "bow_low", "how": "shot"}, {"m": "twin_l", "how": "back", "club": true}],
 	"crossbow": [{"m": "loose", "how": "shot"}, {"m": "gun_low", "how": "shot"}, {"m": "butt", "how": "rise", "club": true}],
 	"matchlock": [{"m": "fire", "how": "shot"}, {"m": "gun_low", "how": "shot"}, {"m": "butt", "how": "rise", "club": true}],
 	"scatter": [{"m": "blast", "how": "shot"}, {"m": "hip", "how": "shot"}, {"m": "butt", "how": "rise", "club": true}],
@@ -313,7 +313,7 @@ static func draw(g, front: bool) -> void:
 	if w in PAIR and not two.is_empty() and h.torch != 2 and two[1] == front:
 		Pix.held(c, spr, two[0], turn(g, "l", t, Feats.Art.pair(g, true)))
 		if way.get("lead", "") == "l":
-			Feats.Art.tip = Pix.tip
+			h.tip = Pix.tip
 	if near != front:
 		return
 	var a := turn(g, "r", t, rest)
@@ -343,7 +343,7 @@ static func draw(g, front: bool) -> void:
 			if h.move == "butt":
 				Pix.tip = hand - Vector2.from_angle(a) * 40.0
 	if way.get("lead", "") != "l":
-		Feats.Art.tip = Pix.tip
+		h.tip = Pix.tip
 
 
 # цепь и груз: на замахе отстают от руки, на ударе вытягиваются, потом повисают
@@ -378,7 +378,7 @@ static func _pouch(c: CanvasItem, hand: Vector2, a: float) -> void:
 static func _whip(g, c: CanvasItem, hand: Vector2, t: float, a: float) -> void:
 	var h = g.hero
 	Pix.held(c, "whip", hand, a)
-	if not Feats.Art.lash.is_empty():
+	if not h.lash.is_empty():
 		Feats.Art._lasso(c, h, hand)
 		return
 	var far := float(g._weapon_def()["range"])
@@ -409,6 +409,7 @@ static func _whip(g, c: CanvasItem, hand: Vector2, t: float, a: float) -> void:
 
 # оружие раскручивают над головой: два лёгких кольца до самого удара
 static func whirl(g, h, w: String, r: float, dur: float) -> void:
+	g.net.acts.tell(g, "whirl", w, Vector2.ZERO, dur)
 	var s := side(h, "twirl")
 	for i in 2:
 		g.fx.smear.swing(g, h, w, r, h.face + i * PI, TAU * 0.8, s, dur * 0.34, 62.0, dur * (0.08 + 0.17 * i))

@@ -334,6 +334,22 @@ func _show_guest() -> void:
 	await load("res://tools/net_moves.gd").new(self).show_guest()
 
 
+func _fight_host() -> void:
+	await load("res://tools/net_moves.gd").new(self).fight_host()
+
+
+func _fight_guest() -> void:
+	await load("res://tools/net_moves.gd").new(self).fight_guest()
+
+
+func _duet_host() -> void:
+	await load("res://tools/net_moves.gd").new(self).duet()
+
+
+func _duet_guest() -> void:
+	await load("res://tools/net_moves.gd").new(self).duet()
+
+
 func _peace_host() -> void:
 	await load("res://tools/net_peace.gd").new(self).host()
 

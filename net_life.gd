@@ -315,5 +315,6 @@ func draw_friend(g) -> void:
 	net.as_ghost(g, func():
 		if not g.Bath.draw_hero(g) and not g.Meals.draw_hero(g):
 			g._draw_hero()
+			g.hero.show["look"] = g.hero_look.duplicate()      # что нарисовано: по нему встают дуги и концы оружия (net_acts.gd)
 		if g.hero.hide == null:
 			g.Wash.draw(g, g.world))
