@@ -17,7 +17,7 @@ const FLOOD := 300             # больше писем в секунду че�
 const BAD_MAX := 20
 const QUIET := 8.0             # столько друг может молчать: дальше считаем, что его нет
 enum {OFF, HOST, GUEST}
-enum Msg {HELLO = 1, WELCOME, REFUSE, READY, POSE, PROP, THING, HOME, CELL, MEN, STRIKE, REACH, NOISE, SHOT, DEN, ASK, GIVE, RESCUE, ROOM, SPARK, YARD, LIFE, DEED}
+enum Msg {HELLO = 1, WELCOME, REFUSE, READY, POSE, PROP, THING, HOME, CELL, MEN, STRIKE, REACH, NOISE, SHOT, DEN, ASK, GIVE, RESCUE, ROOM, SPARK, YARD, LIFE, DEED, BOSS}
 enum Why {NONE, VERSION, BUSY, CLOSED}
 enum Place {STREET, HOUSE, DEEP, LAIR, AWAY, JAIL}
 const DIFFS := ["pickpocket", "shadow", "base"]
@@ -62,6 +62,7 @@ var yard = preload("res://net_yard.gd").new(self)        # дворы и лав�
 var show = preload("res://net_show.gd").new(self)        # движения друга и вещи в его руках
 var acts = preload("res://net_acts.gd").new(self)        # супер, выстрелы, пинок и боль друга
 var life = preload("res://net_life.gd").new(self)        # люди в скандале, их слова, брошенное копьё, баня и мухи
+var boss = preload("res://net_boss.gd").new(self)        # зал босса на двоих
 var me = null                      # свой вор, пока на его месте чужой
 var swapped := false               # сейчас на месте своего вора стоит чужой
 var world = preload("res://net_world.gd").new(self)      # общие вещи, дома и утро
@@ -242,6 +243,7 @@ func _forget_friend() -> void:
 	deep.drop()
 	yard.drop()
 	life.drop()
+	boss.drop()
 
 
 func guest() -> bool:
@@ -332,6 +334,7 @@ func tick(g, dt: float) -> void:
 	den.tick(g, dt)
 	yard.tick(g, dt)
 	life.tick(g, dt)
+	boss.tick(g, dt)
 	if far == null:
 		return
 	if guest():
@@ -539,6 +542,8 @@ func _read(g, peer: ENetPacketPeer, data: PackedByteArray) -> void:
 				good = there and yard.on_yard(g, l)
 			Msg.LIFE:
 				good = there and life.on_life(g, l)
+			Msg.BOSS:
+				good = there and boss.on_boss(g, l)
 	if not good:
 		_blame(peer, 1)
 

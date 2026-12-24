@@ -207,4 +207,86 @@ def owl(anim, t, k, n):
 
 SCALE = 13
 OWL = {"idle": 8, "fly": 8, "glare": 6, "call": 8, "dizzy": 6, "lie": 4}
+# ---------- Кара-Буран, чёрная буря: чудище, что ходило в шкуре атамана ----------
+MURK, SOOT, DUST, SAND, GOLDS = map(rgb, ("75556a", "3e2c42", "a0704e", "dca264", "f6d294"))
+COAT, WOOL, FACE, BEARD, SASHR = map(rgb, ("7c7a78", "98928a", "c08a62", "8a3424", "b03a30"))
+
+def buran(anim, t, k, n):
+    a = 2 * pi * k / max(1, n); m = Mesh(); G = 1.0
+    # поза: рост, наклон, поворот тела, высота, пасть, правая и левая кисть (вбок, вперёд, вверх), смерч: ширина и скорость
+    lean, yaw, z, jaw, fat, man, sway = .32, 0.0, 1.2 * sin(a), .25, 1.0, 0.0, .10 * sin(a)
+    R, L = np.array([25.0, 9.0, 15.0 + 1.5 * sin(a)]), np.array([25.0, 6.0, 17.0 - 1.5 * sin(a)])
+    if anim == "glide": lean = .62; z = 2 + 1.5 * sin(2 * a); R = np.array([22.0, -6 + 3 * sin(a), 22.0]); L = np.array([22.0, -8 - 3 * sin(a), 24.0]); sway = .2 * sin(a); fat = .9
+    elif anim == "wind": lean = .10; yaw = -.55; z = -4 + .7 * (k % 2); jaw = .8; R = np.array([24.0, -20.0, 58.0 + k % 2]); L = np.array([12.0, 27.0, 26.0]); fat = 1.15
+    elif anim == "dash": lean = 1.12; z = 5 + 1.0 * sin(a); jaw = 1.0; R = np.array([9.0, 46.0, 24.0 + 2 * sin(a)]); L = np.array([12.0, 44.0, 19.0 - 2 * sin(a)]); fat = .75
+    elif anim == "spin": lean = .15; yaw = 2 * pi * k / n; z = 1; jaw = .9; R = np.array([42.0, 6.0, 30.0]); L = np.array([42.0, -4.0, 34.0]); fat = 1.3
+    elif anim == "dizzy": lean = .95; z = -6 + 1.5 * sin(a); jaw = .1; R = np.array([13.0, 31.0, 5.0]); L = np.array([15.0, 28.0, 5.0]); sway = .35 * sin(a); fat = .8
+    elif anim == "burst":                                             # согнулся человек, хрустнул, и вылезло
+        G = float(keys(t, (0, .50), (.25, .54), (.52, 1.10), (.66, .97), (1, 1))); man = float(keys(t, (0, 1), (.28, 1), (.46, 0), (1, 0))); up = float(keys(t, (0, 0), (.24, 0), (.5, 1), (.85, 1), (1, .55)))
+        lean = float(keys(t, (0, .35), (.25, .8), (.52, -.12), (.85, -.05), (1, .25))); jaw = float(keys(t, (0, 0), (.4, .4), (.58, 1.15), (1, .7))); fat = mix(.5, 1.25, up); z = 0.0
+        R = np.array([mix(8, 37, up), mix(9, 8, up), mix(12, 63, up)]); L = np.array([mix(8, 37, up), mix(9, 4, up), mix(12, 60, up)]); sway = .10 * (-1) ** k * (1 if t < .4 else .3)
+    elif anim == "fall":                                              # осыпается песком
+        G = float(keys(t, (0, 1), (.3, .95), (1, .22))); lean = float(keys(t, (0, -.1), (.3, .5), (1, 1.3))); jaw = float(1 - t); fat = 1 + .5 * t; z = 0; R = np.array([20 + 12 * t, 14.0, mix(40, 5, ease(t * 1.6))]); L = np.array([20 + 12 * t, 6.0, mix(46, 5, ease(t * 1.3))])
+    claw = float(keys(t, (0, 0), (.12, 0), (.30, .7), (.5, 1), (1, 1))) if anim == "burst" else 1.0
+    Ry = rz(-yaw); Rb = Ry @ ry(sway) @ rx(lean); O = v3(0, 0, 27 * G + z); r_ = lambda r: [q * G for q in r] if isinstance(r, (list, tuple)) else r * G
+    at = lambda x, f, h: O + Rb @ v3(-x, -f, h) * G; hand = lambda x, f, h: Ry @ v3(-x, -f, 0) * G + v3(0, 0, h * G + z * .5)
+    line = lambda p, r, c, part, **kw: m.tube(p, r if isinstance(r, (list, tuple)) else [r] * len(p), c, part, n=kw.pop("n", 9), **kw)
+    # смерч вместо ног: ленты песка, внизу тоньше
+    if man < .6:
+        tilt = Ry @ v3(0, -1, 0) * (-9 * min(1.0, max(0.0, lean)) if anim in ("glide", "dash") else 0)
+        flat = mix(1, .25, ease(t * 1.2)) if anim == "fall" else 1.0
+        for b in range(17):
+            u = b / 16; h = mix(1.6, 31, u ** .9) * G * flat; rr = mix(7.0, 21.0, u ** .75) * fat * (G if anim != "fall" else 1) * (1 + .10 * sin(b * 2.7)); ph = -a * (1 if b % 3 else 2) + b * 2.4; c0 = tilt * (1 - u) + v3(1.6 * cos(ph + 1), 1.2 * sin(ph + 1), 0) * (1 - u)
+            col = (DUST, SAND, SOOT, GOLDS, tone(DUST, -.2), SAND)[b % 6]; q = np.linspace(0, 2 * pi * (.36 + .10 * (b % 3)), 12); big = 3.3 if b % 6 != 3 else 2.2
+            line([c0 + v3(rr * (1 - .22 * i / 11) * cos(ph + w), rr * .92 * (1 - .22 * i / 11) * sin(ph + w), h + 4.6 * i / 11 * flat - 1.5) for i, w in enumerate(q)], [max(.25, big * sin(pi * (i + .5) / 12.2) ** .8) for i in range(12)], col, LEG_R if b % 2 else LEG_L, n=8)
+        if anim == "fall" and t > .3: m.ball(v3(0, 0, 0), (26 * t, 22 * t, 7.5 * t), DUST, SASH, n=16); m.ball(v3(3, -4, 1.5), (17 * t, 14 * t, 7.5 * t), SAND, SASH, n=14)
+        m.tube([v3(0, 0, .8) + tilt, v3(0, 0, 12 * G) + tilt * .6, v3(0, 0, 30 * G + z)], r_([4.5, 8.5, 12.0]), tone(SOOT, .02), SASH, n=14)
+        for b in range(9): w = -a * (1 if b % 2 else 2) + b * 2.4; h = 4 + (b * 7) % 27; d = (21 + b % 4 * 4.0) * mix(.7, 1.1, h / 30) * fat; m.ball(tilt * (1 - h / 30) + v3(d * cos(w), d * .9 * sin(w), h * G), (1.5, 1.3, 1.2) if b % 3 else (1.9, 1.9, .8), (DUST, GOLDS, SAND)[b % 3], GEAR, n=5)
+    else:
+        for s, part in ((1, LEG_R), (-1, LEG_L)): line([v3(-s * 5, 1, 26 * .9), v3(-s * 6, -3, 13), v3(-s * 6, 1, 3)], [6.0, 5.0, 4.0], SOOT * 1.3, part, n=10); m.ball(v3(-s * 6, -2, 2.4), (4.2, 6.2, 2.8), rgb("3a2c28"), part, n=9)
+    # туловище: узкий пояс, горб и плечи
+    m.tube([at(0, 0, -2), at(0, .5, 7), at(0, 2, 18), at(0, 2, 28), at(0, 0, 36)], r_([9.5, 10.0, 14.5, 16.5, 10.0]), np.array([SOOT, MURK, MURK, MURK, tone(MURK, -.2)]), TORSO, side=Rb @ v3(1, 0, 0), n=24, flat=.80)
+    m.ball(at(0, -6, 30), r_((14.0, 9.5, 10.5)), tone(MURK, -.15), TORSO, Rb, 13)
+    for i, h in enumerate((8, 13, 18.5, 24)):                         # рёбра, между ними жар
+        w = np.interp(h, [7, 18, 28], [8.0, 11.5, 12.5])
+        for s in (1, -1): line([at(s * 1.6, w * .98 + 1.8, h - 1.5), at(s * w * .62, w * .84 + 1.8, h + .8), at(s * w * 1.08, w * .22 + 1.0, h + 3.2)], r_([1.0, 1.7, .9]), SAND if i % 2 else DUST, GEAR, n=7)
+    line([at(0, 9.6, 6), at(0, 13.2, 14), at(0, 14.8, 23)], r_([.6, 1.7, .7]), EMBER, GLOW, n=7)
+    for q in range(6): h = 14 + 4.2 * q; b0 = at(0, -8.5 - 3.4 * sin(q / 5 * pi), h + 2); tuft(m, b0, b0 + Rb @ v3((-1) ** q * 1.5, 8.5, 4.5) * G, 3.4 * G, SAND if q % 2 else SOOT, HAIRS)
+    # лопнувшая куртка атамана на плечах и красный кушак
+    for s in (1, -1):
+        for q in range(4): w = .55 + q * .52; p0 = at(s * 14.5 * sin(w), 12 * cos(w) + 1, 31); flap = Rb @ v3(-s * (3.5 + q), -3.5 * cos(w), -13 - 2.5 * (q % 2)) * G + Ry @ v3(0, 3.0 * (lean if anim in ("glide", "dash") else 0) * 3, 1.5 * sin(a + q)); m.tube([p0, p0 + flap * .5 + Rb @ v3(-s * 2.2, 0, 0) * G, p0 + flap], r_([4.6, 4.2, .8]), np.array([COAT, COAT, tone(COAT, -.25)]), SASH if q % 2 else HAIRS, side=Rb @ v3(cos(w), s * sin(w), 0), n=8, flat=.32)
+        m.ball(at(s * 14.5, 1, 32), r_((7.6, 7.4, 6.4)), COAT, HAIRS if s > 0 else SASH, Rb, 11)
+    line([at(11.0 * cos(w), 9.6 * sin(w) + .6, 5 + 1.2 * sin(3 * w)) for w in np.linspace(0, 2 * pi, 21)], r_(2.6), SASHR, HAT, cap=False, n=8)
+    e = at(7, 8.5, 4); line([e, e + v3(-3, 2, -8) * G, e + v3(-6 - 3 * sin(a), 6, -14 + 2 * cos(a)) * G], r_([2.6, 2.4, .5]), SASHR, HAT, n=7)
+    # руки: длинные, на каждой по три сабли
+    for s, P, part in ((1, R, ARM_R), (-1, L, ARM_L)):
+        top = at(s * 15.0, 0, 31); h = hand(s * P[0], P[1], P[2]); pole = Ry @ v3(-s * .75, .75, -.15); el, h = body.bend(top, h, 24 * G, 25 * G, pole)
+        line([top, top * .5 + el * .5, el], r_([6.8, 5.6, 4.4]), MURK, part, n=11); line([el, el * .55 + h * .45, h], r_([4.8, 6.0, 4.0]), np.array([MURK, tone(MURK, .05), SOOT]), part, n=11)
+        tuft(m, el, el + unit(el - (top + h) * .5) * 8 * G, 3.0 * G, SAND, part)
+        for q in (.35, .6): p = el * (1 - q) + h * q; ax = unit(h - el); u1 = unit(np.cross(ax, v3(.3, .2, 1))); u2 = np.cross(ax, u1); line([p + (u1 * cos(w) + u2 * sin(w)) * 6.0 * G for w in np.linspace(0, 2 * pi, 11)], r_(1.3), DUST if q < .5 else SAND, GEAR, cap=False, n=6)
+        d = unit(h - el); fw = Ry @ v3(0, -1, 0); down = v3(0, 0, -1)
+        if anim in ("idle", "glide", "burst", "fall") and P[2] < 50: d = unit(d * .5 + fw * .5 + down * .35)
+        cr = unit(np.cross(d, v3(0, 0, 1)) + v3(1e-3, 0, 0)); bow = unit(fw * .5 + down * .8) if anim != "spin" else unit(np.cross(v3(0, 0, 1), d)) * s * -1
+        m.ball(h, r_((5.2, 5.2, 4.8)), SOOT, part, n=10)
+        for q in (-1, 0, 1) if claw > .05 else (): b0 = h + (d * 2.5 + cr * q * 3.8) * G; ln = (17.5 - 1.5 * abs(q)) * G * claw; m.tube([b0, b0 + d * ln * .45 + cr * q * 1.2 * G - bow * 1.6 * G, b0 + d * ln * .8 + cr * q * 1.4 * G, b0 + d * ln + bow * 3.4 * G], r_([2.1, 2.0, 1.4, .15]), np.array([DUST, BONE, BONE, v3(1, 1, .98)]), GEAR, n=8)
+    # голова: низко между плеч, четыре глаза, пасть до ушей, рога из закрученного песка
+    if man < .5:
+        hc = at(0, 13.5, 36 + 1.5 * jaw); Rk = Ry @ ry(sway * 1.5) @ rx(lean * .45 - .22 * jaw + (.35 if anim == "dizzy" else 0)); hp = lambda x, f, h: hc + Rk @ v3(-x, -f, h) * G
+        line([at(0, 2, 33), hc], r_([10.0, 8.0]), SOOT, HAIRS, n=12); m.ball(hc, r_((10.2, 10.0, 9.0)), MURK, HEAD, Rk, 15); m.ball(hp(0, 8, -1.5), r_((7.4, 6.4, 4.6)), tone(MURK, .10), HEAD, Rk, 12)
+        jp = lambda x, f, h: hc + Rk @ rx(.85 * jaw) @ v3(-x, -f, h) * G
+        m.ball(hp(0, 6, -5 - 3.5 * jaw), r_((6.4, 5.8, 2.0 + 3.6 * jaw)), EMBER if jaw > .5 else GUM, GLOW if jaw > .5 else GEAR, Rk, 10)
+        line([jp(-7.8, 1, -6), jp(-5.6, 9, -7.2), jp(0, 13.4, -7.4), jp(5.6, 9, -7.2), jp(7.8, 1, -6)], r_([2.6, 2.9, 3.1, 2.9, 2.6]), tone(MURK, -.1), HAIRS, n=9)
+        for x in (-5.4, -2.8, 0, 2.8, 5.4): f = 13.6 - .19 * x * x; line([hp(x, f, -3.8), hp(x * .97, f + .3, -8.4)], r_([1.35, .15]), BONE, GEAR, n=6); line([jp(x + 1.2, f - .9, -6.0), jp(x + 1.2, f - .4, -2.4)], r_([1.2, .15]), BONE, GEAR, n=6)
+        for s in (1, -1):
+            for x, f, h, r in ((4.3, 9.2, 3.0, 2.5), (7.8, 5.2, 5.0, 1.8)): m.ball(hp(s * x, f - .6, h), r_((r + 1.0, r + .4, r + .7)), INK, HAIRS, Rk, 8); m.ball(hp(s * x, f + .9, h), r_((r, r * .8, r * .72)), HOT, GLOW, Rk @ ry(s * .35), 8)
+            line([hp(s * 1.6, 11.0, 4.2), hp(s * 6.0, 9.4, 7.4), hp(s * 10.4, 4.0, 8.8)], r_([1.4, 2.3, 1.2]), SOOT, HAIRS, n=8)
+            w0 = [hp(s * 7, 0, 6), hp(s * 12.5, -3, 12), hp(s * 13, -8 - sin(a), 19), hp(s * 8, -12, 23.5 + sin(a))]; line(w0, r_([4.0, 3.6, 2.5, .2]), np.array([SOOT, DUST, SAND, GOLDS]), HAT, n=9)
+    # лицо атамана: было на голове, теперь болтается на плече пустой личиной
+    hung = at(-13.5, 17.0, 23); worn = at(0, 6, 40); c = worn * man + hung * (1 - man); g = mix(.95, 1.0 / G * 1.15, man) * G; Rm = Rb @ rx(-.8 * man) @ ry((1 - man) * .55 + .12 * sin(a) * (1 - man)); mp = lambda x, f, h: c + Rm @ v3(-x, -f, h) * g; deep = mix(.55, 1, man)
+    m.ball(c, (9.0 * g, 8.4 * g * deep, 9.4 * g), FACE, HEAD, Rm, 14); m.ball(mp(0, 2.2 * deep, -5.6), (8.0 * g, 7.4 * g * deep, 5.6 * g), BEARD, HAIRS, Rm, 12)
+    line([mp(8.6 * cos(w), 7.8 * deep * sin(w), 5.4) for w in np.linspace(0, 2 * pi, 17)], 4.0 * g, WOOL, HAT, cap=False, n=8); m.ball(mp(0, 0, 9), (8.2 * g, 7.4 * g * deep, 4.4 * g), COAT, HAT, Rm, 11)
+    for s in (1, -1): m.ball(mp(s * 3.6, 8.2 * deep, .2), (2.1 * g, 1.2 * g, 1.7 * g), HOT if man > .5 and t > .1 else INK, GLOW if man > .5 and t > .1 else HAIRS, Rm, 7); line([mp(s * 1.6, 8.8 * deep, 2.0), mp(s * 6.0, 7.4 * deep, 3.2)], .9 * g, BEARD, GEAR, n=6)
+    return m
+
+BURAN = {"idle": 8, "glide": 8, "wind": 4, "dash": 4, "spin": 8, "dizzy": 6, "burst": 12, "fall": 8}
 MOVES = {"idle": 8, "walk": 12, "run": 8, "aim": 4, "swipe": 9, "bite": 9, "howl": 8, "dizzy": 6, "sniff": 6, "lie": 6}

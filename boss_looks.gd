@@ -3,8 +3,9 @@ extends RefCounted
 # F2 возвращает прежних людей: тогда draw() отвечает «нет», и bosses.gd рисует по-старому.
 const Pix := preload("res://pix.gd")
 const Mob := preload("res://mob3d.gd")
-const KIND := {"registan": "hound", "observatory": "owl"}
-const BIG := {"hound": 1.0, "owl": 1.0}
+const KIND := {"registan": "hound", "observatory": "owl", "slums": "buran"}
+const BIG := {"hound": 1.0, "owl": 1.0, "buran": 1.0}
+const BORN := 1.3      # столько из атамана вылезает чудище
 
 
 static func on(key: String) -> bool:
@@ -20,8 +21,12 @@ static func warm(key: String) -> void:
 static func pose(g, F: Dictionary, e) -> Array:
 	var st: float = F["st"]
 	var t: float = g.time
+	if F["key"] == "slums" and F["over"] != "":
+		return ["fall", int(st * 9.0), false]
 	if F["over"] != "" and st > 0.2:
 		return ["lie", int(t * 4.0), true]
+	if F["key"] == "slums":
+		return _buran(F, e, st, t)
 	if F["key"] == "observatory":
 		return _owl(F, e, st, t)
 	match F["step"]:
@@ -62,8 +67,36 @@ static func _owl(F: Dictionary, e, st: float, t: float) -> Array:
 	return ["idle", int(t * 4.0), true]
 
 
+# чудище сидит в атамане: наружу после половины жизни, из дыма опять выходит человеком и лопается
+static func _buran(F: Dictionary, e, st: float, t: float) -> Array:
+	match F["step"]:
+		"slash": return ["wind", int(st * 14.0), true]
+		"lunge": return ["dash", int(st * 18.0), true]
+		"behind":
+			F["blow"] = "spin"
+			return ["burst", 3 + int((st - 0.2) / 0.4 * 7.0), false] if st < 0.58 else ["spin", int((st - 0.58) * 24.0), true]
+		"dizzy": return ["dizzy", int(st * 7.0), true]
+		"rest":
+			if F.get("howls", false):
+				return ["burst", int(st / BORN * 12.0), false]
+			if F.get("blow", "") == "spin" and st < 0.3:
+				return ["spin", 2 + int(st * 24.0), true]
+	if e.moving:
+		return ["glide", int(t * 12.0), true]
+	return ["idle", int(t * 9.0), true]
+
+
+# пока это человек, рисует bosses.gd
+static func hidden(F: Dictionary) -> bool:
+	if F["key"] != "slums":
+		return false
+	if not F.get("out", false):
+		return true
+	return (F["step"] == "behind" and F["st"] < 0.2) or (F["over"] != "" and F["st"] > 1.0)
+
+
 static func draw(g, F: Dictionary, e) -> bool:
-	if not on(F["key"]):
+	if not on(F["key"]) or hidden(F):
 		return false
 	var kind: String = KIND[F["key"]]
 	var c: CanvasItem = g.world
@@ -83,5 +116,10 @@ static func draw(g, F: Dictionary, e) -> bool:
 		c.draw_set_transform(at, 0.0, Vector2(1.0, 0.6))
 		for k in 3:
 			c.draw_circle(Vector2.ZERO, (70.0 - k * 20.0) * (0.8 + 0.5 * hot), Color(1.0, 0.72, 0.3, 0.07 * hot + 0.03))
+		c.draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+	if kind == "buran" and p[0] != "fall":      # пыль вокруг смерча, чтобы его было видно в тёмной берлоге
+		c.draw_set_transform(e.pos + Vector2(0, -6), 0.0, Vector2(1.0, 0.6))
+		for q in 4:
+			c.draw_circle(Vector2.ZERO, 118.0 - q * 22.0 + 5.0 * sin(g.time * 5.0 + q), Color(0.95, 0.68, 0.38, 0.075))
 		c.draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 	return Mob.draw(c, kind, p[0], p[1], e.pos + Vector2(0, 4), look, mod, p[2], BIG[kind])
