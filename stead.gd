@@ -7,7 +7,7 @@ const Pets := preload("res://pets.gd")
 const Mob := preload("res://mob3d.gd")
 const Art := preload("res://stead_art.gd")
 const KINDS := ["horn", "anvil", "kazan", "tandir", "larder", "bed", "trough", "trophy"]
-const REACH := 62.0
+const REACH := 78.0
 const PER_SHELF := 3
 const SPOTS := [Vector2(-66, 46), Vector2(70, 50), Vector2(-14, 78), Vector2(104, 92), Vector2(-104, 96), Vector2(44, 112)]
 
@@ -160,6 +160,7 @@ static func _trough(g, at: Vector2) -> Dictionary:
 	o["pos"] = at
 	o["r"] = REACH
 	o["kind"] = "trough"
+	o["fail"] = "Загон полон"
 	o["info"] = "в загоне %d из %d" % [g.pen.size(), g._pen_cap()]
 	return o
 
@@ -291,7 +292,7 @@ static func pick(g, list: Array) -> Dictionary:
 	var best := {}
 	var bd := 1.0
 	for o in list:
-		var d: float = g.hero.pos.distance_to(o["pos"]) / float(o.get("r", REACH))
+		var d: float = g.hero.pos.distance_to(o["pos"]) / (float(o["r"]) if o["kind"] in ["bed_plot", "animal", "exhibit"] else REACH)
 		if d < bd:
 			bd = d
 			best = o
