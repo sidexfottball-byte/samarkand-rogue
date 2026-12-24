@@ -116,6 +116,8 @@ static func of(g, w: Dictionary) -> String:
 # удар вора: радиус и раствор берём у самого оружия
 func hero(g, w: Dictionary, spin: bool) -> void:
 	var h = g.hero
+	if Combos.club_smear(g, self):
+		return
 	var id := of(g, w)
 	var reach := float(w["range"])
 	var arc := float(w["arc"])
