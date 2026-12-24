@@ -65,9 +65,11 @@ for l in ["base"] + CAPS:
             for (x, y), k in zip(*(lambda u, c: (u.tolist(), c.tolist()))(*np.unique(np.stack([ink(a)[q], ink(b)[q]], 1), axis=0, return_counts=True))): votes[d][x][y] += k
     clash = [c for c in fresh[l] & have if votes["noble"].get(c) and votes["noble"][c].most_common(1)[0][0] == c and np.abs(t[4, np.nonzero(ink(t[0]) == c)[0][0], :3].astype(int) - rgb(c)).max() > 8]
     add = sorted(fresh[l] - have); rows = np.zeros((14, len(add), 4), np.uint8); rows[..., 3] = 255; lost = 0
+    if not add: print(l, "новых красок нет"); continue
     C = np.array([rgb(c) for c in add]).reshape(-1, 3); rows[0, :, :3] = C
     for r, d in enumerate(ORDER, 1):
         known = {x: rgb(v.most_common(1)[0][0]) for x, v in votes[d].items()}
+        if not known: known = {x: t[r, i, :3].astype(int) for i, x in enumerate(ink(t[0]).tolist())}      # нарядов не снимали: сосед из самой таблицы
         K = np.array([rgb(x) for x in known]).reshape(-1, 3); V = np.array(list(known.values())).reshape(-1, 3)
         for i, c in enumerate(add):
             if c in known: rows[r, i, :3] = known[c]; continue
