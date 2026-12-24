@@ -672,4 +672,7 @@ static func fire(g, dir: Vector2, big: bool) -> void:
 			g._sfx("gun", null, 2.0 if big else 0.0)
 			g.juice.bump(dir, -12.0 if big else -7.0)
 		"sling":
-			if h.move != "lob": fx.smear.swing(g, h, "sling", 46.0, h.face - 0.6, 5.0, 1.0, 0.2, 52.0)
+			# сверху камень идёт через голову, снизу из-под колена
+			var low: bool = h.move == "lob"
+			if absf(cos(h.face)) > 0.4: fx.smear._start(g, h, "sling", 7 if low else 3, 58.0, h.face, 2.4, signf(cos(h.face)), 0.22, 34.0, 0.0)
+			else: fx.smear.swing(g, h, "sling", 46.0, h.face - 0.6, 3.2 if low else 5.0, 1.0, 0.2, 26.0 if low else 52.0)

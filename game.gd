@@ -6680,6 +6680,8 @@ func _hero_pose(style: String) -> Array:
 	elif h.atk_t > 0.0:
 		anim = "smooth_"+_atk_anim()
 		frame = clampi(roundi((1.0 - h.atk_t / h.atk_dur) * 24.0), 0, 24)
+		if anim in ["smooth_throw", "smooth_lob"] and frame < 12:      # рука уже над головой: бросок идёт прямо из раскрутки
+			frame = roundi(lerpf(3.0 if anim == "smooth_throw" else 5.0, 12.0, frame / 12.0))
 	elif h.fired and h.atk_cd>0 and _weapon_def().kind=="scatter" and h.pick==null and h.steal==null and h.carry==null:
 		anim = "smooth_prime"
 		frame = roundi(_prime_phase()*24)
