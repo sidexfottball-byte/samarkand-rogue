@@ -399,7 +399,7 @@ static func _series() -> void:
 					bare += 1
 			_ok("%s %s: кадры со слоем" % [w, anim], H.Grips.HAND.has(anim) and bare * 8 <= all.size() / 6 / wide, [bare, all.size() / 6 / wide])
 		_ready_with(w)
-		_tick(2)
+		h.carry = null
 		var act: Array = g._hero_pose("hero")
 		g.hero_look = ["hero", act[0], act[1], h.face]
 		_ok(w + ": в покое в руках", g.Holds.mine(g), g.hero_look)
