@@ -277,6 +277,7 @@ func _roofs(g) -> void:
 	robe_line = g.Robe.hang(g, LINE * TS, "lineblue")
 	g._prop("barrel", 2.6, 10.7, g._circ(16))
 	g._prop("urn", 6.9, 10.5, g._circ(12))
+	g._prop("lampstand", 4.4, 10.6, [[Vector2(0, -4), 10.0]], true)
 	g._prop("sack", 9.5, 4.8, g._circ(14))
 	g._prop("plant", 17.4, 9.6, g._circ(14))
 	g._prop("lampstand", 13.2, 4.6, [[Vector2(0, -4), 10.0]], true)

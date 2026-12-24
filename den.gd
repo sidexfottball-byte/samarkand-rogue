@@ -105,7 +105,7 @@ func lights(g, time: float) -> PackedVector4Array:
 
 func objects(g) -> Array:
 	var out := [_exit(g), _rug(g), _trunk(g),
-		{"kind": "lessons", "pos": DUMMY, "r": 58.0, "verb": "повторить уроки вора", "info": "пять комнат, ничего не теряешь",
+		{"kind": "lessons", "pos": DUMMY, "r": 58.0, "verb": "повторить уроки вора", "info": "шесть комнат, ничего не теряешь",
 			"act": func(): g.school.start(g), "keep": true, "solid": Rect2(DUMMY + Vector2(-18, -18), Vector2(36, 20))}]
 	# пока загона нет, звери живут здесь
 	if not g.Stead.has(g, "trough"):

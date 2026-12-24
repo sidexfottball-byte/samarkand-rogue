@@ -256,7 +256,7 @@ static func _climb(g, h, q: Dictionary, r: Dictionary) -> void:
 		return
 	_to(q, Phase.WALK)
 	h.face = 0.0 if q["from"] == 0 else PI
-	if not told and not g.tutor.tips.live(g) and not g.school.active:
+	if not told and not g.tutor.tips.live(g) and g.lvl.key != "school":
 		told = true
 		g._say("По канату: A и D. С правой кнопкой бегом, но можно сорваться. Пробел: спрыгнуть.", 5.0)
 

@@ -6,9 +6,9 @@ extends SceneTree
 const TS := 48.0
 const SAVE := "user://save.json"
 const HOST_SAVE := {"name": "Рустам", "runs": 5, "day_n": 4, "bank": 120, "diff": "shadow", "sling_start": true, "clock": 300.0,
-	"tutor": {"done": true, "step": 6, "school": true, "tips": {"known": ["robe"], "old": false, "quiet": false}}, "story": {"seen": ["prologue", "school_done", "fence_intro"]}, "seen": ["home", "bazaar"]}
+	"tutor": {"done": true, "step": 6, "school": true}, "story": {"seen": ["prologue", "school_done", "fence_intro"]}, "seen": ["home", "bazaar"]}
 const GUEST_SAVE := {"name": "Тимур", "runs": 2, "day_n": 9, "bank": 77, "diff": "pickpocket", "sling_start": true, "clock": 900.0,
-	"tutor": {"done": true, "step": 6, "school": true}, "story": {"seen": ["prologue", "school_done"]}, "seen": ["home"]}
+	"tutor": {"done": true, "step": 6, "school": true, "tips": {"known": ["robe"], "old": false, "quiet": false}}, "story": {"seen": ["prologue", "school_done"]}, "seen": ["home"]}
 var g
 var who := ""
 var pics := ""

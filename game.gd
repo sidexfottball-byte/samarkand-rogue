@@ -832,7 +832,7 @@ func _ready() -> void:
 			net.dress(self)
 			tutor.tips.visit()
 		else:
-			tutor.tips.begin()
+			tutor.tips.begin(not FileAccess.file_exists(save_path))
 			_load_save()
 	for a in OS.get_cmdline_user_args():
 		if a == "--lair":
@@ -1332,7 +1332,7 @@ var stock_inv: Array = []
 var stock_hand: Dictionary = {}  # донесённое оружие в руке не занимает ячейку сумки
 const CITIZEN_WARES := ["non", "samsa", "melon", "grapes", "plov"]      # вещи, донесённые до логова: идут с вором в следующий забег
 var tutor = preload("res://tutor.gd").new()
-var school = preload("res://school.gd").new()   # уроки Ходжи Салима: пять комнат перед первым делом
+var school = preload("res://school.gd").new()   # уроки Ходжи Салима: шесть комнат перед первым делом
 var pending_ending := ""
 
 
@@ -7467,7 +7467,7 @@ func draw_hud(c: CanvasItem) -> void:
 		hs = "Чужой халат: не подпускай близко"
 	if hs != "":
 		var hw := f.get_string_size(hs, HORIZONTAL_ALIGNMENT_LEFT, -1, 18).x
-		var hy := 104.0 if school.active else 83.0     # на уроке сверху слова Салима
+		var hy := 104.0 if lvl.key == "school" else 83.0     # на уроке сверху слова Салима
 		Frame.panel(c, Rect2(640 - hw / 2.0 - 16, hy, hw + 32, 33), 1.0, false)
 		c.draw_string(f, Vector2(0, hy + 23), hs, HORIZONTAL_ALIGNMENT_CENTER, 1280.0, 18, Color("cfe8ff"))
 	if blade_card_t > 0.0 and blade_card != "":

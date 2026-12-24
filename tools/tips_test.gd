@@ -190,7 +190,7 @@ static func run(game) -> Array:
 	V.away["water"] = true
 	U.restore(kept)
 	_ok("гость принёс домой", U.tips.known.has("water"))
-	V.begin()
+	V.begin(true)
 	_ok("новая игра", V.away.is_empty())
 	g.tutor.tips = was_tips
 	g.tutor.done = was_done

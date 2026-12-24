@@ -67,9 +67,10 @@ static var own := {}
 static var away := {}
 
 
-# новая игра: с чистого листа
-func begin() -> void:
-	away = {}
+# clean: сохранения ещё нет, вор начинает с чистого листа
+func begin(clean := false) -> void:
+	if clean:
+		away = {}
 	own = {"known": known, "old": old, "quiet": quiet}
 
 
