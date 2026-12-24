@@ -148,6 +148,27 @@ static func run(game) -> String:
 	g.enemies.clear()
 	_tick(700)
 	_ok("melt", fx.low.is_empty() and fx.high.is_empty(), [fx.low.size(), fx.high.size()])
+	# вору больно: красные края вспыхнули с нужной стороны и погасли, «Вспышки: нет» гасит совсем
+	var Pain = g.Pain
+	g.mode = "play"
+	g.god = false
+	g.hero.hp = 5
+	g.hero.inv_t = 0.0
+	g.hero.dead = false
+	g._hurt_hero(1, g.hero.pos + Vector2(80, 0))
+	var was: float = g.Opt.v["flash"]
+	g.Opt.v["flash"] = 0.0
+	Pain.screen(g)
+	_ok("pain_off", not Pain.rect.visible)
+	g.Opt.v["flash"] = 1.0
+	Pain.t = Pain.LONG
+	Pain.screen(g)
+	_ok("pain", Pain.rect.visible and Pain.power() > 0.9 and Pain.side.x > 0.9 and g.hero.hp == 4, [Pain.power(), Pain.side])
+	for i in 60:
+		Pain.t = maxf(0.0, Pain.t - 1.0 / 60.0)
+	Pain.screen(g)
+	_ok("pain_gone", not Pain.rect.visible)
+	g.Opt.v["flash"] = was
 	# каждое оружие и каждая рана проходят без ошибок
 	g.hero.pos = mid
 	for w in ["cut", "pierce", "axe", "blunt", "shield", "hook", "stone", "ball", ""]:

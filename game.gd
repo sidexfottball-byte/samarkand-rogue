@@ -701,6 +701,7 @@ const Guild := preload("res://guild.gd")
 const Vaults := preload("res://vaults.gd")
 const Bosses := preload("res://bosses.gd")
 const Suits := preload("res://suits.gd")
+const Pain := preload("res://pain.gd")
 const Needs := preload("res://needs.gd")             # жажда, бурдюк и вид голода
 const Dress := preload("res://dress.gd")
 var dress = Dress.new()                            # наряды по сюжету
@@ -4474,6 +4475,7 @@ func _hurt_hero(dmg: int, from: Vector2, shield := true) -> void:
 			return
 	stat["hits"] += 1
 	h.hurt_t = 0.28
+	Pain.hit(self, from)
 	_sfx("hurt", null, 0.0)
 	_fx_burst(h.pos + Vector2(0, -50), 8, Color("ff6a5a"), 140.0, 0.35)
 	if god:
@@ -7163,6 +7165,7 @@ func draw_vitals(c: CanvasItem, first_heart: Vector2) -> void:
 
 func draw_hud(c: CanvasItem) -> void:
 	Needs.screen(self)
+	Pain.screen(self)
 	if mode == "play" and streets.place != "street":
 		streets.draw_inside(self,c)
 		pause.draw(self, c)

@@ -1,7 +1,7 @@
 shader_type canvas_item;
 // Мах: клинок или кулак на миг становится толстой дугой своего цвета, потом дуга рвётся на лохмотья.
 // Считается по точкам пикселя игры, поэтому под любым углом остаётся честным пиксель-артом. Числа ставит smear.gd.
-uniform int mode = 0;              // 0 дуга, 1 укол, 2 толчок, 3 сверху вниз, 4 волна по кругу, 5 росчерк
+uniform int mode = 0;              // 0 дуга, 1 укол, 2 толчок, 3 сверху вниз, 4 волна по кругу, 5 росчерк, 6 след за бегущим
 uniform float reach = 100.0;       // докуда достаёт удар
 uniform float inner = 0.0;         // откуда начинается волна
 uniform float band = 24.0;         // толщина у головы маха
@@ -42,6 +42,7 @@ void fragment() {
 	vec3 ink = mix(deep.rgb, vec3(0.07, 0.05, 0.10), 0.6);
 	bool arc = mode == 0 || mode == 3;
 	bool hairs = false;
+	bool blade = mode < 4 || mode == 6;
 	vec3 strand = vec3(0.0);
 	float s = 0.0, u = 0.0, n = 0.0, edge = 9.0, along = 0.0, long = 1.0, across = 0.0;    // s: хвост 0, голова 1; u: внутри 0, снаружи 1
 	if (arc) {
@@ -97,6 +98,23 @@ void fragment() {
 		n = soft(round_ * 6.5 + seed * 3.0) * 0.6 + soft(vec2(r * 0.25, 0.0) + round_ * 14.0 + seed) * 0.4;
 		if (n < ph * 0.75 + 0.30) discard;
 		s = 1.0;
+	} else if (mode == 6) {
+		// след: у бегущего широкий, к месту старта сходит в нить. Светлый край с одной стороны, как у дуги
+		vec2 d = vec2(cos(mid), sin(mid));
+		vec2 q = vec2(dot(p, d), dot(p, vec2(-d.y, d.x)));
+		s = q.x / reach;
+		if (s < 0.0 || s > 1.0) discard;
+		long = reach;
+		along = q.x;
+		float cap = clamp((q.x - reach) / (band * 0.40) + 1.0, 0.0, 1.0);
+		float w = band * 0.5 * (0.06 + 0.94 * pow(s, 0.75)) * sqrt(1.0 - cap * cap);
+		q.y += sense * band * 0.22 * sin(s * PI);
+		if (abs(q.y) > w) discard;
+		across = q.y;
+		u = 0.5 - 0.5 * sense * q.y / max(w, 0.1);
+		edge = w - abs(q.y);
+		n = soft(vec2(q.y * 0.55 + seed * 7.0, along * 0.016 + seed * 3.0)) * 0.75 + soft(vec2(q.y * 1.3, along * 0.05 + seed)) * 0.25;
+		if (n > 0.40 + s * 0.75) discard;
 	} else {
 		vec2 d = vec2(cos(mid), sin(mid));
 		vec2 q = vec2(dot(p, d), dot(p, vec2(-d.y, d.x)));
@@ -117,7 +135,7 @@ void fragment() {
 		if (mode == 2) u = clamp((s - 0.45) / 0.55, 0.0, 1.0);
 		n = rag(q.y * 1.35, along * 0.9);
 	}
-	if (!hairs && mode < 4) {
+	if (!hairs && blade) {
 		// хвост растрёпан всегда, изнутри дуга рваная
 		if (n > 0.18 + s * 2.1) discard;
 		if (arc && u < 0.30 && n > 0.42 + u * 1.6) discard;
@@ -131,7 +149,7 @@ void fragment() {
 	}
 	vec4 c = u > 0.76 ? rim : (u > 0.36 ? body : deep);
 	if (arc && head > 0.0 && u < 1.0 - head) c = u > (1.0 - head) * 0.5 ? haft : deep;
-	if (mode < 4 && !hairs) {
+	if (blade && !hairs) {
 		// струи вдоль маха
 		if (n > 0.60 && u <= 0.76 && u > 0.36) c = mix(c, rim, 0.45);
 		if (n < 0.30 && u > 0.36) c = mix(c, deep, 0.5);
@@ -157,7 +175,7 @@ void fragment() {
 	}
 	if (edge < 1.5 && mode != 5) c.rgb = ink;
 	if (hairs) c.rgb = strand;
-	if (mode < 4) {
+	if (blade) {
 		vec2 z = (p - thief) / (own ? vec2(24.0, 42.0) : vec2(15.0, 34.0));
 		if (dot(z, z) < 1.0 && (hairs || u < (own ? 0.80 : 0.66))) discard;
 	}

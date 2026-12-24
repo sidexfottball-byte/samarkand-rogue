@@ -165,6 +165,51 @@ static func _trick(key: String) -> void:
 	_finish(key, "trick")
 
 
+# дуга своя у каждого и ровно по красной отметке, у рывка есть хвост
+static func _arcs() -> void:
+	var Arcs = B.Arcs
+	var sm = g.fx.smear
+	var kinds := {}
+	for key: String in B.LIST:
+		_enter(key)
+		g.cam_f = g.hero.pos - Vector2(640, 380)
+		g.cam = g.cam_f.round()
+		var e = B.F["e"]
+		e.pos = g.hero.pos + Vector2(60, 0)
+		var kind: String = Arcs.OF[key]
+		_ok("дуга %s" % key, sm.LOOK.has(kind) and not kinds.has(kind), kind)
+		kinds[kind] = true
+		for m: Dictionary in [{"kind": "cone", "at": e.pos, "dir": Vector2.LEFT, "len": 128.0, "half": 0.95}, {"kind": "circle", "at": e.pos, "r": 96.0}]:
+			for k in 3:
+				sm.clear()
+				var far: float = m.get("len", m.get("r", 0.0))
+				Arcs.swing(g, e, key, m)
+				_ok("мерка %s %s" % [key, m["kind"]], sm.list.any(func(q): return is_equal_approx(q["reach"], far) and (q["mode"] != 0 or is_equal_approx(q["span"], 1.9 if m["kind"] == "cone" else TAU * 0.98))) and sm.list.all(func(q): return q["reach"] <= far + 0.1), sm.list)
+		if key in ["registan", "slums", "palace"]:
+			sm.clear()
+			Arcs.rush(g, e, key, Vector2.LEFT, 0.5)
+			var tail: Array = sm.list.filter(func(q): return q.has("solid"))
+			_ok("рывок " + key, tail.size() == 1 and sm.LOOK.has(tail[0]["kind"]) and sm.list.size() >= 2, sm.list.size())
+			for k in 20:
+				e.pos.x -= 8.0
+				sm.step(1.0 / 60.0)
+			_ok("хвост тянется " + key, tail[0]["way"] > 140.0, tail[0]["way"])
+			for k in 16:
+				sm.step(1.0 / 60.0)
+			_ok("встал, хвоста нет " + key, not sm.list.any(func(q): return q.has("solid")))
+	sm.clear()
+	var bag := {"at": g.hero.pos, "bag": g.hero.pos + Vector2(-200, 0), "t": 0.0, "max": 1.0, "r": 60.0}
+	for k in 30:
+		bag["t"] += 1.0 / 60.0
+		Arcs.fly(g, bag)
+		sm.step(1.0 / 60.0)
+	_ok("хвост мешка", sm.list.any(func(q): return q["kind"] == "boss_bag" and q["way"] > 100.0), sm.list)
+	sm.clear()
+	g.houses.reset()
+	B.F = {}
+	B.lost = {}
+
+
 static func run(game) -> String:
 	g = game
 	B = g.Bosses
@@ -178,6 +223,11 @@ static func run(game) -> String:
 	g.jail = null
 	g.god = false
 	g.houses.reset()
+	g._new_run()
+	g.mode = "play"
+	seed(5)
+	g.hero.pets = []
+	_arcs()
 	g._new_run()
 	g.mode = "play"
 	seed(5)

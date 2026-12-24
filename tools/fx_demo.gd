@@ -176,7 +176,7 @@ func _arm(g, n: int) -> void:
 
 
 # лист врагов: каждый сам подходит и бьёт, вор стоит: --demo=fx:mobs:С,СКОЛЬКО
-const CROWD := ["guard", "watch", "shield", "gang:sabre", "gang:dagger", "gang:mace", "bare", "hound", "bones", "calf", "dev", "golem"]
+const CROWD := ["guard", "watch", "shield", "gang:sabre", "gang:dagger", "gang:mace", "bare", "hound", "bones", "calf", "dev", "golem", "spark", "marid"]
 const LOOK_AT := 84
 func _mob(g, n: int) -> void:
 	var id: String = CROWD[(from_ + n / LOOK_AT) % CROWD.size()]
@@ -191,11 +191,14 @@ func _mob(g, n: int) -> void:
 		h.hp = 5
 		var at: Vector2 = h.pos + Vector2(-150, -20)
 		var e
-		if id in ["bones", "calf", "dev", "golem"]:
+		if id in ["bones", "calf", "dev", "golem", "spark", "marid"]:
 			e = Foes.make(g, id, at, 3)
 			e.job["hop"] = 99.0
 			if id == "calf":
 				e.pos += Vector2(90, 0)
+			if id in ["spark", "marid"]:
+				e.pos += Vector2(-60, 0)
+				e.job["t"] = 1.2          # колдует почти сразу
 			if id == "golem":
 				Foes.Golem._to(e, "walk")
 		else:

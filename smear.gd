@@ -58,6 +58,21 @@ const LOOK := {
 	"foe_knife": ["ffe8d8", "b8a8b0", "74303c", "5a2a2a", 13.0, 0.0, 0.0, {"grain": FINE}],
 	"fist": ["ffd8a8", "d8905c", "8a4a38", "8a4a38", 27.0, 4.0, 0.0, {}],
 	"claw": ["fff4e0", "e0c8a8", "8a4a40", "7a5a48", 24.0, 0.0, 0.0, {"split": 3.0, "grain": FINE}],
+	# боссы (boss_arcs.gd): кошель на золотой цепи, холодная сабля стражи, рваный клинок атамана, звёзды, вязь эмира и её тень
+	"boss_purse": ["fff6c4", "f0b83c", "8a4a1c", "c88a34", 42.0, 7.0, 0.62, {"trait": 4, "grain": CLOD}],
+	"boss_captain": ["fff0d8", "8fa8d4", "34386a", "2a2c4a", 34.0, 0.0, 0.0, {"trait": 5}],
+	"boss_ataman": ["ffdcae", "dc5c38", "6a1a2c", "4a1a24", 31.0, 0.0, 0.0, {"split": 2.0, "grain": FINE}],
+	"boss_star": ["fffbe0", "8fa4ff", "2c2a78", "40308a", 30.0, 0.0, 0.0, {"trait": 3, "gem": "fff2b8"}],
+	"boss_emir": ["ffe9b0", "7a50b0", "20143c", "1a1030", 37.0, 0.0, 0.0, {"trait": 2, "gem": "ffc94a"}],
+	"run_captain": ["fff0d8", "9fb8e4", "4a5490", "2a2c4a", 50.0, 0.0, 0.0, {}],
+	"run_ataman": ["ffdcae", "e8683c", "8a2434", "4a1a24", 48.0, 0.0, 0.0, {}],
+	"run_emir": ["fff0c0", "7a50b0", "2a1850", "1a1030", 54.0, 0.0, 0.0, {"trait": 2, "gem": "ffc94a"}],
+	"boss_shade": ["d0bcff", "5a3f8c", "1c1230", "1c1230", 26.0, 0.0, 0.0, {"split": 3.0, "grain": FINE}],
+	"boss_bag": ["fff0c0", "c89a4c", "6a4424", "6a4424", 19.0, 0.0, 0.0, {"grain": CLOD}],
+	# рывок дэва и телёнка, огонь джиннов
+	"dev_rush": ["fff0c8", "ff9448", "a8341e", "a8341e", 78.0, 0.0, 0.0, {"split": 5.0, "trait": 6, "gem": "ffd070"}],
+	"flame": ["fff2c0", "ff9a38", "a02c20", "a02c20", 21.0, 0.0, 0.0, {"trait": 6, "gem": "ffe08a"}],
+	"flame_blue": ["f0ffff", "5ac8f4", "1f4a9a", "1f4a9a", 21.0, 0.0, 0.0, {"trait": 6, "gem": "d8fff0"}],
 	"bones": ["f2ffff", "8fd0e4", "2f5f8a", "5a7a8a", 27.0, 0.0, 0.0, {"trait": 6, "gem": "d8fff0"}],
 	# хвосты за тем, что летит
 	"arrow": ["fff2d8", "c89a64", "7a4a2c", "7a4a2c", 7.0, 0.0, 0.0, {"grain": FINE}],
@@ -164,6 +179,18 @@ func streak(g, p: Dictionary) -> void:
 		list[-1]["from"] = p["pos"]
 
 
+# хвост за тем, кто летит или мчится: растёт от места старта. У летящего по дуге в who есть dir
+func trail(g, who, kind: String, long: float, dir: Vector2, life: float, up := 0.0) -> void:
+	_start(g, who, kind, 6, long, dir.angle(), 1.0, 1.0 if dir.x >= 0.0 else -1.0, life, up, 0.0)
+	if not list.is_empty() and is_same(list[-1]["who"], who) and list[-1]["t"] == 0.0:
+		list[-1]["from"] = who.pos
+		list[-1]["solid"] = maxf(SOLID, life * 0.62)
+		list[-1]["way"] = 0.0
+		if who is Object:
+			# хвост начинается за спиной, а не поверх лица: бегущему вниз тело закрывает след
+			list[-1]["back"] = 10.0 + 46.0 * maxf(0.0, dir.y)
+
+
 # волна от удара: рваное кольцо
 func blast(g, at: Vector2, from: float, to: float, col: Color, life: float, wide: float, wait: float) -> void:
 	_start(g, {"pos": at}, "wave", 4, maxf(from, to), 0.0, 1.0, 1.0, life, 0.0, wait, col, wide * 2.3, from if from < to else to)
@@ -244,7 +271,7 @@ func _start(g, who, kind: String, mode: int, reach: float, a: float, span: float
 	if off or who == null or not g._in_view(who.pos, 60.0):
 		return
 	game = g
-	var top := mode >= 4                 # знак удара светится, оружие лежит под светом
+	var top := mode in [4, 5]                 # знак удара светится, оружие лежит под светом
 	var n := _node(g, top)
 	var q: Array = LOOK.get(kind, LOOK["sabre"])
 	var more: Dictionary = q[7]
@@ -293,25 +320,39 @@ func _place(q: Dictionary) -> void:
 	var m: ShaderMaterial = n.material
 	var t: float = q["t"]
 	var at: Vector2 = q["who"].pos - Vector2(0, q["up"]) + q.get("slip", Vector2.ZERO) * maxf(t, 0.0)
+	if q["who"] is Dictionary and q["who"].has("dir"):
+		q["a"] = (q["who"]["dir"] as Vector2).angle()
+		m.set_shader_parameter("mid", q["a"])
 	if q.has("from"):
 		# хвост летит за снарядом и не длиннее его пути
 		var path: Vector2 = q["who"].pos - q["from"]
-		var long := clampf(path.length(), 6.0, q["reach"])
+		var long := clampf(q.get("way", path.length()) - float(q.get("back", 0.0)), 6.0, q["reach"])
 		m.set_shader_parameter("reach", long)
-		at -= Vector2.from_angle(q["a"]) * long
+		at -= Vector2.from_angle(q["a"]) * (long + float(q.get("back", 0.0)))
 	n.position = (at / PX).round() * PX
 	if game != null:
 		m.set_shader_parameter("thief", game.hero.pos + Vector2(0, -34) - n.position)
 	n.visible = t >= 0.0
 	m.set_shader_parameter("grow", 1.0 if q.has("from") else clampf(0.62 + t / 0.045 * 0.38, 0.62, 1.0))
 	# сперва цельная, потом рвётся
-	m.set_shader_parameter("ph", clampf(t / q["life"], 0.0, 1.0) if q["mode"] >= 4 else 0.42 * t / SOLID if t < SOLID else 0.42 + 0.58 * (t - SOLID) / maxf(0.01, float(q["life"]) - SOLID))
+	var solid: float = q.get("solid", SOLID)
+	m.set_shader_parameter("ph", clampf(t / q["life"], 0.0, 1.0) if q["mode"] in [4, 5] else 0.42 * t / solid if t < solid else 0.42 + 0.58 * (t - solid) / maxf(0.01, float(q["life"]) - solid))
 
 
 func step(dt: float) -> void:
 	for i in range(list.size() - 1, -1, -1):
 		var q: Dictionary = list[i]
 		q["t"] += dt
+		if q.has("solid"):
+			# влетел или встал: хвост тут же рвётся
+			var here: Vector2 = q["who"].pos
+			var gone: float = here.distance_to(q.get("last", here))
+			q["way"] += gone
+			q["still"] = int(q.get("still", 0)) + 1 if gone < 0.4 else 0
+			q["last"] = here
+			if q["still"] == 3:
+				q["solid"] = minf(q["solid"], q["t"])
+				q["life"] = minf(q["life"], q["t"] + 0.16)
 		if q["t"] >= q["life"]:
 			_drop(i)
 		else:
