@@ -409,8 +409,8 @@ func losses() -> Array:
 	for a in h.pets:
 		if not a.get("own", false):
 			out.append(String(g.ANIMALS[a["kind"]]["name"]).to_lower())
-	if not h.runes.is_empty():
-		out.append("руны этой вылазки")
+	if g.runes.mark != null and g.runes.total() > g.runes.sum(g.runes.mark["bag"]) + g.runes.mark["body"].size() + g.runes.mark["arms"].values().reduce(func(a, b): return a + b.size(), 0):
+		out.append("руны, что нашёл сегодня")
 	return out
 
 

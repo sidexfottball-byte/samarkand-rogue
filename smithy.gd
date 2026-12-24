@@ -21,7 +21,9 @@ const LIST := [
 	{"id": "chekan", "iron": 4, "wood": 2, "tip": "Срывает щит. Супер: страшный удар сверху"},
 	{"id": "flail", "iron": 5, "wood": 4, "tip": "Поверх щита. Супер: раскрутка вокруг себя"},
 ]
-const TOP := 2               # закалок у одного клинка, каждая +1 к удару
+const TOP := 3               # ступеней у оружия: каждая +1 к удару и слот под руну (runes.gd)
+const STEP_IRON := [2, 4, 6]
+const STEP_COINS := [60, 140, 280]      # столько кузнец берёт в городе, дома только железо
 
 var iron := 0                # железо дома
 var plan := false            # знает секрет булата
@@ -50,7 +52,7 @@ func restore(d) -> void:
 
 # прибавка к удару от закалки: только для своего железа в руке
 func edge(g) -> int:
-	return 0 if g._stolen_active() or g._blade_active() else int(temper.get(g.kit, 0))
+	return int(temper.get(g.runes.held(g), 0))
 
 
 # вернулся домой: железо и чертёж остаются, если вор не попался
@@ -70,10 +72,20 @@ func learn(g) -> void:
 # что можно сделать у наковальни: сковать новое или закалить своё
 func todo(g) -> Array:
 	var out: Array = LIST.filter(func(r): return not (r["id"] in g.kits_own))
-	for r in LIST:
-		var n := int(temper.get(r["id"], 0))
-		if r["id"] in g.kits_own and n < TOP:
-			out.append({"id": r["id"], "iron": 2 + 2 * n, "tip": "удар станет сильнее на 1", "temper": true})
+	for id in own(g):
+		var n := int(temper.get(id, 0))
+		if n < TOP:
+			out.append({"id": id, "iron": STEP_IRON[n], "tip": "ступень %d: удар +1 и слот под руну" % (n + 1), "temper": true})
+	return out
+
+
+# своё оружие, которое можно закалить: сперва то, что в руке
+static func own(g) -> Array:
+	var out: Array = g.kits_own + g.blades_own.keys()
+	var w: String = g.runes.held(g)
+	if w in out:
+		out.erase(w)
+		out.push_front(w)
 	return out
 
 
@@ -105,7 +117,7 @@ func anvil(g, spot: Vector2) -> Dictionary:
 		var r: Dictionary = left[pick % left.size()]
 		var known: bool = plan or not r.has("secret")
 		return {"kind": "anvil", "pos": spot, "r": 62.0, "solid": Rect2(spot + Vector2(-28, -18), Vector2(56, 20)), "id": r["id"],
-			"verb": ("закалить: " if r.has("temper") else "ковать: ") + String(g.KITS[r["id"]]["name"]).to_lower(),
+			"verb": ("закалить: " if r.has("temper") else "ковать: ") + g.runes.title(g, r["id"]).to_lower(),
 			"info": "%s · %s" % [_need(r), r["tip"]] if known else "нужен чертёж из Обсерватории",
 			"act": func(): return start(g, r, spot), "fail": "Не хватает материала" if known else "Нет чертежа",
 			"alt": "другое" if left.size() > 1 else "", "alt_act": func(): pick += 1}
@@ -119,7 +131,11 @@ func fire(g, spot: Vector2) -> Dictionary:
 		name = String(g.WEAPONS[g.hero.weapon["id"] if i == -2 else g.hero.inv[i]["id"]]["name"]).to_lower()
 	return {"kind": "melt", "pos": spot, "r": 56.0, "solid": Rect2(spot + Vector2(-26, -20), Vector2(52, 22)),
 		"verb": "переплавить: " + name if name != "" else "горн", "info": "железо: %d" % iron,
-		"act": func(): return melt(g), "done": "+1 железо", "fail": "Нужно чужое оружие"}
+		"act": func(): return melt(g), "done": "+1 железо", "fail": "Нужно чужое оружие",
+		"alt": "вынуть руну" if not g.runes.body.is_empty() or g.runes.arms.values().any(func(a): return not a.is_empty()) else "",
+		"alt_act": func():
+			var m: Dictionary = g.Masters.forge(g)
+			g.Masters.Talk.open(g, null, "Своя кузница", g._hero_style().trim_suffix("_torch"), m["line"], m["opts"])}
 
 
 # дерево на рукоять и камень на точило: со склада двора и логова
@@ -180,7 +196,7 @@ func strike(g, good: bool) -> void:
 		if again:
 			temper[id] = int(temper.get(id, 0)) + 1
 			g._sfx("quench", null, 0.0)
-			g.den.pop("Закалил: +%d" % int(temper[id]), at + Vector2(0, -120))
+			g.den.pop("Закалил: ступень %d, слот под руну открыт" % int(temper[id]), at + Vector2(0, -120))
 			g._save()
 			return
 		g.kits_own.append(id)

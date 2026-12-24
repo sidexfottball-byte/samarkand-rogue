@@ -6,7 +6,7 @@ extends RefCounted
 const Lanes := preload("res://lanes.gd")
 const Lvl := preload("res://level.gd")
 const TS := 48.0
-const PROTO := 18              # поменялись письма: поднять, старые копии не войдут
+const PROTO := 19              # поменялись письма: поднять, старые копии не войдут
 static var port := 27431       # игра (ENet); проверки берут другие, чтобы идти рядом
 static var seek_port := 27432  # «есть кто?» от друга
 const RATE := 0.05             # своя поза уходит 20 раз в секунду
@@ -731,10 +731,18 @@ func pose(g) -> PackedByteArray:
 	p.s.put_half(clampf(l.get("dist", 0.0), 0.0, 2000.0))
 	p.s.put_u8(swings & 255)
 	show.write(g, p.s)
+	p.s.put_u8(runes_of(g))      # руны в его оружии: ими окрашены удары
 	life.write(g, p.s)
 	if bits & Bit.RIDE:
 		deep.write_ride(p.s, h.ride)
 	return p.s.data_array
+
+
+static func runes_of(g) -> int:
+	var b := 0
+	for k in g.runes.ARMS.size():
+		b |= 1 << k if int(g.hero.runes.get(g.runes.ARMS[k], 0)) > 0 else 0
+	return b
 
 
 func _on_pose(g, l: Letter) -> bool:
@@ -758,9 +766,10 @@ func _on_pose(g, l: Letter) -> bool:
 	var fly := {"high": l.half(0.0, 401.0), "drop": l.half(0.0, 401.0), "n": Vector2.from_angle(l.half(-3.2, 3.2)), "t": Vector2.from_angle(l.half(-3.2, 3.2)), "k": l.half(0.0, 5.1), "dist": l.half(0.0, 2001.0)}
 	var swung := l.u8()
 	var act: Dictionary = show.read(g, l)
+	var lit := l.u8()
 	var thrown: Dictionary = self.life.read(l)
 	var ride: Dictionary = deep.read_ride(l) if bits & Bit.RIDE else {}
-	if not l.done() or place > Place.JAIL or gait > 11 or coat >= WORN.size() or gown >= g.Dress.SETS.size() or arm >= g.WEAPONS.size() or dodge >= DODGES.size() or act.is_empty() or thrown.is_empty():
+	if not l.done() or place > Place.JAIL or gait > 11 or coat >= WORN.size() or gown >= g.Dress.SETS.size() or arm >= g.WEAPONS.size() or dodge >= DODGES.size() or act.is_empty() or thrown.is_empty() or lit >= 1 << g.runes.ARMS.size():
 		return false
 	if role == GUEST:
 		host_time = maxf(host_time, life)
@@ -786,6 +795,10 @@ func _on_pose(g, l: Letter) -> bool:
 	h.hide = {"kind": "barrel", "phase": "inside", "p": {}, "t": 0.0, "left": 9.0, "from": pos} if bits & Bit.HIDDEN else null
 	h.burned = bits & Bit.BURNED != 0
 	h.crowd = bits & Bit.CROWD != 0
+	h.runes = {}
+	for k in g.runes.ARMS.size():
+		if lit & 1 << k:
+			h.runes[g.runes.ARMS[k]] = 1
 	h.torch = 2 if bits & Bit.TORCH else 0
 	ghost_at["wanted"] = bits & Bit.WANTED != 0
 	h.steal = {"t": 0.5, "total": 1.0} if bits & Bit.STEAL else null

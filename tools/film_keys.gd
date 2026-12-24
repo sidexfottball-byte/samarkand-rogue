@@ -57,7 +57,7 @@ func _step(line: String) -> void:
 			g.cam_f = g.hero.pos - Vector2(640, 380)
 		"person":   # person имя — встать у жителя или гида
 			for e in g.town.people_all:
-				if String(e.job.get("dweller", "guide" if e.job.has("guide") else "")) == w[1]:
+				if String(e.job.get("dweller", "guide" if e.job.has("guide") else "")) == w[1] or e.nm.begins_with(w[1]):
 					g.hero.pos = e.pos + Vector2(0, 52)
 					g.cam_f = g.hero.pos - Vector2(640, 380)
 		"near":    # near вид — встать у ближайшей вещи этого вида (или с таким именем)
@@ -75,6 +75,7 @@ func _step(line: String) -> void:
 			for k in g.museum.ITEMS.size():
 				if k < int(w[1]) + 2: g.museum.state[g.museum.ITEMS[k][0]] = g.museum.SHOWN if k < int(w[1]) else g.museum.WAITS
 		"coins": g.hero.coins = int(w[1])
+		"iron": g.smithy.iron = int(w[1])
 		"inside": g.houses.demo(g, w[1])      # inside вид — зайти в ближайший дом этого вида
 		"eat": g._eat(w[1], false)
 		"kitchen":      # kitchen блюдо — кухня с казаном и продуктами в логове
@@ -144,6 +145,20 @@ func _step(line: String) -> void:
 			g.god = true
 			mid = g.hero.pos
 		"home": g.hero.pos = mid
+		"runes":        # runes оружие,ступень руна,руна… — закалённое оружие в руке, руны в слотах и по одной каждой в мешочке
+			var q := w[1].split(",")
+			if not q[0] in g.kits_own: g.kits_own.append(q[0])
+			g.kit = q[0]
+			g.hero.weapon = null
+			g.smithy.temper[q[0]] = int(q[1])
+			g.runes.arms = {}
+			g.runes.body = []
+			g.runes.bag = {}
+			for id in g.runes.LIST: g.runes.bag[id] = 1
+			for id in (w[2].split(",", false) if w.size() > 2 else PackedStringArray()):
+				g.runes.bag[id] = int(g.runes.bag.get(id, 0)) + 1
+				g.runes.insert(g, id)
+			g.runes.sync(g, true)
 		"noguards":     # стража ушла: дальше ставим свою командой put
 			g.town.people_all = g.town.people_all.filter(func(e): return g._is_civ(e))
 			g.enemies = g.enemies.filter(func(e): return g._is_civ(e))

@@ -29,6 +29,8 @@ const GLYPHS = [
 	[Vector2(-13,-10), Vector2(-5,-10), Vector2(-5,5), Vector2(-2,6), Vector2(-2,11), Vector2(-13,11), Vector2(-13,-10), Vector2(2,-10), Vector2(10,-10), Vector2(10,5), Vector2(13,6), Vector2(13,11), Vector2(2,11), Vector2(2,-10)]
 ]
 
+const Runes := preload("res://rune_page.gd")
+var runes_on := false        # в инвентаре открыта страница рун
 var open := ""           # "" | "inv" | "pause" | "map"
 const Chart := preload("res://chart.gd")
 static var PLACES := Chart.places()     # места на карте: id, название, середина
@@ -391,6 +393,8 @@ func update(g, dt: float) -> bool:
 		_inventory_page = clampi(_inventory_page + _inventory_wheel, 0, layout["page_max"])
 		layout = _inventory_layout(list)
 	_inventory_wheel = 0
+	if Runes.input(self, g, mouse, click or use_item):
+		return true
 	var hover := _hovered_inventory(layout, mouse)
 	sel = hover
 	if hover < 0:
@@ -679,8 +683,8 @@ func _draw_inventory(g, c) -> void:
 	for y in [185.0,577.0]:
 		_inv_diamond(c, Vector2(504,y),3,SAND)
 	_inv_label(c, Vector2(199,209),"Экипировка",24)
-	_inv_label(c, Vector2(536,209),"Сумка",24)
-	if layout["page_max"] > 0:
+	Runes.head(self, g, c)
+	if layout["page_max"] > 0 and not runes_on:
 		_inv_label(c, Vector2(997,209),"%d / %d" % [layout["page"] + 1, layout["page_max"] + 1],15,MUTED,72.0,HORIZONTAL_ALIGNMENT_RIGHT)
 	# Torso preview displays the actual standing hero in the same rig and outfit as gameplay.
 	var arch := PackedVector2Array([Vector2(279,448),Vector2(279,331),Vector2(291,293),Vector2(315,271),Vector2(344,245),Vector2(373,271),Vector2(397,293),Vector2(409,331),Vector2(409,448),Vector2(279,448)])
@@ -703,6 +707,10 @@ func _draw_inventory(g, c) -> void:
 	_inv_label(c, Vector2(356,481),"Оружие",12,MUTED)
 	_inv_label(c, Vector2(356,507),weapon["name"],17,IVORY,62.0)
 	_inv_label(c, Vector2(213,554),g.hero_name,20,SAND,262,HORIZONTAL_ALIGNMENT_CENTER)
+	Runes.dots(self, g, c)
+	if runes_on:
+		Runes.draw(self, g, c)
+		return
 	for i in INV_CELLS:
 		var box := _inventory_slot(i)
 		var pos := box.position

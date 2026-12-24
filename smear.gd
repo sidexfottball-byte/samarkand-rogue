@@ -10,6 +10,7 @@ extends RefCounted
 #   trait 1 узор булата, 2 вязь, 3 звёзды, 4 зубья, 5 дол, 6 огонь; gem — цвет вязи и звёзд; split — рассечена на полосы; grain — лохмотья мельче или крупнее.
 # DUST: что летит с дуги — клубы пыли, камешки, искры и их цвет.
 const Combos := preload("res://combos.gd")
+const Arcs := preload("res://rune_arcs.gd")
 const PX := 1.5
 const POOL := 26
 const SOLID := 0.095                # столько дуга цельная
@@ -105,6 +106,7 @@ var free: Array = [[], []]          # листы, что ждут: в сцене
 var home: Node2D = null
 var game = null
 var off := false
+var rune := ""                       # руна, что красит мах вора (rune_arcs.gd)
 var turn := 0                       # который удар вора
 var rng := RandomNumberGenerator.new()
 
@@ -120,6 +122,15 @@ static func of(g, w: Dictionary) -> String:
 
 # удар вора: радиус и раствор берём у самого оружия
 func hero(g, w: Dictionary, spin: bool) -> void:
+	var h = g.hero
+	rune = Arcs.which(g, turn + 1)
+	_hero(g, w, spin)
+	if rune != "":
+		Arcs.sign(g, rune, float(w["range"]))
+	rune = ""
+
+
+func _hero(g, w: Dictionary, spin: bool) -> void:
 	var h = g.hero
 	if Combos.club_smear(g, self):
 		return
@@ -286,6 +297,14 @@ func _start(g, who, kind: String, mode: int, reach: float, a: float, span: float
 	var m: ShaderMaterial = n.material
 	for k in 4:
 		m.set_shader_parameter(["rim", "body", "deep", "haft"][k], Color(q[k]) if paint.a <= 0.0 else [paint.lightened(0.45), paint, paint.darkened(0.35), paint][k])
+	# супер-удары и снаряды вора красит та же руна
+	var by := rune
+	if by == "" and mode in [0, 1, 3, 7] and not kind in ["wave", "boot", "fist"] and (is_same(who, g.hero) or who is Dictionary and str(who.get("own", "")) == "hero"):
+		by = Arcs.which(g, turn)
+	if by != "" and mode in [0, 1, 3, 7]:      # и волна пыли под рубящим ударом тоже в цвет
+		var ink := Arcs.tones(by, q)
+		for k in 4:
+			m.set_shader_parameter(["rim", "body", "deep", "haft"][k], ink[k])
 	m.set_shader_parameter("mode", mode)
 	m.set_shader_parameter("reach", reach)
 	m.set_shader_parameter("band", float(q[4]) if wide <= 0.0 else maxf(wide, 5.0))

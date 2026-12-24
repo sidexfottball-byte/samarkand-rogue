@@ -1,30 +1,42 @@
 extends RefCounted
-# Руны. В городе и в подземелье стоят камни: коснулся — выбираешь одну руну из трёх.
-# Руны остаются с вором, пока его не поймали: донёс домой — завтра выйдет с ними же. Поймали — погасли все.
-# Камень предков дома поднимает новые руны взамен погасших и помогает удержать больше сразу.
+# Руны. В городе и в подземелье стоят камни: коснулся — выбираешь одну руну из трёх. Сильные враги тоже носят по одной.
+# Руна живёт в слоте. Огонь, лёд, молния, железо, кровь ложатся в своё оружие, ветер, тень, камень, золото в самого вора.
+# Слот оружия открывает закалка (smithy.gd): ступень — плюс один к удару и один слот, до трёх. На воре три слота
+# и ещё по одному за ступень камня предков. Две одинаковые руны в слотах работают как руна второй ступени.
+# Без свободного слота руна лежит в мешочке. Вставить можно где угодно (rune_page.gd), вынуть только у кузнеца (masters.gd).
+# Поймали — пропало то, что нашёл за эту вылазку; что было в слотах до выхода, остаётся.
 const TS := 48.0
 const Pix := preload("res://pix.gd")
 const Places := preload("res://places.gd")
+static var _arcs = null       # rune_arcs.gd сам берёт отсюда список, поэтому не preload
 const TOP := 3               # сильнее третьей ступени руна не бывает
 const COSTS := [80, 180, 320]
 const HOME := Vector2(500, 668)
-const HOLD := 6              # сколько ступеней рун держит вор, и по 2 сверху за каждую ступень камня
+const BODY := 3              # слотов на воре, и ещё по одному за ступень камня предков
+const MANY := 6              # больше стольких одинаковых рун камни не предлагают
+const ARMS := ["ot", "muz", "yashin", "temir", "qon"]        # в оружие, остальные вору
 const PER_DAY := 6
 # знаки — древнетюркское письмо; line — палочки знака в клетке 8×10
 const LIST := {
-	"ot": {"name": "Огонь", "tip": "удары поджигают", "hue": Color("ff7a2a"), "line": [[4, 0, 4, 9], [4, 3, 1, 0], [4, 3, 7, 0], [4, 9, 1, 6], [4, 9, 7, 6]]},
-	"temir": {"name": "Железо", "tip": "удар сильнее на 1", "hue": Color("c8d4e4"), "line": [[4, 0, 4, 9], [1, 3, 4, 0], [7, 3, 4, 0]]},
-	"qon": {"name": "Кровь", "tip": "победа лечит", "hue": Color("f0405a"), "line": [[2, 0, 2, 9], [2, 0, 6, 4], [6, 4, 2, 9]]},
-	"shamol": {"name": "Ветер", "tip": "бег и перекат быстрее", "hue": Color("8af0d0"), "line": [[1, 9, 4, 0], [4, 0, 7, 9], [2, 5, 6, 5]]},
-	"soya": {"name": "Тень", "tip": "шаги тише", "hue": Color("a88af0"), "line": [[1, 0, 7, 9], [7, 0, 1, 9]]},
-	"oltin": {"name": "Золото", "tip": "монет больше", "hue": Color("ffd24a"), "line": [[4, 0, 7, 4], [7, 4, 4, 9], [4, 9, 1, 4], [1, 4, 4, 0]]},
-	"tosh": {"name": "Камень", "tip": "+1 сердце", "hue": Color("d0a878"), "line": [[1, 1, 1, 9], [7, 1, 7, 9], [1, 1, 7, 1], [1, 5, 7, 5]]},
-	"yashin": {"name": "Молния", "tip": "каждый третий удар бьёт всех рядом", "hue": Color("7ac8ff"), "line": [[6, 0, 2, 4], [2, 4, 6, 5], [6, 5, 2, 9]]},
-	"muz": {"name": "Лёд", "tip": "каждый третий удар замораживает", "hue": Color("bff2ff"), "line": [[4, 0, 4, 9], [1, 2, 7, 7], [7, 2, 1, 7]]},
+	"ot": {"name": "Огонь", "tip": "удары поджигают", "more": ["враг горит: 1 сердце", "горит дольше: 2 сердца", "3 сердца за один поджог"], "hue": Color("ff7a2a"), "line": [[4, 0, 4, 9], [4, 3, 1, 0], [4, 3, 7, 0], [4, 9, 1, 6], [4, 9, 7, 6]]},
+	"temir": {"name": "Железо", "tip": "удар сильнее на 1", "more": ["удар сильнее на 1", "удар сильнее на 2", "удар сильнее на 3"], "hue": Color("c8d4e4"), "line": [[4, 0, 4, 9], [1, 3, 4, 0], [7, 3, 4, 0]]},
+	"qon": {"name": "Кровь", "tip": "победа лечит", "more": ["каждая третья победа лечит сердце", "каждая вторая победа", "каждая победа"], "hue": Color("f0405a"), "line": [[2, 0, 2, 9], [2, 0, 6, 4], [6, 4, 2, 9]]},
+	"shamol": {"name": "Ветер", "tip": "бег и перекат быстрее", "more": ["бег быстрее на 8%, перекат чаще", "бег на 16%", "бег на 24%"], "hue": Color("8af0d0"), "line": [[1, 9, 4, 0], [4, 0, 7, 9], [2, 5, 6, 5]]},
+	"soya": {"name": "Тень", "tip": "шаги тише", "more": ["шаги тише на 22%", "тише на 44%", "тише на 66%"], "hue": Color("a88af0"), "line": [[1, 0, 7, 9], [7, 0, 1, 9]]},
+	"oltin": {"name": "Золото", "tip": "монет больше", "more": ["монет больше на четверть", "больше в полтора раза", "больше на три четверти"], "hue": Color("ffd24a"), "line": [[4, 0, 7, 4], [7, 4, 4, 9], [4, 9, 1, 4], [1, 4, 4, 0]]},
+	"tosh": {"name": "Камень", "tip": "+1 сердце", "more": ["+1 сердце", "+2 сердца", "+3 сердца"], "hue": Color("d0a878"), "line": [[1, 1, 1, 9], [7, 1, 7, 9], [1, 1, 7, 1], [1, 5, 7, 5]]},
+	"yashin": {"name": "Молния", "tip": "каждый третий удар бьёт всех рядом", "more": ["каждый третий удар бьёт ещё двоих рядом", "ещё троих", "ещё четверых"], "hue": Color("7ac8ff"), "line": [[6, 0, 2, 4], [2, 4, 6, 5], [6, 5, 2, 9]]},
+	"muz": {"name": "Лёд", "tip": "каждый третий удар замораживает", "more": ["каждый третий удар морозит на 1,3 с", "на 1,8 с", "на 2,3 с"], "hue": Color("bff2ff"), "line": [[4, 0, 4, 9], [1, 2, 7, 7], [7, 2, 1, 7]]},
 }
 
 var level := 0               # ступень камня предков, хранится в сейве
-var kept := {}               # руны, с которыми вор вернулся домой
+var body: Array = []         # руны в самом воре
+var arms := {}               # оружие -> его руны
+var bag := {}                # руны в мешочке: имя -> сколько
+var mark = null              # что было в слотах перед выходом: поймают — вернётся это
+var old := false             # руны из прежнего сохранения ещё не разложены по оружию
+var hearts := 0              # сколько сердец сейчас от «Камня»
+var seen := ""               # чьи слоты лежат в hero.runes
 var fires: Array = []        # горящие враги: {e, n, t}
 var bolts: Array = []        # молнии на экране: {a, b, t}
 var hits := 0
@@ -34,28 +46,80 @@ var deep := false            # удар от самой руны: не запу�
 # ---------- навык ----------
 
 func data() -> Dictionary:
-	return {"level": level, "kept": kept}
+	return {"level": level, "body": body, "arms": arms, "bag": bag}
 
 
 func restore(d) -> void:
 	level = clampi(int(d.get("level", 0)), 0, COSTS.size()) if d is Dictionary else 0
-	kept = {}
-	if d is Dictionary and d.get("kept") is Dictionary:
+	body = []
+	arms = {}
+	bag = {}
+	mark = null
+	seen = ""
+	old = false
+	if not d is Dictionary:
+		return
+	if d.get("body") is Array:
+		body = d["body"].map(func(x): return str(x)).filter(func(x): return LIST.has(x) and not x in ARMS).slice(0, slots_max())
+	if d.get("arms") is Dictionary:
+		for w in d["arms"]:
+			if d["arms"][w] is Array:
+				arms[str(w)] = d["arms"][w].map(func(x): return str(x)).filter(func(x): return x in ARMS).slice(0, TOP)
+	if d.get("bag") is Dictionary:
+		for id in d["bag"]:
+			if LIST.has(str(id)) and int(d["bag"][id]) > 0:
+				bag[str(id)] = mini(99, int(d["bag"][id]))
+	# прежние сохранения: руны были на воре все вместе. Ничего не пропало: что влезло, встало в слоты, прочее в мешочке
+	if d.get("kept") is Dictionary:
+		old = true
 		for id in d["kept"]:
-			if LIST.has(String(id)) and int(d["kept"][id]) > 0:
-				kept[String(id)] = mini(TOP, int(d["kept"][id]))
+			if LIST.has(str(id)):
+				for k in clampi(int(d["kept"][id]), 0, TOP):
+					if str(id) in ARMS or body.size() >= slots_max():
+						bag[str(id)] = int(bag.get(str(id), 0)) + 1
+					else:
+						body.append(str(id))
 
 
-# вернулся домой: руны при нём; попался — погасли
+# вернулся домой: найденное его; попался — слоты такие, какими были перед выходом
 func come_home(g, came: String) -> void:
-	if came == "win":
-		kept = g.hero.runes.duplicate()
-	elif came == "dead":
-		kept = {}
+	if came == "dead":
+		roll_back(g)
+	mark = null
 
 
-func room() -> int:
-	return HOLD + 2 * level
+func copy() -> Dictionary:
+	return {"body": body.duplicate(), "arms": arms.duplicate(true), "bag": bag.duplicate()}
+
+
+func put_back(g, was: Dictionary) -> void:
+	body = was["body"].duplicate()
+	arms = was["arms"].duplicate(true)
+	bag = was["bag"].duplicate()
+	sync(g, true)
+
+
+func roll_back(g) -> void:
+	if mark != null:
+		var had := total()
+		put_back(g, mark)
+		if had > total():
+			g._say("Руны, что нашёл за эту вылазку, пропали.", 5.0)
+	mark = null
+
+
+func total() -> int:
+	var n := body.size() + sum(bag)
+	for w in arms:
+		n += arms[w].size()
+	return n
+
+
+func count(id: String) -> int:
+	var n := body.count(id) + int(bag.get(id, 0))
+	for w in arms:
+		n += arms[w].count(id)
+	return n
 
 
 static func sum(d: Dictionary) -> int:
@@ -65,24 +129,30 @@ static func sum(d: Dictionary) -> int:
 	return n
 
 
-# новая вылазка: руны, что донёс, снова с ним; не хватает до ступени камня предков — камень добавит
+# новая вылазка. Камень предков не даёт выйти пустым: рун у вора не меньше его ступени
 func fresh(g) -> void:
 	fires = []
 	bolts = []
 	hits = 0
-	for id in kept:
-		for k in int(kept[id]):
-			give(g, id, true)
-	for k in maxi(0, level - sum(kept)):
+	hearts = 0
+	seen = ""
+	for k in maxi(0, level - total()):
 		var ids := offer(g, 1)
 		if not ids.is_empty():
 			give(g, ids[0], true)
+	if old:                      # прежние руны сами встают в уже закалённое оружие
+		old = false
+		for id in ARMS:
+			while int(bag.get(id, 0)) > 0 and fits(g, id) == "":
+				insert(g, id)
+	mark = copy()
+	sync(g, true)
 
 
 func objects(g, out: Array) -> void:
 	var full := level >= COSTS.size()
 	out.append({"kind": "elder_stone", "pos": HOME, "r": 58.0, "solid": Rect2(HOME + Vector2(-20, -16), Vector2(40, 18)), "verb": "камень предков", "price": 0 if full else COSTS[level],
-		"info": "рун поднимет: %d · удержишь: %d" % [level, room()], "act": func(): return grow(g), "done": "Камень проснулся", "fail": "Не хватает монет" if not full else "Сильнее некуда"})
+		"info": "слотов на воре: %d · рун в мешочке: %d" % [slots_max(), sum(bag)], "act": func(): return grow(g), "done": "Ещё один слот под руну", "fail": "Не хватает монет" if not full else "Камень уже проснулся"})
 
 
 func grow(g) -> bool:
@@ -95,44 +165,128 @@ func grow(g) -> bool:
 	return true
 
 
+# ---------- слоты ----------
+
+func slots_max() -> int:
+	return BODY + level
+
+
+# своё оружие в руке: краденое быстро ломается, рун не держит
+func held(g) -> String:
+	if g._stolen_active():
+		return ""
+	return String(g.hero.blade_on) if g._blade_active() else String(g.kit)
+
+
+func room(g, w: String) -> int:
+	return 0 if w == "" else int(g.smithy.temper.get(w, 0))
+
+
+func inside(w: String) -> Array:
+	return arms.get(w, [])
+
+
+# руны, что сейчас работают: слоты вора и того оружия, что в руке
+func sync(g, now := false) -> void:
+	if g.net.swapped:
+		return
+	var w := held(g)
+	if not now and w == seen:
+		return
+	seen = w
+	var out := {}
+	for id in body + inside(w):
+		out[id] = mini(TOP, int(out.get(id, 0)) + 1)
+	g.hero.runes = out
+	var h := int(out.get("tosh", 0))
+	if h != hearts:
+		g.hero.max_hp += h - hearts
+		g.hero.hp = clampi(g.hero.hp + maxi(0, h - hearts), 0, g.hero.max_hp)
+		hearts = h
+
+
+# из мешочка в первый свободный слот. Говорит, почему не вышло, или ""
+func insert(g, id: String) -> String:
+	if int(bag.get(id, 0)) <= 0:
+		return "Такой руны в мешочке нет."
+	var why := fits(g, id)
+	if why != "":
+		return why
+	bag[id] = int(bag[id]) - 1
+	if bag[id] <= 0:
+		bag.erase(id)
+	_seat(g, id)
+	return ""
+
+
+func fits(g, id: String) -> String:
+	if id in ARMS:
+		var w := held(g)
+		if w == "":
+			return "Руна ложится только в своё оружие, а в руке чужое."
+		if inside(w).size() >= room(g, w):
+			return "Свободного слота нет. Закали оружие у Равшана или у себя."
+	elif body.size() >= slots_max():
+		return "На тебе все слоты заняты. Ещё один даст камень предков."
+	return ""
+
+
+func _seat(g, id: String) -> void:
+	if id in ARMS:
+		var w := held(g)
+		if not arms.has(w):
+			arms[w] = []
+		arms[w].append(id)
+	else:
+		body.append(id)
+	sync(g, true)
+
+
+# кузнец вынул: руна цела и снова в мешочке. w == "" — из самого вора
+func pull(g, w: String, i: int) -> String:
+	var from: Array = body if w == "" else inside(w)
+	if i < 0 or i >= from.size():
+		return ""
+	var id: String = from[i]
+	from.remove_at(i)
+	bag[id] = int(bag.get(id, 0)) + 1
+	sync(g, true)
+	return id
+
+
 # ---------- руны вора ----------
 
 func lv(g, id: String) -> int:
 	return int(g.hero.runes.get(id, 0))
 
 
-func offer(g, n: int) -> Array:
-	var ids: Array = LIST.keys().filter(func(id): return lv(g, id) < TOP)
+func offer(_g, n: int) -> Array:
+	var ids: Array = LIST.keys().filter(func(id): return count(id) < MANY)
 	ids.shuffle()
 	return ids.slice(0, n)
 
 
+# нашёл: в свободный слот, а нет его — в мешочек
 func give(g, id: String, quiet := false) -> void:
 	var h = g.hero
-	var had := lv(g, id)
-	h.runes[id] = mini(TOP, had + 1)
-	if id == "tosh" and int(h.runes[id]) > had:
-		h.max_hp += 1
-		h.hp += 1
+	var why := fits(g, id)
+	if why == "":
+		_seat(g, id)
+	else:
+		bag[id] = int(bag.get(id, 0)) + 1
 	if quiet:
 		return
-	# больше, чем удержать, нельзя: гаснет самая слабая из старых
-	if sum(h.runes) > room():
-		var out := ""
-		for k in h.runes:
-			if k != id and int(h.runes[k]) > 0 and (out == "" or int(h.runes[k]) < int(h.runes[out])):
-				out = k
-		if out != "":
-			h.runes[out] = int(h.runes[out]) - 1
-			if h.runes[out] <= 0:
-				h.runes.erase(out)
-			if out == "tosh":
-				h.max_hp -= 1
-				h.hp = mini(h.hp, h.max_hp)
-			g._say("Больше рун не удержать: погасла «%s»." % LIST[out]["name"], 4.0)
 	g._sfx("rune", null, 0.0)
 	g._fx_burst(h.pos + Vector2(0, -50), 26, LIST[id]["hue"], 200.0, 0.8)
 	g._float("%s: %s" % [LIST[id]["name"], LIST[id]["tip"]], h.pos + Vector2(-90, -110), LIST[id]["hue"])
+	if why == "":
+		g._say("Руна «%s» встала %s." % [LIST[id]["name"], "в оружие: " + title(g, held(g)).to_lower() if id in ARMS else "в тебя"], 4.0)
+	else:
+		g._say("Руна «%s» в мешочке. %s" % [LIST[id]["name"], why], 6.0)
+
+
+static func title(g, w: String) -> String:
+	return String(g.KITS[w]["name"]) if g.KITS.has(w) else (String(g.BLADES[w]["name"]) if g.BLADES.has(w) else "оружие")
 
 
 func speed(g) -> float:
@@ -159,6 +313,11 @@ func power(g) -> int:
 func hit(g, e) -> void:
 	if deep or g._is_civ(e):
 		return
+	var far: bool = g._weapon_def().get("kind", "") != "melee"
+	if far:      # снаряд с руной: знак вспыхивает на враге
+		var id: String = arcs().which(g, hits)
+		if id != "":
+			arcs().burst(g, id, e.pos + Vector2(0, -40), Vector2.ZERO)
 	hits += 1
 	if lv(g, "ot") > 0 and e.hp > 0:
 		for f in fires:
@@ -304,6 +463,8 @@ func touch(g, p: Dictionary) -> void:
 
 
 func update(g, dt: float) -> void:
+	sync(g)
+	arcs().step(dt)
 	for b in bolts:
 		b["t"] -= dt
 	bolts = bolts.filter(func(b): return b["t"] > 0.0)
@@ -343,7 +504,14 @@ func _draw_stone(g, c: CanvasItem, p: Dictionary) -> void:
 
 
 # поверх врагов: огонь и молнии
+static func arcs():
+	if _arcs == null:
+		_arcs = load("res://rune_arcs.gd")
+	return _arcs
+
+
 func draw_over(g, c: CanvasItem) -> void:
+	arcs().draw(c)
 	for f in fires:
 		Pix.spr(c, "flame", f["e"].pos + Vector2(0, -8), 5, int(g.time * 14.0) % 8)
 	for b in bolts:

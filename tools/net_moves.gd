@@ -208,6 +208,17 @@ const WANT := {"sabre": [3, ["ring"]], "twin": [3, ["dash"]], "mace": [3, ["quak
 func fight_host() -> void:
 	await ready_()
 	g.god = false
+	# руна в оружии: друг видит огненную дугу и знак
+	g.kits_own = ["sling", "sabre"]
+	g.kit = "sabre"
+	g.smithy.temper = {g.kit: 1}
+	g.runes.arms = {g.kit: ["ot"]}
+	g.runes.sync(g, true)
+	await play("wait .3; hit .6; hit .6")
+	t._ok("rune_mine", g.hero.runes.has("ot"), [g.kit, g.runes.data()])
+	g.runes.arms = {}
+	g.runes.sync(g, true)
+	g.kit = "sling"
 	for id in FIGHT:
 		await play(FIGHT[id])
 	g._kick(g.hero.pos + Vector2(100, 0))
@@ -225,10 +236,13 @@ func fight_guest() -> void:
 	var red := [0.0]
 	var blush := [0.0]
 	var full := {}
+	var lit := [false, false]
 	var flew := [false]          # полный замах копья это бросок (net_life.gd)
-	await watch(48.0, func():
+	await watch(51.0, func():
 		if not g.net.life.spear.is_empty(): flew[0] = true
 		var h = g.net.ghost
+		lit[0] = lit[0] or h.runes.has("ot")
+		lit[1] = lit[1] or g.runes.arcs().signs.any(func(q): return q["id"] == "ot")
 		if h.weapon != null or g.net.ghost_at.has("kit"):
 			g.net.as_ghost(g, func():
 				var id: String = g.Feats.id(g)
@@ -246,6 +260,7 @@ func fight_guest() -> void:
 			t._ok("%s_%s" % [id, what], did.has(what), did)
 		t._ok("%s_charge" % id, full.has(id) or id == "matchlock", full)
 	t._ok("spear_flew", flew[0])
+	t._ok("rune_seen", lit[0] and lit[1] and g.net.ghost.runes.is_empty(), lit)
 	t._ok("kick_seen", did.has("kick"), did)
 	t._ok("hurt_seen", did.has("hurt") and blush[0] > 0.0, did)
 	t._ok("not_my_pain", red[0] == 0.0, red)
