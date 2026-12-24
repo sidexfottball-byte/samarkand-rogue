@@ -1,5 +1,6 @@
 extends RefCounted
 const Dishes := preload("res://dishes.gd")
+const LINE := preload("res://robe_art.gd")
 # Простая одежда: дехканин, водонос, купец, дервиш. Пользы от неё одна: в своих местах вора узнают и замечают не все.
 # Ни защиты, ни шума, ни прибавок нет. Работает, пока сверху не надета броня или чапан и пока в этой одежде за тобой не гнались.
 # Наряды записаны в Dress.SETS (from: "shop"), краски тканей в tools/plain_dye.py, здесь правила и детали поверх ткани.
@@ -79,7 +80,7 @@ static func buy(g, id: String) -> bool:
 
 # raw — голый вор до перекраски: по шарфу и волосам видно, где шея и куда наклонён
 static func paint(art: Image, raw: Image, x0: int, y0: int, id: String, dir: String, part: int, robe: Image, twist: bool) -> void:
-	if not KINDS.has(id) or part == 2:
+	if not KINDS.has(id) and not LINE.INKS.has(id) or part == 2:
 		return
 	var w := art.get_width()
 	var h := art.get_height()
@@ -107,6 +108,10 @@ static func paint(art: Image, raw: Image, x0: int, y0: int, id: String, dir: Str
 		neck += p
 	neck /= band.size()
 	var axis := (neck - hair).normalized()
+	if LINE.INKS.has(id):      # халат с верёвки: тот же узор, что сох на палке
+		_robe(art, robe, x0, y0, func(p: Vector2i, c: Color) -> Color:
+			return LINE.weave(id, p.x - int(neck.x), p.y - int(neck.y), c))
+		return
 	match id:
 		"trader":      # бекасам: полосы вдоль халата
 			_robe(art, robe, x0, y0, func(p: Vector2i, c: Color) -> Color:

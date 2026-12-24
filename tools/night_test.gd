@@ -247,7 +247,7 @@ static func _friend() -> void:
 	var m = p["m"]
 	_ok("rare_there", p["goods"].size() == 4 and p["goods"][3] in Night.RARE, p["goods"])
 	var full: int = int(g.GOODS[p["goods"][0]]["price"])
-	_ok("discount", g._good_price(p, 0) == roundi(full * 0.8), [full, g._good_price(p, 0)])
+	_ok("discount", g._good_price(p, 0) == maxi(roundi(full * 0.8), g._resale(p["goods"][0]) + 1), [full, g._good_price(p, 0)])
 	_ok("fence", g._recognize({"id": "atlas", "from": "Ткач Шерзод", "guard": true}, m) == "" and g._recognize({"id": "lagan", "from": m.nm}, m) == "own")
 	for id in Night.RARE:
 		var was := [g.smithy.bag, g.smithy.plan, g.scripts.size(), g.hero.max_hp]

@@ -130,6 +130,7 @@ func _crew(g) -> Array:
 				men.append(e)
 	if g.Bath.rob != null and not g.Bath.rob in men:
 		men.append(g.Bath.rob)
+	men.append_array(g.Sochki.crew())
 	return men.filter(func(e): return not e.dead and e.stun <= 0.0 and not e.gone and e.style in styles(g)).slice(0, MAX)
 
 

@@ -6,7 +6,7 @@ const Feats := preload("res://feats.gd")
 const Art := preload("res://feats_art.gd")
 const Holds := preload("res://holds.gd")
 const Combos := preload("res://combos.gd")
-const DEEDS := ["ready", "whirl", "ring", "star", "quake", "line", "one", "reap", "lasso", "tug", "dash", "cut", "claws", "crack", "hurl", "caught", "fire", "kick", "hurt", "clash"]
+const DEEDS := ["ready", "whirl", "ring", "star", "quake", "line", "one", "reap", "lasso", "tug", "dash", "cut", "claws", "crack", "hurl", "caught", "fire", "kick", "hurt", "clash", "sochki"]
 const FAR := 1700.0          # дальше друг этого не увидит
 const TS := 48.0
 
@@ -115,6 +115,7 @@ func play(g, what: String, w: String, at: Vector2, k: float, on: bool) -> void:
 			g.juice.star(h.pos + Vector2(0, -46), 30.0, Color("ff9a80"))
 			g.fx.hurt(g, at)
 		"clash": g._clash(at, k)
+		"sochki": g.Sochki.friend(g, at)
 
 
 func _swish(g) -> void:

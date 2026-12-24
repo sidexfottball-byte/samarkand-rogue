@@ -136,6 +136,8 @@ func _picks_friend(g, e) -> bool:
 func _worry(g, e) -> float:
 	if g._is_day() and not e.gang and not g.wanted and not g._crime_now() and not g._trespass():
 		return 0.0
+	if g.Robe.fooled(g, e):
+		return 0.0
 	return g._vision(e)
 
 
@@ -437,6 +439,8 @@ func _put(g, e, r: Dictionary, jump: bool) -> void:
 			g._sfx("shout", e.pos, 0.0, 0.12)
 		if is_puppet(e) and not e.gang:
 			g.ever_chase = true
+			if was != "chase" and not jump:
+				g.Robe.spot(g)
 			if g._is_day():
 				g.wanted = true
 				g.wanted_t = 12.0

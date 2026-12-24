@@ -85,6 +85,8 @@ static func _room(g, at: Vector2, clear: float) -> bool:
 		if p.get("gone", false) or String(p["name"]) == "rope_line":
 			continue
 		var d: Vector2 = p["pos"] - at
+		if p["name"] == "line" and absf(d.x) < 160.0 and absf(d.y) < 70.0:
+			return false            # верёвка с бельём
 		if absf(d.x) < clear + 30.0 and d.y > -clear - 30.0 and d.y < clear:
 			return false
 	for r in g.Ropes.by.values():       # не под самым канатом

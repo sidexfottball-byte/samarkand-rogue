@@ -16,7 +16,7 @@ const W := 62
 const H := 60
 
 const LOOKS := ["patch", "chapan", "lamellar", "leather", "mail", "heavy", "black", "spike", "mirror", "dev", "pocket", "felt", "doppi", "turban", "wrap"]      # одежда поверх голого вора, шапка последней
-const DRESSES := ["rags", "night", "guest", "noble", "emir", "farmer", "water", "trader", "dervish", "bath"]      # строки таблиц art/hero/dress; последние четыре красит tools/plain_dye.py
+const DRESSES := ["rags", "night", "guest", "noble", "emir", "farmer", "water", "trader", "dervish", "bath", "linered", "lineblue", "linegold"]      # строки таблиц art/hero/dress; последние четыре красит tools/plain_dye.py
 static var lit := true          # живой свет на людях (people.gdshader)
 static var on := true           # F2 в игре: люди из Blender или прежние
 const SAME := {"walk": ["stride", 3], "run": ["stride", 3], "sneak": ["prowl", 3]}      # короткие походки: каждый третий кадр
@@ -89,7 +89,7 @@ static func frame(style: String, dir: String, anim: String, f: int) -> Array:
 					Suits.paint(art, over, i * W, row * H, l, dir, 2)      # рукав с факелом той же краски
 	if dress == "bath":
 		Towel.paint(art, strip, i * W, row * H, dir, part)
-	if Plain.KINDS.has(dress):
+	if Plain.KINDS.has(dress) or Plain.LINE.INKS.has(dress):
 		if dress == "dervish" and "turban" in looks:
 			Plain.unplume(art, _strip("turban/" + anim), i * W, row * H)
 		Plain.paint(art, strip, i * W, row * H, dress, dir, part, _strip("chapan/" + anim) if "chapan" in looks else null, anim in FLIPS)

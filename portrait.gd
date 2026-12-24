@@ -89,6 +89,10 @@ const DRESS := {
 	"trader": {"robe": Color("7a3f86"), "trim": Color("f0c458"), "cloth": "stripe", "hat": "turban", "cap": Color("f0ead8"), "gem": GOLD, "scarf": Color("e0a83c"), "field": Color("5a3418")},
 	"dervish": {"robe": Color("8a7352"), "trim": Color("a8583c"), "cloth": "quilt", "hat": "turban", "cap": Color("7a8a6a"), "gem": Color("a8583c"), "scarf": Color("8a7a5c"), "field": Color("3a4438")},
 	"bath": {"robe": Color("f2ecdc"), "trim": Color("c0483a"), "cloth": "plain", "hat": "hair", "scarf": Color("fbf6ea"), "field": Color("2f7f8a")},      # в бане: полотенце на плечах
+	# чужие халаты с верёвки (robe.gd)
+	"linered": {"robe": Color("a8323a"), "trim": Color("e8b850"), "cloth": "stripe", "hat": "hair", "scarf": Color("e6d6b0"), "field": Color("5e1c34")},
+	"lineblue": {"robe": Color("2f4f8f"), "trim": Color("d8c89c"), "cloth": "quilt", "hat": "hair", "scarf": Color("b8c4d0"), "field": Color("22386a")},
+	"linegold": {"robe": Color("c98a2e"), "trim": Color("7a3a30"), "cloth": "ikat", "hat": "hair", "scarf": Color("efe4c8"), "field": Color("7a3a30")},
 }
 static func _dressed(who: String) -> Dictionary:
 	var bits := who.get_slice("@", 1).split("_")
