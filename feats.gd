@@ -31,8 +31,8 @@ const LIST := {
 	"mace": {"name": "Удар по земле", "how": "quake", "need": 0.7, "r": 172.0, "dmg": 2, "stun": 1.6, "tip": "Волна валит всех вокруг", "tint": "ffd890"},
 	"my_mace": {"name": "Удар по земле", "how": "quake", "need": 0.65, "r": 178.0, "dmg": 2, "stun": 1.6, "tip": "Волна валит всех вокруг", "tint": "ffd890"},
 	"warhammer": {"name": "Трещина", "how": "rift", "need": 0.75, "far": 268.0, "wide": 46.0, "dmg": 4, "stun": 1.3, "tip": "Земля лопается до самого врага", "tint": "ffb878"},
-	"spear": {"name": "Сквозной укол", "how": "line", "need": 0.55, "far": 226.0, "wide": 26.0, "dmg": 4, "push": 300.0, "tip": "Пронзает всех в ряд", "tint": "ffe6b8"},
-	"my_spear": {"name": "Сквозной укол", "how": "line", "need": 0.55, "far": 236.0, "wide": 26.0, "dmg": 4, "push": 300.0, "tip": "Пронзает всех в ряд", "tint": "9fe8e0"},
+	"spear": {"name": "Бросок копья", "how": "throw", "need": 0.55, "far": 640.0, "wide": 30.0, "dmg": 4, "push": 340.0, "tip": "Летит сквозь всех и втыкается. E поднять", "tint": "ffe6b8"},
+	"my_spear": {"name": "Бросок найзы", "how": "throw", "need": 0.55, "far": 640.0, "wide": 30.0, "dmg": 5, "push": 340.0, "tip": "Летит сквозь всех и втыкается. E поднять", "tint": "9fe8e0"},
 	"halberd": {"name": "Большой круг", "how": "ring", "need": 0.65, "r": 158.0, "dmg": 3, "push": 560.0, "tip": "Длинный взмах кругом", "tint": "ffc880"},
 	"sickle": {"name": "Жатва", "how": "reap", "need": 0.55, "far": 176.0, "arc": 2.5, "dmg": 2, "tip": "Стягивает всех к себе", "tint": "7ff0dc"},
 	"axe": {"name": "Раскол", "how": "one", "need": 0.65, "far": 96.0, "dmg": 5, "crack": true, "over": true, "stun": 0.7, "tip": "Раскалывает щит вместе с хозяином", "tint": "ffb060"},
@@ -154,8 +154,8 @@ static func release(g, aim: Vector2) -> void:
 			h.feat = w
 			Combos.stop(h)
 			h.primed = false
-			h.atk_dur *= {"quake": 1.15, "rift": 1.1, "one": 1.1}.get(f["how"], 1.0)
-			h.atk_t = h.atk_dur
+			h.atk_dur *= {"quake": 1.15, "rift": 1.1, "one": 1.1, "throw": 1.25}.get(f["how"], 1.0)
+			h.atk_t = h.atk_dur * (0.79 if f["how"] == "throw" else 1.0)      # рука с копьём уже отведена: сразу шаг и бросок
 			h.atk_cd = maxf(h.atk_cd, h.atk_dur + 0.12) + (0.35 if f["how"] == "shot" else 0.0)
 			h.combo = 0
 			h.spin = f["how"] in ["ring", "stars"]
@@ -376,6 +376,11 @@ static func strike(g) -> bool:
 	var dir := Vector2.from_angle(h.face)
 	var hits := 0
 	match f["how"]:
+		"throw":
+			g.Javelin.cast(g, w, dmg)
+			g.fx.by = ""
+			g.fx.fine = false
+			return true
 		"ring", "stars", "quake":
 			var r: float = f["r"]
 			for e in _near(g, r):

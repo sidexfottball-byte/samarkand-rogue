@@ -266,11 +266,29 @@ static func shawl(c: CanvasItem, at: Vector2, edge_c: Color) -> void:
 		c.draw_rect(Rect2(x, at.y - 9.0, 10.5, 1.5), edge_c)
 
 
+# банщика видно сразу: стопка полотенец в руках
+static func keeper(g, e) -> void:
+	var c: CanvasItem = g.world
+	if sin(e.face) > -0.5:
+		var side := 0.0 if absf(cos(e.face)) < 0.5 else signf(cos(e.face)) * 9.0
+		var at: Vector2 = ((e.pos + Vector2(side, -27)) / 1.5).round() * 1.5
+		for k in 3:
+			var y := at.y - k * 6.0
+			c.draw_rect(Rect2(at.x - 13.5, y - 6.0, 27.0, 7.5), Color("4a3f4c"))
+			c.draw_rect(Rect2(at.x - 12.0, y - 4.5, 24.0, 4.5), Color("fbf6ea") if k != 1 else Color("9fd0d4"))
+			c.draw_rect(Rect2(at.x - 12.0, y - 1.5, 24.0, 1.5), Color("d6cab8") if k != 1 else Color("6fa8b0"))
+
+
 # вор в бассейне: true — нарисован
 static func draw_hero(g) -> bool:
-	if soak < 0.0 or g.net.swapped:
+	var show: Dictionary = g.hero.show if g.net.swapped else {}
+	if g.net.swapped and not show.get("water", false) or not g.net.swapped and soak < 0.0:
 		return false
-	var c: CanvasItem = g.world
+	_soaking(g, g.world, spot if not g.net.swapped else g.hero.pos, soak if not g.net.swapped else show["part"] * SOAK, grime if not g.net.swapped else int(show["smell"]))
+	return true
+
+
+static func _soaking(g, c: CanvasItem, spot: Vector2, soak: float, grime: int) -> void:
 	var left := clampf(1.0 - soak / SOAK, 0.0, 1.0)
 	if grime > 0:
 		# грязь расходится по воде и тает
@@ -291,4 +309,3 @@ static func draw_hero(g) -> bool:
 		c.draw_rect(Rect2(q - Vector2(r, r - 1.5), Vector2(r * 2.0, r * 2.0 - 3.0 if r > 1.5 else 1.5)), tone)
 		c.draw_rect(Rect2(q - Vector2(r - 1.5, r), Vector2(maxf(1.5, r * 2.0 - 3.0), 1.5)), tone)
 		c.draw_rect(Rect2(q + Vector2(1.5 - r, r - 1.5), Vector2(maxf(1.5, r * 2.0 - 3.0), 1.5)), Color(tone, tone.a * 0.7))
-	return true

@@ -94,7 +94,15 @@ static func hero_anim() -> String:
 
 # вор в доме за столом: видно по пояс, как гостей. true — нарисован
 static func draw_hero(g) -> bool:
-	if not seated() or g.net.swapped or not g.Pix.Hero3D.on:
+	if not g.Pix.Hero3D.on:
+		return false
+	if g.net.swapped:                 # друг за чужим столом
+		var q: Dictionary = g.hero.show
+		if not q.get("seated", false) or not HOW.has(q.get("thing", "")):
+			return false
+		person(g, g.world, g._hero_style(), g.hero.face, q["thing"], int(q["frame"]) % FRAMES, g.hero.pos + Vector2(0, -16), g.hero.pos.y - 36.0, q["part"])
+		return true
+	if not seated():
 		return false
 	var at: Vector2 = now["seat"] + Vector2(0, -16)
 	person(g, g.world, g._hero_style(), now["view"], now["id"], beat(), at, now["seat"].y - 36.0, now["t"] / now["total"])
@@ -296,8 +304,10 @@ static func grab(g, p: Dictionary) -> void:
 		g._float("+ %s" % g.GOODS[id]["name"], h.pos + Vector2(-40, -90), Color("7ee0a0"))
 		g._sfx("rustle", null, -4.0)
 		fresh(g, h.inv[-1])
+		g.Scandal.taken(g, p, id, h.inv[-1])
 		return
 	g._eat(id, false)
+	g.Scandal.taken(g, p, id, null)
 
 
 # логово: у дастархана садится, иначе ест стоя
@@ -327,8 +337,12 @@ static func tick_home(g, dt: float) -> void:
 
 static func draw_home(g, c: CanvasItem, at: Vector2) -> void:
 	var low: bool = now.get("low", false)
+	at_home(g, c, at, low, now["view"], now["id"], beat(), now["t"] / now["total"])
+
+
+static func at_home(g, c: CanvasItem, at: Vector2, low: bool, view: float, id: String, b: int, done: float) -> void:
 	g.Pix.shadow(c, at, 22, 0.42)
-	person(g, c, g._hero_style(), now["view"], now["id"], beat(), at + Vector2(0, 10 if low else 0), at.y - 4.0 if low else INF, now["t"] / now["total"])
+	person(g, c, g._hero_style(), view, id, b, at + Vector2(0, 10 if low else 0), at.y - 4.0 if low else INF, done)
 	if low:
 		g.Pix.spr(c, "cushion", at + Vector2(0, 10), 3)
 
@@ -339,8 +353,14 @@ static func label(p: Dictionary) -> String:
 
 # ---------- люди ----------
 
+# место человека: по нему он тот же самый и в городе друга. Ноль — прохожий, у друга такого нет
+static func place(e) -> Vector2:
+	return e.job.get("bed", e.home)
+
+
 static func dish_of(e, list: Array = TABLE) -> String:
-	return list[posmod(hash(String(e.nm) + str(int(e.home.x)) + str(e.get_instance_id())), list.size())]
+	var at := place(e)
+	return list[posmod(hash("%d:%d" % [int(at.x), int(at.y)] if at != Vector2.ZERO else str(e.get_instance_id())), list.size())]
 
 
 # за скатертью: поест, запьёт чаем, поговорит. seat — низ гостя, clip — край стола

@@ -57,6 +57,8 @@ const WEAPONS := {
 	"staff": {"name": "Посох дервиша", "spr": "staff", "range": 118.0, "arc": 2.6, "dmg": 1, "dur": 0.36, "cd": 0.44, "noise": 2.4, "max": 18, "kind": "melee"},
 	"chekan": {"name": "Чекан", "spr": "chekan", "range": 84.0, "arc": 1.5, "dmg": 2, "dur": 0.44, "cd": 0.64, "noise": 3.4, "max": 13, "kind": "melee"},
 	"claws": {"name": "Тигриные когти", "spr": "claws", "range": 58.0, "arc": 2.2, "dmg": 1, "dur": 0.22, "cd": 0.26, "noise": 0.4, "max": 24, "kind": "melee"},
+	# голые руки, пока копьё торчит в стене (javelin.gd)
+	"fist": {"name": "Кулаки", "spr": "fist", "range": 64.0, "arc": 1.3, "dmg": 1, "dur": 0.24, "cd": 0.3, "noise": 1.0, "max": -1, "stun": 0.25, "kind": "melee", "push": 180.0},
 }
 
 # Зачарованные клинки: на клинке вязь (арабская или персидская), на нём чары.
@@ -718,6 +720,10 @@ const Bosses := preload("res://bosses.gd")
 const Suits := preload("res://suits.gd")
 const Pain := preload("res://pain.gd")
 const Meals := preload("res://meals.gd")
+const Sofra := preload("res://sofra.gd")
+const Floats := preload("res://floats.gd")
+const Scandal := preload("res://scandal.gd")
+const Javelin := preload("res://javelin.gd")
 const Wash := preload("res://wash.gd")
 const Bath := preload("res://bath.gd")
 const Dishes := preload("res://dishes.gd")           # блюда с пользой
@@ -1371,6 +1377,7 @@ var pending_ending := ""
 
 
 func _remember_stock_hand() -> void:
+	Javelin.back(self)
 	stock_hand = {} if hero.weapon == null else hero.weapon.duplicate(true)
 	if not stock_hand.is_empty():
 		stock_hand["holster"] = hero.holster
@@ -1438,6 +1445,8 @@ func _new_run(begin_excursion: bool = true) -> void:
 	scars.clear()
 	hit_pause=0
 	Meals.restore()
+	Scandal.restore()
+	Javelin.restore()
 	hero.snack = 1 if _has_furn("dastarkhan") else 0
 	for k in ["body", "head"]:
 		if worn[k] != "" and (not (worn[k] in clothes_own) or _stash_has("cloth", worn[k])):
@@ -3820,6 +3829,7 @@ func _update_hero(dt: float) -> void:
 	h.after_t = maxf(0.0, h.after_t - dt)
 	Leaps.tick(self, dt)
 	Feats.tick(self, dt)
+	Javelin.tick(self, dt)
 	Combos.tick(h, dt)
 	h.wet_t = maxf(0.0, h.wet_t - dt)
 	blade_card_t = maxf(0.0, blade_card_t - dt)
@@ -3897,6 +3907,7 @@ func _update_hero(dt: float) -> void:
 			speed *= 0.45
 		if h.kick_t > 0.0:
 			speed *= 0.2       # стоит на одной ноге: иначе едет по земле без шагов
+		speed *= Scandal.drag()
 		# торговец вцепился в вора и тянет товар к себе
 		for e: Enemy in enemies:
 			if e.type == "merchant" and not e.dead and e.state == "grab" and e.tug > 0.0:
@@ -4112,7 +4123,7 @@ func _start_attack(aim: Vector2) -> void:
 		h.combo = 0
 	h.last_kit = kit
 	h.parried = false
-	h.reverse_cut = h.combo == 1 and w.spr in ["sword","shamshir"] or w.spr in ["twin", "claws", "staff", "flail", "kisten"] and not h.reverse_cut
+	h.reverse_cut = h.combo == 1 and w.spr in ["sword","shamshir"] or w.spr in ["twin", "claws", "staff", "flail", "kisten", "fist"] and not h.reverse_cut
 	h.spin = kit == "sabre" and not _stolen_active() and not _blade_active() and h.combo >= 2
 	_sfx(ears.swing(w), null, 0.0, 0.08)
 	h.atk_cd = float(w["cd"])
@@ -4373,7 +4384,7 @@ func _draw_strikes() -> void:
 
 
 func _use_weapon() -> void:
-	if not _stolen_active():
+	if not _stolen_active() or Javelin.bare(hero):
 		return
 	hero.weapon["dur"] -= 1
 	if hero.weapon["dur"] <= 0:
@@ -4674,7 +4685,7 @@ func _interact_target(include_house := false) -> Dictionary:
 	if h.treats > 0:
 		for e: Enemy in enemies:
 			if e.type == "hound" and not e.dead and e.fed_t <= 0.0 and e.pos.distance_to(h.pos) < 110.0:
-				return {"type": "feed", "obj": e, "label": "Кинуть лепёшку псу (%d)" % h.treats}
+				return {"type": "feed", "obj": e, "label": "Угостить пса лепёшкой (%d)" % h.treats}
 	# карманная кража со спины
 	for e: Enemy in enemies:
 		if e.dead or e.robbed or e.state == "chase" or e.alert > 0.8 or _is_civ(e) or e.type == "hound":
@@ -4977,7 +4988,7 @@ func _interact() -> void:
 
 func _give_weapon(wid: String, dur: int, src: String = "") -> bool:
 	# Пока прежнее оружие не поместилось в сумку, новое нельзя подтверждать.
-	if hero.weapon != null and not pause.store_weapon(self, hero.weapon):
+	if hero.weapon != null and not Javelin.bare(hero) and not pause.store_weapon(self, hero.weapon):
 		_say("Сумка полна. Освободи место для оружия.", 2.5)
 		return false
 	var d2 := maxi(int(round(float(dur) * _edge_k())), 3)
@@ -4990,7 +5001,7 @@ func _give_weapon(wid: String, dur: int, src: String = "") -> bool:
 func _drop_active_weapon() -> bool:
 	var h := hero
 	# Праща/другой личный комплект и сюжетный клинок не хранятся в слоте h.weapon.
-	if not _stolen_active():
+	if not _stolen_active() or Javelin.bare(h):
 		return false
 	var item: Dictionary = h.weapon.duplicate(true)
 	item["k"] = "weapon"
@@ -6287,7 +6298,7 @@ func _draw_world() -> void:
 	for p in props:
 		if p.get("broken", false) or p["taken"] and p.get("vanish", false):
 			continue
-		if p["taken"] and (p["kind"] in ["drop", "heart", "keyscroll", "furn", "animal", "snack", "keyring", "letter", "ring", "treat"] or p["name"] in PORTABLE or p["name"] == "coin"):
+		if p["taken"] and not Sofra.stays(p) and (p["kind"] in ["drop", "heart", "keyscroll", "furn", "animal", "snack", "keyring", "letter", "ring", "treat"] or p["name"] in PORTABLE or p["name"] == "coin"):
 			continue
 		if _in_view(p["pos"], 380.0 if p.has("big") else 160.0):
 			ents.append([p["pos"].y, "prop", p])
@@ -6345,6 +6356,8 @@ func _draw_world() -> void:
 			"net":
 				if it[2] is Vector2:
 					net.den.draw_pit(self)
+				elif it[2] is Dictionary:
+					net.life.draw(self, it[2])
 				else:
 					net.draw_ghost(self)
 	# ценники поверх вещей: мешок или кувшин впереди их не закроет
@@ -6363,6 +6376,8 @@ func _draw_world() -> void:
 	# снаряды
 	for p in projs:
 		_draw_proj(p)
+	Javelin.draw_fly(self, c)
+	net.life.draw_fly(self, c)
 	Feats.Art.marks(self, c)
 
 
@@ -6400,11 +6415,12 @@ func _draw_marks() -> void:
 		parkour.draw_top(self, c)
 	torch.draw_top(self, c)
 	# подсказка у цели
+	var hints: Array = []
 	if mode == "play" and not hero.dead and hero.steal == null and hero.pick == null and hero.trade == null and hero.hide == null and hero.faint_t <= 0.0:
-		var tg := {} if Meals.seated() else _interact_target(true)
+		var tg := {} if Meals.seated() or Scandal.rough() else _interact_target(true)
 		var lines: Array = []
 		var txt := "" if tg.get("label","") == "" else "E  " + (Meals.label(tg["obj"]) if tg.get("type", "") == "prop" and tg["obj"].has("meal") else String(tg["label"]))
-		var bite := Meals.hint(self)
+		var bite := "" if Scandal.rough() else Meals.hint(self)
 		if bite != "" and not "J  " in txt:
 			txt += ("      " if txt != "" else "") + bite
 		for e: Enemy in enemies:
@@ -6418,7 +6434,8 @@ func _draw_marks() -> void:
 			lines.append([sp, hero.pos.y + 34.0])   # под ногами: не закрывает листовку
 		for line in lines:
 			var w := ThemeDB.fallback_font.get_string_size(line[0], HORIZONTAL_ALIGNMENT_LEFT, -1, 17).x
-			c.draw_rect(Rect2(hero.pos.x - w / 2.0 - 8, line[1] - 18, w + 16, 25), Color(0, 0, 0, 0.7))
+			hints.append(Rect2(hero.pos.x - w / 2.0 - 8, line[1] - 18, w + 16, 25))
+			c.draw_rect(hints[-1], Color(0, 0, 0, 0.7))
 			c.draw_string(ThemeDB.fallback_font, Vector2(hero.pos.x - w / 2.0, line[1]), line[0], HORIZONTAL_ALIGNMENT_LEFT, -1, 17, Color("ffe9a0"))
 	# взлом замка
 	if hero.pick != null:
@@ -6442,10 +6459,7 @@ func _draw_marks() -> void:
 			c.draw_rect(Rect2(bp.x + 66, bp.y - 6, sw + 10, 22), Color(0, 0, 0, 0.7))
 			c.draw_string(ThemeDB.fallback_font, Vector2(bp.x + 71, bp.y + 10), stxt, HORIZONTAL_ALIGNMENT_LEFT, -1, 15, Color("7ee0a0") if stt != "смотрит!" else Color("ff8a7a"))
 	# всплывающие числа
-	for f in floaters:
-		var col: Color = f["col"]
-		col.a = clampf(f["t"] * 2.0, 0.0, 1.0)
-		c.draw_string(ThemeDB.fallback_font, f["pos"] + Vector2(-30, 0), f["text"], HORIZONTAL_ALIGNMENT_LEFT, -1, 22, col)
+	Floats.draw(c, floaters, hints)
 
 
 func _cone_edge(e: Enemy, half: float, rng: float) -> PackedVector2Array:
@@ -6508,6 +6522,9 @@ func _draw_prop(p: Dictionary) -> void:
 	var c := world
 	if p.has("draw"):
 		p["draw"].call(c, p)
+		return
+	if Sofra.bare(p):
+		Sofra.draw(self, c, p)      # еда на хонтахте, а не на полу
 		return
 	var pos: Vector2 = p["pos"]
 	var nm: String = p["name"]
@@ -6776,7 +6793,7 @@ func _draw_hero() -> void:
 	# если вор смотрит от нас, оружие за телом
 	var back_view: bool = String(Pix.Thief.facing(Vector2.from_angle(face))[0]) in ["up", "ne"]
 	var rest_spear: bool = h.atk_t <= 0.0 and Feats.id(self) in ["spear", "my_spear"] and h.carry == null
-	var behind: bool = back_view or rest_spear
+	var behind: bool = back_view or rest_spear or Javelin.pose(self) and absf(cos(face)) > 0.35      # копьё у плеча не закрывает лица
 	var dining: bool = anim in ["dine", "sup", "gnaw"]      # руки заняты едой
 	var ready_arm: bool = not dining and not h.dead and h.roll_t <= 0.0 and h.cover_t <= 0.0 and h.faint_t <= 0.0 and Holds.mine(self)      # лук, ружья, праща: готовый слой
 	var dish: Array = net.show.dish(self) if dining else []
@@ -6854,6 +6871,8 @@ func _draw_hero() -> void:
 func _atk_anim() -> String:
 	var w := _weapon_def()
 	if hero.throwing: return "toss"
+	if Javelin.pose(self): return "cast"
+	if Javelin.bare(hero): return "twin_l" if hero.reverse_cut else "stab"
 	if Combos.on(self): return hero.move
 	if w.kind=="crossbow": return "loose"
 	if w.kind=="bow": return "drawbow"
@@ -6930,6 +6949,10 @@ func _draw_hero_weapon() -> void:
 	var w := _weapon_def()
 	var prog := 1.0 - h.atk_t / h.atk_dur if not held else Feats.Art.wind(self)
 	var hand := _hand(hero_look[0],hero_look[1],hero_look[2],hero_look[3],h.pos)
+	if Javelin.draw_hand(self, prog, hand):
+		return
+	if Javelin.bare(h):
+		return
 	if held and Feats.Art.turning(self, hand) or Feats.Art.swing(self, hand, prog):
 		return
 	_draw_hero_swing(h, w, prog, hand, held)
@@ -7996,10 +8019,12 @@ func _merchant_alarm(e: Enemy, line: String) -> void:
 	e.mood = minf(e.mood, 0.2)
 	stat["caught"] += 1
 	_float(line, e.pos + Vector2(-60, -110), Color("ff6a5a"))
+	net.life.words(self, line, e.pos + Vector2(-60, -110), Color("ff6a5a"))
 	_say("%s кричит: «%s»" % [e.nm, line], 3.0)
 	shake = maxf(shake, 0.2)
 	e.alerted_n = _alarm(h.pos, 12.0)
 	_noise(e.pos, 6.0)
+	Scandal.crowd(self, e)
 
 
 # торговец догнал вора и вырвал своё (или взял плату за обиду)
@@ -8692,7 +8717,7 @@ func _draw_civ_mark(e: Enemy) -> void:
 		var txt := "z z" if e.doze else ". . ."
 		world_top.draw_string(f, p + Vector2(-12, 6 - 3.0 * sin(e.t * 3.0)), txt, HORIZONTAL_ALIGNMENT_LEFT, -1, 18, Color(0.8, 0.95, 1.0, 0.8))
 	# имя торговца, когда вор рядом
-	if (e.type == "merchant" or e.state == "perform") and hero.pos.distance_to(e.pos) < 230.0:
+	if (e.type == "merchant" or e.state == "perform" or e.job.has("title") and not e.job.has("row") and hero.pos.distance_to(e.pos) < 150.0) and hero.pos.distance_to(e.pos) < 230.0:
 		var w := f.get_string_size(e.nm, HORIZONTAL_ALIGNMENT_LEFT, -1, 14).x
 		world_top.draw_rect(Rect2(e.pos.x - w / 2.0 - 4, e.pos.y + 6, w + 8, 18), Color(0, 0, 0, 0.55))
 		world_top.draw_string(f, Vector2(e.pos.x - w / 2.0, e.pos.y + 20), e.nm, HORIZONTAL_ALIGNMENT_LEFT, -1, 14, Color("e8d2a0"))
@@ -8736,6 +8761,8 @@ func _draw_hero_hold() -> void:
 	var h := hero
 	if h.atk_t > 0.0 or h.steal != null or h.pick != null or houses.bare() and h.carry == null or h.carry == null and Feats.charging(self):
 		return
+	if h.carry == null and Javelin.bare(h):
+		return
 	var hand := _hand(hero_look[0], hero_look[1], hero_look[2], h.face, h.pos)
 	if h.carry == null and Feats.Art.hold(self, hand):
 		return
@@ -8764,7 +8791,7 @@ func _draw_hero_hold() -> void:
 		var rest := 0.75
 		if wspr in ["shamshir","sword","sickle","warhammer","halberd"]: rest = 0.28
 		if wspr == "spear":
-			rest = -1.45
+			rest = -1.0 if String(Pix.Thief.facing(Vector2.from_angle(h.face))[0]) == "right" else -1.45      # в профиль отвесное копьё пряталось за спиной
 		elif wspr in ["mace", "axe"]:
 			rest = 0.9
 		Pix.held(world, wspr, hand, _side_ang(h.face, rest), Color("e6a16c"), 6.0 if wspr == "spear" else -1.0)
@@ -10133,6 +10160,7 @@ func _update_hunger(dt: float) -> void:
 	Needs.tick(self, dt)
 	Wash.tick(self, dt)
 	Meals.tick(self, dt)
+	Scandal.tick(self, dt)
 	h.sick_t = maxf(0.0, h.sick_t - dt)
 	if h.sick_t > 0.0:
 		h.retch_cd -= dt
@@ -11329,6 +11357,7 @@ func _scene_skip() -> void:
 
 # бросить всё, чем занят вор: кражу, торг, укрытие, ношу
 func _leave_everything() -> void:
+	Javelin.back(self)
 	hero.steal = null
 	hero.pick = null
 	hero.trade = null

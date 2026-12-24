@@ -613,6 +613,7 @@ func _furnish(g, order: bool) -> void:
 					var id: String = g.Meals.TABLE[posmod(hash(home["id"]) + g.day_n + int(x), g.Meals.TABLE.size())]
 					var q: Dictionary = g._prop("grapes_plate", x, y + 0.01, [], false, "snack", {"label": "Стащить у гостей: " + String(g.GOODS[id]["name"]), "food": g.GOODS[id]["name"], "fill": 0, "time": 0.9, "meal": id, "guests": true})
 					q["draw"] = func(c, w): Pix.spr(c, id, w["pos"] + Vector2(0, -48), 2)
+					q["laid"] = true
 			"shelf": _wall(g, "shelf", x, y, -44.0, int(t[3]) if t[3] != null else 0)
 			"window":
 				_wall(g, "window", x, y, -28.0, 1 if day else 0)
@@ -647,9 +648,9 @@ func _furnish(g, order: bool) -> void:
 				if kind != "rich":
 					Places._snack(g, x - 0.35, y - 0.18, "Лепёшка", "Лепёшка", 14 if kind == "poor" else 20)
 					g.props[-1]["draw"] = func(c, q): Pix.spr(c, "non", q["pos"] + Vector2(0, -8), 2)
+					g.props[-1]["laid"] = true
 			"food":
 				Places._snack(g, x, y, "Плов на подносе", "Плов", 24)
-				g.props[-1]["draw"] = func(c, q): Pix.spr(c, "plov", q["pos"], 3)
 			"bowl": _bowl(g, x, y)
 			"order":      # стол чайханщика: горячее на заказ (dishes.gd)
 				var p := Places._use(g, "order", x, y, [[Vector2(-12, -8), 16.0], [Vector2(12, -8), 16.0]], "Заказать горячее", g.Dishes.order)
@@ -966,6 +967,9 @@ func _people(g) -> void:
 			_man(g, faces[k], plan.beds[k] if k < plan.beds.size() else plan.spots[0][0], "sleep", "host")
 	if not day and kind == "bath":
 		folk[0].job["step"] = "stand"          # банщик топит баню и ночью
+	if kind in ["bath", "tea"] and not folk.is_empty():      # хозяина видно по подписи
+		folk[0].nm = "Банщик" if kind == "bath" else "Чайханщик"
+		folk[0].job["title"] = true
 	folk_day = day
 	if kind == "tea" and not day or kind == "bath" and not day:
 		return
@@ -1021,6 +1025,9 @@ func _live(g, e, dt: float) -> void:
 		e.state = "idle"
 		_shout(g, e, "Убивают! Стража!")
 	match j["step"]:
+		"row":
+			g.Scandal.live(g, e, dt)
+			return
 		"sleep":
 			if g._clock_is_day():
 				j["step"] = "stand"
@@ -1113,9 +1120,12 @@ func _watch(g, e, dt: float) -> void:
 				if h.sneaking and not h.moving:
 					rate *= 0.6
 	if rate > 0.0:
-		if e.notice < 0.4 and e.notice + see * rate * dt >= 0.4 and j["cry"] <= 0.0:
-			j["cry"] = 3.0
-			g._float("Ты кто такой?" if not crime else "Эй! Положи!", e.pos + Vector2(-60, -110), Color("ffd08a"))
+		if j["step"] == "stand" and e.notice > 0.05:      # уже присматривается: по своим делам не пойдёт
+			j["t"] = maxf(j["t"], 0.5)
+		if e.notice < 0.4 and e.notice + see * rate * dt >= 0.4:
+			if j["cry"] <= 0.0:
+				j["cry"] = 3.0
+				g._float("Ты кто такой?" if not crime else "Эй! Положи!", e.pos + Vector2(-60, -110), Color("ffd08a"))
 			# спросил — и ждёт ответа: не уходит по своим делам, повернувшись к чужаку спиной
 			if j["step"] in ["walk", "back", "stand"]:
 				j["t"] = maxf(j["t"], 2.6) if j["step"] == "stand" else 2.6
@@ -1130,6 +1140,8 @@ func _watch(g, e, dt: float) -> void:
 
 func _shout(g, e, line := "Воры! Стража!") -> void:
 	var j: Dictionary = e.job
+	if j["role"] == "tea" and g.Scandal.caught(g, e):      # тянулся к чужому блюду: ругаются свои, стража ни к чему
+		return
 	e.notice = 0.0
 	e.jump = 0.45
 	j["step"] = "panic"
@@ -1213,7 +1225,7 @@ const TALK := ["Чай остыл...", "Опять подати подняли",
 func _chat(g, e, dt: float) -> void:
 	var j: Dictionary = e.job
 	j["say"] -= dt
-	if j["say"] <= 0.0 and not raised:
+	if j["say"] <= 0.0 and not raised and not g.Scandal.on():
 		j["say"] = randf_range(9.0, 18.0)
 		if e.pos.distance_to(g.hero.pos) < 420.0:
 			var list: Array = TALK if j["role"] == "tea" else ["Ох, хорошо...", "Горячо!", "Поддай пару!"]
@@ -1465,10 +1477,15 @@ func _draw_man(g, e) -> void:
 	if j["role"] in ["bath", "dry"] and not e.dead:
 		_draw_bather(g, e)
 		return
+	if j["step"] == "row":
+		g.Scandal.draw(g, e)
+		return
 	if e.dead or e.stun > 0.0 or e.moving or e.jump > 0.0 or e.stagger_t > 0.0 or not j["step"] in ["sleep", "sit"] and not (j["step"] == "stand" and (_busy(e) or _dines(g, e))):
 		j.erase("draw")
 		g._draw_enemy(e)
 		j["draw"] = _draw_man
+		if home["kind"] == "bath" and j["role"] == "host" and not e.dead:
+			Bath.keeper(g, e)
 		return
 	if j["step"] == "sleep":
 		g._spr_rig(e.style, PI / 2.0, "die", 2, e.pos + Vector2(4, 0))

@@ -375,6 +375,9 @@ func friend_here(g) -> bool:
 func draw_friend(g, c) -> void:
 	var h = net.ghost
 	net.as_ghost(g, func():
+		if g.Meals.HOW.has(h.show.get("thing", "")) and h.show.get("move", "") != "":
+			g.Meals.at_home(g, c, h.pos, g._has_furn("dastarkhan"), PI / 2.0 - 0.5, h.show["thing"], int(h.show["frame"]) % g.Meals.FRAMES, h.show["part"])
+			return
 		g.streets.person(c, g._hero_style(), h.pos, Vector2.from_angle(h.face), g.time, not h.moving, h.gait))
 	var f := ThemeDB.fallback_font
 	var w := f.get_string_size(net.friend_name, HORIZONTAL_ALIGNMENT_LEFT, -1, 15).x

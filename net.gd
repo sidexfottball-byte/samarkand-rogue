@@ -6,7 +6,7 @@ extends RefCounted
 const Lanes := preload("res://lanes.gd")
 const Lvl := preload("res://level.gd")
 const TS := 48.0
-const PROTO := 13              # поменялись письма: поднять, старые копии не войдут
+const PROTO := 14              # поменялись письма: поднять, старые копии не войдут
 static var port := 27431       # игра (ENet); проверки берут другие, чтобы идти рядом
 static var seek_port := 27432  # «есть кто?» от друга
 const RATE := 0.05             # своя поза уходит 20 раз в секунду
@@ -17,7 +17,7 @@ const FLOOD := 300             # больше писем в секунду че�
 const BAD_MAX := 20
 const QUIET := 8.0             # столько друг может молчать: дальше считаем, что его нет
 enum {OFF, HOST, GUEST}
-enum Msg {HELLO = 1, WELCOME, REFUSE, READY, POSE, PROP, THING, HOME, CELL, MEN, STRIKE, REACH, NOISE, SHOT, DEN, ASK, GIVE, RESCUE, ROOM, SPARK, YARD, DEED}
+enum Msg {HELLO = 1, WELCOME, REFUSE, READY, POSE, PROP, THING, HOME, CELL, MEN, STRIKE, REACH, NOISE, SHOT, DEN, ASK, GIVE, RESCUE, ROOM, SPARK, YARD, LIFE, DEED}
 enum Why {NONE, VERSION, BUSY, CLOSED}
 enum Place {STREET, HOUSE, DEEP, LAIR, AWAY, JAIL}
 const DIFFS := ["pickpocket", "shadow", "base"]
@@ -61,6 +61,7 @@ var den = preload("res://net_den.gd").new(self)          # общее логов
 var yard = preload("res://net_yard.gd").new(self)        # дворы и лавки
 var show = preload("res://net_show.gd").new(self)        # движения друга и вещи в его руках
 var acts = preload("res://net_acts.gd").new(self)        # супер, выстрелы, пинок и боль друга
+var life = preload("res://net_life.gd").new(self)        # люди в скандале, их слова, брошенное копьё, баня и мухи
 var me = null                      # свой вор, пока на его месте чужой
 var swapped := false               # сейчас на месте своего вора стоит чужой
 var world = preload("res://net_world.gd").new(self)      # общие вещи, дома и утро
@@ -240,6 +241,7 @@ func _forget_friend() -> void:
 	den.drop()
 	deep.drop()
 	yard.drop()
+	life.drop()
 
 
 func guest() -> bool:
@@ -329,6 +331,7 @@ func tick(g, dt: float) -> void:
 	men.tick(g, dt)
 	den.tick(g, dt)
 	yard.tick(g, dt)
+	life.tick(g, dt)
 	if far == null:
 		return
 	if guest():
@@ -431,6 +434,7 @@ func _listen(g) -> void:
 			ENetConnection.EVENT_CONNECT:
 				# город у гостя собирается несколько секунд, и всё это время он молчит
 				peer.set_timeout(32, 25000, 40000)
+				peer.throttle_configure(5000, 32, 0)      # после рывка (загрузка картинок) ENet сам выбрасывает часть поз: пинок друга пропадал целиком
 				if role == HOST:
 					if not near_ip(peer.get_remote_address()):
 						peer.peer_disconnect_now()
@@ -533,6 +537,8 @@ func _read(g, peer: ENetPacketPeer, data: PackedByteArray) -> void:
 				good = there and den.on_rescue(g, l)
 			Msg.YARD:
 				good = there and yard.on_yard(g, l)
+			Msg.LIFE:
+				good = there and life.on_life(g, l)
 	if not good:
 		_blame(peer, 1)
 
@@ -720,6 +726,7 @@ func pose(g) -> PackedByteArray:
 	p.s.put_half(clampf(l.get("dist", 0.0), 0.0, 2000.0))
 	p.s.put_u8(swings & 255)
 	show.write(g, p.s)
+	life.write(g, p.s)
 	if bits & Bit.RIDE:
 		deep.write_ride(p.s, h.ride)
 	return p.s.data_array
@@ -746,8 +753,9 @@ func _on_pose(g, l: Letter) -> bool:
 	var fly := {"high": l.half(0.0, 401.0), "drop": l.half(0.0, 401.0), "n": Vector2.from_angle(l.half(-3.2, 3.2)), "t": Vector2.from_angle(l.half(-3.2, 3.2)), "k": l.half(0.0, 5.1), "dist": l.half(0.0, 2001.0)}
 	var swung := l.u8()
 	var act: Dictionary = show.read(g, l)
+	var thrown: Dictionary = self.life.read(l)
 	var ride: Dictionary = deep.read_ride(l) if bits & Bit.RIDE else {}
-	if not l.done() or place > Place.JAIL or gait > 11 or coat >= WORN.size() or gown >= g.Dress.SETS.size() or arm >= g.WEAPONS.size() or dodge >= DODGES.size() or act.is_empty():
+	if not l.done() or place > Place.JAIL or gait > 11 or coat >= WORN.size() or gown >= g.Dress.SETS.size() or arm >= g.WEAPONS.size() or dodge >= DODGES.size() or act.is_empty() or thrown.is_empty():
 		return false
 	if role == GUEST:
 		host_time = maxf(host_time, life)
@@ -799,13 +807,14 @@ func _on_pose(g, l: Letter) -> bool:
 	h.dodge = DODGES[dodge]
 	deep.seat(g, h, ride)
 	show.put(g, h, act)
+	self.life.put(g, h, thrown)
 	if roll[0] > h.roll_t or h.leap.is_empty() or h.dodge == "wallrun":
 		h.leap = {"from": pos, "to": pos, "high": fly["high"], "tail": []}
 		h.leap.merge({"n": fly["n"], "t": fly["t"], "k": fly["k"], "dist": fly["dist"]} if h.dodge == "wallrun" else {{"landing": "drop", "somersault": "top"}.get(h.dodge, "start"): fly["drop"]})
 	h.roll_t = roll[0]
 	h.dodge_duration = roll[1]
 	h.roll_dir = Vector2.from_angle(face)
-	if ghost_swings >= 0 and swung != ghost_swings and seen_by(g):
+	if ghost_swings >= 0 and swung != ghost_swings and seen_by(g) and not self.life.swing:      # у броска копья свой след
 		as_ghost(g, func():
 			g._strike_fx(g._weapon_def(), h.spin)
 			g._sfx(g.ears.swing(g.WEAPONS["staff"] if g.Combos.clubbing(h) else g._weapon_def()), null, 0.0, 0.08))
@@ -911,14 +920,13 @@ func bodies(g) -> Array:
 func ents(g, list: Array) -> void:
 	if seen_by(g):
 		list.append([ghost.pos.y, "net", ghost])
+	life.ents(g, list)
 	if there and _where(g) == Place.STREET and den.pit_pos(g).distance_to(g.hero.pos) < 1400.0:
 		list.append([den.pit_pos(g).y - 60.0, "net", Vector2.ZERO])
 
 
 func draw_ghost(g) -> void:
-	as_ghost(g, func():
-		g._draw_hero()
-		ghost.show["look"] = g.hero_look.duplicate())
+	life.draw_friend(g)
 
 
 func draw_over(g, c: CanvasItem) -> void:
