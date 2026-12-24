@@ -44,12 +44,21 @@ static func pick(list: Array) -> String:
 static func say(g, e, line: String, col := Color("ffb08a")) -> void:
 	if e == null or e.dead:
 		return
+	if on() and now["phase"] == "fight":      # в свалке кричат по очереди, а то слов не разобрать
+		if now["t"] < now.get("hush", 0.0):
+			return
+		now["hush"] = now["t"] + 1.1
 	var w: float = ThemeDB.fallback_font.get_string_size(line, HORIZONTAL_ALIGNMENT_LEFT, -1, 22).x
 	g._float(line, e.pos + Vector2(30.0 - w / 2.0, -110), col)
 
 
 static func banned(g) -> bool:
 	return g.houses.on and bans.get(g.houses.home.get("id", ""), -9) == g.day_n
+
+
+# идёт свалка: подсказки про подносы и топчаны не нужны
+static func rough() -> bool:
+	return on() and now["phase"] in ["fight", "warn"]
 
 
 # руки держат: вор еле идёт
@@ -223,7 +232,8 @@ static func tick(g, dt: float) -> void:
 	if now["phase"] == "crowd":
 		now["t"] += dt
 		now["say"] -= dt
-		now["hold"] = maxf(0.0, now["hold"] - dt * 0.5)
+		now["hold"] = minf(0.6, now["hold"] + dt) if now.get("grab", false) else maxf(0.0, now["hold"] - dt * 0.5)
+		now["grab"] = false
 		now["crew"] = now["crew"].filter(func(e): return e.job.has("row"))
 		if now["say"] <= 0.0 and not now["crew"].is_empty():
 			now["say"] = 2.0
@@ -236,7 +246,9 @@ static func tick(g, dt: float) -> void:
 		return
 	now["t"] += dt
 	now["say"] -= dt
-	now["hold"] = maxf(0.0, now["hold"] - dt * 0.5)
+	# держат за руки: сколько бы их ни было, время идёт одно. Первые секунды только толкают
+	now["hold"] = now["hold"] + dt if now.get("grab", false) and now["t"] > 2.6 else maxf(0.0, now["hold"] - dt * 0.5)
+	now["grab"] = false
 	if not now["ate"] and now["phase"] != "warn" and not _has(g):
 		now["ate"] = true
 		now["item"] = null
@@ -455,18 +467,18 @@ static func _fled(g) -> void:
 
 
 # каждый встаёт со своей стороны: лиц не загораживают ни вор, ни подсказка над ним
-const SLOTS := [Vector2(-46, 3), Vector2(46, 3), Vector2(-24, 40), Vector2(26, 40), Vector2(0, -44)]
+const SLOTS := [Vector2(-49, 2), Vector2(49, 2), Vector2(-30, 38), Vector2(30, 38), Vector2(0, -46)]
 
 static func _slot(g, e) -> Vector2:
 	var row: Dictionary = e.job["row"]
 	var h = g.hero
-	var busy: Array = now["crew"].filter(func(o): return o != e and o.job.has("row") and o.job["row"].has("slot")).map(func(o): return o.job["row"]["slot"]) if on() else []
+	var busy: Array = now["crew"].filter(func(o): return o != e and not (row["pin"] and not o.job.get("row", {}).get("pin", true)) and o.job.has("row") and o.job["row"].has("slot")).map(func(o): return o.job["row"]["slot"]) if on() else []
 	var best := INF
 	var at := -1
 	for k in SLOTS.size():
 		if k in busy or g._blocked(h.pos + SLOTS[k], 12.0) or not g._los(h.pos, h.pos + SLOTS[k]):
 			continue
-		var d: float = e.pos.distance_to(h.pos + SLOTS[k]) + (70.0 if k == 4 else 0.0) - (24.0 if row.get("slot", -1) == k else 0.0)
+		var d: float = e.pos.distance_to(h.pos + SLOTS[k]) + (70.0 if k == 4 else 0.0) - (24.0 if row.get("slot", -1) == k else 0.0) - (90.0 if row["pin"] and k < 2 else 0.0)
 		if d < best:
 			best = d
 			at = k
@@ -521,7 +533,7 @@ static func live(g, e, dt: float) -> void:
 					row["wind"] = 0.5 if row["pin"] else 0.34
 				elif not row["pin"] and on():      # держит за рукав
 					row["grip"] = 0.15
-					now["hold"] += dt * 1.1
+					now["grab"] = true
 			row["grip"] = maxf(0.0, row.get("grip", 0.0) - dt)
 		"home":
 			if g._follow(e, e.job["seat"], 84.0, dt) or e.pos.distance_to(e.job["seat"]) < 92.0 and row["t"] > 0.5 or row["t"] > 7.0:

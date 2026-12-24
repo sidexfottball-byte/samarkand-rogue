@@ -966,6 +966,9 @@ func _people(g) -> void:
 			_man(g, faces[k], plan.beds[k] if k < plan.beds.size() else plan.spots[0][0], "sleep", "host")
 	if not day and kind == "bath":
 		folk[0].job["step"] = "stand"          # банщик топит баню и ночью
+	if kind in ["bath", "tea"] and not folk.is_empty():      # хозяина видно по подписи
+		folk[0].nm = "Банщик" if kind == "bath" else "Чайханщик"
+		folk[0].job["title"] = true
 	folk_day = day
 	if kind == "tea" and not day or kind == "bath" and not day:
 		return

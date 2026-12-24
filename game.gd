@@ -6404,10 +6404,10 @@ func _draw_marks() -> void:
 	# подсказка у цели
 	var hints: Array = []
 	if mode == "play" and not hero.dead and hero.steal == null and hero.pick == null and hero.trade == null and hero.hide == null and hero.faint_t <= 0.0:
-		var tg := {} if Meals.seated() else _interact_target(true)
+		var tg := {} if Meals.seated() or Scandal.rough() else _interact_target(true)
 		var lines: Array = []
 		var txt := "" if tg.get("label","") == "" else "E  " + (Meals.label(tg["obj"]) if tg.get("type", "") == "prop" and tg["obj"].has("meal") else String(tg["label"]))
-		var bite := Meals.hint(self)
+		var bite := "" if Scandal.rough() else Meals.hint(self)
 		if bite != "" and not "J  " in txt:
 			txt += ("      " if txt != "" else "") + bite
 		for e: Enemy in enemies:
@@ -8668,7 +8668,7 @@ func _draw_civ_mark(e: Enemy) -> void:
 		var txt := "z z" if e.doze else ". . ."
 		world_top.draw_string(f, p + Vector2(-12, 6 - 3.0 * sin(e.t * 3.0)), txt, HORIZONTAL_ALIGNMENT_LEFT, -1, 18, Color(0.8, 0.95, 1.0, 0.8))
 	# имя торговца, когда вор рядом
-	if (e.type == "merchant" or e.state == "perform") and hero.pos.distance_to(e.pos) < 230.0:
+	if (e.type == "merchant" or e.state == "perform" or e.job.has("title")) and hero.pos.distance_to(e.pos) < 230.0:
 		var w := f.get_string_size(e.nm, HORIZONTAL_ALIGNMENT_LEFT, -1, 14).x
 		world_top.draw_rect(Rect2(e.pos.x - w / 2.0 - 4, e.pos.y + 6, w + 8, 18), Color(0, 0, 0, 0.55))
 		world_top.draw_string(f, Vector2(e.pos.x - w / 2.0, e.pos.y + 20), e.nm, HORIZONTAL_ALIGNMENT_LEFT, -1, 14, Color("e8d2a0"))
