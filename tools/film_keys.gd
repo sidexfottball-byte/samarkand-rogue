@@ -75,6 +75,20 @@ func _step(line: String) -> void:
 				if not id in g.rooms_open: g.rooms_open.append(id)
 			for k in g.museum.ITEMS.size():
 				if k < int(w[1]) + 2: g.museum.state[g.museum.ITEMS[k][0]] = g.museum.SHOWN if k < int(w[1]) else g.museum.WAITS
+		"coins": g.hero.coins = int(w[1])
+		"inside": g.houses.demo(g, w[1])      # inside вид — зайти в ближайший дом этого вида
+		"eat": g._eat(w[1], false)
+		"kitchen":      # kitchen блюдо — кухня с казаном и продуктами в логове
+			g.rooms_open.append("kitchen")
+			for q in g.den.SLOTS:
+				if String(q).begins_with("kitchen"): g.placed[q] = ["dastarkhan", "kazan"][int(String(q).get_slice(":", 1))]
+			g.larder = {"gosht": 3, "piyoz": 4, "un": 2, "sabzi": 1}
+			g.Dishes.pot = w[1]
+		"seller":     # seller имя — встать у торговца
+			for p in g.town.props_all:
+				if p["kind"] == "trade" and w[1] in String(p.get("label", "")):
+					g.hero.pos = p["pos"] + Vector2(-20, 52)
+					g.cam_f = g.hero.pos - Vector2(640, 380)
 		"den": g.den.pos = _v(w[1])       # где вор стоит в логове
 		"set":
 			g.hero.set(w[1], str_to_var(w[2]))

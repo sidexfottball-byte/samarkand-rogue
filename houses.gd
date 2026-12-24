@@ -643,6 +643,14 @@ func _furnish(g, order: bool) -> void:
 				Places._snack(g, x, y, "Плов на подносе", "Плов", 24)
 				g.props[-1]["draw"] = func(c, q): Pix.spr(c, "plov", q["pos"], 3)
 			"bowl": _bowl(g, x, y)
+			"order":      # стол чайханщика: горячее на заказ (dishes.gd)
+				var p := Places._use(g, "order", x, y, [[Vector2(-12, -8), 16.0], [Vector2(12, -8), 16.0]], "Заказать горячее", g.Dishes.order)
+				p["draw"] = func(c, q):
+					Pix.shadow(c, q["pos"] + Vector2(0, -3), 30.0, 0.4)
+					Pix.spr(c, "table", q["pos"], 3)
+					Pix.spr(c, "shurpa", q["pos"] + Vector2(-13, -25), 2)
+					Pix.spr(c, "shashlik", q["pos"] + Vector2(17, -26), 2)
+				steam.append(p["pos"] + Vector2(-13, -34))
 			"bed":
 				var p := _own(g, "bed", x, y, [], "deco", {"frame": int(t[3])})
 				p["pos"].y -= 14.0

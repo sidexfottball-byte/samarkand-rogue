@@ -17,7 +17,7 @@ const SELLERS := [
 	["bz_silk", 5.6, 20.6, {"name": "Ковровщица Ойдин", "style": "trader_w", "goods": ["gilam", "suzani", "atlas"]}],
 	["bz_silk", 12.0, 20.6, {"name": "Шёлковник Мирзо", "style": "merchant", "goods": ["atlas", "suzani", "karakul"]}],
 	["bz_silk", 8.8, 25.9, {"name": "Старьёвщица Ойша", "style": "trader_w", "goods": ["d_farmer", "d_water", "d_dervish", "d_trader"]}],
-	["bz_food", 21.4, 5.0, {"name": "Пекарь Тургун", "style": "cook", "goods": ["non", "samsa", "plov"]}],
+	["bz_food", 21.4, 5.0, {"name": "Пекарь Тургун", "style": "cook", "goods": ["non", "samsa", "manty", "lagman"]}],
 	["bz_food", 26.0, 5.0, {"name": "Пряничная Саодат", "style": "trader_w", "goods": ["spice", "chai", "grapes"]}],
 	["alley", 26.4, 12.4, {"name": "Щитник Тахир", "style": "smith", "goods": ["shield", "armor", "mace"]}],
 	["alley", 41.4, 12.4, {"name": "Сабельник Искандар", "style": "merchant", "goods": ["sabre", "spear", "axe"]}],

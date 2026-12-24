@@ -263,6 +263,7 @@ func _tea() -> void:
 			seats.append([t + Vector2(-0.9, 0.03), "tea"])
 			seats.append([t + Vector2(0.9, 0.03), "tea"])
 	_put("food", m.size.x * 0.5 - 1.1, 4.4)
+	_put("order", m.size.x * 0.5 + 0.4, 2.9)
 	_put("rug", m.size.x * 0.5 + 1.0, 4.9)
 	var s := _side(m, dir, 5, 5, "clay")
 	_row(s, [["till"], ["kazan"], ["barrel"]])

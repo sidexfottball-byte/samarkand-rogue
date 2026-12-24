@@ -8,7 +8,9 @@ const Masonry = preload("res://masonry.gd")
 
 # комната: палитра, левый верхний угол картинки, ширина и высота пола в клетках
 const DECOR := {"divan": ["бордовый диван", 45], "divan_blue": ["бирюзовый диван", 45], "plant": ["цветок", 15], "lantern": ["фонарь", 20], "cushion": ["подушка", 10], "urn": ["кувшин", 25], "f_kovyor_floor": ["коврик", 40]}
-const RECIPES := {"plov": {"need": {"ris": 1, "oil": 1, "gosht": 1, "sabzi": 1, "piyoz": 1}, "count": 2, "name": "плов"}, "samsa": {"need": {"un": 1, "gosht": 1, "piyoz": 1}, "count": 3, "name": "самсу"}}
+const RECIPES := {"plov": {"need": {"ris": 1, "oil": 1, "gosht": 1, "sabzi": 1, "piyoz": 1}, "count": 2, "name": "плов"}, "samsa": {"need": {"un": 1, "gosht": 1, "piyoz": 1}, "count": 3, "name": "самсу"},
+	"shurpa": {"need": {"gosht": 1, "sabzi": 1, "piyoz": 1}, "count": 2, "name": "шурпу"}, "lagman": {"need": {"un": 1, "gosht": 1, "oil": 1, "piyoz": 1}, "count": 2, "name": "лагман"},
+	"manty": {"need": {"un": 1, "gosht": 1, "piyoz": 2}, "count": 3, "name": "манты"}, "shashlik": {"need": {"gosht": 2, "piyoz": 1}, "count": 3, "name": "шашлык"}}
 var decor_pick := 0
 const Pets := preload("res://pets.gd")
 const Mob := preload("res://mob3d.gd")
@@ -291,12 +293,13 @@ func _tick_cook(g, dt: float) -> void:
 func _kitchen(g, out: Array) -> void:
 	if not is_open(g, "kitchen"):
 		return
-	out.append({"kind": "tandir", "key": "tandir", "pos": spot(g, "tandir", Vector2(96, 480)), "r": 70.0, "verb": "печь самсу", "info": _need_text(g, "samsa"),
-		"act": func(): return start_cook(g, "samsa"), "fail": "Нет продуктов", "alt": "переставить", "alt_act": func(): _take(g,"tandir")})
+	out.append({"kind": "tandir", "key": "tandir", "pos": spot(g, "tandir", Vector2(96, 480)), "r": 70.0, "verb": "печь " + String(RECIPES[g.Dishes.oven]["name"]), "info": _need_text(g, g.Dishes.oven),
+		"act": func(): return start_cook(g, g.Dishes.oven), "fail": "Нет продуктов", "alt": "переставить", "alt_act": func(): _take(g,"tandir")})
 	var list := []
 	for id in g.INGREDIENTS:
 		list.append("%s %d" % [String(g.INGREDIENTS[id][0]).to_lower(), have(g, id)])
-	out.append({"kind": "larder", "pos": Vector2(330, 462), "r": 56.0, "verb": "продукты", "info": "  ".join(list), "act": func(): return true})
+	out.append({"kind": "larder", "pos": Vector2(330, 462), "r": 56.0, "verb": "казан: " + String(g.GOODS[g.Dishes.pot]["name"]).to_lower(), "info": "  ".join(list), "keep": true, "act": func(): return g.Dishes.turn(g, true),
+		"alt": "тандыр: " + String(g.GOODS[g.Dishes.oven]["name"]).to_lower(), "alt_act": func(): return g.Dishes.turn(g, false)})
 
 
 func spot(g, key: String, dflt: Vector2) -> Vector2:
@@ -616,9 +619,9 @@ func _rooms(g, out: Array) -> void:
 					fo["alt"] = "переставить"
 					fo["alt_act"] = func(): _take(g,key)
 				elif want == "kazan":
-					fo["verb"] = "варить плов"
-					fo["info"] = _need_text(g, "plov")
-					fo["act"] = func(): return start_cook(g, "plov")
+					fo["verb"] = "варить " + String(RECIPES[g.Dishes.pot]["name"])
+					fo["info"] = _need_text(g, g.Dishes.pot)
+					fo["act"] = func(): return start_cook(g, g.Dishes.pot)
 					fo["fail"] = "Нет продуктов"
 					fo["alt"] = "переставить"
 					fo["alt_act"] = func(): _take(g,key)
