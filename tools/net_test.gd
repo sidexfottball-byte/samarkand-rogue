@@ -350,6 +350,22 @@ func _duet_guest() -> void:
 	await load("res://tools/net_moves.gd").new(self).duet()
 
 
+func _hall_host() -> void:
+	await load("res://tools/net_hall.gd").new(self).host()
+
+
+func _hall_guest() -> void:
+	await load("res://tools/net_hall.gd").new(self).guest()
+
+
+func _halls_host() -> void:
+	await load("res://tools/net_hall.gd").new(self).film()
+
+
+func _halls_guest() -> void:
+	await load("res://tools/net_hall.gd").new(self).film()
+
+
 func _peace_host() -> void:
 	await load("res://tools/net_peace.gd").new(self).host()
 

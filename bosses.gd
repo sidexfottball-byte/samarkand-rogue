@@ -322,6 +322,9 @@ static func _trick_spot(g) -> void:
 static func mark(g, kind: String, m: Dictionary) -> Dictionary:
 	m["kind"] = kind
 	m["t"] = 0.0
+	if not m.has("id"):
+		F["ids"] = (int(F.get("ids", 0)) + 1) % 250
+		m["id"] = F["ids"]
 	F["marks"].append(m)
 	if m.get("cry", "") != "":
 		g._sfx(m["cry"], m["at"], -4.0)
@@ -356,6 +359,31 @@ static func _marks(g, dt: float) -> void:
 			if m.has("caught"):
 				m["caught"].call()
 	F["marks"] = keep
+
+
+static func _star_down(m: Dictionary, g) -> void:
+	Arcs.fall(g, m)
+	g._sfx("blast", m["at"], -10.0, 0.1)
+	g.fx.fire_hit(m["at"], true)
+	g.shake = 0.15
+
+
+static func _bag_down(m: Dictionary, g) -> void:
+	Arcs.fall(g, m)
+	g._sfx("coins", m["at"], -2.0)
+	g.shake = 0.15
+	g.juice.dust(m["at"], 8, Vector2.ZERO, 1.2)
+	g._fx_coins(m["at"])
+
+
+static func _blind(g) -> void:
+	g.hero.numb_t = 1.3
+	g.hero.hurt_t = 0.28
+	g._float("Глаза!", g.hero.pos + Vector2(-26, -110), Color("fff2b0"))
+
+
+static func _puff(g, e, n: int) -> void:
+	g.fx.smoke(e.pos, n, Color(0.35, 0.32, 0.34, 0.85), 34.0 if n > 12 else 26.0, 50.0 if n > 12 else 40.0)
 
 
 static func _to(step: String) -> void:
@@ -409,6 +437,8 @@ static func _swing(g, e, dir: Vector2, m: Dictionary, key := "") -> void:
 
 
 static func _call_men(g, n: int, style: String, wid: String) -> void:
+	if F.get("far", false):      # людей пришлёт тот, кто ведёт бой (net_boss.gd)
+		return
 	for k in n:
 		var u := _u(g, 2.4 if k % 2 == 0 else 19.6, 7.0 + k / 2)
 		var m = Places.gang(g, u.x, u.y, [])
@@ -434,11 +464,22 @@ static func brain(g, e, dt: float) -> void:
 	F["st"] += dt
 	e.swing = maxf(0.0, e.swing - dt)
 	e.atk_dir = F.get("dir", Vector2.from_angle(e.face))
-	var h = g.hero
-	var to: Vector2 = h.pos - e.pos
 	if F["over"] != "":
 		_after(g, e, dt)
 		return
+	if F.get("far", false):
+		g.net.boss.follow(g, e, dt)
+		return
+	if F["step"] == "walk" and F["st"] <= dt * 1.5:      # вдвоём: каждый новый заход на другого
+		F["prey"] = not F.get("prey", false) and g.net.boss.both(g)
+	if g.net.boss.prey(g):
+		g.net.as_ghost(g, _think.bind(g, e, dt))
+	else:
+		_think(g, e, dt)
+
+
+static func _think(g, e, dt: float) -> void:
+	var to: Vector2 = g.hero.pos - e.pos
 	if F["step"] == "talk":
 		e.face = to.angle()
 		if F["st"] > 1.5:
@@ -541,7 +582,7 @@ static func _set_bazaar(g) -> void:
 
 
 static func _spill(g, p: Dictionary) -> void:
-	if F["over"] != "":
+	if F["over"] != "" or g.net.boss.asks(g, p):
 		return
 	p["kind"] = "deco"
 	p["cols"] = []
@@ -571,12 +612,7 @@ static func _changer(g, e, dt: float, to: Vector2) -> void:
 				var n := 3 if F["phase"] == 1 else 5
 				for k in n:
 					var spread := Vector2.ZERO if k == 0 else Vector2.from_angle(randf() * TAU) * randf_range(50.0, 130.0)
-					mark(g, "circle", {"at": g.hero.pos + spread, "r": 60.0, "max": 0.95 + k * 0.24, "bag": e.pos, "cry": "sling" if k == 0 else "", "done": func(m):
-						Arcs.fall(g, m)
-						g._sfx("coins", m["at"], -2.0)
-						g.shake = 0.15
-						g.juice.dust(m["at"], 8, Vector2.ZERO, 1.2)
-						g._fx_coins(m["at"])})
+					mark(g, "circle", {"at": g.hero.pos + spread, "r": 60.0, "max": 0.95 + k * 0.24, "bag": e.pos, "cry": "sling" if k == 0 else "", "done": _bag_down.bind(g)})
 				_to("throw")
 		"chain":
 			if F["st"] > 0.75:
@@ -599,6 +635,8 @@ static func _set_registan(g) -> void:
 
 
 static func _snuff(g, p: Dictionary, k: int) -> void:
+	if g.net.boss.asks(g, p):
+		return
 	p["kind"] = "deco"
 	F["snuffed"] += 1
 	F["lit"] = p
@@ -642,10 +680,7 @@ static func _captain(g, e, dt: float, to: Vector2) -> void:
 				F["dir"] = d
 				F["n"] += 1
 				if F["n"] % 2 == 1:
-					mark(g, "cone", {"at": e.pos, "dir": d, "len": 430.0, "half": 0.42, "max": 0.85, "dmg": 0, "light": true, "shade": true, "cry": "sw_light", "caught": func():
-						g.hero.numb_t = 1.3
-						g.hero.hurt_t = 0.28
-						g._float("Глаза!", g.hero.pos + Vector2(-26, -110), Color("fff2b0"))})
+					mark(g, "cone", {"at": e.pos, "dir": d, "len": 430.0, "half": 0.42, "max": 0.85, "dmg": 0, "light": true, "shade": true, "cry": "sw_light", "caught": _blind.bind(g)})
 					_to("flash")
 				else:
 					mark(g, "line", {"at": e.pos, "dir": d, "len": 430.0, "wide": 58.0, "max": 0.65, "dmg": 0, "cry": "roar"})
@@ -675,9 +710,6 @@ static func _captain(g, e, dt: float, to: Vector2) -> void:
 				Arcs.rush(g, e, "registan", F["dir"], 0.72)
 		"dash":
 			var wall := _dash(g, e, F["dir"], 640.0, dt)
-			if not F["hit"] and e.pos.distance_to(g.hero.pos) < 46.0:
-				F["hit"] = true
-				g._hurt_hero(1, e.pos)
 			if wall and F["st"] > 0.08:
 				F["sniffs"] = false
 				_dizzy(g, e, 2.4, "Влетел в столб!")
@@ -694,7 +726,7 @@ static func _ataman(g, e, dt: float, to: Vector2) -> void:
 			if F["st"] > (0.8 if F["phase"] == 1 else 0.5):
 				F["n"] += 1
 				if F["n"] % 3 == 0:
-					g.fx.smoke(e.pos, 16, Color(0.35, 0.32, 0.34, 0.85), 34.0, 50.0)
+					_puff(g, e, 16)
 					g._sfx("hit_smoke", e.pos, 0.0)
 					_to("smoke")
 				else:
@@ -711,9 +743,6 @@ static func _ataman(g, e, dt: float, to: Vector2) -> void:
 		"lunge":
 			e.swing = 0.2
 			var wall := _dash(g, e, F["dir"], 780.0, dt)
-			if not F["hit"] and e.pos.distance_to(g.hero.pos) < 48.0:
-				F["hit"] = true
-				g._hurt_hero(1, e.pos)
 			if wall and F["st"] > 0.05:
 				_dizzy(g, e, 2.4, "Когти застряли!" if F.get("out", false) else "Сабля застряла!")
 			elif F["st"] > 0.34:
@@ -730,7 +759,7 @@ static func _ataman(g, e, dt: float, to: Vector2) -> void:
 				if g._blocked(back, 14.0):
 					back = e.pos
 				e.pos = back
-				g.fx.smoke(e.pos, 10, Color(0.35, 0.32, 0.34, 0.85), 26.0, 40.0)
+				_puff(g, e, 10)
 				mark(g, "circle", {"at": e.pos, "r": 96.0, "max": 0.6, "cry": "whistle", "done": func(m): _swing(g, e, (g.hero.pos - e.pos).normalized(), m)})
 				_to("behind")
 		"behind":
@@ -753,6 +782,8 @@ static func _set_observatory(g) -> void:
 	for k in 2:
 		var u := _u(g, [5.0, 17.0][k], 6.7)
 		var p := Places._use(g, "boss_mirror", u.x, u.y, [[Vector2(0, 0), 14.0]], "Повернуть зеркало к лучу", func(gm, q):
+			if gm.net.boss.asks(gm, q):
+				return
 			q["set"] = 7.0
 			q["kind"] = "deco"
 			gm._sfx("creak", null, 0.0))
@@ -789,11 +820,7 @@ static func _stargazer(g, e, dt: float, to: Vector2) -> void:
 					var n := 5 if F["phase"] == 1 else 9
 					for k in n:
 						var p: Vector2 = g.hero.pos if k % 3 == 0 else at(g, randf_range(1.0, 21.0), randf_range(2.4, 11.2))
-						mark(g, "circle", {"at": p, "r": 66.0, "max": 1.0 + k * 0.2, "star": true, "done": func(m):
-							Arcs.fall(g, m)
-							g._sfx("blast", m["at"], -10.0, 0.1)
-							g.fx.fire_hit(m["at"], true)
-							g.shake = 0.15})
+						mark(g, "circle", {"at": p, "r": 66.0, "max": 1.0 + k * 0.2, "star": true, "done": _star_down.bind(g)})
 					_to("stars")
 		"warm":      # тонкий луч показывает, откуда пойдёт
 			e.face = F["beam"]
@@ -801,10 +828,7 @@ static func _stargazer(g, e, dt: float, to: Vector2) -> void:
 				_to("beam")
 		"beam":
 			F["beam"] += dt * F["turn"] * (1.25 if F["phase"] == 1 else 1.7)
-			var d := Vector2.from_angle(F["beam"])
 			e.face = F["beam"]
-			if inside({"kind": "line", "at": e.pos + d * 34.0, "dir": d, "len": 900.0, "wide": 26.0}, g.hero.pos) and g._los(e.pos, g.hero.pos) and g.Leaps.lift(g.hero) < 24.0 and g.hero.inv_t <= 0.0 and not g.Suits.fireproof(g):
-				g._hurt_hero(1, e.pos)
 			for p in g.props:
 				if p.get("mirror", false) and p["set"] > 0.0 and absf(angle_difference(F["beam"], (p["pos"] - e.pos).angle())) < 0.09:
 					p["set"] = 0.0
@@ -1040,6 +1064,8 @@ static func ward(g, e) -> bool:
 
 
 static func end(g, e) -> void:
+	if F.get("far", false):      # последний удар мой, но решает ведущий
+		return
 	e.hp = 1
 	_win(g, "force")
 
@@ -1048,7 +1074,8 @@ static func end(g, e) -> void:
 static func trick(g) -> void:
 	if F.is_empty() or F["over"] != "" or not Vaults.got.has(F["key"]):
 		return
-	_win(g, "trick")
+	if not g.net.boss.tricks(g):
+		_win(g, "trick")
 
 
 static func _win(g, how: String) -> void:
@@ -1147,6 +1174,20 @@ static func _open_up(g) -> void:
 	g._save()
 
 
+# тело в рывке и луч: ранят того вора, что на этом экране, кто бы ни вёл бой
+static func _touch(g, e) -> void:
+	var h = g.hero
+	match F["key"] + " " + F["step"]:
+		"registan dash", "slums lunge":
+			if not F.get("hit", false) and e.pos.distance_to(h.pos) < 48.0:
+				F["hit"] = true
+				g._hurt_hero(1, e.pos)
+		"observatory beam":
+			var d := Vector2.from_angle(F["beam"])
+			if F["beam"] != -1.0 and inside({"kind": "line", "at": e.pos + d * 34.0, "dir": d, "len": 900.0, "wide": 26.0}, h.pos) and g._los(e.pos, h.pos) and g.Leaps.lift(h) < 24.0 and h.inv_t <= 0.0 and not g.Suits.fireproof(g):
+				g._hurt_hero(1, e.pos)
+
+
 # ---------- каждый кадр ----------
 
 static func update(g, dt: float) -> void:
@@ -1159,6 +1200,8 @@ static func update(g, dt: float) -> void:
 		e.stun = minf(e.stun, 0.12)
 	e.robbed = true
 	_marks(g, dt)
+	if F["over"] == "":
+		_touch(g, e)
 	if F["key"] == "palace":
 		_lamp(g, e, dt)
 		# ушёл от разговора о перстне: выбор ждёт у тела

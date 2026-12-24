@@ -1,0 +1,193 @@
+extends RefCounted
+# Босс на двоих (net_boss.gd): хозяин входит в зал, через секунду за ним гость. Часть hall в tools/net_test.gd.
+# Гость видит шаги босса, людей и отметки, бьёт его, трогает зеркало, а под конец хозяин выходит и бой остаётся гостю.
+var t                    # сам net_test.gd
+var g
+var B
+var hurt := 0            # сколько раз босс достал вора на этом экране
+
+
+func _init(test) -> void:
+	t = test
+	g = test.g
+	B = g.Bosses
+
+
+func _go(key: String) -> void:
+	B.go(g, key, g.hero.pos)
+
+
+func _live() -> void:
+	g.god = false
+	g.hero.hp = 9
+	g.hero.dead = false
+
+
+# живём secs секунд: вор не умирает, каждый кадр зовём what
+func _run(secs: float, what := func(): pass) -> void:
+	var end := Time.get_ticks_msec() + int(secs * 1000)
+	while Time.get_ticks_msec() < end:
+		if g.hero.hp < 9:
+			hurt += 1
+		_live()
+		what.call()
+		await t.process_frame
+
+
+func _met(key: String) -> bool:
+	var ok: bool = await t._until(func():
+		_live()
+		return g.net.boss.both(g), 20.0 if OS.get_environment("HALL") == "" else 90.0)
+	t._ok("вместе у " + key, ok)
+	return ok
+
+
+func _out() -> void:
+	if g.houses.on:
+		g.houses.leave(g)
+	await t._until(func(): return g.net.ghost_at["place"] != g.net.Place.HOUSE, 15.0)
+	await t._wait(0.6)
+
+
+func host() -> void:
+	for key in ["registan", "observatory", "slums"]:
+		await t._wait(1.0)
+		_go(key)
+		if not await _met(key):
+			return
+		var steps := {}
+		var prey := {}
+		var full: int = B.F["full"]
+		var look := func():
+			if not B.F.is_empty():
+				steps[B.F["step"]] = true
+				prey[B.F.get("prey", false)] = true
+		await _run(7.0, look)
+		t._ok("веду я " + key, not B.F.get("far", false))
+		t._ok("гость достал " + key, B.F["e"].hp < full, [B.F["e"].hp, full])
+		t._ok("гонится за обоими " + key, prey.size() == 2, prey)
+		B.F["e"].hp = B.F["full"] / 2
+		await _run(5.0, look)
+		print("NET_HALL_STEPS %s %s" % [key, steps.keys()])
+		if key != "slums":
+			B.F["e"].hp = 1          # добьёт гость
+			await t._until(func():
+				_live()
+				return B.F["over"] != "", 12.0)
+			t._ok("победа " + key, B.F["over"] == "force", B.F["over"])
+			await _run(2.4)
+		await _out()
+	await t._wait(5.0)
+
+
+func guest() -> void:
+	for key in ["registan", "observatory", "slums"]:
+		await t._until(func(): return g.net.ghost_at.get("place", -1) == g.net.Place.HOUSE, 25.0)
+		await t._wait(1.0)
+		_go(key)
+		if not await _met(key):
+			return
+		var saw := {"steps": {}, "far": 0, "marks": 0, "gone": 0.0, "out": false, "men": 0, "looks": {}, "phase": 1}
+		var hp := [9]
+		var hit := [0.0]
+		var look := func():
+			if B.F.is_empty():
+				return
+			var e = B.F["e"]
+			if not B.F.get("far", false):
+				return
+			saw["far"] += 1
+			saw["steps"][B.F["step"]] = true
+			saw["marks"] = maxi(saw["marks"], B.F["marks"].size())
+			saw["men"] = maxi(saw["men"], B.F["men"].size())
+			saw["out"] = saw["out"] or B.F.get("out", false)
+			saw["phase"] = maxi(saw["phase"], B.F["phase"])
+			saw["looks"][B.Looks.pose(g, B.F, e)[0]] = true
+			if Time.get_ticks_msec() * 0.001 > hit[0]:
+				hit[0] = Time.get_ticks_msec() * 0.001 + 1.6
+				g._hurt_enemy(e, 1, Vector2.DOWN, 0.0)
+		await _run(3.0, look)
+		if key == "observatory":
+			var p: Dictionary = g.net.boss.things(g)[1]
+			p["use"].call(g, p)
+			await _run(0.8, look)
+			t._ok("зеркало повернулось", p["set"] > 0.0 and p["kind"] == "deco", [p["set"], p["kind"]])
+		await _run(8.0, look)
+		print("NET_HALL %s %s" % [key, saw])
+		t._ok("кукла " + key, saw["far"] > 100, saw["far"])
+		t._ok("шаги " + key, saw["steps"].size() >= 4, saw["steps"].keys())
+		t._ok("отметки " + key, saw["marks"] >= 1)
+		t._ok("вторая повадка " + key, saw["phase"] == 2)
+		if key == "slums":
+			t._ok("чудище вылезло у друга", saw["out"] and saw["looks"].size() >= 4, saw["looks"].keys())
+			t._ok("люди атамана", saw["men"] == 2, saw["men"])
+			var had: int = B.F["e"].hp
+			await t._until(func():
+				_live()
+				return not B.F.get("far", false), 20.0)
+			t._ok("бой остался мне", not B.F.get("far", false) and B.F["over"] == "" and absi(B.F["e"].hp - had) < 8, [had, B.F["e"].hp])
+			var steps := {}
+			await _run(4.0, func(): steps[B.F["step"]] = true)
+			t._ok("дальше веду я", steps.size() >= 3, steps.keys())
+		else:
+			await t._until(func():
+				look.call()
+				_live()
+				return B.F["over"] != "", 14.0)
+			t._ok("победа видна " + key, B.F["over"] == "force" and B.beaten.get(key, "") == "force", B.F["over"])
+			await _run(2.0)
+		t._ok("босс достаёт и меня " + key, hurt > 0, hurt)
+		hurt = 0
+		t._ok("мусор " + key, junk())
+		await _out()
+
+
+# испорченные письма не роняют игру
+func junk() -> bool:
+	for k in 60:
+		var b := PackedByteArray()
+		b.resize(randi() % 90)
+		for i in b.size():
+			b[i] = randi() % 256
+		g.net.boss.on_boss(g, g.net.Letter.new(b))
+	return true
+
+
+# ---------- съёмка двух экранов рядом: FILM=папка HALL=место, часть halls (в проверки не входит) ----------
+
+const SHOTS := {
+	"slums": {"hp": 10, "host": "arm sabre; aim 0,-120; key W .3; key A .4; wait 1.0; hit .35; hit .35; hit .35; hit .35; hit .4; wait 1.0; key A .5; wait .6; key D .7; wait .8; key W .4; wait 1.6; key S .4; hit .4; hit .4; wait 1.2",
+		"guest": "arm mace; aim 0,-120; key W .2; key D .6; wait 1.4; key A .4; hit .5; hit .5; hit .6; wait .8; key D .6; wait .8; key W .6; aim -120,-40; hit .5; hit .5; wait .8; key S .5; wait 2.0"},
+	"registan": {"hp": 14, "host": "arm sabre; aim 0,-120; key W .4; key A .5; wait 1.4; hit .35; hit .35; hit .35; key A .5; wait .8; key D .6; wait 1.0; hit .35; hit .35; wait 2.4",
+		"guest": "arm mace; aim -120,-60; key W .4; key D .8; wait 1.4; key A .5; hit .5; hit .5; wait .6; hit .5; hit .5; wait .5; key D .5; wait 2.8"},
+	"observatory": {"hp": 16, "host": "arm sabre; aim 0,-120; key W .4; key A .6; wait 5.4; key D .5; wait 1.2; key W .4; hit .35; hit .35; wait 1.6",
+		"guest": "arm mace; aim -60,-120; key W .3; key D .9; wait 5.0; key A .5; wait 1.4; key W .4; hit .5; hit .5; wait 1.4"}}
+
+
+func film() -> void:
+	var M = load("res://tools/net_moves.gd").new(t)
+	for key in [OS.get_environment("HALL")]:
+		M.film = "%s/%s" % [OS.get_environment("FILM"), key]
+		DirAccess.make_dir_recursive_absolute(M.film)
+		M.frame = 0
+		if t.who == "guest":
+			await t._until(func(): return g.net.ghost_at.get("place", -1) == g.net.Place.HOUSE, 60.0)
+			await t._wait(0.4)
+		else:
+			await t._wait(1.5)
+		_go(key)
+		await _met(key)
+		await _run(5.0)      # увидели друг друга оба, и только потом шаг в шаг: иначе связь рвётся
+		if t.who == "host":
+			B.F["e"].hp = SHOTS[key]["hp"]
+			B.F["step"] = "talk"
+			B.F["st"] = 0.0
+			B.F["phase"] = 1
+			B.F["e"].pos = B.at(g, 11.0, 4.0)
+		g.hero.pos = B.at(g, 11.0, 9.5)
+		g.hero.pos += Vector2(-70.0 if t.who == "host" else 70.0, 0.0)
+		g.title_t = 0.0
+		await M.play(SHOTS[key][t.who])
+		FileAccess.open("%s/%s.done" % [M.film, t.who], FileAccess.WRITE).store_8(1)
+		while not FileAccess.file_exists("%s/%s.done" % [M.film, "guest" if t.who == "host" else "host"]):
+			await M.run(M.DT)
