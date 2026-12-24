@@ -73,6 +73,14 @@ const STYLES := {
 		"pants": Color("5a1a2a"), "pants2": Color("3a1018"), "boots": Color("e6b422"), "boots2": Color("b8860b"),
 		"skirt": true, "mustache": true, "must": Color("120c0a"), "lw": 2, "hr": 4, "hry": 5, "sw": 5, "vest": false, "tw": 3,
 	},
+	# Даниял, отец вора: та же парча, что у эмира, только за десять лет выцвела; чалмы нет
+	"father": {
+		"robe": Color("b8ab8c"), "robe2": Color("8f8268"), "trim": Color("a8843a"), "sash": Color("3f7f7a"), "sash2": Color("2c5c5a"), "buckle": Color("a8843a"),
+		"skin": Color("cf9c74"), "skin2": Color("a87450"), "mouth": Color("8a4a3a"), "eye": Color("2a1a12"),
+		"hair": Color("c4beb4"), "hair2": Color("9a948a"), "hat": "hair",
+		"pants": Color("4a4238"), "pants2": Color("332d26"), "boots": Color("4a3524"), "boots2": Color("33241a"),
+		"skirt": true, "mustache": true, "must": Color("d0cac0"), "lw": 2, "hr": 4, "hry": 4, "sw": 5, "vest": false, "tw": 3,
+	},
 	"shield": {
 		"robe": Color("3a4a6a"), "robe2": Color("2a3650"), "trim": Color("c0c8d0"), "sash": Color("8a2a2a"), "sash2": Color("6a1a1a"), "buckle": Color("e0e6ea"),
 		"skin": Color("c08a60"), "skin2": Color("a07048"), "mouth": Color("8a4a3a"), "eye": Color("2a1a12"),

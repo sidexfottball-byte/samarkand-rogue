@@ -200,7 +200,7 @@ RIDE = {
 }
 FRAMES.update({k: v[0] for k, v in RIDE.items()}); ACTS.update(RIDE)
 TILT = {"cling": .42}                                                          # крен вора по экрану на крайних кадрах
-FRAMES.update({"tight": 12, "teeter": 8})                                       # по канату: идёт, раскинув руки, и ловит равновесие
+FRAMES.update({"kneel": 8, "fade": 12, "tight": 12, "teeter": 8})                                       # по канату: идёт, раскинув руки, и ловит равновесие
 FRAMES.update({"sit": 8, "balance": 12, "fly": 8, "pour": 8, "look": 4, "wallrun_l": 12, "wallrun_r": 12})      # дервиш, канатоходец, змей, водонос, зевака
 ARCHER = ("drawbow", (13, [S0, K(.3, (3, 11, -1), (-3, 11, -1), -.3, .05, 0, -2, (4, 0), (-4, 0)), K(.6, (4, 13, 0), (-7, 1, -1), .8, .0, 0, -2.5, (5, 0), (-5, 0)), K(.75, (4, 13, 0), (-9, -2, -1), .8, .0, 0, -2.5, (5, 0), (-5, 0)), S1]))      # лучник стражи тянет по-прежнему (people.py)
 EXTRA = ("stroll", "sit", "balance", "fly", "pour", "look") + tuple(RIDE) + tuple(BLOWS)                    # вору и страже не нужны
@@ -232,6 +232,12 @@ def act(p, name, f):
 
 
 def pose(name, f):
+    if name in ("kneel", "fade"):             # на коленях: вор рядом с отцом, отец из последних сил; fade — оседает и ложится
+        n = FRAMES[name]; t = f / (n - 1) if name == "fade" else 0.0; a = 2 * pi * f / 8; s = sin(a); q = (t - .22) / .62; u = 0.0 if q < 0 else 1.0 if q > 1 else q * q * (3 - 2 * q); k = 1 - u
+        p = base(); p.update(wave=a, sway=.3 * s * k, drift=.2, pz=(-9.6 + .35 * s) * k, lean=(.26 + .03 * s) * k, nod=.26 + .04 * s - .1 * u, blink=(f in (3, 4)) if name == "kneel" else t > .34, twist=.10 * k, roll=.10 * sin(pi * min(1, t * 2.4)) * k)
+        p["foot_r"] = (4.2, -6.5 * k, 1.0 * k, 1.25 * k); p["foot_l"] = (-4.2, -6.0 * k, 1.0 * k, 1.25 * k); p["fall"] = 1.45 * u
+        p["hand_r"] = (5.4 + 3.4 * u, 8.6 - 7.0 * u, -5.4 + .4 * s - 4.0 * u); p["hand_l"] = (-3.4 - 5.6 * u, 7.4 - 5.6 * u, -1.6 + .5 * s - 8.4 * u)
+        return p
     if name in ("wallrun_l", "wallrun_r"):    # бегом по стене: ладонь скользит по кладке, тело висит над полом
         side = 1 if name[-1] == "l" else -1; p = pose("stride", f); a = 2 * pi * f / 12
         p.update(bank=-.78 * side, nod=-.05, look=-.18 * side, roll=.16 * side, lean=.36, flow=1.1, sway=2.0)

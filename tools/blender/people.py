@@ -32,6 +32,7 @@ KIT = {
     "girl": dict(cloth="ikat", long=21, stout=-1, woman=True, kid=True, beads=True, braids=True),
 }
 
+KIT["father"] = dict(cloth="brocade", long=27, stout=-1, beard=8, old=True, stoop=.06, tail=True, iris="3f8f7c")      # Даниял, отец вора: выцветшая парча, седой, глаза как у сына
 KIT["bather"] = dict(cloth="bare", long=17); KIT["bather2"] = dict(cloth="bare", long=17, stout=1, beard=6, old=True)
 # какие движения кому снимать
 FOLK = "breathe stride dash hurt die alert steal doze sip point beckon play slash stab eat".split()
@@ -42,7 +43,7 @@ SCARF = {"trader_w": (rgb("e9dcc4"), rgb("b8324a"), rgb("2a5f8a"), rgb("8a2050")
 moves.ACTS[moves.ARCHER[0]] = moves.ARCHER[1]
 MOVES = {w: FOLK for w in KIT} | {w: FIGHT for w in ("captain", "shield", "watch", "bandit")} | {"archer": FIGHT + ["drawbow"], "dervish": FOLK + ["sit"], "saqqo": FOLK + ["pour"], "dorboz": FOLK + ["balance"], "boy": FOLK + ["fly", "look"], "girl": FOLK + ["fly", "look"], "citizen2": FOLK + "prowl crouch pick search warm yawn".split(),
     "guard": None}                    # форму стражника надевает вор: ей нужны все движения
-MOVES["bather"] = MOVES["bather2"] = ["breathe", "sip"]
+MOVES["bather"] = MOVES["bather2"] = ["breathe", "sip"]; MOVES["father"] = ["breathe", "kneel", "fade"]
 for w in GAZERS: MOVES[w] = MOVES[w] + ["look"]
 
 def tone(c, k):
