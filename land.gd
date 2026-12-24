@@ -166,7 +166,7 @@ static func pick(g, b: Dictionary) -> bool:
 	b["grow"] = 0
 	for n in 2:
 		g.pantry.append({"id": "uzum", "day": g.day_n})
-	g._sfx("grab", null, 0.0)
+	g._sfx("rustle", null, 0.0)
 	g._save()
 	g._lair_say("Две корзины винограда в запасах.")
 	return true

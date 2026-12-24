@@ -121,6 +121,7 @@ static func run(g) -> String:
 	# улица: пропажу замечает прохожий
 	S.restore()
 	g.wanted = false
+	g.enemies = []      # другой прохожий ближе не окажется
 	var man = g._civ("citizen", "citizen", h.pos + Vector2(70, 0))
 	var bread: Dictionary = {"name": "grapes_plate", "pos": h.pos, "kind": "snack", "meal": "non", "label": "Лепёшка", "taken": false}
 	g._take_prop(bread)
