@@ -291,6 +291,7 @@ const Caravan := preload("res://caravan.gd")
 const Koksaray := preload("res://koksaray.gd")
 const Tricks := preload("res://tricks.gd")
 const Ropes := preload("res://ropes.gd")     # канаты между крышами
+const Tents := preload("res://tents.gd")     # навесы лавок пружинят
 const Leaps := preload("res://leaps.gd")
 const Parkour := preload("res://parkour.gd")
 const Torch := preload("res://torch.gd")
@@ -4468,7 +4469,7 @@ func _hurt_hero(dmg: int, from: Vector2, shield := true) -> void:
 		return
 	if h.inv_t > 0.0 or h.dead or _in_cover() or Leaps.Walls.safe(self, from):
 		return
-	if h.rope != null and Ropes.sway(self, from):
+	if h.rope != null and Ropes.sway(self, from) or Tents.above(h):
 		return
 	if GolemRide.on(h):
 		GolemRide.shield(self, dmg, from)
@@ -6601,7 +6602,7 @@ func _draw_prop(p: Dictionary) -> void:
 		else:
 			Pix.spr(c,nm,pos + Vector2(0, 9 if nm=="stall" and variant>=8 else 0),3,variant,false,mod)
 	if mod.a>0.8:
-		air.prop(c,nm,pos)
+		air.prop(c,nm,pos,self)
 	if nm == "stall" and p["kind"] != "trade" and air.sun < 0.5 and p["taken"]:
 		Pix.spr(c, "cover", pos + Vector2(0, 2), 3, int(pos.x / 48.0) % 4)
 	if hiding:

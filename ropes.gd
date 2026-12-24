@@ -28,6 +28,8 @@ const LIST := [
 	["home", 256, 262, 234], ["slums", 298, 308, 203],
 ]
 const POSTS := ["mahalla"]         # с левого края не крыша, а столб с площадкой
+# площадки на столбе без каната: с них прыгают на навесы Базара. Номера идут следом за канатами
+const PERCH := [["bazaar", Vector2(211.6, 94.4)], ["bazaar", Vector2(239.4, 103.8)]]
 
 static var by := {}                # номер каната -> он сам
 static var told := false           # подсказку про край вор уже читал
@@ -40,6 +42,28 @@ static func fill(g, c: Dictionary) -> void:
 		var o: Array = LIST[i]
 		if o[0] == c["id"]:
 			_hang(g, c, i, o)
+	for k in PERCH.size():
+		if PERCH[k][0] == c["id"]:
+			_perch(g, c, LIST.size() + k, PERCH[k][1] * TS)
+
+
+static func count() -> int:
+	return LIST.size() + PERCH.size()
+
+
+# в каком куске города
+static func where(i: int) -> String:
+	return LIST[i][0] if i < LIST.size() else PERCH[i - LIST.size()][0]
+
+
+static func _perch(g, c: Dictionary, i: int, at: Vector2) -> void:
+	var r := {"i": i, "a": at, "b": at, "len": 0.0, "cut": true, "perch": true, "side": 0, "nodes": [], "rest": 0.0, "soft": [], "props": [], "post": true, "ride": 0.0}
+	by[i] = r
+	var v: Vector2 = foot(r, 0) / TS - c["org"]
+	var p := Places._use(g, "rope_ladder", v.x, v.y - 0.05, [], "Залезть на площадку", func(gm, _q): start(gm, r, 0))
+	p["draw"] = func(cv, _q):
+		_draw_stake(cv, r, 0)
+		_draw_ladder(cv, r, 0)
 
 
 static func _hang(g, c: Dictionary, i: int, o: Array) -> void:
@@ -152,7 +176,7 @@ static func aloft(h) -> bool:
 # ---------- вор ----------
 
 static func start(g, r: Dictionary, side: int) -> void:
-	if r["cut"]:
+	if r["cut"] and not r.get("perch", false):
 		return
 	var h = g.hero
 	var carry = h.carry
@@ -165,6 +189,22 @@ static func start(g, r: Dictionary, side: int) -> void:
 	h.face = PI if side == 0 else 0.0
 	h.sneaking = false
 	g._sfx("ladder", null, -2.0)
+
+
+# встал на край крыши: прилетел с навеса
+static func stand(g, r: Dictionary, side: int) -> void:
+	var h = g.hero
+	h.ride = {"how": "rope_walk"}
+	h.rope = {"r": r, "u": ledge(r, side), "up": HIGH, "phase": Phase.WALK, "t": 0.0, "from": side, "w": 0.0, "step": 0.0, "out": 0.0, "fast": false}
+	h.pos = Vector2(r["a"].x + ledge(r, side), foot(r, 0).y)
+	h.kb = Vector2.ZERO
+	g._sfx("step_wood", null, 2.0)
+	g.juice.dust(h.pos + Vector2(0, -HIGH), 5, Vector2.ZERO, 0.9, Color(0.93, 0.85, 0.66, 0.5))
+
+
+# внутри улицы, не ближе far к стенам
+static func inside(r: Dictionary, x: float, far: float) -> float:
+	return clampf(x, r["a"].x + far, r["b"].x - far) if r["len"] > far * 2.0 else foot(r, 0).x
 
 
 static func walk(g, dt: float) -> void:
@@ -324,9 +364,11 @@ static func _boot(g, h, r: Dictionary) -> void:
 static func _leap(g, h, q: Dictionary, r: Dictionary) -> void:
 	var top: float = q["up"]
 	var dir: Vector2 = g.inp["move"]
-	var from := Vector2(clampf(h.pos.x, r["a"].x + 18.0, r["b"].x - 18.0), h.pos.y)
+	var from := Vector2(inside(r, h.pos.x, 18.0), h.pos.y)
 	_free_hero(h)
 	h.pos = from
+	if g.Tents.hop(g, from, top, dir):      # внизу навес: на него
+		return
 	dir = dir.normalized() if dir.length() > 0.1 else Vector2(0.4 * signf(cos(h.face)), 1.0).normalized()
 	var to := from
 	for a in [0.0, 0.5, -0.5, 1.0, -1.0, 1.7, -1.7, 2.4, -2.4, PI]:
@@ -343,10 +385,10 @@ static func _leap(g, h, q: Dictionary, r: Dictionary) -> void:
 static func _slip(g, h, q: Dictionary, word: String) -> void:
 	var r: Dictionary = q["r"]
 	_to(q, Phase.FALL)
-	q["x0"] = clampf(h.pos.x, r["a"].x + 20.0, r["b"].x - 20.0)
+	q["x0"] = inside(r, h.pos.x, 20.0)
 	q["top"] = q["up"]
 	var spot := _soft(r, q["x0"], 78.0)
-	q["to"] = spot[0] if not spot.is_empty() else clampf(q["x0"] + 26.0 * signf(cos(h.face)), r["a"].x + 20.0, r["b"].x - 20.0)
+	q["to"] = spot[0] if not spot.is_empty() else inside(r, q["x0"] + 26.0 * signf(cos(h.face)), 20.0)
 	q["on"] = spot[1] if not spot.is_empty() else ""
 	if word != "":
 		g._float(word, h.pos + Vector2(-40, -HIGH - 90), Color("ff9a8a"))
@@ -533,7 +575,7 @@ static func hunt(g, e, dt: float) -> bool:
 		g._follow(e, at, 150.0, dt)
 		return true
 	# остальные ждут внизу и задирают головы
-	var under := Vector2(clampf(h.pos.x + (posmod(int(e.home.x), 5) - 2) * 34.0, r["a"].x + 30.0, r["b"].x - 30.0), r["a"].y + 52.0 + posmod(int(e.home.y), 3) * 16.0)
+	var under := Vector2(inside(r, h.pos.x + (posmod(int(e.home.x), 5) - 2) * 34.0, 30.0), r["a"].y + 52.0 + posmod(int(e.home.y), 3) * 16.0)
 	if e.pos.distance_to(under) > 40.0:
 		g._follow(e, under, 118.0 if e.type == "shield" else 140.0, dt)
 	else:
@@ -662,12 +704,12 @@ static func shove(g, e) -> void:
 	_to(q, Phase.FALL)
 	e.windup = 0.0
 	e.swing = 0.0
-	q["x0"] = clampf(e.pos.x, r["a"].x + 24.0, r["b"].x - 24.0)
+	q["x0"] = inside(r, e.pos.x, 24.0)
 	q["top"] = q["up"]
 	var spot := _soft(r, q["x0"], 1e6)      # телеги стоят так, что до сена или воды не дальше четырёх шагов
 	var crowd: int = g.enemies.filter(func(o): return o != e and o.job.has("rope") and o.job["rope"]["i"] == r["i"] and o.job["rope"]["phase"] == Phase.FALL).size()
-	q["to"] = spot[0] + [0.0, -26.0, 26.0][crowd % 3]
-	q["on"] = spot[1]
+	q["to"] = spot[0] + [0.0, -26.0, 26.0][crowd % 3] if not spot.is_empty() else q["x0"]
+	q["on"] = spot[1] if not spot.is_empty() else ""
 	g._sfx("shout", e.pos, 0.0, 0.2)
 	g._float("А-а-а!", e.pos + Vector2(-20, -HIGH - 90), Color("ffd08a"))
 
@@ -677,7 +719,7 @@ static func splash(g, e, puppet := false) -> void:
 	var q: Dictionary = e.job["rope"]
 	var r = by.get(int(q["i"]))
 	var on := String(q.get("on", ""))
-	if on == "" and r != null:
+	if on == "" and r != null and not r["soft"].is_empty():
 		on = _soft(r, e.pos.x, 1e6)[1]
 	e.job.erase("rope")
 	_landed(g, e.pos, on)
@@ -938,7 +980,7 @@ static func _draw_stake(c: CanvasItem, r: Dictionary, side: int) -> void:
 	var at: Vector2 = r["a"] if side == 0 else r["b"]
 	var way := -1.0 if side == 0 else 1.0
 	if side == 0 and r["post"]:
-		var x := at.x - 24.0
+		var x := at.x - (24.0 if r["len"] > 0.0 else 26.0)
 		for k in 2:
 			var px := x - 10.0 + k * 24.0
 			c.draw_rect(Rect2(px - 4, at.y - HIGH, 8, HIGH), Color("20192c"))
@@ -1030,6 +1072,8 @@ static func draw_over(g, c: CanvasItem) -> void:
 	var r: Dictionary = q["r"]
 	if q["phase"] == Phase.WALK and on_ledge(r, q["u"]):
 		var txt := "S  Вниз" if r["cut"] else "E  Обрубить канат    S  Вниз"
+		if g.Tents.find(Vector2(inside(r, h.pos.x, 18.0), h.pos.y), Vector2.ZERO, g.Tents.REACH) != null:
+			txt += "    Пробел  На навес"
 		var f := ThemeDB.fallback_font
 		var w := f.get_string_size(txt, HORIZONTAL_ALIGNMENT_LEFT, -1, 15).x
 		g._ink(c, f, h.pos + Vector2(-w * 0.5, -HIGH - 92.0), txt, HORIZONTAL_ALIGNMENT_LEFT, -1.0, 15, Color("ffe9a0"))

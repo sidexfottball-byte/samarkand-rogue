@@ -1,7 +1,7 @@
 extends RefCounted
 # Канаты на двоих (ropes.gd). Где друг на канате, едет в его позе; где стражник — в записи о стражнике.
 # Обрубил или столкнул: короткое письмо. Падают те, кого ведёт этот компьютер, остальные придут в записях.
-enum Kind {CUT, KNOCK}
+enum Kind {CUT, KNOCK, BOUNCE}
 
 var net
 var tall := {}               # стражник-кукла -> высота, к которой он идёт
@@ -31,7 +31,7 @@ func read(l) -> Dictionary:
 	if n == 0:
 		return {}
 	var q := {"i": n - 1, "bits": l.u8(), "up": l.half(0.0, 201.0), "u": l.half(-51.0, 2001.0), "w": l.half(0.0, 1.0)}
-	if q["i"] >= _list().size() or q["bits"] & 15 > 5 or q["bits"] >> 4 > 1:
+	if q["i"] >= _count() or q["bits"] & 15 > 5 or q["bits"] >> 4 > 1:
 		l.ok = false
 		return {}
 	return q
@@ -46,12 +46,12 @@ func put(h, got: Dictionary) -> void:
 	h.rope = {"r": r, "phase": got["bits"] & 15, "from": got["bits"] >> 4, "up": lerpf(was, got["up"], 0.7), "u": got["u"], "w": got["w"], "t": 0.0}
 
 
+func _count() -> int:
+	return preload("res://ropes.gd").count()
+
+
 func _by() -> Dictionary:
 	return preload("res://ropes.gd").by
-
-
-func _list() -> Array:
-	return preload("res://ropes.gd").LIST
 
 
 # ---------- стража ----------
@@ -65,7 +65,7 @@ func write_man(s: StreamPeerBuffer, q: Dictionary) -> void:
 
 func read_man(l) -> Dictionary:
 	var q := {"i": l.u8(), "bits": l.u8(), "up": l.half(0.0, 201.0), "w": l.half(-10.1, 10.1)}
-	if q["i"] >= _list().size() or q["bits"] & 15 > 5 or q["bits"] >> 4 > 1:
+	if q["i"] >= _count() or q["bits"] & 15 > 5 or q["bits"] >> 4 > 1:
 		l.ok = false
 	return q
 
@@ -102,6 +102,12 @@ func knock(e) -> void:
 	_say(Kind.KNOCK, e.net, 0)
 
 
+# навес: сколько прыжков он сегодня выдержал
+func bounce(t: Dictionary) -> void:
+	if t["prop"].has("net"):
+		_say(Kind.BOUNCE, t["prop"]["net"], mini(t["n"], 9))
+
+
 func _say(kind: int, a: int, b: int) -> void:
 	if not net.there:
 		return
@@ -116,13 +122,23 @@ func on_rope(g, l) -> bool:
 	var kind: int = l.u8()
 	var a: int = l.u32()
 	var b: int = l.u8()
-	if not l.done() or kind > Kind.KNOCK or b > 1:
+	if not l.done() or kind > Kind.BOUNCE or b > (9 if kind == Kind.BOUNCE else 1):
 		return false
 	if kind == Kind.CUT:
-		if a >= _list().size():
+		if a >= _count():
 			return false
 		if _by().has(a):
 			g.Ropes.sever(g, _by()[a], b)
+		return true
+	if kind == Kind.BOUNCE:
+		for t in g.Tents.list:
+			if t["prop"].get("net", 0) == a:
+				t["n"] = maxi(t["n"], b)
+				t["hit"] = g.time
+				if b > g.Tents.MOST:
+					t["torn"] = true
+				if g._in_view(t["pos"]):
+					g._sfx("flap", t["pos"], 2.0, 0.1)
 		return true
 	var e = net.men.by_id.get(a)
 	# столкнуть можно только того, кто на канате рядом с другом
@@ -132,7 +148,10 @@ func on_rope(g, l) -> bool:
 
 
 # друг вошёл: какие канаты сегодня уже обрублены
-func catch_up(_g) -> void:
+func catch_up(g) -> void:
 	for i in _by():
-		if _by()[i]["cut"]:
+		if _by()[i]["cut"] and not _by()[i].get("perch", false):
 			_say(Kind.CUT, i, _by()[i]["side"])
+	for t in g.Tents.list:
+		if t["torn"]:
+			bounce(t)

@@ -731,6 +731,7 @@ func pose(g) -> PackedByteArray:
 	p.s.put_half(clampf(l.get("drop", l.get("start", l.get("top", 0.0))), 0.0, 400.0))
 	p.s.put_half((l.get("n", Vector2.RIGHT) as Vector2).angle())
 	p.s.put_half((l.get("t", Vector2.RIGHT) as Vector2).angle())
+	p.s.put_half(clampf(l.get("land", 0.0), 0.0, 400.0))
 	p.s.put_half(clampf(l.get("k", 0.0), 0.0, 5.0))
 	p.s.put_half(clampf(l.get("dist", 0.0), 0.0, 2000.0))
 	p.s.put_u8(swings & 255)
@@ -759,7 +760,7 @@ func _on_pose(g, l: Letter) -> bool:
 	var atk := [l.num(0.0, 5.0), l.num(0.05, 5.0)]
 	var dodge := l.u8()
 	var roll := [l.num(0.0, 5.0), l.num(0.05, 5.0)]
-	var fly := {"high": l.half(0.0, 401.0), "drop": l.half(0.0, 401.0), "n": Vector2.from_angle(l.half(-3.2, 3.2)), "t": Vector2.from_angle(l.half(-3.2, 3.2)), "k": l.half(0.0, 5.1), "dist": l.half(0.0, 2001.0)}
+	var fly := {"high": l.half(0.0, 401.0), "drop": l.half(0.0, 401.0), "n": Vector2.from_angle(l.half(-3.2, 3.2)), "t": Vector2.from_angle(l.half(-3.2, 3.2)), "land": l.half(0.0, 401.0), "k": l.half(0.0, 5.1), "dist": l.half(0.0, 2001.0)}
 	var swung := l.u8()
 	var act: Dictionary = show.read(g, l)
 	var thrown: Dictionary = self.life.read(l)
@@ -820,6 +821,8 @@ func _on_pose(g, l: Letter) -> bool:
 	if roll[0] > h.roll_t or h.leap.is_empty() or h.dodge == "wallrun":
 		h.leap = {"from": pos, "to": pos, "high": fly["high"], "tail": []}
 		h.leap.merge({"n": fly["n"], "t": fly["t"], "k": fly["k"], "dist": fly["dist"]} if h.dodge == "wallrun" else {{"landing": "drop", "somersault": "top"}.get(h.dodge, "start"): fly["drop"]})
+		if fly["land"] > 0.0:
+			h.leap["land"] = fly["land"]
 	h.roll_t = roll[0]
 	h.dodge_duration = roll[1]
 	h.roll_dir = Vector2.from_angle(face)

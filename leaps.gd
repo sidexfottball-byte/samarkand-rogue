@@ -135,6 +135,8 @@ static func _go(g, what: String, dir: Vector2, to: Vector2, high: float) -> void
 	h.roll_cd = h.dodge_duration + 0.25
 	h.after_t = 0.0
 	h.leap = {"from": h.pos, "to": to, "high": high, "down": false, "tail": []}
+	if what in ["walloff", "wallflip", "wallup"] and g.town != null and not g.houses.on:
+		g.Tents.snap(h, h.pos.direction_to(to))      # по пути навес лавки: сесть на него
 	if what in ["somersault", "wallflip", "wallup"]:
 		h.inv_t = maxf(h.inv_t, h.dodge_duration * 0.78)
 	if what == "landing":
@@ -193,10 +195,19 @@ static func advance(g, dt: float) -> void:
 			if was < 0.28 and now >= 0.28:      # толчок: пыль со стены
 				g.juice.dust(h.pos + h.roll_dir * 16.0 + Vector2(0, -36), 4, -h.roll_dir, 0.9, g._dust_col(h.pos))
 				g._sfx("step_stone", null, 0.0, 0.1)
+	if l.has("tent") or l.has("off"):
+		g.Tents.aim(g, now)
+		if not is_same(l, h.leap):
+			return
 	var touch: float = {"somersault": 0.80, "wallflip": 0.82, "landing": 0.42, "wallup": 0.88, "walloff": 0.80}.get(h.dodge, 2.0)
 	if not l["down"] and now >= touch:
 		l["down"] = true
+		if l.has("tent") or l.has("roof"):
+			g.Tents.land(g)
+			return
 		_touch(g)
+		if l.has("stomp"):
+			g.Tents.stomp(g)
 	if h.roll_t <= 0.0 and h.dodge == "plunge":
 		h.leap = {}
 		g.parkour.out(g)
@@ -234,6 +245,14 @@ static func _air(x: float, a: float, b: float) -> float:
 
 # высота ног над землёй
 static func lift(h) -> float:
+	var y := _rise(h)
+	if h.leap.has("land") and y >= 0.0:      # садится не на землю, а на навес или на крышу
+		var a: Array = {"somersault": [0.14, 0.80], "walloff": [0.0, 0.80], "wallup": [0.46, 0.88], "wallflip": [0.30, 0.82]}.get(h.dodge, [0.0, 1.0])
+		y += float(h.leap["land"]) * _air(u(h), a[0], a[1])
+	return y
+
+
+static func _rise(h) -> float:
 	if not mine(h):
 		return 0.0
 	var now := u(h)

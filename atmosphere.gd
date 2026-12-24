@@ -315,12 +315,13 @@ func ground(g,c):
 				var v := Vector2.from_angle(i*TAU/8)*Vector2(183,125)
 				c.draw_rect(Rect2((p+v).round(),Vector2(12,9)),Color("eed496"))
 
-func prop(c,nm: String,p: Vector2):
+func prop(c,nm: String,p: Vector2,g=null):
 	if nm=="stall":
+		var tent=g.Tents.at(p) if g!=null and g.town!=null else null      # полотно, на которое прыгает вор
 		# полотняный навес: край качается, у каждого своя фаза
 		var dye := int(p.x/48.0)%4
 		var beat := int(elapsed*(4.0+absf(wind)*2.0)+p.x*0.03)%8
-		if preload("res://facades.gd").stall({"row":0},0)>=0: Pix.spr(c,"awning",p+Vector2(0,-30),3,32+dye*8+beat)      # из Blender: провисает и дышит
+		if preload("res://facades.gd").stall({"row":0},0)>=0: Pix.spr(c,"awning",p+Vector2(0,-30),3,32+dye*8+beat) if tent==null else g.Tents.cloth(g,c,p+Vector2(0,-30),32+dye*8+beat,tent)      # из Blender: провисает и дышит
 		else: Pix.spr(c,"awning",p+Vector2(0,-33),3,dye*8+beat)
 		var hook := p+Vector2(-47+roundi(wind*2),-34)
 		c.draw_line(p+Vector2(-44,-60),hook-Vector2(0,26),Color("3a2530"),1.5)
