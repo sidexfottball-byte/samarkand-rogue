@@ -151,12 +151,12 @@ func head(st: Dictionary,style: String,x: int,y: int,dir: String,blink: bool,gla
 		if not side or back:
 			oval(x+dx-8-jaw,y+4,2,3,shade)
 			box(x+dx-9-jaw,y+2,2,3,complexion)
-			if woman or hero or style in ["archer","changer"]:
+			if woman or style in ["archer","changer"]:
 				box(x+dx-9-jaw,y+7,2,2,Gold)
 		else:
 			oval(x-1,y+3,2,3,shade)
 			box(x-2,y+2,2,3,complexion)
-			if woman or hero: box(x-1,y+6,1,2,Gold)
+			if woman: box(x-1,y+6,1,2,Gold)
 	if hero or st.hat=="hair":
 		shag(x,y,dir,hair,lock,gloss,sway)
 

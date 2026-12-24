@@ -120,7 +120,7 @@ def lay(mesh, grip, face, p):
         # бежит по стене: тело отклонено вбок вокруг подошв
         a = p["bank"]; R = np.array([[cos(a), 0, sin(a)], [0, 1, 0], [-sin(a), 0, cos(a)]]); by = v3(-10.0 * np.sign(a), 0, 0)      # подошвы у стены, голова в кадре
         mesh[0] = mesh[0] @ R.T + by; mesh[1] = mesh[1] @ R.T; grip = R @ grip + by
-        for k in {"nose", "mouth", "tip"} & face.keys(): face[k] = (R @ face[k][0] + by, R @ face[k][1])
+        for k in {"nose", "mouth", "tip", "head", "side"} & face.keys(): face[k] = (R @ face[k][0] + by, R @ face[k][1])
         face["eyes"] = [(R @ q + by, R @ d) for q, d in face["eyes"]]
     if p["flip"]:
         # кувырок: всё тело вокруг живота; перекат ещё и лежит на земле
@@ -128,13 +128,13 @@ def lay(mesh, grip, face, p):
         up = v3(0, 0, .6 - mesh[0][:, 2].min()) if p["ground"] else v3(0, 0, max(0, .6 - mesh[0][:, 2].min())); mesh[0] = mesh[0] + up
         at = lambda q: R @ (q - c) + c + up
         grip = at(grip)
-        for k in {"nose", "mouth", "tip"} & face.keys(): face[k] = (at(face[k][0]), R @ face[k][1])
+        for k in {"nose", "mouth", "tip", "head", "side"} & face.keys(): face[k] = (at(face[k][0]), R @ face[k][1])
         face["eyes"] = [(at(q), R @ d) for q, d in face["eyes"]]
     if p["fall"]:
         # падает навзничь: всё тело поворачивается вокруг пяток
         R = rx(-p["fall"]); up = v3(0, -25 * sin(p["fall"]), 5.5 * sin(p["fall"]))
         mesh[0] = mesh[0] @ R.T + up; mesh[1] = mesh[1] @ R.T; grip = R @ grip + up
-        for k in {"nose", "mouth", "tip"} & face.keys(): face[k] = (R @ face[k][0] + up, R @ face[k][1])
+        for k in {"nose", "mouth", "tip", "head", "side"} & face.keys(): face[k] = (R @ face[k][0] + up, R @ face[k][1])
         face["eyes"] = [(R @ q + up, R @ d) for q, d in face["eyes"]]
     return mesh, grip, face
 
@@ -205,11 +205,13 @@ def build(p, look=""):
     head = neck + rx(p["lean"] * 0.7) @ v3(0, -0.8, 11.0)
     hp = lambda x, f, z: head + Rk @ v3(-x, -f, z)
     m.tube([neck - v3(0, 0, 1), head], [2.7, 2.7], SHADE, HEAD)
+    marks = [[m.k, 3]]                                             # что где на голове: по этому лицо рисует face.py
     m.ball(hp(0, 0.8, -0.8), (9.2, 8.5, 8.9), SKIN, HEAD, Rk, 16)
     m.ball(hp(0, 9.3, -2.6), (1.3, 1.5, 1.2), SKIN * 1.08, HEAD, Rk, 6)
+    marks.append([m.k, 2])
     for sgn in (1, -1) if look != "wrap" else ():
         m.ball(hp(sgn * 9.4, -0.2, -2.2), (1.3, 1.9, 2.5), SKIN * 0.95, HEAD, Rk, 8)
-    if look != "wrap": m.ball(hp(-9.9, 0.2, -5.2), (0.9, 0.9, 1.0), GOLD, HEAD, n=6)
+    marks.append([m.k, 1])
     # --- волосы: густая копна, вихры торчат вверх и назад
     m.ball(hp(0, -1.3, 1.6), (10.0, 9.4, 9.6), HAIR, HAIRS, Rk, 18)
     sway = p["sway"]
@@ -227,6 +229,7 @@ def build(p, look=""):
     for x, l, c in ((-7.4, 6.4, HAIR * 1.1), (-4.6, 5.2, LOCK), (-1.8, 4.0, GLINT * 0.9), (1.4, 5.0, LOCK), (4.6, 4.0, HAIR * 1.1), (7.4, 6.4, LOCK)):
         b = hp(x * 0.8, 5.6, 8.2 if look not in CAPS else 4.6); q = 8.9 - x * x * 0.055
         m.tube([b, hp(x, q - .4, 7.0 if look not in CAPS else 4.4), hp(x + 1.0 + sway * 0.4, q, 7.4 - l)], [2.6, 2.0, 0.4], np.array([HAIR, c, c]), HAIRS, n=8)
+    marks.append([m.k, 0])
     if look == "doppi":
         # тюбетейка: золотой кант, бирюзовый узор, гранёный верх
         zc = (4.6, 5.6, 6.6, 7.6, 8.6, 10.4, 12.0, 12.6); rc = (10.9, 10.9, 10.8, 10.7, 10.5, 9.4, 6.0, 1.0)
@@ -278,4 +281,7 @@ def build(p, look=""):
         m.tube(pts, [1.5, 1.7, 1.8, 1.9, 2.0, 2.0, 1.9, 1.7], cs, TAIL, side=v3(0, 0, 1) if p["flow"] > .5 else v3(1, 0, 0), flat=0.45, n=10)
     eyes = [(hp(sgn * 4.1, 7.0, -0.8), Rk @ unit(v3(-sgn * 0.55, -1, 0))) for sgn in (1, -1)]
     face = {"eyes": eyes, "nose": (hp(0, 9.3, -2.4), Rk @ v3(0, -1, 0)), "mouth": (hp(0, 7.8, -6.2), Rk @ v3(0, -1, 0)), "tip": (wick, v3(0, 0, 1)), "blink": p["blink"], **({"lips": None} if look == "wrap" else {})}
-    return lay(m.done(), grip, face, p)
+    mesh = m.done(); kind = np.zeros(len(mesh[0]))
+    for k, what in marks: kind[k:] = what
+    face.update(loc=(mesh[0] - head) @ Rk * v3(-1, -1, 1), kind=kind, head=(head, Rk @ v3(0, 0, 1)), side=(head, Rk @ v3(-1, 0, 0)))      # loc: вправо от вора, вперёд, вверх от середины головы
+    return lay(mesh, grip, face, p)

@@ -2,7 +2,7 @@
 # Рисует движение с пяти сторон и раскладывает в полосу 62×60: строки — стороны, столбцы — кадры.
 import bpy, sys, os, json, numpy as np
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-import body, moves
+import body, moves, face as mug
 from body import rz, unit, v3
 from math import sin, cos, radians
 
@@ -82,12 +82,14 @@ def lit(c, k):
 
 
 LEVELS = (.24, .08, -.06, -.24, -.42)
-def picture(base, data, face, R, turn=None):
+def picture(base, data, face, R, turn=None, loc=None):
     """кадр: цвет + свет ступенями + границы частей + лицо + контур. turn — нормали: тогда рядом вернётся карта для живого света"""
     a = base[..., 3] > .5
     ndl = data[..., 0] * 2 - 1; part = np.where(a, np.round(data[..., 1] * 16), 0); z = np.where(a, (data[..., 2] - .5) * DEEP, -999)
     # свет ступенями, как в пиксельной рисовке
-    step = np.select([ndl > .80, ndl > .42, ndl > .02, ndl > -.35], [0, 1, 2, 3], 4); k = np.array(LEVELS)[step]
+    step = np.select([ndl > .80, ndl > .42, ndl > .02, ndl > -.35], [0, 1, 2, 3], 4)
+    if loc is not None: base, step, turn = mug.paint(base, step, part, loc, turn, face, R, spot, UP, LIGHT)      # лицо вора: пряди, уши, складки шарфа
+    k = np.array(LEVELS)[step]
     k = np.where((part == body.HAIRS) & (k > 0), k * .4, k)          # волосы тёмные, без седого блеска
     k = np.where(part == 15, .1, k)                                 # 15 — светится само
     rgb = lit(base[..., :3], k)
@@ -99,14 +101,17 @@ def picture(base, data, face, R, turn=None):
     rgb = np.where(edge[..., None], lit(rgb, np.full((H, W), -.52)), rgb)
     img = np.dstack([np.clip(rgb, 0, 1), a.astype(float)])
     bare = img.copy()
-    if face: features(img, face, R, z, a, part)
+    if loc is not None and face and "loc" in face: mug.features(img, face, R, z, a, part, spot, VIEW, W, H)
+    elif face: features(img, face, R, z, a, part)
     # общий контур своим тёмным оттенком
     res = img.copy(); free = ~a
     for dy, dx in ((1, 0), (-1, 0), (0, 1), (0, -1)):
         q = np.zeros_like(img); ys, xs = slice(max(0, -dy), H - max(0, dy)), slice(max(0, -dx), W - max(0, dx))
         q[ys, xs] = img[slice(max(0, dy), H - max(0, -dy)), slice(max(0, dx), W - max(0, -dx))]
         hit = free & (q[..., 3] > .5)
-        res[hit, :3] = lit(q[hit, :3], np.full(hit.sum(), -.74)); res[hit, 3] = 1; free &= ~hit
+        dark = np.full((H, W), -.74)
+        if loc is not None: dark[ys, xs] = np.where(np.isin(part, (body.HEAD, body.HAIRS)), -.93, -.74)[slice(max(0, dy), H - max(0, -dy)), slice(max(0, dx), W - max(0, -dx))]
+        res[hit, :3] = lit(q[hit, :3], dark[hit]); res[hit, 3] = 1; free &= ~hit
     if turn is None: return res
     # нормаль в красном и зелёном, в синем номер ступени, что уже лежит в цвете: шейдер снимет её и положит свою
     code = np.where(part == body.HAIRS, 6, 1) + step
@@ -152,7 +157,7 @@ KINDS = {"full": lambda i: i > 0, "upper": lambda i: ~np.isin(i, body.LEGS), "fe
 OTHER = {"slash": "return_cut", "return_cut": "slash", "wallrun_l": "wallrun_r", "wallrun_r": "wallrun_l"}
 def mirror(mesh, grip, face):
     m = v3(-1, 1, 1); v, n, c, ids, f = mesh
-    return (v * m, n * m, c, ids, f), grip * m, {k: ([(a * m, b * m) for a, b in x] if k == "eyes" else ((x[0] * m, x[1] * m) if k in ("nose", "mouth", "tip") else x)) for k, x in face.items()}
+    return (v * m, n * m, c, ids, f), grip * m, {k: ([(a * m, b * m) for a, b in x] if k == "eyes" else ((x[0] * m, x[1] * m) if k in ("nose", "mouth", "tip", "head", "side") else x)) for k, x in face.items()}
 
 def save(px, path):
     h, w, _ = px.shape
@@ -177,7 +182,7 @@ def film(name):
     move = CALM.get(name, name) if who else name
     # людям хватает половины кадров: у ударов 7 из 13, у дыхания 8 из 16
     picks = list(range(0, moves.FRAMES[name], 2 if who and moves.FRAMES[name] in (13, 16) else 1)); n = len(picks); grips = {}; tips = {}; cells = {}
-    parts = [[], [], [], [], [], []]; at = 0
+    parts = [[], [], [], [], [], [], []]; at = 0
     for fr, at_frame in enumerate(picks):
         # лицом к нам оружие держит та рука, что справа на экране: поза зеркальная, а удар берём встречный
         plain = sculpt(moves.pose(move, at_frame)); swap = mirror(*sculpt(moves.pose(OTHER.get(move, move), at_frame)))
@@ -187,17 +192,18 @@ def film(name):
             cells[row, fr] = (face, R)
             v2, n2 = v @ R.T, nn @ R.T
             shift = v3(fr * PAD, 0, 0) - UP * row * PAD
-            for box, x in zip(parts, (v2 + shift, c, np.stack([(n2 @ LIGHT) * .5 + .5, ids / 16.0, (v2 @ VIEW) / DEEP + .5], 1), ids, f + at, np.stack([n2[:, 0] * .5 + .5, (n2 @ UP) * .5 + .5, ids * 0.0], 1))): box.append(x)
+            for box, x in zip(parts, (v2 + shift, c, np.stack([(n2 @ LIGHT) * .5 + .5, ids / 16.0, (v2 @ VIEW) / DEEP + .5], 1), ids, f + at, np.stack([n2[:, 0] * .5 + .5, (n2 @ UP) * .5 + .5, face.get("kind", ids * 0.0) / 16.0], 1), face.get("loc", v) / 48.0 + .5)): box.append(x)
             at += len(v)
             grips.setdefault(d, []).append([int(q) for q in np.floor(spot(R @ grip))])
             if torch: tips.setdefault(d, []).append([int(q) for q in np.floor(spot(R @ face["tip"][0]))])
-    v, c, data, ids, f, turn = (np.concatenate(x) for x in parts)
+    v, c, data, ids, f, turn, loc = (np.concatenate(x) for x in parts)
     strips = []; turns = []
     for kind in ("full", "upper", "feet")[:3 if name in ("stride", "prowl", "dash") else 2]:
         g = f[KINDS[kind](ids)[f[:, 0]]]
         A, B, T = shoot(v, np.clip(c, 0, 1), g, 5, n), shoot(v, data, g, 5, n), shoot(v, turn, g, 5, n)
+        L = shoot(v, loc, g, 5, n) if not who else None
         for r in range(5):
-            both = [picture(A[r][q], B[r][q], cells[r, q][0] if kind != "feet" else None, cells[r, q][1], T[r][q]) for q in range(n)]
+            both = [picture(A[r][q], B[r][q], cells[r, q][0] if kind != "feet" else None, cells[r, q][1], T[r][q], L[r][q] if L else None) for q in range(n)]
             strips.append(np.hstack([x[0] for x in both])); turns.append(np.hstack([x[1] for x in both]))
     px = np.vstack(strips); nm = np.vstack(turns); h, w, _ = px.shape
     if whole: folder_out = os.path.join(folder, "full_" + look); os.makedirs(folder_out, exist_ok=True)
