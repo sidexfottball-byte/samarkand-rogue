@@ -50,7 +50,7 @@ static func spot(g) -> void:
 	if not KINDS.has(id) or marked(g, id) or String(g.worn.get("body", "")) != "" or g.net.swapped:
 		return
 	g.dress.marks[id] = g.day_n + MEMORY
-	g._say("Одежду %s запомнили на %d дня. Смени её у зеркала в логове." % [KINDS[id]["who"], MEMORY], 4.0)
+	g._say("Одежду %s запомнили на %d дня. Смени её дома, в сундучке." % [KINDS[id]["who"], MEMORY], 4.0)
 
 
 static func tick(g) -> void:
@@ -71,7 +71,7 @@ static func buy(g, id: String) -> bool:
 		g._say("Такая одежда у тебя уже есть.", 3.0)
 		return false
 	g.dress.bought.append(id)
-	g._say("Одежда %s ждёт у зеркала в логове. %s: там тебя узнаёт меньше людей." % [KINDS[id]["who"], KINDS[id]["at"]], 5.0)
+	g._say("Одежда %s ждёт дома в сундучке. %s: там тебя узнаёт меньше людей." % [KINDS[id]["who"], KINDS[id]["at"]], 5.0)
 	return true
 
 

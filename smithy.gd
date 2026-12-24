@@ -1,10 +1,8 @@
 extends RefCounted
-# Кузница в логове: железо с дела и переплавленное чужое оружие — в свой клинок.
+# Кузница на своём участке: железо с дела и переплавленное чужое оружие — в свой клинок.
 # Ковка руками: кольцо искр сжимается к заготовке, бей молотом, когда оно ляжет на светлый круг.
 const Pix := preload("res://pix.gd")
 const Yard := preload("res://yard.gd")
-const ANVIL := Vector2(1070, 672)
-const FIRE := Vector2(1172, 672)
 const HITS := 4
 const RING := 26.0           # куда должно сжаться кольцо
 const SLACK := 9.0
@@ -29,7 +27,7 @@ var iron := 0                # железо дома
 var plan := false            # знает секрет булата
 var bag := 0                 # железо, взятое на этом деле
 var pick := 0
-var at := ANVIL              # у какой наковальни куём: в логове или на своём участке
+var at := Vector2.ZERO       # у какой наковальни куём
 var work := {}               # идёт ковка: {id, ring, hit, miss, flash, temper}
 var temper := {}             # закалка своего железа: вид -> сколько раз
 
@@ -101,11 +99,6 @@ func melt(g) -> bool:
 	return true
 
 
-func objects(g, out: Array) -> void:
-	out.append(anvil(g, ANVIL))
-	out.append(fire(g, FIRE))
-
-
 func anvil(g, spot: Vector2) -> Dictionary:
 	var left := todo(g)
 	if not left.is_empty():
@@ -138,7 +131,7 @@ func _need(r: Dictionary) -> String:
 	return ", ".join(out)
 
 
-func start(g, r: Dictionary, spot := ANVIL) -> bool:
+func start(g, r: Dictionary, spot := Vector2.ZERO) -> bool:
 	if r.has("secret") and not plan or iron < int(r["iron"]) or ["wood", "stone"].any(func(q): return int(Yard.res[q]) < int(r.get(q, 0))):
 		return false
 	# встать сбоку, чтобы заготовку было видно

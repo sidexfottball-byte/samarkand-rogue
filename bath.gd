@@ -233,7 +233,7 @@ static func looted(g, p: Dictionary) -> void:
 		return
 	var id: String = left[randi() % left.size()]
 	g.dress.bought.append(id)
-	g._say("В узелке %s! Надеть можно у зеркала в логове." % String(g.Dress.SETS[id]["name"]).to_lower(), 5.0)
+	g._say("В узелке %s! Надеть можно дома, он в сундучке." % String(g.Dress.SETS[id]["name"]).to_lower(), 5.0)
 
 
 # кто-то вышел одеваться, а узелка нет

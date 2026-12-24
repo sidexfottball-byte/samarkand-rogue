@@ -16,11 +16,11 @@ static func run(g) -> String:
 	g.daytime = true
 	g.clock = 300.0
 	g.jail = null
-	g.rooms_open = ["living"]
-	g.placed = {}
+
+
 	g.pen = []
 	g.pantry = []
-	g.beds = []
+
 	g.kits_own = ["dagger"]
 	g._new_run()
 	g.mode = "play"

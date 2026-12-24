@@ -17,17 +17,9 @@ static func run(game) -> String:
 	# камень предков: купил, сохранилось, даёт руны на выходе; к нему можно подойти
 	R.restore({})
 	g._enter_lair()
-	var o: Dictionary = g.den.objects(g).filter(func(q): return q["kind"] == "elder_stone")[0]
-	var stand := false
-	for a in 16:
-		var q: Vector2 = o["pos"] + Vector2.from_angle(a * TAU / 16.0) * 42.0
-		if g.den.can_stand(g, q) and not o["solid"].has_point(q):
-			g.den.pos = q
-			stand = stand or g.den.nearest(g.den.objects(g)).get("kind", "") == "elder_stone"
-	_ok("reach_home", stand)
-	for other in g.den.objects(g):
-		if other["kind"] != "elder_stone" and other.has("solid") and other["solid"].intersects(o["solid"]):
-			_ok("overlap", false, other["kind"])
+	var one := []
+	R.objects(g, one)
+	var o: Dictionary = one[0]
 	g.bank = 0
 	_ok("poor", not o["act"].call())
 	g.bank = 300

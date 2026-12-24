@@ -71,17 +71,14 @@ func _step(line: String) -> void:
 				log.append([w[1], best["pos"] / 48.0])
 		"seen": g.places_seen.assign(Array(w[1].split(",")))       # где вор уже бывал
 		"shelf":     # shelf сколько — открыть комнату трофеев, выставить столько редкостей и ещё две положить рядом
-			for id in ["trophy", "bedroom"]:
-				if not id in g.rooms_open: g.rooms_open.append(id)
+			g._plot(["trophy", "trophy", "trophy", "trophy"])
 			for k in g.museum.ITEMS.size():
 				if k < int(w[1]) + 2: g.museum.state[g.museum.ITEMS[k][0]] = g.museum.SHOWN if k < int(w[1]) else g.museum.WAITS
 		"coins": g.hero.coins = int(w[1])
 		"inside": g.houses.demo(g, w[1])      # inside вид — зайти в ближайший дом этого вида
 		"eat": g._eat(w[1], false)
 		"kitchen":      # kitchen блюдо — кухня с казаном и продуктами в логове
-			g.rooms_open.append("kitchen")
-			for q in g.den.SLOTS:
-				if String(q).begins_with("kitchen"): g.placed[q] = ["dastarkhan", "kazan"][int(String(q).get_slice(":", 1))]
+			g._plot(["kazan", "tandir", "dastarkhan"])
 			g.larder = {"gosht": 3, "piyoz": 4, "un": 2, "sabzi": 1}
 			g.Dishes.pot = w[1]
 		"seller":     # seller имя — встать у торговца
@@ -107,6 +104,18 @@ func _step(line: String) -> void:
 		"thief": g.Bath.risk = w[1] == "1"      # thief 1 — к узелку вора подойдут
 		"anger": g.Scandal.now["t"] = 99.0      # терпение у обиженного кончилось
 		"pack": g.pause.store_food(g, w[1], false)      # pack id — еда в сумку
+		"lair":       # lair [bank] — домой, в логово
+			g._enter_lair()
+			g.scene = null
+			g.inspect = null
+			if w.size() > 1: g.bank = int(w[1])
+			if w.size() > 2:      # и пожитки: клинок, форма, чапан, оружие, пёс с котом
+				g.kits_own = ["sling", "knife", "dagger"]
+				g.clothes_own = ["chapan", "uniform"]
+				g.blades_own = {"blade_sabre": {"read": true, "days": 0}}
+				g.pen = [{"kind": "dog", "owner": "", "hid": -1, "own": true, "with": false, "lv": 1}, {"kind": "cat", "owner": "", "hid": -1, "own": true, "with": false, "lv": 1}]
+				g.heat = 2
+			if w.size() > 3: g._start_inspect()
 		"den": g.den.pos = _v(w[1])       # где вор стоит в логове
 		"set":
 			g.hero.set(w[1], str_to_var(w[2]))

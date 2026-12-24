@@ -180,7 +180,7 @@ static func run(g) -> String:
 		ok.call("сувенир", G.own == ["tile"], G.own)
 		T.close()
 		G.restore(JSON.parse_string(JSON.stringify(G.data())))
-		ok.call("полка", G.own == ["tile"] and g.den.objects(g).any(func(o): return o["kind"] == "gifts"))
+		ok.call("полка", G.own == ["tile"] and G.shelf(g)["kind"] == "gifts")
 	D.restore(null)
 	G.restore(null)
 	return "dwellers ok=%s%s" % [str(bad.is_empty()), "" if bad.is_empty() else "  " + "; ".join(bad.slice(0, 10))]

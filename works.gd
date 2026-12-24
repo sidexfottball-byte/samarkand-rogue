@@ -524,15 +524,6 @@ const WARES := [["wood", 5, 14, "5 досок"], ["clay", 5, 9, "5 корзин 
 static var ware := 0
 
 
-static func fence(g) -> Dictionary:
-	var w: Array = WARES[ware % WARES.size()]
-	var gone: bool = g._story_seen("betrayal")
-	return {"kind": "fence", "id": "citizen2" if gone else "merchant", "pos": Vector2(1050, 420), "r": 66.0, "verb": "купить " + w[3], "price": int(w[2]),
-		"info": ("Карим" if gone else "Ходжа Салим") + ": сам добро не беру, открывай лавку",
-		"act": func(): return sell(g, w),
-		"fail": "Уже есть: иди в город", "done": "Держи", "alt": "другое", "alt_act": func(): ware += 1}
-
-
 static func sell(g, w: Array) -> bool:
 	if g.bank < int(w[2]) or w[0] == "tip" and tip:
 		return false

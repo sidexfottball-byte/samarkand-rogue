@@ -68,7 +68,7 @@ static func beds(g) -> Array:
 
 # можно ли разобрать: из загона сперва уводят зверей
 static func keeps(g, lot: Dictionary, id: String) -> String:
-	if id == "trough" and count(g, "trough") <= 1 and not "pen" in g.rooms_open and g.pen.size() > 1:
+	if id == "trough" and count(g, "trough") <= 1 and g.pen.size() > 1:
 		return "Сначала пристрой зверей"
 	return ""
 
@@ -163,6 +163,8 @@ static func objects(g, lot: Dictionary) -> Array:
 					var o: Dictionary = g.museum.item(g, row[i], at + Vector2((i - 1) * 15, 0))
 					o["r"] = 50.0
 					out.append(o)
+	if g.net.den.on(g):
+		g.net.den.objects(g, out, false)
 	return out
 
 

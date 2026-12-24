@@ -207,12 +207,5 @@ func known(g, e, see: float, dt: float) -> bool:
 
 # ---------- логово и экран ----------
 
-func objects(g, out: Array) -> void:
-	var n := level()
-	var next := "" if n >= STEPS.size() else ", ещё плакаты с %d" % STEPS[n]
-	out.append({"kind": "bounty", "pos": Vector2(1218, 132), "r": 34.0, "verb": "награда за твою голову: %d" % gold, "info": RANK[n] + next,
-		"keep": true, "act": func(): g._lair_say(["Плакатов с твоим лицом нет.", "Плакаты висят по городу. Сорвёшь один, и награда упадёт на пять сотых.", "Плакатов стало больше. Унёс добычу тихо, прибавят вдвое меньше.", "Днём стража узнаёт тебя вблизи. Надень тюбетейку или держись толпы.", "Тебя знает весь город. Днём без тюбетейки не ходи."][n])})
-
-
 func text() -> String:
 	return "Награда за тебя %d" % gold if gold > 0 else ""

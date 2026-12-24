@@ -98,17 +98,6 @@ const DAY_START := 140.0      # выход «днём», если сейчас �
 const FIRST_EVENING := 660.0  # первый выход новой игры: у своей двери, 18:24, ещё светло
 const NIGHT_START := 803.4    # выход «ночью», если сейчас день: вечер, 21:00
 
-# Логово как дом: комнаты открываются за деньги, в каждой места под свою мебель.
-# Мебель покупаешь в логове или крадёшь в забеге (донёс до логова — твоя) и ставишь сам.
-const ROOMS := [
-	{"id": "living", "name": "Гостиная", "cost": 0, "slots": ["kovyor"]},
-	{"id": "bedroom", "name": "Спальня", "cost": 100, "slots": ["tahta"]},
-	{"id": "kitchen", "name": "Кухня", "cost": 120, "slots": ["dastarkhan", "kazan"]},
-	{"id": "trophy", "name": "Комната трофеев", "cost": 150, "slots": ["sunduk", "sunduk", "sunduk"]},
-	{"id": "garden", "name": "Огород во дворике", "cost": 90, "slots": []},
-	{"id": "pen", "name": "Загон", "cost": 110, "slots": []},
-]
-
 # Животные: на Базаре можно увести пса чайханщика, кошку с прилавка и верблюда из двора.
 # У каждого примета, по ней хозяин и стража узнают своё. Скрыть: сменить ошейник (навсегда),
 # постричь или перекрасить хной (на несколько дней, потом примета проступает). Продать можно скупщику.
@@ -141,7 +130,6 @@ const CROPS := {
 	"piyoz": {"name": "Лук", "seed": 2, "days": 2, "fill": 15},
 	"qovun": {"name": "Дыня", "seed": 6, "days": 4, "fill": 40},
 }
-const BEDS := 3
 const PANTRY_DAYS := 3
 const FURN := {
 	"kovyor": {"name": "Ковёр", "price": 70, "use": "Уют и отдых: +1 сердце в каждом забеге."},
@@ -636,7 +624,6 @@ var _title_input_after := 0.0
 var up := {}                 # купленные улучшения: id -> уровень
 var lair_tex: ImageTexture
 var lair_torches: Array = []  # экранные позиции пламени в логове
-var lair_sel := 0
 var hero_name := ""
 var kit := "sling"            # своё оружие: праща, нож или сабля
 var kits_own: Array = ["sling"]
@@ -695,12 +682,8 @@ var first_out := false        # новая игра, вор ещё ни разу
 var day_n := 1                # какой по счёту день
 var was_day := false          # днём на ярмарке: заметить, когда сядет солнце
 var sleep_t := 0.0            # затемнение, пока вор спит в логове
-var rooms_open: Array = ["living"]   # открытые комнаты логова (сохраняется)
 var furn_stock := {}          # мебель в запасе: id -> сколько
-var placed := {}              # что стоит в комнатах: "комната:номер места" -> id мебели
 var rested := false           # выспался на тахте: бонус в следующий забег
-var lair_tab := "masters"     # правая панель логова: masters (мастера) или home (дом)
-var home_sel := 0
 var bank_overflow := 0        # сколько не влезло в тайник при последней сдаче
 var clothes_own: Array = []   # купленная или снятая одежда (сохраняется)
 var worn := {"body": "", "head": ""}   # что надето
@@ -711,6 +694,7 @@ const Weak := preload("res://weak.gd")
 const Prowl := preload("res://prowl.gd")
 const Mate := preload("res://mate.gd")
 const Yard := preload("res://yard.gd")
+const Moving := preload("res://moving.gd")
 const Stead := preload("res://stead.gd")
 const Masters := preload("res://masters.gd")
 const Shop := preload("res://shop.gd")
@@ -735,16 +719,13 @@ var dress = Dress.new()                            # наряды по сюже�
 var bounty = preload("res://bounty.gd").new()      # награда за голову и плакаты
 var heat := 0                 # насколько вора ищут: шумные забеги и побеги поднимают, тихие опускают
 var hot_stock := {}           # краденая мебель в запасе: id -> сколько
-var hot_slots: Array = []     # места в доме, где стоит краденая мебель
 var inspect = null            # обыск: {"q": вопросы, "i": текущий, "fails": провалы, "log": итог}
 var own_purse := 0           # кошелёк дома, когда вас двое: сундук общий, это своё
 var guests := {}             # кошельки друзей, что приходили по сети: имя -> монеты
 var jail = null               # зиндан: {"days": осталось, "served": отсижено, "dig": ночей подкопа, "robbed": логово обнесли}
 var stash_sel := 0
-var beds: Array = []          # грядки: {"crop": "" или id, "grow": дней роста, "dry": дней без полива, "watered": последний день полива, "rot": сгнило}
 var pantry: Array = []        # запасы с огорода: {"id": культура, "day": когда собрано}
 var garden_day := 1           # до какого дня огород уже прожил
-var garden_sel := 0
 var seed_pick := "sabzi"
 var pen: Array = []           # животные в загоне: {"kind", "owner", "hid": дней скрыта примета (-1 навсегда, 0 видна)}
 var pen_sel := 0
@@ -852,8 +833,6 @@ func _ready() -> void:
 			bounty.gold = int(a.substr(9))
 		if a.begins_with("--bank="):
 			bank = int(a.substr(7))
-		if a.begins_with("--sel="):
-			lair_sel = int(a.substr(6))
 		if a.begins_with("--up="):
 			for kv in a.substr(5).split(","):
 				var pr := kv.split(":")
@@ -904,12 +883,10 @@ func _ready() -> void:
 	# Loading a saved den only needs the prepared map, not a second paid expedition.
 	_new_run(not (start_lair and not hero_name.strip_edges().is_empty()))
 	if start_lair:
-		var keep := lair_sel
 		# сцену покажем после «Играть»: иначе она считалась бы увиденной ещё в главном меню
 		booting = live_start
 		_enter_lair()
 		booting = false
-		lair_sel = keep
 	for a in OS.get_cmdline_user_args():
 		if a.begins_with("--demo="):
 			var parts := a.substr(7).split(":")
@@ -989,7 +966,6 @@ func _ready() -> void:
 				name_buf = ""
 			elif parts[0] == "arms":
 				_enter_lair()
-				lair_tab = "arms"
 				bank = 160
 				kits_own = ["knife", "sling"]
 				kit = "sling"
@@ -1014,8 +990,6 @@ func _ready() -> void:
 					scene["i"] = mini(1, scene["lines"].size() - 1)
 				if parts.size() > 1:
 					scene["i"] = clampi(int(parts[1]), 0, scene["lines"].size() - 1)
-	if mode == "lair":
-		den.show(self, lair_tab)
 	if shot != "":
 		for arg in OS.get_cmdline_user_args():
 			if arg.begins_with("--clock="):
@@ -1092,22 +1066,12 @@ func _apply_save(d: Dictionary) -> bool:
 	daytime = bool(d.get("day", false))
 	hunger = clampf(float(d.get("hunger", 100.0)), 0.0, 100.0)
 	clock = fposmod(float(d.get("clock", 400.0)), CYCLE)
-	rooms_open = ["living"]
-	for r in d.get("rooms", []):
-		if not (String(r) in rooms_open):
-			rooms_open.append(String(r))
 	furn_stock = {}
 	var fs = d.get("furn", {})
 	if fs is Dictionary:
 		for k in fs.keys():
 			if FURN.has(String(k)):
 				furn_stock[String(k)] = int(fs[k])
-	placed = {}
-	var pl = d.get("placed", {})
-	if pl is Dictionary:
-		for k in pl.keys():
-			if FURN.has(String(pl[k])):
-				placed[String(k)] = String(pl[k])
 	rested = bool(d.get("rested", false))
 	clothes_own = []
 	for k in d.get("clothes", []):
@@ -1123,10 +1087,6 @@ func _apply_save(d: Dictionary) -> bool:
 	heat = int(d.get("heat", 0))
 	bounty.restore(d.get("bounty", null), heat)
 	museum.restore(d.get("museum", null))
-	beds = []
-	for b in d.get("beds", []):
-		if b is Dictionary:
-			beds.append({"crop": String(b.get("crop", "")), "grow": int(b.get("grow", 0)), "dry": int(b.get("dry", 0)), "watered": int(b.get("watered", 0)), "rot": bool(b.get("rot", false))})
 	pantry = []
 	for it in d.get("pantry", []):
 		if it is Dictionary and CROPS.has(String(it.get("id", ""))):
@@ -1149,16 +1109,6 @@ func _apply_save(d: Dictionary) -> bool:
 	for lk in d.get("larder", {}):
 		if INGREDIENTS.has(lk):
 			larder[lk] = int(d["larder"][lk])
-	var pen_shift := 0 if d.get("hall_v2",false) else 144
-	furn_pos = {}
-	for fk in d.get("furn_pos", {}):
-		var fv: Array = d["furn_pos"][fk] if d["furn_pos"][fk] is Array else []
-		if fv.size() >= 2:
-			furn_pos[fk] = [float(fv[0]),float(fv[1])+pen_shift if float(fv[1])>=720 else float(fv[1]),int(fv[2])%4 if fv.size()>2 else 0]
-	decor = []
-	for dc in d.get("decor", []):
-		if dc is Dictionary and den.DECOR.has(dc.get("id", "")):
-			decor.append({"id": dc["id"], "x": float(dc["x"]), "y": float(dc["y"])+pen_shift if float(dc["y"])>=720 else float(dc["y"]), "turn": int(dc.get("turn",0))%4})
 	stock_inv = []
 	for it in d.get("inv", []):
 		if it is Dictionary and it.get("k", "") == "weapon" and WEAPONS.has(it.get("id", "")):
@@ -1197,9 +1147,6 @@ func _apply_save(d: Dictionary) -> bool:
 	if hs is Dictionary:
 		for k in hs.keys():
 			hot_stock[String(k)] = int(hs[k])
-	hot_slots = []
-	for k in d.get("hot_slots", []):
-		hot_slots.append(String(k))
 	inspect = _inspect_from(d.get("inspect", null))
 	jail = null
 	var jd = d.get("jail", null)
@@ -1247,6 +1194,8 @@ func _apply_save(d: Dictionary) -> bool:
 	Wash.restore(self, d.get("wash", null))
 	Bath.restore(d.get("bath", null))
 	seized = d["seized"] if d.get("seized") is Dictionary else {}
+	if Moving.out(self, d):
+		scribe_news = "Кузница, кухня, загон и всё добро переехали: ждут в запасе на твоём участке (B). " + scribe_news
 	return true
 
 
@@ -1257,7 +1206,7 @@ func _save() -> void:
 		return      # файл не прочитался: пустой игрой его не затираем
 	if mode == "lair":
 		_remember_stock_hand()
-	var data := JSON.stringify({"streets": streets.data(), "houses": houses.data(), "tutor": tutor.data(), "bank": bank + den.pending_price, "walls": wall_known, "own_purse": own_purse, "guests": guests, "runs": runs, "up": up, "day": daytime, "blades": blades_own, "scripts": scripts, "hunger": hunger, "clock": clock, "day_n": day_n, "rooms": rooms_open, "furn": furn_stock, "placed": placed, "rested": rested, "clothes": clothes_own, "worn": worn, "stash": stash, "heat": heat, "bounty": bounty.data(), "dress": dress.data(), "weak": Weak.data(), "mate": Mate.data(), "yard": Yard.data(), "works": Works.data(), "guild": Guild.data(), "vaults": Vaults.data(), "bosses": Bosses.data(), "suits": Suits.data(), "needs": Needs.data(), "dishes": Dishes.data(), "wash": Wash.data(), "bath": Bath.data(), "seized": seized, "museum": museum.data(), "hot_stock": hot_stock, "hot_slots": hot_slots, "jail": jail, "beds": beds, "pantry": pantry, "garden_day": garden_day, "pen": _pen_with_walkers(), "dest": dest, "first_out": first_out, "seen": places_seen, "name": hero_name, "story": story, "diff": difficulty, "kit": kit, "kits": kits_own, "inv": stock_inv, "inventory_hand": stock_hand, "larder": larder, "furn_pos": furn_pos,"hall_v2":true, "decor": decor.slice(0, decor.size() - (1 if den.pending_price > 0 else 0)), "sling_start": true, "inspect": _inspect_data(), "smith": smithy.data(), "runes": runes.data(), "strangers": Strangers.data(), "fest": Fest.data(), "dwellers": Dwellers.data(), "guide": Guide.data(), "night": night.data()})
+	var data := JSON.stringify({"streets": streets.data(), "houses": houses.data(), "tutor": tutor.data(), "bank": bank, "moved": true, "walls": wall_known, "own_purse": own_purse, "guests": guests, "runs": runs, "up": up, "day": daytime, "blades": blades_own, "scripts": scripts, "hunger": hunger, "clock": clock, "day_n": day_n, "furn": furn_stock, "rested": rested, "clothes": clothes_own, "worn": worn, "stash": stash, "heat": heat, "bounty": bounty.data(), "dress": dress.data(), "weak": Weak.data(), "mate": Mate.data(), "yard": Yard.data(), "works": Works.data(), "guild": Guild.data(), "vaults": Vaults.data(), "bosses": Bosses.data(), "suits": Suits.data(), "needs": Needs.data(), "dishes": Dishes.data(), "wash": Wash.data(), "bath": Bath.data(), "seized": seized, "museum": museum.data(), "hot_stock": hot_stock, "jail": jail, "pantry": pantry, "garden_day": garden_day, "pen": _pen_with_walkers(), "dest": dest, "first_out": first_out, "seen": places_seen, "name": hero_name, "story": story, "diff": difficulty, "kit": kit, "kits": kits_own, "inv": stock_inv, "inventory_hand": stock_hand, "larder": larder, "sling_start": true, "inspect": _inspect_data(), "smith": smithy.data(), "runes": runes.data(), "strangers": Strangers.data(), "fest": Fest.data(), "dwellers": Dwellers.data(), "guide": Guide.data(), "night": night.data()})
 	# пишем рядом и подменяем: свет погас посреди записи — старое сохранение цело
 	var f := FileAccess.open(save_path + ".new", FileAccess.WRITE)
 	if f == null:
@@ -1361,12 +1310,10 @@ var pause = preload("res://bag.gd").new()
 var deep = preload("res://deep.gd").new()       # подземелье под кладбищем
 var runes = preload("res://runes.gd").new()     # руны и камень предков
 var night = preload("res://night.gd").new()     # дэв выходит в город, спасённые торговцы
-var smithy = preload("res://smithy.gd").new()   # горн и наковальня в логове
+var smithy = preload("res://smithy.gd").new()   # горн и наковальня на своём участке
 # продукты с базара: из них дома готовят плов и самсу
 const INGREDIENTS := {"ris": ["Рис", 6], "gosht": ["Мясо", 10], "sabzi": ["Морковь", 3], "piyoz": ["Лук", 2], "un": ["Мука", 4], "oil": ["Масло", 5]}
 var larder := {}               # что лежит на кухне
-var furn_pos := {}             # куда переставлена мебель в логове
-var decor: Array = []          # купленные украшения: {"id", "x", "y"}
 var loot_tag := 0              # номер краденого экземпляра
 var save_seen := 0             # что в файле сохранения, по мнению этой копии игры
 var save_broken := false       # сохранение не прочиталось или прочиталось не целиком
@@ -7611,7 +7558,6 @@ func _enter_lair() -> void:
 	var came := mode
 	mode = "lair"
 	mode_t = 0.0
-	lair_sel = 0
 	den.enter()
 	if came == "dead":
 		net.den.caught(self)
@@ -7714,21 +7660,6 @@ func _dests() -> Array:
 	if not (dest in dl):
 		dest = "bazaar"
 	return dl
-
-
-func _lair_activate() -> void:
-	var u := UPGRADES.size()
-	if lair_sel == u:
-		_scribe()
-	elif lair_sel == u + 1:
-		_lair_meal()
-	elif lair_sel == u + 2:
-		daytime = _clock_is_day()
-		_new_run()
-	elif lair_sel > u + 2:
-		_sleep()
-	else:
-		_buy(UPGRADES[lair_sel]["id"])
 
 
 func _lair_lights() -> void:
@@ -9746,7 +9677,7 @@ func _draw_blade_card(c: CanvasItem) -> void:
 	if _blade_known(blade_card):
 		txt = "%s тебе понятна. Tab — выбрать клинок в сумке. %s" % [_cap(SCRIPTS[b["script"]]), b["desc"]]
 	else:
-		txt = "На клинке %s, на нём чары: пока надпись не прочитана, им нельзя биться. Прочтёт писец в логове (сдай добычу), или найди свиток-ключ к этой вязи в медресе Регистана." % SCRIPTS[b["script"]]
+		txt = "На клинке %s, на нём чары: пока надпись не прочитана, им нельзя биться. Прочтёт писец на Регистане (сдай добычу), или найди свиток-ключ к этой вязи в медресе Регистана." % SCRIPTS[b["script"]]
 	c.draw_multiline_string(f, Vector2(r.position.x + 184, r.position.y + 66), txt, HORIZONTAL_ALIGNMENT_LEFT, 420.0, 15, -1, Color(1, 1, 1, 0.85 * a))
 
 
@@ -10026,16 +9957,12 @@ func _demo_new(kind: String) -> void:
 			bank = 148
 			clock = 1010.0
 			day_n = 4
-			lair_sel = UPGRADES.size() + 3
 			blades_own = {"blade_sabre": {"read": false, "days": 1}}
 			_lair_say("Ночь. Поспи.")
 		"home":
 			bank = 312
-			rooms_open = ["living", "bedroom", "kitchen"]
-			placed = {"living:0": "kovyor", "bedroom:0": "tahta", "kitchen:0": "dastarkhan"}
+			_plot(["kovyor", "tahta", "dastarkhan"])
 			furn_stock = {"kazan": 1}
-			lair_tab = "home"
-			home_sel = 3
 			_lair_say("Казан дома!")
 		"kazan":
 			# вор уносит казан из чайханы, пока лучник смотрит в другую сторону
@@ -10077,10 +10004,7 @@ func _demo_new(kind: String) -> void:
 			bank = 205
 			clothes_own = ["chapan", "uniform"]
 			worn = {"body": "chapan", "head": ""}
-			rooms_open = ["living", "kitchen"]
-			placed = {"living:0": "kovyor", "kitchen:0": "dastarkhan"}
-			lair_tab = "home"
-			home_sel = 6
+			_plot(["kovyor", "dastarkhan"])
 		"inspect":
 			bank = 260
 			heat = 2
@@ -10094,24 +10018,17 @@ func _demo_new(kind: String) -> void:
 			_to_jail(2, "Стража схватила вора и бросила в зиндан. Ночью надзиратель задремал.")
 			jail["dig"] = 1
 			clock = 1000.0
-			lair_sel = 3
 		"garden":
 			bank = 160
 			day_n = 6
 			garden_day = 6
-			rooms_open = ["living", "garden"]
-			beds = [{"crop": "sabzi", "grow": 2, "dry": 0, "watered": 5, "rot": false}, {"crop": "qovun", "grow": 2, "dry": 1, "watered": 4, "rot": false}, {"crop": "piyoz", "grow": 0, "dry": 2, "watered": 2, "rot": true}]
 			pantry = [{"id": "piyoz", "day": 5}, {"id": "sabzi", "day": 4}]
-			lair_tab = "garden"
-			garden_sel = 1
 			_lair_say("Дыня третий день растёт, а сегодня ещё не полита.")
 		"pen":
 			bank = 140
 			day_n = 7
 			garden_day = 7
-			rooms_open = ["living", "pen"]
 			pen = [{"kind": "dog", "owner": "Чайханщик", "hid": 2}, {"kind": "camel", "owner": "Караванщик", "hid": 0}, {"kind": "cat", "owner": "Медник Анвар-ака", "hid": -1}]
-			lair_tab = "pen"
 			pen_sel = 1
 			_lair_say("На верблюде клеймо!")
 		"pets":
@@ -10129,12 +10046,10 @@ func _demo_new(kind: String) -> void:
 		"meal":
 			bank = 148
 			hunger = 18.0
-			lair_sel = UPGRADES.size() + 1
 			_lair_say("Живот урчит.")
 		"scribe":
 			bank = 236
 			blades_own = {"blade_pchak": {"read": true, "days": 0}, "blade_sabre": {"read": false, "days": 1}}
-			lair_sel = UPGRADES.size()
 			_lair_say("Писец читает: 2 дня.")
 	cam_f = hero.pos - Vector2(640, 380)
 	cam = cam_f.round()
@@ -10401,82 +10316,13 @@ func _has_furn(id: String) -> bool:
 
 
 func _furn_count(id: String) -> int:
-	var n := 0
-	for k in placed.keys():
-		if placed[k] == id and String(k).get_slice(":", 0) in rooms_open:
-			n += 1
-	if id != "kazan":
-		n += Stead.count(self, id)
-	return n
+	return Stead.count(self, id)
 
 
 func _bank_cap() -> int:
 	return BANK_BASE + BANK_BASE * _furn_count("sunduk")
 
 
-
-
-# строки панели «Дом»: закрытая комната одной строкой, открытая — по строке на место под мебель
-func _home_entries() -> Array:
-	var out := []
-	for r in ROOMS:
-		if not (r["id"] in rooms_open):
-			out.append({"room": r, "slot": -1})
-		else:
-			var sl: Array = r["slots"]
-			if sl.is_empty():
-				out.append({"room": r, "slot": -3})
-			for i in sl.size():
-				out.append({"room": r, "slot": i, "key": "%s:%d" % [r["id"], i], "want": sl[i]})
-	for cid in CLOTHES.keys():
-		out.append({"cloth": cid, "slot": -2})
-	return out
-
-
-# E на строке: открыть комнату; на пустом месте — поставить мебель из запаса или купить её
-func _home_activate(i: int) -> bool:
-	var ent: Array = _home_entries()
-	if i < 0 or i >= ent.size():
-		return false
-	var e: Dictionary = ent[i]
-	if e.has("cloth"):
-		return _cloth_activate(e["cloth"])
-	var r: Dictionary = e["room"]
-	if int(e["slot"]) == -3:
-		_lair_say("%s: уже открыто." % r["name"])
-		return false
-	if int(e["slot"]) < 0:
-		if bank < int(r["cost"]):
-			_lair_say("%s: нужно %d, есть %d." % [r["name"], r["cost"], bank])
-			return false
-		bank -= int(r["cost"])
-		rooms_open.append(r["id"])
-		_save()
-		_lair_say("Расчистил комнату: %s. Теперь поставь туда мебель." % r["name"])
-		return true
-	var key: String = e["key"]
-	var want: String = e["want"]
-	if placed.has(key):
-		_lair_say("%s уже стоит. %s" % [FURN[placed[key]]["name"], FURN[placed[key]]["use"]])
-		return false
-	if int(furn_stock.get(want, 0)) > 0:
-		furn_stock[want] = int(furn_stock[want]) - 1
-		placed[key] = want
-		if int(hot_stock.get(want, 0)) > 0:
-			hot_stock[want] = int(hot_stock[want]) - 1
-			hot_slots.append(key)
-		_save()
-		_lair_say("Поставил: %s. %s" % [FURN[want]["name"], FURN[want]["use"]])
-		return true
-	var price: int = FURN[want]["price"]
-	if bank < price:
-		_lair_say("%s: %d, есть %d." % [FURN[want]["name"], price, bank])
-		return false
-	bank -= price
-	placed[key] = want
-	_save()
-	_lair_say("Купил и поставил: %s. %s" % [FURN[want]["name"], FURN[want]["use"]])
-	return true
 
 
 # ---------- одежда ----------
@@ -10533,7 +10379,7 @@ func _toggle_cloth(id: String) -> void:
 func _cloth_activate(id: String) -> bool:
 	if id in clothes_own:
 		if _stash_has("cloth", id):
-			_lair_say("Сначала достань из-под пола.")
+			_lair_say("Сначала достань из-под ковра.")
 			return false
 		_toggle_cloth(id)
 		return true
@@ -10559,7 +10405,7 @@ func _stash_has(type: String, id: String) -> bool:
 	return false
 
 
-# что можно спрятать под пол: клинки и форма; монеты отдельно
+# что можно спрятать под ковёр: клинки и форма; монеты отдельно
 func _stash_entries() -> Array:
 	var out := [{"coins": 1}, {"coins": -1}]
 	for b in BLADES.keys():
@@ -10579,19 +10425,19 @@ func _stash_activate(i: int) -> bool:
 		if int(e["coins"]) > 0:
 			var put := mini(50, mini(bank, STASH_COINS - int(stash["coins"])))
 			if put <= 0:
-				_lair_say("Под полом места нет: там уже %d монет." % stash["coins"] if bank > 0 else "В тайнике нет монет.")
+				_lair_say("Под ковром места нет: там уже %d монет." % stash["coins"] if bank > 0 else "В тайнике нет монет.")
 				return false
 			bank -= put
 			stash["coins"] = int(stash["coins"]) + put
-			_lair_say("Спрятал под пол %d монет (там %d из %d)." % [put, stash["coins"], STASH_COINS])
+			_lair_say("Спрятал под ковёр %d монет (там %d из %d)." % [put, stash["coins"], STASH_COINS])
 		else:
 			var take := mini(50, mini(int(stash["coins"]), maxi(0, _bank_cap() - bank)))
 			if take <= 0:
-				_lair_say("Под полом пусто." if int(stash["coins"]) <= 0 else "Тайник полон: класть некуда.")
+				_lair_say("Под ковром пусто." if int(stash["coins"]) <= 0 else "Тайник полон: класть некуда.")
 				return false
 			stash["coins"] = int(stash["coins"]) - take
 			bank += take
-			_lair_say("Достал из-под пола %d монет." % take)
+			_lair_say("Достал из-под ковра %d монет." % take)
 		_save()
 		return true
 	var nm: String = BLADES[e["id"]]["name"] if e["type"] == "blade" else CLOTHES[e["id"]]["name"]
@@ -10600,20 +10446,20 @@ func _stash_activate(i: int) -> bool:
 			if stash["items"][k]["type"] == e["type"] and stash["items"][k]["id"] == e["id"]:
 				stash["items"].remove_at(k)
 				break
-		_lair_say("Достал из-под пола: %s." % nm)
+		_lair_say("Достал из-под ковра: %s." % nm)
 	else:
 		if stash["items"].size() >= STASH_SLOTS:
-			_lair_say("Под полом мест: %d." % STASH_SLOTS)
+			_lair_say("Под ковром мест: %d." % STASH_SLOTS)
 			return false
 		stash["items"].append({"type": e["type"], "id": e["id"]})
 		if e["type"] == "cloth" and worn["body"] == e["id"]:
 			worn["body"] = ""
-		_lair_say("Спрятал под пол: %s. При обыске не найдут." % nm)
+		_lair_say("Спрятал под ковёр: %s. При обыске не найдут." % nm)
 	_save()
 	return true
 
 
-# клинки под полом в забег не берутся, форму из-под пола не надеть
+# клинки под полом в забег не берутся, форму из-под ковра не надеть
 func _blade_home(b: String) -> bool:
 	return blades_own.has(b) and not _stash_has("blade", b)
 
@@ -10636,9 +10482,9 @@ func _inspect_questions() -> Array:
 		var an: Dictionary = pen[ai]
 		if int(an["hid"]) == 0:
 			q.append({"kind": "animal", "idx": ai, "text": "Ищем пропавшего: %s, примета — %s. Это не он у тебя в загоне?" % [ANIMALS[an["kind"]]["name"].to_lower(), ANIMALS[an["kind"]]["mark"]], "ans": [["«Свой, с детства растил»", 0.25], ["«Купил на скотном рынке»", 0.2], ["«Сам прибился»", 0.15]]})
-	for key in hot_slots:
-		if placed.has(key):
-			q.append({"kind": "furn", "key": key, "text": "%s точь-в-точь как пропавший у чайханщика. Откуда?" % FURN[placed[key]]["name"], "ans": [["«Купил на Сиабе»", 0.5], ["«Сам сделал»", 0.3], ["«Подарили на свадьбу»", 0.4]]})
+	for id in hot_stock:
+		if int(hot_stock[id]) > 0 and int(furn_stock.get(id, 0)) > 0:
+			q.append({"kind": "furn", "id": id, "text": "%s точь-в-точь как пропавший у чайханщика. Откуда?" % FURN[id]["name"], "ans": [["«Купил на Сиабе»", 0.5], ["«Сам сделал»", 0.3], ["«Подарили на свадьбу»", 0.4]]})
 	return q
 
 
@@ -10651,6 +10497,7 @@ func _start_inspect() -> void:
 		_save()
 		return
 	inspect = {"q": q, "i": 0, "fails": 0, "log": []}
+	den.crawl = 0.0      # стража застала вора уже внутри
 	lair_msg_t = 0.0
 
 
@@ -10749,9 +10596,9 @@ func _answer_inspect(k: int, roll: float = -1.0) -> bool:
 						inspect["q"][qi]["idx"] = int(inspect["q"][qi]["idx"]) - 1
 				inspect["log"].append("Забрали: %s, хозяину вернут." % ANIMALS[anim_k]["name"].to_lower())
 			"furn":
-				var fid: String = placed[qd["key"]]
-				placed.erase(qd["key"])
-				hot_slots.erase(qd["key"])
+				var fid: String = qd["id"]
+				furn_stock[fid] = maxi(0, int(furn_stock.get(fid, 0)) - 1)
+				hot_stock[fid] = maxi(0, int(hot_stock.get(fid, 0)) - 1)
 				inspect["log"].append("Забрали: %s." % FURN[fid]["name"])
 	# форма стражника или чужое животное — сразу зиндан
 	var failed_uniform: bool = not ok and qd["kind"] in ["uniform", "animal"]
@@ -10876,7 +10723,7 @@ func _jail_day(skip_clock: bool = true) -> void:
 	if int(jail["served"]) >= JAIL_ROB_DAY and not jail["robbed"]:
 		jail["robbed"] = true
 		_rob_lair()
-		msg += " Логово обнесли: пропали деньги из тайника и мебель. Под полом всё цело."
+		msg += " Логово обнесли: пропали деньги из тайника и краденая мебель. Под ковром всё цело."
 	if int(jail["days"]) <= 0:
 		_jail_free(msg + " Срок вышел, вора отпустили.", false)
 		return
@@ -10887,8 +10734,7 @@ func _jail_day(skip_clock: bool = true) -> void:
 func _rob_lair() -> void:
 	bank = 0
 	furn_stock = {}
-	placed = {}
-	hot_slots = []
+	hot_stock = {}
 	for b in blades_own.keys():
 		if not _stash_has("blade", b):
 			blades_own.erase(b)
@@ -10960,15 +10806,6 @@ func _draw_inspect(c:CanvasItem) -> void:
 # ---------- огород и запасы ----------
 
 
-func _garden_open() -> bool:
-	return "garden" in rooms_open
-
-
-func _ensure_beds() -> void:
-	while beds.size() < BEDS:
-		beds.append({"crop": "", "grow": 0, "dry": 0, "watered": 0, "rot": false})
-
-
 # прожить дни огорода до сегодняшнего: политое растёт, сухое вянет и гниёт, запасы портятся
 func _garden_sync() -> String:
 	var news := []
@@ -10980,7 +10817,7 @@ func _garden_sync() -> String:
 				an["hid"] = int(an["hid"]) - 1
 				if int(an["hid"]) == 0:
 					news.append("у %s снова видна примета (%s)" % [ANIMALS[an["kind"]]["name"].to_lower(), ANIMALS[an["kind"]]["mark"]])
-		for b in beds + Stead.beds(self):
+		for b in Stead.beds(self):
 			if b["crop"] == "" or b["rot"] or int(b["grow"]) >= int(CROPS[b["crop"]]["days"]):
 				continue
 			if int(b["watered"]) >= d:
@@ -11007,6 +10844,15 @@ func _garden_sync() -> String:
 	return ""
 
 
+# участок с этими деталями в ряд: для проверок и снимков
+func _plot(ids: Array) -> Dictionary:
+	var lot: Dictionary = Yard.make("проба", "home", net.yard.me())
+	for i in ids.size():
+		lot["blocks"]["%d,%d" % [2 + i % 8, 3 + i / 8 * 2]] = [ids[i], int(Yard.B.LIST[ids[i]]["hp"])]
+	Yard.lots = [lot]
+	return lot
+
+
 func _bed_state(b: Dictionary) -> String:
 	if b["crop"] == "":
 		return "empty"
@@ -11015,16 +10861,6 @@ func _bed_state(b: Dictionary) -> String:
 	if int(b["grow"]) >= int(CROPS[b["crop"]]["days"]):
 		return "ripe"
 	return "grow"
-
-
-func _garden_act(i: int) -> bool:
-	_ensure_beds()
-	if not _garden_open():
-		_lair_say("Огорода пока нет: сначала открой дворик.")
-		return false
-	if i == BEDS:
-		return _eat_pantry()
-	return _bed_act(beds[i])
 
 
 # посадить, полить, собрать или выкопать: одинаково в логове и на своём участке
@@ -11087,7 +10923,7 @@ func _eat_pantry() -> bool:
 # ---------- животные и загон ----------
 
 func _pen_cap() -> int:
-	return PEN_CAP if "pen" in rooms_open or Stead.has(self, "trough") else 1
+	return PEN_CAP if Stead.has(self, "trough") else 1
 
 
 # этот зверь уже у вора: в загоне или идёт рядом
@@ -11649,7 +11485,6 @@ func _return_to_title_from_pause() -> void:
 		return
 	menu.settle()
 	school.quit(self)
-	den.cancel(self)
 	houses.leave(self, Vector2.INF, true)
 	_pets_home()
 	_save()
@@ -12644,17 +12479,15 @@ func _run_scenarios() -> void:
 	blades_own["blade_sabre"] = {"read": false, "days": -1}
 	bank = 200
 	_enter_lair()
-	lair_sel = UPGRADES.size()
 	var sc_target := _scribe_blade() == "blade_sabre"
-	_lair_activate()
+	_scribe()
 	var paid: bool = bank == 110 and int(blades_own["blade_sabre"]["days"]) == 2 and not _blade_known("blade_sabre")
 	_new_run()
 	hero.coins = 5
 	_escape()
 	var day1: bool = int(blades_own["blade_sabre"]["days"]) == 1 and bank == 115
 	_enter_lair()
-	lair_sel = UPGRADES.size()
-	_lair_activate()
+	_scribe()
 	var read_ok: bool = _blade_known("blade_sabre") and bank == 95
 	_new_run()
 	var carried: bool = "blade_sabre" in hero.blades and "blade_pchak" in hero.blades and _blade_active()
@@ -12740,12 +12573,11 @@ func _run_scenarios() -> void:
 	# Стол расходует одну порцию, деньги остаются в тайнике.
 	hunger = 10.0
 	_enter_lair()
-	lair_sel = UPGRADES.size() + 1
 	var bk := bank
 	hero.inv.clear()
 	var no_meal := not _lair_meal() and hunger==10 and bank==bk
 	pause.store_food(self,"plov",false)
-	_lair_activate()
+	_lair_meal()
 	var meal: bool = no_meal and hunger==70.0 and bank==bk and hero.inv.is_empty()
 	hunger = 42.0
 	_save()
@@ -12791,10 +12623,9 @@ func _run_scenarios() -> void:
 	var d0 := day_n
 	hunger = 80.0
 	blades_own = {"blade_star": {"read": false, "days": 2}}
-	lair_sel = UPGRADES.size() + 3
-	_lair_activate()
+	_sleep()
 	var slept_evening: bool = is_equal_approx(clock, NIGHT_START) and day_n == d0 and hunger == 60.0 and int(blades_own["blade_star"]["days"]) == 2
-	_lair_activate()
+	_sleep()
 	var slept_morning: bool = is_equal_approx(clock, DAY_START) and day_n == d0 + 1 and int(blades_own["blade_star"]["days"]) == 1
 	_save()
 	clock = 0.0
@@ -12806,12 +12637,11 @@ func _run_scenarios() -> void:
 	blades_own = {}
 	clock = 400.0
 	hunger = 100.0
-	# 14. логово как дом: комнаты за деньги, мебель покупается или крадётся и ставится, каждая вещь даёт пользу
+	# 14. свой дом на участке: мебель покупается или крадётся и ставится, каждая вещь даёт пользу
 	daytime = false
 	start_district = 0
-	rooms_open = ["living"]
 	furn_stock = {}
-	placed = {}
+	Yard.fresh()
 	rested = false
 	bank = 0
 	_new_run()
@@ -12829,44 +12659,13 @@ func _run_scenarios() -> void:
 	_escape()
 	var stocked14: bool = int(furn_stock.get("kazan", 0)) == 1 and hero.furn.is_empty()
 	_enter_lair()
-	lair_tab = "home"
-	var ent014 := _home_entries()
-	var ki14 := -1
-	for i in ent014.size():
-		if ent014[i].get("room", {}).get("id", "") == "kitchen":
-			ki14 = i
-	var poor_room14 := not _home_activate(ki14)
-	bank = 1000
-	var opened_room14 := _home_activate(ki14)
-	var ent114 := _home_entries()
-	var kz_i14 := -1
-	var ds_i14 := -1
-	var lv_i14 := -1
-	for i in ent114.size():
-		if ent114[i].get("want", "") == "kazan":
-			kz_i14 = i
-		if ent114[i].get("want", "") == "dastarkhan":
-			ds_i14 = i
-		if ent114[i].get("want", "") == "kovyor":
-			lv_i14 = i
-	var b014 := bank
-	_home_activate(kz_i14)
-	var placed_free14: bool = bank == b014 and _has_furn("kazan") and int(furn_stock["kazan"]) == 0
-	_home_activate(ds_i14)
-	_home_activate(lv_i14)
-	var bought_f: bool = bank == b014 - 60 - 70 and _has_furn("dastarkhan") and _has_furn("kovyor")
-	var kitchen14: bool = den.RECIPES.plov.need.has("oil") and _has_furn("kazan")
-	# спальня и сундуки
-	for r in ["bedroom", "trophy"]:
-		var en14 := _home_entries()
-		for i in en14.size():
-			if en14[i].get("room", {}).get("id", "") == r and int(en14[i]["slot"]) < 0:
-				_home_activate(i)
-				break
-	var en214 := _home_entries()
-	for i in en214.size():
-		if en214[i].get("want", "") in ["tahta", "sunduk"]:
-			_home_activate(i)
+	# мебель на своём участке: каждая вещь даёт пользу, казан из запаса ставится даром
+	var lot14 := _plot([])
+	var free14: Dictionary = Yard.bill(self, [["kazan", Vector2i(3, 3), false]])
+	var placed_free14: bool = free14.is_empty() and Yard._use_stock(self, "kazan") and int(furn_stock["kazan"]) == 0 and int(hot_stock.get("kazan", 0)) == 0
+	var paid14: bool = Yard.bill(self, [["dastarkhan", Vector2i(3, 3), false]]) == {"coins": 60}
+	lot14 = _plot(["kovyor", "dastarkhan", "tahta", "sunduk", "sunduk", "sunduk"])
+	var bought_f: bool = paid14 and _has_furn("dastarkhan") and _has_furn("kovyor") and lot14["blocks"].size() == 6
 	var cap_ok14: bool = _bank_cap() == BANK_BASE * 4
 	# сон на тахте: почти без голода, выспался — дышится легче
 	hunger = 80.0
@@ -12881,27 +12680,36 @@ func _run_scenarios() -> void:
 	_step(0.2)
 	var snack_ok14: bool = hero.snack == 0 and hunger > 45.0
 	# тайник переполнен: лишнее не влезает
-	placed = {}
+	_plot([])
 	bank = BANK_BASE - 10
 	hero.coins = 50
 	_escape()
 	var capped14: bool = bank == BANK_BASE and bank_overflow == 40
-	placed = {"trophy:0": "sunduk", "kitchen:0": "dastarkhan"}
-	rooms_open = ["living", "trophy"]
+	# прежнее большое логово: сохранение переезжает в запас участка и только один раз
+	furn_stock = {}
+	hot_stock = {}
+	Yard.fresh()
+	var old14 := {"runs": 3, "rooms": ["living", "kitchen", "trophy", "garden", "pen"], "placed": {"living:0": "kovyor", "trophy:0": "sunduk", "bedroom:0": "tahta"}, "hot_slots": ["living:0"],
+		"decor": [{"id": "divan", "x": 700, "y": 600}], "beds": [{"crop": "qovun", "grow": 1, "dry": 0, "watered": 2, "rot": false}], "bank": 70, "sling_start": true}
 	_save()
-	placed = {}
-	rooms_open = []
-	furn_stock = {}
+	var whole14: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(save_path))
+	whole14.erase("moved")
+	whole14.merge(old14, true)
+	var read14 := _apply_save(whole14)
+	var c14: Dictionary = Yard.crates
+	var h_saved14: bool = read14 and bank == 70 and furn_stock == {"kovyor": 1, "sunduk": 1} and hot_stock == {"kovyor": 1} and Yard.gift and pantry.size() == 1 \
+		and [c14.get("anvil"), c14.get("horn"), c14.get("tandir"), c14.get("trough"), c14.get("trophy"), c14.get("bed"), c14.get("divan")] == [1, 1, 1, 1, 4, 3, 1]
+	_save()
 	_load_save()
-	var h_saved14: bool = placed.get("trophy:0", "") == "sunduk" and "trophy" in rooms_open and not _has_furn("dastarkhan")
-	var ok_home: bool = stole_k14 and stocked14 and poor_room14 and opened_room14 and placed_free14 and bought_f and kitchen14 and cap_ok14 and slept14 and effects14 and snack_ok14 and capped14 and h_saved14
-	out.append("14 home stole=%s stocked=%s room_cost=%s placed=%s bought=%s kitchen=%s cap=%d sleep=%s effects=%s snack=%s overflow=%s saved=%s ok=%s" % [str(stole_k14), str(stocked14), str(poor_room14 and opened_room14), str(placed_free14), str(bought_f), str(kitchen14), _bank_cap(), str(slept14), str(effects14), str(snack_ok14), str(capped14), str(h_saved14), str(ok_home)])
-	rooms_open = ["living"]
+	h_saved14 = h_saved14 and Yard.crates.get("anvil") == 1 and Yard.crates.get("bed") == 3 and furn_stock.get("sunduk") == 1 and pantry.size() == 1
+	pantry = []
+	hot_stock = {}
+	var ok_home: bool = stole_k14 and stocked14 and placed_free14 and bought_f and cap_ok14 and slept14 and effects14 and snack_ok14 and capped14 and h_saved14
+	out.append("14 home stole=%s stocked=%s placed=%s bought=%s cap=%s sleep=%s effects=%s snack=%s overflow=%s moved=%s ok=%s" % [str(stole_k14), str(stocked14), str(placed_free14), str(bought_f), str(cap_ok14), str(slept14), str(effects14), str(snack_ok14), str(capped14), str(h_saved14), str(ok_home)])
 	furn_stock = {}
-	placed = {}
+	Yard.fresh()
 	rested = false
 	bank_overflow = 0
-	lair_tab = "masters"
 	hunger = 100.0
 	# 15. одежда: чапан (лечь и спрятаться, рукава при краже), тюбетейка (своя в толпе), форма стражника (посты и опознание)
 	daytime = false
@@ -12910,19 +12718,12 @@ func _run_scenarios() -> void:
 	worn = {"body": "", "head": ""}
 	bank = 200
 	_enter_lair()
-	lair_tab = "home"
-	var en15 := _home_entries()
-	var ci15 := -1
-	for i in en15.size():
-		if en15[i].get("cloth", "") == "chapan":
-			ci15 = i
-	_home_activate(ci15)
+	_cloth_activate("chapan")
 	var chapan_bought: bool = "chapan" in clothes_own and _wearing("chapan") and bank == 150
-	lair_tab = "masters"
 	_new_run()
 	enemies = []
 	_reset_actor(Vector2(34.0, 24.4), false)
-	var gl15 := _enemy("guard", 39.0, 24.4, [Vector2(39.0, 24.4)], PI)
+	var gl15 := _enemy("guard", 38.4, 24.4, [Vector2(38.4, 24.4)], PI)
 	gl15.state = "look"
 	gl15.wait = 99.0
 	var see_open15 := _vision(gl15)
@@ -13019,7 +12820,6 @@ func _run_scenarios() -> void:
 	out.append("15 clothes chapan=%s covered=%s unseen=%s stepped_on=%s stuffy=%s sleeves=%.2f/%.2f doppi_walk=%s/%s uniform=%s post=%s recognized=%s kept=%s saved=%s ok=%s" % [str(chapan_bought), str(covered), str(unseen15), str(stepped_on), str(stuffy), n_ch, n_plain, str(crowd_plain), str(crowd_doppi), str(dressed), str(passed), str(recognized), str(kept), str(cl_saved), str(ok_clothes)])
 	clothes_own = []
 	worn = {"body": "", "head": ""}
-	lair_tab = "masters"
 	# 16. тайник под полом, обыск стражи и зиндан с побегом
 	daytime = false
 	start_district = 0
@@ -13030,12 +12830,10 @@ func _run_scenarios() -> void:
 	blades_own = {"blade_sabre": {"read": true, "days": 0}, "blade_pchak": {"read": true, "days": 0}}
 	clothes_own = ["uniform"]
 	worn = {"body": "uniform", "head": ""}
-	rooms_open = ["living"]
-	placed = {"living:0": "kovyor"}
-	hot_slots = ["living:0"]
+	furn_stock = {"kovyor": 1}
+	hot_stock = {"kovyor": 1}
 	bank = 400
 	_enter_lair()
-	lair_tab = "stash"
 	# спрятать саблю и форму, 100 монет под пол; третья вещь не влезает
 	var se16 := _stash_entries()
 	var si_s := -1
@@ -13067,7 +12865,7 @@ func _run_scenarios() -> void:
 	_answer_inspect(0, 0.99)
 	var lost_pchak: bool = not blades_own.has("blade_pchak") and inspect != null
 	_answer_inspect(0, 0.0)
-	var passed16: bool = inspect == null and jail == null and placed.has("living:0") and bank == 300
+	var passed16: bool = inspect == null and jail == null and furn_stock["kovyor"] == 1 and bank == 300
 	# второй обыск: два провала — зиндан
 	blades_own["blade_pchak"] = {"read": true, "days": 0}
 	_start_inspect()
@@ -13101,7 +12899,7 @@ func _run_scenarios() -> void:
 	bank = 200
 	for k in JAIL_ROB_DAY:
 		_jail_act(0)
-	var robbed: bool = jail != null and jail["robbed"] and bank == 0 and placed.is_empty() and blades_own.has("blade_sabre") and not blades_own.has("blade_pchak") and "uniform" in clothes_own
+	var robbed: bool = jail != null and jail["robbed"] and bank == 0 and furn_stock.is_empty() and blades_own.has("blade_sabre") and not blades_own.has("blade_pchak") and "uniform" in clothes_own
 	# схватили в забеге — зиндан
 	jail = null
 	_new_run()
@@ -13122,67 +12920,57 @@ func _run_scenarios() -> void:
 	blades_own = {}
 	clothes_own = []
 	worn = {"body": "", "head": ""}
-	placed = {}
-	hot_slots = []
-	rooms_open = ["living"]
-	lair_tab = "masters"
+	furn_stock = {}
+	hot_stock = {}
 	# 17. огород: посадить, поливать каждый день, собрать; без полива гниёт; запасы портятся; еда из запасов
-	rooms_open = ["living"]
-	placed = {}
-	beds = []
+	var lot17 := _plot(["bed", "bed", "bed"])
+	var bk17: Array = lot17["blocks"].keys()
+	var b17 := func(n: int) -> Dictionary: return Stead.bed(lot17, bk17[n])
 	pantry = []
 	day_n = 10
 	garden_day = 10
 	bank = 200
 	hunger = 40.0
 	_enter_lair()
-	var closed17 := not _garden_act(0)
-	var gi17 := -1
-	var he17 := _home_entries()
-	for i in he17.size():
-		if he17[i].get("room", {}).get("id", "") == "garden":
-			gi17 = i
-	_home_activate(gi17)
 	seed_pick = "sabzi"
-	var planted := _garden_act(0)
+	var planted := _bed_act(b17.call(0))
 	seed_pick = "qovun"
-	_garden_act(1)
-	var seeds_paid: bool = bank == 200 - 90 - 3 - 6
+	_bed_act(b17.call(1))
+	var seeds_paid: bool = bank == 200 - 3 - 6
 	# два дня поливаем сабзи, дыню бросили
 	for k in 2:
-		_garden_act(0)
+		_bed_act(b17.call(0))
 		day_n += 1
 		_garden_sync()
 	day_n += 1
 	_garden_sync()
-	var ripe17: bool = _bed_state(beds[0]) == "ripe"
-	var rot17: bool = _bed_state(beds[1]) == "rot"
-	_garden_act(0)
-	var harvested: bool = pantry.size() == 1 and _bed_state(beds[0]) == "empty"
-	_garden_act(1)
-	var cleared: bool = _bed_state(beds[1]) == "empty"
-	var ate := _garden_act(BEDS)
+	var ripe17: bool = _bed_state(b17.call(0)) == "ripe"
+	var rot17: bool = _bed_state(b17.call(1)) == "rot"
+	_bed_act(b17.call(0))
+	var harvested: bool = pantry.size() == 1 and _bed_state(b17.call(0)) == "empty"
+	_bed_act(b17.call(1))
+	var cleared: bool = _bed_state(b17.call(1)) == "empty"
+	var ate := _eat_pantry()
 	var fed17: bool = ate and hunger == 65.0 and pantry.is_empty()
 	# запасы портятся
 	pantry = [{"id": "piyoz", "day": day_n}]
 	day_n += PANTRY_DAYS + 1
 	_garden_sync()
 	var spoiled17: bool = pantry.is_empty()
-	beds[2] = {"crop": "piyoz", "grow": 1, "dry": 0, "watered": day_n, "rot": false}
+	lot17["beds"][bk17[2]] = {"crop": "piyoz", "grow": 1, "dry": 0, "watered": day_n, "rot": false}
 	_save()
-	beds = []
+	Yard.fresh()
 	_load_save()
-	var g_saved: bool = beds.size() == 3 and beds[2]["crop"] == "piyoz" and "garden" in rooms_open
-	var ok_garden: bool = closed17 and planted and seeds_paid and ripe17 and rot17 and harvested and cleared and fed17 and spoiled17 and g_saved
-	out.append("17 garden closed=%s planted=%s paid=%s ripe=%s rotten_without_water=%s harvest=%s ate=%s spoiled=%s saved=%s ok=%s" % [str(closed17), str(planted), str(seeds_paid), str(ripe17), str(rot17), str(harvested), str(fed17), str(spoiled17), str(g_saved), str(ok_garden)])
-	rooms_open = ["living"]
-	beds = []
+	var g_saved: bool = Stead.beds(self).size() == 3 and Stead.beds(self).any(func(b): return b["crop"] == "piyoz")
+	var ok_garden: bool = planted and seeds_paid and ripe17 and rot17 and harvested and cleared and fed17 and spoiled17 and g_saved
+	out.append("17 garden planted=%s paid=%s ripe=%s rotten_without_water=%s harvest=%s ate=%s spoiled=%s saved=%s ok=%s" % [str(planted), str(seeds_paid), str(ripe17), str(rot17), str(harvested), str(fed17), str(spoiled17), str(g_saved), str(ok_garden)])
+	Yard.fresh()
 	pantry = []
 	hunger = 100.0
 	# 18. загон: увести животное, привести в логово, скрыть примету, продать; стража ищет по приметам
 	daytime = false
 	start_district = 0
-	rooms_open = ["living"]
+	Yard.fresh()
 	pen = []
 	heat = 0
 	bank = 100
@@ -13225,7 +13013,7 @@ func _run_scenarios() -> void:
 	var jailed18: bool = pen.is_empty() and jail != null and int(jail["days"]) == 2
 	jail = null
 	# загон на четыре головы; скрыть примету и продать
-	rooms_open = ["living", "pen"]
+	_plot(["trough"])
 	pen = [{"kind": "dog", "owner": "Чайханщик", "hid": 0}, {"kind": "cat", "owner": "Медник Анвар-ака", "hid": 0}, {"kind": "camel", "owner": "Караванщик", "hid": 0}]
 	heat = 0
 	bank = 100
@@ -13251,7 +13039,7 @@ func _run_scenarios() -> void:
 	var saved18: bool = pen.size() == 1 and pen[0]["kind"] == "dog"
 	var ok_pen: bool = took18 and follows18 and penned18 and cap18 and asks18 and jailed18 and cover18 and no_q18 and dogk18 and back18 and caught18 and sold18 and saved18
 	out.append("18 pen took=%s follows=%s penned=%s cap=%s guard_asks=%s jailed=%s cover=%s hidden_safe=%s dog=%s mark_back=%s owner_knows=%s sold=%s saved=%s ok=%s" % [str(took18), str(follows18), str(penned18), str(cap18), str(asks18), str(jailed18), str(cover18), str(no_q18), str(dogk18), str(back18), str(caught18), str(sold18), str(saved18), str(ok_pen)])
-	rooms_open = ["living"]
+	Yard.fresh()
 	pen = []
 	heat = 0
 	jail = null
@@ -13475,7 +13263,7 @@ func _run_scenarios() -> void:
 	# 23. баланс животных: украденное не возвращается на базар, верблюд не лезет в люк, животные идут за вором в Регистан
 	daytime = false
 	start_district = 0
-	rooms_open = ["living", "pen"]
+	_plot(["trough"])
 	pen = [{"kind": "dog", "owner": "Чайханщик", "hid": 0}]
 	_new_run()
 	var kinds23 := []
@@ -13500,7 +13288,7 @@ func _run_scenarios() -> void:
 	_next_district()
 	var follow23: bool = lvl.key == "registan" and hero.pets.size() == 1 and hero.pets[0]["pos"].distance_to(hero.pos) < 100.0
 	pen = []
-	rooms_open = ["living"]
+	Yard.fresh()
 	var ok_bal: bool = nodog23 and camel23 and follow23
 	out.append("23 balance stolen_gone=%s camel_no_hatch=%s pets_cross=%s ok=%s" % [str(nodog23), str(camel23), str(follow23), str(ok_bal)])
 	mode = "play"
@@ -14156,30 +13944,32 @@ func _run_scenarios() -> void:
 	scene = null
 	jail = null
 	inspect = null
-	var rooms34 := rooms_open.duplicate()
-	var bank34 := bank
-	rooms_open = ["living"]
-	bank = 500
 	var walk34b := true
 	inp["move"] = Vector2.LEFT
 	inp["interact"] = false
 	inp["steal2"] = false
 	for k34b in 120:
 		den.update(self, 0.05)
-	walk34b = walk34b and den.pos.x < den.START.x and den.pos.x >= den.floor_of("living").position.x
-	var kitchen34 := false
-	for o34: Dictionary in den.objects(self):
-		if o34["kind"] == "door" and o34["id"] == "kitchen":
-			den.pos = Vector2(495, 504)
-			den.use(self, o34)
-			kitchen34 = "kitchen" in rooms_open and bank == 500 - int(o34["price"])
-	for k34b in 40:
-		den.update(self, 0.05)
-	var enter34: bool = den.floor_of("kitchen").has_point(den.pos)
+	walk34b = den.pos.x < den.START.x and den.FLOOR.has_point(den.pos)
 	inp["move"] = Vector2.ZERO
-	out.append("34b lair walk=%s buy_room=%s enter_room=%s" % [str(walk34b), str(kitchen34), str(enter34)])
-	rooms_open = rooms34
-	bank = bank34
+	var kinds34: Array = den.objects(self).map(func(o): return o["kind"])
+	var small34: bool = kinds34 == ["exit", "rug", "trunk", "lessons"]
+	bank = 90
+	stash = {"coins": 0, "items": []}
+	for o34: Dictionary in den.objects(self):
+		if o34["kind"] == "rug":
+			den.use(self, o34)
+	var rug34: bool = stash["coins"] == 50 and bank == 40
+	# обратно на улицу тем же туннелем
+	for o34: Dictionary in den.objects(self):
+		if o34["kind"] == "exit":
+			den.use(self, o34)
+	var still34: bool = mode == "lair"
+	for k34b in 20:
+		if mode == "lair":
+			den.update(self, 0.05)
+	out.append("34b lair walk=%s small=%s rug=%s tunnel=%s" % [str(walk34b), str(small34), str(rug34), str(still34 and mode == "play")])
+	stash = {"coins": 0, "items": []}
 	# 34a. вторым никто не управляет: Карим идёт следом, камера остаётся на первом
 	coop = true
 	start_district = 0

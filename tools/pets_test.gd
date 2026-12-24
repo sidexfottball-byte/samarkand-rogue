@@ -154,12 +154,13 @@ static func run(game) -> String:
 	g.deep.leave(g)
 	# дом: учёба стоит денег, ступень хранится в сейве, с вором идут двое
 	g.hero.pets = []
-	g.rooms_open = ["living", "pen"]
+	g.Yard.fresh()
 	g.pen = [{"kind": "dog", "owner": "", "hid": -1, "own": true, "with": false, "lv": 1}, {"kind": "cat", "owner": "", "hid": -1, "own": true, "with": true, "lv": 1}, {"kind": "cat", "owner": "", "hid": -1, "own": true, "with": true, "lv": 1}]
 	g.bank = 100
 	_ok("teach", Pets.teach(g, g.pen[0]) and g.bank == 20 and g.pen[0]["lv"] == 2 and not Pets.teach(g, g.pen[0]), g.bank)
 	var list := []
-	g.den._pets(g, list)
+	for i in g.pen.size():
+		list.append(g.den.beast(g, i, Vector2.ZERO))
 	var pets: Array = list.filter(func(o): return o["kind"] == "animal")
 	pets[0]["alt_act"].call()
 	_ok("team", not g.pen[0]["with"])
@@ -191,5 +192,4 @@ static func run(game) -> String:
 			for f in A.FRAMES[anim]:
 				_ok("art", not A.make("pet:%s:3:%s" % [kind, anim], f).is_invisible(), anim)
 	g.pen = []
-	g.rooms_open = ["living"]
 	return "pets ok=%s bad=%s" % [City.bad.is_empty(), str(City.bad)]

@@ -229,7 +229,7 @@ grep -q "SCN 11 sell .*ok=true" <<< "$out" || { echo "ПЛОХО: продажа
 grep -q "SCN 11 blade .*ok=true" <<< "$out" || { echo "ПЛОХО: клинок с вязью, чары, свиток-ключ или писец не работают"; fail=1; }
 grep -q "SCN 12 hunger .*ok=true" <<< "$out" || { echo "ПЛОХО: голод не работает (слабость, обморок, тошнота, плов в логове, сохранение)"; fail=1; }
 grep -q "SCN 13 clock .*ok=true" <<< "$out" || { echo "ПЛОХО: живые сутки или кровать в логове не работают"; fail=1; }
-grep -q "SCN 14 home .*ok=true" <<< "$out" || { echo "ПЛОХО: дом в логове (комнаты, мебель и её польза) не работает"; fail=1; }
+grep -q "SCN 14 home .*ok=true" <<< "$out" || { echo "ПЛОХО: дом на участке (мебель, её польза, переезд старого логова) не работает"; fail=1; }
 grep -q "SCN 15 clothes .*ok=true" <<< "$out" || { echo "ПЛОХО: одежда не работает (чапан, тюбетейка, форма стражника)"; fail=1; }
 grep -q "SCN 16 jail .*ok=true" <<< "$out" || { echo "ПЛОХО: тайник под полом, обыск или зиндан не работают"; fail=1; }
 grep -q "SCN 17 garden .*ok=true" <<< "$out" || { echo "ПЛОХО: огород не работает (полив, урожай, гниль, запасы)"; fail=1; }
@@ -250,7 +250,7 @@ grep -q "SCN 31 palace .*ok=true" <<< "$out" || { echo "ПЛОХО: дворец
 grep -q "SCN 32 guards .*ok=true" <<< "$out" || { echo "ПЛОХО: пёс, щитоносец, пинок"; fail=1; }
 grep -q "SCN 33 music .*ok=true" <<< "$out" || { echo "ПЛОХО: музыка"; fail=1; }
 grep -q "SCN 37 tutor steps=true done=true remembered=true" <<< "$out" || { echo "ПЛОХО: обучение сбивается с шагов"; fail=1; }
-grep -q "SCN 34b lair walk=true buy_room=true enter_room=true" <<< "$out" || { echo "ПЛОХО: в логове не купить комнату или не войти в неё"; fail=1; }
+grep -q "SCN 34b lair walk=true small=true rug=true tunnel=true" <<< "$out" || { echo "ПЛОХО: в маленьком логове не ходится, не прячется под ковёр или не уйти туннелем"; fail=1; }
 grep -q "SCN 34a karim_idle follows=true camera_on_hero=true" <<< "$out" || { echo "ПЛОХО: Карим без управления держит камеру или не идёт следом"; fail=1; }
 grep -q "SCN 34 coop .*ok=true" <<< "$out" || { echo "ПЛОХО: кооп"; fail=1; }
 grep -q "SCN 35 streets ok=true" <<< "$out" || { echo "ПЛОХО: улицы и заказы"; fail=1; }

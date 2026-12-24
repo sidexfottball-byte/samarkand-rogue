@@ -25,7 +25,7 @@ const LIST := {
 	# хозяйство: действия и живое поверх картинки в stead.gd
 	"horn": {"name": "Горн: переплавить чужое оружие", "cost": {"brick": 6, "stone": 3}, "hp": 5, "solid": true, "low": true},
 	"anvil": {"name": "Наковальня: ковать и закалять", "cost": {"iron": 3, "wood": 2}, "hp": 6, "solid": true, "low": true},
-	"kazan": {"name": "Казан: плов, шурпа, лагман, манты", "cost": {"clay": 4, "iron": 2, "coins": 25}, "hp": 3, "solid": true, "low": true},
+	"kazan": {"name": "Казан: плов, шурпа, лагман, манты", "cost": {"clay": 4, "iron": 2, "coins": 25}, "hp": 3, "solid": true, "low": true, "furn": true},
 	"tandir": {"name": "Тандыр: самса и шашлык", "cost": {"clay": 6, "brick": 2}, "hp": 3, "solid": true, "low": true},
 	"larder": {"name": "Ларь с продуктами", "cost": {"wood": 4}, "hp": 2, "solid": true, "low": true},
 	"bed": {"name": "Грядка", "cost": {"wood": 1, "clay": 1}, "hp": 1, "low": true},

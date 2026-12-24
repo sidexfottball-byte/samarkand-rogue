@@ -74,6 +74,8 @@ static func posts(g) -> Array:
 		if p.has("post") and p["pos"].distance_to(g.hero.pos) < 120.0:
 			var at: Vector2 = p["pos"] - Vector2(0, 12)
 			out.append(g.den.kit_rack(g, at) if p["post"] == "rack" else g.den.cloth_rack(g, at))
+	if g.net.den.on(g):
+		g.net.den.objects(g, out, false)
 	return out
 
 

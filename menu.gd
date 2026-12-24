@@ -466,7 +466,6 @@ func quit_now() -> void:
 	# с заставки писать нечего: всё уже записано, а простоявшая копия затёрла бы свежую игру
 	if g.hero_name.strip_edges() != "" and not g.mode in ["title", "name", "diff", "settings"]:
 		g.school.quit(g)
-		g.den.cancel(g)
 		g._pets_home()
 		g._save()
 	Opt.write()

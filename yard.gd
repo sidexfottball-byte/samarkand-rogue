@@ -29,6 +29,7 @@ static var wards := {}                    # склад друга ждёт ег�
 static var res := {"wood": 0, "clay": 0, "brick": 0, "stone": 0}                      # склад: общий на все дворы и логово
 static var picks := 0                     # тонкие отмычки: на один штырь меньше
 static var crates := {}                   # что уже своё и стоит даром: вид -> сколько (вещи из старого логова)
+static var gift := false                 # первый участок даром: вору, у которого было обжитое логово
 static var bag := {}                      # что вор несёт сейчас
 static var building := false
 static var tab := 0
@@ -43,6 +44,7 @@ static func fresh() -> void:
 	res = {"wood": 0, "clay": 0, "brick": 0, "stone": 0}
 	bag = {}
 	crates = {}
+	gift = false
 	picks = 0
 	shared = false
 	wards = {}
@@ -50,7 +52,7 @@ static func fresh() -> void:
 
 
 static func data() -> Dictionary:
-	return {"lots": lots, "res": res, "crates": crates, "picks": picks, "shared": shared, "wards": wards}
+	return {"lots": lots, "res": res, "crates": crates, "gift": gift, "picks": picks, "shared": shared, "wards": wards}
 
 
 static func restore(d) -> void:
@@ -58,6 +60,7 @@ static func restore(d) -> void:
 	if not d is Dictionary:
 		return
 	picks = int(d.get("picks", 0))
+	gift = bool(d.get("gift", false))
 	if d.get("res") is Dictionary:
 		for r in res:
 			res[r] = maxi(0, int(d["res"].get(r, 0)))
@@ -152,7 +155,7 @@ static func label(d: Dictionary, g) -> String:
 	var lot := lot_of(d["id"])
 	if not lot.is_empty():
 		return "Войти: свой двор" if g == null or lot["own"] == g.net.yard.me() or shared else "Войти: лавка, хозяин %s" % (lot["own"] if lot["own"] != "" else g.net.friend_name)
-	return "Двор продаётся: %d монет" % cost(d["cell"])
+	return "Двор продаётся: %d монет" % cost(d["cell"]) if ask(d["cell"]) > 0 else "Двор твой за старое логово: войди и забери"
 
 
 static func cost(cell: String) -> int:
@@ -160,6 +163,10 @@ static func cost(cell: String) -> int:
 
 
 # чужой пустырь: предложить купить. true — внутрь не пускать
+static func ask(cell: String) -> int:
+	return 0 if gift and lots.is_empty() else cost(cell)
+
+
 static func offer(g, d: Dictionary) -> bool:
 	if not lot_of(d["id"]).is_empty():
 		if not g.houses._chasers(g).is_empty():
@@ -167,7 +174,7 @@ static func offer(g, d: Dictionary) -> bool:
 			return true
 		return false
 	var name: String = g.DTEXT[d["cell"]]["name"] if g.DTEXT.has(d["cell"]) else ""
-	var opts := [{"t": "Купить этот двор", "sub": "%d" % cost(d["cell"]), "act": func(): return _buy(g, d)}, {"t": "Уйти", "act": func(): return ""}]
+	var opts := [{"t": "Забрать двор за старое логово" if ask(d["cell"]) == 0 else "Купить этот двор", "sub": "%d" % ask(d["cell"]), "act": func(): return _buy(g, d)}, {"t": "Уйти", "act": func(): return ""}]
 	var have_lots: Array = lots.filter(func(l): return l["own"] == g.net.yard.me())
 	if have_lots.size() >= limit(g):
 		var old: Dictionary = have_lots[0]
@@ -190,9 +197,10 @@ static func _pay(g, n: int) -> bool:
 
 
 static func _buy(g, d: Dictionary) -> String:
-	if not _pay(g, cost(d["cell"])):
+	if not _pay(g, ask(d["cell"])):
 		return "Не хватает: беру и из сумки, и из твоего тайника."
 	lots.append(make(d["id"], d["cell"], g.net.yard.me()))
+	gift = false
 	g._say("Двор твой! Внутри нажми B, чтобы строить.", 6.0)
 	g._save()
 	return ""
@@ -522,6 +530,7 @@ static func _use_stock(g, id: String) -> bool:
 		return true
 	if stock(g, id) > 0:
 		g.furn_stock[id] = int(g.furn_stock[id]) - 1
+		g.hot_stock[id] = mini(int(g.hot_stock.get(id, 0)), int(g.furn_stock[id]))      # на своём участке краденое никто не ищет
 		return true
 	return false
 

@@ -22,8 +22,6 @@ const ITEMS := [
 const GUESTS := 5                  # монет за вещь каждое утро
 const DAYS := 3                    # больше чем за столько дней не копится
 enum {EMPTY, WAITS, SHOWN}
-const LEFT := 1360.0
-const STEP := 27.6
 
 var state := {}                    # вещь -> WAITS или SHOWN
 var paid_day := 0
@@ -64,7 +62,7 @@ static func price(g, id: String) -> int:
 func keep(g) -> void:
 	fresh = []
 	worth = 0
-	if g.foreign or not ("trophy" in g.rooms_open or g.Stead.has(g, "trophy")):
+	if g.foreign or not g.Stead.has(g, "trophy"):
 		return
 	for it in ITEMS:
 		var id: String = it[0]
@@ -109,20 +107,7 @@ func morning(g) -> void:
 
 # ---------- полки ----------
 
-static func at(k: int) -> Vector2:
-	return Vector2(LEFT + k * STEP, 116.0)
-
-
-func objects(g, out: Array) -> void:
-	if not "trophy" in g.rooms_open:
-		return
-	for k in ITEMS.size():
-		var o := item(g, ITEMS[k], at(k))
-		o["k"] = k
-		out.append(o)
-
-
-# одна вещь на полке: в логове или на своём участке
+# одна вещь на полке своего участка
 func item(g, it: Array, spot: Vector2) -> Dictionary:
 	var id: String = it[0]
 	var st: int = state.get(id, EMPTY)
@@ -167,32 +152,6 @@ func _sell(g, id: String) -> bool:
 	g.den.pop("+%d" % sum, g.den.pos + Vector2(0, -110))
 	g._save()
 	return true
-
-
-# полки в два яруса на северной стене: вещи стоят через одну, верхняя и нижняя
-func draw(_g, c: CanvasItem) -> void:
-	# шкаф: тёмная задняя стенка, рама и резной верх
-	c.draw_rect(Rect2(1340, 2, 344, 98), Color("20130c"))
-	c.draw_rect(Rect2(1344, 5, 336, 92), Color("4a2c1c"))
-	for x in range(1344, 1680, 24):
-		c.draw_rect(Rect2(x, 5, 1.5, 92), Color("3a2115"))
-	c.draw_rect(Rect2(1340, 2, 344, 4), Color("c98a4c"))
-	for x in [1340.0, 1680.0]:
-		c.draw_rect(Rect2(x, 2, 4, 98), Color("9a6236"))
-	for y in [44.0, 88.0]:
-		c.draw_rect(Rect2(1346, y, 332, 9), Color("20130c"))
-		c.draw_rect(Rect2(1348, y, 328, 5), Color("a9713f"))
-		c.draw_rect(Rect2(1348, y, 328, 1.5), Color("e0b070"))
-		for x in [1356.0, 1510.0, 1664.0]:
-			c.draw_rect(Rect2(x, y + 6, 5, 9), Color("5a3418"))
-
-
-func draw_item(g, c: CanvasItem, o: Dictionary, near: bool) -> void:
-	var k: int = o["k"]
-	var foot := Vector2(at(k).x, 44.0 if k % 2 == 0 else 88.0)
-	if near:
-		c.draw_rect(Rect2(foot.x - 21, foot.y + 6, 42, 3), Color("ffe08a"))
-	draw_piece(g, c, ITEMS[k][2], foot, o["st"], 1.0, k)
 
 
 # сама вещь; k меньше единицы — уменьшена для полки на участке

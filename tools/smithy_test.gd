@@ -18,20 +18,7 @@ static func run(g) -> String:
 	S.restore({})
 	g.hero.inv.clear()
 	g.hero.weapon = null
-	var find := func(kind: String) -> Dictionary: return g.den.objects(g).filter(func(o): return o["kind"] == kind)[0]
-	# к наковальне и горну можно подойти, они не стоят на чужих вещах
-	for kind in ["anvil", "melt"]:
-		var o: Dictionary = find.call(kind)
-		var stand := false
-		for a in 16:
-			var q: Vector2 = o["pos"] + Vector2.from_angle(a * TAU / 16.0) * 44.0
-			g.den.pos = q
-			if g.den.can_stand(g, q) and not o["solid"].has_point(q) and g.den.nearest(g.den.objects(g)).get("kind", "") == kind:
-				stand = true
-		_ok("reach_" + kind, stand)
-		for other in g.den.objects(g):
-			if other["kind"] != kind and other.has("solid") and other["solid"].intersects(o["solid"]):
-				_ok("overlap_" + kind, false, other["kind"])
+	var find := func(kind: String) -> Dictionary: return S.anvil(g, Vector2(400, 300)) if kind == "anvil" else S.fire(g, Vector2(400, 300))
 	_ok("no_iron", not find.call("anvil")["act"].call())
 	_ok("no_scrap", not find.call("melt")["act"].call())
 	# чужое оружие переплавляется и из сумки, и из руки
@@ -46,7 +33,7 @@ static func run(g) -> String:
 	while not S.work.is_empty() and n < 2000:
 		n += 1
 		g.inp["interact"] = absf(float(S.work["ring"]) - S.RING) < 3.0
-		g.den.update(g, 1.0 / 60.0)
+		S.update(g, 1.0 / 60.0)
 	g.inp["interact"] = false
 	_ok("forged", "my_pchak" in g.kits_own and g.kit == "my_pchak" and S.iron == 0, [g.kits_own, S.iron])
 	_ok("weapon", g._weapon_def()["name"] == "Чустский пчак")
@@ -59,13 +46,13 @@ static func run(g) -> String:
 	for i in 900:
 		if S.work.is_empty():
 			break
-		g.den.update(g, 1.0 / 60.0)
+		S.update(g, 1.0 / 60.0)
 	_ok("crack", S.work.is_empty() and S.iron == 2 and not "my_axe" in g.kits_own, S.iron)
 	# отошёл — железо цело
 	S.iron = 3
 	S.start(g, S.LIST[1])
 	g.inp["move"] = Vector2.RIGHT
-	g.den.update(g, 1.0 / 60.0)
+	S.update(g, 1.0 / 60.0)
 	g.inp["move"] = Vector2.ZERO
 	_ok("walk_off", S.work.is_empty() and S.iron == 3)
 	# булат только по чертежу
