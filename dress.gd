@@ -20,6 +20,10 @@ const SETS := {
 	"trader": {"name": "Одежда купца", "from": "shop", "top": "chapan_turban", "tale": "Полосатый халат из бекасама и белая чалма."},
 	"dervish": {"name": "Хирка дервиша", "from": "shop", "top": "chapan_turban", "tale": "Халат из лоскутов и зелёная чалма."},
 	"bath": {"name": "Полотенце", "from": "bath", "top": "", "tale": "Только в бане (bath.gd)."},      # не наряд: так вора видно в бане и другу по сети
+	# чужие халаты с бельевой верёвки: тоже не наряды, их носят до первой встречи вплотную (robe.gd)
+	"linered": {"name": "Полосатый халат", "from": "line", "top": "chapan", "tale": ""},
+	"lineblue": {"name": "Стёганый халат", "from": "line", "top": "chapan", "tale": ""},
+	"linegold": {"name": "Халат из адраса", "from": "line", "top": "chapan", "tale": ""},
 }
 const RISE := ["rags", "thief", "night", "guest", "noble", "emir"]      # от оборванца к эмиру
 
@@ -71,7 +75,7 @@ func has(g, id: String) -> bool:
 			return true
 		"shop":
 			return id in bought
-		"bath":
+		"bath", "line":
 			return false
 		"school_done":
 			return g.runs > 0 or g.tutor.done or g.tutor.schooled or g.tutor.legacy or g._story_seen("school_done")
@@ -110,7 +114,7 @@ func turn(g, way: int) -> bool:
 func object(g) -> Dictionary:
 	var all := owned(g)
 	var many := all.size() > 1
-	var info := "%s · %d из %d" % [SETS[on]["name"], all.size(), SETS.size() - 1]
+	var info := "%s · %d из %d" % [SETS[on]["name"], all.size(), RISE.size() + Plain.KINDS.size()]
 	if Plain.KINDS.has(on):
 		info = "%s · %s" % [SETS[on]["name"], Plain.note(g, on)]
 	elif bought.is_empty():

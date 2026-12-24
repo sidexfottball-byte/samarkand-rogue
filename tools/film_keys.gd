@@ -144,6 +144,9 @@ func _step(line: String) -> void:
 			g.god = true
 			mid = g.hero.pos
 		"home": g.hero.pos = mid
+		"noowner":      # хозяин халата ушёл
+			for p in g.town.props_all:
+				if p["kind"] == "robe" and p.has("owner"): p["owner"].pos += Vector2(2600, 0)
 		"clean":   # пустая улица: ни стражи, ни прохожих рядом
 			g.enemies.clear()
 			g.projs.clear()
