@@ -3,8 +3,8 @@ extends RefCounted
 # F2 возвращает прежних людей: тогда draw() отвечает «нет», и bosses.gd рисует по-старому.
 const Pix := preload("res://pix.gd")
 const Mob := preload("res://mob3d.gd")
-const KIND := {"registan": "hound", "observatory": "owl", "slums": "buran"}
-const BIG := {"hound": 1.0, "owl": 1.0, "buran": 1.0}
+const KIND := {"registan": "hound", "observatory": "owl", "slums": "buran", "palace": "zulmat"}
+const BIG := {"hound": 1.0, "owl": 1.0, "buran": 1.0, "zulmat": 1.0}
 const BORN := 1.3      # столько из атамана вылезает чудище
 
 
@@ -23,6 +23,8 @@ static func pose(g, F: Dictionary, e) -> Array:
 	var t: float = g.time
 	if F["key"] == "slums" and F["over"] != "":
 		return ["fall", int(st * 9.0), false]
+	if F["key"] == "palace":
+		return _zulmat(F, e, st, t)
 	if F["over"] != "" and st > 0.2:
 		return ["lie", int(t * 4.0), true]
 	if F["key"] == "slums":
@@ -86,6 +88,58 @@ static func _buran(F: Dictionary, e, st: float, t: float) -> Array:
 	return ["idle", int(t * 9.0), true]
 
 
+# два лица: F["out"] — вперёд смотрит тёмное. Меняет их на ходу, за треть секунды, а в смене повадки не спеша
+static func _zulmat(F: Dictionary, e, st: float, t: float) -> Array:
+	if F["over"] != "":
+		return ["crack", int(F.get("at_t", 0.0) / 1.7 * 12.0), false]
+	var out: bool = F.get("out", false)
+	if F.get("mask", false) != out:
+		F["mask"] = out
+		F["flip"] = t
+	if F["step"] == "rest" and F.get("howls", false):
+		F["flip"] = -9.0
+		return ["turn", int(st / BORN * 12.0), false]
+	var d := "d" if out else ""
+	var s: float = t - F.get("flip", -9.0)
+	if s < 0.33 and F["step"] in ["walk", "rest"]:
+		var k := int(s / 0.33 * 5.0)
+		return ["turn", 3 + k if out else 8 - k, false]
+	match F["step"]:
+		"cut":
+			F["blow"] = "cut"
+			var long: float = 0.5 if F.get("left", 1) == (1 if F["phase"] == 1 else 2) else 0.44
+			return [d + "cut", mini(5, int(st / long * 4.0)), false]
+		"guard": return [d + "guard", int(t * 5.0), true]
+		"aim": return [d + "aim", int(st * 16.0), true]
+		"dash": return [d + "dash", int(st * 18.0), true]
+		"spikes": return ["dcall", int(st / 1.25 * 5.6), false]
+		"dizzy": return [d + "dizzy", int(st * 7.0), true]
+		"rest":
+			if F.get("blow", "") == "cut" and st < 0.34:
+				return [d + "cut", 5 + int(st * 11.0), false]
+	if e.moving:
+		return [d + "glide", int(t * 10.0), true]
+	return [d + "idle", int(t * 6.0), true]
+
+
+# его тени: та же тьма, только меньше и насквозь видно
+static func shade(g, s) -> bool:
+	if not on("palace"):
+		return false
+	var a := "didle"
+	var f := int(g.time * 6.0)
+	if s.windup > 0.0:
+		a = "dcut"
+		f = 1 + int((0.6 - s.windup) / 0.6 * 3.0)
+	elif s.swing > 0.0:
+		a = "dcut"
+		f = 5
+	elif s.moving:
+		a = "dglide"
+		f = int(g.time * 10.0)
+	return Mob.draw(g.world, "zulmat", a, f, s.pos + Vector2(0, 3), Vector2.from_angle(s.face), Color(0.62, 0.44, 0.95, 0.62), a != "dcut", 0.68)
+
+
 # пока это человек, рисует bosses.gd
 static func hidden(F: Dictionary) -> bool:
 	if F["key"] != "slums":
@@ -116,6 +170,11 @@ static func draw(g, F: Dictionary, e) -> bool:
 		c.draw_set_transform(at, 0.0, Vector2(1.0, 0.6))
 		for k in 3:
 			c.draw_circle(Vector2.ZERO, (70.0 - k * 20.0) * (0.8 + 0.5 * hot), Color(1.0, 0.72, 0.3, 0.07 * hot + 0.03))
+		c.draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+	if kind == "zulmat":      # тьма стелется по полу и держит вокруг себя лиловый свет, чтобы его было видно без ламп
+		c.draw_set_transform(e.pos + Vector2(0, -6), 0.0, Vector2(1.0, 0.55))
+		for q in 5:
+			c.draw_circle(Vector2(sin(g.time * 1.3 + q) * 5.0, 0), 112.0 - q * 18.0 + 4.0 * sin(g.time * 3.0 + q), Color(0.44, 0.30, 0.72, 0.06))
 		c.draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 	if kind == "buran" and p[0] != "fall":      # пыль вокруг смерча, чтобы его было видно в тёмной берлоге
 		c.draw_set_transform(e.pos + Vector2(0, -6), 0.0, Vector2(1.0, 0.6))

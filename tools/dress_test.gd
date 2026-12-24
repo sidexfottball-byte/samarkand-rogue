@@ -17,7 +17,7 @@ static func run(g) -> String:
 	say.call("новичок в лохмотьях", g.dress.on == "rags" and g._hero_dress() == "hero@rags_patch", g._hero_dress())
 	say.call("пока один наряд", g.dress.owned(g) == ["rags"] and not g.dress.turn(g, 1), g.dress.owned(g))
 	var got := []
-	for id in ["school_done", "fence_intro", "seal", "friend", "letter_bazaar", "letter_shahizinda", "end_throne"]:
+	for id in ["school_done", "fence_intro", "seal", "friend", "letter_bazaar", "letter_shahizinda", "end_road"]:
 		g.story["seen"].append(id)
 		g.dress.after(g, id)
 		if got.is_empty() or got[-1] != g.dress.on:
@@ -27,7 +27,7 @@ static func run(g) -> String:
 	# сам выбрал: следующий не надевается за него
 	g.dress.turn(g, 1)
 	say.call("по кругу", g.dress.on == "rags" and g.dress.picked, g.dress.on)
-	g.dress.after(g, "end_rob")
+	g.dress.after(g, "end_road")
 	say.call("выбор игрока не трогаем", g.dress.on == "rags")
 	g.dress.turn(g, -1)
 	# поверх наряда доспех, чапан и тюбетейка; форма прячет всё

@@ -115,10 +115,24 @@ static func _force(key: String) -> void:
 static func _finish(key: String, how: String) -> void:
 	g.inp["move"] = Vector2.ZERO
 	var coins: int = g.hero.coins
+	if key == "palace":      # личина лопается, вор подходит, пять страниц разговора, отец затихает, остаётся перстень
+		var knelt := false
+		var pages := {}
+		for k in 1500:
+			if B.Talk.on != null:
+				pages[B.Talk.on["line"]] = true
+				knelt = knelt or g._hero_pose(g._hero_style())[0] == "kneel"
+			_tick()
+			if B.F.get("act", "") == "wait":
+				g.hero.pos = B.F["e"].pos + Vector2(70, 20)
+			if B.F.get("ring", false):
+				break
+		_ok("прощание " + how, pages.size() == 6 and knelt, [pages.size(), knelt])
+		_ok("перстень " + how, g.story["ending"] == "road" and B.F.get("ring", false), g.story["ending"])
 	for k in 200:
 		_tick()
 	if key == "palace":
-		_ok("перстень " + how, g.pending_ending != "" and B.F.get("ring", false), g.pending_ending)
+		pass
 	else:
 		_ok(key + " награда " + how, g.hero.coins > coins - 1 and B.F.get("win", 0.0) > 0.0, g.hero.coins - coins)
 	var open := false
@@ -291,6 +305,7 @@ static func run(game) -> String:
 	B.beaten["slums"] = "force"
 	# двери четырёх залов стоят в городе, пока хозяин не побит
 	B.restore(null)
+	g.story["ending"] = ""
 	g.city_on = true
 	g.dest = "home"
 	g.jail = null
@@ -323,10 +338,43 @@ static func run(game) -> String:
 		_ok("тронный зал открылся", g.houses.on and B.F.get("key", "") == "palace")
 		B.F["over"] = "force"
 		B.beaten["palace"] = "force"
+		B.ring(g)
+		g.hero.coins = 40
 		g.houses.leave(g, g.houses.home["at"], true)
 		B.watch(g)
 		_ok("эмира в городе нет", z.gone and not g.houses.on)
 		B.off = true
+		# из зала победитель выходит прямо домой, добыча цела, дома ждёт последняя сцена
+		var bank: int = g.bank
+		g._update_play(1.0 / 60.0)
+		_ok("сразу домой", g.mode == "win" and not g.homeward and g.bank >= bank + 40, [g.mode, g.bank - bank])
+		g.jail = null
+		g.inspect = null
+		g.scene = null
+		for id in g.STORY_ORDER:
+			if id != "end_road" and not id in g.story["seen"]:
+				g.story["seen"].append(id)
+		g.story["seen"].erase("end_road")
+		g.story["fence"] = "spare"
+		var called: String = g.hero_name
+		g.hero_name = "Тимур"
+		g._enter_lair()
+		_ok("Дороги", g.scene != null and g.scene["id"] == "end_road", g.scene)
+		g._scene_skip()
+		_ok("наряд отца", g.dress.has(g, "emir") and g.scene == null)
+		g.hero_name = called
+	# прежний финал: трон или кража перстня. Всё нажитое при воре, а Зулмат-бек снова ждёт
+	for was in ["throne", "rob"]:
+		g.story["ending"] = was
+		g.story["seen"].append("end_" + was)
+		B.beaten = {"palace": "force", "slums": "trick"}
+		var had := [g.bank, g.dress.has(g, "emir")]
+		B.Father.mend(g)
+		_ok("старый финал " + was, g.story["ending"] == "" and not B.beaten.has("palace") and B.beaten.has("slums") and had == [g.bank, true] and B.Father.again)
+	g.story["ending"] = "road"
+	B.Father.mend(g)
+	_ok("новый финал остаётся", g.story["ending"] == "road" and not B.Father.again)
+	g.story["ending"] = ""
 	for key: String in B.LIST:
 		B.beaten[key] = "force"
 	var saved: Dictionary = JSON.parse_string(JSON.stringify(B.data()))

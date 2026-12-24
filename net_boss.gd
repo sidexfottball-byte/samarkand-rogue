@@ -1,19 +1,18 @@
 extends RefCounted
 # Зал босса на двоих. Бой ведёт тот, кто вошёл раньше: босс, его удары и люди живут на его компьютере.
 # Второй видит того же босса и те же красные отметки, ранят они его на его экране, а его удары уходят ведущему.
-# Ведущий упал или вышел: босс остаётся у второго с той же жизнью. Тронный зал у каждого свой: там решается конец истории.
+# Ведущий упал или вышел: босс остаётся у второго с той же жизнью.
 const RATE := 0.05
 const STALE := 0.9            # писем нет дольше: дальше бой мой
-const SOLO := ["palace"]
-const STEPS := ["talk", "walk", "rest", "dizzy", "greed", "chain", "throw", "relight", "cut", "flash", "aim", "dash", "slash", "lunge", "smoke", "behind", "warm", "beam", "stars"]
+const STEPS := ["talk", "walk", "rest", "dizzy", "greed", "chain", "throw", "relight", "cut", "flash", "aim", "dash", "slash", "lunge", "smoke", "behind", "warm", "beam", "stars", "guard", "spikes"]
 const SHAPES := ["circle", "cone", "line"]
-const THINGS := ["boss_coffer", "boss_wick", "boss_mirror"]      # что в зале можно тронуть
-const STYLES := ["guard", "bandit", "shield"]
+const THINGS := ["boss_coffer", "boss_wick", "boss_mirror", "boss_winch"]      # что в зале можно тронуть
+const STYLES := ["guard", "bandit", "shield", "emir"]      # emir — тени Зулмат-бека
 const MARKS := 14
 const MEN := 5
-enum Kind {STATE, HIT, TOUCH, TRICK}
-enum Is {OUT = 1, HOWLS = 2, TWICE = 4, SNIFFS = 8, DARK = 16, MOVING = 32, GUARD = 64, FLASH = 128}
-enum Mark {STAR = 1, BAG = 2, LIGHT = 4, SAFE = 8, SHADE = 16, JAWS = 32, LOW = 64}
+enum Kind {STATE, HIT, TOUCH, TRICK, PARRY}
+enum Is {OUT = 1, HOWLS = 2, TWICE = 4, SNIFFS = 8, DARK = 16, MOVING = 32, OPEN = 64, FLASH = 128}
+enum Mark {STAR = 1, BAG = 2, LIGHT = 4, SAFE = 8, SHADE = 16, JAWS = 32, LOW = 64, SPIKES = 128}
 enum Man {DEAD = 1, MOVING = 2, WINDUP = 4, SWING = 8}
 
 var net
@@ -34,7 +33,7 @@ func drop() -> void:
 # мы оба в одном зале, и бой там общий
 func both(g) -> bool:
 	var F: Dictionary = g.Bosses.F
-	return not F.is_empty() and g.houses.on and not F["key"] in SOLO and net.there and net.ghost != null and net.seen_by(g)
+	return not F.is_empty() and g.houses.on and net.there and net.ghost != null and net.seen_by(g)
 
 
 func following(g) -> bool:
@@ -81,10 +80,11 @@ func tick(g, dt: float) -> void:
 	s.put_u8(int(F["phase"]))
 	s.put_u8(["", "force", "trick"].find(F["over"]))
 	s.put_u8((Is.OUT if F.get("out", false) else 0) | (Is.HOWLS if F.get("howls", false) else 0) | (Is.TWICE if F.get("twice", false) else 0) | (Is.SNIFFS if F.get("sniffs", false) else 0)
-		| (Is.DARK if F["dark"] > 0.0 else 0) | (Is.MOVING if e.moving else 0) | (Is.FLASH if e.flash > 0.0 else 0))
+		| (Is.DARK if F["dark"] > 0.0 else 0) | (Is.MOVING if e.moving else 0) | (Is.OPEN if F.get("open", false) else 0) | (Is.FLASH if e.flash > 0.0 else 0))
 	s.put_half(-9.0 if F["beam"] == -1.0 else wrapf(F["beam"], -PI, PI))
 	s.put_half((F.get("dir", Vector2.DOWN) as Vector2).angle())
 	s.put_u8(clampi(int(F.get("left", 0)), 0, 9))
+	s.put_half(clampf(F.get("lamp_s", 0.0), 0.0, 99.0))
 	_body(s, e, 0)
 	var men: Array = F["men"].slice(0, MEN)
 	s.put_u8(men.size())
@@ -103,7 +103,7 @@ func tick(g, dt: float) -> void:
 		s.put_u8(m["id"])
 		s.put_u8(SHAPES.find(m["kind"]))
 		s.put_u8((Mark.STAR if m.get("star", false) else 0) | (Mark.BAG if m.has("bag") else 0) | (Mark.LIGHT if m.get("light", false) else 0) | (Mark.SAFE if m.get("dmg", 1) == 0 else 0)
-			| (Mark.SHADE if m.get("shade", false) else 0) | (Mark.JAWS if m.get("jaws", false) else 0) | (Mark.LOW if m.get("low", false) else 0))
+			| (Mark.SHADE if m.get("shade", false) else 0) | (Mark.JAWS if m.get("jaws", false) else 0) | (Mark.LOW if m.get("low", false) else 0) | (Mark.SPIKES if m.get("spikes", false) else 0))
 		_spot(s, m["at"])
 		s.put_half((m.get("dir", Vector2.RIGHT) as Vector2).angle())
 		s.put_half(m.get("len", m.get("r", 0.0)))
@@ -167,13 +167,19 @@ func on_boss(g, l) -> bool:
 			if both(g) and not following(g) and g.Bosses.F["over"] == "":
 				g.Bosses._win(g, "trick")
 			return true
+		Kind.PARRY:
+			if not l.done():
+				return false
+			if both(g) and not following(g) and g.Bosses.F["step"] == "guard":
+				g.Bosses.F["parry"] = true
+			return true
 	return false
 
 
 func _on_state(g, l) -> bool:
 	var B = g.Bosses
 	var q := {"key": l.u8(), "t": l.num(0.0, 1.0e6), "step": l.u8(), "st": l.half(0.0, 901.0), "rest": l.half(0.0, 61.0), "phase": l.u8(), "over": l.u8(), "is": l.u8(),
-		"beam": l.half(-9.1, 3.2), "dir": l.half(-3.2, 3.2), "left": l.u8(), "e": _read_body(l), "men": [], "marks": []}
+		"beam": l.half(-9.1, 3.2), "dir": l.half(-3.2, 3.2), "left": l.u8(), "lamp": l.half(0.0, 100.0), "e": _read_body(l), "men": [], "marks": []}
 	var n: int = l.u8()
 	if not l.ok or q["key"] >= B.LIST.size() or q["step"] >= STEPS.size() or q["phase"] > 3 or q["over"] > 2 or n > MEN:
 		return false
@@ -256,6 +262,8 @@ func _put(g, q: Dictionary) -> void:
 			F["turn"] = signf(angle_difference(F["ray"], q["beam"]))
 		F["ray"] = q["beam"]
 		F["beam"] = q["beam"]
+	if F["key"] == "palace":
+		_lamp(g, q["lamp"], q["is"] & Is.OPEN != 0)
 	var step: String = STEPS[q["step"]]
 	var fresh: bool = step != F["step"] or q["st"] + 0.15 < F["st"]
 	F["step"] = step
@@ -275,6 +283,20 @@ func _put(g, q: Dictionary) -> void:
 	if q["over"] > 0:
 		F["marks"] = []
 		B._win(g, ["", "force", "trick"][q["over"]])
+
+
+# люстра: падает и поднимается у обоих вместе
+func _lamp(g, s: float, open: bool) -> void:
+	var F: Dictionary = g.Bosses.F
+	if open and not F.get("open", false):
+		F["open"] = true
+		F["winch"]["label"] = "Уронить люстру"
+		g._sfx("unlock", null, 0.0)
+	if s == 0.0 and F["lamp_s"] > 0.0 or s > 0.0 and absf(s - F["lamp_s"]) > 0.2:
+		if s == 0.0:
+			F["lamp_up"] = 0.0
+			F["fell"] = false
+		F["lamp_s"] = s
 
 
 func _steer(e, r: Dictionary, k: int) -> void:
@@ -302,6 +324,9 @@ func _man(g, k: int, r: Dictionary) -> void:
 		m.wid = "spear" if r["style"] == "guard" else "dagger"
 		m.state = "chase"
 		m.job = {"brain": _puppet, "bossy": true, "end": _felled}
+		if r["style"] == "emir":
+			m.job["draw"] = g.Bosses._draw_shade
+			m.wid = "sabre"
 		F["men"].append(m)
 		sent.append(m.hp)
 		goal.append([m.pos, m.pos, 1.0, r["face"]])
@@ -378,6 +403,14 @@ func asks(g, p: Dictionary) -> bool:
 	return true
 
 
+# ударил по клинку, которым он закрылся: ответный удар начнёт ведущий
+func parry(g) -> void:
+	if following(g):
+		var s = net.Pen.new(net.Msg.BOSS)
+		s.s.put_u8(Kind.PARRY)
+		net.say(s)
+
+
 func tricks(g) -> bool:
 	if not following(g):
 		return false
@@ -418,12 +451,16 @@ func _echo(g, step: String) -> void:
 	F["hit"] = false
 	match step:
 		"dizzy":
-			var word: String = {"bazaar": "Собирает монеты", "registan": "Тычет фонарём в фитиль" if F["sniffs"] else "Влетел в столб!", "slums": "Когти застряли!" if F["out"] else "Сабля застряла!", "observatory": "Ослеп"}[F["key"]]
+			var word: String = {"bazaar": "Собирает монеты", "registan": "Тычет фонарём в фитиль" if F["sniffs"] else "Влетел в столб!", "slums": "Когти застряли!" if F["out"] else "Сабля застряла!", "observatory": "Ослеп", "palace": "Клинок в камне!"}[F["key"]]
 			B._dizzy(g, e, F["rest"], word)
 			if F["key"] == "observatory":
 				g.fx.fire_hit(e.pos, false)
 		"dash":
-			B.Arcs.rush(g, e, F["key"], F["dir"], 0.72)
+			B.Arcs.rush(g, e, F["key"], F["dir"], 0.72 if F["key"] != "palace" else 0.48)
+		"spikes":
+			g._sfx("scrape", null, 0.0)
+		"guard":
+			g._sfx("clash", e.pos, -6.0)
 		"lunge":
 			g._sfx("sw_blade", e.pos, 0.0, 0.1)
 			B.Arcs.rush(g, e, F["key"], F["dir"], 0.36)
@@ -461,7 +498,7 @@ func _marks(g, list: Array) -> void:
 			"circle": m["r"] = r["a"]
 			"cone": m.merge({"dir": dir, "len": r["a"], "half": r["b"]})
 			"line": m.merge({"dir": dir, "len": r["a"], "wide": r["b"]})
-		for o in [[Mark.STAR, "star"], [Mark.LIGHT, "light"], [Mark.SHADE, "shade"], [Mark.JAWS, "jaws"], [Mark.LOW, "low"]]:
+		for o in [[Mark.STAR, "star"], [Mark.LIGHT, "light"], [Mark.SHADE, "shade"], [Mark.JAWS, "jaws"], [Mark.LOW, "low"], [Mark.SPIKES, "spikes"]]:
 			if bits & o[0]:
 				m[o[1]] = true
 		if bits & Mark.BAG:
@@ -470,6 +507,8 @@ func _marks(g, list: Array) -> void:
 			m["done"] = B._star_down.bind(g)
 		elif m.has("bag"):
 			m["done"] = B._bag_down.bind(g)
+		elif m.get("spikes", false):
+			m["done"] = func(_q): g.shake = 0.3
 		elif m["dmg"] > 0:
 			m["done"] = func(q): B._swing(g, F["e"], q.get("dir", (g.hero.pos - F["e"].pos).normalized()), q)
 		if m.get("light", false):
