@@ -134,3 +134,34 @@ func guest() -> void:
 	await t._key(KEY_E)
 	t._ok("обрубил", await t._until(func(): return q["cut"], 3.0))
 	await t._wait(4.0)
+
+
+# ---------- съёмка двух экранов рядом: FILM=папка, часть ropes (в проверки не входит) ----------
+
+const SHOTS := {
+	"host": "aim 200,-90; wait 1.3; key E .06; wait .2; foes; wait .75; key D 4.0; wait .1; key E .06; wait 3.6",
+	"guest": "aim 200,-90; wait .2; key E .06; wait .95; key D 4.1; key S .5; wait .7; key S .6; aim -100,-120; wait 4.0"}
+
+
+func film() -> void:
+	var M = load("res://tools/net_moves.gd").new(t)
+	var r := _rope("bibi")
+	M.film = OS.get_environment("FILM") + "/ropes"
+	DirAccess.make_dir_recursive_absolute(M.film)
+	M.frame = 0
+	g.god = true
+	_at(R.foot(r, 0) + Vector2(4 if t.who == "guest" else 46, 6 if t.who == "guest" else 40))
+	await t._until(func(): return g.net.with_friend() and g.net.ghost.pos.distance_to(g.hero.pos) < 300.0, 60.0)
+	await t._wait(5.0)           # увидели друг друга оба, и только потом шаг в шаг: иначе связь рвётся
+	g.title_t = 0.0
+	for line in SHOTS[t.who].split(";"):
+		if line.strip_edges() == "foes":
+			_foe("guard", R.foot(r, 0) + Vector2(60, -190))
+			_foe("watch", R.foot(r, 0) + Vector2(110, -240))
+		else:
+			if line.contains("key E") and g.hero.rope == null:
+				_at(R.foot(r, 0) + Vector2(2, 5))
+			await M.play(line)
+	FileAccess.open("%s/%s.done" % [M.film, t.who], FileAccess.WRITE).store_8(1)
+	while not FileAccess.file_exists("%s/%s.done" % [M.film, "guest" if t.who == "host" else "host"]):
+		await M.run(M.DT)

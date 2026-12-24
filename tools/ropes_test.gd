@@ -195,4 +195,4 @@ static func run(game) -> String:
 			g.town._refill(g, c)
 	_ok("new_day", not _rope("bibi")["cut"])
 	h.rope = null
-	return ("fail: " + " | ".join(bad)) if not bad.is_empty() else "ok"
+	return "ropes ok=%s %s" % [bad.is_empty(), bad]

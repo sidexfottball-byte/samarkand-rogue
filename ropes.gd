@@ -64,7 +64,7 @@ static func _hang(g, c: Dictionary, i: int, o: Array) -> void:
 			wet.append((x + 0.5) * TS)
 	if not wet.is_empty():
 		r["soft"].append([wet[wet.size() / 2], "arik"])
-	var carts := [0.5] if r["len"] < 480.0 else ([0.3, 0.7] if wet.is_empty() else [0.78])
+	var carts := [0.5] if r["len"] < 480.0 else ([0.3, 0.7] if wet.is_empty() else [0.2, 0.78])
 	for k: float in carts:
 		var x: float = r["a"].x + r["len"] * k
 		if not wet.is_empty() and absf(x - r["soft"][0][0]) < 90.0:
@@ -664,7 +664,7 @@ static func shove(g, e) -> void:
 	e.swing = 0.0
 	q["x0"] = clampf(e.pos.x, r["a"].x + 24.0, r["b"].x - 24.0)
 	q["top"] = q["up"]
-	var spot := _soft(r, q["x0"], 1e6)
+	var spot := _soft(r, q["x0"], 1e6)      # телеги стоят так, что до сена или воды не дальше четырёх шагов
 	var crowd: int = g.enemies.filter(func(o): return o != e and o.job.has("rope") and o.job["rope"]["i"] == r["i"] and o.job["rope"]["phase"] == Phase.FALL).size()
 	q["to"] = spot[0] + [0.0, -26.0, 26.0][crowd % 3]
 	q["on"] = spot[1]
