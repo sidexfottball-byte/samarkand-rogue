@@ -66,6 +66,8 @@ const LOOK := {
 	"run_hound": ["ffd890", "7a6ca8", "2a2148", "1c1630", 62.0, 0.0, 0.0, {"split": 3.0}],
 	"boss_captain": ["fff0d8", "8fa8d4", "34386a", "2a2c4a", 34.0, 0.0, 0.0, {"trait": 5}],
 	"boss_ataman": ["ffdcae", "dc5c38", "6a1a2c", "4a1a24", 31.0, 0.0, 0.0, {"split": 2.0, "grain": FINE}],
+	"boss_buran": ["fff6dc", "e0a45c", "6a4636", "3a2630", 38.0, 0.0, 0.0, {"split": 3.0, "grain": FINE}],
+	"run_buran": ["ffe8b8", "c8884a", "5a3a34", "3a2630", 66.0, 0.0, 0.0, {"split": 3.0, "grain": CLOD}],
 	"boss_star": ["fffbe0", "8fa4ff", "2c2a78", "40308a", 30.0, 0.0, 0.0, {"trait": 3, "gem": "fff2b8"}],
 	"boss_emir": ["ffe9b0", "7a50b0", "20143c", "1a1030", 37.0, 0.0, 0.0, {"trait": 2, "gem": "ffc94a"}],
 	"run_captain": ["fff0d8", "9fb8e4", "4a5490", "2a2c4a", 50.0, 0.0, 0.0, {}],

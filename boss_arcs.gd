@@ -6,13 +6,14 @@ extends RefCounted
 #   fly    мешок или звезда в полёте
 #   glow   веер жара за лучом звездочёта
 const OF := {"bazaar": "boss_purse", "registan": "boss_hound", "slums": "boss_ataman", "observatory": "boss_star", "palace": "boss_emir"}
+const OUT := "boss_buran"           # атаман, когда из него вылезло чудище: три когтя вместо сабли
 const TOUCH := 60.0                 # рывок задевает на 46–48 точек плюс сам вор
 
 
 # удар по отметке m. Почерк: меняла крутит кошель на цепи, у сабель удары чередуются
 static func swing(g, e, key: String, m: Dictionary) -> void:
 	var sm = g.fx.smear
-	var kind: String = OF.get(key, "boss_shade")
+	var kind: String = OF.get(key, "boss_shade") if key != "slums" or not g.Bosses.F.get("out", false) else OUT
 	if m["kind"] == "circle":
 		var way := 1.0 if int(e.cut) % 2 == 0 else -1.0
 		sm.swing(g, e, kind, m["r"], g.hero.pos.angle_to_point(e.pos), TAU, way, 0.30, 20.0)
@@ -46,7 +47,7 @@ static func swing(g, e, key: String, m: Dictionary) -> void:
 
 static func rush(g, e, key: String, dir: Vector2, long: float) -> void:
 	var sm = g.fx.smear
-	var kind: String = OF[key]
+	var kind: String = OF[key] if key != "slums" or not g.Bosses.F.get("out", false) else OUT
 	var a := dir.angle()
 	var side := 1.0 if cos(a) >= -0.01 else -1.0
 	sm.trail(g, e, kind.replace("boss_", "run_"), 170.0 if key == "slums" else 230.0, dir, long, 34.0)

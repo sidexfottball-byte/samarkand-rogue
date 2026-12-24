@@ -356,6 +356,7 @@ MOBS = {
     "camel": (camel, 1.12, 84, 84, 14, FIVE, {"walk": 8, "idle": 6, "lie": 6} | {"load%d" % q: 4 for q in range(6)}),
     "sheep": (sheep, 1.0, 44, 40, 7, FIVE, {"walk": 8, "idle": 4, "graze": 6}),
     "owl": (beasts.owl, 1.24, 304, 176, 24, FIVE, beasts.OWL),
+    "buran": (beasts.buran, 1.42, 296, 196, 34, FIVE, beasts.BURAN),
     "hound": (beasts.hound, 1.3, 200, 156, 34, FIVE, beasts.MOVES),
     "kite": (kite, .8, 40, 60, 5, ["down"], {"soar": 8}),
 }

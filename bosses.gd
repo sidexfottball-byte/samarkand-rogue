@@ -497,6 +497,11 @@ static func _turn(g, e) -> void:
 			_dark(g, true)
 		"slums":
 			word = "Братва, наружу!"
+			if Looks.on("slums"):
+				word = "Хватит. Надоела мне эта шкура."
+				F["howls"] = true
+				F["out"] = true
+				g.fx.smoke(e.pos, 14, Color(0.62, 0.46, 0.30, 0.8), 40.0, 60.0)
 			_call_men(g, 2, "bandit", "dagger")
 		"observatory":
 			word = "Небо, упади!"
@@ -510,7 +515,7 @@ static func _turn(g, e) -> void:
 				_shades(g, e)
 	g._float(word, e.pos + Vector2(-90, -130), Color("ff9a6a"))
 	g._say("%s: «%s»" % [F["name"], word] if not LIST[F["key"]].get("beast", false) else "%s. %s." % [F["name"], word], 3.0)
-	_rest(0.9)
+	_rest(Looks.BORN if F.get("out", false) else 0.9)
 
 
 static func _dark(g, yes: bool) -> void:
@@ -708,7 +713,7 @@ static func _ataman(g, e, dt: float, to: Vector2) -> void:
 				F["hit"] = true
 				g._hurt_hero(1, e.pos)
 			if wall and F["st"] > 0.05:
-				_dizzy(g, e, 2.4, "Сабля застряла!")
+				_dizzy(g, e, 2.4, "Когти застряли!" if F.get("out", false) else "Сабля застряла!")
 			elif F["st"] > 0.34:
 				F["left"] -= 1
 				if F["left"] > 0:
@@ -1273,8 +1278,7 @@ static func _boss_body(g, e) -> void:
 	var c: CanvasItem = g.world
 	if F.is_empty():
 		return
-	if Looks.on(F["key"]) and F["step"] != "smoke":
-		Looks.draw(g, F, e)
+	if F["step"] != "smoke" and Looks.draw(g, F, e):
 		return
 	if F["over"] != "" and F["st"] > 0.2:
 		# на коленях или под люстрой

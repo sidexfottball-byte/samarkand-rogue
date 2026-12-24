@@ -168,6 +168,7 @@ static func _trick(key: String) -> void:
 # у каждого чудища на каждый шаг боя есть своё снятое движение
 static func _looks() -> void:
 	var L = B.Looks
+	var sm = g.fx.smear
 	var was: bool = L.Pix.Hero3D.on
 	L.Pix.Hero3D.on = true
 	for key: String in L.KIND:
@@ -184,6 +185,9 @@ static func _looks() -> void:
 					e.moving = run
 					var p: Array = L.pose(g, F, e)
 					_ok("движение %s %s %s" % [key, step, p[0]], L.Mob.strip(L.KIND[key], p[0]) != null)
+		if key == "slums":      # сперва человек, чудище вылезает на второй половине
+			_ok("атаман с виду человек", L.hidden({"key": key, "step": "walk", "st": 1.0, "over": ""}) and not L.hidden({"key": key, "step": "walk", "st": 1.0, "over": "", "out": true}))
+			_ok("когти вместо сабли", sm.LOOK.has(B.Arcs.OUT) and sm.LOOK.has(B.Arcs.OUT.replace("boss_", "run_")))
 		F["over"] = "force"
 		_ok("лежит " + key, L.Mob.strip(L.KIND[key], L.pose(g, F, e)[0]) != null)
 		F["over"] = ""
