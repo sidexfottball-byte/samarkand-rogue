@@ -2271,7 +2271,6 @@ func _ring_taken() -> void:
 			story["ending"] = "road"
 	if city:
 		_trophy("palace")
-	_sfx("coin", null, -6.0)
 	_say("Перстень холодный и лёгкий. Дверь открыта.", 5.0)
 	_save()
 
@@ -3291,6 +3290,9 @@ func _trophy(id: String) -> void:
 	trophies += int(GOAL_VALUE[id])
 	(town if town != null else houses.run["town"]).gone[id] = true
 	_say(DTEXT[id]["got"] if Places.NAMES.has(id) else String(Places.CITY[id][1]), 5.0)
+	if id == "palace":      # над отцом монеты не звенят
+		Dwellers.tell(self, "Слыхал? Эмира больше нет, трон стоит пустой.")
+		return
 	Dwellers.tell(self, "Слыхал? Из места «%s» вынесли главную ценность. Стража рвёт на себе усы." % DTEXT[id]["name"])
 	_float("%s +%d" % [DTEXT[id]["got_float"], int(GOAL_VALUE[id])], hero.pos + Vector2(-60, -90), Color("f4d03f"))
 
