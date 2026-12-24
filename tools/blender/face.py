@@ -62,6 +62,16 @@ SIDE = ("WP", "WT", "wl")
 SHUT = ("....", "....", "aaaa", "GEEG")
 
 
+def view(turns, marks=(.35, .86), slack=.09):
+    """каким рисунком взять лицо в каждом кадре: 0 прямо, 1 вполоборота, 2 в профиль. У самой границы держим прежний, иначе глаз мигает"""
+    v = np.abs(np.array(turns)); now = int(np.digitize(np.median(v), marks)); out = []
+    for q in v:
+        new = int(np.digitize(q, marks))
+        if new != now and min(abs(q - m) for m in marks) > slack: now = new
+        out.append(now)
+    return out
+
+
 def features(img, face, R, z, a, part, spot, VIEW, W, H):
     skin = np.isin(part, (body.HEAD, body.HAIRS))
     mid = spot(R @ face["head"][0]); hx, hy = np.floor(mid).astype(int)
@@ -81,7 +91,8 @@ def features(img, face, R, z, a, part, spot, VIEW, W, H):
                 u, v = [(u, v), (-v, u), (-u, -v), (v, -u)][q]
                 put(cx + u, cy + v, ch, on)
     side = fwd[0] * (1 if q == 0 else 0)
-    prof = abs(fwd[0]) > .86 and q == 0; left = fwd[0] < 0 and q == 0
+    pose = face.get("view", int(np.digitize(abs(fwd[0]), (.35, .86))))
+    prof = pose == 2 and q == 0; left = fwd[0] < 0 and q == 0
     seen = []
     for n, (p, d) in enumerate(face["eyes"]):
         p2, d2 = R @ p, R @ d
@@ -92,11 +103,11 @@ def features(img, face, R, z, a, part, spot, VIEW, W, H):
     if not seen: return
     seen.sort(key=lambda e: e[0]); face_x = at(face["nose"][0])[0]
     for x, y, p2 in seen:
-        far = len(seen) == 2 and q == 0 and abs(fwd[0]) > .35 and ((x == max(e[0] for e in seen)) != left)
+        far = len(seen) == 2 and q == 0 and pose > 0 and ((x == max(e[0] for e in seen)) != left)
         if prof: rows, dx, flip = SIDE, 0, left
         elif far: rows, dx, flip = FAR, 0, left
         else:
-            lefty = x < face_x if abs(fwd[0]) <= .35 or q else left
+            lefty = x < face_x if pose == 0 or q else left
             rows, dx, flip = (EYE_L if lefty else EYE_R), (-2 if lefty else -1), False
         w = len(rows[0]); dy = -2 if w == 4 else -1
         if flip: dx = 1 - w - dx + (0 if not (prof or far) else 0)
@@ -112,11 +123,11 @@ def features(img, face, R, z, a, part, spot, VIEW, W, H):
     # нос и рот
     if fwd.dot(VIEW) > .1 and face.get("lips", True) is not None:
         x, y = at(face["nose"][0])
-        if not prof and abs(fwd[0]) <= .35:
+        if pose == 0:
             stamp(x, y, ("A", "A"), a & (part == body.HEAD), 0, -1); stamp(x, y, ("EFFE",), a & (part == body.HEAD), -2, 1)
         x, y = at(face["mouth"][0])
         if q == 0:
             y = next((r for r in range(y, y - 4, -1) if 0 <= r < H - 1 and 0 <= x < W and skin[r, x] and skin[r + 1, x]), None)
             if y is None: return
-        wide = 4 if abs(fwd[0]) <= .35 else (3 if not prof else 2)
+        wide = (4, 3, 2)[pose]
         stamp(x, y, ("m" * wide,), a & (part == body.HEAD), -2 if wide == 4 else (-1 if left or wide == 3 else 0))

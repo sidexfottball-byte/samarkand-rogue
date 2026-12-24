@@ -32,7 +32,9 @@ def strip(under, whole, old, redo):
 fresh = collections.defaultdict(set); odd = collections.Counter()
 for f in sorted(os.listdir(art)):
     if not f.endswith(".png"): continue
-    m = f[:-4]; A, B = read(f"{was}/{m}.png"), read(f"{now}/{m}.png"); An, Bn = read(f"{was}/{m}_n.png"), tilt(read(f"{now}/{m}_n.png"))
+    m = f[:-4]
+    if not os.path.exists(f"{now}/{m}.png"): continue                # не переснимали
+    A, B = read(f"{was}/{m}.png"), read(f"{now}/{m}.png"); An, Bn = read(f"{was}/{m}_n.png"), tilt(read(f"{now}/{m}_n.png"))
     old = read(f"{art}/{f}"); oldn = read(f"{art}/n/{m}.webp"); assert old.shape == A.shape, m
     D = (A != B).any(-1) | (np.abs(tilt(An).astype(int) - Bn).max(-1) > 0)
     new = old.copy(); new[D] = B[D]; newn = oldn.copy(); newn[D] = Bn[D]
@@ -58,7 +60,7 @@ for l in ["base"] + CAPS:
     for d in ORDER:
         for f in ("breathe", "stride", "die"):
             shot = f"{dyed}/{d}/full_{'' if l == 'base' else l}/{f}.png"; mine = f"{now}/{f}.png" if l == "base" else f"{now}/full_{l}/{f}.png"
-            if not os.path.exists(shot): continue
+            if not os.path.exists(shot) or not os.path.exists(mine): continue
             a, b = read(mine), read(shot); q = a[..., 3] > 127
             for (x, y), k in zip(*(lambda u, c: (u.tolist(), c.tolist()))(*np.unique(np.stack([ink(a)[q], ink(b)[q]], 1), axis=0, return_counts=True))): votes[d][x][y] += k
     clash = [c for c in fresh[l] & have if votes["noble"].get(c) and votes["noble"][c].most_common(1)[0][0] == c and np.abs(t[4, np.nonzero(ink(t[0]) == c)[0][0], :3].astype(int) - rgb(c)).max() > 8]

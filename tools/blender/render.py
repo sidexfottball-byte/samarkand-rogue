@@ -196,6 +196,8 @@ def film(name):
             at += len(v)
             grips.setdefault(d, []).append([int(q) for q in np.floor(spot(R @ grip))])
             if torch: tips.setdefault(d, []).append([int(q) for q in np.floor(spot(R @ face["tip"][0]))])
+    for row in range(5) if not who else ():                               # лицо вора не прыгает между видами от кадра к кадру
+        for q, kind in enumerate(mug.view([(cells[row, k][1] @ cells[row, k][0]["nose"][1])[0] for k in range(n)])): cells[row, q] = (dict(cells[row, q][0], view=kind), cells[row, q][1])
     v, c, data, ids, f, turn, loc = (np.concatenate(x) for x in parts)
     strips = []; turns = []
     for kind in ("full", "upper", "feet")[:3 if name in ("stride", "prowl", "dash") else 2]:
