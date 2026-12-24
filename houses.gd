@@ -1021,6 +1021,9 @@ func _live(g, e, dt: float) -> void:
 		e.state = "idle"
 		_shout(g, e, "Убивают! Стража!")
 	match j["step"]:
+		"row":
+			g.Scandal.live(g, e, dt)
+			return
 		"sleep":
 			if g._clock_is_day():
 				j["step"] = "stand"
@@ -1130,6 +1133,8 @@ func _watch(g, e, dt: float) -> void:
 
 func _shout(g, e, line := "Воры! Стража!") -> void:
 	var j: Dictionary = e.job
+	if j["role"] == "tea" and g.Scandal.caught(g, e):      # тянулся к чужому блюду: ругаются свои, стража ни к чему
+		return
 	e.notice = 0.0
 	e.jump = 0.45
 	j["step"] = "panic"
@@ -1213,7 +1218,7 @@ const TALK := ["Чай остыл...", "Опять подати подняли",
 func _chat(g, e, dt: float) -> void:
 	var j: Dictionary = e.job
 	j["say"] -= dt
-	if j["say"] <= 0.0 and not raised:
+	if j["say"] <= 0.0 and not raised and not g.Scandal.on():
 		j["say"] = randf_range(9.0, 18.0)
 		if e.pos.distance_to(g.hero.pos) < 420.0:
 			var list: Array = TALK if j["role"] == "tea" else ["Ох, хорошо...", "Горячо!", "Поддай пару!"]
@@ -1465,10 +1470,15 @@ func _draw_man(g, e) -> void:
 	if j["role"] in ["bath", "dry"] and not e.dead:
 		_draw_bather(g, e)
 		return
+	if j["step"] == "row":
+		g.Scandal.draw(g, e)
+		return
 	if e.dead or e.stun > 0.0 or e.moving or e.jump > 0.0 or e.stagger_t > 0.0 or not j["step"] in ["sleep", "sit"] and not (j["step"] == "stand" and (_busy(e) or _dines(g, e))):
 		j.erase("draw")
 		g._draw_enemy(e)
 		j["draw"] = _draw_man
+		if home["kind"] == "bath" and j["role"] == "host" and not e.dead:
+			Bath.keeper(g, e)
 		return
 	if j["step"] == "sleep":
 		g._spr_rig(e.style, PI / 2.0, "die", 2, e.pos + Vector2(4, 0))

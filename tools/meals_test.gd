@@ -86,12 +86,14 @@ static func run(g) -> String:
 	if not plates.is_empty():
 		g._take_prop(plates[0])
 		say.call("стащил в сумку", h.inv.size() == 2 and plates[0]["taken"] and g.houses.stole)
+		g.Scandal.finish(g)          # что бывает дальше — scandal_test
 	var tray: Array = g.props.filter(func(p): return p.get("meal", "") == "plov" and not p.get("guests", false) and not p["taken"])
 	say.call("поднос", tray.size() == 1)
 	if not tray.is_empty():
 		tray[0]["eat"] = true
 		g._take_prop(tray[0])
 		say.call("съел с подноса", M.on() and h.inv.size() == 2)
+		g.Scandal.finish(g)
 	M.stop(g)
 	# гости отворачиваются и поворачиваются обратно
 	var e = g.houses.folk.filter(func(q): return q.job["role"] == "tea")[0]

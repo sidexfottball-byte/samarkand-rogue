@@ -105,6 +105,7 @@ func _step(line: String) -> void:
 			g._eat(w[1], false)
 		"stand": g.hero.face = deg_to_rad(float(w[1]))
 		"thief": g.Bath.risk = w[1] == "1"      # thief 1 — к узелку вора подойдут
+		"anger": g.Scandal.now["t"] = 99.0      # терпение у обиженного кончилось
 		"pack": g.pause.store_food(g, w[1], false)      # pack id — еда в сумку
 		"den": g.den.pos = _v(w[1])       # где вор стоит в логове
 		"set":

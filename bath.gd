@@ -266,6 +266,24 @@ static func shawl(c: CanvasItem, at: Vector2, edge_c: Color) -> void:
 		c.draw_rect(Rect2(x, at.y - 9.0, 10.5, 1.5), edge_c)
 
 
+# банщика видно сразу: стопка полотенец в руках, рядом подпись
+static func keeper(g, e) -> void:
+	var c: CanvasItem = g.world
+	if sin(e.face) > -0.5:
+		var side := 0.0 if absf(cos(e.face)) < 0.5 else signf(cos(e.face)) * 9.0
+		var at: Vector2 = ((e.pos + Vector2(side, -27)) / 1.5).round() * 1.5
+		for k in 3:
+			var y := at.y - k * 6.0
+			c.draw_rect(Rect2(at.x - 13.5, y - 6.0, 27.0, 7.5), Color("4a3f4c"))
+			c.draw_rect(Rect2(at.x - 12.0, y - 4.5, 24.0, 4.5), Color("fbf6ea") if k != 1 else Color("9fd0d4"))
+			c.draw_rect(Rect2(at.x - 12.0, y - 1.5, 24.0, 1.5), Color("d6cab8") if k != 1 else Color("6fa8b0"))
+	if g.hero.pos.distance_to(e.pos) < 260.0:
+		var f := ThemeDB.fallback_font
+		var w := f.get_string_size("Банщик", HORIZONTAL_ALIGNMENT_LEFT, -1, 14).x
+		g.world_top.draw_rect(Rect2(e.pos.x - w / 2.0 - 4, e.pos.y + 6, w + 8, 18), Color(0, 0, 0, 0.55))
+		g.world_top.draw_string(f, Vector2(e.pos.x - w / 2.0, e.pos.y + 20), "Банщик", HORIZONTAL_ALIGNMENT_LEFT, -1, 14, Color("e8d2a0"))
+
+
 # вор в бассейне: true — нарисован
 static func draw_hero(g) -> bool:
 	if soak < 0.0 or g.net.swapped:

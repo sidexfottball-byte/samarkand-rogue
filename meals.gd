@@ -296,8 +296,10 @@ static func grab(g, p: Dictionary) -> void:
 		g._float("+ %s" % g.GOODS[id]["name"], h.pos + Vector2(-40, -90), Color("7ee0a0"))
 		g._sfx("rustle", null, -4.0)
 		fresh(g, h.inv[-1])
+		g.Scandal.taken(g, p, id, h.inv[-1])
 		return
 	g._eat(id, false)
+	g.Scandal.taken(g, p, id, null)
 
 
 # логово: у дастархана садится, иначе ест стоя

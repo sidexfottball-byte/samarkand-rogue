@@ -713,6 +713,7 @@ const Suits := preload("res://suits.gd")
 const Pain := preload("res://pain.gd")
 const Meals := preload("res://meals.gd")
 const Floats := preload("res://floats.gd")
+const Scandal := preload("res://scandal.gd")
 const Wash := preload("res://wash.gd")
 const Bath := preload("res://bath.gd")
 const Dishes := preload("res://dishes.gd")           # блюда с пользой
@@ -1433,6 +1434,7 @@ func _new_run(begin_excursion: bool = true) -> void:
 	scars.clear()
 	hit_pause=0
 	Meals.restore()
+	Scandal.restore()
 	hero.snack = 1 if _has_furn("dastarkhan") else 0
 	for k in ["body", "head"]:
 		if worn[k] != "" and (not (worn[k] in clothes_own) or _stash_has("cloth", worn[k])):
@@ -3891,6 +3893,7 @@ func _update_hero(dt: float) -> void:
 			speed *= 0.45
 		if h.kick_t > 0.0:
 			speed *= 0.2       # стоит на одной ноге: иначе едет по земле без шагов
+		speed *= Scandal.drag()
 		# торговец вцепился в вора и тянет товар к себе
 		for e: Enemy in enemies:
 			if e.type == "merchant" and not e.dead and e.state == "grab" and e.tug > 0.0:
@@ -7972,6 +7975,7 @@ func _merchant_alarm(e: Enemy, line: String) -> void:
 	shake = maxf(shake, 0.2)
 	e.alerted_n = _alarm(h.pos, 12.0)
 	_noise(e.pos, 6.0)
+	Scandal.crowd(self, e)
 
 
 # торговец догнал вора и вырвал своё (или взял плату за обиду)
@@ -10105,6 +10109,7 @@ func _update_hunger(dt: float) -> void:
 	Needs.tick(self, dt)
 	Wash.tick(self, dt)
 	Meals.tick(self, dt)
+	Scandal.tick(self, dt)
 	h.sick_t = maxf(0.0, h.sick_t - dt)
 	if h.sick_t > 0.0:
 		h.retch_cd -= dt

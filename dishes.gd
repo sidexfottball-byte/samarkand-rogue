@@ -97,6 +97,9 @@ static func order(g, _p = null) -> void:
 	if not g._clock_is_day():
 		g._say("Очаг остыл. Горячее подают днём.", 3.0)
 		return
+	if g.Scandal.banned(g) or g.Scandal.on():
+		g._say("«Тебе? После того, что было? Приходи завтра.»" if g.Scandal.banned(g) else "Чайханщику сейчас не до заказов.", 3.0)
+		return
 	var cook = null
 	for e in g.houses.folk:
 		if e.job["role"] == "host" and not e.dead and e.job["step"] != "panic":
