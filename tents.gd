@@ -7,14 +7,16 @@ const TS := 48.0
 const Pix := preload("res://pix.gd")
 const Facades := preload("res://facades.gd")
 
-const HIGH := 78.0                 # полотно над мостовой
-const REACH := 235.0
-const FAR := 335.0                 # с Пробелом вовремя
+const HIGH := 68.0                 # полотно над мостовой
+const REACH := 272.0
+const FAR := 365.0                 # с Пробелом вовремя
 const MOST := 4                    # столько прыжков держит за день
 const HALF := Vector2(56, 40)
 const CHAIN := 3                   # навесов в ряду от каната
 const EXTRA := {"bazaar": [Vector2(225.5, 93.8), Vector2(226.0, 103.2)]}      # чтобы ряды Базара шли без дыр
 
+const FIRST := [Vector2(70, 150), Vector2(110, 130), Vector2(140, 170), Vector2(90, 190), Vector2(150, 110), Vector2(190, 140), Vector2(30, 170), Vector2(30, 210), Vector2(200, 90), Vector2(100, 230)]
+const NEXT := [Vector2(150, 110), Vector2(0, 160), Vector2(190, 20), Vector2(110, 150), Vector2(-150, 110), Vector2(60, 180), Vector2(-60, 180), Vector2(200, 60), Vector2(-190, 20), Vector2(150, -100), Vector2(0, 220), Vector2(-110, 150), Vector2(230, 0)]
 static var list: Array = []        # все навесы города
 static var told := false
 
@@ -27,13 +29,16 @@ static func fill(g, c: Dictionary) -> void:
 		if p["name"] == "stall":
 			_add(c, p["pos"], p)
 	for v: Vector2 in EXTRA.get(c["id"], []):
-		if _room(g, v * TS, 40.0):
-			_put(g, c, v * TS)
+		for d: Vector2 in [Vector2.ZERO, Vector2(0, 60), Vector2(0, -60), Vector2(24, 0), Vector2(-24, 0), Vector2(0, 110), Vector2(0, -110)]:
+			if _room(g, v * TS + d, 34.0):
+				_put(g, c, v * TS + d)
+				break
 	for i in g.Ropes.by:
 		if g.Ropes.where(i) != c["id"] or g.Ropes.by[i].get("perch", false):
 			continue
-		var side := int(i) % 2
-		_chain(g, c, g.Ropes.by[i], side)
+		var rows := [_row(g, g.Ropes.by[i], 0), _row(g, g.Ropes.by[i], 1)]
+		for v: Vector2 in rows[0] if rows[0].size() > rows[1].size() else rows[1]:
+			_put(g, c, v)
 
 
 static func _add(c: Dictionary, at: Vector2, p: Dictionary) -> Dictionary:
@@ -50,7 +55,7 @@ static func _put(g, c: Dictionary, at: Vector2) -> void:
 
 
 # ряд навесов вдоль улицы от края крыши
-static func _chain(g, c: Dictionary, r: Dictionary, side: int) -> void:
+static func _row(g, r: Dictionary, side: int) -> Array:
 	var from: Vector2 = g.Ropes.foot(r, side)
 	var inward := 1.0 if side == 0 else -1.0
 	var best := []
@@ -59,19 +64,17 @@ static func _chain(g, c: Dictionary, r: Dictionary, side: int) -> void:
 		var at := from
 		for k in CHAIN:
 			var spot := Vector2.INF
-			for dy: float in [150.0, 170.0, 130.0, 190.0, 110.0]:
-				for dx: float in ([70.0, 90.0, 110.0, 140.0] if k == 0 else [0.0, 40.0, -40.0, 90.0, -90.0, 140.0, -140.0]):
-					var p := at + Vector2(dx * inward, dy * way)
-					if spot == Vector2.INF and _room(g, p, 62.0) and row.all(func(q): return absf(q.x - p.x) > 125.0 or absf(q.y - p.y) > 90.0):
-						spot = p
+			for d: Vector2 in FIRST if k == 0 else NEXT:
+				var p := at + Vector2(d.x * inward, d.y * way)
+				if spot == Vector2.INF and _room(g, p, 62.0) and row.all(func(q): return absf(q.x - p.x) > 125.0 or absf(q.y - p.y) > 90.0):
+					spot = p
 			if spot == Vector2.INF:
 				break
-			row.append(spot)
+			row.append(spot.round())
 			at = spot
 		if row.size() > best.size():
 			best = row
-	for v: Vector2 in best:
-		_put(g, c, v.round())
+	return best
 
 
 # под навесом и вокруг мостовая, рядом ни вещей, ни дверей
@@ -81,6 +84,8 @@ static func _room(g, at: Vector2, clear: float) -> bool:
 			var t: Vector2i = g.lvl.tile_of(at + Vector2(x, y))
 			if not g.lvl.is_floor(t.x, t.y):
 				return false
+	if g._blocked(at, 44.0):
+		return false
 	for p in g.props:
 		if p.get("gone", false) or String(p["name"]) == "rope_line":
 			continue

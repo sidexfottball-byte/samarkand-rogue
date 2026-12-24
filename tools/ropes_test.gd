@@ -34,7 +34,7 @@ static func _run(secs: float, move := Vector2.ZERO, keys := {}, till := Callable
 
 static func _rope(id: String) -> Dictionary:
 	for i in R.by:
-		if R.LIST[i][0] == id:
+		if R.where(i) == id and not R.by[i].get("perch", false):
 			return R.by[i]
 	return {}
 
@@ -99,9 +99,11 @@ static func run(game) -> String:
 	g.save_path = "user://ropes_test.json"
 	g.clock = 400.0
 	var h = g.hero
-	_ok("count", R.by.size() == R.LIST.size(), R.by.size())
+	_ok("count", R.by.size() == R.count(), R.by.size())
 	for i in R.by:
 		var r: Dictionary = R.by[i]
+		if r.get("perch", false):       # площадки для навесов смотрит tents_test
+			continue
 		_ok("soft", not r["soft"].is_empty() and r["soft"].all(func(s): return absf(s[0] - r["a"].x) > 60.0 and absf(s[0] - r["b"].x) > 60.0), R.LIST[i])
 		for side in 2:
 			var f: Vector2 = R.foot(r, side)

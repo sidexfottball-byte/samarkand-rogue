@@ -15,7 +15,7 @@ func _init(test) -> void:
 
 func _rope(id: String) -> Dictionary:
 	for i in R.by:
-		if R.LIST[i][0] == id:
+		if R.where(i) == id:
 			return R.by[i]
 	return {}
 

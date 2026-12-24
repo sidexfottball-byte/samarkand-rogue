@@ -29,7 +29,7 @@ const LIST := [
 ]
 const POSTS := ["mahalla"]         # с левого края не крыша, а столб с площадкой
 # площадки на столбе без каната: с них прыгают на навесы Базара. Номера идут следом за канатами
-const PERCH := [["bazaar", Vector2(211.6, 94.4)], ["bazaar", Vector2(239.4, 103.8)]]
+const PERCH := [["bazaar", Vector2(212.8, 94.4)], ["bazaar", Vector2(236.9, 103.7)]]
 
 static var by := {}                # номер каната -> он сам
 static var told := false           # подсказку про край вор уже читал

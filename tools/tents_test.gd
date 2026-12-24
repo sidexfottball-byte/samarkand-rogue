@@ -61,6 +61,18 @@ static func run(game) -> String:
 		if T.find(R.foot(R.by[i], side), Vector2.ZERO, T.REACH) != null:
 			chained += 1
 	_ok("by_ropes", chained >= 11, chained)
+	if OS.get_cmdline_user_args().has("--dump"):
+		for i in R.by:
+			print("TENT ", R.where(i), " ", i, " L", _row(R.by[i], 0).map(func(q): return [(q["pos"] / 48.0).snapped(Vector2(0.1, 0.1)), q["prop"]["name"]]), " R", _row(R.by[i], 1).map(func(q): return (q["pos"] / 48.0).snapped(Vector2(0.1, 0.1))))
+		for at: Vector2 in [Vector2(212, 94.5), Vector2(239.9, 103.9), Vector2(225.5, 93.8), Vector2(12, 0)]:
+			for dy in [-2, -1, 0, 1, 2]:
+				var line := ""
+				for dx in range(-5, 6):
+					line += "#" if g._blocked((at + Vector2(dx, dy) * 0.6) * 48.0, 13.0) else ("o" if g._prop_pen((at + Vector2(dx, dy) * 0.6) * 48.0, 13.0) > 0.0 else ".")
+				print("TENT map ", at, " ", line)
+			print("TENT near ", g.props.filter(func(q): return q["pos"].distance_to(at * 48.0) < 130.0).map(func(q): return [q["name"], (q["pos"] / 48.0).snapped(Vector2(0.1, 0.1))]))
+		print("TENT baz ", T.list.filter(func(q): return q["pos"].x > 200 * 48 and q["pos"].x < 245 * 48 and q["pos"].y < 108 * 48 and q["pos"].y > 88 * 48).map(func(q): return [(q["pos"] / 48.0).snapped(Vector2(0.1, 0.1)), q["prop"]["name"]]))
+		print("TENT all ", T.list.size(), " free ", free.size(), " ", bad)
 	# с края крыши на навес и дальше по ряду
 	var id := ""
 	for i in R.by:
@@ -75,7 +87,7 @@ static func run(game) -> String:
 	_ok("jumps", h.rope == null and h.leap.get("tent") != null and is_same(h.leap["tent"], row[0]), h.leap.keys())
 	var low := 999.0
 	for k in 40:
-		Rope._run(0.0167, Vector2.ZERO)
+		Rope._run(0.0167, h.pos.direction_to(row[1]["pos"]))
 		low = minf(low, g.Leaps.lift(h))
 		if row[0]["n"] > 0:
 			break

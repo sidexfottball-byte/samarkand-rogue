@@ -4625,6 +4625,8 @@ func _nearby_guard_uniform(at: Vector2) -> Dictionary:
 
 
 func _interact_target(include_house := false) -> Dictionary:
+	if Tents.above(hero):      # летит над лавками
+		return {}
 	var h := hero
 	if h.ride != null or Fest.tug != null or Talk.on != null:
 		return {}          # на канате и на бегу по крышам руки заняты
