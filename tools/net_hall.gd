@@ -14,6 +14,8 @@ func _init(test) -> void:
 
 
 func _go(key: String) -> void:
+	if key == "palace":
+		g.Vaults.got["palace"] = true
 	B.go(g, key, g.hero.pos)
 
 
@@ -45,12 +47,30 @@ func _met(key: String) -> bool:
 func _out() -> void:
 	if g.houses.on:
 		g.houses.leave(g)
+	g.homeward = false      # из тронного зала победитель идёт домой, а проверке ещё в другие залы
 	await t._until(func(): return g.net.ghost_at["place"] != g.net.Place.HOUSE, 15.0)
 	await t._wait(0.6)
 
 
+# оба видят прощание, каждый на своём экране листает его сам
+func _farewell() -> void:
+	var pages := {}
+	var end := Time.get_ticks_msec() + 25000
+	while Time.get_ticks_msec() < end and not B.F.get("ring", false):
+		_live()
+		if B.F.get("act", "") == "wait":
+			g.hero.pos = B.F["e"].pos + Vector2(60 if t.who == "host" else -60, 14)
+		if B.Talk.on != null:
+			pages[B.Talk.on["line"]] = true
+			if B.Talk.on["t"] > 0.2:
+				B.Talk.choose(g, 0)
+		await t.process_frame
+	t._ok("прощание", pages.size() == 6 and B.F.get("ring", false), pages.size())
+	await t._wait(1.0)
+
+
 func host() -> void:
-	for key in ["registan", "observatory", "slums"]:
+	for key in ["registan", "palace", "observatory", "slums"]:
 		await t._wait(1.0)
 		_go(key)
 		if not await _met(key):
@@ -76,12 +96,15 @@ func host() -> void:
 				return B.F["over"] != "", 12.0)
 			t._ok("победа " + key, B.F["over"] == "force", B.F["over"])
 			await _run(2.4)
+			if key == "palace":
+				await _farewell()
+				t._ok("история закончена", g.story["ending"] == "road", g.story["ending"])
 		await _out()
 	await t._wait(5.0)
 
 
 func guest() -> void:
-	for key in ["registan", "observatory", "slums"]:
+	for key in ["registan", "palace", "observatory", "slums"]:
 		await t._until(func(): return g.net.ghost_at.get("place", -1) == g.net.Place.HOUSE, 25.0)
 		await t._wait(1.0)
 		_go(key)
@@ -112,6 +135,11 @@ func guest() -> void:
 			p["use"].call(g, p)
 			await _run(0.8, look)
 			t._ok("зеркало повернулось", p["set"] > 0.0 and p["kind"] == "deco", [p["set"], p["kind"]])
+		if key == "palace":
+			var p: Dictionary = g.net.boss.things(g)[0]
+			p["use"].call(g, p)
+			await _run(0.8, look)
+			t._ok("лебёдка отперта", B.F.get("open", false) and p["label"] == "Уронить люстру", [B.F.get("open", false), p["label"]])
 		await _run(8.0, look)
 		print("NET_HALL %s %s" % [key, saw])
 		t._ok("кукла " + key, saw["far"] > 100, saw["far"])
@@ -136,6 +164,10 @@ func guest() -> void:
 				return B.F["over"] != "", 14.0)
 			t._ok("победа видна " + key, B.F["over"] == "force" and B.beaten.get(key, "") == "force", B.F["over"])
 			await _run(2.0)
+			if key == "palace":
+				t._ok("оба лица у друга", saw["out"] and saw["looks"].size() >= 4, saw["looks"].keys())
+				await _farewell()
+				t._ok("история своя", g.foreign and g.story["ending"] != "road", g.story["ending"])
 		t._ok("босс достаёт и меня " + key, hurt > 0, hurt)
 		hurt = 0
 		t._ok("мусор " + key, junk())

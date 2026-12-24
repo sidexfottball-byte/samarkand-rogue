@@ -10,7 +10,7 @@ const Talk := preload("res://talk.gd")
 
 const BREAK := 1.9            # столько лопается личина
 const FADE := 2.6             # столько отец оседает
-const NEAR := 118.0
+const NEAR := 136.0
 # слова отца и что отвечает вор. {name} — как зовут вора
 const PAGES := [
 	["Личина раскололась, как пустой кувшин. Внутри на коленях сидит человек и щурится на свет.", "Кто ты?"],
@@ -40,8 +40,18 @@ static func scene_(g, F: Dictionary, dt: float) -> void:
 	var h = g.hero
 	var act: String = F.get("act", "crack")
 	F["at_t"] = F.get("at_t", 0.0) + dt
+	if act in ["talk", "fade"]:      # опускается сбоку, а не спиной к нам
+		var side := 1.0 if h.pos.x >= at(F).x else -1.0
+		var to: Vector2 = at(F) + Vector2(50.0 * side, 12)
+		if h.pos.distance_to(to) > 3.0:
+			h.pos = g._slide(h.pos, (to - h.pos).limit_length(150.0 * dt), 12.0)
+		h.face = (at(F) - h.pos).angle()
 	match act:
 		"crack":
+			var e = F["e"]      # чтобы не под самым троном и не в углу
+			var mid: Vector2 = g.Bosses.at(g, 11.0, 7.4)
+			var goal := Vector2(clampf(e.pos.x, mid.x - 300.0, mid.x + 300.0), clampf(e.pos.y, mid.y - 90.0, mid.y + 90.0))
+			e.pos = g._slide(e.pos, (goal - e.pos).limit_length(130.0 * dt), 14.0)
 			for k in [[0.45, "crash"], [0.95, "smash"], [1.35, "smash"]]:
 				if F["at_t"] >= k[0] and F["at_t"] - dt < k[0]:
 					g._sfx(k[1], null, -2.0)
@@ -66,7 +76,7 @@ static func scene_(g, F: Dictionary, dt: float) -> void:
 				_to(F, "still")
 		"still":
 			if Talk.on == null and F["at_t"] > 0.2 and h.pos.distance_to(at(F)) < NEAR * 1.6:
-				Talk.open(g, null, "Даниял", "father", "Он затих. Рука, которая десять лет носила перстень, наконец пуста.", [{"t": "Поднять перстень", "act": func():
+				Talk.open(g, null, "Тронный зал", "father", "Он затих. Рука, которая десять лет носила перстень, наконец пуста.", [{"t": "Поднять перстень", "act": func():
 					_to(F, "ring")
 					g.Bosses.ring(g)
 					return ""}], "rest")
@@ -80,7 +90,7 @@ static func _to(F: Dictionary, act: String) -> void:
 static func _page(g, F: Dictionary, k: int) -> void:
 	F["page"] = k
 	var w := _words(g, F, k)
-	Talk.open(g, null, "Даниял", "father", w["line"], w["opts"], w["mood"])
+	Talk.open(g, null, "Человек в старой парче" if k == 0 else "Даниял", "father", w["line"], w["opts"], w["mood"])
 	g.hero.face = (at(F) - g.hero.pos).angle()
 
 
@@ -90,8 +100,8 @@ static func _words(g, F: Dictionary, k: int) -> Dictionary:
 		if last:
 			_to(F, "fade")
 			return ""
-		F["page"] = k + 1
-		return _words(g, F, k + 1)}]}
+		_page(g, F, k + 1)
+		return ""}]}
 
 
 # вор стоит на коленях рядом с отцом

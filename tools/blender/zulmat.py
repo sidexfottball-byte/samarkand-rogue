@@ -5,7 +5,8 @@ import numpy as np
 from math import sin, cos, pi
 import body
 from body import Mesh, rgb, unit, v3, rx, ry, rz, INK, HEAD, HAIRS, TORSO, SASH, ARM_R, ARM_L, LEG_R, LEG_L
-from beasts import tone, ease, mix, keys, HAT, GEAR, GLOW, HOT
+from beasts import tone, ease, mix, keys, HAT, GEAR, GLOW, HOT, EMBER
+SPARK = rgb("ccfff2")                                                   # эти три цвета горят и в темноте (light.gdshader)
 NIGHT, VEIL, HAZE, EDGE = map(rgb, ("221a34", "33274e", "4d3d70", "7c66a8"))      # тело, полотнища, их свет, самый край
 GOLDEN, WARM, OLD = map(rgb, ("e8b84a", "ffe39a", "9a6a26"))                      # личина
 PALE, VIOL, STEEL, KEEN = map(rgb, ("efe4ff", "b892ff", "3a3350", "a99ad6"))      # глаза тёмного лица, клинок
@@ -52,7 +53,7 @@ def zulmat(anim, t, k, n):
     # человек в клетке: сжался, обхватил колени
     lit = min(1.0, cage); core = at(0, 3.2, 17.5)
     if crack < .75:
-        m.ball(core, r_((9.0, 3.0, 10.6)), mix(tone(NIGHT, -.3), HOT if crack > .2 else rgb("ffcf7a"), min(1.0, .25 + .75 * lit) if cage > .5 else .22), GLOW if cage > .5 else HAIRS, Rb, 12)
+        m.ball(core, r_((9.0, 3.0, 10.6)), (HOT if crack > .2 else EMBER) if cage > .5 else mix(tone(NIGHT, -.3), rgb("ffcf7a"), .22), GLOW if cage > .5 else HAIRS, Rb, 12)
         s_ = .80 * G; q = lambda x, f, h: core + Rb @ v3(-x, -f - 3.4, h) * s_
         m.ball(q(0, 1.5, 6.6), (4.0 * s_, 3.8 * s_, 4.3 * s_), SKIN, HEAD, Rb @ rx(.35), 9); m.ball(q(0, 2.9, 3.6), (3.2 * s_, 2.4 * s_, 3.4 * s_), GREY, HAIRS, Rb, 8); m.ball(q(0, -.6, 9.0), (4.2 * s_, 3.6 * s_, 2.6 * s_), GREY, HAIRS, Rb, 8)
         m.ball(q(0, -.8, -2.0), (6.0 * s_, 4.4 * s_, 7.0 * s_), SHIRT, SASH, Rb, 9)
@@ -98,7 +99,7 @@ def zulmat(anim, t, k, n):
         line([gp(0, 7.0, 2.6), gp(0, 7.8, -.8), gp(0, 7.0, -1.8)], [.7 * g, 1.1 * g, .7 * g], WARM, GEAR, n=6); line([gp(x, 6.5 - .10 * x * x, -4.2 - .05 * x * x) for x in np.linspace(-2.4, 2.4, 5)], .65 * g, rgb("6a3a1a"), GEAR, n=6)
         m.ball(hp(0, -2.4, .4), (6.0 * g, 4.6 * g, 8.0 * g), tone(NIGHT, .05), HEAD, Rk, 13); up_ = .6 + .4 * abs(sin(a)) if dark or what in ("turn", "crack") else .5
         m.ball(hp(0, -6.0, -3.6), (2.5 * g, 1.7 * g, (2.0 + 1.6 * up_) * g), VIOL, GLOW, Rk, 9); m.ball(hp(0, -6.9, -3.6), (1.5 * g, 1.2 * g, (1.2 + 1.2 * up_) * g), INK, HAIRS, Rk, 7)
-        for s in (1, -1): line([hp(s * 1.3, -6.7, 1.0), hp(s * 3.0, -6.4, 2.3), hp(s * 5.2, -4.6, 4.2)], [.8 * g, 1.6 * g, .4 * g], PALE, GLOW, n=7)
+        for s in (1, -1): line([hp(s * 1.3, -6.7, 1.0), hp(s * 3.0, -6.4, 2.3), hp(s * 5.2, -4.6, 4.2)], [.9 * g, 1.8 * g, .5 * g], SPARK, GLOW, n=7)
         line([hp(5.9 * sin(w), 5.3 * cos(w) * .95, 5.0) for w in np.linspace(0, 2 * pi, 17)], 1.15 * g, GOLDEN, HAT, cap=False, n=6)
         for q_ in range(7):                                           # венец из шипов
             w = 2 * pi * q_ / 7 + .2; b0 = hp(5.2 * sin(w), 4.8 * cos(w) * .9, 5.2); m.tube([b0, b0 + Rk @ v3(-1.6 * sin(w), -1.4 * cos(w), 4.4) * g, b0 + Rk @ v3(-1.0 * sin(w), -.8 * cos(w), 9.5 + 4.0 * (q_ % 2)) * g], [1.7 * g, 1.3 * g, .15], np.array([OLD, NIGHT, EDGE]), HAT, n=7)

@@ -26,7 +26,6 @@ const LOOK := {
 	"captain": {"skin": Color("c08860"), "hair": Color("1a1210"), "eye": Color("4a2a1a"), "robe": Color("7a1f2a"), "trim": Color("f2c230"), "cloth": "mail", "hat": "turban", "cap": Color("1d4f8f"), "gem": Color("e6b422"), "feather": true, "beard": "mustache", "stern": true, "scar": true, "field": Color("2a2438")},
 	"emir": {"skin": Color("c48a66"), "hair": Color("140c0c"), "eye": Color("a8701e"), "robe": Color("f0e8d0"), "trim": Color("e6b422"), "cloth": "brocade", "hat": "turban", "cap": Color("1f6a3a"), "gem": Color("c0282a"), "feather": true, "beard": "goatee", "stern": true, "field": Color("4a0f18")},
 	"father": {"skin": Color("d6a27a"), "hair": Color("c4beb4"), "eye": Color("3f8f7c"), "robe": Color("a89a7a"), "trim": Color("a8843a"), "cloth": "brocade", "hat": "band", "cap": Color("3f7f7a"), "gem": Color("a8843a"), "beard": "full", "old": true, "field": Color("2a2038")},
-	"Даниял": {"like": "father"},
 	"guard": {"skin": Color("d39a6c"), "hair": Color("2a1a12"), "eye": Color("5a3a22"), "robe": Color("b8392b"), "trim": Color("f2c230"), "cloth": "mail", "hat": "turban", "cap": Color("efe2c0"), "gem": Color("2ec4d6"), "beard": "mustache", "stern": true, "field": Color("2a3a4a")},
 	"mother": {"like": "trader_w", "robe": Color("3f5fa0"), "cap": Color("e9eef6"), "eye": Color("3f8f7c"), "trim": GOLD, "field": Color("5a2a1e")},
 	"maid": {"like": "trader_w", "robe": Color("6a3f8a"), "cap": Color("e79ab0"), "eye": Color("6a4326"), "field": Color("24484a")},
@@ -61,7 +60,7 @@ static func tex(who: String, mood := "calm", blink := false) -> ImageTexture:
 
 # торговец со своим лицом или общий облик его наряда
 static func face_of(nm: String, style: String) -> String:
-	return nm if LOOK.has(nm) else style + "/" + nm
+	return nm if LOOK.has(nm) else (style if style == "father" else style + "/" + nm)
 
 
 # приезжий купец: наряд его, а кожа, волосы, глаза и борода выпадают по имени, всегда одни и те же

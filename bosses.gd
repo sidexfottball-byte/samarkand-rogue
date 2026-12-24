@@ -1436,7 +1436,7 @@ static func draw_high(g, c: CanvasItem) -> void:
 		Art.ring(c, turn)
 		for v: Vector2 in [Vector2(-54, -26), Vector2(54, -26), Vector2(-20, -8), Vector2(20, -8)]:
 			c.draw_line(o + Vector2(0, -72), o + v, Color("2a2018"), 3.0)
-		var see := Color(1, 1, 1, 0.55 if F["lamp_up"] < 0.2 and g.hero.pos.distance_to(o) < 130.0 else 1.0)
+		var see := Color(1, 1, 1, 0.16) if F["over"] == "force" and F["st"] > 0.4 else Color(1, 1, 1, 0.55 if F["lamp_up"] < 0.2 and g.hero.pos.distance_to(o) < 130.0 else 1.0)
 		for w in [[84.0, 0.0], [54.0, -26.0]]:
 			c.draw_set_transform(o + Vector2(0, w[1]), 0.0, Vector2(1.0, 0.36))
 			c.draw_arc(Vector2.ZERO, w[0], 0.0, TAU, 32, Color("5a3a14") * see, 16.0)
@@ -1452,6 +1452,8 @@ static func draw_hud(g, c: CanvasItem, f: Font) -> void:
 	if not on(g):
 		return
 	var e = F["e"]
+	if F["key"] == "palace" and F.get("act", "") != "":
+		return
 	var box := Rect2(390, 604, 500, 50)
 	Talk.Frame.panel(c, box, 0.94)
 	c.draw_string(f, box.position + Vector2(0, 21), F["name"], HORIZONTAL_ALIGNMENT_CENTER, box.size.x, 17, Color("ffe0b0"))
