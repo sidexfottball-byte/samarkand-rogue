@@ -342,6 +342,22 @@ func _peace_guest() -> void:
 	await load("res://tools/net_peace.gd").new(self).guest()
 
 
+func _film_host() -> void:
+	await load("res://tools/net_peace.gd").new(self).film_host()
+
+
+func _film_guest() -> void:
+	await load("res://tools/net_peace.gd").new(self).film_guest()
+
+
+func _spear_host() -> void:
+	await load("res://tools/net_peace.gd").new(self).spear_host()
+
+
+func _spear_guest() -> void:
+	await load("res://tools/net_peace.gd").new(self).spear_guest()
+
+
 # ---------- стража ----------
 
 func _men_mark() -> void:

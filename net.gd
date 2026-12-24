@@ -432,6 +432,7 @@ func _listen(g) -> void:
 			ENetConnection.EVENT_CONNECT:
 				# город у гостя собирается несколько секунд, и всё это время он молчит
 				peer.set_timeout(32, 25000, 40000)
+				peer.throttle_configure(5000, 32, 0)      # после рывка (загрузка картинок) ENet сам выбрасывает часть поз: пинок друга пропадал целиком
 				if role == HOST:
 					if not near_ip(peer.get_remote_address()):
 						peer.peer_disconnect_now()

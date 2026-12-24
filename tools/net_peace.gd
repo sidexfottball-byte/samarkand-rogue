@@ -171,3 +171,107 @@ func junk() -> bool:
 	L.cast = []
 	print("NET_JUNK люди: принято %d из 3000" % took)
 	return took > 100 and took < 2900
+
+
+# ---------- съёмка двух экранов: --part=film --pics=ПАПКА, дальше всё клавишами ----------
+
+var rec := false
+var aim := Vector2(200, 0)
+
+
+func _roll() -> void:
+	rec = true
+	g.title_t = 0.0
+	Engine.time_scale = float(OS.get_environment("SLOW")) if OS.get_environment("SLOW") != "" else 0.5
+	while rec:
+		t.root.warp_mouse(g.hero.pos + aim - g.cam)
+		await RenderingServer.frame_post_draw
+		if t.pics != "":
+			t.root.get_texture().get_image().save_jpg("%s/%s_%d.jpg" % [t.pics, t.who, int(Time.get_unix_time_from_system() * 1000)], 0.92)
+		await t.process_frame
+
+
+func _mouse(down: bool) -> void:
+	var m := InputEventMouseButton.new()
+	m.button_index = MOUSE_BUTTON_LEFT
+	m.pressed = down
+	m.position = g.hero.pos + aim - g.cam
+	Input.parse_input_event(m)
+
+
+func film_host() -> void:
+	var h = g.hero
+	g.kits_own = ["sling", "my_spear"]
+	g.kit = "my_spear"
+	_into("tea", Vector2(0, -110))
+	await _met("в чайхане")
+	g.pause.store_food(g, "shurpa", false)
+	Meals.fresh(g, h.inv[-1])
+	await t._wait(1.0)
+	aim = Vector2(140, 30)
+	_roll()
+	await t._wait(0.6)
+	print("NET_CUT eat ", int(Time.get_unix_time_from_system() * 1000))
+	await t._key(KEY_J)
+	await t._wait(4.2)
+	print("NET_CUT rob ", int(Time.get_unix_time_from_system() * 1000))
+	for p in g.props:
+		if p.get("guests", false) and p.has("meal"):
+			h.pos = p["pos"] + Vector2(0, 44)
+			aim = Vector2(0, -80)
+			break
+	await t._until(func(): return not Meals.away(g, g.houses.plan.seats[0][0] * 48.0), 20.0)
+	await t._until(func(): return Meals.away(g, g.houses.plan.seats[0][0] * 48.0), 20.0)
+	await t._hold([KEY_J], 1.4)
+	await t._until(func(): return g.Scandal.now.get("phase", "") == "ask", 10.0)
+	print("NET_CUT ask ", int(Time.get_unix_time_from_system() * 1000))
+	aim = Vector2(120, 40)
+	await t._wait(3.0)
+	await t._hold([KEY_S], 0.4)
+	await t._until(func(): return not g.houses.on, 14.0)
+	await t._wait(2.0)
+	rec = false
+	await t._wait(0.2)
+
+
+func film_guest() -> void:
+	await t._wait(0.5)
+	_into("tea", Vector2(90, -100))
+	await _met("в чайхане")
+	aim = Vector2(-140, 0)
+	_roll()
+	await t._until(func(): return not g.net.with_friend() or g.net.ghost_at["place"] != g.net.Place.HOUSE, 120.0)
+	await t._wait(2.0)
+	rec = false
+	await t._wait(0.2)
+
+
+func spear_host() -> void:
+	g.kits_own = ["sling", "my_spear"]
+	g.kit = "my_spear"
+	_into("tea", Vector2(0, -110))
+	await _met("в чайхане")
+	aim = Vector2(300, -6)
+	_roll()
+	await t._wait(0.8)
+	print("NET_CUT cast ", int(Time.get_unix_time_from_system() * 1000))
+	_mouse(true)
+	await t._wait(0.9)
+	_mouse(false)
+	await t._wait(2.0)
+	await t._hold([KEY_D], 1.35)
+	await t._key(KEY_E)
+	await t._wait(1.2)
+	rec = false
+	await t._wait(0.2)
+
+
+func spear_guest() -> void:
+	await t._wait(0.5)
+	_into("tea", Vector2(60, -40))
+	await _met("в чайхане")
+	aim = Vector2(100, -60)
+	_roll()
+	await t._until(func(): return not g.net.with_friend(), 60.0)
+	rec = false
+	await t._wait(0.2)
