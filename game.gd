@@ -712,6 +712,7 @@ const Prowl := preload("res://prowl.gd")
 const Mate := preload("res://mate.gd")
 const Yard := preload("res://yard.gd")
 const Stead := preload("res://stead.gd")
+const Masters := preload("res://masters.gd")
 const Shop := preload("res://shop.gd")
 const Works := preload("res://works.gd")
 const Mask := preload("res://mask.gd")
@@ -4707,6 +4708,8 @@ func _interact_target(include_house := false) -> Dictionary:
 		return uniform
 	var mate := Guide.near(self)
 	if mate.is_empty():
+		mate = Masters.near(self)
+	if mate.is_empty():
 		mate = Dwellers.near(self)
 	if not mate.is_empty():
 		return mate
@@ -6406,6 +6409,8 @@ func _draw_marks() -> void:
 		GolemRide.draw_over(self, c)
 	if houses.on:
 		houses.draw_high(self, c)
+	if not houses.on and lvl.key != "deep":
+		Stead.draw_high(self, c)
 	juice.draw_high(c)
 	fx.draw_high(self, c)
 	net.draw_over(self, c)

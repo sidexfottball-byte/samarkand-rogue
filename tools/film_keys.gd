@@ -189,6 +189,11 @@ func _step(line: String) -> void:
 						var b: PackedStringArray = q.strip_edges().split(" ")
 						g.Yard.put(g, g.Yard.here(g), Vector2i(int(b[1]), int(b[2])), b[0])
 					break
+		"master":    # master salim|domla [dx,dy] — встать у Салима на Базаре или у писца на Регистане
+			var who: Dictionary = g.Masters.LIST[w[1]]
+			g.hero.coins = maxi(g.hero.coins, 300)
+			g.hero.pos = (g.town.cell_off(who["cell"]) + who["at"]) * 48.0 + (_v(w[2]) if w.size() > 2 else Vector2(0, 56))
+			g.cam_f = g.hero.pos - Vector2(640, 380)
 		"farm":      # farm — всходы, звери, трофеи и продукты на своём участке
 			var lot: Dictionary = g.Yard.here(g)
 			var i := 0

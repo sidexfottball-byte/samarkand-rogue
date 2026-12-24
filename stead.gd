@@ -235,7 +235,7 @@ static func busy(g) -> bool:
 
 # для подсказки и клавиши E: что ближе всего. Пусто — пусть решает игра
 static func target(g) -> Dictionary:
-	if near.is_empty() or lot_here(g).is_empty() or Y(g).building:
+	if near.is_empty() or Y(g).building:
 		return {}
 	return {"type": "use", "obj": {"use": func(gm, _q): use(gm, near)}, "label": ""}
 
@@ -244,8 +244,9 @@ static func target(g) -> Dictionary:
 static func input(g, dt: float) -> void:
 	near = {}
 	var lot := lot_here(g)
-	if lot.is_empty():
-		if g.houses.on and busy(g):
+	var street: Array = g.Masters.posts(g) if lot.is_empty() else []
+	if lot.is_empty() and street.is_empty():
+		if busy(g):
 			stop(g)
 		return
 	var den = g.den
@@ -268,7 +269,7 @@ static func input(g, dt: float) -> void:
 		for k in ["interact", "attack", "left_click", "throw", "steal2", "kick"]:
 			g.inp[k] = false
 		return
-	var list := objects(g, lot)
+	var list := objects(g, lot) if not lot.is_empty() else street
 	near = pick(g, list)
 	if near.is_empty():
 		return
@@ -350,6 +351,19 @@ static func _tell(g) -> void:
 	if g.lair_msg_t > 0.0:
 		g._say(g.lair_msg, 4.0)
 		g.lair_msg_t = 0.0
+
+
+# заплатить из сумки и тайника вместе, а не вышло, вернуть
+static func paid(g, price: int, what: Callable) -> bool:
+	if not Y(g)._pay(g, price):
+		return false
+	g.bank += price
+	var before: int = g.bank
+	var ok = what.call()
+	if g.bank == before:
+		g.bank -= price
+		g.hero.coins += price
+	return not (ok is bool and not ok)
 
 
 # действие по правилам логова, но платим из сумки и тайника вместе
@@ -474,8 +488,6 @@ static func _draw_beast(g, c: CanvasItem, lot: Dictionary, k: String, i: int, p:
 
 # поверх крыш: кольцо ковки, полоска готовки, подсказка, слова
 static func draw_high(g, c: CanvasItem) -> void:
-	if lot_here(g).is_empty():
-		return
 	var den = g.den
 	if not g.smithy.work.is_empty():
 		g.smithy.draw_work(g, c, g.smithy.at + Vector2(0, 14))

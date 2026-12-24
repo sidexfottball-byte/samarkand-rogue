@@ -218,4 +218,35 @@ static func run(g) -> String:
 	g.houses.leave(g, Vector2.INF, true)
 	S.input(g, 0.016)
 	ok.call("на улице пусто", S.near.is_empty() and S.target(g).is_empty())
+	# ---- город: Салим со стойками на Базаре, писец на Регистане
+	var M = g.Masters
+	var visit := func(id: String) -> bool:
+		g.enemies = []
+		h.pos = (g.town.cell_off(M.LIST[id]["cell"]) + M.LIST[id]["at"]) * 48.0 + Vector2(0, 52)
+		for n in 60:
+			g.town.stream(g, 0.1)
+		g.enemies = g.enemies.filter(func(e): return e.job.has("master"))
+		clean.call()
+		S.input(g, 0.016)
+		return g._interact_target().get("label", "").begins_with(M.LIST[id]["name"])
+	ok.call("Салим на Базаре", visit.call("salim"), g._interact_target().get("label", ""))
+	g._interact()
+	ok.call("разговор с Салимом", g.Talk.on != null)
+	g.Talk.close()
+	g.streets.job = -1
+	M._order(g)
+	ok.call("дал заказ", g.streets.job == 0)
+	h.coins = 100
+	g.bank = 0
+	var planks: int = Y.res["wood"]
+	M._buy(g, M.Works.WARES[0])
+	ok.call("купил доски", Y.res["wood"] == planks + 5 and h.coins == 100 - int(M.Works.WARES[0][2]) and g.bank == 0, [h.coins, g.bank])
+	h.pos = (g.town.cell_off("bazaar") + M.POSTS[0][2]) * 48.0 + Vector2(0, 30)
+	S.input(g, 0.016)
+	ok.call("стойка с оружием на Базаре", S.near.get("kind", "") == "kit", S.near.get("kind", ""))
+	ok.call("писец на Регистане", visit.call("domla"), g._interact_target().get("label", ""))
+	g.blades_own = {"blade_sabre": {"days": -1, "read": false}}
+	h.coins = 200
+	M._domla(g)["opts"][0]["act"].call()
+	ok.call("писец взялся читать", int(g.blades_own["blade_sabre"]["days"]) > 0 and h.coins == 200 - g.SCRIBE_COST and g.bank == 0, [g.blades_own, h.coins])
 	return "stead ok=%s %s" % [bad.is_empty(), " | ".join(bad)]
