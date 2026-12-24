@@ -429,7 +429,7 @@ static func _out(g) -> void:
 	h.kb = Vector2(0, 260)
 	h.hurt_t = 0.3
 	h.numb_t = maxf(h.numb_t, 0.5)
-	g._sfx("kick", null, 0.0)
+	g._sfx("body", null, 0.0)
 	if tea:
 		bans[g.houses.home["id"]] = g.day_n
 		g.houses.leave(g, Vector2.INF, true)
@@ -581,7 +581,7 @@ static func _shove(g, e, row: Dictionary, dt: float, to: Vector2) -> void:
 		if randf() < 0.5:
 			say(g, e, pick(PUSH))
 	h.kb = to.normalized() * 260.0
-	g._sfx("kick", h.pos, -4.0)
+	g._sfx("body", h.pos, -4.0)
 	g.juice.dust(h.pos, 3, -to.normalized())
 	g.shake = maxf(g.shake, 0.12)
 

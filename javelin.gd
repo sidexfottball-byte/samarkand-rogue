@@ -3,7 +3,7 @@ extends RefCounted
 # или в последнего, до кого долетело, и торчит, пока не поднимешь (E). Без копья в руках вор дерётся кулаками.
 # Копьё одно: оно либо в руке, либо летит, либо торчит. Ушёл из места — забрал с собой, потерять нельзя.
 const FAR := 640.0
-const SPEED := 1050.0
+const SPEED := 900.0
 const WIDE := 30.0
 const LIFT := 34.0          # на какой высоте летит
 const FIST := {"id": "fist", "dur": 999, "max": 999, "src": "fist"}
@@ -60,7 +60,8 @@ static func _tail(g, from: Vector2) -> void:
 	var fly := {"pos": out["pos"], "vel": out["dir"] * SPEED, "dir": out["dir"]}
 	out["fly"] = fly
 	g.fx.smear.stab(g, g.hero, kind, 150.0, out["dir"].angle(), 0.24, LIFT)
-	g.fx.smear.trail(g, fly, kind, 250.0, out["dir"], 0.34, LIFT)
+	g.fx.smear.trail(g, fly, kind, 230.0, out["dir"], 0.30, LIFT)
+	out["puff"] = 0.16
 	g.fx.lens(from + Vector2(0, -LIFT) + out["dir"] * 60.0, out["dir"].angle(), 150.0, 14.0, Color(g.Feats.LIST[kind]["tint"]), 0.2, 260.0)
 
 
@@ -122,6 +123,11 @@ static func _fly(g, dt: float) -> void:
 			if _hit(g, e):
 				return
 	out["fly"]["pos"] = out["pos"]
+	out["puff"] -= dt
+	if out["puff"] <= 0.0:                # след не отстаёт до самой стены
+		out["puff"] = 0.11
+		g.fx.smear.trail(g, out["fly"], out["id"], 200.0, dir, 0.24, LIFT)
+		g.fx.embers(out["pos"] + Vector2(0, -LIFT), 2, Color(g.Feats.LIST[out["id"]]["tint"]), 30.0, 0.35, 10.0, -dir * 60.0)
 	if out["left"] <= 0.0:
 		_stick(g, "ground")
 
@@ -298,5 +304,6 @@ static func stuck(g, c: CanvasItem, where: String, at: Vector2, dir: Vector2, t:
 			for k in 4:
 				c.draw_rect(Rect2((at + Vector2(-7.5 + k * 4.5, -1.5 - (k % 2) * 1.5)).round(), Vector2(3, 3)), Color(0.36, 0.24, 0.16, 0.9))
 		"foe":
-			var a := dir.angle() - 0.16 * side + shake
-			g.Pix.piece(c, "spear", at + Vector2(0, -42) - Vector2.from_angle(a) * 26.0, a)
+			# вошло сверху вниз: древко торчит к тому, кто бросил
+			var a := dir.angle() + (0.42 * side if absf(dir.x) > 0.35 else 0.0) + shake
+			g.Pix.piece(c, "spear", at + Vector2(0, -40) - Vector2.from_angle(a) * 24.0, a)
