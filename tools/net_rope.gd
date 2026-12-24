@@ -20,6 +20,12 @@ func _rope(id: String) -> Dictionary:
 	return {}
 
 
+# первые два навеса от правого края каната
+func _tents(r: Dictionary) -> Array:
+	var a = g.Tents.find(R.foot(r, 1), Vector2.ZERO, g.Tents.REACH)
+	return [a, g.Tents.find(a["pos"], Vector2(-1, 0.6), g.Tents.REACH, a)]
+
+
 func _at(p: Vector2) -> void:
 	g.hero.pos = p
 	g.hero.hp = 5
@@ -90,6 +96,16 @@ func host() -> void:
 	t._ok("друг обрубил", await t._until(func(): return q["cut"], 25.0))
 	t._ok("второй упал", await t._until(func(): return b.job.has("bogged") or b.dead, 4.0), b.job)
 	await t._wait(1.5)
+	# навесы: друг прыгнул с крыши, полотно спружинило и у меня, второе под ним порвалось
+	b.dead = true
+	var row := _tents(q)
+	var seen := [0.0]
+	t._ok("друг на навесе", await t._until(func():
+		if g.net.ghost.leap.has("land"):
+			seen[0] = maxf(seen[0], g.Leaps.lift(g.net.ghost))
+		return row[0]["n"] > 0 and seen[0] > g.Tents.HIGH, 15.0), [row[0]["n"], seen[0]])
+	t._ok("порвал", await t._until(func(): return row[1]["torn"], 6.0), row[1]["n"])
+	await t._wait(1.5)
 
 
 func guest() -> void:
@@ -133,7 +149,18 @@ func guest() -> void:
 	await t._until(func(): return _men(q).any(func(e): return e.job["rope"]["phase"] == R.Phase.WALK), 14.0)
 	await t._key(KEY_E)
 	t._ok("обрубил", await t._until(func(): return q["cut"], 3.0))
-	await t._wait(4.0)
+	await t._wait(3.0)
+	# с крыши на навесы
+	var row := _tents(q)
+	row[1]["n"] = g.Tents.MOST
+	t._press(KEY_S, true)
+	await t._key(KEY_SPACE)
+	t._ok("прыгнул на навес", await t._until(func(): return row[0]["n"] > 0, 3.0), g.hero.leap.keys())
+	t._press(KEY_A, true)
+	t._ok("второй навес порвался", await t._until(func(): return row[1]["torn"], 3.0), row[1]["n"])
+	t._press(KEY_A, false)
+	t._press(KEY_S, false)
+	await t._wait(3.0)
 
 
 # ---------- съёмка двух экранов рядом: FILM=папка, часть ropes (в проверки не входит) ----------
