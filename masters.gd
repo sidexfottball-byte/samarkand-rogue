@@ -9,11 +9,11 @@ const Stead := preload("res://stead.gd")
 const Pix := preload("res://pix.gd")
 const B := preload("res://blocks.gd")
 const LIST := {
-	"salim": {"cell": "bazaar", "at": Vector2(30.9, 23.4), "style": "merchant", "name": "Ходжа Салим"},
+	"salim": {"cell": "bazaar", "at": Vector2(44.6, 33.8), "style": "merchant", "name": "Ходжа Салим"},
 	"domla": {"cell": "registan", "at": Vector2(30.6, 21.4), "style": "elder", "name": "Мирзо-домла"},
 }
 # стойки у навеса Салима: та же вещь, что на своём участке (stead.gd)
-const POSTS := [["bazaar", "rack", Vector2(29.0, 23.2)], ["bazaar", "armor", Vector2(32.7, 23.2)]]
+const POSTS := [["bazaar", "rack", Vector2(42.6, 33.6)], ["bazaar", "armor", Vector2(46.5, 33.6)]]
 
 
 static func fill(g, cell: String) -> void:
