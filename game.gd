@@ -8774,7 +8774,7 @@ func _draw_hero_hold() -> void:
 		var rest := 0.75
 		if wspr in ["shamshir","sword","sickle","warhammer","halberd"]: rest = 0.28
 		if wspr == "spear":
-			rest = -1.45
+			rest = -1.0 if String(Pix.Thief.facing(Vector2.from_angle(h.face))[0]) == "right" else -1.45      # в профиль отвесное копьё пряталось за спиной
 		elif wspr in ["mace", "axe"]:
 			rest = 0.9
 		Pix.held(world, wspr, hand, _side_ang(h.face, rest), Color("e6a16c"), 6.0 if wspr == "spear" else -1.0)
