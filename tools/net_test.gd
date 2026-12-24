@@ -342,6 +342,14 @@ func _fight_guest() -> void:
 	await load("res://tools/net_moves.gd").new(self).fight_guest()
 
 
+func _duet_host() -> void:
+	await load("res://tools/net_moves.gd").new(self).duet()
+
+
+func _duet_guest() -> void:
+	await load("res://tools/net_moves.gd").new(self).duet()
+
+
 # ---------- стража ----------
 
 func _men_mark() -> void:

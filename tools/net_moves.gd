@@ -246,3 +246,66 @@ func fight_guest() -> void:
 	t._ok("kick_seen", did.has("kick"), did)
 	t._ok("hurt_seen", did.has("hurt") and blush[0] > 0.0, did)
 	t._ok("not_my_pain", red[0] == 0.0, red)
+
+
+# ---------- съёмка двух экранов рядом ----------
+# Две копии под xvfb с --fixed-fps 60, кадры ложатся в одну папку (переменная FILM), части duet_host и duet_guest не входят в проверки.
+
+const DUET := {
+	"host": "arm sabre; wait .3; hit .45; hit .45; hit .6; super 1.0 .8; kit twin; wait .2; hit .34; hit .34; hit .5; super 1.0 .8; kit sling; super .8 .7; kit matchlock; wait .4; hit 1.3; key A+space .1; wait .7; hurt; wait .7",
+	"guest": "arm mace; aim -170,-10; wait .3; hit .8; hit .8; super 1.3 .9; kit kisten; wait .2; hit .6; super 1.1 .8; kit whip; wait .2; hit .6; super 1.0 .8; arm bow; wait .3; hit .8; hurt; wait .7",
+}
+
+
+# чистое место поближе: девять плиток на пять без стен и вещей. Долго считать нельзя: друг решит, что связь пропала
+func _open_place() -> Vector2:
+	var at := Vector2i(g.hero.pos / 48.0)
+	for ring in range(0, 30, 2):
+		for a in range(0, 360, 20):
+			var c := at + Vector2i(Vector2.from_angle(deg_to_rad(a)) * ring)
+			if _clear(c): return g.lvl.center_of(c)
+		await t.process_frame
+	return g.hero.pos
+
+
+func _clear(c: Vector2i) -> bool:
+	for dy in range(-2, 3):
+		for dx in range(-4, 5):
+			if not g.lvl.is_floor(c.x + dx, c.y + dy) or g._prop_pen(g.lvl.center_of(c + Vector2i(dx, dy)), 14.0) > 0.0:
+				return false
+	return true
+
+
+func duet() -> void:
+	film = OS.get_environment("FILM")
+	g.god = false
+	g.title_t = 0.0
+	g.air.forced = 0
+	if t.who == "host":
+		await ready_()
+		g.clock = 400.0
+		g.hero.pos = await _open_place() + Vector2(-90, 20)
+		g.hero.face = 0.0
+	else:
+		look()
+		await t._wait(3.0)
+	await t._until(func(): return g.net.ghost != null, 10.0)
+	await t._wait(3.0)
+	if t.who == "guest":
+		g.hero.pos = g.net.ghost.pos + Vector2(150, 0)
+		g.hero.face = PI
+		aim = Vector2(-170, -10)
+	await t._wait(2.0)
+	g.hero.hp = 5
+	g.title_t = 0.0
+	var turn := ["host", "guest"]
+	for who in turn:
+		var done := "%s/%s.done" % [film, who]
+		if who == t.who:
+			await play(DUET[who])
+			FileAccess.open(done, FileAccess.WRITE).store_8(1)
+			await run(0.3)
+		else:
+			while not FileAccess.file_exists(done): await run(DT)
+			await run(0.2)
+	t._ok("filmed", frame > 100, frame)

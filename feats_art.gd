@@ -654,7 +654,7 @@ static func fire(g, dir: Vector2, big: bool) -> void:
 	match kind:
 		"bow", "crossbow":
 			fx.twang(h.pos + Vector2(0, -g.SHOT_LIFT) + dir * (24.0 if kind == "bow" else 34.0), dir.angle())
-			g._sfx(kind, null, 0.0)
+			g._sfx("crossbow" if kind == "crossbow" else "bow", null, 0.0)
 			if kind == "crossbow":
 				g.juice.bump(dir, -5.0 if big else -2.5)
 		"gun", "scatter":

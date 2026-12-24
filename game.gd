@@ -13144,7 +13144,9 @@ func _run_scenarios() -> void:
 	_interact()
 	_step(2.0)
 	var took18: bool = tg18.get("type", "") == "prop" and hero.pets.size() == 1 and hero.pets[0]["kind"] == "dog"
-	# пёс идёт следом
+	# пёс идёт следом за чистым вором: от грязного он то и дело отбегает (wash.gd)
+	Wash.last = day_n
+	hero.pets[0].erase("balk")
 	var pos18: Vector2 = hero.pets[0]["pos"]
 	hero.pos += Vector2(200, 0)
 	for k in 60:
