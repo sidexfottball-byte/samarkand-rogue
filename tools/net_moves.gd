@@ -133,8 +133,6 @@ func run(secs: float) -> void:
 			await t.process_frame
 		return
 	for k in maxi(1, roundi(secs / DT)):
-		g.enemies.clear()          # прохожие заслоняют удары, а в толпе вор бледнеет
-		g.hero.crowd = false
 		_point()
 		await _pair()
 
@@ -281,8 +279,22 @@ func _clear(c: Vector2i) -> bool:
 	return true
 
 
+# после каждого шага игры: прохожих рядом нет, вор не бледнеет в толпе
+class Calm extends Node:
+	var g
+	func _process(_dt) -> void:
+		g.folk.kids.clear()
+		g.enemies.assign(g.enemies.filter(func(e): return e.pos.distance_to(g.hero.pos) > 900.0))
+		for h in [g.hero, g.net.ghost]:
+			if h != null: h.crowd = false
+
+
 func duet() -> void:
 	film = OS.get_environment("FILM")
+	var calm := Calm.new()
+	calm.g = g
+	calm.process_priority = 1000
+	g.add_child(calm)
 	g.god = false
 	g.title_t = 0.0
 	g.air.forced = 0
