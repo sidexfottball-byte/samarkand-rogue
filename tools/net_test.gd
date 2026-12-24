@@ -390,6 +390,14 @@ func _peace_guest() -> void:
 	await load("res://tools/net_peace.gd").new(self).guest()
 
 
+func _coins_host() -> void:
+	await load("res://tools/net_coins.gd").new(self).host()
+
+
+func _coins_guest() -> void:
+	await load("res://tools/net_coins.gd").new(self).guest()
+
+
 func _film_host() -> void:
 	await load("res://tools/net_peace.gd").new(self).film_host()
 
@@ -464,7 +472,21 @@ func _men_host() -> void:
 	var e = g._enemy("guard", 0.0, 0.0, [])
 	e.pos = g.hero.pos + Vector2(200, 0)
 	e.straw = false
-	await _wait(3.0)
+	# друг стащил халат с верёвки: халат на нём виден, верёвка пуста, издали стражник его не узнаёт
+	_ok("friend_robe", await _until(func(): return g.Robe.Art.INKS.has(g.net.ghost_at["dress"]), 15.0), g.net.ghost_at["dress"])
+	_ok("robe_gone", await _until(func(): return g.town.props_all.any(func(p): return p["kind"] == "robe" and p["taken"]), 5.0))
+	await _wait(0.3)
+	var got := []
+	var look := func(dx: float): g.net.as_ghost(g, func(): e.pos = g.hero.pos + Vector2(dx, 0); got.append([g.Robe.fooled(g, e), g._hero_style()]))
+	look.call(200.0)
+	look.call(60.0)
+	_ok("robe_fools", got[0][0] and not got[1][0] and got[0][1].begins_with("hero@line"), got)
+	e.state = "patrol"
+	await _wait(0.6)
+	e.far = true
+	g.net.as_ghost(g, func(): g._set_chase(e))
+	_ok("robe_off", await _until(func(): return not g.Robe.Art.INKS.has(g.net.ghost_at["dress"]) and g.props.any(func(p): return p["name"] == "robe_heap"), 10.0), [e.state, e.far])
+	await _wait(1.0)
 
 
 func _men_guest() -> void:
@@ -496,6 +518,13 @@ func _men_guest() -> void:
 	await _until(func(): return g.net.ghost.pos.distance_to(g.hero.pos) < 900.0, 20.0)
 	_ok("newcomer", await _until(func(): return g.enemies.any(func(e): return g.net.men.born.has(e.net)), 5.0))
 	await _wait(1.0)
+	var lines: Array = g.town.props_all.filter(func(p): return p["kind"] == "robe" and not p["taken"])
+	g.worn["body"] = ""
+	g.Robe.take(g, lines[0])
+	_ok("robe_on", g.Robe.on == lines[0]["ink"])
+	await _wait(0.8)
+	_ok("robe_spotted", await _until(func(): return g.Robe.on == "", 12.0))
+	await _wait(1.5)
 
 
 # ---------- съёмка: один крадёт, за другим погоня (только с --pics) ----------

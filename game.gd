@@ -111,6 +111,8 @@ const Band := preload("res://band.gd")
 const Fest := preload("res://fest.gd")
 const Talk := preload("res://talk.gd")
 const Dwellers := preload("res://dwellers.gd")
+const Robe := preload("res://robe.gd")
+const Sochki := preload("res://sochki.gd")
 const Guide := preload("res://guide.gd")
 const ANIMALS := {
 	"dog": {"name": "Пёс", "price": 30, "mark": "белое пятно на морде", "cover": "постричь", "cover_days": 3, "cover_cost": 0, "use": "Лает на чужих: обыск реже на 10%."},
@@ -1501,6 +1503,8 @@ func _load_district() -> void:
 	bell_done = false
 	wanted = false
 	wanted_t = 0.0
+	Robe.fresh()
+	Sochki.fresh()
 	bahshi = null
 	traps = []
 	hero.key = false
@@ -2939,6 +2943,7 @@ func _poll_input() -> void:
 	inp["call"] = _jp(KEY_G)
 	inp["build"] = _jp(KEY_B)
 	inp["mask"] = _jp(KEY_X)
+	inp["sochki"] = _jp(KEY_Z)
 	inp["sip"] = _jp(KEY_H)
 	inp["wheel"] = wheel
 	wheel = 0
@@ -3177,6 +3182,7 @@ func _update_play(dt: float) -> void:
 	Yard.input(self, dt)
 	Shop.tick(self)
 	Mask.update(self)
+	Sochki.input(self)
 	Needs.keys(self)
 	Guild.input(self, dt)
 	_update_hero(dt)
@@ -3778,6 +3784,8 @@ func _update_hero(dt: float) -> void:
 	h.armor_cd = maxf(0,h.armor_cd-dt)
 	Suits.tick(self, dt)
 	Dress.Plain.tick(self)
+	Robe.tick(self, dt)
+	Sochki.tick(self, dt)
 	h.roll_cd = maxf(0.0, h.roll_cd - dt)
 	h.atk_cd = maxf(0.0, h.atk_cd - dt)
 	h.flash = maxf(0.0, h.flash - dt)
@@ -4445,6 +4453,7 @@ func _set_chase(e: Enemy) -> void:
 		ever_chase = ever_chase or not e.gang
 		if not _is_civ(e) and not e.gang:
 			Dress.Plain.spot(self)
+			Robe.spot(self)
 		# соседи слышат тревогу
 		for o: Enemy in enemies:
 			if o != e and not o.dead and not _is_civ(o) and o.gang == e.gang and o.state in ["patrol", "look", "suspicious"]:
@@ -4724,6 +4733,8 @@ func _interact_target(include_house := false) -> Dictionary:
 			return {"type": "prop", "obj": best, "label": bounty.label(best)}
 		if best["kind"] == "npc":
 			return {"type": "prop", "obj": best, "label": lab}
+		if best["kind"] == "robe":
+			return {"type": "prop", "obj": best, "label": "Стащить: " + lab}
 		if best["kind"] == "hatch":
 			if _can_use_hatch():
 				var label := "Уйти в логово с заказом" if streets.cargo and _loot_total() <= 0 else "Уйти в логово с добычей (%d)" % _loot_total()
@@ -4828,7 +4839,13 @@ func _haggle_deal(e: Enemy, roll: float = -1.0, sale_index := 0) -> void:
 		roll = randf()
 	if roll < 0.6 - 0.2 * float(of["tries"]):
 		var step := maxi(1, int(round(float(of["price"]) * 0.2)))
-		of["price"] = of["price"] + step if of["sell"] else maxi(1, of["price"] - step)
+		if not of["sell"]:      # покупателю уступят не больше десятой части
+			var low := maxi(1, int(GOODS[of["id"]]["price"]) - maxi(1, int(round(float(GOODS[of["id"]]["price"]) * 0.1))))
+			if of["price"] <= low:
+				_float("«Дешевле никак»", e.pos + Vector2(-50, -90), Color("ffd08a"))
+				return
+			step = 1
+		of["price"] = of["price"] + step if of["sell"] else of["price"] - step
 		of["tries"] += 1
 		if of["sell"]:
 			e.sale_tries = of["tries"]
@@ -5039,6 +5056,9 @@ func _take_prop(p: Dictionary) -> void:
 			return
 		"poster":
 			bounty.rip(self, p)
+			return
+		"robe":
+			Robe.take(self, p)
 			return
 		"npc":
 			_say(String(p["say"]), 5.0)
@@ -5351,6 +5371,7 @@ func _bank_loot(amount: int, counts := true) -> void:
 	# розыск: шумный забег поднимает, тихий опускает
 	bounty.grow(amount + museum.worth - hero.purse_left if counts else 0, ever_chase or int(stat.get("caught", 0)) > 0, (2.0 if Fest.today(self) == "hayit" else 1.0) * Mask.gold_k())
 	Mask.fresh()
+	Robe.fresh()
 	if not counts:
 		pass
 	elif ever_chase or int(stat.get("caught", 0)) > 0:
@@ -5465,6 +5486,8 @@ func _vision(e: Enemy) -> float:
 		return 0.0
 	if not _los(e.pos, hero.pos):
 		return 0.0
+	if not Sochki.heaps.is_empty() and not _is_civ(e) and Sochki.hides(self, e.pos, hero.pos):
+		return 0.0
 	return clampf((1.0 - d / maxf(rng, 1.0) * 0.6) * (0.5 + vis * 0.5), 0.15, 1.0)
 
 
@@ -5510,6 +5533,8 @@ func _update_enemy(e: Enemy, dt: float) -> void:
 	if not e.gang:
 		_check_bodies(e)
 	var see := _vision(e)
+	if Robe.fooled(self, e):      # чужой халат: издали вора не узнать (robe.gd)
+		see = 0.0
 	# чутьё на близкого героя в погоне
 	if e.state == "chase":
 		_update_chase(e, dt, see)
@@ -5646,6 +5671,7 @@ func _patrol(e: Enemy, dt: float) -> void:
 func _follow(e: Enemy, target: Vector2, speed: float, dt: float) -> bool:
 	if e.pos.distance_to(target) < 22.0:
 		return true
+	speed *= Sochki.mud(self, e)
 	var goal := lvl.tile_of(target)
 	e.repath -= dt
 	if goal != e.path_goal or e.repath <= 0.0:
@@ -5681,7 +5707,7 @@ func _update_chase(e: Enemy, dt: float, see: float) -> void:
 		return
 	var to := hero.pos - e.pos
 	var d := to.length()
-	var hidden := _hero_hidden()
+	var hidden := _hero_hidden() or Robe.fooled(self, e)
 	var dust: float = air.dust(self, hero.pos)       # в песчаной буре вора теряют быстрее и бегут за ним тяжелее
 	if see > 0.0 or (d < 110.0 - 50.0 * dust and not hidden):
 		e.last_seen = hero.pos
@@ -6389,7 +6415,8 @@ func _draw_marks() -> void:
 	for e: Enemy in enemies:
 		if not e.dead and _in_view(e.pos):
 			if _is_civ(e):
-				_draw_civ_mark(e)
+				if not e.job.has("heap"):      # бежит за монетами, а не от страха
+					_draw_civ_mark(e)
 			elif not e.job.has("brain"):
 				_draw_mark(e)
 	if mode == "play":
@@ -6684,6 +6711,9 @@ func _hero_pose(style: String) -> Array:
 	elif h.hurt_t > 0.0:
 		anim = "hurt"
 		frame = 0 if h.hurt_t > 0.14 else 1
+	elif Sochki.toss > 0.0 and not net.swapped:
+		anim = "smooth_lob"
+		frame = clampi(roundi(lerpf(24.0, 9.0, Sochki.toss / 0.4)), 0, 24)
 	elif h.atk_t > 0.0:
 		anim = "smooth_"+_atk_anim()
 		frame = clampi(roundi((1.0 - h.atk_t / h.atk_dur) * 24.0), 0, 24)
@@ -7407,6 +7437,8 @@ func draw_hud(c: CanvasItem) -> void:
 		hs = "Под чапаном %d" % int(ceil(hero.cover_t))
 	elif _wearing("uniform") and not hero.burned:
 		hs = "Форма стражи"
+	elif Robe.on != "" and not houses.on:
+		hs = "Чужой халат: не подпускай близко"
 	if hs != "":
 		var hw := f.get_string_size(hs, HORIZONTAL_ALIGNMENT_LEFT, -1, 18).x
 		var hy := 104.0 if school.active else 83.0     # на уроке сверху слова Салима
@@ -8264,7 +8296,20 @@ func _drop_customer(m: Enemy) -> void:
 func _good_price(p: Dictionary, gi: int) -> int:
 	var id: String = p["goods"][gi]
 	var disc := float(p["disc"].get(id, 0.0))
-	return maxi(1, int(round(float(GOODS[id]["price"]) * (1.0 - disc) * night.price(self, p) * Wash.price(self))))
+	var full := float(GOODS[id]["price"]) * night.price(self, p) * Wash.price(self)
+	var price := int(round(full * (1.0 - disc)))
+	if disc > 0.0:      # у дешёвой вещи сбавят хотя бы монету
+		price = mini(price, int(round(full)) - 1)
+	return maxi(price, _resale(id) + 1)
+
+
+# за сколько купленное тут же ушло бы обратно: дешевле этого не отдадут ни торгом, ни по дружбе
+func _resale(id: String) -> int:
+	var it: Dictionary = GOODS[id]
+	match it["kind"]:
+		"valuable": return int(it["value"])
+		"weapon": return int(round(float(it["price"]) * 0.6 * Fest.rich(self)))
+	return 0
 
 
 func _open_trade(p: Dictionary) -> void:
@@ -8526,20 +8571,20 @@ func _trade_buy() -> bool:
 	return true
 
 
-# торг: сбить цену на 15% (до 30%). Не вышло — торговец обижается; обиделся совсем — не продаёт
+# торг: сбить цену на 5%, самое большее на 10%. Не вышло — торговец обижается; обиделся совсем — не продаёт
 func _haggle(m: Enemy, gi: int, roll: float = -1.0) -> bool:
 	var p: Dictionary = m.stall
 	if gi < 0 or gi >= (p["goods"] as Array).size():
 		return false
 	var id: String = p["goods"][gi]
 	var disc := float(p["disc"].get(id, 0.0))
-	if disc >= 0.3:
+	if disc >= 0.099 or _good_price(p, gi) <= _resale(id) + 1:
 		_say("%s: «Дешевле только даром отдать. Не уступлю.»" % m.nm, 2.5)
 		return false
 	if roll < 0.0:
 		roll = randf()
 	if roll < 0.2 + 0.5 * m.mood:
-		p["disc"][id] = disc + 0.15
+		p["disc"][id] = disc + 0.05
 		m.mood = maxf(0.0, m.mood - 0.1)
 		_say("%s: «Эх, себе в убыток! Бери за %d.»" % [m.nm, _good_price(p, gi)], 2.5)
 		return true
@@ -8949,7 +8994,7 @@ func _demo_fair(kind: String) -> void:
 	match kind:
 		"trade":
 			hero.coins = 85
-			p["disc"]["axe"] = 0.15
+			p["disc"]["axe"] = 0.05
 			m.state = "watch"
 			m.cyc = 99.0
 			_open_trade(p)
@@ -10377,6 +10422,9 @@ func _hero_style() -> String:
 func _hero_dress() -> String:
 	if Bath.on and not net.swapped:
 		return "hero@bath"
+	var robe := Robe.now(self)
+	if robe != "":
+		return Dress.style(robe, "", _wearing("doppi"), Mask.on)
 	return Dress.style(dress.on, String(worn.get("body", "")), _wearing("doppi"), Mask.on)
 
 
