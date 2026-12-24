@@ -15,7 +15,7 @@ const Foes := preload("res://deep_foes.gd")
 # место: чья лавка, где она стоит, где вылезает дэв, где лежит кувшин вина. new — торговец, которого раньше не было
 const PLAN := {
 	"bazaar": {"name": "Зухра-опа", "stall": Vector2(45.0, 36.2), "hole": Vector2(39.5, 33.9), "wine": Vector2(38.0, 31.7)},
-	"mahalla": {"new": {"name": "Шашлычник Гулям", "style": "cook", "goods": ["samsa", "plov", "non"]}, "stall": Vector2(38.0, 25.0), "hole": Vector2(32.0, 25.0), "wine": Vector2(46.0, 22.5)},
+	"mahalla": {"new": {"name": "Шашлычник Гулям", "style": "cook", "goods": ["shashlik", "shurpa", "plov", "non"]}, "stall": Vector2(38.0, 25.0), "hole": Vector2(32.0, 25.0), "wine": Vector2(46.0, 22.5)},
 	"registan": {"new": {"name": "Книжник Сабир", "style": "elder", "goods": ["mini", "lagan", "chai"]}, "stall": Vector2(38.5, 28.4), "hole": Vector2(33.0, 27.4), "wine": Vector2(26.0, 21.5)},
 	"craft": {"new": {"name": "Гончар Мумин", "style": "smith", "goods": ["lagan", "kumgan", "pchak"]}, "stall": Vector2(27.0, 22.0), "hole": Vector2(22.0, 25.0), "wine": Vector2(19.0, 24.5)},
 	"shahizinda": {"name": "Водонос Хуршида", "stall": Vector2(36.6, 39.8), "hole": Vector2(31.6, 36.8), "wine": Vector2(28.6, 42.3)},

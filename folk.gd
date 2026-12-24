@@ -62,7 +62,7 @@ func _see(list: Array) -> void:
 			steam.append([at + Vector2(0, -34), "smoke" if nm == "tandir" else "plov"])
 		elif p["kind"] == "trade":
 			for id in p["goods"]:
-				if id in ["plov", "samsa", "non"]:
+				if id in ["plov", "samsa", "non", "shurpa", "lagman", "manty", "shashlik"]:
 					steam.append([at + Vector2(-26 + 26 * p["goods"].find(id), -46), "plov"])
 					break
 		elif p["kind"] == "grocery" and p.get("good", "") == "gosht":
