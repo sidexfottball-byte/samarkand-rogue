@@ -1,6 +1,7 @@
 extends RefCounted
 # Обучение: в первом забеге подсказки по одной. Сделал действие — появляется следующая.
 # Backspace пропускает всё. Показывается один раз: в сохранении остаётся отметка.
+# Остальному учат уроки Ходжи Салима (school.gd) и советы в городе (tips.gd).
 
 const STEPS := [
 	["lair", "walk", "Пройдись: W A S D"],
@@ -13,6 +14,7 @@ const STEPS := [
 ]
 const GOAL_TIME := 20.0   # последняя подсказка висит столько секунд
 
+var tips = preload("res://tips.gd").new()     # советы в городе, по одному
 var enabled := false      # в тестах и на снимках обучения нет
 var done := false
 var step := 0
@@ -24,7 +26,7 @@ var legacy := false       # начал играть до уроков: их ем
 
 
 func data() -> Dictionary:
-	return {"done": done, "step": step, "school": schooled, "legacy": legacy}
+	return {"done": done, "step": step, "school": schooled, "legacy": legacy, "tips": tips.data()}
 
 
 func restore(d) -> void:
@@ -34,6 +36,7 @@ func restore(d) -> void:
 	step = clampi(int(d.get("step", 0)), 0, STEPS.size() - 1)
 	schooled = bool(d.get("school", false))
 	legacy = bool(d.get("legacy", not d.has("school") and int(d.get("step", 0)) > 0))
+	tips.restore(d.get("tips"), done or schooled or legacy or step > 0)
 
 
 # шаг, который сейчас на экране; "" — ничего не показываем
@@ -94,6 +97,7 @@ func finish(g) -> void:
 
 
 func update(g, dt: float) -> void:
+	tips.update(g, dt)
 	if not enabled or done or g.school.active:
 		return
 	# вышел на дело, не дочитав про логово: переходим к подсказкам на улице
@@ -143,6 +147,7 @@ func update(g, dt: float) -> void:
 
 
 func draw(g, c) -> void:
+	tips.draw(g, c)
 	if current(g) == "" or (g.mode == "play" and (g.hero.trade != null or g.title_t > 0.0)):
 		return
 	var f := ThemeDB.fallback_font

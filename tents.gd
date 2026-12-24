@@ -209,7 +209,7 @@ static func land(g) -> void:
 	if t["n"] > MOST:
 		_tear(g, t)
 		return
-	if not told:
+	if not told and not g.tutor.tips.live(g):
 		told = true
 		g._say("Навес пружинит. Держи, куда лететь. Пробел у самого навеса: выше и дальше.", 5.0)
 	_spring(g, t, l.get("boost", false))

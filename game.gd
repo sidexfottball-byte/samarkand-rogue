@@ -830,7 +830,9 @@ func _ready() -> void:
 		Strangers.restore({})                    # общие для всех сцен числа: новая игра начинает с нуля
 		if net.guest():
 			net.dress(self)
+			tutor.tips.visit()
 		else:
+			tutor.tips.begin()
 			_load_save()
 	for a in OS.get_cmdline_user_args():
 		if a == "--lair":
@@ -6431,6 +6433,8 @@ func _draw_marks() -> void:
 	net.draw_over(self, c)
 	if lvl.key == "school" and mode == "play":
 		school.draw_marks(self, c)
+	elif mode == "play":
+		tutor.tips.draw_mark(self, c)
 	# метки тревоги и имена: под подсказкой, а не поверх
 	for e: Enemy in enemies:
 		if not e.dead and _in_view(e.pos):
