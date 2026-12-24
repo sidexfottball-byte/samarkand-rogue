@@ -100,6 +100,12 @@ func _step(line: String) -> void:
 					await _run(0.05)
 		"feast":     # feast id — вор ест это сейчас
 			g._eat(w[1], false)
+		"rope":      # rope место[,край] — встать у лестницы каната
+			var q := w[1].split(",")
+			for i in g.Ropes.by:
+				if g.Ropes.LIST[i][0] == q[0]:
+					g.hero.pos = g.Ropes.foot(g.Ropes.by[i], int(q[1]) if q.size() > 1 else 0) + Vector2(0, 4)
+					g.cam_f = g.hero.pos - Vector2(640, 380)
 		"stand": g.hero.face = deg_to_rad(float(w[1]))
 		"thief": g.Bath.risk = w[1] == "1"      # thief 1 — к узелку вора подойдут
 		"anger": g.Scandal.now["t"] = 99.0      # терпение у обиженного кончилось

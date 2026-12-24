@@ -6,7 +6,7 @@ extends RefCounted
 const Lanes := preload("res://lanes.gd")
 const Lvl := preload("res://level.gd")
 const TS := 48.0
-const PROTO := 16              # поменялись письма: поднять, старые копии не войдут
+const PROTO := 17              # поменялись письма: поднять, старые копии не войдут
 static var port := 27431       # игра (ENet); проверки берут другие, чтобы идти рядом
 static var seek_port := 27432  # «есть кто?» от друга
 const RATE := 0.05             # своя поза уходит 20 раз в секунду
@@ -17,7 +17,7 @@ const FLOOD := 300             # больше писем в секунду че�
 const BAD_MAX := 20
 const QUIET := 8.0             # столько друг может молчать: дальше считаем, что его нет
 enum {OFF, HOST, GUEST}
-enum Msg {HELLO = 1, WELCOME, REFUSE, READY, POSE, PROP, THING, HOME, CELL, MEN, STRIKE, REACH, NOISE, SHOT, DEN, ASK, GIVE, RESCUE, ROOM, SPARK, YARD, LIFE, DEED, BOSS}
+enum Msg {HELLO = 1, WELCOME, REFUSE, READY, POSE, PROP, THING, HOME, CELL, MEN, STRIKE, REACH, NOISE, SHOT, DEN, ASK, GIVE, RESCUE, ROOM, SPARK, YARD, LIFE, DEED, BOSS, ROPE}
 enum Why {NONE, VERSION, BUSY, CLOSED}
 enum Place {STREET, HOUSE, DEEP, LAIR, AWAY, JAIL}
 const DIFFS := ["pickpocket", "shadow", "base"]
@@ -63,6 +63,7 @@ var show = preload("res://net_show.gd").new(self)        # движения др
 var acts = preload("res://net_acts.gd").new(self)        # супер, выстрелы, пинок и боль друга
 var life = preload("res://net_life.gd").new(self)        # люди в скандале, их слова, брошенное копьё, баня и мухи
 var boss = preload("res://net_boss.gd").new(self)        # зал босса на двоих
+var ropes = preload("res://net_ropes.gd").new(self)      # канаты между крышами
 var me = null                      # свой вор, пока на его месте чужой
 var swapped := false               # сейчас на месте своего вора стоит чужой
 var world = preload("res://net_world.gd").new(self)      # общие вещи, дома и утро
@@ -502,6 +503,7 @@ func _read(g, peer: ENetPacketPeer, data: PackedByteArray) -> void:
 					there = true
 					world.catch_up(g)
 					men.catch_up(g)
+					ropes.catch_up(g)
 					peer.set_timeout(32, 6000, 12000)
 					news = "%s пришёл в город." % friend_name
 			Msg.POSE:
@@ -544,6 +546,8 @@ func _read(g, peer: ENetPacketPeer, data: PackedByteArray) -> void:
 				good = there and life.on_life(g, l)
 			Msg.BOSS:
 				good = there and boss.on_boss(g, l)
+			Msg.ROPE:
+				good = there and ropes.on_rope(g, l)
 	if not good:
 		_blame(peer, 1)
 
@@ -940,7 +944,7 @@ func draw_over(g, c: CanvasItem) -> void:
 	as_ghost(g, func(): g.Feats.Art.marks(g, c))
 	var f := ThemeDB.fallback_font
 	var w := f.get_string_size(friend_name, HORIZONTAL_ALIGNMENT_LEFT, -1, 15).x
-	g._ink(c, f, ghost.pos + Vector2(-w * 0.5, -104 if ghost.ride == null else -216), friend_name, HORIZONTAL_ALIGNMENT_LEFT, -1.0, 15, Color("7ee0ff"))
+	g._ink(c, f, ghost.pos + Vector2(-w * 0.5, (-104 if ghost.ride == null else -216) - (ghost.rope["up"] if ghost.rope != null else 0.0)), friend_name, HORIZONTAL_ALIGNMENT_LEFT, -1.0, 15, Color("7ee0ff"))
 
 
 # строка под часами: где друг. Стрелку к нему рисует _draw_way

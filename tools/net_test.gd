@@ -358,6 +358,14 @@ func _hall_guest() -> void:
 	await load("res://tools/net_hall.gd").new(self).guest()
 
 
+func _rope_host() -> void:
+	await load("res://tools/net_rope.gd").new(self).host()
+
+
+func _rope_guest() -> void:
+	await load("res://tools/net_rope.gd").new(self).guest()
+
+
 func _halls_host() -> void:
 	await load("res://tools/net_hall.gd").new(self).film()
 

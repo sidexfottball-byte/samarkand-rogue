@@ -76,11 +76,12 @@ func write(g, s: StreamPeerBuffer) -> void:
 	s.put_u16(maxi(0, things(g).find(hand[0])))
 	s.put_u8(clampi(roundi(float(hand[1]) * 255.0), 0, 255))
 	s.put_u8(clampi(roundi(h.charge / FULL * 255.0), 0, 255))
+	net.ropes.write(h, s)
 
 
 # прочесть и проверить; пусто — письмо испорчено
 func read(g, l) -> Dictionary:
-	var q := {"n": l.u8(), "frame": l.u8(), "bits": l.u16(), "thing": l.u16(), "part": l.u8() / 255.0, "charge": l.u8() / 255.0 * FULL}
+	var q := {"n": l.u8(), "frame": l.u8(), "bits": l.u16(), "thing": l.u16(), "part": l.u8() / 255.0, "charge": l.u8() / 255.0 * FULL, "rope": net.ropes.read(l)}
 	return q if l.ok and q["n"] < moves().size() and q["thing"] < things(g).size() else {}
 
 
@@ -106,6 +107,7 @@ func put(g, h, got: Dictionary) -> void:
 	if was.has("look"):
 		q["look"] = was["look"]
 	h.show = q
+	net.ropes.put(h, got["rope"])
 	h.kick_t = 0.1 if move == "kick" else 0.0
 	h.td_t = 0.1 if move == "takedown" else 0.0
 	h.charge = got["charge"]

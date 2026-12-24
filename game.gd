@@ -271,7 +271,7 @@ const CIV_STYLES := ["merchant", "smith", "cook", "elder", "trader_w", "citizen"
 const UPGRADES := [
 	{"id": "hp", "name": "Стёганый чапан", "who": "Портниха с Сиаба", "desc": "Ватный халат держит удар: +1 сердце за уровень.", "costs": [60, 140, 260]},
 	{"id": "quiet", "name": "Мягкие ичиги", "who": "Сапожник из махалли", "desc": "Сапожки из мягкой кожи: шаги и перекат тише на 20% за уровень.", "costs": [50, 120, 220]},
-	{"id": "wind", "name": "Пояс канатоходца", "who": "Канатоходец с площади", "desc": "Дыхание возвращается на 15% быстрее за уровень: чаще рывок и сальто.", "costs": [40, 90, 170]},
+	{"id": "wind", "name": "Пояс канатоходца", "who": "Канатоходец с площади", "desc": "Дыхание возвращается на 15% быстрее за уровень: чаще рывок и сальто. И на канате бегом держишься дольше.", "costs": [40, 90, 170]},
 	{"id": "edge", "name": "Точильный камень", "who": "Точильщик с базара", "desc": "Украденное оружие служит на 30% дольше за уровень.", "costs": [70, 160]},
 	{"id": "picks", "name": "Отмычки мастера", "who": "Старый взломщик Юсуф", "desc": "Зелёная зона замка шире, и одна лишняя попытка за уровень.", "costs": [60, 150]},
 	{"id": "fingers", "name": "Ловкие пальцы", "who": "Фокусник с площади", "desc": "Крадёшь на 20% быстрее, кошельки дают +5 монет за уровень.", "costs": [70, 170]},
@@ -290,6 +290,7 @@ const Town := preload("res://town.gd")
 const Caravan := preload("res://caravan.gd")
 const Koksaray := preload("res://koksaray.gd")
 const Tricks := preload("res://tricks.gd")
+const Ropes := preload("res://ropes.gd")     # канаты между крышами
 const Leaps := preload("res://leaps.gd")
 const Parkour := preload("res://parkour.gd")
 const Torch := preload("res://torch.gd")
@@ -405,6 +406,7 @@ class Hero:
 	var blood := 0          # руна крови: копится до лечения
 	var calm := 1.0         # дар джинна: тихий шаг до конца вылазки
 	var ride = null         # бежит по крышам или скользит по канату сам (tricks.gd)
+	var rope = null         # где он на канате (ropes.gd); у друга по сети собран из письма
 	var fresh := false      # выспался на тахте: дышится легче
 	var weapon = null
 	var coins := 0
@@ -1518,6 +1520,7 @@ func _load_district() -> void:
 	hero.carry = null
 	hero.hide = null
 	hero.ride = null
+	hero.rope = null
 	hero.crowd = false
 	hero.sell = null
 	hero.pos = first * TS
@@ -3189,6 +3192,7 @@ func _update_play(dt: float) -> void:
 	if town != null:
 		Places.update(self, dt)
 		Strangers.update(self, dt)
+		Ropes.update(self, dt)
 		Band.update(self, dt)
 		Fest.update(self, dt)
 		night.update(self, dt)
@@ -4351,6 +4355,8 @@ func _use_weapon() -> void:
 func _hurt_enemy(e: Enemy, dmg: int, dir: Vector2, stun: float) -> void:
 	if e.job.has("ward") and e.job["ward"].call(self, e):
 		return
+	if e.job.has("rope") and Ropes.struck(self, e):
+		return
 	if _is_civ(e):
 		_hurt_civ(e, dmg, dir, stun)
 		return
@@ -4461,6 +4467,8 @@ func _hurt_hero(dmg: int, from: Vector2, shield := true) -> void:
 		net.men.hurt(self, dmg, from)      # достали друга: что с ним стало, решит его игра
 		return
 	if h.inv_t > 0.0 or h.dead or _in_cover() or Leaps.Walls.safe(self, from):
+		return
+	if h.rope != null and Ropes.sway(self, from):
 		return
 	if GolemRide.on(h):
 		GolemRide.shield(self, dmg, from)
@@ -5443,8 +5451,11 @@ func _vision(e: Enemy) -> float:
 		vis *= 1.2
 	if Torch.lit(hero) and _sun_here() < 0.5:
 		vis *= 1.35          # огонь в темноте видно издалека
+	var above := Ropes.aloft(hero)
+	if above:
+		vis *= Ropes.SEEN        # вор на канате: наверх смотрят редко
 	var rng := _sight(e) * vis
-	var near := d < 80.0
+	var near := d < 80.0 and not above
 	var ang := _angle_diff(e.face, to.angle())
 	if near and ang > 2.5 and hero.sneaking:
 		return 0.0
@@ -5467,6 +5478,11 @@ func _update_enemy(e: Enemy, dt: float) -> void:
 		e.kb *= maxf(0.0, 1.0 - dt * 10.0)
 	if e.dead:
 		e.dead_t += dt
+		return
+	if e.job.has("soaked"):
+		Ropes.tick(self, e, dt)
+	if e.job.has("rope"):
+		Ropes.guard(self, e, dt)      # на канате своя жизнь
 		return
 	e.cd = maxf(0.0, e.cd - dt)
 	e.moving = false
@@ -5660,6 +5676,8 @@ func _follow(e: Enemy, target: Vector2, speed: float, dt: float) -> bool:
 func _update_chase(e: Enemy, dt: float, see: float) -> void:
 	if e.chase_p2:
 		_update_chase_p2(e, dt)
+		return
+	if hero.rope != null and Ropes.hunt(self, e, dt):
 		return
 	var to := hero.pos - e.pos
 	var d := to.length()
@@ -6349,6 +6367,8 @@ func _draw_marks() -> void:
 	_draw_strikes()
 	runes.draw_over(self, c)
 	Strangers.draw_over(self, c)
+	if town != null and not houses.on:
+		Ropes.draw_over(self, c)
 	Fest.draw_over(self, c)
 	night.draw_over(self, c)
 	Weak.draw(self, c)
@@ -6443,6 +6463,8 @@ func _cone_edge(e: Enemy, half: float, rng: float) -> PackedVector2Array:
 
 
 func _draw_cone(e: Enemy) -> void:
+	if e.job.has("rope") or e.job.has("bogged"):
+		return
 	var half := _fov_half(e)
 	var rng := _sight(e)
 	# стоящий смотрит туда же: край не пересчитываем. У идущего раз в три кадра, между ними конус едет с ним
@@ -6470,6 +6492,10 @@ func _draw_cone(e: Enemy) -> void:
 
 func _draw_mark(e: Enemy) -> void:
 	var p := e.pos + Vector2(0, -92 - (sin(e.t * 8.0) * 3.0 if e.state == "chase" else 0.0))
+	if e.job.has("rope"):
+		p.y -= e.job["rope"]["up"]
+	elif e.job.has("bogged") and e.job["soaked"][0] == "hay":
+		p.y -= 32.0
 	if e.state == "chase":
 		world_top.draw_rect(Rect2(p.x - 5, p.y - 14, 12, 28), Color("14101c"))
 		world_top.draw_rect(Rect2(p.x - 3, p.y - 12, 8, 17), Color("ff4a3a"))
@@ -6638,6 +6664,8 @@ func _hero_pose(style: String) -> Array:
 	elif h.faint_t > 0.0:
 		anim = "die"
 		frame = 2 if h.faint_t > 0.4 else 1
+	elif h.rope != null:
+		return Ropes.pose(h)
 	elif h.cover_t > 0.0:
 		anim = "die"
 		frame = 2
@@ -6724,6 +6752,9 @@ func _draw_hero() -> void:
 		return   # на голове голема: рисуется вместе с ним (golem_ride.gd)
 	if h.ride != null and h.ride.get("how", "") == "hang":
 		Vaults.draw_hang(self)      # висит на краю или на перекладине
+		return
+	if h.rope != null and not h.dead:
+		Ropes.draw_hero(self)
 		return
 	var style := _hero_style()
 	var face := h.face
@@ -7014,6 +7045,11 @@ func _draw_enemy(e: Enemy) -> void:
 	var c := world
 	if e.job.has("draw"):
 		e.job["draw"].call(self, e)
+		return
+	if e.job.has("rope") and not e.dead:
+		Ropes.draw_guard(self, e)
+		return
+	if e.job.has("bogged") and not e.dead and Ropes.draw_bogged(self, e):
 		return
 	if e.type == "hound":
 		_draw_hound(e)
@@ -8949,7 +8985,7 @@ func _demo_fair(kind: String) -> void:
 # Толпа: днём стоишь или крадёшься среди двух и больше прохожих — стража не различает. Кража или удар выдают.
 
 func _hero_hidden() -> bool:
-	return (hero.hide != null and hero.hide["phase"] == "inside") or hero.crowd or hero.cover_t > 0.0 or hero.ride != null and not GolemRide.on(hero)
+	return (hero.hide != null and hero.hide["phase"] == "inside") or hero.crowd or hero.cover_t > 0.0 or hero.ride != null and hero.rope == null and not GolemRide.on(hero)
 
 
 func _in_cover() -> bool:
@@ -11232,6 +11268,7 @@ func _leave_everything() -> void:
 	hero.claim = null
 	hero.hide = null
 	hero.ride = null
+	hero.rope = null
 	hero.crowd = false
 	hero.roll_t = 0.0
 	hero.atk_t = 0.0
