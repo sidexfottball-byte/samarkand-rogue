@@ -135,4 +135,11 @@ static func run(g) -> String:
 	S.restore()
 	M.restore()
 	g.live = false
+	# никто в игре не клянётся: правило в STYLE.md
+	for name in DirAccess.get_files_at("res://"):
+		if name.ends_with(".gd"):
+			var text := FileAccess.get_file_as_string("res://" + name).to_lower()
+			for word in ["клян", "клятв", "ей-богу", "ей богу", "вот те крест"]:
+				if word in text:
+					bad.append("клятва в %s: %s" % [name, word])
 	return "scandal ok=%s %s" % [str(bad.is_empty()), " | ".join(bad.slice(0, 8))]

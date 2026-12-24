@@ -11,13 +11,14 @@ const Places := preload("res://places.gd")
 const Strangers := preload("res://strangers.gd")
 const Talk := preload("res://talk.gd")
 const Arcs := preload("res://boss_arcs.gd")
+const Looks := preload("res://boss_looks.gd")
 const W := 22
 const H := 12
 const LIST := {
 	"bazaar": {"hall": "Дом менялы", "name": "Меняла Абдулла-бай", "style": "changer", "wid": "mace", "armed": false, "hp": 16, "at": Vector2(20.5, 11.3), "floor": "planks",
 		"cry": "Моё серебро! Нукер, держи вора!", "use": "Раскрыть двойную книгу на столе"},
 	"registan": {"hall": "Караульня", "name": "Начальник ночной стражи", "style": "captain", "wid": "sabre", "armed": true, "hp": 22, "at": Vector2(59.4, 18.3), "floor": "tile",
-		"cry": "Сам пришёл. Удобно.", "use": "Показать приказ с печатью"},
+		"cry": "Рычит. На шее ключи и фонарь.", "beast": true, "use": "Показать приказ с печатью"},
 	"slums": {"hall": "Берлога атамана", "name": "Атаман Кара-Буран", "style": "bandit", "wid": "sabre", "armed": true, "hp": 20, "at": Vector2(30.8, 18.3), "floor": "clay",
 		"cry": "Один? Ко мне? Уважаю. Режь его!", "use": "Высыпать утаённую долю"},
 	"observatory": {"hall": "Зал звездочёта", "name": "Звездочёт эмира", "style": "elder", "wid": "dagger", "armed": false, "hp": 16, "at": Vector2(40.0, 4.3), "floor": "marble",
@@ -114,6 +115,8 @@ static func _knock(g, id: String, back: Vector2) -> void:
 		go(g, id, back)
 		return ""}, {"t": "Не сейчас", "act": func(): return ""}]
 	var hint := "За дверью %s." % (b["name"] if id == "palace" else b["name"][0].to_lower() + b["name"].substr(1))
+	if b.get("beast", false):
+		hint += " Говорят, это не человек."
 	if Vaults.got.has(id):
 		hint += " %s при тебе: можно хитростью." % Vaults.SETS[id]["what"]
 	elif lost.get(id, 0) > 0 or beaten.is_empty():
@@ -165,6 +168,7 @@ static func enter(g) -> void:
 	e.job = {"brain": brain, "ward": ward, "end": end, "draw": draw_boss, "big": true, "bossy": true}
 	F["e"] = e
 	F["full"] = e.hp
+	Looks.warm(key)
 	match key:
 		"bazaar": _set_bazaar(g)
 		"registan": _set_registan(g)
@@ -174,7 +178,9 @@ static func enter(g) -> void:
 	_decor(g, key)
 	g._bake_light()
 	_exit(g, false)
-	g._say(b["name"] + ": «" + b["cry"] + "»", 4.0)
+	g._say(b["name"] + (". " + b["cry"] if b.get("beast", false) else ": «" + b["cry"] + "»"), 4.0)
+	if b.get("beast", false):
+		g._sfx("roar", e.pos, 0.0)
 	g._sfx("bars", null, 0.0)
 
 
@@ -446,6 +452,8 @@ static func brain(g, e, dt: float) -> void:
 	if F["step"] == "rest":
 		e.face = lerp_angle(e.face, to.angle(), minf(1.0, dt * 3.0))
 		if F["st"] > F["rest"]:
+			F["howls"] = false
+			F["blow"] = ""
 			_to("walk")
 		return
 	# половина жизни: вторая повадка
@@ -467,6 +475,7 @@ static func brain(g, e, dt: float) -> void:
 
 
 static func _rest(t: float) -> void:
+	F["sniffs"] = false
 	F["rest"] = t
 	_to("rest")
 
@@ -483,13 +492,15 @@ static func _turn(g, e) -> void:
 			word = "Нукеры! Все сюда!"
 			_call_men(g, 2, "guard", "spear")
 		"registan":
-			word = "Гасите свет. Посмотрим, кто тут тень."
+			word = "Воет, и светильники гаснут"
+			F["howls"] = true
 			_dark(g, true)
 		"slums":
 			word = "Братва, наружу!"
 			_call_men(g, 2, "bandit", "dagger")
 		"observatory":
 			word = "Небо, упади!"
+			F["howls"] = true
 		"palace":
 			word = "Стража! Щиты!" if F["phase"] == 2 else "Теперь ты увидишь Зулмат, тьму."
 			if F["phase"] == 2:
@@ -498,7 +509,7 @@ static func _turn(g, e) -> void:
 				_dark(g, true)
 				_shades(g, e)
 	g._float(word, e.pos + Vector2(-90, -130), Color("ff9a6a"))
-	g._say("%s: «%s»" % [F["name"], word], 3.0)
+	g._say("%s: «%s»" % [F["name"], word] if not LIST[F["key"]].get("beast", false) else "%s. %s." % [F["name"], word], 3.0)
 	_rest(0.9)
 
 
@@ -589,7 +600,8 @@ static func _snuff(g, p: Dictionary, k: int) -> void:
 	l.w = 0.05
 	g.lamps[k] = l
 	g._bake_light()
-	g._float("Кто погасил?!", F["e"].pos + Vector2(-60, -130), Color("ffe08a"))
+	g._sfx("bark", F["e"].pos, 2.0)
+	g._float("Почуял темноту!", F["e"].pos + Vector2(-60, -130), Color("ffe08a"))
 	F["marks"] = []
 	F["lamp"] = k
 	_to("relight")
@@ -604,14 +616,19 @@ static func _captain(g, e, dt: float, to: Vector2) -> void:
 				l.w = 0.5 if F["dark"] > 0.0 else 1.0
 				g.lamps[F["lamp"]] = l
 				g._bake_light()
-				_dizzy(g, e, 2.0, "Возится с огнивом")
+				F["sniffs"] = true
+				_dizzy(g, e, 2.0, "Тычет фонарём в фитиль")
 		"walk":
-			_go(g, e, g.hero.pos, 128.0 if F["phase"] == 1 else 150.0, dt)
 			var far := to.length()
+			if far > 92.0 or not Looks.on("registan"):      # зверь большой: вплотную не лезет, чтобы вора было видно
+				_go(g, e, g.hero.pos, 128.0 if F["phase"] == 1 else 150.0, dt)
+			else:
+				e.moving = false
+				e.face = lerp_angle(e.face, to.angle(), minf(1.0, dt * 6.0))
 			if far < 112.0 and F["st"] > 0.35:
 				var d := to.normalized()
 				F["dir"] = d
-				mark(g, "cone", {"at": e.pos, "dir": d, "len": 128.0, "half": 0.95, "max": 0.55, "done": func(m): _swing(g, e, d, m)})
+				mark(g, "cone", {"at": e.pos, "dir": d, "len": 128.0, "half": 0.95, "max": 0.55, "cry": "bark", "done": func(m): _swing(g, e, d, m)})
 				_to("cut")
 			elif far > 200.0 and F["st"] > 0.9:
 				var d := to.normalized()
@@ -624,7 +641,7 @@ static func _captain(g, e, dt: float, to: Vector2) -> void:
 						g._float("Глаза!", g.hero.pos + Vector2(-26, -110), Color("fff2b0"))})
 					_to("flash")
 				else:
-					mark(g, "line", {"at": e.pos, "dir": d, "len": 430.0, "wide": 58.0, "max": 0.65, "dmg": 0, "cry": "bow_draw"})
+					mark(g, "line", {"at": e.pos, "dir": d, "len": 430.0, "wide": 58.0, "max": 0.65, "dmg": 0, "cry": "roar"})
 					_to("aim")
 		"cut":
 			e.windup = maxf(0.0, 0.55 - F["st"])
@@ -634,7 +651,7 @@ static func _captain(g, e, dt: float, to: Vector2) -> void:
 					F["twice"] = true
 					var d := to.normalized()
 					F["dir"] = d
-					mark(g, "cone", {"at": e.pos, "dir": d, "len": 140.0, "half": 0.8, "max": 0.42, "done": func(m): _swing(g, e, d, m)})
+					mark(g, "cone", {"at": e.pos, "dir": d, "len": 140.0, "half": 0.8, "max": 0.42, "jaws": true, "done": func(m): _swing(g, e, d, m)})
 					_to("cut")
 				else:
 					F["twice"] = false
@@ -655,6 +672,7 @@ static func _captain(g, e, dt: float, to: Vector2) -> void:
 				F["hit"] = true
 				g._hurt_hero(1, e.pos)
 			if wall and F["st"] > 0.08:
+				F["sniffs"] = false
 				_dizzy(g, e, 2.4, "Влетел в столб!")
 			elif F["st"] > 0.72:
 				_rest(0.7)
@@ -748,7 +766,8 @@ static func _stargazer(g, e, dt: float, to: Vector2) -> void:
 				p["kind"] = "use"
 	match F["step"]:
 		"walk":
-			_go(g, e, at(g, 11.0, 5.6), 140.0, dt)
+			if _go(g, e, at(g, 11.0, 5.6), 140.0, dt):
+				e.moving = false
 			e.face = to.angle()
 			if F["st"] > 0.9:
 				F["n"] += 1
@@ -770,11 +789,13 @@ static func _stargazer(g, e, dt: float, to: Vector2) -> void:
 							g.shake = 0.15})
 					_to("stars")
 		"warm":      # тонкий луч показывает, откуда пойдёт
+			e.face = F["beam"]
 			if F["st"] > 0.8:
 				_to("beam")
 		"beam":
 			F["beam"] += dt * F["turn"] * (1.25 if F["phase"] == 1 else 1.7)
 			var d := Vector2.from_angle(F["beam"])
+			e.face = F["beam"]
 			if inside({"kind": "line", "at": e.pos + d * 34.0, "dir": d, "len": 900.0, "wide": 26.0}, g.hero.pos) and g._los(e.pos, g.hero.pos) and g.Leaps.lift(g.hero) < 24.0 and g.hero.inv_t <= 0.0 and not g.Suits.fireproof(g):
 				g._hurt_hero(1, e.pos)
 			for p in g.props:
@@ -1044,7 +1065,7 @@ static func _win(g, how: String) -> void:
 	g._sfx("good" if how == "trick" else "hero_down", null, 0.0)
 	var words: Array = {
 		"bazaar": ["Забирай, только жизнь оставь…", "Нукеры читают книгу. Нукеры снимают шапки менялы и уходят."],
-		"registan": ["Ключи… возьми ключи.", "Печать эмира. Слушаюсь. Смена сдана."],
+		"registan": ["Зверь лёг. Ключи звякнули о пол.", "Зверь обнюхал печать эмира, лёг и положил ключи к твоим ногам."],
 		"slums": ["Хорош… Улица твоя.", "Братва молча считает монеты. Потом смотрит на атамана."],
 		"observatory": ["Звёзды соврали…", "Луч дрогнул, согнулся и ударил в самого звездочёта."],
 		"palace": ["Добей или уходи, сын Данияла.", "Люстра прижала Зулмат-бека к полу. Перстень блестит у самой руки."]}[key]
@@ -1145,7 +1166,7 @@ static func draw_low(g, c: CanvasItem) -> void:
 	if not on(g):
 		return
 	if F["key"] in ["bazaar", "slums", "registan"]:
-		_rug(c, Rect2(at(g, 6.4, 3.2), Vector2(9.2, 6.6) * TS), {"bazaar": Color("1f5a4c"), "slums": Color("5c3a2c"), "registan": Color("27466e")}[F["key"]], F["key"] == "slums")
+		_rug(c, Rect2(at(g, 6.4, 3.2), Vector2(9.2, 6.6) * TS), {"bazaar": Color("1f5a4c"), "slums": Color("5c3a2c"), "registan": Color("8a5a3a")}[F["key"]], F["key"] == "slums")
 	if F["key"] == "palace":
 		c.draw_rect(Rect2(at(g, 9.4, 2.2), Vector2(3.2, 9.8) * TS), Color("6e1f26"))
 		c.draw_rect(Rect2(at(g, 9.55, 2.2), Vector2(2.9, 9.8) * TS), Color("8f2b30"))
@@ -1252,6 +1273,9 @@ static func _boss_body(g, e) -> void:
 	var c: CanvasItem = g.world
 	if F.is_empty():
 		return
+	if Looks.on(F["key"]) and F["step"] != "smoke":
+		Looks.draw(g, F, e)
+		return
 	if F["over"] != "" and F["st"] > 0.2:
 		# на коленях или под люстрой
 		Pix.shadow(c, e.pos + Vector2(0, -3), 26.0, 0.5)
@@ -1300,18 +1324,21 @@ static func draw_high(g, c: CanvasItem) -> void:
 	if F["key"] == "observatory" and F["step"] in ["warm", "beam"] and F["beam"] != -1.0:
 		var d := Vector2.from_angle(F["beam"])
 		var from: Vector2 = e.pos + Vector2(0, -40) + d * 20.0
+		var owl: bool = Looks.on("observatory")
+		if owl:      # голова опущена к самому полу: луч идёт прямо из глаз
+			from = Looks.eyes(e, F["beam"])
 		var far := 900.0
 		for k in range(2, 60):      # до стены или столба
 			var p: Vector2 = e.pos + d * k * 16.0
 			if g._blocked(p, 3.0) or not g._los(e.pos, p):
 				far = k * 16.0
 				break
-		var b: Vector2 = from + d * far
+		var b: Vector2 = from + d * far if not owl else e.pos + d * far + Vector2(0, -24)
 		var past: Array = F.get_or_add("past", [])
 		if F["step"] == "warm":
 			past.clear()
 		elif past.is_empty() or (past[-1][1] as Vector2).distance_to(b) > 1.0:
-			past.append([from + d * 14.0, b])
+			past.append([from + d * 14.0 if not owl else from.lerp(b, 0.12), b])
 			if past.size() > 26:
 				past.pop_front()
 		Arcs.glow(c, past)
@@ -1322,6 +1349,9 @@ static func draw_high(g, c: CanvasItem) -> void:
 			c.draw_line(from, b, Color(1.0, 0.8, 0.4, 0.7), 14.0)
 			c.draw_line(from, b, Color(1, 1, 0.9), 5.0)
 			c.draw_circle(b, 16.0 + 4.0 * sin(g.time * 30.0), Color(1.0, 0.8, 0.4, 0.6))
+			if owl:
+				c.draw_circle(from, 17.0 + 2.0 * sin(g.time * 26.0), Color(1.0, 0.85, 0.45, 0.45))
+				c.draw_circle(from, 8.0, Color(1, 1, 0.9, 0.9))
 	if F["key"] == "palace":
 		var a: Vector2 = F["lamp_at"]
 		var up: float = lerpf(-250.0, 0.0, F["lamp_up"])

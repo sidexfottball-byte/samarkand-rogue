@@ -165,6 +165,31 @@ static func _trick(key: String) -> void:
 	_finish(key, "trick")
 
 
+# у каждого чудища на каждый шаг боя есть своё снятое движение
+static func _looks() -> void:
+	var L = B.Looks
+	var was: bool = L.Pix.Hero3D.on
+	L.Pix.Hero3D.on = true
+	for key: String in L.KIND:
+		_enter(key)
+		var F: Dictionary = B.F
+		var e = F["e"]
+		for step in ["walk", "rest", "dizzy", "cut", "flash", "aim", "dash", "warm", "beam", "stars", "slash", "lunge", "behind", "turn"]:
+			for flags: Dictionary in [{}, {"twice": true, "sniffs": true, "howls": true}]:
+				for run in [false, true]:
+					F["step"] = step
+					F["st"] = 0.3
+					F.merge({"twice": false, "sniffs": false, "howls": false}, true)
+					F.merge(flags, true)
+					e.moving = run
+					var p: Array = L.pose(g, F, e)
+					_ok("движение %s %s %s" % [key, step, p[0]], L.Mob.strip(L.KIND[key], p[0]) != null)
+		F["over"] = "force"
+		_ok("лежит " + key, L.Mob.strip(L.KIND[key], L.pose(g, F, e)[0]) != null)
+		F["over"] = ""
+	L.Pix.Hero3D.on = was
+
+
 # дуга своя у каждого и ровно по красной отметке, у рывка есть хвост
 static func _arcs() -> void:
 	var Arcs = B.Arcs
@@ -228,6 +253,9 @@ static func run(game) -> String:
 	seed(5)
 	g.hero.pets = []
 	_arcs()
+	g._new_run()
+	g.mode = "play"
+	_looks()
 	g._new_run()
 	g.mode = "play"
 	seed(5)

@@ -61,6 +61,9 @@ const LOOK := {
 	"claw": ["fff4e0", "e0c8a8", "8a4a40", "7a5a48", 24.0, 0.0, 0.0, {"split": 3.0, "grain": FINE}],
 	# боссы (boss_arcs.gd): кошель на золотой цепи, холодная сабля стражи, рваный клинок атамана, звёзды, вязь эмира и её тень
 	"boss_purse": ["fff6c4", "f0b83c", "8a4a1c", "c88a34", 42.0, 7.0, 0.62, {"trait": 4, "grain": CLOD}],
+	"boss_hound": ["fff4dc", "a89cc8", "2a2148", "3a2c5a", 40.0, 0.0, 0.0, {"split": 4.0, "grain": FINE}],
+	"boss_fang": ["fff8e8", "e8c8a0", "6a2430", "4a1a24", 24.0, 0.0, 0.0, {"split": 3.0, "grain": FINE}],
+	"run_hound": ["ffd890", "7a6ca8", "2a2148", "1c1630", 62.0, 0.0, 0.0, {"split": 3.0}],
 	"boss_captain": ["fff0d8", "8fa8d4", "34386a", "2a2c4a", 34.0, 0.0, 0.0, {"trait": 5}],
 	"boss_ataman": ["ffdcae", "dc5c38", "6a1a2c", "4a1a24", 31.0, 0.0, 0.0, {"split": 2.0, "grain": FINE}],
 	"boss_star": ["fffbe0", "8fa4ff", "2c2a78", "40308a", 30.0, 0.0, 0.0, {"trait": 3, "gem": "fff2b8"}],

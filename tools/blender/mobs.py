@@ -2,7 +2,7 @@
 # Снимаются со всех пяти сторон; джинн и куча костей — только спереди. zoom — во сколько раз крупнее человека.
 import numpy as np
 from math import sin, cos, pi
-import body, moves, golem as brick
+import body, moves, golem as brick, beasts
 from body import Mesh, rgb, unit, v3, rx, ry, rz, INK, GOLD, HEAD, HAIRS, TORSO, SASH, ARM_R, ARM_L, LEG_R, LEG_L
 from people import tone, HAT, BEARD, GEAR
 GLOW = 15                                                             # светится само: тени не ложатся
@@ -355,5 +355,7 @@ MOBS = {
     "horse": (horse, 1.18, 96, 100, 12, FIVE, {"walk": 8, "idle": 6}),
     "camel": (camel, 1.12, 84, 84, 14, FIVE, {"walk": 8, "idle": 6, "lie": 6} | {"load%d" % q: 4 for q in range(6)}),
     "sheep": (sheep, 1.0, 44, 40, 7, FIVE, {"walk": 8, "idle": 4, "graze": 6}),
+    "owl": (beasts.owl, 1.24, 304, 176, 24, FIVE, beasts.OWL),
+    "hound": (beasts.hound, 1.3, 200, 156, 34, FIVE, beasts.MOVES),
     "kite": (kite, .8, 40, 60, 5, ["down"], {"soar": 8}),
 }

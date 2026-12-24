@@ -5,7 +5,7 @@ extends RefCounted
 #   rush   рывок: хвост клинка за спиной и росчерк вокруг
 #   fly    мешок или звезда в полёте
 #   glow   веер жара за лучом звездочёта
-const OF := {"bazaar": "boss_purse", "registan": "boss_captain", "slums": "boss_ataman", "observatory": "boss_star", "palace": "boss_emir"}
+const OF := {"bazaar": "boss_purse", "registan": "boss_hound", "slums": "boss_ataman", "observatory": "boss_star", "palace": "boss_emir"}
 const TOUCH := 60.0                 # рывок задевает на 46–48 точек плюс сам вор
 
 
@@ -28,6 +28,11 @@ static func swing(g, e, key: String, m: Dictionary) -> void:
 	var reach: float = m["len"]
 	var span: float = m["half"] * 2.0
 	var side := 1.0 if cos(a) >= -0.01 else -1.0
+	if m.get("jaws", false):        # челюсти: сверху и снизу навстречу
+		sm.chop(g, e, "boss_fang", reach, a, span, 0.24, 34.0)
+		sm.rise(g, e, "boss_fang", reach, a, span, 0.24, 34.0)
+		e.cut += 1
+		return
 	match sm.form(e):
 		"back": sm.swing(g, e, kind, reach, a, span, -side, 0.24, 30.0)
 		"chop": sm.chop(g, e, kind, reach, a, span, 0.27, 30.0)
