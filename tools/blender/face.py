@@ -96,9 +96,11 @@ def features(img, face, R, z, a, part, spot, VIEW, W, H):
     seen = []
     for n, (p, d) in enumerate(face["eyes"]):
         p2, d2 = R @ p, R @ d
-        if d2.dot(VIEW) < .12: continue
+        if d2.dot(VIEW) < (.12 if fwd[2] > -.1 else 0): continue
         x, y = at(p)
-        if not (0 <= x < W and 0 <= y < H) or not a[y, x] or z[y, x] > p2.dot(VIEW) + (3.0 if part[y, x] != body.HEAD else 6.5): continue
+        for _ in range(2):                                                   # край лица: шаг внутрь, а не пропавший глаз
+            if q == 0 and fwd.dot(VIEW) > -.05 and 0 <= x < W and 0 <= y < H and not a[y, x]: x += 1 if hx > x else -1
+        if not (0 <= x < W and 0 <= y < H) or not a[y, x] or z[y, x] > p2.dot(VIEW) + ((99.0 if q == 0 and fwd[2] < -.1 else 5.0) if part[y, x] == body.HAIRS else 3.0 if part[y, x] != body.HEAD else 9.5 if q == 0 and fwd[2] < -.1 else 6.5): continue
         seen.append((x, y, p2))
     if not seen: return
     seen.sort(key=lambda e: e[0]); face_x = at(face["nose"][0])[0]
@@ -110,13 +112,17 @@ def features(img, face, R, z, a, part, spot, VIEW, W, H):
             lefty = x < face_x if pose == 0 or q else left
             rows, dx, flip = (EYE_L if lefty else EYE_R), (-2 if lefty else -1), False
         w = len(rows[0]); dy = -2 if w == 4 else -1
+        if w == 2 and q == 0 and fwd[2] < -.1:                                 # голова опущена, край чёлки ходит по глазу: берём ближнее место на коже
+            def room(o): return sum(0 <= x + o[0] + i < W and 0 <= y + o[1] + j < H and part[y + o[1] + j, x + o[0] + i] == body.HEAD for j in (-1, 0, 1) for i in (0, -1 if flip else 1))
+            o = max(((0, 0), (0, 1), (1 if left else -1, 0), (1 if left else -1, 1), (0, 2)), key=room)
+            if room(o) > room((0, 0)): x, y = x + o[0], y + o[1]
         if flip: dx = 1 - w - dx + (0 if not (prof or far) else 0)
         if face["blink"]: rows = SHUT if w == 4 else ("..", "..", "aa")
         near = np.abs(z - p2.dot(VIEW)) < 7.5
         spotted = part[max(0, y - 1):y + 2, max(0, x - 1):x + 2] == body.HAIRS
         if spotted.mean() > .3: near = near & (part == body.HEAD)            # голова опущена, чёлка легла на глаз: поверх волос не рисуем
         stamp(x, y, rows, a & near, dx, dy, flip)
-        if w == 4 and fwd[2] > -.25 and not (face["blink"] and q):                                         # смотрит в пол: брови ушли под чёлку
+        if w == 4 and fwd[2] > (-.15 if face["blink"] else -.25) and not (face["blink"] and q):                                         # смотрит в пол: брови ушли под чёлку
             stamp(x, y, ("FEEE" if rows is EYE_L or lefty else "EEEF", "jhhj", "CBBC" if lefty else "CCCD"), a & near & skin, dx, dy - 3)
         if w == 4: stamp(x, y, ("rRr",), a & near & (part == body.HEAD), dx - (1 if rows is EYE_L or lefty else -2), dy + 4)
         elif prof: stamp(x, y, ("hhh",), a & near & skin, dx - (0 if flip else 1), dy - 2)
