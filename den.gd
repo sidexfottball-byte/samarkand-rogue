@@ -612,6 +612,10 @@ func _draw_prompt(g, c, o: Dictionary) -> void:
 	x = clampf(x, off.x + 8.0, off.x + 1272.0 - width)
 	if g.mode == "lair" and width < FLOOR.end.x + 40.0:
 		x = clampf(x, 4.0, FLOOR.end.x + 44.0 - width)      # за стеной темно: подсказка держится в комнате
+	# подсказка не закрывает вору лицо: если легла на голову, поднимается выше неё
+	var me: Vector2 = g.hero.pos if g.mode == "play" else pos
+	if Rect2(x, top, width, height).intersects(Rect2(me + Vector2(-20, -72), Vector2(40, 56))):
+		top = maxf(off.y + 4.0, me.y - 78.0 - height)
 	c.draw_rect(Rect2(x, top, width, height), Color(0.04, 0.03, 0.08, 0.9))
 	c.draw_rect(Rect2(x, top, width, height), Color(0.96, 0.8, 0.5, 0.7), false, 2.0)
 	c.draw_string(f, Vector2(x + 9, top + 20), line, HORIZONTAL_ALIGNMENT_LEFT, -1, 17, Color("ffe9a0"))
