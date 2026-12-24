@@ -64,18 +64,36 @@ func _see(list: Array) -> void:
 			for id in p["goods"]:
 				if id in ["plov", "samsa", "non", "shurpa", "lagman", "manty", "shashlik"]:
 					steam.append([at + Vector2(-26 + 26 * p["goods"].find(id), -46), "plov"])
+					_eaters(p, at)
 					break
 		elif p["kind"] == "grocery" and p.get("good", "") == "gosht":
 			steam.append([at + Vector2(0, -30), "fly"])
 		elif nm == "table" and g.air.outside(g, at):
 			steam.append([at + Vector2(6, -34), "chai"])
 			for s in 2:
-				if tea.size() > 3 or not _awake():
+				if tea.filter(func(q): return not q.job.has("bite")).size() > 3 or not _awake():
 					break
 				var e = _man("elder" if (s + tea.size()) % 3 != 1 else "merchant", at + Vector2(-25 + 50 * s, -15))
 				e.face = PI / 2.0
 				e.cyc = rng.randf_range(0, 6)
 				tea.append(e)
+
+
+# у прилавка с едой стоят и едят купленное: один или двое
+func _eaters(p: Dictionary, at: Vector2) -> void:
+	var foods: Array = p["goods"].filter(func(id): return g.Meals.HOW.has(id))
+	for s in 2:
+		if foods.is_empty() or not _awake() or tea.size() > 9:
+			return
+		var spot: Vector2 = at + [Vector2(118, 40), Vector2(-122, 46)][s]
+		var t: Vector2i = g.lvl.tile_of(spot)
+		if not g.lvl.is_floor(t.x, t.y) or g._blocked(spot, 14.0) or s == 1 and rng.randf() < 0.35:
+			continue
+		var e = _man(["citizen", "trader_w", "smith", "citizen_w", "citizen2"][rng.randi() % 5], spot)
+		e.face = PI - 0.5 if s == 0 else 0.5
+		e.cyc = rng.randf_range(0, 6)
+		e.job["bite"] = foods[rng.randi() % foods.size()]
+		tea.append(e)
 
 
 func _kids() -> void:
@@ -117,7 +135,7 @@ func step(dt: float) -> void:
 		e.moving = false
 	_play(dt)
 	for e in tea:
-		e.anim = "sip"
+		e.anim = "" if e.job.has("bite") else "sip"
 	if not tea.is_empty() and not _awake():
 		# допили чай и разошлись
 		for e in tea:
@@ -233,8 +251,23 @@ func ents(list: Array) -> void:
 
 # за столом: видно по пояс, ноги под скатертью
 func draw_tea(e) -> void:
-	var f := int(e.t * 1.6 + e.cyc) % 14
+	if e.job.has("bite"):
+		var b := int(e.t * 9.0 + e.cyc * 9.0) % 60
+		var id: String = e.job["bite"]
+		g.Pix.shadow(g.world, e.pos + Vector2(0, -3), 22.0, 0.5)
+		if b < 50 and g.Meals.has(g, e.style, g.Meals.anim(id, 0)):
+			g.Meals.person(g, g.world, e.style, e.face, id, b % 10, e.pos, INF, b / 60.0)
+		else:
+			g._spr_rig(e.style, e.face, "breathe", b % 16, e.pos)
+		return
 	var face := lerp_angle(e.face, (g.hero.pos - e.pos).angle(), e.gaze)
+	if g.Meals.has(g, e.style, "dine"):
+		var was: float = e.face
+		e.face = face
+		g.Meals.guest(g, g.world, e, g.Meals.dish_of(e), e.pos + Vector2(0, 17), e.pos.y + 2.0, int(e.t * 9.0 + e.cyc * 9.0))
+		e.face = was
+		return
+	var f := int(e.t * 1.6 + e.cyc) % 14
 	g._spr_rig_clip(e.style, face, "sip" if f < 8 else "breathe", f if f < 8 else int(e.t * 5.0) % 16, e.pos + Vector2(0, 17), e.pos.y + 2.0)
 
 

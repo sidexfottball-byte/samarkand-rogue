@@ -9,13 +9,14 @@ const Tips := preload("res://art/hero/tips.gd")
 const Palms := preload("res://art/hero/palms.gd")
 const Suits := preload("res://suits.gd")
 const Plain := preload("res://plain.gd")
+const Towel := preload("res://towel.gd")          # полотенце в бане
 const Crowd := preload("res://art/people/grips.gd")
 const DIRS := ["down", "se", "right", "ne", "up"]
 const W := 62
 const H := 60
 
 const LOOKS := ["patch", "chapan", "lamellar", "leather", "mail", "heavy", "black", "spike", "mirror", "dev", "pocket", "felt", "doppi", "turban", "wrap"]      # одежда поверх голого вора, шапка последней
-const DRESSES := ["rags", "night", "guest", "noble", "emir", "farmer", "water", "trader", "dervish"]      # строки таблиц art/hero/dress; последние четыре красит tools/plain_dye.py
+const DRESSES := ["rags", "night", "guest", "noble", "emir", "farmer", "water", "trader", "dervish", "bath"]      # строки таблиц art/hero/dress; последние четыре красит tools/plain_dye.py
 static var lit := true          # живой свет на людях (people.gdshader)
 static var on := true           # F2 в игре: люди из Blender или прежние
 const SAME := {"walk": ["stride", 3], "run": ["stride", 3], "sneak": ["prowl", 3]}      # короткие походки: каждый третий кадр
@@ -86,6 +87,8 @@ static func frame(style: String, dir: String, anim: String, f: int) -> Array:
 			for l in looks:
 				if Suits.base(l) != l:
 					Suits.paint(art, over, i * W, row * H, l, dir, 2)      # рукав с факелом той же краски
+	if dress == "bath":
+		Towel.paint(art, strip, i * W, row * H, dir, part)
 	if Plain.KINDS.has(dress):
 		if dress == "dervish" and "turban" in looks:
 			Plain.unplume(art, _strip("turban/" + anim), i * W, row * H)

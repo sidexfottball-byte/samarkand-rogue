@@ -51,7 +51,7 @@ static func update(g, dt: float) -> void:
 	var id: String = g.lvl.key
 	if PLAN.has(id) and not risen.has(id) and not g.net.there and not g.houses.on:
 		risen[id] = true
-		for k in int(PLAN[id][1]):
+		for k in int(PLAN[id][1]) + g.Wash.lure(g):
 			_rise(g, PLAN[id][0])
 
 

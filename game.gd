@@ -711,6 +711,9 @@ const Vaults := preload("res://vaults.gd")
 const Bosses := preload("res://bosses.gd")
 const Suits := preload("res://suits.gd")
 const Pain := preload("res://pain.gd")
+const Meals := preload("res://meals.gd")
+const Wash := preload("res://wash.gd")
+const Bath := preload("res://bath.gd")
 const Dishes := preload("res://dishes.gd")           # блюда с пользой
 const Needs := preload("res://needs.gd")             # жажда, бурдюк и вид голода
 const Dress := preload("res://dress.gd")
@@ -816,6 +819,8 @@ func _ready() -> void:
 		Suits.restore(null)
 		Needs.restore(null)
 		Dishes.restore(null)
+		Wash.restore(self, null)
+		Bath.restore(null)
 		Fest.restore(null)
 		Dwellers.restore(null)
 		Guide.restore(null)
@@ -1225,6 +1230,8 @@ func _apply_save(d: Dictionary) -> bool:
 	Suits.restore(d.get("suits", null))
 	Needs.restore(d.get("needs", null))
 	Dishes.restore(d.get("dishes", null))
+	Wash.restore(self, d.get("wash", null))
+	Bath.restore(d.get("bath", null))
 	seized = d["seized"] if d.get("seized") is Dictionary else {}
 	return true
 
@@ -1236,7 +1243,7 @@ func _save() -> void:
 		return      # файл не прочитался: пустой игрой его не затираем
 	if mode == "lair":
 		_remember_stock_hand()
-	var data := JSON.stringify({"streets": streets.data(), "houses": houses.data(), "tutor": tutor.data(), "bank": bank + den.pending_price, "walls": wall_known, "own_purse": own_purse, "guests": guests, "runs": runs, "up": up, "day": daytime, "blades": blades_own, "scripts": scripts, "hunger": hunger, "clock": clock, "day_n": day_n, "rooms": rooms_open, "furn": furn_stock, "placed": placed, "rested": rested, "clothes": clothes_own, "worn": worn, "stash": stash, "heat": heat, "bounty": bounty.data(), "dress": dress.data(), "weak": Weak.data(), "mate": Mate.data(), "yard": Yard.data(), "works": Works.data(), "guild": Guild.data(), "vaults": Vaults.data(), "bosses": Bosses.data(), "suits": Suits.data(), "needs": Needs.data(), "dishes": Dishes.data(), "seized": seized, "museum": museum.data(), "hot_stock": hot_stock, "hot_slots": hot_slots, "jail": jail, "beds": beds, "pantry": pantry, "garden_day": garden_day, "pen": _pen_with_walkers(), "dest": dest, "first_out": first_out, "seen": places_seen, "name": hero_name, "story": story, "diff": difficulty, "kit": kit, "kits": kits_own, "inv": stock_inv, "inventory_hand": stock_hand, "larder": larder, "furn_pos": furn_pos,"hall_v2":true, "decor": decor.slice(0, decor.size() - (1 if den.pending_price > 0 else 0)), "sling_start": true, "inspect": _inspect_data(), "smith": smithy.data(), "runes": runes.data(), "strangers": Strangers.data(), "fest": Fest.data(), "dwellers": Dwellers.data(), "guide": Guide.data(), "night": night.data()})
+	var data := JSON.stringify({"streets": streets.data(), "houses": houses.data(), "tutor": tutor.data(), "bank": bank + den.pending_price, "walls": wall_known, "own_purse": own_purse, "guests": guests, "runs": runs, "up": up, "day": daytime, "blades": blades_own, "scripts": scripts, "hunger": hunger, "clock": clock, "day_n": day_n, "rooms": rooms_open, "furn": furn_stock, "placed": placed, "rested": rested, "clothes": clothes_own, "worn": worn, "stash": stash, "heat": heat, "bounty": bounty.data(), "dress": dress.data(), "weak": Weak.data(), "mate": Mate.data(), "yard": Yard.data(), "works": Works.data(), "guild": Guild.data(), "vaults": Vaults.data(), "bosses": Bosses.data(), "suits": Suits.data(), "needs": Needs.data(), "dishes": Dishes.data(), "wash": Wash.data(), "bath": Bath.data(), "seized": seized, "museum": museum.data(), "hot_stock": hot_stock, "hot_slots": hot_slots, "jail": jail, "beds": beds, "pantry": pantry, "garden_day": garden_day, "pen": _pen_with_walkers(), "dest": dest, "first_out": first_out, "seen": places_seen, "name": hero_name, "story": story, "diff": difficulty, "kit": kit, "kits": kits_own, "inv": stock_inv, "inventory_hand": stock_hand, "larder": larder, "furn_pos": furn_pos,"hall_v2":true, "decor": decor.slice(0, decor.size() - (1 if den.pending_price > 0 else 0)), "sling_start": true, "inspect": _inspect_data(), "smith": smithy.data(), "runes": runes.data(), "strangers": Strangers.data(), "fest": Fest.data(), "dwellers": Dwellers.data(), "guide": Guide.data(), "night": night.data()})
 	# пишем рядом и подменяем: свет погас посреди записи — старое сохранение цело
 	var f := FileAccess.open(save_path + ".new", FileAccess.WRITE)
 	if f == null:
@@ -1391,6 +1398,7 @@ func _new_run(begin_excursion: bool = true) -> void:
 	inp["roll"] = false
 	inp["interact"] = false
 	inp["steal2"] = false
+	inp["bite"] = false
 	inp["haggle"] = false
 	inp["num"] = 0
 	ever_chase = false
@@ -1423,6 +1431,7 @@ func _new_run(begin_excursion: bool = true) -> void:
 	juice.clear()
 	scars.clear()
 	hit_pause=0
+	Meals.restore()
 	hero.snack = 1 if _has_furn("dastarkhan") else 0
 	for k in ["body", "head"]:
 		if worn[k] != "" and (not (worn[k] in clothes_own) or _stash_has("cloth", worn[k])):
@@ -2949,6 +2958,7 @@ func _poll_input() -> void:
 	inp["interact"] = _jp(KEY_E)
 	inp["switch"] = _jp(KEY_Q)
 	inp["steal2"] = _jp(KEY_F)
+	inp["bite"] = _jp(KEY_J)
 	inp["haggle"] = _jp(KEY_T)
 	inp["tab"] = _jp(KEY_TAB)
 	inp["map"] = _jp(KEY_M)
@@ -4053,6 +4063,14 @@ func _actions(_dt: float) -> void:
 		if tgs.get("type", "") == "grocery":
 			_start_grocery_theft(tgs.obj)
 			return
+	if inp.get("bite", false):
+		var food := _interact_target()
+		if food.get("type", "") == "prop" and food["obj"].has("meal"):      # поднос: съесть, не отходя
+			food["obj"]["eat"] = true
+			_interact()
+		else:
+			Meals.bite(self)
+		return
 	if inp["haggle"]:
 		var th := _interact_target()
 		if th.get("type", "") == "deal":
@@ -4486,6 +4504,7 @@ func _hurt_hero(dmg: int, from: Vector2, shield := true) -> void:
 		_use_weapon()
 		return
 	Suits.answer(self, from)
+	dmg += Wash.harder(self, from)      # от пахнущего вора чудища злее
 	if Dishes.guard(self, dmg):
 		h.inv_t = 0.55
 		return
@@ -5091,6 +5110,9 @@ func _take_prop(p: Dictionary) -> void:
 			_float("Связка ключей!", h.pos + Vector2(-70, -100), Color("f4d03f"))
 			_say("Замки открыты.", 4.0)
 		"snack":
+			if p.has("meal"):
+				Meals.grab(self, p)
+				return
 			h.eat_t = 0.8
 			_sfx("eat", null, 0.0)
 			p["taken"] = true
@@ -5144,7 +5166,7 @@ func _update_steal(dt: float) -> void:
 func _start_pocket(e: Enemy) -> void:
 	var pins := 1 if _is_civ(e) else int({"changer": 3, "captain": 3, "zulmat": 4}.get(e.boss, 2))
 	var speed := 0.75 if _is_civ(e) else (1.2 if e.boss != "" else 0.95)
-	hero.pick = {"who": e, "pins": pins, "cur": 0, "pos": 0.0, "dir": 1.0, "speed": speed * _steal_k(), "w": 0.1, "zone": randf_range(0.35, 0.7), "fails": 0, "flash": 0.0}
+	hero.pick = {"who": e, "pins": pins, "cur": 0, "pos": 0.0, "dir": 1.0, "speed": speed * _steal_k(), "w": 0.1 * Wash.pocket(self), "zone": randf_range(0.35, 0.7), "fails": 0, "flash": 0.0}
 	if e.job.has("gaze"):
 		# зевака смотрит на канат: руки в кармане не чует
 		hero.pick["speed"] *= 0.7
@@ -5484,7 +5506,7 @@ func _update_enemy(e: Enemy, dt: float) -> void:
 		_update_citizen(e, dt)
 		return
 	if e.job.has("brain"):
-		e.job["brain"].call(self, e, dt)     # джинн (jinn.gd)
+		e.job["brain"].call(self, e, dt * Wash.fury(self, e))     # джинн (jinn.gd)
 		return
 	e.brk_t = maxf(0.0, e.brk_t - dt)
 	if Pets.busy(self, e, dt):
@@ -6303,7 +6325,9 @@ func _draw_world() -> void:
 			"school_sack":
 				school.draw_sack(self, it[2])
 			"hero":
-				_draw_hero()
+				if not Bath.draw_hero(self) and not Meals.draw_hero(self):
+					_draw_hero()
+				Wash.draw(self, world)
 			"pet":
 				_draw_pet(it[2])
 			"friend":
@@ -6377,9 +6401,12 @@ func _draw_marks() -> void:
 	torch.draw_top(self, c)
 	# подсказка у цели
 	if mode == "play" and not hero.dead and hero.steal == null and hero.pick == null and hero.trade == null and hero.hide == null and hero.faint_t <= 0.0:
-		var tg := _interact_target(true)
+		var tg := {} if Meals.seated() else _interact_target(true)
 		var lines: Array = []
-		var txt := "" if tg.get("label","") == "" else "E  " + String(tg["label"])
+		var txt := "" if tg.get("label","") == "" else "E  " + (Meals.label(tg["obj"]) if tg.get("type", "") == "prop" and tg["obj"].has("meal") else String(tg["label"]))
+		var bite := Meals.hint(self)
+		if bite != "" and not "J  " in txt:
+			txt += ("      " if txt != "" else "") + bite
 		for e: Enemy in enemies:
 			if _can_takedown(e):
 				txt += ("      " if txt != "" else "") + "ЛКМ  убрать тихо"
@@ -6688,6 +6715,9 @@ func _draw_hero() -> void:
 	elif h.eat_t > 0.0:
 		anim = "eat"
 		frame = int(h.t * 5.0) % 2
+		if Meals.on() and Pix.Hero3D.on and not net.swapped:
+			anim = Meals.hero_anim()
+			frame = Meals.beat()
 	elif h.moving:
 		anim = "prowl" if h.sneaking else "stride"
 		frame = int(h.gait)
@@ -6716,6 +6746,9 @@ func _draw_hero() -> void:
 	if h.atk_t>0 and h.spin:
 		face += TAU * smoothstep(0.0,1.0,1.0-h.atk_t/h.atk_dur)
 	var motion := h.step_dir if h.moving and not h.dead and h.kick_t<=0 and h.roll_t<=0 and h.cover_t<=0 and h.faint_t<=0 else Vector2.ZERO
+	if style == "hero@bath" and not motion.is_zero_approx():      # полотенце снято целым кадром: верх и ноги не разделяем
+		face = motion.angle()
+		motion = Vector2.ZERO
 	hero_look = [style,anim if motion.is_zero_approx() else "upper_"+anim,frame,face]
 	var flame_back := torch.behind(self)
 	if flame_back:
@@ -6724,10 +6757,13 @@ func _draw_hero() -> void:
 	var back_view: bool = String(Pix.Thief.facing(Vector2.from_angle(face))[0]) in ["up", "ne"]
 	var rest_spear: bool = h.atk_t <= 0.0 and Feats.id(self) in ["spear", "my_spear"] and h.carry == null
 	var behind: bool = back_view or rest_spear
-	if not h.dead and h.roll_t <= 0.0 and h.cover_t <= 0.0:
+	var dining: bool = anim in ["dine", "sup", "gnaw"]      # руки заняты едой
+	if dining and back_view:
+		Meals.food(self, c, style, anim, frame, face, h.pos, Meals.now["id"], Meals.now["t"] / Meals.now["total"])
+	if not dining and not h.dead and h.roll_t <= 0.0 and h.cover_t <= 0.0:
 		Combos.draw(self, false)
 		Feats.Art.hold_left(self, false)
-	if behind and not h.dead and h.roll_t <= 0.0 and h.cover_t <= 0.0:
+	if behind and not dining and not h.dead and h.roll_t <= 0.0 and h.cover_t <= 0.0:
 		_draw_hero_weapon()
 		_draw_hero_hold()
 	var gait := "prowl" if h.sneaking else "stride"
@@ -6764,10 +6800,13 @@ func _draw_hero() -> void:
 			c.draw_line(Vector2(-24 + k * 15, -24), Vector2(-20 + k * 15, 26), Color("e0b040"), 3.0)
 		c.draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 		return
-	if not h.dead and h.roll_t <= 0.0:
+	if not dining and not h.dead and h.roll_t <= 0.0:
 		Combos.draw(self, true)
 		Feats.Art.hold_left(self, true)
-	if not behind and not h.dead and h.roll_t <= 0.0:
+	if dining:
+		if not back_view:
+			Meals.food(self, c, style, anim if motion.is_zero_approx() else "upper_" + anim, frame, face, h.pos, Meals.now["id"], Meals.now["t"] / Meals.now["total"])
+	elif not behind and not h.dead and h.roll_t <= 0.0:
 		_draw_hero_weapon()
 		_draw_hero_hold()
 	elif rest_spear and not back_view and not h.dead and h.roll_t <= 0.0 and h.steal == null and h.pick == null:
@@ -6967,6 +7006,7 @@ func _draw_enemy(e: Enemy) -> void:
 	var style := e.style if e.style != "" else e.type
 	var anim := "idle"
 	var frame := 0
+	var bite := ""                  # что жуёт (meals.gd)
 	var look := e.face if e.gaze <= 0.0 else lerp_angle(e.face, (hero.pos - e.pos).angle(), e.gaze)
 	if e.dead:
 		anim = "die"
@@ -7014,6 +7054,10 @@ func _draw_enemy(e: Enemy) -> void:
 	elif e.state in ["search", "look", "investigate"] and not _is_civ(e) and e.alert > 0.3:
 		anim = "search"
 		frame = int(e.t * 1.2) % 2
+	elif Meals.snack(self, e) != "":
+		bite = Meals.snack(self, e)
+		anim = Meals.anim(bite, 0)
+		frame = int(e.t * 9.0) % Meals.FRAMES
 	elif e.anim in ["sip", "point"]:
 		anim = e.anim
 		frame = int(e.t * 4.0) % (8 if anim == "sip" else 2)
@@ -7047,7 +7091,11 @@ func _draw_enemy(e: Enemy) -> void:
 	if behind:
 		_draw_enemy_weapon(e,style,pose,frame)
 	var gait := "dash" if e.state in ["chase","grab","flee"] else "stride"
+	if bite != "" and sin(look) < -0.3:      # ест лицом к нам, а не к прилавку
+		look = 0.3 if posmod(int(e.home.x), 2) else PI - 0.3
 	_spr_rig(style,look,anim,frame,e.pos+Vector2(0,8 if e.dead else 0),mod,motion,gait,int(e.gait))
+	if bite != "":
+		Meals.food(self, c, style, anim, frame, look, e.pos, bite, 0.3)
 	if not behind:
 		_draw_enemy_weapon(e,style,pose,frame)
 	elif rest_spear and not back_view:
@@ -8176,7 +8224,7 @@ func _drop_customer(m: Enemy) -> void:
 func _good_price(p: Dictionary, gi: int) -> int:
 	var id: String = p["goods"][gi]
 	var disc := float(p["disc"].get(id, 0.0))
-	return maxi(1, int(round(float(GOODS[id]["price"]) * (1.0 - disc) * night.price(self, p))))
+	return maxi(1, int(round(float(GOODS[id]["price"]) * (1.0 - disc) * night.price(self, p) * Wash.price(self))))
 
 
 func _open_trade(p: Dictionary) -> void:
@@ -8360,6 +8408,10 @@ func _update_trade_buy(tr: Dictionary, m: Enemy, goods: Array, step: int, pointe
 
 
 func _update_trade() -> void:
+	if inp.get("bite", false) and not Meals.quick.is_empty():      # купил и сразу ест
+		hero.trade = null
+		Meals.bite(self)
+		return
 	if hero.trade.tab=="grocery":
 		_market_input(hero.trade)
 		return
@@ -8499,6 +8551,7 @@ func _apply_good(id: String, stolen: bool, m: Enemy) -> bool:
 			stored = live and pause.store_food(self, id, bad)
 			if stored:
 				_float("+ %s" % g["name"], h.pos + Vector2(-40, -90), Color("7ee0a0"))
+				Meals.fresh(self, h.inv[-1])
 			else:
 				_eat(id, bad)
 		"valuable":
@@ -8801,7 +8854,7 @@ func _draw_trade(c: CanvasItem) -> void:
 			var bx := r.position.x + r.size.x - 100
 			c.draw_string(f, Vector2(bx, ry + 21), "%d" % base, HORIZONTAL_ALIGNMENT_LEFT, -1, 15, Color(1, 1, 1, 0.45))
 			c.draw_line(Vector2(bx - 2, ry + 15), Vector2(bx + 24, ry + 15), Color(1, 1, 1, 0.6), 1.5)
-	_draw_trade_footer(c,rows,"↑↓ выбор   Enter купить   ПКМ торг" + ("" if citizen else "   F украсть"),"Купить",not gl.is_empty(),pointer)
+	_draw_trade_footer(c,rows,"↑↓ выбор   Enter купить   ПКМ торг" + ("" if citizen else "   F украсть") + ("" if Meals.quick.is_empty() else "   J съесть"),"Купить",not gl.is_empty(),pointer)
 
 
 func _draw_trade_row(c: CanvasItem, r: Rect2, chosen: bool, pointer: Vector2) -> void:
@@ -9041,7 +9094,7 @@ func _update_crowd() -> void:
 			n += 1
 	# стоя или крадучись хватает одного человека рядом, на ходу нужны двое
 	var walking: bool = h.moving and not h.sneaking and not local
-	h.crowd = n >= (2 if walking else 1)
+	h.crowd = n >= (2 if walking else 1) + (1 if Wash.smell(self) > 0 else 0)      # пахнущий вор выделяется
 	if h.crowd and not was:
 		_float("В толпе", h.pos + Vector2(-30, -128), Color("cfe8ff"))
 
@@ -10017,9 +10070,10 @@ func _demo_new(kind: String) -> void:
 
 # ---------- голод ----------
 
-func _eat(id: String, bad: bool) -> void:
+# seat — место за столом: вор ест сидя (meals.gd)
+func _eat(id: String, bad: bool, seat := Vector2.INF, view := 0.25) -> void:
 	var h := hero
-	h.eat_t = 0.8
+	Meals.begin(self, id, seat, view)
 	_sfx("eat", null, 0.0)
 	var g: Dictionary = GOODS[id]
 	if bad:
@@ -10051,6 +10105,8 @@ func _update_hunger(dt: float) -> void:
 	hunger = maxf(0.0, hunger - HUNGER_DRAIN * k * dt * Dishes.thrift())
 	Dishes.tick(self, dt)
 	Needs.tick(self, dt)
+	Wash.tick(self, dt)
+	Meals.tick(self, dt)
 	h.sick_t = maxf(0.0, h.sick_t - dt)
 	if h.sick_t > 0.0:
 		h.retch_cd -= dt
@@ -10359,6 +10415,8 @@ func _hero_style() -> String:
 
 
 func _hero_dress() -> String:
+	if Bath.on and not net.swapped:
+		return "hero@bath"
 	return Dress.style(dress.on, String(worn.get("body", "")), _wearing("doppi"), Mask.on)
 
 

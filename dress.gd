@@ -19,6 +19,7 @@ const SETS := {
 	"water": {"name": "Одежда водоноса", "from": "shop", "top": "patch", "tale": "Синяя рубаха, повязка и бурдюк за спиной."},
 	"trader": {"name": "Одежда купца", "from": "shop", "top": "chapan_turban", "tale": "Полосатый халат из бекасама и белая чалма."},
 	"dervish": {"name": "Хирка дервиша", "from": "shop", "top": "chapan_turban", "tale": "Халат из лоскутов и зелёная чалма."},
+	"bath": {"name": "Полотенце", "from": "bath", "top": "", "tale": "Только в бане (bath.gd)."},      # не наряд: так вора видно в бане и другу по сети
 }
 const RISE := ["rags", "thief", "night", "guest", "noble", "emir"]      # от оборванца к эмиру
 
@@ -70,6 +71,8 @@ func has(g, id: String) -> bool:
 			return true
 		"shop":
 			return id in bought
+		"bath":
+			return false
 		"school_done":
 			return g.runs > 0 or g.tutor.done or g.tutor.schooled or g.tutor.legacy or g._story_seen("school_done")
 		"end":
@@ -107,7 +110,7 @@ func turn(g, way: int) -> bool:
 func object(g) -> Dictionary:
 	var all := owned(g)
 	var many := all.size() > 1
-	var info := "%s · %d из %d" % [SETS[on]["name"], all.size(), SETS.size()]
+	var info := "%s · %d из %d" % [SETS[on]["name"], all.size(), SETS.size() - 1]
 	if Plain.KINDS.has(on):
 		info = "%s · %s" % [SETS[on]["name"], Plain.note(g, on)]
 	elif bought.is_empty():

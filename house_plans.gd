@@ -258,7 +258,7 @@ func _tea() -> void:
 	for k in tops.size():
 		var t: Vector2 = tops[k]
 		_put("topchan", t.x, t.y, k)
-		_put("tray", t.x, t.y + 0.05)
+		_put("tray", t.x, t.y + 0.01)      # гости поверх подноса: их коса перед ним
 		if k != 3 or rng.randf() < 0.5:
 			seats.append([t + Vector2(-0.9, 0.03), "tea"])
 			seats.append([t + Vector2(0.9, 0.03), "tea"])
@@ -287,6 +287,7 @@ func _bath() -> void:
 	_room(1, -14, 11, 11, "tile")
 	_room(-1, -12, 15, 7, "tile")
 	halls.append([5, -3, 2, 3])
+	_put("undress", 8.6, 4.5)
 	_put("pool", 6.5, -6.4)
 	for v: Vector2 in [Vector2(-0.3, -10.6), Vector2(13.3, -10.6), Vector2(-0.3, -5.8), Vector2(13.3, -5.8)]:
 		_put("lamp", v.x, v.y)
@@ -296,6 +297,8 @@ func _bath() -> void:
 	_put("barrel", 11.4, -13.3)
 	for v: Vector2 in [Vector2(5.0, -8.3), Vector2(7.9, -8.0), Vector2(6.3, -7.3)]:
 		seats.append([v, "bath"])
+	for v: Vector2 in [Vector2(2.7, -6.2), Vector2(10.6, -8.9)]:
+		seats.append([v, "dry"])          # отдыхают у воды в полотенцах
 	spots.append([Vector2(6.0, -4.4), -PI / 2.0])
 
 

@@ -107,17 +107,31 @@ static func order(g, _p = null) -> void:
 		g._float("Иду, иду!", cook.pos + Vector2(-34, -110), Color("ffe0b0"))
 	var opts := []
 	for id in MENU:
-		opts.append({"t": "%s: %s" % [g.GOODS[id]["name"], MEALS[id]["use"]], "sub": "%d монет" % price(g, id), "act": func(): return serve(g, id), "off": "" if g.hero.coins >= price(g, id) else "мало монет"})
+		opts.append({"t": "%s: %s" % [g.GOODS[id]["name"], MEALS[id]["use"]], "sub": "%d монет" % price(g, id), "act": func(): return where(g, id), "off": "" if g.hero.coins >= price(g, id) else "мало монет"})
 	opts.append({"t": "Спасибо, пойду", "sub": "", "act": func(): return "", "off": ""})
 	g.Talk.open(g, null, "Чайханщик", "cook", "Садись, гость! Всё с огня, горячее.", opts)
 
 
-static func serve(g, id: String) -> String:
+# съесть за столом или унести
+static func where(g, id: String) -> Dictionary:
+	var full: bool = g.hero.inv.size() >= g.pause.room(g)
+	return {"line": "%s! Здесь поешь или с собой?" % g.GOODS[id]["name"], "opts": [
+		{"t": "Сесть и съесть здесь", "sub": "%d монет" % price(g, id), "act": func(): return serve(g, id)},
+		{"t": "Завернуть с собой", "sub": "%d монет" % price(g, id), "act": func(): return serve(g, id, true), "off": "Сумка у тебя полна, брат." if full else ""},
+		{"t": "Передумал", "sub": "", "act": func(): return ""}]}
+
+
+static func serve(g, id: String, wrap := false) -> String:
 	if g.hero.coins < price(g, id):
 		return "Монет не хватает, брат."
 	g.hero.coins -= price(g, id)
 	g._sfx("coin", null, 0.0)
-	g._eat(id, false)
+	if wrap and g.pause.store_food(g, id, false):
+		g._float("+ %s" % g.GOODS[id]["name"], g.hero.pos + Vector2(-40, -90), Color("7ee0a0"))
+		g.Meals.fresh(g, g.hero.inv[-1])
+		return ""
+	var seats: Array = g.houses.plan.seats if g.houses.on else []
+	g._eat(id, false, seats[1][0] * 48.0 if seats.size() > 1 else Vector2.INF, PI - 0.25)
 	return ""
 
 

@@ -106,7 +106,9 @@ static func run(g) -> String:
 			desk[0]["use"].call(g, desk[0])
 			say.call("меню", g.Talk.on != null and g.Talk.on["opts"].size() == 6)
 			if g.Talk.on != null:
-				g.Talk.on["opts"][1]["act"].call()
+				g.Talk.choose(g, 1)
+				say.call("здесь или с собой", g.Talk.on != null and g.Talk.on["opts"].size() == 3)
+				g.Talk.choose(g, 0)
 				say.call("заказал лагман", D.has("lagman") and h.coins == 40 - D.price(g, "lagman"), [D.on, h.coins])
 				h.coins = 0
 				say.call("без денег не кормят", D.serve(g, "manty") != "" and not D.has("manty"))

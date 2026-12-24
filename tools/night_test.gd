@@ -13,6 +13,7 @@ static func _ok(name: String, ok: bool, more = "") -> void:
 
 
 static func _open(id: String, t := 803.4) -> void:
+	g.Wash.restore(g, null)      # чистота тут ни при чём
 	N.on = false
 	g.clock = t
 	City._fresh(id)

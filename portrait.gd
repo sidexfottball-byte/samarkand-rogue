@@ -88,6 +88,7 @@ const DRESS := {
 	"water": {"robe": Color("5a88a0"), "trim": Color("d9d2bc"), "cloth": "plain", "hat": "band", "cap": Color("d9d2bc"), "scarf": Color("d9d2bc"), "field": Color("24405a")},
 	"trader": {"robe": Color("7a3f86"), "trim": Color("f0c458"), "cloth": "stripe", "hat": "turban", "cap": Color("f0ead8"), "gem": GOLD, "scarf": Color("e0a83c"), "field": Color("5a3418")},
 	"dervish": {"robe": Color("8a7352"), "trim": Color("a8583c"), "cloth": "quilt", "hat": "turban", "cap": Color("7a8a6a"), "gem": Color("a8583c"), "scarf": Color("8a7a5c"), "field": Color("3a4438")},
+	"bath": {"robe": Color("f2ecdc"), "trim": Color("c0483a"), "cloth": "plain", "hat": "hair", "scarf": Color("fbf6ea"), "field": Color("2f7f8a")},      # в бане: полотенце на плечах
 }
 static func _dressed(who: String) -> Dictionary:
 	var bits := who.get_slice("@", 1).split("_")

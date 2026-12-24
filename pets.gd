@@ -91,11 +91,15 @@ static func update(g, dt: float) -> void:
 		else:
 			_follow(g, a, lead, dt)
 		lead = a["pos"]
+	g.Wash.bolted(g)
 
 
 # идут за вором гуськом
 static func _follow(g, a: Dictionary, lead: Vector2, dt: float) -> void:
-	var gap := 46.0 if a["kind"] != "camel" else 70.0
+	if g.Wash.balk(g, a, dt):
+		a["walk"] = false
+		return
+	var gap: float = (46.0 if a["kind"] != "camel" else 70.0) + g.Wash.gap(g)
 	var to: Vector2 = lead - a["pos"]
 	# запас, чтобы животное не дёргалось между «идёт» и «стоит»
 	if to.length() > gap + (0.0 if a.get("walk", false) else 14.0):
@@ -319,6 +323,8 @@ static func _lie(g, a: Dictionary, dt: float) -> void:
 
 # свист: пёс бежит к прицелу и лает, стража идёт на лай
 static func order(g, at: Vector2) -> bool:
+	if g.Wash.deaf(g):
+		return true
 	# помощников зовёт по одному: кто дольше отдыхал, тот и бежит
 	var free: Array = g.hero.pets.filter(func(a): return a["kind"] in HELP and a.get("st", "follow") == "follow" and a.get("cd", 0.0) <= 0.0)
 	free.sort_custom(func(a, b): return a.get("sent", -1.0) < b.get("sent", -1.0))
