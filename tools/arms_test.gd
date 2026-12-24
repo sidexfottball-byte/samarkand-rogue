@@ -39,6 +39,7 @@ static func _room() -> void:
 # дать оружие в руку: из логова, подобранное или вязь
 static func _arm(w: String) -> void:
 	var h = g.hero
+	g.Javelin.back(g)
 	h.weapon = null
 	h.blade_on = ""
 	h.blades = []
@@ -112,7 +113,7 @@ static func run(game) -> String:
 	var h = g.hero
 	g.scripts = ["ar", "fa"]
 	for w: String in g.WEAPONS:
-		if w == "sling":
+		if w in ["sling", "fist"]:
 			continue
 		_ok(w + ": нет супера", F.LIST.has(w))
 	for w: String in F.LIST:

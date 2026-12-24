@@ -57,6 +57,8 @@ const WEAPONS := {
 	"staff": {"name": "Посох дервиша", "spr": "staff", "range": 118.0, "arc": 2.6, "dmg": 1, "dur": 0.36, "cd": 0.44, "noise": 2.4, "max": 18, "kind": "melee"},
 	"chekan": {"name": "Чекан", "spr": "chekan", "range": 84.0, "arc": 1.5, "dmg": 2, "dur": 0.44, "cd": 0.64, "noise": 3.4, "max": 13, "kind": "melee"},
 	"claws": {"name": "Тигриные когти", "spr": "claws", "range": 58.0, "arc": 2.2, "dmg": 1, "dur": 0.22, "cd": 0.26, "noise": 0.4, "max": 24, "kind": "melee"},
+	# голые руки, пока копьё торчит в стене (javelin.gd)
+	"fist": {"name": "Кулаки", "spr": "fist", "range": 64.0, "arc": 1.3, "dmg": 1, "dur": 0.24, "cd": 0.3, "noise": 1.0, "max": -1, "stun": 0.25, "kind": "melee", "push": 180.0},
 }
 
 # Зачарованные клинки: на клинке вязь (арабская или персидская), на нём чары.
@@ -714,6 +716,7 @@ const Pain := preload("res://pain.gd")
 const Meals := preload("res://meals.gd")
 const Floats := preload("res://floats.gd")
 const Scandal := preload("res://scandal.gd")
+const Javelin := preload("res://javelin.gd")
 const Wash := preload("res://wash.gd")
 const Bath := preload("res://bath.gd")
 const Dishes := preload("res://dishes.gd")           # блюда с пользой
@@ -1367,6 +1370,7 @@ var pending_ending := ""
 
 
 func _remember_stock_hand() -> void:
+	Javelin.back(self)
 	stock_hand = {} if hero.weapon == null else hero.weapon.duplicate(true)
 	if not stock_hand.is_empty():
 		stock_hand["holster"] = hero.holster
@@ -1435,6 +1439,7 @@ func _new_run(begin_excursion: bool = true) -> void:
 	hit_pause=0
 	Meals.restore()
 	Scandal.restore()
+	Javelin.restore()
 	hero.snack = 1 if _has_furn("dastarkhan") else 0
 	for k in ["body", "head"]:
 		if worn[k] != "" and (not (worn[k] in clothes_own) or _stash_has("cloth", worn[k])):
@@ -3816,6 +3821,7 @@ func _update_hero(dt: float) -> void:
 	h.after_t = maxf(0.0, h.after_t - dt)
 	Leaps.tick(self, dt)
 	Feats.tick(self, dt)
+	Javelin.tick(self, dt)
 	Combos.tick(h, dt)
 	h.wet_t = maxf(0.0, h.wet_t - dt)
 	blade_card_t = maxf(0.0, blade_card_t - dt)
@@ -4109,7 +4115,7 @@ func _start_attack(aim: Vector2) -> void:
 		h.combo = 0
 	h.last_kit = kit
 	h.parried = false
-	h.reverse_cut = h.combo == 1 and w.spr in ["sword","shamshir"] or w.spr in ["twin", "claws", "staff", "flail", "kisten"] and not h.reverse_cut
+	h.reverse_cut = h.combo == 1 and w.spr in ["sword","shamshir"] or w.spr in ["twin", "claws", "staff", "flail", "kisten", "fist"] and not h.reverse_cut
 	h.spin = kit == "sabre" and not _stolen_active() and not _blade_active() and h.combo >= 2
 	_sfx(ears.swing(w), null, 0.0, 0.08)
 	h.atk_cd = float(w["cd"])
@@ -4372,7 +4378,7 @@ func _draw_strikes() -> void:
 
 
 func _use_weapon() -> void:
-	if not _stolen_active():
+	if not _stolen_active() or Javelin.bare(hero):
 		return
 	hero.weapon["dur"] -= 1
 	if hero.weapon["dur"] <= 0:
@@ -4975,7 +4981,7 @@ func _interact() -> void:
 
 func _give_weapon(wid: String, dur: int, src: String = "") -> bool:
 	# Пока прежнее оружие не поместилось в сумку, новое нельзя подтверждать.
-	if hero.weapon != null and not pause.store_weapon(self, hero.weapon):
+	if hero.weapon != null and not Javelin.bare(hero) and not pause.store_weapon(self, hero.weapon):
 		_say("Сумка полна. Освободи место для оружия.", 2.5)
 		return false
 	var d2 := maxi(int(round(float(dur) * _edge_k())), 3)
@@ -4988,7 +4994,7 @@ func _give_weapon(wid: String, dur: int, src: String = "") -> bool:
 func _drop_active_weapon() -> bool:
 	var h := hero
 	# Праща/другой личный комплект и сюжетный клинок не хранятся в слоте h.weapon.
-	if not _stolen_active():
+	if not _stolen_active() or Javelin.bare(h):
 		return false
 	var item: Dictionary = h.weapon.duplicate(true)
 	item["k"] = "weapon"
@@ -6359,6 +6365,7 @@ func _draw_world() -> void:
 	# снаряды
 	for p in projs:
 		_draw_proj(p)
+	Javelin.draw_fly(self, c)
 	# раскрутка пращи над головой
 	Feats.Art.marks(self, c)
 	if hero.charge > 0.0 and not Feats.on(self):
@@ -6831,6 +6838,8 @@ func _draw_hero() -> void:
 func _atk_anim() -> String:
 	var w := _weapon_def()
 	if hero.throwing: return "toss"
+	if Javelin.pose(self): return "cast"
+	if Javelin.bare(hero): return "twin_l" if hero.reverse_cut else "stab"
 	if Combos.on(self): return hero.move
 	if w.kind=="crossbow": return "loose"
 	if w.kind=="bow": return "drawbow"
@@ -6907,6 +6916,10 @@ func _draw_hero_weapon() -> void:
 	var w := _weapon_def()
 	var prog := 1.0 - h.atk_t / h.atk_dur if not held else Feats.Art.wind(self)
 	var hand := _hand(hero_look[0],hero_look[1],hero_look[2],hero_look[3],h.pos)
+	if Javelin.draw_hand(self, prog, hand):
+		return
+	if Javelin.bare(h):
+		return
 	if held and Feats.Art.turning(self, hand) or Feats.Art.swing(self, hand, prog):
 		return
 	_draw_hero_swing(h, w, prog, hand, held)
@@ -8713,6 +8726,8 @@ func _load_gun(hand: Vector2, face: float, t: float):
 func _draw_hero_hold() -> void:
 	var h := hero
 	if h.atk_t > 0.0 or h.steal != null or h.pick != null or houses.bare() and h.carry == null or h.carry == null and Feats.charging(self):
+		return
+	if h.carry == null and Javelin.bare(h):
 		return
 	var hand := _hand(hero_look[0], hero_look[1], hero_look[2], h.face, h.pos)
 	if h.carry == null and Feats.Art.hold(self, hand):
@@ -11308,6 +11323,7 @@ func _scene_skip() -> void:
 
 # бросить всё, чем занят вор: кражу, торг, укрытие, ношу
 func _leave_everything() -> void:
+	Javelin.back(self)
 	hero.steal = null
 	hero.pick = null
 	hero.trade = null
