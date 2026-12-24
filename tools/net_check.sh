@@ -10,7 +10,7 @@
 cd "$(dirname "$0")/.."
 G="$1"; shift
 PARTS="${*:-meet show things men den yard deep boss bad cut gone}"
-T=$(mktemp -d); port=27460; ok=1
+T=$(mktemp -d); port=${NET_PORT:-27460}; ok=1
 pair() {
   local p=$1 n=$2 d="$T/$1"
   mkdir -p "$d/a" "$d/b" "$d/c"

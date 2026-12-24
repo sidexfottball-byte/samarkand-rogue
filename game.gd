@@ -6873,12 +6873,12 @@ func _side_ang(face: float, a: float) -> float:
 
 func _prime_phase() -> float:
 	var w: Dictionary = WEAPONS.scatter
-	return clampf(1.0-hero.atk_cd/(w.cd-w.dur),0,1)
+	return net.show.phase(hero) if net.swapped else clampf(1.0-hero.atk_cd/(w.cd-w.dur),0,1)
 
 
 func _span_phase() -> float:
 	var w: Dictionary = WEAPONS.crossbow
-	return clampf(1.0-hero.atk_cd/(w.cd-w.dur),0,1)
+	return net.show.phase(hero) if net.swapped else clampf(1.0-hero.atk_cd/(w.cd-w.dur),0,1)
 
 
 func _bolt(tip: Vector2, axis: Vector2):
@@ -8688,7 +8688,7 @@ func _draw_civ_mark(e: Enemy) -> void:
 # что вор держит в руках: краденая ценность или взятое оружие
 func _reload_phase() -> float:
 	var w: Dictionary = WEAPONS.matchlock
-	return clampf(1.0-hero.atk_cd/(w.cd-w.dur),0,1)
+	return net.show.phase(hero) if net.swapped else clampf(1.0-hero.atk_cd/(w.cd-w.dur),0,1)
 
 
 func _fire_angle(face: float, aim: float, t: float) -> float:
