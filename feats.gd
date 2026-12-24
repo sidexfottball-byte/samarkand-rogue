@@ -155,7 +155,7 @@ static func release(g, aim: Vector2) -> void:
 			Combos.stop(h)
 			h.primed = false
 			h.atk_dur *= {"quake": 1.15, "rift": 1.1, "one": 1.1, "throw": 1.25}.get(f["how"], 1.0)
-			h.atk_t = h.atk_dur
+			h.atk_t = h.atk_dur * (0.79 if f["how"] == "throw" else 1.0)      # рука с копьём уже отведена: сразу шаг и бросок
 			h.atk_cd = maxf(h.atk_cd, h.atk_dur + 0.12) + (0.35 if f["how"] == "shot" else 0.0)
 			h.combo = 0
 			h.spin = f["how"] in ["ring", "stars"]

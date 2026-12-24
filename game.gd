@@ -6781,7 +6781,7 @@ func _draw_hero() -> void:
 	# если вор смотрит от нас, оружие за телом
 	var back_view: bool = String(Pix.Thief.facing(Vector2.from_angle(face))[0]) in ["up", "ne"]
 	var rest_spear: bool = h.atk_t <= 0.0 and Feats.id(self) in ["spear", "my_spear"] and h.carry == null
-	var behind: bool = back_view or rest_spear
+	var behind: bool = back_view or rest_spear or Javelin.pose(self) and absf(cos(face)) > 0.35      # копьё у плеча не закрывает лица
 	var dining: bool = anim in ["dine", "sup", "gnaw"]      # руки заняты едой
 	var dish: Array = net.show.dish(self) if dining else []
 	if not dish.is_empty() and back_view:

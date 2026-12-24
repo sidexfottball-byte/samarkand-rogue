@@ -283,7 +283,7 @@ static func draw_hand(g, prog: float, hand: Vector2) -> bool:
 		g.Pix.fist(g.world, hand, Color("e6a16c"))
 		return true
 	var dir := Vector2.from_angle(h.face)
-	var back_k := smoothstep(0.0, 0.2, prog)
+	var back_k := smoothstep(0.0, 0.2, prog) if h.atk_t <= 0.0 else 1.0      # отпустил: остриё уже смотрит в цель
 	var tilt := lerpf(0.0, -0.10 * (1.0 if dir.x >= 0.0 else -1.0), back_k) if absf(dir.x) > 0.3 else 0.0
 	g.Pix.held(g.world, "spear", hand, lerp_angle(g._side_ang(h.face, -1.2), h.face + tilt, back_k), Color("e6a16c"), 24.0)
 	return true
