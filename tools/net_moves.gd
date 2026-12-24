@@ -69,7 +69,7 @@ func junk() -> bool:
 func show_host() -> void:
 	var h = g.hero
 	await ready_()
-	h.kick_t = 0.36
+	g._kick(h.pos + Vector2(100, 0))      # вместе с ним идёт и время удара
 	await t._wait(0.8)
 	h.td_t = 0.42
 	await t._wait(0.8)
