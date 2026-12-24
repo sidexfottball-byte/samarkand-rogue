@@ -395,7 +395,7 @@ static func _give_back(g) -> void:
 
 static func _brawl(g, dt: float) -> void:
 	var h = g.hero
-	if now["say"] <= 0.0:
+	if now["say"] <= 0.0 and now["t"] >= now.get("hush", 0.0):
 		now["say"] = randf_range(1.3, 2.2)
 		var men: Array = now["crew"].filter(func(e): return not e.dead and e.stun <= 0.0)
 		if not men.is_empty():

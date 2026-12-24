@@ -8668,7 +8668,7 @@ func _draw_civ_mark(e: Enemy) -> void:
 		var txt := "z z" if e.doze else ". . ."
 		world_top.draw_string(f, p + Vector2(-12, 6 - 3.0 * sin(e.t * 3.0)), txt, HORIZONTAL_ALIGNMENT_LEFT, -1, 18, Color(0.8, 0.95, 1.0, 0.8))
 	# имя торговца, когда вор рядом
-	if (e.type == "merchant" or e.state == "perform" or e.job.has("title")) and hero.pos.distance_to(e.pos) < 230.0:
+	if (e.type == "merchant" or e.state == "perform" or e.job.has("title") and not e.job.has("row") and hero.pos.distance_to(e.pos) < 150.0) and hero.pos.distance_to(e.pos) < 230.0:
 		var w := f.get_string_size(e.nm, HORIZONTAL_ALIGNMENT_LEFT, -1, 14).x
 		world_top.draw_rect(Rect2(e.pos.x - w / 2.0 - 4, e.pos.y + 6, w + 8, 18), Color(0, 0, 0, 0.55))
 		world_top.draw_string(f, Vector2(e.pos.x - w / 2.0, e.pos.y + 20), e.nm, HORIZONTAL_ALIGNMENT_LEFT, -1, 14, Color("e8d2a0"))
