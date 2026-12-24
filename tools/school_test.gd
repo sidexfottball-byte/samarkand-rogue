@@ -99,9 +99,10 @@ static func run(game) -> Array:
 	g.tutor.schooled = false
 	g.god = false
 	g.live = true
+	g.Ropes.by = {}                       # проверка 24 открывала карту двора без урока
+	g.Tents.list = []
 	var stray := {"pos": Vector2(16.0, 11.6) * TS, "cell": 1, "prop": {}, "n": 0, "hit": -9.0, "torn": false}      # городской навес на том же месте карты
 	g.Tents.list.append(stray)
-	s.city = [{}, []]                     # карту двора могли открыть и бросить
 	s.start(g)
 	var h = g.hero
 	var ok := _step("start", s.active and g.lvl.key == "school" and h.weapon == null and g.kit == "sling")
