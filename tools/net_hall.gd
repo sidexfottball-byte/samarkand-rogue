@@ -183,7 +183,8 @@ func film() -> void:
 			B.F["step"] = "talk"
 			B.F["st"] = 0.0
 			B.F["phase"] = 1
-			B.F["e"].pos = B.at(g, 11.0, 4.0)
+			B.F["e"].pos = B.at(g, 11.0, 5.6)
+			B.F["marks"] = []
 		g.hero.pos = B.at(g, 11.0, 9.5)
 		g.hero.pos += Vector2(-70.0 if t.who == "host" else 70.0, 0.0)
 		g.title_t = 0.0

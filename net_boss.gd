@@ -249,7 +249,13 @@ func _put(g, q: Dictionary) -> void:
 	F["sniffs"] = q["is"] & Is.SNIFFS != 0
 	if (F["dark"] > 0.0) != (q["is"] & Is.DARK != 0):
 		B._dark(g, q["is"] & Is.DARK != 0)
-	F["beam"] = -1.0 if q["beam"] < -8.0 else q["beam"]
+	if q["beam"] < -8.0:
+		F["beam"] = -1.0
+	else:
+		if F.has("ray") and q["st"] > 0.1:
+			F["turn"] = signf(angle_difference(F["ray"], q["beam"]))
+		F["ray"] = q["beam"]
+		F["beam"] = q["beam"]
 	var step: String = STEPS[q["step"]]
 	var fresh: bool = step != F["step"] or q["st"] + 0.15 < F["st"]
 	F["step"] = step
@@ -335,8 +341,10 @@ func _walk(e, k: int, dt: float) -> void:
 func follow(g, e, dt: float) -> void:
 	_walk(e, 0, dt)
 	e.state = "chase"
-	if g.Bosses.F["step"] == "beam" and g.Bosses.F["beam"] != -1.0:
-		e.face = g.Bosses.F["beam"]
+	var F: Dictionary = g.Bosses.F
+	if F["step"] == "beam" and F["beam"] != -1.0:      # между письмами луч ведём сами, иначе он прыгает
+		F["beam"] += dt * F.get("turn", 0.0) * (1.25 if F["phase"] == 1 else 1.7)
+		e.face = F["beam"]
 
 
 # мои удары по боссу и его людям решает ведущий
