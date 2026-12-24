@@ -93,6 +93,9 @@ func _step(line: String) -> void:
 		"use":     # use имя — встать у предмета и взяться
 			for p in g.props:
 				if p["name"] == w[1] and p.has("use"): p["use"].call(g, p); break
+		"table":     # встать у стола гостей чайханы
+			for p in g.props:
+				if p.get("guests", false): g.hero.pos = p["pos"] + Vector2(0, 40); break
 		"feast":     # feast id — вор ест это сейчас
 			g._eat(w[1], false)
 		"stand": g.hero.face = deg_to_rad(float(w[1]))

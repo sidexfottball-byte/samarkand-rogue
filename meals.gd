@@ -334,7 +334,7 @@ static func draw_home(g, c: CanvasItem, at: Vector2) -> void:
 
 
 static func label(p: Dictionary) -> String:
-	return "%s    J  съесть здесь" % p["label"]
+	return ("" if p.get("guests", false) else "Унести: ") + "%s    J  съесть здесь" % p["label"]
 
 
 # ---------- люди ----------
