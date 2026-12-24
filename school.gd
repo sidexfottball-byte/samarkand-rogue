@@ -1,6 +1,6 @@
 extends RefCounted
 # Уроки Ходжи Салима: пять комнат, в каждой одно новое. Двор — ходьба, перекат и рывок, тёмный коридор — свет и шум,
-# лавка — кража и укрытие, подвал — оружие, сальто и прыжок от стены, экзамен — всё вместе.
+# лавка — кража и укрытие, подвал — оружие, сальто, прыжок от стены и бег по ней над ямой, экзамен — всё вместе.
 # Учит сама комната: предмет, стрелка над ним и клавиша на полу. Шаг сделан — открывается дверь дальше.
 # Здесь ничего не теряешь: попался — начинаешь с начала комнаты. Backspace пропускает всё.
 # Пока идёт урок, сохранение не трогаем (game._save), а вещи и часы игрока вернутся как были.
@@ -30,6 +30,7 @@ const STEPS := [
 	[3, "wall", ["ПРОБЕЛ"], "Прижали? Беги прямо в стену — и Пробел."],
 	[3, "spar", ["ПРОБЕЛ", "ЛКМ"], "Карим замахнулся — уйди. Потом бей. Три раза."],
 	[3, "kick", ["V"], "Проход завален. Пни."],
+	[3, "pit", ["ПКМ"], "Яма. Беги вдоль стены и держи правую кнопку."],
 	[4, "trap", ["SHIFT"], "Плита торчит, рядом кости. Думай, куда ступаешь."],
 	[4, "purse", ["E"], "Мой кошель в том сундуке. Стражник настоящий."],
 	[4, "run", ["E"], "Забрал? Беги к воротам!"],
@@ -38,6 +39,7 @@ const POINT := {   # где вор начинает комнату заново,
 	0: Vector2(6.5, 36.5), 1: Vector2(29.2, 34.5), 2: Vector2(52.0, 24.2), 3: Vector2(38.4, 20.4), 4: Vector2(18.4, 9.2)}
 const KEEP := ["bank", "larder", "stock_inv", "stock_hand", "kit", "kits_own", "clock", "hunger", "heat", "runs", "daytime", "dest", "worn", "clothes_own", "day_n", "scribe_news", "rested", "start_district"]
 const PASS_Y := 34.5 * TS          # середина узкого прохода во дворе
+const PIT := Rect2i(7, 17, 4, 6)   # провал: перекатом не перелететь, а по стене хватит и с разбега от самой двери
 const BARREL := Vector2(46.0, 23.6)
 
 var active := false
@@ -203,8 +205,9 @@ func build(g) -> void:
 	g._prop("lampstand", 21.0, 24.4, [[Vector2(0, -4), 10.0]], true)
 	crates = []
 	for i in 3:
-		crates.append(g._prop("crate", 17.5 + i, 12.8, []))
-	_gate(g, "cellar", Vector2(18.5, 12.0), false)
+		crates.append(g._prop("crate", 15.7, 19.7 + i, []))
+	_gate(g, "cellar", Vector2(14.5, 20.5), true)
+	_pit(g)
 	# экзамен
 	g.traps = []
 	for q in [Vector2i(22, 6), Vector2i(22, 7), Vector2i(22, 5), Vector2i(23, 8), Vector2i(31, 9), Vector2i(31, 8), Vector2i(38, 5), Vector2i(38, 6)]:
@@ -223,6 +226,23 @@ func build(g) -> void:
 	g._prop("plant", 55.0, 5.2, g._circ(14))
 	g._prop("plant", 61.0, 5.2, g._circ(14))
 	_enter(g)
+
+
+# провал за подвалом во всю ширину: дорога одна, по северной стене. Упал — минус сердце и снова у края (parkour.gd)
+func _pit(g) -> void:
+	var p = g.parkour
+	p.clear()
+	p.home = g.lvl
+	p.live = true
+	for x in range(PIT.position.x, PIT.end.x):
+		for y in range(PIT.position.y, PIT.end.y):
+			p.tiles[Vector2i(x, y)] = true
+			g.lvl.astar.set_point_solid(Vector2i(x, y), true)
+	p.safe = Vector2(PIT.end.x + 1.2, PIT.position.y + 3.0) * TS
+	for k in 8:
+		var x := PIT.end.x + 0.7 - k * 0.75
+		var high := 40.0 * smoothstep(0.0, 0.9, k * 0.75) * smoothstep(0.0, 1.2, x - PIT.position.x + 0.9) + (4.0 if k % 2 == 0 else -4.0)
+		p.marks.append({"p": Vector2(x, PIT.position.y) * TS + p._on_wall("n", high), "k": k, "big": false, "side": "n"})
 
 
 func _person(g, style: String, at: Vector2, face: float):
@@ -402,6 +422,7 @@ func _enter(g) -> void:
 		"kick":
 			g._float("Сдаюсь!", people["karim"].pos + Vector2(-20, -100), Color("cfe8ff"))
 			_open(g, "cellar")
+			g.hero.breath = 1.0
 			for p in crates:
 				p["cols"] = g._circ(23)
 		"trap":
@@ -611,11 +632,14 @@ func update(g, dt: float) -> void:
 			for p in crates:
 				if not p.get("broken", false):
 					left += 1
-			if left <= 1 or h.pos.y < 11.4 * TS:
+			if left <= 1 or h.pos.x < 14.4 * TS:
 				for p in crates:
 					if p.get("broken", false):
 						p["cols"] = []
-			if h.pos.y < 10.6 * TS and h.pos.x > 15.0 * TS and h.pos.x < 24.0 * TS:
+			if h.pos.x < 14.0 * TS and absf(h.pos.y - 20.0 * TS) < 4.0 * TS:
+				_next(g)
+		"pit":
+			if h.pos.x < PIT.position.x * TS and absf(h.pos.y - 20.0 * TS) < 4.0 * TS:
 				_next(g)
 		"trap":
 			if h.pos.x > 26.0 * TS:
@@ -913,7 +937,8 @@ func _target(g) -> Vector2:
 		"sling": return (straw["a0"] if not straw["a0"].dead else straw["a1"]).pos + Vector2(0, -106)
 		"quiet": return straw["q"].pos + Vector2(0, -106)
 		"swap": return Vector2(24.6, 21.4) * TS + Vector2(0, -44) if g.hero.weapon == null and g.hero.inv.is_empty() else Vector2.INF
-		"kick": return Vector2(18.5, 12.8) * TS + Vector2(0, -60)
+		"kick": return Vector2(15.7, 20.5) * TS + Vector2(0, -60)
+		"pit": return Vector2(PIT.end.x + 0.6, PIT.position.y) * TS + Vector2(0, -8)
 		"flip": return guard.pos + Vector2(0, -106)
 		"purse": return purse["pos"] + Vector2(0, -60)
 		"run": return g.lvl.gate_pos + Vector2(0, -96)

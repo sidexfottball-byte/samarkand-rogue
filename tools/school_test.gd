@@ -256,15 +256,35 @@ static func run(game) -> Array:
 		_tick()
 	_still()
 	ok = _step("spar", s.id() == "kick") and ok
-	_go(Vector2(18.5, 14.2), false)
+	_go(Vector2(17.2, 20.5), false)
 	for k in 6:
 		if s.crates.filter(func(p): return not p.get("broken", false)).size() <= 1:
 			break
 		g.inp["aim"] = s.crates[k % 3]["pos"]
 		_press("kick")
 		_tick(125)
-	_go(Vector2(18.5, 9.8), false, 6.0, "trap")
-	ok = _step("kick", s.id() == "trap") and ok
+	_go(Vector2(12.4, 20.5), false, 6.0, "pit")
+	ok = _step("kick", s.id() == "pit") and ok
+	# яма: шагом край держит, рывком не перелететь, по стене можно
+	_go(Vector2(4.4, 20.5), false, 2.0)
+	ok = _step("pit_holds", s.id() == "pit" and h.pos.x > s.PIT.end.x * TS) and ok
+	_go(Vector2(12.6, 17.6), false)
+	_tick(60)
+	h.breath = 1.0
+	g.inp["move"] = Vector2.UP
+	_tick(25)
+	g.inp["wall"] = true
+	h.grip = true
+	g.inp["move"] = Vector2.LEFT
+	for k in 200:
+		if s.id() != "pit":
+			break
+		_tick()
+	g.inp["wall"] = false
+	_still()
+	ok = _step("pit", s.id() == "trap" and not h.dead) and ok
+	_go(Vector2(3.4, 9.0), false)
+	_go(Vector2(18.0, 8.4), false)
 	# плита: бегом укол, крадучись можно
 	var hp0: int = h.hp
 	_go(Vector2(21.0, 6.5), false)
