@@ -48,7 +48,7 @@ static func input(bag, g, mouse: Vector2, act: bool) -> bool:
 				g._sfx("rune", null, -4.0)
 				g._save()
 			else:
-				g._sfx("ui_no", null, -8.0)
+				g._sfx("ui_back", null, -8.0)
 		else:
 			var has: Array = g.runes.inside(g.runes.held(g)) if at[0] == "arm" else g.runes.body
 			told = "Вынимает руны Равшан в квартале мастеров или твой горн." if at[1] < has.size() else "Щёлкни по руне в мешочке, она сама встанет в слот."
