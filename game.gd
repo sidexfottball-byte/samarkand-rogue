@@ -715,6 +715,7 @@ const Bosses := preload("res://bosses.gd")
 const Suits := preload("res://suits.gd")
 const Pain := preload("res://pain.gd")
 const Meals := preload("res://meals.gd")
+const Sofra := preload("res://sofra.gd")
 const Floats := preload("res://floats.gd")
 const Scandal := preload("res://scandal.gd")
 const Javelin := preload("res://javelin.gd")
@@ -4679,7 +4680,7 @@ func _interact_target(include_house := false) -> Dictionary:
 	if h.treats > 0:
 		for e: Enemy in enemies:
 			if e.type == "hound" and not e.dead and e.fed_t <= 0.0 and e.pos.distance_to(h.pos) < 110.0:
-				return {"type": "feed", "obj": e, "label": "Кинуть лепёшку псу (%d)" % h.treats}
+				return {"type": "feed", "obj": e, "label": "Угостить пса лепёшкой (%d)" % h.treats}
 	# карманная кража со спины
 	for e: Enemy in enemies:
 		if e.dead or e.robbed or e.state == "chase" or e.alert > 0.8 or _is_civ(e) or e.type == "hound":
@@ -6290,7 +6291,7 @@ func _draw_world() -> void:
 	for p in props:
 		if p.get("broken", false) or p["taken"] and p.get("vanish", false):
 			continue
-		if p["taken"] and (p["kind"] in ["drop", "heart", "keyscroll", "furn", "animal", "snack", "keyring", "letter", "ring", "treat"] or p["name"] in PORTABLE or p["name"] == "coin"):
+		if p["taken"] and not Sofra.stays(p) and (p["kind"] in ["drop", "heart", "keyscroll", "furn", "animal", "snack", "keyring", "letter", "ring", "treat"] or p["name"] in PORTABLE or p["name"] == "coin"):
 			continue
 		if _in_view(p["pos"], 380.0 if p.has("big") else 160.0):
 			ents.append([p["pos"].y, "prop", p])
@@ -6522,6 +6523,9 @@ func _draw_prop(p: Dictionary) -> void:
 	var c := world
 	if p.has("draw"):
 		p["draw"].call(c, p)
+		return
+	if Sofra.bare(p):
+		Sofra.draw(self, c, p)      # еда на хонтахте, а не на полу
 		return
 	var pos: Vector2 = p["pos"]
 	var nm: String = p["name"]

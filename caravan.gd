@@ -27,7 +27,7 @@ const LIST := [
 		"guards": [["archer", 22.0, 16.0, [Vector2(22, 16)], PI / 2.0], ["archer", 42.0, 16.0, [Vector2(42, 16)], PI / 2.0]]},
 	{"from": "Севера", "in": "Север", "cloth": Color("4a6a94"), "star": "star_fur", "wares": ["sobol", "yantar", "karakul"],
 		"men": [["Купец Афанасий", "merchant"], ["Меховщик Гостята", "smith"], ["Янтарная Млада", "trader_w"]], "food": "non",
-		"tip": "Псы чуют вора и в темноте. Кинь им лепёшку.",
+		"tip": "Псы чуют вора и в темноте. Угости их лепёшкой.",
 		"guards": [["hound", 24.0, 20.0, [Vector2(24, 20), Vector2(24, 32)], 0.0], ["hound", 41.0, 20.0, [Vector2(41, 20), Vector2(41, 32)], 0.0]]},
 	{"from": "Аравии", "in": "Аравия", "cloth": Color("5a3f86"), "star": "star_pearl", "wares": ["ladan", "pearl", "atlas"],
 		"men": [["Купец Юсуф", "merchant"], ["Благовонщик Омар", "elder"], ["Жемчужная Зайнаб", "trader_w"]], "food": "grapes",
