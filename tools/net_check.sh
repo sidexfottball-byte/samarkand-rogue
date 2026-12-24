@@ -36,14 +36,14 @@ for p in $PARTS; do
   d="$T/$p"
   cat "$d"/*.log | grep -E "^NET|ПЛОХО|SCRIPT ERROR|Parse Error|^JUNK"
   grep -q "NET_RESULT host true" "$d/host.log" && grep -q "NET_RESULT guest true" "$d/guest.log" || { echo "NET $p ПЛОХО"; ok=0; }
-  grep -qE "SCRIPT ERROR|Parse Error" "$d"/*.log && ok=0
+  grep -qE "SCRIPT ERROR|Parse Error" "$d"/*.log && { echo "NET ПЛОХО $p: ошибка в скрипте"; ok=0; }
   # одинаковые вещи и стража в двух городах
-  [ "$(grep -h ^NET_SET "$d/host.log" | cut -d' ' -f3-)" = "$(grep -h ^NET_SET "$d/guest.log" | cut -d' ' -f3-)" ] || { echo "NET $p: города разные"; ok=0; }
+  [ "$(grep -h ^NET_SET "$d/host.log" | cut -d' ' -f3-)" = "$(grep -h ^NET_SET "$d/guest.log" | cut -d' ' -f3-)" ] || { echo "NET ПЛОХО $p: города разные"; ok=0; }
 done
 # где хозяин видит себя, там его должен видеть гость, и наоборот (не дальше 2 точек)
 if [ -d "$T/meet" ]; then
   awk '/^NET_AT/ {k=$2; a[k]=$5; b[k]=$6; c[k]=$8; d[k]=$9} function far(x,y){return x-y>2||y-x>2}
-    END {exit (a["host"]==""||a["guest"]==""||far(a["host"],c["guest"])||far(b["host"],d["guest"])||far(a["guest"],c["host"])||far(b["guest"],d["host"]))}' "$T/meet/host.log" "$T/meet/guest.log" || { echo "NET места не совпали"; ok=0; }
+    END {exit (a["host"]==""||a["guest"]==""||far(a["host"],c["guest"])||far(b["host"],d["guest"])||far(a["guest"],c["host"])||far(b["guest"],d["host"]))}' "$T/meet/host.log" "$T/meet/guest.log" || { echo "NET ПЛОХО места не совпали"; ok=0; }
 fi
 [ "$ok" = 1 ] && echo "NET_CHECK ok" || echo "NET_CHECK ПЛОХО"
 rm -rf "$T"

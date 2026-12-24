@@ -1119,9 +1119,12 @@ func _watch(g, e, dt: float) -> void:
 				if h.sneaking and not h.moving:
 					rate *= 0.6
 	if rate > 0.0:
-		if e.notice < 0.4 and e.notice + see * rate * dt >= 0.4 and j["cry"] <= 0.0:
-			j["cry"] = 3.0
-			g._float("Ты кто такой?" if not crime else "Эй! Положи!", e.pos + Vector2(-60, -110), Color("ffd08a"))
+		if j["step"] == "stand" and e.notice > 0.05:      # уже присматривается: по своим делам не пойдёт
+			j["t"] = maxf(j["t"], 0.5)
+		if e.notice < 0.4 and e.notice + see * rate * dt >= 0.4:
+			if j["cry"] <= 0.0:
+				j["cry"] = 3.0
+				g._float("Ты кто такой?" if not crime else "Эй! Положи!", e.pos + Vector2(-60, -110), Color("ffd08a"))
 			# спросил — и ждёт ответа: не уходит по своим делам, повернувшись к чужаку спиной
 			if j["step"] in ["walk", "back", "stand"]:
 				j["t"] = maxf(j["t"], 2.6) if j["step"] == "stand" else 2.6
