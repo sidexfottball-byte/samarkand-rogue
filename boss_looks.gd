@@ -46,7 +46,7 @@ static func pose(g, F: Dictionary, e) -> Array:
 # откуда у совы идёт луч: голова вынесена вперёд, картинка знает только восемь сторон
 static func eyes(e, a: float) -> Vector2:
 	var d := Vector2.from_angle(roundf(a / (PI / 4.0)) * PI / 4.0)
-	return e.pos + Vector2(d.x * 82.0, d.y * 26.0 - 66.0)
+	return e.pos + Vector2(d.x * 82.0, d.y * 26.0 - 56.0)
 
 
 static func _owl(F: Dictionary, e, st: float, t: float) -> Array:
@@ -69,6 +69,8 @@ static func draw(g, F: Dictionary, e) -> bool:
 	var c: CanvasItem = g.world
 	var p: Array = pose(g, F, e)
 	var look := Vector2.from_angle(e.face)
+	if F["over"] != "":      # лежит мордой к нам, а не спиной
+		look = Vector2(0.7 if look.x >= 0.0 else -0.7, 0.7)
 	var side := absf(look.x)
 	c.draw_set_transform(e.pos + Vector2(0, -4), 0.0, Vector2(1.0, lerpf(0.62, 0.42, side)))
 	c.draw_circle(Vector2.ZERO, lerpf(40.0, 58.0, side), Color(0, 0, 0, 0.3))
