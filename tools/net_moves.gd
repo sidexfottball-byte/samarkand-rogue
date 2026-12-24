@@ -133,6 +133,8 @@ func run(secs: float) -> void:
 			await t.process_frame
 		return
 	for k in maxi(1, roundi(secs / DT)):
+		g.enemies.clear()          # прохожие заслоняют удары, а в толпе вор бледнеет
+		g.hero.crowd = false
 		_point()
 		await _pair()
 
@@ -253,7 +255,7 @@ func fight_guest() -> void:
 
 const DUET := {
 	"host": "arm sabre; wait .3; hit .45; hit .45; hit .6; super 1.0 .8; kit twin; wait .2; hit .34; hit .34; hit .5; super 1.0 .8; kit sling; super .8 .7; kit matchlock; wait .4; hit 1.3; key A+space .1; wait .7; hurt; wait .7",
-	"guest": "arm mace; aim -170,-10; wait .3; hit .8; hit .8; super 1.3 .9; kit kisten; wait .2; hit .6; super 1.1 .8; kit whip; wait .2; hit .6; super 1.0 .8; arm bow; wait .3; hit .8; hurt; wait .7",
+	"guest": "arm mace; aim -170,-10; wait .3; hit .8; hit .8; super 1.3 .9; kit kisten; wait .2; hit .6; super 1.1 .8; kit whip; wait .2; hit .6; super 1.0 .9; hurt; wait .7",
 }
 
 
