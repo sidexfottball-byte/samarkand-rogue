@@ -117,4 +117,9 @@ static func draw(g, F: Dictionary, e) -> bool:
 		for k in 3:
 			c.draw_circle(Vector2.ZERO, (70.0 - k * 20.0) * (0.8 + 0.5 * hot), Color(1.0, 0.72, 0.3, 0.07 * hot + 0.03))
 		c.draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+	if kind == "buran" and p[0] != "fall":      # пыль вокруг смерча, чтобы его было видно в тёмной берлоге
+		c.draw_set_transform(e.pos + Vector2(0, -6), 0.0, Vector2(1.0, 0.6))
+		for q in 4:
+			c.draw_circle(Vector2.ZERO, 118.0 - q * 22.0 + 5.0 * sin(g.time * 5.0 + q), Color(0.95, 0.68, 0.38, 0.075))
+		c.draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 	return Mob.draw(c, kind, p[0], p[1], e.pos + Vector2(0, 4), look, mod, p[2], BIG[kind])

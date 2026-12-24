@@ -450,6 +450,8 @@ static func brain(g, e, dt: float) -> void:
 			_to("walk")
 		return
 	if F["step"] == "rest":
+		if F.get("howls", false) and F.get("out", false) and F["st"] < 0.5 and to.length() < 170.0:      # отпрянул, чтобы было видно, как он лопается
+			e.pos = g._slide(e.pos, -to.normalized() * 300.0 * dt, 14.0)
 		e.face = lerp_angle(e.face, to.angle(), minf(1.0, dt * 3.0))
 		if F["st"] > F["rest"]:
 			F["howls"] = false
@@ -688,7 +690,7 @@ static func _captain(g, e, dt: float, to: Vector2) -> void:
 static func _ataman(g, e, dt: float, to: Vector2) -> void:
 	match F["step"]:
 		"walk":
-			_go(g, e, g.hero.pos + to.orthogonal().normalized() * 60.0, 150.0, dt)
+			_go(g, e, g.hero.pos + to.orthogonal().normalized() * (104.0 if F.get("out", false) else 60.0), 150.0, dt)      # чудище большое: не лезет вплотную
 			if F["st"] > (0.8 if F["phase"] == 1 else 0.5):
 				F["n"] += 1
 				if F["n"] % 3 == 0:
@@ -1171,7 +1173,7 @@ static func draw_low(g, c: CanvasItem) -> void:
 	if not on(g):
 		return
 	if F["key"] in ["bazaar", "slums", "registan"]:
-		_rug(c, Rect2(at(g, 6.4, 3.2), Vector2(9.2, 6.6) * TS), {"bazaar": Color("1f5a4c"), "slums": Color("5c3a2c"), "registan": Color("8a5a3a")}[F["key"]], F["key"] == "slums")
+		_rug(c, Rect2(at(g, 6.4, 3.2), Vector2(9.2, 6.6) * TS), {"bazaar": Color("1f5a4c"), "slums": Color("9a6248"), "registan": Color("8a5a3a")}[F["key"]], F["key"] == "slums")
 	if F["key"] == "palace":
 		c.draw_rect(Rect2(at(g, 9.4, 2.2), Vector2(3.2, 9.8) * TS), Color("6e1f26"))
 		c.draw_rect(Rect2(at(g, 9.55, 2.2), Vector2(2.9, 9.8) * TS), Color("8f2b30"))

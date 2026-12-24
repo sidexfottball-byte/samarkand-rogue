@@ -208,8 +208,8 @@ def owl(anim, t, k, n):
 SCALE = 13
 OWL = {"idle": 8, "fly": 8, "glare": 6, "call": 8, "dizzy": 6, "lie": 4}
 # ---------- Кара-Буран, чёрная буря: чудище, что ходило в шкуре атамана ----------
-MURK, SOOT, DUST, SAND, GOLDS = map(rgb, ("4a3644", "2a1e2c", "8a6248", "c8935a", "ecc486"))
-COAT, WOOL, FACE, BEARD, SASHR = map(rgb, ("5b5654", "7a746e", "b07a56", "8a3424", "b03a30"))
+MURK, SOOT, DUST, SAND, GOLDS = map(rgb, ("75556a", "3e2c42", "a0704e", "dca264", "f6d294"))
+COAT, WOOL, FACE, BEARD, SASHR = map(rgb, ("7c7a78", "98928a", "c08a62", "8a3424", "b03a30"))
 
 def buran(anim, t, k, n):
     a = 2 * pi * k / max(1, n); m = Mesh(); G = 1.0
