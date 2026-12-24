@@ -324,6 +324,16 @@ func _things_guest() -> void:
 	await _wait(3.5)
 
 
+# ---------- движения и вещи друга ----------
+
+func _show_host() -> void:
+	await load("res://tools/net_moves.gd").new(self).show_host()
+
+
+func _show_guest() -> void:
+	await load("res://tools/net_moves.gd").new(self).show_guest()
+
+
 # ---------- стража ----------
 
 func _men_mark() -> void:
@@ -1048,7 +1058,7 @@ func _junk() -> void:
 				sent = true
 				var hello = net.Pen.new(net.Msg.HELLO)
 				hello.s.put_u16(net.PROTO)
-				hello.s.put_u32(net.map_mark())
+				hello.s.put_u32(net.map_mark(load("res://game.gd")))
 				hello.text("Вредитель<>[b]" if round > 1 else "Я")
 				if round > 0:
 					p.send(0, hello.s.data_array, 1)

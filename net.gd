@@ -6,7 +6,7 @@ extends RefCounted
 const Lanes := preload("res://lanes.gd")
 const Lvl := preload("res://level.gd")
 const TS := 48.0
-const PROTO := 11              # поменялись письма: поднять, старые копии не войдут
+const PROTO := 12              # поменялись письма: поднять, старые копии не войдут
 static var port := 27431       # игра (ENet); проверки берут другие, чтобы идти рядом
 static var seek_port := 27432  # «есть кто?» от друга
 const RATE := 0.05             # своя поза уходит 20 раз в секунду
@@ -58,6 +58,7 @@ var men = preload("res://net_men.gd").new(self)          # общая страж
 var deep = preload("res://net_deep.gd").new(self)        # общее подземелье
 var den = preload("res://net_den.gd").new(self)          # общее логово, сундук и зиндан
 var yard = preload("res://net_yard.gd").new(self)        # дворы и лавки
+var show = preload("res://net_show.gd").new(self)        # движения друга и вещи в его руках
 var me = null                      # свой вор, пока на его месте чужой
 var swapped := false               # сейчас на месте своего вора стоит чужой
 var world = preload("res://net_world.gd").new(self)      # общие вещи, дома и утро
@@ -145,13 +146,13 @@ static func clean_name(t: String) -> String:
 
 
 # отпечаток карты: у обоих должен быть один и тот же город
-static func map_mark() -> int:
+static func map_mark(g) -> int:
 	if _map == 0:
 		var all := [Lanes.SIZE, Lanes.CELLS, Lanes.SHUT, Lanes.LANES, Lanes.ARCHES, Lanes.HOLES]
 		for c in Lanes.CELLS:
 			all.append(Lvl.map_of(c[0]))
 		_map = var_to_str(all).hash() & 0xffffffff
-	return _map
+	return (_map ^ preload("res://net_show.gd").mark(g)) & 0xffffffff
 
 
 # только домашняя сеть и этот же компьютер
@@ -436,7 +437,7 @@ func _listen(g) -> void:
 				else:
 					var p := Pen.new(Msg.HELLO)
 					p.s.put_u16(PROTO)
-					p.s.put_u32(map_mark())
+					p.s.put_u32(map_mark(g))
 					p.text(clean_name(g.hero_name))
 					peer.send(0, p.s.data_array, ENetPacketPeer.FLAG_RELIABLE)
 			ENetConnection.EVENT_DISCONNECT:
@@ -548,7 +549,7 @@ func _on_hello(g, peer: ENetPacketPeer, l: Letter) -> bool:
 	var proto := l.u16()
 	var map := l.u32()
 	var nm := clean_name(l.text(NAME_MAX))
-	if proto != PROTO or map != map_mark():
+	if proto != PROTO or map != map_mark(g):
 		peer.peer_disconnect_later(Why.VERSION)
 		return true
 	if not l.done():
@@ -714,6 +715,7 @@ func pose(g) -> PackedByteArray:
 	p.s.put_half(clampf(l.get("k", 0.0), 0.0, 5.0))
 	p.s.put_half(clampf(l.get("dist", 0.0), 0.0, 2000.0))
 	p.s.put_u8(swings & 255)
+	show.write(g, p.s)
 	if bits & Bit.RIDE:
 		deep.write_ride(p.s, h.ride)
 	return p.s.data_array
@@ -739,8 +741,9 @@ func _on_pose(g, l: Letter) -> bool:
 	var roll := [l.num(0.0, 5.0), l.num(0.05, 5.0)]
 	var fly := {"high": l.half(0.0, 401.0), "drop": l.half(0.0, 401.0), "n": Vector2.from_angle(l.half(-3.2, 3.2)), "t": Vector2.from_angle(l.half(-3.2, 3.2)), "k": l.half(0.0, 5.1), "dist": l.half(0.0, 2001.0)}
 	var swung := l.u8()
+	var act: Dictionary = show.read(g, l)
 	var ride: Dictionary = deep.read_ride(l) if bits & Bit.RIDE else {}
-	if not l.done() or place > Place.JAIL or gait > 11 or coat >= WORN.size() or gown >= g.Dress.SETS.size() or arm >= g.WEAPONS.size() or dodge >= DODGES.size():
+	if not l.done() or place > Place.JAIL or gait > 11 or coat >= WORN.size() or gown >= g.Dress.SETS.size() or arm >= g.WEAPONS.size() or dodge >= DODGES.size() or act.is_empty():
 		return false
 	if role == GUEST:
 		host_time = maxf(host_time, life)
@@ -791,6 +794,7 @@ func _on_pose(g, l: Letter) -> bool:
 	h.atk_dur = atk[1]
 	h.dodge = DODGES[dodge]
 	deep.seat(g, h, ride)
+	show.put(g, h, act)
 	if roll[0] > h.roll_t or h.leap.is_empty() or h.dodge == "wallrun":
 		h.leap = {"from": pos, "to": pos, "high": fly["high"], "tail": []}
 		h.leap.merge({"n": fly["n"], "t": fly["t"], "k": fly["k"], "dist": fly["dist"]} if h.dodge == "wallrun" else {{"landing": "drop", "somersault": "top"}.get(h.dodge, "start"): fly["drop"]})
@@ -810,6 +814,7 @@ func _move_ghost(g, dt: float) -> void:
 		return
 	var h = ghost
 	h.t += dt
+	show.tick(h, dt)
 	h.atk_t = maxf(0.0, h.atk_t - dt)
 	h.roll_t = maxf(0.0, h.roll_t - dt)
 	if h.dead:

@@ -4,11 +4,12 @@
 #   things кражи, двери, разбитое, выпавшее, дома     men  стража: погоня, удары, тела, шум
 #   yard   дворы, общие и порознь, чужая лавка днём и ночью, поимка
 #   den    общий сундук и покупки, кошелёк свой, зиндан и спасение     deep, boss  подземелье: ярус, комнаты, дэв, голем
+#   show   движения друга, еда и вещи в его руках
 #   bad    вход по адресу и стража через плохой провод     cut, gone  у друга или у хозяина выключили компьютер
 # Запуск: bash tools/net_check.sh ПУТЬ_К_GODOT [часть...]    Успех: «NET_CHECK ok».
 cd "$(dirname "$0")/.."
 G="$1"; shift
-PARTS="${*:-meet things men den yard deep boss bad cut gone}"
+PARTS="${*:-meet show things men den yard deep boss bad cut gone}"
 T=$(mktemp -d); port=27460; ok=1
 pair() {
   local p=$1 n=$2 d="$T/$1"
