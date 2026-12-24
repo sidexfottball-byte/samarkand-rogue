@@ -8852,7 +8852,7 @@ func _draw_trade(c: CanvasItem) -> void:
 			var bx := r.position.x + r.size.x - 100
 			c.draw_string(f, Vector2(bx, ry + 21), "%d" % base, HORIZONTAL_ALIGNMENT_LEFT, -1, 15, Color(1, 1, 1, 0.45))
 			c.draw_line(Vector2(bx - 2, ry + 15), Vector2(bx + 24, ry + 15), Color(1, 1, 1, 0.6), 1.5)
-	_draw_trade_footer(c,rows,"↑↓ выбор   Enter купить   ПКМ торг" + ("" if citizen else "   F украсть") + ("" if Meals.quick.is_empty() else "   J съесть"),"Купить",not gl.is_empty(),pointer)
+	_draw_trade_footer(c,rows,("↑↓ выбор   " if Meals.quick.is_empty() else "J съесть   ") + "Enter купить   ПКМ торг" + ("" if citizen else "   F украсть"),"Купить",not gl.is_empty(),pointer)
 
 
 func _draw_trade_row(c: CanvasItem, r: Rect2, chosen: bool, pointer: Vector2) -> void:
