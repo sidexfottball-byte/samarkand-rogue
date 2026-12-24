@@ -52,8 +52,8 @@ slot; XDG_DATA_HOME="$TMP/bounty" timeout 300 "$GODOT" --headless --fixed-fps 60
 slot; XDG_DATA_HOME="$TMP/convoy" timeout 300 "$GODOT" --headless --fixed-fps 60 --path . -- --scn --district=city --only=convoy_test >"$TMP/convoy.log" 2>&1 &
 slot; XDG_DATA_HOME="$TMP/museum" timeout 300 "$GODOT" --headless --fixed-fps 60 --path . -- --scn --only=museum_test >"$TMP/museum.log" 2>&1 &
 mkdir -p "$TMP/dress"
-mkdir -p "$TMP/band" "$TMP/fest" "$TMP/dwellers" "$TMP/foes" "$TMP/forge" "$TMP/yard" "$TMP/works" "$TMP/guild" "$TMP/vaults" "$TMP/bosses" "$TMP/suits" "$TMP/plain" "$TMP/needs" "$TMP/dishes" "$TMP/bath" "$TMP/meals" "$TMP/scandal" "$TMP/javelin" "$TMP/sofra" "$TMP/arms"
-for one in band fest dwellers foes forge yard works guild vaults bosses suits plain needs dishes bath meals scandal javelin sofra arms; do
+mkdir -p "$TMP/band" "$TMP/fest" "$TMP/dwellers" "$TMP/foes" "$TMP/forge" "$TMP/yard" "$TMP/works" "$TMP/guild" "$TMP/vaults" "$TMP/bosses" "$TMP/suits" "$TMP/plain" "$TMP/needs" "$TMP/dishes" "$TMP/bath" "$TMP/meals" "$TMP/scandal" "$TMP/javelin" "$TMP/sofra" "$TMP/arms" "$TMP/stead"
+for one in band fest dwellers foes forge yard works guild vaults bosses suits plain needs dishes bath meals scandal javelin sofra arms stead; do
   slot; XDG_DATA_HOME="$TMP/$one" timeout 300 "$GODOT" --headless --fixed-fps 60 --path . -- --scn --district=city --only=${one}_test >"$TMP/$one.log" 2>&1 &
 done
 slot; XDG_DATA_HOME="$TMP/dress" timeout 300 "$GODOT" --headless --fixed-fps 60 --path . -- --scn --only=dress_test >"$TMP/dress.log" 2>&1 &
@@ -167,7 +167,7 @@ grep -E "^ONLY |SCRIPT ERROR|Parse Error" "$TMP/sound.log" || true
 grep -q "ONLY sound ok=true" "$TMP/sound.log" && ! grep -qE "SCRIPT ERROR|Parse Error" "$TMP/sound.log" || { echo "ПЛОХО: звуки (имя без файла, шаги стражи, замах дэва, стороны)"; fail=1; }
 grep -E "^ONLY |SCRIPT ERROR|Parse Error" "$TMP/golem.log" || true
 grep -q "ONLY golem ok=true" "$TMP/golem.log" && ! grep -qE "SCRIPT ERROR|Parse Error" "$TMP/golem.log" || { echo "ПЛОХО: кирпичный голем (сон, удар, кирпич в спине)"; fail=1; }
-for one in "bounty награда за голову и плакаты" "convoy караван между районами" "museum коллекция редкостей дома" "dress наряды по сюжету" "band музыка районов и чайхана" "fest праздники" "dwellers жители и гид" "foes слабые места, злая ночь и джинн" "forge питомцы, ковка, руны и потери при поимке" "yard свой двор, лавка, работник и разбой" "works материал, стройки, чужие дома, скупщик и платок" "guild гильдия, бой за кубок и побег по крышам" "vaults тайники с ловушками" "bosses пять боссов" "suits броня" "plain простая одежда" "needs голод, жажда и бурдюк" "dishes блюда с пользой" "bath чистота и баня" "meals еда в руках и с чужого стола" "scandal скандал из-за еды" "javelin бросок копья" "sofra еда на столике, а не на полу" "arms приёмы и супер-удары оружия"; do
+for one in "bounty награда за голову и плакаты" "convoy караван между районами" "museum коллекция редкостей дома" "dress наряды по сюжету" "band музыка районов и чайхана" "fest праздники" "dwellers жители и гид" "foes слабые места, злая ночь и джинн" "forge питомцы, ковка, руны и потери при поимке" "yard свой двор, лавка, работник и разбой" "works материал, стройки, чужие дома, скупщик и платок" "guild гильдия, бой за кубок и побег по крышам" "vaults тайники с ловушками" "bosses пять боссов" "suits броня" "plain простая одежда" "needs голод, жажда и бурдюк" "dishes блюда с пользой" "bath чистота и баня" "meals еда в руках и с чужого стола" "scandal скандал из-за еды" "javelin бросок копья" "sofra еда на столике, а не на полу" "arms приёмы и супер-удары оружия" "stead хозяйство на своём участке"; do
   name=${one%% *}
   grep -E "^ONLY |SCRIPT ERROR|Parse Error" "$TMP/$name.log" || true
   grep -q "ONLY $name ok=true" "$TMP/$name.log" && ! grep -qE "SCRIPT ERROR|Parse Error" "$TMP/$name.log" || { echo "ПЛОХО: ${one#* }"; fail=1; }
@@ -229,7 +229,7 @@ grep -q "SCN 11 sell .*ok=true" <<< "$out" || { echo "ПЛОХО: продажа
 grep -q "SCN 11 blade .*ok=true" <<< "$out" || { echo "ПЛОХО: клинок с вязью, чары, свиток-ключ или писец не работают"; fail=1; }
 grep -q "SCN 12 hunger .*ok=true" <<< "$out" || { echo "ПЛОХО: голод не работает (слабость, обморок, тошнота, плов в логове, сохранение)"; fail=1; }
 grep -q "SCN 13 clock .*ok=true" <<< "$out" || { echo "ПЛОХО: живые сутки или кровать в логове не работают"; fail=1; }
-grep -q "SCN 14 home .*ok=true" <<< "$out" || { echo "ПЛОХО: дом в логове (комнаты, мебель и её польза) не работает"; fail=1; }
+grep -q "SCN 14 home .*ok=true" <<< "$out" || { echo "ПЛОХО: дом на участке (мебель, её польза, переезд старого логова) не работает"; fail=1; }
 grep -q "SCN 15 clothes .*ok=true" <<< "$out" || { echo "ПЛОХО: одежда не работает (чапан, тюбетейка, форма стражника)"; fail=1; }
 grep -q "SCN 16 jail .*ok=true" <<< "$out" || { echo "ПЛОХО: тайник под полом, обыск или зиндан не работают"; fail=1; }
 grep -q "SCN 17 garden .*ok=true" <<< "$out" || { echo "ПЛОХО: огород не работает (полив, урожай, гниль, запасы)"; fail=1; }
@@ -250,7 +250,7 @@ grep -q "SCN 31 palace .*ok=true" <<< "$out" || { echo "ПЛОХО: дворец
 grep -q "SCN 32 guards .*ok=true" <<< "$out" || { echo "ПЛОХО: пёс, щитоносец, пинок"; fail=1; }
 grep -q "SCN 33 music .*ok=true" <<< "$out" || { echo "ПЛОХО: музыка"; fail=1; }
 grep -q "SCN 37 tutor steps=true done=true remembered=true" <<< "$out" || { echo "ПЛОХО: обучение сбивается с шагов"; fail=1; }
-grep -q "SCN 34b lair walk=true buy_room=true enter_room=true" <<< "$out" || { echo "ПЛОХО: в логове не купить комнату или не войти в неё"; fail=1; }
+grep -q "SCN 34b lair walk=true small=true rug=true tunnel=true" <<< "$out" || { echo "ПЛОХО: в маленьком логове не ходится, не прячется под ковёр или не уйти туннелем"; fail=1; }
 grep -q "SCN 34a karim_idle follows=true camera_on_hero=true" <<< "$out" || { echo "ПЛОХО: Карим без управления держит камеру или не идёт следом"; fail=1; }
 grep -q "SCN 34 coop .*ok=true" <<< "$out" || { echo "ПЛОХО: кооп"; fail=1; }
 grep -q "SCN 35 streets ok=true" <<< "$out" || { echo "ПЛОХО: улицы и заказы"; fail=1; }

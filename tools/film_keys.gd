@@ -4,7 +4,7 @@ extends SceneTree
 #   --shot=папка/f.png --wait=99999 --district=city:bazaar --day --play="D .6; D+Shift .5; D+space .1; aim 200,-40; lmb .1; wait .3"
 # Шаг: клавиши через «+», потом сколько секунд держать. hold X / free X — зажать и отпустить. aim x,y — прицел от вора.
 # near вид [dx,dy] — встать у ближайшей такой вещи. at x,y — поставить вора (в плитках), call имя — вызвать подготовку из PREP. --every=N — каждый N-й кадр, --quiet — без снимков.
-const KEYS := {"W": KEY_W, "A": KEY_A, "S": KEY_S, "D": KEY_D, "Shift": KEY_SHIFT, "space": KEY_SPACE, "E": KEY_E, "V": KEY_V, "C": KEY_C, "Q": KEY_Q, "F": KEY_F, "G": KEY_G, "T": KEY_T, "R": KEY_R, "X": KEY_X, "J": KEY_J, "H": KEY_H, "B": KEY_B, "4": KEY_4, "Z": KEY_Z, "Tab": KEY_TAB, "Enter": KEY_ENTER, "Down": KEY_DOWN, "1": KEY_1, "2": KEY_2, "3": KEY_3}
+const KEYS := {"W": KEY_W, "A": KEY_A, "S": KEY_S, "D": KEY_D, "Shift": KEY_SHIFT, "space": KEY_SPACE, "E": KEY_E, "V": KEY_V, "C": KEY_C, "Q": KEY_Q, "F": KEY_F, "G": KEY_G, "T": KEY_T, "R": KEY_R, "X": KEY_X, "J": KEY_J, "H": KEY_H, "B": KEY_B, "4": KEY_4, "5": KEY_5, "6": KEY_6, "7": KEY_7, "Z": KEY_Z, "Tab": KEY_TAB, "Enter": KEY_ENTER, "Down": KEY_DOWN, "1": KEY_1, "2": KEY_2, "3": KEY_3}
 var g
 var shot := ""
 var every := 3
@@ -71,17 +71,14 @@ func _step(line: String) -> void:
 				log.append([w[1], best["pos"] / 48.0])
 		"seen": g.places_seen.assign(Array(w[1].split(",")))       # где вор уже бывал
 		"shelf":     # shelf сколько — открыть комнату трофеев, выставить столько редкостей и ещё две положить рядом
-			for id in ["trophy", "bedroom"]:
-				if not id in g.rooms_open: g.rooms_open.append(id)
+			g._plot(["trophy", "trophy", "trophy", "trophy"])
 			for k in g.museum.ITEMS.size():
 				if k < int(w[1]) + 2: g.museum.state[g.museum.ITEMS[k][0]] = g.museum.SHOWN if k < int(w[1]) else g.museum.WAITS
 		"coins": g.hero.coins = int(w[1])
 		"inside": g.houses.demo(g, w[1])      # inside вид — зайти в ближайший дом этого вида
 		"eat": g._eat(w[1], false)
 		"kitchen":      # kitchen блюдо — кухня с казаном и продуктами в логове
-			g.rooms_open.append("kitchen")
-			for q in g.den.SLOTS:
-				if String(q).begins_with("kitchen"): g.placed[q] = ["dastarkhan", "kazan"][int(String(q).get_slice(":", 1))]
+			g._plot(["kazan", "tandir", "dastarkhan"])
 			g.larder = {"gosht": 3, "piyoz": 4, "un": 2, "sabzi": 1}
 			g.Dishes.pot = w[1]
 		"seller":     # seller имя — встать у торговца
@@ -107,6 +104,18 @@ func _step(line: String) -> void:
 		"thief": g.Bath.risk = w[1] == "1"      # thief 1 — к узелку вора подойдут
 		"anger": g.Scandal.now["t"] = 99.0      # терпение у обиженного кончилось
 		"pack": g.pause.store_food(g, w[1], false)      # pack id — еда в сумку
+		"lair":       # lair [bank] — домой, в логово
+			g._enter_lair()
+			g.scene = null
+			g.inspect = null
+			if w.size() > 1: g.bank = int(w[1])
+			if w.size() > 2:      # и пожитки: клинок, форма, чапан, оружие, пёс с котом
+				g.kits_own = ["sling", "knife", "dagger"]
+				g.clothes_own = ["chapan", "uniform"]
+				g.blades_own = {"blade_sabre": {"read": true, "days": 0}}
+				g.pen = [{"kind": "dog", "owner": "", "hid": -1, "own": true, "with": false, "lv": 1}, {"kind": "cat", "owner": "", "hid": -1, "own": true, "with": false, "lv": 1}]
+				g.heat = 2
+			if w.size() > 3: g._start_inspect()
 		"den": g.den.pos = _v(w[1])       # где вор стоит в логове
 		"set":
 			g.hero.set(w[1], str_to_var(w[2]))
@@ -183,11 +192,30 @@ func _step(line: String) -> void:
 					for r in g.Yard.res:
 						g.Yard.res[r] = 300
 					g.smithy.iron = 60
+					g.hero.coins += 500
 					g.houses.enter(g, d)
 					for q in Array(line.split("|")).slice(1):
 						var b: PackedStringArray = q.strip_edges().split(" ")
 						g.Yard.put(g, g.Yard.here(g), Vector2i(int(b[1]), int(b[2])), b[0])
 					break
+		"master":    # master salim|domla [dx,dy] — встать у Салима на Базаре или у писца на Регистане
+			var who: Dictionary = g.Masters.LIST[w[1]]
+			g.hero.coins = maxi(g.hero.coins, 300)
+			g.hero.pos = (g.town.cell_off(who["cell"]) + who["at"]) * 48.0 + (_v(w[2]) if w.size() > 2 else Vector2(0, 56))
+			g.cam_f = g.hero.pos - Vector2(640, 380)
+		"farm":      # farm — всходы, звери, трофеи и продукты на своём участке
+			var lot: Dictionary = g.Yard.here(g)
+			var i := 0
+			for k in lot["blocks"]:
+				if lot["blocks"][k][0] == "bed":
+					lot["beds"][k] = {"crop": ["sabzi", "piyoz", "qovun"][i % 3], "grow": [2, 2, 4, 1, 1, 2][i % 6], "dry": 0, "watered": g.day_n - (1 if i == 4 else 0), "rot": false}
+					i += 1
+			for q in ["dog", "horse", "cat", "donkey"]:
+				g.pen.append({"kind": q, "owner": "", "hid": -1, "lv": 2 if q == "dog" else 1, "own": true, "with": false})
+			for q in ["star_vase", "star_ruby", "registan", "gur", "star_dagger"]:
+				g.museum.state[q] = 2
+			for q in g.INGREDIENTS:
+				g.larder[q] = 4
 		"node":      # node вид|site|ruin,место — встать у дерева, глины, печи, стройки
 			var place: String = w[2] if w.size() > 2 else ""
 			for p in g.town.props_all:

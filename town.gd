@@ -266,6 +266,7 @@ func _fill_cell(g, c: Dictionary) -> void:
 	g.build_off = c["org"]
 	g._fill_place(c["id"])
 	Strangers.fill(g, c["id"])
+	g.Masters.fill(g, c["id"])
 	preload("res://fest.gd").fill(g, c)
 	preload("res://dwellers.gd").fill(g, c["id"])
 	preload("res://guide.gd").fill(g, c["id"])

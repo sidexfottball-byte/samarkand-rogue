@@ -7,7 +7,7 @@ const SENTENCE := 90.0         # столько секунд сидят вдво
 const HAUL := 4.0              # столько тянут верёвку
 const REACH := 110.0
 const PIT := Vector2(10.5, 17.0)      # решётка над ямой: темница во дворце
-const MINE := ["exit", "kit", "upgrade", "chest", "cloth", "table", "mirror"]     # чем в чужом логове пользуется друг
+const MINE := ["exit", "kit", "upgrade", "rug", "trunk", "lessons", "cloth", "table", "mirror"]     # чем в чужом логове пользуется друг
 const CARRIED := ["coins", "purse0", "bag", "inv", "weapon", "holster", "furn", "found", "new_clothes", "letters"]
 enum Ask {PUT, TAKE, UP, KIT, CLOTH, FURN, BLADE, CLOTHES, PURSE, FOOD}
 
@@ -189,7 +189,7 @@ func on_give(g, l) -> bool:
 	return true
 
 
-# логово письмом: деньги, покупки, комнаты, мебель
+# логово письмом: деньги, покупки, трофеи. Мебель и постройки живут на участке, их возит net_yard.gd
 func _state(g) -> PackedByteArray:
 	var s := StreamPeerBuffer.new()
 	s.put_u32(clampi(g.bank, 0, 1000000))
@@ -197,27 +197,10 @@ func _state(g) -> PackedByteArray:
 		s.put_u8(g._up(u["id"]))
 	s.put_u32(_mask(g.KIT_ORDER, g.kits_own))
 	s.put_u32(_mask(g.CLOTHES.keys(), g.clothes_own))
-	s.put_u32(_mask(g.ROOMS.map(func(r): return r["id"]), g.rooms_open))
-	var keys: Array = g.den.SLOTS.keys()
-	s.put_u32(_mask(keys, g.placed.keys()))
-	for key in keys:
-		if g.placed.has(key):
-			_spot(s, g.den.spot(g, key, g.den.SLOTS[key]), int(g.furn_pos[key][2]) if g.furn_pos.has(key) else 0)
-	var list: Array = g.decor.slice(0, 60)
-	s.put_u8(list.size())
-	for d in list:
-		s.put_u8(g.den.DECOR.keys().find(d["id"]))
-		_spot(s, Vector2(d["x"], d["y"]), int(d.get("turn", 0)))
 	var ids: Array = g.museum.ITEMS.map(func(it): return it[0])
 	for st in [g.museum.WAITS, g.museum.SHOWN]:
 		s.put_u16(_mask(ids, ids.filter(func(id): return g.museum.state.get(id, 0) == st)))
 	return s.data_array
-
-
-func _spot(s: StreamPeerBuffer, at: Vector2, turn: int) -> void:
-	s.put_u16(clampi(int(at.x), 0, 4000))
-	s.put_u16(clampi(int(at.y), 0, 4000))
-	s.put_u8(turn & 3)
 
 
 static func _mask(all: Array, own: Array) -> int:
@@ -241,19 +224,6 @@ func on_den(g, l) -> bool:
 		ups[u["id"]] = mini(l.u8(), u["costs"].size())
 	var kits := _pick(g.KIT_ORDER, l.u32())
 	var clothes := _pick(g.CLOTHES.keys(), l.u32())
-	var rooms := _pick(g.ROOMS.map(func(r): return r["id"]), l.u32())
-	var has := _pick(g.den.SLOTS.keys(), l.u32())
-	var stand := {}
-	for key in has:
-		stand[key] = [float(l.u16()), float(l.u16()), l.u8() & 3]
-	var things := []
-	for k in l.u8():
-		var i: int = l.u8()
-		var it := {"x": float(l.u16()), "y": float(l.u16()), "turn": l.u8() & 3}
-		if not l.ok or i >= g.den.DECOR.size():
-			return false
-		it["id"] = g.den.DECOR.keys()[i]
-		things.append(it)
 	var ids: Array = g.museum.ITEMS.map(func(it): return it[0])
 	var shelf := {}
 	for st in [g.museum.WAITS, g.museum.SHOWN]:
@@ -267,16 +237,6 @@ func on_den(g, l) -> bool:
 	if not g.kit in kits:
 		g.kit = "sling"
 	g.clothes_own = clothes
-	g.rooms_open = rooms
-	g.placed = {}
-	g.furn_pos = {}
-	for key in has:
-		var room := String(key).get_slice(":", 0)
-		for r in g.ROOMS:
-			if r["id"] == room and int(String(key).get_slice(":", 1)) < r["slots"].size():
-				g.placed[key] = r["slots"][int(String(key).get_slice(":", 1))]
-				g.furn_pos[key] = stand[key]
-	g.decor = things
 	g.museum.state = shelf
 	return true
 
@@ -305,10 +265,10 @@ func pocket(g, amount: int) -> void:
 
 
 # вещи логова, когда вас двое: сундук общий, у гостя остаётся только его дело
-func objects(g, out: Array) -> void:
+func objects(g, out: Array, home := true) -> void:
 	for o in out:
 		var kind: String = o["kind"]
-		if kind == "chest":
+		if kind == "rug":
 			o["verb"] = "положить в общий сундук 50"
 			o["info"] = "у тебя %d, в сундуке %d из %d" % [g.own_purse, g.bank, g._bank_cap()]
 			o["act"] = func(): return _put(g)
@@ -316,9 +276,14 @@ func objects(g, out: Array) -> void:
 			o["fail"] = "Кошелёк пуст" if g.own_purse <= 0 else "Сундук полон"
 			o["alt"] = "взять 50"
 			o["alt_act"] = func(): _take(g)
+			for k in ["cover", "cover_act"]:
+				if g.foreign:
+					o.erase(k)
 		elif not g.foreign:
 			continue
 		elif not kind in MINE:
+			if not home:
+				continue              # свой участок и стойки на улице: распоряжается тот, чьи они
 			o["act"] = func(): return false
 			o["fail"] = "Здесь решает хозяин"
 			for k in ["alt", "sell", "sell_price", "sale_item", "cover", "price", "keep"]:

@@ -16,10 +16,9 @@ static func run(g) -> String:
 	g.start_district = 0
 	g.dest = "home"
 	M.restore(null)
-	g.placed = {}
+	g.Yard.fresh()
 	g.bank = 0
 	# комната закрыта: редкость уходит в деньги, как раньше
-	g.rooms_open = ["living"]
 	g._new_run()
 	g.ever_chase = true
 	g.hero.coins = 0
@@ -28,7 +27,7 @@ static func run(g) -> String:
 	_ok("closed", g.mode == "win" and g.bank == 160 and M.state.is_empty(), [g.mode, g.bank])
 	# комната открыта: первая вещь на полку, вторая такая же продана, главная добыча тоже на полку
 	g._enter_lair()
-	g.rooms_open = ["living", "trophy"]
+	var lot: Dictionary = g._plot(["trophy", "trophy", "trophy", "trophy"])
 	g.bank = 0
 	g._new_run()
 	g.ever_chase = true
@@ -50,12 +49,10 @@ static func run(g) -> String:
 	_ok("only_rare", g.mode == "win" and g.runs == runs + 1 and M.state.get("star_vase") == M.WAITS, [g.mode, g.runs, runs])
 	g._enter_lair()
 	g.inspect = null
-	# к каждой полке можно подойти, и она ближе остальных вещей
-	for k in M.ITEMS.size():
-		g.den.pos = M.at(k) + Vector2(0, 6)
-		var near: Dictionary = g.den.nearest(g.den.objects(g))
-		_ok("reach", g.den.can_stand(g, g.den.pos) and near.get("id") == M.ITEMS[k][0], [k, near.get("kind"), near.get("id")])
-	var item := func(id: String) -> Dictionary: return g.den.objects(g).filter(func(o): return o["kind"] == "exhibit" and o["id"] == id)[0]
+	# каждой редкости хватает места на четырёх полках участка
+	for it in M.ITEMS:
+		_ok("reach", range(4).any(func(i): return it in g.Stead.shelf(g, i)), it[0])
+	var item := func(id: String) -> Dictionary: return M.item(g, M.ITEMS.filter(func(it): return it[0] == id)[0], Vector2.ZERO)
 	g.bank = 10
 	g.den.use(g, item.call("star_ruby"))
 	g.den.use(g, item.call("registan"))

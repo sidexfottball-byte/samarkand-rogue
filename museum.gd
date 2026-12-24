@@ -22,8 +22,6 @@ const ITEMS := [
 const GUESTS := 5                  # монет за вещь каждое утро
 const DAYS := 3                    # больше чем за столько дней не копится
 enum {EMPTY, WAITS, SHOWN}
-const LEFT := 1360.0
-const STEP := 27.6
 
 var state := {}                    # вещь -> WAITS или SHOWN
 var paid_day := 0
@@ -64,7 +62,7 @@ static func price(g, id: String) -> int:
 func keep(g) -> void:
 	fresh = []
 	worth = 0
-	if g.foreign or not "trophy" in g.rooms_open:
+	if g.foreign or not g.Stead.has(g, "trophy"):
 		return
 	for it in ITEMS:
 		var id: String = it[0]
@@ -109,37 +107,30 @@ func morning(g) -> void:
 
 # ---------- полки ----------
 
-static func at(k: int) -> Vector2:
-	return Vector2(LEFT + k * STEP, 116.0)
-
-
-func objects(g, out: Array) -> void:
-	if not "trophy" in g.rooms_open:
-		return
-	for k in ITEMS.size():
-		var it: Array = ITEMS[k]
-		var id: String = it[0]
-		var st: int = state.get(id, EMPTY)
-		var o := {"kind": "exhibit", "id": id, "k": k, "pos": at(k), "r": 44.0, "st": st}
-		if st == EMPTY:
-			o["verb"] = "полка: " + String(it[1])
-			o["info"] = "ищи здесь: " + String(it[3])
-			o["act"] = func(): return true
-		elif st == WAITS:
-			o["verb"] = "выставить: " + String(it[1])
-			o["info"] = "гости будут платить %d каждое утро" % GUESTS
-			o["act"] = func(): return _show(g, id)
-			o["done"] = "Коллекция: %d из %d" % [shown() + 1, ITEMS.size()]
-			o["alt"] = "продать за %d" % price(g, id)
-			o["alt_act"] = func(): return _sell(g, id)
-		else:
-			o["verb"] = "снять с полки: " + String(it[1])
-			o["info"] = "в коллекции %d из %d, гости платят %d в день" % [shown(), ITEMS.size(), shown() * GUESTS]
-			o["act"] = func():
-				state[id] = WAITS
-				g._save()
-				return true
-		out.append(o)
+# одна вещь на полке своего участка
+func item(g, it: Array, spot: Vector2) -> Dictionary:
+	var id: String = it[0]
+	var st: int = state.get(id, EMPTY)
+	var o := {"kind": "exhibit", "id": id, "pos": spot, "r": 44.0, "st": st}
+	if st == EMPTY:
+		o["verb"] = "полка: " + String(it[1])
+		o["info"] = "ищи здесь: " + String(it[3])
+		o["act"] = func(): return true
+	elif st == WAITS:
+		o["verb"] = "выставить: " + String(it[1])
+		o["info"] = "гости будут платить %d каждое утро" % GUESTS
+		o["act"] = func(): return _show(g, id)
+		o["done"] = "Коллекция: %d из %d" % [shown() + 1, ITEMS.size()]
+		o["alt"] = "продать за %d" % price(g, id)
+		o["alt_act"] = func(): return _sell(g, id)
+	else:
+		o["verb"] = "снять с полки: " + String(it[1])
+		o["info"] = "в коллекции %d из %d, гости платят %d в день" % [shown(), ITEMS.size(), shown() * GUESTS]
+		o["act"] = func():
+			state[id] = WAITS
+			g._save()
+			return true
+	return o
 
 
 func _show(g, id: String) -> bool:
@@ -163,37 +154,24 @@ func _sell(g, id: String) -> bool:
 	return true
 
 
-# полки в два яруса на северной стене: вещи стоят через одну, верхняя и нижняя
-func draw(_g, c: CanvasItem) -> void:
-	# шкаф: тёмная задняя стенка, рама и резной верх
-	c.draw_rect(Rect2(1340, 2, 344, 98), Color("20130c"))
-	c.draw_rect(Rect2(1344, 5, 336, 92), Color("4a2c1c"))
-	for x in range(1344, 1680, 24):
-		c.draw_rect(Rect2(x, 5, 1.5, 92), Color("3a2115"))
-	c.draw_rect(Rect2(1340, 2, 344, 4), Color("c98a4c"))
-	for x in [1340.0, 1680.0]:
-		c.draw_rect(Rect2(x, 2, 4, 98), Color("9a6236"))
-	for y in [44.0, 88.0]:
-		c.draw_rect(Rect2(1346, y, 332, 9), Color("20130c"))
-		c.draw_rect(Rect2(1348, y, 328, 5), Color("a9713f"))
-		c.draw_rect(Rect2(1348, y, 328, 1.5), Color("e0b070"))
-		for x in [1356.0, 1510.0, 1664.0]:
-			c.draw_rect(Rect2(x, y + 6, 5, 9), Color("5a3418"))
+# сама вещь; k меньше единицы — уменьшена для полки на участке
+func draw_piece(g, c: CanvasItem, spr: String, foot: Vector2, st: int, big := 1.0, k := 0) -> void:
+	if big != 1.0:
+		c.draw_set_transform(foot, 0.0, Vector2(big, big))
+		foot = Vector2.ZERO
+	_piece(g, c, spr, foot, st, k)
+	if big != 1.0:
+		c.draw_set_transform(Vector2.ZERO)
 
 
-func draw_item(g, c: CanvasItem, o: Dictionary, near: bool) -> void:
-	var k: int = o["k"]
-	var foot := Vector2(at(k).x, 44.0 if k % 2 == 0 else 88.0)
-	var spr: String = ITEMS[k][2]
+func _piece(g, c: CanvasItem, spr: String, foot: Vector2, st: int, k: int) -> void:
 	var tone := Color.WHITE
-	if o["st"] == EMPTY:
+	if st == EMPTY:
 		tone = Color(0.05, 0.03, 0.08, 0.5)
-	elif o["st"] == WAITS:
+	elif st == WAITS:
 		tone = Color(1, 1, 1, 0.45 + 0.15 * sin(g.time * 4.0))
 	else:
 		c.draw_circle(foot + Vector2(0, -16), 21.0, Color(1, 0.85, 0.45, 0.10 + 0.04 * sin(g.time * 2.0 + k)))
-	if near:
-		c.draw_rect(Rect2(foot.x - 21, foot.y + 6, 42, 3), Color("ffe08a"))
 	match spr:
 		"astro":
 			var a := foot + Vector2(0, -17)

@@ -64,8 +64,7 @@ static func run(g) -> String:
 	g.story["seen"] = []
 	g.dress.restore(g, {"on": "emir", "picked": true})
 	say.call("не заслужил — не носит", g.dress.on == "rags")
-	var mirror: Array = g.den.objects(g).filter(func(o): return o["kind"] == "mirror")
-	say.call("зеркало в логове", mirror.size() == 1)
+	say.call("зеркало", g.dress.object(g)["kind"] == "mirror")
 	g.runs = was[0]
 	g.story["seen"] = was[1]
 	g.worn = was[2]

@@ -233,6 +233,8 @@ static func step(g, e, dt: float) -> bool:
 				j["deaf"] = 3.5
 				_to(e, "rest")
 				g._float("Никого…", e.pos + Vector2(-36, -200), Color("d8c8b0"))
+		"fall", "climb" when not j.has("trap"):
+			_to(e, "rest")          # вёл его друг, и яма осталась у друга
 		"fall":
 			e.pos = e.pos.move_toward(j["trap"]["pos"], 260.0 * dt)
 			if j["t"] > 0.55:
