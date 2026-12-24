@@ -14,7 +14,8 @@ const ECHO := ["tomb", "vault", "dungeon", "treasury", "library", "tillakori", "
 const LOOPS := ["lp_fountain", "lp_water", "lp_mill", "lp_fire", "lp_rain", "lp_wind", "lp_steam", "lp_snore", "lp_heap"]
 const FIRES := ["tandir", "hearth", "kiln", "forge", "f_kazan"]
 const SWING := {"dagger": "sw_light", "pchak": "sw_light", "bl_pchak": "sw_light", "sickle": "sw_light", "sword": "sw_blade", "shamshir": "sw_blade", "bl_sabre": "sw_blade", "bl_star": "sw_blade",
-	"spear": "sw_spear", "sling": "sling", "bow": "bow_draw", "crossbow": "gear", "matchlock": "gear", "scatter": "gear"}
+	"spear": "sw_spear", "sling": "sling", "bow": "bow_draw", "crossbow": "gear", "matchlock": "gear", "scatter": "gear",
+	"whip": "whip_swing", "kisten": "chain", "twin": "sw_light", "kard": "sw_light", "claws": "claws", "staff": "sw_spear"}
 
 class Voice:
 	var p: AudioStreamPlayer

@@ -52,8 +52,8 @@ slot; XDG_DATA_HOME="$TMP/bounty" timeout 300 "$GODOT" --headless --fixed-fps 60
 slot; XDG_DATA_HOME="$TMP/convoy" timeout 300 "$GODOT" --headless --fixed-fps 60 --path . -- --scn --district=city --only=convoy_test >"$TMP/convoy.log" 2>&1 &
 slot; XDG_DATA_HOME="$TMP/museum" timeout 300 "$GODOT" --headless --fixed-fps 60 --path . -- --scn --only=museum_test >"$TMP/museum.log" 2>&1 &
 mkdir -p "$TMP/dress"
-mkdir -p "$TMP/band" "$TMP/fest" "$TMP/dwellers" "$TMP/foes" "$TMP/forge" "$TMP/yard" "$TMP/works" "$TMP/guild" "$TMP/vaults" "$TMP/bosses" "$TMP/suits" "$TMP/plain" "$TMP/needs"
-for one in band fest dwellers foes forge yard works guild vaults bosses suits plain needs; do
+mkdir -p "$TMP/band" "$TMP/fest" "$TMP/dwellers" "$TMP/foes" "$TMP/forge" "$TMP/yard" "$TMP/works" "$TMP/guild" "$TMP/vaults" "$TMP/bosses" "$TMP/suits" "$TMP/plain" "$TMP/needs" "$TMP/arms"
+for one in band fest dwellers foes forge yard works guild vaults bosses suits plain needs arms; do
   slot; XDG_DATA_HOME="$TMP/$one" timeout 300 "$GODOT" --headless --fixed-fps 60 --path . -- --scn --district=city --only=${one}_test >"$TMP/$one.log" 2>&1 &
 done
 slot; XDG_DATA_HOME="$TMP/dress" timeout 300 "$GODOT" --headless --fixed-fps 60 --path . -- --scn --only=dress_test >"$TMP/dress.log" 2>&1 &
@@ -167,7 +167,7 @@ grep -E "^ONLY |SCRIPT ERROR|Parse Error" "$TMP/sound.log" || true
 grep -q "ONLY sound ok=true" "$TMP/sound.log" && ! grep -qE "SCRIPT ERROR|Parse Error" "$TMP/sound.log" || { echo "ПЛОХО: звуки (имя без файла, шаги стражи, замах дэва, стороны)"; fail=1; }
 grep -E "^ONLY |SCRIPT ERROR|Parse Error" "$TMP/golem.log" || true
 grep -q "ONLY golem ok=true" "$TMP/golem.log" && ! grep -qE "SCRIPT ERROR|Parse Error" "$TMP/golem.log" || { echo "ПЛОХО: кирпичный голем (сон, удар, кирпич в спине)"; fail=1; }
-for one in "bounty награда за голову и плакаты" "convoy караван между районами" "museum коллекция редкостей дома" "dress наряды по сюжету" "band музыка районов и чайхана" "fest праздники" "dwellers жители и гид" "foes слабые места, злая ночь и джинн" "forge питомцы, ковка, руны и потери при поимке" "yard свой двор, лавка, работник и разбой" "works материал, стройки, чужие дома, скупщик и платок" "guild гильдия, бой за кубок и побег по крышам" "vaults тайники с ловушками" "bosses пять боссов" "suits броня" "plain простая одежда" "needs голод, жажда и бурдюк"; do
+for one in "bounty награда за голову и плакаты" "convoy караван между районами" "museum коллекция редкостей дома" "dress наряды по сюжету" "band музыка районов и чайхана" "fest праздники" "dwellers жители и гид" "foes слабые места, злая ночь и джинн" "forge питомцы, ковка, руны и потери при поимке" "yard свой двор, лавка, работник и разбой" "works материал, стройки, чужие дома, скупщик и платок" "guild гильдия, бой за кубок и побег по крышам" "vaults тайники с ловушками" "bosses пять боссов" "suits броня" "plain простая одежда" "needs голод, жажда и бурдюк" "arms приёмы и супер-удары оружия"; do
   name=${one%% *}
   grep -E "^ONLY |SCRIPT ERROR|Parse Error" "$TMP/$name.log" || true
   grep -q "ONLY $name ok=true" "$TMP/$name.log" && ! grep -qE "SCRIPT ERROR|Parse Error" "$TMP/$name.log" || { echo "ПЛОХО: ${one#* }"; fail=1; }

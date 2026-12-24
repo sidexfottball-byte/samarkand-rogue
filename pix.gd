@@ -1573,7 +1573,8 @@ static func hand_of(name: String, frame: int, pos: Vector2, flip: bool) -> Vecto
 
 
 # оружие в ладони: hx — за какое место держат (пиксели картинки от рукояти)
-const GRIP_X := {"halberd":8.0,"scatter":4.0,"crossbow":6.0,"warhammer":4.0,"sickle":3.0,"matchlock": 5.0, "shamshir": 2.0, "dagger": 1.5, "pchak": 2.5, "sword": 2.0, "spear": 11.0, "mace": 2.5, "axe": 3.0, "bow": 5.0, "sling": 1.5, "bl_pchak": 2.5, "bl_sabre": 2.0, "bl_star": 2.5, "shield": 6.0}
+const GRIP_X := {"halberd":8.0,"scatter":4.0,"crossbow":6.0,"warhammer":4.0,"sickle":3.0,"matchlock": 5.0, "shamshir": 2.0, "dagger": 1.5, "pchak": 2.5, "sword": 2.0, "spear": 11.0, "mace": 2.5, "axe": 3.0, "bow": 5.0, "sling": 1.5, "bl_pchak": 2.5, "bl_sabre": 2.0, "bl_star": 2.5, "shield": 6.0,
+	"whip": 2.0, "flail": 3.5, "kisten": 2.0, "twin": 1.5, "kard": 2.0, "staff": 12.0, "chekan": 3.0, "claws": 0.5}
 # в руках оружие меньше, чем в сумке и на прилавке: длина клинка — две трети человека. Урон и дальность тут ни при чём
 const ARM := 0.76
 static func arm_tex(name: String) -> ImageTexture:
@@ -1591,30 +1592,37 @@ static func arm_tex(name: String) -> ImageTexture:
 
 
 static func held(c: CanvasItem, name: String, hand: Vector2, ang: float, skin: Color = Color("e6a16c"), grip := -1.0) -> void:
-	var strip := Hero3D.arm(name)
-	if strip != null:
-		# снято со всех сторон: берём ближайший поворот, влево смотрит зеркало
-		var left := cos(ang) < -0.01
-		var a := wrapf(PI - ang if left else ang, -PI, PI)
-		var k := clampi(roundi((a / PI + 0.5) * (Hero3D.TURNS - 1)), 0, Hero3D.TURNS - 1)
-		var key := "arm:%s:%d" % [name, k]
-		var n := strip.get_height() / 2
-		if not _texs.has(key):
-			var map: Image = strip.get_region(Rect2i(k * n, n, n, n)) if Hero3D.lit else null
-			_texs[key] = _relief(strip.get_region(Rect2i(k * n, 0, n, n)), map)
-		var home := float(GRIP_X.get(name, 2.0))
-		var at := hand + Vector2.from_angle(ang) * (home - (grip if grip >= 0.0 else home)) * 3.0 * ARM
-		var side_ := n * 1.5
-		c.draw_texture_rect(_texs[key], Rect2(roundf(at.x - side_ * 0.5), roundf(at.y - side_ * 0.5), -side_ if left else side_, side_), false)
-		fist(c, hand, skin)
-		return
-	var t := arm_tex(name)
-	# влево смотрящее оружие переворачиваем, чтобы клинок не оказался вверх ногами
-	var side := 3.0 if cos(ang) >= -0.01 else -3.0
-	c.draw_set_transform(hand, ang, Vector2(1.5, side * 0.5))
-	c.draw_texture(t, Vector2(-2.0 * ARM * (grip if grip >= 0.0 else float(GRIP_X.get(name, 2.0))), -t.get_height() / 2.0))
-	c.draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+	var home := float(GRIP_X.get(name, 2.0))
+	if not piece(c, name, hand + Vector2.from_angle(ang) * (home - (grip if grip >= 0.0 else home)) * 3.0 * ARM, ang):
+		var t := arm_tex(name)
+		# влево смотрящее оружие переворачиваем, чтобы клинок не оказался вверх ногами
+		var side := 3.0 if cos(ang) >= -0.01 else -3.0
+		c.draw_set_transform(hand, ang, Vector2(1.5, side * 0.5))
+		c.draw_texture(t, Vector2(-2.0 * ARM * (grip if grip >= 0.0 else home), -t.get_height() / 2.0))
+		c.draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 	fist(c, hand, skin)
+
+
+static var tip := Vector2.ZERO           # где сейчас остриё последнего нарисованного оружия (искра замаха)
+
+# оружие или его часть под любым углом, без ладони. false — такой картинки нет
+static func piece(c: CanvasItem, name: String, at: Vector2, ang: float) -> bool:
+	var strip := Hero3D.arm(name)
+	if strip == null:
+		return false
+	# снято со всех сторон: берём ближайший поворот, влево смотрит зеркало
+	var left := cos(ang) < -0.01
+	var a := wrapf(PI - ang if left else ang, -PI, PI)
+	var k := clampi(roundi((a / PI + 0.5) * (Hero3D.TURNS - 1)), 0, Hero3D.TURNS - 1)
+	var key := "arm:%s:%d" % [name, k]
+	var n := strip.get_height() / 2
+	if not _texs.has(key):
+		var map: Image = strip.get_region(Rect2i(k * n, n, n, n)) if Hero3D.lit else null
+		_texs[key] = _relief(strip.get_region(Rect2i(k * n, 0, n, n)), map)
+	var side_ := n * 1.5
+	c.draw_texture_rect(_texs[key], Rect2(roundf(at.x - side_ * 0.5), roundf(at.y - side_ * 0.5), -side_ if left else side_, side_), false)
+	tip = at + Vector2.from_angle(ang) * (n * 0.75 - 5.0)
+	return true
 
 
 # пальцы поверх рукояти

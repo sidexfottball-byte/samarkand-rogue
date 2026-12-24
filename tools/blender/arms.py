@@ -2,8 +2,9 @@
 # Всё оружие игры. Каждое снято 33 раза, от «остриём вверх» до «остриём вниз», поэтому в руке точки не поворачиваются и не мнутся.
 # Верхний ряд полосы — цвет, нижний — карта света. icons/ — то же оружие лёжа, для сумки и прилавка.
 import sys, os
-at = sys.argv.index("--"); folder, only = sys.argv[at + 1], sys.argv[at + 2:]
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+if "--soft" in sys.argv: sys.argv.remove("--soft"); import soft                     # без Blender: python arms.py --soft -- <папка> [оружие…]
+at = sys.argv.index("--"); folder, only = sys.argv[at + 1], sys.argv[at + 2:]
 sys.argv = sys.argv[:at + 1] + [folder]
 import numpy as np, render as R
 from body import Mesh, rgb, v3, GOLD
@@ -115,9 +116,77 @@ def shield(m, x=6.0):
     for k in range(12): u = k * pi / 6; m.ball(v3(x + 5.4 * cos(u), 5.4 * sin(u), 3.0), (.7, .7, .6), GOLD if k % 3 else white, GEM, n=5)
     for k in range(4): u = k * pi / 2 + pi / 4; m.tube([v3(x + 2 * cos(u), 2 * sin(u), 4), v3(x + 5 * cos(u), 5 * sin(u), 3.2)], [.5, .4], GOLD, BRASS, n=6)
 
+# ---- 24.12: приёмы (feats.gd). У кнута, цепа и кистеня в руке одна рукоять, верёвку, цепь и груз ведёт игра (feats_art.gd)
+bone, jade, night, copper = rgb("efe2c0"), rgb("2fa88c"), rgb("33415e"), rgb("c9743a")
+
+def braid(m, x0, x1, r, a, b, step=1.5):
+    """рукоять, оплетённая ремнём: светлые и тёмные витки"""
+    for i, x in enumerate(np.arange(x0, x1, step)): m.tube([v3(x, 0, 0), v3(min(x1, x + step * 1.05), 0, 0)], [r, r * .96], a if i % 2 else b, HANDLE + 0, side=v3(0, 1, 0), n=10, cap=False)
+
+def whip(m):
+    braid(m, -4, 6.4, 1.65, rgb("7a4326"), rgb("4e2a22")); m.ball(v3(-4.6, 0, 0), (1.5, 2.3, 2.1), GOLD, BRASS, n=8); m.ball(v3(-5.6, 0, 0), (.9, 1.2, 1.1), jade, GEM, n=7)
+    ring(m, .8, 2.2); ring(m, 6.4, 2.2); m.tube([v3(6.6, 0, 0), v3(9, 0, 0), v3(11.5, 0, 0)], [1.5, 1.2, 1.0], rgb("c07a3e"), HANDLE, n=8)
+def whip_icon(m):
+    whip(m); a = np.linspace(0, 4.6 * pi, 70); q = a / a[-1]
+    m.tube([v3(11.5 + 7.5 + cos(u + pi) * (7.6 + 1.5 * k), sin(u + pi) * (6.9 - 4.4 * k), 2.2 * k) for u, k in zip(a, q)], [1.0 - .35 * k for k in q], np.array([rgb("c07a3e") if i % 6 < 3 else rgb("8e4f2a") for i in range(70)]), HANDLE, n=7)
+def flail(m):
+    rod(m, -9, 21, 1.5, oak, WOOD); m.ball(v3(-9.2, 0, 0), (1.2, 2.1, 2.0), dark, IRON, n=8); braid(m, -3, 5, 1.95, red, rgb("7a2230"))
+    for x in (-4, 6, 13): ring(m, x, 2.1, w=.6)
+    rod(m, 17, 21.6, 1.95, steel, IRON); m.ball(v3(22.4, 0, 0), (1.2, 1.6, 1.6), dark, IRON, n=8)
+def flail_bar(m, x=0.0, y=0.0):
+    rod(m, x + 1, x + 15, [2.3, 2.7, 2.6], walnut, WOOD, y0=y)
+    for q in (2.6, 8, 13.6): m.tube([v3(x + q - 1.1, y, 0), v3(x + q + 1.1, y, 0)], [3.2, 3.2], steel, IRON, side=v3(0, 1, 0), n=10, cap=False)
+    for q in (2.6, 8, 13.6):
+        for k in range(5): u = k * 2 * pi / 5 + q; m.ball(v3(x + q, y + 3.3 * cos(u), 3.3 * sin(u)), (.95, .95, .95), GOLD if k % 2 else white, BRASS, n=5)
+    m.ball(v3(x + 15.6, y, 0), (1.3, 2.4, 2.4), dark, IRON, n=8)
+def links(m, x0, y0, x1, y1, n):
+    for i in range(n):
+        t = i / max(1, n - 1); at = v3(x0 + (x1 - x0) * t, y0 + (y1 - y0) * t, 0)
+        m.ball(at, (1.7, 1.5, .9) if i % 2 else (1.3, .8, 1.4), steel if i % 2 else dark, IRON, n=6)
+def flail_icon(m): flail(m); links(m, 24, -1, 27, -4, 3); flail_bar(m, 27.0, -5.5)
+def kisten(m):
+    braid(m, -5, 7, 1.7, rgb("2f5a66"), rgb("1d3a48")); m.ball(v3(-5.6, 0, 0), (1.3, 2.2, 2.0), copper, BRASS, n=8); rod(m, 7, 10, 1.9, copper, BRASS); ring(m, 2, 2.1, copper); m.ball(v3(10.8, 0, 0), (1.1, 1.4, 1.4), dark, IRON, n=8)
+def kisten_ball(m, x=0.0, y=0.0):
+    c = v3(x, y, 0); m.ball(c, (4.6, 4.6, 4.6), night * 1.5, IRON, n=12); m.tube([c + v3(-1.0, -4.2, 0), c + v3(-1.0, 0, 4.4), c + v3(-1.0, 4.2, 0)], [.8, .9, .8], copper, BRASS, n=6)
+    for k in range(18):
+        z = 1 - 2 * (k + .5) / 18; a = k * 2.39996; r = (1 - z * z) ** .5; d = v3(r * cos(a), r * sin(a), z); m.tube([c + d * 4.0, c + d * 5.4, c + d * 6.9], [1.25, .8, .12], np.array([steel, steel, white]), IRON, n=6)
+def kisten_icon(m): kisten(m); links(m, 12.4, 0, 21, -1.4, 6); kisten_ball(m, 27.5, -1.6)
+def twin(m):
+    hilt(m, -3.2, 3.6, 1.45, rgb("1f7f86")); m.ball(v3(-3.9, 0, 0), (1.4, 2.4, 2.0), GOLD, BRASS, n=8); guard(m, 4.2, 2.9); m.ball(v3(4.2, 0, 1), (1, 1, .9), red, GEM, n=6)
+    n = 16; P = []; C = []                                                  # ханджар: клинок волной, с ребром посередине
+    for i in range(n):
+        t = i / (n - 1); x = 4.8 + 14.8 * t; y = 2.9 * sin(t * 2.7) - 1.6 * t; h = 2.1 * (1 - t ** 2.6) + .04; c = v3(x, y, 0); u = v3(-.3 * cos(t * 2.7) , 1, 0); u /= np.linalg.norm(u)
+        P.append([c + u * h, c + v3(0, 0, .95), c - u * h, c - v3(0, 0, .95)]); C.append([white, rgb("8fb6c4") if i % 4 else GOLD, white, dark])
+    m.grid(np.array(P), np.array(C), IRON)
+def kard(m):
+    rod(m, -5, 5.2, 1.6, bone); m.ball(v3(-5.4, .3, 0), (1.4, 2.2, 1.9), bone * .92, HANDLE, n=8)
+    for x in (-3.4, -.2, 3): m.ball(v3(x, 0, 1.5), (.7, .7, .6), rgb("2f8f98"), GEM, n=6)
+    ring(m, 5.8, 2.2, w=1.0); blade(m, 6.6, 27.6, 2.25, -.7, col=rgb("a9bccb"), back=rgb("56657e"), n=18, tip=.44, fat=1.15, mark=(0, GOLD))
+    m.tube([v3(7, 1.6, .7), v3(13, 1.3, .8), v3(19, 1.0, .6)], [.5, .45, .3], GOLD, GEM, n=6)
+def staff(m):
+    rod(m, -23, 23, 1.35, rgb("9a6236"), WOOD)
+    for x in (-19, -9, 9, 18): m.ball(v3(x, .3, .4), (1.6, 1.75, 1.6), rgb("7a4a2c"), WOOD, n=7)          # сучки
+    braid(m, -6, 6, 1.75, rgb("c9b48a"), rgb("8a6a48"), 1.3)
+    for x, s in ((-23, -1), (23, 1)): m.tube([v3(x - 2.4 * s, 0, 0), v3(x + 1.6 * s, 0, 0)], [2.0, 2.3], steel, IRON, side=v3(0, 1, 0), n=10); ring(m, x - 3.0 * s, 2.2, w=.6)
+    m.tube([v3(14, -.6, .6), v3(13.2, -3.4, .7), v3(13.9, -6.4, .3)], [1.3, 1.5, .4], teal, CLOTH_, n=8); m.tube([v3(15.4, -.6, .6), v3(16, -3, .6), v3(15.4, -5, .2)], [1.1, 1.2, .3], red, CLOTH_, n=8); m.ball(v3(14.6, 0, .3), (1.8, 2.1, 1.9), teal, CLOTH_, n=8)
+def chekan(m):
+    rod(m, -6, 20, 1.35, walnut, WOOD); braid(m, -4.4, 3.4, 1.75, rgb("37455e"), rgb("232c44")); m.ball(v3(-6.4, 0, 0), (1.3, 2.2, 2.0), GOLD, BRASS, n=8)
+    for x in (4.4, 11, 15.6): ring(m, x, 2.0, w=.6)
+    m.tube([v3(18.6, -3.2, 0), v3(18.6, 3.2, 0)], [3.0, 3.0], rgb("6a7f9c"), IRON, side=v3(1, 0, 0), n=8); m.ball(v3(18.6, 0, 2.7), (1.7, 1.7, .9), rgb("2fb8a0"), GEM, n=7)
+    t = np.linspace(0, 1, 9); m.tube([v3(18.8 - 5.2 * q ** 1.7, -3 - 9.6 * q, 0) for q in t], [2.5 * (1 - q) ** .75 + .08 for q in t], np.array([steel * (1 - q) + white * q for q in t]), IRON, side=v3(1, 0, 0), n=8)       # клюв
+    m.tube([v3(18.6, 3, 0), v3(18.6, 5.4, 0), v3(18.6, 7.2, 0)], [2.2, 2.9, 3.0], np.array([dark, steel, white]), IRON + 4, side=v3(1, 0, 0), n=8, cap=False); rod(m, 21, 25.4, [1.5, .9, .1], steel, IRON)
+def claws(m):
+    m.tube([v3(1.4, -5.6, 0), v3(2.2, 0, .3), v3(1.4, 5.6, 0)], [1.5, 1.7, 1.5], GOLD, BRASS, side=v3(1, 0, 0), n=8)
+    for y in (-5.6, 5.6): m.tube([v3(.4, y - 1.5, 0), v3(.4, y + 1.5, 0)], [2.1, 2.1], rgb("7a4326"), HANDLE, side=v3(1, 0, 0), n=10)
+    for k, y in enumerate((-4.6, -1.6, 1.6, 4.6)):
+        t = np.linspace(0, 1, 9); m.tube([v3(2.6 + 11.6 * q - (.9 if k in (0, 3) else 0) * q, y + 2.2 * sin(q * 2.4), .4) for q in t], [1.35 * (1 - q) ** .6 + .06 for q in t], np.array([rgb("6f8298") * (1 - q) + white * q for q in t]), IRON, side=v3(0, 1, 0), n=7)
+        m.ball(v3(2.2, y, 1.4), (.7, .7, .6), jade, GEM, n=5)
+ICON = {"whip": whip_icon, "flail": flail_icon, "kisten": kisten_icon}      # в сумке и на прилавке вещь лежит целиком
+
 # размер прежней картинки, под него снимается значок
 ARMS = {"dagger": (24, 10), "pchak": (30, 12), "sword": (50, 18), "shamshir": (50, 18), "spear": (66, 10), "mace": (36, 14), "axe": (36, 18), "bow": (16, 40), "crossbow": (52, 46), "matchlock": (52, 18), "scatter": (36, 26),
-    "halberd": (78, 30), "warhammer": (52, 30), "sickle": (46, 30), "sling": (34, 14), "shield": (28, 28), "bl_pchak": (36, 14), "bl_sabre": (50, 18), "bl_star": (54, 16)}
+    "halberd": (78, 30), "warhammer": (52, 30), "sickle": (46, 30), "sling": (34, 14), "shield": (28, 28), "bl_pchak": (36, 14), "bl_sabre": (50, 18), "bl_star": (54, 16),
+    "whip": (44, 22), "flail": (62, 18), "flail_bar": (22, 12), "kisten": (54, 20), "kisten_ball": (20, 20), "twin": (34, 14), "kard": (48, 12), "staff": (66, 16), "chekan": (46, 32), "claws": (24, 22)}
 SMALL = .76
 Q = np.stack([v3(1, 0, 0), R.UP, R.VIEW])                               # плоскость картинки в мире
 os.makedirs(os.path.join(folder, "icons"), exist_ok=True)
@@ -137,6 +206,7 @@ for name in only or ARMS:
     m = Mesh(); globals()[name](m); mesh = m.done(); reach = np.linalg.norm(mesh[0][:, :2], axis=1).max(); cell = int(2 * np.ceil(reach + 2))
     both = take(mesh, [radians(90 - 180 * k / (STEPS - 1)) for k in range(STEPS)], cell)
     R.save(np.vstack([np.hstack([x[0] for x in both]), np.hstack([x[1] for x in both])]), os.path.join(folder, name + ".png"))
+    if name in ICON: m = Mesh(); ICON[name](m); mesh = m.done(); reach = np.linalg.norm(mesh[0][:, :2], axis=1).max()
     w, h = ARMS[name]; lo, hi = mesh[0].min(0), mesh[0].max(0); zoom = min(1 / SMALL, (w - 2.4) / (hi[0] - lo[0]), (h - 2.4) / (hi[1] - lo[1]))      # лёжа, под размер прежней картинки
     big = int(2 * np.ceil(reach * zoom + 4)); px = take(mesh, [0.0], big, zoom)[0][0]; ys, xs = np.where(px[..., 3] > .5); full = np.zeros((h, w, 4))
     x0, y0 = xs.min() - (w - 1 - xs.max() + xs.min()) // 2 if name in ("bow", "shield") else xs.min(), ys.min() - (h - 1 - ys.max() + ys.min()) // 2

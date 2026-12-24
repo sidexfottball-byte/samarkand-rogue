@@ -76,9 +76,12 @@ static func run(g) -> String:
 				for f in int(Pets.Art.FRAMES[an]):
 					var im: Image = Pets.Art.make("pet:%s:%d:%s" % [k, lv + 1, an], f)
 					ok.call("кадр %s %s" % [k, an], im.get_used_rect().size.x > 12 and im.get_used_rect().size.y > 8)
-	# ковка: пять своих вещей и закалка
+	# ковка: все свои вещи и закалка
 	var S = g.smithy
-	S.restore({"iron": 40, "plan": true})
+	S.restore({"iron": 120, "plan": true})
+	var need := 0
+	for r in S.LIST:
+		need += int(r["iron"])
 	g.kits_own = ["sling"]
 	g.kit = "sling"
 	h.weapon = null
@@ -93,11 +96,13 @@ static func run(g) -> String:
 				return
 	for r in S.LIST:
 		forge.call(r["id"], false)
-	ok.call("всё сковано", g.kits_own.size() == 6 and S.iron == 40 - 16, [g.kits_own, S.iron])
-	ok.call("в руке новое", g.kit == "my_spear" and g._weapon_def()["range"] > 140.0)
+	ok.call("всё сковано", g.kits_own.size() == 1 + S.LIST.size() and S.iron == 120 - need, [g.kits_own, S.iron])
+	ok.call("в руке новое", g.kit == S.LIST[-1]["id"], g.kit)
+	g.kit = "my_spear"
+	ok.call("копьё длинное", g._weapon_def()["range"] > 140.0)
 	forge.call("my_spear", true)
 	forge.call("my_spear", true)
-	ok.call("закалка", S.edge(g) == 2 and S.iron == 40 - 16 - 6 and not S.todo(g).any(func(r): return r["id"] == "my_spear"), [S.edge(g), S.iron])
+	ok.call("закалка", S.edge(g) == 2 and S.iron == 120 - need - 6 and not S.todo(g).any(func(r): return r["id"] == "my_spear"), [S.edge(g), S.iron])
 	S.restore(JSON.parse_string(JSON.stringify(S.data())))
 	ok.call("закалка в сохранении", S.edge(g) == 2)
 	# руны остаются, лишние гаснут

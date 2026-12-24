@@ -48,6 +48,15 @@ const WEAPONS := {
 	"blade_pchak": {"name": "Персидский пчак", "spr": "bl_pchak", "range": 76.0, "arc": 2.1, "dmg": 3, "dur": 0.24, "cd": 0.28, "noise": 1.0, "max": -1, "kind": "melee"},
 	"blade_sabre": {"name": "Сабля с вязью", "spr": "bl_sabre", "range": 104.0, "arc": 2.6, "dmg": 4, "dur": 0.36, "cd": 0.46, "noise": 3.0, "max": -1, "stun": 0.5, "kind": "melee"},
 	"blade_star": {"name": "Звёздный клинок", "spr": "bl_star", "range": 116.0, "arc": 3.0, "dmg": 3, "dur": 0.34, "cd": 0.42, "noise": 2.5, "max": -1, "stun": 0.8, "kind": "melee"},
+	# приёмы и супер-удары всего оружия: feats.gd. Новое (24.12) только в конец: по номеру в этом списке друг по сети узнаёт, что в руке
+	"whip": {"name": "Кнут", "spr": "whip", "range": 176.0, "arc": 0.55, "dmg": 1, "dur": 0.42, "cd": 0.6, "noise": 3.4, "max": 16, "kind": "melee"},
+	"flail": {"name": "Цеп", "spr": "flail", "range": 108.0, "arc": 1.9, "dmg": 2, "dur": 0.5, "cd": 0.74, "noise": 4.4, "max": 12, "kind": "melee"},
+	"twin": {"name": "Парные кинжалы", "spr": "twin", "range": 70.0, "arc": 2.0, "dmg": 1, "dur": 0.27, "cd": 0.32, "noise": 1.8, "max": 22, "kind": "melee"},
+	"kard": {"name": "Кард", "spr": "kard", "range": 86.0, "arc": 1.1, "dmg": 2, "dur": 0.32, "cd": 0.44, "noise": 1.8, "max": 14, "kind": "melee"},
+	"kisten": {"name": "Кистень", "spr": "kisten", "range": 118.0, "arc": 1.7, "dmg": 2, "dur": 0.42, "cd": 0.62, "noise": 3.2, "max": 13, "kind": "melee"},
+	"staff": {"name": "Посох дервиша", "spr": "staff", "range": 118.0, "arc": 2.6, "dmg": 1, "dur": 0.36, "cd": 0.44, "noise": 2.4, "max": 18, "kind": "melee"},
+	"chekan": {"name": "Чекан", "spr": "chekan", "range": 84.0, "arc": 1.5, "dmg": 2, "dur": 0.44, "cd": 0.64, "noise": 3.4, "max": 13, "kind": "melee"},
+	"claws": {"name": "Тигриные когти", "spr": "claws", "range": 58.0, "arc": 2.2, "dmg": 1, "dur": 0.22, "cd": 0.26, "noise": 0.4, "max": 24, "kind": "melee"},
 }
 
 # Зачарованные клинки: на клинке вязь (арабская или персидская), на нём чары.
@@ -102,6 +111,7 @@ const ROOMS := [
 # У каждого примета, по ней хозяин и стража узнают своё. Скрыть: сменить ошейник (навсегда),
 # постричь или перекрасить хной (на несколько дней, потом примета проступает). Продать можно скупщику.
 const Pets := preload("res://pets.gd")
+const Feats := preload("res://feats.gd")
 const Mob := preload("res://mob3d.gd")
 const Strangers := preload("res://strangers.gd")
 const Band := preload("res://band.gd")
@@ -188,6 +198,14 @@ const GOODS := {
 	"spear": {"name": "Копьё", "kind": "weapon", "wid": "spear", "spr": "spear", "price": 30},
 	"mace": {"name": "Булава", "kind": "weapon", "wid": "mace", "spr": "mace", "price": 36},
 	"shield": {"name": "Щит", "kind": "weapon", "wid": "shield", "spr": "shield", "price": 30, "item": true},
+	"whip": {"name": "Кнут", "kind": "weapon", "wid": "whip", "spr": "whip", "price": 34, "mark": "клеймо погонщиков"},
+	"flail": {"name": "Цеп", "kind": "weapon", "wid": "flail", "spr": "flail", "price": 42},
+	"twin": {"name": "Парные кинжалы", "kind": "weapon", "wid": "twin", "spr": "twin", "price": 40},
+	"kard": {"name": "Кард", "kind": "weapon", "wid": "kard", "spr": "kard", "price": 32, "mark": "клеймо персидского мастера"},
+	"kisten": {"name": "Кистень", "kind": "weapon", "wid": "kisten", "spr": "kisten", "price": 38},
+	"staff": {"name": "Посох дервиша", "kind": "weapon", "wid": "staff", "spr": "staff", "price": 24},
+	"chekan": {"name": "Чекан", "kind": "weapon", "wid": "chekan", "spr": "chekan", "price": 40},
+	"claws": {"name": "Тигриные когти", "kind": "weapon", "wid": "claws", "spr": "claws", "price": 46},
 	"armor": {"name": "Кольчуга", "kind": "armor", "suit": "mail", "spr": "armor", "price": 55, "item": true},
 	"plov": {"name": "Плов", "kind": "food", "heal": 2, "fill": 60, "spr": "plov", "price": 12, "item": true},
 	"samsa": {"name": "Самса", "kind": "food", "heal": 1, "fill": 30, "spr": "samsa", "price": 5, "item": true},
@@ -353,6 +371,20 @@ class Hero:
 	var hooked_enemy: Enemy
 	var atk_hit := true
 	var atk_cd := 0.0
+	# приёмы оружия (feats.gd)
+	var primed := false     # это нажатие уже ударило: дальше копится супер
+	var feat := ""          # какой супер бьёт сейчас
+	var feat_hit: Array = []
+	var streak := 0         # попаданий подряд (парные кинжалы, посох)
+	var streak_t := 0.0
+	var run_t := 0.0        # сколько бежит без остановки
+	var slid := 0.0         # только что пронёсся рывком
+	var spun := 0.0         # сколько держит полный замах
+	var lash_t := 0.0
+	var whirl_t := 0.0
+	var dash := {}
+	var pounce := {}
+	var hurl := {}
 	var reverse_cut := false
 	var parried := false
 	var fired := false
@@ -3607,10 +3639,19 @@ const KITS := {
 	"my_spear": {"name": "Найза", "wid": "my_spear", "cost": 0, "forged": true, "desc": "Своя работа. Длинное копьё, отталкивает врага."},
 	"bulat": {"name": "Булатная сабля", "wid": "bulat", "cost": 0, "forged": true, "desc": "Своя работа. Режет щиты, 3 урона."},
 	"sling": {"name": "Праща", "wid": "sling", "cost": 0, "desc": "Держи кнопку — раскрути, отпусти — кинь. Вплотную со спины — тихо."},
+	# новое (24.12): стойка у западной стены логова (den.gd, "rack")
+	"whip": {"name": "Кнут", "wid": "whip", "cost": 110, "rack": true, "desc": "Выбивает оружие из рук, стягивает товар с прилавка."},
+	"flail": {"name": "Цеп", "wid": "flail", "cost": 150, "rack": true, "desc": "Бьёт поверх щита. Держи: крутится всё шире."},
+	"twin": {"name": "Парные кинжалы", "wid": "twin", "cost": 130, "rack": true, "desc": "Каждый удар подряд быстрее. Промах сбивает серию."},
+	"kard": {"name": "Кард", "wid": "kard", "cost": 95, "rack": true, "desc": "Укол проходит сквозь щит и доспех."},
+	"kisten": {"name": "Кистень", "wid": "kisten", "cost": 125, "rack": true, "desc": "Гиря на цепи достаёт из-за угла и за щитом."},
+	"staff": {"name": "Посох дервиша", "wid": "staff", "cost": 70, "rack": true, "desc": "Третий удар подсекает. Держи: отбивает стрелы."},
+	"chekan": {"name": "Чекан", "wid": "chekan", "cost": 140, "rack": true, "desc": "Клювом срывает щит, потом бьёт."},
+	"claws": {"name": "Тигриные когти", "wid": "claws", "cost": 165, "rack": true, "desc": "Без звука. Из темноты бьют вдвое."},
 	"knife": {"name": "Нож", "wid": "dagger", "cost": 60, "desc": "Быстрый, третий удар — выпад. Со спины убивает тихо."},
 	"sabre": {"name": "Сабля", "wid": "kit_sabre", "cost": 120, "desc": "Широкий взмах по 2 урона, третий удар — круговой по всем вокруг. Шумная, со спины убивает громко."},
 }
-const KIT_ORDER := ["sling", "knife", "sabre", "shamshir", "matchlock", "sickle", "warhammer", "crossbow", "halberd", "scatter", "my_pchak", "my_axe", "bulat", "my_mace", "my_spear"]
+const KIT_ORDER := ["sling", "knife", "sabre", "shamshir", "matchlock", "sickle", "warhammer", "crossbow", "halberd", "scatter", "my_pchak", "my_axe", "bulat", "my_mace", "my_spear", "whip", "flail", "twin", "kard", "kisten", "staff", "chekan", "claws"]
 
 
 var arms_sel := 0
@@ -3648,7 +3689,7 @@ func _can_takedown(e: Enemy) -> bool:
 	if e.dead or _is_civ(e) or e.state == "chase" or e.alert >= 0.95 or hero.dead or e.job.has("bossy"):
 		return false
 	var w := _weapon_def()
-	if w["kind"] != "melee":
+	if w["kind"] != "melee" or Feats.long_arm(self):
 		return false
 	var to: Vector2 = e.pos - hero.pos
 	if to.length() > float(w["range"]) + 14.0:
@@ -3747,6 +3788,7 @@ func _update_hero(dt: float) -> void:
 	h.eat_t = maxf(0.0, h.eat_t - dt)
 	h.after_t = maxf(0.0, h.after_t - dt)
 	Leaps.tick(self, dt)
+	Feats.tick(self, dt)
 	h.wet_t = maxf(0.0, h.wet_t - dt)
 	blade_card_t = maxf(0.0, blade_card_t - dt)
 	lock_msg_t = maxf(0.0, lock_msg_t - dt)
@@ -3813,7 +3855,7 @@ func _update_hero(dt: float) -> void:
 		speed *= Suits.val(self, "speed", 1.0)
 		if Needs.parched() and not _starving():
 			speed *= 0.8
-		speed *= Guild.drag(self)
+		speed *= Guild.drag(self) * Feats.drag(self)
 		if hero_drag != null:
 			speed *= 0.55
 		var in_arik := lvl.in_arik(h.pos)
@@ -3949,6 +3991,9 @@ func _actions(_dt: float) -> void:
 			_start_attack(aim)
 			h.charge = held
 			return
+	elif Feats.on(self):
+		if Feats.press(self, _dt, aim):
+			return
 	elif inp["attack"] and h.atk_cd <= 0.0 and h.atk_t <= 0.0:
 		_start_attack(aim)
 		return
@@ -4025,19 +4070,22 @@ func _start_attack(aim: Vector2) -> void:
 		h.combo = 0
 	h.last_kit = kit
 	h.parried = false
-	h.reverse_cut = h.combo == 1 and w.spr in ["sword","shamshir"]
+	h.reverse_cut = h.combo == 1 and w.spr in ["sword","shamshir"] or w.spr in ["twin", "claws", "staff", "flail", "kisten"] and not h.reverse_cut
 	h.spin = kit == "sabre" and not _stolen_active() and not _blade_active() and h.combo >= 2
 	_sfx(ears.swing(w), null, 0.0, 0.08)
 	h.atk_cd = float(w["cd"])
 	if not _stolen_active() and not _blade_active():
 		h.combo += 1
 		h.combo_t = 0.7
+	Feats.pace(self)
 
 
 func _hero_strike() -> void:
+	if Feats.strike(self):
+		return
 	var h := hero
 	var w := _weapon_def()
-	var dmg: int = int(w["dmg"]) + smithy.edge(self)
+	var dmg: int = Feats.sharp(self, int(w["dmg"]) + smithy.edge(self))
 	var spin := h.spin
 	if not _stolen_active() and not _blade_active() and h.combo >= 3:
 		dmg += 1
@@ -4091,7 +4139,7 @@ func _hero_strike() -> void:
 			return
 		fx.smear.swing(self, h, "sling", 46.0, h.face - 0.6, 5.0, 1.0, 0.2, 52.0)
 		var sd := _shot_dir()
-		projs.append({"pos": h.pos + sd * 20.0, "vel": sd * (520.0 + 420.0 * k if live else 640.0), "dmg": 2 if k >= 1.0 else 1, "own": "hero", "kind": "stone", "life": 1.1, "stun": float(w["stun"]) * (0.5 + k), "lift": SHOT_LIFT if live else 0.0})
+		projs.append({"pos": h.pos + sd * 20.0, "vel": sd * (520.0 + 420.0 * k if live else 640.0), "dmg": 2 if k >= 1.0 else 1, "own": "hero", "kind": "stone", "life": 1.1, "stun": float(w["stun"]) * (0.5 + k), "lift": SHOT_LIFT if live else 0.0, "hop": k >= 1.0})
 		return
 	_strike_look(w, spin)
 	net.swings += 1
@@ -4108,7 +4156,7 @@ func _hero_strike() -> void:
 		var d := to.length()
 		if d > float(w["range"]) + 14.0:
 			continue
-		if d > 30.0 and not lvl.los(h.pos, e.pos):
+		if d > 30.0 and not lvl.los(h.pos, e.pos) and not Feats.corner(self, e):
 			continue          # сквозь сплошную стену не достать
 		if night.on and night.spares(self, e, float(w["range"])):
 			continue
@@ -4120,7 +4168,7 @@ func _hero_strike() -> void:
 		hit_any = true
 		var unaware: bool = e.state != "chase" and e.alert < 0.95
 		var behind := _angle_diff(e.face, to.angle()) < _behind_angle()
-		if unaware and behind and not _is_civ(e):
+		if unaware and behind and not _is_civ(e) and not Feats.long_arm(self):
 			stat["backstab"] += 1
 			var loud: bool = kit in ["sabre","warhammer","halberd"] and not _stolen_active() and not _blade_active()
 			_float("Тихо!" if not loud else "Со спины!", e.pos + Vector2(0, -90), Color("7ee0ff"))
@@ -4130,6 +4178,8 @@ func _hero_strike() -> void:
 			h.face = to.angle()
 			_fx_burst(e.pos + Vector2(0, -40), 5, Color(0.6, 0.1, 0.1, 0.8), 60.0, 0.5)
 		else:
+			if Feats.touch(self, e, dmg, to):
+				continue
 			var wid: String = hero.weapon["id"] if _stolen_active() else ""
 			# топор и булава сбивают щит
 			if (wid in ["axe", "mace"] or w.spr=="warhammer" or w.has("cleave")) and e.type == "shield":
@@ -4156,6 +4206,7 @@ func _hero_strike() -> void:
 				_hurt_enemy(e, 1, to.normalized(), 0.0)
 			if spin:
 				e.kb = to.normalized() * 420.0
+	Feats.after(self, hit_any)
 	fx.by = ""
 	fx.fine = false
 	if _smash_around(float(w["range"]), 6.3 if spin else float(w["arc"])):
@@ -4431,6 +4482,7 @@ func _hurt_hero(dmg: int, from: Vector2, shield := true) -> void:
 	if Guild.grab(self, dmg):
 		return
 	h.hp -= dmg
+	Feats.drop(self)
 	Caravan.shaken(self)
 	h.inv_t = 0.9
 	h.flash = 0.25
@@ -5655,7 +5707,7 @@ func _parry(e: Enemy) -> bool:
 	var h := hero
 	if not e.armed or h.dead or h.inv_t>0 or h.atk_hit or h.atk_t<=0 or h.atk_dur-h.atk_t>0.13:
 		return false
-	if _weapon_def().spr not in ["sickle","sword","shamshir","bl_sabre","dagger","pchak","bl_pchak","bl_star"]:
+	if _weapon_def().spr not in ["sickle","sword","shamshir","bl_sabre","dagger","pchak","bl_pchak","bl_star","twin","kard","staff"]:
 		return false
 	var toward := e.pos-h.pos
 	if _angle_diff(h.face,toward.angle())>0.88: return false
@@ -5777,6 +5829,9 @@ func _projectile_step(dt: float) -> void:
 					hit = Geometry2D.get_closest_point_to_segment(at, e.pos + Vector2(0, -60), e.pos + Vector2(0, -8)).distance_to(at) < 19.0
 				if hit:
 					fx.by = fx.WAY.get(p["kind"], "")
+				if hit and p.has("feat"):
+					if e in p["past"] or Feats.flies(self, p, e): continue
+					break
 				if hit and p.kind=="bolt":
 					if p.pierced==e: continue
 					var flight: Vector2 = p.vel.normalized()
@@ -5813,7 +5868,9 @@ func _projectile_step(dt: float) -> void:
 							e.alert = maxf(e.alert, 0.5)
 							e.last_seen = hero.pos
 					else:
-						_hurt_enemy(e, int(p["dmg"]), p["vel"].normalized(), 0.0)
+						_hurt_enemy(e, Feats.hidden(self, p, e, unaware), p["vel"].normalized(), 0.0)
+					if p["kind"] == "stone":
+						Feats.hop(self, p, e)
 					break
 		elif p["own"] != "friend":
 			if (hero.pos + Vector2(0, -22)).distance_to(p["pos"]) < 18.0 and (hero.roll_t <= 0.0 or hero.dodge in ["rush", "wallrun"]) and not _in_cover():
@@ -6252,7 +6309,8 @@ func _draw_world() -> void:
 	for p in projs:
 		_draw_proj(p)
 	# раскрутка пращи над головой
-	if hero.charge > 0.0:
+	Feats.Art.marks(self, c)
+	if hero.charge > 0.0 and not Feats.on(self):
 		var hc: Vector2 = hero.pos + Vector2(0, -92)
 		var spin_a: float = time * (14.0 + 22.0 * hero.charge / 0.6)
 		var stone: Vector2 = hc + Vector2(cos(spin_a) * 30.0, sin(spin_a) * 9.0)
@@ -6588,6 +6646,9 @@ func _draw_hero() -> void:
 	elif h.fired and h.atk_cd>0 and _weapon_def().kind=="gun" and h.pick==null and h.steal==null and h.carry==null:
 		anim = "smooth_reload"
 		frame = roundi(_reload_phase()*24)
+	elif Feats.charging(self) and h.pick == null and h.steal == null and h.carry == null:
+		anim = "smooth_"+_atk_anim()
+		frame = clampi(roundi(Feats.Art.wind(self) * 24.0), 0, 24)
 	elif h.steal != null:
 		anim = "steal"
 		var s: Dictionary = h.steal
@@ -6684,6 +6745,7 @@ func _draw_hero() -> void:
 		Pix.fist(c, _hand(style, anim, frame, face, h.pos), Color("e6a16c"))
 	if not flame_back:
 		torch.draw_hand(self)
+	Feats.Art.over(self)
 	if h.wet_t > 0.0:
 		# с мокрого халата капает
 		for k in 4:
@@ -6710,8 +6772,9 @@ func _atk_anim() -> String:
 	if hero.reverse_cut: return "return_cut"
 	if w["kind"] == "sling":
 		return "throw"
-	if String(w["spr"]) in ["shamshir","sword", "axe", "mace", "bl_sabre", "bl_star"]:
+	if String(w["spr"]) in ["shamshir","sword", "axe", "mace", "bl_sabre", "bl_star", "chekan", "whip", "flail", "kisten", "twin", "claws"]:
 		return "slash"
+	if w.spr=="staff": return "sweep"
 	return "stab"
 
 
@@ -6766,11 +6829,19 @@ func _crossbow(hand: Vector2, angle: float, tension: float, loaded: bool, reach 
 
 func _draw_hero_weapon() -> void:
 	var h := hero
-	if h.atk_t <= 0.0 or h.kick_t>0 or h.throwing:
+	var held := h.atk_t <= 0.0 and Feats.charging(self)
+	if h.atk_t <= 0.0 and not held or h.kick_t>0 or h.throwing:
 		return
 	var w := _weapon_def()
-	var prog := 1.0 - h.atk_t / h.atk_dur
+	var prog := 1.0 - h.atk_t / h.atk_dur if not held else Feats.Art.wind(self)
 	var hand := _hand(hero_look[0],hero_look[1],hero_look[2],hero_look[3],h.pos)
+	if held and Feats.Art.turning(self, hand) or Feats.Art.swing(self, hand, prog):
+		return
+	_draw_hero_swing(h, w, prog, hand, held)
+	Feats.Art.tip = Pix.tip if w["kind"] != "bow" else hand + Vector2.from_angle(h.face) * 26.0
+
+
+func _draw_hero_swing(h: Hero, w: Dictionary, prog: float, hand: Vector2, held: bool) -> void:
 	var dir := Vector2.from_angle(h.face)
 	if w.kind=="scatter":
 		var aim := _shot_dir()
@@ -6789,7 +6860,7 @@ func _draw_hero_weapon() -> void:
 		var aim := _shot_dir()
 		var angle := h.face if aim.is_zero_approx() else aim.angle()
 		var draw := smoothstep(0,0.34,prog)-smoothstep(0.62,1,prog)
-		_crossbow(hand-dir*6*sin(PI*clampf((prog-0.5)*3,0,1)),lerp_angle(_side_ang(h.face,0.32),angle,draw),1-smoothstep(0.47,0.54,prog),not h.atk_hit)
+		_crossbow(hand-dir*6*sin(PI*clampf((prog-0.5)*3,0,1)),lerp_angle(_side_ang(h.face,0.32),angle,draw),1-smoothstep(0.47,0.54,prog),held or not h.atk_hit)
 		return
 	if w.kind=="gun":
 		var aim := _shot_dir()
@@ -6883,6 +6954,10 @@ func _draw_enemy(e: Enemy) -> void:
 	elif e.swing > 0.0:
 		anim = "smooth_drawbow" if e.type=="archer" and e.armed else ("smooth_slash" if e.wid in ["sabre", "mace"] else "smooth_stab")
 		frame = roundi(lerpf(14 if anim=="smooth_drawbow" else 5,24,clampf(1.0-e.swing/0.3,0,1)))
+	elif e.job.has("felled") and e.stun > 0.0:
+		# сбили с ног: лежит, под конец поднимается
+		anim = "die"
+		frame = 2 if e.stun > 0.35 else 1
 	elif e.stun > 0.0:
 		# оглушён: шатается, над головой кружат звёздочки
 		anim = "hurt"
@@ -8548,9 +8623,11 @@ func _load_gun(hand: Vector2, face: float, t: float):
 
 func _draw_hero_hold() -> void:
 	var h := hero
-	if h.atk_t > 0.0 or h.steal != null or h.pick != null or houses.bare() and h.carry == null:
+	if h.atk_t > 0.0 or h.steal != null or h.pick != null or houses.bare() and h.carry == null or h.carry == null and Feats.charging(self):
 		return
 	var hand := _hand(hero_look[0], hero_look[1], hero_look[2], h.face, h.pos)
+	if h.carry == null and Feats.Art.hold(self, hand):
+		return
 	if h.carry != null and GOODS[h.carry["id"]]["kind"] == "valuable":
 		Pix.spr(world, GOODS[h.carry["id"]]["spr"], hand + Vector2(0, 10), 2)
 	elif _weapon_def().kind=="scatter":

@@ -445,6 +445,47 @@ func _decor(g, out: Array) -> void:
 		out.append({"kind": "decor", "key":key, "id": dc["id"], "pos": at, "r": 40.0, "verb": "переставить", "act": func(): _take(g,key)})
 
 
+# стойка с новым оружием (feats.gd): E берёт или покупает, F листает
+const RACK := Vector2(526, 556)
+var rack_pick := 0
+func _rack(g, out: Array) -> void:
+	var list: Array = g.KIT_ORDER.filter(func(id): return g.KITS[id].has("rack"))
+	var id: String = list[rack_pick % list.size()]
+	var kd: Dictionary = g.KITS[id]
+	var own: bool = id in g.kits_own
+	out.append({"kind": "rack", "id": id, "list": list, "pos": RACK, "r": 66.0, "solid": Rect2(RACK + Vector2(-34, -14), Vector2(68, 16)), "keep": true,
+		"info": kd["desc"], "verb": ("взять" if own else "купить") + ": " + String(kd["name"]).to_lower(), "price": -1 if own else int(kd["cost"]),
+		"act": func(): return g._arms_act(g.KIT_ORDER.find(id)), "done": "С собой",
+		"alt": "другое", "alt_act": func(): rack_pick += 1})
+
+
+func _draw_rack(g, c, o: Dictionary) -> void:
+	var p: Vector2 = o["pos"]
+	Pix.shadow(c, p + Vector2(0, -2), 44.0, 0.45)
+	for x: float in [-36.0, 33.0]:
+		c.draw_rect(Rect2(p.x + x - 1.5, p.y - 87, 9, 88), Color("20192c"))
+		c.draw_rect(Rect2(p.x + x, p.y - 85.5, 6, 85), Color("7a4a2c"))
+		c.draw_rect(Rect2(p.x + x, p.y - 85.5, 1.5, 85), Color("b87a44"))
+	for y: float in [-76.0, -22.0]:
+		c.draw_rect(Rect2(p.x - 42, p.y + y - 1.5, 87, 9), Color("20192c"))
+		c.draw_rect(Rect2(p.x - 40.5, p.y + y, 84, 6), Color("8a5632"))
+		c.draw_rect(Rect2(p.x - 40.5, p.y + y, 84, 1.5), Color("c98a50"))
+	var list: Array = o["list"]
+	for i in list.size():
+		var id: String = list[i]
+		var here: bool = id == o["id"]
+		var at := p + Vector2(-31.0 + i * 9.0, -18.0 - (5.0 if here else 0.0))
+		Pix.weapon(c, g.WEAPONS[id]["spr"], at, -PI / 2.0 + (0.05 if i % 2 else -0.05), 2)
+		if g.kit == id:
+			c.draw_rect(Rect2(at.x - 4, p.y - 12, 9, 4), Color("7ee0a0"))
+	# выбранное лежит крупно над стойкой
+	var t: Texture2D = Pix.tex(g.WEAPONS[o["id"]]["spr"])
+	var size := t.get_size() * 1.5
+	var top := p + Vector2(-size.x * 0.5, -132.0 - size.y * 0.5 + sin(g.time * 2.2) * 2.0)
+	c.draw_circle(p + Vector2(0, -132), 40.0, Color(1.0, 0.8, 0.45, 0.07))
+	c.draw_texture_rect(t, Rect2(top.round(), size), false)
+
+
 func _hall(g, out: Array) -> void:
 	out.append({"kind": "exit", "pos": Vector2(864, 132), "r": 66.0, "verb": "на дело", "info": g.DTEXT[g.dest]["name"],
 		"act": func():
@@ -455,11 +496,12 @@ func _hall(g, out: Array) -> void:
 		var id: String = g.KIT_ORDER[i]
 		var kd: Dictionary = g.KITS[id]
 		var own: bool = id in g.kits_own
-		if kd.has("forged") and not own:
-			continue            # своё сначала надо сковать (smithy.gd)
-		out.append({"kind": "kit", "id": id, "pos": Vector2(494 + i * 44, 128) if i<8 else Vector2([520,620,706,1006,1076][i-8],218), "r": 72.0 if i<8 else 52.0,
+		if kd.has("forged") and not own or kd.has("rack"):
+			continue            # своё сначала надо сковать (smithy.gd), новое висит на стойке
+		out.append({"kind": "kit", "id": id, "pos": Vector2(494 + i * 44, 128) if i<8 else Vector2([520,620,706,1006,1076,1146,1206][i-8],218), "r": 72.0 if i<8 else 52.0,
 			"info": kd.desc if id in ["sickle","warhammer","crossbow","scatter","halberd"] else "", "verb": ("взять" if own else "купить") + ": " + String(kd["name"]).to_lower(), "price": -1 if own else int(kd["cost"]),
 			"act": func(): return g._arms_act(i), "done": "С собой"})
+	_rack(g, out)
 	var k := 0
 	for b in g.BLADES.keys():
 		if g.blades_own.has(b):
@@ -1041,6 +1083,8 @@ func _draw_object(g, c, o: Dictionary) -> void:
 			Pix.weapon(c, String(g.WEAPONS[kd["wid"]]["spr"]), Vector2(p.x, p.y-38), -PI / 2.0 + 0.12, 2 if o.id in ["crossbow","warhammer","sickle","halberd"] else 3)
 			if g.kit == o["id"]:
 				c.draw_rect(Rect2(p.x - 22, p.y-28, 44, 5), Color("7ee0a0"))
+		"rack":
+			_draw_rack(g, c, o)
 		"blade":
 			if not o["hid"]:
 				if g._blade_known(o["id"]):
