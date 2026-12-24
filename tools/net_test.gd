@@ -374,6 +374,14 @@ func _peace_guest() -> void:
 	await load("res://tools/net_peace.gd").new(self).guest()
 
 
+func _coins_host() -> void:
+	await load("res://tools/net_coins.gd").new(self).host()
+
+
+func _coins_guest() -> void:
+	await load("res://tools/net_coins.gd").new(self).guest()
+
+
 func _film_host() -> void:
 	await load("res://tools/net_peace.gd").new(self).film_host()
 

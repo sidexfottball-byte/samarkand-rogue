@@ -144,6 +144,9 @@ func _step(line: String) -> void:
 			g.god = true
 			mid = g.hero.pos
 		"home": g.hero.pos = mid
+		"noguards":     # стража ушла: дальше ставим свою командой put
+			g.town.people_all = g.town.people_all.filter(func(e): return g._is_civ(e))
+			g.enemies = g.enemies.filter(func(e): return g._is_civ(e))
 		"noowner":      # хозяин халата ушёл
 			for p in g.town.props_all:
 				if p["kind"] == "robe" and p.has("owner"): p["owner"].pos += Vector2(2600, 0)

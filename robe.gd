@@ -75,7 +75,7 @@ static func fill(g, town, c: Dictionary) -> void:
 			continue
 		if g.props.any(func(p): return absf(p["pos"].x - at.x) < 150.0 and p["pos"].y > at.y - 100.0 and p["pos"].y < at.y + 130.0):
 			continue
-		if g.enemies.any(func(e): return e.pos.distance_to(at) < 130.0 or e.wps.any(func(w): return absf(w.x - at.x) < 130.0 and absf(w.y - at.y) < 60.0)):
+		if g.enemies.any(func(e): return not g._is_civ(e) and (e.pos.distance_to(at) < 130.0 or e.wps.any(func(w): return absf(w.x - at.x) < 130.0 and absf(w.y - at.y) < 60.0))):      # прохожие у двоих разные, на них не смотрим
 			continue
 		picks.append(at)
 	for at: Vector2 in picks:

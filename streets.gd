@@ -360,8 +360,8 @@ func street(g,dt: float) -> bool:
 			update_hint(g,"",dt)
 		return true
 	event_time -= dt
-	var x: bool = g._jp(KEY_X)
-	var z: bool = g._jp(KEY_Z)
+	var x: bool = g.inp.get("mask", false) or g._jp(KEY_X)      # клавишу уже прочёл _poll_input
+	var z: bool = g.inp.get("sochki", false) or g._jp(KEY_Z)
 	var h = g.hero
 	if h.hide != null or h.trade != null or h.sell != null or h.steal != null or h.pick != null or h.faint_t > 0 or h.roll_t > 0 or h.cover_t > 0 or g.hero_drag != null or h.atk_t > 0 or h.dead:
 		update_hint(g,"",dt)

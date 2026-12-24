@@ -112,6 +112,7 @@ const Fest := preload("res://fest.gd")
 const Talk := preload("res://talk.gd")
 const Dwellers := preload("res://dwellers.gd")
 const Robe := preload("res://robe.gd")
+const Sochki := preload("res://sochki.gd")
 const Guide := preload("res://guide.gd")
 const ANIMALS := {
 	"dog": {"name": "Пёс", "price": 30, "mark": "белое пятно на морде", "cover": "постричь", "cover_days": 3, "cover_cost": 0, "use": "Лает на чужих: обыск реже на 10%."},
@@ -1501,6 +1502,7 @@ func _load_district() -> void:
 	wanted = false
 	wanted_t = 0.0
 	Robe.fresh()
+	Sochki.fresh()
 	bahshi = null
 	traps = []
 	hero.key = false
@@ -2938,6 +2940,7 @@ func _poll_input() -> void:
 	inp["call"] = _jp(KEY_G)
 	inp["build"] = _jp(KEY_B)
 	inp["mask"] = _jp(KEY_X)
+	inp["sochki"] = _jp(KEY_Z)
 	inp["sip"] = _jp(KEY_H)
 	inp["wheel"] = wheel
 	wheel = 0
@@ -3176,6 +3179,7 @@ func _update_play(dt: float) -> void:
 	Yard.input(self, dt)
 	Shop.tick(self)
 	Mask.update(self)
+	Sochki.input(self)
 	Needs.keys(self)
 	Guild.input(self, dt)
 	_update_hero(dt)
@@ -3777,6 +3781,7 @@ func _update_hero(dt: float) -> void:
 	Suits.tick(self, dt)
 	Dress.Plain.tick(self)
 	Robe.tick(self, dt)
+	Sochki.tick(self, dt)
 	h.roll_cd = maxf(0.0, h.roll_cd - dt)
 	h.atk_cd = maxf(0.0, h.atk_cd - dt)
 	h.flash = maxf(0.0, h.flash - dt)
@@ -5470,6 +5475,8 @@ func _vision(e: Enemy) -> float:
 		return 0.0
 	if not _los(e.pos, hero.pos):
 		return 0.0
+	if not Sochki.heaps.is_empty() and not _is_civ(e) and Sochki.hides(self, e.pos, hero.pos):
+		return 0.0
 	return clampf((1.0 - d / maxf(rng, 1.0) * 0.6) * (0.5 + vis * 0.5), 0.15, 1.0)
 
 
@@ -5648,6 +5655,7 @@ func _patrol(e: Enemy, dt: float) -> void:
 func _follow(e: Enemy, target: Vector2, speed: float, dt: float) -> bool:
 	if e.pos.distance_to(target) < 22.0:
 		return true
+	speed *= Sochki.mud(self, e)
 	var goal := lvl.tile_of(target)
 	e.repath -= dt
 	if goal != e.path_goal or e.repath <= 0.0:
@@ -6387,7 +6395,8 @@ func _draw_marks() -> void:
 	for e: Enemy in enemies:
 		if not e.dead and _in_view(e.pos):
 			if _is_civ(e):
-				_draw_civ_mark(e)
+				if not e.job.has("heap"):      # бежит за монетами, а не от страха
+					_draw_civ_mark(e)
 			elif not e.job.has("brain"):
 				_draw_mark(e)
 	if mode == "play":
@@ -6674,6 +6683,9 @@ func _hero_pose(style: String) -> Array:
 	elif h.hurt_t > 0.0:
 		anim = "hurt"
 		frame = 0 if h.hurt_t > 0.14 else 1
+	elif Sochki.toss > 0.0 and not net.swapped:
+		anim = "smooth_lob"
+		frame = clampi(roundi(lerpf(24.0, 9.0, Sochki.toss / 0.4)), 0, 24)
 	elif h.atk_t > 0.0:
 		anim = "smooth_"+_atk_anim()
 		frame = clampi(roundi((1.0 - h.atk_t / h.atk_dur) * 24.0), 0, 24)
