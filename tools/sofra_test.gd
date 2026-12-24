@@ -9,6 +9,8 @@ static func run(g) -> String:
 			if S.on_floor(p):
 				bad.append("%s: %s «%s» на полу" % [where, p["name"], p.get("label", "")])
 			elif S.bare(p):
+				if p["kind"] in ["snack", "treat"] and p["cols"].is_empty():
+					bad.append("%s: по столику «%s» ходят" % [where, p.get("label", "")])
 				seen["на столиках"] += 1
 			elif p.get("food", "") != "" and not p.has("draw"):
 				bad.append("%s: %s «%s» без столика" % [where, p["name"], p.get("label", "")])

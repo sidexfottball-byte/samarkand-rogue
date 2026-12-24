@@ -1796,6 +1796,9 @@ func _buy_grocery(p: Dictionary) -> void:
 func _prop(name: String, tx: float, ty: float, cols: Array, los_block: bool = false, kind: String = "deco", extra: Dictionary = {}) -> Dictionary:
 	var p := {"name": name, "pos": (Vector2(tx, ty) + build_off) * TS, "cols": cols, "los": los_block, "kind": kind, "taken": false, "t": 0.0}
 	p.merge(extra, true)
+	if cols.is_empty() and Sofra.solid(p):      # на столик с едой не наступают
+		cols = Sofra.COLS.duplicate(true)
+		p["cols"] = cols
 	props.append(p)
 	for c in cols:
 		var cp: Vector2 = p["pos"] + c[0]
