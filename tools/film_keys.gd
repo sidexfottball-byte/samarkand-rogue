@@ -89,6 +89,11 @@ func _step(line: String) -> void:
 				if p["kind"] == "trade" and w[1] in String(p.get("label", "")):
 					g.hero.pos = p["pos"] + Vector2(-20, 52)
 					g.cam_f = g.hero.pos - Vector2(640, 380)
+		"dirty": g.Wash.last = g.day_n - int(w[1]); g.Wash.told = 2      # dirty N — столько дней не мылся
+		"use":     # use имя — встать у предмета и взяться
+			for p in g.props:
+				if p["name"] == w[1] and p.has("use"): p["use"].call(g, p); break
+		"rob": g.Bath.risk = w[1] == "1"      # rob 1 — к узелку вора подойдут
 		"den": g.den.pos = _v(w[1])       # где вор стоит в логове
 		"set":
 			g.hero.set(w[1], str_to_var(w[2]))

@@ -22,7 +22,9 @@ PLAIN = {
     "farmer": {"shirt": "e9e2cc", "vest": "8d9a5a", "scarf": "c9b98e", "sash": "6d8a4c", "pants": "d8cba8", "boots": "8a6a48", "trim": "b89a5a", "robe": "8d9a5a", "turban": "e7e1c8", "cap": "3a3a44", "band": "c9b98e"},
     "water": {"shirt": "8fb2c4", "vest": "6b4a34", "scarf": "d9d2bc", "sash": "3f6f8c", "pants": "44607a", "boots": "5e4636", "trim": "8a6a4a", "robe": "3f6f8c", "turban": "c8d4d8", "cap": "2f5870", "band": "d9d2bc"},
     "trader": {"shirt": "f0e8d6", "vest": "6a3a72", "scarf": "e0a83c", "sash": "d08a2c", "pants": "4a3a5c", "boots": "7a3a30", "trim": "f0c458", "robe": "7a3f86", "turban": "f0ead8", "cap": "4a2a5c", "band": "e0a83c"},
-    "dervish": {"shirt": "b8a684", "vest": "7a5a3c", "scarf": "8a7a5c", "sash": "4e3a2c", "pants": "6a5a48", "boots": "6a4c38", "trim": "7e6a4a", "robe": "8a7352", "turban": "7a8a6a", "cap": "6a5640", "band": "8a7a5c"}}
+    "dervish": {"shirt": "b8a684", "vest": "7a5a3c", "scarf": "8a7a5c", "sash": "4e3a2c", "pants": "6a5a48", "boots": "6a4c38", "trim": "7e6a4a", "robe": "8a7352", "turban": "7a8a6a", "cap": "6a5640", "band": "8a7a5c"},
+    # в бане (bath.gd): кожа, полотенце на бёдрах и на плечах
+    "bath": {"shirt": "e8a772", "vest": "e0a06c", "scarf": "f2ecdc", "sash": "e0a06c", "pants": "d99a68", "boots": "d99a68", "trim": "d99a68", "robe": "f2ecdc", "turban": "f2ecdc", "cap": "f2ecdc", "band": "f2ecdc"}}
 
 def nnls(P, T, turns=500):                    # T ≈ W·P, W ≥ 0
     G = P @ P.T; B = T @ P.T; W = np.maximum(B / (np.diag(G) * len(P)), 1e-6)

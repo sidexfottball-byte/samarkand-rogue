@@ -17,6 +17,7 @@ const Yard := preload("res://yard.gd")
 const Shop := preload("res://shop.gd")
 const Works := preload("res://works.gd")
 const Guild := preload("res://guild.gd")
+const Bath := preload("res://bath.gd")
 const Vaults := preload("res://vaults.gd")
 const Bosses := preload("res://bosses.gd")
 
@@ -419,6 +420,7 @@ func leave(g, to := Vector2.INF, quiet := false) -> void:
 		return
 	var town = run["town"]
 	var h = g.hero
+	Bath.dress(g)
 	if run["bath"] and run["weapon"] != null:
 		# взятое в бане из сумки возвращается в сумку, банщик отдаёт сданное
 		if h.weapon != null and not g.pause.store_weapon(g, h.weapon):
@@ -574,6 +576,8 @@ func _furnish(g, order: bool) -> void:
 	var empty: bool = _take_time(home["id"])
 	var rng: RandomNumberGenerator = plan.rng
 	var ware: Array = []
+	var garb := false
+	Bath.reset()
 	_exit(g)
 	for t in plan.things:
 		var x: float = t[1]
@@ -686,8 +690,10 @@ func _furnish(g, order: bool) -> void:
 						if absf(u) < 90.0 or v == -78.0:
 							p["cols"].append([Vector2(u, v), 28.0])
 				_mark_solid(g, p)
+				Bath.pool(g, self, x, y)
 				for k in 14:
 					steam.append(Vector2(x * TS + randf_range(-200, 200), (y - 1.6) * TS + randf_range(-90, 110)))
+			"undress": Bath.furnish(g, self, x, y)
 			"hauz":
 				_own(g, "hauz", x, y, [[Vector2(-54, -44), 34.0], [Vector2(0, -44), 34.0], [Vector2(54, -44), 34.0]])
 			"bench": _own(g, "bench", x, y, [[Vector2(-30, -10), 18.0], [Vector2(0, -10), 18.0], [Vector2(30, -10), 18.0]])
@@ -695,6 +701,8 @@ func _furnish(g, order: bool) -> void:
 				if not empty:
 					var p := _loot(g, "bundle", x, y + 0.24, "Узелок купальщика", 6 + rng.randi() % 9, 0.7)
 					var n := int(t[3])
+					p["garb"] = kind == "bath" and not garb and randf() < 0.3
+					garb = garb or p["garb"]
 					p["draw"] = func(c, q):
 						if not q["taken"]:
 							Art.spr(c, "bundle", q["pos"] + Vector2(0, -24), n)
@@ -917,6 +925,7 @@ func _count_loot(g) -> void:
 				stole = true
 			else:
 				_took(g)
+				Bath.looted(g, p)
 
 
 # ---------- хозяева и гости ----------
@@ -977,6 +986,8 @@ func _guests(g, rng: RandomNumberGenerator) -> void:
 			continue
 		var e = _man(g, guests[(k + rng.randi() % 3) % guests.size()], q[0], "sit", q[1])
 		e.face = 0.25 if k % 2 == 0 else PI - 0.25
+		if q[1] == "dry":
+			e.face = PI / 2.0 - 0.7 if k % 2 else PI / 2.0 + 0.7
 		e.kb = Vector2.ZERO
 		e.job["seat"] = e.pos
 	if kind == "tea":
@@ -984,7 +995,7 @@ func _guests(g, rng: RandomNumberGenerator) -> void:
 
 
 func _awake_step(e) -> String:
-	return "sit" if e.job["role"] in ["tea", "bath"] else "stand"
+	return "sit" if e.job["role"] in ["tea", "bath", "dry"] else "stand"
 
 
 # человек в доме: стоит у дела, ходит, спит, просыпается, ищет, кто шумел, и кричит
@@ -992,6 +1003,9 @@ func _live(g, e, dt: float) -> void:
 	var j: Dictionary = e.job
 	var h = g.hero
 	j["cry"] = maxf(0.0, j["cry"] - dt)
+	if j["step"] == "sneak":
+		Bath.sneak(g, self, e, dt)
+		return
 	j["t"] -= dt
 	if e.state == "flee":              # его ударили
 		e.state = "idle"
@@ -1130,7 +1144,7 @@ func hear(g, at: Vector2, tiles: float) -> void:
 	if not on:
 		return
 	for e in folk:
-		if e.dead or e.job["step"] in ["wake", "panic", "sit"]:
+		if e.dead or e.job["step"] in ["wake", "panic", "sit", "sneak"]:
 			continue
 		var d: float = e.pos.distance_to(at)
 		if absf(e.pos.y - at.y) > 420.0:
@@ -1379,6 +1393,7 @@ func update(g, dt: float) -> void:
 	g.hero.hush = g.hero.calm * g.runes.hush(g)
 	g.runes.update(g, dt)
 	if home["kind"] == "bath":
+		Bath.update(g, self, dt)
 		h.atk_cd = maxf(h.atk_cd, 0.3)
 		h.charge = 0.0
 	_count_loot(g)
@@ -1429,6 +1444,9 @@ func update(g, dt: float) -> void:
 func _draw_man(g, e) -> void:
 	var j: Dictionary = e.job
 	var c: CanvasItem = g.world
+	if j["role"] in ["bath", "dry"] and not e.dead:
+		_draw_bather(g, e)
+		return
 	if e.dead or e.stun > 0.0 or e.moving or e.jump > 0.0 or e.stagger_t > 0.0 or not j["step"] in ["sleep", "sit"] and not (j["step"] == "stand" and _busy(e)):
 		j.erase("draw")
 		g._draw_enemy(e)
@@ -1441,19 +1459,30 @@ func _draw_man(g, e) -> void:
 		c.draw_string(ThemeDB.fallback_font, e.pos + Vector2(-26 + ph * 12.0, -44 - ph * 26.0), "z", HORIZONTAL_ALIGNMENT_LEFT, -1, 14 + int(ph * 8.0), Color(0.8, 0.95, 1.0, 1.0 - ph))
 		return
 	if j["step"] == "sit":
-		if j["role"] == "bath":
-			# в воде видны голова и плечи
-			c.draw_set_transform(e.pos + Vector2(0, -4), 0.0, Vector2(1.0, 0.35))
-			c.draw_arc(Vector2.ZERO, 24.0 + 4.0 * sin(g.time * 2.0 + e.pos.x), 0.0, TAU, 20, Color(0.85, 0.97, 1.0, 0.6), 2.0)
-			c.draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
-			var who: String = ("bather2" if e.style in ["elder", "merchant", "changer"] else "bather") if Pix.Hero3D.on else e.style      # без одежды сняты только в Blender
-			g._spr_rig_clip(who, PI / 2.0, "breathe" if Pix.Hero3D.on else "idle", int(g.time * 5.0) % 16, e.pos + Vector2(0, 38.0 + 2.0 * sin(g.time * 1.5 + e.pos.x)), e.pos.y)
-			return
 		var beat := int(g.time * 6.0 + e.pos.x) % 60
 		g._spr_rig_clip(e.style, e.face, "sip" if beat < 20 else "breathe", beat, e.pos + Vector2(0, -16), e.pos.y - 36.0)
 		return
 	Pix.shadow(c, e.pos + Vector2(0, -3), 22.0, 0.45)
 	g._spr_rig(e.style, e.face, "steal", int(g.time * 5.0 + e.pos.x) % 4, e.pos)
+
+
+# посетитель бани: в воде или рядом, всегда в полотенце, даже когда кричит «Воры!»
+func _draw_bather(g, e) -> void:
+	var c: CanvasItem = g.world
+	var old: bool = e.style in ["elder", "merchant", "changer"]
+	var who: String = ("bather2" if old else "bather") if Pix.Hero3D.on else e.style      # без одежды сняты только в Blender
+	var anim := "breathe" if Pix.Hero3D.on else "idle"
+	var hop: float = absf(sin(g.time * 9.0)) * 5.0 if e.job["step"] == "panic" else 0.0
+	if e.job["role"] == "dry":
+		var beat := int(g.time * 6.0 + e.pos.x) % 60
+		Pix.shadow(c, e.pos + Vector2(0, -3), 22.0, 0.45)
+		g._spr_rig(who, PI / 2.0 if e.job["step"] == "panic" else e.face, "sip" if beat < 20 and hop == 0.0 and Pix.Hero3D.on else anim, beat if Pix.Hero3D.on else beat % 2, e.pos + Vector2(0, -hop))
+		return
+	# в воде видны голова и плечи, на плечах полотенце
+	Bath.ring(g, e.pos)
+	var bob: float = 38.0 + 2.0 * sin(g.time * 1.5 + e.pos.x) - hop
+	g._spr_rig_clip(who, PI / 2.0, anim, int(g.time * 5.0) % 16, e.pos + Vector2(0, bob), e.pos.y)
+	Bath.shawl(c, e.pos + Vector2(0, bob - 38.0), Color("2f8fa8") if old else Color("c84b38"))
 
 
 # хозяин у печи или у станка работает руками

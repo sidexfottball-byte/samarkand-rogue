@@ -706,6 +706,8 @@ const Vaults := preload("res://vaults.gd")
 const Bosses := preload("res://bosses.gd")
 const Suits := preload("res://suits.gd")
 const Pain := preload("res://pain.gd")
+const Wash := preload("res://wash.gd")
+const Bath := preload("res://bath.gd")
 const Dishes := preload("res://dishes.gd")           # блюда с пользой
 const Needs := preload("res://needs.gd")             # жажда, бурдюк и вид голода
 const Dress := preload("res://dress.gd")
@@ -811,6 +813,8 @@ func _ready() -> void:
 		Suits.restore(null)
 		Needs.restore(null)
 		Dishes.restore(null)
+		Wash.restore(self, null)
+		Bath.restore(null)
 		Fest.restore(null)
 		Dwellers.restore(null)
 		Guide.restore(null)
@@ -1220,6 +1224,8 @@ func _apply_save(d: Dictionary) -> bool:
 	Suits.restore(d.get("suits", null))
 	Needs.restore(d.get("needs", null))
 	Dishes.restore(d.get("dishes", null))
+	Wash.restore(self, d.get("wash", null))
+	Bath.restore(d.get("bath", null))
 	seized = d["seized"] if d.get("seized") is Dictionary else {}
 	return true
 
@@ -1231,7 +1237,7 @@ func _save() -> void:
 		return      # файл не прочитался: пустой игрой его не затираем
 	if mode == "lair":
 		_remember_stock_hand()
-	var data := JSON.stringify({"streets": streets.data(), "houses": houses.data(), "tutor": tutor.data(), "bank": bank + den.pending_price, "walls": wall_known, "own_purse": own_purse, "guests": guests, "runs": runs, "up": up, "day": daytime, "blades": blades_own, "scripts": scripts, "hunger": hunger, "clock": clock, "day_n": day_n, "rooms": rooms_open, "furn": furn_stock, "placed": placed, "rested": rested, "clothes": clothes_own, "worn": worn, "stash": stash, "heat": heat, "bounty": bounty.data(), "dress": dress.data(), "weak": Weak.data(), "mate": Mate.data(), "yard": Yard.data(), "works": Works.data(), "guild": Guild.data(), "vaults": Vaults.data(), "bosses": Bosses.data(), "suits": Suits.data(), "needs": Needs.data(), "dishes": Dishes.data(), "seized": seized, "museum": museum.data(), "hot_stock": hot_stock, "hot_slots": hot_slots, "jail": jail, "beds": beds, "pantry": pantry, "garden_day": garden_day, "pen": _pen_with_walkers(), "dest": dest, "first_out": first_out, "seen": places_seen, "name": hero_name, "story": story, "diff": difficulty, "kit": kit, "kits": kits_own, "inv": stock_inv, "inventory_hand": stock_hand, "larder": larder, "furn_pos": furn_pos,"hall_v2":true, "decor": decor.slice(0, decor.size() - (1 if den.pending_price > 0 else 0)), "sling_start": true, "inspect": _inspect_data(), "smith": smithy.data(), "runes": runes.data(), "strangers": Strangers.data(), "fest": Fest.data(), "dwellers": Dwellers.data(), "guide": Guide.data(), "night": night.data()})
+	var data := JSON.stringify({"streets": streets.data(), "houses": houses.data(), "tutor": tutor.data(), "bank": bank + den.pending_price, "walls": wall_known, "own_purse": own_purse, "guests": guests, "runs": runs, "up": up, "day": daytime, "blades": blades_own, "scripts": scripts, "hunger": hunger, "clock": clock, "day_n": day_n, "rooms": rooms_open, "furn": furn_stock, "placed": placed, "rested": rested, "clothes": clothes_own, "worn": worn, "stash": stash, "heat": heat, "bounty": bounty.data(), "dress": dress.data(), "weak": Weak.data(), "mate": Mate.data(), "yard": Yard.data(), "works": Works.data(), "guild": Guild.data(), "vaults": Vaults.data(), "bosses": Bosses.data(), "suits": Suits.data(), "needs": Needs.data(), "dishes": Dishes.data(), "wash": Wash.data(), "bath": Bath.data(), "seized": seized, "museum": museum.data(), "hot_stock": hot_stock, "hot_slots": hot_slots, "jail": jail, "beds": beds, "pantry": pantry, "garden_day": garden_day, "pen": _pen_with_walkers(), "dest": dest, "first_out": first_out, "seen": places_seen, "name": hero_name, "story": story, "diff": difficulty, "kit": kit, "kits": kits_own, "inv": stock_inv, "inventory_hand": stock_hand, "larder": larder, "furn_pos": furn_pos,"hall_v2":true, "decor": decor.slice(0, decor.size() - (1 if den.pending_price > 0 else 0)), "sling_start": true, "inspect": _inspect_data(), "smith": smithy.data(), "runes": runes.data(), "strangers": Strangers.data(), "fest": Fest.data(), "dwellers": Dwellers.data(), "guide": Guide.data(), "night": night.data()})
 	# пишем рядом и подменяем: свет погас посреди записи — старое сохранение цело
 	var f := FileAccess.open(save_path + ".new", FileAccess.WRITE)
 	if f == null:
@@ -4476,6 +4482,7 @@ func _hurt_hero(dmg: int, from: Vector2, shield := true) -> void:
 		_use_weapon()
 		return
 	Suits.answer(self, from)
+	dmg += Wash.harder(self, from)      # от пахнущего вора чудища злее
 	if Dishes.guard(self, dmg):
 		h.inv_t = 0.55
 		return
@@ -5134,7 +5141,7 @@ func _update_steal(dt: float) -> void:
 func _start_pocket(e: Enemy) -> void:
 	var pins := 1 if _is_civ(e) else int({"changer": 3, "captain": 3, "zulmat": 4}.get(e.boss, 2))
 	var speed := 0.75 if _is_civ(e) else (1.2 if e.boss != "" else 0.95)
-	hero.pick = {"who": e, "pins": pins, "cur": 0, "pos": 0.0, "dir": 1.0, "speed": speed * _steal_k(), "w": 0.1, "zone": randf_range(0.35, 0.7), "fails": 0, "flash": 0.0}
+	hero.pick = {"who": e, "pins": pins, "cur": 0, "pos": 0.0, "dir": 1.0, "speed": speed * _steal_k(), "w": 0.1 * Wash.pocket(self), "zone": randf_range(0.35, 0.7), "fails": 0, "flash": 0.0}
 	if e.job.has("gaze"):
 		# зевака смотрит на канат: руки в кармане не чует
 		hero.pick["speed"] *= 0.7
@@ -5474,7 +5481,7 @@ func _update_enemy(e: Enemy, dt: float) -> void:
 		_update_citizen(e, dt)
 		return
 	if e.job.has("brain"):
-		e.job["brain"].call(self, e, dt)     # джинн (jinn.gd)
+		e.job["brain"].call(self, e, dt * Wash.fury(self, e))     # джинн (jinn.gd)
 		return
 	e.brk_t = maxf(0.0, e.brk_t - dt)
 	if Pets.busy(self, e, dt):
@@ -6293,7 +6300,9 @@ func _draw_world() -> void:
 			"school_sack":
 				school.draw_sack(self, it[2])
 			"hero":
-				_draw_hero()
+				if not Bath.draw_hero(self):
+					_draw_hero()
+				Wash.draw(self, world)
 			"pet":
 				_draw_pet(it[2])
 			"friend":
@@ -6706,6 +6715,9 @@ func _draw_hero() -> void:
 	if h.atk_t>0 and h.spin:
 		face += TAU * smoothstep(0.0,1.0,1.0-h.atk_t/h.atk_dur)
 	var motion := h.step_dir if h.moving and not h.dead and h.kick_t<=0 and h.roll_t<=0 and h.cover_t<=0 and h.faint_t<=0 else Vector2.ZERO
+	if style == "hero@bath" and not motion.is_zero_approx():      # полотенце снято целым кадром: верх и ноги не разделяем
+		face = motion.angle()
+		motion = Vector2.ZERO
 	hero_look = [style,anim if motion.is_zero_approx() else "upper_"+anim,frame,face]
 	var flame_back := torch.behind(self)
 	if flame_back:
@@ -8159,7 +8171,7 @@ func _drop_customer(m: Enemy) -> void:
 func _good_price(p: Dictionary, gi: int) -> int:
 	var id: String = p["goods"][gi]
 	var disc := float(p["disc"].get(id, 0.0))
-	return maxi(1, int(round(float(GOODS[id]["price"]) * (1.0 - disc) * night.price(self, p))))
+	return maxi(1, int(round(float(GOODS[id]["price"]) * (1.0 - disc) * night.price(self, p) * Wash.price(self))))
 
 
 func _open_trade(p: Dictionary) -> void:
@@ -9024,7 +9036,7 @@ func _update_crowd() -> void:
 			n += 1
 	# стоя или крадучись хватает одного человека рядом, на ходу нужны двое
 	var walking: bool = h.moving and not h.sneaking and not local
-	h.crowd = n >= (2 if walking else 1)
+	h.crowd = n >= (2 if walking else 1) + (1 if Wash.smell(self) > 0 else 0)      # пахнущий вор выделяется
 	if h.crowd and not was:
 		_float("В толпе", h.pos + Vector2(-30, -128), Color("cfe8ff"))
 
@@ -10034,6 +10046,7 @@ func _update_hunger(dt: float) -> void:
 	hunger = maxf(0.0, hunger - HUNGER_DRAIN * k * dt * Dishes.thrift())
 	Dishes.tick(self, dt)
 	Needs.tick(self, dt)
+	Wash.tick(self, dt)
 	h.sick_t = maxf(0.0, h.sick_t - dt)
 	if h.sick_t > 0.0:
 		h.retch_cd -= dt
@@ -10342,6 +10355,8 @@ func _hero_style() -> String:
 
 
 func _hero_dress() -> String:
+	if Bath.on and not net.swapped:
+		return "hero@bath"
 	return Dress.style(dress.on, String(worn.get("body", "")), _wearing("doppi"), Mask.on)
 
 

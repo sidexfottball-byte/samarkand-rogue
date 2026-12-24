@@ -6,7 +6,7 @@ extends RefCounted
 const Lanes := preload("res://lanes.gd")
 const Lvl := preload("res://level.gd")
 const TS := 48.0
-const PROTO := 9               # поменялись письма: поднять, старые копии не войдут
+const PROTO := 10              # поменялись письма: поднять, старые копии не войдут
 static var port := 27431       # игра (ENet); проверки берут другие, чтобы идти рядом
 static var seek_port := 27432  # «есть кто?» от друга
 const RATE := 0.05             # своя поза уходит 20 раз в секунду
@@ -698,7 +698,7 @@ func pose(g) -> PackedByteArray:
 			bits |= int(it[1])
 	p.s.put_u32(bits)
 	p.s.put_u8(clampi(h.hp, 0, 99))
-	p.s.put_u8(maxi(0, WORN.find(String(g.worn["body"]))) | maxi(0, g.Dress.SETS.keys().find(g.dress.on)) << 4)      # одежда и наряд
+	p.s.put_u8(maxi(0, WORN.find("" if g.Bath.on else String(g.worn["body"]))) | maxi(0, g.Dress.SETS.keys().find("bath" if g.Bath.on else g.dress.on)) << 4)      # одежда и наряд
 	p.s.put_u8(g.WEAPONS.values().find(g._weapon_def()))
 	p.s.put_float(clampf(h.atk_t, 0.0, 5.0))
 	p.s.put_float(clampf(h.atk_dur, 0.05, 5.0))
