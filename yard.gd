@@ -778,12 +778,12 @@ static func draw_hud(g, c: CanvasItem, f: Font) -> void:
 		c.draw_string(f, Vector2(44, 621), t, HORIZONTAL_ALIGNMENT_LEFT, -1, 15, Color("ffe0a8"))
 	if not building:
 		return
-	var r := Rect2(262, 566, 860, 140)
+	var r := Rect2(262, 548, 860, 160)
 	Talk.Frame.panel(c, r, 1.1)
 	for i in TABS.size():
 		var on := i == tab
 		c.draw_string(f, r.position + Vector2(22 + i * 98, 28), "%d %s" % [i + 1, TABS[i][0]], HORIZONTAL_ALIGNMENT_LEFT, -1, 16, Color("ffe08a") if on else Color(1, 1, 1, 0.5))
-	c.draw_string(f, Vector2(r.position.x, r.position.y + 28), stock_text(g), HORIZONTAL_ALIGNMENT_RIGHT, r.size.x - 22, 14, Color("d8e4f0"))
+	c.draw_string(f, Vector2(r.position.x + 22, r.position.y + 146), stock_text(g), HORIZONTAL_ALIGNMENT_LEFT, -1, 14, Color("d8e4f0"))
 	var list: Array = TABS[tab][1]
 	for i in list.size():
 		var id: String = list[i]
@@ -806,4 +806,6 @@ static func draw_hud(g, c: CanvasItem, f: Font) -> void:
 	for q in need:
 		words.append("%s %d" % [B.RES[q], int(need[q])])
 	c.draw_string(f, r.position + Vector2(22, 122), "%s: %s" % [B.name_of(id), ", ".join(words)], HORIZONTAL_ALIGNMENT_LEFT, -1, 16, Color("fff4d8") if can(g, need) else Color("ffb0a0"))
-	c.draw_string(f, Vector2(r.position.x, r.position.y + 122), ("6 двор на двоих: %s   " % ("да" if shared else "нет") if g.net.there and not g.foreign else "") + "ЛКМ поставить  ПКМ разобрать  Q другое  B готово", HORIZONTAL_ALIGNMENT_RIGHT, r.size.x - 22, 14, Color(1, 1, 1, 0.7))
+	c.draw_string(f, Vector2(r.position.x, r.position.y + 146), "ЛКМ поставить  ПКМ разобрать  Q другое  B готово", HORIZONTAL_ALIGNMENT_RIGHT, r.size.x - 22, 14, Color(1, 1, 1, 0.7))
+	if g.net.there and not g.foreign:
+		c.draw_string(f, Vector2(r.position.x, r.position.y + 28), "6 двор на двоих: %s" % ("да" if shared else "нет"), HORIZONTAL_ALIGNMENT_RIGHT, r.size.x - 22, 14, Color("d8e4f0"))

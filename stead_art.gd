@@ -60,9 +60,6 @@ static func _anvil() -> Image:
 	for k in 7:                                         # рог
 		F.box(i, 7 - k, 7, 1, 5 - k * 2 / 3, F.tone(IRON, 0.2 - 0.03 * k))
 	F.box(i, 28, 8, 4, 4, F.tone(IRON, -0.08))
-	F.line(i, Vector2(19, 5), Vector2(31, 2), 2, F.tone(F.WOOD, 0.1))      # молот лежит на наковальне
-	F.box(i, 16, 2, 6, 5, F.tone(IRON, -0.24))
-	F.box(i, 16, 2, 6, 1, F.tone(IRON, 0.26))
 	return i
 
 
@@ -85,7 +82,6 @@ static func _kazan() -> Image:
 		F.px(i, int(19 + cos(a) * 11.0 * r), int(18.6 + sin(a) * 3.4 * r), [Color("f4d48a"), Color("e87828"), Color("f8e6b0"), Color("7a3a20")][k % 4])
 	for s in [-1, 1]:
 		F.box(i, 19 + s * 17 - 1, 16, 3, 4, F.tone(IRON, -0.1))
-	F.line(i, Vector2(25, 17), Vector2(34, 4), 2, F.tone(F.WOOD, 0.16))    # шумовка
 	return i
 
 
@@ -255,6 +251,28 @@ static func flame(c: CanvasItem, at: Vector2, t: float, k: float) -> void:
 	for n in 3:
 		var ph := fmod(t * 0.7 + n * 0.33, 1.0)
 		c.draw_rect(Rect2(at + Vector2(sin(ph * 8.0 + n * 2) * 7.0 * k, (-10.0 - ph * 30.0) * k), Vector2(2, 2)), Color(1.0, 0.75, 0.35, 1.0 - ph))
+
+
+# кузнечный молот в руке: ang — куда смотрит головка, side — в какую сторону стоит вор
+static func hammer(c: CanvasItem, hand: Vector2, ang: float, side: float) -> void:
+	c.draw_set_transform(hand, 0.0, Vector2(side, 1.0))
+	var v := Vector2.from_angle(ang)
+	var n := v.orthogonal()
+	var top := v * 27.0
+	c.draw_line(-v * 7.0, top, Color("2a1c1a"), 6.0)
+	c.draw_line(-v * 6.0, top, Color("9a5c38"), 3.0)
+	for q in [[13.0, 8.0, Color("20202c")], [11.0, 5.5, Color("6a7486")]]:
+		c.draw_colored_polygon(PackedVector2Array([top - n * q[0] - v * q[1], top + n * q[0] - v * q[1], top + n * q[0] + v * q[1], top - n * q[0] + v * q[1]]), q[2])
+	c.draw_line(top - n * 10.0 + v * 4.0, top + n * 10.0 + v * 4.0, Color("c0cad8"), 2.0)
+	c.draw_set_transform(Vector2.ZERO)
+
+
+# шумовка от руки до котла
+static func ladle(c: CanvasItem, hand: Vector2, end: Vector2) -> void:
+	c.draw_line(hand, end, Color("2a1c1a"), 5.0)
+	c.draw_line(hand, end, Color("a8663c"), 2.5)
+	c.draw_circle(end, 6.0, Color("2a2a34"))
+	c.draw_circle(end, 4.5, Color("98a4b4"))
 
 
 static func steam(c: CanvasItem, at: Vector2, t: float, k: float) -> void:

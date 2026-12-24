@@ -6735,6 +6735,10 @@ func _hero_pose(style: String) -> Array:
 	elif hero_drag != null:
 		anim = "drag"
 		frame = int(h.t * 6.0) % 4 if h.moving else 0
+	elif not net.swapped and mode == "play" and Stead.busy(self):
+		var toil: Array = Stead.pose(self)
+		anim = toil[0]
+		frame = toil[1]
 	elif h.eat_t > 0.0:
 		anim = "eat"
 		frame = int(h.t * 5.0) % 2
@@ -6802,9 +6806,10 @@ func _draw_hero() -> void:
 	var back_view: bool = String(Pix.Thief.facing(Vector2.from_angle(face))[0]) in ["up", "ne"]
 	var rest_spear: bool = h.atk_t <= 0.0 and Feats.id(self) in ["spear", "my_spear"] and h.carry == null
 	var behind: bool = back_view or rest_spear or Javelin.pose(self) and absf(cos(face)) > 0.35      # копьё у плеча не закрывает лица
-	var dining: bool = anim in ["dine", "sup", "gnaw"]      # руки заняты едой
+	var toil: bool = not net.swapped and mode == "play" and Stead.busy(self) and h.atk_t <= 0.0 and h.roll_t <= 0.0 and not h.dead      # в руке молот или шумовка
+	var dining: bool = toil or anim in ["dine", "sup", "gnaw"]      # руки заняты едой
 	var ready_arm: bool = not dining and not h.dead and h.roll_t <= 0.0 and h.cover_t <= 0.0 and h.faint_t <= 0.0 and Holds.mine(self)      # лук, ружья, праща: готовый слой
-	var dish: Array = net.show.dish(self) if dining else []
+	var dish: Array = net.show.dish(self) if dining and not toil else []
 	if not dish.is_empty() and back_view:
 		Meals.food(self, c, style, anim, frame, face, h.pos, dish[0], dish[1])
 	if not ready_arm and not dining and not h.dead and h.roll_t <= 0.0 and h.cover_t <= 0.0:
@@ -6853,7 +6858,9 @@ func _draw_hero() -> void:
 		Combos.draw(self, true)
 		Feats.Art.hold_left(self, true)
 	if dining:
-		if not back_view and not dish.is_empty():
+		if toil:
+			Stead.tool(self, c, _hand(style, anim, frame, face, h.pos))
+		elif not back_view and not dish.is_empty():
 			Meals.food(self, c, style, anim if motion.is_zero_approx() else "upper_" + anim, frame, face, h.pos, dish[0], dish[1])
 	elif ready_arm:
 		pass

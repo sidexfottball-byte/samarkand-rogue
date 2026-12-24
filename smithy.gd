@@ -145,9 +145,6 @@ func start(g, r: Dictionary, spot := ANVIL) -> bool:
 	at = spot
 	g.den.pos = at + Vector2(-48, 10)
 	g.den.face = Vector2.RIGHT
-	if g.mode == "play":
-		g.hero.pos = at + Vector2(-46, 20)
-		g.hero.face = 0.0
 	work = {"id": r["id"], "temper": r.has("temper"), "iron": int(r["iron"]), "wood": int(r.get("wood", 0)), "stone": int(r.get("stone", 0)), "ring": 90.0, "hit": 0, "miss": 0, "flash": 0.0}
 	return true
 

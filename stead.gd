@@ -11,6 +11,7 @@ const REACH := 62.0
 const PER_SHELF := 3
 const SPOTS := [Vector2(-66, 46), Vector2(70, 50), Vector2(-14, 78), Vector2(104, 92), Vector2(-104, 96), Vector2(44, 112)]
 
+static var spot := Vector2.ZERO     # у чего работаем
 static var near := {}             # вещь под рукой в этом кадре
 static var pets := 0              # какого зверя предлагают у кормушки
 
@@ -215,7 +216,7 @@ static func input(g, dt: float) -> void:
 		stop(g)
 		return
 	if busy(g):
-		if g.hero.roll_t > 0.0:
+		if g.hero.roll_t > 0.0 or g.hero.pos.distance_to(spot) > 90.0:
 			stop(g)
 			return
 		if not den.cook.is_empty():
@@ -242,6 +243,42 @@ static func input(g, dt: float) -> void:
 		g.inp["cover"] = false
 		near["cover_act"].call()
 		_tell(g)
+
+
+# вор у наковальни или у казана. Молот поднимается, пока сжимается кольцо, и падает с ударом
+static func pose(g) -> Array:
+	if not g.smithy.work.is_empty():
+		var hit := float(g.smithy.work["flash"]) / 0.16
+		if hit > 0.0:
+			return ["chop", int(lerpf(7.0, 5.0, hit))]
+		return ["chop", int(clampf((90.0 - float(g.smithy.work["ring"])) / (90.0 - g.smithy.RING), 0.0, 1.0) * 4.99)]
+	return ["hip", 5]
+
+
+static func tool(g, c: CanvasItem, hand: Vector2) -> void:
+	var side := 1.0 if cos(g.hero.face) >= 0.0 else -1.0
+	if not g.smithy.work.is_empty():
+		var hit := float(g.smithy.work["flash"]) / 0.16
+		var up := clampf((90.0 - float(g.smithy.work["ring"])) / (90.0 - g.smithy.RING), 0.0, 1.0)
+		Art.hammer(c, hand, lerpf(0.5, -0.2, hit) if hit > 0.0 else lerpf(0.2, -2.1, smoothstep(0.0, 0.8, up)), side)
+	else:
+		Art.ladle(c, hand, spot + (Vector2(cos(g.time * 4.0) * 11.0, -13 + sin(g.time * 4.0) * 3.0) if g.Dishes.POT.has(g.den.cook["rec"]) else Vector2(side * -4.0, -19 + sin(g.time * 5.0) * 4.0)))
+	Pix.fist(c, hand, Color("e6a16c"))
+
+
+# встать сбоку от печи или наковальни, где свободно, лицом к ней
+static func stand(g, at: Vector2) -> void:
+	spot = at
+	var lot: Dictionary = Y(g).here(g)
+	var side := -1.0
+	for s in [-1.0, 1.0]:
+		var tile: Vector2i = Vector2i(((at + Vector2(s * 48.0, 0)) / 48.0).floor()) - Y(g).org(g)
+		if not lot["blocks"].has(Y(g).key(tile)):
+			side = s
+			break
+	g.hero.pos = at + Vector2(side * 42.0, 16)
+	g.hero.face = 0.0 if side < 0.0 else PI
+	g.den.pos = g.hero.pos
 
 
 static func stop(g) -> void:
@@ -286,6 +323,8 @@ static func use(g, o: Dictionary, alt := false) -> void:
 	g.bank += price
 	var before: int = g.bank
 	var ok = cb.call()
+	if busy(g):
+		stand(g, o["pos"])
 	if price > 0 and g.bank == before:       # не вышло: деньги назад
 		g.bank -= price
 		g.hero.coins += price
@@ -314,6 +353,8 @@ static func draw_on(g, c: CanvasItem, lot: Dictionary, k: String, at: Vector2, i
 		"kazan":
 			Art.flame(c, at + Vector2(0, -7), g.time, 0.7)
 			Art.steam(c, at + Vector2(0, -36), g.time, 1.0 if not g.den.cook.is_empty() else 0.35)
+			if g.den.cook.is_empty() or spot.distance_to(at) > 40.0:
+				Art.ladle(c, at + Vector2(23, -46), at + Vector2(9, -28))
 		"tandir":
 			Art.flame(c, at + Vector2(0, -31), g.time + 3.0, 0.5)
 		"bed":
