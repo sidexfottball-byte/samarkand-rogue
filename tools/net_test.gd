@@ -408,11 +408,12 @@ func _men_host() -> void:
 	_jump_to("koksaray", 24.0, 38.0)
 	var list := _guards("koksaray")
 	var a = list[0]
+	a.hp = 4              # жизни стража считает хозяин: гость поднять их не может
 	await _until(func(): return g.net.ghost.pos.distance_to(g.hero.pos) < 900.0, 20.0)
 	g.hero.hide = {"kind": "barrel", "phase": "inside", "p": g._prop("barrel", 0, 0, []), "t": 0.0, "left": 99.0, "from": g.hero.pos}
 	_ok("chases_friend", await _until(func(): return a.state == "chase" and a.far, 15.0), [a.state, a.far, a.pos, g.net.ghost.pos])
 	_ok("not_me", g._music_want() != "mus_chase" and not g.menu.hunted())
-	_ok("friend_hits", await _until(func(): return a.hp == 3 and a.stun > 0.0, 15.0), [a.hp, a.stun])
+	_ok("friend_hits", await _until(func(): return a.hp in [2, 3] and a.stun > 0.0, 15.0), [a.hp, a.stun])
 	var b = list[2]
 	_ok("friend_kills", await _until(func(): return b.dead, 10.0))
 	_ok("friend_robs", await _until(func(): return list[3].robbed, 5.0))
@@ -444,11 +445,11 @@ func _men_guest() -> void:
 	_ok("chases_me", await _until(func(): return a.state == "chase" and not a.far, 15.0), [a.state, a.far])
 	_ok("hits_me", await _until(func(): return int(g.stat["hits"]) > 0, 15.0), a.pos.distance_to(g.hero.pos))
 	_ok("hunted", g.menu.hunted() and g._music_want() == "mus_chase")
-	a.hp = 4
-	await _wait(0.4)
-	g._hurt_enemy(a, a.hp - 3, Vector2.RIGHT, 2.0)
+	await _until(func(): return a.hp == 4, 5.0)
+	g._hurt_enemy(a, 1, Vector2.RIGHT, 2.0)
+	var left: int = a.hp          # раскрывшийся после замаха страж теряет вдвое больше
 	await _wait(0.6 if part != "bad" else 2.0)
-	_ok("hit_stays", a.hp == 3 and a.stun > 0.0, [a.hp, a.stun])
+	_ok("hit_stays", left < 4 and a.hp == left and a.stun > 0.0, [a.hp, a.stun])
 	g._kill_enemy(list[2], true)
 	list[3].robbed = true
 	await _wait(1.0 if part != "bad" else 2.5)

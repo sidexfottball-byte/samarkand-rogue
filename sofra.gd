@@ -10,7 +10,13 @@ const IVORY := Color("f0dfb8")
 const WOOD := Color("8a5230")
 const TOP := 21.0              # высота столешницы
 const FOOD := ["non", "grapes_plate", "plov", "samsa", "melon", "grapes", "shurpa", "lagman", "manty", "shashlik", "fruit"]
+const COLS := [[Vector2(-13, -7), 10.0], [Vector2(13, -7), 10.0]]
 static var _tex := {}
+
+
+# столик стоит на дороге: сквозь него и по нему не ходят
+static func solid(p: Dictionary) -> bool:
+	return p["kind"] in ["snack", "treat"] and p["name"] in FOOD and not p.get("laid", false)
 
 
 # эта вещь — еда сама по себе. laid — под ней уже нарисован свой стол или скатерть

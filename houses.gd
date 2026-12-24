@@ -611,9 +611,8 @@ func _furnish(g, order: bool) -> void:
 				p["draw"] = func(c, q): Art.spr(c, "tray", q["pos"] + Vector2(0, -39 if Pix.Props.has("h_tray") else -32))
 				if kind == "tea" and day and not empty and y < 5.0 + plan.rooms[0][1]:      # у гостей на столе горячее: можно стащить, пока они отвернулись
 					var id: String = g.Meals.TABLE[posmod(hash(home["id"]) + g.day_n + int(x), g.Meals.TABLE.size())]
-					var q: Dictionary = g._prop("grapes_plate", x, y + 0.01, [], false, "snack", {"label": "Стащить у гостей: " + String(g.GOODS[id]["name"]), "food": g.GOODS[id]["name"], "fill": 0, "time": 0.9, "meal": id, "guests": true})
+					var q: Dictionary = g._prop("grapes_plate", x, y + 0.01, [], false, "snack", {"label": "Стащить у гостей: " + String(g.GOODS[id]["name"]), "food": g.GOODS[id]["name"], "fill": 0, "time": 0.9, "meal": id, "guests": true, "laid": true})
 					q["draw"] = func(c, w): Pix.spr(c, id, w["pos"] + Vector2(0, -48), 2)
-					q["laid"] = true
 			"shelf": _wall(g, "shelf", x, y, -44.0, int(t[3]) if t[3] != null else 0)
 			"window":
 				_wall(g, "window", x, y, -28.0, 1 if day else 0)
@@ -646,9 +645,8 @@ func _furnish(g, order: bool) -> void:
 			"cloth":
 				_own(g, "cloth", x, y, [])
 				if kind != "rich":
-					Places._snack(g, x - 0.35, y - 0.18, "Лепёшка", "Лепёшка", 14 if kind == "poor" else 20)
+					Places._snack(g, x - 0.35, y - 0.18, "Лепёшка", "Лепёшка", 14 if kind == "poor" else 20, true)
 					g.props[-1]["draw"] = func(c, q): Pix.spr(c, "non", q["pos"] + Vector2(0, -8), 2)
-					g.props[-1]["laid"] = true
 			"food":
 				Places._snack(g, x, y, "Плов на подносе", "Плов", 24)
 			"bowl": _bowl(g, x, y)
