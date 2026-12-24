@@ -211,14 +211,14 @@ static func run(game) -> String:
 	# глубже встречается сам: в комнате с кладом и последним в бою; комната открывается, когда он пал
 	var lying := 0
 	var free := true
-	for n in 24:
+	for n in 72:
 		g.deep.floor_n = 4
 		g.deep._open(g)
 		for q in g.enemies:
 			if q.job.get("kind", "") == "golem":
 				lying += 1
 				free = free and not g._blocked(q.pos, 13.0) and q.job["step"] == "heap" and g._prop_pen(q.pos, 13.0) <= 0.0
-	_ok("lies_in_loot", lying > 1 and lying < 18 and free, [lying, free])
+	_ok("lies_in_loot", lying > 4 and lying < 54 and free, [lying, free])
 	var last: Dictionary = g.deep.rooms[-1]
 	var met := false
 	for n in 60:
