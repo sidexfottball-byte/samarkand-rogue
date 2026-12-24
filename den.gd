@@ -611,7 +611,7 @@ func _draw_prompt(g, c, o: Dictionary) -> void:
 	c.draw_string(f, Vector2(x + 9, top + 20), line, HORIZONTAL_ALIGNMENT_LEFT, -1, 17, Color("ffe9a0"))
 	if price > 0:
 		Pix.spr_center(c, "coin", Vector2(x + 9 + w + 5, top + 13), 2)
-		c.draw_string(f, Vector2(x + 9 + w + 18, top + 20), str(price), HORIZONTAL_ALIGNMENT_LEFT, -1, 17, GOLD if g.bank >= price else Color("d07060"))
+		c.draw_string(f, Vector2(x + 9 + w + 18, top + 20), str(price), HORIZONTAL_ALIGNMENT_LEFT, -1, 17, GOLD if (g.Yard.have(g, "coins") if g.mode == "play" else g.bank) >= price else Color("d07060"))
 	if info != "":
 		c.draw_string(f, Vector2(x + 9, top + 39), info, HORIZONTAL_ALIGNMENT_LEFT, -1, 14, Color(1, 1, 1, 0.65))
 	if o.has("sell"):

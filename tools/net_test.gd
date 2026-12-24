@@ -1130,6 +1130,7 @@ func _yard_host() -> void:
 	g.own_purse = 900
 	var d := _yard_door("mahalla")
 	_ok("купил", Y._buy(g, d) == "" and Y.lots.size() == 1 and Y.lots[0]["own"] == "", Y.lots.size())
+	Y.lots[0]["land"] = Y.Land.OLD.duplicate()
 	for r in Y.res:
 		Y.res[r] = 90
 	g.hero.pos = d["at"] + Vector2(0, 20)
@@ -1185,6 +1186,7 @@ func _yard_guest() -> void:
 	g.hero.coins = 100
 	var d := _yard_door("bazaar")
 	_ok("купил", Y._buy(g, d) == "" and Y.lots.size() == 2 and Y.lots[1]["own"] == "Тимур" and g.own_purse < 600, [Y.lots.size(), g.own_purse])
+	Y.lots[1]["land"] = Y.Land.OLD.duplicate()
 	Y.res["wood"] = 50
 	g.hero.pos = d["at"] + Vector2(0, 20)
 	g.houses.enter(g, d)

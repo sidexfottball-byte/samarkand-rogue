@@ -121,9 +121,9 @@ func _door(m: Rect2i, x := -1) -> void:
 
 # свой двор: пустырь за забором, остальное построит вор (yard.gd)
 func _yard() -> void:
-	_room(0, 0, 26, 15, "yard", OPEN)
-	halls.append([12, 15, 2, 1])
-	exit_at = Vector2(13.0, 15.72)
+	_room(0, 0, 50, 32, "yard", OPEN)
+	halls.append([24, 32, 2, 1])
+	exit_at = Vector2(25.0, 32.72)
 
 
 # логово гильдии: один большой зал, круг и толпу ставит guild.gd

@@ -230,6 +230,14 @@ static func plant(crop: String, stage: int) -> Image:
 	var i := F.blank(12, 18)
 	var leaf := Color("5fa04a")
 	match crop:
+		"bugdoy":
+			var straw := Color("6fae4a").lerp(Color("e0b84a"), [0.0, 0.15, 0.55, 1.0][stage])
+			for k in 3 + stage:
+				var t := k - (2 + stage) * 0.5
+				var tall := 3.0 + stage * 3.2
+				F.line(i, Vector2(6 + t * 0.9, 16), Vector2(6 + t * 1.7, 16 - tall), 1, F.tone(straw, 0.10 - 0.12 * (k % 2)))
+				if stage >= 2:
+					F.box(i, int(6 + t * 1.7), int(16 - tall) - 1, 2, 4, F.tone(Color("f0cc62") if stage == 3 else Color("a8b850"), 0.10 * (k % 2)))
 		"sabzi":
 			if stage == 3:
 				F.ell(i, 6, 14.5, 2.6, 2.4, Color("f08228"))

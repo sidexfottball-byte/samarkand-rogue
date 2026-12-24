@@ -141,6 +141,7 @@ static func run(g) -> String:
 	g.clock = 300.0
 	M.fresh()
 	Y.lots = [Y.make("x", "home")]
+	Y.lots[0]["land"] = Y.Land.OLD.duplicate()
 	var rep: float = Y.lots[0]["shop"]["rep"]
 	g.wanted = true
 	g.inp["mask"] = false

@@ -580,7 +580,7 @@ static func arrive(g, lot: Dictionary) -> void:
 	if not s["man"].is_empty() and g._is_day():
 		_clerk(g, lot)
 	if lot["blocks"].is_empty():
-		g._say("Пустой двор. B — строить. На складе: %s." % g_yard().stock_text(g), 7.0)
+		g._say("Пустой двор. B: строить. Столбик на меже: докупить землю. На складе: %s." % g_yard().stock_text(g), 7.0)
 	elif stage(lot) == 1:
 		g._say("Прилавки пустые: E у прилавка, чтобы выложить товар.", 4.0)
 	elif int(s["due"]) > 0:
@@ -595,7 +595,7 @@ static func _front(g, lot: Dictionary) -> Vector2:
 		for d: Vector2i in [Vector2i.DOWN, Vector2i.LEFT, Vector2i.RIGHT, Vector2i.UP]:
 			var c: Vector2i = g_yard().cell(k) + d
 			var t: Vector2i = g_yard().org(g) + c
-			if g_yard().inside(c) and g.lvl.is_floor(t.x, t.y) and not g.lvl.astar.is_point_solid(t):
+			if g_yard().inside(lot, c) and g.lvl.is_floor(t.x, t.y) and not g.lvl.astar.is_point_solid(t):
 				var at: Vector2 = g_yard().foot(g, c) - Vector2(0, 20)
 				if g.lvl.path(g_yard().foot(g, g_yard().GATE) - Vector2(-24, 24), at).size() > 0:
 					return at

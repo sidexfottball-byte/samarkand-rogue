@@ -129,6 +129,8 @@ const CROPS := {
 	"sabzi": {"name": "Морковь-сабзи", "seed": 3, "days": 2, "fill": 25},
 	"piyoz": {"name": "Лук", "seed": 2, "days": 2, "fill": 15},
 	"qovun": {"name": "Дыня", "seed": 6, "days": 4, "fill": 40},
+	"bugdoy": {"name": "Пшеница", "seed": 1, "days": 3, "fill": 0},      # поле: идёт в муку (land.gd)
+	"uzum": {"name": "Виноград", "seed": 0, "days": 3, "fill": 15},      # лоза на своей земле
 }
 const PANTRY_DAYS := 3
 const FURN := {
@@ -2942,7 +2944,7 @@ func _poll_input() -> void:
 	if coop:
 		_poll_p2()
 	inp["num"] = 0
-	for nk in 8:
+	for nk in 9:
 		if _jp(KEY_1 + nk):
 			inp["num"] = nk + 1
 	var lmb := Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT)
@@ -10817,6 +10819,7 @@ func _garden_sync() -> String:
 				an["hid"] = int(an["hid"]) - 1
 				if int(an["hid"]) == 0:
 					news.append("у %s снова видна примета (%s)" % [ANIMALS[an["kind"]]["name"].to_lower(), ANIMALS[an["kind"]]["mark"]])
+		news.append_array(Yard.Land.morning(self, d))
 		for b in Stead.beds(self):
 			if b["crop"] == "" or b["rot"] or int(b["grow"]) >= int(CROPS[b["crop"]]["days"]):
 				continue
@@ -10847,6 +10850,7 @@ func _garden_sync() -> String:
 # участок с этими деталями в ряд: для проверок и снимков
 func _plot(ids: Array) -> Dictionary:
 	var lot: Dictionary = Yard.make("проба", "home", net.yard.me())
+	lot["land"] = Yard.Land.OLD.duplicate()
 	for i in ids.size():
 		lot["blocks"]["%d,%d" % [2 + i % 8, 3 + i / 8 * 2]] = [ids[i], int(Yard.B.LIST[ids[i]]["hp"])]
 	Yard.lots = [lot]

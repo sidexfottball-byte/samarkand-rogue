@@ -32,6 +32,7 @@ static func run(g) -> String:
 	var d: Dictionary = g.houses.doors.filter(func(q): return q["kind"] == "mine")[0]
 	h.pos = d["at"]
 	Y.lots.append(Y.make(d["id"], d["cell"], g.net.yard.me()))
+	Y.lots[-1]["land"] = Y.Land.OLD.duplicate()
 	g.houses.enter(g, d)
 	var lot: Dictionary = Y.here(g)
 	if lot.is_empty():

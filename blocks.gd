@@ -3,6 +3,7 @@ extends RefCounted
 # Стена сама понимает соседей: спереди видно кладку, сзади только верх. Крыша ложится над закрытой комнатой.
 const F := preload("res://fine.gd")
 const Stead := preload("res://stead_art.gd")
+const LandArt := preload("res://land_art.gd")
 const K := 1.5
 const TALL := 44            # высота стены на картинке
 # cost — что уходит со склада; hp — сколько ударов выдержит; solid — не пройти; dark — не видно насквозь; low — ниже пояса
@@ -39,6 +40,10 @@ const LIST := {
 	"stone": {"name": "Камень предков: руны", "cost": {"stone": 5}, "hp": 6, "solid": true, "low": true},
 	"jug": {"name": "Кувшин с водой", "cost": {"clay": 2}, "hp": 1, "solid": true, "low": true},
 	"gifts": {"name": "Полка с сувенирами", "cost": {"wood": 3}, "hp": 2, "solid": true, "low": true},
+	"arable": {"name": "Пашня", "cost": {"wood": 1}, "hp": 2, "low": true, "land": true},
+	"vine": {"name": "Виноградник: корзина винограда каждые три дня", "cost": {"wood": 6, "coins": 15}, "hp": 2, "solid": true, "low": true, "land": true},
+	"water": {"name": "Хауз", "cost": {"stone": 1, "coins": 2}, "hp": 9, "solid": true, "low": true, "land": true},
+	"cot": {"name": "Топчан дехканина", "cost": {"wood": 6, "coins": 30}, "hp": 3, "solid": true, "low": true, "one": true, "land": true},
 	"tahta": {"name": "Кровать: спать до утра или до вечера", "cost": {"wood": 3, "coins": 40}, "hp": 2, "solid": true, "low": true, "furn": true},
 	"kovyor": {"name": "Бухарский ковёр: +1 сердце на вылазке", "cost": {"coins": 70}, "hp": 1, "low": true, "furn": true, "one": true},
 	"dastarkhan": {"name": "Дастархан: узелок в дорогу", "cost": {"coins": 60}, "hp": 1, "solid": true, "low": true, "furn": true, "one": true},
@@ -68,6 +73,9 @@ const KITS := {
 	"kitchen": {"name": "Кухня 6 на 5", "w": 6, "h": 5, "wall": "clay_wall", "door": 2, "windows": [4], "floor": "tiles", "more": [["tandir", 1, 1], ["kazan", 3, 1], ["larder", 4, 1]]},
 	"garden": {"name": "Огород на шесть грядок", "w": 3, "h": 2, "bare": true, "more": [["bed", 0, 0], ["bed", 1, 0], ["bed", 2, 0], ["bed", 0, 1], ["bed", 1, 1], ["bed", 2, 1]]},
 	"pen": {"name": "Загон 7 на 6", "w": 7, "h": 6, "wall": "fence", "gap": [3], "windows": [], "more": [["trough", 3, 1]]},
+	"field": {"name": "Поле 5 на 3: пшеница на муку", "w": 5, "h": 3, "bare": true, "more": [["arable", 0, 0], ["arable", 1, 0], ["arable", 2, 0], ["arable", 3, 0], ["arable", 4, 0], ["arable", 0, 1], ["arable", 1, 1], ["arable", 2, 1], ["arable", 3, 1], ["arable", 4, 1], ["arable", 0, 2], ["arable", 1, 2], ["arable", 2, 2], ["arable", 3, 2], ["arable", 4, 2]]},
+	"pond": {"name": "Хауз 4 на 3: сам поит грядки вокруг", "w": 4, "h": 3, "bare": true, "more": [["water", 0, 0], ["water", 1, 0], ["water", 2, 0], ["water", 3, 0], ["water", 0, 1], ["water", 1, 1], ["water", 2, 1], ["water", 3, 1], ["water", 0, 2], ["water", 1, 2], ["water", 2, 2], ["water", 3, 2]]},
+	"hands": {"name": "Дом работника: поливает и собирает урожай, 5 монет в день", "w": 5, "h": 4, "wall": "clay_wall", "door": 2, "windows": [], "floor": "planks", "more": [["cot", 1, 1]]},
 }
 const RES := {"wood": "дерево", "clay": "глина", "brick": "кирпич", "stone": "камень", "iron": "железо", "coins": "монеты"}
 const TINT := {"wood": Color("b98048"), "clay": Color("c98a5a"), "brick": Color("d88850"), "stone": Color("a8b0bc"), "iron": Color("c8d4e4"), "coins": Color("f4d03f")}
@@ -160,7 +168,10 @@ static func _make(name: String) -> Image:
 		"window": return _window()
 		"roof": return _roof()
 		"floor": return _floor(bits[1])
-		"bed": return Stead.soil(true)
+		"bed", "arable": return Stead.soil(true)
+		"vine": return LandArt._vine(3)
+		"cot": return LandArt._cot()
+		"water": return LandArt.pool()
 		"rubble": return F.rim(_rubble())
 	return F.rim(_thing(bits[0]))
 

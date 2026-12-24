@@ -37,6 +37,7 @@ static func run(g) -> String:
 	ok.call("продал бедняку", Y._buy(g, d) != "" and Y.lots.is_empty())
 	g.bank = 5000
 	ok.call("не продал", Y._buy(g, d) == "" and Y.lots.size() == 1 and g.bank == 5010 - Y.cost(d["cell"]), g.bank)
+	Y.lots[0]["land"] = Y.Land.OLD.duplicate()
 	g.Talk.close()
 	g.houses.enter(g, d)
 	ok.call("во двор не попал", g.houses.on and not Y.here(g).is_empty())

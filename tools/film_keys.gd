@@ -189,6 +189,7 @@ func _step(line: String) -> void:
 					g.hero.pos = d["at"]
 					if g.Yard.lot_of(d["id"]).is_empty():
 						g.Yard.lots.append(g.Yard.make(d["id"], d["cell"]))
+						if not "small" in w: g.Yard.lots[-1]["land"] = g.Yard.Land.OLD.duplicate()
 					for r in g.Yard.res:
 						g.Yard.res[r] = 300
 					g.smithy.iron = 60
@@ -203,6 +204,18 @@ func _step(line: String) -> void:
 			g.hero.coins = maxi(g.hero.coins, 300)
 			g.hero.pos = (g.town.cell_off(who["cell"]) + who["at"]) * 48.0 + (_v(w[2]) if w.size() > 2 else Vector2(0, 56))
 			g.cam_f = g.hero.pos - Vector2(640, 380)
+		"land":      # land кусок+кусок | вид x y — докупить куски и поставить детали
+			for q in w[1].split("+"):
+				g.Yard.Land.buy(g, g.Yard.here(g), q)
+			for q in Array(line.split("|")).slice(1):
+				var b: PackedStringArray = q.strip_edges().split(" ")
+				g.Yard.put(g, g.Yard.here(g), Vector2i(int(b[1]), int(b[2])), b[0])
+			for k in g.Yard.here(g)["blocks"]:
+				var id: String = g.Yard.here(g)["blocks"][k][0]
+				if id in ["arable", "vine"]:
+					g.Yard.here(g)["beds"][k] = {"crop": "bugdoy" if id == "arable" else "uzum", "grow": 3, "dry": 0, "watered": g.day_n, "rot": false}
+			g.Yard.Land.hand(g, g.Yard.here(g))
+		"tile": g.hero.pos = g.Yard.foot(g, Vector2i(int(w[1]), int(w[2])))      # tile x y — клетка своего участка
 		"farm":      # farm — всходы, звери, трофеи и продукты на своём участке
 			var lot: Dictionary = g.Yard.here(g)
 			var i := 0
