@@ -711,6 +711,7 @@ const Weak := preload("res://weak.gd")
 const Prowl := preload("res://prowl.gd")
 const Mate := preload("res://mate.gd")
 const Yard := preload("res://yard.gd")
+const Stead := preload("res://stead.gd")
 const Shop := preload("res://shop.gd")
 const Works := preload("res://works.gd")
 const Mask := preload("res://mask.gd")
@@ -3219,6 +3220,7 @@ func _update_play(dt: float) -> void:
 		return
 	Talk.update(self, dt)
 	Fest.pull(self, dt)
+	Stead.input(self, dt)
 	Yard.input(self, dt)
 	Shop.tick(self)
 	Mask.update(self)
@@ -4662,6 +4664,9 @@ func _interact_target(include_house := false) -> Dictionary:
 	if not pit.is_empty():
 		return pit
 	pit = net.yard.target(self)
+	if not pit.is_empty():
+		return pit
+	pit = Stead.target(self)
 	if not pit.is_empty():
 		return pit
 	if lvl.key == "deep":
@@ -10961,7 +10966,7 @@ func _garden_sync() -> String:
 				an["hid"] = int(an["hid"]) - 1
 				if int(an["hid"]) == 0:
 					news.append("у %s снова видна примета (%s)" % [ANIMALS[an["kind"]]["name"].to_lower(), ANIMALS[an["kind"]]["mark"]])
-		for b in beds:
+		for b in beds + Stead.beds(self):
 			if b["crop"] == "" or b["rot"] or int(b["grow"]) >= int(CROPS[b["crop"]]["days"]):
 				continue
 			if int(b["watered"]) >= d:
@@ -11005,7 +11010,11 @@ func _garden_act(i: int) -> bool:
 		return false
 	if i == BEDS:
 		return _eat_pantry()
-	var b: Dictionary = beds[i]
+	return _bed_act(beds[i])
+
+
+# посадить, полить, собрать или выкопать: одинаково в логове и на своём участке
+func _bed_act(b: Dictionary) -> bool:
 	match _bed_state(b):
 		"empty":
 			var cr: Dictionary = CROPS[seed_pick]
@@ -11013,7 +11022,7 @@ func _garden_act(i: int) -> bool:
 				_lair_say("Семена стоят %d монет." % cr["seed"])
 				return false
 			bank -= int(cr["seed"])
-			beds[i] = {"crop": seed_pick, "grow": 0, "dry": 0, "watered": day_n, "rot": false}
+			b.merge({"crop": seed_pick, "grow": 0, "dry": 0, "watered": day_n, "rot": false}, true)
 			_save()
 			_lair_say("Посадил: %s. Поливай каждый день, созреет через %s." % [cr["name"].to_lower(), _days(int(cr["days"]))])
 			return true
@@ -11028,11 +11037,11 @@ func _garden_act(i: int) -> bool:
 		"ripe":
 			pantry.append({"id": b["crop"], "day": day_n})
 			_lair_say("Собрал: %s. Лежит в запасах и не испортится ещё %s." % [CROPS[b["crop"]]["name"].to_lower(), _days(PANTRY_DAYS + (2 if _has_furn("dastarkhan") else 0) + (1 if _pen_has("cat") else 0))])
-			beds[i] = {"crop": "", "grow": 0, "dry": 0, "watered": 0, "rot": false}
+			b.merge(Stead.blank(), true)
 			_save()
 			return true
 		"rot":
-			beds[i] = {"crop": "", "grow": 0, "dry": 0, "watered": 0, "rot": false}
+			b.merge(Stead.blank(), true)
 			_save()
 			_lair_say("Выкопал сгнившее. Грядка снова пустая.")
 			return true
@@ -11064,7 +11073,7 @@ func _eat_pantry() -> bool:
 # ---------- животные и загон ----------
 
 func _pen_cap() -> int:
-	return PEN_CAP if "pen" in rooms_open else 1
+	return PEN_CAP if "pen" in rooms_open or Stead.has(self, "trough") else 1
 
 
 # этот зверь уже у вора: в загоне или идёт рядом

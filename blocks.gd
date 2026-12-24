@@ -2,6 +2,7 @@ extends RefCounted
 # Детали для своего двора (yard.gd). Клетка двора 48 точек мира, картинка рисуется кодом 32 точки на клетку.
 # Стена сама понимает соседей: спереди видно кладку, сзади только верх. Крыша ложится над закрытой комнатой.
 const F := preload("res://fine.gd")
+const Stead := preload("res://stead_art.gd")
 const K := 1.5
 const TALL := 44            # высота стены на картинке
 # cost — что уходит со склада; hp — сколько ударов выдержит; solid — не пройти; dark — не видно насквозь; low — ниже пояса
@@ -21,6 +22,15 @@ const LIST := {
 	"kennel": {"name": "Будка для пса", "cost": {"wood": 3}, "hp": 2, "solid": true, "low": true},
 	"stable": {"name": "Стойло для осла или коня", "cost": {"wood": 4}, "hp": 2, "low": true},
 	"cellar": {"name": "Погреб: ход в логово", "cost": {"stone": 4, "wood": 2}, "hp": 9, "low": true, "one": true},
+	# хозяйство: действия и живое поверх картинки в stead.gd
+	"horn": {"name": "Горн: переплавить чужое оружие", "cost": {"brick": 6, "stone": 3}, "hp": 5, "solid": true, "low": true},
+	"anvil": {"name": "Наковальня: ковать и закалять", "cost": {"iron": 3, "wood": 2}, "hp": 6, "solid": true, "low": true},
+	"kazan": {"name": "Казан: плов, шурпа, лагман, манты, шашлык", "cost": {"clay": 4, "iron": 2, "coins": 25}, "hp": 3, "solid": true, "low": true},
+	"tandir": {"name": "Тандыр: печь самсу", "cost": {"clay": 6, "brick": 2}, "hp": 3, "solid": true, "low": true},
+	"larder": {"name": "Ларь с продуктами", "cost": {"wood": 4}, "hp": 2, "solid": true, "low": true},
+	"bed": {"name": "Грядка", "cost": {"wood": 1, "clay": 1}, "hp": 1, "low": true},
+	"trough": {"name": "Кормушка: загон на четырёх зверей", "cost": {"wood": 6}, "hp": 3, "solid": true, "low": true, "one": true},
+	"trophy": {"name": "Полка на три трофея", "cost": {"wood": 4, "coins": 10}, "hp": 2, "solid": true, "low": true},
 	"bench": {"name": "Топчан", "cost": {"wood": 2}, "hp": 1, "solid": true, "low": true},
 	"tree": {"name": "Тутовник", "cost": {"coins": 8}, "hp": 3, "solid": true},
 	"pot": {"name": "Цветок в горшке", "cost": {"clay": 1}, "hp": 1, "solid": true, "low": true},
@@ -36,6 +46,10 @@ const KITS := {
 	"shop": {"name": "Лавка 7 на 5", "w": 7, "h": 5, "wall": "clay_wall", "door": 3, "windows": [1, 5], "floor": "planks", "more": [["counter", 1, 2], ["counter", 2, 2], ["counter", 4, 2], ["counter", 5, 2]]},
 	"house": {"name": "Кирпичный дом 9 на 6", "w": 9, "h": 6, "wall": "brick_wall", "door": 4, "windows": [2, 6], "floor": "tiles", "more": [["shelf", 1, 1], ["shelf", 2, 1], ["shelf", 6, 1], ["shelf", 7, 1], ["counter", 2, 3], ["counter", 6, 3]]},
 	"yard": {"name": "Плетень 6 клеток", "w": 6, "h": 1, "row": "fence"},
+	"smithy": {"name": "Кузница 5 на 4", "w": 5, "h": 4, "wall": "brick_wall", "door": 2, "windows": [], "floor": "tiles", "more": [["horn", 1, 1], ["anvil", 3, 1]]},
+	"kitchen": {"name": "Кухня 6 на 4", "w": 6, "h": 4, "wall": "clay_wall", "door": 2, "windows": [4], "floor": "tiles", "more": [["tandir", 1, 1], ["kazan", 3, 1], ["larder", 4, 1]]},
+	"garden": {"name": "Огород на шесть грядок", "w": 3, "h": 2, "bare": true, "more": [["bed", 0, 0], ["bed", 1, 0], ["bed", 2, 0], ["bed", 0, 1], ["bed", 1, 1], ["bed", 2, 1]]},
+	"pen": {"name": "Загон 7 на 6", "w": 7, "h": 6, "wall": "fence", "gap": [3], "windows": [], "more": [["trough", 3, 1]]},
 }
 const RES := {"wood": "дерево", "clay": "глина", "brick": "кирпич", "stone": "камень", "iron": "железо", "coins": "монеты"}
 const TINT := {"wood": Color("b98048"), "clay": Color("c98a5a"), "brick": Color("d88850"), "stone": Color("a8b0bc"), "iron": Color("c8d4e4"), "coins": Color("f4d03f")}
@@ -52,11 +66,15 @@ static func kit_cells(id: String) -> Array:
 			if k.has("row"):
 				out.append([k["row"], x, y])
 				continue
+			if k.get("bare", false):
+				continue
 			var edge: bool = x == 0 or y == 0 or x == int(k["w"]) - 1 or y == int(k["h"]) - 1
 			if not edge:
 				continue
+			if y == int(k["h"]) - 1 and x in k.get("gap", []):
+				continue
 			var what: String = k["wall"]
-			if y == int(k["h"]) - 1 and x == int(k["door"]):
+			if y == int(k["h"]) - 1 and x == int(k.get("door", -1)):
 				what = "door"
 			elif y == int(k["h"]) - 1 and x in k["windows"]:
 				what = "window"
@@ -124,6 +142,7 @@ static func _make(name: String) -> Image:
 		"window": return _window()
 		"roof": return _roof()
 		"floor": return _floor(bits[1])
+		"bed": return Stead.soil(true)
 		"rubble": return F.rim(_rubble())
 	return F.rim(_thing(bits[0]))
 
@@ -329,6 +348,9 @@ static func _rubble() -> Image:
 
 
 static func _thing(kind: String) -> Image:
+	var made := Stead.thing(kind)
+	if made != null:
+		return made
 	match kind:
 		"fence":
 			var i := F.blank(34, 30)

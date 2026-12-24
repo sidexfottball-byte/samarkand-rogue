@@ -9,6 +9,7 @@ const B := preload("res://blocks.gd")
 const Places := preload("res://places.gd")
 const Shop := preload("res://shop.gd")
 const Talk := preload("res://talk.gd")
+const Stead := preload("res://stead.gd")
 const W := 26
 const H := 15
 const GATE := Vector2i(12, 14)            # проход у ворот две клетки, его застраивать нельзя
@@ -17,8 +18,8 @@ const PRICE := {"village": 80, "slums": 80, "oldgrave": 90, "craft": 130, "mahal
 	"shahizinda": 170, "bibi": 190, "rich": 220, "registan": 240, "bazaar": 240}
 const CARRY := 12
 const BEASTS := {"donkey": 20, "horse": 34, "camel": 44}
-const TABS := [["Готовое", ["room", "shop", "house", "yard"]], ["Стены", ["clay_wall", "wood_wall", "brick_wall", "stone_wall", "window", "door", "fence"]],
-	["Лавка", ["counter", "shelf", "chest", "sign", "lamp", "bench", "kennel", "stable", "cellar", "tree", "pot"]], ["Пол", ["planks", "tiles", "rug"]]]
+const TABS := [["Готовое", ["room", "shop", "house", "smithy", "kitchen", "garden", "pen", "yard"]], ["Стены", ["clay_wall", "wood_wall", "brick_wall", "stone_wall", "window", "door", "fence"]],
+	["Лавка", ["counter", "shelf", "chest", "sign", "lamp", "bench", "kennel", "stable", "cellar", "tree", "pot"]], ["Пол", ["planks", "tiles", "rug"]], ["Хозяйство", ["horn", "anvil", "kazan", "tandir", "larder", "bed", "trough", "trophy"]]]
 
 static var lots: Array = []               # свои дворы: {id, cell, blocks, floors, shop, dog}
 static var shared := false                # вдвоём: двор на двоих, решает хозяин города
@@ -78,13 +79,16 @@ static func clean(l) -> Dictionary:
 	for k in l.get("floors", {}):
 		if B.FLOORS.has(String(l["floors"][k])) and inside(cell(String(k))):
 			lot["floors"][key(cell(String(k)))] = String(l["floors"][k])
+	for k in l.get("beds", {}):
+		if whole(lot, String(k)) and lot["blocks"][String(k)][0] == "bed":
+			lot["beds"][String(k)] = Stead.clean_bed(l["beds"][k])
 	lot["dog"] = clampi(int(l.get("dog", 0)), 0, 3)
 	lot["shop"] = Shop.restore(l.get("shop", null))
 	return lot
 
 
 static func make(id: String, c: String, own := "") -> Dictionary:
-	return {"id": id, "cell": c, "own": own, "blocks": {}, "floors": {}, "dog": 0, "shop": Shop.fresh()}
+	return {"id": id, "cell": c, "own": own, "blocks": {}, "floors": {}, "beds": {}, "dog": 0, "shop": Shop.fresh()}
 
 
 static func lot_of(id: String) -> Dictionary:
@@ -353,6 +357,8 @@ static func rebuild(g, light := true) -> void:
 		var id: String = lot["blocks"][k][0]
 		var d: Dictionary = B.LIST[id]
 		var alive := whole(lot, k)
+		if alive and id in ["horn", "kazan", "tandir"]:
+			g.lamps.append(Vector4(foot(g, c).x, foot(g, c).y - 30.0, 230.0, 0.77))
 		var p := {"name": "block", "block": k, "id": id, "pos": foot(g, c) - Vector2(0, 2), "cols": [], "los": false, "kind": "deco", "taken": false, "t": 0.0, "label": ""}
 		if alive and d.get("solid", false):
 			plan.astar.set_point_solid(o + c, true)
@@ -367,6 +373,7 @@ static func rebuild(g, light := true) -> void:
 		if alive:
 			_use(g, lot, p, id)
 		g.props.append(p)
+	g.props += Stead.extras(g, lot)
 	roofed = closed(lot)
 	if light:
 		g._bake_light()
@@ -571,6 +578,11 @@ static func take(g, lot: Dictionary, c: Vector2i) -> bool:
 	var k := key(c)
 	if lot["blocks"].has(k):
 		var b: Array = lot["blocks"][k]
+		var no: String = Stead.keeps(g, lot, b[0])
+		if no != "":
+			g._float(no, foot(g, c) + Vector2(-70, -60), Color("ffb07a"))
+			return false
+		Stead.gone(lot, k)
 		if b[0] == "kennel" and int(lot["dog"]) > 0:
 			dog(g, lot)
 		if int(b[1]) > 0:
@@ -621,7 +633,7 @@ static func input(g, dt: float) -> bool:
 			g._save()
 	if not building:
 		return false
-	if g.inp["num"] == 5 and g.net.there and not g.foreign:
+	if g.inp["num"] == 6 and g.net.there and not g.foreign:
 		shared = not shared
 		g._sfx("ui_ok", null, -6.0)
 		g._say("Двор теперь общий: %s строит и торгует вместе с тобой." % g.net.friend_name if shared else "Двор снова только твой. Друг может купить свой.", 5.0)
@@ -683,9 +695,11 @@ static func _draw_block(g, c: CanvasItem, p: Dictionary) -> void:
 		c.draw_texture_rect(B.tex("cap:" + (id if id in ["clay_wall", "wood_wall", "brick_wall", "stone_wall"] else "clay_wall")), Rect2(at + Vector2(-24, -B.TALL * B.K - 48.0), Vector2(48, 48)), false)
 		c.draw_texture_rect(B.tex(face), Rect2(at + Vector2(-24, -B.TALL * B.K), Vector2(48, B.TALL * B.K)), false)
 	else:
-		if id != "cellar":
-			Pix.shadow(c, at + Vector2(0, -4), 24.0 if id != "stable" else 40.0, 0.4)
-		B.spr(c, id, at, mod)
+		if not id in ["cellar", "bed"]:
+			Pix.shadow(c, at + Vector2(0, -4), 24.0 if not id in ["stable", "trough"] else 40.0, 0.4)
+		if id != "bed":
+			B.spr(c, id, at, mod)
+		Stead.draw_on(g, c, lot, p["block"], at, id)
 		if id in ["counter", "shelf"]:
 			Shop.draw_goods(g, c, lot, p["block"], at, id)
 		elif id == "kennel" and int(lot["dog"]) > 0:
@@ -716,6 +730,7 @@ static func draw_high(g, c: CanvasItem) -> void:
 			var at := foot(g, cell(k)) + Vector2(-24, -48.0 - B.TALL * B.K)
 			c.draw_texture_rect(B.tex("roof"), Rect2(at, Vector2(48, 48)), false)
 	Shop.draw_marks(g, c, lot)
+	Stead.draw_high(g, c)
 	if building:
 		_draw_ghost(g, c, lot)
 
@@ -757,7 +772,7 @@ static func draw_hud(g, c: CanvasItem, f: Font) -> void:
 	Talk.Frame.panel(c, r, 1.1)
 	for i in TABS.size():
 		var on := i == tab
-		c.draw_string(f, r.position + Vector2(22 + i * 120, 28), "%d %s" % [i + 1, TABS[i][0]], HORIZONTAL_ALIGNMENT_LEFT, -1, 16, Color("ffe08a") if on else Color(1, 1, 1, 0.5))
+		c.draw_string(f, r.position + Vector2(22 + i * 98, 28), "%d %s" % [i + 1, TABS[i][0]], HORIZONTAL_ALIGNMENT_LEFT, -1, 16, Color("ffe08a") if on else Color(1, 1, 1, 0.5))
 	c.draw_string(f, Vector2(r.position.x, r.position.y + 28), stock_text(g), HORIZONTAL_ALIGNMENT_RIGHT, r.size.x - 22, 14, Color("d8e4f0"))
 	var list: Array = TABS[tab][1]
 	for i in list.size():
@@ -766,7 +781,7 @@ static func draw_hud(g, c: CanvasItem, f: Font) -> void:
 		var on := i == pick % list.size()
 		c.draw_rect(box, Color(0.94, 0.79, 0.46, 0.25) if on else Color(0, 0, 0, 0.25))
 		c.draw_rect(box, Color("e6b84e") if on else Color(1, 1, 1, 0.18), false, 2.0 if on else 1.0)
-		var pic: String = {"room": "face:clay_wall", "shop": "counter", "house": "face:brick_wall", "yard": "fence", "door": "door:shut"}.get(id, id)
+		var pic: String = {"room": "face:clay_wall", "shop": "counter", "house": "face:brick_wall", "yard": "fence", "door": "door:shut", "smithy": "horn", "kitchen": "kazan", "garden": "bed", "pen": "trough"}.get(id, id)
 		if B.FLOORS.has(id):
 			pic = "floor:" + id
 		elif B.LIST.has(id) and pic.ends_with("_wall"):
@@ -781,4 +796,4 @@ static func draw_hud(g, c: CanvasItem, f: Font) -> void:
 	for q in need:
 		words.append("%s %d" % [B.RES[q], int(need[q])])
 	c.draw_string(f, r.position + Vector2(22, 122), "%s: %s" % [B.name_of(id), ", ".join(words)], HORIZONTAL_ALIGNMENT_LEFT, -1, 16, Color("fff4d8") if can(g, need) else Color("ffb0a0"))
-	c.draw_string(f, Vector2(r.position.x, r.position.y + 122), ("5 двор на двоих: %s   " % ("да" if shared else "нет") if g.net.there and not g.foreign else "") + "ЛКМ поставить  ПКМ разобрать  Q другое  B готово", HORIZONTAL_ALIGNMENT_RIGHT, r.size.x - 22, 14, Color(1, 1, 1, 0.7))
+	c.draw_string(f, Vector2(r.position.x, r.position.y + 122), ("6 двор на двоих: %s   " % ("да" if shared else "нет") if g.net.there and not g.foreign else "") + "ЛКМ поставить  ПКМ разобрать  Q другое  B готово", HORIZONTAL_ALIGNMENT_RIGHT, r.size.x - 22, 14, Color(1, 1, 1, 0.7))

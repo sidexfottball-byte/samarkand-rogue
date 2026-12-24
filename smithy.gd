@@ -29,6 +29,7 @@ var iron := 0                # железо дома
 var plan := false            # знает секрет булата
 var bag := 0                 # железо, взятое на этом деле
 var pick := 0
+var at := ANVIL              # у какой наковальни куём: в логове или на своём участке
 var work := {}               # идёт ковка: {id, ring, hit, miss, flash, temper}
 var temper := {}             # закалка своего железа: вид -> сколько раз
 
@@ -101,24 +102,31 @@ func melt(g) -> bool:
 
 
 func objects(g, out: Array) -> void:
+	out.append(anvil(g, ANVIL))
+	out.append(fire(g, FIRE))
+
+
+func anvil(g, spot: Vector2) -> Dictionary:
 	var left := todo(g)
 	if not left.is_empty():
 		var r: Dictionary = left[pick % left.size()]
 		var known: bool = plan or not r.has("secret")
-		out.append({"kind": "anvil", "pos": ANVIL, "r": 62.0, "solid": Rect2(ANVIL + Vector2(-28, -18), Vector2(56, 20)), "id": r["id"],
+		return {"kind": "anvil", "pos": spot, "r": 62.0, "solid": Rect2(spot + Vector2(-28, -18), Vector2(56, 20)), "id": r["id"],
 			"verb": ("закалить: " if r.has("temper") else "ковать: ") + String(g.KITS[r["id"]]["name"]).to_lower(),
 			"info": "%s · %s" % [_need(r), r["tip"]] if known else "нужен чертёж из Обсерватории",
-			"act": func(): return start(g, r), "fail": "Не хватает материала" if known else "Нет чертежа",
-			"alt": "другое" if left.size() > 1 else "", "alt_act": func(): pick += 1})
-	else:
-		out.append({"kind": "anvil", "pos": ANVIL, "r": 62.0, "solid": Rect2(ANVIL + Vector2(-28, -18), Vector2(56, 20)), "id": "", "verb": "наковальня", "info": "всё сковано и закалено", "act": func(): return true})
+			"act": func(): return start(g, r, spot), "fail": "Не хватает материала" if known else "Нет чертежа",
+			"alt": "другое" if left.size() > 1 else "", "alt_act": func(): pick += 1}
+	return {"kind": "anvil", "pos": spot, "r": 62.0, "solid": Rect2(spot + Vector2(-28, -18), Vector2(56, 20)), "id": "", "verb": "наковальня", "info": "всё сковано и закалено", "act": func(): return true}
+
+
+func fire(g, spot: Vector2) -> Dictionary:
 	var i := scrap(g)
 	var name := ""
 	if i != -1:
 		name = String(g.WEAPONS[g.hero.weapon["id"] if i == -2 else g.hero.inv[i]["id"]]["name"]).to_lower()
-	out.append({"kind": "melt", "pos": FIRE, "r": 56.0, "solid": Rect2(FIRE + Vector2(-26, -20), Vector2(52, 22)),
+	return {"kind": "melt", "pos": spot, "r": 56.0, "solid": Rect2(spot + Vector2(-26, -20), Vector2(52, 22)),
 		"verb": "переплавить: " + name if name != "" else "горн", "info": "железо: %d" % iron,
-		"act": func(): return melt(g), "done": "+1 железо", "fail": "Нужно чужое оружие"})
+		"act": func(): return melt(g), "done": "+1 железо", "fail": "Нужно чужое оружие"}
 
 
 # дерево на рукоять и камень на точило: со склада двора и логова
@@ -130,12 +138,16 @@ func _need(r: Dictionary) -> String:
 	return ", ".join(out)
 
 
-func start(g, r: Dictionary) -> bool:
+func start(g, r: Dictionary, spot := ANVIL) -> bool:
 	if r.has("secret") and not plan or iron < int(r["iron"]) or ["wood", "stone"].any(func(q): return int(Yard.res[q]) < int(r.get(q, 0))):
 		return false
 	# встать сбоку, чтобы заготовку было видно
-	g.den.pos = ANVIL + Vector2(-48, 10)
+	at = spot
+	g.den.pos = at + Vector2(-48, 10)
 	g.den.face = Vector2.RIGHT
+	if g.mode == "play":
+		g.hero.pos = at + Vector2(-46, 20)
+		g.hero.face = 0.0
 	work = {"id": r["id"], "temper": r.has("temper"), "iron": int(r["iron"]), "wood": int(r.get("wood", 0)), "stone": int(r.get("stone", 0)), "ring": 90.0, "hit": 0, "miss": 0, "flash": 0.0}
 	return true
 
@@ -165,7 +177,7 @@ func strike(g, good: bool) -> void:
 	if work["miss"] >= 3:
 		# заготовка треснула: пропал один кусок железа
 		iron = maxi(0, iron - 1)
-		g.den.pop("Треснуло!", ANVIL + Vector2(0, -120))
+		g.den.pop("Треснуло!", at + Vector2(0, -120))
 		work = {}
 		g._save()
 	elif work["hit"] >= HITS:
@@ -178,13 +190,13 @@ func strike(g, good: bool) -> void:
 		if again:
 			temper[id] = int(temper.get(id, 0)) + 1
 			g._sfx("quench", null, 0.0)
-			g.den.pop("Закалил: +%d" % int(temper[id]), ANVIL + Vector2(0, -120))
+			g.den.pop("Закалил: +%d" % int(temper[id]), at + Vector2(0, -120))
 			g._save()
 			return
 		g.kits_own.append(id)
 		g.kit = id
 		g._sfx("good", null, 0.0)
-		g.den.pop("Сковал: %s!" % String(g.KITS[id]["name"]).to_lower(), ANVIL + Vector2(0, -120))
+		g.den.pop("Сковал: %s!" % String(g.KITS[id]["name"]).to_lower(), at + Vector2(0, -120))
 		g._save()
 
 
@@ -203,20 +215,23 @@ func draw(g, c, o: Dictionary) -> void:
 			Pix.spr(c, "ingot", p + Vector2(40 + (k % 2) * 16, 4 - (k / 2) * 9), 3)
 		return
 	Pix.spr(c, "anvil", p, 3)
-	if work.is_empty():
-		return
+	if not work.is_empty():
+		draw_work(g, c, p)
+
+
+func draw_work(_g, c, p: Vector2) -> void:
 	# раскалённая заготовка остывает к моменту удара, кольцо сжимается
-	var at := p + Vector2(0, -34)
+	var mid := p + Vector2(0, -34)
 	var ring: float = work["ring"]
-	c.draw_rect(Rect2(at + Vector2(-24, -4), Vector2(48, 7)), Color("fff0b0").lerp(Color("ff6a20"), clampf(1.0 - ring / 90.0, 0.0, 1.0)))
-	c.draw_circle(at, 30.0, Color(1.0, 0.5, 0.15, 0.18))
-	c.draw_arc(at, RING, 0.0, TAU, 40, Color(1.0, 0.95, 0.75, 0.85), SLACK)
+	c.draw_rect(Rect2(mid + Vector2(-24, -4), Vector2(48, 7)), Color("fff0b0").lerp(Color("ff6a20"), clampf(1.0 - ring / 90.0, 0.0, 1.0)))
+	c.draw_circle(mid, 30.0, Color(1.0, 0.5, 0.15, 0.18))
+	c.draw_arc(mid, RING, 0.0, TAU, 40, Color(1.0, 0.95, 0.75, 0.85), SLACK)
 	var ok := absf(ring - RING) < SLACK
-	c.draw_arc(at, maxf(4.0, ring), 0.0, TAU, 48, Color("7ef0a0") if ok else Color("ff9a3a"), 5.0)
+	c.draw_arc(mid, maxf(4.0, ring), 0.0, TAU, 48, Color("7ef0a0") if ok else Color("ff9a3a"), 5.0)
 	if work["flash"] > 0.0:
 		for k in 10:
 			var v := Vector2.from_angle(k * TAU / 10.0 + 0.3) * (50.0 - float(work["flash"]) * 180.0)
-			c.draw_rect(Rect2(at + v, Vector2(4, 4)), Color("ffe08a"))
+			c.draw_rect(Rect2(mid + v, Vector2(4, 4)), Color("ffe08a"))
 	for k in HITS:
 		c.draw_rect(Rect2(p + Vector2(-38 + k * 20, -112), Vector2(14, 8)), Color("f4d03f") if k < int(work["hit"]) else Color("3a3048"))
 	for k in int(work["miss"]):

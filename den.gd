@@ -139,10 +139,16 @@ func walk(g, from: Vector2, step: Vector2, solids: Array) -> Vector2:
 
 
 func cam(g) -> Vector2:
+	if g.mode == "play":
+		return -g.world.position      # свой участок: те же вещи на карте города (stead.gd)
 	if g.inspect != null:
 		return Vector2(410, 0)   # зал виден слева от вопросов стражи
 	var t := pos - Vector2(640, 400)
 	return Vector2(clampf(t.x, 0.0, SIZE.x - 1280.0), clampf(t.y, 0.0, SIZE.y - 720.0)).round()
+
+
+func mouse(g) -> Vector2:
+	return g.world.get_local_mouse_position() if g.mode == "play" else g.get_viewport().get_mouse_position() + cam(g)
 
 
 func lights(g, time: float) -> PackedVector4Array:
@@ -303,13 +309,23 @@ func _draw_me(g, c: CanvasItem) -> void:
 func _kitchen(g, out: Array) -> void:
 	if not is_open(g, "kitchen"):
 		return
-	out.append({"kind": "tandir", "key": "tandir", "pos": spot(g, "tandir", Vector2(96, 480)), "r": 70.0, "verb": "печь " + String(RECIPES[g.Dishes.oven]["name"]), "info": _need_text(g, g.Dishes.oven),
-		"act": func(): return start_cook(g, g.Dishes.oven), "fail": "Нет продуктов", "alt": "переставить", "alt_act": func(): _take(g,"tandir")})
+	var oven := stove(g, spot(g, "tandir", Vector2(96, 480)), false)
+	oven["key"] = "tandir"
+	oven["alt"] = "переставить"
+	oven["alt_act"] = func(): _take(g,"tandir")
+	out.append(oven)
 	var list := []
 	for id in g.INGREDIENTS:
 		list.append("%s %d" % [String(g.INGREDIENTS[id][0]).to_lower(), have(g, id)])
 	out.append({"kind": "larder", "pos": Vector2(330, 462), "r": 56.0, "verb": "казан: " + String(g.GOODS[g.Dishes.pot]["name"]).to_lower(), "info": "  ".join(list), "keep": true, "act": func(): return g.Dishes.turn(g, true),
 		"alt": "тандыр: " + String(g.GOODS[g.Dishes.oven]["name"]).to_lower(), "alt_act": func(): return g.Dishes.turn(g, false)})
+
+
+# казан (pot) или тандыр: E готовить, ПКМ другое блюдо
+func stove(g, at: Vector2, pot: bool) -> Dictionary:
+	var rec: String = g.Dishes.pot if pot else g.Dishes.oven
+	return {"kind": "kazan" if pot else "tandir", "pos": at, "r": 70.0, "verb": ("варить " if pot else "печь ") + String(RECIPES[rec]["name"]), "info": _need_text(g, rec),
+		"act": func(): return start_cook(g, rec), "fail": "Нет продуктов", "alt": "другое блюдо", "alt_act": func(): return g.Dishes.turn(g, pot)}
 
 
 func spot(g, key: String, dflt: Vector2) -> Vector2:
@@ -645,40 +661,55 @@ func _rooms(g, out: Array) -> void:
 	if is_open(g, "garden"):
 		g._ensure_beds()
 		for i in g.BEDS:
-			var b: Dictionary = g.beds[i]
-			var st: String = g._bed_state(b)
-			var o := {"kind": "bed_plot", "pos": Vector2(1420 + i * 112, 500), "r": 58.0, "state": st, "dry": int(b["watered"]) < g.day_n,
-				"crop": b["crop"], "grow": b["grow"], "act": func(): return g._garden_act(i)}
-			match st:
-				"empty":
-					o["verb"] = "посадить: " + String(g.CROPS[g.seed_pick]["name"]).to_lower()
-					o["price"] = int(g.CROPS[g.seed_pick]["seed"])
-					o["done"] = "Посажено"
-				"grow":
-					o["verb"] = "полить" if o["dry"] else "растёт"
-					o["done"] = "Полито"
-					o["fail"] = "Уже полито"
-				"ripe":
-					o["verb"] = "собрать"
-					o["done"] = "Собрано"
-				"rot":
-					o["verb"] = "выкопать"
-					o["done"] = "Чисто"
-			out.append(o)
+			out.append(garden_bed(g, g.beds[i], Vector2(1420 + i * 112, 500)))
 		out.append({"kind": "seeds", "pos": Vector2(1400, 608), "r": 48.0, "verb": "другие семена",
 			"info": g.CROPS[g.seed_pick]["name"],
-			"act": func():
-				var order := ["sabzi", "piyoz", "qovun"]
-				g.seed_pick = order[(order.find(g.seed_pick) + 1) % 3]})
+			"act": func(): next_seed(g)})
 		out.append({"kind": "pantry", "pos": Vector2(1660, 608), "r": 48.0, "verb": "поесть из запасов", "count": g.pantry.size(),
 			"act": func(): return g._garden_act(g.BEDS), "done": "Вкусно", "fail": "Пусто или сыт"})
 
 
+func next_seed(g) -> void:
+	var order := ["sabzi", "piyoz", "qovun"]
+	g.seed_pick = order[(order.find(g.seed_pick) + 1) % 3]
+
+
+# грядка в логове или на своём участке
+func garden_bed(g, b: Dictionary, at: Vector2) -> Dictionary:
+	var st: String = g._bed_state(b)
+	var o := {"kind": "bed_plot", "pos": at, "r": 58.0, "state": st, "dry": int(b["watered"]) < g.day_n,
+		"crop": b["crop"], "grow": b["grow"], "act": func(): return g._bed_act(b)}
+	match st:
+		"empty":
+			o["verb"] = "посадить: " + String(g.CROPS[g.seed_pick]["name"]).to_lower()
+			o["price"] = int(g.CROPS[g.seed_pick]["seed"])
+			o["done"] = "Посажено"
+		"grow":
+			o["verb"] = "полить" if o["dry"] else "растёт"
+			o["done"] = "Полито"
+			o["fail"] = "Уже полито"
+		"ripe":
+			o["verb"] = "собрать"
+			o["done"] = "Собрано"
+		"rot":
+			o["verb"] = "выкопать"
+			o["done"] = "Чисто"
+	return o
+
+
 func _pets(g, out: Array) -> void:
 	var open := is_open(g, "pen")
+	out.append(pet_shop(g, Vector2(1150, 974) if open else Vector2(540, 408)))
+	for i in g.pen.size():
+		# звери не стоят столбом: переступают туда-сюда
+		out.append(beast(g, i, Vector2(580 + i * 150 + sin(g.time * 0.7 + i * 2.0) * 34.0, 994) if open else [Vector2(668, 414), Vector2(700, 470), Vector2(640, 470), Vector2(716, 414)][i % 4]))
+
+
+# кого можно купить
+func pet_shop(g, at: Vector2) -> Dictionary:
 	var keys: Array = FOR_SALE.keys()
 	var sale: String = keys[pet_pick % keys.size()]
-	out.append({"kind": "petshop", "id": sale, "pos": Vector2(1150, 974) if open else Vector2(540, 408), "r": 64.0,
+	return {"kind": "petshop", "id": sale, "pos": at, "r": 64.0,
 		"verb": "купить " + String(FOR_SALE[sale][0]), "price": int(FOR_SALE[sale][1]),
 		"act": func():
 			if g.bank < int(FOR_SALE[sale][1]) or g.pen.size() >= g._pen_cap():
@@ -687,37 +718,38 @@ func _pets(g, out: Array) -> void:
 			g.pen.append({"kind": sale, "owner": "", "hid": -1, "lv": 1, "own": true, "with": not sale in ["dog", "cat", "monkey", "falcon"] or g.pen.filter(func(x): return x.get("with", false) and Pets.fighter(x)).size() < Pets.TEAM})
 			g._save()
 			return true,
-		"fail": "Некуда: нужен загон", "alt": "другой", "alt_act": func(): pet_pick += 1})
-	for i in g.pen.size():
-		var a: Dictionary = g.pen[i]
-		var an: Dictionary = g.ANIMALS[a["kind"]]
-		# звери не стоят столбом: переступают туда-сюда
-		var at: Vector2 = Vector2(580 + i * 150 + sin(g.time * 0.7 + i * 2.0) * 34.0, 994) if open else [Vector2(668, 414), Vector2(700, 470), Vector2(640, 470), Vector2(716, 414)][i % 4]
-		var own: bool = a.get("own", false)
-		var beast: bool = Pets.fighter(a)
-		var fee: int = Pets.cost(a) if beast else 0
-		var o := {"kind": "animal", "id": a["kind"], "pos": at, "r": 66.0, "verb": "учить " + String(Pets.STATS[a["kind"]]["learn"][Pets.lv(a) - 1]) if fee > 0 else "погладить",
-			"info": (Pets.title(a) if beast else String(an["name"])) + (" · идёт с тобой" if a.get("with", false) else ""), "lv": Pets.lv(a),
-			"with": a.get("with", false), "price": fee if fee > 0 else -1,
-			"act": func():
-				if fee > 0 and not Pets.teach(g, a):
-					return false
-				glad = {"id": i, "t": g.time}
-				hearts(at)
-				g._sfx("coin", null, -6.0)
-				return true,
-			"alt": "оставить" if a.get("with", false) else "взять с собой", "alt_act": func():
-				if not a.get("with", false) and Pets.fighter(a) and g.pen.filter(func(x): return x.get("with", false) and Pets.fighter(x)).size() >= Pets.TEAM:
-					pop("С тобой дерутся только двое", at + Vector2(-70, -136))
-					return
-				a["with"] = not a.get("with", false)
-				g._save(),
-			"glad": glad.get("id", -1) == i and g.time - float(glad.get("t", -9.0)) < 1.6, "n": i,
-			"sell": func(): g._pen_sell(i), "sell_price": int(an["price"]), "sale_item": a}
-		if not own and int(a["hid"]) == 0:
-			o["cover"] = an["cover"]
-			o["cover_act"] = func(): g._pen_hide_mark(i)
-		out.append(o)
+		"fail": "Некуда: нужен загон", "alt": "другой", "alt_act": func(): pet_pick += 1}
+
+
+# зверь в загоне: погладить, научить, взять с собой, продать
+func beast(g, i: int, at: Vector2) -> Dictionary:
+	var a: Dictionary = g.pen[i]
+	var an: Dictionary = g.ANIMALS[a["kind"]]
+	var own: bool = a.get("own", false)
+	var fights: bool = Pets.fighter(a)
+	var fee: int = Pets.cost(a) if fights else 0
+	var o := {"kind": "animal", "id": a["kind"], "pos": at, "r": 66.0, "verb": "учить " + String(Pets.STATS[a["kind"]]["learn"][Pets.lv(a) - 1]) if fee > 0 else "погладить",
+		"info": (Pets.title(a) if fights else String(an["name"])) + (" · идёт с тобой" if a.get("with", false) else ""), "lv": Pets.lv(a),
+		"with": a.get("with", false), "price": fee if fee > 0 else -1,
+		"act": func():
+			if fee > 0 and not Pets.teach(g, a):
+				return false
+			glad = {"id": i, "t": g.time}
+			hearts(at)
+			g._sfx("coin", null, -6.0)
+			return true,
+		"alt": "оставить" if a.get("with", false) else "взять с собой", "alt_act": func():
+			if not a.get("with", false) and Pets.fighter(a) and g.pen.filter(func(x): return x.get("with", false) and Pets.fighter(x)).size() >= Pets.TEAM:
+				pop("С тобой дерутся только двое", at + Vector2(-70, -136))
+				return
+			a["with"] = not a.get("with", false)
+			g._save(),
+		"glad": glad.get("id", -1) == i and g.time - float(glad.get("t", -9.0)) < 1.6, "n": i,
+		"sell": func(): g._pen_sell(i), "sell_price": int(an["price"]), "sale_item": a}
+	if not own and int(a["hid"]) == 0:
+		o["cover"] = an["cover"]
+		o["cover_act"] = func(): g._pen_hide_mark(i)
+	return o
 
 
 func hearts(at: Vector2) -> void:
@@ -942,21 +974,25 @@ func draw(g, c) -> void:
 	elif carry != "":
 		_preview(g,c,list)
 	if not cook.is_empty():
-		var bp := pos + Vector2(-90, -130)
-		bp.x = clampf(bp.x,cam(g).x+14,cam(g).x+1080)
-		bp.y = maxf(bp.y,cam(g).y+100)
-		c.draw_rect(Rect2(bp.x - 6, bp.y - 6, 192, 36), Color(0, 0, 0, 0.8))
-		c.draw_rect(Rect2(bp.x, bp.y + 10, 180, 14), Color("2a2438"))
-		c.draw_rect(Rect2(bp.x + 180.0 * (cook["zone"] - 0.09), bp.y + 10, 180.0 * 0.18, 14), Color("49b36a"))
-		c.draw_rect(Rect2(bp.x + 180.0 * cook["pos"] - 2, bp.y + 5, 5, 24), Color("ffe08a") if cook["flash"] <= 0.0 else Color.WHITE)
-		for k in 3:
-			c.draw_rect(Rect2(bp.x + k * 22, bp.y - 4, 16, 8), Color("f4d03f") if k < int(cook["cur"]) else Color("5a5470"))
-		# пар над котлом
-		for k in 5:
-			var ph := fmod(g.time * 0.8 + k * 0.2, 1.0)
-			c.draw_circle(pos + face.normalized() * 30.0 + Vector2(sin(ph * 7.0 + k) * 10.0, -30.0 - ph * 46.0), 5.0 + ph * 6.0, Color(1, 1, 1, 0.3 * (1.0 - ph)))
+		draw_cook(g, c)
 	for p in pops:
 		_text(c, p["text"], p["pos"], 18, Color(1, 0.93, 0.7, clampf(p["t"], 0.0, 1.0)))
+
+
+func draw_cook(g, c) -> void:
+	var bp := pos + Vector2(-90, -130)
+	bp.x = clampf(bp.x,cam(g).x+14,cam(g).x+1080)
+	bp.y = maxf(bp.y,cam(g).y+100)
+	c.draw_rect(Rect2(bp.x - 6, bp.y - 6, 192, 36), Color(0, 0, 0, 0.8))
+	c.draw_rect(Rect2(bp.x, bp.y + 10, 180, 14), Color("2a2438"))
+	c.draw_rect(Rect2(bp.x + 180.0 * (cook["zone"] - 0.09), bp.y + 10, 180.0 * 0.18, 14), Color("49b36a"))
+	c.draw_rect(Rect2(bp.x + 180.0 * cook["pos"] - 2, bp.y + 5, 5, 24), Color("ffe08a") if cook["flash"] <= 0.0 else Color.WHITE)
+	for k in 3:
+		c.draw_rect(Rect2(bp.x + k * 22, bp.y - 4, 16, 8), Color("f4d03f") if k < int(cook["cur"]) else Color("5a5470"))
+	# пар над котлом
+	for k in 5:
+		var ph := fmod(g.time * 0.8 + k * 0.2, 1.0)
+		c.draw_circle(pos + face.normalized() * 30.0 + Vector2(sin(ph * 7.0 + k) * 10.0, -30.0 - ph * 46.0), 5.0 + ph * 6.0, Color(1, 1, 1, 0.3 * (1.0 - ph)))
 
 
 func _draw_unclaimed_orders(_g, c, at: Vector2) -> void:
@@ -1025,7 +1061,7 @@ func _sale_box(g, o: Dictionary) -> Rect2:
 
 func _draw_sale(g, c, o: Dictionary) -> void:
 	var r := _sale_box(g, o)
-	var hover := r.has_point(g.get_viewport().get_mouse_position() + cam(g))
+	var hover := r.has_point(mouse(g))
 	var ink := Color("ffe9a0")
 	c.draw_rect(r, Color("2b5556") if hover else Color("152328"))
 	c.draw_rect(r, Color("a6c5a6") if hover else Color("906e4e"), false, 1.0)
@@ -1054,7 +1090,9 @@ func _draw_prompt(g, c, o: Dictionary) -> void:
 	var height := 46.0 if info != "" else 28.0
 	var at: Vector2 = o["pos"]
 	# у северной стены подсказка под предметом, чтобы не уезжать за экран
-	var top := at.y + 34.0 if at.y < 225.0 else at.y - 108.0 - height + 28.0
+	var top := at.y + 34.0 if at.y < 225.0 and g.mode == "lair" else at.y - 108.0 - height + 28.0
+	if g.mode == "play":
+		top = maxf(cam(g).y + 70.0, at.y - float(o.get("up", 66.0)) - height)
 	var x := at.x - width / 2.0
 	var off := cam(g)
 	x = clampf(x, off.x + 8.0, off.x + 1272.0 - width)

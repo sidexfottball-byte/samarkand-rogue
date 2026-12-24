@@ -1,0 +1,363 @@
+extends RefCounted
+# Хозяйство на своём участке: кузница, кухня, огород, загон и полки трофеев (детали в blocks.gd, раздел «Хозяйство»).
+# Правила те же, что были в логове: рецепты в den.gd, ковка в smithy.gd, коллекция в museum.gd, грядки в game.gd.
+# Здесь только место: что стоит на клетке, что с ним делают E и ПКМ и как оно выглядит, когда живёт.
+const Pix := preload("res://pix.gd")
+const Pets := preload("res://pets.gd")
+const Mob := preload("res://mob3d.gd")
+const Art := preload("res://stead_art.gd")
+const KINDS := ["horn", "anvil", "kazan", "tandir", "larder", "bed", "trough", "trophy"]
+const REACH := 62.0
+const PER_SHELF := 3
+const SPOTS := [Vector2(-66, 46), Vector2(70, 50), Vector2(-14, 78), Vector2(104, 92), Vector2(-104, 96), Vector2(44, 112)]
+
+static var near := {}             # вещь под рукой в этом кадре
+static var pets := 0              # какого зверя предлагают у кормушки
+
+
+static func Y(g):
+	return g.Yard
+
+
+static func blank() -> Dictionary:
+	return {"crop": "", "grow": 0, "dry": 0, "watered": 0, "rot": false}
+
+
+# грядка из сохранения или письма
+static func clean_bed(b) -> Dictionary:
+	if not b is Dictionary:
+		return blank()
+	var crop := String(b.get("crop", ""))
+	if not crop in ["", "sabzi", "piyoz", "qovun"]:
+		return blank()
+	return {"crop": crop, "grow": clampi(int(b.get("grow", 0)), 0, 99), "dry": clampi(int(b.get("dry", 0)), 0, 99), "watered": int(b.get("watered", 0)), "rot": bool(b.get("rot", false))}
+
+
+# есть ли такая постройка хоть на одном своём участке
+static func has(g, id: String) -> bool:
+	return Y(g).own(g).any(func(l): return Y(g).has(l, id))
+
+
+static func count(g, id: String) -> int:
+	var n := 0
+	for l in Y(g).own(g):
+		n += Y(g).count(l, id)
+	return n
+
+
+static func bed(lot: Dictionary, k: String) -> Dictionary:
+	if not lot.has("beds"):
+		lot["beds"] = {}
+	if not lot["beds"].has(k):
+		lot["beds"][k] = blank()
+	return lot["beds"][k]
+
+
+# все засеянные грядки: их растит _garden_sync вместе со старыми
+static func beds(g) -> Array:
+	var out := []
+	for l in Y(g).own(g):
+		for k in l.get("beds", {}):
+			if Y(g).whole(l, k):
+				out.append(l["beds"][k])
+	return out
+
+
+# можно ли разобрать: из загона сперва уводят зверей
+static func keeps(g, lot: Dictionary, id: String) -> String:
+	if id == "trough" and count(g, "trough") <= 1 and not "pen" in g.rooms_open and g.pen.size() > 1:
+		return "Сначала пристрой зверей"
+	return ""
+
+
+static func gone(lot: Dictionary, k: String) -> void:
+	lot.get("beds", {}).erase(k)
+
+
+# ---------- что под рукой ----------
+
+# порядок полок: сперва то, что вор уже добыл, потом пустые места
+static func shelf(g, i: int) -> Array:
+	var list: Array = g.museum.ITEMS.filter(func(it): return int(g.museum.state.get(it[0], 0)) != 0)
+	list += g.museum.ITEMS.filter(func(it): return int(g.museum.state.get(it[0], 0)) == 0)
+	return list.slice(i * PER_SHELF, i * PER_SHELF + PER_SHELF)
+
+
+static func _order(lot: Dictionary, k: String, id: String) -> int:
+	var ks: Array = lot["blocks"].keys().filter(func(q): return lot["blocks"][q][0] == id)
+	ks.sort_custom(func(a, b): return int(a.get_slice(",", 1)) * 100 + int(a.get_slice(",", 0)) < int(b.get_slice(",", 1)) * 100 + int(b.get_slice(",", 0)))
+	return ks.find(k)
+
+
+# где стоят звери загона: у кормушки, но не в стенах
+static func animal_at(g, lot: Dictionary, k: String, i: int) -> Vector2:
+	var c: Vector2 = Y(g).foot(g, Y(g).cell(k))
+	for q in SPOTS.size():
+		var at: Vector2 = c + SPOTS[(i + q) % SPOTS.size()]
+		var tile: Vector2i = Vector2i(((at + Vector2(0, -6)) / 48.0).floor()) - Y(g).org(g)
+		if Y(g).inside(tile) and not (Y(g).whole(lot, Y(g).key(tile)) and Y(g).B.LIST[lot["blocks"][Y(g).key(tile)][0]].get("solid", false)):
+			return at + Vector2(sin(g.time * 0.5 + i * 2.0) * 9.0, 0)
+	return c + Vector2(0, 40)
+
+
+static func objects(g, lot: Dictionary) -> Array:
+	var out := []
+	var den = g.den
+	for k in lot["blocks"]:
+		var id: String = lot["blocks"][k][0]
+		if not id in KINDS or not Y(g).whole(lot, k):
+			continue
+		var at: Vector2 = Y(g).foot(g, Y(g).cell(k)) - Vector2(0, 14)
+		match id:
+			"anvil":
+				out.append(g.smithy.anvil(g, at))
+			"horn":
+				out.append(g.smithy.fire(g, at))
+			"kazan":
+				out.append(den.stove(g, at, true))
+			"tandir":
+				out.append(den.stove(g, at, false))
+			"larder":
+				out.append(_larder(g, at))
+			"bed":
+				var o: Dictionary = den.garden_bed(g, bed(lot, k), at)
+				o["alt"] = "другие семена" if o["state"] == "empty" else ""
+				o["alt_act"] = func(): den.next_seed(g)
+				out.append(o)
+			"trough":
+				out.append(_trough(g, at))
+				if _order(lot, k, "trough") == 0:
+					for i in g.pen.size():
+						g.pen[i]["with"] = false       # кто в загоне, тот отдыхает
+						out.append(den.beast(g, i, animal_at(g, lot, k, i)))
+			"trophy":
+				var n := _order(lot, k, "trophy")
+				var row := shelf(g, n)
+				for i in row.size():
+					var o: Dictionary = g.museum.item(g, row[i], at + Vector2((i - 1) * 15, 0))
+					o["r"] = 50.0
+					out.append(o)
+	return out
+
+
+static func _larder(g, at: Vector2) -> Dictionary:
+	var list := []
+	for id in g.INGREDIENTS:
+		var n: int = g.den.have(g, id)
+		if n > 0:
+			list.append("%s %d" % [String(g.INGREDIENTS[id][0]).to_lower(), n])
+	return {"kind": "larder", "pos": at, "r": REACH, "verb": "поесть из запасов", "info": ", ".join(list) if not list.is_empty() else "пусто: купи продукты на Базаре или собери с грядок",
+		"act": func(): return g._eat_pantry(), "done": "Вкусно", "keep": true, "fail": ""}
+
+
+# кормушка: завести своих зверей или купить нового
+static func _trough(g, at: Vector2) -> Dictionary:
+	var o: Dictionary = g.den.pet_shop(g, at)
+	var mine: Array = g.hero.pets.filter(func(a): return a.get("own", false))
+	if not mine.is_empty():
+		o = {"kind": "trough", "verb": "завести зверей в загон: %d" % mine.size(), "act": func(): return _home(g), "done": "Отдыхают", "fail": "Загон полон"}
+	o["pos"] = at
+	o["r"] = REACH
+	o["kind"] = "trough"
+	o["info"] = "в загоне %d из %d" % [g.pen.size(), g._pen_cap()]
+	return o
+
+
+static func _home(g) -> bool:
+	if g.pen.size() + g.hero.pets.filter(func(a): return a.get("own", false)).size() > g._pen_cap():
+		return false
+	for a in g.hero.pets:
+		a["with"] = false
+	g._pets_home()
+	g._save()
+	return true
+
+
+# зверь пошёл за вором сразу, а не со следующей вылазки
+static func _follow(g) -> void:
+	var was: int = g.hero.pets.size()
+	g._pets_out()
+	for a in g.hero.pets.slice(was):
+		a["pos"] = g.hero.pos + Vector2(-40, 20)
+
+
+static func lot_here(g) -> Dictionary:
+	var lot: Dictionary = Y(g).here(g)
+	return lot if not lot.is_empty() and g.net.yard.mine(g, lot) else {}
+
+
+static func busy(g) -> bool:
+	return not g.den.cook.is_empty() or not g.smithy.work.is_empty()
+
+
+# для подсказки и клавиши E: что ближе всего. Пусто — пусть решает игра
+static func target(g) -> Dictionary:
+	if near.is_empty() or lot_here(g).is_empty() or Y(g).building:
+		return {}
+	return {"type": "use", "obj": {"use": func(gm, _q): use(gm, near)}, "label": ""}
+
+
+# каждый кадр до хода вора. Забирает E и ПКМ, если рука на вещи хозяйства
+static func input(g, dt: float) -> void:
+	near = {}
+	var lot := lot_here(g)
+	if lot.is_empty():
+		if g.houses.on and busy(g):
+			stop(g)
+		return
+	var den = g.den
+	for p in den.pops:
+		p["t"] -= dt
+		p["pos"].y -= 20.0 * dt
+	den.pops = den.pops.filter(func(p): return p["t"] > 0.0)
+	den.pos = g.hero.pos
+	if Y(g).building or g.Talk.on != null or g.hero.dead:
+		stop(g)
+		return
+	if busy(g):
+		if g.hero.roll_t > 0.0:
+			stop(g)
+			return
+		if not den.cook.is_empty():
+			den._tick_cook(g, dt)
+		else:
+			g.smithy.update(g, dt)
+		for k in ["interact", "attack", "left_click", "throw", "steal2", "kick"]:
+			g.inp[k] = false
+		return
+	var list := objects(g, lot)
+	near = pick(g, list)
+	if near.is_empty():
+		return
+	if near.has("sell") and g.inp.get("left_click", false) and den._sale_box(g, near).has_point(den.mouse(g)):
+		g.inp["left_click"] = false
+		g.inp["attack"] = false
+		near["sell"].call()
+		near = {}
+		_tell(g)
+	elif g.inp.get("throw", false) and near.get("alt", "") != "":
+		g.inp["throw"] = false
+		use(g, near, true)
+	elif g.inp.get("cover", false) and near.has("cover"):
+		g.inp["cover"] = false
+		near["cover_act"].call()
+		_tell(g)
+
+
+static func stop(g) -> void:
+	g.den.cook = {}
+	g.smithy.work = {}
+
+
+# ближайшая вещь; прилавок или погреб, если они ближе, важнее
+static func pick(g, list: Array) -> Dictionary:
+	var best := {}
+	var bd := 1.0
+	for o in list:
+		var d: float = g.hero.pos.distance_to(o["pos"]) / float(o.get("r", REACH))
+		if d < bd:
+			bd = d
+			best = o
+	if best.is_empty():
+		return {}
+	var far: float = g.hero.pos.distance_to(best["pos"])
+	for p in g.props:
+		if p.has("block") and p["kind"] == "use" and g.hero.pos.distance_to(p["pos"]) < minf(far, 70.0):
+			return {}
+	return best
+
+
+static func _tell(g) -> void:
+	if g.lair_msg_t > 0.0:
+		g._say(g.lair_msg, 4.0)
+		g.lair_msg_t = 0.0
+
+
+# действие по правилам логова, но платим из сумки и тайника вместе
+static func use(g, o: Dictionary, alt := false) -> void:
+	if o.is_empty():
+		return
+	var cb: Callable = o["alt_act"] if alt else o["act"]
+	var price: int = 0 if alt else maxi(0, int(o.get("price", 0)))
+	g.lair_msg_t = 0.0
+	if price > 0 and not Y(g)._pay(g, price):
+		g.den.pop("Не хватает монет", o["pos"] + Vector2(0, -110))
+		return
+	g.bank += price
+	var before: int = g.bank
+	var ok = cb.call()
+	if price > 0 and g.bank == before:       # не вышло: деньги назад
+		g.bank -= price
+		g.hero.coins += price
+	if o["kind"] == "animal" and alt:
+		_follow(g)
+	var text := ""
+	if ok is bool and not ok:
+		text = String(o.get("fail", ""))
+	elif not alt:
+		text = String(o.get("done", ""))
+	if text != "":
+		g.lair_msg_t = 0.0
+		g.den.pop(text, o["pos"] + Vector2(0, -120))
+	_tell(g)
+
+
+# ---------- рисование ----------
+
+# живое поверх картинки: огонь, всходы, вещи на полке. at — низ клетки
+static func draw_on(g, c: CanvasItem, lot: Dictionary, k: String, at: Vector2, id: String) -> void:
+	match id:
+		"horn":
+			Art.flame(c, at + Vector2(0, -31), g.time, 1.0)
+			for n in mini(g.smithy.iron, 5):
+				Art.ingot(c, at + Vector2(-15 + n % 3 * 11, -2 - n / 3 * 5))
+		"kazan":
+			Art.flame(c, at + Vector2(0, -7), g.time, 0.7)
+			Art.steam(c, at + Vector2(0, -36), g.time, 1.0 if not g.den.cook.is_empty() else 0.35)
+		"tandir":
+			Art.flame(c, at + Vector2(0, -31), g.time + 3.0, 0.5)
+		"bed":
+			var b := bed(lot, k)
+			Art.crop(c, at, b, g._bed_state(b), g.CROPS, int(b["watered"]) >= g.day_n, g.time)
+		"trophy":
+			var row := shelf(g, _order(lot, k, "trophy"))
+			for i in row.size():
+				var o := {"k": 0, "id": row[i][0], "st": int(g.museum.state.get(row[i][0], 0))}
+				if o["st"] != 0:
+					g.museum.draw_piece(g, c, row[i][2], at + Vector2(0, [-54, -31, -8][i]), o["st"], 0.62)
+
+
+# звери загона среди людей: свои предметы на карте, чтобы вор проходил и перед ними, и за ними
+static func extras(g, lot: Dictionary) -> Array:
+	var out := []
+	for k in lot["blocks"]:
+		if lot["blocks"][k][0] == "trough" and Y(g).whole(lot, k) and _order(lot, k, "trough") == 0 and g.net.yard.mine(g, lot):
+			for i in 8:
+				out.append({"name": "block", "block": k, "id": "beast", "pos": animal_at(g, lot, k, i), "cols": [], "los": false, "kind": "deco", "taken": false, "t": 0.0, "label": "",
+					"draw": func(cv, q): _draw_beast(g, cv, lot, k, i, q)})
+	return out
+
+
+static func _draw_beast(g, c: CanvasItem, lot: Dictionary, k: String, i: int, p: Dictionary) -> void:
+	if i >= g.pen.size():
+		return
+	var at := animal_at(g, lot, k, i)
+	p["pos"] = at
+	g.den._draw_object(g, c, g.den.beast(g, i, at))
+
+
+# поверх крыш: кольцо ковки, полоска готовки, подсказка, слова
+static func draw_high(g, c: CanvasItem) -> void:
+	if lot_here(g).is_empty():
+		return
+	var den = g.den
+	if not g.smithy.work.is_empty():
+		g.smithy.draw_work(g, c, g.smithy.at + Vector2(0, 14))
+	elif not den.cook.is_empty():
+		den.draw_cook(g, c)
+	elif not near.is_empty() and g.mode == "play" and not Y(g).building and g.Talk.on == null and not g.Meals.seated():
+		var o: Dictionary = near.duplicate()
+		o["up"] = {"exhibit": 86.0, "melt": 84.0, "bed_plot": 62.0, "animal": 104.0}.get(o["kind"], 66.0)
+		den._draw_prompt(g, c, o)
+	for p in den.pops:
+		den._text(c, p["text"], p["pos"], 18, Color(1, 0.93, 0.7, clampf(p["t"], 0.0, 1.0)))
