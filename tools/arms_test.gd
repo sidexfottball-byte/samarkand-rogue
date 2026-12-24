@@ -308,6 +308,7 @@ static func run(game) -> String:
 	_tick(100, true, true)
 	_tick(40)
 	_ok("стена держит", e.hp == 60, e.hp)
+	_series()
 	# стойка в логове: восемь новых, покупается, помнится; старое сохранение живёт
 	g.enemies.clear()
 	for w: String in NEW:
@@ -323,3 +324,63 @@ static func run(game) -> String:
 	g._load_save()
 	_ok("сохранение", "whip" in g.kits_own and g.kit == "claws", [g.kits_own, g.kit])
 	return "arms ok=%s %s" % [City.bad.is_empty(), " | ".join(City.bad)]
+
+
+# серия: удары подряд идут разными движениями, урон и радиус у всех прежние, пауза начинает серию заново, супер её сбивает
+static func _series() -> void:
+	var h = g.hero
+	var C = g.Combos
+	var H = g.Pix.Hero3D
+	for w: String in C.LIST:
+		var row: Array = C.LIST[w]
+		var kinds := {}
+		for q in row:
+			kinds[q["m"]] = true
+			_ok("%s: движение %s снято" % [w, q["m"]], H.Grips.HAND.has(q["m"]) and H.Palms.LEFT.has(q["m"]) and (C.PATH.has(q.get("path", q["m"]))))
+		_ok(w + ": два-три разных удара", row.size() >= 2 and kinds.size() == row.size(), kinds.keys())
+		if g.WEAPONS[w]["kind"] != "melee":
+			continue
+		var pain := []
+		var seen := []
+		for i in row.size() + 1:
+			if i == 0:
+				_ready_with(w)
+				h.move_t = 0.0
+			g.enemies.clear()
+			h.pos = mid
+			h.kb = Vector2.ZERO
+			h.streak = 0
+			h.combo = 0
+			g.inp["aim"] = mid + Vector2(150, 0)
+			var e = _foe("guard", _near_x(w))
+			_tick(1, true, true)
+			seen.append(h.move)
+			# по сети уходит номер удара, у друга встаёт то же движение
+			var pal = g.Hero.new()
+			C.decode(g, pal, w, C.code(h))
+			_ok(w + ": друг видит тот же удар", pal.move == h.move and C.code(h) in [1, 2, 3], [pal.move, h.move])
+			_tick(1)
+			while h.atk_t > 0.0 or h.atk_cd > 0.0:
+				_tick(1)
+			pain.append(60 - e.hp)
+		_ok(w + ": серия по кругу", seen.slice(0, row.size()) == row.map(func(q): return q["m"]) and seen[-1] == row[0]["m"], seen)
+		_ok(w + ": урон в серии ровный", pain.all(func(n): return n == pain[0]) and pain[0] > 0, pain)
+		_tick(70)
+		_tick(1, true, true)
+		_ok(w + ": после паузы сначала", h.move == row[0]["m"], h.move)
+		_tick(40)
+		_ready_with(w)
+		_foe("guard", _near_x(w), 0.0, 60)
+		_tick(110, true, true)
+		_tick(2)
+		_ok(w + ": супер рисуется по-своему", not C.on(g), h.move)
+		_tick(60)
+	# парное видно в обеих руках со всех сторон: на каждую сторону своя левая ладонь, далеко от правой или с другой стороны тела
+	for anim: String in ["breathe", "stride", "prowl", "crouch", "twin_r", "twin_l", "twin_x", "rake", "rake_up", "rip"]:
+		for dir: String in H.DIRS:
+			var far := 0.0
+			for f in 12:
+				var l: Array = H.palm(dir, anim, f)
+				var r: Vector2 = H.frame("hero", dir, anim, f)[1]
+				far = maxf(far, Vector2(l[0], l[1]).distance_to(r))
+			_ok("левая ладонь %s %s" % [anim, dir], far > 4.0, far)

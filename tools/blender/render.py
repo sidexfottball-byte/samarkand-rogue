@@ -157,7 +157,20 @@ def save(px, path):
     im.pixels.foreach_set(px[::-1].astype(np.float32).ravel()); im.filepath_raw = path; im.file_format = "PNG"; im.save()
     bpy.data.images.remove(im)
 
-for name in names:
+def load(path, w, h):
+    was = bpy.data.images.load(path); was.colorspace_settings.name = "Non-Color"; was.alpha_mode = "CHANNEL_PACKED"
+    q = np.empty(w * h * 4, np.float32); was.pixels.foreach_get(q); bpy.data.images.remove(was)
+    return q.reshape(h, w, 4)[::-1]
+
+def turning(name, fr, d, yaw, n=0):
+    """как весь человек повёрнут в этом кадре"""
+    if name == "die" and fr: yaw = 90 if fr == 2 else (yaw + 90) / 2      # лежит всегда боком к нам
+    R = rz(radians(yaw))
+    if name in moves.TILT: R = body.ry(moves.TILT[name] * (2 * fr / ((n or moves.FRAMES[name]) - 1) - 1)) @ R      # крен вбок по экрану, ступни на месте
+    if name in moves.SPIN: R = rz(moves.turned(name, fr) * (-1 if d in ("down", "se") else 1)) @ R
+    return R
+
+def film(name):
     move = CALM.get(name, name) if who else name
     # людям хватает половины кадров: у ударов 7 из 13, у дыхания 8 из 16
     picks = list(range(0, moves.FRAMES[name], 2 if who and moves.FRAMES[name] in (13, 16) else 1)); n = len(picks); grips = {}; tips = {}; cells = {}
@@ -167,9 +180,7 @@ for name in names:
         plain = sculpt(moves.pose(move, at_frame)); swap = mirror(*sculpt(moves.pose(OTHER.get(move, move), at_frame)))
         for row, (d, yaw) in enumerate(DIRS.items()):
             (v, nn, c, ids, f), grip, face = swap if d in ("down", "se") else plain
-            if name == "die" and fr: yaw = 90 if fr == 2 else (yaw + 90) / 2      # лежит всегда боком к нам
-            R = rz(radians(yaw))
-            if name in moves.TILT: R = body.ry(moves.TILT[name] * (2 * fr / (n - 1) - 1)) @ R      # крен вбок по экрану, ступни на месте
+            R = turning(name, fr, d, yaw, n)
             cells[row, fr] = (face, R)
             v2, n2 = v @ R.T, nn @ R.T
             shift = v3(fr * PAD, 0, 0) - UP * row * PAD
@@ -189,13 +200,11 @@ for name in names:
     if whole: folder_out = os.path.join(folder, "full_" + look); os.makedirs(folder_out, exist_ok=True)
     elif look or torch:
         home = os.path.join(folder, "full_" + look) if torch and look else folder
-        was = bpy.data.images.load(os.path.join(home, name + ".png")); was.colorspace_settings.name = "Non-Color"; was.alpha_mode = "CHANNEL_PACKED"
-        q = np.empty(w * h * 4, np.float32); was.pixels.foreach_get(q); q = q.reshape(h, w, 4)[::-1]; bpy.data.images.remove(was)
+        q = load(os.path.join(home, name + ".png"), w, h)
         px = np.round(px * 42) / 42                                # меньше оттенков: файл легче
         same = (np.abs(px - q) < .02).all(-1); gone = (q[..., 3] > .5) & (px[..., 3] < .5)
         px[same] = 0; px[gone] = (0, 0, 0, .1)                    # почти прозрачное значит «стереть»
-        was = bpy.data.images.load(os.path.join(home, name + "_n.png")); was.colorspace_settings.name = "Non-Color"; was.alpha_mode = "CHANNEL_PACKED"
-        q = np.empty(w * h * 4, np.float32); was.pixels.foreach_get(q); q = q.reshape(h, w, 4)[::-1]; bpy.data.images.remove(was)
+        q = load(os.path.join(home, name + "_n.png"), w, h)
         nm[(np.abs(nm - q) < .02).all(-1)] = 0; nm[gone] = (0, 0, 0, .1)
         folder_out = os.path.join(folder, look + "_torch" * torch if look else "torch"); os.makedirs(folder_out, exist_ok=True)
     else: folder_out = folder
@@ -204,4 +213,6 @@ for name in names:
     if torch: json.dump(tips, open(os.path.join(folder_out, name + ".json"), "w"))
     elif not look and not whole: json.dump(grips, open(os.path.join(folder, name + ".json"), "w"))
     print("DONE", name, flush=True)
+
+for name in names if "--soft" not in sys.argv else (): film(name)
 if os.path.exists(tmp): os.remove(tmp)

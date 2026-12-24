@@ -1,7 +1,7 @@
 shader_type canvas_item;
 // Мах: клинок или кулак на миг становится толстой дугой своего цвета, потом дуга рвётся на лохмотья.
 // Считается по точкам пикселя игры, поэтому под любым углом остаётся честным пиксель-артом. Числа ставит smear.gd.
-uniform int mode = 0;              // 0 дуга, 1 укол, 2 толчок, 3 сверху вниз, 4 волна по кругу, 5 росчерк, 6 след за бегущим
+uniform int mode = 0;              // 0 дуга, 1 укол, 2 толчок, 3 сверху вниз, 7 снизу вверх, 4 волна по кругу, 5 росчерк, 6 след за бегущим
 uniform float reach = 100.0;       // докуда достаёт удар
 uniform float inner = 0.0;         // откуда начинается волна
 uniform float band = 24.0;         // толщина у головы маха
@@ -40,22 +40,22 @@ float rag(float across, float along) {
 void fragment() {
 	vec2 p = floor(at / 1.5) * 1.5 + 0.75;
 	vec3 ink = mix(deep.rgb, vec3(0.07, 0.05, 0.10), 0.6);
-	bool arc = mode == 0 || mode == 3;
+	bool arc = mode == 0 || mode == 3 || mode == 7;
 	bool hairs = false;
-	bool blade = mode < 4 || mode == 6;
+	bool blade = mode < 4 || mode >= 6;
 	vec3 strand = vec3(0.0);
 	float s = 0.0, u = 0.0, n = 0.0, edge = 9.0, along = 0.0, long = 1.0, across = 0.0;    // s: хвост 0, голова 1; u: внутри 0, снаружи 1
 	if (arc) {
 		vec2 q = vec2(p.x, p.y / 0.86);
 		float a;
-		if (mode == 3) {
+		if (mode == 3 || mode == 7) {
 			// колесо стоит на ребре: вперёд — куда бьёт, вверх — через голову. Когда бьёт на нас или от нас, колесо чуть повёрнуто
 			vec2 fw = vec2(cos(mid), sin(mid) * 0.86);
 			vec2 up = vec2(-0.42 * abs(sin(mid)) * sense, -0.84);
 			float det = fw.x * up.y - fw.y * up.x;
 			q = vec2(p.x * up.y - p.y * up.x, fw.x * p.y - fw.y * p.x) / det;
 			a = mod(atan(q.y, q.x) + 1.2, TAU) - 1.2;            // 0 — впереди, растёт через верх назад
-			s = (1.0 - (a + 0.22) / span) / grow;
+			s = (mode == 7 ? (a + 0.62) / span : 1.0 - (a + 0.22) / span) / grow;
 		} else {
 			a = mod(atan(q.y, q.x) - mid + PI, TAU) - PI;
 			s = (0.5 + sense * a / span) / grow;

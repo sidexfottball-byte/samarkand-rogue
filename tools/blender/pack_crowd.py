@@ -10,6 +10,13 @@ def pack(job):
     a = np.array(Image.open(job[0]).convert("RGBA")); a[..., :3] = np.round(np.round(a[..., :3] / 255 * 20) * 12.75); a[a[..., 3] == 0] = 0
     os.makedirs(os.path.dirname(job[1]), exist_ok=True); Image.fromarray(a).save(job[1], "WEBP", lossless=True, method=6, quality=100)
 
+def known(path):
+    """у голого вора краски строго из таблицы нарядов (art/hero/dress/base.png): незнакомую точку наряд не перекрасит"""
+    a = np.array(Image.open(path).convert("RGBA")); inks = np.array(Image.open(os.path.join(root, "art/hero/dress/base.png")).convert("RGB"))[0].astype(int)
+    q = a[..., 3] > 127; u, back = np.unique(a[q][:, :3], axis=0, return_inverse=True)
+    near = np.array([inks[np.abs(inks - c).sum(1).argmin()] for c in u.astype(int)], np.uint8); rgb = a[q]; rgb[:, :3] = near[back.ravel()]; a[q] = rgb
+    Image.fromarray(a).save(path)
+
 def exact(job):
     """карты света и оружие: без округления цвета"""
     a = np.array(Image.open(job[0]).convert("RGBA")); a[a[..., 3] == 0] = 0
@@ -38,6 +45,8 @@ if __name__ == "__main__":
                 f.write("extends RefCounted\n# Где фитиль факела в каждом кадре. Пишет tools/blender/pack_crowd.py hero, руками не править.\nconst TIP := {\n")
                 for k in sorted(wick): f.write('\t"%s": %s,\n' % (k, wick[k]))
                 f.write("}\n")
+        for f in os.listdir(src):
+            if f.endswith(".png") and not f.endswith("_n.png") and not f.startswith("_"): known(os.path.join(src, f))
         list(map(exact, jobs))
         with open(grips, "w") as f:
             f.write("extends RefCounted\n# Где ладонь в каждом кадре. Пишут tools/blender/pack.gd и pack_crowd.py hero, руками не править.\nconst HAND := {\n")

@@ -5,6 +5,7 @@ extends RefCounted
 # Кистень, цеп и кнут остаются в руке, ничего метательного здесь нет.
 # Ум и урон здесь, облик (кнут, цепи, гиря, вторая рука) в feats_art.gd.
 const Art := preload("res://feats_art.gd")
+const Combos := preload("res://combos.gd")
 const Leaps := preload("res://leaps.gd")
 const Pix := preload("res://pix.gd")
 const R := 13.0
@@ -151,6 +152,7 @@ static func release(g, aim: Vector2) -> void:
 		_:
 			g._start_attack(aim)
 			h.feat = w
+			Combos.stop(h)
 			h.primed = false
 			h.atk_dur *= {"quake": 1.15, "rift": 1.1, "one": 1.1}.get(f["how"], 1.0)
 			h.atk_t = h.atk_dur
@@ -259,8 +261,7 @@ static func touch(g, e, dmg: int, to: Vector2) -> bool:
 				g._float("Из темноты!", e.pos + Vector2(-40, -112), Color("9affc8"))
 			return true
 		"staff":
-			h.streak = (h.streak + 1) % 3
-			var third: bool = h.streak == 0
+			var third: bool = Combos.last(h)      # подсекает третий мах серии: тот, что метёт по ногам
 			g._hurt_enemy(e, dmg, dir, 1.0 if third else 0.25)
 			if third and not e.dead:
 				g._float("Подсечка!", e.pos + Vector2(-36, -104), Color("ffe6a0"))

@@ -9,6 +9,7 @@ extends RefCounted
 # У каждого оружия своя строка в LOOK: край, тело, тень, древко, толщина, швы, доля головы, дальше что особенного:
 #   trait 1 узор булата, 2 вязь, 3 звёзды, 4 зубья, 5 дол, 6 огонь; gem — цвет вязи и звёзд; split — рассечена на полосы; grain — лохмотья мельче или крупнее.
 # DUST: что летит с дуги — клубы пыли, камешки, искры и их цвет.
+const Combos := preload("res://combos.gd")
 const PX := 1.5
 const POOL := 26
 const SOLID := 0.095                # столько дуга цельная
@@ -122,7 +123,7 @@ func hero(g, w: Dictionary, spin: bool) -> void:
 	turn += 1
 	if spin:
 		swing(g, h, id, reach, h.face + PI, TAU, 1.0, 0.25)
-	else:
+	elif not Combos.smear(g, self, id, reach, arc):
 		match id:
 			"spear", "my_spear", "shield": stab(g, h, id, reach, h.face)
 			"kard", "whip": stab(g, h, id, reach, h.face, 0.21 if id == "kard" else 0.16)
@@ -289,7 +290,7 @@ func _start(g, who, kind: String, mode: int, reach: float, a: float, span: float
 	m.set_shader_parameter("mid", a)
 	m.set_shader_parameter("span", span)
 	m.set_shader_parameter("sense", sense)
-	m.set_shader_parameter("segs", float(q[5]) * (span / 2.0 if mode in [0, 3] else 1.0))
+	m.set_shader_parameter("segs", float(q[5]) * (span / 2.0 if mode in [0, 3, 7] else 1.0))
 	m.set_shader_parameter("head", float(q[6]))
 	m.set_shader_parameter("seed", rng.randf_range(0.0, 9.0))
 	m.set_shader_parameter("own", is_same(who, g.hero))
@@ -305,9 +306,15 @@ func swing(g, who, kind: String, reach: float, a: float, span: float, sense := 1
 
 
 # удар сверху: оружие идёт через голову и падает впереди. Кого заденет сбоку, показывает волна пыли
-func chop(g, who, kind: String, reach: float, a: float, span: float, life := 0.24, up := 28.0) -> void:
+func chop(g, who, kind: String, reach: float, a: float, span: float, life := 0.24, up := 28.0, lean := 0.0) -> void:
 	swing(g, who, "wave", reach, a, span, 1.0, 0.16, 8.0, 0.05)
-	_start(g, who, kind, 3, reach, a, 2.5, 1.0 if cos(a) >= 0.0 else -1.0, life, up, 0.0)
+	_start(g, who, kind, 3, reach, a, 2.5, lean if lean != 0.0 else (1.0 if cos(a) >= 0.0 else -1.0), life, up, 0.0)
+
+
+# снизу вверх: из-под колена через цель и за голову
+func rise(g, who, kind: String, reach: float, a: float, span: float, life := 0.24, up := 28.0, lean := 0.0) -> void:
+	swing(g, who, "wave", reach, a, span, 1.0, 0.16, 8.0, 0.05)
+	_start(g, who, kind, 7, reach, a, 2.3, lean if lean != 0.0 else (1.0 if cos(a) >= 0.0 else -1.0), life, up, 0.0)
 
 
 # прямой мах: копьё, нога, щит
