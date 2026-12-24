@@ -70,7 +70,7 @@ const LOOK := {
 	"boss_shade": ["d0bcff", "5a3f8c", "1c1230", "1c1230", 26.0, 0.0, 0.0, {"split": 3.0, "grain": FINE}],
 	"boss_bag": ["fff0c0", "c89a4c", "6a4424", "6a4424", 19.0, 0.0, 0.0, {"grain": CLOD}],
 	# рывок дэва и телёнка, огонь джиннов
-	"dev_rush": ["ffe0b8", "b06a48", "5a2430", "5a2430", 70.0, 0.0, 0.0, {}],
+	"dev_rush": ["fff0c8", "ff9448", "a8341e", "a8341e", 78.0, 0.0, 0.0, {"split": 5.0, "trait": 6, "gem": "ffd070"}],
 	"flame": ["fff2c0", "ff9a38", "a02c20", "a02c20", 21.0, 0.0, 0.0, {"trait": 6, "gem": "ffe08a"}],
 	"flame_blue": ["f0ffff", "5ac8f4", "1f4a9a", "1f4a9a", 21.0, 0.0, 0.0, {"trait": 6, "gem": "d8fff0"}],
 	"bones": ["f2ffff", "8fd0e4", "2f5f8a", "5a7a8a", 27.0, 0.0, 0.0, {"trait": 6, "gem": "d8fff0"}],
