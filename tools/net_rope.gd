@@ -155,8 +155,8 @@ func guest() -> void:
 	row[1]["n"] = g.Tents.MOST
 	t._press(KEY_S, true)
 	await t._key(KEY_SPACE)
+	t._press(KEY_A, true)            # с первого навеса наискосок ко второму
 	t._ok("прыгнул на навес", await t._until(func(): return row[0]["n"] > 0, 3.0), g.hero.leap.keys())
-	t._press(KEY_A, true)
 	t._ok("второй навес порвался", await t._until(func(): return row[1]["torn"], 3.0), row[1]["n"])
 	t._press(KEY_A, false)
 	t._press(KEY_S, false)
