@@ -117,14 +117,14 @@ static func _pay(g, p: Dictionary) -> void:
 	g._say("Музыканты заиграли громче: рядом с ними шагов не слышно.", 4.0)
 
 
+# деревянный ларец с монетами: на тарелку с едой не похож
 static func _draw_bowl(c, p: Dictionary) -> void:
-	Pix.shadow(c, p["pos"] + Vector2(0, -2), 11.0, 0.4)
-	c.draw_set_transform(p["pos"] + Vector2(0, -5), 0.0, Vector2(1.0, 0.55))
-	c.draw_circle(Vector2.ZERO, 11.0, Color("2f6fb4"))
-	c.draw_circle(Vector2.ZERO, 8.0, Color("efe6d4"))
-	c.draw_circle(Vector2(-2, 1), 3.4, Color("e6b84e"))
-	c.draw_circle(Vector2(3, -1), 3.0, Color("c8963a"))
-	c.draw_set_transform(Vector2.ZERO)
+	var at: Vector2 = ((p["pos"] + Vector2(-13.5, -19.5)) / 1.5).round() * 1.5
+	Pix.shadow(c, p["pos"] + Vector2(0, -2), 16.0, 0.42)
+	for q in [[0, 0, 18, 13, "2c1a22"], [1, 1, 16, 5, "3a2130"], [1, 7, 16, 5, "8a5230"], [1, 7, 16, 1, "c98a4e"], [1, 11, 16, 1, "6a3c26"], [1, 1, 16, 1, "a4683c"],
+			[3, 4, 4, 2, "e6b84e"], [6, 3, 4, 2, "ffd76a"], [9, 4, 4, 2, "c8963a"], [12, 4, 3, 2, "e6b84e"], [5, 5, 3, 1, "a87428"], [10, 5, 4, 1, "ffd76a"],
+			[3, 7, 1, 5, "e9b84a"], [14, 7, 1, 5, "e9b84a"], [8, 8, 2, 2, "e9b84a"], [8, 9, 1, 1, "3a2130"]]:
+		c.draw_rect(Rect2(at + Vector2(q[0], q[1]) * 1.5, Vector2(q[2], q[3]) * 1.5), Color(q[4]))
 
 
 static func _draw(g, e) -> void:
