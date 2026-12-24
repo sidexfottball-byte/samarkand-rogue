@@ -712,6 +712,7 @@ const Bosses := preload("res://bosses.gd")
 const Suits := preload("res://suits.gd")
 const Pain := preload("res://pain.gd")
 const Meals := preload("res://meals.gd")
+const Floats := preload("res://floats.gd")
 const Wash := preload("res://wash.gd")
 const Bath := preload("res://bath.gd")
 const Dishes := preload("res://dishes.gd")           # блюда с пользой
@@ -6398,6 +6399,7 @@ func _draw_marks() -> void:
 		parkour.draw_top(self, c)
 	torch.draw_top(self, c)
 	# подсказка у цели
+	var hints: Array = []
 	if mode == "play" and not hero.dead and hero.steal == null and hero.pick == null and hero.trade == null and hero.hide == null and hero.faint_t <= 0.0:
 		var tg := {} if Meals.seated() else _interact_target(true)
 		var lines: Array = []
@@ -6416,7 +6418,8 @@ func _draw_marks() -> void:
 			lines.append([sp, hero.pos.y + 34.0])   # под ногами: не закрывает листовку
 		for line in lines:
 			var w := ThemeDB.fallback_font.get_string_size(line[0], HORIZONTAL_ALIGNMENT_LEFT, -1, 17).x
-			c.draw_rect(Rect2(hero.pos.x - w / 2.0 - 8, line[1] - 18, w + 16, 25), Color(0, 0, 0, 0.7))
+			hints.append(Rect2(hero.pos.x - w / 2.0 - 8, line[1] - 18, w + 16, 25))
+			c.draw_rect(hints[-1], Color(0, 0, 0, 0.7))
 			c.draw_string(ThemeDB.fallback_font, Vector2(hero.pos.x - w / 2.0, line[1]), line[0], HORIZONTAL_ALIGNMENT_LEFT, -1, 17, Color("ffe9a0"))
 	# взлом замка
 	if hero.pick != null:
@@ -6440,10 +6443,7 @@ func _draw_marks() -> void:
 			c.draw_rect(Rect2(bp.x + 66, bp.y - 6, sw + 10, 22), Color(0, 0, 0, 0.7))
 			c.draw_string(ThemeDB.fallback_font, Vector2(bp.x + 71, bp.y + 10), stxt, HORIZONTAL_ALIGNMENT_LEFT, -1, 15, Color("7ee0a0") if stt != "смотрит!" else Color("ff8a7a"))
 	# всплывающие числа
-	for f in floaters:
-		var col: Color = f["col"]
-		col.a = clampf(f["t"] * 2.0, 0.0, 1.0)
-		c.draw_string(ThemeDB.fallback_font, f["pos"] + Vector2(-30, 0), f["text"], HORIZONTAL_ALIGNMENT_LEFT, -1, 22, col)
+	Floats.draw(c, floaters, hints)
 
 
 func _cone_edge(e: Enemy, half: float, rng: float) -> PackedVector2Array:

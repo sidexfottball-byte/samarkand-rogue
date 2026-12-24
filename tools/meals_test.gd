@@ -119,6 +119,15 @@ static func run(g) -> String:
 				g.houses._live(g, q, 0.05)
 		say.call("не заметили", not g.houses.raised, g.houses.folk.map(func(q): return snappedf(q.notice, 0.1)))
 		h.steal = null
+	# надписи о еде не ложатся на подсказку с клавишами
+	var tip := Rect2(400, 382, 200, 25)
+	var fl: Array = [{"text": "Шашлык: сытость +35", "pos": Vector2(450, 410)}, {"text": "+ Шашлык", "pos": Vector2(460, 390)}, {"text": "-12", "pos": Vector2(900, 400)}]
+	var ups: Array = g.Floats.lifts(fl, [tip])
+	for i in 2:
+		var b: Rect2 = g.Floats.box(fl[i])
+		b.position.y -= ups[i]
+		say.call("надпись %d на подсказке" % i, not b.intersects(tip))
+	say.call("стопка рассыпалась", ups[0] == ups[1] and ups[2] == 0.0, ups)
 	g.houses.leave(g)
 	g.Dishes.restore(null)
 	M.restore()

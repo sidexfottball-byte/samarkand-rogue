@@ -104,7 +104,8 @@ func _step(line: String) -> void:
 		"feast":     # feast id — вор ест это сейчас
 			g._eat(w[1], false)
 		"stand": g.hero.face = deg_to_rad(float(w[1]))
-		"rob": g.Bath.risk = w[1] == "1"      # rob 1 — к узелку вора подойдут
+		"thief": g.Bath.risk = w[1] == "1"      # thief 1 — к узелку вора подойдут
+		"pack": g.pause.store_food(g, w[1], false)      # pack id — еда в сумку
 		"den": g.den.pos = _v(w[1])       # где вор стоит в логове
 		"set":
 			g.hero.set(w[1], str_to_var(w[2]))
