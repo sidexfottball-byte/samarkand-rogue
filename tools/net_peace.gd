@@ -183,7 +183,7 @@ func _roll() -> void:
 	rec = true
 	g.title_t = 0.0
 	Engine.time_scale = float(OS.get_environment("SLOW")) if OS.get_environment("SLOW") != "" else 0.5
-	while rec:
+	while rec and is_instance_valid(g):
 		t.root.warp_mouse(g.hero.pos + aim - g.cam)
 		await RenderingServer.frame_post_draw
 		if t.pics != "":
@@ -215,11 +215,8 @@ func film_host() -> void:
 	await t._key(KEY_J)
 	await t._wait(4.2)
 	print("NET_CUT rob ", int(Time.get_unix_time_from_system() * 1000))
-	for p in g.props:
-		if p.get("guests", false) and p.has("meal"):
-			h.pos = p["pos"] + Vector2(0, 44)
-			aim = Vector2(0, -80)
-			break
+	_reach_plate(h)
+	aim = Vector2(0, -80)
 	await t._until(func(): return not Meals.away(g, g.houses.plan.seats[0][0] * 48.0), 20.0)
 	await t._until(func(): return Meals.away(g, g.houses.plan.seats[0][0] * 48.0), 20.0)
 	await t._hold([KEY_J], 1.4)
@@ -240,13 +237,14 @@ func film_guest() -> void:
 	await _met("в чайхане")
 	aim = Vector2(-140, 0)
 	_roll()
-	await t._until(func(): return not g.net.with_friend() or g.net.ghost_at["place"] != g.net.Place.HOUSE, 120.0)
+	await t._until(func(): return not is_instance_valid(g) or not g.net.with_friend() or g.net.ghost_at["place"] != g.net.Place.HOUSE, 120.0)
 	await t._wait(2.0)
 	rec = false
 	await t._wait(0.2)
 
 
 func spear_host() -> void:
+	var h = g.hero
 	g.kits_own = ["sling", "my_spear"]
 	g.kit = "my_spear"
 	_into("tea", Vector2(0, -110))
@@ -259,7 +257,10 @@ func spear_host() -> void:
 	await t._wait(0.9)
 	_mouse(false)
 	await t._wait(2.0)
-	await t._hold([KEY_D], 1.35)
+	t._press(KEY_D, true)
+	await t._until(func(): return g.Javelin.out.is_empty() or h.pos.distance_to(g.Javelin.out["pos"]) < 42.0, 12.0)
+	t._press(KEY_D, false)
+	await t._wait(0.1)
 	await t._key(KEY_E)
 	await t._wait(1.2)
 	rec = false
@@ -272,6 +273,19 @@ func spear_guest() -> void:
 	await _met("в чайхане")
 	aim = Vector2(100, -60)
 	_roll()
-	await t._until(func(): return not g.net.with_friend(), 60.0)
+	await t._until(func(): return not is_instance_valid(g) or not g.net.with_friend(), 60.0)
 	rec = false
 	await t._wait(0.2)
+
+
+# встать туда, откуда рука тянется к блюду, а не к разговору рядом
+func _reach_plate(h) -> void:
+	for p in g.props:
+		if not p.get("guests", false) or not p.has("meal"):
+			continue
+		for d: Vector2 in [Vector2(0, 40), Vector2(24, 40), Vector2(-24, 40), Vector2(0, 30), Vector2(0, 52), Vector2(40, 34), Vector2(-40, 34)]:
+			h.pos = p["pos"] + d
+			var got: Dictionary = g._interact_target(true)
+			if not g._blocked(h.pos, 13.0) and got.get("type", "") == "prop" and is_same(got["obj"], p):
+				print("NET_PLATE ", d)
+				return
