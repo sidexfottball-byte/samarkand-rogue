@@ -810,7 +810,7 @@ func _on_pose(g, l: Letter) -> bool:
 	h.roll_t = roll[0]
 	h.dodge_duration = roll[1]
 	h.roll_dir = Vector2.from_angle(face)
-	if ghost_swings >= 0 and swung != ghost_swings and seen_by(g):
+	if ghost_swings >= 0 and swung != ghost_swings and seen_by(g) and not self.life.swing:      # у броска копья свой след
 		as_ghost(g, func():
 			g.fx.smear.hero(g, g._weapon_def(), h.spin)
 			g._sfx(g.ears.swing(g._weapon_def()), null, 0.0, 0.08))

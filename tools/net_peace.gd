@@ -257,6 +257,7 @@ func spear_host() -> void:
 	await t._wait(0.9)
 	_mouse(false)
 	await t._wait(2.0)
+	await t._hold([KEY_W], 0.22)
 	t._press(KEY_D, true)
 	await t._until(func(): return g.Javelin.out.is_empty() or h.pos.distance_to(g.Javelin.out["pos"]) < 42.0, 12.0)
 	t._press(KEY_D, false)
