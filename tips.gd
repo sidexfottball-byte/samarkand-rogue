@@ -16,23 +16,24 @@ const REST := 9.0            # тишина между советами
 const HOLD := 0.8
 # тема, клавиши, слова, картинка. Порядок — от срочного и лёгкого к сложному: из двух сразу берём верхний
 const LIST := {
-	"cut": ["КАНАТ", ["E"], "Стража на канате! Обруби его с края, пусть летят вниз.", "rope_ladder"],
+	"cut": ["КАНАТ", ["E"], "Стража на канате! Обруби его с края, пусть летят вниз.", "rope"],
 	"coins": ["ПОГОНЯ", ["Z"], "Брось горсть монет: толпа загородит страже дорогу.", "coin"],
-	"rope": ["КАНАТ", ["A", "D", "ПКМ"], "С правой кнопкой бегом, но можно сорваться. Пробел: спрыгнуть.", "rope_ladder"],
+	"rope": ["КАНАТ", ["A", "D", "ПКМ"], "С правой кнопкой бегом, но можно сорваться. Пробел: спрыгнуть.", "rope"],
 	"tent": ["НАВЕС", ["ПРОБЕЛ"], "Внизу навес: прыгай, он подбросит. Пробел у полотна: ещё дальше.", "tent"],
 	"food": ["ГОЛОД", ["TAB"], "Лепёшки под сердцами тают. Поешь из сумки или купи на базаре.", "non"],
 	"water": ["ЖАЖДА", ["E"], "Хочется пить. Колодец, фонтан и арык поят даром.", "well"],
 	"sack": ["КРАЖА", ["E"], "Краденое в мешке. Донеси домой или продай торговцу в другом месте.", "sack"],
 	"brand": ["КРАЖА", [], "На вещи клеймо мастера: торговец её узнает. Лучше донеси домой.", "sack"],
 	"poster": ["РОЗЫСК", ["E"], "Это твой плакат. Сорви, и награда за голову упадёт. Не при страже!", "poster"],
-	"mask": ["РОЗЫСК", ["X"], "За голову дают награду. На ночное дело закрой лицо платком: ищут слабее.", "poster"],
-	"robe": ["МАСКИРОВКА", ["E"], "Стащи халат с верёвки: издали стража тебя не узнает.", "linered"],
+	"mask": ["РОЗЫСК", ["X"], "За голову дают награду. Ночью закрой лицо платком: розыск вырастет меньше.", "poster"],
+	"robe": ["МАСКИРОВКА", ["E"], "Стащи халат с верёвки: издали стража тебя не узнает.", "robe"],
 	"wall": ["ПАРКУР", ["ПКМ"], "Беги вдоль стены и держи правую кнопку: пробежишь прямо по ней.", ""],
-	"ladder": ["КАНАТ", ["E"], "Канат ведёт на другую крышу. Стража лезет по нему медленно.", "rope_ladder"],
+	"ladder": ["КАНАТ", ["E"], "Канат ведёт на другую крышу. Стража лезет по нему медленно.", "rope"],
+	"perch": ["НАВЕС", ["E"], "Залезь на площадку: с неё прыгают по навесам, с одного на другой.", "tent"],
 	"hatch": ["ЛОВУШКИ", ["E"], "Старый лаз. Внизу ловушки и провалы, а на дне слабое место босса.", "hatch"],
 	"vault": ["ЛОВУШКИ", ["ПРОБЕЛ"], "Сначала посмотри, потом иди. Пробел у края: прыжок. Повис: Пробел ещё раз.", "hatch"],
 	"node": ["МАТЕРИАЛ", ["E"], "Из этого строят дом. На себе унесёшь {cap}, с ослом больше.", "b:poplar"],
-	"haul": ["МАТЕРИАЛ", [], "Неси {where}, там он ляжет на склад. Поймают по дороге, отберут.", "b:planks"],
+	"haul": ["МАТЕРИАЛ", [], "Неси {where}, там он ляжет на склад. Поймают по дороге, отберут.", "b:boards"],
 	"lot": ["СВОЙ ДВОР", ["E"], "Двор продаётся. Здесь встанут твой дом, лавка и огород.", "b:sign"],
 	"build": ["СТРОЙКА", ["B"], "Это твоя земля. Открой стройку: в разделе 1 лежат готовые комнаты.", "b:face:brick_wall"],
 	"trade": ["ЛАВКА", ["B", "3"], "Поставь прилавок: краденое будут покупать у тебя, и дороже.", "b:counter"],
@@ -146,7 +147,7 @@ func update(g, dt: float) -> void:
 			look = 0.1
 			_scan(g)
 		var p = spot(g, now) if _free(g, now in HOT) else null
-		lost = 0.0 if p != null else lost + dt
+		lost = 0.0 if p != null else lost + dt * (1.0 if _free(g, now in HOT) else 5.0)
 		if p != null:
 			at = p
 		if t > LIFE:
@@ -217,11 +218,22 @@ func _scan(g) -> void:
 		if p["taken"] or p["kind"] == "deco":
 			continue
 		var d: float = h.distance_to(p["pos"])
-		if d > NEAR:
+		if d > NEAR or not _seen(g, h, p["pos"]):
 			continue
 		for k in [p["kind"], p["name"]]:
+			if k == "rope_ladder" and p.get("label", "") == "Залезть на площадку":
+				k = "perch"
 			if not _near.has(k) or _near[k][0] > d:
 				_near[k] = [d, p["pos"]]
+
+
+# за стеной не считается
+static func _seen(g, from: Vector2, to: Vector2) -> bool:
+	var n := int(from.distance_to(to) / 20.0)
+	for k in range(1, n - 1):
+		if g._blocked(from.lerp(to, float(k) / n), 4.0):
+			return false
+	return true
 
 
 func _by(k: String, up := 96.0):
@@ -273,6 +285,8 @@ func spot(g, id: String):
 			return Vector2.INF if now == id else null
 		"ladder":
 			return _by("rope_ladder", 150.0)
+		"perch":
+			return _by("perch", 150.0)
 		"hatch":
 			return _by("vault_hatch", 60.0)
 		"vault":
@@ -335,7 +349,8 @@ func did(g, id: String) -> bool:
 		"mask": return g.Mask.on
 		"robe": return g.Robe.on != ""
 		"wall": return g.wall_known > 0 or g.Leaps.Walls.on(h) and float(h.leap.get("dist", 0.0)) > 60.0
-		"ladder": return h.rope != null
+		"ladder": return h.rope != null and not h.rope["r"].get("perch", false)
+		"perch": return h.rope != null and h.rope["r"].get("perch", false)
 		"hatch": return g.Vaults.on(g)
 		"vault": return not g.Vaults.got.is_empty() or h.ride != null and h.ride.get("how", "") == "hang"
 		"node": return _load(g) > 0
@@ -409,10 +424,19 @@ func card(g, c: CanvasItem, id: String, show: float, done: bool, hold := 0.0, to
 
 func _icon(g, c: CanvasItem, name: String, box: Rect2) -> void:
 	if name == "poster":
-		g.bounty.paper(c, box.get_center() + Vector2(0, 2), g.bounty.gold, 0.6)
+		g.bounty.paper(c, box.get_center() + Vector2(0, 2), maxi(1, g.bounty.gold), 0.86)
+		return
+	if name == "robe":
+		var art: Texture2D = g.Robe.Art.line("linered", true, 0, 5.0)
+		var part := Rect2(art.get_width() * 0.5 - art.get_height() * 0.42, art.get_height() * 0.08, art.get_height() * 0.84, art.get_height() * 0.78)
+		c.draw_texture_rect_region(art, box, part)
 		return
 	var tx: Texture2D = null
-	if name == "":
+	if name == "rope":
+		tx = Pix.detailed("rig:hero:right:tight", 2)
+		c.draw_line(box.position + Vector2(0, 42), Vector2(box.end.x, box.position.y + 42), Color("20192c"), 5.0)
+		c.draw_line(box.position + Vector2(0, 42), Vector2(box.end.x, box.position.y + 42), Color("e0c890"), 2.0)
+	elif name == "":
 		# вор бежит по стене
 		tx = Pix.detailed("rig:hero:right:wallrun_r", 2)
 	elif name.begins_with("b:"):

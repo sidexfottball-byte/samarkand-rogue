@@ -118,6 +118,15 @@ func _step(line: String) -> void:
 			g._enter_lair()
 			g.story["fence"] = w[2] if w.size() > 2 else ""
 			g._story_play(w[1])
+		"teach":     # teach [совет,совет] — новичок после уроков: советы включены, перечисленные он уже знает
+			g.tutor.enabled = true
+			g.tutor.done = true
+			g.tutor.tips = load("res://tips.gd").new()
+			g.tutor.tips.rest = 1.0
+			g.wall_known = 1
+			g.hunger = 90.0
+			g.Needs.water = 90.0
+			for id in (w[1].split(",") if w.size() > 1 else PackedStringArray()): g.tutor.tips.known[id] = true
 		"stand": g.hero.face = deg_to_rad(float(w[1]))
 		"thief": g.Bath.risk = w[1] == "1"      # thief 1 — к узелку вора подойдут
 		"anger": g.Scandal.now["t"] = 99.0      # терпение у обиженного кончилось

@@ -156,7 +156,7 @@ static func run(game) -> Array:
 	_ok("прочёл", T.known.has("food"), T.read)
 	# по одному и с передышкой
 	T = load("res://tips.gd").new()
-	T.known = {"wall": true, "ladder": true, "robe": true, "node": true, "lot": true, "poster": true, "stone": true, "smith": true, "mask": true, "hatch": true}
+	T.known = {"wall": true, "ladder": true, "robe": true, "node": true, "lot": true, "poster": true, "stone": true, "smith": true, "mask": true, "hatch": true, "perch": true}
 	T.rest = 0.0
 	g.tutor.tips = T
 	g.hunger = 20.0
