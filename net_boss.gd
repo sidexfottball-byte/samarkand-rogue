@@ -342,6 +342,8 @@ func follow(g, e, dt: float) -> void:
 	_walk(e, 0, dt)
 	e.state = "chase"
 	var F: Dictionary = g.Bosses.F
+	if F["step"] == "warm" and F["beam"] != -1.0:
+		e.face = F["beam"]
 	if F["step"] == "beam" and F["beam"] != -1.0:      # между письмами луч ведём сами, иначе он прыгает
 		F["beam"] += dt * F.get("turn", 0.0) * (1.25 if F["phase"] == 1 else 1.7)
 		e.face = F["beam"]
