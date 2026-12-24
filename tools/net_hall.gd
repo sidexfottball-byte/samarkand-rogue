@@ -192,7 +192,7 @@ const SHOTS := {
 		"guest": "arm mace; aim 0,-120; key W .2; key D .6; wait 1.4; key A .4; hit .5; hit .5; hit .6; wait .8; key D .6; wait .8; key W .6; aim -120,-40; hit .5; hit .5; wait .8; key S .5; wait 2.0"},
 	"registan": {"hp": 14, "host": "arm sabre; aim 0,-120; key W .4; key A .5; wait 1.4; hit .35; hit .35; hit .35; key A .5; wait .8; key D .6; wait 1.0; hit .35; hit .35; wait 2.4",
 		"guest": "arm mace; aim -120,-60; key W .4; key D .8; wait 1.4; key A .5; hit .5; hit .5; wait .6; hit .5; hit .5; wait .5; key D .5; wait 2.8"},
-	"palace": {"hp": 19, "host": "arm sabre; aim 0,-120; key W .4; key A .5; wait 1.0; hit .35; hit .35; hit .35; key A .5; wait 1.4; key D .6; wait .8; hit .35; hit .35; wait 1.2; key W .4; hit .35; hit .35; wait 2.6",
+	"palace": {"hp": 11, "host": "arm sabre; aim 0,-120; key W .4; key A .5; wait 1.0; hit .35; hit .35; hit .35; key A .5; wait 1.4; key D .6; wait .8; hit .35; hit .35; wait 1.2; key W .4; hit .35; hit .35; wait 2.6",
 		"guest": "arm mace; aim -120,-60; key W .4; key D .8; wait 1.2; key A .5; hit .5; hit .5; wait .8; hit .5; hit .5; wait .5; key D .5; wait 1.4; key W .3; hit .5; hit .5; wait 2.2"},
 	"observatory": {"hp": 16, "host": "arm sabre; aim 0,-120; key W .4; key A .6; wait 5.4; key D .5; wait 1.2; key W .4; hit .35; hit .35; wait 1.6",
 		"guest": "arm mace; aim -60,-120; key W .3; key D .9; wait 5.0; key A .5; wait 1.4; key W .4; hit .5; hit .5; wait 1.4"}}
