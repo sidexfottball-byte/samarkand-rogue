@@ -204,7 +204,7 @@ const FIGHT := {
 }
 # что друг обязан увидеть: сколько разных ударов и какие супер-удары
 const WANT := {"sabre": [3, ["ring"]], "twin": [3, ["dash"]], "mace": [3, ["quake"]], "whip": [3, ["lasso", "crack"]], "kisten": [3, ["hurl"]], "flail": [0, ["ring"]], "claws": [3, []],
-	"axe": [3, ["one"]], "spear": [1, ["line"]], "bow": [2, ["fire"]], "matchlock": [1, ["fire"]]}
+	"axe": [3, ["one"]], "spear": [1, []], "bow": [2, ["fire"]], "matchlock": [1, ["fire"]]}
 
 
 func fight_host() -> void:
@@ -227,7 +227,9 @@ func fight_guest() -> void:
 	var red := [0.0]
 	var blush := [0.0]
 	var full := {}
+	var flew := [false]          # полный замах копья это бросок (net_life.gd)
 	await watch(48.0, func():
+		if not g.net.life.spear.is_empty(): flew[0] = true
 		var h = g.net.ghost
 		if h.weapon != null or g.net.ghost_at.has("kit"):
 			g.net.as_ghost(g, func():
@@ -245,6 +247,7 @@ func fight_guest() -> void:
 		for what in WANT[id][1]:
 			t._ok("%s_%s" % [id, what], did.has(what), did)
 		t._ok("%s_charge" % id, full.has(id) or id == "matchlock", full)
+	t._ok("spear_flew", flew[0])
 	t._ok("kick_seen", did.has("kick"), did)
 	t._ok("hurt_seen", did.has("hurt") and blush[0] > 0.0, did)
 	t._ok("not_my_pain", red[0] == 0.0, red)
