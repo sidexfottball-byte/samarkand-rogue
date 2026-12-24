@@ -10884,7 +10884,7 @@ func _jail_free(msg: String, escaped: bool) -> void:
 	if escaped:
 		heat += 2
 		bounty.escaped()
-		Dwellers.tell(self, "Из зиндана кто-то сбежал! Надзиратель клянётся, что не спал.")
+		Dwellers.tell(self, "Из зиндана кто-то сбежал! Надзиратель говорит, что не спал.")
 		msg += _give_back()
 	seized = {}
 	_save()
