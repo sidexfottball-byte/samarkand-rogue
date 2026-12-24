@@ -420,6 +420,7 @@ class Hero:
 	var moving := false
 	var step_dir := Vector2.ZERO
 	var gait := 0.0
+	var show := {}          # друг по сети: движение, кадр и вещь в руках (net_show.gd)
 	var sneaking := false
 	var kb := Vector2.ZERO
 	var step_t := 0.0
@@ -6656,20 +6657,13 @@ func _brush(at: Vector2) -> float:
 	return signf(d.x + 0.01) * 9.0 * (1.0 - absf(d.x) / 44.0) if hero.moving and absf(d.x) < 44.0 and absf(d.y) < 30.0 else 0.0
 
 
-func _draw_hero() -> void:
+# движение и кадр: их же уносит письмо другу (net_show.gd)
+func _hero_pose(style: String) -> Array:
 	var h := hero
-	var c := world
-	if h.hide != null:
-		return   # вор в укрытии: рисуется вместе с бочкой или фонтаном (_draw_hide_hero)
-	if GolemRide.on(h):
-		return   # на голове голема: рисуется вместе с ним (golem_ride.gd)
-	if h.ride != null and h.ride.get("how", "") == "hang":
-		Vaults.draw_hang(self)      # висит на краю или на перекладине
-		return
-	var style := _hero_style()
+	if net.swapped and net.show.rules(h):
+		return net.show.pose(h)
 	var anim := "idle"
 	var frame := 0
-	var face := h.face
 	if h.dead:
 		anim = "die"
 		frame = 0 if h.dead_t < 0.15 else (1 if h.dead_t < 0.45 else 2)
@@ -6725,7 +6719,7 @@ func _draw_hero() -> void:
 	elif h.eat_t > 0.0:
 		anim = "eat"
 		frame = int(h.t * 5.0) % 2
-		if Meals.on() and Pix.Hero3D.on and not net.swapped:
+		if Meals.on() and Pix.Hero3D.on:
 			anim = Meals.hero_anim()
 			frame = Meals.beat()
 	elif h.moving:
@@ -6737,6 +6731,24 @@ func _draw_hero() -> void:
 		if not h.sneaking and style.begins_with("hero"):
 			anim = "breathe"
 			frame = int(h.t*5)%16
+	return [anim, frame]
+
+
+func _draw_hero() -> void:
+	var h := hero
+	var c := world
+	if h.hide != null:
+		return   # вор в укрытии: рисуется вместе с бочкой или фонтаном (_draw_hide_hero)
+	if GolemRide.on(h):
+		return   # на голове голема: рисуется вместе с ним (golem_ride.gd)
+	if h.ride != null and h.ride.get("how", "") == "hang":
+		Vaults.draw_hang(self)      # висит на краю или на перекладине
+		return
+	var style := _hero_style()
+	var face := h.face
+	var act := _hero_pose(style)
+	var anim: String = act[0]
+	var frame: int = act[1]
 	var mod := Color.WHITE
 	if h.flash > 0.0:
 		mod = Color(1.6, 0.6, 0.6)
@@ -6768,8 +6780,9 @@ func _draw_hero() -> void:
 	var rest_spear: bool = h.atk_t <= 0.0 and Feats.id(self) in ["spear", "my_spear"] and h.carry == null
 	var behind: bool = back_view or rest_spear
 	var dining: bool = anim in ["dine", "sup", "gnaw"]      # руки заняты едой
-	if dining and back_view:
-		Meals.food(self, c, style, anim, frame, face, h.pos, Meals.now["id"], Meals.now["t"] / Meals.now["total"])
+	var dish: Array = net.show.dish(self) if dining else []
+	if not dish.is_empty() and back_view:
+		Meals.food(self, c, style, anim, frame, face, h.pos, dish[0], dish[1])
 	if not dining and not h.dead and h.roll_t <= 0.0 and h.cover_t <= 0.0:
 		Combos.draw(self, false)
 		Feats.Art.hold_left(self, false)
@@ -6814,8 +6827,8 @@ func _draw_hero() -> void:
 		Combos.draw(self, true)
 		Feats.Art.hold_left(self, true)
 	if dining:
-		if not back_view:
-			Meals.food(self, c, style, anim if motion.is_zero_approx() else "upper_" + anim, frame, face, h.pos, Meals.now["id"], Meals.now["t"] / Meals.now["total"])
+		if not back_view and not dish.is_empty():
+			Meals.food(self, c, style, anim if motion.is_zero_approx() else "upper_" + anim, frame, face, h.pos, dish[0], dish[1])
 	elif not behind and not h.dead and h.roll_t <= 0.0:
 		_draw_hero_weapon()
 		_draw_hero_hold()
@@ -6872,12 +6885,12 @@ func _side_ang(face: float, a: float) -> float:
 
 func _prime_phase() -> float:
 	var w: Dictionary = WEAPONS.scatter
-	return clampf(1.0-hero.atk_cd/(w.cd-w.dur),0,1)
+	return net.show.phase(hero) if net.swapped else clampf(1.0-hero.atk_cd/(w.cd-w.dur),0,1)
 
 
 func _span_phase() -> float:
 	var w: Dictionary = WEAPONS.crossbow
-	return clampf(1.0-hero.atk_cd/(w.cd-w.dur),0,1)
+	return net.show.phase(hero) if net.swapped else clampf(1.0-hero.atk_cd/(w.cd-w.dur),0,1)
 
 
 func _bolt(tip: Vector2, axis: Vector2):
@@ -8692,7 +8705,7 @@ func _draw_civ_mark(e: Enemy) -> void:
 # что вор держит в руках: краденая ценность или взятое оружие
 func _reload_phase() -> float:
 	var w: Dictionary = WEAPONS.matchlock
-	return clampf(1.0-hero.atk_cd/(w.cd-w.dur),0,1)
+	return net.show.phase(hero) if net.swapped else clampf(1.0-hero.atk_cd/(w.cd-w.dur),0,1)
 
 
 func _fire_angle(face: float, aim: float, t: float) -> float:
