@@ -253,6 +253,8 @@ static func run(game) -> String:
 	seed(5)
 	g.hero.pets = []
 	_arcs()
+	g._new_run()
+	g.mode = "play"
 	_looks()
 	g._new_run()
 	g.mode = "play"
