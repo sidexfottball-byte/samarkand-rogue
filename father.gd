@@ -42,9 +42,10 @@ static func scene_(g, F: Dictionary, dt: float) -> void:
 	F["at_t"] = F.get("at_t", 0.0) + dt
 	if act in ["talk", "fade"]:      # опускается сбоку, а не спиной к нам
 		var side := 1.0 if h.pos.x >= at(F).x else -1.0
-		var to: Vector2 = at(F) + Vector2(50.0 * side, 12)
+		var to: Vector2 = at(F) + Vector2(58.0 * side, 12)
 		if h.pos.distance_to(to) > 3.0:
 			h.pos = g._slide(h.pos, (to - h.pos).limit_length(150.0 * dt), 12.0)
+	if act in ["talk", "fade", "still"] and knees(g):
 		h.face = (at(F) - h.pos).angle()
 	match act:
 		"crack":
@@ -195,7 +196,7 @@ static func _walker(g, c: CanvasItem, p: Vector2, o: float, camel := false) -> v
 	c.draw_set_transform(p, 0.0, Vector2(1.0, 0.3))
 	c.draw_circle(Vector2.ZERO, 22.0, Color(0, 0, 0, 0.3 * o))
 	c.draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
-	g._spr_rig_on(c, g._hero_style(), 0.0, "stride", int(g.time * 9.0) % 12, p, 3, o)
+	g._spr_rig_on(c, g._hero_style(), 0.0, "stride", int(g.time * 7.0) % 12, p, 3, o)
 	if camel:
 		Mob.draw(c, "camel", "walk", int(g.time * 8.0), p + Vector2(-86, 2), Vector2.RIGHT, Color(1, 1, 1, o), true, 1.1)
 
@@ -249,7 +250,7 @@ static func draw_road(g, c: CanvasItem, r: Rect2, k: int, o: float) -> void:
 			for q in 18:
 				c.draw_rect(Rect2(r.position + Vector2(fposmod(q * 47.0 + 5.0 * sin(t * 0.7 + q), 296.0), fposmod(q * 31.0 - t * 5.0, 290.0)), Vector2(2, 2)), Color(1, 0.9, 0.7, 0.4 * o))
 		1:      # пески, снег, море: каждая страна по три секунды
-			var u := fmod(t, 9.0) / 3.0
+			var u := fmod(maxf(0.0, t - float(g.scene.get("page_at", 0.0) if g.scene != null else 0.0)), 9.0) / 3.0
 			var n := int(u)
 			_land(g, c, r, n, o)
 			var fade := smoothstep(0.86, 1.0, u - n)
@@ -261,8 +262,10 @@ static func draw_road(g, c: CanvasItem, r: Rect2, k: int, o: float) -> void:
 			_ridge(c, r, 214, 26, 170, 30.0, Color(Color("141a2e"), o))
 			c.draw_rect(Rect2(r.position + Vector2(0, 226), Vector2(r.size.x, 74)), Color(Color("2a2430"), o))
 			var f := r.position + Vector2(178, 262)
+			c.draw_set_transform(f, 0.0, Vector2(1.0, 0.44))      # свет ложится на землю и не вылезает за рамку
 			for q in 5:
-				c.draw_circle(f, 78.0 - q * 14.0, Color(1.0, 0.55, 0.2, (0.05 + 0.01 * sin(t * 9.0 + q)) * o))
+				c.draw_circle(Vector2.ZERO, 82.0 - q * 14.0, Color(1.0, 0.55, 0.2, (0.07 + 0.01 * sin(t * 9.0 + q)) * o))
+			c.draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 			c.draw_line(f + Vector2(-20, 6), f + Vector2(18, -2), Color(Color("4a2c1a"), o), 6.0)
 			c.draw_line(f + Vector2(-16, -3), f + Vector2(20, 7), Color(Color("5e3a22"), o), 6.0)
 			for q in 7:
