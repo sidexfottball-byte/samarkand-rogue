@@ -500,6 +500,7 @@ static func _turn(g, e) -> void:
 			_call_men(g, 2, "bandit", "dagger")
 		"observatory":
 			word = "Небо, упади!"
+			F["howls"] = true
 		"palace":
 			word = "Стража! Щиты!" if F["phase"] == 2 else "Теперь ты увидишь Зулмат, тьму."
 			if F["phase"] == 2:
@@ -765,7 +766,8 @@ static func _stargazer(g, e, dt: float, to: Vector2) -> void:
 				p["kind"] = "use"
 	match F["step"]:
 		"walk":
-			_go(g, e, at(g, 11.0, 5.6), 140.0, dt)
+			if _go(g, e, at(g, 11.0, 5.6), 140.0, dt):
+				e.moving = false
 			e.face = to.angle()
 			if F["st"] > 0.9:
 				F["n"] += 1
@@ -787,11 +789,13 @@ static func _stargazer(g, e, dt: float, to: Vector2) -> void:
 							g.shake = 0.15})
 					_to("stars")
 		"warm":      # тонкий луч показывает, откуда пойдёт
+			e.face = F["beam"]
 			if F["st"] > 0.8:
 				_to("beam")
 		"beam":
 			F["beam"] += dt * F["turn"] * (1.25 if F["phase"] == 1 else 1.7)
 			var d := Vector2.from_angle(F["beam"])
+			e.face = F["beam"]
 			if inside({"kind": "line", "at": e.pos + d * 34.0, "dir": d, "len": 900.0, "wide": 26.0}, g.hero.pos) and g._los(e.pos, g.hero.pos) and g.Leaps.lift(g.hero) < 24.0 and g.hero.inv_t <= 0.0 and not g.Suits.fireproof(g):
 				g._hurt_hero(1, e.pos)
 			for p in g.props:
@@ -1320,18 +1324,21 @@ static func draw_high(g, c: CanvasItem) -> void:
 	if F["key"] == "observatory" and F["step"] in ["warm", "beam"] and F["beam"] != -1.0:
 		var d := Vector2.from_angle(F["beam"])
 		var from: Vector2 = e.pos + Vector2(0, -40) + d * 20.0
+		var owl: bool = Looks.on("observatory")
+		if owl:      # голова опущена к самому полу: луч идёт прямо из глаз
+			from = Looks.eyes(e, F["beam"])
 		var far := 900.0
 		for k in range(2, 60):      # до стены или столба
 			var p: Vector2 = e.pos + d * k * 16.0
 			if g._blocked(p, 3.0) or not g._los(e.pos, p):
 				far = k * 16.0
 				break
-		var b: Vector2 = from + d * far
+		var b: Vector2 = from + d * far if not owl else e.pos + d * far + Vector2(0, -24)
 		var past: Array = F.get_or_add("past", [])
 		if F["step"] == "warm":
 			past.clear()
 		elif past.is_empty() or (past[-1][1] as Vector2).distance_to(b) > 1.0:
-			past.append([from + d * 14.0, b])
+			past.append([from + d * 14.0 if not owl else from.lerp(b, 0.12), b])
 			if past.size() > 26:
 				past.pop_front()
 		Arcs.glow(c, past)
@@ -1342,6 +1349,9 @@ static func draw_high(g, c: CanvasItem) -> void:
 			c.draw_line(from, b, Color(1.0, 0.8, 0.4, 0.7), 14.0)
 			c.draw_line(from, b, Color(1, 1, 0.9), 5.0)
 			c.draw_circle(b, 16.0 + 4.0 * sin(g.time * 30.0), Color(1.0, 0.8, 0.4, 0.6))
+			if owl:
+				c.draw_circle(from, 17.0 + 2.0 * sin(g.time * 26.0), Color(1.0, 0.85, 0.45, 0.45))
+				c.draw_circle(from, 8.0, Color(1, 1, 0.9, 0.9))
 	if F["key"] == "palace":
 		var a: Vector2 = F["lamp_at"]
 		var up: float = lerpf(-250.0, 0.0, F["lamp_up"])

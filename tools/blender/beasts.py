@@ -128,4 +128,83 @@ def hound(anim, t, k, n):
         d = unit(v3(.42 * q + swing * .8, -.15, -1)); e = o + v3(q * 1.7, -.8, -5); line([e, e + d * 8.0], .8, GOLD * (1 - .08 * abs(q)), GEAR, n=6); f = e + d * 7.4; line([f, f + v3(2.4, 0, .3)], .75, GOLD, GEAR, n=5); f = e + d * 5.4; line([f, f + v3(1.8, 0, .2)], .7, GOLD, GEAR, n=5); m.ball(e + d * .3, (1.7, .8, 1.7), GOLD, GEAR, n=6)
     return m
 
+# ---------- Звездочёт: сова, на крыльях ночное небо, глаза как две луны ----------
+NIGHT, DUSK, VIOLET, MIST, SILVER, MOON, CRATER = map(rgb, ("141938", "28306a", "33225c", "7476b8", "d2d0ec", "fff6dc", "dcc690"))
+STAR = (HOT, v3(.86, .93, 1.0), HOT, v3(1, .98, .9))
+
+def owl(anim, t, k, n):
+    a = 2 * pi * k / max(1, n); m = Mesh(); line = lambda p, r, c, part, **kw: m.tube(p, r if isinstance(r, (list, tuple)) else [r] * len(p), c, part, n=kw.pop("n", 9), **kw)
+    # поза: высота, наклон тела, раскрытие крыльев, взмах вверх, поворот и наклон головы, глаза: 0 смотрит, 1 полыхает, веки
+    z, lean, open_, up, turn, nod, blaze, lid, legs = 0.0, .04, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0
+    if anim == "idle": turn = .5 * sin(a); z = .5 * sin(a); lid = 1.0 if k == n - 1 else 0.0
+    elif anim == "fly": z = 11 + 3.5 * sin(a + 2.2); open_ = 1.0; up = .95 * sin(a); lean = .34; nod = -.28; legs = 1.0
+    elif anim == "glare": open_ = .62 + .04 * sin(a); up = .10 + .05 * sin(a); lean = .95; nod = .06; blaze = 1.0; z = -5 + .4 * sin(2 * a)
+    elif anim == "call": u = ease(t * 2.2) if n > 4 else 1; open_ = float(.25 + .75 * u); up = float(-.4 + 1.25 * u + .06 * sin(3 * a)); nod = float(-.55 * u); lean = float(.04 - .12 * u); z = float(2 * u)
+    elif anim == "dizzy": open_ = .5; up = -.95 + .05 * sin(a); lean = .30 + .05 * sin(a); turn = .55 * sin(a); nod = .35; lid = .55; z = -3
+    elif anim == "lie": open_ = .10; up = -.6; lean = .62 + .02 * sin(a); nod = .75; lid = 1.0; z = -7 + .4 * sin(a)
+    lift = max(0.0, z) if anim == "fly" else 0.0; O = v3(0, 0, 14 + z); Rb = rx(lean); at = lambda x, f, h: O + Rb @ v3(-x, -f, h - 14)
+    # лапы
+    for s, part in ((1, LEG_R), (-1, LEG_L)):
+        hip = at(s * 6.5, 0, 15); foot = v3(-s * 7.0, -1.5 if not legs else 7, 2.0 + lift * (.9 if legs else 0)); line([hip, foot + v3(0, 0, 3.5)], [6.2, 3.4], tone(DUSK, -.1), part, n=11)
+        for x, f in ((-2.6, 4.6), (0, 5.8), (2.6, 4.6), (0, -4.4)): p = foot + v3(x, -f * (1 if not legs else .4), -.2 if not legs else -3); line([foot + v3(0, 0, 1.6), p], [1.9, 1.3], GOLD * .9, part, n=7); line([p, p + v3(x * .35, -f * .8, -1.6)], [1.5, .2], rgb("1c1828"), GEAR, n=6)
+    # хвост веером
+    for q in (-2, -1, 0, 1, 2): b = at(q * 1.6, -9, 15); line([b, b + Rb @ v3(-q * 3.6, 9, -11)], [3.4, 3.0], NIGHT if q % 2 else DUSK, body.TAIL if q % 2 else SASH, n=8, flat=.4)
+    # тело яйцом и грудь чешуёй из перьев
+    m.tube([at(0, 0, 8), at(0, .5, 14), at(0, 1.2, 24), at(0, .8, 34), at(0, 0, 42), at(0, -.4, 48)], [8.0, 13.6, 16.4, 15.8, 13.0, 9.0], np.array([NIGHT, NIGHT, DUSK, DUSK, DUSK, DUSK]), TORSO, side=Rb @ v3(1, 0, 0), n=26, flat=.88)
+    for i, h in enumerate(np.linspace(41, 13, 8)):
+        w = np.interp(h, [10, 16, 26, 36, 44], [8.6, 13.6, 15.4, 14.0, 10.5]); cnt = 7 if i % 2 else 6
+        for q in range(cnt):
+            b = (q - (cnt - 1) / 2) * .27; c = (SILVER, MIST, MIST, SILVER)[(q + i) % 4] if abs(b) < .75 else MIST
+            m.ball(at((w + .4) * sin(b), (w * .88 + 1.3) * cos(b) * 1.0, h), (2.5, 1.2, 3.3), tone(c, -.04 * i), GEAR if (q + i) % 2 else SCALE, Rb @ rz(-b) @ rx(.25), 7)
+    for i, h in enumerate(np.linspace(44, 15, 9)):                    # спина и бока: перо на перо
+        w = np.interp(h, [10, 16, 26, 36, 44], [8.6, 13.8, 15.8, 15.0, 11.5]); cnt = 9 if i % 2 else 8
+        for q in range(cnt): b = pi + (q - (cnt - 1) / 2) * .36; m.ball(at((w + .3) * sin(b), (w * .88 + .4) * cos(b), h), (3.3, 1.3, 4.2), (tone(DUSK, .10), NIGHT, tone(VIOLET, .06))[(q * 2 + i) % 3], GEAR if (q + i) % 2 else SCALE, Rb @ rz(-b) @ rx(.22), 7)
+    # крылья
+    for s in (1, -1):
+        o = open_; A, B = ARM_R if s > 0 else ARM_L, SASH if s > 0 else HAIRS; ang = up * 1.0
+        sh = at(s * 13.0, -1.5, 40); fold_e, fold_w = at(s * 18.4, -3, 27), at(s * 17.0, 4.5, 39); r1 = v3(-s * cos(.35 + ang * .8), .10, sin(.35 + ang * .8)); r2 = v3(-s * cos(.10 + ang * 1.1), .04, sin(.10 + ang * 1.1))
+        el = fold_e * (1 - o) + (sh + r1 * 21) * o; wr = fold_w * (1 - o) + (el + r2 * 24) * o; N = 13
+        for i in range(N):
+            u = i / (N - 1); base = el * (1 - min(1, u * 1.5)) + wr * min(1, u * 1.5) if u < .667 else wr
+            th = mix(-1.62, .28, u ** 1.15) + ang * (.55 + .45 * u); wide = v3(-s * cos(th), .22 - .1 * u, sin(th)); shut = unit(v3(-s * (.10 - .16 * u), .30 - .22 * u, -1))
+            d = unit(shut * (1 - o) + wide * o) if o < .98 else unit(wide); L = mix(26, 43, u) * mix(.80, 1, o) * (1 if u < .9 else .92) * mix(.92 if u > .5 else .8, 1, o); nrm = unit(np.cross(d, v3(-s * .2, 1, .15) if o < .3 else v3(0, 1, .12))); side = nrm
+            cols = [tone(DUSK, .06), DUSK, NIGHT, tone(VIOLET, -.1), tone(VIOLET, .10)]; P = [base + d * L * q for q in (0, .25, .55, .85, 1.0)]; lay = v3(0, .5 * (i % 2) - .2 * i * (1 - o), 0)
+            m.tube([p + lay for p in P], [3.4, 4.3, 4.3, 3.6, 1.4], np.array(cols), A if i % 2 else B, side=side, n=9, flat=.28)
+            back = unit(np.cross(d, side))
+            for w, q in enumerate((.42, .66, .86)):
+                if (i * 2 + w * 3) % 5 in (0, 1, 3) and (o > .3 or w > 0):
+                    rr = (1.05, .75, .9, .7)[(i + w) % 4]
+                    for g in (1, -1): m.ball(base + d * L * q + lay + side * (1.4 * ((i + w) % 3 - 1)) + back * g * 1.35, (rr, rr, rr), STAR[(i + w) % 4], GLOW, n=5)
+        line([sh, el, wr], [6.4, 5.4, 4.2], tone(DUSK, .10), A, n=11)
+        for q in range(7): p = sh * (1 - q / 6) + el * (q / 6) if q < 4 else el * (1 - (q - 3) / 3) + wr * ((q - 3) / 3); m.ball(p + v3(0, -3.6 if o < .5 else -3.0, -1.6), (3.1, 1.6, 3.6), tone(MIST, -.25 - .05 * (q % 2)), GEAR, n=7)
+        if o > .8:                                                    # месяц на изнанке крыла
+            c = el * .45 + wr * .55 + v3(-s * 2, 0, -13); 
+            for g in (1, -1): line([c + v3(5.0 * cos(b) * s, g * 2.4, 5.0 * sin(b)) for b in np.linspace(.9, 5.0, 11)], [.3, .9, 1.4, 1.8, 2.0, 2.1, 2.0, 1.8, 1.4, .9, .3], HOT, GLOW, n=6, cap=False)
+    # медальон-астролябия на цепочке
+    c = at(0, 15.6, 32); line([at(9 * sin(q), 13.4 * cos(q) + .8, 45 - 11 * cos(q) ** 2) for q in np.linspace(-1.2, 1.2, 13)], .55, GOLD, HAT, n=5)
+    line([c + Rb @ v3(4.2 * cos(q), -.8, 4.2 * sin(q)) for q in np.linspace(0, 2 * pi, 19)], .95, GOLD, HAT, cap=False, n=6); m.ball(c, (2.9, .9, 2.9), rgb("2a6f8f"), HAT, Rb, 9); line([c + Rb @ v3(-3, -1.4, -2), c + Rb @ v3(3, -1.4, 2.4)], .5, GOLD, HAT, n=5)
+    # голова: диск лица, две луны, клюв, перья-рога
+    hc = at(0, 3.0, 55); Rk = Rb @ rx(-lean) @ rz(turn) @ rx(nod); hp = lambda x, f, h: hc + Rk @ v3(-x, -f, h)
+    m.ball(at(0, .5, 47), (12.0, 11.0, 7.0), tone(MIST, -.3), SASH, Rb, 12); m.ball(hc, (15.6, 13.6, 13.4), DUSK, HEAD, Rk, 18)
+    for i, h in enumerate((11.5, 7.5, 3.0, -1.5, -6.0)):
+        w = (7.2, 11.8, 14.6, 15.4, 14.2)[i]; cnt = (5, 7, 9, 10, 9)[i]
+        for q in range(cnt): b = pi + (q - (cnt - 1) / 2) * (2 * pi * .66 / max(1, cnt - 1)); m.ball(hp((w + .2) * sin(b), (w * .87 + .2) * cos(b), h), (3.1, 1.2, 3.4), (NIGHT, tone(DUSK, .10), DUSK)[(q + i * 2) % 3], GEAR if (q + i) % 2 else SCALE, Rk @ rz(-b) @ rx(.2 + .1 * (2 - i)), 6)
+    for s in (1, -1):
+        Rf = Rk @ rz(s * .36); d = Rf @ v3(0, -1, 0); c = hp(s * 6.1, 9.4, -.6)
+        m.ball(c, (8.7, 3.0, 9.2), tone(VIOLET, -.2), HAIRS, Rf, 13); m.ball(c + d * .9, (7.8, 2.9, 8.3), SILVER, HEAD, Rf, 13)
+        for q in np.linspace(0, 2 * pi, 12, endpoint=False): line([c + d * 3.0 + Rf @ v3(5.4 * cos(q), 0, 5.8 * sin(q)), c + d * 2.0 + Rf @ v3(7.6 * cos(q), 0, 8.0 * sin(q))], [.5, .7], tone(MIST, -.05), GEAR, n=4)
+        e = c + d * 2.2; big = 5.1 + .5 * blaze; m.ball(e, (big + .9, 2.4, big + .9), INK, HAIRS, Rf, 12)
+        if lid < 1:
+            m.ball(e + d * 1.0, (big, 2.5, big * (1 - lid)), HOT if blaze else MOON, GLOW, Rf, 12)
+            if not blaze and not lid: m.ball(e + d * 3.3 + Rf @ v3(s * .4, 0, 0), (1.7, .7, 2.0), INK, GLOW, Rf, 7); [m.ball(e + d * 3.1 + Rf @ v3(x, 0, y), (r, .6, r), CRATER, GLOW, Rf, 5) for x, y, r in ((2.8, 1.8, .9), (-2.6, -2.2, 1.1), (-2.2, 2.4, .7))]
+            if blaze: m.ball(e + d * 2.0, (3.2, 2.2, 3.2), v3(1, 1, .96), GLOW, Rf, 9)
+        else: line([e + d * 2.4 + Rf @ v3(x, 0, -1.6 + .05 * x * x), e + d * 2.4 + Rf @ v3(x + 1.6, 0, -1.6 + .05 * (x + 1.6) ** 2)] if False else [e + d * 2.6 + Rf @ v3(x, 0, -1.8 + .10 * x * x) for x in np.linspace(-4, 4, 7)], .7, INK, GEAR, n=5)
+        line([hp(s * 1.2, 13.6, 3.2), hp(s * 6.0, 12.0, 7.6), hp(s * 11.5, 7.2, 12.4), hp(s * 17.5, 1.0, 21.0 - 6 * (lid if anim in ("dizzy", "lie") else 0))], [2.2, 3.4, 3.6, .3], np.array([SILVER, MIST, DUSK, NIGHT]), HAT, n=9)
+        line([hp(s * 1.0, 15.4, 1.6), hp(s * 5.6, 14.8, 5.4), hp(s * 12.2, 10.2, 8.2)], [1.6, 2.6, 1.8], NIGHT, HAIRS, n=8)      # насупленная бровь режет глаз сверху
+        line([hp(s * 8, 5, 11), hp(s * 13, 0, 17.5)], [3.4, .3], NIGHT, HAIRS, n=8)
+    line([hp(0, 13.2, 1.4), hp(0, 16.6, -1.2), hp(0, 16.4, -5.4)], [2.6, 2.4, .3], np.array([GOLD, GOLD * .95, rgb("8a5a24")]), GEAR, n=9)
+    return m
+
+SCALE = 13
+OWL = {"idle": 8, "fly": 8, "glare": 6, "call": 8, "dizzy": 6, "lie": 4}
 MOVES = {"idle": 8, "walk": 12, "run": 8, "aim": 4, "swipe": 9, "bite": 9, "howl": 8, "dizzy": 6, "sniff": 6, "lie": 6}
