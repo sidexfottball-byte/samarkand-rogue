@@ -3397,7 +3397,7 @@ func _update_play(dt: float) -> void:
 	Guild.input(self, dt)
 	Orchard.input(self)
 	_update_hero(dt)
-	if not Lines.tick(self) and not Vaults.catch(self):
+	if not Acro.tick(self) and not Lines.tick(self) and not Vaults.catch(self):
 		parkour.update(self)
 	torch.update(self, dt)
 	Road.tick(self, dt)

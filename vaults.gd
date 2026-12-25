@@ -3,7 +3,7 @@ extends RefCounted
 # Приз на дне — слабость одного из пяти боссов (bosses.gd): с ней его берут хитростью.
 #   Пробел у края провала — прыжок. Далёкий край или перекладина — вор повисает, Пробел ещё раз — лезет или прыгает дальше.
 #   Ошибся — минус сердце, но не последнее, и снова у начала комнаты.
-# Комнаты набраны буквами, 9 строк. '.' пол, '#' стена, 'o' провал, 'S' отсюда начинают снова, '1'–'3' шипы по очереди,
+# Комнаты набраны буквами, 9 строк; комната может уходить и глубже вниз (shaft), остальным под неё подложится стена. '.' пол, '#' стена, 'o' провал, 'S' отсюда начинают снова, '1'–'3' шипы по очереди,
 # 'X' пресс, 'b' маятник над полом, 'd' над плитой, 'p' над провалом, 'c' плита сыплется, 'B' перекладина, 'q'…'Q' шар,
 # 'L' рычаг, 'G' решётка, 'W' камень, 'P' плита под камень, 'E' свет, 'M' зеркало, 'C' кристалл, '=' канат над провалом, 'r' канат под маятником, 'H' перекладина, на ней качаются (swing.gd), 'h' гнилая, 'J' на цепях, 'O' столб (pole.gd), 'x' чужой знак, 'y' верный, 'R' образец.
 const TS := 48.0
@@ -203,6 +203,25 @@ const ROOMS := {
 		"..oooooooxxooooooyyooo..",
 		"########################",
 		"########################"],
+	"shaft": [
+		"#################",
+		"#################",
+		"......####.......",
+		"......####.......",
+		"S.....####.......",
+		"..#...####...#...",
+		"###ooo####ooo####",
+		"###oooo##oooo####",
+		"###oooo##oooo####",
+		"###ooo####ooo####",
+		"##oooo####oooo###",
+		"##oooo####oooo###",
+		"###ooo####ooo####",
+		"###...####...####",
+		"###...S...S..####",
+		"###...S......####",
+		"#################",
+		"#################"],
 	"line": [
 		"##################",
 		"##################",
@@ -239,7 +258,7 @@ const SETS := {
 	"bazaar": {"name": "Подвал менялы", "rooms": ["spikes", "leaps", "line", "swings", "lever"], "at": Vector2(15.2, 36.6), "item": "book", "what": "Двойная книга менялы", "tip": "В ней видно, как Абдулла-бай обсчитывал своих нукеров. Покажи её им."},
 	"registan": {"name": "Ход под площадью", "rooms": ["blades", "weight", "poles", "lineblades", "crush"], "at": Vector2(9.0, 29.4), "item": "order", "what": "Приказ с печатью эмира", "tip": "Начальник стражи не спорит с печатью. Покажи ему приказ."},
 	"slums": {"name": "Нора атамана", "rooms": ["crumb", "line", "bars", "rotbars", "signs"], "at": Vector2(56.0, 36.6), "item": "share", "what": "Утаённая доля", "tip": "Атаман прятал её от своей шайки. Покажи её разбойникам."},
-	"observatory": {"name": "Подземный круг", "rooms": ["mirrors", "barblades", "moons"], "at": Vector2(23.0, 34.0), "item": "lens", "what": "Кривая линза", "tip": "Поставь её в прибор звездочёта, и луч ударит по нему самому."},
+	"observatory": {"name": "Подземный круг", "rooms": ["mirrors", "barblades", "shaft", "moons"], "at": Vector2(23.0, 34.0), "item": "lens", "what": "Кривая линза", "tip": "Поставь её в прибор звездочёта, и луч ударит по нему самому."},
 	"palace": {"name": "Ход под троном", "rooms": ["crushpikes", "bladecrumb", "deepmirrors", "lineblades"], "at": Vector2(10.0, 15.4), "item": "hook", "what": "Крюк от люстры", "tip": "Им отпирают лебёдку над троном. Дождись, пока Зулмат-бек встанет под люстрой."},
 }
 const LOOK := {
@@ -278,14 +297,15 @@ static func data() -> Dictionary:
 # вся полоса одной картинкой из букв: комнаты через стену с проходом
 static func rows(key: String) -> Array:
 	var out := []
-	for y in ROWS:
-		out.append("")
 	var list: Array = SETS[key]["rooms"] + ["end"]
+	for y in list.map(func(r): return ROOMS[r].size()).max():
+		out.append("")
 	for k in list.size():
-		for y in ROWS:
+		var room: Array = ROOMS[list[k]]
+		for y in out.size():
 			if k > 0:
 				out[y] += "." if y in DOOR else "#"
-			out[y] += String(ROOMS[list[k]][y])
+			out[y] += String(room[y]) if y < room.size() else "#".repeat(String(room[0]).length())
 	return out
 
 
@@ -305,7 +325,7 @@ static func boxes(key: String) -> Array:
 	var w := String(map[0]).length()
 	var used := {}
 	var out := []
-	for y in ROWS:
+	for y in map.size():
 		for x in w:
 			if map[y][x] in ["#", "R"] or used.has(Vector2i(x, y)):
 				continue
@@ -313,7 +333,7 @@ static func boxes(key: String) -> Array:
 			while x + ww < w and not map[y][x + ww] in ["#", "R"] and not used.has(Vector2i(x + ww, y)):
 				ww += 1
 			var hh := 1
-			while y + hh < ROWS and range(ww).all(func(i): return not map[y + hh][x + i] in ["#", "R"] and not used.has(Vector2i(x + i, y + hh))):
+			while y + hh < map.size() and range(ww).all(func(i): return not map[y + hh][x + i] in ["#", "R"] and not used.has(Vector2i(x + i, y + hh))):
 				hh += 1
 			for j in hh:
 				for i in ww:
@@ -362,7 +382,7 @@ static func enter(g) -> void:
 	run = {"key": key, "map": map, "starts": starts(key), "t": 0.0, "room": -1, "pits": {}, "spikes": [], "blades": [], "press": [], "crumbs": {}, "signs": {}, "bars": [], "balls": [],
 		"levers": [], "gates": {}, "blocks": [], "plates": [], "mirrors": [], "lights": [], "gems": [], "beam": [], "open": {}, "stand": Vector2.ZERO, "push": 0.0, "hush": 0.0}
 	Acro.clear()
-	for y in ROWS:
+	for y in map.size():
 		for x in String(map[y]).length():
 			_cell(g, map[y][x], x, y)
 	_presses()
@@ -624,7 +644,7 @@ static func catch(g) -> bool:
 	if not on(g):
 		return false
 	var h = g.hero
-	if Acro.tick(g) or h.ride != null:
+	if h.ride != null:
 		return true
 	if h.roll_t > 0.0 and h.leap.has("grab") and Leaps.u(h) > 0.78:
 		var w: Dictionary = h.leap["grab"]
@@ -702,7 +722,7 @@ static func fail(g, from: Vector2) -> void:
 static func _room(g, k: int) -> void:
 	run["room"] = k
 	var x0: int = run["starts"][k]
-	for y in ROWS:
+	for y: int in run["map"].size():
 		if run["map"][y][x0] == "S":
 			g.parkour.safe = at(g, x0 + 0.6, y + 0.5)
 
@@ -765,9 +785,12 @@ static func update(g, dt: float) -> void:
 	var k := _room_of(cell.x)
 	if k != run["room"] and k < run["starts"].size() and cell.x >= run["starts"][k]:
 		_room(g, k)
-	elif cell.x >= 0 and cell.y >= 0 and cell.y < ROWS and cell.x < String(run["map"][0]).length() and cell.x > run["starts"][k] and run["map"][cell.y][cell.x] != "#":
+	elif cell.x >= 0 and cell.y >= 0 and cell.y < run["map"].size() and cell.x < String(run["map"][0]).length() and cell.x > run["starts"][k] and run["map"][cell.y][cell.x] != "#":
 		# вторая метка посреди комнаты
-		for x in range(run["starts"][k] + 1, cell.x + 1):
+		if cell.y >= ROWS:
+			if run["map"][cell.y][cell.x] == "S":
+				g.parkour.safe = at(g, cell.x + 0.5, cell.y + 0.5)
+		for x in range(run["starts"][k] + 1, cell.x + 1) if cell.y < ROWS else []:
 			if run["map"][4][x] == "S":
 				g.parkour.safe = at(g, x + 0.5, 4.5)
 	var low: bool = h.ride == null and Leaps.lift(h) < 24.0
@@ -818,7 +841,7 @@ static func blade_at(b: Dictionary, t: float) -> Vector2:
 # соседние клетки X — один пресс на всю высоту прохода
 static func _presses() -> void:
 	var seen := {}
-	for y in ROWS:
+	for y: int in run["map"].size():
 		for x in String(run["map"][y]).length():
 			if run["map"][y][x] != "X" or seen.has(x):
 				continue
@@ -986,7 +1009,7 @@ static func _answer(k: int) -> Dictionary:
 	var list := []
 	var from := Vector2i(-1, -1)
 	var gem := Vector2i(-1, -1)
-	for y in ROWS:
+	for y: int in run["map"].size():
 		for x in String(run["map"][y]).length():
 			if _room_of(x) == k:
 				match run["map"][y][x]:
@@ -1015,7 +1038,7 @@ static func _trace(from: Vector2i, how: Dictionary) -> Array:
 	var c := from
 	for n in 60:
 		c += dir
-		if c.y < 0 or c.y >= ROWS or c.x < 0 or c.x >= String(run["map"][0]).length() or run["map"][c.y][c.x] in ["#", "R", "G"]:
+		if c.y < 0 or c.y >= run["map"].size() or c.x < 0 or c.x >= String(run["map"][0]).length() or run["map"][c.y][c.x] in ["#", "R", "G"]:
 			path.append(c - dir)
 			return path
 		if how.has(c):

@@ -65,12 +65,14 @@ static func poles(game, x0: int, most := 2400) -> bool:
 		var want: Vector2 = V.at(g, x0 + q[0].x, q[0].y)
 		var next: Vector2 = V.at(g, x0 + q[1].x, q[1].y)
 		var ok := false
+		var flew := false
 		for k in most:
 			var h = g.hero
-			g.inp["wall"] = true
+			g.inp["wall"] = not flew
 			g.inp["move"] = Vector2.RIGHT
 			if g.Acro.on(h) and h.ride.get("good", false) and h.ride["mark"]["at"].distance_to(want) < 62.0:
 				g.inp["wall"] = false
+				flew = true
 			_tick()
 			if h.ride == null and h.roll_t <= 0.0 and h.pos.distance_to(want) < 70.0:
 				ok = true
@@ -93,6 +95,51 @@ static func poles(game, x0: int, most := 2400) -> bool:
 	_tick(50)
 	_still()
 	return _loc().x > x0 + 21.5 and g.hero.hp == 6
+
+
+# дойти шагом до точки в клетках комнаты
+static func _walk(to: Vector2) -> void:
+	g.inp["wall"] = false
+	var goal: Vector2 = V.at(g, to.x, to.y)
+	for k in 240:
+		if g.hero.pos.distance_to(goal) < 5.0:
+			break
+		g.inp["move"] = g.hero.pos.direction_to(goal)
+		_tick()
+	g.inp["move"] = Vector2.ZERO
+	_tick(2)
+
+
+# бежит по стене и у ниши перепрыгивает на другую: сперва вниз, потом вверх
+static func shaft(game, x0: int) -> bool:
+	g = game
+	V = g.Vaults
+	var h = g.hero
+	for leg in [[Vector2(3.6, 4.4), Vector2(3.32, 5.3), 8.7, 13.2, Vector2.DOWN], [Vector2(10.6, 14.6), Vector2(10.32, 13.6), 9.8, 5.7, Vector2.UP]]:
+		_walk(Vector2(x0, 0) + leg[0])
+		_walk(Vector2(x0, 0) + leg[1])
+		g.inp["wall"] = true
+		g.inp["throw"] = true
+		g.inp["move"] = leg[4]
+		var jumped := 0
+		for k in 400:
+			var y := _loc().y
+			var there: bool = (y - leg[2]) * leg[4].y > 0.0
+			if there and jumped == 0 and g.Leaps.Walls.on(h):
+				g.inp["roll"] = true
+				jumped = 1
+			_tick()
+			if (y - leg[3]) * leg[4].y > 0.0 and h.ride == null and not g.parkour.at(h.pos):
+				break
+		_still()
+		_tick(30)
+		if h.hp < 6 or g.parkour.at(h.pos) or (_loc().y - leg[3]) * leg[4].y < -0.6:
+			_ok("колодец", false, [leg[4], _loc() - Vector2(x0, 0), h.hp, jumped])
+			return false
+	_walk(Vector2(x0 + 11.5, 4.4))
+	_walk(Vector2(x0 + 14.5, 4.4))
+	_walk(Vector2(x0 + 15.5, 4.5))
+	return h.hp == 6
 
 
 static func _start(key: String, room: String) -> int:
@@ -210,6 +257,53 @@ static func _pole() -> void:
 	_tick(3)
 
 
+static func _hop() -> void:
+	var h = g.hero
+	var x0 := _start("observatory", "shaft")
+	_ok("колодец прошёл", shaft(g, x0), _loc() - Vector2(x0, 0))
+	# одним Пробелом туда и обратно, без клавиш
+	h.hp = 6
+	h.pos = V.at(g, x0 + 3.28, 5.4)
+	g.inp["wall"] = true
+	g.inp["throw"] = true
+	g.inp["move"] = Vector2.DOWN
+	for k in 60:
+		_tick()
+		if g.Leaps.Walls.on(h) and _loc().y > 6.4:
+			break
+	_ok("на стене", g.Leaps.Walls.on(h), _loc() - Vector2(x0, 0))
+	g.inp["move"] = Vector2.ZERO
+	var sides := []
+	for k in 200:
+		if k == 0 or g.Acro.on(h) and h.ride["t"] > 0.25 and sides.size() < 4:
+			g.inp["roll"] = true
+		_tick()
+		if g.Acro.on(h) and (sides.is_empty() or sides[-1] != h.ride["n"].x):
+			sides.append(h.ride["n"].x)
+	_ok("туда и обратно", sides.size() >= 2 and sides[0] == -1.0 and sides[1] == 1.0, sides)
+	_still()
+	_tick(150)
+	h.hp = 6
+	# держится недолго и сползает в яму
+	h.pos = V.at(g, x0 + 3.28, 5.4)
+	g.inp["wall"] = true
+	g.inp["throw"] = true
+	g.inp["move"] = Vector2.DOWN
+	for k in 60:
+		_tick()
+		if g.Leaps.Walls.on(h) and _loc().y > 8.6:
+			break
+	g.inp["roll"] = true
+	g.inp["move"] = Vector2.ZERO
+	_tick(40)
+	_ok("держится", g.Acro.on(h) and h.ride["n"].x == -1.0, _loc() - Vector2(x0, 0))
+	_tick(200)
+	_ok("сполз", h.hp == 5 and h.ride == null, h.hp)
+	_still()
+	g.houses.leave(g)
+	_tick(3)
+
+
 static func run(game) -> String:
 	g = game
 	V = g.Vaults
@@ -229,5 +323,6 @@ static func run(game) -> String:
 	g.hero.pets = []
 	_swing()
 	_pole()
+	_hop()
 	V.restore(null)
 	return "ONLY acro ok=%s %s" % [bad.is_empty(), JSON.stringify(bad)]

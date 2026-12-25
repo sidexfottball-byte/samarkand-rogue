@@ -72,7 +72,7 @@ static func tick(g) -> bool:
 	if best == null:
 		return false
 	var dir := Vector2(signf(best["at"].x - h.pos.x), 0)
-	if not range(1, 8).any(func(k): return g.parkour.at(h.pos + dir * k * 9.0)):      # до края ещё идти
+	if not range(1, 12).any(func(k): return g.parkour.at(h.pos + dir * k * 9.0)):      # до края ещё идти
 		return false
 	g.Acro.leap_to(g, h.pos.direction_to(best["at"]), best["at"] - dir * LONG * sin(0.25), "swing", {"b": best, "side": dir})
 	return true

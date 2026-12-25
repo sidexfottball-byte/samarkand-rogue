@@ -49,7 +49,7 @@ static func tick(g, dt: float) -> void:
 # Пробел на земле. true — вышло сальто или прыжок от стены, false — обычный перекат
 static func press(g, move: Vector2, aim: Vector2) -> bool:
 	var h = g.hero
-	if g.Siab.press(g, move):
+	if g.Siab.press(g, move) or g.Acro.Hop.from_ground(g, move):
 		return true
 	if g.Vaults.gap(g, move.normalized() if move.length() >= 0.1 else Vector2.from_angle(h.face)):
 		return true

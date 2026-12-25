@@ -12,7 +12,7 @@ const SLOW := 3.4              # с такой скоростью закружи
 const FAST := 5.0              # и до такой разгонится
 const FLING := 205.0
 const NEAR := 40.0
-const REACH := 200.0
+const REACH := 240.0
 
 static var list: Array = []
 
@@ -52,7 +52,7 @@ static func tick(g) -> bool:
 	if best == null:
 		return false
 	var dir: Vector2 = h.pos.direction_to(best["at"])
-	if not range(1, 8).any(func(k): return g.parkour.at(h.pos + dir * k * 9.0)):
+	if not range(1, 12).any(func(k): return g.parkour.at(h.pos + dir * k * 9.0)):
 		return false
 	g.Acro.leap_to(g, dir, best["at"] - dir * ROUND, "pole", {"b": best})
 	return true

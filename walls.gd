@@ -44,6 +44,8 @@ static func _solid(g, p: Vector2, n: Vector2, deep: float) -> bool:
 static func tick(g, dt: float) -> bool:
 	var h = g.hero
 	h.chain_t = maxf(0.0, h.chain_t - dt)
+	if h.roll_t <= 0.0 and h.ride == null and g.Acro.tick(g):      # рядом перекладина или столб: за них хватается раньше, чем побежит по стене
+		return true
 	if not g.inp.get("wall", false):
 		h.grip = false
 	if not h.grip or h.ward_on or h.roll_t > 0.0 or h.atk_t > 0.0 or h.numb_t > 0.0 or h.breath < LEAST or g.hero_drag != null or h.carry != null:
@@ -156,6 +158,8 @@ static func off(g) -> void:
 	var h = g.hero
 	var l: Dictionary = h.leap
 	var n: Vector2 = l["n"]
+	if g.Acro.Hop.press(g, n, l["t"]):      # напротив другая стена: на неё
+		return
 	var move: Vector2 = g.inp["move"].normalized()
 	var dir: Vector2 = (n + l["t"] * 0.75).normalized()
 	if move.dot(n) > 0.2:

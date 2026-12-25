@@ -195,6 +195,8 @@ static func _room(name: String, x0: int) -> void:
 			good = _go(at.call(wide - 4.6, 5.35), 500) and _right(x0 + wide - 1.5, 4.5)
 		"swings", "rotbars":
 			good = preload("res://tools/acro_test.gd").bars(g, x0 + wide - 1.5)
+		"shaft":
+			good = preload("res://tools/acro_test.gd").shaft(g, x0)
 		"poles":
 			good = preload("res://tools/acro_test.gd").poles(g, x0)
 		_:
@@ -221,7 +223,7 @@ static func run(game) -> String:
 	var h = g.hero
 	h.pets = []
 	for name in V.ROOMS:
-		_ok("строки " + name, V.ROOMS[name].size() == 9 and V.ROOMS[name].all(func(r): return String(r).length() == String(V.ROOMS[name][0]).length()))
+		_ok("строки " + name, V.ROOMS[name].size() >= 9 and V.ROOMS[name].all(func(r): return String(r).length() == String(V.ROOMS[name][0]).length()))
 	for key in V.SETS:
 		# лаз стоит в городе
 		var town = g.town
