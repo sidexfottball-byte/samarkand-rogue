@@ -325,4 +325,4 @@ static func run(game) -> String:
 	_pole()
 	_hop()
 	V.restore(null)
-	return "ONLY acro ok=%s %s" % [bad.is_empty(), JSON.stringify(bad)]
+	return "acro ok=%s %s" % [bad.is_empty(), JSON.stringify(bad)]
