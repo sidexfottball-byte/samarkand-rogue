@@ -152,9 +152,7 @@ func guest() -> void:
 	await t._until(func(): return _men(q).any(func(e): return e.job["rope"]["phase"] == R.Phase.WALK), 14.0)
 	await t._key(KEY_E)
 	t._ok("обрубил", await t._until(func(): return q["cut"], 3.0))
-	await t._wait(3.0)
-	await t._until(func(): return g.hero.rope == null and g.hero.roll_t <= 0.0, 8.0)      # на медленной машине ещё в прыжке
-	await t._wait(0.3)
+	await t._wait(1.2)      # дольше нельзя: через три секунды вор сам слезает со столба
 	# с крыши на навесы
 	var row := _tents(q)
 	row[1]["n"] = g.Tents.MOST
