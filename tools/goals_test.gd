@@ -36,6 +36,7 @@ static func _goals() -> void:
 	g.runes.restore({})
 	g.Vaults.restore(null)
 	g.Bosses.restore(null)
+	g.Sneaks.restore(null)
 	G.restore(null)
 	for q in g.Supply.LIST:      # огород свои тоже (supply_test)
 		G.paid.append(q["id"])
@@ -45,7 +46,7 @@ static func _goals() -> void:
 	_ok("first", G.now(g).get("id", "") == "deep" and _big().is_empty(), G.now(g))
 	for q in G.LIST:
 		var at: Vector2 = G.spot(g, q)
-		var key: String = "oldgrave" if not ":" in q["id"] else q["id"].get_slice(":", 1)
+		var key: String = "oldgrave" if not ":" in q["id"] else ("rich" if q["id"] == "sneak:feast" else q["id"].get_slice(":", 1))
 		_ok("spot_" + q["id"], Rect2(g.town.cell_off(key) * TS, Vector2(70, 50) * TS).has_point(at), at / TS)
 	var c: int = g.hero.coins
 	g.Way.been = true
@@ -55,7 +56,7 @@ static func _goals() -> void:
 	# не хочу эту: следующая, и так до «без целей», потом снова первая
 	G.turn(g)
 	_ok("other", G.now(g)["id"] == "dev")
-	for k in 11:
+	for k in 12:
 		G.turn(g)
 	_ok("none", G.now(g).is_empty() and G.pick == G.NONE, G.pick)
 	var d = JSON.parse_string(JSON.stringify(G.data()))

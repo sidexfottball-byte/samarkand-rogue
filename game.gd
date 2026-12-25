@@ -746,6 +746,7 @@ const Works := preload("res://works.gd")
 const Mask := preload("res://mask.gd")
 const Guild := preload("res://guild.gd")
 const Vaults := preload("res://vaults.gd")
+const Sneaks := preload("res://sneaks.gd")
 const Bosses := preload("res://bosses.gd")
 const Suits := preload("res://suits.gd")
 const Pain := preload("res://pain.gd")
@@ -857,6 +858,7 @@ func _ready() -> void:
 		Works.restore(null)
 		Guild.restore(null)
 		Vaults.restore(null)
+		Sneaks.restore(null)
 		Bosses.restore(null)
 		Suits.restore(null)
 		pause.Carry.restore(null)
@@ -1250,6 +1252,7 @@ func _apply_save(d: Dictionary) -> bool:
 	Works.restore(d.get("works", null))
 	Guild.restore(d.get("guild", null))
 	Vaults.restore(d.get("vaults", null))
+	Sneaks.restore(d.get("sneaks", null))
 	Bosses.restore(d.get("bosses", null))
 	Suits.restore(d.get("suits", null))
 	pause.Carry.restore(d.get("carry", null))
@@ -1279,7 +1282,7 @@ func _save() -> void:
 		return
 	if mode == "lair":
 		_remember_stock_hand()
-	var data := JSON.stringify({"streets": streets.data(), "houses": houses.data(), "tutor": tutor.data(), "bank": bank, "moved": true, "walls": wall_known, "own_purse": own_purse, "guests": guests, "runs": runs, "up": up, "day": daytime, "blades": blades_own, "scripts": scripts, "hunger": hunger, "clock": clock, "day_n": day_n, "furn": furn_stock, "rested": rested, "clothes": clothes_own, "worn": worn, "stash": stash, "heat": heat, "bounty": bounty.data(), "dress": dress.data(), "weak": Weak.data(), "mate": Mate.data(), "yard": Yard.data(), "works": Works.data(), "guild": Guild.data(), "vaults": Vaults.data(), "bosses": Bosses.data(), "suits": Suits.data(), "carry": pause.Carry.data(), "needs": Needs.data(), "dishes": Dishes.data(), "wash": Wash.data(), "bath": Bath.data(), "seized": seized, "museum": museum.data(), "hot_stock": hot_stock, "jail": jail, "pantry": pantry, "garden_day": garden_day, "pen": _pen_with_walkers(), "dest": dest, "first_out": first_out, "seen": places_seen, "name": hero_name, "story": story, "diff": difficulty, "kit": kit, "kits": kits_own, "inv": stock_inv, "inventory_hand": stock_hand, "larder": larder, "sling_start": true, "inspect": _inspect_data(), "smith": smithy.data(), "runes": runes.data(), "strangers": Strangers.data(), "fest": Fest.data(), "dwellers": Dwellers.data(), "guide": Guide.data(), "way": Way.data(), "ropes": Ropes.data(self), "goals": Goals.data(), "kin": Goals.Kin.data(), "supply": Supply.data(), "road": Road.data(), "talents": Talents.data(), "night": night.data()})
+	var data := JSON.stringify({"sneaks": Sneaks.data(), "streets": streets.data(), "houses": houses.data(), "tutor": tutor.data(), "bank": bank, "moved": true, "walls": wall_known, "own_purse": own_purse, "guests": guests, "runs": runs, "up": up, "day": daytime, "blades": blades_own, "scripts": scripts, "hunger": hunger, "clock": clock, "day_n": day_n, "furn": furn_stock, "rested": rested, "clothes": clothes_own, "worn": worn, "stash": stash, "heat": heat, "bounty": bounty.data(), "dress": dress.data(), "weak": Weak.data(), "mate": Mate.data(), "yard": Yard.data(), "works": Works.data(), "guild": Guild.data(), "vaults": Vaults.data(), "bosses": Bosses.data(), "suits": Suits.data(), "carry": pause.Carry.data(), "needs": Needs.data(), "dishes": Dishes.data(), "wash": Wash.data(), "bath": Bath.data(), "seized": seized, "museum": museum.data(), "hot_stock": hot_stock, "jail": jail, "pantry": pantry, "garden_day": garden_day, "pen": _pen_with_walkers(), "dest": dest, "first_out": first_out, "seen": places_seen, "name": hero_name, "story": story, "diff": difficulty, "kit": kit, "kits": kits_own, "inv": stock_inv, "inventory_hand": stock_hand, "larder": larder, "sling_start": true, "inspect": _inspect_data(), "smith": smithy.data(), "runes": runes.data(), "strangers": Strangers.data(), "fest": Fest.data(), "dwellers": Dwellers.data(), "guide": Guide.data(), "way": Way.data(), "ropes": Ropes.data(self), "goals": Goals.data(), "kin": Goals.Kin.data(), "supply": Supply.data(), "road": Road.data(), "talents": Talents.data(), "night": night.data()})
 	# пишем рядом и подменяем: свет погас посреди записи — старое сохранение цело
 	var f := FileAccess.open(save_path + ".new", FileAccess.WRITE)
 	if f == null:
@@ -4891,6 +4894,8 @@ func _interact_target(include_house := false) -> Dictionary:
 	var mate := Guide.near(self)
 	if mate.is_empty():
 		mate = Road.near(self)
+	if mate.is_empty():
+		mate = Sneaks.near(self)
 	if mate.is_empty():
 		mate = Masters.near(self)
 	if mate.is_empty():

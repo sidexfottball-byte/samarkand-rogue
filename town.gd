@@ -277,6 +277,7 @@ func _fill_cell(g, c: Dictionary) -> void:
 	preload("res://band.gd").fill(g, self, c)
 	preload("res://works.gd").fill(g, c["id"])
 	preload("res://vaults.gd").fill(g, c["id"])
+	preload("res://sneaks.gd").fill(g, c["id"])
 	preload("res://bosses.gd").fill(g, c["id"])
 	preload("res://ropes.gd").fill(g, c)
 	g.Road.fill(g, c)

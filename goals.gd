@@ -15,6 +15,7 @@ const LIST := [
 	{"id": "boss:bazaar", "text": "Победи менялу на Базаре", "pay": 80},
 	{"id": "vault:slums", "text": "Пройди старый лаз в Трущобах", "pay": 70},
 	{"id": "boss:slums", "text": "Победи атамана в Трущобах", "pay": 90},
+	{"id": "sneak:feast", "text": "Проберись ночью на пир к беку: Дома беков", "pay": 100},
 	{"id": "vault:registan", "text": "Пройди старый лаз на Регистане", "pay": 80},
 	{"id": "boss:registan", "text": "Победи начальника стражи на Регистане", "pay": 100},
 	{"id": "vault:observatory", "text": "Пройди старый лаз в Обсерватории", "pay": 90},
@@ -76,6 +77,8 @@ static func done(g, id: String) -> bool:
 		"rune": return not g.runes.body.is_empty() or g.runes.arms.values().any(func(a): return not a.is_empty())
 		"dev": return dev
 	var key := id.get_slice(":", 1)
+	if id.begins_with("sneak:"):
+		return g.Sneaks.got.has(key)
 	if id.begins_with("vault:"):
 		return Vaults.got.has(key)
 	return Bosses.beaten.has(key) or key == "palace" and String(g.story.get("ending", "")) != ""
@@ -150,7 +153,11 @@ static func spot(g, q: Dictionary) -> Vector2:
 		for s in Way.sights():
 			if s["key"] == key:
 				return Way._exact(g, s)
-	if key == "palace":
+	if id == "sneak:feast" or key == "palace":
+		var way: Vector2 = g.Sneaks.spot(g, "feast" if key == "feast" else "garden")
+		if way != Vector2.INF:
+			return way
+		key = "rich" if key == "feast" else key
 		return g.town.cell_of(key)["start"] * TS
 	for p in g.town.cell_of(key).get("props", []):
 		if p["name"] == "boss_gate":
@@ -177,7 +184,7 @@ static func draw(g, c: CanvasItem, f: Font, y: float) -> float:
 		var n := v.orthogonal()
 		c.draw_colored_polygon(PackedVector2Array([o + v * 13.0, o - v * 9.5 + n * 9.5, o - v * 5.0, o - v * 9.5 - n * 9.5]), Color(0.07, 0.05, 0.05, 0.85))
 		c.draw_colored_polygon(PackedVector2Array([o + v * 9.0, o - v * 6.0 + n * 6.0, o - v * 2.5, o - v * 6.0 - n * 6.0]), Color("ffcf4a"))
-	g._ink(c, f, Vector2(0, y), q["text"], HORIZONTAL_ALIGNMENT_RIGHT, 1222.0, 15, Color("ffcf4a"))
+	g._ink(c, f, Vector2(0, y), g.Sneaks.task(g) if g.Sneaks.on(g) else q["text"], HORIZONTAL_ALIGNMENT_RIGHT, 1222.0, 15, Color("ffcf4a"))
 	return y + 21.0
 
 

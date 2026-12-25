@@ -22,7 +22,7 @@ static func run(game) -> String:
 	City.bad = []
 	R = g.Road
 	g.save_path = "user://road_test.json"
-	for m in [g.Goals, g.Goals.Kin, g.Yard, g.Works, g.Way, g.Vaults, g.Bosses, g.Supply]:
+	for m in [g.Goals, g.Goals.Kin, g.Yard, g.Works, g.Way, g.Vaults, g.Bosses, g.Supply, g.Sneaks]:
 		m.restore(null)
 	g.smithy.restore({})
 	var story: Dictionary = g.story.duplicate(true)
@@ -39,7 +39,7 @@ static func run(game) -> String:
 	_saved()
 	g.story = story
 	R.restore(g, null)
-	for m in [g.Goals, g.Goals.Kin, g.Yard, g.Works, g.Way, g.Vaults, g.Bosses, g.Supply]:
+	for m in [g.Goals, g.Goals.Kin, g.Yard, g.Works, g.Way, g.Vaults, g.Bosses, g.Supply, g.Sneaks]:
 		m.restore(null)
 	g.smithy.restore({})
 	g.hero.letters = []
@@ -167,7 +167,8 @@ static func _rest() -> void:
 	g.Bosses.beaten = {"slums": "force", "registan": "force"}
 	R.tick(g, 0.1)
 	_ok("четвёртый шаг", R.step == 4 and g.Goals.now(g)["id"] == "road:loot:caravan", g.Goals.now(g))
-	for id in ["caravan", "village", "rich"]:
+	g.Sneaks.got["feast"] = g.day_n
+	for id in ["caravan", "village"]:
 		_ok("касса " + id, g.town.cell_of(id)["props"].any(func(p): return p["kind"] == "keychest"))
 		g._trophy(id)
 	g.Bosses.beaten["bazaar"] = "force"

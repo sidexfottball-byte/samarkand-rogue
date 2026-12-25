@@ -50,6 +50,7 @@ func draft(what: String, seed_n: int, work := "") -> void:
 		"roofs": _roofs()
 		"vault": _vault()
 		"boss": _hall()
+		"sneak": _quiet()
 	_settle()
 	def = {"rooms": rooms, "halls": halls, "carpets": [], "gate": Vector2i(-9, -9), "start": exit_at, "bell": Vector2(-9, -9), "brick": [], "pish": []}
 
@@ -152,6 +153,16 @@ func _hall() -> void:
 	_room(0, 0, 22, 12, load("res://bosses.gd").LIST[trade]["floor"])
 	halls.append([10, 12, 2, 1])
 	exit_at = Vector2(11.0, 12.72)
+
+
+# тихая вылазка: двор, сад и залы из sneaks.gd
+func _quiet() -> void:
+	var m: Dictionary = load("res://sneaks.gd").MAPS[trade]
+	for r in m["rooms"]:
+		_room(r[0], r[1], r[2], r[3], r[4], OPEN if r[5] else IN)
+	for r in m["halls"]:
+		halls.append(r.duplicate())
+	exit_at = m["exit"]
 
 
 # глиняный дом: одна комната с печью и, может быть, чулан или спальня
@@ -368,7 +379,7 @@ func build() -> void:
 func _paint() -> Image:
 	_busy.lock()
 	var N := F.T
-	var p: Dictionary = MINE if kind == "mine" else (LAIR if kind in ["guild", "roofs"] else (load("res://vaults.gd").LOOK[trade] if kind in ["vault", "boss"] else WALLS[kind]))
+	var p: Dictionary = MINE if kind == "mine" else (LAIR if kind in ["guild", "roofs"] else (load("res://vaults.gd").LOOK[trade] if kind in ["vault", "boss"] else WALLS["rich" if kind == "sneak" else kind]))
 	var im := Image.create(W * N, H * N, false, Image.FORMAT_RGBA8)
 	im.fill(p["void"])
 	if kind == "roofs":

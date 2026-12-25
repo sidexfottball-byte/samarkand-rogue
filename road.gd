@@ -18,7 +18,7 @@ const STEPS := [
 		"open": "О драке на Базаре говорит весь город, стража ушла туда разбираться."},
 	{"name": "Хозяева ночи", "cells": ["registan", "slums", "oldgrave"], "pay": 120, "do": ["deep", "boss:slums", "boss:registan"],
 		"open": "Соседи за тебя горой. Они увели стражу от ворот."},
-	{"name": "Большие дела", "cells": ["caravan", "village", "rich"], "pay": 160, "do": ["loot:caravan", "loot:village", "loot:rich", "boss:bazaar"],
+	{"name": "Большие дела", "cells": ["caravan", "village", "rich"], "pay": 160, "do": ["loot:caravan", "loot:village", "sneak:feast", "boss:bazaar"],
 		"open": "Начальника ночной стражи больше нет, и его люди разбежались от ворот."},
 	{"name": "Письмо матери", "cells": ["shahizinda", "gur", "bibi", "observatory", "koksaray"], "pay": 200, "do": ["letter:shahizinda", "letter:gur", "letter:bibi", "letter:observatory", "boss:observatory"],
 		"open": "Мирзо-домла показал страже старую печать. Старые места открыты."},
@@ -37,6 +37,7 @@ const TEXT := {
 	"loot:caravan": "Забери кассу караван-сарая",
 	"loot:village": "Забери кубышку старосты в Кишлаке",
 	"loot:rich": "Забери ларец бека в Домах беков",
+	"sneak:feast": "Проберись ночью на пир к беку: Дома беков",
 	"boss:bazaar": "Победи менялу на Базаре",
 	"letter:shahizinda": "Найди кусок письма в Шахи-Зинде, за плитами с дротиками",
 	"letter:gur": "Найди кусок письма в склепе Гур-Эмира",
@@ -103,6 +104,8 @@ static func done(g, id: String) -> bool:
 		return key in g.story["letters"]
 	if id.begins_with("vault:"):
 		return Vaults.got.has(key)
+	if id.begins_with("sneak:"):
+		return g.Sneaks.got.has(key)
 	if id.begins_with("boss:"):
 		return Bosses.beaten.has(key) or key == "palace" and String(g.story.get("ending", "")) != ""
 	match id:
@@ -168,6 +171,8 @@ static func early(g, id: String) -> bool:
 		return not open(g, g.Goals.Kin.LIST[k]["cell"]) or need != "" and not open(g, need)
 	if id == "farm:dig":
 		return step < 2
+	if id == "sneak:feast":
+		return not open(g, "rich") or step == 4
 	if id in ["deep", "rune", "dev"]:
 		return id in STEPS[step - 1]["do"] or not open(g, "oldgrave")
 	return id in STEPS[step - 1]["do"] or ":" in id and not id.begins_with("farm:") and not open(g, id.get_slice(":", 1))
