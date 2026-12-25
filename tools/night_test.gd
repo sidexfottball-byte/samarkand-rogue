@@ -85,6 +85,28 @@ static func _places() -> void:
 		var out: Vector2 = g.town.cell_of("home" if id != "home" else "bazaar")["start"] * TS
 		_ok("open_" + id, _way(g.town, c["start"] * TS, N.spot + Vector2(-24, 62)) and _way(g.town, out, N.spot + Vector2(-24, 62)))
 		_ok("goes_" + id, _until(func(): return N.dev.job["step"] == "stall", 900), [N.dev.job["step"], N.dev.pos / TS - c["org"]])
+		# пока ломает лавку, его можно ударить: и сбоку, и снизу
+		var hp0: int = N.dev.hp
+		var hits := 0
+		for side: Vector2 in [Vector2(-46, 6), Vector2(-20, 44), Vector2(40, 40), Vector2(-34, 34)]:
+			Fool._to(N.dev, "stall")
+			if g._blocked(N.dev.pos + side, 13.0) or g._prop_pen(N.dev.pos + side, 13.0) > 0.0: continue
+			City._put(N.dev.pos + side)
+			g.hero.atk_cd = 0.0
+			g.hero.atk_t = 0.0
+			g.inp["aim"] = N.dev.pos + Vector2(0, -20)
+			g.inp["attack"] = true
+			var was: int = N.dev.hp
+			for q in 40:
+				City._tick()
+				g.inp["attack"] = false
+				if N.dev.hp < was: break
+			hits += int(N.dev.hp < was)
+			Fool._to(N.dev, "stall")
+		_ok("hit_" + id, hits >= (1 if id == "mahalla" else 2), [hits, hp0, N.dev.hp])
+		N.dev.hp = 16
+		N.dev.job["cool"] = 9999.0
+		City._put(Night._free(g, N.spot + Vector2(120, 210)))
 		# стук за дырой: бежит, падает, лавка цела
 		N.dev.job["deaf"] = 0.0
 		var from: Vector2 = N.dev.pos
@@ -199,6 +221,10 @@ static func _tricks() -> void:
 	g.day_n = 43
 	_raid("registan")
 	var hp: int = N.dev.hp
+	g._hurt_enemy(N.dev, 3, Vector2.RIGHT, 0.0)
+	_ok("open_back", N.dev.hp == hp - 3 and N.dev.job["cool"] <= 0.5, N.dev.hp)
+	hp = N.dev.hp
+	Fool._to(N.dev, "walk")
 	g._hurt_enemy(N.dev, 3, Vector2.RIGHT, 0.0)
 	_ok("rock", N.dev.hp == hp)
 	Fool._to(N.dev, "dizzy")

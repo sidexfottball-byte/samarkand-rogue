@@ -5897,6 +5897,26 @@ func _follow(e: Enemy, target: Vector2, speed: float, dt: float) -> bool:
 	return false
 
 
+# бежит прочь. Упёрся в стену или прилавок — сворачивает вдоль, а не толкается в них
+func _run_off(e: Enemy, away: Vector2, speed: float, dt: float) -> void:
+	var side: float = e.job.get("veer", 0.0)
+	e.job["veer_t"] = float(e.job.get("veer_t", 0.0)) - dt
+	if e.job["veer_t"] <= 0.0:
+		side = 0.0
+	for turn: float in [side, 0.0, 0.7, -0.7, 1.4, -1.4]:
+		var dir := away.rotated(turn)
+		var np := _slide(e.pos, dir * speed * dt, 13.0)
+		if np.distance_to(e.pos) > speed * dt * 0.75:
+			if turn != side:
+				e.job["veer"] = turn
+				e.job["veer_t"] = 0.6
+			e.pos = np
+			e.moving = true
+			e.face = lerp_angle(e.face, dir.angle(), minf(1.0, dt * 12.0))
+			return
+	e.moving = false
+
+
 func _update_chase(e: Enemy, dt: float, see: float) -> void:
 	if e.chase_p2:
 		_update_chase_p2(e, dt)
@@ -5934,9 +5954,7 @@ func _update_chase(e: Enemy, dt: float, see: float) -> void:
 		var los_ok := _los(e.pos, hero.pos)
 		if d < 190.0 and los_ok:
 			var away := (e.pos - hero.pos).normalized()
-			var np := _slide(e.pos, away * 120.0 * dt, 13.0)
-			e.moving = e.pos.distance_to(np) > 0.05
-			e.pos = np
+			_run_off(e, away, 120.0, dt)
 			e.face = lerp_angle(e.face, to.angle(), minf(1.0, dt * 9.0))
 		elif d > 440.0 or not los_ok:
 			_follow(e, e.last_seen, 125.0, dt)
@@ -7332,7 +7350,7 @@ func _draw_enemy(e: Enemy) -> void:
 			var sa := time * 5.0 + float(k) * TAU / 3.0
 			c.draw_rect(Rect2(e.pos.x + cos(sa) * 16.0 - 2.0, e.pos.y - 96.0 + sin(sa) * 5.0, 4, 4), Color("ffe08a"))
 	elif e.moving:
-		var fast := e.state in ["chase", "grab", "flee"]
+		var fast := e.state in ["chase", "grab", "flee"] or e.state == "home" and e.mood > 100.0      # домой бегом: ноги бегут, а не идут
 		anim = "dash" if fast else "stride"
 		frame = int(e.gait)
 	elif e.anim == "steal":
@@ -7372,8 +7390,9 @@ func _draw_enemy(e: Enemy) -> void:
 		mod = Color(1.7, 1.7, 1.7)
 	elif e.stun > 0.0:
 		mod = Color(0.85, 0.85, 1.2)
+	mod.a = clampf(float(e.job.get("exit", 1.0)), 0.0, 1.0)      # входит в дверь
 	if not e.dead:
-		Pix.shadow(c, e.pos + Vector2(0, -3), 22.0, 0.5)
+		Pix.shadow(c, e.pos + Vector2(0, -3), 22.0, 0.5 * mod.a)
 	var lantern_back := e.type == "watch" and sin(e.face) < -0.3
 	if e.type == "watch" and lantern_back and not e.dead:
 		Pix.spr(c, "lantern", _lantern_pos(e) + Vector2(0, 14), 3, 0)
@@ -7386,7 +7405,7 @@ func _draw_enemy(e: Enemy) -> void:
 	var pose := anim if motion.is_zero_approx() else "upper_"+anim
 	if behind:
 		_draw_enemy_weapon(e,style,pose,frame)
-	var gait := "dash" if e.state in ["chase","grab","flee"] else "stride"
+	var gait := "dash" if e.state in ["chase","grab","flee"] or e.state == "home" and e.mood > 100.0 else "stride"
 	if bite != "" and sin(look) < -0.3:      # ест лицом к нам, а не к прилавку
 		look = 0.3 if posmod(int(e.home.x), 2) else PI - 0.3
 	_spr_rig(style,look,anim,frame,e.pos+Vector2(0,8 if e.dead else 0),mod,motion,gait,int(e.gait))
@@ -8469,10 +8488,7 @@ func _update_citizen(e: Enemy, dt: float) -> void:
 						e.shop["m"].customer = null
 					e.shop = null
 				var away := (e.pos - h.pos).normalized()
-				var np := _slide(e.pos, away * 130.0 * dt, 13.0)
-				e.moving = e.pos.distance_to(np) > 0.05
-				e.pos = np
-				e.face = away.angle()
+				_run_off(e, away, 130.0, dt)
 				if e.cyc <= 0.0:
 					e.state = "idle"
 					e.cyc = 1.0

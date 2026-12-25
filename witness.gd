@@ -118,10 +118,7 @@ static func run(g, e, dt: float) -> bool:
 	var cop = _nearest(g, e.pos)
 	if cop == null:
 		var away: Vector2 = (e.pos - g.hero.pos).normalized()
-		var np: Vector2 = g._slide(e.pos, away * 130.0 * dt, 13.0)
-		e.moving = e.pos.distance_to(np) > 0.05
-		e.pos = np
-		e.face = away.angle()
+		g._run_off(e, away, 130.0, dt)
 		return true
 	var gap: float = e.pos.distance_to(cop.pos)
 	if gap > 90.0 and not (gap < 230.0 and g._los(e.pos, cop.pos)):

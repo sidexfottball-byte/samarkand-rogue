@@ -1,7 +1,7 @@
 extends SceneTree
 # Бот-проверщик: играет в настоящую игру клавишами и мышью, жмёт всё подряд и пишет, что сломалось.
 # Нейронки внутри нет. Запуск одной части (папка сохранений должна быть пустой, XDG_DATA_HOME):
-#   godot --headless --fixed-fps 60 --path . -s res://tools/bug_bot.gd -- --part=bag|city|den|deep|school --seed=1 --secs=120
+#   godot --headless --fixed-fps 60 --path . -s res://tools/bug_bot.gd -- --part=bag|city|den|deep|school|walk|house|yard|vault|boss|life --seed=1 --secs=120
 # Все части сразу: bash tools/bug_bot.sh. Строка «БАГ» — находка: вид, место, подробность. Одинаковые не повторяются.
 const TS := 48.0
 const SAVE := "user://save.json"
@@ -185,6 +185,14 @@ func _go() -> void:
 		"den": await _den()
 		"deep": await _roam(true)
 		"school": await _school()
+		"walk": await _walk()
+		"house": await _rooms()
+		"yard": await _yard()
+		"vault": await _halls("vault")
+		"boss": await _halls("boss")
+		"life":                       # без бессмертия: ранят, ловят, сажают
+			g.god = false
+			await _roam(false)
 	print("БОТ часть %s: кадров %d, видов поломок %d" % [part, frames, found.size()])
 	for id in found:
 		if found[id] > 1:
@@ -420,3 +428,194 @@ func _amble() -> void:
 	_press(d2, false)
 	if rng.randf() < 0.5:
 		await _key([KEY_E, KEY_SPACE, KEY_F, KEY_Z, KEY_V, KEY_Q][rng.randi() % 6])
+
+
+# весь город: встать у двери, прилавка, человека или вещи и понажимать
+func _walk() -> void:
+	var till := frames + int(secs * 60.0)
+	var places := ["home", "bazaar", "registan", "mahalla", "craft", "slums", "caravan", "village", "shahizinda", "palace", "koksaray", "gur", "bibi", "observatory", "rich", "oldgrave"]
+	var n := rng.randi() % places.size()
+	while frames < till:
+		g.dest = places[n % places.size()]
+		n += 1
+		g._new_run()
+		g.scene = null
+		await _step(40)
+		var stop := frames + 60 * 28
+		while frames < stop and g.mode == "play" and g.streets.place == "street" and not g.houses.on and g.lvl.key != "deep":
+			await _near()
+			await _amble()
+			await _busy()
+		if g.houses.on:
+			await _house_in(8)
+		await _free()
+
+
+# встать рядом с чем-нибудь, что можно тронуть
+func _near() -> void:
+	var list: Array = g.props.filter(func(p): return not p["taken"] and p["kind"] != "deco")
+	for e in g.enemies:
+		if not e.dead and g._is_civ(e): list.append({"pos": e.pos, "name": "житель " + e.style})
+	if list.is_empty(): return
+	var p: Dictionary = list[rng.randi() % list.size()]
+	for k in 30:
+		var at: Vector2 = p["pos"] + Vector2.from_angle(rng.randf() * TAU) * rng.randf_range(26.0, 70.0)
+		if not g._blocked(at, 14.0) and g._prop_pen(at, 14.0) <= 0.0 and not g.parkour.at(at):
+			if g.hero.ride != null or g.hero.rope != null or g.hero.hide != null: return
+			g.hero.pos = at
+			last_pos = Vector2.INF
+			trail.append("у «%s»" % p.get("label", p.get("name", "?")))
+			await _step(3)
+			return
+
+
+# нажать, что предлагают, пощёлкать по окну и закрыть его
+func _busy() -> void:
+	for k in rng.randi_range(1, 4):
+		await _key([KEY_E, KEY_E, KEY_F, KEY_ENTER, KEY_DOWN, KEY_Q, KEY_1, KEY_2][rng.randi() % 8])
+		await _step(8)
+		if rng.randf() < 0.5: await _click(Vector2(rng.randf_range(100, 1180), rng.randf_range(80, 690)))
+	for k in 10:
+		if g.Talk.on == null and g.hero.trade == null and g.hero.sell == null and g.pause.open == "" and g.scene == null and g.inspect == null: return
+		await _key(KEY_ESCAPE if k % 2 == 0 else KEY_ENTER)
+		await _step(8)
+	bug("окно не закрылось", [g.Talk.on != null, g.hero.trade != null, g.hero.sell != null, g.pause.open, g.scene != null, g.inspect != null])
+	g.Talk.close()
+	g.hero.trade = null
+	g.hero.sell = null
+	g.pause.open = ""
+	g.inspect = null
+
+
+# пожить внутри дома, пещеры или зала
+func _house_in(turns: int) -> void:
+	for k in turns:
+		if not g.houses.on or g.mode != "play" or g.hero.dead: return
+		if rng.randf() < 0.6: await _near()
+		await _amble()
+		await _busy()
+		if rng.randf() < 0.3: await _click(Vector2(rng.randf_range(100, 1180), rng.randf_range(80, 640)))
+
+
+func _out() -> void:
+	if g.houses.on:
+		g.houses.leave(g)
+		last_pos = Vector2.INF
+		await _step(20)
+		if g.houses.on: bug("из дома не выйти", g.houses.home.get("kind", "?"))
+	var t: Vector2i = g.lvl.tile_of(g.hero.pos)
+	if g.mode == "play" and g.streets.place == "street" and not g.lvl.is_floor(t.x, t.y):
+		bug("вышел в стену", t)
+
+
+# дома всех видов подряд
+func _rooms() -> void:
+	g._new_run()
+	g.scene = null
+	await _step(60)
+	var by := {}
+	for d in g.houses.doors:
+		if not d["kind"] in ["mine", "guild", "roofs"]:
+			by[d["kind"]] = by.get(d["kind"], []) + [d]
+	var till := frames + int(secs * 60.0)
+	var n := 0
+	while frames < till:
+		if g.mode != "play" or g.town == null:
+			g.scene = null
+			g._new_run()
+			g.scene = null
+			await _step(40)
+		var kind: String = by.keys()[n % by.size()]
+		n += 1
+		var d: Dictionary = by[kind][rng.randi() % by[kind].size()]
+		trail.append("дом %s %s" % [kind, d["id"]])
+		g.houses.enter(g, d)
+		last_pos = Vector2.INF
+		await _step(20)
+		if g.Talk.on != null: g.Talk.close()
+		await _house_in(14)
+		await _out()
+
+
+# купить дом, строить, ломать, торговать
+func _yard() -> void:
+	var Y = load("res://yard.gd")
+	g._new_run()
+	g.scene = null
+	await _step(60)
+	var till := frames + int(secs * 60.0)
+	while frames < till:
+		if g.mode != "play" or g.town == null:
+			g.scene = null
+			g._new_run()
+			g.scene = null
+			await _step(40)
+		g.bank = 9000
+		for r in Y.res: Y.res[r] = 200
+		var list: Array = g.houses.doors.filter(func(d): return d["kind"] == "mine")
+		if Y.lots.is_empty(): Y._buy(g, list[rng.randi() % list.size()])
+		var own: Array = list.filter(func(d): return d["id"] == Y.lots[0]["id"])
+		if own.is_empty():
+			bug("купленный дом пропал", Y.lots[0]["id"])
+			return
+		g.houses.enter(g, own[0])
+		last_pos = Vector2.INF
+		await _step(20)
+		if not g.houses.on:
+			bug("в свой дом не войти", own[0]["id"])
+			return
+		for k in 12:
+			if not g.houses.on: break
+			if rng.randf() < 0.6:
+				trail.append("стройка")
+				await _key(KEY_B)
+				for q in rng.randi_range(2, 8):
+					match rng.randi() % 5:
+						0: await _key([KEY_1, KEY_2, KEY_3, KEY_4, KEY_5, KEY_6][rng.randi() % 6])
+						1: await _key(KEY_Q)
+						2: await _click(Vector2(rng.randf_range(100, 1180), rng.randf_range(80, 700)), MOUSE_BUTTON_RIGHT)
+						_: await _click(Vector2(rng.randf_range(100, 1180), rng.randf_range(80, 700)))
+				if Y.building: await _key(KEY_B)
+				if Y.building: bug("стройка не закрылась", 0)
+				Y.building = false
+				var t: Vector2i = g.lvl.tile_of(g.hero.pos)
+				if g._blocked(g.hero.pos, 6.0): bug("вора застроили", t)
+			await _house_in(2)
+		for r in Y.res:
+			if Y.res[r] < 0: bug("материал меньше нуля", [r, Y.res[r]])
+		await _out()
+
+
+# старые лазы и залы боссов: походить, подраться, выйти
+func _halls(what: String) -> void:
+	var K = load("res://%s.gd" % ("vaults" if what == "vault" else "bosses"))
+	var keys: Array = (K.SETS if what == "vault" else K.LIST).keys()
+	g._new_run()
+	g.scene = null
+	await _step(60)
+	var till := frames + int(secs * 60.0)
+	var n := rng.randi() % keys.size()
+	while frames < till:
+		if g.mode != "play" or g.town == null:
+			g.scene = null
+			g._new_run()
+			g.scene = null
+			await _step(40)
+		var key: String = keys[n % keys.size()]
+		n += 1
+		trail.append("%s %s" % [what, key])
+		K.go(g, key, g.hero.pos)
+		last_pos = Vector2.INF
+		await _step(20)
+		if not g.houses.on: bug("внутрь не попасть", what + " " + key)
+		var stop := frames + 60 * 45
+		while frames < stop and g.houses.on and g.mode == "play" and not g.hero.dead:
+			await _amble()
+			if what == "boss":
+				for e in g.enemies:
+					if not e.dead and e.pos.distance_to(g.hero.pos) > 90.0 and rng.randf() < 0.3: g.inp["aim"] = e.pos
+				await _click(Vector2(rng.randf_range(300, 980), rng.randf_range(150, 600)))
+			elif rng.randf() < 0.3:
+				await _near()
+			if g.Talk.on != null: await _busy()
+		await _out()

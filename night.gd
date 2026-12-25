@@ -390,7 +390,7 @@ func _scatter(g) -> void:
 		var q := _free(g, spot + Vector2(-150.0 + 130.0 * k, 90.0))
 		var e = g._new_man(["citizen", "citizen_w", "citizen2"][k], q)
 		g._float(["Дэв!!!", "Бегите!", "Ой, мама!"][k], q + Vector2(-30, -100), Color("ffd08a"))
-		g.folk._go_home(e, 150.0)
+		g.folk._go_home(e, 130.0)
 
 
 # половина стражи из других мест уходит к дэву. Боссов, ключников и дворец не трогаем: сюжет должен работать
@@ -620,6 +620,10 @@ func _smash(g, e) -> void:
 
 
 func ward(g, e) -> bool:
+	if e.job["step"] in ["stall", "puff"]:
+		# увлёкся лавкой: спина открыта. Обиделся — бросит прилавок и повернётся к вору
+		e.job["cool"] = minf(e.job["cool"], 0.5)
+		return false
 	if not e.job["step"] in ["dizzy", "sleep", "pit"]:
 		g._float("Как по скале!", e.pos + Vector2(-50, -210), Color("d8c8b0"))
 		return true
@@ -688,7 +692,7 @@ func lose(g) -> void:
 	stall["goods"] = []
 	stall["m"] = null
 	if g._in_view(m.pos, 200.0):
-		g.folk._go_home(m, 150.0)
+		g.folk._go_home(m, 130.0)
 	m.gone = true
 	g.enemies.erase(m)
 	g.shake = maxf(g.shake, 0.4)

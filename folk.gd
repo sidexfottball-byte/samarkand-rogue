@@ -148,27 +148,46 @@ func step(dt: float) -> void:
 		var was: Vector2 = e.pos
 		e.t += dt
 		e.moving = false
-		var done: bool = g._follow(e, e.target, e.mood, dt)
+		if e.job.has("exit"):
+			# дошёл до порога: скрывается в дверях, а не пропадает разом
+			e.job["exit"] -= dt * 2.8
+			if e.job["exit"] <= 0.0:
+				walkers.remove_at(i)
+			continue
+		# не срывается с места сразу на полной скорости
+		e.job["pace"] = move_toward(float(e.job.get("pace", 45.0)), e.mood, 130.0 * dt)
+		var done: bool = g._follow(e, e.target, e.job["pace"], dt)
+		if e.jam_t > g.JAM and not e.job.has("other"):
+			# к этой двери не пройти: идёт к другой
+			e.job["other"] = true
+			_nearest_door(e, e.target)
 		e.step_dir = e.pos - was
 		if e.moving:
 			e.gait = fposmod(e.gait + e.step_dir.length() / 5.0, 12.0)
 		e.cyc -= dt
-		if done or e.cyc < 0.0 and not g._in_view(e.pos, 80.0):
+		if done and g._in_view(e.pos, 80.0):
+			e.job["exit"] = 1.0
+		elif done or e.cyc < 0.0 and not g._in_view(e.pos, 80.0):
 			walkers.remove_at(i)
 
 
 # домой: к ближайшей двери или к воротам, там человек пропадает из виду
 func _go_home(e, speed: float) -> void:
-	var best: Vector2 = g.lvl.gate_pos
-	for d: Vector2 in g.streets.doors:
-		if d.distance_to(e.pos) < best.distance_to(e.pos):
-			best = d
+	_nearest_door(e)
 	e.state = "home"
-	e.target = best
 	e.mood = speed
 	e.cyc = 14.0
 	e.path_goal = Vector2i(-1, -1)
 	walkers.append(e)
+
+
+func _nearest_door(e, but := Vector2.INF) -> void:
+	var best: Vector2 = g.lvl.gate_pos
+	for d: Vector2 in g.streets.doors:
+		if d != but and d.distance_to(e.pos) < best.distance_to(e.pos):
+			best = d
+	e.target = best
+	e.jam_t = 0.0
 
 
 # салки: один водит, остальные бегут от него; увидят драку или погоню — врассыпную по домам
