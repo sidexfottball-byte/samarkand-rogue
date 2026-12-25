@@ -314,7 +314,9 @@ static func _steps(g, h, q: Dictionary, r: Dictionary, dt: float) -> void:
 	var x: float = signf(g.inp["move"].x)
 	var edge := on_ledge(r, q["u"])
 	if g.inp["attack"]:
-		var prey = g.Hush.below(g)
+		# стражник рядом на том же канате, хоть и за спиной: драка с ним, а не прыжок на того, кто внизу
+		var busy: bool = riders(g, r).any(func(e): return not e.dead and absf(e.pos.x - h.pos.x) < 96.0)
+		var prey = null if busy else g.Hush.below(g)
 		if prey != null and g.Hush.go(g, prey, "drop", float(q["up"])):
 			return
 	if g.inp["roll"]:

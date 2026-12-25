@@ -488,6 +488,7 @@ func _men_host() -> void:
 	await _wait(0.3)
 	var got := []
 	var look := func(dx: float): g.net.as_ghost(g, func(): e.pos = g.hero.pos + Vector2(dx, 0); got.append([g.Robe.fooled(g, e), g._hero_style()]))
+	g.Robe.they_know.erase(e)      # мог увидеть саму кражу халата и тогда знает друга в лицо: тут проверяем того, кто не видел
 	look.call(200.0)
 	look.call(60.0)
 	_ok("robe_fools", got[0][0] and not got[1][0] and got[0][1].begins_with("hero@line"), got)

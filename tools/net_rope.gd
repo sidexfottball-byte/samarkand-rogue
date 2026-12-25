@@ -129,9 +129,13 @@ func guest() -> void:
 	await t._hold([KEY_D], 1.4)
 	t._ok("стражник за мной", await t._until(func(): return _men(q).any(func(e): return e.job["rope"]["phase"] == R.Phase.WALK and absf(e.pos.x - g.hero.pos.x) < 76.0), 20.0), _men(q).map(func(e): return e.job))
 	var foe = _men(q)[0] if not _men(q).is_empty() else null
-	for k in 6:
+	for k in 14:
 		if foe == null or not foe.job.has("rope") or foe.job["rope"]["phase"] == R.Phase.FALL:
 			break
+		# бьём, только пока он рядом на канате: иначе удар стал бы прыжком на того, кто внизу
+		if absf(foe.pos.x - g.hero.pos.x) > 88.0 or g.hero.rope == null:
+			await t._wait(0.3)
+			continue
 		var click := InputEventMouseButton.new()
 		click.button_index = MOUSE_BUTTON_LEFT
 		click.pressed = true

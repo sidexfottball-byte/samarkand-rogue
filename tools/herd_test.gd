@@ -93,6 +93,7 @@ static func _all() -> void:
 	g.houses.enter(g, d)
 	_tick(20)
 	var k: String = H.byre(g)[1]
+	var whole: Array = lot["blocks"][k].duplicate(true)
 	var at: Vector2 = g.Yard.foot(g, g.Yard.cell(k)) + Vector2(0, 30)
 	g.day_n = 20
 	g.garden_day = 20
@@ -148,7 +149,8 @@ static func _all() -> void:
 		g.den.finish_cook(g, true)
 		_ok("готово " + id, g.hero.inv.filter(func(q): return q.get("id", "") == id).size() == int(g.den.RECIPES[id]["count"]) and g.Pix.fine(id) != null)
 	_ok("запасы ушли", g.pantry.is_empty())
-	# чужая живность
+	# чужая живность. За эти дни ночной налёт мог сломать хлев, а без него курицу не поймать: чиним
+	lot["blocks"][k] = whole
 	g.houses.leave(g)
 	_tick(5)
 	for q in [["cow", "подоить", "sut"], ["hen", "поймать", "hen"]]:
@@ -162,7 +164,7 @@ static func _all() -> void:
 		p["t"] = 9.0
 		g.hero.pos = p["pos"] + Vector2(-30, 4)
 		var t: Dictionary = H.near(g)
-		_ok("подсказка " + q[0], String(t.get("label", "")).to_lower().begins_with(q[1]), [t.get("label", ""), g._interact_target().get("label", "")])
+		_ok("подсказка " + q[0], String(t.get("label", "")).to_lower().begins_with(q[1]), [t.get("label", ""), g._interact_target().get("label", ""), "розыск" if g.wanted else "", H.gone(g, p), p in g.props, g.hero.pos.distance_to(p["pos"]), H.room(g), g.houses.on, g.hero.ride != null, g.hero.carry != null, H.own.size()])
 		if not t.is_empty():
 			t["obj"]["use"].call(g, null)
 		_tick(90)
