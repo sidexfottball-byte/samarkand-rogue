@@ -95,7 +95,7 @@ static func _all() -> void:
 			continue
 		_ok("пока душит, вора видно", not g._hero_hidden())
 		_ok("оружие ещё не упало", g.props.filter(func(p): return p["name"] == "weapon_drop" and p["pos"].distance_to(e.pos) < 200.0).is_empty())
-		_tick(int(g.Hush.ACT[g.Hush.S["kind"]]["dur"] * 60.0) + 4)
+		_tick(int(g.Hush.S["act"]["dur"] * 60.0) + 4)
 		_ok("кончилось, вор свободен", not g.Hush.on(g) and g.hero.ride == null)
 		_ok("оружие лежит у тела", g.props.any(func(p): return p["name"] == "weapon_drop" and p["pos"].distance_to(e.pos) < 90.0))
 		_ok("тело на земле, рисуется само", e.dead and not e.job.has("draw"))
@@ -106,7 +106,7 @@ static func _all() -> void:
 	# держит кнопку: тело сразу на руках, и второго удара нет
 	var e = _stage("pchak")
 	_click(true)
-	_tick(110)
+	_tick(180)
 	_ok("держал: тело на руках", g.hero_drag == e and g.hero.atk_t <= 0.0, [g.hero_drag != null, g.hero.atk_t])
 	g.inp["attack"] = false
 	_tick(2)

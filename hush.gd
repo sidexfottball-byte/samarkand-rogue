@@ -33,6 +33,8 @@ const FAR := 0.62                      # издалека (копьё, кнут,
 
 const LIE := 26.0                      # падает от вора, а не ему на ноги
 
+const Prank := preload("res://prank.gd")      # шутки: начало и конец сцены вразнобой
+
 static var S := {}                     # что идёт сейчас
 static var kept := false               # ЛКМ ещё держат после убийства: не бить
 static var turn := 0                   # по очереди: рот, подсечка
@@ -102,6 +104,8 @@ static func below(g):
 
 
 static func hint(g) -> String:
+	if on(g):
+		return Prank.hint(g)
 	if g.hero.rope != null:
 		return "ЛКМ  спрыгнуть на него" if g.hero.rope["phase"] == g.Ropes.Phase.WALK and below(g) != null else ""
 	if prey(g) == null:
@@ -128,7 +132,7 @@ static func press(g, aim: Vector2) -> bool:
 	# бьёт не туда только тот, кто с кем-то дерётся: иначе подсказка бы врала
 	if g.hero.hide == null and to.length() > 34.0 and absf(angle_difference(to.angle(), (aim - g.hero.pos).angle())) > 1.4 and absf(angle_difference(to.angle(), (aim - g.hero.pos + Vector2(0, 40)).angle())) > 1.4 and g.enemies.any(func(q): return not q.dead and q.state == "chase" and q.pos.distance_to(g.hero.pos) < 170.0):
 		return false
-	return go(g, e, pick(g))
+	return go(g, e, pick(g), 0.0, Prank.next(g))
 
 
 static func pick(g) -> String:
@@ -147,9 +151,9 @@ static func _free(g, p: Vector2) -> bool:
 	return not g._blocked(p, 11.0) and g._prop_pen(p, 9.0) <= 0.0
 
 
-static func go(g, e, kind: String, up := 0.0) -> bool:
+static func go(g, e, kind: String, up := 0.0, joke := "") -> bool:
 	var h = g.hero
-	var act: Dictionary = ACT[kind]
+	var act: Dictionary = ACT[kind] if joke == "" else Prank.begin(joke, ACT[kind])
 	var c: float = cos(e.face)
 	var side: float = signf(c) if absf(c) > 0.25 else (1.0 if e.pos.x >= h.pos.x else -1.0)
 	var hide = h.hide
@@ -180,7 +184,12 @@ static func go(g, e, kind: String, up := 0.0) -> bool:
 	var late := []
 	while g.props.size() > count:       # выпавшее ложится, когда ляжет сам
 		late.append(g.props.pop_back())
-	S = {"g": g, "e": e, "kind": kind, "t": 0.0, "side": side, "at": at, "from": h.pos, "up": up, "hit": false, "late": late, "hide": hide}
+	S = {"g": g, "e": e, "kind": kind, "act": act, "t": 0.0, "side": side, "at": at, "from": h.pos, "up": up, "hit": false, "late": late, "hide": hide}
+	if joke != "":
+		S["joke"] = joke
+		S["end"] = ""
+		S["said"] = {}
+		e.body_hidden = true      # пока шутка идёт, для других он ещё живой
 	e.pos = at
 	e.kb = Vector2.ZERO
 	e.job["draw"] = func(gm, en): _draw_prey(gm, en)
@@ -222,19 +231,24 @@ static func mind(g, dt: float) -> void:
 	if not on(g):
 		return
 	var h = g.hero
-	var act: Dictionary = ACT[S["kind"]]
+	var act: Dictionary = S["act"]
 	var pull: bool = S["kind"] == "pull"
 	if h.dead or h.hurt_t > 0.0 and S["t"] > 0.05 or (h.hide == null if pull else not bare(h)):
 		finish(g)
 		return
 	S["t"] += dt
+	if S.has("joke"):
+		Prank.tick(g, S)
+		act = S["act"]
 	var t: float = S["t"]
 	if not S["hit"] and t >= act["hit"]:
 		S["hit"] = true
 		var e = S["e"]
 		g._noise(S["at"], float(act["noise"]), true)
 		g.juice.dust(S["at"] + Vector2(0, -2), 5, Vector2.ZERO, 0.9)
-		match S["kind"]:
+		if S.get("end", "") != "":
+			Prank.strike(g, S)
+		match S["kind"] if S.get("end", "") == "" else "":
 			"gag", "trip":
 				g._sfx("hit_pierce", S["at"], -4.0)
 				g._fx_burst(S["at"] + Vector2(S["side"] * -4.0, -34), 5, Color(0.6, 0.1, 0.1, 0.8), 60.0, 0.5)
@@ -244,7 +258,8 @@ static func mind(g, dt: float) -> void:
 				g._impact(0.05)
 			"pull":
 				g._sfx("splash" if S["hide"]["kind"] == "fountain" else "lid", S["at"], -4.0)
-		g._float("Тихо!" if act["noise"] < 1.5 else "Со спины!", e.pos + Vector2(-24, -104), Color("7ee0ff"))
+		if S.get("end", "") == "":
+			g._float("Тихо!" if act["noise"] < 1.5 else "Со спины!", e.pos + Vector2(-24, -104), Color("7ee0ff"))
 	if t >= act["dur"]:
 		finish(g)
 
@@ -258,7 +273,7 @@ static func ride(g, _dt: float) -> void:
 		h.ride = null
 		return
 	var t: float = S["t"]
-	var to: Vector2 = S["at"] - Vector2(S["side"] * _gap(ACT[S["kind"]]["gap"], t), 3.0)
+	var to: Vector2 = S["at"] - Vector2(S["side"] * _gap(S["act"]["gap"], t), 3.0)
 	if not _free(g, to):
 		to = S["at"] - Vector2(S["side"] * 26.0, 3.0)
 		if not _free(g, to):
@@ -273,9 +288,12 @@ static func finish(g) -> void:
 	var late: Array = S["late"]
 	var pull: bool = S["kind"] == "pull"
 	var side: float = S["side"]
-	var whole: bool = S["t"] >= ACT[S["kind"]]["dur"]
+	var whole: bool = S["t"] >= S["act"]["dur"]
 	var spot: Vector2 = S["at"]
+	var was := S
 	S = {}
+	if was.has("joke"):
+		e.body_hidden = false
 	if bare(h):
 		h.ride = null
 	e.job.erase("draw")
@@ -283,7 +301,12 @@ static func finish(g) -> void:
 	e.dead_t = 9.0
 	late.reverse()
 	g.props.append_array(late)
-	if not pull:
+	if was.get("end", "") != "":
+		Prank.done(g, was, whole)
+		if h.dead or not whole or e.body_hidden:
+			kept = g.inp["attack"]
+			return
+	elif not pull:
 		e.pos.x += side * LIE
 	if h.dead or not whole:
 		return
@@ -337,7 +360,9 @@ static func _draw_prey(g, e) -> void:
 
 
 static func _show_prey(g, e) -> void:
-	var act: Dictionary = ACT[S["kind"]]
+	if S.has("joke") and Prank.draw(g, S, e):
+		return
+	var act: Dictionary = S["act"]
 	var q := _shot(act["v"], S["t"], act["dur"])
 	var at: Vector2 = S["at"]
 	if q[0] == "smooth_hush_held":      # бьётся в руках
@@ -351,7 +376,7 @@ static func draw_hero(g) -> bool:
 	var h = g.hero
 	if h.dead or not bare(h) or not on(g):
 		return false
-	var act: Dictionary = ACT[S["kind"]]
+	var act: Dictionary = S["act"]
 	var t: float = S["t"]
 	var q := _shot(act["h"], t, act["dur"])
 	var up := 0.0
@@ -370,9 +395,11 @@ static func draw_hero(g) -> bool:
 		_show_prey(g, S["e"])
 		if String(q[0]).begins_with("smooth_hush"):
 			g._spr_rig(style, h.face, "arms_" + q[0], q[1], at)
+	if S.has("joke") and Prank.over(g, S, style, q, at):
+		return true
 	if S["kind"] == "clout":
 		var spr: String = g._weapon_def()["spr"]
-		var a := lerpf(-2.2, 0.7, smoothstep(0.3, 0.42, t))
+		var a := lerpf(-2.2, 0.7, smoothstep(0.3, 0.42, t - float(act.get("lead", 0.0))))
 		g.Pix.held(g.world, spr, g._hand(style, q[0], q[1], h.face, at), a if S["side"] > 0.0 else PI - a)
 	return true
 
