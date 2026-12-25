@@ -435,6 +435,9 @@ func _coins(g, at: Vector2, n: int) -> void:
 func down(g) -> void:
 	floor_n += 1
 	_open(g)
+	if g.Goals.Kin.perk("ali") and g.hero.hp < g.hero.max_hp:
+		g.hero.hp = mini(g.hero.max_hp, g.hero.hp + 2)
+		g._float("Амулет Али", g.hero.pos + Vector2(-46, -116), Color("9fd8ff"))
 
 
 # искры джиннов летят медленно: их можно обойти или перекатиться сквозь

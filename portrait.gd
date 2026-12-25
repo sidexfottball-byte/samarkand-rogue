@@ -37,6 +37,9 @@ const LOOK := {
 	"Халвачи Навруз": {"like": "merchant", "skin": Color("dca577"), "hair": Color("4a2a1a"), "eye": Color("7a5a2a"), "beard": "mustache", "stout": 2, "field": Color("8a5a1e")},
 	"Щитник Тахир": {"like": "smith", "skin": Color("d39a6c"), "hair": Color("7a3f20"), "eye": Color("3f7f6c"), "stout": 2, "field": Color("24405a")},
 	"Ножовщик из Чуста": {"like": "smith", "skin": Color("c98f62"), "hair": Color("20130f"), "eye": Color("4a6fa0"), "beard": "mustache", "stout": 0, "stern": true, "field": Color("2a5a4a")},
+	# важные люди (kin.gd)
+	"Уста Рахим": {"like": "smith", "skin": Color("d39a6c"), "hair": Color("9a9288"), "eye": Color("4a6a7a"), "robe": Color("7a5a3a"), "trim": Color("e0b040"), "cap": Color("e6dcc0"), "gem": Color("2a8a6a"), "beard": "goatee", "stout": 2, "stern": false, "field": Color("2f5a3a")},
+	"Лола Кошка": {"like": "trader_w", "skin": Color("d8a072"), "hair": Color("1a100d"), "eye": Color("4f9a5a"), "robe": Color("24304a"), "trim": Color("7ec8d0"), "cloth": "vest", "cap": Color("34405e"), "young": true, "field": Color("5a1f3a")},
 	"Гончар Мумин": {"like": "smith", "skin": Color("b97d50"), "hair": Color("d8d0c0"), "eye": Color("6a5a3a"), "beard": "long", "stout": 0, "old": true, "field": Color("6a3a1e")},
 	"Пекарь Тургун": {"like": "cook", "skin": Color("e2b189"), "hair": Color("5a3420"), "eye": Color("5a7a3a"), "beard": "full", "stout": 2, "field": Color("5a2320")},
 	"Шашлычник Гулям": {"like": "cook", "skin": Color("b97d50"), "hair": Color("1a100d"), "eye": Color("4a3420"), "beard": "goatee", "stout": 0, "young": true, "field": Color("24484a")},

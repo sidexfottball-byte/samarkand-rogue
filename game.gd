@@ -862,6 +862,7 @@ func _ready() -> void:
 		Guide.restore(null)
 		Way.restore(null)
 		Goals.restore(null)
+		Goals.Kin.restore(null)
 		Ropes.restore(null)
 		Talents.restore(null)
 		Strangers.restore({})                    # общие для всех сцен числа: новая игра начинает с нуля
@@ -1101,6 +1102,7 @@ func _apply_save(d: Dictionary) -> bool:
 	Guide.restore(d.get("guide", null))
 	Way.restore(d.get("way", null))
 	Goals.restore(d.get("goals", null))
+	Goals.Kin.restore(d.get("kin", null))
 	Ropes.restore(d.get("ropes", null))
 	night.restore(d.get("night", {}))
 	bank = int(d.get("bank", 0))
@@ -1266,7 +1268,7 @@ func _save() -> void:
 		return
 	if mode == "lair":
 		_remember_stock_hand()
-	var data := JSON.stringify({"streets": streets.data(), "houses": houses.data(), "tutor": tutor.data(), "bank": bank, "moved": true, "walls": wall_known, "own_purse": own_purse, "guests": guests, "runs": runs, "up": up, "day": daytime, "blades": blades_own, "scripts": scripts, "hunger": hunger, "clock": clock, "day_n": day_n, "furn": furn_stock, "rested": rested, "clothes": clothes_own, "worn": worn, "stash": stash, "heat": heat, "bounty": bounty.data(), "dress": dress.data(), "weak": Weak.data(), "mate": Mate.data(), "yard": Yard.data(), "works": Works.data(), "guild": Guild.data(), "vaults": Vaults.data(), "bosses": Bosses.data(), "suits": Suits.data(), "carry": pause.Carry.data(), "needs": Needs.data(), "dishes": Dishes.data(), "wash": Wash.data(), "bath": Bath.data(), "seized": seized, "museum": museum.data(), "hot_stock": hot_stock, "jail": jail, "pantry": pantry, "garden_day": garden_day, "pen": _pen_with_walkers(), "dest": dest, "first_out": first_out, "seen": places_seen, "name": hero_name, "story": story, "diff": difficulty, "kit": kit, "kits": kits_own, "inv": stock_inv, "inventory_hand": stock_hand, "larder": larder, "sling_start": true, "inspect": _inspect_data(), "smith": smithy.data(), "runes": runes.data(), "strangers": Strangers.data(), "fest": Fest.data(), "dwellers": Dwellers.data(), "guide": Guide.data(), "way": Way.data(), "ropes": Ropes.data(self), "goals": Goals.data(), "talents": Talents.data(), "night": night.data()})
+	var data := JSON.stringify({"streets": streets.data(), "houses": houses.data(), "tutor": tutor.data(), "bank": bank, "moved": true, "walls": wall_known, "own_purse": own_purse, "guests": guests, "runs": runs, "up": up, "day": daytime, "blades": blades_own, "scripts": scripts, "hunger": hunger, "clock": clock, "day_n": day_n, "furn": furn_stock, "rested": rested, "clothes": clothes_own, "worn": worn, "stash": stash, "heat": heat, "bounty": bounty.data(), "dress": dress.data(), "weak": Weak.data(), "mate": Mate.data(), "yard": Yard.data(), "works": Works.data(), "guild": Guild.data(), "vaults": Vaults.data(), "bosses": Bosses.data(), "suits": Suits.data(), "carry": pause.Carry.data(), "needs": Needs.data(), "dishes": Dishes.data(), "wash": Wash.data(), "bath": Bath.data(), "seized": seized, "museum": museum.data(), "hot_stock": hot_stock, "jail": jail, "pantry": pantry, "garden_day": garden_day, "pen": _pen_with_walkers(), "dest": dest, "first_out": first_out, "seen": places_seen, "name": hero_name, "story": story, "diff": difficulty, "kit": kit, "kits": kits_own, "inv": stock_inv, "inventory_hand": stock_hand, "larder": larder, "sling_start": true, "inspect": _inspect_data(), "smith": smithy.data(), "runes": runes.data(), "strangers": Strangers.data(), "fest": Fest.data(), "dwellers": Dwellers.data(), "guide": Guide.data(), "way": Way.data(), "ropes": Ropes.data(self), "goals": Goals.data(), "kin": Goals.Kin.data(), "talents": Talents.data(), "night": night.data()})
 	# пишем рядом и подменяем: свет погас посреди записи — старое сохранение цело
 	var f := FileAccess.open(save_path + ".new", FileAccess.WRITE)
 	if f == null:
@@ -1366,7 +1368,7 @@ func _buy(id: String) -> bool:
 
 
 func _quiet_k() -> float:
-	return (1.0 - 0.2 * float(_up("quiet"))) * hero.hush
+	return (1.0 - 0.2 * float(_up("quiet"))) * hero.hush * (0.8 if Goals.Kin.perk("lola") else 1.0)
 
 
 func _edge_k() -> float:
@@ -3293,6 +3295,7 @@ func _update_play(dt: float) -> void:
 		parkour.update(self)
 	torch.update(self, dt)
 	Goals.tick(self)
+	Goals.Kin.tick(self)
 	Talents.tick(self)
 	for e: Enemy in enemies:
 		var start := e.pos
@@ -4875,6 +4878,8 @@ func _interact_target(include_house := false) -> Dictionary:
 	if mate.is_empty():
 		mate = Masters.near(self)
 	if mate.is_empty():
+		mate = Goals.Kin.near(self)
+	if mate.is_empty():
 		mate = Dwellers.near(self)
 	if not mate.is_empty():
 		return mate
@@ -5415,6 +5420,7 @@ func _pocket_done(e: Enemy) -> void:
 		return
 	Fest.guilt(self)
 	Dwellers.pocketed(self, e)
+	Goals.Kin.count(self, "pocket")
 	var gain: int = runes.coins(self, (3 + randi() % 8) if _is_civ(e) else (8 + randi() % 12 + 5 * _up("fingers")))
 	hero.coins += gain
 	_sfx("coin", null, -2.0)
@@ -5464,7 +5470,7 @@ func _update_pick(dt: float) -> void:
 					_pocket_done(pk["who"])
 				else:
 					h.pick = null
-					_open_chest(pk["obj"])
+					_open_chest(pk["obj"], true)
 		elif pk.has("who"):
 			pk["fails"] += 1
 			pk["pos"] = 0.0
@@ -5496,7 +5502,7 @@ func _to_bag(id: String) -> void:
 	_float("%s  %d" % [GOODS[id]["name"], int(GOODS[id]["value"])], hero.pos + Vector2(-60, -90), Color("f4d03f"))
 
 
-func _open_chest(p: Dictionary) -> void:
+func _open_chest(p: Dictionary, by_hand := false) -> void:
 	if p.has("man"):
 		Koksaray.unlock(self, p)
 		return
@@ -5507,6 +5513,8 @@ func _open_chest(p: Dictionary) -> void:
 	p["taken"] = true
 	p["locked"] = false
 	stat["picks"] += 1
+	if by_hand:
+		Goals.Kin.count(self, "lock")
 	if p["kind"] == "keychest" and town != null:
 		_trophy(lvl.key)
 	elif p.has("good"):
@@ -6681,6 +6689,7 @@ func _draw_marks() -> void:
 	night.draw_over(self, c)
 	Weak.draw(self, c)
 	Works.draw_over(self, c)
+	Goals.Kin.draw_over(self, c)
 	if lvl.key == "deep":
 		deep.draw_high(self, c)
 		GolemRide.draw_over(self, c)
@@ -11332,7 +11341,9 @@ func _bed_act(b: Dictionary) -> bool:
 			_lair_say("Полил: %s. Осталось расти %s." % [CROPS[b["crop"]]["name"].to_lower(), _days(int(CROPS[b["crop"]]["days"]) - int(b["grow"]))])
 			return true
 		"ripe":
-			pantry.append({"id": b["crop"], "day": day_n})
+			for n in 2 if Goals.Kin.perk("umid") else 1:
+				pantry.append({"id": b["crop"], "day": day_n})
+			Goals.Kin.count(self, "crop")
 			_lair_say("Собрал: %s. Лежит в запасах и не испортится ещё %s." % [CROPS[b["crop"]]["name"].to_lower(), _days(PANTRY_DAYS + (2 if _has_furn("dastarkhan") else 0) + (1 if _pen_has("cat") else 0))])
 			b.merge(Stead.blank(), true)
 			_save()

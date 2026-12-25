@@ -311,6 +311,11 @@ static func _steps(g, h, q: Dictionary, r: Dictionary, dt: float) -> void:
 	if edge:
 		q["w"] = 0.0
 		var side := side_of(r, q["u"])
+		if not q.has("start"):
+			q["start"] = side
+		elif q["start"] != side:       # перешёл улицу
+			q["start"] = side
+			g.Goals.Kin.count(g, "rope")
 		if g.inp["interact"] and not r["cut"] and not r.get("firm", false):
 			_to(q, Phase.CUT)
 			q["from"] = side

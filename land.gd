@@ -105,6 +105,7 @@ static func pick(g, b: Dictionary) -> bool:
 	for n in 2:
 		g.pantry.append({"id": "uzum", "day": g.day_n})
 	g._sfx("rustle", null, 0.0)
+	g.Goals.Kin.count(g, "crop")
 	g._save()
 	g._lair_say("Две корзины винограда в запасах.")
 	return true
@@ -171,6 +172,7 @@ static func reap(g, list: Array) -> bool:
 	for b in list:
 		b.merge({"crop": "", "grow": 0, "dry": 0, "watered": 0, "rot": false}, true)
 	g.larder["un"] = int(g.larder.get("un", 0)) + list.size()
+	g.Goals.Kin.count(g, "crop", list.size())
 	g._save()
 	g._lair_say("Сжал и смолол: муки +%d. Лежит в ларе." % list.size())
 	return true

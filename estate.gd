@@ -129,6 +129,11 @@ static func open(g, lot: Dictionary) -> void:
 	Talk.on["purse"] = func(): return Y(g).have(g, "coins")      # платим и из сумки, и из тайника
 
 
+# люди Рахима другу строят вдвое быстрее (kin.gd)
+static func mins(g, id: String) -> int:
+	return ceili(int(LIST[id]["mins"]) / (2.0 if g.Goals.Kin.perk("usta") else 1.0))
+
+
 static func page(g, lot: Dictionary) -> Dictionary:
 	var w := work(lot)
 	var opts := []
@@ -158,12 +163,14 @@ static func page(g, lot: Dictionary) -> Dictionary:
 		opts.append({"t": "Участок на двоих с другом: %s" % ("да" if Y(g).shared else "нет"), "act": func():
 			Y(g).shared = not Y(g).shared
 			return page(g, lot)})
+	if not g.Goals.Kin.of("usta")["met"] or g.Goals.Kin.ready(g, "usta"):
+		opts = g.Goals.Kin.opts(g, "usta", func(): return page(g, lot)["opts"]) + opts
 	opts.append({"t": "Уйти", "act": func(): return ""})
 	return {"line": line, "opts": opts}
 
 
 static func _row(g, lot: Dictionary, id: String) -> Dictionary:
-	return {"t": LIST[id]["name"], "sub": "%d монет, %d мин" % [int(LIST[id]["coins"]), int(LIST[id]["mins"])], "off": early(lot, id), "act": func(): return _about(g, lot, id)}
+	return {"t": LIST[id]["name"], "sub": "%d монет, %d мин" % [int(LIST[id]["coins"]), mins(g, id)], "off": early(lot, id), "act": func(): return _about(g, lot, id)}
 
 
 static func _farm(g, lot: Dictionary) -> Dictionary:
@@ -174,7 +181,7 @@ static func _farm(g, lot: Dictionary) -> Dictionary:
 
 # что это даёт и во что встанет: до денег
 static func _about(g, lot: Dictionary, id: String) -> Dictionary:
-	return {"line": "%s\nНужно: %s. Когда всё принесёшь, построим за %d мин." % [LIST[id]["gives"], words(LIST[id]["need"]), int(LIST[id]["mins"])], "opts": [
+	return {"line": "%s\nНужно: %s. Когда всё принесёшь, построим за %d мин." % [LIST[id]["gives"], words(LIST[id]["need"]), mins(g, id)], "opts": [
 		{"t": "Строим", "sub": "%d монет" % int(LIST[id]["coins"]), "act": func():
 			if not start(g, lot, id):
 				return "Не хватает монет: беру и из сумки, и из твоего тайника."
@@ -247,7 +254,7 @@ static func hand_over(g, lot: Dictionary) -> void:
 	g._sfx("stick", null, 0.0)
 	if left(lot).is_empty():
 		_ground(lot, w["id"])
-		w["end"] = g.Shop.now(g) + float(LIST[w["id"]]["mins"]) * 60.0
+		w["end"] = g.Shop.now(g) + mins(g, w["id"]) * 60.0
 		g._sfx("good", null, 0.0)
 		g._say("Материал собран. %s: %s, и готово." % [LIST[w["id"]]["name"], lasts(g, lot)], 5.0)
 		if Y(g).here(g) == lot:
@@ -514,7 +521,7 @@ static func _solid(g, lot: Dictionary, c: Vector2i, o: Vector2i, draw: Callable)
 
 
 static func done_part(g, lot: Dictionary) -> float:
-	return clampf(1.0 - seconds(g, lot) / (float(LIST[lot["work"]["id"]]["mins"]) * 60.0), 0.0, 1.0) if busy(lot) else 0.0
+	return clampf(1.0 - seconds(g, lot) / (mins(g, lot["work"]["id"]) * 60.0), 0.0, 1.0) if busy(lot) else 0.0
 
 
 # ---------- вид ----------

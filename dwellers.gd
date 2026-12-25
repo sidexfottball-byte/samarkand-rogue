@@ -141,7 +141,7 @@ static func fill(g, cell: String) -> void:
 		for k in ["home", "work", "rest"]:
 			var at: Vector2 = Fest._free(g, d[k].x, d[k].y, 18.0)
 			spots[k] = ((at if at.x >= 0.0 else d[k]) + g.build_off) * TS
-		var part := when(g)
+		var part := when(g, id)
 		if part == "" or g.enemies.any(func(o): return o.job.get("dweller", "") == id and not o.dead and not o.gone):
 			continue          # спит дома или уже на улице
 		var e = Strangers._man(g, d["style"], 0, 0, _live, {"dweller": id, "spots": spots})
@@ -155,15 +155,17 @@ static func fill(g, cell: String) -> void:
 
 
 # часть дня: home, work, rest или "" — спит дома
-static func when(g) -> String:
+static func when(g, id := "") -> String:
 	var h: float = g._clock_hours()
+	if id in ["umid", "ali"] and (h < 6.0 or h >= 21.5):      # важные люди на месте и ночью: звездочёт за работой
+		return "work" if id == "ali" else "home"
 	if h < 6.0 or h >= 21.5:
 		return ""
 	return "home" if h < 8.5 else ("work" if h < 16.5 else "rest")
 
 
 static func _live(g, e, dt: float) -> void:
-	var part := when(g)
+	var part := when(g, e.job["dweller"])
 	if part == "":
 		if e.pos.distance_to(e.job["spots"]["home"]) < 40.0 or e.pos.distance_to(g.hero.pos) > 800.0 and not g._in_view(e.pos, 120.0):
 			e.gone = true
@@ -260,6 +262,8 @@ static func _chat(g, p: Dictionary) -> void:
 		Talk.open(g, e, e.nm, e.style, "Я помню твою руку в моём кармане. Ступай, пока стражу не позвал.", [{"t": "Возместить убыток", "sub": "15", "act": func(): return _sorry(g, id)}, {"t": "Уйти"}], "angry")
 		return
 	var line := hello(g, id)
+	if not g.foreign and id in ["umid", "ali"] and not g.Goals.Kin.of(id)["met"]:
+		line = g.Goals.Kin.d_hello(id)
 	m["met"] = g.day_n
 	Talk.open(g, e, e.nm, e.style, line, _menu(g, id), mood(g, id))
 
@@ -271,6 +275,8 @@ static func mood(_g, id: String) -> String:
 
 static func _menu(g, id: String) -> Array:
 	var out := []
+	if not g.foreign and id in ["umid", "ali"]:
+		out = g.Goals.Kin.opts(g, id, func(): return _menu(g, id))
 	if task != null and _ready(g, id):
 		out.append({"t": {"carry": "Отдать: " + String(task["item"]), "want": "Отдать: " + String(task["item"])}.get(task["k"], "Вернуть: " + String(task["item"])), "act": func(): return _finish(g, id)})
 	elif task != null and task["from"] == id:

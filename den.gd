@@ -245,6 +245,7 @@ func finish_cook(g, ok: bool) -> void:
 			made += 1
 	pop("Готово: %d.  J съесть" % made if made > 0 else "Сумка полна", pos + Vector2(0, -110))
 	if made > 0:
+		g.Goals.Kin.count(g, "cook")
 		g.Meals.fresh(g, g.hero.inv[-1])
 	g._sfx("good", null, 0.0)
 	g._save()

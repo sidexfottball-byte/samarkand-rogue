@@ -4,6 +4,7 @@ const TS := 48.0
 const Way := preload("res://way.gd")
 const Vaults := preload("res://vaults.gd")
 const Bosses := preload("res://bosses.gd")
+const Kin := preload("res://kin.gd")
 const LIST := [
 	{"id": "deep", "text": "Спустись в подземелье", "pay": 30},
 	{"id": "rune", "text": "Вставь руну, она в подземелье", "pay": 40},
@@ -49,6 +50,8 @@ static func restore(d) -> void:
 
 
 static func find(id: String) -> Dictionary:
+	if id.begins_with("kin:") and Kin.LIST.has(id.substr(4)):
+		return {"id": id}
 	for q in LIST:
 		if q["id"] == id:
 			return q
@@ -58,6 +61,8 @@ static func find(id: String) -> Dictionary:
 static func done(g, id: String) -> bool:
 	if id in paid:
 		return true
+	if id.begins_with("kin:"):
+		return Kin.perk(id.substr(4))
 	match id:
 		"deep": return Way.been
 		"rune": return not g.runes.body.is_empty() or g.runes.arms.values().any(func(a): return not a.is_empty())
@@ -69,16 +74,23 @@ static func done(g, id: String) -> bool:
 
 
 static func left(g) -> Array:
-	return LIST.filter(func(q): return not done(g, q["id"]))
+	return Kin.goals(g) + LIST.filter(func(q): return not done(g, q["id"]))      # сперва люди, потом большие дела
 
 
 static func now(g) -> Dictionary:
 	if pick == NONE:
 		return {}
-	if pick != "" and not done(g, pick):
-		return find(pick)
 	var list := left(g)
+	for q in list:
+		if q["id"] == pick:
+			return q
 	return list[0] if not list.is_empty() else {}
+
+
+# взял дело: дальше ведём по нему, если игрок не убрал цели совсем
+static func follow(id: String) -> void:
+	if pick != NONE:
+		pick = id
 
 
 # щелчок на карте: следующая, после последней — без целей, потом снова с первой
@@ -87,7 +99,8 @@ static func turn(g) -> void:
 	if pick == NONE or list.is_empty():
 		pick = ""
 		return
-	var i := list.find(now(g)) + 1
+	var old: String = now(g).get("id", "")
+	var i := list.find_custom(func(q): return q["id"] == old) + 1
 	pick = list[i]["id"] if i < list.size() else NONE
 
 
@@ -105,13 +118,15 @@ static func tick(g) -> void:
 		g._sfx("good", null, 0.0)
 		g._say("Цель выполнена: +%d" % int(q["pay"]), 4.0)
 	new = false
-	if pick in paid:
+	if pick in paid or pick.begins_with("kin:") and done(g, pick):
 		pick = ""
 
 
 # куда идти
 static func spot(g, q: Dictionary) -> Vector2:
 	var id: String = q["id"]
+	if id.begins_with("kin:"):
+		return Kin.spot(g, id.substr(4))
 	if id in ["deep", "rune", "dev"]:
 		return Way._exact(g, Way.sights()[0])
 	var key := id.get_slice(":", 1)

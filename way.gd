@@ -133,6 +133,9 @@ static func icon(c: CanvasItem, s: Dictionary, o: Vector2, lit := false) -> void
 
 # свой участок: домик с полосатым навесом; материал: кружок его цвета
 static func _icon_own(c: CanvasItem, s: Dictionary, o: Vector2, lit: bool) -> void:
+	if s["key"].begins_with("kin:"):
+		load("res://kin.gd").icon(c, s, o, lit)
+		return
 	var r := 15.0 if lit else 13.0
 	var B := load("res://blocks.gd")
 	c.draw_circle(o, r, Color("3b3028"))

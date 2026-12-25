@@ -296,6 +296,8 @@ static func sell(g, lot: Dictionary, i: int) -> int:
 	var sum := price(g, lot, good)
 	s["till"] = int(s["till"]) + sum
 	s["sold"] = int(s["sold"]) + 1
+	if lot in g_yard().own(g):
+		g.Goals.Kin.count(g, "sold")
 	s["earned"] = int(s["earned"]) + sum
 	s["week"] = int(s["week"]) + sum
 	s["due_from"] = int(s.get("due_from", 0)) + sum
@@ -865,6 +867,8 @@ static func _deliver(g, lot: Dictionary) -> Dictionary:
 			s["till"] = int(s["till"]) + int(o["pay"])
 			s["earned"] = int(s["earned"]) + int(o["pay"])
 			s["sold"] = int(s["sold"]) + 1
+			if lot in g_yard().own(g):
+				g.Goals.Kin.count(g, "sold")
 			s["week"] = int(s["week"]) + int(o["pay"])
 			s["rep"] = minf(100.0, float(s["rep"]) + 7.0)
 			note(g, lot, "%s забрал заказ за %d" % [o["who"], int(o["pay"])])

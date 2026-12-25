@@ -17,6 +17,7 @@ static func run(game) -> String:
 	_goals()
 	_chests()
 	g.Goals.restore(null)
+	g.Goals.Kin.restore(null)
 	g.Way.restore(null)
 	g.runes.restore({})
 	g.city_on = false
@@ -31,6 +32,8 @@ static func _goals() -> void:
 	g.Vaults.restore(null)
 	g.Bosses.restore(null)
 	G.restore(null)
+	for id in G.Kin.LIST:      # люди свои цели уже закрыли (kin_test)
+		G.Kin.st[id] = {"met": true, "step": 3, "n": 0}
 	G.tick(g)
 	_ok("first", G.now(g).get("id", "") == "deep" and G.paid.is_empty(), G.now(g))
 	for q in G.LIST:

@@ -63,11 +63,11 @@ static func _smith(R) -> void:
 	g.bank = 0
 	var hit: int = g.smithy.edge(g)
 	for k in 3:
-		var m: Dictionary = M.smith(g)
-		_ok("offer_%d" % k, "ступень %d" % (k + 1) in String(m["opts"][0]["t"]) and not m["opts"][0].has("off"), m["opts"][0])
-		m["opts"][0]["act"].call()
+		var it: Dictionary = M.smith(g)["opts"].filter(func(o): return String(o["t"]).begins_with("Закалить"))[0]
+		_ok("offer_%d" % k, "ступень %d" % (k + 1) in String(it["t"]) and not it.has("off"), it)
+		it["act"].call()
 	_ok("three_steps", g.smithy.temper["sabre"] == 3 and g.smithy.edge(g) == hit + 3 and g.smithy.iron == 0 and g.smithy.bag == 0 and g.hero.coins == 20, [g.smithy.temper, g.smithy.iron, g.smithy.bag, g.hero.coins, g.bank])
-	_ok("no_fourth", not "Закалить" in str(M.smith(g)["opts"][0]["t"]))
+	_ok("no_fourth", not "Закалить" in str(M.smith(g)["opts"]))
 	R.bag = {"ot": 1, "tosh": 1}
 	R.insert(g, "ot")
 	R.insert(g, "tosh")

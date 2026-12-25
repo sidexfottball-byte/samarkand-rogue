@@ -200,8 +200,9 @@ static func smith(g, line := "") -> Dictionary:
 	var step := int(g.smithy.temper.get(w, 0))
 	var opts := []
 	if step < g.smithy.TOP:
-		var iron: int = g.smithy.STEP_IRON[step]
-		var price: int = g.smithy.STEP_COINS[step]
+		var pal: bool = g.Goals.Kin.perk("temirchi")
+		var iron: int = g.smithy.STEP_IRON[step] - int(pal)
+		var price: int = g.smithy.STEP_COINS[step] * (3 if pal else 4) / 4
 		var it := {"t": "Закалить: %s, ступень %d" % [nm.to_lower(), step + 1], "sub": "%d монет, железо %d/%d" % [price, _steel(g), iron], "act": func(): return _temper(g, w, price, iron)}
 		if _steel(g) < iron:
 			it["off"] = "Железа мало: нужно %d, у тебя %d. Его дают переплавка чужого оружия, Салим и рудные жилы." % [iron, _steel(g)]
@@ -218,7 +219,10 @@ static func smith(g, line := "") -> Dictionary:
 	if hand != null and hand.has("max") and int(hand["dur"]) < int(hand["max"]) and not g.runes.mine(g, hand["id"]):
 		var cost: int = maxi(5, int(ceil(40.0 * (1.0 - float(hand["dur"]) / float(hand["max"])))))
 		opts.append({"t": "Наточить: %s, прочность %d из %d" % [String(g.WEAPONS[hand["id"]]["name"]).to_lower(), int(hand["dur"]), int(hand["max"])], "sub": str(cost), "act": func(): return _mend(g, cost, func(): hand["dur"] = hand["max"])})
+	opts = g.Goals.Kin.opts(g, "temirchi", func(): return smith(g)["opts"]) + opts
 	opts.append({"t": "Уйти"})
+	if line == "" and not g.foreign and not g.Goals.Kin.of("temirchi")["met"]:
+		line = g.Goals.Kin.d_hello("temirchi")
 	if line == "":
 		line = "%s: ступень %d из %d. %s" % [nm, step, g.smithy.TOP, "Каждая закалка прибавляет удару единицу и открывает слот под руну." if step < g.smithy.TOP else "Лучше уже не сделать, дальше дело за рунами."]
 	return {"line": line, "opts": opts}
