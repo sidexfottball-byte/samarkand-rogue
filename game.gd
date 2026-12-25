@@ -755,6 +755,7 @@ const Vaults := preload("res://vaults.gd")
 const Sneaks := preload("res://sneaks.gd")
 const Siab := preload("res://siab.gd")            # ущелье: вода, скала, карниз, крюк
 const Fishing := preload("res://fishing.gd")
+const Petting := preload("res://petting.gd")     # погладить зверя
 const Bosses := preload("res://bosses.gd")
 const Suits := preload("res://suits.gd")
 const Pain := preload("res://pain.gd")
@@ -5011,7 +5012,7 @@ func _interact_target(include_house := false) -> Dictionary:
 	if h.pos.distance_to(lvl.gate_pos) < 110.0:
 		var dgt: Dictionary = DTEXT[DISTRICTS[district]]
 		return {"type": "gate", "obj": null, "label": dgt["gate_open"] if h.key else dgt["gate_locked"]}
-	return {}
+	return Petting.near(self)
 
 
 func _citizen_trade_available(e: Enemy) -> bool:
@@ -6735,6 +6736,7 @@ func _draw_marks() -> void:
 	if houses.on:
 		houses.draw_high(self, c)
 	Fishing.draw_line(self, c)
+	Petting.draw_over(self, c)
 	if not houses.on and lvl.key != "deep":
 		Stead.draw_high(self, c)
 	juice.draw_high(c)
@@ -7125,7 +7127,7 @@ func _draw_hero() -> void:
 	if Lines.on(h) and not h.dead:
 		Lines.draw_hero(self)
 		return
-	if Siab.draw_hero(self):
+	if Siab.draw_hero(self) or Fishing.draw_hero(self) or Petting.draw_hero(self):
 		return
 	if h.rope != null and not h.dead:
 		Ropes.draw_hero(self)

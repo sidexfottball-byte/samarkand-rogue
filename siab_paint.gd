@@ -18,7 +18,9 @@ static func paint(plan) -> Image:
 			var o := Vector2i(x, y) * N
 			match Siab.sign_at(v.x, v.y):
 				"#":
-					if Siab.sign_at(v.x, v.y + 1) != "#":
+					if Siab.sign_at(v.x, v.y - 1) == "L" or Siab.sign_at(v.x, v.y - 2) == "L" or Siab.sign_at(v.x, v.y - 3) == "L":
+						_gulf(im, x, y, Siab.sign_at(v.x, v.y - 1) == "L")      # под карнизом пусто
+					elif Siab.sign_at(v.x, v.y + 1) != "#":
 						_face(im, x, y, 1, false)
 					elif Siab.sign_at(v.x, v.y + 2) != "#":
 						_face(im, x, y, 0, false)

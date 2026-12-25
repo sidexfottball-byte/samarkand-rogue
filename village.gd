@@ -72,6 +72,8 @@ static func update(g, dt: float) -> void:
 	if go:
 		head["at"] = fposmod(float(head["at"]) + PACE * dt, head["long"])
 	for p in sheep:
+		if g.Petting.holds(g, p):
+			continue
 		var to := spot(head, p["n"])
 		var was: Vector2 = p["pos"]
 		p["pos"] = was.move_toward(to, PACE * 1.7 * dt)

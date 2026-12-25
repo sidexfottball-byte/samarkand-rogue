@@ -57,6 +57,7 @@ static func update(g, dt: float) -> void:
 			_ready_pet(a)
 			for k in ["cd", "safe", "flash", "bark"]:
 				a[k] = maxf(0.0, a[k] - dt)
+			a["glad"] = maxf(0.0, a.get("glad", 0.0) - dt)
 			a["t"] += dt
 			if a["kind"] in HELP:
 				var from: Vector2 = a["pos"]
@@ -245,7 +246,7 @@ static func _bite(g, a: Dictionary, e, dir: Vector2) -> void:
 		return
 	var n := lv(a)
 	g.runes.deep = true               # руны вора питомцу не помогают
-	g._hurt_enemy(e, int(STATS[a["kind"]]["dmg"][n - 1]), dir * 0.4, 0.0)
+	g._hurt_enemy(e, int(STATS[a["kind"]]["dmg"][n - 1]) + (1 if a.get("glad", 0.0) > 0.0 else 0), dir * 0.4, 0.0)
 	g.runes.deep = false
 	if a["kind"] == "dog":
 		if n >= 2 and not e.dead:

@@ -32,6 +32,9 @@ static func ride(g, dt: float) -> void:
 	if r["how"] == "hook":
 		g.Siab.swing(g, dt)
 		return
+	if r["how"] == "pet":
+		g.Petting.tick(g, dt)
+		return
 	if r["how"] == "fish":
 		g.Fishing.tick(g, dt)
 		return

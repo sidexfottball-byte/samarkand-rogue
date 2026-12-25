@@ -193,6 +193,19 @@ static func _draw_spot(g, c: CanvasItem, p: Dictionary) -> void:
 	c.draw_line(a, a + Vector2(10, -58), Color("a8763c"), 3.0)
 
 
+# сидит с удочкой: руки вперёд
+static func draw_hero(g) -> bool:
+	var h = g.hero
+	if h.dead or not on(g):
+		return false
+	var style: String = g._hero_style()
+	var f := int(g.time * (9.0 if R["st"] == "pull" else 2.0)) % 4
+	Pix.shadow(g.world, h.pos + Vector2(0, -3), 22.0, 0.45)
+	g.hero_look = [style, "warm", f, h.face]
+	g._spr_rig(style, h.face, "warm", f, h.pos)
+	return true
+
+
 # удочка в руках, леска и поплавок
 static func draw_line(g, c: CanvasItem) -> void:
 	if not on(g):

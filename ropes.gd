@@ -20,6 +20,7 @@ const MOST := 3                    # столько стражи канат де
 const DAZED := 2.8                 # сколько стражник выбирается из сена или арыка
 const HOP := 0.4
 const SEEN := 0.55                 # наверх смотрят редко
+const SLIDE := 0.95               # спуск по верёвке
 enum Phase {CLIMB, WALK, CUT, KICK, DOWN, FALL}
 # кусок города, клетки от стены до стены, строка. Последнее число: на этой клетке вместо левой стены столб
 const LIST := [
@@ -266,9 +267,16 @@ static func walk(g, dt: float) -> void:
 			if q["t"] >= 0.36:
 				_to(q, Phase.WALK)
 		Phase.DOWN:
-			var k: float = clampf(q["t"] / 0.62, 0.0, 1.0)
-			h.pos = Vector2(lerpf(r["a"].x + ledge(r, q["from"]), foot(r, q["from"]).x, smoothstep(0.0, 0.3, k)), foot(r, 0).y)
-			q["up"] = HIGH * (1.0 - smoothstep(0.12, 1.0, k))
+			# скинул верёвку, обхватил и съехал; у земли пружинит
+			var k: float = clampf(q["t"] / SLIDE, 0.0, 1.0)
+			var out := (-1.0 if q["from"] == 0 else 1.0) * -10.0
+			h.pos = Vector2(lerpf(r["a"].x + ledge(r, q["from"]), foot(r, q["from"]).x + out, smoothstep(0.0, 0.26, k)), foot(r, 0).y)
+			var d := clampf((k - 0.2) / 0.62, 0.0, 1.0)
+			q["up"] = HIGH * (1.0 - d * d * (2.2 - 1.2 * d))
+			if d >= 1.0 and not q.get("hit", false):
+				q["hit"] = true
+				g._sfx("land", null, -2.0)
+				g.juice.dust(h.pos, 7, Vector2.ZERO, 1.0)
 			if k >= 1.0:
 				_free_hero(h)
 				g._sfx("step_dirt", null, 0.0)
@@ -328,7 +336,8 @@ static func _steps(g, h, q: Dictionary, r: Dictionary, dt: float) -> void:
 			q["from"] = side
 			h.face = PI if side == 0 else 0.0
 			_to(q, Phase.DOWN)
-			g._sfx("ladder", null, -4.0)
+			q["hit"] = false
+			g._sfx("rope", null, -2.0)
 			return
 		if r["cut"]:
 			x = 0.0
@@ -839,7 +848,11 @@ static func sway(g, from: Vector2) -> bool:
 static func pose(h) -> Array:
 	var q: Dictionary = h.rope
 	match int(q["phase"]):
-		Phase.CLIMB, Phase.DOWN: return ["climb", int(q["t"] * 7.0) % 2]
+		Phase.CLIMB: return ["climb", int(q["t"] * 7.0) % 2]
+		Phase.DOWN:
+			if q["t"] < SLIDE * 0.2:
+				return ["dig", int(q["t"] * 20.0) % 4]
+			return ["climb", 0] if q["t"] < SLIDE * 0.82 else ["crouch", 0]
 		Phase.CUT: return ["smooth_chop", clampi(roundi(q["t"] / CUT * 24.0), 0, 24)]
 		Phase.KICK: return ["smooth_kick", clampi(roundi(q["t"] / 0.36 * 24.0), 0, 24)]
 		Phase.FALL: return ["teeter", int(q["t"] * 16.0) % 8]
@@ -851,6 +864,25 @@ static func pose(h) -> Array:
 
 
 # на канате повёрнут к нам вполоборота: видно, как раскинуты руки
+# верёвка, по которой он съезжает
+static func _draw_slide(g, c: CanvasItem, h, q: Dictionary) -> void:
+	var r: Dictionary = q["r"]
+	var k: float = clampf(q["t"] / SLIDE, 0.0, 1.0)
+	var x: float = foot(r, q["from"]).x + (10.0 if q["from"] == 0 else -10.0)
+	var y: float = foot(r, 0).y
+	var top := Vector2(x + (8.0 if cos(h.face) >= 0.0 else -8.0), y - HIGH - 30.0)
+	var low := lerpf(top.y, y, smoothstep(0.0, 0.2, k))
+	var pts := PackedVector2Array()
+	for i in 9:
+		var t := i / 8.0
+		pts.append(Vector2(top.x + sin(t * 5.0 + g.time * 14.0) * 3.0 * t * (1.0 - k * 0.6), lerpf(top.y, low, t)))
+	c.draw_polyline(pts, Color("20192c"), 6.0)
+	c.draw_polyline(pts, Color("d8c08a"), 3.0)
+	if k > 0.2:
+		c.draw_arc(Vector2(top.x, y - 1), 7.0, 0.0, TAU, 12, Color("20192c"), 6.0)
+		c.draw_arc(Vector2(top.x, y - 1), 7.0, 0.0, TAU, 12, Color("d8c08a"), 3.0)
+
+
 static func turned(face: float, anim: String) -> float:
 	if not anim in ["tight", "teeter"]:
 		return face
@@ -868,6 +900,8 @@ static func draw_hero(g) -> void:
 		mod = Color(1.6, 0.6, 0.6)
 	Pix.shadow(g.world, h.pos + Vector2(0, -3), 22.0 - q["up"] * 0.09, 0.5 - q["up"] * 0.002)
 	g.hero_look = [style, act[0], act[1], h.face]
+	if q["phase"] == Phase.DOWN:
+		_draw_slide(g, g.world, h, q)
 	var tilt := 0.0
 	if q["phase"] == Phase.FALL:
 		tilt = clampf((HIGH - q["up"]) / HIGH, 0.0, 1.0) * 1.1 * signf(cos(h.face))

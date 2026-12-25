@@ -392,7 +392,8 @@ func beast(g, i: int, at: Vector2) -> Dictionary:
 		"act": func():
 			if fee > 0 and not Pets.teach(g, a):
 				return false
-			glad = {"id": i, "t": g.time}
+			glad = {"id": i, "t": g.time, "at": at}
+			face = pos.direction_to(at)
 			hearts(at)
 			g._sfx("coin", null, -6.0)
 			return true,
@@ -585,6 +586,11 @@ func _draw_me(g, c: CanvasItem) -> void:
 		return
 	if g.Meals.on():
 		g.Meals.draw_home(g, c, pos)
+		return
+	if g.time - float(glad.get("t", -9.0)) < 1.6 and motion.length() < 0.1:      # гладит зверя
+		var who: Array = Pix.Thief.facing(face)
+		Pix.shadow(c, pos, 22, 0.42)
+		Pix.spr(c, "rig:%s:%s:dig" % [g._hero_style(), who[0]], pos.round(), 3, [0, 1, 2, 1][int(g.time * 7.0) % 4], who[1])
 		return
 	if g.Stead.busy(g) or Burrow.swing > 0.0:
 		# молот, шумовка или кирка: та же поза, что и на улице
