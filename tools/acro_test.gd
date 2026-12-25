@@ -1,0 +1,156 @@
+extends RefCounted
+# Акробатика настоящими кнопками: --scn --district=city --only=acro_test
+# Перекладина, столб, от стены к стене. Комнаты целиком проходит и vaults_test, он зовёт отсюда bars().
+static var g
+static var V
+static var bad := []
+
+
+static func _ok(what: String, good: bool, more = "") -> void:
+	if not good:
+		bad.append("%s %s" % [what, str(more)])
+
+
+static func _tick(n := 1) -> void:
+	for i in n:
+		g.time += 1.0 / 60.0
+		g._update_play(1.0 / 60.0)
+		for k in ["roll", "throw", "interact"]:
+			g.inp[k] = false
+
+
+static func _loc() -> Vector2:
+	return (g.hero.pos - V.at(g, 0, 0)) / 48.0
+
+
+static func _still() -> void:
+	g.inp["move"] = Vector2.ZERO
+	g.inp["wall"] = false
+
+
+# по перекладинам направо до клетки goal. Качается клавишей и отпускает, когда круг стал золотым
+static func bars(game, goal: float, most := 2400) -> bool:
+	g = game
+	V = g.Vaults
+	var falls := 0
+	var hp0: int = g.hero.hp
+	for k in most:
+		var h = g.hero
+		if h.hp < hp0:
+			falls += 1
+			_still()
+			_tick(80)
+			h.hp = 6
+			hp0 = 6
+			if falls > 3:
+				return false
+			continue
+		if _loc().x >= goal and h.ride == null and h.roll_t <= 0.0:
+			_still()
+			return true
+		g.inp["move"] = Vector2(1.0, clampf((4.5 - _loc().y) * 2.0, -0.5, 0.5)).normalized() if h.ride == null else Vector2.RIGHT
+		g.inp["wall"] = true
+		if g.Acro.on(h) and h.ride.get("good", false) and h.ride["w"] > 0.0 and h.ride["mark"]["at"].x - h.pos.x > 110.0:
+			g.inp["wall"] = false
+		_tick()
+	return false
+
+
+static func _start(key: String, room: String) -> int:
+	V.go(g, key, g.hero.pos)
+	var k: int = V.SETS[key]["rooms"].find(room)
+	var x0: int = V.run["starts"][k]
+	g.hero.pos = V.at(g, x0 + 0.7, 4.5)
+	g.hero.hp = 6
+	_still()
+	_tick(5)
+	return x0
+
+
+static func _swing() -> void:
+	var h = g.hero
+	var x0 := _start("bazaar", "swings")
+	var S = g.Acro.Swing
+	_ok("балки", S.list.size() == 2, S.list.size())
+	# схватился и просто висит: сам не падает, далеко не улетит
+	g.inp["move"] = Vector2.RIGHT
+	g.inp["wall"] = true
+	for k in 200:
+		_tick()
+		if g.Acro.on(h):
+			break
+	_ok("схватился", g.Acro.on(h) and h.ride["b"] == S.list[0], h.pos / 48.0)
+	g.inp["move"] = Vector2.ZERO
+	_tick(300)
+	_ok("висит", g.Acro.on(h) and h.hp == 6)
+	var lazy := 0.0
+	for k in 120:
+		_tick()
+		lazy = maxf(lazy, S.fly(h.ride))
+	g.inp["move"] = Vector2.RIGHT
+	var far := 0.0
+	var good := 0
+	for k in 360:
+		_tick()
+		far = maxf(far, S.fly(h.ride))
+		good += int(h.ride["good"] and h.ride["w"] > 0.0 and S.fly(h.ride) > 110.0)
+	_ok("раскачался", far > 175.0 and far > lazy + 60.0, [lazy, far])
+	_ok("вовремя", good > 20 and good < 200, good)      # не всегда можно отпускать, но и не один кадр
+	# отпустил не вовремя: назад и в яму, минус сердце
+	for k in 200:
+		if h.ride["w"] < -1.0 and absf(h.ride["a"]) < 0.3:
+			break
+		_tick()
+	_still()
+	_tick(120)
+	_ok("не вовремя", h.hp == 5 and h.ride == null and not g.parkour.at(h.pos), [h.hp, h.pos / 48.0])
+	h.hp = 6
+	_tick(80)
+	_ok("прошёл", bars(g, x0 + 14.0), _loc() - Vector2(x0, 0))
+	_ok("научился", int(g.Acro.skill.get("swing", 0)) > 0, g.Acro.skill)
+	_ok("в сохранении", V.data()["acro"].has("swing"))
+	g.houses.leave(g)
+	_tick(3)
+	_ok("чисто", S.list.is_empty() and h.ride == null)
+	# гнилая ломается под тем, кто медлит, и вырастает новая
+	x0 = _start("slums", "rotbars")
+	g.inp["move"] = Vector2.RIGHT
+	g.inp["wall"] = true
+	for k in 200:
+		_tick()
+		if g.Acro.on(h):
+			break
+	g.inp["move"] = Vector2.ZERO
+	_tick(int(S.ROT * 60.0) - 30)
+	_ok("ещё держит", g.Acro.on(h))
+	_tick(110)
+	_ok("сломалась", h.ride == null and h.hp == 5 and not S.whole(S.list[0]), [h.hp, S.list[0]["gone"]])
+	_still()
+	_tick(200)
+	_ok("новая", S.whole(S.list[0]) and S.list[0]["worn"] == 0.0)
+	h.hp = 6
+	_ok("прошёл гнилые", bars(g, x0 + 18.0), _loc() - Vector2(x0, 0))
+	g.houses.leave(g)
+	_tick(3)
+
+
+static func run(game) -> String:
+	g = game
+	V = g.Vaults
+	bad = []
+	V.restore(null)
+	g.save_path = "user://acro_test.json"
+	g.city_on = true
+	g.dest = "home"
+	g.day_n = 6
+	g.daytime = true
+	g.clock = 300.0
+	g.jail = null
+	g.houses.reset()
+	g._new_run()
+	g.mode = "play"
+	seed(5)
+	g.hero.pets = []
+	_swing()
+	V.restore(null)
+	return "ONLY acro ok=%s %s" % [bad.is_empty(), JSON.stringify(bad)]

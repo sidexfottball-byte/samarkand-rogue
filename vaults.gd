@@ -5,13 +5,14 @@ extends RefCounted
 #   Ошибся — минус сердце, но не последнее, и снова у начала комнаты.
 # Комнаты набраны буквами, 9 строк. '.' пол, '#' стена, 'o' провал, 'S' отсюда начинают снова, '1'–'3' шипы по очереди,
 # 'X' пресс, 'b' маятник над полом, 'd' над плитой, 'p' над провалом, 'c' плита сыплется, 'B' перекладина, 'q'…'Q' шар,
-# 'L' рычаг, 'G' решётка, 'W' камень, 'P' плита под камень, 'E' свет, 'M' зеркало, 'C' кристалл, '=' канат над провалом, 'r' канат под маятником, 'x' чужой знак, 'y' верный, 'R' образец.
+# 'L' рычаг, 'G' решётка, 'W' камень, 'P' плита под камень, 'E' свет, 'M' зеркало, 'C' кристалл, '=' канат над провалом, 'r' канат под маятником, 'H' перекладина, на ней качаются (swing.gd), 'h' гнилая, 'J' на цепях, 'x' чужой знак, 'y' верный, 'R' образец.
 const TS := 48.0
 const Pix := preload("res://pix.gd")
 const Art := preload("res://vault_art.gd")
 const Places := preload("res://places.gd")
 const Leaps := preload("res://leaps.gd")
 const Talk := preload("res://talk.gd")
+const Acro := preload("res://acro.gd")
 const ROWS := 9
 const DOOR := [4, 5]                # строки прохода между комнатами
 const LEAP := 200.0                 # дальше не перепрыгнуть
@@ -172,6 +173,26 @@ const ROOMS := {
 		"E..M...M..M..C.#..",
 		"##################",
 		"##################"],
+	"swings": [
+		"#################",
+		"#################",
+		"..ooooooooooo....",
+		"..ooooooooooo....",
+		"S.oooHoooHooo....",
+		"..ooooooooooo....",
+		"..ooooooooooo....",
+		"#################",
+		"#################"],
+	"rotbars": [
+		"#####################",
+		"#####################",
+		"..ooooooooooooooo....",
+		"..ooooooooooooooo....",
+		"S.ooohoooJooohooo....",
+		"..ooooooooooooooo....",
+		"..ooooooooooooooo....",
+		"#####################",
+		"#####################"],
 	"line": [
 		"##################",
 		"##################",
@@ -205,9 +226,9 @@ const ROOMS := {
 }
 # mir — как стоят зеркала вначале: 'a' это /, 'b' это \ . Верное положение в good
 const SETS := {
-	"bazaar": {"name": "Подвал менялы", "rooms": ["spikes", "leaps", "line", "lever"], "at": Vector2(15.2, 36.6), "item": "book", "what": "Двойная книга менялы", "tip": "В ней видно, как Абдулла-бай обсчитывал своих нукеров. Покажи её им."},
+	"bazaar": {"name": "Подвал менялы", "rooms": ["spikes", "leaps", "line", "swings", "lever"], "at": Vector2(15.2, 36.6), "item": "book", "what": "Двойная книга менялы", "tip": "В ней видно, как Абдулла-бай обсчитывал своих нукеров. Покажи её им."},
 	"registan": {"name": "Ход под площадью", "rooms": ["blades", "weight", "lineblades", "crush"], "at": Vector2(9.0, 29.4), "item": "order", "what": "Приказ с печатью эмира", "tip": "Начальник стражи не спорит с печатью. Покажи ему приказ."},
-	"slums": {"name": "Нора атамана", "rooms": ["crumb", "line", "bars", "signs"], "at": Vector2(56.0, 36.6), "item": "share", "what": "Утаённая доля", "tip": "Атаман прятал её от своей шайки. Покажи её разбойникам."},
+	"slums": {"name": "Нора атамана", "rooms": ["crumb", "line", "bars", "rotbars", "signs"], "at": Vector2(56.0, 36.6), "item": "share", "what": "Утаённая доля", "tip": "Атаман прятал её от своей шайки. Покажи её разбойникам."},
 	"observatory": {"name": "Подземный круг", "rooms": ["mirrors", "barblades", "moons"], "at": Vector2(23.0, 34.0), "item": "lens", "what": "Кривая линза", "tip": "Поставь её в прибор звездочёта, и луч ударит по нему самому."},
 	"palace": {"name": "Ход под троном", "rooms": ["crushpikes", "bladecrumb", "deepmirrors", "lineblades"], "at": Vector2(10.0, 15.4), "item": "hook", "what": "Крюк от люстры", "tip": "Им отпирают лебёдку над троном. Дождись, пока Зулмат-бек встанет под люстрой."},
 }
@@ -228,6 +249,7 @@ static func restore(d) -> void:
 	got = {}
 	last = {}
 	run = {}
+	Acro.restore(d.get("acro") if d is Dictionary else null)
 	if d is Dictionary:
 		for k: Variant in d.get("got", []):
 			if SETS.has(str(k)):
@@ -238,7 +260,7 @@ static func restore(d) -> void:
 
 
 static func data() -> Dictionary:
-	return {"got": got.keys(), "last": last}
+	return {"got": got.keys(), "last": last, "acro": Acro.skill}
 
 
 # ---------- карта ----------
@@ -329,6 +351,7 @@ static func enter(g) -> void:
 	g.parkour.live = true
 	run = {"key": key, "map": map, "starts": starts(key), "t": 0.0, "room": -1, "pits": {}, "spikes": [], "blades": [], "press": [], "crumbs": {}, "signs": {}, "bars": [], "balls": [],
 		"levers": [], "gates": {}, "blocks": [], "plates": [], "mirrors": [], "lights": [], "gems": [], "beam": [], "open": {}, "stand": Vector2.ZERO, "push": 0.0, "hush": 0.0}
+	Acro.clear()
 	for y in ROWS:
 		for x in String(map[y]).length():
 			_cell(g, map[y][x], x, y)
@@ -349,8 +372,9 @@ static func enter(g) -> void:
 static func leave(g) -> void:
 	if g.houses.run.has("parkour"):
 		g.parkour = g.houses.run["parkour"]
-	if g.hero.ride != null and g.hero.ride.get("how", "") in ["hang", "line"]:
+	if g.hero.ride != null and g.hero.ride.get("how", "") in ["hang", "line", "acro"]:
 		g.hero.ride = null
+	Acro.clear()
 	run = {}
 
 
@@ -369,6 +393,12 @@ static func _cell(g, ch: String, x: int, y: int) -> void:
 				while run["map"][y][far] in ["=", "r"]:
 					far += 1
 				g.Lines.add(g, at(g, x, y + 0.5), at(g, far, y + 0.5))
+		"H", "h", "J":
+			_pit(g, c, true)
+			var top := y
+			while run["map"][top - 1][x] != "#":
+				top -= 1
+			Acro.Swing.add(g, mid, ch, at(g, 0, top).y)
 		"B":
 			_pit(g, c, true)
 			run["bars"].append(mid)
@@ -581,10 +611,12 @@ static func catch(g) -> bool:
 	if not on(g):
 		return false
 	var h = g.hero
-	if h.ride != null:
+	if Acro.tick(g) or h.ride != null:
 		return true
 	if h.roll_t > 0.0 and h.leap.has("grab") and Leaps.u(h) > 0.78:
 		var w: Dictionary = h.leap["grab"]
+		if w.has("acro"):
+			return Acro.caught(g, w)
 		h.roll_t = 0.0
 		h.leap = {}
 		h.pos = w.get("bar", h.pos)
@@ -751,6 +783,7 @@ static func update(g, dt: float) -> void:
 		b["prop"]["roll"] = b["prop"].get("roll", 0.0) + p.y - b["was"].y
 		b["was"] = p
 		b["prop"]["pos"] = p
+	Acro.Swing.update(g, dt)
 	_crumble(g, cell, low, dt)
 	_gates(g, dt)
 	_shove(g, cell, dt)
@@ -1108,6 +1141,7 @@ static func draw_high(g, c: CanvasItem) -> void:
 			c.draw_line(a, b, Color(1.0, 0.9, 0.5, 0.16 + 0.04 * sin(g.time * 7.0)), 16.0)
 			c.draw_line(a, b, Color(1.0, 0.95, 0.7, 0.55), 6.0)
 			c.draw_line(a, b, Color(1, 1, 1, 0.9), 2.0)
+	Acro.draw_high(g, c)
 	# первый раз клавиша над краем: пока ни одного тайника не прошёл
 	if got.is_empty() and g.hero.ride != null and g.hero.ride.get("how", "") == "hang":
 		preload("res://school.gd").keycap(c, ThemeDB.fallback_font, g.hero.pos + Vector2(-42, 66), "ПРОБЕЛ", 0.5 + 0.5 * sin(g.time * 5.0))

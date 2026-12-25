@@ -104,7 +104,7 @@ def arms(m, p, Rc, at, SLEEVE, EDGE, SKIN, pad=None, wide=7.0, rad=(2.7, 2.6, 2.
     for part, sgn, h in ((ARM_R, 1, p["hand_r"]), (ARM_L, -1, p["hand_l"])):
         sh = at(sgn * wide, 0.2, 9.6)
         hand = at(h[0], h[1], 10.0 + h[2]) if not p.get("plant") else v3(p["px"] - h[0], -p["fwd"] - h[1], 27.0 + p["pz"] + h[2])      # plant: ладонь держит точку в мире, корпус вертится сам
-        long = 7.0 * (p.get("stretch", 1.0) if sgn > 0 else 1.0); elbow, hand = bend(sh, hand, long, long, Rc @ v3(-sgn * 0.75, 0.9, -0.8) if not p.get("plant") else v3(-0.7, 1.0, 0.25) if p.get("pull") and sgn > 0 else v3(-sgn * 0.45, 0.25, -1))
+        long = 7.0 * (p.get("stretch", 1.0) if sgn > 0 else p.get("reach", 1.0)); elbow, hand = bend(sh, hand, long, long, Rc @ v3(-sgn * 0.75, 0.9, -0.8) if not p.get("plant") else v3(-0.7, 1.0, 0.25) if p.get("pull") and sgn > 0 else v3(-sgn * 0.45, 0.25, -1))
         tint = 1.0 if part == ARM_R else 0.94
         m.tube([sh, sh * .4 + elbow * .6, elbow, elbow * .3 + hand * .7], rad, SLEEVE * tint, part)
         if pad is not None: m.ball(sh + v3(0, 0, .6), (3.4, 3.4, 2.6), pad, part)
@@ -125,7 +125,7 @@ def lay(mesh, grip, face, p):
     if p["flip"]:
         # кувырок: всё тело вокруг живота; перекат ещё и лежит на земле
         R = rx(p["flip"]); c = v3(0, -p["fwd"], p["axis"]); mesh[0] = (mesh[0] - c) @ R.T + c; mesh[1] = mesh[1] @ R.T
-        up = v3(0, 0, .6 - mesh[0][:, 2].min()) if p["ground"] else v3(0, 0, max(0, .6 - mesh[0][:, 2].min())); mesh[0] = mesh[0] + up
+        up = v3(0, 0, .6 - mesh[0][:, 2].min()) if p["ground"] else v3(0, 0, max(0, .6 - mesh[0][:, 2].min())); up = up + v3(0, p.get("slide", 0.0), 0); mesh[0] = mesh[0] + up      # slide — весь вор назад в кадре
         at = lambda q: R @ (q - c) + c + up
         grip = at(grip)
         for k in {"nose", "mouth", "tip", "head", "side"} & face.keys(): face[k] = (at(face[k][0]), R @ face[k][1])

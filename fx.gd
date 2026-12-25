@@ -664,6 +664,8 @@ func _move(g, list: Array[Bit], dt: float) -> void:
 func rolling(g, dt: float) -> void:
 	var h = g.hero
 	h.dust_t -= dt
+	if g.parkour.at(h.pos):      # летит над провалом: пыли там нет
+		return
 	if h.roll_t > 0.0:
 		if h.dust_t <= 0.0:
 			h.dust_t = 0.045

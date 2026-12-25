@@ -53,6 +53,9 @@ static func ride(g, dt: float) -> void:
 	if r["how"] == "line":
 		g.Lines.walk(g, dt)
 		return
+	if r["how"] == "acro":
+		g.Acro.ride(g, dt)
+		return
 	if r["how"] == "rope_walk":
 		g.Ropes.walk(g, dt)
 		return

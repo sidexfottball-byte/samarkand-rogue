@@ -411,6 +411,11 @@ func _step(line: String) -> void:
 		"gifts": g.Guide.own.assign(g.Guide.GIFTS.keys())
 		"hold": _press(w[1], true)
 		"free": _press(w[1], false)
+		"ripe":      # ripe [сколько] — ждать, как ждёт игрок: пока круг на полу не станет золотым (acro.gd)
+			for k in 600:
+				var r = g.hero.ride
+				if r != null and r.get("good", false) and r.has("mark") and r["mark"]["at"].distance_to(g.hero.pos) > (float(w[1]) if w.size() > 1 else 110.0) and (r["what"] != "swing" or r["w"] > 0.0): break
+				await _tick(not quiet)
 		"map": log.append([g.pause.open, g.pause.PLACES[g.pause.sel][0], g.pause._map_mouse])
 		"say": log.append([w[1], g.hero.get(w[1])])
 		_:

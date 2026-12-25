@@ -798,6 +798,7 @@ const Works := preload("res://works.gd")
 const Mask := preload("res://mask.gd")
 const Guild := preload("res://guild.gd")
 const Vaults := preload("res://vaults.gd")
+const Acro := preload("res://acro.gd")      # перекладина, столб, от стены к стене
 const Sneaks := preload("res://sneaks.gd")
 const Siab := preload("res://siab.gd")            # ущелье: вода, скала, карниз, крюк
 const Fishing := preload("res://fishing.gd")
@@ -3713,7 +3714,7 @@ func _update_cam(dt: float) -> void:
 		for n: Node2D in [world, world_top, floor_layer, puddles.node]:
 			n.scale = Vector2.ONE
 		return
-	var focus := hero.pos
+	var focus: Vector2 = Acro.eye(hero)
 	if p2 != null and not hero.dead and not _p2_afk():
 		focus = (hero.pos + p2["pos"]) * 0.5
 	var target := focus - Vector2(640, 380) + Look.camera(self, dt)
@@ -7134,6 +7135,8 @@ func _hero_pose(style: String) -> Array:
 		return Ropes.pose(h)
 	elif Lines.on(h):
 		return Lines.pose(h)
+	elif Acro.on(h):
+		return Acro.pose(h)
 	elif Father.knees(self) and not net.swapped:
 		return ["kneel", int(time * 4.0) % 8]
 	elif h.cover_t > 0.0:
@@ -7230,6 +7233,9 @@ func _draw_hero() -> void:
 		return
 	if Lines.on(h) and not h.dead:
 		Lines.draw_hero(self)
+		return
+	if Acro.on(h) and not h.dead:
+		Acro.draw_hero(self)
 		return
 	if Siab.draw_hero(self) or Fishing.draw_hero(self) or Petting.draw_hero(self) or Hush.draw_hero(self) or Orchard.draw_hero(self) or Garden.draw_hero(self):
 		return

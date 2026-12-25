@@ -151,6 +151,8 @@ static func _go(g, what: String, dir: Vector2, to: Vector2, high: float) -> void
 		g._sfx("roll", null, hush, 0.12)
 	else:
 		g._sfx("sw_light", null, hush, 0.12)
+	if g.parkour.at(h.pos):      # прыгнул с перекладины или столба: пыли под ногами нет
+		return
 	g.juice.dust(h.pos, 5, -dir if not what.begins_with("wall") else dir, 1.1, g._dust_col(h.pos))
 	g.fx.roll(g)
 

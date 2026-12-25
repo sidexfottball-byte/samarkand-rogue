@@ -193,6 +193,8 @@ static func _room(name: String, x0: int) -> void:
 					_go(Vector2(c.x - 0.8, aisle), 200)
 			_ok("луч не дошёл", V.run["gems"].all(func(q): return q["on"]), V.run["beam"])
 			good = _go(at.call(wide - 4.6, 5.35), 500) and _right(x0 + wide - 1.5, 4.5)
+		"swings", "rotbars":
+			good = preload("res://tools/acro_test.gd").bars(g, x0 + wide - 1.5)
 		_:
 			good = _right(x0 + wide - 1.5, 4.5)
 	_ok("комната " + name, good, "%s жизнь %d" % [str(_loc() - Vector2(x0, 0)), g.hero.hp])

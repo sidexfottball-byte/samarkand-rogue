@@ -175,7 +175,7 @@ def turning(name, fr, d, yaw, n=0):
     if name == "die" and fr: yaw = 90 if fr == 2 else (yaw + 90) / 2      # лежит всегда боком к нам
     R = rz(radians(yaw))
     if name in moves.TILT: R = body.ry(moves.TILT[name] * (2 * fr / ((n or moves.FRAMES[name]) - 1) - 1)) @ R      # крен вбок по экрану, ступни на месте
-    if name in moves.SPIN: R = rz(moves.turned(name, fr) * (-1 if d in ("down", "se") else 1)) @ R
+    if name in moves.SPIN: R = rz(moves.turned(name, fr) * (-1 if d in ("down", "se") and name != "spin" else 1)) @ R
     return R
 
 def film(name):
