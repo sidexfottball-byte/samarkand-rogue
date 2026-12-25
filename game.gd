@@ -937,17 +937,11 @@ func _ready() -> void:
 		if a.begins_with("--demo="):
 			var parts := a.substr(7).split(":")
 			hero.coins = int(parts[1]) if parts.size() > 1 else 0
-			if parts[0] in ["room","roof","jump"] and not streets.doors.is_empty() and shot != "":
+			if parts[0] == "room" and not streets.doors.is_empty() and shot != "":
 				streets.index = clampi(hero.coins,0,2)
 				hero.coins = 0
 				hunger = 75
-				if parts[0] == "room":
-					streets.enter(self,false)
-				else:
-					streets.roof()
-					if parts[0] == "jump":
-						streets.pos.x += 130
-						streets.start_jump()
+				streets.enter(self)
 			elif parts[0] == "lesson":
 				# --district=school --demo=lesson:НОМЕР — урок с этого шага
 				school.jump(self, hero.coins)
@@ -6448,9 +6442,10 @@ func _draw_world() -> void:
 					if k % 2 == 0:
 						c.draw_line(a.lerp(b, float(k) / float(segs)), a.lerp(b, float(k + 1) / float(segs)), Color(1, 0.75, 0.3, 0.55), 3.0)
 			c.draw_circle(e.pos + Vector2(0, -4), 10.0, Color(1, 0.4, 0.3, 0.35))
-	streets.draw_street(self,c)
-	houses.draw_street(self, c)
-	if town != null:
+	if not lvl.key in ["deep", "school"]:      # у подземелья те же места на карте: городским дверям и вывескам там не бывать
+		streets.draw_street(self,c)
+		houses.draw_street(self, c)
+	if town != null and lvl.key != "deep":
 		night.draw_low(self, c)
 		Prowl.draw_low(self)
 		Strangers.draw_low(self, c)

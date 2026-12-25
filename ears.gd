@@ -447,7 +447,7 @@ func _run_bed(g, dt: float) -> void:
 # ---------- кадр ----------
 
 func update(g, dt: float) -> void:
-	var live: bool = g.mode == "play" and g.lvl != null and g.streets.place in ["street", "roof"]
+	var live: bool = g.mode == "play" and g.lvl != null and g.streets.place == "street"
 	if live:
 		for e in g.enemies:
 			var d: float = e.pos.distance_to(g.hero.pos)

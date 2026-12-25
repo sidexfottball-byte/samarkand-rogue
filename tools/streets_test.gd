@@ -10,7 +10,6 @@ static func run(g) -> bool:
 	var route := true
 	var loot := true
 	var alarm := true
-	var safe_roof := true
 	var errands := true
 	var wall := true
 	for area in ["bazaar","mahalla"]:
@@ -37,24 +36,10 @@ static func run(g) -> bool:
 		for i in 3:
 			s.index = i
 			route = route and not g._blocked(s.doors[i],20) and g._prop_pen(s.doors[i],20)==0 and s.near_door(s.doors[i])==i
-			s.roof()
-			if i<2:
-				s.pos.x += 130
-				s.start_jump()
-				for n in 10:
-					s.tick_inside(g,0.05)
-				route = route and s.index == i+1 and s.ROOFS[i+1].has_point(s.pos)
-				s.pos.x = s.ROOFS[i+1].position.x+30
-				s.start_jump()
-				for n in 10:
-					s.tick_inside(g,0.05)
-				route = route and s.index == i
-			s.enter(g,false)
+			s.enter(g)
 			route = route and reachable(s)
 			route = route and s.blocked_by(s.walls[0],Vector2(s.split-55,213),Vector2(s.split+55,213))
 			route = route and not s.blocked_by(s.walls[0],Vector2(s.split-55,s.aisle),Vector2(s.split+55,s.aisle))
-			s.enter(g,true)
-			route = route and s.pos.distance_to(s.window_pos)<75
 			s.pos = s.screen_pos
 			g.inp.interact = true
 			s.tick_inside(g,0.05)
@@ -89,17 +74,6 @@ static func run(g) -> bool:
 		errands = errands and g.heat==1 and g.hero.coins==10
 		s.job = s.sector
 		g._new_run()
-		s.index = 0
-		s.roof()
-		s.pos = s.ROOFS[0].get_center()
-		for n in 180:
-			s.tick_inside(g,0.05)
-		safe_roof = safe_roof and not s.taken[0] and not s.cargo
-		g.inp.interact = true
-		s.tick_inside(g,0.05)
-		g.inp.interact = false
-		safe_roof = safe_roof and s.place=="room" and s.pos.distance_to(s.window_pos)<65
-		g._new_run()
 		loot = loot and not s.cargo and s.job==s.sector
 		s.collect(g,0)
 		var prev: int = s.delivered
@@ -110,8 +84,8 @@ static func run(g) -> bool:
 	s.job = -1
 	g._load_save()
 	old = old and s.job==4 and s.delivered==2
-	print("STREETS walls=",wall," routes=",route," alarms=",alarm," orders=",loot," roof_loot=",safe_roof," events=",errands," save=",old)
-	return wall and route and alarm and loot and safe_roof and errands and old
+	print("STREETS walls=",wall," routes=",route," alarms=",alarm," orders=",loot," events=",errands," save=",old)
+	return wall and route and alarm and loot and errands and old
 
 static func reachable(s) -> bool:
 	var pending := [s.window_pos,s.screen_pos,s.bed,s.chest(),s.table_pos]

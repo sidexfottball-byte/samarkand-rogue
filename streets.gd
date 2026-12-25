@@ -19,7 +19,6 @@ const PEOPLE = ["smith","merchant","cook","trader_w","elder","citizen"]
 const GOODS = ["лазурную чашу","счётную книгу","серебряный чайник","шёлковый пояс","печать судьи","яшмовую шкатулку"]
 const CLIENTS = ["Нигора","Ходжа Салим","Карим","Мирзо-домла","Нигора","Карим"]
 const FEES = [55,85,65,75,95,60]
-const ROOFS = [Rect2(64,265,330,274),Rect2(472,190,330,300),Rect2(880,263,330,276)]
 # Центр простенка, проход, вход, окно, стол, курпача, ширма, сундук, боковая перегородка.
 const PLANS = [
 	[610,379,486,207,Vector2(350,462),Vector2(980,275),Vector2(1040,480),Vector2(362,260),Rect2(636,300,142,27)],
@@ -41,11 +40,7 @@ var route: Array[Vector2]
 var gait := 0.0
 var displaced := Vector2.ZERO
 var resident_gait := 0.0
-var velocity := Vector2.ZERO
-var land_t := 0.0
-var buffered := 0.0
 var resident_dir := Vector2.LEFT
-var jump_dir := 1
 var split := 0
 var aisle := 0
 
@@ -75,7 +70,7 @@ var cargo: bool:
 		return job >= 0 and job < FEES.size() and _cargo_job == job
 var area := ""
 var doors: Array[Vector2] = []
-var ladders: Array[Vector2] = []
+var ladders: Array[Vector2] = []      # свободный проём рядом с дверью: держит место, чтобы город стоял как раньше
 var sector := 0
 var yards := {}          # город: дома каждого места со всем, что в них уже взято
 const YARD = ["doors","ladders","taken","searched","exposed","rooms","event","event_time","event_pos","sector"]
@@ -90,9 +85,6 @@ var index := 0
 var pos := Vector2.ZERO
 var motion := Vector2.ZERO
 var face := Vector2.DOWN
-var jump := 0.0
-var origin := Vector2.ZERO
-var landing := Vector2.ZERO
 var notice := 0.0
 var resident := Vector2.ZERO
 var patrol := 0
@@ -111,9 +103,8 @@ var grid: AStarGrid2D
 
 # Короткая подсказка показывается один раз на сохранение, а не при каждой двери.
 const HINTS := {
-	"access": "E — войти у двери или подняться у лестницы",
-	"room": "E у двери — на улицу, у окна — на крышу",
-	"roof": "E — люк или лестница. Пробел — прыжок, S+Пробел у края — вниз",
+	"access": "E — войти",
+	"room": "E у двери — на улицу",
 	"chest": "E — открыть сундук",
 	"lock": "Нажми E, когда метка в зелёной зоне",
 	"table": "E — взять лепёшку",
@@ -326,25 +317,18 @@ func access_target(p: Vector2, max_distance: float = 44.0) -> Dictionary:
 	var dest := {}
 	var best := minf(44.0,max_distance)
 	for i in doors.size():
-		for is_ladder in [false,true]:
-			var at: Vector2 = ladders[i] if is_ladder else doors[i]
-			var d := p.distance_to(at)
-			if d < best:
-				best = d
-				dest = {"type":"house_access","index":i,"ladder":is_ladder,"label":""}
+		var d := p.distance_to(doors[i])
+		if d < best:
+			best = d
+			dest = {"type":"house_access","index":i,"label":""}
 	return dest
 
 func enter_from_street(g, tg: Dictionary) -> void:
 	index = tg.index
-	if tg.ladder:
-		roof()
-	elif g.town != null:
+	if g.town != null:
 		g.houses.enter_site(g,index)      # в большом городе дом настоящий (houses.gd)
 	else:
-		enter(g,false)
-
-func roof_ladder() -> Vector2:
-	return ROOFS[index].get_center()+Vector2(0,104)
+		enter(g)
 
 func street(g,dt: float) -> bool:
 	note_time -= dt
@@ -398,32 +382,15 @@ func resolve_event(g,help: bool) -> void:
 		g._say("Забрал 20 монет. Свидетели зовут стражу!")
 	event_time = 0
 
-func roof() -> void:
-	velocity = Vector2.ZERO
-	cops = []
-	cop_t = -1.0
-	lock = {}
-	land_t = 0
-	buffered = 0
-	place = "roof"
-	pos = ROOFS[index].get_center()+Vector2(0,80)
-	motion = Vector2.ZERO
-	displaced = Vector2.ZERO
-	jump = 0
-
-func enter(g,window: bool) -> void:
+func enter(g) -> void:
 	if g.town != null:
-		var was := place
 		place = "street"
-		g.houses.enter_site(g,index,window)
-		if was == "roof" and not g.houses.on:
-			place = "roof"      # не пустили: вор так и стоит у люка
+		g.houses.enter_site(g,index)
 		return
 	configure()
-	velocity = Vector2.ZERO
 	hidden = false
 	place = "room"
-	pos = window_pos+Vector2(0,40) if window else door
+	pos = door
 	awake = g._clock_is_day() or exposed[index]
 	resident = route[0] if awake else bed
 	patrol = 0
@@ -454,12 +421,11 @@ func enter(g,window: bool) -> void:
 		cop_t = 12.0
 
 func leave(g) -> void:
-	var via_roof := place == "roof"
 	place = "street"
 	cops = []
 	cop_t = -1.0
 	lock = {}
-	g.hero.pos = ladders[index] if via_roof else doors[index]
+	g.hero.pos = doors[index]
 	g.hero.kb = Vector2.ZERO
 	if g.p2 != null:
 		g.p2["pos"] = g.hero.pos
@@ -493,75 +459,27 @@ func tick_inside(g,dt: float) -> void:
 	g.hero.moving = motion != Vector2.ZERO
 	g.hero.sneaking = bool(g.inp.sneak)
 	var step := motion * (112 if g.inp.sneak else 225) * dt
-	if place == "roof":
-		land_t = maxf(0,land_t-dt)
-		if jump > 0:
-			jump = maxf(0,jump-dt)
-			var u := 1.0-jump/0.42
-			pos = origin.lerp(landing, u+0.12*u*(1-u)*(2*u-1))
-			if jump <= 0:
-				land_t = 0.14
-				velocity = Vector2(jump_dir*155,0) if motion.x*jump_dir>0 else Vector2.ZERO
-			return
-		var sprint := 114 if g.inp.sneak else 265
-		velocity = velocity.move_toward(motion*sprint,dt*(2100 if motion.length()>0 else 3000))
-		var before := pos
-		pos = walk(pos,velocity*dt,ROOFS[index].grow(-18),[])
-		displaced = pos-before
-		gait = fposmod(gait+displaced.length()/(4.0 if g.inp.sneak else 6.0),12.0)
-		if g.inp.roll and g.hero.faint_t <= 0:
-			buffered = 0.18
-		buffered = maxf(0,buffered-dt)
-		if use and pos.distance_to(ROOFS[index].get_center()) < 50:
-			enter(g,true)
-		elif use and pos.distance_to(roof_ladder()) < 48:
-			leave(g)
-		elif buffered>0 and motion.y>0.5 and pos.y>ROOFS[index].end.y-34:
-			# к нижнему краю и Пробел: вниз, на улицу. С Shift тихо
-			buffered = 0
-			leave(g)
-			preload("res://leaps.gd").drop(g, bool(g.inp.sneak))
-		elif buffered>0 and absf(pos.x-ROOFS[index].get_center().x)>=100:
-			if motion.x*(pos.x-ROOFS[index].get_center().x)>=0:
-				start_jump()
-			buffered = 0
-	else:
-		if hidden:
-			tick_room(g,dt)
-			if use:
-				hidden = false
-			return
-		if pos.distance_to(screen_pos)<61 and use and notice<0.7 and lock.is_empty():
-			hidden = true
-			notice = 0
-			lock = {}
-			# спрятался на глазах у стражника — он пойдёт за ширму
-			for cop in cops:
-				cop.saw_hide = cop.sees
-			return
-		var before := pos
-		pos = walk(pos,step,ROOM_BOUNDS,blocks)
-		displaced = pos-before
-		gait = fposmod(gait+displaced.length()/(4.0 if g.inp.sneak else 5.0),12.0)
-		if use and lock.is_empty() and pos.distance_to(door) < 70:
-			leave(g)
-		elif use and lock.is_empty() and pos.distance_to(window_pos) < 65:
-			roof()
-			pos = ROOFS[index].get_center()
-		else:
-			tick_room(g,dt)
-
-func start_jump() -> void:
-	var side := 1 if pos.x > ROOFS[index].get_center().x else -1
-	var next := index+side
-	if next < 0 or next > 2 or absf(pos.x-ROOFS[index].get_center().x) < 100:
+	if hidden:
+		tick_room(g,dt)
+		if use:
+			hidden = false
 		return
-	origin = pos
-	jump_dir = side
-	index = next
-	var r: Rect2 = ROOFS[index]
-	landing = Vector2(r.get_center().x-side*130,clampf(pos.y,r.position.y+26,r.end.y-26))
-	jump = 0.42
+	if pos.distance_to(screen_pos)<61 and use and notice<0.7 and lock.is_empty():
+		hidden = true
+		notice = 0
+		lock = {}
+		# спрятался на глазах у стражника — он пойдёт за ширму
+		for cop in cops:
+			cop.saw_hide = cop.sees
+		return
+	var before := pos
+	pos = walk(pos,step,ROOM_BOUNDS,blocks)
+	displaced = pos-before
+	gait = fposmod(gait+displaced.length()/(4.0 if g.inp.sneak else 5.0),12.0)
+	if use and lock.is_empty() and pos.distance_to(door) < 70:
+		leave(g)
+	else:
+		tick_room(g,dt)
 
 func chest() -> Vector2:
 	return PLANS[sector+index][7]
@@ -805,12 +723,6 @@ func draw_street(g,c) -> void:
 func _doors_on(g,c) -> void:
 	for i in doors.size():
 		if not Facades.painted(g.lvl.city.fronts,wall_foot(doors[i])): Pix.spr(c,"house_door",wall_foot(doors[i])+Vector2(0,5),3)
-		var p := wall_foot(ladders[i])
-		var tall := false
-		for f: Dictionary in g.lvl.city.fronts:
-			if Rect2(Vector2(f.p)*3-Vector2(0,9),Vector2(192,18)).has_point(p):
-				tall = f.high
-		Pix.spr(c,"roof_ladder",p+Vector2(6,12),3,(1 if tall else 0)+(2 if ordered(i) else 0))
 	if event_time>0 and not doors.is_empty() and not g.clean_shot:
 		person(c,["citizen_w","citizen2","elder"][event],event_pos,Vector2.ZERO,g.time)
 		label(c,event_pos+Vector2(-5,-87),"!",25,TEAL)
@@ -835,8 +747,6 @@ func tiles(c,r: Rect2,a: Color,b: Color) -> void:
 			c.draw_rect(Rect2(x+2,y+2,37,21),b.lightened(0.018*((x*3+y*7)%5)))
 
 func inside_hint() -> String:
-	if place == "roof":
-		return "roof"
 	if hidden or pos.distance_to(screen_pos)<61:
 		return "screen"
 	if not lock.is_empty():
@@ -851,67 +761,37 @@ func draw_inside(g,c) -> void:
 	var day: bool = g._clock_is_day()
 	c.draw_rect(Rect2(0,0,1280,720),Color("2b3c58") if day else INK)
 	var heading: String = HOMES[sector+index]
-	if place == "roof":
-		Decor.skyline(c,day,g.time,pos.x-640.0)
-		for i in 3:
-			var r: Rect2 = ROOFS[i]
-			c.draw_rect(Rect2(r.position,r.size+Vector2(0,65)),Color("5b3940"))
-			c.draw_texture_rect(Decor.roof_top(r.size,sector+i,day),Rect2(r.position,Vector2(r.size.x,r.size.y+24)),false)
-			for k in 8:
-				c.draw_rect(Rect2(r.position+Vector2(42*k,-12),Vector2(25,15)),Color("d79d67"))
-			var center := r.get_center()
-			c.draw_rect(Rect2(center-Vector2(36,24),Vector2(72,48)),INK)
-			c.draw_rect(Rect2(center-Vector2(36,24),Vector2(72,48)),TEAL if ordered(i) else GOLD,false,4)
-			Pix.spr(c,"urn",r.position+Vector2(55,69),3)
-			Pix.spr(c,"plant",r.position+Vector2(280,70),3)
-			for k in 3:
-				Decor.block(c,center.x-26,center.y-13+k*12,52,4,Color("bd8850"))
-			Decor.facade(c,r,sector+i,day)
-			preload("res://city.gd").rooftop(c,r,g.time,day,sector+i)
-			# Верх лестницы возле переднего края, отдельно от люка в дом.
-			var lp := center + Vector2(0,104)
-			for sx in [-18,18]:
-				c.draw_rect(Rect2(lp+Vector2(sx-3,-14),Vector2(6,56)),Color("a76939"))
-			for k in 4:
-				c.draw_rect(Rect2(lp+Vector2(-18,-10+k*13),Vector2(36,4)),GOLD)
-			Pix.spr(c,"lantern",r.position+Vector2(35,235),2)
-			Decor.glow(c,r.position+Vector2(35,215),79,g.time)
-			panel(c,Rect2(center.x-113,r.position.y-61,226,40))
-			label(c,Vector2(center.x-113,r.position.y-34),HOMES[sector+i],18,TEAL if ordered(i) else GOLD,226)
-		g.air.weather_pass(c,Vector2.ZERO)
-		heading = "Крыши  /  "+heading
-	else:
-		Decor.interior(self,g,c,day)
-		if day:
-			var dx := clampf(g.air.slant*190,195-window_pos.x,1090-window_pos.x)
-			for k in 3:
-				g.air.shaft(c,window_pos+Vector2(k*30-30,-47),Vector2(dx,318),25,g.air.beam*0.36)
-		for cop in cops:
-			var cp: Vector2 = cop.pos
-			person(c,"guard",cp,cop.face,g.time,not cop.moving,cop.get("gait",0))
-			if cop.sees:
-				Pix.weapon(c,"spear",cp+Vector2(0,-30),(pos-cp).angle(),3)
-				label(c,cp+Vector2(-6,-92),"!",28,Color("ff6a5a"))
-			else:
-				Pix.weapon(c,"spear",cp+Vector2(18,-4),-PI/2.0,3)
-		if awake:
-			person(c,PEOPLE[sector+index],resident,resident_dir,g.time,false,resident_gait)
+	Decor.interior(self,g,c,day)
+	if day:
+		var dx := clampf(g.air.slant*190,195-window_pos.x,1090-window_pos.x)
+		for k in 3:
+			g.air.shaft(c,window_pos+Vector2(k*30-30,-47),Vector2(dx,318),25,g.air.beam*0.36)
+	for cop in cops:
+		var cp: Vector2 = cop.pos
+		person(c,"guard",cp,cop.face,g.time,not cop.moving,cop.get("gait",0))
+		if cop.sees:
+			Pix.weapon(c,"spear",cp+Vector2(0,-30),(pos-cp).angle(),3)
+			label(c,cp+Vector2(-6,-92),"!",28,Color("ff6a5a"))
 		else:
-			Pix.spr(c,"rig:%s:down:die"%PEOPLE[sector+index],bed,3,2)
-			label(c,bed+Vector2(28,-49+sin(g.time*2)*4),"Zzz",16,TEAL)
-		c.draw_rect(Rect2(812,54,300,9),Color("493d46"))
-		c.draw_rect(Rect2(812,54,300*notice,9),Color("f67259"))
-		label(c,Vector2(812,42),"Тревога!" if exposed[index] else ("Житель на ногах" if awake else "Житель спит"),16,GOLD)
-		if not lock.is_empty():
-			var bp := chest()+Vector2(-90,-120)
-			var half: float = 0.075+0.02*float(g._up("picks"))
-			c.draw_rect(Rect2(bp.x-6,bp.y-6,192,36),Color(0,0,0,0.78))
-			c.draw_rect(Rect2(bp.x,bp.y+10,180,14),Color("2a2438"))
-			c.draw_rect(Rect2(bp.x+180.0*(lock.zone-half),bp.y+10,360.0*half,14),Color("49b36a"))
-			c.draw_rect(Rect2(bp.x+180.0*lock.pos-2,bp.y+5,5,24),Color("ffe08a") if lock.flash<=0.0 else Color.WHITE)
-			for k in int(lock.pins):
-				c.draw_rect(Rect2(bp.x+k*22,bp.y-4,16,8),Color("f4d03f") if k<int(lock.cur) else Color("5a5470"))
-		heading = "Дом  /  "+heading
+			Pix.weapon(c,"spear",cp+Vector2(18,-4),-PI/2.0,3)
+	if awake:
+		person(c,PEOPLE[sector+index],resident,resident_dir,g.time,false,resident_gait)
+	else:
+		Pix.spr(c,"rig:%s:down:die"%PEOPLE[sector+index],bed,3,2)
+		label(c,bed+Vector2(28,-49+sin(g.time*2)*4),"Zzz",16,TEAL)
+	c.draw_rect(Rect2(812,54,300,9),Color("493d46"))
+	c.draw_rect(Rect2(812,54,300*notice,9),Color("f67259"))
+	label(c,Vector2(812,42),"Тревога!" if exposed[index] else ("Житель на ногах" if awake else "Житель спит"),16,GOLD)
+	if not lock.is_empty():
+		var bp := chest()+Vector2(-90,-120)
+		var half: float = 0.075+0.02*float(g._up("picks"))
+		c.draw_rect(Rect2(bp.x-6,bp.y-6,192,36),Color(0,0,0,0.78))
+		c.draw_rect(Rect2(bp.x,bp.y+10,180,14),Color("2a2438"))
+		c.draw_rect(Rect2(bp.x+180.0*(lock.zone-half),bp.y+10,360.0*half,14),Color("49b36a"))
+		c.draw_rect(Rect2(bp.x+180.0*lock.pos-2,bp.y+5,5,24),Color("ffe08a") if lock.flash<=0.0 else Color.WHITE)
+		for k in int(lock.pins):
+			c.draw_rect(Rect2(bp.x+k*22,bp.y-4,16,8),Color("f4d03f") if k<int(lock.cur) else Color("5a5470"))
+	heading = "Дом  /  "+heading
 	if not (place=="room" and hidden):
 		draw_actor(g,c)
 	label(c,Vector2(44,46),heading,26,GOLD)
@@ -938,32 +818,19 @@ func draw_actor(g,c) -> void:
 	var flip := dir=="right" and f.x<0
 	var anim := "idle"
 	var frame := int(g.time*2)%2
-	var lift := 0.0
-	if place=="roof" and (jump>0 or land_t>0):
-		var u := 1.0-jump/0.42
-		lift = 4*u*(1-u)*87.0
-		flip = jump_dir<0
-		dir = "right"
-		anim = "vault"
-		frame = mini(4,int(u*5)) if jump>0 else 5
-		if land_t>0:
-			for i in 6:
-				var dust := Vector2((i-2.5)*(5+80*(0.14-land_t)),-sin(land_t*22)*(6+i*2))
-				c.draw_rect(Rect2(landing+dust,Vector2(5,4)),Color(0.94,0.78,0.51,land_t*5))
-	elif place=="room" and progress>0:
+	if place=="room" and progress>0:
 		anim = "pick"
 		frame = int(g.time*9)%4
 	elif not displaced.is_zero_approx():
-		anim = "sneak" if g.inp.sneak else ("run" if place=="roof" else "walk")
-	if anim!="vault":
-		var look := Pix.Thief.facing(f)
-		dir = look[0]
-		flip = look[1]
-		if anim=="idle":
-			anim = "breathe"
-			frame = int(g.time*5)%16
-		elif anim in ["run","walk","sneak"]:
-			anim = "prowl" if anim=="sneak" else ("dash" if anim=="run" else "stride")
-			frame = int(gait)
-	Pix.shadow(c,pos,22-lift*0.1,0.48-lift*0.003)
-	Pix.spr(c,"rig:%s:%s:%s"%[style,dir,anim],(pos-Vector2(0,lift)).round(),3,frame,flip)
+		anim = "sneak" if g.inp.sneak else "walk"
+	var look := Pix.Thief.facing(f)
+	dir = look[0]
+	flip = look[1]
+	if anim=="idle":
+		anim = "breathe"
+		frame = int(g.time*5)%16
+	elif anim in ["run","walk","sneak"]:
+		anim = "prowl" if anim=="sneak" else ("dash" if anim=="run" else "stride")
+		frame = int(gait)
+	Pix.shadow(c,pos,22,0.48)
+	Pix.spr(c,"rig:%s:%s:%s"%[style,dir,anim],pos.round(),3,frame,flip)
