@@ -32,6 +32,7 @@ const POSTS := ["mahalla", "school"]         # с левого края не к�
 const PERCH := [["bazaar", Vector2(212.8, 94.4)], ["bazaar", Vector2(236.9, 103.7)]]
 
 static var by := {}                # номер каната -> он сам
+static var wear := {}              # что порвано сегодня: "c номер" -> [день, край], "t место" -> [день, прыжков]
 static var told := false           # подсказку про край вор уже читал
 
 
@@ -45,6 +46,33 @@ static func fill(g, c: Dictionary) -> void:
 	for k in PERCH.size():
 		if PERCH[k][0] == c["id"]:
 			_perch(g, c, LIST.size() + k, PERCH[k][1] * TS)
+
+
+# вор вышел из логова в тот же день: город собран заново, а порванное порвано
+static func worn(g, key: String) -> int:
+	var q = wear.get(key)
+	return int(q[1]) if q != null and int(q[0]) == g.day_n and not g.foreign else -1
+
+
+static func wears(g, key: String, day: int, n: int) -> void:
+	if not g.foreign:
+		wear[key] = [day, n]
+
+
+static func data(g) -> Dictionary:
+	var out := {}
+	for k in wear:
+		if int(wear[k][0]) >= g.day_n - 1:
+			out[k] = wear[k]
+	return out
+
+
+static func restore(d) -> void:
+	wear = {}
+	if d is Dictionary:
+		for k in d:
+			if d[k] is Array and d[k].size() == 2 and (d[k][0] is float or d[k][0] is int) and (d[k][1] is float or d[k][1] is int):
+				wear[str(k)] = [int(d[k][0]), clampi(int(d[k][1]), 0, 9)]
 
 
 static func count() -> int:
@@ -73,7 +101,7 @@ static func _hang(g, c: Dictionary, i: int, o: Array) -> void:
 		return
 	var ground := y * TS + 30.0
 	var r := {"i": i, "a": Vector2(o[1] * TS, ground), "b": Vector2(o[2] * TS, ground), "len": (o[2] - o[1]) * TS, "cut": false, "side": 0, "nodes": [], "rest": 0.0, "soft": [], "props": [], "post": o[0] in POSTS,
-		"ride": 0.0}
+		"ride": 0.0, "day": g.day_n}
 	by[i] = r
 	var org: Vector2 = c["org"]
 	for side in 2:
@@ -97,6 +125,14 @@ static func _hang(g, c: Dictionary, i: int, o: Array) -> void:
 		var q: Dictionary = g._prop("rope_hay", v.x, v.y, [[Vector2(-18, -8), 20.0], [Vector2(18, -8), 20.0]], false, "hide", {"hide": "barrel", "label": "Спрятаться в сене", "hide_say": "Зарылся в сено. E — вылезти."})
 		q["draw"] = func(cv, p): _draw_cart(g, cv, p)
 		r["soft"].append([x, "hay"])
+	var side_cut := worn(g, "c%d" % i)
+	if side_cut >= 0:
+		r["cut"] = true
+		r["side"] = mini(side_cut, 1)
+		_loosen(g, r)
+		for p in r["props"]:
+			p["kind"] = "deco"
+			p["label"] = ""
 	# сам канат из трёх кусков: каждый рисуется, пока он на экране, а целиком — первый видимый
 	var n := maxi(1, ceili(r["len"] / 260.0))
 	for k in n:
@@ -180,8 +216,10 @@ static func start(g, r: Dictionary, side: int) -> void:
 		return
 	var h = g.hero
 	var carry = h.carry
+	var claim = h.claim
 	g._leave_everything()
 	h.carry = carry
+	h.claim = claim      # торговец помнит и брошенное
 	h.ride = {"how": "rope_walk"}
 	h.rope = {"r": r, "u": ledge(r, side), "up": 0.0, "phase": Phase.CLIMB, "t": 0.0, "from": side, "w": 0.0, "step": 0.0, "out": 0.0, "fast": false}
 	h.pos = foot(r, side)
@@ -256,12 +294,15 @@ static func _climb(g, h, q: Dictionary, r: Dictionary) -> void:
 		return
 	_to(q, Phase.WALK)
 	h.face = 0.0 if q["from"] == 0 else PI
-	if not told and not g.tutor.tips.live(g) and g.lvl.key != "school":
+	if not told and not r.get("perch", false) and not g.tutor.tips.live(g) and not g.tutor.tips.known.has("ladder") and g.lvl.key != "school":
 		told = true
+		g.tutor.tips.learn("ladder")
 		g._say("По канату: A и D. С правой кнопкой бегом, но можно сорваться. Пробел: спрыгнуть.", 5.0)
 
 
 static func _steps(g, h, q: Dictionary, r: Dictionary, dt: float) -> void:
+	if h.faint_t > 0.0:      # обморок: висит, где стоял
+		return
 	var x: float = signf(g.inp["move"].x)
 	var edge := on_ledge(r, q["u"])
 	if g.inp["roll"]:
@@ -489,6 +530,7 @@ static func sever(g, r: Dictionary, side: int) -> void:
 		return
 	r["cut"] = true
 	r["side"] = side
+	wears(g, "c%d" % r["i"], int(r.get("day", g.day_n)), side)
 	var near: Vector2 = r["a"] if side == 0 else r["b"]
 	g._sfx("whip", near, 2.0)
 	g._sfx("rope", near, 0.0)
@@ -498,7 +540,7 @@ static func sever(g, r: Dictionary, side: int) -> void:
 		p["kind"] = "deco"
 		p["label"] = ""
 	for e in riders(g, r):
-		if not g.net.men.is_puppet(e):
+		if not g.net.men.is_puppet(e) and not on_ledge(r, e.pos.x - r["a"].x):      # кто на твёрдой крыше, тот стоит
 			shove(g, e)
 
 
@@ -667,7 +709,7 @@ static func _stalk(g, e, q: Dictionary, r: Dictionary, dt: float) -> void:
 	var way := signf(goal - q["u"])
 	if way != 0.0:
 		e.face = 0.0 if way > 0.0 else PI
-	if r["cut"] and prey:
+	if r["cut"] and prey and not r.get("perch", false) and side_of(r, q["u"]) != side_of(r, h.rope["u"]):
 		return                                      # каната нет: только грозит с крыши
 	if prey and absf(goal - q["u"]) < 56.0:
 		if q["hit"] <= 0.0:

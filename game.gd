@@ -862,6 +862,7 @@ func _ready() -> void:
 		Guide.restore(null)
 		Way.restore(null)
 		Goals.restore(null)
+		Ropes.restore(null)
 		Talents.restore(null)
 		Strangers.restore({})                    # общие для всех сцен числа: новая игра начинает с нуля
 		if net.guest():
@@ -1100,6 +1101,7 @@ func _apply_save(d: Dictionary) -> bool:
 	Guide.restore(d.get("guide", null))
 	Way.restore(d.get("way", null))
 	Goals.restore(d.get("goals", null))
+	Ropes.restore(d.get("ropes", null))
 	night.restore(d.get("night", {}))
 	bank = int(d.get("bank", 0))
 	own_purse = maxi(0, int(d.get("own_purse", 0)))
@@ -1261,7 +1263,7 @@ func _save() -> void:
 		return
 	if mode == "lair":
 		_remember_stock_hand()
-	var data := JSON.stringify({"streets": streets.data(), "houses": houses.data(), "tutor": tutor.data(), "bank": bank, "moved": true, "walls": wall_known, "own_purse": own_purse, "guests": guests, "runs": runs, "up": up, "day": daytime, "blades": blades_own, "scripts": scripts, "hunger": hunger, "clock": clock, "day_n": day_n, "furn": furn_stock, "rested": rested, "clothes": clothes_own, "worn": worn, "stash": stash, "heat": heat, "bounty": bounty.data(), "dress": dress.data(), "weak": Weak.data(), "mate": Mate.data(), "yard": Yard.data(), "works": Works.data(), "guild": Guild.data(), "vaults": Vaults.data(), "bosses": Bosses.data(), "suits": Suits.data(), "carry": pause.Carry.data(), "needs": Needs.data(), "dishes": Dishes.data(), "wash": Wash.data(), "bath": Bath.data(), "seized": seized, "museum": museum.data(), "hot_stock": hot_stock, "jail": jail, "pantry": pantry, "garden_day": garden_day, "pen": _pen_with_walkers(), "dest": dest, "first_out": first_out, "seen": places_seen, "name": hero_name, "story": story, "diff": difficulty, "kit": kit, "kits": kits_own, "inv": stock_inv, "inventory_hand": stock_hand, "larder": larder, "sling_start": true, "inspect": _inspect_data(), "smith": smithy.data(), "runes": runes.data(), "strangers": Strangers.data(), "fest": Fest.data(), "dwellers": Dwellers.data(), "guide": Guide.data(), "way": Way.data(), "goals": Goals.data(), "talents": Talents.data(), "night": night.data()})
+	var data := JSON.stringify({"streets": streets.data(), "houses": houses.data(), "tutor": tutor.data(), "bank": bank, "moved": true, "walls": wall_known, "own_purse": own_purse, "guests": guests, "runs": runs, "up": up, "day": daytime, "blades": blades_own, "scripts": scripts, "hunger": hunger, "clock": clock, "day_n": day_n, "furn": furn_stock, "rested": rested, "clothes": clothes_own, "worn": worn, "stash": stash, "heat": heat, "bounty": bounty.data(), "dress": dress.data(), "weak": Weak.data(), "mate": Mate.data(), "yard": Yard.data(), "works": Works.data(), "guild": Guild.data(), "vaults": Vaults.data(), "bosses": Bosses.data(), "suits": Suits.data(), "carry": pause.Carry.data(), "needs": Needs.data(), "dishes": Dishes.data(), "wash": Wash.data(), "bath": Bath.data(), "seized": seized, "museum": museum.data(), "hot_stock": hot_stock, "jail": jail, "pantry": pantry, "garden_day": garden_day, "pen": _pen_with_walkers(), "dest": dest, "first_out": first_out, "seen": places_seen, "name": hero_name, "story": story, "diff": difficulty, "kit": kit, "kits": kits_own, "inv": stock_inv, "inventory_hand": stock_hand, "larder": larder, "sling_start": true, "inspect": _inspect_data(), "smith": smithy.data(), "runes": runes.data(), "strangers": Strangers.data(), "fest": Fest.data(), "dwellers": Dwellers.data(), "guide": Guide.data(), "way": Way.data(), "ropes": Ropes.data(self), "goals": Goals.data(), "talents": Talents.data(), "night": night.data()})
 	# пишем рядом и подменяем: свет погас посреди записи — старое сохранение цело
 	var f := FileAccess.open(save_path + ".new", FileAccess.WRITE)
 	if f == null:
@@ -1411,6 +1413,7 @@ func _new_run(begin_excursion: bool = true) -> void:
 	if autotest or scn:
 		Needs.water = 100.0
 		Dishes.restore(null)
+		Ropes.restore(null)
 	Talk.close()
 	Guide.tour = null
 	deep.run = {}
@@ -3951,6 +3954,7 @@ func _update_hero(dt: float) -> void:
 		_update_hide(dt)
 		return
 	if h.ride != null and not GolemRide.on(h):
+		Pets.heal(self, dt)
 		Tricks.ride(self, dt)
 		return
 	if h.faint_t > 0.0:
@@ -8301,7 +8305,7 @@ func _update_merchant(e: Enemy, dt: float) -> void:
 				e.tug = 0.0
 				_float("Ну, погоди у меня!", e.pos + Vector2(-50, -100), Color("ffd08a"))
 				return
-			if d < 42.0 and not _hero_hidden():
+			if d < 42.0 and not _hero_hidden() and not Ropes.aloft(h):      # до крыши рукой не достать
 				e.tug += dt
 				e.anim = "steal"
 				e.face = (h.pos - e.pos).angle()
@@ -10491,11 +10495,16 @@ func _starving() -> bool:
 
 
 # каждую секунду забега: голод, урчание, обморок, тошнота
+# идёт в полный шаг. Shift на канате такой же тихий шаг, как на земле
+func _hurries() -> bool:
+	return hero.moving and not hero.sneaking and not (hero.ride != null and hero.ride.get("how", "") in ["rope_walk", "line"] and inp["sneak"])
+
+
 func _update_hunger(dt: float) -> void:
 	var h := hero
 	if h.dead:
 		return
-	var k: float = (1.3 if h.moving and not h.sneaking else 1.0) * (1.0 + 0.6 * air.sweat(self))
+	var k: float = (1.3 if _hurries() else 1.0) * (1.0 + 0.6 * air.sweat(self))
 	hunger = maxf(0.0, hunger - HUNGER_DRAIN * k * dt * Dishes.thrift())
 	Dishes.tick(self, dt)
 	Needs.tick(self, dt)

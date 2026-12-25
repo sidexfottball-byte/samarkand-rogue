@@ -106,8 +106,15 @@ static func _follow(g, a: Dictionary, lead: Vector2, dt: float) -> void:
 		var step := minf(to.length() - gap, 320.0 * dt)
 		var np: Vector2 = g._slide(a["pos"], to.normalized() * step, 10.0)
 		# застрял за прилавком: животное протискивается напрямую
-		if np.distance_to(a["pos"]) < step * 0.4:
+		a["round"] = maxf(0.0, a.get("round", 0.0) - dt)
+		if np.distance_to(a["pos"]) < step * 0.4 or a["round"] > 0.0:
 			np = a["pos"] + to.normalized() * step
+			if g._blocked(np, 5.0) or a["round"] > 0.0:      # а стену обходит
+				if a["round"] <= 0.0:
+					a["round"] = 0.6
+				var road: Array = g.lvl.path(a["pos"], lead)
+				var next: Vector2 = lead if road.size() < 2 else g.lvl.center_of(road[1])
+				np = lead if road.is_empty() else a["pos"].move_toward(next, step)
 		a["pos"] = np
 		a["walk"] = true
 		a["dir"] = to.normalized()      # вверх и вниз у верблюда и осла свои картинки
@@ -306,6 +313,28 @@ static func hurt(g, a: Dictionary, push: Vector2) -> void:
 		_go(a, "down")
 		g._sfx("whine" if a["kind"] == "dog" else "meow", a["pos"], 0.0)
 		g._float("Тяв…" if a["kind"] == "dog" else "Мяу…", a["pos"] + Vector2(-24, -56), Color("ffb0a0"))
+
+
+# вор на канате: раненый внизу всё равно отлёживается
+static func heal(g, dt: float) -> void:
+	for a in g.hero.pets:
+		if a.get("st", "") == "down":
+			a["t"] += dt
+			_lie(g, a, dt)
+
+
+# свободное место рядом с вором: не в стене и не друг на друге
+static func beside(g, at: Vector2, k: int) -> Vector2:
+	var found := []
+	for r: float in [44.0, 62.0, 88.0, 28.0]:
+		for a in 10:
+			var p: Vector2 = at + Vector2.from_angle(PI * 0.88 + a * TAU / 10.0) * r
+			if g._blocked(p, 10.0) or g._prop_pen(p, 8.0) > 0.0 or not g.lvl.los(at, p) or found.any(func(q): return q.distance_to(p) < 30.0):
+				continue
+			if found.size() == k:
+				return p
+			found.append(p)
+	return at
 
 
 static func _lie(g, a: Dictionary, dt: float) -> void:

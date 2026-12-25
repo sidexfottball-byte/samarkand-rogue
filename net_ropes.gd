@@ -1,7 +1,7 @@
 extends RefCounted
 # Канаты на двоих (ropes.gd). Где друг на канате, едет в его позе; где стражник — в записи о стражнике.
 # Обрубил или столкнул: короткое письмо. Падают те, кого ведёт этот компьютер, остальные придут в записях.
-enum Kind {CUT, KNOCK, BOUNCE}
+enum Kind {CUT, KNOCK, BOUNCE, HOP}
 
 var net
 var tall := {}               # стражник-кукла -> высота, к которой он идёт
@@ -108,6 +108,12 @@ func bounce(t: Dictionary) -> void:
 		_say(Kind.BOUNCE, t["prop"]["net"], mini(t["n"], 9))
 
 
+# один прыжок: у друга он прибавится к его счёту, даже если прыгнули вместе
+func hop(t: Dictionary) -> void:
+	if t["prop"].has("net"):
+		_say(Kind.HOP, t["prop"]["net"], 1)
+
+
 func _say(kind: int, a: int, b: int) -> void:
 	if not net.there:
 		return
@@ -122,7 +128,7 @@ func on_rope(g, l) -> bool:
 	var kind: int = l.u8()
 	var a: int = l.u32()
 	var b: int = l.u8()
-	if not l.done() or kind > Kind.BOUNCE or b > (9 if kind == Kind.BOUNCE else 1):
+	if not l.done() or kind > Kind.HOP or b > (9 if kind == Kind.BOUNCE else 1):
 		return false
 	if kind == Kind.CUT:
 		if a >= _count():
@@ -130,14 +136,15 @@ func on_rope(g, l) -> bool:
 		if _by().has(a):
 			g.Ropes.sever(g, _by()[a], b)
 		return true
-	if kind == Kind.BOUNCE:
+	if kind == Kind.BOUNCE or kind == Kind.HOP:
 		for t in g.Tents.list:
 			if t["prop"].get("net", 0) == a:
-				t["n"] = maxi(t["n"], b)
-				t["hit"] = g.time
-				if b > g.Tents.MOST:
+				t["n"] = mini(9, maxi(t["n"], b) if kind == Kind.BOUNCE else t["n"] + 1)
+				t["hit"] = g.time if kind == Kind.HOP else t["hit"]
+				g.Ropes.wears(g, t["key"], int(t["day"]), t["n"])
+				if t["n"] > g.Tents.MOST:
 					t["torn"] = true
-				if g._in_view(t["pos"]):
+				if kind == Kind.HOP and g._in_view(t["pos"]):
 					g._sfx("flap", t["pos"], 2.0, 0.1)
 		return true
 	var e = net.men.by_id.get(a)
@@ -153,5 +160,5 @@ func catch_up(g) -> void:
 		if _by()[i]["cut"] and not _by()[i].get("perch", false):
 			_say(Kind.CUT, i, _by()[i]["side"])
 	for t in g.Tents.list:
-		if t["torn"]:
+		if t["n"] > 0:
 			bounce(t)

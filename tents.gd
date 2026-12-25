@@ -27,7 +27,7 @@ static func fill(g, c: Dictionary) -> void:
 	list = list.filter(func(t): return t["cell"] != c["n"])
 	for p in g.props:
 		if p["name"] == "stall":
-			_add(c, p["pos"], p)
+			_add(g, c, p["pos"], p)
 	for v: Vector2 in EXTRA.get(c["id"], []):
 		for d: Vector2 in [Vector2.ZERO, Vector2(0, 60), Vector2(0, -60), Vector2(24, 0), Vector2(-24, 0), Vector2(0, 110), Vector2(0, -110)]:
 			if _room(g, v * TS + d, 34.0):
@@ -41,8 +41,10 @@ static func fill(g, c: Dictionary) -> void:
 			_put(g, c, v)
 
 
-static func _add(c: Dictionary, at: Vector2, p: Dictionary) -> Dictionary:
-	var t := {"pos": at, "cell": c["n"], "prop": p, "n": 0, "hit": -9.0, "torn": false}
+static func _add(g, c: Dictionary, at: Vector2, p: Dictionary) -> Dictionary:
+	var key := "t%d %d" % [roundi(at.x), roundi(at.y)]
+	var n: int = maxi(0, g.Ropes.worn(g, key))
+	var t := {"pos": at, "cell": c["n"], "prop": p, "n": n, "hit": -9.0, "torn": n > MOST, "key": key, "day": g.day_n}
 	list.append(t)
 	return t
 
@@ -50,7 +52,7 @@ static func _add(c: Dictionary, at: Vector2, p: Dictionary) -> Dictionary:
 static func _put(g, c: Dictionary, at: Vector2) -> void:
 	var v: Vector2 = at / TS - c["org"]
 	var p: Dictionary = g._prop("tent", v.x, v.y, [], false, "deco")
-	_add(c, p["pos"], p)
+	_add(g, c, p["pos"], p)
 	p["draw"] = func(cv, q): _draw_tent(g, cv, q)
 
 
@@ -199,7 +201,8 @@ static func land(g) -> void:
 	var t: Dictionary = l["tent"]
 	t["n"] += 1
 	t["hit"] = g.time
-	g.net.ropes.bounce(t)
+	g.Ropes.wears(g, t["key"], int(t["day"]), t["n"])
+	g.net.ropes.hop(t)
 	g._sfx("flap", null, 3.0, 0.1)
 	g._noise(h.pos, 3.6 * g._quiet_k(), true)
 	g.juice.dust(h.pos + Vector2(0, -HIGH + 6.0), 4, Vector2.ZERO, 0.8, Color(0.95, 0.88, 0.70, 0.5))
@@ -209,8 +212,9 @@ static func land(g) -> void:
 	if t["n"] > MOST:
 		_tear(g, t)
 		return
-	if not told and not g.tutor.tips.live(g) and g.lvl.key != "school":
+	if not told and not g.tutor.tips.live(g) and not g.tutor.tips.known.has("tent") and g.lvl.key != "school":
 		told = true
+		g.tutor.tips.learn("tent")
 		g._say("Навес пружинит. Держи, куда лететь. Пробел у самого навеса: выше и дальше.", 5.0)
 	_spring(g, t, l.get("boost", false))
 

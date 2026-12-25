@@ -192,6 +192,7 @@ static func run(game) -> String:
 	# новый день: канат натянут снова
 	r["cut"] = true
 	g.enemies.clear()
+	g.day_n += 1
 	for c in g.town.cells:
 		if c["id"] == "bibi":
 			g.town._refill(g, c)

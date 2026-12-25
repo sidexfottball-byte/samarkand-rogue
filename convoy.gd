@@ -131,8 +131,8 @@ func go(g, id: String) -> bool:
 	h.kb = Vector2.ZERO
 	h.pos = at(id) + Vector2(0, 40)
 	h.face = PI / 2.0
-	for a in h.pets:
-		a["pos"] = h.pos + Vector2(-40, 10)
+	for k in h.pets.size():
+		h.pets[k]["pos"] = g.Pets.beside(g, h.pos, k)
 	if g.p2 != null:
 		g.p2["pos"] = h.pos + Vector2(40, 6)
 	if g.friend != null:

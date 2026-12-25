@@ -85,6 +85,7 @@ var tent := {}
 var robe_line := {}
 var folk: Array = []
 var thrown := false
+var roped := false            # на канат в этом шаге уже вставал
 var city: Array = []               # канаты и навесы города на время урока
 
 
@@ -485,6 +486,7 @@ func _enter(g) -> void:
 			for p in crates:
 				p["cols"] = g._circ(23)
 		"cord":
+			roped = false
 			people["salim"].pos = Vector2(16.9, 5.2) * TS
 			people["salim"].face = PI
 			people.erase("karim")
@@ -602,6 +604,7 @@ func fail(g, why: String) -> void:
 				g.enemies.erase(guard)
 				guard = null
 				g.Robe.fresh()
+				g.Sochki.fresh()      # прежняя кучка монет в счёт не идёт
 				robe_line["taken"] = false
 				_shut("roofs")
 				_folk(g)
@@ -747,7 +750,8 @@ func update(g, dt: float) -> void:
 			if h.pos.x < PIT.position.x * TS and absf(h.pos.y - 20.0 * TS) < 4.0 * TS:
 				_next(g)
 		"cord":
-			if h.pos.x > 13.0 * TS and h.rope != null or h.rope == null and h.pos.x > 8.9 * TS:
+			roped = roped or h.rope != null
+			if h.pos.x > 13.0 * TS and h.rope != null or roped and h.rope == null and h.pos.x > 8.9 * TS:
 				_next(g)
 		"awning":
 			if int(tent["n"]) > 0:

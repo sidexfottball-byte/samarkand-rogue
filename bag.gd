@@ -564,6 +564,7 @@ func _update_map(g, mouse: Vector2, click: bool) -> void:
 		g._save()
 		g._sfx("ui_move", null, 0.0)
 		open = ""
+		_consume_modal_input(g, click)
 
 
 # лист бумаги в рамке: общий для города и подземелья

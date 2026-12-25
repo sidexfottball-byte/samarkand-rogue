@@ -41,7 +41,7 @@ static func parched() -> bool:
 
 static func tick(g, dt: float) -> void:
 	var h = g.hero
-	var k: float = (1.35 if h.moving and not h.sneaking else 1.0) * (1.0 + 1.4 * g.air.sweat(g))
+	var k: float = (1.35 if g._hurries() else 1.0) * (1.0 + 1.4 * g.air.sweat(g))
 	water = maxf(0.0, water - DRAIN * k * dt)
 	if water < DRY and h.hide == null:
 		cough -= dt

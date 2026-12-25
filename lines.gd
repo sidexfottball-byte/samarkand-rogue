@@ -66,6 +66,10 @@ static func walk(g, dt: float) -> void:
 	h.sneaking = false
 	h.crowd = false
 	h.kb = Vector2.ZERO
+	if h.faint_t > 0.0:
+		h.moving = false
+		h.step_dir = Vector2.ZERO
+		return
 	var along: float = (g.inp["move"] as Vector2).dot(dir)
 	var x := signf(along) if absf(along) > 0.35 else 0.0
 	if g.inp["roll"] and r["t"] > 0.12:

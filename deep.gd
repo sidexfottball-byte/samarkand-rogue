@@ -178,7 +178,7 @@ func _place_hero(g, at: Vector2) -> void:
 	h.kb = Vector2.ZERO
 	h.inv_t = 1.0
 	for i in h.pets.size():
-		h.pets[i]["pos"] = at + Vector2(-40 - 46 * i, 16)
+		h.pets[i]["pos"] = g.Pets.beside(g, at, i)
 	if g.friend != null:
 		g.friend["pos"] = at + Vector2(-50, 20)
 	if g.p2 != null:

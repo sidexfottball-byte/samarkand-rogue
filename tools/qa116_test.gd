@@ -31,6 +31,7 @@ static func run(game) -> String:
 	_shop()
 	_home()
 	_fight()
+	_ropes()
 	_bosses()
 	_alone()
 	_save()
@@ -447,6 +448,101 @@ static func _fight() -> void:
 	g.worn["body"] = ""
 	_alone_here()
 	g.deep.leave(g)
+
+
+static func _ropes() -> void:
+	var R = g.Ropes
+	AR.City._fresh("bibi")
+	g.god = false
+	var h = g.hero
+	var r: Dictionary = R.by.values().filter(func(q): return R.where(q["i"]) == "bibi" and not q.get("perch", false))[0]
+	# MOV-01: в обмороке по канату не ходят и не прыгают
+	R.stand(g, r, 0)
+	h.rope["u"] = 100.0
+	h.pos.x = r["a"].x + 100.0
+	h.faint_t = 2.0
+	g.inp["move"] = Vector2.RIGHT
+	g.inp["roll"] = true
+	for k in 20:
+		R.walk(g, 0.016)
+	_ok("MOV-01 висит", h.rope != null and h.rope["u"] == 100.0, h.rope)
+	h.faint_t = 0.0
+	g.inp["roll"] = false
+	# MOV-07: Shift на канате — тихий шаг
+	g.inp["sneak"] = true
+	R.walk(g, 0.016)
+	_ok("MOV-07 тихо", h.moving and not g._hurries())
+	g.inp["sneak"] = false
+	R.walk(g, 0.016)
+	_ok("MOV-07 обычно", h.moving and g._hurries())
+	g.inp["move"] = Vector2.ZERO
+	# MOV-06: раненый пёс внизу отлёживается
+	h.pets = [{"kind": "dog", "pos": h.pos + Vector2(80, 0)}]
+	g.Pets._ready_pet(h.pets[0])
+	h.pets[0]["hp"] = 0
+	g.Pets._go(h.pets[0], "down")
+	for k in 600:
+		g.Pets.heal(g, 1.0 / 60.0)
+	_ok("MOV-06 встал", h.pets[0]["st"] == "follow" and h.pets[0]["hp"] > 0, h.pets[0]["st"])
+	h.pets = []
+	# MOV-14: стражник на твёрдой крыше не падает, на канате падает
+	R.stand(g, r, 0)
+	var men := []
+	for u in [R.ledge(r, 0), 120.0]:
+		var e = _foe("guard", Vector2.ZERO)
+		e.pos = Vector2(r["a"].x + u, h.pos.y)
+		e.job["rope"] = {"i": r["i"], "phase": R.Phase.WALK, "t": 0.0, "side": 0, "u": u, "up": R.HIGH, "w": -1.0, "hit": 0.0}
+		men.append(e)
+	R.sever(g, r, 0)
+	_ok("MOV-14 на крыше стоит", men[0].job["rope"]["phase"] == R.Phase.WALK and men[1].job["rope"]["phase"] == R.Phase.FALL)
+	# MOV-02: в тот же день канат обрублен и в новом городе, завтра цел
+	var c: Dictionary = g.town.cell_of("bibi")
+	R._free_hero(h)
+	g.town._refill(g, c)
+	_ok("MOV-02 обрублен", R.by[r["i"]]["cut"] and R.by[r["i"]]["props"][0]["kind"] == "deco")
+	R.restore(JSON.parse_string(JSON.stringify(R.data(g))))
+	_ok("MOV-02 в записи", R.worn(g, "c%d" % r["i"]) == 0, R.wear)
+	g.day_n += 1
+	g.town._refill(g, c)
+	_ok("MOV-02 завтра цел", not R.by[r["i"]]["cut"])
+	# MOV-13: на площадке без каната стражник достаёт вора
+	AR.City._fresh("bazaar")
+	h = g.hero
+	var perch: Dictionary = R.by.values().filter(func(q): return q.get("perch", false))[0]
+	R.stand(g, perch, 0)
+	var e = _foe("guard", Vector2.ZERO)
+	e.stun = 0.0
+	e.pos = Vector2(perch["a"].x + R.ledge(perch, 1), h.pos.y)
+	e.job["rope"] = {"i": perch["i"], "phase": R.Phase.WALK, "t": 0.0, "side": 1, "u": R.ledge(perch, 1), "up": R.HIGH, "w": -1.0, "hit": 0.0}
+	for k in 10:
+		R.guard(g, e, 0.016)
+	_ok("MOV-13 замах", e.windup > 0.0 or e.swing > 0.0)
+	# MOV-15, 16: с крыши торговец не вырвет, а брошенное помнит
+	h.claim = {"id": "samsa", "m": null, "tag": 0}
+	R._free_hero(h)
+	R.start(g, perch, 0)
+	_ok("MOV-16 помнит", h.claim != null)
+	h.claim = null
+	R._free_hero(h)
+	# навес держит счёт и после логова
+	var t: Dictionary = g.Tents.list.filter(func(q): return q["cell"] == g.town.now)[0]
+	t["n"] = 3
+	R.wears(g, t["key"], int(t["day"]), 3)
+	g.town._refill(g, g.town.cells[g.town.now])
+	var same: Array = g.Tents.list.filter(func(q): return q["key"] == t["key"])
+	_ok("MOV-02 навес", same.size() == 1 and int(same[0]["n"]) == 3, same.size())
+	# MOV-08, 10: звери рядом, но не в стене и не друг на друге
+	var bad := 0
+	var homes: Array = g.houses.doors.filter(func(q): return q["kind"] in ["poor", "upper"]).slice(0, 6)
+	for d in homes:
+		h.pets = [{"kind": "dog"}, {"kind": "cat"}, {"kind": "camel"}]
+		g.houses.enter(g, d)
+		for a in h.pets:
+			bad += int(g._blocked(a["pos"], 8.0))
+		bad += int(h.pets[0]["pos"].distance_to(h.pets[1]["pos"]) < 20.0)
+		g.houses.leave(g, d["at"], true)
+	_ok("MOV-08, 10 не в стене", homes.size() > 0 and bad == 0, [homes.size(), bad])
+	h.pets = []
 
 
 static func _bosses() -> void:
