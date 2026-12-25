@@ -925,6 +925,7 @@ func _ready() -> void:
 		Orchard.restore(null)
 		Garden.restore(null)
 		Herd.restore(null)
+		Mourn.restore(null)
 		Korvon.restore(null)
 		Fishing.restore(null)
 		Bosses.restore(null)
@@ -1244,6 +1245,7 @@ func _apply_save(d: Dictionary) -> bool:
 		if INGREDIENTS.has(lk):
 			larder[lk] = int(d["larder"][lk])
 	Hush.Prank.restore(d.get("pranks", []))
+	Mourn.restore(d.get("mourn", null))
 	stock_bag = []
 	for it in d.get("loot_bag", []):
 		if it is Dictionary and GOODS.has(it.get("id", "")) and GOODS[it["id"]]["kind"] == "valuable":
@@ -1366,7 +1368,7 @@ func _save() -> void:
 		return
 	if mode == "lair":
 		_remember_stock_hand()
-	var data := JSON.stringify({"loot_bag": stock_bag, "pranks": Hush.Prank.data(), "sneaks": Sneaks.data(), "siab": Siab.data(), "doves": Doves.data(), "orchard": Orchard.data(), "garden_seed": Garden.data(), "herd": Herd.data(), "korvon": Korvon.data(), "fishing": Fishing.data(), "streets": streets.data(), "houses": houses.data(), "tutor": tutor.data(), "bank": bank, "moved": true, "walls": wall_known, "own_purse": own_purse, "guests": guests, "runs": runs, "up": up, "day": daytime, "blades": blades_own, "scripts": scripts, "hunger": hunger, "clock": clock, "day_n": day_n, "furn": furn_stock, "rested": rested, "clothes": clothes_own, "worn": worn, "stash": stash, "heat": heat, "bounty": bounty.data(), "dress": dress.data(), "weak": Weak.data(), "mate": Mate.data(), "yard": Yard.data(), "works": Works.data(), "guild": Guild.data(), "vaults": Vaults.data(), "bosses": Bosses.data(), "suits": Suits.data(), "carry": pause.Carry.data(), "needs": Needs.data(), "dishes": Dishes.data(), "wash": Wash.data(), "bath": Bath.data(), "seized": seized, "museum": museum.data(), "hot_stock": hot_stock, "jail": jail, "pantry": pantry, "garden_day": garden_day, "pen": _pen_with_walkers(), "dest": dest, "first_out": first_out, "seen": places_seen, "name": hero_name, "story": story, "diff": difficulty, "kit": kit, "kits": kits_own, "inv": stock_inv, "inventory_hand": stock_hand, "larder": larder, "sling_start": true, "inspect": _inspect_data(), "smith": smithy.data(), "runes": runes.data(), "strangers": Strangers.data(), "fest": Fest.data(), "dwellers": Dwellers.data(), "guide": Guide.data(), "way": Way.data(), "ropes": Ropes.data(self), "goals": Goals.data(), "kin": Goals.Kin.data(), "supply": Supply.data(), "power": Power.data(), "road": Road.data(), "talents": Talents.data(), "night": night.data()})
+	var data := JSON.stringify({"loot_bag": stock_bag, "pranks": Hush.Prank.data(), "mourn": Mourn.data(), "sneaks": Sneaks.data(), "siab": Siab.data(), "doves": Doves.data(), "orchard": Orchard.data(), "garden_seed": Garden.data(), "herd": Herd.data(), "korvon": Korvon.data(), "fishing": Fishing.data(), "streets": streets.data(), "houses": houses.data(), "tutor": tutor.data(), "bank": bank, "moved": true, "walls": wall_known, "own_purse": own_purse, "guests": guests, "runs": runs, "up": up, "day": daytime, "blades": blades_own, "scripts": scripts, "hunger": hunger, "clock": clock, "day_n": day_n, "furn": furn_stock, "rested": rested, "clothes": clothes_own, "worn": worn, "stash": stash, "heat": heat, "bounty": bounty.data(), "dress": dress.data(), "weak": Weak.data(), "mate": Mate.data(), "yard": Yard.data(), "works": Works.data(), "guild": Guild.data(), "vaults": Vaults.data(), "bosses": Bosses.data(), "suits": Suits.data(), "carry": pause.Carry.data(), "needs": Needs.data(), "dishes": Dishes.data(), "wash": Wash.data(), "bath": Bath.data(), "seized": seized, "museum": museum.data(), "hot_stock": hot_stock, "jail": jail, "pantry": pantry, "garden_day": garden_day, "pen": _pen_with_walkers(), "dest": dest, "first_out": first_out, "seen": places_seen, "name": hero_name, "story": story, "diff": difficulty, "kit": kit, "kits": kits_own, "inv": stock_inv, "inventory_hand": stock_hand, "larder": larder, "sling_start": true, "inspect": _inspect_data(), "smith": smithy.data(), "runes": runes.data(), "strangers": Strangers.data(), "fest": Fest.data(), "dwellers": Dwellers.data(), "guide": Guide.data(), "way": Way.data(), "ropes": Ropes.data(self), "goals": Goals.data(), "kin": Goals.Kin.data(), "supply": Supply.data(), "power": Power.data(), "road": Road.data(), "talents": Talents.data(), "night": night.data()})
 	# пишем рядом и подменяем: свет погас посреди записи — старое сохранение цело
 	var f := FileAccess.open(save_path + ".new", FileAccess.WRITE)
 	if f == null:
@@ -4715,6 +4717,7 @@ func _kill_enemy(e: Enemy, silent: bool) -> void:
 		hero.sell = null
 	stat["kills"] += 1
 	Witness.killed(self, e)
+	Mourn.fell(self, e)
 	runes.slain(self, e)
 	if e.armed:
 		var wid := e.wid
@@ -4737,6 +4740,7 @@ func _kill_enemy(e: Enemy, silent: bool) -> void:
 
 const Taken := preload("res://taken.gd")           # одежда с тел
 const Hush := preload("res://hush.gd")
+const Mourn := preload("res://mourn.gd")           # что бывает, если убил торговца
 const Witness := preload("res://witness.gd")
 
 func _set_chase(e: Enemy) -> void:
@@ -5064,8 +5068,8 @@ func _interact_target(include_house := false) -> Dictionary:
 				return {"type": "emptystall", "obj": best, "label": "Прилавок пуст"}
 			if tm == null or tm.dead:
 				return {"type": "freestall", "obj": best, "label": "Хозяина нет, взять: %s" % GOODS[gl[0]]["name"]}
-			if tm.refuse_t > 0.0:
-				return {"type": "trade", "obj": best, "label": "Украсть: %s (торговать не станет)" % tm.nm}
+			if tm.refuse_t > 0.0 or Mourn.cross(best):
+				return {"type": "trade", "obj": best, "label": ("Украсть: %s    F  поговорить" if Mourn.cross(best) else "Украсть: %s (торговать не станет)") % tm.nm}
 			return {"type": "trade", "obj": best, "label": "Украсть: %s    F  торговать" % tm.nm}
 		if best["kind"] == "grocery":
 			return {"type": "grocery", "obj": best, "label": "Украсть: %s    F  торговать" % lab.to_lower()}
@@ -8312,6 +8316,9 @@ func _crime_now() -> bool:
 
 
 func _trade_stall(tx: float, ty: float, d: Dictionary) -> void:
+	if Mourn.place(self, tx, ty, d):
+		return
+	d = Mourn.heir(d)
 	if night.broken(d["name"], day_n):
 		night.wreck(self, tx, ty, d)
 		return
@@ -8641,7 +8648,7 @@ func _hurt_civ(e: Enemy, dmg: int, dir: Vector2, stun: float) -> void:
 	_noise(e.pos, 4.0)
 	if e.hp <= 0:
 		_kill_enemy(e, false)
-		_float("Без чувств", e.pos + Vector2(-30, -80), Color("ffd0d0"))
+		_float("Без чувств" if e.type != "merchant" else "Убит", e.pos + Vector2(-30, -80), Color("ffd0d0"))
 		return
 	_float("-%d" % dmg, e.pos + Vector2(0, -80), Color("ffd0d0"))
 	if e.type == "merchant":
@@ -8805,7 +8812,7 @@ func _ask_price(id: String) -> int:
 func _good_price(p: Dictionary, gi: int) -> int:
 	var id: String = p["goods"][gi]
 	var disc := float(p["disc"].get(id, 0.0))
-	var full := float(_ask_price(id)) * night.price(self, p) * Wash.price(self)
+	var full := float(_ask_price(id)) * night.price(self, p) * Mourn.price(p) * Wash.price(self)
 	var price := int(round(full * (1.0 - disc)))
 	if disc > 0.0:      # у дешёвой вещи сбавят хотя бы монету
 		price = mini(price, int(round(full)) - 1)
@@ -8828,6 +8835,9 @@ func _open_trade(p: Dictionary) -> void:
 	if m.refuse_t > 0.0:
 		_say("%s отворачивается: «Иди своей дорогой, не продам.»" % m.nm, 2.5)
 		return
+	if Mourn.cross(p):
+		Mourn.ask(self, p)
+		return
 	var empty := (p["goods"] as Array).is_empty()
 	if empty and _sell_list().is_empty():
 		_say("Прилавок пуст.", 2.0)
@@ -8838,7 +8848,7 @@ func _open_trade(p: Dictionary) -> void:
 	if m.state == "busy":
 		m.state = "watch"
 		m.cyc = randf_range(1.5, 3.0)
-	_say("%s: «%s»" % [m.nm, ["Ассалому алейкум! Заходи, смотри!", "Лучший товар в Самарканде!", "Для тебя хорошая цена, брат!"][randi() % 3]], 2.5)
+	_say("%s: «%s»" % [m.nm, Mourn.greet(p) if p.get("def", {}).has("first") else ["Ассалому алейкум! Заходи, смотри!", "Лучший товар в Самарканде!", "Для тебя хорошая цена, брат!"][randi() % 3]], 2.5)
 
 
 const TRADE_TABS := [Rect2(736,195,104,24), Rect2(856,195,180,24)]
@@ -9781,7 +9791,7 @@ func _sell_list(include_hand := true) -> Array:
 func _recognize(it: Dictionary, m: Enemy) -> String:
 	if it.get("bought", false):
 		return ""
-	if String(it.get("from", "")) != "" and it["from"] == m.nm:
+	if String(it.get("from", "")) != "" and (it["from"] == m.nm or m.stall != null and it["from"] == m.stall.get("def", {}).get("first", "")):
 		return "own"
 	if night.is_friend(m):
 		return ""            # друг берёт краденое без вопросов
@@ -10710,6 +10720,7 @@ func _update_hunger(dt: float) -> void:
 	Wash.tick(self, dt)
 	Meals.tick(self, dt)
 	Scandal.tick(self, dt)
+	Mourn.tick(self, dt)
 	h.sick_t = maxf(0.0, h.sick_t - dt)
 	if h.sick_t > 0.0:
 		h.retch_cd -= dt

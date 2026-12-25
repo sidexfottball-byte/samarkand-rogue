@@ -89,6 +89,21 @@ func _step(line: String) -> void:
 				if p["kind"] == "trade" and w[1] in String(p.get("label", "")):
 					g.hero.pos = p["pos"] + Vector2(-20, 52)
 					g.cam_f = g.hero.pos - Vector2(640, 380)
+		"mourn":     # mourn дни имя [seen] — столько дней спустя снова у лавки того, кого убили
+			for p in g.town.props_all:
+				if g.Mourn.st.is_empty() and p["kind"] == "trade" and w[2] in String(p.get("label", "")): g.Mourn._mark(g, p["label"], g.day_n)
+			if w.size() > 3:
+				for id in g.Mourn.st: g.Mourn.st[id]["seen"] = true
+			g.day_n += int(w[1])
+			g.dest = "bazaar"
+			g._new_run()
+			g.scene = null
+			g.title_t = 0.0
+			g.msgs = []
+			for p in g.town.props_all:
+				if p["name"] == "stall" and w[2] in String(p.get("def", {}).get("first", p.get("def", {}).get("name", ""))):
+					g.hero.pos = p["pos"] + Vector2(-20, 52)
+					g.cam_f = g.hero.pos - Vector2(640, 380)
 		"dirty": g.Wash.last = g.day_n - int(w[1]); g.Wash.told = 2      # dirty N — столько дней не мылся
 		"use":     # use имя — встать у предмета и взяться
 			for p in g.props:

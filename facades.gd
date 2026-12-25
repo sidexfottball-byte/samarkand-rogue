@@ -134,6 +134,8 @@ static func _shop(name: String) -> Image:
 static func stall(p: Dictionary, dye: int) -> int:
 	if not Hero3D.on or _shop("stalls") == null:
 		return -1
+	if p.has("shut"):          # траур или накрыто до утра (mourn.gd)
+		return 28 + int(p["shut"])
 	if not p.has("row"):
 		var votes := [0.0, 0.0, 0.0, 0.0, 0.0]
 		var all: Array = p.get("def", {}).get("goods", p.get("goods", []))
@@ -146,10 +148,14 @@ static func stall(p: Dictionary, dye: int) -> int:
 
 
 static func stall_image(frame: int) -> Image:
+	if frame >= 28:
+		return _shop("shut").get_region(Rect2i((frame - 28) * 76, 0, 76, 66))
 	var im := _shop("stalls")
 	return im.get_region(Rect2i((frame - 8) % 4 * 76, (frame - 8) / 4 * 66, 76, 66))
 
 
 # навес: краска × 8 + положение; низ картинки на 20 точек выше земли
 static func awning_image(frame: int) -> Image:
+	if frame >= 32:
+		return _shop("awning_black").get_region(Rect2i(frame % 8 * 80, 0, 80, 48))
 	return _shop("awnings").get_region(Rect2i(frame % 8 * 80, frame / 8 % 4 * 48, 80, 48))

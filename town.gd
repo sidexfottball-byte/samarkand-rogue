@@ -275,6 +275,7 @@ func _fill_cell(g, c: Dictionary) -> void:
 	preload("res://convoy.gd").fill(g, c["id"])
 	g.bounty.fill(g, self, c)
 	preload("res://band.gd").fill(g, self, c)
+	g.Mourn.fill(g, c["id"])
 	preload("res://works.gd").fill(g, c["id"])
 	preload("res://vaults.gd").fill(g, c["id"])
 	preload("res://sneaks.gd").fill(g, c["id"])

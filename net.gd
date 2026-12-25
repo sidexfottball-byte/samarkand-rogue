@@ -6,7 +6,7 @@ extends RefCounted
 const Lanes := preload("res://lanes.gd")
 const Lvl := preload("res://level.gd")
 const TS := 48.0
-const PROTO := 26              # поменялись письма: поднять, старые копии не войдут
+const PROTO := 27              # поменялись письма: поднять, старые копии не войдут
 static var port := 27431       # игра (ENet); проверки берут другие, чтобы идти рядом
 static var seek_port := 27432  # «есть кто?» от друга
 const RATE := 0.05             # своя поза уходит 20 раз в секунду
@@ -18,7 +18,7 @@ const BAD_MAX := 20
 const LOADING := 40.0          # друг предупредил, что собирает город: столько его ждём
 const QUIET := 8.0             # столько друг может молчать: дальше считаем, что его нет
 enum {OFF, HOST, GUEST}
-enum Msg {HELLO = 1, WELCOME, REFUSE, READY, POSE, PROP, THING, HOME, CELL, MEN, STRIKE, REACH, NOISE, SHOT, DEN, ASK, GIVE, RESCUE, ROOM, SPARK, YARD, LIFE, DEED, BOSS, ROPE, PAUSE}
+enum Msg {HELLO = 1, WELCOME, REFUSE, READY, POSE, PROP, THING, HOME, CELL, MEN, STRIKE, REACH, NOISE, SHOT, DEN, ASK, GIVE, RESCUE, ROOM, SPARK, YARD, LIFE, DEED, BOSS, ROPE, PAUSE, MOURN}
 enum Why {NONE, VERSION, BUSY, CLOSED}
 enum Place {STREET, HOUSE, DEEP, LAIR, AWAY, JAIL}
 const DIFFS := ["pickpocket", "shadow", "base"]
@@ -553,6 +553,8 @@ func _read(g, peer: ENetPacketPeer, data: PackedByteArray) -> void:
 				good = there and boss.on_boss(g, l)
 			Msg.ROPE:
 				good = there and ropes.on_rope(g, l)
+			Msg.MOURN:
+				good = there and world.on_mourn(g, l)
 			Msg.PAUSE:
 				good = there and l.done()
 				patience = LOADING
@@ -605,6 +607,7 @@ func _on_hello(g, peer: ENetPacketPeer, l: Letter) -> bool:
 	p.s.put_u8(seen.size())
 	for id in seen:
 		p.text(String(id).left(24))
+	world.write_mourn(g, p)
 	peer.send(0, p.s.data_array, ENetPacketPeer.FLAG_RELIABLE)
 	return true
 
@@ -622,6 +625,7 @@ func _on_welcome(g, l: Letter) -> bool:
 			return false
 		if id in known:
 			w["seen"].append(id)
+	w["mourn"] = world.read_mourn(l)
 	if not l.done():
 		return false
 	welcome = w
@@ -645,6 +649,8 @@ func dress(g) -> void:
 	g.own_purse = clampi(welcome["purse"], 0, 100000)
 	g.bounty.gold = clampi(welcome["bounty"], 0, g.bounty.TOP)
 	g.story["seen"] = welcome["seen"]
+	g.Mourn.restore(null)
+	g.Mourn.unpack(welcome["mourn"][0], welcome["mourn"][1])
 	g.tutor.done = true
 	g.tutor.schooled = true
 	g.garden_day = g.day_n

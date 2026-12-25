@@ -433,3 +433,53 @@ func drop() -> void:
 	homes = {}
 	by_name = {}
 	town = null
+
+
+# ---------- убитые торговцы (mourn.gd) ----------
+
+func write_mourn(g, p) -> void:
+	var all: Array = g.Mourn.pack().slice(0, 60)
+	p.s.put_u8(all.size())
+	for q in all:
+		p.text(String(q[0]).left(40))
+		p.s.put_u16(clampi(q[1], 0, 65535))
+		p.s.put_u8(q[2])
+		p.s.put_u8(q[3])
+	var days: Array = g.Mourn.log.slice(-20)
+	p.s.put_u8(days.size())
+	for d in days:
+		p.s.put_u16(clampi(d, 0, 65535))
+
+
+func read_mourn(l) -> Array:
+	var all := []
+	for k in l.u8():
+		var q := [l.text(40), l.u16(), clampi(l.u8(), 1, 99), l.u8() & 3]
+		if not l.ok:
+			return [[], []]
+		all.append(q)
+	var days := []
+	for k in l.u8():
+		days.append(l.u16())
+	return [all, days]
+
+
+# id — кого только что убили, пусто — заплатили или узнали
+func mourn(g, id: String) -> void:
+	if net.role == net.OFF or not net.there:
+		return
+	var p = net.Pen.new(net.Msg.MOURN)
+	p.text(id.left(40))
+	write_mourn(g, p)
+	net.say(p)
+
+
+func on_mourn(g, l) -> bool:
+	var id: String = l.text(40)
+	var got := read_mourn(l)
+	if not l.done():
+		return false
+	g.Mourn.unpack(got[0], got[1])
+	if id != "":
+		g.Mourn.gone(g, id)
+	return true

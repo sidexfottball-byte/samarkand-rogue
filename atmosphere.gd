@@ -321,7 +321,7 @@ func prop(c,nm: String,p: Vector2,g=null):
 		# полотняный навес: край качается, у каждого своя фаза
 		var dye := int(p.x/48.0)%4
 		var beat := int(elapsed*(4.0+absf(wind)*2.0)+p.x*0.03)%8
-		if preload("res://facades.gd").stall({"row":0},0)>=0: Pix.spr(c,"awning",p+Vector2(0,-30),3,32+dye*8+beat) if tent==null else g.Tents.cloth(g,c,p+Vector2(0,-30),32+dye*8+beat,tent)      # из Blender: провисает и дышит
+		if preload("res://facades.gd").stall({"row":0},0)>=0: Pix.spr(c,"awning",p+Vector2(0,-30),3,32+dye*8+beat) if tent==null else g.Tents.cloth(g,c,p+Vector2(0,-30),64+beat if tent["prop"].get("shut",1)==0 else 32+dye*8+beat,tent)      # из Blender: провисает и дышит
 		else: Pix.spr(c,"awning",p+Vector2(0,-33),3,dye*8+beat)
 		var hook := p+Vector2(-47+roundi(wind*2),-34)
 		c.draw_line(p+Vector2(-44,-60),hook-Vector2(0,26),Color("3a2530"),1.5)

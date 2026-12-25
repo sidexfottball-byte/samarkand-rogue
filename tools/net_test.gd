@@ -6,7 +6,8 @@ extends SceneTree
 const TS := 48.0
 const SAVE := "user://save.json"
 const HOST_SAVE := {"name": "Рустам", "runs": 5, "day_n": 4, "bank": 120, "diff": "shadow", "sling_start": true, "clock": 300.0,
-	"tutor": {"done": true, "step": 6, "school": true}, "story": {"seen": ["prologue", "school_done", "fence_intro"]}, "seen": ["home", "bazaar"]}
+	"tutor": {"done": true, "step": 6, "school": true}, "story": {"seen": ["prologue", "school_done", "fence_intro"]}, "seen": ["home", "bazaar"],
+	"mourn": {"st": {"Ткач Шерзод": {"day": 4, "n": 1, "seen": false, "paid": false}, "Кузнец Рустам": {"day": 1, "n": 1, "seen": true, "paid": false}}, "log": [1, 4]}}
 const GUEST_SAVE := {"name": "Тимур", "runs": 2, "day_n": 9, "bank": 77, "diff": "pickpocket", "sling_start": true, "clock": 900.0,
 	"tutor": {"done": true, "step": 6, "school": true, "tips": {"known": ["robe"], "old": false, "quiet": false}}, "story": {"seen": ["prologue", "school_done"]}, "seen": ["home"]}
 var g
@@ -307,6 +308,9 @@ func _things_host() -> void:
 	g.houses.robbed[g.houses.doors[5]["id"]] = g.day_n
 	# вещи в чужом конце города смотрим сразу все: в игре их видит тот, кто рядом
 	g.net.world._scan(g, g.town.props_all)
+	var karim: Array = g.town.people_all.filter(func(e): return e.nm == "Оружейник Карим")
+	g._kill_enemy(karim[0], true)      # торговца больше нет в обоих городах (mourn.gd)
+	_ok("paid_by_friend", await _until(func(): return g.Mourn.st["Кузнец Рустам"]["paid"], 20.0), g.Mourn.st)
 	_ok("mace_taken_by_friend", await _until(func(): return _fallen().size() == 1 and _fallen()[0]["taken"], 20.0), _fallen())
 	# выйти из логова заново: собранное не выросло
 	g._enter_lair()
@@ -326,6 +330,10 @@ func _things_guest() -> void:
 	_ok("smashed", await _until(func(): return _named("crate")[0].get("broken", false), 3.0))
 	var door: Dictionary = _named("stone_door")[0]
 	_ok("door", await _until(func(): return door["cols"].is_empty() and door.get("open", false) and not door["los"], 3.0), door)
+	_ok("mourn_same", g.town.props_all.any(func(p): return p.get("shut", -1) == 0 and p["def"]["name"] == "Ткач Шерзод") and g.town.people_all.any(func(e): return e.nm == g.Mourn.kin_name("Кузнец Рустам", 1)))
+	_ok("killed_by_friend", await _until(func(): return g.town.people_all.any(func(e): return e.nm == "Оружейник Карим" and e.dead), 5.0) and g.Mourn.st.has("Оружейник Карим") and g.Mourn.fear(g), g.Mourn.st)
+	g.Mourn.st["Кузнец Рустам"]["paid"] = true
+	g.net.world.mourn(g, "")
 	_ok("house", await _until(func(): return g.houses.robbed.get(g.houses.doors[5]["id"]) == 4, 3.0), g.houses.robbed)
 	_ok("mace_seen", await _until(func(): return not _fallen().is_empty(), 5.0))
 	if not _fallen().is_empty():
