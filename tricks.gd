@@ -38,11 +38,8 @@ static func ride(g, dt: float) -> void:
 	if r["how"] == "rope_walk":
 		g.Ropes.walk(g, dt)
 		return
-	if h.faint_t > 0.0 and r["how"] == "roof":
-		h.moving = false
-		return
 	r["t"] += dt
-	h.moving = r["how"] == "roof"
+	h.moving = false
 	h.sneaking = false
 	h.crowd = false
 	var to: Vector2 = r["pts"][r["i"]]
@@ -89,20 +86,6 @@ static func rope(g, a: Vector2, b: Vector2, label: String, two := true) -> void:
 
 static func _sag(a: Vector2, b: Vector2, t: float) -> Vector2:
 	return a.lerp(b, t) + Vector2(0, -78.0 + 26.0 * sin(t * PI))
-
-
-# лестница на крыши: вор сам перебегает по кровлям и спрыгивает с другой стороны
-static func roofs(g, a: Vector2, mids: Array, b: Vector2, label_a: String, label_b: String) -> void:
-	var there := []
-	for v: Vector2 in mids + [b + Vector2(0, 0.5)]:
-		there.append((v + g.build_off) * TS)
-	var back := []
-	for v: Vector2 in mids:
-		back.push_front((v + g.build_off) * TS)
-	back.append((a + Vector2(0, 0.5) + g.build_off) * TS)
-	var go := func(gm, p): start_ride(gm, p["road"], 270.0, "roof")
-	Places._use(g, "ladder", a.x, a.y, [], label_a, go)["road"] = there
-	Places._use(g, "ladder", b.x, b.y, [], label_b, go)["road"] = back
 
 
 # ---------- ловушки ----------

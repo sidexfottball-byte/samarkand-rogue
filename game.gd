@@ -11576,7 +11576,7 @@ func _scene_asks() -> bool:
 
 
 func _choice_box(k: int) -> Rect2:
-	return Rect2(506 + k * 230, 546, 210, 42)
+	return Rect2(648 + k * 238, 515, 228, 36)
 
 
 func _update_scene(key_enter: bool) -> void:
@@ -11675,9 +11675,20 @@ func _story_page(c:CanvasItem) -> void:
 	c.draw_string(f,foot+Vector2(198,30),"%d / %d" % [current+1,total],HORIZONTAL_ALIGNMENT_RIGHT,100,15,Color(gold,opening))
 	var hint := "E   ·   "+("Закрыть" if current+1==total else "Дальше")
 	if current+1==total and not (scene.choice as Array).is_empty() and scene.picked == "":
-		c.draw_string(f,left+Vector2(0,301),"Решай сам: это повлияет на концовку.",HORIZONTAL_ALIGNMENT_LEFT,600,17,Color(a,opening))
-		hint = "1   ·   %s       2   ·   %s" % [scene.choice[0][0],scene.choice[1][0]]
+		c.draw_string(f,left+Vector2(0,316),"Решай сам: назад пути не будет.",HORIZONTAL_ALIGNMENT_LEFT,600,17,Color(a,opening))
+		hint = ""
+		_draw_choices(c)
 	c.draw_string(f,foot+Vector2(360,30),hint,HORIZONTAL_ALIGNMENT_RIGHT,597,17,Color(Color("f1debb"),opening))
+
+
+# две кнопки ответа: жмутся мышью
+func _draw_choices(c: CanvasItem) -> void:
+	for k in 2:
+		var q := _choice_box(k)
+		var hot := q.has_point(get_viewport().get_mouse_position())
+		c.draw_rect(q, Color("457277") if hot else Color("1c3339"))
+		c.draw_rect(q, Color("dbbb82"), false, 2.0)
+		c.draw_string(ThemeDB.fallback_font, Vector2(q.position.x, q.position.y + 25), scene["choice"][k][0], HORIZONTAL_ALIGNMENT_CENTER, q.size.x, 19, Color("f4e5c4"))
 
 
 func _draw_scene(c: CanvasItem) -> void:
@@ -11712,15 +11723,9 @@ func _draw_scene(c: CanvasItem) -> void:
 	var last: bool = int(scene["i"]) >= (scene["lines"] as Array).size() - 1
 	var hint := "E — дальше"
 	if last and not (scene["choice"] as Array).is_empty() and scene["picked"] == "":
-		var ch: Array = scene["choice"]
 		hint = ""
-		for k in 2:
-			var q := _choice_box(k)
-			var hot := q.has_point(get_viewport().get_mouse_position())
-			c.draw_rect(q, Color("6e4521") if hot else Color("3a2414"))
-			c.draw_rect(q, Color("e6b84e"), false, 2.0)
-			c.draw_string(f, Vector2(q.position.x, q.position.y + 28), ch[k][0], HORIZONTAL_ALIGNMENT_CENTER, q.size.x, 20, Color("ffe9a0"))
-		c.draw_string(f, Vector2(tx, box.end.y - 70), "Решай сам: это повлияет на концовку.", HORIZONTAL_ALIGNMENT_LEFT, -1, 18, Color("ffb08a"))
+		_draw_choices(c)
+		c.draw_string(f, Vector2(tx, box.end.y - 104), "Решай сам: назад пути не будет.", HORIZONTAL_ALIGNMENT_LEFT, -1, 18, Color("ffb08a"))
 	elif last:
 		hint = "E — закрыть"
 	c.draw_string(f, Vector2(tx, box.end.y - 30), hint, HORIZONTAL_ALIGNMENT_LEFT, -1, 20, Color("ffe9a0"))

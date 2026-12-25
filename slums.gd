@@ -29,9 +29,6 @@ static func add(g) -> void:
 		if p["kind"] == "keychest" and p.get("label", "") == "Общак разбойников":
 			bowl["pot"] = p
 	bowl["mad"] = false
-	# по крышам: из переулка в логово, от колодца во двор скупщика краденого
-	Tricks.roofs(g, Vector2(20.4, 18.0), [Vector2(20.4, 15.4), Vector2(17.0, 13.6), Vector2(17.0, 2.9), Vector2(13.6, 2.9)], Vector2(13.6, 4.9), "По крышам в логово", "По крышам обратно")
-	Tricks.roofs(g, Vector2(35.2, 19.0), [Vector2(35.2, 15.8), Vector2(32.0, 13.6), Vector2(32.0, 2.7), Vector2(42.9, 2.7)], Vector2(42.9, 4.9), "По крышам во двор", "По крышам обратно")
 	Tricks.wire(g, Vector2(8.0, 13.6), Vector2(10.0, 13.6))
 	Tricks.wire(g, Vector2(24.0, 15.4), Vector2(26.0, 15.4))
 	Tricks.wire(g, Vector2(17.6, 34.0), Vector2(17.6, 36.0))

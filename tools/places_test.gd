@@ -333,14 +333,10 @@ static func _slums() -> void:
 	g.hero.hp = 5
 	City._tick(120)
 	_ok("peace", man.state != "chase" and g.hero.hp == 5, man.state)
-	# по крышам туда и обратно
-	for p in _all("slums", "ladder").filter(func(q): return q.has("road")):
-		City._put(p["pos"] + Vector2(0, 24))
-		_ok("ladder_reach", _free_spot() and g._interact_target().get("obj") == p, p["pos"] / TS - g.town.cell_off("slums"))
-		p["use"].call(g, p)
-		_ok("on_roof", g.hero.ride != null)
-		City._tick(300)
-		_ok("landed", g.hero.ride == null and _free_spot() and g.hero.pos.distance_to(p["road"][-1]) < 30.0, g.hero.pos / TS - g.town.cell_off("slums"))
+	# старых лестниц, что таскали вора сквозь стены, больше нет
+	_ok("no_ladders", _all("slums", "ladder").is_empty())
+	for v: Vector2 in [Vector2(13.6, 4.9), Vector2(42.9, 4.9)]:
+		_ok("on_foot", not g.town.path(g.hero.pos, _at("slums", v)).is_empty(), v)
 	# верёвка гремит только на бегу
 	var w: Dictionary = _haz("slums", "wire")[0]
 	for quiet in [true, false]:
