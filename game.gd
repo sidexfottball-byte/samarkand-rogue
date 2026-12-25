@@ -508,6 +508,8 @@ class Enemy:
 	var path_i := 0
 	var path_goal := Vector2i(-1, -1)
 	var repath := 0.0
+	var jam_t := 0.0         # сколько упирается в стену, не сходя с места (_follow)
+	var jam_at := Vector2.INF
 	var last_seen := Vector2.ZERO
 	var unseen := 0.0
 	var look_t := 0.0
@@ -5758,7 +5760,7 @@ func _update_enemy(e: Enemy, dt: float) -> void:
 					e.alert = 0.0
 			else:
 				var arrived := _follow(e, e.noise_pos, 100.0, dt)
-				if arrived:
+				if arrived or _jammed(e):
 					e.look_t = 2.2
 		"search":
 			if e.look_t > 0.0 and e.pos.distance_to(e.last_seen) < 60.0:
@@ -5767,9 +5769,16 @@ func _update_enemy(e: Enemy, dt: float) -> void:
 				if e.look_t <= 0.0:
 					e.state = "patrol"
 					e.alert = 0.0
+			elif e.look_t > 0.0 and _jammed(e):
+				# до того места дороги нет: осмотрелся у стены и ушёл
+				e.look_t -= dt
+				e.face += dt * 1.8
+				if e.look_t <= 0.0:
+					e.state = "patrol"
+					e.alert = 0.0
 			else:
 				_follow(e, e.last_seen, 105.0, dt)
-				if e.pos.distance_to(e.last_seen) < 60.0 and e.look_t <= 0.0:
+				if (e.pos.distance_to(e.last_seen) < 60.0 or _jammed(e)) and e.look_t <= 0.0:
 					e.look_t = 3.5
 
 
@@ -5790,10 +5799,19 @@ func _patrol(e: Enemy, dt: float) -> void:
 		return
 	var target: Vector2 = e.wps[e.wpi]
 	var arrived := _follow(e, target, 62.0, dt)
-	if arrived:
+	if arrived or _jammed(e):
+		e.jam_t = 0.0
 		e.wpi = (e.wpi + 1) % e.wps.size()
 		e.state = "look"
 		e.wait = 1.2 + randf() * 0.8
+
+
+const JAM := 1.0        # столько толкается в стену, потом стоит и смотрит
+const JAM_WAIT := 4.0   # потом пробует снова: вдруг дверь открыли
+
+# упёрся: дороги к цели нет
+func _jammed(e: Enemy) -> bool:
+	return e.jam_t > JAM
 
 
 # движение по пути к точке; true, если пришёл
@@ -5806,6 +5824,8 @@ func _follow(e: Enemy, target: Vector2, speed: float, dt: float) -> bool:
 	if goal != e.path_goal or e.repath <= 0.0:
 		e.path = lvl.path(e.pos, target)
 		e.path_i = 1
+		if goal != e.path_goal:
+			e.jam_t = 0.0
 		e.path_goal = goal
 		e.repath = 0.8
 	var dest := target
@@ -5821,9 +5841,20 @@ func _follow(e: Enemy, target: Vector2, speed: float, dt: float) -> bool:
 	if dir.length() < 1.0:
 		return false
 	dir = dir.normalized()
+	if e.jam_t > JAM:
+		e.moving = false
+		e.jam_t += dt
+		if e.jam_t > JAM + JAM_WAIT:
+			e.jam_t = 0.0
+		return false
 	var np := _slide(e.pos, dir * speed * dt, 13.0)
 	e.moving = e.pos.distance_to(np) > 0.05
 	e.pos = np
+	if e.pos.distance_to(e.jam_at) > 8.0:
+		e.jam_at = e.pos
+		e.jam_t = 0.0
+	else:
+		e.jam_t += dt
 	e.face = lerp_angle(e.face, dir.angle(), minf(1.0, dt * 9.0))
 	return false
 

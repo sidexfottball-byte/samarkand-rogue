@@ -138,25 +138,32 @@ func _look() -> void:
 		_people()
 
 
-# житель перебирает ногами, а с места не сходит: упёрся
+# житель хочет идти, а с места не сходит: упёрся
 func _people() -> void:
 	var kept := {}
 	for e in g.enemies:
 		if e.dead or e.straw or e.stun > 0.0 or not e.pos.is_finite():
 			continue
 		var was: Array = still.get(e, [e.pos, 0.0])
-		if e.moving and e.pos.distance_to(was[0]) < 7.0:
+		var goes: bool = e.moving or e.state in ["investigate", "search", "leave", "walk", "home"] and e.look_t <= 0.0 or e.state == "patrol" and e.wps.size() > 1 and not e.job.has("brain")
+		if goes and not g._jammed(e) and e.pos.distance_to(was[0]) < 7.0:
 			was[1] += 0.25
 			if was[1] >= 5.0:
 				was[1] = -20.0
-				bug("житель упёрся", "%s %s у %s" % [e.nm if e.nm != "" else e.type + " " + e.style, e.state, (e.pos / TS).snapped(Vector2(0.5, 0.5))])
+				bug("житель упёрся", "%s %s у %s" % [_who(e), e.state, (e.pos / TS).snapped(Vector2(0.5, 0.5))])
+		elif goes or was[1] < 0.0:
+			was = [e.pos, minf(was[1] + 0.25, 0.0)]
 		else:
-			was = [e.pos, minf(was[1], 0.0) if was[1] < 0.0 else 0.0]
+			was = [e.pos, 0.0]
 		kept[e] = was
 		var t: Vector2i = g.lvl.tile_of(e.pos)
-		if g.mode == "play" and g.streets.place == "street" and not g.lvl.is_floor(t.x, t.y) and e.pos.distance_to(g.hero.pos) < 900.0 and not e.job.has("roof") and e.jump <= 0.0:
-			bug("житель в стене", "%s у %s" % [e.nm if e.nm != "" else e.type + " " + e.style, t])
+		if g.streets.place == "street" and not g.lvl.is_floor(t.x, t.y) and e.pos.distance_to(g.hero.pos) < 900.0 and not e.job.has("roof") and not e.job.has("rope") and e.jump <= 0.0:
+			bug("житель в стене", "%s у %s" % [_who(e), t])
 	still = kept
+
+
+func _who(e) -> String:
+	return e.nm if e.nm != "" else (e.type + " " + e.style).strip_edges()
 
 
 # ---------- части ----------
