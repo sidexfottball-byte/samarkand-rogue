@@ -1505,6 +1505,8 @@ static func fine(name: String, frame: int = 0) -> Image:
 			i = PetsArt.make(name, frame) if name.begins_with("pet:") else Things.make(name, frame)
 		if i == null:
 			i = Hero3D.Plain.Dishes.art(name)
+		if i == null:
+			i = preload("res://fishing.gd").art(name)
 		var arm: Image = Hero3D.icon(name)
 		if arm != null:
 			i = arm

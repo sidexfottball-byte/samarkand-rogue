@@ -223,6 +223,7 @@ const GOODS := {
 	"lagman": {"name": "Лагман", "kind": "food", "heal": 1, "fill": 45, "wet": 10, "spr": "lagman", "price": 11, "item": true},
 	"manty": {"name": "Манты", "kind": "food", "heal": 1, "fill": 40, "spr": "manty", "price": 9, "item": true},
 	"shashlik": {"name": "Шашлык", "kind": "food", "heal": 1, "fill": 35, "spr": "shashlik", "price": 10, "item": true},
+	"baliq": {"name": "Жареная рыба", "kind": "food", "heal": 2, "fill": 40, "spr": "baliq", "price": 12, "item": true},
 	"melon": {"name": "Дыня", "kind": "food", "heal": 1, "fill": 25, "wet": 30, "spr": "melon", "price": 6, "item": true},
 	"grapes": {"name": "Виноград", "kind": "food", "heal": 1, "fill": 15, "wet": 15, "spr": "grapes", "price": 5, "item": true},
 	"kumgan": {"name": "Медный кумган", "kind": "valuable", "value": 26, "spr": "kumgan", "price": 32, "item": true, "mark": "клеймо медника Анвар-ака", "local": true},
@@ -247,6 +248,10 @@ const GOODS := {
 	"h_piyoz": {"name": "Корзина лука", "kind": "valuable", "value": 5, "spr": "piyoz", "price": 7, "item": true},
 	"h_qovun": {"name": "Корзина дынь", "kind": "valuable", "value": 14, "spr": "melon", "price": 22, "item": true},
 	"h_uzum": {"name": "Корзина винограда", "kind": "valuable", "value": 6, "spr": "grapes", "price": 9, "item": true},
+	# улов (fishing.gd)
+	"f_usach": {"name": "Усач", "kind": "valuable", "value": 14, "spr": "fish_usach", "price": 18, "item": true},
+	"f_forel": {"name": "Форель", "kind": "valuable", "value": 24, "spr": "fish_forel", "price": 30, "item": true},
+	"f_som": {"name": "Сом", "kind": "valuable", "value": 34, "spr": "fish_som", "price": 42, "item": true},
 	"pearl": {"name": "Жемчуг", "kind": "valuable", "value": 46, "spr": "pearl", "price": 58, "item": true},
 	"chertej": {"name": "Чертёж булата", "kind": "valuable", "value": 140, "spr": "chertej", "price": 175, "item": true},
 	# редкий товар: только у спасённых торговцев (night.gd)
@@ -748,6 +753,8 @@ const Mask := preload("res://mask.gd")
 const Guild := preload("res://guild.gd")
 const Vaults := preload("res://vaults.gd")
 const Sneaks := preload("res://sneaks.gd")
+const Siab := preload("res://siab.gd")            # ущелье: вода, скала, карниз, крюк
+const Fishing := preload("res://fishing.gd")
 const Bosses := preload("res://bosses.gd")
 const Suits := preload("res://suits.gd")
 const Pain := preload("res://pain.gd")
@@ -860,6 +867,8 @@ func _ready() -> void:
 		Guild.restore(null)
 		Vaults.restore(null)
 		Sneaks.restore(null)
+		Siab.restore(null)
+		Fishing.restore(null)
 		Bosses.restore(null)
 		Suits.restore(null)
 		pause.Carry.restore(null)
@@ -1154,7 +1163,7 @@ func _apply_save(d: Dictionary) -> bool:
 	museum.restore(d.get("museum", null))
 	pantry = []
 	for it in d.get("pantry", []):
-		if it is Dictionary and CROPS.has(String(it.get("id", ""))):
+		if it is Dictionary and (CROPS.has(String(it.get("id", ""))) or String(it.get("id", "")) == "fish"):
 			pantry.append({"id": String(it["id"]), "day": int(it.get("day", 1))})
 	garden_day = int(d.get("garden_day", day_n))
 	dest = String(d.get("dest", "bazaar"))
@@ -1256,6 +1265,8 @@ func _apply_save(d: Dictionary) -> bool:
 	Guild.restore(d.get("guild", null))
 	Vaults.restore(d.get("vaults", null))
 	Sneaks.restore(d.get("sneaks", null))
+	Siab.restore(d.get("siab", null))
+	Fishing.restore(d.get("fishing", null))
 	Bosses.restore(d.get("bosses", null))
 	Suits.restore(d.get("suits", null))
 	pause.Carry.restore(d.get("carry", null))
@@ -1285,7 +1296,7 @@ func _save() -> void:
 		return
 	if mode == "lair":
 		_remember_stock_hand()
-	var data := JSON.stringify({"sneaks": Sneaks.data(), "streets": streets.data(), "houses": houses.data(), "tutor": tutor.data(), "bank": bank, "moved": true, "walls": wall_known, "own_purse": own_purse, "guests": guests, "runs": runs, "up": up, "day": daytime, "blades": blades_own, "scripts": scripts, "hunger": hunger, "clock": clock, "day_n": day_n, "furn": furn_stock, "rested": rested, "clothes": clothes_own, "worn": worn, "stash": stash, "heat": heat, "bounty": bounty.data(), "dress": dress.data(), "weak": Weak.data(), "mate": Mate.data(), "yard": Yard.data(), "works": Works.data(), "guild": Guild.data(), "vaults": Vaults.data(), "bosses": Bosses.data(), "suits": Suits.data(), "carry": pause.Carry.data(), "needs": Needs.data(), "dishes": Dishes.data(), "wash": Wash.data(), "bath": Bath.data(), "seized": seized, "museum": museum.data(), "hot_stock": hot_stock, "jail": jail, "pantry": pantry, "garden_day": garden_day, "pen": _pen_with_walkers(), "dest": dest, "first_out": first_out, "seen": places_seen, "name": hero_name, "story": story, "diff": difficulty, "kit": kit, "kits": kits_own, "inv": stock_inv, "inventory_hand": stock_hand, "larder": larder, "sling_start": true, "inspect": _inspect_data(), "smith": smithy.data(), "runes": runes.data(), "strangers": Strangers.data(), "fest": Fest.data(), "dwellers": Dwellers.data(), "guide": Guide.data(), "way": Way.data(), "ropes": Ropes.data(self), "goals": Goals.data(), "kin": Goals.Kin.data(), "supply": Supply.data(), "power": Power.data(), "road": Road.data(), "talents": Talents.data(), "night": night.data()})
+	var data := JSON.stringify({"sneaks": Sneaks.data(), "siab": Siab.data(), "fishing": Fishing.data(), "streets": streets.data(), "houses": houses.data(), "tutor": tutor.data(), "bank": bank, "moved": true, "walls": wall_known, "own_purse": own_purse, "guests": guests, "runs": runs, "up": up, "day": daytime, "blades": blades_own, "scripts": scripts, "hunger": hunger, "clock": clock, "day_n": day_n, "furn": furn_stock, "rested": rested, "clothes": clothes_own, "worn": worn, "stash": stash, "heat": heat, "bounty": bounty.data(), "dress": dress.data(), "weak": Weak.data(), "mate": Mate.data(), "yard": Yard.data(), "works": Works.data(), "guild": Guild.data(), "vaults": Vaults.data(), "bosses": Bosses.data(), "suits": Suits.data(), "carry": pause.Carry.data(), "needs": Needs.data(), "dishes": Dishes.data(), "wash": Wash.data(), "bath": Bath.data(), "seized": seized, "museum": museum.data(), "hot_stock": hot_stock, "jail": jail, "pantry": pantry, "garden_day": garden_day, "pen": _pen_with_walkers(), "dest": dest, "first_out": first_out, "seen": places_seen, "name": hero_name, "story": story, "diff": difficulty, "kit": kit, "kits": kits_own, "inv": stock_inv, "inventory_hand": stock_hand, "larder": larder, "sling_start": true, "inspect": _inspect_data(), "smith": smithy.data(), "runes": runes.data(), "strangers": Strangers.data(), "fest": Fest.data(), "dwellers": Dwellers.data(), "guide": Guide.data(), "way": Way.data(), "ropes": Ropes.data(self), "goals": Goals.data(), "kin": Goals.Kin.data(), "supply": Supply.data(), "power": Power.data(), "road": Road.data(), "talents": Talents.data(), "night": night.data()})
 	# пишем рядом и подменяем: свет погас посреди записи — старое сохранение цело
 	var f := FileAccess.open(save_path + ".new", FileAccess.WRITE)
 	if f == null:
@@ -4056,6 +4067,7 @@ func _update_hero(dt: float) -> void:
 		var in_arik := lvl.in_arik(h.pos)
 		if in_arik:
 			speed *= 0.8
+		speed *= Siab.pace(self)
 		if h.atk_t > 0.0:
 			speed *= 0.45
 		if h.kick_t > 0.0:
@@ -4900,6 +4912,8 @@ func _interact_target(include_house := false) -> Dictionary:
 		mate = Road.near(self)
 	if mate.is_empty():
 		mate = Sneaks.near(self)
+	if mate.is_empty():
+		mate = Siab.near(self)
 	if mate.is_empty():
 		mate = Masters.near(self)
 	if mate.is_empty():
@@ -6720,6 +6734,7 @@ func _draw_marks() -> void:
 		GolemRide.draw_over(self, c)
 	if houses.on:
 		houses.draw_high(self, c)
+	Fishing.draw_line(self, c)
 	if not houses.on and lvl.key != "deep":
 		Stead.draw_high(self, c)
 	juice.draw_high(c)
@@ -7109,6 +7124,8 @@ func _draw_hero() -> void:
 		return
 	if Lines.on(h) and not h.dead:
 		Lines.draw_hero(self)
+		return
+	if Siab.draw_hero(self):
 		return
 	if h.rope != null and not h.dead:
 		Ropes.draw_hero(self)
@@ -11316,7 +11333,7 @@ func _garden_sync() -> String:
 		var fresh := []
 		for it in pantry:
 			if garden_day - int(it["day"]) > keep:
-				news.append("в запасах испортилась %s" % CROPS[it["id"]]["name"].to_lower())
+				news.append("в запасах испортилась %s" % (CROPS[it["id"]]["name"].to_lower() if CROPS.has(it["id"]) else "рыба"))
 			else:
 				fresh.append(it)
 		pantry = fresh
@@ -11400,11 +11417,11 @@ func _eat_pantry() -> bool:
 			best = k
 	var it: Dictionary = pantry[best]
 	pantry.remove_at(best)
-	hunger = minf(100.0, hunger + float(CROPS[it["id"]]["fill"]))
+	hunger = minf(100.0, hunger + (float(CROPS[it["id"]]["fill"]) if CROPS.has(it["id"]) else 12.0))
 	if it["id"] == "qovun":
 		Needs.water = minf(100.0, Needs.water + 30.0)
 	_save()
-	_lair_say("Съел из запасов: %s. Сытость %d." % [CROPS[it["id"]]["name"].to_lower(), int(hunger)])
+	_lair_say("Съел из запасов: %s. Сытость %d." % [CROPS[it["id"]]["name"].to_lower() if CROPS.has(it["id"]) else "сушёная рыба", int(hunger)])
 	return true
 
 

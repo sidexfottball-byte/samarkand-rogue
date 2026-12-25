@@ -9,9 +9,10 @@ const MEALS := {
 	"lagman": {"t": 100.0, "use": "бегаешь быстрее"},
 	"manty": {"t": 180.0, "use": "первый удар не ранит"},
 	"shashlik": {"t": 100.0, "use": "бьёшь сильнее"},
+	"baliq": {"t": 0.0, "use": "лечит два сердца"},
 }
 const PACE := 1.14
-const POT := ["plov", "shurpa", "lagman", "manty"]       # варят в казане
+const POT := ["plov", "shurpa", "lagman", "manty", "baliq"]       # варят в казане
 const OVEN := ["samsa", "shashlik"]                      # пекут в тандыре
 const MENU := ["shurpa", "lagman", "manty", "shashlik", "plov"]
 static var on := ""

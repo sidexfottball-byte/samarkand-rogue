@@ -125,6 +125,8 @@ func update(g) -> void:
 	if not live:
 		return
 	var h = g.hero
+	if h.ride != null and h.ride.get("how", "") == "hook":      # держит верёвка
+		return
 	var here := at(h.pos)
 	var up: bool = h.roll_t > 0.0 and g.Leaps.lift(h) > 5.0
 	if g.Leaps.Walls.on(h) and here:

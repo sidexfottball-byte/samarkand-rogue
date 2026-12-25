@@ -29,6 +29,12 @@ static func start_ride(g, pts: Array, speed: float, how: String) -> void:
 static func ride(g, dt: float) -> void:
 	var h = g.hero
 	var r: Dictionary = h.ride
+	if r["how"] == "hook":
+		g.Siab.swing(g, dt)
+		return
+	if r["how"] == "fish":
+		g.Fishing.tick(g, dt)
+		return
 	if r["how"] == "hang":
 		g.Vaults.hang(g, dt)
 		return

@@ -145,7 +145,7 @@ static func torn(g) -> Array:
 static func stock(g) -> Array:
 	match kind:
 		"kazan", "tandir":
-			return g.INGREDIENTS.keys()
+			return g.INGREDIENTS.keys() + ["fish"]
 		"horn":
 			return junk(g).map(func(q): return q["key"]) + torn(g).map(func(id): return "c:" + id) + ["iron"]
 	var out := ["iron", "wood", "stone"]
@@ -158,7 +158,7 @@ static func stock(g) -> Array:
 static func have(g, id: String) -> int:
 	if ":" in id:
 		return 1
-	return g.den.have(g, id) if g.INGREDIENTS.has(id) else g.Yard.have(g, id)
+	return g.den.have(g, id) if g.INGREDIENTS.has(id) or id == "fish" else g.Yard.have(g, id)
 
 
 # сколько ещё не разложено
@@ -176,6 +176,8 @@ static func title(g, id: String) -> String:
 		return g.CLOTHES[id.substr(2)]["name"]
 	if id.begins_with("k:"):
 		return g.runes.title(g, id.substr(2))
+	if id == "fish":
+		return "Рыба"
 	if g.INGREDIENTS.has(id):
 		return g.INGREDIENTS[id][0]
 	var s: String = B.RES[id]
@@ -187,6 +189,8 @@ static func where(g, id: String) -> String:
 		return "Железо: расплавь чужое оружие в горне или выбей в подземелье"
 	if Estate.FROM.has(id):
 		return "%s: %s" % [title(g, id), String(Estate.FROM[id][0]).to_lower()]
+	if id == "fish":
+		return "Сазан: поймай у воды. Камень с удочкой есть у мастеров, в Кишлаке и в ущелье Сиаб"
 	if id in ["sabzi", "piyoz"]:
 		return "%s: купи на Базаре или вырасти на грядке" % title(g, id)
 	return "%s: купи на Базаре" % title(g, id)

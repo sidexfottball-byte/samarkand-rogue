@@ -554,14 +554,17 @@ static func _thing(kind: String) -> Image:
 			return i
 		"clay", "dug":
 			var i := F.blank(40, 24)
-			var wet := kind == "clay"
-			F.ell(i, 20, 14, 17, 8, F.tone(CLAY, -0.30))
-			F.ell(i, 20, 15, 14, 6, F.tone(CLAY, -0.44 if not wet else -0.2))
-			if wet:
-				for k in 6:
-					var at := Vector2(9 + F.h(k, 2, 5) * 22, 9 + F.h(k, 4, 5) * 8)
-					F.ell(i, at.x, at.y, 5, 3.4, F.tone(Color("b87850"), 0.02 * k))
-					F.ell(i, at.x - 1, at.y - 1, 2, 1, F.tone(Color("e0a878"), 0.0))
+			# сырая глина серая, с лужицей и ломтями из-под лопаты: на лепёшку похожа быть не должна
+			var grey := Color("7d7470")
+			F.ell(i, 20, 14, 17, 8, F.tone(grey, -0.42))
+			F.ell(i, 20, 15, 14, 6, F.tone(grey, -0.55))
+			if kind == "clay":
+				F.ell(i, 24, 17, 8, 2.6, Color("3f6a78"))
+				F.ell(i, 25, 16, 5, 1.2, Color("6f9fac"))
+				for q in [[7, 9, 9, 5], [16, 5, 10, 6], [26, 8, 8, 5], [12, 13, 7, 4]]:      # ломти с прямым срезом
+					F.box(i, q[0], q[1], q[2], q[3], F.tone(grey, -0.22))
+					F.box(i, q[0] + 1, q[1], q[2] - 2, q[3] - 2, F.tone(grey, 0.02))
+					F.box(i, q[0] + 1, q[1], q[2] - 3, 1, F.tone(grey, 0.26))
 			return i
 		"rock", "ore":
 			var i := F.blank(38, 32)

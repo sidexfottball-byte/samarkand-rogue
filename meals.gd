@@ -2,7 +2,7 @@ extends RefCounted
 # Как едят: вор, гости чайханы, люди на Базаре и дома. Плов и манты берут рукой с блюда, шурпу пьют из косы, лагман тянут из косы,
 # шашлык и лепёшку кусают. Движения dine, sup, gnaw сняты в Blender (tools/blender/moves.py), сама еда рисуется здесь по ладони.
 # Любую готовую еду можно съесть сразу (J), унести в сумке или стащить с чужого стола, прилавка и подноса.
-const HOW := {"plov": "dine", "manty": "dine", "lagman": "pull", "shurpa": "sup", "shashlik": "gnaw", "samsa": "gnaw", "non": "gnaw", "melon": "gnaw", "grapes": "gnaw"}
+const HOW := {"plov": "dine", "manty": "dine", "lagman": "pull", "shurpa": "sup", "shashlik": "gnaw", "samsa": "gnaw", "baliq": "gnaw", "non": "gnaw", "melon": "gnaw", "grapes": "gnaw"}
 const STAND := 3.4          # секунд на ногах
 const SEATED := 6.6         # за столом
 const FPS := 9.0
@@ -211,6 +211,7 @@ const SHAPES := {
 	"bowl_up": ["...KKKKKKKK...", ".KKWWWWWWWWKK.", "KWWWWWWWWWWWwK", "KWbWbWbWbWbWwK", "KWWWWWWWWWWwwK", ".KWWKKKKKKwwK.", "..KKwwwwwwKK..", "....KKKKKK...."],
 	"bite_non": ["..KKKK..", ".KNNNNK.", "KNiNiNnK", "KNNnNNnK", ".KnnnnK.", "..KKKK.."],
 	"bite_samsa": ["...KK...", "..KNnK..", ".KNnNnK.", "KNnNnnoK", "KKKKKKKK"],
+	"bite_baliq": [".KKKK..K", "KNnnnKKn", "KiNoNonn", "KNnnnKKn", ".KKKK..K"],
 	"bite_melon": ["KK....KK", "KuKKKKuK", "KuiuuiuK", ".KGuuGK.", "..KKKK.."],
 	"bite_grapes": ["...g....", "..KKKK..", ".KPpPpK.", ".KpPpPK.", "..KPpK..", "...KK..."],
 }
