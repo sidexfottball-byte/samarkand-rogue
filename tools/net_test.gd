@@ -793,6 +793,103 @@ func _deep_guest() -> void:
 	await _wait(1.5)
 
 
+# привал вдвоём: одна комната на двоих, полки общие, черты, навыки и таланты у каждого свои; вниз идут порознь и снова встречаются
+func _halt_thing(name: String, k := 0) -> Dictionary:
+	var list: Array = g.props.filter(func(p): return p["name"] == name)
+	return list[k] if k < list.size() else {"taken": false, "pos": Vector2.ZERO}
+
+
+func _halt_down() -> void:
+	g.deep.enter(g)
+	await _until(func(): return g.net.deep.with_me(g), 25.0)
+	await _wait(1.0)
+
+
+func _halt_host() -> void:
+	var d = g.net.deep
+	var H = g.deep.Halt
+	await _halt_down()
+	_ok("вместе на первом ярусе", d.with_me(g))
+	g.deep.rest(g)
+	await _wait(2.0)
+	_ok("я на привале, друг ещё на ярусе", not d.with_me(g) and H.on)
+	_ok("друг пришёл на привал", await _until(func(): return d.with_me(g), 15.0))
+	await _wait(1.0)
+	_deep_mark("привал")
+	g.hero.pos = (Vector2(H.BOX.position) + Vector2(8, 8)) * TS
+	await _wait(1.0)
+	_ok("вижу друга", g.net.ghost != null and g.net.ghost.pos.distance_to(g.hero.pos) < 1300.0 and g.net.seen_by(g))
+	# моя черта и мой навык его не гасят
+	var hp: int = g.hero.max_hp
+	H._raise(g, g.props.filter(func(p): return p.get("trait", "") == "chid")[0])
+	H._learn(g, _halt_thing("lavh"))
+	_ok("черта моя", g.hero.max_hp == hp + 1 and H.skills.size() == 1)
+	_ok("друг купил отвар: полка пуста и у меня", await _until(func(): return _halt_thing("deep_shelf", 1)["taken"], 20.0))
+	_ok("но камни мои целы", _halt_thing("stele")["kind"] == "use")
+	await _wait(1.5)
+	g.deep.down(g)
+	_ok("на втором ярусе снова вместе", await _until(func(): return d.with_me(g) and g.deep.floor_n == 2, 20.0))
+	await _wait(1.0)
+	_deep_mark("после привала")
+	# оборотня разбудил друг: сундук пропал и у меня, чудище общее
+	_ok("оборотень друга виден", await _until(func(): return g.enemies.any(func(e): return e.job.get("kind", "") == "mimic"), 20.0))
+	_ok("оборотень побеждён", await _until(func(): return not g.enemies.any(func(e): return e.job.get("kind", "") == "mimic" and not e.dead), 25.0))
+	_ok("друг погиб и ушёл, я внизу", await _until(func(): return not d.with_me(g), 20.0) and g.deep.floor_n == 2)
+	_ok("черты при мне", g.hero.max_hp == hp + 1)
+	g.deep.leave(g)
+	_ok("наверху сердца прежние", g.hero.max_hp == hp, [g.hero.max_hp, hp])
+	await _wait(2.0)
+
+
+func _halt_guest() -> void:
+	var d = g.net.deep
+	var H = g.deep.Halt
+	await _halt_down()
+	_ok("вместе на первом ярусе", d.with_me(g))
+	_ok("друг ушёл на привал", await _until(func(): return not d.with_me(g), 10.0))
+	await _wait(3.0)
+	g.deep.rest(g)
+	_ok("вместе на привале", await _until(func(): return d.with_me(g), 10.0))
+	await _wait(1.0)
+	_deep_mark("привал")
+	g.hero.pos = (Vector2(H.BOX.position) + Vector2(10, 8)) * TS
+	await _wait(5.0)
+	_ok("камни и свитки мои", H.gifts == 1 and H.scrolls == 1 and g.props.filter(func(p): return p["name"] == "lavh").all(func(p): return not p["taken"]))
+	var hp: int = g.hero.max_hp
+	H._raise(g, g.props.filter(func(p): return p.get("trait", "") == "zor")[0])
+	_ok("сила моя, сердец не прибавилось", H.traits == {"zor": 1} and g.hero.max_hp == hp, H.traits)
+	g.hero.coins = 100
+	g.hero.hp = 2
+	g.deep.Strata._buy(g, _halt_thing("deep_shelf", 1))
+	_ok("купил отвар", g.hero.hp == g.hero.max_hp and g.hero.coins < 100, g.hero.coins)
+	_ok("друг ушёл вниз", await _until(func(): return not d.with_me(g), 15.0))
+	await _wait(1.0)
+	var purse: int = g.hero.coins
+	g.deep.down(g)
+	_ok("догнал", await _until(func(): return d.with_me(g), 15.0))
+	await _wait(1.0)
+	_deep_mark("после привала")
+	await _wait(2.0)
+	var e = g.deep.Foes.make(g, "mimic", g.hero.pos + Vector2(120, 0), 2)
+	await _wait(3.0)
+	_ok("оборотень скачет", e.job["step"] in ["walk", "wind", "cut", "rest"], e.job["step"])
+	for k in 40:
+		if e.dead:
+			break
+		g.hero.hp = g.hero.max_hp
+		g._hurt_enemy(e, 3, Vector2.RIGHT, 0.0)
+		await _wait(0.2)
+	_ok("победил", e.dead)
+	await _wait(2.0)
+	g.hero.coins += 50
+	g.hero.hp = 1
+	g.hero.inv_t = 0.0
+	g.god = false
+	g._hurt_hero(3, g.hero.pos + Vector2(20, 0))
+	_ok("донесённое до привала цело", g.town != null and g.hero.coins == purse and H.traits.is_empty(), [g.hero.coins, purse])
+	await _wait(4.0)
+
+
 # третий ярус: дэв на двоих, потом голем
 func _boss_down() -> bool:
 	if who == "guest":
