@@ -62,6 +62,8 @@ static func _floors() -> void:
 		for p in g.props:
 			var t: Vector2i = g.lvl.tile_of(p["pos"] + Vector2(0, -2))
 			_ok("вещь в камне %d" % (n + 1), g.lvl.is_floor(t.x, t.y) or p["name"] == "weak_wall", p["name"])
+		if n + 1 in [3, 9]:
+			_ok("вино у дэва %d" % (n + 1), g.props.filter(func(p): return p.get("label", "") == "Взять кувшин вина").size() == 2)
 		if D.Strata.at(n + 1)["new"] != "":
 			var seen := []
 			for k in 12:

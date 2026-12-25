@@ -270,8 +270,8 @@ func _furnish(g, r: Dictionary) -> void:
 				# логово дэва: чем его обмануть
 				for x: float in [-7.5, 7.5]:
 					Fool.trap(g, c.x + x, c.y + 0.6)
-				Fool.jug(g, b.position.x + 1.6, b.end.y - 1.2)
-				Fool.jug(g, b.end.x - 1.6, b.end.y - 1.2)
+				Fool.jug(g, b.position.x + 3.0, b.end.y - 1.2)
+				Fool.jug(g, b.end.x - 3.0, b.end.y - 1.2)
 		_:
 			if not Strata.shape(g, r, floor_n):
 				_shape(g, b, c)
