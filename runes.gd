@@ -332,11 +332,11 @@ static func title(g, w: String) -> String:
 
 
 func speed(g) -> float:
-	return 1.0 + 0.08 * lv(g, "shamol")
+	return (1.0 + 0.08 * lv(g, "shamol")) * g.deep.Halt.speed(g)
 
 
 func roll(g) -> float:
-	return 1.0 - 0.2 * lv(g, "shamol")
+	return (1.0 - 0.2 * lv(g, "shamol")) * g.deep.Halt.roll(g)
 
 
 func hush(g) -> float:
@@ -348,7 +348,7 @@ func coins(g, n: int) -> int:
 
 
 func power(g) -> int:
-	return 0 if deep or alien else lv(g, "temir")
+	return 0 if deep or alien else lv(g, "temir") + g.deep.Halt.power(g)
 
 
 # удар попал: e уже потерял здоровье
@@ -361,6 +361,7 @@ func hit(g, e) -> void:
 		if id != "":
 			arcs().burst(g, id, e.pos + Vector2(0, -40), Vector2.ZERO)
 	hits += 1
+	g.deep.Halt.hit(g, e)
 	if lv(g, "ot") > 0 and e.hp > 0:
 		for f in fires:
 			if f["e"] == e:
@@ -384,6 +385,7 @@ func hit(g, e) -> void:
 
 func slain(g, e) -> void:
 	var h = g.hero
+	g.deep.Halt.slain(g, e)
 	if lv(g, "qon") > 0 and not alien and not g._is_civ(e):
 		h.blood += lv(g, "qon")
 		if h.blood >= 3 and h.hp < h.max_hp:
@@ -526,6 +528,7 @@ func draw_hud(g, c: CanvasItem, y: float) -> void:
 		for n in lv(g, id):
 			c.draw_rect(Rect2(at + Vector2(-9 + n * 7, 3), Vector2(5, 4)), LIST[id]["hue"])
 		k += 1
+	g.deep.Halt.draw_hud(g, c, y + 22.0 + ceilf(k / 6.0) * 48.0)
 
 
 func draw_home(g, c, p: Vector2) -> void:

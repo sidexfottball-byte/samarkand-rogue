@@ -1465,6 +1465,7 @@ func _new_run(begin_excursion: bool = true) -> void:
 	Guide.tour = null
 	deep.run = {}
 	deep.rooms = []
+	deep.Halt.reset()
 	houses.reset()
 	arsenal.reset()
 	if mode == "lair":
@@ -4740,6 +4741,8 @@ func _hurt_hero(dmg: int, from: Vector2, shield := true) -> void:
 		return
 	if Guild.grab(self, dmg):
 		return
+	if deep.Halt.holds(self):
+		return
 	h.hp -= dmg
 	Feats.drop(self)
 	Caravan.shaken(self)
@@ -4750,7 +4753,7 @@ func _hurt_hero(dmg: int, from: Vector2, shield := true) -> void:
 	juice.bump(h.pos - from, 8.0)
 	juice.star(h.pos + Vector2(0, -46), 30.0, Color("ff9a80"))
 	fx.hurt(self, from)
-	if h.hp <= 0 and lvl.key != "school" and Pets.save_life(self):
+	if h.hp <= 0 and (deep.Halt.saves(self) or lvl.key != "school" and Pets.save_life(self)):
 		return
 	if h.hp <= 0 and lvl.key == "school":
 		school.fail(self, "Ещё раз!")
@@ -6426,7 +6429,7 @@ func _palette() -> Dictionary:
 	if not grade_on or houses.on:
 		return Palettes.PLAIN
 	if lvl.key == "deep":
-		return Palettes.DEEP[(deep.floor_n - 1) / 3 % Palettes.DEEP.size()]
+		return deep.theme()["pal"]
 	return Palettes.of(lvl)
 
 

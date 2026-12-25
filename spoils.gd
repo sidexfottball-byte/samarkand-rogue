@@ -18,13 +18,15 @@ static func burst(g, p: Dictionary) -> void:
 		food(g, at, DRY[randi() % DRY.size()])
 	if rich > 1 or randf() < 0.6:
 		arm(g, at, g.deep.floor_n)
-	if rich < 3 and randf() < 0.25:
+	if rich < 3 and randf() < 0.25 and p.get("sort", "chest") == "chest":
 		g.runes.drop(g, spot(g, at))      # у хозяина логова своя руна и так есть
+	if rich < 3:
+		g.deep.Strata.burst(g, p)          # в разных сундуках разное (strata.gd)
 
 
 static func food(g, at: Vector2, id: String) -> Dictionary:
 	var d: Dictionary = g.GOODS[id]
-	var p: Dictionary = g._prop("bag_drop", 0.0, 0.0, [], false, "snack", {"label": d["name"], "food": d["name"], "fill": d["fill"], "meal": id, "spr": d["spr"], "time": 0.0, "spoil": true})
+	var p: Dictionary = g._prop("bag_drop", 0.0, 0.0, [], false, "snack", {"label": d["name"], "food": d["name"], "fill": d["fill"], "meal": id, "spr": d["spr"], "cloth": true, "time": 0.0, "spoil": true})      # на платке: на полу еда не лежит
 	p["pos"] = spot(g, at)
 	return p
 

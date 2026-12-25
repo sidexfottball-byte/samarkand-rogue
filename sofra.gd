@@ -21,7 +21,7 @@ static func solid(p: Dictionary) -> bool:
 
 # эта вещь — еда сама по себе. laid — под ней уже нарисован свой стол или скатерть
 static func bare(p: Dictionary) -> bool:
-	return (p["name"] in FOOD or p.get("bag_kind", "") == "food") and not p.has("draw")
+	return (p["name"] in FOOD or p.get("bag_kind", "") == "food" or p.has("cloth")) and not p.has("draw")
 
 
 # у нарисованной по-своему еды должна стоять отметка laid: проверяет tools/sofra_test.gd
@@ -31,12 +31,12 @@ static func on_floor(p: Dictionary) -> bool:
 
 # столик остаётся и пустым
 static func stays(p: Dictionary) -> bool:
-	return p["taken"] and p.get("bag_kind", "") == "" and bare(p)
+	return p["taken"] and p.get("bag_kind", "") == "" and not p.has("cloth") and bare(p)
 
 
 static func draw(g, c: CanvasItem, p: Dictionary) -> void:
 	var at: Vector2 = p["pos"]
-	if p.get("bag_kind", "") == "food":
+	if p.get("bag_kind", "") == "food" or p.has("cloth"):
 		_put(c, "kerchief", at + Vector2(0, 5))
 		c.draw_circle(at + Vector2(0, -6), 18.0, Color(1, 0.9, 0.5, 0.1 + 0.08 * sin(g.time * 5.0)))
 		Pix.spr(c, p["spr"], at + Vector2(0, -3), 2)

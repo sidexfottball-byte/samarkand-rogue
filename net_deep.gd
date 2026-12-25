@@ -5,7 +5,7 @@ extends RefCounted
 # За побеждённого врага и пройденную комнату монеты получают оба, вещи из сундука достаются тому, кто взял.
 const TS := 48.0
 const WELL := 7                 # кусок города, где колодец: Старое кладбище
-const KINDS := ["bones", "spark", "calf", "dev", "marid", "golem", "bat", "beetle", "ghoul", "drummer", "spider", "ajina"]
+const KINDS := ["bones", "spark", "calf", "dev", "marid", "golem", "bat", "beetle", "ghoul", "drummer", "spider", "ajina", "mimic"]
 const STEPS := ["walk", "rest", "aim", "back", "bones", "burn", "climb", "club", "crouch", "cut", "dash", "dizzy", "drink", "fall", "heap", "heed", "hunt", "jolt", "jug", "land", "leap", "lift", "open", "pant", "pit", "ridden", "rise", "run", "sink", "sleep", "sniff", "step", "stir", "stuck", "up", "wind", "swoop", "curl", "roll", "flip", "under", "quake", "lost", "beat", "spit", "pounce", "stand", "strike"]
 const NUMS := ["t", "haste", "z", "hop", "side", "wide", "behind", "out", "aim"]
 const SPOTS := ["dir", "to", "from", "spot"]
@@ -45,7 +45,7 @@ func sow(g) -> void:
 	_clear()
 	if net.role == net.OFF:
 		return
-	sown = g.deep.floor_n
+	sown = g.deep.floor_n + (g.deep.Halt.NET if g.deep.Halt.on else 0)
 	seed(hash(["ярус", net.world.salt, int(g.deep.run["town"].cells[WELL]["day"]), sown]))
 
 
@@ -68,7 +68,7 @@ func _place(g) -> String:
 func _name(g, list: Array) -> void:
 	var mine := []
 	for p in list:
-		if not p.has("net") and not p.has("bar") and not String(p["name"]).begins_with("rune") and p["name"] != "hot_brick":
+		if not p.has("net") and not p.has("bar") and not p.has("own") and not String(p["name"]).begins_with("rune") and p["name"] != "hot_brick":
 			p["cell"] = WELL
 			mine.append(p)
 	net.world.stamp(g, mine, _place(g), 0)

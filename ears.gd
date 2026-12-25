@@ -243,7 +243,7 @@ func _walker(g, e, d: float) -> void:
 		e.heard["foot"] = foot
 		return
 	e.heard["foot"] = foot
-	if kind in ["golem", "spark", "marid", "bat", "ajina", "beetle"] or e.job.has("jug"):
+	if kind in ["golem", "spark", "marid", "bat", "ajina", "beetle", "mimic"] or e.job.has("jug"):
 		return                              # голем топает сам (golem.gd), джинны летают
 	if kind == "dev" or kind == "calf":
 		if kind == "calf" or foot == 0:     # шаг у дэва вдвое шире

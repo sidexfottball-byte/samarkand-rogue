@@ -22,6 +22,7 @@ const LIST := {
 	"drummer": "Барабанщик поднимает павших. Его бей первым.",
 	"spider": "Паутину рвёт кувырок и жжёт факел. После прыжка паук долго приходит в себя.",
 	"ajina": "Смотри на аджину, и она камень. Бей, когда замахнулась, или подойди с факелом.",
+	"mimic": "Сундук моргнул? Это оборотень. Бей, пока он переводит дух после укуса.",
 	"jinn": "Железо, что сковал сам, джинн чует даже дымом.",
 }
 
@@ -73,7 +74,7 @@ static func open(g, e) -> bool:
 		"jinn": return step in ["cast", "tired"] or iron(g)
 		"golem": return absf(angle_difference(e.face, (g.hero.pos - e.pos).angle())) > 1.9
 		"hound", "thug": return true
-		"bat", "beetle", "ghoul", "drummer", "spider", "ajina": return g.deep.Foes.Depths.open(g, e)
+		"bat", "beetle", "ghoul", "drummer", "spider", "ajina", "mimic": return g.deep.Foes.Depths.open(g, e)
 	return false
 
 
@@ -112,7 +113,7 @@ static func hit(g, e, dmg: int, dir: Vector2) -> int:
 				e.job["t"] = 0.0
 				g.fx.cast(e.pos + Vector2(0, -42), false)
 				return dmg * 2
-		"calf", "dev", "marid", "golem", "beetle", "ghoul", "spider", "ajina", "drummer":
+		"calf", "dev", "marid", "golem", "beetle", "ghoul", "spider", "ajina", "drummer", "mimic":
 			if open(g, e):
 				found(g, e, false)             # прибавку к удару они считают сами
 		"jinn":

@@ -1,5 +1,6 @@
 extends RefCounted
 # Очки талантов. Даются за выполненные цели, боссов и каждый новый ярус подземелья, при смерти не пропадают.
+# Внизу, на привале, тратятся у Бобо Собира (stars.gd): купленное лежит в below.
 # Тратятся дома: на себя у стола мастера (den.gd, UPGRADES), на оружие и броню у наковальни (smithy.gd, ещё и железо).
 const Goals := preload("res://goals.gd")
 const Bosses := preload("res://bosses.gd")
@@ -15,11 +16,12 @@ static var points := 0
 static var got := {}              # за что уже дали
 static var deepest := 0           # самый глубокий ярус
 static var armor := {}            # броня -> ступень
+static var below := {}            # что куплено у Бобо Собира: имя -> ступень
 static var spent := false         # хоть раз тратил: подсказка больше не нужна
 
 
 static func data() -> Dictionary:
-	return {"points": points, "got": got.keys(), "deepest": deepest, "armor": armor, "spent": spent}
+	return {"points": points, "got": got.keys(), "deepest": deepest, "armor": armor, "below": below, "spent": spent}
 
 
 static func restore(d) -> void:
@@ -27,6 +29,7 @@ static func restore(d) -> void:
 	got = {}
 	deepest = 0
 	armor = {}
+	below = {}
 	spent = false
 	if not d is Dictionary:
 		return
@@ -36,6 +39,11 @@ static func restore(d) -> void:
 	if d.get("got") is Array:
 		for k in d["got"]:
 			got[str(k)] = true
+	if d.get("below") is Dictionary:
+		for id in d["below"]:
+			var k := clampi(_int(d["below"][id]), 0, TOP)
+			if k > 0:
+				below[str(id)] = k
 	if d.get("armor") is Dictionary:
 		for id in d["armor"]:
 			var n := clampi(_int(d["armor"][id]), 0, TOP)

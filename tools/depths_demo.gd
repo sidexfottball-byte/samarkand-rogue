@@ -12,6 +12,27 @@ static func start(g, name: String, more: String) -> void:
 	g.hero.coins = 0
 	D.enter(g)
 	g.god = true
+	if name == "halt":
+		# --demo=depths:halt[:ярус|место по x, клеток от левой стены|зерно]
+		var w := more.split("|")
+		D.floor_n = int(w[0]) if more != "" else 1
+		seed(int(w[2]) if w.size() > 2 else 3)
+		g.Talents.points = 4
+		D.rest(g)
+		if w.size() > 3:
+			g.hero.coins = 300
+			D.Halt.traits = {"zor": 2, "chid": 1}
+			D.Halt.skills = ["echo", "skin"]
+			D.Halt.Stars.sips = 1
+			var who: Dictionary = g.props.filter(func(p): return p["name"] == w[3])[0]
+			if w[3] == "sage": D.Halt.Stars._chat(g, who)
+			elif w[3] == "smith_below": D.Strata._chat(g, who)
+		if w.size() > 1:
+			g.hero.pos = (Vector2(D.Halt.BOX.position) + Vector2(float(w[1]), 7.4)) * TS
+			g.cam_f = g.hero.pos - Vector2(640, 420)
+			g.cam = g.cam_f.round()
+		g.title_t = 0.0
+		return
 	if name == "floor":
 		var q := more.split("|")
 		D.floor_n = int(q[0])
@@ -23,8 +44,9 @@ static func start(g, name: String, more: String) -> void:
 			g.hero.pos = (Vector2(D.rooms[k]["box"].position) + Vector2(D.rooms[k]["box"].size) * 0.5) * TS + Vector2(0, 60)
 			g.cam_f = g.hero.pos - Vector2(640, 380)
 			g.cam = g.cam_f.round()
+			g.title_t = 0.0
 		return
-	D.floor_n = 3
+	D.floor_n = 5 if name == "boxes" else 3
 	D._open(g)
 	D.rooms[-1]["step"] = "open"
 	var b: Rect2i = D.rooms[-1]["box"]
@@ -34,6 +56,22 @@ static func start(g, name: String, more: String) -> void:
 	g.cam_f = g.hero.pos - Vector2(640, 380)
 	g.cam = g.cam_f.round()
 	g.title_t = 0.0
+	if name == "boxes":
+		# --demo=depths:boxes[:open] — все сундуки в ряд; open — уже вскрыты
+		var r: Dictionary = D.rooms[-1]
+		var seen := {}
+		for k in 400:
+			seed(k)
+			var c: Dictionary = D.Strata.chest(g, mid.x / TS - 4.0 + seen.size() * 2.6, mid.y / TS - 0.6, "Сундук", 30, 1, r)
+			if seen.has(c["name"]):
+				g.props.erase(c)
+			else:
+				seen[c["name"]] = c
+		if more == "open":
+			for c in seen.values():
+				if c["name"] == "mimic": D.Strata._wake(g, c)
+				elif c["name"] != "chest_dark": g._open_chest(c)
+		return
 	if name == "foes":
 		for q in ALL:
 			var e = D.Foes.make(g, q[0], mid + Vector2(q[1], q[2]), 1)

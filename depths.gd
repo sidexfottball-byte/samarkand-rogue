@@ -4,14 +4,15 @@ extends RefCounted
 # отскакивает от стен и падает на спину. ghoul — гуль: ходит под землёй на звук шагов, крадущегося не слышит.
 # drummer — костяной барабанщик: поднимает и торопит остальных, бить его первым. spider — паук: ловит в паутину и прыгает на пойманного,
 # паутину жжёт факел и рвёт кувырок. ajina — аджина: пока на неё смотришь, она камень; отвернулся — уже рядом.
+# mimic — сундук-оборотень: притворяется, потом скачет и кусает.
 # Рисунки: tools/blender/depths.py. Общие шаги (идти, кусать, гибель) — в deep_foes.gd, он сюда и заходит.
 const TS := 48.0
 const Mob := preload("res://mob3d.gd")
 const Pix := preload("res://pix.gd")
-const KINDS := ["bat", "beetle", "ghoul", "drummer", "spider", "ajina"]
-const HP := {"bat": 1, "beetle": 5, "ghoul": 6, "drummer": 4, "spider": 6, "ajina": 5}
-const PAY := {"bat": 1, "beetle": 6, "ghoul": 7, "drummer": 6, "spider": 8, "ajina": 10}
-const TOP := {"bat": -78.0, "beetle": -74.0, "ghoul": -104.0, "drummer": -112.0, "spider": -84.0, "ajina": -122.0}
+const KINDS := ["bat", "beetle", "ghoul", "drummer", "spider", "ajina", "mimic"]
+const HP := {"bat": 1, "beetle": 5, "ghoul": 6, "drummer": 4, "spider": 6, "ajina": 5, "mimic": 8}
+const PAY := {"bat": 1, "beetle": 6, "ghoul": 7, "drummer": 6, "spider": 8, "ajina": 10, "mimic": 8}
+const TOP := {"bat": -78.0, "beetle": -74.0, "ghoul": -104.0, "drummer": -112.0, "spider": -84.0, "ajina": -122.0, "mimic": -86.0}
 const LOOSE := ["flip", "rest", "lost"]     # тут чудище открыто: удар больнее
 # с какого яруса кого ждать
 const FROM := {"bat": 1, "beetle": 2, "ghoul": 4, "drummer": 4, "spider": 5, "ajina": 7}
@@ -60,6 +61,7 @@ static func think(g, e, dt: float, to: Vector2) -> void:
 		"drummer": _drummer(g, e, dt, to)
 		"spider": _spider(g, e, dt, to)
 		"ajina": _ajina(g, e, dt, to)
+		"mimic": _mimic(g, e, dt, to)
 
 
 # ---------- летучая мышь ----------
@@ -327,7 +329,7 @@ static func _spider(g, e, dt: float, to: Vector2) -> void:
 			if j["t"] > 0.5:
 				_throw(g, e)
 				F._to(e, "walk")
-				j["t"] = 0.0 if webs.size() < 3 else -1.2
+				j["t"] = 0.0 if webs.filter(func(w): return not w.has("old")).size() < 3 else -1.2
 		"aim":
 			if j["t"] < 0.4:
 				j["to"] = g.hero.pos
@@ -369,9 +371,15 @@ static func _throw(g, e) -> void:
 	web(g, e.job["to"])
 
 
+# старая паутина: висит тут давно и сама не пропадёт
+static func lay(at: Vector2) -> void:
+	webs.append({"pos": at, "t": 9999.0, "burn": -1.0, "born": 1.0, "old": true})
+
+
 static func web(g, at: Vector2) -> void:
-	if webs.size() >= WEBS:
-		webs.pop_front()
+	var fresh := webs.filter(func(w): return not w.has("old"))
+	if fresh.size() >= WEBS:
+		webs.erase(fresh[0])
 	webs.append({"pos": at, "t": 11.0, "burn": -1.0, "born": 0.0})
 	g._sfx("web", at)
 	g.fx.ring_dust(at, 5, 90.0, Color(0.92, 0.92, 1.0, 0.6))
@@ -495,6 +503,41 @@ static func _blink(g, e) -> void:
 	g.fx.smoke(e.pos + Vector2(0, -40), 7, Color(0.62, 0.42, 0.86, 0.6), 14.0, 40.0)
 
 
+# ---------- сундук-оборотень ----------
+
+static func _mimic(g, e, dt: float, to: Vector2) -> void:
+	var F = g.deep.Foes
+	var j: Dictionary = e.job
+	match j["step"]:
+		"walk":
+			# скачет: в воздухе движется, на полу приседает
+			var u := fmod(j["t"], 0.62) / 0.62
+			j["z"] = sin(clampf((u - 0.3) / 0.7, 0.0, 1.0) * PI) * 30.0
+			if u > 0.3:
+				F._walk(g, e, to.normalized() * 215.0, dt, true)
+			elif u < 0.05 and j["t"] > 0.3:
+				g._sfx("crate", e.pos, -8.0)
+			if to.length() < 78.0 and u < 0.3 and j["t"] > 0.3:
+				j["dir"] = to.normalized()
+				j["z"] = 0.0
+				F._to(e, "wind")
+		"wind":
+			if j["t"] > 0.55:
+				F._to(e, "cut")
+				g._sfx("claws", e.pos, 2.0)
+				g._sfx("chest", e.pos, -4.0)
+		"cut":
+			if to.length() < 92.0 and absf(angle_difference(to.angle(), (j["dir"] as Vector2).angle())) < 1.0:
+				F._bite(g, e, e.pos)
+			if j["t"] > 0.16:
+				F._to(e, "rest")
+		"rest":
+			if j["t"] > 0.9:
+				F._to(e, "walk")
+		_:
+			F._to(e, "walk")
+
+
 # ---------- удары по ним ----------
 
 # вернёт «да», если удар не прошёл
@@ -544,7 +587,7 @@ static func open(g, e) -> bool:
 		"beetle": return step == "flip"
 		"ghoul": return step in ["rest", "lost"]
 		"drummer": return true
-		"spider": return step == "rest"
+		"spider", "mimic": return step == "rest"
 		"ajina": return step in ["strike", "rest"] or melts(g, e)
 	return false
 
@@ -575,6 +618,14 @@ static func perish(g, e) -> void:
 			g.fx.smoke(at + Vector2(0, -50), 14, Color(0.62, 0.42, 0.86, 0.8), 22.0, 110.0)
 			g.fx.embers(at + Vector2(0, -50), 18, Color("f07aff"), 200.0, 0.9, 60.0)
 			g._sfx("jinn_gone", at)
+		"mimic":
+			g._sfx("smash", at)
+			g.fx.stones(at, 8, Color(0.75, 0.48, 0.30), 0.8, Vector2.ZERO, 4.0)
+			var box: Dictionary = g._prop("mimic", at.x / TS - g.build_off.x, at.y / TS - g.build_off.y, [], false, "deco")
+			box["draw"] = func(c, q): Pix.spr(c, "mimic", q["pos"], 3, 5, false, Color(0.8, 0.78, 0.8))
+			box["spill"] = 2
+			box["sort"] = "mimic"
+			g.Spoils.burst(g, box)
 
 
 # у друга по сети: шаг сменился, а паутину бросил не его паук
@@ -646,6 +697,9 @@ static func low(g, e) -> void:
 		"ajina":
 			if j["step"] == "strike" and j["t"] < 0.55:
 				_fan(c, e.pos, j["dir"], 88.0, j["t"] / 0.5)
+		"mimic":
+			if j["step"] == "wind":
+				_fan(c, e.pos, j["dir"], 92.0, j["t"] / 0.5)
 
 
 static func _fan(c: CanvasItem, at: Vector2, d: Vector2, r: float, k: float) -> void:
@@ -733,6 +787,17 @@ static func draw(g, e, at: Vector2, tint: Color) -> void:
 			else: Mob.draw(c, "ajina", "run", int(e.t * 14.0), at, look, tint)
 
 
+		"mimic":
+			var up: float = float(j.get("z", 0.0)) if step == "walk" else 0.0
+			Pix.shadow(c, e.pos + Vector2(0, -3), 26.0 * (1.0 - up / 90.0), 0.45)
+			var f := 4 if step in ["wind", "walk"] and up > 12.0 else (3 if step == "wind" and int(j["t"] * 12.0) % 2 else 2)
+			if step == "wind" and j["t"] > 0.3: f = 4
+			elif step == "cut": f = 2
+			elif step == "rest": f = 2 + int(j["t"] * 5.0) % 2
+			var lean: Vector2 = (j["dir"] as Vector2) * (18.0 if step == "cut" else (-7.0 if step == "wind" else 0.0))
+			Pix.spr(c, "mimic", at + lean + Vector2(roundf(sin(g.time * 50.0) * 2.0) if step == "wind" else 0.0, -up), 3, f, false, tint)
+
+
 # бугор, что ползёт под полом
 static func _mound(g, c: CanvasItem, e) -> void:
 	var col: Color = g.fx._dusty(g, e.pos)
@@ -756,4 +821,5 @@ static func light(e) -> Array:
 		"drummer": return [e.pos + Vector2(0, -36), 90.0, 0.85, Color(0.5, 0.95, 0.9)]
 		"spider": return [e.pos + Vector2(0, -24), 84.0, 0.7, Color(1.0, 0.76, 0.42)]
 		"ajina": return [e.pos + Vector2(0, -44), 90.0, 0.7, Color(0.86, 0.62, 1.0)]
+		"mimic": return [e.pos + Vector2(0, -30), 90.0, 0.7, Color(1.0, 0.86, 0.5)]
 	return [e.pos + Vector2(0, -20), 70.0, 0.6, Color(0.6, 0.95, 0.9)]

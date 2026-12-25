@@ -24,6 +24,8 @@ static func frames(kind: String, anim: String) -> int:
 
 # тяжёлые картинки читаем заранее, пока чудище ещё не вышло
 static func warm(kind: String) -> void:
+	if not DirAccess.dir_exists_absolute("res://art/mobs/" + kind):
+		return          # сундук-оборотень нарисован предметом
 	for f in DirAccess.get_files_at("res://art/mobs/" + kind):
 		strip(kind, f.get_basename().get_basename() if f.ends_with(".import") else f.get_basename())
 

@@ -227,6 +227,10 @@ func _dig() -> void:
 		_carve(r[0], r[1], r[2], r[3])
 	for r in halls:
 		_carve(r[0], r[1], r[2], r[3])
+	for r in def.get("solid", []):
+		for y in range(r[1], r[1] + r[3]):
+			for x in range(r[0], r[0] + r[2]):
+				grid[y][x] = 0
 	city.plan(self)
 
 
@@ -412,6 +416,8 @@ func _paint() -> Image:
 				F.clay(im, p, x, y)
 			else:
 				F.flagstones(im, p, x, y)
+	if d.has("strata"):
+		d["strata"].paint(im, self, d["layer"])
 	# песок и пыль, наметённые к стенам
 	for y in H:
 		for x in W:
@@ -452,10 +458,16 @@ func _paint() -> Image:
 	var torch_xs := []
 	for c in torch_spots:
 		torch_xs.append(c.x / 2)
-	preload("res://roofs.gd").paint(im, self)
+	if d.has("strata"):
+		d["strata"].roof(im, self)         # под землёй не крыши, а порода (strata.gd)
+	else:
+		preload("res://roofs.gd").paint(im, self)
 	# лицевая стена одной полосой
 	var strip := Image.create(W * N, 64, false, Image.FORMAT_RGBA8)
-	M.wall_face(strip, p, W * N, torch_xs, "check" if look == "mahalla" else "girih")
+	if d.has("strata"):
+		d["strata"].wall(strip, p, W * N, d["layer"], torch_xs)
+	else:
+		M.wall_face(strip, p, W * N, torch_xs, "check" if look == "mahalla" else "girih")
 	var strip2 := strip
 	if not own.is_empty():
 		strip2 = Image.create(W * N, 64, false, Image.FORMAT_RGBA8)
@@ -476,7 +488,8 @@ func _paint() -> Image:
 				M.bottom_wall(im, q, px, py)
 			elif is_floor(x + 1, y) or is_floor(x - 1, y):
 				M.side_wall(im, q, px, py, is_floor(x + 1, y))
-	_lattice(im, torch_spots, glaze)
+	if not d.has("strata"):
+		_lattice(im, torch_spots, glaze)
 	city.bake(im)
 	# порталы медресе поверх лицевых стен
 	for ps in d["pish"]:

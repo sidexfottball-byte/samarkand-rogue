@@ -724,6 +724,24 @@ def big_jug(s, k):
     for x in (-1, 1): s.tube([v3(x * 6, 0, 38), v3(x * 13, 0, 38), v3(x * 14, 0, 31), v3(x * 11.6, 0, 27)], [1.5, 1.6, 1.5, 1.3], tone(c, .06), SHINE, n=8)
 BATCH.update({"chest_iron": (42, 34, 6), "chest_dark": (40, 34, 6), "mimic": (40, 40, 6), "crystal": (30, 34, 3), "timber": (54, 62, 1), "ore_cart": (40, 32, 1), "cocoon": (30, 42, 2), "spike_rock": (32, 46, 2), "slab_tomb": (52, 24, 2), "big_jug": (32, 46, 2)})
 
+def stele(s, k):
+    """камень черты: красный, зелёный, синий пояс; четвёртый кадр погас"""
+    c = rgb("8a8496"); hue = [rgb("c8402e"), rgb("3fa060"), rgb("3a7ac0"), rgb("5a5666")][k]
+    s.box(-13, 13, -7, 7, 0, 5, tone(c, -.14), STONE); s.box(-11, 11, -5.6, 5.6, 5, 8, tone(c, .04), STONE)
+    s.box(-9, 9, -4, 4, 8, 36, c, STONE); s.box(-10.4, 10.4, -5, 5, 36, 39.5, tone(c, .12), STONE)
+    s.box(-9.4, 9.4, -4.5, 4.4, 10, 13, hue, SHINE); s.box(-9.4, 9.4, -4.5, 4.4, 31.6, 34.6, hue, SHINE)
+    s.box(-7, 7, -4.4, -4, 15, 30, tone(c, -.42), STONE)
+def lavh(s, k):
+    """резная складная подставка со свитком; второй кадр пустая"""
+    c = rgb("8f5636")
+    for x in (-1, 1):
+        s.tube([v3(x * 10, -4, 0), v3(-x * 9, -4, 19)], [1.7, 1.5], c, n=6); s.tube([v3(x * 10, 4, 0), v3(-x * 9, 4, 21)], [1.7, 1.5], tone(c, -.08), n=6)
+    s.box(-13, 13, -7, 7, 17.6, 20, tone(c, .10)); s.box(-13.6, 13.6, -8, -7, 17, 21.4, rgb("d8a848"), SHINE)
+    if not k:
+        s.box(-10, 10, -5.4, 5.4, 20, 21.2, rgb("efe0b8"))
+        for x in (-1, 1): s.tube([v3(x * 10.4, -6.4, 21.8), v3(x * 10.4, 6.4, 21.8)], [2.2, 2.2], rgb("e2cc98"), n=10); s.tube([v3(x * 10.4, -7.8, 21.8), v3(x * 10.4, -6.2, 21.8)], [1.3, 1.3], rgb("b8493c"), n=8)
+BATCH.update({"stele": (34, 48, 4), "lavh": (36, 34, 2)})
+
 BATCH.update({"puff": (28, 28, 10), "flame": (18, 28, 8), "leaf": (11, 11, 40), "splash": (24, 14, 6), "pigeon": (26, 24, 36)})
 AIR = ("puff", "flame", "leaf", "splash", "pigeon")
 TILT = {"weak_wall": 12, "puff": 0, "flame": 0, "leaf": 20, "splash": 26, "pigeon": 28, "hatch": 62, "tut": 17, "anar": 17, "fountain": 20, "arch2": 17, "arch3": 17, "darvoza": 17, "house_door": 17, "h_door_poor": 17, "h_door_rich": 17, "mill": 14, "f_tahta": 30, "suzani": 24, "h_topchan": 30, "h_blanket": 40, "cushion": 42}

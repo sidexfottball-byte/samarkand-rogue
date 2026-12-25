@@ -1,7 +1,7 @@
 extends RefCounted
 # Подземелье под старым кладбищем. Спуск через колодец, каждый ярус собирается заново.
 # Вошёл в комнату — решётки закрылись, победил — открылись. Каждый третий ярус стережёт дэв.
-# Погиб внизу — теряешь только найденное внизу: городская добыча цела, очнёшься у колодца.
+# Между ярусами привал (halt.gd). Погиб внизу — теряешь только найденное после него: городская добыча цела, очнёшься у колодца.
 const TS := 48.0
 const Pix := preload("res://pix.gd")
 const Places := preload("res://places.gd")
@@ -15,6 +15,8 @@ const DeepMap := preload("res://deep_map.gd")
 const Unstick := preload("res://unstick.gd")
 const Gorge := preload("res://gorge.gd")
 const Glory := preload("res://glory.gd")
+const Strata := preload("res://strata.gd")
+const Halt := preload("res://halt.gd")
 const WELL := Vector2(56.4, 23.0)
 const MID := [Vector2i(11, 11), Vector2i(32, 11), Vector2i(53, 11), Vector2i(11, 32), Vector2i(32, 32), Vector2i(53, 32)]
 const ROADS := [[0, 1, 2, 5, 4, 3], [3, 4, 5, 2, 1, 0], [2, 1, 0, 3, 4, 5], [5, 4, 3, 0, 1, 2], [0, 3, 4, 1, 2, 5], [3, 0, 1, 4, 5, 2], [2, 5, 4, 1, 0, 3], [5, 2, 1, 4, 3, 0]]
@@ -38,21 +40,57 @@ func well(g) -> void:
 	p["deep"] = true
 	p["draw"] = func(c, q): _draw_well(g, c, q)
 	p["glow"] = func(): return [p["pos"] + Vector2(0, -20), 150.0, 0.7 + 0.12 * sin(g.time * 3.0), Color(1.0, 0.42, 0.3)]
+	# короткий спуск: появляется, когда одолел первого хозяина
+	var w := Places._use(g, "rope", WELL.x + 1.7, WELL.y + 0.5, [], "", func(gm, _p): enter(gm, Halt.short_way(gm)))
+	w["draw"] = func(c, q):
+		var n: int = Halt.short_way(g)
+		q["kind"] = "use" if n > 0 else "deco"
+		if n > 0:
+			q["label"] = "Спуститься сразу к привалу за ярусом %d" % n
+			Pix.spr(c, "rope", q["pos"], 3)
 	Places._use(g, "bones", WELL.x - 1.5, WELL.y + 0.5, [], "", func(_g, _p): pass)["kind"] = "deco"
 
 
-func enter(g) -> void:
+# from: к какому привалу сразу, 0 — с первого яруса
+func enter(g, from := 0) -> void:
 	if g.town == null:
 		return
 	g.town.finish_work()
 	g.Way.arrived()
 	var h = g.hero
+	run = {"town": g.town, "district": g.district, "pos": h.pos, "props": g.props, "enemies": g.enemies, "traps": g.traps, "lamps": g.lamps, "trophies": g.trophies, "parkour": g.parkour}
+	_keep(g)
+	Halt.begin(g)
+	floor_n = maxi(1, from)
+	if from > 0:
+		rest(g, 1 + from / 3)
+	else:
+		_open(g)
+
+
+# что уже не пропадёт, если погибнешь: взято из города или донесено до привала
+func _keep(g) -> void:
+	var h = g.hero
 	for i in h.inv.size():
-		h.inv[i]["took"] = i + 1      # по этой метке узнаём, что из городского съели внизу
-	run = {"town": g.town, "district": g.district, "pos": h.pos, "props": g.props, "enemies": g.enemies, "traps": g.traps, "lamps": g.lamps,
-		"eaten": [], "coins": h.coins, "bag": h.bag.duplicate(true), "inv": h.inv.duplicate(true), "weapon": h.weapon, "iron": g.smithy.bag, "runes": g.runes.copy(), "trophies": g.trophies, "parkour": g.parkour}
-	floor_n = 1
+		h.inv[i]["took"] = i + 1
+	run.merge({"eaten": [], "coins": h.coins, "bag": h.bag.duplicate(true), "inv": h.inv.duplicate(true), "weapon": h.weapon, "iron": g.smithy.bag, "runes": g.runes.copy()}, true)
+
+
+# привал между ярусами: gifts — сколько черт и навыков он даёт
+func rest(g, gifts := 1) -> void:
+	Halt.on = true
+	Halt.gifts = gifts
+	Halt.scrolls = mini(Halt.wear(g), gifts)
+	Halt.Stars.refill(g)
+	_keep(g)
 	_open(g)
+	g._save()
+	g._say("Привал. Всё, что донёс сюда, уже твоё.", 5.0)
+
+
+# чем сейчас окружён: пласт яруса или привал
+func theme() -> Dictionary:
+	return Strata.LIST["halt"] if Halt.on else Strata.at(floor_n)
 
 
 # ---------- сборка яруса ----------
@@ -107,7 +145,10 @@ func _draft() -> void:
 				_gate(k, a, Vector2i(x, a.end.y if ca.y < cb.y else a.position.y - 1))
 				_gate(k + 1, b, Vector2i(x, b.position.y - 1 if ca.y < cb.y else b.end.y))
 	var first: Rect2i = rooms[0]["box"]
-	plan = {"look": "deep", "rooms": list, "halls": [], "carpets": [], "gate": Vector2i(-9, -9), "start": Vector2(first.position) + Vector2(first.size) * 0.5 + Vector2(0, 1.4),
+	var solid := []
+	for r in rooms:
+		solid.append_array(Strata.rocks(floor_n, r))
+	plan = {"look": Strata.at(floor_n)["look"], "strata": Strata, "layer": Strata.id_of(floor_n), "solid": solid, "ariks": Strata.streams(floor_n, rooms), "rooms": list, "halls": [], "carpets": [], "gate": Vector2i(-9, -9), "start": Vector2(first.position) + Vector2(first.size) * 0.5 + Vector2(0, 1.4),
 		"bell": Vector2(-9, -9), "brick": [], "pish": []}
 
 
@@ -117,15 +158,18 @@ func _gate(k: int, _box: Rect2i, t: Vector2i) -> void:
 
 func _open(g) -> void:
 	g.net.deep.sow(g)          # вдвоём ярус у обоих один
-	_draft()
+	if Halt.on:
+		Halt.draft(self)
+	else:
+		_draft()
 	made += 1
 	g.town = null
 	g.district = g.DISTRICTS.find("deep")
 	g.GOAL_VALUE["deep"] = 0
 	g.AIR["deep"] = Color(1.42, 1.36, 1.26)
 	var d: Dictionary = Places.text("home")
-	d["name"] = "Ярус %d" % floor_n
-	d["sub"] = "Под старым кладбищем" if floor_n % 3 > 0 else ("Кувшин марида" if floor_n % 6 == 0 else "Логово дэва")
+	d["name"] = Halt.NAME if Halt.on else "Ярус %d" % floor_n
+	d["sub"] = theme()["name"]
 	g.DTEXT["deep"] = d
 	Lvl._tex_cache.erase("deep%d" % (made + 99))
 	var lvl = Lvl.new()
@@ -148,6 +192,9 @@ func _open(g) -> void:
 	g.build_off = Vector2.ZERO
 	for r in rooms:
 		_furnish(g, r)
+		if r["kind"] in ["fight", "end", "start", "loot", "boss"]:
+			Strata.trim(g, r, floor_n)
+	Strata.tidy(g)
 	g.net.deep.reap(g)
 	_place_hero(g, lvl.start_pos * TS)
 	g.air.setup(g)
@@ -159,7 +206,7 @@ func _open(g) -> void:
 	g.was_day = g._is_day()
 	g.blink = 1.0
 	g._sfx("hatch", null, 0.0)
-	if g.hero.torch == 0 and floor_n == 1:
+	if g.hero.torch == 0 and floor_n == 1 and not Halt.on:
 		g._say("Темно. Сними факел со светильника: E.", 6.0)
 
 
@@ -194,6 +241,9 @@ func _furnish(g, r: Dictionary) -> void:
 	if r["kind"] == "leap":
 		_leap(g, r)
 		return
+	if r["kind"] == "halt":
+		Halt.furnish(g, r)
+		return
 	for x: float in [b.position.x + 0.9, b.end.x - 0.9]:
 		g._prop("lampstand", x, b.position.y + 1.1, [[Vector2(0, -4), 10.0]], true)
 	match r["kind"]:
@@ -203,9 +253,10 @@ func _furnish(g, r: Dictionary) -> void:
 		"rune":
 			g.runes.stone(g, Vector2(c.x, c.y - 0.6))
 			_urn(g, Vector2(b.position.x + 2.0, b.position.y + 1.8))
+			Strata.well(g, b.end.x - 2.5, b.position.y + 2.7)
 			g._prop("bones", b.end.x - 2.4, b.end.y - 1.6, [], false, "deco")
 		"loot":
-			_treasure(g, c, 1)
+			_treasure(g, c, 1, r)
 			for k in 4:
 				Tricks.fire(g, c.x - 3.0 + k * 2.0, c.y + 1.9, k * 0.65)
 			if floor_n > 1 and randf() < 0.7:
@@ -222,7 +273,8 @@ func _furnish(g, r: Dictionary) -> void:
 				Fool.jug(g, b.position.x + 1.6, b.end.y - 1.2)
 				Fool.jug(g, b.end.x - 1.6, b.end.y - 1.2)
 		_:
-			_shape(g, b, c)
+			if not Strata.shape(g, r, floor_n):
+				_shape(g, b, c)
 			if randf() < 0.45:
 				g.torch.jar(g, b.position.x + 2.2, b.position.y + 2.4)
 			if randf() < 0.3:
@@ -242,7 +294,7 @@ func _leap(g, r: Dictionary) -> void:
 	r["step"] = "open"
 	var how: int = [0, 2][randi() % 2] if not g.net.deep.wall_wise(g) else randi() % 3      # 2 — канат
 	var c: Vector2 = g.parkour.build(g, r, Parkour.free_side(r), randf() < 0.5, how)
-	Places._chest(g, c.x, c.y, "Сундук за провалом", 40 + 16 * floor_n, 2)["spill"] = 2
+	Strata.chest(g, c.x, c.y, "Сундук за провалом", 40 + 16 * floor_n, 2)
 	if how == 1 or randf() < 0.5:
 		Tricks.iron(g, c.x - 0.2, c.y + 0.6)
 
@@ -277,8 +329,8 @@ func _shape(g, b: Rect2i, c: Vector2) -> void:
 			_pillar(g, c)
 
 
-func _treasure(g, c: Vector2, rich: int) -> void:
-	Places._chest(g, c.x, c.y - 2.2, "Сундук" if rich < 3 else ("Клад марида" if floor_n % 6 == 0 else "Клад дэва"), 26 + 12 * floor_n * rich, 1 + rich)["spill"] = rich
+func _treasure(g, c: Vector2, rich: int, r = null) -> void:
+	Strata.chest(g, c.x, c.y - 2.2, "Сундук" if rich < 3 else ("Клад марида" if floor_n % 6 == 0 else "Клад дэва"), 26 + 12 * floor_n * rich, rich, r)
 	Places._loot(g, "coinpile", c.x - 1.6, c.y - 1.8, "Старые динары", 12 + 5 * floor_n, 0.6)
 	if randf() < 0.6 or rich > 2:
 		Tricks.iron(g, c.x + 1.7, c.y - 1.7)
@@ -292,6 +344,7 @@ func _treasure(g, c: Vector2, rich: int) -> void:
 func update(g, dt: float) -> void:
 	Tricks.update(g, dt)
 	Foes.Depths.update(g, dt)
+	Halt.update(g, dt)
 	g.runes.update(g, dt)
 	var h = g.hero
 	var t: Vector2 = h.pos / TS
@@ -363,19 +416,21 @@ func _wave(g, r: Dictionary) -> void:
 	if r["kind"] == "boss":
 		r["marks"] = [["marid" if floor_n % 6 == 0 else "dev", (Vector2(b.position) + Vector2(b.size) * 0.5) * TS]]
 		return
-	var n := 2 + mini(4, floor_n / 2 + randi() % 2)
-	var kinds := ["bones", "bones", "spark"] if floor_n == 1 else ["bones", "bones", "spark", "spark", "thug", "shield", "calf"]
+	var crowd := Strata.crowd(floor_n, r["kind"] == "end" and r["waves"] == 1)
 	if r["kind"] == "end" and r["waves"] == 1:
-		r["marks"].append(["golem" if floor_n > 3 and randf() < 0.35 else "calf", _clear(g, (Vector2(b.position) + Vector2(b.size) * 0.5) * TS)])
+		var big := "golem" if floor_n > 3 and randf() < 0.35 else "calf"
+		crowd = crowd.filter(func(k): return not k in ["calf", "golem"])
+		r["marks"].append([big, _clear(g, (Vector2(b.position) + Vector2(b.size) * 0.5) * TS)])
+	var n: int = crowd.size() + r["marks"].size()
 	for tries in 80:
 		if r["marks"].size() >= n:
 			break
 		var at := Vector2(randf_range(b.position.x + 1.5, b.end.x - 1.5), randf_range(b.position.y + 1.8, b.end.y - 1.2)) * TS
+		if g._blocked(at, 14.0):
+			continue
 		if at.distance_to(g.hero.pos) < 170.0 or g._prop_pen(at, 16.0) > 0.0 or r["marks"].any(func(m): return m[1].distance_to(at) < 70.0):
 			continue
-		var kind: String = kinds[randi() % kinds.size()]
-		if kind == "calf" and r["marks"].any(func(m): return m[0] == "calf"):
-			kind = "bones"
+		var kind: String = crowd[r["marks"].size() - (n - crowd.size())]
 		r["marks"].append([kind, at])
 
 
@@ -390,6 +445,9 @@ func _clear(g, mid: Vector2) -> Vector2:
 
 
 func _win(g, r: Dictionary) -> void:
+	if r.get("cursed", false):
+		r["cursed"] = false
+		Halt.Stars.cursed(g)
 	r["step"] = "open"
 	for p in g.props:
 		if p.get("bar", -1) == r["id"]:
@@ -423,7 +481,7 @@ func _win(g, r: Dictionary) -> void:
 	else:
 		_coins(g, c * TS, 6 + 3 * floor_n)
 	if boss or r["kind"] == "end":
-		Places._use(g, "pit_stair", c.x + (0.0 if boss else 1.6), c.y + (3.4 if boss else 1.4), [], "Спуститься глубже", func(gm, _p): down(gm))
+		Places._use(g, "pit_stair", c.x + (0.0 if boss else 1.6), c.y + (3.4 if boss else 1.4), [], "Спуститься к привалу", func(gm, _p): rest(gm))
 
 
 func _coins(g, at: Vector2, n: int) -> void:
@@ -435,6 +493,10 @@ func _coins(g, at: Vector2, n: int) -> void:
 
 
 func down(g) -> void:
+	if Halt.on:
+		_keep(g)      # купленное на привале тоже уже своё
+	Halt.on = false
+	Halt.saved = false
 	floor_n += 1
 	_open(g)
 	if g.Goals.Kin.perk("ali") and g.hero.hp < g.hero.max_hp:
@@ -486,6 +548,7 @@ func leave(g) -> void:
 	g.lamps = run["lamps"]
 	var city = run["parkour"]
 	run = {}
+	Halt.forget(g)
 	g.net.deep.left(g)
 	rooms = []
 	fires = []
@@ -518,10 +581,10 @@ func leave(g) -> void:
 	g._sfx("hatch", null, -2.0)
 
 
-# погиб внизу: найденное там пропало, городское цело
+# погиб внизу: найденное после привала пропало, прочее цело
 func fail(g) -> void:
 	var h = g.hero
-	h.coins = mini(h.coins, int(run["coins"]))
+	h.coins = mini(h.coins, int(run["coins"]) + Halt.Stars.kept(g, h.coins - int(run["coins"])))
 	h.bag = run["bag"]
 	var eaten: Array = run["eaten"]
 	h.inv = run["inv"].filter(func(it): return not int(it.get("took", 0)) in eaten)
@@ -530,10 +593,11 @@ func fail(g) -> void:
 		h.weapon = null      # сломалось об чудище: сломанным и осталось
 	g.smithy.bag = run["iron"]
 	g.runes.put_back(g, run["runes"])
-	h.hp = 2
+	var from: int = floor_n - 1
 	leave(g)
+	h.hp = 2
 	h.inv_t = 3.0
-	g._say("Очнулся у колодца. Найденное внизу осталось там.", 5.0)
+	g._say("Очнулся у колодца. Найденное внизу осталось там." if from < 1 else "Очнулся у колодца. Найденное после привала осталось внизу.", 5.0)
 
 
 # снимок: все чудища в логове дэва, никто не дерётся
@@ -581,6 +645,7 @@ func draw_low(g, c: CanvasItem) -> void:
 	if not g.gorge.on:
 		Glory.mist(g, c)
 	Foes.Depths.draw_webs(g, c)
+	Halt.draw_trail(g, c)
 	for b in blasts:
 		c.draw_circle(b["pos"], 60.0, Color(1.0, 0.24, 0.14, 0.26))
 		c.draw_circle(b["pos"], 60.0 * b["t"] / FUSE, Color(1.0, 0.3, 0.12, 0.42))

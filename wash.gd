@@ -9,7 +9,7 @@ const NEAR := 96.0         # с такого места чуют
 const DEAR := 1.15
 const CHEAP := 0.9
 const FURY := 1.15         # чудища рядом с пахнущим вором живее
-const BEASTS := ["bones", "spark", "calf", "dev", "marid", "golem"]
+const BEASTS := ["bones", "spark", "calf", "dev", "marid", "golem", "bat", "beetle", "ghoul", "drummer", "spider", "ajina"]
 const PHEW := ["Фу!", "Ну и запах!", "Чем это пахнет?", "Отойди, а?", "В баню бы тебе!"]
 const SNIFF := ["Плачу мухам за прилавок?", "Бери и иди, дышать нечем!", "Баня за углом, брат."]
 

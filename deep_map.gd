@@ -20,9 +20,14 @@ static func step(g) -> void:
 
 
 # 2 — был, 1 — видел дверь, 0 — не знает. Комнаты идут цепочкой, сосед — следующая по списку
+static var nose := false
+
+
 static func known(rooms: Array, k: int) -> int:
 	if rooms[k].has("seen"):
 		return 2
+	if nose:
+		return 2                       # навык «Чутьё»
 	if k > 0 and rooms[k - 1].has("seen") or k < rooms.size() - 1 and rooms[k + 1].has("seen"):
 		return 1
 	return 0
@@ -45,6 +50,8 @@ static func sign_of(g, r: Dictionary) -> Array:
 		"rune":
 			var st: Array = g.props.filter(func(p): return p["name"] == "rune_stone" and Rect2(r["box"]).has_point(p["pos"] / TS))
 			return ["rune_stone", 1 if not st.is_empty() and st[0]["done"] else 0]
+		"halt":
+			return ["anvil", 0]
 		"loot", "leap":
 			return ["chest", 0]
 		"end", "boss":
@@ -53,8 +60,9 @@ static func sign_of(g, r: Dictionary) -> Array:
 
 
 static func draw(g, bag, c: CanvasItem) -> void:
+	nose = g.deep.Halt.has(g, "nose")
 	bag._draw_sheet(c)
-	bag._map_heading(c, "ЯРУС %d" % g.deep.floor_n, 105)
+	bag._map_heading(c, "ПРИВАЛ" if g.deep.Halt.on else "ЯРУС %d" % g.deep.floor_n, 105)
 	var rooms: Array = g.deep.rooms
 	var m := fit(rooms)
 	# ходы под комнатами: рисуем, если известны оба конца
