@@ -217,6 +217,7 @@ static func tick(g) -> void:
 	for lot in g_yard().lots:
 		if g.net.yard.boss(g, lot):
 			_tick(g, lot)
+			g_yard().Estate.tick(g, lot)
 		else:
 			lot["shop"]["t"] = now(g)
 
@@ -586,7 +587,7 @@ static func arrive(g, lot: Dictionary) -> void:
 	if not s["man"].is_empty() and g._is_day():
 		_clerk(g, lot)
 	if lot["blocks"].is_empty():
-		g._say("Пустой двор. B: строить. Столбик на меже: докупить землю. На складе: %s." % g_yard().stock_text(g), 7.0)
+		g._say("Участок пустой. Строитель у ворот поставит лавку.", 5.0)
 	elif stage(lot) == 1:
 		g._say("Прилавки пустые: E у прилавка, чтобы выложить товар.", 4.0)
 	elif int(s["due"]) > 0:

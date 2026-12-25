@@ -1,7 +1,7 @@
 extends RefCounted
-# Свой двор. В каждом месте города продаются два двора: дверь с вывеской «Продаётся». Внутри своя карта (houses.gd, вид «mine»):
-# пустырь за забором, где строишь из чего хочешь по клеткам (blocks.gd). Из прилавков выходит лавка (shop.gd), из погреба — ход в логово.
-# B — стройка: ЛКМ поставить, ПКМ убрать, колесо или Q выбрать деталь, 1–4 разделы. Сломанное чинится той же ЛКМ за половину цены.
+# Свой участок. В каждом месте города продаются два: дверь с вывеской «Продаётся». Внутри своя карта (houses.gd, вид «mine»):
+# готовая лавка (shop.gd) и строитель у ворот. Он ставит готовые постройки: estate.gd. B на участке открывает разговор с ним.
+# В логове B — расстановка по клеткам: ЛКМ поставить, ПКМ убрать, колесо или Q выбрать деталь, цифры — разделы.
 # Материал носишь на себе, осёл и конь берут больше. Дошёл до двора или до дома — он на складе; поймали — пропал.
 const TS := 48.0
 const Pix := preload("res://pix.gd")
@@ -12,15 +12,13 @@ const Talk := preload("res://talk.gd")
 const Stead := preload("res://stead.gd")
 const Land := preload("res://land.gd")
 const Burrow := preload("res://burrow.gd")
+const Estate := preload("res://estate.gd")
 const GATE := Vector2i(12, 14)            # проход у ворот две клетки, его застраивать нельзя
 const PER_CELL := 2
 const PRICE := {"village": 600, "slums": 600, "oldgrave": 630, "craft": 780, "mahalla": 780, "home": 780, "caravan": 870, "koksaray": 840, "observatory": 870, "gur": 930,
 	"shahizinda": 930, "bibi": 990, "rich": 1080, "registan": 1140, "bazaar": 1170}      # на первый дом копят несколько вылазок; тайник без сундуков вмещает 1500 (BANK_BASE)
 const CARRY := 12
 const BEASTS := {"donkey": 20, "horse": 34, "camel": 44}
-const TABS := [["Готовое", ["shop", "house", "room", "garden", "yard"]], ["Стены", ["clay_wall", "wood_wall", "brick_wall", "stone_wall", "window", "door", "fence"]],
-	["Лавка", ["counter", "shelf", "till", "chest", "sign", "lamp", "kennel", "stable", "cellar"]], ["Пол", ["planks", "tiles", "rug"]], ["Огород", ["bed", "vine", "field", "pond", "hands"]],
-	["Мебель", ["divan", "divan_blue", "plant", "lantern", "cushion", "urn", "bench", "pot", "tree"]]]      # кухня, кузница и стойки строятся в логове (burrow.gd)
 
 static var lots: Array = []               # свои дворы: {id, cell, blocks, floors, shop, dog}
 static var shared := false                # вдвоём: двор на двоих, решает хозяин города
@@ -31,7 +29,6 @@ static var crates := {}                   # что уже своё и стоит
 static var gift := false                 # первый участок даром: вору, у которого было обжитое логово
 static var bag := {}                      # что вор несёт сейчас
 static var building := false
-static var home := false                   # стройка сейчас в логове: там свои разделы
 static var tab := 0
 static var pick := 0
 static var roofed := {}                   # закрытые клетки: крыша над ними
@@ -100,11 +97,12 @@ static func clean(l) -> Dictionary:
 			lot["beds"][String(k)] = Stead.clean_bed(l["beds"][k])
 	lot["dog"] = clampi(int(l.get("dog", 0)), 0, 3)
 	lot["shop"] = Shop.restore(l.get("shop", null))
+	Estate.clean(lot, l)
 	return lot
 
 
 static func make(id: String, c: String, own := "") -> Dictionary:
-	return {"id": id, "cell": c, "own": own, "land": [Land.START], "blocks": {}, "floors": {}, "beds": {}, "dog": 0, "shop": Shop.fresh()}
+	return {"id": id, "cell": c, "own": own, "land": [Land.START], "blocks": {}, "floors": {}, "beds": {}, "dog": 0, "shop": Shop.fresh(), "lvl": 0, "adds": [], "work": {}}
 
 
 static func lot_of(id: String) -> Dictionary:
@@ -162,7 +160,7 @@ static func label(d: Dictionary, g) -> String:
 	var lot := lot_of(d["id"])
 	if not lot.is_empty():
 		return "Войти: своя лавка" if g == null or lot["own"] == g.net.yard.me() or shared else "Войти: лавка, хозяин %s" % (lot["own"] if lot["own"] != "" else g.net.friend_name)
-	return "Дом под лавку: %d монет" % cost(d["cell"]) if ask(d["cell"]) > 0 else "Дом твой за старое логово: войди и забери"
+	return "Земля с лавкой: %d монет" % cost(d["cell"]) if ask(d["cell"]) > 0 else "Земля твоя за старое логово: войди и забери"
 
 
 static func cost(cell: String) -> int:
@@ -181,12 +179,13 @@ static func offer(g, d: Dictionary) -> bool:
 			return true
 		return false
 	var name: String = g.DTEXT[d["cell"]]["name"] if g.DTEXT.has(d["cell"]) else ""
-	var opts := [{"t": "Забрать дом за старое логово" if ask(d["cell"]) == 0 else "Купить этот дом", "sub": "%d" % ask(d["cell"]), "act": func(): return _buy(g, d)}, {"t": "Уйти", "act": func(): return ""}]
+	var opts := [{"t": "Забрать землю за старое логово" if ask(d["cell"]) == 0 else "Купить землю с лавкой", "sub": "%d" % ask(d["cell"]), "act": func(): return _buy(g, d)}, {"t": "Уйти", "act": func(): return ""}]
 	var have_lots: Array = lots.filter(func(l): return l["own"] == g.net.yard.me())
 	if have_lots.size() >= limit(g):
 		var old: Dictionary = have_lots[0]
-		opts[0] = {"t": "Переехать сюда, старый дом продать", "sub": "%d" % maxi(0, cost(d["cell"]) - cost(old["cell"]) / 2), "act": func(): return _move(g, d, old)}
-	Talk.open(g, null, "Маклер Собир", "merchant", "Дом под торговлю, место «%s». Лавка внутри уже стоит: клади товар и нанимай людей. %s" % [name, Shop.place_says(d["cell"])], opts)
+		opts[0] = {"t": "Переехать сюда, старую землю продать", "sub": "%d" % maxi(0, cost(d["cell"]) - cost(old["cell"]) / 2), "act": func(): return _move(g, d, old)}
+	Talk.open(g, null, "Маклер Собир", "merchant", "Земля с готовой лавкой, место «%s». Клади товар и торгуй, а строитель у ворот расширит её за монеты и материал. %s" % [name, Shop.place_says(d["cell"])], opts)
+	Talk.on["purse"] = func(): return have(g, "coins")
 	return true
 
 
@@ -208,7 +207,7 @@ static func _buy(g, d: Dictionary) -> String:
 		return "Не хватает: беру и из сумки, и из твоего тайника."
 	lots.append(ready(make(d["id"], d["cell"], g.net.yard.me())))
 	gift = false
-	g._say("Дом твой! Лавка готова: клади товар на прилавок. B: перестроить.", 6.0)
+	g._say("Земля твоя, лавка готова! Подойди к прилавку, нажми E и выложи товар. Строитель у ворот скажет, что можно улучшить.", 6.0)
 	g._save()
 	return ""
 
@@ -220,23 +219,30 @@ static func ready(lot: Dictionary) -> Dictionary:
 		lot["floors"][key(o + Vector2i(q[1], q[2]))] = q[0]
 	for q in B.kit_cells("shop") + [["till", 1, 1], ["sign", 1, 5]]:
 		lot["blocks"][key(o + Vector2i(q[1], q[2]))] = [q[0], int(B.LIST[q[0]]["hp"])]
+	lot["lvl"] = 1
 	return lot
 
 
 static func _move(g, d: Dictionary, old: Dictionary) -> String:
 	if not _pay(g, maxi(0, cost(d["cell"]) - cost(old["cell"]) / 2)):
 		return "Не хватает: беру и из сумки, и из твоего тайника."
-	# стены разбираются, половина материала возвращается
-	for k in old["blocks"]:
-		for r in B.LIST[old["blocks"][k][0]]["cost"]:
-			gain(g, r, int(B.LIST[old["blocks"][k][0]]["cost"][r]) / 2)
+	# что строил сам по клеткам, разбирается: половина материала возвращается. Готовые постройки ставят и на новом месте
+	var self_made := int(old.get("lvl", 0)) == 0
+	if self_made:
+		for k in old["blocks"]:
+			for r in B.LIST[old["blocks"][k][0]]["cost"]:
+				gain(g, r, int(B.LIST[old["blocks"][k][0]]["cost"][r]) / 2)
 	var fresh_lot := make(d["id"], d["cell"], old["own"])
 	fresh_lot["shop"] = old["shop"]
 	fresh_lot["dog"] = old["dog"]
 	fresh_lot["land"] = old["land"]      # землю на новом месте дают столько же
 	ready(fresh_lot)
+	for id in ["house", "hall"] + old.get("adds", []):
+		if Estate.has(old, id):
+			Estate.set_up(g, fresh_lot, id)
+	fresh_lot["work"] = old.get("work", {})
 	lots[lots.find(old)] = fresh_lot
-	g._say("Переехал. Товар, касса и люди с тобой, новая лавка стоит.", 6.0)
+	g._say("Переехал. Товар, касса, люди и постройки с тобой.", 6.0)
 	g._save()
 	return ""
 
@@ -397,6 +403,7 @@ static func rebuild(g, light := true) -> void:
 			plan.grid[o.y + q.y][o.x + q.x] = 1 if my else 0      # за межой бурьян: туда не ходят, пока не купил
 			plan.astar.set_point_solid(o + q, not my)
 	Land.fence(g, lot)
+	Estate.site(g, lot)
 	for k in lot["blocks"]:
 		var c := cell(k)
 		var id: String = lot["blocks"][k][0]
@@ -448,6 +455,10 @@ static func _use(g, lot: Dictionary, p: Dictionary, id: String) -> void:
 			p["kind"] = "use"
 			p["label"] = "Спуститься в логово"
 			p["use"] = func(gm, _q): down(gm)
+		"sign":
+			p["kind"] = "use"
+			p["label"] = "Улучшить участок"
+			p["use"] = func(gm, _q): Estate.open(gm, lot)
 		"kennel":
 			p["kind"] = "use"
 			p["label"] = "Забрать пса" if int(lot["dog"]) > 0 else "Посадить пса сторожить"
@@ -526,12 +537,13 @@ static func enter(g) -> void:
 	unload(g, true)
 	Shop.arrive(g, here(g))
 	Land.hand(g, here(g))
+	Estate.people(g, here(g))
 
 
 # ---------- стройка ----------
 
 static func tabs() -> Array:
-	return Burrow.TABS if home else TABS
+	return Burrow.TABS
 
 
 static func chosen() -> String:
@@ -612,10 +624,6 @@ static func put(g, lot: Dictionary, c: Vector2i, id: String) -> bool:
 	# сломанное: починить за половину
 	if B.LIST.has(id) and lot["blocks"].has(k) and int(lot["blocks"][k][1]) < int(B.LIST[lot["blocks"][k][0]]["hp"]):
 		return mend(g, lot, k)
-	var more := Land.locked(lot, id)
-	if more > 0:
-		g._float("Нужно земли: %d. Купи соседний кусок у столбика" % more, foot(g, c) + Vector2(-120, -60), Color("ffb07a"))
-		return false
 	var list := ghost(c, id).filter(func(q): return fits(g, lot, q))
 	if list.is_empty() or B.KITS.has(id) and list.any(func(q): return not inside(lot, q[1])):
 		return false
@@ -719,24 +727,19 @@ static func input(g, dt: float) -> bool:
 	if lot.is_empty() or Talk.on != null or not g.net.yard.mine(g, lot):
 		building = false
 		return false
+	if g.mode != "lair":
+		building = false
+		if g.inp.get("build", false):
+			Estate.open(g, lot)
+		return false
 	mended = maxf(0.0, mended - dt)
-	if home != (g.mode == "lair"):
-		home = not home
-		tab = 0
-		pick = 0
 	if g.inp.get("build", false):
 		building = not building
 		g._sfx("ui_ok" if building else "ui_back", null, -6.0)
 		if not building:
-			if not home:
-				g._bake_light()
 			g._save()
 	if not building:
 		return false
-	if g.inp["num"] == 9 and not home and g.net.there and not g.foreign:
-		shared = not shared
-		g._sfx("ui_ok", null, -6.0)
-		g._say("Двор теперь общий: %s строит и торгует вместе с тобой." % g.net.friend_name if shared else "Двор снова только твой. Друг может купить свой.", 5.0)
 	if g.inp["num"] > 0 and g.inp["num"] <= tabs().size():
 		tab = g.inp["num"] - 1
 		pick = 0
@@ -775,14 +778,6 @@ static func draw_floor(g, c: CanvasItem) -> void:
 		var at := foot(g, cell(k))
 		c.draw_texture_rect(B.tex("floor:" + lot["floors"][k]), Rect2(at - Vector2(24, 48), Vector2(48, 48)), false)
 	Stead.draw_floor(g, c, lot)
-	if building:
-		for k in Land.parts(lot):
-			var r := Rect2(Land.rect(k))
-			var o := (Vector2(org(g)) + r.position) * TS
-			for x in int(r.size.x) + 1:
-				c.draw_line(o + Vector2(x * TS, 0), o + Vector2(x * TS, r.size.y * TS), Color(1, 0.95, 0.8, 0.10), 1.0)
-			for y in int(r.size.y) + 1:
-				c.draw_line(o + Vector2(0, y * TS), o + Vector2(r.size.x * TS, y * TS), Color(1, 0.95, 0.8, 0.10), 1.0)
 
 
 static func _draw_block(g, c: CanvasItem, p: Dictionary) -> void:
@@ -800,7 +795,7 @@ static func _draw_block(g, c: CanvasItem, p: Dictionary) -> void:
 	if d.get("wall", false):
 		var glass := Color(1, 1, 1, 0.22) if _under(g, lot, p["block"]) else Color.WHITE
 		var face := "window" if id == "window" else ("door:open" if id == "door" and _near(g, at) else ("door:shut" if id == "door" else "face:" + id))
-		c.draw_texture_rect(B.tex("cap:" + (id if id in ["clay_wall", "wood_wall", "brick_wall", "stone_wall"] else "clay_wall")), Rect2(at + Vector2(-24, -B.TALL * B.K - 48.0), Vector2(48, 48)), false, glass)
+		c.draw_texture_rect(B.tex("cap:" + _top(lot, p["block"], id)), Rect2(at + Vector2(-24, -B.TALL * B.K - 48.0), Vector2(48, 48)), false, glass)
 		c.draw_texture_rect(B.tex(face), Rect2(at + Vector2(-24, -B.TALL * B.K), Vector2(48, B.TALL * B.K)), false, glass)
 	else:
 		var side := id == "fence" and _side(lot, p["block"])
@@ -827,6 +822,14 @@ static func _draw_block(g, c: CanvasItem, p: Dictionary) -> void:
 		for k in int(d["hp"]) - hp:
 			var q := at + Vector2(-14 + k * 9, -20 - (k * 13) % 30)
 			c.draw_polyline(PackedVector2Array([q, q + Vector2(5, 7), q + Vector2(1, 13), q + Vector2(7, 20)]), Color(0.14, 0.08, 0.1, 0.75), 2.0)
+
+
+# верх над окном и дверью того же цвета, что стена рядом
+static func _top(lot: Dictionary, k: String, id: String) -> String:
+	for q in [id, lot["blocks"].get(key(cell(k) + Vector2i.LEFT), [""])[0], lot["blocks"].get(key(cell(k) + Vector2i.RIGHT), [""])[0]]:
+		if String(q).ends_with("_wall"):
+			return q
+	return "clay_wall"
 
 
 # вор в комнате: передняя стена прозрачна, чтобы было видно прилавки и людей за ней
@@ -866,8 +869,7 @@ static func draw_high(g, c: CanvasItem) -> void:
 			c.draw_texture_rect(B.tex("roof"), Rect2(at, Vector2(48, 48)), false)
 	Shop.draw_marks(g, c, lot)
 	Stead.draw_high(g, c)
-	if building:
-		_draw_ghost(g, c, lot)
+	Estate.draw_high(g, c, lot)
 
 
 static func _draw_ghost(g, c: CanvasItem, lot: Dictionary) -> void:
@@ -958,7 +960,5 @@ static func draw_hud(g, c: CanvasItem, f: Font) -> void:
 	var need := B.price(id)
 	for q in need:
 		words.append("%s %d" % [B.RES[q], int(need[q])])
-	c.draw_string(f, r.position + Vector2(22, 122), "%s: %s" % [B.name_of(id), "есть в запасе" if stock(g, id) > 0 else (", ".join(words) if Land.locked(here(g), id) == 0 else "нужно земли: кусков %d, у тебя %d" % [Land.locked(here(g), id), Land.parts(here(g)).size()])], HORIZONTAL_ALIGNMENT_LEFT, -1, 16, Color("fff4d8") if stock(g, id) > 0 or can(g, need) else Color("ffb0a0"))
+	c.draw_string(f, r.position + Vector2(22, 122), "%s: %s" % [B.name_of(id), "есть в запасе" if stock(g, id) > 0 else ", ".join(words)], HORIZONTAL_ALIGNMENT_LEFT, -1, 16, Color("fff4d8") if stock(g, id) > 0 or can(g, need) else Color("ffb0a0"))
 	c.draw_string(f, Vector2(r.position.x, r.position.y + 146), "ЛКМ поставить  ПКМ разобрать  Q другое  B готово", HORIZONTAL_ALIGNMENT_RIGHT, r.size.x - 22, 14, Color(1, 1, 1, 0.7))
-	if g.net.there and not g.foreign and not home:
-		c.draw_string(f, Vector2(r.position.x, r.position.y + 28), "9 двор на двоих: %s" % ("да" if shared else "нет"), HORIZONTAL_ALIGNMENT_RIGHT, r.size.x - 22, 14, Color("d8e4f0"))

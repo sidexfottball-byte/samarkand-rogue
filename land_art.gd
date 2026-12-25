@@ -99,14 +99,6 @@ static func _post() -> Image:
 	return F.rim(i)
 
 
-static func post(c: CanvasItem, at: Vector2, t: float) -> void:
-	Pix.shadow(c, at + Vector2(0, -2), 12.0, 0.4)
-	_put(c, _t("post", func(): return _post()), at)
-	var glint := fposmod(t * 0.5 + at.x * 0.01, 3.0)
-	if glint < 0.35:
-		c.draw_rect(Rect2(at + Vector2(9, -38), Vector2(3, 3)), Color(1, 1, 0.85, 1.0 - glint / 0.35))
-
-
 # лоза на деревянных подпорках: stage 0 голая, 1 листья, 2 зелёные гроздья, 3 спелые
 static func _vine(stage: int) -> Image:
 	var i := F.blank(34, 48)

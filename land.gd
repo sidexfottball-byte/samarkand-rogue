@@ -1,7 +1,6 @@
 extends RefCounted
-# Земля своего участка. Сначала у вора один кусок у ворот, дальше он докупает соседние: сторону выбирает сам,
-# каждый следующий дороже. Всего двадцать кусков 10 на 8 клеток. Большая земля открывает новое:
-# виноградник, поле, хауз и дом работника. Клетки прежнего двора 26 на 15 остались при своих номерах.
+# Земля своего участка. Сначала у вора один кусок у ворот, остальные приходят вместе с постройками (estate.gd).
+# Всего двадцать кусков 10 на 8 клеток. Клетки прежнего двора 26 на 15 остались при своих номерах.
 const Art := preload("res://land_art.gd")
 const TS := 48.0
 const PART := Vector2i(10, 8)
@@ -9,7 +8,6 @@ const SIZE := Vector2i(5, 4)                 # кусков в ширину и �
 const MIN := Vector2i(-12, -17)              # левая верхняя клетка всей земли
 const START := "2,3"
 const OLD := ["1,2", "2,2", "3,2", "1,3", "2,3", "3,3"]      # двор из прежних сохранений: шесть кусков сразу
-const NEED := {"vine": 3, "field": 5, "arable": 5, "pond": 7, "water": 7, "hands": 9, "cot": 9}      # с какой земли что открывается
 const WET := 4                               # на столько клеток хауз поит грядки
 const WAGE := 5                              # монет в день дехканину
 
@@ -58,33 +56,6 @@ static func cells(lot: Dictionary) -> Array:
 	return out
 
 
-# соседние куски, которые можно докупить: [кусок, от какого своего, в какую сторону]
-static func next(lot: Dictionary) -> Array:
-	var out := []
-	var seen := {}
-	for k in parts(lot):
-		for d: Vector2i in [Vector2i.UP, Vector2i.LEFT, Vector2i.RIGHT, Vector2i.DOWN]:
-			var q := _part(k) + d
-			var name := "%d,%d" % [q.x, q.y]
-			if q.x < 0 or q.y < 0 or q.x >= SIZE.x or q.y >= SIZE.y or name in parts(lot) or seen.has(name):
-				continue
-			seen[name] = true
-			out.append([name, k, d])
-	return out
-
-
-# каждый следующий кусок дороже
-static func price(base: int, have: int) -> int:
-	return int(round(base * (0.25 + 0.125 * have) / 5.0)) * 5
-
-
-static func paid(g, lot: Dictionary, name: String, cost: int) -> bool:
-	if g.bank < cost:
-		return false
-	g.bank -= cost
-	return buy(g, lot, name)
-
-
 static func buy(g, lot: Dictionary, name: String) -> bool:
 	var was: Array = parts(lot).duplicate()
 	if name in was:
@@ -94,45 +65,12 @@ static func buy(g, lot: Dictionary, name: String) -> bool:
 	g._sfx("coins", null, 0.0)
 	g.Yard.rebuild(g)
 	g._save()
-	var fresh: Array = NEED.keys().filter(func(id): return NEED[id] == was.size() and NAMES.has(id)).map(func(id): return NAMES[id])
-	g._say("Земля твоя! Теперь %d из %d кусков.%s" % [was.size(), SIZE.x * SIZE.y, "" if fresh.is_empty() else " Открылось: %s (B, раздел 5)." % ", ".join(fresh)], 6.0)
 	return true
-
-
-const NAMES := {"vine": "виноградник", "field": "поле пшеницы", "pond": "хауз", "hands": "дом работника"}
-
-
-static func locked(lot: Dictionary, id: String) -> int:
-	var n := int(NEED.get(id, 0))
-	return n if parts(lot).size() < n else 0
 
 
 # ---------- что под рукой ----------
 
-# столбики на меже: купить соседний кусок
-static func posts(g, lot: Dictionary) -> Array:
-	var out := []
-	for q in next(lot):
-		out.append({"part": q[0], "at": post_at(g, q)})
-	return out
-
-
-static func post_at(g, q: Array) -> Vector2:
-	var r := rect(q[1])
-	var d: Vector2i = q[2]
-	var mid := Vector2(r.position) + Vector2(r.size) * 0.5
-	# у нижней межи столбик сбоку от ворот
-	var c: Vector2 = {Vector2i.UP: Vector2(mid.x, r.position.y - 0.12), Vector2i.DOWN: Vector2(mid.x, r.end.y + 0.62), Vector2i.LEFT: Vector2(r.position.x - 0.4, mid.y), Vector2i.RIGHT: Vector2(r.end.x + 0.4, mid.y)}[d]
-	return (Vector2(g.Yard.org(g)) + c) * TS
-
-
 static func objects(g, lot: Dictionary, out: Array) -> void:
-	var n := parts(lot).size()
-	var cost := price(g.Yard.cost(lot["cell"]) / 2, n)      # дом подорожал втрое, земля в полтора раза
-	for q in posts(g, lot):
-		out.append({"kind": "land", "pos": q["at"], "r": 78.0, "verb": "купить этот кусок земли", "price": cost, "info": "у тебя %d из %d, следующий будет дороже" % [n, SIZE.x * SIZE.y],
-			"act": func(): return paid(g, lot, q["part"], cost), "fail": "Не хватает монет", "up": 58.0})
-	var fields := 0
 	for k in lot["blocks"]:
 		var id: String = lot["blocks"][k][0]
 		if not id in ["vine", "arable", "water"] or not g.Yard.whole(lot, k):
@@ -332,11 +270,6 @@ static func fence(g, lot: Dictionary) -> void:
 			var p := {"name": "block", "block": "", "id": "edge", "pos": at, "cols": [], "los": false, "kind": "deco", "taken": false, "t": 0.0, "label": ""}
 			p["draw"] = func(cv, _q): Art.edge(cv, at, side)
 			g.props.append(p)
-	for q in posts(g, lot):
-		var at: Vector2 = q["at"]
-		var p := {"name": "block", "block": "", "id": "post", "pos": at + Vector2(0, 1), "cols": [], "los": false, "kind": "deco", "taken": false, "t": 0.0, "label": ""}
-		p["draw"] = func(cv, _q): Art.post(cv, at, g.time)
-		g.props.append(p)
 
 
 static func draw_on(g, c: CanvasItem, lot: Dictionary, k: String, at: Vector2, id: String) -> void:

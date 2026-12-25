@@ -69,6 +69,10 @@ const KITS := {
 	"room": {"name": "Кладовая 5 на 4", "w": 5, "h": 4, "wall": "clay_wall", "door": 2, "windows": [], "floor": "planks", "more": []},
 	"shop": {"name": "Лавка 7 на 5", "w": 7, "h": 5, "wall": "clay_wall", "door": 3, "windows": [1, 5], "floor": "planks", "more": [["counter", 1, 2], ["counter", 2, 2], ["counter", 4, 2], ["counter", 5, 2]]},
 	"house": {"name": "Большая лавка 9 на 6", "w": 9, "h": 6, "wall": "brick_wall", "door": 4, "windows": [2, 6], "floor": "tiles", "more": [["shelf", 1, 1], ["shelf", 2, 1], ["shelf", 6, 1], ["shelf", 7, 1], ["counter", 2, 3], ["counter", 6, 3]]},
+	"hall": {"name": "Торговый дом 13 на 8", "w": 13, "h": 8, "wall": "stone_wall", "door": 6, "windows": [2, 4, 8, 10], "floor": "tiles", "rug": [5, 2, 3, 5], "more": [["shelf", 1, 1], ["shelf", 2, 1], ["shelf", 3, 1], ["shelf", 9, 1], ["shelf", 10, 1], ["shelf", 11, 1],
+		["chest", 4, 1], ["chest", 8, 1], ["till", 6, 1], ["counter", 2, 3], ["counter", 3, 3], ["counter", 9, 3], ["counter", 10, 3], ["counter", 2, 5], ["counter", 10, 5], ["lantern", 4, 6], ["lantern", 8, 6], ["plant", 1, 6], ["plant", 11, 6]]},
+	"store": {"name": "Склад 5 на 4", "w": 5, "h": 4, "wall": "clay_wall", "door": 2, "windows": [], "floor": "planks", "more": [["chest", 1, 1], ["chest", 2, 1], ["cellar", 3, 1]]},
+	"vines": {"name": "Четыре лозы", "w": 4, "h": 1, "bare": true, "more": [["vine", 0, 0], ["vine", 1, 0], ["vine", 2, 0], ["vine", 3, 0]]},
 	"yard": {"name": "Плетень 6 клеток", "w": 6, "h": 1, "row": "fence"},
 	"smithy": {"name": "Кузница 5 на 5", "w": 5, "h": 5, "wall": "brick_wall", "door": 2, "windows": [], "floor": "tiles", "more": [["horn", 1, 1], ["anvil", 3, 1]]},
 	"kitchen": {"name": "Кухня 6 на 5", "w": 6, "h": 5, "wall": "clay_wall", "door": 2, "windows": [4], "floor": "tiles", "more": [["tandir", 1, 1], ["kazan", 3, 1], ["larder", 4, 1]]},
@@ -118,7 +122,8 @@ static func kit_floor(id: String) -> Array:
 		for y in range(1, int(k["h"])):
 			for x in range(1, int(k["w"]) - 1):
 				if y < int(k["h"]) - 1 or x == int(k["door"]):
-					out.append([k["floor"], x, y])
+					var r: Array = k.get("rug", [0, 0, 0, 0])
+					out.append(["rug" if Rect2i(r[0], r[1], r[2], r[3]).has_point(Vector2i(x, y)) else k["floor"], x, y])
 	return out
 
 

@@ -40,7 +40,7 @@ static func update(g, dt: float) -> void:
 	var h = g.hero
 	on["t"] += dt
 	var e = on["e"]
-	if g.mode != "lair" and (h.dead or h.hurt_t > 0.0 or g.mode != "play") or e != null and (e.dead or e.pos.distance_to(h.pos) > 170.0 or e.state == "flee") or g.inp["move"].length() > 0.4 and on["t"] > 0.25 or g.inp.get("throw", false):
+	if g.mode != "lair" and (h.dead or h.hurt_t > 0.0 or g.mode != "play") or e != null and (e.dead or e.pos.distance_to(h.pos) > 170.0 or e.state == "flee") or g.inp["move"].length() > 0.4 and on["t"] > 0.25 and not (g.live and (Input.is_key_pressed(KEY_UP) or Input.is_key_pressed(KEY_DOWN))) or g.inp.get("throw", false):
 		close()
 		return
 	var opts: Array = on["opts"]
@@ -116,7 +116,7 @@ static func draw(g, c: CanvasItem, f: Font) -> void:
 	c.draw_rect(face, Color("6e4521"), false, 2.0)
 	c.draw_string(f, r.position + Vector2(180, 32), on["nm"], HORIZONTAL_ALIGNMENT_LEFT, -1, 20, Color("7ec8d0"))
 	if on["style"] != "father":      # не до монет
-		c.draw_string(f, Vector2(r.position.x, r.position.y + 32), "у тебя %d монет" % g.hero.coins, HORIZONTAL_ALIGNMENT_RIGHT, r.size.x - 16, 14, Color("f4d03f"))
+		c.draw_string(f, Vector2(r.position.x, r.position.y + 32), "у тебя %d монет" % (on["purse"].call() if on.has("purse") else g.hero.coins), HORIZONTAL_ALIGNMENT_RIGHT, r.size.x - 16, 14, Color("f4d03f"))
 	c.draw_multiline_string(f, r.position + Vector2(180, 58), on["line"], HORIZONTAL_ALIGNMENT_LEFT, BOX.size.x - 200, 18, -1, Color(1, 0.98, 0.93, 0.96))
 	for i in n:
 		var row := _row(i)

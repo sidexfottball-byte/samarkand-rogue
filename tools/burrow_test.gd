@@ -98,7 +98,7 @@ static func run(g) -> String:
 	g.inp["build"] = true
 	step.call()
 	clean.call()
-	ok.call("B открыла стройку", Y.building and Y.home and Y.chosen() == "horn", [Y.building, Y.chosen()])
+	ok.call("B открыла стройку", Y.building and Y.chosen() == "horn", [Y.building, Y.chosen()])
 	U.aim = U.box(Vector2i(12, 0)).get_center()
 	g.inp["attack"] = true
 	g.inp["left_click"] = true

@@ -1,5 +1,8 @@
 extends RefCounted
 # Земля участка (land.gd): --scn --district=city --only=land_test. Куски, цена, межа, поле, лоза, хауз, работник, старый двор целиком.
+const NEXT := ["1,2", "3,2", "2,1", "1,1", "3,1"]
+
+
 static func run(g) -> String:
 	var bad := []
 	var ok := func(what: String, good: bool, got = "") -> void:
@@ -37,42 +40,16 @@ static func run(g) -> String:
 	ok.call("один кусок", L.parts(lot) == ["2,3"] and L.cells(lot).size() == 80 and L.owns(lot, Y.GATE))
 	ok.call("ворота открыты", g.lvl.path(g.hero.pos, Y.foot(g, Vector2i(9, 8)) - Vector2(0, 20)).size() > 0)
 	ok.call("за межой не построить", not Y.put(g, lot, Vector2i(4, 9), "fence") and g._blocked(Y.foot(g, Vector2i(4, 9)) - Vector2(0, 20), 10.0))
-	var sides: Array = L.next(lot).map(func(q): return q[0])
-	sides.sort()
-	ok.call("три стороны на выбор", sides == ["1,3", "2,2", "3,3"], sides)
 	for r in Y.res:
 		Y.res[r] = 400
 	g.smithy.iron = 60
-	ok.call("поле рано", L.locked(lot, "field") == 5 and not Y.put(g, lot, Vector2i(9, 9), "field"))
-	# столбик у межи: E покупает, цена растёт
-	var cost := []
-	for step in [Vector2i.LEFT, Vector2i.UP, Vector2i.RIGHT]:
-		for q in L.next(lot):
-			if q[2] == step and q[1] == "2,3":
-				g.hero.pos = L.post_at(g, q) - Vector2(step) * 40.0
-				for n in 3:
-					g._update_hero(1.0 / 60.0)
-				g.hero.pos = L.post_at(g, q) - Vector2(step) * 40.0
-				g.Stead.input(g, 1.0 / 60.0)
-				var had: int = Y.have(g, "coins")
-				ok.call("столбик под рукой", g.Stead.near.get("kind", "") == "land", g.Stead.near.get("kind", "-"))
-				g.Stead.use(g, g.Stead.near)
-				cost.append(had - Y.have(g, "coins"))
-				break
-	ok.call("дороже с каждым", cost.size() == 3 and cost[0] < cost[1] and cost[1] < cost[2] and cost[0] > 0, cost)
+	for q in ["1,3", "2,2", "3,3"]:
+		L.buy(g, lot, q)
 	ok.call("четыре куска", L.parts(lot).size() == 4 and L.owns(lot, Vector2i(4, 9)) and not g._blocked(Y.foot(g, Vector2i(4, 9)) - Vector2(0, 20), 10.0), L.parts(lot))
-	ok.call("лоза открылась", L.locked(lot, "vine") == 0 and Y.put(g, lot, Vector2i(0, 8), "vine"))
-	g.bank = 0
-	ok.call("без денег никак", (func():
-		g.hero.coins = 0
-		var n: int = L.parts(lot).size()
-		var list := []
-		L.objects(g, lot, list)
-		g.Stead.use(g, list.filter(func(o): return o["kind"] == "land")[0])
-		return L.parts(lot).size() == n).call())
+	ok.call("лоза", Y.put(g, lot, Vector2i(0, 8), "vine"))
 	g.bank = 3000
-	for n in 5:
-		L.buy(g, lot, L.next(lot)[0][0])
+	for q in NEXT:
+		L.buy(g, lot, q)
 	ok.call("девять кусков", L.parts(lot).size() == 9)
 	# поле, хауз и дом работника
 	ok.call("поле", Y.put(g, lot, Vector2i(8, 8), "field"), L.parts(lot))

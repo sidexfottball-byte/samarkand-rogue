@@ -34,11 +34,14 @@ const LIST := {
 	"perch": ["НАВЕС", ["E"], "Залезь на площадку: с неё прыгают по навесам, с одного на другой.", "tent"],
 	"hatch": ["ЛОВУШКИ", ["E"], "Старый лаз. Внизу ловушки и провалы, а на дне слабое место босса.", "hatch"],
 	"vault": ["ЛОВУШКИ", ["ПРОБЕЛ"], "Сначала посмотри, потом иди. Пробел у края: прыжок. Повис: Пробел ещё раз.", "hatch"],
-	"node": ["МАТЕРИАЛ", ["E"], "Из этого строят дом. На себе унесёшь {cap}, с ослом больше.", "b:poplar"],
+	"node": ["МАТЕРИАЛ", ["E"], "Материал для стройки на своём участке. На себе унесёшь {cap}, с ослом больше.", "b:poplar"],
 	"haul": ["МАТЕРИАЛ", [], "Неси {where}, там он ляжет на склад. Поймают по дороге, отберут.", "b:boards"],
-	"lot": ["СВОЯ ЛАВКА", ["E"], "Дом под лавку. Купи, выложи добычу и найми людей.", "b:sign"],
-	"build": ["СТРОЙКА", ["B"], "Это твоя земля. Открой стройку: в разделе 1 лежат готовые комнаты.", "b:face:brick_wall"],
-	"trade": ["ЛАВКА", ["B", "3"], "Поставь прилавок: краденое будут покупать у тебя, и дороже.", "b:counter"],
+	"lot": ["СВОЯ ЛАВКА", ["E"], "Продаётся земля, лавка на ней уже стоит. Купи и торгуй.", "b:sign"],
+	"trade": ["ЛАВКА", ["E"], "Встань у прилавка и выложи добычу: люди купят её дороже, чем скупщик.", "b:counter"],
+	"build": ["СТРОЙКА", ["E"], "У ворот ждёт строитель. Выбери у него, что поставить на участке.", "b:face:brick_wall"],
+	"mats": ["СТРОЙКА", ["M"], "Чего не хватает, видно под часами. Где это взять, отмечено на карте.", "b:boards"],
+	"give": ["СТРОЙКА", ["E"], "Материал с тобой: отдай его строителю у ворот, и работа начнётся.", "b:bricks"],
+	"wait": ["СТРОЙКА", [], "Строят сами, ждать рядом не нужно. Время видно под часами.", "b:face:brick_wall"],
 	"cook": ["КУХНЯ", ["E"], "Готовь из продуктов: своё блюдо даёт силу. Правая кнопка: другое блюдо.", "b:kazan"],
 	"bed": ["ОГОРОД", ["E"], "Посади, а увидишь каплю над грядкой, полей. Правая кнопка: другие семена.", "b:bed"],
 	"stone": ["РУНЫ", ["E"], "Коснись камня и выбери одну руну из трёх.", "rune_stone"],
@@ -305,7 +308,7 @@ func spot(g, id: String):
 			return _by("node", 120.0)
 		"haul":
 			return Vector2.INF if city and _load(g) > 0 else null
-		"lot", "build", "trade", "cook", "bed":
+		"lot", "build", "trade", "cook", "bed", "mats", "give", "wait":
 			return _land(g, id)
 		"stone":
 			return _by("rune_stone", 84.0)
@@ -329,14 +332,28 @@ func _land(g, id: String):
 			if d["kind"] == "mine" and d["at"].distance_to(g.hero.pos) < NEAR:
 				return d["at"] + Vector2(0, -120)
 		return null
+	var E = g.Yard.Estate
+	if id in ["mats", "wait"]:
+		for l in g.Yard.own(g):
+			if id == "wait" and E.busy(l) or id == "mats" and E.left(l).keys().any(func(r): return E.mine(g, r) < int(E.left(l)[r])):
+				return Vector2.INF
+		return null
 	var lot: Dictionary = g.Stead.lot_here(g)
 	if lot.is_empty():
 		return null
 	match id:
-		"build":
-			return Vector2.INF
 		"trade":
-			return Vector2.INF if known.has("build") and lot["blocks"].size() > 0 and not g.Yard.has(lot, "counter") else null
+			if g.mode == "lair" or not lot["shop"]["goods"].is_empty():
+				return null
+			for k in lot["blocks"]:
+				if lot["blocks"][k][0] == "counter" and g.Yard.whole(lot, k):
+					return g.Yard.foot(g, g.Yard.cell(k)) + Vector2(0, -64)
+			return null
+		"build", "give":
+			var man = E.body(g)
+			if man == null or id == "build" and not known.has("trade") or id == "give" and not E.left(lot).keys().any(func(r): return E.mine(g, r) > 0):
+				return null
+			return man.pos + Vector2(0, -106)
 	var kind: Array = ["kazan", "tandir"] if id == "cook" else ["bed_plot"]
 	return g.Stead.near["pos"] + Vector2(0, -96) if String(g.Stead.near.get("kind", "")) in kind else null
 
@@ -370,8 +387,10 @@ func did(g, id: String) -> bool:
 		"node": return _load(g) > 0
 		"haul": return now == id and _load(g) == 0
 		"lot": return not g.Yard.own(g).is_empty()
-		"build": return g.Yard.building
-		"trade": return g.Yard.lots.any(func(l): return g.Yard.has(l, "counter"))
+		"build": return g.Yard.Estate.opened
+		"mats": return now == id and g.Way.pin.get("key", "").begins_with("res:")
+		"give": return g.Yard.Estate.gave
+		"trade": return g.Yard.own(g).any(func(l): return not l["shop"]["goods"].is_empty())
 		"cook": return not g.den.cook.is_empty()
 		"bed": return g.Stead.beds(g).any(func(b): return String(b["crop"]) != "")
 		"stone": return g.runes.total() > 0 or g.runes.sum(g.runes.bag) > 0

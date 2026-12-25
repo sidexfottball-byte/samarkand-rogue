@@ -52,6 +52,7 @@ static func at(p: Vector2) -> Vector2:
 
 static func draw(g, c: CanvasItem, list: Array, sel: int, open: Array) -> void:
 	var f := ThemeDB.fallback_font
+	g.Way.extra = g.Yard.Estate.sights(g)
 	var all := Rect2(ORIGIN, Vector2(Lanes.SIZE) * K)
 	c.draw_rect(all.grow(5), Color("6b4a30"))
 	c.draw_rect(all, Color("b98d5c"))
@@ -137,7 +138,7 @@ static func draw(g, c: CanvasItem, list: Array, sel: int, open: Array) -> void:
 	var seen: bool = id in g.places_seen
 	c.draw_multiline_string(f, side.position + Vector2(0, 24), list[sel][1], HORIZONTAL_ALIGNMENT_LEFT, side.size.x, 23, 2, Color("5a2a20"))
 	c.draw_multiline_string(f, side.position + Vector2(0, 84), (ABOUT[id] + ("\n" + preload("res://caravan.gd").board(g) if id == "caravan" else "\n" + preload("res://koksaray.gd").board(g) if id == "koksaray" else "")), HORIZONTAL_ALIGNMENT_LEFT, side.size.x, 16, 8, INK)
-	var y := side.position.y + 232
+	var y := side.position.y + 232 - 44.0 * maxi(0, g.Way.in_cell(id).size() - 1)
 	g.Way.draw_side(c, id, Vector2(side.position.x, y + 92), side.size.x)
 	if seen and id != "home":
 		var prize := int(g.GOAL_VALUE[id])

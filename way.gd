@@ -14,6 +14,7 @@ static var been := false               # спускался ли в подзем
 static var pin := {}                   # куда ведёт стрелка: {key, name, at}
 static var used := false               # ставил ли метку на карте
 static var _list: Array = []
+static var extra: Array = []           # свой участок и материал для стройки (estate.gd): меняются на ходу
 
 
 static func data() -> Dictionary:
@@ -46,7 +47,7 @@ static func sights() -> Array:
 		_list.append({"key": "deep", "cell": "oldgrave", "name": "Подземелье", "what": "Бои, руны и клады", "at": (off("oldgrave") + WELL) * TS})
 		for id in Vaults.SETS:
 			_list.append({"key": id, "cell": id, "name": "Старый лаз", "what": "Ловушки и канаты", "at": (off(id) + Vaults.SETS[id]["at"]) * TS})
-	return _list
+	return _list + extra
 
 
 static func in_cell(id: String) -> Array:
@@ -59,6 +60,8 @@ static func done(s: Dictionary) -> bool:
 
 # вход мог чуть сдвинуться от задуманного места: ведём к нему самому
 static func _exact(g, s: Dictionary) -> Vector2:
+	if ":" in s["key"]:
+		return s["at"]
 	for p in g.town.cell_of(s["cell"]).get("props", []):
 		if p.has("deep") if s["key"] == "deep" else p["name"] == "vault_hatch":
 			return p["pos"]
@@ -111,6 +114,9 @@ static func hit(mouse: Vector2) -> Dictionary:
 
 
 static func icon(c: CanvasItem, s: Dictionary, o: Vector2, lit := false) -> void:
+	if ":" in s["key"]:
+		_icon_own(c, s, o, lit)
+		return
 	var deep: bool = s["key"] == "deep"
 	c.draw_circle(o, 14.0 if lit else 12.0, Color("3b3028"))
 	c.draw_circle(o, 12.0 if lit else 10.0, Color("b8322a") if deep else (Color("7f8a72") if done(s) else Color("2f6a78")))
@@ -123,6 +129,24 @@ static func icon(c: CanvasItem, s: Dictionary, o: Vector2, lit := false) -> void
 		c.draw_rect(Rect2(o - Vector2(6, 5), Vector2(12, 10)), Color("f8e8c0"))
 		c.draw_line(o + Vector2(-6, 0), o + Vector2(6, 0), Color("3b3028"), 1.5)
 		c.draw_arc(o + Vector2(0, 2), 2.5, 0.0, TAU, 10, Color("3b3028"), 1.5)
+
+
+# свой участок: домик с полосатым навесом; материал: кружок его цвета
+static func _icon_own(c: CanvasItem, s: Dictionary, o: Vector2, lit: bool) -> void:
+	var r := 15.0 if lit else 13.0
+	var B := load("res://blocks.gd")
+	c.draw_circle(o, r, Color("3b3028"))
+	if s["key"].begins_with("res:"):
+		c.draw_circle(o, r - 2.0, Color("f8e8c0"))
+		var hue: Color = B.TINT[s["key"].substr(4)]
+		c.draw_colored_polygon(PackedVector2Array([o + Vector2(0, -7), o + Vector2(7, 0), o + Vector2(0, 7), o + Vector2(-7, 0)]), hue.darkened(0.45))
+		c.draw_colored_polygon(PackedVector2Array([o + Vector2(0, -5), o + Vector2(5, 0), o + Vector2(0, 5), o + Vector2(-5, 0)]), hue)
+		return
+	c.draw_circle(o, r - 2.0, Color("2f7a4a"))
+	c.draw_rect(Rect2(o + Vector2(-7, -1), Vector2(14, 8)), Color("f8e8c0"))
+	c.draw_rect(Rect2(o + Vector2(-2, 2), Vector2(4, 5)), Color("3b3028"))
+	for k in 4:
+		c.draw_rect(Rect2(o + Vector2(-8 + k * 4, -7), Vector2(4, 6)), Color("a8283c") if k % 2 == 0 else Color("f4e6c0"))
 
 
 static func draw_map(g, c: CanvasItem) -> void:

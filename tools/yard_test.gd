@@ -72,39 +72,12 @@ static func run(g) -> String:
 		hits += 1
 	ok.call("прилавок сломать", hits == int(B.LIST["counter"]["hp"]), hits)
 	ok.call("починить", Y.put(g, lot, Vector2i(16, 6), "counter") and Y.whole(lot, k))
-	# ---- клавиши: B открывает, ЛКМ ставит, колесо листает
-	var clean := func():
-		for q in ["build", "attack", "left_click", "throw", "switch"]:
-			g.inp[q] = false
-		g.inp["num"] = 0
-		g.inp["wheel"] = 0
-	clean.call()
+	# ---- на участке B зовёт строителя, а по клеткам больше не строят
 	g.inp["build"] = true
 	Y.input(g, 0.1)
-	ok.call("B не открыла стройку", Y.building)
-	clean.call()
-	g.inp["num"] = 2
-	Y.input(g, 0.1)
-	ok.call("раздел стен", Y.chosen() == "clay_wall", Y.chosen())
-	clean.call()
-	g.inp["wheel"] = 1
-	Y.input(g, 0.1)
-	ok.call("колесо", Y.chosen() == "wood_wall", Y.chosen())
-	clean.call()
-	g.inp["aim"] = Y.foot(g, Vector2i(24, 2)) - Vector2(0, 24)
-	g.inp["attack"] = true
-	g.inp["left_click"] = true
-	Y.input(g, 0.1)
-	ok.call("ЛКМ не поставила", Y.whole(lot, "24,2") and not g.inp["attack"])
-	clean.call()
-	g.inp["throw"] = true
-	Y.input(g, 0.1)
-	ok.call("ПКМ не убрала", not lot["blocks"].has("24,2"))
-	clean.call()
-	g.inp["build"] = true
-	Y.input(g, 0.1)
-	clean.call()
-	ok.call("B не закрыла", not Y.building)
+	g.inp["build"] = false
+	ok.call("B не позвала строителя", g.Talk.on != null and g.Talk.on["nm"] == Y.Estate.MASTER and not Y.building)
+	g.Talk.close()
 	# ---- товар и продажа
 	var s: Dictionary = lot["shop"]
 	h.bag = []

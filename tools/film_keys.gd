@@ -4,7 +4,7 @@ extends SceneTree
 #   --shot=папка/f.png --wait=99999 --district=city:bazaar --day --play="D .6; D+Shift .5; D+space .1; aim 200,-40; lmb .1; wait .3"
 # Шаг: клавиши через «+», потом сколько секунд держать. hold X / free X — зажать и отпустить. aim x,y — прицел от вора.
 # near вид [dx,dy] — встать у ближайшей такой вещи. at x,y — поставить вора (в плитках), call имя — вызвать подготовку из PREP. --every=N — каждый N-й кадр, --quiet — без снимков.
-const KEYS := {"W": KEY_W, "A": KEY_A, "S": KEY_S, "D": KEY_D, "Shift": KEY_SHIFT, "space": KEY_SPACE, "E": KEY_E, "V": KEY_V, "C": KEY_C, "Q": KEY_Q, "F": KEY_F, "G": KEY_G, "T": KEY_T, "R": KEY_R, "X": KEY_X, "J": KEY_J, "H": KEY_H, "B": KEY_B, "4": KEY_4, "5": KEY_5, "6": KEY_6, "7": KEY_7, "Z": KEY_Z, "Tab": KEY_TAB, "Enter": KEY_ENTER, "Down": KEY_DOWN, "1": KEY_1, "2": KEY_2, "3": KEY_3}
+const KEYS := {"W": KEY_W, "A": KEY_A, "S": KEY_S, "D": KEY_D, "Shift": KEY_SHIFT, "space": KEY_SPACE, "E": KEY_E, "V": KEY_V, "C": KEY_C, "Q": KEY_Q, "F": KEY_F, "G": KEY_G, "T": KEY_T, "R": KEY_R, "X": KEY_X, "M": KEY_M, "J": KEY_J, "H": KEY_H, "B": KEY_B, "4": KEY_4, "5": KEY_5, "6": KEY_6, "7": KEY_7, "Z": KEY_Z, "Tab": KEY_TAB, "Enter": KEY_ENTER, "Down": KEY_DOWN, "1": KEY_1, "2": KEY_2, "3": KEY_3}
 var g
 var shot := ""
 var every := 3
@@ -246,6 +246,28 @@ func _step(line: String) -> void:
 						var b: PackedStringArray = q.strip_edges().split(" ")
 						g.Yard.put(g, g.Yard.here(g), Vector2i(int(b[1]), int(b[2])), b[0])
 					break
+		"estate":    # estate место [готово+готово|-] [строится [доля]] — купить участок с лавкой, часть построек стоит, одна строится
+			for d in g.houses.doors:
+				if d["kind"] == "mine" and d["cell"] == w[1]:
+					g.hero.pos = d["at"]
+					g.bank = 3000
+					if g.Yard.lots.is_empty():
+						g.Yard.lots.append(g.Yard.ready(g.Yard.make(d["id"], d["cell"], g.net.yard.me())))
+					var lot: Dictionary = g.Yard.lots[0]
+					for id in (w[2].split("+") if w.size() > 2 and w[2] != "-" else []):
+						g.Yard.Estate.set_up(g, lot, id)
+					g.houses.enter(g, d)
+					if w.size() > 3:
+						g.Yard.Estate.start(g, lot, w[3])
+						if w.size() > 4:
+							for r in g.Yard.res: g.Yard.res[r] += 30
+							g.smithy.iron += 5
+							g.Yard.Estate.hand_over(g, lot)
+							lot["work"]["end"] = g.Shop.now(g) + g.Yard.Estate.seconds(g, lot) * (1.0 - float(w[4]))
+					break
+		"mats":      # mats дерево,глина,кирпич,камень — ноша на себе
+			var q := w[1].split(",")
+			g.Yard.bag = {"wood": int(q[0]), "clay": int(q[1]), "brick": int(q[2]), "stone": int(q[3])}
 		"master":    # master salim|domla [dx,dy] — встать у Салима на Базаре или у писца на Регистане
 			var who: Dictionary = g.Masters.LIST[w[1]]
 			g.hero.coins = maxi(g.hero.coins, 300)

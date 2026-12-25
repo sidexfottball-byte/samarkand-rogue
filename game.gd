@@ -7645,6 +7645,10 @@ func draw_hud(c: CanvasItem) -> void:
 		_ink(c, f, Vector2(0, ry), "Поручение: " + Dwellers.goal(self), HORIZONTAL_ALIGNMENT_RIGHT, 1250.0, 14, Color("9fe0c0"))
 		ry += 20.0
 	ry = Goals.draw(self, c, f, ry)
+	var works_line: String = Yard.Estate.line(self) if lvl.key != "school" else ""
+	if works_line != "":
+		_ink(c, f, Vector2(0, ry), works_line, HORIZONTAL_ALIGNMENT_RIGHT, 1250.0, 14, Color("e8c088"))
+		ry += 20.0
 	if town != null:
 		ry = _draw_way(c, f, ry)
 	if streets.task() != "":
