@@ -24,6 +24,10 @@ const FLIPS := ["somersault", "wallflip", "wallup", "plunge", "tumble", "roll", 
 static var _strips := {}
 const WALKS := {"idle": ["breathe", 8], "walk": ["stride", 3], "run": ["dash", 3], "sneak": ["prowl", 3]}
 const SPAN := {"breathe": 16}  # у жителей дыхание снято через кадр
+# чужая одежда снята не во всех ударах: чего нет, то бьёт самым похожим движением
+const LIKE := {"chop": "crush", "smash": "crush", "plunge": "crush", "rake": "crush", "heave": "return_cut", "rise": "return_cut", "rake_up": "return_cut", "twin_l": "return_cut", "butt": "return_cut",
+	"twin_r": "slash", "twin_x": "slash", "twirl": "slash", "rip": "slash", "low": "sweep", "poke": "stab", "tear": "stab", "drive": "stab", "wheel": "pivot", "whirl": "pivot",
+	"bow_low": "drawbow", "gun_low": "loose", "hip": "blast", "lob": "throw", "port": "loose", "port_low": "loose", "mount": "brace", "spur": "brace", "cling": "brace"}
 const KEEP := 60               # столько полос жителей держим развёрнутыми, остальные перечитаем
 static var _crowd := {}
 
@@ -181,6 +185,8 @@ static func _citizen(who: String, dir: String, anim: String, f: int) -> Array:
 	if WALKS.has(anim):
 		f = f % 4 * int(WALKS[anim][1])
 		anim = WALKS[anim][0]
+	if not moves.has(anim) and who.begins_with("as_"):
+		anim = LIKE.get(anim, anim)
 	if not moves.has(anim):
 		return []
 	var row := maxi(0, DIRS.find(dir))

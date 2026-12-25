@@ -89,3 +89,13 @@ static func _all() -> void:
 	# сохранение помнит, чья одежда
 	g.dress.restore(g, JSON.parse_string(JSON.stringify(g.dress.data())))
 	_ok("сохранение", g.dress.coat == "elder", g.dress.coat)
+	# в чужой одежде есть каждое движение вора: иначе вместо него мелькнёт прежний нарисованный стражник
+	var H = g.Pix.Hero3D
+	var none := []
+	for who in H.Crowd.HAND:
+		if String(who).begins_with("as_"):
+			for a in H.Grips.HAND:
+				if not H.Crowd.HAND[who].has(a) and not H.Crowd.HAND[who].has(H.LIKE.get(a, "")) and not H.WALKS.has(a):
+					none.append("%s/%s" % [who, a])
+	_ok("движения в чужой одежде", none.is_empty(), none.slice(0, 5))
+	_ok("удар в чужой одежде виден", H.frame("as_guard", "right", "smooth_chop", 12).size() == 3)

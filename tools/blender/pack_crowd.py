@@ -21,7 +21,7 @@ def exact(job):
     """карты света и оружие: без округления цвета"""
     a = np.array(Image.open(job[0]).convert("RGBA")); a[a[..., 3] == 0] = 0
     if job[0].endswith("_n.png"): q = a[..., 3] > 0; a[q, :2] = np.round(np.round(a[q, :2] / 17.0) * 17)      # наклону хватает 16 ступеней, файл на четверть легче
-    os.makedirs(os.path.dirname(job[1]), exist_ok=True); Image.fromarray(a).save(job[1], *(("PNG",) if job[1].endswith(".png") else ("WEBP",)), **({"optimize": True} if job[1].endswith(".png") else dict(lossless=True, method=5, quality=90)))
+    os.makedirs(os.path.dirname(job[1]), exist_ok=True); Image.fromarray(a).save(job[1], *(("PNG",) if job[1].endswith(".png") else ("WEBP",)), **({"optimize": True} if job[1].endswith(".png") else dict(lossless=True, method=6, quality=100)))
 
 if __name__ == "__main__":
     what, src = sys.argv[1:3]; out = os.path.join(root, "art", what); jobs = []; maps = []; table = {}

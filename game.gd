@@ -4704,6 +4704,13 @@ func _kill_enemy(e: Enemy, silent: bool) -> void:
 	e.dead_t = 0.0
 	e.state = "dead"
 	e.windup = 0.0
+	e.moving = false
+	e.tug = 0.0
+	if e.customer != null:      # покупатель убитого торговца уходит, а не ждёт сдачи
+		_drop_customer(e)
+	if hero.trade != null and hero.trade["p"] is Dictionary and hero.trade["p"].get("m") == e:
+		hero.trade = null
+		hero.sell = null
 	stat["kills"] += 1
 	Witness.killed(self, e)
 	runes.slain(self, e)
