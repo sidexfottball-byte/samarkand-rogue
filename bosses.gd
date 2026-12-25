@@ -13,6 +13,7 @@ const Talk := preload("res://talk.gd")
 const Arcs := preload("res://boss_arcs.gd")
 const Looks := preload("res://boss_looks.gd")
 const Father := preload("res://father.gd")
+const Unstick := preload("res://unstick.gd")
 const W := 22
 const H := 12
 const LIST := {
@@ -29,6 +30,7 @@ const LIST := {
 }
 const PAY := {"bazaar": [160, 220], "registan": [90, 60], "slums": [110, 140], "observatory": [90, 90], "palace": [0, 0]}      # силой, хитростью
 
+const Glory := preload("res://glory.gd")
 static var off := false            # в проверках Зулмат-бек в зал не зовёт
 static var woke := false           # во дворце у него сняли перстень или ударили со спины: сейчас начнётся бой
 static var beaten := {}            # ключ -> "force" или "trick"
@@ -1215,6 +1217,7 @@ static func update(g, dt: float) -> void:
 	if e.stun > 0.0:
 		e.stun = minf(e.stun, 0.12)
 	e.robbed = true
+	Unstick.boss(g, F, dt)
 	_marks(g, dt)
 	if F["over"] == "":
 		_touch(g, e)
@@ -1452,6 +1455,7 @@ static func draw_hud(g, c: CanvasItem, f: Font) -> void:
 	if not on(g):
 		return
 	var e = F["e"]
+	Glory.meet(g, e, String(F["name"]).to_upper())
 	if F["key"] == "palace" and F.get("act", "") != "":
 		return
 	var box := Rect2(390, 604, 500, 50)

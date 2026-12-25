@@ -65,14 +65,14 @@ static func bek(g, e, dt: float) -> void:
 	j["cry"] = maxf(0.0, j["cry"] - dt)
 	var h = g.hero
 	var near: float = e.pos.distance_to(h.pos)
-	if j["cry"] <= 0.0 and near < 200.0 and g._vision(e) > 0.0 and (g._trespass() or not g._is_day() or g._crime_now()):
+	if j["cry"] <= 0.0 and near < 200.0 and g._vision(e) > 0.0 and g.Witness.deed(g):
 		e.notice += dt * 1.6
 		if e.notice > 1.0:
 			e.notice = 0.0
 			j["cry"] = 9.0
 			e.jump = 0.45
 			g._float("Воры! Стража!", e.pos + Vector2(-60, -110), Color("ff6a5a"))
-			g._alarm(h.pos, 12.0)
+			g._alarm(h.pos, 12.0, e)
 	else:
 		e.notice = maxf(0.0, e.notice - dt * 0.5)
 	var pot: Dictionary = j["pot"]

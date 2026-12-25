@@ -5,7 +5,7 @@ extends RefCounted
 #   Ошибся — минус сердце, но не последнее, и снова у начала комнаты.
 # Комнаты набраны буквами, 9 строк. '.' пол, '#' стена, 'o' провал, 'S' отсюда начинают снова, '1'–'3' шипы по очереди,
 # 'X' пресс, 'b' маятник над полом, 'd' над плитой, 'p' над провалом, 'c' плита сыплется, 'B' перекладина, 'q'…'Q' шар,
-# 'L' рычаг, 'G' решётка, 'W' камень, 'P' плита под камень, 'E' свет, 'M' зеркало, 'C' кристалл, 'x' чужой знак, 'y' верный, 'R' образец.
+# 'L' рычаг, 'G' решётка, 'W' камень, 'P' плита под камень, 'E' свет, 'M' зеркало, 'C' кристалл, '=' канат над провалом, 'r' канат под маятником, 'x' чужой знак, 'y' верный, 'R' образец.
 const TS := 48.0
 const Pix := preload("res://pix.gd")
 const Art := preload("res://vault_art.gd")
@@ -172,6 +172,26 @@ const ROOMS := {
 		"E..M...M..M..C.#..",
 		"##################",
 		"##################"],
+	"line": [
+		"##################",
+		"##################",
+		"..oooooo..oooooo..",
+		"..oooooo..oooooo..",
+		"S.======S.======..",
+		"..oooooo..oooooo..",
+		"..oooooo..oooooo..",
+		"##################",
+		"##################"],
+	"lineblades": [
+		"################",
+		"################",
+		"..ooooooooooo...",
+		"..ooooooooooo...",
+		"S.==r=====r==...",
+		"..ooooooooooo...",
+		"..ooooooooooo...",
+		"################",
+		"################"],
 	"end": [
 		"###########",
 		"###########",
@@ -185,11 +205,11 @@ const ROOMS := {
 }
 # mir — как стоят зеркала вначале: 'a' это /, 'b' это \ . Верное положение в good
 const SETS := {
-	"bazaar": {"name": "Подвал менялы", "rooms": ["spikes", "leaps", "lever"], "at": Vector2(15.2, 36.6), "item": "book", "what": "Двойная книга менялы", "tip": "В ней видно, как Абдулла-бай обсчитывал своих нукеров. Покажи её им."},
-	"registan": {"name": "Ход под площадью", "rooms": ["blades", "weight", "crush"], "at": Vector2(9.0, 29.4), "item": "order", "what": "Приказ с печатью эмира", "tip": "Начальник стражи не спорит с печатью. Покажи ему приказ."},
-	"slums": {"name": "Нора атамана", "rooms": ["crumb", "bars", "signs"], "at": Vector2(56.0, 36.6), "item": "share", "what": "Утаённая доля", "tip": "Атаман прятал её от своей шайки. Покажи её разбойникам."},
+	"bazaar": {"name": "Подвал менялы", "rooms": ["spikes", "leaps", "line", "lever"], "at": Vector2(15.2, 36.6), "item": "book", "what": "Двойная книга менялы", "tip": "В ней видно, как Абдулла-бай обсчитывал своих нукеров. Покажи её им."},
+	"registan": {"name": "Ход под площадью", "rooms": ["blades", "weight", "lineblades", "crush"], "at": Vector2(9.0, 29.4), "item": "order", "what": "Приказ с печатью эмира", "tip": "Начальник стражи не спорит с печатью. Покажи ему приказ."},
+	"slums": {"name": "Нора атамана", "rooms": ["crumb", "line", "bars", "signs"], "at": Vector2(56.0, 36.6), "item": "share", "what": "Утаённая доля", "tip": "Атаман прятал её от своей шайки. Покажи её разбойникам."},
 	"observatory": {"name": "Подземный круг", "rooms": ["mirrors", "barblades", "moons"], "at": Vector2(23.0, 34.0), "item": "lens", "what": "Кривая линза", "tip": "Поставь её в прибор звездочёта, и луч ударит по нему самому."},
-	"palace": {"name": "Ход под троном", "rooms": ["crushpikes", "bladecrumb", "deepmirrors", "bars"], "at": Vector2(10.0, 15.4), "item": "hook", "what": "Крюк от люстры", "tip": "Им отпирают лебёдку над троном. Дождись, пока Зулмат-бек встанет под люстрой."},
+	"palace": {"name": "Ход под троном", "rooms": ["crushpikes", "bladecrumb", "deepmirrors", "lineblades"], "at": Vector2(10.0, 15.4), "item": "hook", "what": "Крюк от люстры", "tip": "Им отпирают лебёдку над троном. Дождись, пока Зулмат-бек встанет под люстрой."},
 }
 const LOOK := {
 	"bazaar": {"void": Color("0a0708"), "wall1": Color("a8764c"), "wall2": Color("966841"), "mortar": Color("5e3e28"), "cornice": Color("8a5a3a"), "band1": Color("7a4a30"), "band2": Color("c89a5a"), "trim": Color("9a6a40"), "niche": false},
@@ -329,7 +349,7 @@ static func enter(g) -> void:
 static func leave(g) -> void:
 	if g.houses.run.has("parkour"):
 		g.parkour = g.houses.run["parkour"]
-	if g.hero.ride != null and g.hero.ride.get("how", "") == "hang":
+	if g.hero.ride != null and g.hero.ride.get("how", "") in ["hang", "line"]:
 		g.hero.ride = null
 	run = {}
 
@@ -340,6 +360,15 @@ static func _cell(g, ch: String, x: int, y: int) -> void:
 	var u := Vector2(org(g)) + Vector2(x + 0.5, y + 0.5)
 	match ch:
 		"o": _pit(g, c, true)
+		"=", "r":
+			_pit(g, c, true)
+			if ch == "r":
+				_blade(g, c, mid, u)
+			if not run["map"][y][x - 1] in ["=", "r"]:
+				var far := x
+				while run["map"][y][far] in ["=", "r"]:
+					far += 1
+				g.Lines.add(g, at(g, x, y + 0.5), at(g, far, y + 0.5))
 		"B":
 			_pit(g, c, true)
 			run["bars"].append(mid)

@@ -528,7 +528,7 @@ static func _ride(g, e, dt: float) -> void:
 				g._float("Мой осёл! Где мой осёл?!", e.pos + Vector2(-90, -112), Color("ff9a7a"))
 				if h.pos.distance_to(e.pos) < 420.0 and not g._hero_hidden():
 					g._sfx("thief", e.pos, 0.0)
-					g._alarm(h.pos, 9.0)
+					g._alarm(h.pos, 9.0, e)
 
 
 static func _beg(g, p: Dictionary) -> void:
@@ -609,7 +609,7 @@ static func _fly(g, e, dt: float) -> void:
 			j["pair"][1].jump = 0.45
 			g._sfx("thief", e.pos, 0.0)
 			g._float("Вор! Вон он, вор!", e.pos + Vector2(-70, -100), Color("ff6a5a"))
-			g._alarm(h.pos, 12.0)
+			g._alarm(h.pos, 12.0, e)
 		return
 	if j["reel"]["taken"]:
 		foes = g.day_n

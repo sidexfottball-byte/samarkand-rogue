@@ -95,7 +95,7 @@ static func buy(g, lot: Dictionary, name: String) -> bool:
 	g.Yard.rebuild(g)
 	g._save()
 	var fresh: Array = NEED.keys().filter(func(id): return NEED[id] == was.size() and NAMES.has(id)).map(func(id): return NAMES[id])
-	g._say("Земля твоя! Теперь %d из %d кусков.%s" % [was.size(), SIZE.x * SIZE.y, "" if fresh.is_empty() else " Открылось: %s (B, раздел 8)." % ", ".join(fresh)], 6.0)
+	g._say("Земля твоя! Теперь %d из %d кусков.%s" % [was.size(), SIZE.x * SIZE.y, "" if fresh.is_empty() else " Открылось: %s (B, раздел 5)." % ", ".join(fresh)], 6.0)
 	return true
 
 
@@ -128,7 +128,7 @@ static func post_at(g, q: Array) -> Vector2:
 
 static func objects(g, lot: Dictionary, out: Array) -> void:
 	var n := parts(lot).size()
-	var cost := price(g.Yard.cost(lot["cell"]), n)
+	var cost := price(g.Yard.cost(lot["cell"]) / 2, n)      # дом подорожал втрое, земля в полтора раза
 	for q in posts(g, lot):
 		out.append({"kind": "land", "pos": q["at"], "r": 78.0, "verb": "купить этот кусок земли", "price": cost, "info": "у тебя %d из %d, следующий будет дороже" % [n, SIZE.x * SIZE.y],
 			"act": func(): return paid(g, lot, q["part"], cost), "fail": "Не хватает монет", "up": 58.0})

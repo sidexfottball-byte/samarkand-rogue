@@ -17,6 +17,7 @@ const LIST := {
 	"door": {"name": "Дверь", "cost": {"wood": 2}, "hp": 3, "wall": true},
 	"counter": {"name": "Прилавок на две вещи", "cost": {"wood": 2}, "hp": 2, "solid": true, "low": true, "slots": 2},
 	"shelf": {"name": "Полка на три вещи", "cost": {"wood": 3}, "hp": 2, "solid": true, "slots": 3},
+	"till": {"name": "Касса: здесь копится выручка", "cost": {"wood": 2}, "hp": 3, "solid": true, "low": true},
 	"chest": {"name": "Сундук: прячет товар", "cost": {"wood": 3, "iron": 1}, "hp": 4, "solid": true, "low": true},
 	"sign": {"name": "Вывеска: зовёт людей", "cost": {"wood": 1}, "hp": 1, "solid": true, "low": true},
 	"lamp": {"name": "Фонарь", "cost": {"iron": 1}, "hp": 1, "solid": true},
@@ -47,7 +48,7 @@ const LIST := {
 	"tahta": {"name": "Кровать: спать до утра или до вечера", "cost": {"wood": 3, "coins": 40}, "hp": 2, "solid": true, "low": true, "furn": true},
 	"kovyor": {"name": "Бухарский ковёр: +1 сердце на вылазке", "cost": {"coins": 70}, "hp": 1, "low": true, "furn": true, "one": true},
 	"dastarkhan": {"name": "Дастархан: узелок в дорогу", "cost": {"coins": 60}, "hp": 1, "solid": true, "low": true, "furn": true, "one": true},
-	"sunduk": {"name": "Сундук: ещё 400 монет в тайник", "cost": {"coins": 60}, "hp": 4, "solid": true, "low": true, "furn": true},
+	"sunduk": {"name": "Сундук: ещё 500 монет в тайник", "cost": {"coins": 60}, "hp": 4, "solid": true, "low": true, "furn": true},
 	"divan": {"name": "Бордовый диван", "cost": {"coins": 45}, "hp": 2, "solid": true, "low": true},
 	"divan_blue": {"name": "Бирюзовый диван", "cost": {"coins": 45}, "hp": 2, "solid": true, "low": true},
 	"plant": {"name": "Цветок", "cost": {"coins": 15}, "hp": 1, "solid": true, "low": true},
@@ -65,9 +66,9 @@ const FLOORS := {
 }
 # готовые части: список [вид, x, y] от левого верхнего угла; floor — чем выстлать внутри
 const KITS := {
-	"room": {"name": "Комната 5 на 4", "w": 5, "h": 4, "wall": "clay_wall", "door": 2, "windows": [], "floor": "planks", "more": []},
+	"room": {"name": "Кладовая 5 на 4", "w": 5, "h": 4, "wall": "clay_wall", "door": 2, "windows": [], "floor": "planks", "more": []},
 	"shop": {"name": "Лавка 7 на 5", "w": 7, "h": 5, "wall": "clay_wall", "door": 3, "windows": [1, 5], "floor": "planks", "more": [["counter", 1, 2], ["counter", 2, 2], ["counter", 4, 2], ["counter", 5, 2]]},
-	"house": {"name": "Кирпичный дом 9 на 6", "w": 9, "h": 6, "wall": "brick_wall", "door": 4, "windows": [2, 6], "floor": "tiles", "more": [["shelf", 1, 1], ["shelf", 2, 1], ["shelf", 6, 1], ["shelf", 7, 1], ["counter", 2, 3], ["counter", 6, 3]]},
+	"house": {"name": "Большая лавка 9 на 6", "w": 9, "h": 6, "wall": "brick_wall", "door": 4, "windows": [2, 6], "floor": "tiles", "more": [["shelf", 1, 1], ["shelf", 2, 1], ["shelf", 6, 1], ["shelf", 7, 1], ["counter", 2, 3], ["counter", 6, 3]]},
 	"yard": {"name": "Плетень 6 клеток", "w": 6, "h": 1, "row": "fence"},
 	"smithy": {"name": "Кузница 5 на 5", "w": 5, "h": 5, "wall": "brick_wall", "door": 2, "windows": [], "floor": "tiles", "more": [["horn", 1, 1], ["anvil", 3, 1]]},
 	"kitchen": {"name": "Кухня 6 на 5", "w": 6, "h": 5, "wall": "clay_wall", "door": 2, "windows": [4], "floor": "tiles", "more": [["tandir", 1, 1], ["kazan", 3, 1], ["larder", 4, 1]]},
@@ -422,6 +423,19 @@ static func _thing(kind: String) -> Image:
 			for k in 4:
 				F.box(i, 1, 1 + k * 15, 32, 3, F.tone(F.WOOD, 0.14))
 				F.box(i, 1, 1 + k * 15, 32, 1, F.tone(F.WOOD, 0.36))
+			return i
+		"till":      # низкий стол с медным блюдом для монет и счётами
+			var i := F.blank(34, 32)
+			F.box(i, 2, 10, 30, 7, F.tone(F.WOOD, 0.1))
+			F.box(i, 2, 10, 30, 1, F.tone(F.WOOD, 0.4))
+			F.box(i, 3, 17, 28, 12, F.tone(F.WOOD, -0.22))
+			F.box(i, 12, 19, 10, 7, Color("1f6f78"))
+			F.box(i, 16, 21, 2, 3, F.GOLD)
+			F.ell(i, 14, 11, 10, 3.4, Color("8a4a24"))
+			F.ell(i, 14, 10.4, 9, 2.6, Color("d88850"))
+			F.box(i, 25, 5, 6, 8, F.tone(F.WOOD, -0.3))
+			for k in 3:
+				F.box(i, 26, 6 + k * 2, 4, 1, [Color("a8283c"), F.GOLD, Color("2f8f9a")][k])
 			return i
 		"chest":
 			var i := F.blank(34, 28)

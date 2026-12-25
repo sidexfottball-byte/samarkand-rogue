@@ -1,8 +1,10 @@
 extends RefCounted
 # Страница рун в инвентаре (Tab, потом R или щелчок по «Руны»): слоты оружия в руке, слоты вора и мешочек.
-# Щелчок по руне в мешочке ставит её в свободный слот. Вынуть можно только у кузнеца, об этом сказано под сеткой.
+# Щелчок по руне в мешочке ставит её в свободный слот, щелчок по руне в слоте возвращает в мешочек.
+# Щелчок по названию оружия берёт в руку следующее: так руну переносят с меча на меч.
 const Pix := preload("res://pix.gd")
 const LEFT := 536.0
+const ARM := Rect2(530, 224, 176, 54)      # название оружия: щелчок берёт следующее
 const HEADS := [Rect2(530, 186, 92, 30), Rect2(634, 186, 86, 30)]      # «Сумка» и «Руны»
 static var told := ""          # ответ на последний щелчок
 static var told_t := 0.0
@@ -30,14 +32,74 @@ static func _at(g, mouse: Vector2) -> Array:
 	return []
 
 
+# взять руну мышью: из мешочка или из слота
+static var hold := {}
+
+
+static func grab(g, mouse: Vector2) -> bool:
+	var at := _at(g, mouse)
+	var id := _rune(g, at)
+	if id == "":
+		return false
+	hold = {"id": id, "from": at, "at": mouse}
+	return true
+
+
+static func _rune(g, at: Array) -> String:
+	if at.is_empty():
+		return ""
+	if at[0] == "bag":
+		var id: String = g.runes.LIST.keys()[at[1]]
+		return id if int(g.runes.bag.get(id, 0)) > 0 else ""
+	var has: Array = g.runes.inside(g.runes.held(g)) if at[0] == "arm" else g.runes.body
+	return has[at[1]] if at[1] < has.size() else ""
+
+
+# отпустил: true — это был простой щелчок, дальше решает input()
+static func let_go(g, mouse: Vector2) -> bool:
+	if hold.is_empty():
+		return false
+	var id: String = hold["id"]
+	var from: Array = hold["from"]
+	var at := _at(g, mouse)
+	hold = {}
+	if at == from:
+		return true
+	var row: String = at[0] if not at.is_empty() else ("bag" if mouse.y > 370.0 else "")
+	if row == "" or row == from[0]:
+		return false
+	if from[0] == "bag":
+		if row != ("arm" if id in g.runes.ARMS else "body"):
+			told = "«%s» ложится %s." % [g.runes.LIST[id]["name"], "в оружие" if id in g.runes.ARMS else "в самого вора"]
+			return false
+		told = g.runes.insert(g, id)
+		if told == "":
+			told = "«%s» на месте." % g.runes.LIST[id]["name"]
+	elif row == "bag":
+		g.runes.pull(g, g.runes.held(g) if from[0] == "arm" else "", from[1])
+		told = "«%s» снова в мешочке." % g.runes.LIST[id]["name"]
+	else:
+		told = "Этой руне место в другом ряду."
+		return false
+	g._sfx("rune", null, -5.0)
+	g._save()
+	return false
+
+
 static func input(bag, g, mouse: Vector2, act: bool) -> bool:
 	if g._jp(KEY_R) or act and HEADS[1 if not bag.runes_on else 0].has_point(mouse):
 		bag.runes_on = not bag.runes_on
 		told = ""
+		hold = {}
+		if bag.runes_on:
+			bag.Carry.Lesson.did(g, "runes")
 		g._sfx("ui_move", null, -8.0)
 		return true
 	if not bag.runes_on:
 		return false
+	if act and ARM.has_point(mouse):
+		told = "" if next(bag, g) else "Другого оружия с собой нет."
+		return true
 	var at := _at(g, mouse)
 	if act and not at.is_empty():
 		if at[0] == "bag":
@@ -51,7 +113,28 @@ static func input(bag, g, mouse: Vector2, act: bool) -> bool:
 				g._sfx("ui_back", null, -8.0)
 		else:
 			var has: Array = g.runes.inside(g.runes.held(g)) if at[0] == "arm" else g.runes.body
-			told = "Вынимает руны Равшан в квартале мастеров или твой горн." if at[1] < has.size() else "Щёлкни по руне в мешочке, она сама встанет в слот."
+			if at[1] < has.size():
+				var id: String = g.runes.pull(g, g.runes.held(g) if at[0] == "arm" else "", at[1])
+				told = "«%s» снова в мешочке." % g.runes.LIST[id]["name"]
+				g._sfx("rune", null, -6.0)
+				g._save()
+			else:
+				told = "Щёлкни по руне в мешочке, она сама встанет в слот."
+	return true
+
+
+# следующее оружие в руку
+static func next(bag, g) -> bool:
+	var list: Array = bag.entries(g).filter(func(e): return e["k"] in ["kit", "hand", "weapon"] or e["k"] == "blade" and g._blade_known(e["id"]))
+	if list.size() < 2:
+		return false
+	var i := 0
+	for k in list.size():
+		if list[k]["on"]:
+			i = k
+	bag.use(g, list[(i + 1) % list.size()])
+	g.runes.sync(g, true)
+	g._sfx("gear", null, -4.0)
 	return true
 
 
@@ -104,9 +187,13 @@ static func draw(bag, g, c) -> void:
 	var at := _at(g, g.get_viewport().get_mouse_position())
 	var w: String = R.held(g)
 	var step: int = R.room(g, w)
+	var hard := int(g.smithy.temper.get(w, 0))
 	var has: Array = R.inside(w)
-	bag._inv_label(c, Vector2(LEFT, 247), R.title(g, w) if w != "" else "Чужое оружие", 18, bag.IVORY, 170.0)
-	bag._inv_label(c, Vector2(LEFT, 267), ("ступень %d, удар +%d" % [step, step] if step > 0 else "не закалено") if w != "" else "рун не держит", 14, bag.MUTED, 170.0)
+	if ARM.has_point(g.get_viewport().get_mouse_position()):
+		bag._inv_bevel(c, ARM, 5, Color("243e42"), bag.GLAZE)
+	bag._inv_label(c, Vector2(LEFT + 152, 247), "›", 22, bag.SAND)
+	bag._inv_label(c, Vector2(LEFT, 247), R.title(g, w) if w != "" else "Пустые руки", 18, bag.IVORY, 148.0)
+	bag._inv_label(c, Vector2(LEFT, 267), ("ступень %d, удар +%d" % [hard, hard] if hard > 0 else ("своё, не ломается" if R.mine(g, w) else "не закалено")) if w != "" else "рун не держит", 14, bag.MUTED, 170.0)
 	for i in 3:
 		_big(bag, g, c, _slot(0, i), has[i] if i < has.size() else "", at == ["arm", i], "" if i < step else ["I", "II", "III"][i])
 	bag._inv_label(c, Vector2(LEFT, 315), g.hero_name if g.hero_name != "" else "Сам вор", 18, bag.IVORY, 170.0)
@@ -114,7 +201,7 @@ static func draw(bag, g, c) -> void:
 	for i in R.BODY + R.COSTS.size():
 		_big(bag, g, c, _slot(1, i), R.body[i] if i < R.body.size() else "", at == ["body", i], "" if i < R.slots_max() else "·")
 	bag._inv_label(c, Vector2(LEFT, 382), "Мешочек", 18, bag.IVORY)
-	bag._inv_label(c, Vector2(LEFT + 92, 382), "щёлкни, и руна встанет в слот", 14, bag.MUTED)
+	bag._inv_label(c, Vector2(LEFT + 92, 382), "щёлкни или перетащи: в слот и обратно", 14, bag.MUTED)
 	var ids: Array = R.LIST.keys()
 	for i in ids.size():
 		var r := _cell(i)
@@ -146,6 +233,10 @@ static func draw(bag, g, c) -> void:
 		bag._inv_label(c, box.position + Vector2(16, 30), "Наведи на руну", 20, bag.SAND)
 		bag._inv_label(c, box.position + Vector2(16, 56), "Огонь, лёд, молния, железо и кровь ложатся в оружие,", 15, bag.MUTED)
 		bag._inv_label(c, box.position + Vector2(16, 76), "ветер, тень, камень и золото в самого вора.", 15, bag.MUTED)
-		bag._inv_label(c, box.position + Vector2(16, 96), "Одинаковые складываются. Вынимает руны кузнец.", 15, bag.MUTED)
+		bag._inv_label(c, box.position + Vector2(16, 96), "Другое оружие: щёлкни по его названию.", 15, bag.MUTED)
 	if told != "":
 		bag._inv_label(c, Vector2(LEFT, 611), told, 15, bag.SAND, 551.0)
+	var mouse: Vector2 = g.get_viewport().get_mouse_position()
+	if not hold.is_empty() and mouse.distance_to(hold["at"]) > 6.0:
+		c.draw_circle(mouse, 22.0, Color(0.05, 0.08, 0.1, 0.7))
+		glyph(g, c, hold["id"], mouse, 3.0, 4.0)

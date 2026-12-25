@@ -1,12 +1,13 @@
 extends RefCounted
-# Логово, с которого вор начинает: одна комната под землёй, ковёр, под ним деньги, и сундучок. Вход и выход туннелем.
-# Всё остальное вор строит на своём участке (stead.gd), Салим и писец живут в городе (masters.gd).
-# E или ЛКМ у вещи, ПКМ для второго действия. Вещи участка описаны тоже здесь: stove, garden_bed, beast, kit_rack, master.
+# Логово, с которого вор начинает: комната под землёй, ковёр, под ним деньги, и сундучок. Вход и выход туннелем.
+# Всё остальное вор копает и строит вокруг сам (burrow.gd, клавиша B), Салим и писец живут в городе (masters.gd).
+# E или ЛКМ у вещи, ПКМ для второго действия. Вещи хозяйства описаны тоже здесь: stove, garden_bed, beast, kit_rack, master.
 # Что происходит при нажатии, решают прежние функции game.gd; здесь только комнаты и предметы.
 
 const Pix = preload("res://pix.gd")
 const Masonry = preload("res://masonry.gd")
 const Art = preload("res://den_art.gd")
+const Burrow := preload("res://burrow.gd")
 
 # мебель из прежних сохранений: на участке это обычные детали
 const DECOR := {"divan": ["бордовый диван", 45], "divan_blue": ["бирюзовый диван", 45], "plant": ["цветок", 15], "lantern": ["фонарь", 20], "cushion": ["подушка", 10], "urn": ["кувшин", 25], "f_kovyor_floor": ["коврик", 40]}
@@ -43,6 +44,7 @@ var leaving := -1.0        # ползёт обратно в туннель
 var hide_pick := 0         # какой клинок или форму прячем под ковёр следующими
 var lift := 0.0            # угол ковра отогнут
 var cook := {}            # полоска готовки
+var view := Vector2(-328, -112)      # откуда смотрит камера в логове
 
 
 
@@ -55,6 +57,7 @@ func enter() -> void:
 	cook = {}
 	crawl = CRAWL
 	leaving = -1.0
+	view = _look()
 
 
 func bake() -> void:
@@ -67,7 +70,7 @@ func bake() -> void:
 # ---------- ходьба ----------
 
 func can_stand(p: Vector2) -> bool:
-	return FLOOR.grow_individual(-14, -8, -14, -4).has_point(p)
+	return Burrow.can_stand(p)
 
 
 func walk(from: Vector2, step: Vector2, solids: Array) -> Vector2:
@@ -79,11 +82,24 @@ func walk(from: Vector2, step: Vector2, solids: Array) -> Vector2:
 	return p
 
 
-# комната меньше экрана: стоит посередине, а при обыске слева от вопросов стражи
+# куда смотреть: пока логово меньше экрана, оно стоит посередине, а большое едет за вором
+func _look(building := false) -> Vector2:
+	var a: Rect2 = Burrow.area
+	var out := a.get_center() - Vector2(640, 376)
+	if a.size.x > 1060.0:
+		out.x = clampf(pos.x - 640.0, a.position.x - 110.0, a.end.x - 1170.0)
+	if a.size.y > 440.0:
+		out.y = clampf(pos.y - 376.0, a.position.y - 170.0, a.end.y - 610.0)
+	if building:
+		out.y += 96.0          # внизу панель стройки: логово приподнимается над ней
+	return out.round()
+
+
+# при обыске комната слева от вопросов стражи
 func cam(g) -> Vector2:
 	if g.mode == "play":
 		return -g.world.position      # свой участок: те же вещи на карте города (stead.gd)
-	return Vector2(-90, -120) if g.inspect != null else Vector2(-328, -112)
+	return Vector2(-90, -120) if g.inspect != null else view.round()
 
 
 func mouse(g) -> Vector2:
@@ -94,10 +110,16 @@ func lights(g, time: float) -> PackedVector4Array:
 	var off := cam(g)
 	var arr := PackedVector4Array()
 	for i in torches.size():
+		if Burrow.open(Burrow.at(torches[i] + Vector2(0, 30))) or Burrow.open(Burrow.at(torches[i])):
+			continue            # стену под факелом срыли
 		arr.append(Vector4(torches[i].x - off.x, torches[i].y + 12.0 - off.y, 330.0, 0.9 + 0.1 * sin(time * 9.0 + float(i) * 2.1)))
 	arr.append(Vector4(pos.x - off.x, pos.y - 40.0 - off.y, 260.0, 0.6))
 	for spot: Vector2 in [Vector2(200, 300), Vector2(430, 300)]:
 		arr.append(Vector4(spot.x - off.x, spot.y - off.y, 340.0, 0.72))
+	var far: Array = Burrow.lamps.duplicate()
+	far.sort_custom(func(a, b): return Vector2(a.x, a.y).distance_to(pos) < Vector2(b.x, b.y).distance_to(pos))
+	for v: Vector4 in far.slice(0, 14):
+		arr.append(Vector4(v.x - off.x, v.y - off.y, v.z, v.w + 0.06 * sin(time * 8.0 + v.x)))
 	return arr
 
 
@@ -111,6 +133,7 @@ func objects(g) -> Array:
 	if not g.Stead.has(g, "trough"):
 		for i in mini(g.pen.size(), PETS_AT.size()):
 			out.append(beast(g, i, PETS_AT[i] + Vector2(sin(g.time * 0.7 + i * 2.0) * 14.0, 0)))
+	out.append_array(g.Stead.objects(g, Burrow.lot))
 	if g.net.den.on(g):
 		g.net.den.objects(g, out)
 	return out
@@ -191,7 +214,7 @@ func can_cook(g, rec: String) -> bool:
 
 
 func start_cook(g, rec: String):
-	if g.hero.inv.size()+int(RECIPES[rec].count)>g.pause.CAP:
+	if g.hero.inv.size()+int(RECIPES[rec].count)>g.pause.room(g):
 		pop("Освободи место в сумке",pos-Vector2(0,80))
 		return
 	if not can_cook(g, rec):
@@ -296,24 +319,26 @@ func cloth_rack(g, at: Vector2) -> Dictionary:
 		o["id"] = id
 	o.erase("solid")
 	o["pos"] = at
+	if g.Talents.lv(id) > 0:
+		o["info"] = "крепость %d · %s" % [g.Talents.lv(id), o["info"]]
 	o["alt"] = "другое"
 	o["alt_act"] = func(): cloth_pick += 1
 	return o
 
 
-# стол мастера: шесть улучшений по очереди
+# стол мастера: улучшения по очереди, платим очками талантов
 var craft_pick := 0
 func master(g, at: Vector2) -> Dictionary:
 	var u: Dictionary = g.UPGRADES[posmod(craft_pick, g.UPGRADES.size())]
 	var id: String = u["id"]
 	var cost: int = g._up_cost(id)
-	return {"kind": "upgrade", "id": id, "pos": at, "r": 78.0, "lv": g._up(id), "max": u["costs"].size(), "verb": String(u["name"]).to_lower(), "price": cost,
-		"info": "%s · %d из %d" % [SHORT.get(id, ""), g._up(id), u["costs"].size()], "act": func(): return g._buy(id), "done": SHORT.get(id, "Готово"), "fail": "Больше некуда",
+	return {"kind": "upgrade", "id": id, "pos": at, "r": 78.0, "lv": g._up(id), "max": u["costs"].size(), "verb": String(u["name"]).to_lower(), "stars": maxi(0, cost),
+		"info": "%s · %d из %d" % [SHORT.get(id, ""), g._up(id), u["costs"].size()], "act": func(): return g._buy(id), "done": SHORT.get(id, "Готово"), "fail": "Больше некуда" if cost < 0 else "Мало талантов",
 		"alt": "другое умение", "alt_act": func(): craft_pick += 1}
 
 
 var rack_pick := 0
-const SHORT := {"hp": "+1 сердце", "quiet": "тише шаги", "wind": "дыхание быстрее", "edge": "оружие крепче", "picks": "замки легче", "fingers": "крадёшь быстрее"}
+const SHORT := {"hp": "+1 сердце", "quiet": "тише шаги", "speed": "шаг быстрее", "wind": "дыхание быстрее", "edge": "оружие крепче", "picks": "замки легче", "fingers": "крадёшь быстрее"}
 
 
 func next_seed(g) -> void:
@@ -420,9 +445,15 @@ func use(g, o: Dictionary, alt: bool = false) -> void:
 	var cb: Callable = o["alt_act"] if alt else o["act"]
 	var price: int = o.get("price", -1)
 	var before: int = g.bank
+	var was := pos
 	g.lair_msg_t = 0.0
 	var ok = cb.call()
 	used = true
+	if g.Stead.busy(g):
+		# встал к печи или к наковальне: лицом к ней и не в стену
+		g.Stead.spot = o["pos"]
+		pos = Burrow.beside(o["pos"], was) if not g.smithy.work.is_empty() else was
+		face = pos.direction_to(o["pos"])
 	if g.mode != "lair":
 		return
 	if not o.get("keep", false):
@@ -451,10 +482,21 @@ func update(g, dt: float) -> void:
 		leaving += dt
 		if leaving >= CRAWL:
 			leaving = -1.0
+			g.Yard.building = false
+			Burrow.leave(g)
 			g.daytime = g._clock_is_day()
 			g._new_run()
 		return
+	Burrow.tick(g, dt)
+	var to := _look(g.Yard.building)
+	view = view.lerp(to, minf(1.0, dt * 9.0)) if view.distance_to(to) > 1.0 else to
 	if crawl > 0.0:
+		return
+	if g.Stead.busy(g):
+		if not cook.is_empty():
+			_tick_cook(g, dt)
+		else:
+			g.smithy.update(g, dt)
 		return
 	var list := objects(g)
 	motion = g.inp["move"].limit_length(1.0)
@@ -462,16 +504,22 @@ func update(g, dt: float) -> void:
 	if motion.length() > 0.0:
 		face = motion
 		var before := pos
-		pos = walk(pos, motion * SPEED * dt, list.filter(func(o): return o.has("solid")).map(func(o): return o["solid"]))
+		pos = walk(pos, motion * SPEED * dt, list.filter(func(o): return o.has("solid")).map(func(o): return o["solid"]) + Burrow.solids)
 		gait = fposmod(gait + pos.distance_to(before) / 5.0, 12.0)
 		motion = before.direction_to(pos)
 	if g.inp.get("bite", false):
 		g.Meals.home(g, self)
 		return
+	g.Stead.near = {}
+	if g.net.yard.mine(g, Burrow.lot) and g.Yard.input(g, dt):
+		Burrow.hot = Burrow.NONE
+		return
 	var near := nearest(list)
+	g.Stead.near = near
+	var pointer: Vector2 = mouse(g)
+	Burrow.dig_input(g, near, not near.is_empty() and pointer.distance_to(near["pos"] - Vector2(0, 22)) < 52.0)
 	if near.is_empty():
 		return
-	var pointer: Vector2 = mouse(g)
 	if near["kind"] == "exit" and g.inp.get("map", false):
 		use(g, near, true)
 	elif near.has("sell") and g.inp.get("left_click", false) and not g.inp.get("left_double", false) and _sale_box(g, near).has_point(pointer):
@@ -492,14 +540,15 @@ func update(g, dt: float) -> void:
 
 func draw(g, c) -> void:
 	c.draw_rect(Rect2(cam(g), Vector2(1280, 720)), Color("0b0710"))
-	Art.earth(c, cam(g), FLOOR)
+	Art.earth(c, cam(g), Burrow.area)
 	c.draw_texture_rect(tex, Rect2(Vector2.ZERO, tex.get_size() * 1.5), false)
+	Burrow.draw_ground(g, c)
 	Art.pipe(c, MOUTH, g.time)
 	for t: Vector2 in torches:
-		if absf(t.x - MOUTH.x) > 70.0:
+		if absf(t.x - MOUTH.x) > 70.0 and not Burrow.open(Burrow.at(t + Vector2(0, 30))) and not Burrow.open(Burrow.at(t)):
 			Pix.spr(c, "flame", t + Vector2(0, 9), 3, int(g.time * 11.0 + t.x) % 8)
 	var list := objects(g)
-	var near := nearest(list) if crawl <= 0.0 and leaving < 0.0 else {}
+	var near := nearest(list) if crawl <= 0.0 and leaving < 0.0 and not g.Yard.building and not g.Stead.busy(g) and g.Talk.on == null else {}
 	lift = move_toward(lift, 1.0 if near.get("kind", "") == "rug" else 0.0, 0.12)
 	Masonry.rug(c, RUG, RUG_SIZE, Color("903448"))
 	Art.under_rug(c, RUG, RUG_SIZE, lift, int(g.stash["coins"]), g.stash["items"].size())
@@ -507,12 +556,22 @@ func draw(g, c) -> void:
 	if g.net.den.friend_here(g):
 		order.append({"kind": "friend", "pos": g.net.ghost.pos})
 	order.append({"kind": "me", "pos": pos})
+	order.append_array(Burrow.things)
 	order.sort_custom(func(a, b): return a["pos"].y < b["pos"].y)
 	for o in order:
 		if o["kind"] == "me":
 			_draw_me(g, c)
+		elif o["kind"] == "block":
+			g.Yard._draw_block(g, c, o)
 		else:
 			_draw_object(g, c, o)
+	Burrow.draw_over(c)
+	if g.Yard.building:
+		g.Yard._draw_ghost(g, c, Burrow.lot)
+	if not g.smithy.work.is_empty():
+		g.smithy.draw_work(g, c, g.smithy.at + Vector2(0, 14))
+	elif not cook.is_empty():
+		draw_cook(g, c)
 	_draw_prompt(g, c, near)
 	for p in pops:
 		_text(c, p["text"], p["pos"], 18, Color(1, 0.93, 0.7, clampf(p["t"], 0.0, 1.0)))
@@ -532,6 +591,23 @@ func _draw_me(g, c: CanvasItem) -> void:
 		return
 	if g.Meals.on():
 		g.Meals.draw_home(g, c, pos)
+		return
+	if g.Stead.busy(g) or Burrow.swing > 0.0:
+		# молот, шумовка или кирка: та же поза, что и на улице
+		var style: String = g._hero_style()
+		var ang := face.angle()
+		var look: Array = Pix.Thief.facing(face)
+		var hit := Burrow.swing / Burrow.BEAT
+		var pose: Array = g.Stead.pose(g) if g.Stead.busy(g) else ["chop", int(lerpf(7.0, 2.0, hit))]
+		Pix.shadow(c, pos, 22, 0.42)
+		Pix.spr(c, "rig:%s:%s:%s" % [style, look[0], pose[0]], pos.round(), 3, pose[1], look[1])
+		var hand: Vector2 = g._hand(style, pose[0], pose[1], ang, pos)
+		if g.Stead.busy(g):
+			g.hero.face = ang
+			g.Stead.tool(g, c, hand)
+		else:
+			Burrow.Art.pick(c, hand, hit, 1.0 if face.x >= 0.0 else -1.0)
+			Pix.fist(c, hand, Color("e6a16c"))
 		return
 	g.streets.person(c, g._hero_style(), pos, motion if motion.length() > 0.0 else face, g.time, motion.length() == 0.0, gait)
 
@@ -570,7 +646,12 @@ func draw_cook(g, c) -> void:
 func _sale_box(g, o: Dictionary) -> Rect2:
 	var at: Vector2 = o["pos"]
 	var off := cam(g)
-	return Rect2(clampf(at.x - 78.0, off.x + 8.0, off.x + 1116.0), at.y - 74.0, 156.0, 28.0)
+	return Rect2(clampf(at.x - 78.0, off.x + 8.0, off.x + 1116.0), _under(g, o) + (46.0 if o.get("info", "") != "" else 28.0) + 4.0, 156.0, 28.0)
+
+
+# плашки зверя лежат под лапами: морду и его движения не закрывают
+func _under(g, o: Dictionary) -> float:
+	return minf(o["pos"].y + 16.0, cam(g).y + 634.0)
 
 
 func _draw_sale(g, c, o: Dictionary) -> void:
@@ -592,7 +673,8 @@ func _draw_prompt(g, c, o: Dictionary) -> void:
 		line += "     %s  %s" % ["ПКМ", o["alt"]]
 	if o.has("cover"):
 		line += "     C  " + String(o["cover"])
-	var price: int = o.get("price", -1)
+	var stars: int = o.get("stars", 0)
+	var price: int = stars if stars > 0 else int(o.get("price", -1))
 	var info: String = o.get("info", "")
 	var w := f.get_string_size(line, HORIZONTAL_ALIGNMENT_LEFT, -1, 17).x
 	if price > 0:
@@ -610,16 +692,21 @@ func _draw_prompt(g, c, o: Dictionary) -> void:
 	var x := at.x - width / 2.0
 	var off := cam(g)
 	x = clampf(x, off.x + 8.0, off.x + 1272.0 - width)
-	if g.mode == "lair" and width < FLOOR.end.x + 40.0:
-		x = clampf(x, 4.0, FLOOR.end.x + 44.0 - width)      # за стеной темно: подсказка держится в комнате
+	if g.mode == "lair" and width < Burrow.area.end.x + 40.0:
+		x = clampf(x, maxf(off.x + 8.0, Burrow.area.position.x - 44.0), minf(off.x + 1272.0, Burrow.area.end.x + 44.0) - width)      # за стеной темно: подсказка держится в комнате
+	if o["kind"] == "animal":
+		top = _under(g, o)
 	# подсказка не закрывает вору лицо: если легла на голову, поднимается выше неё
 	var me: Vector2 = g.hero.pos if g.mode == "play" else pos
-	if Rect2(x, top, width, height).intersects(Rect2(me + Vector2(-20, -72), Vector2(40, 56))):
+	if o["kind"] != "animal" and Rect2(x, top, width, height).intersects(Rect2(me + Vector2(-20, -72), Vector2(40, 56))):
 		top = maxf(off.y + 4.0, me.y - 78.0 - height)
 	c.draw_rect(Rect2(x, top, width, height), Color(0.04, 0.03, 0.08, 0.9))
 	c.draw_rect(Rect2(x, top, width, height), Color(0.96, 0.8, 0.5, 0.7), false, 2.0)
 	c.draw_string(f, Vector2(x + 9, top + 20), line, HORIZONTAL_ALIGNMENT_LEFT, -1, 17, Color("ffe9a0"))
-	if price > 0:
+	if stars > 0:
+		g.Talents.star(c, Vector2(x + 9 + w + 5, top + 14), 6.0)
+		c.draw_string(f, Vector2(x + 9 + w + 18, top + 20), str(stars), HORIZONTAL_ALIGNMENT_LEFT, -1, 17, g.Talents.TINT if g.Talents.points >= stars else Color("d07060"))
+	elif price > 0:
 		Pix.spr_center(c, "coin", Vector2(x + 9 + w + 5, top + 13), 2)
 		c.draw_string(f, Vector2(x + 9 + w + 18, top + 20), str(price), HORIZONTAL_ALIGNMENT_LEFT, -1, 17, GOLD if (g.Yard.have(g, "coins") if g.mode == "play" else g.bank) >= price else Color("d07060"))
 	if info != "":

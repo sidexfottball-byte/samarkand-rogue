@@ -170,7 +170,7 @@ static func _live(g, e, dt: float) -> void:
 		return
 	e.alert = maxf(0.0, e.alert - dt * 0.3)
 	e.state = "cell"
-	var to: Vector2 = e.job["spots"][part]
+	var to: Vector2 = g.Stroll.sway(g, e, e.job["spots"][part])
 	var away: float = e.pos.distance_to(to)
 	if Talk.on != null and Talk.on["e"] == e:
 		e.moving = false
@@ -276,7 +276,7 @@ static func _menu(g, id: String) -> Array:
 		out.append({"t": "Есть поручение?", "act": func(): return _ask(g, id)})
 	out.append({"t": "Что слышно в городе?", "act": func(): return rumour(g, id)})
 	out.append({"t": "Расскажи о Самарканде", "act": func(): return tale(id)})
-	out.append({"t": "Пустить слух, что вор ушёл из города", "sub": str(LIE), "act": func(): return _lie(g, id)})
+	out.append({"t": "Пустить слух, что вор ушёл из города", "sub": str(LIE), "act": func(): return _lie(g, id), "off": "Врать за незнакомца? Сперва выполни моё поручение, ответ 1." if of(id)["t"] < 1 else ""})
 	out.append({"t": "Уйти"})
 	return out
 

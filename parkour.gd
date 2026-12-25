@@ -3,7 +3,7 @@ extends RefCounted
 # Шагом и перекатом в провал не попасть: край держит. Падают только с прыжка и со стены: минус сердце, но не последнее,
 # и вор снова у входа. Поэтому застрять нельзя. Чудища через провал не ходят, факел в нём пропадает.
 #   build(game, комната, стена, с какого конца клад, раскладка)
-#   раскладка 0: пробежал по стене — клад.  1: пробежал и прыгнул со стены Пробелом.
+#   раскладка 0: пробежал по стене — клад.  1: пробежал и прыгнул со стены Пробелом.  2: канат (lines.gd).
 const TS := 48.0
 const Pix := preload("res://pix.gd")
 const SIDES := ["n", "e", "w", "s"]
@@ -13,6 +13,7 @@ var tiles := {}                # клетки провала
 var safe := Vector2.ZERO       # куда выбирается упавший
 var marks: Array = []          # следы на стене: {p, k, big}
 var tip := {}                  # картинки с кнопками, пока вор не научился: {run, jump, key, how}
+var lines: Array = []          # канаты над провалом (lines.gd)
 var home = null                # чей это пол: город, ярус; в чужом доме провала нет
 var live := false
 var over := false              # бежал по стене над провалом
@@ -22,6 +23,7 @@ var leapt := false             # и прыгнул с неё
 func clear() -> void:
 	tiles = {}
 	marks = []
+	lines = []
 	tip = {}
 	over = false
 	home = null
@@ -69,7 +71,7 @@ func build(g, r: Dictionary, side: String, rev: bool, kind: int) -> Vector2:
 	var from := long - 8
 	for u in range(from, long):
 		for v in 5:
-			var isle := u >= long - 3 and (v < 3 if kind == 0 else v in [1, 2])
+			var isle := u >= long - 3 and (v < 3 if kind != 1 else v in [1, 2])
 			if not isle:
 				var c := Vector2i(spot(b, side, rev, u + 0.5, v + 0.5).floor())
 				tiles[c] = true
@@ -77,10 +79,12 @@ func build(g, r: Dictionary, side: String, rev: bool, kind: int) -> Vector2:
 	safe = spot(b, side, rev, maxf(1.6, from - 0.8), 5.9) * TS
 	# следы подошв: от края и до места, где соскочить
 	var n: Vector2 = {"n": Vector2.DOWN, "s": Vector2.UP, "w": Vector2.RIGHT, "e": Vector2.LEFT}[side]
-	var last := long - 2.8 if kind == 0 else from + 3.6
+	var last := long - 2.8 if kind != 1 else from + 3.6
 	var u := from - 1.1
 	var k := 0
-	while u < last and not again:
+	if kind == 2:
+		preload("res://lines.gd").add(g, spot(b, side, rev, from, 1.5) * TS, spot(b, side, rev, long - 3.0, 1.5) * TS)
+	while kind != 2 and u < last and not again:
 		var high := 40.0 * smoothstep(0.0, 1.0, (u - from + 1.1) / 0.9) + (4.0 if k % 2 == 0 else -4.0)
 		if kind == 0:
 			high *= smoothstep(0.0, 1.0, (last - u) / 1.2)
@@ -100,6 +104,8 @@ func build(g, r: Dictionary, side: String, rev: bool, kind: int) -> Vector2:
 	if rev:
 		key = {"D": "A", "S": "W"}[key]
 	var down := n * (104.0 if side in ["n", "s"] else 58.0) + _on_wall(side, 40.0)
+	if kind == 2:
+		return c            # канат виден сам, картинки не нужны
 	tip = {"run": spot(b, side, rev, from - 1.0, 0.0) * TS + down, "jump": spot(b, side, rev, last, 0.0) * TS + down, "key": key, "how": kind}
 	return c
 

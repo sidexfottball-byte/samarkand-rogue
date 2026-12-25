@@ -10,7 +10,7 @@ const Yard := preload("res://yard.gd")
 const Talk := preload("res://talk.gd")
 const Fest := preload("res://fest.gd")
 const Places := preload("res://places.gd")
-const Strangers := preload("res://strangers.gd")
+const Builders := preload("res://builders.gd")
 # что где растёт и копается, в клетках места: вид, x, y
 const NODES := {
 	"village": [["poplar", 9, 38], ["poplar", 13, 30], ["poplar", 27, 36], ["poplar", 39, 30], ["poplar", 56, 38], ["poplar", 50, 29], ["clay", 22, 35], ["clay", 8, 35], ["clay", 40, 21]],
@@ -286,10 +286,10 @@ static func _pile(g, p: Dictionary) -> void:
 static func _caught(g, e) -> void:
 	g._float("Стой! Доски наши! Стража!", e.pos + Vector2(-90, -110), Color("ff6a5a"))
 	g._sfx("shout", e.pos, 0.0)
-	g._alarm(g.hero.pos, 12.0)
+	g._alarm(g.hero.pos, 12.0, e)      # как любой свидетель: сперва добежит до стражи
 	g.ever_chase = true
 	g.houses.trust[g.lvl.key] = maxi(-5, int(g.houses.trust.get(g.lvl.key, 0)) - 1)
-	g._say("Попался на стройке: стража уже бежит.", 4.0)
+	g._say("Попался на стройке: строитель зовёт стражу.", 4.0)
 
 
 static func _help(g, d: Dictionary) -> void:
@@ -356,31 +356,8 @@ static func _stage(g, d: Dictionary) -> void:
 			d["set"].append(p)
 		_relabel(g)
 	if day:
-		for k in 2:
-			var at: Vector2 = d["at"] + Vector2([-34, 40][k], 34 + k * 10)
-			if not g._blocked(at, 13.0):
-				var e = Strangers._man(g, ["smith", "citizen2"][k], at.x / TS, at.y / TS, _build, {"builder": true, "spot": at, "side": d["at"] + Vector2([-60, 60][k], 8)})
-				e.job["step"] = "work"
+		Builders.add(g, d)
 	g.build_off = was
-
-
-static func _build(g, e, dt: float) -> void:
-	var j: Dictionary = e.job
-	if Strangers._night(g, e, []):
-		return
-	j["t"] += dt
-	if j["step"] == "work":
-		e.moving = false
-		e.face = -PI / 2.0
-		if fmod(j["t"], 1.1) < dt and e.pos.distance_to(g.hero.pos) < 600.0:
-			e.swing = 0.25
-			g._sfx("stick", e.pos, -12.0)
-		if j["t"] > 7.0:
-			j["t"] = 0.0
-			j["step"] = "fetch"
-	elif g._follow(e, j["side"] if j["step"] == "fetch" else j["spot"], 60.0, dt) or j["t"] > 5.0:
-		j["t"] = 0.0
-		j["step"] = "back" if j["step"] == "fetch" else "work"
 
 
 # ---------- ночной разбой по соседству ----------
@@ -505,6 +482,8 @@ static func draw_door(g, c: CanvasItem, d: Dictionary, foot: Vector2) -> void:
 
 
 static func draw_over(g, c: CanvasItem) -> void:
+	if g.town != null:
+		Builders.draw(g, c)
 	if not raid.is_empty() and g.town != null:
 		# куда бежать: стрелка у края вокруг вора
 		var v: Vector2 = raid["d"]["at"] - g.hero.pos

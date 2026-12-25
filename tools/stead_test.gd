@@ -193,6 +193,7 @@ static func run(g) -> String:
 	press.call("interact")
 	ok.call("купил оружие", wish in g.kits_own and g.kit == wish and h.coins == money - int(o["price"]), [h.coins, money])
 	ok.call("стойка с одеждой", by.call("armor", Vector2(0, 14)).get("kind", "") == "cloth")
+	g.Talents.points = 1
 	g.den.craft_pick = g.UPGRADES.map(func(u): return u["id"]).find("hp")
 	o = by.call("master", Vector2(0, 14))
 	var life: int = h.max_hp

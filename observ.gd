@@ -22,13 +22,13 @@ static func fill(g) -> void:
 	Places._chest(g, far.x, far.y, "Ящик мастера секстанта", 90, 3)
 	var list := []
 	for k in STARS.size():
-		var p: Dictionary = g._prop("floor_star", STARS[k].x, STARS[k].y, [], false, "deco", {"k": k, "lit": false})
+		var p: Dictionary = g._prop("floor_star", STARS[k].x, STARS[k].y, [], false, "deco", {"k": k, "lit": false, "flat": true})
 		p["draw"] = func(c, q): _draw_star(g, c, q)
 		list.append(p)
 	for p in list:
 		p["list"] = list
 	# плита в ковше: под ней чертёж
-	var plate: Dictionary = g._prop("star_plate", HEART.x, HEART.y, [], false, "deco", {"list": list, "open": false, "way": 0, "last": -1})
+	var plate: Dictionary = g._prop("star_plate", HEART.x, HEART.y, [], false, "deco", {"list": list, "open": false, "way": 0, "last": -1, "flat": true})
 	plate["draw"] = func(c, q): Pix.spr(c, "star_plate", q["pos"] + Vector2(0, 26), 3, 1 if q["open"] else 0)
 
 

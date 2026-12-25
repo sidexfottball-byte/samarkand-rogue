@@ -81,6 +81,9 @@ static func _right(goal: float, y: float, most := 2600) -> bool:
 		if g.hero.roll_t > 0.0:
 			_tick()
 			continue
+		if g.Lines.on(g.hero) or g.parkour.lines.any(func(l): return absf(l["a"].y - g.hero.pos.y) < 14.0 and absf(l["a"].x - g.hero.pos.x) < 34.0):
+			_walk_line(p, y)
+			continue
 		var edge := p.x
 		if g.hero.ride == null:
 			while edge < p.x + 1.2 and not _pit(edge, y):
@@ -112,6 +115,22 @@ static func _right(goal: float, y: float, most := 2600) -> bool:
 			g.inp["move"] = Vector2.ZERO
 			_tick()
 	return false
+
+
+# канат: у маятника ждёт просвета и пробегает, дальше шагом, пока не перестанет качать
+static func _walk_line(p: Vector2, y: float) -> void:
+	g.inp["wall"] = false
+	g.inp["move"] = Vector2.RIGHT
+	if _ever(p.x + 0.15, y) or _ever(p.x + 0.3, y):
+		var stop := p.x + 0.3
+		while _ever(stop, y):
+			stop += 0.1
+		var here: bool = V.danger(g.hero.pos, V.run["t"] + 0.15) != Vector2.INF
+		g.inp["wall"] = _clear(p.x, stop + 0.1, y, 200.0) or _ever(p.x, y)
+		if not g.inp["wall"] and not here:
+			g.inp["move"] = Vector2.ZERO
+	_tick()
+	g.inp["wall"] = false
 
 
 static func _push(from: Vector2, dir: Vector2, cells: int) -> void:

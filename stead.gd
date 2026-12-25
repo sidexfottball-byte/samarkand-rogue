@@ -36,14 +36,19 @@ static func clean_bed(b) -> Dictionary:
 	return {"crop": crop, "grow": clampi(int(b.get("grow", 0)), 0, 99), "dry": clampi(int(b.get("dry", 0)), 0, 99), "watered": int(b.get("watered", 0)), "rot": bool(b.get("rot", false))}
 
 
-# есть ли такая постройка хоть на одном своём участке
+# где вор хозяин: логово и свои участки
+static func homes(g) -> Array:
+	return [Y(g).Burrow.lot] + Y(g).own(g)
+
+
+# есть ли такая постройка в логове или хоть на одном своём участке
 static func has(g, id: String) -> bool:
-	return Y(g).own(g).any(func(l): return Y(g).has(l, id))
+	return homes(g).any(func(l): return Y(g).has(l, id))
 
 
 static func count(g, id: String) -> int:
 	var n := 0
-	for l in Y(g).own(g):
+	for l in homes(g):
 		n += Y(g).count(l, id)
 	return n
 
@@ -68,7 +73,7 @@ static func beds(g) -> Array:
 
 # можно ли разобрать: из загона сперва уводят зверей
 static func keeps(g, lot: Dictionary, id: String) -> String:
-	if id == "trough" and count(g, "trough") <= 1 and g.pen.size() > 1:
+	if g.mode != "lair" and id == "trough" and count(g, "trough") <= 1 and g.pen.size() > 1:
 		return "Сначала пристрой зверей"
 	return ""
 
@@ -131,7 +136,8 @@ static func objects(g, lot: Dictionary) -> Array:
 				out.append(_trough(g, at))
 				if _order(lot, k, "trough") == 0:
 					for i in g.pen.size():
-						g.pen[i]["with"] = false       # кто в загоне, тот отдыхает
+						if g.mode != "lair":
+							g.pen[i]["with"] = false       # кто в загоне, тот отдыхает; из логова зверь уйдёт вместе с вором
 						out.append(den.beast(g, i, animal_at(g, lot, k, i)))
 			"rack":
 				out.append(den.kit_rack(g, at))
@@ -163,6 +169,10 @@ static func objects(g, lot: Dictionary) -> Array:
 					var o: Dictionary = g.museum.item(g, row[i], at + Vector2((i - 1) * 15, 0))
 					o["r"] = 50.0
 					out.append(o)
+	if g.mode == "lair":
+		for o in out:
+			o["r"] = float(o.get("r", REACH))
+		return out
 	g.Yard.Land.objects(g, lot, out)
 	if g.net.den.on(g):
 		g.net.den.objects(g, out, false)
@@ -177,7 +187,7 @@ static func _put(o: Dictionary, at: Vector2) -> Dictionary:
 
 # лечь в свою кровать. Пока во дворе чужие, не спится
 static func _rest(g) -> bool:
-	if g.enemies.any(func(e): return not e.dead and not g._is_civ(e) and e.state == "chase"):
+	if g.mode == "play" and g.enemies.any(func(e): return not e.dead and not g._is_civ(e) and e.state == "chase"):
 		g._lair_say("Не до сна: во дворе чужие.")
 		return false
 	g._sleep()

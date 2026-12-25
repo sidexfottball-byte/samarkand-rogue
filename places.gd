@@ -341,6 +341,7 @@ static func _observatory(g) -> void:
 	var dials := []
 	for k in 3:
 		var d := _use(g, "dial", 26.0 + 6.0 * k, 8.4, g._circ(24), "Повернуть круг", _turn)
+		d["flat"] = true          # диск лежит на полу: вора не закрывает
 		d["k"] = k
 		d["sign"] = (int(secret[k]) + 1 + luck.randi() % 3) % 4
 		d["want"] = secret[k]

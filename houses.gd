@@ -21,7 +21,7 @@ const Bath := preload("res://bath.gd")
 const Vaults := preload("res://vaults.gd")
 const Bosses := preload("res://bosses.gd")
 
-const NAMES := {"poor": "Дом бедняка", "upper": "Дом с балаханой", "rich": "Дом богача", "tea": "Чайхана", "bath": "Баня", "mine": "Твой двор", "site": "Стройка", "ruin": "Разбитый дом", "guild": "Дом гильдии воров", "roofs": "Крыши Трущоб", "vault": "Старый лаз", "boss": "Зал"}
+const NAMES := {"poor": "Дом бедняка", "upper": "Дом с балаханой", "rich": "Дом богача", "tea": "Чайхана", "bath": "Баня", "mine": "Твоя лавка", "site": "Стройка", "ruin": "Разбитый дом", "guild": "Дом гильдии воров", "roofs": "Крыши Трущоб", "vault": "Старый лаз", "boss": "Зал"}
 # вид дома может задать фасад (city.gd: kind, door): тогда снаружи и внутри одно и то же, а дверь уже нарисована
 const LOOKS := {"poor": "poor", "balahana": "upper", "town": "upper", "rich": "rich", "tea": "tea", "bath": "bath"}
 const DOORS := {"poor": "door_poor", "rich": "door_rich", "tea": "door_tea", "bath": "door_bath"}
@@ -310,7 +310,7 @@ func enter(g, d: Dictionary, by_roof := false) -> void:
 		run[k] = g.light_mat.get_shader_parameter(k)
 	# мелочь улицы откладываем как есть: на выходе она вернётся без пересчёта
 	run["kept"] = []
-	for q in [[g.air, ["shade", "birds", "patches", "fruit_trees", "marks", "rows"]], [g.front, ["list"]], [g.folk, ["kids", "tea", "steam", "walkers"]], [g.streets, ["doors", "ladders", "event_time"]]]:
+	for q in [[g.air, ["shade", "birds", "patches", "fruit_trees", "marks", "rows"]], [g.folk, ["kids", "tea", "steam", "walkers"]], [g.streets, ["doors", "ladders", "event_time"]]]:
 		for f in q[1]:
 			var was = q[0].get(f)
 			run["kept"].append([q[0], f, was])

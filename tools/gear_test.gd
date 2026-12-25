@@ -10,7 +10,7 @@ static func run(g) -> bool:
 	g.clothes_own=[]
 	g.worn={"body":"","head":""}
 	g.dress.on="thief"      # сюжетные проверки до этой могли переодеть вора
-	g.bank=670
+	g.bank=1340
 	var h=g.hero
 	h.weapon=null
 	h.blade_on=""

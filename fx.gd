@@ -7,6 +7,7 @@ const TS := 48.0
 const PX := 1.5
 const Pix := preload("res://pix.gd")
 const Opt := preload("res://options.gd")
+const Glory := preload("res://glory.gd")
 var game = null                      # чья сцена: ставит step
 var smear = preload("res://smear.gd").new()      # толстые дуги махов
 const CAP := 240                    # частиц в слое, не больше
@@ -493,6 +494,7 @@ func hit(g, e, dmg: int, dir: Vector2) -> void:
 			shot("boom_s", 0, at - dir * 6.0, 0.22)
 			embers(at, 8, Color("ffb84a"), 160.0, 0.4, 20.0, dir * 200.0)
 			puff(at + dir * 16.0, dir * 90.0, 0.5, Color(SMOKE, 0.6), false)
+	Glory.hit(g, e, dmg, dir)
 	# из кого что летит
 	match e.job.get("kind", ""):
 		"bones":

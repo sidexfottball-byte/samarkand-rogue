@@ -13,6 +13,7 @@ var net
 var got := {}                  # куски письма, что собираем: вид -> [всего, {номер: кусок}]
 var last := {}                 # двор -> отпечаток, о котором друг уже знает
 var last_all := 0
+var base_was := ""
 var t := 0.0
 var swiped: Array = []         # что стянул у друга за этот заход
 var alarm := 0.0               # мою лавку грабят
@@ -27,6 +28,7 @@ func drop() -> void:
 	got = {}
 	last = {}
 	last_all = 0
+	base_was = ""
 	swiped = []
 	alarm = 0.0
 
@@ -73,7 +75,7 @@ func tick(g, dt: float) -> void:
 		return
 	t = 0.7
 	if net.role == net.HOST:
-		var d := {"lots": g.Yard.lots, "shared": g.Yard.shared, "ruins": g.Works.ruins, "res": g.Yard.wards.get(net.friend_name, {})}
+		var d := {"lots": g.Yard.lots, "shared": g.Yard.shared, "ruins": g.Works.ruins, "res": g.Yard.wards.get(net.friend_name, {}), "base": g.Yard.Burrow.data()}
 		var raw := JSON.stringify(d)
 		if raw.hash() != last_all:
 			last_all = raw.hash()
@@ -168,6 +170,9 @@ func _on_state(g, d: Dictionary) -> bool:
 			out.append(l)                 # купил, а хозяин ещё не знает
 	g.Yard.lots = out
 	g.Yard.shared = bool(d.get("shared", false))
+	if d.get("base") is Dictionary and JSON.stringify(d["base"]) != base_was:
+		base_was = JSON.stringify(d["base"])
+		g.Yard.Burrow.restore(d["base"])      # логово хозяина, каким он его выкопал и обставил
 	if first and d.get("res") is Dictionary:
 		for r in g.Yard.res:
 			g.Yard.res[r] = clampi(int(d["res"].get(r, 0)), 0, 9999)

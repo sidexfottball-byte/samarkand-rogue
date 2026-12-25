@@ -49,7 +49,9 @@ static func paint(im: Image, lvl) -> void:
 		var luck := F.h(r.position.x, r.position.y, 521)
 		c.x += int((F.h(r.position.y, r.position.x, 522) - 0.5) * (r.size.x - 60)) if r.size.x > 64 else 0
 		if r.size.x >= 64 and r.size.y >= 64 and luck < (0.46 if lvl.look in ["shahizinda", "registan"] else 0.34):
-			dome(im, c, mini(mini(c.x - r.position.x, r.end.x - c.x) - 3, 12 + int(luck * 34.0)), look[2], look[3], lvl.season == 3)
+			var wide := mini(mini(c.x - r.position.x, r.end.x - c.x) - 3, 12 + int(luck * 34.0))
+			_seat(im, c, wide, r.end.x - 4)
+			dome(im, c, wide, look[2], look[3], lvl.season == 3)
 		elif luck > 0.90 and r.size.y >= 64 and _open_above(lvl, r.end.x - 16, r.end.y - 14):
 			minaret(im, Vector2i(r.end.x - 16, r.end.y - 14), 70, look[0], look[2], lvl.season == 3)
 	_haze(im, lvl)
@@ -156,6 +158,15 @@ static func _house(im: Image, r: Rect2i, look: Array, n: int, snow: bool) -> voi
 			for k in 8:
 				F.box(im, x + 9 + k % 4 * 5, y + 9 + k / 4 * 4, 4, 3, F.tone(F.WOOD, 0.1 - 0.1 * (k % 2)))
 				F.px(im, x + 10 + k % 4 * 5, y + 10 + k / 4 * 4, F.tone(F.WOOD, 0.5))
+
+
+# тень у основания: купол стоит на крыше, а не висит над ней
+static func _seat(im: Image, at: Vector2i, r: int, edge: int) -> void:
+	var drum := maxi(6, r / 2)
+	for y in range(at.y - drum + 2, at.y + 2):
+		for x in range(at.x - r - 1, mini(at.x + r + 7, edge)):
+			if x >= 0 and y >= 0 and x < im.get_width() and y < im.get_height():
+				im.set_pixel(x, y, F.tone(im.get_pixel(x, y), -0.5))
 
 
 # ребристый купол на барабане с поясом изразцов, блик и золотой полумесяц

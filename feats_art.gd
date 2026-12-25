@@ -275,7 +275,7 @@ static func hold(g, hand: Vector2) -> bool:
 static func hold_left(g, front: bool) -> void:
 	var h = g.hero
 	var w: String = Feats.id(g)
-	if not w in BOTH or h.torch == 2 or h.dead or h.atk_t > 0.0 or h.steal != null or h.pick != null or h.carry != null or g.houses.bare() or Feats.charging(g):
+	if not w in BOTH or h.torch == 2 or h.dead or h.atk_t > 0.0 or h.steal != null or h.pick != null or h.carry != null or g.houses.bare() or Feats.charging(g) or g.Ward.shown(g):
 		return
 	var palm: Array = Combos.left(g)
 	if palm.is_empty() or palm[1] != front:

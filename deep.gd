@@ -11,6 +11,10 @@ const Foes := preload("res://deep_foes.gd")
 const Fool := preload("res://fool.gd")
 const Golem := preload("res://golem.gd")
 const Parkour := preload("res://parkour.gd")
+const DeepMap := preload("res://deep_map.gd")
+const Unstick := preload("res://unstick.gd")
+const Gorge := preload("res://gorge.gd")
+const Glory := preload("res://glory.gd")
 const WELL := Vector2(56.4, 23.0)
 const MID := [Vector2i(11, 11), Vector2i(32, 11), Vector2i(53, 11), Vector2i(11, 32), Vector2i(32, 32), Vector2i(53, 32)]
 const ROADS := [[0, 1, 2, 5, 4, 3], [3, 4, 5, 2, 1, 0], [2, 1, 0, 3, 4, 5], [5, 4, 3, 0, 1, 2], [0, 3, 4, 1, 2, 5], [3, 0, 1, 4, 5, 2], [2, 5, 4, 1, 0, 3], [5, 2, 1, 4, 3, 0]]
@@ -41,6 +45,7 @@ func enter(g) -> void:
 	if g.town == null:
 		return
 	g.town.finish_work()
+	g.Way.arrived()
 	var h = g.hero
 	for i in h.inv.size():
 		h.inv[i]["took"] = i + 1      # по этой метке узнаём, что из городского съели внизу
@@ -144,8 +149,6 @@ func _open(g) -> void:
 		_furnish(g, r)
 	g.net.deep.reap(g)
 	_place_hero(g, lvl.start_pos * TS)
-	g.front.fill(g)
-	g.front.list.clear()
 	g.air.setup(g)
 	g.puddles.fill()
 	g.streets.arrive(g)
@@ -235,9 +238,9 @@ func _furnish(g, r: Dictionary) -> void:
 # провал, следы на стене и клад на том берегу
 func _leap(g, r: Dictionary) -> void:
 	r["step"] = "open"
-	var how := 0 if not g.net.deep.wall_wise(g) else randi() % 2
+	var how: int = [0, 2][randi() % 2] if not g.net.deep.wall_wise(g) else randi() % 3      # 2 — канат
 	var c: Vector2 = g.parkour.build(g, r, Parkour.free_side(r), randf() < 0.5, how)
-	Places._chest(g, c.x, c.y, "Сундук за провалом", 40 + 16 * floor_n, 2)
+	Places._chest(g, c.x, c.y, "Сундук за провалом", 40 + 16 * floor_n, 2)["spill"] = 2
 	if how == 1 or randf() < 0.5:
 		Tricks.iron(g, c.x - 0.2, c.y + 0.6)
 
@@ -273,7 +276,7 @@ func _shape(g, b: Rect2i, c: Vector2) -> void:
 
 
 func _treasure(g, c: Vector2, rich: int) -> void:
-	Places._chest(g, c.x, c.y - 2.2, "Сундук" if rich < 3 else ("Клад марида" if floor_n % 6 == 0 else "Клад дэва"), 26 + 12 * floor_n * rich, 1 + rich)
+	Places._chest(g, c.x, c.y - 2.2, "Сундук" if rich < 3 else ("Клад марида" if floor_n % 6 == 0 else "Клад дэва"), 26 + 12 * floor_n * rich, 1 + rich)["spill"] = rich
 	Places._loot(g, "coinpile", c.x - 1.6, c.y - 1.8, "Старые динары", 12 + 5 * floor_n, 0.6)
 	if randf() < 0.6 or rich > 2:
 		Tricks.iron(g, c.x + 1.7, c.y - 1.7)
@@ -289,6 +292,7 @@ func update(g, dt: float) -> void:
 	g.runes.update(g, dt)
 	var h = g.hero
 	var t: Vector2 = h.pos / TS
+	DeepMap.step(g)
 	for r in rooms:
 		var b: Rect2i = r["box"]
 		r["t"] += dt
@@ -308,7 +312,9 @@ func update(g, dt: float) -> void:
 							g.fx.arrive(g, f[0], f[1])
 					r["marks"] = []
 			"fight":
-				var left: Array = r["foes"].filter(func(e): return not e.dead and not e.job.get("tame", false))
+				if not g.foreign:
+					Unstick.room(g, r, dt)
+				var left: Array = Unstick.left(r["foes"])
 				# последние кости без хозяев рассыпаются
 				if not left.is_empty() and left.all(func(e): return e.job.get("step", "") == "bones"):
 					for e in left:
@@ -322,6 +328,8 @@ func update(g, dt: float) -> void:
 						g.net.deep.win(g, r)
 	g.enemies = g.enemies.filter(func(e): return not e.gone)
 	for e in g.enemies:
+		if e.job.get("boss", false):
+			Glory.meet(g, e, "МАРИД" if e.job["kind"] == "marid" else "ДЭВ")
 		if e.job.get("big", false):
 			e.stun = minf(e.stun, 0.1)      # дэва камнем не оглушить: он сам врежется
 	_sparks(g, dt)
@@ -343,6 +351,8 @@ func _bars(g, r: Dictionary) -> void:
 
 
 func _wave(g, r: Dictionary) -> void:
+	if Gorge.fits(g, r):
+		g.gorge.start(g, r)
 	r["step"] = "spawn"
 	r["t"] = 0.0
 	r["marks"] = []
@@ -387,7 +397,10 @@ func _win(g, r: Dictionary) -> void:
 	if g.hero.hp < g.hero.max_hp and not g.hero.dead:
 		g.hero.hp += 1               # передышка: за чистую комнату одно сердце
 		g._float("+1", g.hero.pos + Vector2(-8, -110), Color("ff9a9a"))
+	if not boss and randf() < 0.35:      # кто-то нёс с собой еду
+		g.Spoils.food(g, (c + Vector2(1.4, -1.6)) * TS, ["non", "samsa", "grapes", "melon"][randi() % 4])
 	if boss:
+		g.Goals.dev = true
 		_treasure(g, c, 3)
 		g.runes.drop(g, (c + Vector2(-3.0, -1.2)) * TS)
 		Places._use(g, "rope", c.x + 5.8, c.y - 1.0, [], "Подняться наверх", func(gm, _p): leave(gm))
@@ -472,11 +485,9 @@ func leave(g) -> void:
 	g.streets.settle(g)
 	g.air.setup(g)
 	g.puddles.fill()
-	g.front.fill(g)
 	town.watch("trees", g.air, "fruit_trees", func(t, q): return town._close(t, q, 1.2))
 	town.watch("shade", g.air, "shade", func(r, q): return town._close(r.position, q, 1.2))
 	town.watch("birds", g.air, "birds", func(b, q): return town._close(b.p, q, 1.2))
-	town.watch("front", g.front, "list", func(f, q): return town._close(f[0], q, 1.2))
 	g.folk.clear(g)
 	for c in town.cells:
 		c["lit"] = false
@@ -550,6 +561,8 @@ func _draw_bar(_g, c: CanvasItem, p: Dictionary) -> void:
 
 
 func draw_low(g, c: CanvasItem) -> void:
+	if not g.gorge.on:
+		Glory.mist(g, c)
 	for b in blasts:
 		c.draw_circle(b["pos"], 60.0, Color(1.0, 0.24, 0.14, 0.26))
 		c.draw_circle(b["pos"], 60.0 * b["t"] / FUSE, Color(1.0, 0.3, 0.12, 0.42))

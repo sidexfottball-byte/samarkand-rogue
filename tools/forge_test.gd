@@ -78,6 +78,7 @@ static func run(g) -> String:
 					ok.call("кадр %s %s" % [k, an], im.get_used_rect().size.x > 12 and im.get_used_rect().size.y > 8)
 	# ковка: все свои вещи и закалка
 	var S = g.smithy
+	g.Talents.points = 20      # закалка дома стоит ещё и талантов
 	S.restore({"iron": 120, "plan": true})
 	var need := 0
 	for r in S.LIST:

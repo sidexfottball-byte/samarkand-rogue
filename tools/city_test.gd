@@ -481,7 +481,7 @@ static func _day() -> void:
 			_tick()
 			if cop.state == "chase":
 				break
-		_say("chased_inside", cop.state == "chase", cop.state)
+		_say("chased_inside", cop.state == "suspicious" and cop.pos.distance_to(g.hero.pos) < 160.0 and not g.wanted, cop.state)      # чужого прогоняют, но не бьют (witness.gd)
 	_fresh()
 	_put(g.town.cell_of("home")["start"] * TS)
 	_say("street_free", not g._trespass() and g._is_day())

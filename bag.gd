@@ -25,17 +25,20 @@ const PANEL_BOX = Rect2(160,88,960,546)
 const GLYPHS = [
 	[Vector2(-13,6), Vector2(-13,-3), Vector2(-8,-10), Vector2(8,-10), Vector2(13,-3), Vector2(13,6), Vector2(-13,6), Vector2(-13,1), Vector2(13,1)],
 	[Vector2(-5,-10), Vector2(-11,-9), Vector2(-15,-4), Vector2(-10,1), Vector2(-8,-1), Vector2(-8,12), Vector2(8,12), Vector2(8,-1), Vector2(10,1), Vector2(15,-4), Vector2(11,-9), Vector2(5,-10), Vector2(0,-6), Vector2(-5,-10)],
-	[Vector2(-10,-11), Vector2(10,-11), Vector2(10,12), Vector2(2,12), Vector2(0,0), Vector2(-2,12), Vector2(-10,12), Vector2(-10,-11), Vector2(-10,-7), Vector2(10,-7)],
-	[Vector2(-13,-10), Vector2(-5,-10), Vector2(-5,5), Vector2(-2,6), Vector2(-2,11), Vector2(-13,11), Vector2(-13,-10), Vector2(2,-10), Vector2(10,-10), Vector2(10,5), Vector2(13,6), Vector2(13,11), Vector2(2,11), Vector2(2,-10)]
+	[Vector2(-11,13), Vector2(-11,-5), Vector2(-7,-10), Vector2(-4,-10), Vector2(-4,-14), Vector2(4,-14), Vector2(4,-10), Vector2(7,-10), Vector2(11,-5), Vector2(11,13), Vector2(-11,13), Vector2(-11,1), Vector2(11,1), Vector2(4,1), Vector2(4,6), Vector2(-4,6), Vector2(-4,1)],
+	[Vector2(-14,-2), Vector2(14,-2), Vector2(11,6), Vector2(5,10), Vector2(-5,10), Vector2(-11,6), Vector2(-14,-2), Vector2(-9,-6), Vector2(0,-9), Vector2(9,-6), Vector2(14,-2)]
 ]
 
 const Runes := preload("res://rune_page.gd")
+const Carry := preload("res://carry.gd")      # перетаскивание, рюкзак, одежда при себе
 var runes_on := false        # в инвентаре открыта страница рун
 var open := ""           # "" | "inv" | "pause" | "map"
 const Chart := preload("res://chart.gd")
+const DeepMap := preload("res://deep_map.gd")     # карта яруса подземелья
 static var PLACES := Chart.places()     # места на карте: id, название, середина
 var sel := 0
 var _click := false
+var _rclick := false
 var _pause_level := 0.0
 var _pause_mouse := Vector2.INF
 var _inventory_page := 0
@@ -66,19 +69,21 @@ func entries(g) -> Array:
 	var h = g.hero
 	var out := [{"k": "kit", "spr": g.WEAPONS[g.KITS[g.kit]["wid"]]["spr"], "name": g.KITS[g.kit]["name"], "on": (h.weapon == null or h.holster) and h.blade_on == ""}]
 	if h.weapon != null:
-		out.append({"k": "hand", "spr": g.WEAPONS[h.weapon["id"]]["spr"], "name": g.WEAPONS[h.weapon["id"]]["name"], "on": not h.holster and h.blade_on == "", "dur": h.weapon["dur"]})
+		out.append({"k": "hand", "spr": g.WEAPONS[h.weapon["id"]]["spr"], "name": g.WEAPONS[h.weapon["id"]]["name"], "on": not h.holster and h.blade_on == "", "ref": h.weapon, "dur": h.weapon["dur"], "mine": g.runes.mine(g, h.weapon["id"])})
 	for b in h.blades:
 		out.append({"k": "blade", "id": b, "spr": g.WEAPONS[b]["spr"], "name": g.BLADES[b]["name"], "on": h.blade_on == b})
 	for i in h.inv.size():
 		var it: Dictionary = h.inv[i]
 		if it["k"] == "weapon":
-			out.append({"k": "weapon", "i": i, "spr": g.WEAPONS[it["id"]]["spr"], "name": g.WEAPONS[it["id"]]["name"], "on": false, "dur": it["dur"]})
+			out.append({"k": "weapon", "i": i, "ref": it, "spr": g.WEAPONS[it["id"]]["spr"], "name": g.WEAPONS[it["id"]]["name"], "on": false, "dur": it["dur"], "mine": g.runes.mine(g, it["id"])})
 		else:
-			out.append({"k": "food", "i": i, "good": it["id"], "name": g.GOODS[it["id"]]["name"], "on": false})
+			out.append({"k": "food", "i": i, "ref": it, "good": it["id"], "name": g.GOODS[it["id"]]["name"], "on": false})
 	for i in h.bag.size():
 		var loot: Dictionary = h.bag[i]
 		var gid: String = loot["id"]
-		out.append({"k": "loot", "i": i, "good": gid, "name": g.GOODS[gid]["name"], "from": str(loot.get("from", "")), "on": false})
+		out.append({"k": "loot", "i": i, "ref": loot, "good": gid, "name": g.GOODS[gid]["name"], "from": str(loot.get("from", "")), "on": false})
+	for id in Carry.spare(g):
+		out.append({"k": "cloth", "id": id, "name": g.CLOTHES[id]["name"], "on": false})
 	return out
 
 
@@ -110,7 +115,11 @@ func use(g, e: Dictionary) -> void:
 			h.holster = false
 			h.blade_on = ""
 			if old != null:
-				store_weapon(g, old)
+				# место освободилось только что: прежнее ложится всегда, даже в переполненную сумку
+				var back: Dictionary = old.duplicate(true)
+				back["k"] = "weapon"
+				back["src"] = old.get("src", "")
+				h.inv.append(back)
 		"food":
 			var f: Dictionary = h.inv[e["i"]]
 			h.inv.remove_at(e["i"])
@@ -143,7 +152,7 @@ func _drop_selected(g, entry: Dictionary) -> bool:
 
 # куртка с карманами вмещает больше
 func room(g) -> int:
-	return CAP + (g.Suits.POCKETS if g._wearing("pocket") else 0)
+	return CAP + Carry.up * Carry.MORE + (g.Suits.POCKETS if g.Suits.on(g) == "pocket" else 0)
 
 
 func store_weapon(g, w: Dictionary) -> bool:
@@ -179,9 +188,13 @@ func _inventory_layout(list: Array) -> Dictionary:
 	for i in list.size():
 		if i != weapon:
 			grid.append(i)
-	var page_max: int = maxi(0, grid.size() - 1) / INV_CELLS
+	var put := Carry.arrange(list, weapon)
+	var last: int = put["at"].size()
+	for n in put["at"]:
+		last = maxi(last, n)
+	var page_max: int = last / INV_CELLS
 	var page := clampi(_inventory_page, 0, page_max)
-	return {"weapon": weapon, "grid": grid, "offset": page * INV_CELLS, "page": page, "page_max": page_max}
+	return {"weapon": weapon, "grid": grid, "offset": page * INV_CELLS, "page": page, "page_max": page_max, "at": put["at"], "meal": put["meal"]}
 
 
 func scroll_inventory(direction: int, mouse: Vector2) -> void:
@@ -192,11 +205,9 @@ func scroll_inventory(direction: int, mouse: Vector2) -> void:
 func _hovered_inventory(layout: Dictionary, mouse: Vector2) -> int:
 	if INV_WEAPON_BOX.has_point(mouse):
 		return layout["weapon"]
-	var grid: Array = layout["grid"]
-	var offset: int = layout["offset"]
 	for i in INV_CELLS:
 		if _inventory_slot(i).has_point(mouse):
-			return grid[i+offset] if i+offset < grid.size() else -1
+			return layout["at"].get(i + int(layout["offset"]), -1)
 	return -1
 
 
@@ -290,7 +301,15 @@ func update(g, dt: float) -> bool:
 	var h = g.hero
 	var lmb := Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT)
 	var click := lmb and not _click
+	var freed := _click and not lmb
 	_click = lmb
+	var rmb := Input.is_mouse_button_pressed(MOUSE_BUTTON_RIGHT)
+	var rclick := rmb and not _rclick
+	_rclick = rmb
+	if open != "inv":
+		Carry.held = {}
+		Runes.hold = {}
+	Carry.told_t = maxf(0.0, Carry.told_t - dt)
 	var trading: bool = g.mode == "play" and (h.trade != null or h.sell != null)
 	# Торговец может закрыть окно сам. Не превращаем кнопку, уже удержанную
 	# над вкладкой, в удар после такого закрытия. Новый клик остаётся обычным.
@@ -364,7 +383,7 @@ func update(g, dt: float) -> bool:
 		return true
 	if is_game_paused():
 		return _pause_frame(g, dt, click, true)
-	if open == "" and g.mode == "play" and g.town != null and g.streets.place == "street" and not trading and h.pick == null and not h.dead and g.inp.get("map", false):
+	if open == "" and g.mode == "play" and (DeepMap.here(g) or g.town != null and g.streets.place == "street") and not trading and h.pick == null and not h.dead and g.inp.get("map", false):
 		open_map(g)
 		return true
 	if open == "":
@@ -378,7 +397,8 @@ func update(g, dt: float) -> bool:
 			return true
 		g.inp["map"] = false
 		var previous := sel
-		_update_map(g, mouse, click)
+		if not DeepMap.here(g):
+			_update_map(g, mouse, click)
 		if open == "map":
 			_tick_map_motion(dt, previous)
 		return open != ""
@@ -393,24 +413,29 @@ func update(g, dt: float) -> bool:
 		_inventory_page = clampi(_inventory_page + _inventory_wheel, 0, layout["page_max"])
 		layout = _inventory_layout(list)
 	_inventory_wheel = 0
-	if Runes.input(self, g, mouse, click or use_item):
+	if g._jp(KEY_BACKSPACE):
+		Carry.Lesson.skip()
+	var act := use_item
+	if runes_on:
+		act = act or rclick
+		if click and not Runes.grab(g, mouse):
+			act = true
+		if freed and Runes.let_go(g, mouse):
+			act = true
+	elif click and Runes.HEADS[1].has_point(mouse):
+		act = true
+	if Runes.input(self, g, mouse, act):
+		Carry.held = {}
 		return true
-	var hover := _hovered_inventory(layout, mouse)
-	sel = hover
-	if hover < 0:
-		return true
-	if click and Input.is_key_pressed(KEY_SHIFT):
-		# Быстро надеть только снаряжение; еда и добыча не попадают в обычное действие.
-		if list[hover]["k"] in ["kit", "hand", "blade", "weapon"]:
-			use(g, list[hover])
-		return true
-	if drop:
-		_drop_selected(g, list[hover])
-		return true
-	if use_item or click:
-		use(g, list[hover])
+	sel = _hovered_inventory(layout, mouse)
+	Carry.frame(self, g, mouse, {"press": click, "release": freed, "shift": Input.is_key_pressed(KEY_SHIFT), "use": use_item or rclick, "drop": drop})
 	return true
 
+
+# после перестановки: дома запись сразу, на вылазке обычным порядком
+func _keep(g) -> void:
+	if g.mode == "lair":
+		g._save()
 
 func open_map(g) -> void:
 	open = "map"
@@ -463,6 +488,18 @@ func _update_map(g, mouse: Vector2, click: bool) -> void:
 	_map_prev_down = prev_pressed
 	_map_next_down = next_pressed
 	# Неподвижный курсор не перебивает клавиатуру. Анимация не меняет старые зоны.
+	if click and g.mode == "play" and g.convoy.here == "":
+		var s: Dictionary = g.Way.hit(mouse)
+		if not s.is_empty():
+			g.Way.choose(g, s)
+			g._sfx("ui_ok", null, 0.0)
+			open = ""
+			_consume_modal_input(g, click)
+			return
+	if click and g.mode == "play" and g.town != null and g.Goals.BOX.has_point(mouse):
+		g.Goals.turn(g)
+		g._sfx("ui_move", null, 0.0)
+		return
 	if mouse != _map_mouse or click:
 		for i in PLACES.size():
 			if Chart.box(i).has_point(mouse):
@@ -480,6 +517,8 @@ func _update_map(g, mouse: Vector2, click: bool) -> void:
 					_consume_modal_input(g, click)
 				return
 			g.town.mark = "" if g.town.mark == id else id
+			g.Way.pin = {}
+			g.Way.used = true
 			g._sfx("ui_ok", null, 0.0)
 			open = ""
 			_consume_modal_input(g, click)
@@ -491,12 +530,10 @@ func _update_map(g, mouse: Vector2, click: bool) -> void:
 		open = ""
 
 
-func _draw_map(g, c) -> void:
-	var font := ThemeDB.fallback_font
+# лист бумаги в рамке: общий для города и подземелья
+func _draw_sheet(c) -> void:
 	var paper := Rect2(216, 116, 848, 473)
-	var ink := Color("3b3028")
 	var edge := Color("a88857")
-	var quilt := Color("8ba69a")
 	_inv_bevel(c, Rect2(195,60,890,574), 17, Color("101b20"), COPPER)
 	_inv_bevel(c, Rect2(202,67,876,560), 13, Color.TRANSPARENT, Color("385758"))
 	_inv_bevel(c, paper.grow(3), 9, Color("785b42"), edge)
@@ -522,6 +559,11 @@ func _draw_map(g, c) -> void:
 		_inv_diamond(c, Vector2(x,89),4,SAND)
 	c.draw_line(Vector2(230,89),Vector2(434,89),Color("385758"))
 	c.draw_line(Vector2(846,89),Vector2(1050,89),Color("385758"))
+
+
+func _draw_map(g, c) -> void:
+	var quilt := Color("8ba69a")
+	_draw_sheet(c)
 	_map_heading(c, "САМАРКАНД" if g.convoy.here == "" else "КУДА ЕХАТЬ?", 105)
 	var dl: Array = g._dests()
 	Chart.draw(g, c, PLACES, sel, dl)
@@ -603,7 +645,10 @@ func draw(g, c) -> void:
 			var zoom := lerpf(0.965, 1.0, entering)
 			var offset := Vector2(640,350)*(1.0-zoom)+Vector2(0,14.0*(1.0-entering))
 			c.draw_set_transform(offset, 0.0, Vector2(zoom, zoom))
-		_draw_map(g, c)
+		if DeepMap.here(g):
+			DeepMap.draw(g, self, c)
+		else:
+			_draw_map(g, c)
 		if _map_reveal < 1.0:
 			c.draw_set_transform(Vector2.ZERO)
 		return
@@ -636,14 +681,16 @@ func _inv_bevel(c, box: Rect2, ch: float, color: Color, edge: Color):
 	pts.append(pts[0])
 	c.draw_polyline(pts,edge,1.0,true)
 
-func _inv_gear(c, i: int, pos: Vector2, name: String, clothes := ""):
+func _inv_gear(c, i: int, pos: Vector2, name: String, clothes := "", full := false, hot := false):
 	var box := Rect2(pos-Vector2(29,29),Vector2(58,58))
-	_inv_bevel(c, box,5,SLOT,STROKE)
+	_inv_bevel(c, box,5,SLOT,GLAZE if hot else STROKE)
 	_inv_line(c, box.position+Vector2(7,4), box.position+Vector2(51,4), Color("254147"))
 	var pts := PackedVector2Array()
 	for v in GLYPHS[i]:
 		pts.append(pos+v)
-	if clothes == "":
+	if full:
+		pass
+	elif clothes == "":
 		c.draw_polyline(pts,Color("638586"),2.0,true)
 	else:
 		Pix.spr_center(c, "c_"+clothes, pos, 2)
@@ -662,8 +709,7 @@ func _draw_inventory(g, c) -> void:
 	var layout := _inventory_layout(list)
 	var grid: Array = layout["grid"]
 	var offset: int = layout["offset"]
-	var visual_sel := _hovered_inventory(layout, g.get_viewport().get_mouse_position())
-	var selected: Dictionary = list[visual_sel] if visual_sel >= 0 and visual_sel < list.size() else {}
+	var mouse: Vector2 = g.get_viewport().get_mouse_position()
 	c.draw_rect(Rect2(0,0,1280,720),Color(0.013,0.023,0.03,0.64))
 	_inv_bevel(c, PANEL_BOX.grow(6),16,Color(0.01,0.02,0.02,0.62),Color(0.02,0.03,0.03,0.0))
 	_inv_bevel(c, PANEL_BOX,15,PANEL,COPPER)
@@ -695,15 +741,14 @@ func _draw_inventory(g, c) -> void:
 	_inv_diamond(c, Vector2(344,246),4.0,GLAZE)
 	Pix.shadow(c,Vector2(344,427),43.0,0.8)
 	g._spr_rig_on(c,g._hero_style(),PI/2.0,"idle",0,Vector2(344,428),6)
-	_inv_gear(c, 0,Vector2(234,274),"Голова",str(g.worn.get("head","")))
-	_inv_gear(c, 1,Vector2(234,377),"Корпус",str(g.worn.get("body","")))
-	_inv_gear(c, 2,Vector2(454,274),"Ноги")
-	_inv_gear(c, 3,Vector2(454,377),"Обувь")
+	Carry.draw_slots(self, g, c, list, layout, mouse)
 	var weapon_box := INV_WEAPON_BOX
 	var weapon: Dictionary = list[layout["weapon"]]
-	_inv_bevel(c, weapon_box,5,SLOT,GLAZE if visual_sel == layout["weapon"] and not grid.is_empty() else STROKE)
+	_inv_bevel(c, weapon_box,5,SLOT,GLAZE if weapon_box.has_point(mouse) else STROKE)
 	_inv_line(c, weapon_box.position+Vector2(8,4),weapon_box.position+Vector2(150,4),Color("254147"))
-	_inv_item_weapon(c, weapon, Vector2(302,503), -PI/8.0, 52.0)
+	if not Carry.same(Carry.held, weapon):
+		_inv_item_weapon(c, weapon, Vector2(302,503), -PI/8.0, 52.0)
+	Carry.bar(g, c, weapon, weapon_box)
 	_inv_label(c, Vector2(356,481),"Оружие",12,MUTED)
 	_inv_label(c, Vector2(356,507),weapon["name"],17,IVORY,62.0)
 	_inv_label(c, Vector2(213,554),g.hero_name,20,SAND,262,HORIZONTAL_ALIGNMENT_CENTER)
@@ -714,39 +759,30 @@ func _draw_inventory(g, c) -> void:
 	for i in INV_CELLS:
 		var box := _inventory_slot(i)
 		var pos := box.position
-		var grid_slot := offset+i
-		var index: int = grid[grid_slot] if grid_slot < grid.size() else -1
+		var index: int = layout["at"].get(offset + i, -1)
 		var e: Dictionary = list[index] if index >= 0 else {}
-		var chosen := index >= 0 and index == visual_sel
+		var chosen: bool = box.has_point(mouse)
 		_inv_bevel(c, box,4,Color("243e42") if chosen else SLOT,GLAZE if chosen else STROKE)
 		_inv_line(c, pos+Vector2(7,4),pos+Vector2(71,4),Color("547a75") if chosen else Color("294249"))
-		if e.is_empty():
+		if e.is_empty() or Carry.same(Carry.held, e):
 			_inv_diamond(c, box.get_center(),1.5,Color("365153"))
 			continue
-		var mid := box.get_center()
-		if e.has("good"):
-			var goods: Dictionary = g.GOODS[e["good"]]
-			Pix.spr_center(c,goods["spr"],mid,3)
-			if e["k"]=="loot":
-				_inv_diamond(c, pos+Vector2(67,11),3.5,SAND)
-		else:
-			_inv_item_weapon(c, e, mid+Vector2(-16,15), -PI/4.0, 62.0)
-		if e.has("dur"):
-			_inv_label(c, pos+Vector2(8,55),str(e["dur"]),15,MUTED)
+		Carry.icon(self, g, c, e, box.get_center())
+		if e["k"]=="loot":
+			_inv_diamond(c, pos+Vector2(67,11),3.5,SAND)
+		if e.get("mine", false):
+			_inv_label(c, pos+Vector2(8,58),"своё",13,SAND)
+		Carry.bar(g, c, e, box)
 	var item_box := Rect2(536,533,533,45)
 	_inv_bevel(c, item_box,5,INSET,STROKE)
-	if grid.is_empty():
-		_inv_label(c, Vector2(552,561),"Пусто",17,MUTED)
-	elif selected.is_empty():
-		pass
-	elif selected["k"] == "loot":
-		_inv_diamond(c, Vector2(551,555),4,SAND)
-		_inv_label(c, Vector2(564,561),selected["name"],18,IVORY,176.0)
-		_inv_label(c, Vector2(746,561),"Добыча",14,SAND)
-		_inv_label(c, Vector2(823,561),selected["from"],15,MUTED,228,HORIZONTAL_ALIGNMENT_RIGHT)
-	else:
-		_inv_label(c, Vector2(552,561),selected["name"],18,IVORY,436.0)
+	Carry.draw_info(self, g, c, list, layout, mouse)
 	_inv_line(c, Vector2(196,589),Vector2(1084,589),Color("344a48"))
 	Pix.spr_center(c,"coin",Vector2(206,609),2)
 	_inv_label(c, Vector2(223,615),"Монеты %d" % g.hero.coins,15,SAND,114.0)
 	_inv_label(c, Vector2(342,615),"Лепёшки псу %d" % g.hero.treats,15,MUTED,220.0)
+	var cell: Rect2 = Rect2()
+	for n in layout["at"]:
+		if n >= offset and n < offset + INV_CELLS and list[layout["at"][n]]["k"] != "loot" and cell.size == Vector2.ZERO:
+			cell = _inventory_slot(n - offset)
+	Carry.Lesson.draw(self, g, c, list, layout, {"move": [cell], "arm": [Carry.ARM], "eat": [Carry.MEAL, Carry.THIEF], "runes": [Runes.HEADS[1]]})
+	Carry.draw_held(self, g, c, list, mouse)

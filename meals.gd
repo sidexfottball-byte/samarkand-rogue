@@ -273,6 +273,10 @@ static func bite(g) -> bool:
 	if it == null or not it in h.inv:
 		it = null
 		for q in h.inv:
+			if q["k"] == "food" and q.get("pin", false):      # из ячейки «Еда» в сумке
+				it = q
+	if it == null:
+		for q in h.inv:
 			if q["k"] == "food" and (it == null or bool(it.get("bad", false)) and not bool(q.get("bad", false)) or bool(it.get("bad", false)) == bool(q.get("bad", false)) and g.GOODS[q["id"]]["fill"] > g.GOODS[it["id"]]["fill"]):
 				it = q
 	if it == null:

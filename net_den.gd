@@ -105,11 +105,10 @@ func on_ask(g, l) -> bool:
 				return false
 			var u: Dictionary = g.UPGRADES[n]
 			var cost: int = g._up_cost(u["id"])
-			if cost < 0 or g.bank < cost:
+			if cost < 0 or not g.Talents.pay(cost):
 				return true
-			g.bank -= cost
 			g.up[u["id"]] = g._up(u["id"]) + 1
-			_news(g, "%s купил в логово: %s." % [net.friend_name, String(u["name"]).to_lower()])
+			_news(g, "%s потратил общие таланты: %s." % [net.friend_name, String(u["name"]).to_lower()])
 		Ask.KIT:
 			if n >= g.KIT_ORDER.size():
 				return false
@@ -195,6 +194,9 @@ func _state(g) -> PackedByteArray:
 	s.put_u32(clampi(g.bank, 0, 1000000))
 	for u in g.UPGRADES:
 		s.put_u8(g._up(u["id"]))
+	s.put_u16(g.Talents.points)
+	for id in g.Suits.KINDS:
+		s.put_u8(g.Talents.lv(id))
 	s.put_u32(_mask(g.KIT_ORDER, g.kits_own))
 	s.put_u32(_mask(g.CLOTHES.keys(), g.clothes_own))
 	var ids: Array = g.museum.ITEMS.map(func(it): return it[0])
@@ -222,6 +224,10 @@ func on_den(g, l) -> bool:
 	var ups := {}
 	for u in g.UPGRADES:
 		ups[u["id"]] = mini(l.u8(), u["costs"].size())
+	var stars: int = l.u16()
+	var suits := {}
+	for id in g.Suits.KINDS:
+		suits[id] = mini(l.u8(), g.Talents.TOP)
 	var kits := _pick(g.KIT_ORDER, l.u32())
 	var clothes := _pick(g.CLOTHES.keys(), l.u32())
 	var ids: Array = g.museum.ITEMS.map(func(it): return it[0])
@@ -233,6 +239,8 @@ func on_den(g, l) -> bool:
 		return false
 	g.bank = money
 	g.up = ups
+	g.Talents.points = stars
+	g.Talents.armor = suits
 	g.kits_own = kits
 	if not g.kit in kits:
 		g.kit = "sling"
@@ -288,8 +296,8 @@ func objects(g, out: Array, home := true) -> void:
 			o["fail"] = "Здесь решает хозяин"
 			for k in ["alt", "sell", "sell_price", "sale_item", "cover", "price", "keep"]:
 				o.erase(k)
-		elif kind == "upgrade" and int(o["price"]) >= 0:
-			o["act"] = func(): return _buy(g, Ask.UP, g.UPGRADES.map(func(u): return u["id"]).find(o["id"]), int(o["price"]))
+		elif kind == "upgrade" and int(o["stars"]) > 0:
+			o["act"] = func(): return _learn(g, g.UPGRADES.map(func(u): return u["id"]).find(o["id"]), int(o["stars"]))
 		elif kind == "kit" and int(o["price"]) >= 0:
 			o["act"] = func(): return _buy(g, Ask.KIT, g.KIT_ORDER.find(o["id"]), int(o["price"]))
 		elif kind == "cloth":
@@ -303,6 +311,14 @@ func _buy(g, what: int, n: int, price: int) -> bool:
 		return false
 	g.bank -= price        # тут же поправит письмо хозяина
 	_ask(what, n)
+	return true
+
+
+# таланты в общем логове тоже общие
+func _learn(g, n: int, stars: int) -> bool:
+	if not g.Talents.pay(stars):
+		return false
+	_ask(Ask.UP, n)
 	return true
 
 

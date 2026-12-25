@@ -238,7 +238,7 @@ static func left(g, p: Dictionary) -> void:
 			e.cyc = 5.0
 			e.jump = 0.45
 			g._float("Ай! Вор в тюке!", e.pos + Vector2(-70, -100), Color("ff6a5a"))
-			g._alarm(h_pos(g), 9.0)
+			g._alarm(h_pos(g), 9.0, e)
 
 
 static func h_pos(g) -> Vector2:

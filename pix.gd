@@ -1419,6 +1419,17 @@ static func _make(name: String, frame: int) -> Image:
 			_r(i, 3, 11, 9, 1, Color("3a2616"))
 			_p(i, 10, 9, Color("8a5a30"))
 			return _outline(_shade(i))
+		"ic_speed":
+			# сапог с крылом
+			var i := _img(12, 12)
+			_r(i, 4, 1, 4, 8, Color("a8482e"))
+			_r(i, 4, 8, 7, 3, Color("a8482e"))
+			_r(i, 5, 2, 1, 6, Color("d8744a"))
+			_r(i, 4, 1, 4, 1, Color("f2c230"))
+			_r(i, 4, 11, 8, 1, Color("3a2616"))
+			for k in 3:
+				_r(i, k, 3 + k * 2, 4 - k, 1, Color("f2f6fa"))
+			return _outline(_shade(i))
 		"ic_wind":
 			# пояс канатоходца: концы кушака летят по ветру
 			var i := _img(12, 12)
@@ -1690,7 +1701,10 @@ static func weapon(c: CanvasItem, name: String, pos: Vector2, ang: float, s: int
 
 
 static var _blot: ImageTexture
+static var bare := false            # в ущелье дэва тени лежат на полу отдельно (gorge.gd)
 static func shadow(c: CanvasItem, pos: Vector2, rx: float, a: float = 0.4) -> void:
+	if bare:
+		return
 	# мягкая тень из трёх слоёв, запечённых в одну картинку: круги по одному тормозили людные места
 	if _blot == null:
 		var im := Image.create(128, 128, false, Image.FORMAT_RGBA8)
@@ -1708,6 +1722,8 @@ static func shadow(c: CanvasItem, pos: Vector2, rx: float, a: float = 0.4) -> vo
 
 # Длинная тень от высоких предметов: свет идёт от факелов на северной стене, тень падает на юг.
 static func cast_shadow(c: CanvasItem, pos: Vector2, w: float, length: float, a: float = 0.42) -> void:
+	if bare:
+		return
 	var dark := Color(0.02, 0.01, 0.06, a)
 	var clear := Color(0.02, 0.01, 0.06, 0.0)
 	c.draw_polygon(PackedVector2Array([pos + Vector2(-w * 0.5, -2), pos + Vector2(w * 0.5, -2), pos + Vector2(w * 0.5 + length * 0.18, length), pos + Vector2(-w * 0.5 + length * 0.18, length)]), PackedColorArray([dark, dark, clear, clear]))

@@ -134,7 +134,7 @@ func _picks_friend(g, e) -> bool:
 
 # насколько вор на глазах и есть ли за что его ловить
 func _worry(g, e) -> float:
-	if g._is_day() and not e.gang and not g.wanted and not g._crime_now() and not g._trespass():
+	if (g._is_day() or g.Witness.law(g)) and not e.gang and not g.wanted and not g._crime_now() and not g._trespass():
 		return 0.0
 	if g.Robe.fooled(g, e):
 		return 0.0

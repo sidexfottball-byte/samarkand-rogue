@@ -11,6 +11,7 @@ extends RefCounted
 # DUST: что летит с дуги — клубы пыли, камешки, искры и их цвет.
 const Combos := preload("res://combos.gd")
 const Arcs := preload("res://rune_arcs.gd")
+const Glory := preload("res://glory.gd")
 const PX := 1.5
 const POOL := 26
 const SOLID := 0.095                # столько дуга цельная
@@ -81,6 +82,7 @@ const LOOK := {
 	"flame": ["fff2c0", "ff9a38", "a02c20", "a02c20", 21.0, 0.0, 0.0, {"trait": 6, "gem": "ffe08a"}],
 	"flame_blue": ["f0ffff", "5ac8f4", "1f4a9a", "1f4a9a", 21.0, 0.0, 0.0, {"trait": 6, "gem": "d8fff0"}],
 	"bones": ["f2ffff", "8fd0e4", "2f5f8a", "5a7a8a", 27.0, 0.0, 0.0, {"trait": 6, "gem": "d8fff0"}],
+	"gold": ["fffbe0", "ffc83c", "c8641c", "c8641c", 15.0, 0.0, 0.0, {"grain": FINE}],      # золото за любым клинком (glory.gd)
 	# хвосты за тем, что летит
 	"arrow": ["fff2d8", "c89a64", "7a4a2c", "7a4a2c", 7.0, 0.0, 0.0, {"grain": FINE}],
 	"bolt": ["e0fff8", "6fd0c4", "2a6a74", "2a6a74", 9.0, 0.0, 0.0, {"grain": FINE}],
@@ -125,6 +127,7 @@ func hero(g, w: Dictionary, spin: bool) -> void:
 	var h = g.hero
 	rune = Arcs.which(g, turn + 1)
 	_hero(g, w, spin)
+	Glory.trail(g, self, w, spin)
 	if rune != "":
 		Arcs.sign(g, rune, float(w["range"]))
 	rune = ""
@@ -299,7 +302,7 @@ func _start(g, who, kind: String, mode: int, reach: float, a: float, span: float
 		m.set_shader_parameter(["rim", "body", "deep", "haft"][k], Color(q[k]) if paint.a <= 0.0 else [paint.lightened(0.45), paint, paint.darkened(0.35), paint][k])
 	# супер-удары и снаряды вора красит та же руна
 	var by := rune
-	if by == "" and mode in [0, 1, 3, 7] and not kind in ["wave", "boot", "fist"] and (is_same(who, g.hero) or who is Dictionary and str(who.get("own", "")) == "hero"):
+	if by == "" and mode in [0, 1, 3, 7] and not kind in ["wave", "boot", "fist", "gold"] and (is_same(who, g.hero) or who is Dictionary and str(who.get("own", "")) == "hero"):
 		by = Arcs.which(g, turn)
 	if by != "" and mode in [0, 1, 3, 7]:      # и волна пыли под рубящим ударом тоже в цвет
 		var ink := Arcs.tones(by, q)

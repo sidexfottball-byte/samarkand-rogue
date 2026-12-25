@@ -2,7 +2,8 @@ extends RefCounted
 # Лавка во дворе вора: товар с прилавков покупают прохожие. Торгует сам вор, пока он во дворе, или нанятый работник.
 # Пока вора нет, продажи считаются по часам города, а он во дворе — покупатели приходят ногами.
 # Слава от 0 до 100: честная цена и чистый товар поднимают, дорогая и краденое, которое узнали, роняют.
-# Работник: дешёвый подворовывает, с поручителем почти нет. Пропажу видно в книге; после заката можно пройти за ним до тайника.
+# Люди лавки — в crew.gd: продавец (здесь он «man»), сторож и зазывала.
+# Продавец: дешёвый подворовывает, с поручителем почти нет. Пропажу видно в книге; после заката можно пройти за ним до тайника.
 const TS := 48.0
 const Bosses := preload("res://bosses.gd")
 const Pix := preload("res://pix.gd")
@@ -10,6 +11,7 @@ const Talk := preload("res://talk.gd")
 const Fest := preload("res://fest.gd")
 const Strangers := preload("res://strangers.gd")
 const Places := preload("res://places.gd")
+const Crew := preload("res://crew.gd")
 # людно ли тут и что за публика
 const FLOW := {"bazaar": 1.6, "registan": 1.5, "rich": 1.1, "bibi": 1.2, "caravan": 1.2, "mahalla": 1.0, "home": 1.0, "shahizinda": 1.0, "gur": 0.9, "craft": 0.9, "observatory": 0.8, "koksaray": 0.8, "village": 0.6, "slums": 0.7, "oldgrave": 0.5}
 const PURSE := {"rich": 1.2, "registan": 1.12, "bazaar": 1.05, "village": 0.9, "slums": 0.85, "oldgrave": 0.9}
@@ -34,7 +36,7 @@ static var sneak = null             # работник, что крадётся 
 
 
 static func fresh() -> Dictionary:
-	return {"goods": [], "till": 0, "rate": 1, "rep": 40.0, "t": -1.0, "man": {}, "book": [], "sold": 0, "earned": 0, "due": 0, "tax_day": 0, "order": {}, "raid": {}, "wary": 0, "best": 0, "week": 0, "nights": 0}
+	return {"goods": [], "till": 0, "rate": 1, "rep": 40.0, "t": -1.0, "man": {}, "crew": {}, "book": [], "sold": 0, "earned": 0, "due": 0, "tax_day": 0, "order": {}, "raid": {}, "wary": 0, "best": 0, "week": 0, "nights": 0}
 
 
 static func restore(d) -> Dictionary:
@@ -52,6 +54,7 @@ static func restore(d) -> Dictionary:
 		s["called"] = -1
 		s["goods"] = _goods(s["goods"])
 		s["man"] = _hand(s["man"])
+		s["crew"] = Crew.clean(s["crew"])
 		var all: Dictionary = _wares()
 		var o: Dictionary = s["order"]
 		if not all.has(str(o.get("id", ""))) or not o.has_all(["who", "pay", "till"]):
@@ -80,6 +83,7 @@ static func _hand(m: Dictionary) -> Dictionary:
 	if not m.has_all(["nm", "style", "wage", "sly"]) or not MEN.any(func(q): return q[1] == str(m["style"])):
 		return {}
 	var out := {"nm": String(str(m["nm"])).left(20), "style": String(m["style"]), "wage": clampi(int(m["wage"]), 1, 99), "sly": clampf(float(m["sly"]), 0.0, 9.0), "bond": bool(m.get("bond", false)), "took": int(m.get("took", 0)), "walk": int(m.get("walk", -1))}
+	out["lv"] = clampi(int(m.get("lv", 0 if out["wage"] <= 8 else (1 if out["wage"] <= 16 else 2))), 0, 2)
 	var st = m.get("stash", {})
 	if st is Dictionary:
 		out["stash"] = {"goods": _goods(st.get("goods", [])), "coins": maxi(0, int(st.get("coins", 0)))}
@@ -189,7 +193,7 @@ static func gap(g, lot: Dictionary) -> float:
 		k *= 1.1
 	if Fest.today(g) != "":
 		k *= 1.3
-	k *= g.net.yard.share(g, lot)
+	k *= Crew.flow(lot) * g.net.yard.share(g, lot)
 	return GAP / maxf(0.1, k)
 
 
@@ -259,7 +263,7 @@ static func _trade(g, lot: Dictionary, a: float, b: float, home: bool) -> void:
 	while t < b and n < 60 and not s["goods"].is_empty():
 		if sunny(g, t):
 			n += 1
-			if randf() < float(RATES[s["rate"]][2]):
+			if randf() < float(RATES[s["rate"]][2]) * Crew.eager(lot):
 				sell(g, lot, randi() % mini(s["goods"].size(), maxi(1, slots(lot))))
 		t += step
 
@@ -303,6 +307,7 @@ static func _day(g, lot: Dictionary, day: int) -> void:
 		s["last_week"] = int(s["week"])
 		s["week"] = 0
 	_wage(g, lot)
+	Crew.wages(g, lot)
 	# налог: эмир берёт с выручки; после финала трон пуст и брать некому
 	if day - int(s["tax_day"]) >= TAX_EVERY and not g._story_seen("end_throne") and not g._story_seen("end_road"):
 		s["tax_day"] = day
@@ -343,8 +348,8 @@ static func _wage(g, lot: Dictionary) -> void:
 		note(g, lot, "%s ушёл: платить нечем" % m["nm"])
 		s["man"] = {}
 		return
-	# рука тянется к кассе: чаще, когда хозяин в зиндане; пёс во дворе отучает
-	var sly: float = float(m["sly"]) * (1.7 if jailed else 1.0) * (0.5 if int(lot["dog"]) > 0 else 1.0)
+	# рука тянется к кассе: чаще, когда хозяин в зиндане; пёс и сторож отучают
+	var sly: float = float(m["sly"]) * (1.7 if jailed else 1.0) * (0.5 if int(lot["dog"]) > 0 else 1.0) * (0.7 if Crew.lv(lot, "guard") >= 0 else 1.0)
 	if randf() < sly:
 		steal(g, lot)
 
@@ -385,7 +390,7 @@ static func _night(g, lot: Dictionary, home: bool, fresh_now: bool) -> void:
 		kind = "bandits"
 	elif int(s["nights"]) > 5 and randf() < 0.06:
 		kind = "calf"
-	if kind == "":
+	if kind == "" or Crew.holds(g, lot, kind):
 		return
 	raid(g, lot, kind, home, fresh_now and not g.net.den.on(g))
 
@@ -573,6 +578,7 @@ static func arrive(g, lot: Dictionary) -> void:
 	live_raid = {}
 	next_t = 4.0
 	var s: Dictionary = lot["shop"]
+	Crew.arrive(g, lot)
 	if not s["raid"].is_empty():
 		var kind: String = s["raid"]["kind"]
 		_storm(g, lot, kind)
@@ -588,11 +594,11 @@ static func arrive(g, lot: Dictionary) -> void:
 
 
 # место перед прилавком, куда встанет человек
-static func _front(g, lot: Dictionary) -> Vector2:
+static func _front(g, lot: Dictionary, sides := [Vector2i.DOWN, Vector2i.LEFT, Vector2i.RIGHT, Vector2i.UP]) -> Vector2:
 	var list: Array = lot["blocks"].keys().filter(func(k): return g_yard().whole(lot, k) and lot["blocks"][k][0] in ["counter", "shelf"])
 	list.shuffle()
 	for k in list:
-		for d: Vector2i in [Vector2i.DOWN, Vector2i.LEFT, Vector2i.RIGHT, Vector2i.UP]:
+		for d: Vector2i in sides:
 			var c: Vector2i = g_yard().cell(k) + d
 			var t: Vector2i = g_yard().org(g) + c
 			if g_yard().inside(lot, c) and g.lvl.is_floor(t.x, t.y) and not g.lvl.astar.is_point_solid(t):
@@ -604,11 +610,14 @@ static func _front(g, lot: Dictionary) -> Vector2:
 
 static func _clerk(g, lot: Dictionary) -> void:
 	var m: Dictionary = lot["shop"]["man"]
-	var at := _front(g, lot)
+	var at := _front(g, lot, [Vector2i.UP])      # за прилавком
+	if at == Vector2.INF:
+		at = _front(g, lot)
 	if at == Vector2.INF:
 		at = g_yard().foot(g, g_yard().GATE) + Vector2(60, -60)
 	var e = Strangers._man(g, m["style"], at.x / TS, at.y / TS, func(_g, _e, _dt): pass, {"clerk": true})
 	e.nm = m["nm"]
+	Crew.point(g, e, "Продавец %s" % m["nm"], func(gm): Crew.menu(gm, gm.Yard.here(gm), "man"))
 
 
 static func clerk(g):
@@ -666,7 +675,7 @@ static func _shopper(g, e, dt: float) -> void:
 			var s: Dictionary = lot["shop"]
 			if s["goods"].is_empty():
 				return
-			if randf() > float(RATES[s["rate"]][2]):
+			if randf() > float(RATES[s["rate"]][2]) * Crew.eager(lot):
 				g._float(["Дорого!", "Я подумаю.", "На базаре дешевле."][randi() % 3], e.pos + Vector2(-40, -100), Color("ffd0b0"))
 				return
 			var i: int = randi() % mini(s["goods"].size(), maxi(1, slots(lot)))
@@ -751,6 +760,18 @@ static func menu(g, lot: Dictionary) -> void:
 	Talk.open(g, clerk(g), "Лавка" if lot["shop"]["man"].is_empty() else String(lot["shop"]["man"]["nm"]), "merchant" if lot["shop"]["man"].is_empty() else lot["shop"]["man"]["style"], m["line"], m["opts"])
 
 
+# забрать выручку: у прилавка или прямо из кассы
+static func cash(g, lot: Dictionary) -> int:
+	var n := int(lot["shop"]["till"])
+	if n > 0:
+		g.hero.coins += n
+		lot["shop"]["till"] = 0
+		g._sfx("coins", null, 0.0)
+		g._fx_coins(g.hero.pos)
+		g._float("+%d" % n, g.hero.pos + Vector2(-12, -100), Color("f4d03f"))
+	return n
+
+
 static func _main(g, lot: Dictionary) -> Dictionary:
 	var s: Dictionary = lot["shop"]
 	var n: int = g.hero.bag.size()
@@ -760,16 +781,13 @@ static func _main(g, lot: Dictionary) -> Dictionary:
 			stow(g, lot)
 			return _main(g, lot)})
 	opts.append({"t": "Забрать выручку", "sub": "%d" % int(s["till"]), "act": func():
-		g.hero.coins += int(s["till"])
-		if int(s["till"]) > 0:
-			g._sfx("coins", null, 0.0)
-		s["till"] = 0
+		cash(g, lot)
 		return _main(g, lot)})
 	opts.append({"t": "Цены: %s" % RATES[s["rate"]][0], "act": func():
 		s["rate"] = (int(s["rate"]) + 1) % 3
 		return _main(g, lot)})
 	opts.append({"t": "Книга лавки", "act": func(): return _book(g, lot)})
-	opts.append({"t": "Работник: " + ("нанять" if s["man"].is_empty() else String(s["man"]["nm"])), "act": func(): return _staff(g, lot)})
+	opts.append({"t": "Работники", "sub": "%d из 3" % (s["crew"].size() + (0 if s["man"].is_empty() else 1)), "act": func(): return Crew.staff(g, lot)})
 	if int(s["due"]) > 0:
 		opts.append({"t": "Заплатить подать", "sub": "%d" % int(s["due"]), "act": func():
 			var no := pay_tax(g, lot)
@@ -786,7 +804,7 @@ static func _main(g, lot: Dictionary) -> Dictionary:
 	if hot > 0:
 		line += " Свежего краденого %d: его могут узнать ещё %s." % [hot, g._days(HOT)]
 	if s["man"].is_empty():
-		line += " Без работника торговля идёт, только пока ты здесь."
+		line += " Без продавца торговля идёт, только пока ты здесь."
 	return {"line": line, "opts": opts}
 
 
@@ -830,7 +848,7 @@ static func hands(g, lot: Dictionary) -> Array:
 	var from := r.randi() % MEN.size()
 	for k in 3:
 		var who: Array = MEN[(from + k * 3) % MEN.size()]
-		out.append({"nm": who[0], "style": who[1], "wage": [6, 12, 22][k], "sly": [0.42, 0.18, 0.03][k], "bond": k == 2})
+		out.append({"nm": who[0], "style": who[1], "wage": [6, 12, 22][k], "sly": [0.42, 0.18, 0.03][k], "bond": k == 2, "lv": k})
 	return out
 
 
@@ -844,13 +862,13 @@ static func _staff(g, lot: Dictionary) -> Dictionary:
 				s["man"] = w
 				if g._is_day() and clerk(g) == null:
 					_clerk(g, lot)
-				note(g, lot, "нанят работник: %s" % w["nm"])
+				note(g, lot, "нанят продавец: %s" % w["nm"])
 				g._save()
 				var back := _main(g, lot)
 				back["line"] = "%s: «Не подведу, хозяин.»" % w["nm"]
 				return back})
 		opts.append(_back(g, lot))
-		return {"line": "Сегодня работу ищут трое. Дешёвый бывает нечист на руку, а за дорогого ручается мулла квартала.", "opts": opts}
+		return {"line": "Дешёвый бывает нечист на руку и продаёт хуже. За дорогого ручается мулла квартала, и товар у него уходит быстрее.", "opts": opts}
 	var opts := []
 	if m.has("proof"):
 		opts.append({"t": "Верни всё и убирайся", "act": func(): return _judge(g, lot, "out")})

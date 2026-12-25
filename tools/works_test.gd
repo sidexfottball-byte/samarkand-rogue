@@ -89,7 +89,7 @@ static func run(g) -> String:
 		men[0].pos = h.pos + Vector2(-90, 0)
 		men[0].face = 0.0
 		K._pile(g, piles[0])
-		ok.call("не заметили", g.ever_chase and g.wanted, [g._los(men[0].pos, h.pos), g._hero_hidden()])
+		ok.call("не заметили", g.ever_chase and not (g.Witness.runs.is_empty() and g.Witness.cries.is_empty()), [g._los(men[0].pos, h.pos), g._hero_hidden()])
 	K._pile(g, piles[0])
 	var n: int = Y.load_n()
 	K._pile(g, piles[0])

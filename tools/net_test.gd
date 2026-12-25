@@ -506,7 +506,10 @@ func _men_guest() -> void:
 	var list := _guards("koksaray")
 	var a = list[0]
 	_ok("puppets", await _until(func(): return g.net.men.is_puppet(a), 5.0))
+	# просто чужого стража прогоняет, гонится за вором с руками в чужом добре (witness.gd)
+	g.hero.steal = {"kind": "prop", "obj": g._prop("pot", 0, 0, []), "t": 60.0, "total": 60.0}
 	_ok("chases_me", await _until(func(): return a.state == "chase" and not a.far, 15.0), [a.state, a.far])
+	g.hero.steal = null
 	_ok("hits_me", await _until(func(): return int(g.stat["hits"]) > 0, 15.0), a.pos.distance_to(g.hero.pos))
 	_ok("hunted", g.menu.hunted() and g._music_want() == "mus_chase")
 	await _until(func(): return a.hp == 4, 5.0)
@@ -1202,6 +1205,8 @@ func _yard_host() -> void:
 	var d := _yard_door("mahalla")
 	_ok("купил", Y._buy(g, d) == "" and Y.lots.size() == 1 and Y.lots[0]["own"] == "", Y.lots.size())
 	Y.lots[0]["land"] = Y.Land.OLD.duplicate()
+	Y.lots[0]["blocks"] = {}      # готовую лавку убираем: тут свои места
+	Y.lots[0]["shop"]["crew"] = {"guard": {"nm": "Норбек", "style": "smith", "lv": 2, "wage": 18}}
 	for r in Y.res:
 		Y.res[r] = 90
 	g.hero.pos = d["at"] + Vector2(0, 20)
@@ -1252,12 +1257,14 @@ func _yard_guest() -> void:
 	if Y.lots.is_empty():
 		return
 	var lot: Dictionary = Y.lots[0]
+	_ok("сторож друга виден", lot["shop"]["crew"].get("guard", {}).get("lv", -1) == 2, lot["shop"]["crew"])
 	_ok("не мой", lot["own"] == "" and not g.net.yard.mine(g, lot))
-	g.own_purse = 600
+	g.own_purse = 1600
 	g.hero.coins = 100
 	var d := _yard_door("bazaar")
 	_ok("купил", Y._buy(g, d) == "" and Y.lots.size() == 2 and Y.lots[1]["own"] == "Тимур" and g.own_purse < 600, [Y.lots.size(), g.own_purse])
 	Y.lots[1]["land"] = Y.Land.OLD.duplicate()
+	Y.lots[1]["blocks"] = {}
 	Y.res["wood"] = 50
 	g.hero.pos = d["at"] + Vector2(0, 20)
 	g.houses.enter(g, d)

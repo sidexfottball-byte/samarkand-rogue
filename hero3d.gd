@@ -170,6 +170,9 @@ static func _citizen(who: String, dir: String, anim: String, f: int) -> Array:
 	anim = anim.trim_prefix("upper_").trim_prefix("feet_")
 	var smooth := anim.begins_with("smooth_")
 	anim = anim.trim_prefix("smooth_")
+	var step: String = WALKS[anim][0] if WALKS.has(anim) else anim
+	if who in ["watch", "archer", "shield", "captain"] and not Crowd.HAND[who].has(step) and Crowd.HAND["guard"].has(step):
+		who = "guard"         # такого движения этому стражу не сняли: берём у пешего
 	var moves: Dictionary = Crowd.HAND[who]
 	if WALKS.has(anim):
 		f = f % 4 * int(WALKS[anim][1])

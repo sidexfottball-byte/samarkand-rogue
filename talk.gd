@@ -40,7 +40,7 @@ static func update(g, dt: float) -> void:
 	var h = g.hero
 	on["t"] += dt
 	var e = on["e"]
-	if h.dead or h.hurt_t > 0.0 or g.mode != "play" or e != null and (e.dead or e.pos.distance_to(h.pos) > 170.0 or e.state == "flee") or g.inp["move"].length() > 0.4 and on["t"] > 0.25 or g.inp.get("throw", false):
+	if g.mode != "lair" and (h.dead or h.hurt_t > 0.0 or g.mode != "play") or e != null and (e.dead or e.pos.distance_to(h.pos) > 170.0 or e.state == "flee") or g.inp["move"].length() > 0.4 and on["t"] > 0.25 or g.inp.get("throw", false):
 		close()
 		return
 	var opts: Array = on["opts"]
@@ -61,13 +61,19 @@ static func update(g, dt: float) -> void:
 			g._sfx("ui_move", null, -10.0)
 	if g.inp["interact"] and on["t"] > 0.15:
 		pick = on["sel"]
-	for k in ["interact", "attack", "roll", "cover", "haggle", "steal2"]:
+	for k in ["interact", "attack", "roll", "cover", "haggle", "steal2", "switch"]:
 		g.inp[k] = false
 	g.inp["left_click"] = false
 	g.inp["num"] = 0
 	h.moving = false
 	if pick >= 0:
 		choose(g, pick)
+
+
+# колесо мыши листает ответы, а не оружие
+static func turn(g, way: int) -> void:
+	on["sel"] = posmod(int(on["sel"]) + way, on["opts"].size())
+	g._sfx("ui_move", null, -10.0)
 
 
 static func choose(g, i: int) -> void:

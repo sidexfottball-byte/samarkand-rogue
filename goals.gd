@@ -1,0 +1,167 @@
+extends RefCounted
+# Цели: одна строка под часами и стрелка к месту. Не обязательны: выполнил — монеты и следующая, не хочешь — на карте (M) щёлкни «другая» или убери.
+const TS := 48.0
+const Way := preload("res://way.gd")
+const Vaults := preload("res://vaults.gd")
+const Bosses := preload("res://bosses.gd")
+const LIST := [
+	{"id": "deep", "text": "Спустись в подземелье", "pay": 30},
+	{"id": "rune", "text": "Вставь руну, она в подземелье", "pay": 40},
+	{"id": "dev", "text": "Победи дэва на третьем ярусе", "pay": 80},
+	{"id": "vault:bazaar", "text": "Пройди старый лаз на Базаре", "pay": 60},
+	{"id": "boss:bazaar", "text": "Победи менялу на Базаре", "pay": 80},
+	{"id": "vault:slums", "text": "Пройди старый лаз в Трущобах", "pay": 70},
+	{"id": "boss:slums", "text": "Победи атамана в Трущобах", "pay": 90},
+	{"id": "vault:registan", "text": "Пройди старый лаз на Регистане", "pay": 80},
+	{"id": "boss:registan", "text": "Победи начальника стражи на Регистане", "pay": 100},
+	{"id": "vault:observatory", "text": "Пройди старый лаз в Обсерватории", "pay": 90},
+	{"id": "boss:observatory", "text": "Победи звездочёта в Обсерватории", "pay": 110},
+	{"id": "vault:palace", "text": "Пройди старый лаз во дворце", "pay": 100},
+	{"id": "boss:palace", "text": "Победи Зулмат-бека", "pay": 200},
+]
+const NONE := "none"
+const BOX := Rect2(816, 494, 232, 66)      # на карте, справа внизу
+
+static var dev := false          # дэв хоть раз побеждён
+static var paid: Array = []      # за что уже заплачено
+static var pick := ""            # выбранная цель; "" — первая невыполненная, NONE — без целей
+static var new := true           # только что загрузились: выполненное раньше не празднуем
+
+
+static func data() -> Dictionary:
+	return {"dev": dev, "paid": paid, "pick": pick}
+
+
+static func restore(d) -> void:
+	dev = false
+	paid = []
+	pick = ""
+	new = true
+	if d is Dictionary:
+		dev = bool(d.get("dev", false))
+		pick = str(d.get("pick", ""))
+		if pick != NONE and find(pick).is_empty():
+			pick = ""
+		if d.get("paid") is Array:
+			for id in d["paid"]:
+				if not find(str(id)).is_empty() and not str(id) in paid:
+					paid.append(str(id))
+
+
+static func find(id: String) -> Dictionary:
+	for q in LIST:
+		if q["id"] == id:
+			return q
+	return {}
+
+
+static func done(g, id: String) -> bool:
+	if id in paid:
+		return true
+	match id:
+		"deep": return Way.been
+		"rune": return not g.runes.body.is_empty() or g.runes.arms.values().any(func(a): return not a.is_empty())
+		"dev": return dev
+	var key := id.get_slice(":", 1)
+	if id.begins_with("vault:"):
+		return Vaults.got.has(key)
+	return Bosses.beaten.has(key) or key == "palace" and String(g.story.get("ending", "")) != ""
+
+
+static func left(g) -> Array:
+	return LIST.filter(func(q): return not done(g, q["id"]))
+
+
+static func now(g) -> Dictionary:
+	if pick == NONE:
+		return {}
+	if pick != "" and not done(g, pick):
+		return find(pick)
+	var list := left(g)
+	return list[0] if not list.is_empty() else {}
+
+
+# щелчок на карте: следующая, после последней — без целей, потом снова с первой
+static func turn(g) -> void:
+	var list := left(g)
+	if pick == NONE or list.is_empty():
+		pick = ""
+		return
+	var i := list.find(now(g)) + 1
+	pick = list[i]["id"] if i < list.size() else NONE
+
+
+static func tick(g) -> void:
+	if g.net.swapped or g.foreign or g.lvl.key == "school":
+		return
+	for q in LIST:
+		if q["id"] in paid or not done(g, q["id"]):
+			continue
+		paid.append(q["id"])
+		if new:
+			continue
+		g.hero.coins += int(q["pay"])
+		g._fx_coins(g.hero.pos)
+		g._sfx("good", null, 0.0)
+		g._say("Цель выполнена: +%d" % int(q["pay"]), 4.0)
+	new = false
+	if pick in paid:
+		pick = ""
+
+
+# куда идти
+static func spot(g, q: Dictionary) -> Vector2:
+	var id: String = q["id"]
+	if id in ["deep", "rune", "dev"]:
+		return Way._exact(g, Way.sights()[0])
+	var key := id.get_slice(":", 1)
+	if id.begins_with("vault:"):
+		for s in Way.sights():
+			if s["key"] == key:
+				return Way._exact(g, s)
+	if key == "palace":
+		return g.town.cell_of(key)["start"] * TS
+	for p in g.town.cell_of(key).get("props", []):
+		if p["name"] == "boss_gate":
+			return p["pos"]
+	return (Way.off(key) + Bosses.LIST[key]["at"]) * TS
+
+
+# ---------- вид ----------
+
+static func draw(g, c: CanvasItem, f: Font, y: float) -> float:
+	var q := now(g)
+	if q.is_empty() or g.foreign or g.lvl.key == "school" or g.tutor.current(g) != "":
+		return y
+	var o := Vector2(1240, y - 5)
+	var v := Vector2.ZERO
+	if g.town != null and not g.houses.on:
+		var to: Vector2 = spot(g, q) - g.hero.pos
+		if to.length() > 200.0:
+			v = to.normalized()
+	if v == Vector2.ZERO:
+		c.draw_circle(o, 6.0, Color(0.07, 0.05, 0.05, 0.85))
+		c.draw_circle(o, 4.0, Color("ffcf4a"))
+	else:
+		var n := v.orthogonal()
+		c.draw_colored_polygon(PackedVector2Array([o + v * 13.0, o - v * 9.5 + n * 9.5, o - v * 5.0, o - v * 9.5 - n * 9.5]), Color(0.07, 0.05, 0.05, 0.85))
+		c.draw_colored_polygon(PackedVector2Array([o + v * 9.0, o - v * 6.0 + n * 6.0, o - v * 2.5, o - v * 6.0 - n * 6.0]), Color("ffcf4a"))
+	g._ink(c, f, Vector2(0, y), q["text"], HORIZONTAL_ALIGNMENT_RIGHT, 1222.0, 15, Color("ffcf4a"))
+	return y + 21.0
+
+
+static func draw_map(g, c: CanvasItem) -> void:
+	if g.town == null or g.mode != "play":
+		return
+	var f := ThemeDB.fallback_font
+	var hot := BOX.has_point(g.get_viewport().get_mouse_position())
+	var q := now(g)
+	c.draw_rect(BOX, Color(0.35, 0.2, 0.1, 0.2 if hot else 0.1))
+	c.draw_rect(BOX, Color("8a5a34"), false, 2.0)
+	c.draw_string(f, BOX.position + Vector2(10, 18), "Цель", HORIZONTAL_ALIGNMENT_LEFT, -1, 14, Color("8a5a34"))
+	c.draw_string(f, BOX.position + Vector2(0, 18), "другая" if not q.is_empty() else ("вернуть" if pick == NONE else ""), HORIZONTAL_ALIGNMENT_RIGHT, BOX.size.x - 10.0, 14, Color("a8352f"))
+	c.draw_multiline_string(f, BOX.position + Vector2(10, 38), q["text"] if not q.is_empty() else ("Гуляй как хочешь" if pick == NONE else "Все цели выполнены"), HORIZONTAL_ALIGNMENT_LEFT, BOX.size.x - 20.0, 15, 2, Color("3b3028"))
+	if not q.is_empty():
+		var o: Vector2 = load("res://chart.gd").at(spot(g, q))
+		c.draw_arc(o, 17.0 + 2.0 * sin(Time.get_ticks_msec() * 0.005), 0.0, TAU, 24, Color("3b3028"), 5.0)
+		c.draw_arc(o, 17.0 + 2.0 * sin(Time.get_ticks_msec() * 0.005), 0.0, TAU, 24, Color("ffcf4a"), 3.0)

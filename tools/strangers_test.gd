@@ -272,7 +272,7 @@ static func _kids() -> void:
 	City._tick(3)
 	_ok("wronged", S.foes == g.day_n and S.pals == 0)
 	g.hero.crowd = false
-	City._tick(120)
+	City._tick(240)      # мальчишка сперва набирает воздух
 	_ok("give_away", guard.state == "chase" or guard.dead, guard.state)
 	guard.dead = true
 

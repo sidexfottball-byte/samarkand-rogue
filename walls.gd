@@ -4,6 +4,7 @@ extends RefCounted
 #   Бежишь прямо в стену и держишь ПКМ — взбегает на неё и сальто назад.
 #   Пробел во время бега — прыжок со стены, на другую стену или в проход. ПКМ держишь дальше — побежит и по ней.
 # Кнопку можно зажать заранее, ещё на подходе. Один раз зажал — один заход на стену; прыжок с неё заход продлевает.
+# Перед курсором враг — та же кнопка поднимает блок (ward.gd), стена ждёт.
 # На стене клинки стражи не достают, стрела и великан сбивают вниз.
 const Pix := preload("res://pix.gd")
 const R := 13.0
@@ -45,7 +46,7 @@ static func tick(g, dt: float) -> bool:
 	h.chain_t = maxf(0.0, h.chain_t - dt)
 	if not g.inp.get("wall", false):
 		h.grip = false
-	if not h.grip or h.roll_t > 0.0 or h.atk_t > 0.0 or h.numb_t > 0.0 or h.breath < LEAST or g.hero_drag != null or h.carry != null:
+	if not h.grip or h.ward_on or h.roll_t > 0.0 or h.atk_t > 0.0 or h.numb_t > 0.0 or h.breath < LEAST or g.hero_drag != null or h.carry != null:
 		return false
 	var ways: Array = [g.inp["move"]]
 	if h.chain_t > 0.0:      # сел после прыжка у другой стены: бежит дальше и без клавиш

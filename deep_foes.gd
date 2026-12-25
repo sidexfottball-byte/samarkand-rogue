@@ -12,6 +12,8 @@ const Places := preload("res://places.gd")
 const Mob := preload("res://mob3d.gd")
 const Fool := preload("res://fool.gd")
 const Golem := preload("res://golem.gd")
+const Glory := preload("res://glory.gd")
+static var huge := 1.0               # в ущелье дэв великан, и удары его шире (gorge.gd)
 
 
 static func make(g, kind: String, at: Vector2, floor_n: int):
@@ -218,7 +220,7 @@ static func _marid(g, e, dt: float, to: Vector2) -> void:
 static func _dev(g, e, dt: float, to: Vector2) -> void:
 	var j: Dictionary = e.job
 	var boss: bool = j["boss"]
-	var reach := 125.0 if boss else 84.0
+	var reach := 125.0 * huge if boss else 84.0
 	j["hop"] = float(j.get("hop", 3.0)) - dt
 	match j["step"]:
 		"crouch", "leap", "land": _leap(g, e, dt, to)
@@ -274,7 +276,7 @@ static func _dev(g, e, dt: float, to: Vector2) -> void:
 			e.moving = true
 			if fmod(j["t"], 0.09) < dt:
 				g.fx.stomp(g, e.pos, j["dir"], boss)
-			if to.length() < (56.0 if boss else 42.0):
+			if to.length() < (56.0 * huge if boss else 42.0):
 				_bite(g, e, e.pos)
 			if (e.pos - was).dot(j["dir"]) < way * 0.72:
 				_crash(g, e)
@@ -295,7 +297,7 @@ const SQUAT := 0.65
 const AIM := 0.45                    # с этой секунды место падения не меняется: у вора ещё 0,95 с, чтобы уйти
 const AIR := 0.75
 const WAIT := 1.1                    # после падения приходит в себя
-static func wide(e) -> float: return 112.0 if e.job["boss"] else 76.0
+static func wide(e) -> float: return 112.0 * huge if e.job["boss"] else 76.0
 
 
 # сюда можно упасть: свободный пол, и стены на пути нет
@@ -420,6 +422,7 @@ static func crumble(g, e) -> void:
 		g.Suits.skin(g, e.pos)
 	if e.job["boss"]:
 		g.shake = 1.0
+		Glory.fall(g, e.pos)
 		g._float("Марид побеждён!" if e.job["kind"] == "marid" else "Дэв повержен!", e.pos + Vector2(-80, -200), Color("ffe08a"))
 
 
@@ -450,13 +453,13 @@ static func low(g, e) -> void:
 			if j["step"] == "leap":
 				c.draw_circle(at, r * (0.25 + 0.35 * clampf(j["t"] / AIR, 0.0, 1.0)), Color(0.05, 0.02, 0.08, 0.45))
 		"lift":
-			var r := 125.0 if j["boss"] else 84.0
+			var r := 125.0 * huge if j["boss"] else 84.0
 			c.draw_circle(e.pos, r, Color(1.0, 0.24, 0.14, 0.26))
 			c.draw_circle(e.pos, r * clampf(j["t"] / 0.75, 0.0, 1.0), red)
 			c.draw_arc(e.pos, r, 0.0, TAU, 40, Color("ff8a5a"), 4.0)
 		"aim":
 			var d: Vector2 = j["dir"]
-			var n := d.orthogonal() * (44.0 if j["boss"] else 30.0)
+			var n := d.orthogonal() * (44.0 * huge if j["boss"] else 30.0)
 			var far: Vector2 = e.pos + d * 620.0 * clampf(j["t"] / 0.6, 0.15, 1.0)
 			c.draw_colored_polygon(PackedVector2Array([e.pos + n, e.pos - n, far - n, far + n]), red)
 			c.draw_line(e.pos + n, far + n, Color("ff8a5a"), 4.0)
@@ -515,7 +518,7 @@ static func draw(g, e) -> void:
 				var cast: bool = j["step"] in ["wind", "burn"]
 				if cast:
 					c.draw_circle(at + hang + Vector2(0, -100), 60.0 + 10.0 * sin(g.time * 18.0), Color(0.4, 0.8, 1.0, 0.18))
-				if not Mob.draw(c, "marid", "cast" if cast else "idle", int(g.time * 9.0), at + hang, look, tint):
+				if not Mob.draw(c, "marid", "cast" if cast else "idle", int(g.time * 9.0), at + hang, look, tint, true, 1.4):      # старший джинн во весь зал
 					Pix.spr(c, "marid", at + hang, 4, 1 if cast else 0, left, tint)
 		_:
 			var boss: bool = j["boss"]

@@ -12,12 +12,14 @@ const Talk := preload("res://talk.gd")
 const NEAR := 170.0
 const READ := 4.0            # меньше этого карточка не прочитана: покажем ещё раз
 const LIFE := 16.0
-const REST := 9.0            # тишина между советами
+const REST := 25.0           # тишина между советами
 const HOLD := 0.8
 # тема, клавиши, слова, картинка. Порядок — от срочного и лёгкого к сложному: из двух сразу берём верхний
 const LIST := {
 	"cut": ["КАНАТ", ["E"], "Стража на канате! Обруби его с края, пусть летят вниз.", "rope"],
+	"ward": ["БОЙ", ["ПКМ"], "Держи правую кнопку, глядя на врага: блок. Нажал в миг удара: отбил!", "sword"],
 	"coins": ["ПОГОНЯ", ["Z"], "Брось горсть монет: толпа загородит страже дорогу.", "coin"],
+	"line": ["КАНАТ", ["W A S D"], "Иди прямо на канат. С правой кнопкой бегом, но можно сорваться.", "rope"],
 	"rope": ["КАНАТ", ["A", "D", "ПКМ"], "С правой кнопкой бегом, но можно сорваться. Пробел: спрыгнуть.", "rope"],
 	"tent": ["НАВЕС", ["ПРОБЕЛ"], "Внизу навес: прыгай, он подбросит. Пробел у полотна: ещё дальше.", "tent"],
 	"food": ["ГОЛОД", ["TAB"], "Лепёшки под сердцами тают. Поешь из сумки или купи на базаре.", "non"],
@@ -34,16 +36,17 @@ const LIST := {
 	"vault": ["ЛОВУШКИ", ["ПРОБЕЛ"], "Сначала посмотри, потом иди. Пробел у края: прыжок. Повис: Пробел ещё раз.", "hatch"],
 	"node": ["МАТЕРИАЛ", ["E"], "Из этого строят дом. На себе унесёшь {cap}, с ослом больше.", "b:poplar"],
 	"haul": ["МАТЕРИАЛ", [], "Неси {where}, там он ляжет на склад. Поймают по дороге, отберут.", "b:boards"],
-	"lot": ["СВОЙ ДВОР", ["E"], "Двор продаётся. Здесь встанут твой дом, лавка и огород.", "b:sign"],
+	"lot": ["СВОЯ ЛАВКА", ["E"], "Дом под лавку. Купи, выложи добычу и найми людей.", "b:sign"],
 	"build": ["СТРОЙКА", ["B"], "Это твоя земля. Открой стройку: в разделе 1 лежат готовые комнаты.", "b:face:brick_wall"],
 	"trade": ["ЛАВКА", ["B", "3"], "Поставь прилавок: краденое будут покупать у тебя, и дороже.", "b:counter"],
 	"cook": ["КУХНЯ", ["E"], "Готовь из продуктов: своё блюдо даёт силу. Правая кнопка: другое блюдо.", "b:kazan"],
 	"bed": ["ОГОРОД", ["E"], "Посади, а увидишь каплю над грядкой, полей. Правая кнопка: другие семена.", "b:bed"],
 	"stone": ["РУНЫ", ["E"], "Коснись камня и выбери одну руну из трёх.", "rune_stone"],
 	"seat": ["РУНЫ", ["TAB", "R"], "Руна лежит в мешочке. Открой сумку, нажми R и поставь её в слот.", "rune_ot"],
+	"map": ["КАРТА", ["M"], "Не знаешь, куда идти? Щёлкни на карте по значку, и стрелка доведёт.", "letter"],
 	"smith": ["КУЗНЕЦ", ["E"], "Равшан закаляет оружие: удар сильнее и новое место под руну.", "anvil"],
 }
-const HOT := ["cut", "coins", "rope", "tent"]      # нужны посреди погони и на высоте
+const HOT := ["cut", "line", "ward", "coins", "rope", "tent"]      # нужны посреди погони и на высоте
 
 var known := {}              # что уже знает
 var old := false             # игра началась до советов
@@ -254,6 +257,10 @@ func spot(g, id: String):
 				for e in g.enemies:
 					if not e.dead and not g._is_civ(e) and e.type != "hound" and e.state == "chase" and not e.far and e.pos.distance_to(h.pos) < 420.0:
 						return Vector2.INF if g.Sochki._who(g, g.Sochki._land(g)).size() >= g.Sochki.FEW else null
+		"line":
+			for l in g.parkour.lines:
+				if minf(h.pos.distance_to(l["a"]), h.pos.distance_to(l["b"])) < NEAR or g.Lines.on(h):
+					return Vector2.INF
 		"rope":
 			if h.rope != null and h.rope["phase"] == g.Ropes.Phase.WALK and not g.Ropes.on_ledge(h.rope["r"], h.rope["u"]):
 				return Vector2.INF
@@ -279,6 +286,8 @@ func spot(g, id: String):
 			return Vector2.INF if city and g.bounty.gold > 0 and not g._clock_is_day() else null
 		"robe":
 			return _by("robe", 104.0)
+		"ward":
+			return Vector2.INF if g.Ward.danger(g) or now == id and g.enemies.any(func(e): return e.state == "chase" and not e.dead) else null
 		"wall":
 			if g.wall_known == 0 and h.moving and not h.sneaking and h.run_t > 0.5 and h.roll_t <= 0.0:
 				var w: Dictionary = g.Leaps.Walls.near(g, g.inp["move"])
@@ -302,6 +311,8 @@ func spot(g, id: String):
 			return _by("rune_stone", 84.0)
 		"seat":
 			return Vector2.INF if g.runes.sum(g.runes.bag) > 0 else null
+		"map":
+			return Vector2.INF if city else null
 		"smith":
 			for e in g.enemies:
 				if e.job.get("master", "") == "temirchi" and not e.dead and e.pos.distance_to(h.pos) < NEAR:
@@ -340,6 +351,7 @@ func did(g, id: String) -> bool:
 	match id:
 		"cut": return h.rope != null and h.rope["phase"] == g.Ropes.Phase.CUT
 		"coins": return g.Sochki.toss > 0.0
+		"line": return g.Lines.on(h) and h.ride["u"] > h.ride["len"] * 0.8
 		"rope": return h.rope != null and bool(h.rope.get("fast", false)) and float(h.rope.get("w", 0.0)) > 0.25
 		"tent": return h.roll_t > 0.0 and g.Tents.above(h)
 		"food": return h.eat_t > 0.0 or g.Meals.on()
@@ -349,6 +361,7 @@ func did(g, id: String) -> bool:
 		"poster": return not g.bounty.torn.is_empty()
 		"mask": return g.Mask.on
 		"robe": return g.Robe.on != ""
+		"ward": return h.ward_on and h.ward_seen > 0.0
 		"wall": return g.wall_known > 0 or g.Leaps.Walls.on(h) and float(h.leap.get("dist", 0.0)) > 60.0
 		"ladder": return h.rope != null and not h.rope["r"].get("perch", false)
 		"perch": return h.rope != null and h.rope["r"].get("perch", false)
@@ -363,6 +376,7 @@ func did(g, id: String) -> bool:
 		"bed": return g.Stead.beds(g).any(func(b): return String(b["crop"]) != "")
 		"stone": return g.runes.total() > 0 or g.runes.sum(g.runes.bag) > 0
 		"seat": return not g.runes.body.is_empty() or g.runes.arms.values().any(func(a): return not a.is_empty())
+		"map": return g.Way.used
 		"smith": return Talk.on != null and now == id
 	return false
 

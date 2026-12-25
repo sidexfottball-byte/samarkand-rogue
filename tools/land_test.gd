@@ -27,6 +27,8 @@ static func run(g) -> String:
 	var d: Dictionary = g.houses.doors.filter(func(q): return q["kind"] == "mine")[0]
 	g.hero.pos = d["at"]
 	ok.call("маклер продал", Y._buy(g, d) == "" and Y.lots.size() == 1, g.bank)
+	Y.lots[0]["blocks"] = {}      # готовая лавка мешает мерить пустую землю
+	Y.lots[0]["floors"] = {}
 	g.houses.enter(g, d)
 	var lot: Dictionary = Y.here(g)
 	if lot.is_empty():

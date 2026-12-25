@@ -14,6 +14,7 @@ static var skin := false
 static var sips := 0
 static var cough := 6.0
 static var rect: ColorRect
+static var copy: BackBufferCopy
 static var dim := 0.0
 static var swim := 0.0
 
@@ -215,17 +216,24 @@ static func screen(g) -> void:
 		rect = ColorRect.new()
 		rect.size = Vector2(1280, 720)
 		rect.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		rect.z_index = 56
+		rect.z_index = 54      # под подсказками (55): голод темнит улицу, а плашки остаются
 		var m := ShaderMaterial.new()
 		m.shader = load("res://needs.gdshader")
 		rect.material = m
 		rect.visible = false
+		# свежий снимок экрана: без него шейдер видит кадр ещё до света
+		copy = BackBufferCopy.new()
+		copy.copy_mode = BackBufferCopy.COPY_MODE_VIEWPORT
+		copy.z_index = 53
+		copy.visible = false
+		g.add_child.call_deferred(copy)
 		g.add_child.call_deferred(rect)
 	var want := look(g) if g.mode == "play" and not g.hero.dead and not g.school.active else Vector2.ZERO
 	var dt: float = minf(0.1, g.get_process_delta_time())
 	dim = move_toward(dim, want.x, dt * (1.6 if want.x > 1.0 or dim > 1.0 else 0.7))
 	swim = move_toward(swim, want.y, dt * 0.8)
 	rect.visible = dim > 0.01 or swim > 0.01
+	copy.visible = rect.visible
 	if rect.visible:
 		var m: ShaderMaterial = rect.material
 		m.set_shader_parameter("dark", dim)

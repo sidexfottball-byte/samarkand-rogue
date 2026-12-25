@@ -62,7 +62,7 @@ static func price(g, id: String) -> int:
 func keep(g) -> void:
 	fresh = []
 	worth = 0
-	if g.foreign or not g.Stead.has(g, "trophy"):
+	if g.foreign or not g.Stead.has(g, "trophy") and int(g.Yard.crates.get("trophy", 0)) <= 0:      # полка ещё в запасе: редкость её дождётся
 		return
 	for it in ITEMS:
 		var id: String = it[0]

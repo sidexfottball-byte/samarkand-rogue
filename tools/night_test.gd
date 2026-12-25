@@ -246,7 +246,7 @@ static func _friend() -> void:
 	var p: Dictionary = g.town.cell_of("craft")["props"].filter(func(q): return q["kind"] == "trade" and q.get("label", "") == "Гончар Мумин")[0]
 	var m = p["m"]
 	_ok("rare_there", p["goods"].size() == 4 and p["goods"][3] in Night.RARE, p["goods"])
-	var full: int = int(g.GOODS[p["goods"][0]]["price"])
+	var full: int = g._ask_price(p["goods"][0])
 	_ok("discount", g._good_price(p, 0) == maxi(roundi(full * 0.8), g._resale(p["goods"][0]) + 1), [full, g._good_price(p, 0)])
 	_ok("fence", g._recognize({"id": "atlas", "from": "Ткач Шерзод", "guard": true}, m) == "" and g._recognize({"id": "lagan", "from": m.nm}, m) == "own")
 	for id in Night.RARE:
@@ -297,10 +297,10 @@ static func _lost() -> void:
 	g.day_n = 71
 	_open("bazaar", 400.0)
 	var p: Dictionary = g.town.cell_of("bazaar")["props"].filter(func(q): return q["kind"] == "trade")[0]
-	var full: int = int(g.GOODS[p["goods"][0]]["price"])
+	var full: int = g._ask_price(p["goods"][0])
 	_ok("dearer", g._good_price(p, 0) == roundi(full * 1.3), [full, g._good_price(p, 0)])
 	var q: Dictionary = g.town.cell_of("craft")["props"].filter(func(r): return r["kind"] == "trade")[0]
-	_ok("not_there", g._good_price(q, 0) == int(g.GOODS[q["goods"][0]]["price"]))
+	_ok("not_there", g._good_price(q, 0) == g._ask_price(q["goods"][0]))
 	# ушёл домой, пока дэв крушит: не помог
 	N.restore({})
 	g.day_n = 80
@@ -478,14 +478,14 @@ static func _truce() -> void:
 			City._tick()
 		_ok("kept_" + id, e.state != "chase" and N.truce(g), [e.state, N.calm, N.broke])
 		_ok("ends_" + id, _until(func(): return not N.truce(g), 150) and N.sign_text(g) == "", N.calm)
-		_ok("again_" + id, _until(func(): _stare(e); return e.state == "chase", 400), [e.state, e.alert, g._vision(e), g.hero.pos.distance_to(e.pos)])
-	# в соседнем месте стража ловит, как всегда
+		_ok("again_" + id, _until(func(): _stare(e); g.Witness.deed_t = 1.0; return e.state == "chase", 400), [e.state, e.alert, g._vision(e), g.hero.pos.distance_to(e.pos)])
+	# в соседнем месте за удар на глазах стража ловит, как всегда
 	var e = _fight("bazaar", 340)
 	var far: Vector2 = g.town.cell_of("mahalla")["start"] * TS
 	City._put(Night._free(g, far))
 	g.enemies = g.enemies.filter(func(q): return g._is_civ(q))
 	e = _watcher()
-	_ok("only_here", not N.truce(g) and N.sign_text(g) == "" and _until(func(): _stare(e); return e.state == "chase", 400), [N.truce(g), e.state])
+	_ok("only_here", not N.truce(g) and N.sign_text(g) == "" and _until(func(): _stare(e); g.Witness.deed_t = 1.0; return e.state == "chase", 400), [N.truce(g), e.state])
 	# кража на глазах
 	e = _fight("craft", 344)
 	g.hero.steal = {"kind": "prop", "obj": N.stall, "t": 99.0, "total": 99.0}

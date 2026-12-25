@@ -27,6 +27,8 @@ const SETS := {
 }
 const RISE := ["rags", "thief", "night", "guest", "noble", "emir"]      # от оборванца к эмиру
 
+const COATS := ["guard", "watch", "archer", "shield", "captain"]      # формы стражи: какую снял, такую и носишь
+var coat := "guard"
 var on := "thief"
 var picked := false          # игрок выбрал сам: новый наряд не надеваем за него
 var bought := []             # простая одежда с базара
@@ -146,10 +148,13 @@ func draw(g, c: CanvasItem, p: Vector2) -> void:
 
 
 func data() -> Dictionary:
-	return {"on": on, "picked": picked, "bought": bought, "marks": marks}
+	return {"on": on, "coat": coat, "picked": picked, "bought": bought, "marks": marks}
 
 
 func restore(g, d) -> void:
+	coat = "guard"
+	if d is Dictionary and String(d.get("coat", "")) in COATS:
+		coat = String(d["coat"])
 	on = "thief"
 	picked = false
 	bought = []

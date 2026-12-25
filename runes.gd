@@ -1,9 +1,10 @@
 extends RefCounted
-# Руны. В городе и в подземелье стоят камни: коснулся — выбираешь одну руну из трёх. Сильные враги тоже носят по одной.
+# Руны. Камни стоят только в подземелье, по одному на ярус: коснулся — выбираешь одну руну из трёх. Сильные враги тоже носят по одной.
 # Руна живёт в слоте. Огонь, лёд, молния, железо, кровь ложатся в своё оружие, ветер, тень, камень, золото в самого вора.
+# Украденное оружие — тоже своё: один слот у него открыт сразу, а с руной или закалкой оно больше не ломается.
 # Слот оружия открывает закалка (smithy.gd): ступень — плюс один к удару и один слот, до трёх. На воре три слота
 # и ещё по одному за ступень камня предков. Две одинаковые руны в слотах работают как руна второй ступени.
-# Без свободного слота руна лежит в мешочке. Вставить можно где угодно (rune_page.gd), вынуть только у кузнеца (masters.gd).
+# Без свободного слота руна лежит в мешочке. Вставить и вынуть можно где угодно, даром: страница рун в сумке (rune_page.gd).
 # Поймали — пропало то, что нашёл за эту вылазку; что было в слотах до выхода, остаётся.
 const TS := 48.0
 const Pix := preload("res://pix.gd")
@@ -15,7 +16,6 @@ const HOME := Vector2(500, 668)
 const BODY := 3              # слотов на воре, и ещё по одному за ступень камня предков
 const MANY := 6              # больше стольких одинаковых рун камни не предлагают
 const ARMS := ["ot", "muz", "yashin", "temir", "qon"]        # в оружие, остальные вору
-const PER_DAY := 6
 # знаки — древнетюркское письмо; line — палочки знака в клетке 8×10
 const LIST := {
 	"ot": {"name": "Огонь", "tip": "удары поджигают", "more": ["враг горит: 1 сердце", "горит дольше: 2 сердца", "3 сердца за один поджог"], "hue": Color("ff7a2a"), "line": [[4, 0, 4, 9], [4, 3, 1, 0], [4, 3, 7, 0], [4, 9, 1, 6], [4, 9, 7, 6]]},
@@ -145,6 +145,7 @@ func fresh(g) -> void:
 		for id in ARMS:
 			while int(bag.get(id, 0)) > 0 and fits(g, id) == "":
 				insert(g, id)
+	_loose(g)
 	mark = copy()
 	sync(g, true)
 
@@ -171,15 +172,35 @@ func slots_max() -> int:
 	return BODY + level
 
 
-# своё оружие в руке: краденое быстро ломается, рун не держит
+# оружие в руке, украденное тоже
 func held(g) -> String:
 	if g._stolen_active():
-		return ""
+		return "" if g.Javelin.bare(g.hero) else String(g.hero.weapon["id"])
 	return String(g.hero.blade_on) if g._blade_active() else String(g.kit)
 
 
 func room(g, w: String) -> int:
-	return 0 if w == "" else int(g.smithy.temper.get(w, 0))
+	return 0 if w == "" else mini(TOP, int(g.smithy.temper.get(w, 0)) + int(wild(g, w)))
+
+
+# добыто, а не сковано и не куплено
+func wild(g, w: String) -> bool:
+	return g.WEAPONS.has(w) and not w in g.kits_own and not g.blades_own.has(w) and not g.BLADES.has(w)
+
+
+# вложил руну или закалил: не ломается
+func mine(g, w: String) -> bool:
+	return not inside(w).is_empty() or int(g.smithy.temper.get(w, 0)) > 0
+
+
+# украденное оружие потерял или продал: его руны возвращаются в мешочек
+func _loose(g) -> void:
+	var have: Array = g.hero.inv + g.stock_inv + [g.hero.weapon, g.stock_hand]
+	for w in arms.keys():
+		if wild(g, w) and not have.any(func(it): return it is Dictionary and it.get("id", "") == w):
+			for id in arms[w]:
+				bag[id] = int(bag.get(id, 0)) + 1
+			arms.erase(w)
 
 
 func inside(w: String) -> Array:
@@ -223,7 +244,7 @@ func fits(g, id: String) -> String:
 	if id in ARMS:
 		var w := held(g)
 		if w == "":
-			return "Руна ложится только в своё оружие, а в руке чужое."
+			return "Возьми оружие в руку, и руна встанет в него."
 		if inside(w).size() >= room(g, w):
 			return "Свободного слота нет. Закали оружие у Равшана или у себя."
 	elif body.size() >= slots_max():
@@ -242,7 +263,7 @@ func _seat(g, id: String) -> void:
 	sync(g, true)
 
 
-# кузнец вынул: руна цела и снова в мешочке. w == "" — из самого вора
+# вынул: руна цела и снова в мешочке. w == "" — из самого вора
 func pull(g, w: String, i: int) -> String:
 	var from: Array = body if w == "" else inside(w)
 	if i < 0 or i >= from.size():
@@ -280,13 +301,13 @@ func give(g, id: String, quiet := false) -> void:
 	g._fx_burst(h.pos + Vector2(0, -50), 26, LIST[id]["hue"], 200.0, 0.8)
 	g._float("%s: %s" % [LIST[id]["name"], LIST[id]["tip"]], h.pos + Vector2(-90, -110), LIST[id]["hue"])
 	if why == "":
-		g._say("Руна «%s» встала %s." % [LIST[id]["name"], "в оружие: " + title(g, held(g)).to_lower() if id in ARMS else "в тебя"], 4.0)
+		g._say("Руна «%s» встала %s." % [LIST[id]["name"], "в оружие: " + title(g, held(g)).to_lower() + ". Переставить: Tab, R" if id in ARMS else "в тебя"], 4.0)
 	else:
 		g._say("Руна «%s» в мешочке. %s" % [LIST[id]["name"], why], 6.0)
 
 
 static func title(g, w: String) -> String:
-	return String(g.KITS[w]["name"]) if g.KITS.has(w) else (String(g.BLADES[w]["name"]) if g.BLADES.has(w) else "оружие")
+	return String(g.KITS[w]["name"]) if g.KITS.has(w) else (String(g.BLADES[w]["name"]) if g.BLADES.has(w) else (String(g.WEAPONS[w]["name"]) if g.WEAPONS.has(w) else "оружие"))
 
 
 func speed(g) -> float:
@@ -383,55 +404,7 @@ func take(g, p: Dictionary) -> void:
 		s["done"] = true
 
 
-# ---------- камни в городе ----------
-
-func today(g) -> Array:
-	var ids := []
-	for c in g.town.cells:
-		if c["id"] != "home":
-			ids.append(c["id"])
-	var r := RandomNumberGenerator.new()
-	r.seed = 7919 * (g.day_n + 1)
-	for i in range(ids.size() - 1, 0, -1):
-		var j := r.randi_range(0, i)
-		var x = ids[i]
-		ids[i] = ids[j]
-		ids[j] = x
-	return ids.slice(0, PER_DAY)
-
-
-# место ищем сами: ровный пол, вокруг пусто, не закрытая комната
-func add(g, id: String) -> void:
-	if not id in today(g):
-		return
-	var spots := []
-	for r in g.town.cell_of(id)["sub"].rooms:
-		if String(r[5]) in ["road", "nook", "nook_green"] or g.town.closed.has(r[5]) or String(r[5]).begins_with("nook"):
-			continue
-		for y in range(r[1] + 2, r[1] + r[3] - 3):
-			for x in range(r[0] + 3, r[0] + r[2] - 3):
-				spots.append(Vector2i(x, y) + Vector2i(g.town.cell_of(id)["base"]))
-	var rnd := RandomNumberGenerator.new()
-	rnd.seed = 104729 * (g.day_n + 1) + hash(id)
-	for k in 400:
-		if spots.is_empty():
-			return
-		var t: Vector2i = spots[rnd.randi_range(0, spots.size() - 1)]
-		if _clear(g, t):
-			stone(g, Vector2(t) + Vector2(0.5, 0.5) - g.build_off)
-			return
-
-
-func _clear(g, t: Vector2i) -> bool:
-	for y in range(-2, 4):
-		for x in range(-3, 4):
-			if not g.lvl.is_floor(t.x + x, t.y + y) or g.lvl.astar.is_point_solid(t + Vector2i(x, y)):
-				return false
-	for p in g.props:
-		if p["pos"].distance_to((Vector2(t) + Vector2(0.5, 1.2)) * TS) < 120.0:
-			return false
-	return true
-
+# ---------- камни в подземелье: ставит deep.gd, по одному на ярус ----------
 
 func stone(g, at: Vector2) -> Dictionary:
 	var p := Places._use(g, "rune_stone", at.x, at.y, g._circ(18), "Коснуться камня", touch)

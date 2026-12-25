@@ -29,7 +29,17 @@ static func _slots(R) -> void:
 	g.kit = "sabre"
 	g.hero.weapon = {"id": "axe", "dur": 5, "max": 5, "src": "guard"}
 	R.sync(g)
-	_ok("stolen_arm", R.lv(g, "ot") == 0 and R.insert(g, "ot") != "")
+	_ok("stolen_arm", R.lv(g, "ot") == 0 and R.room(g, "axe") == 1 and not R.mine(g, "axe"))
+	g._use_weapon()
+	_ok("wears", int(g.hero.weapon["dur"]) == 4)
+	_ok("stolen_in", R.insert(g, "ot") == "" and R.lv(g, "ot") == 1 and R.insert(g, "muz") != "")
+	for k in 9: g._use_weapon()
+	_ok("stolen_mine", g.hero.weapon != null and int(g.hero.weapon["dur"]) == 4 and g.smithy.scrap(g) == -1 and "axe" in g.smithy.own(g))
+	R._loose(g)
+	_ok("kept_in", R.inside("axe") == ["ot"])
+	g.hero.weapon = null
+	R._loose(g)
+	_ok("loose", not R.arms.has("axe") and R.bag["ot"] == 1 and R.inside("sabre") == ["ot"], R.data())
 	g.hero.weapon = null
 	R.sync(g)
 	_ok("pull", R.pull(g, "sabre", 0) == "ot" and R.bag["ot"] == 2 and R.lv(g, "ot") == 0)
@@ -49,7 +59,7 @@ static func _smith(R) -> void:
 	g.smithy.temper = {}
 	g.smithy.iron = 11
 	g.smithy.bag = 1
-	g.hero.coins = 500
+	g.hero.coins = 980
 	g.bank = 0
 	var hit: int = g.smithy.edge(g)
 	for k in 3:
@@ -61,17 +71,29 @@ static func _smith(R) -> void:
 	R.bag = {"ot": 1, "tosh": 1}
 	R.insert(g, "ot")
 	R.insert(g, "tosh")
-	g.hero.coins = 45
-	var m2: Dictionary = M.pull(g, "sabre")
-	m2["opts"][0]["act"].call()
-	_ok("paid_pull", g.hero.coins == 5 and R.bag == {"ot": 1} and R.inside("sabre").is_empty(), [g.hero.coins, R.data()])
-	M.pull(g, "")["opts"][0]["act"].call()
-	_ok("poor_pull", g.hero.coins == 5 and R.body == ["tosh"])
-	# дома то же, но за железо
-	g.smithy.iron = 1
-	M.forge(g)
-	M.pull(g, "")["opts"][0]["act"].call()
-	_ok("home_pull", g.smithy.iron == 0 and R.body.is_empty() and R.bag == {"ot": 1, "tosh": 1}, R.data())
+	# вынуть и переставить можно где угодно, даром: щелчок по слоту в сумке
+	var Page = load("res://rune_page.gd")
+	var was: int = g.hero.coins
+	g.pause.runes_on = true
+	Page.input(g.pause, g, Page._slot(0, 0).get_center(), true)
+	_ok("click_out", R.bag == {"ot": 1} and R.inside("sabre").is_empty() and g.hero.coins == was, R.data())
+	Page.input(g.pause, g, Page._slot(1, 0).get_center(), true)
+	_ok("click_out_body", R.body.is_empty() and R.bag == {"ot": 1, "tosh": 1}, R.data())
+	# перенёс с сабли на кистень
+	Page.input(g.pause, g, Page._cell(R.LIST.keys().find("ot")).get_center(), true)
+	_ok("click_in", R.inside("sabre") == ["ot"], R.data())
+	g.hero.inv = [{"k": "weapon", "id": "kisten", "dur": 9, "max": 9, "src": ""}]
+	Page.input(g.pause, g, Page._slot(0, 0).get_center(), true)
+	Page.input(g.pause, g, Page.ARM.get_center(), true)
+	Page.input(g.pause, g, Page._cell(R.LIST.keys().find("ot")).get_center(), true)
+	_ok("moved", R.held(g) == "kisten" and R.inside("kisten") == ["ot"] and R.inside("sabre").is_empty(), [R.held(g), R.data()])
+	_ok("next_wraps", Page.next(g.pause, g) and R.held(g) == "sabre", R.held(g))
+	g.pause.runes_on = false
+	g.hero.weapon = null
+	g.hero.inv = []
+	g.hero.holster = false
+	R.restore({})
+	g.smithy.iron = 0
 	g.kits_own = ["sling"]
 	g.kit = "sling"
 	g.smithy.temper = {}
@@ -96,36 +118,41 @@ static func run(game) -> String:
 	R.restore({})
 	g._load_save()
 	_ok("saved", R.level == 2, R.level)
-	# камни в городе: шесть мест, у каждого можно выбрать одну из трёх
+	# камни только в подземелье: в городе ни одного, внизу по одному на ярус
 	g.clock = g.NIGHT_START
-	var n := 0
 	for day in 4:
 		g.day_n = day + 1
 		City._fresh("gur")
-		g.god = false
-		var found: Array = g.town.props_all.filter(func(p): return p["name"] == "rune_stone")
-		_ok("stones_%d" % day, found.size() >= 4, found.size())
-		n += found.size()
-		for p in found:
-			g.town.last_at = Vector2(-1e6, -1e6)
-			City._put(p["pos"] + Vector2(0, 44))
-			_ok("free", not g._blocked(g.hero.pos, 13.0), p["pos"] / 48.0)
-			_ok("target", g._interact_target().get("obj") == p, [p["pos"] / 48.0, g._interact_target().get("label", "")])
+		_ok("no_city_stones_%d" % day, not g.town.props_all.any(func(p): return p["name"] == "rune_stone"))
 	_ok("start_runes", R.total() == 2, R.data())
 	R.restore({"level": 2})
 	R.sync(g, true)
 	g.hero.runes = {}
-	var s: Dictionary = g.town.props_all.filter(func(p): return p["name"] == "rune_stone")[0]
-	City._put(s["pos"] + Vector2(0, 44))
+	g.god = false
+	g.deep.enter(g)
+	var s := {}
+	for n in 6:
+		g.deep.floor_n = n + 1
+		g.deep._open(g)
+		var found: Array = g.props.filter(func(p): return p["name"] == "rune_stone")
+		_ok("deep_stone_%d" % n, found.size() == 1, found.size())
+		s = found[0]
+		g.hero.pos = s["pos"] + Vector2(0, 44)
+		_ok("target_%d" % n, not g._blocked(g.hero.pos, 13.0) and g._interact_target().get("obj") == s, g._interact_target().get("label", ""))
+	g.hero.pos = s["pos"] + Vector2(0, 44)
 	g._interact()
 	City._tick(3)
 	_ok("three", s["lay"].size() == 3)
 	var pick: Dictionary = s["lay"][1]
-	City._put(pick["pos"] + Vector2(0, 14))
+	g.hero.pos = pick["pos"] + Vector2(0, 14)
 	_ok("pick_target", g._interact_target().get("obj") == pick, g._interact_target().get("label", ""))
 	g._interact()
 	City._tick(3)
 	_ok("one", R.count(pick["rune"]) == 1 and R.total() == 1 and s["lay"].is_empty() and s["done"], R.data())
+	g.deep.leave(g)
+	R.restore({})
+	City._fresh("gur")
+	g.god = false
 	_slots(R)
 	# сила рун
 	g.hero.runes = {}

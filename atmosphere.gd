@@ -68,7 +68,7 @@ func setup(g):
 	patches.clear()
 	fruit_trees.clear()
 	for f in g.lvl.city.fronts:
-		if f.seed%3==0:
+		if g.town==null and f.seed%3==0:      # в городе деревья у стен не растут (trees.gd)
 			var spot := tree_spot(g,f)
 			if spot!=Vector2.INF: fruit_trees.append(spot)
 	preload("res://seasons.gd").carpet(g.lvl,fruit_trees)

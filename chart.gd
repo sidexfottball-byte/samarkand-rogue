@@ -83,9 +83,13 @@ static func draw(g, c: CanvasItem, list: Array, sel: int, open: Array) -> void:
 	for i in list.size():
 		var id: String = list[i][0]
 		var b := box(i)
-		var name: String = list[i][1] if id in g.places_seen else "?"
+		var name: String = list[i][1]
 		var w := f.get_string_size(name, HORIZONTAL_ALIGNMENT_LEFT, -1, 13).x
 		var mid := b.get_center() + Vector2(0, 4)
+		for s in g.Way.in_cell(id):      # значок не закрывает имя
+			var o: Vector2 = g.Way.at(s)
+			if Rect2(mid.x - w / 2 - 5, mid.y - 13, w + 10, 18).grow(13).has_point(o):
+				mid.y = o.y - 20.0
 		c.draw_rect(Rect2(mid.x - w / 2 - 5, mid.y - 13, w + 10, 18), Color(0.96, 0.86, 0.64, 0.92))
 		c.draw_string(f, Vector2(mid.x - w / 2, mid.y), name, HORIZONTAL_ALIGNMENT_LEFT, -1, 13, INK)
 	# стоянки каравана
@@ -101,6 +105,8 @@ static func draw(g, c: CanvasItem, list: Array, sel: int, open: Array) -> void:
 		var k := 1.0 if lit else 0.7
 		c.draw_arc(p + Vector2(-2.5, 1.5) * k, 3.0 * k, PI, TAU, 8, Color("f8e8c0"), 2.0)
 		c.draw_arc(p + Vector2(3.0, 1.5) * k, 3.0 * k, PI, TAU, 8, Color("f8e8c0"), 2.0)
+	g.Goals.draw_map(g, c)
+	g.Way.draw_map(g, c)
 	# дом, метка и вор
 	var home := ORIGIN + (Vector2(Lanes.CELLS[14][1].position + Lanes.CELLS[14][2]) + Vector2(40, 14)) * K
 	c.draw_colored_polygon(PackedVector2Array([home + Vector2(-9, 0), home + Vector2(0, -9), home + Vector2(9, 0)]), Color("a8352f"))
@@ -129,9 +135,10 @@ static func draw(g, c: CanvasItem, list: Array, sel: int, open: Array) -> void:
 	var side := Rect2(all.end.x + 22, all.position.y, 1050 - all.end.x - 22, all.size.y)
 	var id: String = list[sel][0]
 	var seen: bool = id in g.places_seen
-	c.draw_multiline_string(f, side.position + Vector2(0, 24), list[sel][1] if seen else "Ещё не был", HORIZONTAL_ALIGNMENT_LEFT, side.size.x, 23, 2, Color("5a2a20"))
-	c.draw_multiline_string(f, side.position + Vector2(0, 84), (ABOUT[id] + ("\n" + preload("res://caravan.gd").board(g) if id == "caravan" else "\n" + preload("res://koksaray.gd").board(g) if id == "koksaray" else "")) if seen else "Дойди до этого места пешком, и оно появится на карте.", HORIZONTAL_ALIGNMENT_LEFT, side.size.x, 16, 8, INK)
+	c.draw_multiline_string(f, side.position + Vector2(0, 24), list[sel][1], HORIZONTAL_ALIGNMENT_LEFT, side.size.x, 23, 2, Color("5a2a20"))
+	c.draw_multiline_string(f, side.position + Vector2(0, 84), (ABOUT[id] + ("\n" + preload("res://caravan.gd").board(g) if id == "caravan" else "\n" + preload("res://koksaray.gd").board(g) if id == "koksaray" else "")), HORIZONTAL_ALIGNMENT_LEFT, side.size.x, 16, 8, INK)
 	var y := side.position.y + 232
+	g.Way.draw_side(c, id, Vector2(side.position.x, y + 92), side.size.x)
 	if seen and id != "home":
 		var prize := int(g.GOAL_VALUE[id])
 		var got: bool = play and g.town != null and g.town.gone.has(id)
@@ -143,6 +150,9 @@ static func hint(g, id: String, open: Array) -> String:
 	if g.convoy.here != "" and g.mode == "play":
 		return g.convoy.hint(g, id)
 	if g.mode == "play":
+		var s: Dictionary = g.Way.hit(g.get_viewport().get_mouse_position())
+		if not s.is_empty():
+			return "%s: щёлкни, и стрелка доведёт" % s["name"]
 		return "E  снять метку" if g.town.mark == id else "E  поставить метку      M  закрыть"
 	if id == "palace" and id in g.places_seen and not (id in open):
 		return "Дворец закрыт: нужен свой человек внутри"

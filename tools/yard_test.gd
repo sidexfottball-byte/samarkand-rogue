@@ -37,7 +37,10 @@ static func run(g) -> String:
 	ok.call("продал бедняку", Y._buy(g, d) != "" and Y.lots.is_empty())
 	g.bank = 5000
 	ok.call("не продал", Y._buy(g, d) == "" and Y.lots.size() == 1 and g.bank == 5010 - Y.cost(d["cell"]), g.bank)
+	ok.call("лавка не стоит", S.stage(Y.lots[0]) == 1 and Y.has(Y.lots[0], "till") and Y.has(Y.lots[0], "sign") and Y.has(Y.lots[0], "door"))
 	Y.lots[0]["land"] = Y.Land.OLD.duplicate()
+	Y.lots[0]["blocks"] = {}
+	Y.lots[0]["floors"] = {}
 	g.Talk.close()
 	g.houses.enter(g, d)
 	ok.call("во двор не попал", g.houses.on and not Y.here(g).is_empty())
@@ -148,6 +151,9 @@ static func run(g) -> String:
 	# ---- вор-работник: крадёт в тайник, найденное возвращается
 	s["man"] = man
 	man["sly"] = 9.0
+	ok.call("сам уже крал", int(man.get("took", 0)) <= 1, man)
+	man["took"] = 0      # за прошлый день мог взять и сам: считаем с нуля
+	man["stash"] = {"goods": [], "coins": 0}
 	var worth: int = S.rich(lot)
 	S._wage(g, lot)
 	var st: Dictionary = man.get("stash", {})

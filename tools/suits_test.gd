@@ -190,11 +190,11 @@ static func run(game) -> String:
 	g.clothes_own = []
 	g.bank = 1000
 	S.pick = "mail"
-	_ok("купил", S.wear(g) and g.worn["body"] == "mail" and g.bank == 890, g.bank)
+	_ok("купил", S.wear(g) and g.worn["body"] == "mail" and g.bank == 780, g.bank)
 	_ok("снял", S.wear(g) and g.worn["body"] == "")
 	S.pick = "dev"
 	S.hides = 0
-	_ok("без шкуры нет", not S.wear(g) and g.bank == 890)
+	_ok("без шкуры нет", not S.wear(g) and g.bank == 780)
 	S.skin(g, h.pos)
 	_ok("сшил", S.wear(g) and S.hides == 0 and g.worn["body"] == "dev", [S.hides, g.bank])
 	for k in S.NEW.size():

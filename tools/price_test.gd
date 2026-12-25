@@ -44,6 +44,16 @@ static func run(g) -> String:
 					g.hero.weapon = null
 				if back >= price:
 					bad.append("прибыль %s день %d: купил %d, вернул %d" % [id, day, price, back])
+	# оружие и броня вдвое дороже, но скупают их как раньше; еда не подорожала; на дом тайника хватает
+	if g._ask_price("sabre") != 80 or g._ask_price("a_heavy") != 420 or g._ask_price("non") != 4 or g._ask_price("atlas") != 38:
+		bad.append("цены на прилавке")
+	g.hero.weapon = {"id": "sabre", "dur": 9, "max": 9, "src": "bought:Проба"}
+	var sold: int = g._sale_price({"src": "weapon", "id": "sabre"})
+	g.hero.weapon = null
+	if sold > int(round(40 * 0.6 * g.Fest.rich(g))):
+		bad.append("сабля сдаётся дороже прежнего: %d" % sold)
+	if g.Yard.PRICE.values().max() > g.BANK_BASE or g.Yard.PRICE.values().min() != 600:
+		bad.append("на дом не накопить")
 	if cheap == 0:
 		bad.append("торг ничего не сбавил")
 	# прохожий с едой

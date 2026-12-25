@@ -116,7 +116,7 @@ static func loupe(g, e, dt: float) -> void:
 				_shout(g, e, "Мой камень! Вор!")
 			else:
 				g._float("Где мой камень?!", e.pos + Vector2(-60, -110), Color("ffd08a"))
-	if not j["eye"] and j["cry"] <= 0.0 and h.pos.distance_to(e.pos) < 125.0 and g._crime_now() and not g._hero_hidden() and not h.dead:
+	if not j["eye"] and j["cry"] <= 0.0 and h.pos.distance_to(e.pos) < 125.0 and g.Witness.deed(g) and not g._hero_hidden() and not h.dead:
 		_shout(g, e, "Руки прочь! Стража!")
 
 
@@ -126,7 +126,7 @@ static func _shout(g, e, text: String) -> void:
 	g._leave_everything()
 	g._sfx("shout", e.pos, -2.0)
 	g._float(text, e.pos + Vector2(-70, -110), Color("ff6a5a"))
-	g._alarm(g.hero.pos, 12.0)
+	g._alarm(g.hero.pos, 12.0, e)
 
 
 # стража рядом оглушена; торговцев не трогаем

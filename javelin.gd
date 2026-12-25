@@ -48,7 +48,8 @@ static func cast(g, w: String, dmg: int) -> void:
 	var item = null
 	if not own:
 		item = h.weapon
-		item["dur"] = maxi(1, int(item["dur"]) - 1)
+		if not g.runes.mine(g, w):
+			item["dur"] = maxi(1, int(item["dur"]) - 1)
 	out = {"id": w, "own": own, "item": item, "pos": h.pos + dir * 16.0, "dir": dir, "left": FAR, "dmg": dmg, "hits": [], "stuck": "", "e": null, "t": 0.0, "prop": null, "lift": LIFT, "swing": true}
 	h.feat = ""
 	h.weapon = FIST.duplicate()

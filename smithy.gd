@@ -23,7 +23,7 @@ const LIST := [
 ]
 const TOP := 3               # ступеней у оружия: каждая +1 к удару и слот под руну (runes.gd)
 const STEP_IRON := [2, 4, 6]
-const STEP_COINS := [60, 140, 280]      # столько кузнец берёт в городе, дома только железо
+const STEP_COINS := [120, 280, 560]      # столько кузнец берёт в городе, дома железо и таланты
 
 var iron := 0                # железо дома
 var plan := false            # знает секрет булата
@@ -72,16 +72,26 @@ func learn(g) -> void:
 # что можно сделать у наковальни: сковать новое или закалить своё
 func todo(g) -> Array:
 	var out: Array = LIST.filter(func(r): return not (r["id"] in g.kits_own))
+	var first := []      # то, что в руке и на плечах: есть очки — предлагаем сразу
 	for id in own(g):
 		var n := int(temper.get(id, 0))
 		if n < TOP:
-			out.append({"id": id, "iron": STEP_IRON[n], "tip": "ступень %d: удар +1 и слот под руну" % (n + 1), "temper": true})
-	return out
+			var r := {"id": id, "iron": STEP_IRON[n], "tip": "ступень %d: удар +1 и слот под руну" % (n + 1), "temper": true, "stars": g.Talents.STEP[n]}
+			(first if id == g.runes.held(g) and g.Talents.points >= r["stars"] else out).append(r)
+	for id in g.Talents.suits(g):
+		var n: int = g.Talents.lv(id)
+		if n < TOP:
+			var r := {"id": id, "iron": STEP_IRON[n], "tip": "ступень %d: чаще держит удар" % (n + 1), "armor": true, "stars": g.Talents.STEP[n]}
+			(first if id == g.Suits.on(g) and g.Talents.points >= r["stars"] else out).append(r)
+	return first + out
 
 
 # своё оружие, которое можно закалить: сперва то, что в руке
 static func own(g) -> Array:
 	var out: Array = g.kits_own + g.blades_own.keys()
+	for it in g.hero.inv + [g.hero.weapon]:      # и украденное, что при себе
+		if it is Dictionary and it["id"] != "fist" and g.WEAPONS.has(it["id"]) and not it["id"] in out:
+			out.append(it["id"])
 	var w: String = g.runes.held(g)
 	if w in out:
 		out.erase(w)
@@ -89,12 +99,12 @@ static func own(g) -> Array:
 	return out
 
 
-# чужое оружие в сумке или в руке, которое можно переплавить
+# чужое оружие в сумке или в руке, которое можно переплавить; с рунами и закалённое не трогаем
 func scrap(g) -> int:
 	for i in g.hero.inv.size():
-		if g.hero.inv[i].get("k", "") == "weapon":
+		if g.hero.inv[i].get("k", "") == "weapon" and not g.runes.mine(g, g.hero.inv[i]["id"]):
 			return i
-	return -2 if g.hero.weapon != null else -1
+	return -2 if g.hero.weapon != null and not g.runes.mine(g, g.hero.weapon["id"]) else -1
 
 
 func melt(g) -> bool:
@@ -117,11 +127,11 @@ func anvil(g, spot: Vector2) -> Dictionary:
 		var r: Dictionary = left[pick % left.size()]
 		var known: bool = plan or not r.has("secret")
 		return {"kind": "anvil", "pos": spot, "r": 62.0, "solid": Rect2(spot + Vector2(-28, -18), Vector2(56, 20)), "id": r["id"],
-			"verb": ("закалить: " if r.has("temper") else "ковать: ") + g.runes.title(g, r["id"]).to_lower(),
+			"verb": "укрепить: " + String(g.CLOTHES[r["id"]]["name"]).to_lower() if r.has("armor") else ("закалить: " if r.has("temper") else "ковать: ") + g.runes.title(g, r["id"]).to_lower(), "stars": int(r.get("stars", 0)),
 			"info": "%s · %s" % [_need(r), r["tip"]] if known else "нужен чертёж из Обсерватории",
-			"act": func(): return start(g, r, spot), "fail": "Не хватает материала" if known else "Нет чертежа",
+			"act": func(): return start(g, r, spot), "fail": "Нет чертежа" if not known else ("Мало талантов" if g.Talents.points < int(r.get("stars", 0)) else "Не хватает материала"),
 			"alt": "другое" if left.size() > 1 else "", "alt_act": func(): pick += 1}
-	return {"kind": "anvil", "pos": spot, "r": 62.0, "solid": Rect2(spot + Vector2(-28, -18), Vector2(56, 20)), "id": "", "verb": "наковальня", "info": "всё сковано и закалено", "act": func(): return true}
+	return {"kind": "anvil", "pos": spot, "r": 62.0, "solid": Rect2(spot + Vector2(-28, -18), Vector2(56, 20)), "id": "", "verb": "наковальня", "info": "всё сковано, закалено и укреплено", "act": func(): return true}
 
 
 func fire(g, spot: Vector2) -> Dictionary:
@@ -129,13 +139,26 @@ func fire(g, spot: Vector2) -> Dictionary:
 	var name := ""
 	if i != -1:
 		name = String(g.WEAPONS[g.hero.weapon["id"] if i == -2 else g.hero.inv[i]["id"]]["name"]).to_lower()
+	var torn: String = g.Suits.torn(g)
 	return {"kind": "melt", "pos": spot, "r": 56.0, "solid": Rect2(spot + Vector2(-26, -20), Vector2(52, 22)),
+		"alt": "починить: %s, 1 железо" % String(g.CLOTHES[torn]["name"]).to_lower() if torn != "" else "", "alt_act": func(): return patch(g, torn),
 		"verb": "переплавить: " + name if name != "" else "горн", "info": "железо: %d" % iron,
-		"act": func(): return melt(g), "done": "+1 железо", "fail": "Нужно чужое оружие",
-		"alt": "вынуть руну" if not g.runes.body.is_empty() or g.runes.arms.values().any(func(a): return not a.is_empty()) else "",
-		"alt_act": func():
-			var m: Dictionary = g.Masters.forge(g)
-			g.Masters.Talk.open(g, null, "Своя кузница", g._hero_style().trim_suffix("_torch"), m["line"], m["opts"])}
+		"act": func(): return melt(g), "done": "+1 железо", "fail": "Нужно чужое оружие"}
+
+
+# залатать броню своим железом
+func patch(g, id: String) -> bool:
+	if id == "":
+		return false
+	if iron < 1:
+		g._lair_say("Нужно железо: переплавь чужое оружие.")
+		return false
+	iron -= 1
+	g.Suits.mend(g, id)
+	g._sfx("anvil", null, 0.0)
+	g._lair_say("%s: как новая." % g.CLOTHES[id]["name"])
+	g._save()
+	return true
 
 
 # дерево на рукоять и камень на точило: со склада двора и логова
@@ -148,13 +171,13 @@ func _need(r: Dictionary) -> String:
 
 
 func start(g, r: Dictionary, spot := Vector2.ZERO) -> bool:
-	if r.has("secret") and not plan or iron < int(r["iron"]) or ["wood", "stone"].any(func(q): return int(Yard.res[q]) < int(r.get(q, 0))):
+	if r.has("secret") and not plan or g.Talents.points < int(r.get("stars", 0)) or iron < int(r["iron"]) or ["wood", "stone"].any(func(q): return int(Yard.res[q]) < int(r.get(q, 0))):
 		return false
 	# встать сбоку, чтобы заготовку было видно
 	at = spot
 	g.den.pos = at + Vector2(-48, 10)
 	g.den.face = Vector2.RIGHT
-	work = {"id": r["id"], "temper": r.has("temper"), "iron": int(r["iron"]), "wood": int(r.get("wood", 0)), "stone": int(r.get("stone", 0)), "ring": 90.0, "hit": 0, "miss": 0, "flash": 0.0}
+	work = {"id": r["id"], "temper": r.has("temper"), "armor": r.has("armor"), "stars": int(r.get("stars", 0)), "iron": int(r["iron"]), "wood": int(r.get("wood", 0)), "stone": int(r.get("stone", 0)), "ring": 90.0, "hit": 0, "miss": 0, "flash": 0.0}
 	return true
 
 
@@ -192,7 +215,16 @@ func strike(g, good: bool) -> void:
 		for q in ["wood", "stone"]:
 			Yard.res[q] = int(Yard.res[q]) - int(work.get(q, 0))
 		var again: bool = work["temper"]
+		var plates: bool = work.get("armor", false)
+		if int(work.get("stars", 0)) > 0:
+			g.Talents.pay(int(work["stars"]))
 		work = {}
+		if plates:
+			g.Talents.armor[id] = g.Talents.lv(id) + 1
+			g._sfx("quench", null, 0.0)
+			g.den.pop("Укрепил: ступень %d" % g.Talents.lv(id), at + Vector2(0, -120))
+			g._save()
+			return
 		if again:
 			temper[id] = int(temper.get(id, 0)) + 1
 			g._sfx("quench", null, 0.0)

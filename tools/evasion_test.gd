@@ -8,7 +8,7 @@ static func run(g) -> bool:
 	h.weapon = null
 	h.blade_on = ""
 	g.enemies.clear()
-	g.bank = 460
+	g.bank = 920
 	g.kits_own = ["sling"]
 	for id in ["crossbow","sickle","warhammer"]:
 		if not g._arms_act(g.KIT_ORDER.find(id)) or g.kit!=id: return false

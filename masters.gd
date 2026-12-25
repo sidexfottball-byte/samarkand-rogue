@@ -115,6 +115,9 @@ static func _salim(g, line := "") -> Dictionary:
 			g.streets.job = -1
 			g._save()
 			return _salim(g, "Как знаешь. Заказчик подождёт другого.")})
+	var sack: Dictionary = g.pause.Carry.offer(g)
+	if not sack.is_empty():
+		opts.append({"t": sack["t"], "sub": sack["sub"], "act": func(): return _salim(g, "Готов рюкзак. Влезет вещей: %d." % g.pause.room(g) if g.pause.Carry.grow(g) else "Монет не хватает, сынок.")})
 	opts.append({"t": "Уйти"})
 	if line == "":
 		line = "Краденое сам не беру: открывай лавку и торгуй. Зато доски, железо и отмычки у меня всегда." if job < 0 else "Заказ прежний: %s · %s, заплатят %d." % [g.streets.HOMES[job], g.streets.GOODS[job], _fee(g, job)]
@@ -173,9 +176,7 @@ static func _domla(g, line := "") -> Dictionary:
 
 # ---------- кузнец: ступени оружия и руны ----------
 
-const PULL := 40             # вынуть руну
 static var _sel := ""        # о каком оружии речь
-static var home := false     # своя наковальня: там за руну платят железом
 
 
 static func _steel(g) -> int:
@@ -189,13 +190,12 @@ static func _spend_iron(g, n: int) -> void:
 
 
 static func smith(g, line := "") -> Dictionary:
-	home = false
 	var list: Array = g.smithy.own(g)
 	if not _sel in list:
 		_sel = list[0]
 	var w := _sel
 	var nm: String = g.runes.title(g, w)
-	var step: int = g.runes.room(g, w)
+	var step := int(g.smithy.temper.get(w, 0))
 	var opts := []
 	if step < g.smithy.TOP:
 		var iron: int = g.smithy.STEP_IRON[step]
@@ -208,14 +208,29 @@ static func smith(g, line := "") -> Dictionary:
 		opts.append({"t": "Другое оружие", "act": func():
 			_sel = list[(list.find(w) + 1) % list.size()]
 			return smith(g)})
-	if g.runes.arms.values().any(func(a): return not a.is_empty()) and not g.runes.inside(w).is_empty():
-		opts.append({"t": "Вынуть руну из оружия", "act": func(): return pull(g, w)})
-	if not g.runes.body.is_empty():
-		opts.append({"t": "Вынуть руну из себя", "act": func(): return pull(g, "")})
+	var torn: String = g.Suits.torn(g)
+	if torn != "":
+		var cost: int = g.Suits.mend_price(g, torn)
+		opts.append({"t": "Починить: %s, прочность %d из %d" % [String(g.CLOTHES[torn]["name"]).to_lower(), g.Suits.left(torn), g.Suits.LIFE[torn]], "sub": str(cost), "act": func(): return _mend(g, cost, func(): g.Suits.mend(g, torn))})
+	var hand = g.hero.weapon
+	if hand != null and hand.has("max") and int(hand["dur"]) < int(hand["max"]) and not g.runes.mine(g, hand["id"]):
+		var cost: int = maxi(5, int(ceil(40.0 * (1.0 - float(hand["dur"]) / float(hand["max"])))))
+		opts.append({"t": "Наточить: %s, прочность %d из %d" % [String(g.WEAPONS[hand["id"]]["name"]).to_lower(), int(hand["dur"]), int(hand["max"])], "sub": str(cost), "act": func(): return _mend(g, cost, func(): hand["dur"] = hand["max"])})
 	opts.append({"t": "Уйти"})
 	if line == "":
 		line = "%s: ступень %d из %d. %s" % [nm, step, g.smithy.TOP, "Каждая закалка прибавляет удару единицу и открывает слот под руну." if step < g.smithy.TOP else "Лучше уже не сделать, дальше дело за рунами."]
 	return {"line": line, "opts": opts}
+
+
+static func _mend(g, price: int, what: Callable) -> Dictionary:
+	if g.Yard.have(g, "coins") < price:
+		return smith(g, "Монет не хватает.")
+	Stead.paid(g, price, func():
+		what.call()
+		g.bank -= price)
+	g._sfx("anvil", null, -2.0)
+	g._save()
+	return smith(g, "Готово, как новая вещь.")
 
 
 static func _temper(g, w: String, price: int, iron: int) -> Dictionary:
@@ -231,50 +246,6 @@ static func _temper(g, w: String, price: int, iron: int) -> Dictionary:
 	g.runes.sync(g, true)
 	g._save()
 	return smith(g, "Готово: %s, ступень %d. Удар сильнее, и слот под руну открыт. Вставь её сам: Tab, потом R." % [g.runes.title(g, w).to_lower(), int(g.smithy.temper[w])])
-
-
-# что вынуть. w == "" — из самого вора; дома плата железом
-static func pull(g, w: String, line := "") -> Dictionary:
-	var from: Array = g.runes.body if w == "" else g.runes.inside(w)
-	var opts := []
-	var seen := []
-	for i in from.size():
-		var id: String = from[i]
-		if id in seen:
-			continue
-		seen.append(id)
-		opts.append({"t": "%s: %s" % [g.runes.LIST[id]["name"], g.runes.LIST[id]["tip"]], "sub": "1 железо" if home else "%d монет" % PULL, "act": func(): return _pull(g, w, i)})
-	opts.append({"t": "Назад", "act": func(): return forge(g) if home else smith(g)} if not home or w != "" or not g.runes.body.is_empty() else {"t": "Уйти"})
-	return {"line": line if line != "" else "Какую? Руна останется целой, положишь её в мешочек.", "opts": opts}
-
-
-static func _pull(g, w: String, i: int) -> Dictionary:
-	if home:
-		if _steel(g) < 1:
-			return pull(g, w, "Нет железа на новую оправу.")
-		_spend_iron(g, 1)
-	else:
-		if g.Yard.have(g, "coins") < PULL:
-			return pull(g, w, "Монет не хватает.")
-		Stead.paid(g, PULL, func(): g.bank -= PULL)
-	var id: String = g.runes.pull(g, w, i)
-	g._sfx("rune", null, -2.0)
-	g._save()
-	var line := "«%s» снова в мешочке, целая." % g.runes.LIST[id]["name"]
-	return forge(g, line) if home else smith(g, line)
-
-
-# у своего горна: то же самое, но руками и за железо
-static func forge(g, line := "") -> Dictionary:
-	home = true
-	var opts := []
-	for w in g.smithy.own(g):
-		if not g.runes.inside(w).is_empty() and opts.size() < 4:
-			opts.append({"t": "Из оружия: " + g.runes.title(g, w).to_lower(), "act": func(): return pull(g, w)})
-	if not g.runes.body.is_empty():
-		opts.append({"t": "Из себя", "act": func(): return pull(g, "")})
-	opts.append({"t": "Уйти"})
-	return {"line": line if line != "" else "Своя оправа, свой огонь. За каждую руну уйдёт один кусок железа.", "opts": opts}
 
 
 # ---------- вид ----------

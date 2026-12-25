@@ -1,0 +1,119 @@
+extends RefCounted
+# Ущелье дэва и красота боя: --scn --only=gorge_test
+const Gorge := preload("res://gorge.gd")
+const Glory := preload("res://glory.gd")
+const Foes := preload("res://deep_foes.gd")
+static func run(g) -> String:
+	var bad := []
+	var ok := func(what: String, good: bool, more = "") -> void:
+		if not good:
+			bad.append("%s %s" % [what, str(more)])
+	var tick := func(n: int) -> void:
+		for i in n:
+			g._process(1.0 / 60.0)
+	var layers := func() -> bool: return g.world.visible and g.floor_layer.visible and g.world_top.visible
+	g.city_on = true
+	g.daytime = true
+	g.dest = "oldgrave"
+	g._new_run()
+	var D = g.deep
+	var enter := func(n: int) -> Dictionary:
+		D.enter(g)
+		D.floor_n = n
+		D._open(g)
+		var r: Dictionary = D.rooms[-1]
+		g.hero.pos = (Vector2(r["box"].position) + Vector2(6, 7)) * 48.0
+		g.hero.hp = 6
+		g.hero.inv_t = 99.0
+		return r
+	# без ключа в проверках бой прежний, сверху
+	enter.call(3)
+	tick.call(5)
+	ok.call("в проверках сверху", not g.gorge.on and Foes.huge == 1.0)
+	D.leave(g)
+	Gorge.force = true
+	# марид пока сверху
+	enter.call(6)
+	tick.call(5)
+	ok.call("марид сверху", not g.gorge.on)
+	D.leave(g)
+	var room: Dictionary = enter.call(3)
+	tick.call(5)
+	var G = g.gorge
+	ok.call("ущелье открылось", G.on and not g.world.visible and not g.world_top.visible and Foes.huge > 1.0)
+	tick.call(140)
+	var dev = G.dev
+	ok.call("дэв тут", dev != null and dev.job["girth"] > 0.0)
+	if dev == null:
+		return "gorge ok=false bad=%s" % str(bad)
+	ok.call("камера за спиной", (Vector2(G.eye.x, G.eye.z) * 48.0 - g.hero.pos).dot(dev.pos - g.hero.pos) < 0.0)
+	ok.call("смотрит на дэва", absf(angle_difference(G.fwd, (dev.pos - g.hero.pos).angle())) < 0.5, [G.fwd, (dev.pos - g.hero.pos).angle()])
+	# вперёд — это от камеры, вправо — вправо от неё
+	g.inp["move"] = Vector2(0, -1)
+	G.steer(g)
+	ok.call("вперёд", (g.inp["move"] as Vector2).dot(Vector2.from_angle(G.fwd)) > 0.99, g.inp["move"])
+	g.inp["move"] = Vector2(1, 0)
+	G.steer(g)
+	ok.call("вправо", (g.inp["move"] as Vector2).dot(Vector2.from_angle(G.fwd + PI / 2.0)) > 0.99, g.inp["move"])
+	ok.call("спиной к нам", absf(angle_difference(G.turned(G.fwd), -PI / 2.0)) < 0.01)
+	g.inp["move"] = Vector2.ZERO
+	# удар достаёт великана раньше, чем обычного дэва
+	dev.job["step"] = "rest"
+	dev.job["t"] = 0.0
+	var reach: float = float(g._weapon_def()["range"])
+	dev.pos = g.hero.pos + Vector2(reach + 36.0, 0)
+	g.hero.face = 0.0
+	var hp: int = dev.hp
+	g._hero_strike()
+	ok.call("достал", dev.hp < hp, [dev.hp, hp, reach])
+	# картинка соперника не меняет самого боя
+	var face: float = g.hero.face
+	for c in G.cells:
+		ok.call("место на листе", c["what"] == "" or c["pen"].visible)
+	ok.call("лицо цело", g.hero.face == face)
+	ok.call("круг честный", is_equal_approx(Foes.wide(dev), 112.0 * Gorge.HUGE))
+	# сквозь ноги не пройти
+	dev.job["step"] = "rest"
+	dev.job["t"] = 0.0
+	g.hero.pos = dev.pos + Vector2(6, 0)
+	tick.call(30)
+	ok.call("ноги", g.hero.pos.distance_to(dev.pos) > 24.0 or dev.job["step"] == "leap", g.hero.pos.distance_to(dev.pos))
+	# победа: ещё немного в ущелье, потом прежний вид и клад на месте
+	for n in 30:
+		for e in g.enemies.duplicate():
+			if not e.dead:
+				g._hurt_enemy(e, 99, Vector2.RIGHT, 0.0)
+		tick.call(6)
+		if room["step"] == "open":
+			break
+	ok.call("победа", room["step"] == "open", room["step"])
+	ok.call("ещё в ущелье", G.on and not G.fell.is_empty())
+	tick.call(200)
+	ok.call("вернулся вид", not G.on and layers.call() and Foes.huge == 1.0 and G.root == null)
+	ok.call("клад", g.props.any(func(p): return p.get("label", "") == "Клад дэва"))
+	D.leave(g)
+	# погиб в ущелье: очнулся у колодца, вид прежний
+	enter.call(3)
+	tick.call(20)
+	ok.call("снова ущелье", G.on)
+	g.hero.hp = 1
+	g.hero.inv_t = 0.0
+	g._hurt_hero(3, g.hero.pos + Vector2(20, 0))
+	tick.call(3)
+	ok.call("погиб", not G.on and layers.call() and g.town != null and Foes.huge == 1.0)
+	Gorge.force = false
+	# замедление: только в живой игре, кончается само, и не подряд
+	Glory.clear()
+	Glory.slow(g, 0.2, 0.3)
+	ok.call("в проверках время ровное", Glory.time(g, 0.02) == 0.02)
+	g.live = true
+	Glory.slow(g, 0.2, 0.3)
+	ok.call("тянется", Glory.time(g, 0.02) < 0.012)
+	for i in 12:
+		Glory.time(g, 0.02)
+	ok.call("отпустило", Glory.time(g, 0.02) == 0.02)
+	Glory.slow(g, 0.2, 0.3)
+	ok.call("не подряд", Glory.time(g, 0.02) == 0.02)
+	g.live = false
+	Glory.clear()
+	return "gorge ok=%s bad=%s" % [bad.is_empty(), str(bad)]

@@ -452,9 +452,36 @@ func _close(g) -> void:
 	on = false
 	dev = null
 	rest = 40.0
+	_fill_hole(g)
 	for e in men:
 		if e.job.get("brain") == ring:
 			e.job["brain"] = go
+
+
+# дэв ушёл, и земля за ним сомкнулась: ямы посреди улицы и у прилавка не остаётся
+func _fill_hole(g) -> void:
+	if hole.is_empty():
+		return
+	var at: Vector2 = hole["pos"]
+	hole["gone"] = true
+	hole["taken"] = true
+	hole["cols"] = []
+	g.props.erase(hole)
+	g.town.props_all.erase(hole)
+	var near: Array = g.town.props_all.filter(func(p): return p["pos"].distance_to(at) < 260.0 and not p.get("gone", false))
+	var mid: Vector2i = g.lvl.tile_of(at)
+	for y in range(-2, 3):
+		for x in range(-2, 3):
+			var t := mid + Vector2i(x, y)
+			var c: Vector2 = g.lvl.center_of(t)
+			if not g.lvl.is_floor(t.x, t.y) or c.distance_to(at) > 62.0:
+				continue
+			if not near.any(func(p): return p["cols"].any(func(q): return c.distance_to(p["pos"] + q[0]) < float(q[1]) + 24.0)):
+				g.lvl.astar.set_point_solid(t, false)
+	if g._in_view(at, 100.0):
+		g.juice.dust(at, 18, Vector2.ZERO, 1.8)
+		g._sfx("land", at, -4.0)
+	hole = {}
 
 
 # ---------- дэв в городе ----------
@@ -731,7 +758,7 @@ func _keep(g, dt: float) -> void:
 		var was := truce(g)
 		calm -= dt
 		if calm <= 0.0 and was:
-			g._say("Минута вышла: стража снова ловит тебя." if left > 0.0 else "Перемирие кончилось: стража снова ловит тебя.", 4.0)
+			g._say("Минута вышла: за кражу стража снова схватит." if left > 0.0 else "Перемирие кончилось: за кражу стража снова схватит.", 4.0)
 
 
 # драка кончилась, глаза свободны: кражу заметит
@@ -796,6 +823,7 @@ func go(g, e, dt: float) -> void:
 	if seen and not truce(g) and g._in_view(e.pos, 0.0):
 		e.job.erase("brain")      # снова обычный стражник
 		e.wps = [e.pos]
+		g.Stroll.beat(g, e)       # и ходит, а не стоит столбом
 		e.base_face = e.face
 		return
 	var out: Vector2 = g.town.cell_of(place)["bell"] * TS if place != "" else e.pos

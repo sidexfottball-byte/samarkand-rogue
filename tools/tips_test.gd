@@ -165,7 +165,7 @@ static func run(game) -> String:
 	_ok("сначала еда", T.now == "food", T.now)
 	_run(17.0)
 	_ok("передышка", T.now == "" and T.known.has("food") and T.rest > 0.0, [T.now, T.rest])
-	_run(9.5)
+	_run(T.REST + 0.5)
 	_ok("потом вода", T.now == "water", T.now)
 	# запись, настройка, старая игра, гость
 	var kept: Dictionary = JSON.parse_string(JSON.stringify(g.tutor.data()))

@@ -142,13 +142,18 @@ static func treeshade(c,at: Vector2,d: Vector2,power: float,wind: float):
 		c.draw_rect(Rect2(p-Vector2(9,5),Vector2(21,13)),Color(0.06,0.05,0.16,power*0.42))
 
 static func rooftop(c,r: Rect2,t: float,day: bool,id: int):
-	# Животные остаются на верхней кромке крыши, за пределами зоны люка.
+	# Кошка гуляет между кувшином и цветами: ниже таблички с именем дома и выше люка.
 	var walk := t*0.49+id*3.0
-	var p := (r.position+Vector2(164+92*sin(walk),17)).round()
+	var p := (r.position+Vector2(164+60*sin(walk),50)).round()
 	if id%2==0:
-		var step := int(t*7)%2 if absf(cos(walk))>0.18 else 0
-		Pix.shadow(c,p,15,0.38)
-		Pix.spr(c,"a_cat",p,3,step,cos(walk)<0)
+		# та же кошка, что ходит за вором (pets_art.gd). У края садится и смотрит на город
+		var going := cos(walk)
+		var far := 60*sin(walk)*signf(going)
+		Pix.shadow(c,p+Vector2(0,-3),14,0.38)
+		if absf(going)>0.3:
+			Pix.spr(c,"pet:cat:2:walk",p,3,posmod(floori(far/5.0),8),going<0)
+		else:
+			Pix.spr(c,"pet:cat:2:sit",p,3,int(t*5)%6,sin(walk)<0)
 	else:
 		for j in 4:
 			Pix.spr(c,"plant",r.position+Vector2(47+j*20,17),2)

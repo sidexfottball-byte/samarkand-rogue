@@ -10,24 +10,27 @@ static func _pix():
 const KINDS := {
 	"leather": {"base": "leather", "speed": 1.05},
 	"lamellar": {"base": "lamellar", "plate": 18.0},
-	"mail": {"base": "lamellar", "ramp": ["3a3f4c", "5a6170", "7d8795", "a9b4bf"], "heart": 1, "noise": 1.7, "legs": ["22242e", "3a3f4c", "5a6170", "8b95a2"], "boots": ["3a2a2c", "5a4038", "7a5a48", "9c7a60"], "price": 110},
-	"heavy": {"base": "lamellar", "ramp": ["2b2a36", "4a4654", "77707a", "b3a893"], "heart": 1, "plate": 7.0, "speed": 0.84, "dodge": 0.62, "noise": 1.35, "legs": ["2b2a36", "4a4654", "6c6670", "948a86"], "boots": ["2b2a36", "55505c", "857c80", "c8b48a"], "price": 260},
-	"black": {"base": "leather", "ramp": ["15131c", "23202e", "332f42", "4b4660"], "plate": 45.0, "noise": 0.3, "legs": ["12101a", "1d1a28", "2a2638", "3a3650"], "boots": ["0e0c14", "1a1722", "2a2634", "403a4c"], "price": 190},
-	"spike": {"base": "leather", "ramp": ["2f2028", "4c3038", "6b4244", "8a5a50"], "plate": 30.0, "legs": ["241c28", "3a2c36", "544048", "6e5658"], "boots": ["241820", "3e2830", "5c3e40", "846058"], "price": 170},
-	"mirror": {"base": "lamellar", "ramp": ["4a5a78", "7088a4", "a4bccc", "dcecf0"], "plate": 28.0, "legs": ["2c3a5c", "3e5480", "5a78a4", "8aa8c8"], "boots": ["4a4a60", "6c7488", "9aa8b4", "d0dce0"], "price": 230},
-	"dev": {"base": "leather", "ramp": ["4a1c2c", "7a2c38", "a8443c", "cc6a48"], "plate": 16.0, "legs": ["2a1a20", "46282c", "643c36", "845444"], "boots": ["3a1420", "64242c", "8e3c38", "c87a50"], "price": 120},
-	"pocket": {"base": "leather", "ramp": ["6a4a34", "8f6844", "b48a58", "d4ae78"], "legs": ["3a3428", "544a36", "70644a", "908260"], "boots": ["4a2c20", "6e4430", "925e40", "b88058"], "price": 140},
-	"felt": {"base": "chapan", "ramp": ["8c7c70", "b8a994", "dccfb8", "f4ead6"], "plate": 24.0, "legs": ["5a3a34", "7e4c40", "a05c48", "bc7858"], "boots": ["7a6a5c", "a49280", "ccbca4", "ece0cc"], "price": 90},
+	"mail": {"base": "lamellar", "ramp": ["3a3f4c", "5a6170", "7d8795", "a9b4bf"], "heart": 1, "noise": 1.7, "legs": ["22242e", "3a3f4c", "5a6170", "8b95a2"], "boots": ["3a2a2c", "5a4038", "7a5a48", "9c7a60"], "price": 220},
+	"heavy": {"base": "lamellar", "ramp": ["2b2a36", "4a4654", "77707a", "b3a893"], "heart": 1, "plate": 7.0, "speed": 0.84, "dodge": 0.62, "noise": 1.35, "legs": ["2b2a36", "4a4654", "6c6670", "948a86"], "boots": ["2b2a36", "55505c", "857c80", "c8b48a"], "price": 520},
+	"black": {"base": "leather", "ramp": ["15131c", "23202e", "332f42", "4b4660"], "plate": 45.0, "noise": 0.3, "legs": ["12101a", "1d1a28", "2a2638", "3a3650"], "boots": ["0e0c14", "1a1722", "2a2634", "403a4c"], "price": 380},
+	"spike": {"base": "leather", "ramp": ["2f2028", "4c3038", "6b4244", "8a5a50"], "plate": 30.0, "legs": ["241c28", "3a2c36", "544048", "6e5658"], "boots": ["241820", "3e2830", "5c3e40", "846058"], "price": 340},
+	"mirror": {"base": "lamellar", "ramp": ["4a5a78", "7088a4", "a4bccc", "dcecf0"], "plate": 28.0, "legs": ["2c3a5c", "3e5480", "5a78a4", "8aa8c8"], "boots": ["4a4a60", "6c7488", "9aa8b4", "d0dce0"], "price": 460},
+	"dev": {"base": "leather", "ramp": ["4a1c2c", "7a2c38", "a8443c", "cc6a48"], "plate": 16.0, "legs": ["2a1a20", "46282c", "643c36", "845444"], "boots": ["3a1420", "64242c", "8e3c38", "c87a50"], "price": 240},
+	"pocket": {"base": "leather", "ramp": ["6a4a34", "8f6844", "b48a58", "d4ae78"], "legs": ["3a3428", "544a36", "70644a", "908260"], "boots": ["4a2c20", "6e4430", "925e40", "b88058"], "price": 280},
+	"felt": {"base": "chapan", "ramp": ["8c7c70", "b8a994", "dccfb8", "f4ead6"], "plate": 24.0, "legs": ["5a3a34", "7e4c40", "a05c48", "bc7858"], "boots": ["7a6a5c", "a49280", "ccbca4", "ece0cc"], "price": 180},
 }
 const NEW := ["mail", "heavy", "black", "spike", "mirror", "dev", "pocket", "felt"]
 const POCKETS := 5               # столько вещей влезает сверх обычного
 const DAZZLE := 9.0              # раз во сколько секунд зеркало слепит
 const THORN := 1.1               # один и тот же враг колется не чаще
+# сколько ударов выдержит. Порванная не пропадает, но ничего не даёт, пока не починишь (кузнец Равшан или свой горн)
+const LIFE := {"leather": 30, "lamellar": 45, "mail": 50, "heavy": 90, "black": 28, "spike": 36, "mirror": 36, "dev": 70, "pocket": 26, "felt": 30}
 
 static var hides := 0            # шкуры дэва
 static var pick := "mail"        # что сейчас на стойке в логове
 static var shine := 0.0          # до следующей вспышки
 static var pricked := {}
+static var dents := {}           # броня -> сколько ударов уже приняла
 
 
 static func base(id: String) -> String:
@@ -36,7 +39,58 @@ static func base(id: String) -> String:
 
 static func on(g) -> String:
 	var b := String(g.worn.get("body", ""))
-	return b if KINDS.has(b) else ""
+	return b if KINDS.has(b) and not broken(b) else ""
+
+
+static func left(id: String) -> int:
+	return maxi(0, int(LIFE.get(id, 0)) - int(dents.get(id, 0)))
+
+
+static func broken(id: String) -> bool:
+	return LIFE.has(id) and left(id) <= 0
+
+
+# 0..1, меньше нуля — это не броня
+static func life(id: String) -> float:
+	return float(left(id)) / float(LIFE[id]) if LIFE.has(id) else -1.0
+
+
+# каждый удар, дошедший до брони, её портит
+static func scuff(g) -> void:
+	var id := on(g)
+	if id == "" or g.lvl.key == "school":
+		return
+	if left(id) > 1:
+		dents[id] = int(dents.get(id, 0)) + 1
+		return
+	fit(g, id, "")
+	dents[id] = LIFE[id]
+	g._sfx("hit_pierce", null, 0.0)
+	g._float("Броня порвалась!", g.hero.pos + Vector2(-70, -118), Color("ff9a7a"))
+	g._say("%s: порвалась. Починит кузнец Равшан или твой горн." % String(g.CLOTHES[id]["name"]), 5.0)
+
+
+static func mend(g, id: String) -> void:
+	var was := broken(id) and String(g.worn.get("body", "")) == id
+	dents.erase(id)
+	if was:
+		fit(g, "", id)
+
+
+# что чинить: сперва то, что на плечах, потом самое битое
+static func torn(g) -> String:
+	var worn := String(g.worn.get("body", ""))
+	if dents.has(worn):
+		return worn
+	var best := ""
+	for id in dents:
+		if (id in g.clothes_own or id in g.hero.new_clothes) and (best == "" or life(id) < life(best)):
+			best = id
+	return best
+
+
+static func mend_price(g, id: String) -> int:
+	return maxi(10, int(ceil(float(g.CLOTHES[id].get("price", 100)) * 0.35 * (1.0 - life(id)) / 5.0)) * 5)
 
 
 static func val(g, key: String, plain):
@@ -44,19 +98,30 @@ static func val(g, key: String, plain):
 	return KINDS[b].get(key, plain) if b != "" else plain
 
 
+# раз во сколько секунд броня держит удар: укрепление у наковальни считается (talents.gd)
+static func plate(g) -> float:
+	var b := on(g)
+	return g.Talents.plate(b, KINDS[b].get("plate", 0.0)) if b != "" else 0.0
+
+
 static func restore(d) -> void:
 	hides = 0
 	pick = "mail"
 	shine = 0.0
 	pricked = {}
+	dents = {}
 	if d is Dictionary:
+		if d.get("dents") is Dictionary:
+			for id in d["dents"]:
+				if LIFE.has(id) and (d["dents"][id] is float or d["dents"][id] is int) and int(d["dents"][id]) > 0:
+					dents[id] = clampi(int(d["dents"][id]), 1, LIFE[id])
 		hides = clampi(int(str(d.get("hides", 0))), 0, 99)
 		if str(d.get("pick", "")) in NEW:
 			pick = str(d["pick"])
 
 
 static func data() -> Dictionary:
-	return {"hides": hides, "pick": pick}
+	return {"hides": hides, "pick": pick, "dents": dents}
 
 
 # ---------- бой ----------
@@ -64,7 +129,9 @@ static func data() -> Dictionary:
 # удар по вору: true — броня съела его целиком
 static func soak(g, dmg: int, from: Vector2) -> bool:
 	var h = g.hero
-	var every: float = val(g, "plate", 0.0)
+	var every: float = plate(g)
+	if dmg > 0:
+		scuff(g)
 	if every <= 0.0 or h.armor_cd > 0.0 or dmg <= 0:
 		return false
 	h.armor_cd = every
@@ -137,8 +204,8 @@ static func fireproof(g) -> bool:
 
 # лишнее сердце: надел на вылазке — сразу, снял — сразу
 static func fit(g, was: String, now: String) -> void:
-	var a: int = KINDS.get(was, {}).get("heart", 0)
-	var b: int = KINDS.get(now, {}).get("heart", 0)
+	var a: int = 0 if broken(was) else KINDS.get(was, {}).get("heart", 0)
+	var b: int = 0 if broken(now) else KINDS.get(now, {}).get("heart", 0)
 	if g.hero == null or a == b:
 		return
 	g.hero.max_hp = maxi(1, g.hero.max_hp + b - a)
@@ -187,7 +254,7 @@ static func object(g) -> Dictionary:
 	var need: bool = pick == "dev" and not own and hides < 1
 	var o := {"kind": "suits", "pos": Vector2(706, 640), "r": 56.0, "worn": worn,
 		"verb": ("снять: " if worn else "надеть: ") + String(c["name"]).to_lower() if own else ("сшить: " if pick == "dev" else "купить: ") + String(c["name"]).to_lower(),
-		"info": "нужна шкура дэва" if need else String(c["short"]),
+		"info": "нужна шкура дэва" if need else (("порвалась, почини в горне" if broken(pick) else "%s · прочность %d из %d" % [c["short"], left(pick), LIFE[pick]]) if own and dents.has(pick) else String(c["short"])),
 		"price": -1 if own or need else int(c["price"]),
 		"act": func(): return wear(g), "keep": true, "alt": "другая броня", "alt_act": func(): return turn(g), "solid": Rect2(682, 624, 48, 18)}
 	return o
