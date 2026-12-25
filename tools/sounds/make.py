@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# Все звуки игры. Каждый — формула в fight.py или town.py, ни одной чужой записи.
+# Все звуки игры. Каждый — формула в fight.py, town.py или joke.py, ни одной чужой записи.
 #   python3 tools/sounds/make.py            собрать всё: sounds/*.ogg и таблицу sounds/list.gd
 #   python3 tools/sounds/make.py hit_ step  только те, чьё имя так начинается
 # Нужны numpy, scipy и ffmpeg. Игре они не нужны: ей хватает готовых файлов.
@@ -52,7 +52,7 @@ def one(name):
 
 
 def main(only):
-    import fight, town
+    import fight, town, joke
     os.makedirs(OUT, exist_ok=True)
     gains = {}
     table = os.path.join(OUT, "list.gd")
