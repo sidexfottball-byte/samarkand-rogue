@@ -2,6 +2,7 @@
 # Снимаются со всех пяти сторон; джинн и куча костей — только спереди. zoom — во сколько раз крупнее человека.
 import numpy as np
 from math import sin, cos, pi
+from moves import keys
 import body, moves, golem as brick, beasts, zulmat, depths
 from body import Mesh, rgb, unit, v3, rx, ry, rz, INK, GOLD, HEAD, HAIRS, TORSO, SASH, ARM_R, ARM_L, LEG_R, LEG_L
 from people import tone, HAT, BEARD, GEAR
@@ -279,17 +280,24 @@ KINDS = {   # высота спины, длина, толщина, ноги, ш�
     "goatw": dict(back=13.5, long=6.8, fat=4.3, leg=1.25, neck=(4.4, 6.4), head=2.9, muzzle=4.8, fur="e8dcc8", belly="fbf4e6", dark="6a5648", ears=3.2),
     "cow": dict(back=20.5, long=11.6, fat=7.2, leg=1.9, neck=(6.8, 3.2), head=4.4, muzzle=6.6, fur="a8623a", belly="efe2ca", dark="3a2622", ears=3.8),
 }
+# осёл лягает: (подъём крупа, копыта назад, копыта вверх, присел)
+BUCK = [(0, (0, 0, 0, 0)), (.15, (-.08, -2.0, 0, 1.6)), (.30, (.30, -1.0, 7.0, 0)), (.44, (.52, 19.0, 17.0, 0)), (.60, (.50, 19.5, 16.5, 0)), (.74, (.26, 6.0, 8.0, 0)), (.88, (-.05, 1.0, 0, 1.0)), (1, (0, 0, 0, 0))]
 def beast(kind, anim, t, k, n):
     q = KINDS[kind]; a = 2 * pi * k / max(1, n); m = Mesh(); fur, belly, dark = (rgb(q[x]) for x in ("fur", "belly", "dark")); walk = "walk" in anim; graze = anim == "graze"
     bob = (.7 * abs(sin(a)) if walk else .25 * sin(a)); z = q["back"] + bob; L = q["long"]; F = q["fat"]; y = lambda f: -f                # вперёд = -Y
     if anim == "lie": z = F + .6 + .3 * sin(a)
+    buck = keys(k / max(1, n - 1), BUCK) if anim == "kick" else None; hoofs = []      # лягает: круп вверх, обе задние назад, стоит на передних
+    if buck: z -= buck[3]
+    heave = rx(buck[0]) if buck else None; axis = v3(0, y(L * .72), z * .5); up_ = lambda p: heave @ (p - axis) + axis
     m.tube([v3(0, y(f), z - F * d) for f, d in ((-L - 1, 1.15), (-L * .55, .98), (0, 1.12), (L * .55, 1.0), (L + 1, .95))], [F * .72, F, F * .98, F * 1.02, F * .74], np.array([fur] * 5), TORSO, side=v3(1, 0, 0), n=18)
     m.ball(v3(0, 0, z - F * 1.35), (F * .82, L * .8, F * .78), belly, TORSO, n=12)
     for i, (sx, f) in enumerate(((1, L * .72), (-1, L * .72), (1, -L * .72), (-1, -L * .72))):
         u = a + (0, pi, pi, 0)[i]; step = (L * .42 * cos(u), max(0, -sin(u)) * z * .14) if walk else (0, 0); top = v3(-sx * F * .5, y(f), z - F * 1.05); foot = v3(-sx * F * .52, y(f + step[0]), 1.1 + step[1])
+        if buck: hoofs.append(len(m.v)); hoofs.append(len(m.v) + 1); top = up_(top); foot = foot + (v3(0, buck[1], buck[2]) if f < 0 else 0)
         if anim == "lie": foot = v3(-sx * F * .95, y(f + (4 if f > 0 else 2)), 1.0); knee = v3(-sx * F * 1.0, y(f + (6.5 if f > 0 else 6)), 1.8)
         else: far = z * .44 if kind not in ("cow", "goat", "goatw") else np.linalg.norm(top - foot) * .515; knee, foot = body.bend(top, foot, far, far, v3(0, -1 if f > 0 else 1, .1))
         c = fur if sx > 0 else tone(fur, -.14); m.tube([top, knee, foot], [q["leg"] * 2.0 if f < 0 else q["leg"] * 1.7, q["leg"] * 1.1, q["leg"]], c, (LEG_R, LEG_L, ARM_R, ARM_L)[i], n=10); line(m, [foot + v3(0, 0, .5), foot - v3(0, .6, .7)], [q["leg"] * 1.15, q["leg"] * 1.3], dark, (LEG_R, LEG_L, ARM_R, ARM_L)[i])
+    if buck: legs_ = set(hoofs)
     nf, nu = q["neck"]; base = v3(0, y(L * .9), z - F * .7); nod = .8 * sin(a if not walk else 2 * a); head = base + v3(0, y(nf), nu + nod)
     if graze: head = base + v3(0, y(nf + 2.5), -z * .55 + 1.2 * abs(sin(a)))
     mid = (base + head) * .5 + (v3(0, y(1.5), -4.5) if kind == "camel" and not graze else v3(0, 0, 0)); m.tube([base, mid, head], [F * .66, F * (.46 if kind != "sheep" else .7), q["head"] * .9], fur, HEAD, n=14)
@@ -307,7 +315,10 @@ def beast(kind, anim, t, k, n):
         m.tube([v3(0, y(3.4), z + .5), v3(0, y(0), z + .9), v3(0, y(-3.4), z + .5)], [4.4, 5.2, 4.4], rgb("a8323c"), SASH, side=v3(1, 0, 0), flat=.42, n=14)      # попона
         for s in (1, -1):
             for f in (-2.6, 0, 2.6): m.ball(v3(s * 5.0, y(f), z - 1.4), (.8, .9, 1.0), GOLD, GEAR, n=6)
-            if anim in ("walk", "idle", "ride", "wait"): m.ball(v3(s * (F + 2.4), y(-4.4), z - F * .95), (3.0, 3.6, 3.8), rgb("b98a4e"), POUCH_, n=10); line(m, [v3(s * (F + 2.4), y(-7.4), z - 2.4), v3(s * (F + 2.4), y(-1.6), z - 2.4)], .8, rgb("6a4424"), GEAR, n=6)
+            if anim in ("walk", "idle", "ride", "wait", "kick"): m.ball(v3(s * (F + 2.4), y(-4.4), z - F * .95), (3.0, 3.6, 3.8), rgb("b98a4e"), POUCH_, n=10); line(m, [v3(s * (F + 2.4), y(-7.4), z - 2.4), v3(s * (F + 2.4), y(-1.6), z - 2.4)], .8, rgb("6a4424"), GEAR, n=6)
+    if buck:
+        for i in range(len(m.v)):
+            if i not in legs_: m.v[i] = (m.v[i] - axis) @ heave.T + axis; m.n[i] = m.n[i] @ heave.T
     if kind == "horse":
         for i in range(8): p0 = base * (1 - i / 7) + head * (i / 7); line(m, [p0 + v3(0, 2.0, 2.0), p0 + v3(.9, 3.4 + .4 * sin(a + i), 3.6), p0 + v3(2.8, 4.0 + .5 * sin(a + i), .2)], [1.7, 1.5, .4], dark, HAIRS, n=7)
         line(m, [H_(0, 0, q["head"]), H_(.4, 2.6, q["head"] * .9), H_(.2, 4.4, q["head"] * .4)], [1.3, 1.2, .3], dark, HAIRS, n=6)
@@ -409,6 +420,34 @@ def bird(cock, anim, t, k, n):
     return m
 def goat(anim, t, k, n): return beast("goat", anim, t, k, n)
 def goatw(anim, t, k, n): return beast("goatw", anim, t, k, n)
+def rug(anim, t, k, n):
+    """скатанный ковёр с человеком внутри: торчат сапоги; катится вперёд (-Y), roll — полный оборот по кругу"""
+    m = Mesh(); a = -2 * pi * k / n if anim == "roll" else .35; r0 = 6.6; c = v3(0, 0, r0 + (.7 * abs(sin(a)) if anim == "roll" else 0)); T = rx(-a)
+    red, blue, cream, gold = rgb("b8303a"), rgb("26406e"), rgb("f0e0bc"), rgb("e8ac48"); xs = np.linspace(-15.5, 15.5, 32); N = 40; q = np.linspace(0, 2 * pi, N, endpoint=False)
+    def paint(i, j):
+        x = xs[i]; e = 15.5 - abs(x)
+        if j in (0, 1): return tone(blue, -.35)                       # край, где ковёр закатан
+        if e < 1.6: return cream
+        if e < 4: return blue if (j // 2) % 3 else gold
+        if e < 5: return cream
+        u, w = abs((x + 40) % 10 - 5), abs(j % 13.0 - 6.5)
+        return cream if u + w * .8 < 1.5 else (blue if u + w * .8 < 3.4 else (gold if u + w * .8 < 4.3 else red))
+    lump = lambda x: r0 * (1 + .06 * sin(x * .5) + (.10 if -9 < x < -3 else 0))
+    m.grid(np.array([[c + T @ v3(x, lump(x) * cos(w), lump(x) * sin(w)) for w in q] for x in xs]), np.array([[paint(i, j) for j in range(N)] for i in range(32)]), TORSO)
+    for s in (1, -1):                                                 # торцы: завиток
+        g = lambda r, d: [c + T @ v3(s * (15.5 - d), r * cos(w), r * sin(w)) for w in q]
+        m.grid(np.array([g(6.4, 0), g(5.0, .1), g(3.8, .1), g(2.6, .1), g(.2, .3)]), np.array([[x] * N for x in (cream, red, cream, tone(red, -.3), tone(red, -.5))]), SASH)
+    for s in (1, -1):                                                 # сапоги носками врозь
+        b = c + T @ v3(-16.5, s * 2.9, 0); e = c + T @ v3(-23, s * 3.3, 0); toe = T @ v3(-.5, s * 2.0, 5.0); m.tube([c + T @ v3(-14.5, s * 2.7, 0), b], [2.6, 2.4], rgb("e4d6b4"), GEAR, n=10); part = LEG_R if s > 0 else LEG_L; boot = rgb("8a4a2c")
+        m.tube([b, e], [2.3, 2.2], boot, part, n=10); m.tube([b + T @ v3(-1.2, 0, 0), b + T @ v3(-2.4, 0, 0)], [2.8, 2.8], rgb("c08a4a"), part, cap=False, n=10)
+        m.tube([e, e + toe * .55, e + toe], [2.4, 2.2, .9], boot, part, n=10); m.tube([e + T @ v3(-1.5, 0, -1), e + T @ v3(-1.5, 0, 0) + toe * .7], [1.4, 1.2], tone(boot, -.45), part, n=8)
+    return m
+
+def taz(anim, t, k, n):
+    """медный таз в руках вора: 0 лежит на боку, 1 занесён, 2 вверх дном; ладони держат за край"""
+    m = Mesh(); T = rx((1.5, .75, 0.0)[k]); people_().dome_basin(m, lambda x, y, z: v3(0, 0, 14) + T @ v3(x, -y, z - 6), GEAR, SASH); return m
+def people_():
+    import people; return people
 def cow(anim, t, k, n): return beast("cow", anim, t, k, n)
 def hen(anim, t, k, n): return bird(False, anim, t, k, n)
 def cock(anim, t, k, n): return bird(True, anim, t, k, n)
@@ -423,13 +462,15 @@ MOBS = {
     "golem": (golem, 2.0, 184, 180, 38, FIVE, brick.MOVES),
     "marid": (marid, 1.75, 116, 136, 8, FIVE, {"idle": 8, "cast": 8, "jug": 6}),
     "jinn": (jinn, 1.6, 104, 124, 6, ["down"], {"idle": 8, "cast": 8, "tired": 8}),
-    "donkey": (donkey, 1.32, 96, 100, 10, FIVE, {"walk": 8, "idle": 6, "ride": 8, "wait": 6}),
+    "donkey": (donkey, 1.32, 96, 100, 10, FIVE, {"walk": 8, "idle": 6, "ride": 8, "wait": 6, "kick": 8}),
     "horse": (horse, 1.18, 96, 100, 12, FIVE, {"walk": 8, "idle": 6}),
     "camel": (camel, 1.12, 84, 84, 14, FIVE, {"walk": 8, "idle": 6, "lie": 6} | {"load%d" % q: 4 for q in range(6)} | {"walkload%d" % q: 8 for q in range(6)}),
     "sheep": (sheep, 1.0, 44, 40, 7, FIVE, {"walk": 8, "idle": 4, "graze": 6}),
     "goat": (goat, 1.1, 56, 56, 9, FIVE, {"walk": 8, "idle": 4, "graze": 6}),
     "goatw": (goatw, 1.1, 56, 56, 9, FIVE, {"walk": 8, "idle": 4, "graze": 6}),
     "cow": (cow, 1.16, 92, 76, 12, FIVE, {"walk": 8, "idle": 6, "graze": 6}),
+    "rug": (rug, 1.0, 72, 56, 14, FIVE, {"roll": 6, "lie": 1}),
+    "taz": (taz, 1.0, 40, 44, 6, FIVE, {"hold": 3}),
     "hen": (hen, 1.0, 32, 32, 6, FIVE, {"walk": 8, "idle": 4, "peck": 6}),
     "cock": (cock, 1.0, 36, 36, 6, FIVE, {"walk": 8, "idle": 4, "peck": 6}),
     "owl": (beasts.owl, 1.24, 304, 176, 24, FIVE, beasts.OWL),

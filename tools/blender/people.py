@@ -83,8 +83,14 @@ def cloth(kind, st, i, j, front):
 SUITS = ("guard", "watch", "shield", "archer", "captain", "bandit", "merchant", "smith", "cook", "elder", "changer", "citizen", "citizen2", "dervish", "saqqo", "dorboz")
 for w in SUITS: MOVES["as_" + w] = None      # вору нужны все движения
 
+# шутка на голове (hush.gd): «guard_sack» — стражник с мешком, «_blind» — шапка съехала на глаза, «_basin» — медный таз
+JOKES = ("sack", "blind", "basin"); JOKED = ("guard", "watch", "archer", "shield", "captain", "bandit")
+for w in JOKED:
+    for q in JOKES: MOVES[w + "_" + q] = "breathe stride dash hurt die search teeter hush_held hush_limp hauled".split()
+
 def build(p, who):
     mine = who.startswith("as_"); who = who[3:] if mine else who
+    who, _, joke = who.partition("_") if who.partition("_")[2] in JOKES else (who, "", "")
     st, kit = STYLES[who], KIT[who]; p = dict(p)
     if mine:
         st = dict(st, skin=STYLES["hero"]["skin"], skin2=STYLES["hero"]["skin2"], mustache=False)
@@ -182,14 +188,23 @@ def build(p, who):
     hp = lambda x, f, z: head + Rk @ v3(-x, -f, z)
     m.tube([neck - v3(0, 0, 1), head], [2.7, 2.7], st["skin2"], HEAD)
     if mine: marks = thief_head(m, hp, Rk, p, st["hat"] == "hair", st["hat"] != "hood" and not kit.get("mask"))
-    else: folk_head(m, hp, Rk, st, kit, who, jaw, skin, hair, woman)
+    else: folk_head(m, hp, Rk, st, kit, who if joke != "sack" else "sack", jaw, skin, hair, woman)
     sway = p["sway"]
-    if not mine: m.ball(hp(0, -1.9, .4), (9.7, 8.9, 9.3), hair, HAIRS, Rk, 18)
-    if kit.get("mask"):                                               # платок до глаз
+    if not mine: m.ball(hp(0, -1.9, .4 if joke != "blind" else -1.6), (9.7, 8.9, 9.3 if joke != "blind" else 7.6), hair, HAIRS, Rk, 18)
+    if joke in ("sack", "basin"): JOKE[joke](m, hp, Rk, sway)
+    if joke == "sack": pass
+    elif kit.get("mask"):                                               # платок до глаз
         m.ball(hp(0, 1.0, -5.6), (9.5, 9.1, 5.0), st["scarf"], HAT, Rk, 14)
         for s in (0, 1): m.tube([hp(-1 + 2 * s, -8, -4), hp(-2 + 4 * s, -11, -7 - s * 2)], [1.8, 1.2], st["scarf2"] * 1.2, HAT, flat=.5)
-    elif st["mustache"]: whiskers(m, hp, Rk, st, kit, who)
-    hats(m, hp, Rk, st, kit, who, sway, p, mine)
+    elif st["mustache"] and not joke: whiskers(m, hp, Rk, st, kit, who)
+    if joke in ("blind", "basin") and not kit.get("mask"):             # рот раскрыт от удивления
+        m.ball(hp(0, 8.1, -5.1), (1.7, .7, 1.3), rgb("4a2a30"), BEARD, Rk, 9)
+    if joke == "blind" and who == "archer":                          # капюшон натянут на нос
+        hats(m, hp, Rk, st, kit, who, sway, p); a = np.linspace(0, 2 * pi, 48, endpoint=False); zc = (-3.6, -2.6, 0, 3, 6, 8.6, 10.6, 11.9, 12.3); rc = (11.2, 11.5, 11.5, 11.3, 10.6, 9.0, 6.6, 3.4, .2)
+        m.grid(np.array([[hp(r * sin(q) + .3 * sin(q * 3) * (z < 0), -.5 + r * .96 * cos(q), z + (.9 * sin(q) if z < 0 else 0)) for q in a] for z, r in zip(zc, rc)]), np.array([[trim if i == 0 else tone(st["hatc"], -.12 if cos(q * 9) < -.5 else .05) for q in a] for i in range(9)]), HAT)
+    elif joke == "blind":                                            # шапка сползла на нос и набок
+        Rt = Rk @ ry(.16) @ rx(.10); c = hp(0, .9, -4.2); hats(m, lambda x, f, z: c + Rt @ v3(-x * 1.04, -f * 1.04, z), Rt, st, kit, who, sway, p)
+    elif not joke: hats(m, hp, Rk, st, kit, who, sway, p, mine)
     if kit.get("braids"):
         for s in (1, -1):
             m.tube([hp(s * 8.2, -1, -4), hp(s * 9.2, .5 + sway, -10), hp(s * 8.6, .5 + sway * 2, -16)], [1.9, 1.6, 1.2], hair * 1.3, TAIL, n=8); m.ball(hp(s * 8.6, .5 + sway * 2, -16.6), (1.5, 1.5, 1.2), trim, TAIL, n=6)
@@ -203,6 +218,8 @@ def build(p, who):
         for k, what in marks: sort[k:] = what
         face.update(loc=(mesh[0] - head) @ Rk * v3(-1, -1, 1), kind=sort, head=(head, Rk @ v3(0, 0, 1)), side=(head, Rk @ v3(-1, 0, 0)))
         return body.lay(mesh, grip, face, p)
+    if joke: face["eyes"] = []; face["lips"] = None
+    face["head"] = (hp(0, -.6, 9.6), Rk @ v3(0, 0, 1))               # макушка: таблица crown.py
     mesh, grip, face = body.lay(m.done(), grip, face, p)
     if kid:                                                          # ребёнок: ростом меньше, а голова почти взрослая
         v, ids = mesh[0], mesh[3]; big = np.isin(ids, (HEAD, HAIRS, HAT, TAIL)); c = head.copy()
@@ -214,9 +231,35 @@ def build(p, who):
     return mesh, grip, face
 
 
+def sack(m, hp, Rk, sway):
+    """холщовый мешок: два уголка торчат, под подбородком верёвка"""
+    N = 48; a = np.linspace(0, 2 * pi, N, endpoint=False); jute, dark = rgb("c9a56c"), rgb("9a7444")
+    zc = (-13.6, -12.2, -10.2, -9.0, -7.0, -4.6, -2.0, 1.5, 5.0, 8.0, 10.0, 11.4, 12.0); rc = (9.6, 8.6, 6.4, 6.6, 8.9, 11.0, 12.0, 12.2, 12.0, 11.2, 9.0, 5.4, .3)
+    P = np.array([[hp((r * (1 + .13 * (abs(sin(q)) ** 6) * (z > 5)) + .45 * cos(q * 7 + z * .4)) * sin(q), -.7 + (r + .45 * cos(q * 7 + z * .4)) * .9 * cos(q), z) for q in a] for z, r in zip(zc, rc)])
+    m.grid(P, np.array([[tone(jute, -.2 if cos(q * 7 + z * .4) < -.55 else (.12 if (j // 2 + i) % 2 else -.03)) for j, q in enumerate(a)] for i, z in enumerate(zc)]), HAT)
+    for s in (1, -1): m.tube([hp(s * 7.6, -.7, 9.0), hp(s * 10.4, -.9 - sway * .2, 11.6), hp(s * 12.2, -1.1 - sway * .5, 13.0)], [3.2, 2.1, .7], np.array([jute, jute, dark]), HAT, n=9)
+    m.tube([hp(7.2 * sin(q), -.7 + 6.6 * cos(q), -9.8) for q in np.linspace(0, 2 * pi, 25)], [1.15] * 25, rgb("6e4a2a"), GEAR, cap=False, n=7)
+    for s in (1, -1): m.tube([hp(0, 6.4, -9.8), hp(s * 2.6, 7.4, -9.0), hp(s * 3.4, 7.8 - sway * .3, -13.6)], [1.0, .9, .6], rgb("6e4a2a"), GEAR, n=6)
+
+def basin(m, hp, Rk, sway):
+    """медный таз вверх дном, сидит на бровях"""
+    dome_basin(m, lambda x, y, z: hp(x, -y - .4, z + .3))
+
+def dome_basin(m, at, part=HAT, rim=GEAR):
+    N = 48; a = np.linspace(0, 2 * pi, N, endpoint=False); cu = rgb("bf5f34"); lite, deep = rgb("ee9a5c"), rgb("7a3420")
+    zc = (0.0, 1.6, 3.4, 4.2, 5.0, 8.6, 10.6, 11.8, 12.2, 12.0); rc = (12.8, 12.9, 12.8, 12.5, 12.7, 12.0, 10.8, 8.6, 6.0, .2)
+    def paint(i, q):
+        return deep if i == 3 else (lite if i == 6 else cu)             # желобок по кругу и блик на сгибе
+    m.grid(np.array([[at(r * sin(q), r * .97 * cos(q), z) for q in a] for z, r in zip(zc, rc)]), np.array([[paint(i, q) for q in a] for i in range(len(zc))]), part)
+    m.grid(np.array([[at(r * sin(q), r * .97 * cos(q), z) for q in a] for z, r in ((.4, 12.6), (3.4, 11.6), (3.6, .2))]), deep, 11)     # изнанка
+    m.tube([at(13.9 * sin(q), 13.5 * cos(q), .2) for q in np.linspace(0, 2 * pi, 37)], [1.15] * 37, lite, rim, cap=False, n=7)
+    for s in (1, -1): m.tube([at(s * 12.8, w, 6.2 - 3.4 * sin(u)) + (at(s * (1.6 + 1.0 * sin(u)), 0, 0) - at(0, 0, 0)) for u, w in ((0, -3), (.8, -2.4), (1.57, 0), (.8, 2.4), (0, 3))], [.85] * 5, lite, rim, n=6)      # ушки
+JOKE = {"sack": sack, "basin": basin}
+
+
 def folk_head(m, hp, Rk, st, kit, who, jaw, skin, hair, woman):
     m.ball(hp(0, 0.8, -0.8), (9.2 * jaw, 8.5, 8.9), skin, HEAD, Rk, 16)
-    m.ball(hp(0, 9.3, -2.8), (1.3 if not woman else 1.0, 1.5, 1.3), skin * 1.08, HEAD, Rk, 6)
+    if who != "sack": m.ball(hp(0, 9.3, -2.8), (1.3 if not woman else 1.0, 1.5, 1.3), skin * 1.08, HEAD, Rk, 6)
     ears = st["hat"] != "hood"
     for s in (1, -1):
         if ears: m.ball(hp(s * 9.4 * jaw, -0.2, -2.2), (1.3, 1.9, 2.5), skin * .95, HEAD, Rk, 8)
