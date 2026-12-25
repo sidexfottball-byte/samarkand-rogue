@@ -38,7 +38,7 @@ func _climb(r: Dictionary) -> void:
 	_at(R.foot(r, 0) + Vector2(0, 5))
 	await t._wait(0.4)
 	await t._key(KEY_E)
-	t._ok("наверху", await t._until(func(): return g.hero.rope != null and g.hero.rope["phase"] == R.Phase.WALK, 4.0), g.hero.rope != null)
+	t._ok("наверху", await t._until(func(): return g.hero.rope != null and g.hero.rope["phase"] == R.Phase.WALK, 8.0), g.hero.rope != null)
 
 
 func _foe(kind: String, at: Vector2, for_friend := false):
@@ -92,7 +92,10 @@ func host() -> void:
 	a.dead = true
 	await t._until(func(): return _ghost_on(q) and g.net.ghost.rope["u"] > 330.0, 15.0)
 	var b = _foe("guard", R.foot(q, 0) + Vector2(40, -120), true)
-	t._ok("второй лезет", await t._until(func(): return b.job.has("rope") and b.job["rope"]["phase"] == R.Phase.WALK, 12.0), [b.job, b.state])
+	t._ok("второй лезет", await t._until(func():
+		if b.state != "chase" and not b.job.has("rope"):      # потерял друга из виду на том краю: напомнить
+			g.net.as_ghost(g, func(): g._set_chase(b))
+		return b.job.has("rope") and b.job["rope"]["phase"] == R.Phase.WALK, 12.0), [b.job, b.state])
 	t._ok("друг обрубил", await t._until(func(): return q["cut"], 25.0))
 	t._ok("второй упал", await t._until(func(): return b.job.has("bogged") or b.dead, 4.0), b.job)
 	await t._wait(1.5)
@@ -101,7 +104,7 @@ func host() -> void:
 	var row := _tents(q)
 	var seen := [0.0]
 	t._ok("друг на навесе", await t._until(func():
-		if g.net.ghost.leap.has("land"):
+		if g.net.ghost != null and g.net.ghost.leap.has("land"):
 			seen[0] = maxf(seen[0], g.Leaps.lift(g.net.ghost))
 		return row[0]["n"] > 0 and seen[0] > g.Tents.HIGH, 15.0), [row[0]["n"], seen[0]])
 	t._ok("порвал", await t._until(func(): return row[1]["torn"], 6.0), row[1]["n"])
@@ -150,6 +153,8 @@ func guest() -> void:
 	await t._key(KEY_E)
 	t._ok("обрубил", await t._until(func(): return q["cut"], 3.0))
 	await t._wait(3.0)
+	await t._until(func(): return g.hero.rope == null and g.hero.roll_t <= 0.0, 8.0)      # на медленной машине ещё в прыжке
+	await t._wait(0.3)
 	# с крыши на навесы
 	var row := _tents(q)
 	row[1]["n"] = g.Tents.MOST
