@@ -17,9 +17,15 @@ const TABS := [["Хозяйство", ["horn", "anvil", "kazan", "tandir", "lard
 const WORK := ["horn", "anvil", "kazan", "tandir", "larder", "trough", "trophy", "rack", "armor", "mirror", "master", "stone", "jug", "gifts"]      # переезжает со двора
 
 static var lot := blank()
-# самое нужное стоит в логове с первого дня: слева оружие и броня, справа кузница, внизу кухня и стол мастера
-const START := [["rack", Vector2i(0, 0)], ["armor", Vector2i(2, 0)], ["horn", Vector2i(8, 0)], ["anvil", Vector2i(10, 0)], ["kazan", Vector2i(0, 6)], ["larder", Vector2i(2, 6)], ["master", Vector2i(6, 6)]]
+# самое нужное стоит с первого дня: в зале оружие и броня, слева кухня, справа мастерская
+const START := [["rack", Vector2i(0, 0)], ["armor", Vector2i(2, 0)], ["kazan", Vector2i(-7, 0)], ["tandir", Vector2i(-5, 0)], ["larder", Vector2i(-3, 0)], ["jug", Vector2i(-8, 2)],
+	["horn", Vector2i(13, 0)], ["anvil", Vector2i(15, 0)], ["master", Vector2i(18, 0)], ["stone", Vector2i(19, 3)]]
+const HALLS := {"tiles": [Rect2i(-8, 0, 7, 6), Rect2i(-1, 3, 1, 1)], "planks": [Rect2i(12, 0, 8, 6), Rect2i(11, 3, 1, 1)]}      # комнаты с проходами в зал и их пол
+const LIGHTS := [Vector2i(-2, 5), Vector2i(12, 5), Vector2i(19, 5)]
+# где это стояло, пока комната была одна: нетронутое переезжает само
+const BEFORE := {"horn": Vector2i(8, 0), "anvil": Vector2i(10, 0), "kazan": Vector2i(0, 6), "larder": Vector2i(2, 6), "master": Vector2i(6, 6)}
 
+static var halls := false         # кухня и мастерская уже есть
 static var ready := false         # уже расставили: разобранное само назад не встанет
 static var news := 0              # сколько вещей переехало со двора
 static var hot := NONE            # стена под прицелом
@@ -44,6 +50,7 @@ static func blank() -> Dictionary:
 static func fresh() -> void:
 	lot = blank()
 	ready = false
+	halls = false
 	news = 0
 	cracks = {}
 	chips = []
@@ -51,7 +58,7 @@ static func fresh() -> void:
 
 
 static func data() -> Dictionary:
-	return {"dug": lot["dug"].keys(), "blocks": lot["blocks"], "floors": lot["floors"], "ready": ready}
+	return {"dug": lot["dug"].keys(), "blocks": lot["blocks"], "floors": lot["floors"], "ready": ready, "halls": halls}
 
 
 # из сохранения или из письма друга: битое отбрасываем
@@ -60,6 +67,7 @@ static func restore(d) -> void:
 	if not d is Dictionary:
 		return
 	ready = d.get("ready", false) is bool and d.get("ready", false)
+	halls = d.get("halls", false) is bool and d.get("halls", false)
 	if d.get("dug") is Array:
 		for k in d["dug"]:
 			var c := cell(str(k))
@@ -93,23 +101,55 @@ static func take_home(lots: Array, crates: Dictionary) -> void:
 
 # один раз: и в новой игре, и в старом сохранении. Что уже построено, не трогаем, своё из запаса идёт первым
 static func furnish(g) -> void:
-	if ready or g.foreign:
+	if g.foreign:
+		return
+	var first := not ready
+	if not halls:
+		_halls(g)
+	elif ready:
 		return
 	ready = true
 	for q in START:
-		var id: String = q[0]
-		if lot["blocks"].values().any(func(b): return b[0] == id):
-			continue
-		var spots := [q[1]]
-		for y in [0, 6, 5, 1]:
-			for x in ROOM.size.x:
-				spots.append(Vector2i(x, y))
-		for c: Vector2i in spots:
-			if fits(g, [id, c, false]):
-				g.Yard._use_stock(g, id)
-				lot["blocks"][key(c)] = [id, int(B.LIST[id]["hp"])]
-				break
+		# в старом сохранении даром встаёт только новое: разобранное хозяином назад не ставим
+		if first or q[0] in ["tandir", "stone", "jug"]:
+			_place(g, q[0], q[1])
 	rebuild()
+
+
+static func _place(g, id: String, where: Vector2i) -> void:
+	if lot["blocks"].values().any(func(b): return b[0] == id):
+		return
+	var spots := [where]
+	for y in [0, 6, 5, 1]:
+		for x in ROOM.size.x:
+			spots.append(Vector2i(x, y))
+	for c: Vector2i in spots:
+		if fits(g, [id, c, false]):
+			g.Yard._use_stock(g, id)
+			lot["blocks"][key(c)] = [id, int(B.LIST[id]["hp"])]
+			return
+
+
+# вырыть кухню и мастерскую, постелить пол и перенести туда очаг и кузницу
+static func _halls(g) -> void:
+	halls = true
+	for tile in HALLS:
+		for r: Rect2i in HALLS[tile]:
+			for x in range(r.position.x, r.end.x):
+				for y in range(r.position.y, r.end.y):
+					var k := key(Vector2i(x, y))
+					lot["dug"][k] = true
+					if not lot["floors"].has(k):
+						lot["floors"][k] = tile
+	for id in BEFORE:
+		var old := key(BEFORE[id])
+		var spot: Vector2i = START.filter(func(q): return q[0] == id)[0][1]
+		if lot["blocks"].get(old, [""])[0] == id and not lot["blocks"].has(key(spot)):
+			lot["blocks"][key(spot)] = lot["blocks"][old]
+			lot["blocks"].erase(old)
+	for c: Vector2i in LIGHTS:
+		if not lot["blocks"].has(key(c)):
+			lot["blocks"][key(c)] = ["lantern", int(B.LIST["lantern"]["hp"])]
 
 
 static func key(c: Vector2i) -> String:
@@ -201,6 +241,16 @@ static func rebuild() -> void:
 
 
 # ---------- копать ----------
+
+# сам ещё ничего не рыл: только готовые комнаты
+static func untouched() -> bool:
+	var n := 0
+	if halls:
+		for list in HALLS.values():
+			for r: Rect2i in list:
+				n += r.get_area()
+	return lot["dug"].size() <= n
+
 
 static func hard(c: Vector2i) -> int:
 	var far := maxi(maxi(-c.x, c.x - ROOM.end.x + 1), maxi(-c.y, c.y - ROOM.end.y + 1))

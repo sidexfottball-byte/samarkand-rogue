@@ -8016,7 +8016,7 @@ func _draw_lair_hud(c: CanvasItem) -> void:
 		Frame.panel(c, Rect2(24, 92, 214, 34))
 		c.draw_string(f, Vector2(38, 115), "твой кошелёк: %d" % own_purse, HORIZONTAL_ALIGNMENT_LEFT, 190.0, 17, Color("f4d03f"))
 	if jail == null and inspect == null and not foreign and not Yard.building and Talk.on == null:
-		var hint := "B  строить     E у стены  копать" if Yard.Burrow.lot["dug"].is_empty() else "B  строить"
+		var hint := "B  строить     E у стены  копать" if Yard.Burrow.untouched() else "B  строить"
 		var hw := f.get_string_size(hint, HORIZONTAL_ALIGNMENT_LEFT, -1, 15).x
 		Frame.panel(c, Rect2(1256.0 - hw - 28.0, 18, hw + 28.0, 32))
 		c.draw_string(f, Vector2(1256.0 - hw - 14.0, 39), hint, HORIZONTAL_ALIGNMENT_LEFT, -1, 15, Color("ffe9a0"))
@@ -13002,7 +13002,8 @@ func _run_scenarios() -> void:
 	start_district = 0
 	furn_stock = {}
 	Yard.fresh()
-	Yard.Burrow.ready = true      # обстановку здесь ставит сама проверка
+	Yard.Burrow.ready = true
+	Yard.Burrow.halls = true      # обстановку здесь ставит сама проверка
 	rested = false
 	bank = 0
 	_new_run()

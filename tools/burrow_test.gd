@@ -22,18 +22,31 @@ static func run(g) -> String:
 	den.pos = den.START
 	U.furnish(g)
 	var stood: Array = U.lot["blocks"].values().map(func(b): return b[0])
-	ok.call("расставлено", U.START.all(func(q): return stood.count(q[0]) == 1) and stood.size() == 8 and U.lot["blocks"]["0,0"][0] == "jug", stood)
+	ok.call("расставлено", U.START.all(func(q): return stood.count(q[0]) == 1) and stood.size() == U.START.size() + U.LIGHTS.size() and U.lot["blocks"]["0,0"][0] == "jug", stood)
 	ok.call("свой казан", int(g.furn_stock["kazan"]) == 0)
-	U.lot["blocks"].erase("0,6")
+	U.lot["blocks"].erase("-5,0")
+	var many: int = U.lot["blocks"].size()
 	U.restore(JSON.parse_string(JSON.stringify(U.data())))
 	U.furnish(g)
-	ok.call("второй раз не ставит", U.lot["blocks"].size() == 7, U.lot["blocks"].size())
+	ok.call("второй раз не ставит", U.lot["blocks"].size() == many and U.halls, U.lot["blocks"].size())
 	Y.restore(null)
 	U.furnish(g)
 	ok.call("новая игра", U.START.all(func(q): return U.lot["blocks"].get(U.key(q[1]), [""])[0] == q[0]), U.lot["blocks"])
+	# в комнаты можно войти, каждая вещь там стоит на полу
+	ok.call("проходы", [Vector2i(-1, 3), Vector2i(11, 3)].all(func(c): return U.can_stand(U.foot(c) - Vector2(0, 20))))
+	ok.call("ещё не копал", U.untouched())
+	ok.call("рыть дальше можно", U.can_dig(Vector2i(20, 1)) and U.can_dig(Vector2i(-9, 1)))
+	# старое сохранение: одна комната, вещи на прежних местах, казан хозяин переставил, стойку брони разобрал
+	Y.restore(null)
+	U.restore({"ready": true, "blocks": {"0,0": ["rack", 3], "8,0": ["horn", 5], "10,0": ["anvil", 6], "4,6": ["kazan", 3], "2,6": ["larder", 2], "6,6": ["master", 3]}, "dug": ["11,0"], "floors": {}})
+	U.furnish(g)
+	var bl: Dictionary = U.lot["blocks"]
+	ok.call("старое переехало", bl["13,0"][0] == "horn" and bl["15,0"][0] == "anvil" and bl["-3,0"][0] == "larder" and bl["18,0"][0] == "master" and bl["4,6"][0] == "kazan" and bl["-5,0"][0] == "tandir" and not bl.has("8,0"), bl)
+	ok.call("разобранное не вернулось", not bl.values().any(func(b): return b[0] == "armor"))
 	g.furn_stock = {}
 	Y.restore(null)
 	U.ready = true
+	U.halls = true
 	g._enter_lair()
 	g.scene = null
 	g.inspect = null

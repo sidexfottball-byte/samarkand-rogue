@@ -18,16 +18,20 @@ static func run(g) -> String:
 	S.restore({})
 	g.hero.inv.clear()
 	g.hero.weapon = null
-	var find := func(kind: String) -> Dictionary: return S.anvil(g, Vector2(400, 300)) if kind == "anvil" else S.fire(g, Vector2(400, 300))
-	_ok("no_iron", not find.call("anvil")["act"].call())
-	_ok("no_scrap", not find.call("melt")["act"].call())
+	var B = g.pause.Bench
+	# E открывает сетку, вещь собираем и берём
+	var make := func(kind: String, key: String) -> bool:
+		var o: Dictionary = S.anvil(g, Vector2(400, 300)) if kind == "anvil" else S.fire(g, Vector2(400, 300))
+		return o["act"].call() and g.pause.open == "craft" and B.lay(g, key) and B.take(g)
+	_ok("no_iron", not make.call("anvil", "my_pchak"))
+	_ok("no_scrap", not make.call("melt", "j:-2"))
 	# чужое оружие переплавляется и из сумки, и из руки
 	g.hero.inv.append({"k": "weapon", "id": "spear", "dur": 5, "max": 12, "src": ""})
 	g.hero.weapon = {"id": "mace", "dur": 5, "max": 10, "src": ""}
 	g.Yard.res = {"wood": 20, "clay": 0, "brick": 0, "stone": 20}      # рукоять и точило: со склада двора
-	_ok("melt", find.call("melt")["act"].call() and find.call("melt")["act"].call() and S.iron == 2 and g.hero.weapon == null and g.hero.inv.is_empty(), S.iron)
+	_ok("melt", make.call("melt", "j:0") and make.call("melt", "j:-2") and S.iron == 2 and g.hero.weapon == null and g.hero.inv.is_empty(), S.iron)
 	# ковка: четыре удара вовремя
-	_ok("start", find.call("anvil")["act"].call() and S.work["id"] == "my_pchak")
+	_ok("start", make.call("anvil", "my_pchak") and S.work["id"] == "my_pchak")
 	g.inp["move"] = Vector2.ZERO
 	var n := 0
 	while not S.work.is_empty() and n < 2000:
