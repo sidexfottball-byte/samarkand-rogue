@@ -477,6 +477,8 @@ func open_map(g) -> void:
 	open = "map"
 	g.convoy.here = ""
 	g.Supply.on = false
+	g.Power.on = false
+	g.Power._held = {}
 	sel = 0
 	for i in PLACES.size():
 		if PLACES[i][0] == (g.lvl.key if g.mode == "play" else g.dest):
@@ -512,7 +514,9 @@ func _map_next_pressed() -> bool:
 
 func _update_map(g, mouse: Vector2, click: bool) -> void:
 	if g.mode == "play" and g.town != null and g.convoy.here == "":
-		var did: String = g.Supply.input(g, mouse, click)
+		var did: String = g.Power.input(g, mouse, click)
+		if did == "":
+			did = g.Supply.input(g, mouse, click)
 		if did != "":
 			if did == "go":
 				open = ""
@@ -611,10 +615,18 @@ func _draw_map(g, c) -> void:
 	var quilt := Color("8ba69a")
 	_draw_sheet(c)
 	var mining: bool = g.mode == "play" and g.town != null and g.convoy.here == ""
+	if mining and g.Power.on:
+		_map_heading(c, "СИЛА", 105)
+		g.Power.draw(g, c)
+		g.Power.draw_tab(g, c)
+		g.Supply.draw_tab(g, c)
+		_center(c, g.Power.hint(g), 617.0, 18, IVORY)
+		return
 	if mining and g.Supply.on:
 		_map_heading(c, "ДОБЫЧА", 105)
 		g.Supply.draw(g, c)
 		g.Supply.draw_tab(g, c)
+		g.Power.draw_tab(g, c)
 		_center(c, g.Supply.hint(g), 617.0, 18, IVORY)
 		return
 	_map_heading(c, "САМАРКАНД" if g.convoy.here == "" else "КУДА ЕХАТЬ?", 105)
@@ -622,6 +634,7 @@ func _draw_map(g, c) -> void:
 	Chart.draw(g, c, PLACES, sel, dl)
 	if mining:
 		g.Supply.draw_tab(g, c)
+		g.Power.draw_tab(g, c)
 	var line := Chart.hint(g, PLACES[sel][0], dl)
 	_inv_diamond(c,Vector2(322,610),3,quilt)
 	_inv_diamond(c,Vector2(958,610),3,quilt)
