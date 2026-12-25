@@ -320,8 +320,8 @@ def beast(kind, anim, t, k, n):
             m.ball(v3(s * (F + 2.6), y(-5.2), z - F * .9), (3.0, 4.0, 4.2), rgb("a8323c"), POUCH_, n=10); line(m, [v3(s * (F + 2.6), y(-8.6), z - 2.2), v3(s * (F + 2.6), y(-1.8), z - 2.2)], .8, rgb("6a4424"), GEAR, n=6)
         line(m, [H_(4.0 * sin(u), q["muzzle"] * .62, 3.3 * cos(u)) for u in np.linspace(0, 2 * pi, 15)], .5, rgb("a8323c"), GEAR, cap=False, n=6)
     if kind == "camel":
-        if anim.startswith("load"):                                   # вьюки: цвет ткани как у каравана (caravan.gd, cloth)
-            c = LOADS[int(anim[4:])]
+        if "load" in anim:                                   # вьюки: цвет ткани как у каравана (caravan.gd, cloth)
+            c = LOADS[int(anim[-1])]
             for s in (1, -1):
                 m.tube([v3(s * 9.6, y(5), z - 3.4), v3(s * 10.4, y(-1.5), z - 3.8), v3(s * 9.6, y(-8), z - 3.4)], [4.2, 5.6, 4.2], c, ARM_R if s > 0 else ARM_L, n=12)
                 for f in (3, -6): line(m, [v3(s * (10 + 5.8 * cos(u)), y(f), z - 3.6 + 5.8 * sin(u)) for u in np.linspace(0, 2 * pi, 15)], .6, rgb("d8c08a"), GEAR, cap=False, n=6)
@@ -425,7 +425,7 @@ MOBS = {
     "jinn": (jinn, 1.6, 104, 124, 6, ["down"], {"idle": 8, "cast": 8, "tired": 8}),
     "donkey": (donkey, 1.32, 96, 100, 10, FIVE, {"walk": 8, "idle": 6, "ride": 8, "wait": 6}),
     "horse": (horse, 1.18, 96, 100, 12, FIVE, {"walk": 8, "idle": 6}),
-    "camel": (camel, 1.12, 84, 84, 14, FIVE, {"walk": 8, "idle": 6, "lie": 6} | {"load%d" % q: 4 for q in range(6)}),
+    "camel": (camel, 1.12, 84, 84, 14, FIVE, {"walk": 8, "idle": 6, "lie": 6} | {"load%d" % q: 4 for q in range(6)} | {"walkload%d" % q: 8 for q in range(6)}),
     "sheep": (sheep, 1.0, 44, 40, 7, FIVE, {"walk": 8, "idle": 4, "graze": 6}),
     "goat": (goat, 1.1, 56, 56, 9, FIVE, {"walk": 8, "idle": 4, "graze": 6}),
     "goatw": (goatw, 1.1, 56, 56, 9, FIVE, {"walk": 8, "idle": 4, "graze": 6}),

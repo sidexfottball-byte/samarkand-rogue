@@ -334,6 +334,11 @@ func _step(line: String) -> void:
 			spot["walk"] = false
 			spot["t"] = 4.0
 			g.hero.pos = spot["pos"] + _v(w[2])
+		"korvon":      # korvon секунд_от_рассвета dx,dy [front] — караван в пути, вор встал рядом с головой
+			g.clock = g.DAWN_END + float(w[1])
+			g.Korvon.tick(g, 0.016)
+			g.hero.pos = g.Korvon.S["men"][0].pos + _v(w[2])
+			g.cam_f = g.hero.pos - Vector2(640, 380)
 		"farm":      # farm — всходы, звери, трофеи и продукты на своём участке
 			var lot: Dictionary = g.Yard.here(g)
 			var i := 0

@@ -127,7 +127,7 @@ static func _one(g, lot: Dictionary, k: String, i: int) -> Dictionary:
 	var a: Dictionary = own[i]
 	var q: Dictionary = KIND[a["kind"]]
 	var at: Vector2 = spot(g, lot, k, i)["pos"]
-	var o := {"kind": "herd", "crop": q["give"], "pos": at, "price": 0, "fail": "", "beast": i}
+	var o := {"kind": "herd", "crop": q["give"], "pos": at, "price": 0, "fail": "", "beast": i, "r": 78.0 if a["ready"] else 50.0}
 	if a["ready"]:
 		o["verb"] = q["do"]
 		o["info"] = "%s: %s +%d" % [q["name"], String(g.CROPS[q["give"]]["name"]).to_lower(), int(q["n"])]
@@ -204,7 +204,7 @@ static func spot(g, lot: Dictionary, k: String, i: int) -> Dictionary:
 			if _way(g, lot, c + Vector2(0, 40), q) and not live.values().any(func(b): return b["pos"].distance_to(q) < 46.0):
 				p = q
 				break
-		live[i] = {"pos": p, "to": p, "t": F.h(i, 1, 9) * 4.0, "walk": false, "way": Vector2.RIGHT if i % 2 else Vector2.LEFT, "base": c + Vector2(0, 40)}
+		live[i] = {"kind": own[i]["kind"], "pos": p, "to": p, "t": F.h(i, 1, 9) * 4.0, "walk": false, "way": Vector2.RIGHT if i % 2 else Vector2.LEFT, "base": c + Vector2(0, 40)}
 	return live[i]
 
 

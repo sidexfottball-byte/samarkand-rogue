@@ -34,6 +34,14 @@ static func _quiet() -> void:
 
 static func _press(at: Vector2) -> String:
 	_quiet()
+	for i in g.Herd.live:      # остальные отошли, чтобы проверять одного
+		var a: Dictionary = g.Herd.live[i]
+		if a["pos"].distance_to(at) > 24.0:
+			a["pos"] = a["base"] + Vector2(-130 + 85 * (int(i) % 4), 120)
+			a["walk"] = false
+			a["t"] = 9.0
+			if a["pos"].distance_to(at) < 90.0:
+				a["pos"] = a["base"] + Vector2(130, 60)
 	g.hero.pos = at
 	_tick()
 	var what: String = g.Stead.near.get("verb", "")

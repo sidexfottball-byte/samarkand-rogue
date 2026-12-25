@@ -354,7 +354,7 @@ static func pick(g, list: Array) -> Dictionary:
 	var best := {}
 	var bd := 1.0
 	for o in list:
-		var d: float = g.hero.pos.distance_to(o["pos"]) / (float(o["r"]) if o["kind"] in ["bed_plot", "animal", "exhibit"] else REACH)
+		var d: float = g.hero.pos.distance_to(o["pos"]) / (float(o["r"]) if o["kind"] in ["bed_plot", "animal", "exhibit", "herd"] else REACH)
 		if d < bd:
 			bd = d
 			best = o

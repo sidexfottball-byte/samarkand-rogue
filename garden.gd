@@ -112,7 +112,7 @@ static func show(g, lot: Dictionary, how: String, at: Vector2, crop: String) -> 
 		for i in 5:
 			g.Orchard.fly.append({"id": crop, "from": at + Vector2(randf_range(-18, 18), randf_range(-22, -4)), "t": -0.18 - i * 0.07})
 		g._sfx("rustle", null, 0.0)
-	elif how == "shear":
+	elif how == "shear" and crop == "jun":
 		for i in 6:
 			g.Orchard.fly.append({"id": "jun", "from": at + Vector2(randf_range(-20, 20), randf_range(-34, -14)), "t": -0.3 - i * 0.12})
 	elif how == "water":

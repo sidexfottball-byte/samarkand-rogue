@@ -784,6 +784,7 @@ const Vaults := preload("res://vaults.gd")
 const Sneaks := preload("res://sneaks.gd")
 const Siab := preload("res://siab.gd")            # ущелье: вода, скала, карниз, крюк
 const Fishing := preload("res://fishing.gd")
+const Korvon := preload("res://korvon.gd")       # караван идёт по улицам: торг, вьюки, охрана
 const Herd := preload("res://herd.gd")           # корова, козы, овцы и куры: хлев, базар, чужие дворы
 const Garden := preload("res://garden.gd")       # огород: семена, полив, движения у грядки
 const Orchard := preload("res://orchard.gd")     # плодовые деревья: саженцы, рост, рубка
@@ -906,6 +907,7 @@ func _ready() -> void:
 		Orchard.restore(null)
 		Garden.restore(null)
 		Herd.restore(null)
+		Korvon.restore(null)
 		Fishing.restore(null)
 		Bosses.restore(null)
 		Suits.restore(null)
@@ -1310,6 +1312,7 @@ func _apply_save(d: Dictionary) -> bool:
 	Orchard.restore(d.get("orchard", null))
 	Garden.restore(d.get("garden_seed", null))
 	Herd.restore(d.get("herd", null))
+	Korvon.restore(d.get("korvon", null))
 	Fishing.restore(d.get("fishing", null))
 	Bosses.restore(d.get("bosses", null))
 	Suits.restore(d.get("suits", null))
@@ -1340,7 +1343,7 @@ func _save() -> void:
 		return
 	if mode == "lair":
 		_remember_stock_hand()
-	var data := JSON.stringify({"sneaks": Sneaks.data(), "siab": Siab.data(), "doves": Doves.data(), "orchard": Orchard.data(), "garden_seed": Garden.data(), "herd": Herd.data(), "fishing": Fishing.data(), "streets": streets.data(), "houses": houses.data(), "tutor": tutor.data(), "bank": bank, "moved": true, "walls": wall_known, "own_purse": own_purse, "guests": guests, "runs": runs, "up": up, "day": daytime, "blades": blades_own, "scripts": scripts, "hunger": hunger, "clock": clock, "day_n": day_n, "furn": furn_stock, "rested": rested, "clothes": clothes_own, "worn": worn, "stash": stash, "heat": heat, "bounty": bounty.data(), "dress": dress.data(), "weak": Weak.data(), "mate": Mate.data(), "yard": Yard.data(), "works": Works.data(), "guild": Guild.data(), "vaults": Vaults.data(), "bosses": Bosses.data(), "suits": Suits.data(), "carry": pause.Carry.data(), "needs": Needs.data(), "dishes": Dishes.data(), "wash": Wash.data(), "bath": Bath.data(), "seized": seized, "museum": museum.data(), "hot_stock": hot_stock, "jail": jail, "pantry": pantry, "garden_day": garden_day, "pen": _pen_with_walkers(), "dest": dest, "first_out": first_out, "seen": places_seen, "name": hero_name, "story": story, "diff": difficulty, "kit": kit, "kits": kits_own, "inv": stock_inv, "inventory_hand": stock_hand, "larder": larder, "sling_start": true, "inspect": _inspect_data(), "smith": smithy.data(), "runes": runes.data(), "strangers": Strangers.data(), "fest": Fest.data(), "dwellers": Dwellers.data(), "guide": Guide.data(), "way": Way.data(), "ropes": Ropes.data(self), "goals": Goals.data(), "kin": Goals.Kin.data(), "supply": Supply.data(), "power": Power.data(), "road": Road.data(), "talents": Talents.data(), "night": night.data()})
+	var data := JSON.stringify({"sneaks": Sneaks.data(), "siab": Siab.data(), "doves": Doves.data(), "orchard": Orchard.data(), "garden_seed": Garden.data(), "herd": Herd.data(), "korvon": Korvon.data(), "fishing": Fishing.data(), "streets": streets.data(), "houses": houses.data(), "tutor": tutor.data(), "bank": bank, "moved": true, "walls": wall_known, "own_purse": own_purse, "guests": guests, "runs": runs, "up": up, "day": daytime, "blades": blades_own, "scripts": scripts, "hunger": hunger, "clock": clock, "day_n": day_n, "furn": furn_stock, "rested": rested, "clothes": clothes_own, "worn": worn, "stash": stash, "heat": heat, "bounty": bounty.data(), "dress": dress.data(), "weak": Weak.data(), "mate": Mate.data(), "yard": Yard.data(), "works": Works.data(), "guild": Guild.data(), "vaults": Vaults.data(), "bosses": Bosses.data(), "suits": Suits.data(), "carry": pause.Carry.data(), "needs": Needs.data(), "dishes": Dishes.data(), "wash": Wash.data(), "bath": Bath.data(), "seized": seized, "museum": museum.data(), "hot_stock": hot_stock, "jail": jail, "pantry": pantry, "garden_day": garden_day, "pen": _pen_with_walkers(), "dest": dest, "first_out": first_out, "seen": places_seen, "name": hero_name, "story": story, "diff": difficulty, "kit": kit, "kits": kits_own, "inv": stock_inv, "inventory_hand": stock_hand, "larder": larder, "sling_start": true, "inspect": _inspect_data(), "smith": smithy.data(), "runes": runes.data(), "strangers": Strangers.data(), "fest": Fest.data(), "dwellers": Dwellers.data(), "guide": Guide.data(), "way": Way.data(), "ropes": Ropes.data(self), "goals": Goals.data(), "kin": Goals.Kin.data(), "supply": Supply.data(), "power": Power.data(), "road": Road.data(), "talents": Talents.data(), "night": night.data()})
 	# пишем рядом и подменяем: свет погас посреди записи — старое сохранение цело
 	var f := FileAccess.open(save_path + ".new", FileAccess.WRITE)
 	if f == null:
@@ -3376,6 +3379,7 @@ func _update_play(dt: float) -> void:
 	Doves.tick(self, dt)
 	Orchard.tick(self, dt)
 	Herd.tick(self, dt)
+	Korvon.tick(self, dt)
 	Goals.tick(self)
 	Goals.Kin.tick(self)
 	Talents.tick(self)
@@ -4980,6 +4984,8 @@ func _interact_target(include_house := false) -> Dictionary:
 		mate = Dwellers.near(self)
 	if mate.is_empty():
 		mate = Orchard.near(self)
+	if mate.is_empty():
+		mate = Korvon.near(self)
 	if mate.is_empty():
 		mate = Herd.near(self)
 	if not mate.is_empty():
