@@ -106,6 +106,7 @@ const Feats := preload("res://feats.gd")
 const Combos := preload("res://combos.gd")
 const Look := preload("res://look.gd")               # куда смотрит вор
 const Goals := preload("res://goals.gd")             # цели
+const Road := preload("res://road.gd")               # места открываются по сюжету
 const Supply := preload("res://supply.gd")           # добыча и огород: что, где и зачем
 const Talents := preload("res://talents.gd")         # очки талантов
 const Spoils := preload("res://spoils.gd")           # еда и оружие в сундуках подземелья
@@ -869,6 +870,7 @@ func _ready() -> void:
 		Way.restore(null)
 		Goals.restore(null)
 		Goals.Kin.restore(null)
+		Road.restore(self, null, true)
 		Supply.restore(null)
 		Ropes.restore(null)
 		Talents.restore(null)
@@ -1110,6 +1112,7 @@ func _apply_save(d: Dictionary) -> bool:
 	Way.restore(d.get("way", null))
 	Goals.restore(d.get("goals", null))
 	Goals.Kin.restore(d.get("kin", null))
+	Road.restore(self, d.get("road", null), int(d.get("runs", 0)) == 0)
 	Supply.restore(d.get("supply", null))
 	Ropes.restore(d.get("ropes", null))
 	night.restore(d.get("night", {}))
@@ -1276,7 +1279,7 @@ func _save() -> void:
 		return
 	if mode == "lair":
 		_remember_stock_hand()
-	var data := JSON.stringify({"streets": streets.data(), "houses": houses.data(), "tutor": tutor.data(), "bank": bank, "moved": true, "walls": wall_known, "own_purse": own_purse, "guests": guests, "runs": runs, "up": up, "day": daytime, "blades": blades_own, "scripts": scripts, "hunger": hunger, "clock": clock, "day_n": day_n, "furn": furn_stock, "rested": rested, "clothes": clothes_own, "worn": worn, "stash": stash, "heat": heat, "bounty": bounty.data(), "dress": dress.data(), "weak": Weak.data(), "mate": Mate.data(), "yard": Yard.data(), "works": Works.data(), "guild": Guild.data(), "vaults": Vaults.data(), "bosses": Bosses.data(), "suits": Suits.data(), "carry": pause.Carry.data(), "needs": Needs.data(), "dishes": Dishes.data(), "wash": Wash.data(), "bath": Bath.data(), "seized": seized, "museum": museum.data(), "hot_stock": hot_stock, "jail": jail, "pantry": pantry, "garden_day": garden_day, "pen": _pen_with_walkers(), "dest": dest, "first_out": first_out, "seen": places_seen, "name": hero_name, "story": story, "diff": difficulty, "kit": kit, "kits": kits_own, "inv": stock_inv, "inventory_hand": stock_hand, "larder": larder, "sling_start": true, "inspect": _inspect_data(), "smith": smithy.data(), "runes": runes.data(), "strangers": Strangers.data(), "fest": Fest.data(), "dwellers": Dwellers.data(), "guide": Guide.data(), "way": Way.data(), "ropes": Ropes.data(self), "goals": Goals.data(), "kin": Goals.Kin.data(), "supply": Supply.data(), "talents": Talents.data(), "night": night.data()})
+	var data := JSON.stringify({"streets": streets.data(), "houses": houses.data(), "tutor": tutor.data(), "bank": bank, "moved": true, "walls": wall_known, "own_purse": own_purse, "guests": guests, "runs": runs, "up": up, "day": daytime, "blades": blades_own, "scripts": scripts, "hunger": hunger, "clock": clock, "day_n": day_n, "furn": furn_stock, "rested": rested, "clothes": clothes_own, "worn": worn, "stash": stash, "heat": heat, "bounty": bounty.data(), "dress": dress.data(), "weak": Weak.data(), "mate": Mate.data(), "yard": Yard.data(), "works": Works.data(), "guild": Guild.data(), "vaults": Vaults.data(), "bosses": Bosses.data(), "suits": Suits.data(), "carry": pause.Carry.data(), "needs": Needs.data(), "dishes": Dishes.data(), "wash": Wash.data(), "bath": Bath.data(), "seized": seized, "museum": museum.data(), "hot_stock": hot_stock, "jail": jail, "pantry": pantry, "garden_day": garden_day, "pen": _pen_with_walkers(), "dest": dest, "first_out": first_out, "seen": places_seen, "name": hero_name, "story": story, "diff": difficulty, "kit": kit, "kits": kits_own, "inv": stock_inv, "inventory_hand": stock_hand, "larder": larder, "sling_start": true, "inspect": _inspect_data(), "smith": smithy.data(), "runes": runes.data(), "strangers": Strangers.data(), "fest": Fest.data(), "dwellers": Dwellers.data(), "guide": Guide.data(), "way": Way.data(), "ropes": Ropes.data(self), "goals": Goals.data(), "kin": Goals.Kin.data(), "supply": Supply.data(), "road": Road.data(), "talents": Talents.data(), "night": night.data()})
 	# пишем рядом и подменяем: свет погас посреди записи — старое сохранение цело
 	var f := FileAccess.open(save_path + ".new", FileAccess.WRITE)
 	if f == null:
@@ -3302,6 +3305,7 @@ func _update_play(dt: float) -> void:
 	if not Lines.tick(self) and not Vaults.catch(self):
 		parkour.update(self)
 	torch.update(self, dt)
+	Road.tick(self, dt)
 	Goals.tick(self)
 	Goals.Kin.tick(self)
 	Talents.tick(self)
@@ -3386,11 +3390,12 @@ func enter_place(first: bool) -> void:
 	var id: String = lvl.key
 	streets.swap(self)
 	folk.travel(self)
-	if not (id in places_seen):
+	var shut: bool = not Road.open(self, id)
+	if not (id in places_seen) and not shut:
 		places_seen.append(id)
 	if not first and not town.shown.has(id):
 		title_t = 3.0
-		if DTEXT[id]["goal_line"] != "" and not (id == "palace" and not _story_seen("palace")):
+		if DTEXT[id]["goal_line"] != "" and not shut and not (id == "palace" and not _story_seen("palace")):
 			_say(DTEXT[id]["goal_line"] if Places.NAMES.has(id) else String(Places.CITY[id][0]), 6.0)
 	town.shown[id] = true
 
@@ -3400,6 +3405,7 @@ func _trophy(id: String) -> void:
 	museum.got.append(id)
 	trophies += int(GOAL_VALUE[id])
 	(town if town != null else houses.run["town"]).gone[id] = true
+	Road.note(self, "loot:" + id)
 	_say(DTEXT[id]["got"] if Places.NAMES.has(id) else String(Places.CITY[id][1]), 5.0)
 	if id == "palace":      # над отцом монеты не звенят
 		Dwellers.tell(self, "Слыхал? Эмира больше нет, трон стоит пустой.")
@@ -4883,6 +4889,8 @@ func _interact_target(include_house := false) -> Dictionary:
 	if not uniform.is_empty():
 		return uniform
 	var mate := Guide.near(self)
+	if mate.is_empty():
+		mate = Road.near(self)
 	if mate.is_empty():
 		mate = Masters.near(self)
 	if mate.is_empty():
@@ -8044,7 +8052,7 @@ func _update_lair(dt: float, key_enter: bool) -> void:
 func _dests() -> Array:
 	if city_on or live and not scn:
 		# откуда вор может выйти в город: свой дом и люки, до которых он уже доходил
-		var open := places_seen.filter(func(id): return id != "palace" or _story_seen("palace"))
+		var open := places_seen.filter(func(id): return (id != "palace" or _story_seen("palace")) and Road.open(self, id))
 		if not (dest in open):
 			dest = "home"
 		return open
@@ -11465,7 +11473,7 @@ func _pen_sell(i: int) -> bool:
 # за деньги открыл тогда ворота сада. Друг-сирота Карим и служанка дворца Нигора помогают.
 # Все имена, кроме имени героя, вымышленные.
 
-const STORY_ORDER := ["fence_intro", "seal", "friend", "letter_bazaar", "letter_registan", "letter_mahalla", "letter_shahizinda", "maid", "betrayal", "palace", "end_road"]
+const STORY_ORDER := ["fence_intro", "seal", "friend", "letter_bazaar", "letter_registan", "letter_mahalla", "letter_shahizinda", "letter_gur", "letter_bibi", "letter_observatory", "letter_whole", "maid", "betrayal", "palace", "end_road"]
 const STORY_SCENES := {
 	"prologue": {"title": "Воспоминание", "art": "coup", "lines": [
 		["", "Мне было шесть. В ту ночь над дворцом эмира стояло зарево."],
@@ -11498,7 +11506,18 @@ const STORY_SCENES := {
 		["Расписка сборщика податей", "«Выдано по слову эмира Зулмат-бека: Ходже Салиму, скупщику с базара, за отворённые ворота сада. Пусть молчит.»"]]},
 	"letter_shahizinda": {"title": "Письмо матери", "lines": [
 		["Письмо матери", "«{name}, если ты читаешь это, ты жив. Медальон — твоя печать. Тот, кто придёт за нами, носит перстень с чёрным камнем и львом. Голос у него знакомый. Не верь голосу.»"],
-		["Письмо матери", "«Не мсти сгоряча. Найди Нигору во дворце: она поможет.»"]]},
+		["", "Дальше оторвано. На обороте её рукой: усыпальница, стройка, башня звёзд."]]},
+	"letter_gur": {"title": "Письмо матери: кусок из склепа", "lines": [
+		["Письмо матери", "«...я слышала, как твой отец вошёл в тронный зал. Потом крик. А утром сказали: эмира нет, и тела нет...»"],
+		["", "Бумага пахнет ладаном. Хранитель берёг её десять лет."]]},
+	"letter_bibi": {"title": "Письмо матери: кусок со стройки", "lines": [
+		["Письмо матери", "«...зодчий рассказал: через неделю он видел Данияла в окне дворца. Живого. Он смотрел на город и никого не узнавал...»"]]},
+	"letter_observatory": {"title": "Письмо матери: кусок из башни", "lines": [
+		["Письмо матери", "«...всё началось с перстня. Его привезли в дар из чужого города, и с того дня отец говорил во сне не своим голосом...»"]]},
+	"letter_whole": {"title": "Письмо матери", "lines": [
+		["", "Четыре куска сошлись край в край. Внизу последняя строчка, буквы дрожат."],
+		["Письмо матери", "«Он жив, {name}. Твой отец жив, и он во дворце. Не мсти сгоряча. Найди Нигору: она поможет.»"],
+		["{name}", "Десять лет я думал, что остался один."]]},
 	"maid": {"title": "Служанка из дворца", "lines": [
 		["Нигора", "Меня прислал Карим. Я служу во дворце, мою полы в гареме."],
 		["Нигора", "Я помню бегим Ширин. Она учила меня грамоте. У тебя её глаза."],
@@ -11528,7 +11547,7 @@ const ENDINGS := {
 			["", "Камень в перстне пуст, но внутри кольца вырезан чужой город. Мастер, который его сделал, ещё жив.", 3],
 			["", "Конец первой главы. Караваны иногда приводят меня обратно: погреб цел, добро на месте, Самарканд ждёт.", 4]]},
 }
-const LETTER_SPOTS := {"bazaar": Vector2(14.6, 9.6), "registan": Vector2(11.4, 12.4), "mahalla": Vector2(16.4, 6.6), "shahizinda": Vector2(20.2, 8.4)}
+const LETTER_SPOTS := {"bazaar": Vector2(14.6, 9.6), "registan": Vector2(11.4, 12.4), "mahalla": Vector2(16.4, 6.6), "shahizinda": Vector2(20.2, 8.4), "gur": Vector2(12.6, 39.2), "bibi": Vector2(6.8, 5.8), "observatory": Vector2(57.6, 28.4)}
 const NAME_MAX := 14
 
 
@@ -11549,8 +11568,10 @@ func _story_cond(id: String) -> bool:
 			return _story_seen("letter_registan") or bool(story["keys"])
 		"betrayal":
 			return _story_seen("letter_bazaar") and _story_seen("letter_mahalla")
+		"letter_whole":
+			return Road.PAGES.all(func(k): return k in lt)
 		"palace":
-			return _story_seen("maid") and bool(story["keys"])
+			return _story_seen("maid") and bool(story["keys"]) and Road.open(self, "palace")
 		"end_road":
 			return story.get("ending", "") == "road"
 	if id == "letter_shahizinda" and not _story_seen("seal"):
@@ -11606,7 +11627,7 @@ func _story_play(id: String) -> void:
 		story["friend"] = true
 	# рассказали дорогу: место появляется на карте
 	var told: String = {"seal": "shahizinda", "palace": "palace"}.get(id, "")
-	if told != "" and not (told in places_seen):
+	if told != "" and not (told in places_seen) and Road.open(self, told):
 		places_seen.append(told)
 	_save()
 	if StoryVideo.FILMS.has(id) and live and shot.is_empty() and shotdir.is_empty():

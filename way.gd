@@ -14,6 +14,7 @@ static var been := false               # спускался ли в подзем
 static var pin := {}                   # куда ведёт стрелка: {key, name, at}
 static var used := false               # ставил ли метку на карте
 static var _list: Array = []
+static var shut: Array = []            # места, закрытые по сюжету: их значков пока нет
 static var extra: Array = []           # свой участок и материал для стройки (estate.gd): меняются на ходу
 
 
@@ -50,8 +51,13 @@ static func sights() -> Array:
 	return _list + extra
 
 
+# значки, которые уже можно показать на карте
+static func seen() -> Array:
+	return sights().filter(func(s): return not s["cell"] in shut)
+
+
 static func in_cell(id: String) -> Array:
-	return sights().filter(func(s): return s["cell"] == id)
+	return seen().filter(func(s): return s["cell"] == id)
 
 
 static func done(s: Dictionary) -> bool:
@@ -109,7 +115,7 @@ static func at(s: Dictionary) -> Vector2:
 
 # значок под курсором
 static func hit(mouse: Vector2) -> Dictionary:
-	for s in sights():
+	for s in seen():
 		if at(s).distance_to(mouse) < 14.0:
 			return s
 	return {}
@@ -156,7 +162,7 @@ static func _icon_own(c: CanvasItem, s: Dictionary, o: Vector2, lit: bool) -> vo
 
 static func draw_map(g, c: CanvasItem) -> void:
 	var over := hit(g.get_viewport().get_mouse_position())
-	for s in sights():
+	for s in seen():
 		var o := at(s)
 		icon(c, s, o, s == over)
 		if pin.get("key", "") == s["key"]:

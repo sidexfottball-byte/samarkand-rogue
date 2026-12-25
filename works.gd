@@ -15,7 +15,7 @@ const Builders := preload("res://builders.gd")
 const NODES := {
 	"village": [["poplar", 9, 38], ["poplar", 13, 30], ["poplar", 27, 36], ["poplar", 39, 30], ["poplar", 56, 38], ["poplar", 50, 29], ["clay", 22, 35], ["clay", 8, 35], ["clay", 40, 21]],
 	"craft": [["clay", 9, 40], ["clay", 24, 40], ["clay", 40, 40], ["clay", 54, 33], ["kiln", 30, 12], ["poplar", 34, 33]],
-	"slums": [["clay", 20, 20]], "oldgrave": [["rock", 34, 30], ["rock", 47, 28]], "observatory": [["rock", 20, 34], ["rock", 43, 33]]}
+	"mahalla": [["poplar", 8, 33], ["poplar", 16, 40], ["poplar", 27, 33]], "slums": [["clay", 20, 20]], "oldgrave": [["rock", 34, 30], ["rock", 47, 28]], "observatory": [["rock", 20, 34], ["rock", 43, 33]]}
 const KIND := {
 	"poplar": {"label": "Рубить тополь", "res": "wood", "n": 4, "hits": 3, "sound": "stick", "back": 2, "noise": 4.0, "col": 13.0, "left": "stump"},
 	"clay": {"label": "Копать глину", "res": "clay", "n": 5, "hits": 2, "sound": "thud", "back": 1, "noise": 2.0, "col": 0.0, "left": "dug"},

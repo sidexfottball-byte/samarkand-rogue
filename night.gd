@@ -324,6 +324,8 @@ func update(g, dt: float) -> void:
 func _pick(g) -> Dictionary:
 	for k in ORDER.size():
 		var id: String = force if force != "" else ORDER[(raids + k) % ORDER.size()]
+		if not g.Road.open(g, id):
+			continue
 		var c: Dictionary = g.town.cell_of(id)
 		var want: Vector2 = (PLAN[id]["stall"] + c["org"]) * TS
 		for p in c["props"]:

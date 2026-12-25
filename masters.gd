@@ -204,6 +204,9 @@ static func smith(g, line := "") -> Dictionary:
 		var iron: int = g.smithy.STEP_IRON[step] - int(pal)
 		var price: int = g.smithy.STEP_COINS[step] * (3 if pal else 4) / 4
 		var it := {"t": "Закалить: %s, ступень %d" % [nm.to_lower(), step + 1], "sub": "%d монет, железо %d/%d" % [price, _steel(g), iron], "act": func(): return _temper(g, w, price, iron)}
+		if g.Road.treat(g):
+			it = {"t": "Закалить даром: %s" % nm.to_lower(), "sub": "за расписки", "act": func(): return _temper(g, w, 0, 0)}
+			iron = 0
 		if _steel(g) < iron:
 			it["off"] = "Железа мало: нужно %d, у тебя %d. Его дают переплавка чужого оружия, Салим и рудные жилы." % [iron, _steel(g)]
 		opts.append(it)

@@ -82,7 +82,7 @@ static func update(g, dt: float) -> void:
 				p["wake"] = 0.0
 				p["pos"] = p["home"]
 			continue
-		if not p["cup"]["taken"]:
+		if not p["cup"]["taken"] and not g.props.any(func(q): return q["kind"] == "letter" and q["taken"] and q["pos"].distance_to(p["cup"]["pos"]) < 260.0):      # чаша или письмо
 			continue
 		if p["wake"] <= 0.0:
 			p["wake"] = 0.01

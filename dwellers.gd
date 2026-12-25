@@ -401,9 +401,9 @@ static func _ask(g, id: String) -> Variant:
 	var line := ""
 	match kind:
 		"carry":
-			var others: Array = LIST.keys().filter(func(k): return k != id and LIST[k]["cell"] in g.places_seen)
+			var others: Array = LIST.keys().filter(func(k): return k != id and LIST[k]["cell"] in g.places_seen and g.Road.open(g, LIST[k]["cell"]))
 			if others.is_empty():
-				others = LIST.keys().filter(func(k): return k != id)
+				others = LIST.keys().filter(func(k): return k != id and g.Road.open(g, LIST[k]["cell"]))
 			t["to"] = others[r.randi() % others.size()]
 			t["item"] = THINGS[r.randi() % THINGS.size()]
 			t["has"] = true

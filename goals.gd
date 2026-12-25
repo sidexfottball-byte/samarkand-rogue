@@ -6,6 +6,7 @@ const Vaults := preload("res://vaults.gd")
 const Bosses := preload("res://bosses.gd")
 const Kin := preload("res://kin.gd")
 const Supply := preload("res://supply.gd")
+const Road := preload("res://road.gd")
 const LIST := [
 	{"id": "deep", "text": "Спустись в подземелье", "pay": 30},
 	{"id": "rune", "text": "Вставь руну, она в подземелье", "pay": 40},
@@ -53,6 +54,8 @@ static func restore(d) -> void:
 static func find(id: String) -> Dictionary:
 	if id.begins_with("kin:") and Kin.LIST.has(id.substr(4)):
 		return {"id": id}
+	if id.begins_with("road:") and Road.TEXT.has(id.substr(5)):
+		return {"id": id}
 	for q in Supply.LIST + LIST:
 		if q["id"] == id:
 			return q
@@ -64,6 +67,8 @@ static func done(g, id: String) -> bool:
 		return true
 	if id.begins_with("kin:"):
 		return Kin.perk(id.substr(4))
+	if id.begins_with("road:"):
+		return Road.done(g, id.substr(5))
 	if id.begins_with("farm:"):
 		return Supply.done(g, id)
 	match id:
@@ -77,7 +82,8 @@ static func done(g, id: String) -> bool:
 
 
 static func left(g) -> Array:
-	return Kin.goals(g) + Supply.goals(g) + LIST.filter(func(q): return not done(g, q["id"]))      # сперва люди, потом большие дела
+	var rest: Array = Kin.goals(g) + Supply.goals(g) + LIST.filter(func(q): return not done(g, q["id"]))
+	return Road.goals(g) + rest.filter(func(q): return not Road.early(g, q["id"]))      # сперва сюжет, потом люди и остальное
 
 
 static func now(g) -> Dictionary:
@@ -121,13 +127,18 @@ static func tick(g) -> void:
 		g._sfx("good", null, 0.0)
 		g._say("Цель выполнена: +%d" % int(q["pay"]), 4.0)
 	new = false
-	if pick in paid or pick.begins_with("kin:") and done(g, pick):
+	if pick in paid or (pick.begins_with("kin:") or pick.begins_with("road:")) and done(g, pick):
 		pick = ""
 
 
 # куда идти
 static func spot(g, q: Dictionary) -> Vector2:
 	var id: String = q["id"]
+	if id.begins_with("road:"):
+		id = id.substr(5)
+		var at := Road.spot(g, id)
+		if at != Vector2.INF:
+			return at
 	if id.begins_with("kin:"):
 		return Kin.spot(g, id.substr(4))
 	if id.begins_with("farm:"):
@@ -178,7 +189,7 @@ static func draw_map(g, c: CanvasItem) -> void:
 	var q := now(g)
 	c.draw_rect(BOX, Color(0.35, 0.2, 0.1, 0.2 if hot else 0.1))
 	c.draw_rect(BOX, Color("8a5a34"), false, 2.0)
-	c.draw_string(f, BOX.position + Vector2(10, 18), "Цель", HORIZONTAL_ALIGNMENT_LEFT, -1, 14, Color("8a5a34"))
+	c.draw_string(f, BOX.position + Vector2(10, 18), Road.title(g), HORIZONTAL_ALIGNMENT_LEFT, -1, 14, Color("8a5a34"))
 	c.draw_string(f, BOX.position + Vector2(0, 18), "другая" if not q.is_empty() else ("вернуть" if pick == NONE else ""), HORIZONTAL_ALIGNMENT_RIGHT, BOX.size.x - 10.0, 14, Color("a8352f"))
 	c.draw_multiline_string(f, BOX.position + Vector2(10, 38), String(q["text"]).get_slice(" (", 0) if not q.is_empty() else ("Гуляй как хочешь" if pick == NONE else "Все цели выполнены"), HORIZONTAL_ALIGNMENT_LEFT, BOX.size.x - 20.0, 15, 2, Color("3b3028"))
 	if not q.is_empty():

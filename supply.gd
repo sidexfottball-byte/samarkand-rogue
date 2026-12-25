@@ -21,7 +21,7 @@ const WHY := {
 	"qovun": "Сытость и вода. В лавке дороже всего",
 	"uzum": "Перекус. Корзина в лавке",
 	"un": "Самса, манты и лагман"}
-const PLACE := {"wood": "Тополя, кишлак", "clay": "Берег, мастера", "brick": "Печь, мастера", "stone": "Старое кладбище", "iron": "Подземелье",
+const PLACE := {"wood": "Тополя: махалля, кишлак", "clay": "Берег, мастера", "brick": "Печь, мастера", "stone": "Старое кладбище", "iron": "Подземелье",
 	"sabzi": "Грядка или Базар", "piyoz": "Грядка или Базар", "qovun": "Грядка", "uzum": "Своя лоза", "un": "Своё поле или Базар"}
 const NAME := {"sabzi": "Морковь", "piyoz": "Лук", "qovun": "Дыня", "uzum": "Виноград", "un": "Мука"}
 const PIC := {"sabzi": "sabzi", "piyoz": "piyoz", "qovun": "melon", "uzum": "grapes"}
@@ -29,7 +29,7 @@ const BUILD := {"sabzi": "garden", "piyoz": "garden", "qovun": "garden", "uzum":
 # урожай на своём прилавке: вид → товар
 const GOOD := {"sabzi": "h_sabzi", "piyoz": "h_piyoz", "qovun": "h_qovun", "uzum": "h_uzum"}
 const LIST := [
-	{"id": "farm:dig", "text": "Добудь материал: сруби тополь в кишлаке", "pay": 20},
+	{"id": "farm:dig", "text": "Добудь материал: сруби тополь", "pay": 20},
 	{"id": "farm:land", "text": "Купи землю с лавкой: на ней будет огород", "pay": 30},
 	{"id": "farm:garden", "text": "Построй огород: закажи его строителю у своей лавки", "pay": 40},
 	{"id": "farm:crop", "text": "Собери первый урожай: посади и поливай каждый день", "pay": 40},
@@ -128,7 +128,7 @@ static func nearest(g, r: String) -> Vector2:
 	var far := INF
 	for p in g.town.props_all:
 		var hit: bool = p["name"] == "kiln" if r == "brick" else p.has("node") and g.Works.KIND[p["node"]]["res"] == r
-		if not hit:
+		if not hit or not g.Road.open(g, g.town.cells[p["cell"]]["id"]):
 			continue
 		var d: float = p["pos"].distance_to(g.hero.pos) + (1e6 * wait(g, p) if p.get("bare", false) else 0.0)
 		if d < far:

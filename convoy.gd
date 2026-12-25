@@ -114,7 +114,7 @@ func ask(g, id: String) -> void:
 
 # стоянки, где вор уже бывал
 static func places(g) -> Array:
-	return STOPS.keys().filter(func(id): return id in g.places_seen)
+	return STOPS.keys().filter(func(id): return id in g.places_seen and g.Road.open(g, id))
 
 
 func hint(g, id: String) -> String:
@@ -122,7 +122,7 @@ func hint(g, id: String) -> String:
 		return "Ты здесь. Выбери, куда ехать"
 	if not STOPS.has(id):
 		return "Караван сюда не ходит"
-	if not id in g.places_seen:
+	if not id in g.places_seen or not g.Road.open(g, id):
 		return "Сначала дойди туда пешком"
 	var cost := price(g, here, id)
 	return "E  ехать за %d, в пути %d минут" % [cost, minutes(here, id)] if g._means() >= cost else "Просят %d. Не хватает монет" % cost

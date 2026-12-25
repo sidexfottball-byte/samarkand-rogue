@@ -52,6 +52,7 @@ static func at(p: Vector2) -> Vector2:
 
 static func draw(g, c: CanvasItem, list: Array, sel: int, open: Array) -> void:
 	var f := ThemeDB.fallback_font
+	g.Way.shut = list.map(func(q): return q[0]).filter(func(q): return not g.Road.open(g, q))
 	g.Way.extra = g.Yard.Estate.sights(g) + g.Supply.sights(g) + g.Goals.Kin.sights(g)
 	var all := Rect2(ORIGIN, Vector2(Lanes.SIZE) * K)
 	c.draw_rect(all.grow(5), Color("6b4a30"))
@@ -76,6 +77,8 @@ static func draw(g, c: CanvasItem, list: Array, sel: int, open: Array) -> void:
 		if known:
 			for a in d.get("ariks", []):
 				c.draw_rect(Rect2(o + Vector2(a[0], a[1]) * K, Vector2(a[2], a[3]) * K), Color("5f9fa8"))
+		if id in g.Way.shut:
+			g.Road.draw_lock(c, b)
 		if i == sel:
 			c.draw_rect(b.grow(-1), Color("315d56"), false, 3.0)
 		if g.town != null and play and g.town.gone.has(id):
@@ -137,6 +140,9 @@ static func draw(g, c: CanvasItem, list: Array, sel: int, open: Array) -> void:
 	var id: String = list[sel][0]
 	var seen: bool = id in g.places_seen
 	c.draw_multiline_string(f, side.position + Vector2(0, 24), list[sel][1], HORIZONTAL_ALIGNMENT_LEFT, side.size.x, 23, 2, Color("5a2a20"))
+	if id in g.Way.shut:
+		c.draw_multiline_string(f, side.position + Vector2(0, 84), g.Road.about(g, id), HORIZONTAL_ALIGNMENT_LEFT, side.size.x, 16, 14, INK)
+		return
 	c.draw_multiline_string(f, side.position + Vector2(0, 84), (ABOUT[id] + ("\n" + preload("res://caravan.gd").board(g) if id == "caravan" else "\n" + preload("res://koksaray.gd").board(g) if id == "koksaray" else "")), HORIZONTAL_ALIGNMENT_LEFT, side.size.x, 16, 8, INK)
 	var y := side.position.y + 232 - 44.0 * maxi(0, g.Way.in_cell(id).size() - 1)
 	g.Way.draw_side(c, id, Vector2(side.position.x, y + 92), side.size.x)
@@ -154,6 +160,8 @@ static func hint(g, id: String, open: Array) -> String:
 		var s: Dictionary = g.Way.hit(g.get_viewport().get_mouse_position())
 		if not s.is_empty():
 			return "%s: щёлкни, и стрелка доведёт" % s["name"]
+		if id in g.Way.shut:
+			return "Место закрыто стражей      M  закрыть"
 		return "E  снять метку" if g.town.mark == id else "E  поставить метку      M  закрыть"
 	if id == "palace" and id in g.places_seen and not (id in open):
 		return "Дворец закрыт: нужен свой человек внутри"
