@@ -42,7 +42,7 @@ static func run(game) -> String:
 		var got: Dictionary = g._nearby_guard_uniform(g.hero.pos)
 		_ok("снять " + q[1], got.get("obj") == e)
 		g._do_interact(got) if g.has_method("_do_interact") else g._interact()
-		_ok("форма " + q[1], g._hero_style() == q[1] and g._wearing("uniform"), g._hero_style())
+		_ok("форма " + q[1], g._hero_style() == "as_" + q[1] and g._wearing("uniform"), g._hero_style())
 		var kept: Dictionary = g.dress.data()
 		g.dress.coat = "guard"
 		g.dress.restore(g, kept)
