@@ -131,6 +131,10 @@ static func start(g) -> void:
 		e.hp = 2 if q[0] == "elder" else 4
 		e.job = {"run": _walk, "t": 0.0, "step": "", "home": e.pos, "cry": 0.0, "day": true, "korvon": true}
 		S["men"].append(e)
+		# до вора им далеко: в кадр их, как всех, возьмёт town.stream
+		g.enemies.erase(e)
+		g.town.known[e] = true
+		g.town.people_all.append(e)
 
 
 static func clear(g) -> void:

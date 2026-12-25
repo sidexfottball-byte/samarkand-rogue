@@ -204,7 +204,7 @@ static func spot(g, lot: Dictionary, k: String, i: int) -> Dictionary:
 			if _way(g, lot, c + Vector2(0, 40), q) and not live.values().any(func(b): return b["pos"].distance_to(q) < 46.0):
 				p = q
 				break
-		live[i] = {"kind": own[i]["kind"], "pos": p, "to": p, "t": F.h(i, 1, 9) * 4.0, "walk": false, "way": Vector2.RIGHT if i % 2 else Vector2.LEFT, "base": c + Vector2(0, 40)}
+		live[i] = {"kind": own[i]["kind"], "pos": p, "goal": p, "t": F.h(i, 1, 9) * 4.0, "walk": false, "way": Vector2.RIGHT if i % 2 else Vector2.LEFT, "base": c + Vector2(0, 40)}
 	return live[i]
 
 
@@ -214,15 +214,15 @@ static func step(g, a: Dictionary, speed: float, dt: float, pick: Callable) -> v
 	a["t"] -= dt
 	if a["walk"]:
 		var was: Vector2 = a["pos"]
-		a["pos"] = was.move_toward(a["to"], speed * dt)
-		if a["to"] != was:
-			a["way"] = a["to"] - was
-		if a["pos"] == a["to"]:
+		a["pos"] = was.move_toward(a["goal"], speed * dt)
+		if a["goal"] != was:
+			a["way"] = a["goal"] - was
+		if a["pos"] == a["goal"]:
 			a["walk"] = false
 			a["t"] = randf_range(2.0, 7.0)
 	elif a["t"] <= 0.0:
-		a["to"] = pick.call(a)
-		a["walk"] = a["to"] != a["pos"]
+		a["goal"] = pick.call(a)
+		a["walk"] = a["goal"] != a["pos"]
 		a["t"] = 1.5
 
 
@@ -265,7 +265,7 @@ static func fill(g, cell: String) -> void:
 			if at.x < 0.0:
 				continue
 			var p: Dictionary = g._prop("herd", at.x, at.y, [], false, "deco")
-			p.merge({"farm": q[0], "fid": "%s:%d" % [cell, n], "home": p["pos"], "to": p["pos"], "t": randf_range(0.5, 6.0), "walk": false, "way": Vector2.RIGHT if i % 2 else Vector2.LEFT}, true)
+			p.merge({"farm": q[0], "fid": "%s:%d" % [cell, n], "home": p["pos"], "goal": p["pos"], "t": randf_range(0.5, 6.0), "walk": false, "way": Vector2.RIGHT if i % 2 else Vector2.LEFT}, true)
 			p["draw"] = func(c, r): _draw(g, c, r["farm"], r) if not gone(g, r) else null
 
 
@@ -290,7 +290,7 @@ static func _wild(g, p: Dictionary, dt: float) -> void:
 		for a in [0.0, 0.7, -0.7, 1.3, -1.3]:
 			var q: Vector2 = p["pos"] + away.rotated(a) * randf_range(70.0, 120.0)
 			if _floor(g, q) and _floor(g, p["pos"].lerp(q, 0.5)) and q.distance_to(p["home"]) < 330.0:
-				p["to"] = q
+				p["goal"] = q
 				p["walk"] = true
 				p["scare"] = 0.8
 				if randf() < 0.3:
