@@ -733,7 +733,7 @@ func _doors_on(g,c) -> void:
 func prompt(g) -> String:
 	if not doors.is_empty() and event_time>0 and event_pos.distance_to(g.hero.pos)<80:
 		return "X  "+["Вернуть","Поделиться едой","Заплатить 10"][event]+"      Z  Обокрасть"
-	if shown_hint == "access":
+	if shown_hint == "access" and not g.houses.on:      # в доме двери уже не зовут
 		return HINTS.access
 	return ""
 

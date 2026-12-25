@@ -121,8 +121,11 @@ static func draw(g, c: CanvasItem, f: Font) -> void:
 	var r := Rect2(BOX.position.x, 700.0 - tall, BOX.size.x, tall)
 	Frame.panel(c, r, 1.1)
 	var face := Rect2(r.position + Vector2(14, 14), Vector2(146, 146))
-	var who := Portrait.face_of(on["nm"], on["style"])
-	c.draw_texture_rect(Portrait.tex(who, on["mood"], fmod(g.time, 3.7) < 0.13), face, false)
+	if on["style"] == "dove":
+		g.Doves.face(g, c, face)
+	else:
+		var who := Portrait.face_of(on["nm"], on["style"])
+		c.draw_texture_rect(Portrait.tex(who, on["mood"], fmod(g.time, 3.7) < 0.13), face, false)
 	c.draw_rect(face, Color("6e4521"), false, 2.0)
 	c.draw_string(f, r.position + Vector2(180, 32), on["nm"], HORIZONTAL_ALIGNMENT_LEFT, -1, 20, Color("7ec8d0"))
 	if on["style"] != "father":      # не до монет

@@ -52,6 +52,7 @@ func draft(what: String, seed_n: int, work := "") -> void:
 		"boss": _hall()
 		"sneak": _quiet()
 		"siab": _gorge()
+		"doves": _dovecote()
 	_settle()
 	def = {"rooms": rooms, "halls": halls, "carpets": [], "gate": Vector2i(-9, -9), "start": exit_at, "bell": Vector2(-9, -9), "brick": [], "pish": []}
 
@@ -164,6 +165,12 @@ func _quiet() -> void:
 	for r in m["halls"]:
 		halls.append(r.duplicate())
 	exit_at = m["exit"]
+
+
+# крыша с голубятней, рисует doves.gd
+func _dovecote() -> void:
+	_room(0, 0, 18, 9, "roof", OPEN)
+	exit_at = Vector2(2.0, 7.9)
 
 
 # ущелье Сиаб: всё под небом, рисует siab_paint.gd
@@ -387,6 +394,8 @@ func build() -> void:
 func _paint() -> Image:
 	if kind == "siab":
 		return load("res://siab_paint.gd").paint(self)
+	if kind == "doves":
+		return load("res://doves.gd").paint(self)
 	_busy.lock()
 	var N := F.T
 	var p: Dictionary = MINE if kind == "mine" else (LAIR if kind in ["guild", "roofs"] else (load("res://vaults.gd").LOOK[trade] if kind in ["vault", "boss"] else WALLS["rich" if kind == "sneak" else kind]))

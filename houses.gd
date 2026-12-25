@@ -22,6 +22,7 @@ const Vaults := preload("res://vaults.gd")
 const Bosses := preload("res://bosses.gd")
 const Sneaks := preload("res://sneaks.gd")
 const Siab := preload("res://siab.gd")
+const Doves := preload("res://doves.gd")
 
 const NAMES := {"poor": "Дом бедняка", "upper": "Дом с балаханой", "rich": "Дом богача", "tea": "Чайхана", "bath": "Баня", "mine": "Твоя лавка", "site": "Стройка", "ruin": "Разбитый дом", "guild": "Дом гильдии воров", "roofs": "Крыши Трущоб", "vault": "Старый лаз", "boss": "Зал"}
 # вид дома может задать фасад (city.gd: kind, door): тогда снаружи и внутри одно и то же, а дверь уже нарисована
@@ -273,6 +274,8 @@ func title() -> String:
 		return Vaults.SETS[home["trade"]]["name"]
 	if on and home["kind"] == "siab":
 		return "Ущелье Сиаб"
+	if on and home["kind"] == "doves":
+		return "Голубятня"
 	if on and home["kind"] == "sneak":
 		return Sneaks.MAPS[home["trade"]]["name"]
 	if on and home["kind"] == "boss":
@@ -362,6 +365,8 @@ func enter(g, d: Dictionary, by_roof := false) -> void:
 		Sneaks.enter(g)
 	elif d["kind"] == "siab":
 		Siab.enter(g)
+	elif d["kind"] == "doves":
+		Doves.enter(g)
 	g._bake_light()
 	_dry(g)
 	g._sfx("door", null, 0.0)
@@ -373,7 +378,7 @@ func enter(g, d: Dictionary, by_roof := false) -> void:
 		else:
 			cop_t = 3.0
 			g._say("Стража видела, куда ты нырнул!", 3.0)
-	elif d["kind"] in ["mine", "guild", "roofs", "vault", "boss", "sneak", "siab"]:
+	elif d["kind"] in ["mine", "guild", "roofs", "vault", "boss", "sneak", "siab", "doves"]:
 		pass
 	elif d["kind"] == "bath":
 		g._say("В бане все без оружия: банщик забрал твоё.", 3.5)
@@ -443,6 +448,7 @@ func leave(g, to := Vector2.INF, quiet := false) -> void:
 	Bosses.leave(g)
 	Sneaks.leave(g)
 	Siab.leave(g)
+	Doves.leave(g)
 	Yard.building = false
 	dropped[home["id"]] = g.props.filter(func(p): return p.get("bag_kind", "") != "" and not p["taken"])
 	g.town = town
@@ -779,7 +785,7 @@ func _exit(g) -> void:
 	if home["kind"] == "vault":
 		Places._use(g, "rope", plan.exit_at.x, plan.exit_at.y, [], "Подняться наверх", func(gm, _p): leave(gm))
 		return
-	if home["kind"] == "siab":
+	if home["kind"] in ["siab", "doves"]:
 		return
 	var p := Places._use(g, "sill", plan.exit_at.x, plan.exit_at.y + 0.2, [], "Выйти на улицу", func(gm, _p): leave(gm))
 	p["draw"] = _nothing
@@ -950,7 +956,7 @@ func _man(g, style: String, at: Vector2, step: String, role: String):
 
 
 func _people(g) -> void:
-	if home["kind"] in ["mine", "guild", "roofs", "vault", "boss", "sneak", "siab"]:
+	if home["kind"] in ["mine", "guild", "roofs", "vault", "boss", "sneak", "siab", "doves"]:
 		return
 	var day: bool = g._clock_is_day()
 	var kind: String = home["kind"]
@@ -1204,7 +1210,7 @@ func hear(g, at: Vector2, tiles: float) -> void:
 
 # чужой ли это дом прямо сейчас: чайхана и баня днём для всех
 func private(g) -> bool:
-	return not home["kind"] in ["mine", "guild", "roofs", "vault", "boss", "sneak", "siab"] and not (home["kind"] == "bath" or home["kind"] == "tea" and g._clock_is_day())
+	return not home["kind"] in ["mine", "guild", "roofs", "vault", "boss", "sneak", "siab", "doves"] and not (home["kind"] == "bath" or home["kind"] == "tea" and g._clock_is_day())
 
 
 func _host_says(g, line: String) -> void:
@@ -1424,6 +1430,7 @@ func update(g, dt: float) -> void:
 	Bosses.update(g, dt)
 	Sneaks.update(g, dt)
 	Siab.update(g, dt)
+	Doves.update(g, dt)
 	if home.is_empty():
 		return
 	var h = g.hero
@@ -1548,6 +1555,7 @@ func draw_high(g, c: CanvasItem) -> void:
 	Bosses.draw_high(g, c)
 	Sneaks.draw_high(g, c)
 	Siab.draw_high(g, c)
+	Doves.draw_high(g, c)
 	if home["kind"] != "bath":
 		return
 	if Pix.Props.has("puff"):
