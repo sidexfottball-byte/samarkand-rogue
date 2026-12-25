@@ -46,10 +46,13 @@ static func update(g, dt: float) -> void:
 	var opts: Array = on["opts"]
 	var pick := -1
 	var pointer: Vector2 = g.get_viewport().get_mouse_position() if g.is_inside_tree() else Vector2.ZERO
-	if g.inp.get("left_click", false):
-		for i in opts.size():
-			if _row(i).has_point(pointer):
+	for i in opts.size():
+		if _row(i).has_point(pointer):
+			if pointer != on.get("mouse", pointer):
+				on["sel"] = i                  # навёл — подсветилось
+			if g.inp.get("left_click", false):
 				pick = i
+	on["mouse"] = pointer
 	if g.inp["num"] > 0 and g.inp["num"] <= opts.size():
 		pick = g.inp["num"] - 1
 	if g.live:
@@ -122,6 +125,6 @@ static func draw(g, c: CanvasItem, f: Font) -> void:
 			c.draw_rect(row, Color(0.94, 0.79, 0.46, 0.18))
 			c.draw_rect(Rect2(row.position, Vector2(3, row.size.y)), Color("e6b84e"))
 		var tint := Color(1, 1, 1, 0.45) if it.get("off", "") != "" else Color("ffe9a0")
-		c.draw_string(f, row.position + Vector2(12, 20), "%d  %s" % [i + 1, it["t"]], HORIZONTAL_ALIGNMENT_LEFT, -1, 17, tint)
+		c.draw_string(f, row.position + Vector2(12, 20), it["t"], HORIZONTAL_ALIGNMENT_LEFT, -1, 17, tint)
 		if it.has("sub"):
 			c.draw_string(f, Vector2(row.position.x, row.position.y + 20), it["sub"], HORIZONTAL_ALIGNMENT_RIGHT, row.size.x - 12, 15, Color("f4d03f"))

@@ -466,7 +466,7 @@ func _draw_screen(g) -> void:
 	if g.mode == "play" and not g.hero.dead:
 		var tg: Dictionary = g._interact_target(true)
 		if tg.get("label", "") != "":
-			var s := "E  " + String(tg["label"])
+			var s := String(tg.get("key", "E")) + "  " + String(tg["label"])
 			var w := f.get_string_size(s, HORIZONTAL_ALIGNMENT_LEFT, -1, 18).x
 			var at := spot(g.hero.pos, 2.5) - Vector2(w * 0.5, 0)
 			c.draw_rect(Rect2(at - Vector2(9, 20), Vector2(w + 18, 28)), Color(0, 0, 0, 0.7))

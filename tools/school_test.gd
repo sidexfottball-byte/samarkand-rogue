@@ -178,7 +178,7 @@ static func run(game) -> Array:
 		if s.id() != "stall":
 			break
 		if h.steal == null and s.stall["m"].state == "busy" and s.stall["m"].cyc > 0.9:
-			g.inp["steal2"] = true
+			g.inp["interact"] = true
 		_tick()
 	ok = _step("steal", s.id() == "hide") and ok
 	_go(s.BARREL + Vector2(1.1, 0.5), false, 5.0)

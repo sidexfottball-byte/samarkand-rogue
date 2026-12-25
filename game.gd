@@ -1737,7 +1737,7 @@ func _market_input(tr: Dictionary):
 				_buy_grocery({"good":INGREDIENTS.keys()[i],"pos":tr.p.pos})
 				return
 		hero.trade=null
-	elif inp["interact"]:
+	elif inp.get("trade_enter", false):
 		_buy_grocery({"good":INGREDIENTS.keys()[tr.sel],"pos":tr.p.pos})
 
 func _market_draw(c,tr: Dictionary):
@@ -1763,7 +1763,7 @@ func _market_draw(c,tr: Dictionary):
 		c.draw_string(font,r.position+Vector2(265,27),"Купить за %d мон."%item[1],2,175,17,gold if item[1]<=_means() else Color("fc9279"))
 	c.draw_string(font,Vector2(417,523),"Плов   •   рис, мясо, морковь, лук, масло",0,451,16,paper)
 	c.draw_string(font,Vector2(417,548),"Самса   •   мука, мясо, лук",0,451,16,paper)
-	c.draw_string(font,Vector2(417,574),"ЛКМ купить  ·  E повторить  ·  ПКМ закрыть",0,451,16,gold)
+	c.draw_string(font,Vector2(417,574),"ЛКМ купить  ·  Enter ещё раз  ·  ПКМ закрыть",0,451,16,gold)
 
 # чем вор платит на улице: монеты с собой, потом тайник. Вдвоём сундук общий, поэтому вместо него свой кошелёк
 func _means() -> int:
@@ -3058,7 +3058,7 @@ func _process(delta: float) -> void:
 		world_top.queue_redraw()
 		return
 	if live:
-		var aiming: bool = mode == "play" and streets.place == "street" and hero.trade == null and not hero.dead
+		var aiming: bool = mode == "play" and streets.place == "street" and hero.trade == null and not hero.dead and Talk.on == null and scene == null and inspect == null and hero.sell == null      # в любом окне курсор виден: ответы жмут мышью
 		Input.mouse_mode = Input.MOUSE_MODE_HIDDEN if aiming else Input.MOUSE_MODE_VISIBLE
 
 	var key_enter := _jp(KEY_ENTER)
@@ -4122,12 +4122,9 @@ func _actions(_dt: float) -> void:
 		_drag_toggle()
 		return
 	if inp["steal2"]:
-		var tgs := _interact_target()
-		if tgs.get("type", "") in ["trade", "freestall"]:
-			_start_stall_theft(tgs["obj"], 0)
-			return
-		if tgs.get("type", "") == "grocery":
-			_start_grocery_theft(tgs.obj)
+		# F везде торгует
+		if _interact_target(true).get("type", "") in ["trade", "grocery", "deal"]:
+			_interact()
 			return
 	if inp.get("bite", false):
 		var food := _interact_target()
@@ -4137,12 +4134,21 @@ func _actions(_dt: float) -> void:
 		else:
 			Meals.bite(self)
 		return
-	if inp["haggle"]:
-		var th := _interact_target()
-		if th.get("type", "") == "deal":
-			_haggle_deal(th["obj"])
 	if inp["interact"]:
-		_interact()
+		# E везде крадёт, а где красть нечего, берёт, открывает и входит
+		var tgs := _interact_target(true)
+		match tgs.get("type", ""):
+			"trade", "freestall":
+				if (tgs["obj"]["goods"] as Array).is_empty():
+					_say("Красть тут нечего. F: торговать.", 2.0)
+				else:
+					_start_stall_theft(tgs["obj"], 0)
+			"grocery":
+				_start_grocery_theft(tgs["obj"])
+			"deal":
+				_say("В карман лезут со спины. F: торговать.", 2.0)
+			_:
+				_interact()
 
 
 # камень летит от груди ровно в курсор
@@ -4827,15 +4833,15 @@ func _interact_target(include_house := false) -> Dictionary:
 				return {"type": "use", "obj": {"use": func(gm, _p): gm.night.shelter(gm, best)}, "label": "Спрятаться у друга"}
 			if gl.is_empty():
 				if tm != null and not tm.dead and tm.refuse_t <= 0.0 and not _sell_list().is_empty():
-					return {"type": "trade", "obj": best, "label": "Продать краденое: %s" % tm.nm}
+					return {"type": "trade", "obj": best, "key": "F", "label": "Продать краденое: %s" % tm.nm}
 				return {"type": "emptystall", "obj": best, "label": "Прилавок пуст"}
 			if tm == null or tm.dead:
-				return {"type": "freestall", "obj": best, "label": "Хозяина нет.  F  взять: %s" % GOODS[gl[0]]["name"]}
+				return {"type": "freestall", "obj": best, "label": "Хозяина нет, взять: %s" % GOODS[gl[0]]["name"]}
 			if tm.refuse_t > 0.0:
-				return {"type": "trade", "obj": best, "label": "%s не торгует с тобой.  F  украсть" % tm.nm}
-			return {"type": "trade", "obj": best, "label": "Торговать: %s    F  украсть" % tm.nm}
+				return {"type": "trade", "obj": best, "label": "Украсть: %s (торговать не станет)" % tm.nm}
+			return {"type": "trade", "obj": best, "label": "Украсть: %s    F  торговать" % tm.nm}
 		if best["kind"] == "grocery":
-			return {"type": "grocery", "obj": best, "label": "Продукты  •  ПКМ украсть " + lab.to_lower()}
+			return {"type": "grocery", "obj": best, "label": "Украсть: %s    F  торговать" % lab.to_lower()}
 		if best["kind"] == "hide":
 			return {"type": "hide", "obj": best, "label": lab}
 		if best["kind"] == "use":
@@ -4875,7 +4881,7 @@ func _interact_target(include_house := false) -> Dictionary:
 			continue
 		var of := _offer(e)
 		var word := "Продать" if of["sell"] else "Купить"
-		return {"type": "deal", "obj": e, "label": "%s: %s за %d    ПКМ торг" % [word, GOODS[of["id"]]["name"], of["price"]]}
+		return {"type": "deal", "obj": e, "key": "F", "label": "%s: %s за %d" % [word, GOODS[of["id"]]["name"], of["price"]]}
 	if h.pos.distance_to(lvl.gate_pos) < 110.0:
 		var dgt: Dictionary = DTEXT[DISTRICTS[district]]
 		return {"type": "gate", "obj": null, "label": dgt["gate_open"] if h.key else dgt["gate_locked"]}
@@ -6586,7 +6592,7 @@ func _draw_marks() -> void:
 	if mode == "play" and not hero.dead and hero.steal == null and hero.pick == null and hero.trade == null and hero.hide == null and hero.faint_t <= 0.0:
 		var tg := {} if Meals.seated() or Scandal.rough() else _interact_target(true)
 		var lines: Array = []
-		var txt := "" if tg.get("label","") == "" else "E  " + (Meals.label(tg["obj"]) if tg.get("type", "") == "prop" and tg["obj"].has("meal") else String(tg["label"]))
+		var txt := "" if tg.get("label","") == "" else String(tg.get("key", "E")) + "  " + (Meals.label(tg["obj"]) if tg.get("type", "") == "prop" and tg["obj"].has("meal") else String(tg["label"]))
 		var bite := "" if Scandal.rough() else Meals.hint(self)
 		if bite != "" and not "J  " in txt:
 			txt += ("      " if txt != "" else "") + bite
@@ -8652,7 +8658,7 @@ func _update_trade_sale(tr: Dictionary, m: Enemy, list: Array, rows: int, step: 
 			hero.trade = null
 		else:
 			_sell_item(m,it)
-	elif tr["citizen"] and (inp["haggle"] or inp.get("throw",false)):
+	elif tr["citizen"] and (inp["steal2"] or inp.get("throw",false)):
 		_haggle_deal(m,-1.0,it["i"])
 		if m.offer.get("done", false):
 			hero.trade = null
@@ -8679,14 +8685,14 @@ func _update_trade_buy(tr: Dictionary, m: Enemy, goods: Array, step: int, pointe
 				hero.trade = null
 		else:
 			_trade_buy()
-	elif inp["haggle"] or inp.get("throw",false):
+	elif inp["steal2"] or inp.get("throw",false):
 		if tr["citizen"]:
 			_haggle_deal(m)
 			if m.offer.get("done", false):
 				hero.trade = null
 		else:
 			_haggle(m,int(tr["sel"]))
-	elif inp["steal2"] and not tr["citizen"]:
+	elif inp["interact"] and not tr["citizen"]:
 		_start_stall_theft(tr["p"],int(tr["sel"]))
 
 
@@ -9120,7 +9126,7 @@ func _draw_trade(c: CanvasItem) -> void:
 				c.draw_string(f, Vector2(r.position.x + 300, ry3 + 21), tag, HORIZONTAL_ALIGNMENT_LEFT, -1, 14, Color("e07060") if why != "" else Color("7ee0a0"))
 			var price := _citizen_sale_price(m,it2["ref"]) if citizen else _sale_price(it2)
 			c.draw_string(f, Vector2(r.position.x, ry3 + 22), str(price), HORIZONTAL_ALIGNMENT_RIGHT, r.size.x - 24, 20, Color("f4d03f"))
-		_draw_trade_footer(c,rows,"↑↓ выбор   Enter продать" + ("   ПКМ торг" if citizen else ""),"Продать",chosen>=offset and chosen<offset+rows,pointer)
+		_draw_trade_footer(c,rows,"↑↓ выбор   Enter продать" + ("   F торг" if citizen else ""),"Продать",chosen>=offset and chosen<offset+rows,pointer)
 		return
 	if gl.is_empty():
 		c.draw_string(f, Vector2(r.position.x + 18, y0 + 22), "Прилавок пуст.", HORIZONTAL_ALIGNMENT_LEFT, -1, 16, Color(1, 1, 1, 0.6))
@@ -9142,7 +9148,7 @@ func _draw_trade(c: CanvasItem) -> void:
 			var bx := r.position.x + r.size.x - 100
 			c.draw_string(f, Vector2(bx, ry + 21), "%d" % base, HORIZONTAL_ALIGNMENT_LEFT, -1, 15, Color(1, 1, 1, 0.45))
 			c.draw_line(Vector2(bx - 2, ry + 15), Vector2(bx + 24, ry + 15), Color(1, 1, 1, 0.6), 1.5)
-	_draw_trade_footer(c,rows,("↑↓ выбор   " if Meals.quick.is_empty() else "J съесть   ") + "Enter купить   ПКМ торг" + ("" if citizen else "   F украсть"),"Купить",not gl.is_empty(),pointer)
+	_draw_trade_footer(c,rows,("↑↓ выбор   " if Meals.quick.is_empty() else "J съесть   ") + "Enter купить   F торг" + ("" if citizen else "   E украсть"),"Купить",not gl.is_empty(),pointer)
 
 
 func _draw_trade_row(c: CanvasItem, r: Rect2, chosen: bool, pointer: Vector2) -> void:
@@ -11526,8 +11532,21 @@ func _leave_everything() -> void:
 	hero_drag = null
 
 
+# последняя строка сцены, и ответа ещё нет
+func _scene_asks() -> bool:
+	return int(scene["i"]) >= (scene["lines"] as Array).size() - 1 and not (scene["choice"] as Array).is_empty() and scene["picked"] == ""
+
+
+func _choice_box(k: int) -> Rect2:
+	return Rect2(506 + k * 230, 546, 210, 42)
+
+
 func _update_scene(key_enter: bool) -> void:
 	var num: int = inp["num"]
+	if _scene_asks():
+		for k in 2:
+			if inp.get("left_click", false) and _choice_box(k).has_point(get_viewport().get_mouse_position()):
+				num = k + 1
 	if num >= 1 and num <= 2:
 		_scene_choose(num - 1)
 	elif inp["interact"] or inp["roll"] or key_enter:
@@ -11656,7 +11675,13 @@ func _draw_scene(c: CanvasItem) -> void:
 	var hint := "E — дальше"
 	if last and not (scene["choice"] as Array).is_empty() and scene["picked"] == "":
 		var ch: Array = scene["choice"]
-		hint = "1 — %s      2 — %s" % [ch[0][0], ch[1][0]]
+		hint = ""
+		for k in 2:
+			var q := _choice_box(k)
+			var hot := q.has_point(get_viewport().get_mouse_position())
+			c.draw_rect(q, Color("6e4521") if hot else Color("3a2414"))
+			c.draw_rect(q, Color("e6b84e"), false, 2.0)
+			c.draw_string(f, Vector2(q.position.x, q.position.y + 28), ch[k][0], HORIZONTAL_ALIGNMENT_CENTER, q.size.x, 20, Color("ffe9a0"))
 		c.draw_string(f, Vector2(tx, box.end.y - 70), "Решай сам: это повлияет на концовку.", HORIZONTAL_ALIGNMENT_LEFT, -1, 18, Color("ffb08a"))
 	elif last:
 		hint = "E — закрыть"
