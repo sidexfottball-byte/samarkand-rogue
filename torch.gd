@@ -236,7 +236,7 @@ func _burn(g, dt: float) -> void:
 			q["next"] = 0.6
 			for e in g.enemies:
 				if not e.dead and not g._is_civ(e) and _inside(q, e.pos):
-					g._hurt_enemy(e, 1, (e.pos - q["pos"]).normalized(), 0.0)
+					g.runes.strange(func(): g._hurt_enemy(e, 1, Vector2.ZERO, 0.0))      # пламя снизу: щит не закроет
 			# загорелось соседнее
 			for o in pools:
 				if o["burn"] == 0.0 and o["pos"].distance_to(q["pos"]) < o["r"] + q["r"]:

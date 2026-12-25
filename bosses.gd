@@ -364,6 +364,9 @@ static func inside(m: Dictionary, p: Vector2) -> bool:
 static func _marks(g, dt: float) -> void:
 	var keep := []
 	for m in F["marks"]:
+		var who = m.get("who")
+		if who != null and (who.dead or who.gone):      # тень развеяли: её замах тоже
+			continue
 		m["t"] += dt
 		if m["t"] < m["max"]:
 			Arcs.fly(g, m)
@@ -374,9 +377,11 @@ static func _marks(g, dt: float) -> void:
 		if m.has("done"):
 			m["done"].call(m)
 		var from: Vector2 = m["at"]
-		if inside(m, g.hero.pos) and (not m.get("low", false) or g.Leaps.lift(g.hero) < 20.0) and not (m.get("shade", false) and not g._los(from, g.hero.pos)):
+		if inside(m, g.hero.pos) and (not m.get("low", false) or g.Leaps.lift(g.hero) < 20.0) and not (m.get("shade", false) and not g._los(from, g.hero.pos)) and not (m["kind"] == "cone" and g._pillared(from, g.hero.pos)):
 			if m.get("dmg", 1) > 0:
 				g._hurt_hero(int(m.get("dmg", 1)), from if m["kind"] != "circle" else from + Vector2(0, 1))
+				if F.is_empty():      # удар был последним: вора уже унесли из зала
+					return
 			if m.has("caught"):
 				m["caught"].call()
 	F["marks"] = keep
@@ -929,6 +934,8 @@ static func _lamp(g, e, dt: float) -> void:
 		g.fx.ring_dust(F["lamp_at"], 14, 200.0)
 		if g.hero.pos.distance_to(F["lamp_at"]) < 90.0:
 			g._hurt_hero(1, F["lamp_at"])
+			if F.is_empty():
+				return
 		if e.pos.distance_to(F["lamp_at"]) < 150.0 and F["over"] == "":
 			if not F.get("far", false):
 				e.pos = F["lamp_at"] + Vector2(0, 8)
@@ -1063,6 +1070,8 @@ static func _emir(g, e, dt: float, to: Vector2) -> void:
 			if not F["hit"] and e.pos.distance_to(g.hero.pos) < 46.0:
 				F["hit"] = true
 				g._hurt_hero(1, e.pos)
+				if F.is_empty():
+					return
 			if wall and F["st"] > 0.06:
 				_dizzy(g, e, 2.0, "Клинок в камне!")
 			elif F["st"] > 0.46:
@@ -1098,6 +1107,10 @@ static func end(g, e) -> void:
 		return
 	e.hp = 1
 	if F["over"] != "":          # уже сдался: второй раз не платит
+		return
+	var last := 3 if F["key"] == "palace" else 2
+	if F["phase"] < last:        # сильный удар не перескакивает через повадку: она ещё впереди
+		e.hp = maxi(1, int(F["full"] * (0.5 if last == 2 else 0.66 if F["phase"] == 1 else 0.33)))
 		return
 	_win(g, "force")
 
@@ -1232,8 +1245,12 @@ static func update(g, dt: float) -> void:
 	e.robbed = true
 	Unstick.boss(g, F, dt)
 	_marks(g, dt)
+	if F.is_empty():
+		return
 	if F["over"] == "":
 		_touch(g, e)
+		if F.is_empty():
+			return
 	if F["key"] == "palace":
 		_lamp(g, e, dt)
 

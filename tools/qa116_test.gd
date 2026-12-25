@@ -30,6 +30,7 @@ static func run(game) -> String:
 	_goods()
 	_shop()
 	_home()
+	_fight()
 	_bosses()
 	_alone()
 	_save()
@@ -301,8 +302,192 @@ static func _home() -> void:
 	Y.restore(null)
 
 
+const AR := preload("res://tools/arms_test.gd")
+const J := preload("res://jinn.gd")
+
+static func _foe(kind: String, off: Vector2, hp := 30):
+	var e = g._enemy("guard", 1.0, 1.0, [])
+	e.type = kind
+	e.pos = g.hero.pos + off
+	e.hp = hp
+	e.face = off.angle()
+	e.state = "chase"
+	e.stun = 9.0
+	return e
+
+
+static func _alone_here() -> void:
+	g.hero.pos = AR.mid
+	g.enemies = []
+	g.projs = []
+	g.hero.hp = g.hero.max_hp
+	g.hero.inv_t = 0.0
+
+
+static func _fight() -> void:
+	AR.g = g
+	AR.City.g = g
+	AR._room()
+	var h = g.hero
+	var R = g.runes
+	_alone_here()
+	# COM-03: стрела помнит руны своего оружия
+	var plain := {}
+	for set_: Dictionary in [{}, {"temir": 2}]:
+		_alone_here()
+		var e = _foe("guard", Vector2(100, 0))
+		h.runes = set_
+		g.projs.append({"pos": h.pos, "vel": Vector2(800, 0), "dmg": 2, "own": "hero", "kind": "arrow", "life": 1.0, "lift": 34.0})
+		g._update_projs(0.01)
+		h.runes = {"temir": 3} if set_.is_empty() else {}
+		for k in 20:
+			g._update_projs(0.01)
+		plain[set_.size()] = 30 - e.hp
+	_ok("COM-03 стрела", plain == {0: 2, 1: 4}, plain)
+	for set_: Dictionary in [{}, {"temir": 2}]:
+		_alone_here()
+		var e = _foe("guard", Vector2(150, 0))
+		AR._arm("my_spear")
+		h.runes = set_
+		g.aim_at = e.pos + Vector2(0, -40)
+		h.face = 0.0
+		g.Javelin.cast(g, "my_spear", 4)
+		h.runes = {}
+		for k in 30:
+			g.Javelin.tick(g, 0.016)
+		plain[set_.size()] = 30 - e.hp
+		g.Javelin.back(g)
+	_ok("COM-03, COM-12 копьё в грудь", plain == {0: 4, 1: 6}, plain)
+	# COM-05: колонна держит и копьё, и клинок
+	_alone_here()
+	var post: Dictionary = g._prop("pillar", 0.0, 0.0, [[Vector2(0, -6), 18.0]], true)
+	post["pos"] = h.pos + Vector2(50, 6)
+	var e = _foe("guard", Vector2(105, 0))
+	_ok("COM-05 рукой не достать", not g.Feats._reach(g, e))
+	AR._arm("my_spear")
+	g.aim_at = e.pos + Vector2(0, -34)
+	g.Javelin.cast(g, "my_spear", 4)
+	for k in 30:
+		g.Javelin.tick(g, 0.016)
+	_ok("COM-05 копьё в камне", e.hp == 30 and g.Javelin.out["stuck"] == "wall", [e.hp, g.Javelin.out.get("stuck")])
+	g.Javelin.back(g)
+	g.props.erase(post)
+	_ok("COM-05 без колонны достать", g.Feats._reach(g, e))
+	# COM-04, 13: дым не ранить и копьё в нём не вязнет
+	_alone_here()
+	e = _foe("guard", Vector2(60, 0), 8)
+	e.job = {"brain": J.brain, "ward": J.ward, "jug": {}, "step": "smoke", "t": 0.0}
+	AR._arm("kard")
+	h.face = 0.0
+	h.feat = "kard"
+	g.Feats.strike(g)
+	h.feat = ""
+	_ok("COM-04 дым не кровит", e.hp == 8 and not e.job.has("bleed"), e.job.keys())
+	AR._arm("my_spear")
+	g.aim_at = e.pos + Vector2(0, -34)
+	g.Javelin.cast(g, "my_spear", 4)
+	for k in 6:
+		g.Javelin.tick(g, 0.016)
+	_ok("COM-13 копьё насквозь", e.hp == 8 and g.Javelin.out["stuck"] != "foe")
+	g.Javelin.back(g)
+	# COM-06: закалённая праща бьёт сильнее
+	var hits := []
+	for lv in [0, 3]:
+		_alone_here()
+		AR._arm("sling")
+		g.smithy.temper["sling"] = lv
+		h.charge = 0.6
+		h.face = 0.0
+		g.aim_at = h.pos + Vector2(200, 0)
+		h.feat = ""
+		g._hero_strike()
+		hits.append(int(g.projs[-1]["dmg"]))
+	g.smithy.temper.erase("sling")
+	_ok("COM-06 праща", hits == [2, 5], hits)
+	# COM-14, 15: огонь на полу ничей и щит от него не спасает
+	_alone_here()
+	e = _foe("shield", Vector2(200, 0))
+	e.face = PI
+	h.runes = {"temir": 3, "ot": 2}
+	R.fires = []
+	g.torch.pools = [{"pos": e.pos + Vector2(-20, 0), "r": 60.0, "burn": 1.0, "next": 0.0, "seed": 0}]
+	g.torch._burn(g, 0.016)
+	_ok("COM-14, 15 огонь", e.hp == 29 and R.fires.is_empty(), [e.hp, R.fires])
+	g.torch.pools = []
+	h.runes = {}
+	# COM-10: обезьянка обирает одного стражника один раз
+	_alone_here()
+	e = _foe("guard", Vector2(80, 0))
+	var coins: int = h.coins
+	for k in 4:
+		g.Pets._ride(g, {"kind": "monkey", "lv": 2, "foe": e, "pos": e.pos, "lift": 0.0, "face": 1, "t": 1.5})
+	_ok("COM-10 один карман", h.coins > coins and h.coins <= coins + 10 and not e.robbed, h.coins - coins)
+	# COM-16: смена оружия сбрасывает замах
+	h.charge = 0.9
+	h.primed = true
+	g.pause.use(g, {"k": "kit", "id": g.kit})
+	_ok("COM-16 замах сброшен", h.charge == 0.0 and not h.primed)
+	# COM-18: шкура дэва в огне не спасает от стрел
+	_alone_here()
+	g.worn["body"] = "dev"
+	g.Suits.dents = {}
+	h.armor_cd = 99.0
+	_ok("COM-18 не жжёт", g.Suits.fireproof(g) and h.inv_t == 0.0)
+	# COM-19, 21: шип ранит того, кто бил, и не помнит старых врагов
+	g.worn["body"] = "spike"
+	g.Suits.pricked = {}
+	for k in 3:
+		_alone_here()
+		var by = _foe("guard", Vector2(61, 0))
+		var near = _foe("guard", Vector2(34, 0))
+		g.time += 30.0
+		g.Suits.answer(g, by.pos)
+		_ok("COM-19 тот самый", by.hp == 29 and near.hp == 30, [by.hp, near.hp])
+	_ok("COM-21 чужих не держит", g.Suits.pricked.size() == 1, g.Suits.pricked.size())
+	g.worn["body"] = ""
+	_alone_here()
+	g.deep.leave(g)
+
+
 static func _bosses() -> void:
 	var B = g.Bosses
+	# COM-20: сильный удар не перескакивает через повадки Зулмата
+	_fresh()
+	B.restore(null)
+	B.go(g, "palace", g.hero.pos)
+	var z = B.F["e"]
+	var seen := []
+	for k in 3:
+		seen.append([B.F["phase"], z.hp])
+		z.hp = 0
+		B.end(g, z)
+		if B.F["over"] == "":
+			B.F["step"] = "walk"
+			B._think(g, z, 0.01)
+	_ok("COM-20 все повадки", seen.size() == 3 and seen[1][0] == 2 and seen[2][0] == 3 and B.F["over"] == "force", [seen, B.F["over"]])
+	# COM-11: развеянная тень уже не бьёт
+	B.F["over"] = ""
+	var shade = g._enemy("guard", 1.0, 1.0, [])
+	shade.pos = g.hero.pos + Vector2(-30, 0)
+	shade.gone = true
+	g.hero.inv_t = 0.0
+	var hp: int = g.hero.hp
+	B.F["marks"] = []
+	B.mark(g, "cone", {"at": shade.pos, "dir": Vector2.RIGHT, "len": 100.0, "half": 0.7, "max": 0.1, "who": shade})
+	B._marks(g, 0.2)
+	_ok("COM-11 тень не бьёт", g.hero.hp == hp)
+	# COM-08: последний удар по вору: зал закрыт без следов
+	g.god = false
+	g.hero.hp = 1
+	g.hero.inv_t = 0.0
+	g.worn["body"] = ""
+	B.mark(g, "circle", {"at": g.hero.pos, "r": 60.0, "max": 0.1})
+	B.update(g, 0.2)
+	for k in 200:
+		if B.F.is_empty():
+			break
+		g._process(0.016)
+	_ok("COM-08 зал закрыт", B.F.is_empty() or not g.houses.on, B.F.keys())
 	# COM-07: сдавшийся босс платит один раз и хитрость не переписывается на силу
 	for key: String in ["bazaar", "slums"]:
 		_fresh()

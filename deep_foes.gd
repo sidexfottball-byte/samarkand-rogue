@@ -250,9 +250,9 @@ static func _dev(g, e, dt: float, to: Vector2) -> void:
 					for r in g.deep.rooms:
 						if r["kind"] == "boss":
 							var at: Vector2 = e.pos + Vector2(k * 130, 40)
-							if g._blocked(at, 16.0) or not g.lvl.los(e.pos, at):
+							if g._blocked(at, 16.0) or g._prop_pen(at, 14.0) > 0.0 or not g.lvl.los(e.pos, at):
 								at = e.pos + Vector2(-k * 90, 40)      # с этой стороны стена
-							if g._blocked(at, 16.0) or not g.lvl.los(e.pos, at):
+							if g._blocked(at, 16.0) or g._prop_pen(at, 14.0) > 0.0 or not g.lvl.los(e.pos, at):
 								at = e.pos
 							r["foes"].append(make(g, "bones", at, j["lv"]))
 			# вблизи бьёт дубиной, но не два раза подряд

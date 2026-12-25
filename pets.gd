@@ -439,7 +439,8 @@ static func _ride(g, a: Dictionary) -> void:
 	e.swing = 0.0
 	if not a.get("did", false) and a["t"] > 1.4:
 		a["did"] = true
-		if lv(a) >= 2 and not e.robbed:
+		if lv(a) >= 2 and not e.robbed and not e.job.get("picked", false):      # карман один: второй раз там пусто
+			e.job["picked"] = true
 			var n := 4 + randi() % 7
 			g.hero.coins += n
 			g._fx_coins(e.pos)

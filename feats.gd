@@ -410,13 +410,14 @@ static func strike(g) -> bool:
 			Art.one(g, w, f, e)
 			if e != null:
 				hits = 1
+				var full: int = e.hp
 				if f.has("crack") and e.type == "shield":
 					e.brk_t = 6.0
 				if f["how"] == "hush" and e.state != "chase" and not g._is_civ(e) and not e.job.has("brain"):
 					_silent(g, e, dir)
 				else:
 					land(g, e, dmg, dir, dict(f, {"over": f.get("over", false)}))
-				if f.has("bleed") and not e.dead and not g._is_civ(e):
+				if f.has("bleed") and e.hp < full and not e.dead and not g._is_civ(e):
 					e.job["bleed"] = [int(f["bleed"]), 0.9]
 			else:
 				g._smash_around(float(f["far"]), 1.2)
@@ -500,7 +501,7 @@ static func _silent(g, e, dir: Vector2) -> void:
 
 static func _reach(g, e) -> bool:
 	var h = g.hero
-	return not e.dead and (h.pos.distance_to(e.pos) < 30.0 or g.lvl.los(h.pos, e.pos)) and not (g.night.on and g.night.spares(g, e, 100.0))
+	return not e.dead and (h.pos.distance_to(e.pos) < 30.0 or g.lvl.los(h.pos, e.pos) and not g._pillared(h.pos, e.pos)) and not (g.night.on and g.night.spares(g, e, 100.0))
 
 
 static func _near(g, r: float) -> Array:

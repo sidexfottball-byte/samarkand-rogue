@@ -38,6 +38,7 @@ static func run(g) -> String:
 		h.pos = home
 		h.face = way.angle()
 		h.feat = "my_spear"
+		g.aim_at = home + way * 600.0 - Vector2(0, J.LIFT)
 	var foe := func(k: float, hp := 30):
 		var e = g._enemy("guard", 0.0, 0.0, [Vector2.ZERO], 0.0)
 		e.pos = home + way * k

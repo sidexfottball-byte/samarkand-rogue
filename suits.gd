@@ -29,6 +29,7 @@ const LIFE := {"leather": 30, "lamellar": 45, "mail": 50, "heavy": 90, "black": 
 static var hides := 0            # шкуры дэва
 static var pick := "mail"        # что сейчас на стойке в логове
 static var shine := 0.0          # до следующей вспышки
+static var cool := 0.0
 static var pricked := {}
 static var dents := {}           # броня -> сколько ударов уже приняла
 
@@ -147,17 +148,21 @@ static func answer(g, from: Vector2) -> void:
 		return
 	var h = g.hero
 	var foe = null
-	var near := 130.0
+	var near := 60.0
 	for e in g.enemies:
 		if e.dead or e.gone or g._is_civ(e):
 			continue
 		var d: float = e.pos.distance_to(h.pos)
-		if d < near and e.pos.distance_to(from) < 60.0:
-			near = d
+		var off: float = e.pos.distance_to(from)
+		if d < 130.0 and off < near:      # тот, кто бил, а не тот, кто стоит рядом
+			near = off
 			foe = e
 	if foe == null:
 		return
-	if id == "spike" and near < 118.0 and g.time > float(pricked.get(foe, -9.0)):
+	if id == "spike" and foe.pos.distance_to(h.pos) < 118.0 and g.time > float(pricked.get(foe, -9.0)):
+		for k in pricked.keys():
+			if g.time > float(pricked[k]):
+				pricked.erase(k)
 		pricked[foe] = g.time + THORN
 		g._float("Укололся!", foe.pos + Vector2(-40, -112), Color("ffd0a0"))
 		g._sfx("hit_pierce", foe.pos, -2.0)
@@ -196,8 +201,8 @@ static func tick(g, dt: float) -> void:
 static func fireproof(g) -> bool:
 	if on(g) != "dev":
 		return false
-	if g.hero.inv_t <= 0.0:
-		g.hero.inv_t = 0.6
+	if g.time > cool or g.time < cool - 1.0:      # от стрел и клинков огонь не защищает
+		cool = g.time + 0.6
 		g._float("Не жжёт", g.hero.pos + Vector2(-34, -92), Color("ffb070"))
 	return true
 

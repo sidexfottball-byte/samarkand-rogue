@@ -195,8 +195,6 @@ func _furnish(g, r: Dictionary) -> void:
 		return
 	for x: float in [b.position.x + 0.9, b.end.x - 0.9]:
 		g._prop("lampstand", x, b.position.y + 1.1, [[Vector2(0, -4), 10.0]], true)
-	if r["kind"] in ["fight", "rune", "loot"]:
-		preload("res://works.gd").deep(g, b, floor_n, rooms.find(r))
 	match r["kind"]:
 		"start":
 			Places._use(g, "rope", c.x - 2.2, c.y - 0.4, [], "Подняться наверх", func(gm, _p): leave(gm))
@@ -228,6 +226,9 @@ func _furnish(g, r: Dictionary) -> void:
 				g.torch.jar(g, b.position.x + 2.2, b.position.y + 2.4)
 			if randf() < 0.3:
 				_urn(g, Vector2(b.end.x - 2.0, b.position.y + 1.8))
+	# руда ложится последней: туда, где ничего ещё не стоит
+	if r["kind"] in ["fight", "rune", "loot"]:
+		preload("res://works.gd").deep(g, b, floor_n, rooms.find(r))
 	if r["kind"] in ["fight", "end", "boss"]:
 		r["step"] = "ready"
 		r["waves"] = 1 if r["kind"] == "boss" or floor_n == 1 else randi_range(1, 2)
@@ -363,7 +364,7 @@ func _wave(g, r: Dictionary) -> void:
 	var n := 2 + mini(4, floor_n / 2 + randi() % 2)
 	var kinds := ["bones", "bones", "spark"] if floor_n == 1 else ["bones", "bones", "spark", "spark", "thug", "shield", "calf"]
 	if r["kind"] == "end" and r["waves"] == 1:
-		r["marks"].append(["golem" if floor_n > 3 and randf() < 0.35 else "calf", (Vector2(b.position) + Vector2(b.size) * 0.5) * TS])
+		r["marks"].append(["golem" if floor_n > 3 and randf() < 0.35 else "calf", _clear(g, (Vector2(b.position) + Vector2(b.size) * 0.5) * TS)])
 	for tries in 80:
 		if r["marks"].size() >= n:
 			break
@@ -374,6 +375,16 @@ func _wave(g, r: Dictionary) -> void:
 		if kind == "calf" and r["marks"].any(func(m): return m[0] == "calf"):
 			kind = "bones"
 		r["marks"].append([kind, at])
+
+
+# большому зверю нужен простор: сдвигается от колонн
+func _clear(g, mid: Vector2) -> Vector2:
+	for r: float in [0.0, 48.0, 80.0, 112.0]:
+		for k in 8:
+			var at := mid + Vector2.from_angle(k * TAU / 8.0) * r
+			if g._prop_pen(at, 40.0) <= 0.0 and not g._blocked(at, 30.0):
+				return at
+	return mid
 
 
 func _win(g, r: Dictionary) -> void:

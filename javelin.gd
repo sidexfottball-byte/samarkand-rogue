@@ -2,6 +2,7 @@ extends RefCounted
 # Бросок копья: полный замах найзы или обычного копья. Летит по прямой, пробивает всех в ряд, втыкается в стену, в землю
 # или в последнего, до кого долетело, и торчит, пока не поднимешь (E). Без копья в руках вор дерётся кулаками.
 # Копьё одно: оно либо в руке, либо летит, либо торчит. Ушёл из места — забрал с собой, потерять нельзя.
+const Jinn := preload("res://jinn.gd")
 const FAR := 640.0
 const SPEED := 900.0
 const WIDE := 30.0
@@ -44,13 +45,16 @@ static func cast(g, w: String, dmg: int) -> void:
 	if on():
 		return
 	var own: bool = not g._stolen_active()
-	var dir := Vector2.from_angle(h.face)
+	var dir: Vector2 = g._shot_dir()      # как у стрелы: летит туда, куда смотрит прицел
+	if dir.is_zero_approx():
+		dir = Vector2.from_angle(h.face)
 	var item = null
 	if not own:
 		item = h.weapon
 		if not g.runes.mine(g, w):
 			item["dur"] = maxi(1, int(item["dur"]) - 1)
-	out = {"id": w, "own": own, "item": item, "pos": h.pos + dir * 16.0, "dir": dir, "left": FAR, "dmg": dmg, "hits": [], "stuck": "", "e": null, "t": 0.0, "prop": null, "lift": LIFT, "swing": true}
+	var arms: Dictionary = h.runes.duplicate()
+	out = {"id": w, "runes": arms, "own": own, "item": item, "pos": h.pos + dir * 16.0, "dir": dir, "left": FAR, "dmg": dmg, "hits": [], "stuck": "", "e": null, "t": 0.0, "prop": null, "lift": LIFT, "swing": true}
 	h.feat = ""
 	h.weapon = FIST.duplicate()
 	h.holster = false
@@ -125,7 +129,7 @@ static func _fly(g, dt: float) -> void:
 		out["left"] -= s
 		var next: Vector2 = out["pos"] + dir * s
 		var cell: Vector2i = g.lvl.tile_of(next)
-		if not g.lvl.is_floor(cell.x, cell.y):
+		if not g.lvl.is_floor(cell.x, cell.y) or g._in_pillar(next):
 			_stick(g, "wall")
 			return
 		out["pos"] = next
@@ -133,15 +137,23 @@ static func _fly(g, dt: float) -> void:
 			if g._fragile(p) and p["pos"].distance_to(next) < 22.0:
 				g._smash(p, dir)
 		for e in g.enemies:
-			if e.dead or g._is_civ(e) or e in out["hits"] or e.pos.distance_to(next) > WIDE or g.night.on and g.night.spares(g, e, 100.0):
+			if e.dead or g._is_civ(e) or e in out["hits"] or not _meets(g, e, next) or Jinn.misty(g, e) or g.night.on and g.night.spares(g, e, 100.0):
 				continue
 			out["hits"].append(e)
-			if _hit(g, e):
+			if g.runes.by(g, out["runes"], func(): return _hit(g, e)):
 				return
 	out["fly"]["pos"] = out["pos"]
 	sparks(g, out, dt)
 	if out["left"] <= 0.0:
 		_stick(g, "ground")
+
+
+# древко на высоте LIFT: годится любая часть тела, от ног до шапки, и сам след на земле
+static func _meets(g, e, at: Vector2) -> bool:
+	if e.pos.distance_to(at) < WIDE:
+		return true
+	var up := at + Vector2(0, -LIFT)
+	return not g.gorge.on and Geometry2D.get_closest_point_to_segment(up, e.pos + Vector2(0, -60), e.pos + Vector2(0, -8)).distance_to(up) < 19.0
 
 
 # true — дальше не летит

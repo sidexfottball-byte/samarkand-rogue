@@ -4300,7 +4300,7 @@ func _hero_strike() -> void:
 			return
 		var sd := _shot_dir()
 		Feats.Art.fire(self, sd, k >= 1.0)
-		projs.append({"pos": h.pos + sd * 20.0, "vel": sd * (520.0 + 420.0 * k if live else 640.0), "dmg": 2 if k >= 1.0 else 1, "own": "hero", "kind": "stone", "life": 1.1, "stun": float(w["stun"]) * (0.5 + k), "lift": SHOT_LIFT if live else 0.0, "hop": k >= 1.0})
+		projs.append({"pos": h.pos + sd * 20.0, "vel": sd * (520.0 + 420.0 * k if live else 640.0), "dmg": (2 if k >= 1.0 else 1) + maxi(0, dmg - int(w["dmg"])), "own": "hero", "kind": "stone", "life": 1.1, "stun": float(w["stun"]) * (0.5 + k), "lift": SHOT_LIFT if live else 0.0, "hop": k >= 1.0})
 		return
 	_strike_look(w, spin)
 	net.swings += 1
@@ -4316,7 +4316,7 @@ func _hero_strike() -> void:
 		var d := maxf(0.0, to.length() - float(e.job.get("girth", 0.0)))
 		if d > float(w["range"]) + 14.0:
 			continue
-		if d > 30.0 and not lvl.los(h.pos, e.pos) and not Feats.corner(self, e):
+		if d > 30.0 and (not lvl.los(h.pos, e.pos) or _pillared(h.pos, e.pos)) and not Feats.corner(self, e):
 			continue          # сквозь сплошную стену не достать
 		if night.on and night.spares(self, e, float(w["range"])):
 			continue
@@ -4526,7 +4526,7 @@ func _hurt_enemy(e: Enemy, dmg: int, dir: Vector2, stun: float) -> void:
 		if e.state != "chase":
 			_set_chase(e)
 		return
-	dmg = Weak.hit(self, e, dmg, dir) + runes.power(self) + Dishes.power()
+	dmg = Weak.hit(self, e, dmg, dir) + runes.power(self) + (0 if runes.alien else Dishes.power())
 	e.hp -= dmg
 	e.flash = 0.18
 	e.kb = dir * 260.0
@@ -6062,6 +6062,9 @@ func _struck(e: Enemy) -> void:
 
 func _update_projs(dt: float) -> void:
 	# Короткие шаги исключают пролёт пули через цель при просадке кадров.
+	for p in projs:
+		if p["own"] == "hero" and not p.has("runes"):
+			p["runes"] = hero.runes.duplicate()      # руны того оружия, что выстрелило
 	var steps := maxi(1,ceili(dt*1050.0/15.0))
 	for step in steps:
 		_projectile_step(dt/steps)
@@ -6073,6 +6076,17 @@ func _in_pillar(at: Vector2) -> bool:
 		if pr["name"] == "pillar":
 			for c in pr["cols"]:
 				if at.distance_to(pr["pos"] + c[0]) < float(c[1]):
+					return true
+	return false
+
+
+# между точками стоит колонна
+func _pillared(a: Vector2, b: Vector2) -> bool:
+	for pr in props:
+		if pr["name"] == "pillar":
+			for c in pr["cols"]:
+				var at: Vector2 = pr["pos"] + c[0]
+				if Geometry2D.get_closest_point_to_segment(at, a, b).distance_to(at) < float(c[1]) * 0.8:
 					return true
 	return false
 
@@ -6126,6 +6140,8 @@ func _projectile_step(dt: float) -> void:
 			if p["life"] <= 0.0:
 				continue
 		if p["own"] == "hero":
+			var in_hand: Dictionary = hero.runes
+			hero.runes = p.get("runes", in_hand)
 			for e: Enemy in enemies:
 				if e.dead or e.job.has("jug") and e.job.get("step", "") == "smoke":
 					continue
@@ -6182,6 +6198,8 @@ func _projectile_step(dt: float) -> void:
 					if p["kind"] == "stone":
 						Feats.hop(self, p, e)
 					break
+			if is_same(hero.runes, p.get("runes")):
+				hero.runes = in_hand
 		elif p["own"] != "friend":
 			if (hero.pos + Vector2(0, -22)).distance_to(p["pos"]) < 18.0 and (hero.roll_t <= 0.0 or hero.dodge in ["rush", "wallrun"]) and not _in_cover():
 				p["life"] = 0.0

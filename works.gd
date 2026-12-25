@@ -148,7 +148,7 @@ static func deep(g, box: Rect2i, floor_n: int, n: int) -> void:
 	r.seed = hash(Vector2i(floor_n * 31 + g.deep.made, n))
 	for k in 2:
 		var at := Vector2(box.position.x + r.randf_range(1.6, 3.0) if k == 0 else box.end.x - r.randf_range(1.6, 3.0), box.position.y + r.randf_range(2.0, 3.4))
-		if g._prop_pen(at * TS, 24.0) <= 0.0:
+		if g._prop_pen(at * TS, 24.0) <= 0.0 and not g.enemies.any(func(e): return e.pos.distance_to(at * TS) < 60.0):
 			node(g, "ore" if r.randf() < 0.42 else "rock", at.x, at.y)
 
 

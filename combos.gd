@@ -176,7 +176,7 @@ static func _near(g, e, dir: Vector2) -> bool:
 	if e.dead or g._is_civ(e):
 		return false
 	var to: Vector2 = e.pos - g.hero.pos
-	return to.length() <= CLUB["reach"] + 14.0 and (absf(dir.angle_to(to)) <= CLUB["arc"] * 0.5 or to.length() < 26.0) and g.lvl.los(g.hero.pos, e.pos)
+	return to.length() <= CLUB["reach"] + 14.0 and (absf(dir.angle_to(to)) <= CLUB["arc"] * 0.5 or to.length() < 26.0) and g.lvl.los(g.hero.pos, e.pos) and (to.length() < 30.0 or not g._pillared(g.hero.pos, e.pos))
 
 
 static func clubbing(h) -> bool:

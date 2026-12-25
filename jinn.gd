@@ -160,6 +160,11 @@ static func fight(g, p: Dictionary) -> void:
 	p["jug"]["e"] = e
 
 
+# сейчас это дым: копьё летит насквозь
+static func misty(g, e) -> bool:
+	return e.job.has("jug") and not e.job.get("step", "") in ["cast", "tired"] and not (g.Weak.iron(g) and not g.runes.deep and (g.live or g.Weak.on))
+
+
 static func ward(g, e) -> bool:
 	if e.job["step"] == "cast" or e.job["step"] == "tired":
 		return false

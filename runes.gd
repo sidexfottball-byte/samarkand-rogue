@@ -279,6 +279,25 @@ func pull(g, w: String, i: int) -> String:
 
 # ---------- руны вора ----------
 
+var alien := false             # бьёт не вор: огонь на полу, сторож, дэв. Его руны и еда ни при чём
+
+
+# удар снаряда считается по рунам того оружия, что его выпустило
+func by(g, set_: Dictionary, what: Callable):
+	var was: Dictionary = g.hero.runes
+	g.hero.runes = set_
+	var out = what.call()
+	if is_same(g.hero.runes, set_):
+		g.hero.runes = was
+	return out
+
+
+func strange(what: Callable) -> void:
+	alien = true
+	what.call()
+	alien = false
+
+
 func lv(g, id: String) -> int:
 	return int(g.hero.runes.get(id, 0))
 
@@ -329,12 +348,12 @@ func coins(g, n: int) -> int:
 
 
 func power(g) -> int:
-	return 0 if deep else lv(g, "temir")
+	return 0 if deep or alien else lv(g, "temir")
 
 
 # удар попал: e уже потерял здоровье
 func hit(g, e) -> void:
-	if deep or g._is_civ(e):
+	if deep or alien or g._is_civ(e):
 		return
 	var far: bool = g._weapon_def().get("kind", "") != "melee"
 	if far:      # снаряд с руной: знак вспыхивает на враге
@@ -365,7 +384,7 @@ func hit(g, e) -> void:
 
 func slain(g, e) -> void:
 	var h = g.hero
-	if lv(g, "qon") > 0 and not g._is_civ(e):
+	if lv(g, "qon") > 0 and not alien and not g._is_civ(e):
 		h.blood += lv(g, "qon")
 		if h.blood >= 3 and h.hp < h.max_hp:
 			h.blood = 0

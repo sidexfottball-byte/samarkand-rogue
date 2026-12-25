@@ -104,6 +104,9 @@ func _pile(out: Array, e: Dictionary) -> void:
 
 func use(g, e: Dictionary) -> void:
 	var h = g.hero
+	if not e["k"] in ["food", "loot"]:      # замах остаётся у прежнего оружия
+		h.charge = 0.0
+		h.primed = false
 	if h.atk_t > 0.0 and e["k"] != "food":
 		# начатый удар отменяется: новое оружие не стреляет чужим замахом
 		h.atk_t = 0.0

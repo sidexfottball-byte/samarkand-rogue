@@ -313,7 +313,7 @@ static func _maul(g, e) -> void:
 			o.swing = 0.0
 		else:
 			o.brk_t = 2.4                # щит дубину не держит
-			g._hurt_enemy(o, 3, dir, 0.8)
+			g.runes.strange(func(): g._hurt_enemy(o, 3, dir, 0.8))
 		o.kb = dir * 430.0
 		n += 1
 	if n > 0 and not e.job.has("fought"):

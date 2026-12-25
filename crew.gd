@@ -145,7 +145,7 @@ static func _watch(g, e, dt: float) -> void:
 		e.face = (foe.pos - e.pos).angle()
 		if j["t"] <= 0.0:
 			j["t"] = BEAT[maxi(0, lv(raid["lot"], "guard"))]
-			g._hurt_enemy(foe, 1, e.pos.direction_to(foe.pos), 0.5)
+			g.runes.strange(func(): g._hurt_enemy(foe, 1, e.pos.direction_to(foe.pos), 0.5))
 			g._sfx("hit_blunt", foe.pos, -2.0)
 		return
 	if j["t"] <= 0.0:
