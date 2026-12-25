@@ -481,13 +481,9 @@ static func _roof() -> void:
 	var p := _thing("name", "ladder")
 	_ok("climb", _use(p) and g.hero.pos.distance_to(_thing("name", "ladder_top")["pos"]) < 60.0)
 	p = _thing("name", "out")
-	hs._roof(g, p)
-	_ok("roof_ride", not hs.on and g.hero.ride != null)
-	for k in 600:
-		if g.hero.ride == null:
-			break
-		_tick()
-	_ok("roof_down", g.hero.ride == null and not g._blocked(g.hero.pos, 10.0), g.hero.pos / TS)
+	var door: Vector2 = hs.home["at"]
+	hs._window(g, p)
+	_ok("window_out", not hs.on and g.hero.ride == null and g.hero.pos.distance_to(door) < 420.0 and not g._blocked(g.hero.pos, 13.0), (g.hero.pos - door).round())
 
 
 # дома с заказом: в большом городе тоже настоящие

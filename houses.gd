@@ -713,7 +713,7 @@ func _furnish(g, order: bool) -> void:
 			"ladder": Places._use(g, "ladder", x, y, [], "Подняться в балахану", _climb)
 			"down": Places._use(g, "ladder_top", x, y, [], "Спуститься вниз", _climb)
 			"out":
-				var p := Places._use(g, "out", x, y, [], "Вылезти на крышу", _roof)
+				var p := Places._use(g, "out", x, y, [], "Вылезти в окно", _window)
 				p["draw"] = func(c, q): Art.spr(c, "window", q["pos"] + Vector2(0, -34), 1 if g._clock_is_day() else 0)
 				if day:
 					_lamp(g, p["pos"] + Vector2(0, 20), 320.0, 1.0)
@@ -797,33 +797,23 @@ func _climb(g, p: Dictionary) -> void:
 			return
 
 
-# окно балаханы: по крышам к другому дому того же квартала
-func _roof(g, _p: Dictionary) -> void:
-	var d := home
-	if not d["site"].is_empty():
-		var s = g.streets
-		leave(g, Vector2.INF, true)
-		s.swap(g)
-		s.index = d["site"][1]
-		s.roof()
-		return
-	var goal := {}
-	var best := INF
-	for q in doors:
-		var far: float = q["at"].distance_to(d["at"])
-		if q["cell"] == d["cell"] and q != d and far > 330.0 and absf(far - 700.0) < best:
-			best = absf(far - 700.0)
-			goal = q
-	if goal.is_empty():
-		leave(g)
-		return
-	var from: Vector2 = d["at"] + Vector2(0, -170)
-	var to: Vector2 = goal["at"] + Vector2(0, -170)
+# окно балаханы: вниз на улицу за углом, мимо стражи у двери
+func _window(g, _p: Dictionary) -> void:
+	var door: Vector2 = home["at"]
 	var loud: bool = raised
-	leave(g, from, true)
-	Tricks.start_ride(g, [from.lerp(to, 0.5) + Vector2(0, -30), to, goal["at"]], 330.0, "roof")
+	leave(g, Vector2.INF, true)
+	var best := Vector2.INF
+	for k in 40:
+		var at := door + Vector2((k % 2 * 2 - 1) * (150.0 + 12.0 * (k / 4)), [0.0, 40.0][k / 2 % 2])
+		if not g._blocked(at, 15.0) and g._prop_pen(at, 15.0) <= 0.0 and not g.parkour.at(at) and not g.lvl.path(door, at).is_empty():
+			best = at
+			break
+	if best != Vector2.INF:
+		g.hero.pos = best
+	g.juice.dust(g.hero.pos, 6, Vector2.ZERO, 1.0)
+	g._sfx("step_dirt", null, 3.0)
 	if loud:
-		g._alarm(d["at"], 7.0)
+		g._alarm(door, 7.0)
 
 
 # под ковром и за печкой: у кого-то тайник, у кого-то пыль

@@ -19,7 +19,7 @@ var last_pos := Vector2.INF
 var last_place := ""
 var wall_t := 0.0
 var still := {}                # житель -> [место, сколько идёт на месте]
-var watch := true
+var seen_at := {}              # житель -> где был четверть секунды назад
 
 
 func _initialize() -> void:
@@ -119,7 +119,8 @@ func _look() -> void:
 	# прыжок через полкарты без двери, каната, лестницы и сцены
 	if last_pos != Vector2.INF and place == last_place and h.rope == null and h.ride == null and h.dash.is_empty() and h.pounce.is_empty():
 		var d: float = h.pos.distance_to(last_pos)
-		if d > 70.0 and not g.school.active:
+		var way := trail.slice(-5).any(func(q): return ["лаз", "Спуст", "Подн", "Залез", "олод", "окно"].any(func(w): return w in q))      # сам полез
+		if d > 70.0 and not g.school.active and not way and not (g.houses.on and g.houses.home.get("kind", "") == "vault"):
 			bug("телепорт", "%d пикселей за кадр" % (int(d) / 50 * 50))
 	last_pos = h.pos
 	last_place = place
@@ -141,9 +142,14 @@ func _look() -> void:
 # житель хочет идти, а с места не сходит: упёрся
 func _people() -> void:
 	var kept := {}
-	for e in g.enemies:
+	var now := {}
+	for e in g.enemies + g.folk.kids + g.folk.walkers:
 		if e.dead or e.straw or e.stun > 0.0 or not e.pos.is_finite():
 			continue
+		if seen_at.has(e) and g._is_civ(e) and g._in_view(e.pos, 0.0) and e.kb.length() < 20.0 and e.stun <= 0.0:
+			var leap: float = e.pos.distance_to(seen_at[e])
+			if leap > 62.0: bug("житель дёрнулся", "%s %s на %d" % [_who(e), e.state, int(leap) / 20 * 20])
+		now[e] = e.pos
 		var was: Array = still.get(e, [e.pos, 0.0])
 		var goes: bool = e.moving or e.state in ["investigate", "search", "leave", "walk", "home"] and e.look_t <= 0.0 or e.state == "patrol" and e.wps.size() > 1 and not e.job.has("brain")
 		if goes and not g._jammed(e) and e.pos.distance_to(was[0]) < 7.0:
@@ -160,6 +166,7 @@ func _people() -> void:
 		if g.streets.place == "street" and not g.lvl.is_floor(t.x, t.y) and e.pos.distance_to(g.hero.pos) < 900.0 and not e.job.has("roof") and not e.job.has("rope") and e.jump <= 0.0:
 			bug("житель в стене", "%s у %s" % [_who(e), t])
 	still = kept
+	seen_at = now
 
 
 func _who(e) -> String:

@@ -380,6 +380,9 @@ func update(g, dt: float) -> bool:
 			return true
 		elif g.mode == "play" and h.pick != null:
 			g._cancel_action("")
+		elif g.Talk.on != null:
+			g.Talk.close()
+			return true
 		else:
 			toggle("pause")
 		if was_paused or is_game_paused():
