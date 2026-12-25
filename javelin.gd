@@ -238,6 +238,7 @@ static func take(g) -> void:
 		if not g.pause.store_weapon(g, h.weapon):
 			g._say("Руки заняты, а сумка полна.", 2.5)
 			return
+		h.weapon = null
 	var name := String(g.WEAPONS[out["id"]]["name"])
 	_home(g)
 	h.atk_cd = maxf(h.atk_cd, 0.15)

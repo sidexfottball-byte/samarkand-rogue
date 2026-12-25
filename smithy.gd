@@ -111,10 +111,13 @@ func melt(g, which := -9) -> bool:
 	var i := scrap(g) if which == -9 else which
 	if i == -1:
 		return false
+	var it: Dictionary = g.hero.weapon if i == -2 else g.hero.inv[i]
 	if i == -2:
 		g.hero.weapon = null
 	else:
 		g.hero.inv.remove_at(i)
+	if g.mode == "play" and it.get("old", false):
+		g._unstock(it)         # принесено из дома: дома его тоже больше нет
 	iron += 1
 	g._sfx("scrape", null, 0.0)
 	g._save()

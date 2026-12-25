@@ -318,6 +318,8 @@ func tick(g, dt: float) -> void:
 		g._restart({})        # чужого города больше нет: своя игра читается заново
 		return
 	if not there:
+		boss.widow(g)
+		deep.widow(g)
 		_tell(g)
 		return
 	quiet += minf(dt, 0.25)

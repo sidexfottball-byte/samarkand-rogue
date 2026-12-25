@@ -123,7 +123,7 @@ func use(g, e: Dictionary) -> void:
 				g._say("Надпись ещё не прочитана.", 2.0)
 		"weapon":
 			var it: Dictionary = h.inv[e["i"]]
-			var old = h.weapon
+			var old = null if g.Javelin.bare(h) else h.weapon      # копьё ещё летит: в руке пусто, прятать нечего
 			h.inv.remove_at(e["i"])
 			h.weapon = it.duplicate(true)
 			h.weapon.erase("k")

@@ -36,7 +36,7 @@ static var sneak = null             # работник, что крадётся 
 
 
 static func fresh() -> Dictionary:
-	return {"goods": [], "till": 0, "rate": 1, "rep": 40.0, "t": -1.0, "man": {}, "crew": {}, "book": [], "sold": 0, "earned": 0, "due": 0, "tax_day": 0, "order": {}, "raid": {}, "wary": 0, "best": 0, "week": 0, "nights": 0}
+	return {"goods": [], "till": 0, "paid": 0, "rate": 1, "rep": 40.0, "t": -1.0, "man": {}, "crew": {}, "book": [], "sold": 0, "earned": 0, "due": 0, "tax_day": 0, "order": {}, "raid": {}, "wary": 0, "best": 0, "week": 0, "nights": 0}
 
 
 static func restore(d) -> Dictionary:
@@ -45,7 +45,7 @@ static func restore(d) -> Dictionary:
 		for k in s:
 			if d.has(k) and typeof(d[k]) in [typeof(s[k]), TYPE_FLOAT, TYPE_INT]:
 				s[k] = d[k]
-		for k in ["till", "rate", "sold", "earned", "due", "tax_day", "wary", "best", "week", "nights"]:
+		for k in ["till", "paid", "rate", "sold", "earned", "due", "tax_day", "wary", "best", "week", "nights"]:
 			s[k] = int(s[k])
 		s["rate"] = clampi(s["rate"], 0, 2)
 		s["rep"] = clampf(s["rep"], 0.0, 100.0)
@@ -763,14 +763,29 @@ static func menu(g, lot: Dictionary) -> void:
 
 # забрать выручку: у прилавка или прямо из кассы
 static func cash(g, lot: Dictionary) -> int:
+	if g.net.den.on(g) and g.net.guest():      # касса лежит у хозяина города: он и отсчитает
+		var ask := int(lot["shop"]["till"])
+		if ask > 0:
+			g.net.yard.op({"op": "cash", "id": lot["id"]})
+		return ask
+	var n := empty_till(lot)
+	pour(g, n)
+	return n
+
+
+static func empty_till(lot: Dictionary) -> int:
 	var n := int(lot["shop"]["till"])
+	lot["shop"]["till"] = 0
+	lot["shop"]["paid"] = int(lot["shop"].get("paid", 0)) + n
+	return n
+
+
+static func pour(g, n: int) -> void:
 	if n > 0:
 		g.hero.coins += n
-		lot["shop"]["till"] = 0
 		g._sfx("coins", null, 0.0)
 		g._fx_coins(g.hero.pos)
 		g._float("+%d" % n, g.hero.pos + Vector2(-12, -100), Color("f4d03f"))
-	return n
 
 
 static func _main(g, lot: Dictionary) -> Dictionary:

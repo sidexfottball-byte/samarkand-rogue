@@ -52,7 +52,16 @@ static func restore(d) -> void:
 
 
 static func data() -> Dictionary:
-	return {"beaten": beaten, "lost": lost}
+	# победа без награды ещё не победа: вышел раньше, и бой ждёт заново
+	var done := beaten.duplicate()
+	if pending():
+		done.erase(F["key"])
+	return {"beaten": done, "lost": lost}
+
+
+# босс уже упал, а награду или перстень вор ещё не взял
+static func pending() -> bool:
+	return not F.is_empty() and F["over"] != "" and F["win"] <= 0.0 and not F.get("far", false)
 
 
 static func on(g) -> bool:
@@ -292,6 +301,8 @@ static func leave(g) -> void:
 		return
 	if F["over"] == "":
 		lost[F["key"]] = int(lost.get(F["key"], 0)) + 1
+	elif pending():
+		beaten.erase(F["key"])
 	else:
 		# снаружи уже знают, кто победил: погоня встала, самого хозяина в городе нет
 		var who: String = {"bazaar": "changer", "registan": "captain", "palace": "zulmat"}.get(F["key"], "")
@@ -1086,6 +1097,8 @@ static func end(g, e) -> void:
 	if F.get("far", false):      # последний удар мой, но решает ведущий
 		return
 	e.hp = 1
+	if F["over"] != "":          # уже сдался: второй раз не платит
+		return
 	_win(g, "force")
 
 

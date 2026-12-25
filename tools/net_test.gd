@@ -1239,6 +1239,16 @@ func _yard_host() -> void:
 	Y.shared = true
 	_ok("друг строит у меня", await _until(func(): return lot["blocks"].has("10,8"), 20.0), lot["blocks"].keys())
 	_ok("хозяин тот же", lot["own"] == "")
+	# касса одна: нажали оба, выручка вышла один раз
+	lot["shop"]["till"] = 37
+	await _wait(1.6)
+	var had: int = g.hero.coins
+	S.cash(g, lot)
+	await _until(func(): return lot["blocks"].has("10,9") or lot["blocks"].has("10,10"), 15.0)
+	_ok("выручка один раз", (1 if g.hero.coins > had else 0) + (1 if lot["blocks"].has("10,9") else 0) == 1 and int(lot["shop"]["till"]) == 0, [g.hero.coins - had, lot["blocks"].has("10,9"), lot["shop"]["till"]])
+	# друг переехал: прежнего двора нет ни у кого
+	_ok("друг переехал", await _until(func(): return Y.lots.size() == 2 and Y.lots[1]["cell"] != "bazaar", 25.0), Y.lots.map(func(l): return l["cell"]))
+	await _wait(4.0)
 	print("NET_SET дворы ", _yards())
 	await _until(func(): return not g.net.there, 30.0)
 	# сохранение помнит двор друга
@@ -1296,7 +1306,18 @@ func _yard_guest() -> void:
 	g.houses.enter(g, d)
 	lot = Y.here(g)
 	_ok("стена", Y.put(g, lot, Vector2i(10, 8), "fence"))
-	await _wait(3.0)
+	await _until(func(): return int(lot["shop"]["till"]) == 37, 15.0)
+	var had: int = g.hero.coins
+	g.Shop.cash(g, lot)
+	await _wait(2.5)
+	_ok("отметка", Y.put(g, lot, Vector2i(10, 9 if g.hero.coins > had else 10), "fence"), g.hero.coins - had)
+	await _wait(1.5)
+	# переезд: старый двор продан и обратно не всплывает
+	g.own_purse = 3000
+	var to: Dictionary = g.houses.doors.filter(func(q): return q["kind"] == "mine" and Y.lot_of(q["id"]).is_empty() and not q["cell"] in ["mahalla", "bazaar"])[0]
+	Y._move(g, to, Y.lots.filter(func(l): return l["own"] == "Тимур")[0])
+	await _wait(6.0)
+	_ok("переехал", Y.lots.size() == 2 and not Y.lots.any(func(l): return l["cell"] == "bazaar"), Y.lots.map(func(l): return l["cell"]))
 	print("NET_SET дворы ", _yards())
 	g.net.close()
 	await _wait(0.5)

@@ -164,6 +164,12 @@ func _catch_up(g) -> void:
 	net.men._send(g, crew.values().filter(func(e): return e.dead), false, true)
 
 
+# друг совсем вышел из игры: его комнаты тоже мои
+func widow(g) -> void:
+	if g.lvl != null and g.lvl.key == "deep" and g.deep.rooms.any(func(r): return r["step"] == "friend"):
+		_alone(g)
+
+
 # друг ушёл с яруса посреди боя: дальше комнату веду я
 func _alone(g) -> void:
 	for r in g.deep.rooms:

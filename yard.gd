@@ -241,6 +241,8 @@ static func _move(g, d: Dictionary, old: Dictionary) -> String:
 		if Estate.has(old, id):
 			Estate.set_up(g, fresh_lot, id)
 	fresh_lot["work"] = old.get("work", {})
+	if has(old, "trough") and not has(fresh_lot, "trough"):
+		crates["trough"] = mini(99, int(crates.get("trough", 0)) + 1)      # кормушку увозит с собой: ставится даром
 	lots[lots.find(old)] = fresh_lot
 	g._say("Переехал. Товар, касса, люди и постройки с тобой.", 6.0)
 	g._save()

@@ -226,6 +226,12 @@ func _give(g) -> void:
 
 
 # ведущего нет: дальше веду я, с той же жизнью босса
+# друг вёл бой и вышел из игры: веду я
+func widow(g) -> void:
+	if following(g):
+		_take(g)
+
+
 func _take(g) -> void:
 	var F: Dictionary = g.Bosses.F
 	F["far"] = false

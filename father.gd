@@ -151,6 +151,11 @@ static func draw(g, F: Dictionary) -> void:
 # прежние концовки (трон или кража перстня) отменены: дом, добро, наряд и льготы при воре, а Зулмат-бек снова во дворце
 static func mend(g) -> void:
 	again = false
+	# прежняя ошибка: Зулмат-бек побеждён, а перстень так и не подняли. Бой ждёт снова
+	if g.Bosses.beaten.has("palace") and String(g.story.get("ending", "")) == "":
+		g.Bosses.beaten.erase("palace")
+	if g.Bosses.beaten.has("registan") and not g.story.get("keys", false):
+		g.Bosses.beaten.erase("registan")
 	if String(g.story.get("ending", "")) in ["throne", "rob"]:
 		g.story["ending"] = ""
 		g.Bosses.beaten.erase("palace")

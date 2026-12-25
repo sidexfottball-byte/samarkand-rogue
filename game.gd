@@ -1256,6 +1256,9 @@ func _save() -> void:
 		return      # на уроке вещи и деньги ненастоящие, в чужом городе вор в гостях
 	if save_broken and hero_name.strip_edges() == "":
 		return      # файл не прочитался: пустой игрой его не затираем
+	if _save_stale():
+		_save_foreign()
+		return
 	if mode == "lair":
 		_remember_stock_hand()
 	var data := JSON.stringify({"streets": streets.data(), "houses": houses.data(), "tutor": tutor.data(), "bank": bank, "moved": true, "walls": wall_known, "own_purse": own_purse, "guests": guests, "runs": runs, "up": up, "day": daytime, "blades": blades_own, "scripts": scripts, "hunger": hunger, "clock": clock, "day_n": day_n, "furn": furn_stock, "rested": rested, "clothes": clothes_own, "worn": worn, "stash": stash, "heat": heat, "bounty": bounty.data(), "dress": dress.data(), "weak": Weak.data(), "mate": Mate.data(), "yard": Yard.data(), "works": Works.data(), "guild": Guild.data(), "vaults": Vaults.data(), "bosses": Bosses.data(), "suits": Suits.data(), "carry": pause.Carry.data(), "needs": Needs.data(), "dishes": Dishes.data(), "wash": Wash.data(), "bath": Bath.data(), "seized": seized, "museum": museum.data(), "hot_stock": hot_stock, "jail": jail, "pantry": pantry, "garden_day": garden_day, "pen": _pen_with_walkers(), "dest": dest, "first_out": first_out, "seen": places_seen, "name": hero_name, "story": story, "diff": difficulty, "kit": kit, "kits": kits_own, "inv": stock_inv, "inventory_hand": stock_hand, "larder": larder, "sling_start": true, "inspect": _inspect_data(), "smith": smithy.data(), "runes": runes.data(), "strangers": Strangers.data(), "fest": Fest.data(), "dwellers": Dwellers.data(), "guide": Guide.data(), "way": Way.data(), "goals": Goals.data(), "talents": Talents.data(), "night": night.data()})
@@ -1275,6 +1278,20 @@ func _save() -> void:
 		return
 	save_seen = data.hash()
 	autosave_elapsed = 0.0
+
+
+# пока игра стояла, другая её копия начала или продолжила другую игру: её запись не затираем
+var _told_foreign := false
+func _save_foreign() -> void:
+	autosave_elapsed = 0.0
+	if _told_foreign:
+		return
+	_told_foreign = true
+	var text := "Игра открыта второй раз, и запись там новее. Здесь больше ничего не сохранится: выйди в меню и нажми «Играть»."
+	if mode == "lair":
+		_lair_say(text)
+	else:
+		_say(text, 8.0)
 
 
 func _save_failed() -> void:
@@ -5515,7 +5532,7 @@ func _bank_loot(amount: int, counts := true) -> void:
 		hot_stock[fid] = int(hot_stock.get(fid, 0)) + 1
 	hero.furn = []
 	for a in hero.pets:
-		if pen.size() < _pen_cap():
+		if a.get("own", false) or pen.size() < _pen_cap():      # свой зверь не убежит, даже если загон стал мал
 			pen.append({"kind": a["kind"], "owner": a["owner"], "hid": int(a.get("hid", 0)), "lv": int(a.get("lv", 1)), "own": bool(a.get("own", false)), "with": bool(a.get("with", false))})
 		else:
 			scribe_news = (scribe_news + " " if scribe_news != "" else "") + "Животное некуда деть: %s убежал(а). Открой загон." % ANIMALS[a["kind"]]["name"].to_lower()
@@ -9577,15 +9594,23 @@ func _remove_sold(it: Dictionary) -> bool:
 
 
 # вещь из дома ушла насовсем: деньги за неё уже потрачены, дома её больше нет
+# Двух одинаковых различаем по износу: уходит ближайшее по прочности, а не первое попавшееся
 func _unstock(w: Dictionary) -> void:
-	if not stock_hand.is_empty() and stock_hand["id"] == w["id"] and int(stock_hand["dur"]) >= int(w["dur"]):
-		stock_hand = {}
-		return
+	var best := -2
+	var gap := 1 << 30
+	var worn_out := int(w.get("dur", 0))
+	if not stock_hand.is_empty() and stock_hand["id"] == w["id"] and int(stock_hand["dur"]) >= worn_out:
+		best = -1
+		gap = int(stock_hand["dur"]) - worn_out
 	for i in stock_inv.size():
 		var s: Dictionary = stock_inv[i]
-		if s["k"] == "weapon" and s["id"] == w["id"] and int(s["dur"]) >= int(w["dur"]):
-			stock_inv.remove_at(i)
-			return
+		if s["k"] == "weapon" and s["id"] == w["id"] and int(s["dur"]) >= worn_out and int(s["dur"]) - worn_out < gap:
+			best = i
+			gap = int(s["dur"]) - worn_out
+	if best == -1:
+		stock_hand = {}
+	elif best >= 0:
+		stock_inv.remove_at(best)
 
 
 func _sell_item(m: Enemy, it: Dictionary) -> bool:

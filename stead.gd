@@ -31,7 +31,7 @@ static func clean_bed(b) -> Dictionary:
 	if not b is Dictionary:
 		return blank()
 	var crop := String(b.get("crop", ""))
-	if not crop in ["", "sabzi", "piyoz", "qovun"]:
+	if not crop in ["", "sabzi", "piyoz", "qovun", "bugdoy", "uzum"]:
 		return blank()
 	return {"crop": crop, "grow": clampi(int(b.get("grow", 0)), 0, 99), "dry": clampi(int(b.get("dry", 0)), 0, 99), "watered": int(b.get("watered", 0)), "rot": bool(b.get("rot", false))}
 
