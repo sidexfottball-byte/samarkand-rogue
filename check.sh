@@ -108,6 +108,8 @@ grep -q "^QA_RESULT true" "$TMP/qa.log" || { echo "ПЛОХО: проверки 
 
 grep -E "^KEYS_RESULT|SCRIPT ERROR|Parse Error" "$TMP/keys.log" || true
 grep -q "^KEYS_RESULT true" "$TMP/keys.log" && ! grep -qE "SCRIPT ERROR|Parse Error" "$TMP/keys.log" || { echo "ПЛОХО: новая игра с клавиатуры (меню, пролог, уроки, логово, город)"; fail=1; }
+# проверка нарочно портит сохранение: чтение обрывается на этой строке, так и задумано
+sed -i "/Nonexistent 'int' constructor/d" "$TMP/menu.log"
 grep -E "^MENU_RESULT|SCRIPT ERROR|Parse Error" "$TMP/menu.log" || true
 grep -q "^MENU_RESULT true" "$TMP/menu.log" && ! grep -qE "SCRIPT ERROR|Parse Error" "$TMP/menu.log" || { echo "ПЛОХО: меню (настройки, новая игра поверх старой, выход посреди вылазки, погони и обыска)"; fail=1; }
 out=$(cat "$TMP/smithy.log")

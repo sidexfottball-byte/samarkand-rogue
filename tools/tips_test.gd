@@ -109,7 +109,7 @@ static func run(game) -> String:
 	g.clock = clock
 	g.bounty.gold = 0
 	g.hunger = 30.0
-	_tip("food", true, func(): h.eat_t = 0.5)
+	_tip("food", true, func(): g.hunger = 45.0)
 	h.eat_t = 0.0
 	g.Needs.water = 30.0
 	_tip("water", true, func(): g.Needs.water = 80.0)
@@ -146,6 +146,7 @@ static func run(game) -> String:
 	_ok("после погони", T.now == "food", T.now)
 	# прочёл и отошёл: зачтено; мелькнул: покажем ещё раз
 	g.hunger = 90.0
+	T._food = 90.0
 	_run(1.2)
 	_ok("мелькнул", T.now == "" and not T.known.has("food"), [T.now, T.read])
 	T.rest = 0.0
