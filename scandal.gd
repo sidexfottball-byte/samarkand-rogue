@@ -376,7 +376,7 @@ static func _peace(g) -> void:
 		if h.coins < now["price"]:
 			g._float("Не хватает монет", h.pos + Vector2(-60, -96), Color("ff9a5a"))
 			return
-		h.coins -= now["price"]
+		g._pay(now["price"])
 		g._sfx("coin", null, 0.0)
 		say(g, who, pick(["Ладно, в расчёте.", "Вот это другой разговор.", "Закажу новое. Иди с миром."]), Color("9fe08a"))
 	else:
@@ -426,7 +426,7 @@ static func _out(g) -> void:
 	var cost := 0
 	if now["ate"]:
 		cost = mini(h.coins, now["price"])
-		h.coins -= cost
+		g._pay(cost)
 	else:
 		_give_back(g)
 	var what: String = "Забрали %d монет за обед" % cost if now["ate"] else "Отняли: " + String(g.GOODS[now["id"]]["name"]).to_lower()

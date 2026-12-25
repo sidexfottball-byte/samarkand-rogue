@@ -74,7 +74,7 @@ static func data() -> Dictionary:
 	if t != null and t.has("at"):
 		t = t.duplicate()
 		t["at"] = [task["at"].x, task["at"].y]
-	return {"mem": mem, "news": news, "task": t, "lie": lie_day}
+	return {"mem": mem, "news": news, "task": t, "lie": lie_day, "hid": hid_day}
 
 
 static func restore(d) -> void:
@@ -96,6 +96,10 @@ static func restore(d) -> void:
 		if n is Array and n.size() == 2:
 			news.append([int(n[0]), String(n[1])])
 	lie_day = int(d.get("lie", 0))
+	if d.get("hid") is Dictionary:
+		for id in d["hid"]:
+			if LIST.has(id):
+				hid_day[id] = int(d["hid"][id])
 	var t = d.get("task")
 	if t is Dictionary and LIST.has(String(t.get("from", ""))) and String(t.get("k", "")) in ["carry", "find", "guard", "want"] and (t["k"] != "carry" or LIST.has(String(t.get("to", "")))):
 		task = t.duplicate()
@@ -138,15 +142,15 @@ static func fill(g, cell: String) -> void:
 			var at: Vector2 = Fest._free(g, d[k].x, d[k].y, 18.0)
 			spots[k] = ((at if at.x >= 0.0 else d[k]) + g.build_off) * TS
 		var part := when(g)
-		if part == "":
-			return
+		if part == "" or g.enemies.any(func(o): return o.job.get("dweller", "") == id and not o.dead and not o.gone):
+			continue          # спит дома или уже на улице
 		var e = Strangers._man(g, d["style"], 0, 0, _live, {"dweller": id, "spots": spots})
 		e.pos = spots[part]
 		e.job["home"] = spots["home"]
 		e.nm = d["name"]
 		e.robbed = false
 		e.job["on_rob"] = _robbed
-	if task != null and task["k"] == "find" and task["cell"] == cell and not task["has"]:
+	if task != null and task["k"] == "find" and task["cell"] == cell and not task["has"] and not g.props.any(func(p): return p["name"] == "lost" and p.get("sign", "") == _sign() and not p.get("gone", false)):
 		_drop_lost(g)
 
 
@@ -352,7 +356,7 @@ static func _lie(g, id: String) -> String:
 		return "Врать за незнакомца? Сперва помоги чем-нибудь."
 	if g.hero.coins < LIE:
 		return "Такой слух стоит %d монет. Язык у меня не казённый." % LIE
-	g.hero.coins -= LIE
+	g._pay(LIE)
 	lie_day = g.day_n
 	g._sfx("coin", null, -4.0)
 	return "Скажу, что ты ушёл в Бухару. До завтра стража в лица вглядываться не будет."
@@ -361,7 +365,7 @@ static func _lie(g, id: String) -> String:
 static func _sorry(g, id: String) -> String:
 	if g.hero.coins < 15:
 		return "И где твои пятнадцать монет?"
-	g.hero.coins -= 15
+	g._pay(15)
 	of(id)["sore"] = 0
 	trust(id, 1)
 	g._sfx("coin", null, -4.0)
@@ -466,23 +470,25 @@ static func _ready(g, id: String) -> bool:
 	if task == null or task["to"] != id:
 		return false
 	if task["k"] == "want":
-		return _bag_index(g) >= 0
+		return not _stock(g).is_empty()
 	return task["has"]
 
 
-static func _bag_index(g) -> int:
-	for i in g.hero.bag.size():
-		if g.hero.bag[i]["id"] == task["good"]:
-			return i
-	return -1
+# где лежит то, что просили: добыча в мешке, еда в сумке. [откуда, номер] или пусто
+static func _stock(g) -> Array:
+	for list in [g.hero.bag, g.hero.inv]:
+		for i in list.size():
+			if list[i].get("id", "") == task["good"] and not list[i].get("bad", false):
+				return [list, i]
+	return []
 
 
 static func _finish(g, id: String) -> Dictionary:
 	var from: String = task["from"]
 	if task["k"] == "want":
-		var i := _bag_index(g)
-		g._carry_release(g.hero.bag[i])
-		g.hero.bag.remove_at(i)
+		var q := _stock(g)
+		g._carry_release(q[0][q[1]])
+		q[0].remove_at(q[1])
 	var sum := pay(from)
 	g.hero.coins += sum
 	var m := of(from)
@@ -504,10 +510,15 @@ static func _finish(g, id: String) -> Dictionary:
 
 # обчистил стражника там, где просили
 static func pocketed(g, e) -> void:
-	if task == null or task["k"] != "guard" or task["has"] or g._is_civ(e) or g.lvl.key != task["cell"]:
+	if task == null or task["k"] != "guard" or task["has"] or g._is_civ(e) or e.gang or e.type == "hound" or g.lvl.key != task["cell"]:
 		return
 	task["has"] = true
 	g._say("Нашёл: %s. Верни %s." % [task["item"], LIST[task["to"]]["to"]], 4.0)
+
+
+# чья это пропажа: старая находка новому хозяину не подойдёт
+static func _sign() -> String:
+	return "%s %s %s" % [task["from"], task["item"], str(task.get("at", ""))]
 
 
 static func _drop_lost(g) -> void:
@@ -518,6 +529,7 @@ static func _drop_lost(g) -> void:
 	var p := Places._use(g, "lost", task["at"].x / TS, task["at"].y / TS, [], "Поднять: " + String(task["item"]), _pick)
 	g.build_off = keep
 	p["cell"] = g.town.cell_at(p["pos"])
+	p["sign"] = _sign()
 	p["draw"] = func(c, q): _draw_lost(g, c, q)
 	if not g.town.props_all.has(p) and not is_same(g.props, g.town.props_all):
 		if g.town.now >= 0 and keep == Vector2.ZERO:
@@ -527,7 +539,8 @@ static func _drop_lost(g) -> void:
 static func _pick(g, p: Dictionary) -> void:
 	p["gone"] = true
 	p["kind"] = "deco"
-	if task == null or task["k"] != "find":
+	if task == null or task["k"] != "find" or p.get("sign", "") != _sign():
+		g._say("Чья-то старая потеря. Хозяин её уже не ждёт.", 3.0)
 		return
 	task["has"] = true
 	g._sfx("rustle", p["pos"])
@@ -535,7 +548,7 @@ static func _pick(g, p: Dictionary) -> void:
 
 
 static func _sweep(g) -> void:
-	for p in g.props:
+	for p in g.props + (g.town.props_all if g.town != null else []):
 		if p["name"] == "lost":
 			p["gone"] = true
 			p["kind"] = "deco"

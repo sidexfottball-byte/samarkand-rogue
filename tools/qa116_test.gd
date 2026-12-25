@@ -32,6 +32,7 @@ static func run(game) -> String:
 	_home()
 	_fight()
 	_ropes()
+	_town()
 	_bosses()
 	_alone()
 	_save()
@@ -543,6 +544,162 @@ static func _ropes() -> void:
 		g.houses.leave(g, d["at"], true)
 	_ok("MOV-08, 10 не в стене", homes.size() > 0 and bad == 0, [homes.size(), bad])
 	h.pets = []
+
+
+static func _town() -> void:
+	AR.City._fresh("registan")
+	g.god = false
+	var h = g.hero
+	var D = preload("res://dwellers.gd")
+	var W = g.Works
+	var day: int = g.day_n
+	# W01: стрелка не закрывает разговор и после отпускания
+	g.Talk.open(g, null, "Проба", "smith", "?", [{"t": "а", "act": func(): return ""}, {"t": "б", "act": func(): return ""}])
+	g.Talk.on["t"] = 1.0
+	g.Talk.on["nav"] = 0.3
+	g.inp["move"] = Vector2.DOWN
+	_ok("W01 стрелка листает", not g.Talk._walks(g))
+	g.Talk.on["nav"] = 0.0
+	_ok("W01 шаг уводит", g.Talk._walks(g))
+	g.inp["move"] = Vector2.ZERO
+	# W10: клавиши дел за разговором молчат
+	for k in ["sochki", "sip", "mask"]:
+		g.inp[k] = true
+	g.Talk.update(g, 0.016)
+	_ok("W10 молчат", g.Talk.on != null and not g.inp["sochki"] and not g.inp["sip"] and not g.inp["mask"])
+	g.Talk.close()
+	# W02: укрытие раз в день и после загрузки
+	var id: String = D.LIST.keys()[0]
+	D.hid_day[id] = day
+	D.restore(JSON.parse_string(JSON.stringify(D.data())))
+	_ok("W02 помнит", D.hid_day.get(id, 0) == day)
+	# W03: у бандита чужого не ищут; W27: еда годится; W17: старая находка не в счёт
+	D.task = {"k": "guard", "from": id, "to": id, "item": "весы", "has": false, "cell": g.lvl.key}
+	var e = _foe("guard", Vector2(60, 0))
+	e.gang = true
+	D.pocketed(g, e)
+	_ok("W03 бандит не в счёт", not D.task["has"])
+	e.gang = false
+	D.pocketed(g, e)
+	_ok("W03 стражник", D.task["has"])
+	D.task = {"k": "want", "from": id, "to": id, "item": "дыня", "good": "melon", "has": false, "cell": g.lvl.key}
+	h.inv = [{"k": "food", "id": "melon", "bad": false}]
+	_ok("W27 дыня из сумки", D._ready(g, id))
+	D._finish(g, id)
+	_ok("W27 отдал", h.inv.is_empty() and D.task == null)
+	D.task = {"k": "find", "from": id, "to": id, "item": "дудочка", "has": false, "cell": g.lvl.key, "at": h.pos}
+	D._pick(g, {"pos": h.pos, "sign": "другая"})
+	_ok("W17 чужая потеря", not D.task["has"])
+	D._pick(g, {"pos": h.pos, "sign": D._sign()})
+	_ok("W17 своя", D.task["has"])
+	# W04: и ночью потеря на месте
+	D.task["has"] = false
+	var clock: float = g.clock
+	g.clock = 1000.0
+	g.props = g.props.filter(func(p): return p["name"] != "lost")
+	D.fill(g, g.lvl.key)
+	_ok("W04 ночью лежит", g.props.any(func(p): return p["name"] == "lost"))
+	D._sweep(g)
+	D.task = null
+	g.clock = clock
+	# W06: та же верёвка сегодня пуста, завтра с халатом
+	var r := {"wear": "r1 1", "day": day, "taken": false, "ink": "linered", "name": "line"}
+	g.worn["body"] = ""
+	g.Robe.take(g, r)
+	_ok("W06 сегодня пусто", g.Ropes.worn(g, "r1 1") == 1)
+	g.day_n += 1
+	_ok("W06 завтра новый", g.Ropes.worn(g, "r1 1") == -1)
+	g.day_n = day
+	# W07: ушедший хозяин не узнаёт
+	var host = g._civ("citizen", "citizen", h.pos + Vector2(80, 0))
+	host.face = PI
+	host.gone = true
+	g.Robe.owner = host
+	g.Robe._host(g, 5.0)
+	_ok("W07 хозяина нет", g.Robe.on != "")
+	# W21: форма снимает халат
+	g.Robe.shed(g)
+	_ok("W21 одна личина", g.Robe.on == "")
+	# W09: полная сумка — честные слова
+	h.pets = []
+	g.Yard.bag = {"wood": g.Yard.cap(g)}
+	g.msgs = []
+	W._paid(g)
+	_ok("W09 нести некуда", str(g.msgs).contains("некуда"), g.msgs)
+	g.Yard.bag = {}
+	# W08, 13, 20: стройка помнит кражи, спешку и налёт
+	W.lifted = {"дом": [day, 3]}
+	W.hurried = {"дом": day}
+	W.night_n = day
+	W.raid = {"d": {"id": "цель"}, "foes": [], "t": 0.0}
+	W.restore(JSON.parse_string(JSON.stringify(W.data())))
+	_ok("W08, 13, 20 запись", W.lifted["дом"] == [day, 3] and W.hurried["дом"] == day and W.ruins.get("цель", 0) == day and W.raid.is_empty(), W.data())
+	# W16: через три дня дом цел и без нового выхода
+	var home: Dictionary = g.houses.doors.filter(func(q): return q["kind"] == "poor")[0]
+	W._ruin(g, home)
+	g.day_n += 3
+	W._healed(g)
+	_ok("W16 починили", home["kind"] == "poor" and not W.ruins.has(home["id"]))
+	g.day_n = day
+	# W24: вор оторвался — разбойники снова за дело
+	e = _foe("guard", Vector2(300, 0))
+	e.state = "patrol"
+	e.stun = 0.0
+	W.raid = {"d": home, "foes": [e], "t": 0.0}
+	W._raid(g, 0.016)
+	_ok("W24 вернулись", e.job.has("brain"))
+	W.raid = {}
+	W.restore(null)
+	# W12: отказ не перекладывает монеты
+	h.coins = 0
+	h.purse_left = 0
+	g.bank = 100
+	g.Stead.paid(g, 25, func(): return false)
+	_ok("W12 монеты на месте", h.coins == 0 and g.bank == 100, [h.coins, g.bank])
+	# W28: трата из домашнего кошелька добычу не съедает
+	h.coins = 60
+	h.purse_left = 60
+	g._pay(20)
+	h.coins += 6
+	_ok("W28 добыча видна", h.coins > h.purse_left)
+	# W29: награды нет — плакатов нет
+	g.bounty.gold = 1
+	var q: Dictionary = g._prop("poster", 1.0, 1.0, [], false, "poster", {"key": "проба"})
+	var q2: Dictionary = g._prop("poster", 1.0, 2.0, [], false, "poster", {"key": "проба2"})
+	g.bounty.rip(g, q)
+	_ok("W29 последний и правда последний", g.bounty.gold == 0 and q2["gone"])
+	# W19: урок бурдюк не тратит
+	g.Needs.skin = true
+	g.Needs.sips = 2
+	g.Needs.water = 15.0
+	var kept: Dictionary = g.Needs.data()
+	g.Needs.sip(g)
+	g.Needs.restore(kept)
+	_ok("W19 бурдюк цел", g.Needs.sips == 2 and g.Needs.water == 15.0)
+	# W25: после праздника казан пуст
+	g.Fest.force = ""
+	g.hunger = 10.0
+	if g.Fest.today(g) != "navruz":
+		g.Fest._taste(g, {"pos": h.pos})
+		_ok("W25 казан пуст", g.hunger == 10.0)
+	# W26: обещанные минуты и на часах
+	var C = preload("res://convoy.gd")
+	for c: float in [300.0, 700.0, 900.0, 40.0]:
+		g.clock = c
+		var from: float = g._clock_hours()
+		g.clock = fposmod(c + C.seconds(g, 80), g.CYCLE)
+		var went: float = fposmod(g._clock_hours() - from, 24.0) * 60.0
+		_ok("W26 80 минут с %d" % int(c), absf(went - 80.0) < 2.0, went)
+	g.clock = clock
+	# W31: глоток воды не считается едой
+	g.tutor.tips._food = g.hunger
+	h.eat_t = 0.8
+	_ok("W31 вода не еда", not g.tutor.tips.did(g, "food"))
+	h.eat_t = 0.0
+	# W14: титры не долистал — начнутся снова
+	g.story["open"] = "end_road"
+	_ok("W14 в записи", JSON.parse_string(JSON.stringify(g.story)).get("open", "") == "end_road")
+	g.story.erase("open")
 
 
 static func _bosses() -> void:

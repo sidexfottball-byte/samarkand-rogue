@@ -65,6 +65,7 @@ var bye_t := 0.0
 var held := 0.0
 var look := 0.0
 var _water := 100.0
+var _food := 100.0
 var _near := {}
 
 
@@ -143,6 +144,7 @@ func update(g, dt: float) -> void:
 				g._sfx("good", null, -8.0)
 				_close(g, true)
 	_water = g.Needs.water
+	_food = g.hunger
 	rest = maxf(0.0, rest - dt)
 	look -= dt
 	if now != "":
@@ -189,6 +191,8 @@ func _backspace(g, dt: float) -> bool:
 		held += dt
 		if held >= HOLD:
 			quiet = true
+			if int(Opt.v["tips"]) == 2:
+				Opt.put("tips", 1)
 			held = 0.0
 			_close(g, true)
 			g._say("Советов больше не будет. Вернуть их: Настройки, Экран, «Советы: всем».", 5.0)
@@ -318,7 +322,7 @@ func spot(g, id: String):
 			return Vector2.INF if city else null
 		"smith":
 			for e in g.enemies:
-				if e.job.get("master", "") == "temirchi" and not e.dead and e.pos.distance_to(h.pos) < NEAR:
+				if e.job.get("master", "") == "temirchi" and not e.dead and e.pos.distance_to(h.pos) < NEAR and _seen(g, h.pos, e.pos):
 					return e.pos + Vector2(0, -106)
 	return null
 
@@ -371,7 +375,7 @@ func did(g, id: String) -> bool:
 		"line": return g.Lines.on(h) and h.ride["u"] > h.ride["len"] * 0.8
 		"rope": return h.rope != null and bool(h.rope.get("fast", false)) and float(h.rope.get("w", 0.0)) > 0.25
 		"tent": return h.roll_t > 0.0 and g.Tents.above(h)
-		"food": return h.eat_t > 0.0 or g.Meals.on()
+		"food": return g.hunger > _food + 2.0 or g.Meals.on()
 		"water": return g.Needs.water > _water + 4.0
 		"sack": return h.sell != null or now == id and h.bag.is_empty()
 		"brand": return h.sell != null

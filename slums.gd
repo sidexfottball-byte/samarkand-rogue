@@ -39,7 +39,7 @@ static func pay(g, p: Dictionary) -> void:
 	if g.hero.coins < TOLL:
 		g._float("Нужно %d монет" % TOLL, p["pos"] + Vector2(-60, -70), Color("ff9a5a"))
 		return
-	g.hero.coins -= TOLL
+	g._pay(TOLL)
 	p["dues"] = true
 	for q in p["all"]:
 		q["kind"] = "deco"

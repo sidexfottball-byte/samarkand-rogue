@@ -110,7 +110,7 @@ static func _pay(g, p: Dictionary) -> void:
 	if g.hero.coins < 1:
 		g._float("Нет монеты", g.hero.pos + Vector2(-40, -110), Color("ffb0a0"))
 		return
-	g.hero.coins -= 1
+	g._pay(1)
 	loud = LOUD
 	g._sfx("coin", p["pos"])
 	g._float("Рахмат!", p["pos"] + Vector2(-30, -110), Color("ffe08a"))

@@ -1185,6 +1185,9 @@ func _apply_save(d: Dictionary) -> bool:
 		for k in story.keys():
 			if sto.has(k):
 				story[k] = sto[k]
+		story.erase("open")
+		if str(sto.get("open", "")) == "end_road":
+			story["open"] = "end_road"
 	pen = []
 	for a in d.get("pen", []):
 		if a is Dictionary and ANIMALS.has(String(a.get("kind", ""))):
@@ -1790,10 +1793,15 @@ func _means() -> int:
 	return hero.coins + (own_purse if net.den.on(self) else bank)
 
 
+# монеты из рук: сперва уходит взятое из дома, поэтому добычей эта трата не считается
+func _pay(n: int) -> void:
+	hero.coins -= n
+	hero.purse_left = maxi(0, hero.purse_left - n)
+
+
 func _spend(price: int) -> void:
 	var own := mini(hero.coins, price)
-	hero.coins -= own
-	hero.purse_left = maxi(0, hero.purse_left - own)
+	_pay(own)
 	if net.den.on(self):
 		own_purse -= price - own
 	else:
@@ -5122,6 +5130,7 @@ func _interact() -> void:
 			if not ("uniform" in clothes_own) and not ("uniform" in h.new_clothes):
 				h.new_clothes.append("uniform")
 			Bodies.dressed(self)
+			Robe.shed(self)
 			dress.coat = se.style if se.style in Dress.COATS else "guard"      # какая форма на нём, такая и на воре
 			Suits.fit(self, worn["body"], "uniform")
 			worn["body"] = "uniform"
@@ -6058,7 +6067,7 @@ func _struck(e: Enemy) -> void:
 	var far: bool = GolemRide.on(hero) or Leaps.Walls.safe(self, e.pos) or _in_cover() or Ward.covers(self, e.pos)
 	if e.gang and hero.coins > 0 and hero.inv_t <= 0.0 and not hero.dead and not far:
 		var take := mini(hero.coins, 8 + randi() % 10)
-		hero.coins -= take
+		_pay(take)
 		e.loot += take
 		_float("Отобрал %d монет" % take, hero.pos + Vector2(-60, -120), Color("ffb07a"))
 	_hurt_hero(1, e.pos)
@@ -8401,7 +8410,7 @@ func _merchant_reclaim(e: Enemy) -> void:
 			_say("%s: «Попадёшься ещё!»" % e.nm, 3.0)
 	else:
 		var fine := mini(h.coins, 15)
-		h.coins -= fine
+		_pay(fine)
 		_float("-%d" % fine, h.pos + Vector2(0, -90), Color("ff9a7a"))
 		_say("%s взял с тебя %d монет за обиду." % [e.nm, fine], 3.0)
 
@@ -8872,8 +8881,7 @@ func _trade_buy() -> bool:
 		return false
 	if not _apply_good(id, false, m):
 		return false
-	hero.coins -= price
-	hero.purse_left = maxi(0, hero.purse_left - price)
+	_pay(price)
 	(p["goods"] as Array).remove_at(gi)
 	p["disc"].erase(id)
 	m.mood = minf(1.0, m.mood + 0.15)
@@ -11524,6 +11532,8 @@ func _story_check() -> void:
 	# игру закрыли посреди сцены, а выбор не сделан: сцена повторится
 	if _story_seen("betrayal") and String(story.get("fence", "")) == "":
 		story["seen"].erase("betrayal")
+	if String(story.get("open", "")) == "end_road":
+		story["seen"].erase("end_road")
 	for id in STORY_ORDER:
 		if not _story_seen(id) and _story_cond(id):
 			_story_play(id)
@@ -11555,6 +11565,8 @@ func _story_play(id: String) -> void:
 		scene.page_at = time
 	if not _story_seen(id):
 		story["seen"].append(id)
+	if id == "end_road":
+		story["open"] = id      # не долистал: в другой раз начнётся снова
 	if id == "friend":
 		story["friend"] = true
 	# рассказали дорогу: место появляется на карте
@@ -11601,6 +11613,9 @@ func _scene_next() -> void:
 		return
 	var closed: String = scene["id"]
 	scene = null
+	if story.has("open"):
+		story.erase("open")
+		_save()
 	dress.after(self, closed)
 	if closed == "prologue" and live and not tutor.done and not tutor.schooled:
 		school.start(self)

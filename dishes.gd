@@ -119,7 +119,7 @@ static func where(g, id: String) -> Dictionary:
 static func serve(g, id: String, wrap := false) -> String:
 	if g.hero.coins < price(g, id):
 		return "Монет не хватает, брат."
-	g.hero.coins -= price(g, id)
+	g._pay(price(g, id))
 	g._sfx("coin", null, 0.0)
 	if wrap and g.pause.store_food(g, id, false):
 		g._float("+ %s" % g.GOODS[id]["name"], g.hero.pos + Vector2(-40, -90), Color("7ee0a0"))

@@ -311,7 +311,7 @@ func counter(g, lot: Dictionary) -> void:
 					return "Монет не хватает."
 				if _pull(lot, x["id"]).is_empty():
 					return "Уже купили."
-				g.hero.coins -= cost
+				g._pay(cost)
 				g.hero.bag.append({"id": x["id"], "from": ""})
 				lot["shop"]["till"] += cost
 				op({"op": "buy", "id": lot["id"], "good": x["id"]})
@@ -353,7 +353,7 @@ func _judged(g, lot: Dictionary, how: int) -> void:
 		var coins := 0
 		if how == 1:
 			coins = g.hero.coins / 3
-			g.hero.coins -= coins
+			g._pay(coins)
 		op({"op": "back", "id": lot["id"], "goods": back, "coins": coins})
 	swiped = []
 	g._say(["%s сдал тебя страже.", "%s забрал товар и треть монет.", "%s выгнал тебя взашей и забрал товар.", "%s отпустил тебя. Запомни это."][clampi(how, 0, 3)] % net.friend_name, 6.0)

@@ -100,6 +100,7 @@ func start(g) -> void:
 	for k in KEEP:
 		var v = g.get(k)
 		kept[k] = v.duplicate(true) if v is Array or v is Dictionary else v
+	kept["needs"] = g.Needs.data()
 	active = true
 	g.stock_inv = []
 	g.stock_hand = {}
@@ -126,6 +127,8 @@ func start(g) -> void:
 func _restore(g) -> void:
 	active = false
 	g.p2 = null
+	g.Needs.restore(kept.get("needs"))      # бурдюк и жажда свои, урок их не тратит
+	kept.erase("needs")
 	for k in kept:
 		g.set(k, kept[k])
 	kept = {}

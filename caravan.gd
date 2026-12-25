@@ -57,6 +57,8 @@ static func today(g) -> Dictionary:
 
 
 static func news(g) -> void:
+	if g.town != null and g.town.cells[g.town.now]["id"] == "caravan":      # вчерашний ещё стоит, новый придёт, когда вор уйдёт
+		return
 	g._say("Гонец: в караван-сарай пришёл караван из %s." % today(g)["from"], 5.0)
 
 
@@ -167,7 +169,7 @@ static func _still(g, name: String, x: float, y: float, frame: int, cols: Array,
 static func _board(g, n: int, x: float, y: float) -> void:
 	var p := Places._use(g, "news_board", x, y, [[Vector2(0, -6), 16.0]], "Прочесть доску караванов", func(gm, _p):
 		gm._say(board(gm), 5.0)
-		gm._say(today(gm)["tip"], 5.0))
+		gm._say(LIST[index(here if here >= 0 else gm.day_n)]["tip"], 5.0))
 	p["draw"] = func(c, q):
 		Pix.shadow(c, q["pos"] + Vector2(0, -3), 24.0, 0.4)
 		Pix.spr(c, "news_board", q["pos"], 3, n)

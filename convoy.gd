@@ -28,6 +28,20 @@ static func legs(a: String, b: String) -> int:
 	return maxi(1, int(round(STOPS[a].distance_to(STOPS[b]) / LEG)))
 
 
+# столько секунд игры пройдёт за эти минуты на часах: ночью и на заре часы идут иначе, чем днём
+static func seconds(g, mins: int) -> float:
+	var was: float = g.clock
+	var from: float = g._clock_hours()
+	var sec := 0.0
+	while sec < 2000.0:
+		sec += 1.0
+		g.clock = fposmod(was + sec, g.CYCLE)
+		if fposmod(g._clock_hours() - from, 24.0) * 60.0 >= mins:
+			break
+	g.clock = was
+	return sec
+
+
 static func price(g, a: String, b: String) -> int:
 	return (FARE + PER * legs(a, b)) * (1 if g._clock_is_day() else 2)
 
@@ -79,7 +93,7 @@ static func _man(g, c: CanvasItem, q: Dictionary, load: int) -> void:
 
 # почему не везут прямо сейчас; пусто — можно ехать
 func refuse(g) -> String:
-	if g.wanted or g.enemies.any(func(e): return not e.dead and not e.gang and not e.far and e.state == "chase"):
+	if g.wanted or g.enemies.any(func(e): return not e.dead and not g._is_civ(e) and not e.far and e.state == "chase"):
 		return "«За тобой погоня! Иди отсюда, не губи мне караван»"
 	if g.hero_drag != null:
 		return "«С мёртвым грузом не беру»"
@@ -140,7 +154,7 @@ func go(g, id: String) -> bool:
 		g.friend["go"] = null
 	# вдвоём часы общие: из-за одного седока время не мотаем
 	if not g.net.with_friend() and not g.foreign:
-		var sec := spent / 60.0 * HOUR
+		var sec := seconds(g, spent)
 		g._tick_clock(sec)
 		g._update_hunger(sec * 0.5)
 	g.town.tick = 0.0

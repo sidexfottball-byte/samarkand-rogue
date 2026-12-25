@@ -149,6 +149,8 @@ static func _up(s: String) -> String:
 
 
 static func _buy(g, w: Array) -> Dictionary:
+	if w[0] == "tip" and Works.tip:
+		return _wares(g, "Наводка у тебя уже есть. Иди в город.")
 	if g.Yard.have(g, "coins") < int(w[2]):
 		return _wares(g, "Монет не хватает, сынок.")
 	return _wares(g, "Держи: %s." % w[3] if Stead.paid(g, int(w[2]), func(): return Works.sell(g, w)) else "Наводка у тебя уже есть. Иди в город.")

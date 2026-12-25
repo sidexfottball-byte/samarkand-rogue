@@ -30,6 +30,7 @@ static var on := false              # в проверках сам по себе
 static var off := false
 static var taken := {}              # что срубил и выкопал: место и номер -> день
 static var ruins := {}              # дом -> день разгрома
+static var hurried := {}            # стройка -> день, когда ей заплатили за спешку
 static var lifted := {}             # стройка -> [день, сколько стянул]
 static var job := {}                # подработка: {id, left, hand}
 static var raid := {}
@@ -42,6 +43,7 @@ static func restore(d) -> void:
 	taken = {}
 	ruins = {}
 	lifted = {}
+	hurried = {}
 	job = {}
 	raid = {}
 	night_n = -1
@@ -53,10 +55,18 @@ static func restore(d) -> void:
 			ruins[String(k)] = int(d["ruins"][k])
 		night_n = int(d.get("night", -1))
 		tip = bool(d.get("tip", false))
+		for k in d.get("lifted", {}):
+			var q = d["lifted"][k]
+			if q is Array and q.size() == 2:
+				lifted[String(k)] = [int(q[0]), int(q[1])]
+		for k in d.get("hurried", {}):
+			hurried[String(k)] = int(d["hurried"][k])
+		if String(d.get("raid", "")) != "":      # закрыл игру посреди налёта: дом не отстояли
+			ruins[String(d["raid"])] = maxi(night_n, 1)
 
 
 static func data() -> Dictionary:
-	return {"taken": taken, "ruins": ruins, "night": night_n, "tip": tip}
+	return {"taken": taken, "ruins": ruins, "night": night_n, "tip": tip, "lifted": lifted, "hurried": hurried, "raid": String(raid["d"]["id"]) if not raid.is_empty() else ""}
 
 
 # ---------- добыча ----------
@@ -178,6 +188,8 @@ static func mark(g, doors: Array) -> void:
 			d["was"] = d["kind"]
 			d["kind"] = "site"
 			d["stage"] = clampi((day % STEPS + k * 4) % STEPS / 3, 0, 3)
+			if hurried.has(d["id"]) and g.day_n - int(hurried[d["id"]]) in range(0, STEPS):
+				d["stage"] = 3
 	if tip:
 		tip = false
 		var rich: Array = doors.filter(func(d): return d["kind"] == "rich" and not g.houses.tips.has(d["id"]))
@@ -235,6 +247,7 @@ static func _foreman(g, d: Dictionary) -> void:
 			if not Yard._pay(g, 60):
 				return "Казна пуста, повелитель."
 			d["stage"] = 3
+			hurried[d["id"]] = g.day_n
 			g.houses.trust[d["cell"]] = mini(5, int(g.houses.trust.get(d["cell"], 0)) + 1)
 			return "К вечеру закончим! Да продлятся твои дни."})
 	opts.append({"t": "Уйти", "act": func(): return ""})
@@ -246,9 +259,14 @@ static func _paid(g) -> void:
 	_relabel(g)
 	g.hero.coins += PAY
 	g._sfx("coins", null, 0.0)
-	Yard.grab(g, "wood", 3)
-	Yard.grab(g, "brick", 3)
-	g._say("Прораб отсчитал %d монет и отдал остатки: 3 доски и 3 кирпича." % PAY, 5.0)
+	var wood: int = Yard.grab(g, "wood", 3)
+	var brick: int = Yard.grab(g, "brick", 3)
+	if wood == 3 and brick == 3:
+		g._say("Прораб отсчитал %d монет и отдал остатки: 3 доски и 3 кирпича." % PAY, 5.0)
+	elif wood + brick > 0:
+		g._say("Прораб отсчитал %d монет. Из остатков унёс, сколько смог: доски %d, кирпич %d." % [PAY, wood, brick], 5.0)
+	else:
+		g._say("Прораб отсчитал %d монет. Доски и кирпич предлагал тоже, но нести уже некуда." % PAY, 5.0)
 
 
 static func _relabel(g) -> void:
@@ -322,11 +340,27 @@ static func update(g, dt: float) -> void:
 	if wait > 0.0:
 		return
 	wait = 1.0
+	_healed(g)
 	for d in g.houses.doors:
 		if d["kind"] in ["site", "ruin"] and d["at"].distance_to(g.hero.pos) < 1150.0:
 			_stage(g, d)
 	if raid.is_empty() and (g.live and not off or on) and not g.net.den.on(g):
 		_trouble(g)
+
+
+# три дня прошли, пока вор гулял: дом починили и без него
+static func _healed(g) -> void:
+	for id in ruins.keys():
+		if g.day_n - int(ruins[id]) < HEAL:
+			continue
+		ruins.erase(id)
+		for d in g.houses.doors:
+			if d["id"] == id and d["kind"] == "ruin":
+				d["kind"] = d["was"]
+				for p in d.get("set", []):
+					p["gone"] = true
+				d["set"] = []
+				d["set_day"] = -1
 
 
 # кучи и люди у стройки ставятся, когда вор подошёл, и заново каждое утро
@@ -415,6 +449,8 @@ static func _loot(g, e, dt: float) -> void:
 		e.job.erase("brain")
 		g._set_chase(e)
 		return
+	if not raid.is_empty() and e.pos.distance_to(raid["d"]["at"]) > 90.0 and e.pos.distance_to(h.pos) < 1400.0 and not g._follow(e, raid["d"]["at"] + Vector2(0, 34), 130.0, dt) and not g._jammed(e):
+		return
 	e.moving = false
 	e.face = -PI / 2.0
 	e.job["loot_t"] += dt
@@ -428,6 +464,10 @@ static func _raid(g, dt: float) -> void:
 	raid["t"] += dt
 	var d: Dictionary = raid["d"]
 	var foes: Array = raid["foes"].filter(func(e): return not e.dead and not e.gone)
+	for e in foes:
+		if not e.job.has("brain") and e.state != "chase" and e.stun <= 0.0:      # вор оторвался: вернулись к двери
+			e.job["brain"] = _loot
+			e.job["loot_t"] = 0.0
 	if foes.is_empty():
 		raid = {}
 		g.houses.trust[d["cell"]] = mini(5, int(g.houses.trust.get(d["cell"], 0)) + 2)

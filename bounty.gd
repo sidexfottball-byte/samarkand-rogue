@@ -173,6 +173,9 @@ func rip(g, p: Dictionary) -> void:
 	g._noise(g.hero.pos, 1.0, true)
 	g._float("Награда −%d" % less, g.hero.pos + Vector2(-50, -100), Color("7ee0a0"))
 	if gold <= 0:
+		for q in g.props:
+			if q["name"] == "poster":
+				q["gone"] = true
 		g._say("Последний плакат сорван. Тебя больше не ищут.", 4.0)
 
 

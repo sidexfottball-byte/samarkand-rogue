@@ -88,8 +88,7 @@ static func throw(g) -> bool:
 	if folk.size() < FEW:
 		g._say("Народу рядом мало, подбирать некому. Бросай там, где толпа." if g._clock_is_day() else "Ночью на улице некому сбежаться.", 3.0)
 		return false
-	h.coins -= COST
-	h.purse_left = maxi(0, h.purse_left - COST)
+	g._pay(COST)
 	h.steal = null
 	wait = 1.2
 	toss = 0.4

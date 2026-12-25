@@ -49,7 +49,7 @@ static func restore(d) -> void:
 
 
 static func fill(g, cell: String) -> void:
-	if cell != "registan" or not g._is_day():
+	if cell != "registan" or not g._is_day() or g.enemies.any(func(e): return e.job.has("guide") and not e.dead and not e.gone):
 		return
 	var at: Vector2 = Fest._free(g, HOME.x, HOME.y, 20.0)
 	if at.x < 0.0:
@@ -105,7 +105,7 @@ static func _shop(g) -> Array:
 static func _spend(g, price: int) -> bool:
 	if g.hero.coins < price:
 		return false
-	g.hero.coins -= price
+	g._pay(price)
 	g._sfx("coin", null, -2.0)
 	return true
 

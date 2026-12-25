@@ -356,6 +356,8 @@ func street(g,dt: float) -> bool:
 		update_hint(g,"",dt)
 	if event_time > 0 and h.pos.distance_to(event_pos) < 80 and (x or z):
 		resolve_event(g,x)
+		for k in ["mask","sochki"]:      # клавиша уже ответила путнику
+			g.inp[k]=false
 		return false
 	return false
 
@@ -370,7 +372,7 @@ func resolve_event(g,help: bool) -> void:
 			if g.hero.coins < 10:
 				g._say("Осведомитель просит 10 монет.")
 				return
-			g.hero.coins -= 10
+			g._pay(10)
 			g.heat = maxi(0,g.heat-2)
 		rep = mini(10,rep+1)
 		g._say(["Кошелёк вернулся хозяину. Уважение +1","Путник сыт. Уважение +1","Осведомитель снял до двух отметок розыска."][event])

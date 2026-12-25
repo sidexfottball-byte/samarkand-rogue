@@ -871,7 +871,7 @@ func _give(g, p: Dictionary) -> void:
 	if g.hero.coins < GIFT:
 		g._float("Нужно %d монет" % GIFT, p["pos"] + Vector2(-60, -60), Color("ff9a5a"))
 		return
-	g.hero.coins -= GIFT
+	g._pay(GIFT)
 	gave[home["id"]] = g.day_n
 	_fill_bowl(g, p)
 	g._sfx("coin", null, 0.0)

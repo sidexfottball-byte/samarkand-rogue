@@ -486,6 +486,11 @@ func _day_turn(g) -> void:
 				if e.type == "merchant":
 					e.doze = false
 			people(g, cells[now], 3)
+			if not g.net.world.pinned:      # вор ещё здесь: утром выходят и свои, и гид
+				g.build_off = cells[now]["org"]
+				preload("res://dwellers.gd").fill(g, cells[now]["id"])
+				preload("res://guide.gd").fill(g, cells[now]["id"])
+				g.build_off = Vector2.ZERO
 			preload("res://caravan.gd").news(g)
 		else:
 			# те, кто на виду, идут домой сами (game._civs_home), остальных просто уже нет на улице

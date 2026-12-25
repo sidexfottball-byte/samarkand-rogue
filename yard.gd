@@ -193,7 +193,7 @@ static func _pay(g, n: int) -> bool:
 	if have(g, "coins") < n:
 		return false
 	var from: int = mini(g.hero.coins, n)
-	g.hero.coins -= from
+	g._pay(from)
 	if g.net.den.on(g):
 		g.own_purse -= n - from       # вдвоём каждый платит своими
 	else:

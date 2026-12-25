@@ -162,7 +162,7 @@ static func _ask(g, p: Dictionary) -> void:
 		if h.coins < COIN:
 			g._float("Ни монеты", h.pos + Vector2(-36, -100), Color("eabf86"))
 			return
-		h.coins -= COIN
+		g._pay(COIN)
 		told = g.day_n
 		g._sfx("coin", p["pos"], 0.0)
 		g._fx_coins(p["pos"])
@@ -198,7 +198,7 @@ static func _luck(g, dt: float) -> void:
 static func stumble(g) -> void:
 	var h = g.hero
 	var lost: int = mini(h.coins, 1 + randi() % 3)
-	h.coins -= lost
+	g._pay(lost)
 	h.hurt_t = 0.25
 	h.kb = Vector2.from_angle(h.face) * 130.0
 	g._sfx("body", null, -3.0)

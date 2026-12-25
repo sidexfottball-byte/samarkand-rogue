@@ -40,9 +40,10 @@ static func update(g, dt: float) -> void:
 	var h = g.hero
 	on["t"] += dt
 	var e = on["e"]
-	if g.mode != "lair" and (h.dead or h.hurt_t > 0.0 or g.mode != "play") or e != null and (e.dead or e.pos.distance_to(h.pos) > 170.0 or e.state == "flee") or g.inp["move"].length() > 0.4 and on["t"] > 0.25 and not (g.live and (Input.is_key_pressed(KEY_UP) or Input.is_key_pressed(KEY_DOWN))) or g.inp.get("throw", false):
+	if g.mode != "lair" and (h.dead or h.hurt_t > 0.0 or g.mode != "play") or e != null and (e.dead or e.pos.distance_to(h.pos) > 170.0 or e.state == "flee") or _walks(g) or g.inp.get("throw", false):
 		close()
 		return
+	on["nav"] = maxf(0.0, float(on.get("nav", 0.0)) - dt)
 	var opts: Array = on["opts"]
 	var pick := -1
 	var pointer: Vector2 = g.get_viewport().get_mouse_position() if g.is_inside_tree() else Vector2.ZERO
@@ -56,6 +57,8 @@ static func update(g, dt: float) -> void:
 	if g.inp["num"] > 0 and g.inp["num"] <= opts.size():
 		pick = g.inp["num"] - 1
 	if g.live:
+		if _edge("enter", Input.is_key_pressed(KEY_ENTER) or Input.is_key_pressed(KEY_KP_ENTER)) and on["t"] > 0.15:
+			pick = on["sel"]
 		if _edge("up", Input.is_key_pressed(KEY_UP)):
 			on["sel"] = posmod(on["sel"] - 1, opts.size())
 			g._sfx("ui_move", null, -10.0)
@@ -64,13 +67,20 @@ static func update(g, dt: float) -> void:
 			g._sfx("ui_move", null, -10.0)
 	if g.inp["interact"] and on["t"] > 0.15:
 		pick = on["sel"]
-	for k in ["interact", "attack", "roll", "cover", "haggle", "steal2", "switch"]:
+	for k in ["interact", "attack", "roll", "cover", "haggle", "steal2", "switch", "sochki", "sip", "mask", "call", "bite", "kick"]:
 		g.inp[k] = false
 	g.inp["left_click"] = false
 	g.inp["num"] = 0
 	h.moving = false
 	if pick >= 0:
 		choose(g, pick)
+
+
+# уходит от разговора ногами. Стрелки вверх и вниз листают ответы, а не ведут прочь
+static func _walks(g) -> bool:
+	if g.live and (Input.is_key_pressed(KEY_UP) or Input.is_key_pressed(KEY_DOWN)):
+		on["nav"] = 0.3
+	return g.inp["move"].length() > 0.4 and on["t"] > 0.25 and float(on.get("nav", 0.0)) <= 0.0
 
 
 # колесо мыши листает ответы, а не оружие

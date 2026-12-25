@@ -128,7 +128,7 @@ static func tea(g, _p = null) -> void:
 	if g.hero.coins < TEA:
 		g._float("Нужно %d монеты" % TEA, g.hero.pos + Vector2(-50, -110), Color("ffb0a0"))
 		return
-	g.hero.coins -= TEA
+	g._pay(TEA)
 	gain(g, 80.0)
 	g.hero.eat_t = 0.8
 	g._sfx("drink", null, 0.0)

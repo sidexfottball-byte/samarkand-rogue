@@ -211,7 +211,7 @@ static func _ask(g, e) -> void:
 		{"t": "Держи долю", "sub": "%d" % fee, "act": func():
 			if g.hero.coins < fee:
 				return "Карман-то пуст. Ладно, запомню твоё лицо."
-			g.hero.coins -= fee
+			g._pay(fee)
 			g._sfx("coins", null, 0.0)
 			respect += 1
 			_leave("leave")
@@ -432,13 +432,13 @@ static func _master(g, m) -> void:
 		{"t": "Хочу в круг", "sub": "ставка %d" % STAKE, "act": func():
 			if g.hero.coins < STAKE:
 				return "В круг без ставки не пускают."
-			g.hero.coins -= STAKE
+			g._pay(STAKE)
 			duel(g, false)
 			return ""},
 		{"t": "Три тонкие отмычки", "sub": "15", "act": func():
 			if g.hero.coins < 15:
 				return "В долг не даём даже своим."
-			g.hero.coins -= 15
+			g._pay(15)
 			g.Yard.picks += 3
 			g._sfx("coins", null, 0.0)
 			return "Чустская работа. Не сломай об первый же сундук."},

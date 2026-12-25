@@ -373,14 +373,17 @@ static func _tell(g) -> void:
 
 # заплатить из сумки и тайника вместе, а не вышло, вернуть
 static func paid(g, price: int, what: Callable) -> bool:
+	var was := [g.hero.coins, g.bank, g.own_purse, g.hero.purse_left]
 	if not Y(g)._pay(g, price):
 		return false
 	g.bank += price
 	var before: int = g.bank
 	var ok = what.call()
-	if g.bank == before:
-		g.bank -= price
-		g.hero.coins += price
+	if g.bank == before:      # не вышло: каждая монета туда, откуда взята
+		g.hero.coins = was[0]
+		g.bank = was[1]
+		g.own_purse = was[2]
+		g.hero.purse_left = was[3]
 	return not (ok is bool and not ok)
 
 

@@ -283,6 +283,9 @@ static func _draw_dancer(g, e) -> void:
 # ---------- дела вора ----------
 
 static func _taste(g, p: Dictionary) -> void:
+	if today(g) != "navruz":
+		g._float("Праздник кончился, казан пуст", p["pos"] + Vector2(-120, -120), Color("ffe0a0"))
+		return
 	if not _once(g, "sumalak"):
 		g._float("Пиала пуста, хватит другим", p["pos"] + Vector2(-110, -120), Color("ffe0a0"))
 		return
@@ -295,6 +298,9 @@ static func _taste(g, p: Dictionary) -> void:
 
 
 static func _take_tray(g, p: Dictionary) -> void:
+	if today(g) != "hayit":
+		g._float("Праздник кончился", p["pos"] + Vector2(-70, -110), Color("ffe0a0"))
+		return
 	if _was(g, "thanks"):
 		g._float("Всех уже угостили", p["pos"] + Vector2(-70, -110), Color("ffe0a0"))
 		return

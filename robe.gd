@@ -81,6 +81,10 @@ static func fill(g, town, c: Dictionary) -> void:
 	for at: Vector2 in picks:
 		var id: String = Art.INKS.keys()[(picks.find(at) + int(c["n"])) % Art.INKS.size()]
 		var p := hang(g, at, id)
+		p["wear"] = "r%d %d" % [roundi(at.x), roundi(at.y)]
+		p["day"] = g.day_n
+		if g.Ropes.worn(g, p["wear"]) > 0:      # сегодня уже снял: завтра сохнет новый
+			p["taken"] = true
 		if g._clock_is_day():
 			var e = g._civ("citizen", ["citizen", "elder"][int(at.x / TS) % 2], at + Vector2(130, 60))
 			e.cyc = 14.0 + int(at.y) % 9
@@ -111,6 +115,8 @@ static func take(g, p: Dictionary) -> void:
 		g._say("Поверх формы халат не налезет.", 3.0)
 		return
 	p["taken"] = true
+	if p.has("wear"):
+		g.Ropes.wears(g, p["wear"], int(p["day"]), 1)
 	if on != "":
 		_drop(g, on, g.hero.pos + Vector2(40, 4))
 	on = p["ink"]
@@ -144,6 +150,16 @@ static func _drop(g, id: String, at: Vector2) -> void:
 		if k >= 1.0:
 			g.Pix.shadow(c, q["pos"] + Vector2(0, -4), 24.0, 0.3)
 		Art.put(c, Art.heap(id), q["pos"] + Vector2(0, -h))
+
+
+# надел форму: халат долой, две личины разом не носят
+static func shed(g) -> void:
+	if on == "":
+		return
+	_drop(g, on, g.hero.pos + Vector2(40, 4))
+	on = ""
+	knows = []
+	owner = null
 
 
 # узнали: халат долой
@@ -186,7 +202,7 @@ static func tick(g, dt: float) -> void:
 # хозяин увидел на воре свой халат
 static func _host(g, dt: float) -> void:
 	var e = owner
-	if e == null or not is_instance_valid(e) or e.dead or e.stun > 0.0 or e.state == "flee":
+	if e == null or not is_instance_valid(e) or e.dead or e.gone or not e in g.enemies or e.stun > 0.0 or e.state == "flee":
 		return
 	var to: Vector2 = g.hero.pos - e.pos
 	if to.length() > OWNER or g._angle_diff(e.face, to.angle()) > 1.0 or g._hero_hidden() or not g._los(e.pos, g.hero.pos):

@@ -80,7 +80,7 @@ static func strip(g, p: Dictionary) -> void:
 	if h.coins < COST:
 		g._say("Банщик: «Сначала %d монеты, потом вода»." % COST, 3.0)
 		return
-	h.coins -= COST
+	g._pay(COST)
 	on = true
 	washed = false
 	risk = count > 0 and g._clock_is_day() and randf() < 0.4
@@ -202,7 +202,7 @@ static func sneak(g, houses, e, dt: float) -> void:
 static func lose(g) -> void:
 	var h = g.hero
 	var n := mini(PURSE, ceili(h.coins / 3.0))
-	h.coins -= n
+	g._pay(n)
 	var what := []
 	if n > 0:
 		what.append("%d монет" % n)
