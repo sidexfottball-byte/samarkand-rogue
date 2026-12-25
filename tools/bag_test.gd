@@ -125,6 +125,26 @@ static func run(game) -> String:
 	C.frame(B, g, C.BODY.get_center(), {"use": true})
 	_ok("под формой кожа", g.worn["body"] == "leather" and _find("cloth", "uniform") >= 0, g.worn)
 	h.new_clothes = []
+	# взял и сразу положил обратно: еда цела (раньше быстрый второй щелчок её съедал)
+	h.inv = [{"k": "food", "id": "non", "bad": false}, {"k": "food", "id": "non", "bad": false}, {"k": "food", "id": "samsa", "bad": false}, {"k": "food", "id": "non", "bad": false}]
+	var pile := _find("food", "non")
+	for k in 2:
+		C.frame(B, g, _cell(pile), {"press": true})
+		C.frame(B, g, _cell(pile), {"release": true})
+	_ok("второй щелчок не ест", h.inv.size() == 4 and C.held.is_empty())
+	# стопка: три лепёшки в одной клетке, ходят вместе, Q бросает одну, за край — все
+	_ok("стопка", _at(pile)["refs"].size() == 3 and _layout()["at"].values().filter(func(i): return B.entries(g)[i]["k"] == "food").size() == 2)
+	_drag(_cell(pile), _cell(22))
+	_ok("стопка целиком", _find("food", "non") == 22 and _at(22)["refs"].size() == 3 and h.inv.size() == 4)
+	_drag(_cell(22), C.MEAL.get_center())
+	_ok("стопка на J", _find("food", "non") < 0 and h.inv.filter(func(it): return it.get("pin", false)).size() == 3)
+	h.inv.append({"k": "food", "id": "non", "bad": false})
+	_drag(C.MEAL.get_center(), _cell(19))
+	_ok("легла к своим", _find("food", "non") == 19 and _at(19)["refs"].size() == 4 and not h.inv.any(func(it): return it.get("pin", false)))
+	C.frame(B, g, _cell(19), {"drop": true})
+	_ok("Q: одну", h.inv.size() == 4, h.inv.size())
+	_drag(_cell(19), Vector2(60, 400))
+	_ok("за край: все", h.inv.size() == 1 and h.inv[0]["id"] == "samsa", h.inv)
 	# еда: ячейка J и на вора
 	h.inv = [{"k": "food", "id": "non", "bad": false}, {"k": "food", "id": "samsa", "bad": false}]
 	_drag(_cell(_find("food", "non")), C.MEAL.get_center())

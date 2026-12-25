@@ -1,6 +1,7 @@
 extends RefCounted
 # Руки в сумке: вещь берут мышью и кладут куда угодно. Зажал и перетащил, или щёлкнул, перенёс и щёлкнул ещё раз.
-# Правая кнопка, E, Shift+щелчок и двойной щелчок делают с вещью главное: взять в руку, съесть, надеть. Q или за край — бросить.
+# Правая кнопка, E и Shift+щелчок делают с вещью главное: взять в руку, съесть, надеть. Q — бросить одну, за край — всю стопку.
+# Двойного щелчка нет нарочно: взял и тут же положил обратно — вещь просто лежит, а не съедена.
 # Место вещи: у оружия, еды и добычи ключ "cell" в самой вещи, у своего снаряжения и одежды — в cells.
 # Здесь же размер рюкзака и одежда, которую вор снял и носит с собой.
 const Pix := preload("res://pix.gd")
@@ -20,7 +21,7 @@ const GEAR := ["kit", "hand", "blade", "weapon"]
 static var cells := {}
 static var packed: Array = []            # снял с себя, но несёт
 static var up := 0
-static var held := {}                    # что в руке: {"key", "ref", "from", "at", "sticky", "t"}
+static var held := {}                    # что в руке: {"key", "ref", "from", "at", "sticky"}
 static var told := ""
 static var told_t := 0.0
 
@@ -172,7 +173,8 @@ static func cell_of(e: Dictionary) -> int:
 
 static func put(e: Dictionary, n: int) -> void:
 	if e.has("ref"):
-		e["ref"]["cell"] = n
+		for it in e.get("refs", [e["ref"]]):
+			it["cell"] = n
 	else:
 		cells[_key(e)] = n
 
@@ -256,7 +258,7 @@ static func _held(g, list: Array) -> Dictionary:
 static func grab(g, e: Dictionary, q: Dictionary, mouse: Vector2) -> bool:
 	if e.is_empty():
 		return false
-	held = {"key": _key(e), "from": q, "at": mouse, "sticky": false, "t": Time.get_ticks_msec()}
+	held = {"key": _key(e), "from": q, "at": mouse, "sticky": false}
 	if e.has("ref"):
 		held["ref"] = e["ref"]
 	g._sfx("ui_move", null, -8.0)
@@ -286,12 +288,7 @@ static func frame(bag, g, mouse: Vector2, act: Dictionary) -> void:
 			else:
 				grab(g, under, q, mouse)
 		else:
-			var e := _held(g, list)
-			if q == held["from"] and Time.get_ticks_msec() - int(held["t"]) < 420:
-				held = {}
-				quick(bag, g, e)          # двойной щелчок
-			else:
-				place(bag, g, list, layout, q)
+			place(bag, g, list, layout, q)
 	elif act.get("release", false) and not held.is_empty() and not held["sticky"]:
 		if q == held["from"] and mouse.distance_to(held["at"]) < 8.0:
 			held["sticky"] = true         # щёлкнул: вещь осталась на курсоре
@@ -326,9 +323,9 @@ static func place(bag, g, list: Array, layout: Dictionary, q: Dictionary) -> voi
 		"meal":
 			if e["k"] == "food":
 				if not there.is_empty():
-					there["ref"].erase("pin")
+					_unpin(there)
 					put(there, cell_of(e))
-				e["ref"]["pin"] = true
+				_pin(e)
 				Lesson.did(g, "eat")
 				ok = true
 			else:
@@ -338,7 +335,7 @@ static func place(bag, g, list: Array, layout: Dictionary, q: Dictionary) -> voi
 		"thief":
 			ok = quick(bag, g, e) if not e.get("on", false) else false
 		"out":
-			ok = throw(bag, g, e)
+			ok = throw(bag, g, e, true)
 	g._sfx("gear" if ok else "ui_back", null, -6.0)
 	if ok:
 		bag._keep(g)
@@ -353,12 +350,17 @@ static func _to_cell(bag, g, list: Array, e: Dictionary, from: Dictionary, there
 			put(e, n)
 			return true
 		"meal":
-			e["ref"].erase("pin")
-			if not there.is_empty():
+			_unpin(e)
+			if not there.is_empty() and _alike(e, there):
+				put(there, n)             # легла к своим
+			elif not there.is_empty():
 				if there["k"] == "food":
-					there["ref"]["pin"] = true
+					_pin(there)
 				else:
 					put(there, -1)
+			for x in list:
+				if _alike(e, x):
+					put(x, n)
 			put(e, n)
 			return true
 		"head", "body":
@@ -384,6 +386,21 @@ static func _to_cell(bag, g, list: Array, e: Dictionary, from: Dictionary, there
 			g.runes.sync(g, true)
 			return true
 	return false
+
+
+static func _pin(e: Dictionary) -> void:
+	for it in e["refs"]:
+		it["pin"] = true
+
+
+static func _unpin(e: Dictionary) -> void:
+	for it in e["refs"]:
+		it.erase("pin")
+
+
+# такая же еда: лежала бы одной стопкой
+static func _alike(a: Dictionary, b: Dictionary) -> bool:
+	return a["k"] == "food" and b["k"] == "food" and a["good"] == b["good"] and bool(a["ref"].get("bad", false)) == bool(b["ref"].get("bad", false))
 
 
 # оружие e в руку, прежнее на его место n
@@ -446,13 +463,20 @@ static func quick(bag, g, e: Dictionary) -> bool:
 	return ok
 
 
-static func throw(bag, g, e: Dictionary) -> bool:
+static func throw(bag, g, e: Dictionary, all := false) -> bool:
 	if e.is_empty():
 		return false
 	var ok := false
 	match e["k"]:
 		"food", "weapon", "loot":
-			ok = bag._drop_selected(g, e)
+			var ids: Array = e.get("is", [e["i"]]).duplicate()
+			ids.reverse()                 # с конца: номера остальных не сдвинутся
+			for i in ids if all else ids.slice(0, 1):
+				var one := e.duplicate()
+				one["i"] = i
+				if not bag._drop_selected(g, one):
+					break
+				ok = true
 		"hand":
 			var item: Dictionary = g.hero.weapon.duplicate(true)
 			item["k"] = "weapon"
@@ -502,6 +526,14 @@ static func bar(g, c, e: Dictionary, box: Rect2) -> void:
 	c.draw_rect(Rect2(r.position, Vector2(maxf(1.0, r.size.x * k), r.size.y)), Color("6fd08a") if k > 0.5 else (Color("eabf5a") if k > 0.22 else Color("f06954")))
 
 
+# сколько вещей в стопке
+static func count(bag, c, e: Dictionary, box: Rect2) -> void:
+	var n: int = e.get("refs", []).size()
+	if n > 1:
+		bag._inv_label(c, box.position + Vector2(1, box.size.y - 7), str(n), 16, Color("0a1216"), box.size.x - 6, HORIZONTAL_ALIGNMENT_RIGHT)
+		bag._inv_label(c, box.position + Vector2(0, box.size.y - 8), str(n), 16, bag.IVORY, box.size.x - 6, HORIZONTAL_ALIGNMENT_RIGHT)
+
+
 static func about(g, e: Dictionary) -> String:
 	match e["k"]:
 		"food":
@@ -531,6 +563,7 @@ static func draw_slots(bag, g, c, list: Array, layout: Dictionary, mouse: Vector
 			else:
 				icon(bag, g, c, e, box.get_center())
 			bar(g, c, e, box)
+			count(bag, c, e, box)
 
 
 static func draw_info(bag, g, c, list: Array, layout: Dictionary, mouse: Vector2) -> void:
@@ -553,3 +586,4 @@ static func draw_held(bag, g, c, list: Array, mouse: Vector2) -> void:
 	var e := _held(g, list) if not held.is_empty() else {}
 	if not e.is_empty():
 		icon(bag, g, c, e, mouse + Vector2(4, 4))
+		count(bag, c, e, Rect2(mouse - Vector2(29, 29), Vector2(66, 66)))

@@ -77,14 +77,28 @@ func entries(g) -> Array:
 		if it["k"] == "weapon":
 			out.append({"k": "weapon", "i": i, "ref": it, "spr": g.WEAPONS[it["id"]]["spr"], "name": g.WEAPONS[it["id"]]["name"], "on": false, "dur": it["dur"], "mine": g.runes.mine(g, it["id"])})
 		else:
-			out.append({"k": "food", "i": i, "ref": it, "good": it["id"], "name": g.GOODS[it["id"]]["name"], "on": false})
+			_pile(out, {"k": "food", "i": i, "ref": it, "good": it["id"], "name": g.GOODS[it["id"]]["name"], "on": false})
 	for i in h.bag.size():
 		var loot: Dictionary = h.bag[i]
 		var gid: String = loot["id"]
-		out.append({"k": "loot", "i": i, "ref": loot, "good": gid, "name": g.GOODS[gid]["name"], "from": str(loot.get("from", "")), "on": false})
+		_pile(out, {"k": "loot", "i": i, "ref": loot, "good": gid, "name": g.GOODS[gid]["name"], "from": str(loot.get("from", "")), "on": false})
 	for id in Carry.spare(g):
 		out.append({"k": "cloth", "id": id, "name": g.CLOTHES[id]["name"], "on": false})
 	return out
+
+
+# одинаковая еда и одинаковая добыча лежат одной стопкой: "refs" и "is" — все вещи стопки
+func _pile(out: Array, e: Dictionary) -> void:
+	var it: Dictionary = e["ref"]
+	for x in out:
+		if x["k"] == e["k"] and x["good"] == e["good"] and x.get("from", "") == e.get("from", "") \
+				and bool(x["ref"].get("bad", false)) == bool(it.get("bad", false)) and bool(x["ref"].get("pin", false)) == bool(it.get("pin", false)):
+			x["refs"].append(it)
+			x["is"].append(e["i"])
+			return
+	e["refs"] = [it]
+	e["is"] = [e["i"]]
+	out.append(e)
 
 
 func use(g, e: Dictionary) -> void:
@@ -189,7 +203,7 @@ func _inventory_layout(list: Array) -> Dictionary:
 		if i != weapon:
 			grid.append(i)
 	var put := Carry.arrange(list, weapon)
-	var last: int = put["at"].size()
+	var last := 0
 	for n in put["at"]:
 		last = maxi(last, n)
 	var page_max: int = last / INV_CELLS
@@ -773,6 +787,7 @@ func _draw_inventory(g, c) -> void:
 		if e.get("mine", false):
 			_inv_label(c, pos+Vector2(8,58),"своё",13,SAND)
 		Carry.bar(g, c, e, box)
+		Carry.count(self, c, e, box)
 	var item_box := Rect2(536,533,533,45)
 	_inv_bevel(c, item_box,5,INSET,STROKE)
 	Carry.draw_info(self, g, c, list, layout, mouse)

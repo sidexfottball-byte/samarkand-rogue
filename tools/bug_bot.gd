@@ -1,0 +1,415 @@
+extends SceneTree
+# Бот-проверщик: играет в настоящую игру клавишами и мышью, жмёт всё подряд и пишет, что сломалось.
+# Нейронки внутри нет. Запуск одной части (папка сохранений должна быть пустой, XDG_DATA_HOME):
+#   godot --headless --fixed-fps 60 --path . -s res://tools/bug_bot.gd -- --part=bag|city|den|deep|school --seed=1 --secs=120
+# Все части сразу: bash tools/bug_bot.sh. Строка «БАГ» — находка: вид, место, подробность. Одинаковые не повторяются.
+const TS := 48.0
+const SAVE := "user://save.json"
+const KEYS := [KEY_E, KEY_E, KEY_E, KEY_F, KEY_SPACE, KEY_SPACE, KEY_Q, KEY_T, KEY_J, KEY_C, KEY_X, KEY_Z, KEY_V, KEY_H, KEY_G, KEY_M, KEY_TAB, KEY_1, KEY_2, KEY_3, KEY_4]
+const BASE := {"name": "Бот", "runs": 5, "day_n": 9, "bank": 900, "diff": "shadow", "sling_start": true, "clock": 200.0, "day": true,
+	"tutor": {"done": true, "step": 6, "school": true}, "story": {"seen": ["prologue", "school_done", "fence_intro", "seal", "friend"]}, "seen": ["home", "bazaar"]}
+var g
+var part := "bag"
+var secs := 120.0
+var rng := RandomNumberGenerator.new()
+var found := {}
+var trail: Array = []          # последние действия: как повторить
+var frames := 0
+var last_pos := Vector2.INF
+var last_place := ""
+var wall_t := 0.0
+var still := {}                # житель -> [место, сколько идёт на месте]
+var watch := true
+
+
+func _initialize() -> void:
+	for a in OS.get_cmdline_user_args():
+		if a.begins_with("--part="): part = a.substr(7)
+		if a.begins_with("--secs="): secs = float(a.substr(7))
+		if a.begins_with("--seed="): rng.seed = int(a.substr(7))
+	if FileAccess.file_exists(SAVE):
+		print("БОТ: нужна пустая папка сохранений (XDG_DATA_HOME)")
+		quit(1)
+		return
+	var f := FileAccess.open(SAVE, FileAccess.WRITE)
+	f.store_string(JSON.stringify(BASE))
+	f.close()
+	change_scene_to_file("res://game.tscn")
+	_go.call_deferred()
+
+
+func bug(kind: String, what) -> void:
+	var id := "%s|%s" % [kind, str(what)]
+	if found.has(id):
+		found[id] += 1
+		return
+	found[id] = 1
+	print("БАГ %s: %s | место %s %s | перед этим: %s" % [kind, str(what), _place(), (g.hero.pos / TS).snapped(Vector2(0.1, 0.1)), ", ".join(trail.slice(-6))])
+
+
+func _place() -> String:
+	return "%s/%s/%s/%s/%d" % [g.mode, g.lvl.key, g.streets.place, "дом" if g.houses.on else "", g.deep.floor_n if g.lvl.key == "deep" else 0]
+
+
+func _step(n := 1) -> void:
+	for k in n:
+		await process_frame
+		if not is_instance_valid(g) or g != current_scene:
+			g = current_scene
+		if g.story_video != null:
+			g._finish_movie(false)
+		frames += 1
+		if watch:
+			_look()
+
+
+func _press(code: int, down: bool) -> void:
+	var e := InputEventKey.new()
+	e.keycode = code
+	e.physical_keycode = code
+	e.pressed = down
+	Input.parse_input_event(e)
+
+
+func _key(code: int, n := 3) -> void:
+	trail.append(OS.get_keycode_string(code))
+	_press(code, true)
+	await _step(n)
+	_press(code, false)
+	await _step(2)
+
+
+func _mouse(at: Vector2) -> void:
+	at = root.get_final_transform() * at       # окно без экрана крошечное, точка задана в мере игры
+	var e := InputEventMouseMotion.new()
+	e.position = at
+	e.global_position = at
+	Input.parse_input_event(e)
+
+
+func _button(which: int, down: bool, at: Vector2) -> void:
+	at = root.get_final_transform() * at
+	var e := InputEventMouseButton.new()
+	e.button_index = which
+	e.pressed = down
+	e.position = at
+	e.global_position = at
+	Input.parse_input_event(e)
+
+
+func _click(at: Vector2, which := MOUSE_BUTTON_LEFT) -> void:
+	_mouse(at)
+	await _step(1)
+	_button(which, true, at)
+	await _step(2)
+	_button(which, false, at)
+	await _step(2)
+
+
+# ---------- что считается поломкой ----------
+
+func _look() -> void:
+	if g.scene != null or g.hero.dead or g.mode not in ["play", "lair"] or g.pause.open != "":
+		last_pos = Vector2.INF
+		return
+	var h = g.hero
+	var place := _place()
+	if not h.pos.is_finite():
+		bug("вор пропал", h.pos)
+	# прыжок через полкарты без двери, каната, лестницы и сцены
+	if last_pos != Vector2.INF and place == last_place and h.rope == null and h.ride == null and h.dash.is_empty() and h.pounce.is_empty():
+		var d: float = h.pos.distance_to(last_pos)
+		if d > 70.0 and not g.school.active:
+			bug("телепорт", "%d пикселей за кадр" % (int(d) / 50 * 50))
+	last_pos = h.pos
+	last_place = place
+	# стоит внутри стены
+	if g.streets.place == "street" and h.rope == null and h.ride == null and h.hide == null and h.trade == null:
+		var t: Vector2i = g.lvl.tile_of(h.pos)
+		wall_t = wall_t + 1.0 / 60.0 if g.mode == "play" and not g.lvl.is_floor(t.x, t.y) else 0.0
+		if wall_t > 3.0:
+			wall_t = 0.0
+			bug("вор в стене", t)
+	else:
+		wall_t = 0.0
+	if h.hp > h.max_hp or h.coins < 0 or g.bank < 0:
+		bug("числа", [h.hp, h.max_hp, h.coins, g.bank])
+	if frames % 15 == 0 and g.mode == "play":
+		_people()
+
+
+# житель перебирает ногами, а с места не сходит: упёрся
+func _people() -> void:
+	var kept := {}
+	for e in g.enemies:
+		if e.dead or e.straw or e.stun > 0.0 or not e.pos.is_finite():
+			continue
+		var was: Array = still.get(e, [e.pos, 0.0])
+		if e.moving and e.pos.distance_to(was[0]) < 7.0:
+			was[1] += 0.25
+			if was[1] >= 5.0:
+				was[1] = -20.0
+				bug("житель упёрся", "%s %s у %s" % [e.nm if e.nm != "" else e.type + " " + e.style, e.state, (e.pos / TS).snapped(Vector2(0.5, 0.5))])
+		else:
+			was = [e.pos, minf(was[1], 0.0) if was[1] < 0.0 else 0.0]
+		kept[e] = was
+		var t: Vector2i = g.lvl.tile_of(e.pos)
+		if g.mode == "play" and g.streets.place == "street" and not g.lvl.is_floor(t.x, t.y) and e.pos.distance_to(g.hero.pos) < 900.0 and not e.job.has("roof") and e.jump <= 0.0:
+			bug("житель в стене", "%s у %s" % [e.nm if e.nm != "" else e.type + " " + e.style, t])
+	still = kept
+
+
+# ---------- части ----------
+
+func _go() -> void:
+	for k in 3600:
+		await process_frame
+		if current_scene != null and current_scene.is_node_ready() and not current_scene.menu.waiting:
+			break
+	g = current_scene
+	await _step(30)
+	g._play_from_title()
+	await _step(20)
+	g.scene = null
+	g.god = true
+	match part:
+		"bag": await _bag()
+		"city": await _roam(false)
+		"den": await _den()
+		"deep": await _roam(true)
+		"school": await _school()
+	print("БОТ часть %s: кадров %d, видов поломок %d" % [part, frames, found.size()])
+	for id in found:
+		if found[id] > 1:
+			print("  %d раз: %s" % [found[id], id])
+	quit(0)
+
+
+func _sum() -> Dictionary:
+	var h = g.hero
+	var out := {}
+	var add := func(k): out[k] = int(out.get(k, 0)) + 1
+	if h.weapon != null: add.call("w:%s:%d" % [h.weapon["id"], int(h.weapon["dur"])])
+	for it in h.inv:
+		add.call("%s:%s:%d" % ["w" if it["k"] == "weapon" else "f", it["id"], int(it.get("dur", 0))])
+	for it in h.bag: add.call("l:" + String(it["id"]))
+	for id in g.clothes_own: add.call("c:" + String(id))
+	for id in g.runes.bag:
+		for k in int(g.runes.bag[id]): add.call("r:" + String(id))
+	for id in g.runes.body: add.call("r:" + String(id))
+	for w in g.runes.arms if "arms" in g.runes else {}:
+		for id in g.runes.arms[w]: add.call("r:" + String(id))
+	return out
+
+
+# сумка: таскает вещи куда попало, ничего не должно пропасть или раздвоиться
+func _bag() -> void:
+	g.dest = "home"
+	g._new_run()
+	g.scene = null
+	await _step(40)
+	var h = g.hero
+	h.weapon = {"id": "sabre", "dur": 20, "max": 30, "src": ""}
+	h.inv = [{"k": "weapon", "id": "axe", "dur": 9, "max": 25, "src": ""}, {"k": "weapon", "id": "spear", "dur": 7, "max": 12, "src": ""}]
+	for id in ["samsa", "non", "non", "samsa"]:
+		h.inv.append({"k": "food", "id": id, "bad": false})
+	h.bag = [{"id": "atlas", "from": "Лавка"}, {"id": "atlas", "from": "Лавка"}]
+	g.clothes_own = ["mail", "leather", "doppi"]
+	g.pause.Carry.packed = ["leather"]
+	g.worn = {"body": "mail", "head": "doppi"}
+	await _key(KEY_TAB)
+	if g.pause.open != "inv":
+		bug("сумка не открылась", g.pause.open)
+		return
+	var B = g.pause
+	var C = B.Carry
+	var spots: Array = [C.ARM.get_center(), C.HEAD.get_center(), C.BODY.get_center(), C.PACK.get_center(), C.MEAL.get_center(), Vector2(520, 300), B.Runes.HEADS[0].get_center(), B.Runes.HEADS[1].get_center()]
+	for i in 24: spots.append(B._inventory_slot(i).get_center())
+	for k in int(secs * 4.0):
+		if B.open != "inv":
+			await _key(KEY_TAB)
+			continue
+		var before := _sum()
+		var a: Vector2 = spots[rng.randi() % spots.size()]
+		var b: Vector2 = spots[rng.randi() % spots.size()]
+		match rng.randi() % 7:
+			0, 1, 2:
+				trail.append("тащу %s на %s" % [a, b])
+				_mouse(a)
+				await _step(1)
+				_button(MOUSE_BUTTON_LEFT, true, a)
+				await _step(2)
+				_mouse(a.lerp(b, 0.5))
+				await _step(1)
+				_mouse(b)
+				await _step(1)
+				_button(MOUSE_BUTTON_LEFT, false, b)
+				await _step(2)
+			3, 4:
+				trail.append("щёлк %s" % a)
+				await _click(a)
+			5:
+				trail.append("колесо")
+				B.scroll_inventory(1 if rng.randf() < 0.5 else -1, a)
+				await _step(2)
+			6:
+				trail.append("Tab туда и обратно")
+				await _key(KEY_TAB)
+				await _key(KEY_TAB)
+		_bag_ok(before)
+
+
+func _bag_ok(before: Dictionary) -> void:
+	var B = g.pause
+	var now := _sum()
+	if now != before:
+		var diff := []
+		for id in before.merged(now):
+			var n: int = int(now.get(id, 0)) - int(before.get(id, 0))
+			if n != 0: diff.append("%s %+d" % [id, n])
+		bug("сумка: вещи изменились", diff)
+	if B.open != "inv" or B.runes_on: return
+	var list: Array = B.entries(g)
+	var l: Dictionary = B._inventory_layout(list)
+	if l["at"].size() + 1 + (1 if l["meal"] >= 0 else 0) != list.size():
+		bug("сумка: вещь не видно", [l["at"].size(), list.size()])
+	for n in l["at"]:
+		if n / B.INV_CELLS > l["page_max"]:
+			bug("сумка: вещь за последней страницей", n)
+
+
+# бродит, жмёт, открывает и закрывает окна
+func _roam(deep: bool) -> void:
+	g.dest = ["home", "bazaar", "registan", "mahalla", "craft", "slums", "caravan", "village"][rng.randi() % 8]
+	g._new_run()
+	g.scene = null
+	await _step(60)
+	if deep:
+		g.deep.enter(g)
+		await _step(60)
+	var till := frames + int(secs * 60.0)
+	var held := [KEY_W, KEY_A, KEY_S, KEY_D]
+	while frames < till:
+		if g.mode not in ["play", "lair"]:
+			await _key(KEY_ENTER)
+			await _step(30)
+			if g.mode not in ["play", "lair"]: await _key(KEY_E)
+		if g.mode == "lair":
+			g.scene = null
+			g._new_run()
+			g.scene = null
+			await _step(40)
+			if deep: g.deep.enter(g)
+		var d: int = held[rng.randi() % 4]
+		var d2: int = held[rng.randi() % 4]
+		trail.append("иду " + OS.get_keycode_string(d) + OS.get_keycode_string(d2))
+		_mouse(Vector2(rng.randf_range(100, 1180), rng.randf_range(80, 640)))
+		var from: Vector2 = g.hero.pos
+		_press(d, true)
+		if d2 != d: _press(d2, true)
+		await _step(rng.randi_range(10, 90))
+		_press(d, false)
+		_press(d2, false)
+		match rng.randi() % 5:
+			0, 1: await _key(KEYS[rng.randi() % KEYS.size()])
+			2:
+				trail.append("ЛКМ")
+				await _click(Vector2(rng.randf_range(100, 1180), rng.randf_range(80, 640)))
+			3:
+				trail.append("ПКМ")
+				await _click(Vector2(rng.randf_range(100, 1180), rng.randf_range(80, 640)), MOUSE_BUTTON_RIGHT)
+		if from.distance_to(g.hero.pos) < 1.0 and rng.randf() < 0.3:
+			await _free()
+
+
+# стоит на месте: закрыть окна и попробовать уйти во все стороны
+func _free() -> void:
+	for k in 8:
+		if g.pause.open == "" and g.scene == null and g.hero.trade == null and g.hero.sell == null: break
+		await _key(KEY_ESCAPE)
+		if g.pause.is_game_paused(): await _key(KEY_ESCAPE)
+		if g.scene != null: await _key(KEY_E)
+		await _step(20)
+	if g.mode != "play" or g.hero.dead: return
+	if g.scene != null or g.pause.open != "" or g.hero.trade != null or g.hero.sell != null:
+		bug("окно не закрывается", [g.pause.open, g.scene["id"] if g.scene != null else "", g.hero.trade != null, g.hero.sell != null])
+		g.scene = null
+		return
+	for round in 6:
+		for k in [KEY_W, KEY_D, KEY_S, KEY_A]:
+			var from: Vector2 = g.streets.pos if g.streets.place != "street" else g.hero.pos
+			_press(k, true)
+			await _step(25)
+			_press(k, false)
+			var now: Vector2 = g.streets.pos if g.streets.place != "street" else g.hero.pos
+			if from.distance_to(now) > 4.0: return
+		await _step(120)
+	bug("вор застрял", [g.hero.hide != null, g.hero.rope != null, g.hero.faint_t > 0.0, g.streets.place])
+	g._new_run()
+	g.scene = null
+
+
+# логово: обойти, у каждой вещи нажать E и закрыть
+func _den() -> void:
+	await _step(60)
+	var till := frames + int(secs * 60.0)
+	while frames < till:
+		if g.mode != "lair":
+			g._enter_lair()
+			g.scene = null
+			await _step(30)
+		var list: Array = g.den.objects(g)
+		if list.is_empty():
+			bug("логово пустое", 0)
+			return
+		var o: Dictionary = list[rng.randi() % list.size()]
+		for k in 30:
+			var at: Vector2 = o["pos"] + Vector2(rng.randf_range(-60, 60), rng.randf_range(-60, 60))
+			if g.den.can_stand(at):
+				g.den.pos = at
+				break
+		trail.append("у «%s»" % o.get("label", o.get("id", "?")))
+		await _step(4)
+		for k in rng.randi_range(1, 5):
+			var c: int = [KEY_E, KEY_E, KEY_E, KEY_F, KEY_SPACE, KEY_ENTER, KEY_DOWN, KEY_UP, KEY_Q, KEY_B, KEY_1, KEY_2, KEY_W, KEY_A, KEY_S, KEY_D, KEY_TAB, KEY_M][rng.randi() % 18]
+			await _key(c)
+			await _step(6)
+			if rng.randf() < 0.4: await _click(Vector2(rng.randf_range(100, 1180), rng.randf_range(80, 640)))
+		for k in 8:
+			if g.scene == null and g.pause.open == "": break
+			await _key(KEY_ESCAPE if k % 2 == 0 else KEY_E)
+			await _step(10)
+		if g.pause.is_game_paused(): await _key(KEY_ESCAPE)
+		await _step(20)
+		if g.mode == "lair" and not g.den.can_stand(g.den.pos):
+			bug("логово: вор в стене", (g.den.pos / TS).snapped(Vector2(0.5, 0.5)))
+
+
+# обучение: в каждом уроке побродить и понажимать, смотрим на людей
+func _school() -> void:
+	g.school.start(g)
+	await _step(60)
+	var steps := 0
+	while g.school.active and steps < 60:
+		var id: String = g.school.id()
+		trail.append("урок " + id)
+		var till := frames + int(60.0 * maxf(8.0, secs / 25.0))
+		while frames < till and g.school.active and g.school.id() == id:
+			await _amble()
+		if not g.school.active: break
+		if g.school.id() == id: g.school._next(g)
+		steps += 1
+
+
+func _amble() -> void:
+	var held := [KEY_W, KEY_A, KEY_S, KEY_D]
+	var d: int = held[rng.randi() % 4]
+	var d2: int = held[rng.randi() % 4]
+	trail.append("иду " + OS.get_keycode_string(d) + OS.get_keycode_string(d2))
+	_press(d, true)
+	if d2 != d: _press(d2, true)
+	await _step(rng.randi_range(10, 60))
+	_press(d, false)
+	_press(d2, false)
+	if rng.randf() < 0.5:
+		await _key([KEY_E, KEY_SPACE, KEY_F, KEY_Z, KEY_V, KEY_Q][rng.randi() % 6])
