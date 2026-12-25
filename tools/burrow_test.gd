@@ -7,6 +7,7 @@ static func run(g) -> String:
 			bad.append("%s %s" % [what, str(more)])
 	var Y = g.Yard
 	var U = Y.Burrow
+	var B = g.pause.Bench
 	var den = g.den
 	g.save_path = "user://burrow_test.json"
 	g.city_on = true
@@ -144,11 +145,12 @@ static func run(g) -> String:
 	g.hero.inv = []
 	for id in den.RECIPES["plov"]["need"]:
 		g.larder[id] = 3
-	g.Dishes.pot = "plov"
 	by.call(16, 0)
 	g.inp["interact"] = true
 	step.call(1, 0.0)
 	clean.call()
+	B.lay(g, "plov")
+	B.take(g)
 	ok.call("варит", not den.cook.is_empty())
 	for n in 3:
 		if not den.cook.is_empty():
@@ -163,6 +165,8 @@ static func run(g) -> String:
 	g.inp["interact"] = true
 	step.call(1, 0.0)
 	clean.call()
+	B.lay(g, "my_pchak")
+	B.take(g)
 	ok.call("ковка пошла", not g.smithy.work.is_empty())
 	ok.call("стоит у наковальни не в стене", U.can_stand(den.pos) and den.pos.distance_to(U.foot(Vector2i(14, 0))) < 80.0, den.pos)
 	for n in 4:

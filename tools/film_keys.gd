@@ -81,7 +81,7 @@ func _step(line: String) -> void:
 		"kitchen":      # kitchen блюдо — кухня с казаном и продуктами в логове
 			g._plot(["kazan", "tandir", "dastarkhan"])
 			g.larder = {"gosht": 3, "piyoz": 4, "un": 2, "sabzi": 1}
-			g.Dishes.pot = w[1]
+			g.pause.Bench.look["kazan"] = w[1]
 		"seller":     # seller имя — встать у торговца
 			for p in g.town.props_all:
 				if p["kind"] == "trade" and w[1] in String(p.get("label", "")):
@@ -268,6 +268,15 @@ func _step(line: String) -> void:
 		"mats":      # mats дерево,глина,кирпич,камень — ноша на себе
 			var q := w[1].split(",")
 			g.Yard.bag = {"wood": int(q[0]), "clay": int(q[1]), "brick": int(q[2]), "stone": int(q[3])}
+		"bench":     # bench anvil|horn|kazan|tandir [рецепт] — открыть сетку в логове, запасов вдоволь
+			g.smithy.iron = 12
+			for r in g.Yard.res: g.Yard.res[r] = 9
+			for q in g.INGREDIENTS: g.larder[q] = 4
+			var B = g.pause.Bench
+			if w.size() > 2: B.look[w[1]] = w[2]
+			B.open(g, w[1], g.den.pos + Vector2(48, 0))
+		"pick": fixed = g.pause.Bench.stock_box(g.pause.Bench.stock(g).find(w[1])).get_center()      # pick что — мышь на запас
+		"cell": fixed = g.pause.Bench.cell_box(int(w[1])).get_center()       # cell номер — мышь на клетку
 		"master":    # master salim|domla [dx,dy] — встать у Салима на Базаре или у писца на Регистане
 			var who: Dictionary = g.Masters.LIST[w[1]]
 			g.hero.coins = maxi(g.hero.coins, 300)

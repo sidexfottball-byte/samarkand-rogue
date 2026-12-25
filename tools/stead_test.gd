@@ -7,6 +7,7 @@ static func run(g) -> String:
 			bad.append("%s %s" % [what, str(more)])
 	var Y = g.Yard
 	var S = g.Stead
+	var B = g.pause.Bench
 	Y.restore(null)
 	g.save_path = "user://stead_test.json"
 	g.city_on = true
@@ -72,6 +73,7 @@ static func run(g) -> String:
 	ok.call("подсказка у игры своя", g._interact_target().get("type", "") == "use")
 	var iron: int = g.smithy.iron
 	press.call("interact")
+	ok.call("наковальня открыла сетку", g.pause.open == "craft" and B.lay(g, "my_pchak") and B.take(g) and g.pause.open == "")
 	ok.call("ковка пошла", not g.smithy.work.is_empty())
 	var made: String = g.smithy.work.get("id", "")
 	for k in 4:
@@ -82,6 +84,8 @@ static func run(g) -> String:
 	ok.call("сковал", made != "" and made in g.kits_own and g.smithy.iron < iron and g.kit == made, made)
 	by.call("anvil")
 	press.call("interact")
+	B.lay(g, "my_axe")
+	B.take(g)
 	g.inp["move"] = Vector2.LEFT
 	S.input(g, 0.016)
 	ok.call("отошёл от наковальни", g.smithy.work.is_empty())
@@ -90,15 +94,18 @@ static func run(g) -> String:
 	o = by.call("horn")
 	ok.call("горн", o.get("kind", "") == "melt", o.get("kind", ""))
 	press.call("interact")
+	B.lay(g, "j:0")
+	B.take(g)
+	g.pause.open = ""
 	ok.call("переплавил", g.smithy.iron == iron + 1 and h.inv.is_empty())
 	# ---- кухня
 	g.larder = {}
 	for id in g.den.RECIPES["plov"]["need"]:
 		g.larder[id] = 3
-	g.Dishes.pot = "plov"
 	o = by.call("kazan")
-	ok.call("казан", o.get("kind", "") == "kazan" and "плов" in String(o.get("verb", "")), o.get("verb", ""))
+	ok.call("казан", o.get("kind", "") == "kazan", o)
 	press.call("interact")
+	ok.call("казан открыл сетку", g.pause.open == "craft" and B.lay(g, "plov") and B.take(g) and g.pause.open == "")
 	ok.call("варит", not g.den.cook.is_empty())
 	for k in 3:
 		if not g.den.cook.is_empty():
@@ -106,9 +113,6 @@ static func run(g) -> String:
 			g.inp["interact"] = true
 			S.input(g, 0.0)
 	ok.call("плов готов", h.inv.filter(func(q): return q.get("id", "") == "plov").size() == 2, h.inv.size())
-	by.call("kazan")
-	press.call("throw")
-	ok.call("ПКМ меняет блюдо", g.Dishes.pot != "plov" and not g.inp["throw"], g.Dishes.pot)
 	ok.call("тандыр", by.call("tandir").get("kind", "") == "tandir")
 	# ---- огород: платим из сумки, когда тайник пуст
 	g.bank = 0

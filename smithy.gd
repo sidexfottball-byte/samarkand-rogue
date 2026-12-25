@@ -3,6 +3,7 @@ extends RefCounted
 # Ковка руками: кольцо искр сжимается к заготовке, бей молотом, когда оно ляжет на светлый круг.
 const Pix := preload("res://pix.gd")
 const Yard := preload("res://yard.gd")
+const Bench := preload("res://bench.gd")
 const HITS := 4
 const RING := 26.0           # куда должно сжаться кольцо
 const SLACK := 9.0
@@ -28,7 +29,6 @@ const STEP_COINS := [120, 280, 560]      # столько кузнец берё�
 var iron := 0                # железо дома
 var plan := false            # знает секрет булата
 var bag := 0                 # железо, взятое на этом деле
-var pick := 0
 var at := Vector2.ZERO       # у какой наковальни куём
 var work := {}               # идёт ковка: {id, ring, hit, miss, flash, temper}
 var temper := {}             # закалка своего железа: вид -> сколько раз
@@ -107,8 +107,8 @@ func scrap(g) -> int:
 	return -2 if g.hero.weapon != null and not g.runes.mine(g, g.hero.weapon["id"]) else -1
 
 
-func melt(g) -> bool:
-	var i := scrap(g)
+func melt(g, which := -9) -> bool:
+	var i := scrap(g) if which == -9 else which
 	if i == -1:
 		return false
 	if i == -2:
@@ -122,28 +122,13 @@ func melt(g) -> bool:
 
 
 func anvil(g, spot: Vector2) -> Dictionary:
-	var left := todo(g)
-	if not left.is_empty():
-		var r: Dictionary = left[pick % left.size()]
-		var known: bool = plan or not r.has("secret")
-		return {"kind": "anvil", "pos": spot, "r": 62.0, "solid": Rect2(spot + Vector2(-28, -18), Vector2(56, 20)), "id": r["id"],
-			"verb": "укрепить: " + String(g.CLOTHES[r["id"]]["name"]).to_lower() if r.has("armor") else ("закалить: " if r.has("temper") else "ковать: ") + g.runes.title(g, r["id"]).to_lower(), "stars": int(r.get("stars", 0)),
-			"info": "%s · %s" % [_need(r), r["tip"]] if known else "нужен чертёж из Обсерватории",
-			"act": func(): return start(g, r, spot), "fail": "Нет чертежа" if not known else ("Мало талантов" if g.Talents.points < int(r.get("stars", 0)) else "Не хватает материала"),
-			"alt": "другое" if left.size() > 1 else "", "alt_act": func(): pick += 1}
-	return {"kind": "anvil", "pos": spot, "r": 62.0, "solid": Rect2(spot + Vector2(-28, -18), Vector2(56, 20)), "id": "", "verb": "наковальня", "info": "всё сковано, закалено и укреплено", "act": func(): return true}
+	return {"kind": "anvil", "pos": spot, "r": 62.0, "solid": Rect2(spot + Vector2(-28, -18), Vector2(56, 20)), "id": "", "verb": "ковать", "info": "оружие, закалка и броня",
+		"act": func(): return Bench.open(g, "anvil", spot)}
 
 
 func fire(g, spot: Vector2) -> Dictionary:
-	var i := scrap(g)
-	var name := ""
-	if i != -1:
-		name = String(g.WEAPONS[g.hero.weapon["id"] if i == -2 else g.hero.inv[i]["id"]]["name"]).to_lower()
-	var torn: String = g.Suits.torn(g)
-	return {"kind": "melt", "pos": spot, "r": 56.0, "solid": Rect2(spot + Vector2(-26, -20), Vector2(52, 22)),
-		"alt": "починить: %s, 1 железо" % String(g.CLOTHES[torn]["name"]).to_lower() if torn != "" else "", "alt_act": func(): return patch(g, torn),
-		"verb": "переплавить: " + name if name != "" else "горн", "info": "железо: %d" % iron,
-		"act": func(): return melt(g), "done": "+1 железо", "fail": "Нужно чужое оружие"}
+	return {"kind": "melt", "pos": spot, "r": 56.0, "solid": Rect2(spot + Vector2(-26, -20), Vector2(52, 22)), "verb": "плавить и чинить", "info": "железо: %d" % iron,
+		"act": func(): return Bench.open(g, "horn", spot)}
 
 
 # залатать броню своим железом
@@ -159,15 +144,6 @@ func patch(g, id: String) -> bool:
 	g._lair_say("%s: как новая." % g.CLOTHES[id]["name"])
 	g._save()
 	return true
-
-
-# дерево на рукоять и камень на точило: со склада двора и логова
-func _need(r: Dictionary) -> String:
-	var out := ["железо %d/%d" % [iron, r["iron"]]]
-	for q in [["wood", "дерево"], ["stone", "камень"]]:
-		if r.has(q[0]):
-			out.append("%s %d/%d" % [q[1], int(Yard.res[q[0]]), int(r[q[0]])])
-	return ", ".join(out)
 
 
 func start(g, r: Dictionary, spot := Vector2.ZERO) -> bool:

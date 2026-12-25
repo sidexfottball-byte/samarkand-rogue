@@ -205,8 +205,9 @@ static func run(game) -> String:
 	_ok("наточил", h.weapon["dur"] == 30)
 	S.dents["mail"] = 10
 	g.smithy.iron = 1
-	var horn: Dictionary = g.smithy.fire(g, Vector2.ZERO)
-	_ok("горн чинит", horn["alt"] != "" and horn["alt_act"].call() and S.life("mail") == 1.0 and g.smithy.iron == 0)
+	var Be = g.pause.Bench
+	Be.open(g, "horn", Vector2.ZERO)
+	_ok("горн чинит", Be.lay(g, "fix:mail") and Be.take(g) and S.life("mail") == 1.0 and g.smithy.iron == 0)
 	# запись
 	C.cells["kit"] = 7
 	C.packed = ["leather"]

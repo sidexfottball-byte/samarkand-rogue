@@ -11945,6 +11945,8 @@ func _input(event: InputEvent) -> void:
 				arsenal.cycle(self,1 if event.button_index==MOUSE_BUTTON_WHEEL_DOWN else -1)
 	if event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT:
 		_left_double_pending = event.pressed and event.double_click
+	if pause.open == "craft" and event is InputEventMouseButton and event.pressed and event.button_index in [MOUSE_BUTTON_WHEEL_UP, MOUSE_BUTTON_WHEEL_DOWN]:
+		pause.Bench.wheel = 1 if event.button_index == MOUSE_BUTTON_WHEEL_DOWN else -1
 	if pause.open == "inv" and event is InputEventMouseButton and event.pressed:
 		if event.button_index == MOUSE_BUTTON_WHEEL_UP or event.button_index == MOUSE_BUTTON_WHEEL_DOWN:
 			pause.scroll_inventory(1 if event.button_index == MOUSE_BUTTON_WHEEL_DOWN else -1, event.position)

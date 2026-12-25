@@ -8,6 +8,7 @@ const Pix = preload("res://pix.gd")
 const Masonry = preload("res://masonry.gd")
 const Art = preload("res://den_art.gd")
 const Burrow := preload("res://burrow.gd")
+const Bench := preload("res://bench.gd")
 
 # мебель из прежних сохранений: на участке это обычные детали
 const DECOR := {"divan": ["бордовый диван", 45], "divan_blue": ["бирюзовый диван", 45], "plant": ["цветок", 15], "lantern": ["фонарь", 20], "cushion": ["подушка", 10], "urn": ["кувшин", 25], "f_kovyor_floor": ["коврик", 40]}
@@ -197,14 +198,6 @@ func have(g, id: String) -> int:
 	return n
 
 
-func _need_text(g, rec: String) -> String:
-	var parts := []
-	var need: Dictionary = RECIPES[rec]["need"]
-	for id in need:
-		parts.append("%s %d/%d" % [String(g.INGREDIENTS[id][0]).to_lower(), mini(have(g, id), need[id]), need[id]])
-	return "  ".join(parts)
-
-
 func can_cook(g, rec: String) -> bool:
 	var need: Dictionary = RECIPES[rec]["need"]
 	for id in need:
@@ -282,12 +275,10 @@ func _tick_cook(g, dt: float) -> void:
 			finish_cook(g, false)
 
 
-# казан (pot) или тандыр: E готовить, ПКМ другое блюдо
+# казан (pot) или тандыр: E открывает сетку (bench.gd)
 func stove(g, at: Vector2, pot: bool) -> Dictionary:
-	var rec: String = g.Dishes.pot if pot else g.Dishes.oven
-	return {"kind": "kazan" if pot else "tandir", "pos": at, "r": 70.0, "verb": ("варить " if pot else "печь ") + String(RECIPES[rec]["name"]), "info": _need_text(g, rec),
-		"act": func(): return start_cook(g, rec), "fail": "Нет продуктов", "alt": "другое блюдо", "alt_act": func(): return g.Dishes.turn(g, pot)}
-
+	return {"kind": "kazan" if pot else "tandir", "pos": at, "r": 70.0, "verb": "готовить" if pot else "печь", "info": "плов, шурпа, лагман, манты" if pot else "самса и шашлык",
+		"act": func(): return Bench.open(g, "kazan" if pot else "tandir", at)}
 
 
 # оружие на своём участке или у оружейника: всё одной стойкой

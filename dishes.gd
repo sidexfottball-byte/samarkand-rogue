@@ -16,28 +16,20 @@ const OVEN := ["samsa", "shashlik"]                      # пекут в тан�
 const MENU := ["shurpa", "lagman", "manty", "shashlik", "plov"]
 static var on := ""
 static var left := 0.0
-static var pot := "plov"
-static var oven := "samsa"
 static var smell := 0.0
 
 
 static func data() -> Dictionary:
-	return {"on": on, "left": left, "pot": pot, "oven": oven}
+	return {"on": on, "left": left}
 
 
 static func restore(d) -> void:
 	on = ""
 	left = 0.0
-	pot = "plov"
-	oven = "samsa"
 	if d is Dictionary:
 		if MEALS.has(str(d.get("on", ""))):
 			on = str(d["on"])
 			left = clampf(float(d.get("left", 0.0)), 0.0, float(MEALS[on]["t"]))
-		if str(d.get("pot", "")) in POT:
-			pot = str(d["pot"])
-		if str(d.get("oven", "")) in OVEN:
-			oven = str(d["oven"])
 
 
 static func has(id: String) -> bool:
@@ -136,20 +128,6 @@ static func serve(g, id: String, wrap := false) -> String:
 	var seats: Array = g.houses.plan.seats if g.houses.on else []
 	g._eat(id, false, seats[1][0] * 48.0 if seats.size() > 1 else Vector2.INF, PI - 0.25)
 	return ""
-
-
-# ---------- кухня логова ----------
-
-static func turn(g, stove: bool) -> bool:
-	var list: Array = POT if stove else OVEN
-	var now: String = pot if stove else oven
-	now = list[(list.find(now) + 1) % list.size()]
-	if stove: pot = now
-	else: oven = now
-	g._sfx("rustle", null, -4.0)
-	g._lair_say("%s: %s. %s" % ["Казан" if stove else "Тандыр", String(g.GOODS[now]["name"]).to_lower(), String(MEALS[now]["use"]).capitalize() if MEALS.has(now) else "Перекус в дорогу"])
-	g._save()
-	return true
 
 
 # ---------- вид ----------

@@ -78,18 +78,16 @@ static func run(g) -> String:
 	h.sick_t = 0.0
 	# сохранение
 	g._eat("lagman", false)
-	D.turn(g, true)
 	var d = JSON.parse_string(JSON.stringify(D.data()))
 	D.restore(null)
 	D.restore(d)
-	say.call("сохранение", D.has("lagman") and D.pot == "shurpa", D.data())
-	D.restore({"on": "чушь", "pot": 5})
-	say.call("битое сохранение", D.on == "" and D.pot == "plov")
+	say.call("сохранение", D.has("lagman"), D.data())
+	D.restore({"on": "чушь"})
+	say.call("битое сохранение", D.on == "")
 	# кухня: выбранное блюдо варится и ложится в сумку
 	g.larder = {"gosht": 3, "sabzi": 1, "piyoz": 3, "un": 1, "oil": 1, "ris": 1}
 	h.inv.clear()
-	D.pot = "manty"
-	g.den.start_cook(g, D.pot)
+	g.den.start_cook(g, "manty")
 	say.call("казан", g.den.cook.get("rec", "") == "manty")
 	g.den.finish_cook(g, true)
 	say.call("сварил", h.inv.filter(func(i): return i.get("id", "") == "manty").size() == 3, h.inv)
