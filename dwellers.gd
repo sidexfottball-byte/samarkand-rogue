@@ -277,6 +277,8 @@ static func _menu(g, id: String) -> Array:
 	var out := []
 	if not g.foreign and id in ["umid", "ali"]:
 		out = g.Goals.Kin.opts(g, id, func(): return _menu(g, id))
+		if id == "umid":
+			out.append({"t": "Саженцы плодовых деревьев", "act": func(): return {"line": "Яблоня любит солнце, гранат терпение, а козы любят всё сразу. Что посадишь?", "opts": g.Orchard.goods(g, func(): return {"line": "Заходи ещё.", "opts": _menu(g, id)})}})
 	if task != null and _ready(g, id):
 		out.append({"t": {"carry": "Отдать: " + String(task["item"]), "want": "Отдать: " + String(task["item"])}.get(task["k"], "Вернуть: " + String(task["item"])), "act": func(): return _finish(g, id)})
 	elif task != null and task["from"] == id:

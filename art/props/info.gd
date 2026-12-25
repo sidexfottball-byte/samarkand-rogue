@@ -1,5 +1,5 @@
 extends RefCounted
-# Пишет tools/blender/props.py: имя → ширина, высота, сколько кадров
+# Пишут tools/blender/props.py и orchard.py: имя → ширина, высота, сколько кадров
 const ALL := {
 	"aivan": [130, 87, 1],
 	"anar": [86, 94, 32],
@@ -35,6 +35,7 @@ const ALL := {
 	"fence": [32, 24, 1],
 	"flame": [18, 28, 8],
 	"fountain": [106, 78, 6],
+	"gola": [28, 16, 1],
 	"h_bench": [72, 32, 1],
 	"h_blanket": [48, 26, 5],
 	"h_bundle": [26, 22, 5],
@@ -66,6 +67,12 @@ const ALL := {
 	"loom": [66, 61, 1],
 	"mill": [76, 74, 8],
 	"mimic": [40, 41, 6],
+	"nihol": [52, 64, 9],
+	"o_anor": [86, 94, 40],
+	"o_gilos": [86, 95, 40],
+	"o_olma": [86, 94, 40],
+	"o_orik": [86, 94, 40],
+	"o_shaftoli": [86, 94, 40],
 	"ore_cart": [40, 32, 1],
 	"pigeon": [26, 25, 36],
 	"pillar": [26, 71, 1],
@@ -85,6 +92,7 @@ const ALL := {
 	"tandir": [38, 39, 1],
 	"throne": [58, 62, 1],
 	"timber": [54, 62, 1],
+	"tonka": [34, 24, 1],
 	"tut": [86, 94, 32],
 	"urn": [22, 30, 1],
 	"weak_wall": [44, 44, 2],

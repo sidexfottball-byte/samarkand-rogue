@@ -73,12 +73,16 @@ static func buy(g, lot: Dictionary, name: String) -> bool:
 static func objects(g, lot: Dictionary, out: Array) -> void:
 	for k in lot["blocks"]:
 		var id: String = lot["blocks"][k][0]
-		if not id in ["vine", "arable", "water"] or not g.Yard.whole(lot, k):
+		if not id in ["vine", "arable", "water", "orch"] or not g.Yard.whole(lot, k):
 			continue
 		var at: Vector2 = g.Yard.foot(g, g.Yard.cell(k)) - Vector2(0, 14)
 		match id:
 			"vine": out.append(_vine(g, lot, k, at))
 			"arable": out.append(_field(g, lot, k, at))
+			"orch":
+				var tree: Dictionary = g.Orchard.object(g, lot, k, at)
+				if not tree.is_empty():
+					out.append(tree)
 			"water":
 				out.append({"kind": "jug", "pos": at, "verb": "напиться из хауза", "info": "поит грядки вокруг · " + g.Needs.note(), "act": func(): return g.Needs.jug(g), "done": "Напился", "fail": "Пить не хочется"})
 
@@ -212,12 +216,12 @@ static func morning(g, d: int) -> Array:
 				continue
 			got += 1
 			var id: String = b["crop"]
-			b["grow"] = 0
+			b["grow"] = 0 if not g.Orchard.mine(b) else int(g.Orchard.KIND[id]["adult"])
 			b["dry"] = 0
 			if id == "bugdoy":
 				g.larder["un"] = int(g.larder.get("un", 0)) + 1
 			else:
-				for n in 2 if id == "uzum" else 1:
+				for n in 2 if id == "uzum" or g.Orchard.mine(b) else 1:
 					g.pantry.append({"id": id, "day": d + 1})
 			g.bank = maxi(0, g.bank - int(g.CROPS[id]["seed"]))
 		if got > 0:
@@ -293,4 +297,5 @@ static func draw_on(g, c: CanvasItem, lot: Dictionary, k: String, at: Vector2, i
 		"water":
 			var side := func(d: Vector2i) -> bool: return lot["blocks"].get("%d,%d" % [_part(k).x + d.x, _part(k).y + d.y], ["", 0])[0] == "water"
 			Art.water(c, at, [side.call(Vector2i.UP), side.call(Vector2i.RIGHT), side.call(Vector2i.DOWN), side.call(Vector2i.LEFT)], g.time, _part(k))
+		"orch": g.Orchard.draw_lot(g, c, lot, k, at)
 		"cot": Art.cot(c, at)

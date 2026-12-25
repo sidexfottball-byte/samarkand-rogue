@@ -20,20 +20,23 @@ const WHY := {
 	"piyoz": "Все блюда на кухне. Корзина в лавке",
 	"qovun": "Сытость и вода. В лавке дороже всего",
 	"uzum": "Перекус. Корзина в лавке",
-	"un": "Самса, манты и лагман"}
+	"un": "Самса, манты и лагман",
+	"meva": "Сытость и вода. Корзины в лавке, из дерева доски"}
 const PLACE := {"wood": "Тополя: махалля, кишлак", "clay": "Берег, мастера", "brick": "Печь, мастера", "stone": "Старое кладбище", "iron": "Подземелье",
-	"sabzi": "Грядка или Базар", "piyoz": "Грядка или Базар", "qovun": "Грядка", "uzum": "Своя лоза", "un": "Своё поле или Базар"}
-const NAME := {"sabzi": "Морковь", "piyoz": "Лук", "qovun": "Дыня", "uzum": "Виноград", "un": "Мука"}
-const PIC := {"sabzi": "sabzi", "piyoz": "piyoz", "qovun": "melon", "uzum": "grapes"}
+	"sabzi": "Грядка или Базар", "piyoz": "Грядка или Базар", "qovun": "Грядка", "uzum": "Своя лоза", "un": "Своё поле или Базар", "meva": "Деревья в городе, свой сад"}
+const NAME := {"sabzi": "Морковь", "piyoz": "Лук", "qovun": "Дыня", "uzum": "Виноград", "un": "Мука", "meva": "Фрукты"}
+const PIC := {"sabzi": "sabzi", "piyoz": "piyoz", "qovun": "melon", "uzum": "grapes", "meva": "b_olma"}
 const BUILD := {"sabzi": "garden", "piyoz": "garden", "qovun": "garden", "uzum": "vines", "un": "field"}
 # урожай на своём прилавке: вид → товар
-const GOOD := {"sabzi": "h_sabzi", "piyoz": "h_piyoz", "qovun": "h_qovun", "uzum": "h_uzum"}
+const GOOD := {"sabzi": "h_sabzi", "piyoz": "h_piyoz", "qovun": "h_qovun", "uzum": "h_uzum", "olma": "h_olma", "orik": "h_orik", "gilos": "h_gilos", "shaftoli": "h_shaftoli", "anor": "h_anor", "tut": "h_tut"}
 const LIST := [
 	{"id": "farm:dig", "text": "Добудь материал: сруби тополь", "pay": 20},
 	{"id": "farm:land", "text": "Купи землю с лавкой: на ней будет огород", "pay": 30},
 	{"id": "farm:garden", "text": "Построй огород: закажи его строителю у своей лавки", "pay": 40},
 	{"id": "farm:crop", "text": "Собери первый урожай: посади и поливай каждый день", "pay": 40},
-	{"id": "farm:sell", "text": "Продай корзину урожая в своей лавке", "pay": 50}]
+	{"id": "farm:sell", "text": "Продай корзину урожая в своей лавке", "pay": 50},
+	{"id": "farm:tree", "text": "Посади дерево: саженцы продаёт садовод на Базаре", "pay": 40},
+	{"id": "farm:fruit", "text": "Собери плоды со своего дерева: поливай, пока растёт", "pay": 50}]
 
 static var on := false              # страница открыта
 static var did := {}                # dig, crop, sell: сделано хоть раз
@@ -49,13 +52,13 @@ static func restore(d) -> void:
 	did = {}
 	on = false
 	if d is Dictionary:
-		for k in ["dig", "crop", "sell"]:
+		for k in ["dig", "crop", "sell", "tree", "fruit"]:
 			if bool(d.get(k, false)):
 				did[k] = true
 
 
 static func ids() -> Array:
-	return RES + BUILD.keys()
+	return RES + BUILD.keys() + ["meva"]
 
 
 static func title(id: String) -> String:
@@ -66,6 +69,8 @@ static func title(id: String) -> String:
 
 
 static func have(g, id: String) -> int:
+	if id == "meva":
+		return g.pantry.filter(func(it): return it["id"] in g.Orchard.TREES).size()
 	if id in RES:
 		return g.Yard.have(g, id) + (int(g.smithy.bag) if id == "iron" else int(g.Yard.bag.get(id, 0)))
 	return g.den.have(g, id) if g.INGREDIENTS.has(id) else g.pantry.filter(func(it): return it["id"] == id).size()
@@ -95,6 +100,8 @@ static func goals(g) -> Array:
 static func spot(g, id: String) -> Vector2:
 	if id == "farm:dig":
 		return nearest(g, "wood")
+	if id == "farm:tree" and g.Orchard.pocket().is_empty():
+		return g.Orchard.seller(g)
 	return home(g)
 
 
@@ -147,6 +154,8 @@ static func wait(g, p: Dictionary) -> int:
 static func target(g, id: String) -> Dictionary:
 	if id in RES:
 		return {"name": g.Yard.Estate.FROM[id][3], "at": nearest(g, id)}
+	if id == "meva":
+		return g.Orchard.where(g)
 	if built(g, BUILD[id]) or not g.INGREDIENTS.has(id):
 		return {"name": "Земля с лавкой" if g.Yard.own(g).is_empty() else "Твой участок", "at": home(g)}
 	return {"name": "Продукты на Базаре", "at": grocer(g)}
@@ -186,7 +195,9 @@ static func beds(g) -> Dictionary:
 			var id: String = lot["blocks"][k][0]
 			var b: Dictionary = lot["beds"][k]
 			match g._bed_state(b):
+				"ripe" when id == "orch": out["ripe"] += int(g.Orchard.ripe(g, b))
 				"ripe": out["ripe"] += 1
+				"grow" when id == "orch": out["dry"] += int(g.Orchard.dry(g, b))
 				"rot": out["rot"] += 1
 				"empty": out["free"] += 1 if id == "bed" else 0
 				"grow": out["dry"] += 1 if id != "vine" and int(b["watered"]) < g.day_n and not g.Yard.Land.wet(g, lot, k) else 0

@@ -143,6 +143,13 @@ const CROPS := {
 	"qovun": {"name": "Дыня", "seed": 6, "days": 4, "fill": 40},
 	"bugdoy": {"name": "Пшеница", "seed": 1, "days": 3, "fill": 0},      # поле: идёт в муку (land.gd)
 	"uzum": {"name": "Виноград", "seed": 0, "days": 3, "fill": 15},      # лоза на своей земле
+	# деревья: дни вместе с первыми плодами (orchard.gd)
+	"olma": {"name": "Яблоки", "seed": 0, "days": 6, "fill": 14},
+	"orik": {"name": "Урюк", "seed": 0, "days": 6, "fill": 12},
+	"gilos": {"name": "Черешня", "seed": 0, "days": 6, "fill": 10},
+	"shaftoli": {"name": "Персики", "seed": 0, "days": 7, "fill": 16},
+	"anor": {"name": "Гранаты", "seed": 0, "days": 7, "fill": 16},
+	"tut": {"name": "Шелковица", "seed": 0, "days": 5, "fill": 9},
 }
 const PANTRY_DAYS := 3
 const FURN := {
@@ -248,6 +255,12 @@ const GOODS := {
 	"h_piyoz": {"name": "Корзина лука", "kind": "valuable", "value": 5, "spr": "piyoz", "price": 7, "item": true},
 	"h_qovun": {"name": "Корзина дынь", "kind": "valuable", "value": 14, "spr": "melon", "price": 22, "item": true},
 	"h_uzum": {"name": "Корзина винограда", "kind": "valuable", "value": 6, "spr": "grapes", "price": 9, "item": true},
+	"h_olma": {"name": "Корзина яблок", "kind": "valuable", "value": 7, "spr": "b_olma", "price": 11, "item": true},
+	"h_orik": {"name": "Корзина урюка", "kind": "valuable", "value": 7, "spr": "b_orik", "price": 10, "item": true},
+	"h_gilos": {"name": "Корзина черешни", "kind": "valuable", "value": 8, "spr": "b_gilos", "price": 12, "item": true},
+	"h_shaftoli": {"name": "Корзина персиков", "kind": "valuable", "value": 9, "spr": "b_shaftoli", "price": 13, "item": true},
+	"h_anor": {"name": "Корзина гранатов", "kind": "valuable", "value": 10, "spr": "b_anor", "price": 15, "item": true},
+	"h_tut": {"name": "Корзина шелковицы", "kind": "valuable", "value": 5, "spr": "b_tut", "price": 7, "item": true},
 	# улов (fishing.gd)
 	"f_usach": {"name": "Усач", "kind": "valuable", "value": 14, "spr": "fish_usach", "price": 18, "item": true},
 	"f_forel": {"name": "Форель", "kind": "valuable", "value": 24, "spr": "fish_forel", "price": 30, "item": true},
@@ -755,6 +768,7 @@ const Vaults := preload("res://vaults.gd")
 const Sneaks := preload("res://sneaks.gd")
 const Siab := preload("res://siab.gd")            # ущелье: вода, скала, карниз, крюк
 const Fishing := preload("res://fishing.gd")
+const Orchard := preload("res://orchard.gd")     # плодовые деревья: саженцы, рост, рубка
 const Doves := preload("res://doves.gd")         # голубятня на крыше
 const Petting := preload("res://petting.gd")     # погладить зверя
 const Bosses := preload("res://bosses.gd")
@@ -871,6 +885,7 @@ func _ready() -> void:
 		Sneaks.restore(null)
 		Siab.restore(null)
 		Doves.restore(null)
+		Orchard.restore(null)
 		Fishing.restore(null)
 		Bosses.restore(null)
 		Suits.restore(null)
@@ -1272,6 +1287,7 @@ func _apply_save(d: Dictionary) -> bool:
 	Sneaks.restore(d.get("sneaks", null))
 	Siab.restore(d.get("siab", null))
 	Doves.restore(d.get("doves", null))
+	Orchard.restore(d.get("orchard", null))
 	Fishing.restore(d.get("fishing", null))
 	Bosses.restore(d.get("bosses", null))
 	Suits.restore(d.get("suits", null))
@@ -1302,7 +1318,7 @@ func _save() -> void:
 		return
 	if mode == "lair":
 		_remember_stock_hand()
-	var data := JSON.stringify({"sneaks": Sneaks.data(), "siab": Siab.data(), "doves": Doves.data(), "fishing": Fishing.data(), "streets": streets.data(), "houses": houses.data(), "tutor": tutor.data(), "bank": bank, "moved": true, "walls": wall_known, "own_purse": own_purse, "guests": guests, "runs": runs, "up": up, "day": daytime, "blades": blades_own, "scripts": scripts, "hunger": hunger, "clock": clock, "day_n": day_n, "furn": furn_stock, "rested": rested, "clothes": clothes_own, "worn": worn, "stash": stash, "heat": heat, "bounty": bounty.data(), "dress": dress.data(), "weak": Weak.data(), "mate": Mate.data(), "yard": Yard.data(), "works": Works.data(), "guild": Guild.data(), "vaults": Vaults.data(), "bosses": Bosses.data(), "suits": Suits.data(), "carry": pause.Carry.data(), "needs": Needs.data(), "dishes": Dishes.data(), "wash": Wash.data(), "bath": Bath.data(), "seized": seized, "museum": museum.data(), "hot_stock": hot_stock, "jail": jail, "pantry": pantry, "garden_day": garden_day, "pen": _pen_with_walkers(), "dest": dest, "first_out": first_out, "seen": places_seen, "name": hero_name, "story": story, "diff": difficulty, "kit": kit, "kits": kits_own, "inv": stock_inv, "inventory_hand": stock_hand, "larder": larder, "sling_start": true, "inspect": _inspect_data(), "smith": smithy.data(), "runes": runes.data(), "strangers": Strangers.data(), "fest": Fest.data(), "dwellers": Dwellers.data(), "guide": Guide.data(), "way": Way.data(), "ropes": Ropes.data(self), "goals": Goals.data(), "kin": Goals.Kin.data(), "supply": Supply.data(), "power": Power.data(), "road": Road.data(), "talents": Talents.data(), "night": night.data()})
+	var data := JSON.stringify({"sneaks": Sneaks.data(), "siab": Siab.data(), "doves": Doves.data(), "orchard": Orchard.data(), "fishing": Fishing.data(), "streets": streets.data(), "houses": houses.data(), "tutor": tutor.data(), "bank": bank, "moved": true, "walls": wall_known, "own_purse": own_purse, "guests": guests, "runs": runs, "up": up, "day": daytime, "blades": blades_own, "scripts": scripts, "hunger": hunger, "clock": clock, "day_n": day_n, "furn": furn_stock, "rested": rested, "clothes": clothes_own, "worn": worn, "stash": stash, "heat": heat, "bounty": bounty.data(), "dress": dress.data(), "weak": Weak.data(), "mate": Mate.data(), "yard": Yard.data(), "works": Works.data(), "guild": Guild.data(), "vaults": Vaults.data(), "bosses": Bosses.data(), "suits": Suits.data(), "carry": pause.Carry.data(), "needs": Needs.data(), "dishes": Dishes.data(), "wash": Wash.data(), "bath": Bath.data(), "seized": seized, "museum": museum.data(), "hot_stock": hot_stock, "jail": jail, "pantry": pantry, "garden_day": garden_day, "pen": _pen_with_walkers(), "dest": dest, "first_out": first_out, "seen": places_seen, "name": hero_name, "story": story, "diff": difficulty, "kit": kit, "kits": kits_own, "inv": stock_inv, "inventory_hand": stock_hand, "larder": larder, "sling_start": true, "inspect": _inspect_data(), "smith": smithy.data(), "runes": runes.data(), "strangers": Strangers.data(), "fest": Fest.data(), "dwellers": Dwellers.data(), "guide": Guide.data(), "way": Way.data(), "ropes": Ropes.data(self), "goals": Goals.data(), "kin": Goals.Kin.data(), "supply": Supply.data(), "power": Power.data(), "road": Road.data(), "talents": Talents.data(), "night": night.data()})
 	# пишем рядом и подменяем: свет погас посреди записи — старое сохранение цело
 	var f := FileAccess.open(save_path + ".new", FileAccess.WRITE)
 	if f == null:
@@ -3328,6 +3344,7 @@ func _update_play(dt: float) -> void:
 	Sochki.input(self)
 	Needs.keys(self)
 	Guild.input(self, dt)
+	Orchard.input(self)
 	_update_hero(dt)
 	if not Lines.tick(self) and not Vaults.catch(self):
 		parkour.update(self)
@@ -3335,6 +3352,7 @@ func _update_play(dt: float) -> void:
 	Road.tick(self, dt)
 	Power.tick(self, dt)
 	Doves.tick(self, dt)
+	Orchard.tick(self, dt)
 	Goals.tick(self)
 	Goals.Kin.tick(self)
 	Talents.tick(self)
@@ -4937,6 +4955,8 @@ func _interact_target(include_house := false) -> Dictionary:
 		mate = Goals.Kin.near(self)
 	if mate.is_empty():
 		mate = Dwellers.near(self)
+	if mate.is_empty():
+		mate = Orchard.near(self)
 	if not mate.is_empty():
 		return mate
 	var jug := Fool.offer(self, 330.0)      # дэв рядом: вино важнее бочки под рукой
@@ -6755,6 +6775,7 @@ func _draw_marks() -> void:
 	if houses.on:
 		houses.draw_high(self, c)
 	Fishing.draw_line(self, c)
+	Orchard.draw_over(self, c)
 	Petting.draw_over(self, c)
 	Doves.draw_watch(self, c)
 	if not houses.on and lvl.key != "deep":
@@ -6984,7 +7005,9 @@ func _draw_prop(p: Dictionary) -> void:
 			var shop := Facades.stall(p, int(pos.x/48.0)%4)
 			if shop >= 0: variant = shop      # лавка из Blender, товар по ряду
 			elif p["kind"]=="trade": variant += 4   # на прилавке лежит товар торговца, корзины не нужны
-		if nm in ["tut","plant"]:
+		if p.has("tree"):
+			Orchard.paint_wild(self,c,p,air.gust(pos)*5.0,mod)
+		elif nm in ["tut","plant"]:
 			Pix.Props.green(c,nm,pos,variant,time,air.gust(pos)*(5.0 if nm=="tut" else 2.5)+(_brush(pos) if nm=="plant" else 0.0),mod)
 		else:
 			Pix.spr(c,nm,pos + Vector2(0, 9 if nm=="stall" and variant>=8 else 0),3,variant,false,mod)
@@ -7153,7 +7176,7 @@ func _draw_hero() -> void:
 	if Lines.on(h) and not h.dead:
 		Lines.draw_hero(self)
 		return
-	if Siab.draw_hero(self) or Fishing.draw_hero(self) or Petting.draw_hero(self) or Hush.draw_hero(self):
+	if Siab.draw_hero(self) or Fishing.draw_hero(self) or Petting.draw_hero(self) or Hush.draw_hero(self) or Orchard.draw_hero(self):
 		return
 	if h.rope != null and not h.dead:
 		Ropes.draw_hero(self)
@@ -11359,6 +11382,9 @@ func _garden_sync() -> String:
 					news.append("у %s снова видна примета (%s)" % [ANIMALS[an["kind"]]["name"].to_lower(), ANIMALS[an["kind"]]["mark"]])
 		news.append_array(Yard.Land.morning(self, d))
 		for b in Stead.beds(self):
+			if Orchard.mine(b):
+				Orchard.grow(self, b, d)
+				continue
 			if b["crop"] == "" or b["rot"] or int(b["grow"]) >= int(CROPS[b["crop"]]["days"]):
 				continue
 			if int(b["watered"]) >= d:
@@ -11371,11 +11397,14 @@ func _garden_sync() -> String:
 					news.append("%s на грядке сгнила без полива" % CROPS[b["crop"]]["name"].to_lower())
 		var keep := PANTRY_DAYS + (2 if _has_furn("dastarkhan") else 0) + (1 if _pen_has("cat") else 0)
 		var fresh := []
+		var spoilt := {}
 		for it in pantry:
 			if garden_day - int(it["day"]) > keep:
-				news.append("в запасах испортилась %s" % (CROPS[it["id"]]["name"].to_lower() if CROPS.has(it["id"]) else "рыба"))
+				spoilt[it["id"]] = int(spoilt.get(it["id"], 0)) + 1
 			else:
 				fresh.append(it)
+		for id in spoilt:
+			news.append("в запасах испортилось: %s %d" % [CROPS[id]["name"].to_lower() if CROPS.has(id) else "рыба", spoilt[id]])
 		pantry = fresh
 	if not news.is_empty():
 		var m := "Огород: " + ", ".join(news) + "."

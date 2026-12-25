@@ -25,12 +25,13 @@ const LIST := {
 	"store": {"name": "Склад с погребом", "gives": "Два сундука спасут товар от разбоя, будка для пса и ход прямо в логово.", "at": Vector2i(20, 7), "coins": 120, "need": {"wood": 12, "stone": 6, "iron": 2}, "mins": 3,
 		"more": [["kennel", 26, 11]], "land": ["3,3"]},
 	"garden": {"name": "Огород", "gives": "Шесть грядок: морковь, лук и дыни на кухню и на продажу.", "at": Vector2i(0, 9), "coins": 60, "need": {"wood": 6, "clay": 6}, "mins": 2, "more": [], "land": ["1,3"]},
+	"orchard": {"name": "Сад", "gives": "Земля под двадцать деревьев и три саженца в придачу: яблоня, урюк и черешня.", "at": Vector2i(-11, 12), "after": "garden", "coins": 80, "need": {"wood": 6, "clay": 4}, "mins": 2, "more": [], "land": ["0,3", "0,2", "1,3"]},
 	"vines": {"name": "Виноградник", "gives": "Четыре лозы, каждая даёт две корзины винограда раз в три дня.", "at": Vector2i(-1, 1), "after": "garden", "coins": 90, "need": {"wood": 10}, "mins": 2, "more": [], "land": ["1,2", "1,3"]},
 	"pond": {"name": "Хауз", "gives": "Пруд сам поит грядки и лозу вокруг, и пить из него можно.", "at": Vector2i(-1, 5), "after": "garden", "coins": 150, "need": {"stone": 14}, "mins": 3, "more": [], "land": ["1,2", "1,3"]},
 	"field": {"name": "Поле пшеницы", "gives": "Пятнадцать клеток пшеницы: своя мука на лепёшки и самсу.", "at": Vector2i(20, 2), "after": "garden", "coins": 120, "need": {"wood": 8, "clay": 4}, "mins": 3, "more": [], "land": ["3,2", "3,3"]},
 	"hands": {"name": "Дом работника", "gives": "Дехканин сам поливает, собирает урожай и сеет снова. 5 монет в день.", "at": Vector2i(30, 8), "after": "garden", "coins": 150, "need": {"wood": 10, "clay": 12}, "mins": 4, "more": [], "land": ["3,3", "4,3"]},
 }
-const FARM := ["garden", "vines", "pond", "field", "hands"]
+const FARM := ["garden", "orchard", "vines", "pond", "field", "hands"]
 # откуда материал: что сделать, где это на карте (место, клетка)
 const FROM := {
 	"wood": ["Руби тополя в кишлаке у реки", "village", Vector2(27, 36), "Тополя"],
@@ -153,7 +154,7 @@ static func page(g, lot: Dictionary) -> Dictionary:
 		if farm.size() == 1 or not has(lot, "garden"):
 			opts.append(_row(g, lot, farm[0]))
 		elif not farm.is_empty():
-			opts.append({"t": "Хозяйство: лоза, хауз, поле, работник" if farm.size() == 4 else "Хозяйство", "sub": "ещё %d" % farm.size(), "act": func(): return _farm(g, lot)})
+			opts.append({"t": "Хозяйство: сад, лоза, хауз, поле, работник" if farm.size() == 5 else "Хозяйство", "sub": "ещё %d" % farm.size(), "act": func(): return _farm(g, lot)})
 		if opts.is_empty():
 			line = "Всё, что я умею, на твоей земле уже стоит. Лучше в Самарканде не найдёшь."
 	var hurt := broken(lot)
@@ -367,6 +368,10 @@ static func set_up(g, lot: Dictionary, id: String) -> void:
 		lot["lvl"] = int(LIST[id]["lvl"])
 	elif not id in lot["adds"]:
 		lot["adds"].append(id)
+		if id == "orchard" and not g.Orchard.gift:
+			g.Orchard.gift = true
+			for q in ["olma", "orik", "gilos"]:
+				g.Orchard.add(q, "sap")
 	lot["work"] = {}
 
 
@@ -387,6 +392,7 @@ static func _clear(g, lot: Dictionary, r: Rect2i, back: bool) -> void:
 			if not lot["blocks"].has(k):
 				continue
 			var b: Array = lot["blocks"][k]
+			g.Orchard.saved(lot, k)
 			Stead.gone(lot, k)
 			if B.LIST[b[0]].get("furn", false):
 				g.furn_stock[b[0]] = int(g.furn_stock.get(b[0], 0)) + 1

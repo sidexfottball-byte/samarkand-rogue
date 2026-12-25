@@ -96,7 +96,7 @@ static func fill(g, id: String) -> void:
 
 static func node(g, kind: String, x: float, y: float, id := "") -> Dictionary:
 	var d: Dictionary = KIND[kind]
-	var p := Places._use(g, "node", x, y, [[Vector2(0, -6), float(d["col"])]] if float(d["col"]) > 0.0 else [], "%s: %s +%d" % [d["label"], B.RES[d["res"]], int(d["n"])], _dig)
+	var p := Places._use(g, "node", x, y, [[Vector2(0, -6), float(d["col"])]] if float(d["col"]) > 0.0 else [], "%s: %s +%d" % [d["label"], B.RES[d["res"]], int(d["n"])], func(gm, q): gm.Orchard.swing(gm, q))
 	p["node"] = kind
 	p["nid"] = id
 	p["hits"] = int(d["hits"])

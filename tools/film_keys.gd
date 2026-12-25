@@ -246,6 +246,25 @@ func _step(line: String) -> void:
 						var b: PackedStringArray = q.strip_edges().split(" ")
 						g.Yard.put(g, g.Yard.here(g), Vector2i(int(b[1]), int(b[2])), b[0])
 					break
+		"sap": g.Orchard.add(w[1], "sap", int(w[2])); g.Orchard.choice = w[1]; g.Orchard.from = "sap"      # sap вид сколько — саженцы в сумке
+		"grove":     # grove вид x y день|… — деревья на своём участке, где вор стоит сейчас
+			var my: Dictionary = g.Yard.here(g)
+			for q in Array(line.substr(6).split("|")):
+				var b: PackedStringArray = q.strip_edges().split(" ")
+				var k := "%s,%s" % [b[1], b[2]]
+				my["blocks"][k] = ["orch" if b[0] != "uzum" else "vine", 2]
+				my["beds"][k] = {"crop": b[0], "grow": int(b[3]), "dry": 0, "watered": g.day_n if b.size() < 5 else 0, "rot": false}
+			g.Yard.rebuild(g)
+		"sleep":     # sleep N — столько дней прошло, всё полито
+			for k in int(w[1]):
+				for lot in g.Yard.lots:
+					for b in lot["beds"].values(): b["watered"] = g.day_n
+				g.day_n += 1
+				g._garden_sync()
+			g.lair_msg_t = 0.0
+		"cell":      # cell x,y — встать на клетку своего участка
+			g.hero.pos = g.Yard.foot(g, Vector2i(_v(w[1]))) + Vector2(0, -20)
+			g.cam_f = g.hero.pos - Vector2(640, 380)
 		"estate":    # estate место [готово+готово|-] [строится [доля]] — купить участок с лавкой, часть построек стоит, одна строится
 			for d in g.houses.doors:
 				if d["kind"] == "mine" and d["cell"] == w[1]:

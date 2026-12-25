@@ -84,6 +84,11 @@ static func run(game) -> String:
 	_ok("выложил", S.sell(g, lot) == 2 and g.pantry.is_empty() and lot["shop"]["goods"][-1]["id"] == "h_qovun" and not g.Shop.is_hot(g, lot["shop"]["goods"][-1]))
 	_ok("продал", g.Shop.sell(g, lot, lot["shop"]["goods"].size() - 1) > int(g.CROPS["qovun"]["seed"]))
 	G.tick(g)
+	_ok("цель: дерево", G.now(g)["id"] == "farm:tree" and S.spot(g, "farm:tree") == g.Orchard.seller(g), G.now(g))
+	S.did["tree"] = true
+	G.tick(g)
+	S.did["fruit"] = true
+	G.tick(g)
 	_ok("цели огорода закрыты", S.goals(g).is_empty() and G.now(g)["id"] == "deep", G.now(g))
 	var kept = JSON.parse_string(JSON.stringify(S.data()))
 	S.restore(kept)

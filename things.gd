@@ -16,6 +16,10 @@ const DYES := [Color("b23a35"), Color("1d8280"), Color("7a4a8c"), Color("34669c"
 
 
 static func make(name: String, frame: int) -> Image:
+	if name.substr(1, 1) == "_" and name[0] in ["b", "s", "m"]:      # корзины, семена и плоды сада
+		var crop: Image = preload("res://orchard_art.gd").make(name)
+		if crop != null:
+			return crop
 	match name:
 		"pigeon": return F.rim(_pigeon(frame))
 		"drape": return _drape(frame)

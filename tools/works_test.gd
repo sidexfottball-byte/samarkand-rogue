@@ -34,7 +34,7 @@ static func run(g) -> String:
 	h.pos = tree["pos"] + Vector2(0, 30)
 	for q in 3:
 		ok.call("дерево кончилось рано", tree["kind"] == "use")
-		tree["use"].call(g, tree)
+		K._dig(g, tree)
 	ok.call("дерево", int(Y.bag.get("wood", 0)) == 4 and tree["bare"] and tree["kind"] == "deco", Y.bag)
 	ok.call("помнит пень", K.taken[tree["nid"]] == 5)
 	Y.bag["clay"] = 6

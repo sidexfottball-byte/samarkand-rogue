@@ -93,7 +93,7 @@ static func clean(l) -> Dictionary:
 		if B.FLOORS.has(String(l["floors"][k])) and Land.owns(lot, cell(String(k))):
 			lot["floors"][key(cell(String(k)))] = String(l["floors"][k])
 	for k in l.get("beds", {}):
-		if whole(lot, String(k)) and lot["blocks"][String(k)][0] in ["bed", "arable", "vine"]:
+		if whole(lot, String(k)) and lot["blocks"][String(k)][0] in ["bed", "arable", "vine", "orch"]:
 			lot["beds"][String(k)] = Stead.clean_bed(l["beds"][k])
 	lot["dog"] = clampi(int(l.get("dog", 0)), 0, 3)
 	lot["shop"] = Shop.restore(l.get("shop", null))
@@ -237,6 +237,8 @@ static func _move(g, d: Dictionary, old: Dictionary) -> String:
 		for k in old["blocks"]:
 			for r in B.LIST[old["blocks"][k][0]]["cost"]:
 				gain(g, r, int(B.LIST[old["blocks"][k][0]]["cost"][r]) / 2)
+	for k in old["blocks"]:
+		g.Orchard.saved(old, k)      # деревья выкопал с корнем
 	var fresh_lot := make(d["id"], d["cell"], old["own"])
 	fresh_lot["shop"] = old["shop"]
 	fresh_lot["dog"] = old["dog"]

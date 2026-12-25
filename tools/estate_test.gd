@@ -76,7 +76,7 @@ static func run(g) -> String:
 		Y.res[r] = 200
 	g.smithy.iron = 50
 	g.bank = 5000
-	for id in ["garden", "store", "vines", "pond", "field", "hands", "hall"]:
+	for id in ["garden", "orchard", "store", "vines", "pond", "field", "hands", "hall"]:
 		E.open(g, lot)
 		ok.call("меню " + id, g.Talk.on["opts"].size() <= 6, g.Talk.on["opts"].size())
 		g.Talk.close()
@@ -114,7 +114,7 @@ static func run(g) -> String:
 	g.houses.leave(g, Vector2.INF, true)
 	var other: Dictionary = g.houses.doors.filter(func(q): return q["kind"] == "mine" and q["id"] != lot["id"])[0]
 	g.bank = 5000
-	ok.call("переезд", Y._move(g, other, Y.lots[0]) == "" and Y.lots[0]["id"] == other["id"] and int(Y.lots[0]["lvl"]) == 3 and Y.lots[0]["adds"].size() == 6 and S.slots(Y.lots[0]) == 30)
+	ok.call("переезд", Y._move(g, other, Y.lots[0]) == "" and Y.lots[0]["id"] == other["id"] and int(Y.lots[0]["lvl"]) == 3 and Y.lots[0]["adds"].size() == 7 and S.slots(Y.lots[0]) == 30)
 	# ---- старый двор, построенный своими руками: материал с места стройки возвращается
 	var old: Dictionary = Y.clean({"id": "x", "cell": "home", "blocks": {"9,8": ["stone_wall", 6], "0,0": ["fence", 1]}, "floors": {}})
 	Y.res["stone"] = 0
