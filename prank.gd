@@ -81,6 +81,18 @@ static func other(g, S: Dictionary):
 	return best
 
 
+# кто стоял рядом и ничего не подозревал: до конца начала шутки не поймёт, что происходит. Иначе «лбами» не успеть
+static func mates(g, e) -> Array:
+	return g.enemies.filter(func(b): return not is_same(b, e) and g.Hush.plain(g, b) and b.alert < 0.35 and b.state in ["patrol", "look", "idle"] and b.pos.distance_to(e.pos) < NEAR + 40.0)
+
+
+static func dull(g, b) -> bool:
+	if not g.Hush.on(g):
+		return false
+	var S: Dictionary = g.Hush.S
+	return S.has("mates") and S["end"] == "" and S["t"] < float(S["act"]["lead"]) and S["mates"].any(func(q): return is_same(q, b))
+
+
 # стог или фонтан, на который навёл
 static func soft(g, S: Dictionary, aim: Vector2):
 	var best = null
@@ -242,7 +254,7 @@ static func done(g, S: Dictionary, whole: bool) -> void:
 			e.pos = _rug_to(g, S)
 			e.body_hidden = true
 			var spot: Vector2 = e.pos
-			e.job["draw"] = func(gm, _e): _rug(gm, spot, 0.0, side)
+			e.job["draw"] = func(gm, _e): _rug(gm, spot, 0.0)
 		"boot":
 			e.pos = S["to"]["pos"] + Vector2(0, 4)
 			e.body_hidden = true
@@ -267,16 +279,17 @@ static func _stars(g, at: Vector2, t: float) -> void:
 
 
 static func _rug_to(g, S: Dictionary) -> Vector2:
-	for far: float in [66.0, 44.0]:
-		var p: Vector2 = S["at"] + Vector2(S["side"] * far, 0)
+	for by: Vector2 in [Vector2(34, 46), Vector2(40, 26), Vector2(46, 0)]:
+		var p: Vector2 = S["at"] + by * Vector2(S["side"], 1)
 		if g.Hush._free(g, p):
 			return p
 	return S["at"]
 
 
-static func _rug(g, at: Vector2, turned: float, side: float) -> void:
+# катится к нам: ковёр виден во всю длину, сапоги сбоку
+static func _rug(g, at: Vector2, turned: float) -> void:
 	g.Pix.shadow(g.world, at + Vector2(0, -2), 34.0, 0.4)
-	if not Mob.draw(g.world, "rug", "lie" if turned == 0.0 else "roll", int(turned * 6.0), at + Vector2(0, 6), Vector2(side, 0)):
+	if not Mob.draw(g.world, "rug", "lie" if turned == 0.0 else "roll", int(turned * 6.0), at + Vector2(0, 6), Vector2.DOWN):
 		g.Pix.spr(g.world, "kovyor_roll", at + Vector2(0, 6))
 
 
@@ -334,7 +347,7 @@ static func draw(g, S: Dictionary, e) -> bool:
 				_wait(g, S, e, t, at, face)
 			else:
 				var k := smoothstep(0.42, 1.0, u)
-				_rug(g, at.lerp(_rug_to(g, S), k), k * 2.0, side)
+				_rug(g, at.lerp(_rug_to(g, S), k), k * 2.0)
 		"heads":
 			var b = S["two"]
 			var k := smoothstep(0.0, 0.24, u)

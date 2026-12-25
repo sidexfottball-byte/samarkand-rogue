@@ -189,6 +189,7 @@ static func go(g, e, kind: String, up := 0.0, joke := "") -> bool:
 		S["joke"] = joke
 		S["end"] = ""
 		S["said"] = {}
+		S["mates"] = Prank.mates(g, e)
 		e.body_hidden = true      # пока шутка идёт, для других он ещё живой
 	e.pos = at
 	e.kb = Vector2.ZERO

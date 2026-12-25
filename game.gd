@@ -5880,6 +5880,8 @@ func _update_enemy(e: Enemy, dt: float) -> void:
 		see = 0.0
 	if see > 0.0 and Taken.kin(self, e) and not _crime_now() and e.pos.distance_to(hero.pos) > 40.0:
 		see = 0.0
+	if see > 0.0 and Hush.Prank.dull(self, e):
+		see = 0.0
 	var pact: bool = night.pact(self, e)      # дэв рядом: страже не до вора (night.gd)
 	if pact:
 		if _crime_now():
