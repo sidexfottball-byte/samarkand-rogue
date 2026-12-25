@@ -7,7 +7,7 @@ const B := preload("res://blocks.gd")
 const Way := preload("res://way.gd")
 const TAB := Rect2(898, 74, 152, 30)            # кнопка в шапке карты
 const TOP := 172.0
-const ROW := 38.0
+const ROW := 34.0
 # что: зачем. Где — у материала в estate.gd, у урожая здесь
 const RES := ["wood", "clay", "brick", "stone", "iron"]
 const WHY := {
@@ -18,17 +18,21 @@ const WHY := {
 	"iron": "Оружие и закалка на верстаке",
 	"sabzi": "Плов и шурпа. Корзина в лавке",
 	"piyoz": "Все блюда на кухне. Корзина в лавке",
-	"qovun": "Сытость и вода. В лавке дороже всего",
+	"qovun": "Сытость и вода. Корзина в лавке",
+	"poliz": "Арбуз поит, тыква в самсу. Корзины в лавке",
+	"turp": "Растёт быстро. Корзина в лавке",
+	"tarvuz": "Напоит и накормит. Корзина в лавке самая дорогая",
+	"qovoq": "Самса с тыквой. Лежит дольше всего",
 	"uzum": "Перекус. Корзина в лавке",
 	"un": "Самса, манты и лагман",
 	"meva": "Сытость и вода. Корзины в лавке, из дерева доски"}
-const PLACE := {"wood": "Тополя: махалля, кишлак", "clay": "Берег, мастера", "brick": "Печь, мастера", "stone": "Старое кладбище", "iron": "Подземелье",
-	"sabzi": "Грядка или Базар", "piyoz": "Грядка или Базар", "qovun": "Грядка", "uzum": "Своя лоза", "un": "Своё поле или Базар", "meva": "Деревья в городе, свой сад"}
-const NAME := {"sabzi": "Морковь", "piyoz": "Лук", "qovun": "Дыня", "uzum": "Виноград", "un": "Мука", "meva": "Фрукты"}
-const PIC := {"sabzi": "sabzi", "piyoz": "piyoz", "qovun": "melon", "uzum": "grapes", "meva": "b_olma"}
-const BUILD := {"sabzi": "garden", "piyoz": "garden", "qovun": "garden", "uzum": "vines", "un": "field"}
+const PLACE := {"wood": "Тополя в махалле", "clay": "Берег, мастера", "brick": "Печь, мастера", "stone": "Старое кладбище", "iron": "Подземелье",
+	"sabzi": "Грядка или Базар", "piyoz": "Грядка или Базар", "qovun": "Грядка", "poliz": "Грядка", "uzum": "Своя лоза", "un": "Своё поле или Базар", "meva": "Город и свой сад"}
+const NAME := {"sabzi": "Морковь", "piyoz": "Лук", "qovun": "Дыня", "poliz": "Бахча", "uzum": "Виноград", "un": "Мука", "meva": "Фрукты"}
+const PIC := {"sabzi": "sabzi", "piyoz": "piyoz", "qovun": "melon", "poliz": "b_tarvuz", "uzum": "grapes", "meva": "b_olma"}
+const BUILD := {"sabzi": "garden", "piyoz": "garden", "qovun": "garden", "poliz": "garden", "uzum": "vines", "un": "field"}
 # урожай на своём прилавке: вид → товар
-const GOOD := {"sabzi": "h_sabzi", "piyoz": "h_piyoz", "qovun": "h_qovun", "uzum": "h_uzum", "olma": "h_olma", "orik": "h_orik", "gilos": "h_gilos", "shaftoli": "h_shaftoli", "anor": "h_anor", "tut": "h_tut"}
+const GOOD := {"sabzi": "h_sabzi", "piyoz": "h_piyoz", "qovun": "h_qovun", "turp": "h_turp", "tarvuz": "h_tarvuz", "qovoq": "h_qovoq", "uzum": "h_uzum", "olma": "h_olma", "orik": "h_orik", "gilos": "h_gilos", "shaftoli": "h_shaftoli", "anor": "h_anor", "tut": "h_tut"}
 const LIST := [
 	{"id": "farm:dig", "text": "Добудь материал: сруби тополь", "pay": 20},
 	{"id": "farm:land", "text": "Купи землю с лавкой: на ней будет огород", "pay": 30},
@@ -71,6 +75,8 @@ static func title(id: String) -> String:
 static func have(g, id: String) -> int:
 	if id == "meva":
 		return g.pantry.filter(func(it): return it["id"] in g.Orchard.TREES).size()
+	if id == "poliz":
+		return g.pantry.filter(func(it): return it["id"] in ["turp", "tarvuz", "qovoq"]).size()
 	if id in RES:
 		return g.Yard.have(g, id) + (int(g.smithy.bag) if id == "iron" else int(g.Yard.bag.get(id, 0)))
 	return g.den.have(g, id) if g.INGREDIENTS.has(id) else g.pantry.filter(func(it): return it["id"] == id).size()
@@ -226,12 +232,12 @@ static func helped(g) -> bool:
 # что сказать у грядки
 static func bed_info(g, b: Dictionary, st: String) -> String:
 	if st == "empty":
-		return "созреет через %s · %s" % [g._days(int(g.CROPS[g.seed_pick]["days"])), WHY[g.seed_pick].get_slice(".", 0).to_lower()]
+		return g.Garden.info(g, g.seed_pick)
 	if st == "rot":
 		return "сгнило: два дня без воды"
 	var name: String = String(g.CROPS[b["crop"]]["name"])
 	if st == "ripe":
-		return "%s созрела" % name if b["crop"] != "piyoz" else "Лук созрел"
+		return "%s %s" % [name, "созрел" if b["crop"] in g.Garden.HE else "созрела"]
 	var left: int = int(g.CROPS[b["crop"]]["days"]) - int(b["grow"])
 	if int(b["watered"]) < g.day_n:
 		return "%s сохнет, ещё %s%s" % [name, g._days(left), " · завтра сгниёт" if int(b["dry"]) > 0 else ""]
@@ -343,8 +349,8 @@ static func draw(g, c: CanvasItem) -> void:
 		c.draw_rect(r, Color(0.35, 0.2, 0.1, 0.22 if i == _hot else (0.09 if i % 2 == 0 else 0.04)))
 		if i == RES.size():
 			c.draw_line(r.position - Vector2(0, 2), Vector2(r.end.x, r.position.y - 2), dim, 2.0)
-		pic(c, id, r.position + Vector2(18, 16))
-		var y := r.position.y + 21.0
+		pic(c, id, r.position + Vector2(18, 15))
+		var y := r.position.y + 20.0
 		c.draw_string(f, Vector2(272, y), title(id), HORIZONTAL_ALIGNMENT_LEFT, -1, 17, Color("5a2a20"))
 		c.draw_string(f, Vector2(388, y), str(n), HORIZONTAL_ALIGNMENT_LEFT, -1, 17, Color("2f6a4a") if n > 0 else Color("a8352f"))
 		var from: String = PLACE[id]

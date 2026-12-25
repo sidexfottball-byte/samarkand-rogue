@@ -38,6 +38,9 @@ static func ride(g, dt: float) -> void:
 	if r["how"] == "pet":
 		g.Petting.tick(g, dt)
 		return
+	if r["how"] == "bed":
+		g.Garden.work(g, dt)
+		return
 	if r["how"] == "chop":
 		g.Orchard.work(g, dt)
 		return

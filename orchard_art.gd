@@ -3,7 +3,8 @@ extends RefCounted
 const F := preload("res://fine.gd")
 const Pix := preload("res://pix.gd")
 const HUE := {"olma": ["d8322c", "f0a03c"], "tut": ["5a2450", "8a4a86"], "orik": ["f39a2c", "f7c05a"], "gilos": ["a81430", "dc3050"], "shaftoli": ["f0935c", "ee7462"], "anor": ["c8342c", "e2604a"], "uzum": ["6a3a86", "9a62b0"],
-	"pomidor": ["d83a2a", "ee6a48"], "tarvuz": ["2f7a3c", "6ab050"], "qovoq": ["e08a2a", "f2b050"]}
+	"pomidor": ["d83a2a", "ee6a48"], "tarvuz": ["2f7a3c", "6ab050"], "qovoq": ["e08a2a", "f2b050"],
+	"sabzi": ["ee7a26", "ffa858"], "piyoz": ["a8507a", "c87aa0"], "qovun": ["e4bc3a", "f2d668"], "turp": ["9cc46a", "e8f0d4"], "bugdoy": ["d8a83c", "f0cc62"]}
 
 
 # в things.gd: «b_яблоки» — корзина, «s_яблоки» — мешочек семян, «m_яблоки» — один плод
@@ -39,7 +40,7 @@ static func _ball(i: Image, x: float, y: float, r: float, c: Color, id: String) 
 static func _basket(id: String) -> Image:
 	var i := F.blank(26, 24)
 	var hue: Array = HUE[id]
-	var big := id in ["tarvuz", "qovoq"]
+	var big := id in ["tarvuz", "qovoq", "qovun"]
 	var list := [[8, 9, 4.6], [17, 8, 4.8], [12, 12, 4.4]] if big else ([] if id in ["tut", "gilos", "uzum"] else [[6, 10, 3], [12, 8, 3.2], [18, 9.4, 3], [9, 12.4, 3], [15.4, 12.6, 3]])
 	if list.is_empty():
 		for k in 26:
@@ -75,12 +76,33 @@ static func _pouch(id: String) -> Image:
 
 static func _one(id: String) -> Image:
 	var i := F.blank(12, 12)
-	if id in ["tut", "gilos", "uzum"]:
+	if id == "sabzi":
+		for k in 7:
+			F.box(i, 7 - k / 2 - (3 - k / 2), 3 + k, maxi(1, 6 - k / 2 * 1), 1, Color(HUE[id][k % 2]))
+		F.line(i, Vector2(6, 3), Vector2(9, 0), 1, Color("5a9a3c"))
+	elif id == "bugdoy":
+		F.line(i, Vector2(5, 11), Vector2(5, 3), 1, Color("b88a2c"))
+		for k in 4:
+			F.box(i, 3 + k % 2 * 3, 2 + k * 2, 2, 2, Color(HUE[id][k % 2]))
+	elif id in ["tut", "gilos", "uzum"]:
 		for q in [[4, 5], [7.4, 5.4], [5.6, 7.8]]:
 			_ball(i, q[0], q[1], 2.0, Color(HUE[id][0]), id)
 		F.line(i, Vector2(4, 3), Vector2(6, 1), 1, Color("6a8a3c"))
 	else:
 		_ball(i, 5.5, 6.4, 4.2, Color(HUE[id][0]), id)
+	return i
+
+
+# кучка для клеток кухни: фрукты вперемешку или целая тыква
+static func heap(id: String) -> Image:
+	var i := F.blank(26, 26)
+	if id == "qovoq":
+		preload("res://garden.gd")._melon(i, "qovoq", Vector2(12.5, 15), 9.0)
+		return i
+	for q in [["anor", 8, 11, 5.0], ["olma", 18, 11, 5.2], ["orik", 6, 18, 4.4], ["shaftoli", 19, 18.4, 4.8], ["olma", 12.6, 17, 5.2]]:
+		_ball(i, q[1], q[2], q[3], Color(HUE[q[0]][0]), q[0])
+	for k in 4:
+		F.ell(i, 9 + k * 2.4, 22 + k % 2, 1.6, 1.6, Color("8a1838"))
 	return i
 
 
@@ -98,6 +120,7 @@ static func tool(c: CanvasItem, kind: String, hand: Vector2, ang: float, side: f
 	var shape := []
 	match kind:
 		"axe": shape = [[-4, -4], [-15, -8], [-18, 0], [-15, 9], [-4, 5], [5, 4], [5, -3]]
+		"hoe": shape = [[-3, -5], [-18, -2], [-21, 4], [-17, 9], [-3, 5], [4, 3], [4, -4]]
 		"spade": shape = [[-8, -3], [-8, 8], [-4, 15], [0, 18], [4, 15], [8, 8], [8, -3]]
 		_: shape = [[-20, 6], [-12, -2], [0, -5], [12, -2], [20, 6], [11, 3], [0, 1], [-11, 3]]
 	for q in [[1.18, Color("20202c")], [1.0, Color("7a8698")]]:

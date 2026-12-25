@@ -31,7 +31,7 @@ static func clean_bed(b) -> Dictionary:
 	if not b is Dictionary:
 		return blank()
 	var crop := String(b.get("crop", ""))
-	if not crop in ["", "sabzi", "piyoz", "qovun", "bugdoy", "uzum"] + preload("res://orchard.gd").TREES:
+	if not crop in ["", "bugdoy", "uzum"] + preload("res://garden.gd").ORDER + preload("res://orchard.gd").TREES:
 		return blank()
 	return {"crop": crop, "grow": clampi(int(b.get("grow", 0)), 0, 99), "dry": clampi(int(b.get("dry", 0)), 0, 99), "watered": int(b.get("watered", 0)), "rot": bool(b.get("rot", false))}
 
@@ -288,8 +288,8 @@ static func input(g, dt: float) -> void:
 			g.inp[k] = false
 		return
 	var list := objects(g, lot) if not lot.is_empty() else street
-	near = pick(g, list) if not g.Orchard.on(g) else {}
-	if near.is_empty() and not lot.is_empty():
+	near = pick(g, list) if not g.Orchard.on(g) and not g.Garden.on(g) else {}
+	if near.is_empty() and not lot.is_empty() and not g.Garden.on(g):
 		near = g.Orchard.hole(g, lot)      # пустая земля и саженцы в сумке
 	if near.is_empty():
 		return
@@ -404,7 +404,10 @@ static func use(g, o: Dictionary, alt := false) -> void:
 	g.bank += price
 	var hearts: int = g._up("hp")
 	var before: int = g.bank
+	var how: String = "" if alt else g.Garden.act_of(o)
 	var ok = cb.call()
+	if ok is bool and ok:
+		g.Garden.show(g, lot_here(g), how, o["pos"], g.Garden.fruit(g, o))
 	if busy(g):
 		stand(g, o["pos"])
 	if price > 0 and g.bank == before:       # не вышло: деньги назад
@@ -444,7 +447,7 @@ static func draw_on(g, c: CanvasItem, lot: Dictionary, k: String, at: Vector2, i
 			Art.flame(c, at + Vector2(0, -31), g.time + 3.0, 0.5)
 		"bed":
 			var b := bed(lot, k)
-			Art.crop(c, at, b, g._bed_state(b), g.CROPS, int(b["watered"]) >= g.day_n, g.time)
+			Art.crop(c, at, b, g.Garden.seen(g, at, g._bed_state(b)), g.CROPS, int(b["watered"]) >= g.day_n, g.time)
 		"rack":
 			var o: Dictionary = g.den.kit_rack(g, at)
 			var by_hand: bool = near.get("kind", "") == "kit"

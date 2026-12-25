@@ -151,6 +151,7 @@ static func _all() -> void:
 	for id in O.KIND:
 		O.choice = id
 		O.from = "sap"
+		g.hero.ride = null
 		g.hero.pos = Y.foot(g, spots[i]) + Vector2(-46, -24)
 		g.hero.face = 0.0
 		_tick(1)
@@ -171,6 +172,7 @@ static func _all() -> void:
 	g.day_n = 21
 	g.garden_day = 21
 	bed["watered"] = 20
+	g.hero.ride = null
 	g.hero.pos = Y.foot(g, spots[0]) + Vector2(-40, -10)
 	_tick(1)
 	_ok("просит воды", "полить" in String(g.Stead.near.get("verb", "")), g.Stead.near.get("verb", ""))
@@ -193,6 +195,7 @@ static func _all() -> void:
 	_ok("сад сохраняется", lot["blocks"].values().filter(func(b): return b[0] == "orch").size() == 6 and O.ripe(g, bed) and O.stock("olma", "seed") == 2, [lot["beds"], O.st])
 	Y.rebuild(g)
 	g.pantry = []
+	g.hero.ride = null
 	g.hero.pos = Y.foot(g, spots[0]) + Vector2(-40, -10)
 	_tick(1)
 	g.inp["interact"] = true

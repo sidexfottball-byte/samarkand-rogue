@@ -81,7 +81,9 @@ func _step(line: String) -> void:
 		"kitchen":      # kitchen блюдо — кухня с казаном и продуктами в логове
 			g._plot(["kazan", "tandir", "dastarkhan"])
 			g.larder = {"gosht": 3, "piyoz": 4, "un": 2, "sabzi": 1}
+			g.pantry = [{"id": "qovoq", "day": g.day_n}, {"id": "olma", "day": g.day_n}, {"id": "anor", "day": g.day_n}, {"id": "orik", "day": g.day_n}]
 			g.pause.Bench.look["kazan"] = w[1]
+			g.pause.Bench.look["tandir"] = "qsamsa"
 		"seller":     # seller имя — встать у торговца
 			for p in g.town.props_all:
 				if p["kind"] == "trade" and w[1] in String(p.get("label", "")):
@@ -313,6 +315,16 @@ func _step(line: String) -> void:
 					g.Yard.here(g)["beds"][k] = {"crop": "bugdoy" if id == "arable" else "uzum", "grow": 3, "dry": 0, "watered": g.day_n, "rot": false}
 			g.Yard.Land.hand(g, g.Yard.here(g))
 		"tile": g.hero.pos = g.Yard.foot(g, Vector2i(int(w[1]), int(w[2])))      # tile x y — клетка своего участка
+		"crops":      # crops рост [сухо] — все шесть овощей на грядках своего участка
+			var beds: Array = g.Yard.here(g)["blocks"].keys().filter(func(q): return g.Yard.here(g)["blocks"][q][0] == "bed")
+			g.garden_day = g.day_n
+			for i in beds.size():
+				var id: String = g.Garden.ORDER[i % 6]
+				g.Yard.here(g)["beds"][beds[i]] = {"crop": id, "grow": mini(int(w[1]), int(g.CROPS[id]["days"])), "dry": 0, "watered": g.day_n - (1 if w.size() > 2 else 0), "rot": false}
+		"bench": g.pause.Bench.open(g, w[1], g.hero.pos)      # bench kazan|tandir — раскрыть сетку
+		"basket":      # basket — корзины со своего огорода в запасы
+			for id in g.Garden.ORDER + ["olma", "orik", "gilos"]:
+				g.pantry.append({"id": id, "day": g.day_n})
 		"farm":      # farm — всходы, звери, трофеи и продукты на своём участке
 			var lot: Dictionary = g.Yard.here(g)
 			var i := 0

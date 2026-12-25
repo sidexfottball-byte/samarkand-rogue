@@ -15,7 +15,8 @@ const DECOR := {"divan": ["бордовый диван", 45], "divan_blue": ["б
 const RECIPES := {"plov": {"need": {"ris": 1, "oil": 1, "gosht": 1, "sabzi": 1, "piyoz": 1}, "count": 2, "name": "плов"}, "samsa": {"need": {"un": 1, "gosht": 1, "piyoz": 1}, "count": 3, "name": "самсу"},
 	"shurpa": {"need": {"gosht": 1, "sabzi": 1, "piyoz": 1}, "count": 2, "name": "шурпу"}, "lagman": {"need": {"un": 1, "gosht": 1, "oil": 1, "piyoz": 1}, "count": 2, "name": "лагман"},
 	"manty": {"need": {"un": 1, "gosht": 1, "piyoz": 2}, "count": 3, "name": "манты"}, "shashlik": {"need": {"gosht": 2, "piyoz": 1}, "count": 3, "name": "шашлык"},
-	"baliq": {"need": {"fish": 1, "oil": 1}, "count": 2, "name": "рыбу"}}
+	"baliq": {"need": {"fish": 1, "oil": 1}, "count": 2, "name": "рыбу"},
+	"kompot": {"need": {"meva": 3}, "count": 2, "name": "компот"}, "qsamsa": {"need": {"un": 1, "qovoq": 1, "piyoz": 1}, "count": 3, "name": "самсу с тыквой"}}
 const Pets := preload("res://pets.gd")
 const Mob := preload("res://mob3d.gd")
 var pet_pick := 0
@@ -194,7 +195,7 @@ func _trunk(g) -> Dictionary:
 func have(g, id: String) -> int:
 	var n := int(g.larder.get(id, 0))
 	for it in g.pantry:
-		if it["id"] == id:
+		if g.Garden.same(g, it["id"], id):
 			n += 1
 	return n
 
@@ -226,7 +227,7 @@ func _spend(g, rec: String) -> void:
 				g.larder[id] = int(g.larder[id]) - 1
 			else:
 				for i in g.pantry.size():
-					if g.pantry[i]["id"] == id:
+					if g.Garden.same(g, g.pantry[i]["id"], id):
 						g.pantry.remove_at(i)
 						break
 
@@ -335,8 +336,7 @@ const SHORT := {"hp": "+1 сердце", "quiet": "тише шаги", "speed": 
 
 
 func next_seed(g) -> void:
-	var order := ["sabzi", "piyoz", "qovun"]
-	g.seed_pick = order[(order.find(g.seed_pick) + 1) % 3]
+	g.seed_pick = g.Garden.next(g.seed_pick)
 
 
 # грядка в логове или на своём участке
@@ -347,7 +347,7 @@ func garden_bed(g, b: Dictionary, at: Vector2) -> Dictionary:
 	match st:
 		"empty":
 			o["verb"] = "посадить: " + String(g.CROPS[g.seed_pick]["name"]).to_lower()
-			o["price"] = int(g.CROPS[g.seed_pick]["seed"])
+			o["price"] = g.Garden.cost(g, g.seed_pick)
 			o["done"] = "Посажено"
 		"grow":
 			o["verb"] = "полить" if o["dry"] else "растёт"

@@ -10,10 +10,12 @@ const MEALS := {
 	"manty": {"t": 180.0, "use": "первый удар не ранит"},
 	"shashlik": {"t": 100.0, "use": "бьёшь сильнее"},
 	"baliq": {"t": 0.0, "use": "лечит два сердца"},
+	"kompot": {"t": 0.0, "use": "утоляет жажду и лечит сердце"},
+	"qsamsa": {"t": 120.0, "use": "шаги тише"},
 }
 const PACE := 1.14
-const POT := ["plov", "shurpa", "lagman", "manty", "baliq"]       # варят в казане
-const OVEN := ["samsa", "shashlik"]                      # пекут в тандыре
+const POT := ["plov", "shurpa", "lagman", "manty", "baliq", "kompot"]       # варят в казане
+const OVEN := ["samsa", "qsamsa", "shashlik"]                      # пекут в тандыре
 const MENU := ["shurpa", "lagman", "manty", "shashlik", "plov"]
 static var on := ""
 static var left := 0.0
@@ -63,6 +65,11 @@ static func thrift() -> float:
 
 static func pace() -> float:
 	return PACE if has("lagman") else 1.0
+
+
+# самса с тыквой: шаги тише
+static func hush() -> float:
+	return 0.7 if has("qsamsa") else 1.0
 
 
 static func power() -> int:
@@ -150,6 +157,8 @@ static func art(name: String) -> Image:
 		"lagman": return F.rim(_lagman())
 		"manty": return F.rim(_manty())
 		"shashlik": return F.rim(_shashlik())
+		"kompot": return F.rim(_kompot())
+		"qsamsa": return F.rim(_qsamsa())
 	return null
 
 
@@ -186,6 +195,48 @@ static func _shurpa() -> Image:
 	F.px(i, 15, 7, Color("ffa45a"))
 	for q: Vector2i in [Vector2i(5, 7), Vector2i(10, 8), Vector2i(22, 7), Vector2i(17, 5), Vector2i(13, 8), Vector2i(23, 5)]:
 		F.px(i, q.x, q.y, Color("4f9a3a"))
+	return i
+
+
+# компот: расписной кувшинчик и пиала с ягодами
+static func _kompot() -> Image:
+	var i := F.blank(30, 24)
+	F.ell(i, 9.5, 14.5, 7.6, 7.6, Color("1f6f86"))
+	F.ell(i, 8.8, 13.6, 6.6, 6.4, Color("2f98a8"))
+	F.ell(i, 6.8, 11.2, 2.0, 2.4, Color("9fe0e4"))
+	F.box(i, 6, 3, 7, 6, Color("2a8496"))
+	F.box(i, 5, 2, 9, 2, Color("6cc4cc"))
+	F.box(i, 2, 14, 15, 2, Color("f0e6cc"))
+	for x in range(3, 17, 3):
+		F.px(i, x, 14, Color("c8482e"))
+	F.line(i, Vector2(14, 5), Vector2(17, 9), 1, Color("1f6f86")); F.line(i, Vector2(17, 9), Vector2(15, 13), 1, Color("1f6f86"))
+	for y in range(15, 23):
+		var w := 7.0 - (y - 15) * 0.5
+		for x in range(roundi(22 - w), roundi(22 + w) + 1):
+			F.px(i, x, y, F.tone(Color("efe6d2"), 0.1 - 0.3 * absf(x - 20.0) / 8.0))
+	F.box(i, 17, 18, 10, 1, Color("2b62a0"))
+	F.ell(i, 22, 15, 7.0, 2.6, Color("fffaf0"))
+	F.ell(i, 22, 15.2, 6.0, 1.9, Color("b8283c"))
+	F.ell(i, 20.4, 14.8, 2.6, 0.9, Color("e0526a"))
+	F.ell(i, 24, 14.6, 1.5, 1.2, Color("f0a03c"))
+	F.ell(i, 19.4, 15.6, 1.2, 1.0, Color("7a1428"))
+	return i
+
+
+# самса с тыквой: два румяных пирожка, один надломлен
+static func _qsamsa() -> Image:
+	var i := _plate()
+	for q: Vector2 in [Vector2(10, 8), Vector2(22, 9)]:
+		for y in 11:
+			var w := 1.0 + y * 0.72
+			for x in range(roundi(q.x - w), roundi(q.x + w) + 1):
+				F.px(i, x, int(q.y) - 6 + y, F.tone(Color("d8923c"), 0.2 - y * 0.035 - absf(x - q.x + 2.0) * 0.02))
+		for k: Vector2 in [Vector2(-2, -1), Vector2(2, 0), Vector2(0, 2), Vector2(-4, 3), Vector2(4, 3)]:
+			F.px(i, int(q.x + k.x), int(q.y + k.y), Color("fff0c0"))
+		F.box(i, int(q.x) - 1, int(q.y) - 6, 3, 1, Color("a85a22"))
+	F.box(i, 23, 9, 6, 5, Color("f08a24"))
+	F.box(i, 24, 9, 4, 2, Color("ffc060"))
+	F.box(i, 23, 13, 6, 1, Color("c05e14"))
 	return i
 
 

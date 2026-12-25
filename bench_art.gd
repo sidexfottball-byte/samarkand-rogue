@@ -7,7 +7,7 @@ static var kept := {}
 
 static func icon(c: CanvasItem, id: String, mid: Vector2, s := 2, tint := Color.WHITE) -> void:
 	if not kept.has(id):
-		var i: Image = preload("res://fishing.gd").raw("fish_sazan") if id == "fish" else _make(id)
+		var i: Image = preload("res://fishing.gd").raw("fish_sazan") if id == "fish" else (preload("res://orchard_art.gd").heap(id) if id in ["meva", "qovoq"] else _make(id))
 		kept[id] = ImageTexture.create_from_image(F.rim(i)) if i != null else null
 	var t = kept[id]
 	if t == null:

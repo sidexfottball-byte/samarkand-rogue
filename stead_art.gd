@@ -246,6 +246,14 @@ static func plant(crop: String, stage: int) -> Image:
 				var t := (k - (1 + stage) * 0.5)
 				F.line(i, Vector2(6, 13), Vector2(6 + t * 2.2, 11 - stage * 2.4 + absf(t)), 1, F.tone(leaf, 0.12 - 0.08 * (k % 2)))
 				F.px(i, int(6 + t * 2.2) + 1, int(11 - stage * 2.4 + absf(t)) + 1, F.tone(leaf, 0.24))
+		"turp":
+			if stage == 3:
+				F.ell(i, 6, 14, 3.2, 3.0, Color("e8f0d4"))
+				F.ell(i, 6, 12.8, 3.0, 1.8, Color("8ec25a"))
+				F.px(i, 5, 13, Color.WHITE)
+			for k in 2 + stage:
+				var t := (k - (1 + stage) * 0.5)
+				F.line(i, Vector2(6, 12), Vector2(6 + t * 1.9, 9 - stage * 2.0 + absf(t)), 2 if stage > 1 else 1, F.tone(Color("4f9440"), 0.14 - 0.1 * (k % 2)))
 		"piyoz":
 			if stage == 3:
 				F.ell(i, 6, 14.5, 3.0, 2.6, Color("b8485c"))
@@ -286,8 +294,11 @@ static func crop(c: CanvasItem, at: Vector2, b: Dictionary, state: String, crops
 		return
 	var frac := float(b["grow"]) / float(crops[b["crop"]]["days"])
 	var stage := 3 if state == "ripe" else (2 if frac >= 0.5 else (1 if int(b["grow"]) > 0 else 0))
-	var tex := _t("%s%d" % [b["crop"], stage], func(): return F.rim(plant(b["crop"], stage)))
-	for k in 6:
+	var Garden = load("res://garden.gd")
+	if b["crop"] in Garden.MELONS:
+		Garden.patch(c, b["crop"], stage, at, sin(t * 1.3 + at.x * 0.05) * 0.5)
+	for k in 6 if not b["crop"] in Garden.MELONS else 0:
+		var tex := _t("%s%d" % [b["crop"], stage], func(): return F.rim(plant(b["crop"], stage)))
 		var p := at + Vector2(-15 + k % 3 * 15, -25 + k / 3 * 21)
 		var sway := sin(t * 1.6 + p.x * 0.05 + k) * (0.6 if stage > 0 else 0.0)
 		var s: Vector2 = tex.get_size() * K

@@ -51,6 +51,7 @@ static func run(g) -> String:
 		for k in ["interact", "attack", "left_click", "throw", "steal2", "cover", "build"]:
 			g.inp[k] = false
 		g.inp["move"] = Vector2.ZERO
+		h.ride = null
 	# подойти к детали и посмотреть, что под рукой
 	var by := func(id: String, off := Vector2(0, 22), n := 0) -> Dictionary:
 		var ks: Array = lot["blocks"].keys().filter(func(k): return lot["blocks"][k][0] == id)

@@ -22,6 +22,7 @@ const PLANS := {
 }
 const STEPS := [["...", "i*i", "..."], [".i.", "i*i", ".i."], ["iii", ".*.", "iii"]]      # закалка и броня: 2, 4, 6 железа
 const LETTER := {"i": "iron", "w": "wood", "s": "stone"}
+const KITCHEN := {"meva": ["Фрукты", "Фрукты: собери с любого дерева, подойдут всякие"], "qovoq": ["Тыква", "Тыква: вырасти на грядке. Семена меняешь правой кнопкой"]}
 const GAP := ["", "", "", "", "", "", "", "", ""]
 const TITLES := {"anvil": "НАКОВАЛЬНЯ", "horn": "ГОРН", "kazan": "КАЗАН", "tandir": "ТАНДЫР"}
 const BOX := Rect2(90, 54, 1100, 612)
@@ -145,7 +146,7 @@ static func torn(g) -> Array:
 static func stock(g) -> Array:
 	match kind:
 		"kazan", "tandir":
-			return g.INGREDIENTS.keys() + ["fish"]
+			return g.INGREDIENTS.keys() + ["fish"] + KITCHEN.keys()
 		"horn":
 			return junk(g).map(func(q): return q["key"]) + torn(g).map(func(id): return "c:" + id) + ["iron"]
 	var out := ["iron", "wood", "stone"]
@@ -158,7 +159,7 @@ static func stock(g) -> Array:
 static func have(g, id: String) -> int:
 	if ":" in id:
 		return 1
-	return g.den.have(g, id) if g.INGREDIENTS.has(id) or id == "fish" else g.Yard.have(g, id)
+	return g.den.have(g, id) if g.INGREDIENTS.has(id) or id == "fish" or KITCHEN.has(id) else g.Yard.have(g, id)
 
 
 # сколько ещё не разложено
@@ -178,6 +179,8 @@ static func title(g, id: String) -> String:
 		return g.runes.title(g, id.substr(2))
 	if id == "fish":
 		return "Рыба"
+	if KITCHEN.has(id):
+		return KITCHEN[id][0]
 	if g.INGREDIENTS.has(id):
 		return g.INGREDIENTS[id][0]
 	var s: String = B.RES[id]
@@ -191,6 +194,8 @@ static func where(g, id: String) -> String:
 		return "%s: %s" % [title(g, id), String(Estate.FROM[id][0]).to_lower()]
 	if id == "fish":
 		return "Сазан: поймай у воды. Камень с удочкой есть у мастеров, в Кишлаке и в ущелье Сиаб"
+	if KITCHEN.has(id):
+		return KITCHEN[id][1]
 	if id in ["sabzi", "piyoz"]:
 		return "%s: купи на Базаре или вырасти на грядке" % title(g, id)
 	return "%s: купи на Базаре" % title(g, id)
