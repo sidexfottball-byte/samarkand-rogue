@@ -349,7 +349,7 @@ static func _man(g, e, q: Array, at: Vector2) -> void:
 	var down: bool = q[0] == "die"
 	if not down:
 		g.Pix.shadow(g.world, at + Vector2(0, -3), 22.0, 0.5)
-	g._spr_rig(_style(e), e.face if not on(g) or not is_same(S["e"], e) else _face(S["side"]), q[0], q[1], at + Vector2(0, 8 if down else 0))
+	g._spr_rig(Prank.dressed(g, _style(e), Prank.tail(S) if on(g) and is_same(S["e"], e) else "", q[0]), e.face if not on(g) or not is_same(S["e"], e) else _face(S["side"]), q[0], q[1], at + Vector2(0, 8 if down else 0))
 
 
 static func _draw_prey(g, e) -> void:

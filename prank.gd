@@ -266,36 +266,33 @@ static func _rug_to(g, S: Dictionary) -> Vector2:
 	return S["at"]
 
 
-static func _rug(g, at: Vector2, _turned: float, _side: float) -> void:
+static func _rug(g, at: Vector2, turned: float, side: float) -> void:
 	g.Pix.shadow(g.world, at + Vector2(0, -2), 34.0, 0.4)
-	g.Pix.spr(g.world, "kovyor_roll", at + Vector2(0, 6))
+	if not Mob.draw(g.world, "rug", "lie" if turned == 0.0 else "roll", int(turned * 6.0), at + Vector2(0, 6), Vector2(side, 0)):
+		g.Pix.spr(g.world, "kovyor_roll", at + Vector2(0, 6))
 
 
 static func _arc(a: Vector2, b: Vector2, k: float, high: float) -> Vector2:
 	return a.lerp(b, k) - Vector2(0, 4.0 * k * (1.0 - k) * high)
 
 
-# где лежит на голове то, что надели в начале
-static func _worn(g, S: Dictionary, at: Vector2, _q: Array) -> void:
-	var p := (at + HEAD).round()
-	if S["joke"] == "cap":
-		g.world.draw_rect(Rect2(p + Vector2(-15, -7), Vector2(30, 12)), Color("20192c"))
-		g.world.draw_rect(Rect2(p + Vector2(-13.5, -6), Vector2(27, 9)), Color("e8dcc0"))
-	elif S["joke"] == "bag":
-		g.world.draw_rect(Rect2(p + Vector2(-18, -22), Vector2(36, 38)), Color("20192c"))
-		g.world.draw_rect(Rect2(p + Vector2(-16.5, -20), Vector2(33, 35)), Color("b8925a"))
+# чем закрыта голова после начала: хвост к имени картинки (art/people/guard_sack)
+static func tail(S: Dictionary) -> String:
+	return {"cap": "_blind", "bag": "_sack"}.get(S.get("joke", ""), "") if S["t"] > 0.2 else ""
 
 
-static func _basin(g, at: Vector2) -> void:
-	g.world.draw_rect(Rect2(at + Vector2(-20, -10), Vector2(40, 18)), Color("20192c"))
-	g.world.draw_rect(Rect2(at + Vector2(-18, -9), Vector2(36, 15)), Color("d08a3c"))
+# с головой в мешке или под тазом сняты не все люди и не все движения
+static func dressed(g, style: String, end: String, anim: String) -> String:
+	var H = g.Pix.Hero3D
+	var who := style + end
+	return who if end != "" and H.on and H.Crowd.HAND.has(who) and H.Crowd.HAND[who].has(anim.trim_prefix("smooth_")) else style
 
 
-static func _man(g, e, anim: String, f: int, at: Vector2, face: float, shade := true) -> void:
+static func _man(g, e, anim: String, f: int, at: Vector2, face: float, shade := true, end := "") -> void:
 	var down := anim == "die"
 	if shade and not down:
 		g.Pix.shadow(g.world, at + Vector2(0, -3), 22.0, 0.5)
-	g._spr_rig(g.Hush._style(e), face, anim, f, at + Vector2(0, 8 if down else 0))
+	g._spr_rig(dressed(g, g.Hush._style(e), end, anim), face, anim, f, at + Vector2(0, 8 if down else 0))
 
 
 # жертва. true: нарисовано здесь
@@ -317,18 +314,19 @@ static func draw(g, S: Dictionary, e) -> bool:
 				_wait(g, S, e, t, at, face)
 			elif u < 1.05:
 				var way := Vector2(roundf(sin(u * 11.0) * 5.0), 0)
-				_man(g, e, "teeter", int(u * 12.0), at + way, face)
-				_basin(g, at + way + HEAD + Vector2(0, -8))
+				_man(g, e, "teeter", int(u * 12.0), at + way, face, true, "_basin")
 				_stars(g, at + way + HEAD + Vector2(0, -28), u)
 			else:
 				var n := 1 if u < 1.15 else 2
 				_man(g, e, "die", n, at + Vector2(side * LIE * (0.5 if n == 1 else 1.0), 0), face)
+				var k := (u - 1.05) / 0.3      # таз отлетает в сторону
+				Mob.draw(g.world, "taz", "hold", int(k * 9.0), _arc(at + Vector2(0, -60), at + Vector2(-side * 34.0, 10), k, 14.0), Vector2(side, 0))
 		"rug":
 			if u < 0.3:
 				_wait(g, S, e, t, at, face)
 			else:
 				var k := smoothstep(0.42, 1.0, u)
-				_rug(g, at.lerp(_rug_to(g, S), k), k * 3.0 * side, side)
+				_rug(g, at.lerp(_rug_to(g, S), k), k * 2.0, side)
 		"heads":
 			var b = S["two"]
 			var k := smoothstep(0.0, 0.24, u)
@@ -339,8 +337,7 @@ static func draw(g, S: Dictionary, e) -> bool:
 			var fb: float = g.Hush._face(-side)
 			if u < 0.72:
 				var q := "hush_held" if u < 0.36 else "teeter"
-				_man(g, e, q, int(u * 14.0) % 7, pa, fa)
-				_worn(g, S, pa, [q, 0])
+				_man(g, e, q, int(u * 14.0) % 7, pa, fa, true, tail(S))
 				_man(g, b, q, int(u * 14.0 + 2.0) % 7, pb, fb)
 				if u > 0.36:
 					_stars(g, at + HEAD + Vector2(0, -26), u)
@@ -357,7 +354,7 @@ static func draw(g, S: Dictionary, e) -> bool:
 				var to: Vector2 = S["to"]["pos"] + Vector2(0, -12)
 				var p := _arc(at, to, k, 78.0)
 				g.Pix.shadow(g.world, at.lerp(to, k), 18.0, 0.35)
-				_man(g, e, "smooth_hush_limp" if k > 0.5 else "hurt", 12 if k > 0.5 else 0, p, g.Hush._face(signf(to.x - at.x)), false)
+				_man(g, e, "smooth_hush_limp" if k > 0.5 else "hurt", 12 if k > 0.5 else 0, p, g.Hush._face(signf(to.x - at.x)), false, tail(S))
 		"mule":
 			_donkey(g, S, u, at, side)
 			if u < 0.62:
@@ -365,7 +362,7 @@ static func draw(g, S: Dictionary, e) -> bool:
 			elif u < 1.12:
 				var k := (u - 0.62) / 0.5
 				g.Pix.shadow(g.world, at.lerp(S["fly"], k), 18.0, 0.35)
-				_man(g, e, "hurt" if k < 0.5 else "smooth_hush_limp", 1 if k < 0.5 else 14, _arc(at, S["fly"], k, 92.0), face, false)
+				_man(g, e, "hurt" if k < 0.5 else "smooth_hush_limp", 1 if k < 0.5 else 14, _arc(at, S["fly"], k, 92.0), face, false, tail(S))
 			else:
 				_man(g, e, "die", 1 if u < 1.2 else 2, S["fly"], g.Hush._face(-side))
 	return true
@@ -374,8 +371,7 @@ static func draw(g, S: Dictionary, e) -> bool:
 # стоит и ждёт конца шутки: у каждого начала по-своему
 static func _wait(g, S: Dictionary, e, t: float, at: Vector2, face: float) -> void:
 	var q: Array = {"cap": ["teeter", int(t * 12.0)], "bag": ["teeter", int(t * 12.0)], "tap": ["search", int(t * 5.0) % 2], "trip": ["smooth_hush_limp", 17]}[S["joke"]]
-	_man(g, e, q[0], q[1], at, face)
-	_worn(g, S, at, q)
+	_man(g, e, q[0], q[1], at, face, true, tail(S))
 
 
 static func _start(g, S: Dictionary, e, t: float, at: Vector2, side: float, face: float) -> void:
@@ -385,8 +381,7 @@ static func _start(g, S: Dictionary, e, t: float, at: Vector2, side: float, face
 				_man(g, e, "breathe", 0, at, face)
 				return
 			var p := at + Vector2(roundf(sin(t * 9.0) * 7.0), 0)
-			_man(g, e, "teeter", int(t * 12.0), p, face)
-			_worn(g, S, p, ["teeter", int(t * 12.0)])
+			_man(g, e, "teeter", int(t * 12.0), p, face, true, "_blind")
 		"tap":
 			if t < 0.3:
 				_man(g, e, "breathe", 0, at, face)
@@ -400,8 +395,7 @@ static func _start(g, S: Dictionary, e, t: float, at: Vector2, side: float, face
 			var a := k * TAU * 1.5
 			var r := sin(k * PI)
 			var p := at + Vector2(side * (14.0 + 12.0 * -cos(a)) * r, sin(a) * 11.0 * r)
-			_man(g, e, "dash", int(t * 20.0), p, side_face(sin(a) >= 0.0, side))
-			_worn(g, S, p, ["dash", int(t * 20.0)])
+			_man(g, e, "dash", int(t * 20.0), p, side_face(sin(a) >= 0.0, side), true, "_sack")
 		"trip":
 			if t < 0.18:
 				_man(g, e, "breathe", 0, at, face)
@@ -421,10 +415,8 @@ static func _donkey(g, S: Dictionary, u: float, at: Vector2, side: float) -> voi
 	if u < 0.36:
 		Mob.draw(g.world, "donkey", "walk", int(u * 26.0), x, -away)
 	elif u < 0.98:
-		if Mob.strip("donkey", "kick") != null:
-			Mob.draw(g.world, "donkey", "kick", int((u - 0.44) / 0.5 * 8.0), x, away, Color.WHITE, false)
-		else:
-			Mob.draw(g.world, "donkey", "idle", 0, x + Vector2(0, -8.0 * sin(clampf((u - 0.5) / 0.3, 0.0, 1.0) * PI)), away)
+		if not Mob.draw(g.world, "donkey", "kick", int((u - 0.44) / 0.06), x, away, Color.WHITE, false):
+			Mob.draw(g.world, "donkey", "idle", 0, x, away)
 	else:
 		Mob.draw(g.world, "donkey", "walk", int(u * 26.0), x, away)
 
@@ -435,5 +427,5 @@ static func over(g, S: Dictionary, style: String, q: Array, at: Vector2) -> bool
 		return true
 	if S["end"] == "basin" and S["t"] - float(S["act"]["lead"]) < 0.34:
 		var a: float = lerpf(-1.9, 0.2, smoothstep(0.2, 0.34, S["t"] - float(S["act"]["lead"])))
-		_basin(g, g._hand(style, q[0], q[1], g.hero.face, at) + Vector2(cos(a) * S["side"], sin(a)) * 18.0)
+		Mob.draw(g.world, "taz", "hold", 1 if a < -0.6 else 2, g._hand(style, q[0], q[1], g.hero.face, at) + Vector2(cos(a) * S["side"] * 10.0, sin(a) * 6.0 + 12.0), Vector2(S["side"], 0))
 	return S["end"] != ""
