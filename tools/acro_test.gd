@@ -56,6 +56,45 @@ static func bars(game, goal: float, most := 2400) -> bool:
 	return false
 
 
+# со столба на верный островок (знак y) и дальше на пол
+static func poles(game, x0: int, most := 2400) -> bool:
+	g = game
+	V = g.Vaults
+	var goals := [[Vector2(10.0, 3.0), Vector2(10.6, 3.4)], [Vector2(18.0, 6.0), Vector2(18.5, 5.5)]]
+	for q in goals:
+		var want: Vector2 = V.at(g, x0 + q[0].x, q[0].y)
+		var next: Vector2 = V.at(g, x0 + q[1].x, q[1].y)
+		var ok := false
+		for k in most:
+			var h = g.hero
+			g.inp["wall"] = true
+			g.inp["move"] = Vector2.RIGHT
+			if g.Acro.on(h) and h.ride.get("good", false) and h.ride["mark"]["at"].distance_to(want) < 62.0:
+				g.inp["wall"] = false
+			_tick()
+			if h.ride == null and h.roll_t <= 0.0 and h.pos.distance_to(want) < 70.0:
+				ok = true
+				break
+		if not ok:
+			return false
+		g.inp["wall"] = false
+		for k in 60:
+			g.inp["move"] = g.hero.pos.direction_to(next)
+			_tick()
+			if g.hero.pos.distance_to(next) < 5.0:
+				break
+	# последний прыжок Пробелом
+	g.inp["move"] = Vector2.RIGHT
+	for k in 60:
+		_tick()
+		if g.parkour.at(g.hero.pos + Vector2(18, 0)):
+			break
+	g.inp["roll"] = true
+	_tick(50)
+	_still()
+	return _loc().x > x0 + 21.5 and g.hero.hp == 6
+
+
 static func _start(key: String, room: String) -> int:
 	V.go(g, key, g.hero.pos)
 	var k: int = V.SETS[key]["rooms"].find(room)
@@ -134,6 +173,43 @@ static func _swing() -> void:
 	_tick(3)
 
 
+static func _pole() -> void:
+	var h = g.hero
+	var x0 := _start("registan", "poles")
+	var S = g.Acro.Pole
+	_ok("столбы", S.list.size() == 2, S.list.size())
+	g.inp["move"] = Vector2.RIGHT
+	g.inp["wall"] = true
+	for k in 200:
+		_tick()
+		if g.Acro.on(h):
+			break
+	_ok("обхватил", g.Acro.on(h) and h.ride["what"] == "pole", h.pos / 48.0)
+	var seen := {}
+	var looks := {}
+	for k in 300:
+		_tick()
+		seen[str(h.ride["mark"]["ok"])] = true
+		looks["%d %d" % [S.pose(h)[1], posmod(roundi(h.face / (PI / 4.0)), 8)]] = true
+	_ok("кружит", g.Acro.on(h) and h.hp == 6 and looks.size() > 30, looks.size())
+	_ok("не всюду", seen.has("hole") and seen.has("firm"), seen)
+	# ложный островок уходит из-под ног
+	var trap: Vector2 = V.at(g, x0 + 10.0, 6.0)
+	for k in 300:
+		if h.ride["good"] and h.ride["mark"]["at"].distance_to(trap) < 40.0:
+			break
+		_tick()
+	_still()
+	_tick(120)
+	_ok("ложный", h.hp == 5 and not g.parkour.at(h.pos), [h.hp, _loc() - Vector2(x0, 0)])
+	_tick(260)
+	h.hp = 6
+	h.pos = V.at(g, x0 + 0.7, 4.5)
+	_ok("прошёл столбы", poles(g, x0), [_loc() - Vector2(x0, 0), h.hp])
+	g.houses.leave(g)
+	_tick(3)
+
+
 static func run(game) -> String:
 	g = game
 	V = g.Vaults
@@ -152,5 +228,6 @@ static func run(game) -> String:
 	seed(5)
 	g.hero.pets = []
 	_swing()
+	_pole()
 	V.restore(null)
 	return "ONLY acro ok=%s %s" % [bad.is_empty(), JSON.stringify(bad)]

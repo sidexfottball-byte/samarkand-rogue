@@ -93,6 +93,10 @@ static func caught(g, w: Dictionary) -> bool:
 	return true
 
 
+static func eye(h) -> Vector2:
+	return h.ride["b"]["home"]
+
+
 static func _place(h) -> void:
 	var r: Dictionary = h.ride
 	h.pos = r["b"]["at"] + r["dir"] * LONG * sin(r["a"])
@@ -264,6 +268,6 @@ static func draw_high(g, c: CanvasItem) -> void:
 	elif not g.Acro.learned("swing") and h.ride == null and h.roll_t <= 0.0:
 		for b in list:
 			var v: Vector2 = b["at"] - h.pos
-			if v.length() < 330.0 and v.length() > NEAR and v.x * cos(h.face) >= 0.0 and g.Vaults._room_of(int((b["at"].x - g.Vaults.at(g, 0, 0).x) / TS)) == g.Vaults.run["room"]:
+			if v.length() < 330.0 and v.length() > NEAR and v.x * cos(h.face) >= 0.0 and g.Acro.here(g, b["at"]):
 				g.Acro.mouse(g, c, b["at"] + Vector2(0, 40), "держи: схватишься")
 				return

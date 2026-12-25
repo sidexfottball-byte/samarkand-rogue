@@ -5,6 +5,8 @@ extends RefCounted
 const TS := 48.0
 const Pix := preload("res://pix.gd")
 const Swing := preload("res://swing.gd")
+const Pole := preload("res://pole.gd")
+const KINDS := {"swing": Swing, "pole": Pole}
 const LEARN := 3                      # столько раз вышло — подсказки больше не нужны
 const GOLD := Color("ffd76a")
 const GREY := Color("b8b0a4")
@@ -20,7 +22,8 @@ static func restore(d) -> void:
 
 
 static func clear() -> void:
-	Swing.list = []
+	for k in KINDS:
+		KINDS[k].list = []
 
 
 static func on(h) -> bool:
@@ -29,11 +32,11 @@ static func on(h) -> bool:
 
 # куда смотрит камера: качается вор, а не весь мир
 static func eye(h) -> Vector2:
-	return h.ride[{"swing": "b"}[h.ride["what"]]]["at"] if on(h) else h.pos
+	return of(h).eye(h) if on(h) else h.pos
 
 
 static func of(h):
-	return {"swing": Swing}[h.ride["what"]]
+	return KINDS[h.ride["what"]]
 
 
 static func learned(what: String) -> bool:
@@ -48,7 +51,7 @@ static func well(what: String) -> void:
 static func tick(g) -> bool:
 	if on(g.hero):
 		return true
-	return Swing.tick(g)
+	return KINDS.values().any(func(k): return k.tick(g))
 
 
 # вор на снасти. Зовёт tricks.ride
@@ -90,7 +93,7 @@ static func _aloft(h) -> void:
 
 
 static func caught(g, w: Dictionary) -> bool:
-	return {"swing": Swing}[w["acro"]].caught(g, w)
+	return KINDS[w["acro"]].caught(g, w)
 
 
 # отпустил: полёт на d в сторону dir. Чуть не достал до края — повиснет на нём руками
@@ -119,12 +122,20 @@ static func settle(g, from: Vector2, dir: Vector2, to: Vector2) -> Dictionary:
 		for s in [1.0, -1.0]:
 			var p: Vector2 = to + dir * d * s
 			if not V._hole(g, p) and not V._solid(g, p):
+				var mid := (p / TS).floor() * TS + Vector2(TS, TS) * 0.5      # не на самую кромку
+				if [Vector2.LEFT, Vector2.RIGHT, Vector2.UP, Vector2.DOWN].any(func(n): return V._hole(g, p + n * 20.0)) and not V._solid(g, mid):
+					p = p.lerp(mid, 0.8)
 				return {"ok": "firm", "at": p}
 	for d in [40.0, 50.0, 60.0]:
 		var p: Vector2 = to + dir * d
 		if not V._hole(g, p) and not V._solid(g, p):
 			return {"ok": "lip", "at": p - dir * 32.0, "lip": p}
 	return {"ok": "hole", "at": to}
+
+
+# в этой ли комнате лаза
+static func here(g, p: Vector2) -> bool:
+	return g.Vaults._room_of(int((p.x - g.Vaults.at(g, 0, 0).x) / TS)) == g.Vaults.run["room"]
 
 
 # ---------- рисунок ----------
@@ -175,4 +186,5 @@ static func mouse(g, c: CanvasItem, at: Vector2, word: String, lit := true) -> v
 
 
 static func draw_high(g, c: CanvasItem) -> void:
-	Swing.draw_high(g, c)
+	for k in KINDS:
+		KINDS[k].draw_high(g, c)
