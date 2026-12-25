@@ -3400,7 +3400,10 @@ func _ring_bell() -> void:
 			e.look_t = 4.0
 			e.path_goal = Vector2i(-1, -1)
 	for k in 2:
-		var ne := _enemy("guard", lvl.bell_pos.x, lvl.bell_pos.y + k * 0.9, [])
+		var post: Vector2 = lvl.bell_pos + Vector2(0, k * 0.9)
+		if _blocked(post * TS, 13.0) and not _blocked((lvl.bell_pos - Vector2(0, 0.9 * k + 0.4)) * TS, 13.0):
+			post = lvl.bell_pos - Vector2(0, 0.9 * k + 0.4)      # порог дома: за спиной первого уже стена
+		var ne := _enemy("guard", post.x, post.y, [])
 		ne.state = "chase"
 		ne.alert = 1.0
 		ne.last_seen = hero.pos
@@ -3595,6 +3598,34 @@ func _prop_pen(p: Vector2, r: float) -> float:
 	return worst
 
 
+# стена не пускает. Кого уже вдавило в угол (рывок, толчок), того выпускает: шаг наружу всегда можно
+func _walled(from: Vector2, to: Vector2, r: float) -> bool:
+	if not _blocked(to, r):
+		return false
+	if not _blocked(from, r):
+		return true
+	return to == from or _wall_pen(to, r) > _wall_pen(from, r) - 0.001
+
+
+# ни вверх, ни вниз, ни вбок не шагнуть
+func _wedged(p: Vector2, r: float, step: float) -> bool:
+	var pen := _prop_pen(p, r) + 0.001
+	for v: Vector2 in [Vector2.UP, Vector2.DOWN, Vector2.LEFT, Vector2.RIGHT]:
+		if not _walled(p, p + v * step, r) and _prop_pen(p + v * step, r) <= pen:
+			return false
+	return true
+
+
+# насколько круг вошёл в стены вокруг
+func _wall_pen(p: Vector2, r: float) -> float:
+	var sum := 0.0
+	for ty in range(floori((p.y - r) / TS), floori((p.y + r) / TS) + 1):
+		for tx in range(floori((p.x - r) / TS), floori((p.x + r) / TS) + 1):
+			if not lvl.is_floor(tx, ty):
+				sum += minf(minf(p.x + r - tx * TS, (tx + 1) * TS - p.x + r), minf(p.y + r - ty * TS, (ty + 1) * TS - p.y + r))
+	return sum
+
+
 # движение по осям: шаг принимается, только если не упирается в стену
 # и не вдавливается глубже в предмет (никаких выталкиваний и рывков)
 func _slide(p: Vector2, d: Vector2, r: float) -> Vector2:
@@ -3602,13 +3633,20 @@ func _slide(p: Vector2, d: Vector2, r: float) -> Vector2:
 	var np := p + Vector2(d.x, 0.0)
 	var pen1 := _prop_pen(np, r)
 	var edge := not parkour.tiles.is_empty() and not parkour.at(p)      # край провала держит
-	if _blocked(np, r) or pen1 > base_pen + 0.001 or edge and parkour.at(np):
+	if _walled(p, np, r) or pen1 > base_pen + 0.001 or edge and parkour.at(np):
 		np.x = p.x
 		pen1 = base_pen
 	var np2 := np + Vector2(0.0, d.y)
-	if _blocked(np2, r) or _prop_pen(np2, r) > pen1 + 0.001 or edge and parkour.at(np2):
+	if _walled(np, np2, r) or _prop_pen(np2, r) > pen1 + 0.001 or edge and parkour.at(np2):
 		np2.y = np.y
+	if np2 == p and d.length_squared() > 0.01 and _wedged(p, r, d.length()):
+		# зажат между прилавками со всех сторон: наискось проход есть, им и вошёл
+		for turn: float in [0.0, 0.5, -0.5, 1.0, -1.0]:
+			var q := p + d.rotated(turn) * (1.0 if turn == 0.0 else 0.6)
+			if not _walled(p, q, r) and _prop_pen(q, r) <= base_pen + 0.001 and not (edge and parkour.at(q)):
+				return q
 	return np2
+
 
 func _los(a: Vector2, b: Vector2) -> bool:
 	if not lvl.los(a, b):
