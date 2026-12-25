@@ -21,6 +21,8 @@ def bare(src, towel, stripe, **more):
     s = dict(STYLES[src]); skin = s["skin"] * 1.04; s.update(robe=towel, trim=stripe, sash=towel, buckle=towel, sleeve=skin, shirt=skin, pants=skin, boots=skin, vest=True, skirt=False, hat="hair"); s.update(more); return s
 STYLES["bather"] = bare("citizen2", rgb("efe6d4"), rgb("c0483a")); STYLES["bather2"] = bare("elder", rgb("e4ecec"), rgb("2f8fa8"))
 
+# раздетый вором: нижняя рубаха да штаны (taken.gd)
+STYLES["shirt"] = dict(STYLES["citizen2"], robe=rgb("e6dcc4"), trim=rgb("cfc2a4"), sash=rgb("d8ccb0"), buckle=rgb("d8ccb0"), sleeve=rgb("e6dcc4"), shirt=rgb("e6dcc4"), pants=rgb("d2c6ac"), boots=STYLES["citizen2"]["skin"], vest=False, skirt=False, hat="bare")
 # подол: сколько точек от плеч вниз; stout — полнота; beard — длина бороды; mood — бровь (1 суровая, 2 густая)
 KIT = {
     "guard": dict(cloth="mail", long=21, mood=1), "captain": dict(cloth="mail", long=23, stout=1, mood=2, plume=True, tail=True), "shield": dict(cloth="mail", long=21, mood=2, plume=True),
@@ -32,6 +34,7 @@ KIT = {
     "girl": dict(cloth="ikat", long=21, stout=-1, woman=True, kid=True, beads=True, braids=True),
 }
 
+KIT["shirt"] = dict(cloth="plain", long=19)
 KIT["father"] = dict(cloth="brocade", long=27, stout=-1, beard=8, old=True, stoop=.06, tail=True, iris="3f8f7c")      # Даниял, отец вора: выцветшая парча, седой, глаза как у сына
 KIT["bather"] = dict(cloth="bare", long=17); KIT["bather2"] = dict(cloth="bare", long=17, stout=1, beard=6, old=True)
 # какие движения кому снимать
@@ -43,7 +46,7 @@ SCARF = {"trader_w": (rgb("e9dcc4"), rgb("b8324a"), rgb("2a5f8a"), rgb("8a2050")
 moves.ACTS[moves.ARCHER[0]] = moves.ARCHER[1]
 MOVES = {w: FOLK for w in KIT} | {w: FIGHT for w in ("captain", "shield", "watch", "bandit")} | {"archer": FIGHT + ["drawbow"], "dervish": FOLK + ["sit"], "saqqo": FOLK + ["pour"], "dorboz": FOLK + ["balance"], "boy": FOLK + ["fly", "look"], "girl": FOLK + ["fly", "look"], "citizen2": FOLK + "prowl crouch pick search warm yawn".split(),
     "guard": None}                    # форму стражника надевает вор: ей нужны все движения
-MOVES["bather"] = MOVES["bather2"] = ["breathe", "sip"]; MOVES["father"] = ["breathe", "kneel", "fade"]
+MOVES["bather"] = MOVES["bather2"] = ["breathe", "sip"]; MOVES["shirt"] = ["breathe", "die", "hauled"]; MOVES["father"] = ["breathe", "kneel", "fade"]
 for w in GAZERS: MOVES[w] = MOVES[w] + ["look"]
 
 def tone(c, k):
@@ -76,8 +79,16 @@ def cloth(kind, st, i, j, front):
     return robe
 
 
+# вор в чужой одежде: платье и шапка того, с кого снял, а голова своя (лицо дорисует face.py). «as_watch» — дозорный
+SUITS = ("guard", "watch", "shield", "archer", "captain", "bandit", "merchant", "smith", "cook", "elder", "changer", "citizen", "citizen2", "dervish", "saqqo", "dorboz")
+for w in SUITS: MOVES["as_" + w] = None      # вору нужны все движения
+
 def build(p, who):
+    mine = who.startswith("as_"); who = who[3:] if mine else who
     st, kit = STYLES[who], KIT[who]; p = dict(p)
+    if mine:
+        st = dict(st, skin=STYLES["hero"]["skin"], skin2=STYLES["hero"]["skin2"], mustache=False)
+        kit = {k: q for k, q in kit.items() if k not in ("stout", "beard", "old", "stoop", "staff", "waterskin", "mood", "iris")}
     kid, woman, stout, kind = kit.get("kid"), kit.get("woman"), kit.get("stout", 0), kit["cloth"]
     robe, trim, sash, skin = st["robe"], st["trim"], st["sash"], st["skin"] * 1.04
     hair, hair2 = st["hair"], st["hair2"]
@@ -170,25 +181,28 @@ def build(p, who):
     head = neck + rx(p["lean"] * 0.7) @ v3(0, -0.8, 11.0); jaw = 1.03 if stout > 0 else (.96 if woman else 1.0)
     hp = lambda x, f, z: head + Rk @ v3(-x, -f, z)
     m.tube([neck - v3(0, 0, 1), head], [2.7, 2.7], st["skin2"], HEAD)
-    m.ball(hp(0, 0.8, -0.8), (9.2 * jaw, 8.5, 8.9), skin, HEAD, Rk, 16)
-    m.ball(hp(0, 9.3, -2.8), (1.3 if not woman else 1.0, 1.5, 1.3), skin * 1.08, HEAD, Rk, 6)
-    ears = st["hat"] != "hood"
-    for s in (1, -1):
-        if ears: m.ball(hp(s * 9.4 * jaw, -0.2, -2.2), (1.3, 1.9, 2.5), skin * .95, HEAD, Rk, 8)
-    if woman or who == "changer": m.ball(hp(-9.9, .4, -5.4), (.9, .9, 1.2), GOLD, HEAD, n=6)
+    if mine: marks = thief_head(m, hp, Rk, p, st["hat"] == "hair", st["hat"] != "hood" and not kit.get("mask"))
+    else: folk_head(m, hp, Rk, st, kit, who, jaw, skin, hair, woman)
     sway = p["sway"]
-    m.ball(hp(0, -1.9, .4), (9.7, 8.9, 9.3), hair, HAIRS, Rk, 18)
+    if not mine: m.ball(hp(0, -1.9, .4), (9.7, 8.9, 9.3), hair, HAIRS, Rk, 18)
     if kit.get("mask"):                                               # платок до глаз
         m.ball(hp(0, 1.0, -5.6), (9.5, 9.1, 5.0), st["scarf"], HAT, Rk, 14)
         for s in (0, 1): m.tube([hp(-1 + 2 * s, -8, -4), hp(-2 + 4 * s, -11, -7 - s * 2)], [1.8, 1.2], st["scarf2"] * 1.2, HAT, flat=.5)
     elif st["mustache"]: whiskers(m, hp, Rk, st, kit, who)
-    hats(m, hp, Rk, st, kit, who, sway, p)
+    hats(m, hp, Rk, st, kit, who, sway, p, mine)
     if kit.get("braids"):
         for s in (1, -1):
             m.tube([hp(s * 8.2, -1, -4), hp(s * 9.2, .5 + sway, -10), hp(s * 8.6, .5 + sway * 2, -16)], [1.9, 1.6, 1.2], hair * 1.3, TAIL, n=8); m.ball(hp(s * 8.6, .5 + sway * 2, -16.6), (1.5, 1.5, 1.2), trim, TAIL, n=6)
     eyes = [(hp(s * 4.1, 7.0, -0.8), Rk @ unit(v3(-s * 0.55, -1, 0))) for s in (1, -1)]
     face = {"eyes": eyes, "nose": (hp(0, 9.3, -2.4), Rk @ v3(0, -1, 0)), "mouth": (hp(0, 7.8, -6.2 if not st["mustache"] else -7.4), Rk @ v3(0, -1, 0)), "blink": p["blink"],
         "iris": rgb(kit.get("iris", "6a4326")), "brow": hair2 if kit.get("old") else hair, "mood": kit.get("mood", 0), "lash": woman, "lips": None if kit.get("mask") else (rgb("c0404a") if woman else rgb("9a463c"))}
+    if mine:
+        face.pop("iris"); face.pop("brow"); face["mood"] = 0
+        if not kit.get("mask"): face.pop("lips")
+        mesh = m.done(); sort = np.zeros(len(mesh[0]))
+        for k, what in marks: sort[k:] = what
+        face.update(loc=(mesh[0] - head) @ Rk * v3(-1, -1, 1), kind=sort, head=(head, Rk @ v3(0, 0, 1)), side=(head, Rk @ v3(-1, 0, 0)))
+        return body.lay(mesh, grip, face, p)
     mesh, grip, face = body.lay(m.done(), grip, face, p)
     if kid:                                                          # ребёнок: ростом меньше, а голова почти взрослая
         v, ids = mesh[0], mesh[3]; big = np.isin(ids, (HEAD, HAIRS, HAT, TAIL)); c = head.copy()
@@ -200,6 +214,32 @@ def build(p, who):
     return mesh, grip, face
 
 
+def folk_head(m, hp, Rk, st, kit, who, jaw, skin, hair, woman):
+    m.ball(hp(0, 0.8, -0.8), (9.2 * jaw, 8.5, 8.9), skin, HEAD, Rk, 16)
+    m.ball(hp(0, 9.3, -2.8), (1.3 if not woman else 1.0, 1.5, 1.3), skin * 1.08, HEAD, Rk, 6)
+    ears = st["hat"] != "hood"
+    for s in (1, -1):
+        if ears: m.ball(hp(s * 9.4 * jaw, -0.2, -2.2), (1.3, 1.9, 2.5), skin * .95, HEAD, Rk, 8)
+    if woman or who == "changer": m.ball(hp(-9.9, .4, -5.4), (.9, .9, 1.2), GOLD, HEAD, n=6)
+
+def thief_head(m, hp, Rk, p, bare_, ears):
+    """та же голова, что в body.py; под шапкой остаются виски, затылок и чёлка"""
+    marks = [[m.k, 3]]
+    m.ball(hp(0, 0.8, -0.8), (9.2, 8.5, 8.9), body.SKIN, HEAD, Rk, 16); m.ball(hp(0, 9.3, -2.6), (1.3, 1.5, 1.2), body.SKIN * 1.08, HEAD, Rk, 6); marks.append([m.k, 2])
+    for s in (1, -1) if ears else (): m.ball(hp(s * 9.4, -0.2, -2.2), (1.3, 1.9, 2.5), body.SKIN * .95, HEAD, Rk, 8)
+    marks.append([m.k, 1]); sway = p["sway"]
+    m.ball(hp(0, -1.7, .6), (9.7, 9.0, 9.3), body.HAIR, HAIRS, Rk, 18)
+    if bare_:
+        for k in range(56):
+            el = .25 + 1.25 * ((k * .618) % 1.0); az = k * 2.39996; d = v3(sin(az) * cos(el), cos(az) * cos(el), sin(el))
+            if d[1] < -.25 and el < .75: continue
+            q = hp(0, -1.3, 1.6) + Rk @ (d * 8.0); lean = Rk @ unit(d * v3(.7, 1, 1) + v3(.55 * sin(k * 3.1), .3 * cos(k * 2.3) + .14 * sway, .1 + .25 * sin(k * 1.7)))
+            tip = q + lean * (3.2 + 1.9 * ((k * .37) % 1.0)) * (1.0 if el < 1.0 else .35) + v3(0, sway * .8, 0); m.tube([q, q * .5 + tip * .5, tip], [2.5, 1.7, .3], body.HAIR, HAIRS, n=8)
+    for x, l in ((-7.4, 6.4), (-4.6, 5.2), (-1.8, 4.0), (1.4, 5.0), (4.6, 4.0), (7.4, 6.4)):
+        q = 8.9 - x * x * .055; m.tube([hp(x * .8, 5.6, 8.2 if bare_ else 4.6), hp(x, q - .4, 7.0 if bare_ else 4.4), hp(x + 1.0 + sway * .4, q, 7.4 - l)], [2.6, 2.0, .4], body.HAIR, HAIRS, n=8)
+    marks.append([m.k, 0])
+    return marks
+
 def whiskers(m, hp, Rk, st, kit, who):
     must = st["must"]; n = kit.get("beard", 0)
     if n:                                                            # борода клином, у аксакала на грудь
@@ -208,7 +248,7 @@ def whiskers(m, hp, Rk, st, kit, who):
     up = 1.4 if who == "captain" else 0
     for s in (1, -1): m.tube([hp(s * .4, 9.4, -4.7), hp(s * 2.8, 8.9, -4.9), hp(s * 5.4, 7.8, -6.0 + up)], [1.15, 1.25, .5], tone(must, .1), BEARD, n=8)
 
-def hats(m, hp, Rk, st, kit, who, sway, p):
+def hats(m, hp, Rk, st, kit, who, sway, p, mine=False):
     hat = st["hat"]; N = 48; a = np.linspace(0, 2 * pi, N, endpoint=False)
     cap, low, trim = st.get("hatc"), st.get("hatc2"), st["trim"]
     def dome(zc, rc, col, back=-.7, part=HAT):
@@ -281,8 +321,9 @@ def hats(m, hp, Rk, st, kit, who, sway, p):
         P = np.array([[hp(r * sin(q), -.6 - .02 * (z - 3) ** 2 - sway * (z - 3) * .02 + r * .97 * cos(q), z) for q in a] for z, r in zip(zc, rc)])
         m.grid(P, np.array([[tone(low, .1) if i < 2 else (st["gem"] if i == 2 and j % 6 < 3 else (tone(cap, -.16) if j % 12 == 0 else cap)) for j in range(N)] for i in range(8)]), HAT)
     elif hat == "hair":                                               # кудри и повязка на лбу
-        m.ball(hp(0, -1.4, 1.8), (10.1, 9.4, 9.6), hair_ := st["hair"] * 1.15, HAIRS, Rk, 18)
-        for k in range(44):
+        if not mine: m.ball(hp(0, -1.4, 1.8), (10.1, 9.4, 9.6), st["hair"] * 1.15, HAIRS, Rk, 18)
+        hair_ = st["hair"] * 1.15
+        for k in range(44 if not mine else 0):
             el = .3 + 1.2 * ((k * .618) % 1.0); az = k * 2.39996; d = v3(sin(az) * cos(el), cos(az) * cos(el), sin(el))
             if d[1] < -.25 and el < .8: continue
             m.ball(hp(0, -1.4, 1.8) + Rk @ (d * 9.2), (2.3, 2.3, 2.1), [hair_, st["hair2"], hair_ * 1.2][k % 3], HAIRS, n=7)

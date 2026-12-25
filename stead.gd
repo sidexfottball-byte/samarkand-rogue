@@ -6,7 +6,7 @@ const Pix := preload("res://pix.gd")
 const Pets := preload("res://pets.gd")
 const Masonry := preload("res://masonry.gd")
 const Art := preload("res://stead_art.gd")
-const KINDS := ["horn", "anvil", "kazan", "tandir", "larder", "bed", "trough", "trophy", "rack", "armor", "mirror", "master", "stone", "jug", "gifts", "tahta", "dastarkhan"]
+const KINDS := ["horn", "anvil", "kazan", "tandir", "larder", "bed", "trough", "trophy", "rack", "armor", "mirror", "master", "stone", "jug", "gifts", "tahta", "dastarkhan", "sunduk"]
 # эти детали рисует не blocks.gd: у них своя живая картинка
 const OWN := ["bed", "mirror", "stone", "jug", "gifts", "tahta", "kovyor", "dastarkhan", "sunduk", "divan", "divan_blue", "plant", "lantern", "cushion", "urn", "arable", "vine", "water", "cot", "orch", "byre"]
 const REACH := 78.0
@@ -160,6 +160,13 @@ static func objects(g, lot: Dictionary) -> Array:
 				out.append({"kind": "jug", "pos": at, "verb": "напиться", "info": g.Needs.note(), "act": func(): return g.Needs.jug(g), "done": "Напился", "fail": "Пить не хочется"})
 			"tahta":
 				out.append({"kind": "tahta", "pos": at, "verb": "спать", "info": "до вечера" if g._clock_is_day() else "до утра", "act": func(): return _rest(g), "fail": ""})
+			"sunduk":
+				var n := 0
+				for p in lot.get("boxes", {}).get(k, {}).values():
+					n += p["list"].size()
+				out.append({"kind": "sunduk", "pos": at, "verb": "открыть сундук", "info": "вещей: %d" % n if n > 0 else "пусто", "act": func():
+					g.pause.Coffer.open(g, lot, k)
+					return true, "keep": true, "fail": ""})
 			"dastarkhan":
 				out.append({"kind": "table", "pos": at, "verb": "поесть", "info": "узелок с едой пойдёт с тобой", "act": func(): return g._lair_meal(), "fail": ""})
 			"trophy":

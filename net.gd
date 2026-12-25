@@ -6,7 +6,7 @@ extends RefCounted
 const Lanes := preload("res://lanes.gd")
 const Lvl := preload("res://level.gd")
 const TS := 48.0
-const PROTO := 25              # поменялись письма: поднять, старые копии не войдут
+const PROTO := 26              # поменялись письма: поднять, старые копии не войдут
 static var port := 27431       # игра (ENet); проверки берут другие, чтобы идти рядом
 static var seek_port := 27432  # «есть кто?» от друга
 const RATE := 0.05             # своя поза уходит 20 раз в секунду
@@ -734,7 +734,7 @@ func pose(g) -> PackedByteArray:
 			bits |= int(it[1])
 	p.s.put_u32(bits | g.Combos.code(h) * Bit.MOVE_1)      # каким по счёту ударом серии бьёт
 	p.s.put_u8(clampi(h.hp, 0, 99))
-	p.s.put_u8(maxi(0, WORN.find("" if g.Bath.on or g.Robe.on != "" else String(g.worn["body"]))) | maxi(0, g.Dress.SETS.keys().find("bath" if g.Bath.on else (g.Robe.on if g.Robe.on != "" else g.dress.on))) << 4)      # одежда и наряд
+	p.s.put_u8(maxi(0, WORN.find("" if g.Bath.on or g.Robe.on != "" else String(g.worn["body"]))) | (g.Taken.KINDS.keys().find(g.dress.coat) if g.Taken.suit(g) != "" and not g.Bath.on and g.Robe.on == "" else maxi(0, g.Dress.SETS.keys().find("bath" if g.Bath.on else (g.Robe.on if g.Robe.on != "" else g.dress.on)))) << 4)      # одежда и наряд
 	p.s.put_u8(g.WEAPONS.values().find(g._weapon_def()))
 	p.s.put_float(clampf(h.atk_t, 0.0, 5.0))
 	p.s.put_float(clampf(h.atk_dur, 0.05, 5.0))
@@ -792,7 +792,7 @@ func _on_pose(g, l: Letter) -> bool:
 	lit &= 127
 	var thrown: Dictionary = self.life.read(l)
 	var ride: Dictionary = deep.read_ride(l) if bits & Bit.RIDE else {}
-	if not l.done() or place > Place.JAIL or gait > 11 or coat >= WORN.size() or gown >= g.Dress.SETS.size() or arm >= g.WEAPONS.size() or dodge >= DODGES.size() or act.is_empty() or thrown.is_empty() or lit >= 1 << g.runes.ARMS.size():
+	if not l.done() or place > Place.JAIL or gait > 11 or coat >= WORN.size() or gown >= (g.Taken.KINDS if WORN[mini(coat, WORN.size() - 1)] == "uniform" else g.Dress.SETS).size() or arm >= g.WEAPONS.size() or dodge >= DODGES.size() or act.is_empty() or thrown.is_empty() or lit >= 1 << g.runes.ARMS.size():
 		return false
 	if role == GUEST:
 		host_time = maxf(host_time, life)
@@ -801,7 +801,7 @@ func _on_pose(g, l: Letter) -> bool:
 	var h = ghost
 	if ghost_at.get("place", -1) != place or ghost_at.get("home", 0) != home:
 		trail = []            # вошёл в дверь: не тянуть его через весь город
-	ghost_at = {"place": place, "home": home, "worn": {"body": WORN[coat], "head": "doppi" if bits & Bit.DOPPI else ""}, "dress": g.Dress.SETS.keys()[gown], "mask": veil}
+	ghost_at = {"place": place, "home": home, "worn": {"body": WORN[coat], "head": "doppi" if bits & Bit.DOPPI else ""}, "dress": g.Dress.SETS.keys()[gown] if WORN[coat] != "uniform" else "thief", "coat": g.Taken.KINDS.keys()[gown] if WORN[coat] == "uniform" else "guard", "mask": veil}
 	trail.append([now(), pos, face])
 	if trail.size() > 40:
 		trail.pop_front()
@@ -912,13 +912,14 @@ func seen_by(g) -> bool:
 
 # на время дела чужой вор встаёт на место своего: весь код рисования вора годится и для него
 func as_ghost(g, what: Callable) -> void:
-	var mine := [g.hero, g.worn, g.hero_look, g.hero_drag, g.aim_at, g.kit, g.wanted, g.wanted_t, g.ever_chase, g.shake, g.noise_vis, g.juice.kick, g.hit_pause, g.Mask.on, g.dress.on]
+	var mine := [g.hero, g.worn, g.hero_look, g.hero_drag, g.aim_at, g.kit, g.wanted, g.wanted_t, g.ever_chase, g.shake, g.noise_vis, g.juice.kick, g.hit_pause, g.Mask.on, g.dress.coat, g.dress.on]
 	swapped = true
 	me = g.hero
 	g.wanted = ghost_at.get("wanted", false)
 	g.hero = ghost
 	g.worn = ghost_at["worn"]
 	g.dress.on = ghost_at.get("dress", "thief")
+	g.dress.coat = ghost_at.get("coat", "guard")
 	g.Mask.on = ghost_at.get("mask", false)
 	g.kit = ghost_at["kit"]
 	g.hero_look = ghost.show.get("look", g.hero_look)
@@ -928,6 +929,7 @@ func as_ghost(g, what: Callable) -> void:
 	g.hero = mine[0]
 	g.worn = mine[1]
 	g.dress.on = mine[-1]
+	g.dress.coat = mine[-2]
 	g.hero_look = mine[2]
 	g.hero_drag = mine[3]
 	g.aim_at = mine[4]

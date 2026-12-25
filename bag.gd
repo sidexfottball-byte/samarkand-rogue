@@ -35,6 +35,7 @@ var runes_on := false        # в инвентаре открыта страни
 var open := ""           # "" | "inv" | "pause" | "map"
 const Chart := preload("res://chart.gd")
 const Bench := preload("res://bench.gd")       # сетка у наковальни и казана
+const Coffer := preload("res://coffer.gd")     # сундук и прилавок со своими ячейками
 const DeepMap := preload("res://deep_map.gd")     # карта яруса подземелья
 static var PLACES := Chart.places()     # места на карте: id, название, середина
 var sel := 0
@@ -370,8 +371,9 @@ func update(g, dt: float) -> bool:
 		var was_paused := is_game_paused()
 		if open == "inv":
 			_close_inventory(g, lmb)
-		elif open in ["map", "craft"]:
+		elif open in ["map", "craft", "box"]:
 			open = ""
+			Coffer.shut(g)
 			_suppress_attack = _suppress_attack or lmb
 			# Закрытие карты поглощает этот кадр: E не запускает дело, M не открывает её заново.
 			return true
@@ -394,6 +396,10 @@ func update(g, dt: float) -> bool:
 		return open != ""
 	# E и Tab уже прочитаны в _poll_input — берём оттуда
 	var tab: bool = g.inp.get("tab", false) and g.inspect == null and (g.mode != "play" or h.trade == null) and open != "map"
+	if open != "box" and not Coffer.lot.is_empty():
+		Coffer.shut(g)
+	if open == "box":
+		return _box(g, dt, click, freed, lmb, rclick, tab)
 	if open == "craft":
 		return _craft(g, dt, click, freed, lmb, rclick, tab)
 	if tab:
@@ -452,6 +458,18 @@ func update(g, dt: float) -> bool:
 		return true
 	sel = _hovered_inventory(layout, mouse)
 	Carry.frame(self, g, mouse, {"press": click, "release": freed, "shift": Input.is_key_pressed(KEY_SHIFT), "use": use_item or rclick, "drop": drop})
+	return true
+
+
+# сундук или прилавок
+func _box(g, dt: float, click: bool, freed: bool, lmb: bool, rclick: bool, tab: bool) -> bool:
+	var close: bool = tab or g.inp.get("interact", false) and Coffer.t > 0.15 or g.mode == "play" and g.hero.dead
+	if not close:
+		close = not Coffer.frame(g, g.get_viewport().get_mouse_position(), {"press": click, "release": freed, "right": rclick, "shift": Input.is_key_pressed(KEY_SHIFT)}, dt)
+	if close:
+		open = ""
+		Coffer.shut(g)
+		_consume_modal_input(g, lmb)
 	return true
 
 
@@ -719,6 +737,9 @@ func draw(g, c) -> void:
 			_draw_map(g, c)
 		if _map_reveal < 1.0:
 			c.draw_set_transform(Vector2.ZERO)
+		return
+	if open == "box":
+		Coffer.draw(self, g, c)
 		return
 	if open == "craft":
 		Bench.draw(self, g, c)

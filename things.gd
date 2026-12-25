@@ -1406,7 +1406,7 @@ static func _camel(frame: int) -> Image:
 	return i
 
 
-static func _robe(c: Color, trim: Color, sash: Color, hat: bool) -> Image:
+static func _robe(c: Color, trim: Color, sash: Color, hat: bool, cap := IVORY) -> Image:
 	var i := F.blank(28, 32)
 	var y0 := 11 if hat else 0
 	for j in range(y0, 32):
@@ -1426,8 +1426,8 @@ static func _robe(c: Color, trim: Color, sash: Color, hat: bool) -> Image:
 	F.box(i, 7, y0 + 9, 14, 1, F.tone(sash, 0.35))
 	F.box(i, 5, 30, 18, 1, trim)
 	if hat:
-		F.ell(i, 14, 6, 10, 5.4, F.tone(IVORY, -0.18))
-		F.ell(i, 13, 5, 9, 4, IVORY)
+		F.ell(i, 14, 6, 10, 5.4, F.tone(cap, -0.18))
+		F.ell(i, 13, 5, 9, 4, cap)
 		for k in 3:
 			F.line(i, Vector2(5 + k * 5, 8), Vector2(12 + k * 4, 2), 1, F.tone(IVORY, -0.25))
 		F.ell(i, 14, 6, 2, 2, GOLD)

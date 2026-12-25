@@ -99,9 +99,9 @@ static func _mine(g, id: String) -> bool:
 static func spare(g) -> Array:
 	var out := []
 	for id in packed + g.hero.new_clothes + (["uniform"] if Bodies._has_uniform(g) else []):
-		if id in out or not g.CLOTHES.has(id) or not _mine(g, id) or g._wearing(id):
+		if id in out or not g.CLOTHES.has(id) or not _mine(g, id) or g.worn[g.CLOTHES[id]["slot"]] == id:
 			continue
-		if id == Bodies.under and g._wearing("uniform"):
+		if id == Bodies.under and g.worn["body"] == "uniform":
 			continue             # под формой
 		out.append(id)
 	return out
@@ -248,7 +248,7 @@ static func _held(g, list: Array) -> Dictionary:
 			return e
 	if held.get("key", "").begins_with("c:"):
 		var id: String = held["key"].substr(2)
-		if g._wearing(id):
+		if g.worn[g.CLOTHES[id]["slot"]] == id:
 			return worn(g, id)
 	return {}
 
@@ -456,7 +456,10 @@ static func quick(bag, g, e: Dictionary) -> bool:
 		"cloth":
 			ok = take_off(g, g.CLOTHES[e["id"]]["slot"]) if e.get("on", false) else _dress(g, e, cell_of(e))
 		"loot":
-			say("Добыча. Донеси домой или продай торговцу.")
+			if g.GOODS[e["good"]].has("suit"):
+				ok = g.Taken.from_bag(g, e["i"])
+			else:
+				say("Добыча. Донеси домой или продай торговцу.")
 	if ok:
 		g._sfx("gear", null, -6.0)
 		bag._keep(g)
@@ -486,6 +489,13 @@ static func throw(bag, g, e: Dictionary, all := false) -> bool:
 				g.hero.weapon = null
 				g.hero.holster = false
 				g.runes.sync(g, true)
+		"cloth":
+			if e["id"] != "uniform":
+				say("Это своё, не выбросишь.")
+				return false
+			ok = g.Taken.fold(g)              # чужое складывают товаром: оттуда его и бросят, и продадут
+			if ok:
+				say("Сложил в сумку. Ещё раз Q — бросить.")
 		_:
 			say("Это своё, не выбросишь.")
 			return false
@@ -503,7 +513,7 @@ static func icon(bag, g, c, e: Dictionary, mid: Vector2) -> void:
 	if e.has("good"):
 		Pix.spr_center(c, g.GOODS[e["good"]]["spr"], mid, 3)
 	elif e["k"] == "cloth":
-		Pix.spr_center(c, "c_" + String(e["id"]), mid, 3)
+		Pix.spr_center(c, "cl_" + g.dress.coat if e["id"] == "uniform" else "c_" + String(e["id"]), mid, 3)
 	else:
 		bag._inv_item_weapon(c, e, mid + Vector2(-16, 15), -PI / 4.0, 62.0)
 
@@ -544,6 +554,8 @@ static func about(g, e: Dictionary) -> String:
 				s = "порвалась, почини" if g.Suits.broken(e["id"]) else "%s · прочность %d из %d" % [s, g.Suits.left(e["id"]), g.Suits.LIFE[e["id"]]]
 			return s
 		"loot":
+			if g.GOODS[e["good"]].has("suit"):
+				return "надеть или продать в лавке"
 			return e["from"] if e["from"] != "" else "добыча"
 		"kit", "blade":
 			return "своё, не ломается"

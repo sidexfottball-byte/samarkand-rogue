@@ -288,6 +288,23 @@ const GOODS := {
 	"r_plan": {"name": "Секрет булата", "kind": "rare", "spr": "chertej", "price": 140, "item": true},
 	"r_script": {"name": "Ключ к вязи", "kind": "rare", "spr": "mini", "price": 95, "item": true},
 	"r_tumar": {"name": "Тумар: +1 сердце", "kind": "rare", "spr": "star_ruby", "price": 60, "item": true},
+	# одежда с тел (taken.gd)
+	"cl_guard": {"name": "Форма стражника", "kind": "valuable", "value": 23, "spr": "cl_guard", "price": 34, "item": true, "suit": "guard"},
+	"cl_watch": {"name": "Форма дозорного", "kind": "valuable", "value": 32, "spr": "cl_watch", "price": 46, "item": true, "suit": "watch"},
+	"cl_shield": {"name": "Форма щитоносца", "kind": "valuable", "value": 30, "spr": "cl_shield", "price": 44, "item": true, "suit": "shield"},
+	"cl_archer": {"name": "Форма лучника", "kind": "valuable", "value": 26, "spr": "cl_archer", "price": 38, "item": true, "suit": "archer"},
+	"cl_captain": {"name": "Форма сотника", "kind": "valuable", "value": 56, "spr": "cl_captain", "price": 80, "item": true, "suit": "captain"},
+	"cl_bandit": {"name": "Одежда разбойника", "kind": "valuable", "value": 16, "spr": "cl_bandit", "price": 24, "item": true, "suit": "bandit"},
+	"cl_merchant": {"name": "Халат купца", "kind": "valuable", "value": 36, "spr": "cl_merchant", "price": 52, "item": true, "suit": "merchant"},
+	"cl_smith": {"name": "Одежда кузнеца", "kind": "valuable", "value": 18, "spr": "cl_smith", "price": 26, "item": true, "suit": "smith"},
+	"cl_cook": {"name": "Одежда повара", "kind": "valuable", "value": 16, "spr": "cl_cook", "price": 24, "item": true, "suit": "cook"},
+	"cl_elder": {"name": "Халат аксакала", "kind": "valuable", "value": 25, "spr": "cl_elder", "price": 36, "item": true, "suit": "elder"},
+	"cl_changer": {"name": "Парча менялы", "kind": "valuable", "value": 54, "spr": "cl_changer", "price": 78, "item": true, "suit": "changer"},
+	"cl_citizen": {"name": "Халат горожанина", "kind": "valuable", "value": 19, "spr": "cl_citizen", "price": 28, "item": true, "suit": "citizen"},
+	"cl_citizen2": {"name": "Одежда подмастерья", "kind": "valuable", "value": 12, "spr": "cl_citizen2", "price": 18, "item": true, "suit": "citizen2"},
+	"cl_dervish": {"name": "Хирка с тела", "kind": "valuable", "value": 15, "spr": "cl_dervish", "price": 22, "item": true, "suit": "dervish"},
+	"cl_saqqo": {"name": "Одежда водоноса", "kind": "valuable", "value": 12, "spr": "cl_saqqo", "price": 18, "item": true, "suit": "saqqo"},
+	"cl_dorboz": {"name": "Костюм канатоходца", "kind": "valuable", "value": 21, "spr": "cl_dorboz", "price": 30, "item": true, "suit": "dorboz"},
 	"star_vase": {"name": "Императорская ваза", "kind": "valuable", "value": 190, "spr": "star_vase", "price": 230, "item": true, "fragile": true},
 	"star_ruby": {"name": "Рубин Бадахшана", "kind": "valuable", "value": 160, "spr": "star_ruby", "price": 200, "item": true},
 	"star_rug": {"name": "Ковёр падишаха", "kind": "valuable", "value": 150, "spr": "star_rug", "price": 190, "item": true},
@@ -1225,6 +1242,10 @@ func _apply_save(d: Dictionary) -> bool:
 	for lk in d.get("larder", {}):
 		if INGREDIENTS.has(lk):
 			larder[lk] = int(d["larder"][lk])
+	stock_bag = []
+	for it in d.get("loot_bag", []):
+		if it is Dictionary and GOODS.has(it.get("id", "")) and GOODS[it["id"]]["kind"] == "valuable":
+			stock_bag.append(pause.Coffer._item("loot", it["id"], it, self))
 	stock_inv = []
 	for it in d.get("inv", []):
 		if it is Dictionary and it.get("k", "") == "weapon" and WEAPONS.has(it.get("id", "")):
@@ -1343,7 +1364,7 @@ func _save() -> void:
 		return
 	if mode == "lair":
 		_remember_stock_hand()
-	var data := JSON.stringify({"sneaks": Sneaks.data(), "siab": Siab.data(), "doves": Doves.data(), "orchard": Orchard.data(), "garden_seed": Garden.data(), "herd": Herd.data(), "korvon": Korvon.data(), "fishing": Fishing.data(), "streets": streets.data(), "houses": houses.data(), "tutor": tutor.data(), "bank": bank, "moved": true, "walls": wall_known, "own_purse": own_purse, "guests": guests, "runs": runs, "up": up, "day": daytime, "blades": blades_own, "scripts": scripts, "hunger": hunger, "clock": clock, "day_n": day_n, "furn": furn_stock, "rested": rested, "clothes": clothes_own, "worn": worn, "stash": stash, "heat": heat, "bounty": bounty.data(), "dress": dress.data(), "weak": Weak.data(), "mate": Mate.data(), "yard": Yard.data(), "works": Works.data(), "guild": Guild.data(), "vaults": Vaults.data(), "bosses": Bosses.data(), "suits": Suits.data(), "carry": pause.Carry.data(), "needs": Needs.data(), "dishes": Dishes.data(), "wash": Wash.data(), "bath": Bath.data(), "seized": seized, "museum": museum.data(), "hot_stock": hot_stock, "jail": jail, "pantry": pantry, "garden_day": garden_day, "pen": _pen_with_walkers(), "dest": dest, "first_out": first_out, "seen": places_seen, "name": hero_name, "story": story, "diff": difficulty, "kit": kit, "kits": kits_own, "inv": stock_inv, "inventory_hand": stock_hand, "larder": larder, "sling_start": true, "inspect": _inspect_data(), "smith": smithy.data(), "runes": runes.data(), "strangers": Strangers.data(), "fest": Fest.data(), "dwellers": Dwellers.data(), "guide": Guide.data(), "way": Way.data(), "ropes": Ropes.data(self), "goals": Goals.data(), "kin": Goals.Kin.data(), "supply": Supply.data(), "power": Power.data(), "road": Road.data(), "talents": Talents.data(), "night": night.data()})
+	var data := JSON.stringify({"loot_bag": stock_bag, "sneaks": Sneaks.data(), "siab": Siab.data(), "doves": Doves.data(), "orchard": Orchard.data(), "garden_seed": Garden.data(), "herd": Herd.data(), "korvon": Korvon.data(), "fishing": Fishing.data(), "streets": streets.data(), "houses": houses.data(), "tutor": tutor.data(), "bank": bank, "moved": true, "walls": wall_known, "own_purse": own_purse, "guests": guests, "runs": runs, "up": up, "day": daytime, "blades": blades_own, "scripts": scripts, "hunger": hunger, "clock": clock, "day_n": day_n, "furn": furn_stock, "rested": rested, "clothes": clothes_own, "worn": worn, "stash": stash, "heat": heat, "bounty": bounty.data(), "dress": dress.data(), "weak": Weak.data(), "mate": Mate.data(), "yard": Yard.data(), "works": Works.data(), "guild": Guild.data(), "vaults": Vaults.data(), "bosses": Bosses.data(), "suits": Suits.data(), "carry": pause.Carry.data(), "needs": Needs.data(), "dishes": Dishes.data(), "wash": Wash.data(), "bath": Bath.data(), "seized": seized, "museum": museum.data(), "hot_stock": hot_stock, "jail": jail, "pantry": pantry, "garden_day": garden_day, "pen": _pen_with_walkers(), "dest": dest, "first_out": first_out, "seen": places_seen, "name": hero_name, "story": story, "diff": difficulty, "kit": kit, "kits": kits_own, "inv": stock_inv, "inventory_hand": stock_hand, "larder": larder, "sling_start": true, "inspect": _inspect_data(), "smith": smithy.data(), "runes": runes.data(), "strangers": Strangers.data(), "fest": Fest.data(), "dwellers": Dwellers.data(), "guide": Guide.data(), "way": Way.data(), "ropes": Ropes.data(self), "goals": Goals.data(), "kin": Goals.Kin.data(), "supply": Supply.data(), "power": Power.data(), "road": Road.data(), "talents": Talents.data(), "night": night.data()})
 	# пишем рядом и подменяем: свет погас посреди записи — старое сохранение цело
 	var f := FileAccess.open(save_path + ".new", FileAccess.WRITE)
 	if f == null:
@@ -1476,6 +1497,7 @@ var loot_tag := 0              # номер краденого экземпля�
 var save_seen := 0             # что в файле сохранения, по мнению этой копии игры
 var save_broken := false       # сохранение не прочиталось или прочиталось не целиком
 var stock_inv: Array = []
+var stock_bag: Array = []        # добыча, что вор взял дома из сундука
 var stock_hand: Dictionary = {}  # донесённое оружие в руке не занимает ячейку сумки
 const CITIZEN_WARES := ["non", "samsa", "melon", "grapes", "plov"]      # вещи, донесённые до логова: идут с вором в следующий забег
 var tutor = preload("res://tutor.gd").new()
@@ -1540,6 +1562,8 @@ func _new_run(begin_excursion: bool = true) -> void:
 	hero.hp = hero.max_hp
 	hero.fresh = rested
 	hero.inv = stock_inv.duplicate(true)
+	hero.bag = stock_bag
+	stock_bag = []
 	# принесённое из дома помечено: добычей считается только взятое на этой вылазке
 	if hero.weapon != null:
 		hero.weapon["old"] = true
@@ -3497,7 +3521,8 @@ func go_home(tunnel := false) -> void:
 	var empty: bool = pending_ending == "" and not _can_use_hatch()
 	museum.keep(self)
 	Yard.unload(self, false)
-	Shop.take_bag(self)
+	if Shop.take_bag(self) == 0 and pause.Coffer.keep(self, Yard.Burrow.lot) > 0:
+		scribe_news = (scribe_news + " " if scribe_news != "" else "") + "Добыча легла в сундук логова."
 	var total := hero.coins + _bag_value()
 	if pending_ending != "" and story.get("ending", "") == "":
 		story["ending"] = pending_ending
@@ -4701,6 +4726,7 @@ func _kill_enemy(e: Enemy, silent: bool) -> void:
 		_boss_down(e)
 
 
+const Taken := preload("res://taken.gd")           # одежда с тел
 const Hush := preload("res://hush.gd")
 const Witness := preload("res://witness.gd")
 
@@ -4890,6 +4916,7 @@ func _arrest(msg: String) -> void:
 	houses.leave(self, Vector2.INF, true)
 	_pets_home()
 	stock_inv = []      # при аресте всё отбирают
+	stock_bag = []
 	stock_hand = {}
 	hero.dead = true
 	hero.dead_t = 0.0
@@ -4909,10 +4936,7 @@ func _arrest(msg: String) -> void:
 const Bodies := preload("res://bodies.gd")
 
 func _nearby_guard_uniform(at: Vector2) -> Dictionary:
-	for e: Enemy in enemies:
-		if e.dead and not e.stripped and e.type in ["guard", "watch", "archer", "shield"] and e.pos.distance_to(at) < 70.0:
-			return {"type": "strip", "obj": e, "label": "Снять форму стражника"}
-	return {}
+	return Taken.near(self, at)
 
 
 func _interact_target(include_house := false) -> Dictionary:
@@ -5246,20 +5270,7 @@ func _interact() -> void:
 		"hide":
 			_enter_hide(tg["obj"])
 		"strip":
-			var se: Enemy = tg["obj"]
-			se.stripped = true
-			if not ("uniform" in clothes_own) and not ("uniform" in h.new_clothes):
-				h.new_clothes.append("uniform")
-			Bodies.dressed(self)
-			Robe.shed(self)
-			dress.coat = se.style if se.style in Dress.COATS else "guard"      # какая форма на нём, такая и на воре
-			Suits.fit(self, worn["body"], "uniform")
-			worn["body"] = "uniform"
-			h.burned = false
-			h.cover_t = 0.0
-			_noise(h.pos, 1.2 * _quiet_k(), true)
-			_float("Форма стражника!", h.pos + Vector2(-60, -100), Color("f4d03f"))
-			_say("Форма стражи надета. Снять: Tab, правая кнопка по форме.", 5.0)
+			Taken.strip(self, tg["obj"])
 		"freestall":
 			_start_stall_theft(tg["obj"], 0)
 		"hatch":
@@ -5858,6 +5869,8 @@ func _update_enemy(e: Enemy, dt: float) -> void:
 		return
 	var gain := 1.9 * _vig()
 	if see > 0.0 and Dress.Plain.fooled(self, e):      # в простой одежде на своём месте замечают не все
+		see = 0.0
+	if see > 0.0 and Taken.kin(self, e) and not _crime_now() and e.pos.distance_to(hero.pos) > 40.0:
 		see = 0.0
 	var pact: bool = night.pact(self, e)      # дэв рядом: страже не до вора (night.gd)
 	if pact:
@@ -7802,7 +7815,7 @@ func draw_hud(c: CanvasItem) -> void:
 	if Suits.KINDS.has(worn.body):
 		var x := 38+maxf(118,24*hero.max_hp+14)+(34.0 if Needs.skin else 0.0)
 		Frame.panel(c,Rect2(x,16,49,54),1,false)
-		Pix.spr_center(c,"c_"+worn.body,Vector2(x+24,39),2)
+		Pix.spr_center(c,("cl_"+dress.coat if worn.body=="uniform" else "c_"+worn.body),Vector2(x+24,39),2)
 		var ready: float = 1.0-hero.armor_cd/Suits.plate(self) if Suits.plate(self)>0.0 else 1.0-hero.roll_cd/0.5
 		var firm:=Suits.life(worn.body)
 		Frame.bar(c,Rect2(x+5,59,39,4),clampf(ready,0,1) if firm>0.0 else 0.0,Color("6fe4d2"))
@@ -7874,8 +7887,8 @@ func draw_hud(c: CanvasItem) -> void:
 		hs = ""      # достаточно зелёного кольца под вором
 	elif hero.cover_t > 0.0:
 		hs = "Под чапаном %d" % int(ceil(hero.cover_t))
-	elif _wearing("uniform") and not hero.burned:
-		hs = "Форма стражи"
+	elif Taken.suit(self) != "" and not hero.burned:
+		hs = "Форма стражи" if Taken.guard(self) else ("Одет разбойником" if Taken.suit(self) == "bandit" else (Taken.KINDS[Taken.suit(self)]["name"] if Taken.fits(self, Dress.Plain.here(self)) else ""))
 	elif Robe.on != "" and not houses.on:
 		hs = "Чужой халат: не подпускай близко"
 	if hs != "":
@@ -8078,6 +8091,7 @@ func _enter_lair() -> void:
 		net.den.caught(self)
 	# дома инвентарь — это то, что донесено
 	hero.inv = stock_inv
+	hero.bag = stock_bag      # достал из сундука — понесёт с собой
 	_restore_stock_hand()
 	smithy.come_home(self, came)
 	runes.come_home(self, came)
@@ -10912,12 +10926,14 @@ func _bank_cap() -> int:
 # ---------- одежда ----------
 
 func _wearing(id: String) -> bool:
+	if id == "uniform":      # чужая одежда бывает и не формой
+		return Taken.guard(self)
 	return worn.get("body", "") == id or worn.get("head", "") == id
 
 
 func _hero_style() -> String:
 	var look := _hero_dress()
-	return look + "_torch" if Torch.lit(hero) and not look in Dress.COATS and Pix.Hero3D.on else look
+	return look + "_torch" if Torch.lit(hero) and worn.get("body", "") != "uniform" and Pix.Hero3D.on else look
 
 
 func _hero_dress() -> String:
@@ -10926,8 +10942,8 @@ func _hero_dress() -> String:
 	var robe := Robe.now(self)
 	if robe != "":
 		return Dress.style(robe, "", _wearing("doppi"), Mask.on)
-	if _wearing("uniform"):
-		return dress.coat
+	if worn.get("body", "") == "uniform":
+		return Taken.style(self)
 	return Dress.style(dress.on, String(worn.get("body", "")), _wearing("doppi"), Mask.on)
 
 
@@ -12228,6 +12244,8 @@ func _input(event: InputEvent) -> void:
 		_left_double_pending = event.pressed and event.double_click
 	if pause.open == "craft" and event is InputEventMouseButton and event.pressed and event.button_index in [MOUSE_BUTTON_WHEEL_UP, MOUSE_BUTTON_WHEEL_DOWN]:
 		pause.Bench.wheel = 1 if event.button_index == MOUSE_BUTTON_WHEEL_DOWN else -1
+	if pause.open == "box" and event is InputEventMouseButton and event.pressed and event.button_index in [MOUSE_BUTTON_WHEEL_UP, MOUSE_BUTTON_WHEEL_DOWN]:
+		pause.Coffer.wheel = 1 if event.button_index == MOUSE_BUTTON_WHEEL_DOWN else -1
 	if pause.open == "inv" and event is InputEventMouseButton and event.pressed:
 		if event.button_index == MOUSE_BUTTON_WHEEL_UP or event.button_index == MOUSE_BUTTON_WHEEL_DOWN:
 			pause.scroll_inventory(1 if event.button_index == MOUSE_BUTTON_WHEEL_DOWN else -1, event.position)
@@ -13437,7 +13455,7 @@ func _run_scenarios() -> void:
 	dead15.searched = true      # первое нажатие обыскивает, второе снимает форму (bodies.gd)
 	var tgs := _interact_target()
 	_interact()
-	var dressed: bool = tgs.get("type", "") == "strip" and _wearing("uniform") and _hero_style() == "guard"
+	var dressed: bool = tgs.get("type", "") == "strip" and _wearing("uniform") and _hero_style() == "as_guard"
 	dead15.body_hidden = true   # тело раздетого стражника вор спрятал
 	var post := _enemy("guard", 35.0, 24.4, [Vector2(35.0, 24.4)], PI)
 	post.state = "look"

@@ -29,6 +29,8 @@ static func marked(g, id: String) -> bool:
 # вор сейчас похож на своего в этом месте
 static func fits(g, place := "") -> bool:
 	var id: String = g.dress.on
+	if g.worn.get("body", "") == "uniform" and not g.Mask.on and not g.hero.burned:      # одежда с тела (taken.gd)
+		return preload("res://taken.gd").fits(g, here(g) if place == "" else place)
 	if not KINDS.has(id) or String(g.worn.get("body", "")) != "" or g.Mask.on or marked(g, id):
 		return false
 	return (here(g) if place == "" else place) in KINDS[id]["places"]
@@ -56,11 +58,12 @@ static func spot(g) -> void:
 
 static func tick(g) -> void:
 	var id := here(g)
-	var now: String = id + "/" + String(g.dress.on) if id != "" and fits(g) else ""
+	var on: String = g.dress.coat if g.worn["body"] == "uniform" else g.dress.on
+	var now: String = id + "/" + on if id != "" and fits(g) else ""
 	if now != _was:
 		_was = now
 		if now != "" and g._crime_now() == false:
-			g._float("Тут ты сойдёшь за " + String(KINDS[g.dress.on]["who"]), g.hero.pos + Vector2(-90, -128), Color("cfe8ff"))
+			g._float("Тут ты сойдёшь за " + String((KINDS if KINDS.has(on) and g.worn["body"] != "uniform" else preload("res://taken.gd").KINDS)[on]["who"]), g.hero.pos + Vector2(-90, -128), Color("cfe8ff"))
 
 
 static func note(g, id: String) -> String:

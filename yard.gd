@@ -97,12 +97,13 @@ static func clean(l) -> Dictionary:
 			lot["beds"][String(k)] = Stead.clean_bed(l["beds"][k])
 	lot["dog"] = clampi(int(l.get("dog", 0)), 0, 3)
 	lot["shop"] = Shop.restore(l.get("shop", null))
+	lot["boxes"] = load("res://coffer.gd").clean(l.get("boxes"), lot["blocks"])
 	Estate.clean(lot, l)
 	return lot
 
 
 static func make(id: String, c: String, own := "") -> Dictionary:
-	return {"id": id, "cell": c, "own": own, "land": [Land.START], "blocks": {}, "floors": {}, "beds": {}, "dog": 0, "shop": Shop.fresh(), "lvl": 0, "adds": [], "work": {}}
+	return {"id": id, "cell": c, "own": own, "land": [Land.START], "blocks": {}, "floors": {}, "beds": {}, "dog": 0, "boxes": {}, "shop": Shop.fresh(), "lvl": 0, "adds": [], "work": {}}
 
 
 static func lot_of(id: String) -> Dictionary:
@@ -462,8 +463,10 @@ static func _use(g, lot: Dictionary, p: Dictionary, id: String) -> void:
 			p["use"] = func(gm, _q): Shop.cash(gm, lot)
 		"chest":
 			p["kind"] = "use"
-			p["label"] = "Сложить товар и материал"
-			p["use"] = func(gm, _q): Shop.stow(gm, lot)
+			p["label"] = "Открыть сундук"
+			p["use"] = func(gm, _q):
+				unload(gm, false)
+				gm.pause.Coffer.open(gm, lot, String(p["block"]))
 		"cellar":
 			p["kind"] = "use"
 			p["label"] = "Спуститься в логово"
@@ -695,6 +698,9 @@ static func take(g, lot: Dictionary, c: Vector2i) -> bool:
 		var no: String = Stead.keeps(g, lot, b[0])
 		if no != "":
 			g._float(no, foot(g, c) + Vector2(-70, -60), Color("ffb07a"))
+			return false
+		if load("res://coffer.gd").full(lot, k):
+			g._float("Сперва освободи сундук", foot(g, c) + Vector2(-80, -60), Color("ffb07a"))
 			return false
 		if B.LIST[b[0]].get("furn", false) and int(b[1]) < int(B.LIST[b[0]]["hp"]):
 			g._float("Сперва почини", foot(g, c) + Vector2(-50, -60), Color("ffb07a"))

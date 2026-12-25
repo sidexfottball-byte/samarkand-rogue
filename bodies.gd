@@ -58,6 +58,7 @@ static func can(g, slot: String) -> String:
 	return "надеть" if slot == "body" and _has_uniform(g) else ""
 
 
+# чужая одежда при воре
 static func _has_uniform(g) -> bool:
 	return "uniform" in g.hero.new_clothes or "uniform" in g.clothes_own and not g._stash_has("cloth", "uniform")
 

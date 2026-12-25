@@ -1,0 +1,678 @@
+extends RefCounted
+# Окно с двумя сетками: сверху сундук или прилавок, снизу сумка. Вещь берут мышью и кладут, куда хочется.
+# ЛКМ берёт стопку и кладёт её, ПКМ берёт половину и кладёт по одной, Shift+ЛКМ перекидывает на другую сторону.
+# Сундук двора и сундук логова помнят свои ячейки: lot["boxes"][клетка] = {"номер ячейки": {k, id, list}}.
+# На прилавке у каждой вещи своя цена: колёсико над вещью или кнопки справа. Не тронул цену — идёт обычная.
+const Pix := preload("res://pix.gd")
+const Shop := preload("res://shop.gd")
+const SIDE := 8
+const ROWS := 3
+const PAGE := SIDE * ROWS
+const STACK := 32
+const BOX := Rect2(176, 62, 928, 596)
+const TOP := Vector2(206, 150)
+const LOW := Vector2(206, 424)
+const INFO := Rect2(846, 150, 230, 484)
+const STEP := Vector2(78, 74)
+const CELL := Vector2(70, 66)
+const KEYS := [["−10", -10], ["−1", -1], ["+1", 1], ["+10", 10]]
+const DEAREST := 5               # во столько раз дороже обычного ещё можно просить
+
+static var lot := {}
+static var at := ""              # клетка сундука, у прилавка пусто
+static var shop := false
+static var held := {}            # что в руке: {k, id, list}
+static var home := true          # откуда взял: true — из сумки
+static var from := Vector2.ZERO
+static var cell0 := -1
+static var dragging := false
+static var sel := -1             # чья цена справа
+static var page := 0
+static var low_page := 0
+static var wheel := 0
+static var note := ""
+static var note_t := 0.0
+static var t := 0.0
+
+
+static func open(g, where: Dictionary, k: String) -> void:
+	lot = where
+	at = k
+	shop = k == ""
+	held = {}
+	dragging = false
+	sel = -1
+	page = 0
+	low_page = 0
+	wheel = 0
+	note = ""
+	t = 0.0
+	if not shop and not lot.has("boxes"):
+		lot["boxes"] = {}
+	if not shop and not lot["boxes"].has(k):
+		lot["boxes"][k] = {}
+	g.pause.open = "box"
+	g._sfx("chest", null, -6.0)
+
+
+# закрыли любым путём: из руки вещь возвращается, откуда взяли
+static func shut(g) -> void:
+	if lot.is_empty():
+		return
+	if not held.is_empty():
+		if home:
+			_to_bag(g, held, true)
+		elif not _toss(g, held):
+			_to_bag(g, held, true)
+	held = {}
+	if not shop and lot["boxes"].get(at, {}).is_empty():
+		lot["boxes"].erase(at)
+	lot = {}
+	g._sfx("lid", null, -8.0)
+	g._save()
+
+
+static func say(s: String) -> void:
+	note = s
+	note_t = 3.0
+
+
+# ---------- сохранение ----------
+
+static func clean(d, blocks: Dictionary) -> Dictionary:
+	var out := {}
+	var game = load("res://game.gd")
+	if not d is Dictionary:
+		return out
+	for k in d:
+		if not d[k] is Dictionary or not blocks.has(str(k)) or not blocks[str(k)][0] in ["chest", "sunduk"]:
+			continue
+		var box := {}
+		for n in d[k]:
+			var p = d[k][n]
+			if not str(n).is_valid_int() or int(str(n)) < 0 or int(str(n)) >= PAGE or not p is Dictionary or not p.get("list") is Array:
+				continue
+			var kind := str(p.get("k", ""))
+			var id := str(p.get("id", ""))
+			if not (kind == "weapon" and game.WEAPONS.has(id) or kind in ["food", "loot"] and game.GOODS.has(id)):
+				continue
+			var list := []
+			for it in p["list"].slice(0, 1 if kind == "weapon" else STACK):
+				if it is Dictionary:
+					list.append(_item(kind, id, it, game))
+			if not list.is_empty():
+				box[str(int(str(n)))] = {"k": kind, "id": id, "list": list}
+		if not box.is_empty():
+			out[str(k)] = box
+	return out
+
+
+static func _item(kind: String, id: String, it: Dictionary, game) -> Dictionary:
+	match kind:
+		"weapon":
+			var top := maxi(1, int(it.get("max", game.WEAPONS[id]["max"])))
+			return {"k": "weapon", "id": id, "dur": clampi(int(it.get("dur", top)), 0, 9999), "max": top, "src": str(it.get("src", ""))}
+		"food":
+			return {"k": "food", "id": id, "bad": bool(it.get("bad", false))}
+	var out := {"id": id, "from": str(it.get("from", ""))}
+	if it.get("ware") is Dictionary:
+		var w: Array = Shop._goods([it["ware"]])
+		if not w.is_empty():
+			out["ware"] = w[0]
+	return out
+
+
+# в сундуке что-то лежит: такой не разбирают
+static func full(where: Dictionary, k: String) -> bool:
+	return not where.get("boxes", {}).get(k, {}).is_empty()
+
+
+# сундук сломали: половина вещей пропала, остальное ждёт починки
+static func looted(where: Dictionary, k: String) -> int:
+	var box: Dictionary = where.get("boxes", {}).get(k, {})
+	var gone := 0
+	for n in box.keys():
+		if randf() < 0.5:
+			gone += box[n]["list"].size()
+			box.erase(n)
+	return gone
+
+
+# добыча с дела ложится в сундуки логова, если лавки нет. Вернёт, сколько вещей легло
+static func keep(g, where: Dictionary) -> int:
+	var n := 0
+	for k in where["blocks"]:
+		if where["blocks"][k][0] != "sunduk" or int(where["blocks"][k][1]) <= 0:
+			continue
+		if not where.has("boxes"):
+			where["boxes"] = {}
+		var box: Dictionary = where["boxes"].get(k, {})
+		while not g.hero.bag.is_empty():
+			var it: Dictionary = g.hero.bag[0]
+			var pile := {"k": "loot", "id": it["id"], "list": [_plain(it)]}
+			if not _drop_in(box, pile):
+				break
+			g.hero.bag.remove_at(0)
+			n += 1
+		if not box.is_empty():
+			where["boxes"][k] = box
+	return n
+
+
+# ---------- верхняя сетка ----------
+
+static func goods() -> Array:
+	return lot["shop"]["goods"]
+
+
+static func up(g, i: int) -> Dictionary:
+	if i < 0:
+		return {}
+	if shop:
+		return _unware(g, goods()[i]) if i < goods().size() else {}
+	return lot["boxes"].get(at, {}).get(str(i), {})
+
+
+static func _plain(it: Dictionary) -> Dictionary:
+	var q: Dictionary = it.duplicate(true)
+	for x in ["cell", "tag", "pin", "old"]:
+		q.erase(x)
+	return q
+
+
+# товар с прилавка снова вещь
+static func _unware(g, x: Dictionary) -> Dictionary:
+	var d: Dictionary = g.GOODS[x["id"]]
+	match d["kind"]:
+		"weapon":
+			var top: int = int(g.WEAPONS[d["wid"]]["max"])
+			var w: Dictionary = x.get("w", {})
+			return {"k": "weapon", "id": d["wid"], "list": [{"k": "weapon", "id": d["wid"], "dur": int(w.get("dur", top)), "max": int(w.get("max", top)), "src": String(w.get("src", ""))}], "ware": x}
+		"food":
+			return {"k": "food", "id": x["id"], "list": [{"k": "food", "id": x["id"], "bad": false}], "ware": x}
+	return {"k": "loot", "id": x["id"], "list": [{"id": x["id"], "from": "", "ware": x}], "ware": x}
+
+
+# вещь становится товаром; "" — можно, иначе почему нет
+static func _refuse(g, p: Dictionary) -> String:
+	if p["k"] == "food" and p["list"].any(func(it): return it.get("bad", false)):
+		return "Испорченную еду не купят"
+	if _good(g, p) == "":
+		return "Такое на прилавок не кладут"
+	return ""
+
+
+static func _good(g, p: Dictionary) -> String:
+	if p["k"] != "weapon":
+		return p["id"] if g.GOODS.has(p["id"]) and int(g.GOODS[p["id"]].get("price", 0)) > 0 else ""
+	for id in g.GOODS:
+		if g.GOODS[id]["kind"] == "weapon" and g.GOODS[id]["wid"] == p["id"]:
+			return id
+	return ""
+
+
+static func _ware(g, p: Dictionary, it: Dictionary) -> Dictionary:
+	if it.get("ware") is Dictionary:
+		return it["ware"].duplicate(true)
+	var x: Dictionary = Shop.ware(g, _good(g, p), p["k"] == "loot" or String(it.get("src", "")).begins_with("stall:"))
+	if p["k"] == "weapon":
+		x["w"] = {"dur": it["dur"], "max": it.get("max", it["dur"]), "src": it.get("src", "")}
+	return x
+
+
+# убрать n штук из ячейки i
+static func _lift(g, i: int, n: int) -> Dictionary:
+	var p := up(g, i)
+	if p.is_empty():
+		return {}
+	if shop:
+		goods().remove_at(i)
+		p.erase("ware")
+		return p
+	var got: Array = []
+	for z in mini(n, p["list"].size()):
+		got.append(p["list"].pop_back())
+	if p["list"].is_empty():
+		lot["boxes"][at].erase(str(i))
+	return {"k": p["k"], "id": p["id"], "list": got}
+
+
+static func _alike(a: Dictionary, b: Dictionary) -> bool:
+	return a["k"] == b["k"] and a["id"] == b["id"] and a["k"] != "weapon" and bool(a["list"][0].get("bad", false)) == bool(b["list"][0].get("bad", false))
+
+
+# положить в ячейку i из стопки p не больше n штук. Меняет p. true — что-то легло
+static func _lay(g, i: int, p: Dictionary, n: int) -> bool:
+	if shop:
+		var no := _refuse(g, p)
+		if no != "":
+			say(no)
+			return false
+		var ok := false
+		while n > 0 and not p["list"].is_empty() and goods().size() < Shop.FULL:
+			goods().insert(mini(i, goods().size()), _ware(g, p, p["list"].pop_back()))
+			n -= 1
+			ok = true
+		if ok:
+			sel = mini(i, goods().size() - 1)
+		return ok
+	var box: Dictionary = lot["boxes"][at]
+	var there: Dictionary = box.get(str(i), {})
+	if not there.is_empty() and not _alike(there, p):
+		return false
+	if there.is_empty():
+		there = {"k": p["k"], "id": p["id"], "list": []}
+	var moved := false
+	while n > 0 and not p["list"].is_empty() and there["list"].size() < (1 if p["k"] == "weapon" else STACK):
+		there["list"].append(_plain(p["list"].pop_back()))
+		n -= 1
+		moved = true
+	if not there["list"].is_empty():
+		box[str(i)] = there
+	return moved
+
+
+static func _drop_in(box: Dictionary, p: Dictionary) -> bool:
+	for pass_ in 2:
+		for i in PAGE:
+			var there: Dictionary = box.get(str(i), {})
+			if pass_ == 0 and not there.is_empty() and _alike(there, p) and there["list"].size() < STACK or pass_ == 1 and there.is_empty():
+				if there.is_empty():
+					box[str(i)] = {"k": p["k"], "id": p["id"], "list": []}
+				box[str(i)]["list"].append_array(p["list"])
+				p["list"] = []
+				return true
+	return false
+
+
+# вся стопка наверх, куда влезет
+static func _toss(g, p: Dictionary) -> bool:
+	if shop:
+		return _lay(g, goods().size(), p, 999) and p["list"].is_empty()
+	for pass_ in 2:
+		for i in PAGE:
+			if p["list"].is_empty():
+				return true
+			if up(g, i).is_empty() == (pass_ == 1):
+				_lay(g, i, p, 999)
+	return p["list"].is_empty()
+
+
+# ---------- сумка ----------
+
+static func bag_list(g) -> Array:
+	return g.pause.entries(g)
+
+
+static func bag_at(g, list: Array) -> Dictionary:
+	return g.pause._inventory_layout(list)["at"]
+
+
+static func _from_bag(g, e: Dictionary, n: int) -> Dictionary:
+	if e.is_empty():
+		return {}
+	if e["k"] == "cloth" and e["id"] == "uniform":
+		if g.Taken.fold(g):
+			var it: Dictionary = g.hero.bag.pop_back()
+			return {"k": "loot", "id": it["id"], "list": [it]}
+		return {}
+	if not e["k"] in ["food", "loot", "weapon"]:
+		say("Это своё, всегда при тебе")
+		return {}
+	var bucket: Array = g.hero.bag if e["k"] == "loot" else g.hero.inv
+	var got := []
+	var ids: Array = e.get("is", [e.get("i", -1)]).duplicate()
+	ids.reverse()
+	for i in ids.slice(0, n):
+		var it: Dictionary = bucket[i]
+		bucket.remove_at(i)
+		g._carry_release(it)
+		got.append(it)
+	return {"k": e["k"], "id": e.get("good", got[0]["id"]), "list": got}
+
+
+# в сумку; cell — в какую ячейку. anyway: даже если тесно (вещь вернулась на место)
+static func _to_bag(g, p: Dictionary, anyway := false, cell := -1, n := 999) -> bool:
+	var ok := false
+	while n > 0 and not p["list"].is_empty():
+		if p["k"] != "loot" and g.hero.inv.size() >= g.pause.room(g) and not anyway:
+			say("В сумке нет места")
+			break
+		var it: Dictionary = _plain(p["list"].pop_back())
+		if p["k"] != "loot":
+			it["k"] = p["k"]
+		if cell >= 0:
+			it["cell"] = cell
+		(g.hero.bag if p["k"] == "loot" else g.hero.inv).append(it)
+		n -= 1
+		ok = true
+	return ok
+
+
+# ---------- мышь ----------
+
+static func box_of(top: bool, i: int) -> Rect2:
+	return Rect2((TOP if top else LOW) + Vector2(i % SIDE, i / SIDE) * STEP, CELL)
+
+
+static func hit(mouse: Vector2) -> Array:
+	for top: bool in [true, false]:
+		for i in PAGE:
+			if box_of(top, i).has_point(mouse):
+				return [top, i + (page if top else low_page) * PAGE]
+	return []
+
+
+static func key_box(i: int) -> Rect2:
+	return Rect2(INFO.position + Vector2(8 + i * 54, 236), Vector2(50, 38))
+
+
+const PLAIN := Rect2(854, 432, 214, 34)
+const ALL := Rect2(854, 594, 214, 34)
+
+
+# кадр окна. false — закрыли
+static func frame(g, mouse: Vector2, ev: Dictionary, dt := 0.0) -> bool:
+	t += dt
+	note_t = maxf(0.0, note_t - dt)
+	var q := hit(mouse)
+	if wheel != 0:
+		var way := wheel
+		wheel = 0
+		if shop and not q.is_empty() and q[0] and q[1] < goods().size():
+			sel = q[1]
+			reprice(g, sel, -way * (10 if ev.get("shift", false) else 1))
+		elif not q.is_empty() and not q[0]:
+			low_page = clampi(low_page + way, 0, _low_pages(g))
+		elif shop:
+			page = clampi(page + way, 0, goods().size() / PAGE)
+	if ev.get("press", false):
+		from = mouse
+		if held.is_empty():
+			if q.is_empty():
+				if shop and sel >= 0 and sel < goods().size():
+					for i in KEYS.size():
+						if key_box(i).has_point(mouse):
+							reprice(g, sel, KEYS[i][1])
+							return true
+					if PLAIN.has_point(mouse):
+						goods()[sel].erase("cost")
+						g._sfx("ui_move", null, -8.0)
+						return true
+				if ALL.has_point(mouse):
+					_everything(g)
+					return true
+				return BOX.has_point(mouse)
+			if ev.get("shift", false):
+				_quick(g, q)
+			else:
+				_pick(g, q, 999)
+				dragging = not held.is_empty()
+				cell0 = q[1] if not held.is_empty() else -1
+		elif q.is_empty():
+			if not BOX.has_point(mouse):
+				_put_back(g)
+		else:
+			_place(g, q, 999)
+	elif ev.get("right", false) and not q.is_empty():
+		if held.is_empty():
+			var p := _size(g, q)
+			_pick(g, q, (p + 1) / 2)
+		else:
+			_place(g, q, 1)
+	if ev.get("release", false) and dragging:
+		dragging = false
+		if not held.is_empty() and mouse.distance_to(from) > 8.0:
+			if q.is_empty() or q[1] == cell0 and q[0] == not home:
+				_put_back(g)
+			else:
+				var was: Dictionary = held
+				_place(g, q, 999)
+				if not held.is_empty() and is_same(held, was):
+					_put_back(g)            # не легло: вернулось на место
+	if not held.is_empty() and held["list"].is_empty():
+		held = {}
+	return true
+
+
+static func _low_pages(g) -> int:
+	return int(g.pause._inventory_layout(bag_list(g))["page_max"])
+
+
+static func _entry(g, i: int) -> Dictionary:
+	var list := bag_list(g)
+	var where := bag_at(g, list)
+	return list[where[i]] if where.has(i) else {}
+
+
+static func _size(g, q: Array) -> int:
+	if q[0]:
+		return up(g, q[1]).get("list", []).size()
+	return _entry(g, q[1]).get("refs", [0]).size()
+
+
+static func _pick(g, q: Array, n: int) -> void:
+	home = not q[0]
+	if q[0]:
+		if shop and q[1] < goods().size():
+			sel = -1
+		held = _lift(g, q[1], n)
+	else:
+		held = _from_bag(g, _entry(g, q[1]), n)
+	if not held.is_empty():
+		g._sfx("rustle", null, -8.0)
+
+
+static func _place(g, q: Array, n: int) -> void:
+	if held.is_empty():
+		return
+	var ok := false
+	if q[0]:
+		var there := up(g, q[1])
+		if not shop and not there.is_empty() and not _alike(there, held) and n > 1:
+			var old := _lift(g, q[1], 999)      # поменялись местами
+			_lay(g, q[1], held, 999)
+			if held["list"].is_empty():
+				held = old
+				home = false
+			ok = true
+		else:
+			ok = _lay(g, q[1], held, n)
+	else:
+		var e := _entry(g, q[1])
+		if not e.is_empty() and n > 1 and not (e["k"] == held["k"] and e.get("good", "") == held["id"]):
+			var old := _from_bag(g, e, 999)
+			if old.is_empty():
+				return
+			ok = _to_bag(g, held, false, q[1])
+			if held["list"].is_empty():
+				held = old
+				home = true
+			else:
+				_to_bag(g, old, true, q[1])
+		else:
+			ok = _to_bag(g, held, false, q[1], n)
+	if not held.is_empty() and held["list"].is_empty():
+		held = {}
+	g._sfx("gear" if ok else "ui_back", null, -8.0)
+
+
+static func _put_back(g) -> void:
+	if home or not _toss(g, held):
+		_to_bag(g, held, true)
+	held = {}
+
+
+static func _quick(g, q: Array) -> void:
+	_pick(g, q, 999)
+	if held.is_empty():
+		return
+	if q[0]:
+		if not _to_bag(g, held) or not held["list"].is_empty():
+			_toss(g, held)
+	elif not _toss(g, held):
+		if note_t <= 0.0:
+			say("Больше не влезает")
+		_to_bag(g, held, true)
+	held = {}
+
+
+# вся добыча из сумки разом
+static func _everything(g) -> void:
+	var n: int = g.hero.bag.size()
+	while not g.hero.bag.is_empty():
+		var it: Dictionary = g.hero.bag.pop_front()
+		g._carry_release(it)
+		var p := {"k": "loot", "id": it["id"], "list": [it]}
+		if not _toss(g, p):
+			_to_bag(g, p, true)
+			break
+	say("Добычи в сумке нет" if n == 0 else "Переложил: %d" % (n - g.hero.bag.size()))
+	g._sfx("rustle", null, -4.0)
+
+
+# ---------- цена ----------
+
+static func usual(g, x: Dictionary) -> int:
+	return Shop.usual(g, lot, x)
+
+
+static func reprice(g, i: int, by: int) -> void:
+	var x: Dictionary = goods()[i]
+	var was := Shop.price(g, lot, x)
+	x["cost"] = clampi(was + by, 1, maxi(2, usual(g, x) * DEAREST))
+	g._sfx("ui_move", null, -12.0)
+
+
+# словами: как скоро купят по такой цене
+static func mood(g, x: Dictionary) -> Array:
+	var k := Shop.want(g, lot, x)
+	if k >= 0.9:
+		return ["расхватают", Color("7ee0a0")]
+	if k >= 0.7:
+		return ["берут охотно", Color("b8e08a")]
+	if k >= 0.4:
+		return ["торгуются, берут реже", Color("f0c870")]
+	return ["почти никто не возьмёт" if k < 0.12 else "покупают редко", Color("f09070")]
+
+
+# ---------- рисование ----------
+
+static func icon(g, c: CanvasItem, p: Dictionary, mid: Vector2) -> void:
+	if p["k"] == "weapon":
+		g.pause._inv_item_weapon(c, {"spr": g.WEAPONS[p["id"]]["spr"]}, mid + Vector2(-16, 15), -PI / 4.0, 62.0)
+	else:
+		Pix.spr_center(c, g.GOODS[p["id"]]["spr"], mid, 3)
+
+
+static func name_of(g, p: Dictionary) -> String:
+	return g.WEAPONS[p["id"]]["name"] if p["k"] == "weapon" else g.GOODS[p["id"]]["name"]
+
+
+static func draw(bag, g, c: CanvasItem) -> void:
+	if lot.is_empty():
+		return
+	var mouse: Vector2 = g.get_viewport().get_mouse_position()
+	var q := hit(mouse)
+	c.draw_rect(Rect2(0, 0, 1280, 720), Color(0.013, 0.023, 0.03, 0.64))
+	bag._inv_bevel(c, BOX.grow(6), 16, Color(0.01, 0.02, 0.02, 0.62), Color(0.02, 0.03, 0.03, 0.0))
+	bag._inv_bevel(c, BOX, 15, bag.PANEL, bag.COPPER)
+	bag._inv_bevel(c, BOX.grow(-6), 12, Color.TRANSPARENT, Color("253e43"))
+	c.draw_string(bag.TitleArt.MOSAIC, Vector2(206, 118), "ПРИЛАВОК" if shop else "СУНДУК", HORIZONTAL_ALIGNMENT_LEFT, -1, 38, bag.IVORY)
+	c.draw_string(bag.TitleArt.TILE_INLAY, Vector2(206, 118), "ПРИЛАВОК" if shop else "СУНДУК", HORIZONTAL_ALIGNMENT_LEFT, -1, 38, Color("41948c"))
+	var show: int = Shop.slots(lot) if shop else PAGE
+	if shop:
+		bag._inv_label(c, Vector2(470, 116), "на виду %d, на складе %d · деньги в кассе %d" % [mini(show, goods().size()), maxi(0, goods().size() - show), int(lot["shop"]["till"])], 15, bag.MUTED)
+	bag._inv_label(c, Vector2(206, 411), "Сумка", 20, bag.IVORY)
+	bag._inv_label(c, Vector2(286, 411), "ПКМ половину и по одной · Shift перекинуть", 14, bag.MUTED)
+	var list: Array = bag_list(g)
+	var where := bag_at(g, list)
+	for i in PAGE:
+		var n := i + page * PAGE
+		var r := box_of(true, i)
+		var hot: bool = r.has_point(mouse) or shop and n == sel
+		var stand := not shop or n < show
+		bag._inv_bevel(c, r, 4, Color("243e42") if hot else (bag.SLOT if stand else Color("121c21")), bag.GLAZE if hot else bag.STROKE)
+		var p := up(g, n)
+		if p.is_empty():
+			bag._inv_diamond(c, r.get_center(), 1.5, Color("365153"))
+			continue
+		icon(g, c, p, r.get_center() - Vector2(0, 7 if shop else 0))
+		if shop:
+			var x: Dictionary = goods()[n]
+			var mine := int(x.get("cost", 0)) > 0
+			var s := str(Shop.price(g, lot, x))
+			c.draw_rect(Rect2(r.position.x + 3, r.end.y - 18, r.size.x - 6, 15), Color("0a1216"))
+			bag._inv_label(c, Vector2(r.position.x, r.end.y - 6), s, 14, Color("f4d03f") if mine else bag.SAND, r.size.x, HORIZONTAL_ALIGNMENT_CENTER)
+			if Shop.is_hot(g, x):
+				bag._inv_diamond(c, r.position + Vector2(60, 10), 3.5, Color("ff8a7a"))
+		else:
+			_count(bag, c, p["list"].size(), r)
+	for i in PAGE:
+		var n := i + low_page * PAGE
+		var r := box_of(false, i)
+		var hot: bool = r.has_point(mouse)
+		bag._inv_bevel(c, r, 4, Color("243e42") if hot else bag.SLOT, bag.GLAZE if hot else bag.STROKE)
+		if not where.has(n):
+			bag._inv_diamond(c, r.get_center(), 1.5, Color("365153"))
+			continue
+		var e: Dictionary = list[where[n]]
+		bag.Carry.icon(bag, g, c, e, r.get_center())
+		if not e["k"] in ["food", "loot", "weapon"] and not (e["k"] == "cloth" and e["id"] == "uniform"):
+			c.draw_rect(r.grow(-2), Color(0.06, 0.10, 0.12, 0.62))
+		bag.Carry.bar(g, c, e, r)
+		_count(bag, c, e.get("refs", [0]).size(), r)
+	_side(bag, g, c, q, list, where, mouse)
+	if not held.is_empty():
+		icon(g, c, held, mouse + Vector2(6, 8))
+		_count(bag, c, held["list"].size(), Rect2(mouse - Vector2(28, 26), CELL))
+
+
+static func _count(bag, c: CanvasItem, n: int, r: Rect2) -> void:
+	if n > 1:
+		bag._inv_label(c, r.position + Vector2(1, r.size.y - 6), str(n), 16, Color("0a1216"), r.size.x - 6, HORIZONTAL_ALIGNMENT_RIGHT)
+		bag._inv_label(c, r.position + Vector2(0, r.size.y - 7), str(n), 16, bag.IVORY, r.size.x - 6, HORIZONTAL_ALIGNMENT_RIGHT)
+
+
+static func _side(bag, g, c: CanvasItem, q: Array, list: Array, where: Dictionary, mouse: Vector2) -> void:
+	bag._inv_bevel(c, INFO, 6, bag.INSET, bag.STROKE)
+	var i := sel
+	if shop and not q.is_empty() and q[0] and q[1] < goods().size():
+		i = q[1]
+	var x0 := INFO.position.x + 12
+	var y := INFO.position.y
+	var word := ""
+	if not held.is_empty():
+		word = name_of(g, held)
+	elif not q.is_empty() and not q[0] and where.has(q[1]):
+		word = list[where[q[1]]]["name"]
+	elif not q.is_empty() and q[0] and not up(g, q[1]).is_empty():
+		word = name_of(g, up(g, q[1]))
+	elif shop and i >= 0 and i < goods().size():
+		word = name_of(g, up(g, i))
+	var font: Font = ThemeDB.fallback_font
+	if word != "":
+		c.draw_multiline_string(font, Vector2(x0, y + 30), word, HORIZONTAL_ALIGNMENT_CENTER, INFO.size.x - 24, 20, 2, bag.IVORY)
+	if shop and held.is_empty() and i >= 0 and i < goods().size() and (q.is_empty() or q[0]):
+		var x: Dictionary = goods()[i]
+		icon(g, c, up(g, i), Vector2(INFO.get_center().x, y + 108))
+		bag._inv_label(c, Vector2(x0, y + 172), "Твоя цена" if int(x.get("cost", 0)) > 0 else "Обычная цена", 14, bag.MUTED, INFO.size.x - 24, HORIZONTAL_ALIGNMENT_CENTER)
+		bag._inv_label(c, Vector2(x0, y + 210), str(Shop.price(g, lot, x)), 36, Color("f4d03f"), INFO.size.x - 24, HORIZONTAL_ALIGNMENT_CENTER)
+		for k in KEYS.size():
+			_button(bag, c, key_box(k), KEYS[k][0], mouse)
+		_button(bag, c, PLAIN, "Обычная: %d" % usual(g, x), mouse)
+		var m := mood(g, x)
+		bag._inv_label(c, Vector2(x0, y + 344), m[0], 15, m[1], INFO.size.x - 24, HORIZONTAL_ALIGNMENT_CENTER)
+		if Shop.is_hot(g, x):
+			c.draw_multiline_string(font, Vector2(x0, y + 372), "Краденое: пару дней его могут узнать.", HORIZONTAL_ALIGNMENT_CENTER, INFO.size.x - 24, 13, 2, Color("ff9a8a"))
+	elif word == "":
+		c.draw_multiline_string(font, Vector2(x0, y + 60), "Клади вещь на прилавок и ставь цену: колёсиком над вещью или кнопками тут." if shop else "Возьми вещь мышью и положи в любую ячейку. Что лежит в сундуке, обыск и воры не заберут, пока он цел.", HORIZONTAL_ALIGNMENT_CENTER, INFO.size.x - 24, 16, 8, bag.MUTED)
+	if note_t > 0.0:
+		c.draw_multiline_string(font, Vector2(x0, y + 412), note, HORIZONTAL_ALIGNMENT_CENTER, INFO.size.x - 24, 15, 2, Color("ffc08a"))
+	_button(bag, c, ALL, "Сложить всю добычу", mouse)
+
+
+static func _button(bag, c: CanvasItem, r: Rect2, s: String, mouse: Vector2) -> void:
+	var hot := r.has_point(mouse)
+	bag._inv_bevel(c, r, 4, Color("2c4a4e") if hot else bag.SLOT, bag.GLAZE if hot else bag.STROKE)
+	bag._inv_label(c, Vector2(r.position.x, r.get_center().y + 6), s, 16, bag.IVORY, r.size.x, HORIZONTAL_ALIGNMENT_CENTER)

@@ -5,6 +5,7 @@ extends RefCounted
 const Pix := preload("res://pix.gd")
 const Suits := preload("res://suits.gd")
 const Plain := preload("res://plain.gd")
+const Taken := preload("res://taken.gd")
 
 # порядок виден сети и сохранению: новые наряды только в конец. top — что надето поверх, from — после какой сцены
 const SETS := {
@@ -27,7 +28,6 @@ const SETS := {
 }
 const RISE := ["rags", "thief", "night", "guest", "noble", "emir"]      # от оборванца к эмиру
 
-const COATS := ["guard", "watch", "archer", "shield", "captain"]      # формы стражи: какую снял, такую и носишь
 var coat := "guard"
 var on := "thief"
 var picked := false          # игрок выбрал сам: новый наряд не надеваем за него
@@ -59,6 +59,7 @@ static func style(id: String, body: String, doppi: bool, masked := false) -> Str
 
 # вид без наряда: для прежнего рисовальщика и портретов
 static func plain(look: String) -> String:
+	look = look.trim_prefix("as_")
 	if not "@" in look:
 		return "_".join(Array(look.split("_")).map(func(l): return Suits.base(l)))
 	var bits := look.get_slice("@", 1).split("_")
@@ -163,7 +164,7 @@ func give_back(g, id: String) -> bool:
 
 func restore(g, d) -> void:
 	coat = "guard"
-	if d is Dictionary and String(d.get("coat", "")) in COATS:
+	if d is Dictionary and Taken.KINDS.has(String(d.get("coat", ""))):
 		coat = String(d["coat"])
 	on = "thief"
 	picked = false

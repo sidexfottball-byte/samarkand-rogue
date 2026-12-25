@@ -44,7 +44,7 @@ static var area := Rect2()
 
 
 static func blank() -> Dictionary:
-	return {"id": "lair", "cell": "home", "own": "", "land": [], "dug": {}, "blocks": {}, "floors": {}, "beds": {}, "dog": 0}
+	return {"id": "lair", "cell": "home", "own": "", "land": [], "dug": {}, "blocks": {}, "floors": {}, "beds": {}, "boxes": {}, "dog": 0}
 
 
 static func fresh() -> void:
@@ -58,7 +58,7 @@ static func fresh() -> void:
 
 
 static func data() -> Dictionary:
-	return {"dug": lot["dug"].keys(), "blocks": lot["blocks"], "floors": lot["floors"], "ready": ready, "halls": halls}
+	return {"dug": lot["dug"].keys(), "blocks": lot["blocks"], "floors": lot["floors"], "boxes": lot.get("boxes", {}), "ready": ready, "halls": halls}
 
 
 # из сохранения или из письма друга: битое отбрасываем
@@ -83,6 +83,7 @@ static func restore(d) -> void:
 		for k in d["floors"]:
 			if B.FLOORS.has(str(d["floors"][k])) and open(cell(str(k))):
 				lot["floors"][key(cell(str(k)))] = str(d["floors"][k])
+	lot["boxes"] = load("res://coffer.gd").clean(d.get("boxes"), lot["blocks"])
 	rebuild()
 
 

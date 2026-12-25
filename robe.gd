@@ -111,7 +111,7 @@ static func draw_line(g, c: CanvasItem, p: Dictionary) -> void:
 # ---------- надел и сбросил ----------
 
 static func take(g, p: Dictionary) -> void:
-	if g._wearing("uniform"):
+	if g.worn["body"] == "uniform":
 		g._say("Поверх формы халат не налезет.", 3.0)
 		return
 	p["taken"] = true

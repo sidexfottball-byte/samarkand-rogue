@@ -19,9 +19,9 @@ if names and names[0].startswith("--dress="): body.dress(names.pop(0)[8:])      
 look = names.pop(0)[7:] if names and names[0].startswith("--look=") else ""     # одежда: на диск идёт только разница с голым вором
 torch = bool(names) and names[0] == "--torch" and bool(names.pop(0))              # факел в левой руке: разница с тем же вором без факела, папка look_torch
 whole = bool(names) and names[0] == "--full" and bool(names.pop(0))                 # одетый вор целиком в папку full_look: нужен, чтобы снять к нему факел
-who = names.pop(0)[6:] if names and names[0].startswith("--who=") else ""         # житель из people.py: полные кадры в папку с его именем
+mine = False; who = names.pop(0)[6:] if names and names[0].startswith("--who=") else ""         # житель из people.py: полные кадры в папку с его именем
 if who:
-    import people
+    import people; mine = who.startswith("as_")      # вор в чужой одежде: лицо рисуем как вору
     folder = os.path.join(folder, who); os.makedirs(folder, exist_ok=True)
     names = names or people.MOVES[who] or [n for n in moves.FRAMES if n != "idle" and n not in moves.EXTRA]      # без списка — всё, что ему нужно
 CALM = {"stride": "stroll"}                                                        # вор бегает, житель ходит
@@ -196,14 +196,14 @@ def film(name):
             at += len(v)
             grips.setdefault(d, []).append([int(q) for q in np.floor(spot(R @ grip))])
             if torch: tips.setdefault(d, []).append([int(q) for q in np.floor(spot(R @ face["tip"][0]))])
-    for row in range(5) if not who else ():                               # лицо вора не прыгает между видами от кадра к кадру
+    for row in range(5) if not who or mine else ():                               # лицо вора не прыгает между видами от кадра к кадру
         for q, kind in enumerate(mug.view([(cells[row, k][1] @ cells[row, k][0]["nose"][1])[0] for k in range(n)])): cells[row, q] = (dict(cells[row, q][0], view=kind), cells[row, q][1])
     v, c, data, ids, f, turn, loc = (np.concatenate(x) for x in parts)
     strips = []; turns = []
     for kind in ("full", "arms") if name in moves.HUSH else ("full", "upper", "feet")[:3 if name in ("stride", "prowl", "dash") else 2]:
         g = f[KINDS[kind](ids)[f[:, 0]]]
         A, B, T = shoot(v, np.clip(c, 0, 1), g, 5, n), shoot(v, data, g, 5, n), shoot(v, turn, g, 5, n)
-        L = shoot(v, loc, g, 5, n) if not who else None
+        L = shoot(v, loc, g, 5, n) if not who or mine else None
         for r in range(5):
             both = [picture(A[r][q], B[r][q], cells[r, q][0] if kind not in ("feet", "arms") else None, cells[r, q][1], T[r][q], L[r][q] if L else None) for q in range(n)]
             strips.append(np.hstack([x[0] for x in both])); turns.append(np.hstack([x[1] for x in both]))
@@ -219,7 +219,7 @@ def film(name):
         nm[(np.abs(nm - q) < .02).all(-1)] = 0; nm[gone] = (0, 0, 0, .1)
         folder_out = os.path.join(folder, look + "_torch" * torch if look else "torch"); os.makedirs(folder_out, exist_ok=True)
     else: folder_out = folder
-    if who: px = np.round(px * 20) / 20
+    if who: px = np.round(px * (42 if mine else 20)) / (42 if mine else 20)
     save(px, os.path.join(folder_out, name + ".png")); save(nm, os.path.join(folder_out, name + "_n.png"))
     if torch: json.dump(tips, open(os.path.join(folder_out, name + ".json"), "w"))
     elif not look and not whole: json.dump(grips, open(os.path.join(folder, name + ".json"), "w"))

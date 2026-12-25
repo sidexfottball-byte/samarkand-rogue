@@ -78,7 +78,12 @@ static func _goods(list) -> Array:
 	var out := []
 	for x in (list if list is Array else []):
 		if x is Dictionary and all.has(str(x.get("id", ""))) and out.size() < FULL:
-			out.append({"id": String(x["id"]), "day": int(x.get("day", 0)), "hot": bool(x.get("hot", false))})
+			var y := {"id": String(x["id"]), "day": int(x.get("day", 0)), "hot": bool(x.get("hot", false))}
+			if int(x.get("cost", 0)) > 0:
+				y["cost"] = mini(int(x["cost"]), 99999)      # цена, что поставил сам
+			if x.get("w") is Dictionary:
+				y["w"] = {"dur": clampi(int(x["w"].get("dur", 1)), 0, 9999), "max": clampi(int(x["w"].get("max", 1)), 1, 9999), "src": str(x["w"].get("src", ""))}
+			out.append(y)
 	return out
 
 
@@ -132,7 +137,31 @@ static func any(g) -> Dictionary:
 	return {}
 
 
+# сам поставил цену — она и есть; нет — идёт по обычаю лавки
 static func price(g, lot: Dictionary, good: Dictionary) -> int:
+	return int(good["cost"]) if int(good.get("cost", 0)) > 0 else usual(g, lot, good)
+
+
+# как охотно берут: 1 — с руками оторвут. За свою цену решает, во сколько раз она выше честной
+static func want(g, lot: Dictionary, good: Dictionary) -> float:
+	if int(good.get("cost", 0)) <= 0:
+		return RATES[lot["shop"]["rate"]][2]
+	return _keen(float(good["cost"]) / maxf(1.0, _fair(g, lot, good)))
+
+
+static func _keen(k: float) -> float:
+	var row := [[0.8, 1.0], [1.0, 0.85], [1.4, 0.5], [2.0, 0.16], [3.0, 0.03], [5.0, 0.0]]
+	for i in range(1, row.size()):
+		if k < row[i][0]:
+			return clampf(remap(k, row[i - 1][0], row[i][0], row[i - 1][1], row[i][1]), 0.0, 1.0)
+	return 0.0
+
+
+static func _fair(g, lot: Dictionary, good: Dictionary) -> float:
+	return float(g.GOODS[good["id"]]["price"]) * float(PURSE.get(lot["cell"], 1.0)) * Fest.rich(g)
+
+
+static func usual(g, lot: Dictionary, good: Dictionary) -> int:
 	var k: float = float(RATES[lot["shop"]["rate"]][1]) * float(PURSE.get(lot["cell"], 1.0)) * Fest.rich(g)
 	return maxi(1, int(round(float(g.GOODS[good["id"]]["price"]) * k)))
 
@@ -278,8 +307,9 @@ static func _trade(g, lot: Dictionary, a: float, b: float, home: bool) -> void:
 	while t < b and n < 60 and not s["goods"].is_empty():
 		if sunny(g, t):
 			n += 1
-			if randf() < float(RATES[s["rate"]][2]) * Crew.eager(lot):
-				sell(g, lot, randi() % mini(s["goods"].size(), maxi(1, slots(lot))))
+			var i: int = randi() % mini(s["goods"].size(), maxi(1, slots(lot)))
+			if randf() < want(g, lot, s["goods"][i]) * Crew.eager(lot):
+				sell(g, lot, i)
 		t += step
 
 
@@ -303,7 +333,11 @@ static func sell(g, lot: Dictionary, i: int) -> int:
 	s["earned"] = int(s["earned"]) + sum
 	s["week"] = int(s["week"]) + sum
 	s["due_from"] = int(s.get("due_from", 0)) + sum
-	s["rep"] = clampf(float(s["rep"]) + float(RATES[s["rate"]][3]), 0.0, 100.0)
+	var fame := float(RATES[s["rate"]][3])
+	if int(good.get("cost", 0)) > 0:
+		var k := float(sum) / maxf(1.0, _fair(g, lot, good))
+		fame = 0.8 if k < 0.9 else (0.4 if k < 1.15 else -0.8)
+	s["rep"] = clampf(float(s["rep"]) + fame, 0.0, 100.0)
 	# честная лавка нравится соседям: они и от стражи прикроют
 	if int(s["rate"]) < 2 and int(s["sold"]) % 8 == 0:
 		g.houses.trust[lot["cell"]] = clampi(int(g.houses.trust.get(lot["cell"], 0)) + 1, -5, 3)
@@ -349,7 +383,7 @@ static func _day(g, lot: Dictionary, day: int) -> void:
 static func _order(g, lot: Dictionary, day: int) -> void:
 	var r := RandomNumberGenerator.new()
 	r.seed = hash("%s %d" % [lot["id"], day])
-	var ids: Array = g.GOODS.keys().filter(func(x): return g.GOODS[x]["kind"] == "valuable" and not x in ["chertej", "hot_brick"])
+	var ids: Array = g.GOODS.keys().filter(func(x): return g.GOODS[x]["kind"] == "valuable" and not x in ["chertej", "hot_brick"] and not x.begins_with("cl_"))
 	var id: String = ids[r.randi() % ids.size()]
 	lot["shop"]["order"] = {"id": id, "who": LORDS[r.randi() % LORDS.size()], "pay": int(float(g.GOODS[id]["price"]) * 2.4), "till": day + 4}
 
@@ -455,6 +489,9 @@ static func _loss(g, lot: Dictionary, kind: String, k: float) -> void:
 				s["goods"].remove_at(i)
 				gone += 1
 	elif kind == "bandits":
+		for q in lot.get("boxes", {}):      # сундук со своими ячейками цел, пока его не разбили
+			if not g_yard().whole(lot, q):
+				gone += load("res://coffer.gd").looted(lot, q)
 		for n in int(maxi(0, s["goods"].size() - hid) * 0.5 * k + 0.5):
 			s["goods"].pop_back()
 			gone += 1
@@ -698,10 +735,10 @@ static func _shopper(g, e, dt: float) -> void:
 			var s: Dictionary = lot["shop"]
 			if s["goods"].is_empty():
 				return
-			if randf() > float(RATES[s["rate"]][2]) * Crew.eager(lot):
+			var i: int = randi() % mini(s["goods"].size(), maxi(1, slots(lot)))
+			if randf() > want(g, lot, s["goods"][i]) * Crew.eager(lot):
 				g._float(["Дорого!", "Я подумаю.", "На базаре дешевле."][randi() % 3], e.pos + Vector2(-40, -100), Color("ffd0b0"))
 				return
-			var i: int = randi() % mini(s["goods"].size(), maxi(1, slots(lot)))
 			var nm: String = g.GOODS[s["goods"][i]["id"]]["name"]
 			var sum := sell(g, lot, i)
 			if sum < 0:
@@ -814,6 +851,10 @@ static func _main(g, lot: Dictionary) -> Dictionary:
 	var s: Dictionary = lot["shop"]
 	var n: int = g.hero.bag.size()
 	var opts := []
+	if lot in g_yard().own(g):
+		opts.append({"t": "Разложить товар и цены", "act": func():
+			g.pause.Coffer.open(g, lot, "")
+			return ""})
 	if n > 0:
 		opts.append({"t": "Выложить товар из сумки", "sub": "%d шт." % n, "act": func():
 			stow(g, lot)
