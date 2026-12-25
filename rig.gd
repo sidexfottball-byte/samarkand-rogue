@@ -471,6 +471,66 @@ static func _pose(anim: String, f: int) -> Dictionary:
 			var th: Dictionary = TH[f % 4]
 			pz["lean"] = th["lean"]
 			pz["arm"] = th
+		"hush_gag":
+			# тихо убрать: ладонь на рот, нож назад, в бок, держит
+			pz["crouch"] = 0
+			var GG := [
+				{"lean": 1, "near": [1, 3, 1], "far": [4, -1, 1], "item": "dagger"},
+				{"lean": 1, "near": [-2, 3, 1], "far": [7, -3, 0], "item": "dagger"},
+				{"lean": 2, "near": [6, 3, 0], "far": [6, -3, 0], "item": "dagger"},
+				{"lean": 1, "near": [4, 3, 0], "far": [6, -2, 0], "item": "dagger"}]
+			pz["lean"] = GG[f % 4]["lean"]
+			pz["arm"] = GG[f % 4]
+		"hush_lock":
+			# локоть под подбородок и тянет на себя
+			var LK := [
+				{"lean": 1, "near": [5, 0, 1], "far": [5, -1, 1], "item": ""},
+				{"lean": 0, "near": [6, -2, 0], "far": [5, -1, 0], "item": ""},
+				{"lean": -1, "near": [5, -2, 0], "far": [6, -1, 0], "item": ""},
+				{"lean": -1, "near": [5, -1, 0], "far": [6, -1, 0], "item": ""}]
+			pz["lean"] = LK[f % 4]["lean"]
+			pz["by"] = 0 if f % 4 < 2 else 1
+			pz["arm"] = LK[f % 4]
+		"hush_clout":
+			# замах из-за головы и по затылку
+			var CL := [
+				{"lean": 0, "near": [1, 1, 1], "far": [3, 2, 1], "item": ""},
+				{"lean": -1, "near": [-2, -7, 1], "far": [4, 0, 1], "item": ""},
+				{"lean": 2, "near": [7, -2, 0], "far": [2, 3, 1], "item": ""},
+				{"lean": 1, "near": [4, 4, 1], "far": [1, 4, 1], "item": ""}]
+			pz["lean"] = CL[f % 4]["lean"]
+			pz["arm"] = CL[f % 4]
+		"hush_lay":
+			# опускает на землю, чтобы не загремел
+			var LY := [
+				{"lean": 1, "near": [5, 1, 0], "far": [5, 0, 0], "item": ""},
+				{"lean": 2, "near": [5, 4, 0], "far": [5, 3, 0], "item": ""},
+				{"lean": 2, "near": [4, 6, 0], "far": [4, 5, 0], "item": ""},
+				{"lean": 0, "near": [1, 5, 1], "far": [1, 5, 1], "item": ""}]
+			pz["crouch"] = [0, 2, 4, 1][f % 4]
+			pz["lean"] = LY[f % 4]["lean"]
+			pz["arm"] = LY[f % 4]
+		"hush_leap":
+			# летит сверху: колени поджаты, руки вперёд
+			pz["crouch"] = 2
+			pz["lean"] = 1
+			pz["arm"] = {"near": [4, -4 + mini(f, 2) * 2, 1], "far": [5, -5 + mini(f, 2) * 2, 1], "item": ""}
+		"hush_held":
+			# схвачен: цепляется за чужую руку, потом слабеет
+			var HD := [
+				{"lean": -1, "near": [3, -1, 1], "far": [3, -2, 1], "item": ""},
+				{"lean": -1, "near": [1, -4, 1], "far": [2, -3, 1], "item": ""},
+				{"lean": 0, "near": [2, -2, 1], "far": [1, -4, 1], "item": ""},
+				{"lean": -1, "near": [1, 2, 1], "far": [1, 3, 1], "item": ""}]
+			pz["lean"] = HD[f % 4]["lean"]
+			pz["hd"] = [-1, -2, -1, 1][f % 4]
+			pz["arm"] = HD[f % 4]
+		"hush_limp":
+			# обмяк: голова на грудь, колени подгибаются
+			pz["crouch"] = [0, 2, 4, 5][f % 4]
+			pz["hd"] = [1, 3, 4, 5][f % 4]
+			pz["lean"] = [0, 0, 1, 1][f % 4]
+			pz["arm"] = {"near": [1, 5, 0], "far": [0, 5, 0], "item": ""}
 		"takedown":
 			# тихое убийство: шаг за спину, ладонь закрывает рот, удар ножом снизу
 			pz["crouch"] = 1

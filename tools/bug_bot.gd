@@ -1,7 +1,7 @@
 extends SceneTree
 # Бот-проверщик: играет в настоящую игру клавишами и мышью, жмёт всё подряд и пишет, что сломалось.
 # Нейронки внутри нет. Запуск одной части (папка сохранений должна быть пустой, XDG_DATA_HOME):
-#   godot --headless --fixed-fps 60 --path . -s res://tools/bug_bot.gd -- --part=bag|city|den|deep|school|walk|house|yard|vault|boss|life --seed=1 --secs=120
+#   godot --headless --fixed-fps 60 --path . -s res://tools/bug_bot.gd -- --part=bag|city|den|deep|school|walk|house|yard|vault|boss|life|fresh|map|start --seed=1 --secs=120
 # Все части сразу: bash tools/bug_bot.sh. Строка «БАГ» — находка: вид, место, подробность. Одинаковые не повторяются.
 const TS := 48.0
 const SAVE := "user://save.json"
@@ -124,7 +124,7 @@ func _look() -> void:
 	if last_pos != Vector2.INF and place == last_place and h.rope == null and h.ride == null and h.dash.is_empty() and h.pounce.is_empty():
 		var d: float = h.pos.distance_to(last_pos)
 		var way := trail.slice(-5).any(func(q): return ["лаз", "Спуст", "Подн", "Залез", "олод", "окно", "дом "].any(func(w): return w in q))      # сам полез
-		if d > 70.0 and not g.school.active and not way and not (g.houses.on and g.houses.home.get("kind", "") == "vault"):
+		if d > 70.0 and not g.school.active and not way and not (g.houses.on and g.houses.home.get("kind", "") in ["vault", "sneak"]):
 			bug("телепорт", "%d пикселей за кадр" % (int(d) / 50 * 50))
 	last_pos = h.pos
 	last_place = place
@@ -205,6 +205,9 @@ func _go() -> void:
 		"yard": await _yard()
 		"vault": await _halls("vault")
 		"boss": await _halls("boss")
+		"fresh": await _fresh()
+		"map": await _map()
+		"start": await _start()
 		"life":                       # без бессмертия: ранят, ловят, сажают
 			g.god = false
 			await _roam(false)
@@ -637,3 +640,114 @@ func _halls(what: String) -> void:
 				await _near()
 			if g.Talk.on != null: await _busy()
 		await _out()
+
+
+# ущелье, голубятня, оба стелса: войти, пожить, поставить в случайное место, выйти
+func _fresh() -> void:
+	g._new_run()
+	g.scene = null
+	g.Road.whole = true
+	await _step(60)
+	var till := frames + int(secs * 60.0)
+	var n := rng.randi() % 5
+	while frames < till:
+		if g.mode != "play" or g.town == null:
+			g.scene = null
+			g._new_run()
+			g.scene = null
+			await _step(40)
+		var way: String = ["village", "craft", "doves", "feast", "garden"][n % 5]
+		n += 1
+		trail.append("новое место " + way)
+		var back: Vector2 = g.hero.pos
+		match way:
+			"village", "craft": g.Siab.go(g, way, back)
+			"doves": g.Doves.go(g, back)
+			_: g.Sneaks.go(g, way, back)
+		last_pos = Vector2.INF
+		await _step(20)
+		if not g.houses.on: bug("внутрь не попасть", way)
+		if way in ["village", "craft"] and rng.randf() < 0.6: g.Siab.hook = true
+		var stop := frames + 60 * 60
+		var stuck := 0
+		while frames < stop and g.houses.on and g.mode == "play" and not g.hero.dead:
+			if g.Doves.on(g): g.hero.coins = maxi(g.hero.coins, 50)
+			if way in ["village", "craft"] and rng.randf() < 0.12:
+				var q: Vector2 = g.Siab.at(g, rng.randf_range(2, 52), rng.randf_range(2, 52))
+				if not g._blocked(q, 14.0) and g.Siab.ch(g, q) != "o" and g.hero.ride == null:
+					g.hero.pos = q
+					g.Siab.S["last"] = q
+					last_pos = Vector2.INF
+					trail.append("в ущелье у %s (%s)" % [(q / TS - Vector2(g.houses.plan.vault_at)).snapped(Vector2(0.1, 0.1)), g.Siab.ch(g, q)])
+			elif rng.randf() < 0.3: await _near()
+			var was: Vector2 = g.hero.pos
+			await _amble()
+			if rng.randf() < 0.3: await _click(Vector2(rng.randf_range(100, 1180), rng.randf_range(80, 640)), MOUSE_BUTTON_RIGHT if rng.randf() < 0.5 else MOUSE_BUTTON_LEFT)
+			if rng.randf() < 0.4 or g.Talk.on != null: await _busy()
+			if g.houses.on and (g.Siab.on(g) or g.Sneaks.on(g) or g.Doves.on(g)) and g.Talk.on == null and not g.Fishing.on(g) and was.distance_to(g.hero.pos) < 1.0:
+				stuck += 1
+				if stuck == 14: bug("новое место: вор стоит", [way, (g.hero.pos / TS - Vector2(g.houses.plan.vault_at)).snapped(Vector2(0.1, 0.1)), g.hero.hide != null])
+			else: stuck = 0
+			if g.houses.on and g._blocked(g.hero.pos, 4.0) and g.hero.ride == null and g.hero.hide == null and not g.Siab.on(g):
+				bug("новое место: вор в стене", [way, (g.hero.pos / TS - Vector2(g.houses.plan.vault_at)).snapped(Vector2(0.5, 0.5))])
+		await _out()
+		if g.mode == "play" and not g.hero.dead:
+			await _amble()
+			var from: Vector2 = g.hero.pos
+			await _free()
+
+
+# карта и её страницы: Q добыча, R сила, щелчки, стрелки; деньги и вещи не должны меняться сами
+func _map() -> void:
+	g._new_run()
+	g.scene = null
+	await _step(60)
+	var till := frames + int(secs * 60.0)
+	while frames < till:
+		if g.mode != "play" or g.hero.dead:
+			g._new_run()
+			g.scene = null
+			await _step(40)
+		g.Road.whole = rng.randf() < 0.5
+		g.Road.step = rng.randi_range(1, 6)
+		await _key(KEY_M)
+		await _step(4)
+		if g.pause.open == "":
+			await _amble()
+			continue
+		var before := [_sum(), g.hero.coins, g.bank]
+		for k in rng.randi_range(3, 14):
+			match rng.randi() % 5:
+				0: await _key([KEY_Q, KEY_R][rng.randi() % 2])
+				1: await _key([KEY_UP, KEY_DOWN, KEY_LEFT, KEY_RIGHT, KEY_W, KEY_S][rng.randi() % 6])
+				2: await _key([KEY_ENTER, KEY_E, KEY_SPACE, KEY_1, KEY_2, KEY_3][rng.randi() % 6])
+				_: await _click(Vector2(rng.randf_range(20, 1260), rng.randf_range(20, 700)))
+		if [_sum(), g.hero.coins, g.bank] != before and g.pause.open != "": bug("карта меняет вещи", [before[1], g.hero.coins, before[2], g.bank])
+		for k in 6:
+			if g.pause.open == "" and not g.pause.is_game_paused(): break
+			await _key(KEY_ESCAPE)
+		if g.pause.open != "": bug("карта не закрылась", g.pause.open)
+		await _amble()
+
+
+# новая игра с воротами: у каждого шага обойти город и потрогать стражу
+func _start() -> void:
+	var till := frames + int(secs * 60.0)
+	g.Road.whole = false
+	var n := rng.randi() % 6
+	while frames < till:
+		g.Road.whole = false
+		g.Road.step = n % 6 + 1
+		n += 1
+		trail.append("шаг %d" % g.Road.step)
+		g.dest = "home"
+		g._new_run()
+		g.scene = null
+		await _step(40)
+		var stop := frames + 60 * 40
+		while frames < stop and g.mode == "play" and not g.hero.dead and not g.houses.on:
+			await _near()
+			await _amble()
+			await _busy()
+		if g.houses.on: await _house_in(4)
+		await _free()

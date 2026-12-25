@@ -326,7 +326,8 @@ func paint(style: String,dir: String,anim: String,frame: int) -> Image:
 	# Одежда и ноги кэшируются раздельно, без произведения всех фаз шага и удара.
 	var upper := anim.begins_with("upper_")
 	var feet := anim.begins_with("feet_")
-	anim = anim.trim_prefix("upper_").trim_prefix("feet_")
+	var hug := anim.begins_with("arms_")      # одни руки: лягут поверх того, кого держит (hush.gd)
+	anim = anim.trim_prefix("upper_").trim_prefix("feet_").trim_prefix("arms_")
 	var blend := 0.0
 	if anim.begins_with("smooth_"):
 		anim = anim.trim_prefix("smooth_")
@@ -475,10 +476,12 @@ func paint(style: String,dir: String,anim: String,frame: int) -> Image:
 			stroke(Vector2i(28,y+12),tip,3,Color("713a2a"))
 			box(tip.x-1,tip.y,3,2,Gold)
 		sleeve=Color("657e93") if plates else Color("bb7345")
+	if hug: im.fill(Color(0,0,0,0))
 	arms(st,style,dir,anim,pose,x,y,w,t,wave,walking,side,diag,hero,dark,sleeve,robe,kind)
+	if hug: return _finish(false)
 	var hy := y-12+(0 if idle or walking else int(pose.hd))
 	var gape: bool = anim=="yawn" and frame%8 in [2,3,4,5]
-	head(st,style,x,hy,dir,(idle and frame==7) or gape or anim=="doze" or pose.has("lie"),-1 if idle and frame in [11,12,13] else 0,drift)
+	head(st,style,x,hy,dir,(idle and frame==7) or gape or anim in ["doze","hush_limp"] or pose.has("lie"),-1 if idle and frame in [11,12,13] else 0,drift)
 	if gape and not back:
 		oval(x+(9 if side else (3 if dir=="se" else 0)),hy+9,1,2,Color("4a1a1c"))
 	if anim=="sip" and not back:
@@ -744,6 +747,23 @@ func _legs(dir: String,anim: String,frame: int,blend: float,y: int,t: float,walk
 					spread = 1+2*pulse
 					bend += 3*pulse
 					lift = 2 if not lead and frame in [1,2] else 0
+				"hush_held":
+					# пятки скребут землю
+					lift = maxf(0.0,sin(u*TAU*1.5+(0.0 if lead else PI)))*5
+					reach = foot*2+lift*0.6
+					bend += lift*0.5
+				"hush_gag","hush_lock","hush_clout","hush_lay":
+					reach = 6.0 if lead else -5.0
+					spread = 1
+					bend += 2+2*pulse
+				"hush_limp":
+					reach = 4*u if lead else -5*u
+					spread = 2*u
+					bend += 5*u
+				"hush_leap":
+					lift = 9 if lead else 6
+					reach = 5 if lead else -3
+					bend += 5
 				"yawn","warm","sip","point","play","search","beckon","eat","crouch","doze","idle","breathe":
 					var shift := sin(frame*TAU/16) if anim=="breathe" else float(frame%2)
 					bend += (3 if low else 0)+foot*shift

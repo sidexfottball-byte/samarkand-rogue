@@ -313,6 +313,10 @@ static func _steps(g, h, q: Dictionary, r: Dictionary, dt: float) -> void:
 		return
 	var x: float = signf(g.inp["move"].x)
 	var edge := on_ledge(r, q["u"])
+	if g.inp["attack"]:
+		var prey = g.Hush.below(g)
+		if prey != null and g.Hush.go(g, prey, "drop", float(q["up"])):
+			return
 	if g.inp["roll"]:
 		_leap(g, h, q, r)
 		return

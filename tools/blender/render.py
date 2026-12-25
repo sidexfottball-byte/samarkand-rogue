@@ -153,7 +153,7 @@ def features(img, face, R, z, a, part):
 
 body.lit_mouth = body.rgb("8a4638")
 # полосы одного движения друг под другом: весь вор (5 сторон), без ног (5), у походок ещё одни ноги (5)
-KINDS = {"full": lambda i: i > 0, "upper": lambda i: ~np.isin(i, body.LEGS), "feet": lambda i: np.isin(i, body.LEGS)}
+KINDS = {"full": lambda i: i > 0, "upper": lambda i: ~np.isin(i, body.LEGS), "feet": lambda i: np.isin(i, body.LEGS), "arms": lambda i: np.isin(i, (body.ARM_R, body.ARM_L))}
 OTHER = {"slash": "return_cut", "return_cut": "slash", "wallrun_l": "wallrun_r", "wallrun_r": "wallrun_l"}
 def mirror(mesh, grip, face):
     m = v3(-1, 1, 1); v, n, c, ids, f = mesh
@@ -200,12 +200,12 @@ def film(name):
         for q, kind in enumerate(mug.view([(cells[row, k][1] @ cells[row, k][0]["nose"][1])[0] for k in range(n)])): cells[row, q] = (dict(cells[row, q][0], view=kind), cells[row, q][1])
     v, c, data, ids, f, turn, loc = (np.concatenate(x) for x in parts)
     strips = []; turns = []
-    for kind in ("full", "upper", "feet")[:3 if name in ("stride", "prowl", "dash") else 2]:
+    for kind in ("full", "arms") if name in moves.HUSH else ("full", "upper", "feet")[:3 if name in ("stride", "prowl", "dash") else 2]:
         g = f[KINDS[kind](ids)[f[:, 0]]]
         A, B, T = shoot(v, np.clip(c, 0, 1), g, 5, n), shoot(v, data, g, 5, n), shoot(v, turn, g, 5, n)
         L = shoot(v, loc, g, 5, n) if not who else None
         for r in range(5):
-            both = [picture(A[r][q], B[r][q], cells[r, q][0] if kind != "feet" else None, cells[r, q][1], T[r][q], L[r][q] if L else None) for q in range(n)]
+            both = [picture(A[r][q], B[r][q], cells[r, q][0] if kind not in ("feet", "arms") else None, cells[r, q][1], T[r][q], L[r][q] if L else None) for q in range(n)]
             strips.append(np.hstack([x[0] for x in both])); turns.append(np.hstack([x[1] for x in both]))
     px = np.vstack(strips); nm = np.vstack(turns); h, w, _ = px.shape
     if whole: folder_out = os.path.join(folder, "full_" + look); os.makedirs(folder_out, exist_ok=True)

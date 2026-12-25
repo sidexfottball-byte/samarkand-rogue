@@ -495,6 +495,7 @@ static func _silent(g, e, dir: Vector2) -> void:
 	g.stat["backstab"] += 1
 	g._float("Тихо!", e.pos + Vector2(0, -90), Color("7ee0ff"))
 	g._kill_enemy(e, true)
+	g.Hush.sink(g, e)
 	g._noise(e.pos, 0.4, true)
 	g._fx_burst(e.pos + Vector2(0, -40), 5, Color(0.6, 0.1, 0.1, 0.8), 60.0, 0.5)
 

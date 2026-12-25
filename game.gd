@@ -2723,6 +2723,7 @@ func _p2_strike() -> void:
 		if unaware and _angle_diff(e.face, to.angle()) < 1.5:
 			_float("Тихо!", e.pos + Vector2(0, -90), Color("7ee0ff"))
 			_kill_enemy(e, true)
+			Hush.sink(self, e)
 			stat["backstab"] += 1
 		else:
 			_hurt_enemy(e, 1, to.normalized(), 0.0)
@@ -3970,16 +3971,17 @@ func _update_drag() -> void:
 	if hero.dead or hero.hide != null:
 		hero_drag = null
 		return
-	var back := -Vector2.from_angle(hero.face)
-	b.pos = b.pos.lerp(hero.pos + back * 34.0 + Vector2(0, 4), 0.35)
+	Hush.haul(self, b)
 
 
 func _update_hero(dt: float) -> void:
 	var h := hero
 	if h.dead:
 		h.dead_t += dt
+		Hush.mind(self, dt)
 		return
 	h.t += dt
+	Hush.mind(self, dt)
 	h.inv_t = maxf(0.0, h.inv_t - dt)
 	h.armor_cd = maxf(0,h.armor_cd-dt)
 	Suits.tick(self, dt)
@@ -4193,7 +4195,7 @@ func _actions(_dt: float) -> void:
 	# Открытая сумка уже перехватывает Q. На ходу это только оружие в руке.
 	if live and inp["switch"] and h.atk_t <= 0.0 and h.kick_t <= 0.0 and not inp["attack"] and not inp["throw"] and _drop_active_weapon():
 		return
-	if Combos.club(self, aim):
+	if Hush.press(self, aim) or Combos.club(self, aim):
 		return
 	var sling := live and kit == "sling" and not _stolen_active() and not _blade_active()
 	if sling:
@@ -4395,6 +4397,7 @@ func _hero_strike() -> void:
 			var loud: bool = kit in ["sabre","warhammer","halberd"] and not _stolen_active() and not _blade_active()
 			_float("Тихо!" if not loud else "Со спины!", e.pos + Vector2(0, -90), Color("7ee0ff"))
 			_kill_enemy(e, true)
+			Hush.sink(self, e)
 			_noise(e.pos, 3.0 if loud else 0.6, true)
 			h.td_t = 0.42
 			h.face = to.angle()
@@ -4497,6 +4500,7 @@ func _quiet_takedown(reach: float) -> bool:
 			stat["backstab"] += 1
 			_float("Тихо!", e.pos + Vector2(0, -90), Color("7ee0ff"))
 			_kill_enemy(e, true)
+			Hush.sink(self, e)
 			_noise(e.pos, 0.6, true)
 			hero.td_t = 0.42
 			hero.face = to.angle()
@@ -4647,6 +4651,7 @@ func _kill_enemy(e: Enemy, silent: bool) -> void:
 		_boss_down(e)
 
 
+const Hush := preload("res://hush.gd")
 const Witness := preload("res://witness.gd")
 
 func _set_chase(e: Enemy) -> void:
@@ -6765,6 +6770,13 @@ func _draw_marks() -> void:
 	torch.draw_top(self, c)
 	# подсказка у цели
 	var hints: Array = []
+	if mode == "play" and hero.hide != null and Hush.hint(self) != "":      # из укрытия видно, кого можно утянуть
+		var say := Hush.hint(self)
+		var wide := ThemeDB.fallback_font.get_string_size(say, HORIZONTAL_ALIGNMENT_LEFT, -1, 17).x
+		var from: Vector2 = hero.hide["p"]["pos"] + Vector2(-wide / 2.0, 44.0)
+		hints.append(Rect2(from.x - 8, from.y - 18, wide + 16, 25))
+		c.draw_rect(hints[-1], Color(0, 0, 0, 0.7))
+		c.draw_string(ThemeDB.fallback_font, from, say, HORIZONTAL_ALIGNMENT_LEFT, -1, 17, Color("ffe9a0"))
 	if mode == "play" and not hero.dead and hero.steal == null and hero.pick == null and hero.trade == null and hero.hide == null and hero.faint_t <= 0.0:
 		var tg := {} if Meals.seated() or Scandal.rough() else _interact_target(true)
 		var lines: Array = []
@@ -6772,10 +6784,9 @@ func _draw_marks() -> void:
 		var bite := "" if Scandal.rough() else Meals.hint(self)
 		if bite != "" and not "J  " in txt:
 			txt += ("      " if txt != "" else "") + bite
-		for e: Enemy in enemies:
-			if _can_takedown(e):
-				txt += ("      " if txt != "" else "") + "ЛКМ  убрать тихо"
-				break
+		var hush := Hush.hint(self)
+		if hush != "":
+			txt += ("      " if txt != "" else "") + hush
 		if txt != "":
 			lines.append([txt, hero.pos.y - 108.0])
 		var sp: String = streets.prompt(self)
@@ -7092,7 +7103,7 @@ func _hero_pose(style: String) -> Array:
 		frame = int(h.t * 6.0) % 4
 	elif hero_drag != null:
 		anim = "drag"
-		frame = int(h.t * 6.0) % 4 if h.moving else 0
+		frame = int(h.t * 6.0) % 4 if h.moving and h.step_dir != Vector2.ZERO else 0
 	elif not net.swapped and mode == "play" and Stead.busy(self):
 		var toil: Array = Stead.pose(self)
 		anim = toil[0]
@@ -7132,7 +7143,7 @@ func _draw_hero() -> void:
 	if Lines.on(h) and not h.dead:
 		Lines.draw_hero(self)
 		return
-	if Siab.draw_hero(self) or Fishing.draw_hero(self) or Petting.draw_hero(self):
+	if Siab.draw_hero(self) or Fishing.draw_hero(self) or Petting.draw_hero(self) or Hush.draw_hero(self):
 		return
 	if h.rope != null and not h.dead:
 		Ropes.draw_hero(self)
@@ -7160,7 +7171,9 @@ func _draw_hero() -> void:
 		c.draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 	if h.atk_t>0 and h.spin:
 		face += TAU * smoothstep(0.0,1.0,1.0-h.atk_t/h.atk_dur)
-	var motion := h.step_dir if h.moving and not h.dead and h.kick_t<=0 and h.roll_t<=0 and h.cover_t<=0 and h.faint_t<=0 else Vector2.ZERO
+	if anim == "drag" and hero_drag != null:
+		face = Hush.tow(self)      # пятится лицом к ноше
+	var motion := h.step_dir if anim != "drag" and h.moving and not h.dead and h.kick_t<=0 and h.roll_t<=0 and h.cover_t<=0 and h.faint_t<=0 else Vector2.ZERO
 	if style == "hero@bath" and not motion.is_zero_approx():      # полотенце снято целым кадром: верх и ноги не разделяем
 		face = motion.angle()
 		motion = Vector2.ZERO
@@ -7444,7 +7457,12 @@ func _draw_enemy(e: Enemy) -> void:
 	var frame := 0
 	var bite := ""                  # что жуёт (meals.gd)
 	var look := e.face if e.gaze <= 0.0 else lerp_angle(e.face, (hero.pos - e.pos).angle(), e.gaze)
-	if e.dead:
+	if e.dead and e.job.has("laid"):
+		var lie := Hush.lying(self, e, style)
+		anim = lie[0]
+		frame = lie[1]
+		look = lie[2]
+	elif e.dead:
 		anim = "die"
 		frame = 0 if e.dead_t < 0.15 else (1 if e.dead_t < 0.4 else 2)
 	elif e.stagger_t>0:
@@ -9431,7 +9449,7 @@ func _demo_fair(kind: String) -> void:
 # Толпа: днём стоишь или крадёшься среди двух и больше прохожих — стража не различает. Кража или удар выдают.
 
 func _hero_hidden() -> bool:
-	return (hero.hide != null and hero.hide["phase"] == "inside") or hero.crowd or hero.cover_t > 0.0 or hero.ride != null and hero.rope == null and not GolemRide.on(hero)
+	return (hero.hide != null and hero.hide["phase"] == "inside") or hero.crowd or hero.cover_t > 0.0 or hero.ride != null and hero.rope == null and not GolemRide.on(hero) and not Hush.bare(hero)
 
 
 func _in_cover() -> bool:
@@ -9487,6 +9505,8 @@ func _update_hide(dt: float) -> void:
 				_say(hd["p"]["hide_say"] if hd["p"].has("hide_say") else {"nook": "Сиди тихо. E — вылезти.", "barrel": "Спрятался в бочке. E — вылезти.", "tree": "Залез на тутовник: сверху видно, где ходит стража. E — слезть.", "bale": "Сиди тихо: носильщик понесёт тюк вместе с тобой." if _is_day() else "В тюке тебя не видно. E — вылезти."}.get(hd["kind"], "Нырнул в фонтан. E — вынырнуть."), 2.5)
 		"inside":
 			hd["left"] -= dt
+			if Hush.on(self) or Hush.press(self, inp["aim"]):
+				return
 			if inp["interact"] or inp["roll"]:
 				_leave_hide(false)
 			elif hd["left"] <= 0.0:
@@ -9996,6 +10016,8 @@ func _draw_hide_hero(p: Dictionary) -> void:
 	var t: float = hd["t"]
 	var deep := 92.0 if barrel else 70.0 if bale else (40.0 if tree else 96.0)     # насколько опустить ноги ниже края, чтобы скрылась голова
 	if phase == "inside":
+		if Hush.draw_pull(self, p):
+			return
 		if tree:
 			# вор сидит в кроне: видны голова и плечи, вокруг листва
 			_spr_rig_clip(_hero_style(), PI / 2.0, "idle", 0, spot + Vector2(sin(time * 1.3) * 1.5, deep), spot.y + 6.0)

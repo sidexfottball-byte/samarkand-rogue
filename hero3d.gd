@@ -49,7 +49,9 @@ static func frame(style: String, dir: String, anim: String, f: int) -> Array:
 		part = 1
 	elif anim.begins_with("feet_"):
 		part = 2
-	anim = anim.trim_prefix("upper_").trim_prefix("feet_")
+	elif anim.begins_with("arms_"):      # одни руки, поверх того, кого держит (hush.gd): лежат во второй полосе
+		part = 1
+	anim = anim.trim_prefix("upper_").trim_prefix("feet_").trim_prefix("arms_")
 	var smooth := anim.begins_with("smooth_")
 	anim = anim.trim_prefix("smooth_")
 	if SAME.has(anim):
@@ -167,7 +169,9 @@ static func _citizen(who: String, dir: String, anim: String, f: int) -> Array:
 		part = 1
 	elif anim.begins_with("feet_"):
 		part = 2
-	anim = anim.trim_prefix("upper_").trim_prefix("feet_")
+	elif anim.begins_with("arms_"):      # одни руки, поверх того, кого держит (hush.gd): лежат во второй полосе
+		part = 1
+	anim = anim.trim_prefix("upper_").trim_prefix("feet_").trim_prefix("arms_")
 	var smooth := anim.begins_with("smooth_")
 	anim = anim.trim_prefix("smooth_")
 	var step: String = WALKS[anim][0] if WALKS.has(anim) else anim
@@ -213,7 +217,7 @@ static func _people_strip(key: String) -> Image:
 
 # нож, отмычка, кошелёк и лепёшка те же, что у прежнего вора
 static func _hold(art: Image, anim: String, f: int, hand: Vector2, map: Image = null) -> void:
-	if not anim in ["takedown", "steal", "pick", "eat", "sip", "play", "dig"]:
+	if not anim in ["takedown", "steal", "pick", "eat", "sip", "play", "dig", "hush_gag"]:
 		return
 	var arm = Rig._pose(anim, f).arm
 	if arm != null and arm.get("item", "") != "":
