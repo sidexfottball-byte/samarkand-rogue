@@ -142,6 +142,26 @@ static func shaft(game, x0: int) -> bool:
 	return h.hp == 6
 
 
+# по канату на руках: перед каждой балкой Пробел
+static func reel(game, x0: int, legs := true) -> bool:
+	g = game
+	V = g.Vaults
+	var h = g.hero
+	_walk(Vector2(x0 + 1.4, 4.5))
+	g.inp["wall"] = true
+	g.inp["throw"] = true
+	g.inp["move"] = Vector2.RIGHT
+	for k in 500:
+		if g.Acro.on(h) and legs and g.Acro.Reel.ahead(h) < h.ride["v"] * 0.25 and h.ride["tuck"] <= 0.0:
+			g.inp["roll"] = true
+		_tick()
+		if _loc().x > x0 + 26.4 and h.ride == null and h.roll_t <= 0.0 or h.hp < 6:
+			break
+	_still()
+	_tick(20)
+	return h.hp == 6 and _loc().x > x0 + 26.0 and not g.parkour.at(h.pos)
+
+
 static func _start(key: String, room: String) -> int:
 	V.go(g, key, g.hero.pos)
 	var k: int = V.SETS[key]["rooms"].find(room)
@@ -304,6 +324,33 @@ static func _hop() -> void:
 	_tick(3)
 
 
+static func _reel() -> void:
+	var h = g.hero
+	var x0 := _start("palace", "reel")
+	_ok("проехал", reel(g, x0), [_loc() - Vector2(x0, 0), h.hp])
+	# ноги не поджал: сбило
+	h.hp = 6
+	h.pos = V.at(g, x0 + 0.7, 4.5)
+	_ok("балка сбивает", not reel(g, x0, false) and h.hp == 5, h.hp)
+	_tick(90)
+	# поджал слишком рано: ноги уже опустились
+	h.hp = 6
+	g.inp["wall"] = true
+	g.inp["throw"] = true
+	g.inp["move"] = Vector2.RIGHT
+	for k in 300:
+		if g.Acro.on(h) and g.Acro.Reel.ahead(h) < 260.0 and h.ride["tuck"] <= 0.0 and h.ride["past"] == 0:
+			g.inp["roll"] = h.ride["rest"] <= 0.0 and g.Acro.Reel.ahead(h) > 230.0
+		_tick()
+		if h.hp < 6 or g.Acro.on(h) and h.ride["past"] > 0:
+			break
+	_ok("рано", h.hp == 5, h.hp)
+	_still()
+	_tick(90)
+	g.houses.leave(g)
+	_tick(3)
+
+
 static func run(game) -> String:
 	g = game
 	V = g.Vaults
@@ -324,5 +371,6 @@ static func run(game) -> String:
 	_swing()
 	_pole()
 	_hop()
+	_reel()
 	V.restore(null)
 	return "acro ok=%s %s" % [bad.is_empty(), JSON.stringify(bad)]

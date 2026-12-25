@@ -205,6 +205,8 @@ static func _room(name: String, x0: int) -> void:
 			good = _go(at.call(wide - 4.6, 5.35), 500) and _right(x0 + wide - 1.5, 4.5)
 		"swings", "rotbars":
 			good = preload("res://tools/acro_test.gd").bars(g, x0 + wide - 1.5)
+		"reel":
+			good = preload("res://tools/acro_test.gd").reel(g, x0)
 		"shaft":
 			good = preload("res://tools/acro_test.gd").shaft(g, x0)
 		"poles":

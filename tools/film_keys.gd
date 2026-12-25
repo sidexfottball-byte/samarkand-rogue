@@ -426,6 +426,10 @@ func _step(line: String) -> void:
 		"gifts": g.Guide.own.assign(g.Guide.GIFTS.keys())
 		"hold": _press(w[1], true)
 		"free": _press(w[1], false)
+		"legs":      # на скате ждать балку, пока не пора поджимать ноги (reel.gd)
+			for k in 400:
+				if g.Acro.on(g.hero) and g.Acro.Reel.ahead(g.hero) < g.hero.ride["v"] * 0.27: break
+				await _tick(not quiet)
 		"ripe":      # ripe [сколько] [up|low] — ждать, как ждёт игрок: пока круг на полу не станет золотым (acro.gd)
 			for k in 600:
 				var r = g.hero.ride

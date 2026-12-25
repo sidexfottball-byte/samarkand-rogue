@@ -219,21 +219,16 @@ FRAMES.update({k: v[0] for k, v in RIDE.items()}); ACTS.update(RIDE)
 SWUNG = 80 * pi / 180
 ACRO = {
     "swing": (17, [K(0, (4.4, .6, 26.5), (-4.4, .6, 26.5), 0, -.10, 0, 0, (-5, 6), (-7, 8)), K(.3, (4.4, .6, 26.5), (-4.4, .6, 26.5), 0, -.14, 0, 0, (-5, 3.5), (-6.5, 5)), K(.5, (4.4, .6, 26.5), (-4.4, .6, 26.5), 0, -.02, 0, 0, (1, 1), (-1.5, 1.6)), K(.75, (4.4, .6, 26.5), (-4.4, .6, 26.5), 0, .12, 0, 0, (8, 4), (5.5, 2.4)), K(1, (4.4, .6, 26.5), (-4.4, .6, 26.5), 0, .18, 0, 0, (10, 7), (8, 5))]),
+    "reel": (9, [K(0, (4.4, .6, 26.5), (-4.4, .6, 26.5), 0, .06, 0, 0, (-5, 2.4), (-7, 3.6)), K(.5, (4.4, .6, 26.5), (-4.4, .6, 26.5), 0, .20, 0, 0, (5, 6), (4, 7)), K(1, (4.4, .6, 26.5), (-4.4, .6, 26.5), 0, .34, 0, 0, (9.5, 11), (8, 12.5))]),
     "spin": (5, [K(0, (1.6, 12.5, 12.5), (-1.6, 15, 7), .12, .10, 0, 0, (-3, 2.4), (3, 5)), K(1, (1.6, 12.5, 12.5), (-1.6, 15, 7), .12, .10, 0, 0, (-3, 2.4), (3, 5))]),
     "wallhold": (8, [K(0, (8, -7, -7), (-8, 8, -2), .25, .5, 0, -5, (3, 0), (-6, 1.5)), K(.5, (8, -7, -7.5), (-8, 8, -2.6), .22, .55, 0, -5.6, (3, 0), (-6, 1.5)), K(1, (8, -7, -7), (-8, 8, -2), .25, .5, 0, -5, (3, 0), (-6, 1.5))]),
 }
 FRAMES.update({k: v[0] for k, v in ACRO.items()}); ACTS.update(ACRO)
-# скат по канату на руках (reel.gd): висит, ноги относит назад; reeltuck — колени к груди, пока проносит под балкой
-REEL = {
-    "reel": (9, [K(0, (5.0, 3.0, 24.0), (-5.0, 2.0, 24.0), .06, .16, 0, -1.4, (-5, .4), (-8, 1.4)), K(.5, (5.0, 3.0, 24.0), (-5.0, 2.0, 24.0), -.06, .24, 0, -1.4, (-8, 1.4), (-5, .4)), K(1, (5.0, 3.0, 24.0), (-5.0, 2.0, 24.0), .06, .16, 0, -1.4, (-5, .4), (-8, 1.4))]),
-    "reeltuck": (9, [K(0, (5.0, 3.0, 24.0), (-5.0, 2.0, 24.0), 0, -.05, 0, -1.4, (8.5, 9), (7.5, 10.5)), K(.5, (5.0, 3.0, 24.0), (-5.0, 2.0, 24.0), 0, -.09, 0, -1.4, (9, 9.6), (8, 11)), K(1, (5.0, 3.0, 24.0), (-5.0, 2.0, 24.0), 0, -.05, 0, -1.4, (8.5, 9), (7.5, 10.5))]),
-}
-FRAMES.update({k: v[0] for k, v in REEL.items()}); ACTS.update(REEL); STRETCH.update({k: (lambda t: 2.0) for k in REEL})
 TILT = {"cling": .42}                                                          # крен вора по экрану на крайних кадрах
 FRAMES.update({"kneel": 8, "fade": 12, "tight": 12, "teeter": 8})                                       # по канату: идёт, раскинув руки, и ловит равновесие
 FRAMES.update({"sit": 8, "balance": 12, "fly": 8, "pour": 8, "look": 4, "wallrun_l": 12, "wallrun_r": 12})      # дервиш, канатоходец, змей, водонос, зевака
 ARCHER = ("drawbow", (13, [S0, K(.3, (3, 11, -1), (-3, 11, -1), -.3, .05, 0, -2, (4, 0), (-4, 0)), K(.6, (4, 13, 0), (-7, 1, -1), .8, .0, 0, -2.5, (5, 0), (-5, 0)), K(.75, (4, 13, 0), (-9, -2, -1), .8, .0, 0, -2.5, (5, 0), (-5, 0)), S1]))      # лучник стражи тянет по-прежнему (people.py)
-EXTRA = HUSH + ("hauled", "hush_held", "hush_limp", "stroll", "sit", "balance", "fly", "pour", "look") + tuple(RIDE) + tuple(ACRO) + tuple(REEL) + tuple(BLOWS)                    # вору и страже не нужны
+EXTRA = HUSH + ("hauled", "hush_held", "hush_limp", "stroll", "sit", "balance", "fly", "pour", "look") + tuple(RIDE) + tuple(ACRO) + tuple(BLOWS)                    # вору и страже не нужны
 
 def leap(p, name, f):
     n, axis, table = LEAPS[name]; t = f / (n - 1); v = keys(t, table)
@@ -250,7 +245,6 @@ def act(p, name, f):
     if name in PLANTED: p.update(plant=1, hips=v[6] * .2)
     if name in ("drawbow", "bow_low"): p["pull"] = 1
     if name in STRETCH: p["stretch"] = STRETCH[name](t)
-    if name in REEL: p["reach"] = STRETCH[name](t)      # тянутся обе руки
     if name in SIGHT:
         k = ease(t / .2) * (1 - ease((t - .78) / .2)); p.update(nod=SIGHT[name][0] * k, look=SIGHT[name][1] * k)
     elif name in ("reload", "prime", "span"): p["nod"] = .20 * ease(t / .12) * (1 - ease((t - .86) / .12))
@@ -261,6 +255,7 @@ def act(p, name, f):
     if name == "doze": p["nod"] = .3
     if name in ("dine", "sup", "gnaw"): p.update(wave=2 * pi * t, sway=0.0, drift=.2, blink=f in {"dine": (6, 7), "sup": (4, 5, 6, 7), "gnaw": (5, 6)}[name], nod={"dine": (.12, .16, .08, 0, -.04, -.04, .05, 0, .04, .08), "sup": (.12, .08, 0, -.06, -.1, -.16, -.2, -.2, -.06, .06), "gnaw": (.05, .04, .02, 0, 0, .04, -.03, 0, .06, .02)}[name][f])
     if name == "swing": p.update(flip=-SWUNG * (2 * t - 1), axis=26.0, stretch=1.95, reach=1.95, flow=.9 * (1 - abs(2 * t - 1)) + .3, sway=0.0, nod=.10)
+    if name == "reel": p.update(flip=.30 - .62 * t, axis=26.0, stretch=1.95, reach=1.95, flow=1.2, sway=1.4 * sin(5 * t), nod=.12, wave=5 * t)
     if name == "spin": p.update(flip=.95, axis=24.0, slide=5.0, stretch=1.35, reach=1.35, flow=1.1, sway=1.0, nod=-.35, wave=0.0)
     if name == "wallhold": p.update(flip=.42, axis=10.0, slide=4.0, nod=-.35, flow=.35)
     if name == "hauled": p.update(fall=1.45, pz=3.0, blink=True, nod=.1 + .06 * (f % 2), flow=.4)

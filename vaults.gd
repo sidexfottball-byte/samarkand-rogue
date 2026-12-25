@@ -5,7 +5,7 @@ extends RefCounted
 #   Ошибся — минус сердце, но не последнее, и снова у начала комнаты.
 # Комнаты набраны буквами, 9 строк; комната может уходить и глубже вниз (shaft), остальным под неё подложится стена. '.' пол, '#' стена, 'o' провал, 'S' отсюда начинают снова, '1'–'3' шипы по очереди,
 # 'X' пресс, 'b' маятник над полом, 'd' над плитой, 'p' над провалом, 'c' плита сыплется, 'B' перекладина, 'q'…'Q' шар,
-# 'L' рычаг, 'G' решётка, 'W' камень, 'P' плита под камень, 'E' свет, 'M' зеркало, 'C' кристалл, '=' канат над провалом, 'r' канат под маятником, 'H' перекладина, на ней качаются (swing.gd), 'h' гнилая, 'J' на цепях, 'O' столб (pole.gd), 'x' чужой знак, 'y' верный, 'R' образец.
+# 'L' рычаг, 'G' решётка, 'W' камень, 'P' плита под камень, 'E' свет, 'M' зеркало, 'C' кристалл, '=' канат над провалом, 'r' канат под маятником, 'H' перекладина, на ней качаются (swing.gd), 'h' гнилая, 'J' на цепях, 'O' столб (pole.gd), 'z' канат для ската и 'Z' балка под ним (reel.gd), 'x' чужой знак, 'y' верный, 'R' образец.
 const TS := 48.0
 const Pix := preload("res://pix.gd")
 const Art := preload("res://vault_art.gd")
@@ -204,6 +204,16 @@ const ROOMS := {
 		"..oooooooxxooooooyyooo..",
 		"########################",
 		"########################"],
+	"reel": [
+		"##############################",
+		"##############################",
+		"...ooooooooooooooooooooooo....",
+		"...ooooooooooooooooooooooo....",
+		"S..zzzzzzzZzzzzzZzzzzZzzzz....",
+		"...ooooooooooooooooooooooo....",
+		"...ooooooooooooooooooooooo....",
+		"##############################",
+		"##############################"],
 	"shaft": [
 		"#################",
 		"#################",
@@ -260,7 +270,7 @@ const SETS := {
 	"registan": {"name": "Ход под площадью", "rooms": ["blades", "weight", "poles", "lineblades", "crush"], "at": Vector2(9.0, 29.4), "item": "order", "what": "Приказ с печатью эмира", "tip": "Начальник стражи не спорит с печатью. Покажи ему приказ."},
 	"slums": {"name": "Нора атамана", "rooms": ["crumb", "line", "bars", "rotbars", "signs"], "at": Vector2(56.0, 36.6), "item": "share", "what": "Утаённая доля", "tip": "Атаман прятал её от своей шайки. Покажи её разбойникам."},
 	"observatory": {"name": "Подземный круг", "rooms": ["mirrors", "barblades", "shaft", "moons"], "at": Vector2(23.0, 34.0), "item": "lens", "what": "Кривая линза", "tip": "Поставь её в прибор звездочёта, и луч ударит по нему самому."},
-	"palace": {"name": "Ход под троном", "rooms": ["crushpikes", "bladecrumb", "slipmix", "deepmirrors", "lineblades"], "at": Vector2(10.0, 15.4), "item": "hook", "what": "Крюк от люстры", "tip": "Им отпирают лебёдку над троном. Дождись, пока Зулмат-бек встанет под люстрой."},
+	"palace": {"name": "Ход под троном", "rooms": ["crushpikes", "bladecrumb", "slipmix", "reel", "deepmirrors", "lineblades"], "at": Vector2(10.0, 15.4), "item": "hook", "what": "Крюк от люстры", "tip": "Им отпирают лебёдку над троном. Дождись, пока Зулмат-бек встанет под люстрой."},
 }
 const LOOK := {
 	"bazaar": {"void": Color("0a0708"), "wall1": Color("a8764c"), "wall2": Color("966841"), "mortar": Color("5e3e28"), "cornice": Color("8a5a3a"), "band1": Color("7a4a30"), "band2": Color("c89a5a"), "trim": Color("9a6a40"), "niche": false},
@@ -442,6 +452,16 @@ static func _cell(g, ch: String, x: int, y: int) -> void:
 			while run["map"][top - 1][x] != "#":
 				top -= 1
 			Acro.Swing.add(g, mid, ch, at(g, 0, top).y)
+		"z", "Z":
+			_pit(g, c, true)
+			if not run["map"][y][x - 1] in ["z", "Z"]:
+				var far := x
+				var beams := []
+				while run["map"][y][far] in ["z", "Z"]:
+					if run["map"][y][far] == "Z":
+						beams.append(at(g, far + 0.5, 0).x)
+					far += 1
+				Acro.Reel.add(g, at(g, x, y + 0.5), at(g, far, y + 0.5), beams)
 		"O":
 			_pit(g, c, true)
 			Acro.Pole.add(g, mid)

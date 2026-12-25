@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://d2eptnsvpqaww"
-path="res://.godot/imported/reeltuck.webp-abbe0ebeccdaa7d44ee7ab5108cb0b14.ctex"
+uid="uid://dpyaqhc2hreuu"
+path="res://.godot/imported/reel.webp-5a8c1dace607e4a7971e7fec32a681c3.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://art/hero/n/reeltuck.webp"
-dest_files=["res://.godot/imported/reeltuck.webp-abbe0ebeccdaa7d44ee7ab5108cb0b14.ctex"]
+source_file="res://art/people/guard/reel.webp"
+dest_files=["res://.godot/imported/reel.webp-5a8c1dace607e4a7971e7fec32a681c3.ctex"]
 
 [params]
 
