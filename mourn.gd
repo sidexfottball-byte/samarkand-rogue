@@ -256,7 +256,7 @@ static func ask(g, p: Dictionary) -> void:
 			return "Тут не хватает. Семье нужно %d монет, приходи с ними." % sum
 		g._pay(sum)
 		st[id]["paid"] = true
-		g._sfx("buy", null, -2.0)
+		g._sfx("coins", null, -2.0)
 		g._save()
 		g.net.world.mourn(g, "")
 		return {"line": "Деньги возьму: детей кормить надо. Торговать буду, но видеть тебя мне тяжело.", "opts": [

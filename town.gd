@@ -288,8 +288,8 @@ func _fill_cell(g, c: Dictionary) -> void:
 	g.Road.fill(g, c)
 	g.Robe.fill(g, self, c)
 	preload("res://tents.gd").fill(g, c)
-	preload("res://hides.gd").fill(g, c)
 	preload("res://orchard.gd").fill(g, c["id"])
+	preload("res://hides.gd").fill(g, c)
 	preload("res://herd.gd").fill(g, c["id"])
 	g.day_n = today
 	g.build_off = Vector2.ZERO

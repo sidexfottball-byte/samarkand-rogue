@@ -132,8 +132,9 @@ static func run(game) -> String:
 		for r in g.Ropes.by.values():
 			for side in 2:
 				var f: Vector2 = g.Ropes.foot(r, side)
-				if not r.get("perch", false) and f.distance_to(t["pos"]) < 300.0 and (goal == Vector2.INF or f.distance_to(t["pos"]) < goal.distance_to(t["pos"])):
+				if (side == 0 or not r.get("perch", false)) and f.distance_to(t["pos"]) < 300.0 and (goal == Vector2.INF or f.distance_to(t["pos"]) < goal.distance_to(t["pos"])):
 					goal = f
+		_ok("кожа у могил или мечети", H._apart(t["pos"]), t["pos"] / 48.0)
 		_ok("у кожи есть крыша", goal != Vector2.INF, t["pos"] / 48.0)
 		if goal == Vector2.INF:
 			continue

@@ -5,6 +5,7 @@ extends RefCounted
 # В старых лазах (vaults.gd): 'j' кожа на полу, 'k' кожа над провалом, 'D' высокий уступ, на него иначе не забраться.
 # Полёт — обычное сальто (leaps.gd, tents.gd): leap["skin"] — на какую кожу летит, leap["shelf"] — на уступ.
 const TS := 48.0
+const Lanes := preload("res://lanes.gd")
 const Pix := preload("res://pix.gd")
 const Tents := preload("res://tents.gd")
 const HALF := Vector2(40, 27)      # где кожа ловит ногу
@@ -75,26 +76,44 @@ static func clear(home: int) -> void:
 	list = list.filter(func(t): return t["home"] != home)
 
 
+# у могил и мечетей не прыгают: ни в самих этих местах, ни у их ограды
+const HOLY := ["oldgrave", "shahizinda", "gur", "bibi", "registan"]
+const AWAY := 5
+const SPOTS := [Vector2(60, 130), Vector2(60, -130), Vector2(30, 150), Vector2(30, -150), Vector2(110, 120), Vector2(110, -120), Vector2(80, 170), Vector2(80, -170), Vector2(150, 110), Vector2(150, -110), Vector2(190, 60), Vector2(190, -80), Vector2(140, 180), Vector2(140, -180),
+	Vector2(60, 200), Vector2(60, -200), Vector2(200, 130), Vector2(200, -130), Vector2(230, 20), Vector2(230, -40), Vector2(20, 230), Vector2(20, -230), Vector2(110, 230), Vector2(110, -230)]
+static func _apart(at: Vector2) -> bool:
+	for q in Lanes.CELLS:
+		if q[0] in HOLY and Rect2(q[1]).grow(AWAY).has_point(at / TS):
+			return false
+	return true
+
+
 # у канатов города, на той стороне, где есть место
 static func fill(g, c: Dictionary) -> void:
 	clear(c["n"])
 	for i in g.Ropes.by:
 		var r: Dictionary = g.Ropes.by[i]
-		if g.Ropes.where(i) != c["id"] or r.get("perch", false):
+		if g.Ropes.where(i) != c["id"] or c["id"] in HOLY:
 			continue
 		var spot := Vector2.INF
-		for side in 2:
-			var from: Vector2 = g.Ropes.foot(r, side)
-			var inward := 1.0 if side == 0 else -1.0
-			for d: Vector2 in [Vector2(60, 130), Vector2(60, -130), Vector2(30, 150), Vector2(30, -150), Vector2(110, 120), Vector2(110, -120), Vector2(80, 170), Vector2(80, -170), Vector2(150, 110), Vector2(150, -110), Vector2(190, 60), Vector2(190, -80), Vector2(140, 180), Vector2(140, -180), Vector2(60, 200), Vector2(60, -200), Vector2(200, 130), Vector2(200, -130)]:
-				if spot == Vector2.INF and Tents._room(g, from + Vector2(d.x * inward, d.y), 62.0) and _clear(g, from + Vector2(d.x * inward, d.y)):
-					spot = from + Vector2(d.x * inward, d.y)
+		for clear in [62.0, 44.0]:
+			for side in ([0] if r.get("perch", false) else [0, 1]):
+				var from: Vector2 = g.Ropes.foot(r, side)
+				for d: Vector2 in SPOTS:
+					var at := from + Vector2(d.x * (1.0 if side == 0 else -1.0), d.y)
+					if spot == Vector2.INF and Tents._room(g, at, clear) and _clear(g, at) and g._los(at, from + Vector2(20.0 if side == 0 else -20.0, 0)):
+						spot = at
+				for n in [150.0, 210.0, 270.0, 320.0] if clear < 50.0 else []:      # тесно: ищем по кругу
+					for k in 24:
+						var at: Vector2 = from + Vector2.from_angle(k * TAU / 24.0) * n
+						if spot == Vector2.INF and Tents._room(g, at, clear) and _clear(g, at) and g._los(at, from + Vector2(20.0 if side == 0 else -20.0, 0)):
+							spot = at
 		if spot != Vector2.INF:
 			_put(g, spot.round() / TS - c["org"], false, c["n"])
 
 
 static func _clear(g, at: Vector2) -> bool:
-	return Tents.list.all(func(t): return absf(t["pos"].x - at.x) > 120.0 or absf(t["pos"].y - at.y) > 90.0) and list.all(func(t): return t["pos"].distance_to(at) > 150.0)
+	return _apart(at) and Tents.list.all(func(t): return absf(t["pos"].x - at.x) > 120.0 or absf(t["pos"].y - at.y) > 90.0) and list.all(func(t): return t["pos"].distance_to(at) > 150.0)
 
 
 # ---------- вор ----------
