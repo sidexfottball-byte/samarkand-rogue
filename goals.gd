@@ -5,6 +5,7 @@ const Way := preload("res://way.gd")
 const Vaults := preload("res://vaults.gd")
 const Bosses := preload("res://bosses.gd")
 const Kin := preload("res://kin.gd")
+const Supply := preload("res://supply.gd")
 const LIST := [
 	{"id": "deep", "text": "Спустись в подземелье", "pay": 30},
 	{"id": "rune", "text": "Вставь руну, она в подземелье", "pay": 40},
@@ -52,7 +53,7 @@ static func restore(d) -> void:
 static func find(id: String) -> Dictionary:
 	if id.begins_with("kin:") and Kin.LIST.has(id.substr(4)):
 		return {"id": id}
-	for q in LIST:
+	for q in Supply.LIST + LIST:
 		if q["id"] == id:
 			return q
 	return {}
@@ -63,6 +64,8 @@ static func done(g, id: String) -> bool:
 		return true
 	if id.begins_with("kin:"):
 		return Kin.perk(id.substr(4))
+	if id.begins_with("farm:"):
+		return Supply.done(g, id)
 	match id:
 		"deep": return Way.been
 		"rune": return not g.runes.body.is_empty() or g.runes.arms.values().any(func(a): return not a.is_empty())
@@ -74,7 +77,7 @@ static func done(g, id: String) -> bool:
 
 
 static func left(g) -> Array:
-	return Kin.goals(g) + LIST.filter(func(q): return not done(g, q["id"]))      # сперва люди, потом большие дела
+	return Kin.goals(g) + Supply.goals(g) + LIST.filter(func(q): return not done(g, q["id"]))      # сперва люди, потом большие дела
 
 
 static func now(g) -> Dictionary:
@@ -107,7 +110,7 @@ static func turn(g) -> void:
 static func tick(g) -> void:
 	if g.net.swapped or g.foreign or g.lvl.key == "school":
 		return
-	for q in LIST:
+	for q in Supply.LIST + LIST:
 		if q["id"] in paid or not done(g, q["id"]):
 			continue
 		paid.append(q["id"])
@@ -127,6 +130,8 @@ static func spot(g, q: Dictionary) -> Vector2:
 	var id: String = q["id"]
 	if id.begins_with("kin:"):
 		return Kin.spot(g, id.substr(4))
+	if id.begins_with("farm:"):
+		return Supply.spot(g, id)
 	if id in ["deep", "rune", "dev"]:
 		return Way._exact(g, Way.sights()[0])
 	var key := id.get_slice(":", 1)
@@ -175,7 +180,7 @@ static func draw_map(g, c: CanvasItem) -> void:
 	c.draw_rect(BOX, Color("8a5a34"), false, 2.0)
 	c.draw_string(f, BOX.position + Vector2(10, 18), "Цель", HORIZONTAL_ALIGNMENT_LEFT, -1, 14, Color("8a5a34"))
 	c.draw_string(f, BOX.position + Vector2(0, 18), "другая" if not q.is_empty() else ("вернуть" if pick == NONE else ""), HORIZONTAL_ALIGNMENT_RIGHT, BOX.size.x - 10.0, 14, Color("a8352f"))
-	c.draw_multiline_string(f, BOX.position + Vector2(10, 38), q["text"] if not q.is_empty() else ("Гуляй как хочешь" if pick == NONE else "Все цели выполнены"), HORIZONTAL_ALIGNMENT_LEFT, BOX.size.x - 20.0, 15, 2, Color("3b3028"))
+	c.draw_multiline_string(f, BOX.position + Vector2(10, 38), String(q["text"]).get_slice(" (", 0) if not q.is_empty() else ("Гуляй как хочешь" if pick == NONE else "Все цели выполнены"), HORIZONTAL_ALIGNMENT_LEFT, BOX.size.x - 20.0, 15, 2, Color("3b3028"))
 	if not q.is_empty():
 		var o: Vector2 = load("res://chart.gd").at(spot(g, q))
 		c.draw_arc(o, 17.0 + 2.0 * sin(Time.get_ticks_msec() * 0.005), 0.0, TAU, 24, Color("3b3028"), 5.0)

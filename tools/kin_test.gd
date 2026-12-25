@@ -171,7 +171,7 @@ static func _rest() -> void:
 	g.Goals.dev = true
 	_say(e, "Готово")
 	_ok("все пятеро", K.LIST.keys().all(func(id): return K.perk(id)))
-	_ok("дальше большие дела", g.Goals.now(g)["id"].begins_with("vault:") or g.Goals.now(g)["id"].begins_with("boss:") or g.Goals.now(g)["id"] in ["deep", "rune"], g.Goals.now(g))
+	_ok("дальше большие дела", g.Goals.now(g)["id"].begins_with("vault:") or g.Goals.now(g)["id"].begins_with("boss:") or g.Goals.now(g)["id"] in ["deep", "rune", "farm:dig"], g.Goals.now(g))
 
 
 static func _gifts() -> void:

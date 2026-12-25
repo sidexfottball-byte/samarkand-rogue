@@ -25,6 +25,11 @@ static func run(game) -> String:
 	return "goals ok=%s bad=%s" % [City.bad.is_empty(), str(City.bad)]
 
 
+# большие дела, без огорода
+static func _big() -> Array:
+	return g.Goals.paid.filter(func(id): return not id.begins_with("farm:"))
+
+
 static func _goals() -> void:
 	var G = g.Goals
 	g.Way.restore(null)
@@ -32,10 +37,12 @@ static func _goals() -> void:
 	g.Vaults.restore(null)
 	g.Bosses.restore(null)
 	G.restore(null)
+	for q in g.Supply.LIST:      # огород свои тоже (supply_test)
+		G.paid.append(q["id"])
 	for id in G.Kin.LIST:      # люди свои цели уже закрыли (kin_test)
 		G.Kin.st[id] = {"met": true, "step": 3, "n": 0}
 	G.tick(g)
-	_ok("first", G.now(g).get("id", "") == "deep" and G.paid.is_empty(), G.now(g))
+	_ok("first", G.now(g).get("id", "") == "deep" and _big().is_empty(), G.now(g))
 	for q in G.LIST:
 		var at: Vector2 = G.spot(g, q)
 		var key: String = "oldgrave" if not ":" in q["id"] else q["id"].get_slice(":", 1)
@@ -53,11 +60,13 @@ static func _goals() -> void:
 	_ok("none", G.now(g).is_empty() and G.pick == G.NONE, G.pick)
 	var d = JSON.parse_string(JSON.stringify(G.data()))
 	G.restore(d)
-	_ok("saved", G.pick == G.NONE and G.paid == ["deep"])
+	_ok("saved", G.pick == G.NONE and _big() == ["deep"])
 	G.turn(g)
 	_ok("again", G.now(g)["id"] == "rune")
 	# старое сохранение: сделанное раньше не празднуем
 	G.restore(null)
+	for q in g.Supply.LIST:
+		G.paid.append(q["id"])
 	g.Vaults.got = {"bazaar": true}
 	c = g.hero.coins
 	G.tick(g)

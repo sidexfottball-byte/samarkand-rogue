@@ -106,6 +106,7 @@ static func pick(g, b: Dictionary) -> bool:
 		g.pantry.append({"id": "uzum", "day": g.day_n})
 	g._sfx("rustle", null, 0.0)
 	g.Goals.Kin.count(g, "crop")
+	g.Supply.did["crop"] = true
 	g._save()
 	g._lair_say("Две корзины винограда в запасах.")
 	return true
@@ -173,12 +174,19 @@ static func reap(g, list: Array) -> bool:
 		b.merge({"crop": "", "grow": 0, "dry": 0, "watered": 0, "rot": false}, true)
 	g.larder["un"] = int(g.larder.get("un", 0)) + list.size()
 	g.Goals.Kin.count(g, "crop", list.size())
+	g.Supply.did["crop"] = true
 	g._save()
 	g._lair_say("Сжал и смолол: муки +%d. Лежит в ларе." % list.size())
 	return true
 
 
 # ---------- новый день ----------
+
+# достаёт ли до этой клетки вода из хауза
+static func wet(g, lot: Dictionary, k: String) -> bool:
+	var c := _part(k)
+	return lot["blocks"].keys().any(func(q): return lot["blocks"][q][0] == "water" and g.Yard.whole(lot, q) and maxi(absi(_part(q).x - c.x), absi(_part(q).y - c.y)) <= WET)
+
 
 # d прожит: хауз поит грядки вокруг, работник поливает всё, собирает спелое и сажает снова
 static func morning(g, d: int) -> Array:

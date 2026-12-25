@@ -358,6 +358,7 @@ func garden_bed(g, b: Dictionary, at: Vector2) -> Dictionary:
 		"rot":
 			o["verb"] = "выкопать"
 			o["done"] = "Чисто"
+	o["info"] = g.Supply.bed_info(g, b, st)
 	return o
 
 

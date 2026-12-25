@@ -60,6 +60,8 @@ static func done(s: Dictionary) -> bool:
 
 # вход мог чуть сдвинуться от задуманного места: ведём к нему самому
 static func _exact(g, s: Dictionary) -> Vector2:
+	if s["key"].begins_with("res:"):
+		return g.Supply.nearest(g, s["key"].substr(4))
 	if ":" in s["key"]:
 		return s["at"]
 	for p in g.town.cell_of(s["cell"]).get("props", []):
@@ -136,7 +138,7 @@ static func _icon_own(c: CanvasItem, s: Dictionary, o: Vector2, lit: bool) -> vo
 	if s["key"].begins_with("kin:"):
 		load("res://kin.gd").icon(c, s, o, lit)
 		return
-	var r := 15.0 if lit else 13.0
+	var r := (15.0 if lit else 13.0) if not s.get("small", false) else (13.0 if lit else 10.0)
 	var B := load("res://blocks.gd")
 	c.draw_circle(o, r, Color("3b3028"))
 	if s["key"].begins_with("res:"):

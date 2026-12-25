@@ -52,7 +52,7 @@ static func at(p: Vector2) -> Vector2:
 
 static func draw(g, c: CanvasItem, list: Array, sel: int, open: Array) -> void:
 	var f := ThemeDB.fallback_font
-	g.Way.extra = g.Yard.Estate.sights(g) + g.Goals.Kin.sights(g)
+	g.Way.extra = g.Yard.Estate.sights(g) + g.Supply.sights(g) + g.Goals.Kin.sights(g)
 	var all := Rect2(ORIGIN, Vector2(Lanes.SIZE) * K)
 	c.draw_rect(all.grow(5), Color("6b4a30"))
 	c.draw_rect(all, Color("b98d5c"))

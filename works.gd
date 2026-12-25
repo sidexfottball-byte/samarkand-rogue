@@ -96,7 +96,7 @@ static func fill(g, id: String) -> void:
 
 static func node(g, kind: String, x: float, y: float, id := "") -> Dictionary:
 	var d: Dictionary = KIND[kind]
-	var p := Places._use(g, "node", x, y, [[Vector2(0, -6), float(d["col"])]] if float(d["col"]) > 0.0 else [], d["label"], _dig)
+	var p := Places._use(g, "node", x, y, [[Vector2(0, -6), float(d["col"])]] if float(d["col"]) > 0.0 else [], "%s: %s +%d" % [d["label"], B.RES[d["res"]], int(d["n"])], _dig)
 	p["node"] = kind
 	p["nid"] = id
 	p["hits"] = int(d["hits"])
@@ -110,6 +110,7 @@ static func node(g, kind: String, x: float, y: float, id := "") -> Dictionary:
 			Pix.shadow(c, q["pos"] + Vector2(0, -3), 20.0, 0.4)
 		q["shake"] = maxf(0.0, q["shake"] - 0.016)
 		B.spr(c, art, q["pos"] + Vector2(roundf(sin(g.time * 60.0) * q["shake"] * 14.0), 4))
+		g.Supply.plate(g, q)
 	return p
 
 
@@ -136,6 +137,8 @@ static func _dig(g, p: Dictionary) -> void:
 	if p["nid"] != "":
 		taken[p["nid"]] = g.day_n
 	_bare(p)
+	if not g.net.swapped and not g.foreign:
+		g.Supply.did["dig"] = true
 	Yard.grab(g, d["res"], int(d["n"]), p["pos"])
 	g.juice.dust(p["pos"], 6)
 

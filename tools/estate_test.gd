@@ -52,7 +52,7 @@ static func run(g) -> String:
 	Y.bag = {"wood": 12}
 	E.open(g, lot)
 	ok.call("отдал дерево", pick.call("Отдать") and E.left(lot) == {"brick": 12} and Y.load_n() == 0, E.left(lot))
-	ok.call("на карте", E.sights(g).map(func(s): return s["key"]) == ["lot:" + lot["id"], "res:brick"], E.sights(g))
+	ok.call("на карте", E.sights(g).map(func(s): return s["key"]) == ["lot:" + lot["id"]] and g.Supply.sights(g).filter(func(s): return not s["small"]).map(func(s): return s["key"]) == ["res:brick"], g.Supply.sights(g))
 	# передумал: всё назад
 	var kept: int = g.hero.coins
 	E.cancel(g, lot)

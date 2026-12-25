@@ -106,6 +106,7 @@ const Feats := preload("res://feats.gd")
 const Combos := preload("res://combos.gd")
 const Look := preload("res://look.gd")               # куда смотрит вор
 const Goals := preload("res://goals.gd")             # цели
+const Supply := preload("res://supply.gd")           # добыча и огород: что, где и зачем
 const Talents := preload("res://talents.gd")         # очки талантов
 const Spoils := preload("res://spoils.gd")           # еда и оружие в сундуках подземелья
 const Lines := preload("res://lines.gd")             # канаты над провалами
@@ -239,6 +240,11 @@ const GOODS := {
 	"yantar": {"name": "Янтарь", "kind": "valuable", "value": 34, "spr": "yantar", "price": 43, "item": true},
 	"ladan": {"name": "Ладан", "kind": "valuable", "value": 30, "spr": "ladan", "price": 38, "item": true},
 	"hot_brick": {"name": "Жаркий кирпич", "kind": "valuable", "value": 64, "spr": "hot_brick", "price": 80, "item": true},      # сердце голема (golem.gd)
+	# урожай со своей земли: корзинами на свой прилавок (supply.gd)
+	"h_sabzi": {"name": "Корзина моркови", "kind": "valuable", "value": 6, "spr": "sabzi", "price": 9, "item": true},
+	"h_piyoz": {"name": "Корзина лука", "kind": "valuable", "value": 5, "spr": "piyoz", "price": 7, "item": true},
+	"h_qovun": {"name": "Корзина дынь", "kind": "valuable", "value": 14, "spr": "melon", "price": 22, "item": true},
+	"h_uzum": {"name": "Корзина винограда", "kind": "valuable", "value": 6, "spr": "grapes", "price": 9, "item": true},
 	"pearl": {"name": "Жемчуг", "kind": "valuable", "value": 46, "spr": "pearl", "price": 58, "item": true},
 	"chertej": {"name": "Чертёж булата", "kind": "valuable", "value": 140, "spr": "chertej", "price": 175, "item": true},
 	# редкий товар: только у спасённых торговцев (night.gd)
@@ -863,6 +869,7 @@ func _ready() -> void:
 		Way.restore(null)
 		Goals.restore(null)
 		Goals.Kin.restore(null)
+		Supply.restore(null)
 		Ropes.restore(null)
 		Talents.restore(null)
 		Strangers.restore({})                    # общие для всех сцен числа: новая игра начинает с нуля
@@ -1103,6 +1110,7 @@ func _apply_save(d: Dictionary) -> bool:
 	Way.restore(d.get("way", null))
 	Goals.restore(d.get("goals", null))
 	Goals.Kin.restore(d.get("kin", null))
+	Supply.restore(d.get("supply", null))
 	Ropes.restore(d.get("ropes", null))
 	night.restore(d.get("night", {}))
 	bank = int(d.get("bank", 0))
@@ -1268,7 +1276,7 @@ func _save() -> void:
 		return
 	if mode == "lair":
 		_remember_stock_hand()
-	var data := JSON.stringify({"streets": streets.data(), "houses": houses.data(), "tutor": tutor.data(), "bank": bank, "moved": true, "walls": wall_known, "own_purse": own_purse, "guests": guests, "runs": runs, "up": up, "day": daytime, "blades": blades_own, "scripts": scripts, "hunger": hunger, "clock": clock, "day_n": day_n, "furn": furn_stock, "rested": rested, "clothes": clothes_own, "worn": worn, "stash": stash, "heat": heat, "bounty": bounty.data(), "dress": dress.data(), "weak": Weak.data(), "mate": Mate.data(), "yard": Yard.data(), "works": Works.data(), "guild": Guild.data(), "vaults": Vaults.data(), "bosses": Bosses.data(), "suits": Suits.data(), "carry": pause.Carry.data(), "needs": Needs.data(), "dishes": Dishes.data(), "wash": Wash.data(), "bath": Bath.data(), "seized": seized, "museum": museum.data(), "hot_stock": hot_stock, "jail": jail, "pantry": pantry, "garden_day": garden_day, "pen": _pen_with_walkers(), "dest": dest, "first_out": first_out, "seen": places_seen, "name": hero_name, "story": story, "diff": difficulty, "kit": kit, "kits": kits_own, "inv": stock_inv, "inventory_hand": stock_hand, "larder": larder, "sling_start": true, "inspect": _inspect_data(), "smith": smithy.data(), "runes": runes.data(), "strangers": Strangers.data(), "fest": Fest.data(), "dwellers": Dwellers.data(), "guide": Guide.data(), "way": Way.data(), "ropes": Ropes.data(self), "goals": Goals.data(), "kin": Goals.Kin.data(), "talents": Talents.data(), "night": night.data()})
+	var data := JSON.stringify({"streets": streets.data(), "houses": houses.data(), "tutor": tutor.data(), "bank": bank, "moved": true, "walls": wall_known, "own_purse": own_purse, "guests": guests, "runs": runs, "up": up, "day": daytime, "blades": blades_own, "scripts": scripts, "hunger": hunger, "clock": clock, "day_n": day_n, "furn": furn_stock, "rested": rested, "clothes": clothes_own, "worn": worn, "stash": stash, "heat": heat, "bounty": bounty.data(), "dress": dress.data(), "weak": Weak.data(), "mate": Mate.data(), "yard": Yard.data(), "works": Works.data(), "guild": Guild.data(), "vaults": Vaults.data(), "bosses": Bosses.data(), "suits": Suits.data(), "carry": pause.Carry.data(), "needs": Needs.data(), "dishes": Dishes.data(), "wash": Wash.data(), "bath": Bath.data(), "seized": seized, "museum": museum.data(), "hot_stock": hot_stock, "jail": jail, "pantry": pantry, "garden_day": garden_day, "pen": _pen_with_walkers(), "dest": dest, "first_out": first_out, "seen": places_seen, "name": hero_name, "story": story, "diff": difficulty, "kit": kit, "kits": kits_own, "inv": stock_inv, "inventory_hand": stock_hand, "larder": larder, "sling_start": true, "inspect": _inspect_data(), "smith": smithy.data(), "runes": runes.data(), "strangers": Strangers.data(), "fest": Fest.data(), "dwellers": Dwellers.data(), "guide": Guide.data(), "way": Way.data(), "ropes": Ropes.data(self), "goals": Goals.data(), "kin": Goals.Kin.data(), "supply": Supply.data(), "talents": Talents.data(), "night": night.data()})
 	# пишем рядом и подменяем: свет погас посреди записи — старое сохранение цело
 	var f := FileAccess.open(save_path + ".new", FileAccess.WRITE)
 	if f == null:
@@ -7722,6 +7730,10 @@ func draw_hud(c: CanvasItem) -> void:
 	if works_line != "":
 		_ink(c, f, Vector2(0, ry), works_line, HORIZONTAL_ALIGNMENT_RIGHT, 1250.0, 14, Color("e8c088"))
 		ry += 20.0
+	var beds_line := Supply.line(self)
+	if beds_line != "":
+		_ink(c, f, Vector2(0, ry), beds_line, HORIZONTAL_ALIGNMENT_RIGHT, 1250.0, 14, Color("a8d878"))
+		ry += 20.0
 	if town != null:
 		ry = _draw_way(c, f, ry)
 	if streets.task() != "":
@@ -11344,6 +11356,7 @@ func _bed_act(b: Dictionary) -> bool:
 			for n in 2 if Goals.Kin.perk("umid") else 1:
 				pantry.append({"id": b["crop"], "day": day_n})
 			Goals.Kin.count(self, "crop")
+			Supply.did["crop"] = true
 			_lair_say("Собрал: %s. Лежит в запасах и не испортится ещё %s." % [CROPS[b["crop"]]["name"].to_lower(), _days(PANTRY_DAYS + (2 if _has_furn("dastarkhan") else 0) + (1 if _pen_has("cat") else 0))])
 			b.merge(Stead.blank(), true)
 			_save()

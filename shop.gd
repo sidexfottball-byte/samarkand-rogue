@@ -298,6 +298,8 @@ static func sell(g, lot: Dictionary, i: int) -> int:
 	s["sold"] = int(s["sold"]) + 1
 	if lot in g_yard().own(g):
 		g.Goals.Kin.count(g, "sold")
+		if g.Supply.basket(good["id"]):
+			g.Supply.did["sell"] = true
 	s["earned"] = int(s["earned"]) + sum
 	s["week"] = int(s["week"]) + sum
 	s["due_from"] = int(s.get("due_from", 0)) + sum
@@ -816,6 +818,13 @@ static func _main(g, lot: Dictionary) -> Dictionary:
 		opts.append({"t": "Выложить товар из сумки", "sub": "%d шт." % n, "act": func():
 			stow(g, lot)
 			return _main(g, lot)})
+	var crop: int = g.Supply.crates(g) if lot in g_yard().own(g) else 0
+	if crop > 0:
+		opts.append({"t": "Выложить урожай из запасов", "sub": "%d" % crop, "act": func():
+			var put: int = g.Supply.sell(g, lot)
+			var back := _main(g, lot)
+			back["line"] = "Корзин на прилавок: %d." % put if put > 0 else "Склад полон."
+			return back})
 	opts.append({"t": "Забрать выручку", "sub": "%d" % int(s["till"]), "act": func():
 		cash(g, lot)
 		return _main(g, lot)})
@@ -863,6 +872,8 @@ static func _deliver(g, lot: Dictionary) -> Dictionary:
 	var o: Dictionary = s["order"]
 	for i in s["goods"].size():
 		if s["goods"][i]["id"] == o["id"]:
+			if g.Supply.basket(o["id"]) and lot in g_yard().own(g):
+				g.Supply.did["sell"] = true
 			s["goods"].remove_at(i)
 			s["till"] = int(s["till"]) + int(o["pay"])
 			s["earned"] = int(s["earned"]) + int(o["pay"])

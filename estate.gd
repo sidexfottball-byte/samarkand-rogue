@@ -232,7 +232,7 @@ static func words(need: Dictionary) -> String:
 static func point(g, r: String) -> void:
 	var s := _spot(r)
 	Way.used = true
-	Way.pin = {"key": s["key"], "name": s["name"], "at": s["at"]}
+	Way.pin = {"key": s["key"], "name": s["name"], "at": g.Supply.nearest(g, r)}
 	if g.town != null:
 		g.town.mark = ""
 
@@ -598,7 +598,7 @@ static func _spot(r: String) -> Dictionary:
 	return {"key": "res:" + r, "cell": FROM[r][1], "name": FROM[r][3], "what": "Материал: %s" % B.RES[r], "at": (Way.off(FROM[r][1]) + FROM[r][2]) * TS}
 
 
-# свой участок виден всегда, материал — пока его не хватает стройке
+# свой участок виден всегда, материал рисует supply.gd
 static func sights(g) -> Array:
 	var out := []
 	for lot in Y(g).own(g):
@@ -606,7 +606,4 @@ static func sights(g) -> Array:
 			if d["id"] == lot["id"]:
 				out.append({"key": "lot:" + lot["id"], "cell": d["cell"], "name": "Твоя лавка", "what": "Стройка: ещё %s" % lasts(g, lot) if busy(lot) else ("Строитель ждёт материал" if not work(lot).is_empty() else "Участок и товар"), "at": d["at"]})
 				break
-		for r in left(lot):
-			if r != "iron" and mine(g, r) < int(left(lot)[r]):      # железо внизу, а колодец на карте и так отмечен
-				out.append(_spot(r))
 	return out
