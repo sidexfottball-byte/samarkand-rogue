@@ -13,6 +13,7 @@ const Places := preload("res://places.gd")
 const Leaps := preload("res://leaps.gd")
 const Talk := preload("res://talk.gd")
 const Acro := preload("res://acro.gd")
+const MORE := [preload("res://skids.gd")]      # приёмы со своими комнатами и буквами: ROOMS и cell()
 const ROWS := 9
 const DOOR := [4, 5]                # строки прохода между комнатами
 const LEAP := 200.0                 # дальше не перепрыгнуть
@@ -255,11 +256,11 @@ const ROOMS := {
 }
 # mir — как стоят зеркала вначале: 'a' это /, 'b' это \ . Верное положение в good
 const SETS := {
-	"bazaar": {"name": "Подвал менялы", "rooms": ["spikes", "leaps", "line", "swings", "lever"], "at": Vector2(15.2, 36.6), "item": "book", "what": "Двойная книга менялы", "tip": "В ней видно, как Абдулла-бай обсчитывал своих нукеров. Покажи её им."},
+	"bazaar": {"name": "Подвал менялы", "rooms": ["spikes", "leaps", "slip", "line", "swings", "lever"], "at": Vector2(15.2, 36.6), "item": "book", "what": "Двойная книга менялы", "tip": "В ней видно, как Абдулла-бай обсчитывал своих нукеров. Покажи её им."},
 	"registan": {"name": "Ход под площадью", "rooms": ["blades", "weight", "poles", "lineblades", "crush"], "at": Vector2(9.0, 29.4), "item": "order", "what": "Приказ с печатью эмира", "tip": "Начальник стражи не спорит с печатью. Покажи ему приказ."},
 	"slums": {"name": "Нора атамана", "rooms": ["crumb", "line", "bars", "rotbars", "signs"], "at": Vector2(56.0, 36.6), "item": "share", "what": "Утаённая доля", "tip": "Атаман прятал её от своей шайки. Покажи её разбойникам."},
 	"observatory": {"name": "Подземный круг", "rooms": ["mirrors", "barblades", "shaft", "moons"], "at": Vector2(23.0, 34.0), "item": "lens", "what": "Кривая линза", "tip": "Поставь её в прибор звездочёта, и луч ударит по нему самому."},
-	"palace": {"name": "Ход под троном", "rooms": ["crushpikes", "bladecrumb", "deepmirrors", "lineblades"], "at": Vector2(10.0, 15.4), "item": "hook", "what": "Крюк от люстры", "tip": "Им отпирают лебёдку над троном. Дождись, пока Зулмат-бек встанет под люстрой."},
+	"palace": {"name": "Ход под троном", "rooms": ["crushpikes", "bladecrumb", "slipmix", "deepmirrors", "lineblades"], "at": Vector2(10.0, 15.4), "item": "hook", "what": "Крюк от люстры", "tip": "Им отпирают лебёдку над троном. Дождись, пока Зулмат-бек встанет под люстрой."},
 }
 const LOOK := {
 	"bazaar": {"void": Color("0a0708"), "wall1": Color("a8764c"), "wall2": Color("966841"), "mortar": Color("5e3e28"), "cornice": Color("8a5a3a"), "band1": Color("7a4a30"), "band2": Color("c89a5a"), "trim": Color("9a6a40"), "niche": false},
@@ -294,18 +295,27 @@ static func data() -> Dictionary:
 
 # ---------- карта ----------
 
+static func room(name: String) -> Array:
+	if ROOMS.has(name):
+		return ROOMS[name]
+	for m in MORE:
+		if m.ROOMS.has(name):
+			return m.ROOMS[name]
+	return []
+
+
 # вся полоса одной картинкой из букв: комнаты через стену с проходом
 static func rows(key: String) -> Array:
 	var out := []
 	var list: Array = SETS[key]["rooms"] + ["end"]
-	for y in list.map(func(r): return ROOMS[r].size()).max():
+	for y in list.map(func(r): return room(r).size()).max():
 		out.append("")
 	for k in list.size():
-		var room: Array = ROOMS[list[k]]
+		var part: Array = room(list[k])
 		for y in out.size():
 			if k > 0:
 				out[y] += "." if y in DOOR else "#"
-			out[y] += String(room[y]) if y < room.size() else "#".repeat(String(room[0]).length())
+			out[y] += String(part[y]) if y < part.size() else "#".repeat(String(part[0]).length())
 	return out
 
 
@@ -315,7 +325,7 @@ static func starts(key: String) -> Array:
 	var x := 0
 	for r in SETS[key]["rooms"] + ["end"]:
 		out.append(x)
-		x += String(ROOMS[r][0]).length() + 1
+		x += String(room(r)[0]).length() + 1
 	return out
 
 
@@ -390,7 +400,7 @@ static func enter(g) -> void:
 	# лампы: по две на комнату, в провалах темно
 	var st: Array = run["starts"]
 	for k in st.size():
-		var wide: int = String(ROOMS[(SETS[key]["rooms"] + ["end"])[k]][0]).length()
+		var wide: int = String(room((SETS[key]["rooms"] + ["end"])[k])[0]).length()
 		for u in [0.28, 0.76]:
 			var p := at(g, st[k] + wide * u, 2.0)
 			g.lamps.append(Vector4(p.x, p.y, 430.0, 1.0))
@@ -412,6 +422,9 @@ static func _cell(g, ch: String, x: int, y: int) -> void:
 	var c := Vector2i(x, y)
 	var mid := at(g, x + 0.5, y + 0.5)
 	var u := Vector2(org(g)) + Vector2(x + 0.5, y + 0.5)
+	for m in MORE:
+		if m.cell(g, ch, c, u):
+			return
 	match ch:
 		"o": _pit(g, c, true)
 		"=", "r":
@@ -820,6 +833,7 @@ static func update(g, dt: float) -> void:
 		b["was"] = p
 		b["prop"]["pos"] = p
 	Acro.Swing.update(g, dt)
+	MORE[0].tick(g, dt)
 	_crumble(g, cell, low, dt)
 	_gates(g, dt)
 	_shove(g, cell, dt)
@@ -939,7 +953,7 @@ static func _gates(g, dt: float) -> void:
 			# на того, кто стоит в проёме, решётка не падает
 			if not free and p["cols"].is_empty() and absf(g.hero.pos.x - p["pos"].x) < 40.0 and absf(g.hero.pos.y - p["pos"].y) < 60.0:
 				continue
-			p["up"] = move_toward(was, 1.0 if free else 0.0, dt * (3.0 if free else 6.0))
+			p["up"] = move_toward(was, 1.0 if free else 0.0, dt * (3.0 if free else 1.5))
 			p["cols"] = [] if p["up"] > 0.6 else [[Vector2(-8, 0), 21.0], [Vector2(8, 0), 21.0]]
 			if free and was == 0.0 or not free and was > 0.0 and p["up"] == 0.0:
 				g._sfx("bars", p["pos"], -2.0)
@@ -1178,6 +1192,7 @@ static func draw_high(g, c: CanvasItem) -> void:
 			c.draw_line(a, b, Color(1.0, 0.95, 0.7, 0.55), 6.0)
 			c.draw_line(a, b, Color(1, 1, 1, 0.9), 2.0)
 	Acro.draw_high(g, c)
+	MORE[0].hint(g, c)
 	# первый раз клавиша над краем: пока ни одного тайника не прошёл
 	if got.is_empty() and g.hero.ride != null and g.hero.ride.get("how", "") == "hang":
 		preload("res://school.gd").keycap(c, ThemeDB.fallback_font, g.hero.pos + Vector2(-42, 66), "ПРОБЕЛ", 0.5 + 0.5 * sin(g.time * 5.0))

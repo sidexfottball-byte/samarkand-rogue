@@ -84,6 +84,16 @@ static func _right(goal: float, y: float, most := 2600) -> bool:
 		if g.Lines.on(g.hero) or g.parkour.lines.any(func(l): return absf(l["a"].y - g.hero.pos.y) < 14.0 and absf(l["a"].x - g.hero.pos.x) < 34.0):
 			_walk_line(p, y)
 			continue
+		if not g.Skids.ahead(g, Vector2.RIGHT, 150.0).is_empty():
+			# низкая решётка: разбежался и поехал
+			var fast: bool = g.hero.run_t >= 0.2
+			if not fast and g.Skids.ahead(g, Vector2.RIGHT, 70.0).size() > 0:
+				_go(Vector2(p.x - 1.6, y), 60)
+				continue
+			g.inp["move"] = Vector2(1.0, clampf((y - p.y) * 2.0, -0.5, 0.5)).normalized()
+			g.inp["roll"] = fast and not g.Skids.ahead(g, Vector2.RIGHT).is_empty()
+			_tick()
+			continue
 		var edge := p.x
 		if g.hero.ride == null:
 			while edge < p.x + 1.2 and not _pit(edge, y):
@@ -108,7 +118,7 @@ static func _right(goal: float, y: float, most := 2600) -> bool:
 			_go(Vector2(p.x, y), 30)
 		if stop - p.x < 0.35 or _clear(p.x, stop + 0.12, y, 208.0):
 			var hp1: int = g.hero.hp
-			while _loc().x < stop and g.hero.hp == hp1 and g.hero.roll_t <= 0.0 and not _pit(_loc().x + 0.45, y):
+			while _loc().x < stop and g.hero.hp == hp1 and g.hero.roll_t <= 0.0 and not _pit(_loc().x + 0.45, y) and g.Skids.ahead(g, Vector2.RIGHT, 150.0).is_empty():
 				g.inp["move"] = Vector2(1.0, clampf((y - _loc().y) * 2.0, -0.5, 0.5)).normalized()
 				_tick()
 		else:
@@ -146,7 +156,7 @@ static func _push(from: Vector2, dir: Vector2, cells: int) -> void:
 
 
 static func _room(name: String, x0: int) -> void:
-	var wide: int = String(V.ROOMS[name][0]).length()
+	var wide: int = String(V.room(name)[0]).length()
 	var at := func(x: float, y: float) -> Vector2: return Vector2(x0 + x, y)
 	var good := true
 	match name:

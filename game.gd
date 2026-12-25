@@ -799,6 +799,7 @@ const Mask := preload("res://mask.gd")
 const Guild := preload("res://guild.gd")
 const Vaults := preload("res://vaults.gd")
 const Acro := preload("res://acro.gd")      # перекладина, столб, от стены к стене
+const Skids := preload("res://skids.gd")             # подкат под решётку
 const Sneaks := preload("res://sneaks.gd")
 const Siab := preload("res://siab.gd")            # ущелье: вода, скала, карниз, крюк
 const Fishing := preload("res://fishing.gd")

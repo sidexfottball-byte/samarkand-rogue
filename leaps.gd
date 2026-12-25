@@ -12,7 +12,7 @@ const Walls := preload("res://walls.gd")      # бег по стенам, пра
 const TS := 48.0
 const R := 13.0
 const BREATH := 3.0
-const TIME := {"rush": 0.24, "somersault": 0.52, "wallflip": 0.62, "landing": 0.5, "wallrun": 0.95, "wallup": 0.86, "walloff": 0.44, "plunge": 0.55}
+const TIME := {"rush": 0.24, "somersault": 0.52, "wallflip": 0.62, "landing": 0.5, "wallrun": 0.95, "wallup": 0.86, "walloff": 0.44, "plunge": 0.55, "slide": 0.56}
 const SPIN := {"somersault": [0.16, 0.82, 1.0], "wallflip": [0.12, 0.84, -1.0], "wallup": [0.46, 0.88, -1.0]}      # как SPINS в moves.py
 const DASH := 190.0
 const REACH := 100.0           # с какого расстояния перелетает врага
@@ -50,6 +50,8 @@ static func tick(g, dt: float) -> void:
 static func press(g, move: Vector2, aim: Vector2) -> bool:
 	var h = g.hero
 	if g.Siab.press(g, move) or g.Acro.Hop.from_ground(g, move):
+		return true
+	if g.Skids.press(g, move.normalized() if move.length() >= 0.1 else Vector2.ZERO):
 		return true
 	if g.Vaults.gap(g, move.normalized() if move.length() >= 0.1 else Vector2.from_angle(h.face)):
 		return true
@@ -181,6 +183,7 @@ static func advance(g, dt: float) -> void:
 				l["tail"].pop_back()
 			if was < 0.84 and now >= 0.84:
 				g.juice.dust(h.pos + h.roll_dir * 14.0, 4, h.roll_dir, 1.0, g._dust_col(h.pos))
+		"slide": g.Skids.advance(g, was, now)
 		"somersault":
 			h.pos = l["from"].lerp(l["to"], _air(now, 0.14, 0.80))
 		"landing":
