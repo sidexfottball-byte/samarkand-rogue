@@ -161,7 +161,7 @@ static func when(g) -> String:
 static func _live(g, e, dt: float) -> void:
 	var part := when(g)
 	if part == "":
-		if e.pos.distance_to(e.job["spots"]["home"]) < 40.0 or e.pos.distance_to(g.hero.pos) > 800.0:
+		if e.pos.distance_to(e.job["spots"]["home"]) < 40.0 or e.pos.distance_to(g.hero.pos) > 800.0 and not g._in_view(e.pos, 120.0):
 			e.gone = true
 			g.enemies.erase(e)
 			return
@@ -176,7 +176,7 @@ static func _live(g, e, dt: float) -> void:
 		e.moving = false
 		e.face = lerp_angle(e.face, (g.hero.pos - e.pos).angle(), minf(1.0, dt * 8.0))
 	elif away > 26.0:
-		if e.pos.distance_to(g.hero.pos) > 900.0:
+		if e.pos.distance_to(g.hero.pos) > 900.0 and not g._in_view(e.pos, 120.0) and not g._in_view(to, 120.0):      # переставляем, только пока никто не видит
 			e.pos = to
 			return
 		if g._follow(e, to, 66.0, dt):

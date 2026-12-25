@@ -19,6 +19,8 @@ var last_pos := Vector2.INF
 var last_place := ""
 var wall_t := 0.0
 var still := {}                # житель -> [место, сколько идёт на месте]
+var runs := 0
+var seen_f := 0
 var seen_at := {}              # житель -> где был четверть секунды назад
 
 
@@ -59,8 +61,10 @@ func _step(n := 1) -> void:
 		if g.story_video != null:
 			g._finish_movie(false)
 		frames += 1
-		if watch:
-			_look()
+		if g.runs != runs:           # новая вылазка: вора поставили в начало
+			runs = g.runs
+			last_pos = Vector2.INF
+		_look()
 
 
 func _press(code: int, down: bool) -> void:
@@ -119,7 +123,7 @@ func _look() -> void:
 	# прыжок через полкарты без двери, каната, лестницы и сцены
 	if last_pos != Vector2.INF and place == last_place and h.rope == null and h.ride == null and h.dash.is_empty() and h.pounce.is_empty():
 		var d: float = h.pos.distance_to(last_pos)
-		var way := trail.slice(-5).any(func(q): return ["лаз", "Спуст", "Подн", "Залез", "олод", "окно"].any(func(w): return w in q))      # сам полез
+		var way := trail.slice(-5).any(func(q): return ["лаз", "Спуст", "Подн", "Залез", "олод", "окно", "дом "].any(func(w): return w in q))      # сам полез
 		if d > 70.0 and not g.school.active and not way and not (g.houses.on and g.houses.home.get("kind", "") == "vault"):
 			bug("телепорт", "%d пикселей за кадр" % (int(d) / 50 * 50))
 	last_pos = h.pos
@@ -146,17 +150,20 @@ func _people() -> void:
 	for e in g.enemies + g.folk.kids + g.folk.walkers:
 		if e.dead or e.straw or e.stun > 0.0 or not e.pos.is_finite():
 			continue
-		if seen_at.has(e) and g._is_civ(e) and g._in_view(e.pos, 0.0) and e.kb.length() < 20.0 and e.stun <= 0.0:
+		if e in g.folk.kids and not e.moving:      # водит или замер в салках
+			kept[e] = [e.pos, 0.0]
+			continue
+		if seen_at.has(e) and frames - seen_f == 15 and g._is_civ(e) and g._in_view(e.pos, 0.0) and e.kb.length() < 20.0 and e.stun <= 0.0:
 			var leap: float = e.pos.distance_to(seen_at[e])
-			if leap > 62.0: bug("житель дёрнулся", "%s %s на %d" % [_who(e), e.state, int(leap) / 20 * 20])
+			if leap > 62.0: bug("житель дёрнулся", "%s %s на %d %s" % [_who(e), e.state, int(leap) / 20 * 20, (seen_at[e] / TS).snapped(Vector2(0.5, 0.5))])
 		now[e] = e.pos
 		var was: Array = still.get(e, [e.pos, 0.0])
 		var goes: bool = e.moving or e.state in ["investigate", "search", "leave", "walk", "home"] and e.look_t <= 0.0 or e.state == "patrol" and e.wps.size() > 1 and not e.job.has("brain")
-		if goes and not g._jammed(e) and e.pos.distance_to(was[0]) < 7.0:
+		if goes and g._in_view(e.pos, 200.0) and not g._jammed(e) and e.pos.distance_to(was[0]) < 7.0:
 			was[1] += 0.25
 			if was[1] >= 5.0:
 				was[1] = -20.0
-				bug("житель упёрся", "%s %s у %s" % [_who(e), e.state, (e.pos / TS).snapped(Vector2(0.5, 0.5))])
+				bug("житель упёрся", "%s %s%s у %s" % [_who(e), e.state, " " + str(e.job.get("kind", "")) + " " + str(e.job.get("step", "")) if e.job.has("step") else "", (e.pos / TS).snapped(Vector2(0.5, 0.5))])
 		elif goes or was[1] < 0.0:
 			was = [e.pos, minf(was[1] + 0.25, 0.0)]
 		else:
@@ -167,6 +174,7 @@ func _people() -> void:
 			bug("житель в стене", "%s у %s" % [_who(e), t])
 	still = kept
 	seen_at = now
+	seen_f = frames
 
 
 func _who(e) -> String:
@@ -357,7 +365,9 @@ func _free() -> void:
 		bug("окно не закрывается", [g.pause.open, g.scene["id"] if g.scene != null else "", g.hero.trade != null, g.hero.sell != null])
 		g.scene = null
 		return
+	if g.hero.hide != null: await _key(KEY_E)
 	for round in 6:
+		if g.mode != "play" or g.hero.dead: return
 		for k in [KEY_W, KEY_D, KEY_S, KEY_A]:
 			var from: Vector2 = g.streets.pos if g.streets.place != "street" else g.hero.pos
 			_press(k, true)
@@ -471,6 +481,7 @@ func _near() -> void:
 			if g.hero.ride != null or g.hero.rope != null or g.hero.hide != null: return
 			g.hero.pos = at
 			last_pos = Vector2.INF
+			seen_at = {}
 			trail.append("у «%s»" % p.get("label", p.get("name", "?")))
 			await _step(3)
 			return

@@ -56,7 +56,8 @@ static func _to(e, step: String) -> void:
 	e.job["hit"] = false
 
 
-static func _walk(g, e, v: Vector2, dt: float) -> float:
+# around: упёрся в столб или стену — обходит, а не толкается на месте
+static func _walk(g, e, v: Vector2, dt: float, around := false) -> float:
 	# не толпиться
 	for o in g.enemies:
 		if o != e and not o.dead:
@@ -64,7 +65,21 @@ static func _walk(g, e, v: Vector2, dt: float) -> float:
 			if d.length() < 40.0 and d.length() > 0.1:
 				v += d.normalized() * 60.0
 	var was: Vector2 = e.pos
-	e.pos = g._slide(e.pos, v * dt, 13.0)
+	var j: Dictionary = e.job
+	j["veer_t"] = float(j.get("veer_t", 0.0)) - dt
+	if around and j["veer_t"] > 0.0:
+		v = v.rotated(float(j["veer"]))
+	var np: Vector2 = g._slide(e.pos, v * dt, 13.0)
+	if around and np.distance_to(was) < v.length() * dt * 0.5:
+		var way: float = -1.0 if float(j.get("veer", 1.0)) < 0.0 else 1.0
+		for turn: float in [0.9 * way, -0.9 * way, 1.6 * way, -1.6 * way, 2.4 * way]:
+			var q: Vector2 = g._slide(was, v.rotated(turn) * dt, 13.0)
+			if q.distance_to(was) > v.length() * dt * 0.7:
+				j["veer"] = turn
+				j["veer_t"] = 0.55
+				np = q
+				break
+	e.pos = np
 	e.moving = true
 	return e.pos.distance_to(was)
 
@@ -107,7 +122,7 @@ static func _bones(g, e, dt: float, to: Vector2) -> void:
 	var j: Dictionary = e.job
 	match j["step"]:
 		"walk":
-			_walk(g, e, to.normalized() * (96.0 if not j.get("blind", false) else 58.0), dt)
+			_walk(g, e, to.normalized() * (96.0 if not j.get("blind", false) else 58.0), dt, true)
 			if to.length() < 66.0 and not j.get("blind", false):
 				j["dir"] = to.normalized()
 				_to(e, "wind")
@@ -139,7 +154,7 @@ static func _spark(g, e, dt: float, to: Vector2) -> void:
 	match j["step"]:
 		"walk":
 			if j.get("blind", false):
-				_walk(g, e, to.normalized() * 70.0, dt)
+				_walk(g, e, to.normalized() * 70.0, dt, true)
 				return
 			var v: Vector2 = to.normalized().orthogonal() * float(j["side"]) * 60.0
 			if to.length() > 270.0:
