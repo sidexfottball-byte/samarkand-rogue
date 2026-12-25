@@ -5,6 +5,7 @@ extends RefCounted
 # Лады: дорийский от ре (день, логово) и хиджаз от ре (ночь, погоня). Частота 22050 Гц, 16 бит, моно.
 
 const RATE := 22050
+static var TITLE: AudioStream = preload("res://music/title.ogg")      # главное меню: записана tools/sounds/theme.py, звучит сразу, без сборки
 const NAMES := ["mus_day", "mus_night", "mus_chase", "mus_lair", "mus_shz", "mus_palace", "mus_end"]
 const DORIAN := [0, 2, 3, 5, 7, 9, 10]
 const HIJAZ := [0, 1, 4, 5, 7, 8, 10]
@@ -70,7 +71,10 @@ static var _cache := {}
 static var _seed := 1
 
 
-static func get_stream(name: String) -> AudioStreamWAV:
+static func get_stream(name: String) -> AudioStream:
+	if name == "mus_title":
+		TITLE.loop = true
+		return TITLE
 	if not _cache.has(name):
 		_cache[name] = _make(name)
 	return _cache[name]
@@ -80,6 +84,8 @@ static func get_stream(name: String) -> AudioStreamWAV:
 static var _job := -1
 static var _doing := ""
 static func ready(name: String) -> bool:
+	if name == "mus_title":
+		return true
 	if _job >= 0 and WorkerThreadPool.is_task_completed(_job):
 		WorkerThreadPool.wait_for_task_completion(_job)
 		_job = -1

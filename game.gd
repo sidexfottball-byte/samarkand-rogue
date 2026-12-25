@@ -3219,7 +3219,7 @@ func _sfx_build() -> void:
 # ---------- музыка: дутар и дойра ----------
 # логово — тихие переборы, день — дорийский лад с дойрой, ночь — медленный хиджаз,
 # погоня — быстрое остинато. Погоня держится ещё 3 секунды после того, как все отстали.
-const MUS_VOL := {"mus_lair": -14.0, "mus_day": -13.0, "mus_night": -15.0, "mus_chase": -11.0, "mus_shz": -14.0, "mus_palace": -12.0, "mus_end": -11.0}
+const MUS_VOL := {"mus_lair": -14.0, "mus_day": -13.0, "mus_night": -15.0, "mus_chase": -11.0, "mus_shz": -14.0, "mus_palace": -12.0, "mus_end": -11.0, "mus_title": -7.0}
 
 
 func _music_want() -> String:
@@ -3227,7 +3227,9 @@ func _music_want() -> String:
 		return ""
 	if scene != null and String(scene["id"]).begins_with("end_"):
 		return "mus_end"
-	if mode in ["lair", "title", "settings", "name", "diff"]:
+	if mode in ["title", "settings", "name", "diff"]:
+		return "mus_title"
+	if mode == "lair":
 		return "mus_lair"
 	var chasing := false
 	for e: Enemy in enemies:
@@ -3261,7 +3263,7 @@ func _mus_loud(name: String) -> float:
 func _update_music(dt: float) -> void:
 	mus_calm += dt
 	var want := _music_want()
-	if mus_player == null or not mus_ready:
+	if mus_player == null or not mus_ready and want != "mus_title":
 		mus_cur = want
 		return
 	var fast: bool = want == "mus_chase" or mus_cur == "mus_chase"
@@ -14415,6 +14417,8 @@ func _run_scenarios() -> void:
 	music_on = true
 	mode = "lair"
 	var lair33: bool = _music_want() == "mus_lair"
+	mode = "title"
+	lair33 = lair33 and _music_want() == "mus_title" and Mus.get_stream("mus_title").loop and Mus.get_stream("mus_title").get_length() > 60.0
 	start_district = 0
 	daytime = false
 	_new_run()
