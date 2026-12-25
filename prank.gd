@@ -124,8 +124,10 @@ static func tick(g, S: Dictionary) -> void:
 		S["said"]["start"] = true
 		g._float(START[S["joke"]]["say"], S["at"] + Vector2(-46, -112), Color("fff0d0"))
 		g._sfx({"cap": "joke_turban", "tap": "joke_tap", "bag": "joke_sack", "trip": "joke_trip"}[S["joke"]], S["at"], -3.0)
-	if t > 0.5 and S["joke"] in ["tap", "bag"]:
-		_once(g, S, "more", "joke_huh" if S["joke"] == "tap" else "joke_muffle", S["at"])
+	if t > 0.5 and S["joke"] == "tap" and _once(S, "more"):
+		g._sfx("joke_huh", S["at"], -3.0)
+	if t > 0.5 and S["joke"] == "bag" and _once(S, "more"):
+		g._sfx("joke_muffle", S["at"], -3.0)
 	if S["end"] == "" and t < float(S["act"]["lead"]):
 		if not S.has("want") and t > FROM:
 			var w := choose(g, S)
@@ -140,20 +142,24 @@ static func tick(g, S: Dictionary) -> void:
 	if S["end"] == "":
 		return
 	var u: float = t - float(S["act"]["lead"])
-	if S["end"] == "mule" and u > 0.1:
-		_once(g, S, "bray", "joke_bray", S["at"])
-	if S["end"] == "rug" and u > 0.12:
-		_once(g, S, "in", "joke_carpet_in", S["at"])
-	if S["end"] == "rug" and u > 0.46:
-		_once(g, S, "roll", "joke_carpet_roll", S["at"])
-	if S["end"] == "boot" and u > 0.78:
-		_once(g, S, "land", "splash" if S["to"]["name"] == "fountain" else "joke_hay", S["to"]["pos"])
+	if S["end"] == "mule" and u > 0.1 and _once(S, "bray"):
+		g._sfx("joke_bray", S["at"], -3.0)
+	if S["end"] == "rug" and u > 0.12 and _once(S, "in"):
+		g._sfx("joke_carpet_in", S["at"], -3.0)
+	if S["end"] == "rug" and u > 0.46 and _once(S, "roll"):
+		g._sfx("joke_carpet_roll", S["at"], -3.0)
+	if S["end"] == "boot" and u > 0.78 and _once(S, "land"):
+		if S["to"]["name"] == "fountain":
+			g._sfx("splash", S["to"]["pos"], -3.0)
+		else:
+			g._sfx("joke_hay", S["to"]["pos"], -3.0)
 
 
-static func _once(g, S: Dictionary, key: String, sound: String, at: Vector2) -> void:
-	if not S["said"].has(key):
-		S["said"][key] = true
-		g._sfx(sound, at, -3.0)
+static func _once(S: Dictionary, key: String) -> bool:
+	if S["said"].has(key):
+		return false
+	S["said"][key] = true
+	return true
 
 
 static func _turn(g, S: Dictionary) -> void:
