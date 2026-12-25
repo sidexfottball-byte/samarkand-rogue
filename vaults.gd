@@ -233,6 +233,25 @@ const ROOMS := {
 		"###...S......####",
 		"#################",
 		"#################"],
+	"great": [
+		"###############################################################",
+		"###############################################################",
+		".....#..oooooooooooooooDD......#####################...........",
+		".....#..oooooooooooooooDD......#####################...........",
+		"S....g..oooOoooHoookoooDD.S....#####################...........",
+		".....g..oooooooooooooooDD.#...########################...#.....",
+		".....#..oooooooooooooooDD.#ooo########################ooo#.....",
+		"###########################oooo######################oooo######",
+		"###########################oooo######################oooo######",
+		"###########################ooo########################ooo######",
+		"##########################oooo########################oooo#####",
+		"##########################oooo########################oooo#####",
+		"###########################ooo########################ooo######",
+		"###########################...########################...######",
+		"###########################.S..ooooooooooooooooooooo.S...######",
+		"###########################.S..zzzzzzZzzzzZzzzzZzzzz.S...######",
+		"###########################.S..ooooooooooooooooooooo.S...######",
+		"###############################################################"],
 	"line": [
 		"##################",
 		"##################",
@@ -271,12 +290,14 @@ const SETS := {
 	"slums": {"name": "Нора атамана", "rooms": ["crumb", "line", "bars", "rotbars", "signs"], "at": Vector2(56.0, 36.6), "item": "share", "what": "Утаённая доля", "tip": "Атаман прятал её от своей шайки. Покажи её разбойникам."},
 	"observatory": {"name": "Подземный круг", "rooms": ["mirrors", "barblades", "skins", "shaft", "moons"], "at": Vector2(23.0, 34.0), "item": "lens", "what": "Кривая линза", "tip": "Поставь её в прибор звездочёта, и луч ударит по нему самому."},
 	"palace": {"name": "Ход под троном", "rooms": ["crushpikes", "bladecrumb", "slipmix", "reel", "deepmirrors", "lineblades"], "at": Vector2(10.0, 15.4), "item": "hook", "what": "Крюк от люстры", "tip": "Им отпирают лебёдку над троном. Дождись, пока Зулмат-бек встанет под люстрой."},
+	"caravan": {"name": "Большой лаз", "rooms": ["great"], "at": Vector2(30.0, 34.0), "item": "cup", "what": "Кубок канатоходца", "tip": "Его поднимали только те, кто прошёл здесь всё подряд. Теперь и ты.", "pay": 200},
 }
 const LOOK := {
 	"bazaar": {"void": Color("0a0708"), "wall1": Color("a8764c"), "wall2": Color("966841"), "mortar": Color("5e3e28"), "cornice": Color("8a5a3a"), "band1": Color("7a4a30"), "band2": Color("c89a5a"), "trim": Color("9a6a40"), "niche": false},
 	"registan": {"void": Color("07090d"), "wall1": Color("8d8470"), "wall2": Color("7f7663"), "mortar": Color("4e483c"), "cornice": Color("9a917c"), "band1": Color("2a5a86"), "band2": Color("b8ae92"), "trim": Color("7a7260"), "niche": false},
 	"slums": {"void": Color("090707"), "wall1": Color("7d5d44"), "wall2": Color("6d503b"), "mortar": Color("402c20"), "cornice": Color("6e4c36"), "band1": Color("5a3a2a"), "band2": Color("a88058"), "trim": Color("7a5638"), "niche": false},
 	"observatory": {"void": Color("05080e"), "wall1": Color("7c8798"), "wall2": Color("6d7888"), "mortar": Color("424c5a"), "cornice": Color("93a0b2"), "band1": Color("24507c"), "band2": Color("a8b8cc"), "trim": Color("6a7a90"), "niche": false},
+	"caravan": {"void": Color("070a09"), "wall1": Color("b08a5c"), "wall2": Color("9e7a4f"), "mortar": Color("5c452c"), "cornice": Color("2f7f78"), "band1": Color("23605e"), "band2": Color("e0c088"), "trim": Color("a87a48"), "niche": false},
 	"palace": {"void": Color("0b0508"), "wall1": Color("8c4a42"), "wall2": Color("7a3e38"), "mortar": Color("4a2222"), "cornice": Color("a8584a"), "band1": Color("5a2028"), "band2": Color("d8a850"), "trim": Color("b88038"), "niche": false},
 }
 
@@ -592,7 +613,7 @@ static func _prize(g, p: Dictionary) -> void:
 	got[key] = true
 	last[key] = g.day_n
 	p["kind"] = "deco"
-	var pay := 40 if first else 25
+	var pay: int = s.get("pay", 40) if first else 25
 	g.hero.coins += pay
 	g._fx_coins(g.hero.pos)
 	g._sfx("good" if first else "coins", null, 0.0)

@@ -221,6 +221,24 @@ static func _rail() -> Image:
 
 static func _thing(what: String, how: String) -> Image:
 	match what:
+		"cup":
+			# медный кубок с бирюзой: приз Большого лаза
+			var i := F.blank(26, 34)
+			for x in [4, 22]:
+				F.ell(i, x, 11, 4, 5, F.tone(GOLD, -0.4))
+				F.ell(i, x, 11, 2, 3, Color(0, 0, 0, 0))
+			for y in 15:
+				var w := int(9.0 - 0.03 * y * y)
+				F.box(i, 13 - w, 3 + y, w * 2, 1, F.tone(GOLD, -0.1))
+				F.box(i, 13 - w + 2, 3 + y, 3, 1, F.tone(GOLD, 0.35))
+				F.box(i, 13 + w - 3, 3 + y, 3, 1, F.tone(GOLD, -0.38))
+			F.box(i, 3, 2, 20, 2, F.tone(GOLD, 0.3))
+			for k in 4:
+				F.box(i, 6 + k * 4, 9, 2, 3, Color("38a89c"))
+			F.box(i, 11, 18, 4, 8, F.tone(GOLD, -0.25))
+			F.box(i, 7, 26, 12, 3, F.tone(GOLD, 0.05))
+			F.box(i, 5, 29, 16, 3, F.tone(GOLD, -0.2))
+			return i
 		"hatch":
 			# старый лаз: плита с кольцом, под ней ступени
 			var i := F.blank(52, 34)

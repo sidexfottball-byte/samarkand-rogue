@@ -80,7 +80,7 @@ static func _look() -> void:
 static func _map() -> void:
 	var W = g.Way
 	W.restore(null)
-	_ok("sights", W.sights().size() == 6)
+	_ok("sights", W.sights().size() == 7)
 	for s in W.sights():
 		_ok("cell_" + s["key"], (W.off(s["cell"]) as Vector2) == g.town.cell_off(s["cell"]), [W.off(s["cell"]), g.town.cell_off(s["cell"])])
 		_ok("exact_" + s["key"], W._exact(g, s).distance_to(s["at"]) < 200.0, W._exact(g, s) / TS)

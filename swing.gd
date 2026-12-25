@@ -140,7 +140,7 @@ static func ride(g, dt: float) -> void:
 			return
 	if r["t"] > 0.12 and (g.inp["roll"] or not g.inp.get("wall", false)):
 		g.inp["roll"] = false
-		_let_go(g, l)
+		g.Acro.let_go(g, "swing", l)
 
 
 # куда унесёт, если отпустить прямо сейчас
@@ -159,26 +159,12 @@ static func landing(g) -> Dictionary:
 	var d := fly(r)
 	var dir: Vector2 = r["dir"] * (1.0 if d >= 0.0 else -1.0)
 	var to: Vector2 = h.pos + dir * maxf(absf(d), 24.0)
-	for b in list:
-		if b != r["b"] and whole(b) and absf(b["at"].y - to.y) < 40.0 and absf(b["at"].x - to.x) < 42.0:
-			return {"ok": "bar", "at": b["at"], "b": b, "dir": dir}
+	var near: Dictionary = g.Acro.snag(g, h.pos, to, r["b"])
+	if not near.is_empty():
+		return near
 	var l: Dictionary = g.Acro.settle(g, h.pos, dir, to)
 	l["dir"] = dir
 	return l
-
-
-static func _let_go(g, l: Dictionary) -> void:
-	var h = g.hero
-	var dir: Vector2 = l["dir"]
-	h.ride = null
-	h.face = dir.angle()
-	if l["ok"] == "bar":
-		g.Acro.well("swing")
-		g.Acro.leap_to(g, dir, l["at"] - dir * LONG * sin(0.25), "swing", {"b": l["b"], "side": dir})
-		return
-	if l["ok"] != "hole":
-		g.Acro.well("swing")
-	g.Acro.throw_off(g, dir, l["at"])
 
 
 # ---------- рисунок ----------

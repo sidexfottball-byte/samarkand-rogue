@@ -220,6 +220,8 @@ static func _room(name: String, x0: int) -> void:
 			good = _go(at.call(wide - 4.6, 5.35), 500) and _right(x0 + wide - 1.5, 4.5)
 		"swings", "rotbars":
 			good = preload("res://tools/acro_test.gd").bars(g, x0 + wide - 1.5)
+		"great":
+			good = preload("res://tools/acro_test.gd").great(g, x0)
 		"reel":
 			good = preload("res://tools/acro_test.gd").reel(g, x0)
 		"shaft":
@@ -297,7 +299,7 @@ static func run(game) -> String:
 		_ok("наверх " + key, not g.houses.on and V.run.is_empty() and g.town == town and h.pos.distance_to(home) < 60.0 and g.parkour == pits, [g.houses.on, V.run.size(), g.town == town, h.pos.distance_to(home), g.parkour.live])
 	var back: Dictionary = JSON.parse_string(JSON.stringify(V.data()))
 	V.restore(back)
-	_ok("сохранение", V.got.size() == 5 and V.last.size() == 5)
+	_ok("сохранение", V.got.size() == 6 and V.last.size() == 6)
 	V.restore({"got": ["чужое", 4], "last": {"x": 1}})
 	_ok("мусор в сохранении", V.got.is_empty() and V.last.is_empty())
 	# лазы стоят в пяти местах города
@@ -307,7 +309,7 @@ static func run(game) -> String:
 			for p in c.get("props", []):
 				if p["name"] == "vault_hatch":
 					there[c["id"]] = p["pos"] / 48.0 - Vector2(c["org"])
-	_ok("лазы", there.size() == 5, there)
+	_ok("лазы", there.size() == 6, there)
 	print("VAULTS ", there)
 	V.restore(null)
 	return "vaults ok=%s %s" % [str(bad.is_empty()), " | ".join(bad)]

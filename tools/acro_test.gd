@@ -114,8 +114,17 @@ static func _walk(to: Vector2) -> void:
 static func shaft(game, x0: int) -> bool:
 	g = game
 	V = g.Vaults
+	if not _legs(x0, [[Vector2(3.6, 4.4), Vector2(3.32, 5.3), 8.7, 13.2, Vector2.DOWN], [Vector2(10.6, 14.6), Vector2(10.32, 13.6), 9.8, 5.7, Vector2.UP]]):
+		return false
+	_walk(Vector2(x0 + 11.5, 4.4))
+	_walk(Vector2(x0 + 14.5, 4.4))
+	return g.hero.hp == 6
+
+
+# [подход, место у стены, где прыгать, где конец, куда бежит]
+static func _legs(x0: int, legs: Array) -> bool:
 	var h = g.hero
-	for leg in [[Vector2(3.6, 4.4), Vector2(3.32, 5.3), 8.7, 13.2, Vector2.DOWN], [Vector2(10.6, 14.6), Vector2(10.32, 13.6), 9.8, 5.7, Vector2.UP]]:
+	for leg in legs:
 		_walk(Vector2(x0, 0) + leg[0])
 		_walk(Vector2(x0, 0) + leg[1])
 		g.inp["wall"] = true
@@ -143,11 +152,11 @@ static func shaft(game, x0: int) -> bool:
 
 
 # по канату на руках: перед каждой балкой Пробел
-static func reel(game, x0: int, legs := true) -> bool:
+static func reel(game, x0: int, legs := true, y := 4.5, goal := 26.4) -> bool:
 	g = game
 	V = g.Vaults
 	var h = g.hero
-	_walk(Vector2(x0 + 1.4, 4.5))
+	_walk(Vector2(x0 + 1.4, y))
 	g.inp["wall"] = true
 	g.inp["throw"] = true
 	g.inp["move"] = Vector2.RIGHT
@@ -155,11 +164,56 @@ static func reel(game, x0: int, legs := true) -> bool:
 		if g.Acro.on(h) and legs and g.Acro.Reel.ahead(h) < h.ride["v"] * 0.25 and h.ride["tuck"] <= 0.0:
 			g.inp["roll"] = true
 		_tick()
-		if _loc().x > x0 + 26.4 and h.ride == null and h.roll_t <= 0.0 or h.hp < 6:
+		if _loc().x > x0 + goal and h.ride == null and h.roll_t <= 0.0 or h.hp < 6:
 			break
 	_still()
 	_tick(20)
-	return h.hp == 6 and _loc().x > x0 + 26.0 and not g.parkour.at(h.pos)
+	return h.hp == 6 and _loc().x > x0 + goal - 0.4 and not g.parkour.at(h.pos)
+
+
+# Большой лаз: все шесть движений подряд, одним духом
+static func great(game, x0: int) -> bool:
+	g = game
+	V = g.Vaults
+	var h = g.hero
+	var did := {}
+	_walk(Vector2(x0 + 0.6, 4.6))
+	for k in 1500:
+		g.inp["move"] = Vector2(1.0, clampf((4.5 - _loc().y) * 2.0, -0.4, 0.4)).normalized()
+		g.inp["wall"] = _loc().x > x0 + 6.6 and _loc().x < x0 + 18.0
+		if h.ride == null and h.roll_t <= 0.0 and h.run_t > 0.3 and _loc().x < x0 + 5.0 and _loc().x > x0 + 2.8:
+			g.inp["roll"] = true
+		if h.roll_t > 0.0 and h.dodge == "slide":
+			did["подкат"] = true
+		if g.Acro.on(h):
+			did[h.ride["what"]] = true
+			var ok: String = h.ride["mark"]["ok"] if h.ride.has("mark") else ""
+			if h.ride["t"] > 0.3 and (h.ride["what"] == "pole" and ok == "bar" or h.ride["what"] == "swing" and ok == "skin" and h.ride["w"] > 0.0):
+				g.inp["wall"] = false
+		elif g.Hides.on(h):
+			did[h.ride["how"]] = true
+			if h.ride["how"] == "skin" and h.ride["t"] > 0.1:
+				g.inp["roll"] = true
+		_tick()
+		if h.hp < 6 or _loc().x > x0 + 25.4 and h.ride == null and h.roll_t <= 0.0:
+			break
+	_still()
+	if h.hp < 6 or did.size() < 5:
+		_ok("большой лаз, верх", false, [did.keys(), _loc() - Vector2(x0, 0), h.hp])
+		return false
+	if not _legs(x0, [[Vector2(28.0, 4.4), Vector2(27.32, 5.3), 8.7, 13.2, Vector2.DOWN]]):
+		return false
+	_walk(Vector2(x0 + 28.4, 15.3))
+	_ok("метка внизу", g.parkour.safe.distance_to(V.at(g, x0 + 28.5, 15.5)) < 60.0, g.parkour.safe / 48.0)
+	if not reel(g, x0 + 28, true, 15.5, 24.2):
+		_ok("большой лаз, скат", false, [_loc() - Vector2(x0, 0), h.hp])
+		return false
+	_walk(Vector2(x0 + 54.6, 14.8))
+	if not _legs(x0, [[Vector2(54.6, 14.6), Vector2(54.32, 13.6), 9.8, 5.7, Vector2.UP]]):
+		return false
+	_walk(Vector2(x0 + 55.5, 4.0))
+	_walk(Vector2(x0 + 61.5, 4.4))
+	return h.hp == 6
 
 
 static func _start(key: String, room: String) -> int:
@@ -351,6 +405,13 @@ static func _reel() -> void:
 	_tick(3)
 
 
+static func _great() -> void:
+	var x0 := _start("caravan", "great")
+	_ok("большой лаз", great(g, x0), _loc() - Vector2(x0, 0))
+	g.houses.leave(g)
+	_tick(3)
+
+
 static func run(game) -> String:
 	g = game
 	V = g.Vaults
@@ -372,5 +433,6 @@ static func run(game) -> String:
 	_pole()
 	_hop()
 	_reel()
+	_great()
 	V.restore(null)
 	return "acro ok=%s %s" % [bad.is_empty(), JSON.stringify(bad)]

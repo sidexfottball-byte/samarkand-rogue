@@ -426,14 +426,26 @@ func _step(line: String) -> void:
 		"gifts": g.Guide.own.assign(g.Guide.GIFTS.keys())
 		"hold": _press(w[1], true)
 		"free": _press(w[1], false)
+		"when":      # when skin|shelf|pole|swing|hop|reel|wall — ждать, пока вор там; when foot — пока не встанет на ноги
+			for k in 400:
+				var r = g.hero.ride
+				var now: String = ("foot" if g.hero.roll_t <= 0.0 else ("wall" if g.Leaps.Walls.on(g.hero) else "")) if r == null else String(r.get("what", r["how"]))
+				if now == w[1]: break
+				await _tick(not quiet)
+		"past":      # past x>5.5 (или x< y> y<) — ждать, пока вор не дойдёт сюда в клетках лаза
+			for k in 400:
+				var p: Vector2 = (g.hero.pos - g.Vaults.at(g, 0, 0)) / 48.0
+				var v: float = p.x if w[1][0] == "x" else p.y
+				if (v - float(w[1].substr(2))) * (1.0 if w[1][1] == ">" else -1.0) > 0.0: break
+				await _tick(not quiet)
 		"legs":      # на скате ждать балку, пока не пора поджимать ноги (reel.gd)
 			for k in 400:
 				if g.Acro.on(g.hero) and g.Acro.Reel.ahead(g.hero) < g.hero.ride["v"] * 0.27: break
 				await _tick(not quiet)
-		"ripe":      # ripe [сколько] [up|low] — ждать, как ждёт игрок: пока круг на полу не станет золотым (acro.gd)
+		"ripe":      # ripe [сколько] [up|low|bar|pole|skin] — ждать, как ждёт игрок: пока круг на полу не станет золотым (acro.gd)
 			for k in 600:
 				var r = g.hero.ride
-				if r != null and r.get("good", false) and r.has("mark") and r["mark"]["at"].distance_to(g.hero.pos) > (float(w[1]) if w.size() > 1 else 110.0) and (r["what"] != "swing" or r["w"] > 0.0) and (w.size() < 3 or r["mark"]["at"].x > g.hero.pos.x and (r["mark"]["at"].y < g.hero.pos.y) == (w[2] == "up")): break
+				if r != null and r.get("good", false) and r.has("mark") and r["mark"]["at"].distance_to(g.hero.pos) > (float(w[1]) if w.size() > 1 else 110.0) and (r["what"] != "swing" or r["w"] > 0.0) and (w.size() < 3 or r["mark"]["ok"] == w[2] or w[2] in ["up", "low"] and r["mark"]["at"].x > g.hero.pos.x and (r["mark"]["at"].y < g.hero.pos.y) == (w[2] == "up")): break
 				await _tick(not quiet)
 		"map": log.append([g.pause.open, g.pause.PLACES[g.pause.sel][0], g.pause._map_mouse])
 		"say": log.append([w[1], g.hero.get(w[1])])

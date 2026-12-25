@@ -96,7 +96,7 @@ static func ride(g, dt: float) -> void:
 	r["good"] = l["ok"] != "hole"
 	if r["t"] > 0.12 and (g.inp["roll"] or not g.inp.get("wall", false)):
 		g.inp["roll"] = false
-		_let_go(g, l)
+		g.Acro.let_go(g, "pole", l)
 
 
 # {ok, at, dir}; чуть промахнулся по сторонам — прощаем
@@ -107,27 +107,15 @@ static func landing(g) -> Dictionary:
 	for off in [0.0, 0.12, -0.12, 0.22, -0.22]:
 		var dir := Vector2.from_angle(r["a"] + off)
 		var to := from + dir * FLING
-		for b in list:
-			if b != r["b"] and to.distance_to(b["at"]) < 44.0:
-				return {"ok": "pole", "at": b["at"], "b": b, "dir": from.direction_to(b["at"])}
+		var near: Dictionary = g.Acro.snag(g, from, to, r["b"])
+		if not near.is_empty():
+			return near
 		var l: Dictionary = g.Acro.settle(g, h.pos, dir, to)
 		if l["ok"] != "hole" and l["at"].distance_to(from) > 90.0:
 			l["dir"] = dir
 			return l
 	var way := Vector2.from_angle(r["a"])
 	return {"ok": "hole", "at": from + way * FLING, "dir": way}
-
-
-static func _let_go(g, l: Dictionary) -> void:
-	var h = g.hero
-	h.ride = null
-	h.face = (l["dir"] as Vector2).angle()
-	if l["ok"] != "hole":
-		g.Acro.well("pole")
-	if l["ok"] == "pole":
-		g.Acro.leap_to(g, l["dir"], l["at"] - l["dir"] * ROUND, "pole", {"b": l["b"]})
-		return
-	g.Acro.throw_off(g, l["dir"], l["at"])
 
 
 # ---------- рисунок ----------

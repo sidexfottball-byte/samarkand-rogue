@@ -291,8 +291,13 @@ static func _walk(g, dt: float) -> void:
 			h.pos += s
 			h.step_dir = s
 			return
-	var to: Vector2 = h.pos + move.normalized() * 40.0
-	if g._blocked(to, 12.0) or shelf(g, to):
+	var to := Vector2.INF
+	for side in [0.0, 18.0, -18.0, 32.0, -32.0]:      # прямо под ногами стена: спрыгнет чуть вбок
+		for far in [40.0, 30.0, 22.0]:
+			var p: Vector2 = h.pos + move.normalized() * far + move.normalized().orthogonal() * side
+			if to == Vector2.INF and not g._blocked(p, 12.0) and not shelf(g, p):
+				to = p
+	if to == Vector2.INF:
 		return
 	h.ride = null
 	h.pos = to

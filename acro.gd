@@ -111,6 +111,40 @@ static func throw_off(g, dir: Vector2, to: Vector2) -> void:
 	_aloft(h)
 
 
+# рядом с этой точкой другая снасть: перекладина, столб или батут. own — та, с которой летит
+static func snag(g, from: Vector2, to: Vector2, own) -> Dictionary:
+	for b in Swing.list:
+		if not is_same(b, own) and Swing.whole(b) and to.distance_to(b["at"]) < 44.0:
+			return {"ok": "bar", "at": b["at"], "b": b, "dir": from.direction_to(b["at"])}
+	for b in Pole.list:
+		if not is_same(b, own) and to.distance_to(b["at"]) < 44.0:
+			return {"ok": "pole", "at": b["at"], "b": b, "dir": from.direction_to(b["at"])}
+	for t in g.Hides.near(g):
+		if to.distance_to(t["pos"]) < 58.0:
+			return {"ok": "skin", "at": t["pos"], "b": t, "dir": from.direction_to(t["pos"])}
+	return {}
+
+
+# отпустил снасть: на соседнюю, на пол или мимо
+static func let_go(g, what: String, l: Dictionary) -> void:
+	var h = g.hero
+	var dir: Vector2 = l["dir"]
+	h.ride = null
+	h.face = dir.angle()
+	if l["ok"] != "hole":
+		well(what)
+	match l["ok"]:
+		"bar":
+			var side := Vector2(signf(dir.x) if absf(dir.x) > 0.01 else 1.0, 0)
+			leap_to(g, dir, l["at"] - side * Swing.LONG * sin(0.25), "swing", {"b": l["b"], "side": side})
+		"pole": leap_to(g, dir, l["at"] - dir * Pole.ROUND, "pole", {"b": l["b"]})
+		"skin":
+			g.Vaults._fly(g, dir, l["at"], {})
+			_aloft(h)
+			h.leap["skin"] = l["b"]
+		_: throw_off(g, dir, l["at"])
+
+
 # что будет там, куда летит: firm — пол, lip — край, hole — провал
 static func settle(g, from: Vector2, dir: Vector2, to: Vector2) -> Dictionary:
 	var V = g.Vaults
