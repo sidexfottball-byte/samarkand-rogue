@@ -209,6 +209,9 @@ static func advance(g, dt: float) -> void:
 	var touch: float = {"somersault": 0.80, "wallflip": 0.82, "landing": 0.42, "wallup": 0.88, "walloff": 0.80}.get(h.dodge, 2.0)
 	if not l["down"] and now >= touch:
 		l["down"] = true
+		if l.has("skin") or l.has("shelf"):
+			g.Hides.land(g)
+			return
 		if l.has("tent") or l.has("roof"):
 			g.Tents.land(g)
 			return

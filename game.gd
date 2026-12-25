@@ -799,6 +799,7 @@ const Mask := preload("res://mask.gd")
 const Guild := preload("res://guild.gd")
 const Vaults := preload("res://vaults.gd")
 const Acro := preload("res://acro.gd")      # перекладина, столб, от стены к стене
+const Hides := preload("res://hides.gd")             # батут из натянутой кожи
 const Skids := preload("res://skids.gd")             # подкат под решётку
 const Sneaks := preload("res://sneaks.gd")
 const Siab := preload("res://siab.gd")            # ущелье: вода, скала, карниз, крюк
@@ -3400,7 +3401,7 @@ func _update_play(dt: float) -> void:
 	Guild.input(self, dt)
 	Orchard.input(self)
 	_update_hero(dt)
-	if not Acro.tick(self) and not Lines.tick(self) and not Vaults.catch(self):
+	if not Acro.tick(self) and not Hides.tick(self) and not Lines.tick(self) and not Vaults.catch(self):
 		parkour.update(self)
 	torch.update(self, dt)
 	Road.tick(self, dt)
@@ -7140,6 +7141,8 @@ func _hero_pose(style: String) -> Array:
 		return Ropes.pose(h)
 	elif Lines.on(h):
 		return Lines.pose(h)
+	elif Hides.on(h):
+		return Hides.pose(h)
 	elif Acro.on(h):
 		return Acro.pose(h)
 	elif Father.knees(self) and not net.swapped:
@@ -7242,7 +7245,7 @@ func _draw_hero() -> void:
 	if Acro.on(h) and not h.dead:
 		Acro.draw_hero(self)
 		return
-	if Siab.draw_hero(self) or Fishing.draw_hero(self) or Petting.draw_hero(self) or Hush.draw_hero(self) or Orchard.draw_hero(self) or Garden.draw_hero(self):
+	if Hides.draw_hero(self) or Siab.draw_hero(self) or Fishing.draw_hero(self) or Petting.draw_hero(self) or Hush.draw_hero(self) or Orchard.draw_hero(self) or Garden.draw_hero(self):
 		return
 	if h.rope != null and not h.dead:
 		Ropes.draw_hero(self)

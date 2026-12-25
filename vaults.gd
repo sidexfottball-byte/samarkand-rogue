@@ -13,7 +13,7 @@ const Places := preload("res://places.gd")
 const Leaps := preload("res://leaps.gd")
 const Talk := preload("res://talk.gd")
 const Acro := preload("res://acro.gd")
-const MORE := [preload("res://skids.gd")]      # приёмы со своими комнатами и буквами: ROOMS и cell()
+const MORE := [preload("res://skids.gd"), preload("res://hides.gd")]      # приёмы со своими комнатами и буквами: ROOMS и cell()
 const ROWS := 9
 const DOOR := [4, 5]                # строки прохода между комнатами
 const LEAP := 200.0                 # дальше не перепрыгнуть
@@ -267,9 +267,9 @@ const ROOMS := {
 # mir — как стоят зеркала вначале: 'a' это /, 'b' это \ . Верное положение в good
 const SETS := {
 	"bazaar": {"name": "Подвал менялы", "rooms": ["spikes", "leaps", "slip", "line", "swings", "lever"], "at": Vector2(15.2, 36.6), "item": "book", "what": "Двойная книга менялы", "tip": "В ней видно, как Абдулла-бай обсчитывал своих нукеров. Покажи её им."},
-	"registan": {"name": "Ход под площадью", "rooms": ["blades", "weight", "poles", "lineblades", "crush"], "at": Vector2(9.0, 29.4), "item": "order", "what": "Приказ с печатью эмира", "tip": "Начальник стражи не спорит с печатью. Покажи ему приказ."},
+	"registan": {"name": "Ход под площадью", "rooms": ["blades", "weight", "poles", "skinmix", "lineblades", "crush"], "at": Vector2(9.0, 29.4), "item": "order", "what": "Приказ с печатью эмира", "tip": "Начальник стражи не спорит с печатью. Покажи ему приказ."},
 	"slums": {"name": "Нора атамана", "rooms": ["crumb", "line", "bars", "rotbars", "signs"], "at": Vector2(56.0, 36.6), "item": "share", "what": "Утаённая доля", "tip": "Атаман прятал её от своей шайки. Покажи её разбойникам."},
-	"observatory": {"name": "Подземный круг", "rooms": ["mirrors", "barblades", "shaft", "moons"], "at": Vector2(23.0, 34.0), "item": "lens", "what": "Кривая линза", "tip": "Поставь её в прибор звездочёта, и луч ударит по нему самому."},
+	"observatory": {"name": "Подземный круг", "rooms": ["mirrors", "barblades", "skins", "shaft", "moons"], "at": Vector2(23.0, 34.0), "item": "lens", "what": "Кривая линза", "tip": "Поставь её в прибор звездочёта, и луч ударит по нему самому."},
 	"palace": {"name": "Ход под троном", "rooms": ["crushpikes", "bladecrumb", "slipmix", "reel", "deepmirrors", "lineblades"], "at": Vector2(10.0, 15.4), "item": "hook", "what": "Крюк от люстры", "tip": "Им отпирают лебёдку над троном. Дождись, пока Зулмат-бек встанет под люстрой."},
 }
 const LOOK := {
@@ -402,6 +402,7 @@ static func enter(g) -> void:
 	run = {"key": key, "map": map, "starts": starts(key), "t": 0.0, "room": -1, "pits": {}, "spikes": [], "blades": [], "press": [], "crumbs": {}, "signs": {}, "bars": [], "balls": [],
 		"levers": [], "gates": {}, "blocks": [], "plates": [], "mirrors": [], "lights": [], "gems": [], "beam": [], "open": {}, "stand": Vector2.ZERO, "push": 0.0, "hush": 0.0}
 	Acro.clear()
+	MORE[1].clear(MORE[1].DEEP)
 	for y in map.size():
 		for x in String(map[y]).length():
 			_cell(g, map[y][x], x, y)
@@ -422,9 +423,10 @@ static func enter(g) -> void:
 static func leave(g) -> void:
 	if g.houses.run.has("parkour"):
 		g.parkour = g.houses.run["parkour"]
-	if g.hero.ride != null and g.hero.ride.get("how", "") in ["hang", "line", "acro"]:
+	if g.hero.ride != null and g.hero.ride.get("how", "") in ["hang", "line", "acro", "skin", "shelf"]:
 		g.hero.ride = null
 	Acro.clear()
+	MORE[1].clear(MORE[1].DEEP)
 	run = {}
 
 
@@ -1114,6 +1116,7 @@ static func _beam(g) -> void:
 static func draw_low(g, c: CanvasItem) -> void:
 	if not on(g):
 		return
+	MORE[1].draw_low(g, c)
 	var t: float = run["t"]
 	for s in run["spikes"]:
 		if g._in_view(s["at"], 60.0):
@@ -1212,7 +1215,8 @@ static func draw_high(g, c: CanvasItem) -> void:
 			c.draw_line(a, b, Color(1.0, 0.95, 0.7, 0.55), 6.0)
 			c.draw_line(a, b, Color(1, 1, 1, 0.9), 2.0)
 	Acro.draw_high(g, c)
-	MORE[0].hint(g, c)
+	for m in MORE:
+		m.hint(g, c)
 	# первый раз клавиша над краем: пока ни одного тайника не прошёл
 	if got.is_empty() and g.hero.ride != null and g.hero.ride.get("how", "") == "hang":
 		preload("res://school.gd").keycap(c, ThemeDB.fallback_font, g.hero.pos + Vector2(-42, 66), "ПРОБЕЛ", 0.5 + 0.5 * sin(g.time * 5.0))

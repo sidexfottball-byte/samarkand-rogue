@@ -50,6 +50,9 @@ static func ride(g, dt: float) -> void:
 	if r["how"] == "hang":
 		g.Vaults.hang(g, dt)
 		return
+	if r["how"] in ["skin", "shelf"]:
+		g.Hides.ride(g, dt)
+		return
 	if r["how"] == "line":
 		g.Lines.walk(g, dt)
 		return

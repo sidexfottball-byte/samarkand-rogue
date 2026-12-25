@@ -84,6 +84,21 @@ static func _right(goal: float, y: float, most := 2600) -> bool:
 		if g.Lines.on(g.hero) or g.parkour.lines.any(func(l): return absf(l["a"].y - g.hero.pos.y) < 14.0 and absf(l["a"].x - g.hero.pos.x) < 34.0):
 			_walk_line(p, y)
 			continue
+		if g.hero.ride != null and g.hero.ride["how"] == "skin":
+			# на коже: прыгает на месте, пока впереди не станет чисто, и всегда с Пробелом
+			var clear := _clear(p.x + 0.6, p.x + 6.4, y, 330.0, 0.1)
+			g.inp["move"] = Vector2.RIGHT if clear else Vector2.ZERO
+			g.inp["roll"] = clear and g.hero.ride["t"] > 0.1
+			_tick()
+			continue
+		if g.hero.ride != null and g.hero.ride["how"] == "shelf":
+			g.inp["move"] = Vector2.RIGHT
+			_tick()
+			continue
+		if g.Hides.near(g).any(func(t): return t["pos"].x > g.hero.pos.x and t["pos"].x < g.hero.pos.x + 90.0):
+			g.inp["move"] = Vector2.RIGHT
+			_tick()
+			continue
 		if not g.Skids.ahead(g, Vector2.RIGHT, 150.0).is_empty():
 			# низкая решётка: разбежался и поехал
 			var fast: bool = g.hero.run_t >= 0.2

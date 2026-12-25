@@ -32,6 +32,7 @@ const LIST := {
 	"wall": ["ПАРКУР", ["ПКМ"], "Беги вдоль стены и держи правую кнопку: пробежишь прямо по ней.", ""],
 	"ladder": ["КАНАТ", ["E"], "Канат ведёт на другую крышу. Стража лезет по нему медленно.", "rope"],
 	"perch": ["НАВЕС", ["E"], "Залезь на площадку: с неё прыгают по навесам, с одного на другой.", "tent"],
+	"skin": ["БАТУТ", ["ПРОБЕЛ"], "Натянутая кожа подбрасывает: держи, куда лететь. Пробел, пока она прогнулась: выше и дальше.", "tent"],
 	"skid": ["ПОДКАТ", ["ПРОБЕЛ"], "Решётка не до пола. Разбегись прямо на неё и нажми Пробел: проедешь снизу.", "hatch"],
 	"hatch": ["ЛОВУШКИ", ["E"], "Старый лаз. Внизу ловушки и провалы, а на дне слабое место босса.", "hatch"],
 	"vault": ["ЛОВУШКИ", ["ПРОБЕЛ"], "Сначала посмотри, потом иди. Пробел у края: прыжок. Повис: Пробел ещё раз.", "hatch"],
@@ -50,7 +51,7 @@ const LIST := {
 	"map": ["КАРТА", ["M"], "Не знаешь, куда идти? Щёлкни на карте по значку, и стрелка доведёт.", "letter"],
 	"smith": ["КУЗНЕЦ", ["E"], "Равшан закаляет оружие: удар сильнее и новое место под руну.", "anvil"],
 }
-const HOT := ["cut", "line", "ward", "coins", "rope", "tent", "skid"]      # нужны посреди погони и на высоте
+const HOT := ["cut", "line", "ward", "coins", "rope", "tent", "skid", "skin"]      # нужны посреди погони и на высоте
 
 var known := {}              # что уже знает
 var old := false             # игра началась до советов
@@ -305,6 +306,10 @@ func spot(g, id: String):
 			return _by("rope_ladder", 150.0)
 		"perch":
 			return _by("perch", 150.0)
+		"skin":
+			for t in g.Hides.near(g):
+				if t["pos"].distance_to(h.pos) < NEAR:
+					return t["pos"] + Vector2(0, -70)
 		"skid":
 			return Vector2.INF if not g.Skids.ahead(g, Vector2.RIGHT, 330.0).is_empty() else null
 		"hatch":
@@ -389,6 +394,7 @@ func did(g, id: String) -> bool:
 		"wall": return g.wall_known > 0 or g.Leaps.Walls.on(h) and float(h.leap.get("dist", 0.0)) > 60.0
 		"ladder": return h.rope != null and not h.rope["r"].get("perch", false)
 		"perch": return h.rope != null and h.rope["r"].get("perch", false)
+		"skin": return h.ride != null and h.ride.get("how", "") == "skin" and h.ride["boost"]
 		"skid": return h.roll_t > 0.0 and h.dodge == "slide"
 		"hatch": return g.Vaults.on(g)
 		"vault": return not g.Vaults.got.is_empty() or h.ride != null and h.ride.get("how", "") == "hang"
