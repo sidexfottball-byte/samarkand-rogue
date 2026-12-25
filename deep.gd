@@ -143,6 +143,7 @@ func _open(g) -> void:
 	_blank(g)
 	fires = []
 	blasts = []
+	Foes.Depths.clear()
 	g.parkour = Parkour.new()
 	g.build_off = Vector2.ZERO
 	for r in rooms:
@@ -290,6 +291,7 @@ func _treasure(g, c: Vector2, rich: int) -> void:
 
 func update(g, dt: float) -> void:
 	Tricks.update(g, dt)
+	Foes.Depths.update(g, dt)
 	g.runes.update(g, dt)
 	var h = g.hero
 	var t: Vector2 = h.pos / TS
@@ -488,6 +490,7 @@ func leave(g) -> void:
 	rooms = []
 	fires = []
 	blasts = []
+	Foes.Depths.clear()
 	g.parkour = city
 	floor_n = 0
 	_blank(g)
@@ -577,6 +580,7 @@ func _draw_bar(_g, c: CanvasItem, p: Dictionary) -> void:
 func draw_low(g, c: CanvasItem) -> void:
 	if not g.gorge.on:
 		Glory.mist(g, c)
+	Foes.Depths.draw_webs(g, c)
 	for b in blasts:
 		c.draw_circle(b["pos"], 60.0, Color(1.0, 0.24, 0.14, 0.26))
 		c.draw_circle(b["pos"], 60.0 * b["t"] / FUSE, Color(1.0, 0.3, 0.12, 0.42))

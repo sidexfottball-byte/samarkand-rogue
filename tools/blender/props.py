@@ -647,6 +647,83 @@ def weak_wall(s, k):
     for q in range(9 if k else 4): u, w = h2(q, 1., 9), h2(q, 2., 9); s.box(-15 + 30 * u - 2, -15 + 30 * u + 2 + 2 * w, -7 - 3 * w, -4, 0, 2 + 3 * w, tone(g[q % 3], (w - .5) * .3), STONE)
 BATCH.update({"weak_wall": (44, 44, 2)})
 
+# ---------- третья партия: ярусы подземелья (strata.gd) ----------
+def coffer_of(s, metal, *a, **kw):
+    """тот же сундук с другой оковкой"""
+    global GOLD
+    was = GOLD; GOLD = metal; coffer(s, *a, **kw); GOLD = was
+def chest_iron(s, k):
+    """окованный: железные полосы, большой замок"""
+    c = rgb("4c4a58"); coffer_of(s, rgb("a9b4c4"), 18, 8.6, 14.5, 7, LIDS[k], c, False, k < 5)
+    for x in (-15, -9, 9, 15):
+        for z in (3.6, 11.6): s.ball(v3(x, -9.8, z), (1.0, .6, 1.0), rgb("e4ecf4"), METAL, n=6)
+    if not k: s.box(-4.6, 4.6, -11.8, -9.2, 6, 16.4, rgb("7a8496"), METAL); s.tube([v3(-3, -10.4, 16), v3(-3, -10.4, 19.4), v3(0, -10.4, 21), v3(3, -10.4, 19.4), v3(3, -10.4, 16)], [1.0] * 5, rgb("c9d4e0"), METAL, n=8); s.box(-.9, .9, -12.3, -11.7, 8.6, 12.4, INK)
+def chest_dark(s, k):
+    """проклятый: чёрное дерево, цепи и красный глаз вместо замка"""
+    coffer_of(s, rgb("8a5aa8"), 17, 8, 13.5, 8, LIDS[k], rgb("2f2238"), False, k < 5)
+    if not k:
+        for sx in (1, -1):
+            for q in range(9): t = q / 8; s.ball(v3(sx * (17 - 34 * t), -9.4 - 1.2 * sin(pi * t), 21 - 19 * t), (1.5, .9, 1.2) if q % 2 else (1.0, .9, 1.7), rgb("b0a4c0"), METAL, n=6)
+        s.ball(v3(0, -10.2, 11.4), (3.6, 1.6, 3.0), rgb("ffe2c0"), GLOW, n=9); s.ball(v3(0, -11.6, 11.4), (1.7, .8, 2.0), rgb("f0302c"), GLOW, n=8); s.ball(v3(0, -12.4, 11.4), (.6, .4, 1.5), INK, n=6)
+    else: [s.ball(v3(x, -9.0, z), (1.3, .7, 1.3), rgb("f0302c"), GLOW, n=6) for x, z in ((-9, 6), (9, 6))]
+def mimic(s, k):
+    """сундук-оборотень: 0 притворяется, 1 приоткрыл глаз, 2-3 жуёт, 4 пасть настежь, 5 лежит"""
+    o = (0, .06, .20, .42, .62, 1)[k]; coffer(s, 17, 8, 13.5, 8, o, rgb("8f5636"), True, False)
+    if not k: return
+    ang = radians(104) * o; hz = 13.5 + 16.5 * sin(ang); hy = 8 - 16.5 * cos(ang)
+    if k < 5:
+        s.box(-15, 15, -7.4, 6, 12.6, 13.2, rgb("7a1c2c"), PLAIN)
+        for q in range(8): x = -14 + q * 4; s.tube([v3(x, -8.4, 13.4), v3(x, -9.0, 13.4 + 2.2 + 2.6 * min(1, o * 2.4))], [1.5, .15], IVORY, SHINE, n=6); s.tube([v3(x + 1.9, hy - .6, hz), v3(x + 1.9, hy - 1.4, hz - 2.0 - 2.6 * min(1, o * 2.4))], [1.4, .15], IVORY, SHINE, n=6)
+        for x in (-7, 7): s.ball(v3(x, hy + 1.6, hz + 5.4), (3.0, 2.4, 3.2), rgb("fff0a0"), GLOW, n=9); s.ball(v3(x, hy - .8, hz + 5.0), (1.0, .8, 2.0), INK, n=7)
+    if k in (2, 3, 4): t = k - 2; s.tube([v3(0, 0, 13.4), v3(2, -8.6, 14.8), v3(4 - t * 3, -13, 9 - t * 2), v3(6 - t * 5, -15, 3.4)], [3.0, 3.4, 2.8, 1.0], rgb("e05a6a"), SHINE, n=10, flat=.45)
+
+def crystal(s, k):
+    """соляной кристалл: друза из граней"""
+    g = np.random.default_rng(3 + k); cols = [rgb(q) for q in ("e8f4ff", "c8def4", "f4d8ec")]
+    for q in range((7, 5, 9)[k]):
+        a = g.random() * 2 * pi; r = 2 + 9 * g.random(); L_ = (30, 17, 40)[k] * (1 - r / 16) + 6; w = 2.4 + 3.2 * (1 - r / 14); b = v3(r * cos(a), r * .7 * sin(a), 0); d = unit(v3(cos(a) * .10 * r * .4, sin(a) * .3 * .3, 1)); c = cols[q % 3]
+        s.lathe(0, 0, [(w * .8, 0), (w, L_ * .2), (w * .86, L_ * .78), (.15, L_)], lambda t, z, j, c=c: tone(c, .16 if int(t / (2 * pi) * 6) % 3 == 0 else (-.16 if int(t / (2 * pi) * 6) % 3 == 1 else 0)), SHINE, n=6, turn=g.random())
+        i = len(s.v) - 1; v = np.asarray(s.v[i], float); s.v[i] = v + np.outer(v[:, 2], (d - v3(0, 0, 1))) + b
+    s.lathe(0, 0, [(13, .2), (10, 2.0), (3, 3.2)], rgb("dcd6e6"), STONE, squash=.6, n=24)
+def timber(s, k):
+    """крепь рудника: два столба, матица, фонарь на гвозде"""
+    c = rgb("8a5a38")
+    for x in (-19, 19): s.beam((x, 0, 0), (x * .96, 0, 52), 5.4, 5.4, c, BARK); s.beam((x, -1, 40), (x * .62, -1, 52), 3.2, 3.0, tone(c, -.1), WOOD); s.lathe(x, 0, [(5.4, 0), (4.4, 2.4), (1, 3)], rgb("6a5a52"), STONE, squash=.7, n=14)
+    s.beam((-25, 0, 54.6), (25, 0, 54.6), 6, 6, tone(c, .06), BARK)
+    for x in (-19, 19): s.tube([v3(x - 3.4, -3.2, 51), v3(x + 3.4, -3.2, 57)], [.9, .9], ROPEC, n=6); s.tube([v3(x + 3.4, -3.2, 51), v3(x - 3.4, -3.2, 57)], [.9, .9], ROPEC, n=6)
+    s.tube([v3(0, -3.4, 52), v3(0, -3.6, 46)], [.4, .4], IRONC, METAL, n=5); s.lathe(0, -3.6, [(2.6, 38), (3.0, 39), (2.4, 45), (.8, 46.4)], rgb("ffb84a"), GLOW, n=10); s.ring(0, -3.6, 38.4, 3.0, .7, IRONC); s.ring(0, -3.6, 45, 2.6, .6, IRONC)
+def ore_cart(s, k):
+    """вагонетка с рудой"""
+    c = rgb("6a4a3a")
+    for x in (-10, 10):
+        for y in (-7, 7): s.tube([v3(x, y - 1.2, 4.4), v3(x, y + 1.2, 4.4)], [4.4, 4.4], IRONC, METAL, n=14); s.ball(v3(x, y - 1.6, 4.4), (1.2, .8, 1.2), tone(IRONC, .4), METAL, n=6)
+    s.box(-16, 16, -8, 8, 7, 20, c, PLANK, DARKIN)
+    for x in (-16, -1.4, 13.2): s.box(x, x + 2.8, -8.9, -8, 6.6, 20.6, IRONC, METAL)
+    s.box(-17, 17, -8.8, -8, 18.4, 21, IRONC, METAL); g = np.random.default_rng(6)
+    for q in range(16): s.ball(v3((g.random() - .5) * 26, (g.random() - .5) * 12, 20 + 4 * g.random()), (2.6 + 1.6 * g.random(),) * 3, rgb("e8924a") if q % 4 == 0 else tone(rgb("6f6a80"), (g.random() - .5) * .4), METAL if q % 4 == 0 else STONE, n=5)
+def cocoon(s, k):
+    """кокон: кого-то замотали; второй уже пустой"""
+    c = rgb("dcd8e8"); s.lathe(0, 0, [(3, 0), (7.6, 4), (9.0, 14), (8.0, 26), (5.4, 34), (1.6, 40)], lambda a, z, j: tone(c, .16 * sin(a * 3 + z * .5) - .06), CLOTH, squash=.86, n=40)
+    for q in range(8): z0 = 3 + q * 4.4; r = 9.4 * sin(pi * (.16 + .7 * z0 / 40)) + .6; s.tube([v3(r * cos(a), .86 * r * sin(a), z0 + 2.4 * sin(a + q * 1.3)) for a in np.linspace(0, 2 * pi, 19)], [.55] * 19, tone(c, .3), PLAIN, n=5)
+    for x, z in ((-14, 36), (13, 30), (-15, 4), (15, 3)): s.tube([v3(x * .4, -2, z * .8 + 3), v3(x * 1.2, -2, z)], [.7, .3], tone(c, .2), PLAIN, n=5)
+    if k: s.ball(v3(1, -7.0, 18), (4.4, 2.6, 9), DARKIN, n=10); s.ball(v3(1, -8.6, 12), (2.6, 1.4, 2.6), IVORY, n=8); [s.ball(v3(1 + e, -9.8, 12.4), (.8, .5, .9), INK, n=5) for e in (-1.1, 1.1)]
+def spike_rock(s, k):
+    """скальный клык; в трещинах огонь"""
+    g = np.random.default_rng(12 + k); c = rgb("5a4650"); hh = (44, 28)[k]
+    for x, y, h_, r in ((0, 0, hh, 9), (-9, -2, hh * .55, 6), (9, -3, hh * .42, 6)): s.lathe(x, y, [(r * (1 - t) ** .8 * (1 + .16 * sin(q * 2.1)) + .2, h_ * t) for q, t in enumerate(np.linspace(0, 1, 9))], lambda a, z, j: tone(c, (h2(int(a * 3), j * 1., 4) - .5) * .4), STONE, squash=.8, n=22)
+    for P in ([(-3, 5), (-1, 11), (-4, 17), (0, 24)], [(-1, 11), (3, 14), (2, 19)]): s.tube([v3(x, -8.2 * (1 - z / hh) - .8, z * hh / 44) for x, z in P], [.9, .8, .7, .3][:len(P)], rgb("ffa63a"), GLOW, n=6)
+def slab_tomb(s, k):
+    """каменная плита могилы; второй кадр сдвинута"""
+    c = rgb("9a94a4"); s.box(-22, 22, -9, 9, 0, 9, tone(c, -.12), STONE); s.box(-20, 20, -9.4, -9, 2, 7, tone(c, -.3), STONE)
+    if k: s.box(-20, 20, -7, 7, 8.6, 9.2, DARKIN); s.box(-13, 27, -10, 8, 9.2, 12.6, tone(c, .08), STONE); s.tube([v3(-15, -4, 9.6), v3(-18, -9, 9), v3(-19, -10.4, 4)], [1.2, 1.1, .9], IVORY, n=6)
+    else: s.box(-24, 24, -10.4, 10, 9, 12.6, tone(c, .08), STONE); s.box(-17, 17, -6, 6, 12.6, 13.4, tone(c, .2), STONE)
+def big_jug(s, k):
+    """кувшин в рост вора: синяя полива, треснул или цел"""
+    c = rgb("3a7fa8" if not k else "8a5a44"); band = rgb("e8dcb4")
+    s.lathe(0, 0, [(6.4, 0), (8, 2), (13, 11), (14.6, 20), (12.4, 29), (7.4, 35), (5.8, 38), (7.4, 41), (7.6, 42)], lambda a, z, j: band if j in (3,) and int(a * 5) % 2 else (tone(c, .10) if j % 2 else c), SHINE, n=48); s.disk(0, 0, 42, 6.2, DARKIN)
+    for x in (-1, 1): s.tube([v3(x * 6, 0, 38), v3(x * 13, 0, 38), v3(x * 14, 0, 31), v3(x * 11.6, 0, 27)], [1.5, 1.6, 1.5, 1.3], tone(c, .06), SHINE, n=8)
+BATCH.update({"chest_iron": (42, 34, 6), "chest_dark": (40, 34, 6), "mimic": (40, 40, 6), "crystal": (30, 34, 3), "timber": (54, 62, 1), "ore_cart": (40, 32, 1), "cocoon": (30, 42, 2), "spike_rock": (32, 46, 2), "slab_tomb": (52, 24, 2), "big_jug": (32, 46, 2)})
+
 BATCH.update({"puff": (28, 28, 10), "flame": (18, 28, 8), "leaf": (11, 11, 40), "splash": (24, 14, 6), "pigeon": (26, 24, 36)})
 AIR = ("puff", "flame", "leaf", "splash", "pigeon")
 TILT = {"weak_wall": 12, "puff": 0, "flame": 0, "leaf": 20, "splash": 26, "pigeon": 28, "hatch": 62, "tut": 17, "anar": 17, "fountain": 20, "arch2": 17, "arch3": 17, "darvoza": 17, "house_door": 17, "h_door_poor": 17, "h_door_rich": 17, "mill": 14, "f_tahta": 30, "suzani": 24, "h_topchan": 30, "h_blanket": 40, "cushion": 42}

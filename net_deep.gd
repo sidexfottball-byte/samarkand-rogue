@@ -5,12 +5,12 @@ extends RefCounted
 # За побеждённого врага и пройденную комнату монеты получают оба, вещи из сундука достаются тому, кто взял.
 const TS := 48.0
 const WELL := 7                 # кусок города, где колодец: Старое кладбище
-const KINDS := ["bones", "spark", "calf", "dev", "marid", "golem"]
-const STEPS := ["walk", "rest", "aim", "back", "bones", "burn", "climb", "club", "crouch", "cut", "dash", "dizzy", "drink", "fall", "heap", "heed", "hunt", "jolt", "jug", "land", "leap", "lift", "open", "pant", "pit", "ridden", "rise", "run", "sink", "sleep", "sniff", "step", "stir", "stuck", "up", "wind"]
-const NUMS := ["t", "z", "hop", "side", "wide", "behind", "out", "aim"]
+const KINDS := ["bones", "spark", "calf", "dev", "marid", "golem", "bat", "beetle", "ghoul", "drummer", "spider", "ajina"]
+const STEPS := ["walk", "rest", "aim", "back", "bones", "burn", "climb", "club", "crouch", "cut", "dash", "dizzy", "drink", "fall", "heap", "heed", "hunt", "jolt", "jug", "land", "leap", "lift", "open", "pant", "pit", "ridden", "rise", "run", "sink", "sleep", "sniff", "step", "stir", "stuck", "up", "wind", "swoop", "curl", "roll", "flip", "under", "quake", "lost", "beat", "spit", "pounce", "stand", "strike"]
+const NUMS := ["t", "haste", "z", "hop", "side", "wide", "behind", "out", "aim"]
 const SPOTS := ["dir", "to", "from", "spot"]
 const FLAGS := ["raised", "called", "hit", "slammed", "loose", "told", "blind", "drop", "rider", "tame", "burst"]
-const BRIEF := ["drop", "rider", "tame", "burst"]        # важны, только пока есть
+const BRIEF := ["drop", "rider", "tame", "burst", "haste"]        # важны, только пока есть
 const SHOUT := {"cut": "sw_blade", "lift": "dev_draw", "aim": "dev_draw", "leap": "leap", "dizzy": "crash", "stuck": "golem_slam", "rise": "golem_rise", "stir": "golem_stir", "bones": "bone_fall", "jug": "jug_in", "ridden": "golem_climb", "fall": "golem_fall"}
 const RIDE := ["mount", "hold", "stab", "drive"]
 const ACT := ["none", "wind", "cut", "stuck", "up"]
@@ -364,6 +364,8 @@ func put(g, e, j: Dictionary, jump: bool) -> void:
 	var big: bool = e.job.get("boss", false)
 	if SHOUT.has(now) and not (now == "cut" and e.job["kind"] == "golem"):
 		g._sfx(SHOUT[now], e.pos)
+	if g.deep.Foes.Depths.mine(e.job["kind"]):
+		g.deep.Foes.Depths.echo(g, e, was, now)
 	match now:
 		"cut":
 			if e.job["kind"] == "bones":
@@ -390,6 +392,8 @@ func put(g, e, j: Dictionary, jump: bool) -> void:
 func follow(_g, e, dt: float) -> void:
 	var j: Dictionary = e.job
 	j["t"] = float(j["t"]) + dt
+	if j.has("life"):
+		j["life"] = float(j["life"]) + dt
 	if j["step"] == "leap" and j.has("from") and j.has("to"):
 		var u := clampf(j["t"] / 0.75, 0.0, 1.0)
 		e.pos = (j["from"] as Vector2).lerp(j["to"], u)

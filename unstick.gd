@@ -4,7 +4,7 @@ extends RefCounted
 const TS := 48.0
 const WALL := 1.2          # столько можно быть в стене или за решёткой
 const STILL := 9.0         # столько стоять на месте, никого не трогая
-const REST := ["sleep", "pit", "jug", "bones", "leap", "dizzy"]      # это не зависание: так и задумано
+const REST := ["sleep", "pit", "jug", "bones", "leap", "dizzy", "stand", "flip"]      # это не зависание: так и задумано
 
 
 # кто ещё дерётся в комнате яруса

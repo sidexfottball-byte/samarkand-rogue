@@ -16,6 +16,12 @@ const LIST := {
 	"dev": "Дэв глуп: пусть врежется, уснёт от вина или упадёт в яму.",
 	"marid": "Марид устаёт и прячется в кувшин. Бей по кувшину.",
 	"golem": "У голема на спине горячий кирпич.",
+	"bat": "Летучая мышь боится огня. Держи факел, она закружит дальше.",
+	"beetle": "Панцирь жука не взять. Укатится, стукнется и ляжет на спину, тогда бей. А молот переворачивает его сразу.",
+	"ghoul": "Гуль слышит шаги. Замри или крадись, и он вылезет сам.",
+	"drummer": "Барабанщик поднимает павших. Его бей первым.",
+	"spider": "Паутину рвёт кувырок и жжёт факел. После прыжка паук долго приходит в себя.",
+	"ajina": "Смотри на аджину, и она камень. Бей, когда замахнулась, или подойди с факелом.",
 	"jinn": "Железо, что сковал сам, джинн чует даже дымом.",
 }
 
@@ -67,6 +73,7 @@ static func open(g, e) -> bool:
 		"jinn": return step in ["cast", "tired"] or iron(g)
 		"golem": return absf(angle_difference(e.face, (g.hero.pos - e.pos).angle())) > 1.9
 		"hound", "thug": return true
+		"bat", "beetle", "ghoul", "drummer", "spider", "ajina": return g.deep.Foes.Depths.open(g, e)
 	return false
 
 
@@ -105,7 +112,7 @@ static func hit(g, e, dmg: int, dir: Vector2) -> int:
 				e.job["t"] = 0.0
 				g.fx.cast(e.pos + Vector2(0, -42), false)
 				return dmg * 2
-		"calf", "dev", "marid", "golem":
+		"calf", "dev", "marid", "golem", "beetle", "ghoul", "spider", "ajina", "drummer":
 			if open(g, e):
 				found(g, e, false)             # прибавку к удару они считают сами
 		"jinn":

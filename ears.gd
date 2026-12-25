@@ -167,9 +167,9 @@ static func swing(w: Dictionary) -> String:
 # по кому попали: кость сухая, кирпич крошится, джинн шипит
 static func flesh(e, way: String) -> String:
 	match String(e.job.get("kind", "jinn" if e.job.has("jug") else "")):
-		"bones": return "hit_bone"
+		"bones", "drummer": return "hit_bone"
 		"golem": return "hit_brick"
-		"spark", "marid", "jinn": return "hit_smoke"
+		"spark", "marid", "jinn", "ajina": return "hit_smoke"
 	if way in ["blunt", "shield", "stone"]:
 		return "hit_blunt"
 	return "hit_pierce" if way in ["pierce", "ball"] else "hit_cut"
@@ -243,13 +243,17 @@ func _walker(g, e, d: float) -> void:
 		e.heard["foot"] = foot
 		return
 	e.heard["foot"] = foot
-	if kind in ["golem", "spark", "marid"] or e.job.has("jug"):
+	if kind in ["golem", "spark", "marid", "bat", "ajina", "beetle"] or e.job.has("jug"):
 		return                              # голем топает сам (golem.gd), джинны летают
 	if kind == "dev" or kind == "calf":
 		if kind == "calf" or foot == 0:     # шаг у дэва вдвое шире
 			g._sfx("dev_step", e.pos, 0.0 if kind == "dev" else -8.0, 0.08)
 		return
-	if kind == "bones":
+	if kind in ["ghoul", "spider"]:
+		if e.job["step"] == "walk":
+			g._sfx("paw", e.pos, 1.0, 0.2)
+		return
+	if kind in ["bones", "drummer"]:
 		g._sfx("bone_step", e.pos, 0.0, 0.1)
 		return
 	if d > 950.0:
@@ -275,6 +279,10 @@ func _walker(g, e, d: float) -> void:
 const STEPS := {
 	"bones": {"wind": "bone_draw"},
 	"spark": {"wind": "jinn_draw"},
+	"bat": {"wind": "squeak"},
+	"ghoul": {"wind": "dev_draw"},
+	"spider": {"wind": "bone_draw"},
+
 	"marid": {"wind": "jinn_draw"},
 	"calf": {"lift": "dev_draw"},
 	"dev": {"lift": "dev_draw", "drink": "drink", "fall": "dev_hurt"},

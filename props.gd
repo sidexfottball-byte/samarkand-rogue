@@ -5,7 +5,7 @@ const Hero3D := preload("res://hero3d.gd")
 const Info := preload("res://art/props/info.gd")
 const Pix := preload("res://pix.gd")
 const WAVES := 8                     # положений кроны на ветру
-const LIDS := {"chest": 6, "f_sunduk": 6, "h_casket": 6, "darvoza": 4}      # что открывается; у шести кадров последний — пустой
+const LIDS := {"chest": 6, "f_sunduk": 6, "h_casket": 6, "darvoza": 4, "chest_iron": 6, "chest_dark": 6}      # что открывается; у шести кадров последний — пустой
 static var _strips := {}
 static var _shards := {}
 

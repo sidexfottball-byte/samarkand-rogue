@@ -1006,6 +1006,8 @@ func _ready() -> void:
 				night.demo(self, hero.coins)
 			elif parts[0] == "fx":
 				load("res://tools/fx_demo.gd").start(self, parts[1], parts[2] if parts.size() > 2 else "")
+			elif parts[0] == "depths":
+				load("res://tools/depths_demo.gd").start(self, parts[1], parts[2] if parts.size() > 2 else "")
 			elif parts[0] == "golem":
 				load("res://tools/golem_demo.gd").start(self, parts[1], int(parts[2]) if parts.size() > 2 else 1)
 			elif parts[0] == "air":
@@ -4074,7 +4076,7 @@ func _update_hero(dt: float) -> void:
 		var in_arik := lvl.in_arik(h.pos)
 		if in_arik:
 			speed *= 0.8
-		speed *= Siab.pace(self)
+		speed *= Siab.pace(self) * deep.Foes.Depths.pace(self)
 		if h.atk_t > 0.0:
 			speed *= 0.45
 		if h.kick_t > 0.0:
@@ -6389,6 +6391,9 @@ func _update_lights() -> void:
 		for e: Enemy in enemies:
 			if e.job.get("kind", "") == "spark" and not e.dead:
 				dyn_lights.append([Vector4(e.pos.x - cam_view.x, e.pos.y - cam_view.y - 34.0, 150.0, 0.8), Color(1.0, 0.62, 0.3, 0.0)])
+			elif deep.Foes.Depths.mine(e.job.get("kind", "")) and not e.dead:
+				var own: Array = deep.Foes.Depths.light(e)
+				dyn_lights.append([Vector4(own[0].x - cam_view.x, own[0].y - cam_view.y, own[1], own[2]), Color(own[3], 0.0)])
 			elif e.job.get("kind", "") == "bones" and not e.dead:
 				# холодный отсвет от горящих глаз: кости видно и там, куда не достаёт факел. На заметность вора не влияет
 				var low: bool = e.job["step"] == "bones"

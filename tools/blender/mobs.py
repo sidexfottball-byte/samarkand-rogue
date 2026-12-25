@@ -2,7 +2,7 @@
 # Снимаются со всех пяти сторон; джинн и куча костей — только спереди. zoom — во сколько раз крупнее человека.
 import numpy as np
 from math import sin, cos, pi
-import body, moves, golem as brick, beasts, zulmat
+import body, moves, golem as brick, beasts, zulmat, depths
 from body import Mesh, rgb, unit, v3, rx, ry, rz, INK, GOLD, HEAD, HAIRS, TORSO, SASH, ARM_R, ARM_L, LEG_R, LEG_L
 from people import tone, HAT, BEARD, GEAR
 GLOW = 15                                                             # светится само: тени не ложатся
@@ -35,8 +35,13 @@ def head_of(p, at, up=11.0, f=.8):
 # ---------- оживший воин ----------
 BONE = rgb("fbf3dc")                                                  # та же кость, что разлетается в fx.py
 EYE, SPARK = rgb("33ffd9"), rgb("ccfff2")                             # этот цвет light.gdshader оставляет гореть в темноте
-def bones(anim, t, k, n):
-    if anim == "walk": p = gait("stride", k, n); p["lean"] = .22
+def bones(anim, t, k, n, gear="sabre"):
+    drum = gear == "drum"; wv = 2 * pi * k / max(1, n)
+    if drum and anim != "walk":                                       # барабанщик: руки над нагорой, в ударе бьют по очереди
+        up = (max(0, sin(wv)), max(0, -sin(wv))) if anim == "beat" else (.25, .25); p = rest(k, n) if anim != "beat" else rest(0, 8)
+        p.update(lean=.10 + (.10 * abs(cos(wv)) if anim == "beat" else 0), nod=.12 * cos(wv * 2) if anim == "beat" else .05, hand_r=(5.0, 9.0, -4.4 + 10 * up[0]), hand_l=(-5.0, 9.0, -4.4 + 10 * up[1]))
+    elif drum: p = gait("stroll", k, n); p.update(lean=.10, hand_r=(5.0, 9.0, -3.0), hand_l=(-5.0, 9.0, -3.0))
+    elif anim == "walk": p = gait("stride", k, n); p["lean"] = .22
     elif anim == "idle": p = rest(k, n)
     elif anim == "slash": p = act("slash", .06 + .9 * t)
     else: p = rest(0, 8)
@@ -61,13 +66,23 @@ def bones(anim, t, k, n):
         sh, hand = at(s * 7.0, .2, 9.6), at(h[0], h[1], 10 + h[2]); elbow, hand = body.bend(sh, hand, 7.2, 7.2, Rc @ v3(-s * .75, .9, -.8))
         line(m, [sh, elbow], [1.75, 1.5], bone, part); m.ball(elbow, (1.9, 1.9, 1.9), bone, part, n=7); line(m, [elbow, hand], [1.5, 1.4], bone, part); m.ball(hand, (2.1, 2.1, 2.0), bone, part, n=8)
         if s > 0: grip, fore = hand, unit(hand - elbow)
-    # сабля: в покое опущена вперёд, в ударе продолжает руку
-    swing = 1.0 if anim == "slash" else 0.0; d = unit(fore * (.35 + .9 * swing) + v3(0, -.9, .75) * (1 - .55 * swing) + unit(grip - at(0, 0, 9)) * swing)
-    bend_ = v3(0, 0, 1); steel2 = rgb("cfdde4")
-    line(m, [grip + d * q + bend_ * (q * q * .012) for q in (1, 5, 10, 15, 19)], [.9, 1.15, 1.2, 1.0, .3], steel2, GEAR, side=bend_, flat=.45); line(m, [grip - d * 1.6, grip + d * 1.2], 1.0, rust, GEAR); m.ball(grip + d * 1.6, (1.5, 1.5, 1.5), GOLD, GEAR, n=6)
-    off = at(p["hand_l"][0], p["hand_l"][1], 10 + p["hand_l"][2])                       # щит на левой
-    if True:
-        Rs = Rc @ rz(-.9); m.ball(off + Rs @ v3(1.4, -.6, 0), (4.9, 1.0, 5.4), rgb("7a4a30"), GEAR, Rs, 12); m.ball(off + Rs @ v3(1.4, -1.5, 0), (1.9, 1.0, 2.0), rgb("c8a050"), GEAR, Rs, 8)
+        if drum:                                                      # палочки с красными шишками
+            tip = hand + Rc @ v3(s * 2.4, -6.2, -1.2); line(m, [hand - Rc @ v3(s * .6, -1.6, 0), tip], .85, rgb("a9683c"), GEAR, n=6); m.ball(tip, (1.7, 1.7, 1.7), rgb("d8443a"), GEAR, n=7)
+    if drum:
+        c0 = at(0, 9.6, -1.6); R_ = Rc @ rx(-.35); q = np.linspace(0, 2 * pi, 28, endpoint=False); copper = rgb("b8703e")
+        for s in (1, -1):                                             # нагора: два горшка под кожей
+            c1 = c0 + R_ @ v3(-s * 4.3, 0, 0); r1 = 4.9 if s > 0 else 4.2
+            P = [[c1 + R_ @ v3(r * cos(u), r * sin(u), h) for u in q] for h, r in ((-6.4, .4), (-5.4, r1 * .55), (-3.0, r1 * .9), (0, r1), (1.2, r1 * 1.04), (1.3, r1 * .1))]
+            C = [[tone(copper, (.10 if j % 7 < 3 else -.10)) if i < 3 else (rgb("d8443a") if i == 3 else rgb("f2e2bc")) for j in range(28)] for i in range(6)]; m.grid(np.array(P), np.array(C), SASH)
+        line(m, [at(6.2, 2, 10), at(4.6, 7.2, 3), c0 + R_ @ v3(-4, 0, 0)], .9, rgb("7a3a2a"), GEAR, n=6)
+    if not drum:
+     # сабля: в покое опущена вперёд, в ударе продолжает руку
+     swing = 1.0 if anim == "slash" else 0.0; d = unit(fore * (.35 + .9 * swing) + v3(0, -.9, .75) * (1 - .55 * swing) + unit(grip - at(0, 0, 9)) * swing)
+     bend_ = v3(0, 0, 1); steel2 = rgb("cfdde4")
+     line(m, [grip + d * q + bend_ * (q * q * .012) for q in (1, 5, 10, 15, 19)], [.9, 1.15, 1.2, 1.0, .3], steel2, GEAR, side=bend_, flat=.45); line(m, [grip - d * 1.6, grip + d * 1.2], 1.0, rust, GEAR); m.ball(grip + d * 1.6, (1.5, 1.5, 1.5), GOLD, GEAR, n=6)
+     off = at(p["hand_l"][0], p["hand_l"][1], 10 + p["hand_l"][2])                       # щит на левой
+     if True:
+         Rs = Rc @ rz(-.9); m.ball(off + Rs @ v3(1.4, -.6, 0), (4.9, 1.0, 5.4), rgb("7a4a30"), GEAR, Rs, 12); m.ball(off + Rs @ v3(1.4, -1.5, 0), (1.9, 1.0, 2.0), rgb("c8a050"), GEAR, Rs, 8)
     neck, Rk, hp = head_of(p, at, 9.2)
     line(m, [neck - v3(0, 0, 1), hp(0, -1, -4)], 1.2, dark, TORSO)
     m.ball(hp(0, .2, 0), (7.6, 7.4, 7.2), bone, HEAD, Rk, 14); m.ball(hp(0, 3.4, -5.4), (4.8, 4.4, 2.9), tone(bone, -.06), HEAD, Rk, 10)
@@ -77,6 +92,9 @@ def bones(anim, t, k, n):
     P = [[hp(r * sin(q), .1 + r * .98 * cos(q), z) for q in a] for z, r in ((2.3, 8.3), (3.4, 8.4), (5.2, 7.9), (7.4, 6.0), (10.0, 3.0), (12.6, 1.1), (14.6, .1))]
     m.grid(np.array(P), np.array([[GOLD * .85 if i == 0 else tone(steel, .16 if j % 7 == 0 else 0) for j in range(28)] for i in range(7)]), HAT)
     line(m, [hp(0, 8.4, 3), hp(0, 8.6, -1.4)], [1.1, .6], steel, HAT)
+    if drum:                                                          # красная повязка с хвостом поверх шлема: видно, кого бить первым
+        line(m, [hp(8.7 * sin(u), .1 + 8.6 * cos(u), 3.4) for u in np.linspace(0, 2 * pi, 25)], 1.5, rgb("d8343a"), SASH, cap=False, n=8)
+        m.tube([hp(2, -8.4, 3.2), hp(4, -10.4, -1 + sin(wv)), hp(4.6 + sin(wv), -11.4, -7)], [1.5, 1.9, .5], rgb("b82a34"), SASH, flat=.4)
     if anim == "heap" or anim == "rise": scatter(m, 1.0 if anim == "heap" else 1 - t, k if anim == "heap" else 0)
     return m
 
@@ -359,5 +377,11 @@ MOBS = {
     "buran": (beasts.buran, 1.42, 296, 196, 34, FIVE, beasts.BURAN),
     "zulmat": (zulmat.zulmat, 1.62, 336, 256, 44, FIVE, zulmat.ZULMAT),
     "hound": (beasts.hound, 1.3, 200, 156, 34, FIVE, beasts.MOVES),
+    "drummer": (lambda anim, t, k, n: bones(anim, t, k, n, "drum"), 1.0, 96, 78, 7, FIVE, {"walk": 12, "idle": 8, "beat": 8}),
+    "bat": (depths.bat, 1.0, 76, 60, 8, FIVE, {"fly": 6, "swoop": 4}),
+    "beetle": (depths.beetle, 1.0, 72, 60, 8, FIVE, {"walk": 8, "curl": 4, "roll": 8, "flip": 6}),
+    "ghoul": (depths.ghoul, 1.12, 96, 84, 10, FIVE, {"walk": 12, "idle": 6, "claw": 8, "rise": 7}),
+    "spider": (depths.spider, 1.0, 104, 72, 14, FIVE, {"walk": 8, "idle": 6, "spit": 5, "leap": 4}),
+    "ajina": (depths.ajina, 1.08, 84, 88, 8, FIVE, {"stand": 1, "run": 8, "strike": 8, "melt": 6}),
     "kite": (kite, .8, 40, 60, 5, ["down"], {"soar": 8}),
 }

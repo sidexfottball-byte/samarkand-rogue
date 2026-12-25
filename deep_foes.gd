@@ -3,6 +3,7 @@ extends RefCounted
 # bones — оживший воин: рассыпается и встаёт снова, если не добить кости.
 # spark — малый джинн: держится вдали и бросает искры. thug — разбойник.
 # shield — стражник с щитом: заблудился тут с обходом. marid — старший джинн: устав, прячется в кувшин отдохнуть.
+# bat, beetle, ghoul, drummer, spider, ajina — см. depths.gd.
 # golem — кирпичный голем: см. golem.gd.
 # calf и dev — дэвы: сильные, но глуповатые. Разбегаются по прямой, врезаются в стену и стоят со звёздами.
 const TS := 48.0
@@ -13,6 +14,7 @@ const Mob := preload("res://mob3d.gd")
 const Fool := preload("res://fool.gd")
 const Golem := preload("res://golem.gd")
 const Glory := preload("res://glory.gd")
+const Depths := preload("res://depths.gd")
 static var huge := 1.0               # в ущелье дэв великан, и удары его шире (gorge.gd)
 
 
@@ -42,11 +44,13 @@ static func make(g, kind: String, at: Vector2, floor_n: int):
 	e.alert = 1.0
 	Mob.warm(kind)
 	var more := floor_n / 3
-	e.hp = {"bones": 3 + more, "spark": 2 + more, "calf": 8 + 2 * more, "dev": 36 + 14 * more, "marid": 32 + 12 * more}[kind]
+	e.hp = {"bones": 3 + more, "spark": 2 + more, "calf": 8 + 2 * more, "dev": 36 + 14 * more, "marid": 32 + 12 * more}.get(kind, Depths.HP.get(kind, 1) + (more if kind != "bat" else 0))
 	e.job = {"kind": kind, "brain": think, "draw": draw, "low": low, "ward": ward, "end": end, "step": "walk", "t": randf() * 0.6, "full": e.hp, "lv": floor_n,
 		"big": kind in ["calf", "dev", "marid"], "boss": kind in ["dev", "marid"], "casts": 0, "dir": Vector2.RIGHT, "raised": false, "called": false, "hit": false, "side": 1.0 if randf() < 0.5 else -1.0}
 	if kind in ["calf", "dev"]:
 		e.job["fool"] = true         # глуп: см. fool.gd
+	if Depths.mine(kind):
+		Depths.setup(e, kind)
 	return e
 
 
@@ -93,12 +97,24 @@ static func _bite(g, e, from: Vector2) -> void:
 		g.hero.inv_t = 1.2
 		g._float("Брысь, козявка!", e.pos + Vector2(-70, -200), Color("ffd08a"))
 		return
-	g._hurt_hero(1, from)
+	g._hurt_hero(harm(e), from)
+
+
+# чем глубже, тем больнее: тяжёлый удар с четвёртого яруса отнимает два сердца, с десятого любой
+const HEAVY := ["lift", "dash", "leap", "land", "rise", "quake", "roll", "pounce"]
+static func harm(e) -> int:
+	var lv := int(e.job.get("lv", 1))
+	return 2 if lv >= 10 or lv >= 4 and e.job["step"] in HEAVY else 1
 
 
 static func think(g, e, dt: float) -> void:
 	var j: Dictionary = e.job
 	var h = g.hero
+	if j.has("haste"):
+		j["haste"] = float(j["haste"]) - dt      # барабан торопит
+		dt *= 1.45
+		if j["haste"] <= 0.0:
+			j.erase("haste")
 	j["t"] += dt
 	e.state = "chase"
 	e.alert = 1.0
@@ -109,6 +125,9 @@ static func think(g, e, dt: float) -> void:
 	var to: Vector2 = g.torch.quarry(g, e, dt) - e.pos      # в темноте ищет там, где видел (torch.gd)
 	if j["step"] in ["walk", "rest"]:
 		e.face = lerp_angle(e.face, to.angle(), minf(1.0, dt * 8.0))
+	if Depths.mine(j["kind"]):
+		Depths.think(g, e, dt, to)
+		return
 	match j["kind"]:
 		"bones": _bones(g, e, dt, to)
 		"spark": _spark(g, e, dt, to)
@@ -127,7 +146,7 @@ static func _bones(g, e, dt: float, to: Vector2) -> void:
 				j["dir"] = to.normalized()
 				_to(e, "wind")
 		"wind":
-			if j["t"] > 0.5:
+			if j["t"] > (0.5 if not j.get("twice", false) else 0.32):
 				_to(e, "cut")
 				g._sfx("sw_blade", e.pos)
 				g.fx.smear.swing(g, e, "bones", 88.0, (j["dir"] as Vector2).angle(), 1.9, 1.0 if j["dir"].x >= 0.0 else -1.0)
@@ -135,7 +154,13 @@ static func _bones(g, e, dt: float, to: Vector2) -> void:
 			if to.length() < 88.0 and absf(angle_difference(to.angle(), (j["dir"] as Vector2).angle())) < 0.95:
 				_bite(g, e, e.pos)
 			if j["t"] > 0.14:
-				_to(e, "rest")
+				if int(j["lv"]) >= 4 and not j.get("twice", false) and to.length() < 130.0:
+					j["twice"] = true            # с четвёртого яруса рубит дважды, второй раз быстрее
+					j["dir"] = to.normalized()
+					_to(e, "wind")
+				else:
+					j["twice"] = false
+					_to(e, "rest")
 		"rest":
 			if j["t"] > 0.7:
 				_to(e, "walk")
@@ -169,7 +194,7 @@ static func _spark(g, e, dt: float, to: Vector2) -> void:
 			g.fx.gather(e.pos + Vector2(0, -42), dt, false)
 			if j["t"] > 0.6:
 				g.fx.cast(e.pos + Vector2(0, -42), false)
-				var n := 1 if j["lv"] < 3 else 3
+				var n := 1 if j["lv"] < 3 else (3 if j["lv"] < 7 else 5)
 				for k in n:
 					var a := to.angle() + (k - (n - 1) * 0.5) * 0.35
 					g.deep.fires.append({"pos": e.pos, "vel": Vector2.from_angle(a) * 215.0, "t": 3.0})
@@ -285,6 +310,7 @@ static func _dev(g, e, dt: float, to: Vector2) -> void:
 		"dash":
 			if j["t"] <= dt:
 				g.fx.smear.trail(g, e, "dev_rush", 330.0 if boss else 210.0, j["dir"], 1.3, 60.0 if boss else 34.0)
+			var again: bool = not boss and int(j["lv"]) >= 4 and not j.get("again", false)
 			var was: Vector2 = e.pos
 			var way := 610.0 * dt
 			e.pos = g._slide(e.pos, (j["dir"] as Vector2) * way, 13.0)
@@ -295,8 +321,14 @@ static func _dev(g, e, dt: float, to: Vector2) -> void:
 				_bite(g, e, e.pos)
 			if (e.pos - was).dot(j["dir"]) < way * 0.72:
 				_crash(g, e)
-			elif j["t"] > 1.3:
-				_to(e, "rest")
+			elif j["t"] > (1.3 if not again else 0.75):
+				if again:
+					j["again"] = true            # с четвёртого яруса телёнок разворачивается и бежит ещё раз
+					j["dir"] = to.normalized()
+					_to(e, "aim")
+				else:
+					j["again"] = false
+					_to(e, "rest")
 		"dizzy":
 			if j["t"] > (2.6 if boss else 2.2):
 				_to(e, "walk")
@@ -399,6 +431,8 @@ static func _crash(g, e) -> void:
 # ---------- удары по врагу ----------
 
 static func ward(g, e) -> bool:
+	if Depths.mine(e.job["kind"]):
+		return Depths.ward(g, e)
 	if e.job["step"] == "leap":
 		return true              # он в воздухе
 	if e.job["step"] == "bones":
@@ -429,6 +463,10 @@ static func crumble(g, e) -> void:
 	e.state = "dead"
 	g.stat["kills"] += 1
 	g.runes.slain(g, e)
+	if Depths.mine(e.job["kind"]):
+		Depths.perish(g, e)
+		g.deep._coins(g, e.pos, Depths.PAY[e.job["kind"]])
+		return
 	g.fx.perish(g, e.job["kind"], e.pos)
 	g._sfx({"bones": "bone_fall", "spark": "fire_hit", "marid": "jinn_gone", "calf": "dev_hurt"}.get(e.job["kind"], "dev_fall"), e.pos)
 	var pay: int = {"bones": 2, "spark": 3, "calf": 9, "dev": 60, "marid": 80}[e.job["kind"]]
@@ -445,6 +483,9 @@ static func crumble(g, e) -> void:
 
 # что лежит на полу под ногами: куда придётся удар
 static func low(g, e) -> void:
+	if Depths.mine(e.job["kind"]):
+		Depths.low(g, e)
+		return
 	var c: CanvasItem = g.world
 	var j: Dictionary = e.job
 	var red := Color(1.0, 0.22, 0.12, 0.42)
@@ -488,6 +529,11 @@ static func draw(g, e) -> void:
 	var left := cos(e.face) < 0.0
 	var tint := Color(1.7, 1.5, 1.5) if e.flash > 0.0 else Color.WHITE
 	var look := Vector2.from_angle(e.face)
+	if Depths.mine(j["kind"]):
+		Depths.draw(g, e, at, tint)
+		_bar(c, e, Depths.TOP[j["kind"]])
+		_hurry(g, c, e)
+		return
 	match j["kind"]:
 		"bones":
 			Pix.shadow(c, e.pos + Vector2(0, -2), 18.0, 0.4)
@@ -580,8 +626,23 @@ static func draw(g, e) -> void:
 				for q in 4:
 					var a: float = g.time * 5.0 + q * TAU / 4.0
 					c.draw_circle(e.pos + Vector2(cos(a) * 34.0, (-226.0 if boss else -138.0) + sin(a) * 9.0), 5.0, Color("ffe08a"))
-	if not j["boss"] and e.hp < int(j["full"]) and e.hp > 0:
-		var w := 40.0
-		var top := -158.0 if j["big"] else -108.0
-		c.draw_rect(Rect2(e.pos + Vector2(-w * 0.5 - 1, top - 1), Vector2(w + 2, 7)), Color("140c14"))
-		c.draw_rect(Rect2(e.pos + Vector2(-w * 0.5, top), Vector2(w * float(e.hp) / float(j["full"]), 5)), Color("e0503a"))
+	_hurry(g, c, e)
+	if not j["boss"]:
+		_bar(c, e, -158.0 if j["big"] else -108.0)
+
+
+static func _bar(c: CanvasItem, e, top: float) -> void:
+	if e.hp >= int(e.job["full"]) or e.hp <= 0:
+		return
+	var w := 40.0
+	c.draw_rect(Rect2(e.pos + Vector2(-w * 0.5 - 1, top - 1), Vector2(w + 2, 7)), Color("140c14"))
+	c.draw_rect(Rect2(e.pos + Vector2(-w * 0.5, top), Vector2(w * float(e.hp) / float(e.job["full"]), 5)), Color("e0503a"))
+
+
+# под барабан чудище быстрее: видно по красным искрам у ног
+static func _hurry(g, c: CanvasItem, e) -> void:
+	if not e.job.has("haste"):
+		return
+	for k in 5:
+		var ph := fmod(g.time * 1.6 + k * 0.2, 1.0)
+		c.draw_rect(Rect2(e.pos + Vector2(sin(k * 2.3 + e.net) * 20.0, -6.0 - ph * 46.0), Vector2(4, 4)), Color(1.0, 0.45, 0.3, 1.0 - ph))
