@@ -123,7 +123,9 @@ static func tick(g, S: Dictionary) -> void:
 	if not S["said"].has("start") and t > 0.2:
 		S["said"]["start"] = true
 		g._float(START[S["joke"]]["say"], S["at"] + Vector2(-46, -112), Color("fff0d0"))
-		_sound(g, {"cap": "prank_cap", "tap": "prank_tap", "bag": "prank_bag", "trip": "prank_trip"}[S["joke"]], S["at"], "rustle")
+		g._sfx({"cap": "joke_turban", "tap": "joke_tap", "bag": "joke_sack", "trip": "joke_trip"}[S["joke"]], S["at"], -3.0)
+	if t > 0.5 and S["joke"] in ["tap", "bag"]:
+		_once(g, S, "more", "joke_huh" if S["joke"] == "tap" else "joke_muffle", S["at"])
 	if S["end"] == "" and t < float(S["act"]["lead"]):
 		if not S.has("want") and t > FROM:
 			var w := choose(g, S)
@@ -139,19 +141,19 @@ static func tick(g, S: Dictionary) -> void:
 		return
 	var u: float = t - float(S["act"]["lead"])
 	if S["end"] == "mule" and u > 0.1:
-		_once(g, S, "bray", "donkey", S["at"])
+		_once(g, S, "bray", "joke_bray", S["at"])
+	if S["end"] == "rug" and u > 0.12:
+		_once(g, S, "in", "joke_carpet_in", S["at"])
+	if S["end"] == "rug" and u > 0.46:
+		_once(g, S, "roll", "joke_carpet_roll", S["at"])
 	if S["end"] == "boot" and u > 0.78:
-		_once(g, S, "land", "splash" if S["to"]["name"] == "fountain" else "rustle", S["to"]["pos"])
+		_once(g, S, "land", "splash" if S["to"]["name"] == "fountain" else "joke_hay", S["to"]["pos"])
 
 
 static func _once(g, S: Dictionary, key: String, sound: String, at: Vector2) -> void:
 	if not S["said"].has(key):
 		S["said"][key] = true
 		g._sfx(sound, at, -3.0)
-
-
-static func _sound(g, name: String, at: Vector2, plain: String) -> void:
-	g._sfx(name if name in g.Sfx.NAMES else plain, at, -3.0)
 
 
 static func _turn(g, S: Dictionary) -> void:
@@ -185,22 +187,22 @@ static func strike(g, S: Dictionary) -> void:
 	var at: Vector2 = S["at"]
 	match S["end"]:
 		"basin":
-			_sound(g, "prank_basin", at, "thud")
+			g._sfx("joke_basin", at, -2.0)
 			g._float("БОМ!", at + Vector2(-18, -118), Color("ffd070"))
 			g._fx_burst(at + Vector2(0, -72), 9, Color("ffe08a"), 130.0, 0.3)
 			g._impact(0.06)
 		"rug":
-			_sound(g, "prank_rug", at, "rustle")
+			g._sfx("joke_carpet_out", at, -2.0)
 		"heads":
-			_sound(g, "prank_heads", at, "thud")
+			g._sfx("joke_heads", at, -2.0)
 			g._float("ТУК!", at + Vector2(-16, -118), Color("ffd070"))
 			g._fx_burst(at + Vector2(0, -62), 8, Color("fff2c8"), 120.0, 0.28)
 			g._impact(0.05)
 		"boot":
-			_sound(g, "prank_boot", at, "kick" if "kick" in g.Sfx.NAMES else "thud")
+			g._sfx("joke_fly", at, -2.0)
 			g._impact(0.04)
 		"mule":
-			_sound(g, "prank_mule", at, "thud")
+			g._sfx("joke_hoof", at, -2.0)
 			g._fx_burst(at + Vector2(0, -40), 9, Color("fff2c8"), 140.0, 0.3)
 			g._impact(0.07)
 
