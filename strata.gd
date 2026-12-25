@@ -531,7 +531,7 @@ static func chest(g, x: float, y: float, label: String, value: int, rich: int, r
 	var p: Dictionary
 	match kind:
 		"chest_iron":
-			p = Places._chest(g, x, y, "Окованный сундук", value * 3 / 2, 4)
+			p = Places._chest(g, x, y, "Окованный сундук" if r != null else label, value * 3 / 2, 4)
 			p["name"] = "chest_iron"
 		"chest_dark":
 			p = Places._use(g, "chest_dark", x, y, g._circ(20), "Проклятый сундук: открыть", func(gm, q): _curse(gm, q, r))
