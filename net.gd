@@ -6,7 +6,7 @@ extends RefCounted
 const Lanes := preload("res://lanes.gd")
 const Lvl := preload("res://level.gd")
 const TS := 48.0
-const PROTO := 22              # поменялись письма: поднять, старые копии не войдут
+const PROTO := 23              # поменялись письма: поднять, старые копии не войдут
 static var port := 27431       # игра (ENet); проверки берут другие, чтобы идти рядом
 static var seek_port := 27432  # «есть кто?» от друга
 const RATE := 0.05             # своя поза уходит 20 раз в секунду
@@ -15,9 +15,10 @@ const NAME_MAX := 14
 const LETTER_MAX := 4096
 const FLOOD := 300             # больше писем в секунду честная игра не шлёт
 const BAD_MAX := 20
+const LOADING := 40.0          # друг предупредил, что собирает город: столько его ждём
 const QUIET := 8.0             # столько друг может молчать: дальше считаем, что его нет
 enum {OFF, HOST, GUEST}
-enum Msg {HELLO = 1, WELCOME, REFUSE, READY, POSE, PROP, THING, HOME, CELL, MEN, STRIKE, REACH, NOISE, SHOT, DEN, ASK, GIVE, RESCUE, ROOM, SPARK, YARD, LIFE, DEED, BOSS, ROPE}
+enum Msg {HELLO = 1, WELCOME, REFUSE, READY, POSE, PROP, THING, HOME, CELL, MEN, STRIKE, REACH, NOISE, SHOT, DEN, ASK, GIVE, RESCUE, ROOM, SPARK, YARD, LIFE, DEED, BOSS, ROPE, PAUSE}
 enum Why {NONE, VERSION, BUSY, CLOSED}
 enum Place {STREET, HOUSE, DEEP, LAIR, AWAY, JAIL}
 const DIFFS := ["pickpocket", "shadow", "base"]
@@ -36,6 +37,7 @@ var seek_t := 0.0
 var my_id := 0
 var answers := 0                   # сколько раз ответили за эту секунду
 var second := 0.0
+var patience := 0.0
 var heard := 0                     # писем от друга за эту секунду
 var bad := 0
 var joined := false                # гость внутри чужого города
@@ -323,7 +325,7 @@ func tick(g, dt: float) -> void:
 		_tell(g)
 		return
 	quiet += minf(dt, 0.25)
-	if quiet > QUIET:
+	if quiet > QUIET + patience:
 		_vanished(g)
 		return
 	send_t -= dt
@@ -487,6 +489,7 @@ func _read(g, peer: ENetPacketPeer, data: PackedByteArray) -> void:
 	heard += 1
 	if peer == far:
 		quiet = 0.0
+		patience = 0.0
 	if data.size() > LETTER_MAX or heard > FLOOD:
 		_blame(peer, BAD_MAX)
 		return
@@ -506,7 +509,7 @@ func _read(g, peer: ENetPacketPeer, data: PackedByteArray) -> void:
 					world.catch_up(g)
 					men.catch_up(g)
 					ropes.catch_up(g)
-					peer.set_timeout(32, 6000, 12000)
+					peer.set_timeout(32, 25000, 40000)
 					news = "%s пришёл в город." % friend_name
 			Msg.POSE:
 				good = there and _on_pose(g, l)
@@ -550,6 +553,9 @@ func _read(g, peer: ENetPacketPeer, data: PackedByteArray) -> void:
 				good = there and boss.on_boss(g, l)
 			Msg.ROPE:
 				good = there and ropes.on_rope(g, l)
+			Msg.PAUSE:
+				good = there and l.done()
+				patience = LOADING
 	if not good:
 		_blame(peer, 1)
 
@@ -653,9 +659,17 @@ func dress(g) -> void:
 
 func arrived(g) -> void:
 	there = true
-	far.set_timeout(32, 6000, 12000)
+	far.set_timeout(32, 25000, 40000)
 	far.send(0, Pen.new(Msg.READY).s.data_array, ENetPacketPeer.FLAG_RELIABLE)
 	g._say("Ты в городе вора по имени %s. Своя игра ждёт дома нетронутой." % friend_name, 7.0)
+
+
+# сейчас надолго замолчу: город собирается несколько секунд
+func hush() -> void:
+	if not there:
+		return
+	say(Pen.new(Msg.PAUSE))
+	wire.flush()
 
 
 static func _life(g) -> float:
@@ -738,7 +752,7 @@ func pose(g) -> PackedByteArray:
 	p.s.put_half(clampf(l.get("dist", 0.0), 0.0, 2000.0))
 	p.s.put_u8(swings & 255)
 	show.write(g, p.s)
-	p.s.put_u8(runes_of(g))      # руны в его оружии: ими окрашены удары
+	p.s.put_u8(runes_of(g) | (128 if g.Mask.on else 0))      # руны в его оружии: ими окрашены удары
 	life.write(g, p.s)
 	if bits & Bit.RIDE:
 		deep.write_ride(p.s, h.ride)
@@ -774,6 +788,8 @@ func _on_pose(g, l: Letter) -> bool:
 	var swung := l.u8()
 	var act: Dictionary = show.read(g, l)
 	var lit := l.u8()
+	var veil := lit & 128 != 0
+	lit &= 127
 	var thrown: Dictionary = self.life.read(l)
 	var ride: Dictionary = deep.read_ride(l) if bits & Bit.RIDE else {}
 	if not l.done() or place > Place.JAIL or gait > 11 or coat >= WORN.size() or gown >= g.Dress.SETS.size() or arm >= g.WEAPONS.size() or dodge >= DODGES.size() or act.is_empty() or thrown.is_empty() or lit >= 1 << g.runes.ARMS.size():
@@ -785,7 +801,7 @@ func _on_pose(g, l: Letter) -> bool:
 	var h = ghost
 	if ghost_at.get("place", -1) != place or ghost_at.get("home", 0) != home:
 		trail = []            # вошёл в дверь: не тянуть его через весь город
-	ghost_at = {"place": place, "home": home, "worn": {"body": WORN[coat], "head": "doppi" if bits & Bit.DOPPI else ""}, "dress": g.Dress.SETS.keys()[gown]}
+	ghost_at = {"place": place, "home": home, "worn": {"body": WORN[coat], "head": "doppi" if bits & Bit.DOPPI else ""}, "dress": g.Dress.SETS.keys()[gown], "mask": veil}
 	trail.append([now(), pos, face])
 	if trail.size() > 40:
 		trail.pop_front()
@@ -896,13 +912,14 @@ func seen_by(g) -> bool:
 
 # на время дела чужой вор встаёт на место своего: весь код рисования вора годится и для него
 func as_ghost(g, what: Callable) -> void:
-	var mine := [g.hero, g.worn, g.hero_look, g.hero_drag, g.aim_at, g.kit, g.wanted, g.wanted_t, g.ever_chase, g.shake, g.noise_vis, g.juice.kick, g.hit_pause, g.dress.on]
+	var mine := [g.hero, g.worn, g.hero_look, g.hero_drag, g.aim_at, g.kit, g.wanted, g.wanted_t, g.ever_chase, g.shake, g.noise_vis, g.juice.kick, g.hit_pause, g.Mask.on, g.dress.on]
 	swapped = true
 	me = g.hero
 	g.wanted = ghost_at.get("wanted", false)
 	g.hero = ghost
 	g.worn = ghost_at["worn"]
 	g.dress.on = ghost_at.get("dress", "thief")
+	g.Mask.on = ghost_at.get("mask", false)
 	g.kit = ghost_at["kit"]
 	g.hero_look = ghost.show.get("look", g.hero_look)
 	g.hero_drag = null
@@ -922,6 +939,7 @@ func as_ghost(g, what: Callable) -> void:
 	g.noise_vis = mine[10]
 	g.juice.kick = mine[11]
 	g.hit_pause = mine[12]
+	g.Mask.on = mine[13]
 	swapped = false
 
 

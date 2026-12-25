@@ -203,8 +203,11 @@ static func _pay(g, n: int) -> bool:
 
 
 static func _buy(g, d: Dictionary) -> String:
+	if not lot_of(d["id"]).is_empty():
+		return "Опоздал: эту землю только что купили."
 	if not _pay(g, ask(d["cell"])):
 		return "Не хватает: беру и из сумки, и из твоего тайника."
+	g.net.yard.bought[d["id"]] = {"price": ask(d["cell"])}
 	lots.append(ready(make(d["id"], d["cell"], g.net.yard.me())))
 	gift = false
 	g._say("Земля твоя, лавка готова! Подойди к прилавку, нажми E и выложи товар. Строитель у ворот скажет, что можно улучшить.", 6.0)
@@ -224,6 +227,8 @@ static func ready(lot: Dictionary) -> Dictionary:
 
 
 static func _move(g, d: Dictionary, old: Dictionary) -> String:
+	if not lot_of(d["id"]).is_empty():
+		return "Опоздал: эту землю только что купили."
 	if not _pay(g, maxi(0, cost(d["cell"]) - cost(old["cell"]) / 2)):
 		return "Не хватает: беру и из сумки, и из твоего тайника."
 	# что строил сам по клеткам, разбирается: половина материала возвращается. Готовые постройки ставят и на новом месте
@@ -243,6 +248,7 @@ static func _move(g, d: Dictionary, old: Dictionary) -> String:
 	fresh_lot["work"] = old.get("work", {})
 	if has(old, "trough") and not has(fresh_lot, "trough"):
 		crates["trough"] = mini(99, int(crates.get("trough", 0)) + 1)      # кормушку увозит с собой: ставится даром
+	g.net.yard.bought[d["id"]] = {"price": maxi(0, cost(d["cell"]) - cost(old["cell"]) / 2), "old": old, "shop": old["shop"]}
 	lots[lots.find(old)] = fresh_lot
 	g._say("Переехал. Товар, касса, люди и постройки с тобой.", 6.0)
 	g._save()

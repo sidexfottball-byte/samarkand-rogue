@@ -133,8 +133,11 @@ func guest() -> void:
 		if key == "observatory":
 			var p: Dictionary = g.net.boss.things(g)[1]
 			p["use"].call(g, p)
-			await _run(0.8, look)
-			t._ok("зеркало повернулось", p["set"] > 0.0 and p["kind"] == "deco", [p["set"], p["kind"]])
+			var lit := [false]      # луч может попасть в зеркало сразу, тогда оно тут же отвернётся
+			await _run(0.8, func():
+				look.call()
+				lit[0] = lit[0] or p["set"] > 0.0 and p["kind"] == "deco")
+			t._ok("зеркало повернулось", lit[0], [p["set"], p["kind"]])
 		if key == "palace":
 			var p: Dictionary = g.net.boss.things(g)[0]
 			p["use"].call(g, p)

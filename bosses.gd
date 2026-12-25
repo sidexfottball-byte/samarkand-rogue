@@ -1067,11 +1067,6 @@ static func _emir(g, e, dt: float, to: Vector2) -> void:
 		"dash":
 			e.swing = 0.2
 			var wall := _dash(g, e, F["dir"], 700.0, dt)
-			if not F["hit"] and e.pos.distance_to(g.hero.pos) < 46.0:
-				F["hit"] = true
-				g._hurt_hero(1, e.pos)
-				if F.is_empty():
-					return
 			if wall and F["st"] > 0.06:
 				_dizzy(g, e, 2.0, "Клинок в камне!")
 			elif F["st"] > 0.46:
@@ -1222,7 +1217,7 @@ static func _open_up(g) -> void:
 static func _touch(g, e) -> void:
 	var h = g.hero
 	match F["key"] + " " + F["step"]:
-		"registan dash", "slums lunge":
+		"registan dash", "slums lunge", "palace dash":
 			if not F.get("hit", false) and e.pos.distance_to(h.pos) < 48.0:
 				F["hit"] = true
 				g._hurt_hero(1, e.pos)

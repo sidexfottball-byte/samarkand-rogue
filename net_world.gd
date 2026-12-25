@@ -61,6 +61,7 @@ func stamp(g, list: Array, where: String, day: int) -> void:
 		p["net"] = ("%s|%d" % [name, twins[name]]).hash() & 0xffffffff
 		p["cols0"] = p["cols"]
 		p["sig"] = _sig(p)
+		p["sig0"] = p["sig"]      # каким место расставили
 		by_name[p["net"]] = p
 		if pinned and ledger.has(p["net"]):
 			_put(g, p, ledger[p["net"]])
@@ -160,6 +161,7 @@ func on_prop(g, l) -> bool:
 
 func _put(g, p: Dictionary, r: Dictionary) -> void:
 	var was: Array = p["sig"]
+	var had: bool = p["taken"]
 	var b: int = r["bits"]
 	for it in [["taken", Has.TAKEN], ["broken", Has.BROKEN], ["gone", Has.GONE], ["locked", Has.LOCKED], ["done", Has.DONE], ["los", Has.HIGH], ["open", Has.OPEN]]:
 		if p.has(it[0]) and not p[it[0]] is bool:
@@ -179,8 +181,12 @@ func _put(g, p: Dictionary, r: Dictionary) -> void:
 	elif not b & Has.BARE and p["cols"].is_empty():
 		p["cols"] = p.get("cols0", [])
 	p["sig"] = _sig(p)
+	if had and not was[0] & Has.TAKEN and not net.guest():      # взяли разом, а я ещё не успел сказать: скажу
+		p["sig"] = was
 	if p["kind"] == "keychest" and p["taken"] and town != null and p.has("cell"):
 		town.gone[town.cells[p["cell"]]["id"]] = true
+	if p["taken"] and had and p["name"] == "line" and net.guest():
+		g.Robe.lost(g, p)
 	# взял из-под руки: своё дело с этой вещью кончено
 	var h = g.hero
 	if p["taken"] and not was[0] & Has.TAKEN and net.role != net.OFF:
@@ -396,8 +402,11 @@ func pin(g) -> void:
 		days = town.cells.map(func(c): return int(c["day"]))
 		by_name = {}
 		for p in town.props_all:
-			if p.has("net"):
+			if p.has("sig0"):
 				by_name[p["net"]] = p
+				p["sig"] = p["sig0"]      # друг уходил и вернулся: всё, что тут изменилось, расскажем заново
+			elif p.has("net"):
+				p.erase("net")            # и уроненное тоже
 		for e in town.people_all:
 			if e.net != 0:
 				net.men.by_id[e.net] = e

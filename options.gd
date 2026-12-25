@@ -55,6 +55,7 @@ const KEYS := [
 ]
 
 static var v := DEFAULTS.duplicate()
+static var asked := {}               # какими настройки были в файле
 static var saves := false            # настоящая игра: читать и писать файл, трогать окно
 
 
@@ -62,13 +63,12 @@ static var saves := false            # настоящая игра: читать
 
 static func read() -> void:
 	v = DEFAULTS.duplicate()
-	if not FileAccess.file_exists(PATH):
-		return
-	var d = JSON.parse_string(FileAccess.get_file_as_string(PATH))
+	var d = JSON.parse_string(FileAccess.get_file_as_string(PATH)) if FileAccess.file_exists(PATH) else null
 	if d is Dictionary:
 		for k in DEFAULTS:
 			if d.has(k):
 				v[k] = _sane(k, d[k])
+	asked = v.duplicate()
 
 
 # из файла может прийти что угодно: берём только то, что бывает
@@ -86,8 +86,15 @@ static func _sane(k: String, x):
 
 
 static func write() -> void:
-	if not saves:
-		return
+	if not saves or v == asked and FileAccess.file_exists(PATH):
+		return      # ничего не меняли: может, настройки поправила вторая копия игры
+	var mine := v.duplicate()
+	var was := asked
+	read()
+	for k in mine:
+		if mine[k] != was.get(k):
+			v[k] = mine[k]
+	asked = v.duplicate()
 	var f := FileAccess.open(PATH, FileAccess.WRITE)
 	if f != null:
 		f.store_string(JSON.stringify(v, "\t"))

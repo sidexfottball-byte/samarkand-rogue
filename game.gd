@@ -1270,6 +1270,7 @@ func _save() -> void:
 	# пишем рядом и подменяем: свет погас посреди записи — старое сохранение цело
 	var f := FileAccess.open(save_path + ".new", FileAccess.WRITE)
 	if f == null:
+		_save_failed()
 		return
 	f.store_string(data)
 	f.close()
@@ -1282,6 +1283,7 @@ func _save() -> void:
 		_save_failed()
 		return
 	save_seen = data.hash()
+	save_bad = false
 	autosave_elapsed = 0.0
 
 
@@ -1299,9 +1301,15 @@ func _save_foreign() -> void:
 		_say(text, 8.0)
 
 
+const SAVE_FAIL := "Не удалось записать сохранение: проверь место на диске. Прежнее цело."
+var save_bad := false        # последняя запись не удалась
+var _fail_t := -99.0
 func _save_failed() -> void:
-	var text := "Не удалось записать сохранение: проверь место на диске. Прежнее цело."
+	var text := SAVE_FAIL
+	save_bad = true
+	autosave_elapsed = 0.0
 	if mode == "lair":
+		_fail_t = time
 		_lair_say(text)
 	else:
 		_say(text, 5.0)
@@ -1542,6 +1550,7 @@ func _load_district() -> void:
 	var dusk_walk := not big and dk in ["registan", "mahalla"] and _clock_is_day()
 	if dusk_walk:
 		_advance_clock_to(NIGHT_START)
+	net.hush()
 	var t0 := Time.get_ticks_msec()
 	var old = town
 	if old != null:
@@ -7974,6 +7983,8 @@ func _sentence() -> void:
 
 
 func _lair_say(text: String) -> void:
+	if time - _fail_t < 4.0:
+		text = SAVE_FAIL      # «Куплено» не закроет то, что покупка не записалась
 	lair_msg = text
 	lair_msg_t = 4.0
 
@@ -11931,6 +11942,8 @@ func _return_to_title_from_pause() -> void:
 	title_screen.focused_item = TitleScreen.Action.PLAY
 	mode = "title"
 	mode_t = 0.0
+	if save_bad:
+		menu.question("ИГРА НЕ ЗАПИСАЛАСЬ", "Проверь место на диске и продолжай: пока игра открыта, всё на месте.", [["ПОНЯТНО", Callable()]])
 
 
 # клавиша, которой нажали «Играть» или «Начать», не должна сразу перелистнуть первую строку сцены
@@ -11976,8 +11989,10 @@ func _activate_title_item(item: int) -> void:
 		return
 	match item:
 		TitleScreen.Action.PLAY:
-			if save_broken and hero_name.strip_edges() == "" and menu.copy_about() != "":
+			if save_broken and menu.copy_about() != "":
 				menu.broken_save(_play_from_title)
+			elif not FileAccess.file_exists(save_path) and hero_name.strip_edges() == "" and menu.copy_about() != "":
+				menu.lone_copy(_play_from_title)
 			else:
 				_play_from_title()
 		TitleScreen.Action.NEW:

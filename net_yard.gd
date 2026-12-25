@@ -12,6 +12,8 @@ enum What {STATE, LOT, OP}
 var net
 var got := {}                  # куски письма, что собираем: вид -> [всего, {номер: кусок}]
 var last := {}                 # двор -> отпечаток, о котором друг уже знает
+var last_res := 0
+var bought := {}             # земля, которую только что купил: цена и прежний двор
 var last_all := 0
 var base_was := ""
 var t := 0.0
@@ -28,6 +30,8 @@ func drop() -> void:
 	got = {}
 	last = {}
 	last_all = 0
+	last_res = 0
+	bought = {}
 	base_was = ""
 	swiped = []
 	alarm = 0.0
@@ -81,12 +85,22 @@ func tick(g, dt: float) -> void:
 			last_all = raw.hash()
 			_send(What.STATE, raw)
 	else:
+		if last_all != 0 and not g.Yard.lots.any(func(l): return mine(g, l)):      # земли ещё нет, а материал уже носит: его тоже помнит город
+			var raw := JSON.stringify(_res(g))
+			if raw.hash() != last_res:
+				last_res = raw.hash()
+				op({"op": "res", "res": _res(g)})
 		for l in g.Yard.lots:
 			if mine(g, l):
 				var raw := JSON.stringify(l)
 				if last.get(l["id"], 0) != raw.hash():
 					last[l["id"]] = raw.hash()
 					_send(What.LOT, JSON.stringify({"lot": l, "res": _res(g), "ids": g.Yard.lots.filter(func(q): return q["own"] == me()).map(func(q): return q["id"])}))
+
+
+# что меняет карту двора: постройки, полы и купленная земля
+static func _shape(lot: Dictionary) -> String:
+	return JSON.stringify([lot["blocks"], lot["floors"], lot.get("land", [])])
 
 
 func _res(g) -> Dictionary:
@@ -162,10 +176,10 @@ func _on_state(g, d: Dictionary) -> bool:
 			continue
 		if not old.is_empty():
 			# те же словари: двор, где стоишь, не должен подмениться под ногами
-			var shape := JSON.stringify([old["blocks"], old["floors"]])
+			var shape := _shape(old)
 			old.merge(lot, true)
 			lot = old
-			if g.Yard.here(g) == lot and shape != JSON.stringify([lot["blocks"], lot["floors"]]):
+			if g.Yard.here(g) == lot and shape != _shape(lot):
 				g.Yard.rebuild(g)
 		last[lot["id"]] = JSON.stringify(lot).hash()
 		out.append(lot)
@@ -195,16 +209,40 @@ static func _settle(late: Dictionary, fresh: Dictionary) -> void:
 		a["paid"] = int(fresh["shop"]["paid"])
 
 
+# склад гостя хранит город хозяина
+func _ward(g, res) -> void:
+	if not res is Dictionary:
+		return
+	var r := {}
+	for k in ["wood", "clay", "brick", "stone", "iron"]:
+		r[k] = clampi(int(res.get(k, 0)), 0, 9999)
+	g.Yard.wards[net.friend_name] = r
+
+
+# купили разом одну землю: она у хозяина города, гостю возвращаются деньги и прежний двор
+func _undo(g, id: String) -> void:
+	var q: Dictionary = bought.get(id, {})
+	if q.is_empty():
+		return
+	bought.erase(id)
+	last.erase(id)
+	g.Yard.lots = g.Yard.lots.filter(func(l): return not (l["id"] == id and l["own"] == me()))
+	if q.has("old"):
+		q["old"]["shop"] = q["shop"]
+		g.Yard.lots.append(q["old"])
+		last.erase(q["old"]["id"])
+	g.own_purse += int(q["price"])
+	if g.houses.on and String(g.houses.home.get("id", "")) == id:
+		g.houses.leave(g, Vector2.INF, true)
+	g._say("%s купил эту землю раньше тебя. Монеты вернулись: %d." % [net.friend_name, int(q["price"])], 5.0)
+
+
 # у хозяина: друг прислал свой двор или общий
 func _on_lot(g, d: Dictionary) -> bool:
 	var lot: Dictionary = g.Yard.clean(d.get("lot"))
 	if lot.is_empty():
 		return false
-	if d.get("res") is Dictionary:
-		var r := {}
-		for k in ["wood", "clay", "brick", "stone", "iron"]:
-			r[k] = clampi(int(d["res"].get(k, 0)), 0, 9999)
-		g.Yard.wards[net.friend_name] = r
+	_ward(g, d.get("res"))
 	if d.get("ids") is Array:      # что из своего гость оставил: проданное при переезде уходит
 		g.Yard.lots = g.Yard.lots.filter(func(l): return l["own"] != net.friend_name or l["id"] in d["ids"])
 	var old: Dictionary = g.Yard.lot_of(lot["id"])
@@ -214,13 +252,15 @@ func _on_lot(g, d: Dictionary) -> bool:
 		g.Yard.lots.append(lot)
 		g.Yard.claim(g.houses.doors)
 		g._say("%s купил двор, место «%s»." % [net.friend_name, g.DTEXT[lot["cell"]]["name"]], 5.0)
+	elif old["own"] != net.friend_name and lot["own"] == net.friend_name:
+		op({"op": "taken", "id": lot["id"]})
 	elif old["own"] == net.friend_name or g.Yard.shared:
 		var own: String = old["own"]
 		_settle(lot, old)
-		var shape := JSON.stringify([old["blocks"], old["floors"]])
+		var shape := _shape(old)
 		old.merge(lot, true)
 		old["own"] = own
-		if g.Yard.here(g) == old and shape != JSON.stringify([old["blocks"], old["floors"]]):
+		if g.Yard.here(g) == old and shape != _shape(old):
 			g.Yard.rebuild(g)
 	net.den.save_t = maxf(net.den.save_t, 0.0) if net.den.save_t >= 0.0 else net.den.REST
 	return true
@@ -234,6 +274,15 @@ func _on_op(g, d: Dictionary) -> bool:
 		"cash":            # друг просит выручку: выдаёт только хозяин города
 			if net.role == net.HOST and not lot.is_empty() and (lot["own"] == net.friend_name or g.Yard.shared):
 				op({"op": "paid", "id": lot["id"], "coins": g.Shop.empty_till(lot)})
+			return true
+		"res":
+			if net.role == net.HOST:
+				_ward(g, d.get("res"))
+				net.den.save_t = maxf(net.den.save_t, 0.0) if net.den.save_t >= 0.0 else net.den.REST
+			return true
+		"taken":
+			if net.role == net.GUEST:
+				_undo(g, String(d.get("id", "")))
 			return true
 		"paid":
 			if net.role == net.GUEST:

@@ -107,7 +107,7 @@ func _under(at: Vector2) -> int:
 	for i in n:
 		if _row_box(i).has_point(at):
 			return i + 1
-	for i in 2:
+	for i in (2 if n > 0 else 1):      # на странице клавиш сбрасывать нечего
 		if _foot_box(i).has_point(at):
 			return n + 1 + i
 	return -1
@@ -460,14 +460,20 @@ func unpick() -> void:
 		kept = ""
 
 
-func quit_now() -> void:
+func quit_now(force := false) -> void:
 	unpick()
-	settle()
+	if not force:
+		settle()
 	# с заставки писать нечего: всё уже записано, а простоявшая копия затёрла бы свежую игру
 	if g.hero_name.strip_edges() != "" and not g.mode in ["title", "name", "diff", "settings"]:
 		g.school.quit(g)
 		g._pets_home()
 		g._save()
+	elif g.mode == "title" and g.hero_name.strip_edges() != "" and (g.save_bad or not g.save_broken and not g.tutor.tips.away.is_empty()):
+		g._save()      # та запись не удалась или вернулся из гостей: выученное там тоже его
+	if g.save_bad and not force:
+		question("ИГРА НЕ ЗАПИСАЛАСЬ", "Проверь место на диске. Прежнее сохранение цело, но то, что было после него, пропадёт.", [["ВЫЙТИ БЕЗ ЗАПИСИ", quit_now.bind(true)], ["ОСТАТЬСЯ", Callable()]])
+		return
 	Opt.write()
 	g.net.close()
 	g.get_tree().quit()
@@ -478,7 +484,7 @@ func window_close() -> void:
 	if waiting:
 		return
 	if g.mode != "play" or page == "ask":
-		quit_now()
+		quit_now(page == "ask" and g.save_bad)
 		return
 	page = ""
 	leave(true)
@@ -519,10 +525,19 @@ func new_game(start: Callable) -> void:
 
 # основной файл не читается: сначала предлагаем копию, а не новую игру
 func broken_save(start: Callable) -> void:
+	if g.hero_name.strip_edges() != "":
+		question("СОХРАНЕНИЕ ПОВРЕЖДЕНО", "Прочиталась только часть, остальное пропадёт. Сам файл отложен в save_bad.json. Есть целая копия: %s." % copy_about(), [["ВЕРНУТЬ КОПИЮ", restore_copy], ["ИГРАТЬ С ТЕМ, ЧТО ЕСТЬ", start], ["НАЗАД", Callable()]])
+		return
 	question("СОХРАНЕНИЕ НЕ ЧИТАЕТСЯ", "Оно отложено в save_bad.json. Есть копия: %s." % copy_about(), [["ВЕРНУТЬ КОПИЮ", restore_copy], ["НАЧАТЬ ЗАНОВО", start], ["НАЗАД", Callable()]])
 
 
+# новую игру начали и не успели: прежняя цела, но лежит в копии
+func lone_copy(start: Callable) -> void:
+	question("ЕСТЬ ПРЕЖНЯЯ ИГРА", "Новая игра так и не началась. Прежняя цела: %s." % copy_about(), [["ВЕРНУТЬ ПРЕЖНЮЮ", restore_copy], ["НАЧАТЬ НОВУЮ", start], ["НАЗАД", Callable()]])
+
+
 func restore_copy() -> void:
+	g.tutor.tips.away = {}      # выученное в гостях было у другого вора
 	DirAccess.copy_absolute(_copy_path(), g.save_path)
 	g._restart({})
 
@@ -530,6 +545,7 @@ func restore_copy() -> void:
 # сохранение и копия меняются местами: ничего не пропадает
 func swap() -> void:
 	g._save()
+	g.tutor.tips.away = {}
 	var t: String = g.save_path + ".swap"
 	DirAccess.rename_absolute(g.save_path, t)
 	DirAccess.rename_absolute(_copy_path(), g.save_path)

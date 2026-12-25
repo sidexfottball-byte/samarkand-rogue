@@ -111,7 +111,7 @@ func bounce(t: Dictionary) -> void:
 # один прыжок: у друга он прибавится к его счёту, даже если прыгнули вместе
 func hop(t: Dictionary) -> void:
 	if t["prop"].has("net"):
-		_say(Kind.HOP, t["prop"]["net"], 1)
+		_say(Kind.HOP, t["prop"]["net"], mini(9, t["n"]))
 
 
 func _say(kind: int, a: int, b: int) -> void:
@@ -128,7 +128,7 @@ func on_rope(g, l) -> bool:
 	var kind: int = l.u8()
 	var a: int = l.u32()
 	var b: int = l.u8()
-	if not l.done() or kind > Kind.HOP or b > (9 if kind == Kind.BOUNCE else 1):
+	if not l.done() or kind > Kind.HOP or b > (9 if kind in [Kind.BOUNCE, Kind.HOP] else 1):
 		return false
 	if kind == Kind.CUT:
 		if a >= _count():
@@ -139,7 +139,7 @@ func on_rope(g, l) -> bool:
 	if kind == Kind.BOUNCE or kind == Kind.HOP:
 		for t in g.Tents.list:
 			if t["prop"].get("net", 0) == a:
-				t["n"] = mini(9, maxi(t["n"], b) if kind == Kind.BOUNCE else t["n"] + 1)
+				t["n"] = mini(9, maxi(t["n"] + (1 if kind == Kind.HOP else 0), b))
 				t["hit"] = g.time if kind == Kind.HOP else t["hit"]
 				g.Ropes.wears(g, t["key"], int(t["day"]), t["n"])
 				if t["n"] > g.Tents.MOST:

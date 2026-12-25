@@ -761,7 +761,7 @@ static func pay_tax(g, lot: Dictionary) -> String:
 	var s: Dictionary = lot["shop"]
 	var from: int = mini(int(s["till"]), int(s["due"]))
 	var rest: int = int(s["due"]) - from
-	if g.hero.coins + g.bank < rest:
+	if g_yard().have(g, "coins") < rest:
 		return "Тут не хватает. Долг растёт на треть, помни."
 	s["till"] = int(s["till"]) - from
 	if rest > 0:

@@ -108,8 +108,16 @@ static func throw(g) -> bool:
 		q["crew"].append(e)
 	g._float("Горсть монет", h.pos + Vector2(-56, -110), Color("f4d03f"))
 	g._noise(at, 4.0, false)
-	g.net.acts.tell(g, "sochki", "", at)
+	_tell(g)
 	return true
+
+
+# друг вышел на улицу, а кучка ещё лежит: расскажем и о ней
+static func _tell(g) -> void:
+	for q in heaps:
+		if q["mine"] and not q.has("told") and g.net.seen_by(g) and g.net.ghost.pos.distance_to(g.hero.pos) < g.net.acts.FAR:
+			q["told"] = true
+			g.net.acts.tell(g, "sochki", "", q["pos"])
 
 
 # монеты летят из ладони, прыгают и ложатся. У друга лягут туда же: место решает случай из самой точки
@@ -259,6 +267,7 @@ static func hides(g, a: Vector2, b: Vector2) -> bool:
 # ---------- каждый кадр ----------
 
 static func tick(g, dt: float) -> void:
+	_tell(g)
 	toss = maxf(0.0, toss - dt)
 	wait = maxf(0.0, wait - dt)
 	for k in range(heaps.size() - 1, -1, -1):

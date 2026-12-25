@@ -3,6 +3,7 @@
 #   meet   вход, видят друг друга, места совпали, сохранения целы, хозяин закрыл город, мусор из сети не роняет
 #   things кражи, двери, разбитое, выпавшее, дома     men  стража: погоня, удары, тела, шум
 #   yard   дворы, общие и порознь, чужая лавка днём и ночью, поимка
+#   again  халат и земля разом, гость ушёл и вернулся: всё взятое и уроненное на месте
 #   den    общий сундук и покупки, кошелёк свой, зиндан и спасение     deep, boss  подземелье: ярус, комнаты, дэв, голем
 #   show   движения друга, еда и вещи в его руках
 #   fight  бой друга: серии, супер-удары, выстрелы, пинок, боль
@@ -14,7 +15,7 @@
 # Запуск: bash tools/net_check.sh ПУТЬ_К_GODOT [часть...]    Успех: «NET_CHECK ok».
 cd "$(dirname "$0")/.."
 G="$1"; shift
-PARTS="${*:-meet show fight peace coins things men den yard deep boss hall rope bad cut gone}"
+PARTS="${*:-meet show fight peace coins things men den yard again deep boss hall rope bad cut gone}"
 T=$(mktemp -d); port=${NET_PORT:-27460}; ok=1
 pair() {
   local p=$1 n=$2 d="$T/$1"

@@ -241,7 +241,7 @@ func _guest() -> void:
 	tips.rest = 0.0
 	g.hunger = 20.0
 	_ok("tips_show", await _until(func(): return tips.now == "food", 8.0), [tips.now, g.title_t])
-	g.hero.eat_t = 0.3
+	g.hunger = 30.0
 	_ok("tips_done", await _until(func(): return tips.known.has("food"), 3.0))
 	g.hunger = 90.0
 	g._save()
@@ -1321,3 +1321,115 @@ func _yard_guest() -> void:
 	print("NET_SET дворы ", _yards())
 	g.net.close()
 	await _wait(0.5)
+
+
+# ---------- снова в гостях: что сделано вдвоём, тем и осталось ----------
+
+func _lines() -> Array:
+	var out := _named("line")
+	out.sort_custom(func(a, b): return a["net"] < b["net"])
+	return out
+
+
+func _again_host() -> void:
+	var Y = g.Yard
+	await _wait(1.0)
+	g.hero.pos = _lines()[0]["pos"] + Vector2(0, 40)
+	await _wait(1.0)
+	# один халат на двоих: снимают разом
+	g.Mask.on = true
+	await _wait(0.12)
+	var line: Dictionary = _lines()[0]
+	if not line["taken"]:
+		g.Robe.take(g, line)
+	await _wait(2.0)
+	_ok("MP-02 халат у хозяина", g.Robe.on != "")
+	# одну землю купили разом
+	g.bank = 3000
+	g.own_purse = 3000
+	var d := _yard_door("bazaar")
+	g.Mask.on = false
+	_ok("MP-14 купил", Y._buy(g, d) == "" and Y.lots.size() == 1)
+	await _wait(5.0)
+	_ok("MP-14 земля хозяина", Y.lots.size() == 1 and Y.lots[0]["own"] == "", Y.lots.map(func(l): return l["own"]))
+	# купил соседнюю землю: друг во дворе это видит
+	g.hero.pos = d["at"] + Vector2(0, 20)
+	g.houses.enter(g, d)
+	_ok("друг во дворе", await _until(func(): return g.net.seen_by(g), 20.0))
+	await _wait(1.0)
+	var lot: Dictionary = Y.here(g)
+	lot["land"].append("3,3")
+	Y.rebuild(g)
+	await _wait(3.0)
+	g.houses.leave(g, Vector2.INF, true)
+	# бросил монеты, пока друг в доме
+	await _until(func(): return g.net.ghost_at.get("place", -1) == g.net.Place.HOUSE and g.net.ghost_at["home"] != String(d["id"]).hash() & 0xffffffff, 20.0)
+	g.Sochki._heap(g, g.hero.pos + Vector2(60, 0), true)
+	g.Sochki.heaps[-1]["idle"] = -99.0
+	# булава на земле
+	g.hero.weapon = {"id": "mace", "dur": 7, "max": 10, "src": ""}
+	g.hero.holster = false
+	g.hero.blade_on = ""
+	g._drop_active_weapon()
+	_ok("гость ушёл", await _until(func(): return not g.net.there, 40.0))
+	_ok("MP-07 склад друга", int(Y.wards.get("Тимур", {}).get("wood", 0)) == 3 and int(Y.wards["Тимур"]["iron"]) == 2, Y.wards)
+	_ok("MP-05 верёвка пуста", _lines()[1]["taken"])
+	_ok("гость снова", await _until(func(): return g.net.with_friend(), 60.0))
+	await _wait(6.0)
+
+
+func _again_guest() -> void:
+	var Y = g.Yard
+	g.hero.pos = _lines()[0]["pos"] + Vector2(20, 40)
+	_ok("MP-11 платок друга", await _until(func(): return g.net.ghost_at.get("mask", false), 20.0) and not g.Mask.on)
+	print("снял ", _lines()[0]["taken"])
+	if not _lines()[0]["taken"]:
+		g.Robe.take(g, _lines()[0])
+	await _wait(2.0)
+	_ok("MP-02 у гостя нет", g.Robe.on == "" and _lines()[0]["taken"], g.Robe.on)
+	g.own_purse = 3000
+	g.hero.coins = 0
+	await _until(func(): return not g.net.ghost_at.get("mask", true), 20.0)
+	Y._buy(g, _yard_door("bazaar"))
+	_ok("MP-14 монеты назад", await _until(func(): return g.own_purse == 3000 and Y.lots.size() == 1 and Y.lots[0]["own"] == "", 8.0), [g.own_purse, Y.lots.map(func(l): return l["own"])])
+	var d := _yard_door("bazaar")
+	g.hero.pos = d["at"] + Vector2(0, 20)
+	g.houses.enter(g, d)
+	var lot: Dictionary = Y.here(g)
+	_ok("MP-08 земля куплена", await _until(func(): return "3,3" in Y.here(g).get("land", []), 15.0), lot.get("land"))
+	await _wait(0.5)
+	var open := 0      # новый кусок пуст: ходить можно по всему
+	for q in Y.Land.cells({"land": ["3,3"]}):
+		if g.lvl.is_floor((Y.org(g) + q).x, (Y.org(g) + q).y):
+			open += 1
+	_ok("MP-08 проходима", open > 20, open)
+	g.houses.leave(g, Vector2.INF, true)
+	# материал носил, а земли ещё нет
+	Y.res["wood"] = 3
+	g.smithy.iron = 2
+	g.hero.pos = _lines()[1]["pos"] + Vector2(0, 40)
+	await _wait(1.0)
+	g.Robe.take(g, _lines()[1])
+	await _wait(1.0)
+	var home: Dictionary = g.houses.doors.filter(func(q): return q["kind"] == "poor" and q["cell"] == d["cell"])[0]
+	g.hero.pos = home["at"] + Vector2(0, 20)
+	g.houses.enter(g, home)
+	await _wait(4.0)
+	g.houses.leave(g, Vector2.INF, true)
+	g.hero.pos = d["at"] + Vector2(0, 30)
+	_ok("MP-10 кучка видна", await _until(func(): return not g.Sochki.heaps.is_empty(), 5.0), g.net.seen_by(g))
+	await _wait(1.0)
+	var was: int = g.get_instance_id()
+	g._return_to_title_from_pause()
+	await _boot(was)
+	was = g.get_instance_id()
+	g.net.join("127.0.0.1", g.net.port, "Рустам")
+	await _boot(was)
+	Y = g.Yard
+	_ok("снова в городе", await _until(func(): return g.net.with_friend(), 20.0))
+	g.god = true
+	_ok("MP-07 материал цел", await _until(func(): return int(Y.res["wood"]) == 3 and g.smithy.iron == 2, 8.0), [Y.res, g.smithy.iron])
+	_ok("MP-05 верёвки пусты", await _until(func(): return _lines()[0]["taken"] and _lines()[1]["taken"], 5.0), _lines().map(func(p): return p["taken"]))
+	g.hero.pos = g.net.ghost.pos
+	_ok("MP-05 булава видна", await _until(func(): return not _fallen().is_empty(), 5.0))
+	await _wait(1.0)

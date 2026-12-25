@@ -143,6 +143,7 @@ func _go() -> void:
 	await _exits()
 	await _search()
 	await _fresh()
+	await _faults()
 	print("MENU_RESULT %s %s" % [bad.is_empty(), bad])
 	quit(0 if bad.is_empty() else 1)
 
@@ -372,3 +373,78 @@ func _fresh() -> void:
 	await _key(KEY_ENTER)
 	await _boot()
 	_ok("swapped", g.mode == "title" and g.hero_name == "Рустам" and g.bank == 120 and _read(OLD).get("name") == "Тимур", [g.mode, g.hero_name, _read(OLD).get("name")])
+
+
+# порча файла, полный диск и вторая копия игры
+func _faults() -> void:
+	var DIR := ProjectSettings.globalize_path("user://")
+	# PERSIST-06: писать некуда
+	await _key(KEY_ENTER)
+	await _until(func(): return g.mode == "lair", 4.0)
+	g.scene = null
+	DirAccess.make_dir_absolute(DIR + "save.json.new")
+	g.bank = 71
+	g._save()
+	g._lair_say("Куплено: мягкие ичиги.")
+	_ok("fail_told", g.save_bad and g.lair_msg == g.SAVE_FAIL, g.lair_msg)
+	g._return_to_title_from_pause()
+	await _wait(0.4)
+	_ok("fail_title", g.menu.page == "ask" and g.mode == "title", g.menu.page)
+	await _pic("13_ne_zapisalos")
+	await _key(KEY_ENTER)
+	g.menu.quit_now()
+	_ok("fail_quit", g.menu.page == "ask" and int(_read(SAVE).get("bank", 0)) == 120, _read(SAVE).get("bank"))
+	await _wait(0.8)
+	await _key(KEY_ESCAPE)
+	DirAccess.remove_absolute(DIR + "save.json.new")
+	g._save()
+	_ok("fail_over", not g.save_bad and int(_read(SAVE).get("bank", 0)) == 71, _read(SAVE).get("bank"))
+	# PERSIST-07: испорчен один пёс
+	var d := _read(SAVE)
+	d["pen"] = [{"kind": "dog", "lv": {}}]
+	_put(d)
+	await _again()
+	await _key(KEY_ENTER)
+	await _wait(0.8)
+	_ok("part_asks", g.save_broken and g.menu.page == "ask" and g.mode == "title" and _read(OLD).get("name") == "Тимур", [g.save_broken, g.menu.page])
+	await _pic("14_chast")
+	await _key(KEY_UP, 2)
+	await _key(KEY_ENTER)
+	await _boot()
+	_ok("part_back", g.hero_name == "Тимур" and not g.save_broken, g.hero_name)
+	# PERSIST-04: есть только копия
+	DirAccess.remove_absolute(DIR + "save.json")
+	await _again()
+	_ok("lone", g.hero_name == "", g.hero_name)
+	await _key(KEY_ENTER)
+	await _wait(0.8)
+	_ok("lone_asks", g.menu.page == "ask" and g.mode == "title", g.menu.page)
+	await _pic("15_prezhnyaya")
+	await _key(KEY_UP, 2)
+	await _key(KEY_ENTER)
+	await _boot()
+	_ok("lone_back", g.hero_name == "Тимур", g.hero_name)
+	# PERSIST-09: выученное в гостях
+	g.tutor.tips.away = {"food": true}
+	g.tutor.tips.restore({"known": []}, true)
+	g._save()
+	_ok("tip_saved", "food" in _read(SAVE)["tutor"]["tips"]["known"])
+	g.menu.restore_copy()
+	_ok("tip_own", g.tutor.tips.away.is_empty())
+	await _boot()
+	# PERSIST-08: вторая копия ничего не меняла
+	Opt.saves = true
+	Opt.v["music"] = 70
+	Opt.write()
+	var f := FileAccess.open(Opt.PATH, FileAccess.WRITE)
+	f.store_string(JSON.stringify({"music": 45, "sounds": 30}))
+	f.close()
+	Opt.write()
+	_ok("opt_kept", int(_read(Opt.PATH)["music"]) == 45, _read(Opt.PATH))
+	Opt.v["master"] = 50
+	Opt.write()
+	_ok("opt_mix", int(_read(Opt.PATH)["music"]) == 45 and int(_read(Opt.PATH)["master"]) == 50 and int(_read(Opt.PATH)["sounds"]) == 30, _read(Opt.PATH))
+	Opt.saves = false
+	# PERSIST-10
+	g.menu.tab = Opt.PAGES.size() - 1
+	_ok("hidden_button", g.menu._under(g.menu._foot_box(1).get_center()) == -1 and g.menu._under(g.menu._foot_box(0).get_center()) == 1)

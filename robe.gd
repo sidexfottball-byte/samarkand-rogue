@@ -115,6 +115,7 @@ static func take(g, p: Dictionary) -> void:
 		g._say("Поверх формы халат не налезет.", 3.0)
 		return
 	p["taken"] = true
+	p["mine_t"] = g.time
 	if p.has("wear"):
 		g.Ropes.wears(g, p["wear"], int(p["day"]), 1)
 	if on != "":
@@ -150,6 +151,16 @@ static func _drop(g, id: String, at: Vector2) -> void:
 		if k >= 1.0:
 			g.Pix.shadow(c, q["pos"] + Vector2(0, -4), 24.0, 0.3)
 		Art.put(c, Art.heap(id), q["pos"] + Vector2(0, -h))
+
+
+# сняли разом с другом: халат один, и он у хозяина города
+static func lost(g, p: Dictionary) -> void:
+	if on != p.get("ink", "") or g.time - float(p.get("mine_t", -99.0)) > 3.0:
+		return
+	on = ""
+	knows = []
+	owner = null
+	g._say("%s снял этот халат раньше тебя." % g.net.friend_name, 3.0)
 
 
 # надел форму: халат долой, две личины разом не носят
