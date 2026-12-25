@@ -527,7 +527,7 @@ static func box_kind(n: int, rich: int) -> String:
 
 static func chest(g, x: float, y: float, label: String, value: int, rich: int, r = null) -> Dictionary:
 	var n: int = g.deep.floor_n
-	var kind := box_kind(n, rich) if r != null else ("chest_iron" if n >= 2 and randf() < 0.5 else "chest")
+	var kind := box_kind(n, rich) if r != null or rich > 2 else ("chest_iron" if n >= 2 and randf() < 0.5 else "chest")
 	var p: Dictionary
 	match kind:
 		"chest_iron":
