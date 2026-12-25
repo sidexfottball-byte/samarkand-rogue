@@ -155,8 +155,13 @@ func finish(g, skipped: bool) -> void:
 	g._save()
 	if skipped:
 		g._lair_say("Уроки пропущены. Повторить можно у чучела в зале.")
-	elif g.scene == null:
-		g._story_play("school_done")
+	else:
+		# ролика тут нет: сразу домой, наряд вора и слово Салима остались
+		if not g._story_seen("school_done"):
+			g.story["seen"].append("school_done")
+			g.dress.after(g, "school_done")
+		g._lair_say("Ходжа Салим: больше мне учить тебя нечему. Живи в моём старом погребе, краденое неси ко мне.")
+		g._save()
 
 
 # вышел в главное меню посреди урока: вернёмся к началу в другой раз
@@ -628,6 +633,9 @@ func fail(g, why: String) -> void:
 	g._update_cam(1.0)
 
 
+const SKIP := Rect2(505, 104, 270, 36)      # кнопка «Пропустить обучение», под словами Салима
+
+
 func update(g, dt: float) -> void:
 	if g.lvl == null or g.lvl.key != "school" or g.mode != "play":
 		return
@@ -635,7 +643,7 @@ func update(g, dt: float) -> void:
 	t += dt
 	said_t += dt
 	fade = maxf(0.0, fade - dt * 1.6)
-	if active and g.live and g._jp(KEY_BACKSPACE):
+	if active and g.live and (g._jp(KEY_BACKSPACE) or g.pause.open == "" and g.tutor.pressed(g, SKIP)):
 		finish(g, true)
 		return
 	var h = g.hero
@@ -1132,7 +1140,7 @@ func draw_hud(g, c) -> void:
 			var at := Vector2(r.position.x + 92 + i * 15, r.end.y - 12)
 			Frame.star(c, at, 4.5, Color("eabf86") if i <= room() else Color("50606a"), Color("8ed3c7") if i < room() else (Color("fff0d4") if i == room() else Color("22333a")))
 		c.draw_string(f, Vector2(r.position.x + 191, r.end.y - 7), ROOM_NAMES[room()], HORIZONTAL_ALIGNMENT_LEFT, -1, 13, Color("eabf86"))
-		c.draw_string(f, Vector2(r.position.x, r.end.y - 7), "Backspace — пропустить", HORIZONTAL_ALIGNMENT_RIGHT, w - 14.0, 12, Color(1, 1, 1, 0.5))
+		g.tutor.button(g, c, SKIP)
 		if room() == 1:
 			# на что смотреть внизу слева: свет или шум
 			var y := 654.0 if id() == "light" else 679.0

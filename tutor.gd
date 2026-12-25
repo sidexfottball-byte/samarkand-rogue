@@ -111,7 +111,7 @@ func update(g, dt: float) -> void:
 	var id := current(g)
 	if id == "":
 		return
-	if g._jp(KEY_BACKSPACE):
+	if g._jp(KEY_BACKSPACE) or pressed(g, skip_rect(g)):
 		finish(g)
 		if g.mode == "lair":
 			g._lair_say("Обучение пропущено.")
@@ -146,6 +146,29 @@ func update(g, dt: float) -> void:
 				_next(g)
 
 
+# ---------- кнопка «Пропустить обучение» ----------
+
+func skip_rect(g) -> Rect2:
+	return Rect2(505, 546, 270, 36) if g.mode == "lair" else Rect2(505, 82, 270, 36)
+
+
+func _over(g, r: Rect2) -> bool:
+	return r.has_point(g.get_viewport().get_mouse_position())
+
+
+func pressed(g, r: Rect2) -> bool:
+	return g.live and g.inp["left_click"] and _over(g, r)
+
+
+func button(g, c, r: Rect2) -> void:
+	var f := ThemeDB.fallback_font
+	var on := _over(g, r)
+	c.draw_rect(r, Color("20192c"))
+	c.draw_rect(r.grow(-2.0), Color("f3e2bd") if on else Color("c98a3a"))
+	c.draw_rect(Rect2(r.position + Vector2(2, 2), Vector2(r.size.x - 4.0, 3)), Color("fff8e4") if on else Color("eabf86"))
+	c.draw_string(f, r.position + Vector2(0, 24), "Пропустить обучение", HORIZONTAL_ALIGNMENT_CENTER, r.size.x, 18, Color("2a1c2e"))
+
+
 func draw(g, c) -> void:
 	tips.draw(g, c)
 	if current(g) == "" or (g.mode == "play" and (g.hero.trade != null or g.title_t > 0.0)):
@@ -161,7 +184,7 @@ func draw(g, c) -> void:
 	# после уроков Ходжи Салима остаётся три подсказки: вещь, лестница, цель
 	var at: int = [0, 1, 2, 3, 3, 3, 3][step] if schooled else step + 1
 	c.draw_string(f, r.position + Vector2(16, 22), "Обучение  %d/%d" % [maxi(1, at), 3 if schooled else STEPS.size()], HORIZONTAL_ALIGNMENT_LEFT, -1, 14, Color("86e5d1"))
-	c.draw_string(f, r.position + Vector2(0, 22), "Backspace — пропустить", HORIZONTAL_ALIGNMENT_RIGHT, r.size.x - 16.0, 13, Color(1, 1, 1, 0.55))
+	button(g, c, skip_rect(g))
 	# длинная подсказка мельчает, но не обрезается
 	var size := 18
 	while size > 12 and f.get_string_size(text(g), HORIZONTAL_ALIGNMENT_LEFT, -1, size).x > r.size.x - 32.0:

@@ -370,7 +370,7 @@ static func run(game) -> Array:
 	if s.active:
 		_press("interact")
 	done = not s.active and g.mode == "lair" and g.tutor.schooled
-	ok = _step("graduate", done and g.scene != null and g.scene["id"] == "school_done") and ok
+	ok = _step("graduate", done and g.scene == null and g.story_video == null and g._story_seen("school_done")) and ok
 	# вещи, деньги и часы игрока вернулись
 	ok = _step("kept", g.bank == 77 and g.bank == bank0 and g.kit == "sabre" and "sabre" in g.kits_own and g.hunger == 41.0 and absf(g.clock - 500.0) < 1.0 and g.stock_inv.size() == 1) and ok
 	ok = _step("clean", not g.Ropes.by.has(s.CORD) and not s.tent in g.Tents.list and stray in g.Tents.list and g.Robe.on == "" and g.Sochki.heaps.is_empty()) and ok
