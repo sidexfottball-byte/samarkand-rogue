@@ -816,7 +816,7 @@ static func _draw_block(g, c: CanvasItem, p: Dictionary) -> void:
 	else:
 		var side := id == "fence" and _side(lot, p["block"])
 		if not id in ["cellar", "bed", "kovyor", "arable", "water"] and not side:
-			Pix.shadow(c, at + Vector2(0, -4), 24.0 if not id in ["stable", "trough"] else 40.0, 0.4)
+			Pix.shadow(c, at + Vector2(0, -4), 24.0 if not id in ["stable", "trough", "byre"] else 40.0, 0.4)
 		if side:
 			B.spr(c, "fence_side", at + Vector2(0, 7), mod)
 		elif not Stead.OWN.has(id):
@@ -963,7 +963,7 @@ static func draw_hud(g, c: CanvasItem, f: Font) -> void:
 		var on := i == pick % list.size()
 		c.draw_rect(box, Color(0.94, 0.79, 0.46, 0.25) if on else Color(0, 0, 0, 0.25))
 		c.draw_rect(box, Color("e6b84e") if on else Color(1, 1, 1, 0.18), false, 2.0 if on else 1.0)
-		var pic: String = {"room": "face:clay_wall", "shop": "counter", "house": "face:brick_wall", "yard": "fence", "door": "door:shut", "smithy": "horn", "kitchen": "kazan", "garden": "bed", "pen": "trough", "field": "arable", "pond": "water", "hands": "cot"}.get(id, id)
+		var pic: String = {"room": "face:clay_wall", "shop": "counter", "house": "face:brick_wall", "yard": "fence", "door": "door:shut", "smithy": "horn", "kitchen": "kazan", "garden": "bed", "pen": "trough", "byre": "trough", "field": "arable", "pond": "water", "hands": "cot"}.get(id, id)
 		if B.FLOORS.has(id):
 			pic = "floor:" + id
 		elif B.LIST.has(id) and pic.ends_with("_wall"):

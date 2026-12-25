@@ -30,8 +30,9 @@ const LIST := {
 	"pond": {"name": "Хауз", "gives": "Пруд сам поит грядки и лозу вокруг, и пить из него можно.", "at": Vector2i(-1, 5), "after": "garden", "coins": 150, "need": {"stone": 14}, "mins": 3, "more": [], "land": ["1,2", "1,3"]},
 	"field": {"name": "Поле пшеницы", "gives": "Пятнадцать клеток пшеницы: своя мука на лепёшки и самсу.", "at": Vector2i(20, 2), "after": "garden", "coins": 120, "need": {"wood": 8, "clay": 4}, "mins": 3, "more": [], "land": ["3,2", "3,3"]},
 	"hands": {"name": "Дом работника", "gives": "Дехканин сам поливает, собирает урожай и сеет снова. 5 монет в день.", "at": Vector2i(30, 8), "after": "garden", "coins": 150, "need": {"wood": 10, "clay": 12}, "mins": 4, "more": [], "land": ["3,3", "4,3"]},
+	"byre": {"name": "Хлев", "gives": "Загон на восемь голов: корова, козы, овцы и куры дают молоко, шерсть и яйца. Скотину продают на Базаре.", "at": Vector2i(28, 0), "after": "garden", "coins": 100, "need": {"wood": 14, "clay": 4}, "mins": 3, "more": [], "land": ["3,3", "4,3", "4,2"]},
 }
-const FARM := ["garden", "orchard", "vines", "pond", "field", "hands"]
+const FARM := ["garden", "orchard", "byre", "vines", "pond", "field", "hands"]
 # откуда материал: что сделать, где это на карте (место, клетка)
 const FROM := {
 	"wood": ["Руби тополя в кишлаке у реки", "village", Vector2(27, 36), "Тополя"],
@@ -154,7 +155,7 @@ static func page(g, lot: Dictionary) -> Dictionary:
 		if farm.size() == 1 or not has(lot, "garden"):
 			opts.append(_row(g, lot, farm[0]))
 		elif not farm.is_empty():
-			opts.append({"t": "Хозяйство: сад, лоза, хауз, поле, работник" if farm.size() == 5 else "Хозяйство", "sub": "ещё %d" % farm.size(), "act": func(): return _farm(g, lot)})
+			opts.append({"t": "Хозяйство: сад, хлев, лоза, хауз, поле" if farm.size() == 6 else "Хозяйство", "sub": "ещё %d" % farm.size(), "act": func(): return _farm(g, lot)})
 		if opts.is_empty():
 			line = "Всё, что я умею, на твоей земле уже стоит. Лучше в Самарканде не найдёшь."
 	var hurt := broken(lot)

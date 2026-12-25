@@ -16,7 +16,8 @@ const RECIPES := {"plov": {"need": {"ris": 1, "oil": 1, "gosht": 1, "sabzi": 1, 
 	"shurpa": {"need": {"gosht": 1, "sabzi": 1, "piyoz": 1}, "count": 2, "name": "шурпу"}, "lagman": {"need": {"un": 1, "gosht": 1, "oil": 1, "piyoz": 1}, "count": 2, "name": "лагман"},
 	"manty": {"need": {"un": 1, "gosht": 1, "piyoz": 2}, "count": 3, "name": "манты"}, "shashlik": {"need": {"gosht": 2, "piyoz": 1}, "count": 3, "name": "шашлык"},
 	"baliq": {"need": {"fish": 1, "oil": 1}, "count": 2, "name": "рыбу"},
-	"kompot": {"need": {"meva": 3}, "count": 2, "name": "компот"}, "qsamsa": {"need": {"un": 1, "qovoq": 1, "piyoz": 1}, "count": 3, "name": "самсу с тыквой"}}
+	"kompot": {"need": {"meva": 3}, "count": 2, "name": "компот"}, "qsamsa": {"need": {"un": 1, "qovoq": 1, "piyoz": 1}, "count": 3, "name": "самсу с тыквой"},
+	"shirguruch": {"need": {"ris": 1, "sut": 2}, "count": 2, "name": "ширгуруч"}, "barak": {"need": {"un": 1, "tuxum": 2, "oil": 1}, "count": 3, "name": "тухум-барак"}}
 const Pets := preload("res://pets.gd")
 const Mob := preload("res://mob3d.gd")
 var pet_pick := 0

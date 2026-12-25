@@ -325,6 +325,15 @@ func _step(line: String) -> void:
 		"basket":      # basket — корзины со своего огорода в запасы
 			for id in g.Garden.ORDER + ["olma", "orik", "gilos"]:
 				g.pantry.append({"id": id, "day": g.day_n})
+		"herd":      # herd вид,вид,… [ready|hungry] — скотина в свой хлев
+			g.Herd.own = []
+			for id in w[1].split(","):
+				g.Herd.own.append({"kind": id, "fed": g.day_n - (1 if w.size() > 2 and w[2] == "hungry" else 0), "n": 0, "ready": w.size() > 2 and w[2] == "ready"})
+		"beast":      # beast номер dx,dy — встать у своей скотины
+			var spot: Dictionary = g.Herd.live[int(w[1])]
+			spot["walk"] = false
+			spot["t"] = 4.0
+			g.hero.pos = spot["pos"] + _v(w[2])
 		"farm":      # farm — всходы, звери, трофеи и продукты на своём участке
 			var lot: Dictionary = g.Yard.here(g)
 			var i := 0

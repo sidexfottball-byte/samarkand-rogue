@@ -73,11 +73,12 @@ static func buy(g, lot: Dictionary, name: String) -> bool:
 static func objects(g, lot: Dictionary, out: Array) -> void:
 	for k in lot["blocks"]:
 		var id: String = lot["blocks"][k][0]
-		if not id in ["vine", "arable", "water", "orch"] or not g.Yard.whole(lot, k):
+		if not id in ["vine", "arable", "water", "orch", "byre"] or not g.Yard.whole(lot, k):
 			continue
 		var at: Vector2 = g.Yard.foot(g, g.Yard.cell(k)) - Vector2(0, 14)
 		match id:
 			"vine": out.append(_vine(g, lot, k, at))
+			"byre": g.Herd.objects(g, lot, k, at, out)
 			"arable": out.append(_field(g, lot, k, at))
 			"orch":
 				var tree: Dictionary = g.Orchard.object(g, lot, k, at)
@@ -298,4 +299,5 @@ static func draw_on(g, c: CanvasItem, lot: Dictionary, k: String, at: Vector2, i
 			var side := func(d: Vector2i) -> bool: return lot["blocks"].get("%d,%d" % [_part(k).x + d.x, _part(k).y + d.y], ["", 0])[0] == "water"
 			Art.water(c, at, [side.call(Vector2i.UP), side.call(Vector2i.RIGHT), side.call(Vector2i.DOWN), side.call(Vector2i.LEFT)], g.time, _part(k))
 		"orch": g.Orchard.draw_lot(g, c, lot, k, at)
+		"byre": g.Yard.B.spr(c, "byre", at, Color.WHITE)
 		"cot": Art.cot(c, at)

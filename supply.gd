@@ -19,7 +19,8 @@ const WHY := {
 	"sabzi": "Плов и шурпа. Корзина в лавке",
 	"piyoz": "Все блюда на кухне. Корзина в лавке",
 	"qovun": "Сытость и вода. Корзина в лавке",
-	"poliz": "Арбуз поит, тыква в самсу. Корзины в лавке",
+	"poliz": "Дыня и арбуз поят, тыква в самсу. Корзины в лавке",
+	"chorva": "Молоко и яйца на кухню, шерсть в лавку",
 	"turp": "Растёт быстро. Корзина в лавке",
 	"tarvuz": "Напоит и накормит. Корзина в лавке самая дорогая",
 	"qovoq": "Самса с тыквой. Лежит дольше всего",
@@ -27,12 +28,12 @@ const WHY := {
 	"un": "Самса, манты и лагман",
 	"meva": "Сытость и вода. Корзины в лавке, из дерева доски"}
 const PLACE := {"wood": "Тополя в махалле", "clay": "Берег, мастера", "brick": "Печь, мастера", "stone": "Старое кладбище", "iron": "Подземелье",
-	"sabzi": "Грядка или Базар", "piyoz": "Грядка или Базар", "qovun": "Грядка", "poliz": "Грядка", "uzum": "Своя лоза", "un": "Своё поле или Базар", "meva": "Город и свой сад"}
-const NAME := {"sabzi": "Морковь", "piyoz": "Лук", "qovun": "Дыня", "poliz": "Бахча", "uzum": "Виноград", "un": "Мука", "meva": "Фрукты"}
-const PIC := {"sabzi": "sabzi", "piyoz": "piyoz", "qovun": "melon", "poliz": "b_tarvuz", "uzum": "grapes", "meva": "b_olma"}
-const BUILD := {"sabzi": "garden", "piyoz": "garden", "qovun": "garden", "poliz": "garden", "uzum": "vines", "un": "field"}
+	"sabzi": "Грядка или Базар", "piyoz": "Грядка или Базар", "poliz": "Грядка", "chorva": "Хлев", "uzum": "Своя лоза", "un": "Своё поле или Базар", "meva": "Город и свой сад"}
+const NAME := {"sabzi": "Морковь", "piyoz": "Лук", "poliz": "Бахча", "chorva": "Скотина", "uzum": "Виноград", "un": "Мука", "meva": "Фрукты"}
+const PIC := {"sabzi": "sabzi", "piyoz": "piyoz", "poliz": "b_tarvuz", "chorva": "b_tuxum", "uzum": "grapes", "meva": "b_olma"}
+const BUILD := {"sabzi": "garden", "piyoz": "garden", "poliz": "garden", "uzum": "vines", "un": "field", "chorva": "byre"}
 # урожай на своём прилавке: вид → товар
-const GOOD := {"sabzi": "h_sabzi", "piyoz": "h_piyoz", "qovun": "h_qovun", "turp": "h_turp", "tarvuz": "h_tarvuz", "qovoq": "h_qovoq", "uzum": "h_uzum", "olma": "h_olma", "orik": "h_orik", "gilos": "h_gilos", "shaftoli": "h_shaftoli", "anor": "h_anor", "tut": "h_tut"}
+const GOOD := {"sabzi": "h_sabzi", "piyoz": "h_piyoz", "qovun": "h_qovun", "turp": "h_turp", "tarvuz": "h_tarvuz", "qovoq": "h_qovoq", "sut": "h_sut", "tuxum": "h_tuxum", "jun": "h_jun", "uzum": "h_uzum", "olma": "h_olma", "orik": "h_orik", "gilos": "h_gilos", "shaftoli": "h_shaftoli", "anor": "h_anor", "tut": "h_tut"}
 const LIST := [
 	{"id": "farm:dig", "text": "Добудь материал: сруби тополь", "pay": 20},
 	{"id": "farm:land", "text": "Купи землю с лавкой: на ней будет огород", "pay": 30},
@@ -76,7 +77,9 @@ static func have(g, id: String) -> int:
 	if id == "meva":
 		return g.pantry.filter(func(it): return it["id"] in g.Orchard.TREES).size()
 	if id == "poliz":
-		return g.pantry.filter(func(it): return it["id"] in ["turp", "tarvuz", "qovoq"]).size()
+		return g.pantry.filter(func(it): return it["id"] in ["turp", "qovun", "tarvuz", "qovoq"]).size()
+	if id == "chorva":
+		return g.pantry.filter(func(it): return it["id"] in ["sut", "tuxum", "jun"]).size()
 	if id in RES:
 		return g.Yard.have(g, id) + (int(g.smithy.bag) if id == "iron" else int(g.Yard.bag.get(id, 0)))
 	return g.den.have(g, id) if g.INGREDIENTS.has(id) else g.pantry.filter(func(it): return it["id"] == id).size()
@@ -221,7 +224,8 @@ static func line(g) -> String:
 		words.append("полей %d" % n["dry"])
 	if n["rot"] > 0:
 		words.append("выкопай гниль %d" % n["rot"])
-	return "" if words.is_empty() else "Огород: " + ", ".join(words)
+	var beasts: Array = g.Herd.line(g)
+	return "" if words.is_empty() and beasts.is_empty() else ("Огород: " if beasts.is_empty() else "Хозяйство: ") + ", ".join(words + beasts)
 
 
 # за огородом смотрит дехканин: напоминать вору незачем

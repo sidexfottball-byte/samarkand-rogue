@@ -7,8 +7,8 @@ const Tool := preload("res://orchard_art.gd")
 const ORDER := ["sabzi", "piyoz", "turp", "qovun", "tarvuz", "qovoq"]
 const MELONS := ["qovun", "tarvuz", "qovoq"]       # бахча: одна большая плеть на грядку
 const HE := ["piyoz", "tarvuz"]                    # «созрел», а не «созрела»
-const ACTS := {"посадить": "sow", "посеять": "sow", "полить": "water", "собрать": "reap", "сжать": "reap", "выкопать": "hoe"}
-const TIME := {"sow": 0.95, "water": 1.0, "reap": 0.6, "hoe": 0.46}
+const ACTS := {"посадить": "sow", "посеять": "sow", "полить": "water", "собрать": "reap", "сжать": "reap", "подоить": "milk", "остричь": "shear", "задать": "feed", "выкопать": "hoe"}
+const TIME := {"sow": 0.95, "water": 1.0, "reap": 0.6, "milk": 1.2, "shear": 0.9, "feed": 0.55, "hoe": 0.46}
 const HIT := 0.24
 const GLAZE := Color("2f8f9a")
 
@@ -67,7 +67,7 @@ static func same(g, have: String, need: String) -> bool:
 # ---------- дело ----------
 
 static func act_of(o: Dictionary) -> String:
-	return ACTS.get(String(o.get("verb", "")).get_slice(" ", 0).trim_suffix(":"), "") if o["kind"] in ["bed_plot", "field", "vine", "tree", "hole"] else ""
+	return ACTS.get(String(o.get("verb", "")).get_slice(" ", 0).trim_suffix(":"), "") if o["kind"] in ["bed_plot", "field", "vine", "tree", "hole", "herd", "byre"] else ""
 
 
 # что полетит в корзину
@@ -108,10 +108,13 @@ static func show(g, lot: Dictionary, how: String, at: Vector2, crop: String) -> 
 		h.pos = to
 	h.face = 0.0 if side < 0.0 else PI
 	h.ride = {"how": "bed", "act": how, "t": 0.0, "at": at, "side": side, "crop": crop, "hit": false}
-	if how == "reap":
-		for i in 5 if crop != "" else 0:
+	if how == "reap" and crop != "":
+		for i in 5:
 			g.Orchard.fly.append({"id": crop, "from": at + Vector2(randf_range(-18, 18), randf_range(-22, -4)), "t": -0.18 - i * 0.07})
 		g._sfx("rustle", null, 0.0)
+	elif how == "shear":
+		for i in 6:
+			g.Orchard.fly.append({"id": "jun", "from": at + Vector2(randf_range(-20, 20), randf_range(-34, -14)), "t": -0.3 - i * 0.12})
 	elif how == "water":
 		g._sfx("splash", null, -8.0)
 
@@ -156,18 +159,37 @@ static func draw_hero(g) -> bool:
 		var down := clampf((t - HIT) / 0.22, 0.0, 1.0)
 		frame = int(up * 4.99) if t < HIT * 0.86 else int(lerpf(7.0, 5.0, down))
 		ang = lerpf(-0.6, -2.3, smoothstep(0.0, 0.7, up)) if t < HIT * 0.86 else lerpf(0.75, 0.2, down)
+	elif how == "milk":
+		move = "dig"
+		frame = [1, 2, 1, 2][int(t * 7.0) % 4]
 	elif how == "reap":
 		move = "dig"
 		frame = clampi(int(t / TIME[how] * 4.0), 0, 3)
 	else:
 		move = "steal"
-		frame = clampi(int(t * 9.0), 0, 2) if how == "water" else [1, 2, 1, 2][int((t - 0.46) * 8.0) % 4]
+		frame = clampi(int(t * 9.0), 0, 2) if how == "water" else [1, 2, 1, 2][int(maxf(0.0, t - (0.46 if how == "sow" else 0.0)) * 8.0) % 4]
 	Pix.shadow(g.world, h.pos + Vector2(0, -3), 22.0, 0.45)
 	g.hero_look = [style, move, frame, h.face]
 	g._spr_rig(style, h.face, move, frame, h.pos)
 	var hand: Vector2 = g._hand(style, move, frame, h.face, h.pos)
 	if hoe:
 		Tool.tool(g.world, "hoe", hand, ang, side)
+	elif how == "milk":      # ведро под выменем, две белые струйки
+		var o: Vector2 = h.pos + Vector2(side * 26.0, -2)
+		g.world.draw_texture_rect(_t("pail", _pail), Rect2(o + Vector2(-14, -22), Vector2(28, 24)), false)
+		for k in 2:
+			if int(t * 7.0) % 2 == k:
+				g.world.draw_line(o + Vector2(-4 + k * 8, -34), o + Vector2(-2 + k * 4, -19), Color("fffdf4"), 2.0)
+	elif how == "shear":
+		var open := 5.0 if int(t * 10.0) % 2 else 1.5
+		for k in [-1.0, 1.0]:
+			g.world.draw_line(hand, hand + Vector2(side * 17.0, k * open), Color("2a2430"), 5.0)
+			g.world.draw_line(hand, hand + Vector2(side * 16.0, k * open), Color("c4ceda"), 2.5)
+		Pix.fist(g.world, hand, Color("e6a16c"))
+	elif how == "feed":
+		for k in 4:
+			g.world.draw_line(hand + Vector2(side * (k * 3.0 - 6.0), 3), hand + Vector2(side * (k * 5.0 - 4.0), -12 - k % 2 * 3), Color("e0bc54"), 2.0)
+		Pix.fist(g.world, hand, Color("e6a16c"))
 	elif how == "water":
 		_jug(g.world, hand, side, smoothstep(0.15, 0.4, t) - smoothstep(0.85, 1.0, t))
 	return true
@@ -200,6 +222,18 @@ static func _jug_art() -> Image:
 	F.box(i, 7, 19, 7, 2, F.tone(cu, -0.36))
 	F.line(i, Vector2(16, 13), Vector2(20, 7), 2, F.tone(cu, -0.08))
 	F.line(i, Vector2(20, 7), Vector2(23, 6), 2, F.tone(cu, 0.16))
+	return F.rim(i)
+
+
+static func _pail() -> Image:
+	var i := F.blank(20, 17)
+	for y in range(4, 16):
+		var w := 8.0 - (y - 4) * 0.22
+		for x in range(roundi(9.5 - w), roundi(9.5 + w) + 1):
+			F.px(i, x, y, F.tone(Color("a8743e"), 0.16 - absf(x - 7.0) * 0.045 - (0.14 if x % 4 == 0 else 0.0)))
+	F.box(i, 2, 7, 15, 1, Color("5a5a68")); F.box(i, 3, 12, 13, 1, Color("5a5a68"))
+	F.ell(i, 9.5, 4, 8.0, 2.6, Color("6a4424"))
+	F.ell(i, 9.5, 4.3, 6.8, 1.9, Color("fffaf0"))
 	return F.rim(i)
 
 

@@ -24,7 +24,7 @@ const LOW := ["barrel", "hbarrel", "crate", "chest", "keychest", "table", "sack"
 
 static func breathe(g, dt: float) -> void:
 	var h = g.hero
-	h.breath = minf(1.0, h.breath + dt / (BREATH * (0.8 if g._wearing("leather") else 1.0) * g.runes.roll(g) * (0.8 if h.fresh else 1.0) / (1.0 + 0.15 * g._up("wind"))))
+	h.breath = minf(1.0, h.breath + dt / (BREATH * (0.8 if g._wearing("leather") else 1.0) * g.runes.roll(g) * (0.8 if h.fresh else 1.0) * (0.75 if g.Dishes.has("barak") else 1.0) / (1.0 + 0.15 * g._up("wind"))))
 
 
 static func mine(h) -> bool:

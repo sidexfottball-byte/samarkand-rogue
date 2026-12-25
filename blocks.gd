@@ -45,6 +45,7 @@ const LIST := {
 	"vine": {"name": "Виноградник: корзина винограда каждые три дня", "cost": {"wood": 6, "coins": 15}, "hp": 2, "solid": true, "low": true, "land": true},
 	"orch": {"name": "Плодовое дерево", "cost": {}, "hp": 3, "solid": true, "land": true},
 	"water": {"name": "Хауз", "cost": {"stone": 1, "coins": 2}, "hp": 9, "solid": true, "low": true, "land": true},
+	"byre": {"name": "Кормушка хлева: до восьми голов", "cost": {"wood": 8}, "hp": 3, "solid": true, "low": true, "one": true, "land": true},
 	"cot": {"name": "Топчан дехканина", "cost": {"wood": 6, "coins": 30}, "hp": 3, "solid": true, "low": true, "one": true, "land": true},
 	"tahta": {"name": "Кровать: спать до утра или до вечера", "cost": {"wood": 3, "coins": 40}, "hp": 2, "solid": true, "low": true, "furn": true},
 	"kovyor": {"name": "Бухарский ковёр: +1 сердце на вылазке", "cost": {"coins": 70}, "hp": 1, "low": true, "furn": true, "one": true},
@@ -82,6 +83,7 @@ const KITS := {
 	"orchard": {"name": "Сад: топчан и кувшин с водой", "w": 3, "h": 1, "bare": true, "more": [["bench", 0, 0], ["jug", 2, 0]]},
 	"field": {"name": "Поле 5 на 3: пшеница на муку", "w": 5, "h": 3, "bare": true, "more": [["arable", 0, 0], ["arable", 1, 0], ["arable", 2, 0], ["arable", 3, 0], ["arable", 4, 0], ["arable", 0, 1], ["arable", 1, 1], ["arable", 2, 1], ["arable", 3, 1], ["arable", 4, 1], ["arable", 0, 2], ["arable", 1, 2], ["arable", 2, 2], ["arable", 3, 2], ["arable", 4, 2]]},
 	"pond": {"name": "Хауз 4 на 3: сам поит грядки вокруг", "w": 4, "h": 3, "bare": true, "more": [["water", 0, 0], ["water", 1, 0], ["water", 2, 0], ["water", 3, 0], ["water", 0, 1], ["water", 1, 1], ["water", 2, 1], ["water", 3, 1], ["water", 0, 2], ["water", 1, 2], ["water", 2, 2], ["water", 3, 2]]},
+	"byre": {"name": "Хлев 9 на 7", "w": 9, "h": 7, "wall": "fence", "gap": [4], "windows": [], "more": [["byre", 4, 1]]},
 	"hands": {"name": "Дом работника: поливает и собирает урожай, 5 монет в день", "w": 5, "h": 4, "wall": "clay_wall", "door": 2, "windows": [], "floor": "planks", "more": [["cot", 1, 1]]},
 }
 const RES := {"wood": "дерево", "clay": "глина", "brick": "кирпич", "stone": "камень", "iron": "железо", "coins": "монеты"}
@@ -178,6 +180,7 @@ static func _make(name: String) -> Image:
 		"floor": return _floor(bits[1])
 		"bed", "arable": return Stead.soil(true)
 		"vine": return LandArt._vine(3)
+		"byre": return Stead._trough()
 		"cot": return LandArt._cot()
 		"water": return LandArt.pool()
 		"rubble": return F.rim(_rubble())

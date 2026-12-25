@@ -11,10 +11,12 @@ const MEALS := {
 	"shashlik": {"t": 100.0, "use": "бьёшь сильнее"},
 	"baliq": {"t": 0.0, "use": "лечит два сердца"},
 	"kompot": {"t": 0.0, "use": "утоляет жажду и лечит сердце"},
+	"shirguruch": {"t": 0.0, "use": "лечит два сердца и сытит"},
+	"barak": {"t": 150.0, "use": "дыхание возвращается быстрее"},
 	"qsamsa": {"t": 120.0, "use": "шаги тише"},
 }
 const PACE := 1.14
-const POT := ["plov", "shurpa", "lagman", "manty", "baliq", "kompot"]       # варят в казане
+const POT := ["plov", "shurpa", "lagman", "manty", "baliq", "kompot", "shirguruch", "barak"]       # варят в казане
 const OVEN := ["samsa", "qsamsa", "shashlik"]                      # пекут в тандыре
 const MENU := ["shurpa", "lagman", "manty", "shashlik", "plov"]
 static var on := ""
@@ -157,6 +159,8 @@ static func art(name: String) -> Image:
 		"lagman": return F.rim(_lagman())
 		"manty": return F.rim(_manty())
 		"shashlik": return F.rim(_shashlik())
+		"shirguruch": return F.rim(_shirguruch())
+		"barak": return F.rim(_barak())
 		"kompot": return F.rim(_kompot())
 		"qsamsa": return F.rim(_qsamsa())
 	return null
@@ -194,6 +198,32 @@ static func _shurpa() -> Image:
 	F.box(i, 15, 7, 3, 2, Color("e8702a"))          # морковь
 	F.px(i, 15, 7, Color("ffa45a"))
 	for q: Vector2i in [Vector2i(5, 7), Vector2i(10, 8), Vector2i(22, 7), Vector2i(17, 5), Vector2i(13, 8), Vector2i(23, 5)]:
+		F.px(i, q.x, q.y, Color("4f9a3a"))
+	return i
+
+
+# ширгуруч: молочный рис в косе, посередине лужица масла
+static func _shirguruch() -> Image:
+	var i := _bowl(Color("2f98a8"), Color("efe6d2"))
+	F.ell(i, 14.5, 6.2, 11, 3.2, Color("f6ecd4"))
+	F.ell(i, 13.6, 5.4, 8.6, 2.2, Color("fffbf0"))
+	F.ell(i, 14.5, 5.6, 3.4, 1.2, Color("f2c14a"))
+	F.box(i, 13, 5, 2, 1, Color("ffe694"))
+	for q: Vector2i in [Vector2i(6, 6), Vector2i(9, 4), Vector2i(10, 7), Vector2i(19, 7), Vector2i(21, 5), Vector2i(23, 6), Vector2i(17, 4)]:
+		F.box(i, q.x, q.y, 2, 1, Color("e2d2ac"))
+	return i
+
+
+# тухум-барак: плоские квадраты теста с яйцом, политые маслом
+static func _barak() -> Image:
+	var i := _plate()
+	for q: Vector2i in [Vector2i(4, 9), Vector2i(20, 9), Vector2i(12, 11), Vector2i(8, 5), Vector2i(16, 5)]:
+		F.box(i, q.x, q.y, 9, 6, Color("c8a468"))
+		F.box(i, q.x, q.y, 9, 5, Color("f4e2b8"))
+		F.box(i, q.x, q.y, 9, 1, Color("fff6dc"))
+		F.box(i, q.x + 2, q.y + 1, 5, 3, Color("f6c94c"))
+		F.box(i, q.x + 2, q.y + 1, 3, 1, Color("ffe28a"))
+	for q: Vector2i in [Vector2i(7, 13), Vector2i(22, 13), Vector2i(14, 8), Vector2i(18, 12)]:
 		F.px(i, q.x, q.y, Color("4f9a3a"))
 	return i
 

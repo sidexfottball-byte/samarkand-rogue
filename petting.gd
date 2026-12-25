@@ -5,8 +5,8 @@ const Pets := preload("res://pets.gd")
 const Pix := preload("res://pix.gd")
 const LONG := 1.9
 const GLAD := 120.0
-const TALL := ["horse", "camel", "donkey", "falcon"]     # гладит стоя
-const SAY := {"dog": "Гав!", "cat": "Мур-р…", "monkey": "И-и!", "falcon": "Кли-и…", "sheep": "Бе-е…", "donkey": "Иа!", "camel": "Ф-фр…", "horse": "Фыр-р…"}
+const TALL := ["horse", "camel", "donkey", "falcon", "cow"]     # гладит стоя
+const SAY := {"dog": "Гав!", "cat": "Мур-р…", "monkey": "И-и!", "falcon": "Кли-и…", "sheep": "Бе-е…", "goat": "Ме-е!", "cow": "Му-у!", "hen": "Ко-ко…", "donkey": "Иа!", "camel": "Ф-фр…", "horse": "Фыр-р…"}
 
 
 static func near(g) -> Dictionary:
@@ -39,7 +39,7 @@ static func start(g, b: Dictionary) -> void:
 	var h = g.hero
 	var at: Vector2 = b["a"]["pos"]
 	var side := -1.0 if h.pos.x <= at.x else 1.0
-	var to := at + Vector2(side * (41.0 if not b["kind"] in ["horse", "camel", "donkey"] else 54.0), -2)
+	var to := at + Vector2(side * (41.0 if not b["kind"] in ["horse", "camel", "donkey", "cow"] else 54.0), -2)
 	if not g._blocked(to, 11.0) and g.lvl.is_floor(floori(to.x / 48.0), floori(to.y / 48.0)):
 		h.pos = to
 	g._leave_everything()
@@ -74,7 +74,7 @@ static func tick(g, dt: float) -> void:
 		g._float(SAY.get(r["kind"], "…"), a["pos"] + Vector2(-20, -76), Color("fff0d0"))
 		g._sfx("rustle", null, -8.0)
 		var first: bool = int(a.get("pat_day", -1)) != g.day_n
-		if r["kind"] != "sheep":
+		if not r["kind"] in ["sheep", "goat", "cow", "hen"]:
 			a["pat_day"] = g.day_n
 		if Pets.fighter(a):
 			Pets._ready_pet(a)

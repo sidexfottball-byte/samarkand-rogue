@@ -8,7 +8,7 @@ const Masonry := preload("res://masonry.gd")
 const Art := preload("res://stead_art.gd")
 const KINDS := ["horn", "anvil", "kazan", "tandir", "larder", "bed", "trough", "trophy", "rack", "armor", "mirror", "master", "stone", "jug", "gifts", "tahta", "dastarkhan"]
 # эти детали рисует не blocks.gd: у них своя живая картинка
-const OWN := ["bed", "mirror", "stone", "jug", "gifts", "tahta", "kovyor", "dastarkhan", "sunduk", "divan", "divan_blue", "plant", "lantern", "cushion", "urn", "arable", "vine", "water", "cot", "orch"]
+const OWN := ["bed", "mirror", "stone", "jug", "gifts", "tahta", "kovyor", "dastarkhan", "sunduk", "divan", "divan_blue", "plant", "lantern", "cushion", "urn", "arable", "vine", "water", "cot", "orch", "byre"]
 const REACH := 78.0
 const PER_SHELF := 3
 const SPOTS := [Vector2(-66, 46), Vector2(70, 50), Vector2(-14, 78), Vector2(104, 92), Vector2(-104, 96), Vector2(44, 112)]
@@ -471,7 +471,7 @@ static func draw_on(g, c: CanvasItem, lot: Dictionary, k: String, at: Vector2, i
 			Pix.spr_center(c, "ic_" + String(u["id"]), at + Vector2(0, -62 - absf(sin(g.time * 2.0)) * 3.0), 3)
 			for n in int(u["max"]):
 				c.draw_rect(Rect2(at + Vector2(-int(u["max"]) * 5 + n * 10 + 1, -12), Vector2(8, 5)), Color("f5cd7f") if n < int(u["lv"]) else Color("1c1422"))
-		"arable", "vine", "water", "cot", "orch": g.Yard.Land.draw_on(g, c, lot, k, at, id)
+		"arable", "vine", "water", "cot", "orch", "byre": g.Yard.Land.draw_on(g, c, lot, k, at, id)
 		"mirror": g.dress.draw(g, c, at)
 		"stone": g.runes.draw_home(g, c, at)
 		"gifts": g.Guide.draw_shelf(c, at)
@@ -502,7 +502,7 @@ static func extras(g, lot: Dictionary) -> Array:
 			for i in 8:
 				out.append({"name": "block", "block": k, "id": "beast", "pos": animal_at(g, lot, k, i), "cols": [], "los": false, "kind": "deco", "taken": false, "t": 0.0, "label": "",
 					"draw": func(cv, q): _draw_beast(g, cv, lot, k, i, q)})
-	return out
+	return out + g.Herd.extras(g, lot)
 
 
 static func _draw_beast(g, c: CanvasItem, lot: Dictionary, k: String, i: int, p: Dictionary) -> void:

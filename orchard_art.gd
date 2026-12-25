@@ -4,7 +4,8 @@ const F := preload("res://fine.gd")
 const Pix := preload("res://pix.gd")
 const HUE := {"olma": ["d8322c", "f0a03c"], "tut": ["5a2450", "8a4a86"], "orik": ["f39a2c", "f7c05a"], "gilos": ["a81430", "dc3050"], "shaftoli": ["f0935c", "ee7462"], "anor": ["c8342c", "e2604a"], "uzum": ["6a3a86", "9a62b0"],
 	"pomidor": ["d83a2a", "ee6a48"], "tarvuz": ["2f7a3c", "6ab050"], "qovoq": ["e08a2a", "f2b050"],
-	"sabzi": ["ee7a26", "ffa858"], "piyoz": ["a8507a", "c87aa0"], "qovun": ["e4bc3a", "f2d668"], "turp": ["9cc46a", "e8f0d4"], "bugdoy": ["d8a83c", "f0cc62"]}
+	"sabzi": ["ee7a26", "ffa858"], "piyoz": ["a8507a", "c87aa0"], "qovun": ["e4bc3a", "f2d668"], "turp": ["9cc46a", "e8f0d4"], "bugdoy": ["d8a83c", "f0cc62"],
+	"tuxum": ["f4e4cc", "e8c8a0"], "jun": ["efe6d2", "d8ccb4"], "sut": ["fffaf0", "ffffff"]}
 
 
 # в things.gd: «b_яблоки» — корзина, «s_яблоки» — мешочек семян, «m_яблоки» — один плод
@@ -12,11 +13,29 @@ static func make(name: String) -> Image:
 	var id := name.substr(2)
 	if not HUE.has(id):
 		return null
+	if HUE.has(id) and id == "sut":
+		return F.rim(_milk(name.left(2) == "b_"))
 	match name.left(2):
 		"b_": return F.rim(_basket(id))
 		"s_": return F.rim(_pouch(id))
 		"m_": return F.rim(_one(id))
 	return null
+
+
+# молоко: глиняный кувшин, полный до края
+static func _milk(big: bool) -> Image:
+	var i := F.blank(24, 26) if big else F.blank(14, 16)
+	var k := 1.7 if big else 1.0
+	var x := 11.5 if big else 6.5
+	var clay := Color("c07a48")
+	F.ell(i, x, 10.0 * k, 5.4 * k, 4.8 * k, F.tone(clay, -0.22))
+	F.ell(i, x - 0.6, 9.5 * k, 4.6 * k, 4.2 * k, clay)
+	F.ell(i, x - 2.2 * k, 8.4 * k, 1.3 * k, 1.8 * k, F.tone(clay, 0.34))
+	F.box(i, roundi(x - 2.6 * k), roundi(3.0 * k), roundi(5.2 * k), roundi(3.2 * k), F.tone(clay, 0.04))
+	F.ell(i, x, 2.9 * k, 3.4 * k, 1.5 * k, F.tone(clay, 0.2))
+	F.ell(i, x, 2.8 * k, 2.6 * k, 1.0 * k, Color("fffdf6"))
+	F.box(i, roundi(x - 4.4 * k), roundi(9.4 * k), roundi(8.8 * k), 1 if not big else 2, Color("f3e2c0"))
+	return i
 
 
 static func _ball(i: Image, x: float, y: float, r: float, c: Color, id: String) -> void:
@@ -84,6 +103,14 @@ static func _one(id: String) -> Image:
 		F.line(i, Vector2(5, 11), Vector2(5, 3), 1, Color("b88a2c"))
 		for k in 4:
 			F.box(i, 3 + k % 2 * 3, 2 + k * 2, 2, 2, Color(HUE[id][k % 2]))
+	elif id == "tuxum":
+		F.ell(i, 5.5, 6.4, 3.3, 4.3, Color(HUE[id][1]))
+		F.ell(i, 5.1, 6.0, 2.7, 3.6, Color("fbf0de"))
+		F.px(i, 4, 4, Color.WHITE)
+	elif id == "jun":
+		for q in [[3.6, 7.0, 2.6], [7.4, 7.2, 2.6], [5.4, 4.8, 2.8], [5.6, 7.8, 2.4]]:
+			F.ell(i, q[0], q[1], q[2], q[2] * 0.9, Color(HUE[id][1]))
+			F.ell(i, q[0] - 0.5, q[1] - 0.5, q[2] * 0.7, q[2] * 0.6, Color("fffaf0"))
 	elif id in ["tut", "gilos", "uzum"]:
 		for q in [[4, 5], [7.4, 5.4], [5.6, 7.8]]:
 			_ball(i, q[0], q[1], 2.0, Color(HUE[id][0]), id)
@@ -96,6 +123,14 @@ static func _one(id: String) -> Image:
 # кучка для клеток кухни: фрукты вперемешку или целая тыква
 static func heap(id: String) -> Image:
 	var i := F.blank(26, 26)
+	if id == "sut":
+		return _milk(true)
+	if id == "tuxum":
+		for q in [[8, 10], [16, 9.4], [12, 14.6], [20, 15], [6, 17], [14, 20]]:
+			F.ell(i, q[0], q[1] + 0.6, 3.7, 4.5, Color("c89a70"))
+			F.ell(i, q[0], q[1], 3.5, 4.3, Color("eed6b4"))
+			F.ell(i, q[0] - 0.8, q[1] - 1.0, 2.0, 2.4, Color("fff6e6"))
+		return i
 	if id == "qovoq":
 		preload("res://garden.gd")._melon(i, "qovoq", Vector2(12.5, 15), 9.0)
 		return i
