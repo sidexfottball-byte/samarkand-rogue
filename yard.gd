@@ -284,7 +284,7 @@ static func load_n() -> int:
 
 # добыл в городе: на себя, сколько влезет. Вернёт, сколько взял
 static func grab(g, r: String, n: int, at := Vector2.INF) -> int:
-	var got := clampi(cap(g) - load_n(), 0, n)
+	var got := clampi(cap(g) - load_n() - int(g.smithy.bag), 0, n)      # железо тоже занимает плечи
 	if got <= 0:
 		g._float("Больше не унести: %d" % cap(g), g.hero.pos + Vector2(-60, -110), Color("ffb07a"))
 		return 0
@@ -298,7 +298,10 @@ static func grab(g, r: String, n: int, at := Vector2.INF) -> int:
 
 static func gain(g, r: String, n: int) -> void:
 	if r == "coins":
-		g.bank += n
+		# в тайник, сколько влезет, остальное на руки
+		var fit := clampi(g._bank_cap() - g.bank, 0, n) if g.mode == "play" else n
+		g.bank += fit
+		g.hero.coins += n - fit
 	elif r == "iron":
 		g.smithy.iron += n
 	else:
@@ -685,6 +688,9 @@ static func take(g, lot: Dictionary, c: Vector2i) -> bool:
 		if no != "":
 			g._float(no, foot(g, c) + Vector2(-70, -60), Color("ffb07a"))
 			return false
+		if B.LIST[b[0]].get("furn", false) and int(b[1]) < int(B.LIST[b[0]]["hp"]):
+			g._float("Сперва почини", foot(g, c) + Vector2(-50, -60), Color("ffb07a"))
+			return false
 		Stead.gone(lot, k)
 		if b[0] == "kennel" and int(lot["dog"]) > 0:
 			dog(g, lot)
@@ -920,12 +926,15 @@ static func _panel_click(g) -> bool:
 
 # панель внизу экрана
 static func draw_hud(g, c: CanvasItem, f: Font) -> void:
-	if load_n() > 0 and not building and g.mode == "play":
+	var ore: int = g.smithy.bag
+	if load_n() + ore > 0 and not building and g.mode == "play":
 		var words := []
+		if ore > 0:
+			words.append("железо %d" % ore)
 		for r in bag:
 			if int(bag[r]) > 0:
 				words.append("%s %d" % [B.RES[r], int(bag[r])])
-		var t := "Несёшь: %s  (%d из %d)" % [", ".join(words), load_n(), cap(g)]
+		var t := "Несёшь: %s  (%d из %d)" % [", ".join(words), load_n() + ore, cap(g)]
 		var w := f.get_string_size(t, HORIZONTAL_ALIGNMENT_LEFT, -1, 15).x + 20.0
 		c.draw_rect(Rect2(34, 604, w, 24), Color(0.06, 0.08, 0.13, 0.8))
 		c.draw_string(f, Vector2(44, 621), t, HORIZONTAL_ALIGNMENT_LEFT, -1, 15, Color("ffe0a8"))

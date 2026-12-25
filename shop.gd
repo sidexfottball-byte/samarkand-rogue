@@ -4,6 +4,8 @@ extends RefCounted
 # Слава от 0 до 100: честная цена и чистый товар поднимают, дорогая и краденое, которое узнали, роняют.
 # Люди лавки — в crew.gd: продавец (здесь он «man»), сторож и зазывала.
 # Продавец: дешёвый подворовывает, с поручителем почти нет. Пропажу видно в книге; после заката можно пройти за ним до тайника.
+const FULL := 600            # столько вещей держит склад
+const MONTH := 30            # столько дней работник отрабатывает кражу
 const TS := 48.0
 const Bosses := preload("res://bosses.gd")
 const Pix := preload("res://pix.gd")
@@ -52,6 +54,7 @@ static func restore(d) -> Dictionary:
 		s["due_from"] = maxi(0, int(d.get("due_from", 0))) if d.get("due_from", 0) is float or d.get("due_from", 0) is int else 0
 		s["last_week"] = int(d.get("last_week", 0)) if d.get("last_week", 0) is float or d.get("last_week", 0) is int else 0
 		s["called"] = -1
+		s["begged"] = int(d.get("begged", -1)) if d.get("begged", -1) is float or d.get("begged", -1) is int else -1      # скидку просят раз в день, и загрузка её не возвращает
 		s["goods"] = _goods(s["goods"])
 		s["man"] = _hand(s["man"])
 		s["crew"] = Crew.clean(s["crew"])
@@ -74,7 +77,7 @@ static func _goods(list) -> Array:
 	var all: Dictionary = _wares()
 	var out := []
 	for x in (list if list is Array else []):
-		if x is Dictionary and all.has(str(x.get("id", ""))) and out.size() < 600:
+		if x is Dictionary and all.has(str(x.get("id", ""))) and out.size() < FULL:
 			out.append({"id": String(x["id"]), "day": int(x.get("day", 0)), "hot": bool(x.get("hot", false))})
 	return out
 
@@ -90,6 +93,8 @@ static func _hand(m: Dictionary) -> Dictionary:
 	for k in ["proof", "forgiven"]:
 		if m.has(k):
 			out[k] = true
+	if m.has("half"):
+		out["half"] = int(m["half"])
 	return out
 
 
@@ -145,23 +150,32 @@ static func take_bag(g) -> int:
 	var lot := any(g)
 	if lot.is_empty():
 		return 0
-	var n: int = g.hero.bag.size()
-	for it in g.hero.bag:
-		lot["shop"]["goods"].append(ware(g, it["id"]))
-	g.hero.bag = []
+	var free := maxi(0, FULL - lot["shop"]["goods"].size())
+	var n: int = mini(g.hero.bag.size(), free)
+	for it in g.hero.bag.slice(0, n):
+		lot["shop"]["goods"].append(from_bag(g, it))
+	g.hero.bag = g.hero.bag.slice(n)
+	if not g.hero.bag.is_empty():
+		g._say("Склад полон: больше %d вещей не влезет. Остальное осталось в сумке." % FULL, 4.0)
 	if n > 0:
 		g.scribe_news = (g.scribe_news + " " if g.scribe_news != "" else "") + "Вещей ушло в лавку: %d." % n
 	return n
 
 
+# вещь из сумки на склад. Своя, вернувшаяся из чужих рук, помнит, когда была украдена
+static func from_bag(g, it: Dictionary) -> Dictionary:
+	return it["ware"].duplicate() if it.get("ware") is Dictionary else ware(g, it["id"])
+
+
 static func stow(g, lot: Dictionary) -> void:
-	var n: int = g.hero.bag.size()
-	for it in g.hero.bag:
-		lot["shop"]["goods"].append(ware(g, it["id"]))
-	g.hero.bag = []
+	var n: int = mini(g.hero.bag.size(), maxi(0, FULL - lot["shop"]["goods"].size()))
+	for it in g.hero.bag.slice(0, n):
+		lot["shop"]["goods"].append(from_bag(g, it))
+	g.hero.bag = g.hero.bag.slice(n)
 	g_yard().unload(g, false)
 	g._sfx("chest", null, -4.0)
-	g._say("Сложил вещей: %d. На складе: %s." % [n, g_yard().stock_text(g)], 4.0)
+	if g.hero.bag.is_empty():
+		g._say("Сложил вещей: %d. На складе: %s." % [n, g_yard().stock_text(g)], 4.0)
 	g._save()
 
 
@@ -321,11 +335,11 @@ static func _day(g, lot: Dictionary, day: int) -> void:
 				s["due"] = 0
 			else:
 				note(g, lot, "сборщик податей ждёт %d" % s["due"])
-	if day % 3 == 1 and stage(lot) > 0:
-		_order(g, lot, day)
-	elif not s["order"].is_empty() and day > int(s["order"]["till"]):
+	if not s["order"].is_empty() and day > int(s["order"]["till"]):
 		note(g, lot, "%s не дождался заказа" % s["order"]["who"])
 		s["order"] = {}
+	if day % 3 == 1 and stage(lot) > 0 and s["order"].is_empty():      # прежний заказ ждёт до своего дня
+		_order(g, lot, day)
 
 
 static func _order(g, lot: Dictionary, day: int) -> void:
@@ -341,6 +355,10 @@ static func _wage(g, lot: Dictionary) -> void:
 	var m: Dictionary = s["man"]
 	if m.is_empty():
 		return
+	if m.has("half") and g.day_n >= int(m["half"]):      # отработал месяц за полцены
+		m.erase("half")
+		m["wage"] = [6, 12, 22][clampi(int(m.get("lv", 1)), 0, 2)]
+		note(g, lot, "%s отработал долг, снова %d в день" % [m["nm"], m["wage"]])
 	if int(s["till"]) >= int(m["wage"]):
 		s["till"] = int(s["till"]) - int(m["wage"])
 	elif g.bank >= int(m["wage"]):
@@ -845,6 +863,9 @@ static func _deliver(g, lot: Dictionary) -> Dictionary:
 		if s["goods"][i]["id"] == o["id"]:
 			s["goods"].remove_at(i)
 			s["till"] = int(s["till"]) + int(o["pay"])
+			s["earned"] = int(s["earned"]) + int(o["pay"])
+			s["sold"] = int(s["sold"]) + 1
+			s["week"] = int(s["week"]) + int(o["pay"])
 			s["rep"] = minf(100.0, float(s["rep"]) + 7.0)
 			note(g, lot, "%s забрал заказ за %d" % [o["who"], int(o["pay"])])
 			s["order"] = {}
@@ -922,7 +943,9 @@ static func _judge(g, lot: Dictionary, how: String) -> Dictionary:
 			s["rep"] = minf(100.0, float(s["rep"]) + 2.0)
 		"debt":
 			_return(lot)
-			m["wage"] = maxi(3, int(m["wage"]) / 2)
+			if not m.has("half"):
+				m["wage"] = maxi(3, int(m["wage"]) / 2)
+			m["half"] = g.day_n + MONTH
 			m["sly"] = float(m["sly"]) * 0.7
 			words = "«Отработаю». Теперь %d в день." % m["wage"]
 	m.erase("proof")
@@ -1057,7 +1080,7 @@ static func _find(g, p: Dictionary, id: String) -> void:
 	var m: Dictionary = lot["shop"]["man"]
 	var st: Dictionary = m.get("stash", {"goods": [], "coins": 0})
 	for x in st["goods"]:
-		g.hero.bag.append({"id": x["id"], "from": ""})
+		g.hero.bag.append({"id": x["id"], "from": "", "ware": x})
 	g.hero.coins += int(st["coins"])
 	g._fx_coins(p["pos"])
 	g._sfx("coins", null, 0.0)

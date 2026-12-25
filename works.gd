@@ -112,7 +112,7 @@ static func _bare(p: Dictionary) -> void:
 
 static func _dig(g, p: Dictionary) -> void:
 	var d: Dictionary = KIND[p["node"]]
-	if Yard.load_n() >= Yard.cap(g) and d["res"] != "iron":
+	if Yard.load_n() + int(g.smithy.bag) >= Yard.cap(g):
 		g._float("Больше не унести: %d" % Yard.cap(g), g.hero.pos + Vector2(-60, -110), Color("ffb07a"))
 		return
 	p["hits"] -= 1

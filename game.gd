@@ -3257,6 +3257,10 @@ func _update_play(dt: float) -> void:
 		return
 	Talk.update(self, dt)
 	Fest.pull(self, dt)
+	if garden_day < day_n and not Stead.lot_here(self).is_empty():      # переночевал на участке: грядки растут и здесь
+		var grew := _garden_sync()
+		if grew != "":
+			_say(grew, 5.0)
 	Stead.input(self, dt)
 	Yard.input(self, dt)
 	Shop.tick(self)
@@ -4496,6 +4500,8 @@ func _use_weapon() -> void:
 	hero.weapon["dur"] -= 1
 	if hero.weapon["dur"] <= 0:
 		_say("%s сломалось!" % WEAPONS[hero.weapon["id"]]["name"], 2.5)
+		if hero.weapon.has("took") and deep.run.has("eaten"):
+			deep.run["eaten"].append(int(hero.weapon["took"]))      # городское сломалось внизу: целым не вернётся
 		_carry_release(hero.weapon)
 		hero.weapon = null
 
@@ -5113,6 +5119,7 @@ func _interact() -> void:
 				h.new_clothes.append("uniform")
 			Bodies.dressed(self)
 			dress.coat = se.style if se.style in Dress.COATS else "guard"      # какая форма на нём, такая и на воре
+			Suits.fit(self, worn["body"], "uniform")
 			worn["body"] = "uniform"
 			h.burned = false
 			h.cover_t = 0.0
@@ -8349,6 +8356,11 @@ func _merchant_reclaim(e: Enemy) -> void:
 					if not _take_tagged(int(c.get("tag", 0))):
 						h.coins = maxi(0, h.coins - int(g["price"]))
 						back = false       # съедено: платит, но на прилавок возвращать нечего
+				"skin":
+					Needs.skin = false
+					Needs.sips = 0
+				"cloth":
+					back = dress.give_back(self, g["dress"])
 				"rare":
 					if c["id"] == "r_iron" and smithy.bag >= 3:
 						smithy.bag -= 3
@@ -8938,6 +8950,9 @@ func _apply_good(id: String, stolen: bool, m: Enemy) -> bool:
 			h.inv[-1]["tag"] = loot_tag
 		h.carry = {"id": id, "m": m, "tag": loot_tag}
 		h.claim = null
+		if live and g["kind"] == "food" and not stored:      # сумка полна, съел на месте: руки пусты, но торговец помнит
+			h.claim = h.carry
+			h.carry = null
 		stat["stolen"] += 1
 	return true
 
@@ -10748,12 +10763,15 @@ func _update_cover(dt: float) -> void:
 # надеть или снять: тело (чапан или форма) и голова (тюбетейка)
 func _toggle_cloth(id: String) -> void:
 	var slot: String = CLOTHES[id]["slot"]
+	var was: String = worn["body"]
 	if worn[slot] == id:
 		worn[slot] = ""
 		_lair_say("Снял: %s." % CLOTHES[id]["name"].to_lower())
 	else:
 		worn[slot] = id
 		_lair_say("Надел: %s. %s" % [CLOTHES[id]["name"].to_lower(), CLOTHES[id]["use"]])
+	if mode == "play":
+		Suits.fit(self, was, worn["body"])
 	_save()
 
 

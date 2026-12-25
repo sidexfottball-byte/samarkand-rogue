@@ -246,6 +246,11 @@ static func busy(g) -> bool:
 	return not g.den.cook.is_empty() or not g.smithy.work.is_empty()
 
 
+# наковальня или казан, у которых работаем, ещё целы
+static func standing(g, lot: Dictionary) -> bool:
+	return lot["blocks"].keys().any(func(k): return lot["blocks"][k][0] in ["anvil", "kazan", "tandir"] and Y(g).whole(lot, k) and Y(g).foot(g, Y(g).cell(k)).distance_to(spot) < 30.0)
+
+
 # для подсказки и клавиши E: что ближе всего. Пусто — пусть решает игра
 static func target(g) -> Dictionary:
 	if near.is_empty() or Y(g).building:
@@ -272,7 +277,7 @@ static func input(g, dt: float) -> void:
 		stop(g)
 		return
 	if busy(g):
-		if g.hero.roll_t > 0.0 or g.hero.pos.distance_to(spot) > 90.0:
+		if g.hero.roll_t > 0.0 or g.hero.pos.distance_to(spot) > 90.0 or not lot.is_empty() and not standing(g, lot):
 			stop(g)
 			return
 		if not den.cook.is_empty():

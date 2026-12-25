@@ -247,6 +247,8 @@ func fits(g, id: String) -> String:
 			return "Возьми оружие в руку, и руна встанет в него."
 		if inside(w).size() >= room(g, w):
 			return "Свободного слота нет. Закали оружие у Равшана или у себя."
+	elif body.count(id) >= TOP:
+		return "Сильнее третьей ступени она не станет."
 	elif body.size() >= slots_max():
 		return "На тебе все слоты заняты. Ещё один даст камень предков."
 	return ""

@@ -118,7 +118,7 @@ static func patch(lot: Dictionary, k: String, id := "arable") -> Array:
 		var c := _part(out[i])
 		for d: Vector2i in [Vector2i.UP, Vector2i.LEFT, Vector2i.RIGHT, Vector2i.DOWN]:
 			var n := "%d,%d" % [c.x + d.x, c.y + d.y]
-			if not n in out and lot["blocks"].get(n, ["", 0])[0] == id:
+			if not n in out and lot["blocks"].get(n, ["", 0])[0] == id and int(lot["blocks"][n][1]) > 0:
 				out.append(n)
 		i += 1
 	return out
@@ -183,7 +183,7 @@ static func morning(g, d: int) -> Array:
 	var news := []
 	for lot in g.Yard.own(g):
 		var beds: Dictionary = lot.get("beds", {})
-		var pools: Array = lot["blocks"].keys().filter(func(k): return lot["blocks"][k][0] == "water").map(func(k): return _part(k))
+		var pools: Array = lot["blocks"].keys().filter(func(k): return lot["blocks"][k][0] == "water" and g.Yard.whole(lot, k)).map(func(k): return _part(k))
 		for k in beds:
 			var c := _part(k)
 			if beds[k]["crop"] == "uzum" or pools.any(func(p): return maxi(absi(p.x - c.x), absi(p.y - c.y)) <= WET):

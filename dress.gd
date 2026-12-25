@@ -151,6 +151,16 @@ func data() -> Dictionary:
 	return {"on": on, "coat": coat, "picked": picked, "bought": bought, "marks": marks}
 
 
+# торговец отнял одежду с прилавка
+func give_back(g, id: String) -> bool:
+	if not id in bought:
+		return false
+	bought.erase(id)
+	if on == id:
+		on = "thief" if has(g, "thief") else "rags"
+	return true
+
+
 func restore(g, d) -> void:
 	coat = "guard"
 	if d is Dictionary and String(d.get("coat", "")) in COATS:

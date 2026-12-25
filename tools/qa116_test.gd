@@ -27,6 +27,9 @@ static func run(game) -> String:
 	_fresh()
 	_things()
 	_yard()
+	_goods()
+	_shop()
+	_home()
 	_bosses()
 	_alone()
 	_save()
@@ -120,6 +123,181 @@ static func _yard() -> void:
 	_ok("MP-12 выдал", g.Shop.empty_till(b) == 37)
 	g.net.yard._settle(a, b)
 	_ok("MP-12 второй раз пусто", int(a["shop"]["till"]) == 0 and int(a["shop"]["paid"]) == 37)
+	Y.restore(null)
+
+
+static func _goods() -> void:
+	var h = g.hero
+	var Y = g.Yard
+	# INV-04: железо занимает плечи, жила без места не тратится
+	h.pets = []
+	Y.bag = {"wood": Y.cap(g) - 2}
+	g.smithy.bag = 2
+	_ok("INV-04 полон", Y.grab(g, "iron", 1) == 0 and Y.grab(g, "wood", 1) == 0 and g.smithy.bag == 2)
+	var ore := {"node": "ore", "hits": 1, "shake": 0.0, "pos": h.pos, "nid": "проба"}
+	g.Works._dig(g, ore)
+	_ok("INV-04 жила цела", ore["hits"] == 1 and not g.Works.taken.has("проба"))
+	Y.bag = {}
+	g.smithy.bag = 0
+	# INV-08: куртка с карманами вмещает больше, и казан это знает
+	g.worn["body"] = "pocket"
+	g.larder = {"gosht": 1, "sabzi": 1, "piyoz": 1}
+	h.inv = []
+	for i in g.pause.CAP:
+		h.inv.append({"k": "food", "id": "non", "bad": false})
+	g.den.start_cook(g, "shurpa")
+	_ok("INV-08 варит", g.den.cook.get("rec", "") == "shurpa")
+	g.den.cook = {}
+	g.worn["body"] = ""
+	# INV-16: украл самсу с полной сумкой: съел, руки пусты
+	var was: bool = g.live
+	g.live = true
+	h.carry = null
+	g._apply_good("samsa", true, null)
+	_ok("INV-16 руки пусты", h.carry == null and h.claim != null and h.claim["id"] == "samsa", [h.carry, h.claim])
+	g.live = was
+	h.claim = null
+	h.inv = []
+	# INV-18: городской топор сломался в колодце
+	g.deep.run = {"eaten": []}
+	h.weapon = {"id": "axe", "dur": 1, "max": 7, "src": "", "took": 3}
+	h.holster = false
+	g.runes.arms.erase("axe")
+	g._use_weapon()
+	_ok("INV-18 записан сломанным", h.weapon == null and g.deep.run["eaten"] == [3], g.deep.run)
+	g.deep.run = {}
+	# INV-19: отнял бурдюк и одежду
+	var man = g._enemy("guard", 1.0, 1.0, [])
+	man.stall = {"goods": []}
+	for id in ["skin", "d_trader"]:
+		g.Needs.skin = false
+		g.dress.bought = []
+		g._apply_good(id, true, man)
+		_ok("INV-19 взял " + id, g.Needs.skin or "trader" in g.dress.bought)
+		g._merchant_reclaim(man)
+		_ok("INV-19 вернул " + id, not g.Needs.skin and g.dress.bought.is_empty() and id in man.stall["goods"], man.stall)
+	man.gone = true
+	# INV-10: четвёртая такая же руна в тело не встаёт
+	var body: Array = g.runes.body
+	g.runes.body = ["soya", "soya", "soya"]
+	_ok("INV-10 лишняя в мешочек", g.runes.fits(g, "soya") != "")
+	g.runes.body = body
+	# INV-09: кольчуга со стойки на участке даёт сердце и забирает его назад
+	g.worn["body"] = ""
+	if not "mail" in g.clothes_own:
+		g.clothes_own.append("mail")
+	g.Suits.dents = {}
+	var hp: int = h.max_hp
+	g._toggle_cloth("mail")
+	_ok("INV-09 надел", h.max_hp == hp + 1, h.max_hp - hp)
+	g._toggle_cloth("mail")
+	_ok("INV-09 снял", h.max_hp == hp, h.max_hp - hp)
+
+
+static func _shop() -> void:
+	var Y = g.Yard
+	var S = g.Shop
+	Y.restore(null)
+	var lot: Dictionary = Y.ready(Y.make("t", "bazaar"))
+	Y.lots = [lot]
+	var s: Dictionary = lot["shop"]
+	# INV-03: склад не берёт больше, чем переживёт загрузку
+	for i in 599:
+		s["goods"].append(S.ware(g, "kumgan"))
+	g.hero.bag = [{"id": "kumgan", "from": ""}, {"id": "atlas", "from": ""}]
+	S.stow(g, lot)
+	_ok("INV-03 лишнее в сумке", s["goods"].size() == 600 and g.hero.bag.size() == 1)
+	# INV-17: своя вещь помнит, когда украдена
+	s["goods"] = []
+	g.hero.bag = [{"id": "kumgan", "from": "", "ware": {"id": "kumgan", "day": 1, "hot": true}}]
+	S.stow(g, lot)
+	_ok("INV-17 день тот же", int(s["goods"][0]["day"]) == 1, s["goods"])
+	# INV-06: скидку сегодня уже просили
+	s["begged"] = 5
+	_ok("INV-06 после загрузки помнит", int(S.restore(JSON.parse_string(JSON.stringify(s)))["begged"]) == 5)
+	# INV-14: заказ живёт до обещанного дня
+	s["order"] = {"id": "kumgan", "who": "Бек", "pay": 100, "till": 5}
+	S._day(g, lot, 4)
+	_ok("INV-14 ждёт", s["order"].get("who", "") == "Бек")
+	S._day(g, lot, 6)
+	_ok("INV-14 ушёл", s["order"].is_empty())
+	# INV-20: заказ в счёте недели
+	s["order"] = {"id": "kumgan", "who": "Бек", "pay": 100, "till": 9}
+	s["goods"] = [S.ware(g, "kumgan")]
+	s["week"] = 7
+	S._deliver(g, lot)
+	_ok("INV-20 неделя", int(s["week"]) == 107)
+	# INV-15: месяц за полцены кончается
+	var day: int = g.day_n
+	s["man"] = S._hand({"nm": "Али", "style": S.MEN[0][1], "wage": 12, "sly": 0.1, "lv": 1})
+	S._judge(g, lot, "debt")
+	g.Talk.close()
+	_ok("INV-15 полцены", int(s["man"]["wage"]) == 6)
+	s["man"] = S._hand(JSON.parse_string(JSON.stringify(s["man"])))
+	g.day_n = day + 29
+	S._wage(g, lot)
+	_ok("INV-15 ещё полцены", int(s["man"]["wage"]) == 6)
+	g.day_n = day + 30
+	S._wage(g, lot)
+	_ok("INV-15 месяц прошёл", int(s["man"]["wage"]) == 12)
+	g.day_n = day
+	Y.restore(null)
+
+
+static func _home() -> void:
+	var Y = g.Yard
+	Y.restore(null)
+	var d: Dictionary = g.houses.doors.filter(func(q): return q["kind"] == "mine")[0]
+	var lot: Dictionary = Y.ready(Y.make(d["id"], d["cell"]))
+	lot["land"] = Y.Land.OLD.duplicate()
+	Y.lots = [lot]
+	g.hero.pos = d["at"] + Vector2(0, 20)
+	g.houses.enter(g, d)
+	# INV-07: разбитый хауз не поит
+	lot["blocks"]["20,9"] = ["water", 0]
+	lot["blocks"]["21,9"] = ["bed", 1]
+	lot["beds"]["21,9"] = {"crop": "qovun", "grow": 0, "dry": 0, "watered": 0, "rot": false}
+	Y.Land.morning(g, 5)
+	_ok("INV-07 разбитый не поит", int(lot["beds"]["21,9"]["watered"]) == 0)
+	lot["blocks"]["20,9"][1] = 9
+	Y.Land.morning(g, 5)
+	_ok("INV-07 целый поит", int(lot["beds"]["21,9"]["watered"]) == 5)
+	# INV-12: разбитая пашня не в счёт
+	lot["blocks"]["22,12"] = ["arable", 2]
+	lot["blocks"]["23,12"] = ["arable", 0]
+	_ok("INV-12 одна клетка", Y.Land.patch(lot, "22,12").size() == 1)
+	# INV-13: сломанную мебель даром целой не переставить
+	lot["blocks"]["24,12"] = ["tahta", 0]
+	_ok("INV-13 сперва почини", not Y.take(g, lot, Vector2i(24, 12)) and lot["blocks"].has("24,12"))
+	# INV-28: лишние монеты на руки, а не сверх тайника
+	lot["blocks"]["25,12"] = ["divan", 2]
+	g.bank = g._bank_cap()
+	var coins: int = g.hero.coins
+	Y.take(g, lot, Vector2i(25, 12))
+	_ok("INV-28 тайник не лопнул", g.bank == g._bank_cap() and g.hero.coins == coins + 45, [g.bank, g.hero.coins - coins])
+	# INV-26: казан разбили, пока варил
+	lot["blocks"]["26,12"] = ["kazan", 3]
+	g.Stead.spot = Y.foot(g, Vector2i(26, 12)) - Vector2(0, 14)
+	_ok("INV-26 цел", g.Stead.standing(g, lot))
+	lot["blocks"]["26,12"][1] = 0
+	_ok("INV-26 разбит", not g.Stead.standing(g, lot))
+	# INV-25, 27: музей
+	var M = g.museum
+	var id: String = M.ITEMS[0][0]
+	M.state = {id: M.WAITS}
+	g.bank = g._bank_cap() - 1
+	_ok("INV-25 вещь осталась", not M._sell(g, id) and M.state.has(id) and g.bank == g._bank_cap() - 1)
+	M.state = {id: M.SHOWN}
+	g.bank = 0
+	M.paid_day = g.day_n - 2
+	M.morning(g)
+	_ok("INV-27 без полки не платят", g.bank == 0, g.bank)
+	lot["blocks"]["27,12"] = ["trophy", 2]
+	M.paid_day = g.day_n - 2
+	M.morning(g)
+	_ok("INV-27 с полкой платят", g.bank > 0)
+	M.state = {}
+	g.houses.leave(g, g.houses.home["at"], true)
 	Y.restore(null)
 
 
