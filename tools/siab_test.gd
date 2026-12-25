@@ -53,7 +53,7 @@ static func _put(x: float, y: float) -> void:
 static func run(game) -> String:
 	g = game
 	_all()
-	return "ok=%s | %s" % [City.bad.is_empty(), " | ".join(City.bad)]
+	return "siab ok=%s %s" % [City.bad.is_empty(), " | ".join(City.bad)]
 
 
 static func _all() -> void:

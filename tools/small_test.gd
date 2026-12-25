@@ -41,7 +41,7 @@ static func _signs() -> void:
 		_ok("указатели стоят: " + id, ps.size() == want, "%d из %d" % [ps.size(), want])
 		for p in ps:
 			# ближнее место с доски правда ближе с этой стороны, чем в обход: путь есть
-			var to: String = p["to"][0]
+			var to: String = p["towns"][0]
 			var road: Array = g.lvl.path(p["pos"] - p["side"] * 40.0, g.lvl.cells.filter(func(q): return q["id"] == to)[0]["start"] * 48.0)
 			if "palace" in [id, to]:      # ворота дворца заперты по сюжету
 				continue

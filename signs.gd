@@ -49,7 +49,7 @@ static func fill(g, id: String) -> void:
 		if spot.x < 0.0 or spot.distance_to(want) > 5.0:
 			continue
 		var p: Dictionary = g._prop("signpost", spot.x, spot.y, g._circ(7), false, "deco")
-		p["to"] = TO[id][k]
+		p["towns"] = TO[id][k]
 		p["side"] = side
 		p["draw"] = func(c, q): _draw(g, c, q)
 		p["glow"] = func(): return [p["pos"] + Vector2(0, -50), 90.0, 0.35, Color(1.0, 0.85, 0.55)]
@@ -58,7 +58,7 @@ static func fill(g, id: String) -> void:
 static func _draw(g, c: CanvasItem, p: Dictionary) -> void:
 	var o: Vector2 = p["pos"]
 	var f := ThemeDB.fallback_font
-	var n: int = p["to"].size()
+	var n: int = p["towns"].size()
 	var tall := 46.0 + n * 25.0
 	Pix.shadow(c, o + Vector2(0, -2), 13.0, 0.4)
 	c.draw_rect(Rect2(o + Vector2(-5, -tall), Vector2(10, tall)), Color("20192c"))
@@ -67,7 +67,7 @@ static func _draw(g, c: CanvasItem, p: Dictionary) -> void:
 	c.draw_colored_polygon(PackedVector2Array([o + Vector2(-8, 0), o + Vector2(-5, -6), o + Vector2(6, -6), o + Vector2(9, 0)]), Color("6f6a70"))
 	var side: Vector2 = p["side"]
 	for k in n:
-		var id: String = p["to"][k]
+		var id: String = p["towns"][k]
 		var shut: bool = not g.Road.open(g, id)
 		var word: String = SHORT[id]
 		var w: float = f.get_string_size(word, HORIZONTAL_ALIGNMENT_LEFT, -1, 13).x + 34.0
