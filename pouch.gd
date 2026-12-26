@@ -143,7 +143,7 @@ static func take(g, id: String, n: int) -> Array:
 		"herb":
 			for i in range(g.pantry.size() - 1, -1, -1):
 				if out.size() < n and g.pantry[i]["id"] == q[1]:
-					out.append({"day": int(g.pantry[i]["day"])})
+					out.append({"day": int(g.pantry[i]["day"]), "age": g.Cellar.age(g, g.pantry[i])})
 					g.pantry.remove_at(i)
 			return out
 	for i in n:
@@ -169,6 +169,8 @@ static func give(g, id: String, it := {}, anyway := false) -> bool:
 			g.Garden.seed[q[1]] = count(g, id) + 1
 		"herb":
 			g.pantry.append({"id": q[1], "day": int(it.get("day", g.day_n))})
+			if it.has("age"):
+				g.pantry[-1]["age"] = float(it["age"])
 		"raw":
 			g.hero.food_loot.append(q[1])
 		_:

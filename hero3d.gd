@@ -15,7 +15,7 @@ const DIRS := ["down", "se", "right", "ne", "up"]
 const W := 62
 const H := 60
 
-const LOOKS := ["patch", "chapan", "lamellar", "leather", "mail", "heavy", "black", "spike", "mirror", "dev", "pocket", "felt", "doppi", "turban", "wrap"]      # одежда поверх голого вора, шапка последней
+const LOOKS := ["patch", "chapan", "lamellar", "leather", "mail", "heavy", "black", "spike", "mirror", "dev", "pocket", "felt", "postin", "doppi", "turban", "wrap"]      # одежда поверх голого вора, шапка последней
 const DRESSES := ["rags", "night", "guest", "noble", "emir", "farmer", "water", "trader", "dervish", "bath", "linered", "lineblue", "linegold"]      # строки таблиц art/hero/dress; последние четыре красит tools/plain_dye.py
 static var lit := true          # живой свет на людях (people.gdshader)
 static var on := true           # F2 в игре: люди из Blender или прежние

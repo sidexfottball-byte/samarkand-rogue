@@ -14,6 +14,7 @@ const HOUSE := [
 	["rack", ["w.w", "wiw", "w.w"]], ["armor", ["www", ".i.", ".w."]], ["master", ["www", "s.s", "w.w"]], ["mirror", ["wiw", "wiw", "www"]],
 	["jug", ["k.k", ".k.", "..."]], ["urn", [".k.", "k.k", ".k."]], ["hum", ["k.k", "k.k", "kkk"]], ["pot", ["k.k", "kkk", "..."]],
 	["larder", ["www", "w.w", "w.w"]], ["trough", ["w.w", "www", "w.w"]], ["tub", ["w.w", "wiw", "www"]],
+	["yaxchal", [".k.", "kbk", "bbb"]], ["sushila", ["www", ".w.", "w.w"]], ["sandal", [".j.", "www", "wkw"]], ["kigiz", ["jjj", "jjj", "jjj"]],
 	["kazan", ["i.i", "kkk", "k.k"]], ["tandir", ["bkb", "k.k", "kkk"]], ["horn", ["bbb", "bsb", "sbs"]], ["anvil", ["iii", ".i.", "www"]],
 ]
 
@@ -35,6 +36,8 @@ static func recipes(g) -> Array:
 		out.append({"key": "skin", "name": "Бурдюк", "plan": _cells([".j.", "j.j", "jjj"]), "n": 1, "tip": "Четыре глотка воды с собой. Шерсть даёт овца", "spr": "waterskin"})
 	if not "felt" in g.clothes_own:
 		out.append({"key": "felt", "name": g.CLOTHES["felt"]["name"], "plan": _cells(["j.j", "jjj", "jjj"]), "n": 1, "tip": g.CLOTHES["felt"].get("short", g.CLOTHES["felt"]["use"]), "spr": "c_felt"})
+	if not "postin" in g.clothes_own:
+		out.append({"key": "postin", "name": g.CLOTHES["postin"]["name"], "plan": _cells(["jwj", "jjj", "j.j"]), "n": 1, "tip": "В мороз греет вчетверо дольше", "spr": "c_postin"})
 	out.append({"key": "brick", "name": "Кирпич", "plan": _cells([".k.", "kwk", ".k."]), "n": 4 + 2 * g.Yard.Burrow.Grow.plus("boiler"), "tip": "Обжечь глину на дровах. Пойдёт в печь, горн и стены", "icon": "brick"})
 	for q in HOUSE:
 		var d: Dictionary = g.Yard.B.LIST[q[0]]
@@ -88,8 +91,8 @@ static func make(g, r: Dictionary) -> String:
 				g.Needs.skin = true
 				g.Needs.sips = g.Needs.SIPS
 				word = "Бурдюк готов и полон воды"
-			"felt":
-				g.clothes_own.append("felt")
+			"felt", "postin":
+				g.clothes_own.append(r["key"])
 				word = "%s ждёт на стойке с бронёй" % r["name"]
 			"brick":
 				g.Pouch.pick(g, "brick", int(r["n"]))

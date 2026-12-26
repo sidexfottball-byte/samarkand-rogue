@@ -13,6 +13,10 @@ const LIST := {
 	"chess": {"name": "Шахматный столик", "cost": {"wood": 2, "coins": 25}, "hp": 1, "solid": true, "low": true},
 	"beshik": {"name": "Бешик", "cost": {"wood": 3, "coins": 20}, "hp": 1, "solid": true, "low": true},
 	"workbench": {"name": "Верстак: мастерить всё для дома", "cost": {"wood": 5, "stone": 1}, "hp": 3, "solid": true, "low": true},
+	"yaxchal": {"name": "Яхчал: ледник, еда лежит втрое дольше", "cost": {"clay": 3, "brick": 4, "coins": 40}, "hp": 4, "solid": true, "box": true, "one": true},
+	"sushila": {"name": "Сушильня: фрукты и рыба впрок", "cost": {"wood": 4}, "hp": 2, "solid": true, "one": true},
+	"sandal": {"name": "Сандал: столик с жаром, греет комнату", "cost": {"wood": 3, "clay": 1, "coins": 15}, "hp": 2, "solid": true, "low": true, "light": true},
+	"kigiz": {"name": "Войлок на стену: держит тепло", "cost": {"coins": 20}, "hp": 1, "low": true, "hang": true},
 	"tub": {"name": "Купель: мыться дома даром", "cost": {"wood": 6, "iron": 1}, "hp": 3, "solid": true, "low": true},
 	"cupboard": {"name": "Расписной шкаф для вещей", "cost": {"wood": 5, "coins": 25}, "hp": 3, "solid": true, "box": true},
 	"chest_blue": {"name": "Бирюзовый сундук для вещей", "cost": {"wood": 3, "coins": 20}, "hp": 3, "solid": true, "low": true, "box": true},
@@ -52,14 +56,14 @@ const FLOORS := {
 	"marble": {"name": "Каменные плиты", "cost": {"stone": 1}},
 	"mosaic": {"name": "Мозаика", "cost": {"brick": 1, "coins": 2}},
 }
-const CHESTS := ["sunduk", "cupboard", "chest_blue", "chest_iron"]
-const TABS := [["Хозяйство", ["horn", "anvil", "workbench", "kazan", "tandir", "larder", "tub", "trough", "trophy"]],
+const CHESTS := ["sunduk", "cupboard", "chest_blue", "chest_iron", "yaxchal"]
+const TABS := [["Хозяйство", ["horn", "anvil", "workbench", "kazan", "tandir", "larder", "yaxchal", "sushila", "tub", "trough", "trophy"]],
 	["Дом", ["rack", "armor", "mirror", "master", "stone", "jug", "gifts", "tahta", "kovyor", "dastarkhan", "sunduk"]],
 	["Мебель", ["divan", "divan_blue", "bench", "cushion", "kurpacha", "kurpacha_blue", "table_low", "table_long", "stool", "chess", "beshik"]],
 	["Полки и свет", ["cupboard", "chest_blue", "chest_iron", "books", "dishes", "screen", "lantern", "lamp", "brass", "brazier", "candles"]],
-	["Уют", ["plant", "pot", "urn", "vase_blue", "hum", "lemon", "dutar", "samovar", "cage", "fountain"]],
+	["Уют", ["plant", "pot", "urn", "vase_blue", "hum", "lemon", "dutar", "samovar", "cage", "fountain", "sandal"]],
 	["Ковры", ["rug_medal", "rug_blue", "rug_green", "rug_guls", "rug_suzani", "rug_stripes", "path_red"]],
-	["На стену", ["suz_red", "suz_blue", "plates", "shield", "mask", "wall_lamp", "shelf_tools"]],
+	["На стену", ["suz_red", "suz_blue", "plates", "shield", "mask", "wall_lamp", "shelf_tools", "kigiz"]],
 	["Комнаты", ["annex", "widen", "grade", "clay_wall", "wood_wall", "brick_wall", "stone_wall", "door"]],
 	["Пол", ["planks", "tiles", "marble", "mosaic", "rug", "rug_b", "rug_g", "rug_s"]]]
 # клетки, что занимают вещи из первой комнаты, и ковёр целиком

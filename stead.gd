@@ -6,7 +6,7 @@ const Pix := preload("res://pix.gd")
 const Pets := preload("res://pets.gd")
 const Masonry := preload("res://masonry.gd")
 const Art := preload("res://stead_art.gd")
-const KINDS := ["workbench", "tub", "horn", "anvil", "kazan", "tandir", "larder", "bed", "trough", "trophy", "rack", "armor", "mirror", "master", "stone", "jug", "gifts", "tahta", "dastarkhan", "sunduk", "cupboard", "chest_blue", "chest_iron"]
+const KINDS := ["workbench", "yaxchal", "sushila", "tub", "horn", "anvil", "kazan", "tandir", "larder", "bed", "trough", "trophy", "rack", "armor", "mirror", "master", "stone", "jug", "gifts", "tahta", "dastarkhan", "sunduk", "cupboard", "chest_blue", "chest_iron"]
 # эти детали рисует не blocks.gd: у них своя живая картинка
 const OWN := ["bed", "mirror", "stone", "jug", "gifts", "tahta", "kovyor", "dastarkhan", "sunduk", "divan", "divan_blue", "plant", "lantern", "cushion", "urn", "arable", "vine", "water", "cot", "orch", "byre"]
 const REACH := 78.0
@@ -124,6 +124,10 @@ static func objects(g, lot: Dictionary) -> Array:
 		match id:
 			"workbench":
 				out.append(g.pause.Bench.Joiner.object(g, at))
+			"yaxchal":
+				out.append(g.Cellar.icehouse(g, lot, k, at))
+			"sushila":
+				out.append(g.Cellar.rack(g, at))
 			"tub":
 				out.append(g.Tub.object(g, at))
 			"anvil":

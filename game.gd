@@ -180,7 +180,6 @@ const CROPS := {
 	"anor": {"name": "Гранаты", "seed": 0, "days": 7, "fill": 16},
 	"tut": {"name": "Шелковица", "seed": 0, "days": 5, "fill": 9},
 }
-const PANTRY_DAYS := 3
 const FURN := {
 	"kovyor": {"name": "Ковёр", "price": 70, "use": "Уют и отдых: +1 сердце в каждом забеге."},
 	"tahta": {"name": "Сандал-тахта", "price": 90, "use": "Кровать: сон почти без голода (−5), выспался — в следующем забеге дыхание возвращается быстрее."},
@@ -208,6 +207,7 @@ const CLOTHES := {
 	"mirror": {"name": "Зеркальный доспех", "price": 460, "slot": "body", "short": "на солнце слепит врага", "use": "Чар-айна, четыре зеркала. В солнечный день на улице слепит того, кто замахнулся рядом, раз в 9 с. Ночью обычная броня."},
 	"dev": {"name": "Броня из шкуры дэва", "price": 240, "slot": "body", "short": "не берёт огонь", "use": "Огонь и жар не берут. Съедает 1 урон раз в 16 с. Шьётся из шкуры дэва."},
 	"pocket": {"name": "Куртка с карманами", "price": 280, "slot": "body", "short": "+5 мест в сумке", "use": "В сумку влезает на 5 вещей больше, с прилавка тянешь быстрее. От ударов не спасает."},
+	"postin": {"name": "Овчинный тулуп", "price": 110, "slot": "body", "short": "в мороз греет вчетверо дольше", "use": "Самое тёплое, что есть: зимой мёрзнешь вчетверо медленнее. Ходить чуть тяжелее."},
 	"felt": {"name": "Войлочный доспех", "price": 180, "slot": "body", "short": "держит удар раз в 24 с", "use": "Тёплый войлок пастухов: съедает 1 урон раз в 24 с."},
 }
 const COVER_TIME := 10.0
@@ -295,6 +295,10 @@ static var GOODS := {
 	"barak": {"name": "Тухум-барак", "kind": "food", "heal": 1, "fill": 38, "spr": "barak", "price": 9, "item": true},
 	"melon": {"name": "Дыня", "kind": "food", "heal": 1, "fill": 25, "wet": 30, "spr": "melon", "price": 6, "item": true},
 	"grapes": {"name": "Виноград", "kind": "food", "heal": 1, "fill": 15, "wet": 15, "spr": "grapes", "price": 5, "item": true},
+	# зимняя еда: лежит месяцами (cellar.gd, winter.gd)
+	"quruq": {"name": "Сухофрукты", "kind": "food", "heal": 1, "fill": 20, "spr": "quruq", "price": 8, "item": true},
+	"yongoq": {"name": "Орехи с миндалём", "kind": "food", "heal": 1, "fill": 22, "spr": "yongoq", "price": 8, "item": true},
+	"tuzbaliq": {"name": "Солёная рыба", "kind": "food", "heal": 1, "fill": 32, "spr": "tuzbaliq", "price": 9, "item": true},
 	"kumgan": {"name": "Медный кумган", "kind": "valuable", "value": 26, "spr": "kumgan", "price": 32, "item": true, "mark": "клеймо медника Анвар-ака", "local": true},
 	"lagan": {"name": "Риштанский ляган", "kind": "valuable", "value": 22, "spr": "lagan", "price": 28, "item": true, "mark": "клеймо риштанского гончара"},
 	"atlas": {"name": "Хан-атлас", "kind": "valuable", "value": 30, "spr": "atlas", "price": 38, "item": true},
@@ -374,6 +378,7 @@ static var GOODS := {
 	"d_water": {"name": "Одежда водоноса", "kind": "cloth", "dress": "water", "spr": "c_water", "price": 30, "item": true},
 	"d_trader": {"name": "Одежда купца", "kind": "cloth", "dress": "trader", "spr": "c_trader", "price": 60, "item": true},
 	"d_dervish": {"name": "Хирка дервиша", "kind": "cloth", "dress": "dervish", "spr": "c_dervish", "price": 40, "item": true},
+	"a_postin": {"name": "Овчинный тулуп", "kind": "armor", "suit": "postin", "spr": "c_postin", "price": 45, "item": true},
 	"a_felt": {"name": "Войлочный доспех", "kind": "armor", "suit": "felt", "spr": "c_felt", "price": 70, "item": true},
 }
 const Wares := preload("res://wares.gd")
@@ -998,6 +1003,10 @@ func _ready() -> void:
 		pause.Carry.restore(null)
 		Pouch.restore(self, null)
 		Needs.restore(null)
+		Seasons.shift = 0
+		Frost.restore(null)
+		Winter.seen = -1
+		Cellar.restore(self, null)
 		Dishes.restore(null)
 		Wash.restore(self, null)
 		Bath.restore(null)
@@ -1294,6 +1303,8 @@ func _apply_save(d: Dictionary) -> bool:
 	for it in d.get("pantry", []):
 		if it is Dictionary and (CROPS.has(String(it.get("id", ""))) or String(it.get("id", "")) == "fish"):
 			pantry.append({"id": String(it["id"]), "day": int(it.get("day", 1))})
+			if it.get("age") is float:
+				pantry[-1]["age"] = float(it["age"])
 	garden_day = int(d.get("garden_day", day_n))
 	dest = String(d.get("dest", "bazaar"))
 	first_out = bool(d.get("first_out", false))
@@ -1413,6 +1424,10 @@ func _apply_save(d: Dictionary) -> bool:
 	pause.Carry.restore(d.get("carry", null))
 	Pouch.restore(self, d.get("pouch", null))
 	Needs.restore(d.get("needs", null))
+	Seasons.restore(d.get("year", null), day_n)
+	Frost.restore(d.get("frost", null))
+	Winter.seen = -1
+	Cellar.restore(self, d.get("cellar", null))
 	Dishes.restore(d.get("dishes", null))
 	Wash.restore(self, d.get("wash", null))
 	Bath.restore(d.get("bath", null))
@@ -1439,7 +1454,7 @@ func _save() -> void:
 		return
 	if mode == "lair":
 		_remember_stock_hand()
-	var data := JSON.stringify({"loot_bag": stock_bag, "pouch": Pouch.data(self), "pranks": Hush.Prank.data(), "mourn": Mourn.data(), "sneaks": Sneaks.data(), "siab": Siab.data(), "doves": Doves.data(), "spent": Spent.data(self), "skills": Skills.data(), "orchard": Orchard.data(), "garden_seed": Garden.data(), "herd": Herd.data(), "korvon": Korvon.data(), "fishing": Fishing.data(), "streets": streets.data(), "houses": houses.data(), "tutor": tutor.data(), "bank": bank, "moved": true, "walls": wall_known, "own_purse": own_purse, "guests": guests, "runs": runs, "up": up, "day": daytime, "blades": blades_own, "scripts": scripts, "hunger": hunger, "clock": clock, "day_n": day_n, "furn": furn_stock, "rested": rested, "clothes": clothes_own, "worn": worn, "stash": stash, "heat": heat, "bounty": bounty.data(), "dress": dress.data(), "weak": Weak.data(), "mate": Mate.data(), "yard": Yard.data(), "works": Works.data(), "guild": Guild.data(), "vaults": Vaults.data(), "bosses": Bosses.data(), "suits": Suits.data(), "carry": pause.Carry.data(), "needs": Needs.data(), "dishes": Dishes.data(), "wash": Wash.data(), "bath": Bath.data(), "seized": seized, "museum": museum.data(), "hot_stock": hot_stock, "jail": jail, "pantry": pantry, "garden_day": garden_day, "pen": _pen_with_walkers(), "dest": dest, "first_out": first_out, "seen": places_seen, "name": hero_name, "story": _story_kept(), "diff": difficulty, "kit": kit, "kits": kits_own, "inv": stock_inv, "inventory_hand": stock_hand, "larder": larder, "sling_start": true, "inspect": _inspect_data(), "smith": smithy.data(), "mettle": Mettle.data(), "runes": runes.data(), "strangers": Strangers.data(), "fest": Fest.data(), "dwellers": Dwellers.data(), "guide": Guide.data(), "way": Way.data(), "ropes": Ropes.data(self), "goals": Goals.data(), "kin": Goals.Kin.data(), "supply": Supply.data(), "power": Power.data(), "road": Road.data(), "talents": Talents.data(), "night": night.data()})
+	var data := JSON.stringify({"loot_bag": stock_bag, "pouch": Pouch.data(self), "pranks": Hush.Prank.data(), "mourn": Mourn.data(), "sneaks": Sneaks.data(), "siab": Siab.data(), "doves": Doves.data(), "spent": Spent.data(self), "skills": Skills.data(), "orchard": Orchard.data(), "garden_seed": Garden.data(), "herd": Herd.data(), "korvon": Korvon.data(), "fishing": Fishing.data(), "streets": streets.data(), "houses": houses.data(), "tutor": tutor.data(), "bank": bank, "moved": true, "walls": wall_known, "own_purse": own_purse, "guests": guests, "runs": runs, "up": up, "day": daytime, "blades": blades_own, "scripts": scripts, "hunger": hunger, "clock": clock, "day_n": day_n, "furn": furn_stock, "rested": rested, "clothes": clothes_own, "worn": worn, "stash": stash, "heat": heat, "bounty": bounty.data(), "dress": dress.data(), "weak": Weak.data(), "mate": Mate.data(), "yard": Yard.data(), "works": Works.data(), "guild": Guild.data(), "vaults": Vaults.data(), "bosses": Bosses.data(), "suits": Suits.data(), "carry": pause.Carry.data(), "needs": Needs.data(), "year": Seasons.shift, "frost": Frost.data(), "cellar": Cellar.data(), "dishes": Dishes.data(), "wash": Wash.data(), "bath": Bath.data(), "seized": seized, "museum": museum.data(), "hot_stock": hot_stock, "jail": jail, "pantry": pantry, "garden_day": garden_day, "pen": _pen_with_walkers(), "dest": dest, "first_out": first_out, "seen": places_seen, "name": hero_name, "story": _story_kept(), "diff": difficulty, "kit": kit, "kits": kits_own, "inv": stock_inv, "inventory_hand": stock_hand, "larder": larder, "sling_start": true, "inspect": _inspect_data(), "smith": smithy.data(), "mettle": Mettle.data(), "runes": runes.data(), "strangers": Strangers.data(), "fest": Fest.data(), "dwellers": Dwellers.data(), "guide": Guide.data(), "way": Way.data(), "ropes": Ropes.data(self), "goals": Goals.data(), "kin": Goals.Kin.data(), "supply": Supply.data(), "power": Power.data(), "road": Road.data(), "talents": Talents.data(), "night": night.data()})
 	# пишем рядом и подменяем: свет погас посреди записи — старое сохранение цело
 	var f := FileAccess.open(save_path + ".new", FileAccess.WRITE)
 	if f == null:
@@ -4243,7 +4258,7 @@ func _update_hero(dt: float) -> void:
 			speed *= 0.8
 		if _wearing("chapan"):
 			speed *= 0.93
-		speed *= Suits.val(self, "speed", 1.0) * Dishes.pace() * (1.0 + 0.05 * _up("speed"))
+		speed *= Frost.pace(self) * Suits.val(self, "speed", 1.0) * Dishes.pace() * (1.0 + 0.05 * _up("speed"))
 		if Needs.parched() and not _starving():
 			speed *= 0.8
 		speed *= Guild.drag(self) * Feats.drag(self) * Ward.drag(self)
@@ -7921,6 +7936,8 @@ func draw_vitals(c: CanvasItem, first_heart: Vector2) -> void:
 func draw_hud(c: CanvasItem) -> void:
 	Needs.screen(self)
 	Pain.screen(self)
+	if mode in ["play", "lair"] and jail == null and scene == null:
+		Frost.draw(self, c)
 	if mode == "play" and streets.place != "street":
 		streets.draw_inside(self,c)
 		pause.draw(self, c)
@@ -8312,6 +8329,10 @@ func _update_lair(dt: float, key_enter: bool) -> void:
 		clock = fposmod(clock + dt, CYCLE)
 	lair_msg_t -= dt
 	_garden_sync()
+	Cellar.tick(self, dt)
+	Winter.tick(self)
+	if jail == null:
+		Frost.lair(self, dt)
 	if jail == null and inspect == null:
 		museum.morning(self)
 	net.den.alone(self)
@@ -8423,6 +8444,9 @@ func _draw_sleep(c: CanvasItem) -> void:
 
 const Frame := preload("res://frame.gd")
 const Seasons := preload("res://seasons.gd")
+const Frost := preload("res://frost.gd")      # холод зимой
+const Cellar := preload("res://cellar.gd")    # сколько лежит еда, ледник, сушильня
+const Winter := preload("res://winter.gd")    # зимний торг
 const Facades := preload("res://facades.gd")
 const DAY_DISTRICTS := ["bazaar", "shahizinda", "school"]
 
@@ -8446,14 +8470,17 @@ func _crime_now() -> bool:
 func _trade_stall(tx: float, ty: float, d: Dictionary) -> void:
 	if Mourn.place(self, tx, ty, d):
 		return
-	d = Mourn.heir(d)
+	if Winter.closed(self, d.get("name", "")):
+		Winter.shut(self, tx, ty, d)
+		return
+	d = Winter.stock(self, Mourn.heir(d))
 	if night.broken(d["name"], day_n):
 		night.wreck(self, tx, ty, d)
 		return
 	# часть еды несвежая (ночью на прилавке пролежала дольше): над ней вьются мухи
 	var bad := []
 	for gid in d["goods"]:
-		if GOODS[gid]["kind"] == "food" and randf() < (0.15 if _is_day() else 0.35):
+		if GOODS[gid]["kind"] == "food" and randf() < Winter.stale(self, _is_day()):
 			bad.append(gid)
 	_prop("stall", tx, ty, [[Vector2(-24, -16), 24.0], [Vector2(24, -16), 24.0]], true, "trade", {"label": d["name"], "def": d, "goods": (d["goods"] as Array).duplicate(), "disc": {}, "m": null, "time": 0.0, "spoiled": bad})
 
@@ -8490,7 +8517,7 @@ func _merchants_bazaar() -> void:
 	_bahshi()
 	var n := 0
 	var tries := 0
-	while n < 9 and tries < 200:
+	while n < Winter.folk(self, 9) and tries < 200:
 		tries += 1
 		var t := _civ_spot()
 		if t.x < 0.0:
@@ -8932,7 +8959,7 @@ func _ask_price(id: String) -> int:
 func _good_price(p: Dictionary, gi: int) -> int:
 	var id: String = p["goods"][gi]
 	var disc := float(p["disc"].get(id, 0.0))
-	var full := float(_ask_price(id)) * night.price(self, p) * Mourn.price(p) * Wash.price(self)
+	var full := float(_ask_price(id)) * night.price(self, p) * Mourn.price(p) * Wash.price(self) * Winter.price(self, id)
 	var price := int(round(full * (1.0 - disc)))
 	if disc > 0.0:      # у дешёвой вещи сбавят хотя бы монету
 		price = mini(price, int(round(full)) - 1)
@@ -9610,6 +9637,7 @@ func _leave_hide(forced: bool) -> void:
 	else:
 		h.wet_t = 4.0
 		air.cool = air.COOL
+		Frost.dip(self)
 		_noise(h.pos, 2.0, true)
 		if forced:
 			# воздух кончился: вынырнул и кашляет на всю площадь
@@ -9674,7 +9702,7 @@ func _bahshi() -> void:
 	b.nm = "Бахши с дутаром"
 	b.face = PI / 2.0
 	bahshi = b
-	for k in 4:
+	for k in Winter.folk(self, 4):
 		var slot := _listen_slot()
 		var l := _civ("citizen", ["citizen", "citizen_w", "citizen2", "trader_w"][k], slot)
 		l.state = "listen"
@@ -10472,6 +10500,7 @@ func _eat(id: String, bad: bool, seat := Vector2.INF, view := 0.25) -> void:
 		return
 	var n := Meals.feed(self, float(g["fill"]), int(g["heal"]), float(g.get("wet", 0)))
 	Dishes.eaten(self, id)
+	Frost.ate(self, id)
 	_float("%s: сытость +%d%s" % [g["name"], int(g["fill"]), Meals.hearts(n)], h.pos + Vector2(-50, -90), Color("ff9a9a") if n > 0 else Color("ffcf8a"))
 
 
@@ -10493,6 +10522,9 @@ func _update_hunger(dt: float) -> void:
 	hunger = maxf(0.0, hunger - HUNGER_DRAIN * k * dt * Dishes.thrift() * (1.0 - 0.15 * _up("belly")))
 	Dishes.tick(self, dt)
 	Needs.tick(self, dt)
+	Frost.tick(self, dt)
+	Cellar.tick(self, dt)
+	Winter.tick(self)
 	Wash.tick(self, dt)
 	Meals.tick(self, dt)
 	Scandal.tick(self, dt)
@@ -10679,13 +10711,16 @@ func _sleep() -> void:
 	var cosy_: float = [1.0, 0.5, 0.0][Yard.Burrow.Grow.plus("bed")]      # спальню улучшили
 	hunger = maxf(0.0, hunger - (5.0 if _has_furn("tahta") else 20.0) * cosy_)
 	Needs.water = maxf(0.0, Needs.water - 20.0 * cosy_)
-	if _has_furn("tahta"):
+	var cold := Frost.slept(self)
+	if _has_furn("tahta") and not cold:
 		rested = true
 	if to_morning:
 		_scribe_day()
 	sleep_t = 1.6
 	_save()
 	var msg := "Выспался на курпаче: %s, %s." % [("утро дня %d" % day_n) if to_morning else "вечер", _clock_text()]
+	if cold:
+		msg += " Замёрз во сне и не отдохнул: зажги жаровню, повесь войлок."
 	if scribe_news != "":
 		msg += " " + scribe_news
 		scribe_news = ""
@@ -11248,19 +11283,9 @@ func _garden_sync() -> String:
 				if int(b["dry"]) >= 2:
 					b["rot"] = true
 					news.append("%s на грядке %s без полива" % [CROPS[b["crop"]]["name"].to_lower(), "сгнил" if b["crop"] in Garden.HE else "сгнила"])
-		var keep := PANTRY_DAYS + (2 if _has_furn("dastarkhan") else 0) + (1 if _pen_has("cat") else 0) + Yard.Burrow.Grow.plus("store")
-		var fresh := []
-		var spoilt := {}
-		for it in pantry:
-			if garden_day - int(it["day"]) > keep + (999 if it["id"] == "jun" else 4 if it["id"] == "qovoq" else 0):
-				spoilt[it["id"]] = int(spoilt.get(it["id"], 0)) + 1
-			else:
-				fresh.append(it)
-		for id in spoilt:
-			news.append("в запасах испортилось: %s %d" % [CROPS[id]["name"].to_lower() if CROPS.has(id) else "рыба", spoilt[id]])
-		pantry = fresh
-	if not news.is_empty():
-		var m := "Огород: " + ", ".join(news) + "."
+	var gone := Cellar.sync(self)
+	if not news.is_empty() or gone != "":
+		var m := ("Огород: " + ", ".join(news) + ". " if not news.is_empty() else "") + gone
 		if mode == "lair":
 			_lair_say(m)
 		return m
@@ -11316,7 +11341,7 @@ func _bed_act(b: Dictionary) -> bool:
 			Garden.saved(self, b["crop"])
 			Goals.Kin.count(self, "crop")
 			Supply.did["crop"] = true
-			_lair_say("Собрал: %s, и горсть семян на новую посадку. Лежит в запасах и не испортится ещё %s." % [CROPS[b["crop"]]["name"].to_lower(), _days(PANTRY_DAYS + (2 if _has_furn("dastarkhan") else 0) + (1 if _pen_has("cat") else 0))])
+			_lair_say("Собрал: %s, и горсть семян на новую посадку. Лежит в запасах и не испортится ещё %s." % [CROPS[b["crop"]]["name"].to_lower(), _days(Cellar.left(self, {"day": day_n}, b["crop"], Cellar.built() and Cellar.ice > 0.0, Cellar.bonus(self)))])
 			b.merge(Stead.blank(), true)
 			_save()
 			return true
@@ -13420,8 +13445,9 @@ func _run_scenarios() -> void:
 	var fed17: bool = ate and hunger == 65.0 and pantry.is_empty()
 	# запасы портятся
 	pantry = [{"id": "piyoz", "day": day_n}]
-	day_n += PANTRY_DAYS + 1
-	_garden_sync()
+	Cellar.upto = day_n
+	day_n += int(Cellar.RAW["piyoz"] * 1.0) + 1
+	Cellar.sync(self)
 	var spoiled17: bool = pantry.is_empty()
 	lot17["beds"][bk17[2]] = {"crop": "piyoz", "grow": 1, "dry": 0, "watered": day_n, "rot": false}
 	_save()

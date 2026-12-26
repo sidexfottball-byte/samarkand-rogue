@@ -53,6 +53,7 @@ static func tick(g, dt: float) -> bool:
 	if seat["t"] >= SOAK and not seat["done"]:
 		seat["done"] = true
 		Wash.clean(g)
+		g.Frost.warm = 100.0
 		g.hero.sick_t = 0.0
 		g._sfx("good", null, -4.0)
 		g.den.pop("Чистый!", seat["at"] + Vector2(0, -110))

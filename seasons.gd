@@ -1,9 +1,11 @@
 extends RefCounted
-# Времена года: каждые четыре игровых дня новое. Меняется только картинка.
+# Времена года: весна и осень по четыре дня, лето и зима по шесть. Здесь картинка; холод в frost.gd, торг в winter.gd, порча еды в cellar.gd.
 # Весна — цветёт урюк, лето — как обычно, осень — листопад, зима — снег на земле, зубцах и куполах.
 const F := preload("res://fine.gd")
 const NAMES := ["весна", "лето", "осень", "зима"]
-const DAYS := 4
+const SPAN := [4, 6, 4, 6]
+const YEAR := 20
+static var shift := 0            # на сколько дней сдвинут год: старое сохранение остаётся в своём времени года
 static var _snow: Image
 static var _thick: Image
 static var _far: Image
@@ -11,7 +13,36 @@ static var _paths: Array[Image] = []
 
 
 static func of_day(day: int) -> int:
-	return (maxi(1, day) - 1) / DAYS % 4
+	return _at(day)[0]
+
+
+# [время года, какой в нём день с нуля]
+static func _at(day: int) -> Array:
+	var d := posmod(maxi(1, day) - 1 + shift, YEAR)
+	for s in 4:
+		if d < SPAN[s]:
+			return [s, d]
+		d -= SPAN[s]
+	return [0, 0]
+
+
+# сколько дней ещё простоит, считая сегодня
+static func left(day: int) -> int:
+	var q := _at(day)
+	return SPAN[q[0]] - int(q[1])
+
+
+# раньше все времена года шли по четыре дня. d — что лежит в сохранении
+static func restore(d, day: int) -> void:
+	shift = 0
+	if d is float or d is int:
+		shift = posmod(int(d), YEAR)
+		return
+	var n := maxi(1, day) - 1
+	var first := 0
+	for s in n / 4 % 4:
+		first += SPAN[s]
+	shift = posmod(first + n % 4 - n, YEAR)
 
 
 # бесшовный кусок 256×256: ровный снег, мягкие перекаты тона, редкие гребешки и искры

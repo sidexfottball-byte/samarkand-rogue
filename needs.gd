@@ -130,6 +130,7 @@ static func tea(g, _p = null) -> void:
 		return
 	g._pay(TEA)
 	gain(g, 80.0)
+	g.Frost.gain(g, 45.0)
 	g.hero.eat_t = 0.8
 	g._sfx("drink", null, 0.0)
 	g._float("Пиала чая", g.hero.pos + Vector2(-40, -90), Color("9fd8f0"))

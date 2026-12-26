@@ -367,6 +367,7 @@ func look_near(x: int, y: int) -> String:
 # прохожие на улицах и открытых дворах места
 func people(g, c: Dictionary, n: int) -> void:
 	var tries := 0
+	n = g.Winter.folk(g, n)
 	while n > 0 and tries < 60:
 		tries += 1
 		var spot := street_spot(c)

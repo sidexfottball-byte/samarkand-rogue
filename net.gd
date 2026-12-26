@@ -6,7 +6,7 @@ extends RefCounted
 const Lanes := preload("res://lanes.gd")
 const Lvl := preload("res://level.gd")
 const TS := 48.0
-const PROTO := 28              # поменялись письма: поднять, старые копии не войдут
+const PROTO := 29              # поменялись письма: поднять, старые копии не войдут
 static var port := 27431       # игра (ENet); проверки берут другие, чтобы идти рядом
 static var seek_port := 27432  # «есть кто?» от друга
 const RATE := 0.05             # своя поза уходит 20 раз в секунду
@@ -22,7 +22,7 @@ enum Msg {HELLO = 1, WELCOME, REFUSE, READY, POSE, PROP, THING, HOME, CELL, MEN,
 enum Why {NONE, VERSION, BUSY, CLOSED}
 enum Place {STREET, HOUSE, DEEP, LAIR, AWAY, JAIL}
 const DIFFS := ["pickpocket", "shadow", "base"]
-const WORN := ["", "chapan", "uniform", "lamellar", "leather", "mail", "heavy", "black", "spike", "mirror", "dev", "pocket", "felt"]
+const WORN := ["", "chapan", "uniform", "lamellar", "leather", "mail", "heavy", "black", "spike", "mirror", "dev", "pocket", "felt", "postin"]
 const DODGES := ["tumble", "sidestep", "retreat", "rush", "somersault", "wallflip", "landing", "wallrun", "wallup", "walloff", "plunge", "slide"]
 # что делает друг: биты позы
 enum Bit {MOVING = 1, SNEAK = 2, DEAD = 4, HIDDEN = 8, STEAL = 16, PICK = 32, DOPPI = 64, REVERSE = 128, SPIN = 256, FIRED = 512, LIE = 1024, FAINT = 2048, THROW = 4096, HURT = 8192, OWN = 16384, WANTED = 32768, BURNED = 65536, CROWD = 131072, TORCH = 262144, RIDE = 524288, MOVE_1 = 1048576, MOVE_2 = 2097152}
@@ -637,6 +637,7 @@ func _on_hello(g, peer: ENetPacketPeer, l: Letter) -> bool:
 	for id in seen:
 		p.text(String(id).left(24))
 	world.write_mourn(g, p)
+	p.s.put_u8(g.Seasons.shift)
 	peer.send(0, p.s.data_array, ENetPacketPeer.FLAG_RELIABLE)
 	return true
 
@@ -655,6 +656,7 @@ func _on_welcome(g, l: Letter) -> bool:
 		if id in known:
 			w["seen"].append(id)
 	w["mourn"] = world.read_mourn(l)
+	w["year"] = l.u8() % g.Seasons.YEAR
 	if not l.done():
 		return false
 	welcome = w
@@ -672,6 +674,7 @@ func dress(g) -> void:
 	g.foreign = true          # это состояние никогда не ляжет в сохранение гостя
 	g.hero_name = welcome["name"]
 	g.day_n = maxi(1, welcome["day"])
+	g.Seasons.shift = int(welcome.get("year", 0))
 	g.clock = fposmod(welcome["clock"], g.CYCLE)
 	g.difficulty = welcome["diff"]
 	g.runs = welcome["runs"]

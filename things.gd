@@ -72,6 +72,9 @@ static func make(name: String, frame: int) -> Image:
 		"plov": return F.rim(_plov())
 		"non": return F.rim(_non())
 		"samsa": return F.rim(_samsa())
+		"quruq": return F.rim(_dried())
+		"yongoq": return F.rim(_nuts())
+		"tuzbaliq": return F.rim(_saltfish())
 		"melon": return F.rim(_melon())
 		"grapes": return F.rim(_grapes())
 		"grapes_plate": return F.rim(_grapes_plate())
@@ -1168,6 +1171,51 @@ static func _non() -> Image:
 	F.px(i, 11, 6, Color("8a4a1e"))
 	for k in 7:
 		F.px(i, 4 + int(F.h(k, 1, 105) * 15), 3 + int(F.h(k, 2, 105) * 7), Color("fff0cc"))
+	return i
+
+
+# сухофрукты: пиала с урюком, изюмом и черносливом
+static func _dried() -> Image:
+	var i := F.blank(22, 17)
+	F.ell(i, 11, 11, 10, 5, Color("1f6f78"))
+	F.ell(i, 11, 8, 10, 4, Color("e8dcc0"))
+	F.box(i, 3, 12, 14, 1, Color("5ab0b8"))
+	for k in 17:
+		var a := k * 2.4
+		var r := sqrt(k / 17.0)
+		var c: Color = [Color("e08a2c"), Color("5a2a3c"), Color("f0b04a"), Color("8a4a24")][k % 4]
+		F.ell(i, 11 + cos(a) * 7.0 * r, 7 + sin(a) * 2.6 * r - (1.0 - r) * 2.0, 1.9, 1.6, c)
+		F.px(i, int(10.5 + cos(a) * 7.0 * r), int(6 + sin(a) * 2.6 * r - (1.0 - r) * 2.0), F.tone(c, 0.5))
+	return i
+
+
+# мешочек орехов
+static func _nuts() -> Image:
+	var i := F.blank(20, 19)
+	F.ell(i, 10, 12, 8.6, 6.6, Color("a8804c"))
+	F.ell(i, 8, 11, 5.6, 5.0, Color("c8a068"))
+	F.ell(i, 10, 6, 7.4, 2.8, Color("7a5630"))
+	for q in [[6, 5], [10, 4], [14, 5], [8, 7], [12, 7]]:
+		F.ell(i, q[0], q[1], 2.4, 2.1, Color("b87a40"))
+		F.box(i, q[0], q[1] - 2, 1, 4, Color("7c4a22"))
+		F.px(i, q[0] - 1, q[1] - 1, Color("eabf84"))
+	F.box(i, 2, 13, 16, 1, Color("8a6638"))
+	return i
+
+
+# солёная рыба на бечёвке
+static func _saltfish() -> Image:
+	var i := F.blank(26, 13)
+	F.ell(i, 11, 6.5, 9.6, 4.6, Color("8a969c"))
+	F.ell(i, 10, 7.6, 8.6, 3.2, Color("cfd2c4"))
+	for y in 5:
+		F.box(i, 19 + y / 2, 6 - y, 4 - y / 2, 1, Color("77848c"))
+		F.box(i, 19 + y / 2, 6 + y, 4 - y / 2, 1, Color("66727a"))
+	F.box(i, 4, 5, 2, 2, F.INK)
+	F.px(i, 4, 5, Color.WHITE)
+	F.line(i, Vector2(7, 3), Vector2(7, 10), 1, Color("5e6a72"))
+	for k in 12:      # соль
+		F.px(i, 6 + int(F.h(k, 1, 615) * 13), 3 + int(F.h(k, 2, 615) * 7), Color("ffffff"))
 	return i
 
 

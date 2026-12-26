@@ -307,7 +307,7 @@ static func words(g, what: String) -> String:
 		return "%s: %s" % [nm, no if no != "" and not no.begins_with("Не хватает") else bill(g, price(id, side))]
 	if grade(id) >= TOP:
 		return "%s: ступень 3, лучше некуда. %s" % [nm, _cap(gives(id, TOP))]
-	return "%s, ступень %d: %s. %s" % [nm, grade(id) + 1, gives(id, grade(id) + 1), _cap(bill(g, FEE[grade(id) - 1]))]
+	return "%s, ступень %d: %s, зимой теплее. %s" % [nm, grade(id) + 1, gives(id, grade(id) + 1), _cap(bill(g, FEE[grade(id) - 1]))]
 
 
 static func draw(g, c: CanvasItem, to: Vector2i, what: String) -> void:

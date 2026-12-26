@@ -6,7 +6,7 @@ const USE := {"kurpacha": "sleep", "kurpacha_blue": "sleep",
 	"divan": "sit", "divan_blue": "sit", "bench": "sit", "cushion": "sit", "stool": "sit",
 	"table_low": "table", "table_long": "table", "samovar": "tea", "chess": "chess", "dutar": "dutar", "books": "books",
 	"beshik": "beshik", "cage": "cage", "fountain": "water", "hum": "water", "lemon": "lemon", "plant": "green", "vase_blue": "green", "pot": "green", "screen": "screen",
-	"lantern": "light", "lamp": "light", "brass": "light", "brazier": "light", "candles": "light", "wall_lamp": "light"}
+	"lantern": "light", "lamp": "light", "brass": "light", "brazier": "light", "candles": "light", "wall_lamp": "light", "sandal": "light"}
 const HIGH := {"divan": 15.0, "divan_blue": 15.0, "bench": 13.0, "stool": 13.0, "cushion": 3.0}      # высота сиденья
 const SAYINGS := ["Дерево красит листва, человека — труд.", "Друг познаётся в дороге.", "Сначала подумай, потом говори.", "Гость в доме — радость в доме.",
 	"Капля за каплей — будет озеро.", "Знание светит как лампа.", "Семь раз отмерь, один отрежь.", "У терпеливого и из зелёного винограда выйдет халва."]

@@ -24,6 +24,7 @@ const LIST := {
 	"tent": ["НАВЕС", ["ПРОБЕЛ"], "Внизу навес: прыгай, он подбросит. Пробел у полотна: ещё дальше.", "tent"],
 	"food": ["ГОЛОД", ["TAB"], "Лепёшки под сердцами тают. Поешь из сумки или купи на базаре.", "non"],
 	"water": ["ЖАЖДА", ["E"], "Хочется пить. Колодец, фонтан и арык поят даром.", "well"],
+	"cold": ["ХОЛОД", [], "«Тепло» тает на снегу. Грейся у огня, в домах, ешь горячее, купи тулуп.", "c_postin"],
 	"sack": ["КРАЖА", ["E"], "Краденое в мешке. Донеси домой: продать его можно только в своей лавке.", "sack"],
 	"brand": ["КРАЖА", [], "На вещи клеймо мастера: такую ищут. Неси домой, продашь в своей лавке.", "sack"],
 	"poster": ["РОЗЫСК", ["E"], "Это твой плакат. Сорви, и награда за голову упадёт. Не при страже!", "poster"],
@@ -285,6 +286,8 @@ func spot(g, id: String):
 					if _near.has(k):
 						return _by(k)
 				return Vector2.INF
+		"cold":
+			return Vector2.INF if g.Frost.on(g) and g.Frost.warm < 85.0 else null
 		"sack":
 			return Vector2.INF if city and not h.bag.is_empty() else null
 		"brand":
@@ -385,6 +388,7 @@ func did(g, id: String) -> bool:
 		"tent": return h.roll_t > 0.0 and g.Tents.above(h)
 		"food": return g.hunger > _food + 2.0 or g.Meals.on()
 		"water": return g.Needs.water > _water + 4.0
+		"cold": return false
 		"sack": return now == id and h.bag.is_empty()
 		"brand": return now == id and h.bag.is_empty()
 		"poster": return not g.bounty.torn.is_empty()

@@ -62,6 +62,8 @@ static func load_item(to: Dictionary, from: Dictionary) -> Dictionary:
 		to["cell"] = clampi(int(from["cell"]), -1, 239)
 	if from.get("pin", false) is bool and from.get("pin", false):
 		to["pin"] = true
+	if from.get("age") is float:      # сколько еда пролежала
+		to["age"] = float(from["age"])
 	return to
 
 
@@ -581,12 +583,21 @@ static func count(bag, c, e: Dictionary, box: Rect2) -> void:
 		bag._inv_label(c, box.position + Vector2(0, box.size.y - 8), str(n), 16, bag.IVORY, box.size.x - 6, HORIZONTAL_ALIGNMENT_RIGHT)
 
 
+# в стопке самое старое
+static func stalest(e: Dictionary) -> Dictionary:
+	var out: Dictionary = e["ref"]
+	for it in e.get("refs", []):
+		if float(it.get("age", 0.0)) > float(out.get("age", 0.0)):
+			out = it
+	return out
+
+
 static func about(g, e: Dictionary) -> String:
 	match e["k"]:
 		"pouch":
 			return g.Pouch.about(g, e["id"])
 		"food":
-			return "сытость +%d" % int(g.GOODS[e["good"]].get("fill", 0))
+			return "сытость +%d · %s" % [int(g.GOODS[e["good"]].get("fill", 0)), g.Cellar.about(g, stalest(e), e["good"])]
 		"cloth":
 			var s := String(g.CLOTHES[e["id"]].get("short", ""))
 			if g.Suits.KINDS.has(e["id"]):

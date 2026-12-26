@@ -116,6 +116,11 @@ static func pair(where: Dictionary, k: String) -> Array:
 	return ["%d,%d" % [left, y], right] if _kin(blocks, right) == _kin(blocks, k) else []
 
 
+# это ледник (cellar.gd)
+static func iced() -> bool:
+	return not shop and lot.get("blocks", {}).get(at, [""])[0] == "yaxchal"
+
+
 static func _kin(blocks: Dictionary, k: String) -> String:
 	var b: Array = blocks.get(k, ["", 0])
 	if int(b[1]) <= 0:
@@ -155,7 +160,7 @@ static func clean(d, blocks: Dictionary) -> Dictionary:
 	if not d is Dictionary:
 		return out
 	for k in d:
-		if not d[k] is Dictionary or str(k) != "@trunk" and (not blocks.has(str(k)) or not blocks[str(k)][0] in ["chest", "sunduk", "cupboard", "chest_blue", "chest_iron"]):
+		if not d[k] is Dictionary or str(k) != "@trunk" and (not blocks.has(str(k)) or not blocks[str(k)][0] in ["chest", "sunduk", "cupboard", "chest_blue", "chest_iron", "yaxchal"]):
 			continue
 		var box := {}
 		for n in d[k]:
@@ -180,12 +185,18 @@ static func clean(d, blocks: Dictionary) -> Dictionary:
 static func _item(kind: String, id: String, it: Dictionary, game) -> Dictionary:
 	match kind:
 		"pouch":
-			return {"day": int(it["day"])} if it.has("day") else {}
+			var herb := {"day": int(it["day"])} if it.has("day") else {}
+			if it.get("age") is float:
+				herb["age"] = float(it["age"])
+			return herb
 		"weapon":
 			var top := maxi(1, int(it.get("max", game.WEAPONS[id]["max"])))
 			return {"k": "weapon", "id": id, "dur": clampi(int(it.get("dur", top)), 0, 9999), "max": top, "src": str(it.get("src", ""))}
 		"food":
-			return {"k": "food", "id": id, "bad": bool(it.get("bad", false))}
+			var meal := {"k": "food", "id": id, "bad": bool(it.get("bad", false))}
+			if it.get("age") is float:
+				meal["age"] = float(it["age"])
+			return meal
 	var out := {"id": id, "from": str(it.get("from", ""))}
 	if it.get("ware") is Dictionary:
 		var w: Array = Shop._goods([it["ware"]])
@@ -360,6 +371,9 @@ static func _lay(g, i: int, p: Dictionary, n: int) -> bool:
 			sel = mini(i, goods().size() - 1)
 		return ok
 	var half := _half(i)
+	if iced() and p["k"] != "food" and not String(p["id"]).begins_with("herb:"):
+		say("В яхчал кладут только еду")
+		return false
 	var box: Dictionary = lot["boxes"][half[0]]
 	var there: Dictionary = box.get(half[1], {})
 	if not there.is_empty() and not _alike(there, p):
@@ -759,7 +773,7 @@ static func draw(bag, g, c: CanvasItem) -> void:
 	bag._inv_bevel(c, frame_box().grow(-6), 12, Color.TRANSPARENT, Color("253e43"))
 	var big := at2 != ""
 	var head := Vector2(66 if big else 206, 112 if big else 118)
-	var name_ := "БОЛЬШОЙ СУНДУК" if big else "СУНДУК"
+	var name_ := "БОЛЬШОЙ СУНДУК" if big else ("ЯХЧАЛ" if iced() else "СУНДУК")
 	var low := (LOW2 if big else LOW) - Vector2(0, 13)
 	c.draw_string(bag.TitleArt.MOSAIC, head, name_, HORIZONTAL_ALIGNMENT_LEFT, -1, 38, bag.IVORY)
 	c.draw_string(bag.TitleArt.TILE_INLAY, head, name_, HORIZONTAL_ALIGNMENT_LEFT, -1, 38, Color("41948c"))
@@ -821,6 +835,12 @@ static func _side(bag, g, c: CanvasItem, q: Array, list: Array, where: Dictionar
 		c.draw_multiline_string(font, Vector2(x0, y + 30), word, HORIZONTAL_ALIGNMENT_CENTER, info.size.x - 24, 20, 2, bag.IVORY)
 	if word == "":
 		c.draw_multiline_string(font, Vector2(x0, y + 60), "Возьми вещь мышью и положи в любую ячейку. Что лежит в сундуке, обыск и воры не заберут, пока он цел.", HORIZONTAL_ALIGNMENT_CENTER, info.size.x - 24, 16, 8, bag.MUTED)
+	var meal: Dictionary = held if not held.is_empty() else ({} if q.is_empty() or not q[0] else up(g, q[1]))
+	if not meal.is_empty() and meal["k"] == "food":
+		var cold: bool = iced() and g.Cellar.ice > 0.0 and held.is_empty()
+		c.draw_multiline_string(font, Vector2(x0, y + 84), "Лежит: " + g.Cellar.about(g, meal["list"].reduce(func(a, b): return b if float(b.get("age", 0.0)) > float(a.get("age", 0.0)) else a), meal["id"], cold), HORIZONTAL_ALIGNMENT_CENTER, info.size.x - 24, 16, 2, Color("cfe8a8"))
+	if iced():
+		c.draw_multiline_string(font, Vector2(x0, y + 120), "Яхчал: %s." % g.Cellar.note(), HORIZONTAL_ALIGNMENT_CENTER, info.size.x - 24, 16, 2, Color("bfe4ff"))
 	if note_t > 0.0:
 		c.draw_multiline_string(font, Vector2(x0, y + 412), note, HORIZONTAL_ALIGNMENT_CENTER, info.size.x - 24, 15, 2, Color("ffc08a"))
 	_button(bag, c, all_box(), "Сложить всё", mouse)

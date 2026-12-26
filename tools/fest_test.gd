@@ -8,16 +8,16 @@ static func run(g) -> String:
 	var F = g.Fest
 	F.off = false
 	g.save_path = "user://fest_test.json"
-	# календарь: три праздника за 16 дней, каждый в своё время года
+	# календарь: три праздника за 20 дней, каждый в своё время года
 	var days := []
-	for d in range(1, 33):
+	for d in range(1, 34):
 		if F.of_day(d) != "":
 			days.append([d, F.of_day(d), g.Seasons.of_day(d)])
-	ok.call("календарь", days == [[3, "navruz", 0], [7, "hayit", 1], [11, "harvest", 2], [19, "navruz", 0], [23, "hayit", 1], [27, "harvest", 2]], days)
+	ok.call("календарь", days == [[3, "navruz", 0], [7, "hayit", 1], [13, "harvest", 2], [23, "navruz", 0], [27, "hayit", 1], [33, "harvest", 2]], days)
 	g.city_on = true
 	g.dest = "home"
 	var seen := {}
-	for it in [[3, "navruz"], [7, "hayit"], [11, "harvest"]]:
+	for it in [[3, "navruz"], [7, "hayit"], [13, "harvest"]]:
 		F.restore(null)
 		g.day_n = it[0]
 		g.daytime = true

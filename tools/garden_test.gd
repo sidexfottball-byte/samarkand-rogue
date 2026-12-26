@@ -115,7 +115,7 @@ static func _all() -> void:
 	_ok("выкопал", _press(keys[0]) == "выкопать/hoe" and g._bed_state(lot["beds"][keys[0]]) == "empty")
 	# тыква лежит дольше
 	g.pantry = [{"id": "qovoq", "day": g.day_n}, {"id": "turp", "day": g.day_n}]
-	for k in 5:
+	for k in 12:
 		g.day_n += 1
 		g._garden_sync()
 	_ok("тыква лежит дольше", g.den.have(g, "qovoq") == 1 and g.den.have(g, "turp") == 0, g.pantry)

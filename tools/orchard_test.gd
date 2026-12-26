@@ -206,11 +206,11 @@ static func _all() -> void:
 	_sleep(3)
 	_ok("через три дня снова", O.ripe(g, bed), [bed, g.season()])
 	# зимой спит
-	g.day_n = 13
+	g.day_n = 16
 	_ok("зимой плодов нет", g.season() == 3 and not O.ripe(g, bed))
-	g.day_n = 24
+	g.day_n = 26
 	# все стадии и сезоны рисуются
-	for q in [5, 9, 13, 17]:
+	for q in [5, 11, 15, 21]:
 		g.day_n = q
 		for id in O.TREES:
 			for f in [true, false]:

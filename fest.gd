@@ -1,13 +1,14 @@
 extends RefCounted
-# Праздники города. Год игры — 16 дней (по четыре на время года), в нём три праздника от рассвета до рассвета:
+# Праздники города. В году 20 дней (seasons.gd), три праздника приходят на третий день весны, лета и осени, от рассвета до рассвета:
 # Навруз на Регистане (сумаляк, перетягивание каната), Хайит в махалле (в гости с угощением, вор не крадёт),
 # праздник урожая на Базаре (дыни, виноград, купцы платят щедрее). Стража на площади празднует и видит хуже.
 const TS := 48.0
 const Pix := preload("res://pix.gd")
 const Strangers := preload("res://strangers.gd")
 const Places := preload("res://places.gd")
-const YEAR := 16
-const DAYS := {3: "navruz", 7: "hayit", 11: "harvest"}
+const Seasons := preload("res://seasons.gd")
+const DAYS := ["navruz", "hayit", "harvest", ""]      # по временам года
+const THIRD := 2
 # at — середина праздника в клетках своего места
 const LIST := {
 	"navruz": {"name": "Навруз", "place": "registan", "at": Vector2(32.0, 29.0), "eve": "Завтра Навруз: на Регистане сварят сумаляк.",
@@ -40,7 +41,8 @@ static var told := 0
 
 
 static func of_day(day: int) -> String:
-	return DAYS.get((maxi(1, day) - 1) % YEAR + 1, "")
+	var q: Array = Seasons._at(day)
+	return DAYS[q[0]] if q[1] == THIRD else ""
 
 
 static func today(g) -> String:

@@ -483,6 +483,7 @@ static func _drop(g, h, q: Dictionary, _r: Dictionary, _dt: float) -> void:
 	if on == "arik":
 		h.wet_t = 5.0
 		g.air.cool = g.air.COOL
+		g.Frost.dip(g)
 	h.pos = _open(g, h.pos)
 	if on == "hay":
 		# в сене его не видно: так там и остаётся, пока сам не вылезет

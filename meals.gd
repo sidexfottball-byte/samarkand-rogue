@@ -2,7 +2,7 @@ extends RefCounted
 # Как едят: вор, гости чайханы, люди на Базаре и дома. Плов и манты берут рукой с блюда, шурпу пьют из косы, лагман тянут из косы,
 # шашлык и лепёшку кусают. Движения dine, sup, gnaw сняты в Blender (tools/blender/moves.py), сама еда рисуется здесь по ладони.
 # Любую готовую еду можно съесть сразу (J), унести в сумке или стащить с чужого стола, прилавка и подноса.
-const HOW := {"plov": "dine", "manty": "dine", "lagman": "pull", "shurpa": "sup", "shashlik": "gnaw", "samsa": "gnaw", "baliq": "gnaw", "qsamsa": "gnaw", "kompot": "sup", "shirguruch": "sup", "barak": "dine", "non": "gnaw", "melon": "gnaw", "grapes": "gnaw"}
+const HOW := {"plov": "dine", "manty": "dine", "lagman": "pull", "shurpa": "sup", "shashlik": "gnaw", "samsa": "gnaw", "baliq": "gnaw", "qsamsa": "gnaw", "kompot": "sup", "shirguruch": "sup", "barak": "dine", "non": "gnaw", "melon": "gnaw", "grapes": "gnaw", "quruq": "gnaw", "yongoq": "gnaw", "tuzbaliq": "gnaw"}
 const STAND := 3.4          # секунд на ногах
 const SEATED := 6.6         # за столом
 const FPS := 9.0
@@ -258,6 +258,9 @@ const SHAPES := {
 	"bowl_shirguruch": ["......yy......", ".KKddidddiKKK.", "KWdidddiddidWK", "KWWWWWWWWWWWwK", "KWtWtWtWtWtWwK", ".KWWWWWWWWWwK.", "..KKWWWWWwKK..", "....KKKKKK...."],
 	"plate_barak": ["................", "....iyi..iyi....", "...diyid.iyid...", ".KWdiiiddiiidWK.", "KWtWWgWWWgWWWtWK", ".KKwWtWWWWtWwKK.", "...KKKKKKKKKK..."],
 	"bowl_up": ["...KKKKKKKK...", ".KKWWWWWWWWKK.", "KWWWWWWWWWWWwK", "KWbWbWbWbWbWwK", "KWWWWWWWWWWwwK", ".KWWKKKKKKwwK.", "..KKwwwwwwKK..", "....KKKKKK...."],
+	"bite_quruq": ["..KKKK..", ".KyrKyK.", "KyyKryyK", "KrKyyKrK", ".KKKKKK."],
+	"bite_yongoq": ["..KKKK..", ".KnoinK.", "KniooinK", "KnoionnK", ".KKKKKK."],
+	"bite_tuzbaliq": [".KKKK..K", "KWwWwKKw", "KKwWwWww", "KWwWwKKw", ".KKKK..K"],
 	"bite_non": ["..KKKK..", ".KNNNNK.", "KNiNiNnK", "KNNnNNnK", ".KnnnnK.", "..KKKK.."],
 	"bite_samsa": ["...KK...", "..KNnK..", ".KNnNnK.", "KNnNnnoK", "KKKKKKKK"],
 	"bite_qsamsa": ["...KK...", "..KNnK..", ".KuunNK.", "KuonNnNK", "KKKKKKKK"],

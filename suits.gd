@@ -17,14 +17,15 @@ const KINDS := {
 	"mirror": {"base": "lamellar", "ramp": ["4a5a78", "7088a4", "a4bccc", "dcecf0"], "plate": 28.0, "legs": ["2c3a5c", "3e5480", "5a78a4", "8aa8c8"], "boots": ["4a4a60", "6c7488", "9aa8b4", "d0dce0"], "price": 460},
 	"dev": {"base": "leather", "ramp": ["4a1c2c", "7a2c38", "a8443c", "cc6a48"], "plate": 16.0, "legs": ["2a1a20", "46282c", "643c36", "845444"], "boots": ["3a1420", "64242c", "8e3c38", "c87a50"], "price": 240},
 	"pocket": {"base": "leather", "ramp": ["6a4a34", "8f6844", "b48a58", "d4ae78"], "legs": ["3a3428", "544a36", "70644a", "908260"], "boots": ["4a2c20", "6e4430", "925e40", "b88058"], "price": 280},
+	"postin": {"base": "chapan", "ramp": ["5a3424", "8a5636", "b57c4c", "d8a870"], "speed": 0.95, "legs": ["3a2a28", "5a4038", "7a5a48", "9c7a60"], "boots": ["4a3428", "745440", "a07c5c", "d8c0a0"], "price": 110},
 	"felt": {"base": "chapan", "ramp": ["8c7c70", "b8a994", "dccfb8", "f4ead6"], "plate": 24.0, "legs": ["5a3a34", "7e4c40", "a05c48", "bc7858"], "boots": ["7a6a5c", "a49280", "ccbca4", "ece0cc"], "price": 180},
 }
-const NEW := ["mail", "heavy", "black", "spike", "mirror", "dev", "pocket", "felt"]
+const NEW := ["mail", "heavy", "black", "spike", "mirror", "dev", "pocket", "felt", "postin"]
 const POCKETS := 5               # столько вещей влезает сверх обычного
 const DAZZLE := 9.0              # раз во сколько секунд зеркало слепит
 const THORN := 1.1               # один и тот же враг колется не чаще
 # сколько ударов выдержит. Порванная не пропадает, но ничего не даёт, пока не починишь (кузнец Равшан или свой горн)
-const LIFE := {"leather": 30, "lamellar": 45, "mail": 50, "heavy": 90, "black": 28, "spike": 36, "mirror": 36, "dev": 70, "pocket": 26, "felt": 30}
+const LIFE := {"leather": 30, "lamellar": 45, "mail": 50, "heavy": 90, "black": 28, "spike": 36, "mirror": 36, "dev": 70, "pocket": 26, "felt": 30, "postin": 30}
 
 static var hides := 0            # шкуры дэва
 static var pick := "mail"        # что сейчас на стойке в логове
@@ -417,6 +418,11 @@ static func paint(art: Image, over: Image, x0: int, y0: int, id: String, dir: St
 						var q: Vector2i = mid + s + Vector2i(x, y)
 						if set_.has(q):
 							art.set_pixelv(q, Color("5a3a28") if y == 0 or x == 0 or x == 4 or y == 3 else (Color("f0c860") if x == 2 and y == 1 else Color("c89a64")))
+		"postin":      # белая овчина по вороту, полам и подолу
+			for p in spots:
+				var fur := Color("f4ead8") if hash(p * 5) % 3 else Color("d8c8ac")
+				if part != 2 and p.y <= lo.y + 3 or p.y >= hi.y - 2 or dir in ["down", "se"] and part != 2 and absi(p.x - mid.x) <= 1:
+					art.set_pixelv(p, fur)
 		"felt":      # аппликация: красная и синяя тесьма
 			for p in spots:
 				if (p.y - lo.y) % 9 == 7:
@@ -456,7 +462,7 @@ static func _dot(art: Image, p: Vector2i, c: Color) -> void:
 
 
 # железный доспех отдельно от вора: ворот, наплечья, грудь, пояс, подол
-const IRON := ["lamellar", "mail", "spike", "mirror", "heavy", "leather", "black", "dev", "pocket", "felt"]
+const IRON := ["lamellar", "mail", "spike", "mirror", "heavy", "leather", "black", "dev", "pocket", "felt", "postin"]
 const CUT := [
 	"......##......##......",
 	"...#####......#####...",
@@ -507,6 +513,9 @@ static func _cuirass(id: String) -> Image:
 						c = Color("c8964a") if y % 5 == 3 else (c.lightened(0.16) if y % 5 == 4 else c)
 					"black", "felt":      # стёжка ромбом
 						c = c.darkened(0.24) if (x + y) % 6 == 0 or (x - y + 60) % 6 == 0 else c
+					"postin":      # овчина мехом наружу по краям
+						if y < 4 or y > 19 or x in [10, 11] or y in [9, 10] and (x < 5 or x > 16):
+							c = Color("f4ead8") if hash(Vector2i(x, y)) % 3 else Color("cdbb9c")
 					"leather":
 						c = c.darkened(0.3) if x in [10, 11] and y % 3 < 2 or y == 13 else c
 					"dev":

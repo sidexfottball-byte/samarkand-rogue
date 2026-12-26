@@ -192,7 +192,7 @@ static func _fear() -> void:
 	_ok("gone_home", g.enemies.filter(func(e): return e.type == "merchant" and not e.dead and not e.gone).is_empty())
 	_open(560.0)
 	_ok("late", g.town.props_all.filter(func(p): return p["kind"] == "trade").is_empty())
-	g.day_n = 60
+	g.day_n = 62
 	_open()
 	_ok("calm", not M.fear(g) and guards.call() == many - 3, [many, guards.call()])
 	_ok("all_back", g.town.props_all.filter(func(p): return p["kind"] == "trade").size() >= open_n)
