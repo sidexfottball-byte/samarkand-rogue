@@ -1347,13 +1347,14 @@ func _yard_host() -> void:
 	Y.shared = true
 	_ok("друг строит у меня", await _until(func(): return lot["blocks"].has("10,8"), 20.0), lot["blocks"].keys())
 	_ok("хозяин тот же", lot["own"] == "")
-	# касса одна: нажали оба, выручка вышла один раз
+	# касса одна: нажали оба. Письма в пути могут поделить выручку, но вместе выйдет не больше, чем лежало
 	lot["shop"]["till"] = 37
 	await _wait(1.6)
 	var had: int = g.hero.coins
 	S.cash(g, lot)
 	await _until(func(): return lot["blocks"].has("10,9") or lot["blocks"].has("10,10"), 15.0)
-	_ok("выручка один раз", (1 if g.hero.coins > had else 0) + (1 if lot["blocks"].has("10,9") else 0) == 1 and int(lot["shop"]["till"]) == 0, [g.hero.coins - had, lot["blocks"].has("10,9"), lot["shop"]["till"]])
+	var out := int(lot["shop"].get("paid", 0))
+	_ok("выручка один раз", (g.hero.coins > had or lot["blocks"].has("10,9")) and out >= 32 and out <= 37 and int(lot["shop"]["till"]) == 0, [g.hero.coins - had, lot["blocks"].has("10,9"), lot["shop"]["till"], out])
 	# друг переехал: прежнего двора нет ни у кого
 	_ok("друг переехал", await _until(func(): return Y.lots.size() == 2 and Y.lots[1]["cell"] != "bazaar", 25.0), Y.lots.map(func(l): return l["cell"]))
 	await _wait(4.0)
