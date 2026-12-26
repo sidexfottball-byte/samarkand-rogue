@@ -186,6 +186,13 @@ const FURN := {
 	"dastarkhan": {"name": "Дастархан", "price": 60, "use": "Хранит еду: в забег берёшь узелок, вор съест его сам, когда проголодается (+40)."},
 	"kazan": {"name": "Казан", "price": 80, "use": "Две порции плова из риса, мяса, масла, лука и моркови."},
 	"sunduk": {"name": "Сундук", "price": 60, "use": "Место под добычу: тайник вмещает ещё 500 монет."},
+	# мелочь из домов и с прилавков (houses.gd, nab)
+	"brass": {"name": "Медный светильник", "price": 25, "use": "Светит."},
+	"dishes": {"name": "Полка с посудой", "price": 20, "use": "Уют."},
+	"books": {"name": "Полка с книгами", "price": 30, "use": "Уют."},
+	"samovar": {"name": "Самовар", "price": 35, "use": "Греет комнату."},
+	"vase_blue": {"name": "Ваза с тюльпанами", "price": 15, "use": "Уют."},
+	"plant": {"name": "Цветок в горшке", "price": 10, "use": "Уют."},
 }
 const BANK_BASE := 1500       # столько вмещает тайник без сундуков: хватает накопить на любой дом
 const BANK_MORE := 500        # и ещё столько за каждый сундук
@@ -1870,6 +1877,7 @@ func _fill_place(dk: String) -> void:
 	else:
 		Places.fill(self, dk)
 		_merchants()
+	houses.wares(self, dk)
 	_place_hideouts(dk)
 	_place_letter(dk)
 	if town != null:
@@ -5550,6 +5558,8 @@ func _take_prop(p: Dictionary) -> void:
 		"furn":
 			p["taken"] = true
 			h.furn.append(p["furn"])
+			p["cols"] = []
+			_sfx("rustle", null, 0.0)
 			_float("%s: унесёшь в логово" % FURN[p["furn"]]["name"], h.pos + Vector2(-60, -90), Color("f4d03f"))
 		"keyscroll":
 			p["taken"] = true
@@ -10934,7 +10944,7 @@ func _inspect_questions() -> Array:
 			q.append({"kind": "animal", "idx": ai, "text": "Ищем пропавшего: %s, примета — %s. Это не он у тебя в загоне?" % [ANIMALS[an["kind"]]["name"].to_lower(), ANIMALS[an["kind"]]["mark"]], "ans": [["«Свой, с детства растил»", 0.25], ["«Купил на скотном рынке»", 0.2], ["«Сам прибился»", 0.15]]})
 	for id in FURN:
 		if Pouch.Hoard.hot(self, id) > 0:
-			q.append({"kind": "furn", "id": id, "text": "%s точь-в-точь как пропавший у чайханщика. Откуда?" % FURN[id]["name"], "ans": [["«Купил на Сиабе»", 0.5], ["«Сам сделал»", 0.3], ["«Подарили на свадьбу»", 0.4]]})
+			q.append({"kind": "furn", "id": id, "text": ("%s точь-в-точь как пропавший у чайханщика. Откуда?" if id in ["kazan", "kovyor", "tahta", "dastarkhan", "sunduk"] else "%s: точь-в-точь такое пропало у соседей. Откуда?") % FURN[id]["name"], "ans": [["«Купил на Сиабе»", 0.5], ["«Сам сделал»", 0.3], ["«Подарили на свадьбу»", 0.4]]})
 	return q
 
 
@@ -11266,6 +11276,7 @@ func _garden_sync() -> String:
 				an["hid"] = int(an["hid"]) - 1
 				if int(an["hid"]) == 0:
 					news.append("у %s снова видна примета (%s)" % [ANIMALS[an["kind"]]["name"].to_lower(), ANIMALS[an["kind"]]["mark"]])
+		Yard.Burrow.Gears.Chores.morning(self, d)
 		news.append_array(Yard.Land.morning(self, d))
 		Herd.morning(self, d)
 		Yard.Burrow.Grow.morning(self)

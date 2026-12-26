@@ -9,7 +9,7 @@ const SCAN := 0.2
 const KINDS := ["deco", "chest", "use", "loot", "keychest", "hide", "trade", "drop", "heart", "keyring", "ring", "weapon", "treat", "snack", "furn", "animal", "letter", "keyscroll", "grocery", "npc", "poster", "robe"]
 const FALLEN := ["drop", "loot", "keyring", "heart"]     # что может появиться на земле посреди игры
 const FALLEN_NAMES := ["sack", "weapon_drop", "bag_drop", "coin", "coinpile", "keyring", "urn"]
-const HOUSE := ["trust", "robbed", "opened", "gave"]
+const HOUSE := ["trust", "robbed", "opened", "gave", "stripped"]
 enum Has {TAKEN = 1, BROKEN = 2, GONE = 4, OPEN = 8, LOCKED = 16, BARE = 32, HIGH = 64, DONE = 128}
 
 var net

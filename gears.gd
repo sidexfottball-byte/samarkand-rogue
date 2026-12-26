@@ -3,6 +3,7 @@ extends RefCounted
 # пресс, ленты, котёл и динамо. Соседние по сторонам клетки сцеплены сами. Каждый механизм берёт силу, и чем быстрее крутится,
 # тем больше: не хватило — встаёт вся линия. Динамо даёт ток по медным проводам, кувшины его копят, шпиль ловит молнию.
 # Работает и пока вор в городе. Рисунки и движение в gears_art.gd, детали ставят в стройке (B), раздел «Механизмы».
+const Chores := preload("res://chores.gd")      # поливалка, точило, мельница, кормушка, подъёмник, сигналка
 const LIST := {
 	"crank": {"name": "Рукоятка: покрутил, и минуту крутится", "cost": {"wood": 2, "iron": 1}, "hp": 2, "solid": true, "low": true},
 	"waterwheel": {"name": "Водяное колесо: у дальней стены, там ручей", "cost": {"wood": 7, "iron": 2}, "hp": 4, "solid": true, "low": true},
@@ -26,19 +27,28 @@ const LIST := {
 	"heater": {"name": "Электропечь: греет без дров", "cost": {"iron": 3, "coins": 15}, "hp": 3, "solid": true, "low": true},
 	"jar": {"name": "Кувшин с зарядом: копит ток", "cost": {"clay": 3, "iron": 1, "coins": 5}, "hp": 1, "solid": true, "low": true},
 	"spire": {"name": "Медный шпиль: у дальней стены, ловит молнию", "cost": {"iron": 2, "coins": 40}, "hp": 3, "solid": true, "low": true},
+	"pump": {"name": "Поливалка: сама поливает огород на участке", "cost": {"wood": 3, "iron": 2}, "hp": 4, "solid": true, "low": true},
+	"grindstone": {"name": "Точило: точит затупленное оружие", "cost": {"stone": 4, "wood": 3}, "hp": 4, "solid": true, "low": true},
+	"mill": {"name": "Мельница: твоя пшеница в муку, вдвое больше", "cost": {"stone": 6, "wood": 2}, "hp": 5, "solid": true, "low": true},
+	"feeder": {"name": "Кормушка на валу: кормит хлев и собирает молоко", "cost": {"wood": 6, "iron": 1}, "hp": 3, "solid": true, "low": true},
+	"lift": {"name": "Подъёмник: товар из логова прямо в лавку", "cost": {"wood": 5, "iron": 3}, "hp": 4, "solid": true, "low": true},
+	"siren": {"name": "Сигналка: гонит воров, нужен ток и кувшин", "cost": {"iron": 3, "wood": 1}, "hp": 2, "solid": true, "low": true},
 }
 const FLAT := ["shaft", "belt", "wire", "pipe"]      # лежат на полу, по ним ходят
 const POWER := ["crank", "waterwheel", "windshaft", "shaft", "gearbox"]
-const TAB := ["waterwheel", "windshaft", "crank", "shaft", "gearbox", "saw", "poplar", "drill", "press", "belt", "bunker", "loader", "sorter", "unloader", "boiler", "pipe", "dynamo", "wire", "bulb", "heater", "jar", "spire"]
-const VOLTS := ["dynamo", "wire", "bulb", "heater", "jar", "spire"]
+const TAB := ["waterwheel", "windshaft", "crank", "shaft", "gearbox", "saw", "poplar", "drill", "press", "belt", "bunker", "loader", "sorter", "unloader", "boiler", "pipe", "dynamo", "wire", "bulb", "heater", "jar", "spire", "pump", "grindstone", "mill", "feeder", "lift", "siren"]
+const VOLTS := ["dynamo", "wire", "bulb", "heater", "jar", "spire", "siren"]
+const HELP := ["pump", "grindstone", "mill", "feeder", "lift"]
 const HINT := ["Колесо или ветряк ставь у дальней стены, от них веди валы. Соседние клетки сцепляются сами.",
 	"Дальше пила с тополем, бур у земли, пресс, котёл. Лента везёт добытое в ларь. Не хватит силы, встанет вся линия.",
 	"Загрузчик ставь к сундуку, от него ленту, на развилку сортировщик, у других сундуков выгрузчики.",
 	"E у сортировщика: выбери, что в какую сторону. E у загрузчика: что брать. Выгрузчик кладёт и в яхчал.",
 	"Динамо подключи к валу, от него веди провод к лампам и печам. Кувшины на проводе копят ток.",
-	"Шпиль на том же проводе в грозу ловит молнию, и все кувшины полны разом."]
+	"Шпиль на том же проводе в грозу ловит молнию, и все кувшины полны разом.",
+	"Помощники стоят у вала и служат твоему участку наверху: поливалка грядкам, мельница полю, кормушка хлеву.",
+	"Подъёмник ставь к сундуку: вещи поедут на витрины лавки. Точило точит само, стоит только дать ему силу."]
 const BY_WALL := ["waterwheel", "windshaft", "spire"]
-const LOAD := {"saw": 4.0, "drill": 5.0, "press": 4.0, "belt": 0.5, "loader": 1.5, "sorter": 1.0, "unloader": 1.5, "boiler": 3.0, "dynamo": 6.0}
+const LOAD := {"saw": 4.0, "drill": 5.0, "press": 4.0, "belt": 0.5, "loader": 1.5, "sorter": 1.0, "unloader": 1.5, "boiler": 3.0, "dynamo": 6.0, "pump": 3.0, "grindstone": 3.0, "mill": 5.0, "feeder": 2.0, "lift": 3.0}
 const GIVES := {"crank": 5.0, "waterwheel": 12.0}
 const WIND := 90.0           # на столько заводится рукоятка
 const TURN := 30.0           # за один раз
@@ -49,11 +59,11 @@ const GROW := 40.0           # секунд на ступень тополя, с
 const RIDE := 1.1            # столько едет вещь по одной ленте
 const LOG := 150.0           # полено в котле горит столько
 const FLOW := 8.0            # ток динамо на первой скорости
-const DRAW := {"bulb": 1.0, "heater": 4.0}
+const DRAW := {"bulb": 1.0, "heater": 4.0, "siren": 0.5}
 const JAR := 900.0           # заряд кувшина: ток на секунды
 const DIRS := [Vector2i.RIGHT, Vector2i.DOWN, Vector2i.LEFT, Vector2i.UP]
 
-const STORE := ["belt", "bunker", "loader", "sorter", "unloader"]
+const STORE := ["belt", "bunker", "loader", "sorter", "unloader", "lift"]
 const Art := preload("res://gears_art.gd")
 const Depot := preload("res://depot.gd")      # автосклад
 
@@ -102,7 +112,7 @@ static func data() -> Dictionary:
 	for k in st:
 		if not st[k].is_empty() and U().lot["blocks"].has(k):
 			out[k] = st[k]
-	return {"st": out, "stamp": stamp, "made": made}
+	return {"st": out, "stamp": stamp, "made": made, "grain": Chores.grain}
 
 
 # другу по сети: только то, что видно. Без хода времени, иначе логово летело бы ему целиком каждую секунду
@@ -112,7 +122,7 @@ static func brief() -> Dictionary:
 		var q: Dictionary = st[k]
 		var one := {}
 		for part in ["dir", "speed", "off", "busy", "tray", "take", "sides"]:
-			if q.has(part) and not (part == "busy" and kind(k) in STORE):
+			if q.has(part) and not (part == "busy" and kind(k) in STORE + ["feeder"]):
 				one[part] = q[part]
 		one["grow"] = floorf(float(q.get("grow", 0.0)))
 		one["wound"] = ceilf(float(q.get("wound", 0.0)) / 60.0) * 60.0
@@ -133,6 +143,9 @@ static func fresh() -> void:
 	pops = []
 	made = {}
 	bolt = 0.0
+	Chores.grain = 0
+	Chores.ring = 0.0
+	Chores.gave = {}
 
 
 static func restore(d) -> void:
@@ -140,6 +153,8 @@ static func restore(d) -> void:
 	if not d is Dictionary:
 		return
 	stamp = float(d.get("stamp", -1.0))
+	if d.get("grain") is float or d.get("grain") is int:
+		Chores.grain = clampi(int(d["grain"]), 0, 9999)
 	if d.get("st") is Dictionary:
 		for k in d["st"]:
 			var q = d["st"][k]
@@ -220,7 +235,7 @@ static func rebuild() -> void:
 		for k in cells:
 			where[k] = nets.size()
 		nets.append({"cells": cells, "power": 0.0, "load": 0.0, "speed": 1, "run": false})
-	for cells in _spread(["dynamo", "wire", "bulb", "heater", "jar", "spire"]):
+	for cells in _spread(VOLTS):
 		wires.append({"cells": cells, "make": 0.0, "need": 0.0, "on": false, "charge": 0.0, "room": 0.0})
 	for cells in _spread(["boiler", "pipe"]):
 		pipes.append({"cells": cells, "on": false})
@@ -284,6 +299,7 @@ static func _measure(g, dt: float) -> void:
 # game — прошло секунд игры. В логове идёт кадр за кадром, из города досчитывает крупными шагами
 static func tick(g, dt: float) -> void:
 	bolt = maxf(0.0, bolt - dt)
+	Chores.ring = maxf(0.0, Chores.ring - dt)
 	for p in pops:
 		p["t"] -= dt
 	pops = pops.filter(func(p): return p["t"] > 0.0)
@@ -356,6 +372,9 @@ static func _step(g, dt: float, rough := false) -> void:
 				"unloader":
 					if n["run"]:
 						Depot.unload(g, k, dt * n["speed"])
+				"pump", "grindstone", "mill", "feeder", "lift":
+					if n["run"]:
+						Chores.step(g, k, kind(k), dt * n["speed"])
 				"boiler":
 					_burn(g, k, dt, n["run"])
 	for w in wires:
@@ -508,6 +527,7 @@ static func count_load(g, p: Dictionary, n: int) -> void:
 
 # деталь убирают: всё, что в ней лежало, возвращается домой
 static func empty(g, k: String) -> void:
+	Chores.gone(g, kind(k))
 	if not st.has(k):
 		return
 	var q: Dictionary = st[k]
@@ -547,7 +567,7 @@ static func _current(w: Dictionary, dt: float) -> void:
 			"dynamo":
 				if runs(k):
 					w["make"] += FLOW * net_of(k)["speed"]
-			"bulb", "heater":
+			"bulb", "heater", "siren":
 				if not of(k).get("off", false):
 					w["need"] += DRAW[kind(k)]
 			"jar":
@@ -729,6 +749,8 @@ static func object(g, k: String, id: String, at: Vector2) -> Dictionary:
 			var n := float(q.get("grow", 0.0))
 			o["verb"] = "тополь"
 			o["info"] = "вырос, зовёт пилу" if n >= 3.0 else "растёт: %d из 3" % int(n)
+		"pump", "grindstone", "mill", "feeder", "lift", "siren":
+			Chores.object(g, k, id, o)
 		"loader", "sorter", "unloader":
 			Depot.object(g, k, id, o)
 		"bunker":
@@ -769,8 +791,9 @@ static func _flow(w: Dictionary) -> String:
 
 # вернулся домой: что наделали без него
 static func home(g) -> String:
-	if made.is_empty():
+	var more := Chores.news()
+	if made.is_empty() and more == "":
 		return ""
-	var s := "Механизмы наработали: " + ", ".join(made.keys().map(func(r): return "%s %d" % [NAMES[r], made[r]])) + "."
+	var s := "Механизмы наработали: " + ", ".join(made.keys().map(func(r): return "%s %d" % [NAMES[r], made[r]]) + ([more] if more != "" else [])) + "."
 	made = {}
 	return s

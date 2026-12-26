@@ -211,6 +211,8 @@ static func accept(g, n: String, p: Dictionary, d: Vector2i) -> bool:
 				return false
 			q["load"] = [p, 0.0]
 			return true
+		"lift":
+			return gg.Chores.accept(g, n, p)
 		"bunker":
 			return gg.store_load(g, n, p)
 	return false
@@ -276,7 +278,7 @@ static func routes(k: String, p: Dictionary) -> Array:
 	var s := sides(q)
 	var exits := [0, 1, 2, 3].filter(func(i):
 		var n: String = gg.key(gg.cell(k) + gg.DIRS[i])
-		return i != int(q.get("from", -1)) and (gg.kind(n) == "belt" and gg.way(n) != -gg.DIRS[i] or gg.kind(n) in ["unloader", "bunker", "sorter"]))
+		return i != int(q.get("from", -1)) and (gg.kind(n) == "belt" and gg.way(n) != -gg.DIRS[i] or gg.kind(n) in ["unloader", "bunker", "sorter", "lift"]))
 	var mine: Array = exits.filter(func(i): return s[i] == cat(p))
 	return mine if not mine.is_empty() else exits.filter(func(i): return s[i] == "rest")
 
@@ -416,7 +418,7 @@ static func _paint(g, c: CanvasItem, f: Font, k: String) -> void:
 		var d := Vector2(gg.DIRS[i])
 		var n: String = gg.key(gg.cell(k) + gg.DIRS[i])
 		var inn: bool = gg.kind(n) == "belt" and gg.way(n) == -gg.DIRS[i]
-		var exit: bool = not inn and gg.kind(n) in ["belt", "unloader", "bunker", "sorter"]
+		var exit: bool = not inn and gg.kind(n) in ["belt", "unloader", "bunker", "sorter", "lift"]
 		var col := Color("8fe0a0") if inn else (Color("ffe08a") if exit and s[i] != "shut" else Color("6a6460"))
 		var a := m + d * 46.0
 		var b := m + d * (84.0 if i % 2 == 0 else 72.0)

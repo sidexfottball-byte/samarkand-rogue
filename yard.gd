@@ -1164,7 +1164,7 @@ static func draw_hud(g, c: CanvasItem, f: Font) -> void:
 		var tip := Rect2(r.position.x, r.position.y - 60, r.size.x, 54)
 		Talk.Frame.panel(c, tip, 1.0)
 		for i in 2:
-			c.draw_string(f, tip.position + Vector2(0, 22 + i * 20), Burrow.Gears.HINT[(4 if chosen() in Burrow.Gears.VOLTS else (2 if chosen() in Burrow.Gears.STORE else 0)) + i], HORIZONTAL_ALIGNMENT_CENTER, tip.size.x, 15, Color("fff4d8") if i == 0 else Color("cfe0f0"))
+			c.draw_string(f, tip.position + Vector2(0, 22 + i * 20), Burrow.Gears.HINT[(4 if chosen() in Burrow.Gears.VOLTS else 6 if chosen() in Burrow.Gears.HELP else (2 if chosen() in Burrow.Gears.STORE else 0)) + i], HORIZONTAL_ALIGNMENT_CENTER, tip.size.x, 15, Color("fff4d8") if i == 0 else Color("cfe0f0"))
 	Talk.Frame.panel(c, r, 1.1)
 	var tx := 22.0
 	for i in tabs().size():

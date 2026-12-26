@@ -485,6 +485,8 @@ static func _night(g, lot: Dictionary, home: bool, fresh_now: bool) -> void:
 
 static func raid(g, lot: Dictionary, kind: String, home: bool, fresh_now := true) -> void:
 	var s: Dictionary = lot["shop"]
+	if kind == "bandits" and g_yard().Burrow.Gears.Chores.scare(g, lot):
+		return
 	if home:
 		_storm(g, lot, kind)
 		return

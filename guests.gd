@@ -200,6 +200,13 @@ static func step(g, e, dt: float) -> void:
 			e.anim = ""
 			if hit_by_hero(g, e):
 				caught(g, e)
+			elif j.has("locked") and (e.pos.distance_to(j["door"]) < 40.0 or j["t"] > 12.0):
+				e.moving = false      # дёргает дверь, потом сдаётся сам
+				e.face = -PI / 2.0 + sin(j["t"] * 9.0) * 0.5
+				j["pull"] = float(j.get("pull", 0.0)) + dt
+				if j["pull"] > 5.0:
+					g._float("Сдаюсь, забирай!", e.pos + Vector2(-50, -150), Color("ffe6a0"))
+					caught(g, e)
 			elif e.pos.distance_to(j["door"]) < 24.0 or j["t"] > 16.0:
 				g.Shop.note(g, lot, "вор унёс: %s" % g.Wares.label(g, j["loot"]).to_lower())
 				g._say("Вор ушёл. Пропало: %s." % g.Wares.label(g, j["loot"]).to_lower(), 4.0)
@@ -288,9 +295,11 @@ static func grab(g, lot: Dictionary, e) -> void:
 	j["door"] = door(g)
 	j["step"] = "stuff"
 	j["t"] = 0.0
-	g._sfx("bell", null, -4.0)
+	if g.Yard.Burrow.Gears.Chores.alert(g, g.Yard.Burrow.Gears.Chores.RATTLE):      # сигналка: дверь заперта, но только для него
+		j["locked"] = true
+	g._sfx("bell", null, 2.0 if j.has("locked") else -4.0)
 	g._float("Хвать!", e.pos + Vector2(-26, -128), Color("ff8a5a"))
-	g._say("Вор! Унёс: %s. Догони и сбей: кувырок, пинок или удар." % g.Wares.label(g, j["loot"]).to_lower(), 4.0)
+	g._say(("Сигналка! Дверь заперта, вору не уйти: %s. Сбей его: кувырок, пинок или удар." if j.has("locked") else "Вор! Унёс: %s. Догони и сбей: кувырок, пинок или удар.") % g.Wares.label(g, j["loot"]).to_lower(), 4.0)
 
 
 static func hit_by_hero(g, e) -> bool:
@@ -347,6 +356,12 @@ static func draw(g, c: CanvasItem) -> void:
 	for e in g.Shop.walkers:
 		if e.gone or e.dead or not e.job.has("who"):      # сборщик податей ходит тут же, но он не покупатель
 			continue
+		if e.job.has("locked") and e.job.has("loot"):      # засов на воротах, пока вор внутри
+			var at := door(g) + Vector2(0, -8)
+			c.draw_rect(Rect2(at + Vector2(-34, -6), Vector2(68, 9)), Color("241a2b"))
+			c.draw_rect(Rect2(at + Vector2(-32, -4), Vector2(64, 5)), Color("a8713c"))
+			c.draw_rect(Rect2(at + Vector2(-7, -8), Vector2(14, 13)), Color("241a2b"))
+			c.draw_rect(Rect2(at + Vector2(-5, -6), Vector2(10, 9)), Color("f0c050"))
 		if hidden and g.Yard.roofed.has(g.Yard.key(Vector2i((e.pos / TS).floor()) - g.Yard.org(g))):
 			continue             # под крышей, а хозяин на улице: не видно
 		var j: Dictionary = e.job

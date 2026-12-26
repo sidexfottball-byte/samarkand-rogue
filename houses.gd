@@ -53,6 +53,7 @@ var run := {}                      # что осталось снаружи
 var home := {}                     # дом, где вор сейчас
 var plan = null
 var hides: Array = []
+var stripped := {}                   # что из мебели унесли: "дом|вещь|место" -> день, хозяева заведут новое через REST дней
 var loots: Array = []
 var folk: Array = []               # хозяева и гости
 var cops: Array = []
@@ -67,13 +68,13 @@ var flat: Array = []
 
 
 func data() -> Dictionary:
-	return {"trust": trust, "robbed": robbed, "opened": opened, "gave": gave, "tips": tips, "heard": heard}
+	return {"trust": trust, "robbed": robbed, "opened": opened, "gave": gave, "tips": tips, "heard": heard, "stripped": stripped}
 
 
 func restore(d) -> void:
 	if not d is Dictionary:
 		d = {}
-	for k in ["trust", "robbed", "opened", "gave", "tips", "heard"]:
+	for k in ["trust", "robbed", "opened", "gave", "tips", "heard", "stripped"]:
 		var got = d.get(k, {})
 		var out := {}
 		if got is Dictionary:
@@ -579,6 +580,62 @@ func _loot(g, name: String, x: float, y: float, label: String, value: int, time 
 	return p
 
 
+# лампу, полку, посуду можно унести в логово. Только из жилых домов и чайханы: ни в бане, ни в тайных местах
+func nab(g, p: Dictionary, id: String, label: String, x: float, y: float) -> Dictionary:
+	if not home["kind"] in ["poor", "upper", "rich", "tea"]:
+		return p
+	p.merge({"kind": "furn", "furn": id, "label": label, "time": 1.4, "spot": _bare(id, x, y)}, true)
+	loots.append(p)
+	return p
+
+
+func _bare(id: String, x: float, y: float) -> String:
+	return "%s|%s|%d,%d" % [home["id"], id, roundi(x * 4.0), roundi(y * 4.0)]
+
+
+func _gone(g, id: String, x: float, y: float) -> bool:
+	var k := _bare(id, x, y)
+	if stripped.has(k) and g.day_n - int(stripped[k]) >= REST:
+		stripped.erase(k)
+	return stripped.has(k)
+
+
+# на Базаре и у ремесленников днём у прилавка стоит вещь на продажу: унести можно прямо из-под носа.
+# У мечетей, мавзолеев и на кладбище ничего такого нет
+const STAND := {"Медник": [["brass", "Светильник медника"], ["samovar", "Самовар медника"]], "Гончар": [["vase_blue", "Ваза гончара"]], "Книжник": [["books", "Книги с прилавка"]]}
+
+
+func wares(g, dk: String) -> void:
+	if not dk in ["bazaar", "craft"]:
+		return
+	for e in g.enemies.duplicate():
+		if e.type != "merchant" or e.dead or not e.stall is Dictionary:
+			continue
+		for it in STAND.get(String(e.nm).get_slice(" ", 0), []):
+			for u: Vector2 in [Vector2(-70, 6), Vector2(118, 6), Vector2(-70, 44), Vector2(118, 44), Vector2(-104, 20), Vector2(150, 20)]:
+				var at: Vector2 = e.stall["pos"] + u
+				if g._blocked(at, 16.0) or g._prop_pen(at, 18.0) > 0.0:
+					continue
+				var q: Vector2 = at / TS - g.build_off
+				var id: String = it[0]
+				var p: Dictionary = g._prop("st_" + id, q.x, q.y, g._circ(14), false, "furn", {"furn": id, "label": it[1], "time": 1.4})
+				p["draw"] = func(c, w):
+					Pix.shadow(c, w["pos"] + Vector2(0, -3), 16.0, 0.4)
+					var t := _pic(id)
+					c.draw_texture_rect(t, Rect2(w["pos"] - Vector2(t.get_width(), t.get_height() * 2.0), t.get_size() * 2.0), false)
+					_glint(g, c, w["pos"] + Vector2(0, -44))
+				break
+
+
+static var _pics := {}
+
+
+static func _pic(id: String) -> Texture2D:
+	if not _pics.has(id):
+		_pics[id] = ImageTexture.create_from_image(preload("res://furn_art.gd").thing(id))
+	return _pics[id]
+
+
 func _nook(g, art: String, x: float, y: float, cols: Array, label: String) -> Dictionary:
 	var p := _own(g, art, x, y, cols, "hide", {"hide": "nook", "label": label})
 	hides.append(p)
@@ -633,7 +690,9 @@ func _furnish(g, order: bool) -> void:
 					var id: String = g.Meals.TABLE[posmod(hash(home["id"]) + g.day_n + int(x), g.Meals.TABLE.size())]
 					var q: Dictionary = g._prop("grapes_plate", x, y + 0.01, [], false, "snack", {"label": "Стащить у гостей: " + String(g.GOODS[id]["name"]), "food": g.GOODS[id]["name"], "fill": 0, "time": 0.9, "meal": id, "guests": true, "laid": true})
 					q["draw"] = func(c, w): Pix.spr(c, id, w["pos"] + Vector2(0, -48), 2)
-			"shelf": _wall(g, "shelf", x, y, -44.0, int(t[3]) if t[3] != null else 0)
+			"shelf":
+				if not _gone(g, "dishes", x, y):
+					nab(g, _wall(g, "shelf", x, y, -44.0, int(t[3]) if t[3] != null else 0), "dishes", "Полка с посудой", x, y)
 			"window":
 				_wall(g, "window", x, y, -28.0, 1 if day else 0)
 				if day:
@@ -650,18 +709,27 @@ func _furnish(g, order: bool) -> void:
 			"grain":
 				if not empty:
 					_loot(g, "sack", x, y, "Мешок муки", 4 if kind == "poor" else 9, 1.0, g._circ(14))
-			"plant": g._prop("plant", x, y, g._circ(14))
+			"plant":
+				if not _gone(g, "plant", x, y):
+					nab(g, g._prop("plant", x, y, g._circ(14)), "plant", "Цветок в горшке", x, y)
 			"tut": g._prop("tut", x, y, [[Vector2(0, -8), 16.0]], true)
 			"pillar": g._prop("pillar", x, y, [[Vector2(0, -6), 18.0]], true)
 			"lamp":
-				g._prop("lampstand", x, y, [[Vector2(0, -4), 10.0]], true)
+				if _gone(g, "brass", x, y):
+					continue
+				var p := nab(g, g._prop("lampstand", x, y, [[Vector2(0, -4), 10.0]], true), "brass", "Светильник", x, y)
 				_lamp(g, Vector2(x, y) * TS + Vector2(0, -84), 310.0, 1.0)
+				p["lit"] = g.lamps[-1]
 			"loom": g._prop("loom", x, y, [[Vector2(0, -8), 24.0]])
 			"wheel": _own(g, "wheel", x, y, [[Vector2(0, -8), 22.0]])
-			"scrolls": g._prop("scrolls", x, y, [[Vector2(0, -8), 24.0]])
+			"scrolls":
+				if not _gone(g, "books", x, y):
+					nab(g, g._prop("scrolls", x, y, [[Vector2(0, -8), 24.0]]), "books", "Полка с книгами", x, y)
 			"kazan": g._prop("kazan", x, y, g._circ(18))
 			"samovar":
-				_own(g, "samovar", x, y, g._circ(18), "use", {"label": "Пиала чая: %d монеты" % g.Needs.TEA, "use": g.Needs.tea, "time": 0.0} if not empty else {}) if kind == "tea" else _own(g, "samovar", x, y, g._circ(18))
+				_own(g, "samovar", x, y, g._circ(18), "use", {"label": "Пиала чая: %d монеты" % g.Needs.TEA, "use": g.Needs.tea, "time": 0.0} if not empty else {}) if kind == "tea" else null
+				if kind != "tea" and not _gone(g, "samovar", x, y):
+					nab(g, _own(g, "samovar", x, y, g._circ(18)), "samovar", "Самовар", x, y)
 			"cloth":
 				_own(g, "cloth", x, y, [])
 				if kind != "rich":
@@ -754,9 +822,10 @@ func _lock(p: Dictionary, empty: bool) -> void:
 	loots.append(p)
 
 
-func _wall(g, art: String, x: float, y: float, up: float, frame: int) -> void:
+func _wall(g, art: String, x: float, y: float, up: float, frame: int) -> Dictionary:
 	var p := _own(g, art, x, y + 0.02, [], "deco", {"frame": frame})
 	p["draw"] = func(c, q): Art.spr(c, art, q["pos"] + Vector2(0, up), frame)
+	return p
 
 
 func _mark_solid(g, p: Dictionary) -> void:
@@ -933,6 +1002,10 @@ func _count_loot(g) -> void:
 	for p in loots:
 		if p["taken"] and not p.get("done", false):
 			p["done"] = true
+			if p.has("furn"):
+				stripped[p["spot"]] = g.day_n
+				if p.has("lit"):
+					g.lamps.erase(p["lit"])      # унёс светильник: в углу стало темно
 			if p.get("order", false):
 				var s = g.streets
 				s._cargo_job = s.job

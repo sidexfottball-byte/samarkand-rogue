@@ -31,6 +31,7 @@ const GEARS := [
 	["waterwheel", ["www", "wiw", "wiw"]], ["windshaft", ["w.w", "wiw", "wiw"]], ["saw", [".i.", "iwi", "w.w"]], ["poplar", [".w.", "kwk", "..."]],
 	["drill", ["iii", "wiw", ".i."]], ["press", ["iii", ".i.", "sss"]], ["bunker", ["w.w", "w.w", ".w."]], ["loader", ["ii.", ".iw", "www"]], ["sorter", ["wiw", "i.i", "wiw"]], ["unloader", ["ii.", ".w.", "www"]], ["boiler", ["bbb", "bib", "bib"]],
 	["pipe", ["k..", "k..", "k.."]], ["dynamo", ["iii", "iwi", "..w"]], ["bulb", [".k.", ".i.", ".i."]], ["heater", ["iii", "s.s", "..."]],
+	["pump", [".i.", "wiw", ".w."]], ["grindstone", ["sss", "sws", "w.w"]], ["mill", ["sss", ".w.", "sss"]], ["feeder", ["w.w", "wiw", ".w."]], ["lift", ["wiw", "w.w", "iwi"]], ["siren", [".w.", "iii", ".i."]],
 	["jar", [".i.", "k.k", "kkk"]], ["spire", [".i.", ".i.", ".i."]], ["wire", ["i..", "...", "..."]],
 ]
 

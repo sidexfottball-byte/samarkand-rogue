@@ -348,6 +348,78 @@ static func body(id: String) -> Image:
 				F.box(i, x, 7, 3, 21, F.tone(COPPER, 0.05))
 				F.box(i, x, 7, 1, 21, F.tone(COPPER, 0.45))
 			return i
+		"pump":      # бочка с водой, столб и труба наверх
+			var i := F.blank(40, 66)
+			F.box(i, 27, 0, 7, 62, F.INK)
+			F.box(i, 28, 0, 5, 62, F.tone(CLAY, 0.0))
+			F.box(i, 28, 0, 2, 62, F.tone(CLAY, 0.35))
+			for y in [12, 34]:
+				F.box(i, 26, y, 9, 3, F.tone(COPPER, 0.1))
+			F.box(i, 3, 38, 24, 26, F.INK)
+			for x in range(4, 26, 4):
+				F.box(i, x, 39, 4, 24, F.tone(WOOD, 0.16 - x * 0.012))
+				F.box(i, x, 39, 1, 24, F.tone(WOOD, -0.3))
+			for y in [43, 57]:
+				F.box(i, 3, y, 24, 2, F.tone(IRON, 0.1))
+			F.box(i, 4, 38, 22, 3, Color("3f8fa8"))
+			F.box(i, 5, 14, 3, 26, F.tone(WOOD, -0.2))
+			return i
+		"grindstone":
+			var i := F.blank(40, 40)
+			for x in [5, 30]:
+				F.box(i, x, 14, 5, 24, F.INK)
+				F.box(i, x + 1, 15, 3, 22, F.tone(WOOD, 0.0))
+				F.box(i, x + 1, 15, 1, 22, F.tone(WOOD, 0.35))
+			F.box(i, 3, 34, 34, 5, F.INK)
+			F.box(i, 4, 35, 32, 3, F.tone(WOOD, -0.1))
+			F.box(i, 9, 29, 22, 5, Color("3f8fa8"))      # корытце с водой
+			F.box(i, 8, 29, 24, 1, F.tone(IRON, 0.2))
+			return i
+		"mill":      # нижний жёрнов на каменной тумбе и воронка
+			var i := F.blank(48, 58)
+			F.box(i, 5, 34, 38, 22, F.INK)
+			for y in range(35, 55):
+				for x in range(6, 42):
+					var seam := (y - 35) % 7 == 6 or (x + (y - 35) / 7 % 2 * 6) % 12 == 11
+					i.set_pixel(x, y, F.tone(STONE, -0.4) if seam else F.tone(STONE, 0.2 - (x - 6) * 0.01))
+			F.ell(i, 24, 34, 20, 7, F.INK)
+			F.ell(i, 24, 33, 19, 6, F.tone(STONE, 0.25))
+			for x in [8, 38]:
+				F.box(i, x, 6, 3, 26, F.tone(WOOD, -0.15))
+			return i
+		"feeder":      # ларь с кормом и лестница ковшей наверх
+			var i := F.blank(40, 64)
+			F.box(i, 24, 0, 13, 60, F.INK)
+			F.box(i, 25, 0, 11, 60, F.tone(WOOD, -0.42))
+			for x in [24, 36]:
+				F.box(i, x, 0, 2, 60, F.tone(WOOD, 0.12))
+			F.box(i, 2, 38, 26, 25, F.INK)
+			F.box(i, 3, 39, 24, 23, F.tone(WOOD, 0.02))
+			F.box(i, 3, 39, 24, 5, Color("d8b04a"))
+			for x in range(4, 27, 3):
+				F.px(i, x, 38 + x % 2, Color("f0d070"))
+			for y in [46, 58]:
+				F.box(i, 3, y, 24, 2, F.tone(IRON, 0.05))
+			return i
+		"lift":      # рама с блоком, площадка рисуется кадром
+			var i := F.blank(42, 70)
+			for x in [3, 34]:
+				F.box(i, x, 0, 5, 67, F.INK)
+				F.box(i, x + 1, 0, 3, 66, F.tone(WOOD, 0.02))
+				F.box(i, x + 1, 0, 1, 66, F.tone(WOOD, 0.38))
+			F.box(i, 2, 64, 38, 5, F.INK)
+			F.box(i, 3, 65, 36, 3, F.tone(IRON, 0.05))
+			return i
+		"siren":
+			var i := F.blank(30, 54)
+			F.box(i, 5, 48, 20, 5, F.INK)
+			F.box(i, 6, 49, 18, 3, F.tone(STONE, 0.1))
+			F.box(i, 6, 2, 4, 47, F.INK)
+			F.box(i, 7, 3, 2, 46, F.tone(WOOD, 0.1))
+			F.box(i, 6, 2, 18, 4, F.INK)
+			F.box(i, 7, 3, 16, 2, F.tone(WOOD, 0.25))
+			F.box(i, 9, 34, 5, 4, F.tone(COPPER, 0.2))
+			return i
 		"boiler":
 			var i := F.blank(46, 56)
 			F.box(i, 29, 0, 8, 24, F.INK)      # труба
@@ -467,9 +539,50 @@ static func icon(id: String) -> Image:
 			F.line(i, Vector2(17, 9), Vector2(12, 1), 3, F.tone(COPPER, 0.1))
 			F.line(i, Vector2(12, 1), Vector2(24, 3), 3, F.tone(COPPER, 0.3))
 		"sorter": add.call(dial(1), 18, 13)
+		"grindstone": add.call(wheel(0), 20, 19)
+		"mill": add.call(top_stone(0), 24, 27)
+		"lift": F.box(i, 8, 38, 26, 4, F.tone(WOOD, 0.3))
+		"siren": add.call(bell(), 18, 14)
 		"saw": add.call(blade(n), 22, 9)
 		"drill": add.call(bit(n), 19, 8)
 		"press": add.call(head(), 20, 20)
+	return i
+
+
+# точильный круг
+static func wheel(n: int) -> Image:
+	var i := F.blank(30, 30)
+	for y in 30:
+		for x in 30:
+			var d := Vector2(x - 14.5, y - 14.5)
+			if d.length() > 14.0:
+				continue
+			var a := fposmod(d.angle() / TAU * 6.0 - n / float(PHASES), 1.0)
+			i.set_pixel(x, y, F.INK if d.length() > 13.0 else F.tone(STONE, 0.3 - (d.x + d.y) * 0.012 - (0.2 if a < 0.16 and d.length() > 4.0 else 0.0)))
+	F.ell(i, 14.5, 14.5, 3, 3, F.tone(IRON, 0.1))
+	return i
+
+
+# верхний жёрнов сверху-сбоку: видно, как едут насечки
+static func top_stone(n: int) -> Image:
+	var i := F.blank(38, 20)
+	F.ell(i, 18.5, 12, 18, 7, F.INK)
+	F.box(i, 1, 7, 36, 5, F.INK)
+	F.ell(i, 18.5, 11.4, 17, 6, F.tone(STONE, -0.12))
+	F.box(i, 2, 7, 34, 4, F.tone(STONE, -0.05))
+	F.ell(i, 18.5, 7, 18, 6.6, F.INK)
+	F.ell(i, 18.5, 6.6, 17, 5.8, F.tone(STONE, 0.3))
+	for k in 6:
+		var v := Vector2.from_angle(TAU * (k + n / float(PHASES)) / 6.0)
+		F.line(i, Vector2(18.5, 6.6) + v * Vector2(5, 1.8), Vector2(18.5, 6.6) + v * Vector2(15, 5.0), 1, F.tone(STONE, -0.2))
+	F.ell(i, 18.5, 6.6, 3.4, 1.8, Color("d8b04a"))
+	return i
+
+
+static func bell() -> Image:
+	var i := F.blank(18, 20)
+	F.lathe(i, 9, 2, F.curve([[0, 2.0], [4, 5.0], [11, 6.0], [14, 8.0]]), F.GOLD, 0.6)
+	F.ell(i, 9, 17, 2, 2, F.tone(IRON, -0.1))
 	return i
 
 
@@ -548,7 +661,7 @@ static func ground(g, c: CanvasItem, k: String, at: Vector2, id: String) -> void
 			for it in q.get("ride", []):
 				parcel(g, c, at - Vector2(0, 26) + v * (float(it[1]) - 0.5) * 48.0, it[0])
 		"wire":
-			var s := _sides(k, ["dynamo", "wire", "bulb", "heater", "jar", "spire"])
+			var s := _sides(k, gg.VOLTS)
 			flat(c, tex("wire" + _bits(s), func(): return wire(s)), at)
 			var w: Dictionary = gg.wire_of(k)
 			if not w.is_empty() and w["on"]:
@@ -686,6 +799,83 @@ static func stand(g, c: CanvasItem, k: String, at: Vector2, id: String) -> void:
 						parcel(g, c, at + Vector2(0, -44 - 30.0 * (1.0 - float(p["t"]))), p["p"])
 					else:
 						_chunk(c, at + Vector2(0, -44 - 30.0 * (1.0 - float(p["t"]))), p["r"])
+		"pump":
+			put(c, b, at)
+			var go: bool = run and q.get("busy", false)
+			var u := 0.5 + 0.5 * sin(t * 5.0 * speed) if run else 0.0
+			c.draw_line(at + Vector2(-19, -78), at + Vector2(-8, -72 + 14.0 * u), Color("241a2b"), 6.0)      # коромысло и поршень
+			c.draw_line(at + Vector2(-19, -78), at + Vector2(-8, -72 + 14.0 * u), WOOD.lightened(0.2), 3.0)
+			c.draw_line(at + Vector2(-8, -72 + 14.0 * u), at + Vector2(-8, -38), IRON.lightened(0.2), 3.0)
+			for x in 4:
+				var w := fposmod(t * 0.9 + x * 0.25, 1.0) if run else x * 0.25
+				c.draw_rect(Rect2((at + Vector2(-22 + x * 8, -41 + sin(t * 4.0 + x) * (1.0 if run else 0.0))).round(), Vector2(6, 2)), Color("bfeefa"))
+				if go:      # вода бежит по трубе вверх
+					c.draw_rect(Rect2((at + Vector2(13, -8 - w * 88.0)).round(), Vector2(4, 9)), Color(0.6, 0.9, 1.0, 0.85))
+		"grindstone":
+			mid(c, tex("wheel%d" % n, func(): return wheel(n)), at + Vector2(0, -34))
+			put(c, b, at)
+			if run and q.get("busy", false):
+				var p := at + Vector2(-15, -50)
+				var w := sin(t * 2.0) * 5.0
+				c.draw_line(p + Vector2(-20 + w, -10), p + Vector2(8 + w, 2), Color("241a2b"), 6.0)      # клинок ходит по кругу
+				c.draw_line(p + Vector2(-20 + w, -10), p + Vector2(8 + w, 2), Color("d8e2ee"), 3.0)
+				c.draw_line(p + Vector2(-28 + w, -13), p + Vector2(-20 + w, -10), Color("7a4a2c"), 6.0)
+				for x in 9:
+					var v := fposmod(t * 3.2 + x * 0.111, 1.0)
+					c.draw_rect(Rect2((p + Vector2(6 - v * (14 + x * 3), 2 + 34.0 * v * v - 14.0 * v)).round(), Vector2(3, 3)), Color(1.0, 0.86 - 0.3 * v, 0.4, 1.0 - v))
+		"mill":
+			put(c, b, at)
+			mid(c, tex("stone%d" % n, func(): return top_stone(n)), at + Vector2(0, -44))
+			c.draw_colored_polygon(PackedVector2Array([at + Vector2(-17, -84), at + Vector2(17, -84), at + Vector2(5, -58), at + Vector2(-5, -58)]), Color("241a2b"))
+			c.draw_colored_polygon(PackedVector2Array([at + Vector2(-14, -82), at + Vector2(14, -82), at + Vector2(3, -60), at + Vector2(-3, -60)]), WOOD.lightened(0.12))
+			if gg.Chores.grain > 0:
+				c.draw_rect(Rect2(at + Vector2(-13, -85), Vector2(26, 4)), Color("e4bc54"))
+			if run and q.get("busy", false):
+				for x in 6:
+					var w := fposmod(t * 2.0 + x * 0.17, 1.0)
+					c.draw_rect(Rect2((at + Vector2(sin(x * 3.0) * 2.0, -60 + w * 12.0)).round(), Vector2(2, 3)), Color("f0d070"))
+					c.draw_rect(Rect2((at + Vector2(-9 + x * 3.6, -38 + w * 11.0)).round(), Vector2(3, 3)), Color(1, 0.98, 0.9, 1.0 - w * 0.6))
+			var box := at + Vector2(0, -24)      # лоток с мукой на тумбе, не на полу
+			c.draw_rect(Rect2(box + Vector2(-17, -5), Vector2(34, 14)), Color("241a2b"))
+			c.draw_rect(Rect2(box + Vector2(-15, 0), Vector2(30, 7)), WOOD.lightened(0.15))
+			c.draw_rect(Rect2(box + Vector2(-15, -3), Vector2(30, 4)), Color("f6efde"))
+		"feeder":
+			put(c, b, at)
+			for x in 5:      # ковши ползут вверх с кормом
+				var w := fposmod(x * 0.2 + (t * 0.35 * speed if run else 0.0), 1.0)
+				var p := at + Vector2(15, -6 - w * 84.0)
+				c.draw_rect(Rect2((p + Vector2(-7, -6)).round(), Vector2(14, 8)), Color("241a2b"))
+				c.draw_rect(Rect2((p + Vector2(-6, -5)).round(), Vector2(12, 6)), IRON.lightened(0.1))
+				c.draw_rect(Rect2((p + Vector2(-5, -8)).round(), Vector2(10, 3)), Color("e4bc54"))
+			mid(c, tex("cogf%d" % n, func(): return cog(5.0, 8, n, IRON)), at + Vector2(-14, -16))
+		"lift":
+			var go: bool = run and q.get("busy", false)
+			var u := clampf(float(q.get("t", 0.0)) / gg.Chores.EVERY["lift"], 0.0, 1.0) if go else 0.0
+			var y := -8.0 - 74.0 * smoothstep(0.15, 1.0, u)
+			for x in [-1, 1]:
+				c.draw_line(at + Vector2(x * 8, -100), at + Vector2(x * 8, y), Color("cdb58a"), 2.0)
+			c.draw_rect(Rect2(at + Vector2(-20, y), Vector2(40, 7)), Color("241a2b"))
+			c.draw_rect(Rect2(at + Vector2(-18, y + 1), Vector2(36, 4)), WOOD.lightened(0.25))
+			if q.has("load"):
+				parcel(g, c, at + Vector2(0, y - 6), q["load"][0])
+			elif go:
+				mid(c, tex("crate_front", func(): return crate(false)), at + Vector2(0, y - 10))
+			put(c, b, at)
+			mid(c, tex("cogl%d" % n, func(): return cog(7.0, 10, n, COPPER)), at + Vector2(0, -98))
+		"siren":
+			put(c, b, at)
+			var loud: bool = gg.Chores.ring > 0.0
+			var swing := sin(t * (26.0 if loud else 1.6)) * (0.5 if loud else 0.05)
+			c.draw_set_transform(at + Vector2(6, -74), swing, Vector2.ONE * K)
+			c.draw_texture(tex("bell", func(): return bell()), Vector2(-9, 0))
+			c.draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+			var ready: bool = not q.get("off", false) and gg.Chores.alert(g, gg.Chores.ZAP, false)
+			c.draw_circle(at + Vector2(-5, -30), 3.5, Color("241a2b"))
+			c.draw_circle(at + Vector2(-5, -30), 2.5, Color("8fe8a0") if ready else Color("d06050"))
+			if loud:
+				for x in 3:
+					c.draw_arc(at + Vector2(6, -60), 20.0 + 10.0 * x + fposmod(t * 30.0, 10.0), -0.8, 0.8, 10, Color(1.0, 0.86, 0.5, 0.7 - 0.2 * x), 2.0)
+					c.draw_arc(at + Vector2(6, -60), 20.0 + 10.0 * x + fposmod(t * 30.0, 10.0), PI - 0.8, PI + 0.8, 10, Color(1.0, 0.86, 0.5, 0.7 - 0.2 * x), 2.0)
 		"sorter":
 			put(c, b, at)
 			var way := int(q.get("way", 0)) % 4

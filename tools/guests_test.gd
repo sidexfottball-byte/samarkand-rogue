@@ -112,6 +112,9 @@ static func _all() -> void:
 			h.roll_t = 0.3)
 	h.roll_t = 0.0
 	_ok("поймал: вещь вернулась", s["goods"].size() == 1 and s["goods"][0]["id"] == "atlas" and "down" in seen and not "завис" in seen, [seen, s["goods"]])
+	# ---- сигналка заперла дверь: дёргает засов и сдаётся сам
+	seen = _visit("thief", func(e): if e.job["step"] == "run": e.job["locked"] = true)
+	_ok("за запертой дверью вор сдался", s["goods"].size() == 1 and "down" in seen and not "завис" in seen, [seen, s["goods"]])
 	# ---- ударом тоже, и на розыск это не влияет
 	seen = _visit("thief", func(e): if e.job["step"] == "run" and e.stun <= 0.0: g._hurt_enemy(e, 1, Vector2.RIGHT, 1.0))
 	_ok("удар возвращает вещь", s["goods"].size() == 1 and "down" in seen, seen)

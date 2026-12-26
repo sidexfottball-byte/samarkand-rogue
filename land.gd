@@ -177,11 +177,11 @@ static func water(g, list: Array) -> bool:
 static func reap(g, list: Array) -> bool:
 	for b in list:
 		b.merge({"crop": "", "grow": 0, "dry": 0, "watered": 0, "rot": false}, true)
-	g.larder["un"] = int(g.larder.get("un", 0)) + list.size()
+	var said: String = g.Yard.Burrow.Gears.Chores.reaped(g, list.size())
 	g.Goals.Kin.count(g, "crop", list.size())
 	g.Supply.did["crop"] = true
 	g._save()
-	g._lair_say("Сжал и смолол: муки +%d. Лежит в ларе." % list.size())
+	g._lair_say(said)
 	return true
 
 
@@ -220,7 +220,7 @@ static func morning(g, d: int) -> Array:
 			b["grow"] = 0 if not g.Orchard.mine(b) else int(g.Orchard.KIND[id]["adult"])
 			b["dry"] = 0
 			if id == "bugdoy":
-				g.larder["un"] = int(g.larder.get("un", 0)) + 1
+				g.Yard.Burrow.Gears.Chores.reaped(g, 1)
 			else:
 				for n in 2 if id == "uzum" or g.Orchard.mine(b) else 1:
 					g.pantry.append({"id": id, "day": d + 1})
