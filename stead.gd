@@ -481,7 +481,7 @@ static func draw_on(g, c: CanvasItem, lot: Dictionary, k: String, at: Vector2, i
 			Art.flame(c, at + Vector2(0, -31), g.time + 3.0, 0.5)
 		"bed":
 			var b := bed(lot, k)
-			Art.crop(c, at, b, g.Garden.seen(g, at, g._bed_state(b)), g.CROPS, int(b["watered"]) >= g.day_n, g.time)
+			Art.crop(c, at, b, g.Garden.seen(g, at, g._bed_state(b)), g.CROPS, int(b["watered"]) >= g.day_n, g.time, 2 if g.mode == "play" else -1)
 		"rack":
 			var o: Dictionary = g.den.kit_rack(g, at)
 			var by_hand: bool = near.get("kind", "") == "kit"
@@ -521,9 +521,18 @@ static func draw_on(g, c: CanvasItem, lot: Dictionary, k: String, at: Vector2, i
 					g.museum.draw_piece(g, c, row[i][2], at + Vector2(0, [-54, -31, -8][i]), o["st"], 0.62)
 
 
+static func _crop(g, c: CanvasItem, lot: Dictionary, k: String, at: Vector2, part: int) -> void:
+	if not lot["blocks"].has(k) or not Y(g).whole(lot, k):
+		return
+	var b := bed(lot, k)
+	Art.crop(c, at, b, g.Garden.seen(g, at, g._bed_state(b)), g.CROPS, int(b["watered"]) >= g.day_n, g.time, part)
+
+
 # ковёр расстелен: по нему ходят, на нём стоят
 static func draw_floor(g, c: CanvasItem, lot: Dictionary) -> void:
 	for k in lot["blocks"]:
+		if g.mode == "play" and lot["blocks"][k][0] in ["bed", "arable"] and Y(g).whole(lot, k):
+			_crop(g, c, lot, k, Y(g).foot(g, Y(g).cell(k)), 0)
 		if lot["blocks"][k][0] == "kovyor" and Y(g).whole(lot, k):
 			Masonry.rug(c, Y(g).foot(g, Y(g).cell(k)) + Vector2(0, -24), Vector2(144, 92), Color("903448"))
 
@@ -531,6 +540,11 @@ static func draw_floor(g, c: CanvasItem, lot: Dictionary) -> void:
 # звери загона среди людей: свои предметы на карте, чтобы вор проходил и перед ними, и за ними
 static func extras(g, lot: Dictionary) -> Array:
 	var out := []
+	for k in lot["blocks"]:      # дальний ряд ростков: вор между рядами
+		if lot["blocks"][k][0] in ["bed", "arable"] and Y(g).whole(lot, k):
+			var at: Vector2 = Y(g).foot(g, Y(g).cell(k))
+			out.append({"name": "block", "block": k, "id": "sprouts", "pos": at + Vector2(0, -26), "cols": [], "los": false, "kind": "deco", "taken": false, "t": 0.0, "label": "",
+				"draw": func(cv, _q): _crop(g, cv, lot, k, at, 1)})
 	for k in lot["blocks"]:
 		if lot["blocks"][k][0] == "trough" and Y(g).whole(lot, k) and _order(lot, k, "trough") == 0 and g.net.yard.mine(g, lot):
 			for i in 8:

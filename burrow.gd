@@ -1,6 +1,6 @@
 extends RefCounted
 # Логово как база: вор копает стены и строит прямо под землёй. Комната из den.gd остаётся на месте, вокруг неё глина.
-# Ударил по стене (ЛКМ или E): посыпались глина и камень, стало просторнее. B открывает ту же стройку, что во дворе (yard.gd),
+# Ударил по стене (ЛКМ): посыпались глина и камень, стало просторнее. B открывает ту же стройку, что во дворе (yard.gd),
 # только разделы другие: кухня, кузница, стойки, загон, мебель. Что делают вещи, решает stead.gd, склад один на всё.
 const B := preload("res://blocks.gd")
 const Art := preload("res://burrow_art.gd")
@@ -323,28 +323,17 @@ static func by_mouse(g) -> Vector2i:
 	return NONE
 
 
-# стена, в которую вор упёрся лицом
-static func by_face(g) -> Vector2i:
-	var f: Vector2 = g.den.face
-	var d := Vector2(signf(f.x), 0) if absf(f.x) > absf(f.y) else Vector2(0, signf(f.y))
-	var c := at(g.den.pos + d * 34.0)
-	return c if can_dig(c) else NONE
-
-
-# taken: рука занята вещью рядом, ЛКМ и E достались ей
-static func dig_input(g, near: Dictionary, taken: bool) -> void:
+# taken: рука занята вещью рядом, ЛКМ досталась ей
+static func dig_input(g, _near_it: Dictionary, taken: bool) -> void:
 	hot = NONE
 	if g.foreign:
 		return
 	var m := by_mouse(g) if not taken else NONE
-	var f := by_face(g) if near.is_empty() else NONE
-	hot = m if m != NONE else f
+	hot = m
 	if swing > 0.0:
 		return
 	if m != NONE and g.inp.get("attack", false):
 		strike(g, m)
-	elif f != NONE and g.inp.get("interact", false):
-		strike(g, f)
 
 
 static func strike(g, c: Vector2i) -> void:

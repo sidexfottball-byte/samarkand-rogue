@@ -65,19 +65,20 @@ static func run(g) -> String:
 			den.update(g, dt)
 	ok.call("камера как прежде", den.cam(g) == Vector2(-328, -112), den.cam(g))
 	ok.call("голая комната", den.objects(g).map(func(o): return o["kind"]).filter(func(k): return k != "room") == ["exit", "rug", "trunk", "lessons"])
-	# ---- копать лицом: E у восточной стены
+	# ---- копать восточную стену: навёл и бьёшь ЛКМ
 	den.pos = U.foot(Vector2i(10, 1)) + Vector2(8, -18)
 	den.face = Vector2.RIGHT
+	U.aim = U.box(Vector2i(11, 1)).get_center()
 	step.call()
 	ok.call("стена под рукой", U.hot == Vector2i(11, 1), U.hot)
 	var clay: int = Y.have(g, "clay")
 	for n in 12:
-		g.inp["interact"] = true
+		g.inp["attack"] = true
 		step.call(1, 0.35)
 		clean.call()
 		if U.open(Vector2i(11, 1)):
 			break
-	ok.call("выкопал E", U.open(Vector2i(11, 1)) and Y.have(g, "clay") == clay + 2, [Y.res, Y.bag])
+	ok.call("выкопал ЛКМ", U.open(Vector2i(11, 1)) and Y.have(g, "clay") == clay + 2, [Y.res, Y.bag])
 	ok.call("три удара", U.hard(Vector2i(11, 1)) == 3 and U.hard(Vector2i(22, 1)) > 3)
 	g.inp["move"] = Vector2.RIGHT
 	step.call(12)

@@ -373,7 +373,7 @@ static func _peace(g) -> void:
 	var who = now["who"]
 	var h = g.hero
 	if now["ate"]:
-		if h.coins < now["price"]:
+		if g._means() < now["price"]:
 			g._float("Не хватает монет", h.pos + Vector2(-60, -96), Color("ff9a5a"))
 			return
 		g._pay(now["price"])

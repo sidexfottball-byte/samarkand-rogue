@@ -103,7 +103,7 @@ static func _shop(g) -> Array:
 
 
 static func _spend(g, price: int) -> bool:
-	if g.hero.coins < price:
+	if g._means() < price:
 		return false
 	g._pay(price)
 	g._sfx("coin", null, -2.0)

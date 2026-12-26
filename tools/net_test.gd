@@ -193,8 +193,8 @@ func _host() -> void:
 	_ok("shut", g.net.wire == null and g.net.seek == null)
 	g._save()
 	var d = JSON.parse_string(FileAccess.get_file_as_string(SAVE))
-	# вышел днём: взял из тайника 60 на базар
-	_ok("host_save", d is Dictionary and d["name"] == "Рустам" and int(d["bank"]) == 60 and int(d["day_n"]) == 4, d)
+	# вышел днём: деньги одни и те же дома и на улице, из тайника ничего не ушло
+	_ok("host_save", d is Dictionary and d["name"] == "Рустам" and int(d["bank"]) == 120 and int(d["day_n"]) == 4, d)
 
 
 func _guest() -> void:
@@ -633,10 +633,10 @@ func _den_host() -> void:
 	g.museum.state["gur"] = g.museum.SHOWN
 	_home()
 	_ok("друг дома", await _until(func(): return pal.friend_here(g), 20.0))
-	_ok("добыча не в сундуке", g.bank == 60 and g.own_purse == 0, [g.bank, g.own_purse])
-	_ok("друг положил", await _until(func(): return g.bank == 160, 20.0), g.bank)
+	_ok("добыча не в сундуке", g.bank == 120 and g.own_purse == 0, [g.bank, g.own_purse])
+	_ok("друг положил", await _until(func(): return g.bank == 220, 20.0), g.bank)
 	_ok("форма в логове", "uniform" in g.clothes_own, g.clothes_own)
-	_ok("друг купил нож", await _until(func(): return "knife" in g.kits_own, 20.0) and g.bank == 160 - int(g.KITS["knife"]["cost"]), [g.kits_own, g.bank])
+	_ok("друг купил нож", await _until(func(): return "knife" in g.kits_own, 20.0) and g.bank == 220 - int(g.KITS["knife"]["cost"]), [g.kits_own, g.bank])
 	var was: int = g.bank
 	_use("rug", true)
 	_ok("взял себе", g.own_purse == mini(50, was) and g.bank == was - g.own_purse, [g.own_purse, g.bank])
@@ -679,20 +679,20 @@ func _den_host() -> void:
 func _den_guest() -> void:
 	var before := FileAccess.get_file_as_string(SAVE)
 	var pal = g.net.den
-	_ok("логово хозяина", await _until(func(): return g.bank == 60 and g.museum.state.has("gur"), 10.0), [g.bank, g.museum.state])
+	_ok("логово хозяина", await _until(func(): return g.bank == 120 and g.museum.state.has("gur"), 10.0), [g.bank, g.museum.state])
 	g.hero.coins = 200
 	g.ever_chase = true
 	g.hero.new_clothes = ["uniform"]
 	g.go_home()
 	_ok("дошёл", g.mode == "win", g.mode)
 	_home()
-	_ok("добыча своя", g.own_purse == 200 and g.bank == 60, [g.own_purse, g.bank])
+	_ok("добыча своя", g.own_purse == 200 and g.bank == 120, [g.own_purse, g.bank])
 	_ok("хозяин дома", await _until(func(): return pal.friend_here(g), 20.0))
 	await _wait(1.0)
 	_use("rug")
 	_use("rug")
-	_ok("положил сам", g.own_purse == 100 and await _until(func(): return g.bank == 160, 3.0), [g.own_purse, g.bank])
-	_ok("в гостях не спится", not g._has_furn("tahta") and g.bank == 160)
+	_ok("положил сам", g.own_purse == 100 and await _until(func(): return g.bank == 220, 3.0), [g.own_purse, g.bank])
+	_ok("в гостях не спится", not g._has_furn("tahta") and g.bank == 220)
 	await _wait(1.0)
 	g.den.rack_pick = g.KIT_ORDER.filter(func(q): return q in g.kits_own or not g.KITS[q].has("forged")).find("knife")
 	_use("kit", false, "knife")

@@ -124,7 +124,7 @@ static func streams(n: int, rooms: Array) -> Array:
 	if not id_of(n) in ["kariz", "marid"]:
 		return out
 	for r in rooms:
-		if not r["kind"] in ["fight", "end", "rune", "boss", "start"]:
+		if not r["kind"] in ["fight", "end", "rune", "calm", "boss", "start"]:
 			continue
 		var b: Rect2i = r["box"]
 		var y: int = b.position.y + b.size.y / 2 + (3 if r["kind"] != "boss" else 4)
@@ -593,9 +593,9 @@ static func burst(g, p: Dictionary) -> void:
 	var n: int = g.deep.floor_n
 	var list := []
 	match sort:
-		"chest_iron": list = [["arm"], ["gem", "rune"], ["iron", "picks"]]
-		"chest_dark": list = [["rune"], ["gem"], ["arm", "gem", "iron"]]
-		"mimic": list = [["gem"], ["iron", "rune"], ["picks", "arm"]]
+		"chest_iron": list = [["arm"], ["gem", "gem", "gem", "rune"], ["iron", "picks"]]
+		"chest_dark": list = [["arm", "iron", "rune"], ["gem"], ["arm", "gem", "iron"]]
+		"mimic": list = [["gem"], ["iron", "iron", "iron", "rune"], ["picks", "arm"]]
 		_: list = [["iron", "picks", "stone", "gem", "herb"]]
 	for one: Array in list:
 		drop(g, at, one[randi() % one.size()], n)
@@ -703,7 +703,7 @@ static func _draw_shelf(g, c: CanvasItem, p: Dictionary) -> void:
 		"rune":
 			c.draw_circle(up + Vector2(0, -14), 22.0, Color(g.runes.LIST[d["rune"]]["hue"], 0.18))
 			Pix.spr(c, "rune_" + String(d["rune"]), up + Vector2(0, -2), 4)
-	var ok: bool = g.hero.coins >= int(d["price"])
+	var ok: bool = g._means() >= int(d["price"])
 	var tag := str(d["price"])
 	c.draw_string(ThemeDB.fallback_font, at + Vector2(-20, 14), tag, HORIZONTAL_ALIGNMENT_CENTER, 34.0, 15, Color("ffe08a") if ok else Color("ff9a8a"))
 	Pix.spr(c, "coin", at + Vector2(16, 14), 2)
@@ -714,7 +714,7 @@ static func _buy(g, p: Dictionary) -> void:
 	var h = g.hero
 	if p["taken"]:
 		return
-	if h.coins < int(d["price"]):
+	if g._means() < int(d["price"]):
 		g._float("Нужно %d монет" % int(d["price"]), h.pos + Vector2(-60, -110), Color("ffb0a0"))
 		return
 	if d["what"] == "heal" and h.hp >= h.max_hp:
@@ -761,7 +761,7 @@ static func talk(g, line := "", about := "") -> Dictionary:
 		var iron: int = g.smithy.STEP_IRON[step]
 		var price: int = g.smithy.STEP_COINS[step]
 		var it := {"t": "Закалить: %s, ступень %d" % [String(g.runes.title(g, w)).to_lower(), step + 1], "sub": "%d монет, железо %d/%d" % [price, Masters._steel(g), iron], "act": func():
-			h.coins -= price
+			g._pay(price)
 			Masters._spend_iron(g, iron)
 			g.smithy.temper[w] = step + 1
 			g._sfx("quench", null, 0.0)
@@ -769,7 +769,7 @@ static func talk(g, line := "", about := "") -> Dictionary:
 			return talk(g, "Готово. Удар стал сильнее, и слот под руну открыт.", w)}
 		if Masters._steel(g) < iron:
 			it["off"] = "Железа мало: нужно %d. Поищи рудные жилы на этом же ярусе." % iron
-		elif h.coins < price:
+		elif g._means() < price:
 			it["off"] = "Монет мало. В долг под землёй не дают."
 		opts.append(it)
 	if list.size() + g.Talents.suits(g).size() > 1:
@@ -790,7 +790,7 @@ static func talk(g, line := "", about := "") -> Dictionary:
 static func _show(id: String, g) -> Dictionary:
 	if g.Suits.KINDS.has(id):
 		return Masters.Hone.suit(g, id, func(price, iron, done):
-			g.hero.coins -= price
+			g._pay(price)
 			Masters._spend_iron(g, iron)
 			done.call(), talk.bind(g), true)
 	return talk(g, "", id)
@@ -798,11 +798,11 @@ static func _show(id: String, g) -> Dictionary:
 
 static func _fix(text: String, price: int, g, what: Callable) -> Dictionary:
 	var it := {"t": text, "sub": str(price), "act": func():
-		g.hero.coins -= price
+		g._pay(price)
 		what.call()
 		g._sfx("anvil", null, -2.0)
 		return talk(g, "Держи, как новое.")}
-	if g.hero.coins < price:
+	if g._means() < price:
 		it["off"] = "Монет мало. В долг под землёй не дают."
 	return it
 

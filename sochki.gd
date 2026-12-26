@@ -80,7 +80,7 @@ static func input(g) -> void:
 
 static func throw(g) -> bool:
 	var h = g.hero
-	if h.coins < COST:
+	if g._means() < COST:
 		g._say("Горсть это %d монет, а у тебя с собой %d." % [COST, h.coins], 3.0)
 		return false
 	var at := _land(g)

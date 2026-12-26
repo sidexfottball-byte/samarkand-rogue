@@ -155,7 +155,7 @@ static func _right(goal: float, y: float, most := 2600) -> bool:
 	return false
 
 
-# канат: у маятника ждёт просвета и пробегает, дальше шагом, пока не перестанет качать
+# канат: у маятника ждёт просвета и идёт обычным шагом, без бега
 static func _walk_line(p: Vector2, y: float) -> void:
 	g.inp["wall"] = false
 	g.inp["move"] = Vector2.RIGHT
@@ -164,11 +164,9 @@ static func _walk_line(p: Vector2, y: float) -> void:
 		while _ever(stop, y):
 			stop += 0.1
 		var here: bool = V.danger(g.hero.pos, V.run["t"] + 0.15) != Vector2.INF
-		g.inp["wall"] = _clear(p.x, stop + 0.1, y, 200.0) or _ever(p.x, y)
-		if not g.inp["wall"] and not here:
+		if not here and not _clear(p.x, stop + 0.1, y, 95.0) and not _ever(p.x, y):
 			g.inp["move"] = Vector2.ZERO
 	_tick()
-	g.inp["wall"] = false
 
 
 static func _push(from: Vector2, dir: Vector2, cells: int) -> void:
@@ -243,6 +241,8 @@ static func _room(name: String, x0: int) -> void:
 			good = preload("res://tools/acro_test.gd").poles(g, x0)
 		_:
 			good = _right(x0 + wide - 1.5, 4.5)
+	if name in ["lineblades", "ropeway"]:
+		_ok("лезвие над канатом шагом и без раны " + name, g.hero.hp == 6, g.hero.hp)
 	_ok("комната " + name, good, "%s жизнь %d" % [str(_loc() - Vector2(x0, 0)), g.hero.hp])
 
 

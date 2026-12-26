@@ -369,7 +369,7 @@ func resolve_event(g,help: bool) -> void:
 				return
 			g.hunger -= 15
 		if event == 2:
-			if g.hero.coins < 10:
+			if g._means() < 10:
 				g._say("Осведомитель просит 10 монет.")
 				return
 			g._pay(10)

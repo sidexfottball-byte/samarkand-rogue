@@ -375,7 +375,7 @@ func counter(g, lot: Dictionary) -> void:
 			shown[x["id"]] = true
 			var cost: int = g.Shop.price(g, lot, x)
 			opts.append({"t": String(g.GOODS[x["id"]]["name"]), "sub": "%d" % cost, "act": func():
-				if g.hero.coins < cost:
+				if g._means() < cost:
 					return "Монет не хватает."
 				if _pull(lot, x["id"]).is_empty():
 					return "Уже купили."

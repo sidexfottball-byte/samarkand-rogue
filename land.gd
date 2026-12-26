@@ -291,7 +291,7 @@ static func draw_on(g, c: CanvasItem, lot: Dictionary, k: String, at: Vector2, i
 	match id:
 		"arable":
 			var b := _bed(lot, k)
-			g.Stead.Art.crop(c, at, b, g._bed_state(b), g.CROPS, int(b["watered"]) >= g.day_n, g.time)
+			g.Stead.Art.crop(c, at, b, g._bed_state(b), g.CROPS, int(b["watered"]) >= g.day_n, g.time, 2 if g.mode == "play" else -1)
 		"vine":
 			var b := _bed(lot, k, "uzum")
 			Art.vine(c, at, 3 if g._bed_state(b) == "ripe" else mini(2, int(b["grow"])), g.time)

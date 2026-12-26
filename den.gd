@@ -199,13 +199,15 @@ func can_cook(g, rec: String) -> bool:
 	return true
 
 
-func start_cook(g, rec: String):
-	if not g.pause.fits(g, "food", rec, false, int(RECIPES[rec].count)):
+# x — сколько порций разом
+func start_cook(g, rec: String, x := 1):
+	if not g.pause.fits(g, "food", rec, false, int(RECIPES[rec].count) * x):
 		pop("Освободи место в сумке",pos-Vector2(0,80))
 		return
-	if not can_cook(g, rec):
+	var need: Dictionary = RECIPES[rec]["need"]
+	if not can_cook(g, rec) or need.keys().any(func(id): return have(g, id) < int(need[id]) * x):
 		return false
-	cook = {"rec": rec, "cur": 0, "pos": 0.0, "dir": 1.0, "zone": randf_range(0.35, 0.7), "fails": 0, "flash": 0.0}
+	cook = {"x": x, "rec": rec, "cur": 0, "pos": 0.0, "dir": 1.0, "zone": randf_range(0.35, 0.7), "fails": 0, "flash": 0.0}
 	return true
 
 
@@ -225,21 +227,24 @@ func _spend(g, rec: String) -> void:
 
 func finish_cook(g, ok: bool) -> void:
 	var rec: String = cook["rec"]
+	var x: int = int(cook.get("x", 1)) if ok else 1      # пригорела только одна порция
 	cook = {}
-	_spend(g, rec)
+	for i in x:
+		_spend(g, rec)
 	if not ok:
 		pop("Пригорело!", pos + Vector2(0, -110))
 		g._sfx("scrape", null, 0.0)
 		g._save()
 		return
 	var made := 0
-	for k in int(RECIPES[rec]["count"]) + Burrow.Grow.plus("kitchen"):
+	for k in (int(RECIPES[rec]["count"]) + Burrow.Grow.plus("kitchen")) * x:
 		if g.pause.store_food(g, rec, false):
 			made += 1
 	pop("Готово: %d.  X съесть" % made if made > 0 else "Сумка полна", pos + Vector2(0, -110))
 	if made > 0:
-		g.Goals.Kin.count(g, "cook")
-		g.Skills.add(g, g.Skills.COOK)
+		for i in x:
+			g.Goals.Kin.count(g, "cook")
+			g.Skills.add(g, g.Skills.COOK)
 		g.Meals.fresh(g, g.hero.inv[-1])
 	g._sfx("good", null, 0.0)
 	g._save()

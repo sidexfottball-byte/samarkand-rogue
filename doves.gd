@@ -153,10 +153,10 @@ static func feed(g) -> void:
 	if st["day"] == g.day_n:
 		g._say("Сегодня голуби сыты. Приходи завтра.", 3.0)
 		return
-	if g.hero.coins < FEED:
+	if g._means() < FEED:
 		g._say("Горсть зерна стоит %d монеты, а у тебя нет." % FEED, 3.0)
 		return
-	g.hero.coins -= FEED
+	g._pay(FEED)
 	st["day"] = g.day_n
 	st["fed"] += 1
 	B["grain"] = B["t"]

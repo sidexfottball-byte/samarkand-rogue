@@ -36,7 +36,7 @@ static func add(g) -> void:
 
 
 static func pay(g, p: Dictionary) -> void:
-	if g.hero.coins < TOLL:
+	if g._means() < TOLL:
 		g._float("Нужно %d монет" % TOLL, p["pos"] + Vector2(-60, -70), Color("ff9a5a"))
 		return
 	g._pay(TOLL)

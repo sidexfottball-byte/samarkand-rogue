@@ -134,9 +134,9 @@ static func run(game) -> String:
 	_ok("сохранилось и осталось краденым", H.hot(g, "kazan") == 1 and H.loose(g, "divan") == 1, [Y.crates, lot["boxes"]])
 	H.seize(g, "kazan")
 	_ok("забрали", H.all(g, "kazan") == 0)
-	# в городе мебель на плечах не висит
+	# в городе мебель тоже в сумке: её несут продавать в свою лавку
 	g.mode = "play"
-	_ok("в городе не видно", _entry("divan").is_empty())
+	_ok("в городе видно", not _entry("divan").is_empty())
 	g.mode = "lair"
 	# старая игра, где верстак разобрали
 	for k in lot["blocks"].keys():

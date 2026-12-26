@@ -9,7 +9,7 @@ const Supply := preload("res://supply.gd")
 const Road := preload("res://road.gd")
 const LIST := [
 	{"id": "deep", "text": "Спустись в подземелье", "pay": 30},
-	{"id": "rune", "text": "Вставь руну, она в подземелье", "pay": 40},
+	{"id": "rune", "text": "Вставь руну, она на третьем ярусе", "pay": 40},
 	{"id": "dev", "text": "Победи дэва на третьем ярусе", "pay": 80},
 	{"id": "vault:bazaar", "text": "Пройди старый лаз на Базаре", "pay": 60},
 	{"id": "boss:bazaar", "text": "Победи менялу на Базаре", "pay": 80},

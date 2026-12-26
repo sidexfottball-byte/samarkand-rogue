@@ -165,14 +165,14 @@ static func run(game) -> String:
 	# карманы
 	_wear("pocket")
 	h.inv = []
-	for k in 20:
+	for k in 40:
 		g.pause.store_weapon(g, {"k": "weapon", "id": "wood_axe", "dur": 5, "max": 5, "src": ""})
-	_ok("карманы", h.inv.size() == 15, h.inv.size())
+	_ok("карманы", h.inv.size() == 29, h.inv.size())
 	_wear("")
 	h.inv = []
-	for k in 20:
+	for k in 40:
 		g.pause.store_weapon(g, {"k": "weapon", "id": "wood_axe", "dur": 5, "max": 5, "src": ""})
-	_ok("без карманов", h.inv.size() == 10, h.inv.size())
+	_ok("без карманов", h.inv.size() == 24, h.inv.size())
 	h.inv = []
 	# с прилавка: сразу на плечи, продавец может вырвать, дома становится своей
 	_ok("взял", g._apply_good("a_heavy", true, null) and g.worn["body"] == "heavy" and h.max_hp == plain + 1 and "heavy" in h.new_clothes)

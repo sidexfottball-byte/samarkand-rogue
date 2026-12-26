@@ -77,7 +77,7 @@ static func strip(g, p: Dictionary) -> void:
 		dress(g)
 		label(p)
 		return
-	if h.coins < COST:
+	if g._means() < COST:
 		g._say("Банщик: «Сначала %d монеты, потом вода»." % COST, 3.0)
 		return
 	g._pay(COST)

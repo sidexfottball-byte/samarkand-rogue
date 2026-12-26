@@ -5,15 +5,13 @@ extends RefCounted
 const Ore := preload("res://ore.gd")
 const StArt := preload("res://stead_art.gd")
 const Pix := preload("res://pix.gd")
-const BATCH := 5             # слитков за одну плавку
-const CHAR := 10             # поленьев за один обжиг угля
 const PUFF := 0.13           # жару с одного качка
 const COOL := 0.17           # столько остывает в секунду
 const HOT := Vector2(0.66, 0.92)       # полоса для металла
 const SLOW := Vector2(0.34, 0.60)      # уголь томят, а не жгут
-const MELT := 2.6            # секунд в полосе, на угле вдвое меньше
+const MELT := 2.6            # секунд в полосе, на угле вдвое меньше. Большая плавка дольше, но не больше чем вдвое (longer)
 const POUR := 2.2
-const PAN := 5               # кусков в лотке
+const SHOWN := 6             # столько слитков в форме видно, остальные льются туда же
 const WASH := 3.6
 const FROM := {"pure": "чистой руды", "grit": "дроблёной", "ore": "сырой руды"}
 
@@ -33,10 +31,19 @@ static func fuel(g) -> String:
 	return "coal" if have(g, "coal") > 0 else "wood"
 
 
-# на сколько слитков хватит руды и топлива
+# столько слитков выйдет из ore кусков руды и wood кусков топлива
+static func yields(what: String, ore: int, f: String, wood: int) -> int:
+	return mini(ore / int(Ore.NEED[what]), wood * (Ore.PER_COAL if f == "coal" else 1))
+
+
+# на сколько слитков хватит всего, что есть
 static func batch(g, what: String) -> int:
 	var f := fuel(g)
-	return mini(BATCH, mini(have(g, what) / int(Ore.NEED[what]), have(g, f) * (Ore.PER_COAL if f == "coal" else 1)))
+	return yields(what, have(g, what), f, have(g, f))
+
+
+static func longer(n: int) -> float:
+	return 1.0 + clampf((n - 5) * 0.02, 0.0, 1.0)
 
 
 # ---------- книга горна (bench.gd) ----------
@@ -51,26 +58,30 @@ static func recipes(g) -> Array:
 		if int(Ore.NEED[r]) > 1:
 			plan[1] = r
 		var n := batch(g, r)
-		var left: String = "До %d слитков за раз" % BATCH if n <= 1 else "Выйдет сразу %d" % n
+		var left: String = "Клади сколько хочешь" if n <= 1 else "Всего хватит на %d" % n
 		var tip: String = {1: "Чистая: кусок на слиток", 2: "Нужно два куска на слиток. Промой в лотке, хватит одного"}[int(Ore.NEED[r])]
-		out.append({"key": "melt:" + r, "name": ("Медь из " if Ore.METAL[r] == "copper" else "Железо из ") + FROM[r.get_slice("_", 0)], "short": "Медь" if Ore.METAL[r] == "copper" else "Железо", "plan": plan, "n": maxi(1, n), "tip": "%s. %s" % [tip, left], "icon": Ore.METAL[r], "smelt": r, "loose": true})
-	out.append({"key": "coal", "name": "Древесный уголь", "plan": ["", "", "", "", "wood", "", "", "wood", ""], "n": clampi(have(g, "wood") / 2 * 2, 2, CHAR), "tip": "Один уголь плавит три слитка, и вдвое быстрее, чем полено", "icon": "coal", "smelt": "wood", "loose": true})
+		out.append({"key": "melt:" + r, "name": ("Медь из " if Ore.METAL[r] == "copper" else "Железо из ") + FROM[r.get_slice("_", 0)], "short": "Медь" if Ore.METAL[r] == "copper" else "Железо", "plan": plan, "n": 1, "tip": "%s. %s" % [tip, left], "icon": Ore.METAL[r], "smelt": r, "loose": true})
+	out.append({"key": "coal", "name": "Древесный уголь", "plan": ["", "", "", "", "wood", "", "", "wood", ""], "n": 2, "tip": "Один уголь плавит три слитка, и вдвое быстрее, чем полено", "icon": "coal", "smelt": "wood", "loose": true})
 	return out.filter(func(r): return have(g, r["smelt"]) > 0) + out.filter(func(r): return have(g, r["smelt"]) <= 0)
 
 
 # ---------- начать ----------
 
-static func start(g, what: String, at: Vector2) -> bool:
-	var n := batch(g, what) if what != "wood" else mini(CHAR, have(g, "wood") / 2 * 2)
+# n — сколько слитков, f — на чём; без них плавит всё, что есть
+static func start(g, what: String, at: Vector2, n := -1, f := "") -> bool:
+	if f == "" or have(g, f) <= 0:
+		f = fuel(g)
+	var most := yields(what, have(g, what), f, have(g, f)) if what != "wood" else have(g, "wood") / 2 * 2
+	n = most if n < 0 else mini(n, most)
 	if n <= 0:
 		return false
-	_begin(g, {"how": "char" if what == "wood" else "melt", "what": what, "n": n, "fuel": "wood" if what == "wood" else fuel(g), "metal": Ore.METAL.get(what, "coal")}, at)
+	_begin(g, {"how": "char" if what == "wood" else "melt", "what": what, "n": n, "fuel": "wood" if what == "wood" else f, "metal": Ore.METAL.get(what, "coal")}, at)
 	return true
 
 
-# чужое оружие: топить нечем не надо, горн и так горит
-static func gun(g, which: int, at: Vector2) -> bool:
-	_begin(g, {"how": "gun", "what": "", "which": which, "n": 1, "fuel": "", "metal": "iron"}, at)
+# чужое оружие, хоть всё разом: топить нечем не надо, горн и так горит
+static func gun(g, which: Array, at: Vector2) -> bool:
+	_begin(g, {"how": "gun", "what": "", "which": which, "n": which.size(), "fuel": "", "metal": "iron"}, at)
 	return true
 
 
@@ -95,7 +106,7 @@ static func update(g, dt: float) -> void:
 	if float(job["pour"]) >= 0.0:
 		var was: float = job["pour"]
 		job["pour"] = was + dt / POUR
-		var n: int = job["n"]
+		var n := shown()
 		for i in n:      # слиток за слитком
 			var m := 0.22 + 0.6 * (i + 1) / float(n)
 			if was < m and job["pour"] >= m:
@@ -118,7 +129,7 @@ static func update(g, dt: float) -> void:
 		g.den.pop("Перегрел! Качай реже", job["at"] + Vector2(0, -150))
 	job["low"] = maxf(0.0, float(job["low"]) - dt)
 	if job["heat"] >= b.x and job["heat"] <= b.y:
-		job["k"] = float(job["k"]) + dt / (MELT * (0.5 if job["fuel"] == "coal" else 1.0))
+		job["k"] = float(job["k"]) + dt / (MELT * longer(job["n"]) * (0.5 if job["fuel"] == "coal" else 1.0))
 		if job["k"] >= 1.0:
 			if job["how"] == "char":      # уголь лить некуда
 				_done(g)
@@ -142,7 +153,12 @@ static func _done(g) -> void:
 	match d["how"]:
 		"gun":
 			var was: int = g.smithy.iron
-			if g.smithy.melt(g, d["which"]):
+			var all: Array = d["which"].duplicate()
+			all.sort()
+			all.reverse()          # с конца: номера остальных не сдвинутся
+			for i in all:
+				g.smithy.melt(g, i)
+			if g.smithy.iron > was:
 				g.den.pop("+%d железо" % (g.smithy.iron - was), at)
 			return
 		"char":
@@ -191,14 +207,14 @@ static func wash(g, at: Vector2) -> bool:
 	var r := next(g)
 	if r == "":
 		return false
-	job = {"how": "wash", "what": r, "n": mini(PAN, have(g, r)), "k": 0.0, "at": at, "pour": -1.0, "puff": 0.0, "heat": 0.0}
+	job = {"how": "wash", "what": r, "n": have(g, r), "k": 0.0, "at": at, "pour": -1.0, "puff": 0.0, "heat": 0.0}
 	g._sfx("splash", null, -8.0)
 	return true
 
 
 static func _wash(g, dt: float) -> void:
 	var was: float = job["k"]
-	job["k"] = was + dt / WASH
+	job["k"] = was + dt / (WASH * longer(job["n"]))
 	if int(was * 4.0) != int(float(job["k"]) * 4.0):
 		g._sfx("splash", null, -12.0)
 	if job["k"] < 1.0:
@@ -348,7 +364,7 @@ static func _draw_melt(c: CanvasItem, at: Vector2, t: float) -> void:
 	c.draw_set_transform(Vector2.ZERO)
 	if pour > 0.24 and pour < 0.84:      # струя и искры
 		var lip := cup + Vector2(s * 13, -2).rotated(tilt * 0.4) + Vector2(s * 5, 4)
-		var to := _slot(at, clampi(int((pour - 0.22) / 0.6 * int(job["n"])), 0, int(job["n"]) - 1))
+		var to := _slot(at, clampi(int((pour - 0.22) / 0.6 * shown()), 0, shown() - 1))
 		c.draw_polyline(PackedVector2Array([lip, lip.lerp(to, 0.4) + Vector2(s * 3, -5), to]), Color(1.0, 0.6, 0.2, 0.45), 9.0)
 		c.draw_polyline(PackedVector2Array([lip, lip.lerp(to, 0.4) + Vector2(s * 3, -5), to]), Color("ffe9a0"), 4.0)
 		for i in 9:
@@ -357,13 +373,17 @@ static func _draw_melt(c: CanvasItem, at: Vector2, t: float) -> void:
 			c.draw_rect(Rect2((to + v).round(), Vector2(3, 3)), Color(1.0, 0.85 - 0.4 * u, 0.35, 1.0 - u))
 
 
+static func shown() -> int:
+	return clampi(int(job["n"]), 1, SHOWN)
+
+
 static func _slot(at: Vector2, i: int) -> Vector2:
 	return at + Vector2(_side() * (42.0 + (i % 3) * 15.0), 3.0 + (i / 3) * 11.0)
 
 
 # каменная форма: гнёзда наполняются и темнеют
 static func _mould(c: CanvasItem, at: Vector2, _t: float) -> void:
-	var n: int = job["n"]
+	var n := shown()
 	var a := _slot(at, 0)
 	var b := _slot(at, mini(n - 1, 2)) + Vector2(0, 11 if n > 3 else 0)
 	var box := Rect2(minf(a.x, b.x) - 10, a.y - 8, absf(a.x - b.x) + 20, b.y - a.y + 16)
@@ -444,7 +464,7 @@ static func _draw_pan(g, c: CanvasItem) -> void:
 	for i in 3:
 		var u := fposmod(g.time * 1.4 + i * 0.33, 1.0)
 		c.draw_rect(Rect2(-18 + u * 32.0, -4 + i * 2, 6, 1.5), Color(1, 1, 1, 0.55 * sin(u * PI)))
-	for i in int(job["n"]):
+	for i in mini(5, job["n"]):
 		var col: Color = g.Yard.B.TINT[job["what"]].lerp(g.Yard.B.TINT[Ore.WASHED[job["what"]]], k)
 		c.draw_rect(Rect2(-15 + i * 7, -3 + (i % 2) * 3, 5, 4), col.darkened(0.35))
 		c.draw_rect(Rect2(-15 + i * 7, -3 + (i % 2) * 3, 4, 2), col.lightened(0.2 + 0.4 * k))

@@ -218,7 +218,7 @@ static func draw(g, c: CanvasItem, on: Dictionary) -> void:
 	c.draw_string(f, Vector2(tx, face.position.y + 20), on["nm"], HORIZONTAL_ALIGNMENT_LEFT, -1, 23, Color("ffd98a"))
 	c.draw_multiline_string(f, Vector2(tx, face.position.y + 47), on["line"], HORIZONTAL_ALIGNMENT_LEFT, WIDE - PAD * 2 - FACE - 60.0, 18, -1, Color("fff4dc"))
 	# кошелёк слева от креста
-	var purse := str(int(on["purse"].call() if on.has("purse") else g.hero.coins))
+	var purse := str(int(on["purse"].call() if on.has("purse") else g._means()))
 	var pw := f.get_string_size(purse, HORIZONTAL_ALIGNMENT_LEFT, -1, 18).x + 40.0
 	var bag := Rect2(L["cross"].position.x - pw - 10.0, box.position.y + 20, pw, 26)
 	c.draw_rect(bag, Color("2a170e"))

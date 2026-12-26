@@ -117,6 +117,8 @@ func region(lvl, box: Rect2i, from: Dictionary, margin := 7) -> Image:
 	for t: Vector2 in from["torches"]:
 		_spread(t - o + Vector2(0, 12), t - o + Vector2(0, 100), 330.0, 1.0, 0)
 	for lp: Vector4 in from["lamps"]:
+		if lp.w <= 0.0:      # погашен
+			continue
 		var at := Vector2(lp.x, lp.y)
 		var base := at
 		for pr in from["props"]:

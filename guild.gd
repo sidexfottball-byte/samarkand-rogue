@@ -209,7 +209,7 @@ static func _ask(g, e) -> void:
 	var fee: int = hunt["fee"]
 	Talk.open(g, e, e.nm, e.style, "Красиво работаешь. Только улица наша, гильдии. Доля %d, и мы друзья." % fee, [
 		{"t": "Держи долю", "sub": "%d" % fee, "act": func():
-			if g.hero.coins < fee:
+			if g._means() < fee:
 				return "Карман-то пуст. Ладно, запомню твоё лицо."
 			g._pay(fee)
 			g._sfx("coins", null, 0.0)
@@ -430,13 +430,13 @@ static func _gate(g, shut: bool) -> void:
 static func _master(g, m) -> void:
 	var opts := [
 		{"t": "Хочу в круг", "sub": "ставка %d" % STAKE, "act": func():
-			if g.hero.coins < STAKE:
+			if g._means() < STAKE:
 				return "В круг без ставки не пускают."
 			g._pay(STAKE)
 			duel(g, false)
 			return ""},
 		{"t": "Три отмычки", "sub": "30", "act": func():
-			if g.hero.coins < 30:
+			if g._means() < 30:
 				return "В долг не даём даже своим."
 			g._pay(30)
 			g.Yard.picks += 3

@@ -24,6 +24,7 @@ static func run(g) -> String:
 	ok.call("дальше вторая", B.used(g) == 2 and piles.size() == 2 and piles[0]["refs"].size() == 128 and piles[1]["refs"].size() == 1, piles.size())
 	while B.store_weapon(g, {"id": "wood_axe", "dur": 5, "max": 5, "src": ""}):
 		pass
+	ok.call("все видимые клетки рабочие", B.room(g) >= B.INV_CELLS and B.used(g) >= B.INV_CELLS, [B.used(g), B.INV_CELLS])
 	ok.call("полна", B.used(g) == B.room(g) and not B.store_food(g, "samsa", false) and B.store_food(g, "non", false), [B.used(g), B.room(g)])
 	# ---- материал: целая стопка каждого
 	h.pets = []

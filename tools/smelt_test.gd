@@ -43,7 +43,7 @@ static func _pump() -> float:
 static func _lay(key: String) -> bool:
 	var B = g.pause.Bench
 	B.open(g, "horn", g.den.pos + Vector2(48, 0))
-	return B.lay(g, key) and B.take(g)
+	return B.lay(g, key, 999) and B.take(g)
 
 
 static func run(game) -> String:
@@ -99,15 +99,15 @@ static func run(game) -> String:
 	_ok("жжёт уголь", _lay("coal"))
 	_pump()
 	_ok("уголь вышел", Y.res["coal"] == 4 and Y.res["wood"] == 1, Y.res)
-	_ok("чистая на угле", _lay("melt:pure") and S.job["fuel"] == "coal" and int(S.job["n"]) == 5, S.job)
+	_ok("чистая на угле", _lay("melt:pure") and S.job["fuel"] == "coal" and int(S.job["n"]) == 7, S.job)
 	var fast := _pump()
-	_ok("пять слитков за два угля", g.smithy.iron == 9 and Y.res["pure"] == 2 and Y.res["coal"] == 2, [g.smithy.iron, Y.res])
+	_ok("семь слитков за три угля", g.smithy.iron == 11 and Y.res["pure"] == 0 and Y.res["coal"] == 1, [g.smithy.iron, Y.res])
 	_ok("на угле быстрее", fast < slow, [fast, slow])
 	# медь
 	Y.res["pure_cu"] = 2
 	_lay("melt:pure_cu")
 	_pump()
-	_ok("медь", Y.res["copper"] == 2 and g.smithy.iron == 9, Y.res)
+	_ok("медь", Y.res["copper"] == 2 and g.smithy.iron == 11, Y.res)
 	var J = g.pause.Bench.Joiner
 	J.make(g, J.recipes(g).filter(func(r): return r["key"] == "b:wire")[0])
 	_ok("из меди три провода", g.Pouch.Hoard.all(g, "wire") == 3 and Y.res["copper"] == 1)

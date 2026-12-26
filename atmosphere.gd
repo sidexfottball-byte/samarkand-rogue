@@ -230,10 +230,38 @@ func cloud_center() -> Vector2:
 	return Vector2(360+fposmod(elapsed*23+1000,4040)-620,1380+sin(elapsed*0.12)*194)
 
 # ночью тень человека падает от ближних огней: чем ближе огонь, тем она гуще
-func fire_shadow(g,c,p: Vector2):
+# тени людей копятся и ложатся одним рисунком: сорок отдельных лоскутов тормозили площадь
+var _sh_pts := PackedVector2Array()
+var _sh_cols := PackedColorArray()
+var _sh_idx := PackedInt32Array()
+func _patch(pts: PackedVector2Array,cols: PackedColorArray):
+	var from := _sh_pts.size()
+	_sh_pts.append_array(pts)
+	_sh_cols.append_array(cols)
+	for i in range(1,pts.size()-1):
+		_sh_idx.append(from)
+		_sh_idx.append(from+i)
+		_sh_idx.append(from+i+1)
+
+func _spill(c):
+	if not _sh_idx.is_empty():
+		RenderingServer.canvas_item_add_triangle_array(c.get_canvas_item(),_sh_idx,_sh_pts,_sh_cols)
+	_sh_pts.clear()
+	_sh_cols.clear()
+	_sh_idx.clear()
+
+# огни у экрана: перебирать на каждого человека все факелы города незачем
+var _fire: Array[Vector4] = []
+func _fires(g):
+	_fire.clear()
+	for t: Vector2 in g.lvl.torches:
+		if g._in_view(t,460): _fire.append(Vector4(t.x,t.y+70,330.0,1.0))
+	for l: Vector4 in g.lamps:
+		if l.w>0.0 and g._in_view(Vector2(l.x,l.y),l.z+130): _fire.append(Vector4(l.x,l.y+60,l.z,l.w))
+
+func fire_shadow(p: Vector2):
 	var best := []
-	for t: Vector2 in g.lvl.torches: _weigh(best,p,t+Vector2(0,70),330.0,1.0)
-	for l: Vector4 in g.lamps: _weigh(best,p,Vector2(l.x,l.y+60),l.z,l.w)
+	for f in _fire: _weigh(best,p,Vector2(f.x,f.y),f.z,f.w)
 	best.sort_custom(func(m,n): return m[0]>n[0])
 	for k in mini(2,best.size()):
 		var way: Vector2 = (best[k][1]*Vector2(1,0.62)).normalized()*Vector2(1,0.7)
@@ -241,7 +269,7 @@ func fire_shadow(g,c,p: Vector2):
 		var side := Vector2(-way.y,way.x)*Vector2(9,6)+Vector2(4*absf(way.y),0)
 		var dark := Color(0.05,0.02,0.10,0.50*minf(1.0,best[k][0]*1.6)*(1.0-beam))
 		var at := p+Vector2(0,-3)
-		c.draw_polygon(PackedVector2Array([at-side,at+side,at+way*far+side*1.5,at+way*far*1.12,at+way*far-side*1.5]),PackedColorArray([dark,dark,Color(dark,dark.a*0.25),Color(dark,0.0),Color(dark,dark.a*0.25)]))
+		_patch(PackedVector2Array([at-side,at+side,at+way*far+side*1.5,at+way*far*1.12,at+way*far-side*1.5]),PackedColorArray([dark,dark,Color(dark,dark.a*0.25),Color(dark,0.0),Color(dark,dark.a*0.25)]))
 
 func _weigh(best: Array,p: Vector2,at: Vector2,r: float,w: float):
 	var d := p-at
@@ -253,12 +281,30 @@ func daylight(p: Vector2) -> float:
 	var cloud := (1.0-smoothstep(130,470,dist))*0.28*beam
 	return (0.33 if shade_at(p) else 1.0)*(1.0-0.38*(strength-hot))*(1.0-cloud)
 
+func _lay(p: Vector2,w: float,h: float,power: float):
+	var d := delta(h)
+	var side := Vector2(w*0.5,0)
+	var a := Color(0.07,0.035,0.15,power)
+	var b := Color(0.11,0.08,0.2,power*0.63)
+	_patch(PackedVector2Array([p-side,p+side,p+d+side,p+d-side]),PackedColorArray([a,a,b,b]))
+
 func shadow(c,p: Vector2,w: float,h: float,power: float):
 	var d := delta(h)
 	var side := Vector2(w*0.5,0)
 	var a := Color(0.07,0.035,0.15,power)
 	var b := Color(0.11,0.08,0.2,power*0.63)
 	c.draw_polygon(PackedVector2Array([p-side,p+side,p+d+side,p+d-side]),PackedColorArray([a,a,b,b]))
+
+const Stamp := preload("res://stamp.gd")      # что не меняется, рисуется одним вызовом
+func _mosaic(c):
+	for i in 64:
+		var v := Vector2.from_angle(i*TAU/64)*Vector2(1,0.7)
+		for k in 3:
+			var d := 128+12*k+20*cos(i*PI*0.25)
+			c.draw_rect(Rect2((v*d).round(),Vector2(10,8)),Color("38989a") if k==1 else Color("be9151"))
+	for i in 8:
+		var v := Vector2.from_angle(i*TAU/8)*Vector2(183,125)
+		c.draw_rect(Rect2(v.round(),Vector2(12,9)),Color("eed496"))
 
 func ground(g,c):
 	g.lvl.city.draw(g,c,self)
@@ -279,18 +325,24 @@ func ground(g,c):
 				City.treeshade(c,item.position,delta(item.size.y),0.2+0.29*beam,wind)
 			else:
 				shadow(c,item.position,item.size.x,item.size.y,0.19+0.30*beam)
-			if wet>0.02:
-				City.sheen(c,item.position,wet,sun,elapsed)
+	if wet>0.02:
+		Stamp.tend("sheen",4,func(s):
+			for item in shade:
+				if g._in_view(item.position,300): City.sheen(s,item.position,wet,sun,elapsed))
+		Stamp.show(c,"sheen")
 	if beam>0.02:
 		for e in g.enemies:
 			if not e.dead and g._in_view(e.pos,120) and outside(g,e.pos):
-				shadow(c,e.pos,23,55,0.32*beam)
+				_lay(e.pos,23,55,0.32*beam)
 		if not shelter:
-			for at in g.net.bodies(g): shadow(c,at,25,60,0.34*beam)
+			for at in g.net.bodies(g): _lay(at,25,60,0.34*beam)
+		_spill(c)
 	if beam<0.6:
+		_fires(g)
 		for e in g.enemies:
-			if not e.dead and g._in_view(e.pos,60): fire_shadow(g,c,e.pos)
-		for at in g.net.bodies(g): fire_shadow(g,c,at)
+			if not e.dead and g._in_view(e.pos,60): fire_shadow(e.pos)
+		for at in g.net.bodies(g): fire_shadow(at)
+		_spill(c)
 	for m in marks:
 		var age := elapsed-m.z
 		if snowy:
@@ -308,14 +360,7 @@ func ground(g,c):
 		# Восьмиконечная мозаика вокруг фонтана.
 		var p := Vector2(34.5,31.5)*48
 		if g._in_view(p,260):
-			for i in 64:
-				var v := Vector2.from_angle(i*TAU/64)*Vector2(1,0.7)
-				for k in 3:
-					var d := 128+12*k+20*cos(i*PI*0.25)
-					c.draw_rect(Rect2((p+v*d).round(),Vector2(10,8)),Color("38989a") if k==1 else Color("be9151"))
-			for i in 8:
-				var v := Vector2.from_angle(i*TAU/8)*Vector2(183,125)
-				c.draw_rect(Rect2((p+v).round(),Vector2(12,9)),Color("eed496"))
+			Stamp.draw(c,"mosaic",p,_mosaic)
 
 func prop(c,nm: String,p: Vector2,g=null):
 	if nm=="stall":
@@ -412,22 +457,23 @@ func sky_pass(g,c):
 	airborne(g,c,o)
 
 func garlands(g,c):
-	if g.lvl.key=="bazaar":
+	if g.lvl.key=="bazaar" and (g._in_view(Vector2(1640,1136),900) or g._in_view(Vector2(1640,1575),900)):
 		# Гирлянды над торговыми рядами.
-		for y in [1136,1575]:
-			for i in 4:
-				var p := Vector2(1115+285*i,y)
-				if not g._in_view(p,310):
-					continue
-				for k in 15:
-					var f := k/14.0
-					var at := p+Vector2(19*k,42*f*(1-f)+3*sin(elapsed*1.7+f*2.8))
-					c.draw_rect(Rect2(at.round(),Vector2(20,2)),Color("543638"))
-					if k%2==1:
-						var col: Color = [Color("c35e48"),Color("297b85"),Color("e3b967")][(i+k)%3]
-						var flutter := Vector2(sin(elapsed*3+k)*4+wind*3,20+3*sin(k+elapsed*2))
-						c.draw_colored_polygon(PackedVector2Array([at,at+Vector2(16,0),at+Vector2(8,0)+flutter]),col)
+		Stamp.tend("garlands",4,_garlands)
+		Stamp.show(c,"garlands")
 
+func _garlands(c):
+	for y in [1136,1575]:
+		for i in 4:
+			var p := Vector2(1115+285*i,y)
+			for k in 15:
+				var f := k/14.0
+				var at := p+Vector2(19*k,42*f*(1-f)+3*sin(elapsed*1.7+f*2.8))
+				c.draw_rect(Rect2(at.round(),Vector2(20,2)),Color("543638"))
+				if k%2==1:
+					var col: Color = [Color("c35e48"),Color("297b85"),Color("e3b967")][(i+k)%3]
+					var flutter := Vector2(sin(elapsed*3+k)*4+wind*3,20+3*sin(k+elapsed*2))
+					c.draw_colored_polygon(PackedVector2Array([at,at+Vector2(16,0),at+Vector2(8,0)+flutter]),col)
 var tuts := []                  # шелковицы и комнаты под небом: список на весь район, а не поиск каждый кадр
 var tuts_of := -1
 var tuts_in := []
@@ -470,7 +516,7 @@ func airborne(g,c,o: Vector2):
 		Pix.spr(c,"pigeon",(p/1.5).round()*1.5,3,(id%3)*6+pose,b.side<0)
 	if shelter:
 		return
-	if beam>0.02 and Opt.v["weather"]:
+	if beam>0.12 and Opt.v["weather"]:      # в ливень луч слабее одной сотой: его не видно, а стоил он как все прохожие
 		ray_pts.clear()
 		ray_cols.clear()
 		ray_ids.clear()
@@ -618,17 +664,23 @@ func weather_pass(c,o: Vector2,floor_of=null):
 			c.draw_rect(Rect2(((o+Vector2(fposmod(p.x,1370)-45,fposmod(p.y,810)-45))/1.5).round()*1.5,Vector2(w,w)),Color(0.95,0.98,1,strength*(0.55+0.1*(k%4))))
 	elif rain>0:
 		if rain>0 and Motes.on() and Opt.v["weather"]: Motes.rain(c,o,elapsed,rain,floor_of)
+		var drops := PackedVector2Array()
+		var tint := PackedColorArray()
+		var dye := Color("b2d8fa") if rain>0 else Color("ffcd82")
 		for k in (230 if Opt.v["weather"] else 70):
 			var rate := 0.7+(k%7)*0.09
 			var flow := Vector2(-210,620) if rain>0 else Vector2(510,-27)
 			var p := Vector2(k*163,k*307)+flow*rate*elapsed-o*(1.0+0.07*(k%3))
 			p = o+Vector2(fposmod(p.x,1370)-45,fposmod(p.y,810)-45)
 			var v := Vector2(-6,18)*rate if rain>0 else Vector2(6+(k%4)*4,-2)
-			c.draw_line(p.round(),(p+v).round(),Color(Color("b2d8fa") if rain>0 else Color("ffcd82"),strength*(0.18+0.07*(k%4))),2)
+			drops.append(p.round())
+			drops.append((p+v).round())
+			tint.append(Color(dye,strength*(0.18+0.07*(k%4))))
 			if rain>0 and k%9==0 and not Motes.on():
 				var u := fposmod(elapsed*2+k*0.127,1)
 				var q := o+Vector2(fposmod(k*127-o.x,1280),fposmod(k*221-o.y,720))
 				c.draw_arc(q,u*12,0.14,3.0,9,Color(0.78,0.9,1,0.54*rain*(1-u)),2)
+		c.draw_multiline_colors(drops,tint,2)      # ливень одним рисунком
 	if mist+sand>0 and Opt.v["weather"]:
 		for i in 9:
 			var p := Vector2(fposmod(i*467+elapsed*(17+i*3)-o.x*0.68,2110)-415,fposmod(i*197-o.y*0.68,960)-120)

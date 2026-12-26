@@ -125,7 +125,7 @@ static func tea(g, _p = null) -> void:
 	if water >= 97.0:
 		g._say("Чай подождёт: пить не хочется.", 2.0)
 		return
-	if g.hero.coins < TEA:
+	if g._means() < TEA:
 		g._float("Нужно %d монеты" % TEA, g.hero.pos + Vector2(-50, -110), Color("ffb0a0"))
 		return
 	g._pay(TEA)

@@ -159,7 +159,7 @@ static func _ask(g, p: Dictionary) -> void:
 		g._say("Дервиш молчит. До завтра.", 3.0)
 		return
 	if told != g.day_n:
-		if h.coins < COIN:
+		if g._means() < COIN:
 			g._float("Ни монеты", h.pos + Vector2(-36, -100), Color("eabf86"))
 			return
 		g._pay(COIN)

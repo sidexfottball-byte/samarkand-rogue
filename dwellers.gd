@@ -362,7 +362,7 @@ static func _lie(g, id: String) -> String:
 		return "Уже говорят, не переживай."
 	if of(id)["t"] < 1:
 		return "Врать за незнакомца? Сперва помоги чем-нибудь."
-	if g.hero.coins < LIE:
+	if g._means() < LIE:
 		return "Такой слух стоит %d монет. Язык у меня не казённый." % LIE
 	g._pay(LIE)
 	lie_day = g.day_n
@@ -371,7 +371,7 @@ static func _lie(g, id: String) -> String:
 
 
 static func _sorry(g, id: String) -> String:
-	if g.hero.coins < 15:
+	if g._means() < 15:
 		return "И где твои пятнадцать монет?"
 	g._pay(15)
 	of(id)["sore"] = 0

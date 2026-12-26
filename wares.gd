@@ -1,5 +1,5 @@
 extends RefCounted
-# На прилавок идёт всё: дерево, глина, кирпич, камень, железо, семена, саженцы, плоды, продукты и снятая одежда.
+# На прилавок идёт всё: мебель и ковры («thing:kovyor»), дерево, глина, кирпич, камень, железо, семена, саженцы, плоды, продукты и снятая одежда.
 # Штучное складывают пачками по PACK. Номер товара — тот же, что у стопки в сумке («mat:wood»), у одежды «cloth:чапан».
 # Дописывается в GOODS игры один раз при загрузке: дальше лавка, книга и друг по сети видят обычный товар.
 const PACK := 5
@@ -26,9 +26,33 @@ static func fill(goods: Dictionary, crops: Dictionary, food: Dictionary, clothes
 		_add(goods, "raw:" + r, food[r][0], maxi(1, int(food[r][1]) - 1))
 	for r in RAW:
 		_add(goods, "herb:" + r, RAW[r][0], RAW[r][1])
+	for id in load("res://hoard.gd").kinds():
+		_add(goods, "thing:" + id, load("res://hoard.gd").title(id), worth(goods, id))
 	for id in clothes:
 		if int(clothes[id]["price"]) > 0:
 			goods["cloth:" + id] = {"name": clothes[id]["name"], "kind": "dress", "spr": "c_" + id, "price": int(float(clothes[id]["price"]) * WORN)}
+
+
+# вещь для дома: чуть дороже материала, что на неё ушёл. Без чертежа — меньше половины цены
+static func worth(goods: Dictionary, id: String) -> int:
+	var Joiner = load("res://joiner.gd")
+	for q in Joiner.HOUSE + Joiner.GEARS:
+		if q[0] == id:
+			var sum := 0.0
+			for r in Joiner._cells(q[1]):
+				if r != "":
+					sum += float(goods["herb:jun" if r == "jun" else "mat:" + r]["price"])
+			return maxi(1, int(round(sum * 1.1 / float(q[2] if q.size() > 2 else 1))))
+	var n := 0.0
+	var cost: Dictionary = load("res://blocks.gd").LIST[id]["cost"]
+	for r in cost:
+		n += float(cost[r]) * (0.45 if r == "coins" else float(goods["mat:" + r]["price"]))
+	return maxi(1, int(round(n)))
+
+
+# сколько таких в одной пачке: мебель по одной
+static func pack(id: String) -> int:
+	return 1 if id.begins_with("thing:") else PACK
 
 
 static func _add(goods: Dictionary, id: String, name: String, price: int) -> void:

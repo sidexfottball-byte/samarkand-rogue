@@ -87,10 +87,12 @@ static func pay(g, plan: Array) -> void:
 
 
 # готово: что куда легло, теми же словами скажет окно
-static func make(g, r: Dictionary) -> String:
+# last = false: дальше сделают ещё, звук и запись один раз в конце (bench.gd)
+static func make(g, r: Dictionary, last := true) -> String:
 	pay(g, r["plan"])
-	g._sfx("stick", null, 0.0)
-	g._sfx("gear", null, -6.0)
+	if last:
+		g._sfx("stick", null, 0.0)
+		g._sfx("gear", null, -6.0)
 	var word := ""
 	if r.has("raw"):
 		if r["raw"]["id"] == "picks":
@@ -114,7 +116,8 @@ static func make(g, r: Dictionary) -> String:
 			"brick":
 				g.Pouch.pick(g, "brick", int(r["n"]))
 				word = "Кирпичей: %d" % g.Yard.have(g, "brick")
-	g._save()
+	if last:
+		g._save()
 	return word
 
 

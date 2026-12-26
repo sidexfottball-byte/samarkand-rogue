@@ -118,7 +118,7 @@ static func run(game) -> String:
 	R.restore({})
 	g._load_save()
 	_ok("saved", R.level == 2, R.level)
-	# камни только в подземелье: в городе ни одного, внизу по одному на ярус
+	# камни только в подземелье: в городе ни одного, внизу один на три яруса
 	g.clock = g.NIGHT_START
 	for day in 4:
 		g.day_n = day + 1
@@ -135,7 +135,9 @@ static func run(game) -> String:
 		g.deep.floor_n = n + 1
 		g.deep._open(g)
 		var found: Array = g.props.filter(func(p): return p["name"] == "rune_stone")
-		_ok("deep_stone_%d" % n, found.size() == 1, found.size())
+		_ok("deep_stone_%d" % n, found.size() == int((n + 1) % 3 == 0), found.size())
+		if found.is_empty():
+			continue
 		s = found[0]
 		g.hero.pos = s["pos"] + Vector2(0, 44)
 		_ok("target_%d" % n, not g._blocked(g.hero.pos, 13.0) and g._interact_target().get("obj") == s, g._interact_target().get("label", ""))
@@ -154,6 +156,13 @@ static func run(game) -> String:
 	City._fresh("gur")
 	g.god = false
 	_slots(R)
+	# со стражи руны не падают
+	for kind in ["guard", "shield", "watch"]:
+		for n in 40:
+			var dead = g._enemy(kind, 0, 0, [])
+			R.slain(g, dead)
+			g.enemies.erase(dead)
+	_ok("со стражи без рун", not g.props.any(func(q): return q.has("rune")))
 	# сила рун
 	g.hero.runes = {}
 	var foe := func(x: float):

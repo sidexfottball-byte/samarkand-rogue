@@ -112,7 +112,7 @@ static func order(g, _p = null) -> void:
 		g._float("Иду, иду!", cook.pos + Vector2(-34, -110), Color("ffe0b0"))
 	var opts := []
 	for id in MENU:
-		opts.append({"t": "%s: %s" % [g.GOODS[id]["name"], MEALS[id]["use"]], "sub": "%d монет" % price(g, id), "act": func(): return where(g, id), "off": "" if g.hero.coins >= price(g, id) else "мало монет"})
+		opts.append({"t": "%s: %s" % [g.GOODS[id]["name"], MEALS[id]["use"]], "sub": "%d монет" % price(g, id), "act": func(): return where(g, id), "off": "" if g._means() >= price(g, id) else "мало монет"})
 	opts.append({"t": "Спасибо, пойду", "sub": "", "act": func(): return "", "off": ""})
 	g.Talk.open(g, null, "Чайханщик", "cook", "Садись, гость! Всё с огня, горячее.", opts)
 
@@ -127,7 +127,7 @@ static func where(g, id: String) -> Dictionary:
 
 
 static func serve(g, id: String, wrap := false) -> String:
-	if g.hero.coins < price(g, id):
+	if g._means() < price(g, id):
 		return "Монет не хватает, брат."
 	g._pay(price(g, id))
 	g._sfx("coin", null, 0.0)

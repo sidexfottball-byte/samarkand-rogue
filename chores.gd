@@ -177,6 +177,8 @@ static func shop(g) -> Dictionary:
 
 
 static func sells(g, p: Dictionary) -> bool:
+	if String(p["id"]).begins_with("thing:"):      # мебель сам не увозит: её продают только своей рукой
+		return false
 	return Depot.Coffer._refuse(g, p) == ""
 
 

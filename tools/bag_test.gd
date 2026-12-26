@@ -172,9 +172,9 @@ static func run(game) -> String:
 	# рюкзак
 	g.bank = 0
 	h.coins = 100
-	_ok("дорого", not C.grow(g) and B.room(g) == 10)
+	_ok("дорого", not C.grow(g) and B.room(g) == 24)
 	h.coins = 250
-	_ok("больше", C.grow(g) and B.room(g) == 14 and h.coins + g.bank == 50, [B.room(g), h.coins, g.bank])
+	_ok("больше", C.grow(g) and B.room(g) == 28 and h.coins + g.bank == 50, [B.room(g), h.coins, g.bank])
 	_ok("у Салима", g.Masters._salim(g)["opts"].any(func(o): return String(o["t"]).begins_with("Больше мест")))
 	# прочность
 	var S = g.Suits

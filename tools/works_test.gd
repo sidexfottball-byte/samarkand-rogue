@@ -32,6 +32,45 @@ static func run(g) -> String:
 		ok.call("не дойти", not g.town.path(g.town.start_pos * 48.0, p["pos"] + Vector2(0, 34)).is_empty(), [p["nid"], p["pos"]])
 	var tree: Dictionary = nodes.filter(func(p): return p["node"] == "poplar")[0]
 	h.pos = tree["pos"] + Vector2(0, 30)
+	# добыча: E не трогает, левая кнопка рубит, пока держишь
+	g.town.last_at = Vector2(-1e6, -1e6)
+	g.town.stream(g, 0.5)
+	g.enemies = []
+	h.ride = null
+	ok.call("E не для добычи", g._interact_target().get("type", "") != "use" or g._interact_target().get("obj") != tree, g._interact_target().get("label", ""))
+	ok.call("подсказка ЛКМ", g.Orchard.mine_hint(g).get("key", "") == "ЛКМ" and g.Orchard.mine_hint(g)["obj"] == tree)
+	for kind in ["poplar", "clay", "rock", "ore", "ore_cu"]:
+		var spot: Dictionary = tree if kind == "poplar" else K.node(g, kind, h.pos.x / 48.0 - g.build_off.x, h.pos.y / 48.0 - g.build_off.y + 0.2)
+		h.ride = null
+		g.inp["attack"] = true
+		g.inp["aim"] = spot["pos"] + Vector2(300, 0)
+		g.Orchard.input(g)
+		ok.call("мимо не добывает " + kind, h.ride == null)
+		g.inp["attack"] = true
+		g.inp["aim"] = spot["pos"] + Vector2(0, -20)
+		g.Orchard.input(g)
+		ok.call("ЛКМ добывает " + kind, h.ride != null and h.ride["how"] == "chop" and h.ride["p"] == spot and not g.inp["attack"])
+		h.ride = null
+		if kind != "poplar":
+			g.props.erase(spot)
+	# держишь кнопку: камень добыт до конца без единого E
+	h.pos = tree["pos"] + Vector2(0, 30)
+	var rock: Dictionary = K.node(g, "rock", h.pos.x / 48.0 - g.build_off.x, h.pos.y / 48.0 - g.build_off.y + 0.2)
+	var had := int(Y.bag.get("stone", 0))
+	for i in 400:
+		if rock.get("bare", false):
+			break
+		g.inp["attack"] = true
+		g.inp["aim"] = rock["pos"] + Vector2(0, -20)
+		g.Orchard.input(g)
+		if h.ride != null:
+			g.Orchard.work(g, 1.0 / 60.0)
+	ok.call("держал ЛКМ и добыл", rock.get("bare", false) and int(Y.bag.get("stone", 0)) == had + 4, Y.bag)
+	g.props.erase(rock)
+	Y.bag.erase("stone")
+	h.ride = null
+	g.inp["attack"] = false
+	h.pos = tree["pos"] + Vector2(0, 30)
 	for q in 3:
 		ok.call("дерево кончилось рано", tree["kind"] == "use")
 		K._dig(g, tree)

@@ -392,9 +392,7 @@ func slain(g, e) -> void:
 			h.blood = 0
 			h.hp += 1
 			g._float("+1", h.pos + Vector2(-8, -100), Color("ff8a9a"))
-	# сильный враг иногда носит руну
-	if g.town != null and e.type in ["shield", "watch"] and randf() < 0.3:
-		drop(g, e.pos + Vector2(-24, 10))
+	# с убитых руны не падают: ни со стражи, ни с чудищ
 
 
 func drop(g, at: Vector2) -> void:
@@ -427,7 +425,7 @@ func take(g, p: Dictionary) -> void:
 		s["done"] = true
 
 
-# ---------- камни в подземелье: ставит deep.gd, по одному на ярус ----------
+# ---------- камни в подземелье: ставит deep.gd, один на три яруса, перед хозяином логова ----------
 
 func stone(g, at: Vector2) -> Dictionary:
 	var p := Places._use(g, "rune_stone", at.x, at.y, g._circ(18), "Коснуться камня", touch)

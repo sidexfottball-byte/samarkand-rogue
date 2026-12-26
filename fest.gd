@@ -521,9 +521,15 @@ static func _draw_wish(g, c: CanvasItem, p: Dictionary) -> void:
 	c.draw_circle(at + Vector2(3, -5), 3.0, Color("d8803a"))
 
 
+const Stamp := preload("res://stamp.gd")
 static func _draw_heap(c: CanvasItem, p: Dictionary, k: int) -> void:
-	var at: Vector2 = p["pos"]
-	Pix.shadow(c, at + Vector2(0, -2), 52.0, 0.5)
+	Pix.shadow(c, p["pos"] + Vector2(0, -2), 52.0, 0.5)
+	Stamp.draw(c, "heap%d" % k, p["pos"], func(s): _heap(s, k))
+
+
+# сотня кружков: складывается один раз (stamp.gd)
+static func _heap(c, k: int) -> void:
+	var at := Vector2.ZERO
 	c.draw_rect(Rect2(at.x - 52, at.y - 14, 104, 12), Color("8a5a2e"))
 	c.draw_rect(Rect2(at.x - 52, at.y - 16, 104, 4), Color("c08a4a"))
 	var rows: Array = [5, 4, 3, 2] if k in [0, 2] else [7, 6, 5, 3]
@@ -568,9 +574,11 @@ static func _draw_heap(c: CanvasItem, p: Dictionary, k: int) -> void:
 
 
 # гирлянды флажков и фонариков над площадью
-static func draw_over(g, c: CanvasItem) -> void:
-	if g.town == null or not on(g) or not by:
-		return
+static var _poles: Array[Vector2] = []      # куда встали шесты
+
+# гирлянды праздника: складываются раз в три кадра (stamp.gd)
+static func _strings(g, c) -> void:
+	_poles.clear()
 	var m := center(g)
 	var night: float = 1.0 - g.air.sun
 	for row in 2:
@@ -583,7 +591,7 @@ static func draw_over(g, c: CanvasItem) -> void:
 				var base: Vector2i = g.lvl.tile_of(end + Vector2(0, 166))
 				if not g.lvl.is_floor(base.x, base.y) or g.lvl.astar.is_point_solid(base):
 					continue
-				Pix.shadow(c, end + Vector2(0, 168), 12.0, 0.4)
+				_poles.append(end + Vector2(0, 168))
 				c.draw_line(end + Vector2(0, -6), end + Vector2(0, 168), Color("3a2016"), 7.0)
 				c.draw_line(end + Vector2(-1, -6), end + Vector2(-1, 166), Color("a8743c"), 3.0)
 				for s in 6:
@@ -603,3 +611,13 @@ static func draw_over(g, c: CanvasItem) -> void:
 					var tint: Color = [Color("e8453a"), Color("f2c23a"), Color("2fa87a"), Color("3a8ad0"), Color("e07ab0")][(k + row * 2 + half) % 5]
 					c.draw_colored_polygon(PackedVector2Array([q + Vector2(-8, 0), q + Vector2(8, 0), q + Vector2(1.5 * sin(g.time * 2.0 + k), 17)]), tint)
 				last = q
+
+
+static func draw_over(g, c: CanvasItem) -> void:
+	if g.town == null or not on(g) or not by:
+		return
+	if g._in_view(center(g), 700.0):
+		Stamp.tend("fest", 3, func(s): _strings(g, s))
+		for at in _poles:
+			Pix.shadow(c, at, 12.0, 0.4)
+		Stamp.show(c, "fest")

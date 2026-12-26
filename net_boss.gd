@@ -445,7 +445,7 @@ func _thing(g, p: Dictionary, k: int, fit: bool) -> void:
 			var o: Vector4 = g.lamps[lamp]
 			o.w = 0.05 if not fit else (0.5 if g.Bosses.F["dark"] > 0.0 else 1.0)
 			g.lamps[lamp] = o
-			g._bake_light()
+			g.Relight.lamp(g, lamp)
 			if not fit:
 				g._sfx("quench", p["pos"], 0.0)
 

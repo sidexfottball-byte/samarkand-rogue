@@ -395,11 +395,63 @@ static func on(g) -> bool:
 	return g.hero.ride != null and g.hero.ride.get("how", "") == "chop"
 
 
+# тополь, глина, камень и жила рядом: только левая кнопка, E их не трогает
+static func vein(g, reach := 90.0) -> Dictionary:
+	var best := {}
+	var bd := reach
+	for p in g.props:
+		if not p.has("node") or p.get("bare", false) or p["taken"]:
+			continue
+		var d: float = p["pos"].distance_to(g.hero.pos)
+		if d < bd:
+			bd = d
+			best = p
+	return best
+
+
+# подсказка вместо E
+static func mine_hint(g) -> Dictionary:
+	var p := vein(g)
+	return {} if p.is_empty() else {"type": "mine", "key": "ЛКМ", "obj": p, "label": p["label"]}
+
+
+static func _busy(g) -> bool:
+	return g.hero.trade != null or g.hero.carry != null or g.hero_drag != null or g.hero.steal != null or g.hero.pick != null or g.hero.charge > 0.0
+
+
+# враг под прицелом или погоня: левая кнопка бьёт, а не рубит
+static func _foe(g) -> bool:
+	return g.enemies.any(func(e): return not e.dead and not e.gone and (e.pos.distance_to(g.hero.pos) < 110.0 and (e.pos + Vector2(0, -34)).distance_to(g.inp["aim"]) < 52.0 or e.state == "chase" and not e.far))
+
+
+static func _mine(g) -> bool:
+	var h = g.hero
+	if not g.inp.get("attack", false) or h.ride != null or h.dead or h.atk_t > 0.0 or h.roll_t > 0.0 or h.hide != null or g.net.swapped or _busy(g):
+		return false
+	var p := vein(g)
+	if p.is_empty():
+		return false
+	var mid: Vector2 = p["pos"] + Vector2(0, -44 if p["node"] == "poplar" else -16)
+	if absf(g.inp["aim"].x - mid.x) > 66.0 or absf(g.inp["aim"].y - mid.y) > 84.0 or _foe(g):
+		return false
+	g.inp["attack"] = false
+	g.inp["left_click"] = false
+	if g.Yard.free_for(g, g.Works.KIND[p["node"]]["res"]) <= 0:
+		if full_t <= 0.0:
+			full_t = 2.0
+			g._float("Больше не унести: %d" % g.Yard.cap(g), h.pos + Vector2(-70, -112), Color("ffb07a"))
+		return true
+	swing(g, p)
+	return true
+
+
 # левая кнопка у дерева. Навёл на человека — это удар, а не рубка
 static func input(g) -> void:
+	if _mine(g):
+		return
 	if not g.inp.get("attack", false) or g.hero.ride != null or g.hero.dead or g.hero.atk_t > 0.0 or g.hero.roll_t > 0.0 or g.hero.hide != null or g.wanted or g.net.swapped or g.foreign:
 		return
-	if g.hero.trade != null or g.hero.carry != null or g.hero_drag != null or g.hero.steal != null or g.hero.pick != null or g.hero.charge > 0.0:
+	if _busy(g):
 		return
 	if g.houses.on and g.Yard.here(g).is_empty() or g.houses.on and not g.net.yard.mine(g, g.Yard.here(g)):
 		return
@@ -409,7 +461,7 @@ static func input(g) -> void:
 	var mid: Vector2 = p["pos"] + Vector2(0, -50)
 	if absf(g.inp["aim"].x - mid.x) > 66.0 or absf(g.inp["aim"].y - mid.y) > 100.0:
 		return
-	if g.enemies.any(func(e): return not e.dead and not e.gone and (e.pos.distance_to(g.hero.pos) < 110.0 and (e.pos + Vector2(0, -34)).distance_to(g.inp["aim"]) < 52.0 or e.state == "chase" and not e.far)):
+	if _foe(g):
 		return
 	g.inp["attack"] = false
 	g.inp["left_click"] = false

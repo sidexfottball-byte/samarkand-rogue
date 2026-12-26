@@ -962,7 +962,7 @@ func _fill_bowl(_g, p: Dictionary) -> void:
 
 
 func _give(g, p: Dictionary) -> void:
-	if g.hero.coins < GIFT:
+	if g._means() < GIFT:
 		g._float("Нужно %d монет" % GIFT, p["pos"] + Vector2(-60, -60), Color("ff9a5a"))
 		return
 	g._pay(GIFT)

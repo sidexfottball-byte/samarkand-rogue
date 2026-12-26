@@ -424,7 +424,7 @@ static func _bump(g) -> void:
 	g._sfx("thud", null, 0.0)
 	g.juice.shake(4.0) if g.juice.has_method("shake") else null
 	var n: int = mini(3, g.hero.coins)
-	g.hero.coins -= n
+	g._pay(n)
 	g._float("Камень!" + (" -%d" % n if n > 0 else ""), g.hero.pos + Vector2(-30, -90), Color("ffb07a"))
 
 

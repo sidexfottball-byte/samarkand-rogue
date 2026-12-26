@@ -2,14 +2,18 @@ extends RefCounted
 # Покупатели в лавке, пока вор дома. Человек идёт к одной вещи, смотрит на цену, и над головой видно, что он о ней думает.
 # По душе — берёт в руки, несёт к кассе и платит. Дорого — оставляет, смотрит другую или уходит.
 # Богач (кошель над головой) берёт и то, что втрое дороже. Вор озирается, хватает вещь и бежит к воротам:
-# сбей его кувырком, пинком или ударом, и вещь твоя. Нанятый сторож ловит и сам.
+# добеги и коснись его (или кувырок, пинок, удар), и вещь твоя. Подошёл, пока озирается, — струсит и уйдёт. Нанятый сторож ловит и сам.
 const TS := 48.0
 const RICH := 1.7                  # во сколько раз больше готов отдать богач
 const RICH_AT := {"rich": 0.3, "registan": 0.22, "caravan": 0.2, "bazaar": 0.15}
 const THIEF := 0.12                # как часто заходит вор
 const FIRST := 4                   # до стольких продаж воры о лавке не слышали
-const RUN := 132.0                 # вор с вещью бежит медленнее хозяина
+const RUN := 112.0                 # вор с вещью бежит медленнее хозяина
 const LOOK := 1.5
+const EYE := 4.0                   # столько вор озирается: успеешь подойти
+const STUFF := 1.2                 # пихает вещь за пазуху
+const FUMBLE := 1.6                # возится с дверью
+const TOUCH := 46.0
 const HEAR := {"cheap": ["Как дёшево!", "Беру, пока не передумал!", "Почти даром!"], "good": ["Беру!", "Хорошая цена.", "То, что надо."], "so": ["Дороговато, но беру.", "Ладно, уговорил."],
 	"no": ["Дорого!", "На базаре дешевле.", "Я подумаю."], "bad": ["Сколько?! Ну уж нет!", "Грабёж!", "За такие деньги?"], "poor": ["Не по карману.", "В другой раз."]}
 
@@ -186,13 +190,18 @@ static func step(g, e, dt: float) -> void:
 				if int(lot["dog"]) > 0:
 					g._sfx("bark", null, -4.0)
 					g._float("Пёс рычит!", e.pos + Vector2(-40, -128), Color("ffb070"))
-			if j["t"] >= 2.4:
+			if not j.has("warn"):
+				j["warn"] = true
+				g._say("Воришка у прилавка! Подойди к нему, и он струсит.", 3.5)
+			if j["t"] > 0.4 and g.hero.pos.distance_to(e.pos) < TOUCH + 14.0:
+				caught(g, e)
+			elif j["t"] >= EYE:
 				grab(g, lot, e)
 		"stuff":      # пихает за пазуху: миг, чтобы к нему броситься
 			e.moving = false
 			if hit_by_hero(g, e):
 				caught(g, e)
-			elif j["t"] >= 0.6:
+			elif j["t"] >= STUFF:
 				j["step"] = "run"
 				j["t"] = 0.0
 		"run":
@@ -207,6 +216,10 @@ static func step(g, e, dt: float) -> void:
 				if j["pull"] > 5.0:
 					g._float("Сдаюсь, забирай!", e.pos + Vector2(-50, -150), Color("ffe6a0"))
 					caught(g, e)
+			elif e.pos.distance_to(j["door"]) < 24.0 and float(j.get("pull", 0.0)) < FUMBLE:
+				e.moving = false      # руки заняты, дверь не поддаётся: последний миг его догнать
+				e.face = -PI / 2.0 + sin(j["t"] * 9.0) * 0.5
+				j["pull"] = float(j.get("pull", 0.0)) + dt
 			elif e.pos.distance_to(j["door"]) < 24.0 or j["t"] > 16.0:
 				g.Shop.note(g, lot, "вор унёс: %s" % g.Wares.label(g, j["loot"]).to_lower())
 				g._say("Вор ушёл. Пропало: %s." % g.Wares.label(g, j["loot"]).to_lower(), 4.0)
@@ -299,13 +312,13 @@ static func grab(g, lot: Dictionary, e) -> void:
 		j["locked"] = true
 	g._sfx("bell", null, 2.0 if j.has("locked") else -4.0)
 	g._float("Хвать!", e.pos + Vector2(-26, -128), Color("ff8a5a"))
-	g._say(("Сигналка! Дверь заперта, вору не уйти: %s. Сбей его: кувырок, пинок или удар." if j.has("locked") else "Вор! Унёс: %s. Догони и сбей: кувырок, пинок или удар.") % g.Wares.label(g, j["loot"]).to_lower(), 4.0)
+	g._say(("Сигналка! Дверь заперта, вору не уйти: %s. Догони его!" if j.has("locked") else "Вор! Унёс: %s. Догони и коснись его!") % g.Wares.label(g, j["loot"]).to_lower(), 4.0)
 
 
 static func hit_by_hero(g, e) -> bool:
 	var h = g.hero
 	var d: float = h.pos.distance_to(e.pos)
-	return h.roll_t > 0.0 and d < 44.0 or h.kick_t > 0.0 and d < g.KICK_RANGE and g._angle_diff(h.face, (e.pos - h.pos).angle()) < 1.2
+	return d < TOUCH or h.kick_t > 0.0 and d < g.KICK_RANGE and g._angle_diff(h.face, (e.pos - h.pos).angle()) < 1.2
 
 
 # сбит: вещь падает и возвращается на витрину. true — удар на этом кончился, обычного прохожего бить нельзя и тут

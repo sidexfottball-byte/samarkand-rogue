@@ -222,10 +222,9 @@ static func stow(g, lot: Dictionary) -> void:
 	for it in g.hero.bag.slice(0, n):
 		lot["shop"]["goods"].append(from_bag(g, it))
 	g.hero.bag = g.hero.bag.slice(n)
-	g_yard().unload(g, false)
 	g._sfx("chest", null, -4.0)
 	if g.hero.bag.is_empty():
-		g._say("Сложил вещей: %d. На складе: %s." % [n, g_yard().stock_text(g)], 4.0)
+		g._say("Выложил вещей: %d." % n, 4.0)
 	g._save()
 
 

@@ -43,6 +43,7 @@ static var grab := []            # прилавок: на что нажали, �
 static var hold := []            # держат − или +: [вещь, в какую сторону]
 static var hold_t := 0.0
 static var held_n := 0
+static var sprinkle := []        # ведут правой: по одной в каждую ячейку, здесь последняя
 static var note := ""
 static var note_t := 0.0
 static var t := 0.0
@@ -278,7 +279,7 @@ static func _unware(g, x: Dictionary) -> Dictionary:
 		"stuff":
 			var pile := []
 			for k in g.Wares.count(x):
-				pile.append({"day": int(x.get("day", g.day_n))})
+				pile.append({"day": int(x.get("day", g.day_n)), "hot": String(x["id"]).begins_with("thing:") and bool(x.get("hot", false))})
 			return {"k": "pouch", "id": x["id"], "list": pile, "ware": x}
 		"dress":
 			return {"k": "cloth", "id": x["id"], "list": [{"id": String(x["id"]).substr(6), "hot": bool(x.get("hot", false)), "life": float(x.get("life", -1.0))}], "ware": x}
@@ -320,7 +321,7 @@ static func _ware(g, p: Dictionary, it: Dictionary) -> Dictionary:
 		if float(it.get("life", -1.0)) >= 0.0:
 			dress["life"] = float(it["life"])
 		return dress
-	var x: Dictionary = Shop.ware(g, _good(g, p), p["k"] == "loot" or String(it.get("src", "")).begins_with("stall:"))
+	var x: Dictionary = Shop.ware(g, _good(g, p), p["k"] == "loot" or String(it.get("src", "")).begins_with("stall:") or p["k"] == "pouch" and bool(it.get("hot", false)))
 	if p["k"] == "weapon":
 		x["w"] = {"dur": it["dur"], "max": it.get("max", it["dur"]), "src": it.get("src", "")}
 		if it.has("kit"):
@@ -362,7 +363,7 @@ static func _lay(g, i: int, p: Dictionary, n: int) -> bool:
 			n -= 1
 			if p["k"] == "pouch":      # штучное лежит пачкой
 				var pack := 1
-				while pack < g.Wares.PACK and n > 0 and not p["list"].is_empty():
+				while pack < g.Wares.pack(p["id"]) and n > 0 and not p["list"].is_empty():
 					p["list"].pop_back()
 					pack += 1
 					n -= 1
@@ -438,7 +439,7 @@ static func _from_bag(g, e: Dictionary, n: int) -> Dictionary:
 			return {}
 		return {"k": "cloth", "id": "cloth:" + String(e["id"]), "list": [suit]}
 	if shop and e["k"] == "pouch":
-		var pack: Array = g.Wares.take(g, e["id"], mini(n, g.Wares.PACK))
+		var pack: Array = g.Wares.take(g, e["id"], mini(n, g.Wares.pack(e["id"])))
 		return {"k": "pouch", "id": e["id"], "list": pack} if not pack.is_empty() else {}
 	if e["k"] == "cloth" and e["id"] == "uniform":
 		if g.Taken.fold(g):
@@ -594,6 +595,13 @@ static func frame(g, mouse: Vector2, ev: Dictionary, dt := 0.0) -> bool:
 			_pick(g, q, (p + 1) / 2)
 		else:
 			_place(g, q, 1)
+			sprinkle = q
+	elif not sprinkle.is_empty():
+		if not ev.get("rhold", false):
+			sprinkle = []
+		elif not q.is_empty() and q != sprinkle and not held.is_empty():
+			_place(g, q, 1)
+			sprinkle = q
 	# прилавок: потащил — вещь в руке, просто щёлкнул — легла на витрину или показала цену
 	if not grab.is_empty() and mouse.distance_to(from) > 8.0:
 		_pick(g, grab, 999)

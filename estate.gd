@@ -305,7 +305,6 @@ static func point(g, r: String) -> void:
 
 
 static func hand_over(g, lot: Dictionary) -> void:
-	Y(g).unload(g, false)
 	var w := work(lot)
 	var need := left(lot)
 	var n := 0

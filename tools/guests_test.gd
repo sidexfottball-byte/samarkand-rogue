@@ -103,6 +103,16 @@ static func _all() -> void:
 	seen = _visit("thief")
 	_ok("вор унёс вещь", s["goods"].size() == 1 and seen == ["in", "eye", "stuff", "run"], [seen, s["goods"]])
 	_ok("кража в книге", "вор унёс" in String(s["book"][-1][1]), s["book"][-1])
+	# ---- подошёл, пока озирается: струсил
+	s["goods"] = [S.ware(g, "atlas", false)]
+	var was_at: Vector2 = h.pos
+	seen = _visit("thief", func(e): if e.job["step"] == "eye": h.pos = e.pos + Vector2(30, 0))
+	h.pos = was_at
+	_ok("подошёл: вор струсил", s["goods"].size() == 1 and not "stuff" in seen and not "завис" in seen, seen)
+	# ---- просто добежал и коснулся
+	seen = _visit("thief", func(e): if e.job["step"] == "run": h.pos = e.pos + Vector2(30, 0))
+	h.pos = was_at
+	_ok("коснулся: вещь вернулась", s["goods"].size() == 1 and "down" in seen, seen)
 	# ---- вора сбили кувырком
 	s["goods"] = [S.ware(g, "atlas", false)]
 	seen = _visit("thief", func(e):
@@ -111,6 +121,7 @@ static func _all() -> void:
 			h.pos = e.pos + Vector2(20, 0)
 			h.roll_t = 0.3)
 	h.roll_t = 0.0
+	h.pos = was_at      # иначе следующий воришка пугается стоящего рядом
 	_ok("поймал: вещь вернулась", s["goods"].size() == 1 and s["goods"][0]["id"] == "atlas" and "down" in seen and not "завис" in seen, [seen, s["goods"]])
 	# ---- сигналка заперла дверь: дёргает засов и сдаётся сам
 	seen = _visit("thief", func(e): if e.job["step"] == "run": e.job["locked"] = true)

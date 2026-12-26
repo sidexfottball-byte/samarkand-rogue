@@ -287,7 +287,7 @@ static func plate(g, p: Dictionary) -> void:
 		return
 	var d: Dictionary = g.Works.KIND[p["node"]]
 	if not p.get("bare", false):
-		if p["pos"].distance_to(g.hero.pos) > 74.0:      # вплотную то же самое говорит подсказка E
+		if p["pos"].distance_to(g.hero.pos) > 74.0:      # вплотную то же самое говорит подсказка ЛКМ
 			g.price_tags.append([p["pos"], "%s +%d" % [B.RES[d["res"]], int(d["n"])]])
 	elif p["nid"] != "":
 		g.price_tags.append([p["pos"] + Vector2(0, -52), "снова через %s" % g._days(wait(g, p))])

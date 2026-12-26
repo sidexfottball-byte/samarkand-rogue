@@ -18,7 +18,7 @@ static func burst(g, p: Dictionary) -> void:
 		food(g, at, DRY[randi() % DRY.size()])
 	if rich > 1 or randf() < 0.6:
 		arm(g, at, g.deep.floor_n)
-	if rich < 3 and randf() < 0.25 and p.get("sort", "chest") == "chest":
+	if rich < 3 and randf() < 0.06 and p.get("sort", "chest") == "chest":
 		g.runes.drop(g, spot(g, at))      # у хозяина логова своя руна и так есть
 	if rich < 3:
 		g.deep.Strata.burst(g, p)          # в разных сундуках разное (strata.gd)

@@ -252,7 +252,7 @@ static func ask(g, p: Dictionary) -> void:
 		m.state = "watch"
 		m.cyc = 3.0
 	var pay := func():
-		if g.hero.coins < sum:
+		if g._means() < sum:
 			return "Тут не хватает. Семье нужно %d монет, приходи с ними." % sum
 		g._pay(sum)
 		st[id]["paid"] = true

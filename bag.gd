@@ -8,7 +8,7 @@ const PAUSE_ROWS := [Vector2(86, 372), Vector2(86, 424), Vector2(86, 476), Vecto
 const PAUSE_LABELS := ["ПРОДОЛЖИТЬ", "НАСТРОЙКИ", "ИГРАТЬ С ДРУГОМ", "В ГЛАВНОЕ МЕНЮ", "ВЫЙТИ ИЗ ИГРЫ"]
 const PAUSE_SIZE := 31
 const PAUSE_FADE := 0.26
-const CAP := 10          # столько вещей помещается
+const CAP := 24          # столько вещей помещается: все клетки, что видны (INV_CELLS)
 const STACK := 128       # в одной клетке: еда, добыча, материал
 const COLS := 6
 const INV_CELLS := 24
@@ -505,7 +505,7 @@ func update(g, dt: float) -> bool:
 func _box(g, dt: float, click: bool, freed: bool, lmb: bool, rclick: bool, tab: bool) -> bool:
 	var close: bool = tab or g.inp.get("interact", false) and Coffer.t > 0.15 or g.mode == "play" and g.hero.dead
 	if not close:
-		close = not Coffer.frame(g, g.get_viewport().get_mouse_position(), {"press": click, "release": freed, "right": rclick, "shift": Input.is_key_pressed(KEY_SHIFT)}, dt)
+		close = not Coffer.frame(g, g.get_viewport().get_mouse_position(), {"press": click, "release": freed, "right": rclick, "rhold": Input.is_mouse_button_pressed(MOUSE_BUTTON_RIGHT), "shift": Input.is_key_pressed(KEY_SHIFT)}, dt)
 	if close:
 		open = ""
 		Coffer.shut(g)
@@ -518,7 +518,7 @@ func _craft(g, dt: float, click: bool, freed: bool, lmb: bool, rclick: bool, tab
 	var shut: bool = tab or g.inp.get("interact", false) and Bench.t > 0.15 or g.mode == "play" and g.hero.dead
 	if not shut:
 		var mouse: Vector2 = g.get_viewport().get_mouse_position()
-		shut = not Bench.frame(g, mouse, {"press": click, "release": freed, "hold": lmb, "right": rclick}, dt) and open == "craft"
+		shut = not Bench.frame(g, mouse, {"press": click, "release": freed, "hold": lmb, "right": rclick, "rhold": Input.is_mouse_button_pressed(MOUSE_BUTTON_RIGHT), "shift": Input.is_key_pressed(KEY_SHIFT)}, dt) and open == "craft"
 	if shut:
 		open = ""
 	if open == "":
@@ -890,7 +890,7 @@ func _draw_inventory(g, c) -> void:
 	_inv_label(c, Vector2(199,209),"Экипировка",24)
 	Runes.head(self, g, c)
 	if not runes_on:
-		_inv_label(c, Vector2(736,209),"Места %d/%d" % [used(g), room(g)],15,SAND if used(g) >= room(g) else MUTED,112.0)
+		_inv_label(c, Vector2(736,209),"Места %d/%d" % [mini(layout["at"].size(), room(g)), room(g)],15,SAND if layout["at"].size() >= room(g) else MUTED,112.0)
 		var hot: bool = Carry.SORT.has_point(mouse)
 		_inv_bevel(c, Carry.SORT,4,Color("243e42") if hot else SLOT,GLAZE if hot else STROKE)
 		_inv_label(c, Carry.SORT.position+Vector2(0,19),"Сортировать",15,IVORY if hot else SAND,Carry.SORT.size.x,HORIZONTAL_ALIGNMENT_CENTER)
@@ -948,8 +948,8 @@ func _draw_inventory(g, c) -> void:
 	Carry.draw_info(self, g, c, list, layout, mouse)
 	_inv_line(c, Vector2(196,589),Vector2(1084,589),Color("344a48"))
 	Pix.spr_center(c,"coin",Vector2(206,609),2)
-	_inv_label(c, Vector2(223,615),"Монеты %d" % g.hero.coins,15,SAND,114.0)
-	_inv_label(c, Vector2(342,615),"Лепёшки псу %d" % g.hero.treats,15,MUTED,220.0)
+	_inv_label(c, Vector2(223,615),"Монеты %d" % g._means() + (", с собой %d" % g.hero.coins if g.hero.coins > 0 else ""),15,SAND,190.0)
+	_inv_label(c, Vector2(420,615),"Лепёшки псу %d" % g.hero.treats,15,MUTED,118.0)
 	g.Picks.icon(c, Vector2(548,609), 1.5, g.Picks.level(g))
 	_inv_label(c, Vector2(564,615),"Отмычки %d, %s" % [g.Yard.picks, g.Picks.NAMES[g.Picks.level(g)]],15,SAND if g.Yard.picks > 0 else MUTED,260.0)
 	var cell: Rect2 = Rect2()

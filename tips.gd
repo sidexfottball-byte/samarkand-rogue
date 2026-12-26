@@ -37,8 +37,8 @@ const LIST := {
 	"skid": ["ПОДКАТ", ["ПРОБЕЛ"], "Решётка не до пола. Разбегись прямо на неё и нажми Пробел: проедешь снизу.", "hatch"],
 	"hatch": ["ЛОВУШКИ", ["E"], "Старый лаз. Внизу ловушки и провалы, а на дне слабое место босса.", "hatch"],
 	"vault": ["ЛОВУШКИ", ["ПРОБЕЛ"], "Сначала посмотри, потом иди. Пробел у края: прыжок. Повис: Пробел ещё раз.", "hatch"],
-	"node": ["МАТЕРИАЛ", ["E"], "Материал для стройки на своём участке. На себе унесёшь {cap}, с ослом больше.", "b:poplar"],
-	"haul": ["МАТЕРИАЛ", [], "Неси {where}, там он ляжет на склад. Поймают по дороге, отберут.", "b:boards"],
+	"node": ["МАТЕРИАЛ", ["ЛКМ"], "Наведи и держи левую кнопку: пойдёт на стройку. Унесёшь {cap}, с ослом больше.", "b:poplar"],
+	"haul": ["МАТЕРИАЛ", [], "Неси {where}, там он уже твой. Поймают по дороге, отберут.", "b:boards"],
 	"lot": ["СВОЯ ЛАВКА", ["E"], "Продаётся место. Поставь дешёвый лоток или возьми сразу с лавкой.", "b:sign"],
 	"trade": ["ЛАВКА", ["E"], "Встань у прилавка и выложи добычу: краденое берут только здесь.", "b:counter"],
 	"build": ["СТРОЙКА", ["E"], "У ворот ждёт строитель. Выбери у него, что поставить на участке.", "b:face:brick_wall"],
@@ -263,7 +263,7 @@ func spot(g, id: String):
 			if h.rope != null and h.rope["phase"] == g.Ropes.Phase.WALK and not h.rope["r"]["cut"] and not g.Ropes.riders(g, h.rope["r"]).is_empty():
 				return Vector2.INF
 		"coins":
-			if city and h.coins >= g.Sochki.COST and g._clock_is_day() and h.rope == null and h.hide == null and g.Sochki.wait <= 0.0:
+			if city and g._means() >= g.Sochki.COST and g._clock_is_day() and h.rope == null and h.hide == null and g.Sochki.wait <= 0.0:
 				for e in g.enemies:
 					if not e.dead and not g._is_civ(e) and e.type != "hound" and e.state == "chase" and not e.far and e.pos.distance_to(h.pos) < 420.0:
 						return Vector2.INF if g.Sochki._who(g, g.Sochki._land(g)).size() >= g.Sochki.FEW else null

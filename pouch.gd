@@ -3,7 +3,7 @@ extends RefCounted
 # Сами числа лежат там, где и раньше: Yard.bag и smithy.bag (на плечах), Orchard.st, Garden.seed, g.pantry.
 # Дома ничего само не раскладывается: положил в сундучок логова — лежит в сундучке. Стройка, наковальня и строитель
 # берут материал отовсюду: из сумки, из сундучка и из остальных своих сундуков.
-# Вещи для дома ("thing:divan", hoard.gd) видны только дома: по городу с диваном не ходят.
+# Вещи для дома ("thing:divan", hoard.gd) тоже в сумке, дома и в городе: ставят их в логове, продают в своей лавке.
 # id стопки: "mat:wood", "sap:olma", "seed:olma", "crop:sabzi", "herb:olma", "raw:gosht"
 const Pix := preload("res://pix.gd")
 const Icons := preload("res://bench_art.gd")
@@ -280,7 +280,7 @@ static func entries(g) -> Array:
 	var ids := []
 	for r in MATS:
 		ids.append("mat:" + r)
-	if g.mode == "lair" and not g.foreign:
+	if not g.foreign:
 		for id in Hoard.kinds():
 			ids.append("thing:" + id)
 	for id in g.Orchard.KIND:
@@ -322,7 +322,7 @@ static func title(g, id: String) -> String:
 static func about(g, id: String) -> String:
 	match part(id)[0]:
 		"mat": return "унесёшь %d из %d" % [count(g, id), g.Yard.cap(g)]
-		"thing": return "ПКМ: взять в руки и поставить"
+		"thing": return "ПКМ: взять в руки и поставить" if g.mode == "lair" else "ставят дома, продают в своей лавке"
 		"sap", "seed", "crop": return "сажают на своей земле"
 		"herb": return "съесть или приготовить"
 	return "продукт для кухни"

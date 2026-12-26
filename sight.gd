@@ -8,7 +8,7 @@ const R := 16.0                   # на такой радиус рассчит�
 static var on := false
 static var _props: Array = []     # для какого списка вещей посчитано
 static var _near := {}            # клетка → [[место, радиус], …]
-static var _shade: Array = []     # что заслоняет взгляд
+static var _shade := PackedVector3Array()      # что заслоняет взгляд: место и радиус
 static var _lit_at := Vector2.INF
 static var _lit := 0.0
 static var _age := 0              # сколько проходов сетке: вещи почти не двигаются, пересобираем раз в несколько
@@ -30,16 +30,16 @@ static func begin(g) -> void:
 	_count = g.props.size()
 	_props = g.props
 	_near = {}
-	_shade = []
+	_shade.clear()
 	for p in g.props:
 		var cols: Array = p["cols"]
 		if cols.is_empty():
 			continue
-		if p["los"]:
-			_shade.append(p)
 		for c in cols:
 			var at: Vector2 = p["pos"] + c[0]
 			var r: float = float(c[1])
+			if p["los"]:
+				_shade.append(Vector3(at.x, at.y, r * 0.8))
 			var a := Vector2i(((at - Vector2.ONE * (r + R)) / CELL).floor())
 			var b := Vector2i(((at + Vector2.ONE * (r + R)) / CELL).floor())
 			for y in range(a.y, b.y + 1):
@@ -72,9 +72,20 @@ static func pen(p: Vector2, r: float) -> float:
 	return worst
 
 
-static func shade() -> Array:
-	return _shade
-
+# между a и b ничего не стоит. Сперва грубо по коробке: почти все вещи города далеко в стороне
+static func clear(a: Vector2, b: Vector2) -> bool:
+	var lo := Vector2(minf(a.x, b.x), minf(a.y, b.y))
+	var hi := Vector2(maxf(a.x, b.x), maxf(a.y, b.y))
+	var d := b - a
+	var dist := d.length()
+	var dir := d / maxf(dist, 0.001)
+	for q in _shade:
+		if q.x + q.z < lo.x or q.x - q.z > hi.x or q.y + q.z < lo.y or q.y - q.z > hi.y:
+			continue
+		var at := Vector2(q.x, q.y)
+		if (a + dir * clampf((at - a).dot(dir), 0.0, dist)).distance_to(at) < q.z:
+			return false
+	return true
 
 # свет на воре: один на всех, кто на него смотрит
 static func light(g, p: Vector2) -> float:

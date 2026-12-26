@@ -117,7 +117,7 @@ func _draft() -> void:
 		elif id == BOSS:
 			kind = "boss"
 		elif k == (1 if boss else 2):
-			kind = "rune"
+			kind = "rune" if boss else "calm"      # камень рун один на три яруса: перед хозяином логова
 		elif k == road.size() - 1:
 			kind = "end"
 		elif not boss and k == 4 and randf() < 0.5:
@@ -258,6 +258,9 @@ func _furnish(g, r: Dictionary) -> void:
 			_urn(g, Vector2(b.position.x + 2.0, b.position.y + 1.8))
 			Strata.well(g, b.end.x - 2.5, b.position.y + 2.7)
 			g._prop("bones", b.end.x - 2.4, b.end.y - 1.6, [], false, "deco")
+		"calm":      # передышка: вода, кувшин и жилы
+			_urn(g, Vector2(b.position.x + 2.0, b.position.y + 1.8))
+			Strata.well(g, b.end.x - 2.5, b.position.y + 2.7)
 		"loot":
 			_treasure(g, c, 1, r)
 			for k in 4:
@@ -283,7 +286,7 @@ func _furnish(g, r: Dictionary) -> void:
 			if randf() < 0.3:
 				_urn(g, Vector2(b.end.x - 2.0, b.position.y + 1.8))
 	# руда ложится последней: туда, где ничего ещё не стоит
-	if r["kind"] in ["fight", "rune", "loot"]:
+	if r["kind"] in ["fight", "rune", "calm", "loot"]:
 		preload("res://works.gd").deep(g, b, floor_n, rooms.find(r))
 	if r["kind"] in ["fight", "end", "boss"]:
 		r["step"] = "ready"
@@ -479,8 +482,6 @@ func _win(g, r: Dictionary) -> void:
 		g.runes.drop(g, (c + Vector2(-3.0, -1.2)) * TS)
 		Places._use(g, "rope", c.x + 5.8, c.y - 1.0, [], "Подняться наверх", func(gm, _p): leave(gm))
 		_urn(g, c + Vector2(0, 1.6))
-	elif randf() < 0.22:
-		g.runes.drop(g, (c + Vector2(0, -0.6)) * TS)
 	else:
 		_coins(g, c * TS, 6 + 3 * floor_n)
 	if boss:

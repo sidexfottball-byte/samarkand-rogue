@@ -339,7 +339,7 @@ static func _snuff(g, p: Dictionary) -> void:
 		Pix.shadow(c, q["pos"] + Vector2(0, -3), 14.0, 0.4)
 		Pix.spr(c, "lampstand", q["pos"], 3, 0, false, Color(0.42, 0.42, 0.55))
 	_light(g, p, 0.0)
-	g._bake_light()
+	g.Relight.lamp(g, p["lamp"])
 	g._sfx("quench", null, 0.0)
 
 
@@ -488,7 +488,7 @@ static func _lamps(g, dt: float) -> void:
 				w["wait"] = 1.4
 				g._float("Опять погасло", w["pos"] + Vector2(-50, -104), Color("d8c8a8"))
 				_light(g, p, 1.0)
-				g._bake_light()
+				g.Relight.lamp(g, p["lamp"])
 				break
 
 

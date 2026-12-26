@@ -20,6 +20,20 @@ static var _quiet := 0.0            # сколько ещё показывать
 static var _seen := 0.0
 
 
+# рядом со всеми деньгами: мешочек и сколько из них при себе (попадёшься — пропадут). Возвращает, где надпись кончилась
+static func pocket(g, c: CanvasItem, f: Font, x: float) -> float:
+	var n: int = g.hero.coins
+	if n <= 0:
+		return x
+	var o := Vector2(roundf(x) + 22.0, COINS.y)
+	c.draw_circle(o + Vector2(0, 2), 8.5, INK)
+	c.draw_rect(Rect2(o + Vector2(-5, -10), Vector2(10, 7)), INK)
+	c.draw_circle(o + Vector2(0, 2), 6.5, Color("a8602a"))
+	c.draw_rect(Rect2(o + Vector2(-3, -8), Vector2(6, 4)), Color("c98a4a"))
+	c.draw_rect(Rect2(o + Vector2(-4, -5), Vector2(8, 2)), Color("ffd34e"))
+	g._ink(c, f, o + Vector2(13, 6), str(n), HORIZONTAL_ALIGNMENT_LEFT, 72.0, 15, NOTE)
+	return o.x + 13.0 + f.get_string_size(str(n), HORIZONTAL_ALIGNMENT_LEFT, -1, 15).x
+
 # мягкая тень в углу вместо плашки: буквы видны и на снегу, и на кирпиче
 static func shade(c: CanvasItem, at: Vector2, half: Vector2, a := 0.5) -> void:
 	if _soft == null:

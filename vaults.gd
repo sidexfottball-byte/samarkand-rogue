@@ -494,6 +494,7 @@ static func _cell(g, ch: String, x: int, y: int) -> void:
 			_pit(g, c, true)
 			if ch == "r":
 				_blade(g, c, mid, u)
+				run["blades"][-1]["rope"] = true
 			if not run["map"][y][x - 1] in ["=", "r"]:
 				var far := x
 				while run["map"][y][far] in ["=", "r"]:
@@ -822,8 +823,25 @@ static func spike_state(n: int, t: float) -> int:
 	return 3 if u < 0.8 else (2 if u < 0.9 else (1 if u > SPIKES - 0.45 else 0))
 
 
+const HANG := 3.6        # лезвие над канатом: столько от взмаха до взмаха
+const SWEEP := 0.6       # столько летит
+const WARN := 0.8        # столько дрожит перед взмахом
+const EDGE := 100.0      # ближе к лезвию на канате не ждут: здесь повязаны красные ленты
+
+# сейчас сорвётся или уже летит
+static func warns(b: Dictionary, t: float) -> bool:
+	return fposmod(t + b["shift"], HANG) > HANG - SWEEP - WARN
+
+
 # где лезвие: -1..1 вдоль размаха
 static func swing(b: Dictionary, t: float) -> float:
+	if b.get("rope", false):      # над канатом: висит сбоку, дрожит, пролетает и снова висит. Прошло — иди шагом
+		var v := fposmod(t + b["shift"], HANG * 2.0)
+		var w := fposmod(v, HANG)
+		var side := 1.0 if v < HANG else -1.0
+		if w < HANG - SWEEP:
+			return side * (1.0 - (0.07 * absf(sin(w * 34.0)) if warns(b, t) else 0.0))
+		return side * (1.0 - 2.0 * smoothstep(HANG - SWEEP, HANG, w))
 	return sin((t + b["shift"]) * TAU / b["every"])
 
 
@@ -1222,6 +1240,8 @@ static func _draw_blade(g, c: CanvasItem, b: Dictionary) -> void:
 	var s: Vector2 = tx.get_size() * Art.K
 	var haft := mid + Vector2(0, -s.y * 0.72 + 5.0).rotated(tilt)
 	Pix.shadow(c, Vector2(p.x, b["at"].y + 6.0), 34.0 - 12.0 * absf(u), 0.45 - 0.2 * absf(u))
+	if b.get("rope", false):
+		_draw_ribbons(g, c, b, t)
 	Art.rope(c, hook, haft)
 	Art.ring(c, hook)
 	c.draw_set_transform(mid, tilt, Vector2.ONE)
@@ -1229,6 +1249,20 @@ static func _draw_blade(g, c: CanvasItem, b: Dictionary) -> void:
 	c.draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 	if absf(u) < 0.62 and g.hero.pos.distance_to(b["at"]) < 260.0:
 		c.draw_arc(Vector2(p.x, b["at"].y + 6.0), 30.0, 0.0, TAU, 18, Color(1.0, 0.4, 0.3, 0.16), 3.0)
+
+
+# между лентами ждать нельзя; перед взмахом канат там краснеет
+static func _draw_ribbons(g, c: CanvasItem, b: Dictionary, t: float) -> void:
+	var y: float = b["at"].y - TS * 0.5 + 8.0
+	if warns(b, t):
+		c.draw_line(Vector2(b["at"].x - EDGE, y), Vector2(b["at"].x + EDGE, y), Color(1.0, 0.25, 0.18, 0.45 + 0.35 * absf(sin(t * 14.0))), 7.0)
+	for side: float in [-1.0, 1.0]:
+		var o := Vector2(b["at"].x + side * EDGE, y)
+		var sway := roundf(sin(g.time * 2.2 + side) * 2.0)
+		c.draw_rect(Rect2(o + Vector2(-5, -5), Vector2(10, 9)), Color("5a1420"))
+		c.draw_rect(Rect2(o + Vector2(-3, -4), Vector2(6, 7)), Color("e0453a"))
+		c.draw_rect(Rect2(o + Vector2(-5 + sway, 4), Vector2(4, 15)), Color("c4342e"))
+		c.draw_rect(Rect2(o + Vector2(1 + sway, 4), Vector2(4, 11)), Color("e8604a"))
 
 
 static func _draw_press(c: CanvasItem, q: Dictionary) -> void:

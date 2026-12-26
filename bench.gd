@@ -1,6 +1,8 @@
 extends RefCounted
 # Верстак: у наковальни, горна, казана и тандыра вещь собирают руками в сетке три на три.
-# Слева книга рецептов, справа сетка и то, что выйдет, внизу запасы. Взял мышью, положил в клетку.
+# Слева книга рецептов, справа сетка и то, что выйдет, внизу запасы. Мышь как в Майнкрафте: левая берёт и кладёт всю стопку,
+# правая берёт половину и кладёт по одной; ведёшь левой по клеткам — делит поровну, правой — по одной в каждую.
+# Щелчок по рецепту раскладывает его сам, ещё щелчок — ещё на одну вещь, Shift — на всё, что есть.
 # Клетки держат только метки: материал уходит, когда откуёшь или сваришь (smithy.gd, den.gd), поэтому закрыть окно можно всегда.
 const B := preload("res://blocks.gd")
 const Art := preload("res://bench_art.gd")
@@ -48,7 +50,11 @@ const IN_ROW := 8
 static var kind := ""           # у чего стоим
 static var at := Vector2.ZERO
 static var grid: Array = GAP.duplicate()
-static var held := ""           # что в руке
+static var num: Array = [0, 0, 0, 0, 0, 0, 0, 0, 0]      # сколько лежит в каждой клетке
+static var held := ""             # что в руке
+static var held_n := 0          # и сколько
+static var spread: Array = []   # клетки, по которым ведут левой: стопка разделится поровну
+static var sprinkle := false    # ведут правой: по одной в клетку
 static var dragging := false    # несёт, не отпуская кнопку
 static var from := Vector2.ZERO
 static var last_cell := -1
@@ -76,13 +82,39 @@ static func open(g, what: String, spot: Vector2) -> bool:
 
 
 static func close_up() -> void:
-	grid = GAP.duplicate()
-	held = ""
+	clear()
+	_drop()
 	dragging = false
 	top = 0
 	note = ""
 	note_t = 0.0
 	t = 0.0
+
+
+# сетка пуста: всё вернулось в запасы
+static func clear() -> void:
+	grid = GAP.duplicate()
+	num = [0, 0, 0, 0, 0, 0, 0, 0, 0]
+
+
+# из руки в запасы
+static func _drop() -> void:
+	held = ""
+	held_n = 0
+	spread = []
+	sprinkle = false
+
+
+static func cnt(i: int) -> int:
+	return 0 if grid[i] == "" else maxi(1, num[i])
+
+
+static func total(id: String) -> int:
+	var n := 0
+	for i in 9:
+		if grid[i] == id:
+			n += cnt(i)
+	return n
 
 
 # ---------- что умеем и что есть ----------
@@ -195,9 +227,9 @@ static func have(g, id: String) -> int:
 	return g.den.have(g, id) if g.INGREDIENTS.has(id) or id == "fish" or KITCHEN.has(id) else g.Yard.have(g, id)
 
 
-# сколько ещё не разложено
+# сколько лежит в запасах: без того, что в сетке и в руке
 static func left(g, id: String) -> int:
-	return have(g, id) - grid.count(id)
+	return have(g, id) - total(id) - (held_n if held == id else 0)
 
 
 static func title(g, id: String) -> String:
@@ -272,10 +304,56 @@ static func same(cells: Array, r: Dictionary) -> bool:
 static func made(g) -> Dictionary:
 	if grid == GAP:
 		return {}
+	if kind == "horn":
+		var hot := _smelted(g)
+		if not hot.is_empty():
+			return hot
 	for r in recipes(g):
-		if same(grid, r):
+		if not r.has("smelt") and same(grid, r):
 			return r
 	return {}
+
+
+# горн: сколько руды и топлива положили, столько слитков и выйдет. Чужое оружие плавят хоть всё разом
+static func _smelted(g) -> Dictionary:
+	var ids := []
+	for id in grid:
+		if id != "" and not id in ids:
+			ids.append(id)
+	if ids.all(func(id): return id.begins_with("j:")):
+		for r in recipes(g):
+			if r["key"] == ids[0]:
+				return r.merged({"n": ids.size(), "melts": ids.map(func(id): return int(id.substr(2)))}, true)
+		return {}
+	var what := ""
+	var fire := ""
+	for id in ids:
+		if Smelt.Ore.METAL.has(id) and what == "":
+			what = id
+		elif id in ["wood", "coal"] and fire == "":
+			fire = id
+		else:
+			return {}
+	if fire == "":
+		return {}
+	var n: int = total(fire) / 2 * 2 if what == "" else Smelt.yields(what, total(what), fire, total(fire))
+	if n <= 0 or what == "" and fire != "wood":
+		return {}
+	for r in recipes(g):
+		if r.get("smelt", "") == (what if what != "" else "wood"):
+			return r.merged({"n": n, "fire": fire}, true)
+	return {}
+
+
+# на сколько вещей хватит того, что в сетке
+static func sets(r: Dictionary) -> int:
+	if r.is_empty() or r.has("smelt") or r.has("melts") or r.has("fix") or kind == "anvil":
+		return 1
+	var n := 999
+	for i in 9:
+		if grid[i] != "":
+			n = mini(n, cnt(i))
+	return n
 
 
 # почему готовую вещь пока не взять
@@ -286,13 +364,13 @@ static func why(g, r: Dictionary) -> String:
 		return "Мало талантов: нужно %d, есть %d" % [r["stars"], g.Talents.points]
 	if r.has("raw") and r["raw"].has("make") and not g.Tiers.room(g, r["raw"]["id"]):
 		return "Освободи место в сумке"
-	if kind in ["kazan", "tandir"] and not g.pause.fits(g, "food", String(r["key"]), false, int(r["n"])):
+	if kind in ["kazan", "tandir"] and not g.pause.fits(g, "food", String(r["key"]), false, int(r["n"]) * sets(r)):
 		return "Освободи место в сумке"
 	return ""
 
 
-# взять готовое: дальше молот или черпак
-static func take(g) -> bool:
+# взять готовое: дальше молот или черпак. На верстаке щелчок делает одну вещь, all — все, на сколько хватит
+static func take(g, all := false) -> bool:
 	var r := made(g)
 	if r.is_empty():
 		return false
@@ -303,31 +381,53 @@ static func take(g) -> bool:
 		return false
 	if kind == "bench":
 		look[kind] = r["key"]
-		grid = GAP.duplicate()
-		held = ""
-		say(Joiner.make(g, r))
+		var many := sets(r) if all else 1
+		var done := 0
+		var word := ""
+		while done < many:
+			word = Joiner.make(g, r, false)
+			done += 1
+			_use_one()
+			var next := made(g)      # бурдюк или топор второй раз не сделать
+			if next.get("key", "") != r["key"] or why(g, next) != "":
+				break
+			r = next
+		g._sfx("stick", null, 0.0)
+		g._sfx("gear", null, -6.0)
+		g._save()
+		say(word if done == 1 else "%s: сделал %d" % [r["name"], done * int(r["n"])])
 		return true
-	if r.has("melt"):
-		grid = GAP.duplicate()
-		Smelt.gun(g, r["melt"], at)
+	if r.has("melts"):
+		clear()
+		Smelt.gun(g, r["melts"], at)
 		return _to_work(g)
 	if r.has("smelt"):
 		look[kind] = r["key"]
-		if not Smelt.start(g, r["smelt"], at):
+		if not Smelt.start(g, r["smelt"], at, r["n"], r["fire"]):
 			say("Не хватает руды или дров")
 			return false
 		return _to_work(g)
 	if r.has("fix"):
-		grid = GAP.duplicate()
+		clear()
 		g.smithy.patch(g, r["fix"])
 		say("%s: %s" % [r["name"], "снова острое" if ":" in String(r["fix"]) else "как новая"])
 		return true
 	look[kind] = r["key"]
-	var ok = g.smithy.start(g, r["raw"], at) if kind == "anvil" else g.den.start_cook(g, r["key"])
+	var ok = g.smithy.start(g, r["raw"], at) if kind == "anvil" else g.den.start_cook(g, r["key"], sets(r))
 	if not (ok is bool and ok):
 		say("Не хватает материала")
 		return false
 	return _to_work(g)
+
+
+# одна вещь сделана: из каждой клетки ушло по одной
+static func _use_one() -> void:
+	for i in 9:
+		if grid[i] != "":
+			num[i] = cnt(i) - 1
+			if num[i] <= 0:
+				grid[i] = ""
+				num[i] = 0
 
 
 # окно закрылось, вор встал к огню или к наковальне
@@ -350,13 +450,65 @@ static func say(s: String) -> void:
 	note_t = 3.0
 
 
-# разложить рецепт из запасов. Для проверок: игрок кладёт руками
-static func lay(g, key: String) -> bool:
+# разложить рецепт из запасов на k вещей. false — не хватает и на одну: лежит бледный рисунок
+static func lay(g, key: String, k := 1) -> bool:
 	for r in recipes(g):
 		if r["key"] == key:
+			_drop()
+			clear()
+			if fill(g, r, k) > 0:
+				return true
 			grid = r["plan"].duplicate()
-			return not grid.any(func(id): return id != "" and left(g, id) < 0)
+			return false
 	return false
+
+
+# щелчок по книге. Вернёт, на сколько вещей разложил
+static func fill(g, r: Dictionary, k: int) -> int:
+	clear()
+	var plan: Array = r["plan"]
+	var ids := []
+	for id in plan:
+		if id != "" and not id in ids:
+			ids.append(id)
+	if r.has("smelt") and r["key"] != "coal":
+		var what: String = r["smelt"]
+		var fire: String = Smelt.fuel(g)
+		k = mini(k, Smelt.yields(what, left(g, what), fire, left(g, fire)))
+		if k <= 0:
+			return 0
+		var spots := range(9).filter(func(i): return plan[i] == what)
+		var ore: int = k * int(Smelt.Ore.NEED[what])
+		for i in spots:
+			grid[i] = what
+			num[i] = ore / spots.size()
+		grid[plan.find(fire)] = fire
+		num[plan.find(fire)] = Smelt.Ore.fuel(fire, k)
+		return k
+	if r.has("fix") or r.has("melt") or kind == "anvil":
+		k = mini(k, 1)
+	for id in ids:
+		k = mini(k, left(g, id) / plan.count(id))
+	if k <= 0:
+		return 0
+	grid = plan.duplicate()
+	for i in 9:
+		num[i] = k if grid[i] != "" else 0
+	return k
+
+
+static func _book(g, r: Dictionary, all: bool) -> void:
+	var now := made(g)
+	var k := 1
+	if now.get("key", "") == r["key"]:
+		k += (int(now["n"]) / 2 if r["key"] == "coal" else int(now["n"])) if r.has("smelt") else sets(now)
+	look[kind] = r["key"]
+	_drop()
+	if fill(g, r, 999 if all else k) < k and not all:
+		if k > 1:
+			fill(g, r, k - 1)
+			say("Больше не из чего")
+	g._sfx("rustle" if grid != GAP else "ui_move", null, -10.0)
 
 
 # ---------- мышь ----------
@@ -387,20 +539,60 @@ static func row_box(i: int) -> Rect2:
 	return Rect2(BOOK.position + Vector2(8, 38 + i * ROW), Vector2(BOOK.size.x - 16, ROW - 4.0))
 
 
-static func put(g, i: int) -> bool:
-	if held == "" or i < 0 or grid[i] == held:
+# положить из руки n штук. Чужое в клетке меняется с рукой местами
+static func put(g, i: int, n := 999) -> bool:
+	if held == "" or i < 0:
 		return false
-	if left(g, held) <= 0:
-		held = ""
-		return false
-	grid[i] = held
+	n = mini(n, held_n)
+	if grid[i] != "" and grid[i] != held:
+		var was: String = grid[i]
+		var had := cnt(i)
+		grid[i] = held
+		num[i] = held_n
+		held = was
+		held_n = had
+	else:
+		num[i] = cnt(i) + n
+		grid[i] = held
+		held_n -= n
 	g._sfx("rustle", null, -8.0)
-	if left(g, held) <= 0:
-		held = ""
+	if held_n <= 0:
+		_drop()
 	return true
 
 
-# кадр окна. ev: press, release, right, hold. Возвращает false, если окно закрыли
+static func pick(g, i: int, half := false) -> void:
+	var n := cnt(i)
+	if n <= 0:
+		return
+	held = grid[i]
+	held_n = (n + 1) / 2 if half else n
+	num[i] = n - held_n
+	if num[i] <= 0:
+		grid[i] = ""
+	g._sfx("rustle", null, -10.0)
+
+
+static func _from_stock(g, id: String, half: bool) -> void:
+	var n := left(g, id)
+	if n <= 0:
+		say(where(g, id) if have(g, id) <= 0 else "Всё уже в сетке")
+		return
+	held = id
+	held_n = (n + 1) / 2 if half else n
+	g._sfx("rustle", null, -10.0)
+
+
+static func _takes(i: int) -> bool:
+	return i >= 0 and (grid[i] == "" or grid[i] == held)
+
+
+# по сколько ляжет в каждую клетку, по которой провели
+static func share() -> int:
+	return held_n / maxi(1, spread.size())
+
+
+# кадр окна. ev: press, release, hold — левая; right, rhold — правая; shift. Возвращает false, если окно закрыли
 static func frame(g, mouse: Vector2, ev: Dictionary, dt := 0.0) -> bool:
 	t += dt
 	note_t = maxf(0.0, note_t - dt)
@@ -409,57 +601,81 @@ static func frame(g, mouse: Vector2, ev: Dictionary, dt := 0.0) -> bool:
 	if wheel != 0:
 		top = clampi(top + wheel, 0, maxi(0, list.size() - ROWS))
 		wheel = 0
+	if held != "" and left(g, held) < 0:      # запас ушёл мимо окна
+		_drop()
+	if grid.any(func(id): return id != "" and left(g, id) < 0):
+		clear()
 	if ev.get("right", false):
-		if held != "":
-			held = ""                  # назад в запасы
+		var s := stock_at(g, mouse)
+		last_cell = cell
+		spread = []
+		if held == "":
+			if cell >= 0:
+				pick(g, cell, true)
+			elif s >= 0:
+				_from_stock(g, stock(g)[s], true)
 		elif cell >= 0:
-			grid[cell] = ""
+			sprinkle = _takes(cell)
+			put(g, cell, 1)
+		elif s >= 0 and stock(g)[s] == held and held_n > 1:
+			held_n -= 1                # одну назад
+		else:
+			_drop()
 		return true
+	if sprinkle and ev.get("rhold", false):
+		if cell != last_cell and held != "" and _takes(cell):
+			put(g, cell, 1)
+		last_cell = cell
+	elif sprinkle:
+		sprinkle = false
 	if ev.get("press", false):
 		last_cell = cell
 		from = mouse
+		spread = []
 		var s := stock_at(g, mouse)
 		if cell >= 0:
-			if held != "":
+			if held == "":
+				pick(g, cell)
+				dragging = held != ""
+			elif _takes(cell):
+				spread = [cell]        # ляжет, когда отпустит кнопку
+			else:
 				put(g, cell)
-			elif grid[cell] != "":
-				held = grid[cell]
-				grid[cell] = ""
-				dragging = true
-				g._sfx("rustle", null, -10.0)
 		elif s >= 0:
 			var id: String = stock(g)[s]
-			if held == id:
-				held = ""
-			elif left(g, id) > 0:
-				held = id
-				dragging = true
-				g._sfx("rustle", null, -10.0)
-			else:
-				held = ""
-				say(where(g, id) if have(g, id) <= 0 else "Всё уже в сетке")
+			var again := held == id
+			_drop()
+			if not again:
+				_from_stock(g, id, false)
+				dragging = held != ""
 		elif OUT.has_point(mouse):
-			take(g)
+			take(g, ev.get("shift", false))
 			return g.pause.open == "craft"
 		else:
-			held = ""
+			_drop()
 			for i in mini(ROWS, list.size() - top):
 				if row_box(i).has_point(mouse):
-					look[kind] = list[top + i]["key"]
-					g._sfx("ui_move", null, -10.0)
+					_book(g, list[top + i], ev.get("shift", false))
 			if not BOX.has_point(mouse):
 				return false
-	elif ev.get("hold", false) and held != "" and not dragging and cell >= 0 and cell != last_cell:
-		last_cell = cell
-		if grid[cell] == "":
-			put(g, cell)               # ведёт, не отпуская: по одной в каждую клетку
-	if ev.get("release", false) and dragging:
-		dragging = false
-		if cell >= 0 and mouse.distance_to(from) > 8.0:
-			put(g, cell)
-			held = ""
-		elif mouse.distance_to(from) > 8.0:
-			held = ""                  # бросил мимо: вернулось в запасы
+	elif ev.get("hold", false) and not spread.is_empty() and cell >= 0 and not cell in spread and _takes(cell) and spread.size() < held_n:
+		spread.append(cell)
+	if ev.get("release", false):
+		if dragging:
+			dragging = false
+			if mouse.distance_to(from) > 8.0:
+				if _takes(cell):
+					put(g, cell)
+				elif cell >= 0:
+					put(g, cell)
+					_drop()            # что лежало в клетке, вернулось в запасы
+				else:
+					_drop()            # бросил мимо: вернулось в запасы
+		elif not spread.is_empty():
+			var each := share()
+			for i in spread.duplicate():
+				put(g, i, each)
+			spread = []
 	return true
 
 
@@ -540,8 +756,14 @@ static func draw(bag, g, c) -> void:
 		var over := b.has_point(mouse)
 		bag._inv_bevel(c, b, 5, Color("243e42") if over else bag.SLOT, bag.GLAZE if over else bag.STROKE)
 		bag._inv_line(c, b.position + Vector2(8, 5), b.position + Vector2(CELL - 8, 5), Color("294249"))
-		if grid[i] != "":
-			icon(g, c, grid[i], b.get_center(), 2)
+		var id: String = grid[i]
+		var n := cnt(i)
+		if i in spread and held != "":      # сюда ляжет доля
+			id = held
+			n += share()
+		if id != "":
+			icon(g, c, id, b.get_center(), 2)
+			_num(bag, c, b, n)
 		elif ghost[i] != "":
 			icon(g, c, ghost[i], b.get_center(), 2, Color(1, 1, 1, 0.22))
 			if ":" in ghost[i]:
@@ -555,8 +777,6 @@ static func draw(bag, g, c) -> void:
 	for i in mini(goods.size(), IN_ROW * 2):
 		var b := stock_box(i)
 		var n := left(g, goods[i])
-		if held == goods[i]:
-			n -= 1
 		var over := b.has_point(mouse)
 		bag._inv_bevel(c, b, 4, Color("243e42") if over else bag.SLOT, bag.GLAZE if over else bag.STROKE)
 		icon(g, c, goods[i], b.get_center() + Vector2(0, -3), 2, Color(1, 1, 1, 1.0 if n > 0 else 0.25))
@@ -569,9 +789,14 @@ static func draw(bag, g, c) -> void:
 	_draw_hint(bag, g, c, goods, mouse, ready)
 	if held != "":
 		icon(g, c, held, mouse + Vector2(6, 6), 2)
-		var more := left(g, held)
-		if more > 1:
-			bag._inv_label(c, mouse + Vector2(22, 36), str(more), 17, bag.IVORY)
+		_num(bag, c, Rect2(mouse - Vector2(30, 30), Vector2(72, 72)), held_n - share() * spread.size())
+
+
+# число в углу стопки
+static func _num(bag, c: CanvasItem, b: Rect2, n: int) -> void:
+	if n > 1:
+		bag._inv_label(c, b.position + Vector2(1, b.size.y - 5), str(n), 18, Color("0a1216"), b.size.x - 6, HORIZONTAL_ALIGNMENT_RIGHT)
+		bag._inv_label(c, b.position + Vector2(0, b.size.y - 6), str(n), 18, bag.IVORY, b.size.x - 6, HORIZONTAL_ALIGNMENT_RIGHT)
 
 
 # лежащее в сетке не спорит с чертежом
@@ -629,10 +854,14 @@ static func _draw_out(bag, g, c, r: Dictionary, mouse: Vector2) -> void:
 	if why(g, r) == "":
 		c.draw_rect(box.grow(-5), Color(1.0, 0.8, 0.4, 0.07 + 0.05 * sin(t * 5.0)))
 	_result(g, c, r, box.get_center(), true)
-	if int(r["n"]) > 1:
-		bag._inv_label(c, box.position + Vector2(0, box.size.y - 10), str(r["n"]), 22, bag.IVORY, box.size.x - 10, HORIZONTAL_ALIGNMENT_RIGHT)
+	var many := sets(r)
+	var out: int = int(r["n"]) * (many if kind != "bench" else 1)
+	if out > 1:
+		bag._inv_label(c, box.position + Vector2(0, box.size.y - 10), str(out), 22, bag.IVORY, box.size.x - 10, HORIZONTAL_ALIGNMENT_RIGHT)
 	var act: String = {"anvil": "Возьми и куй", "horn": "Чини" if r.has("fix") else ("Обжигай" if r["key"] == "coal" else "Плавь"), "kazan": "Возьми и вари", "tandir": "Возьми и пеки", "bench": "Забери"}[kind]
 	bag._inv_label(c, Vector2(box.position.x - 20, box.end.y + 24), act, 16, bag.GLAZE, box.size.x + 40, HORIZONTAL_ALIGNMENT_CENTER)
+	if kind == "bench" and many > 1:
+		bag._inv_label(c, Vector2(box.position.x - 20, box.end.y + 46), "Shift  все %d" % (many * int(r["n"])), 15, bag.SAND, box.size.x + 40, HORIZONTAL_ALIGNMENT_CENTER)
 
 
 # страница рецепта справа от сетки: что это, чего сколько
@@ -673,10 +902,10 @@ static func hint(g) -> String:
 				if id != "" and have(g, id) < r["plan"].count(id):
 					return where(g, id)
 	if held != "":
-		return "Щёлкни по клетке: положишь одну. ПКМ: убрать назад."
+		return "ЛКМ: положить всё, ПКМ: одну. Веди ЛКМ по клеткам: разделит поровну."
 	if grid != GAP:
-		return "Клади дальше по бледному рисунку. ПКМ по клетке: убрать."
-	return "Выбери рецепт в книге и разложи запасы по клеткам, как на рисунке."
+		return "Подложи дров или угля." if kind == "horn" and grid.any(func(id): return Smelt.Ore.METAL.has(id)) and total("wood") + total("coal") == 0 else "ЛКМ: взять всё, ПКМ: половину. Клади по бледному рисунку."
+	return "Щёлкни рецепт: разложит сам. Ещё щелчок: больше. Shift: на всё."
 
 
 static func _draw_hint(bag, g, c, goods: Array, mouse: Vector2, _ready: Dictionary) -> void:

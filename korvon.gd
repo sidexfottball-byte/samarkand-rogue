@@ -324,7 +324,7 @@ static func bulk(g) -> Array:
 static func open(g) -> void:
 	S["stop"] = 1.0
 	Talk.open(g, S["men"][0], "Караванбаши Нормурад", "elder", "Мир тебе! Идём из %s, верблюды устали, а товар тяжёлый. Бери у нас, в лавках то же самое дороже." % Caravan.LIST[S["row"]]["from"], opts(g))
-	Talk.on["purse"] = func(): return g.hero.coins
+	Talk.on["purse"] = func(): return g._means()
 
 
 static func opts(g) -> Array:
@@ -360,7 +360,7 @@ static func haul(g):
 
 
 static func buy(g, id: String):
-	if g.hero.coins < cost(g, id):
+	if g._means() < cost(g, id):
 		return "Монет не хватает, а в долг караван не даёт."
 	if int(sold.get(id, -9)) == g.day_n:
 		return "Этого больше нет."

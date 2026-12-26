@@ -579,7 +579,7 @@ static func enter(g) -> void:
 	if not g.net.yard.mine(g, here(g)):
 		g.net.yard.swiped = []
 		return
-	unload(g, true)
+	g.Pouch.home(g)          # донёс до своей земли: записано, но лежит по-прежнему в сумке. На склад только сам (сундук, погреб)
 	Shop.arrive(g, here(g))
 	Land.hand(g, here(g))
 	Estate.people(g, here(g))

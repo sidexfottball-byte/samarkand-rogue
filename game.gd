@@ -686,6 +686,7 @@ class Enemy:
 	var customer = null      # торговец: покупатель, на которого он отвлёкся
 	var shop = null          # прохожий: прилавок, у которого он покупает
 	var recog := 0.0         # стражник присматривается к вору в форме
+	var owed := 0.0          # сколько времени проспал за краем экрана (_drowsy)
 	var searched := false    # тело уже обыскали (bodies.gd)
 	var stroll_t := 0.0      # когда снова искать себе обход (stroll.gd)
 	var stripped := false    # с поверженного стражника сняли форму
@@ -1694,7 +1695,7 @@ func _new_run(begin_excursion: bool = true) -> void:
 	if not hero.blades.is_empty():
 		hero.blade_on = hero.blades[0]
 		hero.holster = true
-	# днём вор берёт из тайника кошелёк на покупки (при смерти пропадёт вместе с добычей)
+	# деньги одни и те же дома и на улице (_means): платишь откуда угодно, а при себе только то, что добыл
 	hero.purse0 = 0
 	# первый выход: вечер, ещё светло, ночь придёт сама. Кто проспал дома, выходит в своё время
 	var first_eve := first_out and begin_excursion and _use_city() and day_n == 1 and clock < DAY_END
@@ -1708,17 +1709,6 @@ func _new_run(begin_excursion: bool = true) -> void:
 			daytime = _clock_is_day()     # в городе время идёт само
 		elif not (DISTRICTS[to_d] in DAY_DISTRICTS):
 			daytime = false
-		if daytime:
-			var saved: int = own_purse if net.den.on(self) else bank
-			var purse := mini(saved, clampi(saved / 10, 60, 150))      # накопил больше — и берёт больше: оружие подорожало
-			if net.den.on(self):
-				own_purse -= purse
-			else:
-				bank -= purse
-			hero.coins = purse
-			hero.purse0 = purse
-			hero.purse_left = purse
-			_save()
 		# выбор «днём» или «ночью» подводит часы: ночью до утра, днём до вечера
 		if daytime and not _clock_is_day():
 			_advance_clock_to(DAY_START)
@@ -1727,8 +1717,6 @@ func _new_run(begin_excursion: bool = true) -> void:
 	district = to_d
 	_load_district()
 	was_day = _is_day()
-	if hero.purse0 > 0:
-		_say("Взял из тайника кошелёк на базар: %d монет." % hero.purse0, 5.0)
 	if first_eve:
 		_say("Вечереет. Это твоя дверь: сюда неси добычу. Базар на севере, за махаллёй.", 9.0)
 	bot = {"stage": 0, "t": 0.0, "stuck": 0.0, "last": Vector2.ZERO}
@@ -2004,20 +1992,19 @@ func _means() -> int:
 	return hero.coins + (own_purse if net.den.on(self) else bank)
 
 
-# монеты из рук: сперва уходит взятое из дома, поэтому добычей эта трата не считается
+# заплатить: сперва тем, что при себе, остальное из тайника
 func _pay(n: int) -> void:
-	hero.coins -= n
-	hero.purse_left = maxi(0, hero.purse_left - n)
+	var own := mini(hero.coins, n)
+	hero.coins -= own
+	hero.purse_left = maxi(0, hero.purse_left - own)
+	if net.den.on(self):
+		own_purse -= n - own
+	else:
+		bank -= n - own
 
 
 func _spend(price: int) -> void:
-	var own := mini(hero.coins, price)
-	_pay(own)
-	if net.den.on(self):
-		own_purse -= price - own
-	else:
-		bank -= price - own
-
+	_pay(price)
 
 # еда на кухню; гость несёт её в логово хозяина
 func _to_larder(id: String) -> void:
@@ -3522,10 +3509,18 @@ func _update_play(dt: float) -> void:
 			Pix.Hero3D.warm(next.style if next.style != "" else next.type, ["stride", "breathe"])
 	Sight.begin(self)
 	for e: Enemy in enemies:
+		var step := dt
+		if _drowsy(e):
+			e.owed += dt
+			if (Engine.get_process_frames() + e.get_instance_id() / 64) % 4 != 0:
+				continue
+		if e.owed > 0.0:
+			step = maxf(dt, e.owed)
+			e.owed = 0.0
 		var start := e.pos
-		net.men.run(self, e, dt)
+		net.men.run(self, e, step)
 		e.step_dir = e.pos-start
-		Stroll.check(self, e, dt)
+		Stroll.check(self, e, step)
 		if e.moving:
 			e.gait = fposmod(e.gait+e.step_dir.length()/(6.0 if e.state in ["chase","grab","flee"] else 5.0),12.0)
 	Sight.end()
@@ -3931,8 +3926,10 @@ func _los(a: Vector2, b: Vector2) -> bool:
 	var dist := d.length()
 	if dist < 1.0:
 		return true
+	if Sight.ready(self):
+		return Sight.clear(a, b)
 	var dir := d / dist
-	for pr in (Sight.shade() if Sight.ready(self) else props):
+	for pr in props:
 		if not pr["los"]:
 			continue
 		for c in pr["cols"]:
@@ -5172,7 +5169,7 @@ func _interact_target(include_house := false) -> Dictionary:
 		if p["taken"]:
 			continue
 		var k: String = p["kind"]
-		if k in ["deco"]:
+		if k in ["deco"] or p.has("node"):      # жилы, камень, глина, тополя: только левой кнопкой (orchard.gd)
 			continue
 		if p.has("who") and p["who"].all(func(e): return e.dead or e.stun > 0.0):
 			continue
@@ -5249,6 +5246,9 @@ func _interact_target(include_house := false) -> Dictionary:
 	if h.pos.distance_to(lvl.gate_pos) < 110.0:
 		var dgt: Dictionary = DTEXT[DISTRICTS[district]]
 		return {"type": "gate", "obj": null, "label": dgt["gate_open"] if h.key else dgt["gate_locked"]}
+	var ore := Orchard.mine_hint(self)
+	if not ore.is_empty():
+		return ore
 	var saddle := Steed.near(self)
 	return saddle if not saddle.is_empty() else Petting.near(self)
 
@@ -5932,6 +5932,19 @@ func _vision(e: Enemy) -> float:
 	return clampf((1.0 - d / maxf(rng, 1.0) * 0.6) * (0.5 + vis * 0.5), 0.15, 1.0)
 
 
+# стражник далеко, вор ни в чём не замечен: взгляд всё равно ничего не решит (ниже see обнулят), и считать его не надо
+func _calm(e: Enemy) -> bool:
+	return Witness.law(self) and not e.gang and e.state != "chase" and e.pos.distance_to(hero.pos) > 150.0 and not Witness.aware(self, e) and not Witness.deed(self) and not _trespass()
+
+
+# За краем экрана мирные люди живут через три кадра на четвёртый, зато сразу за все четыре: в городе тихо, а кадр легче.
+const NAP_STATES := ["patrol", "look", "walk", "idle", "listen", "watch", "busy", "cell", "perform", "shop"]
+func _drowsy(e: Enemy) -> bool:
+	return live and town != null and not net.there and not wanted and not e.dead and e.state in NAP_STATES and e.alert <= 0.0 and e.stun <= 0.0 \
+		and e.windup <= 0.0 and e.swing <= 0.0 and e.type != "hound" and e.kb.length_squared() < 25.0 and not _in_view(e.pos, 260.0) \
+		and (e.job.is_empty() or not ["run", "rope", "brain", "soaked", "bogged", "hand"].any(func(k): return e.job.has(k)))
+
+
 func _update_enemy(e: Enemy, dt: float) -> void:
 	e.stagger_t=maxf(0,e.stagger_t-dt)
 	e.t += dt
@@ -5973,7 +5986,7 @@ func _update_enemy(e: Enemy, dt: float) -> void:
 		return
 	if not e.gang:
 		_check_bodies(e)
-	var see := _vision(e)
+	var see := 0.0 if _calm(e) else _vision(e)
 	if Robe.fooled(self, e):      # чужой халат: издали вора не узнать (robe.gd)
 		see = 0.0
 	# чутьё на близкого героя в погоне
@@ -6492,7 +6505,11 @@ const FIRE := Color(1.0, 0.60, 0.27, 1.0)
 const HONEY := Color(1.0, 0.78, 0.45, 1.0)
 var dyn_lights: Array = []   # движущийся свет этого кадра: [экранная точка с радиусом и силой, цвет]
 
+const Relight := preload("res://relight.gd")      # один светильник: кусок света в стороне от кадра
+var light_map: ImageTexture                       # карта света дома или подземелья, в городе её ведёт town
 func _bake_light() -> void:
+	Relight.drop()
+	light_map = null
 	light_mat.set_shader_parameter("world", Vector2(lvl.W, lvl.H) * TS)
 	if town != null:
 		var m: Dictionary = town.start_light()
@@ -6503,7 +6520,8 @@ func _bake_light() -> void:
 	var r: Dictionary = load("res://lightmap.gd").new().build(self)
 	light_mat.set_shader_parameter("baked", r["map"])
 	light_mat.set_shader_parameter("solid", r["solid"])
-	light_img = r["map"].get_image()
+	light_map = r["map"]
+	light_img = light_map.get_image()
 
 
 # Ночью луна красит всё в синий. Людям возвращаем их цвета: лицо, чалма и халат узнаются и в тени,
@@ -6551,6 +6569,7 @@ func _sky_light() -> Color:
 
 
 func _update_lights() -> void:
+	Relight.tick(self)
 	var home := mode == "lair"
 	var sun: float = air.sun if not houses.on or Bosses.F.is_empty() else 0.0      # в зале босса светят только лампы
 	light_mat.set_shader_parameter("time", fmod(time, 600.0))
@@ -7991,8 +8010,9 @@ func draw_hud(c: CanvasItem) -> void:
 	draw_vitals(c, Vitals.FIRST)
 	Vitals.coat(self, c)
 	Pix.spr_center(c, "coin", Vitals.COINS, 2)
-	_ink(c, f, Vitals.COINS + Vector2(14, 6), "%d" % hero.coins, HORIZONTAL_ALIGNMENT_LEFT, 72.0, 17, Color("f4d03f"))
-	Dishes.draw(self, c, Vector2(maxf(116.0, 76.0 + f.get_string_size(str(hero.coins), HORIZONTAL_ALIGNMENT_LEFT, -1, 17).x), 98))
+	_ink(c, f, Vitals.COINS + Vector2(14, 6), "%d" % _means(), HORIZONTAL_ALIGNMENT_LEFT, 72.0, 17, Color("f4d03f"))
+	var purse_end := Vitals.pocket(self, c, f, Vitals.COINS.x + 14.0 + f.get_string_size(str(_means()), HORIZONTAL_ALIGNMENT_LEFT, -1, 17).x)
+	Dishes.draw(self, c, Vector2(maxf(116.0, purse_end + 24.0), 98))
 	var dtx: Dictionary = DTEXT[DISTRICTS[district]]
 	if hero.key or town != null and trophies > 0:
 		# цель у вора: золотой ключик вместо длинной надписи
@@ -8604,7 +8624,7 @@ func _update_merchant(e: Enemy, dt: float) -> void:
 			e.face = lerp_angle(e.face, want, minf(1.0, dt * 6.0))
 			# дневной торговец замечает и чужие кражи вокруг
 			if not e.doze and not own:
-				if _vision(e) > 0.0 and Witness.deed(self):
+				if Witness.deed(self) and _vision(e) > 0.0:
 					e.notice += dt * 2.0
 					if e.notice >= 1.0:
 						_merchant_alarm(e, "Вор! Держи вора!")
@@ -8904,7 +8924,7 @@ func _update_citizen(e: Enemy, dt: float) -> void:
 	# свидетель: видит кражу или драку и зовёт стражу (покупатель занят торгом и не смотрит)
 	if e.state in ["flee", "shop"] or h.dead:
 		return
-	if _vision(e) > 0.0 and Witness.deed(self):
+	if Witness.deed(self) and _vision(e) > 0.0:      # сперва дешёвое: пока вор ничего не делает, глядеть незачем
 		e.notice += dt * 1.5
 		if e.notice >= 1.0 and e.shout_cd <= 0.0:
 			e.notice = 0.0
@@ -9116,8 +9136,8 @@ func _trade_buy() -> bool:
 		return false
 	var id: String = p["goods"][gi]
 	var price := _good_price(p, gi)
-	if hero.coins < price:
-		_say("Не хватает монет: нужно %d, у тебя %d." % [price, hero.coins], 2.5)
+	if _means() < price:
+		_say("Не хватает монет: нужно %d, у тебя %d." % [price, _means()], 2.5)
 		return false
 	if not _apply_good(id, false, m):
 		return false
@@ -12690,7 +12710,7 @@ func _run_scenarios() -> void:
 		elif e.type == "citizen":
 			dc += 1
 	var day_light := _light_at(Vector2(34.0, 29.0) * TS)
-	var purse_ok: bool = hero.coins == 60 and bank == 40
+	var purse_ok: bool = hero.coins == 0 and bank == 100 and _means() == 100
 	daytime = false
 	_new_run()
 	var nm_ := 0

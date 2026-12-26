@@ -735,7 +735,7 @@ static func _snuff(g, p: Dictionary, k: int) -> void:
 	var l: Vector4 = g.lamps[k]
 	l.w = 0.05
 	g.lamps[k] = l
-	g._bake_light()
+	g.Relight.lamp(g, k)
 	g._sfx("bark", F["e"].pos, 2.0)
 	g._float("Почуял темноту!", F["e"].pos + Vector2(-60, -130), Color("ffe08a"))
 	F["marks"] = []
@@ -751,7 +751,7 @@ static func _captain(g, e, dt: float, to: Vector2) -> void:
 				var l: Vector4 = g.lamps[F["lamp"]]
 				l.w = 0.5 if F["dark"] > 0.0 else 1.0
 				g.lamps[F["lamp"]] = l
-				g._bake_light()
+				g.Relight.lamp(g, F["lamp"])
 				F["sniffs"] = true
 				_dizzy(g, e, 2.0, "Тычет фонарём в фитиль")
 		"walk":

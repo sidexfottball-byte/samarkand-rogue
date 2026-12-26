@@ -37,7 +37,7 @@ static func suit(g, id: String, pay: Callable, back: Callable, deep := false) ->
 		var price: int = g.smithy.STEP_COINS[n]
 		var iron: int = g.smithy.STEP_IRON[n]
 		var steel: int = g.Yard.have(g, "iron")
-		var purse: int = g.hero.coins if deep else g.Yard.have(g, "coins")
+		var purse: int = g._means()
 		var it := {"t": "Укрепить: %s, ступень %d" % [title(g, id).to_lower(), n + 1], "sub": "%d монет, железо %d/%d" % [price, steel, iron], "act": func():
 			pay.call(price, iron, func(): g.Talents.armor[id] = n + 1)
 			g._sfx("quench", null, 0.0)

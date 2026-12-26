@@ -107,7 +107,7 @@ static func _pay(g, p: Dictionary) -> void:
 	if near(g, p["pos"], 40.0) == null:
 		g._float("Музыканты ушли", p["pos"] + Vector2(-60, -90), Color("cfc4b0"))
 		return
-	if g.hero.coins < 1:
+	if g._means() < 1:
 		g._float("Нет монеты", g.hero.pos + Vector2(-40, -110), Color("ffb0a0"))
 		return
 	g._pay(1)
