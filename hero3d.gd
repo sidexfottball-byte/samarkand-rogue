@@ -28,7 +28,7 @@ const SPAN := {"breathe": 16}  # у жителей дыхание снято ч�
 const LIKE := {"chop": "crush", "smash": "crush", "plunge": "crush", "rake": "crush", "heave": "return_cut", "rise": "return_cut", "rake_up": "return_cut", "twin_l": "return_cut", "butt": "return_cut",
 	"twin_r": "slash", "twin_x": "slash", "twirl": "slash", "rip": "slash", "low": "sweep", "poke": "stab", "tear": "stab", "drive": "stab", "wheel": "pivot", "whirl": "pivot",
 	"bow_low": "drawbow", "gun_low": "loose", "hip": "blast", "lob": "throw", "port": "loose", "port_low": "loose", "mount": "brace", "spur": "brace", "cling": "brace"}
-const KEEP := 60               # столько полос жителей держим развёрнутыми, остальные перечитаем
+const KEEP := 90               # столько полос жителей держим развёрнутыми, остальные перечитаем
 static var _crowd := {}
 
 
@@ -233,6 +233,7 @@ static func _keep(key: String, im: Image) -> void:
 # человек подходит к кадру: его полосы читаются в стороне, чтобы на входе в толпу кадр не вздрагивал
 static var _coming := {}           # полоса → работа
 static var _came := {}
+static var _warmed := {}
 static var _lock := Mutex.new()
 static func _come(key: String) -> Image:
 	_lock.lock()
@@ -254,7 +255,10 @@ static func warm(who: String, moves: Array) -> void:
 		if not Crowd.HAND[who].has(m):
 			continue
 		for key: String in ([who + "/" + m, who + "/n/" + m] if lit else [who + "/" + m]):
-			if _crowd.has(key) or _coming.has(key) or _coming.size() >= 4:
+			if _warmed.has(key) or _coming.size() >= 2:      # один раз за игру: дальше кадры уже нарисованы, а перечитывать по кругу дороже
+				continue
+			_warmed[key] = true
+			if _crowd.has(key):
 				continue
 			_coming[key] = WorkerThreadPool.add_task(func():
 				var im := _read("res://art/people/%s.webp" % key, true)
