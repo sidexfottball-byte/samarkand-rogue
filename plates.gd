@@ -30,13 +30,13 @@ const WORDS := [
 	["цены:", "coin"], ["книга", "scrolls"], ["заказ", "letter"], ["подать", "ring"], ["починить", "warhammer"], ["наточить", "anvil"],
 	["закалить", "anvil"], ["руну", "crystal"], ["руны", "crystal"], ["другую вещь", "shield"], ["прочесть", "scrolls"], ["за чаем", "kumgan"],
 	["мест в сумке", "sack"], ["показывай товар", "chest"], ["отмычк", "keyring"], ["сувенир", "blue_pot"], ["тайник", "keyscroll"], ["экскурс", "darvoza"],
-	["карта", "keyscroll"], ["открыть землю", "stele"], ["расширить", "timber"], ["лоток", "stall"], ["с лавкой", "darvoza"], ["переехать", "cart"], ["землю", "stele"],
-	["склад", "crate"], ["погреб", "crate"], ["огород", "melon"], ["виноград", "grapes"], ["сад", "o_olma"], ["хлев", "hay"], ["хауз", "well"], ["поле", "bale"],
+	["карта", "keyscroll"], ["открыть землю", "plant"], ["расширить", "timber"], ["лоток", "stall"], ["с лавкой", "darvoza"], ["переехать", "cart"], ["землю", "plant"],
+	["склад", "crate"], ["погреб", "crate"], ["огород", "melon"], ["виноград", "grapes"], ["сад", "o_olma"], ["хлев", "fence"], ["хауз", "well"], ["поле", "hay"],
 	["дом работника", "house_door"], ["хозяйство", "hay"], ["лавк", "stall"], ["за всё", "coinpile"], ["принесу сам", "timber"], ["материал", "timber"], ["верни деньги", "coin"],
 	["дай работу", "bricks"], ["ходок", "bricks"], ["строй быстрее", "coinpile"], ["отвар", "kumgan"], ["фляга", "kumgan"], ["пояс", "ring"], ["глаз", "astrolabe"],
 	["голова", "scrolls"], ["тела", "heart"], ["в круг", "sword"], ["наводк", "keyscroll"], ["ниже", "torch"], ["слух", "letter"], ["поручен", "letter"], ["работник", "keyring"],
 	["шурпа", "lagan"], ["лагман", "lagan"], ["манты", "samsa"], ["плов", "plov"], ["шашлык", "lagan"], ["чай", "kumgan"], ["железо", "ingots"], ["дерево", "timber"],
-	["доск", "timber"], ["кирпич", "bricks"], ["глин", "tut"], ["камень", "slab_tomb"], ["факел", "torch"], ["верёвк", "bale"], ["отдать", "sack"], ["купить", "coin"], ["нанять", "coin"],
+	["доск", "timber"], ["кирпич", "bricks"], ["глин", "big_jug"], ["камень", "spike_rock"], ["камн", "spike_rock"], ["досок", "timber"], ["слит", "ingots"], ["изразец", "suzani"], ["свиток", "scrolls"], ["ляган", "lagan"], ["астроляб", "astrolabe"], ["факел", "torch"], ["верёвк", "bale"], ["отдать", "sack"], ["купить", "coin"], ["нанять", "coin"],
 ]
 
 static var _have := {}             # какие картинки есть
@@ -120,9 +120,11 @@ static func pic(g, it: Dictionary) -> String:
 	if _names.is_empty():
 		for id in g.GOODS:
 			_names[String(g.GOODS[id]["name"]).to_lower()] = String(g.GOODS[id]["spr"])
+		for id in g.WEAPONS:
+			_names[String(g.WEAPONS[id]["name"]).to_lower()] = String(g.WEAPONS[id]["spr"])
 	var good := ""
 	for nm in _names:
-		if nm.length() > good.length() and s.contains(nm):
+		if nm.length() > good.length() and (" " + s).contains(" " + nm):      # с начала слова: «навесом» — не сом
 			good = nm
 	if good != "":
 		return _names[good]

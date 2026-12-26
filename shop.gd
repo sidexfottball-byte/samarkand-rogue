@@ -874,7 +874,7 @@ static func _main(g, lot: Dictionary) -> Dictionary:
 	opts.append({"t": "Забрать выручку", "sub": "%d" % int(s["till"]), "act": func():
 		cash(g, lot)
 		return _main(g, lot)})
-	opts.append({"t": "Цены: %s" % RATES[s["rate"]][0], "act": func():
+	opts.append({"t": "Цены: %s" % RATES[s["rate"]][0], "sub": "нажми, чтобы сменить", "act": func():
 		s["rate"] = (int(s["rate"]) + 1) % 3
 		return _main(g, lot)})
 	opts.append({"t": "Книга лавки", "act": func(): return _book(g, lot)})
