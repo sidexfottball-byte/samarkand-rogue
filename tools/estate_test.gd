@@ -42,7 +42,7 @@ static func run(g) -> String:
 		return false
 	# ---- весь путь мышью: выбрать, заплатить, принести в два захода, подождать
 	E.open(g, lot)
-	ok.call("меню влезает", g.Talk.on["opts"].size() <= 6)
+	ok.call("меню влезает", Rect2(0, 0, 1280, 720).encloses(g.Talk.Plates.layout(g.Talk.on)["box"]))
 	ok.call("рано не дают", E.early(lot, "hall") != "" and E.early(lot, "vines") != "" and not E.start(g, lot, "hall"))
 	var had: int = g.bank
 	ok.call("выбор", pick.call("Расширить лавку: большая лавка") and pick.call("Строим") and E.work(lot)["id"] == "house" and g.bank == had - 250, [g.bank, E.work(lot)])

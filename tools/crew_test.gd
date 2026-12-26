@@ -46,7 +46,7 @@ static func run(g) -> String:
 	ok.call("дважды не даёт", h.coins == 137)
 	# ---- нанять всех через прилавок
 	S.menu(g, lot)
-	ok.call("меню влезает", g.Talk.on["opts"].size() <= 6, g.Talk.on["opts"].size())
+	ok.call("меню влезает", Rect2(0, 0, 1280, 720).encloses(g.Talk.Plates.layout(g.Talk.on)["box"]), g.Talk.on["opts"].size())
 	g.Talk.close()
 	ok.call("трое ролей", C.staff(g, lot)["opts"].size() == 4)
 	for role in ["guard", "crier"]:
