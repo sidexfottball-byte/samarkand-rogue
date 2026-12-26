@@ -134,29 +134,41 @@ static func _all() -> void:
 	_ok("гнильё не положить", goods.size() == 3 and _find("non") >= 0)
 	var usual: int = B.usual(g, goods[1])
 	_ok("сперва обычная цена", g.Shop.price(g, lot, goods[1]) == usual)
-	B.sel = 1
-	_click(B.key_box(3).get_center())
-	_click(B.key_box(2).get_center())
+	var C = B.Counter
+	_click(C.key(1, 1).get_center(), {"shift": true})
+	_click(C.key(1, 1).get_center())
 	_ok("кнопками +11", g.Shop.price(g, lot, goods[1]) == usual + 11, goods[1])
 	B.wheel = 1
 	B.frame(g, _at(true, 1), {})
 	_ok("колёсиком −1", g.Shop.price(g, lot, goods[1]) == usual + 10)
 	for k in 200:
-		_click(B.key_box(3).get_center())
+		_click(C.key(1, 1).get_center(), {"shift": true})
 	_ok("выше пятикратной не просят", g.Shop.price(g, lot, goods[1]) == usual * B.DEAREST and g.Shop.want(g, lot, goods[1]) < 0.02, goods[1])
-	_click(B.Counter.PLAIN.get_center())
+	_click(C.key(1, 2).get_center())
 	_ok("вернул обычную", not goods[1].has("cost"))
 	B.reprice(g, 0, -10)
 	_ok("дешёвое берут охотнее дорогого", g.Shop.want(g, lot, goods[0]) > 0.9)
 	# щелчок без перетаскивания: по вещи на витрине — её цена, кнопкой обратно в сумку, щелчок в сумке — на витрину
 	_click(_at(true, 0))
 	_ok("щелчок показал цену", B.sel == 0 and goods.size() == 3 and B.held.is_empty(), B.sel)
-	_click(B.Counter.BACK.get_center())
+	_click(C.key(0, 3).get_center())
 	_ok("вернул кнопкой", goods.size() == 2 and _find("kumgan") >= 0, goods)
 	_click(_at(false, _find("kumgan")))
 	_ok("щелчок выложил", goods.size() == 3 and goods[2]["id"] == "kumgan" and B.sel == 2, goods)
 	_drag(_at(true, 2), _at(true, 0))
 	_ok("перетащил на первое место", goods.map(func(x): return x["id"]) == ["kumgan", "cl_watch", "mace"], goods)
+	for i in C.PAGE:
+		for k in 4:
+			_ok("кнопка %d %d на своей витрине" % [i, k], C.box_of(true, i).encloses(C.key(i, k)))
+	for k in 9:
+		goods.append(g.Shop.ware(g, "atlas"))
+	_click(C.NEXT.get_center())
+	_ok("листает витрины", B.page == 1 and B.hit(_at(true, 0)) == [true, 8], B.page)
+	_click(C.key(0, 0).get_center())
+	_ok("цена на втором листе", int(goods[8].get("cost", 0)) == B.usual(g, goods[8]) - 1, goods[8])
+	goods.resize(3)
+	B.frame(g, Vector2(5, 5), {})
+	_ok("лист вернулся", B.page == 0)
 	_ok("крест закрывает", not B.frame(g, B.Counter.CROSS.get_center(), {"press": true}))
 	# снял с прилавка: булава с той же прочностью
 	_click(_at(true, 2), {"shift": true})

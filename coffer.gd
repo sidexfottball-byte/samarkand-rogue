@@ -2,7 +2,7 @@ extends RefCounted
 # Окно с двумя сетками: сверху сундук или прилавок, снизу сумка. Вещь берут мышью и кладут, куда хочется.
 # ЛКМ берёт стопку и кладёт её, ПКМ берёт половину и кладёт по одной, Shift+ЛКМ перекидывает на другую сторону.
 # Сундук двора и сундук логова помнят свои ячейки: lot["boxes"][клетка] = {"номер ячейки": {k, id, list}}.
-# На прилавке у каждой вещи своя цена: колёсико над вещью или кнопки справа. Не тронул цену — идёт обычная.
+# На прилавке у каждой вещи своя цена: − и + на ценнике или колёсико над витриной. Не тронул цену — идёт обычная.
 const Pix := preload("res://pix.gd")
 const Shop := preload("res://shop.gd")
 const Counter := preload("res://counter.gd")     # вид прилавка
@@ -16,7 +16,6 @@ const LOW := Vector2(206, 424)
 const INFO := Rect2(846, 150, 230, 484)
 const STEP := Vector2(78, 74)
 const CELL := Vector2(70, 66)
-const KEYS := [["−10", -10], ["−1", -1], ["+1", 1], ["+10", 10]]
 const DEAREST := 5               # во столько раз дороже обычного ещё можно просить
 
 static var lot := {}
@@ -32,6 +31,9 @@ static var page := 0
 static var low_page := 0
 static var wheel := 0
 static var grab := []            # прилавок: на что нажали, пока не потащили
+static var hold := []            # держат − или +: [вещь, в какую сторону]
+static var hold_t := 0.0
+static var held_n := 0
 static var note := ""
 static var note_t := 0.0
 static var t := 0.0
@@ -43,6 +45,7 @@ static func open(g, where: Dictionary, k: String) -> void:
 	shop = k == ""
 	held = {}
 	grab = []
+	hold = []
 	dragging = false
 	sel = -1
 	page = 0
@@ -404,18 +407,18 @@ static func box_of(top: bool, i: int) -> Rect2:
 	return Rect2((TOP if top else LOW) + Vector2(i % SIDE, i / SIDE) * STEP, CELL)
 
 
+# сколько ячеек видно разом: у прилавка витрин меньше, зато они большие
+static func page_of(top: bool) -> int:
+	return Counter.PAGE if shop and top else PAGE
+
+
 static func hit(mouse: Vector2) -> Array:
 	for top: bool in [true, false]:
-		for i in PAGE:
+		var many := page_of(top)
+		for i in many:
 			if box_of(top, i).has_point(mouse):
-				return [top, i + (page if top else low_page) * PAGE]
+				return [top, i + (page if top else low_page) * many]
 	return []
-
-
-static func key_box(i: int) -> Rect2:
-	if shop:
-		return Counter.key_box(i)
-	return Rect2(INFO.position + Vector2(8 + i * 54, 236), Vector2(50, 38))
 
 
 const ALL := Rect2(854, 594, 214, 34)
@@ -429,6 +432,9 @@ static func all_box() -> Rect2:
 static func frame(g, mouse: Vector2, ev: Dictionary, dt := 0.0) -> bool:
 	t += dt
 	note_t = maxf(0.0, note_t - dt)
+	if shop:
+		Counter.run(load("res://coffer.gd"), g, dt)
+		page = clampi(page, 0, Counter.pages(load("res://coffer.gd")) - 1)
 	var q := hit(mouse)
 	if wheel != 0:
 		var way := wheel
@@ -439,24 +445,14 @@ static func frame(g, mouse: Vector2, ev: Dictionary, dt := 0.0) -> bool:
 		elif not q.is_empty() and not q[0]:
 			low_page = clampi(low_page + way, 0, _low_pages(g))
 		elif shop:
-			page = clampi(page + way, 0, goods().size() / PAGE)
+			page = clampi(page + way, 0, Counter.pages(load("res://coffer.gd")) - 1)
 	if ev.get("press", false):
 		from = mouse
+		held_n = 0
+		if shop and held.is_empty() and Counter.press(load("res://coffer.gd"), g, mouse, ev.get("shift", false)):
+			return true
 		if held.is_empty():
 			if q.is_empty():
-				if shop and sel >= 0 and sel < goods().size():
-					for i in KEYS.size():
-						if key_box(i).has_point(mouse):
-							reprice(g, sel, KEYS[i][1])
-							return true
-					if Counter.PLAIN.has_point(mouse):
-						goods()[sel].erase("cost")
-						g._sfx("ui_move", null, -8.0)
-						return true
-					if Counter.BACK.has_point(mouse):
-						_quick(g, [true, sel])
-						sel = mini(sel, goods().size() - 1)
-						return true
 				if shop and Counter.CROSS.has_point(mouse):
 					return false
 				if all_box().has_point(mouse):
@@ -493,6 +489,8 @@ static func frame(g, mouse: Vector2, ev: Dictionary, dt := 0.0) -> bool:
 			var many: int = goods().size()
 			_quick(g, grab)
 			sel = goods().size() - 1 if goods().size() > many else sel
+			if goods().size() > many:
+				page = sel / Counter.PAGE      # показать, куда легла
 		elif grab[1] < goods().size():
 			sel = grab[1]
 			g._sfx("ui_move", null, -10.0)
@@ -628,18 +626,6 @@ static func reprice(g, i: int, by: int) -> void:
 	var was := Shop.price(g, lot, x)
 	x["cost"] = clampi(was + by, 1, maxi(2, usual(g, x) * DEAREST))
 	g._sfx("ui_move", null, -12.0)
-
-
-# словами: как скоро купят по такой цене
-static func mood(g, x: Dictionary) -> Array:
-	var k := Shop.want(g, lot, x)
-	if k >= 0.9:
-		return ["расхватают", Color("7ee0a0")]
-	if k >= 0.7:
-		return ["берут охотно", Color("b8e08a")]
-	if k >= 0.4:
-		return ["торгуются, берут реже", Color("f0c870")]
-	return ["почти никто не возьмёт" if k < 0.12 else "покупают редко", Color("f09070")]
 
 
 # ---------- рисование ----------
