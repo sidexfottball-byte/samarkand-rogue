@@ -157,8 +157,8 @@ static func edges(g) -> Array:
 		out.append(["w:" + w, g.WEAPONS[w]["name"], g.Mettle.left(w), g.Mettle.life(w)])
 	for q in junk(g):
 		var it: Dictionary = g.hero.weapon if q["i"] == -2 else g.hero.inv[q["i"]]
-		if int(it["dur"]) < int(it.get("max", it["dur"])):
-			out.append([q["key"], q["name"], int(it["dur"]), int(it["max"])])
+		if int(it.get("dur", 0)) < int(it.get("max", 0)):
+			out.append([q["key"], q["name"], int(it.get("dur", 0)), int(it["max"])])
 	return out
 
 

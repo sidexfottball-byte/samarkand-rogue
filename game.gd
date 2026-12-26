@@ -4760,7 +4760,8 @@ func _use_weapon() -> void:
 
 
 func _hurt_enemy(e: Enemy, dmg: int, dir: Vector2, stun: float) -> void:
-	dmg = Mettle.hit(self, e, dmg)
+	if dir == Vector2.ZERO or not _shield_blocks(e, dir):      # в щит — доли удара не копятся
+		dmg = Mettle.hit(self, e, dmg)
 	if e.job.has("ward") and e.job["ward"].call(self, e):
 		return
 	if e.job.has("rope") and Ropes.struck(self, e):
@@ -14282,10 +14283,10 @@ func _run_scenarios() -> void:
 	enemies = []
 	var sh32 := _enemy("shield", 20.0, 30.0, [Vector2(20.0, 30.0)], 0.0)
 	_hurt_enemy(sh32, 1, Vector2(-1, 0), 0.0)
-	var block32: bool = sh32.hp == 5
+	var block32: bool = sh32.hp == 7
 	sh32.face = 0.0
 	_hurt_enemy(sh32, 1, Vector2(1, 0), 0.0)
-	var back32: bool = sh32.hp == 4
+	var back32: bool = sh32.hp == 6
 	sh32.face = PI
 	sh32.stun = 0.0
 	sh32.state = "patrol"
@@ -14294,7 +14295,7 @@ func _run_scenarios() -> void:
 	_kick(sh32.pos)
 	var broke32: bool = sh32.brk_t > 0.0 and sh32.stun > 0.0
 	_hurt_enemy(sh32, 1, Vector2(1, 0), 0.0)
-	var kicked32: bool = broke32 and sh32.hp == 3
+	var kicked32: bool = broke32 and sh32.hp == 5
 	enemies = []
 	start_district = 0
 	mode = "play"

@@ -17,15 +17,15 @@ const Unstick := preload("res://unstick.gd")
 const W := 22
 const H := 12
 const LIST := {
-	"bazaar": {"hall": "Дом менялы", "name": "Меняла Абдулла-бай", "style": "changer", "wid": "mace", "armed": false, "hp": 44, "at": Vector2(20.5, 11.3), "floor": "planks",
+	"bazaar": {"hall": "Дом менялы", "name": "Меняла Абдулла-бай", "style": "changer", "wid": "mace", "armed": false, "hp": 50, "at": Vector2(20.5, 11.3), "floor": "planks",
 		"cry": "Моё серебро! Нукер, держи вора!", "use": "Раскрыть двойную книгу на столе"},
-	"registan": {"hall": "Караульня", "name": "Начальник ночной стражи", "style": "captain", "wid": "sabre", "armed": true, "hp": 60, "at": Vector2(59.4, 18.3), "floor": "tile",
+	"registan": {"hall": "Караульня", "name": "Начальник ночной стражи", "style": "captain", "wid": "sabre", "armed": true, "hp": 67, "at": Vector2(59.4, 18.3), "floor": "tile",
 		"cry": "Рычит. На шее ключи и фонарь.", "beast": true, "use": "Показать приказ с печатью"},
-	"slums": {"hall": "Берлога атамана", "name": "Атаман Кара-Буран", "style": "bandit", "wid": "sabre", "armed": true, "hp": 56, "at": Vector2(30.8, 18.3), "floor": "clay",
+	"slums": {"hall": "Берлога атамана", "name": "Атаман Кара-Буран", "style": "bandit", "wid": "sabre", "armed": true, "hp": 62, "at": Vector2(30.8, 18.3), "floor": "clay",
 		"cry": "Один? Ко мне? Уважаю. Режь его!", "use": "Высыпать утаённую долю"},
-	"observatory": {"hall": "Зал звездочёта", "name": "Звездочёт эмира", "style": "elder", "wid": "dagger", "armed": false, "hp": 44, "at": Vector2(40.0, 4.3), "floor": "marble",
+	"observatory": {"hall": "Зал звездочёта", "name": "Звездочёт эмира", "style": "elder", "wid": "dagger", "armed": false, "hp": 49, "at": Vector2(40.0, 4.3), "floor": "marble",
 		"cry": "Звёзды сказали: сегодня ты сгоришь.", "use": "Вставить кривую линзу"},
-	"palace": {"hall": "Тронный зал", "name": "Зулмат-бек", "style": "emir", "wid": "sabre", "armed": true, "hp": 84, "at": Vector2(-1, -1), "floor": "marble",
+	"palace": {"hall": "Тронный зал", "name": "Зулмат-бек", "style": "emir", "wid": "sabre", "armed": true, "hp": 93, "at": Vector2(-1, -1), "floor": "marble",
 		"cry": "Сын Данияла. Я ждал тебя с той ночи.", "use": "Отпереть лебёдку крюком"},
 }
 const PAY := {"bazaar": [160, 220], "registan": [90, 60], "slums": [110, 140], "observatory": [90, 90], "palace": [0, 0]}      # силой, хитростью

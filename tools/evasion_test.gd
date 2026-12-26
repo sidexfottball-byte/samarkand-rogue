@@ -31,6 +31,7 @@ static func run(g) -> bool:
 	g._start_attack(enemy.pos)
 	g._hero_strike()
 	if enemy.kb!=Vector2.ZERO or enemy.hp!=11: return false
+	enemy.chip = 0      # доли прошлых ударов: здесь меряем один
 	g.kit = "warhammer"
 	g._start_attack(enemy.pos)
 	g._hero_strike()
