@@ -7926,7 +7926,7 @@ func _draw_pick() -> void:
 # Одна раскладка жизненных показателей для улицы, крыш и домов.
 func draw_vitals(c: CanvasItem, first_heart: Vector2) -> void:
 	for k in hero.max_hp:
-		var at := first_heart + Vector2(k * 24, 0)
+		var at := first_heart + Vector2(k * Vitals.STEP, 0)
 		Pix.spr_center(c, "heart" if k < hero.hp else "heart0", at, 2)
 		if not net.swapped and not Meals.mended.is_empty() and k >= int(Meals.mended["from"]) and k < int(Meals.mended["to"]):      # от еды: сердце вспыхивает и растёт на миг
 			var u: float = float(Meals.mended["t"]) / 0.9
@@ -7939,13 +7939,15 @@ func draw_vitals(c: CanvasItem, first_heart: Vector2) -> void:
 	var art := "bread_sick" if hero.sick_t > 0 else ("bread_low" if hunger < 25 else "bread")
 	for k in hero.max_hp:
 		var bob := 0 if hunger >= 25 else roundi(sin(time * 5 + k) * 1.5)
-		Pix.spr_center(c, art, first_heart + Vector2(k * 24, 21 + bob), 2, clampi(halves - 2 * k, 0, 2))
-	Needs.draw(self, c, first_heart + Vector2(0, 42))
+		Pix.spr_center(c, art, first_heart + Vector2(k * Vitals.STEP, 21 + bob), 2, clampi(halves - 2 * k, 0, 2))
+	Needs.draw(self, c, first_heart + Vector2(0, 42), Vitals.STEP)
 
 
 func draw_hud(c: CanvasItem) -> void:
 	Needs.screen(self)
 	Pain.screen(self)
+	if mode == "play" and streets.place == "street":
+		Vitals.shades(c)
 	if mode in ["play", "lair"] and jail == null and scene == null:
 		Frost.draw(self, c)
 	if mode == "play" and streets.place != "street":
@@ -7984,25 +7986,18 @@ func draw_hud(c: CanvasItem) -> void:
 		if _is_day():
 			under = "Ярмарка Сиаб" if district == 0 else ("Дневная улица" if town == null else under)
 		Frame.title(c, String(intro["name"]), under, TitleScreen.MOSAIC, f, 3.2 - title_t, 3.2)
-	draw_vitals(c, Vector2(42, 32))
-	Skills.draw_hud(c, Vector2(26, 640), 196.0)
-	if Suits.KINDS.has(worn.body):
-		var x := 38+maxf(118,24*hero.max_hp+14)+(34.0 if Needs.skin else 0.0)
-		Frame.panel(c,Rect2(x,16,49,54),1,false)
-		Pix.spr_center(c,("cl_"+dress.coat if worn.body=="uniform" else "c_"+worn.body),Vector2(x+24,39),2)
-		var ready: float = 1.0-hero.armor_cd/Suits.plate(self) if Suits.plate(self)>0.0 else 1.0-hero.roll_cd/0.5
-		var firm:=Suits.life(worn.body)
-		Frame.bar(c,Rect2(x+5,59,39,4),clampf(ready,0,1) if firm>0.0 else 0.0,Color("6fe4d2"))
-		if firm<1.0:      # побитая броня: сколько ещё прослужит
-			Frame.bar(c,Rect2(x+5,20,39,3),firm,Color("6fd08a") if firm>0.5 else (Color("eabf5a") if firm>0.22 else Color("f06954")))
-	Pix.spr_center(c, "coin", Vector2(48, 102), 3)
-	_ink(c, f, Vector2(66, 110), "%d" % hero.coins, HORIZONTAL_ALIGNMENT_LEFT, 72.0, 22, Color("f4d03f"))
-	Dishes.draw(self, c, Vector2(152, 100))
+	Vitals.medal(self, c)
+	draw_vitals(c, Vitals.FIRST)
+	Vitals.coat(self, c)
+	Pix.spr_center(c, "coin", Vitals.COINS, 2)
+	_ink(c, f, Vitals.COINS + Vector2(14, 6), "%d" % hero.coins, HORIZONTAL_ALIGNMENT_LEFT, 72.0, 17, Color("f4d03f"))
+	Dishes.draw(self, c, Vector2(maxf(116.0, 76.0 + f.get_string_size(str(hero.coins), HORIZONTAL_ALIGNMENT_LEFT, -1, 17).x), 98))
 	var dtx: Dictionary = DTEXT[DISTRICTS[district]]
 	if hero.key or town != null and trophies > 0:
 		# цель у вора: золотой ключик вместо длинной надписи
 		var kp := Vector2(46, 137)
-		Frame.panel(c, Rect2(24, 127, 66, 28), 1.0, false)
+		c.draw_circle(kp, 10.0, Color(0.07, 0.05, 0.05, 0.85))
+		c.draw_rect(Rect2(kp.x + 4, kp.y - 4, 29, 13), Color(0.07, 0.05, 0.05, 0.85))
 		c.draw_circle(kp, 8.0, Color("f4d03f"))
 		c.draw_circle(kp, 3.0, Color("2a2438"))
 		c.draw_rect(Rect2(kp.x + 6, kp.y - 2, 24, 5), Color("f4d03f"))
@@ -8017,13 +8012,16 @@ func draw_hud(c: CanvasItem) -> void:
 	var stext: String = Seasons.NAMES[season()] + ("" if air.strength < 0.3 or houses.on or lvl.key == "deep" else ", " + String(air.NAMES[air.kind]).to_lower())
 	if Fest.title(self) != "":
 		stext = Seasons.NAMES[season()] + ", " + Fest.title(self)
-	var pw := _clock_width(f, dname, stext, ctext)
-	Frame.panel(c, Rect2(1264.0 - pw, 12, pw, 62))
-	c.draw_string(f, Vector2(0, 34), dname, HORIZONTAL_ALIGNMENT_RIGHT, 1250.0, 18, Color("f1ddb2"))
-	c.draw_string(f, Vector2(1278.0 - pw, 62), stext, HORIZONTAL_ALIGNMENT_LEFT, -1, 14, [Color("f7c9d6"), Color("cfe39a"), Color("f0b45a"), Color("cfe0f5")][season()])
-	_draw_sun_icon(c, Vector2(1250.0 - f.get_string_size(ctext, HORIZONTAL_ALIGNMENT_LEFT, -1, 15).x - 28.0, 57))
-	c.draw_string(f, Vector2(0, 63), ctext, HORIZONTAL_ALIGNMENT_RIGHT, 1250.0, 15, Color("ffe08a"))
-	var ry := 94.0
+	# без плашки: место крупно, под ним время года и часы
+	_ink(c, f, Vector2(0, 34), dname, HORIZONTAL_ALIGNMENT_RIGHT, 1250.0, 19, Color("f6e6c4"))
+	_ink(c, f, Vector2(0, 58), ctext, HORIZONTAL_ALIGNMENT_RIGHT, 1250.0, 15, Color("ffe08a"))
+	var cw := f.get_string_size(ctext, HORIZONTAL_ALIGNMENT_LEFT, -1, 15).x
+	c.draw_set_transform(Vector2(1250.0 - cw - 16.0, 53), 0.0, Vector2(0.62, 0.62))
+	c.draw_circle(Vector2.ZERO, 19.0 if _clock_is_day() else 14.0, Color(0.07, 0.05, 0.05, 0.45))
+	_draw_sun_icon(c, Vector2.ZERO)
+	c.draw_set_transform(Vector2.ZERO)
+	_ink(c, f, Vector2(0, 58), stext, HORIZONTAL_ALIGNMENT_RIGHT, 1250.0 - cw - 34.0, 14, [Color("f7c9d6"), Color("cfe39a"), Color("f0b45a"), Color("cfe0f5")][season()])
+	var ry := 82.0
 	if wanted:
 		_ink(c, f, Vector2(0, ry), "Тебя ищут!", HORIZONTAL_ALIGNMENT_RIGHT, 1250.0, 16, Color("ff6a5a"))
 		ry += 20.0
@@ -8072,13 +8070,7 @@ func draw_hud(c: CanvasItem) -> void:
 		_draw_blade_card(c)
 	# заметность: свет и шум
 	var light := _light_at(hero.pos)
-	Frame.panel(c, Rect2(24, 650, 224, 56))
-	Frame.icon(c, Frame.LAMP, Vector2(34, 657))
-	Frame.icon(c, Frame.EAR, Vector2(34, 682))
-	c.draw_string(f, Vector2(56, 671), "Свет", HORIZONTAL_ALIGNMENT_LEFT, -1, 13, Color("f1ddb2"))
-	Frame.bar(c, Rect2(96, 661, 140, 9), light, Color("f0bd45"))
-	c.draw_string(f, Vector2(56, 696), "Шум", HORIZONTAL_ALIGNMENT_LEFT, -1, 13, Color("f1ddb2"))
-	Frame.bar(c, Rect2(96, 686, 140, 9), noise_vis, Color("e8704a"))
+	Vitals.senses(self, c, light, noise_vis)
 	# тревога
 	var chasing := 0
 	for e: Enemy in enemies:
@@ -8409,22 +8401,25 @@ func _draw_lair_hud(c: CanvasItem) -> void:
 	var f := ThemeDB.fallback_font
 	if scene != null:
 		return
-	Frame.panel(c, Rect2(24, 18, 214, 68))
-	Pix.spr_center(c, "coin", Vector2(50, 40), 3)
-	c.draw_string(f, Vector2(68, 48), "%d / %d" % [bank, _bank_cap()], HORIZONTAL_ALIGNMENT_LEFT, 164.0, 20, Color("f4d03f"))
-	Talents.star(c, Vector2(194, 67), 7.0)
-	c.draw_string(f, Vector2(207, 73), str(Talents.points), HORIZONTAL_ALIGNMENT_LEFT, 28.0, 17, Talents.TINT)
-	Skills.draw_hud(c, Vector2(26, 89), 186.0)
-	_draw_sun_icon(c, Vector2(50, 66))
-	c.draw_string(f, Vector2(76, 72), "день %d, %s" % [day_n, _clock_text()], HORIZONTAL_ALIGNMENT_LEFT, 150.0, 14, Color(1, 1, 1, 0.75))
+	Vitals.medal(self, c)
+	Pix.spr_center(c, "coin", Vector2(106, 34), 2)
+	_ink(c, f, Vector2(120, 41), "%d / %d" % [bank, _bank_cap()], HORIZONTAL_ALIGNMENT_LEFT, 180.0, 18, Color("f4d03f"))
+	c.draw_set_transform(Vector2(106, 61), 0.0, Vector2(0.62, 0.62))
+	_draw_sun_icon(c, Vector2.ZERO)
+	c.draw_set_transform(Vector2.ZERO)
+	var dayl := "день %d, %s" % [day_n, _clock_text()]
+	_ink(c, f, Vector2(120, 66), dayl, HORIZONTAL_ALIGNMENT_LEFT, -1.0, 14, Color("f6e6c4"))
+	if Talents.points > 0:      # есть что потратить
+		var sx := 134.0 + f.get_string_size(dayl, HORIZONTAL_ALIGNMENT_LEFT, -1, 14).x
+		Talents.star(c, Vector2(sx, 61), 7.0)
+		_ink(c, f, Vector2(sx + 11, 67), str(Talents.points), HORIZONTAL_ALIGNMENT_LEFT, 28.0, 15, Talents.TINT)
 	if net.den.on(self):
 		Frame.panel(c, Rect2(24, 102, 214, 34))
 		c.draw_string(f, Vector2(38, 125), "твой кошелёк: %d" % own_purse, HORIZONTAL_ALIGNMENT_LEFT, 190.0, 17, Color("f4d03f"))
 	if jail == null and inspect == null and not foreign and not Yard.building and Talk.on == null:
 		var hint: String = Opt.say("B  строить     B держать у вещи  переставить" + ("     E у стены  копать" if Yard.Burrow.untouched() else ""))
 		var hw := f.get_string_size(hint, HORIZONTAL_ALIGNMENT_LEFT, -1, 15).x
-		Frame.panel(c, Rect2(1256.0 - hw - 28.0, 18, hw + 28.0, 32))
-		c.draw_string(f, Vector2(1256.0 - hw - 14.0, 39), hint, HORIZONTAL_ALIGNMENT_LEFT, -1, 15, Color("ffe9a0"))
+		_ink(c, f, Vector2(1250.0 - hw, 34), hint, HORIZONTAL_ALIGNMENT_LEFT, -1.0, 15, Color("ffe9a0"))
 	if inspect == null:
 		Yard.draw_hud(self, c, f)
 		Talk.draw(self, c, f)
@@ -10739,12 +10734,6 @@ func _sleep() -> void:
 
 
 # ширина рамки часов: название района сверху, под ним время года, светило и часы — и никто никого не задевает
-func _clock_width(f: Font, dname: String, stext: String, ctext: String) -> float:
-	var name_w := f.get_string_size(dname, HORIZONTAL_ALIGNMENT_LEFT, -1, 18).x
-	var row := f.get_string_size(stext, HORIZONTAL_ALIGNMENT_LEFT, -1, 14).x + f.get_string_size(ctext, HORIZONTAL_ALIGNMENT_LEFT, -1, 15).x
-	return ceilf(maxf(name_w + 34.0, row + 84.0))
-
-
 func _draw_sun_icon(c: CanvasItem, at: Vector2) -> void:
 	if _clock_is_day():
 		c.draw_circle(at, 10.0, Color("f2c230"))
@@ -11751,8 +11740,14 @@ func _spr_rig_on(c: CanvasItem, style: String, face: float, anim: String, frame:
 const ILLUMINATED_STORIES := {"prologue":"b77358","school_done":"c49b62","fence_intro":"c49b62","seal":"77b0ae","friend":"91ac84","letter_bazaar":"d2a460","letter_registan":"7da7b7","letter_mahalla":"af9171","letter_shahizinda":"b99bb0","maid":"bea0b3","betrayal":"b97567","palace":"83aca5","end_road":"8ba1bd"}
 
 const Portrait := preload("res://portrait.gd")
+const Vitals := preload("res://vitals.gd")      # лицо, сердца, полоски на экране
 func _portrait_who(speaker: String) -> String:
-	return Portrait.WHO.get(speaker, _hero_style().trim_suffix("_lamellar").trim_suffix("_leather"))
+	if Portrait.WHO.has(speaker):
+		return Portrait.WHO[speaker]
+	var style := _hero_style().trim_suffix("_torch")
+	for id in Suits.LIFE:      # броня лица не меняет
+		style = style.replace("_" + id, "")
+	return style if "@" in style or Portrait.LOOK.has(style) else "hero"
 
 
 # портрет говорящего: моргает раз в несколько секунд

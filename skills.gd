@@ -364,11 +364,3 @@ static func strip(c, r: Rect2, cuts := 10) -> void:
 	c.draw_rect(Rect2(r.position, Vector2(w, maxf(1.0, r.size.y * 0.3))), Color(1, 1, 1, 0.3))
 	for k in range(1, cuts):
 		c.draw_rect(Rect2(r.position + Vector2(r.size.x * k / cuts, 0), Vector2(1, r.size.y)), Color("0a1216"))
-
-
-# в игре: полоска и число под сердцами
-static func draw_hud(c, at_pos: Vector2, width: float) -> void:
-	strip(c, Rect2(at_pos, Vector2(width, 5)))
-	var f: Font = ThemeDB.fallback_font
-	for q in [[Vector2(1, 1), Color("0a1216")], [Vector2.ZERO, GREEN]]:
-		c.draw_string(f, at_pos + Vector2(width + 7, 8) + q[0], str(level), HORIZONTAL_ALIGNMENT_LEFT, -1, 14, q[1])

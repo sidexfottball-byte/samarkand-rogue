@@ -231,17 +231,13 @@ static func slept(g) -> bool:
 
 # ---------- вид ----------
 
-static func bar(c: CanvasItem, f: Font, at: Vector2, t: float) -> void:
+static func bar(c: CanvasItem, y: float, t: float) -> void:
+	var V = load("res://vitals.gd")
 	var low := warm < COLD
 	var col := Color("f08a3c") if not low else (Color("8cc4f0") if warm >= BITTER or int(t * 4.0) % 2 == 0 else Color("e8f6ff"))
-	_mark(c, at + Vector2(16, 15), low)
-	c.draw_string(f, at + Vector2(32, 20), "Тепло", HORIZONTAL_ALIGNMENT_LEFT, -1, 13, Color("f1ddb2"))
-	var box := Rect2(at + Vector2(80, 11), Vector2(132, 9))
-	c.draw_rect(box.grow(1.5), Color("120e1a"))
-	c.draw_rect(box, Color("352c40"))
-	c.draw_rect(Rect2(box.position, Vector2(box.size.x * warm / 100.0, box.size.y)), col)
-	c.draw_rect(Rect2(box.position, Vector2(box.size.x * warm / 100.0, 3)), col.lightened(0.3))
-	c.draw_rect(Rect2(box.position.x + box.size.x * COLD / 100.0, box.position.y - 2, 1.5, 13), Color(1, 1, 1, 0.45))
+	_mark(c, Vector2(34, y), low)
+	V.row(c, y, "Тепло", warm / 100.0, col)
+	c.draw_rect(Rect2(98 + 84 * COLD / 100.0, y - 5, 1.5, 11), Color(1, 1, 1, 0.55))
 
 
 # огонёк или снежинка
@@ -267,9 +263,9 @@ static func draw(g, c: CanvasItem) -> void:
 	if g.hero.dead or g.Yard.building:
 		return
 	var f := ThemeDB.fallback_font
-	var at := Vector2(24, 600) if g.mode != "lair" else Vector2(24, 675)
-	g.Frame.panel(c, Rect2(at.x, at.y, 224, 31), 1.0, false)
-	bar(c, f, at, g.time)
+	var V = load("res://vitals.gd")
+	var y: float = V.ROW["warm"] if g.mode != "lair" else V.ROW["light"]
+	bar(c, y, g.time)
 	var s := ""
 	if g.mode == "lair":
 		s = "В комнате %s: %d" % [word(room), int(room)]
@@ -280,9 +276,7 @@ static func draw(g, c: CanvasItem) -> void:
 	elif warm < COLD:
 		s = "Мёрзнешь: к огню, в дом или поешь горячего"
 	if s != "":
-		var w := f.get_string_size(s, HORIZONTAL_ALIGNMENT_LEFT, -1, 14).x
-		g.Frame.panel(c, Rect2(at.x + 230, at.y, w + 24, 31), 1.0, false)
-		c.draw_string(f, at + Vector2(242, 21), s, HORIZONTAL_ALIGNMENT_LEFT, -1, 14, Color("ffd9a0") if near > 0.0 or g.mode == "lair" and room >= 55.0 else Color("cfe8ff"))
+		V.text(c, Vector2(26, y - 14), s, 14, Color("ffd9a0") if near > 0.0 or g.mode == "lair" and room >= 55.0 else Color("cfe8ff"))
 
 
 static func _bake() -> ImageTexture:

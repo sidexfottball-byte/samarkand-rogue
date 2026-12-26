@@ -1,0 +1,139 @@
+extends RefCounted
+# Экран без лишних плашек: лицо вора в кольце опыта, рядом сердца, еда и вода, внизу слева тонкие полоски без рамок.
+# То, что сейчас ни о чём не говорит, не показываем: шум в тишине, тепло вне зимы, целую броню.
+const Pix := preload("res://pix.gd")
+const Frame := preload("res://frame.gd")
+const Portrait := preload("res://portrait.gd")
+const Skills := preload("res://skills.gd")
+
+const FACE := Vector2(52, 50)       # середина лица
+const R := 27.0
+const FIRST := Vector2(104, 28)     # первое сердце
+const STEP := 20                    # между сердцами
+const COINS := Vector2(38, 104)
+const ROW := {"warm": 662.0, "light": 682.0, "noise": 702.0}      # у каждой полоски своё место, чтобы не прыгали
+const INK := Color(0.07, 0.05, 0.05, 0.85)
+const NOTE := Color("f6e6c4")
+
+static var _pics := {}
+static var _soft: GradientTexture2D
+static var _quiet := 0.0            # сколько ещё показывать шум после тишины
+static var _seen := 0.0
+
+
+# мягкая тень в углу вместо плашки: буквы видны и на снегу, и на кирпиче
+static func shade(c: CanvasItem, at: Vector2, half: Vector2, a := 0.5) -> void:
+	if _soft == null:
+		var gr := Gradient.new()
+		gr.colors = PackedColorArray([Color(0.06, 0.04, 0.06, 1), Color(0.06, 0.04, 0.06, 0.75), Color(0.06, 0.04, 0.06, 0)])
+		gr.offsets = PackedFloat32Array([0.0, 0.45, 1.0])
+		_soft = GradientTexture2D.new()
+		_soft.gradient = gr
+		_soft.width = 128
+		_soft.height = 128
+		_soft.fill = GradientTexture2D.FILL_RADIAL
+		_soft.fill_from = Vector2(0.5, 0.5)
+		_soft.fill_to = Vector2(1.0, 0.5)
+	c.draw_texture_rect(_soft, Rect2(at - half, half * 2.0), false, Color(1, 1, 1, a))
+
+
+static func shades(c: CanvasItem) -> void:
+	shade(c, FACE + Vector2(20, 0), Vector2(260, 120), 0.45)
+	shade(c, Vector2(1230, 40), Vector2(260, 120), 0.5)
+	shade(c, Vector2(60, 690), Vector2(210, 80), 0.4)
+
+
+static func text(c: CanvasItem, at: Vector2, s: String, size: int, col := NOTE, side := HORIZONTAL_ALIGNMENT_LEFT, w := -1.0) -> void:
+	var f := ThemeDB.fallback_font
+	c.draw_string_outline(f, at, s, side, w, size, 5, INK)
+	c.draw_string(f, at, s, side, w, size, col)
+
+
+static func face(who: String, mood: String, blink: bool) -> Texture2D:
+	var key := "%s:%s:%s" % [who, mood, blink]
+	if not _pics.has(key):
+		var im: Image = Portrait.make(who, mood, blink).get_region(Rect2i(33, 22, 84, 84))
+		im.convert(Image.FORMAT_RGBA8)
+		im.resize(54, 54, Image.INTERPOLATE_LANCZOS)
+		for y in 54:
+			for x in 54:
+				if Vector2(x - 26.5, y - 26.5).length() > 26.5:
+					im.set_pixel(x, y, Color(0, 0, 0, 0))
+		if _pics.size() > 24:
+			_pics.clear()
+		_pics[key] = ImageTexture.create_from_image(im)
+	return _pics[key]
+
+
+# лицо, вокруг кольцо опыта, на краю уровень
+static func medal(g, c: CanvasItem, o := FACE) -> void:
+	c.draw_circle(o, R + 7.0, Color("140f18"))
+	c.draw_circle(o, R + 1.0, Color("2f5560"))
+	c.draw_texture_rect(face(g._portrait_who(""), "calm", false), Rect2(o - Vector2(27, 27), Vector2(54, 54)), false)
+	c.draw_arc(o, R + 4.0, 0.0, TAU, 64, Color("5a4632"), 4.0, true)
+	var k := clampf(float(Skills.xp) / Skills.cost(Skills.level), 0.0, 1.0)
+	if k > 0.0:
+		c.draw_arc(o, R + 4.0, -PI / 2.0, -PI / 2.0 + TAU * k, 64, Color("7fd06a").lerp(Color.WHITE, clampf(Skills.flash, 0.0, 1.0) * 0.6), 4.0, true)
+	c.draw_arc(o, R + 1.5, 0.0, TAU, 64, Color("e2b765"), 1.5, true)
+	var b := o + Vector2(23, 23)
+	c.draw_circle(b, 11.0, Color("140f18"))
+	c.draw_circle(b, 9.5, Color("e2b765"))
+	c.draw_circle(b, 8.0, Color("3a2a26"))
+	var n := str(Skills.level)
+	c.draw_string(ThemeDB.fallback_font, b + Vector2(-12, 5), n, HORIZONTAL_ALIGNMENT_CENTER, 24.0, 13 if n.length() < 3 else 10, Color("ffedc5"))
+
+
+# броня: только когда побита или ещё не отошла от удара
+static func coat(g, c: CanvasItem) -> void:
+	if not g.Suits.KINDS.has(g.worn.body):
+		return
+	var firm: float = g.Suits.life(g.worn.body)
+	var plate: float = g.Suits.plate(g)
+	var ready: float = clampf(1.0 - g.hero.armor_cd / plate, 0.0, 1.0) if plate > 0.0 else 1.0
+	if firm >= 0.5 and ready >= 1.0:
+		return
+	var at := FIRST + Vector2(g.hero.max_hp * STEP + 14 + (30 if g.Needs.skin else 0), 14)
+	Pix.spr_center(c, "cl_" + g.dress.coat if g.worn.body == "uniform" else "c_" + g.worn.body, at, 2)
+	if ready < 1.0 and firm > 0.0:
+		rail(c, Rect2(at.x - 15, at.y + 20, 30, 4), ready, Color("6fe4d2"))
+	if firm < 0.5:
+		rail(c, Rect2(at.x - 15, at.y + 27, 30, 4), firm, Color("eabf5a") if firm > 0.22 else Color("f06954"))
+
+
+static func rail(c: CanvasItem, r: Rect2, k: float, col: Color, a := 1.0) -> void:
+	var h := r.size.y / 2.0
+	_pill(c, r.grow(1.5), Color(0.07, 0.05, 0.07, 0.9 * a))
+	_pill(c, r, Color(0.24, 0.2, 0.26, a))
+	var w := r.size.x * clampf(k, 0.0, 1.0)
+	if w >= r.size.y * 0.5:
+		_pill(c, Rect2(r.position, Vector2(maxf(w, r.size.y), r.size.y)), Color(col, a))
+		c.draw_rect(Rect2(r.position + Vector2(h, 1), Vector2(maxf(0.0, w - h * 2.0), 1.5)), Color(col.lightened(0.45), a))
+
+
+static func _pill(c: CanvasItem, r: Rect2, col: Color) -> void:
+	var h := r.size.y / 2.0
+	c.draw_rect(Rect2(r.position + Vector2(h, 0), Vector2(maxf(0.0, r.size.x - r.size.y), r.size.y)), col)
+	c.draw_circle(r.position + Vector2(h, h), h, col)
+	c.draw_circle(Vector2(r.end.x - h, r.position.y + h), h, col)
+
+
+static func row(c: CanvasItem, y: float, name_: String, k: float, col: Color, a := 1.0) -> void:
+	var f := ThemeDB.fallback_font
+	c.draw_string_outline(f, Vector2(48, y + 5), name_, HORIZONTAL_ALIGNMENT_LEFT, -1, 14, 5, Color(INK, INK.a * a))
+	c.draw_string(f, Vector2(48, y + 5), name_, HORIZONTAL_ALIGNMENT_LEFT, -1, 14, Color(NOTE, a))
+	rail(c, Rect2(98, y - 3, 84, 7), k, col, a)
+
+
+# внизу слева: свет всегда, шум, пока слышно
+static func senses(g, c: CanvasItem, light: float, noise: float) -> void:
+	Frame.icon(c, Frame.LAMP, Vector2(26, ROW["light"] - 8))
+	row(c, ROW["light"], "Свет", light, Color("f0bd45"))
+	var dt := clampf(g.time - _seen, 0.0, 0.1)
+	_seen = g.time
+	_quiet = 1.5 if noise > 0.03 else maxf(0.0, _quiet - dt)
+	if _quiet > 0.0:
+		var a := clampf(_quiet / 0.6, 0.0, 1.0)
+		c.draw_set_transform(Vector2.ZERO)
+		if a >= 1.0:
+			Frame.icon(c, Frame.EAR, Vector2(26, ROW["noise"] - 8))
+		row(c, ROW["noise"], "Шум", noise, Color("e8704a"), a)

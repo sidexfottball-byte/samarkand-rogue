@@ -31,10 +31,10 @@ static func hud(g, c: CanvasItem, y: float) -> void:
 	if n == 0:
 		return
 	var at := Vector2(40, y + 14)
-	c.draw_rect(Rect2(at - Vector2(13, 11), Vector2(44, 22)), Color(0.07, 0.06, 0.11, 0.6))
 	for k in 2:
 		var w := 7.0 - k * 3.0
 		c.draw_colored_polygon(PackedVector2Array([at + Vector2(0, -w), at + Vector2(w, 0), at + Vector2(0, w), at + Vector2(-w, 0)]), Color("e6b048", 0.85) if k == 0 else Color("2a1a30"))
+	c.draw_string_outline(ThemeDB.fallback_font, at + Vector2(12, 5), str(n), HORIZONTAL_ALIGNMENT_LEFT, -1, 14, 5, Color(0.07, 0.05, 0.05, 0.85))
 	c.draw_string(ThemeDB.fallback_font, at + Vector2(12, 5), str(n), HORIZONTAL_ALIGNMENT_LEFT, -1, 14, Color("fff3d8", 0.85))
 
 

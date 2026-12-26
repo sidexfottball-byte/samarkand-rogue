@@ -190,16 +190,16 @@ static func _dots(c: CanvasItem, art: Array, at: Vector2, k: float, inks: Dictio
 	c.draw_texture_rect(_pics[key], Rect2(at, Vector2(w, art.size()) * k), false)
 
 
-static func draw(g, c: CanvasItem, first: Vector2) -> void:
+static func draw(g, c: CanvasItem, first: Vector2, step := 24) -> void:
 	var n: int = g.hero.max_hp
 	var halves := clampi(ceili(water * n * 2 / 100.0), 0, n * 2)
 	var low := water < DRY
 	var inks := {"#": "1a1626", "o": "e08a5a" if low else "4aa8d8", "w": "ffd8b0" if low else "c8f0ff"}
 	for k in n:
 		var bob := roundf(sin(g.time * 5.0 + k) * 1.5) if low else 0.0
-		_dots(c, DROP, first + Vector2(k * 24 - 7, -9 + bob), 2.0, inks, clampi(halves - 2 * k, 0, 2) * 0.5 + (0.08 if halves - 2 * k == 1 else 0.0))
+		_dots(c, DROP, first + Vector2(k * step - 7, -9 + bob), 2.0, inks, clampi(halves - 2 * k, 0, 2) * 0.5 + (0.08 if halves - 2 * k == 1 else 0.0))
 	if skin:
-		var at := first + Vector2(n * 24 - 4, -11)
+		var at := first + Vector2(n * step - 4, -11)
 		_dots(c, BAG, at, 2.0, INK)
 		for k in SIPS:
 			c.draw_rect(Rect2(at.x + 21, at.y + 15 - k * 5, 8, 4), Color("1a1626"))

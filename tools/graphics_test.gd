@@ -49,13 +49,15 @@ static func run(g) -> Array:
 			for e: Vector2 in g.streets.doors + g.streets.ladders:
 				if absf(e.x - at.x) < 62.0 and absf(e.y - at.y) < 150.0: bad.append("tree_door_%d" % di)
 		if g.lvl.floor_im != null: bad.append("carpet_%d" % di)
-	# часы: время года не задевает солнце при любом районе и часе
-	var font: Font = ThemeDB.fallback_font
-	for season: String in preload("res://seasons.gd").NAMES:
-		for dname in ["Базар  1/2", "Махалля", "Дворец эмира"]:
-			var left: float = 1278.0 - g._clock_width(font, dname, season, "00:00") + font.get_string_size(season, HORIZONTAL_ALIGNMENT_LEFT, -1, 14).x
-			var sun: float = 1250.0 - font.get_string_size("00:00", HORIZONTAL_ALIGNMENT_LEFT, -1, 15).x - 46.0
-			if left + 4.0 > sun: bad.append("clock_" + season)
+	# лицо вора на экране: в любой броне это он, а не чужой горожанин
+	var wore: String = g.worn.body
+	for id: String in g.Suits.LIFE:
+		g.worn.body = id
+		var who: String = g._portrait_who("")
+		if not (who == "hero" or who.begins_with("hero@") or who.begins_with("hero_")): bad.append("face_%s_%s" % [id, who])
+		for part: String in g.Suits.LIFE:
+			if "_" + part in who: bad.append("face_" + who)
+	g.worn.body = wore
 	# годы, портреты, камера
 	var S = preload("res://seasons.gd")
 	if [S.of_day(1), S.of_day(4), S.of_day(5), S.of_day(11), S.of_day(15), S.of_day(21)] != [0, 0, 1, 2, 3, 0]: bad.append("season")
