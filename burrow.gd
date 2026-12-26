@@ -4,16 +4,17 @@ extends RefCounted
 # только разделы другие: кухня, кузница, стойки, загон, мебель. Что делают вещи, решает stead.gd, склад один на всё.
 const B := preload("res://blocks.gd")
 const Art := preload("res://burrow_art.gd")
+const Furnish := preload("res://furnish.gd")
+const Rooms := preload("res://rooms.gd")
 const TS := 48.0
 const ORG := Vector2i(1, 2)                   # где на карте логова клетка 0,0
 const ROOM := Rect2i(0, 0, 11, 7)             # комната, с которой всё началось
-const RANGE := Rect2i(-12, -8, 35, 25)        # дальше скала
+const RANGE := Rect2i(-12, -8, 35, 36)        # дальше скала
 const PIPE := Rect2i(4, -8, 5, 8)             # над туннелем не копают: обвалится
 const REACH := 66.0
 const BEAT := 0.3                             # пауза между ударами
 const NONE := Vector2i(999, 999)
-const TABS := [["Хозяйство", ["horn", "anvil", "kazan", "tandir", "larder", "trough", "trophy"]], ["Дом", ["rack", "armor", "mirror", "master", "stone", "jug", "gifts", "tahta", "kovyor", "dastarkhan", "sunduk"]],
-	["Мебель", ["divan", "divan_blue", "plant", "lantern", "lamp", "cushion", "urn", "bench", "pot"]], ["Стены", ["clay_wall", "wood_wall", "brick_wall", "stone_wall", "door"]], ["Пол", ["planks", "tiles", "rug"]]]
+const TABS := Furnish.TABS
 const WORK := ["horn", "anvil", "kazan", "tandir", "larder", "trough", "trophy", "rack", "armor", "mirror", "master", "stone", "jug", "gifts"]      # переезжает со двора
 
 static var lot := blank()
@@ -41,10 +42,11 @@ static var lamps: Array = []
 static var faces: Array = []
 static var rims: Array = []
 static var area := Rect2()
+static var carpets: Array = []      # [вид, клетки, своя клетка]
 
 
 static func blank() -> Dictionary:
-	return {"id": "lair", "cell": "home", "own": "", "land": [], "dug": {}, "blocks": {}, "floors": {}, "beds": {}, "boxes": {}, "dog": 0}
+	return {"id": "lair", "cell": "home", "own": "", "land": [], "dug": {}, "blocks": {}, "floors": {}, "beds": {}, "boxes": {}, "spots": {}, "off": {}, "rooms": [], "dog": 0}
 
 
 static func fresh() -> void:
@@ -58,7 +60,8 @@ static func fresh() -> void:
 
 
 static func data() -> Dictionary:
-	return {"dug": lot["dug"].keys(), "blocks": lot["blocks"], "floors": lot["floors"], "boxes": lot.get("boxes", {}), "ready": ready, "halls": halls}
+	load("res://annex.gd").flush()
+	return {"dug": lot["dug"].keys(), "blocks": lot["blocks"], "floors": lot["floors"], "boxes": lot.get("boxes", {}), "spots": lot.get("spots", {}), "off": lot.get("off", {}).keys(), "rooms": lot.get("rooms", []), "ready": ready, "halls": halls}
 
 
 # из сохранения или из письма друга: битое отбрасываем
@@ -73,16 +76,22 @@ static func restore(d) -> void:
 			var c := cell(str(k))
 			if RANGE.has_point(c) and not ROOM.has_point(c) and not PIPE.has_point(c):
 				lot["dug"][key(c)] = true
+	lot["rooms"] = Rooms.clean(d.get("rooms"))
+	lot["spots"] = Furnish.clean_spots(d.get("spots"))
 	if d.get("blocks") is Dictionary:
 		for k in d["blocks"]:
 			var b = d["blocks"][k]
 			var c := cell(str(k))
-			if b is Array and b.size() == 2 and b[0] is String and B.LIST.has(str(b[0])) and open(c) and not kept(c):
+			if b is Array and b.size() == 2 and b[0] is String and B.LIST.has(str(b[0])) and (Furnish.hang_ok(c) if B.LIST[str(b[0])].has("hang") else open(c) and not kept(c)):
 				lot["blocks"][key(c)] = [str(b[0]), int(B.LIST[str(b[0])]["hp"])]
 	if d.get("floors") is Dictionary:
 		for k in d["floors"]:
 			if B.FLOORS.has(str(d["floors"][k])) and open(cell(str(k))):
 				lot["floors"][key(cell(str(k)))] = str(d["floors"][k])
+	if d.get("off") is Array:
+		for k in d["off"]:
+			if lot["blocks"].has(str(k)):
+				lot["off"][str(k)] = true
 	lot["boxes"] = load("res://coffer.gd").clean(d.get("boxes"), lot["blocks"])
 	rebuild()
 
@@ -179,11 +188,13 @@ static func open(c: Vector2i) -> bool:
 
 # клетки, где уже стоят туннель, сундучок, чучело и тайник под ковром
 static func kept(c: Vector2i) -> bool:
-	return Rect2i(5, 0, 2, 3).has_point(c) or Rect2i(7, 2, 3, 1).has_point(c) or c == Vector2i(9, 5) or Rect2i(2, 3, 3, 2).has_point(c) or c == Vector2i(5, 5)
+	return Furnish.TUNNEL.has_point(c) or Furnish.fixed_at(c) != ""
 
 
 static func fits(g, q: Array) -> bool:
 	var c: Vector2i = q[1]
+	if not q[2] and B.LIST[q[0]].has("hang"):
+		return Furnish.hang_ok(c) and not lot["blocks"].has(key(c))
 	if not open(c):
 		return false
 	if q[2]:
@@ -219,6 +230,7 @@ static func rebuild() -> void:
 	things = []
 	solids = []
 	lamps = []
+	carpets = []
 	for k in lot["blocks"]:
 		var id: String = lot["blocks"][k][0]
 		var d: Dictionary = B.LIST[id]
@@ -226,8 +238,15 @@ static func rebuild() -> void:
 		things.append({"kind": "block", "block": k, "id": id, "pos": p})
 		if d.get("solid", false):
 			solids.append(box(cell(k)) if d.get("wall", false) else Rect2(box(cell(k)).position + Vector2(4, 14), Vector2(40, 32)))
-		if id in ["horn", "kazan", "tandir", "lamp", "lantern"]:
-			lamps.append(Vector4(p.x, p.y - 26.0, 330.0 if id in ["lamp", "lantern"] else 240.0, 0.8))
+		if (id in ["horn", "kazan", "tandir", "lamp", "lantern"] or d.has("light")) and not lot.get("off", {}).has(k):
+			lamps.append(Vector4(p.x, p.y - 26.0, 240.0 if id in ["horn", "kazan", "tandir"] else 330.0, 0.8))
+		var wide: Array = Furnish.size_of(id)
+		if not wide.is_empty():
+			carpets.append([id, Furnish.spread(cell(k), wide), cell(k)])
+	things.append_array(Rooms.things())
+	for r in Rooms.near() if halls else []:      # у заколоченного лаза чуть светлее: его видно издалека
+		var way: Vector2 = box(r["way"].position).position
+		lamps.append(Vector4(way.x + 48.0, way.y, 190.0, 0.7))
 	faces = []
 	rims = []
 	area = Rect2(box(Vector2i.ZERO).position, Vector2(ROOM.size) * TS)
@@ -250,7 +269,7 @@ static func untouched() -> bool:
 		for list in HALLS.values():
 			for r: Rect2i in list:
 				n += r.get_area()
-	return lot["dug"].size() <= n
+	return lot["dug"].size() <= n + Rooms.cells()
 
 
 static func hard(c: Vector2i) -> int:
@@ -320,16 +339,25 @@ static func strike(g, c: Vector2i) -> void:
 
 static func dig(g, c: Vector2i) -> void:
 	cracks.erase(key(c))
+	unhang(g, key(c))
 	lot["dug"][key(c)] = true
 	rebuild()
 	var rock := hash(key(c)) % 2 == 0
-	g.Yard.gain(g, "clay", 2)
+	g.Pouch.pick(g, "clay", 2)
 	if rock:
-		g.Yard.gain(g, "stone", 1)
+		g.Pouch.pick(g, "stone", 1)
 	g._sfx("crash", null, -8.0)
 	_spray(box(c).get_center(), 14)
 	g.den.pop("+2 глина" + ("  +1 камень" if rock else ""), g.den.pos + Vector2(0, -100))
 	dirty = 2.0
+
+
+# стену сносят: то, что на ней висело, уходит в запас
+static func unhang(g, k: String) -> void:
+	if lot["blocks"].has(k):
+		var id: String = lot["blocks"][k][0]
+		g.Yard.crates[id] = mini(99, int(g.Yard.crates.get(id, 0)) + 1)
+		lot["blocks"].erase(k)
 
 
 static func _spray(p: Vector2, n: int) -> void:
@@ -368,20 +396,32 @@ static func draw_ground(g, c: CanvasItem) -> void:
 		if view.has_point(box(q).position):
 			Art.ground(c, box(q), hash(k) % 4)
 	for k in lot["floors"]:
-		c.draw_texture_rect(B.tex("floor:" + lot["floors"][k]), box(cell(k)), false)
+		var q := cell(k)
+		if not view.has_point(box(q).position):
+			continue
+		if String(lot["floors"][k]).begins_with("rug"):
+			Furnish.draw_tile(c, lot["floors"], q, lot["floors"][k], box(q))
+		else:
+			c.draw_texture_rect(B.tex("floor:" + lot["floors"][k]), box(q), false)
 	for q: Vector2i in faces:
 		if view.has_point(box(q).position):
 			Art.face(c, box(q), hash(key(q)) % 4, not open(q + Vector2i.UP), posmod(q.x, 3) == 0)
 	for it in rims:
 		if view.has_point(box(it[0]).position):
 			Art.rim(c, box(it[0]), it[1])
-	g.Stead.draw_floor(g, c, lot)
+	Rooms.draw_ground(g, c)
+	for it in carpets:
+		if Furnish.carry != key(it[2]):
+			Furnish.draw_rug(c, it[0], it[1])
 	if g.Yard.building:
+		for it in carpets:          # за эту точку ковёр берут
+			c.draw_circle(box(it[2]).get_center(), 9.0, Color("241a2b"))
+			c.draw_circle(box(it[2]).get_center(), 6.0, Color("efbe75"))
 		for y in range(RANGE.position.y, RANGE.end.y):
 			for x in range(RANGE.position.x, RANGE.end.x):
 				var q := Vector2i(x, y)
 				if open(q) and view.has_point(box(q).position):
-					c.draw_rect(box(q), Color(1.0, 0.45, 0.4, 0.10) if kept(q) else Color(1, 0.95, 0.8, 0.12), kept(q), -1.0 if kept(q) else 1.0)
+					c.draw_rect(box(q), Color(1.0, 0.45, 0.4, 0.10) if Furnish.TUNNEL.has_point(q) else Color(1, 0.95, 0.8, 0.12), Furnish.TUNNEL.has_point(q), -1.0 if Furnish.TUNNEL.has_point(q) else 1.0)
 	elif hot != NONE:
 		Art.mark(c, box(hot), float(cracks.get(key(hot), 0)) / hard(hot), g.time)
 

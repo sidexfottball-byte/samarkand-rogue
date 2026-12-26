@@ -193,6 +193,7 @@ static func run(game) -> Array:
 	g.pause.open = ""
 	var has_food: bool = h.inv.any(func(it): return it["k"] == "food" and it["id"] == "samsa")
 	ok = _step("bag", s.id() == "lock" and has_food) and ok
+	ok = _step("no_strangers", g.folk.walkers.is_empty() and g.folk.tea.is_empty()) and ok      # в запертой лавке лишних нет
 	if h.hide != null:
 		_press("interact")
 		_tick(40)

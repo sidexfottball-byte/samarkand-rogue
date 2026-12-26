@@ -102,7 +102,7 @@ static func val(g, key: String, plain):
 # раз во сколько секунд броня держит удар: укрепление у наковальни считается (talents.gd)
 static func plate(g) -> float:
 	var b := on(g)
-	return g.Talents.plate(b, KINDS[b].get("plate", 0.0)) if b != "" else 0.0
+	return g.Talents.plate(b, KINDS[b].get("plate", 0.0)) * (1.0 - 0.12 * g._up("plate")) if b != "" else 0.0
 
 
 static func restore(d) -> void:

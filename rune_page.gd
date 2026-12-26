@@ -196,7 +196,7 @@ static func draw(bag, g, c) -> void:
 	bag._inv_label(c, Vector2(LEFT, 267), ("ступень %d, удар +%d" % [hard, hard] if hard > 0 else ("своё, не ломается" if R.mine(g, w) else "не закалено")) if w != "" else "рун не держит", 14, bag.MUTED, 170.0)
 	for i in 3:
 		_big(bag, g, c, _slot(0, i), has[i] if i < has.size() else "", at == ["arm", i], "" if i < step else ["I", "II", "III"][i])
-	bag._inv_label(c, Vector2(LEFT, 315), g.hero_name if g.hero_name != "" else "Сам вор", 18, bag.IVORY, 170.0)
+	bag._inv_label(c, Vector2(LEFT, 315), "Руны на тебе", 18, bag.IVORY, 170.0)
 	bag._inv_label(c, Vector2(LEFT, 335), "слотов %d из %d" % [R.slots_max(), R.BODY + R.COSTS.size()], 14, bag.MUTED, 170.0)
 	for i in R.BODY + R.COSTS.size():
 		_big(bag, g, c, _slot(1, i), R.body[i] if i < R.body.size() else "", at == ["body", i], "" if i < R.slots_max() else "·")

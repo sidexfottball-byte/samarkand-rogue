@@ -1,7 +1,7 @@
 extends RefCounted
 # Подземелье под старым кладбищем. Спуск через колодец, каждый ярус собирается заново.
 # Вошёл в комнату — решётки закрылись, победил — открылись. Каждый третий ярус стережёт дэв.
-# Между ярусами привал (halt.gd). Погиб внизу — теряешь только найденное после него: городская добыча цела, очнёшься у колодца.
+# За хозяином логова привал (halt.gd), с прочих ярусов лестница ведёт сразу ниже. Погиб внизу — теряешь только найденное после него: городская добыча цела, очнёшься у колодца.
 const TS := 48.0
 const Pix := preload("res://pix.gd")
 const Places := preload("res://places.gd")
@@ -18,10 +18,11 @@ const Glory := preload("res://glory.gd")
 const Strata := preload("res://strata.gd")
 const Halt := preload("res://halt.gd")
 const WELL := Vector2(56.4, 23.0)
-const MID := [Vector2i(11, 11), Vector2i(32, 11), Vector2i(53, 11), Vector2i(11, 32), Vector2i(32, 32), Vector2i(53, 32)]
+const SIZE := Vector2i(84, 55)      # клеток в ярусе
+const MID := [Vector2i(14, 13), Vector2i(42, 13), Vector2i(70, 13), Vector2i(14, 40), Vector2i(42, 40), Vector2i(70, 40)]
 const ROADS := [[0, 1, 2, 5, 4, 3], [3, 4, 5, 2, 1, 0], [2, 1, 0, 3, 4, 5], [5, 4, 3, 0, 1, 2], [0, 3, 4, 1, 2, 5], [3, 0, 1, 4, 5, 2], [2, 5, 4, 1, 0, 3], [5, 2, 1, 4, 3, 0]]
 const BOSS := 6                     # большой зал дэва вместо двух нижних комнат
-const HALL := Rect2i(26, 26, 34, 13)
+const HALL := Rect2i(35, 32, 42, 17)
 
 static var plan := {}               # карта яруса для level.gd
 
@@ -63,7 +64,7 @@ func enter(g, from := 0) -> void:
 	Halt.begin(g)
 	floor_n = maxi(1, from)
 	if from > 0:
-		rest(g, 1 + from / 3)
+		rest(g, from / 3)
 	else:
 		_open(g)
 
@@ -105,12 +106,12 @@ func _draft() -> void:
 		var id: int = road[k]
 		var box := HALL
 		if id != BOSS:
-			var size := Vector2i(randi_range(12, 16), randi_range(9, 12))
+			var size := Vector2i(randi_range(18, 23), randi_range(13, 17))
 			box = Rect2i(MID[id] - size / 2, size)
 		var kind := "fight"
 		if k == leap:
 			kind = "leap"
-			box = Rect2i(MID[id] - Vector2i(8, 7), Vector2i(16, 12))
+			box = Rect2i(MID[id] - Vector2i(10, 8), Vector2i(20, 15))
 		elif k == 0:
 			kind = "start"
 		elif id == BOSS:
@@ -176,6 +177,8 @@ func _open(g) -> void:
 	lvl.key = "deep"
 	lvl.route_variant = made + 100
 	lvl.season = 1
+	lvl.W = SIZE.x
+	lvl.H = SIZE.y
 	lvl.build()
 	Lvl._tex_cache.erase("deep%d" % (made + 100))
 	g.lvl = lvl
@@ -416,7 +419,7 @@ func _wave(g, r: Dictionary) -> void:
 	if r["kind"] == "boss":
 		r["marks"] = [["marid" if floor_n % 6 == 0 else "dev", (Vector2(b.position) + Vector2(b.size) * 0.5) * TS]]
 		return
-	var crowd := Strata.crowd(floor_n, r["kind"] == "end" and r["waves"] == 1)
+	var crowd: Array = g.FoeArms.mix(Strata.crowd(floor_n, r["kind"] == "end" and r["waves"] == 1), floor_n)
 	if r["kind"] == "end" and r["waves"] == 1:
 		var big := "golem" if floor_n > 3 and randf() < 0.35 else "calf"
 		crowd = crowd.filter(func(k): return not k in ["calf", "golem"])
@@ -480,8 +483,10 @@ func _win(g, r: Dictionary) -> void:
 		g.runes.drop(g, (c + Vector2(0, -0.6)) * TS)
 	else:
 		_coins(g, c * TS, 6 + 3 * floor_n)
-	if boss or r["kind"] == "end":
-		Places._use(g, "pit_stair", c.x + (0.0 if boss else 1.6), c.y + (3.4 if boss else 1.4), [], "Спуститься к привалу", func(gm, _p): rest(gm))
+	if boss:
+		Places._use(g, "pit_stair", c.x, c.y + 3.4, [], "Спуститься к привалу", func(gm, _p): rest(gm))
+	elif r["kind"] == "end":
+		Places._use(g, "pit_stair", c.x + 1.6, c.y + 1.4, [], "Спуститься на ярус %d" % (floor_n + 1), func(gm, _p): down(gm))
 
 
 func _coins(g, at: Vector2, n: int) -> void:
@@ -645,7 +650,6 @@ func draw_low(g, c: CanvasItem) -> void:
 	if not g.gorge.on:
 		Glory.mist(g, c)
 	Foes.Depths.draw_webs(g, c)
-	Halt.draw_trail(g, c)
 	for b in blasts:
 		c.draw_circle(b["pos"], 60.0, Color(1.0, 0.24, 0.14, 0.26))
 		c.draw_circle(b["pos"], 60.0 * b["t"] / FUSE, Color(1.0, 0.3, 0.12, 0.42))

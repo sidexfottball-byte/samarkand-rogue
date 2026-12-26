@@ -21,6 +21,8 @@ static var huge := 1.0               # в ущелье дэв великан, и
 static func make(g, kind: String, at: Vector2, floor_n: int):
 	if kind == "golem":
 		return Golem.make(g, at, floor_n)
+	if kind.begins_with("arm_"):
+		return g.FoeArms.make(g, kind.trim_prefix("arm_"), at, floor_n)
 	if kind == "thug":
 		var t = Places.gang(g, at.x / TS, at.y / TS, [])
 		if t == null:
@@ -44,7 +46,7 @@ static func make(g, kind: String, at: Vector2, floor_n: int):
 	e.alert = 1.0
 	Mob.warm(kind)
 	var more := floor_n / 3
-	e.hp = {"bones": 3 + more, "spark": 2 + more, "calf": 8 + 2 * more, "dev": 36 + 14 * more, "marid": 32 + 12 * more}.get(kind, Depths.HP.get(kind, 1) + (more if kind != "bat" else 0))
+	e.hp = {"bones": 3 + more, "spark": 2 + more, "calf": 8 + 2 * more, "dev": mini(240, 70 + 24 * more), "marid": mini(240, 60 + 22 * more)}.get(kind, Depths.HP.get(kind, 1) + (more if kind != "bat" else 0))
 	e.job = {"kind": kind, "brain": think, "draw": draw, "low": low, "ward": ward, "end": end, "step": "walk", "t": randf() * 0.6, "full": e.hp, "lv": floor_n,
 		"big": kind in ["calf", "dev", "marid"], "boss": kind in ["dev", "marid"], "casts": 0, "dir": Vector2.RIGHT, "raised": false, "called": false, "hit": false, "side": 1.0 if randf() < 0.5 else -1.0}
 	if kind in ["calf", "dev"]:
@@ -438,9 +440,40 @@ static func ward(g, e) -> bool:
 	if e.job["step"] == "bones":
 		crumble(g, e)
 		return true
+	if e.job["boss"] and _slips(g, e):
+		return true
 	if e.job["step"] in ["dizzy", "jug", "sleep", "pit"] and not g.runes.deep:
 		e.hp -= 1                # пока видит звёзды, спит, застрял или сидит в кувшине, бить выгоднее
 		Fool.poke(g, e)
+	return false
+
+
+# большие не стоят под ударами (27.12): марид тает и встаёт в стороне, дэв после третьего удара отвечает дубиной или прыжком.
+# Оглушён, спит, застрял или в кувшине — бей сколько хочешь
+static func _slips(g, e) -> bool:
+	var j: Dictionary = e.job
+	if g.net.there or not j["step"] in ["walk", "rest"] or g.time < float(j.get("slip_at", 0.0)):
+		return false
+	j["took"] = int(j.get("took", 0)) + 1
+	if j["took"] < 3:
+		return false
+	j["took"] = 0
+	j["slip_at"] = g.time + 3.5
+	if j["kind"] == "dev":
+		if not hop(g, e):
+			j["slammed"] = true
+			_to(e, "lift")
+		return false
+	var away: Vector2 = (e.pos - g.hero.pos).normalized()
+	for a: float in [1.2, -1.2, 0.5, -0.5, 2.4, -2.4]:
+		var at: Vector2 = e.pos + away.rotated(a) * 170.0
+		if not g._blocked(at, 20.0) and g._prop_pen(at, 16.0) <= 0.0 and g.lvl.los(e.pos, at):
+			g.fx.smoke(e.pos, 12, Color(0.4, 0.62, 0.9, 0.8), 34.0, 50.0)
+			e.pos = at
+			g.fx.smoke(e.pos, 8, Color(0.4, 0.62, 0.9, 0.8), 30.0, 40.0)
+			g._float("Мимо!", at + Vector2(-24, -150), Color("bfe8ff"))
+			g._sfx("jinn_cast", at, -6.0)
+			return true
 	return false
 
 

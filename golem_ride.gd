@@ -25,7 +25,7 @@ const LAST := 4.0                    # пора прыгать
 const SPEED := 116.0
 const REACH := 92.0
 const BURST := 112.0
-const SHARP := ["dagger", "pchak", "sword", "shamshir", "spear", "axe", "halberd", "sickle", "bl_pchak", "bl_sabre", "bl_star", "twin", "kard", "chekan", "claws"]
+const SHARP := ["dagger", "pchak", "sword", "shamshir", "spear", "axe", "halberd", "sickle", "bl_pchak", "bl_sabre", "bl_star", "twin", "kard", "chekan", "claws", "zulfikar", "war_fan", "throwing", "chakra"]
 const BLUNT := ["mace", "warhammer", "shield", "flail", "kisten", "staff"]
 
 
@@ -594,6 +594,7 @@ static func _thief(g, r: Dictionary, p: Array, foot: Vector2) -> void:
 	var w := blade(g)
 	var back: bool = Pix.Thief.facing(Vector2.from_angle(h.face))[0] in ["up", "ne"]
 	var hand: Vector2 = g._hand(style, p[2], p[3], h.face, foot)
+	Pix.mat = g._arm_mat()
 	var ang := PI * 0.5                                       # клинок остриём вниз
 	if w["blunt"]:
 		ang = g._side_ang(h.face, lerpf(-1.9, 0.9, smoothstep(0.35, 0.56, float(r["t"]) / STAB)) if r["step"] == "stab" else -1.1)
@@ -604,6 +605,7 @@ static func _thief(g, r: Dictionary, p: Array, foot: Vector2) -> void:
 	g._spr_rig(style, h.face, p[2], p[3], foot)
 	if arm and not back:
 		Pix.held(g.world, w["spr"], hand, ang)
+	Pix.mat = ""
 
 
 # на полу под големом: куда ударит (золотой круг — свой)

@@ -492,8 +492,10 @@ static func _bazaar() -> void:
 	g.hero.coins = 50
 	g.hero.bag = [{"id": "atlas", "from": ""}]
 	var bank: int = g.bank
+	g.Yard.Market.fresh()
 	a["use"].call(g, a)
-	_ok("sent", g.bank == bank + 72 and g.hero.coins == 0 and g.hero.bag.is_empty(), g.bank - bank)
+	_ok("sent", g.bank == bank + 42 and g.hero.coins == 0 and g.hero.bag.is_empty() and g.Yard.Market.wait.size() == 1, g.bank - bank)
+	g.Yard.Market.fresh()
 	g.bank = bank
 	# ночью камни под замком, днём у каждого сидит ювелир: в лупу не видит, без лупы кричит
 	_ok("locked", _all("bazaar", "chest").filter(func(p): return p.has("k") and p["kind"] == "chest").size() == 3)

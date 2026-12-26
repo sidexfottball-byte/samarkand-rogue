@@ -121,7 +121,7 @@ func item(g, it: Array, spot: Vector2) -> Dictionary:
 		o["info"] = "гости будут платить %d каждое утро" % GUESTS
 		o["act"] = func(): return _show(g, id)
 		o["done"] = "Коллекция: %d из %d" % [shown() + 1, ITEMS.size()]
-		o["alt"] = "продать за %d" % price(g, id)
+		o["alt"] = "в лавку за %d" % price(g, id) if not g.Yard.Market.shop(g).is_empty() else ""
 		o["alt_act"] = func(): return _sell(g, id)
 	else:
 		o["verb"] = "снять с полки: " + String(it[1])
@@ -146,13 +146,14 @@ func _show(g, id: String) -> bool:
 
 func _sell(g, id: String) -> bool:
 	var sum := price(g, id)
-	if g._bank_cap() - g.bank < sum:
-		g._lair_say("Тайник полон: %d монет не влезет. Потрать или поставь ещё сундук." % sum)
+	var lot: Dictionary = g.Yard.Market.shop(g)
+	if lot.is_empty():
+		g.Yard.Market.refuse(g)
 		return false
 	state.erase(id)
-	g.bank += sum
+	g.Yard.Market.earn(g, lot, String(ITEMS.filter(func(it): return it[0] == id)[0][1]), sum)
 	g._sfx("coins", null, 0.0)
-	g.den.pop("+%d" % sum, g.den.pos + Vector2(0, -110))
+	g.den.pop("В кассе лавки +%d" % sum, g.den.pos + Vector2(0, -110))
 	g._save()
 	return true
 

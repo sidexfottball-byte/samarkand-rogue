@@ -87,7 +87,7 @@ static func _door(g, p: Dictionary) -> void:
 	if g.hero.cellkeys:
 		unlock(g, p)
 		return
-	g.hero.pick = {"obj": p, "pins": 3, "cur": 0, "pos": 0.0, "dir": 1.0, "speed": 1.05, "zone": randf_range(0.3, 0.7), "fails": 0, "flash": 0.0}
+	g.hero.pick = {"free": true, "obj": p, "pins": 3, "cur": 0, "pos": 0.0, "dir": 1.0, "speed": 1.05, "zone": randf_range(0.3, 0.7), "fails": 0, "flash": 0.0}
 	g.hero.face = -PI / 2.0
 
 

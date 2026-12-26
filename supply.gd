@@ -81,7 +81,7 @@ static func have(g, id: String) -> int:
 	if id == "chorva":
 		return g.pantry.filter(func(it): return it["id"] in ["sut", "tuxum", "jun"]).size()
 	if id in RES:
-		return g.Yard.have(g, id) + (int(g.smithy.bag) if id == "iron" else int(g.Yard.bag.get(id, 0)))
+		return g.Yard.have(g, id)
 	return g.den.have(g, id) if g.INGREDIENTS.has(id) else g.pantry.filter(func(it): return it["id"] == id).size()
 
 

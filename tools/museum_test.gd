@@ -18,13 +18,13 @@ static func run(g) -> String:
 	M.restore(null)
 	g.Yard.fresh()
 	g.bank = 0
-	# комната закрыта: редкость уходит в деньги, как раньше
+	# комната закрыта: редкость ждёт продажи дома
 	g._new_run()
 	g.ever_chase = true
 	g.hero.coins = 0
 	g.hero.bag = [{"id": "star_ruby", "from": ""}]
 	g.go_home()
-	_ok("closed", g.mode == "win" and g.bank == 160 and M.state.is_empty(), [g.mode, g.bank])
+	_ok("closed", g.mode == "win" and g.bank == 0 and g.Yard.Market.wait.size() == 1 and M.state.is_empty(), [g.mode, g.bank])
 	# комната открыта: первая вещь на полку, вторая такая же продана, главная добыча тоже на полку
 	g._enter_lair()
 	var lot: Dictionary = g._plot(["trophy", "trophy", "trophy", "trophy"])
@@ -36,7 +36,7 @@ static func run(g) -> String:
 	g._trophy("registan")
 	g._trophy("village")
 	g.go_home()
-	_ok("kept", M.state == {"star_ruby": M.WAITS, "registan": M.WAITS} and g.bank == 160 + 30 + int(g.GOAL_VALUE["village"]), [M.state, g.bank])
+	_ok("kept", M.state == {"star_ruby": M.WAITS, "registan": M.WAITS} and g.bank == int(g.GOAL_VALUE["village"]), [M.state, g.bank])
 	_ok("result", M.fresh.size() == 2 and g.mode == "win")
 	# одна редкость в мешке — это тоже вылазка, а не «пришёл пустым»
 	g._enter_lair()
@@ -57,8 +57,10 @@ static func run(g) -> String:
 	g.den.use(g, item.call("star_ruby"))
 	g.den.use(g, item.call("registan"))
 	_ok("shown", M.shown() == 2, M.state)
+	_ok("no_shop", not M._sell(g, "star_vase") and M.state.has("star_vase") and item.call("star_vase")["alt"] == "")
+	lot["blocks"]["8,8"] = ["counter", 9]
 	g.den.use(g, item.call("star_vase"), true)
-	_ok("sold", g.bank == 200 and not M.state.has("star_vase"), [g.bank, M.state])
+	_ok("sold", g.bank == 10 and int(lot["shop"]["till"]) == 190 and not M.state.has("star_vase"), [g.bank, lot["shop"]["till"], M.state])
 	# утром гости платят, но не больше чем за три дня
 	var bank: int = g.bank
 	g.day_n += 1

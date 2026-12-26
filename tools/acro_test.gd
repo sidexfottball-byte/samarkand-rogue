@@ -227,6 +227,49 @@ static func _start(key: String, room: String) -> int:
 	return x0
 
 
+# late: на сколько кадров позже золотого круга отпускает (меньше нуля — раньше). space: всё Пробелом, без правой кнопки
+static func _human(x0: int, late: int, space: bool) -> bool:
+	var h = g.hero
+	var S = g.Acro.Swing
+	_still()
+	_tick(60)
+	h.hp = 6
+	h.pos = V.at(g, x0 + 1.6, 4.5)
+	g.inp["move"] = Vector2.RIGHT
+	_tick(4)
+	var wait := -1
+	var from = null
+	for k in 1200:
+		var on: bool = g.Acro.on(h)
+		if h.hp < 6:
+			return false
+		if h.pos.x > V.at(g, x0 + 13.0, 0).x and not on and h.roll_t <= 0.0:
+			_still()
+			return true
+		if not on:
+			g.inp["move"] = Vector2.RIGHT if h.roll_t <= 0.0 else Vector2.ZERO
+			g.inp["wall"] = not space and from == null
+			if space and from == null and h.roll_t <= 0.0:
+				g.inp["roll"] = _loc().x > x0 + 1.75
+			wait = -1
+		else:
+			if from == null or not is_same(from, h.ride["b"]):
+				from = h.ride["b"]
+				g.inp["wall"] = not space
+			g.inp["move"] = Vector2.ZERO
+			var fine: bool = h.ride["w"] > 0.0 and h.ride["good"] and h.ride["mark"]["at"].x - h.pos.x > 60.0
+			if late >= 0 and wait < 0 and fine and h.ride["t"] > 1.0:
+				wait = late
+			if late < 0 and wait < 0 and h.ride["t"] > 1.5 and h.ride["w"] > 0.0 and h.ride["a"] < 0.02 * late + 0.1 and h.ride["a"] > 0.02 * late - 0.1:
+				wait = 0
+			if wait == 0:
+				g.inp["wall"] = false
+				g.inp["roll"] = space
+			wait -= 1 if wait >= 0 else 0
+		_tick()
+	return false
+
+
 static func _swing() -> void:
 	var h = g.hero
 	var x0 := _start("bazaar", "swings")
@@ -250,23 +293,46 @@ static func _swing() -> void:
 	g.inp["move"] = Vector2.RIGHT
 	var far := 0.0
 	var good := 0
+	var still := 0
+	var stuck := 0
+	for k in 1200:      # и через двадцать секунд с зажатой клавишей не застывает в верхней точке
+		_tick()
+		still = still + 1 if absf(h.ride["w"]) < 0.05 else 0
+		stuck = maxi(stuck, still)
+	_ok("не застыл", stuck < 4, stuck)
 	for k in 360:
 		_tick()
 		far = maxf(far, S.fly(h.ride))
 		good += int(h.ride["good"] and h.ride["w"] > 0.0 and S.fly(h.ride) > 110.0)
-	_ok("раскачался", far > 175.0 and far > lazy + 60.0, [lazy, far])
-	_ok("вовремя", good > 20 and good < 200, good)      # не всегда можно отпускать, но и не один кадр
-	# отпустил не вовремя: назад и в яму, минус сердце
+	_ok("раскачался", far > 175.0 and far > lazy + 20.0, [lazy, far])
+	_ok("сам качается", lazy > 125.0, lazy)      # и без клавиш хватит до соседней балки
+	_ok("вовремя", good > 45 and good < 200, good)      # не всегда можно отпускать, но и не один кадр
+	# отпустил на махе назад: вернулся на свой край
 	for k in 200:
 		if h.ride["w"] < -1.0 and absf(h.ride["a"]) < 0.3:
 			break
 		_tick()
 	_still()
 	_tick(120)
-	_ok("не вовремя", h.hp == 5 and h.ride == null and not g.parkour.at(h.pos), [h.hp, h.pos / 48.0])
+	_ok("назад на край", h.hp == 6 and h.ride == null and not g.parkour.at(h.pos) and _loc().x < x0 + 3.0, [h.hp, _loc() - Vector2(x0, 0)])
+	# схватился и сразу отпустил, не раскачавшись: в яму, минус сердце
+	h.pos = V.at(g, x0 + 1.6, 4.5)
+	g.inp["move"] = Vector2.RIGHT
+	g.inp["wall"] = true
+	for k in 200:
+		_tick()
+		if g.Acro.on(h):
+			break
+	_still()
+	_tick(120)
+	_ok("не вовремя", h.hp == 5 and h.ride == null and not g.parkour.at(h.pos), [h.hp, _loc() - Vector2(x0, 0)])
 	h.hp = 6
 	_tick(80)
 	_ok("прошёл", bars(g, x0 + 14.0), _loc() - Vector2(x0, 0))
+	# как играет человек: клавиш не жмёт, отпускает с опозданием или заранее, кнопку в полёте не держит, у края жмёт Пробел
+	for late in [0, 6, 12, 16, -8, -16]:
+		for space in [false, true]:
+			_ok("рука %d %s" % [late, space], _human(x0, late, space), [_loc() - Vector2(x0, 0), h.hp])
 	_ok("научился", int(g.Acro.skill.get("swing", 0)) > 0, g.Acro.skill)
 	_ok("в сохранении", V.data()["acro"].has("swing"))
 	g.houses.leave(g)

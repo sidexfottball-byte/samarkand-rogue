@@ -11,8 +11,8 @@ const LEATHER := [Color("20141c"), Color("7a4326"), Color("c07a3e"), Color("f0b4
 const STEEL := [Color("191a28"), Color("56627e"), Color("a4b4c6"), Color("f2f8fc")]
 const SKIN := Color("e6a16c")
 # что держим в покое и под каким углом (для взгляда вправо)
-const REST := {"whip": 0.55, "flail": 0.35, "kisten": 0.45, "twin": 0.62, "kard": 0.55, "staff": -1.32, "chekan": 0.7, "claws": 0.5}
-const BOTH := ["twin", "claws"]          # в обеих руках
+const REST := {"whip": 0.55, "flail": 0.35, "kisten": 0.45, "twin": 0.62, "kard": 0.55, "staff": -1.32, "chekan": 0.7, "claws": 0.5, "zulfikar": 0.34, "war_fan": 0.5, "chakra": 0.7, "throwing": 0.5, "fire_pot": -1.2, "blowpipe": 0.62}
+const BOTH := ["twin", "claws", "war_fan"]          # в обеих руках
 const LONG := {"kisten": 34.0, "flail": 13.0}
 
 static var later_ := []                   # отложенные вспышки: [через сколько, что]
@@ -182,6 +182,8 @@ static func swing(g, hand: Vector2, prog: float) -> bool:
 	var def: Dictionary = g._weapon_def()
 	var arc := float(def["arc"])
 	var side := way(h)
+	if g.NewArms.swing(g, hand, prog):
+		return true
 	var u := smoothstep(0.08, 0.78, prog)
 	var a: float = h.face + side * lerpf(-1.0, 1.0, u) * maxf(0.9, arc * 0.5) * (-1.0 if h.reverse_cut else 1.0)
 	if h.spin:
@@ -209,7 +211,7 @@ static func swing(g, hand: Vector2, prog: float) -> bool:
 				_head(c, w, end, b)
 				h.tip = end
 			return true
-		"twin", "claws":
+		"twin", "claws", "war_fan":
 			var first: bool = not h.reverse_cut
 			var off := other(g, hand)
 			var strike_ := lerp_angle(g._side_ang(h.face, 0.6), a, smoothstep(0.0, 0.2, prog) - smoothstep(0.85, 1.0, prog))
@@ -246,6 +248,8 @@ static func hold(g, hand: Vector2) -> bool:
 	var w: String = Feats.id(g)
 	if not REST.has(w):
 		return false
+	if g.NewArms.hold(g, hand):
+		return true
 	var c: CanvasItem = g.world
 	var spr := String(g._weapon_def()["spr"])
 	var a: float = g._side_ang(h.face, REST[w])
@@ -260,7 +264,7 @@ static func hold(g, hand: Vector2) -> bool:
 				var end := end_ + hang(h, LONG[w] * (0.62 if w == "kisten" else 0.9))
 				chain(c, end_, end, 0.0)
 				_head(c, w, end, (end - end_).angle())
-		"twin", "claws":
+		"twin", "claws", "war_fan":
 			if Combos.left(g).is_empty() and h.torch != 2:
 				Pix.held(c, spr, other(g, hand), a)
 			Pix.held(c, spr, hand, pair(g, false))
@@ -652,6 +656,7 @@ static func fire(g, dir: Vector2, big: bool) -> void:
 	var kind := String(g._weapon_def()["kind"])
 	g.net.acts.tell(g, "fire", "", Vector2.ZERO, dir.angle(), big)
 	match kind:
+		"disc", "knives", "pot", "pipe": g.NewArms.muzzle(g, kind, dir, big)
 		"bow", "crossbow":
 			fx.twang(h.pos + Vector2(0, -g.SHOT_LIFT) + dir * (24.0 if kind == "bow" else 34.0), dir.angle())
 			g._sfx("crossbow" if kind == "crossbow" else "bow", null, 0.0)

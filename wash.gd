@@ -92,7 +92,7 @@ static func tick(g, dt: float) -> void:
 			var list := SNIFF if e.type == "merchant" else PHEW
 			g._float(list[randi() % list.size()], e.pos + Vector2(-46, -112), Color("c8d88a"))
 			e.jump = maxf(e.jump, 0.25)
-		if e.type == "merchant" or e.job.has("seat") or e == g.bahshi or h.sell != null:
+		if e.type == "merchant" or e.job.has("seat") or e == g.bahshi:
 			continue
 		# отворачивается и отходит
 		var away := from / d

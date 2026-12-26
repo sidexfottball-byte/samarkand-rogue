@@ -52,7 +52,7 @@ static func update(g) -> void:
 	g.houses.trust[id] = maxi(-5, int(g.houses.trust.get(id, 0)) - 1)
 	for l in g.Yard.lots:
 		l["shop"]["rep"] = maxf(0.0, float(l["shop"]["rep"]) - 6.0)
-	g._say("Тебя тут знают в лицо: соседи шепчутся%s. Платок на лицо: X." % ("" if g.Yard.lots.is_empty() else ", слава лавки упала"), 5.0)
+	g._say("Тебя тут знают в лицо: соседи шепчутся%s. Платок на лицо: J." % ("" if g.Yard.lots.is_empty() else ", слава лавки упала"), 5.0)
 
 
 static func gold_k() -> float:

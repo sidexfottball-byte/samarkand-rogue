@@ -30,7 +30,7 @@ const STEPS := [
 	[3, "flip", ["ПРОБЕЛ"], "Беги прямо на Карима — и Пробел. Через голову!"],
 	[3, "wall", ["ПРОБЕЛ"], "Прижали? Беги прямо в стену — и Пробел."],
 	[3, "spar", ["ПРОБЕЛ", "ЛКМ"], "Карим замахнулся — уйди. Потом бей. Три раза."],
-	[3, "kick", ["V"], "Проход завален. Пни."],
+	[3, "kick", ["C"], "Проход завален. Пни."],
 	[3, "pit", ["ПКМ"], "Яма. Беги вдоль стены и держи правую кнопку."],
 	[4, "cord", ["E", "D"], "Забор. Лезь по лестнице и пройди по канату."],
 	[4, "awning", ["W", "ПРОБЕЛ"], "Внизу навес. Прыгай на него: он подбросит."],
@@ -52,7 +52,10 @@ const FOLK := [Vector2(14.0, 6.5), Vector2(15.3, 6.0), Vector2(16.0, 7.6), Vecto
 const TAUGHT := {"pit": ["wall"], "cord": ["ladder"], "awning": ["tent"], "robe": ["robe"], "coins": ["coins"]}      # об этом в городе уже не говорят
 const BARREL := Vector2(46.0, 23.6)
 
+const Trial := preload("res://trial.gd")
+
 var active := false
+var trial := false                 # не урок, а проба оружия (trial.gd)
 var step := 0
 var t := 0.0                       # сколько длится шаг
 var clock := 0.0
@@ -91,7 +94,8 @@ var city: Array = []               # канаты и навесы города �
 
 # ---------- начало и конец ----------
 
-func start(g) -> void:
+func start(g, arms := false) -> void:
+	trial = arms
 	kept = {}
 	# в логове сумку и руку меняли после последней записи: берём то, что есть сейчас
 	if g.mode == "lair" and g.hero != null:
@@ -126,6 +130,7 @@ func start(g) -> void:
 
 func _restore(g) -> void:
 	active = false
+	trial = false
 	g.p2 = null
 	g.Needs.restore(kept.get("needs"))      # бурдюк и жажда свои, урок их не тратит
 	kept.erase("needs")
@@ -147,6 +152,11 @@ func _restore(g) -> void:
 
 # выход: пройдено до конца или пропущено
 func finish(g, skipped: bool) -> void:
+	if trial:
+		_restore(g)
+		g._enter_lair()
+		g._save()
+		return
 	_restore(g)
 	g.tutor.after_school(skipped)
 	if g.first_out and first_time:
@@ -186,6 +196,9 @@ func build(g) -> void:
 	thief_goods = 0
 	guard = null
 	_last = g.lvl.start_pos * TS
+	if trial:
+		Trial.build(g, self)
+		return
 	# двор
 	people["salim"] = _person(g, "merchant", Vector2(10.6, 34.4), PI * 0.9)
 	people["salim"].nm = "Ходжа Салим"
@@ -568,6 +581,10 @@ func _exam_guard(g) -> void:
 func fail(g, why: String) -> void:
 	if fade > 0.5:
 		return
+	if trial:
+		g.hero.hp = g.hero.max_hp
+		g.hero.dead = false
+		return
 	fade = 1.0
 	var r := room()
 	var h = g.hero
@@ -643,13 +660,17 @@ func update(g, dt: float) -> void:
 	t += dt
 	said_t += dt
 	fade = maxf(0.0, fade - dt * 1.6)
-	if active and g.live and (g._jp(KEY_BACKSPACE) or g.pause.open == "" and g.tutor.pressed(g, SKIP)):
+	if active and g.live and (g._jp(KEY_BACKSPACE) or not trial and g.pause.open == "" and g.tutor.pressed(g, SKIP)):
 		finish(g, true)
 		return
 	var h = g.hero
 	for id_ in gates:
 		var q: Dictionary = gates[id_]
 		q["open"] = move_toward(q["open"], 1.0 if q["want"] else 0.0, dt * 2.5)
+	if trial:
+		if Trial.update(g, self, dt):
+			finish(g, true)
+		return
 	for p in g.props:
 		if p.has("rope"):
 			p["cols"] = [] if h.roll_t > 0.0 else p["rope"]
@@ -1085,6 +1106,9 @@ func _target(g) -> Vector2:
 
 
 func draw_marks(g, c) -> void:
+	if trial:
+		Trial.draw_marks(g, c)
+		return
 	if g.hero.steal != null or g.hero.pick != null:
 		return
 	var at := _target(g)
@@ -1117,6 +1141,9 @@ static func keycap(c, f: Font, at: Vector2, key: String, glow: float) -> float:
 
 
 func draw_hud(g, c) -> void:
+	if trial:
+		Trial.draw_hud(g, self, c)
+		return
 	var f := ThemeDB.fallback_font
 	if g.pause.open == "" and g.title_t < 1.4:
 		var line: String = said.replace("{name}", g.hero_name if g.hero_name != "" else "малец")

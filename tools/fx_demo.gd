@@ -165,8 +165,8 @@ func _arm(g, n: int) -> void:
 	g.get_viewport().warp_mouse(mm.position)
 	if key == "kick":
 		var e := InputEventKey.new()
-		e.keycode = KEY_V
-		e.physical_keycode = KEY_V
+		e.keycode = KEY_C
+		e.physical_keycode = KEY_C
 		if at in [3, 5]: _tap(e, at == 3)
 	else:
 		var e := InputEventMouseButton.new()

@@ -331,6 +331,7 @@ static func _boss_rows() -> Array:
 
 # ---------- предметы и оружие ----------
 
+const SkillArt := preload("res://skill_art.gd")
 static func _make(name: String, frame: int) -> Image:
 	if name.begins_with("rig:"):
 		var parts := name.split(":")
@@ -1526,6 +1527,8 @@ static func _make(name: String, frame: int) -> Image:
 			_ell(i, 9, 2, 2, 2, Color("f2c230"))
 			_p(i, 9, 2, Color("fff0a0"))
 			return _outline(_shade(i))
+	if SkillArt.MAP.has(name):
+		return _outline(_shade(SkillArt.make(name)))
 	return _img(1, 1)
 
 
@@ -1540,12 +1543,16 @@ static func img(name: String, frame: int = 0) -> Image:
 
 
 # Предмет мелким пикселем: точка вдвое мельче старой, размер на экране прежний (size_of).
+const Matter := preload("res://matter.gd")
+static var mat := ""              # из чего оружие, которое сейчас рисуют в руке
 const Fine := preload("res://fine.gd")
 const Things := preload("res://things.gd")
 const PetsArt := preload("res://pets_art.gd")
 const Props = preload("res://props.gd")         # предметы из Blender
 static var _fines := {}
 static func fine(name: String, frame: int = 0) -> Image:
+	if "@" in name:
+		return Matter.paint(fine(name.get_slice("@", 0), frame), name.get_slice("@", 1))
 	var key := "%s#%d" % [name, frame]
 	_door.lock()
 	if not _fines.has(key):
@@ -1582,7 +1589,7 @@ static func tex(name: String, frame: int = 0) -> Texture2D:
 	if not _texs.has(key):
 		var art := fine(name, frame)
 		_door.lock()
-		var map := Props.map(name, frame)
+		var map := Props.map(name.get_slice("@", 0), frame)
 		_door.unlock()
 		_texs[key] = _relief(art, map)
 	return _texs[key]
@@ -1640,10 +1647,12 @@ static func hand_of(name: String, frame: int, pos: Vector2, flip: bool) -> Vecto
 
 # оружие в ладони: hx — за какое место держат (пиксели картинки от рукояти)
 const GRIP_X := {"halberd":8.0,"scatter":4.0,"crossbow":6.0,"warhammer":4.0,"sickle":3.0,"matchlock": 5.0, "shamshir": 2.0, "dagger": 1.5, "pchak": 2.5, "sword": 2.0, "spear": 11.0, "mace": 2.5, "axe": 3.0, "bow": 5.0, "sling": 1.5, "bl_pchak": 2.5, "bl_sabre": 2.0, "bl_star": 2.5, "shield": 6.0,
-	"whip": 2.0, "flail": 3.5, "kisten": 2.0, "twin": 1.5, "kard": 2.0, "staff": 12.0, "chekan": 3.0, "claws": 0.5}
+	"whip": 2.0, "flail": 3.5, "kisten": 2.0, "twin": 1.5, "kard": 2.0, "staff": 12.0, "chekan": 3.0, "claws": 0.5, "zulfikar": 3.0, "chakra": 1.0, "throwing": 1.5, "fire_pot": 7.0, "blowpipe": 3.0, "war_fan": 0.5}
 # в руках оружие меньше, чем в сумке и на прилавке: длина клинка — две трети человека. Урон и дальность тут ни при чём
 const ARM := 0.76
 static func arm_tex(name: String) -> ImageTexture:
+	if mat != "" and name in Matter.METAL:
+		name += "@" + mat
 	var key := "arm:" + name
 	if not _texs.has(key):
 		var im: Image = fine(name, 0).duplicate()
@@ -1680,11 +1689,12 @@ static func piece(c: CanvasItem, name: String, at: Vector2, ang: float) -> bool:
 	var left := cos(ang) < -0.01
 	var a := wrapf(PI - ang if left else ang, -PI, PI)
 	var k := clampi(roundi((a / PI + 0.5) * (Hero3D.TURNS - 1)), 0, Hero3D.TURNS - 1)
-	var key := "arm:%s:%d" % [name, k]
+	var of := mat if name in Matter.METAL else ""
+	var key := "arm:%s:%d%s" % [name, k, of]
 	var n := strip.get_height() / 2
 	if not _texs.has(key):
 		var map: Image = strip.get_region(Rect2i(k * n, n, n, n)) if Hero3D.lit else null
-		_texs[key] = _relief(strip.get_region(Rect2i(k * n, 0, n, n)), map)
+		_texs[key] = _relief(Matter.paint(strip.get_region(Rect2i(k * n, 0, n, n)), of), map)
 	var side_ := n * 1.5
 	c.draw_texture_rect(_texs[key], Rect2(roundf(at.x - side_ * 0.5), roundf(at.y - side_ * 0.5), -side_ if left else side_, side_), false)
 	tip = at + Vector2.from_angle(ang) * (n * 0.75 - 5.0)

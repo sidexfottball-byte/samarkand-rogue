@@ -1,5 +1,5 @@
 extends RefCounted
-# Привал между ярусами: безопасная контрольная точка. Врагов нет, найденное до неё уже не пропадёт.
+# Привал за каждым хозяином логова (ярусы 3, 6, 9…): безопасная контрольная точка. Врагов нет, найденное до неё уже не пропадёт.
 # Слева Джура-уста: закалка, починка и полки за монеты. Посередине три камня черт: одна черта даром. Справа свитки: один навык даром.
 # Между ними Бобо Собир: меняет очки талантов на то, что останется навсегда (stars.gd).
 # Черты и навыки живут, пока вор внизу: поднялся или погиб — всё сначала. Навыков с собой не больше трёх.
@@ -23,7 +23,6 @@ const TRAITS := {
 const SKILLS := {
 	"echo": {"name": "Эхо клинка", "tip": "каждый пятый удар расходится кругом", "hue": Color("ffe08a")},
 	"after": {"name": "Из переката", "tip": "первый удар после переката сильнее на 2", "hue": Color("8af0d0")},
-	"trail": {"name": "Горячий след", "tip": "перекат оставляет огонь", "hue": Color("ff9a4a")},
 	"skin": {"name": "Каменная кожа", "tip": "раз в 15 секунд удар не ранит", "hue": Color("c8d4e4")},
 	"finish": {"name": "Последний удар", "tip": "враг, у кого меньше четверти сил, падает сразу", "hue": Color("ff6a7a")},
 	"rage": {"name": "Кураж", "tip": "после победы 4 секунды бьёшь сильнее и бежишь быстрее", "hue": Color("ffb03a")},
@@ -37,7 +36,6 @@ const SIGNS := {
 	"chid": [".##...##.", "####.####", "#########", "#########", "#########", ".#######.", "..#####..", "...###...", "....#...."],
 	"echo": ["..#####..", ".#.....#.", "#..###..#", "#.#...#.#", "#.#.#.#.#", "#.#...#.#", "#..###..#", ".#.....#.", "..#####.."],
 	"after": [".....##..", "...####..", "..##.##..", ".##......", ".##..#...", ".##.##...", "..#####..", "....##...", ".....#..."],
-	"trail": ["....#....", "...##....", "...###...", "..####.#.", ".####.##.", ".###.###.", ".##...##.", ".##...##.", "..#####.."],
 	"skin": ["#########", "#...#...#", "#...#...#", "#########", "#.#...#.#", "#.#...#.#", "#########", ".#..#..#.", "..#####.."],
 	"finish": ["#.......#", ".#.....#.", "..#...#..", "...#.#...", "....#....", "...#.#...", ".##...##.", ".##...##.", "#.......#"],
 	"rage": ["....#....", "...###...", "..#####..", ".###.###.", "###...###", "....#....", "...###...", "..#####..", ".###.###."],
@@ -56,7 +54,6 @@ static var rage := 0.0
 static var skin := 0.0           # сколько осталось ждать каменной коже
 static var saved := false        # второе дыхание на этом ярусе уже было
 static var beat := 0
-static var trail: Array = []     # {pos, t, hit}
 
 
 static func reset() -> void:
@@ -71,7 +68,6 @@ static func reset() -> void:
 	skin = 0.0
 	saved = false
 	beat = 0
-	trail = []
 	Stars.sips = 0
 
 
@@ -264,13 +260,14 @@ static func speed(g) -> float:
 	return (1.0 + 0.04 * lv(g, "chaq")) * (1.15 if rage > 0.0 and has(g, "rage") else 1.0)
 
 
-# начался перекат: сколько ждать следующего
-static func roll(g) -> float:
+# начался перекат. Отдельно от roll(): тот спрашивают каждый кадр, и «Из переката» работало без переката
+static func rolled(g) -> void:
 	if has(g, "after"):
 		after = 1.4
-	if has(g, "trail") and not g.foreign:
-		for k in 3:
-			trail.append({"pos": g.hero.pos, "t": 1.6, "wait": k * 0.09, "hit": []})
+
+
+# сколько ждать следующего переката
+static func roll(g) -> float:
 	return maxf(0.4, 1.0 - 0.1 * lv(g, "chaq"))
 
 
@@ -346,19 +343,6 @@ static func update(g, dt: float) -> void:
 	after = maxf(0.0, after - dt)
 	rage = maxf(0.0, rage - dt)
 	skin = maxf(0.0, skin - dt)
-	for f in trail:
-		if f["wait"] > 0.0:
-			f["wait"] -= dt
-			f["pos"] = g.hero.pos
-			continue
-		f["t"] -= dt
-		for e in g.enemies:
-			if not e.dead and not e in f["hit"] and e.pos.distance_to(f["pos"]) < 34.0:
-				f["hit"].append(e)
-				g.runes.deep = true
-				g._hurt_enemy(e, 1, Vector2.ZERO, 0.0)
-				g.runes.deep = false
-	trail = trail.filter(func(f): return f["t"] > 0.0)
 
 
 # ---------- рисование ----------
@@ -371,37 +355,3 @@ static func rune_sign(c: CanvasItem, id: String, mid: Vector2, s: float, col: Co
 			for x in 9:
 				if rows[y][x] == "#":
 					c.draw_rect(Rect2(o + Vector2(x, y) * s + (Vector2(1, 1) * s * 0.5 if pass_ == 0 else Vector2.ZERO), Vector2(s, s)), Color(0.04, 0.03, 0.06, 0.6) if pass_ == 0 else (col if y > 1 else col.lightened(0.3)))
-
-
-static func draw_trail(g, c: CanvasItem) -> void:
-	for f in trail:
-		if f["wait"] <= 0.0:
-			Pix.spr(c, "flame", f["pos"], 4, int(g.time * 14.0 + f["pos"].x) % 8, false, Color(1, 1, 1, clampf(f["t"] * 2.0, 0.0, 1.0)))
-
-
-# под рунами: черты с числом и навыки
-static func draw_hud(g, c: CanvasItem, y: float) -> void:
-	if traits.is_empty() and skills.is_empty() and Stars.sips <= 0:
-		return
-	var x := 34.0
-	if Stars.sips > 0:
-		Pix.spr(c, "kumgan", Vector2(x, y + 14), 2)
-		c.draw_string(ThemeDB.fallback_font, Vector2(x + 10, y + 15), str(Stars.sips), HORIZONTAL_ALIGNMENT_LEFT, -1, 13, Color("fff3d8"))
-		x += 36.0
-	for id in TRAITS:
-		if int(traits.get(id, 0)) > 0:
-			_badge(c, id, Vector2(x, y), TRAITS[id]["hue"], 1.0)
-			c.draw_string(ThemeDB.fallback_font, Vector2(x + 10, y + 15), str(traits[id]), HORIZONTAL_ALIGNMENT_LEFT, -1, 13, Color("fff3d8"))
-			x += 36.0
-	for id: String in skills:
-		var k := 1.0
-		if id == "skin" and skin > 0.0 or id == "breath" and saved:
-			k = 0.35
-		_badge(c, id, Vector2(x, y), SKILLS[id]["hue"], k)
-		x += 36.0
-
-
-static func _badge(c: CanvasItem, id: String, at: Vector2, hue: Color, k: float) -> void:
-	c.draw_rect(Rect2(at - Vector2(14, 14), Vector2(28, 28)), Color(0.07, 0.06, 0.11, 0.86))
-	c.draw_rect(Rect2(at - Vector2(14, 14), Vector2(28, 28)), Color(hue, 0.65 * k), false, 2.0)
-	rune_sign(c, id, at, 2.0, Color(hue, k))

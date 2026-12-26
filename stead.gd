@@ -6,7 +6,7 @@ const Pix := preload("res://pix.gd")
 const Pets := preload("res://pets.gd")
 const Masonry := preload("res://masonry.gd")
 const Art := preload("res://stead_art.gd")
-const KINDS := ["horn", "anvil", "kazan", "tandir", "larder", "bed", "trough", "trophy", "rack", "armor", "mirror", "master", "stone", "jug", "gifts", "tahta", "dastarkhan", "sunduk"]
+const KINDS := ["horn", "anvil", "kazan", "tandir", "larder", "bed", "trough", "trophy", "rack", "armor", "mirror", "master", "stone", "jug", "gifts", "tahta", "dastarkhan", "sunduk", "cupboard", "chest_blue", "chest_iron"]
 # эти детали рисует не blocks.gd: у них своя живая картинка
 const OWN := ["bed", "mirror", "stone", "jug", "gifts", "tahta", "kovyor", "dastarkhan", "sunduk", "divan", "divan_blue", "plant", "lantern", "cushion", "urn", "arable", "vine", "water", "cot", "orch", "byre"]
 const REACH := 78.0
@@ -104,7 +104,7 @@ static func animal_at(g, lot: Dictionary, k: String, i: int) -> Vector2:
 		var at: Vector2 = c + SPOTS[(i + q) % SPOTS.size()]
 		var tile: Vector2i = Vector2i(((at + Vector2(0, -6)) / 48.0).floor()) - Y(g).org(g)
 		if Y(g).inside(lot, tile) and not (Y(g).whole(lot, Y(g).key(tile)) and Y(g).B.LIST[lot["blocks"][Y(g).key(tile)][0]].get("solid", false)):
-			return at + Vector2(sin(g.time * 0.5 + i * 2.0) * 9.0, 0)
+			return at + g.den.stroll(g, i, 9.0)
 	return c + Vector2(0, 40)
 
 
@@ -113,9 +113,14 @@ static func objects(g, lot: Dictionary) -> Array:
 	var den = g.den
 	for k in lot["blocks"]:
 		var id: String = lot["blocks"][k][0]
-		if not id in KINDS or not Y(g).whole(lot, k):
+		if not id in KINDS and not g.Cosy.USE.has(id) or not Y(g).whole(lot, k):
 			continue
 		var at: Vector2 = Y(g).foot(g, Y(g).cell(k)) - Vector2(0, 14)
+		if g.Cosy.USE.has(id):
+			var cosy: Dictionary = g.Cosy.object(g, lot, k, id, at)
+			if not cosy.is_empty():
+				out.append(cosy)
+			continue
 		match id:
 			"anvil":
 				out.append(g.smithy.anvil(g, at))
@@ -160,15 +165,15 @@ static func objects(g, lot: Dictionary) -> Array:
 				out.append({"kind": "jug", "pos": at, "verb": "напиться", "info": g.Needs.note(), "act": func(): return g.Needs.jug(g), "done": "Напился", "fail": "Пить не хочется"})
 			"tahta":
 				out.append({"kind": "tahta", "pos": at, "verb": "спать", "info": "до вечера" if g._clock_is_day() else "до утра", "act": func(): return _rest(g), "fail": ""})
-			"sunduk":
+			"sunduk", "cupboard", "chest_blue", "chest_iron":
 				var n := 0
 				for p in lot.get("boxes", {}).get(k, {}).values():
 					n += p["list"].size()
-				out.append({"kind": "sunduk", "pos": at, "verb": "открыть сундук", "info": "вещей: %d" % n if n > 0 else "пусто", "act": func():
+				out.append({"kind": "sunduk", "pos": at, "verb": "открыть шкаф" if id == "cupboard" else "открыть сундук", "info": "вещей: %d" % n if n > 0 else "пусто", "act": func():
 					g.pause.Coffer.open(g, lot, k)
 					return true, "keep": true, "fail": ""})
 			"dastarkhan":
-				out.append({"kind": "table", "pos": at, "verb": "поесть", "info": "узелок с едой пойдёт с тобой", "act": func(): return g._lair_meal(), "fail": ""})
+				out.append({"kind": "table", "pos": at, "verb": "поесть", "info": "узелок с едой пойдёт с тобой", "act": func(): return g.Cosy.dine(g, at), "fail": ""})
 			"trophy":
 				var n := _order(lot, k, "trophy")
 				var row := shelf(g, n)
@@ -443,7 +448,7 @@ static func draw_on(g, c: CanvasItem, lot: Dictionary, k: String, at: Vector2, i
 	match id:
 		"horn":
 			Art.flame(c, at + Vector2(0, -31), g.time, 1.0)
-			for n in mini(g.smithy.iron, 5):
+			for n in mini(g.Yard.have(g, "iron"), 5):
 				Art.ingot(c, at + Vector2(-15 + n % 3 * 11, -2 - n / 3 * 5))
 		"kazan":
 			Art.flame(c, at + Vector2(0, -7), g.time, 0.7)
@@ -476,8 +481,8 @@ static func draw_on(g, c: CanvasItem, lot: Dictionary, k: String, at: Vector2, i
 		"master":
 			var u: Dictionary = g.den.master(g, at)
 			Pix.spr_center(c, "ic_" + String(u["id"]), at + Vector2(0, -62 - absf(sin(g.time * 2.0)) * 3.0), 3)
-			for n in int(u["max"]):
-				c.draw_rect(Rect2(at + Vector2(-int(u["max"]) * 5 + n * 10 + 1, -12), Vector2(8, 5)), Color("f5cd7f") if n < int(u["lv"]) else Color("1c1422"))
+			if u["ready"]:
+				g.Talents.star(c, at + Vector2(22, -84), 7.0)      # есть что взять
 		"arable", "vine", "water", "cot", "orch", "byre": g.Yard.Land.draw_on(g, c, lot, k, at, id)
 		"mirror": g.dress.draw(g, c, at)
 		"stone": g.runes.draw_home(g, c, at)
@@ -485,7 +490,7 @@ static func draw_on(g, c: CanvasItem, lot: Dictionary, k: String, at: Vector2, i
 		"jug": Pix.spr(c, "urn", at, 3)
 		"tahta", "dastarkhan", "sunduk": Pix.spr(c, "f_" + id, at, 3)
 		"divan", "divan_blue": Pix.spr(c, "divan", at, 3, 4 if id == "divan_blue" else 0)
-		"plant", "lantern", "cushion", "urn": Pix.spr(c, id, at, 3)
+		"plant", "lantern", "cushion", "urn": Pix.spr(c, id, at, 3, 0, false, Color(0.42, 0.42, 0.52) if lot.get("off", {}).has(k) else Color.WHITE)
 		"trophy":
 			var row := shelf(g, _order(lot, k, "trophy"))
 			for i in row.size():

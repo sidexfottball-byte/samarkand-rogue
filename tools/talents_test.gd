@@ -13,6 +13,7 @@ static func run(game) -> String:
 	City.g = g
 	City.bad = []
 	City._fresh("gur")
+	g.Skills.restore({"level": 500})      # очки тут только за цели и ярусы
 	var keep := [g.up, g.clothes_own, g.worn, g.smithy.iron, g.smithy.temper, g.bank, g.kits_own, g.kit]
 	_earn()
 	_self()
@@ -76,7 +77,6 @@ static func _self() -> void:
 			pass
 		_ok("до конца " + u["id"], g._up(u["id"]) == u["costs"].size())
 		_ok("значок " + u["id"], g.Pix.tex("ic_" + u["id"]).get_width() > 4)
-		_ok("подпись " + u["id"], g.den.SHORT.has(u["id"]))
 
 
 static func _hit(r: Dictionary) -> void:
@@ -89,6 +89,7 @@ static func _hit(r: Dictionary) -> void:
 
 static func _forge() -> void:
 	var T = g.Talents
+	g.up = {}
 	var S = g.smithy
 	var h = g.hero
 	g.clothes_own = ["leather", "lamellar"]

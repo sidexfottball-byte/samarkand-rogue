@@ -99,7 +99,7 @@ func after(g, scene: String) -> void:
 		if from != "" and (from == scene or from == "end" and scene.begins_with("end_")):
 			if not picked:
 				on = id
-			g._say("Новый наряд: %s. %s" % [String(SETS[id]["name"]).to_lower(), "Сменить можно дома, в сундучке." if on == id else "Он ждёт в сундучке дома."], 6.0)
+			g._say("Новый наряд: %s. %s" % [String(SETS[id]["name"]).to_lower(), "Сменить можно дома, у стойки с одеждой." if on == id else "Он ждёт дома, у стойки с одеждой."], 6.0)
 
 
 func turn(g, way: int) -> bool:

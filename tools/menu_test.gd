@@ -193,6 +193,16 @@ func _settings() -> void:
 	await _pic("05_effekty")
 	await _mouse(g.menu._tab_box(4).get_center())
 	await _pic("06_upravlenie")
+	# каждая строка управления целиком в рамке и не залезает на соседний столбец
+	var font := ThemeDB.fallback_font
+	var tight := []
+	for i in Opt.KEYS.size():
+		var at: Vector2 = g.menu.key_at(i)
+		var right: float = 640.0 if at.x < 600.0 else g.menu.KEYS_BOX.end.x - 14.0
+		var end: float = at.x + g.menu.KEY_W + font.get_string_size(Opt.KEYS[i][1], HORIZONTAL_ALIGNMENT_LEFT, -1, 15).x
+		if end > right or font.get_string_size(Opt.KEYS[i][0], HORIZONTAL_ALIGNMENT_LEFT, -1, 16).x > g.menu.KEY_W - 8.0 or at.y > g.menu.KEYS_BOX.end.y - 34.0:
+			tight.append(Opt.KEYS[i][0])
+	_ok("keys_fit", tight.is_empty(), tight)
 	await _key(KEY_ESCAPE)
 	await _wait(0.8)
 	_ok("closed", g.mode == "title" and g.menu.page == "", [g.mode, g.menu.page])

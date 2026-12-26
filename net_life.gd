@@ -45,12 +45,14 @@ static func styles(g) -> Array:
 
 # ---------- в каждой позе вора: копьё ----------
 
+const MAT := ["", "wood", "stone"]      # из чего брошенное копьё
+
 func write(_g, s: StreamPeerBuffer) -> void:
 	var o: Dictionary = Javelin.out
 	if o.is_empty():
 		s.put_u8(0)
 		return
-	s.put_u8(1 | (2 if o["swing"] else 0) | (4 if o["id"] == "my_spear" else 0) | STUCK.find(o["stuck"]) << 3)
+	s.put_u8(1 | (2 if o["swing"] else 0) | (4 if o["id"] == "my_spear" else 0) | STUCK.find(o["stuck"]) << 3 | MAT.find(o.get("mat", "")) << 5)
 	s.put_float(o["pos"].x)
 	s.put_float(o["pos"].y)
 	s.put_half((o["dir"] as Vector2).angle())
@@ -63,9 +65,9 @@ func read(l) -> Dictionary:
 	var b: int = l.u8()
 	if b & 1 == 0:
 		return {"on": false} if b == 0 and l.ok else {}
-	var q := {"on": true, "swing": b & 2 != 0, "id": "my_spear" if b & 4 else "spear", "stuck": STUCK[b >> 3 & 3],
+	var q := {"on": true, "swing": b & 2 != 0, "id": "my_spear" if b & 4 else "spear", "stuck": STUCK[b >> 3 & 3], "mat": MAT[mini(b >> 5 & 3, 2)],
 		"pos": Vector2(l.num(-60000.0, 60000.0), l.num(-60000.0, 60000.0)), "dir": Vector2.from_angle(l.half(-3.2, 3.2)), "t": l.half(0.0, 9.1), "lift": float(l.u8())}
-	return q if l.ok and b < 32 else {}
+	return q if l.ok and b < 96 else {}
 
 
 func put(g, h, q: Dictionary) -> void:
@@ -301,7 +303,9 @@ func ents(g, list: Array) -> void:
 
 func draw(g, q: Dictionary) -> void:
 	if q.has("stuck"):
+		g.Pix.mat = q.get("mat", "")
 		Javelin.stuck(g, g.world, q["stuck"], q["pos"], q["dir"], q["t"], q["lift"])
+		g.Pix.mat = ""
 	else:
 		Scandal.body(g, g.world, q, at(q))
 

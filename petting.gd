@@ -16,7 +16,7 @@ static func near(g) -> Dictionary:
 	var best := {}
 	var bd := 64.0
 	for a in h.pets:
-		if a.has("st") and a["st"] != "follow" or a.get("lift", 0.0) > 6.0 or a.get("walk", false):
+		if g.Steed.out(g, a) or a.has("st") and a["st"] != "follow" or a.get("lift", 0.0) > 6.0 or a.get("walk", false):
 			continue
 		var d: float = h.pos.distance_to(a["pos"])
 		# сегодня уже гладил: подсказка только если навёл на зверя прицел

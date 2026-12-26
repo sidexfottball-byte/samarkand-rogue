@@ -114,7 +114,7 @@ static func _all() -> void:
 	# тесная сумка: лишнее остаётся в сундуке
 	g.hero.inv = []
 	for i in g.pause.room(g):
-		g.hero.inv.append({"k": "food", "id": "non", "bad": false, "cell": 12})
+		g.hero.inv.append({"k": "weapon", "id": "wood_axe", "dur": 5, "max": 5, "src": ""})
 	B.open(g, lot, K)
 	_click(_at(true, 0), {"shift": true})
 	_ok("сумка полна: булава осталась в сундуке", lot["boxes"][K].values().any(func(p): return p["id"] == "mace") and g.hero.inv.size() == g.pause.room(g))

@@ -9,6 +9,7 @@ const PAUSE_LABELS := ["ПРОДОЛЖИТЬ", "НАСТРОЙКИ", "ИГРАТ
 const PAUSE_SIZE := 31
 const PAUSE_FADE := 0.26
 const CAP := 10          # столько вещей помещается
+const STACK := 128       # в одной клетке: еда, добыча, материал
 const COLS := 6
 const INV_CELLS := 24
 const INV_WEAPON_BOX := Rect2(265,460,158,66)
@@ -71,13 +72,13 @@ func entries(g) -> Array:
 	var h = g.hero
 	var out := [{"k": "kit", "spr": g.WEAPONS[g.KITS[g.kit]["wid"]]["spr"], "name": g.KITS[g.kit]["name"], "on": (h.weapon == null or h.holster) and h.blade_on == ""}]
 	if h.weapon != null:
-		out.append({"k": "hand", "spr": g.WEAPONS[h.weapon["id"]]["spr"], "name": g.WEAPONS[h.weapon["id"]]["name"], "on": not h.holster and h.blade_on == "", "ref": h.weapon, "dur": h.weapon["dur"], "mine": g.runes.mine(g, h.weapon["id"])})
+		out.append({"k": "hand", "spr": g.Tiers.spr(g, h.weapon["id"]), "name": g.WEAPONS[h.weapon["id"]]["name"], "on": not h.holster and h.blade_on == "", "ref": h.weapon, "dur": h.weapon["dur"], "mine": g.runes.mine(g, h.weapon["id"])})
 	for b in h.blades:
 		out.append({"k": "blade", "id": b, "spr": g.WEAPONS[b]["spr"], "name": g.BLADES[b]["name"], "on": h.blade_on == b})
 	for i in h.inv.size():
 		var it: Dictionary = h.inv[i]
 		if it["k"] == "weapon":
-			out.append({"k": "weapon", "i": i, "ref": it, "spr": g.WEAPONS[it["id"]]["spr"], "name": g.WEAPONS[it["id"]]["name"], "on": false, "dur": it["dur"], "mine": g.runes.mine(g, it["id"])})
+			out.append({"k": "weapon", "i": i, "ref": it, "spr": g.Tiers.spr(g, it["id"]), "name": g.WEAPONS[it["id"]]["name"], "on": false, "dur": it["dur"], "mine": g.runes.mine(g, it["id"])})
 		else:
 			_pile(out, {"k": "food", "i": i, "ref": it, "good": it["id"], "name": g.GOODS[it["id"]]["name"], "on": false})
 	for i in h.bag.size():
@@ -85,7 +86,8 @@ func entries(g) -> Array:
 		var gid: String = loot["id"]
 		_pile(out, {"k": "loot", "i": i, "ref": loot, "good": gid, "name": g.GOODS[gid]["name"], "from": str(loot.get("from", "")), "on": false})
 	for id in Carry.spare(g):
-		out.append({"k": "cloth", "id": id, "name": g.CLOTHES[id]["name"], "on": false})
+		out.append({"k": "cloth", "id": id, "name": Carry.cloth_name(g, id), "on": false})
+	out.append_array(g.Pouch.entries(g))
 	return out
 
 
@@ -93,7 +95,7 @@ func entries(g) -> Array:
 func _pile(out: Array, e: Dictionary) -> void:
 	var it: Dictionary = e["ref"]
 	for x in out:
-		if x["k"] == e["k"] and x["good"] == e["good"] and x.get("from", "") == e.get("from", "") \
+		if x["k"] == e["k"] and x["refs"].size() < STACK and x["good"] == e["good"] and x.get("from", "") == e.get("from", "") \
 				and bool(x["ref"].get("bad", false)) == bool(it.get("bad", false)) and bool(x["ref"].get("pin", false)) == bool(it.get("pin", false)):
 			x["refs"].append(it)
 			x["is"].append(e["i"])
@@ -171,11 +173,40 @@ func _drop_selected(g, entry: Dictionary) -> bool:
 
 # куртка с карманами вмещает больше
 func room(g) -> int:
-	return CAP + Carry.up * Carry.MORE + (g.Suits.POCKETS if g.Suits.on(g) == "pocket" else 0)
+	return CAP + Carry.up * Carry.MORE + (g.Suits.POCKETS if g.Suits.on(g) == "pocket" else 0) + 3 * g._up("bag")
 
+
+# сколько мест занято: каждое оружие и каждая стопка еды. Ячейка «Еда» отдельно
+func used(g) -> int:
+	var n := 0
+	var food := {}
+	for it in g.hero.inv:
+		if it["k"] == "weapon":
+			n += 1
+		elif not it.get("pin", false):
+			var key := "%s:%s" % [it["id"], it.get("bad", false)]
+			food[key] = int(food.get(key, 0)) + 1
+	for key in food:
+		n += ceili(food[key] / float(STACK))
+	return n
+
+func _pinned(g, id: String, bad: bool) -> int:
+	return g.hero.inv.filter(func(it): return it["k"] == "food" and it.get("pin", false) and it["id"] == id and bool(it.get("bad", false)) == bad).size()
+
+
+# влезет ли ещё n штук: еда ложится к своей стопке
+func fits(g, kind: String, id := "", bad := false, n := 1) -> bool:
+	if used(g) < room(g):
+		return true
+	if kind != "food":
+		return false
+	var have: int = g.hero.inv.filter(func(it): return it["k"] == "food" and not it.get("pin", false) and it["id"] == id and bool(it.get("bad", false)) == bad).size()
+	var tail := posmod(-have, STACK)
+	var meal := _pinned(g, id, bad)
+	return n <= tail + (STACK - meal if meal > 0 else 0)
 
 func store_weapon(g, w: Dictionary) -> bool:
-	if g.hero.inv.size() >= room(g):
+	if not fits(g, "weapon"):
 		return false
 	var item := w.duplicate(true)
 	item["k"] = "weapon"
@@ -185,9 +216,13 @@ func store_weapon(g, w: Dictionary) -> bool:
 
 
 func store_food(g, id: String, bad: bool) -> bool:
-	if g.hero.inv.size() >= room(g):
+	if not fits(g, "food", id, bad):
 		return false
-	g.hero.inv.append({"k": "food", "id": id, "bad": bad})
+	var it := {"k": "food", "id": id, "bad": bad}
+	var meal := _pinned(g, id, bad)
+	if meal > 0 and meal < STACK:      # такая же лежит в ячейке «Еда»: туда и ложится
+		it["pin"] = true
+	g.hero.inv.append(it)
 	return true
 
 
@@ -329,7 +364,7 @@ func update(g, dt: float) -> bool:
 		Carry.held = {}
 		Runes.hold = {}
 	Carry.told_t = maxf(0.0, Carry.told_t - dt)
-	var trading: bool = g.mode == "play" and (h.trade != null or h.sell != null)
+	var trading: bool = g.mode == "play" and (h.trade != null)
 	# Торговец может закрыть окно сам. Не превращаем кнопку, уже удержанную
 	# над вкладкой, в удар после такого закрытия. Новый клик остаётся обычным.
 	if _trade_visible and not trading and lmb and not click:
@@ -371,7 +406,7 @@ func update(g, dt: float) -> bool:
 		var was_paused := is_game_paused()
 		if open == "inv":
 			_close_inventory(g, lmb)
-		elif open in ["map", "craft", "box"]:
+		elif open in ["map", "craft", "box", "tree"]:
 			open = ""
 			Coffer.shut(g)
 			_suppress_attack = _suppress_attack or lmb
@@ -402,6 +437,8 @@ func update(g, dt: float) -> bool:
 		return _box(g, dt, click, freed, lmb, rclick, tab)
 	if open == "craft":
 		return _craft(g, dt, click, freed, lmb, rclick, tab)
+	if open == "tree":
+		return _tree(g, dt, click, lmb, tab)
 	if tab:
 		if open == "inv":
 			_close_inventory(g, lmb)
@@ -453,6 +490,9 @@ func update(g, dt: float) -> bool:
 			act = true
 	elif click and Runes.HEADS[1].has_point(mouse):
 		act = true
+	elif click and Carry.SORT.has_point(mouse) and Carry.held.is_empty():
+		Carry.sort(self, g)
+		return true
 	if Runes.input(self, g, mouse, act):
 		Carry.held = {}
 		return true
@@ -486,6 +526,15 @@ func _craft(g, dt: float, click: bool, freed: bool, lmb: bool, rclick: bool, tab
 	return true
 
 
+# древо навыков
+func _tree(g, dt: float, click: bool, lmb: bool, tab: bool) -> bool:
+	var shut: bool = tab or g.inp.get("interact", false) and g.Skills.t > 0.15 or g.mode == "play" and g.hero.dead
+	if shut or not g.Skills.frame(g, g.get_viewport().get_mouse_position(), click, dt):
+		open = ""
+		_consume_modal_input(g, lmb)
+	return true
+
+
 # после перестановки: дома запись сразу, на вылазке обычным порядком
 func _keep(g) -> void:
 	if g.mode == "lair":
@@ -499,7 +548,7 @@ func open_map(g) -> void:
 	g.Power._held = {}
 	sel = 0
 	for i in PLACES.size():
-		if PLACES[i][0] == (g.lvl.key if g.mode == "play" else g.dest):
+		if PLACES[i][0] == (g.lvl.key if g.mode == "play" else g.Travel.first(g)):
 			sel = i
 	_map_reveal = 0.0
 	_map_focus.resize(PLACES.size())
@@ -593,6 +642,7 @@ func _update_map(g, mouse: Vector2, click: bool) -> void:
 	if go and PLACES[sel][0] in g._dests():
 		g.dest = PLACES[sel][0]
 		g._save()
+		g.Travel.go(g)
 		g._sfx("ui_move", null, 0.0)
 		open = ""
 		_consume_modal_input(g, click)
@@ -647,7 +697,7 @@ func _draw_map(g, c) -> void:
 		g.Power.draw_tab(g, c)
 		_center(c, g.Supply.hint(g), 617.0, 18, IVORY)
 		return
-	_map_heading(c, "САМАРКАНД" if g.convoy.here == "" else "КУДА ЕХАТЬ?", 105)
+	_map_heading(c, ("САМАРКАНД" if g.mode != "lair" else "КУДА ВЫЙТИ?") if g.convoy.here == "" else "КУДА ЕХАТЬ?", 105)
 	var dl: Array = g._dests()
 	Chart.draw(g, c, PLACES, sel, dl)
 	if mining:
@@ -744,6 +794,9 @@ func draw(g, c) -> void:
 	if open == "craft":
 		Bench.draw(self, g, c)
 		return
+	if open == "tree":
+		g.Skills.draw(self, g, c)
+		return
 	_draw_inventory(g, c)
 
 
@@ -822,6 +875,11 @@ func _draw_inventory(g, c) -> void:
 		_inv_diamond(c, Vector2(504,y),3,SAND)
 	_inv_label(c, Vector2(199,209),"Экипировка",24)
 	Runes.head(self, g, c)
+	if not runes_on:
+		_inv_label(c, Vector2(736,209),"Места %d/%d" % [used(g), room(g)],15,SAND if used(g) >= room(g) else MUTED,112.0)
+		var hot: bool = Carry.SORT.has_point(mouse)
+		_inv_bevel(c, Carry.SORT,4,Color("243e42") if hot else SLOT,GLAZE if hot else STROKE)
+		_inv_label(c, Carry.SORT.position+Vector2(0,19),"Сортировать",15,IVORY if hot else SAND,Carry.SORT.size.x,HORIZONTAL_ALIGNMENT_CENTER)
 	if layout["page_max"] > 0 and not runes_on:
 		_inv_label(c, Vector2(997,209),"%d / %d" % [layout["page"] + 1, layout["page_max"] + 1],15,MUTED,72.0,HORIZONTAL_ALIGNMENT_RIGHT)
 	# Torso preview displays the actual standing hero in the same rig and outfit as gameplay.
@@ -841,8 +899,13 @@ func _draw_inventory(g, c) -> void:
 	if not Carry.same(Carry.held, weapon):
 		_inv_item_weapon(c, weapon, Vector2(302,503), -PI/8.0, 52.0)
 	Carry.bar(g, c, weapon, weapon_box)
-	_inv_label(c, Vector2(356,481),"Оружие",12,MUTED)
-	_inv_label(c, Vector2(356,507),weapon["name"],17,IVORY,62.0)
+	var made: String = weapon["name"]
+	var kind := "Оружие"
+	if "@" in String(weapon["spr"]):      # деревянное и каменное: слово сверху, вещь снизу
+		kind = made.get_slice(" ", 0)
+		made = made.get_slice(" ", 1).capitalize()
+	_inv_label(c, Vector2(356,481),kind,11,MUTED)
+	_inv_label(c, Vector2(356,507),made,17,IVORY,62.0)
 	_inv_label(c, Vector2(213,554),g.hero_name,20,SAND,262,HORIZONTAL_ALIGNMENT_CENTER)
 	Runes.dots(self, g, c)
 	if runes_on:
@@ -873,9 +936,12 @@ func _draw_inventory(g, c) -> void:
 	Pix.spr_center(c,"coin",Vector2(206,609),2)
 	_inv_label(c, Vector2(223,615),"Монеты %d" % g.hero.coins,15,SAND,114.0)
 	_inv_label(c, Vector2(342,615),"Лепёшки псу %d" % g.hero.treats,15,MUTED,220.0)
+	g.Picks.icon(c, Vector2(548,609), 1.5, g.Picks.level(g))
+	_inv_label(c, Vector2(564,615),"Отмычки %d, %s" % [g.Yard.picks, g.Picks.NAMES[g.Picks.level(g)]],15,SAND if g.Yard.picks > 0 else MUTED,260.0)
 	var cell: Rect2 = Rect2()
 	for n in layout["at"]:
 		if n >= offset and n < offset + INV_CELLS and list[layout["at"][n]]["k"] != "loot" and cell.size == Vector2.ZERO:
 			cell = _inventory_slot(n - offset)
 	Carry.Lesson.draw(self, g, c, list, layout, {"move": [cell], "arm": [Carry.ARM], "eat": [Carry.MEAL, Carry.THIEF], "runes": [Runes.HEADS[1]]})
+	g.Strip.draw(self, g, c, mouse)
 	Carry.draw_held(self, g, c, list, mouse)

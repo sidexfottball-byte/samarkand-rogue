@@ -28,7 +28,7 @@ static func make(g, at: Vector2, floor_n: int, awake := true, home := Rect2()):
 	e.gang = true
 	e.robbed = true
 	Mob.warm("golem")
-	e.hp = 16 + 5 * (floor_n / 3)
+	e.hp = mini(200, 30 + 9 * (floor_n / 3))
 	e.face = PI * 0.5
 	e.job = {"kind": "golem", "brain": think, "draw": draw, "low": low, "ward": ward, "end": end, "hear": hear, "step": "rise" if awake else "heap", "t": 0.0, "full": e.hp, "lv": floor_n,
 		"big": true, "boss": false, "dir": Vector2.DOWN, "spot": at, "wide": WIDE, "hit": false, "behind": 0.0, "out": 0.0, "bed": at, "room": home, "loose": false, "raised": true, "hold": STUCK}

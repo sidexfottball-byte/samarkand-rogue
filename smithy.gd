@@ -52,15 +52,14 @@ func restore(d) -> void:
 
 # прибавка к удару от закалки: только для своего железа в руке
 func edge(g) -> int:
-	return int(temper.get(g.runes.held(g), 0))
+	return int(temper.get(g.runes.held(g), 0)) + g._up("force")
 
 
 # вернулся домой: железо и чертёж остаются, если вор не попался
 func come_home(g, came: String) -> void:
 	work = {}
-	if came == "win":
-		iron += bag
-	bag = 0
+	if came == "dead":
+		bag = 0                  # иначе железо в сумке: положит в сундук сам
 
 
 func learn(g) -> void:
@@ -71,7 +70,7 @@ func learn(g) -> void:
 
 # что можно сделать у наковальни: сковать новое или закалить своё
 func todo(g) -> Array:
-	var out: Array = LIST.filter(func(r): return not (r["id"] in g.kits_own))
+	var out: Array = g.Picks.todo(g) + g.Tiers.todo(g) + LIST.filter(func(r): return not (r["id"] in g.kits_own))
 	var first := []      # то, что в руке и на плечах: есть очки — предлагаем сразу
 	for id in own(g):
 		var n := int(temper.get(id, 0))
@@ -130,7 +129,7 @@ func anvil(g, spot: Vector2) -> Dictionary:
 
 
 func fire(g, spot: Vector2) -> Dictionary:
-	return {"kind": "melt", "pos": spot, "r": 56.0, "solid": Rect2(spot + Vector2(-26, -20), Vector2(52, 22)), "verb": "плавить и чинить", "info": "железо: %d" % iron,
+	return {"kind": "melt", "pos": spot, "r": 56.0, "solid": Rect2(spot + Vector2(-26, -20), Vector2(52, 22)), "verb": "плавить и чинить", "info": "железо: %d" % Yard.have(g, "iron"),
 		"act": func(): return Bench.open(g, "horn", spot)}
 
 
@@ -138,10 +137,10 @@ func fire(g, spot: Vector2) -> Dictionary:
 func patch(g, id: String) -> bool:
 	if id == "":
 		return false
-	if iron < 1:
+	if Yard.have(g, "iron") < 1:
 		g._lair_say("Нужно железо: переплавь чужое оружие.")
 		return false
-	iron -= 1
+	Yard.spend(g, {"iron": 1})
 	g.Suits.mend(g, id)
 	g._sfx("anvil", null, 0.0)
 	g._lair_say("%s: как новая." % g.CLOTHES[id]["name"])
@@ -150,13 +149,13 @@ func patch(g, id: String) -> bool:
 
 
 func start(g, r: Dictionary, spot := Vector2.ZERO) -> bool:
-	if r.has("secret") and not plan or g.Talents.points < int(r.get("stars", 0)) or iron < int(r["iron"]) or ["wood", "stone"].any(func(q): return int(Yard.res[q]) < int(r.get(q, 0))):
+	if r.has("secret") and not plan or g.Talents.points < int(r.get("stars", 0)) or Yard.have(g, "iron") < int(r["iron"]) or ["wood", "stone"].any(func(q): return Yard.have(g, q) < int(r.get(q, 0))):
 		return false
 	# встать сбоку, чтобы заготовку было видно
 	at = spot
 	g.den.pos = at + Vector2(-48, 10)
 	g.den.face = Vector2.RIGHT
-	work = {"id": r["id"], "temper": r.has("temper"), "armor": r.has("armor"), "stars": int(r.get("stars", 0)), "iron": int(r["iron"]), "wood": int(r.get("wood", 0)), "stone": int(r.get("stone", 0)), "ring": 90.0, "hit": 0, "miss": 0, "flash": 0.0}
+	work = {"id": r["id"], "temper": r.has("temper"), "make": r.has("make"), "armor": r.has("armor"), "stars": int(r.get("stars", 0)), "iron": int(r["iron"]), "wood": int(r.get("wood", 0)), "stone": int(r.get("stone", 0)), "ring": 90.0, "hit": 0, "miss": 0, "flash": 0.0}
 	return true
 
 
@@ -183,21 +182,22 @@ func strike(g, good: bool) -> void:
 		work["miss"] += 1
 		g._sfx("scrape", null, 0.0)
 	if work["miss"] >= 3:
-		# заготовка треснула: пропал один кусок железа
-		iron = maxi(0, iron - 1)
+		# заготовка треснула: пропал один кусок материала
+		var lost: String = ["iron", "stone", "wood"].filter(func(q): return int(work.get(q, 0)) > 0 or q == "wood")[0]
+		Yard.spend(g, {lost: mini(1, Yard.have(g, lost))})
 		g.den.pop("Треснуло!", at + Vector2(0, -120))
 		work = {}
 		g._save()
 	elif work["hit"] >= HITS:
 		var id: String = work["id"]
-		iron -= int(work["iron"])
-		for q in ["wood", "stone"]:
-			Yard.res[q] = int(Yard.res[q]) - int(work.get(q, 0))
+		Yard.spend(g, {"iron": int(work["iron"]), "wood": int(work.get("wood", 0)), "stone": int(work.get("stone", 0))})
 		var again: bool = work["temper"]
+		var own: bool = work.get("make", false)
 		var plates: bool = work.get("armor", false)
 		if int(work.get("stars", 0)) > 0:
 			g.Talents.pay(int(work["stars"]))
 		work = {}
+		g.Skills.add(g, g.Skills.FORGE)
 		if plates:
 			g.Talents.armor[id] = g.Talents.lv(id) + 1
 			g._sfx("quench", null, 0.0)
@@ -208,6 +208,11 @@ func strike(g, good: bool) -> void:
 			temper[id] = int(temper.get(id, 0)) + 1
 			g._sfx("quench", null, 0.0)
 			g.den.pop("Закалил: ступень %d, слот под руну открыт" % int(temper[id]), at + Vector2(0, -120))
+			g._save()
+			return
+		if own:
+			g._sfx("good", null, 0.0)
+			g.den.pop(g.Tiers.made(g, id), at + Vector2(0, -120))
 			g._save()
 			return
 		g.kits_own.append(id)

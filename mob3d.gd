@@ -30,8 +30,8 @@ static func warm(kind: String) -> void:
 		strip(kind, f.get_basename().get_basename() if f.ends_with(".import") else f.get_basename())
 
 
-# at — где стоит; look — куда смотрит; loop — крутить по кругу или застыть на последнем кадре
-static func draw(c: CanvasItem, kind: String, anim: String, f: int, at: Vector2, look := Vector2.DOWN, mod := Color.WHITE, loop := true, k := 1.0) -> bool:
+# at — где стоит; look — куда смотрит; loop — крутить по кругу или застыть на последнем кадре; low — только то, что ниже этой высоты над землёй
+static func draw(c: CanvasItem, kind: String, anim: String, f: int, at: Vector2, look := Vector2.DOWN, mod := Color.WHITE, loop := true, k := 1.0, low := -1.0) -> bool:
 	if not Pix.Hero3D.on:
 		return false
 	var t := strip(kind, anim)
@@ -46,7 +46,11 @@ static func draw(c: CanvasItem, kind: String, anim: String, f: int, at: Vector2,
 	var i := posmod(f, n) if loop else clampi(f, 0, n - 1)
 	var s := 1.5 * k
 	var r := Rect2(roundf(at.x - w * s * 0.5), roundf(at.y - (h - int(SIZE[kind][2]) + 4) * s), w * s, h * s)
+	var cut := 0.0
+	if low >= 0.0:
+		cut = clampf(roundf((at.y - low - r.position.y) / s), 0.0, h - 1.0)
+		r = Rect2(r.position.x, r.position.y + cut * s, r.size.x, r.size.y - cut * s)
 	if flip:
 		r.size.x = -r.size.x
-	c.draw_texture_rect_region(t, r, Rect2(i * w, row * h, w, h), mod)
+	c.draw_texture_rect_region(t, r, Rect2(i * w, row * h + cut, w, h - cut), mod)
 	return true

@@ -12,19 +12,22 @@ const Talk := preload("res://talk.gd")
 const Stead := preload("res://stead.gd")
 const Land := preload("res://land.gd")
 const Burrow := preload("res://burrow.gd")
+const Market := preload("res://market.gd")
 const Estate := preload("res://estate.gd")
 const GATE := Vector2i(12, 14)            # проход у ворот две клетки, его застраивать нельзя
 const PER_CELL := 2
 const PRICE := {"village": 600, "slums": 600, "oldgrave": 630, "craft": 780, "mahalla": 780, "home": 780, "caravan": 870, "koksaray": 840, "observatory": 870, "gur": 930,
 	"shahizinda": 930, "bibi": 990, "rich": 1080, "registan": 1140, "bazaar": 1170}      # на первый дом копят несколько вылазок; тайник без сундуков вмещает 1500 (BANK_BASE)
-const CARRY := 12
+const CARRY := 128                        # столько каждого материала на себе: целая стопка
 const BEASTS := {"donkey": 20, "horse": 34, "camel": 44}
 
 static var lots: Array = []               # свои дворы: {id, cell, blocks, floors, shop, dog}
 static var shared := false                # вдвоём: двор на двоих, решает хозяин города
 static var wards := {}                    # склад друга ждёт его по имени
 static var res := {"wood": 0, "clay": 0, "brick": 0, "stone": 0}                      # склад: общий на все дворы и логово
-static var picks := 0                     # тонкие отмычки: на один штырь меньше
+static var picks := 5                     # отмычки: picks.gd
+static var pick_lv := 0
+static var pick_wear := 0                # сколько замков взяла та, что в руке
 static var crates := {}                   # что уже своё и стоит даром: вид -> сколько (вещи из старого логова)
 static var gift := false                 # первый участок даром: вору, у которого было обжитое логово
 static var bag := {}                      # что вор несёт сейчас
@@ -42,22 +45,27 @@ static func fresh() -> void:
 	bag = {}
 	crates = {}
 	gift = false
-	picks = 0
+	picks = 5
+	pick_lv = 0
+	pick_wear = 0
 	shared = false
 	wards = {}
 	building = false
+	Market.fresh()
 	Burrow.fresh()
 
 
 static func data() -> Dictionary:
-	return {"lots": lots, "res": res, "crates": crates, "gift": gift, "picks": picks, "shared": shared, "wards": wards, "base": Burrow.data()}
+	return {"lots": lots, "res": res, "crates": crates, "gift": gift, "picks": picks, "pick_lv": pick_lv, "pick_wear": pick_wear, "shared": shared, "wards": wards, "wait": Market.wait, "base": Burrow.data()}
 
 
 static func restore(d) -> void:
 	fresh()
 	if not d is Dictionary:
 		return
-	picks = int(d.get("picks", 0))
+	picks = clampi(int(d.get("picks", 0)), 0 if d.has("pick_lv") else 5, 999)      # до 26.12 отмычка была бесконечной
+	pick_lv = clampi(int(d.get("pick_lv", 0)), 0, 2)
+	pick_wear = maxi(0, int(d.get("pick_wear", 0)))
 	gift = bool(d.get("gift", false))
 	if d.get("res") is Dictionary:
 		for r in res:
@@ -74,6 +82,7 @@ static func restore(d) -> void:
 		var lot := clean(l)
 		if not lot.is_empty():
 			lots.append(lot)
+	Market.restore(d.get("wait"))
 	Burrow.restore(d.get("base"))
 	if not d.has("base"):
 		Burrow.take_home(lots, crates)
@@ -161,6 +170,8 @@ static func label(d: Dictionary, g) -> String:
 	var lot := lot_of(d["id"])
 	if not lot.is_empty():
 		return "Войти: своя лавка" if g == null or lot["own"] == g.net.yard.me() or shared else "Войти: лавка, хозяин %s" % (lot["own"] if lot["own"] != "" else g.net.friend_name)
+	if g != null and own(g).is_empty() and ask(d["cell"]) > 0:
+		return "Место под лоток: %d монет" % Market.cost(d["cell"])
 	return "Земля с лавкой: %d монет" % cost(d["cell"]) if ask(d["cell"]) > 0 else "Земля твоя за старое логово: войди и забери"
 
 
@@ -181,11 +192,14 @@ static func offer(g, d: Dictionary) -> bool:
 		return false
 	var name: String = g.DTEXT[d["cell"]]["name"] if g.DTEXT.has(d["cell"]) else ""
 	var opts := [{"t": "Забрать землю за старое логово" if ask(d["cell"]) == 0 else "Купить землю с лавкой", "sub": "%d" % ask(d["cell"]), "act": func(): return _buy(g, d)}, {"t": "Уйти", "act": func(): return ""}]
+	if own(g).is_empty() and ask(d["cell"]) > 0:
+		opts.push_front({"t": "Поставить лоток под навесом", "sub": "%d" % Market.cost(d["cell"]), "act": func(): return _buy(g, d, true)})
 	var have_lots: Array = lots.filter(func(l): return l["own"] == g.net.yard.me())
 	if have_lots.size() >= limit(g):
 		var old: Dictionary = have_lots[0]
-		opts[0] = {"t": "Переехать сюда, старую землю продать", "sub": "%d" % maxi(0, cost(d["cell"]) - cost(old["cell"]) / 2), "act": func(): return _move(g, d, old)}
-	Talk.open(g, null, "Маклер Собир", "merchant", "Земля с готовой лавкой, место «%s». Клади товар и торгуй, а строитель у ворот расширит её за монеты и материал. %s" % [name, Shop.place_says(d["cell"])], opts)
+		opts[0] = {"t": "Переехать сюда, старую землю продать", "sub": "%d" % maxi(0, cost(d["cell"]) - Market.worth(old) / 2), "act": func(): return _move(g, d, old)}
+	var words := "Место «%s». Хочешь дёшево, ставь лоток, стены добавишь потом. Есть монеты, бери сразу с лавкой. %s" if opts.size() > 2 else "Земля с готовой лавкой, место «%s». Клади товар и торгуй, а строитель у ворот расширит её за монеты и материал. %s"
+	Talk.open(g, null, "Маклер Собир", "merchant", words % [name, Shop.place_says(d["cell"])], opts)
 	Talk.on["purse"] = func(): return have(g, "coins")
 	return true
 
@@ -203,15 +217,18 @@ static func _pay(g, n: int) -> bool:
 	return true
 
 
-static func _buy(g, d: Dictionary) -> String:
+static func _buy(g, d: Dictionary, stall := false) -> String:
+	var sum := Market.cost(d["cell"]) if stall else ask(d["cell"])
 	if not lot_of(d["id"]).is_empty():
 		return "Опоздал: эту землю только что купили."
-	if not _pay(g, ask(d["cell"])):
+	if not _pay(g, sum):
 		return "Не хватает: беру и из сумки, и из твоего тайника."
-	g.net.yard.bought[d["id"]] = {"price": ask(d["cell"])}
-	lots.append(ready(make(d["id"], d["cell"], g.net.yard.me())))
+	g.net.yard.bought[d["id"]] = {"price": sum}
+	var lot := make(d["id"], d["cell"], g.net.yard.me())
+	lots.append(Market.set_up(lot) if stall else ready(lot))
 	gift = false
-	g._say("Земля твоя, лавка готова! Подойди к прилавку, нажми E и выложи товар. Строитель у ворот скажет, что можно улучшить.", 6.0)
+	var brought := Market.flush(g)
+	g._say(("Лоток твой! " if stall else "Земля твоя, лавка готова! ") + ("Вещи из дома уже здесь: %d. E у прилавка, цены и выручка там же." % brought if brought > 0 else "Подойди к прилавку, нажми E и выложи товар. Строитель у ворот скажет, что можно улучшить."), 6.0)
 	g._save()
 	return ""
 
@@ -230,10 +247,10 @@ static func ready(lot: Dictionary) -> Dictionary:
 static func _move(g, d: Dictionary, old: Dictionary) -> String:
 	if not lot_of(d["id"]).is_empty():
 		return "Опоздал: эту землю только что купили."
-	if not _pay(g, maxi(0, cost(d["cell"]) - cost(old["cell"]) / 2)):
+	if not _pay(g, maxi(0, cost(d["cell"]) - Market.worth(old) / 2)):
 		return "Не хватает: беру и из сумки, и из твоего тайника."
 	# что строил сам по клеткам, разбирается: половина материала возвращается. Готовые постройки ставят и на новом месте
-	var self_made := int(old.get("lvl", 0)) == 0
+	var self_made: bool = int(old.get("lvl", 0)) == 0 and not old.get("stall", false)
 	if self_made:
 		for k in old["blocks"]:
 			for r in B.LIST[old["blocks"][k][0]]["cost"]:
@@ -251,7 +268,7 @@ static func _move(g, d: Dictionary, old: Dictionary) -> String:
 	fresh_lot["work"] = old.get("work", {})
 	if has(old, "trough") and not has(fresh_lot, "trough"):
 		crates["trough"] = mini(99, int(crates.get("trough", 0)) + 1)      # кормушку увозит с собой: ставится даром
-	g.net.yard.bought[d["id"]] = {"price": maxi(0, cost(d["cell"]) - cost(old["cell"]) / 2), "old": old, "shop": old["shop"]}
+	g.net.yard.bought[d["id"]] = {"price": maxi(0, cost(d["cell"]) - Market.worth(old) / 2), "old": old, "shop": old["shop"]}
 	lots[lots.find(old)] = fresh_lot
 	g._say("Переехал. Товар, касса, люди и постройки с тобой.", 6.0)
 	g._save()
@@ -284,6 +301,11 @@ static func cap(g) -> int:
 	return n
 
 
+# сколько ещё этого материала влезет
+static func free_for(g, r: String) -> int:
+	return maxi(0, cap(g) - g.Pouch.carried(g, r))
+
+
 static func load_n() -> int:
 	var n := 0
 	for r in bag:
@@ -293,7 +315,7 @@ static func load_n() -> int:
 
 # добыл в городе: на себя, сколько влезет. Вернёт, сколько взял
 static func grab(g, r: String, n: int, at := Vector2.INF) -> int:
-	var got := clampi(cap(g) - load_n() - int(g.smithy.bag), 0, n)      # железо тоже занимает плечи
+	var got := clampi(free_for(g, r), 0, n)
 	if got <= 0:
 		g._float("Больше не унести: %d" % cap(g), g.hero.pos + Vector2(-60, -110), Color("ffb07a"))
 		return 0
@@ -320,7 +342,7 @@ static func gain(g, r: String, n: int) -> void:
 static func have(g, r: String) -> int:
 	if r == "coins":
 		return g.hero.coins + (g.own_purse if g.net.den.on(g) else g.bank)
-	return g.smithy.iron if r == "iron" else int(res.get(r, 0))
+	return g.Pouch.have(g, r)
 
 
 static func can(g, need: Dictionary) -> bool:
@@ -334,10 +356,8 @@ static func spend(g, need: Dictionary) -> void:
 	for r in need:
 		if r == "coins":
 			_pay(g, int(need[r]))
-		elif r == "iron":
-			g.smithy.iron -= int(need[r])
 		else:
-			res[r] = int(res[r]) - int(need[r])
+			g.Pouch.pay(g, r, int(need[r]))
 
 
 # донёс: всё с плеч на склад
@@ -465,7 +485,6 @@ static func _use(g, lot: Dictionary, p: Dictionary, id: String) -> void:
 			p["kind"] = "use"
 			p["label"] = "Открыть сундук"
 			p["use"] = func(gm, _q):
-				unload(gm, false)
 				gm.pause.Coffer.open(gm, lot, String(p["block"]))
 		"cellar":
 			p["kind"] = "use"
@@ -582,7 +601,7 @@ static func ghost(c: Vector2i, id: String) -> Array:
 		for q in B.kit_cells(id):
 			out.append([q[0], off + Vector2i(q[1], q[2]), false])
 		return out
-	return [[id, c, B.FLOORS.has(id)]]
+	return [[id, Burrow.Furnish.snap(c, id), B.FLOORS.has(id)]]
 
 
 # сколько таких деталей уже своих: украденная мебель и вещи из старого логова ставятся даром
@@ -693,6 +712,8 @@ static func mend(g, lot: Dictionary, k: String) -> bool:
 # разобрать: материал возвращается целиком, от сломанного ничего
 static func take(g, lot: Dictionary, c: Vector2i) -> bool:
 	var k := key(c)
+	if lot["id"] == "lair" and not lot["blocks"].has(k) and Burrow.Furnish.under(lot, c) != "":
+		k = Burrow.Furnish.under(lot, c)      # картина на стене
 	if lot["blocks"].has(k):
 		var b: Array = lot["blocks"][k]
 		var no: String = Stead.keeps(g, lot, b[0])
@@ -706,6 +727,7 @@ static func take(g, lot: Dictionary, c: Vector2i) -> bool:
 			g._float("Сперва почини", foot(g, c) + Vector2(-50, -60), Color("ffb07a"))
 			return false
 		Stead.gone(lot, k)
+		lot.get("off", {}).erase(k)
 		if b[0] == "kennel" and int(lot["dog"]) > 0:
 			dog(g, lot)
 		if B.LIST[b[0]].get("furn", false):
@@ -757,6 +779,8 @@ static func input(g, dt: float) -> bool:
 	mended = maxf(0.0, mended - dt)
 	if g.inp.get("build", false):
 		building = not building
+		g.Annex.reset()
+		Burrow.Furnish.drop_all()
 		g._sfx("ui_ok" if building else "ui_back", null, -6.0)
 		if not building:
 			g._save()
@@ -773,6 +797,18 @@ static func input(g, dt: float) -> bool:
 		for k in ["attack", "left_click"]:
 			g.inp[k] = false
 	hot = aim_cell(g)
+	if chosen() == "annex" and Burrow.Furnish.carry == "":
+		g.Annex.input(g, hot)
+		for k in ["attack", "throw", "switch", "kick", "steal2", "left_click"]:
+			g.inp[k] = false
+		g.inp["num"] = 0
+		return true
+	g.Annex.reset()
+	if _shuffle(g, lot):
+		for k in ["attack", "throw", "switch", "kick", "steal2", "left_click"]:
+			g.inp[k] = false
+		g.inp["num"] = 0
+		return true
 	var id := chosen()
 	if g.inp["attack"] and mended <= 0.0 and (g.inp["left_click"] or not B.KITS.has(id)):
 		if not lot["blocks"].has(key(hot)) or g.inp["left_click"]:
@@ -789,6 +825,32 @@ static func input(g, dt: float) -> bool:
 	return true
 
 
+# перестановка: ЛКМ по вещи берёт её, ЛКМ по свободному месту ставит, ПКМ возвращает. true — рука занята этим
+static func _shuffle(g, lot: Dictionary) -> bool:
+	var Hand := Burrow.Furnish
+	if Hand.carry != "" and not Hand.carry.begins_with("@") and Hand.holding() == "":
+		Hand.drop_all()
+	if Hand.carry != "":
+		if g.inp.get("throw", false):
+			Hand.drop_all()
+			g._sfx("ui_back", null, -6.0)
+		elif g.inp["left_click"] and not Hand.drop(g, hot):
+			g._float("Сюда не встанет", foot(g, hot) + Vector2(-60, -60), Color("ffb07a"))
+		mended = 0.2
+		return true
+	if not g.inp["left_click"]:
+		return false
+	var k: String = Hand.under(lot, hot)
+	if k != "" and int(lot["blocks"][k][1]) < int(B.LIST[lot["blocks"][k][0]]["hp"]):
+		return false                # сломанное сперва чинят
+	if B.FLOORS.has(chosen()) and lot["floors"].get(key(hot), "") != chosen() and Burrow.open(hot):
+		return false                # стелем пол под вещами
+	if not Hand.grab(g, hot):
+		return false
+	mended = 0.2
+	return true
+
+
 # ---------- рисование ----------
 
 static func draw_floor(g, c: CanvasItem) -> void:
@@ -798,6 +860,9 @@ static func draw_floor(g, c: CanvasItem) -> void:
 	Land.draw_wild(g, c, lot)
 	for k in lot["floors"]:
 		var at := foot(g, cell(k))
+		if String(lot["floors"][k]).begins_with("rug"):
+			Burrow.Furnish.draw_tile(c, lot["floors"], cell(k), lot["floors"][k], Rect2(at - Vector2(24, 48), Vector2(48, 48)))
+			continue
 		c.draw_texture_rect(B.tex("floor:" + lot["floors"][k]), Rect2(at - Vector2(24, 48), Vector2(48, 48)), false)
 	Stead.draw_floor(g, c, lot)
 
@@ -814,6 +879,15 @@ static func _draw_block(g, c: CanvasItem, p: Dictionary) -> void:
 		return
 	var mod := Color.WHITE
 	var d: Dictionary = B.LIST[id]
+	if d.has("rug"):
+		return                     # ковры стелет burrow.gd вместе с полом
+	if lot["id"] == "lair" and Burrow.Furnish.carry == p["block"]:
+		mod = Color(1, 1, 1, 0.35)
+	if lot.get("off", {}).has(p["block"]):
+		mod = Color(0.42, 0.42, 0.52)      # погашен
+	if d.has("hang"):
+		B.spr(c, id, at - Vector2(0, 16), mod)
+		return
 	if d.get("wall", false):
 		var glass := Color(1, 1, 1, 0.22) if _under(g, lot, p["block"]) else Color.WHITE
 		var face := "window" if id == "window" else ("door:open" if id == "door" and _near(g, at) else ("door:shut" if id == "door" else "face:" + id))
@@ -895,6 +969,17 @@ static func draw_high(g, c: CanvasItem) -> void:
 
 
 static func _draw_ghost(g, c: CanvasItem, lot: Dictionary) -> void:
+	if Burrow.Furnish.carry != "":
+		Burrow.Furnish.draw_ghost(g, c, hot)
+		return
+	if chosen() == "annex":
+		g.Annex.draw(g, c, hot)
+		return
+	if Burrow.Furnish.under(lot, hot) != "" or Burrow.Furnish.fixed_at(hot) != "":
+		var spot := cell(Burrow.Furnish.under(lot, hot)) if Burrow.Furnish.under(lot, hot) != "" else hot
+		c.draw_rect(Rect2(foot(g, spot) - Vector2(24, 48), Vector2(48, 48)), Color("ffe08a"), false, 3.0)      # эту вещь можно взять
+		if not B.FLOORS.has(chosen()):
+			return
 	var id := chosen()
 	var list := ghost(hot, id)
 	var need := bill(g, list)
@@ -909,7 +994,7 @@ static func _draw_ghost(g, c: CanvasItem, lot: Dictionary) -> void:
 		elif B.LIST[q[0]].get("wall", false):
 			c.draw_texture_rect(B.tex("window" if q[0] == "window" else ("door:shut" if q[0] == "door" else "face:" + q[0])), Rect2(at + Vector2(-24, -B.TALL * B.K), Vector2(48, B.TALL * B.K)), false, tint)
 		else:
-			B.spr(c, q[0], at, tint)
+			Burrow.Furnish.show(g, c, q[0], q[1], tint)
 
 
 const PANEL := Rect2(262, 548, 860, 160)
@@ -940,18 +1025,6 @@ static func _panel_click(g) -> bool:
 
 # панель внизу экрана
 static func draw_hud(g, c: CanvasItem, f: Font) -> void:
-	var ore: int = g.smithy.bag
-	if load_n() + ore > 0 and not building and g.mode == "play":
-		var words := []
-		if ore > 0:
-			words.append("железо %d" % ore)
-		for r in bag:
-			if int(bag[r]) > 0:
-				words.append("%s %d" % [B.RES[r], int(bag[r])])
-		var t := "Несёшь: %s  (%d из %d)" % [", ".join(words), load_n() + ore, cap(g)]
-		var w := f.get_string_size(t, HORIZONTAL_ALIGNMENT_LEFT, -1, 15).x + 20.0
-		c.draw_rect(Rect2(34, 604, w, 24), Color(0.06, 0.08, 0.13, 0.8))
-		c.draw_string(f, Vector2(44, 621), t, HORIZONTAL_ALIGNMENT_LEFT, -1, 15, Color("ffe0a8"))
 	if not building:
 		return
 	var r := PANEL
@@ -985,5 +1058,8 @@ static func draw_hud(g, c: CanvasItem, f: Font) -> void:
 	var need := B.price(id)
 	for q in need:
 		words.append("%s %d" % [B.RES[q], int(need[q])])
-	c.draw_string(f, r.position + Vector2(22, 122), "%s: %s" % [B.name_of(id), "есть в запасе" if stock(g, id) > 0 else ", ".join(words)], HORIZONTAL_ALIGNMENT_LEFT, -1, 16, Color("fff4d8") if stock(g, id) > 0 or can(g, need) else Color("ffb0a0"))
-	c.draw_string(f, Vector2(r.position.x, r.position.y + 146), "ЛКМ поставить  ПКМ разобрать  Q другое  B готово", HORIZONTAL_ALIGNMENT_RIGHT, r.size.x - 22, 14, Color(1, 1, 1, 0.7))
+	if id == "annex":
+		c.draw_string(f, r.position + Vector2(22, 122), g.Annex.words(g), HORIZONTAL_ALIGNMENT_LEFT, -1, 16, Color("fff4d8"))
+	else:
+		c.draw_string(f, r.position + Vector2(22, 122), "%s: %s" % [B.name_of(id), "есть в запасе" if stock(g, id) > 0 else ", ".join(words)], HORIZONTAL_ALIGNMENT_LEFT, -1, 16, Color("fff4d8") if stock(g, id) > 0 or can(g, need) else Color("ffb0a0"))
+	c.draw_string(f, Vector2(r.position.x, r.position.y + 146), "ЛКМ растянуть  ПКМ отменить  B готово" if id == "annex" else "ЛКМ поставить сюда  ПКМ оставить как было" if Burrow.Furnish.carry != "" else "ЛКМ поставить или взять  ПКМ сломать  Q другое  B готово", HORIZONTAL_ALIGNMENT_RIGHT, r.size.x - 22, 14, Color(1, 1, 1, 0.7))

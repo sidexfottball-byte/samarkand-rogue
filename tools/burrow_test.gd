@@ -64,20 +64,20 @@ static func run(g) -> String:
 		for i in n:
 			den.update(g, dt)
 	ok.call("камера как прежде", den.cam(g) == Vector2(-328, -112), den.cam(g))
-	ok.call("голая комната", den.objects(g).map(func(o): return o["kind"]) == ["exit", "rug", "trunk", "lessons"])
+	ok.call("голая комната", den.objects(g).map(func(o): return o["kind"]).filter(func(k): return k != "room") == ["exit", "rug", "trunk", "lessons"])
 	# ---- копать лицом: E у восточной стены
 	den.pos = U.foot(Vector2i(10, 1)) + Vector2(8, -18)
 	den.face = Vector2.RIGHT
 	step.call()
 	ok.call("стена под рукой", U.hot == Vector2i(11, 1), U.hot)
-	var clay: int = Y.res["clay"]
+	var clay: int = Y.have(g, "clay")
 	for n in 12:
 		g.inp["interact"] = true
 		step.call(1, 0.35)
 		clean.call()
 		if U.open(Vector2i(11, 1)):
 			break
-	ok.call("выкопал E", U.open(Vector2i(11, 1)) and Y.res["clay"] == clay + 2, Y.res)
+	ok.call("выкопал E", U.open(Vector2i(11, 1)) and Y.have(g, "clay") == clay + 2, [Y.res, Y.bag])
 	ok.call("три удара", U.hard(Vector2i(11, 1)) == 3 and U.hard(Vector2i(22, 1)) > 3)
 	g.inp["move"] = Vector2.RIGHT
 	step.call(12)
@@ -124,10 +124,10 @@ static func run(g) -> String:
 	clean.call()
 	ok.call("раздел 3 мебель", Y.chosen() == "divan", Y.chosen())
 	var lot: Dictionary = Y.here(g)
-	var pots: int = Y.res["clay"]
+	var pots: int = Y.have(g, "clay")
 	for q in [["anvil", 14, 0], ["kazan", 16, 0], ["tandir", 16, 2], ["trough", 12, 3], ["trophy", 8, 0], ["rack", 0, 0], ["armor", 2, 0], ["master", 8, 4], ["stone", 10, 4], ["jug", 0, 6], ["tahta", 7, 6], ["sunduk", 0, 2], ["lamp", 14, 3], ["larder", 9, 0], ["mirror", 3, 0]]:
 		ok.call("поставить " + q[0], Y.put(g, lot, Vector2i(q[1], q[2]), q[0]), [g.bank, Y.res])
-	ok.call("заплатил", Y.res["clay"] < pots)
+	ok.call("заплатил", Y.have(g, "clay") < pots)
 	ok.call("в скале нельзя", not Y.put(g, lot, Vector2i(18, 0), "jug"))
 	ok.call("у туннеля нельзя", not Y.put(g, lot, Vector2i(6, 1), "jug"))
 	ok.call("на тайник нельзя", not Y.put(g, lot, Vector2i(3, 3), "jug"))

@@ -19,6 +19,13 @@ const LIST := {
 	"staff": [{"m": "smash", "how": "chop"}, {"m": "butt", "how": "rise"}, {"m": "low", "how": "low"}],
 	"chekan": [{"m": "chop", "how": "chop"}, {"m": "slash", "how": "wide"}, {"m": "tear", "how": "stab"}],
 	"claws": [{"m": "rake", "how": "chop"}, {"m": "rake_up", "how": "rise"}, {"m": "rip", "how": "rip"}],
+	# новое (26.12): newarms.gd
+	"zulfikar": [{"m": "sweep", "how": "wide"}, {"m": "wheel", "how": "round"}, {"m": "smash", "how": "chop"}],
+	"war_fan": [{"m": "twin_r", "how": "wide"}, {"m": "twin_l", "how": "back"}, {"m": "rip", "how": "rip"}],
+	"chakra": [{"m": "twin_r", "how": "shot"}, {"m": "rise", "how": "shot"}],
+	"throwing": [{"m": "toss", "how": "shot"}, {"m": "twin_r", "how": "shot"}, {"m": "stab", "how": "shot"}],
+	"fire_pot": [{"m": "throw", "how": "shot"}, {"m": "lob", "how": "shot"}],
+	"blowpipe": [{"m": "fire", "how": "shot"}, {"m": "gun_low", "how": "shot"}],
 	# своё
 	"dagger": [{"m": "twin_r", "how": "wide"}, {"m": "rise", "how": "rise"}, {"m": "stab", "how": "stab"}],
 	"kit_sabre": [{"m": "slash", "how": "wide"}, {"m": "rise", "how": "rise"}, {"m": "pivot"}],      # третий у своей сабли круговой, его рисует game.gd
@@ -81,11 +88,11 @@ const PATH := {
 # кнут длинный: ремень метёт уже руки и дольше держит цель
 const LASH := {"low": [[.27, 84, 0], [.40, 48, 0], [.52, 0, 0], [.68, -40, 0], [.82, -70, 0]], "twirl": [[.05, 40, 0], [.12, 150, 0], [.38, 640, 0], [.50, 718, 0], [.68, 712, 0], [.82, 680, 0]]}
 # вторая рука на древке: на сколько точек от первой; и как древко скользит в ладони: [в покое, в ударе, когда бьют пяткой]
-const TWO := {"warhammer": 10.0, "halberd": 15.0, "spear": 14.0, "my_spear": 14.0, "my_axe": 11.0, "crossbow": 11.0, "matchlock": 13.0, "scatter": 11.0}
+const TWO := {"zulfikar": -9.0, "warhammer": 10.0, "halberd": 15.0, "spear": 14.0, "my_spear": 14.0, "my_axe": 11.0, "crossbow": 11.0, "matchlock": 13.0, "scatter": 11.0}
 const SLIDE := {"staff": [13.0, 5.0, 23.0], "spear": [11.0, 2.0, 21.0], "my_spear": [11.0, 2.0, 21.0], "halberd": [8.0, 3.0, 16.0], "crossbow": [6.0, 6.0, 12.0], "matchlock": [5.0, 5.0, 13.0], "scatter": [4.0, 4.0, 9.0]}
 const REST := {"spear": -1.45, "mace": 0.9, "axe": 0.9, "shamshir": 0.28, "sword": 0.28, "sickle": 0.28, "warhammer": 0.28, "halberd": 0.28}
 const CLUB := {"reach": 64.0, "arc": 2.0, "dmg": 1, "stun": 0.35, "push": 300.0, "dur": 0.34, "noise": 1.6}
-const PAIR := ["twin", "claws"]
+const PAIR := ["twin", "claws", "war_fan"]
 
 
 # ---------- серия ----------

@@ -67,7 +67,7 @@ static func restore(d) -> void:
 		if d.get(k) is Dictionary:
 			for id in d[k]:
 				if KIND.has(String(id)) and (d[k][id] is float or d[k][id] is int) and int(d[k][id]) > 0:
-					st[k][String(id)] = mini(int(d[k][id]), 99)
+					st[k][String(id)] = mini(int(d[k][id]), 128)
 	for k in ["cut", "got"]:
 		if d.get(k) is Dictionary:
 			for id in d[k]:
@@ -400,7 +400,7 @@ static func on(g) -> bool:
 static func input(g) -> void:
 	if not g.inp.get("attack", false) or g.hero.ride != null or g.hero.dead or g.hero.atk_t > 0.0 or g.hero.roll_t > 0.0 or g.hero.hide != null or g.wanted or g.net.swapped or g.foreign:
 		return
-	if g.hero.trade != null or g.hero.sell != null or g.hero.carry != null or g.hero_drag != null or g.hero.steal != null or g.hero.pick != null or g.hero.charge > 0.0:
+	if g.hero.trade != null or g.hero.carry != null or g.hero_drag != null or g.hero.steal != null or g.hero.pick != null or g.hero.charge > 0.0:
 		return
 	if g.houses.on and g.Yard.here(g).is_empty() or g.houses.on and not g.net.yard.mine(g, g.Yard.here(g)):
 		return
@@ -503,6 +503,9 @@ static func fell(g, p: Dictionary) -> void:
 		drop(g, "wood", id, at)
 	for k in 2 if full else 1:
 		drop(g, "seed", id, at)
+	if full:                 # из большого дерева выпадает саженец, иногда два
+		for k in 1 + randi() % 2:
+			drop(g, "pouch", "sap:" + id, at)
 	g.Supply.did["dig"] = true
 	g._save()
 
@@ -525,6 +528,8 @@ static func drop(g, what: String, id: String, at: Vector2) -> void:
 	var p: Dictionary = g._prop("gola", to.x / TS, to.y / TS, [], false, "deco", {"drop": what, "seed": id, "from": at + Vector2(0, -30), "to": to, "age": -randf() * 0.12})
 	g.build_off = was
 	p["draw"] = func(c, q): _paint_drop(g, c, q)
+	if what == "pouch":
+		p["list"] = [{}]
 	drops.append(p)
 	place = _here(g)
 
@@ -539,13 +544,16 @@ static func _gone(p: Dictionary) -> void:
 
 
 static func _collect(g, p: Dictionary, home := false) -> bool:
+	if p["drop"] == "pouch":
+		p["got"] = g.Pouch.lift(g, p)
+		return p["list"].is_empty()
 	if p["drop"] == "seed":
 		add(p["seed"], "seed")
 		return true
 	if home:
-		g.Yard.gain(g, "wood", 1)
+		g.Pouch.pick(g, "wood", 1)
 		return true
-	if g.Yard.load_n() + int(g.smithy.bag) >= g.Yard.cap(g):
+	if g.Yard.free_for(g, "wood") <= 0:
 		if full_t <= 0.0:
 			full_t = 3.0
 			g._float("Больше не унести: %d" % g.Yard.cap(g), g.hero.pos + Vector2(-70, -112), Color("ffb07a"))
@@ -585,15 +593,19 @@ static func tick(g, dt: float) -> void:
 	var lot: Dictionary = g.Stead.lot_here(g)
 	for p in drops:
 		p["age"] += dt
+		if p.has("left"):          # сам бросил: ждёт, пока вор отойдёт и вернётся
+			if p["pos"].distance_to(g.hero.pos) > 90.0:
+				p.erase("left")
+			continue
 		if p["age"] > 0.7 and p["pos"].distance_to(g.hero.pos) < 52.0 and _collect(g, p, not lot.is_empty()):
 			_gone(p)
 			var k: String = p["drop"] if p["drop"] == "wood" else p["seed"]
-			got[k] = int(got.get(k, 0)) + 1
+			got[k] = int(got.get(k, 0)) + int(p.get("got", 1))
 	drops = drops.filter(func(p): return not p.get("gone", false))
 	var y := 0.0
 	for k in got:
 		g._sfx("coin" if k != "wood" else "stick", null, -8.0)
-		g._float("+%d %s" % [got[k], "дерево" if k == "wood" else "семя: " + String(KIND[k]["name"]).to_lower()], g.hero.pos + Vector2(-50, -96 - y), Color("e0b070") if k == "wood" else Color("b8e08a"))
+		g._float("+%d %s" % [got[k], "дерево" if k == "wood" else (g.Pouch.title(g, k).to_lower() if ":" in k else "семя: " + String(KIND[k]["name"]).to_lower())], g.hero.pos + Vector2(-50, -96 - y), Color("e0b070") if k == "wood" else Color("b8e08a"))
 		y += 20.0
 
 
@@ -738,6 +750,11 @@ static func _paint_drop(g, c: CanvasItem, p: Dictionary) -> void:
 	if u >= 1.0:
 		at.y -= absf(sin(g.time * 2.4 + p["pos"].x)) * 3.0
 	Pix.shadow(c, p["to"] + Vector2(0, -2), 14.0, 0.35)
+	if p["drop"] == "pouch":
+		if String(p["seed"]).begins_with("sap:"):
+			c.draw_circle(p["to"] + Vector2(0, -14), 24.0 + sin(g.time * 3.0) * 2.0, Color(0.75, 1.0, 0.5, 0.16))      # саженец заметен издалека
+		g.Pouch.icon(g, c, p["seed"], at - Vector2(0, 16))
+		return
 	Pix.spr(c, "gola" if p["drop"] == "wood" else "s_" + String(p["seed"]), at, 3 if p["drop"] == "wood" else 2)
 
 

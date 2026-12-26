@@ -1,7 +1,7 @@
 extends RefCounted
 # Ярусы подземелья не похожи друг на друга: у каждого пласта свой камень, цвет, вещи, препятствия и жители.
 # Порядок: склепы, кяриз, логово дэва, рудник, паучьи ходы, чертог марида, соляные пещеры, огненная жила, снова дэв — и дальше по кругу, но злее.
-# Здесь же колодец, разные сундуки (окованный, проклятый, оборотень) и кузнец Джура-уста: он ждёт на привале между ярусами (halt.gd).
+# Здесь же колодец, разные сундуки (окованный, проклятый, оборотень) и кузнец Джура-уста: он ждёт на привале за хозяином логова (halt.gd).
 # Предметы: tools/blender/props.py, третья партия. Чудища: depths.gd.
 const TS := 48.0
 const T := 32
@@ -38,7 +38,7 @@ const LIST := {
 		"pal": {"c": ["1c100e", "5e3a2a", "c89a5c", "fff0c8"], "fog": "ffcf90", "mist": [0.12, 0.12], "k": [0.72, 0.72], "mix": 0.0, "air": [1.62, 1.40, 1.16]}},
 }
 const GOODS := {      # полки кузнеца: что, цена, подпись
-	"heal": [26, "Горячий отвар"], "iron": [24, "2 слитка железа"], "picks": [20, "3 тонкие отмычки"], "rune": [85, "Руна"]}
+	"heal": [26, "Горячий отвар"], "iron": [24, "2 слитка железа"], "picks": [20, "3 отмычки"], "rune": [85, "Руна"]}
 
 
 static func id_of(n: int) -> String:
@@ -612,7 +612,7 @@ static func drop(g, at: Vector2, what: String, n: int) -> void:
 			var p: Dictionary = g._prop("lagan", 0.0, 0.0, [], false, "loot", {"label": g.GOODS[id]["name"], "value": 0, "good": id, "time": 0.4, "vanish": true})
 			p["pos"] = to
 			p["name"] = g.GOODS[id]["spr"]
-		"picks": _thing(g, to, "keyscroll", "Отмычки", func(gm): Yard.picks += 2; gm._float("+2 тонкие отмычки", gm.hero.pos + Vector2(-60, -100), Color("9fe0ff")))
+		"picks": _thing(g, to, "keyscroll", "Отмычки", func(gm): Yard.picks += 2; gm._float("+2 отмычки", gm.hero.pos + Vector2(-60, -100), Color("9fe0ff")))
 		"stone": _thing(g, to, "bricks", "Тёсаный камень", func(gm): Yard.bag["stone"] = int(Yard.bag.get("stone", 0)) + 3; gm._float("+3 камня", gm.hero.pos + Vector2(-34, -100), Color("cfd8e8")))
 		"herb": _thing(g, to, "urn", "Целебный кувшин", func(gm): gm.hero.hp = mini(gm.hero.max_hp, gm.hero.hp + 2); gm._float("+2", gm.hero.pos + Vector2(-10, -100), Color("ff9a9a")))
 
@@ -696,7 +696,7 @@ static func _draw_shelf(g, c: CanvasItem, p: Dictionary) -> void:
 		return
 	var up := at + Vector2(0, -44.0 - 3.0 * sin(g.time * 2.4 + at.x))
 	match d["what"]:
-		"arm": Pix.weapon(c, g.WEAPONS[d["wid"]]["spr"], up + Vector2(-20, -4), -0.5, 3)
+		"arm": Pix.weapon(c, g.Tiers.spr(g, d["wid"]), up + Vector2(-20, -4), -0.5, 3)
 		"heal": Pix.spr(c, "kumgan", up, 2)
 		"iron": Pix.spr(c, "ingots", up + Vector2(0, 4), 2)
 		"picks": Pix.spr(c, "keyscroll", up, 3)
@@ -740,7 +740,7 @@ static func _buy(g, p: Dictionary) -> void:
 			g._float("+2 железо", h.pos + Vector2(-40, -100), Color("cfe0f0"))
 		"picks":
 			Yard.picks += 3
-			g._float("+3 тонкие отмычки", h.pos + Vector2(-60, -100), Color("9fe0ff"))
+			g._float("+3 отмычки", h.pos + Vector2(-60, -100), Color("9fe0ff"))
 		"rune": g.runes.give(g, d["rune"])
 
 
@@ -751,12 +751,10 @@ static func _chat(g, p: Dictionary) -> void:
 
 
 # платят тем, что с собой: тайник отсюда далеко
-static func talk(g, line := "") -> Dictionary:
+static func talk(g, line := "", about := "") -> Dictionary:
 	var h = g.hero
 	var list: Array = g.smithy.own(g)
-	var w := String(g.kit)
-	if not w in list:
-		w = list[0]
+	var w: String = about if about in list else String(list[0])      # первым идёт то, что в руке
 	var opts := []
 	var step := int(g.smithy.temper.get(w, 0))
 	if step < g.smithy.TOP:
@@ -768,12 +766,14 @@ static func talk(g, line := "") -> Dictionary:
 			g.smithy.temper[w] = step + 1
 			g._sfx("quench", null, 0.0)
 			g.runes.sync(g, true)
-			return talk(g, "Готово. Удар стал сильнее, и слот под руну открыт.")}
+			return talk(g, "Готово. Удар стал сильнее, и слот под руну открыт.", w)}
 		if Masters._steel(g) < iron:
 			it["off"] = "Железа мало: нужно %d. Поищи рудные жилы на этом же ярусе." % iron
 		elif h.coins < price:
 			it["off"] = "Монет мало. В долг под землёй не дают."
 		opts.append(it)
+	if list.size() + g.Talents.suits(g).size() > 1:
+		opts.append({"t": "Выбрать другую вещь", "act": func(): return Masters.Hone.choose(g, _show.bind(g), talk.bind(g))})
 	var hand = h.weapon
 	if hand != null and hand.has("max") and int(hand["dur"]) < int(hand["max"]) and not g.runes.mine(g, hand["id"]):
 		opts.append(_fix("Наточить: %s, прочность %d из %d" % [String(g.WEAPONS[hand["id"]]["name"]).to_lower(), int(hand["dur"]), int(hand["max"])], maxi(5, int(ceil(30.0 * (1.0 - float(hand["dur"]) / float(hand["max"]))))), g, func(): hand["dur"] = hand["max"]))
@@ -785,6 +785,15 @@ static func talk(g, line := "") -> Dictionary:
 	if line == "":
 		line = "Наверху шумно, а тут железо поёт. Бери с полок, цена на ящике. Или давай сюда клинок."
 	return {"line": line, "opts": opts}
+
+
+static func _show(id: String, g) -> Dictionary:
+	if g.Suits.KINDS.has(id):
+		return Masters.Hone.suit(g, id, func(price, iron, done):
+			g.hero.coins -= price
+			Masters._spend_iron(g, iron)
+			done.call(), talk.bind(g), true)
+	return talk(g, "", id)
 
 
 static func _fix(text: String, price: int, g, what: Callable) -> Dictionary:

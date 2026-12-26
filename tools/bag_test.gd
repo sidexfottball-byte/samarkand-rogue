@@ -99,7 +99,7 @@ static func run(game) -> String:
 	_ok("ничего не пропало", _things() == total, [_things(), total])
 	# сумка полна: оружие всё равно меняется без потерь
 	while h.inv.size() < B.room(g):
-		B.store_food(g, "non", false)
+		B.store_weapon(g, {"k": "weapon", "id": "wood_axe", "dur": 5, "max": 5, "src": ""})
 	total = _things()
 	for k in 3:
 		_drag(_cell(_find("weapon")), C.ARM.get_center())
@@ -122,6 +122,11 @@ static func run(game) -> String:
 	h.new_clothes = ["uniform"]
 	_drag(_cell(_find("cloth", "uniform")), C.BODY.get_center())
 	_ok("форма", g.worn["body"] == "uniform" and _find("cloth", "leather") < 0)
+	var coat: String = g.dress.coat
+	g.dress.coat = "merchant"
+	_ok("чужой халат зовётся своим именем", C.cloth_name(g, "uniform") == "Халат купца" and C.cloth_spr(g, "uniform") == "cl_merchant")
+	g.dress.coat = coat
+	_ok("на воре та же картинка, что в клетке", C.cloth_spr(g, "uniform") == "cl_" + g.dress.coat and C.cloth_spr(g, "leather") == "c_leather")
 	C.frame(B, g, C.BODY.get_center(), {"use": true})
 	_ok("под формой кожа", g.worn["body"] == "leather" and _find("cloth", "uniform") >= 0, g.worn)
 	h.new_clothes = []
@@ -170,7 +175,7 @@ static func run(game) -> String:
 	_ok("дорого", not C.grow(g) and B.room(g) == 10)
 	h.coins = 250
 	_ok("больше", C.grow(g) and B.room(g) == 14 and h.coins + g.bank == 50, [B.room(g), h.coins, g.bank])
-	_ok("у Салима", g.Masters._salim(g)["opts"].any(func(o): return String(o["t"]).begins_with("Рюкзак")))
+	_ok("у Салима", g.Masters._salim(g)["opts"].any(func(o): return String(o["t"]).begins_with("Больше мест")))
 	# прочность
 	var S = g.Suits
 	S.restore(null)

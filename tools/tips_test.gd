@@ -36,7 +36,6 @@ static func _calm() -> void:
 	h.hide = null
 	h.rope = null
 	h.trade = null
-	h.sell = null
 	h.steal = null
 	h.pick = null
 	h.roll_t = 0.0

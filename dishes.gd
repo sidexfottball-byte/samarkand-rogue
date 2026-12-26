@@ -119,7 +119,7 @@ static func order(g, _p = null) -> void:
 
 # съесть за столом или унести
 static func where(g, id: String) -> Dictionary:
-	var full: bool = g.hero.inv.size() >= g.pause.room(g)
+	var full: bool = not g.pause.fits(g, "food", id)
 	return {"line": "%s! Здесь поешь или с собой?" % g.GOODS[id]["name"], "opts": [
 		{"t": "Сесть и съесть здесь", "sub": "%d монет" % price(g, id), "act": func(): return serve(g, id)},
 		{"t": "Завернуть с собой", "sub": "%d монет" % price(g, id), "act": func(): return serve(g, id, true), "off": "Сумка у тебя полна, брат." if full else ""},

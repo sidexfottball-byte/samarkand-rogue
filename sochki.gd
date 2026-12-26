@@ -71,7 +71,7 @@ static func input(g) -> void:
 	if not g.inp.get("sochki", false) or g.town == null and g.school.id() != "coins" or g.houses.on or wait > 0.0:
 		return
 	var h = g.hero
-	if h.dead or h.hide != null or h.trade != null or h.sell != null or h.pick != null or h.faint_t > 0.0 or h.roll_t > 0.0 or h.cover_t > 0.0 or h.ride != null or g.hero_drag != null:
+	if h.dead or h.hide != null or h.trade != null or h.pick != null or h.faint_t > 0.0 or h.roll_t > 0.0 or h.cover_t > 0.0 or h.ride != null or g.hero_drag != null:
 		return
 	if g.streets.event_time > 0.0 and h.pos.distance_to(g.streets.event_pos) < 80.0:
 		return                  # Z здесь ответ путнику

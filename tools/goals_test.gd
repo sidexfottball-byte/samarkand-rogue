@@ -112,7 +112,7 @@ static func _chests() -> void:
 	# полная сумка: еда съедается сразу
 	h.inv = []
 	while h.inv.size() < g.pause.room(g):
-		h.inv.append({"k": "food", "id": "non", "bad": false})
+		h.inv.append({"k": "weapon", "id": "wood_axe", "dur": 5, "max": 5, "src": ""})
 	g.hunger = 20.0
 	g._take_prop(g.Spoils.food(g, h.pos, "melon"))
 	_ok("eaten", g.hunger > 20.0, g.hunger)

@@ -272,7 +272,7 @@ def jinn(anim, t, k, n): return genie(anim, t, k, n, rgb("3f7fd0"), rgb("eeb83e"
 
 # ---------- животные: осёл, верблюд, овца, воздушный змей ----------
 KINDS = {   # высота спины, длина, толщина, ноги, шея (вперёд, вверх), морда, цвета
-    "donkey": dict(back=17, long=9.5, fat=5.6, leg=1.7, neck=(6.5, 9.0), head=3.9, muzzle=6.2, fur="8c8078", belly="d8cfc0", dark="4a3f3c", ears=7.5),
+    "donkey": dict(back=18.5, long=9.5, fat=5.6, leg=1.7, neck=(6.5, 9.0), head=3.9, muzzle=6.2, fur="8c8078", belly="d8cfc0", dark="4a3f3c", ears=7.5),
     "camel": dict(back=27, long=13, fat=7.4, leg=2.2, neck=(13, 13), head=4.2, muzzle=6.8, fur="c08a4e", belly="d9b27a", dark="7a4e28", ears=2.6),
     "horse": dict(back=22, long=11.0, fat=5.7, leg=1.55, neck=(8.0, 12.0), head=3.7, muzzle=7.0, fur="9a5230", belly="b0683e", dark="2c1c1a", ears=3.4),
     "sheep": dict(back=10.5, long=6.4, fat=5.6, leg=1.4, neck=(4.6, 3.6), head=3.4, muzzle=3.8, fur="efe6d2", belly="ddd0b4", dark="3a2c28", ears=3.4),
@@ -295,7 +295,7 @@ def beast(kind, anim, t, k, n):
         u = a + (0, pi, pi, 0)[i]; step = (L * .42 * cos(u), max(0, -sin(u)) * z * .14) if walk else (0, 0); top = v3(-sx * F * .5, y(f), z - F * 1.05); foot = v3(-sx * F * .52, y(f + step[0]), 1.1 + step[1])
         if buck: hoofs.append(len(m.v)); hoofs.append(len(m.v) + 1); top = up_(top); foot = foot + (v3(0, buck[1], buck[2]) if f < 0 else 0)
         if anim == "lie": foot = v3(-sx * F * .95, y(f + (4 if f > 0 else 2)), 1.0); knee = v3(-sx * F * 1.0, y(f + (6.5 if f > 0 else 6)), 1.8)
-        else: far = z * .44 if kind not in ("cow", "goat", "goatw") else np.linalg.norm(top - foot) * .515; knee, foot = body.bend(top, foot, far, far, v3(0, -1 if f > 0 else 1, .1))
+        else: far = z * .44 if kind == "sheep" else np.linalg.norm(top - foot) * .515; knee, foot = body.bend(top, foot, far, far, v3(0, -1 if f > 0 else 1, .1))
         c = fur if sx > 0 else tone(fur, -.14); m.tube([top, knee, foot], [q["leg"] * 2.0 if f < 0 else q["leg"] * 1.7, q["leg"] * 1.1, q["leg"]], c, (LEG_R, LEG_L, ARM_R, ARM_L)[i], n=10); line(m, [foot + v3(0, 0, .5), foot - v3(0, .6, .7)], [q["leg"] * 1.15, q["leg"] * 1.3], dark, (LEG_R, LEG_L, ARM_R, ARM_L)[i])
     if buck: legs_ = set(hoofs)
     nf, nu = q["neck"]; base = v3(0, y(L * .9), z - F * .7); nod = .8 * sin(a if not walk else 2 * a); head = base + v3(0, y(nf), nu + nod)

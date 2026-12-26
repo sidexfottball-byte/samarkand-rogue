@@ -255,7 +255,7 @@ static func _halt() -> void:
 	g.Talents.deepest = 5
 	_ok("путь к привалу", H.short_way(g) == 3)
 	D.enter(g, H.short_way(g))
-	_ok("сразу привал", H.on and D.floor_n == 3 and H.gifts == 2 and H.scrolls == 2, [D.floor_n, H.gifts])
+	_ok("сразу привал", H.on and D.floor_n == 3 and H.gifts == 1 and H.scrolls == 1, [D.floor_n, H.gifts])
 	D.down(g)
 	_ok("ярус после привала", D.floor_n == 4 and not H.on)
 
@@ -288,6 +288,10 @@ static func _skills() -> void:
 	H.traits = {}
 	H.skills = ["after"]
 	H.roll(g)
+	H.after = 0.0
+	_tick(5)
+	_ok("без переката прибавки нет", H.after == 0.0 and hit.call(e) == plain, H.after)
+	H.rolled(g)
 	_ok("из переката", hit.call(e) == plain + 2 and hit.call(e) == plain)
 	H.skills = ["rage"]
 	H.slain(g, F.make(g, "bones", mid + Vector2(-300, 0), 1))
@@ -318,21 +322,16 @@ static func _skills() -> void:
 	g.hero.inv_t = 0.0
 	g._hurt_hero(2, mid + Vector2(20, 0))
 	_ok("второе дыхание", g.town == null and g.hero.hp == 2 and H.saved, g.hero.hp)
-	H.skills = ["trail"]
-	near.hp = 100
-	near.pos = g.hero.pos
-	H.roll(g)
-	_tick(30)
-	_ok("горячий след", near.hp < 100, near.hp)
+	_ok("огненного следа нет", not H.SKILLS.has("trail"))
 	H.skills = ["nose"]
 	g.deep.DeepMap.nose = H.has(g, "nose")
 	_go(2)
 	_ok("чутьё", g.deep.DeepMap.known(g.deep.rooms, 4) == 2)
 	g.deep.DeepMap.nose = false
 	H.skills = []
-	for id in ["echo", "after", "trail", "skin"]:
+	for id in ["echo", "after", "rage", "skin"]:
 		H.study(g, id)
-	_ok("не больше трёх", H.skills == ["after", "trail", "skin"], H.skills)
+	_ok("не больше трёх", H.skills == ["after", "rage", "skin"], H.skills)
 	H.skills = []
 
 

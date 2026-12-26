@@ -31,6 +31,7 @@ var slant := 0.0
 var beam := 0.0
 var wind := 0.0
 var elapsed := 0.0
+var flap := 0.0                 # как далеко ушёл взмах навесов: копится, поэтому порыв ветра не дёргает полотно
 var shade: Array[Rect2] = []
 var marks: Array[Vector3] = []
 var birds: Array[Dictionary] = []
@@ -139,6 +140,7 @@ func update(g,dt: float):
 	slant = clampf((390.0-clock)/345.0,-1,1) if sun>0 else 0.19
 	amber = smoothstep(0.5,1.0,absf(slant))*smoothstep(0,0.5,sun)
 	wind = sin(elapsed*1.3)+0.4*sin(elapsed*3.1)
+	flap += dt*(2.4+absf(wind)*1.2)
 	var slot := int(clock/150.0)
 	var phase := fposmod(clock,150.0)
 	kind = [0,1,0,3,0,2,1,2][(slot+int(g.day_n)*3+5)%8]
@@ -320,7 +322,7 @@ func prop(c,nm: String,p: Vector2,g=null):
 		var tent=g.Tents.at(p) if g!=null and g.town!=null else null      # полотно, на которое прыгает вор
 		# полотняный навес: край качается, у каждого своя фаза
 		var dye := int(p.x/48.0)%4
-		var beat := int(elapsed*(4.0+absf(wind)*2.0)+p.x*0.03)%8
+		var beat := int(flap+p.x*0.03)%8
 		if preload("res://facades.gd").stall({"row":0},0)>=0: Pix.spr(c,"awning",p+Vector2(0,-30),3,32+dye*8+beat) if tent==null else g.Tents.cloth(g,c,p+Vector2(0,-30),64+beat if tent["prop"].get("shut",1)==0 else 32+dye*8+beat,tent)      # из Blender: провисает и дышит
 		else: Pix.spr(c,"awning",p+Vector2(0,-33),3,dye*8+beat)
 		var hook := p+Vector2(-47+roundi(wind*2),-34)

@@ -1,6 +1,7 @@
 extends RefCounted
 # Перекладина над провалом. Держи правую кнопку у края — вор прыгнет и схватится, клавишей в такт раскачается,
 # отпустил кнопку (или Пробел) — летит. Далеко уносит, если отпустить на подъёме, а не в самом верху.
+# Прощает руку: прыгнул — схватится и без кнопки, висит — качается сам, отпустил чуть раньше или позже — всё равно долетит.
 # Гнилая балка трещит и ломается, балка на цепях сама ходит туда-сюда.
 # Новая: буква в ROOMS (vaults.gd): H крепкая, h гнилая, J на цепях.
 const TS := 48.0
@@ -10,6 +11,10 @@ const LONG := 50.0             # от рук до пояса
 const FALL := 1150.0
 const PUMP := 3.2              # как быстро раскачивается
 const MOST := 1.25             # выше не раскачать
+const SELF := 1.6              # сам, без клавиш: слабее
+const SELF_MOST := 1.08        # и ниже, но до соседней балки хватит
+const LATE := 0.25             # отпустил позже золотого круга на столько — не беда
+const EARLY := 0.4             # раньше — додержится до него сам
 const CARRY := 2.2             # как далеко несёт
 const NEAR := 40.0
 const REACH := 200.0
@@ -64,6 +69,12 @@ static func tick(g) -> bool:
 		if not g.inp.get("throw", false):
 			return false
 		move = Vector2.from_angle(h.face)
+	return jump(g, move)
+
+
+# прыжок от края к балке: правая кнопка или Пробел (vaults.gd)
+static func jump(g, move: Vector2) -> bool:
+	var h = g.hero
 	var best = null
 	for b in list:
 		var v: Vector2 = b["at"] - h.pos
@@ -81,11 +92,11 @@ static func tick(g) -> bool:
 static func caught(g, w: Dictionary) -> bool:
 	var b: Dictionary = w["b"]
 	var h = g.hero
-	if not whole(b) or not g.inp.get("wall", false):
+	if not whole(b):
 		return false
 	var dir: Vector2 = w.get("side", w["dir"])
 	dir = Vector2(signf(dir.x) if absf(dir.x) > 0.01 else 1.0, 0)
-	g.Acro.hold(g, "swing", {"b": b, "dir": dir, "a": -0.25, "w": 3.6, "good": false})
+	g.Acro.hold(g, "swing", {"b": b, "dir": dir, "a": -0.25, "w": 2.4, "good": false, "armed": g.inp.get("wall", false), "ago": 9.0, "want": -1.0})
 	h.face = dir.angle()
 	_place(h)
 	g._sfx("body", null, -6.0)
@@ -111,11 +122,13 @@ static func ride(g, dt: float) -> void:
 	r["w"] -= FALL / LONG * sin(r["a"]) * dt
 	if absf(x) > 0.3:
 		r["w"] += signf(x) * (PUMP if signf(x) == signf(was) else 0.6) * dt      # в такт помогает, против — почти нет
+	elif FALL / LONG * (1.0 - cos(r["a"])) + 0.5 * was * was < FALL / LONG * (1.0 - cos(SELF_MOST)):
+		r["w"] += (signf(was) if was != 0.0 else 1.0) * SELF * dt
 	r["w"] *= 1.0 - 0.10 * dt
-	# выше MOST не взлетает
+	# выше MOST не взлетает. Только на подъёме: в верхней точке скорость гасить нельзя, иначе вор там и застынет
 	var full := FALL / LONG * (1.0 - cos(MOST))
 	var has: float = 0.5 * r["w"] * r["w"] + FALL / LONG * (1.0 - cos(r["a"]))
-	if has > full:
+	if has > full and r["w"] * r["a"] > 0.0:
 		r["w"] = signf(r["w"]) * sqrt(maxf(0.0, 2.0 * (full - FALL / LONG * (1.0 - cos(r["a"])))))
 	r["a"] = clampf(r["a"] + r["w"] * dt, -MOST, MOST)
 	_place(h)
@@ -138,9 +151,33 @@ static func ride(g, dt: float) -> void:
 			g.juice.dust(b["at"] + Vector2(0, -HIGH), 12, Vector2.DOWN, 1.4, Color("a8835a"))
 			h.ride = null
 			return
-	if r["t"] > 0.12 and (g.inp["roll"] or not g.inp.get("wall", false)):
+	# последнее место, куда долетел бы вперёд: пригодится, если отпустит чуть позже
+	var ahead := 1.0 if absf(x) <= 0.3 else signf(x)
+	var fine: bool = r["good"] and absf(l["at"].x - h.pos.x) > 60.0 and (l["dir"] as Vector2).dot(r["dir"]) * ahead > 0.0
+	r["ago"] += dt
+	if fine:
+		r["ago"] = 0.0
+		r["keep"] = l
+	var held: bool = g.inp.get("wall", false)
+	if held:
+		r["armed"] = true
+	if r["t"] <= 0.12:
+		return
+	if g.inp["roll"] or r["armed"] and not held:
 		g.inp["roll"] = false
+		r["armed"] = false
+		if r["want"] < 0.0:
+			r["want"] = 0.0
+	if r["want"] < 0.0:
+		return
+	if r["good"]:
 		g.Acro.let_go(g, "swing", l)
+	elif r["ago"] < LATE and r["want"] == 0.0:
+		g.Acro.let_go(g, "swing", r["keep"])
+	else:
+		r["want"] += dt
+		if r["want"] > EARLY:
+			g.Acro.let_go(g, "swing", l)
 
 
 # куда унесёт, если отпустить прямо сейчас
@@ -246,11 +283,13 @@ static func draw_high(g, c: CanvasItem) -> void:
 			g.Acro.mark(g, c, l["at"] + (Vector2(0, -HIGH + 10.0) if l["ok"] == "bar" else Vector2.ZERO), l["ok"] != "hole")
 		if not g.Acro.learned("swing"):
 			var at: Vector2 = h.ride["b"]["at"] + Vector2(0, 74)
-			if h.ride["good"] and far > 60.0:
+			if not h.ride["armed"]:      # висит без кнопки: дальше Пробелом
+				preload("res://school.gd").keycap(c, ThemeDB.fallback_font, at + Vector2(-40, -20), "ПРОБЕЛ", 1.0 if h.ride["good"] and far > 60.0 else 0.2)
+			elif h.ride["good"] and far > 60.0:
 				g.Acro.mouse(g, c, at, "Отпусти!", false)
 			else:
 				preload("res://school.gd").keycap(c, ThemeDB.fallback_font, at + Vector2(-95, -20), "D" if h.ride["dir"].x > 0.0 else "A", 0.5 + 0.5 * sin(g.time * 5.0))
-				g.Acro.mouse(g, c, at + Vector2(30, 0), "держи и качайся")
+				g.Acro.mouse(g, c, at + Vector2(30, 0), "держи, D быстрее" if h.ride["dir"].x > 0.0 else "держи, A быстрее")
 	elif not g.Acro.learned("swing") and h.ride == null and h.roll_t <= 0.0:
 		for b in list:
 			var v: Vector2 = b["at"] - h.pos

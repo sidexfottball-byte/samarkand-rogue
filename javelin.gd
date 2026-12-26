@@ -51,10 +51,10 @@ static func cast(g, w: String, dmg: int) -> void:
 	var item = null
 	if not own:
 		item = h.weapon
-		if not g.runes.mine(g, w):
+		if not g.runes.mine(g, item["id"]):
 			item["dur"] = maxi(1, int(item["dur"]) - 1)
 	var arms: Dictionary = h.runes.duplicate()
-	out = {"id": w, "runes": arms, "own": own, "item": item, "pos": h.pos + dir * 16.0, "dir": dir, "left": FAR, "dmg": dmg, "hits": [], "stuck": "", "e": null, "t": 0.0, "prop": null, "lift": LIFT, "swing": true}
+	out = {"id": w, "mat": "" if own else g.Tiers.mat(item["id"]), "runes": arms, "own": own, "item": item, "pos": h.pos + dir * 16.0, "dir": dir, "left": FAR, "dmg": dmg, "hits": [], "stuck": "", "e": null, "t": 0.0, "prop": null, "lift": LIFT, "swing": true}
 	h.feat = ""
 	h.weapon = FIST.duplicate()
 	h.holster = false
@@ -234,7 +234,7 @@ static func _drop(g, where: String) -> void:
 
 
 static func _prop(g) -> void:
-	var p: Dictionary = g._prop("javelin", 0.0, 0.0, [], false, "use", {"label": "Поднять: " + String(g.WEAPONS[out["id"]]["name"]), "use": func(gg, _p): take(gg), "time": 0.0})
+	var p: Dictionary = g._prop("javelin", 0.0, 0.0, [], false, "use", {"label": "Поднять: " + title(g), "use": func(gg, _p): take(gg), "time": 0.0})
 	p["pos"] = out["pos"] + Vector2(0, 1)
 	p["draw"] = func(c, _q): draw_stuck(g, c)
 	out["prop"] = p
@@ -251,7 +251,7 @@ static func take(g) -> void:
 			g._say("Руки заняты, а сумка полна.", 2.5)
 			return
 		h.weapon = null
-	var name := String(g.WEAPONS[out["id"]]["name"])
+	var name := title(g)
 	_home(g)
 	h.atk_cd = maxf(h.atk_cd, 0.15)
 	g._sfx("rustle", null, 0.0)
@@ -303,6 +303,11 @@ static func draw_hand(g, prog: float, hand: Vector2) -> bool:
 	return true
 
 
+# брошенное своё или добытое: деревянное так и зовётся деревянным
+static func title(g) -> String:
+	return String(g.WEAPONS[out["id"] if out["item"] == null else out["item"]["id"]]["name"])
+
+
 static func draw_fly(g, c: CanvasItem) -> void:
 	if on() and out["stuck"] == "":
 		flying(g, c, out)
@@ -310,14 +315,18 @@ static func draw_fly(g, c: CanvasItem) -> void:
 
 static func flying(g, c: CanvasItem, o: Dictionary) -> void:
 	g.Pix.shadow(c, o["pos"], 20.0, 0.35)
+	g.Pix.mat = o.get("mat", "")
 	g.Pix.piece(c, "spear", o["pos"] + Vector2(0, -LIFT) - o["dir"] * 16.0, o["dir"].angle() + sin(o["t"] * 60.0) * 0.02)
+	g.Pix.mat = ""
 
 
 # торчит и дрожит: чем дальше, тем тише
 static func draw_stuck(g, c: CanvasItem) -> void:
 	if not on() or out["stuck"] == "":
 		return
+	g.Pix.mat = out.get("mat", "")
 	stuck(g, c, out["stuck"], out["pos"], out["dir"], out["t"], out["lift"])
+	g.Pix.mat = ""
 
 
 static func stuck(g, c: CanvasItem, where: String, at: Vector2, dir: Vector2, t: float, lift: float) -> void:

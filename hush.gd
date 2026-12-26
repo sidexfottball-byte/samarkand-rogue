@@ -4,7 +4,7 @@ extends RefCounted
 # Держишь ЛКМ до конца: тело сразу на руках. Стража из бочки можно схватить, даже если он идёт лицом.
 const REACH := 62.0
 const LOW := ["mace", "axe", "warhammer", "chekan", "flail", "kisten", "shield", "halberd", "scatter", "matchlock"]
-const ARMS := ["fist", "sling", "bow", "crossbow", "staff", "whip"]
+const ARMS := ["fist", "sling", "bow", "crossbow", "staff", "whip", "war_fan", "chakra", "fire_pot", "blowpipe"]
 # у каждого вида: сколько длится, когда удар, шум, что делают вор и стражник: [с какой секунды, движение, кадр от, кадр до], и сколько между ними
 const ACT := {
 	"gag": {"dur": 1.2, "hit": 0.46, "noise": 0.4,
@@ -169,7 +169,6 @@ static func go(g, e, kind: String, up := 0.0, joke := "") -> bool:
 	h.steal = null
 	h.pick = null
 	h.trade = null
-	h.sell = null
 	h.crowd = false
 	h.charge = 0.0
 	h.primed = false

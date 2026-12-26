@@ -17,7 +17,7 @@ const FAR := 340.0
 const LIE := 40.0
 const POOL := 58.0
 const BURN := 6.0
-const HEAVY := ["halberd", "warhammer", "spear", "bow", "crossbow", "gun", "scatter", "sling", "flail", "staff", "twin", "claws"]
+const HEAVY := ["halberd", "warhammer", "spear", "bow", "crossbow", "gun", "scatter", "sling", "flail", "staff", "twin", "claws", "zulfikar", "war_fan", "blowpipe"]
 
 var fly: Array = []             # летящие: {from, to, t, dur}
 var pools: Array = []           # масло: {pos, r, burn, next}

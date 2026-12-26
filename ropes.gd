@@ -382,7 +382,7 @@ static func _steps(g, h, q: Dictionary, r: Dictionary, dt: float) -> void:
 	q["up"] = height(r, q["u"])
 	if not on_ledge(r, q["u"]):
 		var calm := 0.75 if g.inp["sneak"] else 0.42
-		q["w"] = clampf(q["w"] + (SWING / (1.0 + 0.15 * g._up("wind")) if fast else -calm) * dt + _shaken(g, r) * dt, 0.0, 1.0)
+		q["w"] = clampf(q["w"] + (SWING * (1.0 - 0.2 * g._up("rope")) / (1.0 + 0.15 * g._up("wind")) if fast else -calm) * dt + _shaken(g, r) * dt, 0.0, 1.0)
 		if q["w"] >= 1.0:
 			_slip(g, h, q, "Сорвался!")
 
@@ -821,7 +821,7 @@ static func struck(g, e) -> bool:
 	var q: Dictionary = e.job["rope"]
 	if q["phase"] == Phase.FALL:
 		return true
-	if g.hero.rope != null or g.hero.throwing or String(g._weapon_def()["kind"]) in ["bow", "crossbow", "sling", "gun", "scatter"] or q["up"] < 34.0:
+	if g.hero.rope != null or g.hero.throwing or String(g._weapon_def()["kind"]) in ["bow", "crossbow", "sling", "gun", "scatter", "disc", "knives", "pot", "pipe"] or q["up"] < 34.0:
 		shove(g, e)
 	return true
 
@@ -965,6 +965,9 @@ static func _tool(g, e, style: String, anim: String, f: int, at: Vector2, hits: 
 	var skin: Color = Rig.STYLES[g.Dress.plain(style)]["skin"]
 	var hand: Vector2 = g._hand(style, anim, f, turned(e.face, anim), at)
 	var way := 1.0 if cos(e.face) >= 0.0 else -1.0
+	if not g.FoeArms.of(e).is_empty():
+		Pix.held(c, String(g.WEAPONS[e.wid]["spr"]), hand, g._side_ang(e.face, 0.1 if hits else 0.75), skin)
+		return
 	if e.type == "guard" and not e.gang and e.wid != "sabre":
 		if hits:
 			Pix.held(c, "spear", hand, e.face, skin, maxf(0.0, 11.0 - (sin((1.0 - e.swing / 0.3) * PI) * 12.0 if e.swing > 0.0 else -4.0)))

@@ -12,14 +12,14 @@ const ROW := 62.0
 const TOP := 152.0
 const GO := Rect2(560, 512, 330, 36)
 const IDS := ["blade", "rune_arm", "rune_body", "armor", "self", "bag"]
-const NAME := {"blade": "Закалка оружия", "rune_arm": "Руны в оружие", "rune_body": "Руны на себя", "armor": "Крепкая броня", "self": "Умения вора", "bag": "Рюкзак"}
+const NAME := {"blade": "Закалка оружия", "rune_arm": "Руны в оружие", "rune_body": "Руны на себя", "armor": "Крепкая броня", "self": "Навыки", "bag": "Места в сумке"}
 const PIC := {"blade": "anvil", "rune_arm": "rune_ot", "rune_body": "rune_shamol", "armor": "armor", "self": "star", "bag": "sack"}
 const GIVES := {
 	"blade": "Каждая ступень: удар сильнее на 1 и новое место под руну.",
 	"rune_arm": "Огонь поджигает, лёд морозит, молния бьёт всех рядом, железо усиливает удар, кровь лечит.",
 	"rune_body": "Ветер: бег быстрее. Тень: шаги тише. Камень: +1 сердце. Золото: монет больше.",
 	"armor": "Броня сама держит удар раз в несколько секунд. Каждая ступень: держит чаще.",
-	"self": "Сердца, тихий шаг, быстрый бег, лёгкие замки, ловкие пальцы.",
+	"self": "Древо навыков: вор, боец, ловкач. Опыт идёт за кражи, бой и цели.",
 	"bag": "Больше места в сумке: унесёшь больше добычи."}
 # где это делают: место на карте и слова
 const WHERE := {"blade": ["craft", "Кузнец Равшан, Квартал мастеров"], "rune_arm": ["oldgrave", "Подземелье, старое кладбище"], "rune_body": ["oldgrave", "Подземелье, старое кладбище"],
@@ -133,16 +133,16 @@ static func steps(g, id: String) -> Array:
 			var iron: int = g.smithy.STEP_IRON[mini(n, 2)]
 			var pay: int = g.Talents.STEP[mini(n, 2)]
 			return [["Своя броня: купи у стойки рядом с Ходжой Салимом", not s.is_empty()],
-				["Железо дома %d из %d" % [mini(g.smithy.iron, iron), iron], g.smithy.iron >= iron],
-				["Таланты %d из %d: за цели, боссов и новые ярусы подземелья" % [mini(g.Talents.points, pay), pay], g.Talents.points >= pay],
+				["Железо дома %d из %d" % [mini(g.Yard.have(g, "iron"), iron), iron], g.Yard.have(g, "iron") >= iron],
+				["Таланты %d из %d: за новые уровни, цели и боссов" % [mini(g.Talents.points, pay), pay], g.Talents.points >= pay],
 				["Дома у наковальни выбери броню и куй: бей, когда кольцо сойдётся", false]]
 		"self":
 			var q := _skill(g)
 			var need: int = q[0] if not q.is_empty() else 0
-			return [["Таланты %d из %d: за цели, боссов и новые ярусы подземелья" % [mini(g.Talents.points, need), need], g.Talents.points >= need],
-				["Дома подойди к столу мастера и купи: %s. Правая кнопка: другое умение" % String(q[1] if not q.is_empty() else "").to_lower(), false]]
+			return [["Таланты %d из %d: за новые уровни, цели и боссов" % [mini(g.Talents.points, need), need], g.Talents.points >= need and not q.is_empty()],
+				["Дома у стола мастера открой древо и изучи: %s" % String(q[1] if not q.is_empty() else "").to_lower(), false]]
 	var price: int = Carry.PRICE[mini(Carry.up, Carry.PRICE.size() - 1)]
-	return [["Монеты %d из %d" % [mini(coins(g), price), price], coins(g) >= price], ["Поговори с Ходжой Салимом: «Рюкзак побольше»", false]]
+	return [["Монеты %d из %d" % [mini(coins(g), price), price], coins(g) >= price], ["Поговори с Ходжой Салимом: «Больше мест в сумке»", false]]
 
 
 static func full(g, id: String) -> bool:
@@ -208,7 +208,7 @@ static func tick(g, dt: float) -> void:
 			continue
 		told[id] = n
 		g._sfx("good", null, -6.0)
-		g._say({"blade": "Хватает на закалку оружия!", "self": "Есть таланты на новое умение!", "rune_arm": "Руна ждёт места в оружии!", "rune_body": "Руна ждёт места на тебе!", "armor": "Хватает, чтобы укрепить броню!", "bag": "Хватает на рюкзак побольше!"}[id] + " Как и где: карта (M), страница R «Сила».", 7.0)
+		g._say({"blade": "Хватает на закалку оружия!", "self": "Есть таланты на новое умение!", "rune_arm": "Руна ждёт места в оружии!", "rune_body": "Руна ждёт места на тебе!", "armor": "Хватает, чтобы укрепить броню!", "bag": "Хватает на новые места в сумке!"}[id] + " Как и где: карта (M), страница R «Сила».", 7.0)
 		return
 
 

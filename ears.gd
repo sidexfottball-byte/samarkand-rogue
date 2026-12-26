@@ -15,7 +15,7 @@ const LOOPS := ["lp_fountain", "lp_water", "lp_mill", "lp_fire", "lp_rain", "lp_
 const FIRES := ["tandir", "hearth", "kiln", "forge", "f_kazan"]
 const SWING := {"dagger": "sw_light", "pchak": "sw_light", "bl_pchak": "sw_light", "sickle": "sw_light", "sword": "sw_blade", "shamshir": "sw_blade", "bl_sabre": "sw_blade", "bl_star": "sw_blade",
 	"spear": "sw_spear", "sling": "sling", "bow": "bow_draw", "crossbow": "gear", "matchlock": "gear", "scatter": "gear",
-	"whip": "whip_swing", "kisten": "chain", "twin": "sw_light", "kard": "sw_light", "claws": "claws", "staff": "sw_spear"}
+	"whip": "whip_swing", "kisten": "chain", "twin": "sw_light", "kard": "sw_light", "claws": "claws", "staff": "sw_spear", "zulfikar": "sw_heavy", "war_fan": "flap", "chakra": "sw_light", "throwing": "sw_light", "fire_pot": "sw_light", "blowpipe": "bow_draw"}
 
 class Voice:
 	var p: AudioStreamPlayer
@@ -310,12 +310,12 @@ func _fighter(g, e) -> void:
 				g._sfx("hmm", e.pos, 0.0, 0.08)
 		was["wary"] = wary
 	if e.windup > 0.0 and float(was.get("wind", 0.0)) <= 0.0 and man:
-		if e.type == "archer" and e.armed:
+		if e.type == "archer" and e.armed and e.wid in ["bow", "crossbow"]:
 			g._sfx("bow_draw", e.pos)
 		elif e.type != "hound":
 			g._sfx("gear", e.pos, 5.0)
 	if e.swing > 0.0 and float(was.get("swing", 0.0)) <= 0.0 and man:
-		if e.type == "archer" and e.armed:
+		if e.type == "archer" and e.armed and e.wid in ["bow", "crossbow"]:
 			g._sfx("bow", e.pos)
 		elif e.type == "hound":
 			g._sfx("sw_light", e.pos, -3.0)

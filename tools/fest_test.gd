@@ -88,10 +88,11 @@ static func run(g) -> String:
 				ok.call("в Хайит не крадут", F.guilt(g) == 2.0 and g.streets.rep == rep - 1)
 				g.bounty.on = false
 			"harvest":
-				var item := {"id": "atlas", "src": "bag"}
-				var price: int = g._sale_price(item)
+				var item := {"id": "atlas"}
+				var stand: Dictionary = g.Yard.make("проба", "home")
+				var price: int = g.Shop.usual(g, stand, item)
 				F.off = true
-				ok.call("платят щедрее", price > g._sale_price(item), price)
+				ok.call("платят щедрее", price > g.Shop.usual(g, stand, item), price)
 				F.off = false
 				g.hunger = 10.0
 				by["heap0"]["use"].call(g, by["heap0"])

@@ -106,10 +106,15 @@ func tick(g, dt: float) -> void:
 		_tell_homes(g)
 
 
+# упало посреди игры и ещё без имени
+static func fallen(p: Dictionary) -> bool:
+	return not p.has("net") and p["kind"] in FALLEN and p["name"] in FALLEN_NAMES and not p.has("use") and not p.has("draw") and not p["taken"]
+
+
 func _scan(g, list: Array) -> void:
 	for p in list:
 		if not p.has("net"):
-			if p["kind"] in FALLEN and p["name"] in FALLEN_NAMES and not p.has("use") and not p.has("draw") and not p["taken"]:
+			if fallen(p):
 				_fell(g, p)
 			continue
 		var now := _sig(p)
@@ -275,8 +280,9 @@ func _unlay(where: int) -> void:
 
 
 # положить на землю то, что друг уронил здесь же
-func _lay(g) -> void:
-	var here: int = net._home(g)
+func _lay(g, here := -1) -> void:
+	if here < 0:
+		here = net._home(g)
 	for id in things:
 		if by_name.has(id) or things[id]["spot"] != here:
 			continue

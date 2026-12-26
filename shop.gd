@@ -83,6 +83,8 @@ static func _goods(list) -> Array:
 				y["cost"] = mini(int(x["cost"]), 99999)      # цена, что поставил сам
 			if x.get("w") is Dictionary:
 				y["w"] = {"dur": clampi(int(x["w"].get("dur", 1)), 0, 9999), "max": clampi(int(x["w"].get("max", 1)), 1, 9999), "src": str(x["w"].get("src", ""))}
+			if load("res://game.gd").KITS.has(str(x.get("kit", ""))):
+				y["kit"] = str(x["kit"])      # своё оружие вора (peddle.gd)
 			out.append(y)
 	return out
 
@@ -323,6 +325,7 @@ static func sell(g, lot: Dictionary, i: int) -> int:
 		s["wary"] = int(s["wary"]) + 1
 		note(g, lot, "узнали краденое: %s. Обещали стражу." % String(g.GOODS[good["id"]]["name"]).to_lower())
 		return -1
+	g.Peddle.sold(g, good)
 	var sum := price(g, lot, good)
 	s["till"] = int(s["till"]) + sum
 	s["sold"] = int(s["sold"]) + 1
@@ -859,6 +862,8 @@ static func _main(g, lot: Dictionary) -> Dictionary:
 		opts.append({"t": "Выложить товар из сумки", "sub": "%d шт." % n, "act": func():
 			stow(g, lot)
 			return _main(g, lot)})
+	if lot in g_yard().own(g) and not g.Peddle.list(g).is_empty():
+		opts.append({"t": "Продать своё оружие", "sub": "%d" % g.Peddle.list(g).size(), "act": func(): return g.Peddle.page(g, lot, func(): return _main(g, lot))})
 	var crop: int = g.Supply.crates(g) if lot in g_yard().own(g) else 0
 	if crop > 0:
 		opts.append({"t": "Выложить урожай из запасов", "sub": "%d" % crop, "act": func():

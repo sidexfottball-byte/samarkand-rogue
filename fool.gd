@@ -273,7 +273,7 @@ static func step(g, e, dt: float) -> bool:
 				e.face = (o.pos - e.pos).angle()
 				_to(e, "club")
 			else:
-				g._follow(e, o.pos, 132.0, dt)
+				g._follow(e, o.pos, 176.0, dt)      # зал большой: иначе стражник успевает уйти
 		"club":
 			j["mad"] -= dt
 			var o = j["foe"]

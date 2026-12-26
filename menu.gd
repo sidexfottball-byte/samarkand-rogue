@@ -9,6 +9,8 @@ const IVORY := Color("fff0d4")
 const MUTE := Color("b1c9ca")
 const GLAZE := Color("8ed3c7")
 const BOX := Rect2(70, 268, 740, 322)      # пластина с настройками
+const KEYS_BOX := Rect2(70, 268, 1140, 322) # на странице клавиш она шире: два столбца
+const KEY_W := 146.0                        # место под саму клавишу
 const TAB_Y := 246.0
 const TAB_SIZE := 23
 const ROW_Y := 290.0
@@ -182,6 +184,12 @@ func _set_input(e: InputEvent) -> void:
 				row = n + 1 if row == n + 2 else n + 2
 
 
+# где стоит клавиша в списке управления: два столбца, строки сжимаются, если клавиш прибавится
+func key_at(i: int) -> Vector2:
+	var half := ceili(Opt.KEYS.size() / 2.0)
+	return Vector2(92 + 560 * (i / half), 294 + minf(30.0, 260.0 / half) * (i % half))
+
+
 func draw_settings(c: CanvasItem, alpha: float, offset: Vector2) -> void:
 	var f := ThemeDB.fallback_font
 	g.title_screen._inscription(c, Vector2(82, 217) + offset, "НАСТРОЙКИ", 42, alpha)
@@ -192,7 +200,7 @@ func draw_settings(c: CanvasItem, alpha: float, offset: Vector2) -> void:
 		if on:
 			c.draw_line(at + Vector2(0, 8), at + Vector2(_tab_box(i).size.x - 20, 8), Color(GLAZE if row == 0 else SAND, alpha), 2.0)
 	c.draw_set_transform(offset)
-	Frame.panel(c, BOX, alpha)
+	Frame.panel(c, KEYS_BOX if _rows().is_empty() else BOX, alpha)
 	c.draw_set_transform(Vector2.ZERO)
 	var note := "← → или Tab — другой раздел"
 	var rows := _rows()
@@ -220,9 +228,9 @@ func draw_settings(c: CanvasItem, alpha: float, offset: Vector2) -> void:
 			c.draw_string(f, Vector2(x + 306, y), "›", HORIZONTAL_ALIGNMENT_LEFT, -1, 24, Color(ink, ink.a * (1.0 if on else 0.4)))
 	if rows.is_empty():
 		for i in Opt.KEYS.size():
-			var at := Vector2(92 + 398 * (i / 9), 292 + 30 * (i % 9)) + offset
-			c.draw_string(f, at, Opt.KEYS[i][0], HORIZONTAL_ALIGNMENT_LEFT, 150, 16, Color(SAND, alpha))
-			c.draw_string(f, at + Vector2(100 if i >= 9 else 134, 0), Opt.KEYS[i][1], HORIZONTAL_ALIGNMENT_LEFT, 260 if i < 9 else 214, 15, Color(IVORY, alpha))
+			var at := key_at(i) + offset
+			c.draw_string(f, at, Opt.KEYS[i][0], HORIZONTAL_ALIGNMENT_LEFT, -1, 16, Color(SAND, alpha))
+			c.draw_string(f, at + Vector2(KEY_W, 0), Opt.KEYS[i][1], HORIZONTAL_ALIGNMENT_LEFT, -1, 15, Color(IVORY, alpha))
 	c.draw_string(f, Vector2(92, BOX.end.y - 16) + offset, note, HORIZONTAL_ALIGNMENT_LEFT, 700, 15, Color(MUTE, alpha))
 	for i in 2:
 		var on: bool = row == rows.size() + 1 + i

@@ -100,12 +100,12 @@ static func recipes(g) -> Array:
 			for r in g.smithy.todo(g):
 				var again: bool = r.has("temper") or r.has("armor")
 				var id: String = r["id"]
-				var rows: Array = STEPS[int(r["iron"]) / 2 - 1] if again else PLANS[id]
+				var rows: Array = STEPS[int(r["iron"]) / 2 - 1] if again else r.get("plan", PLANS.get(id, []))
 				var plan := []
 				for line: String in rows:
 					for ch in line:
 						plan.append(thing(r) if ch == "*" else LETTER.get(ch, ""))
-				var nm: String = g.CLOTHES[id]["name"] if r.has("armor") else g.runes.title(g, id)
+				var nm: String = g.CLOTHES[id]["name"] if r.has("armor") else r.get("name", g.runes.title(g, id))
 				out.append({"key": ("+" if again else "") + id, "name": nm, "plan": plan, "n": 1, "tip": r["tip"].substr(0, 1).to_upper() + r["tip"].substr(1), "raw": r,
 					"stars": int(r.get("stars", 0)), "off": "Нужен чертёж из Обсерватории" if r.has("secret") and not g.smithy.plan else ""})
 			out = out.filter(func(r): return not r["key"].begins_with("+")) + out.filter(func(r): return r["key"].begins_with("+"))      # сперва новое, потом закалка
@@ -244,7 +244,9 @@ static func why(g, r: Dictionary) -> String:
 		return r["off"]
 	if int(r.get("stars", 0)) > g.Talents.points:
 		return "Мало талантов: нужно %d, есть %d" % [r["stars"], g.Talents.points]
-	if kind in ["kazan", "tandir"] and g.hero.inv.size() + int(r["n"]) > g.pause.room(g):
+	if r.has("raw") and r["raw"].has("make") and not g.Tiers.room(g, r["raw"]["id"]):
+		return "Освободи место в сумке"
+	if kind in ["kazan", "tandir"] and not g.pause.fits(g, "food", String(r["key"]), false, int(r["n"])):
 		return "Освободи место в сумке"
 	return ""
 
@@ -425,7 +427,7 @@ static func _blade(g, c: CanvasItem, id: String, mid: Vector2, room: float) -> v
 	var wid: String = g.KITS[id]["wid"] if g.KITS.has(id) else id
 	if not g.WEAPONS.has(wid):
 		return
-	var tex: Texture2D = Pix.tex(g.WEAPONS[wid]["spr"])
+	var tex: Texture2D = Pix.tex(g.Tiers.spr(g, wid))
 	var k := minf(5.0, room * 1.3 / maxf(1.0, Pix.size_of(tex).x)) * 0.5
 	c.draw_set_transform(mid, -PI / 4.0, Vector2(k, k))
 	c.draw_texture(tex, -tex.get_size() / 2.0)
@@ -437,6 +439,8 @@ static func _result(g, c: CanvasItem, r: Dictionary, mid: Vector2, big: bool) ->
 	if r.has("raw"):
 		if r["raw"].has("armor"):
 			Pix.spr_center(c, "c_" + String(r["raw"]["id"]), mid, 4 if big else 2)
+		elif String(r["raw"]["id"]).begins_with("picks"):
+			g.Picks.icon(c, mid, 6.0 if big else 2.5, g.Picks.level(g) + int(r["raw"]["id"] == "picks_up"))
 		else:
 			_blade(g, c, r["raw"]["id"], mid, 70.0 if big else 32.0)
 	elif r.has("melt"):

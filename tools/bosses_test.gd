@@ -82,7 +82,7 @@ static func _force(key: String) -> void:
 	var e = B.F["e"]
 	var seen := {}
 	var t := 0
-	while t < 60 * 150 and not B.F.is_empty() and B.F["over"] == "":
+	while t < 60 * 320 and not B.F.is_empty() and B.F["over"] == "":
 		t += 1
 		seen[B.F["step"]] = true
 		var h = g.hero
@@ -107,6 +107,7 @@ static func _force(key: String) -> void:
 			if t > 60 * 24 and to.length() < 70.0 and B.F["step"] != "guard" and t % 14 == 0:
 				g.inp["attack"] = true
 		_tick()
+	_ok(key + " уворачивался", seen.has("slip"), seen.keys())
 	_ok(key + " силой", B.beaten.get(key, "") == "force", [e.hp, t / 60, B.F.get("step", "?")])
 	print("BOSS %s сила: %d с, ударов по герою %d, повадки %s" % [key, t / 60, hurt, seen.keys()])
 	_finish(key, "force")

@@ -1,6 +1,6 @@
 extends RefCounted
 # Квартал мастеров. Фишка: шлюз на Сиабе. Открыт — мельницы ревут и глушат шаги.
-# Закрыт — колёса стоят, тихо, зато видна ниша под средним колесом.
+# Закрыт — колёса стоят, тихо, зато открывается тайник мельника на берегу у среднего колеса.
 # Ловушка: рассыпанные угли у казны цеха.
 const TS := 48.0
 const Places := preload("res://places.gd")
@@ -26,8 +26,8 @@ static func add(g) -> void:
 	for w in wheels:
 		w["gate"] = gate
 		w["draw"] = func(c, p): preload("res://pix.gd").spr(c, "mill", p["pos"], 3, int(g.time * 14.0) % preload("res://pix.gd").Props.count("mill", 4) if gate["open"] else 0)
-	# ниша под средним колесом: пока оно крутится, рука не пролезет
-	var box := Places._chest(g, 38.0, 37.4, "Тайник мельника", 85, 2)
+	# тайник на берегу у среднего колеса, не в воде: пока шлюз открыт, его заливает и не видно
+	var box := Places._chest(g, 35.9, 34.3, "Тайник мельника", 85, 2)
 	box["kind"] = "deco"
 	box["gone"] = true
 	gate["box"] = box

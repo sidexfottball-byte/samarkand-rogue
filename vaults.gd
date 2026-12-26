@@ -285,7 +285,7 @@ const ROOMS := {
 }
 # mir — как стоят зеркала вначале: 'a' это /, 'b' это \ . Верное положение в good
 const SETS := {
-	"bazaar": {"name": "Подвал менялы", "rooms": ["spikes", "leaps", "slip", "line", "swings", "lever"], "at": Vector2(15.2, 36.6), "item": "book", "what": "Двойная книга менялы", "tip": "В ней видно, как Абдулла-бай обсчитывал своих нукеров. Покажи её им."},
+	"bazaar": {"name": "Подвал менялы", "rooms": ["spikes", "leaps", "slip", "line", "swings", "lever"], "at": Vector2(15.2, 36.6), "item": "book", "what": "Тайный счёт менялы", "tip": "В ней видно, как Абдулла-бай обсчитывал своих нукеров. Покажи её им."},
 	"registan": {"name": "Ход под площадью", "rooms": ["blades", "weight", "poles", "skinmix", "lineblades", "crush"], "at": Vector2(9.0, 29.4), "item": "order", "what": "Приказ с печатью эмира", "tip": "Начальник стражи не спорит с печатью. Покажи ему приказ."},
 	"slums": {"name": "Нора атамана", "rooms": ["crumb", "line", "bars", "rotbars", "signs"], "at": Vector2(56.0, 36.6), "item": "share", "what": "Утаённая доля", "tip": "Атаман прятал её от своей шайки. Покажи её разбойникам."},
 	"observatory": {"name": "Подземный круг", "rooms": ["mirrors", "barblades", "skins", "shaft", "moons"], "at": Vector2(23.0, 34.0), "item": "lens", "what": "Кривая линза", "tip": "Поставь её в прибор звездочёта, и луч ударит по нему самому."},
@@ -639,6 +639,8 @@ static func gap(g, dir: Vector2) -> bool:
 		return false
 	var h = g.hero
 	var hung: bool = h.ride != null
+	if not hung and Acro.Swing.jump(g, dir):      # впереди балка: прыгает к ней, а не в яму
+		return true
 	var hole := 0.0 if hung else -1.0
 	# до перекладины, если летит в её сторону и пол не ближе
 	var bar := Vector2.INF

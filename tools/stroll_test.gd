@@ -41,6 +41,16 @@ static func run(g) -> String:
 	var still: int = men.filter(func(e): return far[e] < 40.0).size()
 	print("STROLL people ", men.size(), " still ", still)
 	ok.call("прохожие ходят", still == 0, still)
+	# идёт домой, а дороги нет: не топчется в углу вечно
+	var lost = g.folk._man("citizen", g.hero.pos + Vector2(40, 0))
+	g.folk._go_home(lost, 0.0)
+	lost.job["pace"] = 0.0
+	for k in 60:
+		g.folk.step(1.0 / 30.0)
+	ok.call("ещё не пропал", lost in g.folk.walkers)
+	for k in 60:
+		g.folk.step(1.0 / 30.0)
+	ok.call("застрявший ушёл", not lost in g.folk.walkers)
 	# обыскать и утащить: стражника и прохожего
 	for kind in ["guard", "citizen"]:
 		g.enemies = []

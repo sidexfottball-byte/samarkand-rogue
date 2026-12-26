@@ -358,14 +358,14 @@ func _roam(deep: bool) -> void:
 # стоит на месте: закрыть окна и попробовать уйти во все стороны
 func _free() -> void:
 	for k in 8:
-		if g.pause.open == "" and g.scene == null and g.hero.trade == null and g.hero.sell == null: break
+		if g.pause.open == "" and g.scene == null and g.hero.trade == null: break
 		await _key(KEY_ESCAPE)
 		if g.pause.is_game_paused(): await _key(KEY_ESCAPE)
 		if g.scene != null: await _key(KEY_E)
 		await _step(20)
 	if g.mode != "play" or g.hero.dead: return
-	if g.scene != null or g.pause.open != "" or g.hero.trade != null or g.hero.sell != null:
-		bug("окно не закрывается", [g.pause.open, g.scene["id"] if g.scene != null else "", g.hero.trade != null, g.hero.sell != null])
+	if g.scene != null or g.pause.open != "" or g.hero.trade != null:
+		bug("окно не закрывается", [g.pause.open, g.scene["id"] if g.scene != null else "", g.hero.trade != null])
 		g.scene = null
 		return
 	if g.hero.hide != null: await _key(KEY_E)
@@ -497,13 +497,12 @@ func _busy() -> void:
 		await _step(8)
 		if rng.randf() < 0.5: await _click(Vector2(rng.randf_range(100, 1180), rng.randf_range(80, 690)))
 	for k in 10:
-		if g.Talk.on == null and g.hero.trade == null and g.hero.sell == null and g.pause.open == "" and g.scene == null and g.inspect == null: return
+		if g.Talk.on == null and g.hero.trade == null and g.pause.open == "" and g.scene == null and g.inspect == null: return
 		await _key(KEY_ESCAPE if k % 2 == 0 else KEY_ENTER)
 		await _step(8)
-	bug("окно не закрылось", [g.Talk.on != null, g.hero.trade != null, g.hero.sell != null, g.pause.open, g.scene != null, g.inspect != null])
+	bug("окно не закрылось", [g.Talk.on != null, g.hero.trade != null, g.pause.open, g.scene != null, g.inspect != null])
 	g.Talk.close()
 	g.hero.trade = null
-	g.hero.sell = null
 	g.pause.open = ""
 	g.inspect = null
 

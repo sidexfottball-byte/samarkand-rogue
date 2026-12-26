@@ -48,8 +48,15 @@ const LIST := {
 	"crossbow": {"name": "Гвоздь", "how": "shot", "need": 0.7, "dmg": 5, "goes": 1, "stun": 2.0, "push": 700.0, "over": true, "tip": "Пробивает щит и отбрасывает к стене", "tint": "6fd0c4"},
 	"matchlock": {"name": "Двойной заряд", "how": "shot", "need": 0.8, "dmg": 7, "goes": 3, "over": true, "tip": "Пуля сквозь троих", "tint": "ffb747"},
 	"scatter": {"name": "Полный ствол", "how": "shot", "need": 0.7, "dmg": 1, "goes": 1, "push": 420.0, "tip": "Семь дробин, отдача кидает назад", "tint": "ffb747"},
+	# новое (26.12): newarms.gd
+	"zulfikar": {"name": "Два языка", "how": "fork", "need": 0.7, "far": 250.0, "wide": 38.0, "dmg": 4, "stun": 0.9, "over": true, "tip": "Земля лопается двумя дорогами", "tint": "ffd27a"},
+	"chakra": {"name": "От врага к врагу", "how": "shot", "need": 0.6, "dmg": 3, "tip": "Кольцо скачет между врагами", "tint": "bfeaff"},
+	"throwing": {"name": "Пять сразу", "how": "shot", "need": 0.5, "dmg": 2, "tip": "Пять ножей веером", "tint": "e8f4ff"},
+	"fire_pot": {"name": "Стена огня", "how": "shot", "need": 0.7, "dmg": 1, "tip": "Три горшка в ряд", "tint": "ff9a3a"},
+	"blowpipe": {"name": "Сонный дым", "how": "shot", "need": 0.7, "dmg": 1, "tip": "Облако усыпляет всех рядом", "tint": "c8b0ff"},
+	"war_fan": {"name": "Вихрь", "how": "gale", "need": 0.5, "r": 205.0, "dmg": 1, "stun": 0.8, "push": 900.0, "tip": "Сдувает всех, стрелы летят назад", "tint": "9ff0e0"},
 }
-const LOOSE := ["bow", "crossbow", "gun", "scatter"]      # у стрельбы копится сразу
+const LOOSE := ["bow", "crossbow", "gun", "scatter", "disc", "knives", "pot", "pipe"]      # у стрельбы копится сразу
 const PCHAK := ["pchak", "my_pchak"]
 const CHAIN := ["whip", "flail", "kisten"]                 # гибкое: рисуется цепью, а не одной картинкой
 const STEP := 9.0                                          # толчок вслед за врагом
@@ -61,7 +68,7 @@ const FLAIL_MAX := 3.6                                     # дольше гол
 # ключ оружия в руке
 static func id(g) -> String:
 	var h = g.hero
-	return h.blade_on if g._blade_active() else (h.weapon["id"] if g._stolen_active() else g.KITS[g.kit]["wid"])
+	return h.blade_on if g._blade_active() else (g.Tiers.base(h.weapon["id"]) if g._stolen_active() else g.KITS[g.kit]["wid"])
 
 
 static func on(g) -> bool:
@@ -154,7 +161,7 @@ static func release(g, aim: Vector2) -> void:
 			h.feat = w
 			Combos.stop(h)
 			h.primed = false
-			h.atk_dur *= {"quake": 1.15, "rift": 1.1, "one": 1.1, "throw": 1.25}.get(f["how"], 1.0)
+			h.atk_dur *= {"quake": 1.15, "rift": 1.1, "fork": 1.1, "one": 1.1, "throw": 1.25}.get(f["how"], 1.0)
 			h.atk_t = h.atk_dur * (0.79 if f["how"] == "throw" else 1.0)      # рука с копьём уже отведена: сразу шаг и бросок
 			h.atk_cd = maxf(h.atk_cd, h.atk_dur + 0.12) + (0.35 if f["how"] == "shot" else 0.0)
 			h.combo = 0
@@ -299,6 +306,7 @@ static func after(g, hit: bool) -> void:
 		"twin":
 			h.streak = mini(4, h.streak + 1) if hit else 0
 			h.streak_t = 1.1
+		"war_fan": g.NewArms.turn_back(g, 96.0, 2.6)
 		"whip":
 			g._sfx("whip", null, 0.0)
 			Art.crack(g)
@@ -315,8 +323,9 @@ static func _disarm(g, e) -> void:
 	e.windup = 0.0
 	e.stun = maxf(e.stun, 0.6)
 	e.armed = false
-	var top: int = g.WEAPONS[e.wid]["max"]
-	var p: Dictionary = g._prop("sack", 0.0, 0.0, [], false, "drop", {"wid": e.wid, "dur": top / 2 + 1, "label": g.WEAPONS[e.wid]["name"], "time": 0.4})
+	var wid: String = g.Tiers.arm(g, e)
+	var top: int = g.FoeArms.dur(g, wid)
+	var p: Dictionary = g._prop("sack", 0.0, 0.0, [], false, "drop", {"wid": wid, "dur": top / 2 + 1, "label": g.WEAPONS[wid]["name"], "time": 0.4})
 	p["name"] = "weapon_drop"
 	p["pos"] = g._slide(e.pos, (g.hero.pos - e.pos) * 0.55, 10.0)
 	g._float("Выбил из рук!", e.pos + Vector2(-50, -112), Color("ffd28a"))
@@ -448,11 +457,13 @@ static func strike(g) -> bool:
 			h.hurl = {"dir": dir, "t": 0.0, "dur": 0.42, "far": _clear(g, dir, float(f["far"])), "hit": null, "at": h.pos}
 			g._sfx("chain", null, 1.0)
 			Art.hurl(g, h.hurl)
+		"fork", "gale": hits = g.NewArms.super_strike(g, w, f, dmg)
 		"shot":
-			_shoot(g, w, f, dmg)
+			if not g.NewArms.shoot(g, dmg, true):
+				_shoot(g, w, f, dmg)
 			hits = 0
 	if hits > 0:
-		g._impact({"quake": 0.07, "rift": 0.08, "one": 0.07, "stars": 0.05}.get(f["how"], 0.045))
+		g._impact({"quake": 0.07, "rift": 0.08, "fork": 0.08, "one": 0.07, "stars": 0.05}.get(f["how"], 0.045))
 		g.shake = maxf(g.shake, 0.3)
 	if f["how"] != "hurl":
 		g._use_weapon()

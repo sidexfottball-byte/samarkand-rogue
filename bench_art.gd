@@ -27,6 +27,19 @@ static func _make(id: String) -> Image:
 				F.ell(i, q.x + 1.5, q.y + 0.5, 3.4, 4.0, Color("e2b478"))
 				F.ell(i, q.x + 1.5, q.y + 0.5, 2.0, 2.5, Color("c48f52"))
 				F.px(i, q.x + 1, q.y, Color("7a4c28"))
+		"clay":
+			F.ell(i, 12.5, 16, 10, 6.4, Color("7a4530"))
+			F.ell(i, 12, 14.6, 9, 6, Color("b06a48"))
+			F.ell(i, 10, 10, 5.4, 3.8, Color("c98460"))
+			F.ell(i, 9, 8.8, 2.8, 1.6, Color("e2a682"))
+			F.line(i, Vector2(6, 15), Vector2(11, 18), 1, Color("8f5238"))
+			F.line(i, Vector2(15, 13), Vector2(19, 16), 1, Color("8f5238"))
+		"brick":
+			for q: Vector2i in [Vector2i(2, 15), Vector2i(13, 15), Vector2i(7, 7)]:
+				F.box(i, q.x, q.y, 10, 7, Color("8e4030"))
+				F.box(i, q.x, q.y, 10, 5, Color("b85a40"))
+				F.box(i, q.x, q.y, 10, 2, Color("dc8a66"))
+				F.px(i, q.x + 3, q.y + 3, Color("8e4030")); F.px(i, q.x + 7, q.y + 4, Color("8e4030"))
 		"stone":
 			F.ell(i, 12.5, 15, 10, 7, Color("6d7684"))
 			F.ell(i, 11.5, 13.6, 9, 5.8, Color("98a2b0"))

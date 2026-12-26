@@ -4,8 +4,8 @@ extends RefCounted
 const Pix := preload("res://pix.gd")
 const P := 3.0
 const BRICK := [Color("a5613c"), Color("8c4e33"), Color("b8744a"), Color("7a422c")]
-const RING := 47.0            # радиус трубы снаружи
-const HOLE := 34.0            # и внутри
+const RING := 62.0            # радиус трубы снаружи
+const HOLE := 46.0            # и внутри
 static var _earth: Texture2D = null
 static var _pipe: Texture2D = null
 static var _boards: Texture2D = null
@@ -76,7 +76,7 @@ static func pipe(c: CanvasItem, foot: Vector2, time: float) -> void:
 					continue
 				if r > HOLE:
 					# клинья кирпича по кругу, свет сверху справа
-					var a := fposmod(d.angle(), TAU) / TAU * 18.0
+					var a := fposmod(d.angle(), TAU) / TAU * 22.0
 					var i := int(a)
 					var tone: Color = BRICK[(i * 7 + 3) % 4]
 					if a - i < 0.16 or r > RING - 2.5:
@@ -97,9 +97,9 @@ static func pipe(c: CanvasItem, foot: Vector2, time: float) -> void:
 	# свет далёкого выхода дрожит в глубине
 	c.draw_circle(at + Vector2(0, -5), 5.0, Color(1.0, 0.78, 0.45, 0.10 + 0.03 * sin(time * 1.7)))
 	# две доски вместо порога и верёвка с крюком сбоку
-	c.draw_rect(Rect2(foot + Vector2(-30, -3), Vector2(60, 9)), Color("20130c"))
-	c.draw_rect(Rect2(foot + Vector2(-28, -2), Vector2(56, 3)), Color("a8713f"))
-	c.draw_rect(Rect2(foot + Vector2(-28, 2), Vector2(56, 3)), Color("7a4c2a"))
+	c.draw_rect(Rect2(foot + Vector2(-42, -3), Vector2(84, 9)), Color("20130c"))
+	c.draw_rect(Rect2(foot + Vector2(-40, -2), Vector2(80, 3)), Color("a8713f"))
+	c.draw_rect(Rect2(foot + Vector2(-40, 2), Vector2(80, 3)), Color("7a4c2a"))
 
 
 # вор в глубине трубы: темнота накрывает его поверх рисунка

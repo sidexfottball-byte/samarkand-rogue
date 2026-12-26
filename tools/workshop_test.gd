@@ -10,7 +10,7 @@ static func run(g) -> bool:
 	for id in g.den.RECIPES.plov.need:
 		g._buy_grocery({"good":id,"pos":g.hero.pos})
 	if g.bank!=174 or not g.den.can_cook(g,"plov"): return false
-	for i in g.pause.CAP: g.pause.store_food(g,"samsa",false)
+	for i in g.pause.CAP: g.pause.store_weapon(g,{"id":"wood_axe","dur":5,"max":5,"src":""})
 	g.den.start_cook(g,"plov")
 	if not g.den.cook.is_empty() or not g.den.can_cook(g,"plov"): return false
 	g.hero.inv.clear()

@@ -69,7 +69,7 @@ static func _smears(mid: Vector2) -> void:
 		sm.clear()
 		g.hero.face = 0.7
 		sm.hero(g, w, false)
-		_ok("look_" + id, sm.LOOK.has(id) and sm.of(g, w) == id and sm.DUST.has(id))
+		_ok("look_" + id, sm.LOOK.has(g.Tiers.base(id)) and sm.of(g, w) == g.Tiers.base(id) and sm.DUST.has(g.Tiers.base(id)))
 		_ok("reach_" + id, sm.list.any(func(q): return is_equal_approx(q["reach"], w["range"]) and is_equal_approx(q["a"], 0.7) and (q["mode"] in [1, 2] or is_equal_approx(q["span"], w["arc"]))), sm.list)
 		_ok("over_" + id, sm.list.all(func(q): return q["reach"] <= float(w["range"]) + 0.1))
 	for q in [["guard", false], ["guard", true], ["watch", false], ["shield", false]]:

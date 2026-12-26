@@ -52,6 +52,8 @@ static func update(g, dt: float) -> void:
 	var lead: Vector2 = g.hero.pos
 	var fighting := 0      # дерутся не больше TEAM: уведённый сверх этого просто идёт следом
 	for a in g.hero.pets:
+		if g.Steed.out(g, a) or g.Steed.mounted(g, a):      # ждёт у входа или под седлом
+			continue
 		if fighter(a) and fighting < TEAM:
 			fighting += 1
 			_ready_pet(a)
@@ -64,7 +66,7 @@ static func update(g, dt: float) -> void:
 				_help(g, a, lead, dt)
 				a["gait"] += from.distance_to(a["pos"]) / 11.0
 				if a["st"] == "follow":
-					a["quick"] = from.distance_to(a["pos"]) > 190.0 * dt
+					a["quick"] = from.distance_to(a["pos"]) > (150.0 if a.get("quick", false) else 210.0) * dt
 					a["still"] = 0.0 if a.get("walk", false) else a["still"] + dt
 					lead = a["pos"]
 				continue
@@ -356,7 +358,7 @@ static func order(g, at: Vector2) -> bool:
 	if g.Wash.deaf(g):
 		return true
 	# помощников зовёт по одному: кто дольше отдыхал, тот и бежит
-	var free: Array = g.hero.pets.filter(func(a): return a["kind"] in HELP and a.get("st", "follow") == "follow" and a.get("cd", 0.0) <= 0.0)
+	var free: Array = g.hero.pets.filter(func(a): return a["kind"] in HELP and not g.Steed.out(g, a) and a.get("st", "follow") == "follow" and a.get("cd", 0.0) <= 0.0)
 	free.sort_custom(func(a, b): return a.get("sent", -1.0) < b.get("sent", -1.0))
 	for a in free:
 		_ready_pet(a)
@@ -370,7 +372,7 @@ static func order(g, at: Vector2) -> bool:
 	if g.Mate.order(g, at):
 		return true
 	for a in g.hero.pets:
-		if a["kind"] == "dog":
+		if a["kind"] == "dog" and not g.Steed.out(g, a):
 			_ready_pet(a)
 			if a["st"] == "down":
 				continue
@@ -441,16 +443,10 @@ static func _help(g, a: Dictionary, lead: Vector2, dt: float) -> void:
 				a["did"] = false
 				_go(a, "follow")
 		_:
-			a["lift"] = move_toward(float(a["lift"]), 0.0, dt * 200.0)
+			if not fly:
+				a["lift"] = move_toward(float(a["lift"]), 0.0, dt * 200.0)
 			if fly:
-				# летит за вором, на стоянке садится
-				var off: Vector2 = lead - a["pos"]
-				var far := off.length() > (46.0 if not a.get("walk", false) else 40.0)
-				a["walk"] = far
-				if far:
-					a["pos"] += off.normalized() * minf(off.length() - 36.0, 360.0 * dt)
-					a["lift"] = move_toward(float(a["lift"]), 44.0, dt * 420.0)
-					a["face"] = 1 if off.x >= 0.0 else -1
+				_glide(a, lead, dt)
 			else:
 				_follow(g, a, lead, dt)
 
@@ -488,11 +484,33 @@ static func _ride(g, a: Dictionary) -> void:
 		a["lift"] = 0.0
 
 
+# сокол летит за вором плавно: разгоняется и тормозит, а садится, только когда вор постоял
+static func _glide(a: Dictionary, lead: Vector2, dt: float) -> void:
+	var off: Vector2 = lead - a["pos"]
+	var far := off.length()
+	var up: bool = a.get("walk", false)
+	if not up and far > 86.0:
+		up = true
+		a["rest"] = 0.0
+	elif up:
+		a["rest"] = float(a.get("rest", 0.0)) + dt if far < 52.0 else 0.0
+		if a["rest"] > 0.4:
+			up = false
+	a["walk"] = up
+	var want := off.normalized() * minf(maxf(far - 34.0, 0.0) * 3.6, 480.0) if up else Vector2.ZERO
+	var vel: Vector2 = (a.get("vel", Vector2.ZERO) as Vector2).lerp(want, 1.0 - exp(-7.0 * dt))
+	a["vel"] = vel
+	a["pos"] += vel * dt
+	a["lift"] = move_toward(float(a["lift"]), 44.0 if up else 0.0, dt * 130.0)
+	if absf(vel.x) > 30.0:
+		a["face"] = 1 if vel.x > 0.0 else -1
+
+
 # сокол кружит: стража задрала головы. Третья ступень уводит даже погоню
 static func _circle(g, a: Dictionary, dt: float) -> void:
 	var w: float = a["t"] * 2.6
 	var was: Vector2 = a["pos"]
-	a["pos"] = (a["order"] as Vector2) + Vector2(cos(w) * 74.0, sin(w) * 34.0)
+	a["pos"] = was.lerp((a["order"] as Vector2) + Vector2(cos(w) * 74.0, sin(w) * 34.0), 1.0 - exp(-8.0 * dt))
 	a["face"] = 1 if a["pos"].x >= was.x else -1
 	a["lift"] = move_toward(float(a["lift"]), 104.0, dt * 200.0)
 	for e in g.enemies:

@@ -45,7 +45,7 @@ static func run(g) -> String:
 	ok.call("меню влезает", g.Talk.on["opts"].size() <= 6)
 	ok.call("рано не дают", E.early(lot, "hall") != "" and E.early(lot, "vines") != "" and not E.start(g, lot, "hall"))
 	var had: int = g.bank
-	ok.call("выбор", pick.call("Большая лавка") and pick.call("Строим") and E.work(lot)["id"] == "house" and g.bank == had - 250, [g.bank, E.work(lot)])
+	ok.call("выбор", pick.call("Расширить лавку: большая лавка") and pick.call("Строим") and E.work(lot)["id"] == "house" and g.bank == had - 250, [g.bank, E.work(lot)])
 	ok.call("второе сразу нельзя", not E.start(g, lot, "store"))
 	ok.call("ведёт к материалу", pick.call("Веди меня") and g.Way.pin["key"] == "res:wood")
 	ok.call("строка под часами", "дерево 0/12" in E.line(g), E.line(g))

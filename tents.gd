@@ -335,6 +335,6 @@ static func _draw_tent(g, c: CanvasItem, p: Dictionary) -> void:
 		c.draw_rect(Rect2(q.x - 3.5, q.y - 74.0, 7, 74), Color("20192c"))
 		c.draw_rect(Rect2(q.x - 2, q.y - 74.0, 4, 73), Color("a8743e") if v.y > -5.0 else Color("7a5230"))
 	var dye := int(b.x / 48.0) % 4
-	var beat: int = int(g.time * (4.0 + absf(g.air.wind) * 2.0) + b.x * 0.03) % 8
+	var beat: int = int(g.air.flap + b.x * 0.03) % 8
 	var better: bool = Facades.stall({"row": 0}, 0) >= 0
 	cloth(g, c, b + Vector2(0, -30), (32 if better else 0) + dye * 8 + beat, at(b))

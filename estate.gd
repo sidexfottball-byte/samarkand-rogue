@@ -18,6 +18,8 @@ const LOOK := "smith"
 const FIRST := Rect2i(9, 7, 7, 5)                  # лавка, что стоит с первого дня
 # at — левый верхний угол; more — что ещё ставится, клетки участка; land — какие куски земли даются; mins — минуты
 const LIST := {
+	"shop": {"name": "Лавка со стенами", "gives": "На витрине 8 мест вместо 4, свои стены и дверь.", "at": Vector2i(9, 7), "lvl": 1, "coins": 200, "need": {"wood": 10, "clay": 8}, "mins": 2,
+		"more": [["till", 10, 8], ["sign", 10, 12]], "land": []},
 	"house": {"name": "Большая лавка", "gives": "На витрине 16 мест вместо 8, стены из кирпича.", "at": Vector2i(8, 7), "lvl": 2, "coins": 250, "need": {"wood": 12, "brick": 12}, "mins": 4,
 		"more": [["till", 12, 8], ["lamp", 15, 11], ["sign", 10, 13]], "land": []},
 	"hall": {"name": "Торговый дом", "gives": "На витрине 30 мест, каменные стены, два сундука под краденое.", "at": Vector2i(6, 5), "lvl": 3, "coins": 600, "need": {"wood": 20, "brick": 20, "stone": 16, "iron": 3}, "mins": 8,
@@ -40,6 +42,9 @@ const FROM := {
 	"brick": ["Накопай глины у мастеров и обожги её там же в печи", "craft", Vector2(30, 12), "Печь для кирпича"],
 	"stone": ["Коли камень на старом кладбище", "oldgrave", Vector2(34, 30), "Камень"],
 	"iron": ["Выбей железо в подземелье, колодец на старом кладбище", "oldgrave", Vector2(56.4, 23.0), "Железо, внизу"]}
+const GROUND := 30                  # монет за кусок земли 10 на 8 клеток
+const COST := {"wood": 4, "clay": 3, "brick": 5, "stone": 6, "iron": 18}      # почём материал берут строители: дороже, чем у Салима
+const POOR := "Не хватает монет: беру и из сумки, и из твоего тайника."
 const RISE := ["clay_wall", "wood_wall", "brick_wall", "stone_wall", "window", "door", "fence"]
 
 static var opened := false          # игрок уже говорил со строителем
@@ -66,6 +71,8 @@ static func busy(lot: Dictionary) -> bool:
 
 # почему ещё рано; "" — можно
 static func early(lot: Dictionary, id: String) -> String:
+	if id == "house" and lot.get("stall", false):
+		return "Сначала лавка со стенами."
 	if id == "hall" and not has(lot, "house"):
 		return "Сначала большая лавка, потом торговый дом."
 	var a: String = LIST[id].get("after", "")
@@ -73,6 +80,8 @@ static func early(lot: Dictionary, id: String) -> String:
 
 
 static func shop_next(lot: Dictionary) -> String:
+	if lot.get("stall", false):
+		return "shop"
 	return "house" if not has(lot, "house") else ("hall" if not has(lot, "hall") else "")
 
 
@@ -101,7 +110,7 @@ static func left(lot: Dictionary) -> Dictionary:
 
 # сколько этого материала уже у вора: на складе и на себе
 static func mine(g, r: String) -> int:
-	return Y(g).have(g, r) + (g.smithy.bag if r == "iron" else int(Y(g).bag.get(r, 0)))
+	return Y(g).have(g, r)
 
 
 # сохранение или письмо друга: берём только понятное
@@ -109,6 +118,7 @@ static func clean(lot: Dictionary, l: Dictionary) -> void:
 	lot["lvl"] = clampi(int(l.get("lvl", 0)), 0, 3)
 	if not l.has("lvl") and [["10,9", "counter"], ["11,9", "counter"], ["13,9", "counter"], ["14,9", "counter"], ["12,11", "door"]].all(func(q): return lot["blocks"].get(q[0], ["", 0])[0] == q[1]):
 		lot["lvl"] = 1      # куплено до строителя: стоит та самая готовая лавка
+	lot["stall"] = int(lot["lvl"]) == 0 and l.get("stall", false) is bool and l.get("stall", false)
 	lot["adds"] = []
 	for id in (l["adds"] if l.get("adds") is Array else []):
 		if LIST.has(String(id)) and not LIST[String(id)].has("lvl") and not String(id) in lot["adds"]:
@@ -145,10 +155,12 @@ static func page(g, lot: Dictionary) -> Dictionary:
 	elif not w.is_empty():
 		return _want(g, lot)
 	else:
-		line = "Скажи, что ставить. Ты платишь и приносишь материал, а строим мы."
+		line = "Скажи, что ставить. Плати, и мы построим. Принесёшь материал сам, выйдет дешевле."
 		var up := shop_next(lot)
 		if up != "":
-			opts.append(_row(g, lot, up))
+			var more := _row(g, lot, up)
+			more["t"] = "Расширить лавку: %s" % String(more["t"]).to_lower()
+			opts.append(more)
 		if not has(lot, "store"):
 			opts.append(_row(g, lot, "store"))
 		var farm := FARM.filter(func(id): return not has(lot, id))
@@ -182,13 +194,62 @@ static func _farm(g, lot: Dictionary) -> Dictionary:
 
 
 # что это даёт и во что встанет: до денег
-static func _about(g, lot: Dictionary, id: String) -> Dictionary:
-	return {"line": "%s\nНужно: %s. Когда всё принесёшь, построим за %d мин." % [LIST[id]["gives"], words(LIST[id]["need"]), mins(g, id)], "opts": [
-		{"t": "Строим", "sub": "%d монет" % int(LIST[id]["coins"]), "act": func():
+static func _about(g, lot: Dictionary, id: String, said := "") -> Dictionary:
+	var ground := lacks(lot, id)
+	if not ground.is_empty():
+		return {"line": "%s\nТут чужая земля, кусков: %d. Сначала выкупи её, участок станет шире. Потом построим." % [LIST[id]["gives"], ground.size()], "opts": [
+			{"t": "Открыть землю", "sub": "%d монет" % (ground.size() * GROUND), "act": func():
+				if not buy_ground(g, lot, id):
+					return POOR
+				return _about(g, lot, id, "Земля твоя, межу передвинули.")},
+			{"t": "Назад", "act": func(): return page(g, lot)}]}
+	var all := int(LIST[id]["coins"]) + bill(LIST[id]["need"])
+	return {"line": "%s\n%s за %d мин. Нужно: %s." % [said if said != "" else LIST[id]["gives"], "Построим", mins(g, id), words(LIST[id]["need"])], "opts": [
+		{"t": "Заплатить за всё, материал купят сами", "sub": "%d монет" % all, "act": func():
+			if Y(g).have(g, "coins") < all or not start(g, lot, id) or not supply(g, lot):
+				return POOR
+			return page(g, lot)},
+		{"t": "Строим, материал принесу сам", "sub": "%d монет" % int(LIST[id]["coins"]), "act": func():
 			if not start(g, lot, id):
-				return "Не хватает монет: беру и из сумки, и из твоего тайника."
+				return POOR
 			return _want(g, lot)},
 		{"t": "Назад", "act": func(): return page(g, lot)}]}
+
+
+# каких кусков земли не хватает под постройку
+static func lacks(lot: Dictionary, id: String) -> Array:
+	return LIST[id]["land"].filter(func(q): return not q in Land.parts(lot))
+
+
+static func buy_ground(g, lot: Dictionary, id: String) -> bool:
+	var more := lacks(lot, id)
+	if more.is_empty() or not Y(g)._pay(g, more.size() * GROUND):
+		return false
+	for q in more:
+		Land.buy(g, lot, q)
+	return true
+
+
+# во сколько встанет материал, если его купят строители
+static func bill(need: Dictionary) -> int:
+	var n := 0
+	for r in need:
+		n += int(COST[r]) * int(need[r])
+	return n
+
+
+# строители сами докупают, чего не хватает, и сразу начинают
+static func supply(g, lot: Dictionary) -> bool:
+	var need := left(lot)
+	if need.is_empty() or not Y(g)._pay(g, bill(need)):
+		return false
+	var w := work(lot)
+	for r in need:
+		w["put"][r] = int(LIST[w["id"]]["need"][r])
+	g._sfx("coins", null, 0.0)
+	_begin(g, lot)
+	g._save()
+	return true
 
 
 static func start(g, lot: Dictionary, id: String) -> bool:
@@ -213,6 +274,7 @@ static func _want(g, lot: Dictionary) -> Dictionary:
 			hand_over(g, lot)
 			return page(g, lot)})
 	var line := "%s. Осталось принести: %s." % [LIST[w["id"]]["name"], words(need)]
+	opts.append({"t": "Купите материал сами", "sub": "%d монет" % bill(need), "act": func(): return page(g, lot) if supply(g, lot) else POOR})
 	var lack: Array = need.keys().filter(func(r): return mine(g, r) < int(need[r]))
 	if not lack.is_empty():
 		line += "\n%s." % FROM[lack[0]][0]
@@ -255,14 +317,20 @@ static func hand_over(g, lot: Dictionary) -> void:
 	gave = true
 	g._sfx("stick", null, 0.0)
 	if left(lot).is_empty():
-		_ground(lot, w["id"])
-		w["end"] = g.Shop.now(g) + mins(g, w["id"]) * 60.0
-		g._sfx("good", null, 0.0)
-		g._say("Материал собран. %s: %s, и готово." % [LIST[w["id"]]["name"], lasts(g, lot)], 5.0)
-		if Y(g).here(g) == lot:
-			Y(g).rebuild(g)
-			crowd(g, lot)
+		_begin(g, lot)
 	g._save()
+
+
+# материал собран: строители за работой
+static func _begin(g, lot: Dictionary) -> void:
+	var w := work(lot)
+	_ground(lot, w["id"])
+	w["end"] = g.Shop.now(g) + mins(g, w["id"]) * 60.0
+	g._sfx("good", null, 0.0)
+	g._say("Материал собран. %s: %s, и готово." % [LIST[w["id"]]["name"], lasts(g, lot)], 5.0)
+	if Y(g).here(g) == lot:
+		Y(g).rebuild(g)
+		crowd(g, lot)
 
 
 static func cancel(g, lot: Dictionary) -> void:
@@ -349,7 +417,7 @@ static func set_up(g, lot: Dictionary, id: String) -> void:
 	var dog := int(lot["dog"])
 	if LIST[id].has("lvl"):
 		if not own:
-			_clear(g, lot, FIRST if id == "house" else rect("house"), false)
+			_clear(g, lot, FIRST if id in ["shop", "house"] else rect("house"), false)
 		for k in lot["blocks"].keys().filter(func(q): return lot["blocks"][q][0] == "sign"):
 			lot["blocks"].erase(k)
 	_clear(g, lot, rect(id), true)
@@ -367,6 +435,7 @@ static func set_up(g, lot: Dictionary, id: String) -> void:
 		g.pen.append({"kind": "dog", "owner": "", "hid": -1, "lv": dog, "own": true, "with": false})
 	if LIST[id].has("lvl"):
 		lot["lvl"] = int(LIST[id]["lvl"])
+		lot["stall"] = false
 	elif not id in lot["adds"]:
 		lot["adds"].append(id)
 		if id == "orchard" and not g.Orchard.gift:
@@ -450,7 +519,7 @@ static func crowd(g, lot: Dictionary) -> void:
 	var r := rect(id)
 	var at: Vector2 = Y(g).foot(g, Vector2i(r.get_center().x, r.end.y)) - Vector2(0, 40)
 	if LIST[id].has("lvl"):
-		var was: Rect2i = FIRST if id == "house" else rect("house")
+		var was: Rect2i = FIRST if id in ["shop", "house"] else rect("house")
 		at = Y(g).foot(g, Vector2i(was.position.x, was.end.y)) + Vector2(12, -40)
 	Builders.add(g, {"at": at, "set": g.props.filter(func(p): return p.has("pile") and p.has("site"))})
 	for e in g.enemies:
@@ -481,7 +550,7 @@ static func site(g, lot: Dictionary) -> void:
 	if LIST[id].has("lvl"):
 		if not on:
 			return
-		var was: Rect2i = FIRST if id == "house" else rect("house")
+		var was: Rect2i = FIRST if id in ["shop", "house"] else rect("house")
 		for x in [was.position.x - 1, was.end.x]:
 			for y in range(was.position.y, was.end.y):
 				_solid(g, lot, Vector2i(x, y), o, func(cv, p): _scaffold(g, cv, p["pos"], (y - was.position.y) % 2 == 0))
@@ -571,11 +640,12 @@ static func _scaffold(_g, c: CanvasItem, at: Vector2, plank: bool) -> void:
 
 # полоска над стройкой: сколько осталось
 static func draw_high(g, c: CanvasItem, lot: Dictionary) -> void:
+	Y(g).Market.draw_awning(g, c, lot)
 	if not busy(lot):
 		return
 	Builders.draw(g, c)
 	var id: String = lot["work"]["id"]
-	var r: Rect2i = rect(id) if not LIST[id].has("lvl") else (FIRST if id == "house" else rect("house"))
+	var r: Rect2i = rect(id) if not LIST[id].has("lvl") else (FIRST if id in ["shop", "house"] else rect("house"))
 	var at: Vector2 = Y(g).foot(g, Vector2i(r.position.x, r.position.y)) + Vector2(r.size.x * TS * 0.5 - 24.0, -48.0 - 118.0)
 	var t := "%s: %s" % [LIST[id]["name"], lasts(g, lot)]
 	var f := ThemeDB.fallback_font

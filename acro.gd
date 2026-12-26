@@ -114,7 +114,8 @@ static func throw_off(g, dir: Vector2, to: Vector2) -> void:
 # рядом с этой точкой другая снасть: перекладина, столб или батут. own — та, с которой летит
 static func snag(g, from: Vector2, to: Vector2, own) -> Dictionary:
 	for b in Swing.list:
-		if not is_same(b, own) and Swing.whole(b) and to.distance_to(b["at"]) < 44.0:
+		# балка на пути: мимо неё не пролетит, даже если размахнулся сильнее, чем надо
+		if not is_same(b, own) and Swing.whole(b) and Geometry2D.get_closest_point_to_segment(b["at"], from, to).distance_to(b["at"]) < 44.0:
 			return {"ok": "bar", "at": b["at"], "b": b, "dir": from.direction_to(b["at"])}
 	for b in Pole.list:
 		if not is_same(b, own) and to.distance_to(b["at"]) < 44.0:

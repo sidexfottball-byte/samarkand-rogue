@@ -6,7 +6,7 @@ const TS := 48.0
 const WET := ["melon", "grapes"]                                  # и пить
 const DRY := ["non", "samsa", "plov", "shashlik", "manty"]
 const ARMS := ["pchak", "sabre", "spear", "axe", "mace", "shield", "bow"]
-const RARE := ["kard", "twin", "kisten", "chekan", "staff", "whip", "flail", "claws"]      # с третьего яруса
+const RARE := ["kard", "twin", "kisten", "chekan", "staff", "whip", "flail", "claws", "zulfikar", "chakra", "throwing", "fire_pot", "blowpipe", "war_fan"]      # с третьего яруса
 
 
 # rich: 1 обычный сундук, 2 за провалом, 3 клад хозяина логова
@@ -34,6 +34,8 @@ static func food(g, at: Vector2, id: String) -> Dictionary:
 static func arm(g, at: Vector2, deep: int) -> Dictionary:
 	var pool := ARMS + RARE if deep >= 3 else ARMS
 	var id: String = pool[randi() % pool.size()]
+	if deep < 3 and randf() < 0.5 and g.WEAPONS.has("stone_" + id):
+		id = "stone_" + id            # железо чаще глубже
 	var w: Dictionary = g.WEAPONS[id]
 	var p: Dictionary = g._prop("weapon_drop", 0.0, 0.0, [], false, "drop", {"wid": id, "dur": int(w["max"]), "label": w["name"], "time": 0.0, "src": "", "spoil": true})
 	p["pos"] = spot(g, at)

@@ -294,7 +294,6 @@ static func gone(g, id: String) -> void:
 			g._drop_customer(e)
 			if g.hero.trade != null and g.hero.trade["p"] is Dictionary and g.hero.trade["p"].get("m") == e:
 				g.hero.trade = null
-				g.hero.sell = null
 			e.dead = true
 			e.dead_t = 0.0
 			e.state = "dead"

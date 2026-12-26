@@ -384,7 +384,7 @@ static func _arm(g, style: String, move: String, frame: int, up: Vector2) -> voi
 		return
 	var w: Dictionary = g._weapon_def()
 	var spr := String(w["spr"])
-	var rest: float = {"scatter": 0.5, "crossbow": 0.32, "matchlock": 0.48, "shamshir": 0.28, "sword": 0.28, "sickle": 0.28, "warhammer": 0.28, "halberd": 0.28, "whip": 0.4, "flail": 0.35, "kisten": 0.45, "twin": 0.4, "kard": 0.3, "staff": 0.2, "chekan": 0.5, "claws": 0.3}.get(spr, -9.0)
+	var rest: float = {"scatter": 0.5, "crossbow": 0.32, "matchlock": 0.48, "shamshir": 0.28, "sword": 0.28, "sickle": 0.28, "warhammer": 0.28, "halberd": 0.28, "whip": 0.4, "flail": 0.35, "kisten": 0.45, "twin": 0.4, "kard": 0.3, "staff": 0.2, "chekan": 0.5, "claws": 0.3, "zulfikar": 0.3, "war_fan": 0.4, "throwing": 0.4, "blowpipe": 0.5}.get(spr, -9.0)
 	if rest < -8.0:
 		if not (g._blade_active() or g._stolen_active() and h.weapon["id"] != "bow"):
 			return

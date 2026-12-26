@@ -415,4 +415,4 @@ static func _draw_camel(g, c: CanvasItem, p: Dictionary) -> void:
 static func sight(g) -> Array:
 	if not on() or S["men"][0].dead:
 		return []
-	return [{"key": "korvon", "name": "Караван", "at": S["men"][0].pos, "what": "Караван идёт по улицам: торгует и берёт урожай", "small": false}]
+	return [{"key": "korvon", "cell": "", "name": "Караван", "at": S["men"][0].pos, "what": "Караван идёт по улицам: торгует и берёт урожай", "small": false}]

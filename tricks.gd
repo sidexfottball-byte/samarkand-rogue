@@ -35,6 +35,9 @@ static func ride(g, dt: float) -> void:
 	if r["how"] == "hush":
 		g.Hush.ride(g, dt)
 		return
+	if r["how"] == "steed":
+		g.Steed.ride(g, dt)
+		return
 	if r["how"] == "pet":
 		g.Petting.tick(g, dt)
 		return

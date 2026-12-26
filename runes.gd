@@ -519,18 +519,6 @@ func draw_over(g, c: CanvasItem) -> void:
 		c.draw_polyline(pts, Color("f0faff"), 3.0)
 
 
-# значки под здоровьем
-func draw_hud(g, c: CanvasItem, y: float) -> void:
-	var k := 0
-	for id in g.hero.runes:
-		var at := Vector2(40 + k % 6 * 36, y + 36 + k / 6 * 48)
-		Pix.spr(c, "rune_" + String(id), at, 3)
-		for n in lv(g, id):
-			c.draw_rect(Rect2(at + Vector2(-9 + n * 7, 3), Vector2(5, 4)), LIST[id]["hue"])
-		k += 1
-	g.deep.Halt.draw_hud(g, c, y + 22.0 + ceilf(k / 6.0) * 48.0)
-
-
 func draw_home(g, c, p: Vector2) -> void:
 	Pix.shadow(c, p + Vector2(0, -3), 26.0, 0.45)
 	Pix.spr(c, "rune_stone", p, 3, 0 if level > 0 else 1)

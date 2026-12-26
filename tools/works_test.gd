@@ -40,10 +40,10 @@ static func run(g) -> String:
 	Y.bag["clay"] = 6
 	K._burn(g, {"pos": h.pos})
 	ok.call("обжиг", int(Y.bag["brick"]) == 6 and int(Y.bag["clay"]) == 0, Y.bag)
-	# ноша: двенадцать на себе, осёл берёт ещё двадцать
-	ok.call("не больше ноши", Y.grab(g, "stone", 9) == 2 and Y.grab(g, "stone", 1) == 0, Y.bag)
+	# ноша: целая стопка каждого материала, осёл берёт ещё двадцать
+	ok.call("не больше ноши", Y.grab(g, "stone", 200) == Y.CARRY and Y.grab(g, "stone", 1) == 0 and Y.grab(g, "clay", 1) == 1, Y.bag)
 	h.pets = [{"kind": "donkey", "pos": h.pos, "own": true}]
-	ok.call("осёл", Y.cap(g) == 32 and Y.grab(g, "stone", 9) == 9)
+	ok.call("осёл", Y.cap(g) == 148 and Y.grab(g, "stone", 9) == 9)
 	h.pets = []
 	# ---- стройки: по две на место
 	var sites: Array = g.houses.doors.filter(func(d): return d["kind"] == "site")
@@ -131,6 +131,8 @@ static func run(g) -> String:
 	g.bank = 100
 	Y.res["wood"] = 0
 	ok.call("скупщик", K.sell(g, K.WARES[0]) and Y.res["wood"] == 5 and g.bank == 86)
+	Y.picks = 0
+	g.bank = 100
 	ok.call("отмычки", K.sell(g, K.WARES[5]) and Y.picks == 3)
 	ok.call("наводка", K.sell(g, K.WARES[6]) and K.tip and not K.sell(g, K.WARES[6]))
 	g.houses.tips = {}

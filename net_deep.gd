@@ -68,7 +68,7 @@ func _place(g) -> String:
 func _name(g, list: Array) -> void:
 	var mine := []
 	for p in list:
-		if not p.has("net") and not p.has("bar") and not p.has("own") and not String(p["name"]).begins_with("rune") and p["name"] != "hot_brick":
+		if not p.has("net") and not p.has("fell") and not p.has("bar") and not p.has("own") and not String(p["name"]).begins_with("rune") and p["name"] != "hot_brick":
 			p["cell"] = WELL
 			mine.append(p)
 	net.world.stamp(g, mine, _place(g), 0)
@@ -83,6 +83,10 @@ func enlist(e) -> void:
 func _clear() -> void:
 	for p in things:
 		net.world.by_name.erase(p["net"])
+	for id in net.world.things.keys():
+		if where != 0 and net.world.things[id]["spot"] == where:
+			net.world.things.erase(id)
+	where = 0
 	net.men.forget(crew.keys())
 	things = []
 	crew = {}
@@ -103,13 +107,40 @@ func drop() -> void:
 
 # ---------- каждый кадр ----------
 
+# оружие и монеты из убитых (27.12): упало у одного, видно обоим
+var where := 0
+
+func _fallen(g) -> void:
+	var w = net.world
+	where = hash(_place(g)) & 0x7fffffff | 1
+	var street: int = w.spot
+	w.spot = where
+	for p in g.props:
+		if w.fallen(p):
+			w._fell(g, p)
+			things.append(p)
+	w.spot = street
+	var had: Dictionary = {}
+	for p in things:
+		had[p["net"]] = true
+	w._lay(g, where)
+	for id in w.things:
+		if w.things[id]["spot"] == where and not had.has(id):
+			things.append(w.by_name[id])
+
+
 func tick(g) -> void:
 	if floor_of(g) == 0:
 		return
-	_late(g)
 	var now := with_me(g)
+	_late(g)      # сперва клад из стены: он у обоих свой, упавшим его не считать
+	if now:
+		_fallen(g)
 	if now and not was_with:
 		_catch_up(g)
+		for id in net.world.things:
+			if net.world.things[id]["spot"] == where:
+				net.world._send_thing(net.world.things[id])
 	elif was_with and not now:
 		_alone(g)
 	was_with = now
@@ -137,6 +168,9 @@ func _late(g) -> void:
 			if not p.get("bare", false):
 				g.GolemRide._breach(g, p)          # стену сломал друг
 			p["named"] = true
+			for q in g.props:
+				if net.world.fallen(q) and q.get("label", "") != "Тайник":
+					q["fell"] = true
 			_name(g, g.props)
 			return
 	for e in crew.values():
@@ -207,6 +241,9 @@ func win(g, r: Dictionary) -> void:
 
 
 func _open(g, r: Dictionary) -> void:
+	for p in g.props:      # выпавшее в бою именует не комната, а _fallen
+		if net.world.fallen(p):
+			p["fell"] = true
 	seed(r["luck"])
 	g.deep._win(g, r)
 	randomize()

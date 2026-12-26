@@ -141,7 +141,7 @@ func _go() -> void:
 	g.smithy.bag = 1
 	var iron: int = g.smithy.iron
 	g.go_home()
-	_ok("29 железо", g.smithy.iron == iron + 1 and int(_read().get("smith", {}).get("iron", 0)) == iron + 1, _read().get("smith"))
+	_ok("29 железо", g.Yard.have(g, "iron") == iron + 1 and int(_read().get("smith", {}).get("iron", 0)) + int(_read().get("pouch", {}).get("iron", 0)) == iron + 1, [_read().get("smith"), _read().get("pouch")])
 
 	# 48: урок не трогает только что взятое оружие
 	await _again(BASE)

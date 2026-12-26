@@ -302,11 +302,11 @@ static func arm(name: String) -> Image:
 # то же оружие лёжа: сумка, прилавок, земля
 static func icon(name: String) -> Image:
 	return _read("res://art/arms/icons/%s.webp" % name, true) if on and name in ICONS or name in FRESH else null
-const FRESH := ["whip", "flail", "flail_bar", "twin", "kard", "kisten", "kisten_ball", "staff", "chekan", "claws"]      # этих до Blender не было: рисунок один и для F2
+const FRESH := ["whip", "flail", "flail_bar", "twin", "kard", "kisten", "kisten_ball", "staff", "chekan", "claws", "zulfikar", "chakra", "throwing", "fire_pot", "blowpipe", "war_fan"]      # этих до Blender не было: рисунок один и для F2
 
 
 const BUILT := ["gur_dome", "bibi_portal", "star_tower", "old_dome", "kiln", "balahana", "clay_hill"]      # большие здания (tools/blender/wonders.py)
-const ICONS := ["dagger", "pchak", "sword", "shamshir", "spear", "mace", "axe", "bow", "crossbow", "matchlock", "scatter", "halberd", "warhammer", "sickle", "sling", "shield", "bl_pchak", "bl_sabre", "bl_star", "whip", "flail", "twin", "kard", "kisten", "staff", "chekan", "claws"]
+const ICONS := ["dagger", "pchak", "sword", "shamshir", "spear", "mace", "axe", "bow", "crossbow", "matchlock", "scatter", "halberd", "warhammer", "sickle", "sling", "shield", "bl_pchak", "bl_sabre", "bl_star", "whip", "flail", "twin", "kard", "kisten", "staff", "chekan", "claws", "zulfikar", "chakra", "throwing", "fire_pot", "blowpipe", "war_fan"]
 static func _read(path: String, webp: bool) -> Image:
 	var im: Image = null
 	if FileAccess.file_exists(path):

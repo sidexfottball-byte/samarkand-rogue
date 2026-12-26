@@ -4,6 +4,8 @@ extends RefCounted
 const Pix = preload("res://pix.gd")
 const PLAY := {"bazaar": [Rect2i(24, 24, 22, 13)], "shahizinda": [Rect2i(28, 9, 8, 19)], "mahalla": [Rect2i(24, 18, 16, 8)], "home": [Rect2i(14, 15, 36, 11)], "village": [Rect2i(6, 18, 50, 4)], "craft": [Rect2i(6, 21, 50, 5)]}
 
+const STUCK := 2.5             # столько уходящий домой может простоять на месте
+
 var rng := RandomNumberGenerator.new()
 var g
 var kids: Array = []
@@ -81,6 +83,8 @@ func _see(list: Array) -> void:
 
 # у прилавка с едой стоят и едят купленное: один или двое
 func _eaters(p: Dictionary, at: Vector2) -> void:
+	if g.lvl.key == "school":      # лавка на уроке заперта: лишним людям из неё не выйти
+		return
 	var foods: Array = p["goods"].filter(func(id): return g.Meals.HOW.has(id))
 	for s in 2:
 		if foods.is_empty() or not _awake() or tea.size() > 9:
@@ -165,7 +169,9 @@ func step(dt: float) -> void:
 		if e.moving:
 			e.gait = fposmod(e.gait + e.step_dir.length() / 5.0, 12.0)
 		e.cyc -= dt
-		if done and g._in_view(e.pos, 80.0):
+		# упёрся и не идёт: до двери не добраться, уходит из виду, а не топчется в углу
+		e.job["still"] = 0.0 if e.step_dir.length() > 6.0 * dt else float(e.job.get("still", 0.0)) + dt
+		if (done or e.job["still"] > STUCK) and g._in_view(e.pos, 80.0):
 			e.job["exit"] = 1.0
 		elif done or e.cyc < 0.0 and not g._in_view(e.pos, 80.0):
 			walkers.remove_at(i)

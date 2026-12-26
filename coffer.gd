@@ -8,7 +8,7 @@ const Shop := preload("res://shop.gd")
 const SIDE := 8
 const ROWS := 3
 const PAGE := SIDE * ROWS
-const STACK := 32
+const STACK := 128
 const BOX := Rect2(176, 62, 928, 596)
 const TOP := Vector2(206, 150)
 const LOW := Vector2(206, 424)
@@ -51,6 +51,8 @@ static func open(g, where: Dictionary, k: String) -> void:
 		lot["boxes"] = {}
 	if not shop and not lot["boxes"].has(k):
 		lot["boxes"][k] = {}
+	if k == "@trunk":
+		g.Pouch.spill(g, lot["boxes"][k])      # склад логова лежит здесь стопками
 	g.pause.open = "box"
 	g._sfx("chest", null, -6.0)
 
@@ -65,6 +67,8 @@ static func shut(g) -> void:
 		elif not _toss(g, held):
 			_to_bag(g, held, true)
 	held = {}
+	if at == "@trunk":
+		g.Pouch.gather(g, lot["boxes"].get(at, {}))
 	if not shop and lot["boxes"].get(at, {}).is_empty():
 		lot["boxes"].erase(at)
 	lot = {}
@@ -85,7 +89,7 @@ static func clean(d, blocks: Dictionary) -> Dictionary:
 	if not d is Dictionary:
 		return out
 	for k in d:
-		if not d[k] is Dictionary or not blocks.has(str(k)) or not blocks[str(k)][0] in ["chest", "sunduk"]:
+		if not d[k] is Dictionary or str(k) != "@trunk" and (not blocks.has(str(k)) or not blocks[str(k)][0] in ["chest", "sunduk", "cupboard", "chest_blue", "chest_iron"]):
 			continue
 		var box := {}
 		for n in d[k]:
@@ -94,10 +98,10 @@ static func clean(d, blocks: Dictionary) -> Dictionary:
 				continue
 			var kind := str(p.get("k", ""))
 			var id := str(p.get("id", ""))
-			if not (kind == "weapon" and game.WEAPONS.has(id) or kind in ["food", "loot"] and game.GOODS.has(id)):
+			if not (kind == "weapon" and game.WEAPONS.has(id) or kind in ["food", "loot"] and game.GOODS.has(id) or kind == "pouch" and game.Pouch.valid(id)):
 				continue
 			var list := []
-			for it in p["list"].slice(0, 1 if kind == "weapon" else STACK):
+			for it in p["list"].slice(0, top_of(kind)):
 				if it is Dictionary:
 					list.append(_item(kind, id, it, game))
 			if not list.is_empty():
@@ -109,6 +113,8 @@ static func clean(d, blocks: Dictionary) -> Dictionary:
 
 static func _item(kind: String, id: String, it: Dictionary, game) -> Dictionary:
 	match kind:
+		"pouch":
+			return {"day": int(it["day"])} if it.has("day") else {}
 		"weapon":
 			var top := maxi(1, int(it.get("max", game.WEAPONS[id]["max"])))
 			return {"k": "weapon", "id": id, "dur": clampi(int(it.get("dur", top)), 0, 9999), "max": top, "src": str(it.get("src", ""))}
@@ -120,6 +126,11 @@ static func _item(kind: String, id: String, it: Dictionary, game) -> Dictionary:
 		if not w.is_empty():
 			out["ware"] = w[0]
 	return out
+
+
+# сколько штук в одной ячейке
+static func top_of(kind: String) -> int:
+	return 1 if kind == "weapon" else (999 if kind == "pouch" else STACK)
 
 
 # в сундуке что-то лежит: такой не разбирают
@@ -142,7 +153,7 @@ static func looted(where: Dictionary, k: String) -> int:
 static func keep(g, where: Dictionary) -> int:
 	var n := 0
 	for k in where["blocks"]:
-		if where["blocks"][k][0] != "sunduk" or int(where["blocks"][k][1]) <= 0:
+		if not where["blocks"][k][0] in ["sunduk", "cupboard", "chest_blue", "chest_iron"] or int(where["blocks"][k][1]) <= 0:
 			continue
 		if not where.has("boxes"):
 			where["boxes"] = {}
@@ -187,7 +198,10 @@ static func _unware(g, x: Dictionary) -> Dictionary:
 		"weapon":
 			var top: int = int(g.WEAPONS[d["wid"]]["max"])
 			var w: Dictionary = x.get("w", {})
-			return {"k": "weapon", "id": d["wid"], "list": [{"k": "weapon", "id": d["wid"], "dur": int(w.get("dur", top)), "max": int(w.get("max", top)), "src": String(w.get("src", ""))}], "ware": x}
+			var one := {"k": "weapon", "id": d["wid"], "dur": int(w.get("dur", top)), "max": int(w.get("max", top)), "src": String(w.get("src", ""))}
+			if x.has("kit"):
+				one["kit"] = x["kit"]
+			return {"k": "weapon", "id": d["wid"], "list": [one], "ware": x}
 		"food":
 			return {"k": "food", "id": x["id"], "list": [{"k": "food", "id": x["id"], "bad": false}], "ware": x}
 	return {"k": "loot", "id": x["id"], "list": [{"id": x["id"], "from": "", "ware": x}], "ware": x}
@@ -217,6 +231,8 @@ static func _ware(g, p: Dictionary, it: Dictionary) -> Dictionary:
 	var x: Dictionary = Shop.ware(g, _good(g, p), p["k"] == "loot" or String(it.get("src", "")).begins_with("stall:"))
 	if p["k"] == "weapon":
 		x["w"] = {"dur": it["dur"], "max": it.get("max", it["dur"]), "src": it.get("src", "")}
+		if it.has("kit"):
+			x["kit"] = it["kit"]
 	return x
 
 
@@ -263,7 +279,7 @@ static func _lay(g, i: int, p: Dictionary, n: int) -> bool:
 	if there.is_empty():
 		there = {"k": p["k"], "id": p["id"], "list": []}
 	var moved := false
-	while n > 0 and not p["list"].is_empty() and there["list"].size() < (1 if p["k"] == "weapon" else STACK):
+	while n > 0 and not p["list"].is_empty() and there["list"].size() < top_of(p["k"]):
 		there["list"].append(_plain(p["list"].pop_back()))
 		n -= 1
 		moved = true
@@ -316,6 +332,18 @@ static func _from_bag(g, e: Dictionary, n: int) -> Dictionary:
 			var it: Dictionary = g.hero.bag.pop_back()
 			return {"k": "loot", "id": it["id"], "list": [it]}
 		return {}
+	if e["k"] == "pouch":
+		var some: Array = g.Pouch.take(g, e["id"], n)
+		if some.is_empty():
+			say("Продукты дома сами лягут в ларь")
+			return {}
+		return {"k": "pouch", "id": e["id"], "list": some}
+	if shop and e["k"] in ["hand", "kit"]:      # своё оружие тоже товар
+		var arm: Dictionary = g.Peddle.take(g, {"from": e["k"], "kit": g.kit})
+		if arm.is_empty():
+			say("Без пращи вор не ходит" if e["k"] == "kit" and g.kit == "sling" else g.Peddle.NO)
+			return {}
+		return {"k": "weapon", "id": arm["id"], "list": [arm]}
 	if not e["k"] in ["food", "loot", "weapon"]:
 		say("Это своё, всегда при тебе")
 		return {}
@@ -334,8 +362,24 @@ static func _from_bag(g, e: Dictionary, n: int) -> Dictionary:
 # в сумку; cell — в какую ячейку. anyway: даже если тесно (вещь вернулась на место)
 static func _to_bag(g, p: Dictionary, anyway := false, cell := -1, n := 999) -> bool:
 	var ok := false
+	if p["k"] == "pouch":
+		if cell >= 0:
+			g.pause.Carry.cells["p:" + String(p["id"])] = cell
+		while n > 0 and not p["list"].is_empty():
+			if not g.Pouch.give(g, p["id"], p["list"][-1], anyway):
+				say("Больше не унести: %d" % g.Yard.cap(g) if String(p["id"]).begins_with("mat:") else "Больше не влезает")
+				break
+			p["list"].pop_back()
+			n -= 1
+			ok = true
+		return ok
 	while n > 0 and not p["list"].is_empty():
-		if p["k"] != "loot" and g.hero.inv.size() >= g.pause.room(g) and not anyway:
+		if p["list"][-1].has("kit"):      # своё возвращается к своему, места не занимает
+			g.Peddle.back(g, p["list"].pop_back())
+			n -= 1
+			ok = true
+			continue
+		if p["k"] != "loot" and not anyway and not g.pause.fits(g, p["k"], p["id"], bool(p["list"][-1].get("bad", false))):
 			say("В сумке нет места")
 			break
 		var it: Dictionary = _plain(p["list"].pop_back())
@@ -448,7 +492,8 @@ static func _entry(g, i: int) -> Dictionary:
 static func _size(g, q: Array) -> int:
 	if q[0]:
 		return up(g, q[1]).get("list", []).size()
-	return _entry(g, q[1]).get("refs", [0]).size()
+	var e := _entry(g, q[1])
+	return e.get("n", e.get("refs", [0]).size())
 
 
 static func _pick(g, q: Array, n: int) -> void:
@@ -480,7 +525,7 @@ static func _place(g, q: Array, n: int) -> void:
 			ok = _lay(g, q[1], held, n)
 	else:
 		var e := _entry(g, q[1])
-		if not e.is_empty() and n > 1 and not (e["k"] == held["k"] and e.get("good", "") == held["id"]):
+		if not e.is_empty() and n > 1 and not (e["k"] == held["k"] and e.get("good", e.get("id", "")) == held["id"]):
 			var old := _from_bag(g, e, 999)
 			if old.is_empty():
 				return
@@ -527,7 +572,15 @@ static func _everything(g) -> void:
 		if not _toss(g, p):
 			_to_bag(g, p, true)
 			break
-	say("Добычи в сумке нет" if n == 0 else "Переложил: %d" % (n - g.hero.bag.size()))
+	n -= g.hero.bag.size()
+	for r in g.Pouch.MATS if not shop else []:      # и весь материал с плеч
+		var p := {"k": "pouch", "id": "mat:" + String(r), "list": g.Pouch.take(g, "mat:" + String(r), 999)}
+		var many: int = p["list"].size()
+		if many > 0 and not _toss(g, p):
+			_to_bag(g, p, true)
+			many = 0
+		n += many
+	say("Складывать нечего" if n == 0 else "Переложил: %d" % n)
 	g._sfx("rustle", null, -4.0)
 
 
@@ -560,12 +613,16 @@ static func mood(g, x: Dictionary) -> Array:
 
 static func icon(g, c: CanvasItem, p: Dictionary, mid: Vector2) -> void:
 	if p["k"] == "weapon":
-		g.pause._inv_item_weapon(c, {"spr": g.WEAPONS[p["id"]]["spr"]}, mid + Vector2(-16, 15), -PI / 4.0, 62.0)
+		g.pause._inv_item_weapon(c, {"spr": g.Tiers.spr(g, p["id"])}, mid + Vector2(-16, 15), -PI / 4.0, 62.0)
+	elif p["k"] == "pouch":
+		g.Pouch.icon(g, c, p["id"], mid)
 	else:
 		Pix.spr_center(c, g.GOODS[p["id"]]["spr"], mid, 3)
 
 
 static func name_of(g, p: Dictionary) -> String:
+	if p["k"] == "pouch":
+		return g.Pouch.title(g, p["id"])
 	return g.WEAPONS[p["id"]]["name"] if p["k"] == "weapon" else g.GOODS[p["id"]]["name"]
 
 
@@ -618,10 +675,10 @@ static func draw(bag, g, c: CanvasItem) -> void:
 			continue
 		var e: Dictionary = list[where[n]]
 		bag.Carry.icon(bag, g, c, e, r.get_center())
-		if not e["k"] in ["food", "loot", "weapon"] and not (e["k"] == "cloth" and e["id"] == "uniform"):
+		if not e["k"] in ["food", "loot", "weapon", "pouch"] and not (e["k"] == "cloth" and e["id"] == "uniform"):
 			c.draw_rect(r.grow(-2), Color(0.06, 0.10, 0.12, 0.62))
 		bag.Carry.bar(g, c, e, r)
-		_count(bag, c, e.get("refs", [0]).size(), r)
+		_count(bag, c, e.get("n", e.get("refs", [0]).size()), r)
 	_side(bag, g, c, q, list, where, mouse)
 	if not held.is_empty():
 		icon(g, c, held, mouse + Vector2(6, 8))
@@ -669,7 +726,7 @@ static func _side(bag, g, c: CanvasItem, q: Array, list: Array, where: Dictionar
 		c.draw_multiline_string(font, Vector2(x0, y + 60), "Клади вещь на прилавок и ставь цену: колёсиком над вещью или кнопками тут." if shop else "Возьми вещь мышью и положи в любую ячейку. Что лежит в сундуке, обыск и воры не заберут, пока он цел.", HORIZONTAL_ALIGNMENT_CENTER, INFO.size.x - 24, 16, 8, bag.MUTED)
 	if note_t > 0.0:
 		c.draw_multiline_string(font, Vector2(x0, y + 412), note, HORIZONTAL_ALIGNMENT_CENTER, INFO.size.x - 24, 15, 2, Color("ffc08a"))
-	_button(bag, c, ALL, "Сложить всю добычу", mouse)
+	_button(bag, c, ALL, "Сложить всю добычу" if shop else "Сложить всё", mouse)
 
 
 static func _button(bag, c: CanvasItem, r: Rect2, s: String, mouse: Vector2) -> void:

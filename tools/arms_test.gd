@@ -4,7 +4,7 @@ extends RefCounted
 # Кнопку жмёт сама проверка: щёлкнул, держал, отпустил — как рука.
 const City := preload("res://tools/city_test.gd")
 const TS := 48.0
-const NEW := ["whip", "flail", "twin", "kard", "kisten", "staff", "chekan", "claws"]
+const NEW := ["whip", "flail", "twin", "kard", "kisten", "staff", "chekan", "claws", "zulfikar", "chakra", "throwing", "fire_pot", "blowpipe", "war_fan"]
 static var g
 static var F
 static var mid := Vector2.ZERO
@@ -97,7 +97,7 @@ static func _ready_with(w: String) -> void:
 static func _near_x(w: String) -> float:
 	if g.WEAPONS[w]["kind"] != "melee":
 		return 150.0
-	return 60.0 if w in ["twin", "claws"] else minf(float(g.WEAPONS[w]["range"]) - 14.0, 84.0)
+	return 60.0 if w in ["twin", "claws", "war_fan"] else minf(float(g.WEAPONS[w]["range"]) - 14.0, 84.0)
 
 
 static func _hits(q: Array) -> Array:
@@ -115,7 +115,7 @@ static func run(game) -> String:
 	for w: String in g.WEAPONS:
 		if w in ["sling", "fist"]:
 			continue
-		_ok(w + ": нет супера", F.LIST.has(w))
+		_ok(w + ": нет супера", F.LIST.has(g.Tiers.base(w)))
 	for w: String in F.LIST:
 		_ok(w + ": нет такого оружия", g.WEAPONS.has(w))
 	# у каждого: щелчок бьёт сразу и один раз, удержание даёт супер, супер сильнее или хитрее
@@ -124,7 +124,7 @@ static func run(game) -> String:
 		_ready_with(w)
 		var e = _foe("guard", _near_x(w))
 		_tick(2, true, true)
-		_tick(45)
+		_tick(80 if w == "fire_pot" else 45)
 		var one: int = 60 - e.hp
 		_ok(w + ": щелчок", one > 0 and h.feat == "" and h.charge == 0.0, [one, h.feat, h.charge])
 		_ready_with(w)
@@ -138,6 +138,10 @@ static func run(game) -> String:
 		_ok(w + ": супер", int(g.stat.get("feats", 0)) == was + 1 and e.hp < before, [before, e.hp])
 		_ok(w + ": супер кончился", h.feat == "" and h.dash.is_empty() and h.hurl.is_empty() and h.pounce.is_empty(), [h.feat, h.dash, h.hurl, h.pounce])
 		if shot:
+			for i in 90:                  # большой зал: стреле лететь дольше
+				if g.projs.is_empty():
+					break
+				_tick(1)
 			_ok(w + ": один выстрел", g.projs.size() == 0, g.projs.size())
 	# удар по вору сбивает замах
 	_ready_with("kit_sabre")

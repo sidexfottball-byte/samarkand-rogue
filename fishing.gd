@@ -168,7 +168,7 @@ static func _land(g) -> void:
 		g._to_bag(how["good"])
 		g._float("%s!" % how["name"], at + Vector2(-26, -110), Color("9fe0f0"))
 		if first:
-			g._say("%s! Продай торговцу или выложи в своей лавке." % how["name"], 5.0)
+			g._say("%s! Выложи в своей лавке, там купят." % how["name"], 5.0)
 	else:
 		g.pantry.append({"id": "fish", "day": g.day_n})
 		g._float("Сазан: на кухню", at + Vector2(-60, -110), Color("9fe0f0"))

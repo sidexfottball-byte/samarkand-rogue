@@ -300,7 +300,7 @@ static func _koksaray(g) -> void:
 	load("res://koksaray.gd").fill(g)
 	# казарма и кладовая
 	_weapon(g, 5.6, 28.4, "halberd")
-	_weapon(g, 9.0, 28.4, "sabre")
+	_weapon(g, 9.0, 28.4, "wood_sabre")
 	_nuts(g, 14.4, 28.4)
 	g._prop("table", 10.0, 33.6, [[Vector2(0, -8), 30.0]])
 	_hide(g, 14.6, 37.8)
@@ -427,8 +427,8 @@ static func _craft(g) -> void:
 	_use(g, "anvil", 10.6, 10.6, g._circ(20), "Наточить клинок", _grind)
 	g._prop("tandir", 7.0, 7.6, g._circ(22))
 	_chest(g, 15.6, 7.0, "Казна цеха", 0, 4, true)
-	_weapon(g, 5.6, 13.6, "axe")
-	_weapon(g, 8.4, 14.0, "mace")
+	_weapon(g, 5.6, 13.6, "wood_axe")
+	_weapon(g, 8.4, 14.0, "wood_mace")
 	_box(g, [Vector2(16.4, 14.4)], "barrel", 16.0)
 	# гончары: печи и ряды кувшинов
 	g._prop("tandir", 25.0, 7.6, g._circ(22))

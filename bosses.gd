@@ -17,15 +17,15 @@ const Unstick := preload("res://unstick.gd")
 const W := 22
 const H := 12
 const LIST := {
-	"bazaar": {"hall": "Дом менялы", "name": "Меняла Абдулла-бай", "style": "changer", "wid": "mace", "armed": false, "hp": 16, "at": Vector2(20.5, 11.3), "floor": "planks",
+	"bazaar": {"hall": "Дом менялы", "name": "Меняла Абдулла-бай", "style": "changer", "wid": "mace", "armed": false, "hp": 44, "at": Vector2(20.5, 11.3), "floor": "planks",
 		"cry": "Моё серебро! Нукер, держи вора!", "use": "Раскрыть двойную книгу на столе"},
-	"registan": {"hall": "Караульня", "name": "Начальник ночной стражи", "style": "captain", "wid": "sabre", "armed": true, "hp": 22, "at": Vector2(59.4, 18.3), "floor": "tile",
+	"registan": {"hall": "Караульня", "name": "Начальник ночной стражи", "style": "captain", "wid": "sabre", "armed": true, "hp": 60, "at": Vector2(59.4, 18.3), "floor": "tile",
 		"cry": "Рычит. На шее ключи и фонарь.", "beast": true, "use": "Показать приказ с печатью"},
-	"slums": {"hall": "Берлога атамана", "name": "Атаман Кара-Буран", "style": "bandit", "wid": "sabre", "armed": true, "hp": 20, "at": Vector2(30.8, 18.3), "floor": "clay",
+	"slums": {"hall": "Берлога атамана", "name": "Атаман Кара-Буран", "style": "bandit", "wid": "sabre", "armed": true, "hp": 56, "at": Vector2(30.8, 18.3), "floor": "clay",
 		"cry": "Один? Ко мне? Уважаю. Режь его!", "use": "Высыпать утаённую долю"},
-	"observatory": {"hall": "Зал звездочёта", "name": "Звездочёт эмира", "style": "elder", "wid": "dagger", "armed": false, "hp": 16, "at": Vector2(40.0, 4.3), "floor": "marble",
+	"observatory": {"hall": "Зал звездочёта", "name": "Звездочёт эмира", "style": "elder", "wid": "dagger", "armed": false, "hp": 44, "at": Vector2(40.0, 4.3), "floor": "marble",
 		"cry": "Звёзды сказали: сегодня ты сгоришь.", "use": "Вставить кривую линзу"},
-	"palace": {"hall": "Тронный зал", "name": "Зулмат-бек", "style": "emir", "wid": "sabre", "armed": true, "hp": 30, "at": Vector2(-1, -1), "floor": "marble",
+	"palace": {"hall": "Тронный зал", "name": "Зулмат-бек", "style": "emir", "wid": "sabre", "armed": true, "hp": 84, "at": Vector2(-1, -1), "floor": "marble",
 		"cry": "Сын Данияла. Я ждал тебя с той ночи.", "use": "Отпереть лебёдку крюком"},
 }
 const PAY := {"bazaar": [160, 220], "registan": [90, 60], "slums": [110, 140], "observatory": [90, 90], "palace": [0, 0]}      # силой, хитростью
@@ -512,6 +512,9 @@ static func _think(g, e, dt: float) -> void:
 			e.state = "chase"
 			_to("walk")
 		return
+	if F["step"] == "slip":
+		_slip(g, e, dt, to)
+		return
 	if F["step"] == "dizzy":
 		if F["st"] > F["rest"]:
 			_to("walk")
@@ -545,8 +548,67 @@ static func _think(g, e, dt: float) -> void:
 
 static func _rest(t: float) -> void:
 	F["sniffs"] = false
-	F["rest"] = t
+	F["rest"] = t if F.get("howls", false) else maxf(t * (0.85 if F["phase"] == 1 else 0.7), minf(t, 0.85))      # отдыхает всё меньше, но ударить успеешь
 	_to("rest")
+
+
+# ---------- уклон (27.12): босс не стоит под ударами, уходит вбок и сразу бьёт в ответ ----------
+const SLIP := 0.26
+
+# решает, уйдёт ли от этого удара. Оглушённого и занятого замахом бить можно
+static func _slips(g, e) -> bool:
+	if F.get("far", false) or not (F["step"] in ["walk", "rest"] or F["step"] == "throw" and F["key"] == "bazaar") or F.get("howls", false) or F["t"] < F.get("slip_at", 0.0):
+		return false
+	F["took"] = int(F.get("took", 0)) + 1
+	if F["took"] <= (2 if F["step"] == "walk" else 4) - int(F["phase"] > 1):      # пару ударов пропустит, отдыхая больше
+		return false
+	var away: Vector2 = (e.pos - g.hero.pos).normalized()
+	var best := Vector2.ZERO
+	var far := 40.0
+	for a: float in [1.25, -1.25, 0.6, -0.6, 0.0]:
+		var d := away.rotated(a * (1.0 if int(F["t"] * 7.0) % 2 == 0 else -1.0))
+		var way := 0.0
+		while way < 150.0 and not g._blocked(e.pos + d * (way + 20.0), 14.0) and g._prop_pen(e.pos + d * (way + 20.0), 14.0) <= 0.0:
+			way += 20.0
+		if way > far:
+			far = way
+			best = d
+	if best == Vector2.ZERO:      # прижат к стене: терпит
+		return false
+	F["took"] = 0
+	F["slip_at"] = F["t"] + (5.0 if F["phase"] == 1 else 4.0)
+	F["side"] = best
+	g._sfx("sw_light", e.pos, 0.0, 0.1)
+	g.juice.dust(e.pos, 8, -best, 1.2)
+	g._float("Увернулся!", e.pos + Vector2(-50, -130), Color("cfe8ff"))
+	_to("slip")
+	return true
+
+
+static func _slip(g, e, dt: float, to: Vector2) -> void:
+	if F["st"] < SLIP:
+		e.pos = g._slide(e.pos, (F["side"] as Vector2) * 560.0 * dt, 14.0)
+		e.moving = true
+		e.face = to.angle()
+		return
+	var d := to.normalized()
+	F["dir"] = d
+	match F["key"]:      # ответный удар, его тоже видно на полу
+		"bazaar":
+			for k in 3:
+				mark(g, "circle", {"at": g.hero.pos + Vector2.from_angle(randf() * TAU) * 60.0 * k, "r": 60.0, "max": 0.75 + k * 0.2, "bag": e.pos, "cry": "sling" if k == 0 else "", "done": _bag_down.bind(g)})
+			_to("throw")
+		"slums":
+			F["left"] = 1 if F["phase"] == 1 else 2
+			_slash(g, e, to)
+		"observatory":
+			for k in 4:
+				mark(g, "circle", {"at": g.hero.pos + Vector2.from_angle(randf() * TAU) * 55.0 * k, "r": 66.0, "max": 0.85 + k * 0.16, "star": true, "done": _star_down.bind(g)})
+			_to("stars")
+		_:
+			F["left"] = 1
+			mark(g, "cone", {"at": e.pos, "dir": d, "len": 140.0, "half": 0.8, "max": 0.55 if F["key"] == "registan" else 0.5, "done": func(m): _swing(g, e, d, m)})
+			_to("cut")
 
 
 # смена повадки: крик, на миг неуязвим
@@ -862,7 +924,7 @@ static func _stargazer(g, e, dt: float, to: Vector2) -> void:
 				if p.get("mirror", false) and p["set"] > 0.0 and absf(angle_difference(F["beam"], (p["pos"] - e.pos).angle())) < 0.09:
 					p["set"] = 0.0
 					p["kind"] = "use"
-					_burn(g, e, 3)
+					_burn(g, e, 8)
 					return
 			if F["st"] > (4.2 if F["phase"] == 1 else 3.4):
 				F["beam"] = -1.0
@@ -1082,7 +1144,7 @@ static func _emir(g, e, dt: float, to: Vector2) -> void:
 static func ward(g, e) -> bool:
 	if F.is_empty():
 		return false
-	if F["over"] != "" or F["step"] in ["talk", "smoke"]:
+	if F["over"] != "" or F["step"] in ["talk", "smoke", "slip"]:
 		return true
 	if F["step"] == "guard":
 		F["parry"] = true
@@ -1090,6 +1152,8 @@ static func ward(g, e) -> bool:
 		g._clash(e.pos + Vector2.from_angle(e.face) * 24.0 + Vector2.UP * 40.0, e.face)
 		g._sfx("block", e.pos, 0.0)
 		g._float("Отбил!", e.pos + Vector2(-26, -120), Color("cfe8ff"))
+		return true
+	if _slips(g, e):
 		return true
 	if F["step"] == "dizzy":
 		e.hp -= 1                  # пока открыт, бить выгоднее
@@ -1164,6 +1228,8 @@ static func _after(g, e, dt: float) -> void:
 	if F["key"] == "palace":
 		Father.scene_(g, F, dt)
 		return
+	if F["win"] > 0.0 and _bows_out() and not F.get("left_hall", false):      # перехитрили: уходит сам
+		F["left_hall"] = _go(g, e, g.houses.plan.exit_at * TS + Vector2(0, -14), 120.0, dt) or F["st"] > 14.0
 	if F["st"] < 1.6 or F["win"] > 0.0:
 		return
 	F["win"] = 1.0
@@ -1192,6 +1258,11 @@ static func _after(g, e, dt: float) -> void:
 			g.Works.tip = true
 			g._say("Книга звёзд твоя. Завтра она укажет богатую дверь.", 5.0)
 	_open_up(g)
+
+
+# побит хитростью: этот не лежит, а уходит за своими людьми
+static func _bows_out() -> bool:
+	return F["over"] == "trick" and F["key"] in ["bazaar", "slums"]
 
 
 # перстень поднят: история закончена, дверь открыта (зовёт father.gd)
@@ -1369,8 +1440,15 @@ static func _boss_body(g, e) -> void:
 	if F["step"] != "smoke" and Looks.draw(g, F, e):
 		return
 	if F["over"] != "" and F["st"] > 0.2:
-		# на коленях или под люстрой
+		if F.get("left_hall", false):
+			return
 		Pix.shadow(c, e.pos + Vector2(0, -3), 26.0, 0.5)
+		if _bows_out() and F["win"] > 0.0:
+			g._spr_rig(e.style, e.face, "stride", int(g.time * 10.0), e.pos)
+			return
+		if F["over"] == "force" and F["key"] != "registan":      # побит в бою: падает и лежит (27.12: раньше так и оставался стоять)
+			g._spr_rig(e.style, 0.0, "die", clampi(int((F["st"] - (1.0 if F.get("out", false) else 0.2)) * 6.0), 0, 2), e.pos)
+			return
 		g._spr_rig(e.style, e.face, "hurt" if F["over"] == "force" or F["key"] != "registan" else "breathe", 1 if F["over"] == "force" or F["key"] != "registan" else int(g.time * 5.0) % 16, e.pos)
 		return
 	if F["step"] == "smoke":
@@ -1481,7 +1559,7 @@ static func draw_hud(g, c: CanvasItem, f: Font) -> void:
 		return
 	var e = F["e"]
 	Glory.meet(g, e, String(F["name"]).to_upper())
-	if F["key"] == "palace" and F.get("act", "") != "":
+	if F["key"] == "palace" and F.get("act", "") != "" or F["win"] > 0.0:      # побеждён: полоса жизни больше не нужна
 		return
 	var box := Rect2(390, 604, 500, 50)
 	Talk.Frame.panel(c, box, 0.94)

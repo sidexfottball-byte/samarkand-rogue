@@ -475,7 +475,7 @@ func _men_host() -> void:
 	var b = list[2]
 	_ok("friend_kills", await _until(func(): return b.dead, 10.0))
 	_ok("friend_robs", await _until(func(): return list[3].robbed, 5.0))
-	_ok("weapon_once", await _until(func(): return g.props.filter(func(p): return p["kind"] == "drop" and p.get("wid") == b.wid and p["pos"].distance_to(b.pos) < 90.0).size() == 1, 5.0))
+	_ok("weapon_once", await _until(func(): return g.props.filter(func(p): return p["kind"] == "drop" and p.get("wid") == g.Tiers.arm(g, b) and p["pos"].distance_to(b.pos) < 90.0).size() == 1, 5.0))
 	_ok("friend_shot", await _until(func(): return g.projs.any(func(p): return p["own"] == "friend"), 10.0))
 	# друг ушёл в кишлак один и убрал там дозорного: хозяин придёт и найдёт тело
 	await _until(func(): return g.net.last_street.distance_to(g.hero.pos) > 4000.0, 20.0)
@@ -781,7 +781,7 @@ func _deep_guest() -> void:
 	_ok("куклы", g.enemies.all(func(e): return g.net.men.is_puppet(e)))
 	await _until(func(): return g.enemies.any(func(e): return not e.far and not e.dead), 20.0)      # пусть сперва кто-то выберет меня
 	await _wait(1.0)
-	_ok("комната пройдена", await _deep_fight(1, func(e): return not e.far), g.enemies.map(func(e): return [e.hp, e.dead, e.job["step"]]))
+	_ok("комната пройдена", await _deep_fight(1, func(e): return not e.far), g.enemies.map(func(e): return [e.hp, e.dead, e.job.get("step", "")]))
 	_ok("монеты обоим", g.hero.coins > had)
 	await _wait(1.0)
 	_deep_mark("награда")

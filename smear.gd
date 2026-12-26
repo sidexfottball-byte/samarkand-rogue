@@ -41,6 +41,10 @@ const LOOK := {
 	"staff": ["fff2d0", "c08a50", "5e3a26", "2f9fa8", 17.0, 0.0, 0.0, {}],
 	"chekan": ["f4fafc", "8ea4bc", "3c4a66", "2fb8a0", 26.0, 0.0, 0.46, {}],
 	"claws": ["f4fffa", "a8d8c8", "3a6a5c", "7a4326", 26.0, 0.0, 0.0, {"split": 4.0, "grain": FINE}],
+	# новое (26.12)
+	"zulfikar": ["fffaf0", "b8c8d8", "4a5a78", "2a5a46", 44.0, 0.0, 0.0, {"split": 2.0, "trait": 5}],
+	"chakra": ["f4ffff", "9fd8ea", "2f6a8a", "2f6a8a", 13.0, 0.0, 0.0, {"grain": FINE}],
+	"war_fan": ["f0fff8", "7fd8c8", "a83a44", "a83a44", 25.0, 0.0, 0.0, {"split": 5.0, "grain": FINE}],
 	# краденое
 	"sabre": ["f4f8fc", "a4b2c4", "52607c", "8a2a34", 25.0, 0.0, 0.0, {}],
 	"pchak": ["f4fbff", "b9c8d4", "7a3440", "4a2c34", 14.0, 0.0, 0.0, {}],
@@ -56,6 +60,10 @@ const LOOK := {
 	# чужое: сталь темнее, край тёплый, тень красная — видно, что бьют тебя
 	"foe_spear": ["ffe6c4", "c08a5c", "7a2f2c", "8a4a30", 21.0, 0.0, 0.0, {"grain": FINE}],
 	"foe_sabre": ["ffe8d0", "a8a4b8", "74303c", "8a2a34", 27.0, 0.0, 0.0, {}],
+	"foe_axe": ["ffdcb0", "b8889a", "7a2f2c", "8a4a30", 42.0, 6.0, 0.58, {"grain": CLOD}],
+	"foe_flail": ["ffdca0", "b0603c", "6a2430", "56363e", 36.0, 6.0, 0.52, {"trait": 4, "grain": CLOD}],
+	"foe_twin": ["ffe8d0", "c89aa0", "74303c", "7a2f2c", 15.0, 0.0, 0.0, {"grain": FINE}],
+	"foe_whip": ["ffe0b0", "c86a3c", "6a2430", "6a2430", 15.0, 0.0, 0.0, {"grain": FINE}],
 	"foe_mace": ["ffdc90", "c8802c", "7a3422", "74452c", 40.0, 6.0, 0.66, {"grain": CLOD}],
 	"foe_shamshir": ["ffe0c0", "b89a8c", "6a2a4a", "5a2a3a", 23.0, 0.0, 0.0, {"trait": 5}],
 	"foe_knife": ["ffe8d8", "b8a8b0", "74303c", "5a2a2a", 13.0, 0.0, 0.0, {"grain": FINE}],
@@ -96,6 +104,7 @@ const LOOK := {
 	"wave": ["fff6e0", "d8ccb4", "8a7c74", "8a7c74", 10.0, 0.0, 0.0, {}],
 }
 const DUST := {
+	"zulfikar": [4, 2, 4, "ffe0a0"], "war_fan": [2, 0, 3, "9ff0e0"],
 	"dagger": [0, 0, 0, ""], "kit_sabre": [2, 0, 0, ""], "shamshir": [1, 0, 4, "8effea"], "bulat": [2, 0, 5, "cfe0ff"], "my_pchak": [0, 0, 3, "7fe0d0"], "my_axe": [3, 3, 0, ""], "my_mace": [2, 2, 4, "ffd890"], "my_spear": [2, 0, 4, "9fe8e0"],
 	"sickle": [1, 0, 3, "7ff0dc"], "warhammer": [2, 2, 0, ""], "halberd": [4, 1, 3, "ffc880"], "sabre": [2, 0, 0, ""], "pchak": [0, 0, 3, "ffe6c0"], "axe": [3, 3, 0, ""], "mace": [2, 1, 5, "ffd060"], "spear": [2, 0, 3, "ffe6b8"],
 	"shield": [4, 0, 0, ""], "blade_pchak": [0, 0, 5, "ffd76a"], "blade_sabre": [2, 0, 8, "ffce54"], "blade_star": [1, 0, 8, "d8ccff"],
@@ -117,7 +126,7 @@ var rng := RandomNumberGenerator.new()
 static func of(g, w: Dictionary) -> String:
 	if _names.is_empty():
 		for id: String in g.WEAPONS:
-			_names[g.WEAPONS[id]["name"]] = id
+			_names[g.WEAPONS[id]["name"]] = g.Tiers.base(id)
 	var id: String = _names.get(w.get("name", ""), "sabre")
 	return id if LOOK.has(id) else "sabre"
 

@@ -134,9 +134,9 @@ static func _goods() -> void:
 	var Y = g.Yard
 	# INV-04: железо занимает плечи, жила без места не тратится
 	h.pets = []
-	Y.bag = {"wood": Y.cap(g) - 2}
-	g.smithy.bag = 2
-	_ok("INV-04 полон", Y.grab(g, "iron", 1) == 0 and Y.grab(g, "wood", 1) == 0 and g.smithy.bag == 2)
+	Y.bag = {"wood": Y.cap(g)}
+	g.smithy.bag = Y.cap(g)
+	_ok("INV-04 полон", Y.grab(g, "iron", 1) == 0 and Y.grab(g, "wood", 1) == 0 and g.smithy.bag == Y.cap(g))
 	var ore := {"node": "ore", "hits": 1, "shake": 0.0, "pos": h.pos, "nid": "проба"}
 	g.Works._dig(g, ore)
 	_ok("INV-04 жила цела", ore["hits"] == 1 and not g.Works.taken.has("проба"))
@@ -147,7 +147,7 @@ static func _goods() -> void:
 	g.larder = {"gosht": 1, "sabzi": 1, "piyoz": 1}
 	h.inv = []
 	for i in g.pause.CAP:
-		h.inv.append({"k": "food", "id": "non", "bad": false})
+		h.inv.append({"k": "weapon", "id": "wood_axe", "dur": 5, "max": 5, "src": ""})
 	g.den.start_cook(g, "shurpa")
 	_ok("INV-08 варит", g.den.cook.get("rec", "") == "shurpa")
 	g.den.cook = {}
@@ -289,7 +289,11 @@ static func _home() -> void:
 	var id: String = M.ITEMS[0][0]
 	M.state = {id: M.WAITS}
 	g.bank = g._bank_cap() - 1
-	_ok("INV-25 вещь осталась", not M._sell(g, id) and M.state.has(id) and g.bank == g._bank_cap() - 1)
+	# полный тайник не мешает: деньги ложатся в кассу лавки, а без прилавка вещь остаётся
+	var shop: Dictionary = g.Shop.any(g)
+	var till: int = int(shop["shop"]["till"]) if not shop.is_empty() else 0
+	var sold: bool = M._sell(g, id)
+	_ok("INV-25 вещь и деньги", g.bank == g._bank_cap() - 1 and (not sold and M.state.has(id) if shop.is_empty() else sold and not M.state.has(id) and int(shop["shop"]["till"]) > till), [sold, shop.is_empty()])
 	M.state = {id: M.SHOWN}
 	g.bank = 0
 	M.paid_day = g.day_n - 2
@@ -622,7 +626,7 @@ static func _town() -> void:
 	_ok("W21 одна личина", g.Robe.on == "")
 	# W09: полная сумка — честные слова
 	h.pets = []
-	g.Yard.bag = {"wood": g.Yard.cap(g)}
+	g.Yard.bag = {"wood": g.Yard.cap(g), "brick": g.Yard.cap(g)}
 	g.msgs = []
 	W._paid(g)
 	_ok("W09 нести некуда", str(g.msgs).contains("некуда"), g.msgs)

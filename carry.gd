@@ -3,7 +3,7 @@ extends RefCounted
 # Правая кнопка, E и Shift+щелчок делают с вещью главное: взять в руку, съесть, надеть. Q — бросить одну, за край — всю стопку.
 # Двойного щелчка нет нарочно: взял и тут же положил обратно — вещь просто лежит, а не съедена.
 # Место вещи: у оружия, еды и добычи ключ "cell" в самой вещи, у своего снаряжения и одежды — в cells.
-# Здесь же размер рюкзака и одежда, которую вор снял и носит с собой.
+# Здесь же размер сумки и одежда, которую вор снял и носит с собой.
 const Pix := preload("res://pix.gd")
 const Bodies := preload("res://bodies.gd")
 const Lesson := preload("res://bag_lesson.gd")
@@ -11,10 +11,11 @@ const PAGE := 24
 const ARM := Rect2(265, 460, 158, 66)
 const HEAD := Rect2(205, 245, 58, 58)
 const BODY := Rect2(205, 348, 58, 58)
-const PACK := Rect2(425, 245, 58, 58)
+const SORT := Rect2(858, 189, 132, 27)      # кнопка «Сортировать»
+const SPACE := Rect2(730, 189, 118, 27)     # «Места 5/10»
 const MEAL := Rect2(425, 348, 58, 58)
 const THIEF := Rect2(279, 245, 130, 203)
-const MORE := 4                          # столько мест даёт каждая ступень рюкзака
+const MORE := 4                          # столько мест даёт каждая ступень
 const PRICE := [200, 450, 900]
 const GEAR := ["kit", "hand", "blade", "weapon"]
 
@@ -54,7 +55,7 @@ static func restore(d) -> void:
 			Lesson.done[str(id)] = true
 
 
-# из файла: место вещи и метка «есть по J»
+# из файла: место вещи и метка «есть по X»
 static func load_item(to: Dictionary, from: Dictionary) -> Dictionary:
 	if from.get("cell") is float or from.get("cell") is int:
 		to["cell"] = clampi(int(from["cell"]), -1, 239)
@@ -68,13 +69,13 @@ static func say(s: String) -> void:
 	told_t = 3.5
 
 
-# ---------- рюкзак ----------
+# ---------- места в сумке ----------
 
 static func offer(g) -> Dictionary:
 	if up >= PRICE.size():
 		return {}
 	var price: int = PRICE[up]
-	return {"t": "Рюкзак побольше: +%d места" % MORE, "sub": "%d" % price, "price": price, "act": func(): return grow(g)}
+	return {"t": "Больше мест в сумке: +%d" % MORE, "sub": "%d" % price, "price": price, "act": func(): return grow(g)}
 
 
 static func grow(g) -> bool:
@@ -164,6 +165,7 @@ static func _key(e: Dictionary) -> String:
 		"kit": return "kit"
 		"blade": return "b:" + String(e["id"])
 		"cloth": return "c:" + String(e["id"])
+		"pouch": return "p:" + String(e["id"])
 	return ""
 
 
@@ -205,9 +207,28 @@ static func arrange(list: Array, arm: int) -> Dictionary:
 	return {"at": at, "meal": meal}
 
 
+# разложить по порядку: оружие, одежда, еда, материал и семена, добыча
+static func sort(bag, g) -> void:
+	var list: Array = bag.entries(g)
+	var layout: Dictionary = bag._inventory_layout(list)
+	var row := []
+	for n in layout["at"]:
+		var e: Dictionary = list[layout["at"][n]]
+		var name := String(e.get("good", e.get("id", e["ref"]["id"] if e.has("ref") else "")))
+		if e["k"] == "weapon":
+			name = g.Tiers.base(name) + ":" + name
+		row.append([[["kit", "hand", "blade", "weapon", "cloth", "food", "pouch", "loot"].find(e["k"]), "" if e["k"] == "pouch" else name, -int(e.get("dur", e.get("refs", []).size())), layout["at"][n]], e])
+	row.sort_custom(func(a, b): return a[0] < b[0])
+	for i in row.size():
+		put(row[i][1], i)
+	bag._inventory_page = 0
+	g._sfx("rustle", null, -2.0)
+	bag._keep(g)
+
+
 # что под мышкой
 static func target(bag, mouse: Vector2, offset: int) -> Dictionary:
-	for q in [["arm", ARM], ["head", HEAD], ["body", BODY], ["pack", PACK], ["meal", MEAL]]:
+	for q in [["arm", ARM], ["head", HEAD], ["body", BODY], ["meal", MEAL]]:
 		if q[1].has_point(mouse):
 			return {"t": q[0]}
 	for i in PAGE:
@@ -233,7 +254,7 @@ static func entry_at(g, list: Array, layout: Dictionary, q: Dictionary) -> Dicti
 
 
 static func worn(g, id: String) -> Dictionary:
-	return {"k": "cloth", "id": id, "name": g.CLOTHES[id]["name"], "on": true}
+	return {"k": "cloth", "id": id, "name": cloth_name(g, id), "on": true}
 
 
 static func same(a: Dictionary, e: Dictionary) -> bool:
@@ -329,9 +350,7 @@ static func place(bag, g, list: Array, layout: Dictionary, q: Dictionary) -> voi
 				Lesson.did(g, "eat")
 				ok = true
 			else:
-				say("Сюда кладут еду: её вор съест по J.")
-		"pack":
-			say("Это сам рюкзак.")
+				say("Сюда кладут еду: проголодается и съест сам.")
 		"thief":
 			ok = quick(bag, g, e) if not e.get("on", false) else false
 		"out":
@@ -449,6 +468,8 @@ static func quick(bag, g, e: Dictionary) -> bool:
 				ok = arm(bag, g, list, e, cell_of(e))
 			elif e["k"] != "kit":
 				ok = arm(bag, g, list, list[0], cell_of(list[0]))      # убрал в сумку, в руке своё
+		"pouch":
+			ok = g.Pouch.use(g, e["id"])
 		"food":
 			bag.use(g, e)
 			Lesson.did(g, "eat")
@@ -459,7 +480,7 @@ static func quick(bag, g, e: Dictionary) -> bool:
 			if g.GOODS[e["good"]].has("suit"):
 				ok = g.Taken.from_bag(g, e["i"])
 			else:
-				say("Добыча. Донеси домой или продай торговцу.")
+				say("Добыча. Донеси домой, продашь в своей лавке.")
 	if ok:
 		g._sfx("gear", null, -6.0)
 		bag._keep(g)
@@ -480,6 +501,8 @@ static func throw(bag, g, e: Dictionary, all := false) -> bool:
 				if not bag._drop_selected(g, one):
 					break
 				ok = true
+		"pouch":
+			ok = g.Pouch.throw(g, e["id"], 999 if all else 1)
 		"hand":
 			var item: Dictionary = g.hero.weapon.duplicate(true)
 			item["k"] = "weapon"
@@ -509,11 +532,22 @@ static func throw(bag, g, e: Dictionary, all := false) -> bool:
 
 # ---------- вид ----------
 
+# картинка одежды: у чужой формы своя, чья она. Одна и в клетке, и на воре
+static func cloth_spr(g, id: String) -> String:
+	return "cl_" + g.dress.coat if id == "uniform" else "c_" + id
+
+
+static func cloth_name(g, id: String) -> String:
+	return g.Taken.KINDS[g.dress.coat]["name"] if id == "uniform" and g.Taken.KINDS.has(g.dress.coat) else g.CLOTHES[id]["name"]
+
+
 static func icon(bag, g, c, e: Dictionary, mid: Vector2) -> void:
 	if e.has("good"):
 		Pix.spr_center(c, g.GOODS[e["good"]]["spr"], mid, 3)
 	elif e["k"] == "cloth":
-		Pix.spr_center(c, "cl_" + g.dress.coat if e["id"] == "uniform" else "c_" + String(e["id"]), mid, 3)
+		Pix.spr_center(c, cloth_spr(g, e["id"]), mid, 3)
+	elif e["k"] == "pouch":
+		g.Pouch.icon(g, c, e["id"], mid)
 	else:
 		bag._inv_item_weapon(c, e, mid + Vector2(-16, 15), -PI / 4.0, 62.0)
 
@@ -538,7 +572,7 @@ static func bar(g, c, e: Dictionary, box: Rect2) -> void:
 
 # сколько вещей в стопке
 static func count(bag, c, e: Dictionary, box: Rect2) -> void:
-	var n: int = e.get("refs", []).size()
+	var n: int = e.get("n", e.get("refs", []).size())
 	if n > 1:
 		bag._inv_label(c, box.position + Vector2(1, box.size.y - 7), str(n), 16, Color("0a1216"), box.size.x - 6, HORIZONTAL_ALIGNMENT_RIGHT)
 		bag._inv_label(c, box.position + Vector2(0, box.size.y - 8), str(n), 16, bag.IVORY, box.size.x - 6, HORIZONTAL_ALIGNMENT_RIGHT)
@@ -546,6 +580,8 @@ static func count(bag, c, e: Dictionary, box: Rect2) -> void:
 
 static func about(g, e: Dictionary) -> String:
 	match e["k"]:
+		"pouch":
+			return g.Pouch.about(g, e["id"])
 		"food":
 			return "сытость +%d" % int(g.GOODS[e["good"]].get("fill", 0))
 		"cloth":
@@ -563,7 +599,7 @@ static func about(g, e: Dictionary) -> String:
 
 
 static func draw_slots(bag, g, c, list: Array, layout: Dictionary, mouse: Vector2) -> void:
-	for q in [["head", HEAD, 0, "Голова"], ["body", BODY, 1, "Корпус"], ["pack", PACK, 2, "Рюкзак %d/%d" % [g.hero.inv.size(), bag.room(g)]], ["meal", MEAL, 3, "Еда  J"]]:
+	for q in [["head", HEAD, 0, "Голова"], ["body", BODY, 1, "Корпус"], ["meal", MEAL, 3, "Еда  X"]]:
 		var box: Rect2 = q[1]
 		var e := entry_at(g, list, layout, {"t": q[0]})
 		if same(held, e):
@@ -571,7 +607,7 @@ static func draw_slots(bag, g, c, list: Array, layout: Dictionary, mouse: Vector
 		bag._inv_gear(c, q[2], box.get_center(), q[3], "", not e.is_empty(), box.has_point(mouse))
 		if not e.is_empty():
 			if e["k"] == "cloth":
-				Pix.spr_center(c, "c_" + String(e["id"]), box.get_center(), 2)
+				Pix.spr_center(c, cloth_spr(g, e["id"]), box.get_center(), 2)
 			else:
 				icon(bag, g, c, e, box.get_center())
 			bar(g, c, e, box)
@@ -585,7 +621,7 @@ static func draw_info(bag, g, c, list: Array, layout: Dictionary, mouse: Vector2
 		bag._inv_label(c, Vector2(552, 561), told, 16, bag.SAND, 505.0)
 	elif not held.is_empty():
 		bag._inv_label(c, Vector2(552, 561), "Положи в клетку или в ячейку. За краем: бросить.", 16, bag.MUTED, 505.0)
-	elif q["t"] == "pack":
+	elif SPACE.has_point(mouse):
 		bag._inv_label(c, Vector2(552, 561), "Мест %d. %s" % [bag.room(g), "Больше уже не сшить." if up >= PRICE.size() else "Побольше сошьёт Ходжа Салим на Базаре: %d" % PRICE[up]], 16, bag.IVORY, 505.0)
 	elif e.is_empty():
 		bag._inv_label(c, Vector2(552, 561), "ПКМ: взять, съесть, надеть      Q: бросить", 15, bag.MUTED, 505.0)

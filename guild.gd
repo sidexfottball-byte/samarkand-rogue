@@ -435,10 +435,10 @@ static func _master(g, m) -> void:
 			g._pay(STAKE)
 			duel(g, false)
 			return ""},
-		{"t": "Три тонкие отмычки", "sub": "15", "act": func():
-			if g.hero.coins < 15:
+		{"t": "Три отмычки", "sub": "30", "act": func():
+			if g.hero.coins < 30:
 				return "В долг не даём даже своим."
-			g._pay(15)
+			g._pay(30)
 			g.Yard.picks += 3
 			g._sfx("coins", null, 0.0)
 			return "Чустская работа. Не сломай об первый же сундук."},

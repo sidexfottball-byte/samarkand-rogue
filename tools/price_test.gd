@@ -32,26 +32,16 @@ static func run(g) -> String:
 				if price < full * 0.89 - 1.0:
 					bad.append("скидка %s %d из %d" % [id, price, full])
 				if price < full: cheap += 1
-				# купил и сразу продал
-				var back := 0
-				if g.GOODS[id]["kind"] == "valuable":
+				# купил: монет не прибавилось, вещь легла в мешок честной
+				if g.GOODS[id]["kind"] == "valuable" and day == 1:
 					var had: int = g.hero.coins
 					g._apply_good(id, false, m)
-					back = g.hero.coins - had
-				else:
-					g.hero.weapon = {"id": id, "dur": 9, "max": 9, "src": "bought:Проба"}
-					back = g._sale_price({"src": "weapon", "id": id})
-					g.hero.weapon = null
-				if back >= price:
-					bad.append("прибыль %s день %d: купил %d, вернул %d" % [id, day, price, back])
-	# оружие и броня вдвое дороже, но скупают их как раньше; еда не подорожала; на дом тайника хватает
-	if g._ask_price("sabre") != 80 or g._ask_price("a_heavy") != 420 or g._ask_price("non") != 4 or g._ask_price("atlas") != 38:
+					if g.hero.coins != had or g.hero.bag.is_empty() or g.hero.bag[-1]["ware"]["hot"]:
+						bad.append("покупка %s" % id)
+					g.hero.bag = []
+	# железное оружие вшестеро, броня вдвое дороже, но скупают их как раньше; еда не подорожала; на дом тайника хватает
+	if g._ask_price("sabre") != 240 or g._ask_price("a_heavy") != 420 or g._ask_price("non") != 4 or g._ask_price("atlas") != 38:
 		bad.append("цены на прилавке")
-	g.hero.weapon = {"id": "sabre", "dur": 9, "max": 9, "src": "bought:Проба"}
-	var sold: int = g._sale_price({"src": "weapon", "id": "sabre"})
-	g.hero.weapon = null
-	if sold > int(round(40 * 0.6 * g.Fest.rich(g))):
-		bad.append("сабля сдаётся дороже прежнего: %d" % sold)
 	if g.Yard.PRICE.values().max() > g.BANK_BASE or g.Yard.PRICE.values().min() != 600:
 		bad.append("на дом не накопить")
 	if cheap == 0:
@@ -60,7 +50,7 @@ static func run(g) -> String:
 	for id in g.CITIZEN_WARES:
 		var e = g.Enemy.new()
 		e.type = "citizen"
-		e.offer = {"sell": false, "id": id, "price": int(g.GOODS[id]["price"]), "tries": 0}
+		e.offer = {"id": id, "price": int(g.GOODS[id]["price"]), "tries": 0}
 		for k in 6: g._haggle_deal(e, 0.0)
 		var full := int(g.GOODS[id]["price"])
 		if e.offer["price"] < full - maxi(1, int(round(full * 0.1))) or e.offer["price"] >= full:

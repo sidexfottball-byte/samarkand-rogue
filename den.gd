@@ -54,6 +54,7 @@ var view := Vector2(-328, -112)      # откуда смотрит камера 
 
 func enter() -> void:
 	pos = START
+	preload("res://cosy.gd").reset()
 	motion = Vector2.ZERO
 	face = Vector2.DOWN
 	pops = []
@@ -131,13 +132,14 @@ func lights(g, time: float) -> PackedVector4Array:
 
 func objects(g) -> Array:
 	var out := [_exit(g), _rug(g), _trunk(g),
-		{"kind": "lessons", "pos": DUMMY, "r": 58.0, "verb": "повторить уроки вора", "info": "шесть комнат, ничего не теряешь",
-			"act": func(): g.school.start(g), "keep": true, "solid": Rect2(DUMMY + Vector2(-18, -18), Vector2(36, 20))}]
+		{"kind": "lessons", "pos": DUMMY + Burrow.Furnish.move_of("lessons"), "r": 58.0, "verb": "попробовать новое оружие", "info": "шесть новых, всё бесплатно",
+			"act": func(): g.school.start(g, true), "keep": true, "alt": "уроки вора", "alt_act": func(): g.school.start(g), "solid": Rect2(DUMMY + Burrow.Furnish.move_of("lessons") + Vector2(-18, -18), Vector2(36, 20))}]
 	# пока загона нет, звери живут здесь
 	if not g.Stead.has(g, "trough"):
 		for i in mini(g.pen.size(), PETS_AT.size()):
-			out.append(beast(g, i, PETS_AT[i] + Vector2(sin(g.time * 0.7 + i * 2.0) * 14.0, 0)))
+			out.append(beast(g, i, PETS_AT[i] + stroll(g, i, 14.0)))
 	out.append_array(g.Stead.objects(g, Burrow.lot))
+	out.append_array(Burrow.Rooms.doors(g))
 	if g.net.den.on(g):
 		g.net.den.objects(g, out)
 	return out
@@ -146,16 +148,12 @@ func objects(g) -> Array:
 # туннель: на дело и домой одной дорогой
 func _exit(g) -> Dictionary:
 	return {"kind": "exit", "pos": MOUTH + Vector2(0, 20), "r": 62.0, "verb": "на дело", "info": g.DTEXT[g.dest]["name"], "keep": true,
-		"act": func(): leaving = 0.0, "alt": "карта", "alt_key": "M", "alt_act": func(): g.pause.open_map(g)}
+		"act": func(): leaving = 0.0, "alt": "быстрый переход", "alt_key": "M", "alt_act": func(): g.pause.open_map(g)}
 
 
 # под ковром половицы, под половицами тайник: деньги, клинки и форма, там же склад материала
 func _rug(g) -> Dictionary:
-	var stuff := []
-	for r in ["wood", "clay", "brick", "stone", "iron"]:
-		if g.Yard.have(g, r) > 0:
-			stuff.append("%s %d" % [g.Yard.B.RES[r], g.Yard.have(g, r)])
-	var o := {"kind": "rug", "pos": RUG, "r": 74.0, "keep": true, "verb": "спрятать 50", "info": " · ".join(["под ковром монет %d" % g.stash["coins"]] + stuff),
+	var o := {"kind": "rug", "pos": RUG + Burrow.Furnish.move_of("rug"), "r": 74.0, "keep": true, "verb": "спрятать 50", "info": "под ковром монет %d" % g.stash["coins"],
 		"act": func(): return g._stash_activate(0), "fail": "Нечего прятать", "alt": "достать 50", "alt_act": func(): return g._stash_activate(1)}
 	var things: Array = g._stash_entries().slice(2)
 	if not things.is_empty():
@@ -171,25 +169,14 @@ func _rug(g) -> Dictionary:
 	return o
 
 
-# сундучок: своё оружие, своя одежда, свои наряды. Новое покупают в городе или куют у себя
+# сундук логова: склад и ящик для всего. Что несёт вор, кладут сюда мышью (coffer.gd, pouch.gd)
 func _trunk(g) -> Dictionary:
-	var arms: Array = g.KIT_ORDER.filter(func(id): return id in g.kits_own)
-	var id: String = arms[(arms.find(g.kit) + 1) % arms.size()]
-	var o := {"kind": "trunk", "pos": TRUNK, "r": 66.0, "keep": true, "solid": Rect2(TRUNK + Vector2(-30, -22), Vector2(60, 26)),
-		"info": "сейчас: " + String(g.KITS[g.kit]["name"]).to_lower(), "verb": "взять: " + String(g.KITS[id]["name"]).to_lower() if arms.size() > 1 else "заглянуть в сундучок",
-		"act": func(): return g._arms_act(g.KIT_ORDER.find(id)) if arms.size() > 1 else g._lair_say("В сундучке пока одна праща. Оружие продаёт Салим на Базаре.")}
-	var mine: Array = g.clothes_own.filter(func(c): return not g._stash_has("cloth", c))
-	if not mine.is_empty():
-		var c: String = mine[posmod(cloth_pick, mine.size())]
-		o["alt"] = ("снять: " if g._wearing(c) else "надеть: ") + String(g.CLOTHES[c]["name"]).to_lower()
-		o["alt_act"] = func():
-			g._cloth_activate(c)
-			cloth_pick += 1
-	if g.dress.owned(g).size() > 1:
-		o["cover"] = "другой наряд"
-		o["cover_act"] = func(): g.dress.turn(g, 1)
-	return o
-
+	var spot := TRUNK + Burrow.Furnish.move_of("trunk")
+	var info: String = g.Pouch.trunk_info(g, Burrow.lot)
+	return {"kind": "trunk", "pos": spot, "r": 66.0, "keep": true, "solid": Rect2(spot + Vector2(-30, -22), Vector2(60, 26)),
+		"info": info if info != "" else "сюда кладут всё из сумки", "verb": "открыть сундук", "act": func():
+			g.pause.Coffer.open(g, Burrow.lot, g.Pouch.TRUNK)
+			return true}
 
 # ---------- кухня ----------
 
@@ -210,7 +197,7 @@ func can_cook(g, rec: String) -> bool:
 
 
 func start_cook(g, rec: String):
-	if g.hero.inv.size()+int(RECIPES[rec].count)>g.pause.room(g):
+	if not g.pause.fits(g, "food", rec, false, int(RECIPES[rec].count)):
 		pop("Освободи место в сумке",pos-Vector2(0,80))
 		return
 	if not can_cook(g, rec):
@@ -246,9 +233,10 @@ func finish_cook(g, ok: bool) -> void:
 	for k in int(RECIPES[rec]["count"]):
 		if g.pause.store_food(g, rec, false):
 			made += 1
-	pop("Готово: %d.  J съесть" % made if made > 0 else "Сумка полна", pos + Vector2(0, -110))
+	pop("Готово: %d.  X съесть" % made if made > 0 else "Сумка полна", pos + Vector2(0, -110))
 	if made > 0:
 		g.Goals.Kin.count(g, "cook")
+		g.Skills.add(g, g.Skills.COOK)
 		g.Meals.fresh(g, g.hero.inv[-1])
 	g._sfx("good", null, 0.0)
 	g._save()
@@ -318,22 +306,21 @@ func cloth_rack(g, at: Vector2) -> Dictionary:
 		o["info"] = "крепость %d · %s" % [g.Talents.lv(id), o["info"]]
 	o["alt"] = "другое"
 	o["alt_act"] = func(): cloth_pick += 1
+	if g.dress.owned(g).size() > 1:
+		o["cover"] = "другой наряд"
+		o["cover_act"] = func(): g.dress.turn(g, 1)
 	return o
 
 
-# стол мастера: улучшения по очереди, платим очками талантов
-var craft_pick := 0
+# стол мастера: древо навыков (skills.gd). На столе лежит то, что можно взять прямо сейчас
 func master(g, at: Vector2) -> Dictionary:
-	var u: Dictionary = g.UPGRADES[posmod(craft_pick, g.UPGRADES.size())]
-	var id: String = u["id"]
-	var cost: int = g._up_cost(id)
-	return {"kind": "upgrade", "id": id, "pos": at, "r": 78.0, "lv": g._up(id), "max": u["costs"].size(), "verb": String(u["name"]).to_lower(), "stars": maxi(0, cost),
-		"info": "%s · %d из %d" % [SHORT.get(id, ""), g._up(id), u["costs"].size()], "act": func(): return g._buy(id), "done": SHORT.get(id, "Готово"), "fail": "Больше некуда" if cost < 0 else "Мало талантов",
-		"alt": "другое умение", "alt_act": func(): craft_pick += 1}
+	var free: Array = g.UPGRADES.filter(func(u): return g.Skills.why(g, u["id"]) == "")
+	var n: int = g.Talents.points
+	return {"kind": "upgrade", "id": free[0]["id"] if not free.is_empty() else "quiet", "pos": at, "r": 78.0, "verb": "древо навыков", "ready": not free.is_empty(),
+		"info": "уровень %d · %d %s" % [g.Skills.level, n, g.Talents.word(n)], "act": func(): return g.Skills.show(g), "keep": true}
 
 
 var rack_pick := 0
-const SHORT := {"hp": "+1 сердце", "quiet": "тише шаги", "speed": "шаг быстрее", "wind": "дыхание быстрее", "edge": "оружие крепче", "picks": "замки легче", "fingers": "крадёшь быстрее"}
 
 
 func next_seed(g) -> void:
@@ -405,11 +392,19 @@ func beast(g, i: int, at: Vector2) -> Dictionary:
 			a["with"] = not a.get("with", false)
 			g._save(),
 		"glad": glad.get("id", -1) == i and g.time - float(glad.get("t", -9.0)) < 1.6, "n": i,
-		"sell": func(): g._pen_sell(i), "sell_price": int(an["price"]), "sale_item": a}
+		"sell": func(): g._pen_sell(i), "sell_price": int(an["price"]) if not g.Yard.Market.shop(g).is_empty() else 0, "sale_item": a}
 	if not own and int(a["hid"]) == 0:
 		o["cover"] = an["cover"]
 		o["cover_act"] = func(): g._pen_hide_mark(i)
 	return o
+
+
+# мелкие гуляют туда-сюда, крупные и птица стоят: иначе едут по полу, не шагая
+func stroll(g, i: int, far: float) -> Vector2:
+	if i >= g.pen.size() or not g.pen[i]["kind"] in ["dog", "cat", "monkey"] or not g._clock_is_day():
+		return Vector2.ZERO
+	var u := sin(g.time * 0.7 + i * 2.0)
+	return Vector2(u * far, 0)
 
 
 func hearts(at: Vector2) -> void:
@@ -484,6 +479,7 @@ func update(g, dt: float) -> void:
 			g._new_run()
 		return
 	Burrow.tick(g, dt)
+	g.Annex.tick(g, dt)
 	var to := _look(g.Yard.building)
 	view = view.lerp(to, minf(1.0, dt * 9.0)) if view.distance_to(to) > 1.0 else to
 	if crawl > 0.0:
@@ -496,6 +492,9 @@ func update(g, dt: float) -> void:
 		return
 	var list := objects(g)
 	motion = g.inp["move"].limit_length(1.0)
+	if g.Cosy.tick(g, dt):
+		motion = Vector2.ZERO
+		return
 	g.Meals.tick_home(g, dt)
 	if motion.length() > 0.0:
 		face = motion
@@ -544,11 +543,12 @@ func draw(g, c) -> void:
 		if absf(t.x - MOUTH.x) > 70.0 and not Burrow.open(Burrow.at(t + Vector2(0, 30))) and not Burrow.open(Burrow.at(t)):
 			Pix.spr(c, "flame", t + Vector2(0, 9), 3, int(g.time * 11.0 + t.x) % 8)
 	var list := objects(g)
-	var near := nearest(list) if crawl <= 0.0 and leaving < 0.0 and not g.Yard.building and not g.Stead.busy(g) and g.Talk.on == null else {}
+	var near := nearest(list) if crawl <= 0.0 and not g.Cosy.on() and leaving < 0.0 and not g.Yard.building and not g.Stead.busy(g) and g.Talk.on == null else {}
 	lift = move_toward(lift, 1.0 if near.get("kind", "") == "rug" else 0.0, 0.12)
-	Masonry.rug(c, RUG, RUG_SIZE, Color("903448"))
-	Art.under_rug(c, RUG, RUG_SIZE, lift, int(g.stash["coins"]), g.stash["items"].size())
-	var order := list.filter(func(o): return not o["kind"] in ["exit", "rug"])
+	var rug_at := RUG + Burrow.Furnish.move_of("rug")
+	Masonry.rug(c, rug_at, RUG_SIZE, Color("903448"))
+	Art.under_rug(c, rug_at, RUG_SIZE, lift, int(g.stash["coins"]), g.stash["items"].size())
+	var order := list.filter(func(o): return not o["kind"] in ["exit", "rug", "room"])
 	if g.net.den.friend_here(g):
 		order.append({"kind": "friend", "pos": g.net.ghost.pos})
 	order.append({"kind": "me", "pos": pos})
@@ -557,6 +557,8 @@ func draw(g, c) -> void:
 	for o in order:
 		if o["kind"] == "me":
 			_draw_me(g, c)
+		elif o["kind"] == "arch":
+			Burrow.Rooms.Art.arch(c, o["pos"])
 		elif o["kind"] == "block":
 			g.Yard._draw_block(g, c, o)
 		else:
@@ -584,6 +586,9 @@ func _draw_me(g, c: CanvasItem) -> void:
 		g.streets.person(c, g._hero_style(), Vector2.ZERO, Vector2.DOWN if crawl > 0.0 else Vector2.UP, g.time, false, u * 24.0)
 		c.draw_set_transform(Vector2.ZERO)
 		Art.pipe_dark(c, MOUTH, deep)
+		return
+	if g.Cosy.on():
+		g.Cosy.draw(g, c)
 		return
 	if g.Meals.on():
 		g.Meals.draw_home(g, c, pos)
@@ -661,8 +666,9 @@ func _draw_sale(g, c, o: Dictionary) -> void:
 	var ink := Color("ffe9a0")
 	c.draw_rect(r, Color("2b5556") if hover else Color("152328"))
 	c.draw_rect(r, Color("a6c5a6") if hover else Color("906e4e"), false, 1.0)
-	var label := "Продать · %d" % int(o["sell_price"])
-	_text(c, label, r.get_center() + Vector2(0,6), 16, ink)
+	var shut: bool = int(o["sell_price"]) <= 0
+	var label: String = g.Yard.Market.NEED if shut else "В лавку · %d" % int(o["sell_price"])
+	_text(c, label, r.get_center() + Vector2(0,5), 13 if shut else 16, Color(ink, 0.75) if shut else ink)
 
 
 func _draw_prompt(g, c, o: Dictionary) -> void:
@@ -673,7 +679,7 @@ func _draw_prompt(g, c, o: Dictionary) -> void:
 	if o.get("alt", "") != "":
 		line += "     %s  %s" % ["ПКМ", o["alt"]]
 	if o.has("cover"):
-		line += "     C  " + String(o["cover"])
+		line += "     V  " + String(o["cover"])
 	var stars: int = o.get("stars", 0)
 	var price: int = stars if stars > 0 else int(o.get("price", -1))
 	var info: String = o.get("info", "")
@@ -738,7 +744,7 @@ func _draw_object(g, c, o: Dictionary) -> void:
 			else:
 				# гуляют, садятся, ночью спят
 				var turn := cos(g.time * 0.7 + int(o["n"]) * 2.0)
-				var mood := "walk" if absf(turn) > 0.45 else "sit"
+				var mood := "walk" if absf(turn) > 0.45 and o["id"] != "falcon" else "sit"
 				if not g._clock_is_day(): mood = "sleep"
 				if o["glad"]: mood = "happy"
 				Pets.sprite(c, o["id"], o["lv"], mood, int(g.time * (2.0 if mood == "sleep" else 9.0)), p, 3, turn < 0.0)

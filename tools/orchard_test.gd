@@ -98,6 +98,7 @@ static func _all() -> void:
 	_ok("на земле поленья и семена", O.drops.filter(func(q): return q["drop"] == "wood").size() + int(g.Yard.bag.get("wood", 0)) == 5 and not O.drops.any(func(q): return q["drop"] == "fruit"), [O.drops.size(), g.Yard.bag])
 	_pickup()
 	_ok("дерево в сумке", int(g.Yard.bag.get("wood", 0)) == 5 and O.stock("olma", "seed") == 2 and O.drops.is_empty(), [g.Yard.bag, O.st, O.drops.size()])
+	_ok("саженец из большого дерева", O.stock("olma", "sap") in [1, 2] and g.pause.entries(g).any(func(e): return e.get("id", "") == "sap:olma"), O.st)
 	var ups := []
 	for k in 5:
 		g.day_n += 1
@@ -109,10 +110,10 @@ static func _all() -> void:
 	_tick(1)
 	# полная сумка: поленья ждут на земле
 	var other: Dictionary = all.filter(func(p): return p["tid"].begins_with("village") and p["name"] == "tut" and p != t)[0]
-	g.Yard.bag = {"wood": 11}
+	g.Yard.bag = {"wood": 127}
 	_chop(other)
 	_pickup()
-	_ok("полная сумка: лишнее лежит", int(g.Yard.bag["wood"]) == 12 and O.drops.size() == int(O.KIND[other["tree"]]["wood"]) - 1, [g.Yard.bag, O.drops.size()])
+	_ok("полная сумка: лишнее лежит", int(g.Yard.bag["wood"]) == 128 and O.drops.size() == int(O.KIND[other["tree"]]["wood"]) - 1, [g.Yard.bag, O.drops.size()])
 	var holy: Array = all.filter(func(p): return p["holy"])
 	_ok("у святынь не рубят", holy.is_empty() or _holy(holy[0]))
 	# враг рядом: кнопка бьёт, а не рубит
@@ -128,6 +129,7 @@ static func _all() -> void:
 	# садовод
 	var s: Array = g.town.cell_of("bazaar")["props"].filter(func(p): return p["name"] == "nihol_stall")
 	_ok("садовод на Базаре", s.size() == 1 and g.town.path(g.town.start_pos * 48.0, s[0]["pos"] + Vector2(0, 40)).size() > 1)
+	O.st["sap"] = {}
 	g.hero.coins = 0
 	g.bank = 0
 	_ok("без монет не продаёт", O.buy(g, "olma") is String and O.stock("olma", "sap") == 0)
@@ -218,13 +220,14 @@ static func _all() -> void:
 	# рубка на своей земле
 	Y.bag = {}
 	Y.res["wood"] = 0
+	O.st["sap"] = {}
 	var p: Dictionary = g.props.filter(func(q): return q.get("block", "") == Y.key(spots[0]))[0]
 	var was: int = O.stock("olma", "seed")
 	g.pantry = []
 	n = _chop(p)
 	_ok("срубил свою", not lot["blocks"].has(Y.key(spots[0])) and not lot["beds"].has(Y.key(spots[0])), n)
 	_pickup()
-	_ok("доски на склад, семена в сумку, яблоки в корзину", int(Y.res["wood"]) == 5 and O.stock("olma", "seed") == was + 2 and g.pantry.size() == 2, [Y.res, O.st, g.pantry.size()])
+	_ok("доски и семена в сумку, яблоки в корзину", int(Y.bag.get("wood", 0)) == 5 and O.stock("olma", "seed") == was + 2 and g.pantry.size() == 2, [Y.res, O.st, g.pantry.size()])
 	# из семени: с ростка
 	O.choice = "olma"
 	O.from = "seed"

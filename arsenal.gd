@@ -28,7 +28,7 @@ func reset():
 func available(g) -> bool:
 	var h=g.hero
 	return g.mode=="play" and g.streets.place=="street" and g.pause.open=="" and not g.pause.is_game_paused() \
-		and g.hero_drag==null and g.scene==null and not h.dead and h.trade==null and h.sell==null and h.hide==null \
+		and g.hero_drag==null and g.scene==null and not h.dead and h.trade==null and h.hide==null \
 		and h.atk_t<=0 and h.roll_t<=0 and h.charge<=0 and h.kick_t<=0 and h.td_t<=0 \
 		and h.faint_t<=0 and h.cover_t<=0 and h.pick==null and h.steal==null and h.carry==null
 
@@ -81,14 +81,14 @@ func cycle(g,step:int,direct:=0):
 	var next:Dictionary=list[target]
 	var h=g.hero
 	var old=h.weapon
-	previous=g._weapon_def().spr
+	previous=now(g)
 	g.pause.use(g,next)
 	if next.k=="weapon":
 		if old!=null: order[slot(old)]=h.inv.back()
 		order[next.rank]=h.weapon
 	h.combo=0
 	h.fired=false
-	current=g._weapon_def().spr
+	current=now(g)
 	direction=step
 	progress=0
 	g._sfx("gear",null,0)
@@ -97,7 +97,7 @@ func update(g,dt:float):
 	name_time=maxf(0,name_time-dt)
 	if progress<1:
 		progress=minf(1,progress+dt/DURATION)
-		if current!=g._weapon_def().spr:
+		if current!=now(g):
 			progress=1
 			pending=0
 	if not available(g): pending=0
@@ -105,6 +105,9 @@ func update(g,dt:float):
 		var step:=signi(pending)
 		pending-=step
 		cycle(g,step)
+
+func now(g) -> String:
+	return g.Tiers.spr(g,g.hero.weapon.id) if g._stolen_active() else String(g._weapon_def().spr)
 
 # Внешняя рамка неподвижна. Значки идут по дуге с уменьшением у края.
 func icon(c,id:String,t:float):
@@ -142,18 +145,18 @@ func draw(g,c,mouse:Vector2):
 	var bare:bool=g.houses.bare()
 	if bare:
 		pass          # в бане без оружия
-	elif progress<1 and current==wd.spr:
+	elif progress<1 and current==now(g):
 		var u:=smoothstep(0,1,progress)
 		icon(c,previous,direction*u)
 		icon(c,current,direction*(u-1))
 	else:
-		icon(c,wd.spr,0)
+		icon(c,now(g),0)
 	var f:=ThemeDB.fallback_font
 	var text:="у банщика" if bare else ""
 	c.draw_string(f,CENTER+Vector2(-55,74),text,HORIZONTAL_ALIGNMENT_CENTER,112,14,INK)
 	c.draw_string(f,CENTER+Vector2(-56,73),text,HORIZONTAL_ALIGNMENT_CENTER,112,14,GOLD)
-	if hover or (name_time>0 and current==wd.spr):
+	if hover or (name_time>0 and current==now(g)):
 		var at:=CENTER-Vector2(255,0)
-		var title:String=("%d · "%number if name_time>0 and current==wd.spr and number<=9 else "")+wd.name
+		var title:String=("%d · "%number if name_time>0 and current==now(g) and number<=9 else "")+wd.name
 		c.draw_string(f,at+Vector2(1,1),title,HORIZONTAL_ALIGNMENT_RIGHT,186,15,INK)
 		c.draw_string(f,at,title,HORIZONTAL_ALIGNMENT_RIGHT,186,15,Color("ffedc5"))

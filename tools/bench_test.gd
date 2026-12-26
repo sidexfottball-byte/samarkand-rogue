@@ -131,7 +131,7 @@ static func run(g) -> String:
 	B.grid = ["un", "", "piyoz", "", "gosht", "", "piyoz", "", ""]
 	ok.call("манты", B.made(g).get("key", "") == "manty")
 	for i in g.pause.room(g):
-		g.hero.inv.append({"k": "food", "id": "non"})
+		g.hero.inv.append({"k": "weapon", "id": "wood_axe", "dur": 5, "max": 5, "src": ""})
 	ok.call("сумка полна", not B.take(g) and g.den.cook.is_empty() and "сумке" in B.note, B.note)
 	g.hero.inv = []
 	ok.call("варит", B.take(g) and g.den.cook.get("rec", "") == "manty" and g.pause.open == "")

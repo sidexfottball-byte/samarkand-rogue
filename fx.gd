@@ -452,7 +452,7 @@ func perish(g, kind: String, at: Vector2) -> void:
 # ---------- вор ----------
 
 const WAY := {"spear": "pierce", "crossbow": "pierce", "bow": "pierce", "halberd": "axe", "axe": "axe", "my_axe": "axe", "mace": "blunt", "warhammer": "blunt", "shield": "shield", "sickle": "hook",
-	"flail": "blunt", "kisten": "blunt", "staff": "blunt", "kard": "pierce", "chekan": "pierce",
+	"flail": "blunt", "kisten": "blunt", "staff": "blunt", "kard": "pierce", "chekan": "pierce", "throwing": "pierce", "knife": "pierce", "dart": "pierce",
 	"arrow": "pierce", "bolt": "pierce", "stone": "stone", "ball": "ball"}
 
 
@@ -528,6 +528,8 @@ func block(at: Vector2, a: float) -> void:
 
 # чужой удар: выпад копья или взмах
 func jab(g, e, reach: float) -> void:
+	if g.FoeArms.jab(g, e):
+		return
 	var d: Vector2 = e.atk_dir
 	if not g._in_view(e.pos) or d.is_zero_approx():
 		return
@@ -590,7 +592,7 @@ func wall(g, p: Dictionary) -> void:
 			g.juice.chips(at, 6, [Color("b1a696"), Color("87796d")], -d, 0.7, 2.0)
 			g.juice.sparks(at, (-d).angle(), 8, Color("ffc36a"), 0.8)
 			puff(at, -d * 60.0, 0.55, _dusty(g, at), false)
-		"arrow":
+		"arrow", "knife", "dart":
 			g.juice.sparks(at, (-d).angle(), 5, Color("ffe6a8"), 0.6)
 			puff(at, -d * 40.0, 0.4, _dusty(g, at), false)
 

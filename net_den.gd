@@ -7,7 +7,7 @@ const SENTENCE := 90.0         # столько секунд сидят вдво
 const HAUL := 4.0              # столько тянут верёвку
 const REACH := 110.0
 const PIT := Vector2(10.5, 17.0)      # решётка над ямой: темница во дворце
-const MINE := ["exit", "kit", "upgrade", "rug", "trunk", "lessons", "cloth", "table", "mirror"]     # чем в чужом логове пользуется друг
+const MINE := ["exit", "kit", "upgrade", "rug", "lessons", "cloth", "table", "mirror"]     # чем в чужом логове пользуется друг
 const CARRIED := ["coins", "purse0", "bag", "inv", "weapon", "holster", "furn", "found", "new_clothes", "letters"]
 enum Ask {PUT, TAKE, UP, KIT, CLOTH, FURN, BLADE, CLOTHES, PURSE, FOOD}
 
@@ -296,8 +296,8 @@ func objects(g, out: Array, home := true) -> void:
 			o["fail"] = "Здесь решает хозяин"
 			for k in ["alt", "sell", "sell_price", "sale_item", "cover", "price", "keep"]:
 				o.erase(k)
-		elif kind == "upgrade" and int(o["stars"]) > 0:
-			o["act"] = func(): return _learn(g, g.UPGRADES.map(func(u): return u["id"]).find(o["id"]), int(o["stars"]))
+		elif kind == "upgrade":
+			continue              # древо само спросит хозяина (skills.gd learn)
 		elif kind == "kit" and int(o["price"]) >= 0:
 			o["act"] = func(): return _buy(g, Ask.KIT, g.KIT_ORDER.find(o["id"]), int(o["price"]))
 		elif kind == "cloth":

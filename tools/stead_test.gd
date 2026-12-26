@@ -199,10 +199,12 @@ static func run(g) -> String:
 	ok.call("купил оружие", wish in g.kits_own and g.kit == wish and h.coins == money - int(o["price"]), [h.coins, money])
 	ok.call("стойка с одеждой", by.call("armor", Vector2(0, 14)).get("kind", "") == "cloth")
 	g.Talents.points = 1
-	g.den.craft_pick = g.UPGRADES.map(func(u): return u["id"]).find("hp")
 	o = by.call("master", Vector2(0, 14))
 	var life: int = h.max_hp
 	press.call("interact")
+	ok.call("стол мастера открыл древо", g.pause.open == "tree")
+	g.Skills.frame(g, g.Skills.spot(g.Skills.of("hp")), true, 0.1)
+	g.pause.open = ""
 	ok.call("стол мастера дал сердце сразу", o.get("kind", "") == "upgrade" and g._up("hp") == 1 and h.max_hp == life + 1, [o.get("kind", ""), h.max_hp, life])
 	var dawn: int = g.day_n
 	var was: bool = g._clock_is_day()

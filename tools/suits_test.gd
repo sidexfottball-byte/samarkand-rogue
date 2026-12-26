@@ -166,12 +166,12 @@ static func run(game) -> String:
 	_wear("pocket")
 	h.inv = []
 	for k in 20:
-		g.pause.store_food(g, "non", false)
+		g.pause.store_weapon(g, {"k": "weapon", "id": "wood_axe", "dur": 5, "max": 5, "src": ""})
 	_ok("карманы", h.inv.size() == 15, h.inv.size())
 	_wear("")
 	h.inv = []
 	for k in 20:
-		g.pause.store_food(g, "non", false)
+		g.pause.store_weapon(g, {"k": "weapon", "id": "wood_axe", "dur": 5, "max": 5, "src": ""})
 	_ok("без карманов", h.inv.size() == 10, h.inv.size())
 	h.inv = []
 	# с прилавка: сразу на плечи, продавец может вырвать, дома становится своей

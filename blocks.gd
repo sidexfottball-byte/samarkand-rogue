@@ -4,10 +4,13 @@ extends RefCounted
 const F := preload("res://fine.gd")
 const Stead := preload("res://stead_art.gd")
 const LandArt := preload("res://land_art.gd")
+const Furnish := preload("res://furnish.gd")       # мебель логова: свой список и свои картинки
 const K := 1.5
 const TALL := 44            # высота стены на картинке
 # cost — что уходит со склада; hp — сколько ударов выдержит; solid — не пройти; dark — не видно насквозь; low — ниже пояса
-const LIST := {
+static var LIST: Dictionary = BASE.merged(Furnish.LIST)
+static var FLOORS: Dictionary = BASE_FLOORS.merged(Furnish.FLOORS)
+const BASE := {
 	"fence": {"name": "Плетень", "cost": {"wood": 1}, "hp": 1, "solid": true, "low": true},
 	"clay_wall": {"name": "Глиняная стена", "cost": {"clay": 2}, "hp": 2, "solid": true, "dark": true, "wall": true},
 	"wood_wall": {"name": "Дощатая стена", "cost": {"wood": 2}, "hp": 2, "solid": true, "dark": true, "wall": true},
@@ -55,13 +58,14 @@ const LIST := {
 	"divan_blue": {"name": "Бирюзовый диван", "cost": {"coins": 45}, "hp": 2, "solid": true, "low": true},
 	"plant": {"name": "Цветок", "cost": {"coins": 15}, "hp": 1, "solid": true, "low": true},
 	"lantern": {"name": "Напольный фонарь", "cost": {"coins": 20}, "hp": 1, "solid": true, "low": true},
+	"annex": {"name": "Своя комната", "cost": {}, "hp": 1},
 	"cushion": {"name": "Подушка", "cost": {"coins": 10}, "hp": 1, "low": true},
 	"urn": {"name": "Кувшин", "cost": {"coins": 25}, "hp": 1, "solid": true, "low": true},
 	"bench": {"name": "Топчан", "cost": {"wood": 2}, "hp": 1, "solid": true, "low": true},
 	"tree": {"name": "Тутовник", "cost": {"coins": 8}, "hp": 3, "solid": true},
 	"pot": {"name": "Цветок в горшке", "cost": {"clay": 1}, "hp": 1, "solid": true, "low": true},
 }
-const FLOORS := {
+const BASE_FLOORS := {
 	"planks": {"name": "Дощатый пол", "cost": {"wood": 1}},
 	"tiles": {"name": "Кирпичный пол", "cost": {"brick": 1}},
 	"rug": {"name": "Ковёр", "cost": {"coins": 6}},
@@ -167,9 +171,28 @@ static func spr(c: CanvasItem, name: String, foot: Vector2, mod := Color.WHITE, 
 	c.draw_texture_rect(t, Rect2((foot - Vector2(s.x * 0.5, s.y)).round(), s), false, mod)
 
 
+# своя комната: пустой прямоугольник в глине и кирка
+static func _annex() -> Image:
+	var i := Image.create(44, 34, false, Image.FORMAT_RGBA8)
+	i.fill(Color("5a3a2a"))
+	for n in 40:
+		i.fill_rect(Rect2i(hash(n * 7) % 42, hash(n * 13 + 1) % 32, 2, 1), Color("74503a"))
+	i.fill_rect(Rect2i(6, 6, 32, 22), Color("2a1a16"))
+	i.fill_rect(Rect2i(8, 9, 28, 17), Color("a8703e"))
+	for y in [13, 18, 23]:
+		i.fill_rect(Rect2i(8, y, 28, 1), Color("7e5029"))
+	for q: Vector2i in [Vector2i(3, 3), Vector2i(35, 3), Vector2i(3, 25), Vector2i(35, 25)]:
+		i.fill_rect(Rect2i(q, Vector2i(6, 6)), Color("ffe08a"))
+		i.fill_rect(Rect2i(q + Vector2i(1, 1), Vector2i(4, 4)), Color("2a1a16"))
+	return i
+
+
 static func _make(name: String) -> Image:
 	var bits := name.split(":")
+	if Furnish.LIST.get(bits[0], {}).has("rug"):
+		return Furnish.Art.carpet(bits[0], Vector2i(int(Furnish.LIST[bits[0]]["rug"][0]) * 32 - 12, int(Furnish.LIST[bits[0]]["rug"][1]) * 32 - 8)).get_image()
 	match bits[0]:
+		"annex": return _annex()
 		"raw": return _raw()
 		"shell": return _shell()
 		"cap": return _cap(bits[1])
@@ -351,6 +374,10 @@ static func _roof() -> Image:
 static func _floor(kind: String) -> Image:
 	var i := F.blank(32, 32)
 	match kind:
+		"marble", "mosaic":
+			return Furnish.Art.floor_tile(kind)
+		"rug", "rug_b", "rug_g", "rug_s":
+			return Furnish.Art.rug_tile(kind, 15).get_image()
 		"planks":
 			for k in 4:
 				var t := F.tone(F.WOOD, [0.06, -0.03, 0.02, -0.07][k])
@@ -389,6 +416,8 @@ static func _rubble() -> Image:
 
 static func _thing(kind: String) -> Image:
 	var made := Stead.thing(kind)
+	if made == null:
+		made = Furnish.Art.thing(kind)
 	if made != null:
 		return made
 	match kind:

@@ -181,12 +181,54 @@ def claws(m):
     for k, y in enumerate((-4.6, -1.6, 1.6, 4.6)):
         t = np.linspace(0, 1, 9); m.tube([v3(2.6 + 11.6 * q - (.9 if k in (0, 3) else 0) * q, y + 2.2 * sin(q * 2.4), .4) for q in t], [1.35 * (1 - q) ** .6 + .06 for q in t], np.array([rgb("6f8298") * (1 - q) + white * q for q in t]), IRON, side=v3(0, 1, 0), n=7)
         m.ball(v3(2.2, y, 1.4), (.7, .7, .6), jade, GEM, n=5)
+# ---- 26.12: новое оружие (arms.gd). Чакра, нож, горшок и дротик летят сами, в руке лежат те же картинки
+def prong(m, x0, y0, x1, y1, w, n=10):
+    """прямой клинок между двумя точками: язык Зульфикара, лезвие метательного ножа"""
+    a, b = v3(x0, y0, 0), v3(x1, y1, 0); u = v3(-(y1 - y0), x1 - x0, 0); u /= np.linalg.norm(u); P = []; C = []
+    for i in range(n):
+        t = i / (n - 1); h = w * (1 - t ** 2.4) + .05; c = a + (b - a) * t
+        P.append([c + u * h, c + v3(0, 0, 1.1 * (1 - t * .7)), c - u * h, c - v3(0, 0, 1.1 * (1 - t * .7))]); C.append([white, steel, white, dark])
+    m.grid(np.array(P), np.array(C), IRON)
+def zulfikar(m):
+    hilt(m, -6.4, 5.6, 1.7, rgb("2a5a46")); ring(m, -.4, 2.2); guard(m, 6.6, 5.0); m.ball(v3(6.6, 0, 1), (1.5, 1.5, 1.1), red, GEM, n=8)
+    n = 18; P = []; C = []
+    for i in range(n):
+        t = i / (n - 1); x = 7.4 + 20.6 * t; y = 2.4 * t ** 2; h = 2.7 + 1.0 * t; c = v3(x, y, 0)
+        P.append([c + v3(0, h, 0), c + v3(0, h * .3, 1.1), c - v3(0, h * .3, -1.1), c - v3(0, h, 0), c - v3(0, h * .3, 1.1), c + v3(0, h * .3, -1.1)])
+        C.append([white, GOLD if i % 3 == 1 and 1 < i < n - 2 else steel, steel * .86, white, dark, steel])
+    m.grid(np.array(P), np.array(C), IRON); prong(m, 26.6, 4.6, 40, 9.6, 1.9); prong(m, 26.6, .4, 40, -2.4, 1.9); m.ball(v3(27.6, 2.3, .9), (1.1, 1.1, .8), GOLD, GEM, n=7)
+def chakra(m):
+    a = np.linspace(0, 2 * pi, 49); P = []; C = []
+    for i, u in enumerate(a):
+        d = v3(cos(u), sin(u), 0); c = v3(8.6, 0, 0); gold = i % 6 == 3
+        P.append([c + d * 9.6, c + d * 7.9 + v3(0, 0, .9), c + d * 6.2, c + d * 7.9 - v3(0, 0, .9)]); C.append([white, GOLD if gold else steel, rgb("b98a3a"), dark])
+    m.grid(np.array(P), np.array(C), IRON)
+    for k in range(4): u = k * pi / 2 + .4; m.ball(v3(8.6 + 7.6 * cos(u), 7.6 * sin(u), 1.0), (1.0, 1.0, .7), teal if k % 2 else red, GEM, n=6)
+def throwing(m):
+    rod(m, -5, 3, [1.0, 1.3, 1.2], dark, IRON); ring(m, -5.4, 1.7, steel, w=.7); m.tube([v3(-5.8, 0, 0), v3(-8.2, -1.4, 0), v3(-10.6, -.6, 0)], [.9, 1.2, .3], red, CLOTH_, n=7); prong(m, 3, 0, 15.6, 0, 2.2)
+def fire_pot(m):
+    t = np.linspace(.12, pi - .1, 12); a = np.linspace(0, 2 * pi, 28); c = v3(7.0, 0, 0); clay, band = rgb("b8623a"), rgb("e8c88a")
+    m.grid(np.array([[c + v3(-7.2 * cos(q), 6.4 * sin(q) * cos(u), 6.4 * sin(q) * sin(u)) for u in a] for q in t]), np.array([[band if i in (5, 7) else (teal if i == 6 else clay) for _ in a] for i in range(12)]), HANDLE)
+    rod(m, 12.6, 16, [2.6, 2.4, 3.0], rgb("8a4428"), HANDLE); m.tube([v3(15.6, 0, 0), v3(18.2, .8, 0), v3(20, -.2, 0)], [1.2, .9, .7], rgb("efe2c0"), CLOTH_, n=7); m.ball(v3(20.6, 0, 0), (1.9, 1.5, 1.5), rgb("ff9a3a"), 15, n=8); m.ball(v3(21.8, 0, .4), (1.2, .8, .8), rgb("fff0a0"), 15, n=6)
+def blowpipe(m):
+    rod(m, -5, 31, [1.35, 1.25, 1.5], rgb("c8a05a"), WOOD)
+    for x in (1.5, 9.5, 17.5, 25): ring(m, x, 1.75, rgb("8a6432"), w=.5)
+    braid(m, 3, 7.4, 1.75, red, rgb("7a2230"), 1.1); ring(m, -5, 1.9); ring(m, 31, 2.0); m.tube([v3(20, -.8, .4), v3(19.2, -3.6, .5), v3(20, -6, .2)], [1.0, 1.2, .3], teal, CLOTH_, n=8)
+def war_fan(m):
+    n = 5; rib = np.linspace(-1.12, 1.12, n * 2 + 1); P = []; C = []                # раскрытый веер: складки, по краю стальные перья
+    for i, u in enumerate(rib):
+        d = v3(cos(u), sin(u), 0); z = v3(0, 0, .8 if i % 2 else -.5)
+        P.append([d * 5.0 + z, d * 10.5 + z, d * 12.0 + z, d * 14.4 + z, d * 16.2 + z * .4]); C.append([rgb("7a2230"), red, GOLD, teal, white])
+    P = np.array(P); m.grid(P, np.array(C), CLOTH_); m.grid(P[::-1] - v3(0, 0, .5), np.array(C)[::-1], CLOTH_)
+    for i in range(n + 1):
+        u = rib[i * 2]; d = v3(cos(u), sin(u), 0); m.tube([d * 1.0, d * 9 + v3(0, 0, .4), d * 17.4], [.6, .55, .25], steel, IRON, n=6)
+    m.ball(v3(0, 0, .6), (1.8, 1.8, 1.4), GOLD, BRASS, n=8); m.tube([v3(-1, 0, 0), v3(-3.6, -1.6, 0), v3(-6, -1.2, 0)], [.8, 1.1, .3], red, CLOTH_, n=7)
 ICON = {"whip": whip_icon, "flail": flail_icon, "kisten": kisten_icon}      # в сумке и на прилавке вещь лежит целиком
 
 # размер прежней картинки, под него снимается значок
 ARMS = {"dagger": (24, 10), "pchak": (30, 12), "sword": (50, 18), "shamshir": (50, 18), "spear": (66, 10), "mace": (36, 14), "axe": (36, 18), "bow": (16, 40), "crossbow": (52, 46), "matchlock": (52, 18), "scatter": (36, 26),
     "halberd": (78, 30), "warhammer": (52, 30), "sickle": (46, 30), "sling": (34, 14), "shield": (28, 28), "bl_pchak": (36, 14), "bl_sabre": (50, 18), "bl_star": (54, 16),
-    "whip": (44, 22), "flail": (62, 18), "flail_bar": (22, 12), "kisten": (54, 20), "kisten_ball": (20, 20), "twin": (34, 14), "kard": (48, 12), "staff": (66, 16), "chekan": (46, 32), "claws": (24, 22)}
+    "whip": (44, 22), "flail": (62, 18), "flail_bar": (22, 12), "kisten": (54, 20), "kisten_ball": (20, 20), "twin": (34, 14), "kard": (48, 12), "staff": (66, 16), "chekan": (46, 32), "claws": (24, 22), "zulfikar": (58, 22), "chakra": (24, 24), "throwing": (30, 10), "fire_pot": (34, 18), "blowpipe": (48, 12), "war_fan": (30, 34)}
 SMALL = .76
 Q = np.stack([v3(1, 0, 0), R.UP, R.VIEW])                               # плоскость картинки в мире
 os.makedirs(os.path.join(folder, "icons"), exist_ok=True)

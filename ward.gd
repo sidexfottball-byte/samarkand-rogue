@@ -13,7 +13,7 @@ const JUST := 0.18             # столько после нажатия уда
 const AGAIN := 0.35            # частыми нажатиями чистый отбив не поймать
 const BROKEN := 1.4
 const REVENGE := 0.9
-const COST := {"shield": 0.12, "staff": 0.2, "halberd": 0.2, "spear": 0.22, "my_spear": 0.22, "warhammer": 0.22, "bow": 0.45, "crossbow": 0.4, "matchlock": 0.4, "scatter": 0.4, "sling": 0.5, "whip": 0.45, "fist": 0.5}
+const COST := {"shield": 0.12, "staff": 0.2, "halberd": 0.2, "spear": 0.22, "my_spear": 0.22, "warhammer": 0.22, "bow": 0.45, "crossbow": 0.4, "matchlock": 0.4, "scatter": 0.4, "sling": 0.5, "whip": 0.45, "zulfikar": 0.14, "war_fan": 0.16, "chakra": 0.3, "throwing": 0.45, "fire_pot": 0.5, "blowpipe": 0.45, "fist": 0.5}
 # как держит: [угол сбоку, угол лицом к нам и спиной, где ладонь на древке]. Меньше нуля — остриё вверх
 const HOLD := {
 	"spear": [-1.2, -0.42, 17.0], "my_spear": [-1.2, -0.42, 17.0], "staff": [-1.2, -0.36, 15.0], "halberd": [-1.15, -0.42, 12.0], "warhammer": [-1.15, -0.5, 8.0],
@@ -28,7 +28,7 @@ static func weapon(g) -> String:
 
 
 static func cost(g) -> float:
-	return float(COST.get(weapon(g), 0.25))
+	return float(COST.get(weapon(g), 0.25)) * (1.0 - 0.2 * g._up("guard"))
 
 
 # руки свободны и можно закрыться
@@ -162,7 +162,7 @@ static func meet(g, dmg: int, from: Vector2) -> int:
 	var big: bool = foe != null and (foe.job.get("big", false) or foe.job.has("bossy"))
 	h.inv_t = maxf(h.inv_t, 0.22)
 	h.ward_jolt = 0.16
-	if h.ward_t <= JUST:
+	if h.ward_t <= JUST + 0.05 * g._up("just"):
 		h.ward_rev = REVENGE
 		h.inv_t = maxf(h.inv_t, 0.3)
 		h.ward = minf(1.0, h.ward + 0.2)

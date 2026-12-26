@@ -249,6 +249,7 @@ func free_tiles(at: Vector2, r: int) -> void:
 func fill(g) -> void:
 	was_day = g._clock_is_day()
 	day = g.day_n
+	g.Spent.sweep(g)
 	for c in cells:
 		_fill_cell(g, c)
 	_join(g)
@@ -302,7 +303,9 @@ func _fill_cell(g, c: Dictionary) -> void:
 		p["cell"] = c["n"]
 		next_id += 1
 	g.net.world.stamp(g, g.props, c["id"], c["day"])
+	g.FoeArms.deal(g.enemies, c["id"])
 	g.net.men.stamp(g, g.enemies, c["id"], c["day"])
+	g.Spent.fill(g, self, c)
 
 
 # собрать общие списки из кусков

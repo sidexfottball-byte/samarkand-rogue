@@ -7,7 +7,7 @@ const STAND := 3.4          # секунд на ногах
 const SEATED := 6.6         # за столом
 const FPS := 9.0
 const FRAMES := 10
-const QUICK := 8.0          # столько держится подсказка «J съесть»
+const QUICK := 8.0          # столько держится подсказка «X съесть»
 const NAMES := {"Лепёшка": "non", "Лепёшка погонщика": "non", "Виноград": "grapes", "Дыня": "melon", "Плов": "plov"}
 const TABLE := ["plov", "manty", "lagman", "shashlik"]      # что стоит у гостей чайханы
 const AWAY := [8.0, 5.0]    # гости за столом: круг и когда отвернутся
@@ -54,6 +54,7 @@ static func stop(g) -> void:
 
 
 static func tick(g, dt: float) -> void:
+	auto(g, dt)
 	if not quick.is_empty():
 		quick["t"] -= dt
 		if quick["t"] <= 0.0 or not quick["it"] in g.hero.inv:
@@ -269,7 +270,26 @@ static func fresh(g, it: Dictionary) -> void:
 	quick = {"it": it, "t": QUICK}
 
 
-# J: съесть только что взятое, а нет его, так лучшее из сумки
+# еда из ячейки «Еда»: проголодался, рядом не гонятся — ест сам (27.12)
+const PECKISH := 55.0
+static var wait := 0.0
+
+
+static func auto(g, dt: float) -> void:
+	wait -= dt
+	if wait > 0.0 or g.hunger > PECKISH or on():
+		return
+	wait = 1.0
+	var h = g.hero
+	if h.trade != null or g.Talk.on != null or not h.inv.any(func(it): return it["k"] == "food" and it.get("pin", false) and not it.get("bad", false)):
+		return
+	if g.Bosses.on(g) or g.enemies.any(func(e): return e.state == "chase" and not e.dead and not e.gone and not e.far):
+		return
+	quick = {}
+	bite(g)
+
+
+# X: съесть только что взятое, а нет его, так лучшее из сумки
 static func bite(g) -> bool:
 	var h = g.hero
 	if on() or h.dead or h.faint_t > 0.0 or h.hide != null or h.steal != null or h.pick != null or h.atk_t > 0.0 or h.roll_t > 0.0 or g.Bath.on and g.Bath.soak >= 0.0:
@@ -302,7 +322,7 @@ static func bite(g) -> bool:
 	return true
 
 
-# поднос: E забрал в сумку, J съел на месте
+# поднос: E забрал в сумку, X съел на месте
 static func grab(g, p: Dictionary) -> void:
 	var id: String = p["meal"]
 	var h = g.hero
@@ -357,7 +377,7 @@ static func at_home(g, c: CanvasItem, at: Vector2, low: bool, view: float, id: S
 
 
 static func label(p: Dictionary) -> String:
-	return ("" if p.get("guests", false) else "Унести: ") + "%s    J  съесть здесь" % p["label"]
+	return ("" if p.get("guests", false) else "Унести: ") + "%s    X  съесть здесь" % p["label"]
 
 
 # ---------- люди ----------
@@ -418,4 +438,4 @@ static func away(g, seat: Vector2) -> bool:
 static func hint(g) -> String:
 	if quick.is_empty() or on() or g.hero.trade != null or g.Talk.on != null:
 		return ""
-	return "J  съесть: %s" % g.GOODS[quick["it"]["id"]]["name"]
+	return "X  съесть: %s" % g.GOODS[quick["it"]["id"]]["name"]

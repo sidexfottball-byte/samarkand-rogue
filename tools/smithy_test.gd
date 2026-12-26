@@ -71,12 +71,12 @@ static func run(g) -> String:
 	_ok("lost", S.iron == 9 and S.bag == 0, S.iron)
 	S.bag = 2
 	S.come_home(g, "win")
-	_ok("brought", S.iron == 11, S.iron)
+	_ok("brought", S.iron == 9 and S.bag == 2 and g.Yard.have(g, "iron") == 11, S.iron)      # в сумке, пока сам не положит в сундук
 	# сохранение и старые сохранения без кузницы
 	g._save()
 	S.restore({})
 	g._load_save()
-	_ok("saved", S.iron == 11 and S.plan and "my_pchak" in g.kits_own, [S.iron, g.kits_own])
+	_ok("saved", g.Yard.have(g, "iron") == 11 and S.plan and "my_pchak" in g.kits_own, [S.iron, g.kits_own])
 	S.restore(null)
 	_ok("old_save", S.iron == 0 and not S.plan)
 	return "smithy ok=%s bad=%s" % [bad.is_empty(), str(bad)]

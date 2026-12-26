@@ -2,7 +2,7 @@ extends RefCounted
 # Красота боя, общая для всех драк: золотой след за клинком, искры, замедление на сильном ударе, туман по полу
 # и выход босса крупным планом. На урон не влияет. Вдвоём время не замедляем: у друга оно своё.
 const Opt := preload("res://options.gd")
-const FAR := ["bow", "gun", "scatter", "crossbow", "sling"]
+const FAR := ["bow", "gun", "scatter", "crossbow", "sling", "disc", "knives", "pot", "pipe"]
 
 static var slow_t := 0.0             # сколько ещё тянуть время, в настоящих секундах
 static var slow_k := 1.0

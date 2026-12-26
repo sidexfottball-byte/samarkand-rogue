@@ -23,7 +23,7 @@ const SELLERS := [
 	["alley", 41.4, 12.4, {"name": "Сабельник Искандар", "style": "merchant", "goods": ["sabre", "spear", "axe"]}],
 ]
 # третья вещь у двух оружейников каждый день новая (feats.gd)
-const FRESH := ["whip", "kard", "staff", "twin", "kisten", "claws", "flail", "chekan"]
+const FRESH := ["chakra", "throwing", "zulfikar", "blowpipe", "war_fan", "fire_pot", "whip", "kard", "staff", "twin", "kisten", "claws", "flail", "chekan"]
 const GEMS := [["Рубин", 52], ["Нитка жемчуга", 44], ["Бирюзовый перстень", 38]]
 # загон, выход, круг по площади вокруг фонтана, обратно в загон
 const RUN := [Vector2(24.0, 47.4), Vector2(23.6, 44.0), Vector2(23.6, 38.8), Vector2(24.8, 34.0), Vector2(24.8, 29.4), Vector2(29.0, 28.8), Vector2(39.0, 28.8), Vector2(43.4, 30.0),
@@ -202,10 +202,7 @@ static func stampede(g, p: Dictionary) -> void:
 
 # арба: монеты и краденые ценности сразу уходят домой, арбакеш берёт десятую часть
 static func worth(g) -> int:
-	var n: int = g.hero.coins
-	for it in g.hero.bag:
-		n += int(g.GOODS[it["id"]].get("value", 0))
-	return n
+	return g.hero.coins + g._bag_value()
 
 
 static func send(g, p: Dictionary) -> void:
@@ -213,9 +210,11 @@ static func send(g, p: Dictionary) -> void:
 	if n < 10:
 		g._float("Везти нечего", p["pos"] + Vector2(-50, -100), Color("c9b9a0"))
 		return
-	var home := n - int(ceilf(n * FEE))
+	# вещи едут как есть: в лавку или домой, ждать её. За дорогу берут монетами
+	var home := maxi(0, g.hero.coins - int(ceilf(n * FEE)))
 	g.hero.coins = 0
-	g.hero.bag = g.hero.bag.filter(func(it): return int(g.GOODS[it["id"]].get("value", 0)) == 0)
+	g.Yard.Market.home(g)
+	g.scribe_news = ""
 	if g.net.den.on(g):
 		g.own_purse += home
 	else:

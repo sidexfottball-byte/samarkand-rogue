@@ -123,7 +123,7 @@ static func _bare(p: Dictionary) -> void:
 
 static func _dig(g, p: Dictionary) -> void:
 	var d: Dictionary = KIND[p["node"]]
-	if Yard.load_n() + int(g.smithy.bag) >= Yard.cap(g):
+	if Yard.free_for(g, d["res"]) <= 0:
 		g._float("Больше не унести: %d" % Yard.cap(g), g.hero.pos + Vector2(-60, -110), Color("ffb07a"))
 		return
 	p["hits"] -= 1
@@ -319,12 +319,9 @@ static func _help(g, d: Dictionary) -> void:
 	Talk.open(g, null, "Хозяин дома", "elder", "Ночью разбили дверь и стену. Чинить ещё %s." % g._days(maxi(1, left)), [
 		{"t": "Возьми мой материал", "sub": "4 доски, 4 кирпича", "act": func():
 			for r in need:
-				if int(Yard.bag.get(r, 0)) + Yard.have(g, r) < int(need[r]):
+				if Yard.have(g, r) < int(need[r]):
 					return "Спасибо, но тут и половины нет."
-			for r in need:
-				var from: int = mini(int(Yard.bag.get(r, 0)), int(need[r]))
-				Yard.bag[r] = int(Yard.bag.get(r, 0)) - from
-				Yard.spend(g, {r: int(need[r]) - from})
+			Yard.spend(g, need)
 			ruins.erase(d["id"])
 			d["kind"] = d["was"]
 			g.houses.trust[d["cell"]] = mini(5, int(g.houses.trust.get(d["cell"], 0)) + 2)
@@ -542,7 +539,7 @@ static func draw_over(g, c: CanvasItem) -> void:
 
 # ---------- скупщик в логове: продаёт материал, отмычки и наводки, сам больше не покупает ----------
 
-const WARES := [["wood", 5, 14, "5 досок"], ["clay", 5, 9, "5 корзин глины"], ["brick", 5, 18, "5 кирпичей"], ["stone", 5, 22, "5 камней"], ["iron", 2, 26, "2 слитка железа"], ["pick", 3, 20, "3 тонкие отмычки"], ["tip", 1, 25, "наводку на богатый дом"]]
+const WARES := [["wood", 5, 14, "5 досок"], ["clay", 5, 9, "5 корзин глины"], ["brick", 5, 18, "5 кирпичей"], ["stone", 5, 22, "5 камней"], ["iron", 2, 26, "2 слитка железа"], ["pick", 3, 30, "3 отмычки"], ["tip", 1, 25, "наводку на богатый дом"]]
 static var ware := 0
 
 

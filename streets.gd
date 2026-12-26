@@ -344,10 +344,10 @@ func street(g,dt: float) -> bool:
 			update_hint(g,"",dt)
 		return true
 	event_time -= dt
-	var x: bool = g.inp.get("mask", false) or g._jp(KEY_X)      # клавишу уже прочёл _poll_input
+	var x: bool = g.inp.get("bite", false) or g.inp.get("mask", false)      # клавишу уже прочёл _poll_input
 	var z: bool = g.inp.get("sochki", false) or g._jp(KEY_Z)
 	var h = g.hero
-	if h.hide != null or h.trade != null or h.sell != null or h.steal != null or h.pick != null or h.faint_t > 0 or h.roll_t > 0 or h.cover_t > 0 or g.hero_drag != null or h.atk_t > 0 or h.dead:
+	if h.hide != null or h.trade != null or h.steal != null or h.pick != null or h.faint_t > 0 or h.roll_t > 0 or h.cover_t > 0 or g.hero_drag != null or h.atk_t > 0 or h.dead:
 		update_hint(g,"",dt)
 		return false
 	if not access_target(h.pos).is_empty() and g._interact_target(true).get("type","") == "house_access":
@@ -356,7 +356,7 @@ func street(g,dt: float) -> bool:
 		update_hint(g,"",dt)
 	if event_time > 0 and h.pos.distance_to(event_pos) < 80 and (x or z):
 		resolve_event(g,x)
-		for k in ["mask","sochki"]:      # клавиша уже ответила путнику
+		for k in ["mask","sochki","bite"]:      # клавиша уже ответила путнику
 			g.inp[k]=false
 		return false
 	return false
@@ -530,7 +530,10 @@ func tick_room(g,dt: float) -> void:
 	if tick_lock(g,dt):
 		return
 	if pos.distance_to(chest()) < 76 and not taken[index] and g.inp.interact:
-		lock = {"cur":0,"pins":3,"pos":0.0,"dir":1.0,"zone":randf_range(0.35,0.7),"fails":0,"flash":0.0}
+		if not g.Picks.ready(g):
+			message("Нет отмычек. Скуй на наковальне или купи.")
+			return
+		lock = {"cur":0,"pins":g.Picks.pins(g,3),"pos":0.0,"dir":1.0,"zone":randf_range(0.35,0.7),"fails":0,"flash":0.0}
 		return
 	if pos.distance_to(table_pos)<85 and g.inp.interact and not searched[index]:
 		searched[index] = true
@@ -555,7 +558,7 @@ func tick_lock(g,dt: float) -> bool:
 	lock.flash = maxf(0.0,lock.flash-dt)
 	progress = 0.01      # поза взлома
 	if g.inp.interact:
-		if absf(lock.pos-lock.zone) < 0.075+0.02*float(g._up("picks")):
+		if absf(lock.pos-lock.zone) < 0.075+g.Picks.wide(g)+0.02*float(g._up("picks")):
 			lock.cur += 1
 			lock.flash = 0.2
 			lock.zone = randf_range(0.15,0.85)
@@ -563,6 +566,7 @@ func tick_lock(g,dt: float) -> bool:
 			if lock.cur >= lock.pins:
 				lock = {}
 				progress = 0
+				g.Picks.used(g)
 				collect(g,index)
 				awake = true
 		else:
@@ -576,7 +580,8 @@ func tick_lock(g,dt: float) -> bool:
 			if lock.fails >= 3+g._up("picks"):
 				lock = {}
 				progress = 0
-				message("Отмычка сломалась.")
+				g.Picks.lose(g)
+				message("Отмычка сломалась. Осталось: %d" % g.Yard.picks)
 	return true
 
 # ---------- стража в доме ----------
@@ -786,7 +791,7 @@ func draw_inside(g,c) -> void:
 	label(c,Vector2(812,42),"Тревога!" if exposed[index] else ("Житель на ногах" if awake else "Житель спит"),16,GOLD)
 	if not lock.is_empty():
 		var bp := chest()+Vector2(-90,-120)
-		var half: float = 0.075+0.02*float(g._up("picks"))
+		var half: float = 0.075+g.Picks.wide(g)+0.02*float(g._up("picks"))
 		c.draw_rect(Rect2(bp.x-6,bp.y-6,192,36),Color(0,0,0,0.78))
 		c.draw_rect(Rect2(bp.x,bp.y+10,180,14),Color("2a2438"))
 		c.draw_rect(Rect2(bp.x+180.0*(lock.zone-half),bp.y+10,360.0*half,14),Color("49b36a"))

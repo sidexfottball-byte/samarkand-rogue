@@ -183,7 +183,7 @@ func _events(g, dt: float) -> void:
 	var h = g.hero
 	if h.atk_t > was_atk + 0.01 and not h.throwing:
 		var w: Dictionary = g._weapon_def()
-		if not w["kind"] in ["bow", "gun", "scatter", "crossbow", "sling"]:
+		if not w["kind"] in ["bow", "gun", "scatter", "crossbow", "sling", "disc", "knives", "pot", "pipe"]:
 			strike_t = h.atk_dur * 0.3
 	was_atk = h.atk_t
 	if strike_t >= 0.0:
