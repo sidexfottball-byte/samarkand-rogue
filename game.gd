@@ -13446,7 +13446,7 @@ func _run_scenarios() -> void:
 	# запасы портятся
 	pantry = [{"id": "piyoz", "day": day_n}]
 	Cellar.upto = day_n
-	day_n += int(Cellar.RAW["piyoz"] * 1.0) + 1
+	day_n += 20
 	Cellar.sync(self)
 	var spoiled17: bool = pantry.is_empty()
 	lot17["beds"][bk17[2]] = {"crop": "piyoz", "grow": 1, "dry": 0, "watered": day_n, "rot": false}
