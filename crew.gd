@@ -14,6 +14,7 @@ const EAGER := [0.85, 1.0, 1.2]      # как охотно у продавца �
 const FLOW := [1.25, 1.5, 1.8]       # во сколько раз больше людей приводит зазывала
 const HOLD := [0.4, 0.65, 0.9]       # как часто сторож не пускает ночных гостей
 const BEAT := [3.6, 2.7, 1.9]        # раз во сколько секунд сторож бьёт, если дерутся во дворе
+const CHASE := [110.0, 145.0, 185.0]  # как быстро сторож бежит за вором
 const CALLS := ["Заходи, не скупись!", "Свежий товар!", "Даром отдаём!"]
 
 
@@ -147,6 +148,15 @@ static func _watch(g, e, dt: float) -> void:
 			j["t"] = BEAT[maxi(0, lv(raid["lot"], "guard"))]
 			g.runes.strange(func(): g._hurt_enemy(foe, 1, e.pos.direction_to(foe.pos), 0.5))
 			g._sfx("hit_blunt", foe.pos, -2.0)
+		return
+	var rogue = g.Shop.Guests.runner(g)      # вор с товаром: сторож бежит наперерез
+	if rogue != null:
+		if rogue.pos.distance_to(e.pos) < 40.0:
+			e.moving = false
+			g._float("Стой!", e.pos + Vector2(-20, -110), Color("ffe08a"))
+			g.Shop.Guests.caught(g, rogue)
+		else:
+			g._follow(e, rogue.pos, CHASE[maxi(0, lv(g.Yard.here(g), "guard"))], dt)
 		return
 	if j["t"] <= 0.0:
 		j["t"] = randf_range(4.0, 8.0)

@@ -119,6 +119,8 @@ static func pic(g, it: Dictionary) -> String:
 	var s := String(it["t"]).to_lower()
 	if _names.is_empty():
 		for id in g.GOODS:
+			if g.GOODS[id]["kind"] in ["stuff", "dress"]:
+				continue
 			_names[String(g.GOODS[id]["name"]).to_lower()] = String(g.GOODS[id]["spr"])
 		for id in g.WEAPONS:
 			_names[String(g.WEAPONS[id]["name"]).to_lower()] = String(g.WEAPONS[id]["spr"])

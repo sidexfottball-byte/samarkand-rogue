@@ -201,6 +201,13 @@ static func _plain(it: Dictionary) -> Dictionary:
 static func _unware(g, x: Dictionary) -> Dictionary:
 	var d: Dictionary = g.GOODS[x["id"]]
 	match d["kind"]:
+		"stuff":
+			var pile := []
+			for k in g.Wares.count(x):
+				pile.append({"day": int(x.get("day", g.day_n))})
+			return {"k": "pouch", "id": x["id"], "list": pile, "ware": x}
+		"dress":
+			return {"k": "cloth", "id": x["id"], "list": [{"id": String(x["id"]).substr(6), "hot": bool(x.get("hot", false)), "life": float(x.get("life", -1.0))}], "ware": x}
 		"weapon":
 			var top: int = int(g.WEAPONS[d["wid"]]["max"])
 			var w: Dictionary = x.get("w", {})
@@ -234,6 +241,11 @@ static func _good(g, p: Dictionary) -> String:
 static func _ware(g, p: Dictionary, it: Dictionary) -> Dictionary:
 	if it.get("ware") is Dictionary:
 		return it["ware"].duplicate(true)
+	if p["k"] == "cloth":
+		var dress: Dictionary = Shop.ware(g, p["id"], it.get("hot", false))
+		if float(it.get("life", -1.0)) >= 0.0:
+			dress["life"] = float(it["life"])
+		return dress
 	var x: Dictionary = Shop.ware(g, _good(g, p), p["k"] == "loot" or String(it.get("src", "")).begins_with("stall:"))
 	if p["k"] == "weapon":
 		x["w"] = {"dur": it["dur"], "max": it.get("max", it["dur"]), "src": it.get("src", "")}
@@ -272,8 +284,16 @@ static func _lay(g, i: int, p: Dictionary, n: int) -> bool:
 			return false
 		var ok := false
 		while n > 0 and not p["list"].is_empty() and goods().size() < Shop.FULL:
-			goods().insert(mini(i, goods().size()), _ware(g, p, p["list"].pop_back()))
+			var x := _ware(g, p, p["list"].pop_back())
 			n -= 1
+			if p["k"] == "pouch":      # штучное лежит пачкой
+				var pack := 1
+				while pack < g.Wares.PACK and n > 0 and not p["list"].is_empty():
+					p["list"].pop_back()
+					pack += 1
+					n -= 1
+				x["n"] = pack
+			goods().insert(mini(i, goods().size()), x)
 			ok = true
 		if ok:
 			sel = mini(i, goods().size() - 1)
@@ -333,6 +353,15 @@ static func bag_at(g, list: Array) -> Dictionary:
 static func _from_bag(g, e: Dictionary, n: int) -> Dictionary:
 	if e.is_empty():
 		return {}
+	if shop and e["k"] == "cloth" and e["id"] != "uniform":
+		var suit: Dictionary = g.Wares.strip(g, e["id"]) if g.GOODS.has("cloth:" + String(e["id"])) else {}
+		if suit.is_empty():
+			say("Сначала сними с себя")
+			return {}
+		return {"k": "cloth", "id": "cloth:" + String(e["id"]), "list": [suit]}
+	if shop and e["k"] == "pouch":
+		var pack: Array = g.Wares.take(g, e["id"], mini(n, g.Wares.PACK))
+		return {"k": "pouch", "id": e["id"], "list": pack} if not pack.is_empty() else {}
 	if e["k"] == "cloth" and e["id"] == "uniform":
 		if g.Taken.fold(g):
 			var it: Dictionary = g.hero.bag.pop_back()
@@ -379,6 +408,9 @@ static func _to_bag(g, p: Dictionary, anyway := false, cell := -1, n := 999) -> 
 			n -= 1
 			ok = true
 		return ok
+	if p["k"] == "cloth":
+		g.Wares.dress(g, p["list"].pop_back())
+		return true
 	while n > 0 and not p["list"].is_empty():
 		if p["list"][-1].has("kit"):      # своё возвращается к своему, места не занимает
 			g.Peddle.back(g, p["list"].pop_back())
@@ -641,7 +673,7 @@ static func icon(g, c: CanvasItem, p: Dictionary, mid: Vector2) -> void:
 
 static func name_of(g, p: Dictionary) -> String:
 	if p["k"] == "pouch":
-		return g.Pouch.title(g, p["id"])
+		return g.Pouch.title(g, p["id"]) + (" ×%d" % p["list"].size() if shop and p["list"].size() > 1 else "")
 	return g.WEAPONS[p["id"]]["name"] if p["k"] == "weapon" else g.GOODS[p["id"]]["name"]
 
 

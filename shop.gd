@@ -14,6 +14,11 @@ const Fest := preload("res://fest.gd")
 const Strangers := preload("res://strangers.gd")
 const Places := preload("res://places.gd")
 const Crew := preload("res://crew.gd")
+const Guests := preload("res://guests.gd")
+const Wares := preload("res://wares.gd")
+const DULL := 0.07                  # на столько падает спрос за каждую проданную вещь
+const MISS := 0.12                  # на столько за день по ней соскучатся
+const WISH := [0.55, 1.2]           # ниже и выше спрос не ходит
 # людно ли тут и что за публика
 const FLOW := {"bazaar": 1.6, "registan": 1.5, "rich": 1.1, "bibi": 1.2, "caravan": 1.2, "mahalla": 1.0, "home": 1.0, "shahizinda": 1.0, "gur": 0.9, "craft": 0.9, "observatory": 0.8, "koksaray": 0.8, "village": 0.6, "slums": 0.7, "oldgrave": 0.5}
 const PURSE := {"rich": 1.2, "registan": 1.12, "bazaar": 1.05, "village": 0.9, "slums": 0.85, "oldgrave": 0.9}
@@ -38,7 +43,7 @@ static var sneak = null             # работник, что крадётся 
 
 
 static func fresh() -> Dictionary:
-	return {"goods": [], "till": 0, "paid": 0, "rate": 1, "rep": 40.0, "t": -1.0, "man": {}, "crew": {}, "book": [], "sold": 0, "earned": 0, "due": 0, "tax_day": 0, "order": {}, "raid": {}, "wary": 0, "best": 0, "week": 0, "nights": 0}
+	return {"goods": [], "till": 0, "paid": 0, "rate": 1, "rep": 40.0, "t": -1.0, "man": {}, "crew": {}, "book": [], "sold": 0, "earned": 0, "due": 0, "tax_day": 0, "order": {}, "raid": {}, "demand": {}, "wary": 0, "best": 0, "week": 0, "nights": 0}
 
 
 static func restore(d) -> Dictionary:
@@ -64,6 +69,11 @@ static func restore(d) -> Dictionary:
 			s["order"] = {}
 		if not CRIMES.has(str(s["raid"].get("kind", ""))) or not s["raid"].has("until"):
 			s["raid"] = {}
+		for id in s["demand"].keys():
+			if not all.has(str(id)) or not (s["demand"][id] is float or s["demand"][id] is int):
+				s["demand"].erase(id)
+			else:
+				s["demand"][id] = clampf(float(s["demand"][id]), WISH[0], WISH[1])
 		s["book"] = s["book"].filter(func(b): return b is Array and b.size() == 2 and b[1] is String).slice(-9)
 	return s
 
@@ -81,6 +91,10 @@ static func _goods(list) -> Array:
 			var y := {"id": String(x["id"]), "day": int(x.get("day", 0)), "hot": bool(x.get("hot", false))}
 			if int(x.get("cost", 0)) > 0:
 				y["cost"] = mini(int(x["cost"]), 99999)      # цена, что поставил сам
+			if (x.get("n") is float or x.get("n") is int) and int(x["n"]) > 1:
+				y["n"] = clampi(int(x["n"]), 1, Wares.PACK)
+			if x.get("life") is float:
+				y["life"] = clampf(x["life"], 0.0, 1.0)
 			if x.get("w") is Dictionary:
 				y["w"] = {"dur": clampi(int(x["w"].get("dur", 1)), 0, 9999), "max": clampi(int(x["w"].get("max", 1)), 1, 9999), "src": str(x["w"].get("src", ""))}
 			if load("res://game.gd").KITS.has(str(x.get("kit", ""))):
@@ -145,10 +159,15 @@ static func price(g, lot: Dictionary, good: Dictionary) -> int:
 
 
 # как охотно берут: 1 — с руками оторвут. За свою цену решает, во сколько раз она выше честной
-static func want(g, lot: Dictionary, good: Dictionary) -> float:
-	if int(good.get("cost", 0)) <= 0:
+static func want(g, lot: Dictionary, good: Dictionary, rich := 1.0) -> float:
+	if int(good.get("cost", 0)) <= 0 and rich == 1.0:
 		return RATES[lot["shop"]["rate"]][2]
-	return _keen(float(good["cost"]) / maxf(1.0, _fair(g, lot, good)))
+	return _keen(float(price(g, lot, good)) / maxf(1.0, _fair(g, lot, good) * rich))
+
+
+# спрос: одно и то же подряд надоедает и дешевеет, а по чему соскучились, то дороже
+static func demand(lot: Dictionary, id: String) -> float:
+	return float(lot["shop"]["demand"].get(id, 1.0))
 
 
 static func _keen(k: float) -> float:
@@ -160,12 +179,12 @@ static func _keen(k: float) -> float:
 
 
 static func _fair(g, lot: Dictionary, good: Dictionary) -> float:
-	return float(g.GOODS[good["id"]]["price"]) * float(PURSE.get(lot["cell"], 1.0)) * Fest.rich(g)
+	return Wares.base(g, good) * float(PURSE.get(lot["cell"], 1.0)) * Fest.rich(g) * demand(lot, good["id"])
 
 
 static func usual(g, lot: Dictionary, good: Dictionary) -> int:
-	var k: float = float(RATES[lot["shop"]["rate"]][1]) * float(PURSE.get(lot["cell"], 1.0)) * Fest.rich(g)
-	return maxi(1, int(round(float(g.GOODS[good["id"]]["price"]) * k)))
+	var k: float = float(RATES[lot["shop"]["rate"]][1]) * float(PURSE.get(lot["cell"], 1.0)) * Fest.rich(g) * demand(lot, good["id"])
+	return maxi(1, int(round(Wares.base(g, good) * k)))
 
 
 static func ware(g, id: String, stolen := true) -> Dictionary:
@@ -224,7 +243,13 @@ static func draw_goods(g, c: CanvasItem, lot: Dictionary, k: String, at: Vector2
 		if from + i >= goods.size():
 			return
 		var spot := at + (Vector2(-12 + i * 24, -34) if id == "counter" else Vector2(0, -14 - i * 22))
-		Pix.spr(c, g.GOODS[goods[from + i]["id"]]["spr"], spot, 2)
+		var x: Dictionary = goods[from + i]
+		if x.has("held"):
+			continue             # покупатель взял в руки
+		if g.GOODS[x["id"]]["kind"] == "stuff":
+			Wares.draw(g, c, x["id"], spot - Vector2(0, 14), 0.62)
+		else:
+			Pix.spr(c, g.GOODS[x["id"]]["spr"], spot, 2)
 
 
 # ---------- торговля по часам ----------
@@ -341,6 +366,7 @@ static func sell(g, lot: Dictionary, i: int) -> int:
 		var k := float(sum) / maxf(1.0, _fair(g, lot, good))
 		fame = 0.8 if k < 0.9 else (0.4 if k < 1.15 else -0.8)
 	s["rep"] = clampf(float(s["rep"]) + fame, 0.0, 100.0)
+	s["demand"][good["id"]] = maxf(WISH[0], demand(lot, good["id"]) - DULL)
 	# честная лавка нравится соседям: они и от стражи прикроют
 	if int(s["rate"]) < 2 and int(s["sold"]) % 8 == 0:
 		g.houses.trust[lot["cell"]] = clampi(int(g.houses.trust.get(lot["cell"], 0)) + 1, -5, 3)
@@ -350,6 +376,8 @@ static func sell(g, lot: Dictionary, i: int) -> int:
 # ---------- новый день ----------
 
 static func _day(g, lot: Dictionary, day: int) -> void:
+	for id in lot["shop"]["demand"]:
+		lot["shop"]["demand"][id] = minf(WISH[1], demand(lot, id) + MISS)
 	var s: Dictionary = lot["shop"]
 	if int(s["sold"]) > 0:
 		note(g, lot, "продано %d на %d, в кассе %d" % [s["sold"], s["earned"], s["till"]])
@@ -638,6 +666,7 @@ static func _raid_step(g, lot: Dictionary, dt: float) -> void:
 
 static func arrive(g, lot: Dictionary) -> void:
 	walkers = []
+	Guests.reset()
 	live_raid = {}
 	next_t = 4.0
 	var s: Dictionary = lot["shop"]
@@ -694,66 +723,29 @@ static func update(g, dt: float) -> void:
 	var lot: Dictionary = g_yard().here(g)
 	if lot.is_empty() or not g.net.yard.boss(g, lot):
 		return
+	walkers = walkers.filter(func(e): return not e.gone and not e.dead)
+	Guests.tidy(g, lot, dt)
 	if not live_raid.is_empty():
 		_raid_step(g, lot, dt)
 		return
 	var s: Dictionary = lot["shop"]
 	if g._is_day() and stage(lot) == 2 and int(s["due"]) <= 400 and not g_yard().building:
 		next_t -= dt
-		if next_t <= 0.0 and walkers.size() < 5:
+		if next_t <= 0.0 and walkers.size() < 6:
 			next_t = clampf(gap(g, lot) * 0.16, 3.5, 16.0) * randf_range(0.7, 1.3)
 			_guest(g, lot)
 	walkers = walkers.filter(func(e): return not e.gone and not e.dead)
 	_collector(g, lot)
 
 
-static func _guest(g, lot: Dictionary) -> void:
-	var at := _front(g, lot)
-	if at == Vector2.INF:
-		return
-	var door: Vector2 = g_yard().foot(g, g_yard().GATE) + Vector2(24, -30)
-	var e = Strangers._man(g, ["citizen", "citizen2", "citizen_w", "elder", "merchant", "trader_w"][randi() % 6], door.x / TS, door.y / TS, _shopper, {"to": at, "door": door})
-	e.job["step"] = "in"
-	walkers.append(e)
+static func _guest(g, lot: Dictionary, kind := "") -> void:
+	var e = Guests.enter(g, lot, kind)
+	if e != null:
+		walkers.append(e)
 
 
 static func _shopper(g, e, dt: float) -> void:
-	var j: Dictionary = e.job
-	var lot: Dictionary = g_yard().here(g)
-	j["t"] += dt
-	if lot.is_empty():
-		return
-	match j["step"]:
-		"in":
-			g._follow(e, j["to"], 92.0, dt)
-			if e.pos.distance_to(j["to"]) < 20.0 or j["t"] > 14.0:
-				j["step"] = "look"
-				j["t"] = 0.0
-				e.moving = false
-		"look":
-			if j["t"] < 1.6:
-				return
-			j["step"] = "out"
-			j["t"] = 0.0
-			var s: Dictionary = lot["shop"]
-			if s["goods"].is_empty():
-				return
-			var i: int = randi() % mini(s["goods"].size(), maxi(1, slots(lot)))
-			if randf() > want(g, lot, s["goods"][i]) * Crew.eager(lot):
-				g._float(["Дорого!", "Я подумаю.", "На базаре дешевле."][randi() % 3], e.pos + Vector2(-40, -100), Color("ffd0b0"))
-				return
-			var nm: String = g.GOODS[s["goods"][i]["id"]]["name"]
-			var sum := sell(g, lot, i)
-			if sum < 0:
-				g._float("Да это же моё! Вор!", e.pos + Vector2(-60, -100), Color("ff8a7a"))
-				g._say("Краденое узнали. Ночью жди обыска: горячее спрячь в сундук.", 6.0)
-			else:
-				g._sfx("coin", e.pos, 0.0)
-				g._float("%s +%d" % [nm, sum], e.pos + Vector2(-40, -100), Color("f4d03f"))
-		"out":
-			g._follow(e, j["door"], 96.0, dt)
-			if e.pos.distance_to(j["door"]) < 22.0 or j["t"] > 14.0:
-				e.gone = true
+	Guests.step(g, e, dt)
 
 
 # сборщик податей приходит сам, если должен платить, а вор дома
@@ -1178,6 +1170,7 @@ static func board(g, _p = null) -> void:
 # ---------- рисование ----------
 
 static func draw_marks(g, c: CanvasItem, lot: Dictionary) -> void:
+	Guests.draw(g, c)
 	var e = clerk(g)
 	if e != null and lot["shop"]["man"].has("proof"):
 		c.draw_string(ThemeDB.fallback_font, e.pos + Vector2(-4, -112), "!", HORIZONTAL_ALIGNMENT_LEFT, -1, 26, Color("ffd76a"))

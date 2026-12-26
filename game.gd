@@ -229,7 +229,7 @@ const DIG_NIGHTS := 3
 # price — цена у торговца; чем дороже вещь, тем дольше тянуть её с прилавка (_steal_time)
 # DEAR — во сколько раз дороже просят за оружие и броню. Скупают их по прежней цене, поэтому заработок не вырос
 const DEAR := {"weapon": 2.0, "armor": 2.0}
-const GOODS := {
+static var GOODS := {
 	"sabre": {"name": "Сабля", "kind": "weapon", "wid": "sabre", "spr": "sword", "price": 40, "mark": "клеймо оружейника Карима", "local": true},
 	"axe": {"name": "Топор", "kind": "weapon", "wid": "axe", "spr": "axe", "price": 34},
 	"pchak": {"name": "Пчак", "kind": "weapon", "wid": "pchak", "spr": "pchak", "price": 22, "mark": "клеймо чустских ножовщиков"},
@@ -376,6 +376,13 @@ const GOODS := {
 	"d_dervish": {"name": "Хирка дервиша", "kind": "cloth", "dress": "dervish", "spr": "c_dervish", "price": 40, "item": true},
 	"a_felt": {"name": "Войлочный доспех", "kind": "armor", "suit": "felt", "spr": "c_felt", "price": 70, "item": true},
 }
+const Wares := preload("res://wares.gd")
+
+
+static func _static_init() -> void:
+	Wares.fill(GOODS, CROPS, INGREDIENTS, CLOTHES)
+
+
 
 # торговцы Базара по прилавкам: верхний ряд слева направо, потом нижний.
 # Днём торгуют все, ночью только двое последних (и те дремлют).

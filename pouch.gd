@@ -169,6 +169,8 @@ static func give(g, id: String, it := {}, anyway := false) -> bool:
 			g.Garden.seed[q[1]] = count(g, id) + 1
 		"herb":
 			g.pantry.append({"id": q[1], "day": int(it.get("day", g.day_n))})
+		"raw":
+			g.hero.food_loot.append(q[1])
 		_:
 			return false
 	return true

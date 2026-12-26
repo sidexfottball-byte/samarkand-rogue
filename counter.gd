@@ -112,7 +112,7 @@ static func draw(B, bag, g, c: CanvasItem) -> void:
 		bag.Carry.icon(bag, g, c, e, r.get_center())
 		if hot:
 			word = e["name"]
-		if not e["k"] in ["food", "loot", "weapon"] and not (e["k"] == "cloth" and e["id"] == "uniform"):
+		if e["k"] == "blade" or e["k"] == "kit" and g.kit == "sling":
 			c.draw_rect(r.grow(-2), Color(0.86, 0.76, 0.56, 0.66))      # такое не продают
 		bag.Carry.bar(g, c, e, r)
 		B._count(bag, c, e.get("n", e.get("refs", [0]).size()), r)
@@ -200,9 +200,19 @@ static func _board(B, g, c: CanvasItem, f: Font, i: int, mouse: Vector2, show: i
 	P.coin(c, Vector2(o.x + 100 - pw / 2.0 - 3, o.y + 157), 8.0)
 	button(c, key(i, 0), "−", mouse, true, 28)
 	button(c, key(i, 1), "+", mouse, true, 28)
-	if int(x.get("cost", 0)) > 0:
-		var back := key(i, 2)
-		c.draw_string(f, Vector2(back.position.x - 20, back.position.y + 14), "обычная %d" % B.usual(g, x), HORIZONTAL_ALIGNMENT_CENTER, back.size.x + 40, 13, P.RUST if back.has_point(mouse) else P.PRICE)
+	var back := key(i, 2)
+	var need := Shop.demand(B.lot, x["id"])
+	var way := -1 if need < 0.9 else (1 if need > 1.05 else 0)      # спрос упал или вырос
+	var line := ("обычная %d" % B.usual(g, x)) if int(x.get("cost", 0)) > 0 else ("" if way == 0 else ("надоело" if way < 0 else "ждут"))
+	c.draw_string(f, Vector2(back.position.x - 20, back.position.y + 14), line, HORIZONTAL_ALIGNMENT_CENTER, back.size.x + 40, 13, P.RUST if back.has_point(mouse) and int(x.get("cost", 0)) > 0 else P.PRICE)
+	if way != 0:
+		var m := Vector2(o.x + 28, back.position.y + 10)
+		c.draw_colored_polygon(PackedVector2Array([m + Vector2(-6, -4 * way * -1), m + Vector2(6, -4 * way * -1), m + Vector2(0, -6 * way)]), Color("2f7a4c") if way > 0 else P.RUST)
+	if Shop.Guests.last.has(x["id"]):      # что подумал последний покупатель
+		face(c, o + Vector2(33, 56), Shop.Guests.last[x["id"]], 0.72)
+	if x.has("held"):
+		c.draw_rect(Rect2(well.position + Vector2(2, 48), Vector2(72, 18)), Color(0.1, 0.07, 0.05, 0.85))
+		c.draw_string(f, well.position + Vector2(2, 61), "в руках", HORIZONTAL_ALIGNMENT_CENTER, 72, 12, P.SAND_LIT)
 	# полоса: как берут по такой цене
 	var k := Shop.want(g, B.lot, x)
 	var strip := Rect2(tag.position + Vector2(2, 100), Vector2(tag.size.x - 4, 30))

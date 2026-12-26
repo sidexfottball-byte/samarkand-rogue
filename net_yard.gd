@@ -338,7 +338,7 @@ func counter(g, lot: Dictionary) -> void:
 		return
 	if not g._is_day():
 		var good: Dictionary = goods.pop_at(randi() % goods.size())
-		g.hero.bag.append({"id": good["id"], "from": ""})
+		g.Wares.hand(g, good)
 		swiped.append(good["id"])
 		# пёс лает сразу, без пса шум слышно через раз
 		var heard: bool = int(lot["dog"]) > 0 or randf() < 0.45
@@ -361,7 +361,7 @@ func counter(g, lot: Dictionary) -> void:
 				if _pull(lot, x["id"]).is_empty():
 					return "Уже купили."
 				g._pay(cost)
-				g.hero.bag.append({"id": x["id"], "from": ""})
+				g.Wares.hand(g, x)
 				lot["shop"]["till"] += cost
 				op({"op": "buy", "id": lot["id"], "good": x["id"]})
 				g._sfx("coins", null, 0.0)
