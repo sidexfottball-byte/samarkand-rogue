@@ -4,11 +4,12 @@ extends RefCounted
 const F := preload("res://fine.gd")
 const Stead := preload("res://stead_art.gd")
 const LandArt := preload("res://land_art.gd")
+const Gears := preload("res://gears.gd")           # механизмы
 const Furnish := preload("res://furnish.gd")       # мебель логова: свой список и свои картинки
 const K := 1.5
 const TALL := 44            # высота стены на картинке
 # cost — что уходит со склада; hp — сколько ударов выдержит; solid — не пройти; dark — не видно насквозь; low — ниже пояса
-static var LIST: Dictionary = BASE.merged(Furnish.LIST)
+static var LIST: Dictionary = BASE.merged(Furnish.LIST).merged(Gears.LIST)
 static var FLOORS: Dictionary = BASE_FLOORS.merged(Furnish.FLOORS)
 const BASE := {
 	"fence": {"name": "Плетень", "cost": {"wood": 1}, "hp": 1, "solid": true, "low": true},
@@ -453,6 +454,8 @@ static func _thing(kind: String) -> Image:
 	var made := Stead.thing(kind)
 	if made == null:
 		made = Furnish.Art.thing(kind)
+	if made == null and Gears.LIST.has(kind):
+		made = load("res://gears_art.gd").icon(kind)
 	if made != null:
 		return made
 	match kind:

@@ -19,6 +19,16 @@ const HOUSE := [
 ]
 
 
+# механизмы (gears.gd): дешевле, чем собрать в стройке, не бывает
+const GEARS := [
+	["shaft", [".w.", ".i.", "..."]], ["belt", ["...", "www", "..i"]], ["crank", [".w.", "wi.", ".w."]], ["gearbox", ["wi.", ".iw", "..."]],
+	["waterwheel", ["www", "wiw", "wiw"]], ["windshaft", ["w.w", "wiw", "wiw"]], ["saw", [".i.", "iwi", "w.w"]], ["poplar", [".w.", "kwk", "..."]],
+	["drill", ["iii", "wiw", ".i."]], ["press", ["iii", ".i.", "sss"]], ["bunker", ["w.w", "w.w", ".w."]], ["boiler", ["bbb", "bib", "bib"]],
+	["pipe", ["k..", "k..", "k.."]], ["dynamo", ["iii", "iwi", "..w"]], ["bulb", [".k.", ".i.", ".i."]], ["heater", ["iii", "s.s", "..."]],
+	["jar", [".i.", "k.k", "kkk"]], ["spire", [".i.", ".i.", ".i."]], ["wire", ["i..", "...", "..."]],
+]
+
+
 static func _cells(rows: Array) -> Array:
 	var out := []
 	for line: String in rows:
@@ -39,7 +49,7 @@ static func recipes(g) -> Array:
 	if not "postin" in g.clothes_own:
 		out.append({"key": "postin", "name": g.CLOTHES["postin"]["name"], "plan": _cells(["jwj", "jjj", "j.j"]), "n": 1, "tip": "В мороз греет вчетверо дольше", "spr": "c_postin"})
 	out.append({"key": "brick", "name": "Кирпич", "plan": _cells([".k.", "kwk", ".k."]), "n": 4 + 2 * g.Yard.Burrow.Grow.plus("boiler"), "tip": "Обжечь глину на дровах. Пойдёт в печь, горн и стены", "icon": "brick"})
-	for q in HOUSE:
+	for q in HOUSE + GEARS:
 		var d: Dictionary = g.Yard.B.LIST[q[0]]
 		var many: int = g.Yard.stock(g, q[0])
 		var name_: String = String(d["name"]).get_slice(":", 0).trim_suffix(" для вещей")

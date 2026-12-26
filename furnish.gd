@@ -60,12 +60,12 @@ const CHESTS := ["sunduk", "cupboard", "chest_blue", "chest_iron", "yaxchal"]
 const TABS := [["Хозяйство", ["horn", "anvil", "workbench", "kazan", "tandir", "larder", "yaxchal", "sushila", "tub", "trough", "trophy"]],
 	["Дом", ["rack", "armor", "mirror", "master", "stone", "jug", "gifts", "tahta", "kovyor", "dastarkhan", "sunduk"]],
 	["Мебель", ["divan", "divan_blue", "bench", "cushion", "kurpacha", "kurpacha_blue", "table_low", "table_long", "stool", "chess", "beshik"]],
-	["Полки и свет", ["cupboard", "chest_blue", "chest_iron", "books", "dishes", "screen", "lantern", "lamp", "brass", "brazier", "candles"]],
+	["Полки", ["cupboard", "chest_blue", "chest_iron", "books", "dishes", "screen", "lantern", "lamp", "brass", "brazier", "candles"]],
 	["Уют", ["plant", "pot", "urn", "vase_blue", "hum", "lemon", "dutar", "samovar", "cage", "fountain", "sandal"]],
-	["Ковры", ["rug_medal", "rug_blue", "rug_green", "rug_guls", "rug_suzani", "rug_stripes", "path_red"]],
 	["На стену", ["suz_red", "suz_blue", "plates", "shield", "mask", "wall_lamp", "shelf_tools", "kigiz"]],
 	["Комнаты", ["annex", "widen", "grade", "clay_wall", "wood_wall", "brick_wall", "stone_wall", "door"]],
-	["Пол", ["planks", "tiles", "marble", "mosaic", "rug", "rug_b", "rug_g", "rug_s"]]]
+	["Полы", ["planks", "tiles", "marble", "mosaic", "rug", "rug_b", "rug_g", "rug_s", "rug_medal", "rug_blue", "rug_green", "rug_guls", "rug_suzani", "rug_stripes", "path_red"]],
+	["Механизмы", preload("res://gears.gd").TAB]]
 # клетки, что занимают вещи из первой комнаты, и ковёр целиком
 const FIXED := {"trunk": Rect2i(7, 2, 3, 1), "lessons": Rect2i(9, 5, 1, 1), "rug": Rect2i(2, 3, 3, 2)}
 const WHOLE := {"trunk": Rect2i(7, 2, 3, 1), "lessons": Rect2i(9, 5, 1, 1), "rug": Rect2i(1, 3, 5, 3)}
@@ -289,6 +289,8 @@ static func goal(c: Vector2i) -> Vector2i:
 static func can_drop(g, c: Vector2i) -> bool:
 	var u = U()
 	var to := goal(c)
+	if holding() in u.Gears.BY_WALL and u.open(to + UP):
+		return false
 	if carry.begins_with("@"):
 		return fixed_fits(g, carry.substr(1), to)
 	if u.key(to) == carry:
@@ -315,6 +317,9 @@ static func drop(g, c: Vector2i) -> bool:
 			if u.lot.get(part, {}).has(carry):
 				u.lot[part][u.key(to)] = u.lot[part][carry]
 				u.lot[part].erase(carry)
+		if u.Gears.st.has(carry):      # заряд, рост и направление едут вместе с вещью
+			u.Gears.st[u.key(to)] = u.Gears.st[carry]
+			u.Gears.st.erase(carry)
 	carry = ""
 	g._sfx("thud", null, -4.0)
 	u._spray(u.foot(u.at(u.pointer(g))), 4)

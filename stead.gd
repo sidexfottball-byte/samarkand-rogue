@@ -113,6 +113,10 @@ static func objects(g, lot: Dictionary) -> Array:
 	var den = g.den
 	for k in lot["blocks"]:
 		var id: String = lot["blocks"][k][0]
+		if g.Yard.Burrow.Gears.LIST.has(id):
+			if lot["id"] == "lair" and Y(g).whole(lot, k):
+				out.append(g.Yard.Burrow.Gears.object(g, k, id, Y(g).foot(g, Y(g).cell(k)) - Vector2(0, 14)))
+			continue
 		if not id in KINDS and not g.Cosy.USE.has(id) or not Y(g).whole(lot, k):
 			continue
 		var at: Vector2 = Y(g).foot(g, Y(g).cell(k)) - Vector2(0, 14)

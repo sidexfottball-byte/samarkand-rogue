@@ -21,7 +21,7 @@ const LIST := [
 		"in": [["tub", -16, 3], ["jug", -19, 0], ["screen", -12, 0], ["stool", -14, 3], ["brazier", -18, 5], ["vase_blue", -13, 0], ["plates", -16, -1], ["wall_lamp", -18, -1], ["wall_lamp", -13, -1], ["lantern", -19, 5], ["lantern", -12, 5]]},
 	# три комнаты под механизмы: просторные, посередине пусто
 	{"id": "machine", "name": "машинный зал", "cost": 600, "side": "right", "way": Rect2i(20, 1, 3, 2), "room": Rect2i(23, 0, 10, 7), "floor": "marble",
-		"in": [["chest_iron", 32, 0], ["shelf_tools", 24, -1], ["shelf_tools", 29, -1], ["wall_lamp", 26, -1], ["wall_lamp", 31, -1], ["lantern", 23, 6], ["lantern", 32, 6], ["hum", 32, 1]]},
+		"in": [["waterwheel", 28, 0], ["shaft", 28, 1], ["shaft", 28, 2], ["chest_iron", 32, 0], ["shelf_tools", 24, -1], ["shelf_tools", 29, -1], ["wall_lamp", 26, -1], ["wall_lamp", 31, -1], ["lantern", 23, 6], ["lantern", 32, 6], ["hum", 32, 1]]},
 	{"id": "plant", "name": "цех", "cost": 800, "way": Rect2i(27, 7, 2, 3), "room": Rect2i(23, 10, 10, 7), "floor": "marble",
 		"in": [["workbench", 23, 10], ["shelf_tools", 24, 9], ["shelf_tools", 31, 9], ["wall_lamp", 25, 9], ["wall_lamp", 30, 9], ["lantern", 23, 16], ["lantern", 32, 16], ["chest_iron", 32, 10]]},
 	{"id": "boiler", "name": "котельная", "cost": 1000, "way": Rect2i(27, 17, 2, 3), "room": Rect2i(23, 20, 10, 6), "floor": "tiles",

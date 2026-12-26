@@ -192,7 +192,7 @@ static func room_of(g, id: String) -> float:
 			out += ROOM.get(name, 0.0)
 	if id == "hall":
 		out += 14.0      # факелы и старый ковёр
-	return clampf(out + felt + rugs, 0.0, 100.0)
+	return clampf(out + felt + rugs + u.Gears.heat(r), 0.0, 100.0)
 
 
 static func here(g) -> String:

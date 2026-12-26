@@ -126,7 +126,7 @@ static func tick(g, dt: float) -> void:
 	u.rebuild()
 	if queue.is_empty():
 		for i in g.Yard.tabs().size():
-			if g.Yard.tabs()[i][0] == "Пол" and g.Yard.building:
+			if g.Yard.tabs()[i][0] == "Полы" and g.Yard.building:
 				g.Yard.tab = i          # комната готова: сразу выбираем пол
 				g.Yard.pick = 0
 		g._sfx("good", null, -4.0)

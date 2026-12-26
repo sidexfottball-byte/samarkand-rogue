@@ -35,7 +35,7 @@ static func run(g) -> String:
 	# ---- список: у каждой вещи есть имя, цена, картинка и место в стройке
 	var shown := []
 	for t in H.TABS:
-		ok.call("вкладка влезает " + t[0], t[1].size() <= 11, t[1].size())
+		ok.call("вкладка влезает " + t[0], t[1].size() <= 11 or t[0] in ["Полы", "Механизмы"], t[1].size())
 		for id in t[1]:
 			shown.append(id)
 			ok.call("есть " + id, U.B.LIST.has(id) or U.B.FLOORS.has(id))

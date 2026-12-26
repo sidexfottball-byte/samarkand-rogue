@@ -122,7 +122,7 @@ func lights(g, time: float) -> PackedVector4Array:
 	arr.append(Vector4(pos.x - off.x, pos.y - 40.0 - off.y, 260.0, 0.6))
 	for spot: Vector2 in [Vector2(200, 300), Vector2(430, 300)]:
 		arr.append(Vector4(spot.x - off.x, spot.y - off.y, 340.0, 0.72))
-	var far: Array = Burrow.lamps.duplicate()
+	var far: Array = Burrow.lamps + Burrow.Gears.lamps()
 	far.sort_custom(func(a, b): return Vector2(a.x, a.y).distance_to(pos) < Vector2(b.x, b.y).distance_to(pos))
 	for v: Vector4 in far.slice(0, 14):
 		arr.append(Vector4(v.x - off.x, v.y - off.y, v.z, v.w + 0.06 * sin(time * 8.0 + v.x)))

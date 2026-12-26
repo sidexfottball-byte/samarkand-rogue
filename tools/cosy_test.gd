@@ -128,7 +128,7 @@ static func run(g) -> String:
 	ok.call("заплатил меньше", g.bank == 1000 - 32 and Y.have(g, "wood") == 60 - 6 and Y.have(g, "clay") == 60 - 4, [g.bank, Y.res, A.queue.size()])
 	step.call(40)
 	ok.call("вырыто", A.queue.is_empty() and range(10, 14).all(func(x): return range(-4, 0).all(func(y): return U.open(Vector2i(x, y)))))
-	ok.call("дальше пол", Y.tabs()[Y.tab][0] == "Пол")
+	ok.call("дальше пол", Y.tabs()[Y.tab][0] == "Полы")
 	ok.call("ставится мебель", Y.put(g, U.lot, Vector2i(12, -2), "divan"))
 	# два щелчка; ПКМ отменяет
 	for i in Y.tabs().size():

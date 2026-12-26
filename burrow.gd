@@ -7,6 +7,7 @@ const Art := preload("res://burrow_art.gd")
 const Furnish := preload("res://furnish.gd")
 const Rooms := preload("res://rooms.gd")
 const Grow := preload("res://grow.gd")        # раздвинуть и улучшить комнату
+const Gears := preload("res://gears.gd")      # механизмы
 const TS := 48.0
 const ORG := Vector2i(1, 2)                   # где на карте логова клетка 0,0
 const ROOM := Rect2i(0, 0, 11, 7)             # комната, с которой всё началось
@@ -59,12 +60,13 @@ static func fresh() -> void:
 	news = 0
 	cracks = {}
 	chips = []
+	Gears.fresh()
 	rebuild()
 
 
 static func data() -> Dictionary:
 	load("res://annex.gd").flush()
-	return {"dug": lot["dug"].keys(), "blocks": lot["blocks"], "floors": lot["floors"], "boxes": lot.get("boxes", {}), "spots": lot.get("spots", {}), "off": lot.get("off", {}).keys(), "rooms": lot.get("rooms", []), "ready": ready, "halls": halls, "bench": bench}.merged(Grow.data())
+	return {"dug": lot["dug"].keys(), "blocks": lot["blocks"], "floors": lot["floors"], "boxes": lot.get("boxes", {}), "spots": lot.get("spots", {}), "off": lot.get("off", {}).keys(), "rooms": lot.get("rooms", []), "ready": ready, "halls": halls, "bench": bench, "mach": Gears.data()}.merged(Grow.data())
 
 
 # из сохранения или из письма друга: битое отбрасываем
@@ -98,6 +100,7 @@ static func restore(d) -> void:
 			if lot["blocks"].has(str(k)):
 				lot["off"][str(k)] = true
 	lot["boxes"] = load("res://coffer.gd").clean(d.get("boxes"), lot["blocks"])
+	Gears.restore(d.get("mach"))
 	rebuild()
 
 
@@ -211,6 +214,8 @@ static func fits(g, q: Array) -> bool:
 		return false
 	if q[2]:
 		return lot["floors"].get(key(c), "") != q[0]
+	if q[0] in Gears.BY_WALL and open(c + Vector2i.UP):
+		return false
 	if kept(c) or lot["blocks"].has(key(c)) or B.LIST[q[0]].get("one", false) and lot["blocks"].values().any(func(b): return b[0] == q[0]):
 		return false
 	return not B.LIST[q[0]].get("solid", false) or not box(c).grow(13.0).has_point(g.den.pos)
@@ -239,6 +244,7 @@ static func beside(p: Vector2, was: Vector2) -> Vector2:
 # ---------- всё, что построено и выкопано ----------
 
 static func rebuild() -> void:
+	Gears.dirty = true
 	things = []
 	solids = []
 	lamps = []
@@ -380,6 +386,7 @@ static func _spray(p: Vector2, n: int) -> void:
 
 static func tick(g, dt: float) -> void:
 	swing = maxf(0.0, swing - dt)
+	Gears.tick(g, dt)
 	for p in chips:
 		p["t"] -= dt
 		p["v"].y += 520.0 * dt
@@ -427,6 +434,9 @@ static func draw_ground(g, c: CanvasItem) -> void:
 	for it in carpets:
 		if Furnish.carry != key(it[2]):
 			Furnish.draw_rug(c, it[0], it[1])
+	for k in lot["blocks"]:
+		if lot["blocks"][k][0] in Gears.FLAT and Furnish.carry != k and view.has_point(box(cell(k)).position):
+			Gears.Art.ground(g, c, k, foot(cell(k)), lot["blocks"][k][0])
 	if g.Yard.building:
 		for it in carpets:          # за эту точку ковёр берут
 			c.draw_circle(box(it[2]).get_center(), 9.0, Color("241a2b"))

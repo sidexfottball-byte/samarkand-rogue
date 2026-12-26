@@ -660,6 +660,8 @@ static func put(g, lot: Dictionary, c: Vector2i, id: String) -> bool:
 	if B.LIST.has(id) and lot["blocks"].has(k) and int(lot["blocks"][k][1]) < int(B.LIST[lot["blocks"][k][0]]["hp"]):
 		return mend(g, lot, k)
 	var list := ghost(c, id).filter(func(q): return fits(g, lot, q))
+	if list.is_empty() and id in Burrow.Gears.BY_WALL and not lot["blocks"].has(k):
+		g._float("Ставь у дальней стены комнаты", foot(g, c) + Vector2(-90, -60), Color("ffb07a"))
 	if list.is_empty() or B.KITS.has(id) and list.any(func(q): return not inside(lot, q[1])):
 		return false
 	if B.KITS.has(id) and list.filter(func(q): return not q[2]).size() < B.kit_cells(id).size():
@@ -910,6 +912,13 @@ static func _draw_block(g, c: CanvasItem, p: Dictionary) -> void:
 				Pix.shadow(c, at + Vector2(24, -4), 46.0, 0.4)
 				B.spr(c, "wide_" + id, at + Vector2(24, 0))
 			return
+	if Burrow.Gears.LIST.has(id):
+		if mod.a < 1.0:
+			B.spr(c, id, at, mod)
+		elif not id in Burrow.Gears.FLAT:
+			Pix.shadow(c, at + Vector2(0, -4), 24.0 if id != "waterwheel" else 44.0, 0.4)
+			Burrow.Gears.Art.stand(g, c, p["block"], at, id)
+		return
 	if lot.get("off", {}).has(p["block"]):
 		mod = Color(0.42, 0.42, 0.52)      # погашен
 	if d.has("hang"):
@@ -1030,6 +1039,15 @@ static func _draw_ghost(g, c: CanvasItem, lot: Dictionary) -> void:
 const PANEL := Rect2(262, 548, 860, 160)
 
 
+const ROW := 11              # столько деталей видно разом
+
+
+# с какой детали начинается видимый ряд
+static func first() -> int:
+	var n: int = tabs()[tab % tabs().size()][1].size()
+	return clampi(pick % maxi(1, n) - ROW / 2, 0, maxi(0, n - ROW))
+
+
 # мышь на панели выбирает раздел и деталь, а не строит за ней. true — щелчок достался панели
 static func _panel_click(g) -> bool:
 	if not g.live or not g.inp.get("attack", false):
@@ -1047,7 +1065,7 @@ static func _panel_click(g) -> bool:
 				g._sfx("ui_move", null, -8.0)
 			tx += w + 20.0
 		for i in tabs()[tab][1].size():
-			if Rect2(PANEL.position + Vector2(16 + i * 76, 40), Vector2(70, 56)).has_point(at):
+			if i >= first() and i < first() + ROW and Rect2(PANEL.position + Vector2(16 + (i - first()) * 76, 40), Vector2(70, 56)).has_point(at):
 				pick = i
 				g._sfx("ui_move", null, -8.0)
 	return true
@@ -1065,6 +1083,11 @@ static func draw_hud(g, c: CanvasItem, f: Font) -> void:
 		c.draw_string(f, strip.position + Vector2(0, 46), "ЛКМ поставить сюда     ПКМ оставить как было", HORIZONTAL_ALIGNMENT_CENTER, strip.size.x, 14, Color("fff4d8"))
 		return
 	var r := PANEL
+	if chosen() in Burrow.Gears.TAB:      # как это собирать, коротко
+		var tip := Rect2(r.position.x, r.position.y - 60, r.size.x, 54)
+		Talk.Frame.panel(c, tip, 1.0)
+		for i in 2:
+			c.draw_string(f, tip.position + Vector2(0, 22 + i * 20), Burrow.Gears.HINT[2 * int(chosen() in Burrow.Gears.VOLTS) + i], HORIZONTAL_ALIGNMENT_CENTER, tip.size.x, 15, Color("fff4d8") if i == 0 else Color("cfe0f0"))
 	Talk.Frame.panel(c, r, 1.1)
 	var tx := 22.0
 	for i in tabs().size():
@@ -1073,9 +1096,16 @@ static func draw_hud(g, c: CanvasItem, f: Font) -> void:
 		tx += f.get_string_size("%d %s" % [i + 1, tabs()[i][0]], HORIZONTAL_ALIGNMENT_LEFT, -1, 16).x + 20.0
 	c.draw_string(f, Vector2(r.position.x + 22, r.position.y + 146), stock_text(g), HORIZONTAL_ALIGNMENT_LEFT, -1, 14, Color("d8e4f0"))
 	var list: Array = tabs()[tab % tabs().size()][1]
+	if list.size() > ROW:      # длинный раздел листается: стрелки по краям
+		for way in [[first() > 0, 7.0, -1.0], [first() + ROW < list.size(), r.size.x - 7.0, 1.0]]:
+			if way[0]:
+				var p: Vector2 = r.position + Vector2(way[1], 68)
+				c.draw_colored_polygon(PackedVector2Array([p + Vector2(5.0 * way[2], 0), p + Vector2(-4.0 * way[2], -8), p + Vector2(-4.0 * way[2], 8)]), Color("ffe08a"))
 	for i in list.size():
+		if i < first() or i >= first() + ROW:
+			continue
 		var id: String = list[i]
-		var box := Rect2(r.position + Vector2(16 + i * 76, 40), Vector2(70, 56))
+		var box := Rect2(r.position + Vector2(16 + (i - first()) * 76, 40), Vector2(70, 56))
 		var on := i == pick % list.size()
 		c.draw_rect(box, Color(0.94, 0.79, 0.46, 0.25) if on else Color(0, 0, 0, 0.25))
 		c.draw_rect(box, Color("e6b84e") if on else Color(1, 1, 1, 0.18), false, 2.0 if on else 1.0)

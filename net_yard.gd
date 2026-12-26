@@ -79,7 +79,7 @@ func tick(g, dt: float) -> void:
 		return
 	t = 0.7
 	if net.role == net.HOST:
-		var d := {"lots": g.Yard.lots, "shared": g.Yard.shared, "ruins": g.Works.ruins, "res": g.Yard.wards.get(net.friend_name, {}), "base": g.Yard.Burrow.data()}
+		var d := {"lots": g.Yard.lots, "shared": g.Yard.shared, "ruins": g.Works.ruins, "res": g.Yard.wards.get(net.friend_name, {}), "base": g.Yard.Burrow.data().merged({"mach": g.Yard.Burrow.Gears.brief()}, true)}
 		var raw := JSON.stringify(d)
 		if raw.hash() != last_all:
 			last_all = raw.hash()

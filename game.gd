@@ -10525,6 +10525,7 @@ func _update_hunger(dt: float) -> void:
 	Frost.tick(self, dt)
 	Cellar.tick(self, dt)
 	Winter.tick(self)
+	Yard.Burrow.Gears.away(self)
 	Wash.tick(self, dt)
 	Meals.tick(self, dt)
 	Scandal.tick(self, dt)
