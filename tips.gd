@@ -439,7 +439,7 @@ func draw(g, c: CanvasItem) -> void:
 static func _keys_wide(f: Font, keys: Array) -> float:
 	var w := 0.0
 	for k in keys:
-		w += maxf(34.0, f.get_string_size(k, HORIZONTAL_ALIGNMENT_LEFT, -1, 17).x + 20.0) + 8.0
+		w += maxf(34.0, f.get_string_size(Opt.say(k), HORIZONTAL_ALIGNMENT_LEFT, -1, 17).x + 20.0) + 8.0
 	return w
 
 
@@ -447,7 +447,7 @@ static func _keys_wide(f: Font, keys: Array) -> float:
 func card(g, c: CanvasItem, id: String, show: float, done: bool, hold := 0.0, top := 12.0) -> void:
 	var f := ThemeDB.fallback_font
 	var q: Array = LIST[id]
-	var line := words(g, id)
+	var line: String = Opt.say(words(g, id))
 	var size := 19
 	var kw := _keys_wide(f, q[1])
 	while size > 15 and f.get_string_size(line, HORIZONTAL_ALIGNMENT_LEFT, -1, size).x + kw + 104.0 > 940.0:

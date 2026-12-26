@@ -162,11 +162,38 @@ static func map_mark(g) -> int:
 	return (_map ^ preload("res://net_show.gd").mark(g)) & 0xffffffff
 
 
-# только домашняя сеть и этот же компьютер
+# сети-программы, что соединяют друзей из разных домов: первое число адреса и имя
+const VPN := {25: "Hamachi", 26: "Radmin VPN", 100: "Tailscale"}
+static var pretend: Array = []       # для проверок: свои адреса
+static var _own: Array = []
+static var _own_t := -9999
+
+
+static func locals() -> Array:
+	if not pretend.is_empty():
+		return pretend
+	if Time.get_ticks_msec() - _own_t > 2000:
+		_own_t = Time.get_ticks_msec()
+		_own = Array(IP.get_local_addresses())
+	return _own
+
+
+# чья это сеть: "Hamachi", "Radmin VPN" или "" для домашней
+static func vpn(ip: String) -> String:
+	var p := ip.trim_prefix("::ffff:").split(".")
+	if p.size() != 4 or not VPN.has(int(p[0])) or int(p[0]) == 100 and (int(p[1]) < 64 or int(p[1]) > 127):
+		return ""
+	return VPN[int(p[0])]
+
+
+# только домашняя сеть, этот же компьютер и Hamachi с Radmin VPN. Последние две — только если и у самого есть такой адрес:
+# без программы это чужие адреса в большом интернете, отвечать им нельзя
 static func near_ip(ip: String) -> bool:
 	var p := ip.trim_prefix("::ffff:").split(".")
 	if p.size() != 4:
 		return false
+	if vpn(ip) != "":
+		return locals().any(func(q): return vpn(q) == vpn(ip))
 	var a := int(p[0])
 	var b := int(p[1])
 	return a in [10, 127] or a == 192 and b == 168 or a == 172 and b >= 16 and b <= 31 or a == 169 and b == 254
@@ -315,7 +342,7 @@ func tick(g, dt: float) -> void:
 	if role == GUEST and not joined:
 		wait_t -= dt
 		if wait_t <= 0.0:
-			_lost("Город не отвечает. Проверь, что вы в одном Wi-Fi.")
+			_lost("Город не отвечает. Проверь, что вы в одном Wi-Fi или в одной сети Hamachi, и что Windows пускает игру в сеть.")
 	if was_in and role == OFF:
 		g._restart({})        # чужого города больше нет: своя игра читается заново
 		return
@@ -400,8 +427,10 @@ func _seek(g, dt: float) -> void:
 	if seek_t <= 0.0:
 		seek_t = 1.0
 		var to := {"255.255.255.255": true, "127.0.0.1": true}
-		for ip in IP.get_local_addresses():
+		for ip: String in locals():
 			if near_ip(ip) and not ip.begins_with("127."):
+				if vpn(ip) in ["Hamachi", "Radmin VPN"]:
+					to[ip.get_slice(".", 0) + ".255.255.255"] = true      # у них одна сеть на всё первое число
 				to[ip.get_slice(".", 0) + "." + ip.get_slice(".", 1) + "." + ip.get_slice(".", 2) + ".255"] = true
 		for ip in to:
 			seek.set_dest_address(ip, seek_port)
@@ -1008,17 +1037,30 @@ func host_menu(g) -> void:
 	if guest():
 		g.menu.question("ИГРА С ДРУГОМ", "Ты в гостях, город открыл %s." % friend_name, [["НАЗАД", Callable()]])
 	elif role == HOST:
-		g.menu.question("ИГРА С ДРУГОМ", _city_text(), [["ЗАКРЫТЬ ГОРОД", close], ["НАЗАД", Callable()]])
+		var items := [["ЗАКРЫТЬ ГОРОД", close], ["НАЗАД", Callable()]]
+		if not my_ips().is_empty():
+			items.push_front(["СКОПИРОВАТЬ АДРЕС", func(): _copy(g)])
+		g.menu.question("ИГРА С ДРУГОМ", _city_text(), items)
 		g.menu.ask["city"] = there               # окно живое: друг мог прийти или уйти, пока оно открыто
 	else:
-		g.menu.question("ИГРА С ДРУГОМ", "Друг в том же Wi-Fi увидит твой город и зайдёт. Гулять будете каждый сам. Сохраняется только твоя игра.\n\nWindows может спросить про доступ к сети: разреши для частных сетей.",
+		g.menu.question("ИГРА С ДРУГОМ", "Друг в том же Wi-Fi увидит твой город и зайдёт. Живёт в другом доме? Включите оба Hamachi или Radmin VPN, войдите в одну сеть и открывай.\n\nСохраняется только твоя игра. Windows спросит про доступ к сети: разреши и для частных, и для общедоступных.",
 			[["ОТКРЫТЬ ГОРОД", func(): _opened(g)], ["НАЗАД", Callable()]])
 
 
 func _city_text() -> String:
 	if there:
 		return "В городе вместе с тобой: %s." % friend_name
-	return "Город открыт, друга пока нет.\n\nПусть друг в том же Wi-Fi выберет в главном меню «Играть с другом»." + ("" if my_ips().is_empty() else "\nНе видит города? Твой адрес: %s." % " или ".join(my_ips()))
+	var out := "Город открыт, друга пока нет.\n\nПусть друг выберет в главном меню «Играть с другом»."
+	if my_ips().is_empty():
+		return out
+	return out + " Не видит города? Пусть нажмёт «Ввести адрес». Твой:\n" + "\n".join(my_ips().map(func(ip): return "%s: %s" % [vpn(ip) if vpn(ip) != "" else "один Wi-Fi", ip]))
+
+
+# для друга из другого дома нужен адрес Hamachi, он первый
+func _copy(g) -> void:
+	DisplayServer.clipboard_set(my_ips()[0])
+	host_menu(g)
+	g.menu.ask["text"] = "Скопировал: %s. Отправь другу.\n\n" % my_ips()[0] + _city_text()
 
 
 func _opened(g) -> void:
@@ -1043,7 +1085,7 @@ func _show_found(g) -> void:
 		items.append(["%s%s" % [String(f["name"]).to_upper(), "  (УЖЕ ДВОЕ)" if f["busy"] else ""], _enter.bind(g, f)])
 	items.append(["ВВЕСТИ АДРЕС", _address_menu.bind(g)])
 	items.append(["НАЗАД", close])
-	var text := "Ищу города в этом Wi-Fi.\n\nПусть друг откроет свой: Esc, «Играть с другом», «Открыть город»." if found.is_empty() else "Выбери город. Твоя собственная игра останется как есть."
+	var text := "Ищу города в этом Wi-Fi%s.\n\nПусть друг откроет свой: Esc, «Играть с другом», «Открыть город»." % _nets() if found.is_empty() else "Выбери город. Твоя собственная игра останется как есть."
 	if g.menu.page != "ask" or not g.menu.ask.has("live"):
 		g.menu.question("ИГРА С ДРУГОМ", text, items)
 		return
@@ -1062,29 +1104,46 @@ func _show_found(g) -> void:
 func _address_menu(g) -> void:
 	close()
 	var mine := my_ips()
-	var lead := "Адрес друг видит у себя: Esc, «Играть с другом»."
+	var lead := "Адрес друг видит у себя: Esc, «Играть с другом». Ctrl+V вставит скопированный. Из другого дома: оба включите Hamachi или Radmin VPN."
 	g.menu.question("АДРЕС ГОРОДА", "", [["ЗАЙТИ", func(): _by_address(g)], ["НАЗАД", guest_menu.bind(g)]])
 	g.menu.ask["sel"] = 0
 	g.menu.ask["lead"] = lead
-	g.menu.ask["typed"] = mine[0].left(mine[0].rfind(".") + 1) if not mine.is_empty() else "192.168."
+	var last: String = g.Opt.v["peer"]
+	g.menu.ask["typed"] = last if last != "" else ("192.168." if mine.is_empty() else (mine[0].get_slice(".", 0) + "." if vpn(mine[0]) != "" else mine[0].left(mine[0].rfind(".") + 1)))
 	g.menu.ask["text"] = "%s\n\n%s_" % [lead, g.menu.ask["typed"]]
 
 
 func _by_address(g) -> void:
 	var ip: String = g.menu.ask["typed"]
 	if not ip.is_valid_ip_address() or not near_ip(ip):
-		g.menu.question("АДРЕС ГОРОДА", "Это не адрес домашней сети. Он похож на 192.168.1.5.", [["ЕЩЁ РАЗ", _address_menu.bind(g)], ["НАЗАД", Callable()]])
+		var why := "Это не адрес домашней сети. Он похож на 192.168.1.5, у Hamachi на 25.1.2.3, у Radmin VPN на 26.1.2.3."
+		if ip.is_valid_ip_address() and vpn(ip) != "":
+			why = "Это адрес %s, а у тебя %s не включён. Запусти его, войди в одну сеть с другом и попробуй ещё раз." % [vpn(ip), vpn(ip)]
+		g.menu.question("АДРЕС ГОРОДА", why, [["ЕЩЁ РАЗ", _address_menu.bind(g)], ["НАЗАД", Callable()]])
 		return
+	g.Opt.put("peer", ip)
+	g.Opt.write()
 	_enter(g, {"ip": ip, "port": port, "name": ip})
 
 
-# свои адреса в домашней сети
+# свои адреса для друга: сперва Hamachi и Radmin VPN, потом домашняя сеть
 static func my_ips() -> Array:
 	var out := []
-	for ip in IP.get_local_addresses():
+	for ip: String in locals():
 		if near_ip(ip) and not ip.begins_with("127.") and not ip.begins_with("169.") and not ":" in ip:
-			out.append(ip)
-	return out.slice(0, 2)
+			if vpn(ip) != "":
+				out.push_front(ip)
+			else:
+				out.append(ip)
+	return out.slice(0, 3)
+
+
+static func _nets() -> String:
+	var seen := []
+	for ip in my_ips():
+		if vpn(ip) != "" and not vpn(ip) in seen:
+			seen.append(vpn(ip))
+	return "" if seen.is_empty() else " и в сети " + ", ".join(seen)
 
 
 func _enter(g, f: Dictionary) -> void:

@@ -185,8 +185,9 @@ func draw(g, c) -> void:
 	var at: int = [0, 1, 2, 3, 3, 3, 3][step] if schooled else step + 1
 	c.draw_string(f, r.position + Vector2(16, 22), "Обучение  %d/%d" % [maxi(1, at), 3 if schooled else STEPS.size()], HORIZONTAL_ALIGNMENT_LEFT, -1, 14, Color("86e5d1"))
 	button(g, c, skip_rect(g))
+	var line: String = g.Opt.say(text(g))
 	# длинная подсказка мельчает, но не обрезается
 	var size := 18
-	while size > 12 and f.get_string_size(text(g), HORIZONTAL_ALIGNMENT_LEFT, -1, size).x > r.size.x - 32.0:
+	while size > 12 and f.get_string_size(line, HORIZONTAL_ALIGNMENT_LEFT, -1, size).x > r.size.x - 32.0:
 		size -= 1
-	c.draw_string(f, r.position + Vector2(16, 46), text(g), HORIZONTAL_ALIGNMENT_LEFT, r.size.x - 32.0, size, Color("f9ebce"))
+	c.draw_string(f, r.position + Vector2(16, 46), line, HORIZONTAL_ALIGNMENT_LEFT, r.size.x - 32.0, size, Color("f9ebce"))

@@ -1162,15 +1162,17 @@ func _by_address() -> void:
 	await _pick("ВВЕСТИ")
 	for k in 15:
 		await _key(KEY_BACKSPACE)
-	for ch in "127.0.0.x1":
+	var goal := OS.get_environment("NET_ADDR") if OS.has_environment("NET_ADDR") else "127.0.0.1"      # вход через Hamachi: NET_ADDR=25.…
+	for ch in goal.insert(goal.length() - 1, "x"):
 		var e := InputEventKey.new()
 		e.keycode = KEY_PERIOD if ch == "." else (KEY_X if ch == "x" else KEY_0 + int(ch))
 		e.unicode = ch.unicode_at(0)
 		e.pressed = true
 		Input.parse_input_event(e)
 		await process_frame
-	_ok("адрес набран", g.menu.ask.get("typed", "") == "127.0.0.1", g.menu.ask)
-	g.net.port += 5                  # там сидит плохой провод
+	_ok("адрес набран", g.menu.ask.get("typed", "") == goal, g.menu.ask)
+	if goal == "127.0.0.1":
+		g.net.port += 5                  # там сидит плохой провод
 	await _key(KEY_ENTER)
 	_ok("впустили", await _until(func(): return g.net.joined, 15.0), g.net.news)
 

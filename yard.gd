@@ -1062,4 +1062,4 @@ static func draw_hud(g, c: CanvasItem, f: Font) -> void:
 		c.draw_string(f, r.position + Vector2(22, 122), g.Annex.words(g), HORIZONTAL_ALIGNMENT_LEFT, -1, 16, Color("fff4d8"))
 	else:
 		c.draw_string(f, r.position + Vector2(22, 122), "%s: %s" % [B.name_of(id), "есть в запасе" if stock(g, id) > 0 else ", ".join(words)], HORIZONTAL_ALIGNMENT_LEFT, -1, 16, Color("fff4d8") if stock(g, id) > 0 or can(g, need) else Color("ffb0a0"))
-	c.draw_string(f, Vector2(r.position.x, r.position.y + 146), "ЛКМ растянуть  ПКМ отменить  B готово" if id == "annex" else "ЛКМ поставить сюда  ПКМ оставить как было" if Burrow.Furnish.carry != "" else "ЛКМ поставить или взять  ПКМ сломать  Q другое  B готово", HORIZONTAL_ALIGNMENT_RIGHT, r.size.x - 22, 14, Color(1, 1, 1, 0.7))
+	c.draw_string(f, Vector2(r.position.x, r.position.y + 146), g.Opt.say("ЛКМ растянуть  ПКМ отменить  B готово", false) if id == "annex" else "ЛКМ поставить сюда  ПКМ оставить как было" if Burrow.Furnish.carry != "" else g.Opt.say("ЛКМ поставить или взять  ПКМ сломать  Q другое  B готово", false), HORIZONTAL_ALIGNMENT_RIGHT, r.size.x - 22, 14, Color(1, 1, 1, 0.7))

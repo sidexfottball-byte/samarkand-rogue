@@ -30,6 +30,9 @@ var closed := Callable()   # что сделать, когда настройк�
 var level := 0.0           # как проявился вопрос
 var drag := ""             # какой ползунок держат мышью
 var waiting := false       # новая игра строит город
+var catch := ""            # для какого дела ждём клавишу
+var clash := {}            # клавиша занята: act, key, other
+var word := ""             # что сказать под клавишами
 var kept := ""             # сложность прежней игры, пока выбирают новую
 
 
@@ -40,15 +43,32 @@ func settings(after := Callable()) -> void:
 	tab = 0
 	row = 0
 	drag = ""
+	_calm()
 	closed = after
 
 
+func _calm() -> void:
+	catch = ""
+	clash = {}
+	word = ""
+
+
 func close() -> void:
+	_calm()
 	page = ""
 	drag = ""
 	Opt.write()
 	if closed.is_valid():
 		closed.call()
+
+
+func _keys_page() -> bool:
+	return Opt.PAGES[tab][0] == "keys"
+
+
+# сколько строк на странице, без двух надписей внизу
+func _count_rows() -> int:
+	return Opt.ACTS.size() if _keys_page() else _rows().size()
 
 
 func _rows() -> Array:
@@ -105,30 +125,86 @@ func _under(at: Vector2) -> int:
 	for i in Opt.PAGES.size():
 		if _tab_box(i).has_point(at):
 			return -10 - i
-	var n := _rows().size()
+	var n := _count_rows()
 	for i in n:
-		if _row_box(i).has_point(at):
+		if (key_box(i) if _keys_page() else _row_box(i)).has_point(at):
 			return i + 1
-	for i in (2 if n > 0 else 1):      # на странице клавиш сбрасывать нечего
+	for i in 2:
 		if _foot_box(i).has_point(at):
 			return n + 1 + i
 	return -1
 
 
 func _press(sel: int) -> void:
-	var n := _rows().size()
+	var n := _count_rows()
 	if sel == n + 1:
 		close()
 	elif sel == n + 2:
 		Opt.reset(Opt.PAGES[tab][0])
+		_calm()
+		if _keys_page():
+			word = "Все клавиши снова обычные."
 		_changed("")
+	elif sel >= 1 and _keys_page():
+		_calm()
+		catch = Opt.ACTS[sel - 1][0]
 	elif sel >= 1:
 		if not _rows()[sel - 1][2].is_empty():
 			_turn(_rows()[sel - 1], 1)
 
 
+# ждём клавишу для дела: первая же нажатая и будет ею. Esc — передумал
+func _catch_key(e: InputEvent) -> void:
+	var k := 0
+	if e is InputEventKey and e.pressed and not e.echo:
+		k = e.keycode if e.keycode != KEY_NONE and e.keycode < 0x100 or e.keycode >= KEY_SPECIAL else DisplayServer.keyboard_get_keycode_from_physical(e.physical_keycode)
+		if k >= 0x100 and k < KEY_SPECIAL:
+			k = e.physical_keycode      # русская раскладка: берём клавишу по месту
+	elif e is InputEventMouseButton and e.pressed:
+		k = -e.button_index
+	else:
+		return
+	if not clash.is_empty():      # уже спросили: занято, отдать?
+		if k in [KEY_ENTER, KEY_KP_ENTER] or k == int(clash["key"]):
+			_bind(catch, int(clash["key"]))
+		elif k == KEY_ESCAPE or k < 0:
+			_calm()
+			word = "Осталось как было."
+		return
+	if k == KEY_ESCAPE:
+		_calm()
+		return
+	var no := Opt.refuse(catch, k)
+	if no != "":
+		word = no + " Нажми другую."
+		return
+	var other := Opt.owner(k)
+	if other != "" and other != catch:
+		# обмен тоже должен быть возможен: удар нельзя отдать на клавишу мыши чужому делу
+		if Opt.refuse(other, Opt.code(catch)) != "":
+			word = "%s занята: %s. Сначала дай тому другую." % [Opt.key_name(k), Opt.words(other)]
+			return
+		clash = {"key": k, "other": other}
+		word = "%s уже занята: %s. Ещё раз или Enter: поменять местами. Esc: оставить." % [Opt.key_name(k), Opt.words(other)]
+		g._sfx("latch", null, -4.0)
+		return
+	_bind(catch, k)
+
+
+func _bind(act: String, k: int) -> void:
+	Opt.bind(act, k)
+	_calm()
+	word = "%s: %s" % [Opt.key_name(k), Opt.words(act)]
+	_changed("")
+	g._sfx("ui_ok", null, -6.0)
+	g.prev_keys["@" + act] = true      # этим же нажатием дело не сделается
+
+
 func _set_input(e: InputEvent) -> void:
-	var n := _rows().size()
+	if catch != "":
+		_catch_key(e)
+		return
+	var n := _count_rows()
 	if e is InputEventMouseMotion:
 		if drag != "" and e.button_mask & MOUSE_BUTTON_MASK_LEFT:
 			_slide(drag, e.position.x)
@@ -145,6 +221,10 @@ func _set_input(e: InputEvent) -> void:
 		if at <= -10:
 			tab = -10 - at
 			row = 0
+			_calm()
+		elif at > 0 and at <= n and _keys_page():
+			row = at
+			_press(at)
 		elif at > 0 and at <= n:
 			row = at
 			var r: Array = _rows()[at - 1]
@@ -169,6 +249,7 @@ func _set_input(e: InputEvent) -> void:
 			KEY_DOWN, KEY_S:
 				row = 0 if row >= n + 1 else row + 1
 			KEY_TAB:
+				_calm()
 				tab = posmod(tab + (-1 if e.shift_pressed else 1), Opt.PAGES.size())
 				row = 0
 			KEY_ENTER, KEY_KP_ENTER, KEY_E:
@@ -176,18 +257,45 @@ func _set_input(e: InputEvent) -> void:
 		if way != 0:
 			if row == 0:
 				if not e.echo:
+					_calm()
 					tab = posmod(tab + way, Opt.PAGES.size())
+			elif row <= n and _keys_page():      # в соседний столбец
+				var half := _half()
+				row = clampi(row + way * half, 1, n) if (row + way * half >= 1 and row + way * half <= n) else row
 			elif row <= n:
 				if not e.echo or _rows()[row - 1][2].is_empty():
 					_turn(_rows()[row - 1], way)
-			elif n > 0:      # на странице клавиш кнопка внизу одна
+			else:
 				row = n + 1 if row == n + 2 else n + 2
 
 
-# где стоит клавиша в списке управления: два столбца, строки сжимаются, если клавиш прибавится
-func key_at(i: int) -> Vector2:
-	var half := ceili(Opt.KEYS.size() / 2.0)
-	return Vector2(92 + 560 * (i / half), 294 + minf(30.0, 260.0 / half) * (i % half))
+# страница клавиш: два столбца, в каждом половина дел
+func _half() -> int:
+	return ceili(Opt.ACTS.size() / 2.0)
+
+
+func key_box(i: int) -> Rect2:
+	var half := _half()
+	return Rect2(82 + 560 * (i / half), 274 + 23.4 * (i % half), 552, 22)
+
+
+func _draw_keys(c: CanvasItem, f: Font, offset: Vector2, alpha: float) -> void:
+	for i in Opt.ACTS.size():
+		var act: String = Opt.ACTS[i][0]
+		var b := key_box(i)
+		b.position += offset
+		var on := row == i + 1
+		var wait := catch == act
+		if on:
+			c.draw_rect(b, Color(0.22, 0.37, 0.39, 0.45 * alpha))
+			c.draw_rect(Rect2(b.position, Vector2(3, b.size.y)), Color(SAND, alpha))
+		var cap := Rect2(b.position + Vector2(10, 1), Vector2(KEY_W - 30.0, 20))
+		var own: bool = Opt.v["keys"].has(act)
+		c.draw_rect(cap, Color(Color("f0bd45") if wait else Color("0a1216"), alpha))
+		c.draw_rect(cap, Color(SAND if on or own else Color("6d5a3c"), alpha), false, 1.0)
+		var say := ("нажми…" if int(g.time * 3.0) % 2 == 0 or g.pause.open != "" else "") if wait else Opt.key_name(Opt.code(act))
+		c.draw_string(f, cap.position + Vector2(0, 15), say, HORIZONTAL_ALIGNMENT_CENTER, cap.size.x, 15, Color(Color("20192c") if wait else (GLAZE if own else SAND), alpha))
+		c.draw_string(f, b.position + Vector2(KEY_W, 16), Opt.words(act), HORIZONTAL_ALIGNMENT_LEFT, -1, 15, Color(IVORY if on else Color("d8cfbb"), alpha))
 
 
 func draw_settings(c: CanvasItem, alpha: float, offset: Vector2) -> void:
@@ -227,21 +335,21 @@ func draw_settings(c: CanvasItem, alpha: float, offset: Vector2) -> void:
 			c.draw_string(f, Vector2(x + 30, y), Opt.label(r), HORIZONTAL_ALIGNMENT_CENTER, 260, 18, ink)
 			c.draw_string(f, Vector2(x + 306, y), "›", HORIZONTAL_ALIGNMENT_LEFT, -1, 24, Color(ink, ink.a * (1.0 if on else 0.4)))
 	if rows.is_empty():
-		for i in Opt.KEYS.size():
-			var at := key_at(i) + offset
-			c.draw_string(f, at, Opt.KEYS[i][0], HORIZONTAL_ALIGNMENT_LEFT, -1, 16, Color(SAND, alpha))
-			c.draw_string(f, at + Vector2(KEY_W, 0), Opt.KEYS[i][1], HORIZONTAL_ALIGNMENT_LEFT, -1, 15, Color(IVORY, alpha))
-	c.draw_string(f, Vector2(92, BOX.end.y - 16) + offset, note, HORIZONTAL_ALIGNMENT_LEFT, 700, 15, Color(MUTE, alpha))
+		_draw_keys(c, f, offset, alpha)
+		note = "Выбери дело, Enter или щелчок, потом нажми свою клавишу.   1–9 и колесо: оружие, Esc: пауза, стрелки тоже ходят."
+		if catch != "" and word == "":
+			note = "Нажми клавишу или кнопку мыши: %s.   Esc: оставить %s." % [Opt.words(catch), Opt.key_name(Opt.code(catch))]
+		elif word != "":
+			note = word
+	c.draw_string(f, Vector2(92, BOX.end.y - 14) + offset, note, HORIZONTAL_ALIGNMENT_LEFT, 1100 if rows.is_empty() else 700, 15, Color(Color("ffb07a") if not clash.is_empty() or catch != "" and word != "" else MUTE, alpha))
 	for i in 2:
-		var on: bool = row == rows.size() + 1 + i
-		if i == 1 and rows.is_empty():
-			continue
+		var on: bool = row == _count_rows() + 1 + i
 		_word(c, FOOT_AT[i] + offset, FOOT[i], 24, SAND if on else (IVORY if i == 0 else MUTE), alpha)
 		if on:
 			c.draw_line(FOOT_AT[i] + offset + Vector2(0, 8), FOOT_AT[i] + offset + Vector2(_foot_box(i).size.x - 20, 8), Color(GLAZE, alpha), 1.5)
 	if g != null and g.mode != "settings":
 		c.draw_rect(Rect2(Vector2(76, 649) + offset, Vector2(404, 28)), Color(0.03, 0.05, 0.07, 0.94 * alpha))      # за подсказкой просвечивали «Свет» и «Шум»
-	c.draw_string(f, Vector2(86, 668) + offset, "↑ ↓ строка   ·   ← → изменить   ·   Esc назад", HORIZONTAL_ALIGNMENT_LEFT, -1, 16, Color(MUTE, alpha))
+	c.draw_string(f, Vector2(86, 668) + offset, "↑ ↓ строка   ·   Enter назначить   ·   Esc назад" if _keys_page() else "↑ ↓ строка   ·   ← → изменить   ·   Esc назад", HORIZONTAL_ALIGNMENT_LEFT, -1, 16, Color(MUTE, alpha))
 
 
 func _slider(c: CanvasItem, r: Rect2, k: float, on: bool, alpha: float) -> void:
@@ -317,10 +425,14 @@ func _ask_input(e: InputEvent) -> void:
 # строка для адреса: только цифры и точки, Ctrl+V тоже
 func _type_address(e: InputEventKey) -> bool:
 	var add := ""
+	if e.keycode == KEY_DELETE:
+		ask["typed"] = ""
 	if e.keycode == KEY_BACKSPACE:
 		ask["typed"] = String(ask["typed"]).left(-1)
 	elif e.keycode == KEY_V and e.is_command_or_control_pressed():
-		add = DisplayServer.clipboard_get()
+		add = DisplayServer.clipboard_get().strip_edges()
+		if add.is_valid_ip_address() and not ":" in add:      # целый адрес встаёт вместо набранного
+			ask["typed"] = ""
 	else:
 		add = String.chr(e.unicode) if e.unicode > 0 else ""
 	var fits := ""
@@ -329,7 +441,7 @@ func _type_address(e: InputEventKey) -> bool:
 			fits += ch.replace(",", ".")
 	ask["typed"] += fits
 	ask["text"] = "%s\n\n%s_" % [ask["lead"], ask["typed"]]
-	return fits != "" or e.keycode == KEY_BACKSPACE
+	return fits != "" or e.keycode in [KEY_BACKSPACE, KEY_DELETE]
 
 
 func draw_ask(c: CanvasItem) -> void:

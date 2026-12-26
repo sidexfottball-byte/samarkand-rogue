@@ -2,6 +2,7 @@ extends RefCounted
 # Рыбалка. Мостки и камни у воды: ущелье Сиаб, берег мастеров, хаузы. E закидывает, поплавок нырнул — E подсекает,
 # потом держишь E (или левую кнопку): золотая метка идёт вверх, отпустил — вниз. Держи её на рыбе, пока круг не замкнётся.
 # Сазан идёт на кухню (жареная рыба в казане), остальное продаёт торговец или своя лавка.
+const Opt := preload("res://options.gd")
 const TS := 48.0
 const F := preload("res://fine.gd")
 const Pix := preload("res://pix.gd")
@@ -82,7 +83,7 @@ static func _pick(g) -> String:
 static func _pull() -> bool:
 	if force >= 0:
 		return force == 1
-	return Input.is_key_pressed(KEY_E) or Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT) or Input.is_key_pressed(KEY_SPACE)
+	return Opt.down("interact") or Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT) or Opt.down("roll")
 
 
 static func stop(g) -> void:

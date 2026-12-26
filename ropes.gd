@@ -1164,6 +1164,7 @@ static func draw_over(g, c: CanvasItem) -> void:
 		var txt := "S  Вниз" if r["cut"] else "E  Обрубить канат    S  Вниз"
 		if g.Tents.find(Vector2(inside(r, h.pos.x, 18.0), h.pos.y), Vector2.ZERO, g.Tents.REACH) != null:
 			txt += "    Пробел  На навес"
+		txt = g.Opt.say(txt)
 		var f := ThemeDB.fallback_font
 		var w := f.get_string_size(txt, HORIZONTAL_ALIGNMENT_LEFT, -1, 15).x
 		g._ink(c, f, h.pos + Vector2(-w * 0.5, -HIGH - 92.0), txt, HORIZONTAL_ALIGNMENT_LEFT, -1.0, 15, Color("ffe9a0"))

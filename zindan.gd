@@ -270,7 +270,7 @@ func hud(g, c) -> void:
 	c.draw_string(f, Vector2(640.0 - ww / 2.0, 47), way, HORIZONTAL_ALIGNMENT_LEFT, -1, 16, Color("f0dcae"))
 	var o := nearest(objects(g))
 	if not o.is_empty() and lock.is_empty():
-		var s := "E  " + String(o["verb"])
+		var s: String = g.Opt.say("E  " + String(o["verb"]))
 		var w := f.get_string_size(s, HORIZONTAL_ALIGNMENT_LEFT, -1, 18).x + 20.0
 		var at := Vector2(clampf(pos.x - w / 2.0, 8.0, 1272.0 - w), pos.y - 128.0)
 		c.draw_rect(Rect2(at, Vector2(w, 30)), Color(0.04, 0.03, 0.08, 0.9))

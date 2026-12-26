@@ -8,6 +8,7 @@ extends RefCounted
 
 const Pix := preload("res://pix.gd")
 const Frame := preload("res://frame.gd")
+const Opt := preload("res://options.gd")
 const TS := 48.0
 const ROOM_NAMES := ["Двор", "Тёмный коридор", "Лавка", "Подвал", "Крыши", "Экзамен"]
 # шаг: [комната, имя, клавиши, что сказать]
@@ -1131,6 +1132,7 @@ func draw_marks(g, c) -> void:
 
 
 static func keycap(c, f: Font, at: Vector2, key: String, glow: float) -> float:
+	key = Opt.say(key)
 	var w := maxf(34.0, f.get_string_size(key, HORIZONTAL_ALIGNMENT_LEFT, -1, 17).x + 20.0)
 	c.draw_rect(Rect2(at + Vector2(0, 4), Vector2(w, 32)), Color("6a4a34"))
 	c.draw_rect(Rect2(at, Vector2(w, 31)), Color("20192c"))
@@ -1146,11 +1148,11 @@ func draw_hud(g, c) -> void:
 		return
 	var f := ThemeDB.fallback_font
 	if g.pause.open == "" and g.title_t < 1.4:
-		var line: String = said.replace("{name}", g.hero_name if g.hero_name != "" else "малец")
+		var line: String = Opt.say(said).replace("{name}", g.hero_name if g.hero_name != "" else "малец")
 		var keys: Array = STEPS[step][2]
 		var kw := -8.0
 		for k in keys:
-			kw += maxf(34.0, f.get_string_size(k, HORIZONTAL_ALIGNMENT_LEFT, -1, 17).x + 20.0) + 8.0
+			kw += maxf(34.0, f.get_string_size(Opt.say(k), HORIZONTAL_ALIGNMENT_LEFT, -1, 17).x + 20.0) + 8.0
 		var tw := f.get_string_size(line, HORIZONTAL_ALIGNMENT_LEFT, -1, 20).x
 		var w := maxf(tw, 270.0) + kw + 122.0
 		var r := Rect2(640.0 - w / 2.0, 14, w, 82)

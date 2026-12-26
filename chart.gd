@@ -162,10 +162,10 @@ static func hint(g, id: String, open: Array) -> String:
 		if not s.is_empty():
 			return "%s: щёлкни, и стрелка доведёт" % s["name"]
 		if id in g.Way.shut:
-			return "Место закрыто стражей      M  закрыть"
-		return "E  снять метку" if g.town.mark == id else "E  поставить метку      M  закрыть"
+			return g.Opt.say("Место закрыто стражей      M  закрыть")
+		return g.Opt.say("E  снять метку" if g.town.mark == id else "E  поставить метку      M  закрыть")
 	if id in g.Way.shut:
 		return "Место закрыто стражей"
 	if id == "palace" and id in g.places_seen and not (id in open):
 		return "Дворец закрыт: нужен свой человек внутри"
-	return "E или щелчок: перейти сюда" if id in open else "Сначала дойди туда пешком, потом ход откроется"
+	return g.Opt.say("E или щелчок: перейти сюда") if id in open else "Сначала дойди туда пешком, потом ход откроется"

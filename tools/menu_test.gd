@@ -65,14 +65,14 @@ func _until(what: Callable, secs: float) -> bool:
 	return what.call()
 
 
-func _key(code: int, times := 1) -> void:
+func _key(code: int, times := 1, hold := 0.05) -> void:
 	for k in times:
 		var e := InputEventKey.new()
 		e.keycode = code
 		e.physical_keycode = code
 		e.pressed = true
 		Input.parse_input_event(e)
-		await _wait(0.05)
+		await _wait(hold)
 		e = e.duplicate()
 		e.pressed = false
 		Input.parse_input_event(e)
@@ -193,36 +193,108 @@ func _settings() -> void:
 	await _pic("05_effekty")
 	await _mouse(g.menu._tab_box(4).get_center())
 	await _pic("06_upravlenie")
-	# каждая строка управления целиком в рамке и не залезает на соседний столбец
+	# каждая строка управления целиком в своём столбце
 	var font := ThemeDB.fallback_font
 	var tight := []
-	for i in Opt.KEYS.size():
-		var at: Vector2 = g.menu.key_at(i)
-		var right: float = 640.0 if at.x < 600.0 else g.menu.KEYS_BOX.end.x - 14.0
-		var end: float = at.x + g.menu.KEY_W + font.get_string_size(Opt.KEYS[i][1], HORIZONTAL_ALIGNMENT_LEFT, -1, 15).x
-		if end > right or font.get_string_size(Opt.KEYS[i][0], HORIZONTAL_ALIGNMENT_LEFT, -1, 16).x > g.menu.KEY_W - 8.0 or at.y > g.menu.KEYS_BOX.end.y - 34.0:
-			tight.append(Opt.KEYS[i][0])
+	for i in Opt.ACTS.size():
+		var b: Rect2 = g.menu.key_box(i)
+		if g.menu.KEY_W + font.get_string_size(Opt.ACTS[i][2], HORIZONTAL_ALIGNMENT_LEFT, -1, 15).x > b.size.x or b.end.y > g.menu.KEYS_BOX.end.y - 28.0 or b.end.x > g.menu.KEYS_BOX.end.x:
+			tight.append(Opt.ACTS[i][2])
 	_ok("keys_fit", tight.is_empty(), tight)
+	await _binds()
 	await _key(KEY_ESCAPE)
 	await _wait(0.8)
 	_ok("closed", g.mode == "title" and g.menu.page == "", [g.mode, g.menu.page])
 	# запомнилось и после перезапуска подействовало
 	await _again()
+	_ok("keys_remembered", Opt.v["keys"] == {"interact": KEY_F, "steal2": KEY_E, "kick": KEY_K, "attack": KEY_L}, Opt.v["keys"])
 	_ok("remembered", Opt.v["music"] == 0 and Opt.v["sounds"] == 25 and Opt.v["shake"] == 0.0 and Opt.v["light"] and not Opt.v["water"] and AudioServer.is_bus_mute(AudioServer.get_bus_index("Music")) and g.grade_mat.get_shader_parameter("puffs") == 0.0, Opt.v)
 	# мусор в файле не ломает игру
 	var f := FileAccess.open(Opt.PATH, FileAccess.WRITE)
-	f.store_string('{"music": "громко", "fps": 7, "sounds": 900, "light": 5}')
+	f.store_string('{"music": "громко", "fps": 7, "sounds": 900, "light": 5, "keys": {"kick": 69, "roll": -1, "bite": "x", "чужое": 70}}')
 	f.close()
 	Opt.read()
-	_ok("junk", Opt.v["music"] == 70 and Opt.v["fps"] == 0 and Opt.v["sounds"] == 100 and Opt.v["light"] == true, Opt.v)
+	_ok("junk", Opt.v["music"] == 70 and Opt.v["fps"] == 0 and Opt.v["sounds"] == 100 and Opt.v["light"] == true and Opt.v["keys"].is_empty(), Opt.v)
 	Opt.v = Opt.DEFAULTS.duplicate()
 	Opt.write()
 	Opt.apply(g)
 
 
+# назначить клавиши: простую, занятую с обменом, запретную, мышь, передумать, вернуть обычные
+func _binds() -> void:
+	var at := func(act: String) -> Vector2:
+		for i in Opt.ACTS.size():
+			if Opt.ACTS[i][0] == act:
+				return g.menu.key_box(i).get_center()
+		return Vector2.ZERO
+	await _mouse(at.call("kick"))
+	_ok("waits", g.menu.catch == "kick", g.menu.catch)
+	await _pic("06b_zhdu")
+	await _key(KEY_K)
+	_ok("bound", Opt.code("kick") == KEY_K and g.menu.catch == "" and Opt.say("C") == "K", Opt.v["keys"])
+	# занятая: сперва предупредит, Esc оставит, второй раз поменяет местами
+	await _mouse(at.call("interact"))
+	await _key(KEY_F)
+	_ok("warns", Opt.code("interact") == KEY_E and not g.menu.clash.is_empty() and "занята" in g.menu.word, g.menu.word)
+	await _pic("06c_zanyata")
+	await _key(KEY_ESCAPE)
+	_ok("kept", Opt.code("interact") == KEY_E and g.menu.catch == "" and g.menu.page == "set")
+	await _mouse(at.call("interact"))
+	await _key(KEY_F)
+	await _key(KEY_ENTER)
+	_ok("swapped", Opt.code("interact") == KEY_F and Opt.code("steal2") == KEY_E and Opt.say("Украсть. E    F  торговать") == "Украсть. F    E  торговать", Opt.v["keys"])
+	# запретные
+	await _mouse(at.call("roll"))
+	for k in [KEY_1, KEY_UP, KEY_F11]:
+		await _key(k)
+	_ok("refused", Opt.code("roll") == KEY_SPACE and g.menu.catch == "roll", g.menu.word)
+	await _mouse(at.call("tab"))      # левая кнопка мыши чужому делу не даётся
+	_ok("mouse_refused", Opt.code("roll") == KEY_SPACE and g.menu.catch == "roll")
+	await _key(KEY_ESCAPE)
+	await _mouse(at.call("attack"))
+	await _key(KEY_L)
+	_ok("attack_key", Opt.code("attack") == KEY_L and Opt.say("ЛКМ") == "L")
+	await _pic("06d_svoi")
+	# клавишами: строка, Enter, буква; потом вернуть всё обычное и снова поставить
+	var mine: Dictionary = Opt.v["keys"]
+	await _mouse(g.menu._foot_box(1).get_center())
+	_ok("keys_reset", Opt.v["keys"].is_empty() and Opt.code("kick") == KEY_C)
+	await _mouse(g.menu._tab_box(4).get_center())
+	await _key(KEY_DOWN, 2)
+	await _key(KEY_ENTER)
+	await _key(KEY_O)
+	_ok("by_keys", Opt.code("left") == KEY_O and Opt.say("WASD — идти") == "WOSD — идти", [Opt.v["keys"], Opt.say("WASD — идти")])
+	Opt.put("keys", mine)
+	Opt.write()
+
+
+# в городе работают назначенные клавиши, а прежние молчат
+func _play_keys() -> void:
+	Opt.put("keys", {"interact": KEY_F, "steal2": KEY_E, "kick": KEY_K, "attack": KEY_L, "right": KEY_P})
+	var h = g.hero
+	var x: float = h.pos.x
+	await _key(KEY_D, 1, 0.3)
+	_ok("old_key_silent", absf(h.pos.x - x) < 1.0, h.pos.x - x)
+	await _key(KEY_P, 1, 0.3)
+	_ok("new_key_walks", h.pos.x - x > 20.0, h.pos.x - x)
+	h.kick_cd = 0.0
+	await _key(KEY_C)
+	_ok("kick_old", h.kick_t <= 0.0 and h.kick_cd <= 0.0)
+	await _key(KEY_K)
+	_ok("kick_new", h.kick_cd > 0.0, h.kick_cd)
+	await _wait(1.0)
+	await _mouse(Vector2(700, 300))
+	_ok("click_no_hit", h.atk_t <= 0.0 and h.atk_cd <= 0.0, [h.atk_t, h.atk_cd])
+	await _key(KEY_L)
+	_ok("hit_new", h.atk_cd > 0.0, h.atk_cd)
+	await _wait(1.0)
+	Opt.put("keys", {})
+
+
 func _pausing() -> void:
 	await _out_to_city()
 	_ok("city", g.mode == "play" and g.town != null, g.mode)
+	await _play_keys()
 	await _pause()
 	await _pic("07_pauza")
 	var t: float = g.time
@@ -457,4 +529,4 @@ func _faults() -> void:
 	Opt.saves = false
 	# PERSIST-10
 	g.menu.tab = Opt.PAGES.size() - 1
-	_ok("hidden_button", g.menu._under(g.menu._foot_box(1).get_center()) == -1 and g.menu._under(g.menu._foot_box(0).get_center()) == 1)
+	_ok("hidden_button", g.menu._under(g.menu._foot_box(1).get_center()) == Opt.ACTS.size() + 2 and g.menu._under(g.menu._foot_box(0).get_center()) == Opt.ACTS.size() + 1)

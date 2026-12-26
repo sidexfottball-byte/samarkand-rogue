@@ -323,18 +323,18 @@ static func draw(g, c: CanvasItem) -> void:
 			c.draw_polyline(PackedVector2Array([o + Vector2(-5, 0), o + Vector2(-1, 5), o + Vector2(6, -5)]), Color("fff2cf"), 3.0)
 		else:
 			c.draw_string(f, o + Vector2(-10, 5), str(k + 1), HORIZONTAL_ALIGNMENT_CENTER, 20.0, 15, Color("fff2cf"))
-		y += _wrap(c, f, Vector2(x + 32, y), s[0], 440.0, 16, green if s[1] else ink) + 12.0
+		y += _wrap(c, f, Vector2(x + 32, y), g.Opt.say(s[0]), 440.0, 16, green if s[1] else ink) + 12.0
 		if now:
 			next = false
 	if in_bag(g, id):
-		c.draw_string(f, Vector2(x, GO.position.y + 10), "Идти никуда не надо: Tab, потом R.", HORIZONTAL_ALIGNMENT_LEFT, 480.0, 18, green)
+		c.draw_string(f, Vector2(x, GO.position.y + 10), g.Opt.say("Идти никуда не надо: Tab, потом R."), HORIZONTAL_ALIGNMENT_LEFT, 480.0, 18, green)
 		return
 	var where: Array = goal(g, id)
 	c.draw_string(f, Vector2(x, GO.position.y - 12), "Куда: " + where[1], HORIZONTAL_ALIGNMENT_LEFT, 480.0, 16, dim)
 	var lock := shut(g, id)
 	c.draw_rect(GO, Color("8a7a66") if lock else Color("315d56"))
 	c.draw_rect(GO, Color("d9b56a"), false, 2.0)
-	c.draw_string(f, GO.position + Vector2(0, 24), "Место ещё закрыто стражей: шаг %d" % Road.step_of(where[0]) if lock else "E  Показать дорогу", HORIZONTAL_ALIGNMENT_CENTER, GO.size.x, 17, Color("fff2cf"))
+	c.draw_string(f, GO.position + Vector2(0, 24), "Место ещё закрыто стражей: шаг %d" % Road.step_of(where[0]) if lock else g.Opt.say("E  Показать дорогу"), HORIZONTAL_ALIGNMENT_CENTER, GO.size.x, 17, Color("fff2cf"))
 
 
 static func _wrap(c: CanvasItem, f: Font, at: Vector2, s: String, w: float, size: int, col: Color) -> float:
@@ -343,4 +343,4 @@ static func _wrap(c: CanvasItem, f: Font, at: Vector2, s: String, w: float, size
 
 
 static func hint(_g) -> String:
-	return "W S  выбрать      E  показать дорогу      R  карта"
+	return "W S  выбрать      " + load("res://options.gd").say("E  показать дорогу") + "      R  карта"

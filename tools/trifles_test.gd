@@ -41,6 +41,7 @@ static func run(game) -> String:
 	_cat(h)
 	_arms(M, h)
 	_armour()
+	_nets()
 	M.restore(null)
 	g.city_on = false
 	g._new_run()
@@ -252,3 +253,20 @@ static func _armour() -> void:
 	_ok("дальше укрепляют", S.todo(g).any(func(r): return r["id"] == "mail" and r.has("armor")))
 	g.clothes_own = []
 	g.worn = {"body": "", "head": ""}
+
+
+# ---------- адреса для игры с другом ----------
+
+static func _nets() -> void:
+	var N = g.net.get_script()
+	N.pretend = ["127.0.0.1", "192.168.0.14", "169.254.3.3", "fe80:0:0:0:0:0:0:1"]
+	_ok("дома", N.near_ip("192.168.0.20") and N.near_ip("10.1.1.1") and N.my_ips() == ["192.168.0.14"], N.my_ips())
+	_ok("без Hamachi чужих не пускаем", not N.near_ip("25.10.20.30") and not N.near_ip("26.1.2.3") and not N.near_ip("8.8.8.8") and N._nets() == "")
+	N.pretend = ["127.0.0.1", "192.168.0.14", "25.10.20.30"]
+	_ok("с Hamachi", N.near_ip("25.99.1.1") and N.near_ip("::ffff:25.99.1.1") and not N.near_ip("26.1.2.3") and N.my_ips() == ["25.10.20.30", "192.168.0.14"], N.my_ips())
+	_ok("хозяину видно", "Hamachi: 25.10.20.30" in g.net._city_text() and "Wi-Fi: 192.168.0.14" in g.net._city_text(), g.net._city_text())
+	N.pretend = ["26.5.6.7"]
+	_ok("Radmin", N.near_ip("26.200.1.1") and not N.near_ip("25.1.1.1") and N.vpn("26.5.6.7") == "Radmin VPN" and N._nets() == " и в сети Radmin VPN")
+	N.pretend = ["100.70.1.1"]
+	_ok("Tailscale", N.near_ip("100.101.1.1") and not N.near_ip("100.5.1.1") and not N.near_ip("100.200.1.1"))
+	N.pretend = []

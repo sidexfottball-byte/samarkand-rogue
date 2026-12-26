@@ -4,6 +4,7 @@ extends RefCounted
 # Двойного щелчка нет нарочно: взял и тут же положил обратно — вещь просто лежит, а не съедена.
 # Место вещи: у оружия, еды и добычи ключ "cell" в самой вещи, у своего снаряжения и одежды — в cells.
 # Здесь же размер сумки и одежда, которую вор снял и носит с собой.
+const Opt := preload("res://options.gd")
 const Pix := preload("res://pix.gd")
 const Bodies := preload("res://bodies.gd")
 const Lesson := preload("res://bag_lesson.gd")
@@ -65,7 +66,7 @@ static func load_item(to: Dictionary, from: Dictionary) -> Dictionary:
 
 
 static func say(s: String) -> void:
-	told = s
+	told = Opt.say(s, false)
 	told_t = 3.5
 
 
@@ -599,7 +600,7 @@ static func about(g, e: Dictionary) -> String:
 
 
 static func draw_slots(bag, g, c, list: Array, layout: Dictionary, mouse: Vector2) -> void:
-	for q in [["head", HEAD, 0, "Голова"], ["body", BODY, 1, "Корпус"], ["meal", MEAL, 3, "Еда  X"]]:
+	for q in [["head", HEAD, 0, "Голова"], ["body", BODY, 1, "Корпус"], ["meal", MEAL, 3, Opt.say("Еда  X")]]:
 		var box: Rect2 = q[1]
 		var e := entry_at(g, list, layout, {"t": q[0]})
 		if same(held, e):
@@ -624,7 +625,7 @@ static func draw_info(bag, g, c, list: Array, layout: Dictionary, mouse: Vector2
 	elif SPACE.has_point(mouse):
 		bag._inv_label(c, Vector2(552, 561), "Мест %d. %s" % [bag.room(g), "Больше уже не сшить." if up >= PRICE.size() else "Побольше сошьёт Ходжа Салим на Базаре: %d" % PRICE[up]], 16, bag.IVORY, 505.0)
 	elif e.is_empty():
-		bag._inv_label(c, Vector2(552, 561), "ПКМ: взять, съесть, надеть      Q: бросить", 15, bag.MUTED, 505.0)
+		bag._inv_label(c, Vector2(552, 561), Opt.say("ПКМ: взять, съесть, надеть      Q: бросить", false), 15, bag.MUTED, 505.0)
 	else:
 		bag._inv_label(c, Vector2(552, 561), e["name"], 18, bag.IVORY, 210.0)
 		bag._inv_label(c, Vector2(770, 561), about(g, e), 15, bag.MUTED, 286.0, HORIZONTAL_ALIGNMENT_RIGHT)

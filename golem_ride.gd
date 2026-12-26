@@ -5,6 +5,7 @@ extends RefCounted
 # Спрыгнул сам — жаркий кирпич цел, доехал до конца — выгорел и кирпич, и вору достаётся.
 # Вор: hero.ride = {"golem": враг, "step": mount, hold, stab, drive, "t"…}. Голем: job.rider, прирученный ещё и job.tame.
 # Позы: tools/blender/moves.py (RIDE), tools/blender/golem.py (buck, ridle, rwalk, rslam и они же с 2 — трещин больше).
+const Opt := preload("res://options.gd")
 const TS := 48.0
 const Pix := preload("res://pix.gd")
 const Mob := preload("res://mob3d.gd")
@@ -653,6 +654,7 @@ static func draw_over(g, c: CanvasItem) -> void:
 
 
 static func _key(c: CanvasItem, at: Vector2, text: String, col: Color, down: bool) -> void:
+	text = Opt.say(text)
 	var f := ThemeDB.fallback_font
 	var w := f.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, 18).x + 18.0
 	var box := Rect2(at + Vector2(-w * 0.5, -15 + (2 if down else 0)), Vector2(w, 28))

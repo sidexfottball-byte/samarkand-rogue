@@ -345,7 +345,7 @@ func street(g,dt: float) -> bool:
 		return true
 	event_time -= dt
 	var x: bool = g.inp.get("bite", false) or g.inp.get("mask", false)      # клавишу уже прочёл _poll_input
-	var z: bool = g.inp.get("sochki", false) or g._jp(KEY_Z)
+	var z: bool = g.inp.get("sochki", false)
 	var h = g.hero
 	if h.hide != null or h.trade != null or h.steal != null or h.pick != null or h.faint_t > 0 or h.roll_t > 0 or h.cover_t > 0 or g.hero_drag != null or h.atk_t > 0 or h.dead:
 		update_hint(g,"",dt)
@@ -804,7 +804,7 @@ func draw_inside(g,c) -> void:
 	label(c,Vector2(45,76),g._clock_text()+("     Розыск %d"%g.heat if g.heat>0 else ""),15)
 	g.draw_vitals(c, Vector2(513, 34))
 	if not shown_hint.is_empty() and shown_hint != "access":
-		var hint: String = HINTS[shown_hint]
+		var hint: String = g.Opt.say(HINTS[shown_hint])
 		panel(c,Rect2(350,652,580,44))
 		label(c,Vector2(350,680),hint,17,PAPER,580)
 	if note_time>0:

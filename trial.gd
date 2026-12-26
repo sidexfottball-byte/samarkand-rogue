@@ -161,7 +161,7 @@ static func draw_hud(g, sch, c: CanvasItem) -> void:
 	if g.pause.open == "" and pick != "":
 		var f := ThemeDB.fallback_font
 		var s: Dictionary = g.Feats.LIST[pick]
-		var rows := [["ЛКМ", String(g.KITS[pick]["desc"])], ["ДЕРЖИ ЛКМ", String(s["name"]) + ". " + String(s["tip"])]]
+		var rows := [["ЛКМ", g.Opt.say(String(g.KITS[pick]["desc"]))], ["ДЕРЖИ ЛКМ", g.Opt.say(String(s["name"]) + ". " + String(s["tip"]))]]
 		var w := 0.0
 		for q in rows:
 			w = maxf(w, f.get_string_size(q[1], HORIZONTAL_ALIGNMENT_LEFT, -1, 17).x)

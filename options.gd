@@ -7,7 +7,7 @@ const DEFAULTS := {
 	"full": false, "vsync": true, "fps": 0, "count": false,
 	"sharp": true, "light": true, "weather": true, "mist": true, "water": true,
 	"master": 100, "music": 70, "sounds": 70,
-	"shake": 1.0, "flash": 1.0, "bits": 1.0, "zoom": true, "tips": 1,
+	"shake": 1.0, "flash": 1.0, "bits": 1.0, "zoom": true, "tips": 1, "keys": {}, "peer": "",
 }
 # ступени качества: что гаснет первым на слабом компьютере
 const STEPS := {
@@ -46,13 +46,22 @@ const ROWS := {
 	],
 	"keys": [],
 }
-const KEYS := [
-	["WASD, стрелки", "идти"], ["Shift", "красться"], ["Пробел", "перекат, ещё раз — рывок"], ["Бегом + Пробел", "через врага, от стены"],
-	["ЛКМ", "удар, пращу зажать и отпустить"], ["ПКМ", "враг перед тобой: блок; на бегу: по стене"], ["C", "пинок"], ["R", "факел, держать — бросить"],
-	["E", "украсть, взять, открыть, войти"], ["F", "торговать и торговаться, тащить тело"],
-	["Q", "бросить оружие из рук"], ["1–9, колесо", "сменить оружие"], ["V", "лечь под чапан"],
-	["B", "дома расставить вещи, на участке — строитель"], ["J", "платок на лицо"], ["Z", "бросить горсть монет толпе"], ["H", "глоток из бурдюка"], ["X", "съесть еду сразу"], ["G", "послать пса"], ["Tab", "сумка"], ["M", "карта: щёлкни по значку, стрелка доведёт"], ["Esc", "пауза"],
+# дела вора: имя, обычная клавиша, слова для страницы «Управление». Клавиши меняет игрок, своё лежит в v["keys"]: дело -> клавиша.
+# Мышь пишется минусом: -1 левая, -2 правая, -3 колесо, -8 и -9 боковые. Новое дело: строка сюда, в game._poll_input спроси _ja("имя")
+const ACTS := [
+	["up", KEY_W, "идти вверх"], ["left", KEY_A, "идти влево"], ["down", KEY_S, "идти вниз"], ["right", KEY_D, "идти вправо"],
+	["sneak", KEY_SHIFT, "красться"], ["roll", KEY_SPACE, "перекат, ещё раз — рывок; прыжок"],
+	["attack", -1, "удар; пращу держать и отпустить"], ["throw", -2, "блок; на бегу: по стене, схватиться"], ["kick", KEY_C, "пинок"], ["torch", KEY_R, "факел, держать — бросить"],
+	["interact", KEY_E, "украсть, взять, открыть, войти"], ["steal2", KEY_F, "торговать, тащить тело"],
+	["switch", KEY_Q, "бросить оружие из рук"], ["bite", KEY_X, "съесть еду сразу"], ["sip", KEY_H, "глоток из бурдюка"],
+	["tab", KEY_TAB, "сумка"], ["map", KEY_M, "карта: щёлкни по значку"], ["cover", KEY_V, "лечь под чапан"],
+	["mask", KEY_J, "платок на лицо"], ["sochki", KEY_Z, "бросить горсть монет"], ["call", KEY_G, "послать питомца"], ["build", KEY_B, "расставить вещи, строить"],
 ]
+# эти не назначить: ими ходят по меню, выбирают оружие и ответы
+const BUSY := [KEY_ESCAPE, KEY_ENTER, KEY_KP_ENTER, KEY_BACKSPACE, KEY_UP, KEY_DOWN, KEY_LEFT, KEY_RIGHT, KEY_F2, KEY_F11, KEY_1, KEY_2, KEY_3, KEY_4, KEY_5, KEY_6, KEY_7, KEY_8, KEY_9, KEY_META]
+const NAMES := {KEY_SPACE: "Пробел", KEY_SHIFT: "Shift", KEY_CTRL: "Ctrl", KEY_ALT: "Alt", KEY_TAB: "Tab", KEY_CAPSLOCK: "Caps", KEY_COMMA: ",", KEY_PERIOD: ".", KEY_SLASH: "/", KEY_SEMICOLON: ";", KEY_APOSTROPHE: "'", KEY_BRACKETLEFT: "[", KEY_BRACKETRIGHT: "]",
+	KEY_BACKSLASH: "\\", KEY_MINUS: "-", KEY_EQUAL: "=", KEY_QUOTELEFT: "Ё", KEY_DELETE: "Del", KEY_INSERT: "Ins", KEY_PAGEUP: "PgUp", KEY_PAGEDOWN: "PgDn", KEY_HOME: "Home", KEY_END: "End",
+	-1: "ЛКМ", -2: "ПКМ", -3: "Колесо", -8: "Мышь 4", -9: "Мышь 5"}
 
 static var v := DEFAULTS.duplicate()
 static var asked := {}               # какими настройки были в файле
@@ -73,6 +82,10 @@ static func read() -> void:
 
 # из файла может прийти что угодно: берём только то, что бывает
 static func _sane(k: String, x):
+	if k == "keys":
+		return _sane_keys(x)
+	if k == "peer":      # адрес друга, к кому заходил в прошлый раз
+		return x if x is String and x.is_valid_ip_address() and x.length() < 16 else ""
 	for page in ROWS.values():
 		for r in page:
 			if r[0] != k:
@@ -98,6 +111,128 @@ static func write() -> void:
 	var f := FileAccess.open(PATH, FileAccess.WRITE)
 	if f != null:
 		f.store_string(JSON.stringify(v, "\t"))
+
+
+# ---------- клавиши ----------
+
+static func code(act: String) -> int:
+	if v["keys"].has(act):
+		return v["keys"][act]
+	for a in ACTS:
+		if a[0] == act:
+			return a[1]
+	return KEY_NONE
+
+
+static func down(act: String) -> bool:
+	var k := code(act)
+	return Input.is_mouse_button_pressed(-k) if k < 0 else Input.is_key_pressed(k)
+
+
+static func key_name(k: int) -> String:
+	return NAMES.get(k, OS.get_keycode_string(k))
+
+
+# чьё это уже: имя дела или ""
+static func owner(k: int) -> String:
+	for a in ACTS:
+		if code(a[0]) == k:
+			return a[0]
+	return ""
+
+
+static func words(act: String) -> String:
+	for a in ACTS:
+		if a[0] == act:
+			return a[2]
+	return ""
+
+
+# почему эту клавишу дать нельзя, или ""
+static func refuse(act: String, k: int) -> String:
+	if k in BUSY:
+		return "%s занята самой игрой: меню, оружие или ответы." % key_name(k)
+	if k in [-1, -2] and not act in ["attack", "throw"]:
+		return "%s нужна для окон. Её можно дать только удару или блоку." % key_name(k)
+	if k == KEY_NONE or k < 0 and not NAMES.has(k):
+		return "Эту клавишу игра не различает."
+	return ""
+
+
+# назначить. Занятую забирает и отдаёт прежнему делу старую клавишу этого
+static func bind(act: String, k: int) -> void:
+	var mine: Dictionary = v["keys"].duplicate()
+	var other := owner(k)
+	var was := code(act)
+	mine[act] = k
+	if other != "" and other != act:
+		mine[other] = was
+	v["keys"] = _slim(mine)
+
+
+static func _slim(d: Dictionary) -> Dictionary:
+	var out := {}
+	for a in ACTS:
+		if d.has(a[0]) and d[a[0]] != a[1]:
+			out[a[0]] = d[a[0]]
+	return out
+
+
+# из файла: только знакомые дела, разрешённые клавиши и без повторов, иначе всё обычное
+static func _sane_keys(x) -> Dictionary:
+	if not x is Dictionary:
+		return {}
+	var out := {}
+	for a in ACTS:
+		if x.has(a[0]) and (x[a[0]] is float or x[a[0]] is int) and refuse(a[0], int(x[a[0]])) == "":
+			out[a[0]] = int(x[a[0]])
+	var seen := []
+	for a in ACTS:
+		var k: int = out.get(a[0], a[1])
+		if k in seen or k in [-1, -2] and not a[0] in ["attack", "throw"]:
+			return {}
+		seen.append(k)
+	return _slim(out)
+
+
+# слова подсказок написаны под обычные клавиши: здесь они меняются на назначенные. Латинская буква сама по себе — это клавиша.
+# mouse=false — строка про окно, где мышь остаётся мышью. R бывает и страницей «Сила», и рунами, поэтому факел пишется {факел}
+const SAY := {"E": "interact", "F": "steal2", "Q": "switch", "X": "bite", "V": "cover", "B": "build", "J": "mask", "Z": "sochki", "H": "sip", "G": "call", "M": "map", "C": "kick", "W": "up", "A": "left", "S": "down", "D": "right",
+	"Shift": "sneak", "SHIFT": "sneak", "Tab": "tab", "TAB": "tab", "Пробел": "roll", "ПРОБЕЛ": "roll", "ЛКМ": "attack", "ПКМ": "throw"}
+static var _token: RegEx
+static var _said := {}
+static var _said_for := {}
+
+
+static func say(s: String, mouse := true) -> String:
+	if v["keys"].is_empty() or s == "":
+		return s.replace("{факел}", key_name(code("torch")))
+	if not is_same(_said_for, v["keys"]) or _said.size() > 400:
+		_said = {}
+		_said_for = v["keys"]
+	var key := "%s|%s" % [s, mouse]
+	if _said.has(key):
+		return _said[key]
+	if _token == null:
+		_token = RegEx.create_from_string("(?<![\\p{L}\\p{N}])(WASD|Shift|SHIFT|Tab|TAB|Пробел|ПРОБЕЛ|ЛКМ|ПКМ|[A-Z])(?![\\p{L}\\p{N}])")
+	var out := ""
+	var at := 0
+	for m in _token.search_all(s):
+		var t := m.get_string(1)
+		var now := t
+		if t == "WASD":
+			var four := ["up", "left", "down", "right"].map(func(a): return key_name(code(a)))
+			now = ("" if four.all(func(n): return n.length() == 1) else ", ").join(four)
+		elif SAY.has(t) and (mouse or not t in ["ЛКМ", "ПКМ"]):
+			now = key_name(code(SAY[t])) if v["keys"].has(SAY[t]) else t
+		out += s.substr(at, m.get_start(1) - at) + now
+		at = m.get_end(1)
+	out += s.substr(at)
+	if mouse and v["keys"].has("throw"):
+		out = out.replace("правой кнопкой", "кнопкой «%s»" % key_name(code("throw"))).replace("правую кнопку", "кнопку «%s»" % key_name(code("throw")))
+	out = out.replace("{факел}", key_name(code("torch")))
+	_said[key] = out
+	return out
 
 
 # ---------- значения ----------
@@ -128,6 +263,8 @@ static func label(r: Array) -> String:
 
 
 static func reset(page: String) -> void:
+	if page == "keys":
+		v["keys"] = {}
 	for r in ROWS[page]:
 		put(r[0], "full" if r[0] == "quality" else DEFAULTS[r[0]])
 

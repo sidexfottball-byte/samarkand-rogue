@@ -125,7 +125,7 @@ func hint(g, id: String) -> String:
 	if not id in g.places_seen or not g.Road.open(g, id):
 		return "Сначала дойди туда пешком"
 	var cost := price(g, here, id)
-	return "E  ехать за %d, в пути %d минут" % [cost, minutes(here, id)] if g._means() >= cost else "Просят %d. Не хватает монет" % cost
+	return g.Opt.say("E  ехать за %d, в пути %d минут") % [cost, minutes(here, id)] if g._means() >= cost else "Просят %d. Не хватает монет" % cost
 
 
 # true — поехали, карта закрывается

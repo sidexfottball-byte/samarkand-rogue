@@ -429,7 +429,7 @@ func nearest(list: Array) -> Dictionary:
 
 
 func pop(text: String, at: Vector2) -> void:
-	pops = [{"text": text, "pos": at, "t": 1.4}]
+	pops = [{"text": load("res://options.gd").say(text), "pos": at, "t": 1.4}]
 
 
 func use(g, o: Dictionary, alt: bool = false) -> void:
@@ -680,9 +680,10 @@ func _draw_prompt(g, c, o: Dictionary) -> void:
 		line += "     %s  %s" % ["ПКМ", o["alt"]]
 	if o.has("cover"):
 		line += "     V  " + String(o["cover"])
+	line = g.Opt.say(line, g.mode == "play")
 	var stars: int = o.get("stars", 0)
 	var price: int = stars if stars > 0 else int(o.get("price", -1))
-	var info: String = o.get("info", "")
+	var info: String = g.Opt.say(o.get("info", ""), g.mode == "play")
 	var w := f.get_string_size(line, HORIZONTAL_ALIGNMENT_LEFT, -1, 17).x
 	if price > 0:
 		line += "  "

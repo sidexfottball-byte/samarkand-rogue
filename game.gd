@@ -3188,56 +3188,62 @@ func _jp(code: int) -> bool:
 	return down and not was
 
 
+# дело вора по назначенной клавише: только что нажал
+func _ja(act: String) -> bool:
+	var down: bool = Opt.down(act)
+	var was: bool = prev_keys.get("@" + act, false)
+	prev_keys["@" + act] = down
+	return down and not was
+
+
+# вор сам себе хозяин: не в окне, не в разговоре и не на стройке
+func _hands_free() -> bool:
+	return mode == "play" and pause.open == "" and menu.page == "" and hero.trade == null and Talk.on == null and scene == null and inspect == null and not Yard.building
+
+
 func _poll_input() -> void:
 	if autotest:
 		_bot_step()
 		return
 	var mv := Vector2.ZERO
 	var world_arrows := not coop and hero.trade == null
-	if Input.is_key_pressed(KEY_A) or (Input.is_key_pressed(KEY_LEFT) and world_arrows):
+	if Opt.down("left") or (Input.is_key_pressed(KEY_LEFT) and world_arrows):
 		mv.x -= 1.0
-	if Input.is_key_pressed(KEY_D) or (Input.is_key_pressed(KEY_RIGHT) and world_arrows):
+	if Opt.down("right") or (Input.is_key_pressed(KEY_RIGHT) and world_arrows):
 		mv.x += 1.0
-	if Input.is_key_pressed(KEY_W) or (Input.is_key_pressed(KEY_UP) and world_arrows):
+	if Opt.down("up") or (Input.is_key_pressed(KEY_UP) and world_arrows):
 		mv.y -= 1.0
-	if Input.is_key_pressed(KEY_S) or (Input.is_key_pressed(KEY_DOWN) and world_arrows):
+	if Opt.down("down") or (Input.is_key_pressed(KEY_DOWN) and world_arrows):
 		mv.y += 1.0
 	inp["move"] = mv if demo_move.is_zero_approx() else demo_move
-	inp["sneak"] = Input.is_key_pressed(KEY_SHIFT) or demo_sneak
-	inp["roll"] = _jp(KEY_SPACE)
-	inp["interact"] = _jp(KEY_E)
-	inp["switch"] = _jp(KEY_Q)
-	inp["steal2"] = _jp(KEY_F)
-	inp["bite"] = _jp(KEY_X)
-	inp["haggle"] = _jp(KEY_T)
-	inp["tab"] = _jp(KEY_TAB)
-	inp["map"] = _jp(KEY_M)
-	inp["cover"] = _jp(KEY_V)
-	inp["call"] = _jp(KEY_G)
-	inp["build"] = _jp(KEY_B)
-	inp["mask"] = _jp(KEY_J)
-	inp["sochki"] = _jp(KEY_Z)
-	inp["sip"] = _jp(KEY_H)
+	inp["sneak"] = Opt.down("sneak") or demo_sneak
+	for act in ["roll", "interact", "switch", "steal2", "bite", "tab", "map", "cover", "call", "build", "mask", "sochki", "sip", "kick"]:
+		inp[act] = _ja(act)
 	inp["wheel"] = wheel
 	wheel = 0
-	inp["kick"] = _jp(KEY_C)
-	inp["torch"] = Input.is_key_pressed(KEY_R)
+	inp["torch"] = Opt.down("torch")
 	if coop:
 		_poll_p2()
 	inp["num"] = 0
 	for nk in 9:
 		if _jp(KEY_1 + nk):
 			inp["num"] = nk + 1
+	# в окнах мышь всегда мышь, а в городе удар и блок там, где их назначил игрок
 	var lmb := Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT)
-	inp["attack"] = lmb
-	inp["left_click"] = lmb and not prev_keys.get("lmb", false)
+	var rmb := Input.is_mouse_button_pressed(MOUSE_BUTTON_RIGHT)
+	var click: bool = lmb and not prev_keys.get("lmb", false)
+	var rclick: bool = rmb and not prev_keys.get("rmb", false)
+	prev_keys["lmb"] = lmb
+	prev_keys["rmb"] = rmb
+	var hit := _ja("attack")
+	var ward := _ja("throw")
+	var free := _hands_free()
+	inp["attack"] = Opt.down("attack") if free else lmb
+	inp["left_click"] = hit if free else click
 	inp["left_double"] = inp["left_click"] and _left_double_pending
 	_left_double_pending = false
-	prev_keys["lmb"] = lmb
-	var rmb := Input.is_mouse_button_pressed(MOUSE_BUTTON_RIGHT)
-	inp["throw"] = rmb and not prev_keys.get("rmb", false)
-	inp["wall"] = rmb
-	prev_keys["rmb"] = rmb
+	inp["throw"] = ward if free else rclick
+	inp["wall"] = Opt.down("throw") if free else rmb
 	inp["aim"] = get_viewport().get_mouse_position() / zoom + cam_view if demo_aim.is_zero_approx() else demo_aim
 	gorge.steer(self)
 
@@ -3652,7 +3658,7 @@ func _ring_bell() -> void:
 func _say(text: String, t: float = 3.0) -> void:
 	if net.swapped:
 		return       # это сказали бы другу
-	msgs.append({"text": text, "t": t})
+	msgs.append({"text": Opt.say(text), "t": t})
 	if msgs.size() > 4:
 		msgs.pop_front()
 
@@ -3664,7 +3670,7 @@ func _float(text: String, pos: Vector2, col: Color = Color.WHITE) -> void:
 	for fl in floaters:
 		if absf(fl["pos"].x - pos.x) < 100.0 and absf(fl["pos"].y - pos.y) < 20.0:
 			pos.y = fl["pos"].y - 20.0
-	floaters.append({"text": text, "pos": pos, "t": 1.1, "col": col})
+	floaters.append({"text": Opt.say(text), "pos": pos, "t": 1.1, "col": col})
 
 
 func _impact(seconds:float):
@@ -6954,7 +6960,7 @@ func _draw_marks() -> void:
 	# подсказка у цели
 	var hints: Array = []
 	if mode == "play" and hero.hide != null and Hush.hint(self) != "":      # из укрытия видно, кого можно утянуть
-		var say := Hush.hint(self)
+		var say := Opt.say(Hush.hint(self))
 		var wide := ThemeDB.fallback_font.get_string_size(say, HORIZONTAL_ALIGNMENT_LEFT, -1, 17).x
 		var from: Vector2 = hero.hide["p"]["pos"] + Vector2(-wide / 2.0, 44.0)
 		hints.append(Rect2(from.x - 8, from.y - 18, wide + 16, 25))
@@ -6973,10 +6979,10 @@ func _draw_marks() -> void:
 		if hush != "":
 			txt += ("      " if txt != "" else "") + hush
 		if txt != "":
-			lines.append([txt, hero.pos.y - 108.0])
+			lines.append([Opt.say(txt), hero.pos.y - 108.0])
 		var sp: String = streets.prompt(self)
 		if sp != "":
-			lines.append([sp, hero.pos.y + 34.0])   # под ногами: не закрывает листовку
+			lines.append([Opt.say(sp), hero.pos.y + 34.0])   # под ногами: не закрывает листовку
 		for line in lines:
 			var w := ThemeDB.fallback_font.get_string_size(line[0], HORIZONTAL_ALIGNMENT_LEFT, -1, 17).x
 			hints.append(Rect2(hero.pos.x - w / 2.0 - 8, line[1] - 18, w + 16, 25))
@@ -7884,7 +7890,7 @@ func _draw_pick() -> void:
 	for i in int(pk["pins"]):
 		var col := Color("f4d03f") if i < int(pk["cur"]) else Color("5a5470")
 		world_top.draw_rect(Rect2(bp.x + i * 22, bp.y - 2, 16, 8), col)
-	world_top.draw_string(ThemeDB.fallback_font, Vector2(bp.x, bp.y + 47), "E в зелёном", HORIZONTAL_ALIGNMENT_LEFT, -1, 14, Color(1, 1, 1, 0.8))
+	world_top.draw_string(ThemeDB.fallback_font, Vector2(bp.x, bp.y + 47), Opt.say("E в зелёном"), HORIZONTAL_ALIGNMENT_LEFT, -1, 14, Color(1, 1, 1, 0.8))
 
 
 # ---------- интерфейс ----------
@@ -8182,7 +8188,7 @@ func _draw_run_result(c:CanvasItem) -> void:
 	var footer:=p+Vector2(34,r.size.y-59)
 	c.draw_line(footer,footer+Vector2(r.size.x-68,0),Color(trim,0.48*rise),1)
 	if _run_result_ready():
-		var return_label := "E — в логово" if win else "E — в зиндан"
+		var return_label: String = Opt.say("E — в логово" if win else "E — в зиндан")
 		c.draw_string(f,footer+Vector2(0,32),return_label,HORIZONTAL_ALIGNMENT_CENTER,r.size.x-68,17,ink)
 
 
@@ -8282,7 +8288,7 @@ func _sentence() -> void:
 func _lair_say(text: String) -> void:
 	if time - _fail_t < 4.0:
 		text = SAVE_FAIL      # «Куплено» не закроет то, что покупка не записалась
-	lair_msg = text
+	lair_msg = Opt.say(text)
 	lair_msg_t = 4.0
 
 
@@ -8381,7 +8387,7 @@ func _draw_lair_hud(c: CanvasItem) -> void:
 		Frame.panel(c, Rect2(24, 102, 214, 34))
 		c.draw_string(f, Vector2(38, 125), "твой кошелёк: %d" % own_purse, HORIZONTAL_ALIGNMENT_LEFT, 190.0, 17, Color("f4d03f"))
 	if jail == null and inspect == null and not foreign and not Yard.building and Talk.on == null:
-		var hint := "B  строить     E у стены  копать" if Yard.Burrow.untouched() else "B  строить"
+		var hint: String = Opt.say("B  строить     E у стены  копать" if Yard.Burrow.untouched() else "B  строить")
 		var hw := f.get_string_size(hint, HORIZONTAL_ALIGNMENT_LEFT, -1, 15).x
 		Frame.panel(c, Rect2(1256.0 - hw - 28.0, 18, hw + 28.0, 32))
 		c.draw_string(f, Vector2(1256.0 - hw - 14.0, 39), hint, HORIZONTAL_ALIGNMENT_LEFT, -1, 15, Color("ffe9a0"))
@@ -9411,7 +9417,7 @@ func _draw_trade(c: CanvasItem) -> void:
 			var bx := r.position.x + r.size.x - 100
 			c.draw_string(f, Vector2(bx, ry + 21), "%d" % base, HORIZONTAL_ALIGNMENT_LEFT, -1, 15, Color(1, 1, 1, 0.45))
 			c.draw_line(Vector2(bx - 2, ry + 15), Vector2(bx + 24, ry + 15), Color(1, 1, 1, 0.6), 1.5)
-	_draw_trade_footer(c,rows,("↑↓ выбор   " if Meals.quick.is_empty() else "X съесть   ") + "Enter купить   F торг" + ("" if citizen else "   E украсть"),"Купить",not gl.is_empty(),pointer)
+	_draw_trade_footer(c,rows,Opt.say(("↑↓ выбор   " if Meals.quick.is_empty() else "X съесть   ") + "Enter купить   F торг" + ("" if citizen else "   E украсть")),"Купить",not gl.is_empty(),pointer)
 
 
 func _draw_trade_row(c: CanvasItem, r: Rect2, chosen: bool, pointer: Vector2) -> void:
@@ -11769,7 +11775,7 @@ func _story_page(c:CanvasItem) -> void:
 	var ink := Color(Color("f5eddb"),reading*opening)
 	var body := left+Vector2(0,0.0+7*(1-reading))
 	c.draw_string(f,body+Vector2(0,166),who,HORIZONTAL_ALIGNMENT_LEFT,607,19,Color(a,reading*opening))
-	c.draw_multiline_string(f,body+Vector2(0,210),_story_fill(String(ln[1])),HORIZONTAL_ALIGNMENT_LEFT,606,23,-1,ink)
+	c.draw_multiline_string(f,body+Vector2(0,210),Opt.say(_story_fill(String(ln[1])), false),HORIZONTAL_ALIGNMENT_LEFT,606,23,-1,ink)
 	# Page markers replace the old large footer and leave the portrait free.
 	var foot := p+Vector2(23,348)
 	c.draw_line(foot,foot+Vector2(960,0),Color(gold,0.4*opening),1)
@@ -11777,7 +11783,7 @@ func _story_page(c:CanvasItem) -> void:
 		var dot := foot+Vector2(10+i*20,24)
 		c.draw_colored_polygon(PackedVector2Array([dot+Vector2(0,-4),dot+Vector2(4,0),dot+Vector2(0,4),dot+Vector2(-4,0)]),Color(a,opening if i<=current else 0.25*opening))
 	c.draw_string(f,foot+Vector2(198,30),"%d / %d" % [current+1,total],HORIZONTAL_ALIGNMENT_RIGHT,100,15,Color(gold,opening))
-	var hint := "E   ·   "+("Закрыть" if current+1==total else "Дальше")
+	var hint: String = Opt.say("E   ·   "+("Закрыть" if current+1==total else "Дальше"))
 	if current+1==total and not (scene.choice as Array).is_empty() and scene.picked == "":
 		c.draw_string(f,left+Vector2(0,316),"Решай сам: назад пути не будет.",HORIZONTAL_ALIGNMENT_LEFT,600,17,Color(a,opening))
 		hint = ""
@@ -11823,7 +11829,7 @@ func _draw_scene(c: CanvasItem) -> void:
 	var tx := box.position.x + 356
 	if who != "":
 		c.draw_string(f, Vector2(tx, box.position.y + 110), who, HORIZONTAL_ALIGNMENT_LEFT, -1, 22, Color("7ec8d0"))
-	c.draw_multiline_string(f, Vector2(tx, box.position.y + 150), _story_fill(String(ln[1])), HORIZONTAL_ALIGNMENT_LEFT, 590.0, 22, -1, Color(1, 1, 1, 0.95))
+	c.draw_multiline_string(f, Vector2(tx, box.position.y + 150), Opt.say(_story_fill(String(ln[1])), false), HORIZONTAL_ALIGNMENT_LEFT, 590.0, 22, -1, Color(1, 1, 1, 0.95))
 	var last: bool = int(scene["i"]) >= (scene["lines"] as Array).size() - 1
 	var hint := "E — дальше"
 	if last and not (scene["choice"] as Array).is_empty() and scene["picked"] == "":
@@ -11936,9 +11942,11 @@ func _return_to_title_from_pause() -> void:
 
 # клавиша, которой нажали «Играть» или «Начать», не должна сразу перелистнуть первую строку сцены
 func _hold_keys() -> void:
-	for k in [KEY_ENTER, KEY_E, KEY_SPACE]:
-		if Input.is_key_pressed(k):
-			prev_keys[k] = true
+	if Input.is_key_pressed(KEY_ENTER):
+		prev_keys[KEY_ENTER] = true
+	for act in ["interact", "roll"]:
+		if Opt.down(act):
+			prev_keys["@" + act] = true
 
 
 func _play_from_title() -> void:

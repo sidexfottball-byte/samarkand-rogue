@@ -322,7 +322,7 @@ static func draw_tab(g, c: CanvasItem) -> void:
 	var lit := TAB.has_point(g.get_viewport().get_mouse_position())
 	c.draw_rect(TAB, Color("315d56") if not lit else Color("3f7a70"))
 	c.draw_rect(TAB, Color("d9b56a"), false, 2.0)
-	c.draw_string(f, TAB.position + Vector2(0, 21), "Q  Карта" if on else "Q  Добыча", HORIZONTAL_ALIGNMENT_CENTER, TAB.size.x, 17, Color("fff2cf"))
+	c.draw_string(f, TAB.position + Vector2(0, 21), g.Opt.say("Q  Карта" if on else "Q  Добыча"), HORIZONTAL_ALIGNMENT_CENTER, TAB.size.x, 17, Color("fff2cf"))
 
 
 static func pic(c: CanvasItem, id: String, o: Vector2) -> void:
@@ -366,7 +366,7 @@ static func draw(g, c: CanvasItem) -> void:
 
 static func hint(g) -> String:
 	if _hot < 0:
-		return "Щёлкни строку, и стрелка доведёт      Q  карта"
+		return g.Opt.say("Щёлкни строку, и стрелка доведёт      Q  карта")
 	var id: String = ids()[_hot]
 	if BUILD.has(id) and not built(g, BUILD[id]) and not g.INGREDIENTS.has(id):
 		return "Сначала купи землю с лавкой у маклера" if g.Yard.own(g).is_empty() else "Сначала закажи у строителя: %s" % String(g.Yard.Estate.LIST[BUILD[id]]["name"]).to_lower()
