@@ -270,9 +270,9 @@ func draw_street(g, c: CanvasItem) -> void:
 
 # ---------- вход и выход ----------
 
-func title() -> String:
+func title(g = null) -> String:
 	if on and home["kind"] == "vault":
-		return Vaults.SETS[home["trade"]]["name"]
+		return Vaults.Under.title(g) if g != null and Vaults.Under.on(g) else Vaults.SETS[home["trade"]]["name"]
 	if on and home["kind"] == "siab":
 		return "Ущелье Сиаб"
 	if on and home["kind"] == "doves":
@@ -377,8 +377,11 @@ func enter(g, d: Dictionary, by_roof := false) -> void:
 			cover_t = 6.5
 			_host_says(g, "Прячься, брат! Я скажу, что никого нет.")
 		else:
-			cop_t = 3.0
-			g._say("Стража видела, куда ты нырнул!", 3.0)
+			if d["kind"] == "vault" and Vaults.Under.on(g):      # в темноту за вором не лезут
+				g._say("Стража осталась наверху. Уходи под городом.", 4.0)
+			else:
+				cop_t = 3.0
+				g._say("Стража видела, куда ты нырнул!", 3.0)
 	elif d["kind"] in ["mine", "guild", "roofs", "vault", "boss", "sneak", "siab", "doves"]:
 		pass
 	elif d["kind"] == "bath":

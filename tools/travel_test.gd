@@ -1,5 +1,5 @@
 extends RefCounted
-# Быстрый переход из логова, своё оружие на прилавок, земля и стройка за монеты, полёт сокола, навесы без дрожи:
+# Выход из логова, своё оружие на прилавок, земля и стройка за монеты, полёт сокола, навесы без дрожи:
 # --scn --district=city --only=travel_test
 static func run(g) -> String:
 	var bad := []
@@ -11,7 +11,6 @@ static func run(g) -> String:
 	var S = g.Shop
 	var P = g.Peddle
 	var C = g.pause.Coffer
-	var T = g.Travel
 	Y.fresh()
 	g.save_path = "user://travel_test.json"
 	g.city_on = true
@@ -157,7 +156,7 @@ static func run(g) -> String:
 	g.Talk.close()
 	g.houses.leave(g, Vector2.INF, true)
 
-	# ---- быстрый переход
+	# ---- выход из логова
 	g.places_seen = ["home", "bazaar", "rich"]
 	g.Goals.pick = ""
 	var town_day: bool = g._clock_is_day()
@@ -167,25 +166,22 @@ static func run(g) -> String:
 	g.den.crawl = 0.0
 	g.pause.open_map(g)
 	ok.call("у каждого значка есть место", (g.Way.sights() + [{"cell": ""}]).all(func(q): return q.has("cell")))
-	ok.call("открыты", T.open(g).has("bazaar") and not T.open(g).has("gur"), T.open(g))
-	g.pause.open = "map"
-	for i in g.pause.PLACES.size():
-		if g.pause.PLACES[i][0] == "gur":
-			g.pause.sel = i
-	g.inp["interact"] = true
-	g.pause._update_map(g, Vector2.ZERO, false)
-	ok.call("куда не ходил, нельзя", g.den.leaving < 0.0 and g.pause.open == "map")
-	for i in g.pause.PLACES.size():
-		if g.pause.PLACES[i][0] == "bazaar":
-			g.pause.sel = i
-	g.inp["interact"] = true
-	g.pause._map_mouse = Vector2.ZERO
-	g.pause._update_map(g, Vector2.ZERO, false)
-	ok.call("выбрал и пошёл", g.den.leaving >= 0.0 and g.dest == "bazaar" and g.pause.open == "", [g.den.leaving, g.dest])
+	# щелчок «и сразу там» убран: пока ходы не пройдены, есть только своя дверь. Поездки проверяет under_test
+	ok.call("открыта только дверь", g._dests() == ["home"], g._dests())
+	for q in [["craft", false], ["home", true]]:
+		g.pause.open = "map"
+		g.Under.pick = q[0]
+		g.inp["interact"] = true
+		g.pause._map_mouse = Vector2.ZERO
+		g.pause._update_map(g, Vector2.ZERO, false)
+		ok.call("туннель: " + q[0], (g.den.leaving >= 0.0) == q[1] and (g.pause.open == "") == q[1], [g.den.leaving, g.pause.open])
 	for n in 40:
 		if g.mode == "lair":
 			g.den.update(g, 0.05)
-	ok.call("вышел на Базаре", g.mode == "play" and g.lvl.key == "bazaar", [g.mode, g.lvl.key])
+	ok.call("вышел у дома", g.mode == "play" and g.lvl.key == "home" and not g.houses.on, [g.mode, g.lvl.key])
+	g.hero.pos = g.town.cell_of("bazaar")["start"] * 48.0
+	for n in 40:
+		g._update_play(1.0 / 60.0)
 	# назад в логово из люка с пустыми руками
 	var holes: Array = g.props.filter(func(q): return q["kind"] == "hatch")
 	ok.call("люк есть", not holes.is_empty())

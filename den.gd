@@ -150,8 +150,8 @@ func objects(g) -> Array:
 
 # туннель: на дело и домой одной дорогой
 func _exit(g) -> Dictionary:
-	return {"kind": "exit", "pos": MOUTH + Vector2(0, 20), "r": 62.0, "verb": "на дело", "info": g.DTEXT[g.dest]["name"], "keep": true,
-		"act": func(): leaving = 0.0, "alt": "быстрый переход", "alt_key": "M", "alt_act": func(): g.pause.open_map(g)}
+	return {"kind": "exit", "pos": MOUTH + Vector2(0, 20), "r": 62.0, "verb": "на дело", "info": "через свою дверь" if g._use_city() else g.DTEXT[g.dest]["name"], "keep": true,
+		"act": func(): leaving = 0.0, "alt": "ходы под городом", "alt_key": "M", "alt_act": func(): g.pause.open_map(g)}
 
 
 # под ковром половицы, под половицами тайник: деньги, клинки и форма, там же склад материала
@@ -479,7 +479,10 @@ func update(g, dt: float) -> void:
 			g.Yard.building = false
 			Burrow.leave(g)
 			g.daytime = g._clock_is_day()
+			if g._use_city():      # пешком только через свою дверь, дальше везёт вагонетка
+				g.dest = "home"
 			g._new_run()
+			g.Under.depart(g)
 		return
 	Burrow.tick(g, dt)
 	g.Annex.tick(g, dt)

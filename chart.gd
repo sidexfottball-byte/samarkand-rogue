@@ -109,7 +109,8 @@ static func draw(g, c: CanvasItem, list: Array, sel: int, open: Array) -> void:
 		var k := 1.0 if lit else 0.7
 		c.draw_arc(p + Vector2(-2.5, 1.5) * k, 3.0 * k, PI, TAU, 8, Color("f8e8c0"), 2.0)
 		c.draw_arc(p + Vector2(3.0, 1.5) * k, 3.0 * k, PI, TAU, 8, Color("f8e8c0"), 2.0)
-	g.Travel.draw(g, c, list, sel, open)
+	g.Travel.draw(g, c, list)
+	g.Under.draw_city(g, c)
 	g.Goals.draw_map(g, c)
 	g.Way.draw_map(g, c)
 	# дом, метка и вор

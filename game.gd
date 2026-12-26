@@ -858,7 +858,8 @@ const Stead := preload("res://stead.gd")
 const Masters := preload("res://masters.gd")
 const Shop := preload("res://shop.gd")
 const Peddle := preload("res://peddle.gd")      # своё оружие на прилавок
-const Travel := preload("res://travel.gd")      # быстрый переход из логова
+const Travel := preload("res://travel.gd")      # стрелка и ромб у цели
+const Under := preload("res://under.gd")       # ходы под городом и вагонетка
 const Works := preload("res://works.gd")
 const Mask := preload("res://mask.gd")
 const Guild := preload("res://guild.gd")
@@ -3605,7 +3606,6 @@ func enter_place(first: bool) -> void:
 	var shut: bool = not Road.open(self, id)
 	if not (id in places_seen) and not shut:
 		places_seen.append(id)
-		Travel.found(self, id)
 	if not first and not town.shown.has(id):
 		title_t = 3.0
 		if DTEXT[id]["goal_line"] != "" and not shut and not (id == "palace" and not _story_seen("palace")):
@@ -7366,7 +7366,7 @@ func _draw_hero_all() -> void:
 	if Acro.on(h) and not h.dead:
 		Acro.draw_hero(self)
 		return
-	if Hides.draw_hero(self) or Siab.draw_hero(self) or Fishing.draw_hero(self) or Petting.draw_hero(self) or Steed.draw_hero(self) or Hush.draw_hero(self) or Orchard.draw_hero(self) or Garden.draw_hero(self):
+	if Under.draw_hero(self) or Hides.draw_hero(self) or Siab.draw_hero(self) or Fishing.draw_hero(self) or Petting.draw_hero(self) or Steed.draw_hero(self) or Hush.draw_hero(self) or Orchard.draw_hero(self) or Garden.draw_hero(self):
 		return
 	if h.rope != null and not h.dead:
 		Ropes.draw_hero(self)
@@ -8008,7 +8008,7 @@ func draw_hud(c: CanvasItem) -> void:
 	# район и время; ниже — только то, что сейчас важно
 	var dname: String = "%s  %d/%d" % [dtx["name"], district + 1, 2] if district < 2 and town == null else String(dtx["name"])
 	if houses.on:
-		dname = houses.title()
+		dname = houses.title(self)
 	var ctext := _clock_text()
 	var stext: String = Seasons.NAMES[season()] + ("" if air.strength < 0.3 or houses.on or lvl.key == "deep" else ", " + String(air.NAMES[air.kind]).to_lower())
 	if Fest.title(self) != "":
@@ -8353,11 +8353,9 @@ func _update_lair(dt: float, key_enter: bool) -> void:
 # куда можно выйти из логова: новые места открывает сюжет
 func _dests() -> Array:
 	if city_on or live and not scn:
-		# откуда вор может выйти в город: свой дом и люки, до которых он уже доходил
-		var open := places_seen.filter(func(id): return (id != "palace" or _story_seen("palace")) and Road.open(self, id))
-		if not (dest in open):
-			dest = "home"
-		return open
+		# своя дверь и станции, куда из логова лежат рельсы
+		dest = "home"
+		return Under.places()
 	var dl := ["bazaar", "mahalla"]
 	if "shahizinda" in DISTRICTS and _story_seen("seal"):
 		dl.append("shahizinda")

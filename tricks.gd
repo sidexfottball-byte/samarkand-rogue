@@ -50,6 +50,9 @@ static func ride(g, dt: float) -> void:
 	if r["how"] == "fish":
 		g.Fishing.tick(g, dt)
 		return
+	if r["how"] == "mine":
+		g.Under.ride(g, dt)
+		return
 	if r["how"] == "hang":
 		g.Vaults.hang(g, dt)
 		return

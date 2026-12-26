@@ -340,6 +340,12 @@ static func _hold(g) -> void:
 		g._say("Сюда пока нельзя. Сперва: %s." % (first.substr(0, 1).to_lower() + first.substr(1)), 5.0)
 
 
+# вылез из-под земли: в закрытом месте стража не гонит обратно, выйти к своим можно, вернуться улицей нельзя
+static func slip(g) -> void:
+	_last = Vector2.INF
+	_in = g.town != null and shut_at(g, g.hero.pos) != ""
+
+
 # ---------- драка на Базаре ----------
 
 static func _brawl(g) -> void:

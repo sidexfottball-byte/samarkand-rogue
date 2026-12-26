@@ -47,7 +47,7 @@ static func sights() -> Array:
 	if _list.is_empty():
 		_list.append({"key": "deep", "cell": "oldgrave", "name": "Подземелье", "what": "Бои, руны и клады", "at": (off("oldgrave") + WELL) * TS})
 		for id in Vaults.SETS:
-			_list.append({"key": id, "cell": id, "name": "Старый лаз", "what": "Ловушки и канаты", "at": (off(id) + Vaults.SETS[id]["at"]) * TS})
+			_list.append({"key": id, "cell": id, "name": "Старый лаз", "what": "Ход к мастерам" if id == "bazaar" else "Ловушки и канаты", "at": (off(id) + Vaults.SETS[id]["at"]) * TS})
 	return _list + extra
 
 

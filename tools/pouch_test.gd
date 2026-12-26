@@ -103,6 +103,7 @@ static func run(g) -> String:
 	g.Orchard.add("tut", "sap")
 	ok.call("выбрал саженец", P.use(g, "sap:tut") and g.Orchard.choice == "tut" and g.Orchard.from == "sap")
 	# ---- в городе: бросил, отошёл, вернулся
+	g.dest = "bazaar"
 	g._new_run()
 	g.scene = null
 	g.live = true

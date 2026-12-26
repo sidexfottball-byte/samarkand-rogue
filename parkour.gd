@@ -165,7 +165,7 @@ func update(g) -> void:
 func out(g) -> void:
 	var h = g.hero
 	h.pos = safe
-	h.hp = maxi(1, h.hp - 1)
+	h.hp = maxi(1, h.hp - (0 if g.Under.spare(g) else 1))
 	h.breath = 0.0
 	h.hurt_t = 0.28
 	h.flash = 0.25

@@ -449,7 +449,7 @@ func update(g, dt: float) -> bool:
 		return true
 	if is_game_paused():
 		return _pause_frame(g, dt, click, true)
-	if open == "" and g.mode == "play" and (DeepMap.here(g) or g.town != null and g.streets.place == "street") and not trading and h.pick == null and not h.dead and g.inp.get("map", false):
+	if open == "" and g.mode == "play" and (DeepMap.here(g) or g.Under.on(g) or g.town != null and g.streets.place == "street") and not trading and h.pick == null and not h.dead and g.inp.get("map", false):
 		open_map(g)
 		return true
 	if open == "":
@@ -548,7 +548,7 @@ func open_map(g) -> void:
 	g.Power._held = {}
 	sel = 0
 	for i in PLACES.size():
-		if PLACES[i][0] == (g.lvl.key if g.mode == "play" else g.Travel.first(g)):
+		if PLACES[i][0] == (g.lvl.key if g.mode == "play" else String(g.dest)):
 			sel = i
 	_map_reveal = 0.0
 	_map_focus.resize(PLACES.size())
@@ -601,8 +601,16 @@ func _update_map(g, mouse: Vector2, click: bool) -> void:
 		sel = posmod(sel - jump, PLACES.size())
 	elif next_pressed and not prev_pressed and not _map_next_down:
 		sel = posmod(sel + jump, PLACES.size())
+	var under: bool = g.Under.page(g)
+	var turn := int(next_pressed and not prev_pressed and not _map_next_down) - int(prev_pressed and not next_pressed and not _map_prev_down)
 	_map_prev_down = prev_pressed
 	_map_next_down = next_pressed
+	if under:
+		if g.Under.input(g, mouse, mouse != _map_mouse, click, go, turn) == "go":
+			open = ""
+			_consume_modal_input(g, click)
+		_map_mouse = mouse
+		return
 	# Неподвижный курсор не перебивает клавиатуру. Анимация не меняет старые зоны.
 	if click and g.mode == "play" and g.convoy.here == "":
 		var s: Dictionary = g.Way.hit(mouse)
@@ -642,7 +650,8 @@ func _update_map(g, mouse: Vector2, click: bool) -> void:
 	if go and PLACES[sel][0] in g._dests():
 		g.dest = PLACES[sel][0]
 		g._save()
-		g.Travel.go(g)
+		g.den.leaving = 0.0
+		g._sfx("hatch", null, -4.0)
 		g._sfx("ui_move", null, 0.0)
 		open = ""
 		_consume_modal_input(g, click)
@@ -682,6 +691,11 @@ func _draw_sheet(c) -> void:
 func _draw_map(g, c) -> void:
 	var quilt := Color("8ba69a")
 	_draw_sheet(c)
+	if g.Under.page(g):
+		_map_heading(c, "ПОД ГОРОДОМ", 105)
+		g.Under.draw_page(g, c)
+		_center(c, g.Under.words(g), 617.0, 18, IVORY)
+		return
 	var mining: bool = g.mode == "play" and g.town != null and g.convoy.here == ""
 	if mining and g.Power.on:
 		_map_heading(c, "СИЛА", 105)

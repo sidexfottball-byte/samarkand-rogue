@@ -13,7 +13,8 @@ const Places := preload("res://places.gd")
 const Leaps := preload("res://leaps.gd")
 const Talk := preload("res://talk.gd")
 const Acro := preload("res://acro.gd")
-const MORE := [preload("res://skids.gd"), preload("res://hides.gd")]      # приёмы со своими комнатами и буквами: ROOMS и cell()
+const Under := preload("res://under.gd")
+const MORE := [preload("res://skids.gd"), preload("res://hides.gd"), Under]      # приёмы со своими комнатами и буквами: ROOMS и cell()
 const ROWS := 9
 const DOOR := [4, 5]                # строки прохода между комнатами
 const LEAP := 200.0                 # дальше не перепрыгнуть
@@ -311,6 +312,7 @@ static func restore(d) -> void:
 	last = {}
 	run = {}
 	Acro.restore(d.get("acro") if d is Dictionary else null)
+	Under.fresh()
 	if d is Dictionary:
 		for k: Variant in d.get("got", []):
 			if SETS.has(str(k)):
@@ -318,10 +320,11 @@ static func restore(d) -> void:
 		for k in d.get("last", {}):
 			if SETS.has(str(k)):
 				last[str(k)] = int(d["last"][k])
+		Under.restore(d.get("under"), got)
 
 
 static func data() -> Dictionary:
-	return {"got": got.keys(), "last": last, "acro": Acro.skill}
+	return {"got": got.keys(), "last": last, "acro": Acro.skill, "under": Under.data()}
 
 
 # ---------- карта ----------
@@ -338,7 +341,7 @@ static func room(name: String) -> Array:
 # вся полоса одной картинкой из букв: комнаты через стену с проходом
 static func rows(key: String) -> Array:
 	var out := []
-	var list: Array = SETS[key]["rooms"] + ["end"]
+	var list := chain(key)
 	for y in list.map(func(r): return room(r).size()).max():
 		out.append("")
 	for k in list.size():
@@ -347,14 +350,22 @@ static func rows(key: String) -> Array:
 			if k > 0:
 				out[y] += "." if y in DOOR else "#"
 			out[y] += String(part[y]) if y < part.size() else "#".repeat(String(part[0]).length())
+	if Under.has(key):
+		var st := starts(key)
+		return Under.rails(out, st[SETS[key]["rooms"].size()], st[-1])
 	return out
+
+
+# комнаты лаза по порядку. За призом может быть дорога дальше (under.gd)
+static func chain(key: String) -> Array:
+	return Under.chain(key, SETS[key]["rooms"]) if Under.has(key) else SETS[key]["rooms"] + ["end"]
 
 
 # с какой клетки начинается комната
 static func starts(key: String) -> Array:
 	var out := []
 	var x := 0
-	for r in SETS[key]["rooms"] + ["end"]:
+	for r in chain(key):
 		out.append(x)
 		x += String(room(r)[0]).length() + 1
 	return out
@@ -409,8 +420,12 @@ static func fill(g, id: String) -> void:
 	p["glow"] = func(): return [p["pos"], 90.0, 0.5 + 0.08 * sin(g.time * 5.0), Color(1.0, 0.72, 0.4)]
 
 
-static func go(g, key: String, back: Vector2) -> void:
-	g.houses.enter(g, {"id": "vault_" + key, "cell": key, "seed": 3, "kind": "vault", "trade": key, "at": back, "site": [], "painted": false, "base": back})
+static func go(g, key: String, back: Vector2, stop := "") -> void:
+	if Under.has(key):
+		Under.lay(g, key)
+	g.houses.enter(g, {"id": "vault_" + key, "cell": key, "seed": 3, "kind": "vault", "trade": key, "at": back, "site": [], "painted": false, "base": back, "stop": stop if stop != "" else key})
+	if Under.on(g):
+		Under.enter(g, stop)
 
 
 static func enter(g) -> void:
@@ -432,13 +447,16 @@ static func enter(g) -> void:
 	# лампы: по две на комнату, в провалах темно
 	var st: Array = run["starts"]
 	for k in st.size():
-		var wide: int = String(room((SETS[key]["rooms"] + ["end"])[k])[0]).length()
+		var wide: int = String(room(chain(key)[k])[0]).length()
 		for u in [0.28, 0.76]:
 			var p := at(g, st[k] + wide * u, 2.0)
 			g.lamps.append(Vector4(p.x, p.y, 430.0, 1.0))
+	if Under.has(key):
+		Under.build(g)
 	_beam(g)
 	_room(g, 0)
-	g._say(SETS[key]["name"] + ".", 3.0)
+	if not Under.has(key):
+		g._say(SETS[key]["name"] + ".", 3.0)
 
 
 static func leave(g) -> void:
@@ -602,7 +620,7 @@ static func _stand(g, u: Vector2) -> void:
 			Pix.spr(cv, "coinpile", q["pos"] + Vector2(0, -14), 3)
 	p["glow"] = func(): return [p["pos"] + Vector2(0, -30), 230.0, 0.95, Color(1.0, 0.86, 0.5)] if p["kind"] == "use" else []
 	p["label"] = "Взять: " + s["what"] if not got.has(key) else "Взять монеты"
-	if got.has(key) and g.day_n - int(last.get(key, -99)) < BACK:
+	if got.has(key) and (Under.has(key) or g.day_n - int(last.get(key, -99)) < BACK):
 		p["kind"] = "deco"
 
 
@@ -742,7 +760,7 @@ static func hang(g, dt: float) -> void:
 		h.inv_t = 0.15
 		g._sfx("step_stone", null, 0.0)
 		g.juice.dust(h.pos, 6, Vector2.ZERO, 1.0, g._dust_col(h.pos))
-	elif r["t"] > 2.6:                # пальцы не держат
+	elif r["t"] > 2.6 and not Under.gloves:                # пальцы не держат
 		h.ride = null
 		h.pos -= r["dir"] * 16.0
 
@@ -757,7 +775,7 @@ static func draw_hang(g) -> void:
 		g._spr_rig(g._hero_style(), h.face, "climb", int(r["t"] * 1.5) % 2, h.pos + Vector2(roundf(sway), 32))
 		return
 	# на краю: видно голову и руки, остальное ниже пола
-	var shake := roundf(sin(r["t"] * 40.0) * 2.0) if r["t"] > 1.6 else 0.0
+	var shake := roundf(sin(r["t"] * 40.0) * 2.0) if r["t"] > 1.6 and not Under.gloves else 0.0
 	g._spr_rig(g._hero_style(), h.face, "climb", int(r["t"] * 3.0) % 2, h.pos + Vector2(shake, 34.0))
 
 
@@ -880,6 +898,9 @@ static func update(g, dt: float) -> void:
 	Acro.Swing.update(g, dt)
 	MORE[0].tick(g, dt)
 	_crumble(g, cell, low, dt)
+	Under.tick(g, dt)
+	if not on(g):
+		return
 	_gates(g, dt)
 	_shove(g, cell, dt)
 
@@ -1140,6 +1161,7 @@ static func draw_low(g, c: CanvasItem) -> void:
 	if not on(g):
 		return
 	MORE[1].draw_low(g, c)
+	Under.draw_low(g, c)
 	var t: float = run["t"]
 	for s in run["spikes"]:
 		if g._in_view(s["at"], 60.0):
@@ -1238,6 +1260,9 @@ static func draw_high(g, c: CanvasItem) -> void:
 			c.draw_line(a, b, Color(1.0, 0.95, 0.7, 0.55), 6.0)
 			c.draw_line(a, b, Color(1, 1, 1, 0.9), 2.0)
 	Acro.draw_high(g, c)
+	if Under.riding(g):
+		Under.hint(g, c)
+		return
 	for m in MORE:
 		m.hint(g, c)
 	# первый раз клавиша над краем: пока ни одного тайника не прошёл

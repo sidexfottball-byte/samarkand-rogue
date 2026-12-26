@@ -400,6 +400,14 @@ func _halls_guest() -> void:
 	await load("res://tools/net_hall.gd").new(self).film()
 
 
+func _under_host() -> void:
+	await load("res://tools/net_under.gd").new(self).host()
+
+
+func _under_guest() -> void:
+	await load("res://tools/net_under.gd").new(self).guest()
+
+
 func _peace_host() -> void:
 	await load("res://tools/net_peace.gd").new(self).host()
 

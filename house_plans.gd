@@ -542,19 +542,28 @@ func _tile(im: Image, what: String, p: Dictionary, x: int, y: int) -> void:
 						im.set_pixel(u, v, F.tone(Pix.PAL["mahalla"]["floor1"], 0.02))
 
 
-# каменные плиты тайника: крупные, сбитые, с тёмными швами
+# каменные плиты тайника: крупные, сбитые, с тёмными швами. Кусок 15 на 9 клеток красится один раз, пол набирается из него:
+# в ходах под городом клеток тысячи, по точкам вход занимал бы секунды
+const SLAB := Vector2i(15, 9)
+static var _slabs := {}
 static func _flags(im: Image, p: Dictionary, x: int, y: int) -> void:
 	var c: Color = F.tone(p["wall2"], -0.34)
-	for v in F.T:
-		for u in F.T:
-			var gx := x * F.T + u
-			var gy := y * F.T + v
+	if not _slabs.has(c):
+		_slabs[c] = _slab(c)
+	im.blit_rect(_slabs[c], Rect2i(posmod(x, SLAB.x) * F.T, posmod(y, SLAB.y) * F.T, F.T, F.T), Vector2i(x, y) * F.T)
+
+
+static func _slab(c: Color) -> Image:
+	var im := Image.create(SLAB.x * F.T, SLAB.y * F.T, false, Image.FORMAT_RGBA8)
+	for gy in SLAB.y * F.T:
+		for gx in SLAB.x * F.T:
 			var row := gy / 24
 			var col := (gx + (row % 2) * 15) / 30
 			var edge := gy % 24 == 0 or (gx + (row % 2) * 15) % 30 == 0
 			var lit := gy % 24 == 1 or (gx + (row % 2) * 15) % 30 == 1
 			var n := F.h(col, row, 41) * 0.16 + F.h(gx / 3, gy / 2, 43) * 0.08 - 0.12
 			im.set_pixel(gx, gy, F.tone(c, -0.38 if edge else n + (0.1 if lit else 0.0)))
+	return im
 
 
 # голая глиняная стена с балками наверху

@@ -279,6 +279,7 @@ func _fill_cell(g, c: Dictionary) -> void:
 	g.Mourn.fill(g, c["id"])
 	preload("res://works.gd").fill(g, c["id"])
 	preload("res://vaults.gd").fill(g, c["id"])
+	g.Under.fill(g, c["id"])
 	preload("res://sneaks.gd").fill(g, c["id"])
 	preload("res://siab.gd").fill(g, c["id"])
 	preload("res://fishing.gd").fill(g, c["id"])

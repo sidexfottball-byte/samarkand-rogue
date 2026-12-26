@@ -284,18 +284,25 @@ static func run(game) -> String:
 				h.hp = 6
 				_tick(80)
 		# приз
-		h.pos = V.at(g, from[-1] + 0.7, 4.5)
+		var end: int = from[list.size()]
+		h.pos = V.at(g, end + 0.7, 4.5)
 		_tick(4)
-		_go(Vector2(from[-1] + 4.2, 4.5))
+		_go(Vector2(end + 4.2, 4.5))
 		var coins: int = h.coins
 		h.face = 0.0
 		g._interact()
 		_tick(2)
 		_ok("приз " + key, V.got.has(key) and h.coins > coins, g._interact_target(true).get("label", "-"))
-		_go(Vector2(from[-1] + 6.4, 5.6))
-		_go(Vector2(from[-1] + 8.4, 6.3))
+		if V.Under.has(key):
+			_go(Vector2(end + 3.0, 5.5))
+			_go(Vector2(end + 3.4, 6.2))
+		else:
+			_go(Vector2(end + 6.4, 5.6))
+			_go(Vector2(end + 8.4, 6.3))
 		g._interact()
 		_tick(2)
+		if V.Under.has(key):      # его верёвка ведёт к своему люку, откуда бы ни вошёл
+			home = V.Under.hole(g, key)
 		_ok("наверх " + key, not g.houses.on and V.run.is_empty() and g.town == town and h.pos.distance_to(home) < 60.0 and g.parkour == pits, [g.houses.on, V.run.size(), g.town == town, h.pos.distance_to(home), g.parkour.live])
 	var back: Dictionary = JSON.parse_string(JSON.stringify(V.data()))
 	V.restore(back)

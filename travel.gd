@@ -1,13 +1,7 @@
 extends RefCounted
-# Быстрый переход: туннель логова ведёт во все места, где вор уже бывал. M у туннеля, щелчок по месту, и он там.
-# Обратно в логово ведёт любой люк, даже с пустыми руками. Место открывается, когда вор дошёл до него пешком (game.gd, places_seen).
-const GREEN := Color("2f7a4a")
+# Где цель: золотой ромб на карте и золотая стрелка над самой целью. Под городом ездят на вагонетке, это under.gd.
 const GOLD := Color("ffcf4a")
 const HOLES := {"deep": "oldgrave", "rune": "oldgrave", "dev": "oldgrave", "sneak:feast": "rich", "sneak:garden": "palace"}
-
-
-static func open(g) -> Array:
-	return g._dests()
 
 
 # в каком районе нынешняя цель; "" — не привязана к месту
@@ -25,40 +19,14 @@ static func aim(g) -> String:
 	return key if ":" in id and g.DTEXT.has(key) else ""
 
 
-# открыл карту в логове: курсор сразу на месте цели, если туда уже есть ход
-static func first(g) -> String:
-	var at := aim(g)
-	return at if at in open(g) else String(g.dest)
-
-
-# выбрал место: вор сразу уходит туда
-static func go(g) -> void:
-	if g.mode == "lair" and g.jail == null and g.den.leaving < 0.0:
-		g.den.leaving = 0.0
-		g._sfx("hatch", null, -4.0)
-
-
-# вор впервые дошёл до места
-static func found(g, id: String) -> void:
-	if id != "home" and g.lvl.key != "school":
-		g._float("Открыт быстрый переход", g.hero.pos + Vector2(-90, -124), Color("9be0b0"))
-
-
-# на карте в логове: зелёная рамка и люк у открытых мест, золотой ромб у цели
-static func draw(g, c: CanvasItem, list: Array, sel: int, ways: Array) -> void:
+# на карте в логове: золотой ромб у места цели
+static func draw(g, c: CanvasItem, list: Array) -> void:
 	if g.mode != "lair":
 		return
 	var chart = load("res://chart.gd")
 	var goal := aim(g)
 	for i in list.size():
 		var b: Rect2 = chart.box(i)
-		if list[i][0] in ways:
-			c.draw_rect(b.grow(-1), GREEN, false, 5.0 if i == sel else 2.5)
-			var o := b.position + Vector2(15, 15)
-			c.draw_circle(o, 10.0, Color("f8e8c0"))
-			c.draw_circle(o, 8.0, GREEN)
-			c.draw_colored_polygon(PackedVector2Array([o + Vector2(-4, -1), o + Vector2(4, -1), o + Vector2(0, 5)]), Color("f8e8c0"))
-			c.draw_rect(Rect2(o + Vector2(-1.5, -5), Vector2(3, 5)), Color("f8e8c0"))
 		if list[i][0] == goal:
 			var o := Vector2(b.end.x - 16, b.position.y + 16)
 			for k: Array in [[11.0, Color("3b3028")], [8.0, GOLD]]:

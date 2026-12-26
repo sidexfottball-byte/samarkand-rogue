@@ -429,6 +429,12 @@ func _step(line: String) -> void:
 				g.Vaults.go(g, w[1], g.hero.pos)
 			if w.size() > 2:
 				g.hero.pos = g.Vaults.at(g, g.Vaults.starts(w[1])[int(w[2])] + 0.7, 4.6)
+		"under":     # under куски [станция]: какие куски рельсов открыты; со станцией — сразу спуститься туда
+			g.Under.open = {}
+			for id in w[1].split(","):
+				if g.Under.EDGES.has(id): g.Under.open[id] = true
+			if w.size() > 2: g.Under.enter_at(g, "bazaar", w[2])
+		"lair": g._enter_lair()      # домой, в логово
 		"guild":     # guild come|call|duel|roofs — чужой вор, толпа, круг, побег
 			var U = g.Guild
 			if w[1] == "come": U.come(g)

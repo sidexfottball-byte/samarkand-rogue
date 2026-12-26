@@ -274,7 +274,7 @@ static func _swing() -> void:
 	var h = g.hero
 	var x0 := _start("bazaar", "swings")
 	var S = g.Acro.Swing
-	_ok("балки", S.list.size() == 2, S.list.size())
+	_ok("балки", S.list.filter(func(b): return b["at"].x < V.at(g, x0 + 18, 0).x).size() == 2, S.list.size())      # дальше за развилкой есть ещё (under.gd)
 	# схватился и просто висит: сам не падает, далеко не улетит
 	g.inp["move"] = Vector2.RIGHT
 	g.inp["wall"] = true
