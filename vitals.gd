@@ -3,7 +3,6 @@ extends RefCounted
 # То, что сейчас ни о чём не говорит, не показываем: шум в тишине, тепло вне зимы, целую броню.
 const Pix := preload("res://pix.gd")
 const Frame := preload("res://frame.gd")
-const Portrait := preload("res://portrait.gd")
 const Skills := preload("res://skills.gd")
 
 const FACE := Vector2(52, 50)       # середина лица
@@ -49,27 +48,28 @@ static func text(c: CanvasItem, at: Vector2, s: String, size: int, col := NOTE, 
 	c.draw_string(f, at, s, side, w, size, col)
 
 
-static func face(who: String, mood: String, blink: bool) -> Texture2D:
-	var key := "%s:%s:%s" % [who, mood, blink]
-	if not _pics.has(key):
-		var im: Image = Portrait.make(who, mood, blink).get_region(Rect2i(33, 22, 84, 84))
+# голова того же вора, что бегает по городу: одежда и шапка на ней те же
+static func face(g) -> Texture2D:
+	var style: String = g._hero_style().trim_suffix("_torch")
+	if not _pics.has(style):
+		var im: Image = Pix.detailed("rig:%s:down:breathe" % style, 0).get_image().get_region(Rect2i(17, 4, 28, 28))
 		im.convert(Image.FORMAT_RGBA8)
-		im.resize(54, 54, Image.INTERPOLATE_LANCZOS)
-		for y in 54:
-			for x in 54:
-				if Vector2(x - 26.5, y - 26.5).length() > 26.5:
+		im.resize(56, 56, Image.INTERPOLATE_NEAREST)
+		for y in 56:
+			for x in 56:
+				if Vector2(x - 27.5, y - 27.5).length() > 27.0:
 					im.set_pixel(x, y, Color(0, 0, 0, 0))
 		if _pics.size() > 24:
 			_pics.clear()
-		_pics[key] = ImageTexture.create_from_image(im)
-	return _pics[key]
+		_pics[style] = ImageTexture.create_from_image(im)
+	return _pics[style]
 
 
 # лицо, вокруг кольцо опыта, на краю уровень
 static func medal(g, c: CanvasItem, o := FACE) -> void:
 	c.draw_circle(o, R + 7.0, Color("140f18"))
 	c.draw_circle(o, R + 1.0, Color("2f5560"))
-	c.draw_texture_rect(face(g._portrait_who(""), "calm", false), Rect2(o - Vector2(27, 27), Vector2(54, 54)), false)
+	c.draw_texture_rect(face(g), Rect2(o - Vector2(28, 28), Vector2(56, 56)), false)
 	c.draw_arc(o, R + 4.0, 0.0, TAU, 64, Color("5a4632"), 4.0, true)
 	var k := clampf(float(Skills.xp) / Skills.cost(Skills.level), 0.0, 1.0)
 	if k > 0.0:
