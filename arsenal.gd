@@ -77,7 +77,7 @@ func cycle(g,step:int,direct:=0):
 		if target==index: return
 		step=signi(target-index)
 	number=target+1
-	name_time=0.85
+	name_time=1.6
 	var next:Dictionary=list[target]
 	var h=g.hero
 	var old=h.weapon
@@ -156,12 +156,15 @@ func draw(g,c,mouse:Vector2):
 	c.draw_string(f,CENTER+Vector2(-55,74),text,HORIZONTAL_ALIGNMENT_CENTER,112,14,INK)
 	c.draw_string(f,CENTER+Vector2(-56,73),text,HORIZONTAL_ALIGNMENT_CENTER,112,14,GOLD)
 	if hover or (name_time>0 and current==now(g)):
-		var at:=CENTER-Vector2(255,0)
+		var at:=CENTER-Vector2(255,14)
 		var title:String=("%d · "%number if name_time>0 and current==now(g) and number<=9 else "")+wd.name
 		c.draw_string(f,at+Vector2(1,1),title,HORIZONTAL_ALIGNMENT_RIGHT,186,15,INK)
 		c.draw_string(f,at,title,HORIZONTAL_ALIGNMENT_RIGHT,186,15,Color("ffedc5"))
 		var w:String=g.Mettle.hand(g)
 		if w!="fist":
 			var note:String=g.Mettle.about(g,w,h.weapon if g._stolen_active() else null)
-			c.draw_string(f,at+Vector2(-59,19),note,HORIZONTAL_ALIGNMENT_RIGHT,246,13,INK)
-			c.draw_string(f,at+Vector2(-60,18),note,HORIZONTAL_ALIGNMENT_RIGHT,246,13,Color("cfe0dc") if g.Mettle.part(g)>g.Mettle.DULL else Color("ff9a7a"))
+			var y:=18.0
+			for part in note.split(" · "):      # по строке: слева стоит окно подсказок
+				c.draw_string(f,at+Vector2(-9,y+1),part,HORIZONTAL_ALIGNMENT_RIGHT,196,13,INK)
+				c.draw_string(f,at+Vector2(-10,y),part,HORIZONTAL_ALIGNMENT_RIGHT,196,13,Color("cfe0dc") if g.Mettle.part(g)>g.Mettle.DULL else Color("ff9a7a"))
+				y+=16.0

@@ -130,7 +130,7 @@ static func down(act: String) -> bool:
 
 
 static func key_name(k: int) -> String:
-	return NAMES.get(k, OS.get_keycode_string(k))
+	return NAMES[k] if NAMES.has(k) else OS.get_keycode_string(k)
 
 
 # чьё это уже: имя дела или ""

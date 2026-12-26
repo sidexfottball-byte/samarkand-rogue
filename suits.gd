@@ -455,8 +455,86 @@ static func _dot(art: Image, p: Vector2i, c: Color) -> void:
 		art.set_pixelv(p, c)
 
 
+# железный доспех отдельно от вора: ворот, наплечья, грудь, пояс, подол
+const IRON := ["lamellar", "mail", "spike", "mirror", "heavy"]
+const CUT := [
+	"......##......##......",
+	"...#####......#####...",
+	"..#######....#######..",
+	".####################.",
+	"######################",
+	"######################",
+	"######################",
+	"######################",
+	"#####.##########.#####",
+	"####..##########..####",
+	".##...##########...##.",
+	"......##########......",
+	"......##########......",
+	"......##########......",
+	"......bbbbbbbbbb......",
+	"......bbbbbbbbbb......",
+	".....############.....",
+	".....############.....",
+	"....##############....",
+	"....##############....",
+	"....######..######....",
+	"....#####....#####....",
+]
+
+
+static func _cuirass(id: String) -> Image:
+	var ramp: Array = KINDS[id].get("ramp", ["4a3428", "7a5a3c", "a8865a", "d8bc88"]).map(func(q): return Color(q))
+	var out := Image.create(28, 26, false, Image.FORMAT_RGBA8)
+	var at := Vector2i(3, 2)
+	for y in CUT.size():
+		for x in 22:
+			var q: String = CUT[y][x]
+			if q == ".":
+				continue
+			var c := _shade(ramp, 0.92 - absf(x - 8.0) / 15.0 - y * 0.012)      # свет слева сверху
+			if q == "b":
+				c = Color("6a3a2c") if y == 15 else Color("8f5238")
+				if x in [10, 11]:
+					c = Color("e0b258")
+			else:
+				match id:
+					"lamellar":      # ряды пластин на шнуре
+						c = c.darkened(0.34) if y % 4 == 3 else (c.darkened(0.16) if (x + (y / 4 % 2) * 2) % 4 == 0 else c)
+					"mail":
+						c = c.darkened(0.36) if (x + y * 2) % 4 == 0 else (c.lightened(0.18) if (x + y * 2) % 4 == 2 else c)
+					"heavy":
+						c = Color("c8964a") if y % 5 == 3 else (c.lightened(0.16) if y % 5 == 4 else c)
+					"spike":
+						c = Color("e4eaf0") if x % 4 == 1 and y % 4 == 1 else c
+			out.set_pixelv(at + Vector2i(x, y), c)
+	if id == "mirror":      # чар-айна: круглое зеркало на груди
+		for y in range(-5, 6):
+			for x in range(-5, 6):
+				var d := Vector2(x + 0.5, y).length()
+				if d < 5.2:
+					out.set_pixelv(at + Vector2i(11 + x, 7 + y), Color("d8a440") if d > 4.0 else (Color.WHITE if x + y in [-4, -3] else (Color("c4e4f0") if x + y < 2 else Color("8ab4cc"))))
+	if id == "spike":
+		for p: Vector2i in [Vector2i(0, 3), Vector2i(3, 0), Vector2i(21, 3), Vector2i(18, 0)]:
+			var way := Vector2i(-1 if p.x < 11 else 1, -1)
+			out.set_pixelv(at + p, Color("aeb8c4"))
+			out.set_pixelv(at + p + way, Color("f6fafc"))
+	var rim := out.duplicate()
+	for y in range(0, 26):
+		for x in range(0, 28):
+			if out.get_pixel(x, y).a < 0.5:
+				for s: Vector2i in [Vector2i.LEFT, Vector2i.RIGHT, Vector2i.UP, Vector2i.DOWN]:
+					var n := Vector2i(x, y) + s
+					if n.x >= 0 and n.y >= 0 and n.x < 28 and n.y < 26 and out.get_pixelv(n).a > 0.5:
+						rim.set_pixel(x, y, Color("1e1628"))
+						break
+	return rim.get_region(rim.get_used_rect())
+
+
 # броня без вора: для стойки, прилавка и полоски
 static func icon(id: String) -> Image:
+	if id in IRON:
+		return _cuirass(id)
 	var H3 = load("res://hero3d.gd")
 	var over: Image = H3._strip(base(id) + "/breathe")
 	if over == null:
