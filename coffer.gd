@@ -5,6 +5,7 @@ extends RefCounted
 # На прилавке у каждой вещи своя цена: колёсико над вещью или кнопки справа. Не тронул цену — идёт обычная.
 const Pix := preload("res://pix.gd")
 const Shop := preload("res://shop.gd")
+const Counter := preload("res://counter.gd")     # вид прилавка
 const SIDE := 8
 const ROWS := 3
 const PAGE := SIDE * ROWS
@@ -30,6 +31,7 @@ static var sel := -1             # чья цена справа
 static var page := 0
 static var low_page := 0
 static var wheel := 0
+static var grab := []            # прилавок: на что нажали, пока не потащили
 static var note := ""
 static var note_t := 0.0
 static var t := 0.0
@@ -40,6 +42,7 @@ static func open(g, where: Dictionary, k: String) -> void:
 	at = k
 	shop = k == ""
 	held = {}
+	grab = []
 	dragging = false
 	sel = -1
 	page = 0
@@ -396,6 +399,8 @@ static func _to_bag(g, p: Dictionary, anyway := false, cell := -1, n := 999) -> 
 # ---------- мышь ----------
 
 static func box_of(top: bool, i: int) -> Rect2:
+	if shop:
+		return Counter.box_of(top, i)
 	return Rect2((TOP if top else LOW) + Vector2(i % SIDE, i / SIDE) * STEP, CELL)
 
 
@@ -408,11 +413,16 @@ static func hit(mouse: Vector2) -> Array:
 
 
 static func key_box(i: int) -> Rect2:
+	if shop:
+		return Counter.key_box(i)
 	return Rect2(INFO.position + Vector2(8 + i * 54, 236), Vector2(50, 38))
 
 
-const PLAIN := Rect2(854, 432, 214, 34)
 const ALL := Rect2(854, 594, 214, 34)
+
+
+static func all_box() -> Rect2:
+	return Counter.ALL if shop else ALL
 
 
 # кадр окна. false — закрыли
@@ -439,22 +449,30 @@ static func frame(g, mouse: Vector2, ev: Dictionary, dt := 0.0) -> bool:
 						if key_box(i).has_point(mouse):
 							reprice(g, sel, KEYS[i][1])
 							return true
-					if PLAIN.has_point(mouse):
+					if Counter.PLAIN.has_point(mouse):
 						goods()[sel].erase("cost")
 						g._sfx("ui_move", null, -8.0)
 						return true
-				if ALL.has_point(mouse):
+					if Counter.BACK.has_point(mouse):
+						_quick(g, [true, sel])
+						sel = mini(sel, goods().size() - 1)
+						return true
+				if shop and Counter.CROSS.has_point(mouse):
+					return false
+				if all_box().has_point(mouse):
 					_everything(g)
 					return true
-				return BOX.has_point(mouse)
+				return (Counter.BOX if shop else BOX).has_point(mouse)
 			if ev.get("shift", false):
 				_quick(g, q)
+			elif shop:
+				grab = q
 			else:
 				_pick(g, q, 999)
 				dragging = not held.is_empty()
 				cell0 = q[1] if not held.is_empty() else -1
 		elif q.is_empty():
-			if not BOX.has_point(mouse):
+			if not (Counter.BOX if shop else BOX).has_point(mouse):
 				_put_back(g)
 		else:
 			_place(g, q, 999)
@@ -464,6 +482,21 @@ static func frame(g, mouse: Vector2, ev: Dictionary, dt := 0.0) -> bool:
 			_pick(g, q, (p + 1) / 2)
 		else:
 			_place(g, q, 1)
+	# прилавок: потащил — вещь в руке, просто щёлкнул — легла на витрину или показала цену
+	if not grab.is_empty() and mouse.distance_to(from) > 8.0:
+		_pick(g, grab, 999)
+		dragging = not held.is_empty()
+		cell0 = grab[1] if dragging else -1
+		grab = []
+	elif not grab.is_empty() and ev.get("release", false):
+		if not grab[0]:
+			var many: int = goods().size()
+			_quick(g, grab)
+			sel = goods().size() - 1 if goods().size() > many else sel
+		elif grab[1] < goods().size():
+			sel = grab[1]
+			g._sfx("ui_move", null, -10.0)
+		grab = []
 	if ev.get("release", false) and dragging:
 		dragging = false
 		if not held.is_empty() and mouse.distance_to(from) > 8.0:
@@ -629,17 +662,17 @@ static func name_of(g, p: Dictionary) -> String:
 static func draw(bag, g, c: CanvasItem) -> void:
 	if lot.is_empty():
 		return
+	if shop:
+		Counter.draw(load("res://coffer.gd"), bag, g, c)
+		return
 	var mouse: Vector2 = g.get_viewport().get_mouse_position()
 	var q := hit(mouse)
 	c.draw_rect(Rect2(0, 0, 1280, 720), Color(0.013, 0.023, 0.03, 0.64))
 	bag._inv_bevel(c, BOX.grow(6), 16, Color(0.01, 0.02, 0.02, 0.62), Color(0.02, 0.03, 0.03, 0.0))
 	bag._inv_bevel(c, BOX, 15, bag.PANEL, bag.COPPER)
 	bag._inv_bevel(c, BOX.grow(-6), 12, Color.TRANSPARENT, Color("253e43"))
-	c.draw_string(bag.TitleArt.MOSAIC, Vector2(206, 118), "ПРИЛАВОК" if shop else "СУНДУК", HORIZONTAL_ALIGNMENT_LEFT, -1, 38, bag.IVORY)
-	c.draw_string(bag.TitleArt.TILE_INLAY, Vector2(206, 118), "ПРИЛАВОК" if shop else "СУНДУК", HORIZONTAL_ALIGNMENT_LEFT, -1, 38, Color("41948c"))
-	var show: int = Shop.slots(lot) if shop else PAGE
-	if shop:
-		bag._inv_label(c, Vector2(470, 116), "на виду %d, на складе %d · деньги в кассе %d" % [mini(show, goods().size()), maxi(0, goods().size() - show), int(lot["shop"]["till"])], 15, bag.MUTED)
+	c.draw_string(bag.TitleArt.MOSAIC, Vector2(206, 118), "СУНДУК", HORIZONTAL_ALIGNMENT_LEFT, -1, 38, bag.IVORY)
+	c.draw_string(bag.TitleArt.TILE_INLAY, Vector2(206, 118), "СУНДУК", HORIZONTAL_ALIGNMENT_LEFT, -1, 38, Color("41948c"))
 	bag._inv_label(c, Vector2(206, 411), "Сумка", 20, bag.IVORY)
 	bag._inv_label(c, Vector2(286, 411), "ПКМ половину и по одной · Shift перекинуть", 14, bag.MUTED)
 	var list: Array = bag_list(g)
@@ -647,24 +680,14 @@ static func draw(bag, g, c: CanvasItem) -> void:
 	for i in PAGE:
 		var n := i + page * PAGE
 		var r := box_of(true, i)
-		var hot: bool = r.has_point(mouse) or shop and n == sel
-		var stand := not shop or n < show
-		bag._inv_bevel(c, r, 4, Color("243e42") if hot else (bag.SLOT if stand else Color("121c21")), bag.GLAZE if hot else bag.STROKE)
+		var hot: bool = r.has_point(mouse)
+		bag._inv_bevel(c, r, 4, Color("243e42") if hot else bag.SLOT, bag.GLAZE if hot else bag.STROKE)
 		var p := up(g, n)
 		if p.is_empty():
 			bag._inv_diamond(c, r.get_center(), 1.5, Color("365153"))
 			continue
-		icon(g, c, p, r.get_center() - Vector2(0, 7 if shop else 0))
-		if shop:
-			var x: Dictionary = goods()[n]
-			var mine := int(x.get("cost", 0)) > 0
-			var s := str(Shop.price(g, lot, x))
-			c.draw_rect(Rect2(r.position.x + 3, r.end.y - 18, r.size.x - 6, 15), Color("0a1216"))
-			bag._inv_label(c, Vector2(r.position.x, r.end.y - 6), s, 14, Color("f4d03f") if mine else bag.SAND, r.size.x, HORIZONTAL_ALIGNMENT_CENTER)
-			if Shop.is_hot(g, x):
-				bag._inv_diamond(c, r.position + Vector2(60, 10), 3.5, Color("ff8a7a"))
-		else:
-			_count(bag, c, p["list"].size(), r)
+		icon(g, c, p, r.get_center())
+		_count(bag, c, p["list"].size(), r)
 	for i in PAGE:
 		var n := i + low_page * PAGE
 		var r := box_of(false, i)
@@ -693,9 +716,6 @@ static func _count(bag, c: CanvasItem, n: int, r: Rect2) -> void:
 
 static func _side(bag, g, c: CanvasItem, q: Array, list: Array, where: Dictionary, mouse: Vector2) -> void:
 	bag._inv_bevel(c, INFO, 6, bag.INSET, bag.STROKE)
-	var i := sel
-	if shop and not q.is_empty() and q[0] and q[1] < goods().size():
-		i = q[1]
 	var x0 := INFO.position.x + 12
 	var y := INFO.position.y
 	var word := ""
@@ -705,28 +725,14 @@ static func _side(bag, g, c: CanvasItem, q: Array, list: Array, where: Dictionar
 		word = list[where[q[1]]]["name"]
 	elif not q.is_empty() and q[0] and not up(g, q[1]).is_empty():
 		word = name_of(g, up(g, q[1]))
-	elif shop and i >= 0 and i < goods().size():
-		word = name_of(g, up(g, i))
 	var font: Font = ThemeDB.fallback_font
 	if word != "":
 		c.draw_multiline_string(font, Vector2(x0, y + 30), word, HORIZONTAL_ALIGNMENT_CENTER, INFO.size.x - 24, 20, 2, bag.IVORY)
-	if shop and held.is_empty() and i >= 0 and i < goods().size() and (q.is_empty() or q[0]):
-		var x: Dictionary = goods()[i]
-		icon(g, c, up(g, i), Vector2(INFO.get_center().x, y + 108))
-		bag._inv_label(c, Vector2(x0, y + 172), "Твоя цена" if int(x.get("cost", 0)) > 0 else "Обычная цена", 14, bag.MUTED, INFO.size.x - 24, HORIZONTAL_ALIGNMENT_CENTER)
-		bag._inv_label(c, Vector2(x0, y + 210), str(Shop.price(g, lot, x)), 36, Color("f4d03f"), INFO.size.x - 24, HORIZONTAL_ALIGNMENT_CENTER)
-		for k in KEYS.size():
-			_button(bag, c, key_box(k), KEYS[k][0], mouse)
-		_button(bag, c, PLAIN, "Обычная: %d" % usual(g, x), mouse)
-		var m := mood(g, x)
-		bag._inv_label(c, Vector2(x0, y + 344), m[0], 15, m[1], INFO.size.x - 24, HORIZONTAL_ALIGNMENT_CENTER)
-		if Shop.is_hot(g, x):
-			c.draw_multiline_string(font, Vector2(x0, y + 372), "Краденое: пару дней его могут узнать.", HORIZONTAL_ALIGNMENT_CENTER, INFO.size.x - 24, 13, 2, Color("ff9a8a"))
-	elif word == "":
-		c.draw_multiline_string(font, Vector2(x0, y + 60), "Клади вещь на прилавок и ставь цену: колёсиком над вещью или кнопками тут." if shop else "Возьми вещь мышью и положи в любую ячейку. Что лежит в сундуке, обыск и воры не заберут, пока он цел.", HORIZONTAL_ALIGNMENT_CENTER, INFO.size.x - 24, 16, 8, bag.MUTED)
+	if word == "":
+		c.draw_multiline_string(font, Vector2(x0, y + 60), "Возьми вещь мышью и положи в любую ячейку. Что лежит в сундуке, обыск и воры не заберут, пока он цел.", HORIZONTAL_ALIGNMENT_CENTER, INFO.size.x - 24, 16, 8, bag.MUTED)
 	if note_t > 0.0:
 		c.draw_multiline_string(font, Vector2(x0, y + 412), note, HORIZONTAL_ALIGNMENT_CENTER, INFO.size.x - 24, 15, 2, Color("ffc08a"))
-	_button(bag, c, ALL, "Сложить всю добычу" if shop else "Сложить всё", mouse)
+	_button(bag, c, ALL, "Сложить всё", mouse)
 
 
 static func _button(bag, c: CanvasItem, r: Rect2, s: String, mouse: Vector2) -> void:

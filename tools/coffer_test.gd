@@ -144,10 +144,20 @@ static func _all() -> void:
 	for k in 200:
 		_click(B.key_box(3).get_center())
 	_ok("выше пятикратной не просят", g.Shop.price(g, lot, goods[1]) == usual * B.DEAREST and g.Shop.want(g, lot, goods[1]) < 0.02, goods[1])
-	_click(B.PLAIN.get_center())
+	_click(B.Counter.PLAIN.get_center())
 	_ok("вернул обычную", not goods[1].has("cost"))
 	B.reprice(g, 0, -10)
 	_ok("дешёвое берут охотнее дорогого", g.Shop.want(g, lot, goods[0]) > 0.9)
+	# щелчок без перетаскивания: по вещи на витрине — её цена, кнопкой обратно в сумку, щелчок в сумке — на витрину
+	_click(_at(true, 0))
+	_ok("щелчок показал цену", B.sel == 0 and goods.size() == 3 and B.held.is_empty(), B.sel)
+	_click(B.Counter.BACK.get_center())
+	_ok("вернул кнопкой", goods.size() == 2 and _find("kumgan") >= 0, goods)
+	_click(_at(false, _find("kumgan")))
+	_ok("щелчок выложил", goods.size() == 3 and goods[2]["id"] == "kumgan" and B.sel == 2, goods)
+	_drag(_at(true, 2), _at(true, 0))
+	_ok("перетащил на первое место", goods.map(func(x): return x["id"]) == ["kumgan", "cl_watch", "mace"], goods)
+	_ok("крест закрывает", not B.frame(g, B.Counter.CROSS.get_center(), {"press": true}))
 	# снял с прилавка: булава с той же прочностью
 	_click(_at(true, 2), {"shift": true})
 	_ok("булава вернулась той же", g.hero.inv.any(func(x): return x.get("id", "") == "mace" and int(x["dur"]) == 7), g.hero.inv)
@@ -159,7 +169,7 @@ static func _all() -> void:
 	goods[0]["cost"] = 33
 	var back: Dictionary = g.Shop.restore(JSON.parse_string(JSON.stringify(lot["shop"])))
 	_ok("цена сохранилась", int(back["goods"][0].get("cost", 0)) == 33, back["goods"])
-	_click(B.ALL.get_center())
+	_click(B.all_box().get_center())
 	_ok("всю добычу одной кнопкой", g.hero.bag.is_empty() and goods.size() == 2, goods)
 	B.shut(g)
 	# добыча ложится в сундук логова, если лавки нет

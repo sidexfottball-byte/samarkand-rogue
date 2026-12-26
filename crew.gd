@@ -184,6 +184,8 @@ static func staff(g, lot: Dictionary) -> Dictionary:
 	for role in ROLES:
 		var m := who(lot, role)
 		opts.append({"t": "%s: %s" % [ROLES[role]["name"], "нанять" if m.is_empty() else "%s, %s" % [m["nm"], RANK[lv(lot, role)]]], "sub": "" if m.is_empty() else "%d в день" % int(m["wage"]), "act": func(): return page(g, lot, role)})
+		if not m.is_empty():
+			opts[-1]["face"] = [m["nm"], m["style"]]
 	opts.append(g.Shop._back(g, lot))
 	return {"line": "Платишь каждое утро из кассы. Чем дороже человек, тем лучше работает.", "opts": opts}
 
@@ -200,7 +202,7 @@ static func page(g, lot: Dictionary, role: String) -> Dictionary:
 		opts.append({"t": "Назад", "act": func(): return staff(g, lot)})
 		return {"line": "%s, %s, %d в день. %s" % [m["nm"], RANK[int(m["lv"])], int(m["wage"]), _worth(role, int(m["lv"]))], "opts": opts}
 	for w in hands(g, lot, role):
-		opts.append({"t": "%s, %s" % [w["nm"], RANK[w["lv"]]], "sub": "%d в день" % w["wage"], "act": func():
+		opts.append({"face": [w["nm"], w["style"]], "t": "%s, %s" % [w["nm"], RANK[w["lv"]]], "sub": "%d в день" % w["wage"], "act": func():
 			hire(g, lot, role, w)
 			return staff(g, lot)})
 	opts.append({"t": "Назад", "act": func(): return staff(g, lot)})

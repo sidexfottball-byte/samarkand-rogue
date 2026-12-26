@@ -1,9 +1,10 @@
 extends RefCounted
-# Окно разговора: лицо, слова и до шести ответов. Вор стоит, мир идёт своим чередом.
+# Окно разговора: лицо, слова и ответы. Почти всех рисует plates.gd, прежний вид остался письмам и двум торговцам Базара. Вор стоит, мир идёт своим чередом.
 # open(g, e, имя, облик, слова, ответы); ответ — {"t": текст, "sub": цена справа, "act": Callable, "off": почему нельзя}.
 # act возвращает новые слова (разговор продолжается с теми же ответами), словарь {"line", "opts"} или "" — закрыть.
 const Frame := preload("res://frame.gd")
 const Portrait := preload("res://portrait.gd")
+const Plates := preload("res://plates.gd")       # новый вид: плашки с картинками
 const BOX := Rect2(256, 0, 812, 0)
 
 static var on = null
@@ -12,7 +13,7 @@ static var keys := {}
 
 static func open(g, e, nm: String, style: String, line: String, opts: Array, mood := "calm") -> void:
 	on = {"e": e, "nm": nm, "style": style, "line": line, "opts": opts, "sel": 0, "mood": mood, "t": 0.0}
-	keys = {"up": true, "down": true, "e": true}
+	keys = {"up": true, "down": true, "left": true, "right": true, "e": true}
 	if e != null:
 		g.hero.face = (e.pos - g.hero.pos).angle()
 	g._sfx("ui_ok", null, -8.0)
@@ -23,6 +24,8 @@ static func close() -> void:
 
 
 static func _row(i: int) -> Rect2:
+	if Plates.fits(on):
+		return Plates.layout(on)["cards"][i]
 	var n: int = on["opts"].size()
 	return Rect2(BOX.position.x + 176, 694.0 - n * 30.0 + i * 30.0 - 8.0, BOX.size.x - 190, 28)
 
@@ -54,17 +57,23 @@ static func update(g, dt: float) -> void:
 			if g.inp.get("left_click", false):
 				pick = i
 	on["mouse"] = pointer
+	if Plates.fits(on) and g.inp.get("left_click", false) and on["t"] > 0.15 and Plates.layout(on)["cross"].has_point(pointer):
+		g.inp["left_click"] = false
+		g._sfx("ui_ok", null, -8.0)
+		close()
+		return
 	if g.inp["num"] > 0 and g.inp["num"] <= opts.size():
 		pick = g.inp["num"] - 1
 	if g.live:
 		if _edge("enter", Input.is_key_pressed(KEY_ENTER) or Input.is_key_pressed(KEY_KP_ENTER)) and on["t"] > 0.15:
 			pick = on["sel"]
-		if _edge("up", Input.is_key_pressed(KEY_UP)):
-			on["sel"] = posmod(on["sel"] - 1, opts.size())
-			g._sfx("ui_move", null, -10.0)
-		if _edge("down", Input.is_key_pressed(KEY_DOWN)):
-			on["sel"] = posmod(on["sel"] + 1, opts.size())
-			g._sfx("ui_move", null, -10.0)
+		for q in [["up", KEY_UP, Vector2i.UP], ["down", KEY_DOWN, Vector2i.DOWN], ["left", KEY_LEFT, Vector2i.LEFT], ["right", KEY_RIGHT, Vector2i.RIGHT]]:
+			if _edge(q[0], Input.is_key_pressed(q[1])):
+				if Plates.fits(on):
+					on["sel"] = Plates.step(on, q[2])
+				elif q[2].y != 0:
+					on["sel"] = posmod(on["sel"] + q[2].y, opts.size())
+				g._sfx("ui_move", null, -10.0)
 	if g.inp["interact"] and on["t"] > 0.15:
 		pick = on["sel"]
 	for k in ["interact", "attack", "roll", "cover", "haggle", "steal2", "switch", "sochki", "sip", "mask", "call", "bite", "kick"]:
@@ -78,7 +87,7 @@ static func update(g, dt: float) -> void:
 
 # уходит от разговора ногами. Стрелки вверх и вниз листают ответы, а не ведут прочь
 static func _walks(g) -> bool:
-	if g.live and (Input.is_key_pressed(KEY_UP) or Input.is_key_pressed(KEY_DOWN)):
+	if g.live and [KEY_UP, KEY_DOWN, KEY_LEFT, KEY_RIGHT].any(func(k): return Input.is_key_pressed(k)):
 		on["nav"] = 0.3
 	return g.inp["move"].length() > 0.4 and on["t"] > 0.25 and float(on.get("nav", 0.0)) <= 0.0
 
@@ -113,6 +122,9 @@ static func choose(g, i: int) -> void:
 
 static func draw(g, c: CanvasItem, f: Font) -> void:
 	if on == null:
+		return
+	if Plates.fits(on):
+		Plates.draw(g, c, on)
 		return
 	var opts: Array = on["opts"]
 	var n := opts.size()

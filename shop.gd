@@ -859,7 +859,7 @@ static func _main(g, lot: Dictionary) -> Dictionary:
 			g.pause.Coffer.open(g, lot, "")
 			return ""})
 	if n > 0:
-		opts.append({"t": "Выложить товар из сумки", "sub": "%d шт." % n, "act": func():
+		opts.append({"t": "Выложить всё из сумки", "sub": "%d шт." % n, "act": func():
 			stow(g, lot)
 			return _main(g, lot)})
 	if lot in g_yard().own(g) and not g.Peddle.list(g).is_empty():
@@ -888,8 +888,7 @@ static func _main(g, lot: Dictionary) -> Dictionary:
 			return back})
 	elif not s["order"].is_empty():
 		opts.append({"t": "Заказ: %s" % String(g.GOODS[s["order"]["id"]]["name"]).to_lower(), "sub": "%d" % int(s["order"]["pay"]), "act": func(): return _deliver(g, lot)})
-	if opts.size() < 6:
-		opts.append({"t": "Уйти", "act": func(): return ""})
+	opts.append({"t": "Уйти", "act": func(): return ""})
 	var hot: int = s["goods"].filter(func(x): return is_hot(g, x)).size()
 	var line := "Вещей %d, места на витрине %d. Слава %d из 100." % [s["goods"].size(), slots(lot), int(s["rep"])]
 	if hot > 0:
@@ -956,7 +955,7 @@ static func _staff(g, lot: Dictionary) -> Dictionary:
 	if m.is_empty():
 		var opts := []
 		for w in hands(g, lot):
-			opts.append({"t": "%s%s" % [w["nm"], ", с поручителем" if w["bond"] else ""], "sub": "%d в день" % w["wage"], "act": func():
+			opts.append({"face": [w["nm"], w["style"]], "t": "%s%s" % [w["nm"], ", с поручителем" if w["bond"] else ""], "sub": "%d в день" % w["wage"], "act": func():
 				s["man"] = w
 				if g._is_day() and clerk(g) == null:
 					_clerk(g, lot)
