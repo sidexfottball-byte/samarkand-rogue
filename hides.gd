@@ -346,6 +346,29 @@ static func _dip(g, t: Dictionary) -> float:
 	return Tents.dip(g.time, t["hit"]) * -0.8 if g.time - float(t["hit"]) < 1.6 else 0.0
 
 
+static var _skins := {}           # место → готовая кожа без прыгуна
+# кожа рядами по 3 точки: середина прогибается
+static func _hide(b: Vector2, up: float, d: float, put: Callable) -> void:
+	for row in 16:
+		var v := (row - 7.5) / 8.0
+		var half := 36.0 - 5.0 * v * v * 1.0 - (3.0 if row in [0, 15] else 0.0)
+		half -= 3.0 * absf(sin(v * 7.0))
+		for col in 26:
+			var u := (col - 12.5) / 13.0
+			var x := u * 39.0
+			if absf(x) > half:
+				continue
+			var sag := d * (1.0 - u * u) * (1.0 - v * v)
+			var y := v * 24.0 - 12.0 - up * 0.3 + sag
+			var tone := 0.06 * sin(u * 3.0 + v * 2.0) - 0.10 * v - clampf(sag, -8.0, 20.0) * 0.012
+			var col0 := Color("c99b66")
+			if sin(u * 4.1 + b.x) + sin(v * 3.7 + u * 2.0 + b.y) > 1.05:
+				col0 = Color("8a5a36")             # тёмные пятна шкуры
+			if absf(x) > half - 3.5 or row in [0, 15]:
+				col0 = Color("6a4124")
+			put.call((b + Vector2(x - 1.5, y - 1.5)).round(), col0.lightened(tone) if tone > 0.0 else col0.darkened(-tone))
+
+
 # рама из жердей, на ней кожа с пятнами, стянутая ремнями
 static func _draw(g, c: CanvasItem, t: Dictionary) -> void:
 	var b: Vector2 = t["pos"]
@@ -365,25 +388,16 @@ static func _draw(g, c: CanvasItem, t: Dictionary) -> void:
 				c.draw_rect(Rect2(b.x + x - 3, b.y + y - 12.0, 6, 18), Color("7a5230"))
 	# тёмное под кожей
 	c.draw_rect(Rect2(b + Vector2(-39, -36 - up * 0.3), Vector2(78, 48)), Color(0.05, 0.03, 0.04, 0.8))
-	# кожа рядами по 3 точки: середина прогибается
-	for row in 16:
-		var v := (row - 7.5) / 8.0
-		var half := 36.0 - 5.0 * v * v * 1.0 - (3.0 if row in [0, 15] else 0.0)
-		half -= 3.0 * absf(sin(v * 7.0))
-		for col in 26:
-			var u := (col - 12.5) / 13.0
-			var x := u * 39.0
-			if absf(x) > half:
-				continue
-			var sag := d * (1.0 - u * u) * (1.0 - v * v)
-			var y := v * 24.0 - 12.0 - up * 0.3 + sag
-			var tone := 0.06 * sin(u * 3.0 + v * 2.0) - 0.10 * v - clampf(sag, -8.0, 20.0) * 0.012
-			var col0 := Color("c99b66")
-			if sin(u * 4.1 + b.x) + sin(v * 3.7 + u * 2.0 + b.y) > 1.05:
-				col0 = Color("8a5a36")             # тёмные пятна шкуры
-			if absf(x) > half - 3.5 or row in [0, 15]:
-				col0 = Color("6a4124")
-			c.draw_rect(Rect2((b + Vector2(x - 1.5, y - 1.5)).round(), Vector2(3.4, 4.4)), col0.lightened(tone) if tone > 0.0 else col0.darkened(-tone))
+	# кожа: в покое это готовая картинка, на прыжке рисуется по точкам
+	if d == 0.0:
+		var o := b.round() - Vector2(48, 48)
+		if not _skins.has(b):
+			var im := Image.create_empty(96, 64, false, Image.FORMAT_RGBA8)
+			_hide(b, up, 0.0, func(at: Vector2, col: Color): im.fill_rect(Rect2i(Vector2i(at - o), Vector2i(3, 4)), col))
+			_skins[b] = ImageTexture.create_from_image(im)
+		c.draw_texture(_skins[b], o)
+	else:
+		_hide(b, up, d, func(at: Vector2, col: Color): c.draw_rect(Rect2(at, Vector2(3.4, 4.4)), col))
 	# ремни к раме
 	for k in 7:
 		var x := -33.0 + k * 11.0

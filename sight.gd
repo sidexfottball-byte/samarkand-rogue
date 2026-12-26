@@ -11,14 +11,26 @@ static var _near := {}            # клетка → [[место, радиус]
 static var _shade: Array = []     # что заслоняет взгляд
 static var _lit_at := Vector2.INF
 static var _lit := 0.0
+static var _age := 0              # сколько проходов сетке: вещи почти не двигаются, пересобираем раз в несколько
+static var _count := -1
+static var fallen: Array = []     # поверженные этого кадра: их ищет взглядом каждый стражник
 
 
 static func begin(g) -> void:
 	on = true
+	_lit_at = Vector2.INF
+	fallen.clear()
+	for e in g.enemies:
+		if e.dead:
+			fallen.append(e)
+	_age += 1
+	if _age < 10 and _count == g.props.size() and is_same(_props, g.props):
+		return
+	_age = 0
+	_count = g.props.size()
 	_props = g.props
 	_near = {}
 	_shade = []
-	_lit_at = Vector2.INF
 	for p in g.props:
 		var cols: Array = p["cols"]
 		if cols.is_empty():
@@ -41,9 +53,12 @@ static func begin(g) -> void:
 
 static func end() -> void:
 	on = false
-	_props = []
-	_near = {}
-	_shade = []
+
+
+# детям, гостям и прохожим та же сетка: они ходят сразу после стражи
+static func again(g) -> void:
+	on = _count == g.props.size() and is_same(_props, g.props)
+	_lit_at = Vector2.INF
 
 
 static func ready(g) -> bool:

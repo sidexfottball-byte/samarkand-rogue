@@ -1584,7 +1584,27 @@ static func fine(name: String, frame: int = 0) -> Image:
 	return done
 
 
+# имя → кадр → картинка: складывать строку-ключ на каждый рисунок каждого кадра дорого
+static var _quick := {}
+static var _quick_fine := {}
+static func forget_quick() -> void:
+	_quick.clear()
+	_quick_fine.clear()
+
+
 static func tex(name: String, frame: int = 0) -> Texture2D:
+	var row = _quick.get(name)
+	if row == null:
+		row = {}
+		_quick[name] = row
+	var t = row.get(frame)
+	if t == null:
+		t = _tex(name, frame)
+		row[frame] = t
+	return t
+
+
+static func _tex(name: String, frame: int) -> Texture2D:
 	var key := "%s#%d" % [name, frame]
 	if not _texs.has(key):
 		var art := fine(name, frame)
@@ -1620,6 +1640,18 @@ static func _relief(art: Image, map: Image) -> Texture2D:
 
 
 static func detailed(name: String,frame: int) -> Texture2D:
+	var row = _quick_fine.get(name)
+	if row == null:
+		row = {}
+		_quick_fine[name] = row
+	var t = row.get(frame)
+	if t == null:
+		t = _detailed(name, frame)
+		row[frame] = t
+	return t
+
+
+static func _detailed(name: String,frame: int) -> Texture2D:
 	var key := "fine:%s#%d"%[name,frame]
 	if not _texs.has(key):
 		var parts := name.split(":")

@@ -170,17 +170,23 @@ const BAG := ["....##..", "...#yy#.", "...####.", "..#bbb#.", ".#blbbb#", "#blbb
 const INK := {"#": "1a1626", "b": "8a5a3c", "l": "c08a5a", "d": "5e3a2a", "y": "e0b860"}
 
 
+static var _pics := {}             # значок одной картинкой: по точкам он рисуется один раз
 static func _dots(c: CanvasItem, art: Array, at: Vector2, k: float, inks: Dictionary, full := 1.0) -> void:
 	var w: int = String(art[0]).length()
-	for y in art.size():
-		for x in w:
-			var s: String = art[y][x]
-			if s == ".":
-				continue
-			var ink = inks.get(s, "ffffff")
-			if s != "#" and s in "ow" and x >= w * full:
-				ink = "3a3a4e"
-			c.draw_rect(Rect2(at + Vector2(x, y) * k, Vector2(k, k)), Color(ink))
+	var key := "%s %s %.2f" % [art[0], inks.get("o", ""), full]
+	if not _pics.has(key):
+		var im := Image.create_empty(w, art.size(), false, Image.FORMAT_RGBA8)
+		for y in art.size():
+			for x in w:
+				var s: String = art[y][x]
+				if s == ".":
+					continue
+				var ink = inks.get(s, "ffffff")
+				if s != "#" and s in "ow" and x >= w * full:
+					ink = "3a3a4e"
+				im.set_pixel(x, y, Color(ink))
+		_pics[key] = ImageTexture.create_from_image(im)
+	c.draw_texture_rect(_pics[key], Rect2(at, Vector2(w, art.size()) * k), false)
 
 
 static func draw(g, c: CanvasItem, first: Vector2) -> void:

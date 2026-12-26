@@ -194,14 +194,30 @@ static func words(g, q: Dictionary) -> String:
 	return q["text"]
 
 
+# цель и место для стрелки перебирают всех людей города: узнаём их четыре раза в секунду, а не каждый кадр
+static var _aim := {}
+static func _aimed(g) -> Dictionary:
+	var ms := Time.get_ticks_msec()
+	if _aim.is_empty() or ms >= _aim["till"] or _aim["pick"] != pick or not is_same(_aim["lvl"], g.lvl):
+		var q := now(g)
+		var to := Vector2.INF
+		if not q.is_empty() and g.town != null and not g.houses.on:
+			to = spot(g, q)
+			if to == g.hero.pos:      # вор сам решает, где: стрелки нет
+				to = Vector2.INF
+		_aim = {"till": ms + 250, "pick": pick, "lvl": g.lvl, "q": q, "to": to}
+	return _aim
+
+
 static func draw(g, c: CanvasItem, f: Font, y: float) -> float:
-	var q := now(g)
+	var aim := _aimed(g)
+	var q: Dictionary = aim["q"]
 	if q.is_empty() or g.foreign or g.lvl.key == "school" or g.tutor.current(g) != "":
 		return y
 	var o := Vector2(1240, y - 5)
 	var v := Vector2.ZERO
 	if g.town != null and not g.houses.on:
-		var to: Vector2 = spot(g, q) - g.hero.pos
+		var to: Vector2 = aim["to"] - g.hero.pos if aim["to"] != Vector2.INF else Vector2.ZERO
 		if to.length() > 90.0:
 			v = to.normalized()
 		g.Travel.mark(g, c, g.hero.pos + to)

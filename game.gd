@@ -3480,6 +3480,10 @@ func _update_play(dt: float) -> void:
 	Goals.Kin.tick(self)
 	Talents.tick(self)
 	Skills.tick(self, dt)
+	if not enemies.is_empty():      # по одному за кадр: кто рядом, тому заранее готовим фигурку
+		var next: Enemy = enemies[Engine.get_process_frames() % enemies.size()]
+		if not next.dead and next.pos.distance_squared_to(hero.pos) < 1440000.0:
+			Pix.Hero3D.warm(next.style if next.style != "" else next.type, ["stride", "breathe"])
 	Sight.begin(self)
 	for e: Enemy in enemies:
 		var start := e.pos
@@ -3706,7 +3710,9 @@ func _update_fx(dt: float) -> void:
 	juice.step(dt, _open_at)
 	fx.step(self, dt)
 	if mode == "play":
+		Sight.again(self)
 		folk.step(dt)
+		Sight.end()
 	for f in flashes:
 		f["t"] -= dt
 	flashes = flashes.filter(func(f): return f["t"] > 0.0)
@@ -4066,7 +4072,7 @@ func _can_takedown(e: Enemy) -> bool:
 func _check_bodies(e: Enemy) -> void:
 	if e.type == "merchant" or e.type == "citizen" or e.state == "chase":
 		return
-	for b: Enemy in enemies:
+	for b: Enemy in (Sight.fallen if Sight.on else enemies):
 		if not b.dead or b.body_seen or b.body_hidden or b == e or _is_civ(b) or b == hero_drag:
 			continue
 		var to: Vector2 = b.pos - e.pos
@@ -6732,6 +6738,8 @@ var price_tags: Array = []    # ценники бакалейщика этого
 func _draw_world() -> void:
 	var c := world
 	puddles.list.clear()
+	var shown := Rect2(cam - Vector2(500, 500), Vector2(2280, 1720))
+	puddles.close = puddles.forever.filter(func(r): return r.intersects(shown))
 	if mode in ["title", "name", "settings", "diff"]:
 		return
 	if mode == "lair":
@@ -6794,7 +6802,10 @@ func _draw_world() -> void:
 	fx.draw_ghosts(self, c)
 	# список рисуемых: [y, kind, obj]
 	var ents := []
+	var seen := Rect2(cam - Vector2(380, 500), Vector2(2040, 1720))
 	for p in props:
+		if not seen.has_point(p["pos"]):
+			continue
 		if p.get("broken", false) or p["taken"] and p.get("vanish", false):
 			continue
 		if p["taken"] and not Sofra.stays(p) and (p["kind"] in ["drop", "heart", "keyscroll", "furn", "animal", "snack", "keyring", "letter", "treat"] or p["name"] in PORTABLE or p["name"] == "coin"):
@@ -6883,6 +6894,7 @@ func _draw_world() -> void:
 
 
 # Подсказки, шкалы, числа и метки тревоги лежат поверх света: ночью они такие же яркие, как днём.
+var hint_tg := {}
 func _draw_marks() -> void:
 	var c := world_top
 	if mode in ["title", "name", "settings", "diff", "lair"]:
@@ -6938,7 +6950,9 @@ func _draw_marks() -> void:
 		c.draw_rect(hints[-1], Color(0, 0, 0, 0.7))
 		c.draw_string(ThemeDB.fallback_font, from, say, HORIZONTAL_ALIGNMENT_LEFT, -1, 17, Color("ffe9a0"))
 	if mode == "play" and not hero.dead and hero.steal == null and hero.pick == null and hero.trade == null and hero.hide == null and hero.faint_t <= 0.0:
-		var tg := {} if Meals.seated() or Scandal.rough() else _interact_target(true)
+		if Engine.get_process_frames() % 3 == 0 or autotest or scn:      # что под рукой, ищем раз в три кадра
+			hint_tg = _interact_target(true)
+		var tg := {} if Meals.seated() or Scandal.rough() else hint_tg
 		var lines: Array = []
 		var txt := "" if tg.get("label","") == "" else String(tg.get("key", "E")) + "  " + (Meals.label(tg["obj"]) if tg.get("type", "") == "prop" and tg["obj"].has("meal") else String(tg["label"]))
 		var bite := "" if Scandal.rough() else Meals.hint(self)
@@ -11988,9 +12002,11 @@ func _input(event: InputEvent) -> void:
 		return
 	if live and event is InputEventKey and event.pressed and not event.echo and event.keycode == KEY_F2:
 		Pix.Hero3D.toggle(Pix._texs, Pix._grips)
+		Pix.forget_quick()
 		for n in Pix.Hero3D.ICONS:
 			Pix._fines.erase(n + "#0")
 		Pix.Props.forget([Pix._texs, Pix._fines, load("res://house_art.gd")._texs])
+		Pix.forget_quick()
 		return
 	if live and mode=="play" and event is InputEventKey and event.pressed and not event.echo:
 		if event.keycode>=KEY_1 and event.keycode<=KEY_9 and not Yard.building and Talk.on==null:      # в разговоре цифры выбирают ответ

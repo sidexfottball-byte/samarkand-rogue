@@ -20,9 +20,10 @@ const Linen = Color("f1d8a4")
 var im := Image.create(62,60,false,Image.FORMAT_RGBA8)
 var grip := Vector2(31,40)   # где ближняя ладонь: сюда игра вкладывает оружие
 
+const SIDES := [["right",false],["se",false],["down",false],["se",true],["right",true],["ne",true],["up",false],["ne",false]]
 static func facing(v: Vector2) -> Array:
 	var sector := posmod(roundi(v.angle()*4.0/PI),8)
-	return [["right",false],["se",false],["down",false],["se",true],["right",true],["ne",true],["up",false],["ne",false]][sector]
+	return SIDES[sector]
 
 func box(x: int,y: int,w: int,h: int,c: Color):
 	var r := Rect2i(x,y,w,h).intersection(Rect2i(0,0,62,60))

@@ -428,13 +428,23 @@ func garlands(g,c):
 						var flutter := Vector2(sin(elapsed*3+k)*4+wind*3,20+3*sin(k+elapsed*2))
 						c.draw_colored_polygon(PackedVector2Array([at,at+Vector2(16,0),at+Vector2(8,0)+flutter]),col)
 
+var tuts := []                  # шелковицы и комнаты под небом: список на весь район, а не поиск каждый кадр
+var tuts_of := -1
+var tuts_in := []
+var open_rooms: Array[Rect2] = []
+var open_of := -1
+var open_lvl = null
 func airborne(g,c,o: Vector2):
 	Motes.draw(c,g._in_view)
 	if Motes.on():
 		for at in fruit_trees:
 			if g._in_view(at,120): Motes.shed(c,at,true,g.lvl.season,elapsed,wind)
-		for pr in g.props:
-			if pr.name=="tut" and g._in_view(pr.pos,120): Motes.shed(c,pr.pos,false,g.lvl.season,elapsed,wind)
+		if tuts_of!=g.props.size() or not is_same(tuts_in,g.props):
+			tuts_of = g.props.size()
+			tuts_in = g.props
+			tuts = g.props.filter(func(q): return q.name=="tut")
+		for pr in tuts:
+			if g._in_view(pr.pos,120): Motes.shed(c,pr.pos,false,g.lvl.season,elapsed,wind)
 	for b in birds:
 		var f: float = b.fly
 		if f>5:
@@ -464,10 +474,13 @@ func airborne(g,c,o: Vector2):
 		ray_pts.clear()
 		ray_cols.clear()
 		ray_ids.clear()
-		for room in g.lvl.rooms:
-			if room[5] in COVER:
-				continue
-			var rect := Rect2(room[0]*48,room[1]*48,room[2]*48,room[3]*48)
+		if open_of!=g.lvl.rooms.size() or open_lvl!=g.lvl:
+			open_of = g.lvl.rooms.size()
+			open_lvl = g.lvl
+			open_rooms.clear()
+			for room in g.lvl.rooms:
+				if not room[5] in COVER: open_rooms.append(Rect2(room[0]*48,room[1]*48,room[2]*48,room[3]*48))
+		for rect in open_rooms:
 			if not rect.intersects(Rect2(o-Vector2(160,160),Vector2(1600,1040))):
 				continue
 			for i in range(0,int(rect.size.x),300):

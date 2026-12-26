@@ -104,12 +104,13 @@ func _blob(data: PackedByteArray, w: int, h: int, c: Vector2, r: float, deep: fl
 
 
 # есть ли у ног вода, в которой видно отражение
+var close: Array[Rect2] = []          # те, что сейчас в кадре
 func near(p: Vector2) -> bool:
 	if not Opt.v["water"]:
 		return false
 	if g.air.wet > 0.04:
 		return true
-	for r in forever:
+	for r in close:
 		if r.has_point(p) or r.has_point(p + Vector2(0, 40)):
 			return true
 	return false

@@ -5,6 +5,7 @@ static func run(g) -> String:
 	var was: bool = H.on
 	var ok := _all(g, H)
 	H.on = was
+	g.Pix.forget_quick()
 	for k in g.Pix._texs.keys():
 		if String(k).begins_with("fine:rig:"):
 			g.Pix._texs.erase(k)
@@ -17,6 +18,7 @@ static func _all(g, H) -> bool:
 	if not H.frame("hero", "down", "stride", 0).is_empty(): return _no("выключенный вор всё равно рисуется")
 	var old: PackedByteArray = _pic(g.Pix.detailed("rig:hero:right:stride", 3))
 	H.toggle(g.Pix._texs, g.Pix._grips)
+	g.Pix.forget_quick()
 	if _pic(g.Pix.detailed("rig:hero:right:stride", 3)) == old: return _no("F2 не сменил вора")
 	if not _people(g, H) or not _houses(): return false
 	# оружие: 33 поворота, рядом карта света, ладонь в середине клетки, значок того же размера, что раньше
@@ -66,6 +68,7 @@ static func _all(g, H) -> bool:
 				var feet: Array = H.frame("hero", dir, "feet_" + gait, f)
 				if feet.is_empty() or feet[0].get_used_rect().position.y < 24: return _no("ноги %s %s %d" % [gait, dir, f])
 	H.toggle(g.Pix._texs, g.Pix._grips)
+	g.Pix.forget_quick()
 	if _pic(g.Pix.detailed("rig:hero:right:stride", 3)) != old: return _no("прежний вор не вернулся")
 	return true
 

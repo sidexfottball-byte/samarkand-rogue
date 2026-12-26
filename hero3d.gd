@@ -215,10 +215,52 @@ static func _people_strip(key: String) -> Image:
 		_crowd.erase(key)          # недавно нужные стоят в конце
 		_crowd[key] = was
 		return was
+	if _coming.has(key):          # уже читается в стороне: дождаться быстрее, чем читать заново
+		WorkerThreadPool.wait_for_task_completion(_coming[key])
+		_coming.erase(key)
+		_keep(key, _come(key))
+	else:
+		_keep(key, _read("res://art/people/%s.webp" % key, true))
+	return _crowd[key]
+
+
+static func _keep(key: String, im: Image) -> void:
 	if _crowd.size() >= KEEP:
 		_crowd.erase(_crowd.keys()[0])
-	_crowd[key] = _read("res://art/people/%s.webp" % key, true)
-	return _crowd[key]
+	_crowd[key] = im
+
+
+# человек подходит к кадру: его полосы читаются в стороне, чтобы на входе в толпу кадр не вздрагивал
+static var _coming := {}           # полоса → работа
+static var _came := {}
+static var _lock := Mutex.new()
+static func _come(key: String) -> Image:
+	_lock.lock()
+	var im: Image = _came.get(key)
+	_came.erase(key)
+	_lock.unlock()
+	return im
+
+
+static func warm(who: String, moves: Array) -> void:
+	for key: String in _coming.keys():
+		if WorkerThreadPool.is_task_completed(_coming[key]):
+			WorkerThreadPool.wait_for_task_completion(_coming[key])
+			_coming.erase(key)
+			_keep(key, _come(key))
+	if not on or not Crowd.HAND.has(who):
+		return
+	for m: String in moves:
+		if not Crowd.HAND[who].has(m):
+			continue
+		for key: String in ([who + "/" + m, who + "/n/" + m] if lit else [who + "/" + m]):
+			if _crowd.has(key) or _coming.has(key) or _coming.size() >= 4:
+				continue
+			_coming[key] = WorkerThreadPool.add_task(func():
+				var im := _read("res://art/people/%s.webp" % key, true)
+				_lock.lock()
+				_came[key] = im
+				_lock.unlock())
 
 
 # нож, отмычка, кошелёк и лепёшка те же, что у прежнего вора
