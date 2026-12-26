@@ -20,6 +20,8 @@ static var carts: Array = []
 static var lines: Array = []      # пути: {cells, pull}
 static var on := {}               # клетка -> номер пути
 static var rider = null           # вагонетка, в которой едет вор
+static var pal = null             # а в этой друг по сети. Вдвоём садятся и в одну
+static var number := 0            # у каждой вагонетки свой номер, по нему её узнаёт друг
 static var folk: Array = []       # где звери: перед ними тормозим
 static var bell := 0.0
 
@@ -37,6 +39,7 @@ static func fresh() -> void:
 	lines = []
 	on = {}
 	rider = null
+	pal = null
 	folk = []
 
 
@@ -47,42 +50,82 @@ static func data() -> Array:
 		return {"c": w["c"], "d": w["d"], "i": w["i"], "u": w["u"], "go": w["go"], "left": w["left"], "cargo": w["cargo"], "idle": w["idle"], "hot": w.get("hot", false)})
 
 
-# другу: откуда и куда поехала. Дорогу он досчитает сам, иначе логово летело бы ему целиком каждую секунду
+# другу: откуда и куда поехала и кто сидит. Дорогу между письмами он досчитает сам
 static func brief() -> Array:
 	return carts.map(func(w):
 		var q: Dictionary = w["from"] if w["go"] else {"c": w["c"], "d": w["d"], "i": w["i"], "u": 0.0, "left": 0.0}
-		return q.merged({"go": w["go"], "trip": w["trip"], "ride": is_same(rider, w), "cargo": w["cargo"].map(func(p): return {"k": p["k"], "id": p["id"], "list": p["list"].slice(0, 2)})}))
+		return q.merged({"go": w["go"], "trip": w["trip"], "id": w["id"], "held": w["stuck"], "h": is_same(rider, w), "g": is_same(pal, w), "cargo": w["cargo"].map(func(p): return {"k": p["k"], "id": p["id"], "list": p["list"].slice(0, 2)})}))
+
+
+# поменялось ли что-то, о чём другу пора написать
+static func mark() -> String:
+	return "|".join(carts.map(func(w): return "%d:%d:%d%d" % [w["id"], w["trip"], int(is_same(rider, w)), int(is_same(pal, w))]))
+
+
+# у гостя: письмо хозяина. Кто сел и сошёл, решает хозяин, поэтому сразу двое на одном месте не бывают
+static func apply(g, list) -> bool:
+	if not list is Array or list.size() > LIMIT:
+		return false
+	var was := carts
+	var sat := rider != null
+	carts = []
+	rider = null
+	pal = null
+	for q in list:
+		if not q is Dictionary or not str(q.get("c", "")).contains(","):
+			continue
+		var w := _read(q)
+		w["trip"] = int(_num(q, "trip"))
+		w["id"] = int(_num(q, "id"))
+		w["stuck"] = q.get("held", false) is bool and q.get("held", false)
+		for old in was:
+			if old["id"] != w["id"]:
+				continue
+			w["spin"] = old["spin"]
+			w["v"] = old["v"]
+			w["off"] = old["off"]
+			if old["trip"] == w["trip"]:      # эту поездку уже видим
+				for part in ["c", "d", "i", "u", "go", "left"]:
+					w[part] = old[part]
+			else:                             # чуть разошлись: сгладим, а не дёрнем
+				var gap: Vector2 = pos(old) - place(w)[0]
+				w["off"] = gap if gap.length() < 170.0 else Vector2.ZERO
+		carts.append(w)
+		if q.get("h", false) is bool and q.get("h", false):
+			pal = w
+		if q.get("g", false) is bool and q.get("g", false):
+			rider = w
+	if rider != null and not sat and g.mode == "lair":
+		_sit(g, rider)
+	elif rider == null and sat:
+		off(g)
+	return true
+
+
+static func _read(q: Dictionary) -> Dictionary:
+	var w := make(G().key(G().cell(str(q["c"]))), _int(q, "d"))
+	w["i"] = _int(q, "i")
+	w["u"] = clampf(_num(q, "u"), 0.0, 0.99)
+	w["go"] = q.get("go", false) is bool and q.get("go", false)
+	w["left"] = clampf(_num(q, "left"), 0.0, PUSH)
+	w["idle"] = clampf(_num(q, "idle"), 0.0, WAIT)
+	if q.get("hot", false) is bool and q.get("hot", false):
+		w["hot"] = true
+	if q.get("cargo") is Array:
+		for p in q["cargo"].slice(0, HOLD):
+			var one: Dictionary = G().Depot.clean(p)
+			if not one.is_empty():
+				w["cargo"].append(one)
+	_from(w)
+	return w
 
 
 static func restore(d) -> void:
-	var was := carts
 	carts = []
-	if not d is Array:
-		return
-	for q in d.slice(0, LIMIT):
-		if not q is Dictionary or not str(q.get("c", "")).contains(","):
-			continue
-		var w := make(G().key(G().cell(str(q["c"]))), _int(q, "d"))
-		w["i"] = _int(q, "i")
-		w["u"] = clampf(_num(q, "u"), 0.0, 0.99)
-		w["go"] = q.get("go", false) is bool and q.get("go", false)
-		w["left"] = clampf(_num(q, "left"), 0.0, PUSH)
-		w["idle"] = clampf(_num(q, "idle"), 0.0, WAIT)
-		w["trip"] = int(_num(q, "trip"))
-		w["seen"] = q.get("ride", false) is bool and q.get("ride", false)
-		if q.get("hot", false) is bool and q.get("hot", false):
-			w["hot"] = true
-		if q.get("cargo") is Array:
-			for p in q["cargo"].slice(0, HOLD):
-				var one: Dictionary = G().Depot.clean(p)
-				if not one.is_empty():
-					w["cargo"].append(one)
-		_from(w)
-		# эту поездку друг уже видит: не дёргаем вагонетку назад
-		if q.has("trip") and carts.size() < was.size() and int(was[carts.size()]["trip"]) == w["trip"] and w["go"]:
-			for part in ["c", "d", "i", "u", "go", "left", "spin"]:
-				w[part] = was[carts.size()][part]
-		carts.append(w)
+	if d is Array:
+		for q in d.slice(0, LIMIT):
+			if q is Dictionary and str(q.get("c", "")).contains(","):
+				carts.append(_read(q))
 
 
 static func _num(q: Dictionary, k: String) -> float:
@@ -94,7 +137,8 @@ static func _int(q: Dictionary, k: String) -> int:
 
 
 static func make(c: String, d: int) -> Dictionary:
-	return {"c": c, "d": d, "i": d, "u": 0.0, "go": false, "left": 0.0, "cargo": [], "idle": 0.0, "t": 0.0, "did": false, "trip": 0, "from": {}, "spin": 0.0, "held": 0.0, "v": 0.0}
+	number += 1
+	return {"id": number, "stuck": false, "beat": 0.0, "off": Vector2.ZERO, "c": c, "d": d, "i": d, "u": 0.0, "go": false, "left": 0.0, "cargo": [], "idle": 0.0, "t": 0.0, "did": false, "trip": 0, "from": {}, "spin": 0.0, "held": 0.0, "v": 0.0}
 
 
 static func _from(w: Dictionary) -> void:
@@ -184,7 +228,7 @@ static func place(w: Dictionary) -> Array:
 
 
 static func pos(w: Dictionary) -> Vector2:
-	return place(w)[0]
+	return place(w)[0] + w["off"]
 
 
 static func at(k: String) -> Dictionary:
@@ -212,6 +256,7 @@ static func start(w: Dictionary, d: int, left: float) -> bool:
 	w["go"] = true
 	w["left"] = left
 	w["held"] = 0.0
+	w["stuck"] = false
 	w["trip"] = int(w["trip"]) + 1
 	for p in w["cargo"]:
 		p.erase("here")
@@ -273,6 +318,12 @@ static func step(g, dt: float) -> void:
 static func _roll(g, w: Dictionary, dt: float) -> void:
 	var tug := pull(w["c"])
 	var what := _in_way(g, w)
+	w["beat"] = float(w["beat"]) + dt
+	if w["stuck"] != (what != "") or w["beat"] > 1.0:      # другу: встала, поехала дальше, и раз в секунду где она
+		w["stuck"] = what != ""
+		w["beat"] = 0.0
+		w["trip"] = int(w["trip"]) + 1
+		_from(w)
 	if what != "":
 		w["v"] = 0.0
 		w["held"] = float(w["held"]) + dt
@@ -340,26 +391,32 @@ static func _in_way(g, w: Dictionary) -> String:
 	var n := ahead(w["c"], w["d"])
 	if float(w["u"]) <= 0.0 and taken(w, n):
 		return "cart"
-	if not near(g):
+	var all: Array = folk.duplicate() if near(g) else []
+	if near(g) and rider == null:
+		all.append(g.den.pos - Vector2(0, 8))
+	if pal == null and guest_home(g):
+		all.append(g.net.ghost.pos - Vector2(0, 8))
+	if all.is_empty():
 		return ""
 	var here := place(w)
 	var nose: Vector2 = here[0] + here[1] * 40.0
-	var all: Array = folk.duplicate()
-	if rider == null:
-		all.append(g.den.pos - Vector2(0, 8))
-	if g.net.den.friend_here(g):
-		all.append(g.net.ghost.pos - Vector2(0, 8))
 	for p: Vector2 in all:
 		if p.distance_to(nose) < 25.0:
 			return "folk"
 	return ""
 
 
+# друг сейчас в этом логове, даже если хозяин в городе
+static func guest_home(g) -> bool:
+	return not g.foreign and g.net.with_friend() and g.net.ghost != null and g.net.ghost_at["place"] == g.net.Place.LAIR
+
+
 # у друга: только видно, без груза и решений
 static func ghost(dt: float) -> void:
 	_pulls()
 	for w in carts:
-		if w["go"] and track(w["c"]) and track(ahead(w["c"], w["d"])):
+		w["off"] = w["off"].lerp(Vector2.ZERO, minf(1.0, dt * 7.0)) if w["off"].length() > 0.4 else Vector2.ZERO
+		if w["go"] and not w["stuck"] and track(w["c"]) and track(ahead(w["c"], w["d"])):
 			_drift(w, dt)
 
 
@@ -472,12 +529,15 @@ static func home(g, w: Dictionary) -> void:
 		p.erase("here")
 		G().Depot.home(g, p)
 	w["cargo"] = []
+	w["trip"] = int(w["trip"]) + 1
 
 
 # вагонетка снова вещь в сумке, груз дома
 static func lift(g, w: Dictionary) -> void:
 	if is_same(rider, w):
 		off(g)
+	if is_same(pal, w):      # друга ссадит письмо
+		pal = null
 	home(g, w)
 	carts.erase(w)
 	g.Pouch.Hoard.add(g, "cart")
@@ -501,10 +561,67 @@ static func moved(from: String, to: String) -> void:
 # ---------- прокатиться ----------
 
 static func ride(g, w: Dictionary) -> bool:
+	if g.foreign:
+		return ask(g, "ride", w)
 	rider = w
-	g.Cosy.seat = {"id": "cart", "at": pos(w), "back": g.den.pos, "t": 0.0, "view": PI / 2.0, "high": 0.0, "tea": false}
-	g._sfx("rustle", null, -8.0)
+	_sit(g, w)
 	return true
+
+
+static func _sit(g, w: Dictionary) -> void:
+	g.Cosy.seat = {"id": "cart", "at": pos(w), "back": g.den.pos, "t": 0.0, "view": PI / 2.0, "high": 0.0, "tea": false}
+	g.den.pos = pos(w)
+	g._sfx("rustle", null, -8.0)
+
+
+# ---------- вдвоём: гость просит, хозяин делает ----------
+
+static func ask(g, what: String, w: Dictionary, d := 0) -> bool:
+	g.net.yard.op({"op": "cart", "do": what, "n": w["id"], "d": d})
+	return true
+
+
+static func answer(g, q: Dictionary) -> void:
+	if g.foreign or not guest_home(g):
+		return
+	var id := int(_num(q, "n"))
+	var list := carts.filter(func(w): return w["id"] == id)
+	if str(q.get("do", "")) == "off":
+		pal = null
+	elif not list.is_empty():
+		match str(q.get("do", "")):
+			"ride":
+				if pal == null:
+					pal = list[0]
+			"push":
+				if _int(q, "d") in links(list[0]["c"]):
+					_push(g, list[0], _int(q, "d"))
+			"go":
+				if is_same(pal, list[0]):
+					steer(g, pal, _int(q, "d"))
+
+
+# друг ушёл из логова или пропал: место свободно, вагонетка доедет сама
+static func check(g) -> void:
+	if pal != null and (not guest_home(g) or not carts.any(func(w): return is_same(w, pal))):
+		pal = null
+
+
+# едущий правит: стоит — оттолкнулся, едет — подтолкнул или затормозил
+static func steer(g, w: Dictionary, d: int) -> void:
+	if not w["go"]:
+		if start(w, d, PUSH) and near(g):
+			g._sfx("creak", null, -12.0)
+	elif d == w["d"] and float(w["left"]) < PUSH - 1.0:
+		_left(w, PUSH)
+	elif d == (int(w["d"]) + 2) % 4 and pull(w["c"]) <= 0.0 and float(w["left"]) > 1.0:
+		_left(w, 1.0)
+
+
+static func _left(w: Dictionary, n: float) -> void:
+	w["left"] = n
+	w["trip"] = int(w["trip"]) + 1
+	_from(w)
 
 
 # кадр в пути. true — едет дальше
@@ -518,18 +635,20 @@ static func ride_tick(g, dt: float) -> bool:
 	var m: Vector2 = g.inp["move"]
 	if m.length() > 0.4:      # стоит — оттолкнулся, едет — подтолкнул или затормозил
 		var d := posmod(roundi(m.angle() / (PI / 2.0)), 4)
-		if not rider["go"]:
-			if start(rider, d, PUSH):
-				g._sfx("creak", null, -12.0)
-		elif d == rider["d"]:
-			rider["left"] = PUSH
-		elif d == (int(rider["d"]) + 2) % 4 and pull(rider["c"]) <= 0.0:
-			rider["left"] = minf(rider["left"], 1.0)
-	if g.Cosy.seat["t"] > 0.3 and (g.inp.get("interact", false) or g.inp.get("throw", false)):
-		off(g)
+		if not g.foreign:
+			steer(g, rider, d)
+		elif g.Cosy.seat["t"] > float(g.Cosy.seat.get("said", 0.0)):
+			g.Cosy.seat["said"] = g.Cosy.seat["t"] + 0.2
+			ask(g, "go", rider, d)
+	if g.Cosy.seat["t"] > 0.3 and g.inp.get("interact", false):
+		if g.foreign:      # сойдёт, когда ответит хозяин
+			g.Cosy.seat["t"] = 0.0
+			ask(g, "off", rider)
+		else:
+			off(g)
 		for k in ["interact", "throw", "left_click", "attack", "steal2"]:
 			g.inp[k] = false
-		return false
+		return g.foreign
 	return true
 
 
@@ -564,7 +683,9 @@ static func objects(g) -> Array:
 		var o := {"kind": "cart", "cart": w, "pos": p + Vector2(0, 15), "near": p, "r": 62.0, "keep": true, "fail": "Тупик", "verb": "толкнуть", "alt": "прокатиться", "solid": solid(w),
 			"act": func(): return shove(g, w), "alt_act": func(): return ride(g, w)}
 		o["info"] = word(w)
-		if not w["cargo"].is_empty() and not w["go"]:
+		if is_same(pal, w):
+			o["alt"] = "сесть рядом"
+		if not w["cargo"].is_empty() and not w["go"] and not g.foreign:
 			o["cover"] = "забрать груз"
 			o["cover_act"] = func():
 				home(g, w)
@@ -597,18 +718,23 @@ static func shove(g, w: Dictionary) -> bool:
 			best = i
 	if best < 0:
 		return false
+	g.den.face = v
+	if g.foreign:
+		return ask(g, "push", w, best)
+	_push(g, w, best)
+	return true
+
+
+static func _push(g, w: Dictionary, best: int) -> void:
 	if w["go"]:
 		if (int(w["d"]) + 2) % 4 == best and pull(w["c"]) <= 0.0:
 			_turn_back(w)
-		w["left"] = PUSH
-		w["trip"] = int(w["trip"]) + 1
-		_from(w)
+		_left(w, PUSH)
 	else:
 		start(w, best, PUSH)
-	g.den.face = v
-	g._sfx("creak", null, -8.0)
-	g._save()
-	return true
+	if near(g):
+		g._sfx("creak", null, -8.0)
+		g._save()
 
 
 static func object(g, k: String, id: String, o: Dictionary) -> void:
@@ -826,7 +952,7 @@ static func stand(g, c: CanvasItem, k: String, at_: Vector2) -> void:
 # вагонетка целиком: дно, груз или вор, передняя стенка
 static func draw(g, c: CanvasItem, w: Dictionary) -> void:
 	var here := place(w)
-	var p: Vector2 = here[0]
+	var p: Vector2 = pos(w)
 	var v: Vector2 = here[1]
 	var side := absf(v.x) > 0.7
 	var n := int(w["spin"]) if v.x >= 0.0 else 7 - int(w["spin"])
@@ -835,17 +961,22 @@ static func draw(g, c: CanvasItem, w: Dictionary) -> void:
 	Pix.shadow(c, p + Vector2(0, 10), 30.0, 0.42)
 	A().put(c, A().tex("cart_b%s" % side, func(): return body(side, true, 0)), low)
 	var me := is_same(rider, w)
-	var pal: bool = w.get("seen", false) and g.foreign and g.net.den.friend_here(g)
+	var two: bool = is_same(pal, w) and g.net.ghost != null
 	var bed := low + Vector2(0, -28)
-	if me or pal:
+	if me or two:
 		for q in w["cargo"].slice(0, 2):      # груз сдвинут к бортам
 			G().Art.parcel(g, c, bed + Vector2(-17 if q == w["cargo"][0] else 17, -4), q)
 		var look := v.angle() if w["go"] else PI / 2.0
 		var up := low + Vector2(0, 7)
+		var gap := Vector2(12.0, 0) if me and two else Vector2.ZERO      # хозяин слева, гость справа, у обоих на экране одинаково
+		if g.foreign:
+			gap = -gap
+		var seat := func(at_: Vector2, n_: int): g._spr_rig_clip(g._hero_style(), look, "breathe", (int(g.time * 8.0) + n_) % 16, at_, low.y - 18.0)
+		if two:
+			g.net.as_ghost(g, func(): seat.call(up + gap, 7))
+			g.net.den.name_over(g, c, p + gap + Vector2(0, 8))
 		if me:
-			g._spr_rig_clip(g._hero_style(), look, "breathe", int(g.time * 8.0) % 16, up, low.y - 18.0)
-		else:
-			g.net.as_ghost(g, func(): g._spr_rig_clip(g._hero_style(), look, "breathe", int(g.time * 8.0) % 16, up, low.y - 18.0))
+			seat.call(up - gap, 0)
 		if float(w["v"]) > 2.0 and w["go"]:      # ветер
 			for x in 4:
 				var t := fposmod(g.time * 2.4 + x * 0.27, 1.0)

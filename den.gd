@@ -556,7 +556,7 @@ func draw(g, c) -> void:
 	Masonry.rug(c, rug_at, RUG_SIZE, Color("903448"))
 	Art.under_rug(c, rug_at, RUG_SIZE, lift, int(g.stash["coins"]), g.stash["items"].size())
 	var order := list.filter(func(o): return not o["kind"] in ["exit", "rug", "room"])
-	if g.net.den.friend_here(g):
+	if g.net.den.friend_here(g) and Burrow.Gears.Rails.pal == null:      # в вагонетке его рисует rails.gd
 		order.append({"kind": "friend", "pos": g.net.ghost.pos})
 	order.append({"kind": "me", "pos": pos})
 	order.append_array(Burrow.things)

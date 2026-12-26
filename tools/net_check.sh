@@ -5,6 +5,7 @@
 #   yard   дворы, общие и порознь, чужая лавка днём и ночью, поимка
 #   again  халат и земля разом, гость ушёл и вернулся: всё взятое и уроненное на месте
 #   den    общий сундук и покупки, кошелёк свой, зиндан и спасение     deep, halt, boss  подземелье: ярус, комнаты, привал, дэв, голем
+#   cart   вагонетка: друг садится и правит, вдвоём в одной, сняли рельсы, хозяин в городе, обрыв на ходу
 #   show   движения друга, еда и вещи в его руках
 #   fight  бой друга: серии, супер-удары, выстрелы, пинок, боль
 #   peace  мирное: еда за столом, скандал с людьми, копьё, баня
@@ -15,7 +16,7 @@
 # Запуск: bash tools/net_check.sh ПУТЬ_К_GODOT [часть...]    Успех: «NET_CHECK ok».
 cd "$(dirname "$0")/.."
 G="$1"; shift
-PARTS="${*:-meet show fight peace coins things men den yard again deep halt boss hall rope bad cut gone}"
+PARTS="${*:-meet show fight peace coins things men den cart yard again deep halt boss hall rope bad cut gone}"
 T=$(mktemp -d); port=${NET_PORT:-27460}; ok=1
 pair() {
   local p=$1 n=$2 d="$T/$1"

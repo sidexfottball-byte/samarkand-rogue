@@ -21,6 +21,7 @@ var last := {}               # имя -> последняя запись: ею �
 var puppet := {}             # имя -> до какого времени он кукла
 var goal := {}               # имя -> куда кукле идти: [точка, взгляд]
 var base := {}               # имя -> каким его прислали: отличие — работа своего вора
+var owed := {}               # имя -> до какого времени ждём, что хозяин подтвердит убитого или обобранного
 var hold := {}               # имя -> до какого времени не слушать: свой удар ещё в пути
 var fast_t := 0.0
 var slow_t := 0.0
@@ -72,6 +73,7 @@ func drop() -> void:
 	goal = {}
 	base = {}
 	hold = {}
+	owed = {}
 	led = {}
 	born = {}
 
@@ -82,6 +84,7 @@ func rebuilt() -> void:
 	goal = {}
 	base = {}
 	hold = {}
+	owed = {}
 	led = {}
 
 
@@ -376,6 +379,14 @@ func on_men(g, l) -> bool:
 			return false
 		if live and net.role == net.GUEST and street:
 			puppet[id] = clock + 0.6
+			if _news(e, r):
+				# связь молчала, и кукла на миг жила сама: удар в эту паузу ещё не послан
+				if not owed.has(id):
+					_strike(g, e)
+				if owed.get(id, 0.0) > clock:
+					continue                 # письмо в пути, а это слово хозяина ещё старое
+			else:
+				owed.erase(id)
 			_put(g, e, r, not goal.has(id))
 		else:
 			_put(g, e, r, true)
@@ -455,6 +466,14 @@ func _face(e) -> Array:
 	return [e.hp, e.dead, e.robbed, e.stripped, e.armed, e.loot, e.state, e.body_hidden]
 
 
+# я его убил, обокрал или раздел, а хозяин об этом ещё не знает
+func _news(e, r: Dictionary) -> bool:
+	if r["kind"] > 0 or not base.has(e.net) or e.dead == base[e.net][1] and e.robbed == base[e.net][2] and e.stripped == base[e.net][3] and not owed.has(e.net):
+		return false
+	var f: int = r["flags"]
+	return e.dead and not f & Is.DEAD or e.robbed and not f & Is.ROBBED or e.stripped and not f & Is.STRIPPED
+
+
 func strikes(g) -> void:
 	# рассыпавшихся чудищ игра уже убрала с яруса, а удар ещё не послан
 	for e in g.enemies + net.deep.crew.values().filter(func(q): return q.gone):
@@ -465,22 +484,30 @@ func strikes(g) -> void:
 		var hit: bool = e.kb.length() > 20.0 or e.stun > float(last[e.net]["stun"]) + 0.05 or e.brk_t > float(last[e.net]["brk"]) + 0.05
 		if now == base[e.net] and not dragged and not hit:
 			continue
-		var turned: bool = Deep.foe(e) and base[e.net][2] != now[2]
-		base[e.net] = now
-		# пока удар едет туда, а ответ обратно, присланное ещё старое
-		hold[e.net] = clock + clampf(0.15 + 0.002 * net.far.get_statistic(ENetPacketPeer.PEER_ROUND_TRIP_TIME), 0.25, 1.2)
-		if e.dead or dragged:
-			goal[e.net] = [e.pos, e.face]
-		var r := _record(e)
-		if turned:
-			r["flags"] |= Is.STEP
-		last[e.net] = r
-		var p = net.Pen.new(net.Msg.STRIKE)
-		_write(g, p.s, r)
-		p.s.put_float(clampf(e.kb.x, -900.0, 900.0))
-		p.s.put_float(clampf(e.kb.y, -900.0, 900.0))
-		net.say(p)
-		e.kb = Vector2.ZERO
+		_strike(g, e)
+
+
+func _strike(g, e) -> void:
+	var now := _face(e)
+	var dragged: bool = g.hero_drag != null and is_same(g.hero_drag, e)
+	var turned: bool = Deep.foe(e) and base[e.net][2] != now[2]
+	if not Deep.foe(e) and (now[1] and not base[e.net][1] or now[2] and not base[e.net][2] or now[3] and not base[e.net][3]):
+		owed[e.net] = clock + 4.0
+	base[e.net] = now
+	# пока удар едет туда, а ответ обратно, присланное ещё старое
+	hold[e.net] = clock + clampf(0.15 + 0.002 * net.far.get_statistic(ENetPacketPeer.PEER_ROUND_TRIP_TIME), 0.25, 1.2)
+	if e.dead or dragged:
+		goal[e.net] = [e.pos, e.face]
+	var r := _record(e)
+	if turned:
+		r["flags"] |= Is.STEP
+	last[e.net] = r
+	var p = net.Pen.new(net.Msg.STRIKE)
+	_write(g, p.s, r)
+	p.s.put_float(clampf(e.kb.x, -900.0, 900.0))
+	p.s.put_float(clampf(e.kb.y, -900.0, 900.0))
+	net.say(p)
+	e.kb = Vector2.ZERO
 
 
 # хозяин: гость ударил, обокрал или оттащил того, кого ведём мы

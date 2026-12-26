@@ -153,7 +153,7 @@ static func brief() -> Dictionary:
 			one["water"] = ceilf(float(q["water"]) / 60.0) * 60.0 if kind(k) == "engine" else ceilf(float(q["water"]) / 10.0) * 10.0
 		one["fire"] = 1.0 if float(q.get("fire", 0.0)) > 0.0 else 0.0
 		out[k] = one
-	return {"st": out, "carts": Rails.brief()}
+	return {"st": out, "live": true}      # вагонетки едут своим письмом (net_yard.gd)
 
 
 static func fresh() -> void:
@@ -175,12 +175,14 @@ static func fresh() -> void:
 
 
 static func restore(d) -> void:
-	var was := Rails.carts
-	var riding = Rails.rider
+	var was := [Rails.carts, Rails.rider, Rails.pal]
 	fresh()
-	Rails.carts = was
-	Rails.restore(d.get("carts") if d is Dictionary else null)
-	Rails.rider = Rails.carts[was.find(riding)] if riding != null and was.find(riding) in range(Rails.carts.size()) else null
+	if d is Dictionary and d.get("live", false) is bool and d.get("live", false):      # письмо хозяина: кто едет, тот и едет
+		Rails.carts = was[0]
+		Rails.rider = was[1]
+		Rails.pal = was[2]
+	else:
+		Rails.restore(d.get("carts") if d is Dictionary else null)
 	if not d is Dictionary:
 		return
 	stamp = float(d.get("stamp", -1.0))
@@ -381,7 +383,7 @@ static func away(g) -> void:
 	out = true
 	if Rails.rider != null:
 		Rails.off(g)
-	if g.day_n * g.CYCLE + g.clock > stamp + 2.0 or stamp < 0.0:
+	if g.day_n * g.CYCLE + g.clock > stamp + (0.0 if Rails.guest_home(g) else 2.0) or stamp < 0.0:      # друг дома: ему видно каждый кадр
 		tick(g, 0.0)
 
 

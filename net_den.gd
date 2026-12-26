@@ -7,7 +7,7 @@ const SENTENCE := 90.0         # столько секунд сидят вдво
 const HAUL := 4.0              # столько тянут верёвку
 const REACH := 110.0
 const PIT := Vector2(10.5, 17.0)      # решётка над ямой: темница во дворце
-const MINE := ["exit", "kit", "upgrade", "rug", "lessons", "cloth", "table", "mirror"]     # чем в чужом логове пользуется друг
+const MINE := ["exit", "kit", "upgrade", "rug", "lessons", "cloth", "table", "mirror", "cart"]     # чем в чужом логове пользуется друг
 const CARRIED := ["coins", "purse0", "bag", "inv", "weapon", "holster", "furn", "found", "new_clothes", "letters"]
 enum Ask {PUT, TAKE, UP, KIT, CLOTH, FURN, BLADE, CLOTHES, PURSE, FOOD}
 
@@ -361,9 +361,13 @@ func draw_friend(g, c) -> void:
 			g.Meals.at_home(g, c, h.pos, g._has_furn("dastarkhan"), PI / 2.0 - 0.5, h.show["thing"], int(h.show["frame"]) % g.Meals.FRAMES, h.show["part"])
 			return
 		g.streets.person(c, g._hero_style(), h.pos, Vector2.from_angle(h.face), g.time, not h.moving, h.gait))
+	name_over(g, c, h.pos)
+
+
+func name_over(g, c, at: Vector2) -> void:
 	var f := ThemeDB.fallback_font
 	var w := f.get_string_size(net.friend_name, HORIZONTAL_ALIGNMENT_LEFT, -1, 15).x
-	g._ink(c, f, h.pos + Vector2(-w * 0.5, -96), net.friend_name, HORIZONTAL_ALIGNMENT_LEFT, -1.0, 15, Color("7ee0ff"))
+	g._ink(c, f, at + Vector2(-w * 0.5, -96), net.friend_name, HORIZONTAL_ALIGNMENT_LEFT, -1.0, 15, Color("7ee0ff"))
 
 
 # ---------- зиндан ----------

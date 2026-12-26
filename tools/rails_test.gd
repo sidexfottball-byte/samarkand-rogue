@@ -319,7 +319,7 @@ static func _ride() -> void:
 	g.inp["interact"] = false
 	_ok("сошёл рядом", not g.Cosy.on() and R().rider == null and U.clear_at(g.den.pos) and not R().solid(w).has_point(g.den.pos))
 	R().ride(g, w)
-	G.restore(JSON.parse_string(JSON.stringify(G.data())))
+	G.restore(JSON.parse_string(JSON.stringify(G.data().merged({"live": true}))))
 	_ok("после письма всё ещё едет", R().rider != null and R().rider in R().carts)
 	R().ride_tick(g, 0.1)
 	R().off(g)
@@ -334,14 +334,14 @@ static func _friend() -> void:
 		if w["go"]:
 			break
 		_run(0.1)
-	var raw := JSON.stringify(G.brief())
+	var raw := JSON.stringify(R().brief())
+	var said: String = R().mark()
 	_run(0.5)
-	var on_way := JSON.stringify(G.brief()["carts"])
-	_ok("в пути письмо другу не меняется", on_way == JSON.stringify(JSON.parse_string(raw)["carts"]) or JSON.parse_string(on_way) == JSON.parse_string(raw)["carts"])
+	_ok("в пути другу пишут редко", R().mark() == said)
 	var host: Array = [w["c"], w["u"]]
 	var keep = JSON.parse_string(JSON.stringify(G.data()))
 	R().carts = []
-	G.restore(JSON.parse_string(raw))
+	_ok("письмо принято", R().apply(g, JSON.parse_string(raw)) and not R().apply(g, "мусор") and R().carts.size() == 1)
 	G.rebuild()
 	g.foreign = true
 	for i in 5:
@@ -349,6 +349,7 @@ static func _friend() -> void:
 	g.foreign = false
 	var n: Dictionary = R().carts[0]
 	_ok("друг видит её там же", n["c"] == host[0] and absf(n["u"] - host[1]) < 0.35, "%s %s" % [[n["c"], n["u"]], host])
+	_ok("битое письмо не роняет", R().apply(g, [5, {}, {"c": 7}, {"c": "1,1", "cargo": [3], "id": "x", "g": 4}]))
 	G.restore(keep)
 
 

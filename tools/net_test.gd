@@ -424,6 +424,22 @@ func _film_guest() -> void:
 	await load("res://tools/net_peace.gd").new(self).film_guest()
 
 
+func _cart_host() -> void:
+	await load("res://tools/net_cart.gd").new(self).host()
+
+
+func _cart_guest() -> void:
+	await load("res://tools/net_cart.gd").new(self).guest()
+
+
+func _ride_host() -> void:
+	await load("res://tools/net_cart.gd").new(self).film_host()
+
+
+func _ride_guest() -> void:
+	await load("res://tools/net_cart.gd").new(self).film_guest()
+
+
 func _spear_host() -> void:
 	await load("res://tools/net_peace.gd").new(self).spear_host()
 
@@ -530,6 +546,14 @@ func _men_guest() -> void:
 	list[3].robbed = true
 	await _wait(1.0 if part != "bad" else 2.5)
 	_ok("dead_stays", list[2].dead and list[3].robbed)
+	# связь замолчала на полсекунды, кукла жила сама, и тут её убили: хозяин должен узнать
+	var men = g.net.men
+	var quiet: Array = g.enemies.filter(func(e): return men.is_puppet(e) and men.plain(e) and not e.dead and not e in list and e.pos.distance_to(g.hero.pos) < 1100.0)
+	if quiet.is_empty():
+		quiet = [list[1]]
+	men.puppet.erase(quiet[0].net)
+	g._kill_enemy(quiet[0], true)
+	_ok("dead_in_silence", await _until(func(): return men.last[quiet[0].net]["flags"] & men.Is.DEAD != 0 and men.is_puppet(quiet[0]) and not men.owed.has(quiet[0].net), 8.0) and quiet[0].dead, [quiet[0].dead, men.owed])
 	g.projs.append({"pos": g.hero.pos, "vel": Vector2(0, -400), "dmg": 1, "own": "hero", "kind": "stone", "life": 1.0, "lift": 20.0, "stun": 1.0})
 	await _wait(1.5)
 	_jump_to("village", 12.0, 36.0)

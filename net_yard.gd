@@ -16,6 +16,7 @@ var last_res := 0
 var bought := {}             # земля, которую только что купил: цена и прежний двор
 var last_all := 0
 var base_was := ""
+var carts_was := "-"            # что друг уже знает о вагонетках
 var t := 0.0
 var swiped: Array = []         # что стянул у друга за этот заход
 var alarm := 0.0               # мою лавку грабят
@@ -35,6 +36,8 @@ func drop() -> void:
 	base_was = ""
 	swiped = []
 	alarm = 0.0
+	carts_was = "-"
+	load("res://rails.gd").pal = null
 
 
 # имя, под которым числится двор: у хозяина города пустое
@@ -74,6 +77,14 @@ func boss(g, lot: Dictionary) -> bool:
 
 func tick(g, dt: float) -> void:
 	alarm = maxf(0.0, alarm - dt)
+	if net.role == net.HOST and last_all != 0:
+		var Rails: Script = g.Yard.Burrow.Gears.Rails
+		Rails.check(g)
+		var now: String = Rails.mark() if Rails.guest_home(g) else "-"
+		if now != carts_was:
+			carts_was = now
+			if now != "-":
+				op({"op": "carts", "list": Rails.brief()})
 	t -= dt
 	if t > 0.0:
 		return
@@ -159,6 +170,8 @@ func _on_state(g, d: Dictionary) -> bool:
 		return false
 	var first: bool = last_all == 0
 	last_all = 1
+	if first:
+		g.Yard.Burrow.Gears.Rails.fresh()      # свои вагонетки остались в своём логове
 	var out := []
 	var seen := {}
 	for q in d["lots"]:
@@ -271,6 +284,12 @@ func _on_lot(g, d: Dictionary) -> bool:
 func _on_op(g, d: Dictionary) -> bool:
 	var lot: Dictionary = g.Yard.lot_of(String(d.get("id", "")))
 	match String(d.get("op", "")):
+		"cart":            # друг у вагонетки: сесть, сойти, толкнуть
+			if net.role == net.HOST:
+				g.Yard.Burrow.Gears.Rails.answer(g, d)
+			return true
+		"carts":
+			return net.role == net.GUEST and g.Yard.Burrow.Gears.Rails.apply(g, d.get("list"))
 		"cash":            # друг просит выручку: выдаёт только хозяин города
 			if net.role == net.HOST and not lot.is_empty() and (lot["own"] == net.friend_name or g.Yard.shared):
 				op({"op": "paid", "id": lot["id"], "coins": g.Shop.empty_till(lot)})
