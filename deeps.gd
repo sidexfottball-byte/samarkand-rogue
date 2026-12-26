@@ -381,7 +381,7 @@ static func tick(g, dt: float) -> void:
 			h.pos = was.lerp(h.pos, 0.72)
 		D["sink"] += dt * (0.36 if h.moving else 0.85)
 		if h.moving and int(t * 7.0) != int((t - dt) * 7.0):
-			g._sfx("step_sand", null, -10.0, 0.2)
+			g._sfx("step_soft", null, -10.0, 0.2)
 		if D["sink"] >= 1.0:
 			D["sink"] = 0.0
 			g.Vaults.fail(g, h.pos + Vector2(0, 20))

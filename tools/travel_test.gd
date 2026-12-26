@@ -166,8 +166,8 @@ static func run(g) -> String:
 	g.den.crawl = 0.0
 	g.pause.open_map(g)
 	ok.call("у каждого значка есть место", (g.Way.sights() + [{"cell": ""}]).all(func(q): return q.has("cell")))
-	# щелчок «и сразу там» убран: пока ходы не пройдены, есть только своя дверь. Поездки проверяет under_test
-	ok.call("открыта только дверь", g._dests() == ["home"], g._dests())
+	# щелчок «и сразу там» убран: пока ходы не пройдены, есть своя дверь и ход беков бегом. Поездки проверяет under_test
+	ok.call("открыта дверь и начало хода беков", g._dests() == ["home", "rich"], g._dests())
 	for q in [["craft", false], ["home", true]]:
 		g.pause.open = "map"
 		g.Under.pick = q[0]

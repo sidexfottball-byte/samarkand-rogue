@@ -103,7 +103,6 @@ static func run(g) -> String:
 	g.Orchard.add("tut", "sap")
 	ok.call("выбрал саженец", P.use(g, "sap:tut") and g.Orchard.choice == "tut" and g.Orchard.from == "sap")
 	# ---- в городе: бросил, отошёл, вернулся
-	g.dest = "bazaar"
 	g._new_run()
 	g.scene = null
 	g.live = true
@@ -121,7 +120,7 @@ static func run(g) -> String:
 	var home: Vector2 = g.hero.pos
 	g.hero.pos += Vector2(300, 0)
 	tick.call(2)
-	g.hero.pos = home
+	g.hero.pos = home.lerp(g.Orchard.drops[0]["pos"], 0.5)      # бросок ложится на границе руки
 	tick.call(2)
 	ok.call("поднял", int(Y.bag.get("wood", 0)) == 3 and g.Orchard.drops.is_empty(), [Y.bag, g.Orchard.drops.size()])
 	# вышел из игры посреди вылазки: городское не считается, домашнее цело
