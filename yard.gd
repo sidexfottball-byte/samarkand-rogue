@@ -14,6 +14,8 @@ const Land := preload("res://land.gd")
 const Burrow := preload("res://burrow.gd")
 const Market := preload("res://market.gd")
 const Estate := preload("res://estate.gd")
+const Ore := preload("res://ore.gd")
+const Smelt := preload("res://smelt.gd")
 const GATE := Vector2i(12, 14)            # проход у ворот две клетки, его застраивать нельзя
 const PER_CELL := 2
 const PRICE := {"village": 600, "slums": 600, "oldgrave": 630, "craft": 780, "mahalla": 780, "home": 780, "caravan": 870, "koksaray": 840, "observatory": 870, "gur": 930,
@@ -24,7 +26,7 @@ const BEASTS := {"donkey": 20, "horse": 34, "camel": 44}
 static var lots: Array = []               # свои дворы: {id, cell, blocks, floors, shop, dog}
 static var shared := false                # вдвоём: двор на двоих, решает хозяин города
 static var wards := {}                    # склад друга ждёт его по имени
-static var res := {"wood": 0, "clay": 0, "brick": 0, "stone": 0}                      # склад: общий на все дворы и логово
+static var res := none()                      # склад: общий на все дворы и логово
 static var picks := 5                     # отмычки: picks.gd
 static var pick_lv := 0
 static var pick_wear := 0                # сколько замков взяла та, что в руке
@@ -39,9 +41,16 @@ static var mended := 0.0
 static var hot := Vector2i(-1, -1)
 
 
+static func none() -> Dictionary:
+	var out := {"wood": 0, "clay": 0, "brick": 0, "stone": 0}
+	for r in Ore.ALL:
+		out[r] = 0
+	return out
+
+
 static func fresh() -> void:
 	lots = []
-	res = {"wood": 0, "clay": 0, "brick": 0, "stone": 0}
+	res = none()
 	bag = {}
 	crates = {}
 	gift = false
@@ -323,6 +332,7 @@ static func grab(g, r: String, n: int, at := Vector2.INF) -> int:
 		g.smithy.bag += got
 	else:
 		bag[r] = int(bag.get(r, 0)) + got
+	Smelt.hint(g, r)
 	g._float("+%d %s" % [got, B.RES[r]], (g.hero.pos if at == Vector2.INF else at) + Vector2(-30, -100), B.TINT[r])
 	return got
 
@@ -698,6 +708,11 @@ static func put(g, lot: Dictionary, c: Vector2i, id: String) -> bool:
 	if B.KITS.has(id) and list.filter(func(q): return not q[2]).size() < B.kit_cells(id).size():
 		g._float("Тут тесно", foot(g, c) + Vector2(-30, -60), Color("ffb07a"))
 		return false
+	if id == "cart":      # не деталь, а вещь на рельсах
+		_use_stock(g, id)
+		Burrow.Gears.Rails.put(g, c)
+		g._save()
+		return true
 	var need := bill(g, list)
 	if not can(g, need):
 		g._float("Не хватает: " + lack(g, need), foot(g, c) + Vector2(-60, -60), Color("ffb07a"))
@@ -745,6 +760,10 @@ static func mend(g, lot: Dictionary, k: String) -> bool:
 # разобрать: материал возвращается целиком, от сломанного ничего
 static func take(g, lot: Dictionary, c: Vector2i) -> bool:
 	var k := key(c)
+	if lot["id"] == "lair" and not Burrow.Gears.Rails.at(k).is_empty():      # сперва вагонетка, потом рельс
+		Burrow.Gears.Rails.lift(g, Burrow.Gears.Rails.at(k))
+		g._sfx("stick", null, -4.0)
+		return true
 	if lot["id"] == "lair" and not lot["blocks"].has(k) and Burrow.Furnish.under(lot, c) != "":
 		k = Burrow.Furnish.under(lot, c)      # картина на стене
 	if lot["blocks"].has(k):
@@ -908,6 +927,8 @@ static func _shuffle(g, lot: Dictionary) -> bool:
 	var k: String = Hand.under(lot, hot)
 	if k != "" and int(lot["blocks"][k][1]) < int(B.LIST[lot["blocks"][k][0]]["hp"]):
 		return false                # сломанное сперва чинят
+	if chosen() == "cart" and stock(g, "cart") > 0 and Burrow.Gears.Rails.can_put(hot):
+		return false                # вагонетка встаёт на рельс
 	if B.FLOORS.has(chosen()) and lot["floors"].get(key(hot), "") != chosen() and Burrow.open(hot):
 		return false                # стелем пол под вещами
 	if not Hand.grab(g, hot):
@@ -922,7 +943,7 @@ static func _from_bag(g, lot: Dictionary) -> void:
 	var id: String = Hand.fresh
 	if mended <= 0.0 and (g.inp.get("throw", false) or g.inp["left_click"]):
 		mended = 0.12
-		if Hand.under(lot, hot) == "" and put(g, lot, hot, id):
+		if (Hand.under(lot, hot) == "" or id == "cart") and put(g, lot, hot, id):
 			look(g)
 			if stock(g, id) <= 0 or B.LIST[id].get("one", false):
 				_put_down(g)
@@ -1090,7 +1111,7 @@ static func _draw_ghost(g, c: CanvasItem, lot: Dictionary) -> void:
 	if Burrow.Furnish.under(lot, hot) != "" or Burrow.Furnish.fixed_at(hot) != "":
 		var spot := cell(Burrow.Furnish.under(lot, hot)) if Burrow.Furnish.under(lot, hot) != "" else hot
 		c.draw_rect(Rect2(foot(g, spot) - Vector2(24, 48), Vector2(48, 48)), Color("ffe08a"), false, 3.0)      # эту вещь можно взять
-		if not B.FLOORS.has(chosen()):
+		if not B.FLOORS.has(chosen()) and not (id == "cart" and Burrow.Gears.Rails.can_put(hot)):
 			return
 	var list := ghost(hot, id)
 	var need := bill(g, list)
@@ -1148,6 +1169,7 @@ static func _panel_click(g) -> bool:
 
 # панель внизу экрана
 static func draw_hud(g, c: CanvasItem, f: Font) -> void:
+	Smelt.draw_hud(g, c)
 	if not building:
 		return
 	if Burrow.Furnish.quick:      # несёт одну вещь: вся панель ни к чему
@@ -1164,7 +1186,7 @@ static func draw_hud(g, c: CanvasItem, f: Font) -> void:
 		var tip := Rect2(r.position.x, r.position.y - 60, r.size.x, 54)
 		Talk.Frame.panel(c, tip, 1.0)
 		for i in 2:
-			c.draw_string(f, tip.position + Vector2(0, 22 + i * 20), Burrow.Gears.HINT[(4 if chosen() in Burrow.Gears.VOLTS else 6 if chosen() in Burrow.Gears.HELP else (2 if chosen() in Burrow.Gears.STORE else 0)) + i], HORIZONTAL_ALIGNMENT_CENTER, tip.size.x, 15, Color("fff4d8") if i == 0 else Color("cfe0f0"))
+			c.draw_string(f, tip.position + Vector2(0, 22 + i * 20), Burrow.Gears.HINT[(12 if chosen() in Burrow.Gears.HELP else 8 if chosen() in ["rail", "stop", "cart", "winch"] else 10 if chosen() in ["cauldron", "mixer"] else 6 if chosen() in Burrow.Gears.VOLTS else 4 if chosen() in ["press", "vat", "fan", "furnace", "engine"] else (2 if chosen() in Burrow.Gears.STORE else 0)) + i], HORIZONTAL_ALIGNMENT_CENTER, tip.size.x, 15, Color("fff4d8") if i == 0 else Color("cfe0f0"))
 	Talk.Frame.panel(c, r, 1.1)
 	var tx := 22.0
 	for i in tabs().size():

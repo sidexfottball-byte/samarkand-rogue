@@ -31,6 +31,7 @@ static func thing(kind: String) -> Image:
 		"wide_chest_iron": return _chest_wide(Color("4a505e"), Color("aeb8c6"))
 		"wide_sunduk": return _chest_wide(Color("8a4f2c"), COPPER)
 		"workbench": return _workbench()
+		"lotok": return load("res://smelt.gd").trestle()
 		"tub": return _tub()
 		"yaxchal": return _icehouse()
 		"sushila": return _drier()

@@ -160,6 +160,44 @@ func _step(line: String) -> void:
 				g.pen = [{"kind": "dog", "owner": "", "hid": -1, "own": true, "with": false, "lv": 1}, {"kind": "cat", "owner": "", "hid": -1, "own": true, "with": false, "lv": 1}]
 				g.heat = 2
 			if w.size() > 3: g._start_inspect()
+		"mat":       # mat ore=12 wood=9 — материал дома
+			for q in w.slice(1): g.Pouch._store(g, q.get_slice("=", 0), int(q.get_slice("=", 1)))
+		"room": for id in w.slice(1): g.bank = 9000; g.Yard.Burrow.Rooms.open(g, id)      # открыть комнаты логова
+		"lput":      # lput вид x y [dir=1 off=true] | … — поставить детали в логове
+			for q in Array(line.substr(5).split("|")):
+				var b: PackedStringArray = q.strip_edges().split(" ", false)
+				var k := "%s,%s" % [b[1], b[2]]
+				g.Yard.Burrow.lot["blocks"][k] = [b[0], int(g.Yard.B.LIST[b[0]]["hp"])]
+				for o in b.slice(3): g.Yard.Burrow.Gears.of(k)[o.get_slice("=", 0)] = str_to_var(o.get_slice("=", 1))
+			g.Yard.Burrow.rebuild()
+		"lclear": for k in g.Yard.Burrow.lot["blocks"].keys(): if g.Yard.Burrow.Grow.rect(w[1]).has_point(g.Yard.Burrow.cell(k)): g.Yard.Burrow.lot["blocks"].erase(k)      # пустая комната
+		"lrun":      # lrun секунд — механизмы поработали столько
+			for k in int(float(w[1]) * 5.0):
+				g.clock += 0.2
+				g.Yard.Burrow.Gears.tick(g, 0.2)
+		"lcell": g.den.pos = g.Yard.Burrow.foot(Vector2i(_v(w[1]))) + (_v(w[2]) if w.size() > 2 else Vector2.ZERO)      # встать на клетку логова
+		"own": for q in w.slice(1): g.Yard.crates[q.get_slice("=", 0)] = int(q.get_slice("=", 1))      # own cart=1 — вещи логова в сумку
+		"lbox":      # lbox x,y вещь=число … — материал в сундук логова
+			var bx := {}
+			for q in w.slice(2): bx[str(bx.size())] = {"k": "pouch", "id": "mat:" + q.get_slice("=", 0), "list": range(int(q.get_slice("=", 1))).map(func(_i): return {})}
+			g.Yard.Burrow.lot["boxes"][w[1]] = bx
+		"lcart": g.Yard.Burrow.Gears.Rails.carts.append(g.Yard.Burrow.Gears.Rails.make(w[1], 0).merged({"cargo": str_to_var(w[2]) if w.size() > 2 else []}, true))      # вагонетка на рельс, можно с грузом
+		"lgo":       # lgo вид [dx,dy] — встать у такой детали логова
+			for k in g.Yard.Burrow.lot["blocks"]:
+				if g.Yard.Burrow.lot["blocks"][k][0] == w[1]:
+					g.den.pos = g.Yard.Burrow.foot(g.Yard.Burrow.cell(k)) + (_v(w[2]) if w.size() > 2 else Vector2(0, 30))
+					break
+		"lay": log.append(g.pause.Bench.lay(g, w[1]))      # lay рецепт — разложить по клеткам, дальше щелчок мышью
+		"pump":      # качать меха, как качает игрок, пока плавка не кончится
+			for k in 900:
+				var S = g.Yard.Smelt
+				if not S.on(): break
+				var b: Vector2 = S.band()
+				var go: bool = S.job["pour"] < 0.0 and S.job["heat"] < (b.x + b.y) * 0.5 - 0.05 and k % 12 == 0
+				if go: _press("E", true)
+				await _tick(not quiet)
+				await _tick(not quiet)
+				if go: _press("E", false)
 		"den": g.den.pos = _v(w[1])       # где вор стоит в логове
 		"set":
 			g.hero.set(w[1], str_to_var(w[2]))

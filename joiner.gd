@@ -1,9 +1,9 @@
 extends RefCounted
 # Верстак в логове: из дерева, глины, камня, железа и шерсти делают всё для дома и дела (окно и мышь в bench.gd).
 # Другого пути к вещам для дома нет: только верстак или кража. Готовое ложится в сумку (hoard.gd), инструменты и оружие сразу при воре.
-# Монет верстак не просит. Чертежи: w дерево, i железо, s камень, k глина, b кирпич, j шерсть.
-const LETTER := {"i": "iron", "w": "wood", "s": "stone", "k": "clay", "b": "brick", "j": "jun"}
-const GOODS := ["iron", "wood", "stone", "clay", "brick", "jun"]
+# Монет верстак не просит. Чертежи: w дерево, i железо, s камень, k глина, b кирпич, j шерсть, c медь. Третье число — сколько штук выходит.
+const LETTER := {"i": "iron", "w": "wood", "s": "stone", "k": "clay", "b": "brick", "j": "jun", "c": "copper"}
+const GOODS := ["iron", "wood", "stone", "clay", "brick", "jun", "copper"]
 const HOUSE := [
 	["sunduk", ["www", "wiw", "www"]], ["chest_blue", ["www", "wkw", "www"]], ["chest_iron", ["iwi", "w.w", "iwi"]], ["cupboard", ["www", "www", "www"]],
 	["door", ["ww.", "ww.", "ww."]], ["lamp", [".i.", ".w.", ".w."]], ["lantern", [".i.", ".k.", ".w."]], ["wall_lamp", ["i..", "ik.", "..."]], ["brazier", ["i.i", ".i.", "i.i"]],
@@ -16,12 +16,12 @@ const HOUSE := [
 	["yaxchal", [".k.", "kbk", "bbb"]], ["sushila", ["www", ".w.", "w.w"]], ["sandal", [".j.", "www", "wkw"]], ["kigiz", ["jjj", "jjj", "jjj"]],
 	["workbench", ["www", "wsw", "w.w"]], ["stone", [".s.", "sss", "sss"]], ["gifts", ["www", "...", "w.w"]], ["chess", ["ksk", "www", "w.w"]], ["beshik", ["w.w", "wjw", "www"]],
 	["divan_blue", ["j.j", "jsj", "www"]], ["kurpacha_blue", ["jj.", "ss.", "jj."]], ["dastarkhan", ["jjj", "w.w", "..."]],
-	["brass", [".i.", ".i.", "kik"]], ["candles", ["k.k", "i.i", ".i."]], ["plant", [".w.", "k.k", "kkk"]], ["vase_blue", ["w.w", "k.k", ".k."]], ["lemon", [".w.", "www", "kkk"]],
-	["dutar", ["..w", ".w.", "ww."]], ["samovar", ["i.i", "iii", "ibi"]], ["cage", ["wiw", "i.i", "www"]], ["fountain", ["s.s", ".s.", "sss"]],
+	["brass", [".c.", ".c.", "k.k"]], ["candles", ["k.k", "i.i", ".i."]], ["plant", [".w.", "k.k", "kkk"]], ["vase_blue", ["w.w", "k.k", ".k."]], ["lemon", [".w.", "www", "kkk"]],
+	["dutar", ["..w", ".w.", "ww."]], ["samovar", ["c.c", "ccc", ".b."]], ["cage", ["wiw", "i.i", "www"]], ["fountain", ["s.s", ".s.", "sss"]],
 	["suz_red", ["jjj", "jkj", "..."]], ["suz_blue", ["jjj", "jsj", "..."]], ["plates", ["k.k", ".k.", "k.k"]], ["shield", ["iwi", ".i.", "i.i"]], ["mask", ["w.w", "www", ".w."]], ["shelf_tools", ["i.i", "www", "..."]],
 	["kovyor", ["jjj", "kkk", "jjj"]], ["rug_medal", ["kjk", "jjj", "kjk"]], ["rug_blue", ["sjs", "jjj", "sjs"]], ["rug_green", ["wjw", "jjj", "wjw"]], ["rug_guls", ["jkj", "kjk", "jkj"]],
 	["rug_suzani", ["jwj", "kjk", "jwj"]], ["rug_stripes", ["jjj", "kkk", "..."]], ["path_red", ["jk.", "jk.", "jk."]],
-	["kazan", ["i.i", "kkk", "k.k"]], ["tandir", ["bkb", "k.k", "kkk"]], ["horn", ["bbb", "bsb", "sbs"]], ["anvil", ["iii", ".i.", "www"]],
+	["kazan", ["i.i", "kkk", "k.k"]], ["tandir", ["bkb", "k.k", "kkk"]], ["lotok", ["w.w", "www", "..."]], ["horn", ["bbb", "bsb", "sbs"]], ["anvil", ["iii", ".i.", "www"]],
 ]
 
 
@@ -29,10 +29,11 @@ const HOUSE := [
 const GEARS := [
 	["shaft", [".w.", ".i.", "..."]], ["belt", ["...", "www", "..i"]], ["crank", [".w.", "wi.", ".w."]], ["gearbox", ["wi.", ".iw", "..."]],
 	["waterwheel", ["www", "wiw", "wiw"]], ["windshaft", ["w.w", "wiw", "wiw"]], ["saw", [".i.", "iwi", "w.w"]], ["poplar", [".w.", "kwk", "..."]],
-	["drill", ["iii", "wiw", ".i."]], ["press", ["iii", ".i.", "sss"]], ["bunker", ["w.w", "w.w", ".w."]], ["loader", ["ii.", ".iw", "www"]], ["sorter", ["wiw", "i.i", "wiw"]], ["unloader", ["ii.", ".w.", "www"]], ["boiler", ["bbb", "bib", "bib"]],
-	["pipe", ["k..", "k..", "k.."]], ["dynamo", ["iii", "iwi", "..w"]], ["bulb", [".k.", ".i.", ".i."]], ["heater", ["iii", "s.s", "..."]],
+	["drill", ["iii", "wiw", ".i."]], ["press", ["iii", ".i.", "sss"]], ["bunker", ["w.w", "w.w", ".w."]], ["vat", ["w.w", "w.w", "wi."]], ["fan", ["iwi", ".w.", ".wi"]], ["furnace", ["b.b", "b.b", "sbb"]], ["engine", ["icc", "ici", "bbb"]], ["loader", ["ii.", ".iw", "www"]], ["sorter", ["wiw", "i.i", "wiw"]], ["unloader", ["ii.", ".w.", "www"]], ["rail", ["...", "wiw", "..."], 4], ["cart", ["w.w", "w.w", "iii"]], ["stop", [".i.", "w.w", "..."]], ["winch", ["wiw", ".w.", ".i."]], ["cauldron", ["iki", "ibi", "bbb"]], ["mixer", ["ww.", "wi.", ".i."]],
+	["boiler", ["bbb", "bib", "bib"]],
+	["pipe", ["k..", "k..", "k.."]], ["dynamo", ["ici", "iwc", "..w"]], ["bulb", [".k.", ".i.", ".i."]], ["heater", ["iii", "s.s", "..."]],
 	["pump", [".i.", "wiw", ".w."]], ["grindstone", ["sss", "sws", "w.w"]], ["mill", ["sss", ".w.", "sss"]], ["feeder", ["w.w", "wiw", ".w."]], ["lift", ["wiw", "w.w", "iwi"]], ["siren", [".w.", "iii", ".i."]],
-	["jar", [".i.", "k.k", "kkk"]], ["spire", [".i.", ".i.", ".i."]], ["wire", ["i..", "...", "..."]],
+	["jar", [".i.", "k.k", "kkk"]], ["spire", [".c.", ".c.", ".c."]], ["wire", ["c..", "...", "..."], 3],
 ]
 
 
@@ -61,7 +62,7 @@ static func recipes(g) -> Array:
 		var many: int = g.Yard.stock(g, q[0])
 		var name_: String = String(d["name"]).get_slice(":", 0).trim_suffix(" для вещей")
 		var use_: String = String(d["name"]).get_slice(":", 1).strip_edges() if ":" in String(d["name"]) else "Для дома"
-		out.append({"key": "b:" + q[0], "name": name_, "plan": _cells(q[1]), "n": 1, "tip": use_.substr(0, 1).to_upper() + use_.substr(1) + (". Есть: %d" % many if many > 0 else ""), "block": q[0]})
+		out.append({"key": "b:" + q[0], "name": name_, "plan": _cells(q[1]), "n": q[2] if q.size() > 2 else 1, "tip": use_.substr(0, 1).to_upper() + use_.substr(1) + (". Есть: %d" % many if many > 0 else ""), "block": q[0]})
 	for r in g.Tiers.todo(g):
 		if r["id"].begins_with("wood_") or r["id"].begins_with("stone_"):
 			out.append({"key": r["id"], "name": g.WEAPONS[r["id"]]["name"], "plan": _cells(r["plan"]), "n": 1, "tip": r["tip"].substr(0, 1).to_upper() + r["tip"].substr(1), "raw": r})
@@ -97,7 +98,8 @@ static func make(g, r: Dictionary) -> String:
 		word = g.Tiers.made(g, r["raw"]["id"])
 	elif r.has("block"):
 		var id: String = r["block"]
-		g.Pouch.Hoard.add(g, id)
+		for i in int(r["n"]):
+			g.Pouch.Hoard.add(g, id)
 		g.Yard.show(id)
 		word = g.Opt.say(("%s в сумке. Нажми B и поставь или возьми в сумке правой кнопкой." if g.Pouch.Hoard.is_thing(id) else "%s готова. Нажми B и поставь.") % r["name"], false)
 	else:

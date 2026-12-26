@@ -7,15 +7,20 @@ const B := preload("res://blocks.gd")
 const Way := preload("res://way.gd")
 const TAB := Rect2(898, 74, 152, 30)            # кнопка в шапке карты
 const TOP := 172.0
-const ROW := 34.0
+const ROW := 25.2
+const SHORT := {"ore": "Руда", "ore_cu": "Руда меди", "coal": "Уголь"}      # столбик узкий
 # что: зачем. Где — у материала в estate.gd, у урожая здесь
-const RES := ["wood", "clay", "brick", "stone", "iron"]
+const RES := ["wood", "clay", "brick", "stone", "ore", "iron", "ore_cu", "copper", "coal"]
 const WHY := {
 	"wood": "Стройки и оружие на верстаке",
 	"clay": "Огород и дом работника. В печи станет кирпичом",
 	"brick": "Большая лавка и торговый дом",
 	"stone": "Хауз, склад, оружие на верстаке",
-	"iron": "Оружие и закалка на верстаке",
+	"iron": "Оружие, броня, закалка, механизмы",
+	"ore": "Два куска на слиток, мытой руды один",
+	"ore_cu": "Плавят в медь, как железную",
+	"copper": "Провода, динамо, шпиль, самовар",
+	"coal": "Один уголь плавит три слитка",
 	"sabzi": "Плов и шурпа. Корзина в лавке",
 	"piyoz": "Все блюда на кухне. Корзина в лавке",
 	"qovun": "Сытость и вода. Корзина в лавке",
@@ -27,7 +32,7 @@ const WHY := {
 	"uzum": "Перекус. Корзина в лавке",
 	"un": "Самса, манты и лагман",
 	"meva": "Сытость и вода. Корзины в лавке, из дерева доски"}
-const PLACE := {"wood": "Тополя в махалле", "clay": "Берег, мастера", "brick": "Печь, мастера", "stone": "Старое кладбище", "iron": "Подземелье",
+const PLACE := {"wood": "Тополя в махалле", "clay": "Берег, мастера", "brick": "Печь, мастера", "stone": "Старое кладбище", "iron": "Горн дома, из руды", "ore": "Подземелье, жилы", "ore_cu": "Подземелье, реже", "copper": "Горн дома, из руды", "coal": "Горн дома, из дерева",
 	"sabzi": "Грядка или Базар", "piyoz": "Грядка или Базар", "poliz": "Грядка", "chorva": "Хлев", "uzum": "Своя лоза", "un": "Своё поле или Базар", "meva": "Город и свой сад"}
 const NAME := {"sabzi": "Морковь", "piyoz": "Лук", "poliz": "Бахча", "chorva": "Скотина", "uzum": "Виноград", "un": "Мука", "meva": "Фрукты"}
 const PIC := {"sabzi": "sabzi", "piyoz": "piyoz", "poliz": "b_tarvuz", "chorva": "b_tuxum", "uzum": "grapes", "meva": "b_olma"}
@@ -135,7 +140,7 @@ static func home(g) -> Vector2:
 static func nearest(g, r: String) -> Vector2:
 	var E = g.Yard.Estate
 	var back: Vector2 = (Way.off(E.FROM[r][1]) + E.FROM[r][2]) * TS
-	if g.town == null or r == "iron":
+	if g.town == null or r in ["iron", "ore", "ore_cu", "copper"]:
 		return back
 	var old: Array = _near.get(r, [])
 	if not old.is_empty() and old[2] == g.town and absf(g.time - old[1]) < 0.7:
@@ -161,6 +166,8 @@ static func wait(g, p: Dictionary) -> int:
 
 # куда вести за этой строкой: {name, at}
 static func target(g, id: String) -> Dictionary:
+	if id == "coal":
+		id = "wood"
 	if id in RES:
 		return {"name": g.Yard.Estate.FROM[id][3], "at": nearest(g, id)}
 	if id == "meva":
@@ -353,9 +360,9 @@ static func draw(g, c: CanvasItem) -> void:
 		c.draw_rect(r, Color(0.35, 0.2, 0.1, 0.22 if i == _hot else (0.09 if i % 2 == 0 else 0.04)))
 		if i == RES.size():
 			c.draw_line(r.position - Vector2(0, 2), Vector2(r.end.x, r.position.y - 2), dim, 2.0)
-		pic(c, id, r.position + Vector2(18, 15))
-		var y := r.position.y + 20.0
-		c.draw_string(f, Vector2(272, y), title(id), HORIZONTAL_ALIGNMENT_LEFT, -1, 17, Color("5a2a20"))
+		pic(c, id, r.position + Vector2(18, 12))
+		var y := r.position.y + 18.0
+		c.draw_string(f, Vector2(272, y), SHORT.get(id, title(id)), HORIZONTAL_ALIGNMENT_LEFT, -1, 17, Color("5a2a20"))
 		c.draw_string(f, Vector2(388, y), str(n), HORIZONTAL_ALIGNMENT_LEFT, -1, 17, Color("2f6a4a") if n > 0 else Color("a8352f"))
 		var from: String = PLACE[id]
 		if BUILD.has(id) and not g.INGREDIENTS.has(id) and not built(g, BUILD[id]):

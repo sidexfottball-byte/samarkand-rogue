@@ -209,7 +209,7 @@ static func smith(g, line := "") -> Dictionary:
 			it = {"t": "Закалить даром: %s" % nm.to_lower(), "sub": "за расписки", "act": func(): return _temper(g, w, 0, 0)}
 			iron = 0
 		if _steel(g) < iron:
-			it["off"] = "Железа мало: нужно %d, у тебя %d. Его дают переплавка чужого оружия, Салим и рудные жилы." % [iron, _steel(g)]
+			it["off"] = "Железа мало: нужно %d, у тебя %d. Расплавь в горне руду или чужое оружие, есть и у Салима." % [iron, _steel(g)]
 		opts.append(it)
 	if list.size() + g.Talents.suits(g).size() > 1:
 		opts.append({"t": "Выбрать другую вещь", "act": func(): return Hone.choose(g, _show.bind(g), smith.bind(g))})

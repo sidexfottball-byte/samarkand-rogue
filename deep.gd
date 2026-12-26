@@ -74,7 +74,7 @@ func _keep(g) -> void:
 	var h = g.hero
 	for i in h.inv.size():
 		h.inv[i]["took"] = i + 1
-	run.merge({"eaten": [], "coins": h.coins, "bag": h.bag.duplicate(true), "inv": h.inv.duplicate(true), "weapon": h.weapon, "iron": g.smithy.bag, "runes": g.runes.copy()}, true)
+	run.merge({"eaten": [], "coins": h.coins, "bag": h.bag.duplicate(true), "inv": h.inv.duplicate(true), "weapon": h.weapon, "iron": g.smithy.bag, "ore": g.Yard.Ore.ALL.map(func(r): return int(g.Yard.bag.get(r, 0))), "runes": g.runes.copy()}, true)
 
 
 # привал между ярусами: gifts — сколько черт и навыков он даёт
@@ -597,6 +597,8 @@ func fail(g) -> void:
 	if h.weapon != null and int(h.weapon["dur"]) <= 0:
 		h.weapon = null      # сломалось об чудище: сломанным и осталось
 	g.smithy.bag = run["iron"]
+	for i in g.Yard.Ore.ALL.size():
+		g.Pouch._carry(g, g.Yard.Ore.ALL[i], int(run["ore"][i]))
 	g.runes.put_back(g, run["runes"])
 	var from: int = floor_n - 1
 	leave(g)

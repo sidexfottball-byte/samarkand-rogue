@@ -211,6 +211,8 @@ static func kept(c: Vector2i) -> bool:
 
 static func fits(g, q: Array) -> bool:
 	var c: Vector2i = q[1]
+	if q[0] == "cart":
+		return Gears.Rails.can_put(c)
 	if not q[2] and B.LIST[q[0]].has("hang"):
 		return Furnish.hang_ok(c) and not lot["blocks"].has(key(c))
 	if not open(c):

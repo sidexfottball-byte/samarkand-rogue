@@ -34,7 +34,7 @@ const GIVE := 2                         # корзин со своего дер�
 const REACH := 78.0
 const SWING := 0.46
 const HIT_AT := 0.24
-const TOOL := {"clay": "spade", "rock": "pick", "ore": "pick"}
+const TOOL := {"clay": "spade", "rock": "pick", "ore": "pick", "ore_cu": "pick"}
 
 static var st := {"sap": {}, "seed": {}, "cut": {}, "got": {}}
 static var choice := ""                 # что сажаем

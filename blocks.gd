@@ -29,7 +29,7 @@ const BASE := {
 	"stable": {"name": "Стойло для осла или коня", "cost": {"wood": 4}, "hp": 2, "low": true},
 	"cellar": {"name": "Погреб: ход в логово", "cost": {"stone": 4, "wood": 2}, "hp": 9, "low": true, "one": true},
 	# хозяйство: действия и живое поверх картинки в stead.gd
-	"horn": {"name": "Горн: переплавить чужое оружие", "cost": {"brick": 6, "stone": 3}, "hp": 5, "solid": true, "low": true},
+	"horn": {"name": "Горн: плавить руду и чужое оружие", "cost": {"brick": 6, "stone": 3}, "hp": 5, "solid": true, "low": true},
 	"anvil": {"name": "Наковальня: ковать и закалять", "cost": {"iron": 3, "wood": 2}, "hp": 6, "solid": true, "low": true},
 	"kazan": {"name": "Казан: плов, шурпа, лагман, манты", "cost": {"clay": 4, "iron": 2, "coins": 25}, "hp": 3, "solid": true, "low": true, "furn": true},
 	"tandir": {"name": "Тандыр: самса и шашлык", "cost": {"clay": 6, "brick": 2}, "hp": 3, "solid": true, "low": true},
@@ -93,8 +93,10 @@ const KITS := {
 	"byre": {"name": "Хлев 9 на 7", "w": 9, "h": 7, "wall": "fence", "gap": [4], "windows": [], "more": [["byre", 4, 1]]},
 	"hands": {"name": "Дом работника: поливает и собирает урожай, 5 монет в день", "w": 5, "h": 4, "wall": "clay_wall", "door": 2, "windows": [], "floor": "planks", "more": [["cot", 1, 1]]},
 }
-const RES := {"wood": "дерево", "clay": "глина", "brick": "кирпич", "stone": "камень", "iron": "железо", "coins": "монеты"}
-const TINT := {"wood": Color("b98048"), "clay": Color("c98a5a"), "brick": Color("d88850"), "stone": Color("a8b0bc"), "iron": Color("c8d4e4"), "coins": Color("f4d03f")}
+const RES := {"wood": "дерево", "clay": "глина", "brick": "кирпич", "stone": "камень", "iron": "железо", "coins": "монеты",
+	"ore": "железная руда", "grit": "дроблёная руда", "pure": "чистая руда", "ore_cu": "медная руда", "grit_cu": "дроблёная медная руда", "pure_cu": "чистая медная руда", "copper": "медь", "coal": "древесный уголь"}
+const TINT := {"wood": Color("b98048"), "clay": Color("c98a5a"), "brick": Color("d88850"), "stone": Color("a8b0bc"), "iron": Color("c8d4e4"), "coins": Color("f4d03f"),
+	"ore": Color("b8643c"), "grit": Color("a05a40"), "pure": Color("6c6474"), "ore_cu": Color("4fa88a"), "grit_cu": Color("5a9a80"), "pure_cu": Color("3f7f78"), "copper": Color("e08a50"), "coal": Color("4a4450")}
 
 static var cache := {}
 
@@ -638,17 +640,14 @@ static func _thing(kind: String) -> Image:
 					F.box(i, q[0] + 1, q[1], q[2] - 2, q[3] - 2, F.tone(grey, 0.02))
 					F.box(i, q[0] + 1, q[1], q[2] - 3, 1, F.tone(grey, 0.26))
 			return i
-		"rock", "ore":
+		"rock", "ore", "ore_cu":
 			var i := F.blank(38, 32)
 			for q in [[13, 20, 11, 10], [26, 22, 9, 8], [19, 13, 9, 9]]:
 				F.ell(i, q[0], q[1], q[2], q[3], F.tone(STONE, -0.18))
 				F.ell(i, q[0] - 1, q[1] - 2, q[2] - 2, q[3] - 3, F.tone(STONE, 0.04))
 				F.ell(i, q[0] - 3, q[1] - 4, q[2] * 0.4, q[3] * 0.3, F.tone(STONE, 0.22))
-			if kind == "ore":
-				for k in 6:
-					var at := Vector2(9 + F.h(k, 1, 9) * 20, 9 + F.h(k, 6, 9) * 16)
-					F.box(i, int(at.x), int(at.y), 4, 2, Color("b4562c"))
-					F.box(i, int(at.x), int(at.y), 2, 1, Color("ffb070"))
+			if kind != "rock":
+				preload("res://ore.gd").specks(i, kind == "ore_cu")
 			return i
 		"gravel":
 			var i := F.blank(30, 14)

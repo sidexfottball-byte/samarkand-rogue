@@ -6,7 +6,7 @@ const Pix := preload("res://pix.gd")
 const Pets := preload("res://pets.gd")
 const Masonry := preload("res://masonry.gd")
 const Art := preload("res://stead_art.gd")
-const KINDS := ["workbench", "yaxchal", "sushila", "tub", "horn", "anvil", "kazan", "tandir", "larder", "bed", "trough", "trophy", "rack", "armor", "mirror", "master", "stone", "jug", "gifts", "tahta", "dastarkhan", "sunduk", "cupboard", "chest_blue", "chest_iron"]
+const KINDS := ["workbench", "yaxchal", "sushila", "tub", "lotok", "horn", "anvil", "kazan", "tandir", "larder", "bed", "trough", "trophy", "rack", "armor", "mirror", "master", "stone", "jug", "gifts", "tahta", "dastarkhan", "sunduk", "cupboard", "chest_blue", "chest_iron"]
 # эти детали рисует не blocks.gd: у них своя живая картинка
 const OWN := ["bed", "mirror", "stone", "jug", "gifts", "tahta", "kovyor", "dastarkhan", "sunduk", "divan", "divan_blue", "plant", "lantern", "cushion", "urn", "arable", "vine", "water", "cot", "orch", "byre"]
 const REACH := 78.0
@@ -134,6 +134,8 @@ static func objects(g, lot: Dictionary) -> Array:
 				out.append(g.Cellar.rack(g, at))
 			"tub":
 				out.append(g.Tub.object(g, at))
+			"lotok":
+				out.append(Y(g).Smelt.pan(g, at))
 			"anvil":
 				out.append(g.smithy.anvil(g, at))
 			"horn":
@@ -268,12 +270,12 @@ static func lot_here(g) -> Dictionary:
 
 
 static func busy(g) -> bool:
-	return not g.den.cook.is_empty() or not g.smithy.work.is_empty()
+	return not g.den.cook.is_empty() or not g.smithy.work.is_empty() or Y(g).Smelt.on()
 
 
 # наковальня или казан, у которых работаем, ещё целы
 static func standing(g, lot: Dictionary) -> bool:
-	return lot["blocks"].keys().any(func(k): return lot["blocks"][k][0] in ["anvil", "kazan", "tandir"] and Y(g).whole(lot, k) and Y(g).foot(g, Y(g).cell(k)).distance_to(spot) < 30.0)
+	return lot["blocks"].keys().any(func(k): return lot["blocks"][k][0] in ["anvil", "horn", "lotok", "kazan", "tandir"] and Y(g).whole(lot, k) and Y(g).foot(g, Y(g).cell(k)).distance_to(spot) < 30.0)
 
 
 # для подсказки и клавиши E: что ближе всего. Пусто — пусть решает игра
@@ -305,7 +307,9 @@ static func input(g, dt: float) -> void:
 		if g.hero.roll_t > 0.0 or g.hero.pos.distance_to(spot) > 90.0 or not lot.is_empty() and not standing(g, lot):
 			stop(g)
 			return
-		if not den.cook.is_empty():
+		if Y(g).Smelt.on():
+			Y(g).Smelt.update(g, dt)
+		elif not den.cook.is_empty():
 			den._tick_cook(g, dt)
 		else:
 			g.smithy.update(g, dt)
@@ -335,6 +339,8 @@ static func input(g, dt: float) -> void:
 
 # вор у наковальни или у казана. Молот поднимается, пока сжимается кольцо, и падает с ударом
 static func pose(g) -> Array:
+	if Y(g).Smelt.on():
+		return Y(g).Smelt.pose(g)
 	if not g.smithy.work.is_empty():
 		var hit := float(g.smithy.work["flash"]) / 0.16
 		if hit > 0.0:
@@ -345,7 +351,9 @@ static func pose(g) -> Array:
 
 static func tool(g, c: CanvasItem, hand: Vector2) -> void:
 	var side := 1.0 if cos(g.hero.face) >= 0.0 else -1.0
-	if not g.smithy.work.is_empty():
+	if Y(g).Smelt.on():
+		Y(g).Smelt.tool(g, c, hand)
+	elif not g.smithy.work.is_empty():
 		var hit := float(g.smithy.work["flash"]) / 0.16
 		var up := clampf((90.0 - float(g.smithy.work["ring"])) / (90.0 - g.smithy.RING), 0.0, 1.0)
 		Art.hammer(c, hand, lerpf(0.5, -0.2, hit) if hit > 0.0 else lerpf(0.2, -2.1, smoothstep(0.0, 0.8, up)), side)
@@ -372,6 +380,7 @@ static func stand(g, at: Vector2) -> void:
 static func stop(g) -> void:
 	g.den.cook = {}
 	g.smithy.work = {}
+	Y(g).Smelt.job = {}
 
 
 # ближайшая вещь; прилавок или погреб, если они ближе, важнее
@@ -541,7 +550,9 @@ static func _draw_beast(g, c: CanvasItem, lot: Dictionary, k: String, i: int, p:
 # поверх крыш: кольцо ковки, полоска готовки, подсказка, слова
 static func draw_high(g, c: CanvasItem) -> void:
 	var den = g.den
-	if not g.smithy.work.is_empty():
+	if Y(g).Smelt.on():
+		Y(g).Smelt.draw(g, c)
+	elif not g.smithy.work.is_empty():
 		g.smithy.draw_work(g, c, g.smithy.at + Vector2(0, 14))
 	elif not den.cook.is_empty():
 		den.draw_cook(g, c)

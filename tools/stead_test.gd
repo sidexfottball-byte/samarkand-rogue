@@ -97,6 +97,7 @@ static func run(g) -> String:
 	press.call("interact")
 	B.lay(g, "j:0")
 	B.take(g)
+	Y.Smelt.finish(g)
 	g.pause.open = ""
 	ok.call("переплавил", g.smithy.iron == iron + 1 and h.inv.is_empty())
 	# ---- кухня

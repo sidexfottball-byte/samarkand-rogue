@@ -1,5 +1,5 @@
 extends RefCounted
-# Материал и стройки. Тополя в кишлаке, глина у реки, обжиг кирпича у мастеров, камень и железо под кладбищем.
+# Материал и стройки. Тополя в кишлаке, глина у реки, обжиг кирпича у мастеров, камень и руда под кладбищем.
 # В каждом месте строят два дома: у прораба можно подработать, доски и кирпич можно стянуть, но увидят — стража не простит.
 # Ночью разбойники ломятся в чужие дома: прогонишь — квартал запомнит. Не успел — дом стоит в пробоинах два-три дня, пока его чинят.
 const TS := 48.0
@@ -20,7 +20,8 @@ const KIND := {
 	"poplar": {"label": "Рубить тополь", "res": "wood", "n": 4, "hits": 3, "sound": "stick", "back": 2, "noise": 4.0, "col": 13.0, "left": "stump"},
 	"clay": {"label": "Копать глину", "res": "clay", "n": 5, "hits": 2, "sound": "thud", "back": 1, "noise": 2.0, "col": 0.0, "left": "dug"},
 	"rock": {"label": "Колоть камень", "res": "stone", "n": 4, "hits": 4, "sound": "stone_hit", "back": 3, "noise": 5.0, "col": 18.0, "left": "gravel"},
-	"ore": {"label": "Выбить железо", "res": "iron", "n": 1, "hits": 5, "sound": "anvil", "back": 3, "noise": 5.0, "col": 18.0, "left": "gravel"}}
+	"ore_cu": {"label": "Бить жилу", "res": "ore_cu", "n": 2, "hits": 5, "sound": "anvil", "back": 3, "noise": 5.0, "col": 18.0, "left": "gravel"},
+	"ore": {"label": "Бить жилу", "res": "ore", "n": 2, "hits": 5, "sound": "anvil", "back": 3, "noise": 5.0, "col": 18.0, "left": "gravel"}}
 const STEPS := 12                   # столько дней строят дом
 const HEAL := 3                     # за столько чинят
 const PAY := 12
@@ -162,7 +163,10 @@ static func deep(g, box: Rect2i, floor_n: int, n: int) -> void:
 	for k in 2:
 		var at := Vector2(box.position.x + r.randf_range(1.6, 3.0) if k == 0 else box.end.x - r.randf_range(1.6, 3.0), box.position.y + r.randf_range(2.0, 3.4))
 		if g._prop_pen(at * TS, 24.0) <= 0.0 and not g.enemies.any(func(e): return e.pos.distance_to(at * TS) < 60.0):
-			node(g, "ore" if r.randf() < 0.42 else "rock", at.x, at.y)
+			var what := "ore" if r.randf() < 0.42 else "rock"
+			if what == "ore" and hash(Vector3i(floor_n * 31 + g.deep.made, n, k)) % 4 == 0:
+				what = "ore_cu"      # каждая четвёртая жила медная
+			node(g, what, at.x, at.y)
 
 
 # ---------- стройки и разбитые дома: какие двери ----------
@@ -539,7 +543,7 @@ static func draw_over(g, c: CanvasItem) -> void:
 
 # ---------- скупщик в логове: продаёт материал, отмычки и наводки, сам больше не покупает ----------
 
-const WARES := [["wood", 5, 14, "5 досок"], ["clay", 5, 9, "5 корзин глины"], ["brick", 5, 18, "5 кирпичей"], ["stone", 5, 22, "5 камней"], ["iron", 2, 26, "2 слитка железа"], ["pick", 3, 30, "3 отмычки"], ["tip", 1, 25, "наводку на богатый дом"]]
+const WARES := [["wood", 5, 14, "5 досок"], ["clay", 5, 9, "5 корзин глины"], ["brick", 5, 18, "5 кирпичей"], ["stone", 5, 22, "5 камней"], ["iron", 2, 26, "2 слитка железа"], ["copper", 2, 30, "2 слитка меди"], ["pick", 3, 30, "3 отмычки"], ["tip", 1, 25, "наводку на богатый дом"]]
 static var ware := 0
 
 

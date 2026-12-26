@@ -29,7 +29,8 @@ static func run(g) -> String:
 	g.hero.inv.append({"k": "weapon", "id": "spear", "dur": 5, "max": 12, "src": ""})
 	g.hero.weapon = {"id": "mace", "dur": 5, "max": 10, "src": ""}
 	g.Yard.res = {"wood": 20, "clay": 0, "brick": 0, "stone": 20}      # рукоять и точило: со склада двора
-	_ok("melt", make.call("melt", "j:0") and make.call("melt", "j:-2") and S.iron == 2 and g.hero.weapon == null and g.hero.inv.is_empty(), S.iron)
+	var hot = g.Yard.Smelt
+	_ok("melt", make.call("melt", "j:0") and hot.finish(g) and make.call("melt", "j:-2") and hot.finish(g) and S.iron == 2 and g.hero.weapon == null and g.hero.inv.is_empty(), S.iron)
 	# ковка: четыре удара вовремя
 	_ok("start", make.call("anvil", "my_pchak") and S.work["id"] == "my_pchak")
 	g.inp["move"] = Vector2.ZERO

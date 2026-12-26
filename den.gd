@@ -61,6 +61,7 @@ func enter() -> void:
 	pops = []
 	used = false
 	cook = {}
+	load("res://smelt.gd").job = {}
 	crawl = CRAWL
 	leaving = -1.0
 	view = _look()
@@ -141,6 +142,7 @@ func objects(g) -> Array:
 			out.append(beast(g, i, PETS_AT[i] + stroll(g, i, 14.0)))
 	out.append_array(g.Stead.objects(g, Burrow.lot))
 	out.append_array(Burrow.Rooms.doors(g))
+	out.append_array(Burrow.Gears.Rails.objects(g))
 	if g.net.den.on(g):
 		g.net.den.objects(g, out)
 	return out
@@ -444,7 +446,7 @@ func use(g, o: Dictionary, alt: bool = false) -> void:
 	if g.Stead.busy(g):
 		# встал к печи или к наковальне: лицом к ней и не в стену
 		g.Stead.spot = o["pos"]
-		pos = Burrow.beside(o["pos"], was) if not g.smithy.work.is_empty() else was
+		pos = Burrow.beside(o["pos"], was) if not g.smithy.work.is_empty() or g.Yard.Smelt.on() else was
 		face = pos.direction_to(o["pos"])
 	if g.mode != "lair":
 		return
@@ -486,12 +488,15 @@ func update(g, dt: float) -> void:
 	if crawl > 0.0:
 		return
 	if g.Stead.busy(g):
-		if not cook.is_empty():
+		if g.Yard.Smelt.on():
+			g.Yard.Smelt.update(g, dt)
+		elif not cook.is_empty():
 			_tick_cook(g, dt)
 		else:
 			g.smithy.update(g, dt)
 		return
 	var list := objects(g)
+	Burrow.Gears.Rails.folk = list.filter(func(o): return o["kind"] == "animal").map(func(o): return o["pos"])
 	motion = g.inp["move"].limit_length(1.0)
 	if g.Tub.tick(g, dt) or g.Cosy.tick(g, dt):
 		motion = Vector2.ZERO
@@ -561,6 +566,8 @@ func draw(g, c) -> void:
 			_draw_me(g, c)
 		elif o["kind"] == "arch":
 			Burrow.Rooms.Art.arch(c, o["pos"])
+		elif o["kind"] == "cart":
+			Burrow.Gears.Rails.draw(g, c, o["cart"])
 		elif o["kind"] == "block":
 			g.Yard._draw_block(g, c, o)
 		else:
@@ -568,7 +575,9 @@ func draw(g, c) -> void:
 	Burrow.draw_over(c)
 	if g.Yard.building:
 		g.Yard._draw_ghost(g, c, Burrow.lot)
-	if not g.smithy.work.is_empty():
+	if g.Yard.Smelt.on():
+		g.Yard.Smelt.draw(g, c)
+	elif not g.smithy.work.is_empty():
 		g.smithy.draw_work(g, c, g.smithy.at + Vector2(0, 14))
 	elif not cook.is_empty():
 		draw_cook(g, c)

@@ -17,6 +17,7 @@ const LIST := {
 	"sushila": {"name": "Сушильня: фрукты и рыба впрок", "cost": {"wood": 4}, "hp": 2, "solid": true, "one": true},
 	"sandal": {"name": "Сандал: столик с жаром, греет комнату", "cost": {"wood": 3, "clay": 1, "coins": 15}, "hp": 2, "solid": true, "low": true, "light": true},
 	"kigiz": {"name": "Войлок на стену: держит тепло", "cost": {"coins": 20}, "hp": 1, "low": true, "hang": true},
+	"lotok": {"name": "Промывочный лоток: мыть руду", "cost": {"wood": 5}, "hp": 2, "solid": true, "low": true},
 	"tub": {"name": "Купель: мыться дома даром", "cost": {"wood": 6, "iron": 1}, "hp": 3, "solid": true, "low": true},
 	"cupboard": {"name": "Расписной шкаф для вещей", "cost": {"wood": 5, "coins": 25}, "hp": 3, "solid": true, "box": true},
 	"chest_blue": {"name": "Бирюзовый сундук для вещей", "cost": {"wood": 3, "coins": 20}, "hp": 3, "solid": true, "low": true, "box": true},
@@ -28,10 +29,10 @@ const LIST := {
 	"hum": {"name": "Большой хум", "cost": {"clay": 4}, "hp": 1, "solid": true, "low": true},
 	"lemon": {"name": "Лимон в кадке", "cost": {"wood": 2, "coins": 20}, "hp": 1, "solid": true},
 	"dutar": {"name": "Дутар на подставке", "cost": {"wood": 2, "coins": 25}, "hp": 1, "solid": true, "low": true},
-	"samovar": {"name": "Самовар", "cost": {"iron": 1, "coins": 25}, "hp": 2, "solid": true, "low": true},
+	"samovar": {"name": "Самовар", "cost": {"copper": 1, "coins": 25}, "hp": 2, "solid": true, "low": true},
 	"cage": {"name": "Перепёлка в клетке", "cost": {"wood": 1, "coins": 25}, "hp": 1, "solid": true},
 	"fountain": {"name": "Фонтан", "cost": {"stone": 6, "coins": 30}, "hp": 4, "solid": true, "low": true},
-	"brass": {"name": "Медный светильник", "cost": {"iron": 1, "coins": 15}, "hp": 1, "solid": true, "low": true, "light": true},
+	"brass": {"name": "Медный светильник", "cost": {"copper": 1, "coins": 15}, "hp": 1, "solid": true, "low": true, "light": true},
 	"brazier": {"name": "Жаровня", "cost": {"iron": 2}, "hp": 2, "solid": true, "low": true, "light": true},
 	"candles": {"name": "Подсвечник", "cost": {"coins": 18}, "hp": 1, "solid": true, "low": true, "light": true},
 	"shelf_tools": {"name": "Полка с инструментом", "cost": {"wood": 2, "iron": 1}, "hp": 1, "low": true, "hang": true},
@@ -57,7 +58,7 @@ const FLOORS := {
 	"mosaic": {"name": "Мозаика", "cost": {"brick": 1, "coins": 2}},
 }
 const CHESTS := ["sunduk", "cupboard", "chest_blue", "chest_iron", "yaxchal"]
-const TABS := [["Хозяйство", ["horn", "anvil", "workbench", "kazan", "tandir", "larder", "yaxchal", "sushila", "tub", "trough", "trophy"]],
+const TABS := [["Хозяйство", ["horn", "anvil", "lotok", "workbench", "kazan", "tandir", "larder", "yaxchal", "sushila", "tub", "trough", "trophy"]],
 	["Дом", ["rack", "armor", "mirror", "master", "stone", "jug", "gifts", "tahta", "kovyor", "dastarkhan", "sunduk"]],
 	["Мебель", ["divan", "divan_blue", "bench", "cushion", "kurpacha", "kurpacha_blue", "table_low", "table_long", "stool", "chess", "beshik"]],
 	["Полки", ["cupboard", "chest_blue", "chest_iron", "books", "dishes", "screen", "lantern", "lamp", "brass", "brazier", "candles"]],
@@ -319,6 +320,7 @@ static func drop(g, c: Vector2i) -> bool:
 			if u.lot.get(part, {}).has(carry):
 				u.lot[part][u.key(to)] = u.lot[part][carry]
 				u.lot[part].erase(carry)
+		u.Gears.Rails.moved(carry, u.key(to))
 		if u.Gears.st.has(carry):      # заряд, рост и направление едут вместе с вещью
 			u.Gears.st[u.key(to)] = u.Gears.st[carry]
 			u.Gears.st.erase(carry)

@@ -7,7 +7,7 @@ extends RefCounted
 # id стопки: "mat:wood", "sap:olma", "seed:olma", "crop:sabzi", "herb:olma", "raw:gosht"
 const Pix := preload("res://pix.gd")
 const Icons := preload("res://bench_art.gd")
-const MATS := ["wood", "clay", "brick", "stone", "iron"]
+const MATS := ["wood", "clay", "brick", "stone", "iron", "copper", "ore", "ore_cu", "grit", "grit_cu", "pure", "pure_cu", "coal"]
 const Hoard := preload("res://hoard.gd")
 const TRUNK := "@trunk"          # ящик сундучка логова в lot["boxes"]
 const STACK := 999

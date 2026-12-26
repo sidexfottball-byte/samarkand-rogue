@@ -169,6 +169,8 @@ static func rise(g) -> void:
 static func tick(g, dt: float) -> bool:
 	if not on():
 		return false
+	if seat["id"] == "cart":
+		return g.Yard.Burrow.Gears.Rails.ride_tick(g, dt)
 	seat["t"] += dt
 	g.Meals.tick_home(g, dt)
 	if g.inp.get("bite", false):
@@ -183,6 +185,8 @@ static func tick(g, dt: float) -> bool:
 
 
 static func draw(g, c: CanvasItem) -> void:
+	if seat["id"] == "cart":
+		return            # его рисует вагонетка (rails.gd)
 	var at: Vector2 = seat["at"]
 	var up: float = seat["high"]
 	var style: String = g._hero_style()

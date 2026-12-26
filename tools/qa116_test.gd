@@ -134,7 +134,7 @@ static func _goods() -> void:
 	var Y = g.Yard
 	# INV-04: железо занимает плечи, жила без места не тратится
 	h.pets = []
-	Y.bag = {"wood": Y.cap(g)}
+	Y.bag = {"wood": Y.cap(g), "ore": Y.cap(g)}
 	g.smithy.bag = Y.cap(g)
 	_ok("INV-04 полон", Y.grab(g, "iron", 1) == 0 and Y.grab(g, "wood", 1) == 0 and g.smithy.bag == Y.cap(g))
 	var ore := {"node": "ore", "hits": 1, "shake": 0.0, "pos": h.pos, "nid": "проба"}

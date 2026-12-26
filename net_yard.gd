@@ -214,7 +214,7 @@ func _ward(g, res) -> void:
 	if not res is Dictionary:
 		return
 	var r := {}
-	for k in ["wood", "clay", "brick", "stone", "iron"]:
+	for k in g.Pouch.MATS:
 		r[k] = clampi(int(res.get(k, 0)), 0, 9999)
 	g.Yard.wards[net.friend_name] = r
 

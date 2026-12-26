@@ -11,7 +11,8 @@ const WOOD := Color("9a5c38")
 const STONE := Color("8a8078")
 const BRICK := Color("a5613c")
 const CLAY := Color("c9925f")
-const RES := {"wood": Color("b87a48"), "stone": Color("a09a98"), "clay": Color("c88a5a"), "brick": Color("b8553c"), "iron": Color("9aa8bc")}
+const RES := {"wood": Color("b87a48"), "stone": Color("a09a98"), "clay": Color("c88a5a"), "brick": Color("b8553c"), "iron": Color("9aa8bc"),
+	"ore": Color("8a5a48"), "ore_cu": Color("4f8a74"), "grit": Color("9a6a52"), "grit_cu": Color("5f9a84"), "pure": Color("5c5668"), "pure_cu": Color("3f7f78"), "copper": Color("d07a3c"), "coal": Color("3a3640")}
 static var _tex := {}
 
 
@@ -525,6 +526,12 @@ static func icon(id: String) -> Image:
 		"wire": return wire([true, false, true, false])
 		"pipe": return pipe([true, false, true, false], false)
 		"poplar": return poplar(3)
+	if id in ["fan", "vat", "furnace", "engine"]:
+		return load("res://foundry.gd").icon(id)
+	if id in ["rail", "stop", "winch", "cart"]:
+		return load("res://rails.gd").icon(id)
+	if id in ["cauldron", "mixer"]:
+		return load("res://mixer.gd").icon(id)
 	var i := body(id)
 	var add := func(p: Image, x: float, y: float) -> void:
 		i.blend_rect(p, Rect2i(Vector2i.ZERO, p.get_size()), Vector2i(int(x - p.get_width() * 0.5), int(y - p.get_height() * 0.5)))
@@ -635,12 +642,15 @@ static func _bits(a: Array) -> String:
 
 static func _chunk(c: CanvasItem, p: Vector2, r: String) -> void:
 	var col: Color = RES[r]
-	var w := Vector2(15, 7) if r in ["wood", "brick", "iron"] else Vector2(11, 9)
+	var w := Vector2(15, 7) if r in ["wood", "brick", "iron", "copper"] else Vector2(11, 9)
 	c.draw_rect(Rect2((p - w * 0.5).round() - Vector2(1.5, 1.5), w + Vector2(3, 3)), Color("241a2b"))
 	c.draw_rect(Rect2((p - w * 0.5).round(), w), col)
 	c.draw_rect(Rect2((p - w * 0.5).round(), Vector2(w.x, 2)), col.lightened(0.35))
 	if r == "wood":
 		c.draw_rect(Rect2((p - w * 0.5).round() + Vector2(w.x - 3, 0), Vector2(3, w.y)), Color("ecc890"))
+	elif r in ["ore", "ore_cu", "grit", "grit_cu"]:      # жилка
+		c.draw_rect(Rect2((p - w * 0.5).round() + Vector2(2, 3), Vector2(4, 2)), Color("ff9a58") if not r.ends_with("cu") else Color("8af0c0"))
+		c.draw_rect(Rect2((p - w * 0.5).round() + Vector2(7, 5), Vector2(3, 2)), Color("ff9a58") if not r.ends_with("cu") else Color("8af0c0"))
 
 
 # лежит плашмя: рисуется до людей и вещей
@@ -650,6 +660,8 @@ static func ground(g, c: CanvasItem, k: String, at: Vector2, id: String) -> void
 	var speed: int = gg.net_of(k).get("speed", 1)
 	var n := int(g.time * 9.0 * speed) % PHASES if run else 0
 	match id:
+		"rail", "stop":
+			gg.Rails.ground(g, c, k, at, id)
 		"shaft":
 			var s := _sides(k, gg.POWER + gg.LOAD.keys())
 			flat(c, tex("shaft%s%d" % [_bits(s), n], func(): return shaft(s, n)), at)
@@ -702,6 +714,15 @@ static func stand(g, c: CanvasItem, k: String, at: Vector2, id: String) -> void:
 		var age := clampi(int(grow), 0, 3)
 		var s := tex("poplar%d" % age, func(): return poplar(age))
 		put(c, s, at)
+		return
+	if id in ["fan", "vat", "furnace", "engine"]:
+		gg.Foundry.stand(g, c, k, at, id, n)
+		return
+	if id == "winch":
+		gg.Rails.stand(g, c, k, at)
+		return
+	if id in ["cauldron", "mixer"]:
+		gg.Mixer.stand(g, c, k, at, id)
 		return
 	var b := tex("body_" + id, func(): return body(id))
 	match id:
@@ -776,11 +797,11 @@ static func stand(g, c: CanvasItem, k: String, at: Vector2, id: String) -> void:
 			put(c, b, at)
 			var u := 0.0
 			if run and q.get("busy", false):
-				u = fposmod(float(q.get("t", 0.0)) / gg.EVERY["press"] * 5.0, 1.0)
+				u = fposmod(float(q.get("t", 0.0)) / gg.Foundry.span(q) * 5.0, 1.0)
 			var down: float = 20.0 * (smoothstep(0.0, 0.7, u) if u < 0.7 else 1.0 - smoothstep(0.78, 1.0, u))
 			if run and q.get("busy", false):
-				var col: Color = RES["clay"].lerp(RES["brick"], float(q.get("t", 0.0)) / gg.EVERY["press"])
-				var high: float = 11.0 - 5.0 * float(q.get("t", 0.0)) / gg.EVERY["press"]
+				var col: Color = (RES["ore"] if int(q.get("mode", 0)) == 1 else RES["clay"]).lerp(RES["grit"] if int(q.get("mode", 0)) == 1 else RES["brick"], float(q.get("t", 0.0)) / gg.Foundry.span(q))
+				var high: float = 11.0 - 5.0 * float(q.get("t", 0.0)) / gg.Foundry.span(q)
 				c.draw_rect(Rect2(at + Vector2(-13, -16 - high), Vector2(26, high)), col.darkened(0.3))
 				c.draw_rect(Rect2(at + Vector2(-13, -16 - high), Vector2(26, 3)), col.lightened(0.25))
 			mid(c, tex("head", func(): return head()), at + Vector2(0, -52 + down))

@@ -145,7 +145,7 @@ static func _belts() -> void:
 	var stone: int = g.Yard.res["stone"]
 	var iron: int = g.smithy.iron
 	_run(300.0)
-	_ok("лента довезла до ларя", g.Yard.res["stone"] >= stone + 5 and g.smithy.iron >= iron + 1 and G.of(d)["tray"].is_empty(), [g.Yard.res, g.smithy.iron - iron])
+	_ok("лента довезла до ларя", g.Yard.res["stone"] >= stone + 4 and g.Yard.res["ore"] >= 2 and g.smithy.iron == iron and G.of(d)["tray"].is_empty(), [g.Yard.res, g.smithy.iron - iron])
 	G.object(g, "31,3", "belt", Vector2.ZERO)["act"].call()
 	_ok("лента поворачивается", int(G.of("31,3")["dir"]) == 3)
 	_run(500.0)
@@ -224,7 +224,7 @@ static func _gone() -> void:
 	for i in 200:
 		g.clock += 3.0
 		G.away(g)
-	_ok("работают без вора", g.Yard.res["stone"] >= stone + 10, g.Yard.res["stone"] - stone)
+	_ok("работают без вора", g.Yard.res["stone"] >= stone + 7 and g.Yard.res["ore"] >= 5, [g.Yard.res["stone"] - stone, g.Yard.res["ore"]])
 	g.mode = "lair"
 	g.lair_msg = ""
 	g.clock += 0.1

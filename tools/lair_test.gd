@@ -229,7 +229,7 @@ static func _craft() -> void:
 			var back: int = int(r["n"]) if r["key"] == m else 0
 			_ok("цена " + r["key"], J.have(g, m) == was[m] - r["plan"].count(m) + back, [m, was[m], J.have(g, m)])
 		if r.has("block"):
-			_ok("в запасе " + r["key"], g.Yard.stock(g, r["block"]) == stock + 1)
+			_ok("в запасе " + r["key"], g.Yard.stock(g, r["block"]) == stock + int(r["n"]))
 	_ok("бурдюк и войлок", g.Needs.skin and "felt" in g.clothes_own)
 	B.close_up()
 	g.pause.open = ""

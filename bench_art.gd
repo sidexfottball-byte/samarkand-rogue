@@ -110,5 +110,5 @@ static func _make(id: String) -> Image:
 			for x in [10, 12, 14]:
 				F.box(i, x, 23, 1, 2, Color("d8c09a"))
 		_:
-			return null
+			return preload("res://ore.gd").icon(id)
 	return i

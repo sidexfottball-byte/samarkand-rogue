@@ -8,11 +8,11 @@ const Pix := preload("res://pix.gd")
 const BUNDLE := 8
 const ARM := 2.4             # так часто загрузчик берёт узелок
 const LAY := 0.9             # столько выгрузчик кладёт
-const MATS := ["wood", "clay", "brick", "stone", "iron"]
+const MATS := preload("res://pouch.gd").MATS
 # что бывает: метка, слово, картинка
-const CATS := {"food": "еда", "bad": "порченое", "weapon": "оружие", "mat": "ресурсы", "seed": "семена", "thing": "мебель и детали", "loot": "добыча"}
-const TAKE := ["all", "food", "bad", "weapon", "mat", "seed", "thing", "loot"]                   # что берёт загрузчик
-const SIDE := ["rest", "food", "bad", "weapon", "mat", "seed", "thing", "loot", "shut"]          # что пускает сторона сортировщика
+const CATS := {"food": "еда", "bad": "порченое", "weapon": "оружие", "mat": "ресурсы", "ore": "руда", "seed": "семена", "thing": "мебель и детали", "loot": "добыча"}
+const TAKE := ["all", "food", "bad", "weapon", "mat", "ore", "seed", "thing", "loot"]                   # что берёт загрузчик
+const SIDE := ["rest", "food", "bad", "weapon", "mat", "ore", "seed", "thing", "loot", "shut"]          # что пускает сторона сортировщика
 const WORDS := {"all": "всё подряд", "rest": "всё остальное", "shut": "закрыто"}
 
 
@@ -44,7 +44,7 @@ static func cat(p: Dictionary) -> String:
 		"loot": return "loot"
 	var id := String(p["id"])
 	match id.get_slice(":", 0):
-		"mat": return "mat"
+		"mat": return "ore" if load("res://ore.gd").is_ore(id.substr(4)) else "mat"
 		"sap", "seed", "crop": return "seed"
 		"thing": return "thing"
 	return "mat" if id == "herb:jun" else "food"
@@ -215,6 +215,10 @@ static func accept(g, n: String, p: Dictionary, d: Vector2i) -> bool:
 			return gg.Chores.accept(g, n, p)
 		"bunker":
 			return gg.store_load(g, n, p)
+		"press", "furnace":
+			return gg.Foundry.accept(g, n, p)
+		"stop":
+			return gg.Rails.accept(n, p)
 	return false
 
 
@@ -224,6 +228,7 @@ static func room(n: String, d: Vector2i) -> bool:
 	match gg.kind(n):
 		"belt": return gg.way(n) != -d and gg._free(q)
 		"sorter": return not q.has("load")
+		"stop": return gg.Rails.can_take(n)
 	return false
 
 
@@ -278,7 +283,7 @@ static func routes(k: String, p: Dictionary) -> Array:
 	var s := sides(q)
 	var exits := [0, 1, 2, 3].filter(func(i):
 		var n: String = gg.key(gg.cell(k) + gg.DIRS[i])
-		return i != int(q.get("from", -1)) and (gg.kind(n) == "belt" and gg.way(n) != -gg.DIRS[i] or gg.kind(n) in ["unloader", "bunker", "sorter", "lift"]))
+		return i != int(q.get("from", -1)) and (gg.kind(n) == "belt" and gg.way(n) != -gg.DIRS[i] or gg.kind(n) in ["unloader", "bunker", "sorter", "press", "furnace", "stop", "lift"]))
 	var mine: Array = exits.filter(func(i): return s[i] == cat(p))
 	return mine if not mine.is_empty() else exits.filter(func(i): return s[i] == "rest")
 
@@ -316,6 +321,8 @@ static func loads(q: Dictionary) -> Array:
 		out.append(it[0])
 	if q.has("load"):
 		out.append(q["load"][0])
+	if q.has("done"):      # готовое в большом казане
+		out.append(q["done"])
 	return out
 
 
@@ -325,17 +332,27 @@ static func older(g, d: int, lost: Dictionary) -> void:
 	for k in st:
 		var q: Dictionary = st[k]
 		for p in loads(q):
-			var box := {"0": p}
-			g.Cellar._box(g, box, d, false, lost)
-			for c in box:
-				if c != "0":
-					p["list"].append_array(box[c]["list"])
-			if not box.has("0"):
-				p["list"] = []
+			_age(g, p, d, lost)
+		if q.has("done") and q["done"]["list"].is_empty():
+			q.erase("done")
 		if q.has("ride"):
 			q["ride"] = q["ride"].filter(func(it): return not it[0]["list"].is_empty())
 		if q.has("load") and q["load"][0]["list"].is_empty():
 			q.erase("load")
+	for w in G().Rails.carts:
+		for p in w["cargo"]:
+			_age(g, p, d, lost)
+		w["cargo"] = w["cargo"].filter(func(p): return not p["list"].is_empty())
+
+
+static func _age(g, p: Dictionary, d: int, lost: Dictionary) -> void:
+	var box := {"0": p}
+	g.Cellar._box(g, box, d, false, lost)
+	for c in box:
+		if c != "0":
+			p["list"].append_array(box[c]["list"])
+	if not box.has("0"):
+		p["list"] = []
 
 
 # ---------- под рукой ----------
@@ -418,7 +435,7 @@ static func _paint(g, c: CanvasItem, f: Font, k: String) -> void:
 		var d := Vector2(gg.DIRS[i])
 		var n: String = gg.key(gg.cell(k) + gg.DIRS[i])
 		var inn: bool = gg.kind(n) == "belt" and gg.way(n) == -gg.DIRS[i]
-		var exit: bool = not inn and gg.kind(n) in ["belt", "unloader", "bunker", "sorter", "lift"]
+		var exit: bool = not inn and gg.kind(n) in ["belt", "unloader", "bunker", "sorter", "press", "furnace", "stop", "lift"]
 		var col := Color("8fe0a0") if inn else (Color("ffe08a") if exit and s[i] != "shut" else Color("6a6460"))
 		var a := m + d * 46.0
 		var b := m + d * (84.0 if i % 2 == 0 else 72.0)
@@ -454,6 +471,9 @@ static func mark(g, c: CanvasItem, what: String, p: Vector2) -> void:
 		"mat":
 			for i in 3:
 				G().Art._chunk(c, p + Vector2(-14 + i * 14, 2 - i % 2 * 6), ["wood", "stone", "iron"][i])
+		"ore":
+			for i in 3:
+				G().Art._chunk(c, p + Vector2(-14 + i * 14, 2 - i % 2 * 6), ["ore", "pure", "ore_cu"][i])
 		"seed": Pix.spr_center(c, "s_sabzi", p, 2)
 		"thing": c.draw_rect(Rect2(p + Vector2(-13, -4), Vector2(26, 6)), Color("b87a48")); c.draw_rect(Rect2(p + Vector2(-11, 2), Vector2(4, 9)), Color("8a5434")); c.draw_rect(Rect2(p + Vector2(7, 2), Vector2(4, 9)), Color("8a5434"))
 		"loot": Pix.spr_center(c, g.GOODS["suzani"]["spr"], p, 2)

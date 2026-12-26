@@ -4,6 +4,7 @@ extends RefCounted
 # Дописывается в GOODS игры один раз при загрузке: дальше лавка, книга и друг по сети видят обычный товар.
 const PACK := 5
 const MAT := {"wood": ["Дерево", 2], "clay": ["Глина", 1], "brick": ["Кирпич", 3], "stone": ["Камень", 4], "iron": ["Железо", 11]}
+const Ore := preload("res://ore.gd")
 const TREE := {"olma": ["яблоня", 20], "orik": ["урюк", 18], "gilos": ["черешня", 22], "shaftoli": ["персик", 25], "anor": ["гранат", 28], "tut": ["тутовник", 13], "uzum": ["лоза", 15]}
 const RAW := {"fish": ["Рыба", 6], "jun": ["Шерсть", 5], "sut": ["Молоко", 4], "tuxum": ["Яйцо", 2]}
 const WORN := 0.45               # за ношеное дают меньше половины
@@ -12,6 +13,8 @@ const WORN := 0.45               # за ношеное дают меньше п�
 static func fill(goods: Dictionary, crops: Dictionary, food: Dictionary, clothes: Dictionary) -> void:
 	for r in MAT:
 		_add(goods, "mat:" + r, MAT[r][0], MAT[r][1])
+	for r in Ore.PRICE:
+		_add(goods, "mat:" + r, Ore.PRICE[r][0], Ore.PRICE[r][1])
 	for r in TREE:
 		_add(goods, "sap:" + r, "Саженец: " + TREE[r][0], TREE[r][1])
 		_add(goods, "seed:" + r, "Семя: " + TREE[r][0], maxi(2, int(TREE[r][1] / 4.0)))

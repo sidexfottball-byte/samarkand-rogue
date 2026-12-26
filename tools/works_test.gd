@@ -133,8 +133,8 @@ static func run(g) -> String:
 	ok.call("скупщик", K.sell(g, K.WARES[0]) and Y.res["wood"] == 5 and g.bank == 86)
 	Y.picks = 0
 	g.bank = 100
-	ok.call("отмычки", K.sell(g, K.WARES[5]) and Y.picks == 3)
-	ok.call("наводка", K.sell(g, K.WARES[6]) and K.tip and not K.sell(g, K.WARES[6]))
+	ok.call("отмычки", K.sell(g, K.WARES.filter(func(w): return w[0] == "pick")[0]) and Y.picks == 3)
+	ok.call("наводка", K.sell(g, K.WARES.filter(func(w): return w[0] == "tip")[0]) and K.tip and not K.sell(g, K.WARES.filter(func(w): return w[0] == "tip")[0]))
 	g.houses.tips = {}
 	K.mark(g, g.houses.doors.filter(func(q): return q["kind"] == "rich"))
 	ok.call("меловой круг", g.houses.tips.size() == 1 and not K.tip)

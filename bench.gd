@@ -6,6 +6,7 @@ const B := preload("res://blocks.gd")
 const Art := preload("res://bench_art.gd")
 const Estate := preload("res://estate.gd")
 const Pix := preload("res://pix.gd")
+const Smelt := preload("res://smelt.gd")        # горн: руда, уголь, чужое оружие
 const Joiner := preload("res://joiner.gd")      # верстак: что мастерят руками
 # чертежи: i железо, w дерево, s камень, * сама вещь. Лежать могут в любом месте сетки и в обе стороны
 const PLANS := {
@@ -119,6 +120,7 @@ static func recipes(g) -> Array:
 					"stars": int(r.get("stars", 0)), "off": "Нужен чертёж из Обсерватории" if r.has("secret") and not g.smithy.plan else ""})
 			out = out.filter(func(r): return not r["key"].begins_with("+")) + out.filter(func(r): return r["key"].begins_with("+"))      # сперва новое, потом закалка
 		"horn":
+			out.append_array(Smelt.recipes(g))
 			for q in junk(g):
 				var plan := GAP.duplicate()
 				plan[4] = q["key"]
@@ -177,7 +179,7 @@ static func stock(g) -> Array:
 		"kazan", "tandir":
 			return g.INGREDIENTS.keys() + ["fish"] + KITCHEN.keys()
 		"horn":
-			return junk(g).map(func(q): return q["key"]) + g.Mettle.blunt(g).map(func(w): return "w:" + w) + torn(g).map(func(id): return "c:" + id) + ["iron"]
+			return ["ore", "grit", "pure", "ore_cu", "grit_cu", "pure_cu"].filter(func(r): return r == "ore" or g.Yard.have(g, r) > 0) + ["wood", "coal"] + junk(g).map(func(q): return q["key"]) + g.Mettle.blunt(g).map(func(w): return "w:" + w) + torn(g).map(func(id): return "c:" + id) + ["iron"]
 	var out := ["iron", "wood", "stone"]
 	for r in g.smithy.todo(g):
 		if r.has("temper") or r.has("armor"):
@@ -226,7 +228,9 @@ static func where(g, id: String) -> String:
 	if Joiner.where(id) != "":
 		return Joiner.where(id)
 	if id == "iron":
-		return "Железо: расплавь чужое оружие в горне или выбей в подземелье"
+		return "Железо: расплавь в горне руду из подземелья или чужое оружие"
+	if Smelt.Ore.where(id) != "":
+		return Smelt.Ore.where(id)
 	if Estate.FROM.has(id):
 		return "%s: %s" % [title(g, id), String(Estate.FROM[id][0]).to_lower()]
 	if id == "fish":
@@ -305,9 +309,14 @@ static func take(g) -> bool:
 		return true
 	if r.has("melt"):
 		grid = GAP.duplicate()
-		g.smithy.melt(g, r["melt"])
-		say("+1 железо")
-		return true
+		Smelt.gun(g, r["melt"], at)
+		return _to_work(g)
+	if r.has("smelt"):
+		look[kind] = r["key"]
+		if not Smelt.start(g, r["smelt"], at):
+			say("Не хватает руды или дров")
+			return false
+		return _to_work(g)
 	if r.has("fix"):
 		grid = GAP.duplicate()
 		g.smithy.patch(g, r["fix"])
@@ -318,6 +327,11 @@ static func take(g) -> bool:
 	if not (ok is bool and ok):
 		say("Не хватает материала")
 		return false
+	return _to_work(g)
+
+
+# окно закрылось, вор встал к огню или к наковальне
+static func _to_work(g) -> bool:
 	g.pause.open = ""
 	close_up()
 	g.pause._consume_modal_input(g, true)
@@ -325,7 +339,7 @@ static func take(g) -> bool:
 		g.Stead.stand(g, at)
 	else:
 		g.Stead.spot = at
-		if kind == "anvil":
+		if kind in ["anvil", "horn"]:
 			g.den.pos = g.den.Burrow.beside(at, g.den.pos)
 		g.den.face = g.den.pos.direction_to(at)
 	return true
@@ -617,7 +631,7 @@ static func _draw_out(bag, g, c, r: Dictionary, mouse: Vector2) -> void:
 	_result(g, c, r, box.get_center(), true)
 	if int(r["n"]) > 1:
 		bag._inv_label(c, box.position + Vector2(0, box.size.y - 10), str(r["n"]), 22, bag.IVORY, box.size.x - 10, HORIZONTAL_ALIGNMENT_RIGHT)
-	var act: String = {"anvil": "Возьми и куй", "horn": "Возьми", "kazan": "Возьми и вари", "tandir": "Возьми и пеки", "bench": "Забери"}[kind]
+	var act: String = {"anvil": "Возьми и куй", "horn": "Чини" if r.has("fix") else ("Обжигай" if r["key"] == "coal" else "Плавь"), "kazan": "Возьми и вари", "tandir": "Возьми и пеки", "bench": "Забери"}[kind]
 	bag._inv_label(c, Vector2(box.position.x - 20, box.end.y + 24), act, 16, bag.GLAZE, box.size.x + 40, HORIZONTAL_ALIGNMENT_CENTER)
 
 
@@ -626,7 +640,7 @@ static func _draw_page(bag, g, c, r: Dictionary) -> void:
 	if r.is_empty():
 		return
 	var x := 1040.0
-	bag._inv_label(c, Vector2(x, 146), r["name"], 17, bag.IVORY, 136.0)
+	bag._inv_label(c, Vector2(x, 146), r.get("short", r["name"]), 17, bag.IVORY, 136.0)
 	c.draw_multiline_string(ThemeDB.fallback_font, Vector2(x, 168), r["tip"], HORIZONTAL_ALIGNMENT_LEFT, 134.0, 13, 5, bag.MUTED)
 	var y := 262.0
 	var seen := []
@@ -650,7 +664,7 @@ static func hint(g) -> String:
 	var ready := made(g)
 	if not ready.is_empty():
 		var no := why(g, ready)
-		return no if no != "" else "Готово: возьми %s справа." % ("железо" if ready.has("melt") else "вещь" if kind in ["anvil", "horn", "bench"] else "блюдо")
+		return no if no != "" else "Готово: возьми %s справа." % ("слиток и плавь" if ready.has("melt") or ready.has("smelt") else "вещь" if kind in ["anvil", "horn", "bench"] else "блюдо")
 	for r in recipes(g):
 		if r["key"] == look.get(kind, ""):
 			if r.get("off", "") != "":
