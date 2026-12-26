@@ -12,6 +12,8 @@ const LIST := {
 	"stool": {"name": "Табурет", "cost": {"wood": 1}, "hp": 1, "solid": true, "low": true},
 	"chess": {"name": "Шахматный столик", "cost": {"wood": 2, "coins": 25}, "hp": 1, "solid": true, "low": true},
 	"beshik": {"name": "Бешик", "cost": {"wood": 3, "coins": 20}, "hp": 1, "solid": true, "low": true},
+	"workbench": {"name": "Верстак: мастерить всё для дома", "cost": {"wood": 5, "stone": 1}, "hp": 3, "solid": true, "low": true},
+	"tub": {"name": "Купель: мыться дома даром", "cost": {"wood": 6, "iron": 1}, "hp": 3, "solid": true, "low": true},
 	"cupboard": {"name": "Расписной шкаф для вещей", "cost": {"wood": 5, "coins": 25}, "hp": 3, "solid": true, "box": true},
 	"chest_blue": {"name": "Бирюзовый сундук для вещей", "cost": {"wood": 3, "coins": 20}, "hp": 3, "solid": true, "low": true, "box": true},
 	"chest_iron": {"name": "Кованый сундук для вещей", "cost": {"wood": 2, "iron": 2}, "hp": 5, "solid": true, "low": true, "box": true},
@@ -50,7 +52,7 @@ const FLOORS := {
 	"mosaic": {"name": "Мозаика", "cost": {"brick": 1, "coins": 2}},
 }
 const CHESTS := ["sunduk", "cupboard", "chest_blue", "chest_iron"]
-const TABS := [["Хозяйство", ["horn", "anvil", "kazan", "tandir", "larder", "trough", "trophy"]],
+const TABS := [["Хозяйство", ["horn", "anvil", "workbench", "kazan", "tandir", "larder", "tub", "trough", "trophy"]],
 	["Дом", ["rack", "armor", "mirror", "master", "stone", "jug", "gifts", "tahta", "kovyor", "dastarkhan", "sunduk"]],
 	["Мебель", ["divan", "divan_blue", "bench", "cushion", "kurpacha", "kurpacha_blue", "table_low", "table_long", "stool", "chess", "beshik"]],
 	["Полки и свет", ["cupboard", "chest_blue", "chest_iron", "books", "dishes", "screen", "lantern", "lamp", "brass", "brazier", "candles"]],

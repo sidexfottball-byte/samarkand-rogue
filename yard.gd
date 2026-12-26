@@ -732,6 +732,8 @@ static func take(g, lot: Dictionary, c: Vector2i) -> bool:
 			dog(g, lot)
 		if B.LIST[b[0]].get("furn", false):
 			g.furn_stock[b[0]] = int(g.furn_stock.get(b[0], 0)) + 1       # мебель ждёт в запасе, а не превращается в монеты
+		elif lot["id"] == "lair" and int(b[1]) > 0 and B.LIST[b[0]]["cost"].has("coins"):
+			crates[b[0]] = mini(99, int(crates.get(b[0], 0)) + 1)      # вещь ждёт в запасе целой
 		elif int(b[1]) > 0:
 			for r in B.LIST[b[0]]["cost"]:
 				gain(g, r, int(B.LIST[b[0]]["cost"][r]))

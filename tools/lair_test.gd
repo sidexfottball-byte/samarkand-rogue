@@ -52,6 +52,10 @@ static func run(game) -> String:
 	_chests()
 	_reset()
 	_move()
+	_reset()
+	_craft()
+	_reset()
+	_bath()
 	g.Yard.Burrow.aim = Vector2.INF
 	g.Yard.building = false
 	g.Yard.restore(null)
@@ -175,3 +179,105 @@ static func _move() -> void:
 	_clean()
 	_ok("отменил", not Y.building and lot["blocks"]["9,6"][0] == "rack")
 	U.aim = Vector2(-9000, -9000)
+
+
+static func _craft() -> void:
+	var U = g.Yard.Burrow
+	var B = g.pause.Bench
+	var J = B.Joiner
+	_ok("верстак стоит с начала", U.lot["blocks"].values().any(func(b): return b[0] == "workbench"))
+	g.Needs.skin = false
+	g.clothes_own.erase("felt")
+	g.pantry = []
+	for i in 60:
+		g.pantry.append({"id": "jun", "day": g.day_n})
+	g.hero.inv = []
+	B.open(g, "bench", Vector2(400, 300))
+	# чертежи не путаются, материала не меньше, чем вернёт разборка
+	var seen := {}
+	for r in B.recipes(g):
+		var a := str(B._corner(r["plan"]))
+		var b := str(B._corner(B._flip(B._corner(r["plan"]))))
+		_ok("свой чертёж " + r["key"], not seen.has(a) and not seen.has(b), seen.get(a, seen.get(b, "")))
+		seen[a] = r["key"]
+		seen[b] = r["key"]
+		B.grid = r["plan"].duplicate()
+		_ok("узнал " + r["key"], B.made(g).get("key", "") == r["key"], B.made(g).get("key", ""))
+		_ok("слова " + r["key"], r["name"] != "" and r["tip"] != "")
+		if r.has("block") and not g.Yard.B.LIST[r["block"]]["cost"].has("coins"):
+			for m in g.Yard.B.LIST[r["block"]]["cost"]:
+				_ok("не дешевле разборки " + r["key"], r["plan"].count(m) >= int(g.Yard.B.LIST[r["block"]]["cost"][m]), m)
+	_ok("много всего", B.recipes(g).size() >= 40, B.recipes(g).size())
+	# каждую вещь можно взять, материал ушёл ровно по чертежу
+	for r in B.recipes(g):
+		if r.has("raw") and not r["key"].begins_with("picks"):
+			g.hero.inv = []
+		var was := {}
+		for m in J.GOODS:
+			was[m] = J.have(g, m)
+			if was[m] < 12:
+				if m == "jun":
+					for i in 20: g.pantry.append({"id": "jun", "day": g.day_n})
+				elif m == "iron": g.smithy.iron += 50
+				else: g.Yard.res[m] += 100
+				was[m] = J.have(g, m)
+		var stock: int = g.Yard.stock(g, r["block"]) if r.has("block") else 0
+		_ok("разложил " + r["key"], B.lay(g, r["key"]))
+		_ok("взял " + r["key"], B.take(g) and g.pause.open == "craft", B.note)
+		for m in J.GOODS:
+			var back: int = int(r["n"]) if r["key"] == m else 0
+			_ok("цена " + r["key"], J.have(g, m) == was[m] - r["plan"].count(m) + back, [m, was[m], J.have(g, m)])
+		if r.has("block"):
+			_ok("в запасе " + r["key"], g.Yard.stock(g, r["block"]) == stock + 1)
+	_ok("бурдюк и войлок", g.Needs.skin and "felt" in g.clothes_own)
+	B.close_up()
+	g.pause.open = ""
+	# сделал сундук — поставил даром
+	var lot: Dictionary = U.lot
+	var coins: int = g.bank
+	_ok("ставится даром", g.Yard.put(g, lot, Vector2i(0, 5), "sunduk") and g.bank == coins and lot["blocks"]["0,5"][0] == "sunduk")
+	_ok("скамья из запаса", g.Yard.put(g, lot, Vector2i(3, 6), "table_low") and g.bank == coins)
+	var n: int = g.Yard.stock(g, "table_low")
+	_ok("разобрал — вещь в запасе, не монеты", g.Yard.take(g, lot, Vector2i(3, 6)) and g.bank == coins and g.Yard.stock(g, "table_low") == n + 1)
+	# старое сохранение без верстака: встаёт один раз
+	var old: Dictionary = JSON.parse_string(JSON.stringify(U.data()))
+	old.erase("bench")
+	for k in old["blocks"].keys():
+		if old["blocks"][k][0] == "workbench":
+			old["blocks"].erase(k)
+	U.restore(old)
+	U.furnish(g)
+	_ok("старому сохранению верстак", U.lot["blocks"].values().filter(func(b): return b[0] == "workbench").size() == 1)
+	var kept: Dictionary = JSON.parse_string(JSON.stringify(U.data()))
+	for k in kept["blocks"].keys():
+		if kept["blocks"][k][0] == "workbench":
+			kept["blocks"].erase(k)
+	U.restore(kept)
+	U.furnish(g)
+	_ok("второй раз не ставит", not U.lot["blocks"].values().any(func(b): return b[0] == "workbench"))
+
+
+static func _bath() -> void:
+	var U = g.Yard.Burrow
+	U.lot["blocks"]["3,6"] = ["tub", 3]
+	U.rebuild()
+	g.Tub.Wash.last = g.day_n - 12
+	g.Tub.Wash.soaped = false
+	_ok("пахнет", g.Tub.Wash.smell(g) == 2)
+	g.den.pos = U.foot(Vector2i(4, 6)) + Vector2(10, -14)
+	var was: Vector2 = g.den.pos
+	var coins: int = g.bank
+	_step()
+	_ok("под рукой купель", g.Stead.near.get("kind", "") == "tub", g.Stead.near.get("kind", ""))
+	g.inp["interact"] = true
+	_step()
+	_clean()
+	_ok("залез", g.Tub.on())
+	_step(20)
+	_ok("ещё моется", g.Tub.on() and g.Tub.Wash.smell(g) == 2)
+	_step(90)
+	_ok("чистый и даром", g.Tub.on() and g.Tub.Wash.fresh(g) and g.bank == coins)
+	g.inp["move"] = Vector2.RIGHT
+	_step()
+	_clean()
+	_ok("вылез", not g.Tub.on() and g.den.pos.distance_to(was) < 30.0)

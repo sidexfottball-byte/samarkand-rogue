@@ -865,6 +865,7 @@ const Mettle := preload("res://mettle.gd")       # атака и прочнос�
 const Tiers := preload("res://tiers.gd")         # оружие из дерева, камня и железа
 const Picks := preload("res://picks.gd")         # отмычки: тратятся, куются, улучшаются
 const Strip := preload("res://strip.gd")         # руны, черты и навыки: на экране один значок, список в инвентаре
+const Tub := preload("res://tub.gd")             # купель в логове: мыться даром
 const Annex := preload("res://annex.gd")         # своя комната: растянуть мышью в стройке
 const Cosy := preload("res://cosy.gd")           # мебель логова: сесть, поспать, поесть, погасить свет
 const Orchard := preload("res://orchard.gd")     # плодовые деревья: саженцы, рост, рубка

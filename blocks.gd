@@ -159,7 +159,16 @@ static func name_of(id: String) -> String:
 
 # ---------- картинки ----------
 
-static func tex(name: String) -> ImageTexture:
+# эти вещи нарисованы в pix.gd: в стройке, на верстаке и призраком показываем ту же картинку
+const PICS := {"sunduk": ["f_sunduk", 0], "tahta": ["f_tahta", 0], "dastarkhan": ["f_dastarkhan", 0], "divan": ["divan", 0], "divan_blue": ["divan", 4], "plant": ["plant", 0],
+	"lantern": ["lantern", 0], "cushion": ["cushion", 0], "urn": ["urn", 0], "jug": ["urn", 0]}
+
+
+static func tex(name: String) -> Texture2D:
+	if PICS.has(name):
+		if not cache.has(name):
+			cache[name] = load("res://pix.gd").tex(PICS[name][0], PICS[name][1])
+		return cache[name]
 	if not cache.has(name):
 		cache[name] = ImageTexture.create_from_image(_make(name))
 	return cache[name]

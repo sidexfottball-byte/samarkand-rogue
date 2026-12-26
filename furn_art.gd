@@ -30,6 +30,8 @@ static func thing(kind: String) -> Image:
 		"wide_chest_blue": return _chest_wide(BLUE, F.GOLD)
 		"wide_chest_iron": return _chest_wide(Color("4a505e"), Color("aeb8c6"))
 		"wide_sunduk": return _chest_wide(Color("8a4f2c"), COPPER)
+		"workbench": return _workbench()
+		"tub": return _tub()
 		"books": return _books()
 		"dishes": return _dishes()
 		"screen": return _screen()
@@ -213,6 +215,58 @@ static func _chest(c: Color, band: Color) -> Image:
 		F.ell(i, x, 21, 1.8, 1.8, c)
 	F.box(i, 16, 11, 7, 9, F.tone(band, 0.18))
 	F.box(i, 18, 14, 3, 4, F.INK)
+	return i
+
+
+# верстак: толстая доска, тиски, рубанок, пила на боку и стружка
+static func _workbench() -> Image:
+	var i := F.blank(46, 36)
+	_legs(i, [4, 39], 18, 17)
+	F.box(i, 6, 27, 34, 3, F.tone(F.WOOD, -0.2))
+	for k in 3:                                        # доски на нижней полке
+		F.box(i, 10 + k, 24 - k * 2, 26 - k * 2, 2, F.tone(Color("c08a54"), 0.1 * k))
+	F.box(i, 1, 12, 44, 7, F.tone(F.WOOD, 0.12))
+	F.box(i, 1, 12, 44, 1, F.tone(F.WOOD, 0.42))
+	F.box(i, 1, 18, 44, 1, F.tone(F.WOOD, -0.3))
+	for x in [12, 25, 34]:
+		F.box(i, x, 14, 7, 1, F.tone(F.WOOD, -0.06))
+	F.box(i, 2, 8, 6, 8, IRON)                         # тиски
+	F.box(i, 2, 8, 6, 1, F.tone(IRON, 0.4))
+	F.box(i, 0, 13, 3, 2, F.tone(IRON, 0.2))
+	F.box(i, 13, 8, 12, 4, Color("b9793f"))            # рубанок
+	F.box(i, 13, 8, 12, 1, F.tone(Color("b9793f"), 0.4))
+	F.box(i, 17, 5, 2, 4, Color("d8e2ee"))
+	F.box(i, 14, 6, 2, 3, Color("8a4f2c"))
+	F.box(i, 29, 10, 10, 2, Color("cfd9e6"))           # молоток
+	F.box(i, 36, 7, 4, 5, IRON)
+	F.box(i, 36, 7, 4, 1, F.tone(IRON, 0.4))
+	F.box(i, 29, 10, 7, 2, Color("8a4f2c"))
+	for q in [[10, 11], [27, 11], [11, 33], [20, 34], [31, 33]]:      # стружка
+		F.box(i, q[0], q[1], 3, 1, Color("f0cf92"))
+	return i
+
+
+# купель: клёпки, два обруча, вода с паром, ковш на краю
+static func _tub() -> Image:
+	var i := F.blank(52, 36)
+	var w := Color("a9683c")
+	F.ell(i, 25.5, 28, 22, 6, F.tone(w, -0.3))
+	F.box(i, 3, 15, 46, 14, w)
+	for x in range(3, 49, 5):
+		F.box(i, x, 15, 1, 16, F.tone(w, -0.28))
+		F.box(i, x + 1, 15, 1, 16, F.tone(w, 0.14))
+	F.ell(i, 25.5, 14, 23, 7.6, F.tone(w, 0.3))
+	F.ell(i, 25.5, 14, 20.4, 5.8, F.tone(w, -0.34))
+	F.ell(i, 25.5, 14.8, 19.6, 5, Color("3d8fa6"))
+	F.ell(i, 25.5, 14.2, 16, 3.4, Color("62b9c9"))
+	F.box(i, 14, 13, 8, 1, Color("d8f4fa"))
+	F.box(i, 28, 15, 7, 1, Color("bfe8f0"))
+	for y in [19, 27]:
+		for x in range(3, 49):
+			var d := int(2.6 * sqrt(maxf(0.0, 1.0 - pow((x - 25.5) / 23.0, 2))))
+			F.box(i, x, y + d, 1, 2, F.tone(COPPER, 0.25 if x < 20 else -0.05))
+	F.line(i, Vector2(40, 12), Vector2(49, 4), 2, Color("8a4f2c"))
+	F.ell(i, 39, 13, 4, 2.6, COPPER)
 	return i
 
 

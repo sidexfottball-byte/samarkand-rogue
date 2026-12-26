@@ -6,6 +6,7 @@ const B := preload("res://blocks.gd")
 const Art := preload("res://bench_art.gd")
 const Estate := preload("res://estate.gd")
 const Pix := preload("res://pix.gd")
+const Joiner := preload("res://joiner.gd")      # верстак: что мастерят руками
 # чертежи: i железо, w дерево, s камень, * сама вещь. Лежать могут в любом месте сетки и в обе стороны
 const PLANS := {
 	"my_pchak": [".i.", ".i.", ".w."],
@@ -31,7 +32,7 @@ const LETTER := {"i": "iron", "w": "wood", "s": "stone"}
 const KITCHEN := {"meva": ["Фрукты", "Фрукты: собери с любого дерева, подойдут всякие"], "sut": ["Молоко", "Молоко: подои корову или козу в хлеву"], "tuxum": ["Яйца", "Яйца: собери у кур в хлеву"],
 	"qovoq": ["Тыква", "Тыква: вырасти на грядке. Семена меняешь правой кнопкой"]}
 const GAP := ["", "", "", "", "", "", "", "", ""]
-const TITLES := {"anvil": "НАКОВАЛЬНЯ", "horn": "ГОРН", "kazan": "КАЗАН", "tandir": "ТАНДЫР"}
+const TITLES := {"anvil": "НАКОВАЛЬНЯ", "horn": "ГОРН", "kazan": "КАЗАН", "tandir": "ТАНДЫР", "bench": "ВЕРСТАК"}
 const BOX := Rect2(90, 54, 1100, 612)
 const BOOK := Rect2(112, 128, 372, 516)
 const ROW := 46.0
@@ -89,6 +90,8 @@ static func close_up() -> void:
 static func recipes(g) -> Array:
 	var out := []
 	match kind:
+		"bench":
+			return Joiner.recipes(g)
 		"kazan", "tandir":
 			for id in (g.Dishes.POT if kind == "kazan" else g.Dishes.OVEN):
 				var r: Dictionary = g.den.RECIPES[id]
@@ -169,6 +172,8 @@ static func torn(g) -> Array:
 # всё, что можно взять в руку у этого места
 static func stock(g) -> Array:
 	match kind:
+		"bench":
+			return Joiner.GOODS
 		"kazan", "tandir":
 			return g.INGREDIENTS.keys() + ["fish"] + KITCHEN.keys()
 		"horn":
@@ -183,6 +188,8 @@ static func stock(g) -> Array:
 static func have(g, id: String) -> int:
 	if ":" in id:
 		return 1
+	if kind == "bench":
+		return Joiner.have(g, id)
 	return g.den.have(g, id) if g.INGREDIENTS.has(id) or id == "fish" or KITCHEN.has(id) else g.Yard.have(g, id)
 
 
@@ -205,6 +212,8 @@ static func title(g, id: String) -> String:
 		return g.runes.title(g, id.substr(2))
 	if id == "fish":
 		return "Рыба"
+	if id == "jun":
+		return "Шерсть"
 	if KITCHEN.has(id):
 		return KITCHEN[id][0]
 	if g.INGREDIENTS.has(id):
@@ -214,6 +223,8 @@ static func title(g, id: String) -> String:
 
 
 static func where(g, id: String) -> String:
+	if Joiner.where(id) != "":
+		return Joiner.where(id)
 	if id == "iron":
 		return "Железо: расплавь чужое оружие в горне или выбей в подземелье"
 	if Estate.FROM.has(id):
@@ -286,6 +297,12 @@ static func take(g) -> bool:
 		say(no if no != "" else "Не хватает материала")
 		g._sfx("scrape", null, -6.0)
 		return false
+	if kind == "bench":
+		look[kind] = r["key"]
+		grid = GAP.duplicate()
+		held = ""
+		say(Joiner.make(g, r))
+		return true
 	if r.has("melt"):
 		grid = GAP.duplicate()
 		g.smithy.melt(g, r["melt"])
@@ -468,6 +485,15 @@ static func _result(g, c: CanvasItem, r: Dictionary, mid: Vector2, big: bool) ->
 			g.Picks.icon(c, mid, 6.0 if big else 2.5, g.Picks.level(g) + int(r["raw"]["id"] == "picks_up"))
 		else:
 			_blade(g, c, r["raw"]["id"], mid, 70.0 if big else 32.0)
+	elif r.has("block"):
+		var t: Texture2D = B.tex("door:shut" if r["block"] == "door" else r["block"])
+		var room := 84.0 if big else 34.0
+		var s := t.get_size() * minf(room / t.get_width(), room / t.get_height())
+		c.draw_texture_rect(t, Rect2(mid - s * 0.5, s), false)
+	elif r.has("spr"):
+		Pix.spr_center(c, r["spr"], mid, 4 if big else 2)
+	elif r.has("icon"):
+		Art.icon(c, r["icon"], mid, 3 if big else 1)
 	elif r.has("melt"):
 		Art.icon(c, "iron", mid, 4 if big else 1)
 	elif r.has("fix") and ":" in String(r["fix"]):
@@ -591,7 +617,7 @@ static func _draw_out(bag, g, c, r: Dictionary, mouse: Vector2) -> void:
 	_result(g, c, r, box.get_center(), true)
 	if int(r["n"]) > 1:
 		bag._inv_label(c, box.position + Vector2(0, box.size.y - 10), str(r["n"]), 22, bag.IVORY, box.size.x - 10, HORIZONTAL_ALIGNMENT_RIGHT)
-	var act: String = {"anvil": "Возьми и куй", "horn": "Возьми", "kazan": "Возьми и вари", "tandir": "Возьми и пеки"}[kind]
+	var act: String = {"anvil": "Возьми и куй", "horn": "Возьми", "kazan": "Возьми и вари", "tandir": "Возьми и пеки", "bench": "Забери"}[kind]
 	bag._inv_label(c, Vector2(box.position.x - 20, box.end.y + 24), act, 16, bag.GLAZE, box.size.x + 40, HORIZONTAL_ALIGNMENT_CENTER)
 
 
@@ -624,7 +650,7 @@ static func hint(g) -> String:
 	var ready := made(g)
 	if not ready.is_empty():
 		var no := why(g, ready)
-		return no if no != "" else "Готово: возьми %s справа." % ("железо" if ready.has("melt") else "вещь" if kind in ["anvil", "horn"] else "блюдо")
+		return no if no != "" else "Готово: возьми %s справа." % ("железо" if ready.has("melt") else "вещь" if kind in ["anvil", "horn", "bench"] else "блюдо")
 	for r in recipes(g):
 		if r["key"] == look.get(kind, ""):
 			if r.get("off", "") != "":

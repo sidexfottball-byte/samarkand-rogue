@@ -456,7 +456,7 @@ static func _dot(art: Image, p: Vector2i, c: Color) -> void:
 
 
 # железный доспех отдельно от вора: ворот, наплечья, грудь, пояс, подол
-const IRON := ["lamellar", "mail", "spike", "mirror", "heavy"]
+const IRON := ["lamellar", "mail", "spike", "mirror", "heavy", "leather", "black", "dev", "pocket", "felt"]
 const CUT := [
 	"......##......##......",
 	"...#####......#####...",
@@ -505,6 +505,17 @@ static func _cuirass(id: String) -> Image:
 						c = c.darkened(0.36) if (x + y * 2) % 4 == 0 else (c.lightened(0.18) if (x + y * 2) % 4 == 2 else c)
 					"heavy":
 						c = Color("c8964a") if y % 5 == 3 else (c.lightened(0.16) if y % 5 == 4 else c)
+					"black", "felt":      # стёжка ромбом
+						c = c.darkened(0.24) if (x + y) % 6 == 0 or (x - y + 60) % 6 == 0 else c
+					"leather":
+						c = c.darkened(0.3) if x in [10, 11] and y % 3 < 2 or y == 13 else c
+					"dev":
+						c = c.darkened(0.3) if hash(Vector2i(x, y)) % 5 == 0 else (c.lightened(0.15) if hash(Vector2i(y, x)) % 5 == 0 else c)
+					"pocket":
+						if y in [8, 17] and (x in range(6, 10) or x in range(12, 16)):
+							c = c.lightened(0.25)
+						elif (y in range(9, 12) or y in range(18, 21)) and x in [6, 9, 12, 15] or y in [12, 20] and (x in range(6, 10) or x in range(12, 16)):
+							c = c.darkened(0.35)
 					"spike":
 						c = Color("e4eaf0") if x % 4 == 1 and y % 4 == 1 else c
 			out.set_pixelv(at + Vector2i(x, y), c)

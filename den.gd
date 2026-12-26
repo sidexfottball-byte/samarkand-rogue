@@ -55,6 +55,7 @@ var view := Vector2(-328, -112)      # откуда смотрит камера 
 func enter() -> void:
 	pos = START
 	preload("res://cosy.gd").reset()
+	preload("res://tub.gd").reset()
 	motion = Vector2.ZERO
 	face = Vector2.DOWN
 	pops = []
@@ -492,7 +493,7 @@ func update(g, dt: float) -> void:
 		return
 	var list := objects(g)
 	motion = g.inp["move"].limit_length(1.0)
-	if g.Cosy.tick(g, dt):
+	if g.Tub.tick(g, dt) or g.Cosy.tick(g, dt):
 		motion = Vector2.ZERO
 		return
 	g.Meals.tick_home(g, dt)
@@ -544,7 +545,7 @@ func draw(g, c) -> void:
 		if absf(t.x - MOUTH.x) > 70.0 and not Burrow.open(Burrow.at(t + Vector2(0, 30))) and not Burrow.open(Burrow.at(t)):
 			Pix.spr(c, "flame", t + Vector2(0, 9), 3, int(g.time * 11.0 + t.x) % 8)
 	var list := objects(g)
-	var near := nearest(list) if crawl <= 0.0 and not g.Cosy.on() and leaving < 0.0 and not g.Yard.building and not g.Stead.busy(g) and g.Talk.on == null else {}
+	var near := nearest(list) if crawl <= 0.0 and not g.Cosy.on() and not g.Tub.on() and leaving < 0.0 and not g.Yard.building and not g.Stead.busy(g) and g.Talk.on == null else {}
 	lift = move_toward(lift, 1.0 if near.get("kind", "") == "rug" else 0.0, 0.12)
 	var rug_at := RUG + Burrow.Furnish.move_of("rug")
 	Masonry.rug(c, rug_at, RUG_SIZE, Color("903448"))
@@ -587,6 +588,9 @@ func _draw_me(g, c: CanvasItem) -> void:
 		g.streets.person(c, g._hero_style(), Vector2.ZERO, Vector2.DOWN if crawl > 0.0 else Vector2.UP, g.time, false, u * 24.0)
 		c.draw_set_transform(Vector2.ZERO)
 		Art.pipe_dark(c, MOUTH, deep)
+		return
+	if g.Tub.on():
+		g.Tub.draw(g, c)
 		return
 	if g.Cosy.on():
 		g.Cosy.draw(g, c)

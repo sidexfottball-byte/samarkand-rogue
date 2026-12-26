@@ -53,6 +53,14 @@ static func _make(id: String) -> Image:
 			F.box(i, 6, 7, 14, 3, Color("dfe9f6"))
 			F.box(i, 7, 7, 8, 1, Color.WHITE)
 			F.box(i, 9, 12, 8, 2, Color("76879d"))
+		"jun":      # клок шерсти
+			for q in [[8, 15, 6], [17, 15, 6], [12, 10, 6], [12, 17, 7]]:
+				F.ell(i, q[0], q[1] + 1, q[2], q[2] * 0.8, Color("a89a88"))
+			for q in [[8, 14, 5], [17, 14, 5], [12, 9, 5], [12, 16, 6]]:
+				F.ell(i, q[0], q[1], q[2], q[2] * 0.78, Color("e6dccb"))
+			for q in [[7, 12], [12, 7], [16, 12], [11, 14], [19, 15], [8, 17]]:
+				F.box(i, q[0], q[1], 3, 1, Color("fffaf0"))
+				F.px(i, q[0] + 3, q[1] + 1, Color("b8aa98"))
 		"ris", "un":
 			var cloth := Color("d8b27a") if id == "ris" else Color("e6dcc6")
 			F.ell(i, 12.5, 16, 9.6, 7.6, F.tone(cloth, -0.22))      # мешок
