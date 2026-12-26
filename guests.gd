@@ -345,7 +345,7 @@ static func draw(g, c: CanvasItem) -> void:
 	var Face = load("res://counter.gd")
 	var hidden: bool = not g.Yard.roofed.has(g.Yard.key(Vector2i((g.hero.pos / TS).floor()) - g.Yard.org(g)))
 	for e in g.Shop.walkers:
-		if e.gone or e.dead:
+		if e.gone or e.dead or not e.job.has("who"):      # сборщик податей ходит тут же, но он не покупатель
 			continue
 		if hidden and g.Yard.roofed.has(g.Yard.key(Vector2i((e.pos / TS).floor()) - g.Yard.org(g))):
 			continue             # под крышей, а хозяин на улице: не видно
