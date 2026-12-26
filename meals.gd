@@ -44,7 +44,7 @@ static var mended := {}     # какие сердца только что нап
 
 static func feed(g, fill: float, heal := -1, wet := 0.0) -> int:
 	var h = g.hero
-	g.hunger = minf(100.0, g.hunger + fill)
+	g.hunger = minf(100.0, g.hunger + fill + (10.0 * g.Yard.Burrow.Grow.plus("music") if g.mode == "lair" else 0.0))
 	if wet > 0.0:
 		g.Needs.water = minf(100.0, g.Needs.water + wet)
 	h.faint_cd = maxf(h.faint_cd, g.Needs.WARN + 4.0)

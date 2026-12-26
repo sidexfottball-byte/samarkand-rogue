@@ -92,6 +92,7 @@ static func build(g, r: Rect2i) -> bool:
 		g._sfx("ui_back", null, -4.0)
 		return false
 	var list := cells(r)
+	U().Grow.mine(r)
 	g.Yard.spend(g, price(list.size()))
 	# роют от своей стены вглубь
 	var u = U()

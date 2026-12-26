@@ -129,7 +129,7 @@ func melt(g, which := -9) -> bool:
 		g.hero.inv.remove_at(i)
 	if g.mode == "play" and it.get("old", false):
 		g._unstock(it)         # принесено из дома: дома его тоже больше нет
-	iron += 1
+	iron += 2 if Yard.Burrow.Grow.plus("plant") > 1 else 1
 	g._sfx("scrape", null, 0.0)
 	g._save()
 	return true
@@ -149,10 +149,11 @@ func fire(g, spot: Vector2) -> Dictionary:
 func patch(g, id: String) -> bool:
 	if id == "":
 		return false
-	if Yard.have(g, "iron") < 1:
+	if Yard.have(g, "iron") < 1 and Yard.Burrow.Grow.plus("plant") < 1:
 		g._lair_say("Нужно железо: переплавь чужое оружие.")
 		return false
-	Yard.spend(g, {"iron": 1})
+	if Yard.Burrow.Grow.plus("plant") < 1:
+		Yard.spend(g, {"iron": 1})
 	var nm := ""
 	if id.begins_with("w:"):
 		g.Mettle.mend(id.substr(2))
@@ -182,6 +183,11 @@ func start(g, r: Dictionary, spot := Vector2.ZERO) -> bool:
 	return true
 
 
+# мастерскую улучшили: попасть легче
+func slack() -> float:
+	return SLACK + 3.0 * Yard.Burrow.Grow.plus("workshop")
+
+
 func update(g, dt: float) -> void:
 	work["flash"] = maxf(0.0, float(work["flash"]) - dt)
 	if g.inp["move"].length() > 0.1:
@@ -190,8 +196,8 @@ func update(g, dt: float) -> void:
 	work["ring"] -= dt * (62.0 + 14.0 * int(work["hit"]))
 	var struck: bool = g.inp["interact"] or g.inp.get("left_click", false)
 	if struck:
-		strike(g, absf(float(work["ring"]) - RING) < SLACK)
-	elif work["ring"] < RING - SLACK - 6.0:
+		strike(g, absf(float(work["ring"]) - RING) < slack())
+	elif work["ring"] < RING - slack() - 6.0:
 		strike(g, false)
 
 
@@ -283,8 +289,8 @@ func draw_work(_g, c, p: Vector2) -> void:
 	var ring: float = work["ring"]
 	c.draw_rect(Rect2(mid + Vector2(-24, -4), Vector2(48, 7)), Color("fff0b0").lerp(Color("ff6a20"), clampf(1.0 - ring / 90.0, 0.0, 1.0)))
 	c.draw_circle(mid, 30.0, Color(1.0, 0.5, 0.15, 0.18))
-	c.draw_arc(mid, RING, 0.0, TAU, 40, Color(1.0, 0.95, 0.75, 0.85), SLACK)
-	var ok := absf(ring - RING) < SLACK
+	c.draw_arc(mid, RING, 0.0, TAU, 40, Color(1.0, 0.95, 0.75, 0.85), slack())
+	var ok := absf(ring - RING) < slack()
 	c.draw_arc(mid, maxf(4.0, ring), 0.0, TAU, 48, Color("7ef0a0") if ok else Color("ff9a3a"), 5.0)
 	if work["flash"] > 0.0:
 		for k in 10:

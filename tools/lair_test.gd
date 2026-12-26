@@ -56,6 +56,8 @@ static func run(game) -> String:
 	_craft()
 	_reset()
 	_bath()
+	_reset()
+	_rooms()
 	g.Yard.Burrow.aim = Vector2.INF
 	g.Yard.building = false
 	g.Yard.restore(null)
@@ -281,3 +283,128 @@ static func _bath() -> void:
 	_step()
 	_clean()
 	_ok("вылез", not g.Tub.on() and g.den.pos.distance_to(was) < 30.0)
+
+
+static func _rooms() -> void:
+	var U = g.Yard.Burrow
+	var W = U.Rooms
+	var G = U.Grow
+	# все комнаты не налезают друг на друга, а вещи стоят на своём полу
+	for a in W.LIST:
+		_ok("в пределах " + a["id"], U.RANGE.encloses(a["room"]))
+		for b in W.LIST:
+			_ok("не налезают %s %s" % [a["id"], b["id"]], a["id"] == b["id"] or not a["room"].grow(1).intersects(b["room"]))
+	g.bank = 20000
+	_ok("ванная и машинный зал рядом", ["bath", "machine"].all(func(id): return W.near().any(func(r): return r["id"] == id)))
+	for id in ["bath", "machine"]:
+		var d: Dictionary = W.doors(g).filter(func(q): return q["id"] == id)[0]
+		g.den.pos = d["pos"] + Vector2(34 if id == "bath" else -34, 0)
+		_ok("можно подойти " + id, U.clear_at(g.den.pos), g.den.pos)
+		_step()
+		_ok("лаз под рукой " + id, g.Stead.near.get("id", "") == id, g.Stead.near)
+		g.inp["interact"] = true
+		_step()
+		_clean()
+		_ok("открылась " + id, W.done(id))
+	# пешком через боковой проход
+	g.den.pos = U.foot(Vector2i(-7, 4)) + Vector2(0, -14)
+	g.inp["move"] = Vector2.LEFT
+	_step(24)
+	_ok("дошёл до ванной", U.at(g.den.pos).x <= -12, U.at(g.den.pos))
+	_clean()
+	g.den.pos = U.foot(Vector2i(19, 2)) + Vector2(0, -14)
+	g.inp["move"] = Vector2.RIGHT
+	_step(24)
+	_ok("дошёл до машинного зала", U.at(g.den.pos).x >= 23, U.at(g.den.pos))
+	_clean()
+	for id in ["bed", "guest", "vault", "garden", "music", "store", "plant", "boiler"]:
+		_ok("открыть " + id, W.open(g, id))
+	for r in W.LIST:
+		for q in r["in"]:
+			_ok("стоит %s %s" % [r["id"], q[0]], U.lot["blocks"].get(U.key(Vector2i(q[1], q[2])), [""])[0] == q[0])
+	# каждую комнату можно раздвинуть хоть в одну сторону
+	for id in G.ids():
+		_ok("раздвинуть " + id, G.SIDES.any(func(s): return G.tight(g, id, s) == ""), G.SIDES.map(func(s): return G.tight(g, id, s)))
+		_ok("слова " + id, G.title(id) != "" and G.GOOD.has(id) and G.gives(id, 2) != G.gives(id, 3))
+	# мышью: спальня влево
+	var was: Rect2i = G.rect("bed")
+	U.lot["blocks"]["-8,8"] = ["mask", 1]
+	g.Yard.building = true
+	for i in g.Yard.tabs().size():
+		if g.Yard.tabs()[i][0] == "Комнаты":
+			g.Yard.tab = i
+	g.Yard.pick = g.Yard.tabs()[g.Yard.tab][1].find("widen")
+	U.aim = U.box(Vector2i(-8, 11)).get_center() - Vector2(18, 0)
+	g.inp["left_click"] = true
+	g.inp["attack"] = true
+	var coins: int = g.bank
+	_step()
+	_clean()
+	_ok("отъехала", G.rect("bed") == Rect2i(was.position - Vector2i(1, 0), was.size + Vector2i(1, 0)) and U.open(Vector2i(-9, 10)) and g.bank == coins - 12, [G.rect("bed"), coins - g.bank])
+	_ok("пол тот же", U.lot["floors"]["-9,10"] == U.lot["floors"]["-8,10"])
+	_ok("вверх: картина едет со стеной", G.widen(g, "bed", Vector2i.UP) and U.lot["blocks"].get("-8,7", [""])[0] == "mask" and not U.lot["blocks"].has("-8,8"), U.lot["blocks"].get("-8,8"))
+	_ok("арка на месте", W.things().size() == 8, W.things().size())
+	_ok("в чужую комнату нельзя", G.tight(g, "kitchen", Vector2i.RIGHT).begins_with("За стеной") and not G.widen(g, "kitchen", Vector2i.RIGHT))
+	_ok("туннель держит", G.tight(g, "hall", Vector2i.UP) == "Туннель обвалится")
+	for i in 30:
+		if G.tight(g, "music", Vector2i.DOWN) == "":
+			G.widen(g, "music", Vector2i.DOWN)
+	_ok("не больше свода", G.rect("music").size.y == G.MOST.y, G.rect("music"))
+	_ok("сам не копал", U.untouched())
+	# улучшить: деньги, ступень, польза
+	g.Yard.pick = g.Yard.tabs()[g.Yard.tab][1].find("grade")
+	U.aim = U.box(Vector2i(5, 5)).get_center()
+	var cap: int = g._bank_cap()
+	coins = g.bank
+	for i in 3:
+		g.inp["left_click"] = true
+		g.inp["attack"] = true
+		_step()
+		_clean()
+	_ok("зал третьей ступени", G.grade("hall") == 3 and g.bank == coins - 420 and g._bank_cap() == cap + 500, [G.grade("hall"), coins - g.bank])
+	g.Yard.building = false
+	for id in G.ids():
+		while G.grade(id) < 3:
+			_ok("улучшить " + id, G.better(g, id))
+			if G.poor(g, id).begins_with("Не хватает"):
+				break
+			for r in g.Yard.res:
+				g.Yard.res[r] = 300
+			g.smithy.iron = 100
+	_ok("все по три", G.ids().all(func(id): return G.grade(id) == 3))
+	g.Tub.Wash.clean(g)
+	_ok("чистота дольше", g.Tub.Wash.last == g.day_n + 4)
+	_ok("горн без железа", g.smithy.slack() > g.smithy.SLACK)
+	var many: int = g.pantry.size()
+	coins = g.bank
+	G.morning(g)
+	_ok("утром плоды", g.pantry.size() == many + 2)
+	g.bank = 0
+	G.morning(g)
+	_ok("гости платят", g.bank == 20)
+	g.bank = 9000
+	# сохранение: размеры, ступени, битое отброшено, старое открывается
+	var saved = JSON.parse_string(JSON.stringify(U.data()))
+	var bed: Rect2i = G.rect("bed")
+	U.restore(saved)
+	_ok("запомнил", G.rect("bed") == bed and G.grade("store") == 3 and G.rect("music").size.y == G.MOST.y)
+	var broken: Dictionary = saved.duplicate(true)
+	broken["grown"] = {"bed": [0, 0, 400, 2], "guest": "x", "нет": [1, 1, 2, 2]}
+	broken["grades"] = {"bed": 77, "guest": "x", "нет": 3}
+	broken["mine"] = {"my0": [900, 0, 4, 4], "zz": [0, 0, 2, 2]}
+	U.restore(broken)
+	_ok("битое отброшено", G.rect("bed") == was and G.grade("bed") == 3 and G.grade("guest") == 1 and U.lot["mine"].is_empty())
+	for k in ["grown", "grades", "mine", "bench"]:
+		saved.erase(k)
+	U.restore(saved)
+	_ok("старое открылось", G.rect("bed") == was and G.grade("bed") == 1 and U.lot["blocks"].size() == saved["blocks"].size())
+	# своя комната, вырытая мышью, тоже растёт
+	_reset()
+	_ok("вырыл свою", g.Annex.build(g, Rect2i(0, -6, 4, 6)) or g.Annex.why(g, Rect2i(0, -6, 4, 6)) != "", g.Annex.why(g, Rect2i(0, -6, 4, 6)))
+	_step(60)
+	var own: Array = G.ids().filter(func(id): return String(id).begins_with("my"))
+	_ok("своя комната в списке", own.size() == 1 and G.at(Vector2i(1, -4)) == own[0], [own, U.lot["mine"]])
+	if not own.is_empty():
+		_ok("своя растёт", G.widen(g, own[0], Vector2i.UP) and G.better(g, own[0]) and G.rect(own[0]).size.y == 7)
+	U.restore(JSON.parse_string(JSON.stringify(U.data())))
+	_ok("своя помнится", G.grade("my0") == 2 and G.rect("my0").size.y == 7, U.lot["mine"])

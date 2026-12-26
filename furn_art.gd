@@ -32,6 +32,10 @@ static func thing(kind: String) -> Image:
 		"wide_sunduk": return _chest_wide(Color("8a4f2c"), COPPER)
 		"workbench": return _workbench()
 		"tub": return _tub()
+		"shelf_tools": return _shelf_tools()
+		"mirror": return _mirror()
+		"gifts": return _gifts()
+		"kovyor": return carpet("rug_medal", Vector2i(148, 88)).get_image()
 		"books": return _books()
 		"dishes": return _dishes()
 		"screen": return _screen()
@@ -215,6 +219,56 @@ static func _chest(c: Color, band: Color) -> Image:
 		F.ell(i, x, 21, 1.8, 1.8, c)
 	F.box(i, 16, 11, 7, 9, F.tone(band, 0.18))
 	F.box(i, 18, 14, 3, 4, F.INK)
+	return i
+
+
+# доска с инструментом на стене: пила, молоток, клещи, угольник
+static func _shelf_tools() -> Image:
+	var i := F.blank(44, 28)
+	F.box(i, 1, 2, 42, 24, F.tone(F.WOOD, -0.22))
+	F.box(i, 1, 2, 42, 1, F.tone(F.WOOD, 0.3))
+	for y in [9, 17]:
+		F.box(i, 1, y, 42, 1, F.tone(F.WOOD, -0.4))
+	F.box(i, 4, 6, 4, 4, Color("8a4f2c"))              # пила
+	for k in 14:
+		F.box(i, 8 + k, 6 + k / 5, 1, 6 - k / 4, Color("cfd9e6"))
+	F.box(i, 27, 5, 9, 4, IRON)                        # молоток
+	F.box(i, 27, 5, 9, 1, F.tone(IRON, 0.4))
+	F.box(i, 30, 9, 2, 12, Color("b9793f"))
+	F.line(i, Vector2(6, 15), Vector2(12, 23), 2, IRON)      # клещи
+	F.line(i, Vector2(12, 15), Vector2(6, 23), 2, F.tone(IRON, 0.25))
+	F.box(i, 17, 15, 2, 9, Color("e0a848"))            # угольник
+	F.box(i, 17, 22, 8, 2, Color("e0a848"))
+	F.ell(i, 38, 17, 3, 3, COPPER)
+	F.ell(i, 38, 17, 1.4, 1.4, F.tone(F.WOOD, -0.3))
+	return i
+
+
+static func _mirror() -> Image:
+	var i := F.blank(44, 72)
+	F.box(i, 1, 2, 42, 68, Color("5a3418"))
+	F.box(i, 3, 5, 38, 62, Color("8a5a2e"))
+	for y in range(8, 64, 8):
+		F.box(i, 4, y, 2, 3, F.GOLD)
+		F.box(i, 38, y, 2, 3, F.GOLD)
+	F.box(i, 8, 9, 28, 54, Color("2f4c60"))
+	F.box(i, 8, 9, 28, 20, Color("3d6076"))
+	F.line(i, Vector2(12, 34), Vector2(30, 13), 3, Color("8fb8cc"))
+	F.line(i, Vector2(12, 44), Vector2(33, 20), 1, Color("8fb8cc"))
+	return i
+
+
+static func _gifts() -> Image:
+	var i := F.blank(52, 52)
+	F.box(i, 0, 0, 52, 52, Color("3a2016"))
+	for y in 2:
+		F.box(i, 3, 3 + y * 24, 46, 21, Color("5a3420"))
+		F.box(i, 1, 22 + y * 24, 50, 3, Color("a8703a"))
+	F.box(i, 8, 12, 10, 10, BLUE)
+	F.box(i, 10, 14, 6, 6, IVORY)
+	F.ell(i, 34, 16, 6, 6, RED)
+	F.ell(i, 14, 40, 5, 6, F.GOLD)
+	F.box(i, 30, 37, 12, 9, SKY)
 	return i
 
 
@@ -866,6 +920,20 @@ static func jamb(c: CanvasItem, r: Rect2) -> void:
 				im.set_pixel(x, y, tone)
 		_tex["jamb"] = ImageTexture.create_from_image(im)
 	c.draw_texture_rect(_tex["jamb"], r, false)
+
+
+# тот же лаз в боковой стене
+static func boards_side(c: CanvasItem, r: Rect2) -> void:
+	c.draw_rect(r.grow(6.0), Color("3d2219"))
+	c.draw_rect(r.grow(3.0), BRICK[0])
+	c.draw_rect(r, Color("120a0c"))
+	for k in 4:
+		var y := r.position.y + 10.0 + k * 22.0
+		var tilt: float = [2.0, -2.0, 1.0, -1.0][k]
+		c.draw_line(Vector2(r.position.x - 4, y - tilt), Vector2(r.end.x + 4, y + tilt), Color("3a2116"), 13.0)
+		c.draw_line(Vector2(r.position.x - 4, y - tilt), Vector2(r.end.x + 4, y + tilt), F.WOOD, 9.0)
+		for x in [r.position.x + 1.0, r.end.x - 4.0]:
+			c.draw_rect(Rect2(x, y - 2, 3, 3), Color("c4d0dc"))
 
 
 # заколоченный лаз в следующую комнату: темнота за досками

@@ -126,12 +126,12 @@ static func recipes(g) -> Array:
 			for q in edges(g):
 				var plan := GAP.duplicate()
 				plan[4] = q[0]
-				plan[7] = "iron"
+				plan[7] = "iron" if g.Yard.Burrow.Grow.plus("plant") < 1 else ""      # в хорошем цехе чинят без железа
 				out.append({"key": "fix:" + q[0], "name": q[1], "plan": plan, "n": 1, "tip": "Наточить: прочность %d из %d" % [q[2], q[3]], "fix": q[0], "loose": true})
 			for id in torn(g):
 				var plan := GAP.duplicate()
 				plan[4] = "c:" + id
-				plan[7] = "iron"
+				plan[7] = "iron" if g.Yard.Burrow.Grow.plus("plant") < 1 else ""      # в хорошем цехе чинят без железа
 				out.append({"key": "fix:" + id, "name": g.CLOTHES[id]["name"], "plan": plan, "n": 1, "tip": "Залатать: броня станет как новая", "fix": id, "loose": true})
 	return out
 

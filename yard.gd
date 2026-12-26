@@ -802,8 +802,12 @@ static func input(g, dt: float) -> bool:
 		for k in ["attack", "left_click"]:
 			g.inp[k] = false
 	hot = aim_cell(g)
-	if chosen() == "annex" and Burrow.Furnish.carry == "":
-		g.Annex.input(g, hot)
+	if chosen() in ["annex", "widen", "grade"] and Burrow.Furnish.carry == "":
+		if chosen() == "annex":
+			g.Annex.input(g, hot)
+		else:
+			g.Annex.reset()
+			Burrow.Grow.input(g, hot, chosen())
 		for k in ["attack", "throw", "switch", "kick", "steal2", "left_click"]:
 			g.inp[k] = false
 		g.inp["num"] = 0
@@ -998,6 +1002,9 @@ static func _draw_ghost(g, c: CanvasItem, lot: Dictionary) -> void:
 	if chosen() == "annex":
 		g.Annex.draw(g, c, hot)
 		return
+	if chosen() in ["widen", "grade"]:
+		Burrow.Grow.draw(g, c, hot, chosen())
+		return
 	if Burrow.Furnish.under(lot, hot) != "" or Burrow.Furnish.fixed_at(hot) != "":
 		var spot := cell(Burrow.Furnish.under(lot, hot)) if Burrow.Furnish.under(lot, hot) != "" else hot
 		c.draw_rect(Rect2(foot(g, spot) - Vector2(24, 48), Vector2(48, 48)), Color("ffe08a"), false, 3.0)      # эту вещь можно взять
@@ -1088,8 +1095,8 @@ static func draw_hud(g, c: CanvasItem, f: Font) -> void:
 	var need := B.price(id)
 	for q in need:
 		words.append("%s %d" % [B.RES[q], int(need[q])])
-	if id == "annex":
-		c.draw_string(f, r.position + Vector2(22, 122), g.Annex.words(g), HORIZONTAL_ALIGNMENT_LEFT, -1, 16, Color("fff4d8"))
+	if id in ["annex", "widen", "grade"]:
+		c.draw_string(f, r.position + Vector2(22, 122), g.Annex.words(g) if id == "annex" else Burrow.Grow.words(g, id), HORIZONTAL_ALIGNMENT_LEFT, -1, 16, Color("fff4d8"))
 	else:
 		c.draw_string(f, r.position + Vector2(22, 122), "%s: %s" % [B.name_of(id), "есть в запасе" if stock(g, id) > 0 else ", ".join(words)], HORIZONTAL_ALIGNMENT_LEFT, -1, 16, Color("fff4d8") if stock(g, id) > 0 or can(g, need) else Color("ffb0a0"))
-	c.draw_string(f, Vector2(r.position.x, r.position.y + 146), g.Opt.say("ЛКМ растянуть  ПКМ отменить  B готово", false) if id == "annex" else "ЛКМ поставить сюда  ПКМ оставить как было" if Burrow.Furnish.carry != "" else g.Opt.say("ЛКМ поставить или взять  ПКМ сломать  Q другое  B готово", false), HORIZONTAL_ALIGNMENT_RIGHT, r.size.x - 22, 14, Color(1, 1, 1, 0.7))
+	c.draw_string(f, Vector2(r.position.x, r.position.y + 146), g.Opt.say("ЛКМ растянуть  ПКМ отменить  B готово", false) if id == "annex" else g.Opt.say("ЛКМ раздвинуть  Q другое  B готово" if id == "widen" else "ЛКМ улучшить  Q другое  B готово", false) if id in ["widen", "grade"] else "ЛКМ поставить сюда  ПКМ оставить как было" if Burrow.Furnish.carry != "" else g.Opt.say("ЛКМ поставить или взять  ПКМ сломать  Q другое  B готово", false), HORIZONTAL_ALIGNMENT_RIGHT, r.size.x - 22, 14, Color(1, 1, 1, 0.7))

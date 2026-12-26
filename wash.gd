@@ -32,7 +32,7 @@ static func restore(g, d) -> void:
 	blows = 0
 	word_t = 0.0
 	if d is Dictionary and d.has("last"):
-		last = mini(int(d["last"]), g.day_n)
+		last = mini(int(d["last"]), g.day_n + 4)
 		soaped = bool(d.get("soaped", false))
 		told = clampi(int(d.get("told", 0)), 0, 2)
 
@@ -52,7 +52,7 @@ static func fresh(g) -> bool:
 
 
 static func clean(g) -> void:
-	last = g.day_n
+	last = g.day_n + (2 * g.Yard.Burrow.Grow.plus("bath") if g.mode == "lair" else 0)      # ванную улучшили
 	soaped = true
 	told = 0
 

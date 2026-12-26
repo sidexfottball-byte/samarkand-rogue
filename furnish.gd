@@ -30,6 +30,7 @@ const LIST := {
 	"brass": {"name": "Медный светильник", "cost": {"iron": 1, "coins": 15}, "hp": 1, "solid": true, "low": true, "light": true},
 	"brazier": {"name": "Жаровня", "cost": {"iron": 2}, "hp": 2, "solid": true, "low": true, "light": true},
 	"candles": {"name": "Подсвечник", "cost": {"coins": 18}, "hp": 1, "solid": true, "low": true, "light": true},
+	"shelf_tools": {"name": "Полка с инструментом", "cost": {"wood": 2, "iron": 1}, "hp": 1, "low": true, "hang": true},
 	"suz_red": {"name": "Красное сюзане", "cost": {"coins": 25}, "hp": 1, "low": true, "hang": true},
 	"suz_blue": {"name": "Синее сюзане", "cost": {"coins": 25}, "hp": 1, "low": true, "hang": true},
 	"plates": {"name": "Ляганы на стену", "cost": {"clay": 3}, "hp": 1, "low": true, "hang": true},
@@ -58,8 +59,8 @@ const TABS := [["Хозяйство", ["horn", "anvil", "workbench", "kazan", "t
 	["Полки и свет", ["cupboard", "chest_blue", "chest_iron", "books", "dishes", "screen", "lantern", "lamp", "brass", "brazier", "candles"]],
 	["Уют", ["plant", "pot", "urn", "vase_blue", "hum", "lemon", "dutar", "samovar", "cage", "fountain"]],
 	["Ковры", ["rug_medal", "rug_blue", "rug_green", "rug_guls", "rug_suzani", "rug_stripes", "path_red"]],
-	["На стену", ["suz_red", "suz_blue", "plates", "shield", "mask", "wall_lamp"]],
-	["Комнаты", ["annex", "clay_wall", "wood_wall", "brick_wall", "stone_wall", "door"]],
+	["На стену", ["suz_red", "suz_blue", "plates", "shield", "mask", "wall_lamp", "shelf_tools"]],
+	["Комнаты", ["annex", "widen", "grade", "clay_wall", "wood_wall", "brick_wall", "stone_wall", "door"]],
 	["Пол", ["planks", "tiles", "marble", "mosaic", "rug", "rug_b", "rug_g", "rug_s"]]]
 # клетки, что занимают вещи из первой комнаты, и ковёр целиком
 const FIXED := {"trunk": Rect2i(7, 2, 3, 1), "lessons": Rect2i(9, 5, 1, 1), "rug": Rect2i(2, 3, 3, 2)}

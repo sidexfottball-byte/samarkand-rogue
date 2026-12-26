@@ -6,10 +6,11 @@ const B := preload("res://blocks.gd")
 const Art := preload("res://burrow_art.gd")
 const Furnish := preload("res://furnish.gd")
 const Rooms := preload("res://rooms.gd")
+const Grow := preload("res://grow.gd")        # раздвинуть и улучшить комнату
 const TS := 48.0
 const ORG := Vector2i(1, 2)                   # где на карте логова клетка 0,0
 const ROOM := Rect2i(0, 0, 11, 7)             # комната, с которой всё началось
-const RANGE := Rect2i(-12, -8, 35, 36)        # дальше скала
+const RANGE := Rect2i(-30, -8, 76, 56)        # дальше скала
 const PIPE := Rect2i(4, -8, 5, 8)             # над туннелем не копают: обвалится
 const REACH := 66.0
 const BEAT := 0.3                             # пауза между ударами
@@ -47,7 +48,7 @@ static var carpets: Array = []      # [вид, клетки, своя клетк
 
 
 static func blank() -> Dictionary:
-	return {"id": "lair", "cell": "home", "own": "", "land": [], "dug": {}, "blocks": {}, "floors": {}, "beds": {}, "boxes": {}, "spots": {}, "off": {}, "rooms": [], "dog": 0}
+	return {"id": "lair", "cell": "home", "own": "", "land": [], "dug": {}, "blocks": {}, "floors": {}, "beds": {}, "boxes": {}, "spots": {}, "off": {}, "rooms": [], "grown": {}, "grades": {}, "mine": {}, "dog": 0}
 
 
 static func fresh() -> void:
@@ -63,7 +64,7 @@ static func fresh() -> void:
 
 static func data() -> Dictionary:
 	load("res://annex.gd").flush()
-	return {"dug": lot["dug"].keys(), "blocks": lot["blocks"], "floors": lot["floors"], "boxes": lot.get("boxes", {}), "spots": lot.get("spots", {}), "off": lot.get("off", {}).keys(), "rooms": lot.get("rooms", []), "ready": ready, "halls": halls, "bench": bench}
+	return {"dug": lot["dug"].keys(), "blocks": lot["blocks"], "floors": lot["floors"], "boxes": lot.get("boxes", {}), "spots": lot.get("spots", {}), "off": lot.get("off", {}).keys(), "rooms": lot.get("rooms", []), "ready": ready, "halls": halls, "bench": bench}.merged(Grow.data())
 
 
 # из сохранения или из письма друга: битое отбрасываем
@@ -80,6 +81,7 @@ static func restore(d) -> void:
 			if RANGE.has_point(c) and not ROOM.has_point(c) and not PIPE.has_point(c):
 				lot["dug"][key(c)] = true
 	lot["rooms"] = Rooms.clean(d.get("rooms"))
+	Grow.restore(d)
 	lot["spots"] = Furnish.clean_spots(d.get("spots"))
 	if d.get("blocks") is Dictionary:
 		for k in d["blocks"]:
@@ -255,8 +257,9 @@ static func rebuild() -> void:
 			carpets.append([id, Furnish.spread(cell(k), wide), cell(k)])
 	things.append_array(Rooms.things())
 	for r in Rooms.near() if halls else []:      # у заколоченного лаза чуть светлее: его видно издалека
-		var way: Vector2 = box(r["way"].position).position
-		lamps.append(Vector4(way.x + 48.0, way.y, 190.0, 0.7))
+		var way: Vector2 = Rooms.mouth(r)
+		lamps.append(Vector4(way.x, way.y - 4.0, 190.0, 0.7))
+	lamps.append_array(Grow.lamps())
 	faces = []
 	rims = []
 	area = Rect2(box(Vector2i.ZERO).position, Vector2(ROOM.size) * TS)
@@ -279,7 +282,7 @@ static func untouched() -> bool:
 		for list in HALLS.values():
 			for r: Rect2i in list:
 				n += r.get_area()
-	return lot["dug"].size() <= n + Rooms.cells()
+	return lot["dug"].size() <= n + Rooms.cells() + Grow.cells()
 
 
 static func hard(c: Vector2i) -> int:
@@ -419,6 +422,7 @@ static func draw_ground(g, c: CanvasItem) -> void:
 	for it in rims:
 		if view.has_point(box(it[0]).position):
 			Art.rim(c, box(it[0]), it[1])
+	Grow.draw_ground(c, view)
 	Rooms.draw_ground(g, c)
 	for it in carpets:
 		if Furnish.carry != key(it[2]):

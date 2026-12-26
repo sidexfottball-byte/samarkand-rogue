@@ -30,12 +30,12 @@ static func recipes(g) -> Array:
 	var out := []
 	# сначала то, что нужно на деле
 	for r in g.Picks.todo(g):
-		out.append({"key": r["id"], "name": r["name"], "plan": _cells(r["plan"]), "n": g.Picks.MADE if r["id"] == "picks" else 1, "tip": r["tip"], "raw": r})
+		out.append({"key": r["id"], "name": r["name"], "plan": _cells(r["plan"]), "n": g.Picks.MADE + g.Yard.Burrow.Grow.plus("machine") if r["id"] == "picks" else 1, "tip": r["tip"], "raw": r})
 	if not g.Needs.skin:
 		out.append({"key": "skin", "name": "Бурдюк", "plan": _cells([".j.", "j.j", "jjj"]), "n": 1, "tip": "Четыре глотка воды с собой. Шерсть даёт овца", "spr": "waterskin"})
 	if not "felt" in g.clothes_own:
 		out.append({"key": "felt", "name": g.CLOTHES["felt"]["name"], "plan": _cells(["j.j", "jjj", "jjj"]), "n": 1, "tip": g.CLOTHES["felt"].get("short", g.CLOTHES["felt"]["use"]), "spr": "c_felt"})
-	out.append({"key": "brick", "name": "Кирпич", "plan": _cells([".k.", "kwk", ".k."]), "n": 4, "tip": "Обжечь глину на дровах. Пойдёт в печь, горн и стены", "icon": "brick"})
+	out.append({"key": "brick", "name": "Кирпич", "plan": _cells([".k.", "kwk", ".k."]), "n": 4 + 2 * g.Yard.Burrow.Grow.plus("boiler"), "tip": "Обжечь глину на дровах. Пойдёт в печь, горн и стены", "icon": "brick"})
 	for q in HOUSE:
 		var d: Dictionary = g.Yard.B.LIST[q[0]]
 		var many: int = g.Yard.stock(g, q[0])
@@ -72,6 +72,8 @@ static func make(g, r: Dictionary) -> String:
 	g._sfx("gear", null, -6.0)
 	var word := ""
 	if r.has("raw"):
+		if r["raw"]["id"] == "picks":
+			g.Yard.picks += int(r["n"]) - g.Picks.MADE
 		word = g.Tiers.made(g, r["raw"]["id"])
 	elif r.has("block"):
 		var id: String = r["block"]

@@ -130,12 +130,13 @@ static func run(g) -> String:
 	ok.call("открыл E", W.done("bed") and g.bank == 4800, g.bank)
 	ok.call("всё ещё не копал", U.untouched())
 	# порядок любой: сокровищница раньше гостиной, а сад только через спальню
-	ok.call("видно три лаза", W.doors(g).map(func(q): return q["id"]) == ["guest", "vault", "garden"], W.doors(g).map(func(q): return q["id"]))
+	ok.call("видно лазы", W.doors(g).map(func(q): return q["id"]) == ["guest", "vault", "garden", "bath", "machine"], W.doors(g).map(func(q): return q["id"]))
 	ok.call("открыл вперёд очереди", W.open(g, "vault") and W.done("vault") and not W.done("guest"))
+	g.bank = 9000
 	for r in W.LIST:
 		if not W.done(r["id"]):
 			ok.call("очередь " + r["id"], W.next()["id"] == r["id"] and not W.door(g).is_empty() and W.open(g))
-	ok.call("все шесть", W.next().is_empty() and W.door(g).is_empty() and W.things().size() == 6, W.things().size())
+	ok.call("все десять", W.next().is_empty() and W.door(g).is_empty() and W.things().size() == 8, W.things().size())
 	for r in W.LIST:
 		for q in r["in"]:
 			ok.call("стоит %s %s" % [r["id"], q[0]], lot["blocks"].get(U.key(Vector2i(q[1], q[2])), [""])[0] == q[0], lot["blocks"].get(U.key(Vector2i(q[1], q[2]))))
@@ -148,7 +149,7 @@ static func run(g) -> String:
 	# ---- сохранение и битые данные
 	var many: int = lot["blocks"].size()
 	U.restore(JSON.parse_string(JSON.stringify(U.data())))
-	ok.call("сохранилось", U.lot["blocks"].size() == many and U.lot["rooms"].size() == 6 and H.shift("trunk") == Vector2i(0, 1) and U.lot["boxes"].has("10,5"), [U.lot["blocks"].size(), many, U.lot["spots"]])
+	ok.call("сохранилось", U.lot["blocks"].size() == many and U.lot["rooms"].size() == W.LIST.size() and H.shift("trunk") == Vector2i(0, 1) and U.lot["boxes"].has("10,5"), [U.lot["blocks"].size(), many, U.lot["spots"]])
 	U.restore({"rooms": ["bed", "дворец", 4], "spots": {"trunk": [90, 0], "rug": "x", "lessons": [0]}, "blocks": {"4,4": ["suz_red", 1], "6,-1": ["mask", 1]}})
 	ok.call("битое отброшено", U.lot["rooms"] == ["bed"] and U.lot["spots"].is_empty() and U.lot["blocks"].is_empty(), [U.lot["rooms"], U.lot["spots"], U.lot["blocks"]])
 	# стену под картиной срыли: картина в запасе

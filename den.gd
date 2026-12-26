@@ -231,7 +231,7 @@ func finish_cook(g, ok: bool) -> void:
 		g._save()
 		return
 	var made := 0
-	for k in int(RECIPES[rec]["count"]):
+	for k in int(RECIPES[rec]["count"]) + Burrow.Grow.plus("kitchen"):
 		if g.pause.store_food(g, rec, false):
 			made += 1
 	pop("Готово: %d.  X съесть" % made if made > 0 else "Сумка полна", pos + Vector2(0, -110))

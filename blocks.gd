@@ -58,6 +58,8 @@ const BASE := {
 	"divan_blue": {"name": "Бирюзовый диван", "cost": {"coins": 45}, "hp": 2, "solid": true, "low": true},
 	"plant": {"name": "Цветок", "cost": {"coins": 15}, "hp": 1, "solid": true, "low": true},
 	"lantern": {"name": "Напольный фонарь", "cost": {"coins": 20}, "hp": 1, "solid": true, "low": true},
+	"widen": {"name": "Раздвинуть стену", "cost": {}, "hp": 1},
+	"grade": {"name": "Улучшить комнату", "cost": {}, "hp": 1},
 	"annex": {"name": "Своя комната", "cost": {}, "hp": 1},
 	"cushion": {"name": "Подушка", "cost": {"coins": 10}, "hp": 1, "low": true},
 	"urn": {"name": "Кувшин", "cost": {"coins": 25}, "hp": 1, "solid": true, "low": true},
@@ -160,7 +162,7 @@ static func name_of(id: String) -> String:
 # ---------- картинки ----------
 
 # эти вещи нарисованы в pix.gd: в стройке, на верстаке и призраком показываем ту же картинку
-const PICS := {"sunduk": ["f_sunduk", 0], "tahta": ["f_tahta", 0], "dastarkhan": ["f_dastarkhan", 0], "divan": ["divan", 0], "divan_blue": ["divan", 4], "plant": ["plant", 0],
+const PICS := {"stone": ["rune_stone", 0], "sunduk": ["f_sunduk", 0], "tahta": ["f_tahta", 0], "dastarkhan": ["f_dastarkhan", 0], "divan": ["divan", 0], "divan_blue": ["divan", 4], "plant": ["plant", 0],
 	"lantern": ["lantern", 0], "cushion": ["cushion", 0], "urn": ["urn", 0], "jug": ["urn", 0]}
 
 
@@ -196,12 +198,36 @@ static func _annex() -> Image:
 	return i
 
 
+# стена отъезжает: комната, полоса и стрелка наружу
+static func _widen() -> Image:
+	var i := _annex()
+	i.fill_rect(Rect2i(26, 9, 10, 17), Color("9fe08a"))
+	for k in 6:
+		i.fill_rect(Rect2i(30 + k, 12 + k, 1, 11 - k * 2), Color("1f3a24"))
+	return i
+
+
+# комната со звёздами ступеней
+static func _grade() -> Image:
+	var i := _annex()
+	i.fill_rect(Rect2i(8, 6, 28, 7), Color("1f6f78"))
+	for k in 3:
+		var x := 13 + k * 9
+		i.fill_rect(Rect2i(x - 3, 18, 7, 1), Color("ffe08a"))
+		i.fill_rect(Rect2i(x, 15, 1, 7), Color("ffe08a"))
+		i.fill_rect(Rect2i(x - 1, 17, 3, 3), Color("fff4d8"))
+		i.fill_rect(Rect2i(9 + k * 9, 8, 5, 3), Color("f4e6c0"))
+	return i
+
+
 static func _make(name: String) -> Image:
 	var bits := name.split(":")
 	if Furnish.LIST.get(bits[0], {}).has("rug"):
 		return Furnish.Art.carpet(bits[0], Vector2i(int(Furnish.LIST[bits[0]]["rug"][0]) * 32 - 12, int(Furnish.LIST[bits[0]]["rug"][1]) * 32 - 8)).get_image()
 	match bits[0]:
 		"annex": return _annex()
+		"widen": return _widen()
+		"grade": return _grade()
 		"raw": return _raw()
 		"shell": return _shell()
 		"cap": return _cap(bits[1])

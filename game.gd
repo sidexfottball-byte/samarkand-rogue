@@ -10676,8 +10676,9 @@ func _sleep() -> void:
 		return
 	var to_morning := not _clock_is_day()
 	_advance_clock_to(DAY_START if to_morning else NIGHT_START)
-	hunger = maxf(0.0, hunger - (5.0 if _has_furn("tahta") else 20.0))
-	Needs.water = maxf(0.0, Needs.water - 20.0)
+	var cosy_: float = [1.0, 0.5, 0.0][Yard.Burrow.Grow.plus("bed")]      # спальню улучшили
+	hunger = maxf(0.0, hunger - (5.0 if _has_furn("tahta") else 20.0) * cosy_)
+	Needs.water = maxf(0.0, Needs.water - 20.0 * cosy_)
 	if _has_furn("tahta"):
 		rested = true
 	if to_morning:
@@ -10720,7 +10721,7 @@ func _furn_count(id: String) -> int:
 
 
 func _bank_cap() -> int:
-	return BANK_BASE + BANK_MORE * _furn_count("sunduk")
+	return BANK_BASE + BANK_MORE * _furn_count("sunduk") + 250 * Yard.Burrow.Grow.plus("hall") + 500 * Yard.Burrow.Grow.plus("vault")
 
 
 
@@ -11232,6 +11233,7 @@ func _garden_sync() -> String:
 					news.append("у %s снова видна примета (%s)" % [ANIMALS[an["kind"]]["name"].to_lower(), ANIMALS[an["kind"]]["mark"]])
 		news.append_array(Yard.Land.morning(self, d))
 		Herd.morning(self, d)
+		Yard.Burrow.Grow.morning(self)
 		for b in Stead.beds(self):
 			if Orchard.mine(b):
 				Orchard.grow(self, b, d)
@@ -11246,7 +11248,7 @@ func _garden_sync() -> String:
 				if int(b["dry"]) >= 2:
 					b["rot"] = true
 					news.append("%s на грядке %s без полива" % [CROPS[b["crop"]]["name"].to_lower(), "сгнил" if b["crop"] in Garden.HE else "сгнила"])
-		var keep := PANTRY_DAYS + (2 if _has_furn("dastarkhan") else 0) + (1 if _pen_has("cat") else 0)
+		var keep := PANTRY_DAYS + (2 if _has_furn("dastarkhan") else 0) + (1 if _pen_has("cat") else 0) + Yard.Burrow.Grow.plus("store")
 		var fresh := []
 		var spoilt := {}
 		for it in pantry:
