@@ -71,7 +71,7 @@ static func arm(g, e) -> String:
 
 # ---------- у наковальни ----------
 
-static func todo(_g) -> Array:
+static func todo(g) -> Array:
 	var out := []
 	for m: String in ["wood", "stone", "iron"]:
 		for k: String in KIN:
@@ -84,9 +84,10 @@ static func todo(_g) -> Array:
 			var all := "".join(rows)
 			for r: String in n:
 				n[r] = all.count(r.left(1))
-			var it := {"id": k if m == "iron" else m + "_" + k, "iron": n["iron"], "wood": n["wood"], "stone": n["stone"], "plan": rows, "tip": TIP[m], "make": true}
+			var it := {"id": k if m == "iron" else m + "_" + k, "iron": n["iron"], "wood": n["wood"], "stone": n["stone"], "plan": rows, "make": true}
 			if m == "iron":
 				it["name"] = IRON[k]
+			it["tip"] = "%s. %s" % [g.Mettle.fresh(g, it["id"], false), TIP[m]]
 			out.append(it)
 	return out
 

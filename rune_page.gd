@@ -228,7 +228,7 @@ static func draw(bag, g, c) -> void:
 	elif at.size() > 0 and at[0] == "arm" and at[1] >= step:
 		bag._inv_label(c, box.position + Vector2(16, 30), "Слот закрыт", 20, bag.SAND)
 		bag._inv_label(c, box.position + Vector2(16, 56), "Закали оружие: кузнец Равшан в квартале мастеров", 15, bag.MUTED)
-		bag._inv_label(c, box.position + Vector2(16, 76), "или своя наковальня на участке. Ступень даёт слот и +1 к удару.", 15, bag.MUTED)
+		bag._inv_label(c, box.position + Vector2(16, 76), "или своя наковальня на участке. Ступень даёт слот и +10 к удару.", 15, bag.MUTED)
 	else:
 		bag._inv_label(c, box.position + Vector2(16, 30), "Наведи на руну", 20, bag.SAND)
 		bag._inv_label(c, box.position + Vector2(16, 56), "Огонь, лёд, молния, железо и кровь ложатся в оружие,", 15, bag.MUTED)

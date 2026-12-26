@@ -280,7 +280,7 @@ func kit_rack(g, at: Vector2) -> Dictionary:
 	var kd: Dictionary = g.KITS[id]
 	var own: bool = id in g.kits_own
 	return {"kind": "kit", "id": id, "pos": at, "r": 78.0, "keep": true, "price": -1 if own else int(kd["cost"]),
-		"info": "сейчас в руке" if g.kit == id else String(kd["desc"]), "verb": ("взять" if own else "купить") + ": " + String(kd["name"]).to_lower(),
+		"info": (g.Mettle.about(g, kd["wid"]) if own else g.Mettle.fresh(g, kd["wid"], true)) + (" · сейчас в руке" if g.kit == id else (" · " + String(kd["desc"]) if not own else "")), "verb": ("взять" if own else "купить") + ": " + String(kd["name"]).to_lower(),
 		"act": func(): return g._arms_act(g.KIT_ORDER.find(id)), "done": "С собой", "alt": "другое", "alt_act": func(): rack_pick += 1}
 
 

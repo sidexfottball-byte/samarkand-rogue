@@ -117,6 +117,7 @@ func on_ask(g, l) -> bool:
 				return true
 			g.bank -= int(g.KITS[id]["cost"])
 			g.kits_own.append(id)
+			g.Mettle.mend(g.KITS[id]["wid"])
 			_news(g, "%s купил в логово: %s." % [net.friend_name, String(g.KITS[id]["name"]).to_lower()])
 		Ask.CLOTH, Ask.CLOTHES:
 			if n >= g.CLOTHES.size():

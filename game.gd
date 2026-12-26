@@ -36,51 +36,51 @@ const WEAPONS := {
 	"sling": {"name": "Праща", "spr": "sling", "range": 56.0, "arc": 1.8, "dmg": 1, "dur": 0.32, "cd": 0.7, "noise": 0.6, "max": -1, "kind": "sling", "stun": 1.6},
 	"kit_sabre": {"name": "Своя сабля", "spr": "sword", "range": 100.0, "arc": 2.5, "dmg": 2, "dur": 0.34, "cd": 0.44, "noise": 3.2, "max": -1, "kind": "melee"},
 	"dagger": {"name": "Кинжал", "spr": "dagger", "range": 64.0, "arc": 2.0, "dmg": 1, "dur": 0.30, "cd": 0.36, "noise": 2.5, "max": -1, "kind": "melee"},
-	"spear": {"name": "Копьё", "spr": "spear", "range": 150.0, "arc": 0.7, "dmg": 2, "dur": 0.42, "cd": 0.6, "noise": 3.0, "max": 30, "kind": "melee"},
-	"mace": {"name": "Булава", "spr": "mace", "range": 86.0, "arc": 2.2, "dmg": 3, "dur": 0.6, "cd": 0.9, "noise": 5.0, "max": 25, "stun": 1.3, "kind": "melee"},
+	"spear": {"name": "Копьё", "spr": "spear", "range": 150.0, "arc": 0.7, "dmg": 2, "dur": 0.42, "cd": 0.6, "noise": 3.0, "max": 28, "kind": "melee"},
+	"mace": {"name": "Булава", "spr": "mace", "range": 86.0, "arc": 2.2, "dmg": 3, "dur": 0.6, "cd": 0.9, "noise": 5.0, "max": 26, "stun": 1.3, "kind": "melee"},
 	"sabre": {"name": "Сабля", "spr": "sword", "range": 96.0, "arc": 2.4, "dmg": 2, "dur": 0.36, "cd": 0.46, "noise": 3.5, "max": 30, "kind": "melee"},
-	"bow": {"name": "Лук", "spr": "bow", "range": 0.0, "arc": 0.0, "dmg": 2, "dur": 0.35, "cd": 0.62, "noise": 1.5, "max": 35, "kind": "bow"},
+	"bow": {"name": "Лук", "spr": "bow", "range": 0.0, "arc": 0.0, "dmg": 2, "dur": 0.35, "cd": 0.62, "noise": 1.5, "max": 34, "kind": "bow"},
 	# с прилавков дневной ярмарки
-	"axe": {"name": "Топор", "spr": "axe", "range": 84.0, "arc": 2.4, "dmg": 3, "dur": 0.5, "cd": 0.75, "noise": 4.5, "max": 25, "stun": 0.6, "kind": "melee"},
-	"pchak": {"name": "Пчак", "spr": "pchak", "range": 70.0, "arc": 2.0, "dmg": 2, "dur": 0.26, "cd": 0.3, "noise": 2.0, "max": 35, "kind": "melee"},
-	"shield": {"name": "Щит", "spr": "shield", "range": 60.0, "arc": 2.0, "dmg": 1, "dur": 0.3, "cd": 0.5, "noise": 3.0, "max": 30, "stun": 1.4, "kind": "melee", "block": true},
+	"axe": {"name": "Топор", "spr": "axe", "range": 84.0, "arc": 2.4, "dmg": 3, "dur": 0.5, "cd": 0.75, "noise": 4.5, "max": 24, "stun": 0.6, "kind": "melee"},
+	"pchak": {"name": "Пчак", "spr": "pchak", "range": 70.0, "arc": 2.0, "dmg": 2, "dur": 0.26, "cd": 0.3, "noise": 2.0, "max": 38, "kind": "melee"},
+	"shield": {"name": "Щит", "spr": "shield", "range": 60.0, "arc": 2.0, "dmg": 1, "dur": 0.3, "cd": 0.5, "noise": 3.0, "max": 36, "stun": 1.4, "kind": "melee", "block": true},
 	# зачарованные клинки (BLADES): не ломаются, бьют только когда надпись прочитана
 	"blade_pchak": {"name": "Персидский пчак", "spr": "bl_pchak", "range": 76.0, "arc": 2.1, "dmg": 3, "dur": 0.24, "cd": 0.28, "noise": 1.0, "max": -1, "kind": "melee"},
 	"blade_sabre": {"name": "Сабля с вязью", "spr": "bl_sabre", "range": 104.0, "arc": 2.6, "dmg": 4, "dur": 0.36, "cd": 0.46, "noise": 3.0, "max": -1, "stun": 0.5, "kind": "melee"},
 	"blade_star": {"name": "Звёздный клинок", "spr": "bl_star", "range": 116.0, "arc": 3.0, "dmg": 3, "dur": 0.34, "cd": 0.42, "noise": 2.5, "max": -1, "stun": 0.8, "kind": "melee"},
 	# приёмы и супер-удары всего оружия: feats.gd. Новое (24.12) только в конец: по номеру в этом списке друг по сети узнаёт, что в руке
 	"whip": {"name": "Кнут", "spr": "whip", "range": 176.0, "arc": 0.55, "dmg": 1, "dur": 0.42, "cd": 0.6, "noise": 3.4, "max": 40, "kind": "melee"},
-	"flail": {"name": "Цеп", "spr": "flail", "range": 108.0, "arc": 1.9, "dmg": 2, "dur": 0.5, "cd": 0.74, "noise": 4.4, "max": 30, "kind": "melee"},
-	"twin": {"name": "Парные кинжалы", "spr": "twin", "range": 70.0, "arc": 2.0, "dmg": 1, "dur": 0.27, "cd": 0.32, "noise": 1.8, "max": 55, "kind": "melee"},
+	"flail": {"name": "Цеп", "spr": "flail", "range": 108.0, "arc": 1.9, "dmg": 2, "dur": 0.5, "cd": 0.74, "noise": 4.4, "max": 29, "kind": "melee"},
+	"twin": {"name": "Парные кинжалы", "spr": "twin", "range": 70.0, "arc": 2.0, "dmg": 1, "dur": 0.27, "cd": 0.32, "noise": 1.8, "max": 50, "kind": "melee"},
 	"kard": {"name": "Кард", "spr": "kard", "range": 86.0, "arc": 1.1, "dmg": 2, "dur": 0.32, "cd": 0.44, "noise": 1.8, "max": 35, "kind": "melee"},
-	"kisten": {"name": "Кистень", "spr": "kisten", "range": 118.0, "arc": 1.7, "dmg": 2, "dur": 0.42, "cd": 0.62, "noise": 3.2, "max": 32, "kind": "melee"},
+	"kisten": {"name": "Кистень", "spr": "kisten", "range": 118.0, "arc": 1.7, "dmg": 2, "dur": 0.42, "cd": 0.62, "noise": 3.2, "max": 33, "kind": "melee"},
 	"staff": {"name": "Посох дервиша", "spr": "staff", "range": 118.0, "arc": 2.6, "dmg": 1, "dur": 0.36, "cd": 0.44, "noise": 2.4, "max": 45, "kind": "melee"},
-	"chekan": {"name": "Чекан", "spr": "chekan", "range": 84.0, "arc": 1.5, "dmg": 2, "dur": 0.44, "cd": 0.64, "noise": 3.4, "max": 32, "kind": "melee"},
-	"claws": {"name": "Тигриные когти", "spr": "claws", "range": 58.0, "arc": 2.2, "dmg": 1, "dur": 0.22, "cd": 0.26, "noise": 0.4, "max": 60, "kind": "melee"},
+	"chekan": {"name": "Чекан", "spr": "chekan", "range": 84.0, "arc": 1.5, "dmg": 2, "dur": 0.44, "cd": 0.64, "noise": 3.4, "max": 31, "kind": "melee"},
+	"claws": {"name": "Тигриные когти", "spr": "claws", "range": 58.0, "arc": 2.2, "dmg": 1, "dur": 0.22, "cd": 0.26, "noise": 0.4, "max": 58, "kind": "melee"},
 	# голые руки, пока копьё торчит в стене (javelin.gd)
 	"fist": {"name": "Кулаки", "spr": "fist", "range": 64.0, "arc": 1.3, "dmg": 1, "dur": 0.24, "cd": 0.3, "noise": 1.0, "max": -1, "stun": 0.25, "kind": "melee", "push": 180.0},
 	# новое (26.12): newarms.gd
-	"zulfikar": {"name": "Зульфикар", "spr": "zulfikar", "range": 126.0, "arc": 2.8, "dmg": 3, "dur": 0.58, "cd": 0.82, "noise": 4.2, "stun": 0.3, "max": 34, "kind": "melee", "cleave": true, "push": 320.0},
-	"chakra": {"name": "Чакра", "spr": "chakra", "range": 0.0, "arc": 0.0, "dmg": 2, "dur": 0.34, "cd": 0.46, "noise": 1.4, "max": 45, "kind": "disc"},
+	"zulfikar": {"name": "Зульфикар", "spr": "zulfikar", "range": 126.0, "arc": 2.8, "dmg": 3, "dur": 0.58, "cd": 0.82, "noise": 4.2, "stun": 0.3, "max": 32, "kind": "melee", "cleave": true, "push": 320.0},
+	"chakra": {"name": "Чакра", "spr": "chakra", "range": 0.0, "arc": 0.0, "dmg": 2, "dur": 0.34, "cd": 0.46, "noise": 1.4, "max": 44, "kind": "disc"},
 	"throwing": {"name": "Метательные ножи", "spr": "throwing", "range": 0.0, "arc": 0.0, "dmg": 1, "dur": 0.24, "cd": 0.3, "noise": 0.5, "max": 70, "kind": "knives"},
 	"fire_pot": {"name": "Огненный горшок", "spr": "fire_pot", "range": 0.0, "arc": 0.0, "dmg": 1, "dur": 0.5, "cd": 1.5, "noise": 2.0, "max": 16, "kind": "pot"},
-	"blowpipe": {"name": "Духовая трубка", "spr": "blowpipe", "range": 0.0, "arc": 0.0, "dmg": 1, "dur": 0.44, "cd": 1.2, "noise": 0.2, "max": 24, "kind": "pipe"},
-	"war_fan": {"name": "Боевые веера", "spr": "war_fan", "range": 76.0, "arc": 2.4, "dmg": 1, "dur": 0.25, "cd": 0.29, "noise": 1.2, "max": 60, "kind": "melee"},
+	"blowpipe": {"name": "Духовая трубка", "spr": "blowpipe", "range": 0.0, "arc": 0.0, "dmg": 1, "dur": 0.44, "cd": 1.2, "noise": 0.2, "max": 25, "kind": "pipe"},
+	"war_fan": {"name": "Боевые веера", "spr": "war_fan", "range": 76.0, "arc": 2.4, "dmg": 1, "dur": 0.25, "cd": 0.29, "noise": 1.2, "max": 54, "kind": "melee"},
 	# из дерева и камня (tiers.gd): железные выше
-	"wood_dagger": {"name": "Деревянный нож", "spr": "dagger", "range": 64.0, "arc": 2.0, "dmg": 1, "dur": 0.30, "cd": 0.36, "noise": 2.5, "max": 12, "kind": "melee"},
-	"stone_dagger": {"name": "Каменный нож", "spr": "dagger", "range": 64.0, "arc": 2.0, "dmg": 1, "dur": 0.30, "cd": 0.42, "noise": 2.5, "max": 20, "kind": "melee"},
+	"wood_dagger": {"name": "Деревянный нож", "spr": "dagger", "range": 64.0, "arc": 2.0, "dmg": 1, "dur": 0.30, "cd": 0.36, "noise": 2.5, "max": 14, "kind": "melee"},
+	"stone_dagger": {"name": "Каменный нож", "spr": "dagger", "range": 64.0, "arc": 2.0, "dmg": 1, "dur": 0.30, "cd": 0.42, "noise": 2.5, "max": 23, "kind": "melee"},
 	"wood_sabre": {"name": "Деревянная сабля", "spr": "sword", "range": 96.0, "arc": 2.4, "dmg": 1, "dur": 0.36, "cd": 0.46, "noise": 3.5, "max": 12, "kind": "melee"},
 	"stone_sabre": {"name": "Каменная сабля", "spr": "sword", "range": 96.0, "arc": 2.4, "dmg": 2, "dur": 0.36, "cd": 0.54, "noise": 3.5, "max": 20, "kind": "melee"},
-	"wood_spear": {"name": "Деревянное копьё", "spr": "spear", "range": 150.0, "arc": 0.7, "dmg": 1, "dur": 0.42, "cd": 0.6, "noise": 3.0, "max": 12, "kind": "melee"},
-	"stone_spear": {"name": "Каменное копьё", "spr": "spear", "range": 150.0, "arc": 0.7, "dmg": 2, "dur": 0.42, "cd": 0.71, "noise": 3.0, "max": 20, "kind": "melee"},
+	"wood_spear": {"name": "Деревянное копьё", "spr": "spear", "range": 150.0, "arc": 0.7, "dmg": 1, "dur": 0.42, "cd": 0.6, "noise": 3.0, "max": 11, "kind": "melee"},
+	"stone_spear": {"name": "Каменное копьё", "spr": "spear", "range": 150.0, "arc": 0.7, "dmg": 2, "dur": 0.42, "cd": 0.71, "noise": 3.0, "max": 19, "kind": "melee"},
 	"wood_mace": {"name": "Деревянная булава", "spr": "mace", "range": 86.0, "arc": 2.2, "dmg": 2, "dur": 0.6, "cd": 0.9, "noise": 5.0, "max": 10, "stun": 1.3, "kind": "melee"},
-	"stone_mace": {"name": "Каменная булава", "spr": "mace", "range": 86.0, "arc": 2.2, "dmg": 3, "dur": 0.6, "cd": 1.06, "noise": 5.0, "max": 16, "stun": 1.3, "kind": "melee"},
-	"wood_axe": {"name": "Деревянный топор", "spr": "axe", "range": 84.0, "arc": 2.4, "dmg": 2, "dur": 0.5, "cd": 0.75, "noise": 4.5, "max": 10, "stun": 0.6, "kind": "melee"},
-	"stone_axe": {"name": "Каменный топор", "spr": "axe", "range": 84.0, "arc": 2.4, "dmg": 3, "dur": 0.5, "cd": 0.88, "noise": 4.5, "max": 16, "stun": 0.6, "kind": "melee"},
+	"stone_mace": {"name": "Каменная булава", "spr": "mace", "range": 86.0, "arc": 2.2, "dmg": 3, "dur": 0.6, "cd": 1.06, "noise": 5.0, "max": 18, "stun": 1.3, "kind": "melee"},
+	"wood_axe": {"name": "Деревянный топор", "spr": "axe", "range": 84.0, "arc": 2.4, "dmg": 2, "dur": 0.5, "cd": 0.75, "noise": 4.5, "max": 9, "stun": 0.6, "kind": "melee"},
+	"stone_axe": {"name": "Каменный топор", "spr": "axe", "range": 84.0, "arc": 2.4, "dmg": 3, "dur": 0.5, "cd": 0.88, "noise": 4.5, "max": 17, "stun": 0.6, "kind": "melee"},
 	"wood_twin": {"name": "Деревянные кинжалы", "spr": "twin", "range": 70.0, "arc": 2.0, "dmg": 1, "dur": 0.27, "cd": 0.32, "noise": 1.8, "max": 22, "kind": "melee"},
 	"stone_twin": {"name": "Каменные кинжалы", "spr": "twin", "range": 70.0, "arc": 2.0, "dmg": 1, "dur": 0.27, "cd": 0.38, "noise": 1.8, "max": 36, "kind": "melee"},
-	"wood_flail": {"name": "Деревянный цеп", "spr": "flail", "range": 108.0, "arc": 1.9, "dmg": 1, "dur": 0.5, "cd": 0.74, "noise": 4.4, "max": 12, "kind": "melee"},
-	"stone_flail": {"name": "Каменный цеп", "spr": "flail", "range": 108.0, "arc": 1.9, "dmg": 2, "dur": 0.5, "cd": 0.87, "noise": 4.4, "max": 20, "kind": "melee"},
+	"wood_flail": {"name": "Деревянный цеп", "spr": "flail", "range": 108.0, "arc": 1.9, "dmg": 1, "dur": 0.5, "cd": 0.74, "noise": 4.4, "max": 13, "kind": "melee"},
+	"stone_flail": {"name": "Каменный цеп", "spr": "flail", "range": 108.0, "arc": 1.9, "dmg": 2, "dur": 0.5, "cd": 0.87, "noise": 4.4, "max": 21, "kind": "melee"},
 }
 
 # Зачарованные клинки: на клинке вязь (арабская или персидская), на нём чары.
@@ -609,6 +609,7 @@ class Enemy:
 	var face := 0.0
 	var cut := 0                    # который удар: бойцы бьют по-разному, см. smear.gd
 	var hp := 4
+	var chip := 0                   # десятые доли ударов, что ещё не сложились в целую жизнь (mettle.gd)
 	var state := "patrol"
 	var alert := 0.0
 	var wps: Array = []
@@ -860,6 +861,7 @@ const Korvon := preload("res://korvon.gd")       # караван идёт по 
 const Herd := preload("res://herd.gd")           # корова, козы, овцы и куры: хлев, базар, чужие дворы
 const Garden := preload("res://garden.gd")       # огород: семена, полив, движения у грядки
 const Pouch := preload("res://pouch.gd")         # материал, семена и плоды в сумке, сундучок логова
+const Mettle := preload("res://mettle.gd")       # атака и прочность каждого оружия
 const Tiers := preload("res://tiers.gd")         # оружие из дерева, камня и железа
 const Picks := preload("res://picks.gd")         # отмычки: тратятся, куются, улучшаются
 const Strip := preload("res://strip.gd")         # руны, черты и навыки: на экране один значок, список в инвентаре
@@ -1242,6 +1244,7 @@ func _apply_save(d: Dictionary) -> bool:
 	houses.restore(d.get("houses", {}))
 	tutor.restore(d.get("tutor", {}))
 	smithy.restore(d.get("smith", {}))
+	Mettle.restore(d.get("mettle", {}))
 	runes.restore(d.get("runes", {}))
 	Strangers.restore(d.get("strangers", {}))
 	Fest.restore(d.get("fest", null))
@@ -1435,7 +1438,7 @@ func _save() -> void:
 		return
 	if mode == "lair":
 		_remember_stock_hand()
-	var data := JSON.stringify({"loot_bag": stock_bag, "pouch": Pouch.data(self), "pranks": Hush.Prank.data(), "mourn": Mourn.data(), "sneaks": Sneaks.data(), "siab": Siab.data(), "doves": Doves.data(), "spent": Spent.data(self), "skills": Skills.data(), "orchard": Orchard.data(), "garden_seed": Garden.data(), "herd": Herd.data(), "korvon": Korvon.data(), "fishing": Fishing.data(), "streets": streets.data(), "houses": houses.data(), "tutor": tutor.data(), "bank": bank, "moved": true, "walls": wall_known, "own_purse": own_purse, "guests": guests, "runs": runs, "up": up, "day": daytime, "blades": blades_own, "scripts": scripts, "hunger": hunger, "clock": clock, "day_n": day_n, "furn": furn_stock, "rested": rested, "clothes": clothes_own, "worn": worn, "stash": stash, "heat": heat, "bounty": bounty.data(), "dress": dress.data(), "weak": Weak.data(), "mate": Mate.data(), "yard": Yard.data(), "works": Works.data(), "guild": Guild.data(), "vaults": Vaults.data(), "bosses": Bosses.data(), "suits": Suits.data(), "carry": pause.Carry.data(), "needs": Needs.data(), "dishes": Dishes.data(), "wash": Wash.data(), "bath": Bath.data(), "seized": seized, "museum": museum.data(), "hot_stock": hot_stock, "jail": jail, "pantry": pantry, "garden_day": garden_day, "pen": _pen_with_walkers(), "dest": dest, "first_out": first_out, "seen": places_seen, "name": hero_name, "story": _story_kept(), "diff": difficulty, "kit": kit, "kits": kits_own, "inv": stock_inv, "inventory_hand": stock_hand, "larder": larder, "sling_start": true, "inspect": _inspect_data(), "smith": smithy.data(), "runes": runes.data(), "strangers": Strangers.data(), "fest": Fest.data(), "dwellers": Dwellers.data(), "guide": Guide.data(), "way": Way.data(), "ropes": Ropes.data(self), "goals": Goals.data(), "kin": Goals.Kin.data(), "supply": Supply.data(), "power": Power.data(), "road": Road.data(), "talents": Talents.data(), "night": night.data()})
+	var data := JSON.stringify({"loot_bag": stock_bag, "pouch": Pouch.data(self), "pranks": Hush.Prank.data(), "mourn": Mourn.data(), "sneaks": Sneaks.data(), "siab": Siab.data(), "doves": Doves.data(), "spent": Spent.data(self), "skills": Skills.data(), "orchard": Orchard.data(), "garden_seed": Garden.data(), "herd": Herd.data(), "korvon": Korvon.data(), "fishing": Fishing.data(), "streets": streets.data(), "houses": houses.data(), "tutor": tutor.data(), "bank": bank, "moved": true, "walls": wall_known, "own_purse": own_purse, "guests": guests, "runs": runs, "up": up, "day": daytime, "blades": blades_own, "scripts": scripts, "hunger": hunger, "clock": clock, "day_n": day_n, "furn": furn_stock, "rested": rested, "clothes": clothes_own, "worn": worn, "stash": stash, "heat": heat, "bounty": bounty.data(), "dress": dress.data(), "weak": Weak.data(), "mate": Mate.data(), "yard": Yard.data(), "works": Works.data(), "guild": Guild.data(), "vaults": Vaults.data(), "bosses": Bosses.data(), "suits": Suits.data(), "carry": pause.Carry.data(), "needs": Needs.data(), "dishes": Dishes.data(), "wash": Wash.data(), "bath": Bath.data(), "seized": seized, "museum": museum.data(), "hot_stock": hot_stock, "jail": jail, "pantry": pantry, "garden_day": garden_day, "pen": _pen_with_walkers(), "dest": dest, "first_out": first_out, "seen": places_seen, "name": hero_name, "story": _story_kept(), "diff": difficulty, "kit": kit, "kits": kits_own, "inv": stock_inv, "inventory_hand": stock_hand, "larder": larder, "sling_start": true, "inspect": _inspect_data(), "smith": smithy.data(), "mettle": Mettle.data(), "runes": runes.data(), "strangers": Strangers.data(), "fest": Fest.data(), "dwellers": Dwellers.data(), "guide": Guide.data(), "way": Way.data(), "ropes": Ropes.data(self), "goals": Goals.data(), "kin": Goals.Kin.data(), "supply": Supply.data(), "power": Power.data(), "road": Road.data(), "talents": Talents.data(), "night": night.data()})
 	# пишем рядом и подменяем: свет погас посреди записи — старое сохранение цело
 	var f := FileAccess.open(save_path + ".new", FileAccess.WRITE)
 	if f == null:
@@ -2128,7 +2131,7 @@ func _enemy(type: String, tx: float, ty: float, wps: Array, face: float = 0.0) -
 	e.pos = (Vector2(tx, ty) + build_off) * TS
 	e.face = face
 	e.base_face = face
-	e.hp = int({"guard": 4, "archer": 3, "watch": 5, "hound": 2, "shield": 5}[type])
+	e.hp = int({"guard": 6, "archer": 4, "watch": 7, "hound": 2, "shield": 7}[type])
 	e.wid = String({"guard": "spear", "archer": "bow", "watch": "sabre", "hound": "dagger", "shield": "mace"}[type])
 	if type == "hound":
 		e.armed = false
@@ -4002,7 +4005,7 @@ const KITS := {
 	"my_axe": {"name": "Ойболта", "wid": "my_axe", "cost": 0, "forged": true, "desc": "Своя работа. Сбивает щиты и отбрасывает."},
 	"my_mace": {"name": "Шашпар", "wid": "my_mace", "cost": 0, "forged": true, "desc": "Своя работа. Дробит кости и щиты, оглушает."},
 	"my_spear": {"name": "Найза", "wid": "my_spear", "cost": 0, "forged": true, "desc": "Своя работа. Длинное копьё, отталкивает врага."},
-	"bulat": {"name": "Булатная сабля", "wid": "bulat", "cost": 0, "forged": true, "desc": "Своя работа. Режет щиты, 3 урона."},
+	"bulat": {"name": "Булатная сабля", "wid": "bulat", "cost": 0, "forged": true, "desc": "Своя работа. Режет щиты."},
 	"sling": {"name": "Праща", "wid": "sling", "cost": 0, "desc": "Держи кнопку — раскрути, отпусти — кинь. Вплотную со спины — тихо."},
 	# новое (24.12): стойка у западной стены логова (den.gd, "rack")
 	"whip": {"name": "Кнут", "wid": "whip", "cost": 220, "rack": true, "desc": "Выбивает оружие из рук, стягивает товар с прилавка."},
@@ -4044,6 +4047,7 @@ func _arms_act(i: int) -> bool:
 		return false
 	bank -= cost
 	kits_own.append(id)
+	Mettle.mend(KITS[id]["wid"])
 	kit = id
 	_sfx("good", null, 0.0)
 	_save()
@@ -4504,6 +4508,7 @@ func _hero_strike() -> void:
 		h.fired = true
 		projs.append({"pos":h.pos+flight*14,"vel":flight*890,"dmg":dmg,"own":"hero","kind":"bolt","life":1.15,"lift":SHOT_LIFT,"pierced":null})
 		Feats.Art.fire(self, flight, false)
+		_use_weapon()
 		return
 	if w.kind in ["gun","scatter"]:
 		h.fired = true
@@ -4511,6 +4516,7 @@ func _hero_strike() -> void:
 		if shot.is_zero_approx(): shot = Vector2.from_angle(h.face)
 		var short: bool = w.kind=="scatter"
 		Feats.Art.fire(self, shot, false)
+		_use_weapon()
 		h.kb = -shot*104
 		if short:
 			for n in [-1,0,1]:
@@ -4535,6 +4541,7 @@ func _hero_strike() -> void:
 			return
 		var sd := _shot_dir()
 		Feats.Art.fire(self, sd, k >= 1.0)
+		_use_weapon()
 		projs.append({"pos": h.pos + sd * 20.0, "vel": sd * (520.0 + 420.0 * k if live else 640.0), "dmg": (2 if k >= 1.0 else 1) + maxi(0, dmg - int(w["dmg"])), "own": "hero", "kind": "stone", "life": 1.1, "stun": float(w["stun"]) * (0.5 + k), "lift": SHOT_LIFT if live else 0.0, "hop": k >= 1.0})
 		return
 	_strike_look(w, spin)
@@ -4732,7 +4739,10 @@ func _draw_strikes() -> void:
 
 
 func _use_weapon() -> void:
-	if not _stolen_active() or Javelin.bare(hero) or runes.mine(self, hero.weapon["id"]):      # с руной или закалкой оружие своё и не ломается
+	if Javelin.bare(hero):
+		return
+	if Mettle.own(self):      # своё, с руной или закалкой: не ломается, а тупится
+		Mettle.wear(self)
 		return
 	hero.weapon["dur"] -= 1
 	if hero.weapon["dur"] <= 0:
@@ -4744,6 +4754,7 @@ func _use_weapon() -> void:
 
 
 func _hurt_enemy(e: Enemy, dmg: int, dir: Vector2, stun: float) -> void:
+	dmg = Mettle.hit(self, e, dmg)
 	if e.job.has("ward") and e.job["ward"].call(self, e):
 		return
 	if e.job.has("rope") and Ropes.struck(self, e):
@@ -4763,7 +4774,7 @@ func _hurt_enemy(e: Enemy, dmg: int, dir: Vector2, stun: float) -> void:
 		if e.state != "chase":
 			_set_chase(e)
 		return
-	dmg = Weak.hit(self, e, dmg, dir) + runes.power(self) + (0 if runes.alien else Dishes.power())
+	dmg = Weak.hit(self, e, dmg, dir) + runes.power(self) + (0 if runes.alien or runes.deep else Dishes.power())
 	e.hp -= dmg
 	e.flash = 0.18
 	e.kb = dir * 260.0
@@ -4782,7 +4793,7 @@ func _hurt_enemy(e: Enemy, dmg: int, dir: Vector2, stun: float) -> void:
 	if e.hp <= 0:
 		_kill_enemy(e, false)
 		return
-	_float("-%d" % dmg, e.pos + Vector2(0, -80), Color("ffd0d0"))
+	_float(Mettle.shown(dmg), e.pos + Vector2(0, -80), Color("ffd0d0"))
 	if e.state != "chase":
 		_set_chase(e)
 	_noise(e.pos, 5.0)
@@ -5506,8 +5517,8 @@ func _take_prop(p: Dictionary) -> void:
 			h.eat_t = 0.8
 			_sfx("eat", null, 0.0)
 			p["taken"] = true
-			hunger = minf(100.0, hunger + float(p["fill"]))
-			_float("%s: сытость +%d" % [p["food"], int(p["fill"])], h.pos + Vector2(-60, -90), Color("7ee0a0"))
+			var mend := Meals.feed(self, float(p["fill"]))
+			_float("%s: сытость +%d%s" % [p["food"], int(p["fill"]), Meals.hearts(mend)], h.pos + Vector2(-60, -90), Color("7ee0a0"))
 		"animal":
 			p["taken"] = true
 			h.pets.append({"kind": p["animal"], "owner": p["owner"], "pos": p["pos"]})
@@ -7881,7 +7892,13 @@ func _draw_pick() -> void:
 # Одна раскладка жизненных показателей для улицы, крыш и домов.
 func draw_vitals(c: CanvasItem, first_heart: Vector2) -> void:
 	for k in hero.max_hp:
-		Pix.spr_center(c, "heart" if k < hero.hp else "heart0", first_heart + Vector2(k * 24, 0), 2)
+		var at := first_heart + Vector2(k * 24, 0)
+		Pix.spr_center(c, "heart" if k < hero.hp else "heart0", at, 2)
+		if not net.swapped and not Meals.mended.is_empty() and k >= int(Meals.mended["from"]) and k < int(Meals.mended["to"]):      # от еды: сердце вспыхивает и растёт на миг
+			var u: float = float(Meals.mended["t"]) / 0.9
+			c.draw_arc(at, 8.0 + 14.0 * (1.0 - u), 0.0, TAU, 20, Color(1.0, 0.72, 0.72, u), 3.0)
+			if u > 0.6:
+				Pix.spr_center(c, "heart", at, 3)
 	# Каждому контейнеру сердца соответствует одна лепёшка; сытость по-прежнему 0..100.
 	var total_halves := hero.max_hp * 2
 	var halves := clampi(ceili(hunger * total_halves / 100.0), 0, total_halves)
@@ -8744,7 +8761,7 @@ func _hurt_civ(e: Enemy, dmg: int, dir: Vector2, stun: float) -> void:
 		_kill_enemy(e, false)
 		_float("Без чувств" if e.type != "merchant" else "Убит", e.pos + Vector2(-30, -80), Color("ffd0d0"))
 		return
-	_float("-%d" % dmg, e.pos + Vector2(0, -80), Color("ffd0d0"))
+	_float(Mettle.shown(dmg), e.pos + Vector2(0, -80), Color("ffd0d0"))
 	if e.type == "merchant":
 		# не отдаст без боя
 		if e.state != "grab":
@@ -10444,12 +10461,9 @@ func _eat(id: String, bad: bool, seat := Vector2.INF, view := 0.25) -> void:
 		_float("%s несвежий... Тошнит!" % g["name"], h.pos + Vector2(-60, -90), Color("b8e07a"))
 		_say("Тухлое!", 3.0)
 		return
-	hunger = minf(100.0, hunger + float(g["fill"]))
-	h.hp = mini(h.max_hp, h.hp + int(g["heal"]))
-	h.faint_cd = maxf(h.faint_cd, Needs.WARN + 4.0)
-	Needs.water = minf(100.0, Needs.water + float(g.get("wet", 0)))
+	var n := Meals.feed(self, float(g["fill"]), int(g["heal"]), float(g.get("wet", 0)))
 	Dishes.eaten(self, id)
-	_float("%s: сытость +%d" % [g["name"], int(g["fill"])], h.pos + Vector2(-50, -90), Color("ffcf8a"))
+	_float("%s: сытость +%d%s" % [g["name"], int(g["fill"]), Meals.hearts(n)], h.pos + Vector2(-50, -90), Color("ff9a9a") if n > 0 else Color("ffcf8a"))
 
 
 func _starving() -> bool:
@@ -10483,8 +10497,8 @@ func _update_hunger(dt: float) -> void:
 			_noise(h.pos, 2.5, true)
 	if hunger < HUNGRY and h.snack > 0 and h.faint_t <= 0.0:
 		h.snack -= 1
-		hunger = minf(100.0, hunger + 40.0)
-		_float("Узелок с дастархана: +40", h.pos + Vector2(-60, -96), Color("ffcf8a"))
+		var mend := Meals.feed(self, 40.0, 1)
+		_float("Узелок с дастархана: +40" + Meals.hearts(mend), h.pos + Vector2(-60, -96), Color("ffcf8a"))
 	if hunger < HUNGRY and h.hide == null:
 		h.growl_cd -= dt
 		if h.growl_cd <= 0.0:
@@ -10512,7 +10526,7 @@ func _update_hunger(dt: float) -> void:
 
 
 func _lair_meal() -> bool:
-	if hunger >= 99.0:
+	if Meals.full(self):
 		_lair_say("Ты сыт. Дастархан подождёт.")
 		return false
 	# вор ест любую еду: сперва самую сытную из сумки, потом урожай с грядок
@@ -11308,7 +11322,7 @@ func _eat_pantry() -> bool:
 	if pantry.is_empty():
 		_lair_say("Запасы пусты. Собери урожай с грядок.")
 		return false
-	if hunger >= 99.0:
+	if Meals.full(self):
 		_lair_say("Ты сыт.")
 		return false
 	var best := -1
@@ -11322,11 +11336,9 @@ func _eat_pantry() -> bool:
 		return false
 	var it: Dictionary = pantry[best]
 	pantry.remove_at(best)
-	hunger = minf(100.0, hunger + (float(CROPS[it["id"]]["fill"]) if CROPS.has(it["id"]) else 12.0))
-	if it["id"] in ["qovun", "tarvuz", "sut"]:
-		Needs.water = minf(100.0, Needs.water + 30.0)
+	var n := Meals.feed(self, float(CROPS[it["id"]]["fill"]) if CROPS.has(it["id"]) else 12.0, -1, 30.0 if it["id"] in ["qovun", "tarvuz", "sut"] else 0.0)
 	_save()
-	_lair_say("Съел из запасов: %s. Сытость %d." % [CROPS[it["id"]]["name"].to_lower() if CROPS.has(it["id"]) else "сушёная рыба", int(hunger)])
+	_lair_say("Съел из запасов: %s. Сытость %d.%s" % [CROPS[it["id"]]["name"].to_lower() if CROPS.has(it["id"]) else "сушёная рыба", int(hunger), Meals.hearts(n)])
 	return true
 
 

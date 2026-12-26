@@ -217,16 +217,15 @@ static func smith(g, line := "") -> Dictionary:
 	if torn != "":
 		var cost: int = g.Suits.mend_price(g, torn)
 		opts.append({"t": "Починить: %s, прочность %d из %d" % [String(g.CLOTHES[torn]["name"]).to_lower(), g.Suits.left(torn), g.Suits.LIFE[torn]], "sub": str(cost), "act": func(): return _mend(g, cost, func(): g.Suits.mend(g, torn))})
-	var hand = g.hero.weapon
-	if hand != null and hand.has("max") and int(hand["dur"]) < int(hand["max"]) and not g.runes.mine(g, hand["id"]):
-		var cost: int = maxi(5, int(ceil(40.0 * (1.0 - float(hand["dur"]) / float(hand["max"])))))
-		opts.append({"t": "Наточить: %s, прочность %d из %d" % [String(g.WEAPONS[hand["id"]]["name"]).to_lower(), int(hand["dur"]), int(hand["max"])], "sub": str(cost), "act": func(): return _mend(g, cost, func(): hand["dur"] = hand["max"])})
+	var edge: Dictionary = g.Mettle.offer(g, 40.0)
+	if not edge.is_empty():
+		opts.append({"t": edge["t"], "sub": str(edge["price"]), "act": func(): return _mend(g, edge["price"], edge["act"])})
 	opts = g.Goals.Kin.opts(g, "temirchi", func(): return smith(g)["opts"]) + opts
 	opts.append({"t": "Уйти"})
 	if line == "" and not g.foreign and not g.Goals.Kin.of("temirchi")["met"]:
 		line = g.Goals.Kin.d_hello("temirchi")
 	if line == "":
-		line = "%s: ступень %d из %d. %s" % [nm, step, g.smithy.TOP, "Каждая закалка прибавляет удару единицу и открывает слот под руну." if step < g.smithy.TOP else "Лучше уже не сделать, дальше дело за рунами."]
+		line = "%s: ступень %d из %d. %s" % [nm, step, g.smithy.TOP, "Каждая закалка прибавляет удару 10 и открывает слот под руну." if step < g.smithy.TOP else "Лучше уже не сделать, дальше дело за рунами."]
 	return {"line": line, "opts": opts}
 
 

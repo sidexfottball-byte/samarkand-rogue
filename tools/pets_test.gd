@@ -75,7 +75,10 @@ static func run(game) -> String:
 			e.stun = 999.0
 			_tick(480)
 			hits.append(30 - e.hp)
-		_ok("bites_" + kind, hits[0] >= 2 and hits[0] <= 8 and hits[2] > hits[0], hits)
+		if kind == "dog":
+			_ok("bites_" + kind, hits[0] >= 2 and hits[0] <= 8 and hits[2] > hits[0], hits)
+		else:      # кошка только царапает (mettle.gd)
+			_ok("bites_" + kind, hits[0] <= 2 and hits[2] >= hits[0] and hits[2] <= 4, hits)
 	# пёс второй ступени держит врага
 	_clear()
 	a = _pet("dog", 2)

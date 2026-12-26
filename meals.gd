@@ -18,6 +18,8 @@ static var plates := {}     # кто из людей что ест
 
 
 static func restore() -> void:
+	crumbs = 0.0
+	mended = {}
 	now = {}
 	quick = {}
 	plates = {}
@@ -29,6 +31,45 @@ static func on() -> bool:
 
 static func seated() -> bool:
 	return on() and now["seat"] != Vector2.INF
+
+
+# ---------- сытость и сердечки ----------
+
+# Любая еда лечит. Всё, что вор ест, идёт сюда: сытость, вода и сердечки разом, иначе где-нибудь опять забудут полечить.
+# heal меньше нуля — перекус без своей силы (миска с подноса, яблоко, морковь): каждые CRUMB сытости дают сердце
+const CRUMB := 10.0
+static var crumbs := 0.0
+static var mended := {}     # какие сердца только что наполнились: from, to, t
+
+
+static func feed(g, fill: float, heal := -1, wet := 0.0) -> int:
+	var h = g.hero
+	g.hunger = minf(100.0, g.hunger + fill)
+	if wet > 0.0:
+		g.Needs.water = minf(100.0, g.Needs.water + wet)
+	h.faint_cd = maxf(h.faint_cd, g.Needs.WARN + 4.0)
+	if h.hp >= h.max_hp or h.dead:
+		crumbs = 0.0
+		return 0
+	if heal < 0:
+		crumbs += fill
+		heal = int(crumbs / CRUMB)
+		crumbs -= heal * CRUMB
+	var n := mini(heal, h.max_hp - h.hp)
+	if n > 0:
+		h.hp += n
+		mended = {"from": h.hp - n, "to": h.hp, "t": 0.9}
+	return n
+
+
+# хвост подписи: сколько сердечек вернулось
+static func hearts(n: int) -> String:
+	return "  +%d ♥" % n if n > 0 else ""
+
+
+# сытый, но раненый поесть может: ради сердечек
+static func full(g) -> bool:
+	return g.hunger >= 99.0 and g.hero.hp >= g.hero.max_hp
 
 
 # ---------- вор ест ----------
@@ -55,6 +96,10 @@ static func stop(g) -> void:
 
 static func tick(g, dt: float) -> void:
 	auto(g, dt)
+	if not mended.is_empty():
+		mended["t"] -= dt
+		if mended["t"] <= 0.0:
+			mended = {}
 	if not quick.is_empty():
 		quick["t"] -= dt
 		if quick["t"] <= 0.0 or not quick["it"] in g.hero.inv:

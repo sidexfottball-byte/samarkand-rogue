@@ -19,6 +19,12 @@ const PLANS := {
 	"kisten": ["iii", "w.i", "..."],
 	"chekan": ["iii", ".wi", ".w."],
 	"flail": ["iii", "wwi", "wwi"],
+	# броня: у неё плечи наверху
+	"lamellar": ["i.i", "iwi", ".i."],
+	"mail": ["i.i", "iii", ".i."],
+	"spike": ["s.s", "iii", "iii"],
+	"mirror": ["i.i", "isi", "iii"],
+	"heavy": ["iwi", "iii", "iii"],
 }
 const STEPS := [["...", "i*i", "..."], [".i.", "i*i", ".i."], ["iii", ".*.", "iii"]]      # закалка и броня: 2, 4, 6 железа
 const LETTER := {"i": "iron", "w": "wood", "s": "stone"}
@@ -114,6 +120,11 @@ static func recipes(g) -> Array:
 				var plan := GAP.duplicate()
 				plan[4] = q["key"]
 				out.append({"key": q["key"], "name": "Железо", "plan": plan, "n": 1, "tip": "Расплавить: %s" % String(q["name"]).to_lower(), "melt": q["i"], "loose": true})
+			for q in edges(g):
+				var plan := GAP.duplicate()
+				plan[4] = q[0]
+				plan[7] = "iron"
+				out.append({"key": "fix:" + q[0], "name": q[1], "plan": plan, "n": 1, "tip": "Наточить: прочность %d из %d" % [q[2], q[3]], "fix": q[0], "loose": true})
 			for id in torn(g):
 				var plan := GAP.duplicate()
 				plan[4] = "c:" + id
@@ -139,6 +150,18 @@ static func junk(g) -> Array:
 	return out
 
 
+# стёршееся оружие: [метка, имя, сколько осталось, сколько было]
+static func edges(g) -> Array:
+	var out := []
+	for w in g.Mettle.blunt(g):
+		out.append(["w:" + w, g.WEAPONS[w]["name"], g.Mettle.left(w), g.Mettle.life(w)])
+	for q in junk(g):
+		var it: Dictionary = g.hero.weapon if q["i"] == -2 else g.hero.inv[q["i"]]
+		if int(it["dur"]) < int(it.get("max", it["dur"])):
+			out.append([q["key"], q["name"], int(it["dur"]), int(it["max"])])
+	return out
+
+
 static func torn(g) -> Array:
 	return g.CLOTHES.keys().filter(func(id): return id in g.clothes_own and g.Suits.life(id) >= 0.0 and g.Suits.life(id) < 1.0)
 
@@ -149,7 +172,7 @@ static func stock(g) -> Array:
 		"kazan", "tandir":
 			return g.INGREDIENTS.keys() + ["fish"] + KITCHEN.keys()
 		"horn":
-			return junk(g).map(func(q): return q["key"]) + torn(g).map(func(id): return "c:" + id) + ["iron"]
+			return junk(g).map(func(q): return q["key"]) + g.Mettle.blunt(g).map(func(w): return "w:" + w) + torn(g).map(func(id): return "c:" + id) + ["iron"]
 	var out := ["iron", "wood", "stone"]
 	for r in g.smithy.todo(g):
 		if r.has("temper") or r.has("armor"):
@@ -176,6 +199,8 @@ static func title(g, id: String) -> String:
 		return ""
 	if id.begins_with("c:"):
 		return g.CLOTHES[id.substr(2)]["name"]
+	if id.begins_with("w:"):
+		return g.WEAPONS[id.substr(2)]["name"]
 	if id.begins_with("k:"):
 		return g.runes.title(g, id.substr(2))
 	if id == "fish":
@@ -269,7 +294,7 @@ static func take(g) -> bool:
 	if r.has("fix"):
 		grid = GAP.duplicate()
 		g.smithy.patch(g, r["fix"])
-		say("%s: как новая" % r["name"])
+		say("%s: %s" % [r["name"], "снова острое" if ":" in String(r["fix"]) else "как новая"])
 		return true
 	look[kind] = r["key"]
 	var ok = g.smithy.start(g, r["raw"], at) if kind == "anvil" else g.den.start_cook(g, r["key"])
@@ -437,7 +462,7 @@ static func _blade(g, c: CanvasItem, id: String, mid: Vector2, room: float) -> v
 # что выйдет: оружие, броня, блюдо или слиток
 static func _result(g, c: CanvasItem, r: Dictionary, mid: Vector2, big: bool) -> void:
 	if r.has("raw"):
-		if r["raw"].has("armor"):
+		if r["raw"].has("armor") or r["raw"].has("suit"):
 			Pix.spr_center(c, "c_" + String(r["raw"]["id"]), mid, 4 if big else 2)
 		elif String(r["raw"]["id"]).begins_with("picks"):
 			g.Picks.icon(c, mid, 6.0 if big else 2.5, g.Picks.level(g) + int(r["raw"]["id"] == "picks_up"))
@@ -445,6 +470,8 @@ static func _result(g, c: CanvasItem, r: Dictionary, mid: Vector2, big: bool) ->
 			_blade(g, c, r["raw"]["id"], mid, 70.0 if big else 32.0)
 	elif r.has("melt"):
 		Art.icon(c, "iron", mid, 4 if big else 1)
+	elif r.has("fix") and ":" in String(r["fix"]):
+		icon(g, c, r["fix"], mid, 3 if big else 1)
 	elif r.has("fix"):
 		Pix.spr_center(c, "c_" + String(r["fix"]), mid, 4 if big else 2)
 	else:
@@ -523,7 +550,7 @@ static func _draw_book(bag, g, c, list: Array, mouse: Vector2) -> void:
 	bag._inv_bevel(c, BOOK, 6, bag.INSET, bag.STROKE)
 	bag._inv_label(c, BOOK.position + Vector2(14, 26), "Книга рецептов", 19, bag.SAND)
 	if list.is_empty():
-		var none := "Плавить нечего. Принеси чужое оружие или порванную броню." if kind == "horn" else "Всё сковано, закалено и укреплено."
+		var none := "Плавить и чинить нечего. Принеси чужое оружие, порванную броню или затупленный клинок." if kind == "horn" else "Всё сковано, закалено и укреплено."
 		c.draw_multiline_string(ThemeDB.fallback_font, BOOK.position + Vector2(14, 66), none, HORIZONTAL_ALIGNMENT_LEFT, BOOK.size.x - 28, 17, 4, bag.MUTED)
 		return
 	for i in mini(ROWS, list.size() - top):

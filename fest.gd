@@ -327,7 +327,7 @@ static func _treat(g, p: Dictionary) -> void:
 	treats -= 1
 	g._sfx("coin", null, -10.0)
 	g._float(["Хайит муборак, сынок!", "Рахмат, заходи ещё!", "Долгих лет тебе!", "Пусть дом будет полон!", "Вот это гость!", "И моего плова поешь!"][p["n"]], e.pos + Vector2(-90, -110), Color("ffe8b8"))
-	g.hunger = minf(100.0, g.hunger + 12.0)
+	g.Meals.feed(g, 12.0)
 	if treats == 0:
 		_once(g, "thanks")
 		g.streets.rep = mini(10, g.streets.rep + 2)
@@ -342,8 +342,7 @@ static func _bite(g, p: Dictionary) -> void:
 	if not _once(g, String(p["name"])):
 		g._float("Пробу дают один раз", p["pos"] + Vector2(-80, -110), Color("ffe0a0"))
 		return
-	g.hunger = minf(100.0, g.hunger + 25.0)
-	g.hero.hp = mini(g.hero.max_hp, g.hero.hp + 1)
+	g.Meals.feed(g, 25.0, 1)
 	g._sfx("eat", null, -4.0)
 	g._float("Сладко! +1", g.hero.pos + Vector2(-40, -110), Color("ffe08a"))
 

@@ -360,16 +360,14 @@ static func eat(g, id: String) -> bool:
 	if id == "jun":
 		say.call("Шерсть не едят.")
 		return false
-	if g.hunger >= 99.0:
+	if g.Meals.full(g):
 		say.call("Ты сыт.")
 		return false
 	if take(g, "herb:" + id, 1).is_empty():
 		return false
-	g.hunger = minf(100.0, g.hunger + (float(g.CROPS[id]["fill"]) if g.CROPS.has(id) else 12.0))
-	if id in ["qovun", "tarvuz", "sut"]:
-		g.Needs.water = minf(100.0, g.Needs.water + 30.0)
+	var n: int = g.Meals.feed(g, float(g.CROPS[id]["fill"]) if g.CROPS.has(id) else 12.0, -1, 30.0 if id in ["qovun", "tarvuz", "sut"] else 0.0)
 	g._sfx("eat", null, 0.0)
-	say.call("Съел. Сытость %d." % int(g.hunger))
+	say.call("Съел. Сытость %d.%s" % [int(g.hunger), g.Meals.hearts(n)])
 	return true
 
 

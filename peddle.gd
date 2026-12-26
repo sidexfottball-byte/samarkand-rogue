@@ -79,6 +79,7 @@ static func back(g, it: Dictionary) -> void:
 		g.hero.coins += int(g.GOODS[good(g, it["id"])]["price"])
 	else:
 		g.kits_own.append(id)
+		g.Mettle.mend(g.KITS[id]["wid"])
 
 
 # купили: закалка ушла с оружием, руны из него возвращаются

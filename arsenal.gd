@@ -136,8 +136,8 @@ func draw(g,c,mouse:Vector2):
 			c.draw_circle(point,2,JADE)
 		else:
 			c.draw_circle(point,1.5,GOLD)
-	if g._stolen_active():
-		var k:=1.0 if g.runes.mine(g,h.weapon.id) else clampf(float(h.weapon.dur)/maxi(1,int(h.weapon.get("max",wd.max))),0,1)
+	if not g.net.swapped:
+		var k:float=g.Mettle.part(g)
 		c.draw_arc(CENTER,43,PI/2,PI/2+TAU*k,64,GOLD if k>0.22 else Color("f06954"),3)
 	if h.atk_cd>0:
 		var ready:=clampf(1-h.atk_cd/wd.cd,0,1)
@@ -160,3 +160,8 @@ func draw(g,c,mouse:Vector2):
 		var title:String=("%d · "%number if name_time>0 and current==now(g) and number<=9 else "")+wd.name
 		c.draw_string(f,at+Vector2(1,1),title,HORIZONTAL_ALIGNMENT_RIGHT,186,15,INK)
 		c.draw_string(f,at,title,HORIZONTAL_ALIGNMENT_RIGHT,186,15,Color("ffedc5"))
+		var w:String=g.Mettle.hand(g)
+		if w!="fist":
+			var note:String=g.Mettle.about(g,w,h.weapon if g._stolen_active() else null)
+			c.draw_string(f,at+Vector2(-59,19),note,HORIZONTAL_ALIGNMENT_RIGHT,246,13,INK)
+			c.draw_string(f,at+Vector2(-60,18),note,HORIZONTAL_ALIGNMENT_RIGHT,246,13,Color("cfe0dc") if g.Mettle.part(g)>g.Mettle.DULL else Color("ff9a7a"))

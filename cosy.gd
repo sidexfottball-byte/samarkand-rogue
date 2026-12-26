@@ -92,8 +92,7 @@ static func object(g, lot: Dictionary, k: String, id: String, at: Vector2) -> Di
 				if picked == g.day_n:
 					return false
 				picked = g.day_n
-				g.hunger = minf(100.0, g.hunger + 5.0)
-				g.Needs.water = minf(100.0, g.Needs.water + 10.0)
+				g.Meals.feed(g, 5.0, -1, 10.0)
 				g._sfx("rustle", null, -4.0)
 				g.den.pop("Кислый!", at + Vector2(0, -80))
 				return true
@@ -147,7 +146,7 @@ static func dine(g, at: Vector2) -> bool:
 	if g.mode != "lair":
 		return g._lair_meal()
 	var was: Vector2 = g.den.pos
-	if g.hunger < 99.0:
+	if not g.Meals.full(g):
 		g._lair_meal()
 	if g.Meals.on():
 		g.Meals.now["total"] = g.Meals.SEATED

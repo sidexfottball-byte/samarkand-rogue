@@ -537,8 +537,7 @@ func tick_room(g,dt: float) -> void:
 		return
 	if pos.distance_to(table_pos)<85 and g.inp.interact and not searched[index]:
 		searched[index] = true
-		g.hunger = minf(100,g.hunger+18)
-		message("Лепёшка • сытость +18")
+		message("Лепёшка • сытость +18" + g.Meals.hearts(g.Meals.feed(g, 18.0, 1)))
 
 func message(s: String) -> void:
 	note = s

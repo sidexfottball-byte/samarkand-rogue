@@ -11,7 +11,7 @@ const TEAM := 2                   # столько идёт с вором
 const COSTS := [80, 180]
 const STATS := {
 	"dog": {"hp": [5, 8, 12], "dmg": [1, 1, 2], "rest": [2.4, 2.0, 1.7], "run": 300.0, "names": ["Щенок", "Пёс", "Волкодав"], "learn": ["держать врага зубами", "оглушать лаем"]},
-	"cat": {"hp": [3, 5, 7], "dmg": [1, 1, 1], "rest": [2.0, 1.6, 1.2], "run": 370.0, "names": ["Котёнок", "Кошка", "Царица кошек"], "learn": ["таскать монеты", "спасти от гибели"]},
+	"cat": {"hp": [3, 5, 7], "dmg": [0, 0, 0], "claw": [3, 4, 6], "rest": [2.0, 1.6, 1.2], "run": 370.0, "names": ["Котёнок", "Кошка", "Царица кошек"], "learn": ["таскать монеты", "спасти от гибели"]},
 	"monkey": {"hp": [3, 4, 5], "dmg": [0, 0, 0], "rest": [13.0, 11.0, 9.0], "run": 380.0, "names": ["Обезьянка", "Озорница", "Любимица базара"], "learn": ["обчищать карманы стражи", "отнимать оружие"], "busy": [3.2, 4.2, 5.4]},
 	"falcon": {"hp": [3, 4, 5], "dmg": [0, 0, 0], "rest": [15.0, 13.0, 11.0], "run": 460.0, "names": ["Соколёнок", "Сокол", "Белый кречет"], "learn": ["сбивать лучников", "отвлекать погоню"], "busy": [5.0, 6.5, 8.0]},
 }
@@ -248,7 +248,10 @@ static func _bite(g, a: Dictionary, e, dir: Vector2) -> void:
 		return
 	var n := lv(a)
 	g.runes.deep = true               # руны вора питомцу не помогают
-	g._hurt_enemy(e, int(STATS[a["kind"]]["dmg"][n - 1]) + (1 if a.get("glad", 0.0) > 0.0 else 0), dir * 0.4, 0.0)
+	if a["kind"] == "cat":
+		_scratch(g, a, e, dir * 0.4)
+	else:
+		g._hurt_enemy(e, int(STATS[a["kind"]]["dmg"][n - 1]) + (1 if a.get("glad", 0.0) > 0.0 else 0), dir * 0.4, 0.0)
 	g.runes.deep = false
 	if a["kind"] == "dog":
 		if n >= 2 and not e.dead:
@@ -263,6 +266,22 @@ static func _bite(g, a: Dictionary, e, dir: Vector2) -> void:
 			g.hero.coins += c
 			g._fx_coins(e.pos)
 			g._float("+%d" % c, e.pos + Vector2(-10, -110), Color("f4d03f"))
+
+
+# кошка маленькая (26.12: «коты не должны быть такими сильными»). Царапина — это три-шесть десятых жизни, погладил — ещё две.
+# Стражник отмахивается и отвлекается от вора, но насмерть его кошка не зацарапает: последнюю жизнь оставляет вору
+static func _scratch(g, a: Dictionary, e, dir: Vector2) -> void:
+	var claw := int(STATS["cat"]["claw"][lv(a) - 1]) + (2 if a.get("glad", 0.0) > 0.0 else 0)
+	var k: int = g.Mettle.chip(e, claw)
+	if e.job.has("ward"):             # чудища и боссы считают раны сами
+		if k > 0:
+			g._hurt_enemy(e, k, dir, 0.0)
+	else:
+		e.hp -= mini(k, e.hp - 1)
+	e.flash = 0.12
+	e.kb = dir * 160.0
+	g._sfx("hit_pierce", e.pos, -6.0)
+	g._float("Царап! -%d" % claw, e.pos + Vector2(-26, -96), Color("ffe6c0"))
 
 
 static func _crowd(g, at: Vector2, r: float) -> Array:

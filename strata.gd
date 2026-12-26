@@ -774,9 +774,9 @@ static func talk(g, line := "", about := "") -> Dictionary:
 		opts.append(it)
 	if list.size() + g.Talents.suits(g).size() > 1:
 		opts.append({"t": "Выбрать другую вещь", "act": func(): return Masters.Hone.choose(g, _show.bind(g), talk.bind(g))})
-	var hand = h.weapon
-	if hand != null and hand.has("max") and int(hand["dur"]) < int(hand["max"]) and not g.runes.mine(g, hand["id"]):
-		opts.append(_fix("Наточить: %s, прочность %d из %d" % [String(g.WEAPONS[hand["id"]]["name"]).to_lower(), int(hand["dur"]), int(hand["max"])], maxi(5, int(ceil(30.0 * (1.0 - float(hand["dur"]) / float(hand["max"]))))), g, func(): hand["dur"] = hand["max"]))
+	var edge: Dictionary = g.Mettle.offer(g, 30.0)
+	if not edge.is_empty():
+		opts.append(_fix(edge["t"], edge["price"], g, edge["act"]))
 	var torn: String = g.Suits.torn(g)
 	if torn != "":
 		opts.append(_fix("Починить: %s" % String(g.CLOTHES[torn]["name"]).to_lower(), g.Suits.mend_price(g, torn), g, func(): g.Suits.mend(g, torn)))

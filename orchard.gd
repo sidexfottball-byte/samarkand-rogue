@@ -163,8 +163,7 @@ static func take(g, id: String, n: int, at: Vector2) -> void:
 		g.pantry.append({"id": id, "day": g.day_n})
 	for i in 7:
 		fly.append({"id": id, "from": at + Vector2(randf_range(-46, 46), randf_range(-120, -74)), "t": -i * 0.05})
-	g.hunger = minf(100.0, g.hunger + 4.0)
-	g.Needs.water = minf(100.0, g.Needs.water + 6.0)
+	g.Meals.feed(g, 4.0, -1, 6.0)
 	g._sfx("rustle", null, 2.0)
 	g._float("+%d %s: %s" % [n, "корзина" if n == 1 else "корзины", String(g.CROPS[id]["name"]).to_lower()], g.hero.pos + Vector2(-80, -112), Color("9fe08a"))
 

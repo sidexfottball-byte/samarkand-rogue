@@ -556,7 +556,9 @@ static func icon(bag, g, c, e: Dictionary, mid: Vector2) -> void:
 static func life(g, e: Dictionary) -> float:
 	if e["k"] == "cloth":
 		return g.Suits.life(e["id"])
-	if e.has("dur") and not e.get("mine", false):
+	if e.has("wid") and (not e.has("dur") or e.get("mine", false)):
+		return float(g.Mettle.left(e["wid"])) / float(g.Mettle.life(e["wid"]))
+	if e.has("dur"):
 		return clampf(float(e["dur"]) / maxf(1.0, float(e["ref"].get("max", e["dur"]))), 0.0, 1.0)
 	return -1.0
 
@@ -593,9 +595,7 @@ static func about(g, e: Dictionary) -> String:
 			if g.GOODS[e["good"]].has("suit"):
 				return "надеть или продать в лавке"
 			return e["from"] if e["from"] != "" else "добыча"
-		"kit", "blade":
-			return "своё, не ломается"
-	return "своё, не ломается" if e.get("mine", false) else "прочность %d из %d" % [int(e["dur"]), int(e["ref"].get("max", e["dur"]))]
+	return g.Mettle.about(g, e["wid"], e.get("ref"))
 
 
 static func draw_slots(bag, g, c, list: Array, layout: Dictionary, mouse: Vector2) -> void:

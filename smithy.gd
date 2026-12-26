@@ -11,7 +11,7 @@ const SLACK := 9.0
 const LIST := [
 	{"id": "my_pchak", "iron": 2, "wood": 1, "tip": "Второй укол следом, почти без шума"},
 	{"id": "my_axe", "iron": 3, "wood": 3, "tip": "Сбивает щиты и отбрасывает"},
-	{"id": "bulat", "iron": 5, "stone": 2, "tip": "Режет щиты, 3 урона", "secret": true},
+	{"id": "bulat", "iron": 5, "stone": 2, "tip": "Режет щиты", "secret": true},
 	{"id": "my_mace", "iron": 3, "wood": 2, "stone": 1, "tip": "Дробит кости и доспех, оглушает"},
 	{"id": "my_spear", "iron": 3, "wood": 4, "tip": "Достаёт дальше сабли и отталкивает"},
 	# новое (24.12): сковать дома или купить на стойке, вещь одна и та же
@@ -21,6 +21,14 @@ const LIST := [
 	{"id": "kisten", "iron": 4, "wood": 1, "tip": "Из-за угла и за щит. Супер: гиря во всю цепь"},
 	{"id": "chekan", "iron": 4, "wood": 2, "tip": "Срывает щит. Супер: страшный удар сверху"},
 	{"id": "flail", "iron": 5, "wood": 4, "tip": "Поверх щита. Супер: раскрутка вокруг себя"},
+]
+# броня из железа (26.12): та же, что на стойке, но своими руками. Кожу, войлок и шкуру дэва не куют, их шьют
+const ARMOR := [
+	{"id": "lamellar", "iron": 5, "wood": 1},
+	{"id": "mail", "iron": 6},
+	{"id": "spike", "iron": 6, "stone": 2},
+	{"id": "mirror", "iron": 7, "stone": 1},
+	{"id": "heavy", "iron": 8, "wood": 1},
 ]
 const TOP := 3               # ступеней у оружия: каждая +1 к удару и слот под руну (runes.gd)
 const STEP_IRON := [2, 4, 6]
@@ -70,12 +78,16 @@ func learn(g) -> void:
 
 # что можно сделать у наковальни: сковать новое или закалить своё
 func todo(g) -> Array:
-	var out: Array = g.Picks.todo(g) + g.Tiers.todo(g) + LIST.filter(func(r): return not (r["id"] in g.kits_own))
+	var out: Array = g.Picks.todo(g) + g.Tiers.todo(g) + LIST.filter(func(r): return not (r["id"] in g.kits_own)).map(func(r): return r.merged({"tip": "%s. %s" % [g.Mettle.fresh(g, g.KITS[r["id"]]["wid"], true), r["tip"]]}, true))
+	for r in ARMOR:
+		if not r["id"] in g.clothes_own and not r["id"] in g.hero.new_clothes:
+			var c: Dictionary = g.CLOTHES[r["id"]]
+			out.append(r.merged({"suit": true, "name": c["name"], "tip": "%s. Прочность %d" % [c.get("short", "съедает 1 урон раз в 18 с"), g.Suits.LIFE[r["id"]]]}))
 	var first := []      # то, что в руке и на плечах: есть очки — предлагаем сразу
 	for id in own(g):
 		var n := int(temper.get(id, 0))
 		if n < TOP:
-			var r := {"id": id, "iron": STEP_IRON[n], "tip": "ступень %d: удар +1 и слот под руну" % (n + 1), "temper": true, "stars": g.Talents.STEP[n]}
+			var r := {"id": id, "iron": STEP_IRON[n], "tip": "ступень %d: удар +10 и слот под руну" % (n + 1), "temper": true, "stars": g.Talents.STEP[n]}
 			(first if id == g.runes.held(g) and g.Talents.points >= r["stars"] else out).append(r)
 	for id in g.Talents.suits(g):
 		var n: int = g.Talents.lv(id)
@@ -133,7 +145,7 @@ func fire(g, spot: Vector2) -> Dictionary:
 		"act": func(): return Bench.open(g, "horn", spot)}
 
 
-# залатать броню своим железом
+# залатать броню или наточить оружие своим железом. "w:" — своё, "j:" — чужое из сумки или из руки, без метки — броня
 func patch(g, id: String) -> bool:
 	if id == "":
 		return false
@@ -141,9 +153,20 @@ func patch(g, id: String) -> bool:
 		g._lair_say("Нужно железо: переплавь чужое оружие.")
 		return false
 	Yard.spend(g, {"iron": 1})
-	g.Suits.mend(g, id)
+	var nm := ""
+	if id.begins_with("w:"):
+		g.Mettle.mend(id.substr(2))
+		nm = g.WEAPONS[id.substr(2)]["name"]
+	elif id.begins_with("j:"):
+		var i := int(id.substr(2))
+		var it: Dictionary = g.hero.weapon if i == -2 else g.hero.inv[i]
+		it["dur"] = it["max"]
+		nm = g.WEAPONS[it["id"]]["name"]
+	else:
+		g.Suits.mend(g, id)
+		nm = g.CLOTHES[id]["name"]
 	g._sfx("anvil", null, 0.0)
-	g._lair_say("%s: как новая." % g.CLOTHES[id]["name"])
+	g._lair_say("%s: снова как новое." % nm if ":" in id else "%s: как новая." % nm)
 	g._save()
 	return true
 
@@ -155,7 +178,7 @@ func start(g, r: Dictionary, spot := Vector2.ZERO) -> bool:
 	at = spot
 	g.den.pos = at + Vector2(-48, 10)
 	g.den.face = Vector2.RIGHT
-	work = {"id": r["id"], "temper": r.has("temper"), "make": r.has("make"), "armor": r.has("armor"), "stars": int(r.get("stars", 0)), "iron": int(r["iron"]), "wood": int(r.get("wood", 0)), "stone": int(r.get("stone", 0)), "ring": 90.0, "hit": 0, "miss": 0, "flash": 0.0}
+	work = {"id": r["id"], "temper": r.has("temper"), "make": r.has("make"), "suit": r.has("suit"), "armor": r.has("armor"), "stars": int(r.get("stars", 0)), "iron": int(r["iron"]), "wood": int(r.get("wood", 0)), "stone": int(r.get("stone", 0)), "ring": 90.0, "hit": 0, "miss": 0, "flash": 0.0}
 	return true
 
 
@@ -194,6 +217,7 @@ func strike(g, good: bool) -> void:
 		var again: bool = work["temper"]
 		var own: bool = work.get("make", false)
 		var plates: bool = work.get("armor", false)
+		var suit: bool = work.get("suit", false)
 		if int(work.get("stars", 0)) > 0:
 			g.Talents.pay(int(work["stars"]))
 		work = {}
@@ -210,12 +234,24 @@ func strike(g, good: bool) -> void:
 			g.den.pop("Закалил: ступень %d, слот под руну открыт" % int(temper[id]), at + Vector2(0, -120))
 			g._save()
 			return
+		if suit:
+			g.clothes_own.append(id)
+			g.Suits.dents.erase(id)
+			g._sfx("good", null, 0.0)
+			g.den.pop("Сковал: %s!" % String(g.CLOTHES[id]["name"]).to_lower(), at + Vector2(0, -120))
+			if g.worn["body"] == "":      # плечи свободны: сразу надел
+				g._toggle_cloth(id)
+			else:
+				g._lair_say("%s готова. Надень у стойки с бронёй или в сумке." % g.CLOTHES[id]["name"] if String(g.CLOTHES[id]["name"]).ends_with("а") else "%s готов. Надень у стойки с бронёй или в сумке." % g.CLOTHES[id]["name"])
+			g._save()
+			return
 		if own:
 			g._sfx("good", null, 0.0)
 			g.den.pop(g.Tiers.made(g, id), at + Vector2(0, -120))
 			g._save()
 			return
 		g.kits_own.append(id)
+		g.Mettle.mend(g.KITS[id]["wid"])
 		g.kit = id
 		g._sfx("good", null, 0.0)
 		g.den.pop("Сковал: %s!" % String(g.KITS[id]["name"]).to_lower(), at + Vector2(0, -120))

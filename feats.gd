@@ -864,7 +864,7 @@ static func _bleed(g, e, dt: float) -> void:
 		e.job.erase("bleed")
 	e.flash = 0.12
 	g._fx_burst(e.pos + Vector2(0, -44), 5, Color("c8323c"), 70.0, 0.5)
-	g._float("-1", e.pos + Vector2(8, -84), Color("ff8a80"))
+	g._float("-10", e.pos + Vector2(8, -84), Color("ff8a80"))
 	e.hp -= 1
 	if e.hp <= 0:
 		g._kill_enemy(e, false)

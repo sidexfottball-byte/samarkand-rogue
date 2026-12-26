@@ -70,15 +70,15 @@ func toggle(name: String) -> void:
 # всё, что можно взять в руку или съесть
 func entries(g) -> Array:
 	var h = g.hero
-	var out := [{"k": "kit", "spr": g.WEAPONS[g.KITS[g.kit]["wid"]]["spr"], "name": g.KITS[g.kit]["name"], "on": (h.weapon == null or h.holster) and h.blade_on == ""}]
+	var out := [{"k": "kit", "wid": g.KITS[g.kit]["wid"], "spr": g.WEAPONS[g.KITS[g.kit]["wid"]]["spr"], "name": g.KITS[g.kit]["name"], "on": (h.weapon == null or h.holster) and h.blade_on == ""}]
 	if h.weapon != null:
-		out.append({"k": "hand", "spr": g.Tiers.spr(g, h.weapon["id"]), "name": g.WEAPONS[h.weapon["id"]]["name"], "on": not h.holster and h.blade_on == "", "ref": h.weapon, "dur": h.weapon["dur"], "mine": g.runes.mine(g, h.weapon["id"])})
+		out.append({"k": "hand", "wid": h.weapon["id"], "spr": g.Tiers.spr(g, h.weapon["id"]), "name": g.WEAPONS[h.weapon["id"]]["name"], "on": not h.holster and h.blade_on == "", "ref": h.weapon, "dur": h.weapon["dur"], "mine": g.runes.mine(g, h.weapon["id"])})
 	for b in h.blades:
-		out.append({"k": "blade", "id": b, "spr": g.WEAPONS[b]["spr"], "name": g.BLADES[b]["name"], "on": h.blade_on == b})
+		out.append({"k": "blade", "id": b, "wid": b, "spr": g.WEAPONS[b]["spr"], "name": g.BLADES[b]["name"], "on": h.blade_on == b})
 	for i in h.inv.size():
 		var it: Dictionary = h.inv[i]
 		if it["k"] == "weapon":
-			out.append({"k": "weapon", "i": i, "ref": it, "spr": g.Tiers.spr(g, it["id"]), "name": g.WEAPONS[it["id"]]["name"], "on": false, "dur": it["dur"], "mine": g.runes.mine(g, it["id"])})
+			out.append({"k": "weapon", "i": i, "wid": it["id"], "ref": it, "spr": g.Tiers.spr(g, it["id"]), "name": g.WEAPONS[it["id"]]["name"], "on": false, "dur": it["dur"], "mine": g.runes.mine(g, it["id"])})
 		else:
 			_pile(out, {"k": "food", "i": i, "ref": it, "good": it["id"], "name": g.GOODS[it["id"]]["name"], "on": false})
 	for i in h.bag.size():
