@@ -109,6 +109,7 @@ static func run(g) -> String:
 	g.smithy.iron = 40
 	g.bank = 900
 	den.pos = U.foot(Vector2i(13, 2))
+	Y.crates = {"horn": 1, "divan": 1}
 	g.inp["build"] = true
 	step.call()
 	clean.call()
@@ -125,9 +126,12 @@ static func run(g) -> String:
 	ok.call("раздел 3 мебель", Y.chosen() == "divan", Y.chosen())
 	var lot: Dictionary = Y.here(g)
 	var pots: int = Y.have(g, "clay")
+	for q in ["anvil", "kazan", "tandir", "trough", "trophy", "rack", "armor", "master", "stone", "jug", "tahta", "sunduk", "lamp", "larder", "mirror"]:
+		ok.call("без вещи не ставится " + q, not Y.put(g, lot, Vector2i(14, 0), q))
+		g.Pouch.Hoard.add(g, q)
 	for q in [["anvil", 14, 0], ["kazan", 16, 0], ["tandir", 16, 2], ["trough", 12, 3], ["trophy", 8, 0], ["rack", 0, 0], ["armor", 2, 0], ["master", 8, 4], ["stone", 10, 4], ["jug", 0, 6], ["tahta", 7, 6], ["sunduk", 0, 2], ["lamp", 14, 3], ["larder", 9, 0], ["mirror", 3, 0]]:
 		ok.call("поставить " + q[0], Y.put(g, lot, Vector2i(q[1], q[2]), q[0]), [g.bank, Y.res])
-	ok.call("заплатил", Y.have(g, "clay") < pots)
+	ok.call("материал не тронут", Y.have(g, "clay") == pots)
 	ok.call("в скале нельзя", not Y.put(g, lot, Vector2i(18, 0), "jug"))
 	ok.call("у туннеля нельзя", not Y.put(g, lot, Vector2i(6, 1), "jug"))
 	ok.call("на тайник нельзя", not Y.put(g, lot, Vector2i(3, 3), "jug"))

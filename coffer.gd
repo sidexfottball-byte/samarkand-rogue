@@ -188,6 +188,8 @@ static func _item(kind: String, id: String, it: Dictionary, game) -> Dictionary:
 			var herb := {"day": int(it["day"])} if it.has("day") else {}
 			if it.get("age") is float:
 				herb["age"] = float(it["age"])
+			if it.get("hot", false) is bool and it.get("hot", false):      # краденая мебель
+				herb["hot"] = true
 			return herb
 		"weapon":
 			var top := maxi(1, int(it.get("max", game.WEAPONS[id]["max"])))

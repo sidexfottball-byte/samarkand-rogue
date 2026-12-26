@@ -206,9 +206,8 @@ static func _craft() -> void:
 		B.grid = r["plan"].duplicate()
 		_ok("узнал " + r["key"], B.made(g).get("key", "") == r["key"], B.made(g).get("key", ""))
 		_ok("слова " + r["key"], r["name"] != "" and r["tip"] != "")
-		if r.has("block") and not g.Yard.B.LIST[r["block"]]["cost"].has("coins"):
-			for m in g.Yard.B.LIST[r["block"]]["cost"]:
-				_ok("не дешевле разборки " + r["key"], r["plan"].count(m) >= int(g.Yard.B.LIST[r["block"]]["cost"][m]), m)
+	for id in g.Pouch.Hoard.kinds():      # в стройке вещей не купить: у каждой должен быть чертёж
+		_ok("есть чертёж " + id, B.recipes(g).any(func(r): return r.get("block", "") == id))
 	_ok("много всего", B.recipes(g).size() >= 40, B.recipes(g).size())
 	# каждую вещь можно взять, материал ушёл ровно по чертежу
 	for r in B.recipes(g):

@@ -131,6 +131,7 @@ static func sync(g) -> String:
 			for k in lot.get("boxes", {}):
 				var iced: bool = cold and lot["blocks"].get(k, [""])[0] == "yaxchal"
 				_box(g, lot["boxes"][k], d, iced, lost)
+		U().Gears.Depot.older(g, d, lost)      # и та, что едет по лентам
 		if built():
 			ice = clampf(ice + (3.0 if _season(g, d) == 3 else -RATE[_season(g, d)]), 0.0, FULL)
 	if lost.is_empty():

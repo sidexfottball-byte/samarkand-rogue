@@ -44,7 +44,7 @@ static var _names := {}            # имя товара -> картинка
 
 
 static func fits(on: Dictionary) -> bool:
-	return not on["style"] in OLD_STYLES and not on["nm"] in OLD_NAMES
+	return not on.has("rows") and not on["style"] in OLD_STYLES and not on["nm"] in OLD_NAMES
 
 
 static func leaves(it: Dictionary) -> bool:

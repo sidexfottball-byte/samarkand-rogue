@@ -15,6 +15,9 @@ const LIST := {
 	"press": {"name": "Пресс: из глины кирпич", "cost": {"stone": 3, "iron": 3}, "hp": 5, "solid": true, "low": true},
 	"belt": {"name": "Лента: везёт добытое", "cost": {"wood": 1}, "hp": 1, "low": true},
 	"bunker": {"name": "Приёмный ларь: складывает на склад", "cost": {"wood": 4}, "hp": 4, "solid": true, "low": true},
+	"loader": {"name": "Загрузчик: берёт из сундука на ленту", "cost": {"wood": 3, "iron": 3}, "hp": 3, "solid": true, "low": true},
+	"sorter": {"name": "Сортировщик: разводит вещи по сторонам", "cost": {"wood": 3, "iron": 3}, "hp": 3, "solid": true, "low": true},
+	"unloader": {"name": "Выгрузчик: снимает с ленты в сундук", "cost": {"wood": 3, "iron": 2}, "hp": 3, "solid": true, "low": true},
 	"boiler": {"name": "Котёл с мехами: греет комнату и трубы", "cost": {"brick": 6, "iron": 2}, "hp": 6, "solid": true, "low": true},
 	"pipe": {"name": "Тёплая труба: ведёт жар по комнатам", "cost": {"clay": 1}, "hp": 1, "low": true},
 	"dynamo": {"name": "Динамо: из вращения ток", "cost": {"wood": 2, "iron": 5, "coins": 20}, "hp": 4, "solid": true, "low": true},
@@ -26,14 +29,16 @@ const LIST := {
 }
 const FLAT := ["shaft", "belt", "wire", "pipe"]      # лежат на полу, по ним ходят
 const POWER := ["crank", "waterwheel", "windshaft", "shaft", "gearbox"]
-const TAB := ["waterwheel", "windshaft", "crank", "shaft", "gearbox", "saw", "poplar", "drill", "press", "belt", "bunker", "boiler", "pipe", "dynamo", "wire", "bulb", "heater", "jar", "spire"]
+const TAB := ["waterwheel", "windshaft", "crank", "shaft", "gearbox", "saw", "poplar", "drill", "press", "belt", "bunker", "loader", "sorter", "unloader", "boiler", "pipe", "dynamo", "wire", "bulb", "heater", "jar", "spire"]
 const VOLTS := ["dynamo", "wire", "bulb", "heater", "jar", "spire"]
 const HINT := ["Колесо или ветряк ставь у дальней стены, от них веди валы. Соседние клетки сцепляются сами.",
 	"Дальше пила с тополем, бур у земли, пресс, котёл. Лента везёт добытое в ларь. Не хватит силы, встанет вся линия.",
+	"Загрузчик ставь к сундуку, от него ленту, на развилку сортировщик, у других сундуков выгрузчики.",
+	"E у сортировщика: выбери, что в какую сторону. E у загрузчика: что брать. Выгрузчик кладёт и в яхчал.",
 	"Динамо подключи к валу, от него веди провод к лампам и печам. Кувшины на проводе копят ток.",
 	"Шпиль на том же проводе в грозу ловит молнию, и все кувшины полны разом."]
 const BY_WALL := ["waterwheel", "windshaft", "spire"]
-const LOAD := {"saw": 4.0, "drill": 5.0, "press": 4.0, "belt": 0.5, "boiler": 3.0, "dynamo": 6.0}
+const LOAD := {"saw": 4.0, "drill": 5.0, "press": 4.0, "belt": 0.5, "loader": 1.5, "sorter": 1.0, "unloader": 1.5, "boiler": 3.0, "dynamo": 6.0}
 const GIVES := {"crank": 5.0, "waterwheel": 12.0}
 const WIND := 90.0           # на столько заводится рукоятка
 const TURN := 30.0           # за один раз
@@ -48,7 +53,9 @@ const DRAW := {"bulb": 1.0, "heater": 4.0}
 const JAR := 900.0           # заряд кувшина: ток на секунды
 const DIRS := [Vector2i.RIGHT, Vector2i.DOWN, Vector2i.LEFT, Vector2i.UP]
 
+const STORE := ["belt", "bunker", "loader", "sorter", "unloader"]
 const Art := preload("res://gears_art.gd")
+const Depot := preload("res://depot.gd")      # автосклад
 
 static var out := false      # вор в городе: придёт — расскажем, что наработано
 static var st := {}          # клетка -> своё состояние механизма
@@ -104,8 +111,8 @@ static func brief() -> Dictionary:
 	for k in data()["st"]:
 		var q: Dictionary = st[k]
 		var one := {}
-		for part in ["dir", "speed", "off", "busy", "tray"]:
-			if q.has(part):
+		for part in ["dir", "speed", "off", "busy", "tray", "take", "sides"]:
+			if q.has(part) and not (part == "busy" and kind(k) in STORE):
 				one[part] = q[part]
 		one["grow"] = floorf(float(q.get("grow", 0.0)))
 		one["wound"] = ceilf(float(q.get("wound", 0.0)) / 60.0) * 60.0
@@ -142,24 +149,41 @@ static func restore(d) -> void:
 			for part in ["wound", "grow", "t", "charge", "fire"]:
 				if q.get(part) is float or q.get(part) is int:
 					one[part] = clampf(float(q[part]), 0.0, 100000.0)
-			for part in ["dir", "speed", "vein"]:
+			for part in ["dir", "speed", "vein", "turn", "way"]:
 				if q.get(part) is float or q.get(part) is int:
 					one[part] = clampi(int(q[part]), 0, 9)
 			for part in ["off", "busy"]:
 				if q.get(part) is bool:
 					one[part] = q[part]
-			for part in ["tray", "ride"]:
-				if q.get(part) is Array:
-					one[part] = []
-					for it in q[part].slice(0, TRAY):
-						var r = it if part == "tray" else (it[0] if it is Array and it.size() == 2 else "")
-						if str(r) in ["wood", "stone", "clay", "brick", "iron"]:
-							one[part].append(str(r) if part == "tray" else [str(r), clampf(float(it[1]), 0.0, 1.0)])
+			if q.get("tray") is Array:
+				one["tray"] = q["tray"].slice(0, TRAY).filter(func(r): return str(r) in Depot.MATS)
+			if q.get("ride") is Array:
+				one["ride"] = []
+				for it in q["ride"].slice(0, 3):
+					var p := _parcel(it)
+					if not p.is_empty():
+						one["ride"].append(p)
+			if q.has("load") and not _parcel(q["load"]).is_empty():
+				one["load"] = _parcel(q["load"])
+			if q.get("from") is float or q.get("from") is int:
+				one["from"] = clampi(int(q["from"]), -1, 3)
+			if str(q.get("take", "")) in Depot.TAKE:
+				one["take"] = str(q["take"])
+			if q.get("sides") is Array and q["sides"].size() == 4 and q["sides"].all(func(s): return str(s) in Depot.SIDE):
+				one["sides"] = q["sides"].map(func(s): return str(s))
 			st[str(k)] = one
 	if d.get("made") is Dictionary:
 		for r in d["made"]:
 			if str(r) in ["wood", "stone", "clay", "brick", "iron"]:
 				made[str(r)] = int(d["made"][r])
+
+
+# узелок и сколько он проехал
+static func _parcel(it) -> Array:
+	if not it is Array or it.size() != 2 or not (it[1] is float or it[1] is int):
+		return []
+	var p := Depot.clean(it[0])
+	return [] if p.is_empty() else [p, clampf(float(it[1]), 0.0, 1.0)]
 
 
 # ---------- линии ----------
@@ -323,6 +347,15 @@ static func _step(g, dt: float, rough := false) -> void:
 				"belt":
 					if n["run"]:
 						_ride(g, k, dt * n["speed"], rough)
+				"loader":
+					if n["run"]:
+						Depot.load_up(g, k, dt * n["speed"])
+				"sorter":
+					if n["run"]:
+						Depot.sort(g, k, dt * n["speed"])
+				"unloader":
+					if n["run"]:
+						Depot.unload(g, k, dt * n["speed"])
 				"boiler":
 					_burn(g, k, dt, n["run"])
 	for w in wires:
@@ -402,7 +435,7 @@ static func _empty(g, k: String, q: Dictionary) -> void:
 			return
 	for d: Vector2i in DIRS:
 		var n := key(cell(k) + d)
-		if kind(n) == "belt" and way(n) != -d and _board(n, tray[0]):
+		if kind(n) in STORE and kind(n) != "loader" and Depot.accept(g, n, Depot.raw(tray[0]), d):
 			tray.pop_front()
 			return
 
@@ -411,13 +444,18 @@ static func way(k: String) -> Vector2i:
 	return DIRS[int(of(k).get("dir", 0)) % 4]
 
 
-static func _board(k: String, r: String) -> bool:
+static func _free(q: Dictionary) -> bool:
+	var ride: Array = q.get("ride", [])
+	return ride.is_empty() or ride.size() < 3 and float(ride[-1][1]) >= 0.34
+
+
+static func _board(k: String, p: Dictionary) -> bool:
 	var q := of(k)
+	if not _free(q):
+		return false
 	if not q.has("ride"):
 		q["ride"] = []
-	if q["ride"].size() >= 3 or not q["ride"].is_empty() and float(q["ride"][-1][1]) < 0.34:
-		return false
-	q["ride"].append([r, 0.0])
+	q["ride"].append([p, 0.0])
 	return true
 
 
@@ -433,10 +471,7 @@ static func _ride(g, k: String, dt: float, rough: bool) -> void:
 	if ride[0][1] < 1.0:
 		return
 	var n := key(cell(k) + way(k))
-	if kind(n) == "bunker":
-		store(g, n, ride[0][0])
-		ride.pop_front()
-	elif kind(n) == "belt" and way(n) != -way(k) and _board(n, ride[0][0]):
+	if kind(n) in STORE and Depot.accept(g, n, ride[0][0], way(k)):
 		ride.pop_front()
 
 
@@ -450,6 +485,37 @@ static func store(g, k: String, r: String) -> void:
 	if g.mode == "lair" and not out and pops.size() < 8:
 		pops.append({"k": k, "t": 1.0, "r": r})
 		g._sfx("stick", null, -16.0)
+
+
+# узелок доехал до приёмного ларя. false — сундучок полон, лента подождёт
+static func store_load(g, k: String, p: Dictionary) -> bool:
+	var n: int = p["list"].size()
+	if not Depot.stash(g, p):
+		return false
+	count_load(g, p, n)
+	if g.mode == "lair" and not out and pops.size() < 8:
+		pops.append({"k": k, "t": 1.0, "p": p.merged({"list": [{}]}, true)})
+		g._sfx("stick", null, -16.0)
+	return true
+
+
+# добытое механизмами: пока вора нет, считаем, чтобы рассказать
+static func count_load(g, p: Dictionary, n: int) -> void:
+	if p.get("fresh", false) and (g.mode != "lair" or out):
+		var r := String(p["id"]).substr(4)
+		made[r] = int(made.get(r, 0)) + n
+
+
+# деталь убирают: всё, что в ней лежало, возвращается домой
+static func empty(g, k: String) -> void:
+	if not st.has(k):
+		return
+	var q: Dictionary = st[k]
+	for r in q.get("tray", []):
+		Depot.home(g, Depot.raw(r))
+	for p in Depot.loads(q):
+		Depot.home(g, p)
+	st.erase(k)
 
 
 static func _burn(g, k: String, dt: float, blown: bool) -> void:
@@ -663,8 +729,10 @@ static func object(g, k: String, id: String, at: Vector2) -> Dictionary:
 			var n := float(q.get("grow", 0.0))
 			o["verb"] = "тополь"
 			o["info"] = "вырос, зовёт пилу" if n >= 3.0 else "растёт: %d из 3" % int(n)
+		"loader", "sorter", "unloader":
+			Depot.object(g, k, id, o)
 		"bunker":
-			o["info"] = "всё, что привезла лента, уже на складе"
+			o["info"] = "материал кладёт на склад, остальное в сундучок у входа"
 		"boiler", "bulb", "heater":
 			var off: bool = q.get("off", false)
 			o["verb"] = ("включить " if off else "выключить ") + {"boiler": "котёл", "bulb": "лампу", "heater": "печь"}[id]

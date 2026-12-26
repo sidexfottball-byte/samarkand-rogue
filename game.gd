@@ -10932,8 +10932,8 @@ func _inspect_questions() -> Array:
 		var an: Dictionary = pen[ai]
 		if int(an["hid"]) == 0:
 			q.append({"kind": "animal", "idx": ai, "text": "Ищем пропавшего: %s, примета — %s. Это не он у тебя в загоне?" % [ANIMALS[an["kind"]]["name"].to_lower(), ANIMALS[an["kind"]]["mark"]], "ans": [["«Свой, с детства растил»", 0.25], ["«Купил на скотном рынке»", 0.2], ["«Сам прибился»", 0.15]]})
-	for id in hot_stock:
-		if int(hot_stock[id]) > 0 and int(furn_stock.get(id, 0)) > 0:
+	for id in FURN:
+		if Pouch.Hoard.hot(self, id) > 0:
 			q.append({"kind": "furn", "id": id, "text": "%s точь-в-точь как пропавший у чайханщика. Откуда?" % FURN[id]["name"], "ans": [["«Купил на Сиабе»", 0.5], ["«Сам сделал»", 0.3], ["«Подарили на свадьбу»", 0.4]]})
 	return q
 
@@ -11047,8 +11047,7 @@ func _answer_inspect(k: int, roll: float = -1.0) -> bool:
 				inspect["log"].append("Забрали: %s, хозяину вернут." % ANIMALS[anim_k]["name"].to_lower())
 			"furn":
 				var fid: String = qd["id"]
-				furn_stock[fid] = maxi(0, int(furn_stock.get(fid, 0)) - 1)
-				hot_stock[fid] = maxi(0, int(hot_stock.get(fid, 0)) - 1)
+				Pouch.Hoard.seize(self, fid)
 				inspect["log"].append("Забрали: %s." % FURN[fid]["name"])
 	# форма стражника или чужое животное — сразу зиндан
 	var failed_uniform: bool = not ok and qd["kind"] in ["uniform", "animal"]

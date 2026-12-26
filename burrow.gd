@@ -127,6 +127,9 @@ static func furnish(g) -> void:
 		if halls and not _place(g, "workbench", Vector2i(15, 3)):
 			g.Yard.crates["workbench"] = int(g.Yard.crates.get("workbench", 0)) + 1
 		rebuild()
+	# без верстака ничего не сделать: разобрал его в старой игре — вернулся
+	if ready and g.Yard.stock(g, "workbench") <= 0 and not lot["blocks"].values().any(func(b): return b[0] == "workbench"):
+		g.Yard.crates["workbench"] = 1
 	if not halls:
 		_halls(g)
 	elif ready:
@@ -375,7 +378,7 @@ static func dig(g, c: Vector2i) -> void:
 static func unhang(g, k: String) -> void:
 	if lot["blocks"].has(k):
 		var id: String = lot["blocks"][k][0]
-		g.Yard.crates[id] = mini(99, int(g.Yard.crates.get(id, 0)) + 1)
+		g.Pouch.Hoard.add(g, id)
 		lot["blocks"].erase(k)
 
 

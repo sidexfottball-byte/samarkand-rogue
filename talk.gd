@@ -24,6 +24,8 @@ static func close() -> void:
 
 
 static func _row(i: int) -> Rect2:
+	if on.has("rows"):      # своё окно: сортировщик (depot.gd)
+		return on["rows"][i]
 	if Plates.fits(on):
 		return Plates.layout(on)["cards"][i]
 	var n: int = on["opts"].size()
@@ -122,6 +124,9 @@ static func choose(g, i: int) -> void:
 
 static func draw(g, c: CanvasItem, f: Font) -> void:
 	if on == null:
+		return
+	if on.has("paint"):
+		on["paint"].call(c, f)
 		return
 	if Plates.fits(on):
 		Plates.draw(g, c, on)

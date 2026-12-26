@@ -581,9 +581,42 @@ static func tabs() -> Array:
 	return Burrow.TABS
 
 
+static var owned := {}           # вещи, что есть: вид -> сколько. Обновляет look()
+static var last := ""            # последняя выбранная: кончилась — ещё видна, чтобы под рукой не оказалась чужая
+
+
+# что лежит в сумке и в сундуках
+static func look(g) -> void:
+	owned = {}
+	for id in g.Pouch.Hoard.kinds():
+		var n: int = stock(g, id)
+		if n > 0:
+			owned[id] = n
+
+
+# что видно в разделе: стены, полы и комнаты всегда, вещи — только те, что скрафтил или украл
+static func shelf(i := -1) -> Array:
+	var Hoard = load("res://hoard.gd")
+	return tabs()[(tab if i < 0 else i) % tabs().size()][1].filter(func(id): return owned.has(id) or id == last or not Hoard.is_thing(id))
+
+
 static func chosen() -> String:
-	var list: Array = tabs()[tab % tabs().size()][1]
-	return list[pick % list.size()]
+	var list := shelf()
+	return "" if list.is_empty() else list[pick % list.size()]
+
+
+# открыть раздел, где лежит эта вещь, и выбрать её
+static func show(id: String) -> void:
+	for i in tabs().size():
+		if id in tabs()[i][1]:
+			tab = i
+			last = id
+			pick = maxi(0, shelf().find(id))
+
+
+# вещь для логова не строят из материала: нет её — и ставить нечего
+static func only_own(lot: Dictionary, id: String) -> bool:
+	return lot.get("id", "") == "lair" and load("res://hoard.gd").is_thing(id)
 
 
 static func aim_cell(g) -> Vector2i:
@@ -606,18 +639,11 @@ static func ghost(c: Vector2i, id: String) -> Array:
 
 # сколько таких деталей уже своих: украденная мебель и вещи из старого логова ставятся даром
 static func stock(g, id: String) -> int:
-	return int(crates.get(id, 0)) + (int(g.furn_stock.get(id, 0)) if B.LIST.has(id) and B.LIST[id].get("furn", false) else 0)
+	return g.Pouch.Hoard.all(g, id)
 
 
 static func _use_stock(g, id: String) -> bool:
-	if int(crates.get(id, 0)) > 0:
-		crates[id] -= 1
-		return true
-	if stock(g, id) > 0:
-		g.furn_stock[id] = int(g.furn_stock[id]) - 1
-		g.hot_stock[id] = mini(int(g.hot_stock.get(id, 0)), int(g.furn_stock[id]))      # на своём участке краденое никто не ищет
-		return true
-	return false
+	return g.Pouch.Hoard.spend(g, id)
 
 
 # что спросят за список деталей
@@ -659,6 +685,11 @@ static func put(g, lot: Dictionary, c: Vector2i, id: String) -> bool:
 	# сломанное: починить за половину
 	if B.LIST.has(id) and lot["blocks"].has(k) and int(lot["blocks"][k][1]) < int(B.LIST[lot["blocks"][k][0]]["hp"]):
 		return mend(g, lot, k)
+	if id == "":
+		return false
+	if only_own(lot, id) and stock(g, id) <= 0:
+		g._float("Сделай на верстаке" + (" или укради" if g.FURN.has(id) else ""), foot(g, c) + Vector2(-90, -60), Color("ffb07a"))
+		return false
 	var list := ghost(c, id).filter(func(q): return fits(g, lot, q))
 	if list.is_empty() and id in Burrow.Gears.BY_WALL and not lot["blocks"].has(k):
 		g._float("Ставь у дальней стены комнаты", foot(g, c) + Vector2(-90, -60), Color("ffb07a"))
@@ -725,17 +756,17 @@ static func take(g, lot: Dictionary, c: Vector2i) -> bool:
 		if load("res://coffer.gd").full(lot, k):
 			g._float("Сперва освободи сундук", foot(g, c) + Vector2(-80, -60), Color("ffb07a"))
 			return false
-		if B.LIST[b[0]].get("furn", false) and int(b[1]) < int(B.LIST[b[0]]["hp"]):
+		if (B.LIST[b[0]].get("furn", false) or only_own(lot, b[0])) and int(b[1]) < int(B.LIST[b[0]]["hp"]):
 			g._float("Сперва почини", foot(g, c) + Vector2(-50, -60), Color("ffb07a"))
 			return false
+		if lot["id"] == "lair":
+			Burrow.Gears.empty(g, k)
 		Stead.gone(lot, k)
 		lot.get("off", {}).erase(k)
 		if b[0] == "kennel" and int(lot["dog"]) > 0:
 			dog(g, lot)
-		if B.LIST[b[0]].get("furn", false):
-			g.furn_stock[b[0]] = int(g.furn_stock.get(b[0], 0)) + 1       # мебель ждёт в запасе, а не превращается в монеты
-		elif lot["id"] == "lair" and int(b[1]) > 0 and B.LIST[b[0]]["cost"].has("coins"):
-			crates[b[0]] = mini(99, int(crates.get(b[0], 0)) + 1)      # вещь ждёт в запасе целой
+		if B.LIST[b[0]].get("furn", false) or only_own(lot, b[0]):
+			g.Pouch.Hoard.add(g, b[0])      # вещь снова в сумке, целая
 		elif int(b[1]) > 0:
 			for r in B.LIST[b[0]]["cost"]:
 				gain(g, r, int(B.LIST[b[0]]["cost"][r]))
@@ -785,20 +816,39 @@ static func input(g, dt: float) -> bool:
 		building = not building
 		g.Annex.reset()
 		Burrow.Furnish.drop_all()
+		last = ""
+		look(g)
 		if building:
+			if shelf().is_empty():      # открываем там, где есть что ставить
+				for i in tabs().size():
+					if tabs()[i][1].any(func(id): return owned.has(id)):
+						show(tabs()[i][1].filter(func(id): return owned.has(id))[0])
+						break
 			Burrow.Furnish.press(Burrow.Furnish.at_hand)
 		g._sfx("ui_ok" if building else "ui_back", null, -6.0)
 		if not building:
 			g._save()
 	if not building:
 		return false
+	look(g)
 	Burrow.Furnish.hold(g, dt)
+	if Burrow.Furnish.fresh != "":
+		hot = aim_cell(g)
+		_from_bag(g, lot)
+		for k in ["attack", "throw", "switch", "kick", "steal2", "left_click", "interact"]:
+			g.inp[k] = false
+		g.inp["num"] = 0
+		return true
 	if g.inp["num"] > 0 and g.inp["num"] <= tabs().size():
 		tab = g.inp["num"] - 1
 		pick = 0
+		last = ""
 		g._sfx("ui_move", null, -8.0)
 	if g.inp["switch"] or g.inp.get("wheel", 0) != 0:
-		pick = posmod(pick + (1 if g.inp["switch"] else int(g.inp["wheel"])), tabs()[tab][1].size())
+		pick = posmod(pick + (1 if g.inp["switch"] else int(g.inp["wheel"])), maxi(1, shelf().size()))
+		var now := chosen()
+		last = ""
+		pick = maxi(0, shelf().find(now))
 		g._sfx("ui_move", null, -8.0)
 	if _panel_click(g):
 		for k in ["attack", "left_click"]:
@@ -821,6 +871,7 @@ static func input(g, dt: float) -> bool:
 		g.inp["num"] = 0
 		return true
 	var id := chosen()
+	last = id
 	if g.inp["attack"] and mended <= 0.0 and (g.inp["left_click"] or not B.KITS.has(id)):
 		if not lot["blocks"].has(key(hot)) or g.inp["left_click"]:
 			if put(g, lot, hot, id):
@@ -863,6 +914,23 @@ static func _shuffle(g, lot: Dictionary) -> bool:
 		return false
 	mended = 0.2
 	return true
+
+
+# вещь взята из сумки: ПКМ или ЛКМ ставит, Q убирает назад. Осталась ещё такая же — она уже в руке
+static func _from_bag(g, lot: Dictionary) -> void:
+	var Hand := Burrow.Furnish
+	var id: String = Hand.fresh
+	if mended <= 0.0 and (g.inp.get("throw", false) or g.inp["left_click"]):
+		mended = 0.12
+		if Hand.under(lot, hot) == "" and put(g, lot, hot, id):
+			look(g)
+			if stock(g, id) <= 0 or B.LIST[id].get("one", false):
+				_put_down(g)
+		elif Hand.under(lot, hot) != "" or not id in Burrow.Gears.BY_WALL:
+			g._float("Сюда не встанет", foot(g, hot) + Vector2(-60, -60), Color("ffb07a"))
+	elif g.inp["switch"]:
+		g._sfx("ui_back", null, -6.0)
+		_put_down(g)
 
 
 # вещь брали прямо с места: поставил — и дальше по делам
@@ -1008,6 +1076,11 @@ static func _draw_ghost(g, c: CanvasItem, lot: Dictionary) -> void:
 	if Burrow.Furnish.carry != "":
 		Burrow.Furnish.draw_ghost(g, c, hot)
 		return
+	var id := Burrow.Furnish.fresh if Burrow.Furnish.fresh != "" else chosen()
+	if id == "":
+		if Burrow.Furnish.under(lot, hot) != "":
+			c.draw_rect(Rect2(foot(g, cell(Burrow.Furnish.under(lot, hot))) - Vector2(24, 48), Vector2(48, 48)), Color("ffe08a"), false, 3.0)
+		return
 	if chosen() == "annex":
 		g.Annex.draw(g, c, hot)
 		return
@@ -1019,10 +1092,9 @@ static func _draw_ghost(g, c: CanvasItem, lot: Dictionary) -> void:
 		c.draw_rect(Rect2(foot(g, spot) - Vector2(24, 48), Vector2(48, 48)), Color("ffe08a"), false, 3.0)      # эту вещь можно взять
 		if not B.FLOORS.has(chosen()):
 			return
-	var id := chosen()
 	var list := ghost(hot, id)
 	var need := bill(g, list)
-	var rich := can(g, need)
+	var rich: bool = stock(g, id) > 0 if only_own(lot, id) else can(g, need)
 	for q in list:
 		var at := foot(g, q[1])
 		var ok: bool = rich and fits(g, lot, q)
@@ -1044,7 +1116,7 @@ const ROW := 11              # столько деталей видно разо
 
 # с какой детали начинается видимый ряд
 static func first() -> int:
-	var n: int = tabs()[tab % tabs().size()][1].size()
+	var n: int = shelf().size()
 	return clampi(pick % maxi(1, n) - ROW / 2, 0, maxi(0, n - ROW))
 
 
@@ -1062,11 +1134,14 @@ static func _panel_click(g) -> bool:
 			if Rect2(tx - 8, PANEL.position.y + 6, w + 16, 30).has_point(at):
 				tab = i
 				pick = 0
+				last = ""
 				g._sfx("ui_move", null, -8.0)
 			tx += w + 20.0
-		for i in tabs()[tab][1].size():
+		var row := shelf()
+		for i in row.size():
 			if i >= first() and i < first() + ROW and Rect2(PANEL.position + Vector2(16 + (i - first()) * 76, 40), Vector2(70, 56)).has_point(at):
-				pick = i
+				last = ""
+				pick = maxi(0, shelf().find(row[i]))
 				g._sfx("ui_move", null, -8.0)
 	return true
 
@@ -1079,23 +1154,30 @@ static func draw_hud(g, c: CanvasItem, f: Font) -> void:
 		var name_: String = B.name_of(Burrow.Furnish.holding()).get_slice(":", 0) if Burrow.Furnish.holding() != "" else {"trunk": "Сундучок", "lessons": "Чучело", "rug": "Ковёр с тайником"}.get(Burrow.Furnish.carry.substr(1), "")
 		var strip := Rect2(390, 640, 500, 58)
 		Talk.Frame.panel(c, strip, 1.1)
+		if Burrow.Furnish.fresh != "":
+			name_ = "%s: %d" % [g.Pouch.Hoard.title(Burrow.Furnish.fresh), stock(g, Burrow.Furnish.fresh)]
 		c.draw_string(f, strip.position + Vector2(0, 25), name_, HORIZONTAL_ALIGNMENT_CENTER, strip.size.x, 17, Color("ffe08a"))
-		c.draw_string(f, strip.position + Vector2(0, 46), "ЛКМ поставить сюда     ПКМ оставить как было", HORIZONTAL_ALIGNMENT_CENTER, strip.size.x, 14, Color("fff4d8"))
+		c.draw_string(f, strip.position + Vector2(0, 46), g.Opt.say("ПКМ поставить     Q убрать в сумку", false) if Burrow.Furnish.fresh != "" else "ЛКМ поставить сюда     ПКМ оставить как было", HORIZONTAL_ALIGNMENT_CENTER, strip.size.x, 14, Color("fff4d8"))
 		return
 	var r := PANEL
-	if chosen() in Burrow.Gears.TAB:      # как это собирать, коротко
+	if tabs()[tab % tabs().size()][0] == "Механизмы":      # как это собирать, коротко
 		var tip := Rect2(r.position.x, r.position.y - 60, r.size.x, 54)
 		Talk.Frame.panel(c, tip, 1.0)
 		for i in 2:
-			c.draw_string(f, tip.position + Vector2(0, 22 + i * 20), Burrow.Gears.HINT[2 * int(chosen() in Burrow.Gears.VOLTS) + i], HORIZONTAL_ALIGNMENT_CENTER, tip.size.x, 15, Color("fff4d8") if i == 0 else Color("cfe0f0"))
+			c.draw_string(f, tip.position + Vector2(0, 22 + i * 20), Burrow.Gears.HINT[(4 if chosen() in Burrow.Gears.VOLTS else (2 if chosen() in Burrow.Gears.STORE else 0)) + i], HORIZONTAL_ALIGNMENT_CENTER, tip.size.x, 15, Color("fff4d8") if i == 0 else Color("cfe0f0"))
 	Talk.Frame.panel(c, r, 1.1)
 	var tx := 22.0
 	for i in tabs().size():
 		var on := i == tab
 		c.draw_string(f, r.position + Vector2(tx, 28), "%d %s" % [i + 1, tabs()[i][0]], HORIZONTAL_ALIGNMENT_LEFT, -1, 16, Color("ffe08a") if on else Color(1, 1, 1, 0.5))
 		tx += f.get_string_size("%d %s" % [i + 1, tabs()[i][0]], HORIZONTAL_ALIGNMENT_LEFT, -1, 16).x + 20.0
-	c.draw_string(f, Vector2(r.position.x + 22, r.position.y + 146), stock_text(g), HORIZONTAL_ALIGNMENT_LEFT, -1, 14, Color("d8e4f0"))
-	var list: Array = tabs()[tab % tabs().size()][1]
+	c.draw_string(f, Vector2(r.position.x + 22, r.position.y + 146), "" if g.Pouch.Hoard.is_thing(chosen()) or chosen() == "" else stock_text(g), HORIZONTAL_ALIGNMENT_LEFT, -1, 14, Color("d8e4f0"))
+	var list := shelf()
+	if list.is_empty():
+		c.draw_string(f, r.position + Vector2(0, 76), "Здесь пока пусто", HORIZONTAL_ALIGNMENT_CENTER, r.size.x, 18, Color("ffe08a"))
+		c.draw_string(f, r.position + Vector2(0, 102), "Вещи для дома делают на верстаке или крадут: ковёр, кровать, дастархан, казан и сундук стоят в чужих домах", HORIZONTAL_ALIGNMENT_CENTER, r.size.x, 14, Color("fff4d8"))
+		c.draw_string(f, Vector2(r.position.x, r.position.y + 146), g.Opt.say("ЛКМ взять вещь  ПКМ убрать в сумку  B готово", false), HORIZONTAL_ALIGNMENT_RIGHT, r.size.x - 22, 14, Color(1, 1, 1, 0.7))
+		return
 	if list.size() > ROW:      # длинный раздел листается: стрелки по краям
 		for way in [[first() > 0, 7.0, -1.0], [first() + ROW < list.size(), r.size.x - 7.0, 1.0]]:
 			if way[0]:
@@ -1117,7 +1199,7 @@ static func draw_hud(g, c: CanvasItem, f: Font) -> void:
 		var t := B.tex(pic)
 		var k: float = minf(60.0 / t.get_width(), 48.0 / t.get_height())
 		var s: Vector2 = t.get_size() * k
-		c.draw_texture_rect(t, Rect2(box.get_center() - s * 0.5, s), false, Color.WHITE if stock(g, id) > 0 or can(g, B.price(id)) else Color(0.6, 0.5, 0.5))
+		c.draw_texture_rect(t, Rect2(box.get_center() - s * 0.5, s), false, Color.WHITE if stock(g, id) > 0 or not g.Pouch.Hoard.is_thing(id) and can(g, B.price(id)) else Color(0.6, 0.5, 0.5))
 		if stock(g, id) > 0:
 			c.draw_string(f, box.position + Vector2(4, 15), "×%d" % stock(g, id), HORIZONTAL_ALIGNMENT_LEFT, -1, 14, Color("9fe08a"))
 	var id := chosen()
@@ -1127,6 +1209,8 @@ static func draw_hud(g, c: CanvasItem, f: Font) -> void:
 		words.append("%s %d" % [B.RES[q], int(need[q])])
 	if id in ["annex", "widen", "grade"]:
 		c.draw_string(f, r.position + Vector2(22, 122), g.Annex.words(g) if id == "annex" else Burrow.Grow.words(g, id), HORIZONTAL_ALIGNMENT_LEFT, -1, 16, Color("fff4d8"))
+	elif g.Pouch.Hoard.is_thing(id):
+		c.draw_string(f, r.position + Vector2(22, 122), "%s. %s" % [B.name_of(id), "Есть: %d" % stock(g, id) if stock(g, id) > 0 else "Кончилось: сделай ещё на верстаке"], HORIZONTAL_ALIGNMENT_LEFT, -1, 16, Color("fff4d8") if stock(g, id) > 0 else Color("ffb0a0"))
 	else:
 		c.draw_string(f, r.position + Vector2(22, 122), "%s: %s" % [B.name_of(id), "есть в запасе" if stock(g, id) > 0 else ", ".join(words)], HORIZONTAL_ALIGNMENT_LEFT, -1, 16, Color("fff4d8") if stock(g, id) > 0 or can(g, need) else Color("ffb0a0"))
-	c.draw_string(f, Vector2(r.position.x, r.position.y + 146), g.Opt.say("ЛКМ растянуть  ПКМ отменить  B готово", false) if id == "annex" else g.Opt.say("ЛКМ раздвинуть  Q другое  B готово" if id == "widen" else "ЛКМ улучшить  Q другое  B готово", false) if id in ["widen", "grade"] else "ЛКМ поставить сюда  ПКМ оставить как было" if Burrow.Furnish.carry != "" else g.Opt.say("ЛКМ поставить или взять  ПКМ сломать  Q другое  B готово", false), HORIZONTAL_ALIGNMENT_RIGHT, r.size.x - 22, 14, Color(1, 1, 1, 0.7))
+	c.draw_string(f, Vector2(r.position.x, r.position.y + 146), g.Opt.say("ЛКМ растянуть  ПКМ отменить  B готово", false) if id == "annex" else g.Opt.say("ЛКМ раздвинуть  Q другое  B готово" if id == "widen" else "ЛКМ улучшить  Q другое  B готово", false) if id in ["widen", "grade"] else "ЛКМ поставить сюда  ПКМ оставить как было" if Burrow.Furnish.carry != "" else g.Opt.say("ЛКМ поставить или взять  ПКМ убрать  Q другое  B готово", false), HORIZONTAL_ALIGNMENT_RIGHT, r.size.x - 22, 14, Color(1, 1, 1, 0.7))

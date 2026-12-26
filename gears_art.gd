@@ -323,6 +323,31 @@ static func body(id: String) -> Image:
 				F.box(i, 2, y, 34, 2, F.tone(IRON, 0.05))
 			F.box(i, 1, 9, 36, 1, F.tone(WOOD, 0.4))
 			return i
+		"loader", "unloader":      # тумба с поворотным кругом, рука рисуется кадром
+			var i := F.blank(34, 28)
+			F.box(i, 2, 10, 30, 17, F.INK)
+			F.box(i, 3, 11, 28, 15, F.tone(WOOD, -0.08))
+			F.box(i, 3, 11, 28, 2, F.tone(WOOD, 0.34))
+			for x in [3, 28]:
+				F.box(i, x, 11, 3, 15, F.tone(IRON, 0.05))
+			var col := Color("4f9a5c") if id == "loader" else Color("3f8fa8")
+			F.ell(i, 17, 10, 10, 5, F.INK)
+			F.ell(i, 17, 9.4, 9, 4.2, F.tone(IRON, 0.12))
+			F.box(i, 9, 17, 16, 6, F.INK)
+			F.box(i, 10, 18, 14, 4, col)
+			for x in 3:      # стрелка: загрузчик от сундука, выгрузчик в сундук
+				F.box(i, 13 + x * 3, 19 + (0 if x % 2 else 1), 2, 2, Color("fff4d8"))
+			return i
+		"sorter":
+			var i := F.blank(36, 30)
+			F.box(i, 1, 6, 34, 23, F.INK)
+			F.box(i, 2, 7, 32, 21, F.tone(WOOD, -0.14))
+			F.box(i, 2, 7, 32, 14, F.tone(IRON, -0.15))
+			F.box(i, 2, 7, 32, 1, F.tone(IRON, 0.4))
+			for x in [2, 31]:
+				F.box(i, x, 7, 3, 21, F.tone(COPPER, 0.05))
+				F.box(i, x, 7, 1, 21, F.tone(COPPER, 0.45))
+			return i
 		"boiler":
 			var i := F.blank(46, 56)
 			F.box(i, 29, 0, 8, 24, F.INK)      # труба
@@ -438,10 +463,41 @@ static func icon(id: String) -> Image:
 		"gearbox":
 			add.call(cog(8.0, 10, n, IRON), 12, 20)
 			add.call(cog(6.0, 8, n, COPPER), 26, 22)
+		"loader", "unloader":
+			F.line(i, Vector2(17, 9), Vector2(12, 1), 3, F.tone(COPPER, 0.1))
+			F.line(i, Vector2(12, 1), Vector2(24, 3), 3, F.tone(COPPER, 0.3))
+		"sorter": add.call(dial(1), 18, 13)
 		"saw": add.call(blade(n), 22, 9)
 		"drill": add.call(bit(n), 19, 8)
 		"press": add.call(head(), 20, 20)
 	return i
+
+
+# круг сортировщика со стрелкой: way 0 вправо, 1 вниз, 2 влево, 3 вверх
+static func dial(way: int) -> Image:
+	var i := F.blank(22, 22)
+	F.ell(i, 10.5, 10.5, 10, 10, F.INK)
+	F.ell(i, 10.5, 10.5, 9, 9, F.tone(COPPER, 0.1))
+	F.ell(i, 10.5, 10.5, 7, 7, F.tone(IRON, 0.3))
+	var v := Vector2.from_angle(way * PI / 2.0)
+	var o := v.orthogonal()
+	var m := Vector2(10.5, 10.5)
+	F.line(i, m - v * 5.0, m + v * 5.0, 2, Color("8a2f28"))
+	F.line(i, m + v * 6.0, m + v * 2.0 + o * 4.0, 2, Color("8a2f28"))
+	F.line(i, m + v * 6.0, m + v * 2.0 - o * 4.0, 2, Color("8a2f28"))
+	return i
+
+
+# рука из двух колен с ухватом. a — угол, reach — вылет
+static func _arm(c: CanvasItem, from: Vector2, to: Vector2) -> void:
+	var elbow := (from + to) * 0.5 + Vector2(0, -20.0)
+	for q in [[Color("241a2b"), 8.0], [COPPER, 5.0], [COPPER.lightened(0.35), 1.5]]:
+		c.draw_polyline(PackedVector2Array([from, elbow, to]), q[0], q[1])
+	c.draw_circle(elbow, 5.0, Color("241a2b"))
+	c.draw_circle(elbow, 3.5, IRON.lightened(0.25))
+	for x in [-1, 1]:
+		c.draw_line(to, to + Vector2(x * 6, 5), Color("241a2b"), 4.0)
+		c.draw_line(to, to + Vector2(x * 6, 5), IRON.lightened(0.2), 2.0)
 
 
 static func head() -> Image:
@@ -490,7 +546,7 @@ static func ground(g, c: CanvasItem, k: String, at: Vector2, id: String) -> void
 			flat(c, tex("belt%d%d" % [d, n], func(): return belt(d, n)), at)
 			var v := Vector2(gg.DIRS[d])
 			for it in q.get("ride", []):
-				_chunk(c, at - Vector2(0, 26) + v * (float(it[1]) - 0.5) * 48.0, it[0])
+				parcel(g, c, at - Vector2(0, 26) + v * (float(it[1]) - 0.5) * 48.0, it[0])
 		"wire":
 			var s := _sides(k, ["dynamo", "wire", "bulb", "heater", "jar", "spire"])
 			flat(c, tex("wire" + _bits(s), func(): return wire(s)), at)
@@ -508,6 +564,15 @@ static func ground(g, c: CanvasItem, k: String, at: Vector2, id: String) -> void
 			flat(c, tex("pipe%s%s" % [_bits(s), hot], func(): return pipe(s, hot)), at)
 			if hot:
 				c.draw_rect(Rect2(at - Vector2(24, 48), Vector2(48, 48)), Color(1.0, 0.5, 0.2, 0.07 + 0.04 * sin(g.time * 2.0 + hash(k) % 7)))
+
+
+# в какой стороне сундук (или лента)
+static func _toward(gg, k: String, chest: bool) -> Vector2:
+	for d: Vector2i in gg.DIRS:
+		var n: String = gg.key(gg.cell(k) + d)
+		if chest and gg.U().lot["blocks"].get(n, [""])[0] in gg.U().Furnish.CHESTS or not chest and gg.kind(n) in ["belt", "sorter"]:
+			return Vector2(d) * Vector2(1.0, 0.7)
+	return Vector2(0.0, 0.3)
 
 
 # стоит на полу
@@ -617,7 +682,32 @@ static func stand(g, c: CanvasItem, k: String, at: Vector2, id: String) -> void:
 			c.draw_rect(Rect2(at + Vector2(-26, -29), Vector2(52, 4)), Color("b87a48"))
 			for p in gg.pops:
 				if p["k"] == k:
-					_chunk(c, at + Vector2(0, -44 - 30.0 * (1.0 - float(p["t"]))), p["r"])
+					if p.has("p"):
+						parcel(g, c, at + Vector2(0, -44 - 30.0 * (1.0 - float(p["t"]))), p["p"])
+					else:
+						_chunk(c, at + Vector2(0, -44 - 30.0 * (1.0 - float(p["t"]))), p["r"])
+		"sorter":
+			put(c, b, at)
+			var way := int(q.get("way", 0)) % 4
+			if q.has("load"):      # крутится, пока решает
+				way = int(t * 10.0) % 4 if run and float(q["load"][1]) < 1.0 else way
+			mid(c, tex("dial%d" % way, func(): return dial(way)), at + Vector2(0, -26))
+			if q.has("load"):
+				parcel(g, c, at + Vector2(0, -34), q["load"][0])
+		"loader":
+			put(c, b, at)
+			var u := clampf(float(q.get("t", 0.0)) / gg.Depot.ARM, 0.0, 1.0)
+			var work: bool = run and q.get("busy", false)
+			var a := _toward(gg, k, true) if not work or u < 0.55 else _toward(gg, k, false)
+			var o := _toward(gg, k, true).lerp(_toward(gg, k, false), smoothstep(0.5, 0.95, u)) if work else a
+			_arm(c, at + Vector2(0, -30), at + Vector2(0, -34) + o * 30.0)
+		"unloader":
+			put(c, b, at)
+			var u := float(q["load"][1]) if q.has("load") else 0.0
+			var o := _toward(gg, k, false).lerp(_toward(gg, k, true), smoothstep(0.1, 0.9, u))
+			if q.has("load"):
+				parcel(g, c, at + Vector2(0, -24) + o * 30.0, q["load"][0])
+			_arm(c, at + Vector2(0, -30), at + Vector2(0, -34) + o * 30.0)
 		"boiler":
 			put(c, b, at)
 			var on: bool = q.get("busy", false)
@@ -680,6 +770,55 @@ static func stand(g, c: CanvasItem, k: String, at: Vector2, id: String) -> void:
 				for x in 3:
 					_spark(c, at + Vector2(sin(x * 9.0 + t * 30.0) * 16.0, -190), at + Vector2(0, -60), t * 3.0 + x, 3.0)
 				c.draw_circle(at + Vector2(0, -60), 60.0 * gg.bolt, Color(0.7, 0.92, 1.0, 0.4 * gg.bolt))
+
+
+# узелок в пути: материал кучкой, еда на лягане, остальное в ящике. Голой еды на ленте не бывает
+static func parcel(g, c: CanvasItem, p: Vector2, load: Dictionary) -> void:
+	var id := String(load["id"])
+	var n: int = load["list"].size()
+	if id.begins_with("mat:"):
+		var r := id.substr(4)
+		if n > 1:
+			_chunk(c, p + Vector2(-5, 1), r)
+			_chunk(c, p + Vector2(5, 1), r)
+			_chunk(c, p + Vector2(0, -6), r)
+		else:
+			_chunk(c, p, r)
+		return
+	var food: bool = load["k"] == "food" or id.begins_with("herb:") and id != "herb:jun"
+	if food:
+		mid(c, tex("lagan", func(): return lagan()), p + Vector2(0, 2))
+	else:
+		mid(c, tex("crate_back", func(): return crate(true)), p)
+	var k := 0.5
+	c.draw_set_transform(p + Vector2(0, -7 if food else -8), 0.0, Vector2(k, k))
+	G().Depot.Coffer.icon(g, c, load, Vector2.ZERO)
+	c.draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+	if not food:
+		mid(c, tex("crate_front", func(): return crate(false)), p)
+
+
+static func lagan() -> Image:
+	var i := F.blank(24, 12)
+	F.ell(i, 12, 6.4, 11, 5, F.INK)
+	F.ell(i, 12, 5.8, 10, 4.2, Color("e8e2d0"))
+	F.ell(i, 12, 5.8, 8, 3, Color("3f8fa8"))
+	F.ell(i, 12, 5.8, 6.4, 2.2, Color("f4efe0"))
+	return i
+
+
+static func crate(back: bool) -> Image:
+	var i := F.blank(24, 20)
+	if back:
+		F.box(i, 1, 4, 22, 14, F.INK)
+		F.box(i, 2, 5, 20, 12, F.tone(WOOD, -0.45))
+		return i
+	F.box(i, 1, 11, 22, 8, F.INK)
+	for y in 2:
+		F.box(i, 2, 12 + y * 3, 20, 2, F.tone(WOOD, 0.2 - y * 0.12))
+	for x in [2, 20]:
+		F.box(i, x, 11, 2, 7, F.tone(WOOD, 0.38))
+	return i
 
 
 static func _tray(c: CanvasItem, q: Dictionary, at: Vector2) -> void:

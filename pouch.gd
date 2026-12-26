@@ -3,10 +3,12 @@ extends RefCounted
 # Сами числа лежат там, где и раньше: Yard.bag и smithy.bag (на плечах), Orchard.st, Garden.seed, g.pantry.
 # Дома ничего само не раскладывается: положил в сундучок логова — лежит в сундучке. Стройка, наковальня и строитель
 # берут материал отовсюду: из сумки, из сундучка и из остальных своих сундуков.
+# Вещи для дома ("thing:divan", hoard.gd) видны только дома: по городу с диваном не ходят.
 # id стопки: "mat:wood", "sap:olma", "seed:olma", "crop:sabzi", "herb:olma", "raw:gosht"
 const Pix := preload("res://pix.gd")
 const Icons := preload("res://bench_art.gd")
 const MATS := ["wood", "clay", "brick", "stone", "iron"]
+const Hoard := preload("res://hoard.gd")
 const TRUNK := "@trunk"          # ящик сундучка логова в lot["boxes"]
 const STACK := 999
 
@@ -22,6 +24,7 @@ static func valid(id: String) -> bool:
 	var game = load("res://game.gd")
 	match q[0]:
 		"mat": return q[1] in MATS
+		"thing": return Hoard.is_thing(q[1])
 		"sap", "seed": return load("res://orchard.gd").KIND.has(q[1])
 		"crop": return q[1] in load("res://garden.gd").ORDER
 		"herb": return game.CROPS.has(q[1]) or q[1] in ["fish", "jun", "sut", "tuxum"]
@@ -51,6 +54,7 @@ static func count(g, id: String) -> int:
 	var q := part(id)
 	match q[0]:
 		"mat": return carried(g, q[1])
+		"thing": return Hoard.loose(g, q[1])
 		"sap", "seed": return g.Orchard.stock(q[1], q[0])
 		"crop": return g.Garden.own(q[1])
 		"herb": return g.pantry.filter(func(it): return it["id"] == q[1]).size()
@@ -130,6 +134,8 @@ static func take(g, id: String, n: int) -> Array:
 	if n <= 0 or q[0] == "raw":
 		return out
 	match q[0]:
+		"thing":
+			return Hoard.take(g, q[1], n)
 		"mat":
 			_carry(g, q[1], carried(g, q[1]) - n)
 		"sap", "seed":
@@ -155,16 +161,18 @@ static func take(g, id: String, n: int) -> Array:
 static func give(g, id: String, it := {}, anyway := false) -> bool:
 	var q := part(id)
 	match q[0]:
+		"thing":
+			Hoard.add(g, q[1], bool(it.get("hot", false)))
 		"mat":
 			if g.Yard.free_for(g, q[1]) <= 0 and not anyway:
 				return false
 			_carry(g, q[1], carried(g, q[1]) + 1)
 		"sap", "seed":
-			if count(g, id) >= 128:
+			if count(g, id) >= 128 and not anyway:
 				return false
 			g.Orchard.add(q[1], q[0])
 		"crop":
-			if count(g, id) >= 128:
+			if count(g, id) >= 128 and not anyway:
 				return false
 			g.Garden.seed[q[1]] = count(g, id) + 1
 		"herb":
@@ -272,6 +280,9 @@ static func entries(g) -> Array:
 	var ids := []
 	for r in MATS:
 		ids.append("mat:" + r)
+	if g.mode == "lair" and not g.foreign:
+		for id in Hoard.kinds():
+			ids.append("thing:" + id)
 	for id in g.Orchard.KIND:
 		ids.append("sap:" + id)
 	for id in g.Orchard.KIND:
@@ -297,6 +308,7 @@ static func title(g, id: String) -> String:
 	var q := part(id)
 	match q[0]:
 		"mat": return String(g.Yard.B.RES[q[1]]).capitalize()
+		"thing": return Hoard.title(q[1])
 		"sap": return "Саженец: " + String(g.Orchard.KIND[q[1]]["name"]).to_lower()
 		"seed": return "Семя: " + String(g.Orchard.KIND[q[1]]["name"]).to_lower()
 		"crop": return "Семена: " + String(g.CROPS[q[1]]["name"]).to_lower()
@@ -310,6 +322,7 @@ static func title(g, id: String) -> String:
 static func about(g, id: String) -> String:
 	match part(id)[0]:
 		"mat": return "унесёшь %d из %d" % [count(g, id), g.Yard.cap(g)]
+		"thing": return "ПКМ: взять в руки и поставить"
 		"sap", "seed", "crop": return "сажают на своей земле"
 		"herb": return "съесть или приготовить"
 	return "продукт для кухни"
@@ -320,6 +333,10 @@ static func icon(g, c: CanvasItem, id: String, mid: Vector2) -> void:
 	match q[0]:
 		"mat", "raw":
 			Icons.icon(c, q[1], mid)
+		"thing":
+			var t: Texture2D = g.Yard.B.tex(q[1])
+			var k := minf(56.0 / t.get_width(), 48.0 / t.get_height())
+			c.draw_texture_rect(t, Rect2(mid - t.get_size() * k * 0.5, t.get_size() * k), false)
 		"sap":
 			Pix.spr_center(c, "nihol", mid + Vector2(-4, -8), 2, 3)
 			Pix.spr_center(c, "m_" + q[1], mid + Vector2(15, 0), 1)
@@ -350,8 +367,10 @@ static func use(g, id: String) -> bool:
 			return true
 		"herb":
 			return eat(g, q[1])
+		"thing":
+			return Hoard.in_hand(g, q[1])
 		"mat":
-			say.call("Пойдёт на стройку и ковку. Дома можно сложить в сундук.")
+			say.call("Пойдёт на верстак, стройку и ковку. Дома можно сложить в сундук.")
 		_:
 			say.call("Это для кухни: приготовь у казана.")
 	return false

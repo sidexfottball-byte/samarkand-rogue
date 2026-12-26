@@ -52,7 +52,8 @@ static func run(g) -> String:
 	den.pos = U.foot(Vector2i(6, 6)) - Vector2(0, 14)
 	var lot: Dictionary = Y.here(g)
 	for id in H.LIST:
-		g.bank = 1500
+		ok.call("не купить " + id, not Y.put(g, lot, Vector2i(8, -1) if H.LIST[id].has("hang") else Vector2i(1, 5), id) or Y.stock(g, id) < 0)
+		Y.crates[id] = 1
 		var c := Vector2i(8, -1) if H.LIST[id].has("hang") else Vector2i(1, 5)
 		ok.call("ставится " + id, Y.put(g, lot, c, id), lot["blocks"].get(U.key(c)))
 		ok.call("ломается " + id, Y.take(g, lot, c) and not lot["blocks"].has(U.key(c)))
