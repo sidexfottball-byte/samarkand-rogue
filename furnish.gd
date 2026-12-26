@@ -68,6 +68,47 @@ const UP := Vector2i.UP
 static var carry := ""           # что взяли: клетка вещи или "@сундучок"
 
 
+# ---------- прямо с места: держи B у вещи ----------
+
+const HOLD := 0.3
+static var at_hand := {}         # что рядом, когда нажали B
+static var want := ""            # вещь, у которой нажали B
+static var want_t := 0.0
+static var quick := false        # взял без стройки: поставил — и стройка сама закрылась
+
+
+# что стоит у вора под рукой: клетка или "@сундучок"
+static func by_hand(near: Dictionary) -> String:
+	var kind: String = near.get("kind", "")
+	if kind == "" or kind in ["exit", "room", "animal", "petshop", "friend"]:
+		return ""
+	if FIXED.has(kind):
+		return "@" + kind
+	var u = U()
+	return near.get("cell", under(u.lot, u.at(near["pos"])))
+
+
+# B нажали: стройка открылась; не отпустил — вещь уже в руках
+static func press(near: Dictionary) -> void:
+	want = by_hand(near)
+	want_t = 0.0
+	quick = false
+
+
+static func hold(g, dt: float) -> void:
+	if want == "":
+		return
+	if not g.inp.get("build_hold", false):
+		want = ""
+		return
+	want_t += dt
+	if want_t >= HOLD:
+		carry = want
+		want = ""
+		quick = true
+		g._sfx("stick", null, -6.0)
+
+
 static func U():
 	return load("res://burrow.gd")
 
@@ -205,6 +246,8 @@ static func draw_tile(c: CanvasItem, floors: Dictionary, cell: Vector2i, kind: S
 
 static func drop_all() -> void:
 	carry = ""
+	want = ""
+	quick = false
 
 
 # взять вещь под курсором. true — что-то взял

@@ -506,6 +506,7 @@ func update(g, dt: float) -> void:
 		g.Meals.home(g, self)
 		return
 	g.Stead.near = {}
+	Burrow.Furnish.at_hand = nearest(list) if g.inp.get("build", false) else {}
 	if g.net.yard.mine(g, Burrow.lot) and g.Yard.input(g, dt):
 		Burrow.hot = Burrow.NONE
 		return

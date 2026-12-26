@@ -27,6 +27,9 @@ static func thing(kind: String) -> Image:
 		"cupboard": return _cupboard()
 		"chest_blue": return _chest(BLUE, F.GOLD)
 		"chest_iron": return _chest(Color("4a505e"), Color("aeb8c6"))
+		"wide_chest_blue": return _chest_wide(BLUE, F.GOLD)
+		"wide_chest_iron": return _chest_wide(Color("4a505e"), Color("aeb8c6"))
+		"wide_sunduk": return _chest_wide(Color("8a4f2c"), COPPER)
 		"books": return _books()
 		"dishes": return _dishes()
 		"screen": return _screen()
@@ -210,6 +213,32 @@ static func _chest(c: Color, band: Color) -> Image:
 		F.ell(i, x, 21, 1.8, 1.8, c)
 	F.box(i, 16, 11, 7, 9, F.tone(band, 0.18))
 	F.box(i, 18, 14, 3, 4, F.INK)
+	return i
+
+
+# два сундука срослись: одна длинная крышка, четыре обруча, большой замок
+static func _chest_wide(c: Color, band: Color) -> Image:
+	var i := F.blank(70, 32)
+	F.ell(i, 14, 12, 12, 10, F.tone(c, 0.14))
+	F.ell(i, 55, 12, 12, 10, F.tone(c, 0.14))
+	F.box(i, 14, 2, 42, 11, F.tone(c, 0.14))
+	F.box(i, 14, 2, 42, 2, F.tone(c, 0.34))
+	for x in range(8, 62, 9):
+		F.box(i, x, 5, 1, 8, F.tone(c, -0.08))
+	F.box(i, 2, 12, 66, 18, F.tone(c, -0.04))
+	F.box(i, 2, 20, 66, 1, F.tone(c, -0.2))
+	F.box(i, 2, 14, 66, 1, F.tone(band, 0.1))
+	F.box(i, 2, 15, 66, 1, F.INK)
+	F.box(i, 2, 28, 66, 2, F.tone(band, -0.2))
+	for x in [5, 22, 45, 62]:
+		F.box(i, x, 3 if x in [22, 45] else 4, 3, 26, band)
+		F.box(i, x, 3 if x in [22, 45] else 4, 1, 26, F.tone(band, 0.35))
+	for x in [14, 55]:
+		F.ell(i, x, 22, 3.4, 3.4, F.tone(band, -0.1))
+		F.ell(i, x, 22, 1.8, 1.8, c)
+	F.box(i, 30, 11, 10, 12, F.tone(band, 0.18))
+	F.box(i, 30, 11, 10, 1, F.tone(band, 0.45))
+	F.box(i, 34, 15, 2, 5, F.INK)
 	return i
 
 

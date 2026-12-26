@@ -781,11 +781,14 @@ static func input(g, dt: float) -> bool:
 		building = not building
 		g.Annex.reset()
 		Burrow.Furnish.drop_all()
+		if building:
+			Burrow.Furnish.press(Burrow.Furnish.at_hand)
 		g._sfx("ui_ok" if building else "ui_back", null, -6.0)
 		if not building:
 			g._save()
 	if not building:
 		return false
+	Burrow.Furnish.hold(g, dt)
 	if g.inp["num"] > 0 and g.inp["num"] <= tabs().size():
 		tab = g.inp["num"] - 1
 		pick = 0
@@ -832,9 +835,12 @@ static func _shuffle(g, lot: Dictionary) -> bool:
 		Hand.drop_all()
 	if Hand.carry != "":
 		if g.inp.get("throw", false):
-			Hand.drop_all()
+			Hand.carry = ""
 			g._sfx("ui_back", null, -6.0)
-		elif g.inp["left_click"] and not Hand.drop(g, hot):
+			_put_down(g)
+		elif g.inp["left_click"] and Hand.drop(g, hot):
+			_put_down(g)
+		elif g.inp["left_click"]:
 			g._float("Сюда не встанет", foot(g, hot) + Vector2(-60, -60), Color("ffb07a"))
 		mended = 0.2
 		return true
@@ -849,6 +855,14 @@ static func _shuffle(g, lot: Dictionary) -> bool:
 		return false
 	mended = 0.2
 	return true
+
+
+# вещь брали прямо с места: поставил — и дальше по делам
+static func _put_down(g) -> void:
+	if Burrow.Furnish.quick:
+		Burrow.Furnish.drop_all()
+		building = false
+		g._save()
 
 
 # ---------- рисование ----------
@@ -883,6 +897,13 @@ static func _draw_block(g, c: CanvasItem, p: Dictionary) -> void:
 		return                     # ковры стелет burrow.gd вместе с полом
 	if lot["id"] == "lair" and Burrow.Furnish.carry == p["block"]:
 		mod = Color(1, 1, 1, 0.35)
+	if hp > 0 and id in ["sunduk", "chest_blue", "chest_iron"]:
+		var two: Array = load("res://coffer.gd").pair(lot, p["block"])
+		if not two.is_empty() and not (lot["id"] == "lair" and Burrow.Furnish.carry in two):
+			if p["block"] == two[0]:      # два рядом: один большой сундук
+				Pix.shadow(c, at + Vector2(24, -4), 46.0, 0.4)
+				B.spr(c, "wide_" + id, at + Vector2(24, 0))
+			return
 	if lot.get("off", {}).has(p["block"]):
 		mod = Color(0.42, 0.42, 0.52)      # погашен
 	if d.has("hang"):
@@ -1026,6 +1047,13 @@ static func _panel_click(g) -> bool:
 # панель внизу экрана
 static func draw_hud(g, c: CanvasItem, f: Font) -> void:
 	if not building:
+		return
+	if Burrow.Furnish.quick:      # несёт одну вещь: вся панель ни к чему
+		var name_: String = B.name_of(Burrow.Furnish.holding()).get_slice(":", 0) if Burrow.Furnish.holding() != "" else {"trunk": "Сундучок", "lessons": "Чучело", "rug": "Ковёр с тайником"}.get(Burrow.Furnish.carry.substr(1), "")
+		var strip := Rect2(390, 640, 500, 58)
+		Talk.Frame.panel(c, strip, 1.1)
+		c.draw_string(f, strip.position + Vector2(0, 25), name_, HORIZONTAL_ALIGNMENT_CENTER, strip.size.x, 17, Color("ffe08a"))
+		c.draw_string(f, strip.position + Vector2(0, 46), "ЛКМ поставить сюда     ПКМ оставить как было", HORIZONTAL_ALIGNMENT_CENTER, strip.size.x, 14, Color("fff4d8"))
 		return
 	var r := PANEL
 	Talk.Frame.panel(c, r, 1.1)

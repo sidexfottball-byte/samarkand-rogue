@@ -166,10 +166,11 @@ static func objects(g, lot: Dictionary) -> Array:
 			"tahta":
 				out.append({"kind": "tahta", "pos": at, "verb": "спать", "info": "до вечера" if g._clock_is_day() else "до утра", "act": func(): return _rest(g), "fail": ""})
 			"sunduk", "cupboard", "chest_blue", "chest_iron":
-				var n := 0
-				for p in lot.get("boxes", {}).get(k, {}).values():
-					n += p["list"].size()
-				out.append({"kind": "sunduk", "pos": at, "verb": "открыть шкаф" if id == "cupboard" else "открыть сундук", "info": "вещей: %d" % n if n > 0 else "пусто", "act": func():
+				var two: Array = g.pause.Coffer.pair(lot, k)
+				if not two.is_empty() and k == two[1]:
+					continue            # вторая половина большого сундука
+				var n: int = g.pause.Coffer.inside(lot, k)
+				out.append({"kind": "sunduk", "cell": k, "pos": at + Vector2(24 if not two.is_empty() else 0, 0), "verb": "открыть шкаф" if id == "cupboard" else ("открыть большой сундук" if not two.is_empty() else "открыть сундук"), "info": "вещей: %d" % n if n > 0 else "пусто", "act": func():
 					g.pause.Coffer.open(g, lot, k)
 					return true, "keep": true, "fail": ""})
 			"dastarkhan":

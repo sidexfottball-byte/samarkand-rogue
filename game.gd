@@ -3222,6 +3222,7 @@ func _poll_input() -> void:
 	inp["wheel"] = wheel
 	wheel = 0
 	inp["torch"] = Opt.down("torch")
+	inp["build_hold"] = Opt.down("build")
 	if coop:
 		_poll_p2()
 	inp["num"] = 0
@@ -8388,7 +8389,7 @@ func _draw_lair_hud(c: CanvasItem) -> void:
 		Frame.panel(c, Rect2(24, 102, 214, 34))
 		c.draw_string(f, Vector2(38, 125), "твой кошелёк: %d" % own_purse, HORIZONTAL_ALIGNMENT_LEFT, 190.0, 17, Color("f4d03f"))
 	if jail == null and inspect == null and not foreign and not Yard.building and Talk.on == null:
-		var hint: String = Opt.say("B  строить     E у стены  копать" if Yard.Burrow.untouched() else "B  строить")
+		var hint: String = Opt.say("B  строить     B держать у вещи  переставить" + ("     E у стены  копать" if Yard.Burrow.untouched() else ""))
 		var hw := f.get_string_size(hint, HORIZONTAL_ALIGNMENT_LEFT, -1, 15).x
 		Frame.panel(c, Rect2(1256.0 - hw - 28.0, 18, hw + 28.0, 32))
 		c.draw_string(f, Vector2(1256.0 - hw - 14.0, 39), hint, HORIZONTAL_ALIGNMENT_LEFT, -1, 15, Color("ffe9a0"))

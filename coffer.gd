@@ -16,10 +16,19 @@ const LOW := Vector2(206, 424)
 const INFO := Rect2(846, 150, 230, 484)
 const STEP := Vector2(78, 74)
 const CELL := Vector2(70, 66)
+# два сундука рядом — один большой: 48 ячеек, у каждой половины свой ящик, поэтому разъехались — и ничего не потерялось
+const WIDE := 12
+const BOX2 := Rect2(40, 54, 1200, 612)
+const TOP2 := Vector2(66, 138)
+const LOW2 := Vector2(66, 462)
+const INFO2 := Rect2(984, 138, 232, 502)
+const STEP2 := Vector2(75, 70)
+const PAIRS := ["sunduk", "chest_blue", "chest_iron"]      # эти срастаются между собой, шкаф только со шкафом
 const DEAREST := 5               # во столько раз дороже обычного ещё можно просить
 
 static var lot := {}
 static var at := ""              # клетка сундука, у прилавка пусто
+static var at2 := ""             # вторая половина большого сундука
 static var shop := false
 static var held := {}            # что в руке: {k, id, list}
 static var home := true          # откуда взял: true — из сумки
@@ -43,6 +52,12 @@ static func open(g, where: Dictionary, k: String) -> void:
 	lot = where
 	at = k
 	shop = k == ""
+	at2 = ""
+	var two := pair(lot, k) if not shop else []
+	if not two.is_empty():
+		at = two[0]
+		at2 = two[1]
+		k = at
 	held = {}
 	grab = []
 	hold = []
@@ -57,6 +72,8 @@ static func open(g, where: Dictionary, k: String) -> void:
 		lot["boxes"] = {}
 	if not shop and not lot["boxes"].has(k):
 		lot["boxes"][k] = {}
+	if at2 != "" and not lot["boxes"].has(at2):
+		lot["boxes"][at2] = {}
 	if k == "@trunk":
 		g.Pouch.spill(g, lot["boxes"][k])      # склад логова лежит здесь стопками
 	g.pause.open = "box"
@@ -75,11 +92,54 @@ static func shut(g) -> void:
 	held = {}
 	if at == "@trunk":
 		g.Pouch.gather(g, lot["boxes"].get(at, {}))
-	if not shop and lot["boxes"].get(at, {}).is_empty():
-		lot["boxes"].erase(at)
+	for k in [at, at2]:
+		if not shop and lot["boxes"].get(k, {}).is_empty():
+			lot["boxes"].erase(k)
+	at2 = ""
 	lot = {}
 	g._sfx("lid", null, -8.0)
 	g._save()
+
+
+# соседи в ряду: [левая клетка, правая] или пусто. Три подряд — пара и один
+static func pair(where: Dictionary, k: String) -> Array:
+	var blocks: Dictionary = where.get("blocks", {})
+	if not blocks.has(k) or _kin(blocks, k) == "":
+		return []
+	var x := int(k.get_slice(",", 0))
+	var y := int(k.get_slice(",", 1))
+	var x0 := x
+	while _kin(blocks, "%d,%d" % [x0 - 1, y]) == _kin(blocks, k):
+		x0 -= 1
+	var left := x - (x - x0) % 2
+	var right := "%d,%d" % [left + 1, y]
+	return ["%d,%d" % [left, y], right] if _kin(blocks, right) == _kin(blocks, k) else []
+
+
+static func _kin(blocks: Dictionary, k: String) -> String:
+	var b: Array = blocks.get(k, ["", 0])
+	if int(b[1]) <= 0:
+		return ""
+	return "chest" if b[0] in PAIRS else ("cupboard" if b[0] == "cupboard" else "")
+
+
+# сколько вещей внутри, в большом — в обеих половинах
+static func inside(where: Dictionary, k: String) -> int:
+	var two := pair(where, k)
+	var n := 0
+	for q in two if not two.is_empty() else [k]:
+		for p in where.get("boxes", {}).get(q, {}).values():
+			n += p["list"].size()
+	return n
+
+
+# ячейка окна: чей ящик и какой в нём номер
+static func _half(i: int) -> Array:
+	return [at2, str(i - PAGE)] if at2 != "" and i >= PAGE else [at, str(i)]
+
+
+static func size() -> int:
+	return PAGE * 2 if at2 != "" else PAGE
 
 
 static func say(s: String) -> void:
@@ -187,7 +247,8 @@ static func up(g, i: int) -> Dictionary:
 		return {}
 	if shop:
 		return _unware(g, goods()[i]) if i < goods().size() else {}
-	return lot["boxes"].get(at, {}).get(str(i), {})
+	var h := _half(i)
+	return lot["boxes"].get(h[0], {}).get(h[1], {})
 
 
 static func _plain(it: Dictionary) -> Dictionary:
@@ -267,7 +328,7 @@ static func _lift(g, i: int, n: int) -> Dictionary:
 	for z in mini(n, p["list"].size()):
 		got.append(p["list"].pop_back())
 	if p["list"].is_empty():
-		lot["boxes"][at].erase(str(i))
+		lot["boxes"][_half(i)[0]].erase(_half(i)[1])
 	return {"k": p["k"], "id": p["id"], "list": got}
 
 
@@ -298,8 +359,9 @@ static func _lay(g, i: int, p: Dictionary, n: int) -> bool:
 		if ok:
 			sel = mini(i, goods().size() - 1)
 		return ok
-	var box: Dictionary = lot["boxes"][at]
-	var there: Dictionary = box.get(str(i), {})
+	var half := _half(i)
+	var box: Dictionary = lot["boxes"][half[0]]
+	var there: Dictionary = box.get(half[1], {})
 	if not there.is_empty() and not _alike(there, p):
 		return false
 	if there.is_empty():
@@ -310,7 +372,7 @@ static func _lay(g, i: int, p: Dictionary, n: int) -> bool:
 		n -= 1
 		moved = true
 	if not there["list"].is_empty():
-		box[str(i)] = there
+		box[half[1]] = there
 	return moved
 
 
@@ -332,7 +394,7 @@ static func _toss(g, p: Dictionary) -> bool:
 	if shop:
 		return _lay(g, goods().size(), p, 999) and p["list"].is_empty()
 	for pass_ in 2:
-		for i in PAGE:
+		for i in size():
 			if p["list"].is_empty():
 				return true
 			if up(g, i).is_empty() == (pass_ == 1):
@@ -436,12 +498,14 @@ static func _to_bag(g, p: Dictionary, anyway := false, cell := -1, n := 999) -> 
 static func box_of(top: bool, i: int) -> Rect2:
 	if shop:
 		return Counter.box_of(top, i)
+	if at2 != "":
+		return Rect2((TOP2 if top else LOW2) + Vector2(i % WIDE, i / WIDE) * STEP2, CELL)
 	return Rect2((TOP if top else LOW) + Vector2(i % SIDE, i / SIDE) * STEP, CELL)
 
 
 # сколько ячеек видно разом: у прилавка витрин меньше, зато они большие
 static func page_of(top: bool) -> int:
-	return Counter.PAGE if shop and top else PAGE
+	return Counter.PAGE if shop and top else (size() if top else PAGE)
 
 
 static func hit(mouse: Vector2) -> Array:
@@ -457,7 +521,11 @@ const ALL := Rect2(854, 594, 214, 34)
 
 
 static func all_box() -> Rect2:
-	return Counter.ALL if shop else ALL
+	return Counter.ALL if shop else (Rect2(993, 596, 214, 34) if at2 != "" else ALL)
+
+
+static func frame_box() -> Rect2:
+	return Counter.BOX if shop else (BOX2 if at2 != "" else BOX)
 
 
 # кадр окна. false — закрыли
@@ -490,7 +558,7 @@ static func frame(g, mouse: Vector2, ev: Dictionary, dt := 0.0) -> bool:
 				if all_box().has_point(mouse):
 					_everything(g)
 					return true
-				return (Counter.BOX if shop else BOX).has_point(mouse)
+				return frame_box().has_point(mouse)
 			if ev.get("shift", false):
 				_quick(g, q)
 			elif shop:
@@ -500,7 +568,7 @@ static func frame(g, mouse: Vector2, ev: Dictionary, dt := 0.0) -> bool:
 				dragging = not held.is_empty()
 				cell0 = q[1] if not held.is_empty() else -1
 		elif q.is_empty():
-			if not (Counter.BOX if shop else BOX).has_point(mouse):
+			if not frame_box().has_point(mouse):
 				_put_back(g)
 		else:
 			_place(g, q, 999)
@@ -686,17 +754,21 @@ static func draw(bag, g, c: CanvasItem) -> void:
 	var mouse: Vector2 = g.get_viewport().get_mouse_position()
 	var q := hit(mouse)
 	c.draw_rect(Rect2(0, 0, 1280, 720), Color(0.013, 0.023, 0.03, 0.64))
-	bag._inv_bevel(c, BOX.grow(6), 16, Color(0.01, 0.02, 0.02, 0.62), Color(0.02, 0.03, 0.03, 0.0))
-	bag._inv_bevel(c, BOX, 15, bag.PANEL, bag.COPPER)
-	bag._inv_bevel(c, BOX.grow(-6), 12, Color.TRANSPARENT, Color("253e43"))
-	c.draw_string(bag.TitleArt.MOSAIC, Vector2(206, 118), "СУНДУК", HORIZONTAL_ALIGNMENT_LEFT, -1, 38, bag.IVORY)
-	c.draw_string(bag.TitleArt.TILE_INLAY, Vector2(206, 118), "СУНДУК", HORIZONTAL_ALIGNMENT_LEFT, -1, 38, Color("41948c"))
-	bag._inv_label(c, Vector2(206, 411), "Сумка", 20, bag.IVORY)
-	bag._inv_label(c, Vector2(286, 411), "ПКМ половину и по одной · Shift перекинуть", 14, bag.MUTED)
+	bag._inv_bevel(c, frame_box().grow(6), 16, Color(0.01, 0.02, 0.02, 0.62), Color(0.02, 0.03, 0.03, 0.0))
+	bag._inv_bevel(c, frame_box(), 15, bag.PANEL, bag.COPPER)
+	bag._inv_bevel(c, frame_box().grow(-6), 12, Color.TRANSPARENT, Color("253e43"))
+	var big := at2 != ""
+	var head := Vector2(66 if big else 206, 112 if big else 118)
+	var name_ := "БОЛЬШОЙ СУНДУК" if big else "СУНДУК"
+	var low := (LOW2 if big else LOW) - Vector2(0, 13)
+	c.draw_string(bag.TitleArt.MOSAIC, head, name_, HORIZONTAL_ALIGNMENT_LEFT, -1, 38, bag.IVORY)
+	c.draw_string(bag.TitleArt.TILE_INLAY, head, name_, HORIZONTAL_ALIGNMENT_LEFT, -1, 38, Color("41948c"))
+	bag._inv_label(c, low, "Сумка", 20, bag.IVORY)
+	bag._inv_label(c, low + Vector2(80, 0), "ПКМ половину и по одной · Shift перекинуть", 14, bag.MUTED)
 	var list: Array = bag_list(g)
 	var where := bag_at(g, list)
-	for i in PAGE:
-		var n := i + page * PAGE
+	for i in size():
+		var n := i + page * size()
 		var r := box_of(true, i)
 		var hot: bool = r.has_point(mouse)
 		bag._inv_bevel(c, r, 4, Color("243e42") if hot else bag.SLOT, bag.GLAZE if hot else bag.STROKE)
@@ -733,9 +805,10 @@ static func _count(bag, c: CanvasItem, n: int, r: Rect2) -> void:
 
 
 static func _side(bag, g, c: CanvasItem, q: Array, list: Array, where: Dictionary, mouse: Vector2) -> void:
-	bag._inv_bevel(c, INFO, 6, bag.INSET, bag.STROKE)
-	var x0 := INFO.position.x + 12
-	var y := INFO.position.y
+	var info := INFO2 if at2 != "" else INFO
+	bag._inv_bevel(c, info, 6, bag.INSET, bag.STROKE)
+	var x0 := info.position.x + 12
+	var y := info.position.y
 	var word := ""
 	if not held.is_empty():
 		word = name_of(g, held)
@@ -745,12 +818,12 @@ static func _side(bag, g, c: CanvasItem, q: Array, list: Array, where: Dictionar
 		word = name_of(g, up(g, q[1]))
 	var font: Font = ThemeDB.fallback_font
 	if word != "":
-		c.draw_multiline_string(font, Vector2(x0, y + 30), word, HORIZONTAL_ALIGNMENT_CENTER, INFO.size.x - 24, 20, 2, bag.IVORY)
+		c.draw_multiline_string(font, Vector2(x0, y + 30), word, HORIZONTAL_ALIGNMENT_CENTER, info.size.x - 24, 20, 2, bag.IVORY)
 	if word == "":
-		c.draw_multiline_string(font, Vector2(x0, y + 60), "Возьми вещь мышью и положи в любую ячейку. Что лежит в сундуке, обыск и воры не заберут, пока он цел.", HORIZONTAL_ALIGNMENT_CENTER, INFO.size.x - 24, 16, 8, bag.MUTED)
+		c.draw_multiline_string(font, Vector2(x0, y + 60), "Возьми вещь мышью и положи в любую ячейку. Что лежит в сундуке, обыск и воры не заберут, пока он цел.", HORIZONTAL_ALIGNMENT_CENTER, info.size.x - 24, 16, 8, bag.MUTED)
 	if note_t > 0.0:
-		c.draw_multiline_string(font, Vector2(x0, y + 412), note, HORIZONTAL_ALIGNMENT_CENTER, INFO.size.x - 24, 15, 2, Color("ffc08a"))
-	_button(bag, c, ALL, "Сложить всё", mouse)
+		c.draw_multiline_string(font, Vector2(x0, y + 412), note, HORIZONTAL_ALIGNMENT_CENTER, info.size.x - 24, 15, 2, Color("ffc08a"))
+	_button(bag, c, all_box(), "Сложить всё", mouse)
 
 
 static func _button(bag, c: CanvasItem, r: Rect2, s: String, mouse: Vector2) -> void:
