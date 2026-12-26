@@ -6,7 +6,7 @@ extends RefCounted
 const Lanes := preload("res://lanes.gd")
 const Lvl := preload("res://level.gd")
 const TS := 48.0
-const PROTO := 30              # поменялись письма: поднять, старые копии не войдут
+const PROTO := 31              # поменялись письма: поднять, старые копии не войдут
 static var port := 27431       # игра (ENet); проверки берут другие, чтобы идти рядом
 static var seek_port := 27432  # «есть кто?» от друга
 const RATE := 0.05             # своя поза уходит 20 раз в секунду
@@ -18,7 +18,7 @@ const BAD_MAX := 20
 const LOADING := 40.0          # друг предупредил, что собирает город: столько его ждём
 const QUIET := 8.0             # столько друг может молчать: дальше считаем, что его нет
 enum {OFF, HOST, GUEST}
-enum Msg {HELLO = 1, WELCOME, REFUSE, READY, POSE, PROP, THING, HOME, CELL, MEN, STRIKE, REACH, NOISE, SHOT, DEN, ASK, GIVE, RESCUE, ROOM, SPARK, YARD, LIFE, DEED, BOSS, ROPE, PAUSE, MOURN}
+enum Msg {HELLO = 1, WELCOME, REFUSE, READY, POSE, PROP, THING, HOME, CELL, MEN, STRIKE, REACH, NOISE, SHOT, DEN, ASK, GIVE, RESCUE, ROOM, SPARK, YARD, LIFE, DEED, BOSS, ROPE, PAUSE, MOURN, UNDER}
 enum Why {NONE, VERSION, BUSY, CLOSED}
 enum Place {STREET, HOUSE, DEEP, LAIR, AWAY, JAIL}
 const DIFFS := ["pickpocket", "shadow", "base"]
@@ -584,6 +584,8 @@ func _read(g, peer: ENetPacketPeer, data: PackedByteArray) -> void:
 				good = there and ropes.on_rope(g, l)
 			Msg.MOURN:
 				good = there and world.on_mourn(g, l)
+			Msg.UNDER:
+				good = there and g.Under.heard(g, l)
 			Msg.PAUSE:
 				good = there and l.done()
 				patience = LOADING

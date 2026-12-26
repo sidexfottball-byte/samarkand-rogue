@@ -92,7 +92,7 @@ static func run(game) -> String:
 		_ok("строки " + name, U.ROOMS[name].all(func(r): return String(r).length() == String(U.ROOMS[name][0]).length()))
 
 	# ---- пока ничего не пройдено
-	_ok("из логова только дверь", U.places() == ["home"], U.places())
+	_ok("из логова только дверь", U.places() == ["home", "rich"], U.places())
 	g.town.stream(g, 9.0)
 	var hole: Vector2 = U.hole(g, "craft")
 	_ok("дальний люк", g.town.cell_of("craft").get("props", []).any(func(p): return p["name"] == "under_hatch"))
@@ -164,12 +164,18 @@ static func run(game) -> String:
 	_use("under_cart")
 	_ok("сел", U.riding(g))
 	_tick(60)
-	_ok("поехал сам: путь один", V.run["cart"]["to"] == 1)
-	for k in 900:
-		_tick()
-		if V.run["cart"]["to"] < 0:
-			break
-	_ok("развилка: сидит и ждёт", U.riding(g) and V.run["cart"]["n"] == 1)
+	_ok("дорог две: открылась карта", g.pause.open == "map" and U.choosing(g))
+	U.pick = "bazaar"
+	U.input(g, Vector2.ZERO, false, false, true, 0)
+	g.pause.open = ""
+	U.go_on(g)
+	_ok("поехал", V.run["cart"]["to"] == 1)
+	_ride()
+	_ok("вылез на Базаре", not g.houses.on and g.lvl.key == "bazaar", g.lvl.key)
+	U.enter_at(g, "bazaar", "bazaar")
+	U.sit(g)
+	_tick(60)
+	_ok("развилка: сидит и ждёт", U.riding(g) and V.run["cart"]["n"] == 1 and V.run["cart"]["to"] < 0 and g.pause.open == "")
 	g.inp["move"] = Vector2.LEFT
 	_tick(3)
 	g.inp["move"] = Vector2.ZERO
@@ -257,7 +263,7 @@ static func run(game) -> String:
 	var had: int = h.coins
 	U._open(g, "bazaar", box[0])
 	U._open(g, "bazaar", box[0])
-	_ok("сундук один раз", h.coins == had + 60 and U.gloves and box[0]["kind"] == "deco", h.coins - had)
+	_ok("сундук один раз", h.coins == had + 60 and U.gift("bazaar") and box[0]["kind"] == "deco", h.coins - had)
 	h.hp = 4
 	g.parkour.out(g)
 	var first: int = h.hp
@@ -296,12 +302,12 @@ static func run(game) -> String:
 	# ---- сохранение, старая игра, мусор
 	var kept: Dictionary = JSON.parse_string(JSON.stringify(V.data()))
 	V.restore(kept)
-	_ok("сохранение", U.open.size() == 2 and U.gloves and U.chest.has("bazaar") and U.trove.has("bazaar"), U.data())
+	_ok("сохранение", U.open.size() == 2 and U.gift("bazaar") and U.chest.has("bazaar") and U.trove.has("bazaar"), U.data())
 	V.restore({"got": ["bazaar"], "last": {"bazaar": 3}})
-	_ok("старая игра: до Базара рельсы", U.open.keys() == ["home"] and not U.gloves)
+	_ok("старая игра: до Базара рельсы", U.open.keys() == ["home"] and not U.gift("bazaar"))
 	V.restore({"got": [], "last": {}})
 	_ok("старая игра без лаза", U.open.is_empty())
 	V.restore({"got": [], "last": {}, "under": {"open": ["x", 3], "chest": 7, "gloves": 1, "trove": {"bazaar": {"left": [[1], "a"], "day": "z"}, "q": 2}}})
-	_ok("мусор", U.open.is_empty() and U.chest.is_empty() and not U.gloves)
+	_ok("мусор", U.open.is_empty() and U.chest.is_empty() and not U.gift("bazaar"))
 	V.restore(null)
 	return "under ok=%s %s" % [str(bad.is_empty()), " | ".join(bad)]

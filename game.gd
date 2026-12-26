@@ -1563,7 +1563,7 @@ func _buy(id: String) -> bool:
 
 
 func _quiet_k() -> float:
-	return (1.0 - 0.2 * float(_up("quiet"))) * hero.hush * Dishes.hush() * (0.8 if Goals.Kin.perk("lola") else 1.0)
+	return (1.0 - 0.2 * float(_up("quiet"))) * hero.hush * Dishes.hush() * (0.85 if Under.gift("rich") else 1.0) * (0.8 if Goals.Kin.perk("lola") else 1.0)
 
 
 func _edge_k() -> float:
@@ -1658,7 +1658,7 @@ func _new_run(begin_excursion: bool = true) -> void:
 		_pets_out()
 	hero.face = 0.0
 	_restore_stock_hand()
-	hero.max_hp = 5 + _up("hp") + (1 if _has_furn("kovyor") else 0) + int(DIFFS[difficulty]["hp"])
+	hero.max_hp = 5 + _up("hp") + int(Under.gift("koksaray")) + (1 if _has_furn("kovyor") else 0) + int(DIFFS[difficulty]["hp"])
 	hero.hp = hero.max_hp
 	hero.fresh = rested
 	hero.inv = stock_inv.duplicate(true)

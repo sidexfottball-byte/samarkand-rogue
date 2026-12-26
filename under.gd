@@ -17,23 +17,46 @@ const FAST := 1900.0
 const PUSH := 1500.0
 const STOP := 2200.0
 const NEAR := 84.0
-# кусок рельсов: между какими станциями, в каком лазе лежит
+# кусок рельсов: между какими местами, в каком лазе лежит. Бежать его первый раз всегда от a к b
 const EDGES := {
 	"home": {"map": "bazaar", "a": "home", "b": "bazaar"},
 	"craft": {"map": "bazaar", "a": "bazaar", "b": "craft"},
+	"observatory": {"map": "observatory", "a": "observatory", "b": "bazaar"},
+	"slums": {"map": "slums", "a": "slums", "b": "home"},
+	"caravan": {"map": "caravan", "a": "caravan", "b": "slums"},
+	"village": {"map": "village", "a": "craft", "b": "village"},
+	"rich": {"map": "rich", "a": "home", "b": "rich"},
+	"koksaray": {"map": "koksaray", "a": "rich", "b": "koksaray"},
+	"palace": {"map": "palace", "a": "palace", "b": "rich"},
 }
-# что за развилкой. Два имени — ловушки меняются вместе с мелочью
+# что за развилкой. Два имени — ловушки меняются вместе с мелочью. gift — подарок из большого сундука
 const MAPS := {
-	"bazaar": {"stops": ["home", "bazaar", "craft"], "tail": [["sluice", "blades"], ["ropeway", "slipmix"], ["hoard"], ["rotbars", "poles"], ["pressleap", "skinmix"]]},
+	"bazaar": {"stops": ["home", "bazaar", "craft"], "pay": 60, "gift": "Перчатки верхолаза", "what": "руки на краю не устают, а первое падение в каждом спуске не ранит",
+		"tail": [["sluice", "blades"], ["ropeway", "slipmix"], ["hoard"], ["rotbars", "poles"], ["pressleap", "skinmix"]]},
+	"observatory": {"stops": ["observatory", "bazaar"], "pay": 60, "gift": "Песочные часы звездочёта", "what": "ловушки во всех ходах теперь медленнее",
+		"tail": [["stars"], ["lineblades", "line"], ["starbox"], ["starblades"], ["poles", "rotbars"]]},
+	"slums": {"stops": ["slums", "home"], "pay": 60, "gift": "Пояс атамана", "what": "в сумке на два места больше",
+		"tail": [["darts"], ["pressleap", "slipmix"], ["dartbox"], ["dartcrumb"], ["swings", "poles"]]},
+	"caravan": {"stops": ["caravan", "slums"], "pay": 80, "gift": "Бурдюк погонщика", "what": "пить хочется реже",
+		"tail": [["sands"], ["ropeway", "lineblades"], ["sandbox"], ["sandballs"], ["crushpikes", "spikes"]]},
+	"village": {"stops": ["craft", "village"], "name": "Старая мельница", "pay": 60, "gift": "Мельничная смазка", "what": "вагонетка едет в полтора раза быстрее",
+		"tail": [["flood"], ["mill", "swings"], ["floodbox"], ["ropeway", "line"], ["floodpits"]]},
+	"rich": {"stops": ["home", "rich"], "name": "Ход беков", "pay": 80, "gift": "Шёлковый платок", "what": "шаги тише",
+		"tail": [["chase"], ["slip", "slipmix"], ["pressbox"], ["chasecrumb"], ["blades", "crush"]]},
+	"koksaray": {"stops": ["rich", "koksaray"], "name": "Огненный ход", "pay": 80, "gift": "Оберег огнепоклонника", "what": "на одно сердце больше",
+		"tail": [["fire"], ["leaps", "skinmix"], ["firebox"], ["firepits"], ["barblades", "bars"]]},
+	"palace": {"stops": ["palace", "rich"], "pay": 150, "gift": "Золочёная вагонетка", "what": "ездить теперь по-царски",
+		"tail": [["guards"], ["starfire"], ["palacebox"], ["guardchase"], ["crush", "spikes"]]},
 }
 # где вор вылезает, клетки места. Не у мечетей, мавзолеев и кладбища
-const EXITS := {"craft": Vector2(40.0, 40.0)}
-const NAMES := {"home": "Логово", "bazaar": "Базар", "craft": "Мастера"}
+const EXITS := {"craft": Vector2(40.0, 40.0), "village": Vector2(18.0, 37.0), "rich": Vector2(23.6, 30.9), "koksaray": Vector2(53.0, 33.5)}
+const NAMES := {"home": "Логово", "bazaar": "Базар", "craft": "Мастера", "observatory": "Обсерватория", "slums": "Трущобы", "caravan": "Караван-сарай",
+	"village": "Кишлак", "rich": "Дома беков", "koksaray": "Кок-Сарай", "palace": "Дворец"}
 const ROOMS := {
 	"fork": [
 		"#################",
 		"#################",
-		"##.............##",
+		"##......a......##",
 		"#n.............##",
 		"S....T...........",
 		".................",
@@ -42,10 +65,34 @@ const ROOMS := {
 		"############..###",
 		"############..###",
 		"############..###"],
+	"hall": [
+		"#################",
+		"#################",
+		"##......a......##",
+		"#n.............##",
+		"S....T...........",
+		".................",
+		"#..w......v....v#",
+		"############..###",
+		"############..###",
+		"############..###",
+		"############..###"],
+	"mouth": [
+		"#################",
+		"#################",
+		"......a...a....##",
+		"...............##",
+		"S................",
+		".................",
+		"..........v....v#",
+		"############..###",
+		"############..###",
+		"############..###",
+		"############..###"],
 	"gate": [
 		"###############",
 		"###############",
-		"##........#####",
+		"##.a..a...#####",
 		"#..........####",
 		"S..........####",
 		"...........####",
@@ -99,23 +146,22 @@ const LOOT := [["coins", 5, 11], ["coins", 6, 12], ["iron", 1, 1], ["copper", 1,
 
 static var open := {}              # кусок -> рельсы работают
 static var chest := {}             # лаз -> большой сундук открыт
-static var gloves := false
 static var trove := {}             # лаз -> {day, left: [[место, что, сколько]]}
 static var turn := {}              # лаз -> вариант ловушек, выбран при входе
-static var way := ""               # куда едем из логова сразу после выхода
-static var art := {}               # готовые полы лазов: красить их долго
+static var way := ""               # куда едем: рельсы и пересадки вагонетка находит сама
+static var art := {}               # готовые полы ходов: красить их долго, три последних держим
+static var ahead := {}             # пол следующего хода, что красится в стороне, пока вагонетка едет
 
 
 static func fresh() -> void:
 	open = {}
 	chest = {}
-	gloves = false
 	trove = {}
 	way = ""
 
 
 static func data() -> Dictionary:
-	return {"open": open.keys(), "chest": chest.keys(), "gloves": gloves, "trove": trove}
+	return {"open": open.keys(), "chest": chest.keys(), "trove": trove}
 
 
 # в старой игре лаз уже пройден: до Базара из логова можно ехать
@@ -125,7 +171,6 @@ static func restore(d, got: Dictionary) -> void:
 		if got.has("bazaar"):
 			open["home"] = true
 		return
-	gloves = d.get("gloves", false) is bool and d.get("gloves", false)
 	for q in [["open", open, EDGES], ["chest", chest, MAPS]]:
 		if d.get(q[0]) is Array:
 			for k in d[q[0]]:
@@ -160,7 +205,7 @@ static func seed_of(key: String) -> int:
 
 # комнаты лаза подряд, вместе с развилкой и выходом
 static func chain(key: String, first: Array) -> Array:
-	var out := first + ["fork"]
+	var out := first + ["fork" if key == "bazaar" else ("mouth" if first.is_empty() else "hall")]
 	var n := seed_of(key)
 	for q in MAPS[key]["tail"]:
 		out.append(q[n % q.size()])
@@ -168,20 +213,63 @@ static func chain(key: String, first: Array) -> Array:
 	return out + ["gate"]
 
 
-# под комнатами рельсы: дописывает строки снизу
-static func rails(map: Array, fork: int, gate: int) -> Array:
+# ---------- где что ----------
+
+# комнаты старого лаза; у новых ходов их нет, начало сразу у рельсов
+static func base(key: String) -> Array:
+	var S: Dictionary = load("res://vaults.gd").SETS
+	return S[key]["rooms"] if S.has(key) else []
+
+
+static func name_of(key: String) -> String:
+	return MAPS[key]["name"] if MAPS[key].has("name") else load("res://vaults.gd").SETS[key]["name"]
+
+
+# кусок, что открывает рычаг в конце хода
+static func tail_of(key: String) -> String:
+	return "craft" if key == "bazaar" else key
+
+
+# станция у развилки: откуда бегут новые комнаты
+static func first_of(key: String) -> String:
+	return MAPS[key]["stops"][-2]
+
+
+static func last_of(key: String) -> String:
+	return MAPS[key]["stops"][-1]
+
+
+# в каком ходе спускаются из этого места города
+static func map_of(id: String) -> String:
+	return "bazaar" if id in ["home", "craft"] else id
+
+
+static func fork_of(key: String) -> int:
+	return g_starts(key)[base(key).size()]
+
+
+# что подарил большой сундук
+static func gift(key: String) -> bool:
+	return chest.has(key)
+
+
+# под комнатами рельсы: дописывает строки снизу. Влево от развилки они идут только на Базаре, к логову
+static func rails(key: String, map: Array, fork: int, gate: int) -> Array:
 	var w := String(map[0]).length()
 	while map.size() < DEEP:
 		map.append("#".repeat(w))
 	for y in [RAIL - 1, RAIL, RAIL + 1]:
 		var line := String(map[y])
-		for x in range(1, w - 2):
+		for x in range(1 if key == "bazaar" else fork + 3, w - 2):
 			line[x] = "t" if y == RAIL else "."
 		map[y] = line
-	for x in [fork - 1, fork + 17]:
-		map[RAIL][x] = "i"
-	map[RAIL - 1][2] = "s"
-	map[RAIL - 1][9] = "v"
+	map[RAIL][fork + 17] = "i"
+	if key == "bazaar":
+		map[RAIL][fork - 1] = "i"
+		map[RAIL - 1][2] = "s"
+		map[RAIL - 1][9] = "v"
+		map[RAIL - 1][4] = "a"
+		map[RAIL - 1][12] = "a"
 	map[RAIL + 1][fork + 5] = "v"
 	map[RAIL + 1][fork + 14] = "v"
 	map[RAIL + 1][gate + 3] = "v"
@@ -190,8 +278,8 @@ static func rails(map: Array, fork: int, gate: int) -> Array:
 
 static func stops(key: String) -> Array:
 	var st: Array = g_starts(key)
-	var fork: int = load("res://vaults.gd").SETS[key]["rooms"].size()
-	return [6.5, st[fork] + 9.5, st[-1] + 6.5]
+	var at := [fork_of(key) + 9.5, st[-1] + 6.5]
+	return [6.5] + at if key == "bazaar" else at
 
 
 static func g_starts(key: String) -> Array:
@@ -199,6 +287,47 @@ static func g_starts(key: String) -> Array:
 
 
 # ---------- вход ----------
+
+static func _art_id(key: String) -> String:
+	return "%s %d" % [key, seed_of(key)]
+
+
+# пол хода: готовый, начатый заранее или с нуля. Зовёт house_plans.gd
+static func floor_of(plan) -> Image:
+	if not has(plan.trade):
+		return plan._paint()
+	var id := _art_id(plan.trade)
+	if not ahead.is_empty():
+		WorkerThreadPool.wait_for_task_completion(ahead["task"])
+		_keep(ahead["id"], ahead["plan"].floor_im)
+		ahead = {}
+	if not art.has(id):
+		_keep(id, plan._paint())
+	return art[id]
+
+
+static func _keep(id: String, im: Image) -> void:
+	art.erase(id)
+	art[id] = im
+	while art.size() > 3:
+		art.erase(art.keys()[0])
+
+
+# впереди пересадка: пол следующего хода красим, пока едем
+static func _ready_floor(g, key: String) -> void:
+	lay(g, key)
+	if not ahead.is_empty() or art.has(_art_id(key)):
+		return
+	var plan = load("res://house_plans.gd").new()
+	plan.draft("vault", 3, key)
+	plan.season = g.lvl.season
+	plan._dig()
+	var day: bool = g._clock_is_day()      # лампа у выхода такая же, как в houses._furnish
+	var lamps: Array = [Vector4(plan.exit_at.x * TS, plan.exit_at.y * TS, 260.0 if day else 150.0, 0.9 if day else 0.35)]
+	lamps.append_array(load("res://vaults.gd").lamps_of(key, plan.vault_at))
+	load("res://lightmap.gd").start(plan, {"torches": [], "lamps": lamps, "fronts": plan.city.fronts, "props": []})
+	ahead = {"id": _art_id(key), "plan": plan, "task": WorkerThreadPool.add_task(func(): plan.floor_im = plan._paint())}
+
 
 static func edge_ok(id: String) -> bool:
 	return open.has(id)
@@ -217,15 +346,103 @@ static func edge(key: String, n: int) -> String:
 static func reach(id: String) -> String:
 	if id == "home":
 		return "door"
-	if EDGES.has(id) and id != "home":
-		return "ride" if open.has("home") and open.has(id) else ("run" if open.has("home") else "")
-	if id == "bazaar":
-		return "ride" if open.has("home") else ""
+	var p := plan("home", id)
+	return "" if p.is_empty() else ("run" if p["run"] else "ride")
+
+
+# дорога по открытым рельсам: места подряд. Сеть без колец, поэтому она одна
+static func road(from: String, to: String, was := "") -> Array:
+	if from == to:
+		return [from]
+	for id in EDGES:
+		if open.has(id):
+			var e: Dictionary = EDGES[id]
+			var next: String = e["b"] if e["a"] == from else (e["a"] if e["b"] == from else "")
+			if next != "" and next != was:
+				var rest := road(next, to, from)
+				if not rest.is_empty():
+					return [from] + rest
+	return []
+
+
+# как попасть в место: road — рельсы, run — дальше бегом по непройденному ходу
+static func plan(from: String, id: String) -> Dictionary:
+	var all := road(from, id)
+	if not all.is_empty():
+		return {"road": all, "run": false}
+	if EDGES.has(id) and EDGES[id]["b"] == id:
+		all = road(from, EDGES[id]["a"])
+	return {"road": all, "run": true} if not all.is_empty() else {}
+
+
+# куда можно доехать отсюда
+static func dests(from: String) -> Array:
+	return ends().filter(func(id): return id != from and not road(from, id).is_empty())
+
+
+static func _edge_between(a: String, b: String) -> String:
+	for id in EDGES:
+		if EDGES[id]["a"] in [a, b] and EDGES[id]["b"] in [a, b]:
+			return id
 	return ""
 
 
+# станция, где стоит вагонетка
+static func here(g) -> String:
+	return MAPS[g.Vaults.run["key"]]["stops"][g.Vaults.run["cart"]["n"]]
+
+
+# едет к way: по своим рельсам до конца, потом в соседний ход, на месте вылезает
+static func go_on(g) -> void:
+	if not riding(g) or way == "":
+		return
+	var key: String = g.Vaults.run["key"]
+	var at := here(g)
+	var p := plan(at, way)
+	if p.is_empty():
+		way = ""
+		get_off(g)
+		return
+	var list: Array = p["road"]
+	if list.size() == 1:
+		var id := way
+		if not p["run"]:
+			way = ""
+			up(g, id)
+		elif EDGES[id]["map"] != key:
+			hop(g, EDGES[id]["map"], at)
+		else:
+			way = ""
+			get_off(g)
+			g._say("Дальше рельсы закрыты: пробеги ход сам, рычаг в конце. M: карта ходов.", 6.0)
+		return
+	var m: String = EDGES[_edge_between(list[0], list[1])]["map"]
+	if m != key:
+		hop(g, m, at)
+		return
+	var k := 1
+	while k + 1 < list.size() and EDGES[_edge_between(list[k], list[k + 1])]["map"] == key:
+		k += 1
+	if k + 1 < list.size():
+		_ready_floor(g, EDGES[_edge_between(list[k], list[k + 1])]["map"])
+	elif p["run"] and EDGES[way]["map"] != key:
+		_ready_floor(g, EDGES[way]["map"])
+	roll(g, MAPS[key]["stops"].find(list[k]))
+
+
+# из хода в ход, не вылезая
+static func hop(g, m: String, node: String) -> void:
+	var to := way
+	var back := hole(g, node)
+	var luck: bool = g.Vaults.run.get("spare", false)
+	g.hero.ride = null
+	g.houses.leave(g, back, true)
+	enter_at(g, m, node, to)
+	g.Vaults.run["spare"] = luck
+
+
 static func places() -> Array:
-	return ["home", "bazaar", "craft"].filter(func(id): return reach(id) != "")
+	return ends().filter(func(id): return reach(id) != "")
 
 
 # у чего стоит вход в городе
@@ -260,9 +477,9 @@ static func fill(g, id: String) -> void:
 static func _down(g, id: String, _p: Dictionary) -> void:
 	if not open.has(id):
 		g._sfx("bars", null, -6.0)
-		g._say("Люк заперт снизу. Сюда ведёт ход с Базара.", 3.0)
+		g._say("Люк заперт снизу. Сюда ведёт ход: %s." % NAMES[EDGES[id]["a"]], 3.0)
 		return
-	enter_at(g, EDGES[id]["map"], id)
+	enter_at(g, map_of(id), id)
 
 
 # спуститься сразу на станцию
@@ -277,7 +494,10 @@ static func depart(g) -> void:
 	way = ""
 	if to in ["", "home"] or g.town == null or reach(to) == "":
 		return
-	enter_at(g, EDGES[to]["map"] if EDGES.has(to) else to, "home", to)
+	# сразу в тот ход, где лежит первый кусок дороги
+	var p := plan("home", to)
+	var list: Array = p["road"]
+	enter_at(g, EDGES[_edge_between(list[0], list[1]) if list.size() > 1 else to]["map"], "home", to)
 
 
 # зовёт vaults.gd, пока свет ещё не запечён: лампы над рельсами и вагонетка на станции
@@ -288,34 +508,40 @@ static func build(g) -> void:
 	var n: int = maxi(0, MAPS[key]["stops"].find(stop))
 	V.run["t"] = seed_of(key) * 1.7
 	V.run["cart"] = {"x": V.at(g, stops(key)[n], 0).x, "v": 0.0, "to": -1, "n": n, "spin": 0.0, "bell": 0.0, "end": "", "from": n}
-	V.run["spare"] = gloves
-	for k in range(3, String(V.run["map"][0]).length(), 9):
-		var p: Vector2 = V.at(g, k, RAIL - 1.6)
-		g.lamps.append(Vector4(p.x, p.y, 330.0, 0.85))
+	V.run["spare"] = gift("bazaar")
 	_cart_prop(g)
+
+
+# лампы над рельсами
+static func lamps_of(key: String, from: Vector2i) -> Array:
+	var out := []
+	for k in range(3 if key == "bazaar" else fork_of(key) + 6, g_starts(key)[-1] + 15, 9):
+		out.append(Vector4((from.x + k) * TS, (from.y + RAIL - 1.6) * TS, 330.0, 0.85))
+	return out
 
 
 # уже внутри: встать у своей станции, а выбрал место на карте в логове — сразу поехать
 static func enter(g, stop: String) -> void:
 	var V = g.Vaults
 	var key: String = V.run["key"]
-	g.houses.run["at"] = hole(g, key)      # верёвка у входа ведёт к своему люку, откуда бы вор ни пришёл
+	var from := first_of(key)
+	g.houses.run["at"] = hole(g, from)      # верёвка у входа ведёт к своему люку, откуда бы вор ни пришёл
+	if from == "home":
+		for p in g.props:
+			if p["name"] == "rope" and p["pos"].x < V.at(g, 2.0, 0).x:
+				p["label"] = "Вылезти в логово"
+				p["use"] = func(gm, _p): lair(gm)
 	var at: Array = stops(key)
+	var n: int = MAPS[key]["stops"].find(stop)
 	if stop == "":
-		if open.has("home"):      # лаз пройден: верёвка ведёт прямо к развилке
-			g.houses._place(g, V.at(g, at[1] - 5.5, 5.6), 0.0)
+		if open.has("home" if key == "bazaar" else key) or key != "bazaar" and V.got.has(key):      # лаз пройден: верёвка ведёт прямо к развилке
+			g.houses._place(g, V.at(g, fork_of(key) + 4.0, 5.6), 0.0)
 	else:
-		var off: Vector2 = {"home": Vector2(-2.6, RAIL - 0.4), key: Vector2(-5.5, 5.6)}.get(stop, Vector2(-2.6, 5.4))
-		g.houses._place(g, V.at(g, at[maxi(0, MAPS[key]["stops"].find(stop))] + off.x, off.y), 0.0)
-	if way != "" and stop == "home":
-		var to: int = MAPS[key]["stops"].find(way)
-		while to > 0 and not range(0, to).all(func(k): return open.has(edge(key, k))):
-			to -= 1
-		if to > 0:
-			sit(g)
-			V.run["cart"]["end"] = "up" if MAPS[key]["stops"][to] == way else "off"
-			roll(g, to)
-	way = ""
+		var off: Vector2 = Vector2(-2.6, 5.4) if n == at.size() - 1 else (Vector2(-5.5, 5.6) if n == at.size() - 2 else Vector2(-2.6, RAIL - 0.4))
+		g.houses._place(g, V.at(g, at[maxi(0, n)] + off.x, off.y), 0.0)
+	if way != "":
+		sit(g)
+		go_on(g)
 
 
 # ---------- буквы ----------
@@ -329,7 +555,7 @@ static func cell(g, ch: String, c: Vector2i, u: Vector2) -> bool:
 			_penny(g, u, V.run["spots"] - 1)
 		"K": _hoard(g, u)
 		"e":
-			var id := "home" if V._room_of(c.x) == V.SETS[V.run["key"]]["rooms"].size() else String(MAPS[V.run["key"]]["stops"][-1])
+			var id := "home" if V._room_of(c.x) == base(V.run["key"]).size() else tail_of(V.run["key"])
 			var p: Dictionary = g.Places._use(g, "under_lever", u.x, u.y - 0.1, [[Vector2(0, -4), 12.0]], "", func(gm, q): pull(gm, id, q))
 			p["draw"] = func(cv, q):
 				if open.has(id):
@@ -337,8 +563,11 @@ static func cell(g, ch: String, c: Vector2i, u: Vector2) -> bool:
 				q["label"] = "Рычаг: пустить вагонетку до логова" if id == "home" else "Рычаг: пустить вагонетку"
 				V.Art.spr(cv, "lever:on" if open.has(id) else "lever:off", q["pos"] + Vector2(0, 14), Color.WHITE, 2.0)
 			p["glow"] = func(): return [p["pos"] + Vector2(0, -20), 120.0, 0.6 + 0.15 * sin(g.time * 4.0), Color(1.0, 0.8, 0.45)] if not open.has(id) else []
-		"u": g.Places._use(g, "rope", u.x, u.y, [], "Вылезти: Квартал мастеров", func(gm, _p): up(gm, MAPS[V.run["key"]]["stops"][-1]))
-		"w": g.Places._use(g, "rope", u.x, u.y, [], "Вылезти: Базар", func(gm, _p): up(gm, V.run["key"]))
+		"u":
+			var to := last_of(V.run["key"])
+			g.Places._use(g, "rope", u.x, u.y, [], "Вылезти: " + NAMES[to] if to != "home" else "Вылезти в логово", func(gm, _p): up(gm, to) if to != "home" else lair(gm))
+		"w": g.Places._use(g, "rope", u.x, u.y, [], "Вылезти: " + NAMES[first_of(V.run["key"])], func(gm, _p): up(gm, first_of(V.run["key"])))
+		"a": _arch(g, c, u)
 		"s":
 			var p: Dictionary = g.Places._use(g, "ladder", u.x, u.y, [], "Вылезти в логово", func(gm, _p): lair(gm))
 			p["draw"] = func(cv, q): _ladder(cv, q["pos"])
@@ -347,7 +576,7 @@ static func cell(g, ch: String, c: Vector2i, u: Vector2) -> bool:
 			var p: Dictionary = g.Places._use(g, "under_back", u.x, u.y, [], "К началу лаза, снова через ловушки", func(gm, _p): gm.houses._place(gm, V.at(gm, 1.0, 5.2), 0.0))
 			p["draw"] = func(cv, q): V.Art.spr(cv, "hatch", q["pos"] + Vector2(4, 14), Color.WHITE, 1.1)
 		"i":
-			var id := "home" if c.x < g_starts(V.run["key"])[-1] and c.x == g_starts(V.run["key"])[V.SETS[V.run["key"]]["rooms"].size()] - 1 else String(MAPS[V.run["key"]]["stops"][-1])
+			var id := "home" if c.x < fork_of(V.run["key"]) else tail_of(V.run["key"])
 			for dy in [-1, 0, 1]:
 				var p: Dictionary = g._prop("vault_gate", u.x, u.y + dy, [[Vector2(-8, 0), 21.0], [Vector2(8, 0), 21.0]], false, "deco")
 				p["up"] = 1.0 if open.has(id) else 0.0
@@ -363,22 +592,75 @@ static func cell(g, ch: String, c: Vector2i, u: Vector2) -> bool:
 	return true
 
 
+# проход в соседний ход: из одного места их может быть несколько
+static func _arch(g, c: Vector2i, u: Vector2) -> void:
+	var V = g.Vaults
+	var key: String = V.run["key"]
+	var node := "home" if c.y >= RAIL - 1 else (last_of(key) if V._room_of(c.x) > base(key).size() else first_of(key))
+	var list := MAPS.keys().filter(func(m): return m != key and node in MAPS[m]["stops"])
+	V.run["arches"] = V.run.get("arches", {})
+	var k: int = V.run["arches"].get(node, 0)
+	V.run["arches"][node] = k + 1
+	if k >= list.size():
+		return
+	var m: String = list[k]
+	var far: String = "bazaar" if m == "bazaar" and node != "bazaar" else (first_of(m) if node == last_of(m) else last_of(m))
+	# в чужой конец пускают, только если ход пройден
+	var free := func() -> bool: return node == first_of(m) and (base(m).is_empty() or V.got.has(m)) or open.has("home" if m == "bazaar" and node != "craft" else tail_of(m))
+	var p: Dictionary = g.Places._use(g, "under_arch", u.x, u.y - 0.2, [], "", func(gm, _q):
+		if free.call():
+			way = ""
+			hop(gm, m, node)
+		else:
+			gm._sfx("bars", null, -6.0)
+			gm._say("Заперто с той стороны. Начало хода: %s." % NAMES[EDGES[tail_of(m)]["a"]], 3.0))
+	p["towns"] = [far]
+	p["draw"] = func(cv, q):
+		q["label"] = ("Ход: " if free.call() else "Заперто: ") + NAMES[far]
+		_draw_arch(g, cv, q["pos"] + Vector2(0, -10), free.call(), far)
+	p["glow"] = func(): return [p["pos"] + Vector2(0, -40), 120.0, 0.6, Color(1.0, 0.76, 0.45)] if free.call() else []
+
+
+static func _draw_arch(g, c: CanvasItem, o: Vector2, ok: bool, far: String) -> void:
+	var ink := Color("120c0e")
+	for q: Array in [[27.0, Color("20140f")], [24.0, Color("8a6a4a")], [17.0, ink]]:      # каменный проём и темнота за ним
+		c.draw_circle(o + Vector2(0, -52), q[0], q[1])
+		c.draw_rect(Rect2(o + Vector2(-q[0], -52), Vector2(q[0] * 2.0, 52)), q[1])
+	for k in 5:
+		var v := Vector2.from_angle(PI + (k + 0.5) * PI / 5.0)
+		c.draw_line(o + Vector2(0, -52) + v * 17.0, o + Vector2(0, -52) + v * 24.0, Color("4a3426"), 2.0)
+	for y in [-36.0, -18.0]:
+		for x in [-24.0, 17.0]:
+			c.draw_rect(Rect2(o + Vector2(x, y), Vector2(7, 2)), Color("4a3426"))
+	if ok:
+		c.draw_circle(o + Vector2(0, -30), 7.0, Color(1.0, 0.7, 0.3, 0.16 + 0.05 * sin(g.time * 5.0)))
+		c.draw_circle(o + Vector2(0, -30), 2.5, Color(1.0, 0.8, 0.45))
+	else:
+		for x in [-12.0, -4.0, 4.0, 12.0]:
+			c.draw_rect(Rect2(o + Vector2(x - 1.5, -64), Vector2(4, 64)), Color("4a525c"))
+			c.draw_rect(Rect2(o + Vector2(x - 1.5, -64), Vector2(1.5, 64)), Color("98a4b2"))
+	_plate(c, o + Vector2(0, -98), NAMES[far], false, 12)
+
+
 # указатели: что где
 static func _post(g, c: Vector2i, u: Vector2) -> void:
 	var V = g.Vaults
 	var key: String = V.run["key"]
-	var st: Array = g_starts(key)
-	var fork: int = st[V.SETS[key]["rooms"].size()]
-	var last: String = MAPS[key]["stops"][-1]
-	var list := [["home"], Vector2(0, 1)]                      # у спуска к рельсам
+	var fork: int = fork_of(key)
+	var last := last_of(key)
+	var back: Array = ["bazaar", "home"] if key == "bazaar" else [first_of(key)]
+	var left: Array = ["home"] if key == "bazaar" else back
+	var list := [left if key == "bazaar" else [last], Vector2(0, 1)]                      # у спуска к рельсам
 	if c.y >= RAIL:
-		list = [["home"], Vector2.LEFT] if c.x == fork + 5 else ([[last], Vector2.RIGHT] if c.x == fork + 14 else [[key, "home"], Vector2.LEFT])
+		list = [left, Vector2.LEFT] if c.x == fork + 5 else ([[last], Vector2.RIGHT] if c.x == fork + 14 else [back, Vector2.LEFT])
 	elif c.y == RAIL - 1:
 		list = [[key, last], Vector2.RIGHT]
 	elif c.x == fork + 15:
 		list = [[last], Vector2.RIGHT]
 	elif c.x > fork + 20:
-		list = [[key, "home"], Vector2(0, 1)]
+		list = [back, Vector2(0, 1)]
+	if c.y >= RAIL and c.x == fork + 5 and key != "bazaar":
+		return
 	var p: Dictionary = g._prop("signpost", u.x, u.y + 0.1, [], false, "deco")
 	p["towns"] = list[0]
 	p["side"] = list[1]
@@ -470,21 +752,25 @@ static func _open(g, key: String, p: Dictionary) -> void:
 	if chest.has(key):
 		return
 	chest[key] = true
-	gloves = true
+	var M: Dictionary = MAPS[key]
 	p["kind"] = "deco"
 	p["t0"] = g.time
-	g.Vaults.run["spare"] = true
-	g.hero.coins += 60
+	if key == "bazaar":
+		g.Vaults.run["spare"] = true
+	if key == "koksaray":
+		g.hero.max_hp += 1
+		g.hero.hp += 1
+	g.hero.coins += int(M["pay"])
 	g._fx_coins(g.hero.pos)
 	g._sfx("good", null, 0.0)
-	g._float("Перчатки верхолаза", g.hero.pos + Vector2(-80, -110), Color("ffe08a"))
-	g._say("Перчатки верхолаза: руки на краю не устают, а первое падение в каждом спуске не ранит. И 60 монет.", 8.0)
+	g._float(M["gift"], g.hero.pos + Vector2(-80, -110), Color("ffe08a"))
+	g._say("%s: %s. И %d монет." % [M["gift"], M["what"], M["pay"]], 8.0)
 	g._save()
 
 
 # сорвался в перчатках: первый раз без раны
 static func spare(g) -> bool:
-	if not g.Vaults.on(g) or not (g.Vaults.run.get("spare", false) or gloves and not g.Vaults.run.has("spare")):
+	if not g.Vaults.on(g) or not (g.Vaults.run.get("spare", false) or gift("bazaar") and not g.Vaults.run.has("spare")):
 		return false
 	g.Vaults.run["spare"] = false
 	g._float("Перчатки спасли", g.hero.pos + Vector2(-60, -100), Color("9be0b0"))
@@ -497,6 +783,7 @@ static func pull(g, id: String, p: Dictionary) -> void:
 	if open.has(id):
 		return
 	open[id] = true
+	tell(g)
 	p["kind"] = "deco"
 	var V = g.Vaults
 	var key: String = V.run["key"]
@@ -511,7 +798,7 @@ static func pull(g, id: String, p: Dictionary) -> void:
 	C["end"] = "empty"
 	C["v"] = 500.0
 	C["x"] = V.at(g, stops(key)[n], 0).x - 1500.0
-	g._say("Решётка поднялась. Теперь отсюда на вагонетке до логова и обратно." if id == "home" else "Ход открыт! Вагонетка довезёт сюда с Базара и из логова.", 6.0)
+	g._say("Решётка поднялась. Теперь отсюда на вагонетке до логова и обратно." if id == "home" else "Ход открыт! Вагонетка теперь ездит: %s и %s." % [NAMES[EDGES[id]["a"]], NAMES[EDGES[id]["b"]]], 6.0)
 	g._save()
 
 
@@ -533,26 +820,56 @@ static func _friend(g) -> void:
 	var p: Vector2 = (g.net.ghost.pos - V.at(g, 0, 0)) / TS
 	if p.y < RAIL - 1.5:
 		return
-	var at: Array = stops(V.run["key"])
-	if p.x > 1.0 and p.x < at[1] - 12.0:
+	var key: String = V.run["key"]
+	var at: Array = stops(key)
+	if key == "bazaar" and p.x > 1.0 and p.x < at[1] - 12.0:
 		open["home"] = true
-	elif p.x > at[1] + 9.0 and p.x < at[2] - 10.0:
-		open[MAPS[V.run["key"]]["stops"][-1]] = true
+	elif p.x > at[-2] + 9.0 and p.x < at[-1] - 10.0:
+		open[tail_of(key)] = true
+
+
+# друг дёрнул рычаг: ход открыт обоим, где бы второй сейчас ни был
+static func tell(g) -> void:
+	if g.net.role == g.net.OFF or not g.net.there:
+		return
+	var p = g.net.Pen.new(g.net.Msg.UNDER)
+	var bits := 0
+	for k in EDGES.size():
+		bits |= int(open.has(EDGES.keys()[k])) << k
+	p.s.put_u16(bits)
+	g.net.say(p)
+
+
+static func heard(g, l) -> bool:
+	var bits: int = l.u16()
+	if not l.done() or bits >= 1 << EDGES.size():
+		return false
+	var fresh_ := []
+	for k in EDGES.size():
+		var id: String = EDGES.keys()[k]
+		if bits >> k & 1 and not open.has(id):
+			open[id] = true
+			fresh_.append(id)
+	if fresh_.size() == 1:
+		g._sfx("lever", null, -4.0)
+		g._say("Друг открыл ход: %s и %s. Вагонетка ездит и у тебя." % [NAMES[EDGES[fresh_[0]]["a"]], NAMES[EDGES[fresh_[0]]["b"]]], 6.0)
+	if not fresh_.is_empty():
+		g._save()
+	return true
 
 
 # ---------- вагонетка ----------
 
 # имя места наверху экрана
 static func title(g) -> String:
-	var V = g.Vaults
-	var key: String = V.run["key"]
-	var p: Vector2 = (g.hero.pos - V.at(g, 0, 0)) / TS
-	var fork: int = g_starts(key)[V.SETS[key]["rooms"].size()]
-	if p.y > RAIL - 2.0:
+	var key: String = g.Vaults.run["key"]
+	var p: Vector2 = (g.hero.pos - g.Vaults.at(g, 0, 0)) / TS
+	var fork: int = fork_of(key)
+	if p.y > RAIL - 2.0 and p.x > (0 if key == "bazaar" else fork):
 		return "Рельсы под городом"
-	if p.x < fork:
-		return V.SETS[key]["name"]
-	return "Развилка" if p.x < fork + 17 else "Ход: Базар и мастера"
+	if p.x < fork or base(key).is_empty():
+		return name_of(key)
+	return "Развилка" if p.x < fork + 17 else "Ход: %s и %s" % [NAMES[first_of(key)], NAMES[last_of(key)]]
 
 
 static func riding(g) -> bool:
@@ -576,10 +893,10 @@ static func _seat(g, C: Dictionary) -> void:
 	var p: Dictionary = C["prop"]
 	p["pos"] = _spot(g, C) + Vector2(0, 8)
 	var still: bool = C["to"] < 0 and not riding(g)
-	var ways := ways_from(g.Vaults.run["key"], C["n"])
+	var ways := dests(here(g))
 	p["cols"] = [[Vector2(-10, -8), 16.0], [Vector2(10, -8), 16.0]] if still else []
 	p["kind"] = "use" if still and not ways.is_empty() else "deco"
-	p["label"] = "Сесть в вагонетку: " + " или ".join(ways.map(func(n): return NAMES[MAPS[g.Vaults.run["key"]]["stops"][n]])) if not ways.is_empty() else ""
+	p["label"] = "Сесть в вагонетку" + (": " + " или ".join(ways.map(func(id): return NAMES[id])) if ways.size() < 3 else "")
 
 
 # соседние станции, до которых есть рельсы
@@ -633,10 +950,20 @@ static func ride(g, dt: float) -> void:
 	h.step_dir = Vector2.ZERO
 	if C["to"] < 0:
 		var ways := ways_from(g.Vaults.run["key"], C["n"])
+		var far := dests(here(g))
 		var x: float = g.inp["move"].x
 		var pick := -1
+		if h.ride["t"] > 0.45 and not h.ride.has("asked"):
+			h.ride["asked"] = true
+			if far.size() > 1 and far.size() > ways.size():      # дорог много: место выбирают на карте
+				g.pause.open_map(g)
+				return
+			if far.size() == 1 and ways.is_empty():
+				way = far[0]
+				go_on(g)
+				return
 		for n in ways:
-			if ways.size() == 1 and h.ride["t"] > 0.45 and h.ride["t"] < 0.6 or x > 0.5 and n > C["n"] or x < -0.5 and n < C["n"]:
+			if far.size() == 1 and h.ride["t"] > 0.45 and h.ride["t"] < 0.6 or x > 0.5 and n > C["n"] or x < -0.5 and n < C["n"]:
 				pick = n
 		if pick >= 0:
 			roll(g, pick)
@@ -658,7 +985,8 @@ static func tick(g, dt: float) -> void:
 	if C["to"] >= 0:
 		var goal: float = g.Vaults.at(g, stops(g.Vaults.run["key"])[C["to"]], 0).x
 		var left := absf(goal - float(C["x"]))
-		C["v"] = minf(minf(float(C["v"]) + PUSH * dt, FAST), sqrt(2.0 * STOP * left) + 26.0)
+		var k := 1.5 if gift("village") else 1.0      # смазка
+		C["v"] = minf(minf(float(C["v"]) + PUSH * k * dt, FAST * k), sqrt(2.0 * STOP * k * left) + 26.0)
 		var step: float = C["v"] * dt
 		C["spin"] = fposmod(float(C["spin"]) + step / 7.0 * signf(goal - float(C["x"])), 8.0)
 		C["bell"] -= dt
@@ -684,17 +1012,13 @@ static func _halt(g, C: Dictionary) -> void:
 	C["v"] = 0.0
 	g._sfx("thud", _spot(g, C), 0.0)
 	g.juice.dust(_spot(g, C) + Vector2(0, 10), 6, Vector2.ZERO, 1.0)
-	var end: String = C["end"]
 	C["end"] = ""
 	if not riding(g):
 		return
 	g.shake = maxf(g.shake, 0.15)
 	g.hero.ride["t"] = 1.0
-	if end == "up":
-		up(g, MAPS[g.Vaults.run["key"]]["stops"][C["n"]])
-	elif end == "off":
-		get_off(g)
-		g._say("Дальше рельсы закрыты: пробеги ход сам, рычаг в конце. M: карта ходов.", 6.0)
+	if way != "":
+		go_on(g)
 	elif ways_from(g.Vaults.run["key"], C["n"]).size() < 2:
 		get_off(g)
 
@@ -702,6 +1026,7 @@ static func _halt(g, C: Dictionary) -> void:
 # ---------- наверх ----------
 
 static func up(g, id: String) -> void:
+	way = ""
 	var here: String = g.houses.home.get("stop", "")
 	if here != id:      # вылез в другом месте: след потерян
 		for e in g.houses.run["chasers"]:
@@ -739,10 +1064,11 @@ static func draw_cart(g, c: CanvasItem, p: Vector2, C: Dictionary, h) -> void:
 	var fast: float = C["v"] / FAST
 	var low := (p + Vector2(0, 16 - (1.5 if fast > 0.2 and int(g.time * 14.0) % 3 == 0 else 0.0))).round()
 	Pix.shadow(c, p + Vector2(0, 12), 32.0, 0.45)
-	A.put(c, A.tex("cart_btrue", func(): return R.body(true, true, 0)), low)
+	var gold := Color(1.5, 1.22, 0.62) if gift("palace") else Color.WHITE
+	A.put(c, A.tex("cart_btrue", func(): return R.body(true, true, 0)), low, gold)
 	if h != null:
 		g._spr_rig_clip(g._hero_style(), h.face, "breathe", int(g.time * 8.0) % 16, low + Vector2(0, 7), low.y - 18.0)
-	A.put(c, A.tex("cart_ftrue%d" % n, func(): return R.body(true, false, n)), low)
+	A.put(c, A.tex("cart_ftrue%d" % n, func(): return R.body(true, false, n)), low, gold)
 	if fast > 0.3:      # ветер и искры из-под колёс
 		var s := signf(cos(h.face)) if h != null else 1.0
 		for x in 5:
@@ -761,12 +1087,14 @@ static func draw_low(g, c: CanvasItem) -> void:
 	var R = load("res://rails.gd")
 	var map: Array = g.Vaults.run["map"]
 	var o: Vector2 = g.Vaults.at(g, 0, 0)
-	var x0 := maxi(1, int((g.cam_view.x - o.x) / TS) - 1)
+	var key: String = g.Vaults.run["key"]
+	var x1: int = 1 if key == "bazaar" else fork_of(key) + 3
+	var x0 := maxi(x1, int((g.cam_view.x - o.x) / TS) - 1)
 	for x in range(x0, mini(String(map[0]).length() - 2, x0 + 30)):
-		var sides := [x < String(map[0]).length() - 3, false, x > 1, false]
+		var sides := [x < String(map[0]).length() - 3, false, x > x1, false]
 		A.flat(c, A.tex("rail%s%sfalse-1" % [sides[0], sides[2]], func(): return R.rail(sides, false, -1)), g.Vaults.at(g, x + 0.5, RAIL + 1))
 	# крепь через каждые девять клеток: столбы, перекладина и фонарь, на ходу они мелькают
-	for k in range(3, String(map[0]).length() - 2, 9):
+	for k in range(x1 + 2, String(map[0]).length() - 2, 9):
 		if k < x0 - 2 or k > x0 + 31 or map[RAIL - 2][k] != "#" or map[RAIL - 2][k - 1] != "#" or map[RAIL - 2][k + 1] != "#":
 			continue
 		_prop_up(g, c, g.Vaults.at(g, k, RAIL - 1))
@@ -818,7 +1146,11 @@ static func hint(g, c: CanvasItem) -> void:
 # ---------- карта ходов ----------
 
 const HUB := Vector2(224, 80)      # развилка, клетки города
-const BEND := {"home": [Vector2(238, 168), Vector2(238, 112)], "craft": [Vector2(212, 63), Vector2(132, 62)]}
+const BEND := {"home": [Vector2(238, 168), Vector2(238, 112)], "craft": [Vector2(212, 63), Vector2(132, 62)],
+	"observatory": [Vector2(252, 62), Vector2(234, 64)], "slums": [Vector2(300, 240), Vector2(250, 236)], "caravan": [Vector2(302, 180), Vector2(322, 200)],
+	"village": [Vector2(98, 57), Vector2(46, 57)], "rich": [Vector2(200, 236), Vector2(160, 238)], "koksaray": [Vector2(104, 196), Vector2(92, 160)],
+	"palace": [Vector2(58, 182), Vector2(100, 188), Vector2(112, 206)]}
+const PLATE := {"craft": -44.0, "observatory": -44.0, "village": -44.0, "koksaray": -44.0, "slums": -44.0, "palace": -44.0}      # подпись над кружком, у остальных под ним
 
 static var pick := ""
 
@@ -873,16 +1205,16 @@ static func me(g) -> Vector2:
 	var key: String = g.Vaults.run["key"]
 	var p: Vector2 = (g.hero.pos - g.Vaults.at(g, 0, 0)) / TS
 	var at := stops(key)
-	var st: Array = g_starts(key)
-	var fork: int = st[g.Vaults.SETS[key]["rooms"].size()]
-	var last: String = MAPS[key]["stops"][-1]
-	if p.y > RAIL - 1.6 and p.x < at[1]:
-		return _along(line("home"), (p.x - at[0]) / (at[1] - at[0]))
-	if p.x < fork:
-		return C().at(_node(key) * TS).lerp(C().at(HUB * TS), clampf(p.x / fork, 0.0, 1.0))
-	if p.y <= RAIL - 1.6 and p.x < fork + 17:
-		return C().at(HUB * TS)
-	return _along(line(last), (p.x - at[1]) / (at[2] - at[1]))
+	var fork := fork_of(key)
+	var tail := tail_of(key)
+	if key == "bazaar":
+		if p.y > RAIL - 1.6 and p.x < at[1]:
+			return _along(line("home"), (p.x - at[0]) / (at[1] - at[0]))
+		if p.x < fork:
+			return C().at(_node(key) * TS).lerp(C().at(HUB * TS), clampf(p.x / fork, 0.0, 1.0))
+		if p.y <= RAIL - 1.6 and p.x < fork + 17:
+			return C().at(HUB * TS)
+	return _along(line(tail), (p.x - at[-2]) / (at[-1] - at[-2]))
 
 
 static func _track(c: CanvasItem, pts: PackedVector2Array, ok: bool, wide := 1.0) -> void:
@@ -924,13 +1256,15 @@ static func _plate(c: CanvasItem, o: Vector2, word: String, lit: bool, size := 1
 	var f := ThemeDB.fallback_font
 	var w := f.get_string_size(word, HORIZONTAL_ALIGNMENT_LEFT, -1, size).x
 	var r := Rect2(o + Vector2(-w * 0.5 - 7, 0), Vector2(w + 14, size + 8))
+	if size == 13:      # на листе карты подпись не вылезает за край
+		r.position.x = minf(r.position.x, C().ORIGIN.x + Lanes.SIZE.x * C().K - r.size.x - 3.0)
 	c.draw_rect(r.grow(2), Color("20140f"))
 	c.draw_rect(r, Color("ffe08a") if lit else Color("f4e2b8"))
 	c.draw_string(f, r.position + Vector2(7, size + 2), word, HORIZONTAL_ALIGNMENT_LEFT, -1, size, Color("2a1712"))
 
 
 static func ends() -> Array:
-	return ["home", "bazaar", "craft"]
+	return ["home", "bazaar", "craft", "village", "observatory", "slums", "caravan", "rich", "koksaray", "palace"]
 
 
 static func _seat_of(id: String) -> Vector2:
@@ -968,9 +1302,9 @@ static func draw_page(g, c: CanvasItem) -> void:
 		c.draw_line(h, h + v, Color("3b2418"), 3.0)
 	for id in ends():
 		var o := _seat_of(id)
-		var ok: bool = id == "home" or id == key or open.has(id)
-		_badge(c, o, ok, id == pick and not on(g))
-		_plate(c, o + (Vector2(0, 19) if id != "craft" else Vector2(0, -44)), NAMES[id], id == pick and not on(g))
+		var ok: bool = id in ["home", key] or not road("home", id).is_empty() or open.has(id)
+		_badge(c, o, ok, id == pick and choosing(g))
+		_plate(c, o + Vector2(0, PLATE.get(id, 19.0)), NAMES[id], id == pick and choosing(g), 13)
 	var goal: String = g.Travel.aim(g)
 	if goal in ends():
 		var o := _seat_of(goal) + Vector2(24, -8)
@@ -990,33 +1324,44 @@ static func draw_page(g, c: CanvasItem) -> void:
 static func _side(g, c: CanvasItem, r: Rect2) -> void:
 	var f := ThemeDB.fallback_font
 	var ink := Color("3b3028")
-	var key := "bazaar"
+	var key: String = g.Vaults.run["key"] if on(g) and not choosing(g) else (EDGES[pick]["map"] if EDGES.has(pick) else "bazaar")
 	var V = load("res://vaults.gd")
 	var list: Array = V.chain(key)
-	var fork: int = V.SETS[key]["rooms"].size()
+	var fork: int = base(key).size()
 	var now := -1
-	if on(g):
+	if on(g) and g.Vaults.run["key"] == key:
 		var p: Vector2 = (g.hero.pos - g.Vaults.at(g, 0, 0)) / TS
 		now = g.Vaults._room_of(int(p.x)) if p.y < RAIL - 1.6 else -2
+	var tail := tail_of(key)
+	var parts := [[NAMES[first_of(key)] + " → " + NAMES[last_of(key)], range(fork + 1, list.size() - 1), open.has(tail), "рычаг в конце"]]
+	if key == "bazaar":
+		parts = [["Базар → развилка", range(0, fork), open.has("home"), "рычаг в конце"], ["Развилка → Мастера", range(fork + 1, list.size() - 1), open.has("craft"), "рычаг в конце"]]
+	elif fork > 0:
+		parts.push_front([name_of(key), range(0, fork), V.got.has(key), ""])
 	var y := r.position.y + 20
-	for part in [["Базар → развилка", range(0, fork), open.has("home"), "home"], ["Развилка → Мастера", range(fork + 1, list.size() - 1), open.has("craft"), "craft"]]:
-		c.draw_string(f, Vector2(r.position.x, y), part[0], HORIZONTAL_ALIGNMENT_LEFT, r.size.x, 17, Color("5a2a20"))
+	for part in parts:
+		c.draw_string(f, Vector2(r.position.x, y), part[0], HORIZONTAL_ALIGNMENT_LEFT, r.size.x, 17 if String(part[0]).length() < 22 else 14, Color("5a2a20"))
 		var x := r.position.x
 		for k: int in part[1]:
-			_cell(c, Vector2(x, y + 10), V.room(list[k]), part[2] or now > k, now == k, g.time, chest.has(key) if list[k] == "hoard" else false)
+			var rows: Array = V.room(list[k])
+			_cell(c, Vector2(x, y + 10), rows, part[2] or now > k, now == k, g.time, chest.has(key))
 			x += 36.0
-		# в конце рычаг
-		var o := Vector2(r.position.x, y + 56)
-		c.draw_rect(Rect2(o, Vector2(32, 24)), Color("20140f"))
-		c.draw_rect(Rect2(o + Vector2(2, 2), Vector2(28, 20)), Color("2f7a4a") if part[2] else Color("a8463a"))
-		c.draw_line(o + Vector2(16, 19), o + (Vector2(9, 6) if part[2] else Vector2(23, 6)), Color("f8e8c0"), 3.0)
-		c.draw_string(f, o + Vector2(40, 17), "вагонетка ездит" if part[2] else "рычаг в конце", HORIZONTAL_ALIGNMENT_LEFT, r.size.x - 40.0, 15, ink)
-		y += 122.0
-	y += 6.0
-	_track(c, PackedVector2Array([Vector2(r.position.x + 4, y), Vector2(r.position.x + 56, y)]), true)
+		y += 56.0
+		if part[3] != "":      # в конце рычаг
+			var o := Vector2(r.position.x, y)
+			c.draw_rect(Rect2(o, Vector2(32, 24)), Color("20140f"))
+			c.draw_rect(Rect2(o + Vector2(2, 2), Vector2(28, 20)), Color("2f7a4a") if part[2] else Color("a8463a"))
+			c.draw_line(o + Vector2(16, 19), o + (Vector2(9, 6) if part[2] else Vector2(23, 6)), Color("f8e8c0"), 3.0)
+			c.draw_string(f, o + Vector2(40, 17), "вагонетка ездит" if part[2] else part[3], HORIZONTAL_ALIGNMENT_LEFT, r.size.x - 40.0, 15, ink)
+			y += 44.0
+		y += 20.0
+	c.draw_string(f, Vector2(r.position.x, y), "Большой сундук", HORIZONTAL_ALIGNMENT_LEFT, r.size.x, 15, Color("5a2a20"))
+	c.draw_string(f, Vector2(r.position.x, y + 20), MAPS[key]["gift"] if chest.has(key) else "ещё не открыт", HORIZONTAL_ALIGNMENT_LEFT, r.size.x, 14, ink)
+	y += 52.0
+	_track(c, PackedVector2Array([Vector2(r.position.x + 4, y), Vector2(r.position.x + 56, y)]), true, 0.8)
 	c.draw_string(f, Vector2(r.position.x + 68, y + 5), "вагонетка", HORIZONTAL_ALIGNMENT_LEFT, -1, 15, ink)
-	_track(c, PackedVector2Array([Vector2(r.position.x + 4, y + 28), Vector2(r.position.x + 56, y + 28)]), false)
-	c.draw_string(f, Vector2(r.position.x + 68, y + 33), "не пройдено", HORIZONTAL_ALIGNMENT_LEFT, -1, 15, ink)
+	_track(c, PackedVector2Array([Vector2(r.position.x + 4, y + 26), Vector2(r.position.x + 56, y + 26)]), false)
+	c.draw_string(f, Vector2(r.position.x + 68, y + 31), "не пройдено", HORIZONTAL_ALIGNMENT_LEFT, -1, 15, ink)
 
 
 # комната картинкой: какая там главная ловушка
@@ -1033,6 +1378,31 @@ static func _cell(c: CanvasItem, o: Vector2, rows: Array, done: bool, here: bool
 		c.draw_rect(Rect2(m + Vector2(-8, -2), Vector2(16, 8)), Color("b06a34"))
 		c.draw_rect(Rect2(m + Vector2(-10, -15 if got else -9), Vector2(20, 6)), ink)
 		c.draw_rect(Rect2(m + Vector2(-8, -13 if got else -7), Vector2(16, 3)), Color("e8b040"))
+	elif "f" in all:
+		for y in [-7, 1, 9]:
+			c.draw_polyline(PackedVector2Array([m + Vector2(-12, y), m + Vector2(-6, y - 4), m + Vector2(0, y), m + Vector2(6, y - 4), m + Vector2(12, y)]), Color("2a6a80"), 3.0)
+	elif "F" in all:
+		c.draw_colored_polygon(PackedVector2Array([m + Vector2(-8, 11), m + Vector2(-9, 1), m + Vector2(-3, -3), m + Vector2(0, -13), m + Vector2(5, -3), m + Vector2(9, 2), m + Vector2(8, 11)]), Color("c8421c"))
+		c.draw_colored_polygon(PackedVector2Array([m + Vector2(-4, 11), m + Vector2(-4, 5), m + Vector2(0, -2), m + Vector2(4, 5), m + Vector2(4, 11)]), Color("ffd060"))
+	elif "4" in all:
+		for v in [Vector2(-7, 6), Vector2(7, -6)]:
+			c.draw_rect(Rect2(m + v - Vector2(6, 6), Vector2(12, 12)), Color("22386a"))
+			c.draw_rect(Rect2(m + v - Vector2(3, 3), Vector2(6, 6)), Color("ffd870"))
+	elif "V" in all:
+		c.draw_rect(Rect2(m + Vector2(-13, -14), Vector2(10, 28)), ink)
+		for y in [-9, 0, 9]:
+			c.draw_colored_polygon(PackedVector2Array([m + Vector2(-3, y - 4), m + Vector2(9, y), m + Vector2(-3, y + 4)]), light)
+	elif "Y" in all:
+		for x in [-8, 0, 8]:
+			c.draw_line(m + Vector2(x, -13), m + Vector2(x, 3 + absi(x)), ink, 2.5)
+			c.draw_colored_polygon(PackedVector2Array([m + Vector2(x - 4, 2 + absi(x)), m + Vector2(x + 4, 2 + absi(x)), m + Vector2(x, 8 + absi(x))]), light)
+	elif "~" in all:
+		c.draw_arc(m, 11.0, 0.2, 5.6, 16, ink, 2.5)
+		c.draw_arc(m, 6.0, 2.0, 7.4, 12, light, 2.5)
+		c.draw_circle(m, 2.0, ink)
+	elif "A" in all:
+		c.draw_line(m + Vector2(-6, 13), m + Vector2(4, -12), ink, 3.5)
+		c.draw_colored_polygon(PackedVector2Array([m + Vector2(1, -12), m + Vector2(12, -8), m + Vector2(10, 3), m + Vector2(-1, -3)]), light)
 	elif "L" in all:
 		for x in [-9, -3, 3, 9]:
 			c.draw_line(m + Vector2(x, -10), m + Vector2(x, 10), ink, 3.0)
@@ -1070,27 +1440,37 @@ static func _cell(c: CanvasItem, o: Vector2, rows: Array, done: bool, here: bool
 		c.draw_rect(Rect2(o, s).grow(2.0), Color(0.49, 0.88, 1.0, 0.6 + 0.4 * beat), false, 3.0)
 
 
+# выбирает ли место: у туннеля в логове и сидя в стоящей вагонетке
+static func choosing(g) -> bool:
+	return not on(g) or riding(g) and g.Vaults.run["cart"]["to"] < 0
+
+
 # "" — ничего, "go" — закрыть карту
 static func input(g, mouse: Vector2, moved: bool, click: bool, go: bool, step: int) -> String:
 	var list := ends()
-	if not pick in list:
-		pick = "bazaar"
-	if step != 0:
-		pick = list[posmod(list.find(pick) + step, list.size())]
+	if not choosing(g):
+		return "go" if go and not click else ""
+	var can := (func(id): return reach(id) != "") if not on(g) else (func(id): return id != here(g) and not plan(here(g), id).is_empty())
+	if not pick in list or on(g) and pick == here(g):
+		pick = list.filter(can)[0] if list.any(can) else "bazaar"
+	if step != 0:      # стрелки ходят только по тем местам, куда можно
+		var some: Array = list.filter(func(id): return can.call(id) or id == pick)
+		pick = some[posmod(some.find(pick) + step, some.size())]
 		g._sfx("ui_move", null, 0.0)
 	if moved or click:
 		for id in list:
-			if _seat_of(id).distance_to(mouse) < 26.0 or Rect2(_seat_of(id) + Vector2(-50, -46 if id == "craft" else 14), Vector2(100, 34)).has_point(mouse):
+			if _seat_of(id).distance_to(mouse) < 24.0 or Rect2(_seat_of(id) + Vector2(-46, PLATE.get(id, 19.0) - 2.0), Vector2(92, 26)).has_point(mouse):
 				pick = id
 				go = go or click
 	if not go:
 		return ""
-	if g.mode != "lair":
-		return "go" if not click else ""
-	if reach(pick) == "" or g.jail != null or g.den.leaving >= 0.0:
+	if not can.call(pick) or g.jail != null or not on(g) and g.den.leaving >= 0.0:
 		g._sfx("bars", null, -8.0)
 		return ""
 	way = pick
+	if on(g):
+		go_on.call_deferred(g)
+		return "go"
 	g.dest = "home"
 	g.den.leaving = 0.0
 	g._sfx("hatch", null, -4.0)
@@ -1100,13 +1480,20 @@ static func input(g, mouse: Vector2, moved: bool, click: bool, go: bool, step: i
 static func words(g) -> String:
 	if not pick in ends():
 		pick = "bazaar"
-	if g.mode != "lair":
+	if not choosing(g):
 		return g.Opt.say("M  закрыть")
-	match reach(pick):
-		"door": return g.Opt.say("E  выйти своей дверью")
-		"ride": return g.Opt.say("E  поехать: %s" % NAMES[pick])
-		"run": return g.Opt.say("E  до развилки на вагонетке, дальше бегом")
-	return "Рельсы закрыты. Вход: старый лаз на Базаре" if pick == "bazaar" else "Сперва пройди старый лаз на Базаре"
+	var from := here(g) if on(g) else "home"
+	if on(g) and pick == from:
+		return "Ты здесь"
+	if pick == "home" and not on(g):
+		return g.Opt.say("E  выйти своей дверью")
+	var p := plan(from, pick)
+	if not p.is_empty():
+		return g.Opt.say("E  поехать: %s" % NAMES[pick]) if not p["run"] else g.Opt.say("E  до начала хода, дальше бегом: %s" % NAMES[pick])
+	if pick == "bazaar" or EDGES[pick]["a"] == pick:
+		return "Рельсы закрыты. Начало хода: старый лаз, %s" % NAMES[pick]
+	var need: String = EDGES[pick]["a"]
+	return "Сперва открой дорогу до места: %s" % NAMES[need]
 
 
 # на карте города: ходы тонко, чтобы видно было, откуда куда

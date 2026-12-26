@@ -1,6 +1,6 @@
 extends SceneTree
 # Съёмка хода под городом: бот жмёт настоящие клавиши и мышь, вора никто не двигает руками. Бот тот же, что в vaults_test.gd.
-# xvfb-run -a godot --rendering-driver opengl3 --fixed-fps 60 --path . -s res://tools/under_film.gd -- --shot=папка/f.png --wait=99999 --district=city:bazaar --day --part=run|ride
+# xvfb-run -a godot --rendering-driver opengl3 --fixed-fps 60 --path . -s res://tools/under_film.gd -- --shot=папка/f.png --wait=99999 --district=city:bazaar --day --part=run|ride|deeps [--way=palace,rich]
 const KEYS := {"W": KEY_W, "A": KEY_A, "S": KEY_S, "D": KEY_D, "space": KEY_SPACE, "E": KEY_E, "M": KEY_M}
 var g
 var V
@@ -79,6 +79,8 @@ func _film() -> void:
 		await _run_all()
 	elif part == "ride":
 		await _ride_all()
+	elif part == "deeps":
+		await _deeps()
 	print("FILM кадров ", kept, " hp ", g.hero.hp, " где ", _loc() if g.houses.on else g.hero.pos / 48.0)
 	quit()
 
@@ -137,6 +139,28 @@ func _chest(x0: int) -> void:
 	await _tick(2)
 	K["roll"] = true
 	await _tick(34)
+
+
+# новые ловушки остальных ходов настоящими нажатиями, сердца не возвращаем до конца комнаты
+func _deeps() -> void:
+	var U = g.Under
+	var keys: Array = U.MAPS.keys()
+	for a in OS.get_cmdline_user_args():
+		if a.begins_with("--way="): keys = Array(a.substr(6).split(","))
+	for key in keys:
+		U.enter_at(g, key, U.first_of(key))
+		await _tick(40)
+		var list: Array = V.chain(key)
+		for k in list.size():
+			if not V.Deeps.ROOMS.has(list[k]):
+				continue
+			g.hero.hp = g.hero.max_hp
+			g.hero.pos = V.at(g, V.starts(key)[k] + 0.7, 4.5)
+			await _tick(6)
+			var ok: bool = await _right(V.starts(key)[k + 1] - 1.4, 4.5)
+			print("FILM ", key, " ", list[k], " ", ok, " hp ", g.hero.hp, "/", g.hero.max_hp)
+		K["move"] = Vector2.ZERO
+		g.houses.leave(g, Vector2.INF, true)
 
 
 # логово, карта ходов, вагонетка до мастеров

@@ -14,7 +14,8 @@ const Leaps := preload("res://leaps.gd")
 const Talk := preload("res://talk.gd")
 const Acro := preload("res://acro.gd")
 const Under := preload("res://under.gd")
-const MORE := [preload("res://skids.gd"), preload("res://hides.gd"), Under]      # приёмы со своими комнатами и буквами: ROOMS и cell()
+const Deeps := preload("res://deeps.gd")
+const MORE := [preload("res://skids.gd"), preload("res://hides.gd"), Under, Deeps]      # приёмы со своими комнатами и буквами: ROOMS и cell()
 const ROWS := 9
 const DOOR := [4, 5]                # строки прохода между комнатами
 const LEAP := 200.0                 # дальше не перепрыгнуть
@@ -299,6 +300,9 @@ const LOOK := {
 	"slums": {"void": Color("090707"), "wall1": Color("7d5d44"), "wall2": Color("6d503b"), "mortar": Color("402c20"), "cornice": Color("6e4c36"), "band1": Color("5a3a2a"), "band2": Color("a88058"), "trim": Color("7a5638"), "niche": false},
 	"observatory": {"void": Color("05080e"), "wall1": Color("7c8798"), "wall2": Color("6d7888"), "mortar": Color("424c5a"), "cornice": Color("93a0b2"), "band1": Color("24507c"), "band2": Color("a8b8cc"), "trim": Color("6a7a90"), "niche": false},
 	"caravan": {"void": Color("070a09"), "wall1": Color("b08a5c"), "wall2": Color("9e7a4f"), "mortar": Color("5c452c"), "cornice": Color("2f7f78"), "band1": Color("23605e"), "band2": Color("e0c088"), "trim": Color("a87a48"), "niche": false},
+	"village": {"void": Color("04090a"), "wall1": Color("7f9484"), "wall2": Color("6c8274"), "mortar": Color("3a4e48"), "cornice": Color("5a7a5c"), "band1": Color("245a56"), "band2": Color("a8c8a0"), "trim": Color("5e7e6a"), "niche": false},
+	"rich": {"void": Color("0a0a10"), "wall1": Color("d8cbb0"), "wall2": Color("c6b796"), "mortar": Color("8c7c60"), "cornice": Color("e8d8a8"), "band1": Color("6a2a4a"), "band2": Color("e0b860"), "trim": Color("c09a50"), "niche": false},
+	"koksaray": {"void": Color("090506"), "wall1": Color("5e5a62"), "wall2": Color("504c55"), "mortar": Color("26222a"), "cornice": Color("6e3a30"), "band1": Color("7a2418"), "band2": Color("e08a40"), "trim": Color("7a4030"), "niche": false},
 	"palace": {"void": Color("0b0508"), "wall1": Color("8c4a42"), "wall2": Color("7a3e38"), "mortar": Color("4a2222"), "cornice": Color("a8584a"), "band1": Color("5a2028"), "band2": Color("d8a850"), "trim": Color("b88038"), "niche": false},
 }
 
@@ -352,13 +356,13 @@ static func rows(key: String) -> Array:
 			out[y] += String(part[y]) if y < part.size() else "#".repeat(String(part[0]).length())
 	if Under.has(key):
 		var st := starts(key)
-		return Under.rails(out, st[SETS[key]["rooms"].size()], st[-1])
+		return Under.rails(key, out, st[Under.base(key).size()], st[-1])
 	return out
 
 
 # комнаты лаза по порядку. За призом может быть дорога дальше (under.gd)
 static func chain(key: String) -> Array:
-	return Under.chain(key, SETS[key]["rooms"]) if Under.has(key) else SETS[key]["rooms"] + ["end"]
+	return Under.chain(key, Under.base(key)) if Under.has(key) else SETS[key]["rooms"] + ["end"]
 
 
 # с какой клетки начинается комната
@@ -444,19 +448,27 @@ static func enter(g) -> void:
 			_cell(g, map[y][x], x, y)
 	_presses()
 	_ready_press(g)
-	# лампы: по две на комнату, в провалах темно
-	var st: Array = run["starts"]
-	for k in st.size():
-		var wide: int = String(room(chain(key)[k])[0]).length()
-		for u in [0.28, 0.76]:
-			var p := at(g, st[k] + wide * u, 2.0)
-			g.lamps.append(Vector4(p.x, p.y, 430.0, 1.0))
+	g.lamps.append_array(lamps_of(key, org(g)))
 	if Under.has(key):
 		Under.build(g)
 	_beam(g)
 	_room(g, 0)
 	if not Under.has(key):
 		g._say(SETS[key]["name"] + ".", 3.0)
+
+
+# лампы: по две на комнату, в провалах темно
+static func lamps_of(key: String, from: Vector2i) -> Array:
+	var out := []
+	var st := starts(key)
+	var list := chain(key)
+	for k in st.size():
+		var wide: int = String(room(list[k])[0]).length()
+		for u in [0.28, 0.76]:
+			out.append(Vector4((from.x + st[k] + wide * u) * TS, (from.y + 2.0) * TS, 430.0, 1.0))
+	if Under.has(key):
+		out.append_array(Under.lamps_of(key, from))
+	return out
 
 
 static func leave(g) -> void:
@@ -760,7 +772,7 @@ static func hang(g, dt: float) -> void:
 		h.inv_t = 0.15
 		g._sfx("step_stone", null, 0.0)
 		g.juice.dust(h.pos, 6, Vector2.ZERO, 1.0, g._dust_col(h.pos))
-	elif r["t"] > 2.6 and not Under.gloves:                # пальцы не держат
+	elif r["t"] > 2.6 and not Under.gift("bazaar"):                # пальцы не держат
 		h.ride = null
 		h.pos -= r["dir"] * 16.0
 
@@ -775,7 +787,7 @@ static func draw_hang(g) -> void:
 		g._spr_rig(g._hero_style(), h.face, "climb", int(r["t"] * 1.5) % 2, h.pos + Vector2(roundf(sway), 32))
 		return
 	# на краю: видно голову и руки, остальное ниже пола
-	var shake := roundf(sin(r["t"] * 40.0) * 2.0) if r["t"] > 1.6 and not Under.gloves else 0.0
+	var shake := roundf(sin(r["t"] * 40.0) * 2.0) if r["t"] > 1.6 and not Under.gift("bazaar") else 0.0
 	g._spr_rig(g._hero_style(), h.face, "climb", int(r["t"] * 3.0) % 2, h.pos + Vector2(shake, 34.0))
 
 
@@ -847,14 +859,14 @@ static func danger(p: Vector2, t: float, low := true) -> Vector2:
 	for b in run["balls"]:
 		if low and p.distance_to(ball_at(b, t)) < 38.0:
 			return ball_at(b, t)
-	return Vector2.INF
+	return Deeps.danger(run.get("deep", {}), p, t, low)
 
 
 static func update(g, dt: float) -> void:
 	if not on(g):
 		return
 	var h = g.hero
-	run["t"] += dt
+	run["t"] += dt * (0.8 if Under.gift("observatory") else 1.0)      # песочные часы
 	run["hush"] = maxf(0.0, run["hush"] - dt)
 	var t: float = run["t"]
 	var cell := Vector2i(((h.pos - at(g, 0, 0)) / TS).floor())
@@ -898,6 +910,7 @@ static func update(g, dt: float) -> void:
 	Acro.Swing.update(g, dt)
 	MORE[0].tick(g, dt)
 	_crumble(g, cell, low, dt)
+	Deeps.tick(g, dt)
 	Under.tick(g, dt)
 	if not on(g):
 		return
@@ -1161,6 +1174,7 @@ static func draw_low(g, c: CanvasItem) -> void:
 	if not on(g):
 		return
 	MORE[1].draw_low(g, c)
+	Deeps.draw_low(g, c)
 	Under.draw_low(g, c)
 	var t: float = run["t"]
 	for s in run["spikes"]:
@@ -1259,6 +1273,7 @@ static func draw_high(g, c: CanvasItem) -> void:
 			c.draw_line(a, b, Color(1.0, 0.9, 0.5, 0.16 + 0.04 * sin(g.time * 7.0)), 16.0)
 			c.draw_line(a, b, Color(1.0, 0.95, 0.7, 0.55), 6.0)
 			c.draw_line(a, b, Color(1, 1, 1, 0.9), 2.0)
+	Deeps.draw_high(g, c)
 	Acro.draw_high(g, c)
 	if Under.riding(g):
 		Under.hint(g, c)

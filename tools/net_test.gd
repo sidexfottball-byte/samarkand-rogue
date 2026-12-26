@@ -408,6 +408,23 @@ func _under_guest() -> void:
 	await load("res://tools/net_under.gd").new(self).guest()
 
 
+func _ways_host() -> void:
+	await load("res://tools/net_under.gd").new(self).ways_host()
+
+
+func _ways_guest() -> void:
+	await load("res://tools/net_under.gd").new(self).ways_guest()
+
+
+# то же наоборот: ходы проходит гость, хозяин в это время в городе или в логове
+func _back_host() -> void:
+	await load("res://tools/net_under.gd").new(self).ways_guest()
+
+
+func _back_guest() -> void:
+	await load("res://tools/net_under.gd").new(self).ways_host()
+
+
 func _peace_host() -> void:
 	await load("res://tools/net_peace.gd").new(self).host()
 

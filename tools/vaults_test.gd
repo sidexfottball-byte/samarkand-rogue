@@ -36,6 +36,19 @@ static func _go(to: Vector2, most := 240) -> bool:
 
 # бывает ли тут опасно хоть когда-нибудь
 static func _ever(x: float, y: float) -> bool:
+	var deep: Dictionary = V.run.get("deep", {})
+	if not deep.is_empty() and not (deep["hunt"].is_empty() and deep["axe"].is_empty()):
+		return _ever_at(x, y)
+	# лезвия и шипы ходят по кругу: одно место достаточно посмотреть один раз
+	if not V.run.has("ever"):
+		V.run["ever"] = {}
+	var key := Vector2i(roundi(x * 20.0), roundi(y * 20.0))
+	if not V.run["ever"].has(key):
+		V.run["ever"][key] = _ever_at(key.x / 20.0, key.y / 20.0)
+	return V.run["ever"][key]
+
+
+static func _ever_at(x: float, y: float) -> bool:
 	for k in 320:
 		for more in [-0.12, 0.26]:
 			if V.danger(V.at(g, x + more, y), k * 0.05) != Vector2.INF:

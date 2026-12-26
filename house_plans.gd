@@ -387,7 +387,7 @@ func build() -> void:
 	city.fronts.clear()
 	_find_way()
 	torches = []
-	floor_im = _paint()
+	floor_im = _paint() if kind != "vault" else load("res://under.gd").floor_of(self)
 	texture = ImageTexture.create_from_image(floor_im)
 
 

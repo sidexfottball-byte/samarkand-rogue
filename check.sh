@@ -59,6 +59,12 @@ mkdir -p "$TMP/under" "$TMP/nab" "$TMP/chores" "$TMP/rails" "$TMP/foundry" "$TMP
 for one in under nab chores rails foundry smelt depot hoard gears winter trifles lair travel stacks tiers strip pouch cosy newarms sentry stall furnish skills spent steed mourn acro hides korvon herd garden orchard depths doves hush prank taken coffer guests plates small siab qa116 power sneaks road supply kin bench estate crew talents burrow deep_map goals lines ward hints stroll witness band fest dwellers foes forge yard works guild vaults bosses suits plain needs dishes bath meals scandal javelin sofra arms stead land robe price sochki ropes tents tips; do
   slot; XDG_DATA_HOME="$TMP/$one" timeout 300 "$GODOT" --headless --fixed-fps 60 --path . -- --scn --district=city --only=${one}_test >"$TMP/$one.log" 2>&1 &
 done
+# сеть ходов под городом: каждый ход целиком, по кускам, чтобы не ждать один длинный
+WAYS="observatory,slums caravan,village rich,koksaray palace,net"
+for w in $WAYS; do
+  mkdir -p "$TMP/ways_$w"
+  slot; XDG_DATA_HOME="$TMP/ways_$w" timeout 300 "$GODOT" --headless --fixed-fps 60 --path . -- --scn --district=city --only=ways_test --way=$w >"$TMP/ways_$w.log" 2>&1 &
+done
 slot; XDG_DATA_HOME="$TMP/dress" timeout 300 "$GODOT" --headless --fixed-fps 60 --path . -- --scn --only=dress_test >"$TMP/dress.log" 2>&1 &
 mkdir -p "$TMP/torch"
 slot; XDG_DATA_HOME="$TMP/torch" timeout 300 "$GODOT" --headless --fixed-fps 60 --path . -- --scn --only=torch_test >"$TMP/torch.log" 2>&1 &
@@ -182,6 +188,10 @@ for one in "under ходы под городом: комнаты, рычаги, 
   name=${one%% *}
   grep -E "^ONLY |SCRIPT ERROR|Parse Error" "$TMP/$name.log" || true
   grep -q "ONLY $name ok=true" "$TMP/$name.log" && ! grep -qE "SCRIPT ERROR|Parse Error" "$TMP/$name.log" || { echo "ПЛОХО: ${one#* }"; fail=1; }
+done
+for w in $WAYS; do
+  grep -E "^ONLY |SCRIPT ERROR|Parse Error" "$TMP/ways_$w.log" || true
+  grep -q "ONLY ways $w ok=true" "$TMP/ways_$w.log" && ! grep -qE "SCRIPT ERROR|Parse Error" "$TMP/ways_$w.log" || { echo "ПЛОХО: ходы под городом ($w)"; fail=1; }
 done
 for part in doors life; do
   grep -E "^ONLY |^HOUSES |SCRIPT ERROR|Parse Error" "$TMP/h_$part.log" || true

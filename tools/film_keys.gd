@@ -433,7 +433,21 @@ func _step(line: String) -> void:
 			g.Under.open = {}
 			for id in w[1].split(","):
 				if g.Under.EDGES.has(id): g.Under.open[id] = true
-			if w.size() > 2: g.Under.enter_at(g, "bazaar", w[2])
+			if w.size() > 2: g.Under.enter_at(g, g.Under.map_of(w[2]), w[2])
+		"way":     # way ход комната [x,y]: встать в комнату хода под городом, клетка от её угла
+			if not g.Vaults.on(g) or g.Vaults.run["key"] != w[1]:
+				if g.houses.on: g.houses.leave(g, Vector2.INF, true)
+				g.Under.enter_at(g, w[1], g.Under.first_of(w[1]))
+			var where := _v(w[3]) if w.size() > 3 else Vector2(1.0, 4.6)
+			g.hero.pos = g.Vaults.at(g, g.Vaults.starts(w[1])[g.Vaults.chain(w[1]).find(w[2])] + where.x, where.y)
+			g.cam_f = g.hero.pos - Vector2(640, 380)
+			g.god = true
+		"hatch":   # hatch место: встать наверху у люка хода
+			if g.houses.on: g.houses.leave(g, Vector2.INF, true)
+			g.hero.pos = g.Under.hole(g, w[1]) + Vector2(60, 10)
+			g.cam_f = g.hero.pos - Vector2(640, 380)
+		"gifts":   # все большие сундуки открыты
+			for id in g.Under.MAPS: g.Under.chest[id] = true
 		"lair": g._enter_lair()      # домой, в логово
 		"guild":     # guild come|call|duel|roofs — чужой вор, толпа, круг, побег
 			var U = g.Guild

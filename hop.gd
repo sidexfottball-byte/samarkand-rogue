@@ -159,7 +159,7 @@ static func draw_high(g, c: CanvasItem) -> void:
 	var h = g.hero
 	if h.dead or g.Acro.learned("hop") or not g.Vaults.on(g):
 		return
-	var K = g.Vaults.SETS[g.Vaults.run["key"]]["rooms"]
+	var K = g.Under.base(g.Vaults.run["key"])
 	if g.Vaults.run["room"] >= K.size() or K[g.Vaults.run["room"]] != "shaft":
 		return
 	var f := ThemeDB.fallback_font

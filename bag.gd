@@ -173,7 +173,7 @@ func _drop_selected(g, entry: Dictionary) -> bool:
 
 # куртка с карманами вмещает больше
 func room(g) -> int:
-	return CAP + Carry.up * Carry.MORE + (g.Suits.POCKETS if g.Suits.on(g) == "pocket" else 0) + 3 * g._up("bag")
+	return CAP + (2 if g.Under.gift("slums") else 0) + Carry.up * Carry.MORE + (g.Suits.POCKETS if g.Suits.on(g) == "pocket" else 0) + 3 * g._up("bag")
 
 
 # сколько мест занято: каждое оружие и каждая стопка еды. Ячейка «Еда» отдельно

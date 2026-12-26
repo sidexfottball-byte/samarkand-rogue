@@ -26,21 +26,46 @@ func build(g) -> Dictionary:
 # длинный ход под городом: куски считаются разом на всех ядрах, иначе вход туда замирает на секунду
 const WIDE := 90
 const PART := 24
-func _wide(lvl, from: Dictionary) -> Image:
+static var ready := {}      # уже посчитанные длинные карты: огни те же — свет тот же
+static var soon := {}       # считаются заранее, пока вагонетка едет
+
+
+static func _id(lvl, from: Dictionary) -> int:
+	var tall: Array = [] if lvl.kind == "vault" else from["props"].map(func(p): return [p["name"], p["pos"], p.get("gone", false)])
+	return hash([lvl.grid, from["torches"], from["lamps"], tall])
+
+
+# начать считать свет длинной карты в стороне
+static func start(lvl, from: Dictionary) -> int:
+	var id := _id(lvl, from)
+	if ready.has(id) or soon.has(id):
+		return id
 	var n := ceili(lvl.W / float(PART))
 	var out := []
 	out.resize(n)
+	var me: Script = load("res://lightmap.gd")
 	var one := func(k: int) -> void:
 		var box := Rect2i(k * PART, 0, mini(PART, lvl.W - k * PART), lvl.H)
 		var near := {"torches": from["torches"], "fronts": from["fronts"], "props": from["props"],
 			"lamps": from["lamps"].filter(func(q): return q.x > (box.position.x - 10) * 48.0 and q.x < (box.end.x + 10) * 48.0)}
-		out[k] = get_script().new().region(lvl, box, near, 10)
-	var id := WorkerThreadPool.add_group_task(one, n, -1, true)
-	WorkerThreadPool.wait_for_group_task_completion(id)
-	var im := Image.create(int(lvl.W * 48.0 / CELL), int(lvl.H * 48.0 / CELL), false, Image.FORMAT_RGBA8)
-	for k in n:
-		im.blit_rect(out[k], Rect2i(Vector2i.ZERO, out[k].get_size()), Vector2i(int(k * PART * 48.0 / CELL), 0))
-	return im
+		out[k] = me.new().region(lvl, box, near, 10)
+	soon[id] = {"group": WorkerThreadPool.add_group_task(one, n, -1, true), "out": out, "size": Vector2i(lvl.W, lvl.H), "lvl": lvl}
+	return id
+
+
+func _wide(lvl, from: Dictionary) -> Image:
+	var id := start(lvl, from)
+	for k in soon.keys():      # начатое доводим до конца, чтобы задачи не висели
+		var q: Dictionary = soon[k]
+		WorkerThreadPool.wait_for_group_task_completion(q["group"])
+		var im := Image.create(int(q["size"].x * 48.0 / CELL), int(q["size"].y * 48.0 / CELL), false, Image.FORMAT_RGBA8)
+		for i in q["out"].size():
+			im.blit_rect(q["out"][i], Rect2i(Vector2i.ZERO, q["out"][i].get_size()), Vector2i(int(i * PART * 48.0 / CELL), 0))
+		ready[k] = im
+		soon.erase(k)
+	while ready.size() > 12:
+		ready.erase(ready.keys()[0 if ready.keys()[0] != id else 1])
+	return ready[id]
 
 
 # свет куска карты; вокруг берётся запас, чтобы огни соседей не обрывались на границе
