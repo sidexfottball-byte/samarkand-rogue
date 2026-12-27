@@ -228,7 +228,45 @@ TILT = {"cling": .42}                                                          #
 FRAMES.update({"kneel": 8, "fade": 12, "tight": 12, "teeter": 8})                                       # по канату: идёт, раскинув руки, и ловит равновесие
 FRAMES.update({"sit": 8, "balance": 12, "fly": 8, "pour": 8, "look": 4, "wallrun_l": 12, "wallrun_r": 12})      # дервиш, канатоходец, змей, водонос, зевака
 ARCHER = ("drawbow", (13, [S0, K(.3, (3, 11, -1), (-3, 11, -1), -.3, .05, 0, -2, (4, 0), (-4, 0)), K(.6, (4, 13, 0), (-7, 1, -1), .8, .0, 0, -2.5, (5, 0), (-5, 0)), K(.75, (4, 13, 0), (-9, -2, -1), .8, .0, 0, -2.5, (5, 0), (-5, 0)), S1]))      # лучник стражи тянет по-прежнему (people.py)
-EXTRA = HUSH + ("hauled", "hush_held", "hush_limp", "stroll", "sit", "balance", "fly", "pour", "look") + tuple(RIDE) + tuple(ACRO) + tuple(BLOWS)                    # вору и страже не нужны
+EXTRA = HUSH + ("trudge", "unload", "weep", "sniff", "laugh", "gloat", "veil", "hauled", "hush_held", "hush_limp", "stroll", "sit", "balance", "fly", "pour", "look") + tuple(RIDE) + tuple(ACRO) + tuple(BLOWS)                    # вору и страже не нужны
+
+# Сценки (stage.gd): Али с мешком плачет, меняла хохочет и гладит гирю, вор натягивает платок. Мешок и гирю рисует people.py по полям sack и weight.
+DRAMA = {"trudge": 24, "unload": 12, "weep": 24, "sniff": 24, "laugh": 20, "gloat": 24, "veil": 12}
+FRAMES.update(DRAMA)
+BACK, FLOOR = (3.0, -8.4, 22.0, 0.0), (11.5, 4.0, 5.2, 1.0)      # мешок на спине и на земле: вправо, вперёд, вверх от земли, осел ли
+
+def drama(p, name, f):
+    n = DRAMA[name]; a = 2 * pi * f / n; t = f / (n - 1); s, c = sin(a), cos(a)
+    if name == "trudge":                      # еле бредёт, мешок на плече, свободная рука трёт глаза
+        foot = lambda q, side: (side * 3.8, 6.4 * cos(q), 2.4 * max(0.0, -sin(q)) ** 1.2, .35 * max(0.0, -sin(q - .6)))
+        k = ease((sin(a - .4) + .35) / .7)
+        p.update(foot_r=foot(a, 1), foot_l=foot(a + pi, -1), pz=-2.6 + .9 * abs(s), lean=.30 + .03 * cos(2 * a), nod=.16 + .05 * cos(2 * a), twist=.10 * c, hips=-.08 * c, roll=.05 * s, drift=.5 + .3 * sin(2 * a), sway=.4 * sin(2 * a), wave=2 * a, blink=k > .5, tear=(f / 12.0) % 1.0,
+            hand_r=(5.6, 3.4, 3.2), hand_l=tuple(mix(x, y, k) for x, y in zip((-8.4, 2.5 + 2 * c, -10.0), (-3.6, 9.6, 6.0))), sack=(BACK[0], BACK[1], BACK[2] + .8 * sin(2 * a + .8), 0.0))
+    if name == "unload":                      # спустил мешок на землю, тот осел
+        k = ease(t / .7); q = ease((t - .55) / .45); drop = 3.0 * sin(pi * min(1, t / .8))
+        p.update(pz=-1.4 - 3.4 * sin(pi * t), lean=.30 + .22 * sin(pi * t) - .12 * q, nod=.16 + .02 * t, twist=-.35 * sin(pi * t), drift=.6 * sin(pi * t), tear=.2 + .6 * t, blink=t > .6,
+            hand_r=keys(t, [(0, (5.6, 3.4, 3.2)), (.35, (12, 2, 2)), (.72, (10.5, 6, -9)), (1, (3.4, 9.4, 6.2))]), hand_l=keys(t, [(0, (-8.4, 2.5, -10)), (.6, (-7, 6, -6)), (1, (-3.4, 9.4, 6.2))]),
+            sack=(mix(BACK[0], FLOOR[0], k), mix(BACK[1], FLOOR[1], k), mix(BACK[2], FLOOR[2], k) + drop, q))
+    if name == "weep":                        # трёт глаза кулаками, плечи вздрагивают
+        sob = max(0.0, sin(3 * a)) ** 2
+        p.update(pz=-1.4 + 1.3 * sob, lean=.18 - .05 * sob, nod=.18 - .10 * sob, roll=.04 * s, px=.5 * s, drift=.3 * s, sway=.3 * s, tear=(f / 12.0) % 1.0, blink=True,
+            hand_r=(3.4 + .8 * sin(4 * a), 9.4, 6.0 + .9 * sob), hand_l=(-3.4 + .8 * sin(4 * a + 1), 9.4, 6.0 + .9 * sob), sack=FLOOR)
+    if name == "sniff":                       # поднял голову, утёр нос рукавом, на щеках мокро
+        k = sin(pi * ease(t)); q = ease(t / .4) * (1 - ease((t - .8) / .2))
+        p.update(pz=-1.0 + .4 * k, lean=.12, nod=.18 - .30 * q, look=-.12 * q, tear=(f / 24.0) % 1.0, blink=f in (0, 1, 2, 22, 23), sway=.3 * s,
+            hand_r=keys(t, [(0, (3.4, 9.4, 6.0)), (.2, (0.5, 10, 3.6)), (.42, (6.5, 9, 3.2)), (.7, (8.6, 3, -10)), (1, (8.6, 3, -10))]), hand_l=keys(t, [(0, (-3.4, 9.4, 6.0)), (.3, (-8.6, 3, -10.4)), (1, (-8.6, 3, -10.4))]), sack=FLOOR)
+    if name == "laugh":                       # руки на животе, голова назад, живот трясётся
+        h = abs(sin(2.5 * a)); 
+        p.update(pz=-.6 + 1.5 * h, lean=-.16 - .07 * h, nod=-.16 - .16 * h, roll=.05 * s, twist=.06 * s, drift=.9 * h, sway=.7 * h, blink=True, gape=1 + (h > .45),
+            hand_r=(4.4, 8.6, -7.2 + 1.2 * h), hand_l=(-6.0, 9.6, -4.4 + 1.0 * h), weight=True, foot_r=(4.8, 1.0, 0, 0), foot_l=(-4.8, -.4, 0, 0))
+    if name == "gloat":                       # гирю держит на ладони и гладит, как кошку
+        p.update(pz=-.8 + .4 * s, lean=.06 + .02 * s, nod=.16 + .03 * s, look=.14, twist=.05 * s, drift=.2 * s, sway=.3 * s, smirk=True, blink=f in (15, 16, 17),
+            hand_l=(-4.6, 10.2, -4.2 + .3 * s), hand_r=(-1.6 + 3.4 * c, 11.0 + .6 * s, 2.2 + 1.6 * s), weight=True, foot_r=(4.6, 1.0, 0, 0), foot_l=(-4.6, -.4, 0, 0))
+    if name == "veil":                        # взялся за шарф у шеи и поднял его на лицо
+        q = ease((t - .30) / .35)
+        p.update(pz=-.8 - .6 * sin(pi * t), lean=.05 + .10 * sin(pi * t), nod=.16 * sin(pi * min(1, t * 1.4)), blink=f in (5, 6), drift=.6 * sin(pi * t), sway=.8 * sin(pi * t),
+            hand_r=keys(t, [(0, R0), (.3, (3.4, 8.8, -.6)), (.62, (4.2, 9.2, 5.2)), (.78, (6.4, 7.4, 4.6)), (1, R0)]), hand_l=keys(t, [(0, L0), (.3, (-3.4, 8.8, -.6)), (.62, (-4.2, 9.2, 5.2)), (.78, (-6.4, 7.4, 4.6)), (1, L0)]))
+    return p
 
 def leap(p, name, f):
     n, axis, table = LEAPS[name]; t = f / (n - 1); v = keys(t, table)
@@ -277,6 +315,7 @@ def pose(name, f):
         p["hand_r"], p["hand_l"] = (near, far) if side > 0 else (far, near)
         return p
     p = base(); n = FRAMES[name]; a = 2 * pi * f / n
+    if name in DRAMA: return drama(p, name, f)
     if name in LEAPS: return leap(p, name, f)
     if name in ACTS: return act(p, name, f)
     s = sin(a)

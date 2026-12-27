@@ -37,6 +37,9 @@ KIT = {
 KIT["shirt"] = dict(cloth="plain", long=19)
 KIT["father"] = dict(cloth="brocade", long=27, stout=-1, beard=8, old=True, stoop=.06, tail=True, iris="3f8f7c")      # Даниял, отец вора: выцветшая парча, седой, глаза как у сына
 KIT["bather"] = dict(cloth="bare", long=17); KIT["bather2"] = dict(cloth="bare", long=17, stout=1, beard=6, old=True)
+# люди сценок (stage.gd): Али в заштопанной безрукавке и с мешком, меняла с фальшивой гирей
+STYLES["ali"] = dict(STYLES["boy"], robe=rgb("4f8a8c"), trim=rgb("d8c49a"), sash=rgb("a8643a"), hatc=rgb("5a3a5e"), pants=rgb("7a6248"), boots=rgb("6a4628")); KIT["ali"] = dict(KIT["boy"], cloth="mended")
+STYLES["abdulla"] = STYLES["changer"]; KIT["abdulla"] = KIT["changer"]
 # какие движения кому снимать
 FOLK = "breathe stride dash hurt die alert steal doze sip point beckon play slash stab eat".split()
 GAZERS = ("citizen", "citizen2", "citizen_w", "elder")              # стоят в толпе у каната и смотрят вверх
@@ -47,6 +50,7 @@ moves.ACTS[moves.ARCHER[0]] = moves.ARCHER[1]
 MOVES = {w: FOLK for w in KIT} | {w: FIGHT for w in ("captain", "shield", "watch", "bandit")} | {"archer": FIGHT + ["drawbow"], "dervish": FOLK + ["sit"], "saqqo": FOLK + ["pour"], "dorboz": FOLK + ["balance"], "boy": FOLK + ["fly", "look"], "girl": FOLK + ["fly", "look"], "citizen2": FOLK + "prowl crouch pick search warm yawn".split(),
     "guard": None}                    # форму стражника надевает вор: ей нужны все движения
 MOVES["bather"] = MOVES["bather2"] = ["breathe", "sip"]; MOVES["shirt"] = ["breathe", "die", "hauled"]; MOVES["father"] = ["breathe", "kneel", "fade"]
+MOVES["ali"] = ["breathe", "trudge", "unload", "weep", "sniff"]; MOVES["abdulla"] = ["laugh", "gloat"]
 for w in GAZERS: MOVES[w] = MOVES[w] + ["look"]
 
 def tone(c, k):
@@ -75,6 +79,7 @@ def cloth(kind, st, i, j, front):
         x, y = (int(i) + 48 + 3 * ((int(j) // 6) % 2)) // 7, int(j) // 6
         if (int(i) + 48 + 3 * (y % 2)) % 7 == 0 or int(j) % 6 == 0: return tone(robe, -.3) if (int(i) + int(j)) % 2 else rgb("e0d2ac")
         return [robe, rgb("6f8a72"), rgb("a8583c"), rgb("c2a468"), rgb("56708a"), tone(robe, .15), rgb("8a4a58")][(x * 5 + y * 3) % 7]
+    if kind == "mended" and 5 < j < 10 and 4 < i < 11: return rgb("e0d2ac") if i in (5, 10) and int(j) % 2 else rgb("b06a4a")      # заплатка
     if kind == "leather" and int(i - j + 60) % 7 == 0: return tone(robe, -.22)
     return robe
 
@@ -182,6 +187,8 @@ def build(p, who):
         c = grip + v3(0, -1.6, 1.8) if p["splay"] else at(-1.2, 6.8, 1.0)
         m.tube([c + v3(0, 0, -1.6), c, c + v3(0, 0, 1.6), c + v3(0, 0, 1.5)], [1.4, 3.4, 4.0, 2.9], np.array([rgb("8a5a34"), rgb("a06c3e"), rgb("d8a860"), rgb("3a2418")]), GEAR, cap=False, n=12)
         if p["splay"]: m.ball(c + v3(0, 0, .7), (2.8, 2.8, .7), rgb("e8b84a"), GEAR, n=7)
+    if p.get("sack"): grain_sack(m, p["sack"], grip if p["sack"][3] < .3 else None)
+    if p.get("weight"): iron_weight(m, at(p["hand_l"][0], p["hand_l"][1] + .6, 11.6 + p["hand_l"][2]))
     # --- голова
     neck = at(0, 0.3, 11.6); Rk = rz(p["look"]) @ rx(p["nod"]) @ rx(p["lean"] * 0.35)
     head = neck + rx(p["lean"] * 0.7) @ v3(0, -0.8, 11.0); jaw = 1.03 if stout > 0 else (.96 if woman else 1.0)
@@ -209,7 +216,7 @@ def build(p, who):
         for s in (1, -1):
             m.tube([hp(s * 8.2, -1, -4), hp(s * 9.2, .5 + sway, -10), hp(s * 8.6, .5 + sway * 2, -16)], [1.9, 1.6, 1.2], hair * 1.3, TAIL, n=8); m.ball(hp(s * 8.6, .5 + sway * 2, -16.6), (1.5, 1.5, 1.2), trim, TAIL, n=6)
     eyes = [(hp(s * 4.1, 7.0, -0.8), Rk @ unit(v3(-s * 0.55, -1, 0))) for s in (1, -1)]
-    face = {"eyes": eyes, "nose": (hp(0, 9.3, -2.4), Rk @ v3(0, -1, 0)), "mouth": (hp(0, 7.8, -6.2 if not st["mustache"] else -7.4), Rk @ v3(0, -1, 0)), "blink": p["blink"],
+    face = {"eyes": eyes, "tear": p.get("tear"), "gape": p.get("gape"), "smirk": p.get("smirk"), "nose": (hp(0, 9.3, -2.4), Rk @ v3(0, -1, 0)), "mouth": (hp(0, 7.8, -6.2 if not st["mustache"] else -7.4), Rk @ v3(0, -1, 0)), "blink": p["blink"],
         "iris": rgb(kit.get("iris", "6a4326")), "brow": hair2 if kit.get("old") else hair, "mood": kit.get("mood", 0), "lash": woman, "lips": None if kit.get("mask") else (rgb("c0404a") if woman else rgb("9a463c"))}
     if mine:
         face.pop("iris"); face.pop("brow"); face["mood"] = 0
@@ -229,6 +236,24 @@ def build(p, who):
         for k in ("nose", "mouth"): face[k] = (grow(face[k][0]), face[k][1])
         face["eyes"] = [(grow(q), e) for q, e in face["eyes"]]
     return mesh, grip, face
+
+
+def grain_sack(m, q, hand):
+    """мешок Али: насыпан едва до половины, верх пустой и висит"""
+    x, f, z, sag = q; c = v3(-x, -f, z); jute, dark = rgb("d2b078"), rgb("9a7444"); N = 28; a = np.linspace(0, 2 * pi, N, endpoint=False)
+    wide = 6.6 + 1.0 * sag; rows = [(-5.6, .5), (-5.2, .82), (-3.4, 1.0), (-1.0, .98), (1.4 - .8 * sag, .80), (3.4 - 1.6 * sag, .56), (5.2 - 2.4 * sag, .40), (6.4 - 2.8 * sag, .26)]
+    lean = v3(-1.4 * sag, 0, 0); P = np.array([[c + v3(wide * r * sin(u) * (1 + .05 * cos(5 * u)), wide * r * .86 * cos(u), h) + lean * max(0, h) * .4 for u in a] for h, r in rows])
+    m.grid(P, np.array([[tone(jute, -.24 if cos(6 * u + h) < -.6 else (.10 if (i + j // 2) % 2 else -.02)) for j, u in enumerate(a)] for i, (h, r) in enumerate(rows)]), POUCH)
+    top = c + v3(0, 0, rows[-1][0]) + lean * 1.6
+    m.tube([top - v3(0, 0, 1.0), top, top + v3(0, 0, 2.2)], [2.0, 1.2, 2.9], np.array([jute, dark, tone(jute, .12)]), POUCH, n=10)
+    if hand is not None: m.tube([top + v3(0, 0, 1.4), top * .5 + hand * .5 + v3(0, 0, 1.2), hand], [2.0, 1.4, 1.3], np.array([jute, jute, dark]), POUCH, n=8)
+
+def iron_weight(m, c):
+    """гиря: чугунный колокольчик с латунным кольцом"""
+    iron, brass = rgb("5a6478"), rgb("f2c04c")
+    m.tube([c + v3(0, 0, -.6), c + v3(0, 0, .8), c + v3(0, 0, 3.2), c + v3(0, 0, 5.0)], [3.2, 3.6, 2.9, 1.7], np.array([tone(iron, -.2), iron, iron, tone(iron, .2)]), GEAR, n=14)
+    m.tube([c + v3(3.65 * sin(u), 3.65 * cos(u), 1.0) for u in np.linspace(0, 2 * pi, 19)], [.6] * 19, brass, GEAR, cap=False, n=6)
+    m.tube([c + v3(1.9 * sin(u), 0, 7.0 + 1.9 * cos(u)) for u in np.linspace(0, 2 * pi, 15)], [.75] * 15, brass, GEAR, cap=False, n=6)
 
 
 def sack(m, hp, Rk, sway):

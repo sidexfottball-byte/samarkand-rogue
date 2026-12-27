@@ -1145,6 +1145,9 @@ func _ready() -> void:
 				hero.coins = 0
 			elif parts[0] == "night":
 				night.demo(self, hero.coins)
+			elif parts[0] == "stage":
+				hero.coins = 0
+				Stage.start(self, parts[1])
 			elif parts[0] == "fx":
 				load("res://tools/fx_demo.gd").start(self, parts[1], parts[2] if parts.size() > 2 else "")
 			elif parts[0] == "depths":
@@ -3307,7 +3310,10 @@ func _process(delta: float) -> void:
 		dt = Glory.time(self, dt)
 		var frozen := minf(hit_pause,dt)
 		hit_pause -= frozen
-		_update_play(maxf(0.00001,dt-frozen))
+		if Stage.on.is_empty():
+			_update_play(maxf(0.00001,dt-frozen))
+		else:
+			Stage.tick(self, dt)
 	else:
 		hero.t += dt
 		if hero.dead:
@@ -3823,6 +3829,9 @@ func _update_cam(dt: float) -> void:
 		cam_view = cam
 		for n: Node2D in [world, world_top, floor_layer, puddles.node]:
 			n.scale = Vector2.ONE
+		return
+	if not Stage.on.is_empty():
+		Stage.camera(self)
 		return
 	var focus: Vector2 = Acro.eye(hero)
 	if p2 != null and not hero.dead and not _p2_afk():
@@ -4872,6 +4881,7 @@ func _kill_enemy(e: Enemy, silent: bool) -> void:
 
 const Taken := preload("res://taken.gd")           # одежда с тел
 const Hush := preload("res://hush.gd")
+const Stage := preload("res://stage.gd")           # сюжетные сценки прямо в городе
 const Mourn := preload("res://mourn.gd")           # что бывает, если убил торговца
 const Witness := preload("res://witness.gd")
 
@@ -6829,7 +6839,7 @@ func _draw_world() -> void:
 	NewArms.draw_floor(self, c)
 	# конусы зрения
 	for e: Enemy in enemies:
-		if school.trial:
+		if school.trial or not Stage.on.is_empty():
 			break
 		if not e.dead and e.stun <= 0.0 and _in_view(e.pos, 500.0) and e.type != "citizen" and not e.straw and not e.job.has("brain"):
 			if e.type == "merchant" and e.state != "watch":
@@ -6878,10 +6888,13 @@ func _draw_world() -> void:
 		if _in_view(p["pos"], 380.0 if p.has("big") else 160.0):
 			ents.append([p["pos"].y if not p.get("flat", false) else -INF, "prop", p])      # узор на полу всегда под ногами
 	for e: Enemy in enemies:
-		if _in_view(e.pos, 160.0):
+		if _in_view(e.pos, 160.0) and (Stage.on.is_empty() or not Stage.hidden(e)):
 			ents.append([e.pos.y - (40.0 if e.dead else 0.0), "enemy", e])
-	ents.append([hero.pos.y, "hero", hero])
-	folk.ents(ents)
+	if Stage.on.is_empty():
+		ents.append([hero.pos.y, "hero", hero])
+		folk.ents(ents)
+	else:
+		Stage.ents(self, ents)
 	if lvl.key == "school":
 		school.ents(ents)
 	for ry: float in air.rows:
@@ -6910,6 +6923,8 @@ func _draw_world() -> void:
 					_draw_boss_tag(it[2])
 				if mode == "play" and _can_takedown(it[2]):
 					world.draw_circle(it[2].pos + Vector2(0, -104), 4.0, Color("7ee0ff"))   # можно убрать тихо
+			"stage":
+				Stage.draw(self, it[2])
 			"mate":
 				Mate.draw(self)
 			"cotton":
@@ -6937,6 +6952,8 @@ func _draw_world() -> void:
 					net.life.draw(self, it[2])
 				else:
 					net.draw_ghost(self)
+	if not Stage.on.is_empty():
+		price_tags.clear()
 	# ценники поверх вещей: мешок или кувшин впереди их не закроет
 	for tag: Array in price_tags:
 		var tw: float = ThemeDB.fallback_font.get_string_size(tag[1], HORIZONTAL_ALIGNMENT_LEFT, -1, 12).x + 12.0
@@ -6946,7 +6963,7 @@ func _draw_world() -> void:
 	folk.draw_air(c)
 	for mark in scars:
 		if mark.axis!=Vector2.ZERO: _bolt(mark.pos,mark.axis)
-	if not houses.on:
+	if not houses.on and Stage.on.is_empty():      # в сценке лучи не должны выбеливать лица
 		air.sky_pass(self,c)
 	_draw_fx(c)
 	# снаряды
@@ -6963,6 +6980,9 @@ var hint_tg := {}
 func _draw_marks() -> void:
 	var c := world_top
 	if mode in ["title", "name", "settings", "diff", "lair"]:
+		return
+	if not Stage.on.is_empty():
+		Stage.draw_top(self)
 		return
 	_draw_strikes()
 	runes.draw_over(self, c)
@@ -7964,6 +7984,9 @@ func draw_vitals(c: CanvasItem, first_heart: Vector2) -> void:
 
 
 func draw_hud(c: CanvasItem) -> void:
+	if not Stage.on.is_empty():
+		Stage.draw_hud(self, c)
+		return
 	Needs.screen(self)
 	Pain.screen(self)
 	if mode == "play" and streets.place == "street":

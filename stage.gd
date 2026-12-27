@@ -1,0 +1,448 @@
+extends RefCounted
+# Сюжетные сценки прямо в городе: играют те же люди, что ходят по улицам, движения сняты тем же способом (tools/blender/moves.py, drama).
+#   start(g, "bazaar") — запустить; пока on не пусто, город стоит, вора ведёт сценка.
+#   E — дальше, Пробел — пропустить всю сценку. Посмотреть: --district=city:bazaar --day --demo=stage:bazaar
+# Масштаб только 4/3, 2 и 8/3: тогда точка рисунка ложится ровно в 2, 3 и 4 точки экрана.
+const TS := 48.0
+const Pix := preload("res://pix.gd")
+const Portrait := preload("res://portrait.gd")
+const NEAR := 2.0
+const CLOSE := 8.0 / 3.0
+const WIDE := 4.0 / 3.0
+const BAR := 46.0
+
+static var on := {}
+
+
+# ---------- сценарии ----------
+# шаг: [что, …]. wait сек | cam место масштаб сек | go кто куда [скорость] | act кто движение кадров/с [один раз] | face кто угол | say кто строка настроение | end
+const PLAYS := {
+	"bazaar": {
+		"cast": {
+			"abdulla": ["abdulla", Vector2(35.45, 27.95), PI / 2, "gloat", 12.0],
+			"ali": ["ali", Vector2(33.9, 28.75), PI, "trudge", 0.0],
+			"hero": ["", Vector2(28.15, 32.35), -0.9, "breathe", 5.0],
+			"m1": ["citizen", Vector2(27.1, 32.0), -0.5, "breathe", 5.0],
+			"m2": ["citizen_w", Vector2(29.3, 32.75), -1.2, "breathe", 5.4],
+			"m3": ["elder", Vector2(26.6, 32.9), -0.6, "breathe", 4.4],
+			"c1": ["citizen2", Vector2(37.35, 28.75), -2.7, "breathe", 5.0],
+			"c2": ["citizen_w", Vector2(38.35, 28.3), PI, "breathe", 4.6],
+			"p1": ["citizen", Vector2(39.5, 30.3), PI, "stride", 0.0],
+			"p2": ["cook", Vector2(25.5, 28.2), 0.0, "stride", 0.0],
+		},
+		"clear": Rect2(23.0, 25.6, 16.2, 8.0),
+		"script": [
+			["cam", Vector2(34.4, 28.6), WIDE, 0.0],
+			["go", "p1", Vector2(20.0, 29.6), 66.0], ["go", "p2", Vector2(33.6, 25.4), 58.0],
+			["wait", 0.9],
+			["go", "ali", Vector2(30.6, 29.7), 34.0],
+			["cam", Vector2(32.4, 28.7), NEAR, 3.0],
+			["wait", 1.2], ["face", "c1", 2.7], ["wait", 1.6],
+			["cam", Vector2(30.7, 29.2), CLOSE, 2.8],
+			["until", "ali"],
+			["face", "ali", 1.1], ["act", "ali", "unload", 13.0, true], ["wait", 0.95],
+			["act", "ali", "weep", 15.0], ["wait", 2.3],
+			["act", "ali", "sniff", 13.0, true], ["wait", 0.9],
+			["say", "ali", "Я же заплатил за полный мешок… А тут и половины нет!", "sad"],
+			["act", "ali", "weep", 15.0], ["wait", 0.5],
+			["cam", Vector2(35.45, 27.5), CLOSE, 1.6], ["wait", 1.9],
+			["glint", "abdulla"], ["wait", 1.0],
+			["act", "abdulla", "laugh", 17.0], ["haha", "abdulla", 6], ["wait", 1.0],
+			["say", "abdulla", "Весы не врут, малыш! Мала ладошка, мал и мешок. Ха-ха-ха!", "glad"],
+			["cam", Vector2(29.0, 30.7), NEAR, 1.8], ["wait", 1.0],
+			["act", "abdulla", "gloat", 12.0], ["wait", 1.1],
+			["step", "hero", Vector2(28.35, 31.5), 46.0], ["until", "hero"], ["face", "hero", 0.1], ["wait", 0.5],
+			["say", "hero", "Сейчас взвесим по-честному.", "angry"],
+			["face", "hero", 0.9], ["cam", Vector2(28.7, 30.9), CLOSE, 1.1],
+			["act", "hero", "veil", 11.0, true], ["veil", 0.62], ["wait", 1.5],
+			["face", "hero", 0.15], ["wait", 0.9],
+			["go", "hero", Vector2(33.0, 30.2), 120.0], ["wait", 1.2],
+			["end"],
+		],
+	},
+}
+const NAMES := {"ali": "Али", "abdulla": "Меняла Абдулла-бай", "hero": "Вор"}
+
+
+static func start(g, id: String) -> void:
+	var play: Dictionary = PLAYS[id]
+	var off: Vector2 = g.town.cell_off(id) if g.town != null else Vector2.ZERO
+	var men := {}
+	for k in play["cast"]:
+		var q: Array = play["cast"][k]
+		men[k] = {"style": q[0], "pos": (q[1] + off) * TS, "face": q[2], "anim": q[3], "fps": q[4], "t": absf(hash(k) % 7) if q[3] == "breathe" else 0.0, "gait": 0.0, "to": null, "once": false, "speed": 0.0}
+	var clear: Rect2 = play["clear"]
+	on = {"id": id, "men": men, "off": off, "i": 0, "wait": 0.0, "t": 0.0, "line": {}, "fx": [], "until": "", "zoom": WIDE, "at": Vector2.ZERO, "cut": {}, "out": 0.0, "veiled": g.Mask.on, "veil_at": -1.0,
+		"clear": Rect2((clear.position + off) * TS, clear.size * TS)}
+	g.hero.moving = false
+	_run(g)
+
+
+# ---------- ход ----------
+
+static func _run(g) -> void:
+	var script: Array = PLAYS[on["id"]]["script"]
+	while on["i"] < script.size() and on["wait"] <= 0.0 and on["line"].is_empty() and on["until"] == "":
+		var s: Array = script[on["i"]]
+		on["i"] += 1
+		var m: Dictionary = on["men"].get(s[1], {}) if s.size() > 1 and s[1] is String else {}
+		match s[0]:
+			"wait": on["wait"] = s[1]
+			"cam":
+				var to: Vector2 = (s[1] + on["off"]) * TS
+				on["cut"] = {"a": on["at"] if s[3] > 0.0 else to, "b": to, "za": on["zoom"] if s[3] > 0.0 else s[2], "zb": s[2], "t": 0.0, "len": s[3]}
+			"go", "step":
+				m["to"] = (s[2] + on["off"]) * TS
+				m["speed"] = s[3]
+			"until": on["until"] = s[1]
+			"face": m["turn"] = s[2]
+			"act":
+				m["anim"] = s[2]
+				m["fps"] = s[3]
+				m["once"] = s.size() > 4
+				m["t"] = 0.0
+			"say": on["line"] = {"who": s[1], "text": s[2], "mood": s[3], "t": 0.0, "bye": -1.0}
+			"glint": on["fx"].append({"k": "glint", "who": s[1], "t": 0.0})
+			"haha":
+				for n in s[2]:
+					on["fx"].append({"k": "ha", "who": s[1], "t": -0.34 * n, "n": n})
+			"veil": on["veil_at"] = s[1]
+			"end": on["out"] = 0.001
+
+
+static func count(style: String, anim: String) -> int:
+	var hand: Dictionary = Pix.Hero3D.Grips.HAND if style.begins_with("hero") else Pix.Hero3D.Crowd.HAND.get(style, {})
+	if not hand.has(anim):
+		return 16
+	return (hand[anim]["down"] as Array).size() if style.begins_with("hero") else (hand[anim] as PackedByteArray).size() / 10
+
+
+static func tick(g, dt: float) -> void:
+	on["t"] += dt
+	on["wait"] -= dt
+	if on["veil_at"] > 0.0:
+		on["veil_at"] -= dt
+		if on["veil_at"] <= 0.0:
+			on["veiled"] = true
+			g._sfx("rustle", null, -2.0)
+	for k in on["men"]:
+		_move(g, k, on["men"][k], dt)
+	if on["until"] != "" and on["men"][on["until"]]["to"] == null:
+		on["until"] = ""
+	var l: Dictionary = on["line"]
+	if not l.is_empty():
+		l["t"] += dt
+		var said: float = String(l["text"]).length() / 32.0 + 0.35
+		if l["bye"] >= 0.0:
+			l["bye"] += dt
+			if l["bye"] > 0.22:
+				on["line"] = {}
+		elif l["t"] > said + 1.5 or l["t"] > 0.3 and g.inp["interact"]:
+			if l["t"] < said:
+				l["t"] = said      # первое нажатие дописывает строку
+			else:
+				l["bye"] = 0.0
+	for f in on["fx"]:
+		f["t"] += dt
+	on["fx"] = on["fx"].filter(func(f): return f["t"] < 1.3)
+	var q: Dictionary = on["cut"]
+	if not q.is_empty():
+		q["t"] += dt
+		var u := 1.0 if q["len"] <= 0.0 else smoothstep(0.0, 1.0, clampf(q["t"] / q["len"], 0.0, 1.0))
+		on["at"] = (q["a"] as Vector2).lerp(q["b"], u)
+		on["zoom"] = lerpf(q["za"], q["zb"], u)
+	for e in g.enemies:      # соседи за прилавками дышат, но с места не сходят
+		e.t += dt
+		e.moving = false
+	g.air.update(g, dt)
+	g._update_fx(dt)
+	if g.inp["roll"] and on["t"] > 0.5 and on["out"] <= 0.0:
+		on["out"] = 0.001
+	if on["out"] > 0.0:
+		on["out"] += dt
+		if on["out"] > 0.9:
+			close(g)
+			return
+	_run(g)
+
+
+static func close(g) -> void:
+	var h: Dictionary = on["men"]["hero"]
+	g.hero.pos = g._slide(h["pos"], Vector2.ZERO, 12.0)
+	g.hero.face = h["face"]
+	g.Mask.on = on["veiled"]
+	on = {}
+	g.cam_f = g.hero.pos - Vector2(640, 380)
+	g.blink = 1.0
+
+
+static func _move(g, k: String, m: Dictionary, dt: float) -> void:
+	m["t"] += dt
+	if m.has("turn"):
+		m["face"] = rotate_toward(m["face"], m["turn"], 9.0 * dt)
+	if m["to"] == null:
+		return
+	var v: Vector2 = m["to"] - m["pos"]
+	var step: float = m["speed"] * dt
+	m.erase("turn")
+	m["face"] = rotate_toward(m["face"], v.angle(), 9.0 * dt)
+	var sad: bool = m["anim"] == "trudge"
+	if sad:      # шаг рваный: качнулся, подтянул ногу
+		step *= 0.75 + 0.5 * absf(sin(m["gait"] / 24.0 * TAU))
+	if v.length() <= step:
+		m["pos"] = m["to"]
+		m["to"] = null
+		if not sad:
+			m["anim"] = "breathe"
+			m["fps"] = 5.0
+		else:
+			m["anim"] = "unload"
+			m["fps"] = 0.0
+			m["t"] = 0.0
+		return
+	m["pos"] += v.normalized() * step
+	if not sad:
+		m["anim"] = "dash" if m["speed"] > 100.0 else "stride"
+	m["gait"] = fposmod(m["gait"] + step / (31.0 / 24.0 if sad else 5.0), 24.0 if sad else 12.0)
+	if k == "hero" and m["speed"] > 100.0 and randf() < dt * 8.0:
+		g.juice.dust(m["pos"], 1, Vector2.ZERO, 0.5)
+
+
+# ---------- камера ----------
+
+static func camera(g) -> void:
+	var z: float = on["zoom"]
+	var eye: Vector2 = on["at"]
+	var low := 0.0      # говорят: люди выше, чтобы окно их не закрыло
+	if not on["line"].is_empty():
+		var l: Dictionary = on["line"]
+		low = smoothstep(0.0, 0.35, l["t"]) * (1.0 - smoothstep(0.0, 0.22, l["bye"]) if l["bye"] >= 0.0 else 1.0)
+	on["low"] = lerpf(on.get("low", 0.0), low, 0.14)
+	eye.y += 52.0 * on["low"]
+	g.zoom = z
+	g.cam_view = ((eye - Vector2(640, 360) / z) * z).round() / z
+	g.cam = g.cam_view
+	g.cam_f = g.cam
+	g.world.position = -(g.cam_view * z).round()
+	for n: Node2D in [g.world, g.world_top, g.floor_layer, g.puddles.node]:
+		n.position = g.world.position
+		n.scale = Vector2(z, z)
+
+
+# ---------- рисунок ----------
+
+# кого из города оставить в кадре: торговцев и тех, кто далеко от сценки
+static func hidden(e) -> bool:
+	if e is Dictionary:
+		return false
+	return e.type != "merchant" or (on["clear"] as Rect2).has_point(e.pos) and e.style == "changer"
+
+
+static func ents(g, list: Array) -> void:
+	for k in on["men"]:
+		var m: Dictionary = on["men"][k]
+		if g._in_view(m["pos"], 160.0):
+			list.append([m["pos"].y, "stage", k])
+	list.append([(28.52 + on["off"].y) * TS, "stage", "table"])
+
+
+static func draw(g, k: String) -> void:
+	if k == "table":
+		_table(g, (Vector2(35.45, 28.52) + on["off"]) * TS)
+		return
+	var m: Dictionary = on["men"][k]
+	var style: String = m["style"]
+	if style == "":
+		var was: bool = g.Mask.on
+		g.Mask.on = on["veiled"]
+		style = g._hero_dress()
+		g.Mask.on = was
+	var n := count(style, m["anim"])
+	var f := int(m["t"] * m["fps"])
+	if m["to"] != null:
+		f = int(m["gait"])
+	elif m["once"]:
+		f = mini(f, n - 1)
+	elif n == 8 and m["anim"] == "breathe":
+		n = 16
+	Pix.shadow(g.world, m["pos"] + Vector2(0, -3), 17.0 if style == "ali" else 22.0, 0.5)
+	g._spr_rig(style, m["face"], m["anim"], f % maxi(1, n), m["pos"])
+
+
+# стол менялы: весы, мешочки с монетами, гири мал мала меньше
+static var _art: ImageTexture
+static func _table(g, p: Vector2) -> void:
+	if _art == null:
+		var im := Image.create(66, 40, false, Image.FORMAT_RGBA8)
+		var r := func(x: int, y: int, w: int, h: int, c: String): im.fill_rect(Rect2i(x, y, w, h), Color(c))
+		r.call(3, 16, 60, 23, "2a1420")
+		r.call(4, 17, 58, 6, "a8683a")
+		r.call(4, 17, 58, 1, "d99a58")
+		r.call(4, 22, 58, 1, "6e3c26")
+		r.call(4, 23, 58, 15, "8f2436")
+		for x in 58:      # складки и золотая кайма скатерти
+			if x % 9 == 4: r.call(4 + x, 24, 1, 11, "6a1828")
+			if x % 9 == 7: r.call(4 + x, 24, 1, 11, "b23a48")
+			if x % 4 < 2: r.call(4 + x, 36, 1, 1, "f2c851")
+		r.call(4, 34, 58, 1, "e0a83c")
+		for q in [[13, 28], [33, 28], [53, 28]]:      # узор
+			r.call(q[0] - 2, q[1], 5, 1, "f2c851")
+			r.call(q[0], q[1] - 2, 1, 5, "f2c851")
+			r.call(q[0], q[1], 1, 1, "2fb9a0")
+		for q in [[8, 5], [14, 3]]:      # столбики монет
+			for h in q[1]:
+				r.call(q[0], 17 - h * 2, 5, 2, "c8862a")
+				r.call(q[0], 17 - h * 2, 5, 1, "ffe08a")
+		for q in [[24, 5], [30, 4], [35, 3]]:      # честные гири остались на столе
+			r.call(q[0], 18 - q[1], q[1] - 1, q[1], "4a5266")
+			r.call(q[0], 18 - q[1], q[1] - 1, 1, "8a94a8")
+			r.call(q[0] + 1, 17 - q[1], maxi(1, q[1] - 3), 1, "e0a83c")
+		_art = ImageTexture.create_from_image(im)
+	var c: CanvasItem = g.world
+	Pix.shadow(c, p + Vector2(0, -2), 44.0, 0.45)
+	c.draw_texture_rect(_art, Rect2(p + Vector2(-49.5, -58.5), Vector2(99, 60)), false)
+	var t: float = on["t"]      # весы: левая чаша с зерном перевешена, чуть качаются
+	var tip := 4.5 + 1.5 * sin(t * 2.1)
+	var o := p + Vector2(27.0, -34.5)
+	var dot := func(x: float, y: float, w: float, h: float, col: String): c.draw_rect(Rect2((o + Vector2(x, y)).snapped(Vector2(1.5, 1.5)), Vector2(w, h)), Color(col))
+	dot.call(-7.5, -3, 18, 4.5, "2a1420")
+	dot.call(-6, -3, 15, 3, "e0a83c")
+	dot.call(0, -33, 4.5, 30, "8a5a1c")
+	dot.call(0, -33, 1.5, 30, "ffe08a")
+	for x in range(-13, 14):
+		var y := -31.5 + tip * x / 13.0
+		dot.call(x * 1.5 + 1.5, y, 1.5, 3, "e0a83c" if x % 3 else "ffe08a")
+	for side in [-1, 1]:
+		var x: float = side * 19.5 + 1.5
+		var y: float = -30.0 + tip * side
+		for h in 9:
+			dot.call(x - h * 0.75, y + h * 1.5, 1.5, 1.5, "c8862a")
+			dot.call(x + h * 0.75, y + h * 1.5, 1.5, 1.5, "c8862a")
+		dot.call(x - 9, y + 13.5, 19.5, 3, "2a1420")
+		dot.call(x - 7.5, y + 13.5, 16.5, 1.5, "ffd56a")
+		if side < 0:
+			dot.call(x - 4.5, y + 10.5, 10.5, 3, "e8c070")
+			dot.call(x - 1.5, y + 9, 4.5, 1.5, "f6dc9a")
+
+
+# поверх света: блик на гире и «ха»
+static func draw_top(g) -> void:
+	var c: CanvasItem = g.world_top
+	for f in on["fx"]:
+		if f["t"] < 0.0:
+			continue
+		var m: Dictionary = on["men"][f["who"]]
+		if f["k"] == "glint":
+			var u: float = clampf(f["t"] / 0.7, 0.0, 1.0)
+			var r := roundf(9.0 * sin(u * PI)) * 1.5
+			var p: Vector2 = m["pos"] + Vector2(-10.5, -46.5)
+			for v: Vector2 in [Vector2(1, 0), Vector2(0, 1)]:
+				c.draw_rect(Rect2(p - v * r - Vector2(0.75, 0.75), v * r * 2.0 + Vector2(1.5, 1.5)), Color(1, 0.95, 0.7, 0.95))
+			c.draw_rect(Rect2(p - Vector2(2.25, 2.25), Vector2(4.5, 4.5)), Color(1, 1, 1, sin(u * PI)))
+		else:
+			var u: float = f["t"] / 1.2
+			var side := -1.0 if int(f["n"]) % 2 else 1.0
+			var p: Vector2 = m["pos"] + Vector2(side * (26.0 + 16.0 * u) - 10.0, -66.0 - 34.0 * u)
+			g._ink(c, ThemeDB.fallback_font, p, "Ха!", HORIZONTAL_ALIGNMENT_LEFT, -1, 13, Color(1.0, 0.86, 0.5, 1.0 - smoothstep(0.6, 1.0, u)))
+
+
+# ---------- экран ----------
+
+static func draw_hud(g, c: CanvasItem) -> void:
+	var t: float = on["t"]
+	var out: float = on["out"]
+	var bar := BAR * smoothstep(0.0, 0.7, t)
+	c.draw_rect(Rect2(0, 0, 1280, bar), Color("120a10"))
+	c.draw_rect(Rect2(0, 720 - bar, 1280, bar), Color("120a10"))
+	if not on["line"].is_empty():
+		_window(g, c, on["line"])
+	var dark := maxf(1.0 - smoothstep(0.1, 0.9, t), smoothstep(0.0, 0.8, out))
+	if dark > 0.0:
+		c.draw_rect(Rect2(0, 0, 1280, 720), Color(0.03, 0.02, 0.04, dark))
+
+
+# окошко разговора: сюзане по краю, арка с портретом, буквы по одной
+static func _window(g, c: CanvasItem, l: Dictionary) -> void:
+	var u := clampf(l["t"] / 0.34, 0.0, 1.0)
+	var pop := 1.0 + 2.4 * pow(u - 1.0, 3) + 1.4 * pow(u - 1.0, 2)      # выпрыгивает и мягко садится
+	if l["bye"] >= 0.0:
+		pop = 1.0 - smoothstep(0.0, 0.2, l["bye"])
+	var box := Rect2(150, 476 + 260.0 * (1.0 - pop), 980, 196)
+	var f := ThemeDB.fallback_font
+	var right: bool = l["who"] == "hero"
+	var red := Color("b8322e")
+	c.draw_rect(Rect2(box.position + Vector2(4, 8), box.size), Color(0, 0, 0, 0.35))
+	c.draw_rect(box.grow(3), Color("2a1118"))
+	c.draw_rect(box, red)
+	c.draw_rect(box.grow(-10), Color("2a1118"))
+	c.draw_rect(box.grow(-12), Color("f6e6bd"))
+	c.draw_rect(Rect2(box.position + Vector2(12, box.size.y - 40), Vector2(box.size.x - 24, 28)), Color("ead09a"))
+	for x in range(int(box.position.x) + 24, int(box.end.x) - 24, 20):
+		c.draw_rect(Rect2(x, box.position.y + 18, 11, 3), Color("2f8a86"))
+		c.draw_rect(Rect2(x, box.end.y - 24, 11, 3), Color("2f8a86"))
+	for p: Vector2 in [box.position, Vector2(box.end.x, box.position.y), Vector2(box.position.x, box.end.y), box.end]:
+		c.draw_circle(p, 17, Color("2a1118"))
+		c.draw_circle(p, 14, Color("f6e6bd"))
+		for q in 8:
+			c.draw_circle(p + Vector2.from_angle(q * TAU / 8.0) * 8.0, 4.0, red)
+		c.draw_circle(p, 4, Color("2f8a86"))
+	# портрет
+	var face := smoothstep(0.08, 0.4, l["t"])
+	var sway := 2.0 * sin(l["t"] * 2.2)
+	var at := Vector2(870 if right else 164, box.position.y - 246 + 60.0 * (1.0 - face) + sway)
+	var arch := PackedVector2Array()
+	var uv := PackedVector2Array()
+	for q in 25:
+		var a := PI + PI * q / 24.0
+		arch.append(Vector2(128 + 128 * cos(a), 100 + 100 * sin(a)))
+	arch.append(Vector2(256, 256))
+	arch.append(Vector2(0, 256))
+	for v in arch:
+		uv.append(v / 256.0)
+	var rim := PackedVector2Array()
+	for v in arch:
+		rim.append(at + Vector2(128, 128) + (v - Vector2(128, 128)) * 1.055)
+	c.draw_colored_polygon(rim, Color(Color("2a1118"), face))
+	rim.clear()
+	for v in arch:
+		rim.append(at + Vector2(128, 128) + (v - Vector2(128, 128)) * 1.035)
+	c.draw_colored_polygon(rim, Color(Color("e6b84e"), face))
+	rim.clear()
+	for v in arch:
+		rim.append(at + v)
+	var who: String = {"ali": "ali", "abdulla": "changer"}.get(l["who"], g._portrait_who("Вор"))
+	var blink := fmod(on["t"] + 1.3, 3.1) < 0.13
+	c.draw_polygon(rim, PackedColorArray([Color(1, 1, 1, face)]), uv, Portrait.tex(who, l["mood"], blink))
+	if l["who"] == "ali":      # слеза ползёт по щеке
+		for q in 2:
+			var w := fmod(l["t"] * 0.55 + 0.5 * q, 1.0)
+			var p := at + Vector2(105 if q == 0 else 152, 126 + 34 * w)
+			c.draw_circle(p, 4.5, Color(0.62, 0.86, 1.0, 0.9 * face * (1.0 - smoothstep(0.8, 1.0, w))))
+			c.draw_colored_polygon(PackedVector2Array([p + Vector2(-3.5, -2), p + Vector2(3.5, -2), p + Vector2(0, -10)]), Color(0.62, 0.86, 1.0, 0.9 * face * (1.0 - smoothstep(0.8, 1.0, w))))
+			c.draw_circle(p + Vector2(-1.5, -1), 1.5, Color(1, 1, 1, face * (1.0 - smoothstep(0.8, 1.0, w))))
+	# имя
+	var nm: String = g.hero_name if l["who"] == "hero" and g.hero_name.strip_edges() != "" else NAMES[l["who"]]
+	var wide := f.get_string_size(nm, HORIZONTAL_ALIGNMENT_LEFT, -1, 24).x + 44.0
+	var tag := Rect2(850 - wide if right else 436, box.position.y - 30, wide, 42)
+	c.draw_rect(tag.grow(3), Color("2a1118"))
+	c.draw_rect(tag, Color("1f7672"))
+	c.draw_rect(tag.grow(-4), Color("e6b84e"), false, 1.5)
+	c.draw_string(f, tag.position + Vector2(22, 30), nm, HORIZONTAL_ALIGNMENT_LEFT, -1, 24, Color("fdf4d8"))
+	# слова
+	var n := int(maxf(0.0, l["t"] - 0.35) * 32.0)
+	var y := box.position.y + 62.0
+	var row := ""
+	var left := n
+	for word in String(l["text"]).split(" "):
+		var more := word if row == "" else row + " " + word
+		if f.get_string_size(more, HORIZONTAL_ALIGNMENT_LEFT, -1, 27).x > box.size.x - 90.0:
+			c.draw_string(f, Vector2(box.position.x + 44, y), row.left(maxi(0, left)), HORIZONTAL_ALIGNMENT_LEFT, -1, 27, Color("33191c"))
+			left -= row.length() + 1
+			y += 40.0
+			row = word
+		else:
+			row = more
+	c.draw_string(f, Vector2(box.position.x + 44, y), row.left(maxi(0, left)), HORIZONTAL_ALIGNMENT_LEFT, -1, 27, Color("33191c"))
+	if n > String(l["text"]).length():
+		var p := Vector2(box.end.x - 52, box.end.y - 30 + 3.0 * sin(on["t"] * 6.0))
+		c.draw_colored_polygon(PackedVector2Array([p + Vector2(-10, -6), p + Vector2(10, -6), p + Vector2(0, 7)]), red)

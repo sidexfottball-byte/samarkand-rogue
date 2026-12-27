@@ -143,6 +143,18 @@ def features(img, face, R, z, a, part):
             for j in range(-2, 2): put(x + i, y + j, body.INK)
         put(x + (-1 if look else (1 if p[0] < turn[0] * 9 else -1)), y, np.array([.95, .9, .82])); put(x + (-1 if look else (1 if p[0] < turn[0] * 9 else -1)), y - 1, np.array([.95, .9, .82]))
         put(x, y, face.get("iris", body.rgb("3f8f7c"))); put(x, y + 1, body.rgb("5cc0a4") if "iris" not in face else lit(face["iris"], .25)); put(x, y - 1, np.array([1, .96, .85]))
+    if face.get("tear") is not None:                                # слёзы: по капле на щеке, катятся вниз
+        for q, (p, d) in enumerate(face["eyes"]):
+            p, d = R @ p, R @ d
+            if d.dot(VIEW) < .12: continue
+            x, y = np.floor(spot(p)).astype(int); at = (face["tear"] + .5 * q) % 1.0; drop = int(1 + at * 5)
+            for i in range(1, drop + 1):
+                if 0 <= x < W and 0 <= y + i < H and part[y + i, x] == body.HEAD: put(x, y + i, np.array([.55, .80, .95]) if i < drop else np.array([.90, .98, 1.0]))
+    if face.get("gape") and turn.dot(VIEW) > .1:                    # хохочет во весь рот
+        x, y = np.floor(spot(R @ face["mouth"][0])).astype(int)
+        for i in range(-2 if not side else 0, 3):
+            for j in range(0, 1 + face["gape"]): put(x + i, y + j, np.array([.96, .92, .86]) if j == 0 and abs(i) < 2 else body.rgb("5a1c22"))
+        return
     if turn.dot(VIEW) > .1 and face.get("lips", True) is not None:
         x, y = np.floor(spot(R @ face["mouth"][0])).astype(int)
         # рот не красим по платку и рукам: под ртом всегда виден подбородок
