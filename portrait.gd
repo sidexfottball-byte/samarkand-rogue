@@ -28,6 +28,8 @@ const LOOK := {
 	"father": {"skin": Color("d6a27a"), "hair": Color("c4beb4"), "eye": Color("3f8f7c"), "robe": Color("a89a7a"), "trim": Color("a8843a"), "cloth": "brocade", "hat": "band", "cap": Color("3f7f7a"), "gem": Color("a8843a"), "beard": "full", "old": true, "field": Color("2a2038")},
 	"guard": {"skin": Color("d39a6c"), "hair": Color("2a1a12"), "eye": Color("5a3a22"), "robe": Color("b8392b"), "trim": Color("f2c230"), "cloth": "mail", "hat": "turban", "cap": Color("efe2c0"), "gem": Color("2ec4d6"), "beard": "mustache", "stern": true, "field": Color("2a3a4a")},
 	"ali": {"skin": Color("e6b288"), "hair": Color("2a1a12"), "eye": Color("6a4326"), "robe": Color("4f8a8c"), "trim": Color("d8c49a"), "cloth": "vest", "hat": "doppi", "cap": Color("5a3a5e"), "gem": IVORY, "young": true, "field": Color("3a4a6a")},
+	"suvchi": {"like": "elder", "skin": Color("c48a5c"), "eye": Color("5a4a3a"), "robe": Color("5c86a4"), "trim": Color("d9ccaa"), "cloth": "quilt", "cap": Color("e2d8c0"), "gem": Color("e2d8c0"), "field": Color("5a3426")},
+	"bandit": {"skin": Color("c08a62"), "hair": Color("1a1210"), "eye": Color("5a3a22"), "robe": Color("5a4636"), "trim": Color("8a6a3a"), "cloth": "leather", "hat": "turban", "cap": Color("5f5a4c"), "gem": Color("8a6a3a"), "beard": "mustache", "stern": true, "scarf": Color("7a2a24"), "field": Color("3a2a2a")},
 	"mother": {"like": "trader_w", "robe": Color("3f5fa0"), "cap": Color("e9eef6"), "eye": Color("3f8f7c"), "trim": GOLD, "field": Color("5a2a1e")},
 	"maid": {"like": "trader_w", "robe": Color("6a3f8a"), "cap": Color("e79ab0"), "eye": Color("6a4326"), "field": Color("24484a")},
 	# торговцы: наряд тот же, что у фигурки, а лицо у каждого своё
@@ -484,13 +486,14 @@ static func _turban(im: Image, l: Dictionary) -> void:
 		if f < 0.16: k += 0.10
 		return F.tone(c, k))
 	# брошь
-	_dot(im, 75, 31, 7.0, F.tone(GOLD, -0.42))
-	_dot(im, 75, 30.6, 6.0, GOLD)
-	for k in 8:
-		var a := k * PI / 4
-		_dot(im, 75 + cos(a) * 4.8, 30.6 + sin(a) * 4.8, 0.9, IVORY)
-	_dot(im, 75, 30.6, 3.2, F.tone(l["gem"], -0.2))
-	_dot(im, 74.2, 29.6, 1.5, F.tone(l["gem"], 0.55))
+	if l["gem"] != l["cap"]:      # у бедняка её нет
+		_dot(im, 75, 31, 7.0, F.tone(GOLD, -0.42))
+		_dot(im, 75, 30.6, 6.0, GOLD)
+		for k in 8:
+			var a := k * PI / 4
+			_dot(im, 75 + cos(a) * 4.8, 30.6 + sin(a) * 4.8, 0.9, IVORY)
+		_dot(im, 75, 30.6, 3.2, F.tone(l["gem"], -0.2))
+		_dot(im, 74.2, 29.6, 1.5, F.tone(l["gem"], 0.55))
 	if l.get("feather", false):
 		for k in 26:
 			var t := k / 26.0

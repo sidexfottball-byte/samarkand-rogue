@@ -40,6 +40,7 @@ KIT["bather"] = dict(cloth="bare", long=17); KIT["bather2"] = dict(cloth="bare",
 # люди сценок (stage.gd): Али в заштопанной безрукавке и с мешком, меняла с фальшивой гирей
 STYLES["ali"] = dict(STYLES["boy"], robe=rgb("4f8a8c"), trim=rgb("d8c49a"), sash=rgb("a8643a"), hatc=rgb("5a3a5e"), pants=rgb("7a6248"), boots=rgb("6a4628")); KIT["ali"] = dict(KIT["boy"], cloth="mended")
 STYLES["abdulla"] = STYLES["changer"]; KIT["abdulla"] = KIT["changer"]
+STYLES["suvchi"] = dict(STYLES["elder"], robe=rgb("5c86a4"), trim=rgb("d9ccaa"), sash=rgb("8a5a2e"), hatc=rgb("e2d8c0"), hatc2=rgb("b8a888"), gem=rgb("a8643a")); KIT["suvchi"] = dict(KIT["elder"], cloth="mended", long=23, stoop=.13)      # старый водонос
 # какие движения кому снимать
 FOLK = "breathe stride dash hurt die alert steal doze sip point beckon play slash stab eat".split()
 GAZERS = ("citizen", "citizen2", "citizen_w", "elder")              # стоят в толпе у каната и смотрят вверх
@@ -50,7 +51,7 @@ moves.ACTS[moves.ARCHER[0]] = moves.ARCHER[1]
 MOVES = {w: FOLK for w in KIT} | {w: FIGHT for w in ("captain", "shield", "watch", "bandit")} | {"archer": FIGHT + ["drawbow"], "dervish": FOLK + ["sit"], "saqqo": FOLK + ["pour"], "dorboz": FOLK + ["balance"], "boy": FOLK + ["fly", "look"], "girl": FOLK + ["fly", "look"], "citizen2": FOLK + "prowl crouch pick search warm yawn".split(),
     "guard": None}                    # форму стражника надевает вор: ей нужны все движения
 MOVES["bather"] = MOVES["bather2"] = ["breathe", "sip"]; MOVES["shirt"] = ["breathe", "die", "hauled"]; MOVES["father"] = ["breathe", "kneel", "fade"]
-MOVES["ali"] = ["breathe", "trudge", "unload", "weep", "sniff"]; MOVES["abdulla"] = ["laugh", "gloat"]
+MOVES["ali"] = ["breathe", "trudge", "unload", "weep", "sniff"]; MOVES["abdulla"] = ["laugh", "gloat"]; MOVES["suvchi"] = ["breathe", "stride", "lug", "flinch", "quake", "sink", "gather", "helped", "offer"]; MOVES["bandit"] = MOVES["bandit"] + ["laugh", "toss_up"]
 for w in GAZERS: MOVES[w] = MOVES[w] + ["look"]
 
 def tone(c, k):
@@ -188,7 +189,20 @@ def build(p, who):
         m.tube([c + v3(0, 0, -1.6), c, c + v3(0, 0, 1.6), c + v3(0, 0, 1.5)], [1.4, 3.4, 4.0, 2.9], np.array([rgb("8a5a34"), rgb("a06c3e"), rgb("d8a860"), rgb("3a2418")]), GEAR, cap=False, n=12)
         if p["splay"]: m.ball(c + v3(0, 0, .7), (2.8, 2.8, .7), rgb("e8b84a"), GEAR, n=7)
     if p.get("sack"): grain_sack(m, p["sack"], grip if p["sack"][3] < .3 else None)
-    if p.get("weight"): iron_weight(m, at(p["hand_l"][0], p["hand_l"][1] + .6, 11.6 + p["hand_l"][2]))
+    hands = lambda dz: (at(p["hand_r"][0], p["hand_r"][1], 10 + p["hand_r"][2] + dz) + at(p["hand_l"][0], p["hand_l"][1], 10 + p["hand_l"][2] + dz)) * .5
+    if p.get("jug"): clay_jug(m, hands(0) + v3(0, .6, -4.6))
+    if p.get("bundle"):                       # сложенный халат стопкой, перевязан
+        c = hands(1.6) + v3(0, 1.2, 0)
+        for k, col in enumerate(("e6dcc0", "3f7fae", "e6dcc0", "3f7fae")): m.ball(c + v3(0, 0, 2.3 * k), (6.4 - .2 * k, 4.6, 1.7), rgb(col), GEAR, n=10)
+        m.ball(c + v3(0, .3, 3.6), (1.3, 4.9, 5.6), rgb("b23a2e"), GEAR, n=8)
+    if p.get("yoke"):
+        dx, dy = p["yoke"]; wood = rgb("8a5a34"); yk = [at(x, -1.5, 12.4 - .012 * x * x) for x in (-16, -8, 0, 8, 16)]; m.tube(yk, [.9, 1.2, 1.3, 1.2, .9], wood, GEAR, n=8)
+        for e in (yk[0], yk[-1]):
+            b = e + v3(dx * .5, dy, -13.0); m.tube([e, b + v3(0, 0, 4.6)], [.45, .45], rgb("d8c49a"), GEAR, n=6)
+            m.tube([b + v3(0, 0, h) for h in (-3.4, -2.6, 0, 2.6, 4.4, 5.6)], [2.4, 3.2, 4.0, 3.4, 2.1, 2.6], np.array([rgb("8a4428"), rgb("d07a44"), rgb("d07a44"), rgb("2f9a98"), rgb("d07a44"), rgb("8a4428")]), GEAR, n=14)
+    if p.get("shard"): m.ball(grip + v3(0, 0, -.6), (1.7, 1.2, 1.5), rgb("d07a44"), GEAR, n=6)
+    if "purse" in p: c = grip + v3(0, 0, 2.6 + p["purse"]); m.ball(c, (3.0, 2.8, 3.0), rgb("d89a3a"), GEAR, n=8); m.ball(c + v3(0, 0, 3.2), (1.6, 1.6, 1.0), rgb("8a2f28"), GEAR, n=6)
+    if p.get("weight") and who == "abdulla": iron_weight(m, at(p["hand_l"][0], p["hand_l"][1] + .6, 11.6 + p["hand_l"][2]))
     # --- голова
     neck = at(0, 0.3, 11.6); Rk = rz(p["look"]) @ rx(p["nod"]) @ rx(p["lean"] * 0.35)
     head = neck + rx(p["lean"] * 0.7) @ v3(0, -0.8, 11.0); jaw = 1.03 if stout > 0 else (.96 if woman else 1.0)
@@ -247,6 +261,11 @@ def grain_sack(m, q, hand):
     top = c + v3(0, 0, rows[-1][0]) + lean * 1.6
     m.tube([top - v3(0, 0, 1.0), top, top + v3(0, 0, 2.2)], [2.0, 1.2, 2.9], np.array([jute, dark, tone(jute, .12)]), POUCH, n=10)
     if hand is not None: m.tube([top + v3(0, 0, 1.4), top * .5 + hand * .5 + v3(0, 0, 1.2), hand], [2.0, 1.4, 1.3], np.array([jute, jute, dark]), POUCH, n=8)
+
+def clay_jug(m, c):
+    """глиняный кувшин с бирюзовым пояском, как на базаре"""
+    clay, dark, blue, milk = rgb("d07a44"), rgb("8a4428"), rgb("2f9a98"), rgb("f2e4c4")
+    m.tube([c + v3(0, 0, h) for h in (-1.6, 0, 2.6, 5.0, 6.6, 8.6, 10.6, 12.0, 13.4)], [2.6, 3.8, 5.2, 5.4, 5.0, 3.8, 2.3, 2.1, 3.0], np.array([dark, clay, clay, milk, blue, clay, clay, dark, clay]), GEAR, n=16)
 
 def iron_weight(m, c):
     """гиря: чугунный колокольчик с латунным кольцом"""

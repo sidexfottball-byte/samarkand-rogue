@@ -228,10 +228,10 @@ TILT = {"cling": .42}                                                          #
 FRAMES.update({"kneel": 8, "fade": 12, "tight": 12, "teeter": 8})                                       # по канату: идёт, раскинув руки, и ловит равновесие
 FRAMES.update({"sit": 8, "balance": 12, "fly": 8, "pour": 8, "look": 4, "wallrun_l": 12, "wallrun_r": 12})      # дервиш, канатоходец, змей, водонос, зевака
 ARCHER = ("drawbow", (13, [S0, K(.3, (3, 11, -1), (-3, 11, -1), -.3, .05, 0, -2, (4, 0), (-4, 0)), K(.6, (4, 13, 0), (-7, 1, -1), .8, .0, 0, -2.5, (5, 0), (-5, 0)), K(.75, (4, 13, 0), (-9, -2, -1), .8, .0, 0, -2.5, (5, 0), (-5, 0)), S1]))      # лучник стражи тянет по-прежнему (people.py)
-EXTRA = HUSH + ("trudge", "unload", "weep", "sniff", "laugh", "gloat", "veil", "hauled", "hush_held", "hush_limp", "stroll", "sit", "balance", "fly", "pour", "look") + tuple(RIDE) + tuple(ACRO) + tuple(BLOWS)                    # вору и страже не нужны
+EXTRA = HUSH + ("lug", "flinch", "quake", "sink", "gather", "helped", "offer", "toss_up", "lend", "yoke", "trudge", "unload", "weep", "sniff", "laugh", "gloat", "veil", "hauled", "hush_held", "hush_limp", "stroll", "sit", "balance", "fly", "pour", "look") + tuple(RIDE) + tuple(ACRO) + tuple(BLOWS)                    # вору и страже не нужны
 
 # Сценки (stage.gd): Али с мешком плачет, меняла хохочет и гладит гирю, вор натягивает платок. Мешок и гирю рисует people.py по полям sack и weight.
-DRAMA = {"trudge": 24, "unload": 12, "weep": 24, "sniff": 24, "laugh": 20, "gloat": 24, "veil": 12}
+DRAMA = {"trudge": 24, "unload": 12, "weep": 24, "sniff": 24, "laugh": 20, "gloat": 24, "veil": 12, "lug": 24, "flinch": 12, "quake": 24, "sink": 12, "gather": 24, "helped": 14, "offer": 14, "toss_up": 24, "lend": 14, "yoke": 24}
 FRAMES.update(DRAMA)
 BACK, FLOOR = (3.0, -8.4, 22.0, 0.0), (11.5, 4.0, 5.2, 1.0)      # мешок на спине и на земле: вправо, вперёд, вверх от земли, осел ли
 
@@ -262,6 +262,35 @@ def drama(p, name, f):
     if name == "gloat":                       # гирю держит на ладони и гладит, как кошку
         p.update(pz=-.8 + .4 * s, lean=.06 + .02 * s, nod=.16 + .03 * s, look=.14, twist=.05 * s, drift=.2 * s, sway=.3 * s, smirk=True, blink=f in (15, 16, 17),
             hand_l=(-4.6, 10.2, -4.2 + .3 * s), hand_r=(-1.6 + 3.4 * c, 11.0 + .6 * s, 2.2 + 1.6 * s), weight=True, foot_r=(4.6, 1.0, 0, 0), foot_l=(-4.6, -.4, 0, 0))
+    KN = lambda k: dict(pz=mix(-1.6, -9.8, k), foot_r=(4.2, -6.5 * k, 1.0 * k, 1.25 * k), foot_l=(-4.2, -6.0 * k, 1.0 * k, 1.25 * k))
+    if name == "lug":                         # старик несёт полный кувшин в обнимку, мелкими шагами
+        foot = lambda q, side: (side * 3.8, 5.6 * cos(q), 2.2 * max(0.0, -sin(q)) ** 1.2, .3 * max(0.0, -sin(q - .6)))
+        p.update(foot_r=foot(a, 1), foot_l=foot(a + pi, -1), pz=-2.4 + .8 * abs(s), lean=-.02 + .03 * cos(2 * a), nod=.06, twist=.06 * c, hips=-.08 * c, roll=.05 * s, drift=.5 + .3 * sin(2 * a), sway=.4 * sin(2 * a), jug=True,
+            hand_r=(4.6, 9.6, -5.4), hand_l=(-4.6, 9.8, -7.6))
+    if name in ("flinch", "quake"):           # кувшин выбили: отшатнулся, закрылся руками; потом прижал руки к груди и дрожит
+        k = ease(t / .4) * (1 - ease((t - .6) / .4)) if name == "flinch" else 0.0; w = .35 * sin(6 * a) if name == "quake" else 0.0
+        p.update(pz=-2.4 - 1.2 * k, lean=.10 - .34 * k, nod=.12 - .10 * k, look=.10 * k, drift=-1.2 * k, sway=-1.0 * k, px=w, blink=k > .5 or name == "quake" and f in (9, 10), foot_r=(4.4, 2.0, 0, 0), foot_l=(-4.4, -2.0 - 3.0 * k, 0, 0),
+            hand_r=(mix(3.0, 6.0, k) + w, 9.4, mix(-3.4, 6.6, k)), hand_l=(mix(-2.4, -5.6, k) + w, 9.6, mix(-2.6, 5.4, k) + w))
+    if name == "sink":                        # ноги подкосились: опускается на колени
+        k = ease(t / .85); p.update(KN(k)); p.update(lean=.10 + .24 * k, nod=.12 + .10 * k, drift=.8 * sin(pi * t), hand_r=(mix(3.0, 5.0, k), 9.4, mix(-3.4, -9.0, k)), hand_l=(mix(-2.4, -4.6, k), 9.6, mix(-2.6, -9.0, k)))
+    if name == "gather":                      # собирает черепки, руки дрожат
+        w = .5 * sin(8 * a); r = .5 + .5 * sin(a); l = .5 + .5 * sin(a + 2.2)
+        p.update(KN(1.0)); p.update(lean=.40 + .06 * s, nod=.18 + .05 * s, twist=.10 * s, sway=.3 * s, drift=.2 * s, blink=f in (4, 5, 6),
+            hand_r=(4.6 + 2.0 * r + w, 9.4 + 2.4 * r, -7.0 - 5.0 * r), hand_l=(-3.6 - 1.4 * l + w, 9.2 + 2.0 * l, -6.6 - 4.6 * l), shard=r < .55)
+    if name == "helped":                      # ему протянули руку: поднялся
+        k = 1 - ease((t - .30) / .6); p.update(KN(k)); p.update(lean=.16 + .20 * k, nod=.10 - .16 * ease(t / .3) * k, drift=.6 * sin(pi * t),
+            hand_r=keys(t, [(0, (4.6, 9.4, -9)), (.3, (3.0, 12.6, .5)), (.75, (3.0, 12.0, -2.5)), (1, (5.0, 9, -7))]), hand_l=keys(t, [(0, (-4.6, 9.4, -9)), (.4, (-6.0, 8, -9)), (1, (-7.6, 4, -10))]))
+    if name == "offer":                       # протягивает свёрнутый халат
+        k = ease(t / .7); p.update(pz=-2.0, lean=.12 + .10 * k, nod=.08, bundle=True, hand_r=(3.4, mix(8.4, 13.4, k), mix(-9, -6.8, k)), hand_l=(-3.4, mix(8.4, 13.4, k), mix(-9, -6.8, k)))
+    if name == "toss_up":                     # подкидывает отнятый кошель на ладони
+        h = abs(s); p.update(pz=-.8 - .5 * (1 - h), lean=-.02, nod=-.10 * h, roll=.04 * c, twist=.06 * c, purse=9.0 * h, hand_r=(6.4, 8.8, -3.4 - 1.4 * (1 - h)), hand_l=(-7.6, 1.0, -7.6), foot_r=(4.8, 1, 0, 0), foot_l=(-4.6, -.6, 0, 0), sway=.4 * h, blink=f in (2, 3))
+    if name == "lend":                        # наклонился, подал руку и поднял
+        k = ease(t / .30) * (1 - ease((t - .42) / .5)); p.update(pz=-1.2 - 2.6 * k, lean=.08 + .40 * k, nod=.10 * k, drift=.5 * sin(pi * t), foot_r=(4.2, 1 + 5 * k, 0, 0), foot_l=(-4.2, -.6 - 2 * k, 0, .3 * k),
+            hand_r=keys(t, [(0, R0), (.3, (3.2, 12.8, -7.4)), (.75, (3.2, 12.4, -3)), (1, R0)]), hand_l=keys(t, [(0, L0), (.3, (-7, 5, -6)), (1, L0)]))
+    if name == "yoke":                        # коромысло на плечах: ровный шаг, вёдра покачиваются
+        foot = lambda q, side: (side * 4.0, 7.2 * cos(q), 3.2 * max(0.0, -sin(q)) ** 1.2, .4 * max(0.0, -sin(q - .6)))
+        p.update(foot_r=foot(a, 1), foot_l=foot(a + pi, -1), pz=-1.6 + .9 * abs(s), lean=.08 + .02 * cos(2 * a), nod=-.02, twist=.05 * c, hips=-.10 * c, roll=.02 * s, drift=.3 * sin(2 * a), yoke=(.9 * sin(2 * a + .7), 1.3 * cos(2 * a)),
+            hand_r=(9.6, 3.0, 1.6), hand_l=(-9.6, 3.0, 1.6))
     if name == "veil":                        # взялся за шарф у шеи и поднял его на лицо
         q = ease((t - .30) / .35)
         p.update(pz=-.8 - .6 * sin(pi * t), lean=.05 + .10 * sin(pi * t), nod=.16 * sin(pi * min(1, t * 1.4)), blink=f in (5, 6), drift=.6 * sin(pi * t), sway=.8 * sin(pi * t),
