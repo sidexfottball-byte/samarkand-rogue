@@ -12,6 +12,14 @@ from math import radians
 from PIL import Image
 # кто: движение, с какой доли до какой идёт удар, размер клетки, точек под ногами, швов, докуда вперёд хватает удар (в точках рисунка)
 SWEEP = {"dev": [("lift", .38, .80, 300, 270, 62, 9, 92)], "calf": [("lift", .38, .80, 186, 166, 38, 7, 62)], "golem": [("slam", .48, .66, 270, 250, 76, 8, 90)]}
+SWEEP.update({
+    "frostwing": [("fan",.40,.65,144,122,22,6,56)],
+    "quill": [("salvo",.40,.62,132,110,24,5,54)],
+    "gaoler": [("whip",.40,.65,212,136,35,8,92)],
+    "cinder": [("lash",.40,.65,142,100,30,5,62)],
+    "irbis": [("rake", .4, .65, 280, 210, 50, 7, 107)],
+    "ashshah": [("sunder", .4, .65, 324, 260, 62, 10, 132), ("reap", .4, .65, 324, 260, 62, 9, 132)],
+})
 STEPS = 46
 
 def soft(y, x, s):
@@ -25,6 +33,7 @@ def path(make, anim, t0, t1, which):
         if tool is None: return None
         out.append(tool)
     # конец оружия дошёл до пола — мах кончился, дальше оно только ложится
+    if anim in ("reap", "whip", "fan", "lash"): return out
     z = [x[-1][0][2] - x[-1][1] for x in out]; stop = next((k for k, h in enumerate(z) if h < min(z) + 1.5), len(z) - 1); w = np.linspace(0, stop, STEPS); a = np.floor(w).astype(int); f = w - a
     return [[(p[0] * (1 - g) + q[0] * g, p[1], p[2]) for p, q in zip(out[i], out[min(i + 1, stop)])] for i, g in zip(a, f)]
 

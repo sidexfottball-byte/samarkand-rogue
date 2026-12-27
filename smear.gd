@@ -418,7 +418,10 @@ func _drop(i: int) -> void:
 
 # ---------- дуга, снятая с самой модели ----------
 # рядом с полосой движения лежит art/fx/smear_<кто>_<движение>.webp: пять сторон, шесть кадров
-const CELL := {"dev_lift": [300, 270, 62], "calf_lift": [186, 166, 38], "golem_slam": [270, 250, 76]}
+const CELL := {
+	"irbis_rake":[280,210,50], "ashshah_sunder":[324,260,62], "ashshah_reap":[324,260,62],
+	"quill_salvo":[132,110,24], "frostwing_fan":[144,122,22], "gaoler_whip":[212,136,35], "cinder_lash":[142,100,30],
+	"dev_lift": [300, 270, 62], "calf_lift": [186, 166, 38], "golem_slam": [270, 250, 76]}
 const FRAMES := 6
 const SHOW := 0.24                  # столько дуга живёт
 static var _sheets := {}

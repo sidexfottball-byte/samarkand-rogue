@@ -4,7 +4,10 @@ extends RefCounted
 const Pix := preload("res://pix.gd")
 const DIRS := ["down", "se", "right", "ne", "up"]
 # ширина, высота, сколько точек под ногами
-const SIZE := {"bones": [96, 78, 7], "spark": [62, 72, 6], "calf": [128, 112, 17], "dev": [208, 184, 28], "marid": [116, 136, 8], "golem": [184, 180, 38], "golem_top": [72, 56, 0], "jinn": [104, 124, 6], "hound": [200, 156, 34], "owl": [304, 176, 24], "buran": [296, 196, 34], "zulmat": [336, 256, 44],
+const SIZE := {
+	"irbis":[268,208,43], "ashshah":[310,226,38], "quill":[110,82,16],
+	"frostwing":[122,124,22], "gaoler":[192,122,28], "cinder":[136,74,26],
+	"bones": [96, 78, 7], "spark": [62, 72, 6], "calf": [128, 112, 17], "dev": [208, 184, 28], "marid": [116, 136, 8], "golem": [184, 180, 38], "golem_top": [72, 56, 0], "jinn": [104, 124, 6], "hound": [200, 156, 34], "owl": [304, 176, 24], "buran": [296, 196, 34], "zulmat": [336, 256, 44],
 	"drummer": [96, 78, 7], "bat": [76, 60, 8], "beetle": [72, 60, 8], "ghoul": [96, 84, 10], "spider": [104, 72, 14], "ajina": [84, 88, 8],
 	"donkey": [96, 100, 10], "rug": [72, 56, 14], "taz": [40, 44, 6], "horse": [96, 100, 12], "camel": [84, 84, 14], "sheep": [44, 40, 7], "goat": [56, 56, 9], "goatw": [56, 56, 9], "cow": [92, 76, 12], "hen": [32, 32, 6], "cock": [36, 36, 6], "kite": [40, 60, 5]}
 static var _strips := {}
@@ -32,7 +35,7 @@ static func warm(kind: String) -> void:
 
 # at — где стоит; look — куда смотрит; loop — крутить по кругу или застыть на последнем кадре; low — только то, что ниже этой высоты над землёй
 static func draw(c: CanvasItem, kind: String, anim: String, f: int, at: Vector2, look := Vector2.DOWN, mod := Color.WHITE, loop := true, k := 1.0, low := -1.0) -> bool:
-	if not Pix.Hero3D.on:
+	if not Pix.Hero3D.on and kind not in ["irbis","ashshah","quill","frostwing","gaoler","cinder"]:
 		return false
 	var t := strip(kind, anim)
 	if t == null:

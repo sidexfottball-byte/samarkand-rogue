@@ -485,3 +485,14 @@ MOBS = {
     "ajina": (depths.ajina, 1.08, 84, 88, 8, FIVE, {"stand": 1, "run": 8, "strike": 8, "melt": 6}),
     "kite": (kite, .8, 40, 60, 5, ["down"], {"soar": 8}),
 }
+
+# Два отдельных яруса после привала Марида.
+import realms
+MOBS.update({
+    "irbis": (realms.irbis, 2.45, 268, 208, 43, FIVE, {"idle":8, "walk":12, "rake":16, "bound":16, "howl":12, "spent":8}),
+    "frostwing": (realms.tern, 1.27, 122, 124, 22, FIVE, {"fly":10,"fan":16,"dive":8}),
+    "quill": (realms.quill, 1.38, 110, 82, 16, FIVE, {"idle":8,"walk":10,"salvo":16}),
+    "gaoler": (realms.gaoler, 1.48, 192, 122, 28, FIVE, {"idle":8,"walk":12,"whip":16}),
+    "cinder": (realms.cinder, 1.22, 136, 74, 26, FIVE, {"idle":8,"walk":10,"lash":16}),
+    "ashshah": (realms.shah, 2.15, 310, 226, 38, FIVE, {"idle":8, "walk":12, "sunder":16, "reap":16, "brand":14, "kneel":10}),
+})
