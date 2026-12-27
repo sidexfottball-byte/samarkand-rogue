@@ -148,7 +148,7 @@ const Robe := preload("res://robe.gd")
 const Sochki := preload("res://sochki.gd")
 const Guide := preload("res://guide.gd")
 const ANIMALS := {
-	"dog": {"name": "Пёс", "price": 30, "mark": "белое пятно на морде", "cover": "постричь", "cover_days": 3, "cover_cost": 0, "use": "Лает на чужих: обыск реже на 10%."},
+	"dog": {"name": "Пёс", "price": 30, "mark": "белое пятно на морде", "cover": "постричь", "cover_days": 3, "cover_cost": 0, "use": "Лает на чужих: обыск вдвое реже."},
 	"cat": {"name": "Кошка", "price": 15, "mark": "ошейник с колокольчиком", "cover": "сменить ошейник", "cover_days": -1, "cover_cost": 5, "use": "Ловит мышей: запасы с огорода лежат на день дольше."},
 	"monkey": {"name": "Обезьянка", "price": 55, "mark": "красная жилетка", "cover": "перешить жилетку", "cover_days": -1, "cover_cost": 6, "use": "Прыгает стражнику на голову: тот вора не видит."},
 	"falcon": {"name": "Сокол", "price": 70, "mark": "кольцо бека на лапе", "cover": "снять кольцо", "cover_days": -1, "cover_cost": 8, "use": "Кружит в небе: стража задирает головы."},
@@ -10933,7 +10933,8 @@ func _blade_home(b: String) -> bool:
 
 
 func _inspect_chance() -> float:
-	return clampf(0.08 + 0.14 * float(heat) - (0.1 if _pen_has("dog") else 0.0), 0.0, 0.75)
+	var risk := clampf(0.0002 * float(heat), 0.0, 0.001)
+	return risk * 0.5 if _pen_has("dog") else risk
 
 
 # вопросы обыска: всё подозрительное, что лежит на виду
