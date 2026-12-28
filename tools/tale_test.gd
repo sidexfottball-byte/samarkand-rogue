@@ -71,6 +71,12 @@ static func run(game) -> String:
 			_until(func(): return false, 1.0)
 			T.quit(g)
 			g.hero.pos = at
+		elif id == "slums":
+			_skip()
+			City._say("за сценкой сразу водонос", _until(func(): return _saw("water"), 4.0), g.Stage.on.get("id", ""))
+			g.story["scenes"].append("water")      # дальше: water_test
+			T.quit(g)
+			g.hero.pos = at
 		else:
 			_skip()
 			City._say("%s: пробел" % id, _until(func(): return g.Stage.on.is_empty(), 3.0), "")

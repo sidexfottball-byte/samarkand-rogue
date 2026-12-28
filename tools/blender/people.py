@@ -52,7 +52,7 @@ moves.ACTS[moves.ARCHER[0]] = moves.ARCHER[1]
 MOVES = {w: FOLK for w in KIT} | {w: FIGHT for w in ("captain", "shield", "watch", "bandit")} | {"archer": FIGHT + ["drawbow"], "dervish": FOLK + ["sit"], "saqqo": FOLK + ["pour"], "dorboz": FOLK + ["balance"], "boy": FOLK + ["fly", "look"], "girl": FOLK + ["fly", "look"], "citizen2": FOLK + "prowl crouch pick search warm yawn".split(),
     "guard": None}                    # форму стражника надевает вор: ей нужны все движения
 MOVES["bather"] = MOVES["bather2"] = ["breathe", "sip"]; MOVES["shirt"] = ["breathe", "die", "hauled"]; MOVES["father"] = ["breathe", "kneel", "fade"]
-MOVES["ali"] = ["breathe", "stride", "trudge", "unload", "weep", "sniff", "hop", "heft"]; MOVES["abdulla"] = ["laugh", "gloat", "breathe", "stride", "dash", "weigh", "spy", "gasp"]; MOVES["suvchi"] = ["breathe", "stride", "lug", "flinch", "quake", "sink", "gather", "helped", "offer"]; MOVES["bandit"] = MOVES["bandit"] + ["laugh", "toss_up"]
+MOVES["ali"] = ["breathe", "stride", "trudge", "unload", "weep", "sniff", "hop", "heft"]; MOVES["abdulla"] = ["laugh", "gloat", "breathe", "stride", "dash", "weigh", "spy", "gasp"]; MOVES["suvchi"] = ["breathe", "stride", "lug", "flinch", "quake", "sink", "gather", "helped", "offer"]; MOVES["bandit"] = MOVES["bandit"] + ["laugh", "toss_up", "spy"]
 STYLES["bahrom"] = STYLES["dorboz"]; KIT["bahrom"] = KIT["dorboz"]
 STYLES["shogird"] = dict(STYLES["boy"], robe=rgb("35508a"), trim=rgb("d8c06a"), sash=rgb("b8862e"), hatc=rgb("2a3a6a"), pants=rgb("8a8a9a"), boots=rgb("4a3a34")); KIT["shogird"] = dict(KIT["boy"], cloth="plain", long=18)      # ученик звездочёта
 STYLES["yulduzchi"] = dict(STYLES["elder"], robe=rgb("2c2f6a"), trim=rgb("d8b04a"), sash=rgb("7a4a9a"), hatc=rgb("3a3f82"), hatc2=rgb("d8b04a"), gem=rgb("6ad0e0")); KIT["yulduzchi"] = dict(KIT["elder"], cloth="brocade", stoop=.04)
@@ -208,6 +208,11 @@ def build(p, who):
         for e in (yk[0], yk[-1]):
             b = e + v3(dx * .5, dy, -13.0); m.tube([e, b + v3(0, 0, 4.6)], [.45, .45], rgb("d8c49a"), GEAR, n=6)
             m.tube([b + v3(0, 0, h) for h in (-3.4, -2.6, 0, 2.6, 4.4, 5.6)], [2.4, 3.2, 4.0, 3.4, 2.1, 2.6], np.array([rgb("8a4428"), rgb("d07a44"), rgb("d07a44"), rgb("2f9a98"), rgb("d07a44"), rgb("8a4428")]), GEAR, n=14)
+    if p.get("pitch") is not None:            # льёт: кувшин лежит в руках носиком вперёд, струя до земли
+        u = p["pitch"]; a, b = at(1.6, 7.4, 12.6), at(1.6, 14.6, 8.8 - .5 * u); lip = b + (b - a) * .05
+        m.tube([a + (b - a) * h for h in (0, .08, .3, .52, .66, .84, 1.0)], [2.4, 3.6, 4.5, 4.4, 3.4, 2.0, 2.7], np.array([rgb("8a4428"), rgb("d07a44"), rgb("d07a44"), rgb("2f9a98"), rgb("d07a44"), rgb("8a4428"), rgb("d07a44")]), GEAR, n=14)
+        w = at(1.6, 17.0, -7.0); m.tube([lip, at(1.6, 16.2, 5.0), at(1.6, 16.9, -1.5), w + v3(0, 0, .6)], [.9, 1.1, 1.0 + .2 * u, 1.2], rgb("9adcf0"), GEAR, n=7)
+        m.ball(w + v3(0, 0, .5), (3.6 + .6 * u, 3.2 + .5 * u, .5), rgb("6ab8d8"), GEAR, n=10)
     if p.get("shard"): m.ball(grip + v3(0, 0, -.6), (1.7, 1.2, 1.5), rgb("d07a44"), GEAR, n=6)
     if p.get("scrap") or p.get("halves") or p.get("paper") is not None:      # бумага: клочок карты, две половины, записка
         gl = at(p["hand_l"][0], p["hand_l"][1], 10 + p["hand_l"][2])

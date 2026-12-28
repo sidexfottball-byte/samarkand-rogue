@@ -179,6 +179,8 @@ static func spot(g, q: Dictionary) -> Vector2:
 			return way
 		key = "rich" if key == "feast" else key
 		return g.town.cell_of(key)["start"] * TS
+	if g.Tale.hidden(g, key):      # где берлога, ещё не знает: ведём просто в квартал
+		return g.town.cell_of(key)["start"] * TS
 	for p in g.town.cell_of(key).get("props", []):
 		if p["name"] == "boss_gate":
 			return p["pos"]

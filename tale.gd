@@ -13,7 +13,7 @@ const Pix := preload("res://pix.gd")
 const QUARTERS := ["bazaar", "slums", "registan", "observatory", "palace"]
 const YARD := Rect2(22.0, 16.6, 20.0, 11.4)      # двор дворца, плитки места
 const DOOR := Vector2(30.0, 4.5)                 # железная дверь в тронном зале
-const QUEST := {"bazaar": ["weight", "belt"]}      # задания квартала: одно за другим, сразу за сценкой
+const QUEST := {"bazaar": ["weight", "belt"], "slums": ["water"]}      # задания квартала: одно за другим, сразу за сценкой
 const CALM := 3.4                                # столько вор уже в квартале: название места прочитано
 const NOON := 200.0
 
@@ -65,6 +65,9 @@ static func after(g) -> void:
 		"bazaar", "weight":
 			g._save()
 			play(g, _next(g, "bazaar"), q["back"])
+		"slums":
+			g._save()
+			play(g, _next(g, "slums"))      # после задания вор стоит у найденной двери
 		"belt":
 			g._save()
 			burgle(g)
@@ -134,6 +137,9 @@ static func _next(g, id: String) -> String:
 
 # дверь зала: true — открылась или осталась закрытой по сюжету, спрашивать дальше не надо
 static func door(g, id: String) -> bool:
+	if hidden(g, id):
+		g._say("Ковёр как ковёр.", 2.5)
+		return true
 	if id != "bazaar" or not on(g) or seen(g, "shard"):
 		return false
 	if not seen(g, "belt"):
@@ -141,6 +147,11 @@ static func door(g, id: String) -> bool:
 		return true
 	burgle(g)
 	return true
+
+
+# берлогу атамана никто не видит, пока о ней не проговорились (water.gd): на стене висит ковёр
+static func hidden(g, id: String) -> bool:
+	return id == "slums" and on(g) and not seen(g, "water") and not Bosses.beaten.has(id)
 
 
 # внутрь по ключу: сперва тихо к ларцу, бой потом

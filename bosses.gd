@@ -84,9 +84,18 @@ static func fill(g, id: String) -> void:
 		return
 	var p := Places._use(g, "boss_gate", spot.x, spot.y, [[Vector2(0, -8), 16.0]], "Войти: %s" % b["hall"], func(gm, q): _knock(gm, id, q["pos"] + Vector2(0, 30)))
 	p["draw"] = func(c, q):
-		Pix.shadow(c, q["pos"] + Vector2(0, -2), 34.0, 0.4)
-		Art.spr(c, "gate:" + id, q["pos"] + Vector2(0, 2))
-	p["glow"] = func(): return [p["pos"] + Vector2(0, -40), 130.0, 0.6 + 0.08 * sin(g.time * 4.0), Color(1.0, 0.6, 0.35)]
+		var rug := -1.0      # берлога за ковром: 0 висит, 1 отодвинут
+		if g.Tale.hidden(g, id):
+			rug = g.Stage.on["v"].get("rug", 0.0) if not g.Stage.on.is_empty() else 0.0
+		elif id == "slums" and g.Tale.seen(g, "water"):
+			rug = 1.0
+		q["kind"] = "deco" if rug >= 0.0 and rug < 1.0 else "use"      # пока висит ковёр, двери как бы нет
+		if rug != 0.0:
+			Pix.shadow(c, q["pos"] + Vector2(0, -2), 34.0, 0.4)
+			Art.spr(c, "gate:" + id, q["pos"] + Vector2(0, 2))
+		if rug >= 0.0:
+			g.Stage.Water.rug(c, q["pos"] + Vector2(0, 2), rug)
+	p["glow"] = func(): return [p["pos"] + Vector2(0, -40), 130.0, 0.0 if g.Tale.hidden(g, id) else 0.6 + 0.08 * sin(g.time * 4.0), Color(1.0, 0.6, 0.35)]
 
 
 # дверь стоит в стене: над ней две плитки камня, перед ней свободно. Место подобрано руками, занято — ближайшее

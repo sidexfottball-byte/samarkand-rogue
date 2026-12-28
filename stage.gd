@@ -10,7 +10,8 @@ const Art := preload("res://stage_art.gd")
 const Weight := preload("res://weight.gd")
 const Belt := preload("res://belt.gd")
 const Shard := preload("res://shard.gd")
-const QUESTS := {"weight": Weight, "belt": Belt, "shard": Shard}      # задания внутри сценки: шаг play отдаёт вора игроку, пока задание не сделано
+const Water := preload("res://water.gd")
+const QUESTS := {"weight": Weight, "belt": Belt, "shard": Shard, "water": Water}      # задания внутри сценки: шаг play отдаёт вора игроку, пока задание не сделано
 const NEAR := 2.0
 const CLOSE := 8.0 / 3.0
 const WIDE := 4.0 / 3.0
@@ -228,6 +229,34 @@ const PLAYS := {
 			["act", "old", "breathe", 4.5], ["place", "hero", Vector2(33.3, 36.3), 0.1], ["face", "old", 0.1], ["cam", Vector2(33.0, 35.6), CLOSE, 0.0], ["wait", 1.4],
 			["go", "hero", Vector2(39.4, 35.5), 58.0], ["cam", Vector2(34.4, 35.5), NEAR, 2.6], ["wait", 2.9],
 			["end"],
+		],
+	},
+	"water": {
+		"cell": "slums",
+		"cast": {
+			"hero": ["as_saqqo", Vector2(43.6, 35.2), 0.1, "yoke", 0.0],
+			"b1": ["bandit", Vector2(51.0, 36.0), 0.0, "breathe", 5.0], "b2": ["bandit", Vector2(52.5, 36.1), PI, "breathe", 4.6],
+			"b3": ["bandit", Vector2(56.4, 20.6), PI, "breathe", 5.0], "b4": ["bandit", Vector2(57.6, 20.9), PI, "breathe", 4.7],
+			"b5": ["bandit", Vector2(30.5, 23.3), 0.0, "breathe", 5.0], "b6": ["bandit", Vector2(32.0, 23.2), PI, "breathe", 4.6], "b7": ["bandit", Vector2(31.3, 24.1), -PI / 2, "breathe", 5.3],
+		},
+		"clear": Rect2(26.0, 16.0, 36.0, 25.0),
+		"props": {"jugs": Vector2(32.9, 21.6)},
+		"script": [
+			["cam", Vector2(51.6, 35.6), CLOSE, 0.0], ["wait", 1.1],
+			["say", "b1", "Ну и жара. Где этот водонос ходит?", "angry"],
+			["cam", Vector2(45.4, 34.9), NEAR, 1.4], ["wait", 1.5],
+			["say", "hero", "Иду, иду. Воды на всех хватит.", "sly"],
+			["cam", Vector2(47.0, 35.4), WIDE, 0.9], ["wait", 0.9],
+			["play"],
+			["dark"], ["wait", 0.5],
+			["hide", "b1"], ["hide", "b2"], ["hide", "b3"], ["hide", "b4"], ["hide", "b5"], ["hide", "b6"], ["hide", "b7"], ["set", "back", 1.0, 0.0], ["set", "rug", 0.001, 0.0],
+			["wear", "hero", "", "breathe"], ["place", "hero", Vector2(31.3, 21.6), -1.57], ["cam", Vector2(31.0, 18.3), CLOSE, 0.0], ["wait", 1.1],
+			["act", "hero", "breathe", 5.0],
+			["say", "hero", "Красный ковёр у колодца…", "sly"],
+			["step", "hero", Vector2(31.5, 19.3), 62.0], ["until", "hero"], ["face", "hero", -2.0], ["act", "hero", "steal", 7.0], ["wait", 0.4], ["set", "rug", 1.0, 1.1], ["wait", 1.3],
+			["act", "hero", "breathe", 5.0], ["wait", 0.5],
+			["say", "hero", "Вот и берлога. И слово я теперь знаю.", "glad"],
+			["wait", 0.3], ["end"],
 		],
 	},
 	"registan": {
