@@ -222,6 +222,16 @@ static func _stalls() -> Dictionary:
 	return out
 
 
+# людей каждый раз разное число: считаем за шесть заходов
+static func _folk() -> int:
+	var sum := 0
+	for n in 6:
+		if n > 0:
+			City._fresh("bazaar")
+		sum += g.enemies.filter(func(e): return e.type == "citizen").size()
+	return sum
+
+
 static func _trade() -> void:
 	var W = g.Winter
 	g.season_force = 3
@@ -232,10 +242,10 @@ static func _trade() -> void:
 	_ok("зимой нет дынь и винограда", s.size() > 5 and not fruit, s.keys())
 	_ok("тулуп на прилавке", s.has("Ткач Шерзод") and "a_postin" in s["Ткач Шерзод"]["goods"])
 	_ok("ножовщик закрыл лавку", s.has("Ножовщик из Чуста") and s["Ножовщик из Чуста"]["goods"].is_empty() and s["Ножовщик из Чуста"]["kind"] == "use")
-	var few: int = g.enemies.filter(func(e): return e.type == "citizen").size()
+	var few := _folk()
 	g.season_force = 1
 	City._fresh("bazaar")
 	s = _stalls()
-	var many: int = g.enemies.filter(func(e): return e.type == "citizen").size()
+	var many := _folk()
 	_ok("летом дыни есть", s.values().any(func(p): return "melon" in p["goods"]))
 	_ok("зимой людей меньше", few < many, [few, many])
