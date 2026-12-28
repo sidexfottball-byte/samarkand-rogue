@@ -4,7 +4,7 @@ extends RefCounted
 const Pix := preload("res://pix.gd")
 const Mob := preload("res://mob3d.gd")
 const KIND := {"registan": "hound", "observatory": "owl", "slums": "buran", "palace": "zulmat"}
-const BIG := {"hound": 1.0, "owl": 1.0, "buran": 1.0, "zulmat": 1.0}
+const BIG := {"hound": 1.0, "owl": 1.0, "buran": 1.0, "zulmat": 1.0, "captive": 1.0}
 const BORN := 1.3      # столько из атамана вылезает чудище
 
 
@@ -19,6 +19,8 @@ static func warm(key: String) -> void:
 
 # движение и кадр: [имя, кадр, по кругу]
 static func pose(g, F: Dictionary, e) -> Array:
+	if F.has("show"):      # показ: движение задаёт съёмка
+		return F["show"]
 	var st: float = F["st"]
 	var t: float = g.time
 	if F["key"] == "slums" and F["over"] != "":
@@ -154,7 +156,7 @@ static func hidden(F: Dictionary) -> bool:
 static func draw(g, F: Dictionary, e) -> bool:
 	if not on(F["key"]) or hidden(F):
 		return false
-	var kind: String = KIND[F["key"]]
+	var kind: String = "captive" if F.get("beast", false) else KIND[F["key"]]
 	var c: CanvasItem = g.world
 	var p: Array = pose(g, F, e)
 	var look := Vector2.from_angle(e.face)
