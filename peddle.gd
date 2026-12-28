@@ -107,7 +107,10 @@ static func put(g, lot: Dictionary, e: Dictionary) -> bool:
 	var it := take(g, e)
 	if it.is_empty():
 		return false
-	lot["shop"]["goods"].push_front(ware(g, it))      # сразу на витрину
+	var x := ware(g, it)
+	g.Shop.add(lot, x)
+	if g.Shop.slot_of(lot, x["id"]) == "" and g.Shop.vacant(lot) != "":      # есть свободный прилавок — сразу на него
+		g.Shop.show(lot, g.Shop.vacant(lot), x["id"])
 	g._sfx("gear", null, -4.0)
 	g._save()
 	return true
@@ -122,7 +125,7 @@ static func page(g, lot: Dictionary, back_to: Callable, from := 0, line := "") -
 		var cost: int = g.Shop.usual(g, lot, {"id": good(g, e["wid"])})
 		opts.append({"t": "%s, %s" % [e["name"], e["note"]], "sub": "%d" % cost, "act": func():
 			var ok := put(g, lot, e)
-			return page(g, lot, back_to, from, "%s на витрине. Передумал: сними в «Разложить товар и цены»." % e["name"] if ok else "Склад полон.")})
+			return page(g, lot, back_to, from, ("%s на прилавке. Передумал: сними у самого прилавка." if g.Shop.slot_of(lot, good(g, e["wid"])) != "" else "%s в запасе лавки: свободных прилавков нет.") % e["name"] if ok else "Склад полон.")})
 	if all.size() > PAGE:
 		opts.append({"t": "Ещё оружие", "sub": "%d" % all.size(), "act": func(): return page(g, lot, back_to, from + PAGE)})
 	opts.append({"t": "Назад", "act": back_to})

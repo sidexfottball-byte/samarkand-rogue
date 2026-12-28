@@ -213,7 +213,6 @@ static func _raise(g, k: String, q: Dictionary) -> void:
 			return
 		p = Depot.pull(at)
 	_tell("в лавку", p["list"].size())
-	var goods: Array = shop(g)["shop"]["goods"]
 	while not p["list"].is_empty():
 		var x: Dictionary = Depot.Coffer._ware(g, p, p["list"].pop_back())
 		if p["k"] == "pouch":
@@ -222,7 +221,7 @@ static func _raise(g, k: String, q: Dictionary) -> void:
 				p["list"].pop_back()
 				n += 1
 			x["n"] = n
-		goods.append(x)
+		g.Shop.add(shop(g), x)
 
 
 # с ленты: только то, что продаётся

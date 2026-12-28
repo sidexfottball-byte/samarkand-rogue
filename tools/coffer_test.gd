@@ -124,65 +124,97 @@ static func _all() -> void:
 	g.hero.inv = [{"k": "weapon", "id": "mace", "dur": 7, "max": 12, "src": ""}, {"k": "food", "id": "non", "bad": true}]
 	g.hero.bag = [{"id": "kumgan", "from": ""}, {"id": "atlas", "from": ""}, {"id": "cl_watch", "from": ""}]
 	lot["shop"]["goods"] = []
-	B.open(g, lot, "")
-	_drag(_at(false, _find("kumgan")), _at(true, 0))
-	_drag(_at(false, _find("cl_watch")), _at(true, 1))
-	_drag(_at(false, _find("mace")), _at(true, 2))
-	var goods: Array = lot["shop"]["goods"]
-	_ok("три вещи на прилавке", goods.map(func(x): return x["id"]) == ["kumgan", "cl_watch", "mace"], goods)
-	_drag(_at(false, _find("non")), _at(true, 3))
-	_ok("гнильё не положить", goods.size() == 3 and _find("non") >= 0)
-	var usual: int = B.usual(g, goods[1])
-	_ok("сперва обычная цена", g.Shop.price(g, lot, goods[1]) == usual)
+	lot["shop"]["show"] = {}
+	lot["lvl"] = 1
 	var C = B.Counter
-	_click(C.key(1, 1).get_center(), {"shift": true})
-	_click(C.key(1, 1).get_center())
-	_ok("кнопками +11", g.Shop.price(g, lot, goods[1]) == usual + 11, goods[1])
+	var S = g.Shop
+	var goods: Array = lot["shop"]["goods"]
+	var one: String = Y.key(q + Vector2i(2, 0))
+	var two: String = Y.key(q + Vector2i(3, 0))
+	var cell := func(id: String, tab := 0) -> Vector2:
+		C.tab = tab
+		C.leaf = 0
+		var list: Array = C.left(g, lot, tab)
+		for n in list.size():
+			if list[n]["id"] == id:
+				return C.cell_box(n).get_center()
+		return Vector2.ZERO
+	# у маленькой лавки окно одного прилавка: одно место, один товар, зато весь
+	g.Yard.bag = {"wood": 64}
+	g.hero.bag.append({"id": "kumgan", "from": ""})
+	S.counter(g, lot, one)
+	_ok("видно одно место", C.seats(lot) == [one + "#0"] and C.pages(lot) == 1, C.seats(lot))
+	_click(cell.call("mat:wood"))
+	_ok("все 64 дерева на одном месте", S.total(lot, "mat:wood") == 64 and S.on(lot, one + "#0") == "mat:wood" and int(g.Yard.bag.get("wood", 0)) == 0, goods.size())
+	_click(cell.call("kumgan"))
+	_ok("другой товар сменил дерево, оно в запасе", S.on(lot, one + "#0") == "kumgan" and S.total(lot, "kumgan") == 2 and S.total(lot, "mat:wood") == 64 and S.kinds(lot) == ["kumgan"], S.kinds(lot))
+	_ok("покупатель видит только прилавок", S.shown(lot).size() == 2 and S.shown(lot).all(func(x): return x["id"] == "kumgan"))
+	_ok("гнильё на продажу не предлагают", cell.call("non") == Vector2.ZERO)
+	B.shut(g)
+	# второй прилавок: подошёл и выбрал своё
+	S.counter(g, lot, two)
+	_drag(cell.call("mat:wood", 1), C.board(lot, 0).get_center())
+	_ok("из запаса на второй прилавок", S.on(lot, two + "#0") == "mat:wood" and S.kinds(lot).size() == 2, S.kinds(lot))
+	_click(cell.call("atlas"))
+	_ok("атлас сменил дерево", S.kinds(lot) == ["kumgan", "atlas"], S.kinds(lot))
+	_right(cell.call("mat:wood", 1))
+	_ok("правой из запаса в сумку", int(g.Yard.bag.get("wood", 0)) == 64 - S.total(lot, "mat:wood") and int(g.Yard.bag.get("wood", 0)) > 0, [g.Yard.bag, S.total(lot, "mat:wood")])
+	B.shut(g)
+	# цена одна на весь товар
+	S.counter(g, lot, one)
+	var x: Dictionary = S.first(lot, "kumgan")
+	var usual: int = S.usual(g, lot, x)
+	_ok("сперва обычная цена", S.price(g, lot, x) == usual)
+	_click(C.key(lot, 0, 1).get_center(), {"shift": true})
+	_click(C.key(lot, 0, 1).get_center())
+	_ok("кнопками +11 на оба кумгана", S.shown(lot).filter(func(u): return u["id"] == "kumgan").all(func(u): return S.price(g, lot, u) == usual + 11), goods)
 	B.wheel = 1
-	B.frame(g, _at(true, 1), {})
-	_ok("колёсиком −1", g.Shop.price(g, lot, goods[1]) == usual + 10)
+	B.frame(g, C.board(lot, 0).get_center(), {})
+	_ok("колёсиком −1", S.price(g, lot, x) == usual + 10)
 	for k in 200:
-		_click(C.key(1, 1).get_center(), {"shift": true})
-	_ok("выше пятикратной не просят", g.Shop.price(g, lot, goods[1]) == usual * B.DEAREST and g.Shop.want(g, lot, goods[1]) < 0.02, goods[1])
-	_click(C.key(1, 2).get_center())
-	_ok("вернул обычную", not goods[1].has("cost"))
-	B.reprice(g, 0, -10)
-	_ok("дешёвое берут охотнее дорогого", g.Shop.want(g, lot, goods[0]) > 0.9)
-	# щелчок без перетаскивания: по вещи на витрине — её цена, кнопкой обратно в сумку, щелчок в сумке — на витрину
-	_click(_at(true, 0))
-	_ok("щелчок показал цену", B.sel == 0 and goods.size() == 3 and B.held.is_empty(), B.sel)
-	_click(C.key(0, 3).get_center())
-	_ok("вернул кнопкой", goods.size() == 2 and _find("kumgan") >= 0, goods)
-	_click(_at(false, _find("kumgan")))
-	_ok("щелчок выложил", goods.size() == 3 and goods[2]["id"] == "kumgan" and B.sel == 2, goods)
-	_drag(_at(true, 2), _at(true, 0))
-	_ok("перетащил на первое место", goods.map(func(x): return x["id"]) == ["kumgan", "cl_watch", "mace"], goods)
+		_click(C.key(lot, 0, 1).get_center(), {"shift": true})
+	_ok("выше пятикратной не просят", S.price(g, lot, x) == usual * B.DEAREST and S.want(g, lot, x) < 0.02, x)
+	_click(C.key(lot, 0, 2).get_center())
+	_ok("вернул обычную", not x.has("cost"))
+	S.reprice(lot, "kumgan", usual - 5)
+	S.add(lot, S.ware(g, "kumgan", false))
+	_ok("подложил: цена та же", S.shown(lot).filter(func(u): return u["id"] == "kumgan").map(func(u): return S.price(g, lot, u)) == [usual - 5, usual - 5, usual - 5], goods)
+	_click(C.key(lot, 0, 3).get_center())
+	_ok("снял в сумку весь товар", S.total(lot, "kumgan") == 0 and S.on(lot, one + "#0") == "", S.kinds(lot))
+	_ok("крест закрывает", not B.frame(g, C.CROSS.get_center(), {"press": true}))
+	B.shut(g)
+	# большая лавка: все места сразу
+	lot["lvl"] = 2
+	for i in 4:
+		lot["blocks"][Y.key(Vector2i(3 + i, 4))] = ["shelf", 3]
+	S.counter(g, lot, one)
+	_ok("видно все места", C.seats(lot).size() == 14 and C.pages(lot) == 2, C.seats(lot))
 	for i in C.PAGE:
 		for k in 4:
-			_ok("кнопка %d %d на своей витрине" % [i, k], C.box_of(true, i).encloses(C.key(i, k)))
-	for k in 9:
-		goods.append(g.Shop.ware(g, "atlas"))
+			_ok("кнопка %d %d на своей доске" % [i, k], C.board(lot, i).encloses(C.key(lot, i, k)))
+	_click(cell.call("mace"))
+	_ok("щелчок положил на свободное", "mace" in S.kinds(lot) and S.kinds(lot).size() == 2, S.kinds(lot))
 	_click(C.NEXT.get_center())
-	_ok("листает витрины", B.page == 1 and B.hit(_at(true, 0)) == [true, 8], B.page)
-	_click(C.key(0, 0).get_center())
-	_ok("цена на втором листе", int(goods[8].get("cost", 0)) == B.usual(g, goods[8]) - 1, goods[8])
-	goods.resize(3)
-	B.frame(g, Vector2(5, 5), {})
-	_ok("лист вернулся", B.page == 0)
-	_ok("крест закрывает", not B.frame(g, B.Counter.CROSS.get_center(), {"press": true}))
-	# снял с прилавка: булава с той же прочностью
-	_click(_at(true, 2), {"shift": true})
-	_ok("булава вернулась той же", g.hero.inv.any(func(x): return x.get("id", "") == "mace" and int(x["dur"]) == 7), g.hero.inv)
+	_drag(cell.call("cl_watch"), C.board(lot, 0).get_center())
+	_ok("перетащил на второй лист", S.on(lot, C.seats(lot)[8]) == "cl_watch", lot["shop"]["show"])
+	_click(cell.call("mace"))
+	_click(C.SPREAD.get_center())
+	_ok("разложил запас сам", C.left(g, lot, 1).is_empty(), C.left(g, lot, 1))
+	C.take(B, g, "mace")
+	_ok("булава вернулась той же", g.hero.inv.any(func(w): return w.get("id", "") == "mace" and int(w["dur"]) == 7), g.hero.inv)
 	# деньги за проданное — ровно названная цена
-	goods[0]["hot"] = false
-	goods[0]["cost"] = 27
+	x = S.first(lot, "atlas")
+	x["hot"] = false
+	S.reprice(lot, "atlas", 27)
 	var till: int = int(lot["shop"]["till"])
-	_ok("продалось за свою цену", g.Shop.sell(g, lot, 0) == 27 and int(lot["shop"]["till"]) == till + 27)
-	goods[0]["cost"] = 33
-	var back: Dictionary = g.Shop.restore(JSON.parse_string(JSON.stringify(lot["shop"])))
-	_ok("цена сохранилась", int(back["goods"][0].get("cost", 0)) == 33, back["goods"])
-	_click(B.all_box().get_center())
-	_ok("всю добычу одной кнопкой", g.hero.bag.is_empty() and goods.size() == 2, goods)
+	_ok("продалось за свою цену", S.sell(g, lot, goods.find(x)) == 27 and int(lot["shop"]["till"]) == till + 27)
+	_ok("кончилось: место свободно", not "atlas" in S.kinds(lot))
+	S.reprice(lot, "cl_watch", 33)
+	var back: Dictionary = S.restore(JSON.parse_string(JSON.stringify(lot["shop"])))
+	_ok("цена и места сохранились", back["show"] == lot["shop"]["show"] and back["goods"].any(func(u): return u["id"] == "cl_watch" and int(u.get("cost", 0)) == 33), back["goods"])
+	_click(C.ALL.get_center())
+	_ok("всю добычу одной кнопкой", g.hero.bag.is_empty() and S.total(lot, "kumgan") == 3, goods)
+	g.Yard.bag = {}
 	B.shut(g)
 	# добыча ложится в сундук логова, если лавки нет
 	var den := {"id": "lair", "blocks": {"1,1": ["sunduk", 4]}, "boxes": {}}

@@ -53,7 +53,7 @@ static func run(g) -> String:
 	g.Talk.close()
 	ok.call("купил", Y._buy(g, d, true) == "" and g.bank == 0 and Y.lots.size() == 1)
 	var lot: Dictionary = Y.lots[0]
-	ok.call("вещи приехали", M.wait.is_empty() and lot["shop"]["goods"].size() == 2 and S.stage(lot) == 2 and S.slots(lot) == 4, S.slots(lot))
+	ok.call("вещи приехали", M.wait.is_empty() and lot["shop"]["goods"].size() == 2 and S.stage(lot) == 2 and S.slots(lot) == 1, S.slots(lot))
 	ok.call("переезд не выгоден", M.worth(lot) / 2 < M.cost(d["cell"]))
 	# ---- продажа через лоток
 	var till: int = lot["shop"]["till"]
@@ -73,7 +73,7 @@ static func run(g) -> String:
 	ok.call("большую рано", E.early(lot, "house") != "" and E.early(lot, "shop") == "")
 	var had: int = lot["shop"]["goods"].size()
 	E.set_up(g, lot, "shop")
-	ok.call("стала лавкой", int(lot["lvl"]) == 1 and not lot["stall"] and Y.has(lot, "till") and Y.has(lot, "sign") and S.slots(lot) == 8 and lot["shop"]["goods"].size() == had, [lot["lvl"], S.slots(lot)])
+	ok.call("стала лавкой", int(lot["lvl"]) == 1 and not lot["stall"] and Y.has(lot, "till") and Y.has(lot, "sign") and S.slots(lot) == 4 and lot["shop"]["goods"].size() == had, [lot["lvl"], S.slots(lot)])
 	ok.call("дальше большая", E.early(lot, "house") == "")
 	Y.rebuild(g)
 	ok.call("проход есть", S._front(g, lot) != Vector2.INF)

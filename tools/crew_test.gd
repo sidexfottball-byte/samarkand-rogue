@@ -32,7 +32,7 @@ static func run(g) -> String:
 	if lot.is_empty():
 		return "crew ok=false не вошёл"
 	var s: Dictionary = lot["shop"]
-	ok.call("лавка стоит", S.stage(lot) == 1 and S.slots(lot) == 8, S.slots(lot))
+	ok.call("лавка стоит", S.stage(lot) == 1 and S.slots(lot) == 4, S.slots(lot))
 	ok.call("дорога к прилавку", S._front(g, lot) != Vector2.INF)
 	var gate: Vector2 = Y.foot(g, Y.GATE) - Vector2(-24, 24)
 	ok.call("дорога к кассе", g.lvl.path(gate, Y.foot(g, Vector2i(12, 10)) - Vector2(0, 20)).size() > 0)
@@ -89,6 +89,7 @@ static func run(g) -> String:
 			s["goods"] = []
 			for q in 200:
 				s["goods"].append(S.ware(g, "kumgan", false))
+			S.fill(lot)
 			s["rep"] = 50.0
 			S._trade(g, lot, day * g.CYCLE, (day + 1.0) * g.CYCLE, false)
 			sum += 200 - s["goods"].size()

@@ -5122,6 +5122,9 @@ func _interact_target(include_house := false) -> Dictionary:
 	pit = net.yard.target(self)
 	if not pit.is_empty():
 		return pit
+	pit = Shop.Guests.target(self)
+	if not pit.is_empty():
+		return pit
 	pit = Stead.target(self)
 	if not pit.is_empty():
 		return pit

@@ -30,6 +30,7 @@ static func _visit(kind: String, each := Callable(), top := 1500) -> Array:
 	var S = g.Shop
 	S.walkers = []
 	S.Guests.calm = 0.0
+	S.fill(lot)
 	S._guest(g, lot, kind)
 	var seen := []
 	if S.walkers.is_empty():
@@ -82,6 +83,7 @@ static func _all() -> void:
 	# ---- втридорога: посмотрел и ушёл
 	s["demand"] = {}
 	s["goods"] = [S.ware(g, "kumgan", false)]
+	S.fill(lot)
 	s["goods"][0]["cost"] = S.usual(g, lot, s["goods"][0]) * 6
 	seen = _visit("plain")
 	_ok("дорого: не берёт", s["goods"].size() == 1 and seen == ["in", "look", "out"] and int(s["till"]) == cost, seen)
@@ -109,10 +111,26 @@ static func _all() -> void:
 	seen = _visit("thief", func(e): if e.job["step"] == "eye": h.pos = e.pos + Vector2(30, 0))
 	h.pos = was_at
 	_ok("подошёл: вор струсил", s["goods"].size() == 1 and not "stuff" in seen and not "завис" in seen, seen)
-	# ---- просто добежал и коснулся
+	# ---- просто добежал: мало, хватают кнопкой
 	seen = _visit("thief", func(e): if e.job["step"] == "run": h.pos = e.pos + Vector2(30, 0))
 	h.pos = was_at
-	_ok("коснулся: вещь вернулась", s["goods"].size() == 1 and "down" in seen, seen)
+	_ok("без кнопки вор ушёл", s["goods"].is_empty() and not "down" in seen, seen)
+	s["goods"] = [S.ware(g, "atlas", false)]
+	var label := [""]
+	seen = _visit("thief", func(e):
+		if e.job["step"] == "run":
+			h.pos = e.pos + Vector2(70, 0)
+			var hand: Dictionary = g._interact_target()
+			label[0] = hand.get("label", "")
+			hand["obj"]["use"].call(g, null))
+	h.pos = was_at
+	_ok("E схватил вора", s["goods"].size() == 1 and "down" in seen and label[0] == "Схватить вора", [seen, label])
+	seen = _visit("thief", func(e):
+		if e.job["step"] == "eye":
+			h.pos = e.pos + Vector2(80, 0)
+			g._interact_target()["obj"]["use"].call(g, null))
+	h.pos = was_at
+	_ok("E прогнал воришку до кражи", s["goods"].size() == 1 and not "stuff" in seen, seen)
 	# ---- вора сбили кувырком
 	s["goods"] = [S.ware(g, "atlas", false)]
 	seen = _visit("thief", func(e):
@@ -163,28 +181,20 @@ static func _all() -> void:
 	g.clothes_own = ["chapan"]
 	g.worn = {"head": "", "body": ""}
 	g.pause.Carry.packed = ["chapan"]
+	var C = B.Counter
+	lot["lvl"] = 3
+	for i in 6:
+		lot["blocks"]["2%d,3" % i] = ["shelf", 3]      # мест хватит всем
 	B.open(g, lot, "")
-	for want in ["mat:wood", "mat:iron", "sap:olma", "raw:gosht", "herb:sabzi", "chapan"]:
-		var list: Array = B.bag_list(g)
-		var at: Dictionary = B.bag_at(g, list)
-		var cell := -1
-		for n in at:
-			if String(list[at[n]].get("id", "")) == want:
-				cell = n
-		if cell >= 0:
-			B._quick(g, [false, cell])
-		var id: String = "cloth:chapan" if want == "chapan" else want
-		_ok("на прилавок: " + want, cell >= 0 and s["goods"].any(func(q): return q["id"] == id), s["goods"])
-	_ok("дерево пачкой", s["goods"][0].get("n", 1) == 5 and int(g.Yard.bag["wood"]) == 7, s["goods"][0])
+	for want in ["mat:wood", "mat:iron", "sap:olma", "raw:gosht", "herb:sabzi", "cloth:chapan"]:
+		_ok("на прилавок: " + want, C.put(B, g, want) and want in S.kinds(lot), [B.note, s["goods"]])
+	_ok("всё дерево на одном месте", S.total(lot, "mat:wood") == 12 and int(g.Yard.bag.get("wood", 0)) == 0 and S.kinds(lot).count("mat:wood") == 1, s["goods"])
 	_ok("одежда ушла от вора", not "chapan" in g.clothes_own and h.food_loot.is_empty(), g.clothes_own)
 	_ok("у всего есть цена", s["goods"].all(func(q): return S.price(g, lot, q) >= 1), s["goods"])
 	var keep: Array = S.restore(JSON.parse_string(JSON.stringify(s)))["goods"]
 	_ok("сохранилось", keep.size() == s["goods"].size() and keep[0].get("n", 1) == 5, keep)
-	while not s["goods"].is_empty():
-		var many: int = s["goods"].size()
-		B._quick(g, [true, 0])
-		if s["goods"].size() >= many:
-			break
+	for id in S.kinds(lot):
+		C.take(B, g, id)
 	_ok("всё вернулось в сумку", s["goods"].is_empty() and int(g.Yard.bag.get("wood", 0)) == 12 and int(g.smithy.bag) == 3 and "chapan" in g.clothes_own and h.food_loot == ["gosht"] and g.pantry.size() == 1 and g.Orchard.stock("olma", "sap") == 1, [s["goods"], g.Yard.bag, g.clothes_own, h.food_loot, g.pantry])
 	B.shut(g)
 	# ---- перекупить у Салима и продать честно невыгодно

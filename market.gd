@@ -5,7 +5,7 @@ extends RefCounted
 const Shop := preload("res://shop.gd")
 const Way := preload("res://way.gd")
 const FULL := 2000                # столько вещей ждёт дома
-const SETUP := [["counter", 11, 11], ["counter", 14, 11], ["till", 12, 9], ["sign", 10, 14], ["crate", 17, 9]]
+const SETUP := [["counter", 11, 11], ["till", 12, 9], ["sign", 10, 14], ["crate", 17, 9]]
 const NEED := "Сначала построй лавку"
 
 static var wait: Array = []       # добыча без лавки: товары, как на складе shop.gd
@@ -85,8 +85,10 @@ static func flush(g) -> int:
 	if lot.is_empty() or wait.is_empty():
 		return 0
 	var n: int = mini(wait.size(), maxi(0, Shop.FULL - lot["shop"]["goods"].size()))
-	lot["shop"]["goods"].append_array(wait.slice(0, n))
+	for x in wait.slice(0, n):
+		Shop.add(lot, x)
 	wait = wait.slice(n)
+	Shop.settle(lot)
 	return n
 
 

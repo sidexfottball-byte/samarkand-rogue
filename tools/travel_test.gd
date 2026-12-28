@@ -105,31 +105,28 @@ static func run(g) -> String:
 	g.Talk.close()
 	ok.call("пращу нельзя", P.take(g, {"from": "kit", "kit": "sling"}).is_empty() and "sling" in g.kits_own)
 	lot["shop"]["goods"] = S._goods(JSON.parse_string(JSON.stringify(lot["shop"]["goods"])))
-	ok.call("сохранение помнит", lot["shop"]["goods"][0].get("kit", "") == "sabre", lot["shop"]["goods"])
+	ok.call("сохранение помнит", lot["shop"]["goods"].any(func(x): return x.get("kit", "") == "sabre"), lot["shop"]["goods"])
 	# снял с прилавка: своё снова своё
 	C.open(g, lot, "")
-	C._quick(g, [true, 0])
+	C.Counter.take(C, g, "kit_sabre")
 	ok.call("вернул саблю", "sabre" in g.kits_own and g.hero.inv.is_empty() and lot["shop"]["goods"].size() == 2 and int(g.smithy.temper["sabre"]) == 2, g.kits_own)
 	# мышью: домашнее оружие из сумки
 	g.kit = "my_axe"
 	g.hero.weapon = {"id": "mace", "dur": 9, "max": 25, "src": ""}      # в руке булава, свой топор виден в сетке
 	g.hero.holster = false
 	g.hero.blade_on = ""
-	var list: Array = C.bag_list(g)
-	var cell := -1
-	for i in 40:
-		if C._entry(g, i).get("k", "") == "kit":
-			cell = i
-	C._quick(g, [false, cell])
-	ok.call("топор на прилавок", lot["shop"]["goods"].any(func(x): return x.get("kit", "") == "my_axe") and not "my_axe" in g.kits_own, [cell, list.size()])
+	C.Counter.here = ""
+	C.Counter.bring(C, g, P.good(g, g.KITS["my_axe"]["wid"]))
+	ok.call("топор на прилавок", lot["shop"]["goods"].any(func(x): return x.get("kit", "") == "my_axe") and not "my_axe" in g.kits_own, lot["shop"]["goods"])
 	C.shut(g)
 	g.pause.open = ""
 	# купили
 	g.kit = "sabre"
 	P.put(g, lot, {"from": "kit", "kit": "sabre"})
 	var till := int(lot["shop"]["till"])
-	lot["shop"]["goods"][0]["hot"] = false
-	var got: int = S.sell(g, lot, 0)
+	var arm: Dictionary = S.first(lot, "kit_sabre")
+	arm["hot"] = false
+	var got: int = S.sell(g, lot, lot["shop"]["goods"].find(arm))
 	ok.call("купили саблю", got > 0 and int(lot["shop"]["till"]) == till + got and not g.smithy.temper.has("sabre"), [got, g.smithy.temper])
 
 	# ---- земля и стройка за одни монеты
@@ -147,7 +144,7 @@ static func run(g) -> String:
 	g.Talk.close()
 	lot["work"]["end"] = S.now(g)
 	E.tick(g, lot)
-	ok.call("торговый дом", S.slots(lot) == 30, S.slots(lot))
+	ok.call("торговый дом", S.slots(lot) == 24, S.slots(lot))
 	g.bank = 100
 	E.open(g, lot)
 	ok.call("без денег никак", pick.call("Открыть новую комнату") and pick.call("Склад") and pick.call("Заплатить за всё") and E.work(lot).is_empty() and g.bank >= 0, [g.bank, E.work(lot)])

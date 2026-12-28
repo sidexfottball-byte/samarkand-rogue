@@ -62,14 +62,14 @@ static func run(g) -> String:
 	E.hand_over(g, lot)
 	ok.call("работа пошла", E.busy(lot) and absf(E.seconds(g, lot) - 240.0) < 2.0 and Y.res["wood"] == 0, E.seconds(g, lot))
 	ok.call("рабочие пришли", g.enemies.filter(func(e): return e.job.has("builder")).size() == 2)
-	ok.call("во время стройки лавка открыта", S.slots(lot) == 8 and S._front(g, lot) != Vector2.INF)
+	ok.call("во время стройки лавка открыта", S.slots(lot) == 4 and S._front(g, lot) != Vector2.INF)
 	var back: Dictionary = Y.clean(JSON.parse_string(JSON.stringify(lot)))
 	ok.call("стройка в сохранении", back["work"]["id"] == "house" and absf(float(back["work"]["end"]) - float(lot["work"]["end"])) < 0.1 and int(back["lvl"]) == 1)
 	# вор стоит там, где встанет стена
 	g.hero.pos = Y.foot(g, Vector2i(8, 12)) - Vector2(0, 24)
 	g.clock += 250.0
 	E.tick(g, lot)
-	ok.call("большая лавка", int(lot["lvl"]) == 2 and S.slots(lot) == 16 and E.work(lot).is_empty() and Y.count(lot, "sign") == 1 and Y.count(lot, "till") == 1, [lot["lvl"], S.slots(lot)])
+	ok.call("большая лавка", int(lot["lvl"]) == 2 and S.slots(lot) == 14 and E.work(lot).is_empty() and Y.count(lot, "sign") == 1 and Y.count(lot, "till") == 1, [lot["lvl"], S.slots(lot)])
 	ok.call("не замурован", not g._blocked(g.hero.pos, 10.0) and g.lvl.path(g.hero.pos, Y.foot(g, Y.GATE) - Vector2(-24, 24)).size() > 0)
 	# ---- остальное: ставим всё по очереди, ко всему есть дорога
 	for r in Y.res:
@@ -99,7 +99,7 @@ static func run(g) -> String:
 		if id == "water" and not near:
 			continue      # середина пруда
 		ok.call("не подойти %s %s" % [id, k], near)
-	ok.call("торговый дом", S.slots(lot) == 30 and int(lot["lvl"]) == 3, S.slots(lot))
+	ok.call("торговый дом", S.slots(lot) == 24 and int(lot["lvl"]) == 3, S.slots(lot))
 	E.open(g, lot)
 	ok.call("всё построено", "уже стоит" in g.Talk.on["line"], g.Talk.on["line"])
 	g.Talk.close()
@@ -114,7 +114,7 @@ static func run(g) -> String:
 	g.houses.leave(g, Vector2.INF, true)
 	var other: Dictionary = g.houses.doors.filter(func(q): return q["kind"] == "mine" and q["id"] != lot["id"])[0]
 	g.bank = 5000
-	ok.call("переезд", Y._move(g, other, Y.lots[0]) == "" and Y.lots[0]["id"] == other["id"] and int(Y.lots[0]["lvl"]) == 3 and Y.lots[0]["adds"].size() == 8 and Y.lots[0]["big"] == lot["big"] and S.slots(Y.lots[0]) == 30)
+	ok.call("переезд", Y._move(g, other, Y.lots[0]) == "" and Y.lots[0]["id"] == other["id"] and int(Y.lots[0]["lvl"]) == 3 and Y.lots[0]["adds"].size() == 8 and Y.lots[0]["big"] == lot["big"] and S.slots(Y.lots[0]) == 24)
 	# ---- двор времён пустыря: постройки те же, но в комнатах; своё не пропало
 	var O = g.Orchard
 	O.restore(null)
@@ -125,7 +125,7 @@ static func run(g) -> String:
 	O.restore(null)
 	E.trees()
 	var now: Dictionary = Y.lots[0]
-	ok.call("старый двор в комнатах", int(now["lvl"]) == 2 and now["land"] == ["shop", "garden", "store"] and S.slots(now) == 16 and Y.count(now, "bed") == 6 and not Y.has(now, "brick_wall") and now["dog"] == 1, [now["land"], now["blocks"]])
+	ok.call("старый двор в комнатах", int(now["lvl"]) == 2 and now["land"] == ["shop", "garden", "store"] and S.slots(now) == 14 and Y.count(now, "bed") == 6 and not Y.has(now, "brick_wall") and now["dog"] == 1, [now["land"], now["blocks"]])
 	ok.call("деревья саженцами", O.stock("olma", "sap") == 1, O.st)
 	ok.call("лишнее на складе", Y.crates == {"lamp": 1, "sunduk": 1}, Y.crates)
 	ok.call("сундук с вещами цел", now["boxes"].size() == 1 and now["blocks"].get(now["boxes"].keys()[0], [""])[0] == "sunduk", now["boxes"])

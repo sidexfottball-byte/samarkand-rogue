@@ -54,23 +54,19 @@ static func run(g) -> String:
 	# ---- на прилавок
 	lot["shop"]["goods"] = []
 	C.open(g, lot, "")
-	var cell := func(id: String) -> int:
-		var list: Array = C.bag_list(g)
-		var at: Dictionary = C.bag_at(g, list)
-		for n in at:
-			if list[at[n]].get("id", "") == id:
-				return n
-		return -1
-	for id in ["mat:iron", "mat:ore_cu", "mat:stone", "thing:kovyor", "thing:kovyor"]:
-		C._quick(g, [false, cell.call(id)])
+	lot["lvl"] = 2
+	C.Counter.here = ""
+	for i in 4:
+		lot["blocks"]["%d,3" % (4 + i)] = ["counter", 2]
+	for id in ["mat:iron", "mat:ore_cu", "mat:stone", "thing:kovyor"]:
+		C.Counter.put(C, g, id, -1, id != "thing:kovyor")
 	var goods: Array = lot["shop"]["goods"]
 	ok.call("легло", goods.map(func(x): return [x["id"], int(x.get("n", 1))]) == [["mat:iron", 5], ["mat:ore_cu", 5], ["mat:stone", 5], ["thing:kovyor", 1], ["thing:kovyor", 1]], goods)
 	ok.call("в сумке остаток", ids.call() == {"mat:ore_cu": 2, "mat:stone": 7, "mat:iron": 1}, ids.call())
 	ok.call("краденый ковёр помечен", goods.size() == 5 and goods.slice(3).filter(func(x): return x["hot"]).size() == 1, goods)
 	ok.call("цена есть", goods.all(func(x): return g.Shop.usual(g, lot, x) > 0))
 	# снял с прилавка: снова в сумке, краденое осталось краденым
-	C._quick(g, [true, 4])
-	C._quick(g, [true, 3])
+	C.Counter.take(C, g, "thing:kovyor")
 	C.shut(g)
 	g.pause.open = ""
 	ok.call("вернул ковры", ids.call().get("thing:kovyor", 0) == 2 and P.Hoard.hot(g, "kovyor") == 1, [ids.call(), g.hot_stock])

@@ -1373,6 +1373,7 @@ func _yard_host() -> void:
 		Y.put(g, lot, Vector2i(q[0], q[1]), "counter")
 	for k in 5:
 		lot["shop"]["goods"].append(S.ware(g, "kumgan", false))
+	S.fill(lot)
 	lot["dog"] = 1
 	g.houses.leave(g, Vector2.INF, true)
 	# друг купил свой двор и построил прилавок

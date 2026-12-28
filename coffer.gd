@@ -2,7 +2,7 @@ extends RefCounted
 # Окно с двумя сетками: сверху сундук или прилавок, снизу сумка. Вещь берут мышью и кладут, куда хочется.
 # ЛКМ берёт стопку и кладёт её, ПКМ берёт половину и кладёт по одной, Shift+ЛКМ перекидывает на другую сторону.
 # Сундук двора и сундук логова помнят свои ячейки: lot["boxes"][клетка] = {"номер ячейки": {k, id, list}}.
-# На прилавке у каждой вещи своя цена: − и + на ценнике или колёсико над витриной. Не тронул цену — идёт обычная.
+# Прилавок открывается отсюда же, но окно у него своё: counter.gd. Отсюда он берёт, как вещь становится товаром и обратно.
 const Pix := preload("res://pix.gd")
 const Shop := preload("res://shop.gd")
 const Counter := preload("res://counter.gd")     # вид прилавка
@@ -35,12 +35,11 @@ static var home := true          # откуда взял: true — из сумк
 static var from := Vector2.ZERO
 static var cell0 := -1
 static var dragging := false
-static var sel := -1             # чья цена справа
+static var sel := -1             # прилавок: выбранное место
 static var page := 0
 static var low_page := 0
 static var wheel := 0
-static var grab := []            # прилавок: на что нажали, пока не потащили
-static var hold := []            # держат − или +: [вещь, в какую сторону]
+static var hold := []            # держат − или +: [место, в какую сторону]
 static var hold_t := 0.0
 static var held_n := 0
 static var sprinkle := []        # ведут правой: по одной в каждую ячейку, здесь последняя
@@ -49,7 +48,7 @@ static var note_t := 0.0
 static var t := 0.0
 
 
-static func open(g, where: Dictionary, k: String) -> void:
+static func open(g, where: Dictionary, k: String, counter := "") -> void:
 	lot = where
 	at = k
 	shop = k == ""
@@ -60,7 +59,6 @@ static func open(g, where: Dictionary, k: String) -> void:
 		at2 = two[1]
 		k = at
 	held = {}
-	grab = []
 	hold = []
 	dragging = false
 	sel = -1
@@ -68,7 +66,10 @@ static func open(g, where: Dictionary, k: String) -> void:
 	low_page = 0
 	wheel = 0
 	note = ""
+	note_t = 0.0
 	t = 0.0
+	if shop:
+		Counter.open(g, lot, counter)
 	if not shop and not lot.has("boxes"):
 		lot["boxes"] = {}
 	if not shop and not lot["boxes"].has(k):
@@ -252,15 +253,9 @@ static func keep(g, where: Dictionary) -> int:
 
 # ---------- верхняя сетка ----------
 
-static func goods() -> Array:
-	return lot["shop"]["goods"]
-
-
 static func up(g, i: int) -> Dictionary:
 	if i < 0:
 		return {}
-	if shop:
-		return _unware(g, goods()[i]) if i < goods().size() else {}
 	var h := _half(i)
 	return lot["boxes"].get(h[0], {}).get(h[1], {})
 
@@ -334,10 +329,6 @@ static func _lift(g, i: int, n: int) -> Dictionary:
 	var p := up(g, i)
 	if p.is_empty():
 		return {}
-	if shop:
-		goods().remove_at(i)
-		p.erase("ware")
-		return p
 	var got: Array = []
 	for z in mini(n, p["list"].size()):
 		got.append(p["list"].pop_back())
@@ -352,27 +343,6 @@ static func _alike(a: Dictionary, b: Dictionary) -> bool:
 
 # положить в ячейку i из стопки p не больше n штук. Меняет p. true — что-то легло
 static func _lay(g, i: int, p: Dictionary, n: int) -> bool:
-	if shop:
-		var no := _refuse(g, p)
-		if no != "":
-			say(no)
-			return false
-		var ok := false
-		while n > 0 and not p["list"].is_empty() and goods().size() < Shop.FULL:
-			var x := _ware(g, p, p["list"].pop_back())
-			n -= 1
-			if p["k"] == "pouch":      # штучное лежит пачкой
-				var pack := 1
-				while pack < g.Wares.pack(p["id"]) and n > 0 and not p["list"].is_empty():
-					p["list"].pop_back()
-					pack += 1
-					n -= 1
-				x["n"] = pack
-			goods().insert(mini(i, goods().size()), x)
-			ok = true
-		if ok:
-			sel = mini(i, goods().size() - 1)
-		return ok
 	var half := _half(i)
 	if iced() and p["k"] != "food" and not String(p["id"]).begins_with("herb:"):
 		say("В яхчал кладут только еду")
@@ -408,8 +378,6 @@ static func _drop_in(box: Dictionary, p: Dictionary) -> bool:
 
 # вся стопка наверх, куда влезет
 static func _toss(g, p: Dictionary) -> bool:
-	if shop:
-		return _lay(g, goods().size(), p, 999) and p["list"].is_empty()
 	for pass_ in 2:
 		for i in size():
 			if p["list"].is_empty():
@@ -513,16 +481,13 @@ static func _to_bag(g, p: Dictionary, anyway := false, cell := -1, n := 999) -> 
 # ---------- мышь ----------
 
 static func box_of(top: bool, i: int) -> Rect2:
-	if shop:
-		return Counter.box_of(top, i)
 	if at2 != "":
 		return Rect2((TOP2 if top else LOW2) + Vector2(i % WIDE, i / WIDE) * STEP2, CELL)
 	return Rect2((TOP if top else LOW) + Vector2(i % SIDE, i / SIDE) * STEP, CELL)
 
 
-# сколько ячеек видно разом: у прилавка витрин меньше, зато они большие
 static func page_of(top: bool) -> int:
-	return Counter.PAGE if shop and top else (size() if top else PAGE)
+	return size() if top else PAGE
 
 
 static func hit(mouse: Vector2) -> Array:
@@ -538,11 +503,11 @@ const ALL := Rect2(854, 594, 214, 34)
 
 
 static func all_box() -> Rect2:
-	return Counter.ALL if shop else (Rect2(993, 596, 214, 34) if at2 != "" else ALL)
+	return Rect2(993, 596, 214, 34) if at2 != "" else ALL
 
 
 static func frame_box() -> Rect2:
-	return Counter.BOX if shop else (BOX2 if at2 != "" else BOX)
+	return BOX2 if at2 != "" else BOX
 
 
 # кадр окна. false — закрыли
@@ -550,36 +515,24 @@ static func frame(g, mouse: Vector2, ev: Dictionary, dt := 0.0) -> bool:
 	t += dt
 	note_t = maxf(0.0, note_t - dt)
 	if shop:
-		Counter.run(load("res://coffer.gd"), g, dt)
-		page = clampi(page, 0, Counter.pages(load("res://coffer.gd")) - 1)
+		return Counter.frame(load("res://coffer.gd"), g, mouse, ev, dt)
 	var q := hit(mouse)
 	if wheel != 0:
 		var way := wheel
 		wheel = 0
-		if shop and not q.is_empty() and q[0] and q[1] < goods().size():
-			sel = q[1]
-			reprice(g, sel, -way * (10 if ev.get("shift", false) else 1))
-		elif not q.is_empty() and not q[0]:
+		if not q.is_empty() and not q[0]:
 			low_page = clampi(low_page + way, 0, _low_pages(g))
-		elif shop:
-			page = clampi(page + way, 0, Counter.pages(load("res://coffer.gd")) - 1)
 	if ev.get("press", false):
 		from = mouse
 		held_n = 0
-		if shop and held.is_empty() and Counter.press(load("res://coffer.gd"), g, mouse, ev.get("shift", false)):
-			return true
 		if held.is_empty():
 			if q.is_empty():
-				if shop and Counter.CROSS.has_point(mouse):
-					return false
 				if all_box().has_point(mouse):
 					_everything(g)
 					return true
 				return frame_box().has_point(mouse)
 			if ev.get("shift", false):
 				_quick(g, q)
-			elif shop:
-				grab = q
 			else:
 				_pick(g, q, 999)
 				dragging = not held.is_empty()
@@ -602,23 +555,6 @@ static func frame(g, mouse: Vector2, ev: Dictionary, dt := 0.0) -> bool:
 		elif not q.is_empty() and q != sprinkle and not held.is_empty():
 			_place(g, q, 1)
 			sprinkle = q
-	# прилавок: потащил — вещь в руке, просто щёлкнул — легла на витрину или показала цену
-	if not grab.is_empty() and mouse.distance_to(from) > 8.0:
-		_pick(g, grab, 999)
-		dragging = not held.is_empty()
-		cell0 = grab[1] if dragging else -1
-		grab = []
-	elif not grab.is_empty() and ev.get("release", false):
-		if not grab[0]:
-			var many: int = goods().size()
-			_quick(g, grab)
-			sel = goods().size() - 1 if goods().size() > many else sel
-			if goods().size() > many:
-				page = sel / Counter.PAGE      # показать, куда легла
-		elif grab[1] < goods().size():
-			sel = grab[1]
-			g._sfx("ui_move", null, -10.0)
-		grab = []
 	if ev.get("release", false) and dragging:
 		dragging = false
 		if not held.is_empty() and mouse.distance_to(from) > 8.0:
@@ -654,8 +590,6 @@ static func _size(g, q: Array) -> int:
 static func _pick(g, q: Array, n: int) -> void:
 	home = not q[0]
 	if q[0]:
-		if shop and q[1] < goods().size():
-			sel = -1
 		held = _lift(g, q[1], n)
 	else:
 		held = _from_bag(g, _entry(g, q[1]), n)
@@ -669,7 +603,7 @@ static func _place(g, q: Array, n: int) -> void:
 	var ok := false
 	if q[0]:
 		var there := up(g, q[1])
-		if not shop and not there.is_empty() and not _alike(there, held) and n > 1:
+		if not there.is_empty() and not _alike(there, held) and n > 1:
 			var old := _lift(g, q[1], 999)      # поменялись местами
 			_lay(g, q[1], held, 999)
 			if held["list"].is_empty():
@@ -728,7 +662,7 @@ static func _everything(g) -> void:
 			_to_bag(g, p, true)
 			break
 	n -= g.hero.bag.size()
-	for r in g.Pouch.MATS if not shop else []:      # и весь материал с плеч
+	for r in g.Pouch.MATS:      # и весь материал с плеч
 		var p := {"k": "pouch", "id": "mat:" + String(r), "list": g.Pouch.take(g, "mat:" + String(r), 999)}
 		var many: int = p["list"].size()
 		if many > 0 and not _toss(g, p):
@@ -737,19 +671,6 @@ static func _everything(g) -> void:
 		n += many
 	say("Складывать нечего" if n == 0 else "Переложил: %d" % n)
 	g._sfx("rustle", null, -4.0)
-
-
-# ---------- цена ----------
-
-static func usual(g, x: Dictionary) -> int:
-	return Shop.usual(g, lot, x)
-
-
-static func reprice(g, i: int, by: int) -> void:
-	var x: Dictionary = goods()[i]
-	var was := Shop.price(g, lot, x)
-	x["cost"] = clampi(was + by, 1, maxi(2, usual(g, x) * DEAREST))
-	g._sfx("ui_move", null, -12.0)
 
 
 # ---------- рисование ----------
@@ -765,7 +686,7 @@ static func icon(g, c: CanvasItem, p: Dictionary, mid: Vector2) -> void:
 
 static func name_of(g, p: Dictionary) -> String:
 	if p["k"] == "pouch":
-		return g.Pouch.title(g, p["id"]) + (" ×%d" % p["list"].size() if shop and p["list"].size() > 1 else "")
+		return g.Pouch.title(g, p["id"]) 
 	return g.WEAPONS[p["id"]]["name"] if p["k"] == "weapon" else g.GOODS[p["id"]]["name"]
 
 

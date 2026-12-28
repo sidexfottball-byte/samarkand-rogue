@@ -111,6 +111,7 @@ static func clean(l) -> Dictionary:
 		lot["dog"] = clampi(int(l.get("dog", 0)), 0, 3)
 		lot["shop"] = Shop.restore(l.get("shop", null))
 		Estate.renew(lot, l)
+		Shop.fill(lot)
 		lot["boxes"] = load("res://coffer.gd").clean(l.get("boxes"), lot["blocks"])
 		return lot
 	lot["land"] = Land.clean(l.get("land"))
@@ -132,6 +133,9 @@ static func clean(l) -> Dictionary:
 	lot["shop"] = Shop.restore(l.get("shop", null))
 	lot["boxes"] = load("res://coffer.gd").clean(l.get("boxes"), lot["blocks"])
 	Estate.clean(lot, l)
+	if not (l.get("shop") is Dictionary and l["shop"].get("show") is Dictionary):      # запись до мест на витрине
+		Shop.fill(lot)
+	Shop.settle(lot)
 	return lot
 
 
@@ -284,6 +288,7 @@ static func _move(g, d: Dictionary, old: Dictionary) -> String:
 		if id != "shop" and Estate.has(old, id):
 			Estate.set_up(g, fresh_lot, id)
 	fresh_lot["work"] = old.get("work", {})
+	Shop.settle(fresh_lot)
 	if has(old, "trough") and not has(fresh_lot, "trough"):
 		crates["trough"] = mini(99, int(crates.get("trough", 0)) + 1)      # кормушку увозит с собой: ставится даром
 	g.net.yard.bought[d["id"]] = {"price": maxi(0, cost(d["cell"]) - Market.worth(old) / 2), "old": old, "shop": old["shop"]}
@@ -495,12 +500,16 @@ static func _use(g, lot: Dictionary, p: Dictionary, id: String) -> void:
 	match id:
 		"counter", "shelf":
 			p["kind"] = "use"
-			p["label"] = "Лавка: товар, цены, люди"
-			p["use"] = func(gm, _q): Shop.menu(gm, lot)
+			p["label"] = "Разложить товар" if Shop.all_at_once(lot) else "Прилавок: товар и цена"
+			p["use"] = func(gm, _q): Shop.counter(gm, lot, p["block"])
 		"till":
 			p["kind"] = "use"
 			p["label"] = "Касса: %d" % int(lot["shop"]["till"])
-			p["use"] = func(gm, _q): Shop.cash(gm, lot)
+			p["use"] = func(gm, _q):
+				if int(lot["shop"]["till"]) > 0:
+					Shop.cash(gm, lot)
+				else:
+					Shop.menu(gm, lot)
 		"chest":
 			p["kind"] = "use"
 			p["label"] = "Открыть сундук"

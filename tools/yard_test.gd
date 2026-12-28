@@ -84,6 +84,7 @@ static func run(g) -> String:
 	for q in 6:
 		h.bag.append({"id": ["kumgan", "atlas"][q % 2], "from": ""})
 	S.stow(g, lot)
+	ok.call("склад не на виду", S.kinds(lot).is_empty() and S.fill(lot) == mini(2, S.slots(lot)))
 	ok.call("товар на складе", s["goods"].size() == 6 and h.bag.is_empty() and S.stage(lot) == 2, s["goods"].size())
 	seed(7)
 	var got := 0
@@ -103,6 +104,7 @@ static func run(g) -> String:
 	s["goods"] = []
 	for q in 30:
 		s["goods"].append(S.ware(g, "kumgan", false))
+	S.fill(lot)
 	s["till"] = 0
 	S.now(g)
 	s["man"] = S.hands(g, lot)[2]
@@ -219,6 +221,7 @@ static func run(g) -> String:
 		s["goods"] = []
 		for q in 9:
 			s["goods"].append(S.ware(g, "kumgan", false))
+		S.fill(lot)
 		s["man"] = {}
 		s["rate"] = 0
 		var sold := false

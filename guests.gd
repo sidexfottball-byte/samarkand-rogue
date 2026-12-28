@@ -14,6 +14,7 @@ const EYE := 4.0                   # столько вор озирается: �
 const STUFF := 1.2                 # пихает вещь за пазуху
 const FUMBLE := 1.6                # возится с дверью
 const TOUCH := 46.0
+const REACH := 96.0                # с такого расстояния вора хватают кнопкой
 const HEAR := {"cheap": ["Как дёшево!", "Беру, пока не передумал!", "Почти даром!"], "good": ["Беру!", "Хорошая цена.", "То, что надо."], "so": ["Дороговато, но беру.", "Ладно, уговорил."],
 	"no": ["Дорого!", "На базаре дешевле.", "Я подумаю."], "bad": ["Сколько?! Ну уж нет!", "Грабёж!", "За такие деньги?"], "poor": ["Не по карману.", "В другой раз."]}
 
@@ -25,17 +26,10 @@ static func reset() -> void:
 	calm = 25.0
 
 
-# витрина i стоит на детали k: [клетка, какая по счёту в ней]
-static func home_of(g, lot: Dictionary, i: int) -> Array:
-	var from := 0
-	for k in lot["blocks"]:
-		if int(lot["blocks"][k][1]) <= 0:
-			continue
-		var n: int = g.Yard.B.LIST[lot["blocks"][k][0]].get("slots", 0)
-		if i < from + n:
-			return [k, i - from]
-		from += n
-	return []
+# на чём лежит вещь: [клетка, какая по счёту в ней]
+static func home_of(g, lot: Dictionary, x: Dictionary) -> Array:
+	var slot: String = g.Shop.slot_of(lot, x["id"])
+	return [slot.get_slice("#", 0), int(slot.get_slice("#", 1))] if slot != "" else []
 
 
 # где встать у детали k
@@ -55,7 +49,7 @@ static func door(g) -> Vector2:
 
 
 static func shown(g, lot: Dictionary) -> Array:
-	return lot["shop"]["goods"].slice(0, maxi(1, g.Shop.slots(lot)))
+	return g.Shop.shown(lot)
 
 
 static func enter(g, lot: Dictionary, kind := ""):
@@ -83,15 +77,17 @@ static func enter(g, lot: Dictionary, kind := ""):
 # выбрать, на что смотреть дальше. false — смотреть не на что
 static func aim(g, lot: Dictionary, e) -> bool:
 	var j: Dictionary = e.job
-	var list: Array = shown(g, lot).filter(func(x): return not x.has("held") and not x["id"] in j["not"])
+	var list := []      # с каждого прилавка по одной: гора дерева не заслоняет остальное
+	for x in shown(g, lot):
+		if not x.has("held") and not x["id"] in j["not"] and not list.any(func(q): return q["id"] == x["id"]):
+			list.append(x)
 	list.shuffle()
 	if j["who"] != "plain":      # богач и вор глядят на самое дорогое
 		list.sort_custom(func(a, b): return g.Wares.base(g, a) > g.Wares.base(g, b))
 		if list.size() > 2 and randf() < 0.4:
 			list.push_front(list.pop_at(1))
 	for x in list:
-		var i: int = index(lot, x)
-		var h := home_of(g, lot, i)
+		var h := home_of(g, lot, x)
 		if h.is_empty():
 			continue
 		var at := near(g, lot, h[0])
@@ -192,8 +188,8 @@ static func step(g, e, dt: float) -> void:
 					g._float("Пёс рычит!", e.pos + Vector2(-40, -128), Color("ffb070"))
 			if not j.has("warn"):
 				j["warn"] = true
-				g._say("Воришка у прилавка! Подойди к нему, и он струсит.", 3.5)
-			if j["t"] > 0.4 and g.hero.pos.distance_to(e.pos) < TOUCH + 14.0:
+				g._say("Воришка у прилавка! Подойди и нажми E, пока он не схватил товар.", 3.5)
+			if j["t"] > 0.4 and (g.hero.pos.distance_to(e.pos) < TOUCH + 14.0 or hit_by_hero(g, e)):
 				caught(g, e)
 			elif j["t"] >= EYE:
 				grab(g, lot, e)
@@ -312,13 +308,34 @@ static func grab(g, lot: Dictionary, e) -> void:
 		j["locked"] = true
 	g._sfx("bell", null, 2.0 if j.has("locked") else -4.0)
 	g._float("Хвать!", e.pos + Vector2(-26, -128), Color("ff8a5a"))
-	g._say(("Сигналка! Дверь заперта, вору не уйти: %s. Догони его!" if j.has("locked") else "Вор! Унёс: %s. Догони и коснись его!") % g.Wares.label(g, j["loot"]).to_lower(), 4.0)
+	g._say(("Сигналка! Дверь заперта, вору не уйти: %s. Подойди к нему и нажми E." if j.has("locked") else "Вор схватил: %s! Догони его и нажми E.") % g.Wares.label(g, j["loot"]).to_lower(), 4.0)
 
 
+# вор в лавке рядом: E хватает его, пока не украл — прогоняет
+static func target(g) -> Dictionary:
+	var best = null
+	for e in g.Shop.walkers:
+		var j: Dictionary = e.job
+		if e.gone or e.dead or j.get("who", "") != "thief" or not (j.has("loot") or j["step"] == "eye"):
+			continue
+		var d: float = g.hero.pos.distance_to(e.pos)
+		if d < REACH and (best == null or d < g.hero.pos.distance_to(best.pos)):
+			best = e
+	if best == null:
+		return {}
+	return {"type": "use", "obj": {"pos": best.pos, "use": func(gm, _p): snatch(gm, best)}, "label": "Схватить вора" if best.job.has("loot") else "Прогнать воришку"}
+
+
+static func snatch(g, e) -> void:
+	g.hero.face = (e.pos - g.hero.pos).angle()
+	caught(g, e)
+
+
+# кувырком или пинком тоже можно
 static func hit_by_hero(g, e) -> bool:
 	var h = g.hero
 	var d: float = h.pos.distance_to(e.pos)
-	return d < TOUCH or h.kick_t > 0.0 and d < g.KICK_RANGE and g._angle_diff(h.face, (e.pos - h.pos).angle()) < 1.2
+	return h.roll_t > 0.0 and d < TOUCH + 10.0 or h.kick_t > 0.0 and d < g.KICK_RANGE and g._angle_diff(h.face, (e.pos - h.pos).angle()) < 1.2
 
 
 # сбит: вещь падает и возвращается на витрину. true — удар на этом кончился, обычного прохожего бить нельзя и тут
@@ -332,10 +349,10 @@ static func caught(g, e) -> bool:
 		return true
 	var lot: Dictionary = g.Yard.here(g)
 	var s: Dictionary = lot["shop"]
-	s["goods"].insert(0, j["loot"])
+	g.Shop.add(lot, j["loot"], true)
 	s["rep"] = minf(100.0, float(s["rep"]) + 2.0)
 	g.Shop.note(g, lot, "поймали вора, вернули: %s" % g.Wares.label(g, j["loot"]).to_lower())
-	g._float("Поймал! %s снова на витрине" % g.Wares.label(g, j["loot"]), e.pos + Vector2(-90, -128), Color("b8f0a0"))
+	g._float("Поймал! %s снова на прилавке" % g.Wares.label(g, j["loot"]), e.pos + Vector2(-90, -128), Color("b8f0a0"))
 	j.erase("loot")
 	j["step"] = "down"
 	j["t"] = 0.0
@@ -363,6 +380,36 @@ static func _bubble(c: CanvasItem, at: Vector2) -> void:
 	c.draw_arc(at, 16.0, 0.0, TAU, 24, Color("3a2416"), 2.0)
 
 
+# какой кнопкой его ловить: видно издалека, прямо над вором
+static func _key(c: CanvasItem, at: Vector2, t: float) -> void:
+	var up := absf(sin(t * 7.0)) * 3.0
+	var r := Rect2(at + Vector2(-13, -13 - up), Vector2(26, 26))
+	c.draw_rect(Rect2(at + Vector2(-13, -8), Vector2(26, 25)), Color("1c120c"))
+	c.draw_rect(r.grow(2.0), Color("1c120c"))
+	c.draw_rect(r, Color("ffd34e"))
+	c.draw_rect(Rect2(r.position + Vector2(2, 2), Vector2(22, 3)), Color(1, 1, 1, 0.55))
+	c.draw_string(ThemeDB.fallback_font, r.position + Vector2(0, 21), "E", HORIZONTAL_ALIGNMENT_CENTER, 26, 21, Color("2a1c12"))
+
+
+# погоня: круг, внутри которого вора можно схватить, кнопка над ним и стрелка от хозяина, если вор далеко
+static func _hunt(g, c: CanvasItem, e, head: Vector2) -> void:
+	var to: Vector2 = e.pos - g.hero.pos
+	var near_: bool = to.length() < REACH
+	c.draw_set_transform(e.pos + Vector2(0, -4), 0.0, Vector2(1.0, 0.55))
+	var col := Color("ffd34e") if near_ else Color("e0482c")
+	c.draw_circle(Vector2.ZERO, REACH, Color(col, 0.12))
+	c.draw_arc(Vector2.ZERO, REACH, 0.0, TAU, 48, Color(col, 0.55 + 0.35 * absf(sin(g.time * 6.0))), 4.0)
+	c.draw_set_transform(Vector2.ZERO)
+	if not near_:      # вплотную кнопку пишет сама подсказка
+		_key(c, head + Vector2(0, -4), g.time)
+		var a := to.angle()
+		var p: Vector2 = g.hero.pos + Vector2(0, -36) + Vector2.from_angle(a) * (64.0 + 6.0 * absf(sin(g.time * 7.0)))
+		var side := Vector2.from_angle(a + PI / 2.0)
+		var fwd := Vector2.from_angle(a)
+		c.draw_colored_polygon(PackedVector2Array([p + fwd * 21.0, p + side * 15.0 - fwd * 9.0, p - side * 15.0 - fwd * 9.0]), Color("1c120c"))
+		c.draw_colored_polygon(PackedVector2Array([p + fwd * 16.0, p + side * 10.0 - fwd * 6.0, p - side * 10.0 - fwd * 6.0]), Color("ff6a3c"))
+
+
 static func draw(g, c: CanvasItem) -> void:
 	var Face = load("res://counter.gd")
 	var hidden: bool = not g.Yard.roofed.has(g.Yard.key(Vector2i((g.hero.pos / TS).floor()) - g.Yard.org(g)))
@@ -387,10 +434,10 @@ static func draw(g, c: CanvasItem) -> void:
 				var a: float = g.time * 5.0 + k * TAU / 3.0
 				c.draw_circle(e.pos + Vector2(cos(a) * 20.0, -70.0 + sin(a) * 6.0), 3.0, Color("ffe08a"))
 		elif j.has("loot"):
-			_bubble(c, head)
-			c.draw_rect(Rect2(head + Vector2(-2, -9), Vector2(4, 11)), Color("c8321e"))
-			c.draw_rect(Rect2(head + Vector2(-2, 5), Vector2(4, 4)), Color("c8321e"))
+			_hunt(g, c, e, head)
 		elif j["who"] == "thief" and j["step"] == "eye":
+			if g.hero.pos.distance_to(e.pos) >= REACH:
+				_key(c, head + Vector2(0, -36), g.time)
 			_bubble(c, head)
 			c.draw_rect(Rect2(head + Vector2(-13, -6), Vector2(26, 11)), Color("2a1c16"))      # повязка, и глаза бегают
 			for q in [-6.0, 6.0]:

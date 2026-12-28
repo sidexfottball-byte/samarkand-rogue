@@ -43,7 +43,7 @@ static var sneak = null             # работник, что крадётся 
 
 
 static func fresh() -> Dictionary:
-	return {"goods": [], "till": 0, "paid": 0, "rate": 1, "rep": 40.0, "t": -1.0, "man": {}, "crew": {}, "book": [], "sold": 0, "earned": 0, "due": 0, "tax_day": 0, "order": {}, "raid": {}, "demand": {}, "wary": 0, "best": 0, "week": 0, "nights": 0}
+	return {"goods": [], "show": {}, "till": 0, "paid": 0, "rate": 1, "rep": 40.0, "t": -1.0, "man": {}, "crew": {}, "book": [], "sold": 0, "earned": 0, "due": 0, "tax_day": 0, "order": {}, "raid": {}, "demand": {}, "wary": 0, "best": 0, "week": 0, "nights": 0}
 
 
 static func restore(d) -> Dictionary:
@@ -61,6 +61,11 @@ static func restore(d) -> Dictionary:
 		s["called"] = -1
 		s["begged"] = int(d.get("begged", -1)) if d.get("begged", -1) is float or d.get("begged", -1) is int else -1      # скидку просят раз в день, и загрузка её не возвращает
 		s["goods"] = _goods(s["goods"])
+		var show_ := {}
+		for k in s["show"]:
+			if _wares().has(str(s["show"][k])) and not str(s["show"][k]) in show_.values() and show_.size() < 99:
+				show_[str(k).left(16)] = str(s["show"][k])
+		s["show"] = show_
 		s["man"] = _hand(s["man"])
 		s["crew"] = Crew.clean(s["crew"])
 		var all: Dictionary = _wares()
@@ -130,19 +135,154 @@ static func place_says(cell: String) -> String:
 
 # ---------- витрина ----------
 
+# Место на витрине держит один вид товара, зато всё, что его есть: 64 дерева лежат на одном прилавке.
+# shop["show"]: место -> вид товара. Остальное в запасе лавки (те же goods) и покупателям не видно.
+static func places(lot: Dictionary) -> Array:
+	var out := []
+	for k in lot["blocks"]:
+		if int(lot["blocks"][k][1]) > 0:
+			for i in int(g_yard().B.LIST[lot["blocks"][k][0]].get("slots", 0)):
+				out.append("%s#%d" % [k, i])
+	return out
+
+
 static func slots(lot: Dictionary) -> int:
-	return g_yard().count(lot, "counter") * 2 + g_yard().count(lot, "shelf") * 3
+	return places(lot).size()
+
+
+# что лежит на месте; "" — свободно (или этот товар кончился)
+static func on(lot: Dictionary, slot: String) -> String:
+	var id := String(lot["shop"]["show"].get(slot, ""))
+	return id if id != "" and lot["shop"]["goods"].any(func(x): return x["id"] == id) else ""
+
+
+static func show(lot: Dictionary, slot: String, id: String) -> void:
+	var all: Dictionary = lot["shop"]["show"]
+	for k in all.keys():
+		if all[k] == id:
+			all.erase(k)      # один товар на двух прилавках не лежит
+	all[slot] = id
+	even(lot, id)
+
+
+static func hide(lot: Dictionary, slot: String) -> void:
+	lot["shop"]["show"].erase(slot)
+
+
+# первое свободное место или ""
+static func vacant(lot: Dictionary) -> String:
+	for k in places(lot):
+		if on(lot, k) == "":
+			return k
+	return ""
+
+
+static func slot_of(lot: Dictionary, id: String) -> String:
+	for k in places(lot):
+		if lot["shop"]["show"].get(k, "") == id:
+			return k
+	return ""
+
+
+# какие товары сейчас видят покупатели
+static func kinds(lot: Dictionary) -> Array:
+	return places(lot).map(func(k): return on(lot, k)).filter(func(id): return id != "")
+
+
+# все вещи, что лежат на виду
+static func shown(lot: Dictionary) -> Array:
+	var ids := kinds(lot)
+	return lot["shop"]["goods"].filter(func(x): return x["id"] in ids)
+
+
+static func total(lot: Dictionary, id: String) -> int:
+	var n := 0
+	for x in lot["shop"]["goods"]:
+		if x["id"] == id:
+			n += Wares.count(x)
+	return n
+
+
+static func first(lot: Dictionary, id: String) -> Dictionary:
+	for x in lot["shop"]["goods"]:
+		if x["id"] == id:
+			return x
+	return {}
+
+
+# разложить запас по свободным местам: что дороже, то вперёд. Вернёт, сколько мест заняли
+static func fill(lot: Dictionary) -> int:
+	var worth := {}
+	var seen := kinds(lot)
+	for x in lot["shop"]["goods"]:
+		if not x["id"] in seen:
+			worth[x["id"]] = float(worth.get(x["id"], 0.0)) + float(_wares()[x["id"]]["price"]) * Wares.count(x)
+	var ids: Array = worth.keys()
+	ids.sort_custom(func(a, b): return worth[a] > worth[b])
+	var n := 0
+	for k in places(lot):
+		if ids.is_empty():
+			break
+		if on(lot, k) == "":
+			show(lot, k, ids.pop_front())
+			n += 1
+	return n
+
+
+# мебель переставили или лавка выросла: товар с пропавших мест переходит на свободные
+static func settle(lot: Dictionary) -> void:
+	var was: Dictionary = lot["shop"]["show"]
+	var all := places(lot)
+	var lost := []
+	for k in was.keys():
+		if not k in all:
+			lost.append(was[k])
+			was.erase(k)
+	for id in lost:
+		if vacant(lot) != "" and not first(lot, id).is_empty():
+			show(lot, vacant(lot), id)
+	if kinds(lot).is_empty() and lot["lvl"] == 0:
+		fill(lot)      # лоток только поставили: самое дорогое сразу на прилавок
+
+
+# вещь в запас лавки. Такая уже лежит на виду — ляжет к ней и по той же цене
+static func add(lot: Dictionary, x: Dictionary, front := false) -> void:
+	var goods: Array = lot["shop"]["goods"]
+	if int(x.get("cost", 0)) <= 0:
+		x.erase("cost")
+		var same := first(lot, x["id"])
+		if int(same.get("cost", 0)) > 0:
+			x["cost"] = maxi(1, roundi(float(same["cost"]) * Wares.count(x) / Wares.count(same)))
+	if front:
+		goods.push_front(x)
+	else:
+		goods.append(x)
+
+
+# одна цена на весь товар; неполная пачка дешевле. 0 — вернуть обычную
+static func reprice(lot: Dictionary, id: String, cost: int) -> void:
+	var unit := Wares.count(first(lot, id))
+	for x in lot["shop"]["goods"]:
+		if x["id"] == id:
+			if cost <= 0:
+				x.erase("cost")
+			else:
+				x["cost"] = maxi(1, roundi(float(cost) * Wares.count(x) / unit))
+
+
+static func even(lot: Dictionary, id: String) -> void:
+	reprice(lot, id, int(first(lot, id).get("cost", 0)))
 
 
 static func g_yard():
 	return load("res://yard.gd")
 
 
-# 0 — нет прилавка, 1 — есть, но пусто, 2 — есть чем торговать
+# 0 — нет прилавка, 1 — есть, но на нём пусто, 2 — есть чем торговать
 static func stage(lot: Dictionary) -> int:
 	if lot.is_empty() or slots(lot) == 0:
 		return 0
-	return 1 if lot["shop"]["goods"].is_empty() else 2
+	return 1 if kinds(lot).is_empty() else 2
 
 
 # лавка, куда уходит добыча: первая, где есть прилавок
@@ -203,12 +343,12 @@ static func take_bag(g) -> int:
 	var free := maxi(0, FULL - lot["shop"]["goods"].size())
 	var n: int = mini(g.hero.bag.size(), free)
 	for it in g.hero.bag.slice(0, n):
-		lot["shop"]["goods"].append(from_bag(g, it))
+		add(lot, from_bag(g, it))
 	g.hero.bag = g.hero.bag.slice(n)
 	if not g.hero.bag.is_empty():
 		g._say("Склад полон: больше %d вещей не влезет. Остальное осталось в сумке." % FULL, 4.0)
 	if n > 0:
-		g.scribe_news = (g.scribe_news + " " if g.scribe_news != "" else "") + "Вещей ушло в лавку: %d." % n
+		g.scribe_news = (g.scribe_news + " " if g.scribe_news != "" else "") + "Вещей ушло в запас лавки: %d." % n
 	return n
 
 
@@ -220,37 +360,34 @@ static func from_bag(g, it: Dictionary) -> Dictionary:
 static func stow(g, lot: Dictionary) -> void:
 	var n: int = mini(g.hero.bag.size(), maxi(0, FULL - lot["shop"]["goods"].size()))
 	for it in g.hero.bag.slice(0, n):
-		lot["shop"]["goods"].append(from_bag(g, it))
+		add(lot, from_bag(g, it))
 	g.hero.bag = g.hero.bag.slice(n)
 	g._sfx("chest", null, -4.0)
 	if g.hero.bag.is_empty():
-		g._say("Выложил вещей: %d." % n, 4.0)
+		g._say("В запас лавки: %d. На прилавок клади у самого прилавка." % n, 4.0)
 	g._save()
 
 
 static func draw_goods(g, c: CanvasItem, lot: Dictionary, k: String, at: Vector2, id: String) -> void:
-	# у каждого прилавка свои номера товара по порядку клеток
-	var from := 0
-	for q in lot["blocks"]:
-		if q == k:
-			break
-		if int(lot["blocks"][q][1]) > 0:
-			from += int(g_yard().B.LIST[lot["blocks"][q][0]].get("slots", 0))
-	var goods: Array = lot["shop"]["goods"]
-	var n: int = g_yard().B.LIST[id]["slots"]
-	for i in n:
-		if from + i >= goods.size():
-			return
-		var spot := at + (Vector2(-17 + i * 34, -36) if id == "counter" else Vector2(0, -14 - i * 22))
-		var x: Dictionary = goods[from + i]
+	for i in int(g_yard().B.LIST[id]["slots"]):
+		var what := on(lot, "%s#%d" % [k, i])
+		if what == "":
+			continue
+		var x := first(lot, what)
+		var n := total(lot, what)
+		var spot := at + (Vector2(0, -36) if id == "counter" else Vector2(0, -14 - i * 22))
+		if n > Wares.count(x) or not x.has("held"):      # последнюю покупатель взял в руки
+			if g.GOODS[what]["kind"] == "stuff":
+				Wares.draw(g, c, what, spot - Vector2(0, 14), 0.62)
+			else:
+				Pix.spr(c, g.GOODS[what]["spr"], spot, 2)
+		if n > 1:
+			var f := ThemeDB.fallback_font
+			var to := spot + (Vector2(9, -14) if id == "counter" else Vector2(-27, 6))
+			c.draw_string_outline(f, to, "×%d" % n, HORIZONTAL_ALIGNMENT_LEFT, -1, 14 if id == "counter" else 12, 5, Color("241410"))
+			c.draw_string(f, to, "×%d" % n, HORIZONTAL_ALIGNMENT_LEFT, -1, 14 if id == "counter" else 12, Color("ffe9b0"))
 		if lot["id"] != "lair":
-			tag(c, at + (Vector2(-17 + i * 34, -9) if id == "counter" else Vector2(27, -10 - i * 22)), price(g, lot, x))
-		if x.has("held"):
-			continue             # покупатель взял в руки
-		if g.GOODS[x["id"]]["kind"] == "stuff":
-			Wares.draw(g, c, x["id"], spot - Vector2(0, 14), 0.62)
-		else:
-			Pix.spr(c, g.GOODS[x["id"]]["spr"], spot, 2)
+			tag(c, at + (Vector2(0, -9) if id == "counter" else Vector2(27, -10 - i * 22)), price(g, lot, x))
 
 
 # ценник у товара: светлая бирка с монеткой, видно и хозяину, и покупателю
@@ -276,6 +413,7 @@ static func gap(g, lot: Dictionary) -> float:
 		k *= 1.1
 	if Fest.today(g) != "":
 		k *= 1.3
+	k *= lerpf(0.45, 1.0, clampf((kinds(lot).size() - 1) / 7.0, 0.0, 1.0))      # к одному прилавку заходят реже: на одном товаре не разбогатеть
 	k *= Crew.flow(lot) * g.net.yard.share(g, lot)
 	return GAP / maxf(0.1, k)
 
@@ -344,10 +482,10 @@ static func _trade(g, lot: Dictionary, a: float, b: float, home: bool) -> void:
 	var step := gap(g, lot)
 	var t := a + fmod(step - fmod(a, step), step)
 	var n := 0
-	while t < b and n < 60 and not s["goods"].is_empty():
+	while t < b and n < 60 and stage(lot) == 2:
 		if sunny(g, t):
 			n += 1
-			var i: int = randi() % mini(s["goods"].size(), maxi(1, slots(lot)))
+			var i: int = s["goods"].find(first(lot, kinds(lot).pick_random()))
 			if randf() < want(g, lot, s["goods"][i]) * Crew.eager(lot):
 				sell(g, lot, i)
 		t += step
@@ -695,7 +833,7 @@ static func arrive(g, lot: Dictionary) -> void:
 	if lot["blocks"].is_empty():
 		g._say("Участок пустой. Строитель у ворот поставит лавку.", 5.0)
 	elif stage(lot) == 1:
-		g._say("Прилавки пустые: E у прилавка, чтобы выложить товар.", 4.0)
+		g._say("Прилавки пустые: подойди к прилавку, E, и выбери товар.", 4.0)
 	elif int(s["due"]) > 0:
 		g._say("Сборщик податей ждёт %d. Заплатить можно у прилавка." % s["due"], 4.0)
 
@@ -825,6 +963,19 @@ static func pay_tax(g, lot: Dictionary) -> String:
 
 # ---------- разговор у прилавка ----------
 
+# с большой лавки все прилавки и шкафы видны в одном окне, до неё к каждому подходят сами
+static func all_at_once(lot: Dictionary) -> bool:
+	return int(lot.get("lvl", 1)) >= 2
+
+
+# E у прилавка или шкафа k
+static func counter(g, lot: Dictionary, k: String) -> void:
+	if not lot in g_yard().own(g):
+		menu(g, lot)
+		return
+	g.pause.Coffer.open(g, lot, "", k)
+
+
 static func menu(g, lot: Dictionary) -> void:
 	var m := _main(g, lot)
 	Talk.open(g, clerk(g), "Лавка" if lot["shop"]["man"].is_empty() else String(lot["shop"]["man"]["nm"]), "merchant" if lot["shop"]["man"].is_empty() else lot["shop"]["man"]["style"], m["line"], m["opts"])
@@ -861,22 +1012,22 @@ static func _main(g, lot: Dictionary) -> Dictionary:
 	var s: Dictionary = lot["shop"]
 	var n: int = g.hero.bag.size()
 	var opts := []
-	if lot in g_yard().own(g):
+	if lot in g_yard().own(g) and all_at_once(lot):
 		opts.append({"t": "Разложить товар и цены", "act": func():
 			g.pause.Coffer.open(g, lot, "")
 			return ""})
 	if n > 0:
-		opts.append({"t": "Выложить всё из сумки", "sub": "%d шт." % n, "act": func():
+		opts.append({"t": "Сложить добычу в запас", "sub": "%d шт." % n, "act": func():
 			stow(g, lot)
 			return _main(g, lot)})
 	if lot in g_yard().own(g) and not g.Peddle.list(g).is_empty():
 		opts.append({"t": "Продать своё оружие", "sub": "%d" % g.Peddle.list(g).size(), "act": func(): return g.Peddle.page(g, lot, func(): return _main(g, lot))})
 	var crop: int = g.Supply.crates(g) if lot in g_yard().own(g) else 0
 	if crop > 0:
-		opts.append({"t": "Выложить урожай из запасов", "sub": "%d" % crop, "act": func():
+		opts.append({"t": "Сложить урожай в запас", "sub": "%d" % crop, "act": func():
 			var put: int = g.Supply.sell(g, lot)
 			var back := _main(g, lot)
-			back["line"] = "Корзин на прилавок: %d." % put if put > 0 else "Склад полон."
+			back["line"] = "Корзин в запас лавки: %d." % put if put > 0 else "Склад полон."
 			return back})
 	opts.append({"t": "Забрать выручку", "sub": "%d" % int(s["till"]), "act": func():
 		cash(g, lot)
@@ -897,7 +1048,7 @@ static func _main(g, lot: Dictionary) -> Dictionary:
 		opts.append({"t": "Заказ: %s" % String(g.GOODS[s["order"]["id"]]["name"]).to_lower(), "sub": "%d" % int(s["order"]["pay"]), "act": func(): return _deliver(g, lot)})
 	opts.append({"t": "Уйти", "act": func(): return ""})
 	var hot: int = s["goods"].filter(func(x): return is_hot(g, x)).size()
-	var line := "Вещей %d, места на витрине %d. Слава %d из 100." % [s["goods"].size(), slots(lot), int(s["rep"])]
+	var line := "Вещей в лавке %d, занято мест %d из %d. Слава %d из 100." % [s["goods"].size(), kinds(lot).size(), slots(lot), int(s["rep"])]
 	if hot > 0:
 		line += " Свежего краденого %d: его могут узнать ещё %s." % [hot, g._days(HOT)]
 	if s["man"].is_empty():

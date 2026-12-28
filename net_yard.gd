@@ -242,6 +242,7 @@ func _undo(g, id: String) -> void:
 	g.Yard.lots = g.Yard.lots.filter(func(l): return not (l["id"] == id and l["own"] == me()))
 	if q.has("old"):
 		q["old"]["shop"] = q["shop"]
+		g.Shop.settle(q["old"])
 		g.Yard.lots.append(q["old"])
 		last.erase(q["old"]["id"])
 	g.own_purse += int(q["price"])
@@ -330,7 +331,7 @@ func _on_op(g, d: Dictionary) -> bool:
 			if not lot.is_empty() and d.get("goods") is Array:
 				for id in d["goods"].slice(0, 40):
 					if g.GOODS.has(String(id)):
-						lot["shop"]["goods"].append(g.Shop.ware(g, String(id), false))
+						g.Shop.add(lot, g.Shop.ware(g, String(id), false))
 			if int(d.get("coins", 0)) > 0:
 				g.hero.coins += clampi(int(d["coins"]), 0, 5000)
 				g._sfx("coins", null, 0.0)
@@ -351,12 +352,13 @@ func _pull(lot: Dictionary, id: String) -> Dictionary:
 
 # прилавок чужой лавки
 func counter(g, lot: Dictionary) -> void:
-	var goods: Array = lot["shop"]["goods"]
+	var goods: Array = g.Shop.shown(lot)
 	if goods.is_empty():
 		g._say("Прилавок пуст.", 2.0)
 		return
 	if not g._is_day():
-		var good: Dictionary = goods.pop_at(randi() % goods.size())
+		var good: Dictionary = goods.pick_random()
+		lot["shop"]["goods"].erase(good)
 		g.Wares.hand(g, good)
 		swiped.append(good["id"])
 		# пёс лает сразу, без пса шум слышно через раз

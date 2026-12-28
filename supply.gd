@@ -267,7 +267,7 @@ static func sell(g, lot: Dictionary) -> int:
 	var n := 0
 	for it in g.pantry.duplicate():
 		if GOOD.has(it["id"]) and goods.size() < g.Shop.FULL:
-			goods.append(g.Shop.ware(g, GOOD[it["id"]], false))
+			g.Shop.add(lot, g.Shop.ware(g, GOOD[it["id"]], false))
 			g.pantry.erase(it)
 			n += 1
 	if n > 0:
