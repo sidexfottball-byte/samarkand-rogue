@@ -13,7 +13,7 @@ const Pix := preload("res://pix.gd")
 const QUARTERS := ["bazaar", "slums", "registan", "observatory", "palace"]
 const YARD := Rect2(22.0, 16.6, 20.0, 11.4)      # двор дворца, плитки места
 const DOOR := Vector2(30.0, 4.5)                 # железная дверь в тронном зале
-const QUEST := {"bazaar": ["weight", "belt"], "slums": ["water"]}      # задания квартала: одно за другим, сразу за сценкой
+const QUEST := {"bazaar": ["weight", "belt"], "slums": ["water", "bone"]}      # задания квартала: одно за другим, сразу за сценкой
 const CALM := 3.4                                # столько вор уже в квартале: название места прочитано
 const NOON := 200.0
 
@@ -68,6 +68,15 @@ static func after(g) -> void:
 		"slums":
 			g._save()
 			play(g, _next(g, "slums"))      # после задания вор стоит у найденной двери
+		"water":
+			g._save()
+			play(g, "bone")
+		"bone":
+			g._save()
+			visit(g)
+		"ataman":
+			g._save()
+			Bosses.caught(g)
 		"belt":
 			g._save()
 			burgle(g)
@@ -140,6 +149,12 @@ static func door(g, id: String) -> bool:
 	if hidden(g, id):
 		g._say("Ковёр как ковёр.", 2.5)
 		return true
+	if id == "slums" and on(g) and not seen(g, "ataman"):
+		if seen(g, "bone"):
+			visit(g)
+		else:
+			play(g, "bone")
+		return true
 	if id != "bazaar" or not on(g) or seen(g, "shard"):
 		return false
 	if not seen(g, "belt"):
@@ -156,15 +171,24 @@ static func hidden(g, id: String) -> bool:
 
 # внутрь по ключу: сперва тихо к ларцу, бой потом
 static func burgle(g) -> void:
+	_inside(g, "bazaar", "shard")
+
+
+# к атаману по слову: сперва разговор
+static func visit(g) -> void:
+	_inside(g, "slums", "ataman")
+
+
+static func _inside(g, id: String, what: String) -> void:
 	var back: Vector2 = g.hero.pos
 	for p in g.props:
-		if p["name"] == "boss_gate" and p.get("label", "").ends_with(Bosses.LIST["bazaar"]["hall"]):
+		if p["name"] == "boss_gate" and p.get("label", "").ends_with(Bosses.LIST[id]["hall"]):
 			back = p["pos"] + Vector2(0, 30)
 	Bosses.quiet = true
-	Bosses.go(g, "bazaar", back)
+	Bosses.go(g, id, back)
 	Bosses.quiet = false
 	if Bosses.on(g):
-		play(g, "shard")
+		play(g, what)
 
 
 static func tick(g, dt: float) -> void:

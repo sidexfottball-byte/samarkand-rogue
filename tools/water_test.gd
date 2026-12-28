@@ -107,10 +107,9 @@ static func run(game) -> String:
 	var t0: float = W.q["t"]
 	City._say("проходится целиком", play(g, 150.0), [W.q["i"], W.q["tries"] - tries, men["hero"]["pos"] / TS - W.q["off"], W.q["cry"]])
 	print("WATER попыток ", W.q["tries"] - tries, " секунд ", snappedf(W.q["t"] - t0, 0.1))
-	City._say("сценка у ковра до конца", Belt._until(func(): return g.Stage.on.is_empty(), 40.0), g.Stage.on.get("i", -1))
+	City._say("сценка у ковра до конца", Belt._until(func(): return g.Stage.on.is_empty() or g.Stage.on["id"] == "bone", 40.0), g.Stage.on.get("i", -1))
 	City._say("берлога найдена", T.seen(g, "water") and not T.hidden(g, "slums"), g.story["scenes"])
-	var p: Vector2 = g.hero.pos / TS - g.town.cell_off("slums")
-	City._say("вор стоит у двери", p.distance_to(W.DOOR) < 2.5 and not g._blocked(g.hero.pos, 10.0), p)
+	City._say("дальше двор с псом", g.Stage.on.get("id", "") == "bone", g.Stage.on.get("id", ""))
 	T.quit(g)
 	T.force = false
 	g.story = was

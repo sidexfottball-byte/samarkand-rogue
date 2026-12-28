@@ -27,7 +27,7 @@ static func run(g) -> String:
 		g.inp["interact"] = false
 		g.inp["roll"] = false
 		if S.PLAYS[id].get("hall", false):      # эта идёт внутри дома
-			g.Bosses.go(g, "bazaar", g.hero.pos)
+			g.Bosses.go(g, S.PLAYS[id].get("cell", "bazaar"), g.hero.pos)
 		S.start(g, id)
 		var said := {}
 		var t := 0.0

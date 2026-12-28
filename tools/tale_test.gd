@@ -74,7 +74,7 @@ static func run(game) -> String:
 		elif id == "slums":
 			_skip()
 			City._say("за сценкой сразу водонос", _until(func(): return _saw("water"), 4.0), g.Stage.on.get("id", ""))
-			g.story["scenes"].append("water")      # дальше: water_test
+			g.story["scenes"].append_array(["water", "bone", "ataman"])      # дальше: water_test и bone_test
 			T.quit(g)
 			g.hero.pos = at
 		else:

@@ -11,7 +11,8 @@ const Weight := preload("res://weight.gd")
 const Belt := preload("res://belt.gd")
 const Shard := preload("res://shard.gd")
 const Water := preload("res://water.gd")
-const QUESTS := {"weight": Weight, "belt": Belt, "shard": Shard, "water": Water}      # задания внутри сценки: шаг play отдаёт вора игроку, пока задание не сделано
+const Bone := preload("res://bone.gd")
+const QUESTS := {"weight": Weight, "belt": Belt, "shard": Shard, "water": Water, "bone": Bone}      # задания внутри сценки: шаг play отдаёт вора игроку, пока задание не сделано
 const NEAR := 2.0
 const CLOSE := 8.0 / 3.0
 const WIDE := 4.0 / 3.0
@@ -259,6 +260,50 @@ const PLAYS := {
 			["wait", 0.3], ["end"],
 		],
 	},
+	"bone": {
+		"cell": "slums",
+		"night": 0.30,
+		"cast": {
+			"hero": ["", Vector2(37.4, 24.5), -2.4, "crouch", 5.0],
+			"b1": ["bandit", Vector2(29.1, 19.3), PI / 2, "breathe", 5.0], "b2": ["bandit", Vector2(32.1, 19.2), 2.6, "breathe", 4.6],
+		},
+		"clear": Rect2(26.0, 16.0, 36.0, 25.0),
+		"bare": Rect2(29.0, 19.4, 7.0, 6.0),
+		"props": {"dog": Bone.LAIR, "box0": Bone.BOXES[0], "box1": Bone.BOXES[1], "box2": Bone.BOXES[2], "box3": Bone.BOXES[3], "box4": Bone.BOXES[4], "box5": Bone.BOXES[5], "jug1": Bone.JUGS["b1"], "jug2": Bone.JUGS["b2"]},
+		"script": [
+			["cam", Vector2(30.6, 18.3), CLOSE, 0.0], ["wait", 1.2],
+			["say", "b1", "Смотри в оба. Атаман никого не ждёт.", "angry"],
+			["face", "b2", PI / 2], ["cam", Vector2(36.8, 22.9), CLOSE, 1.5], ["wait", 1.6],
+			["say", "hero", "Двое и пёс. Кость у меня есть, праща тоже.", "sly"],
+			["act", "hero", "breathe", 5.0], ["cam", Vector2(33.0, 20.8), WIDE, 1.0], ["wait", 1.0],
+			["play"],
+			["cam", Vector2(30.9, 18.4), CLOSE, 0.8], ["step", "hero", Vector2(30.9, 19.15), 66.0], ["until", "hero"], ["face", "hero", -PI / 2], ["act", "hero", "steal", 7.0], ["wait", 0.7],
+			["act", "hero", "breathe", 5.0],
+			["say", "hero", "Ночь длинная.", "calm"],
+			["slam", Vector2(30.8, 18.4)], ["wait", 0.6],
+			["end"],
+		],
+	},
+	"ataman": {
+		"hall": true,
+		"cell": "slums",
+		"night": 0.05,
+		"cast": {
+			"hero": ["", Vector2(11.0, 11.0), -PI / 2, "breathe", 5.0],
+			"kara": ["bandit", Vector2(11.0, 4.6), PI / 2, "breathe", 4.0],
+		},
+		"clear": Rect2(0.0, 0.0, 1.0, 1.0),
+		"script": [
+			["cam", Vector2(11.0, 3.9), CLOSE, 0.0], ["wait", 1.0], ["act", "kara", "sip", 7.0], ["wait", 1.2],
+			["cam", Vector2(11.0, 5.4), WIDE, 1.3], ["step", "hero", Vector2(11.0, 8.4), 72.0], ["until", "hero"], ["act", "kara", "breathe", 4.0], ["wait", 0.5],
+			["say", "kara", "Слово ты знаешь. А лицо чужое.", "calm"],
+			["cam", Vector2(11.0, 7.6), CLOSE, 0.8], ["wait", 0.8],
+			["say", "hero", "За старого водоноса ответишь.", "angry"],
+			["cam", Vector2(11.0, 3.9), CLOSE, 0.7], ["wait", 0.7], ["act", "kara", "laugh", 15.0], ["haha", "kara", 4], ["wait", 1.5],
+			["act", "kara", "breathe", 4.0], ["cam", Vector2(11.0, 6.0), WIDE, 0.8], ["wait", 0.8],
+			["end"],
+		],
+	},
 	"registan": {
 		"cast": {
 			"g1": ["guard", Vector2(58.5, 19.55), PI / 2, "breathe", 5.0],
@@ -489,13 +534,14 @@ const PLAYS := {
 const ROPE := 102.0      # высота каната над мостовой Регистана
 # с ношей ходят особым шагом: [точек пути на кадр, чем стоит, на каком кадре замер]
 const LOAD := {"trudge": [31.0 / 24.0, "unload", 0], "lug": [33.0 / 24.0, "lug", 6], "yoke": [43.0 / 24.0, "yoke", 6], "balance": [5.5, "balance", 0], "tight": [5.5, "tight", 0], "tray": [38.0 / 24.0, "tray_hold", 0]}
-const FACES := {"ali": "ali", "abdulla": "changer", "old": "suvchi", "b1": "bandit", "bahrom": "bahrom", "g1": "guard", "star": "yulduzchi", "boy": "shogird", "emir": "emir", "nigora": "maid", "c1": "citizen2", "p1": "prikaz", "c2": "xaridor", "father": "father"}
-const NAMES := {"p1": "Приказчик", "c1": "Покупатель", "c2": "Покупательница", "ali": "Али", "abdulla": "Меняла Абдулла-бай", "hero": "Вор", "old": "Старый водонос", "b1": "Человек Кара-Бурана", "bahrom": "Канатоходец Бахром", "g1": "Стражник", "star": "Звездочёт", "boy": "Ученик", "emir": "Зулмат-бек", "nigora": "Нигора", "father": "Отец"}
+const FACES := {"kara": "bandit", "ali": "ali", "abdulla": "changer", "old": "suvchi", "b1": "bandit", "bahrom": "bahrom", "g1": "guard", "star": "yulduzchi", "boy": "shogird", "emir": "emir", "nigora": "maid", "c1": "citizen2", "p1": "prikaz", "c2": "xaridor", "father": "father"}
+const NAMES := {"kara": "Атаман Кара-Буран", "p1": "Приказчик", "c1": "Покупатель", "c2": "Покупательница", "ali": "Али", "abdulla": "Меняла Абдулла-бай", "hero": "Вор", "old": "Старый водонос", "b1": "Человек Кара-Бурана", "bahrom": "Канатоходец Бахром", "g1": "Стражник", "star": "Звездочёт", "boy": "Ученик", "emir": "Зулмат-бек", "nigora": "Нигора", "father": "Отец"}
 
 
 static func start(g, id: String) -> void:
 	var play: Dictionary = PLAYS[id]
 	var off: Vector2 = Vector2(g.houses.plan.vault_at) if play.get("hall", false) else g.town.cell_off(play.get("cell", id)) if g.town != null and not play.get("lair", false) else Vector2.ZERO
+	Bone.q = {}
 	var men := {}
 	for k in play["cast"]:
 		var q: Array = play["cast"][k]
@@ -864,7 +910,11 @@ static func draw(g, k: String) -> void:
 	var foot: Vector2 = m["pos"] - Vector2(0, roundf(m.get("z", 0.0)))
 	if k == "nigora":
 		Art.wings(g.world, foot, on["v"].get("wings", 0.0), on["t"])
+	if k == "kara":      # атаман на голову выше своих людей, как и в бою
+		Pix.big = 1.3
+		Pix.foot = foot
 	g._spr_rig(style, m["face"], m["anim"], f % maxi(1, n), foot)
+	Pix.big = 1.0
 	if m["anim"] in ["balance", "teeter"]:
 		_pole(g, m, style, f % maxi(1, n), foot)
 
