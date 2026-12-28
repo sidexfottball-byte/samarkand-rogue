@@ -34,6 +34,8 @@ const LIST := {
 		"pal": {"c": ["1e0a10", "6a2420", "c8683a", "ffdc9c"], "fog": "ff9a5b", "mist": [0.24, 0.24], "k": [0.80, 0.80], "mix": 0.0, "air": [1.62, 1.22, 1.02]}},
 	"marid": {"name": "Чертог марида", "look": "deep_marid", "who": ["spark", "bones", "ajina"], "new": "",
 		"pal": {"c": ["071426", "0f4a66", "3fa0b4", "d6f6f4"], "fog": "7ad0e8", "mist": [0.36, 0.36], "k": [0.82, 0.82], "mix": 0.0, "air": [1.16, 1.40, 1.44]}},
+	"ajdaha": {"name": "Гнездо Аждахи", "look": "deep_ember", "who": ["spider", "beetle"], "new": "",
+		"pal": {"c": ["120a10", "4a2230", "c0602c", "ffdc8c"], "fog": "ff9040", "mist": [0.30, 0.30], "k": [0.80, 0.80], "mix": 0.0, "air": [1.60, 1.26, 1.04]}},
 	"halt": {"name": "Привал: здесь безопасно", "look": "deep", "who": [], "new": "",
 		"pal": {"c": ["1c100e", "5e3a2a", "c89a5c", "fff0c8"], "fog": "ffcf90", "mist": [0.12, 0.12], "k": [0.72, 0.72], "mix": 0.0, "air": [1.62, 1.40, 1.16]}},
 }
@@ -41,11 +43,12 @@ const GOODS := {      # полки кузнеца: что, цена, подпи�
 	"heal": [26, "Горячий отвар"], "iron": [24, "2 слитка железа"], "picks": [20, "3 отмычки"], "rune": [85, "Руна"]}
 
 
+const HOSTS := ["dev", "marid", "ajdaha", "marid"]      # хозяева третьего, шестого, девятого и двенадцатого ярусов
+
+
 static func id_of(n: int) -> String:
-	if n % 6 == 0:
-		return "marid"
 	if n % 3 == 0:
-		return "dev"
+		return HOSTS[(n / 3 - 1) % HOSTS.size()]
 	return ORDER[(n - n / 3 - 1) % ORDER.size()]
 
 

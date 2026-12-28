@@ -6641,6 +6641,8 @@ func _update_lights() -> void:
 				var mad: bool = deep.Foes.rage(e)
 				var glow: float = (1.15 if e.job["step"] in ["wind", "burn", "lift"] else 0.85) + 0.08 * sin(time * 6.0)
 				dyn_lights.append([Vector4(e.pos.x - cam_view.x, e.pos.y - cam_view.y - 70.0, 250.0, 0.35 if e.job["step"] == "jug" else glow), Color(0.95, 0.6, 1.0, 0.0) if mad else Color(0.6, 0.85, 1.0, 0.0)])
+			elif e.job.has("chain") and not e.dead:
+				deep.Foes.Ajdaha.lights(self, e, dyn_lights)
 			elif deep.Foes.Depths.mine(e.job.get("kind", "")) and not e.dead:
 				var own: Array = deep.Foes.Depths.light(e)
 				dyn_lights.append([Vector4(own[0].x - cam_view.x, own[0].y - cam_view.y, own[1], own[2]), Color(own[3], 0.0)])

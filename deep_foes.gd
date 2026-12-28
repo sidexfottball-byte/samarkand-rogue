@@ -17,6 +17,7 @@ const Fool := preload("res://fool.gd")
 const Golem := preload("res://golem.gd")
 const Glory := preload("res://glory.gd")
 const Depths := preload("res://depths.gd")
+const Ajdaha := preload("res://ajdaha.gd")
 static var huge := 1.0               # в ущелье дэв великан, и удары его шире (gorge.gd)
 
 
