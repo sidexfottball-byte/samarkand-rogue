@@ -850,7 +850,8 @@ static func _run(g) -> void:
 				on["jolt"] = 0.35
 			"cry": on["fx"].append({"k": "cry", "who": s[1], "text": s[2], "t": 0.0})
 			"end":
-				on["out"] = 0.001
+				if on["out"] <= 0.0:      # пробел уже гасит экран
+					on["out"] = 0.001
 				if s.size() > 1:
 					on["exit"] = (s[1] + on["off"]) * TS
 
