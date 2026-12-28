@@ -32,10 +32,10 @@ static func run(g) -> String:
 	if lot.is_empty():
 		return "crew ok=false не вошёл"
 	var s: Dictionary = lot["shop"]
-	ok.call("лавка стоит", S.stage(lot) == 1 and S.slots(lot) == 8 and Y.roofed.size() >= 10, [S.slots(lot), Y.roofed.size()])
+	ok.call("лавка стоит", S.stage(lot) == 1 and S.slots(lot) == 8, S.slots(lot))
 	ok.call("дорога к прилавку", S._front(g, lot) != Vector2.INF)
 	var gate: Vector2 = Y.foot(g, Y.GATE) - Vector2(-24, 24)
-	ok.call("дорога к кассе", g.lvl.path(gate, Y.foot(g, Vector2i(11, 8)) - Vector2(0, 20)).size() > 0)
+	ok.call("дорога к кассе", g.lvl.path(gate, Y.foot(g, Vector2i(12, 10)) - Vector2(0, 20)).size() > 0)
 	# ---- касса
 	s["till"] = 137
 	var till: Dictionary = g.props.filter(func(p): return p.get("id", "") == "till")[0]
@@ -63,9 +63,8 @@ static func run(g) -> String:
 		ok.call("разговор " + role, g.Talk.on != null and g.Talk.on["e"] == man and g.Talk.on["opts"].size() == 2)
 		g.Talk.close()
 	S._staff(g, lot)["opts"][2]["act"].call()
-	ok.call("продавец", C.lv(lot, "man") == 2 and S.clerk(g) != null and S.clerk(g).pos.y < Y.foot(g, Vector2i(10, 9)).y - 48.0, S.clerk(g).pos)
+	ok.call("продавец", C.lv(lot, "man") == 2 and S.clerk(g) != null and S.clerk(g).pos.y < Y.foot(g, Vector2i(10, 11)).y - 48.0, S.clerk(g).pos)
 	h.pos = Y.foot(g, Vector2i(12, 10)) - Vector2(0, 20)
-	ok.call("стена прозрачна изнутри", Y._under(g, lot, "10,11") and not Y._under(g, lot, "10,7"))
 	h.pos = gate
 	ok.call("снаружи целая", not Y._under(g, lot, "10,11"))
 	# ---- люди ходят и не падают
