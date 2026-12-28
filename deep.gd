@@ -33,6 +33,7 @@ var fires: Array = []               # летящие искры джиннов: 
 var made := 0
 var blasts: Array = []              # огонь под ногами: {pos, t}, вспыхнет через FUSE
 const FUSE := 0.95
+static var RUNE := 0.25              # как часто руна падает с хозяина логова
 
 
 # колодец на кладбище
@@ -479,7 +480,8 @@ func _win(g, r: Dictionary) -> void:
 	if boss:
 		g.Goals.dev = true
 		_treasure(g, c, 3)
-		g.runes.drop(g, (c + Vector2(-3.0, -1.2)) * TS)
+		if randf() < RUNE:
+			g.runes.drop(g, (c + Vector2(-3.0, -1.2)) * TS)
 		Places._use(g, "rope", c.x + 5.8, c.y - 1.0, [], "Подняться наверх", func(gm, _p): leave(gm))
 		_urn(g, c + Vector2(0, 1.6))
 	else:
