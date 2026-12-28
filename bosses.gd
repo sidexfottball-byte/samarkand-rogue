@@ -221,6 +221,8 @@ static func enter(g) -> void:
 			F["man"] = true
 			e.hp = 62
 			F["full"] = 62
+			if quiet:      # сперва разговор в покоях
+				return
 			g._say("%s: «%s»" % [b["name"], b["cry"]], 4.0)
 	elif quiet:
 		return
@@ -238,7 +240,7 @@ static func caught(g) -> void:
 	if F["key"] == "bazaar":
 		e.pos = at(g, 12.4, 10.5)
 	else:
-		e.pos = at(g, 11.0, {"slums": 4.6, "observatory": 7.4}.get(F["key"], 10.2))
+		e.pos = at(g, 11.0, {"slums": 4.6, "observatory": 7.4, "palace": 5.0}.get(F["key"], 10.2))
 	e.face = (g.hero.pos - e.pos).angle()
 	e.state = "chase"
 	_to("walk")
@@ -993,6 +995,11 @@ static func _burn(g, e, dmg: int) -> void:
 # ---------- Зулмат-бек: дуэль, шипы трона, тьма ----------
 
 static func _set_palace(g) -> void:
+	if g.Tale.on(g) and not g.story.get("beast", false):      # покои: постель под пологом, столик и ковёр
+		for it in [["bed", 16.4, 2.5, [[Vector2(-32, -14), 22.0], [Vector2(0, -14), 22.0], [Vector2(32, -14), 22.0]]], ["tea", 6.2, 2.0, [[Vector2(-12, -8), 14.0], [Vector2(12, -8), 14.0]]]]:
+			var at0 := _u(g, it[1], it[2])
+			var b: Dictionary = g._prop("suzani", at0.x, at0.y, it[3], false, "deco")
+			b["draw"] = (func(c, k): g.Stage.Art._canopy(c, k["pos"])) if it[0] == "bed" else (func(c, k): g.Stage.Art._lowtea(c, k["pos"]))
 	var u := _u(g, 11.0, 1.8)
 	g._prop("throne", u.x, u.y, [[Vector2(0, -14), 34.0]], true, "deco")
 	F["lamp_at"] = at(g, 11.0, 6.6)

@@ -301,6 +301,62 @@ static func _feast(c: CanvasItem, p: Vector2, n: int) -> void:      # длинн
 			6: dot(c, p, x + 1, -26, 5, 10, Color("b8862e")); dot(c, p, x + 2, -25, 2, 8, Color("ffe49a")); dot(c, p, x + 2, -28, 3, 2, Color("b8862e")); dot(c, p, x + 9, -19, 4, 3, Color("eef2ec"))
 
 
+static func _canopy(c: CanvasItem, p: Vector2) -> void:      # постель Зулмат-бека: резные столбы, полог, подушки
+	Pix.shadow(c, p + Vector2(0, -4), 66.0, 0.45)
+	dot(c, p, -39, -78, 78, 40, Color("241320"))      # изголовье
+	dot(c, p, -37, -76, 74, 38, Color("5a1026"))
+	for x in range(-35, 36, 7):
+		dot(c, p, x, -74, 3, 34, Color("7a1c34"))
+	for x in [-18, 0, 18]:
+		for k in 5: dot(c, p, x - k, -62 + k, k * 2 + 1, 1, Color("e0a83c")); dot(c, p, x - 4 + k, -57 + k, (4 - k) * 2 + 1, 1, Color("e0a83c"))
+	dot(c, p, -37, -40, 74, 40, Color("241320"))
+	dot(c, p, -36, -39, 72, 14, Color("f4e8cc"))
+	for x in [-31, 4]:      # подушки
+		dot(c, p, x, -44, 27, 12, Color("241320"))
+		dot(c, p, x + 1, -43, 25, 10, Color("e8c86a"))
+		dot(c, p, x + 2, -42, 23, 2, Color("fff0b8"))
+		dot(c, p, x + 1, -35, 25, 2, Color("b8862e"))
+	dot(c, p, -36, -28, 72, 22, Color("1f5a66"))      # одеяло
+	dot(c, p, -36, -28, 72, 3, Color("f0c868"))
+	for k in 6:
+		var x := -30 + k * 12
+		for n in 4: dot(c, p, x - n, -19 + n, n * 2 + 1, 1, Color("d8a03a")); dot(c, p, x - 3 + n, -15 + n, (3 - n) * 2 + 1, 1, Color("d8a03a"))
+	dot(c, p, -36, -7, 72, 6, Color("8a5a2c"))
+	dot(c, p, -36, -7, 72, 1, Color("c08a48"))
+	for s in [-1, 1]:      # столбы и подобранные занавеси
+		var x := -40 if s < 0 else 35
+		dot(c, p, x, -84, 5, 85, Color("241320"))
+		dot(c, p, x + 1, -83, 3, 83, Color("c08a48"))
+		dot(c, p, x + 1, -83, 1, 83, Color("eebc70"))
+		for y in 46:
+			var w := 11 - int(7.0 * sin(y / 46.0 * PI * 0.55))
+			dot(c, p, x + 4 if s < 0 else x + 1 - w, -76 + y, w, 1, Color("a82840") if y % 9 > 2 else Color("8a1c34"))
+		dot(c, p, x + 3 if s < 0 else x - 4, -33, 6, 3, Color("f0c868"))
+	dot(c, p, -42, -89, 84, 13, Color("241320"))
+	dot(c, p, -41, -88, 82, 9, Color("a82840"))
+	dot(c, p, -41, -88, 82, 2, Color("f0c868"))
+	for x in range(-40, 40, 8):
+		dot(c, p, x, -79, 6, 3, Color("a82840"))
+		dot(c, p, x + 2, -76, 2, 2, Color("f0c868"))
+
+
+static func _lowtea(c: CanvasItem, p: Vector2) -> void:      # столик с чайником
+	Pix.shadow(c, p + Vector2(0, -2), 30.0, 0.4)
+	dot(c, p, -20, -16, 40, 8, Color("241320"))
+	dot(c, p, -19, -15, 38, 5, Color("a8683a"))
+	dot(c, p, -19, -15, 38, 1, Color("d99a58"))
+	for x in [-18, 14]:
+		dot(c, p, x, -9, 4, 9, Color("241320"))
+		dot(c, p, x + 1, -9, 2, 8, Color("7a4428"))
+	dot(c, p, -10, -26, 11, 12, Color("241320"))
+	dot(c, p, -9, -25, 9, 10, Color("3f7fc0"))
+	dot(c, p, -7, -23, 3, 3, Color("a8d0f0"))
+	dot(c, p, -6, -28, 3, 3, Color("f0c868"))
+	dot(c, p, 0, -23, 4, 2, Color("3f7fc0"))
+	dot(c, p, 7, -19, 6, 4, Color("241320"))
+	dot(c, p, 8, -19, 4, 3, Color("eef2ec"))
+
+
 # ---------- Нигора и отец ----------
 
 static func _curtain(c: CanvasItem, p: Vector2, stir: float, t: float) -> void:      # занавес у стены; stir — кто-то за ним

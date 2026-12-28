@@ -109,7 +109,7 @@ static func run(game) -> String:
 	City._say("проходится", ok, [_leg, on["men"]["hero"]["pos"] / W.TS - W.q["off"]])
 	City._say("с первого раза", W.q["tries"] == tries, W.q["tries"] - tries)
 	print("TRAY секунд ", snappedf(W.q["t"] - t0, 0.1), " пиал ", W.q["cups"], " half ", W.q["half"])
-	City._say("после сценки вор во дворце", Belt._until(func(): return g.Stage.on.is_empty(), 50.0) and T.seen(g, "tray") and g.lvl.key == "palace", g.Stage.on.get("i", -1))
+	City._say("за подносом ночь во дворце", Belt._until(func(): return g.Stage.on.get("id", "") == "lamps", 50.0) and T.seen(g, "tray") and g.lvl.key == "palace", g.Stage.on.get("id", ""))
 	T.quit(g)
 	T.force = false
 	g.story = was

@@ -105,7 +105,7 @@ static func run(game) -> String:
 	City._say("дворец: пир во дворе", _until(func(): return _saw("palace"), 8.0), [g.lvl.key, g.hero.pos / TS])
 	_skip()
 	City._say("дворец: за пиром поднос", _until(func(): return _saw("tray"), 4.0), g.Stage.on.get("id", ""))
-	g.story["scenes"].append("tray")      # дальше: tray_test
+	g.story["scenes"].append_array(["tray", "lamps", "chamber"])      # дальше: tray_test и lamps_test
 	T.quit(g)
 	_until(func(): return g.Stage.on.is_empty(), 3.0)
 	# бой с Зулмат-беком: он человек, чудища нет

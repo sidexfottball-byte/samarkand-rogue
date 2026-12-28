@@ -17,7 +17,8 @@ const Barrack := preload("res://barrack.gd")
 const Rings := preload("res://rings.gd")
 const Moon := preload("res://moon.gd")
 const Tray := preload("res://tray.gd")
-const QUESTS := {"weight": Weight, "belt": Belt, "shard": Shard, "water": Water, "bone": Bone, "wire": Wire, "barrack": Barrack, "rings": Rings, "moon": Moon, "tray": Tray}      # задания внутри сценки: шаг play отдаёт вора игроку, пока задание не сделано
+const Lamps := preload("res://lamps.gd")
+const QUESTS := {"weight": Weight, "belt": Belt, "shard": Shard, "water": Water, "bone": Bone, "wire": Wire, "barrack": Barrack, "rings": Rings, "moon": Moon, "tray": Tray, "lamps": Lamps}      # задания внутри сценки: шаг play отдаёт вора игроку, пока задание не сделано
 const NEAR := 2.0
 const CLOSE := 8.0 / 3.0
 const WIDE := 4.0 / 3.0
@@ -570,6 +571,55 @@ const PLAYS := {
 			["wait", 0.3], ["end", Vector2(32.0, 12.0)],
 		],
 	},
+	"lamps": {
+		"cell": "palace",
+		"cast": {
+			"hero": ["", Vector2(18.9, 9.2), 0.0, "crouch", 5.0],
+			"n1": ["watch", Vector2(24.6, 6.4), 0.0, "breathe", 5.0], "n2": ["watch", Vector2(32.0, 13.6), PI, "breathe", 4.6], "n3": ["watch", Vector2(45.3, 9.0), PI, "breathe", 4.8],
+		},
+		"clear": Rect2(16.0, 2.0, 32.0, 21.0),
+		"bare": Rect2(18.2, 4.6, 27.0, 1.1),
+		"props": {"feast1": Lamps.TABLES["feast1"], "feast2": Lamps.TABLES["feast2"], "lamp0": Lamps.LAMPS[0], "lamp1": Lamps.LAMPS[1], "lamp2": Lamps.LAMPS[2], "lamp3": Lamps.LAMPS[3], "lamp4": Lamps.LAMPS[4], "lamp5": Lamps.LAMPS[5]},
+		"script": [
+			["cam", Vector2(44.0, 8.0), CLOSE, 0.0], ["wait", 1.3],
+			["say", "n3", "Гости разошлись. К беку в покои никого!", "calm"],
+			["cam", Vector2(32.0, 8.6), WIDE, 2.6], ["wait", 2.7],
+			["cam", Vector2(21.4, 8.4), CLOSE, 1.4], ["step", "hero", Vector2(19.5, 9.2), 40.0], ["wait", 1.5], ["act", "hero", "crouch", 5.0],
+			["say", "hero", "Светло, как днём… Ничего, это поправимо.", "sly"],
+			["cam", Vector2(27.4, 9.5), WIDE, 0.8], ["wait", 0.8],
+			["play"],
+			["cam", Vector2(44.4, 8.2), CLOSE, 0.7], ["go", "hero", Vector2(47.4, 9.0), 70.0], ["wait", 1.0], ["hide", "hero"], ["wait", 0.3], ["slam", Vector2(47.0, 8.8)], ["wait", 0.6],
+			["end", Vector2(45.0, 9.0)],
+		],
+	},
+	"chamber": {
+		"hall": true,
+		"cell": "palace",
+		"night": 0.05,
+		"cast": {
+			"hero": ["", Vector2(11.0, 11.0), -PI / 2, "breathe", 5.0],
+			"emir": ["emir", Vector2(11.0, 4.4), -PI / 2, "breathe", 4.0],
+		},
+		"clear": Rect2(0.0, 0.0, 1.0, 1.0),
+		"script": [
+			["cam", Vector2(13.4, 3.0), NEAR, 0.0], ["wait", 1.6],
+			["cam", Vector2(11.0, 5.0), WIDE, 1.5], ["step", "hero", Vector2(11.0, 7.4), 60.0], ["until", "hero"], ["wait", 0.4],
+			["say", "emir", "Я же велел никого не пускать.", "angry"],
+			["cam", Vector2(11.0, 6.4), CLOSE, 0.8], ["wait", 0.8],
+			["face", "hero", -0.35], ["wait", 0.2],
+			["say", "hero", "Чай принёс. Свежий, как просили.", "sly"],
+			["cam", Vector2(11.0, 3.8), CLOSE, 0.8], ["face", "emir", PI / 2], ["face", "hero", -PI / 2], ["wait", 1.2],
+			["step", "emir", Vector2(11.0, 5.0), 34.0], ["until", "emir"], ["wait", 0.5],
+			["say", "emir", "Постой… Я знаю эти глаза. Ты её сын!", "fear"],
+			["cam", Vector2(11.0, 6.4), CLOSE, 0.8], ["wait", 0.8],
+			["face", "hero", -0.35], ["wait", 0.2],
+			["say", "hero", "Где мой отец?", "angry"],
+			["cam", Vector2(11.0, 3.8), CLOSE, 0.7], ["wait", 0.7], ["face", "hero", -PI / 2], ["act", "emir", "toast", 13.0], ["haha", "emir", 5], ["wait", 1.5],
+			["say", "emir", "Отец? Спроси у моей сабли!", "glad"],
+			["act", "emir", "breathe", 4.0], ["cam", Vector2(11.0, 6.0), WIDE, 0.7], ["wait", 0.7],
+			["end"],
+		],
+	},
 	"nigora": {
 		"cell": "palace",
 		"night": 0.14,
@@ -685,8 +735,8 @@ const PLAYS := {
 const ROPE := 102.0      # высота каната над мостовой Регистана
 # с ношей ходят особым шагом: [точек пути на кадр, чем стоит, на каком кадре замер]
 const LOAD := {"trudge": [31.0 / 24.0, "unload", 0], "lug": [33.0 / 24.0, "lug", 6], "yoke": [43.0 / 24.0, "yoke", 6], "balance": [5.5, "balance", 0], "tight": [5.5, "tight", 0], "tray": [38.0 / 24.0, "tray_hold", 0]}
-const FACES := {"kara": "bandit", "ali": "ali", "abdulla": "changer", "old": "suvchi", "b1": "bandit", "bahrom": "bahrom", "g1": "guard", "star": "yulduzchi", "boy": "shogird", "emir": "emir", "nigora": "maid", "cook": "cook", "c1": "citizen2", "p1": "prikaz", "c2": "xaridor", "father": "father"}
-const NAMES := {"kara": "Атаман Кара-Буран", "p1": "Приказчик", "c1": "Покупатель", "c2": "Покупательница", "ali": "Али", "abdulla": "Меняла Абдулла-бай", "hero": "Вор", "old": "Старый водонос", "b1": "Человек Кара-Бурана", "bahrom": "Канатоходец Бахром", "g1": "Стражник", "star": "Звездочёт", "boy": "Ученик", "emir": "Зулмат-бек", "nigora": "Нигора", "cook": "Повар", "father": "Отец"}
+const FACES := {"kara": "bandit", "ali": "ali", "abdulla": "changer", "old": "suvchi", "b1": "bandit", "bahrom": "bahrom", "g1": "guard", "n3": "guard", "star": "yulduzchi", "boy": "shogird", "emir": "emir", "nigora": "maid", "cook": "cook", "c1": "citizen2", "p1": "prikaz", "c2": "xaridor", "father": "father"}
+const NAMES := {"kara": "Атаман Кара-Буран", "p1": "Приказчик", "c1": "Покупатель", "c2": "Покупательница", "ali": "Али", "abdulla": "Меняла Абдулла-бай", "hero": "Вор", "old": "Старый водонос", "b1": "Человек Кара-Бурана", "bahrom": "Канатоходец Бахром", "g1": "Стражник", "n3": "Стражник", "star": "Звездочёт", "boy": "Ученик", "emir": "Зулмат-бек", "nigora": "Нигора", "cook": "Повар", "father": "Отец"}
 
 
 static func start(g, id: String) -> void:
@@ -698,6 +748,10 @@ static func start(g, id: String) -> void:
 	Rings.q = {}
 	Moon.q = {}
 	Tray.q = {}
+	Lamps.q = {}
+	Lamps.off()
+	if id == "lamps":
+		Lamps.ready({"off": off})
 	if id == "moon":
 		Moon.ready({"off": off})
 	var men := {}
@@ -932,6 +986,7 @@ static func draw_low(g, c: CanvasItem) -> void:
 
 static func close(g) -> void:
 	var h: Dictionary = on["men"]["hero"]
+	Lamps.off()
 	if PLAYS[on["id"]].get("lair", false):
 		g.den.pos = h["pos"]
 		g.Mask.on = on["veiled"]
@@ -1274,6 +1329,8 @@ static func draw_top(g) -> void:
 static func draw_hud(g, c: CanvasItem) -> void:
 	var t: float = on["t"]
 	var out: float = on["out"]
+	if on["id"] == "lamps":
+		Lamps.gloom(g, on)
 	var bar := BAR * smoothstep(0.0, 0.7, t) * (1.0 - smoothstep(0.0, 1.0, on["open"]))
 	var night: float = PLAYS[on["id"]].get("night", 0.0)
 	if night > 0.0:

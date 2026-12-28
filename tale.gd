@@ -1,7 +1,7 @@
 extends RefCounted
 # Когда включаются сюжетные сценки (сами сценки: stage.gd).
 #   пришёл в квартал в первый раз, и его хозяин ещё не побит — сценка квартала, потом вор стоит там же, где стоял
-#   дворец: двор перед тронным залом — пир и поднос; Зулмат-бек упал — Нигора и железная дверь; зверь за дверью упал — отец,
+#   дворец: двор перед тронным залом — пир, поднос, ночью светильники и покои; Зулмат-бек упал — Нигора и железная дверь; зверь за дверью упал — отец,
 #   сила Нигоры, и домой; в логове — финал
 # С другом по сети, в гостях и в старых проверках всё идёт по-прежнему. Проверка этого файла: tools/tale_test.gd
 const TS := 48.0
@@ -13,7 +13,7 @@ const Pix := preload("res://pix.gd")
 const QUARTERS := ["bazaar", "slums", "registan", "observatory", "palace"]
 const YARD := Rect2(22.0, 16.6, 20.0, 11.4)      # двор дворца, плитки места
 const DOOR := Vector2(30.0, 4.5)                 # железная дверь в тронном зале
-const QUEST := {"bazaar": ["weight", "belt"], "slums": ["water", "bone"], "registan": ["wire", "barrack"], "observatory": ["rings", "moon"], "palace": ["tray"]}      # задания квартала: одно за другим, сразу за сценкой
+const QUEST := {"bazaar": ["weight", "belt"], "slums": ["water", "bone"], "registan": ["wire", "barrack"], "observatory": ["rings", "moon"], "palace": ["tray", "lamps", "chamber"]}      # задания квартала: одно за другим, сразу за сценкой
 const CALM := 3.4                                # столько вор уже в квартале: название места прочитано
 const NOON := 200.0
 
@@ -74,9 +74,12 @@ static func after(g) -> void:
 		"observatory":
 			g._save()
 			play(g, _next(g, "observatory"))
-		"palace":
+		"palace", "tray":
 			g._save()
 			play(g, _next(g, "palace"), q["back"])
+		"lamps":
+			g._save()
+			_inside(g, "palace", "chamber")
 		"rings":
 			g._save()
 			_inside(g, "observatory", "moon")
@@ -89,7 +92,7 @@ static func after(g) -> void:
 		"wire":
 			g._save()
 			_inside(g, "registan", "barrack")
-		"ataman", "barrack", "moon":
+		"ataman", "barrack", "moon", "chamber":
 			g._save()
 			Bosses.caught(g)
 		"belt":
@@ -235,7 +238,7 @@ static func tick(g, dt: float) -> void:
 	_t += dt
 	if _t > CALM and _quiet(g):
 		_cell = ""
-		if what in ["barrack", "moon"]:      # это уже внутри зала
+		if what in ["barrack", "moon", "chamber"]:      # это уже внутри зала
 			_inside(g, id, what)
 			return
 		play(g, what, g.hero.pos)

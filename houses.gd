@@ -280,6 +280,8 @@ func title(g = null) -> String:
 	if on and home["kind"] == "sneak":
 		return Sneaks.MAPS[home["trade"]]["name"]
 	if on and home["kind"] == "boss":
+		if home["trade"] == "palace" and (Bosses.F.get("man", false) or Bosses.F.get("beast", false)):
+			return "Покои Зулмат-бека" if Bosses.F.get("man", false) else "За железной дверью"
 		return Bosses.LIST[home["trade"]]["hall"]
 	return NAMES[home["kind"]] if on else ""
 
