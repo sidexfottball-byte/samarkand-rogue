@@ -83,6 +83,12 @@ static func run(game) -> String:
 			g.story["scenes"].append_array(["wire", "barrack"])      # дальше: tightrope_test и barrack_test
 			T.quit(g)
 			g.hero.pos = at
+		elif id == "observatory":
+			_skip()
+			City._say("за сценкой сразу круги", _until(func(): return _saw("rings"), 4.0), g.Stage.on.get("id", ""))
+			g.story["scenes"].append_array(["rings", "moon"])      # дальше: rings_test и moon_test
+			T.quit(g)
+			g.hero.pos = at
 		else:
 			_skip()
 			City._say("%s: пробел" % id, _until(func(): return g.Stage.on.is_empty(), 3.0), "")

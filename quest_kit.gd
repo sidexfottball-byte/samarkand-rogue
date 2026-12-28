@@ -36,7 +36,8 @@ static func press(hard: Array, off: Vector2, p: Vector2) -> float:
 
 static func step(g, p: Vector2, d: Vector2, off: Vector2, area: Array, hard: Array) -> Vector2:
 	for part: Vector2 in [Vector2(d.x, 0), Vector2(0, d.y)]:
-		var to: Vector2 = g._slide(p, part, 12.0)
+		var open: bool = g.Stage.on.get("free", false)      # пол расчищен: невидимые вещи города не мешают, держат только area и hard
+		var to: Vector2 = p + part if open else g._slide(p, part, 12.0)
 		if not inside(area, to / TS - off):
 			continue
 		if press(hard, off, to) <= press(hard, off, p) + 0.001:
@@ -47,7 +48,7 @@ static func step(g, p: Vector2, d: Vector2, off: Vector2, area: Array, hard: Arr
 				var r: float = c[2] + 12.0
 				if to.distance_to(o) < r:
 					var out := o + (to - o).normalized() * r
-					if press(hard, off, out) <= 0.001 and not g._blocked(out, 12.0) and out.distance_to(p) < 9.0 and inside(area, out / TS - off):
+					if press(hard, off, out) <= 0.001 and (open or not g._blocked(out, 12.0)) and out.distance_to(p) < 9.0 and inside(area, out / TS - off):
 						p = out
 						break
 	return p

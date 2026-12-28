@@ -238,7 +238,7 @@ static func caught(g) -> void:
 	if F["key"] == "bazaar":
 		e.pos = at(g, 12.4, 10.5)
 	else:
-		e.pos = at(g, 11.0, 4.6 if F["key"] == "slums" else 10.2)
+		e.pos = at(g, 11.0, {"slums": 4.6, "observatory": 8.4}.get(F["key"], 10.2))
 	e.face = (g.hero.pos - e.pos).angle()
 	e.state = "chase"
 	_to("walk")
@@ -1306,7 +1306,7 @@ static func _after(g, e, dt: float) -> void:
 		"observatory":
 			g._to_bag("star_pearl")
 			g.Works.tip = true
-			g._say("Книга звёзд твоя. Завтра она укажет богатую дверь.", 5.0)
+			g._say(("Четвёртый кусок скрижали твой! " if g.Tale.seen(g, "moon") else "") + "Книга звёзд твоя. Завтра она укажет богатую дверь.", 5.0)
 	_open_up(g)
 
 

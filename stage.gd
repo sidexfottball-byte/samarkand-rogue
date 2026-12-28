@@ -14,7 +14,9 @@ const Water := preload("res://water.gd")
 const Bone := preload("res://bone.gd")
 const Wire := preload("res://tightrope.gd")
 const Barrack := preload("res://barrack.gd")
-const QUESTS := {"weight": Weight, "belt": Belt, "shard": Shard, "water": Water, "bone": Bone, "wire": Wire, "barrack": Barrack}      # задания внутри сценки: шаг play отдаёт вора игроку, пока задание не сделано
+const Rings := preload("res://rings.gd")
+const Moon := preload("res://moon.gd")
+const QUESTS := {"weight": Weight, "belt": Belt, "shard": Shard, "water": Water, "bone": Bone, "wire": Wire, "barrack": Barrack, "rings": Rings, "moon": Moon}      # задания внутри сценки: шаг play отдаёт вора игроку, пока задание не сделано
 const NEAR := 2.0
 const CLOSE := 8.0 / 3.0
 const WIDE := 4.0 / 3.0
@@ -437,6 +439,65 @@ const PLAYS := {
 			["end"],
 		],
 	},
+	"rings": {
+		"cell": "observatory",
+		"night": 0.07,
+		"cast": {
+			"hero": ["", Vector2(28.1, 11.9), -0.6, "breathe", 5.0],
+			"boy": ["shogird", Rings.BOY, 0.3, "breathe", 5.4],
+		},
+		"clear": Rect2(23.0, 3.0, 18.0, 12.0),
+		"bare": Rect2(23.0, 5.0, 18.0, 9.0),
+		"props": {"stardoor": Vector2(32.0, 3.92)},
+		"script": [
+			["cam", Vector2(29.6, 9.4), NEAR, 0.0], ["wait", 0.8], ["act", "boy", "aim_up", 12.0, true], ["wait", 0.7],
+			["cam", Rings.EYE, WIDE, 1.5], ["slam", Vector2(30.2, 9.2)], ["slam", Vector2(33.8, 9.4)], ["set", "rise", 1.0, 1.3], ["wait", 1.7],
+			["say", "hero", "Прямо в полу! Вот это круги…", "sly"],
+			["act", "boy", "breathe", 5.4],
+			["say", "boy", "Начни с большого, он тянет за собой средний!", "glad"],
+			["wait", 0.2],
+			["play"],
+			["dark"], ["wait", 0.45], ["set", "gate", 0.0, 0.0], ["cam", Vector2(32.0, 5.6), NEAR, 0.0], ["place", "hero", Vector2(31.2, 7.4), -1.2], ["act", "hero", "breathe", 5.0], ["place", "boy", Vector2(30.2, 7.3), -0.9], ["wait", 1.0],
+			["set", "gate", 1.0, 1.2], ["slam", Vector2(32.0, 4.4)], ["wait", 1.3],
+			["act", "boy", "aim_up", 12.0, true],
+			["say", "boy", "Открылась! Ты читаешь небо лучше него!", "glad"],
+			["act", "boy", "breathe", 5.4], ["face", "hero", 2.9], ["wait", 0.4],
+			["say", "hero", "Жди тут, малыш. Дальше я сам.", "calm"],
+			["go", "hero", Vector2(32.0, 4.2), 72.0], ["until", "hero"], ["wait", 0.2],
+			["end", Vector2(32.0, 5.2)],
+		],
+	},
+	"moon": {
+		"hall": true,
+		"cell": "observatory",
+		"night": 0.3,
+		"cast": {
+			"hero": ["", Vector2(12.6, 11.5), -PI / 2, "breathe", 5.0],
+			"star": ["yulduzchi", Vector2(11.0, 8.4), 0.6, "breathe", 4.4],
+		},
+		"clear": Rect2(0.0, 0.0, 1.0, 1.0),
+		"bare": Rect2(0.5, 1.2, 21.0, 10.0),
+		"props": {"window": Moon.WINDOW, "mirror0": Moon.MIRRORS[0], "mirror1": Moon.MIRRORS[1], "mirror2": Moon.MIRRORS[2], "mirror3": Moon.MIRRORS[3], "globe": Moon.GLOBE, "scope": Moon.SCOPE, "trunk": Moon.CHEST, "perch": Moon.OWL, "slab4": Moon.GOAL, "piece4": Vector2(11.0, 11.9)},
+		"script": [
+			["hide", "star"], ["cam", Vector2(11.4, 8.4), NEAR, 0.0], ["wait", 0.8], ["go", "hero", Moon.START, 60.0], ["until", "hero"], ["wait", 0.4],
+			["cam", Vector2(5.2, 1.7), NEAR, 1.6], ["wait", 2.2], ["cam", Vector2(11.0, 2.2), NEAR, 1.2], ["wait", 1.7],
+			["say", "hero", "Скрижаль! Закрыта, как бутон. Ей нужен свет.", "calm"],
+			["cam", Vector2(15.4, 3.8), NEAR, 1.2], ["wait", 1.8],
+			["say", "hero", "А эту птичку лучше не будить.", "sly"],
+			["cam", Moon.EYE, Moon.FAR, 1.0], ["wait", 1.0],
+			["play"],
+			["dark"], ["wait", 0.5], ["place", "hero", Vector2(12.3, 2.7), 2.9], ["act", "hero", "breathe", 5.0], ["cam", Vector2(11.4, 1.5), CLOSE, 0.0], ["wait", 0.7],
+			["set", "bloom", 1.0, 1.2], ["wait", 1.6],
+			["act", "hero", "steal", 6.0], ["wait", 0.7], ["set", "got", 1.0, 0.0], ["face", "hero", 1.57], ["act", "hero", "breathe", 5.0], ["set", "up", 1.0, 1.0], ["wait", 1.4],
+			["say", "hero", "Четвёртый! Теперь все части мои.", "glad"],
+			["set", "up", 0.0, 0.4], ["wait", 0.4],
+			["cam", Vector2(15.2, 3.4), NEAR, 0.8], ["set", "owl", 1.0, 0.0], ["slam", Vector2(15.2, 4.8)], ["wait", 1.4],
+			["cam", Vector2(11.4, 5.4), WIDE, 0.9], ["set", "fly", 1.0, 1.3], ["act", "hero", "alert", 10.0, true], ["wait", 1.3], ["slam", Vector2(11.0, 8.4)], ["wait", 0.6],
+			["say", "star", "Угу-у! Кто трогал мою луну?!", "angry"],
+			["say", "hero", "Так звездочёт и есть сова!", "fear"],
+			["wait", 0.2], ["end"],
+		],
+	},
 	"palace": {
 		"cast": {
 			"emir": ["emir", Vector2(32.0, 6.5), PI / 2, "toast", 13.0],
@@ -598,6 +659,10 @@ static func start(g, id: String) -> void:
 	Bone.q = {}
 	Wire.q = {}
 	Barrack.q = {}
+	Rings.q = {}
+	Moon.q = {}
+	if id == "moon":
+		Moon.ready({"off": off})
 	var men := {}
 	for k in play["cast"]:
 		var q: Array = play["cast"][k]
@@ -607,6 +672,7 @@ static func start(g, id: String) -> void:
 	on = {"play": null, "open": 0.0, "bare": Rect2((no.position + off) * TS, no.size * TS), "v": {}, "face": {}, "note": {}, "runs": [], "jolt": 0.0, "id": id, "men": men, "off": off, "i": 0, "wait": 0.0, "t": 0.0, "line": {}, "fx": [], "until": "", "zoom": WIDE, "at": Vector2.ZERO, "cut": {}, "out": 0.0, "veiled": g.Mask.on, "veil_at": -1.0, "props": play.get("props", {}).duplicate(), "dip": -1.0, "wear": [], "jug": {},
 		"clear": Rect2((clear.position + off) * TS, clear.size * TS)}
 	g.hero.moving = false
+	g.Pain.t = 0.0      # красные края от удара не застывают на всю сценку
 	if not play.get("lair", false):
 		g.hero.pos = men["hero"]["pos"]
 	if g.town != null and not play.get("lair", false):      # вещи и дома вокруг сценки, а не там, где вор стоял раньше
@@ -815,6 +881,10 @@ static func draw_low(g, c: CanvasItem) -> void:
 		Shard.draw_floor(on, c)
 	if on["id"] == "barrack":
 		Barrack.draw_floor(on, c)
+	if on["id"] == "rings":
+		Rings.draw_floor(on, c)
+	if on["id"] == "moon":
+		Moon.draw_floor(on, c)
 	if on["play"] != null:
 		on["play"].draw_low(g, on, c)
 
@@ -925,6 +995,8 @@ static func ents(g, list: Array) -> void:
 			list.append([m["pos"].y, "stage", k])
 	for k in on["props"]:
 		list.append([(on["props"][k].y + on["off"].y) * TS, "stage", k])
+	if on["id"] == "rings":
+		Rings.ents(on, list)
 	if not on["jug"].is_empty():
 		list.append([on["jug"]["b"].y - 96.0, "stage", "wet"])
 		list.append([on["jug"]["b"].y - 6.0 if on["jug"]["hit"] else on["jug"]["b"].y + 20.0, "stage", "jug"])
@@ -941,6 +1013,9 @@ static func draw(g, k: String) -> void:
 		"wet", "jug":
 			_jug(g, k == "wet")
 			return
+	if k.begins_with("post"):
+		Rings.post(g, int(k.substr(4)))
+		return
 	if on["props"].has(k) and QUESTS.has(on["id"]):
 		QUESTS[on["id"]].draw_thing(g, k, (on["props"][k] + on["off"]) * TS)
 		return
@@ -1123,6 +1198,8 @@ static func _table(g, p: Vector2) -> void:
 # поверх света: блик на гире и «ха»
 static func draw_top(g) -> void:
 	var c: CanvasItem = g.world_top
+	if on["id"] == "moon":
+		Moon.beam(on, c)
 	if on["play"] != null:
 		on["play"].draw_top(g, on, c)
 	for f in on["fx"]:

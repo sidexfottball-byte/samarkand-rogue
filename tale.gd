@@ -13,7 +13,7 @@ const Pix := preload("res://pix.gd")
 const QUARTERS := ["bazaar", "slums", "registan", "observatory", "palace"]
 const YARD := Rect2(22.0, 16.6, 20.0, 11.4)      # двор дворца, плитки места
 const DOOR := Vector2(30.0, 4.5)                 # железная дверь в тронном зале
-const QUEST := {"bazaar": ["weight", "belt"], "slums": ["water", "bone"], "registan": ["wire", "barrack"]}      # задания квартала: одно за другим, сразу за сценкой
+const QUEST := {"bazaar": ["weight", "belt"], "slums": ["water", "bone"], "registan": ["wire", "barrack"], "observatory": ["rings", "moon"]}      # задания квартала: одно за другим, сразу за сценкой
 const CALM := 3.4                                # столько вор уже в квартале: название места прочитано
 const NOON := 200.0
 
@@ -71,6 +71,12 @@ static func after(g) -> void:
 		"registan":
 			g._save()
 			play(g, _next(g, "registan"))
+		"observatory":
+			g._save()
+			play(g, _next(g, "observatory"))
+		"rings":
+			g._save()
+			_inside(g, "observatory", "moon")
 		"water":
 			g._save()
 			play(g, "bone")
@@ -80,7 +86,7 @@ static func after(g) -> void:
 		"wire":
 			g._save()
 			_inside(g, "registan", "barrack")
-		"ataman", "barrack":
+		"ataman", "barrack", "moon":
 			g._save()
 			Bosses.caught(g)
 		"belt":
@@ -161,6 +167,12 @@ static func door(g, id: String) -> bool:
 		else:
 			g._say("Стой! Посторонним вход запрещён!", 3.0)
 		return true
+	if id == "observatory" and on(g) and not seen(g, "moon"):
+		if seen(g, "rings"):
+			_inside(g, "observatory", "moon")
+		else:
+			g._say("Заперто. Дверь держат звёздные круги.", 3.0)
+		return true
 	if id == "slums" and on(g) and not seen(g, "ataman"):
 		if seen(g, "bone"):
 			visit(g)
@@ -220,8 +232,8 @@ static func tick(g, dt: float) -> void:
 	_t += dt
 	if _t > CALM and _quiet(g):
 		_cell = ""
-		if what == "barrack":      # это уже внутри караульни
-			_inside(g, "registan", what)
+		if what in ["barrack", "moon"]:      # это уже внутри зала
+			_inside(g, id, what)
 			return
 		play(g, what, g.hero.pos)
 
