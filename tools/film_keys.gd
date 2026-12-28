@@ -356,9 +356,10 @@ func _step(line: String) -> void:
 			g.hero.coins = maxi(g.hero.coins, 300)
 			g.hero.pos = (g.town.cell_off(who["cell"]) + who["at"]) * 48.0 + (_v(w[2]) if w.size() > 2 else Vector2(0, 56))
 			g.cam_f = g.hero.pos - Vector2(640, 380)
-		"land":      # land кусок+кусок | вид x y — докупить куски и поставить детали
+		"land":      # land garden+orchard | вид x y — открыть комнаты и поставить детали
 			for q in w[1].split("+"):
-				g.Yard.Land.buy(g, g.Yard.here(g), q)
+				g.Yard.Estate.set_up(g, g.Yard.here(g), q)
+			g.Yard.rebuild(g)
 			for q in Array(line.split("|")).slice(1):
 				var b: PackedStringArray = q.strip_edges().split(" ")
 				g.Yard.put(g, g.Yard.here(g), Vector2i(int(b[1]), int(b[2])), b[0])

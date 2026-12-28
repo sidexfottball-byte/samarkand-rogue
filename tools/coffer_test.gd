@@ -65,7 +65,7 @@ static func _all() -> void:
 	Y.fresh()
 	var lot: Dictionary = Y.make("t", "home", g.net.yard.me())
 	Y.lots.append(lot)
-	var q: Vector2i = Y.Land.rect(Y.Land.START).position + Vector2i(3, 3)
+	var q: Vector2i = Vector2i(8, 12)
 	K = Y.key(q)
 	lot["blocks"] = {K: ["chest", 4], Y.key(q + Vector2i(2, 0)): ["counter", 2], Y.key(q + Vector2i(3, 0)): ["counter", 2]}
 	g.hero.bag = []
