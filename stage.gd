@@ -16,7 +16,8 @@ const Wire := preload("res://tightrope.gd")
 const Barrack := preload("res://barrack.gd")
 const Rings := preload("res://rings.gd")
 const Moon := preload("res://moon.gd")
-const QUESTS := {"weight": Weight, "belt": Belt, "shard": Shard, "water": Water, "bone": Bone, "wire": Wire, "barrack": Barrack, "rings": Rings, "moon": Moon}      # задания внутри сценки: шаг play отдаёт вора игроку, пока задание не сделано
+const Tray := preload("res://tray.gd")
+const QUESTS := {"weight": Weight, "belt": Belt, "shard": Shard, "water": Water, "bone": Bone, "wire": Wire, "barrack": Barrack, "rings": Rings, "moon": Moon, "tray": Tray}      # задания внутри сценки: шаг play отдаёт вора игроку, пока задание не сделано
 const NEAR := 2.0
 const CLOSE := 8.0 / 3.0
 const WIDE := 4.0 / 3.0
@@ -528,10 +529,45 @@ const PLAYS := {
 			["until", "hero"], ["face", "hero", 0.05], ["act", "hero", "tray_hold", 5.0], ["cam", Vector2(29.3, 11.7), CLOSE, 1.7], ["wait", 2.0],
 			["act", "hero", "tray_hold", 22.0], ["cry", "hero", "дзынь…"], ["wait", 1.5],
 			["say", "hero", "Вот ты где.", "angry"],
-			["wait", 0.6], ["cam", Vector2(31.2, 8.9), NEAR, 1.4], ["wait", 1.2],
-			["say", "emir", "Эй, слуга! Чего застыл? Неси сюда!", "sly"],
-			["act", "hero", "tray", 0.0], ["go", "hero", Vector2(32.0, 11.9), 52.0], ["cam", Vector2(32.0, 8.2), NEAR, 3.0], ["until", "hero"], ["act", "hero", "tray", 0.0], ["go", "hero", Vector2(32.0, 8.3), 40.0], ["wait", 2.6],
+			["wait", 0.6], ["cam", Vector2(31.4, 6.3), NEAR, 1.4], ["wait", 1.2],
+			["say", "emir", "Эй, слуга! Чай остыл. Живо неси свежий!", "sly"],
+			["act", "hero", "tray", 0.0], ["go", "hero", Vector2(22.6, 12.2), 62.0], ["cam", Vector2(27.0, 9.6), WIDE, 2.2], ["wait", 2.4],
 			["end", Vector2(32.0, 12.0)],
+		],
+	},
+	"tray": {
+		"cell": "palace",
+		"cast": {
+			"emir": ["emir", Vector2(32.0, 6.5), PI / 2, "toast", 13.0],
+			"hero": ["as_citizen2", Vector2(20.7, 9.3), PI, "tray_hold", 5.0],
+			"cook": ["cook", Vector2(19.2, 9.2), 0.0, "breathe", 5.0],
+			"g1": ["guard", Tray.EYES["g1"][0], -PI / 2, "breathe", 5.0], "g2": ["guard", Tray.EYES["g2"][0], 2.2, "breathe", 4.6], "cap": ["captain", Tray.EYES["cap"][0], 0.5, "breathe", 4.8],
+			"tipsy": ["merchant", Tray.WALKERS["tipsy"][0], PI / 2, "breathe", 5.0], "s1": ["citizen2", Tray.WALKERS["s1"][0], 0.0, "tray", 0.0], "juggler": ["dorboz", Tray.WALKERS["juggler"][0], 0.0, "beckon", 5.0],
+			"m1": ["dervish", Vector2(25.4, 8.0), 1.2, "breathe", 5.0], "m2": ["elder", Vector2(27.5, 7.9), PI / 2, "breathe", 4.6], "m3": ["citizen", Vector2(28.7, 8.1), 1.8, "breathe", 5.2],
+			"q1": ["merchant", Vector2(25.5, 9.95), 1.2, "sip", 5.0], "q2": ["changer", Vector2(26.7, 9.9), 1.6, "sip", 4.2], "q3": ["citizen", Vector2(27.9, 9.95), 1.9, "sip", 4.7],
+			"q4": ["elder", Vector2(29.3, 9.9), 1.3, "sip", 4.1], "q5": ["cook", Vector2(30.5, 9.95), 1.6, "sip", 5.1], "q6": ["citizen", Vector2(33.4, 9.95), 1.4, "sip", 4.4],
+			"q7": ["changer", Vector2(34.6, 9.9), 1.7, "sip", 4.9], "q8": ["merchant", Vector2(36.3, 9.95), 1.3, "sip", 4.3], "q9": ["elder", Vector2(37.5, 9.9), 1.5, "sip", 5.2], "q10": ["citizen", Vector2(38.7, 9.95), 1.9, "sip", 4.6],
+		},
+		"clear": Rect2(16.0, 2.0, 32.0, 21.0),
+		"bare": Rect2(18.2, 4.6, 2.0, 1.4),
+		"props": {"feast1": Tray.TABLES["feast1"], "feast2": Tray.TABLES["feast2"], "feast3": Tray.TABLES["feast3"], "feast4": Tray.TABLES["feast4"], "dutar": Vector2(25.4, 8.02), "doira": Vector2(27.5, 7.92), "dutar2": Vector2(28.7, 8.12)},
+		"script": [
+			["lift", "emir", 15.0, 0.0], ["cam", Vector2(21.0, 8.5), CLOSE, 0.0], ["wait", 1.1],
+			["act", "cook", "point", 5.0], ["wait", 0.5],
+			["say", "cook", "Пиалы полные до краёв. Неси ровно, не беги!", "calm"],
+			["face", "hero", 0.3], ["act", "cook", "breathe", 5.0], ["cam", Vector2(32.0, 7.6), WIDE, 2.4], ["wait", 2.8],
+			["cam", Vector2(21.4, 8.6), CLOSE, 1.2], ["wait", 1.2],
+			["say", "hero", "Ровно так ровно. Лишь бы стража не пригляделась.", "sly"],
+			["cam", Vector2(27.0, 9.4), WIDE, 0.8], ["wait", 0.8],
+			["play"],
+			["act", "cap", "breathe", 5.0], ["cam", Vector2(32.6, 5.9), CLOSE, 0.9], ["go", "hero", Vector2(32.75, 8.0), 46.0], ["until", "hero"], ["face", "hero", -2.3], ["act", "hero", "tray_hold", 5.0], ["wait", 0.6],
+			["act", "emir", "sip", 5.0], ["wait", 1.6],
+			["say", "emir", "Донёс! Прежний и половины не доносил.", "glad"],
+			["act", "emir", "breathe", 5.0], ["face", "cap", 2.8], ["wait", 0.4],
+			["say", "emir", "Капитан! После пира ко мне в покои никого не пускать.", "calm"],
+			["cam", Vector2(32.4, 6.6), CLOSE, 0.6], ["face", "hero", 1.2], ["wait", 0.6],
+			["say", "hero", "В покои, значит…", "sly"],
+			["wait", 0.3], ["end", Vector2(32.0, 12.0)],
 		],
 	},
 	"nigora": {
@@ -649,8 +685,8 @@ const PLAYS := {
 const ROPE := 102.0      # высота каната над мостовой Регистана
 # с ношей ходят особым шагом: [точек пути на кадр, чем стоит, на каком кадре замер]
 const LOAD := {"trudge": [31.0 / 24.0, "unload", 0], "lug": [33.0 / 24.0, "lug", 6], "yoke": [43.0 / 24.0, "yoke", 6], "balance": [5.5, "balance", 0], "tight": [5.5, "tight", 0], "tray": [38.0 / 24.0, "tray_hold", 0]}
-const FACES := {"kara": "bandit", "ali": "ali", "abdulla": "changer", "old": "suvchi", "b1": "bandit", "bahrom": "bahrom", "g1": "guard", "star": "yulduzchi", "boy": "shogird", "emir": "emir", "nigora": "maid", "c1": "citizen2", "p1": "prikaz", "c2": "xaridor", "father": "father"}
-const NAMES := {"kara": "Атаман Кара-Буран", "p1": "Приказчик", "c1": "Покупатель", "c2": "Покупательница", "ali": "Али", "abdulla": "Меняла Абдулла-бай", "hero": "Вор", "old": "Старый водонос", "b1": "Человек Кара-Бурана", "bahrom": "Канатоходец Бахром", "g1": "Стражник", "star": "Звездочёт", "boy": "Ученик", "emir": "Зулмат-бек", "nigora": "Нигора", "father": "Отец"}
+const FACES := {"kara": "bandit", "ali": "ali", "abdulla": "changer", "old": "suvchi", "b1": "bandit", "bahrom": "bahrom", "g1": "guard", "star": "yulduzchi", "boy": "shogird", "emir": "emir", "nigora": "maid", "cook": "cook", "c1": "citizen2", "p1": "prikaz", "c2": "xaridor", "father": "father"}
+const NAMES := {"kara": "Атаман Кара-Буран", "p1": "Приказчик", "c1": "Покупатель", "c2": "Покупательница", "ali": "Али", "abdulla": "Меняла Абдулла-бай", "hero": "Вор", "old": "Старый водонос", "b1": "Человек Кара-Бурана", "bahrom": "Канатоходец Бахром", "g1": "Стражник", "star": "Звездочёт", "boy": "Ученик", "emir": "Зулмат-бек", "nigora": "Нигора", "cook": "Повар", "father": "Отец"}
 
 
 static func start(g, id: String) -> void:
@@ -661,6 +697,7 @@ static func start(g, id: String) -> void:
 	Barrack.q = {}
 	Rings.q = {}
 	Moon.q = {}
+	Tray.q = {}
 	if id == "moon":
 		Moon.ready({"off": off})
 	var men := {}
@@ -887,6 +924,8 @@ static func draw_low(g, c: CanvasItem) -> void:
 		Rings.draw_floor(on, c)
 	if on["id"] == "moon":
 		Moon.draw_floor(on, c)
+	if on["id"] == "tray":
+		Tray.draw_floor(on, c)
 	if on["play"] != null:
 		on["play"].draw_low(g, on, c)
 
@@ -1048,7 +1087,12 @@ static func draw(g, k: String) -> void:
 	if k == "kara":      # атаман на голову выше своих людей, как и в бою
 		Pix.big = 1.3
 		Pix.foot = foot
+	var tray: bool = on["id"] in ["tray", "palace"] and String(m["anim"]).begins_with("tray")
+	if tray:
+		Tray.carry(g.world, m, foot, true, k == "hero")
 	g._spr_rig(style, m["face"], m["anim"], f % maxi(1, n), foot)
+	if tray:
+		Tray.carry(g.world, m, foot, false, k == "hero")
 	Pix.big = 1.0
 	if m["anim"] in ["balance", "teeter"]:
 		_pole(g, m, style, f % maxi(1, n), foot)
