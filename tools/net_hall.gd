@@ -65,7 +65,7 @@ func _farewell() -> void:
 			if B.Talk.on["t"] > 0.2:
 				B.Talk.choose(g, 0)
 		await t.process_frame
-	t._ok("прощание", pages.size() == 6 and B.F.get("ring", false), pages.size())
+	t._ok("прощание", pages.size() == 5 and B.F.get("ring", false), pages.size())
 	await t._wait(1.0)
 
 
