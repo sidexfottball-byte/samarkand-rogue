@@ -29,6 +29,7 @@ static var plan := {}               # карта яруса для level.gd
 var run := {}                       # что осталось наверху: город, место у колодца, добыча до спуска
 var floor_n := 0
 var rooms: Array = []               # {box, kind, bars, foes, waves, step, t}
+var burns: Array = []               # огонь на полу от змея: {pos, t, full} (ajdaha.gd)
 var fires: Array = []               # летящие искры джиннов: {pos, vel, t}
 var made := 0
 var blasts: Array = []              # огонь под ногами: {pos, t}, вспыхнет через FUSE
@@ -190,6 +191,7 @@ func _open(g) -> void:
 	g.lamps = []
 	_blank(g)
 	fires = []
+	burns = []
 	blasts = []
 	Foes.Depths.clear()
 	g.parkour = Parkour.new()
@@ -273,7 +275,7 @@ func _furnish(g, r: Dictionary) -> void:
 			for x: float in [-11.0, -4.0, 4.0, 11.0]:
 				_pillar(g, c + Vector2(x, -2.4))
 				_pillar(g, c + Vector2(x, 3.2))
-			if floor_n % 6 > 0:
+			if Strata.id_of(floor_n) == "dev":
 				# логово дэва: чем его обмануть
 				for x: float in [-7.5, 7.5]:
 					Fool.trap(g, c.x + x, c.y + 0.6)
@@ -337,7 +339,7 @@ func _shape(g, b: Rect2i, c: Vector2) -> void:
 
 
 func _treasure(g, c: Vector2, rich: int, r = null) -> void:
-	Strata.chest(g, c.x, c.y - 2.2, "Сундук" if rich < 3 else ("Клад марида" if floor_n % 6 == 0 else "Клад дэва"), 26 + 12 * floor_n * rich, rich, r)
+	Strata.chest(g, c.x, c.y - 2.2, "Сундук" if rich < 3 else {"marid": "Клад марида", "ajdaha": "Клад Аждахи"}.get(Strata.id_of(floor_n), "Клад дэва"), 26 + 12 * floor_n * rich, rich, r)
 	Places._loot(g, "coinpile", c.x - 1.6, c.y - 1.8, "Старые динары", 12 + 5 * floor_n, 0.6)
 	if randf() < 0.6 or rich > 2:
 		Tricks.iron(g, c.x + 1.7, c.y - 1.7)
@@ -392,7 +394,7 @@ func update(g, dt: float) -> void:
 	g.enemies = g.enemies.filter(func(e): return not e.gone)
 	for e in g.enemies:
 		if e.job.get("boss", false):
-			Glory.meet(g, e, "МАРИД" if e.job["kind"] == "marid" else "ДЭВ")
+			Glory.meet(g, e, String(Foes.NAMES.get(e.job["kind"], "Дэв")).to_upper())
 		if e.job.get("big", false):
 			e.stun = minf(e.stun, 0.1)      # дэва камнем не оглушить: он сам врежется
 	_sparks(g, dt)
@@ -421,7 +423,7 @@ func _wave(g, r: Dictionary) -> void:
 	r["marks"] = []
 	var b: Rect2i = r["box"]
 	if r["kind"] == "boss":
-		r["marks"] = [["marid" if floor_n % 6 == 0 else "dev", (Vector2(b.position) + Vector2(b.size) * 0.5) * TS]]
+		r["marks"] = [[Strata.id_of(floor_n), (Vector2(b.position) + Vector2(b.size) * 0.5) * TS]]
 		return
 	var crowd: Array = g.FoeArms.mix(Strata.crowd(floor_n, r["kind"] == "end" and r["waves"] == 1), floor_n)
 	if r["kind"] == "end" and r["waves"] == 1:
@@ -529,6 +531,7 @@ func _sparks(g, dt: float) -> void:
 			if not g.Suits.fireproof(g):
 				g._hurt_hero(1, f["pos"])
 	fires = fires.filter(func(f): return f["t"] > 0.0)
+	Foes.Ajdaha.burns(g, dt)
 	for b in blasts:
 		b["t"] += dt
 		if b["t"] >= FUSE and b.get("earth", false):      # трещина дэва: шкура от неё не спасает
@@ -540,6 +543,13 @@ func _sparks(g, dt: float) -> void:
 			g.shake = maxf(g.shake, 0.18)
 			if b["pos"].distance_to(h.pos) < 60.0 and not g._rolled_away() and h.inv_t <= 0.0 and not h.dead:
 				g._hurt_hero(1, b["pos"])
+		elif b["t"] >= FUSE and b.get("lump", false):      # огненный ком змея: упал и горит на месте
+			g.fx.pillar_fire(g, b["pos"], false)
+			g._flash(b["pos"], 200.0, 0.8, 0.4, Color(1.0, 0.66, 0.34))
+			g._sfx("fire_hit", b["pos"], 3.0)
+			if b["pos"].distance_to(h.pos) < 60.0 and not g._rolled_away() and h.inv_t <= 0.0 and not h.dead and not g.Suits.fireproof(g):
+				g._hurt_hero(1, b["pos"])
+			Foes.Ajdaha.burn(g, b["pos"], 4.5)
 		elif b["t"] >= FUSE:
 			g.fx.pillar_fire(g, b["pos"], true)
 			g._flash(b["pos"], 200.0, 0.8, 0.45, Color(0.5, 0.8, 1.0))
@@ -569,6 +579,7 @@ func leave(g) -> void:
 	g.net.deep.left(g)
 	rooms = []
 	fires = []
+	burns = []
 	blasts = []
 	Foes.Depths.clear()
 	g.parkour = city
@@ -664,6 +675,7 @@ func draw_low(g, c: CanvasItem) -> void:
 	if not g.gorge.on:
 		Glory.mist(g, c)
 	Foes.Depths.draw_webs(g, c)
+	Foes.Ajdaha.draw_burns(g, c)
 	for b in blasts:
 		c.draw_circle(b["pos"], 60.0, Color(1.0, 0.24, 0.14, 0.26))
 		c.draw_circle(b["pos"], 60.0 * b["t"] / FUSE, Color(1.0, 0.3, 0.12, 0.42))
@@ -672,7 +684,7 @@ func draw_low(g, c: CanvasItem) -> void:
 		if r["step"] == "spawn":
 			for m in r["marks"]:
 				var k := clampf(r["t"] / 0.8, 0.0, 1.0)
-				var big := 64.0 if m[0] in ["dev", "marid"] else 28.0
+				var big := 64.0 if Foes.NAMES.has(m[0]) else 28.0
 				c.draw_circle(m[1], big, Color(0.9, 0.2, 0.2, 0.18))
 				c.draw_circle(m[1], big * k, Color(1.0, 0.35, 0.2, 0.35))
 				c.draw_arc(m[1], big, 0.0, TAU, 28, Color("ff7a4a"), 2.0)
@@ -683,6 +695,7 @@ func draw_low(g, c: CanvasItem) -> void:
 
 # летящие искры: поверх темноты, чтобы их было видно всегда
 func draw_high(g, c: CanvasItem) -> void:
+	Foes.Ajdaha.draw_high(g, c)
 	for f in fires:
 		if g.fx.orb(g, c, f["pos"] + Vector2(0, -20), f.get("blue", false)):
 			continue
@@ -698,4 +711,4 @@ func draw_hud(g, c: CanvasItem) -> void:
 			c.draw_rect(r.grow(4.0), Color("140c14"))
 			c.draw_rect(r, Color("3a1a24"))
 			c.draw_rect(Rect2(r.position, Vector2(r.size.x * clampf(float(e.hp) / float(e.job["full"]), 0.0, 1.0), r.size.y)), Color("d83a3a"))
-			c.draw_string(ThemeDB.fallback_font, Vector2(0, 72), "Марид" if e.job["kind"] == "marid" else "Дэв", HORIZONTAL_ALIGNMENT_CENTER, 1280.0, 20, Color("ffd8a0"))
+			c.draw_string(ThemeDB.fallback_font, Vector2(0, 72), Foes.NAMES.get(e.job["kind"], "Дэв"), HORIZONTAL_ALIGNMENT_CENTER, 1280.0, 20, Color("ffd8a0"))

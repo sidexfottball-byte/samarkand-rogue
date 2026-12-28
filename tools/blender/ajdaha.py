@@ -35,6 +35,22 @@ def ajdaha(anim, t, k, n):
     elif anim == "roar":                                              # вырос, раскрыл капюшон, ревёт огнём
         u = float(keys(t, (0, 0), (.3, 1), (.85, 1), (1, .7))); q = .8 * (-1) ** k * u
         N = np.array([[-34, 9.0], [-20, 9.5], [mix(-7, -9, u), 22 + 3 * u], [mix(-7, -14, u), 39 + 9 * u], [mix(3, -3, u) + q, 53 + 13 * u]], float); nod = mix(.1, -.55, u); jaw = mix(.1, 1.15, u); hood = mix(.35, 1.0, u); heat = mix(.35, 1.2, u); sway = q
+    elif anim == "coil":                                              # подобрался перед броском
+        u = float(keys(t, (0, 0), (.8, 1), (1, 1))); q = .9 * (-1) ** k * u
+        N = np.array([[-34, 9.0], [-20, 9.5], [mix(-7, -10, u), 20 + 2 * u], [mix(-7, -22, u), mix(39, 37, u)], [mix(3, -14, u) + q, mix(53, 44, u)]], float); nod = mix(.1, .02, u); jaw = mix(.1, .62, u); hood = mix(.35, 1.0, u); heat = mix(.35, .95, u); sway = 0
+    elif anim == "lunge":                                             # выстрелил головой вперёд, щёлкнул пастью
+        u = float(keys(t, (0, 0), (.22, 1), (.6, 1), (1, .25))); jaw = float(keys(t, (0, .7), (.2, 1.2), (.42, 1.1), (.52, .02), (1, .1))); hood = mix(.8, .1, u); heat = .9; nod = .06; sway = 0
+        N = np.array([[-34, 9.0], [-20, 9.5], [mix(-10, 3, u), mix(20, 15, u)], [mix(-14, 21, u), mix(34, 20, u)], [mix(-4, 38, u), mix(42, 23, u)]], float)
+    elif anim == "blow":                                              # огонь из пасти: шею трясёт
+        q = .9 * (-1) ** k; N = np.array([[-34, 9.0], [-20, 9.5], [-7, 21], [-2, 36 + .5 * q], [11 + q, 44]], float); nod = .22; jaw = 1.15; hood = .9 + .1 * s1; heat = 1.25; sway = 1.5 * s1
+    elif anim == "spit":                                              # набрал огня и швырнул комья вверх
+        u = float(keys(t, (0, 0), (.45, 1), (.6, -1), (.75, -.8), (1, 0))); w = max(0.0, u); v = max(0.0, -u)
+        N = np.array([[-34, 9.0], [-20, 9.5], [-7 - 4 * w + 3 * v, 21], [-7 - 11 * w + 9 * v, 39 + 2 * w - 4 * v], [3 - 13 * w + 19 * v, 53 + 3 * w - 8 * v]], float); nod = .1 - .5 * w - .15 * v; jaw = .1 + .1 * w + 1.05 * v; hood = .4 + .6 * abs(u); heat = .4 + .85 * abs(u); sway = 0
+    elif anim == "buck":                                              # вор на загривке: кадр это крен от -1 до 1
+        x = 2 * k / (n - 1) - 1; N = np.array([[-34, 9.0], [-20, 9.5], [-9, 22], [-9, 42 - 3 * x * x], [2, 56 - 7 * x * x]], float); sway = 17 * x; turn = -.32 * x; nod = -.12; jaw = .75; hood = .25; heat = .95; s1 = x
+    elif anim == "fall":                                              # огонь гаснет, шея валится на пол
+        u = float(keys(t, (0, 0), (.25, 0), (.8, 1), (1, 1))); r = float(keys(t, (0, 0), (.2, 1), (.45, 0), (1, 0)))
+        N = np.array([[-34, 9.0], [-20, 9.5], [mix(-7, -4, u) - 3 * r, mix(20, 10, u)], [mix(-7, 11, u) - 7 * r, mix(39, 9.5, u) + 5 * r], [mix(3, 26, u) - 6 * r, mix(53, 10, u) + 8 * r]], float); nod = .1 - .5 * r + .05 * u; jaw = .1 + .9 * r + .25 * u; hood = mix(.5, 0, u); heat = mix(.5, 0, min(1, u * 1.2)) + .6 * r; sway = 9 * u; turn = -.25 * u
     m.pose = None
     sp = curve(N, 15); side = lambda i: sway * (i / 14) ** 1.6
     P = np.array([v3(side(i), -f, h) for i, (f, h) in enumerate(sp)]); T = np.gradient(P, axis=0); T /= np.linalg.norm(T, axis=1)[:, None]
@@ -91,9 +107,11 @@ def ajdaha(anim, t, k, n):
     big = 1.34
     for q in range(len(m.v)): neck.v.append((m.v[q] - hc) * big + hc + v3(0, -1, 2)); neck.n.append(m.n[q]); neck.c.append(m.c[q]); neck.i.append(m.i[q]); neck.f.append(m.f[q] + neck.k)
     neck.k += m.k
+    up = lambda p: (p - hc) * big + hc + v3(0, -1, 2)
+    neck.nape, neck.mouth = up(hp(0, -7, 8.5)), up(hp(0, 24, -5))     # где сидит вор и откуда бьёт огонь (tools/blender/ajdaha_spots.py)
     return neck
 
-AJDAHA = {"idle": 12, "crawl": 12, "roar": 12}
+AJDAHA = {"idle": 12, "crawl": 12, "roar": 12, "coil": 8, "lunge": 10, "blow": 8, "spit": 12, "buck": 11, "fall": 14}
 
 # ---------- куски тела: шестнадцать поворотов, семь толщин; через один темнее ----------
 GIRTH = (11.0, 10.4, 9.4, 8.0, 6.4, 4.8, 3.4)

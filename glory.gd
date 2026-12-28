@@ -89,6 +89,10 @@ static func meet(g, e, name: String) -> void:
 
 # кого показать крупно: [место, во сколько раз] или пусто
 static func close(g) -> Array:
+	if Opt.v["zoom"] and g.hero != null and g.hero.ride != null and g.lvl.key == "deep":
+		var near: Array = g.deep.Foes.Ajdaha.close(g)
+		if not near.is_empty():
+			return near
 	if star.is_empty() or not Opt.v["zoom"] or star["t"] > 1.3 or g.hero.pos.distance_to(star["e"].pos) > 620.0:
 		return []
 	var tall: bool = star["e"].job.get("kind", "") == "marid"      # великану нужно место над головой

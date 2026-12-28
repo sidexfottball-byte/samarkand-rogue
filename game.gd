@@ -3850,6 +3850,8 @@ func _update_cam(dt: float) -> void:
 	var focus: Vector2 = Acro.eye(hero)
 	if p2 != null and not hero.dead and not _p2_afk():
 		focus = (hero.pos + p2["pos"]) * 0.5
+	if lvl.key == "deep":
+		focus = deep.Foes.Ajdaha.eye(self, focus)      # длинный змей помещается в кадр
 	var target := focus - Vector2(640, 380) + Look.camera(self, dt)
 	target.x = clampf(target.x, 0.0, lvl.W * TS - 1280.0)
 	target.y = clampf(target.y, 0.0, lvl.H * TS - 720.0)
@@ -4539,6 +4541,12 @@ func _start_attack(aim: Vector2) -> void:
 
 
 func _hero_strike() -> void:
+	deep.Foes.Ajdaha.lend(self)      # длинного змея бьют туда, где достали
+	_strike_now()
+	deep.Foes.Ajdaha.back(self)
+
+
+func _strike_now() -> void:
 	if Combos.strike(self) or Feats.strike(self):
 		return
 	var h := hero
@@ -6460,11 +6468,12 @@ func _projectile_step(dt: float) -> void:
 				if e.dead or e.job.has("jug") and e.job.get("step", "") == "smoke":
 					continue
 				var lift: float = p.get("lift", 0.0)
-				var hit: bool = (e.pos + Vector2(0, -22)).distance_to(p["pos"]) < 20.0
+				var body: Vector2 = deep.Foes.Ajdaha.near(e, p["pos"]) if e.job.has("chain") else e.pos
+				var hit: bool = (body + Vector2(0, -22)).distance_to(p["pos"]) < 20.0
 				if lift > 0.0:
 					# прицельный выстрел: попадание в любую часть тела, от ног до шапки
 					var at: Vector2 = p["pos"] + Vector2(0, -lift)
-					hit = Geometry2D.get_closest_point_to_segment(at, e.pos + Vector2(0, -60), e.pos + Vector2(0, -8)).distance_to(at) < 19.0
+					hit = Geometry2D.get_closest_point_to_segment(at, body + Vector2(0, -60), body + Vector2(0, -8)).distance_to(at) < 19.0
 				if gorge.on:
 					hit = e.pos.distance_to(p["pos"]) < 20.0 + float(e.job.get("girth", 0.0))
 				if hit:
@@ -7422,6 +7431,7 @@ func _draw_hero_all() -> void:
 	if h.hide != null:
 		return   # вор в укрытии: рисуется вместе с бочкой или фонтаном (_draw_hide_hero)
 	if GolemRide.on(h):
+		deep.Foes.Ajdaha.draw_caught(self)      # змей сдавил: вор виден между кольцами
 		return   # на голове голема: рисуется вместе с ним (golem_ride.gd)
 	if h.ride != null and h.ride.get("how", "") == "hang":
 		Vaults.draw_hang(self)      # висит на краю или на перекладине

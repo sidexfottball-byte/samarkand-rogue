@@ -5,14 +5,14 @@ extends RefCounted
 # За побеждённого врага и пройденную комнату монеты получают оба, вещи из сундука достаются тому, кто взял.
 const TS := 48.0
 const WELL := 7                 # кусок города, где колодец: Старое кладбище
-const KINDS := ["bones", "spark", "calf", "dev", "marid", "golem", "bat", "beetle", "ghoul", "drummer", "spider", "ajina", "mimic"]
-const STEPS := ["walk", "rest", "aim", "back", "bones", "burn", "climb", "club", "crouch", "cut", "dash", "dizzy", "drink", "fall", "heap", "heed", "hunt", "jolt", "jug", "land", "leap", "lift", "open", "pant", "pit", "ridden", "rise", "run", "sink", "sleep", "sniff", "step", "stir", "stuck", "up", "wind", "swoop", "curl", "roll", "flip", "under", "quake", "lost", "beat", "spit", "pounce", "stand", "strike"]
-const NUMS := ["t", "haste", "z", "hop", "side", "wide", "behind", "out", "aim"]
+const KINDS := ["bones", "spark", "calf", "dev", "marid", "golem", "bat", "beetle", "ghoul", "drummer", "spider", "ajina", "mimic", "ajdaha"]
+const STEPS := ["walk", "rest", "aim", "back", "bones", "burn", "climb", "club", "crouch", "cut", "dash", "dizzy", "drink", "fall", "heap", "heed", "hunt", "jolt", "jug", "land", "leap", "lift", "open", "pant", "pit", "ridden", "rise", "run", "sink", "sleep", "sniff", "step", "stir", "stuck", "up", "wind", "swoop", "curl", "roll", "flip", "under", "quake", "lost", "beat", "spit", "pounce", "stand", "strike", "coil", "lunge", "inhale", "breathe", "whip", "sweep", "wrap", "squeeze", "roar"]
+const NUMS := ["t", "haste", "z", "hop", "side", "wide", "behind", "out", "aim", "burnt", "turn", "lean"]
 const SPOTS := ["dir", "to", "from", "spot"]
 const FLAGS := ["raised", "called", "hit", "slammed", "loose", "told", "blind", "drop", "rider", "tame", "burst"]
 const BRIEF := ["drop", "rider", "tame", "burst", "haste"]        # важны, только пока есть
 const SHOUT := {"cut": "sw_blade", "lift": "dev_draw", "aim": "dev_draw", "leap": "leap", "dizzy": "crash", "stuck": "golem_slam", "rise": "golem_rise", "stir": "golem_stir", "bones": "bone_fall", "jug": "jug_in", "ridden": "golem_climb", "fall": "golem_fall"}
-const RIDE := ["mount", "hold", "stab", "drive"]
+const RIDE := ["mount", "hold", "stab", "drive", "run", "caught"]
 const ACT := ["none", "wind", "cut", "stuck", "up"]
 enum Room {SHUT, OPEN}
 enum Spark {FIRE, BLUE, BLAST}
@@ -318,7 +318,7 @@ func on_spark(g, l) -> bool:
 	if at != floor_of(g) or at == 0:
 		return true
 	if kind == Spark.BLAST:
-		g.deep.blasts.append({"pos": pos, "t": t, "net": true, "earth": vel.x > 0.5})
+		g.deep.blasts.append({"pos": pos, "t": t, "net": true, "earth": vel.x > 0.5, "lump": vel.y > 0.5})
 	else:
 		g.deep.fires.append({"pos": pos, "vel": vel, "t": t, "net": true})
 		if kind == Spark.BLUE:
@@ -429,11 +429,14 @@ func put(g, e, j: Dictionary, jump: bool) -> void:
 
 
 # кукла: шаг идёт сам, прыжок летит по своей дуге
-func follow(_g, e, dt: float) -> void:
+func follow(g, e, dt: float) -> void:
 	var j: Dictionary = e.job
 	j["t"] = float(j["t"]) + dt
 	if j.has("life"):
 		j["life"] = float(j["life"]) + dt
+	if j.has("chain"):
+		g.deep.Foes.Ajdaha.puppet(g, e, dt)
+		return
 	if j["step"] == "leap" and j.has("from") and j.has("to"):
 		var u := clampf(j["t"] / 0.75, 0.0, 1.0)
 		e.pos = (j["from"] as Vector2).lerp(j["to"], u)
@@ -452,7 +455,10 @@ static func brick_out(e) -> bool:
 func perish(g, e) -> void:
 	if e.dead:
 		return
-	if e.job["kind"] == "golem":
+	if e.job.has("chain"):
+		g.deep.Foes.Ajdaha.clear(g, e)
+		g.deep.Foes.crumble(g, e)
+	elif e.job["kind"] == "golem":
 		g.deep.Golem._gone(g, e)
 	else:
 		g.deep.Foes.crumble(g, e)
@@ -498,7 +504,7 @@ func read_ride(l) -> Dictionary:
 
 func seat(g, h, r: Dictionary) -> void:
 	var e = net.men.by_id.get(r.get("id", 0))
-	if r.is_empty() or e == null or not foe(e) or e.job["kind"] != "golem" or e.dead or not with_me(g):
+	if r.is_empty() or e == null or not foe(e) or not e.job["kind"] in ["golem", "ajdaha"] or e.dead or not with_me(g):
 		h.ride = null
 		return
 	if h.ride != null and h.ride["act"] == "cut" and r["act"] == "stuck":

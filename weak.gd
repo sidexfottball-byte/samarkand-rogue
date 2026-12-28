@@ -15,6 +15,7 @@ const LIST := {
 	"calf": "Телёнок бежит только прямо. Врезался в стену, вот тогда и бей.",
 	"dev": "Дэв глуп: пусть врежется, уснёт от вина или упадёт в яму.",
 	"marid": "Марид устаёт и прячется в кувшин. Бей по кувшину.",
+	"ajdaha": "Чешую Аждахи клинок почти не берёт. Проползает рядом, прыгай ему на спину и бей в загривок.",
 	"golem": "У голема на спине горячий кирпич.",
 	"bat": "Летучая мышь боится огня. Держи факел, она закружит дальше.",
 	"beetle": "Панцирь жука не взять. Укатится, стукнется и ляжет на спину, тогда бей. А молот переворачивает его сразу.",
@@ -72,6 +73,7 @@ static func open(g, e) -> bool:
 		"calf", "dev": return step in ["dizzy", "sleep", "pit"]
 		"marid": return step == "jug"
 		"jinn": return step in ["cast", "tired"] or iron(g)
+		"ajdaha": return e.job.has("chain") and g.deep.Foes.Ajdaha.ready(e)
 		"golem": return absf(angle_difference(e.face, (g.hero.pos - e.pos).angle())) > 1.9
 		"hound", "thug": return true
 		"bat", "beetle", "ghoul", "drummer", "spider", "ajina", "mimic": return g.deep.Foes.Depths.open(g, e)
@@ -84,6 +86,8 @@ static func hit(g, e, dmg: int, dir: Vector2) -> int:
 		return dmg
 	var by: String = g.fx.by
 	match kind(e):
+		"ajdaha":
+			return maxi(1, dmg / 2) if e.job.get("scale", false) else dmg
 		"guard":
 			if by not in ["stone", "ball", "pierce"] and open(g, e):
 				found(g, e)
@@ -182,7 +186,7 @@ static func draw(g, c: CanvasItem) -> void:
 			continue
 		if kind(e) == "bones" and g.fx.way(g._weapon_def()) != "blunt":
 			continue
-		var high: float = {"dev": 236.0, "calf": 150.0, "golem": 190.0, "marid": 130.0, "jinn": 172.0}.get(kind(e), 112.0)
+		var high: float = {"dev": 236.0, "calf": 150.0, "golem": 190.0, "ajdaha": 200.0, "marid": 130.0, "jinn": 172.0}.get(kind(e), 112.0)
 		var at: Vector2 = e.pos + Vector2(0, -high + sin(g.time * 9.0) * 3.0)
 		var r := 9.0
 		c.draw_colored_polygon(PackedVector2Array([at + Vector2(0, -r - 3), at + Vector2(r + 2, 0), at + Vector2(0, r + 3), at + Vector2(-r - 2, 0)]), Color("2a1a10"))

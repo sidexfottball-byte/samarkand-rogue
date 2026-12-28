@@ -269,7 +269,7 @@ func _record(e) -> Dictionary:
 			[e.body_hidden, Is.HIDDEN], [e.body_seen, Is.SEEN], [born.has(e.net), Is.BORN], [e.net == net.deep.mine, Is.RIDDEN], [e.job.has("rope"), Is.ROPE]]:
 		if it[0]:
 			f |= int(it[1])
-	return {"id": e.net, "kind": Deep.KINDS.find(e.job["kind"]) + 1 if foe else 0, "job": e.job.duplicate() if foe else {}, "type": maxi(0, TYPES.find(e.type)), "wid": e.wid, "hp": clampi(e.hp, 0, 250), "flags": f, "state": maxi(0, STATES.find(e.state)), "alert": clampf(e.alert, 0.0, 2.0),
+	return {"id": e.net, "kind": Deep.KINDS.find(e.job["kind"]) + 1 if foe else 0, "job": e.job.duplicate() if foe else {}, "type": maxi(0, TYPES.find(e.type)), "wid": e.wid, "hp": clampi(e.hp, 0, 999), "flags": f, "state": maxi(0, STATES.find(e.state)), "alert": clampf(e.alert, 0.0, 2.0),
 		"pos": e.pos, "face": wrapf(e.face, -PI, PI), "aim": wrapf(e.atk_dir.angle(), -PI, PI), "windup": clampf(e.windup, 0.0, 2.0), "swing": clampf(e.swing, 0.0, 2.0),
 		"stun": clampf(e.stun, 0.0, 10.0), "brk": clampf(e.brk_t, 0.0, 10.0), "cut": e.cut & 255, "loot": clampi(e.loot, 0, 250), "seen": e.last_seen, "wpi": clampi(e.wpi, 0, 255), "rope": e.job.get("rope", {})}
 
@@ -278,7 +278,7 @@ func _write(g, s: StreamPeerBuffer, r: Dictionary) -> void:
 	s.put_u32(r["id"])
 	s.put_u8(r["type"])
 	s.put_u8(maxi(0, g.WEAPONS.keys().find(r["wid"])))
-	s.put_u8(r["hp"])
+	s.put_u16(r["hp"])
 	s.put_u16(r["flags"])
 	s.put_u8(r["state"])
 	s.put_float(r["pos"].x)
@@ -299,7 +299,7 @@ func _write(g, s: StreamPeerBuffer, r: Dictionary) -> void:
 
 func _read(g, l) -> Dictionary:
 	var side: float = maxf(net.Lanes.SIZE.x, net.Lanes.SIZE.y) * TS
-	var r := {"id": l.u32(), "type": l.u8(), "wid": l.u8(), "hp": l.u8(), "flags": l.u16(), "state": l.u8(),
+	var r := {"id": l.u32(), "type": l.u8(), "wid": l.u8(), "hp": l.u16(), "flags": l.u16(), "state": l.u8(),
 		"pos": Vector2(l.num(-100.0, side), l.num(-100.0, side)), "seen": Vector2(l.num(-100.0, side), l.num(-100.0, side)),
 		"alert": l.half(0.0, 2.1), "face": l.half(-3.2, 3.2), "aim": l.half(-3.2, 3.2), "windup": l.half(0.0, 2.1), "swing": l.half(0.0, 2.1), "stun": l.half(0.0, 10.1), "brk": l.half(0.0, 10.1),
 		"cut": l.u8(), "loot": l.u8(), "wpi": l.u8(), "kind": l.u8(), "job": {}}
@@ -308,7 +308,7 @@ func _read(g, l) -> Dictionary:
 	elif r["kind"] > 0:
 		r["job"] = Deep.read(l)
 	r["rope"] = net.ropes.read_man(l) if r["flags"] & Is.ROPE else {}
-	if not l.ok or r["type"] >= TYPES.size() or r["wid"] >= g.WEAPONS.size() or r["state"] >= STATES.size() or r["hp"] > 250 or r["id"] == 0:
+	if not l.ok or r["type"] >= TYPES.size() or r["wid"] >= g.WEAPONS.size() or r["state"] >= STATES.size() or r["hp"] > 999 or r["id"] == 0:
 		l.ok = false
 		return {}
 	r["wid"] = g.WEAPONS.keys()[r["wid"]]
@@ -345,7 +345,7 @@ func on_men(g, l) -> bool:
 			else:
 				continue
 		if e != null and net.role == net.HOST and street and (r["flags"] & Is.RIDDEN or is_puppet(e)):
-			if r["kind"] == 0 or Deep.KINDS[r["kind"] - 1] != "golem":
+			if r["kind"] == 0 or not Deep.KINDS[r["kind"] - 1] in ["golem", "ajdaha"]:
 				return false
 			last[id] = r
 			_put(g, e, r, false)

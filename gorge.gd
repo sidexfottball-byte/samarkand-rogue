@@ -56,7 +56,7 @@ var near := 1.5                       # скалы ближе этого таю�
 
 
 static func fits(g, r: Dictionary) -> bool:
-	return (g.live or force) and r.get("kind", "") == "boss" and g.deep.floor_n % 6 > 0 and not g.net.there and not g.coop and g.p2 == null
+	return (g.live or force) and r.get("kind", "") == "boss" and g.deep.Strata.id_of(g.deep.floor_n) == "dev" and not g.net.there and not g.coop and g.p2 == null
 
 
 # ---------- начало и конец ----------

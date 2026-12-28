@@ -55,7 +55,8 @@ static func _far(h, e) -> float:
 static func offer(g) -> Dictionary:
 	var e = near(g)
 	if e == null:
-		return {}
+		e = g.deep.Foes.Ajdaha.step_on(g)
+		return {} if e == null else {"type": "climb", "obj": e, "label": "Запрыгнуть на змея"}
 	if e.job["loose"] and g.hero.pos.distance_to(e.job["brick"]["pos"]) < 90.0:
 		return {}
 	return {"type": "climb", "obj": e, "label": "Залезть на голема"}
@@ -77,6 +78,9 @@ static func hop(g) -> bool:
 
 
 static func mount(g, e) -> void:
+	if e.job.has("chain"):
+		g.deep.Foes.Ajdaha.mount(g, e)
+		return
 	var h = g.hero
 	var from: Vector2 = h.pos
 	g._leave_everything()
@@ -131,6 +135,9 @@ static func think(g, e) -> void:
 
 
 static func tick(g, dt: float) -> void:
+	if g.hero.ride["golem"].job.has("chain"):
+		g.deep.Foes.Ajdaha.ride(g, dt)
+		return
 	var h = g.hero
 	var r: Dictionary = h.ride
 	var e = r["golem"]
@@ -208,6 +215,9 @@ static func _hold(g, r: Dictionary, e, dt: float) -> void:
 	if r["step"] == "hold":
 		if g.inp["roll"] and r["t"] > 0.2:
 			var way: Vector2 = g.inp["move"]
+			if e.job.has("chain"):
+				g.deep.Foes.Ajdaha._jump(g, e)
+				return
 			_free(e)
 			_off(g, way if way.length() > 0.1 else Vector2.DOWN, false)      # передумал
 		elif g.inp.get("left_click", false) or g.inp["attack"] and r["t"] > 0.35:
@@ -224,6 +234,9 @@ static func _hold(g, r: Dictionary, e, dt: float) -> void:
 
 # клинок в голову
 static func _pierce(g, r: Dictionary, e) -> void:
+	if e.job.has("chain"):
+		g.deep.Foes.Ajdaha.pierce(g, r, e)
+		return
 	var w := blade(g)
 	var at := Vector2(e.pos.x, e.pos.y - 1.0)
 	var top: Vector2 = crown(e, r) - e.pos
@@ -438,7 +451,7 @@ static func _open_side(g, at: Vector2) -> Vector2:
 # спрыгнул или слетел: сальто с высоты головы. Сесть негде — просто слезет рядом
 static func _off(g, dir: Vector2, far: bool) -> void:
 	var h = g.hero
-	var top: float = maxf(0.0, h.pos.y - crown(h.ride["golem"], h.ride).y)
+	var top: float = maxf(0.0, h.pos.y - crown(h.ride["golem"], h.ride).y) if h.ride["step"] != "caught" else 0.0
 	if h.ride["torch"] and h.torch == 1:
 		h.torch = 2
 	h.ride = null
@@ -461,7 +474,10 @@ static func _off(g, dir: Vector2, far: bool) -> void:
 # не удержался
 static func _thrown(g, r: Dictionary, e) -> void:
 	var side := signf(r["slip"])
-	_free(e)
+	if e.job.has("chain"):
+		g.deep.Foes.Ajdaha.shrug(g, e)
+	else:
+		_free(e)
 	_off(g, Vector2(side, 0.25), false)
 	g.hero.inv_t = 0.0
 	g._hurt_hero(1, e.pos)
@@ -483,6 +499,8 @@ static func shield(g, dmg: int, from: Vector2) -> void:
 	var h = g.hero
 	var r: Dictionary = h.ride
 	h.inv_t = 0.35
+	if r["golem"].job.has("chain"):
+		return
 	if r["step"] == "drive":
 		r["left"] -= 0.8 * dmg
 	g._sfx("hit_brick", r["golem"].pos)
@@ -545,6 +563,9 @@ static func _lean(x: float, flip: bool) -> int:
 
 # где на экране пол башни
 static func crown(e, r: Dictionary) -> Vector2:
+	if e.job.has("chain"):
+		var Aj = load("res://ajdaha.gd")
+		return Aj.seat(e) if r["step"] in ["hold", "stab"] else (Aj.deck(e, r["gait"]) if r["step"] == "run" else e.job["spot"])
 	var p := pose(e, r)
 	var side: Array = Pix.Thief.facing(Vector2.from_angle(e.face))
 	var row: Array = Seats.AT[p[0] if Seats.AT.has(p[0]) else "buck"][side[0]]

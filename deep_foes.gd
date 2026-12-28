@@ -5,6 +5,7 @@ extends RefCounted
 # shield — стражник с щитом: заблудился тут с обходом. marid — старший джинн: устав, прячется в кувшин отдохнуть.
 # bat, beetle, ghoul, drummer, spider, ajina — см. depths.gd.
 # golem — кирпичный голем: см. golem.gd.
+# ajdaha — огненный змей без лап: см. ajdaha.gd.
 # calf и dev — дэвы: сильные, но глуповатые. Разбегаются по прямой, врезаются в стену и стоят со звёздами.
 # Хозяин логова (grand, 29.12) злее того, что ходит по городу: дубина сериями и с обманкой, трещина по полу до вора,
 # прыжок туда, куда вор бежит. С половины жизни звереет: зовёт мышей и телёнка, прыгает и разбегается по два раза, с потолка сыплются камни.
@@ -49,15 +50,17 @@ static func make(g, kind: String, at: Vector2, floor_n: int):
 	e.alert = 1.0
 	Mob.warm(kind)
 	var more := floor_n / 3
-	e.hp = {"bones": 3 + more, "spark": 2 + more, "calf": 8 + 2 * more, "dev": mini(420, 130 + 40 * more), "marid": mini(420, 120 + 40 * more)}.get(kind, Depths.HP.get(kind, 1) + (more if kind != "bat" else 0))
+	e.hp = {"bones": 3 + more, "spark": 2 + more, "calf": 8 + 2 * more, "dev": mini(420, 130 + 40 * more), "marid": mini(420, 120 + 40 * more), "ajdaha": mini(480, 140 + 60 * more)}.get(kind, Depths.HP.get(kind, 1) + (more if kind != "bat" else 0))
 	e.job = {"kind": kind, "brain": think, "draw": draw, "low": low, "ward": ward, "end": end, "step": "walk", "t": randf() * 0.6, "full": e.hp, "lv": floor_n,
-		"big": kind in ["calf", "dev", "marid"], "boss": kind in ["dev", "marid"], "casts": 0, "dir": Vector2.RIGHT, "raised": false, "called": false, "hit": false, "side": 1.0 if randf() < 0.5 else -1.0}
-	if kind in ["dev", "marid"]:
+		"big": kind == "calf" or NAMES.has(kind), "boss": NAMES.has(kind), "casts": 0, "dir": Vector2.RIGHT, "raised": false, "called": false, "hit": false, "side": 1.0 if randf() < 0.5 else -1.0}
+	if NAMES.has(kind):
 		e.job["grand"] = true        # дэв в городе без этого: night.gd
 	if kind in ["calf", "dev"]:
 		e.job["fool"] = true         # глуп: см. fool.gd
 	if Depths.mine(kind):
 		Depths.setup(e, kind)
+	if kind == "ajdaha":
+		Ajdaha.setup(g, e)
 	return e
 
 
@@ -111,7 +114,7 @@ static func _bite(g, e, from: Vector2) -> void:
 const HEAVY := ["lift", "dash", "leap", "land", "rise", "quake", "roll", "pounce"]
 static func harm(e) -> int:
 	var lv := int(e.job.get("lv", 1))
-	if e.job.get("grand", false) and e.job["step"] in ["leap", "land", "dash"]:
+	if e.job.get("grand", false) and e.job["step"] in ["leap", "land", "dash", "lunge", "sweep"]:
 		return 2
 	return 2 if lv >= 10 or lv >= 4 and e.job["step"] in HEAVY else 1
 
@@ -127,6 +130,9 @@ static func think(g, e, dt: float) -> void:
 	j["t"] += dt
 	e.state = "chase"
 	e.alert = 1.0
+	if j.has("chain"):
+		Ajdaha.think(g, e, dt)
+		return
 	if j.has("fool") and Fool.step(g, e, dt):
 		return
 	if h.dead:
@@ -356,7 +362,8 @@ static func _clap(g, e) -> void:
 	_to(e, "lift")
 
 
-const CALLS := {"dev": ["bat", "bat", "calf"], "marid": ["spark", "spark", "drummer"]}
+const CALLS := {"dev": ["bat", "bat", "calf"], "marid": ["spark", "spark", "drummer"], "ajdaha": ["spider", "spider", "beetle"]}
+const NAMES := {"dev": "Дэв", "marid": "Марид", "ajdaha": "Аждаха"}      # хозяева логова
 const HANG := 0.45                   # сколько дубина висит при обманке
 static func rage(e) -> bool: return e.job.get("grand", false) and e.hp * 2 < int(e.job["full"])
 
@@ -642,6 +649,8 @@ static func _crash(g, e) -> void:
 static func ward(g, e) -> bool:
 	if Depths.mine(e.job["kind"]):
 		return Depths.ward(g, e)
+	if e.job.has("chain"):
+		return Ajdaha.ward(g, e)
 	if e.job["step"] == "leap":
 		return true              # он в воздухе
 	if e.job["step"] == "bones":
@@ -694,6 +703,9 @@ static func end(g, e) -> void:
 		g._sfx("bone_fall", e.pos)
 		g.fx.bones_fall(e.pos)
 		return
+	if e.job.has("chain"):
+		Ajdaha.end(g, e)
+		return
 	crumble(g, e)
 
 
@@ -711,14 +723,14 @@ static func crumble(g, e) -> void:
 		return
 	g.fx.perish(g, e.job["kind"], e.pos)
 	g._sfx({"bones": "bone_fall", "spark": "fire_hit", "marid": "jinn_gone", "calf": "dev_hurt"}.get(e.job["kind"], "dev_fall"), e.pos)
-	var pay: int = {"bones": 2, "spark": 3, "calf": 9, "dev": 60, "marid": 80}[e.job["kind"]]
+	var pay: int = {"bones": 2, "spark": 3, "calf": 9, "dev": 60, "marid": 80, "ajdaha": 110}[e.job["kind"]]
 	g.deep._coins(g, e.pos, pay)
 	if e.job["kind"] == "dev":
 		g.Suits.skin(g, e.pos)
 	if e.job["boss"]:
 		g.shake = 1.0
 		Glory.fall(g, e.pos)
-		g._float("Марид побеждён!" if e.job["kind"] == "marid" else "Дэв повержен!", e.pos + Vector2(-80, -200), Color("ffe08a"))
+		g._float({"marid": "Марид побеждён!", "ajdaha": "Аждаха повержен!"}.get(e.job["kind"], "Дэв повержен!"), e.pos + Vector2(-80, -200), Color("ffe08a"))
 
 
 # ---------- рисование ----------
@@ -727,6 +739,9 @@ static func crumble(g, e) -> void:
 static func low(g, e) -> void:
 	if Depths.mine(e.job["kind"]):
 		Depths.low(g, e)
+		return
+	if e.job.has("chain"):
+		Ajdaha.low(g, e)
 		return
 	var c: CanvasItem = g.world
 	var j: Dictionary = e.job
@@ -774,6 +789,12 @@ static func draw(g, e) -> void:
 		var hot: float = 0.12 * sin(g.time * 9.0)
 		tint = Color(1.28 + hot, 0.86, 0.8) if j["kind"] == "dev" else Color(1.2 + hot, 0.8, 1.25 + hot)      # налился кровью; марид лиловеет
 	var look := Vector2.from_angle(e.face)
+	if j.has("chain"):
+		if g.net.deep.friend_rides(e):
+			g.net.as_ghost(g, func(): Ajdaha.draw(g, e))
+		else:
+			Ajdaha.draw(g, e)
+		return
 	if Depths.mine(j["kind"]):
 		Depths.draw(g, e, at, tint)
 		_bar(c, e, Depths.TOP[j["kind"]])
