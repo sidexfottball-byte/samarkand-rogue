@@ -703,7 +703,7 @@ static func buy(g, id: String, back = null):
 	choice = id
 	from = "sap"
 	g._save()
-	return {"line": "%s, сорт хороший. %s" % [KIND[id]["name"], "Приходи на свой участок, встань на пустую землю и жми E."], "opts": goods(g, back), "mood": "glad"}
+	return {"line": "%s, сорт хороший. %s" % [KIND[id]["name"], "Приходи в комнату деревьев своей лавки, встань на пустую землю и жми E."], "opts": goods(g, back), "mood": "glad"}
 
 
 static func seller(g) -> Vector2:

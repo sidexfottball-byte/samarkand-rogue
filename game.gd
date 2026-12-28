@@ -1428,6 +1428,7 @@ func _apply_save(d: Dictionary) -> bool:
 	Doves.restore(d.get("doves", null))
 	Spent.restore(d.get("spent", null))
 	Orchard.restore(d.get("orchard", null))
+	Yard.Estate.trees()
 	Garden.restore(d.get("garden_seed", null))
 	Herd.restore(d.get("herd", null))
 	Korvon.restore(d.get("korvon", null))

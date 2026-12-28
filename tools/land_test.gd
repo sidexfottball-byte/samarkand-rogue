@@ -1,6 +1,6 @@
 extends RefCounted
-# Земля участка (land.gd): --scn --district=city --only=land_test. Куски, цена, межа, поле, лоза, хауз, работник, старый двор целиком.
-const NEXT := ["1,2", "3,2", "2,1", "1,1", "3,1"]
+# Комнаты лавки (wing.gd, land.gd): --scn --district=city --only=land_test. Открываются по одной, торгуют внутри, проходы свободны,
+# у каждой свой вид. Поле, лоза, хауз и работник живут в комнате земледелия.
 
 
 static func run(g) -> String:
@@ -10,6 +10,8 @@ static func run(g) -> String:
 			bad.append("%s %s" % [what, got])
 	var Y = g.Yard
 	var L = Y.Land
+	var W = Y.Wing
+	var E = Y.Estate
 	Y.fresh()
 	g.save_path = "user://land_test.json"
 	g.city_on = true
@@ -30,35 +32,45 @@ static func run(g) -> String:
 	var d: Dictionary = g.houses.doors.filter(func(q): return q["kind"] == "mine")[0]
 	g.hero.pos = d["at"]
 	ok.call("маклер продал", Y._buy(g, d) == "" and Y.lots.size() == 1, g.bank)
-	Y.lots[0]["blocks"] = {}      # готовая лавка мешает мерить пустую землю
-	Y.lots[0]["floors"] = {}
 	g.houses.enter(g, d)
 	var lot: Dictionary = Y.here(g)
 	if lot.is_empty():
 		return "land ok=false не вошёл"
-	# первый кусок маленький, ворота на нём, за межу не выйти
-	ok.call("один кусок", L.parts(lot) == ["2,3"] and L.cells(lot).size() == 80 and L.owns(lot, Y.GATE))
-	ok.call("ворота открыты", g.lvl.path(g.hero.pos, Y.foot(g, Vector2i(9, 8)) - Vector2(0, 20)).size() > 0)
-	ok.call("за межой не построить", not Y.put(g, lot, Vector2i(4, 9), "fence") and g._blocked(Y.foot(g, Vector2i(4, 9)) - Vector2(0, 20), 10.0))
-	for r in Y.res:
-		Y.res[r] = 400
-	g.smithy.iron = 60
-	for q in ["1,3", "2,2", "3,3"]:
-		L.buy(g, lot, q)
-	ok.call("четыре куска", L.parts(lot).size() == 4 and L.owns(lot, Vector2i(4, 9)) and not g._blocked(Y.foot(g, Vector2i(4, 9)) - Vector2(0, 20), 10.0), L.parts(lot))
-	ok.call("лоза", Y.put(g, lot, Vector2i(0, 8), "vine"))
-	g.bank = 3000
-	for q in NEXT:
-		L.buy(g, lot, q)
-	ok.call("девять кусков", L.parts(lot).size() == 9)
-	# поле, хауз и дом работника
-	ok.call("поле", Y.put(g, lot, Vector2i(8, 8), "field"), L.parts(lot))
-	var k := "8,8"
+	var gate: Vector2 = Y.foot(g, Y.GATE) - Vector2(-24, 24)
+	# сначала одна торговая комната, никакого пустыря
+	ok.call("одна комната", W.list(lot).size() == 1 and L.cells(lot).size() == 62 and L.owns(lot, Y.GATE), L.cells(lot).size())
+	ok.call("за стеной пусто", not L.owns(lot, Vector2i(4, 11)) and not Y.put(g, lot, Vector2i(4, 11), "jug") and g._blocked(Y.foot(g, Vector2i(4, 11)) - Vector2(0, 20), 10.0))
+	ok.call("строят по одной", E.early(lot, "orchard") != "" and E.early(lot, "byre") != "" and E.early(lot, "garden") == "")
+	var seen := 1
+	for id in ["garden", "orchard", "byre", "store", "house", "hall"]:
+		E.set_up(g, lot, id)
+		Y.rebuild(g)
+		if W.ROOMS.has(id):
+			seen += 1
+			ok.call("вид комнаты " + id, W.look(lot, id)["wall1"] != W.look(lot, "shop")["wall1"])
+		ok.call("комнаты после " + id, W.list(lot).size() == seen and g.houses.plan.made == W.mark(lot))
+		# в каждую комнату есть дорога от двери, проходы не загорожены
+		for q in W.list(lot):
+			var r: Rect2i = q[1]
+			var free: Array = L.cells(lot).filter(func(c): return r.has_point(c) and not g.lvl.astar.is_point_solid(Y.org(g) + c))
+			ok.call("дорога %s при %s" % [q[0], id], not free.is_empty() and g.lvl.path(gate, Y.foot(g, free[free.size() / 2]) - Vector2(0, 20)).size() > 0)
+			for v in W.list(lot):
+				ok.call("комнаты врозь %s %s" % [q[0], v[0]], q[0] == v[0] or not r.grow(1).intersects(v[1]))
+		for r: Rect2i in W.ways(lot):
+			ok.call("проход свободен при " + id, L.cells(lot).filter(func(c): return r.has_point(c)).all(func(c): return not g.lvl.astar.is_point_solid(Y.org(g) + c)))
+	for q in ["garden", "orchard", "byre"]:
+		ok.call("в проёме не поставить", not Y.put(g, lot, [Vector2i(0, 11), Vector2i(-6, 0), Vector2i(16, 1)][["garden", "orchard", "byre"].find(q)], "jug"))
+	for id in ["vines", "field", "pond", "hands"]:
+		E.set_up(g, lot, id)
+	Y.rebuild(g)
+	# поле и лоза
+	var k := "-9,11"
 	var act := func() -> void:
 		var list := []
 		L.objects(g, lot, list)
 		g.Stead.use(g, list.filter(func(o): return o["kind"] == "field")[0])
 	ok.call("одно поле", L.patch(lot, k).size() == 15)
+	lot["blocks"].erase("-2,13")      # пока без работника
 	var was: int = g.bank
 	act.call()
 	ok.call("посеял", lot["beds"].values().filter(func(b): return b["crop"] == "bugdoy").size() == 15 and was - g.bank == 15, [was, g.bank])
@@ -69,38 +81,41 @@ static func run(g) -> String:
 		g._garden_sync()
 	act.call()
 	ok.call("мука", int(g.larder.get("un", 0)) == 15 and lot["beds"][k]["crop"] == "", g.larder)
-	ok.call("лоза созрела", g._bed_state(lot["beds"]["0,8"]) == "ripe" and L.pick(g, lot["beds"]["0,8"]) and g.pantry.size() == 2 and lot["beds"]["0,8"]["grow"] == 0)
+	ok.call("лоза созрела", g._bed_state(lot["beds"]["-4,9"]) == "ripe" and L.pick(g, lot["beds"]["-4,9"]) and g.pantry.size() == 2 and lot["beds"]["-4,9"]["grow"] == 0)
 	# хауз поит грядку рядом, дальняя сохнет
-	ok.call("хауз", Y.put(g, lot, Vector2i(13, 0), "pond"))
-	ok.call("грядки", Y.put(g, lot, Vector2i(12, 4), "bed") and Y.put(g, lot, Vector2i(-2, 12), "bed"), lot["land"])
-	for q in ["12,4", "-2,12"]:
+	lot["blocks"]["-2,14"] = ["bed", 1]
+	for q in ["-4,6", "-2,14"]:
 		lot["beds"][q] = {"crop": "qovun", "grow": 0, "dry": 0, "watered": g.day_n, "rot": false}
 	for n in 3:
 		g.day_n += 1
 		g._garden_sync()
-	ok.call("поит сам", int(lot["beds"]["12,4"]["grow"]) == 3 and lot["beds"]["-2,12"]["rot"], [lot["beds"]["12,4"], lot["beds"]["-2,12"]])
+	ok.call("поит сам", int(lot["beds"]["-4,6"]["grow"]) == 3 and lot["beds"]["-2,14"]["rot"], [lot["beds"]["-4,6"], lot["beds"]["-2,14"]])
 	# дехканин: поливает, собирает, сажает снова, берёт плату
-	ok.call("дом работника", Y.put(g, lot, Vector2i(3, 8), "hands"), lot["land"])
-	lot["beds"]["-2,12"] = {"crop": "sabzi", "grow": 0, "dry": 0, "watered": g.day_n, "rot": false}
+	lot["blocks"]["-2,13"] = ["cot", 3]
+	lot["beds"]["-2,14"] = {"crop": "sabzi", "grow": 0, "dry": 0, "watered": g.day_n, "rot": false}
 	g.pantry = []
 	g.bank = 100
 	for n in 3:
 		g.day_n += 1
 		g._garden_sync()
-	ok.call("работник", lot["beds"]["-2,12"]["crop"] == "sabzi" and not lot["beds"]["-2,12"]["rot"] and g.pantry.any(func(it): return it["id"] == "sabzi") and g.bank < 90, [g.bank, g.pantry])
+	ok.call("работник", lot["beds"]["-2,14"]["crop"] == "sabzi" and not lot["beds"]["-2,14"]["rot"] and g.pantry.any(func(it): return it["id"] == "sabzi") and g.bank < 90, [g.bank, g.pantry])
 	L.hand(g, lot)
-	ok.call("дехканин во дворе", g.enemies.any(func(e): return e.job.get("dehkan", false)))
+	ok.call("дехканин в комнате", g.enemies.any(func(e): return e.job.get("dehkan", false) and W.at(lot, Vector2i((e.pos / 48.0).floor()) - Y.org(g)) == "garden"))
 	for n in 200:
 		for e in g.enemies:
 			if e.job.get("dehkan", false):
 				L._work(g, e, 0.05)
-	# сохранение; старый двор без земли остаётся целым
+	# деревья: места на двадцать
+	var trees := 0
+	for y in range(-15, 1, 2):
+		for x in range(-11, 6, 2):
+			if g.Orchard.room(g, lot, Vector2i(x, y)):
+				lot["blocks"]["%d,%d" % [x, y]] = ["orch", 3]
+				trees += 1
+	ok.call("место под двадцать деревьев", trees >= 20, trees)
 	var back: Dictionary = Y.clean(JSON.parse_string(JSON.stringify(lot)))
-	ok.call("земля в сохранении", back["land"] == lot["land"] and back["blocks"].size() == lot["blocks"].size() and back["beds"].size() == lot["beds"].size(), [back["land"], back["blocks"].size(), lot["blocks"].size()])
-	var old := {"id": lot["id"], "cell": lot["cell"], "blocks": {"0,0": ["fence", 1], "25,14": ["fence", 1]}, "floors": {}}
-	back = Y.clean(old)
-	ok.call("прежний двор", back["land"].size() == 6 and back["blocks"].size() == 2, back["land"])
-	ok.call("лишнего не берём", L.clean(["9,9", "2,3", "2,3", "x"]) == ["2,3"], L.clean(["9,9", "2,3", "2,3", "x"]))
+	ok.call("в сохранении", back["land"] == lot["land"] and back["blocks"].size() == lot["blocks"].size() and back["beds"].size() == lot["beds"].size(), [back["land"], back["blocks"].size(), lot["blocks"].size()])
+	ok.call("лишнего не берём", L.clean(["9,9", "garden", "garden", "x"]) == ["shop", "garden"], L.clean(["9,9", "garden", "garden", "x"]))
 	g.houses.leave(g, Vector2.INF, true)
 	Y.fresh()
 	g.pantry = []

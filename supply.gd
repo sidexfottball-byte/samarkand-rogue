@@ -41,7 +41,7 @@ const BUILD := {"sabzi": "garden", "piyoz": "garden", "poliz": "garden", "uzum":
 const GOOD := {"sabzi": "h_sabzi", "piyoz": "h_piyoz", "qovun": "h_qovun", "turp": "h_turp", "tarvuz": "h_tarvuz", "qovoq": "h_qovoq", "sut": "h_sut", "tuxum": "h_tuxum", "jun": "h_jun", "uzum": "h_uzum", "olma": "h_olma", "orik": "h_orik", "gilos": "h_gilos", "shaftoli": "h_shaftoli", "anor": "h_anor", "tut": "h_tut"}
 const LIST := [
 	{"id": "farm:dig", "text": "Добудь материал: сруби тополь", "pay": 20},
-	{"id": "farm:land", "text": "Купи землю с лавкой: на ней будет огород", "pay": 30},
+	{"id": "farm:land", "text": "Купи лавку: в ней откроется комната земледелия", "pay": 30},
 	{"id": "farm:garden", "text": "Построй огород: закажи его строителю у своей лавки", "pay": 40},
 	{"id": "farm:crop", "text": "Собери первый урожай: посади и поливай каждый день", "pay": 40},
 	{"id": "farm:sell", "text": "Продай корзину урожая в своей лавке", "pay": 50},
@@ -173,7 +173,7 @@ static func target(g, id: String) -> Dictionary:
 	if id == "meva":
 		return g.Orchard.where(g)
 	if built(g, BUILD[id]) or not g.INGREDIENTS.has(id):
-		return {"name": "Земля с лавкой" if g.Yard.own(g).is_empty() else "Твой участок", "at": home(g)}
+		return {"name": "Лавка на продажу" if g.Yard.own(g).is_empty() else "Твоя лавка", "at": home(g)}
 	return {"name": "Продукты на Базаре", "at": grocer(g)}
 
 
@@ -376,5 +376,5 @@ static func hint(g) -> String:
 		return g.Opt.say("Щёлкни строку, и стрелка доведёт      Q  карта")
 	var id: String = ids()[_hot]
 	if BUILD.has(id) and not built(g, BUILD[id]) and not g.INGREDIENTS.has(id):
-		return "Сначала купи землю с лавкой у маклера" if g.Yard.own(g).is_empty() else "Сначала закажи у строителя: %s" % String(g.Yard.Estate.LIST[BUILD[id]]["name"]).to_lower()
+		return "Сначала купи лавку у маклера" if g.Yard.own(g).is_empty() else "Сначала закажи у строителя: %s" % String(g.Yard.Estate.LIST[BUILD[id]]["name"]).to_lower()
 	return "%s: щёлкни, и стрелка доведёт" % title(id)

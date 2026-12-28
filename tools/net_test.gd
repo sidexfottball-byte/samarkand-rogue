@@ -1516,7 +1516,7 @@ func _again_host() -> void:
 	_ok("друг во дворе", await _until(func(): return g.net.seen_by(g), 20.0))
 	await _wait(1.0)
 	var lot: Dictionary = Y.here(g)
-	lot["land"].append("3,3")
+	lot["land"].append("garden")
 	Y.rebuild(g)
 	await _wait(3.0)
 	g.houses.leave(g, Vector2.INF, true)
@@ -1554,10 +1554,10 @@ func _again_guest() -> void:
 	g.hero.pos = d["at"] + Vector2(0, 20)
 	g.houses.enter(g, d)
 	var lot: Dictionary = Y.here(g)
-	_ok("MP-08 земля куплена", await _until(func(): return "3,3" in Y.here(g).get("land", []), 15.0), lot.get("land"))
+	_ok("MP-08 земля куплена", await _until(func(): return "garden" in Y.here(g).get("land", []), 15.0), lot.get("land"))
 	await _wait(0.5)
 	var open := 0      # новый кусок пуст: ходить можно по всему
-	for q in Y.Land.cells({"land": ["3,3"]}):
+	for q in Y.Land.cells({"land": ["garden"]}):
 		if g.lvl.is_floor((Y.org(g) + q).x, (Y.org(g) + q).y):
 			open += 1
 	_ok("MP-08 проходима", open > 20, open)

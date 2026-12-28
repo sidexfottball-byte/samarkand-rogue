@@ -5,8 +5,7 @@ extends RefCounted
 const Shop := preload("res://shop.gd")
 const Way := preload("res://way.gd")
 const FULL := 2000                # столько вещей ждёт дома
-const SETUP := [["counter", 11, 9], ["counter", 12, 9], ["till", 13, 9], ["sign", 10, 12]]
-const AWNING := Rect2i(11, 9, 3, 1)
+const SETUP := [["counter", 11, 11], ["counter", 14, 11], ["till", 12, 9], ["sign", 10, 14]]
 const NEED := "Сначала построй лавку"
 
 static var wait: Array = []       # добыча без лавки: товары, как на складе shop.gd
@@ -106,33 +105,6 @@ static func lead(g) -> void:
 static func set_up(lot: Dictionary) -> Dictionary:
 	lot["stall"] = true
 	lot["lvl"] = 0
-	for x in range(10, 15):
-		for y in range(8, 11):
-			lot["floors"][Y().key(Vector2i(x, y))] = "planks"
 	for q in SETUP:
 		lot["blocks"][Y().key(Vector2i(q[1], q[2]))] = [q[0], int(Y().B.LIST[q[0]]["hp"])]
 	return lot
-
-
-# полосатый навес на жердях. Вор за прилавком: ткань прозрачная
-static func draw_awning(g, c: CanvasItem, lot: Dictionary) -> void:
-	if not lot.get("stall", false):
-		return
-	var a: Vector2 = Y().foot(g, AWNING.position) + Vector2(-34, 0)
-	var w := AWNING.size.x * 48.0 + 20.0
-	var under := Rect2(a + Vector2(-10, -130), Vector2(w + 20, 150)).has_point(g.hero.pos)
-	var see := Color(1, 1, 1, 0.45 if under else 1.0)
-	for x in [0.0, w - 6.0]:
-		c.draw_rect(Rect2(a + Vector2(x - 1.5, -106), Vector2(9, 108)), Color("3a2418") * see)
-		c.draw_rect(Rect2(a + Vector2(x, -104), Vector2(6, 104)), Color("a5703f") * see)
-		c.draw_rect(Rect2(a + Vector2(x, -104), Vector2(1.5, 104)), Color("d19a5e") * see)
-	var n := 11
-	var step := (w + 18.0) / n
-	for k in n:
-		var x := a.x - 9.0 + k * step
-		var col := Color("a8283c") if k % 2 == 0 else Color("f4e6c0")
-		c.draw_rect(Rect2(x, a.y - 132, step + 0.5, 30), col * see)
-		c.draw_rect(Rect2(x, a.y - 132, step + 0.5, 4.5), col.lightened(0.2) * see)
-		c.draw_rect(Rect2(x, a.y - 103.5, step + 0.5, 9), col.darkened(0.12) * see)
-		c.draw_rect(Rect2(x + 3, a.y - 96, step - 6, 4.5), col.darkened(0.2) * see)
-	c.draw_rect(Rect2(a.x - 10.5, a.y - 135, w + 21.0, 4.5), Color("6a3b30") * see)

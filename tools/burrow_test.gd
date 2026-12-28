@@ -217,7 +217,7 @@ static func run(g) -> String:
 	ok.call("битое отброшено", U.lot["dug"].keys() == ["11,0"] and U.lot["blocks"].keys() == ["11,0"] and U.lot["floors"].is_empty(), U.lot)
 	# ---- старый двор: рабочие вещи в запас, лавка и мебель на месте
 	var was: Dictionary = Y.make("старый", "home", "")
-	was["land"] = Y.Land.OLD.duplicate()
+	was["land"] = ["1,2", "2,2", "3,2", "1,3", "2,3", "3,3"]
 	was["blocks"] = {"2,3": ["anvil", 6], "4,3": ["kazan", 3], "6,3": ["counter", 2], "8,3": ["bed", 1], "10,3": ["sunduk", 4]}
 	var old := {"lots": [was], "res": {"wood": 5}, "crates": {}}
 	Y.restore(JSON.parse_string(JSON.stringify(old)))

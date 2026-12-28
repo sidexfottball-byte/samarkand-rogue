@@ -332,6 +332,7 @@ func enter(g, d: Dictionary, by_roof := false) -> void:
 	on = true
 	_forget()
 	plan = Plans.new()
+	Plans.lot = Yard.lot_of(d["id"]) if d["kind"] == "mine" else {}
 	plan.draft(d["kind"], int(d["seed"]), d["trade"])
 	plan.season = town.season
 	plan.build()
@@ -398,6 +399,20 @@ func enter(g, d: Dictionary, by_roof := false) -> void:
 		run["weapon"] = h.weapon
 		run["bath"] = true
 		h.weapon = null
+
+
+# лавку расширили или открыли новую комнату, а вор внутри: карта рисуется заново, люди и вещи на местах
+func redraw(g) -> void:
+	if not on or home["kind"] != "mine":
+		return
+	var next = Plans.new()
+	Plans.lot = Yard.here(g)
+	next.draft("mine", int(home["seed"]), home["trade"])
+	next.season = plan.season
+	next.build()
+	plan = next
+	g.lvl = next
+	Yard.rebuild(g)
 
 
 func _place(g, at: Vector2, face: float) -> void:

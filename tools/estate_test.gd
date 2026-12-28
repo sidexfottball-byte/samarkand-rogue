@@ -104,10 +104,10 @@ static func run(g) -> String:
 	ok.call("всё построено", "уже стоит" in g.Talk.on["line"], g.Talk.on["line"])
 	g.Talk.close()
 	# ---- починка
-	Y.hit(g, lot, "12,12", 9)
-	ok.call("сломали дверь", E.broken(lot) == ["12,12"])
+	Y.hit(g, lot, "7,9", 9)
+	ok.call("сломали прилавок", E.broken(lot) == ["7,9"])
 	E._fix(g, lot)
-	ok.call("починили", E.broken(lot).is_empty() and Y.whole(lot, "12,12"))
+	ok.call("починили", E.broken(lot).is_empty() and Y.whole(lot, "7,9"))
 	# ---- сохранение и переезд
 	back = Y.clean(JSON.parse_string(JSON.stringify(lot)))
 	ok.call("сохранение", int(back["lvl"]) == 3 and back["adds"] == lot["adds"] and back["blocks"].size() == lot["blocks"].size() and back["land"] == lot["land"])
@@ -115,11 +115,20 @@ static func run(g) -> String:
 	var other: Dictionary = g.houses.doors.filter(func(q): return q["kind"] == "mine" and q["id"] != lot["id"])[0]
 	g.bank = 5000
 	ok.call("переезд", Y._move(g, other, Y.lots[0]) == "" and Y.lots[0]["id"] == other["id"] and int(Y.lots[0]["lvl"]) == 3 and Y.lots[0]["adds"].size() == 8 and S.slots(Y.lots[0]) == 30)
-	# ---- старый двор, построенный своими руками: материал с места стройки возвращается
-	var old: Dictionary = Y.clean({"id": "x", "cell": "home", "blocks": {"9,8": ["stone_wall", 6], "0,0": ["fence", 1]}, "floors": {}})
-	Y.res["stone"] = 0
-	E.set_up(g, old, "house")
-	ok.call("старое вернули", Y.res["stone"] == 2 and old["blocks"].has("0,0") and int(old["lvl"]) == 2, Y.res)
+	# ---- двор времён пустыря: постройки те же, но в комнатах; своё не пропало
+	var O = g.Orchard
+	O.restore(null)
+	var past := {"id": "x", "cell": "home", "lvl": 2, "adds": ["garden", "store"], "land": ["1,3", "2,3", "3,3"], "floors": {"9,8": "tiles"},
+		"blocks": {"9,8": ["brick_wall", 4], "0,9": ["bed", 1], "5,9": ["orch", 3], "4,12": ["kennel", 2], "5,12": ["lamp", 1], "6,12": ["sunduk", 4], "7,12": ["sunduk", 4]},
+		"beds": {"5,9": {"crop": "olma", "grow": 9, "watered": 5}}, "boxes": {"6,12": {"0": {"k": "weapon", "id": "sabre", "list": [{"id": "sabre", "dur": 5, "max": 9, "src": ""}]}}}, "dog": 1, "shop": {}}
+	Y.restore(JSON.parse_string(JSON.stringify({"lots": [past], "crates": {}, "base": Y.Burrow.data()})))
+	O.restore(null)
+	E.trees()
+	var now: Dictionary = Y.lots[0]
+	ok.call("старый двор в комнатах", int(now["lvl"]) == 2 and now["land"] == ["shop", "garden", "store"] and S.slots(now) == 16 and Y.count(now, "bed") == 6 and not Y.has(now, "brick_wall") and now["dog"] == 1, [now["land"], now["blocks"]])
+	ok.call("деревья саженцами", O.stock("olma", "sap") == 1, O.st)
+	ok.call("лишнее на складе", Y.crates == {"lamp": 1, "sunduk": 1}, Y.crates)
+	ok.call("сундук с вещами цел", now["boxes"].size() == 1 and now["blocks"].get(now["boxes"].keys()[0], [""])[0] == "sunduk", now["boxes"])
 	var bought: Dictionary = Y.ready(Y.make("y", "home"))
 	bought.erase("lvl")
 	ok.call("узнаёт купленную лавку", int(Y.clean(bought)["lvl"]) == 1)

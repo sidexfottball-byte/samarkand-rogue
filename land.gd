@@ -1,71 +1,43 @@
 extends RefCounted
-# Земля своего участка. Сначала у вора один кусок у ворот, остальные приходят вместе с постройками (estate.gd).
-# Всего двадцать кусков 10 на 8 клеток. Клетки прежнего двора 26 на 15 остались при своих номерах.
+# Комнаты своей лавки как земля: какие клетки свои. Сначала одна торговая, остальные приходят с постройками (estate.gd, wing.gd).
 const Art := preload("res://land_art.gd")
+const Wing := preload("res://wing.gd")
 const TS := 48.0
-const PART := Vector2i(10, 8)
-const SIZE := Vector2i(5, 4)                 # кусков в ширину и в высоту
-const MIN := Vector2i(-12, -17)              # левая верхняя клетка всей земли
-const START := "2,3"
-const OLD := ["1,2", "2,2", "3,2", "1,3", "2,3", "3,3"]      # двор из прежних сохранений: шесть кусков сразу
+const MIN := -Wing.ORG                       # левая верхняя клетка карты
+const START := "shop"
+const OLD := ["shop", "free"]                # пустой зал для проверок (wing.gd)
 const WET := 4                               # на столько клеток хауз поит грядки
 const WAGE := 5                              # монет в день дехканину
 
 
 static func parts(lot: Dictionary) -> Array:
-	return lot.get("land", OLD)
+	return lot.get("land", [START])
 
 
-# список из сохранения или из письма друга; старый двор без земли остаётся целым
+# список из сохранения или из письма друга
 static func clean(l) -> Array:
-	if not l is Array:
-		return OLD.duplicate()
-	var out := []
-	for q in l:
-		var c := _part(String(q))
-		var k := "%d,%d" % [c.x, c.y]
-		if c.x >= 0 and c.y >= 0 and c.x < SIZE.x and c.y < SIZE.y and k == String(q) and not k in out:
-			out.append(k)
-	return out if START in out else [START] + out
-
-
-static func _part(k: String) -> Vector2i:
-	return Vector2i(int(k.get_slice(",", 0)), int(k.get_slice(",", 1)))
-
-
-static func part_of(c: Vector2i) -> String:
-	var q := c - MIN
-	return "%d,%d" % [q.x / PART.x, q.y / PART.y] if q.x >= 0 and q.y >= 0 and q.x < PART.x * SIZE.x and q.y < PART.y * SIZE.y else ""
+	var out := [START]
+	for q in (l if l is Array else []):
+		if (String(q) in Wing.ROOMS or String(q) == "free") and not String(q) in out:
+			out.append(String(q))
+	return out
 
 
 static func owns(lot: Dictionary, c: Vector2i) -> bool:
-	return part_of(c) in parts(lot)
-
-
-static func rect(k: String) -> Rect2i:
-	return Rect2i(MIN + _part(k) * PART, PART)
+	return Wing.at(lot, c) != ""
 
 
 static func cells(lot: Dictionary) -> Array:
 	var out := []
-	for k in parts(lot):
-		var r := rect(k)
-		for y in range(r.position.y, r.end.y):
-			for x in range(r.position.x, r.end.x):
+	for q in Wing.list(lot).map(func(v): return v[1]) + Wing.ways(lot):
+		for y in range(q.position.y, q.end.y):
+			for x in range(q.position.x, q.end.x):
 				out.append(Vector2i(x, y))
 	return out
 
 
-static func buy(g, lot: Dictionary, name: String) -> bool:
-	var was: Array = parts(lot).duplicate()
-	if name in was:
-		return false
-	was.append(name)
-	lot["land"] = was
-	g._sfx("coins", null, 0.0)
-	g.Yard.rebuild(g)
-	g._save()
-	return true
+static func _part(k: String) -> Vector2i:
+	return Vector2i(int(k.get_slice(",", 0)), int(k.get_slice(",", 1)))
 
 
 # ---------- что под рукой ----------
@@ -256,35 +228,6 @@ static func _work(g, e, dt: float) -> void:
 		if e.moving:
 			return
 	e.face = 0.0
-
-
-# ---------- вид ----------
-
-# чужая земля за межой: бурьян, камни, старый плетень по краю
-static func draw_wild(g, c: CanvasItem, lot: Dictionary) -> void:
-	var o := Vector2(g.Yard.org(g))
-	for y in SIZE.y:
-		for x in SIZE.x:
-			var k := "%d,%d" % [x, y]
-			if k in parts(lot):
-				continue
-			var r := rect(k)
-			Art.wild(c, Rect2((o + Vector2(r.position)) * TS, Vector2(PART) * TS), (x * 7 + y * 3) % 4)
-
-
-# межа: по клетке плетня на каждую клетку границы, чтобы вор проходил перед ним и за ним
-static func fence(g, lot: Dictionary) -> void:
-	var o := Vector2(g.Yard.org(g))
-	for c: Vector2i in cells(lot):
-		for d: Vector2i in [Vector2i.UP, Vector2i.DOWN, Vector2i.LEFT, Vector2i.RIGHT]:
-			var part := part_of(c + d)
-			if part == "" or part in parts(lot):
-				continue
-			var at: Vector2 = (o + Vector2(c) + {Vector2i.UP: Vector2(0.5, 0.02), Vector2i.DOWN: Vector2(0.5, 1.12), Vector2i.LEFT: Vector2(0.0, 1.0), Vector2i.RIGHT: Vector2(1.0, 1.0)}[d]) * TS
-			var side := d.x != 0
-			var p := {"name": "block", "block": "", "id": "edge", "pos": at, "cols": [], "los": false, "kind": "deco", "taken": false, "t": 0.0, "label": ""}
-			p["draw"] = func(cv, _q): Art.edge(cv, at, side)
-			g.props.append(p)
 
 
 static func draw_on(g, c: CanvasItem, lot: Dictionary, k: String, at: Vector2, id: String) -> void:

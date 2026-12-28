@@ -181,7 +181,7 @@ static func take(g, i: int) -> bool:
 
 static func _ok(g, lot: Dictionary, p: Vector2) -> bool:
 	var c: Vector2i = Vector2i(((p + Vector2(0, -6)) / TS).floor()) - g.Yard.org(g)
-	if not g.Yard.inside(lot, c):
+	if not g.Yard.inside(lot, c) or "byre" in lot.get("land", []) and g.Yard.Wing.at(lot, c) != "byre":      # в лавку скотина не ходит
 		return false
 	var k: String = g.Yard.key(c)
 	return not (g.Yard.whole(lot, k) and (g.Yard.B.LIST[lot["blocks"][k][0]].get("solid", false) or lot["blocks"][k][0] == "door"))

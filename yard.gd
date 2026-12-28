@@ -14,6 +14,7 @@ const Land := preload("res://land.gd")
 const Burrow := preload("res://burrow.gd")
 const Market := preload("res://market.gd")
 const Estate := preload("res://estate.gd")
+const Wing := preload("res://wing.gd")
 const Ore := preload("res://ore.gd")
 const Smelt := preload("res://smelt.gd")
 const GATE := Vector2i(12, 14)            # проход у ворот две клетки, его застраивать нельзя
@@ -90,6 +91,8 @@ static func restore(d) -> void:
 	for l in d.get("lots", []):
 		var lot := clean(l)
 		if not lot.is_empty():
+			if Estate.old(l):
+				Estate.spare(l, lot)
 			lots.append(lot)
 	Market.restore(d.get("wait"))
 	Burrow.restore(d.get("base"))
@@ -102,7 +105,14 @@ static func clean(l) -> Dictionary:
 	if not l is Dictionary or not l.get("id") is String or not PRICE.has(String(l.get("cell", ""))) or not l.get("blocks", {}) is Dictionary or not l.get("floors", {}) is Dictionary:
 		return {}
 	var lot := make(String(l["id"]).left(24), String(l["cell"]), String(l.get("own", "")).left(56))
+	if Estate.old(l):      # участок с пустырём: теперь это комнаты
+		lot["dog"] = clampi(int(l.get("dog", 0)), 0, 3)
+		lot["shop"] = Shop.restore(l.get("shop", null))
+		Estate.renew(lot, l)
+		lot["boxes"] = load("res://coffer.gd").clean(l.get("boxes"), lot["blocks"])
+		return lot
 	lot["land"] = Land.clean(l.get("land"))
+	lot["lvl"] = Estate.level(l)
 	for k in l.get("blocks", {}):
 		var b = l["blocks"][k]
 		if b is Array and b.size() == 2 and B.LIST.has(String(b[0])) and Land.owns(lot, cell(String(k))) and lot["blocks"].size() < 1600:
@@ -181,7 +191,7 @@ static func label(d: Dictionary, g) -> String:
 		return "Войти: своя лавка" if g == null or lot["own"] == g.net.yard.me() or shared else "Войти: лавка, хозяин %s" % (lot["own"] if lot["own"] != "" else g.net.friend_name)
 	if g != null and own(g).is_empty() and ask(d["cell"]) > 0:
 		return "Место под лоток: %d монет" % Market.cost(d["cell"])
-	return "Земля с лавкой: %d монет" % cost(d["cell"]) if ask(d["cell"]) > 0 else "Земля твоя за старое логово: войди и забери"
+	return "Лавка: %d монет" % cost(d["cell"]) if ask(d["cell"]) > 0 else "Лавка твоя за старое логово: войди и забери"
 
 
 static func cost(cell: String) -> int:
@@ -200,14 +210,14 @@ static func offer(g, d: Dictionary) -> bool:
 			return true
 		return false
 	var name: String = g.DTEXT[d["cell"]]["name"] if g.DTEXT.has(d["cell"]) else ""
-	var opts := [{"t": "Забрать землю за старое логово" if ask(d["cell"]) == 0 else "Купить землю с лавкой", "sub": "%d" % ask(d["cell"]), "act": func(): return _buy(g, d)}, {"t": "Уйти", "act": func(): return ""}]
+	var opts := [{"t": "Забрать лавку за старое логово" if ask(d["cell"]) == 0 else "Купить лавку", "sub": "%d" % ask(d["cell"]), "act": func(): return _buy(g, d)}, {"t": "Уйти", "act": func(): return ""}]
 	if own(g).is_empty() and ask(d["cell"]) > 0:
 		opts.push_front({"t": "Поставить лоток под навесом", "sub": "%d" % Market.cost(d["cell"]), "act": func(): return _buy(g, d, true)})
 	var have_lots: Array = lots.filter(func(l): return l["own"] == g.net.yard.me())
 	if have_lots.size() >= limit(g):
 		var old: Dictionary = have_lots[0]
-		opts[0] = {"t": "Переехать сюда, старую землю продать", "sub": "%d" % maxi(0, cost(d["cell"]) - Market.worth(old) / 2), "act": func(): return _move(g, d, old)}
-	var words := "Место «%s». Хочешь дёшево, ставь лоток, стены добавишь потом. Есть монеты, бери сразу с лавкой. %s" if opts.size() > 2 else "Земля с готовой лавкой, место «%s». Клади товар и торгуй, а строитель у ворот расширит её за монеты и материал. %s"
+		opts[0] = {"t": "Переехать сюда, старую лавку продать", "sub": "%d" % maxi(0, cost(d["cell"]) - Market.worth(old) / 2), "act": func(): return _move(g, d, old)}
+	var words := "Место «%s». Хочешь дёшево, бери пустую комнату с лотком, расширишь потом. Есть монеты, бери сразу с лавкой. %s" if opts.size() > 2 else "Земля с готовой лавкой, место «%s». Клади товар и торгуй, а строитель у ворот расширит её за монеты и материал. %s"
 	Talk.open(g, null, "Маклер Собир", "merchant", words % [name, Shop.place_says(d["cell"])], opts)
 	Talk.on["purse"] = func(): return have(g, "coins")
 	return true
@@ -229,7 +239,7 @@ static func _pay(g, n: int) -> bool:
 static func _buy(g, d: Dictionary, stall := false) -> String:
 	var sum := Market.cost(d["cell"]) if stall else ask(d["cell"])
 	if not lot_of(d["id"]).is_empty():
-		return "Опоздал: эту землю только что купили."
+		return "Опоздал: эту лавку только что купили."
 	if not _pay(g, sum):
 		return "Не хватает: беру и из сумки, и из твоего тайника."
 	g.net.yard.bought[d["id"]] = {"price": sum}
@@ -237,25 +247,20 @@ static func _buy(g, d: Dictionary, stall := false) -> String:
 	lots.append(Market.set_up(lot) if stall else ready(lot))
 	gift = false
 	var brought := Market.flush(g)
-	g._say(("Лоток твой! " if stall else "Земля твоя, лавка готова! ") + ("Вещи из дома уже здесь: %d. E у прилавка, цены и выручка там же." % brought if brought > 0 else "Подойди к прилавку, нажми E и выложи товар. Строитель у ворот скажет, что можно улучшить."), 6.0)
+	g._say(("Лоток твой! " if stall else "Лавка твоя! ") + ("Вещи из дома уже здесь: %d. E у прилавка, цены и выручка там же." % brought if brought > 0 else "Подойди к прилавку, нажми E и выложи товар. Строитель у ворот скажет, что можно улучшить."), 6.0)
 	g._save()
 	return ""
 
 
 # купленный дом — уже лавка: стены, четыре прилавка, касса и вывеска стоят
 static func ready(lot: Dictionary) -> Dictionary:
-	var o := Vector2i(9, 7)
-	for q in B.kit_floor("shop"):
-		lot["floors"][key(o + Vector2i(q[1], q[2]))] = q[0]
-	for q in B.kit_cells("shop") + [["till", 1, 1], ["sign", 1, 5]]:
-		lot["blocks"][key(o + Vector2i(q[1], q[2]))] = [q[0], int(B.LIST[q[0]]["hp"])]
-	lot["lvl"] = 1
+	Estate.lay(lot, "shop")
 	return lot
 
 
 static func _move(g, d: Dictionary, old: Dictionary) -> String:
 	if not lot_of(d["id"]).is_empty():
-		return "Опоздал: эту землю только что купили."
+		return "Опоздал: эту лавку только что купили."
 	if not _pay(g, maxi(0, cost(d["cell"]) - Market.worth(old) / 2)):
 		return "Не хватает: беру и из сумки, и из твоего тайника."
 	# что строил сам по клеткам, разбирается: половина материала возвращается. Готовые постройки ставят и на новом месте
@@ -269,7 +274,6 @@ static func _move(g, d: Dictionary, old: Dictionary) -> String:
 	var fresh_lot := make(d["id"], d["cell"], old["own"])
 	fresh_lot["shop"] = old["shop"]
 	fresh_lot["dog"] = old["dog"]
-	fresh_lot["land"] = old["land"]      # землю на новом месте дают столько же
 	ready(fresh_lot)
 	for id in ["house", "hall"] + old.get("adds", []):
 		if Estate.has(old, id):
@@ -398,8 +402,7 @@ static func stock_text(g) -> String:
 static func org(g) -> Vector2i:
 	if g.mode == "lair":
 		return Burrow.ORG
-	var r: Array = g.houses.plan.rooms[0]
-	return Vector2i(r[0], r[1]) - Land.MIN
+	return Wing.ORG
 
 
 static func key(c: Vector2i) -> String:
@@ -436,17 +439,19 @@ static func rebuild(g, light := true) -> void:
 	var lot := here(g)
 	if lot.is_empty():
 		return
+	if g.houses.plan.made != Wing.mark(lot):      # открыли комнату или расширили, своими руками или у друга
+		g.houses.redraw(g)
+		return
 	var plan = g.houses.plan
 	var o := org(g)
 	g.props = g.props.filter(func(p): return not p.has("block"))
 	g.lamps = g.lamps.filter(func(l): return l.w != 0.77)
-	for y in Land.PART.y * Land.SIZE.y:
-		for x in Land.PART.x * Land.SIZE.x:
+	for y in Wing.SIZE.y:
+		for x in Wing.SIZE.x:
 			var q := Vector2i(x, y) + Land.MIN
 			var my := Land.owns(lot, q)
 			plan.grid[o.y + q.y][o.x + q.x] = 1 if my else 0      # за межой бурьян: туда не ходят, пока не купил
 			plan.astar.set_point_solid(o + q, not my)
-	Land.fence(g, lot)
 	Estate.site(g, lot)
 	for k in lot["blocks"]:
 		var c := cell(k)
@@ -502,7 +507,7 @@ static func _use(g, lot: Dictionary, p: Dictionary, id: String) -> void:
 			p["use"] = func(gm, _q): down(gm)
 		"sign":
 			p["kind"] = "use"
-			p["label"] = "Улучшить участок"
+			p["label"] = "Расширить лавку"
 			p["use"] = func(gm, _q): Estate.open(gm, lot)
 		"kennel":
 			p["kind"] = "use"
@@ -674,7 +679,7 @@ static func fits(g, lot: Dictionary, q: Array) -> bool:
 	if lot["id"] == "lair":
 		return Burrow.fits(g, q)
 	var c: Vector2i = q[1]
-	if not inside(lot, c) or gate(c) and not q[2]:
+	if not inside(lot, c) or (gate(c) or Wing.clear(lot, c)) and not q[2]:
 		return false
 	var k := key(c)
 	if q[2]:
@@ -968,7 +973,6 @@ static func draw_floor(g, c: CanvasItem) -> void:
 	var lot := here(g)
 	if lot.is_empty():
 		return
-	Land.draw_wild(g, c, lot)
 	for k in lot["floors"]:
 		var at := foot(g, cell(k))
 		if String(lot["floors"][k]).begins_with("rug"):

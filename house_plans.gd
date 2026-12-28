@@ -25,6 +25,9 @@ var exit_at := Vector2.ZERO         # клетка порога
 var vault_at := Vector2i.ZERO       # левый верхний угол тайника (vaults.gd)
 var floors: Array = []              # чем выложен пол каждой комнаты
 var rng := RandomNumberGenerator.new()
+var made := []                      # размер и комнаты лавки, по которым нарисован план (wing.gd)
+var looks: Array = []               # своя лавка: стены каждой комнаты (wing.gd)
+static var lot := {}                # чья лавка сейчас открывается
 
 
 # ---------- план ----------
@@ -124,9 +127,7 @@ func _door(m: Rect2i, x := -1) -> void:
 
 # свой двор: пустырь за забором, остальное построит вор (yard.gd)
 func _yard() -> void:
-	_room(0, 0, 50, 32, "yard", OPEN)
-	halls.append([24, 32, 2, 1])
-	exit_at = Vector2(25.0, 32.72)
+	load("res://wing.gd").plan(self, lot)
 
 
 # логово гильдии: один большой зал, круг и толпу ставит guild.gd
@@ -356,6 +357,8 @@ func _boards(n: int) -> void:
 
 # сдвинуть дом в середину карты; карта не меньше экрана, вокруг темнота
 func _settle() -> void:
+	if kind == "mine":      # комнаты лавки стоят на своих местах
+		return
 	var box := Rect2i(rooms[0][0], rooms[0][1], 1, 1)
 	for r in rooms + halls:
 		box = box.merge(Rect2i(r[0], r[1], r[2], r[3]))
@@ -418,6 +421,8 @@ func _paint() -> Image:
 			M.carpet(im, Pix.PAL["palace"], px.grow(-20))
 	for r in halls:
 		var kind_here: String = floors[0] if r[1] + r[3] > rooms[0][1] else "clay"
+		if kind == "mine":
+			kind_here = "planks" if r[1] > rooms[0][1] and floors[0] == "planks" else "clay"
 		for y in range(r[1], r[1] + r[3]):
 			for x in range(r[0], r[0] + r[2]):
 				if room_name_at(x, y) == "":
@@ -430,10 +435,20 @@ func _paint() -> Image:
 		_mud(strip, p)
 	else:
 		M.wall_face(strip, p, W * N, [], "check" if kind in ["upper", "bath"] else "girih")
+	var faces := {}
 	for y in H:
 		for x in W:
 			if is_floor(x, y):
 				continue
+			if kind == "mine" and _near_wall(x, y):
+				p = load("res://wing.gd").side(self, x, y)
+				if not faces.has(p):
+					faces[p] = Image.create(W * N, 64, false, Image.FORMAT_RGBA8)
+					if p["face"] == "mud":
+						_mud(faces[p], p)
+					else:
+						M.wall_face(faces[p], p, W * N, [], p["face"])
+				strip = faces[p]
 			if is_floor(x, y + 1):
 				im.blit_rect(strip, Rect2i(x * N, 32, N, 32), Vector2i(x, y) * N)
 			elif is_floor(x, y + 2):
@@ -447,6 +462,14 @@ func _paint() -> Image:
 	_wall_shadows(im)
 	_busy.unlock()
 	return im
+
+
+func _near_wall(x: int, y: int) -> bool:
+	for v in range(y - 1, y + 3):
+		for u in range(x - 1, x + 2):
+			if is_floor(u, v):
+				return true
+	return false
 
 
 # ночные крыши: плоская глина с бортиком, под ней тёмный фасад с окнами, внизу проулок

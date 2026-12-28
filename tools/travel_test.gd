@@ -140,9 +140,7 @@ static func run(g) -> String:
 	Y.rebuild(g)
 	E.open(g, lot)
 	var had: int = g.bank
-	var wide: int = Y.Land.parts(lot).size()
-	var ground: int = E.lacks(lot, "hall").size() * E.GROUND
-	ok.call("сперва земля", ground > 0 and pick.call("Расширить лавку: торговый дом") and pick.call("Открыть землю") and Y.Land.parts(lot).size() > wide and g.bank == had - ground, [ground, had - g.bank])
+	ok.call("расширить", pick.call("Расширить лавку: торговый дом"))
 	had = g.bank
 	var all: int = int(E.LIST["hall"]["coins"]) + E.bill(E.LIST["hall"]["need"])
 	ok.call("потом платит за всё", pick.call("Заплатить за всё") and E.busy(lot) and g.bank == had - all, [had - g.bank, all])
@@ -152,7 +150,7 @@ static func run(g) -> String:
 	ok.call("торговый дом", S.slots(lot) == 30, S.slots(lot))
 	g.bank = 100
 	E.open(g, lot)
-	ok.call("без денег никак", pick.call("Склад") and (pick.call("Открыть землю") or true) and pick.call("Заплатить за всё") and E.work(lot).is_empty() and g.bank >= 0, [g.bank, E.work(lot)])
+	ok.call("без денег никак", pick.call("Склад") and pick.call("Заплатить за всё") and E.work(lot).is_empty() and g.bank >= 0, [g.bank, E.work(lot)])
 	g.Talk.close()
 	g.houses.leave(g, Vector2.INF, true)
 

@@ -15,26 +15,32 @@ const Strangers := preload("res://strangers.gd")
 const Way := preload("res://way.gd")
 const MASTER := "Уста Рахим"
 const LOOK := "smith"
-const FIRST := Rect2i(9, 7, 7, 5)                  # лавка, что стоит с первого дня
-# at — левый верхний угол; more — что ещё ставится, клетки участка; land — какие куски земли даются; mins — минуты
+# set — что стоит, клетки участка; room — какая комната открывается вместе с постройкой (wing.gd); lvl — размер самой лавки; mins — минуты
 const LIST := {
-	"shop": {"name": "Лавка со стенами", "gives": "На витрине 8 мест вместо 4, свои стены и дверь.", "at": Vector2i(9, 7), "lvl": 1, "coins": 200, "need": {"wood": 10, "clay": 8}, "mins": 2,
-		"more": [["till", 10, 8], ["sign", 10, 12]], "land": []},
-	"house": {"name": "Большая лавка", "gives": "На витрине 16 мест вместо 8, стены из кирпича.", "at": Vector2i(8, 7), "lvl": 2, "coins": 250, "need": {"wood": 12, "brick": 12}, "mins": 4,
-		"more": [["till", 12, 8], ["lamp", 15, 11], ["sign", 10, 13]], "land": []},
-	"hall": {"name": "Торговый дом", "gives": "На витрине 30 мест, каменные стены, два сундука под краденое.", "at": Vector2i(6, 5), "lvl": 3, "coins": 600, "need": {"wood": 20, "brick": 20, "stone": 16, "iron": 3}, "mins": 8,
-		"more": [["sign", 10, 13]], "land": ["1,2", "2,2", "3,2", "1,3", "3,3"]},
-	"store": {"name": "Склад с погребом", "gives": "Два сундука спасут товар от разбоя, будка для пса и ход прямо в логово.", "at": Vector2i(20, 7), "coins": 120, "need": {"wood": 12, "stone": 6, "iron": 2}, "mins": 3,
-		"more": [["kennel", 26, 11]], "land": ["3,3"]},
-	"garden": {"name": "Огород", "gives": "Шесть грядок: морковь, лук, редька, дыни, арбузы и тыквы.", "at": Vector2i(0, 9), "coins": 60, "need": {"wood": 6, "clay": 6}, "mins": 2, "more": [], "land": ["1,3"]},
-	"orchard": {"name": "Сад", "gives": "Земля под двадцать деревьев и три саженца в придачу: яблоня, урюк и черешня.", "at": Vector2i(-11, 12), "after": "garden", "coins": 80, "need": {"wood": 6, "clay": 4}, "mins": 2, "more": [], "land": ["0,3", "0,2", "1,3"]},
-	"vines": {"name": "Виноградник", "gives": "Четыре лозы, каждая даёт две корзины винограда раз в три дня.", "at": Vector2i(-1, 1), "after": "garden", "coins": 90, "need": {"wood": 10}, "mins": 2, "more": [], "land": ["1,2", "1,3"]},
-	"pond": {"name": "Хауз", "gives": "Пруд сам поит грядки и лозу вокруг, и пить из него можно.", "at": Vector2i(-1, 5), "after": "garden", "coins": 150, "need": {"stone": 14}, "mins": 3, "more": [], "land": ["1,2", "1,3"]},
-	"field": {"name": "Поле пшеницы", "gives": "Пятнадцать клеток пшеницы: своя мука на лепёшки и самсу.", "at": Vector2i(20, 2), "after": "garden", "coins": 120, "need": {"wood": 8, "clay": 4}, "mins": 3, "more": [], "land": ["3,2", "3,3"]},
-	"hands": {"name": "Дом работника", "gives": "Дехканин сам поливает, собирает урожай и сеет снова. 5 монет в день.", "at": Vector2i(30, 8), "after": "garden", "coins": 150, "need": {"wood": 10, "clay": 12}, "mins": 4, "more": [], "land": ["3,3", "4,3"]},
-	"byre": {"name": "Хлев", "gives": "Загон на восемь голов: корова, козы, овцы и куры дают молоко, шерсть и яйца. Скотину продают на Базаре.", "at": Vector2i(28, 0), "after": "garden", "coins": 100, "need": {"wood": 14, "clay": 4}, "mins": 3, "more": [], "land": ["3,3", "4,3", "4,2"]},
+	"shop": {"name": "Лавка", "gives": "На витрине 8 мест вместо 4, крепкие стены.", "lvl": 1, "coins": 200, "need": {"wood": 10, "clay": 8}, "mins": 2,
+		"set": [["counter", 10, 11], ["counter", 11, 11], ["counter", 14, 11], ["counter", 15, 11], ["till", 12, 9], ["sign", 10, 14], ["plant", 8, 9], ["plant", 8, 14]], "rug": Rect2i(12, 11, 2, 3)},
+	"house": {"name": "Большая лавка", "gives": "Комната шире, на витрине 16 мест вместо 8.", "lvl": 2, "coins": 250, "need": {"wood": 12, "brick": 12}, "mins": 4,
+		"set": [["shelf", 7, 8], ["shelf", 8, 8], ["shelf", 9, 8], ["shelf", 10, 8], ["till", 13, 8], ["counter", 9, 11], ["counter", 16, 11], ["lantern", 6, 8], ["lantern", 19, 8], ["sign", 10, 14], ["plant", 6, 14], ["plant", 19, 14]], "rug": Rect2i(11, 10, 4, 4)},
+	"hall": {"name": "Торговый дом", "gives": "Большой зал: на витрине 30 мест и два сундука под краденое.", "lvl": 3, "coins": 600, "need": {"wood": 20, "brick": 20, "stone": 16, "iron": 3}, "mins": 8,
+		"set": [["shelf", 5, 6], ["shelf", 6, 6], ["shelf", 7, 6], ["shelf", 8, 6], ["shelf", 19, 6], ["shelf", 20, 6], ["chest", 10, 6], ["chest", 11, 6], ["till", 13, 6], ["counter", 7, 9], ["counter", 8, 9], ["counter", 17, 9], ["counter", 18, 9], ["counter", 8, 12], ["counter", 17, 12],
+			["lantern", 4, 6], ["lantern", 21, 6], ["sign", 10, 14], ["plant", 4, 14], ["plant", 21, 14]], "rug": Rect2i(11, 8, 4, 6)},
+	"store": {"name": "Склад с погребом", "gives": "Отдельная комната: два сундука спасут товар от разбоя, будка для пса и ход прямо в логово.", "room": "store", "coins": 150, "need": {"wood": 12, "stone": 6, "iron": 2}, "mins": 3,
+		"set": [["chest", 26, 7], ["chest", 27, 7], ["cellar", 31, 7], ["kennel", 32, 13]]},
+	"garden": {"name": "Комната земледелия", "gives": "Шесть грядок: морковь, лук, редька, дыни, арбузы и тыквы. Тут же потом встанут лоза, хауз и поле.", "room": "garden", "coins": 90, "need": {"wood": 6, "clay": 6}, "mins": 2,
+		"set": [["bed", -4, 6], ["bed", -3, 6], ["bed", -2, 6], ["bed", -4, 7], ["bed", -3, 7], ["bed", -2, 7]]},
+	"orchard": {"name": "Комната деревьев", "gives": "Место под двадцать деревьев и три саженца в придачу: яблоня, урюк и черешня.", "room": "orchard", "after": "garden", "coins": 140, "need": {"wood": 6, "clay": 4}, "mins": 2,
+		"set": [["bench", -10, 0], ["jug", -8, 0]]},
+	"byre": {"name": "Комната животных", "gives": "Загон на восемь голов: корова, козы, овцы и куры дают молоко, шерсть и яйца. Скотину продают на Базаре.", "room": "byre", "after": "orchard", "coins": 160, "need": {"wood": 14, "clay": 4}, "mins": 3,
+		"set": [["byre", 13, -6]]},
+	"vines": {"name": "Виноградник", "gives": "Четыре лозы, каждая даёт две корзины винограда раз в три дня.", "after": "garden", "in": "garden", "coins": 90, "need": {"wood": 10}, "mins": 2,
+		"set": [["vine", -4, 9], ["vine", -3, 9], ["vine", -2, 9], ["vine", -1, 9]]},
+	"pond": {"name": "Хауз", "gives": "Пруд сам поит грядки и лозу вокруг, и пить из него можно.", "after": "garden", "in": "garden", "coins": 150, "need": {"stone": 14}, "mins": 3, "set": [], "fill": ["water", Rect2i(-9, 6, 4, 3)]},
+	"field": {"name": "Поле пшеницы", "gives": "Пятнадцать клеток пшеницы: своя мука на лепёшки и самсу.", "after": "garden", "in": "garden", "coins": 120, "need": {"wood": 8, "clay": 4}, "mins": 3, "set": [], "fill": ["arable", Rect2i(-9, 11, 5, 3)]},
+	"hands": {"name": "Угол работника", "gives": "Дехканин сам поливает, собирает урожай и сеет снова. 5 монет в день.", "after": "garden", "in": "garden", "coins": 150, "need": {"wood": 10, "clay": 12}, "mins": 4,
+		"set": [["cot", -2, 13]]},
 }
 const FARM := ["garden", "orchard", "byre", "vines", "pond", "field", "hands"]
+const Wing := preload("res://wing.gd")
 # откуда материал: что сделать, где это на карте (место, клетка)
 const FROM := {
 	"wood": ["Руби тополя в кишлаке у реки", "village", Vector2(27, 36), "Тополя"],
@@ -45,10 +51,8 @@ const FROM := {
 	"ore": ["Бей рудные жилы в подземелье, колодец на старом кладбище", "oldgrave", Vector2(56.4, 23.0), "Железная руда, внизу"],
 	"ore_cu": ["Бей зелёные жилы в подземелье, колодец на старом кладбище", "oldgrave", Vector2(56.4, 23.0), "Медная руда, внизу"],
 	"copper": ["Выбей зелёную медную руду в подземелье и расплавь дома в горне", "oldgrave", Vector2(56.4, 23.0), "Медная руда, внизу"]}
-const GROUND := 30                  # монет за кусок земли 10 на 8 клеток
 const COST := {"wood": 4, "clay": 3, "brick": 5, "stone": 6, "iron": 18}      # почём материал берут строители: дороже, чем у Салима
 const POOR := "Не хватает монет: беру и из сумки, и из твоего тайника."
-const RISE := ["clay_wall", "wood_wall", "brick_wall", "stone_wall", "window", "door", "fence"]
 
 static var opened := false          # игрок уже говорил со строителем
 static var gave := false            # уже отдавал материал
@@ -88,15 +92,29 @@ static func shop_next(lot: Dictionary) -> String:
 	return "house" if not has(lot, "house") else ("hall" if not has(lot, "hall") else "")
 
 
+# какое место занимает постройка: сама лавка нужного размера, целая комната или кусок комнаты
 static func rect(id: String) -> Rect2i:
-	var k: Dictionary = B.KITS[id]
-	return Rect2i(LIST[id]["at"], Vector2i(int(k["w"]), int(k["h"])))
+	var q: Dictionary = LIST[id]
+	if q.has("lvl"):
+		return Wing.SHOP[int(q["lvl"])]
+	if q.has("room"):
+		return Wing.ROOMS[q["room"]]
+	var all := cells(id).map(func(v): return v[1])
+	var r := Rect2i(all[0], Vector2i.ONE)
+	for c in all:
+		r = r.merge(Rect2i(c, Vector2i.ONE))
+	return r
 
 
 # клетки готовой постройки: [вид, клетка]
 static func cells(id: String) -> Array:
-	var o: Vector2i = LIST[id]["at"]
-	return B.kit_cells(id).map(func(q): return [q[0], o + Vector2i(q[1], q[2])]) + LIST[id]["more"].map(func(q): return [q[0], Vector2i(q[1], q[2])])
+	var out: Array = LIST[id]["set"].map(func(q): return [q[0], Vector2i(q[1], q[2])])
+	if LIST[id].has("fill"):
+		var r: Rect2i = LIST[id]["fill"][1]
+		for y in range(r.position.y, r.end.y):
+			for x in range(r.position.x, r.end.x):
+				out.append([LIST[id]["fill"][0], Vector2i(x, y)])
+	return out
 
 
 static func left(lot: Dictionary) -> Dictionary:
@@ -118,14 +136,14 @@ static func mine(g, r: String) -> int:
 
 # сохранение или письмо друга: берём только понятное
 static func clean(lot: Dictionary, l: Dictionary) -> void:
-	lot["lvl"] = clampi(int(l.get("lvl", 0)), 0, 3)
-	if not l.has("lvl") and [["10,9", "counter"], ["11,9", "counter"], ["13,9", "counter"], ["14,9", "counter"], ["12,11", "door"]].all(func(q): return lot["blocks"].get(q[0], ["", 0])[0] == q[1]):
-		lot["lvl"] = 1      # куплено до строителя: стоит та самая готовая лавка
-	lot["stall"] = int(lot["lvl"]) == 0 and l.get("stall", false) is bool and l.get("stall", false)
+	lot["lvl"] = level(l)
+	lot["stall"] = int(lot["lvl"]) == 0
 	lot["adds"] = []
 	for id in (l["adds"] if l.get("adds") is Array else []):
 		if LIST.has(String(id)) and not LIST[String(id)].has("lvl") and not String(id) in lot["adds"]:
 			lot["adds"].append(String(id))
+	for id in lot["adds"]:
+		_ground(lot, id)
 	lot["work"] = {}
 	var w = l.get("work")
 	if w is Dictionary and LIST.has(str(w.get("id", ""))) and not has(lot, str(w["id"])):
@@ -135,7 +153,70 @@ static func clean(lot: Dictionary, l: Dictionary) -> void:
 		lot["work"] = {"id": str(w["id"]), "put": put, "end": float(w.get("end", -1.0))}
 
 
-# ---------- разговор со строителем ----------
+# размер лавки в сохранении. Участок без уровня куплен до строителя: там стояла готовая лавка
+static func level(l: Dictionary) -> int:
+	return 0 if l.get("stall", false) is bool and l.get("stall", false) else clampi(int(l.get("lvl", 1)), 1, 3)
+
+
+# двор времён пустыря: все постройки те же, но уже в комнатах. Что ставили по клеткам сами, ложится на склад даром
+static func old(l: Dictionary) -> bool:
+	return not l.get("land") is Array or not Land.START in l["land"]
+
+
+static func renew(lot: Dictionary, l: Dictionary) -> void:
+	clean(lot, l)
+	lot["blocks"] = {}
+	lot["floors"] = {}
+	lot["beds"] = {}
+	lay(lot, ["stall", "shop", "house", "hall"][lot["lvl"]])
+	for id in lot["adds"]:
+		lay(lot, id)
+
+
+# что в старом дворе ставили сами: детали на склад, деревья саженцами, а полный сундук переезжает в лавку целиком
+static var dug := []              # деревья ждут, пока orchard.gd прочтёт сохранение
+
+static func spare(l: Dictionary, lot: Dictionary) -> void:
+	var Yd = load("res://yard.gd")
+	var kits := ["fence", "clay_wall", "wood_wall", "brick_wall", "stone_wall", "window", "door"]
+	var due := {}
+	for k in lot["blocks"]:
+		due[lot["blocks"][k][0]] = int(due.get(lot["blocks"][k][0], 0)) + 1
+	var boxes: Dictionary = l["boxes"] if l.get("boxes") is Dictionary else {}
+	for k in l["blocks"]:
+		var b = l["blocks"][k]
+		if not b is Array or b.size() != 2 or not B.LIST.has(String(b[0])) or int(b[1]) <= 0:
+			continue
+		var id := String(b[0])
+		if id == "orch":
+			dug.append([l, k])
+		elif boxes.has(k) and boxes[k] is Dictionary and not boxes[k].is_empty() and not lot["blocks"].has(k):
+			var c := _corner(lot)
+			lot["blocks"][Yd.key(c)] = [id, int(B.LIST[id]["hp"])]
+			lot["boxes"][Yd.key(c)] = load("res://coffer.gd").clean({k: boxes[k]}, l["blocks"]).get(k, {})
+		elif int(due.get(id, 0)) > 0:
+			due[id] -= 1
+		elif not id in kits and not B.LIST[id].get("land", false):
+			Yd.crates[id] = mini(99, int(Yd.crates.get(id, 0)) + 1)
+
+
+static func _corner(lot: Dictionary) -> Vector2i:
+	var r := Wing.shop(lot)
+	for y in range(r.end.y - 1, r.position.y - 1, -1):
+		for x in range(r.position.x, r.end.x):
+			var c := Vector2i(x, y)
+			if not Wing.clear(lot, c) and not lot["blocks"].has("%d,%d" % [x, y]):
+				return c
+	return r.position
+
+
+static func trees() -> void:
+	for q in dug:
+		load("res://orchard.gd").saved(q[0], q[1])
+	dug = []
+
+
+# ---------- разговор# ---------- разговор со строителем ----------
 
 static func open(g, lot: Dictionary) -> void:
 	opened = true
@@ -167,17 +248,21 @@ static func page(g, lot: Dictionary) -> Dictionary:
 		if not has(lot, "store"):
 			opts.append(_row(g, lot, "store"))
 		var farm := FARM.filter(func(id): return not has(lot, id))
-		if farm.size() == 1 or not has(lot, "garden"):
+		var next: Array = farm.filter(func(id): return LIST[id].has("room") and early(lot, id) == "")
+		if not next.is_empty():      # комнаты открываются по одной: земледелие, деревья, животные
+			opts.append(_row(g, lot, next[0]))
+			farm.erase(next[0])
+		if farm.size() == 1 and has(lot, "garden"):
 			opts.append(_row(g, lot, farm[0]))
-		elif not farm.is_empty():
-			opts.append({"t": "Хозяйство: сад, хлев, лоза, хауз, поле" if farm.size() == 6 else "Хозяйство", "sub": "ещё %d" % farm.size(), "act": func(): return _farm(g, lot)})
+		elif not farm.is_empty() and has(lot, "garden"):
+			opts.append({"t": "Хозяйство: лоза, хауз, поле", "sub": "ещё %d" % farm.size(), "act": func(): return _farm(g, lot)})
 		if opts.is_empty():
-			line = "Всё, что я умею, на твоей земле уже стоит. Лучше в Самарканде не найдёшь."
+			line = "Всё, что я умею, в твоей лавке уже стоит. Лучше в Самарканде не найдёшь."
 	var hurt := broken(lot)
 	if not hurt.is_empty():
 		opts.append({"t": "Починить сломанное: %d" % hurt.size(), "sub": words(fix_price(lot)), "act": func(): return _fix(g, lot)})
 	if g.net.there and not g.foreign:
-		opts.append({"t": "Участок на двоих с другом: %s" % ("да" if Y(g).shared else "нет"), "act": func():
+		opts.append({"t": "Лавка на двоих с другом: %s" % ("да" if Y(g).shared else "нет"), "act": func():
 			Y(g).shared = not Y(g).shared
 			return page(g, lot)})
 	if not g.Goals.Kin.of("usta")["met"] or g.Goals.Kin.ready(g, "usta"):
@@ -193,19 +278,11 @@ static func _row(g, lot: Dictionary, id: String) -> Dictionary:
 static func _farm(g, lot: Dictionary) -> Dictionary:
 	var opts := FARM.filter(func(id): return not has(lot, id)).map(func(id): return _row(g, lot, id))
 	opts.append({"t": "Назад", "act": func(): return page(g, lot)})
-	return {"line": "Земля под хозяйство входит в цену. Что ставим?", "opts": opts}
+	return {"line": "Комната входит в цену. Что ставим?", "opts": opts}
 
 
 # что это даёт и во что встанет: до денег
 static func _about(g, lot: Dictionary, id: String, said := "") -> Dictionary:
-	var ground := lacks(lot, id)
-	if not ground.is_empty():
-		return {"line": "%s\nТут чужая земля, кусков: %d. Сначала выкупи её, участок станет шире. Потом построим." % [LIST[id]["gives"], ground.size()], "opts": [
-			{"t": "Открыть землю", "sub": "%d монет" % (ground.size() * GROUND), "act": func():
-				if not buy_ground(g, lot, id):
-					return POOR
-				return _about(g, lot, id, "Земля твоя, межу передвинули.")},
-			{"t": "Назад", "act": func(): return page(g, lot)}]}
 	var all := int(LIST[id]["coins"]) + bill(LIST[id]["need"])
 	return {"line": "%s\n%s за %d мин. Нужно: %s." % [said if said != "" else LIST[id]["gives"], "Построим", mins(g, id), words(LIST[id]["need"])], "opts": [
 		{"t": "Заплатить за всё, материал купят сами", "sub": "%d монет" % all, "act": func():
@@ -217,20 +294,6 @@ static func _about(g, lot: Dictionary, id: String, said := "") -> Dictionary:
 				return POOR
 			return _want(g, lot)},
 		{"t": "Назад", "act": func(): return page(g, lot)}]}
-
-
-# каких кусков земли не хватает под постройку
-static func lacks(lot: Dictionary, id: String) -> Array:
-	return LIST[id]["land"].filter(func(q): return not q in Land.parts(lot))
-
-
-static func buy_ground(g, lot: Dictionary, id: String) -> bool:
-	var more := lacks(lot, id)
-	if more.is_empty() or not Y(g)._pay(g, more.size() * GROUND):
-		return false
-	for q in more:
-		Land.buy(g, lot, q)
-	return true
 
 
 # во сколько встанет материал, если его купят строители
@@ -414,45 +477,50 @@ static func tick(g, lot: Dictionary) -> void:
 
 # поставить постройку сразу. Что игрок когда-то построил на этом месте сам, возвращается на склад
 static func set_up(g, lot: Dictionary, id: String) -> void:
-	var own := int(lot.get("lvl", 0)) == 0
-	_ground(lot, id)
 	var dog := int(lot["dog"])
 	if LIST[id].has("lvl"):
-		if not own:
-			_clear(g, lot, FIRST if id in ["shop", "house"] else rect("house"), false)
-		for k in lot["blocks"].keys().filter(func(q): return lot["blocks"][q][0] == "sign"):
-			lot["blocks"].erase(k)
-	_clear(g, lot, rect(id), true)
-	for q in LIST[id]["more"]:
-		_clear(g, lot, Rect2i(q[1], q[2], 1, 1), true)
-	var o: Vector2i = LIST[id]["at"]
-	for q in B.kit_floor(id):
-		lot["floors"][Y(g).key(o + Vector2i(q[1], q[2]))] = q[0]
+		_clear(g, lot, Wing.shop(lot), false)
 	for q in cells(id):
-		if B.LIST[q[0]].get("one", false) and Y(g).has(lot, q[0]):
-			continue
-		lot["blocks"][Y(g).key(q[1])] = [q[0], int(B.LIST[q[0]]["hp"])]
+		_clear(g, lot, Rect2i(q[1], Vector2i.ONE), true)
+	lay(lot, id)
 	if dog > 0 and not Y(g).has(lot, "kennel"):
 		lot["dog"] = 0
 		g.pen.append({"kind": "dog", "owner": "", "hid": -1, "lv": dog, "own": true, "with": false})
+	if id == "orchard" and not g.Orchard.gift:
+		g.Orchard.gift = true
+		for q in ["olma", "orik", "gilos"]:
+			g.Orchard.add(q, "sap")
+
+
+# сами вещи на свои клетки, без игры: так же ставит и купленная лавка, и старое сохранение. "stall" — первый лоток
+static func lay(lot: Dictionary, id: String) -> void:
+	var Yd = load("res://yard.gd")
+	if id == "stall":
+		Yd.Market.set_up(lot)
+		return
+	_ground(lot, id)
 	if LIST[id].has("lvl"):
 		lot["lvl"] = int(LIST[id]["lvl"])
 		lot["stall"] = false
+		var r: Rect2i = LIST[id]["rug"]
+		for y in range(r.position.y, r.end.y):
+			for x in range(r.position.x, r.end.x):
+				lot["floors"][Yd.key(Vector2i(x, y))] = "rug"
 	elif not id in lot["adds"]:
 		lot["adds"].append(id)
-		if id == "orchard" and not g.Orchard.gift:
-			g.Orchard.gift = true
-			for q in ["olma", "orik", "gilos"]:
-				g.Orchard.add(q, "sap")
+	for q in cells(id):
+		if B.LIST[q[0]].get("one", false) and Yd.has(lot, q[0]):
+			continue
+		lot["blocks"][Yd.key(q[1])] = [q[0], int(B.LIST[q[0]]["hp"])]
 	lot["work"] = {}
 
 
-# земля под постройку: достаётся вместе с ней, как только началась работа
+# комната под постройку открывается, как только началась работа
 static func _ground(lot: Dictionary, id: String) -> void:
+	var room: String = LIST[id].get("room", LIST[id].get("in", ""))
 	var parts: Array = Land.parts(lot).duplicate()
-	for q in LIST[id]["land"]:
-		if not q in parts:
-			parts.append(q)
+	if room != "" and not room in parts:
+		parts.append(room)
 	lot["land"] = parts
 
 
@@ -503,7 +571,7 @@ static func people(g, lot: Dictionary) -> void:
 		var e = Strangers._man(g, LOOK, at.x / TS, at.y / TS, _stand, {"master_builder": true})
 		e.nm = MASTER
 		e.face = PI / 2.0
-		g.Shop.Crew.point(g, e, "Строитель: улучшить участок", func(gm): open(gm, Y(gm).here(gm)))
+		g.Shop.Crew.point(g, e, "Строитель: расширить лавку, открыть комнату", func(gm): open(gm, Y(gm).here(gm)))
 	crowd(g, lot)
 
 
@@ -519,10 +587,11 @@ static func crowd(g, lot: Dictionary) -> void:
 		return
 	var id: String = lot["work"]["id"]
 	var r := rect(id)
-	var at: Vector2 = Y(g).foot(g, Vector2i(r.get_center().x, r.end.y)) - Vector2(0, 40)
 	if LIST[id].has("lvl"):
-		var was: Rect2i = FIRST if id in ["shop", "house"] else rect("house")
-		at = Y(g).foot(g, Vector2i(was.position.x, was.end.y)) + Vector2(12, -40)
+		r = Wing.shop(lot)
+	elif not LIST[id].has("room"):
+		r = rect(LIST[id]["in"])
+	var at: Vector2 = Y(g).foot(g, Vector2i(r.get_center().x, r.end.y - 3)) - Vector2(0, 40)
 	Builders.add(g, {"at": at, "set": g.props.filter(func(p): return p.has("pile") and p.has("site"))})
 	for e in g.enemies:
 		if e.job.has("builder"):
@@ -542,34 +611,23 @@ static func _live(g, e, dt: float) -> void:
 		e.gone = true
 
 
-# где идёт стройка: закладка новой постройки или леса по бокам лавки. Зовётся из yard.rebuild
+# где идёт стройка: леса у верхней стены комнаты, колышки там, где встанут вещи, и кучи материала. Зовётся из yard.rebuild
 static func site(g, lot: Dictionary) -> void:
-	if work(lot).is_empty():
+	if not busy(lot):
 		return
 	var id: String = lot["work"]["id"]
 	var o: Vector2i = Y(g).org(g)
-	var on := busy(lot)
-	if LIST[id].has("lvl"):
-		if not on:
-			return
-		var was: Rect2i = FIRST if id in ["shop", "house"] else rect("house")
-		for x in [was.position.x - 1, was.end.x]:
-			for y in range(was.position.y, was.end.y):
-				_solid(g, lot, Vector2i(x, y), o, func(cv, p): _scaffold(g, cv, p["pos"], (y - was.position.y) % 2 == 0))
-	elif on:
-		var r := rect(id)
-		var all := {}
+	var r := Wing.shop(lot) if LIST[id].has("lvl") else rect(id)
+	if LIST[id].has("lvl") or LIST[id].has("room"):
+		for x in [r.position.x, r.end.x - 1]:
+			for y in 2:
+				var c := Vector2i(x, r.position.y + y)
+				if not Wing.clear(lot, c):
+					_solid(g, lot, c, o, func(cv, p): _scaffold(g, cv, p["pos"], y == 0))
+	else:
 		for q in cells(id):
-			all[q[1]] = q[0]
-		for y in range(r.position.y, r.end.y):
-			for x in range(r.position.x, r.end.x):
-				var c := Vector2i(x, y)
-				if x == r.position.x or x == r.end.x - 1 or y == r.position.y or y == r.end.y - 1:
-					var what: String = all.get(c, "")
-					_solid(g, lot, c, o, func(cv, p): _rising(g, cv, lot, p["pos"], what))
-	if not on:
-		return
-	var heaps := _heaps(id)
+			_solid(g, lot, q[1], o, func(cv, p): _rising(g, cv, p["pos"]))
+	var heaps := _heaps(lot, id)
 	var list: Array = LIST[id]["need"].keys()
 	for i in mini(2, heaps.size()):
 		var c: Vector2i = heaps[i]
@@ -584,11 +642,14 @@ static func site(g, lot: Dictionary) -> void:
 		g.props[-1]["res"] = "wood" if res == "wood" else "brick"
 
 
-static func _heaps(id: String) -> Array:
+static func _heaps(lot: Dictionary, id: String) -> Array:
 	if LIST[id].has("lvl"):
-		return [Vector2i(17, 13), Vector2i(8, 13)]
+		var s := Wing.shop(lot)
+		return [s.end - Vector2i(2, 2), Vector2i(s.position.x + 1, s.end.y - 2)]
 	var r := rect(id)
-	return [Vector2i(r.position.x - 1, r.end.y + 1), Vector2i(r.end.x, r.end.y + 1)]
+	if LIST[id].has("room"):
+		return [r.end - Vector2i(3, 2), Vector2i(r.position.x + 2, r.end.y - 2)]
+	return [Vector2i(0, 14), Vector2i(0, 5)]
 
 
 static func _solid(g, lot: Dictionary, c: Vector2i, o: Vector2i, draw: Callable) -> void:
@@ -604,21 +665,9 @@ static func done_part(g, lot: Dictionary) -> float:
 
 # ---------- вид ----------
 
-# стена растёт снизу, у огорода и поля по краю колышки с верёвкой
-static func _rising(g, c: CanvasItem, lot: Dictionary, at: Vector2, what: String) -> void:
-	if not busy(lot):
-		return
+# колышки с верёвкой: здесь встанет вещь
+static func _rising(_g, c: CanvasItem, at: Vector2) -> void:
 	at += Vector2(0, 2)
-	if what in RISE and what != "fence":
-		var u := done_part(g, lot)
-		var t := B.tex("window" if what == "window" else ("door:open" if what == "door" else "face:" + what))
-		var tall := maxf(0.16, u) * B.TALL
-		c.draw_rect(Rect2(at + Vector2(-24, -48), Vector2(48, 48)), Color("7a5a3c"))
-		if what == "door":
-			return
-		c.draw_texture_rect(B.tex("cap:" + (what if what != "window" else "clay_wall")), Rect2(at + Vector2(-24, -tall * B.K - 48.0), Vector2(48, 48)), false)
-		c.draw_texture_rect_region(t, Rect2(at + Vector2(-24, -tall * B.K), Vector2(48, tall * B.K)), Rect2(0, t.get_height() * (1.0 - tall / B.TALL), t.get_width(), t.get_height() * tall / B.TALL))
-		return
 	c.draw_rect(Rect2(at + Vector2(-3, -22), Vector2(6, 22)), Color("3a2418"))
 	c.draw_rect(Rect2(at + Vector2(-1.5, -20.5), Vector2(3, 19)), Color("a5703f"))
 	c.draw_line(at + Vector2(-24, -15), at + Vector2(24, -15), Color("d8c08a"), 1.5)
@@ -642,12 +691,11 @@ static func _scaffold(_g, c: CanvasItem, at: Vector2, plank: bool) -> void:
 
 # полоска над стройкой: сколько осталось
 static func draw_high(g, c: CanvasItem, lot: Dictionary) -> void:
-	Y(g).Market.draw_awning(g, c, lot)
 	if not busy(lot):
 		return
 	Builders.draw(g, c)
 	var id: String = lot["work"]["id"]
-	var r: Rect2i = rect(id) if not LIST[id].has("lvl") else (FIRST if id in ["shop", "house"] else rect("house"))
+	var r: Rect2i = rect(id) if not LIST[id].has("lvl") else Wing.shop(lot)
 	var at: Vector2 = Y(g).foot(g, Vector2i(r.position.x, r.position.y)) + Vector2(r.size.x * TS * 0.5 - 24.0, -48.0 - 118.0)
 	var t := "%s: %s" % [LIST[id]["name"], lasts(g, lot)]
 	var f := ThemeDB.fallback_font
@@ -666,7 +714,7 @@ static func line(g) -> String:
 		if not work(lot).is_empty():
 			var need: Dictionary = LIST[lot["work"]["id"]]["need"]
 			if left(lot).keys().all(func(r): return mine(g, r) >= int(left(lot)[r])):
-				return "Стройка: всё собрал, отдай строителю на участке"
+				return "Стройка: всё собрал, отдай строителю в лавке"
 			return "Стройка: " + ", ".join(need.keys().map(func(r): return "%s %d/%d" % [B.RES[r], mini(int(need[r]), int(lot["work"]["put"].get(r, 0)) + mine(g, r)), int(need[r])]))
 	return ""
 
@@ -683,6 +731,6 @@ static func sights(g) -> Array:
 	for lot in Y(g).own(g):
 		for d in g.houses.doors:
 			if d["id"] == lot["id"]:
-				out.append({"key": "lot:" + lot["id"], "cell": d["cell"], "name": "Твоя лавка", "what": "Стройка: ещё %s" % lasts(g, lot) if busy(lot) else ("Строитель ждёт материал" if not work(lot).is_empty() else "Участок и товар"), "at": d["at"]})
+				out.append({"key": "lot:" + lot["id"], "cell": d["cell"], "name": "Твоя лавка", "what": "Стройка: ещё %s" % lasts(g, lot) if busy(lot) else ("Строитель ждёт материал" if not work(lot).is_empty() else "Комнаты и товар"), "at": d["at"]})
 				break
 	return out

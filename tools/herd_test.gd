@@ -103,7 +103,7 @@ static func _all() -> void:
 		_ok("купил " + id, H.buy(g, id) is Dictionary)
 	_ok("заплатил", g.hero.coins + g.bank == coins + g.bank - H.KIND.values().reduce(func(a, q): return a + q["price"], 0), g.hero.coins)
 	_tick(300)
-	_ok("не вышли из загона", H.live.size() == 4 and H.live.values().all(func(a): return H._ok(g, lot, a["pos"]) and Rect2(g.Yard.foot(g, Vector2i(28, 0)), Vector2(432, 330)).grow(24).has_point(a["pos"])), H.live)
+	_ok("не вышли из загона", H.live.size() == 4 and H.live.values().all(func(a): return H._ok(g, lot, a["pos"]) and g.Yard.Wing.at(lot, Vector2i((a["pos"] / 48.0).floor()) - g.Yard.org(g)) == "byre"), H.live)
 	_night()
 	_ok("с утра готово", H.own.map(func(a): return a["ready"]) == [true, true, false, true], H.own)
 	# сохранение
