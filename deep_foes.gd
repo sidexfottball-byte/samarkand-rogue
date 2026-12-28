@@ -6,6 +6,8 @@ extends RefCounted
 # bat, beetle, ghoul, drummer, spider, ajina — см. depths.gd.
 # golem — кирпичный голем: см. golem.gd.
 # calf и dev — дэвы: сильные, но глуповатые. Разбегаются по прямой, врезаются в стену и стоят со звёздами.
+# Хозяин логова (grand, 29.12) злее того, что ходит по городу: дубина сериями и с обманкой, трещина по полу до вора,
+# прыжок туда, куда вор бежит. С половины жизни звереет: зовёт мышей и телёнка, прыгает и разбегается по два раза, с потолка сыплются камни.
 const TS := 48.0
 const Pix := preload("res://pix.gd")
 const Smear := preload("res://smear.gd")
@@ -46,9 +48,11 @@ static func make(g, kind: String, at: Vector2, floor_n: int):
 	e.alert = 1.0
 	Mob.warm(kind)
 	var more := floor_n / 3
-	e.hp = {"bones": 3 + more, "spark": 2 + more, "calf": 8 + 2 * more, "dev": mini(240, 70 + 24 * more), "marid": mini(240, 60 + 22 * more)}.get(kind, Depths.HP.get(kind, 1) + (more if kind != "bat" else 0))
+	e.hp = {"bones": 3 + more, "spark": 2 + more, "calf": 8 + 2 * more, "dev": mini(420, 130 + 40 * more), "marid": mini(240, 60 + 22 * more)}.get(kind, Depths.HP.get(kind, 1) + (more if kind != "bat" else 0))
 	e.job = {"kind": kind, "brain": think, "draw": draw, "low": low, "ward": ward, "end": end, "step": "walk", "t": randf() * 0.6, "full": e.hp, "lv": floor_n,
 		"big": kind in ["calf", "dev", "marid"], "boss": kind in ["dev", "marid"], "casts": 0, "dir": Vector2.RIGHT, "raised": false, "called": false, "hit": false, "side": 1.0 if randf() < 0.5 else -1.0}
+	if kind == "dev":
+		e.job["grand"] = true        # в городе он без этого: night.gd
 	if kind in ["calf", "dev"]:
 		e.job["fool"] = true         # глуп: см. fool.gd
 	if Depths.mine(kind):
@@ -106,6 +110,8 @@ static func _bite(g, e, from: Vector2) -> void:
 const HEAVY := ["lift", "dash", "leap", "land", "rise", "quake", "roll", "pounce"]
 static func harm(e) -> int:
 	var lv := int(e.job.get("lv", 1))
+	if e.job.get("grand", false) and e.job["step"] in ["leap", "land", "dash"]:
+		return 2
 	return 2 if lv >= 10 or lv >= 4 and e.job["step"] in HEAVY else 1
 
 
@@ -259,48 +265,80 @@ static func _marid(g, e, dt: float, to: Vector2) -> void:
 			_to(e, "walk")
 
 
+const CALLS := ["bat", "bat", "calf"]
+const HANG := 0.45                   # сколько дубина висит при обманке
+static func rage(e) -> bool: return e.job.get("grand", false) and e.hp * 2 < int(e.job["full"])
+
+
 static func _dev(g, e, dt: float, to: Vector2) -> void:
 	var j: Dictionary = e.job
 	var boss: bool = j["boss"]
+	var grand: bool = j.get("grand", false)
+	var mad := rage(e)
 	var reach := 125.0 * huge if boss else 84.0
 	j["hop"] = float(j.get("hop", 3.0)) - dt
+	if grand:
+		_watch(g, j, dt)
+		_quakes(g, j, dt)
+		if mad and j["step"] != "dizzy":
+			j["t"] += dt * 0.15          # всё чуть быстрее, кроме звёзд перед глазами
 	match j["step"]:
 		"crouch", "leap", "land": _leap(g, e, dt, to)
 		"walk":
-			_walk(g, e, to.normalized() * (74.0 if boss else 88.0) + Fool.shy(g, e), dt)
+			_walk(g, e, to.normalized() * ((140.0 if mad else 104.0) if grand else (74.0 if boss else 88.0)) + Fool.shy(g, e), dt)
 			if boss and not j["called"] and e.hp * 2 < int(j["full"]):
 				j["called"] = true
-				g._float("Вставайте, кости!", e.pos + Vector2(-80, -190), Color("ff9a6a"))
-				g.fx.roar(g, e.pos)
-				g._sfx("roar", e.pos, 0.0)
-				for k: int in [-1, 1]:
-					for r in g.deep.rooms:
-						if r["kind"] == "boss":
-							var at: Vector2 = e.pos + Vector2(k * 130, 40)
-							if g._blocked(at, 16.0) or g._prop_pen(at, 14.0) > 0.0 or not g.lvl.los(e.pos, at):
-								at = e.pos + Vector2(-k * 90, 40)      # с этой стороны стена
-							if g._blocked(at, 16.0) or g._prop_pen(at, 14.0) > 0.0 or not g.lvl.los(e.pos, at):
-								at = e.pos
-							r["foes"].append(make(g, "bones", at, j["lv"]))
+				_call(g, e)
 			# вблизи бьёт дубиной, но не два раза подряд
-			if j["t"] > 0.5 and to.length() < reach * 0.8 and not j.get("slammed", false):
+			if j["t"] > (0.3 if grand else 0.5) and to.length() < reach * 0.8 and not j.get("slammed", false):
+				j["slammed"] = true
+				if grand:
+					j["left"] = 3 if mad else 2
+					j["fake"] = randi_range(1, int(j["left"]) - 1) if mad or randf() < 0.4 else 0      # какой по счёту с конца обманный; первый всегда честный
+				_to(e, "lift")
+			elif grand and j["t"] > 0.6 and to.length() > 210.0 and to.length() < 620.0 and g.time > float(j.get("crack_at", 0.0)) and g._los(e.pos, g.hero.pos):
+				j["crack_at"] = g.time + (5.0 if mad else 7.0)
+				j["crack"] = true
+				j["left"] = 1
+				j["fake"] = 0
 				j["slammed"] = true
 				_to(e, "lift")
-			elif j["t"] > 1.0 and j["hop"] <= 0.0 and to.length() > 120.0 and to.length() < 560.0 and hop(g, e):
-				pass
-			elif j["t"] > 1.2:
+			elif j["t"] > (0.7 if grand else 1.0) and j["hop"] <= 0.0 and to.length() > 120.0 and to.length() < 560.0 and hop(g, e):
+				j["more"] = 1 if mad else 0
+			elif j["t"] > (0.9 if grand else 1.2):
 				j["slammed"] = false
 				j["dir"] = to.normalized()
+				j["more"] = 1 if mad else 0
 				_to(e, "aim")
 				g._sfx("dev_draw", e.pos)
 		"lift":
+			if grand and not j.get("crack", false):
+				if j["t"] < 0.45 and to.length() > 60.0:
+					e.pos = g._slide(e.pos, to.normalized() * 210.0 * dt, 13.0)      # тянется за вором, пока дубина вверху
+					e.face = to.angle()
+				if int(j.get("fake", 0)) > 0 and j["left"] == j["fake"] and j["t"] > 0.55:
+					j["held"] = float(j.get("held", 0.0)) + dt
+					j["t"] = 0.55
+					if j["held"] > HANG:
+						j["held"] = 0.0
+						j["fake"] = 0
+						j["t"] = 0.4
 			if j["t"] > 0.75:
 				g.shake = 0.5
 				g._sfx("slam", e.pos)
 				g.fx.slam(g, e.pos + Vector2.from_angle(e.face) * (52.0 if boss else 30.0), boss, 14 if boss else 7)
 				if to.length() < reach:
 					_bite(g, e, e.pos)
-				_to(e, "rest")
+				if j.get("crack", false):
+					j["crack"] = false
+					for a: float in ([-0.42, 0.0, 0.42] if mad else [0.0]):
+						_crack(g, e, to.angle() + a)
+				j["left"] = int(j.get("left", 1)) - 1
+				if grand and j["left"] > 0:
+					_to(e, "lift")
+					j["t"] = 0.26            # следующий замах короче
+				else:
+					_to(e, "rest")
 				j["aim"] = e.face
 		"aim":
 			# сначала целится за вором, потом направление уже не меняет
@@ -314,7 +352,7 @@ static func _dev(g, e, dt: float, to: Vector2) -> void:
 				g.fx.smear.trail(g, e, "dev_rush", 330.0 if boss else 210.0, j["dir"], 1.3, 60.0 if boss else 34.0)
 			var again: bool = not boss and int(j["lv"]) >= 4 and not j.get("again", false)
 			var was: Vector2 = e.pos
-			var way := 610.0 * dt
+			var way := (700.0 if grand else 610.0) * dt
 			e.pos = g._slide(e.pos, (j["dir"] as Vector2) * way, 13.0)
 			e.moving = true
 			if fmod(j["t"], 0.09) < dt:
@@ -323,6 +361,11 @@ static func _dev(g, e, dt: float, to: Vector2) -> void:
 				_bite(g, e, e.pos)
 			if (e.pos - was).dot(j["dir"]) < way * 0.72:
 				_crash(g, e)
+			elif grand and int(j.get("more", 0)) > 0 and j["t"] > 0.8:
+				j["more"] = 0                # разъярённый разворачивается и бежит ещё раз
+				j["dir"] = to.normalized()
+				_to(e, "aim")
+				g._sfx("dev_draw", e.pos)
 			elif j["t"] > (1.3 if not again else 0.75):
 				if again:
 					j["again"] = true            # с четвёртого яруса телёнок разворачивается и бежит ещё раз
@@ -332,13 +375,76 @@ static func _dev(g, e, dt: float, to: Vector2) -> void:
 					j["again"] = false
 					_to(e, "rest")
 		"dizzy":
-			if j["t"] > (2.6 if boss else 2.2):
+			if j["t"] > ((2.0 if mad else 2.6) if boss else 2.2):
 				_to(e, "walk")
 		_:
 			if j.get("slammed", false) and j["t"] < 0.5:
 				e.face = j.get("aim", e.face)      # дубина ещё на полу: головой не вертит
 			if j["t"] > 0.9:
 				_to(e, "walk")
+
+
+# куда вор бежит: прыгает не на него, а перед ним
+static func _watch(g, j: Dictionary, dt: float) -> void:
+	var was: Vector2 = j.get("saw", g.hero.pos)
+	j["saw"] = g.hero.pos
+	if was.distance_to(g.hero.pos) < 20.0:
+		j["runs"] = (j.get("runs", Vector2.ZERO) as Vector2).lerp((g.hero.pos - was) / maxf(dt, 0.001), minf(1.0, dt * 8.0))
+
+
+static func _mark(g, e) -> Vector2:
+	if e.job.get("grand", false):
+		var on: Vector2 = g.hero.pos + (e.job.get("runs", Vector2.ZERO) as Vector2).limit_length(260.0) * 0.55
+		if _spot(g, e, on):
+			return on
+	return g.hero.pos
+
+
+# трещина бежит от дубины к вору. Каждый кусок виден на полу заранее, рвутся по очереди
+static func _crack(g, e, a: float) -> void:
+	for k in 9:
+		var at: Vector2 = e.pos + Vector2.from_angle(a) * (110.0 + 74.0 * k)
+		if g._blocked(at, 6.0):
+			break
+		_quake(g, e.job, at, 0.07 * k)
+
+
+static func _quake(_g, j: Dictionary, at: Vector2, wait: float) -> void:
+	if not j.has("quakes"):
+		j["quakes"] = []
+	j["quakes"].append({"pos": at, "wait": wait})
+
+
+static func _quakes(g, j: Dictionary, dt: float) -> void:
+	var rest: Array = []
+	for q in j.get("quakes", []):
+		q["wait"] -= dt
+		if q["wait"] <= 0.0:
+			g.deep.blasts.append({"pos": q["pos"], "t": 0.2, "earth": true, "vel": Vector2(1, 0)})      # vel: другу по сети, что это земля, а не огонь
+		else:
+			rest.append(q)
+	j["quakes"] = rest
+
+
+# осталась половина: рёв, подмога и камни с потолка
+static func _call(g, e) -> void:
+	var j: Dictionary = e.job
+	g._float("Ну всё, разозлил! Ко мне!", e.pos + Vector2(-110, -190), Color("ff9a6a"))
+	g.fx.roar(g, e.pos)
+	g._sfx("roar", e.pos, 0.0)
+	g.shake = 0.8
+	for r in g.deep.rooms:
+		if r["kind"] == "boss":
+			for k in CALLS.size():
+				var at: Vector2 = e.pos + Vector2([-130, 130, 0][k], [40, 40, 130][k])
+				if g._blocked(at, 16.0) or g._prop_pen(at, 14.0) > 0.0 or not g.lvl.los(e.pos, at):
+					at = e.pos
+				r["foes"].append(make(g, CALLS[k], at, j["lv"]))
+	if j.get("grand", false):
+		for k in 7:
+			var at: Vector2 = g.hero.pos + Vector2.from_angle(randf() * TAU) * randf_range(0.0 if k == 0 else 80.0, 0.0 if k == 0 else 260.0)
+			if not g._blocked(at, 6.0):
+				_quake(g, j, at, 0.3 + 0.22 * k)
 
 
 # прыжок: присел, взмыл, рухнул. Куда упадёт, видно на полу: круг и тень. Пока присел — целится, потом место уже не меняет.
@@ -359,7 +465,7 @@ static func hop(g, e) -> bool:
 	if not _spot(g, e, g.hero.pos):
 		return false
 	e.job["slammed"] = false
-	e.job["to"] = g.hero.pos
+	e.job["to"] = _mark(g, e)
 	e.job["z"] = 0.0
 	_to(e, "crouch")
 	g._sfx("dev_draw", e.pos)
@@ -382,7 +488,7 @@ static func _leap(g, e, dt: float, to: Vector2) -> void:
 	match j["step"]:
 		"crouch":
 			if j["t"] < AIM and _spot(g, e, g.hero.pos):
-				j["to"] = g.hero.pos
+				j["to"] = _mark(g, e)
 				e.face = to.angle()
 			if fmod(j["t"], 0.07) < dt:
 				g.fx.crouch(g, e.pos)
@@ -398,7 +504,7 @@ static func _leap(g, e, dt: float, to: Vector2) -> void:
 			j["z"] = sin(u * PI) * (175.0 if boss else 130.0) if not j.has("drop") else (1.0 - u * u) * 520.0
 			if u >= 1.0:
 				j["z"] = 0.0
-				j["hop"] = 6.0 if boss else 7.5
+				j["hop"] = (4.0 if j.get("grand", false) else 6.0) if boss else 7.5
 				var quiet: bool = j.has("drop")
 				j.erase("drop")
 				if g._blocked(e.pos, 13.0):
@@ -408,8 +514,17 @@ static func _leap(g, e, dt: float, to: Vector2) -> void:
 				g.fx.land(g, e.pos, boss)
 				if not quiet and to.length() < wide(e):
 					_bite(g, e, e.pos)
+				if not quiet and rage(e):
+					for k in 7:                # пол вокруг места падения лопается: отбежать мало, надо выбрать, куда
+						var at: Vector2 = e.pos + Vector2.from_angle(to.angle() + TAU * (k + 0.5) / 7.0) * (wide(e) + 78.0)
+						if not g._blocked(at, 6.0):
+							_quake(g, j, at, 0.0)
 				Fool.tumble(g, e)        # допрыгался: прямо в яму
 		"land":
+			if int(j.get("more", 0)) > 0 and j["t"] > 0.5 and rage(e):
+				j["more"] = 0
+				if hop(g, e):
+					return
 			if j["t"] > WAIT:
 				_to(e, "walk")
 
@@ -458,10 +573,12 @@ static func _slips(g, e) -> bool:
 	if j["took"] < 3:
 		return false
 	j["took"] = 0
-	j["slip_at"] = g.time + 3.5
+	j["slip_at"] = g.time + (2.4 if j.get("grand", false) else 3.5)
 	if j["kind"] == "dev":
 		if not hop(g, e):
 			j["slammed"] = true
+			j["left"] = 1
+			j["fake"] = 0
 			_to(e, "lift")
 		return false
 	var away: Vector2 = (e.pos - g.hero.pos).normalized()
@@ -561,6 +678,8 @@ static func draw(g, e) -> void:
 	var at: Vector2 = e.pos + (Vector2(sin(g.time * 50.0) * 3.0, 0) if e.flash > 0.0 else Vector2.ZERO)
 	var left := cos(e.face) < 0.0
 	var tint := Color(1.7, 1.5, 1.5) if e.flash > 0.0 else Color.WHITE
+	if rage(e) and e.flash <= 0.0:
+		tint = Color(1.28 + 0.12 * sin(g.time * 9.0), 0.86, 0.8)      # налился кровью
 	var look := Vector2.from_angle(e.face)
 	if Depths.mine(j["kind"]):
 		Depths.draw(g, e, at, tint)

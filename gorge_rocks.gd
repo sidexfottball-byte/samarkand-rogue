@@ -54,6 +54,17 @@ static func build(stage: Node, hall: Rect2i, floor_tex: Texture2D) -> void:
 	fm.set_shader_parameter("pic", floor_tex)
 	fl.material_override = fm
 	stage.add_child(fl)
+	# камень вокруг зала: когда вор у стены, камера отъезжает за край, и там не должно быть пустоты
+	var skirt := MeshInstance3D.new()
+	var sm := PlaneMesh.new()
+	sm.size = Vector2(w, d) + Vector2(30, 30)
+	skirt.mesh = sm
+	skirt.position = fl.position + Vector3(0, -0.04, 0)
+	var dirt := StandardMaterial3D.new()
+	dirt.albedo_color = Color("4a2e38")
+	dirt.roughness = 1.0
+	skirt.material_override = dirt
+	stage.add_child(skirt)
 	var rock := _rock()
 	# четыре скалы лицом внутрь: снаружи их не видно, и камера за стеной не слепнет
 	_cliff(stage, o, Vector3(w, 0, 0), Vector3(0, 0, -1), rock, 1)
@@ -87,6 +98,16 @@ static func build(stage: Node, hall: Rect2i, floor_tex: Texture2D) -> void:
 
 
 # слоистый камень: крупные точки, рыжие и сизые пласты
+static var stone: StandardMaterial3D = null
+
+
+# скалы ближе этого тают точками: у стены камера стоит за ней, и камень закрывал бы бой
+static func melt(near: float) -> void:
+	if stone != null:
+		stone.distance_fade_min_distance = near
+		stone.distance_fade_max_distance = near + 2.5
+
+
 static func _rock() -> StandardMaterial3D:
 	if not _made.has("rock"):
 		var im := Image.create(64, 64, false, Image.FORMAT_RGB8)
@@ -108,6 +129,9 @@ static func _rock() -> StandardMaterial3D:
 	m.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST
 	m.roughness = 1.0
 	m.metallic_specular = 0.0
+	m.distance_fade_mode = BaseMaterial3D.DISTANCE_FADE_PIXEL_DITHER
+	stone = m
+	melt(1.5)
 	return m
 
 

@@ -529,7 +529,16 @@ func _sparks(g, dt: float) -> void:
 	fires = fires.filter(func(f): return f["t"] > 0.0)
 	for b in blasts:
 		b["t"] += dt
-		if b["t"] >= FUSE:
+		if b["t"] >= FUSE and b.get("earth", false):      # трещина дэва: шкура от неё не спасает
+			g.fx.slam(g, b["pos"], false, 5)
+			g._sfx("slam", b["pos"], -7.0)
+			if g.gorge.on:
+				g.gorge.ring(b["pos"], 1.4)
+				g.gorge.burst(Gorge.at3(b["pos"], 0.2), 7, Color("c98a5a"), 4.5)
+			g.shake = maxf(g.shake, 0.18)
+			if b["pos"].distance_to(h.pos) < 60.0 and not g._rolled_away() and h.inv_t <= 0.0 and not h.dead:
+				g._hurt_hero(1, b["pos"])
+		elif b["t"] >= FUSE:
 			g.fx.pillar_fire(g, b["pos"], true)
 			g._flash(b["pos"], 200.0, 0.8, 0.45, Color(0.5, 0.8, 1.0))
 			g._sfx("blast", b["pos"], 0.0)

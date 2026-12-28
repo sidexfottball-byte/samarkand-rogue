@@ -50,7 +50,9 @@ var was_atk := 0.0
 var strike_t := -1.0
 var turn := 0
 var was_step := ""
+var was_t := 0.0
 var punch := 0.0
+var near := 1.5                       # скалы ближе этого тают
 
 
 static func fits(g, r: Dictionary) -> bool:
@@ -220,6 +222,10 @@ func _events(g, dt: float) -> void:
 					ring(dev.pos, 125.0 * HUGE / TS * 1.1)
 					_dust(at3(dev.pos + Vector2.from_angle(dev.face) * 70.0), 22, 5.0)
 			"dizzy", "fall": _dust(at3(dev.pos), 30, 6.0)
+	elif step == "lift" and float(dev.job["t"]) < was_t - 0.2:      # дубина упала, и сразу новый замах
+		ring(dev.pos, 125.0 * HUGE / TS * 1.1)
+		_dust(at3(dev.pos + Vector2.from_angle(dev.face) * 70.0), 18, 5.0)
+	was_t = float(dev.job["t"])
 	if step == "dash" and fmod(dev.job["t"], 0.1) < dt:
 		_dust(at3(dev.pos), 6, 3.0)
 	was_step = step
@@ -244,6 +250,9 @@ func _camera(g, dt: float) -> void:
 	eye = eye.lerp(_want_eye(g, 5.3 + close * 1.3 - intro * 1.6), 1.0 - exp(-9.0 * dt))
 	look = look.lerp(at3(g.hero.pos, 2.35 + close * 0.7 + intro * 1.8) + dir3(fwd) * 6.0, 1.0 - exp(-8.0 * dt))
 	punch = maxf(0.0, punch - dt * 5.0)
+	var past := not Rect2(hall).grow(-0.3).has_point(Vector2(eye.x, eye.z))      # камера за стеной
+	near = lerpf(near, minf(eye.distance_to(at3(goal, 2.0)) + 1.5, 24.0) if past and goal != null else (7.0 if past else 1.5), 1.0 - exp(-7.0 * dt))
+	Rocks.melt(near)
 	var jolt: float = float(Opt.v["shake"]) * g.shake * 0.35
 	var off := Vector3(randf() - 0.5, randf() - 0.5, randf() - 0.5) * jolt
 	cam.look_at_from_position(eye + off, look + off, Vector3.UP)
@@ -280,6 +289,9 @@ func _seat(g) -> void:
 		if area.has_point(p["pos"]) and not lies(p) and not p.get("broken", false) and not p.get("gone", false) and not (p["taken"] and p.get("vanish", false)):
 			_put(cells[i], "prop", p, p["pos"], 0.0)
 			i += 1
+	for c in cells:
+		if c["what"] in ["foe", "prop", "pet"] and c["card"].position.distance_to(Vector3(eye.x, 0, eye.z)) < 3.6:
+			c["what"] = ""          # встал перед самой камерой: не загораживай
 	for c in cells:
 		c["pen"].visible = c["what"] != ""
 		c["card"].visible = c["what"] != ""
@@ -555,6 +567,10 @@ func _cell(g, r: Rect2, foot: Vector2, k: float, soft: bool) -> void:
 static func demo(g) -> void:
 	g.live = true
 	g.tutor.enabled = false
+	if g.town == null:                    # с заглавного экрана города ещё нет, а без него вниз не пускают
+		g.city_on = true
+		g.dest = "oldgrave"
+		g._new_run()
 	g.mode = "play"
 	g.scene = null
 	g.hero.max_hp = maxi(g.hero.max_hp, 6)

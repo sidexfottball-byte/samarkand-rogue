@@ -318,7 +318,7 @@ func on_spark(g, l) -> bool:
 	if at != floor_of(g) or at == 0:
 		return true
 	if kind == Spark.BLAST:
-		g.deep.blasts.append({"pos": pos, "t": t, "net": true})
+		g.deep.blasts.append({"pos": pos, "t": t, "net": true, "earth": vel.x > 0.5})
 	else:
 		g.deep.fires.append({"pos": pos, "vel": vel, "t": t, "net": true})
 		if kind == Spark.BLUE:
@@ -390,6 +390,9 @@ func arrive(g, kind: String, at: Vector2):
 
 func put(g, e, j: Dictionary, jump: bool) -> void:
 	var was: String = e.job["step"]
+	if was == "lift" and j.get("step", "") == "lift" and float(j.get("t", 0.0)) < float(e.job["t"]) - 0.25:
+		g._sfx("slam", e.pos)                 # дубина серией: упала и снова вверх
+		g.fx.slam(g, e.pos + Vector2.from_angle(e.face) * 40.0, e.job.get("boss", false), 9)
 	for k in BRIEF:
 		if not j.has(k):
 			e.job.erase(k)

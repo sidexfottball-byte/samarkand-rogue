@@ -111,7 +111,7 @@ static func run(game) -> String:
 	for kind in ["dev", "calf"]:
 		var stay := _jump(kind, Vector2.ZERO)
 		_ok(kind + "_steps", stay["steps"] == ["crouch", "leap", "land", "walk"], stay["steps"])
-		_ok(kind + "_hits", stay["hp"] == 4, stay["hp"])
+		_ok(kind + "_hits", stay["hp"] == (3 if kind == "dev" else 4), stay["hp"])      # хозяин логова сверху бьёт на два сердца
 		_ok(kind + "_air", stay["high"] > 100.0 and stay["safe"], stay)
 		_ok(kind + "_crater", fx.marks.any(func(m): return m["art"] == ("crater" if kind == "dev" else "crater_s")))
 		for d: Vector2 in [Vector2.LEFT, Vector2.DOWN]:

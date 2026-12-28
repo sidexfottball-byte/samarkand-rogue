@@ -360,7 +360,7 @@ func _rise(g) -> void:
 	dev.hp = 16
 	dev.face = PI / 2.0
 	dev.state = "patrol"
-	dev.job.merge({"brain": brain, "ward": ward, "end": beaten, "pitted": _gone_down, "fought": _tired, "full": 16, "called": true, "step": "rise", "t": 0.0,
+	dev.job.merge({"brain": brain, "ward": ward, "end": beaten, "pitted": _gone_down, "fought": _tired, "full": 16, "called": true, "grand": false, "step": "rise", "t": 0.0,
 		"mercy": g.difficulty != "shadow", "cool": 4.0, "bumps": 0, "fights": 0, "nap": 45.0, "deaf": 0.0}, true)
 	for k in 3:
 		var a := 0.6 + k * 1.1
