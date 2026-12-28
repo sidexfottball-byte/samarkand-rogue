@@ -6861,6 +6861,8 @@ func _draw_world() -> void:
 			if not (e.job.has("from_roof") and e.state == "chase") and (Bosses.F.is_empty() or not houses.on):      # толпа гильдии и люди босса и так тебя видят
 				_draw_cone(e)
 	Sight.paint(c)
+	if not Stage.on.is_empty():
+		Stage.draw_low(self, c)
 	# с тутовника видны маршруты обходов стражи
 	if _in_cover() and hero.hide["kind"] == "tree":
 		for e: Enemy in enemies:

@@ -228,10 +228,10 @@ TILT = {"cling": .42}                                                          #
 FRAMES.update({"kneel": 8, "fade": 12, "tight": 12, "teeter": 8})                                       # по канату: идёт, раскинув руки, и ловит равновесие
 FRAMES.update({"sit": 8, "balance": 12, "fly": 8, "pour": 8, "look": 4, "wallrun_l": 12, "wallrun_r": 12})      # дервиш, канатоходец, змей, водонос, зевака
 ARCHER = ("drawbow", (13, [S0, K(.3, (3, 11, -1), (-3, 11, -1), -.3, .05, 0, -2, (4, 0), (-4, 0)), K(.6, (4, 13, 0), (-7, 1, -1), .8, .0, 0, -2.5, (5, 0), (-5, 0)), K(.75, (4, 13, 0), (-9, -2, -1), .8, .0, 0, -2.5, (5, 0), (-5, 0)), S1]))      # лучник стражи тянет по-прежнему (people.py)
-EXTRA = HUSH + ("lug", "flinch", "quake", "sink", "gather", "helped", "offer", "toss_up", "lend", "yoke", "topple", "ankle", "beg", "halt", "wail", "scrape", "aim_up", "rip", "banish", "tray", "tray_hold", "toast", "plead", "bared", "smirk", "rise", "cradled", "lapse", "cradle", "mourn", "note", "crumple", "trudge", "unload", "weep", "sniff", "laugh", "gloat", "veil", "hauled", "hush_held", "hush_limp", "stroll", "sit", "balance", "fly", "pour", "look") + tuple(RIDE) + tuple(ACRO) + tuple(BLOWS)                    # вору и страже не нужны
+EXTRA = HUSH + ("lug", "flinch", "quake", "sink", "gather", "helped", "offer", "toss_up", "weigh", "spy", "gasp", "hop", "heft", "lend", "yoke", "topple", "ankle", "beg", "halt", "wail", "scrape", "aim_up", "rip", "banish", "tray", "tray_hold", "toast", "plead", "bared", "smirk", "rise", "cradled", "lapse", "cradle", "mourn", "note", "crumple", "trudge", "unload", "weep", "sniff", "laugh", "gloat", "veil", "hauled", "hush_held", "hush_limp", "stroll", "sit", "balance", "fly", "pour", "look") + tuple(RIDE) + tuple(ACRO) + tuple(BLOWS)                    # вору и страже не нужны
 
 # Сценки (stage.gd): Али с мешком плачет, меняла хохочет и гладит гирю, вор натягивает платок. Мешок и гирю рисует people.py по полям sack и weight.
-DRAMA = {"trudge": 24, "unload": 12, "weep": 24, "sniff": 24, "laugh": 20, "gloat": 24, "veil": 12, "lug": 24, "flinch": 12, "quake": 24, "sink": 12, "gather": 24, "helped": 14, "offer": 14, "toss_up": 24, "lend": 14, "yoke": 24, "topple": 14, "ankle": 24, "beg": 24, "halt": 14, "wail": 24, "scrape": 24, "aim_up": 14, "rip": 14, "banish": 14, "tray": 24, "tray_hold": 24, "toast": 24, "plead": 24, "bared": 14, "smirk": 24, "rise": 24, "cradled": 24, "lapse": 14, "cradle": 24, "mourn": 24, "note": 24, "crumple": 14}
+DRAMA = {"trudge": 24, "unload": 12, "weep": 24, "sniff": 24, "laugh": 20, "gloat": 24, "weigh": 24, "spy": 24, "gasp": 14, "hop": 14, "heft": 24, "veil": 12, "lug": 24, "flinch": 12, "quake": 24, "sink": 12, "gather": 24, "helped": 14, "offer": 14, "toss_up": 24, "lend": 14, "yoke": 24, "topple": 14, "ankle": 24, "beg": 24, "halt": 14, "wail": 24, "scrape": 24, "aim_up": 14, "rip": 14, "banish": 14, "tray": 24, "tray_hold": 24, "toast": 24, "plead": 24, "bared": 14, "smirk": 24, "rise": 24, "cradled": 24, "lapse": 14, "cradle": 24, "mourn": 24, "note": 24, "crumple": 14}
 FRAMES.update(DRAMA)
 BACK, FLOOR = (3.0, -8.4, 22.0, 0.0), (11.5, 4.0, 5.2, 1.0)      # мешок на спине и на земле: вправо, вперёд, вверх от земли, осел ли
 
@@ -259,6 +259,20 @@ def drama(p, name, f):
         h = abs(sin(2.5 * a)); 
         p.update(pz=-.6 + 1.5 * h, lean=-.16 - .07 * h, nod=-.16 - .16 * h, roll=.05 * s, twist=.06 * s, drift=.9 * h, sway=.7 * h, blink=True, gape=1 + (h > .45),
             hand_r=(4.4, 8.6, -7.2 + 1.2 * h), hand_l=(-6.0, 9.6, -4.4 + 1.0 * h), weight=True, foot_r=(4.8, 1.0, 0, 0), foot_l=(-4.8, -.4, 0, 0))
+    if name == "weigh":                       # торгуется: левая на чаше весов, правая ходит туда-сюда, рот не закрывается
+        k = .5 + .5 * sin(2 * a); p.update(pz=-.8 + .4 * s, lean=.12 + .04 * s, nod=.08 + .05 * sin(2 * a), twist=.10 * s, look=.10 * s, drift=.3 * s, sway=.4 * s, gape=1 if f % 6 < 3 else 0, blink=f in (15, 16),
+            hand_r=(7.4 + 1.6 * s, 9.6 + 1.6 * k, -3.0 + 4.0 * k), hand_l=(-5.6, 12.0, -5.6 + .6 * c), foot_r=(4.8, 1.4, 0, 0), foot_l=(-4.8, -.6, 0, 0))
+    if name == "spy":                         # ладонь козырьком, голова ходит слева направо
+        k = ease(t / .18) * (1 - ease((t - .86) / .14)); p.update(pz=-.8 + .5 * k, lean=.05 + .13 * k, nod=.02, look=.55 * k * sin(2 * pi * (t - .18) / .68) if .18 < t < .86 else 0.0, twist=.10 * k * s, drift=.4 * k, sway=.3 * s,
+            hand_r=tuple(mix(x, y, k) for x, y in zip(R0, (5.0, 9.6, 12.4))), hand_l=tuple(mix(x, y, k) for x, y in zip(L0, (-8.4, 4.0, -7.0))), foot_r=(4.8, 1.0 + 1.6 * k, 0, 0), foot_l=(-4.8, -.6, 0, 0))
+    if name == "gasp":                        # отшатнулся и схватился за щёки
+        k = ease(t / .35); u = sin(pi * min(1, t * 1.7)); p.update(pz=-.8 + 1.6 * u - 1.2 * k, lean=-.10 * k - .14 * u, nod=-.06 * k, drift=-1.2 * u, sway=-1.0 * u, gape=2 if t > .2 else 0, foot_r=(4.8, 1.0 - 2.4 * k, 0, 0), foot_l=(-4.8, -.6 - 3.4 * k, 0, 0),
+            hand_r=tuple(mix(x, y, k) for x, y in zip(R0, (6.8, 8.2, 6.6))), hand_l=tuple(mix(x, y, k) for x, y in zip(L0, (-6.8, 8.2, 6.6))))
+    if name == "hop":                         # прыгает от радости, руки вверх
+        q = f / n; k = max(0.0, sin(pi * (q - .25) / .5)) if .25 < q < .75 else 0.0; d = max(0.0, cos(2 * pi * q)); p.update(pz=6.4 * k - 3.0 * d, lean=.04 + .16 * d, nod=-.14 * k, drift=-1.4 * k + .8 * d, flow=.7 * k, sway=.5 * s, gape=1, blink=k > .6,
+            foot_r=(4.4, 1.0 - 2.0 * k, 6.0 * k, .5 * k), foot_l=(-4.4, -.6 - 3.0 * k, 5.4 * k, .7 * k), hand_r=(mix(10.0, 9.0, k), 3.6, mix(-3.0, 13.0, k)), hand_l=(mix(-10.0, -9.0, k), 3.6, mix(-3.0, 13.0, k)))
+    if name == "heft":                        # держит тяжёлую гирю двумя руками, протягивает
+        p.update(pz=-1.8 + .3 * s, lean=.02 + .02 * s, nod=.04, look=.06 * s, sway=.3 * s, drift=.2 * s, weight=True, blink=f in (12, 13), hand_r=(2.6, 11.2, -4.4 + .3 * s), hand_l=(-2.6, 11.2, -4.4 + .3 * s))
     if name == "gloat":                       # гирю держит на ладони и гладит, как кошку
         p.update(pz=-.8 + .4 * s, lean=.06 + .02 * s, nod=.16 + .03 * s, look=.14, twist=.05 * s, drift=.2 * s, sway=.3 * s, smirk=True, blink=f in (15, 16, 17),
             hand_l=(-4.6, 10.2, -4.2 + .3 * s), hand_r=(-1.6 + 3.4 * c, 11.0 + .6 * s, 2.2 + 1.6 * s), weight=True, foot_r=(4.6, 1.0, 0, 0), foot_l=(-4.6, -.4, 0, 0))

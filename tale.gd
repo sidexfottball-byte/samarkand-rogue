@@ -13,6 +13,7 @@ const Pix := preload("res://pix.gd")
 const QUARTERS := ["bazaar", "slums", "registan", "observatory", "palace"]
 const YARD := Rect2(22.0, 16.6, 20.0, 11.4)      # двор дворца, плитки места
 const DOOR := Vector2(30.0, 4.5)                 # железная дверь в тронном зале
+const QUEST := {"bazaar": "weight"}      # задание сразу за сценкой квартала
 const CALM := 3.4                                # столько вор уже в квартале: название места прочитано
 const NOON := 200.0
 
@@ -61,6 +62,9 @@ static func after(g) -> void:
 		g.town.ready_now(g)
 	_hold(g)
 	match q["id"]:
+		"bazaar":
+			g._save()
+			play(g, QUEST[q["id"]], q["back"])
 		"nigora":
 			g.story["beast"] = true
 			_gate(g)
@@ -106,7 +110,8 @@ static func tick(g, dt: float) -> void:
 	var id: String = g.lvl.key
 	if id == "palace" and g.story.get("beast", false):
 		_gate(g)
-	if not id in QUARTERS or seen(g, id) or Bosses.beaten.has(id) or g.story.get("beast", false) or not Road.open(g, id):
+	var what := id if not seen(g, id) else String(QUEST.get(id, id))      # задание бросил на полпути: начнётся снова
+	if not id in QUARTERS or seen(g, what) or Bosses.beaten.has(id) or g.story.get("beast", false) or not Road.open(g, id):
 		return
 	if _cell != id:
 		_cell = id
@@ -116,7 +121,7 @@ static func tick(g, dt: float) -> void:
 	_t += dt
 	if _t > CALM and _quiet(g):
 		_cell = ""
-		play(g, id, g.hero.pos)
+		play(g, what, g.hero.pos)
 
 
 # ---------- дворец ----------

@@ -40,6 +40,7 @@ KIT["bather"] = dict(cloth="bare", long=17); KIT["bather2"] = dict(cloth="bare",
 # люди сценок (stage.gd): Али в заштопанной безрукавке и с мешком, меняла с фальшивой гирей
 STYLES["ali"] = dict(STYLES["boy"], robe=rgb("4f8a8c"), trim=rgb("d8c49a"), sash=rgb("a8643a"), hatc=rgb("5a3a5e"), pants=rgb("7a6248"), boots=rgb("6a4628")); KIT["ali"] = dict(KIT["boy"], cloth="mended")
 STYLES["abdulla"] = STYLES["changer"]; KIT["abdulla"] = KIT["changer"]
+STYLES["prikaz"] = dict(STYLES["citizen2"], robe=rgb("5a3a6e"), trim=rgb("e0a83c"), sash=rgb("e0a83c"), hatc=rgb("8f2436"), pants=rgb("3a3448"), boots=rgb("4a3024")); KIT["prikaz"] = dict(cloth="plain", long=19, stout=1, mood=2, beard=2, collar=True, purse=True)      # приказчик Абдулла-бая
 STYLES["suvchi"] = dict(STYLES["elder"], robe=rgb("5c86a4"), trim=rgb("d9ccaa"), sash=rgb("8a5a2e"), hatc=rgb("e2d8c0"), hatc2=rgb("b8a888"), gem=rgb("a8643a")); KIT["suvchi"] = dict(KIT["elder"], cloth="mended", long=23, stoop=.13)      # старый водонос
 # какие движения кому снимать
 FOLK = "breathe stride dash hurt die alert steal doze sip point beckon play slash stab eat".split()
@@ -51,12 +52,12 @@ moves.ACTS[moves.ARCHER[0]] = moves.ARCHER[1]
 MOVES = {w: FOLK for w in KIT} | {w: FIGHT for w in ("captain", "shield", "watch", "bandit")} | {"archer": FIGHT + ["drawbow"], "dervish": FOLK + ["sit"], "saqqo": FOLK + ["pour"], "dorboz": FOLK + ["balance"], "boy": FOLK + ["fly", "look"], "girl": FOLK + ["fly", "look"], "citizen2": FOLK + "prowl crouch pick search warm yawn".split(),
     "guard": None}                    # форму стражника надевает вор: ей нужны все движения
 MOVES["bather"] = MOVES["bather2"] = ["breathe", "sip"]; MOVES["shirt"] = ["breathe", "die", "hauled"]; MOVES["father"] = ["breathe", "kneel", "fade"]
-MOVES["ali"] = ["breathe", "trudge", "unload", "weep", "sniff"]; MOVES["abdulla"] = ["laugh", "gloat"]; MOVES["suvchi"] = ["breathe", "stride", "lug", "flinch", "quake", "sink", "gather", "helped", "offer"]; MOVES["bandit"] = MOVES["bandit"] + ["laugh", "toss_up"]
+MOVES["ali"] = ["breathe", "stride", "trudge", "unload", "weep", "sniff", "hop", "heft"]; MOVES["abdulla"] = ["laugh", "gloat", "breathe", "stride", "dash", "weigh", "spy", "gasp"]; MOVES["suvchi"] = ["breathe", "stride", "lug", "flinch", "quake", "sink", "gather", "helped", "offer"]; MOVES["bandit"] = MOVES["bandit"] + ["laugh", "toss_up"]
 STYLES["bahrom"] = STYLES["dorboz"]; KIT["bahrom"] = KIT["dorboz"]
 STYLES["shogird"] = dict(STYLES["boy"], robe=rgb("35508a"), trim=rgb("d8c06a"), sash=rgb("b8862e"), hatc=rgb("2a3a6a"), pants=rgb("8a8a9a"), boots=rgb("4a3a34")); KIT["shogird"] = dict(KIT["boy"], cloth="plain", long=18)      # ученик звездочёта
 STYLES["yulduzchi"] = dict(STYLES["elder"], robe=rgb("2c2f6a"), trim=rgb("d8b04a"), sash=rgb("7a4a9a"), hatc=rgb("3a3f82"), hatc2=rgb("d8b04a"), gem=rgb("6ad0e0")); KIT["yulduzchi"] = dict(KIT["elder"], cloth="brocade", stoop=.04)
 STYLES["nigora"] = dict(STYLES["trader_w"], robe=rgb("6a3f8a"), trim=rgb("e79ab0"), sash=rgb("c9a24a")); KIT["nigora"] = dict(KIT["trader_w"], stout=-1, iris="6a4326")
-MOVES["bahrom"] = ["breathe", "stride", "balance", "teeter", "topple", "ankle", "beg", "helped", "offer"]; MOVES["guard"] = None; MOVES["shogird"] = ["breathe", "stride", "dash", "wail", "scrape", "helped", "aim_up"]; MOVES["yulduzchi"] = ["breathe", "stride", "rip", "banish"]
+MOVES["prikaz"] = ["breathe", "stride", "dash", "alert", "spy", "yawn"]; MOVES["bahrom"] = ["breathe", "stride", "balance", "teeter", "topple", "ankle", "beg", "helped", "offer"]; MOVES["guard"] = None; MOVES["shogird"] = ["breathe", "stride", "dash", "wail", "scrape", "helped", "aim_up"]; MOVES["yulduzchi"] = ["breathe", "stride", "rip", "banish"]
 MOVES["emir"] = MOVES["emir"] + ["toast"]; MOVES["citizen2"] = MOVES["citizen2"] + ["tray"]; MOVES["nigora"] = ["breathe", "stride", "plead", "bared", "point", "smirk", "rise"]; MOVES["father"] = MOVES["father"] + ["cradled", "lapse"]
 SCARF["nigora"] = (rgb("e79ab0"), rgb("fbe4e4"), rgb("c0508a"), rgb("8a3a6a"))
 for w in GAZERS: MOVES[w] = MOVES[w] + ["look"]
@@ -223,7 +224,7 @@ def build(p, who):
     if p.get("bruise"):
         for h in ("hand_r", "hand_l"): m.ball(at(p[h][0] * 1.02, p[h][1] - 2.6, 10 + p[h][2] + 1.6), (2.3, 1.9, 1.7), rgb("7a3c86"), GEAR, n=6)
     if "purse" in p: c = grip + v3(0, 0, 2.6 + p["purse"]); m.ball(c, (3.0, 2.8, 3.0), rgb("d89a3a"), GEAR, n=8); m.ball(c + v3(0, 0, 3.2), (1.6, 1.6, 1.0), rgb("8a2f28"), GEAR, n=6)
-    if p.get("weight") and who == "abdulla": iron_weight(m, at(p["hand_l"][0], p["hand_l"][1] + .6, 11.6 + p["hand_l"][2]))
+    if p.get("weight") and who in ("abdulla", "ali"): iron_weight(m, at(p["hand_l"][0] if who == "abdulla" else 0, p["hand_l"][1] + .6, 11.6 + p["hand_l"][2]))
     # --- голова
     neck = at(0, 0.3, 11.6); Rk = rz(p["look"]) @ rx(p["nod"]) @ rx(p["lean"] * 0.35)
     head = neck + rx(p["lean"] * 0.7) @ v3(0, -0.8, 11.0); jaw = 1.03 if stout > 0 else (.96 if woman else 1.0)

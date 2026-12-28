@@ -30,6 +30,7 @@ const LOOK := {
 	"ali": {"skin": Color("e6b288"), "hair": Color("2a1a12"), "eye": Color("6a4326"), "robe": Color("4f8a8c"), "trim": Color("d8c49a"), "cloth": "vest", "hat": "doppi", "cap": Color("5a3a5e"), "gem": IVORY, "young": true, "field": Color("3a4a6a")},
 	"suvchi": {"like": "elder", "skin": Color("c48a5c"), "eye": Color("5a4a3a"), "robe": Color("5c86a4"), "trim": Color("d9ccaa"), "cloth": "quilt", "cap": Color("e2d8c0"), "gem": Color("e2d8c0"), "field": Color("5a3426")},
 	"bandit": {"skin": Color("c08a62"), "hair": Color("1a1210"), "eye": Color("5a3a22"), "robe": Color("5a4636"), "trim": Color("8a6a3a"), "cloth": "leather", "hat": "turban", "cap": Color("5f5a4c"), "gem": Color("8a6a3a"), "beard": "mustache", "stern": true, "scarf": Color("7a2a24"), "field": Color("3a2a2a")},
+	"xaridor": {"like": "citizen_w", "eye": Color("6a4326"), "cap": Color("35639f"), "trim": Color("f2e4bc")},
 	"bahrom": {"like": "citizen2", "skin": Color("c98f62"), "robe": Color("d04434"), "trim": Color("f2c230"), "cloth": "stripe", "cap": Color("2a8a8a"), "field": Color("2f4a7a")},
 	"shogird": {"like": "ali", "skin": Color("e2b088"), "eye": Color("4a6fa0"), "robe": Color("35508a"), "trim": Color("d8c06a"), "cap": Color("2a3a6a"), "gem": Color("e8eef8"), "field": Color("3a2a5a")},
 	"yulduzchi": {"like": "elder", "hair": Color("ece8de"), "eye": Color("b8862e"), "robe": Color("2c2f6a"), "trim": Color("d8b04a"), "cloth": "brocade", "cap": Color("3a3f82"), "gem": Color("6ad0e0"), "stern": true, "field": Color("1f3a4a")},

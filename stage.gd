@@ -7,6 +7,8 @@ const TS := 48.0
 const Pix := preload("res://pix.gd")
 const Portrait := preload("res://portrait.gd")
 const Art := preload("res://stage_art.gd")
+const Weight := preload("res://weight.gd")
+const QUESTS := {"weight": Weight}      # задания внутри сценки: шаг play отдаёт вора игроку, пока задание не сделано
 const NEAR := 2.0
 const CLOSE := 8.0 / 3.0
 const WIDE := 4.0 / 3.0
@@ -60,6 +62,64 @@ const PLAYS := {
 			["face", "hero", 0.15], ["wait", 0.9],
 			["go", "hero", Vector2(33.0, 30.2), 120.0], ["wait", 1.2],
 			["end"],
+		],
+	},
+	"weight": {
+		"cell": "bazaar",
+		"cast": {
+			"abdulla": ["abdulla", Vector2(35.45, 27.95), PI / 2, "weigh", 11.0],
+			"hero": ["", Vector2(28.9, 30.9), 0.0, "breathe", 5.0],
+			"ali": ["ali", Vector2(30.05, 30.8), 3.0, "breathe", 5.0],
+			"c1": ["citizen2", Vector2(34.55, 29.45), -1.1, "breathe", 5.0],
+			"c2": ["citizen_w", Vector2(36.4, 29.5), -2.1, "breathe", 4.6],
+			"w1": ["citizen", Vector2(28.95, 32.65), -0.4, "breathe", 5.0],
+			"w2": ["citizen_w", Vector2(30.6, 32.3), -2.6, "breathe", 5.3],
+			"w3": ["elder", Vector2(29.8, 33.25), -1.2, "breathe", 4.4],
+			"w4": ["trader_w", Vector2(31.4, 32.9), -2.8, "breathe", 5.1],
+			"b1": ["citizen", Vector2(39.5, 30.9), -1.6, "breathe", 4.7],
+			"b2": ["elder", Vector2(40.4, 30.75), -2.0, "breathe", 4.2],
+			"b3": ["citizen_w", Vector2(40.6, 30.0), 2.9, "breathe", 5.0],
+			"p1": ["prikaz", Vector2(33.4, 28.75), 1.3, "breathe", 5.0],
+			"p2": ["prikaz", Vector2(41.8, 24.95), 2.9, "breathe", 5.0],
+		},
+		"clear": Rect2(21.0, 22.0, 26.0, 13.0),
+		"props": {"table": Vector2(35.45, 28.52), "sack": Vector2(34.3, 29.02), "stool": Weight.STOOL, "box0": Weight.BOXES[0], "box1": Weight.BOXES[1], "box2": Weight.BOXES[2], "box3": Weight.BOXES[3]},
+		"script": [
+			["cam", Vector2(29.5, 30.3), CLOSE, 0.0], ["wait", 0.9],
+			["act", "ali", "heft", 8.0], ["wait", 0.8],
+			["say", "ali", "Это дедова гиря. Она честная!", "calm"],
+			["say", "hero", "Дай сюда. Я подменю её у менялы.", "sly"],
+			["act", "hero", "lend", 9.0, true], ["wait", 0.55], ["act", "ali", "breathe", 5.0], ["wait", 0.9], ["act", "hero", "breathe", 5.0],
+			["face", "hero", -0.35], ["cam", Vector2(36.4, 27.6), NEAR, 2.0], ["wait", 3.2],
+			["cam", Vector2(32.0, 29.6), WIDE, 1.2], ["wait", 1.2],
+			["play"],
+			["dark"], ["wait", 0.5],
+			["hide", "p1"], ["hide", "p2"], ["set", "tip", 0.0, 0.0],
+			["place", "hero", Vector2(32.7, 30.0), -0.5], ["act", "hero", "breathe", 5.0], ["place", "w1", Vector2(31.5, 29.7), -0.4], ["place", "w2", Vector2(32.1, 30.7), -0.9], ["place", "w3", Vector2(31.0, 30.6), -0.5], ["place", "w4", Vector2(30.5, 29.9), -0.4],
+			["place", "ali", Vector2(31.9, 28.9), 0.0], ["act", "ali", "trudge", 0.0],
+			["place", "abdulla", Vector2(35.45, 27.95), 1.57], ["act", "abdulla", "weigh", 11.0],
+			["place", "c1", Vector2(37.0, 28.95), 2.9], ["place", "c2", Vector2(36.2, 29.6), -2.1],
+			["cam", Vector2(33.8, 28.9), NEAR, 0.0], ["wait", 0.5],
+			["go", "ali", Vector2(34.0, 28.95), 36.0], ["until", "ali"], ["face", "ali", -0.5], ["act", "ali", "unload", 13.0, true], ["wait", 1.0],
+			["say", "ali", "Взвесьте мой мешок ещё раз, дяденька.", "calm"],
+			["cam", Vector2(35.3, 27.7), CLOSE, 1.2], ["act", "abdulla", "laugh", 17.0], ["haha", "abdulla", 4], ["wait", 1.1],
+			["say", "abdulla", "Хоть сто раз, малыш! Весы не врут!", "glad"],
+			["act", "abdulla", "weigh", 11.0], ["wait", 0.8],
+			["set", "tip", 1.0, 0.7], ["wait", 0.75], ["thud", "table"], ["wait", 0.25],
+			["act", "abdulla", "gasp", 13.0, true], ["wait", 1.2],
+			["cam", Vector2(36.2, 28.2), NEAR, 1.2], ["face", "c1", -2.7], ["wait", 0.6],
+			["say", "c1", "Глядите! В мешке и половины нет!", "angry"],
+			["say", "c2", "Он нас всех обманывал!", "angry"],
+			["go", "w1", Vector2(32.6, 29.2), 90.0], ["go", "w2", Vector2(33.4, 30.2), 80.0], ["go", "w3", Vector2(32.2, 30.1), 80.0], ["go", "w4", Vector2(31.7, 29.5), 80.0], ["wait", 0.7],
+			["cry", "w1", "Обманщик!"], ["wait", 0.45], ["cry", "w3", "Стыд какой!"], ["wait", 0.45], ["cry", "c2", "Верни деньги!"], ["wait", 0.7],
+			["act", "abdulla", "breathe", 8.0],
+			["say", "abdulla", "Это… это не моя гиря!", "fear"],
+			["go", "abdulla", Vector2(37.7, 26.9), 118.0], ["wait", 0.35], ["cam", Vector2(38.6, 27.4), NEAR, 1.1], ["until", "abdulla"], ["glint", "abdulla"], ["cry", "abdulla", "Дзынь"], ["go", "abdulla", Vector2(46.5, 28.6), 128.0], ["wait", 1.9],
+			["cam", Vector2(33.9, 28.5), CLOSE, 1.6], ["step", "hero", Vector2(33.2, 29.5), 60.0], ["go", "w1", Vector2(30.4, 30.3), 60.0], ["go", "w4", Vector2(29.6, 30.6), 60.0], ["go", "w3", Vector2(30.6, 31.4), 60.0], ["go", "w2", Vector2(36.9, 31.0), 60.0], ["face", "ali", 2.7], ["act", "ali", "hop", 15.0], ["wait", 1.7],
+			["say", "ali", "Весы сказали правду! Спасибо!", "glad"],
+			["face", "hero", 0.0], ["wait", 0.5],
+			["say", "hero", "А на поясе у него ключ. Значит, есть что прятать.", "sly"],
+			["wait", 0.3], ["end"],
 		],
 	},
 	"slums": {
@@ -333,8 +393,8 @@ const PLAYS := {
 const ROPE := 102.0      # высота каната над мостовой Регистана
 # с ношей ходят особым шагом: [точек пути на кадр, чем стоит, на каком кадре замер]
 const LOAD := {"trudge": [31.0 / 24.0, "unload", 0], "lug": [33.0 / 24.0, "lug", 6], "yoke": [43.0 / 24.0, "yoke", 6], "balance": [5.5, "balance", 0], "tight": [5.5, "tight", 0], "tray": [38.0 / 24.0, "tray_hold", 0]}
-const FACES := {"ali": "ali", "abdulla": "changer", "old": "suvchi", "b1": "bandit", "bahrom": "bahrom", "g1": "guard", "star": "yulduzchi", "boy": "shogird", "emir": "emir", "nigora": "maid", "father": "father"}
-const NAMES := {"ali": "Али", "abdulla": "Меняла Абдулла-бай", "hero": "Вор", "old": "Старый водонос", "b1": "Человек Кара-Бурана", "bahrom": "Канатоходец Бахром", "g1": "Стражник", "star": "Звездочёт", "boy": "Ученик", "emir": "Зулмат-бек", "nigora": "Нигора", "father": "Отец"}
+const FACES := {"ali": "ali", "abdulla": "changer", "old": "suvchi", "b1": "bandit", "bahrom": "bahrom", "g1": "guard", "star": "yulduzchi", "boy": "shogird", "emir": "emir", "nigora": "maid", "c1": "citizen2", "c2": "xaridor", "father": "father"}
+const NAMES := {"c1": "Покупатель", "c2": "Покупательница", "ali": "Али", "abdulla": "Меняла Абдулла-бай", "hero": "Вор", "old": "Старый водонос", "b1": "Человек Кара-Бурана", "bahrom": "Канатоходец Бахром", "g1": "Стражник", "star": "Звездочёт", "boy": "Ученик", "emir": "Зулмат-бек", "nigora": "Нигора", "father": "Отец"}
 
 
 static func start(g, id: String) -> void:
@@ -346,7 +406,7 @@ static func start(g, id: String) -> void:
 		men[k] = {"style": q[0], "pos": (q[1] + off) * TS, "face": q[2], "anim": q[3], "fps": q[4], "t": absf(hash(k) % 7) if q[3] == "breathe" else 0.0, "gait": 0.0, "to": null, "once": false, "speed": 0.0}
 	var clear: Rect2 = play["clear"]
 	var no: Rect2 = play.get("bare", Rect2())
-	on = {"bare": Rect2((no.position + off) * TS, no.size * TS), "v": {}, "face": {}, "note": {}, "runs": [], "jolt": 0.0, "id": id, "men": men, "off": off, "i": 0, "wait": 0.0, "t": 0.0, "line": {}, "fx": [], "until": "", "zoom": WIDE, "at": Vector2.ZERO, "cut": {}, "out": 0.0, "veiled": g.Mask.on, "veil_at": -1.0, "props": play.get("props", {}).duplicate(), "dip": -1.0, "wear": [], "jug": {},
+	on = {"play": null, "open": 0.0, "bare": Rect2((no.position + off) * TS, no.size * TS), "v": {}, "face": {}, "note": {}, "runs": [], "jolt": 0.0, "id": id, "men": men, "off": off, "i": 0, "wait": 0.0, "t": 0.0, "line": {}, "fx": [], "until": "", "zoom": WIDE, "at": Vector2.ZERO, "cut": {}, "out": 0.0, "veiled": g.Mask.on, "veil_at": -1.0, "props": play.get("props", {}).duplicate(), "dip": -1.0, "wear": [], "jug": {},
 		"clear": Rect2((clear.position + off) * TS, clear.size * TS)}
 	g.hero.moving = false
 	if not play.get("lair", false):
@@ -361,12 +421,17 @@ static func start(g, id: String) -> void:
 
 static func _run(g) -> void:
 	var script: Array = PLAYS[on["id"]]["script"]
-	while on["i"] < script.size() and on["wait"] <= 0.0 and on["line"].is_empty() and on["until"] == "":
+	while on["i"] < script.size() and on["play"] == null and on["wait"] <= 0.0 and on["line"].is_empty() and on["until"] == "":
 		var s: Array = script[on["i"]]
 		on["i"] += 1
 		var m: Dictionary = on["men"].get(s[1], {}) if s.size() > 1 and s[1] is String else {}
 		match s[0]:
 			"wait": on["wait"] = s[1]
+			"play":
+				on["play"] = QUESTS[on["id"]]
+				on["play"].begin(g, on)
+				return
+			"dark": on["dip"] = 0.0
 			"cam":
 				var to: Vector2 = (s[1] + on["off"]) * TS
 				on["cut"] = {"a": on["at"] if s[3] > 0.0 else to, "b": to, "za": on["zoom"] if s[3] > 0.0 else s[2], "zb": s[2], "t": 0.0, "len": s[3]}
@@ -420,7 +485,8 @@ static func _run(g) -> void:
 				g.juice.dust((s[1] + on["off"]) * TS, 9, Vector2.ZERO, 0.9)
 				on["jolt"] = 0.3
 			"thud":
-				g.juice.dust(m["pos"], 7, Vector2.ZERO, 0.8)
+				if not m.is_empty():
+					g.juice.dust(m["pos"], 7, Vector2.ZERO, 0.8)
 				on["jolt"] = 0.35
 			"cry": on["fx"].append({"k": "cry", "who": s[1], "text": s[2], "t": 0.0})
 			"end":
@@ -466,8 +532,11 @@ static func tick(g, dt: float) -> void:
 			g.juice.dust(j["b"], 3, Vector2.ZERO, 0.5)
 		if j["gone"] < j["pick"]:
 			j["gone"] += dt * 0.9
+	on["open"] = move_toward(on["open"], 1.0 if on["play"] != null else 0.0, dt * 2.0)
 	for k in on["men"]:
 		_move(g, k, on["men"][k], dt)
+	if on["play"] != null and on["play"].tick(g, on, dt):
+		on["play"] = null
 	if on["until"] != "" and on["men"][on["until"]]["to"] == null:
 		on["until"] = ""
 	var l: Dictionary = on["line"]
@@ -509,15 +578,40 @@ static func tick(g, dt: float) -> void:
 		e.t += dt
 		e.moving = false
 	g.air.update(g, dt)
+	g.air.rain = 0.0      # в сценках сухо: отражения в лужах путают картинку
+	g.air.wet = 0.0
 	g._update_fx(dt)
-	if g.inp["roll"] and on["t"] > 0.5 and on["out"] <= 0.0:
-		on["out"] = 0.001
+	if g.inp["roll"] and on["t"] > 0.5 and on["out"] <= 0.0 and on["play"] == null:
+		var go := _to_play()
+		if go < 0:
+			on["out"] = 0.001
+		elif on["dip"] < 0.0:      # перед заданием пробел листает только разговор
+			on["i"] = go
+			on["wait"] = 0.0
+			on["until"] = ""
+			on["line"] = {}
+			on["face"] = {}
+			on["dip"] = 0.4
 	if on["out"] > 0.0:
 		on["out"] += dt
 		if on["out"] > 0.9:
 			close(g)
 			return
 	_run(g)
+
+
+# номер шага play, если задание ещё впереди
+static func _to_play() -> int:
+	var script: Array = PLAYS[on["id"]]["script"]
+	for n in range(on["i"], script.size()):
+		if script[n][0] == "play":
+			return n
+	return -1
+
+
+static func draw_low(g, c: CanvasItem) -> void:
+	if on["play"] != null:
+		on["play"].draw_low(g, on, c)
 
 
 static func close(g) -> void:
@@ -642,6 +736,9 @@ static func draw(g, k: String) -> void:
 		"wet", "jug":
 			_jug(g, k == "wet")
 			return
+	if on["props"].has(k) and QUESTS.has(on["id"]):
+		QUESTS[on["id"]].draw_thing(g, k, (on["props"][k] + on["off"]) * TS)
+		return
 	if on["props"].has(k):
 		Art.draw(g, k, (on["props"][k] + on["off"]) * TS, on["v"], on["t"])
 		return
@@ -654,7 +751,7 @@ static func draw(g, k: String) -> void:
 		g.Mask.on = was
 	var n := count(style, m["anim"])
 	var f := int(m["t"] * m["fps"])
-	if m["to"] != null:
+	if m["to"] != null or m.get("walk", false):
 		f = int(m["gait"])
 	elif m["fps"] == 0.0 and LOAD.has(m["anim"]):      # стоит с ношей
 		f = LOAD[m["anim"]][2]
@@ -790,7 +887,8 @@ static func _table(g, p: Vector2) -> void:
 	Pix.shadow(c, p + Vector2(0, -2), 44.0, 0.45)
 	c.draw_texture_rect(_art, Rect2(p + Vector2(-49.5, -58.5), Vector2(99, 60)), false)
 	var t: float = on["t"]      # весы: левая чаша с зерном перевешена, чуть качаются
-	var tip := 4.5 + 1.5 * sin(t * 2.1)
+	var u: float = on["v"].get("tip", 0.0)      # 1: честная гиря, чаша с мешком взлетела
+	var tip := lerpf(4.5, -12.0, u) + 1.5 * sin(t * 2.1)
 	var o := p + Vector2(27.0, -34.5)
 	var dot := func(x: float, y: float, w: float, h: float, col: String): c.draw_rect(Rect2((o + Vector2(x, y)).snapped(Vector2(1.5, 1.5)), Vector2(w, h)), Color(col))
 	dot.call(-7.5, -3, 18, 4.5, "2a1420")
@@ -816,6 +914,8 @@ static func _table(g, p: Vector2) -> void:
 # поверх света: блик на гире и «ха»
 static func draw_top(g) -> void:
 	var c: CanvasItem = g.world_top
+	if on["play"] != null:
+		on["play"].draw_top(g, on, c)
 	for f in on["fx"]:
 		if f["t"] < 0.0:
 			continue
@@ -842,7 +942,7 @@ static func draw_top(g) -> void:
 static func draw_hud(g, c: CanvasItem) -> void:
 	var t: float = on["t"]
 	var out: float = on["out"]
-	var bar := BAR * smoothstep(0.0, 0.7, t)
+	var bar := BAR * smoothstep(0.0, 0.7, t) * (1.0 - smoothstep(0.0, 1.0, on["open"]))
 	var night: float = PLAYS[on["id"]].get("night", 0.0)
 	if night > 0.0:
 		c.draw_rect(Rect2(0, 0, 1280, 720), Color(0.04, 0.05, 0.22, night))
@@ -857,6 +957,8 @@ static func draw_hud(g, c: CanvasItem) -> void:
 	Art.shaft(g, c, on["v"].get("shaft", 0.0), t, g._hero_dress())
 	c.draw_rect(Rect2(0, 0, 1280, bar), Color("120a10"))
 	c.draw_rect(Rect2(0, 720 - bar, 1280, bar), Color("120a10"))
+	if on["play"] != null:
+		on["play"].draw_hud(g, on, c)
 	if not on["line"].is_empty():
 		_window(g, c, on["line"])
 	var dark := maxf(1.0 - smoothstep(0.1, 0.9, t), smoothstep(0.0, 0.8, out))
@@ -918,7 +1020,7 @@ static func _window(g, c: CanvasItem, l: Dictionary) -> void:
 	var who: String = FACES.get(l["who"], g._portrait_who("Вор"))
 	var blink := fmod(on["t"] + 1.3, 3.1) < 0.13
 	c.draw_polygon(rim, PackedColorArray([Color(1, 1, 1, face)]), uv, Portrait.tex(who, l["mood"], blink))
-	if l["who"] == "ali":      # слеза ползёт по щеке
+	if l["who"] == "ali" and l["mood"] == "sad":      # слеза ползёт по щеке
 		for q in 2:
 			var w := fmod(l["t"] * 0.55 + 0.5 * q, 1.0)
 			var p := at + Vector2(105 if q == 0 else 152, 126 + 34 * w)

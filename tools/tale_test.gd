@@ -57,7 +57,16 @@ static func run(game) -> String:
 		City._say("%s: сразу не начинается" % id, g.Stage.on.is_empty(), "")
 		City._say("%s: началась сама" % id, _until(func(): return _saw(id), 12.0), [g.lvl.key, g.Stage.on.get("id", ""), g.hero.pos / TS])
 		if id == "bazaar":
-			City._say("%s: доиграла" % id, _until(func(): return g.Stage.on.is_empty(), 90.0), "")
+			City._say("%s: доиграла" % id, _until(func(): return not _saw(id), 90.0), "")
+			City._say("за сценкой сразу гиря", _saw("weight"), g.Stage.on.get("id", ""))
+			_skip()
+			var W := preload("res://tools/weight_test.gd")
+			W.g = g
+			_frame(60)
+			City._say("гиря подменена", W.play(g, 90.0), "")
+			_frame(40)
+			_skip()
+			City._say("гиря: пробел", _until(func(): return g.Stage.on.is_empty(), 3.0) and T.seen(g, "weight"), g.story["scenes"])
 		else:
 			_skip()
 			City._say("%s: пробел" % id, _until(func(): return g.Stage.on.is_empty(), 3.0), "")

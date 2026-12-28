@@ -29,8 +29,11 @@ static func run(g) -> String:
 		S.start(g, id)
 		var said := {}
 		var t := 0.0
+		var quest: bool = S.QUESTS.has(id)      # внутри есть задание: само оно проверено в weight_test, здесь пропускаем
 		while not S.on.is_empty() and t < 90.0:
 			S.tick(g, 1.0 / 30.0)
+			if not S.on.is_empty() and S.on["play"] != null:
+				S.on["play"] = null
 			if not S.on.is_empty() and not S.on["line"].is_empty():
 				said[S.on["line"]["text"]] = true
 			t += 1.0 / 30.0
@@ -42,6 +45,14 @@ static func run(g) -> String:
 		g.inp["roll"] = true
 		S.tick(g, 1.0 / 30.0)
 		g.inp["roll"] = false
+		if quest:      # первый пробел приводит к заданию, а не мимо него
+			for k in 60: S.tick(g, 1.0 / 30.0)
+			City._say("%s: пробел ведёт к заданию" % id, S.on.get("play") != null, "")
+			S.on["play"] = null
+			for k in 40: S.tick(g, 1.0 / 30.0)
+			g.inp["roll"] = true
+			S.tick(g, 1.0 / 30.0)
+			g.inp["roll"] = false
 		for k in 40:
 			if not S.on.is_empty(): S.tick(g, 1.0 / 30.0)
 		City._say("%s: пробел пропускает" % id, S.on.is_empty(), "")
