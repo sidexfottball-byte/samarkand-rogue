@@ -442,7 +442,7 @@ static func draw_thing(g, k: String, p: Vector2) -> void:
 		var e: float = v["eyes"]
 		var t: float = g.Stage.on["t"]
 		for r in 5:
-			c.draw_circle(p + Vector2(0, -50), 92.0 - r * 12.0, Color(0.02, 0.01, 0.03, 0.24 * e))
+			c.draw_circle(p + Vector2(0, -50), 92.0 - r * 12.0, Color(0.02, 0.01, 0.03, 0.36 * e))
 		var blink := 0.12 if fposmod(t, 2.3) < 0.12 else 1.0
 		for s in [-1.0, 1.0]:
 			var o := p + Vector2(s * 19.0, -62)
