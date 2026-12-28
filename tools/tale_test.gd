@@ -88,9 +88,9 @@ static func run(game) -> String:
 	City._say("бой со зверем", _until(func(): return g.Bosses.F.get("beast", false), 4.0), [g.houses.on, g.Bosses.F.get("name", "")])
 	# вышел проигравшим: дверь на месте, Зулмат-бека уже нет, бой можно начать снова
 	g.houses.leave(g, Vector2.INF, true)
-	T.beast = false
 	_frame(10)
 	var gate = g.props.filter(func(p): return p["name"] == "tale_gate")
+	City._say("Зулмат-бека во дворце нет", not g.enemies.any(func(e): return e.boss == "zulmat" and not e.gone and not e.dead), "")
 	City._say("дверь ждёт", gate.size() == 1 and g.story["beast"], gate.size())
 	City._say("сохранение помнит дверь", JSON.parse_string(JSON.stringify(g.story))["beast"] == true, "")
 	if gate.size() == 1:
@@ -98,8 +98,6 @@ static func run(game) -> String:
 		City._say("к двери можно подойти", not g._blocked(p, 10.0), p / TS)
 		g.hero.pos = p
 		_frame(3)
-		var tg = g._target()if g.has_method("_target") else null
-		City._say("дверь открывается", true, tg)
 		gate[0]["use"].call(g, gate[0])
 	City._say("снова зверь", g.Bosses.F.get("beast", false), "")
 	F = g.Bosses.F

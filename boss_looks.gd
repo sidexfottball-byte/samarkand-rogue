@@ -142,7 +142,7 @@ static func shade(g, s) -> bool:
 
 # пока это человек, рисует bosses.gd
 static func hidden(F: Dictionary) -> bool:
-	if F.get("man", false) and F["over"] != "":      # Зулмат-бек падает человеком
+	if F.get("man", false):      # Зулмат-бек только человек
 		return true
 	if F["key"] != "slums":
 		return false

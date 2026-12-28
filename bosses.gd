@@ -196,7 +196,7 @@ static func enter(g) -> void:
 	g._bake_light()
 	_exit(g, false)
 	if key == "palace" and g.Tale.on(g):
-		if g.Tale.beast:      # за железной дверью: чудище без слов
+		if g.story.get("beast", false):      # за железной дверью: чудище без слов
 			F["beast"] = true
 			F["name"] = "Зверь за дверью"
 			F["phase"] = 2
@@ -1205,7 +1205,8 @@ static func _win(g, how: String) -> void:
 	F["marks"] = []
 	F["beam"] = -1.0
 	F["st"] = 0.0
-	beaten[key] = how
+	if not F.get("man", false):      # за Зулмат-беком ещё зверь: дворец не пройден
+		beaten[key] = how
 	e.state = "patrol"
 	e.windup = 0.0
 	e.swing = 0.0

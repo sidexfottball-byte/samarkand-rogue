@@ -18,7 +18,6 @@ const NOON := 200.0
 
 static var force := false          # для проверки
 static var now := {}               # идёт сценка: {id, back, clock, mask}
-static var beast := false          # бой за железной дверью: сразу зверь
 static var next := ""              # бой кончился: со следующего кадра эта сценка
 static var _t := 0.0
 static var _cell := ""
@@ -137,14 +136,12 @@ static func go_on(g) -> void:
 # Зулмат-бек упал: выходит Нигора
 static func falls(g) -> void:
 	_out(g)
-	Bosses.beaten.erase("palace")      # дворец ещё не пройден: впереди дверь
 	play(g, "nigora")
 
 
 # зверь лёг: отец
 static func slain(g) -> void:
 	_out(g)
-	beast = false
 	play(g, "father")
 
 
@@ -161,12 +158,14 @@ static func _out(g) -> void:
 
 
 static func fight(g) -> void:
-	beast = true
 	Bosses.go(g, "palace", (g.town.cell_off("palace") + DOOR + Vector2(0, 1.2)) * TS)
 
 
 # вернулся после поражения: дверь на месте, цепей уже нет
 static func _gate(g) -> void:
+	for e in g.enemies:
+		if e.boss == "zulmat":
+			e.gone = true
 	if g.props.any(func(p): return p["name"] == "tale_gate"):
 		return
 	var p := Places._use(g, "tale_gate", DOOR.x, DOOR.y, [], "Открыть железную дверь", func(gm, _q): fight(gm))
