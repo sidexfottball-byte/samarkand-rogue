@@ -1,7 +1,7 @@
 extends CanvasLayer
 
 const FILMS := {
-	"prologue": {"duration":36.0, "parts":4, "sha":"44adfe32e9d151c32f4b2430a2fcaaafd95beb2d810646dbd23508fa40135309"},
+	"prologue": {"duration":67.0, "parts":6, "sha":"deeea731bfcd47c3d27c339bc4f79ccf9d2890ca32b9fd22acd79f8003fcb08b"},
 }
 var story_id: String
 var duration: float

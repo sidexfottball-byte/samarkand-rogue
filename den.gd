@@ -104,6 +104,8 @@ func _look(building := false) -> Vector2:
 
 # при обыске комната слева от вопросов стражи
 func cam(g) -> Vector2:
+	if not g.Stage.on.is_empty():
+		return g.cam_view             # сюжетная сценка ведёт камеру сама
 	if g.mode == "play":
 		return -g.world.position      # свой участок: те же вещи на карте города (stead.gd)
 	return Vector2(-90, -120) if g.inspect != null else view.round()
@@ -558,7 +560,7 @@ func draw(g, c) -> void:
 		if absf(t.x - MOUTH.x) > 70.0 and not Burrow.open(Burrow.at(t + Vector2(0, 30))) and not Burrow.open(Burrow.at(t)):
 			Pix.spr(c, "flame", t + Vector2(0, 9), 3, int(g.time * 11.0 + t.x) % 8)
 	var list := objects(g)
-	var near := nearest(list) if crawl <= 0.0 and not g.Cosy.on() and not g.Tub.on() and leaving < 0.0 and not g.Yard.building and not g.Stead.busy(g) and g.Talk.on == null else {}
+	var near := nearest(list) if g.Stage.on.is_empty() and crawl <= 0.0 and not g.Cosy.on() and not g.Tub.on() and leaving < 0.0 and not g.Yard.building and not g.Stead.busy(g) and g.Talk.on == null else {}
 	lift = move_toward(lift, 1.0 if near.get("kind", "") == "rug" else 0.0, 0.12)
 	var rug_at := RUG + Burrow.Furnish.move_of("rug")
 	Masonry.rug(c, rug_at, RUG_SIZE, Color("903448"))
@@ -566,12 +568,20 @@ func draw(g, c) -> void:
 	var order := list.filter(func(o): return not o["kind"] in ["exit", "rug", "room"])
 	if g.net.den.friend_here(g) and Burrow.Gears.Rails.pal == null:      # в вагонетке его рисует rails.gd
 		order.append({"kind": "friend", "pos": g.net.ghost.pos})
-	order.append({"kind": "me", "pos": pos})
+	if g.Stage.on.is_empty():
+		order.append({"kind": "me", "pos": pos})
+	else:
+		var men := []
+		g.Stage.ents(g, men)
+		for m in men:
+			order.append({"kind": "stage", "pos": Vector2(0, m[0]), "who": m[2]})
 	order.append_array(Burrow.things)
 	order.sort_custom(func(a, b): return a["pos"].y < b["pos"].y)
 	for o in order:
 		if o["kind"] == "me":
 			_draw_me(g, c)
+		elif o["kind"] == "stage":
+			g.Stage.draw(g, o["who"])
 		elif o["kind"] == "arch":
 			Burrow.Rooms.Art.arch(c, o["pos"])
 		elif o["kind"] == "cart":

@@ -6,6 +6,7 @@ extends RefCounted
 const TS := 48.0
 const Pix := preload("res://pix.gd")
 const Portrait := preload("res://portrait.gd")
+const Art := preload("res://stage_art.gd")
 const NEAR := 2.0
 const CLOSE := 8.0 / 3.0
 const WIDE := 4.0 / 3.0
@@ -102,24 +103,257 @@ const PLAYS := {
 			["end"],
 		],
 	},
+	"registan": {
+		"cast": {
+			"g1": ["guard", Vector2(58.5, 19.55), PI / 2, "breathe", 5.0],
+			"g2": ["guard", Vector2(60.4, 19.5), PI / 2, "breathe", 4.6],
+			"bahrom": ["bahrom", Vector2(50.7, 22.62), 0.0, "balance", 0.0],
+			"c1": ["citizen", Vector2(50.4, 24.3), -1.0, "look", 2.0],
+			"c2": ["citizen_w", Vector2(51.6, 24.75), -0.9, "look", 1.7],
+			"c3": ["citizen2", Vector2(52.75, 24.3), -1.1, "look", 2.2],
+			"hero": ["", Vector2(55.9, 21.9), -0.4, "breathe", 5.0],
+		},
+		"clear": Rect2(48.0, 17.0, 14.0, 10.0),
+		"script": [
+			["lift", "bahrom", ROPE, 0.0],
+			["cam", Vector2(57.0, 20.9), WIDE, 0.0],
+			["go", "hero", Vector2(59.35, 20.75), 74.0], ["wait", 0.8],
+			["cam", Vector2(59.2, 20.0), NEAR, 1.9], ["until", "hero"], ["face", "hero", -1.5],
+			["step", "g1", Vector2(58.95, 19.85), 40.0], ["wait", 0.35], ["face", "g1", 1.15], ["face", "g2", 2.0], ["act", "g1", "halt", 15.0, true], ["wait", 0.8],
+			["say", "g1", "Стой! Посторонним вход запрещён!", "angry"],
+			["step", "hero", Vector2(58.8, 21.35), 48.0], ["until", "hero"], ["face", "hero", -1.2], ["wait", 0.8],
+			["act", "g1", "breathe", 5.0],
+			["go", "bahrom", Vector2(54.5, 22.62), 44.0],
+			["cam", Vector2(53.4, 21.7), NEAR, 2.6], ["wait", 0.9], ["face", "hero", 2.9], ["until", "bahrom"],
+			["act", "bahrom", "teeter", 11.0], ["wait", 1.5],
+			["act", "bahrom", "topple", 17.0, true], ["wait", 0.2], ["drop", "bahrom", 0.42], ["wait", 0.42], ["thud", "bahrom"], ["wait", 0.7],
+			["act", "bahrom", "ankle", 14.0], ["face", "bahrom", 0.5], ["cry", "c2", "Ах!"], ["face", "c1", 0.0], ["face", "c2", -0.5], ["face", "c3", -0.4], ["act", "c1", "breathe", 5.0], ["act", "c2", "breathe", 5.0], ["act", "c3", "breathe", 5.0],
+			["cam", Vector2(54.8, 22.0), CLOSE, 1.6], ["wait", 1.2],
+			["say", "bahrom", "Ай, нога! А вечером моё выступление…", "sad"],
+			["go", "hero", Vector2(55.72, 22.95), 104.0], ["until", "hero"], ["face", "hero", 3.0], ["wait", 0.4],
+			["act", "bahrom", "beg", 14.0], ["wait", 0.5],
+			["say", "bahrom", "Друг, выйди вместо меня! Этот канат ведёт прямо к крыше караульни.", "calm"],
+			["face", "hero", -0.6], ["cam", Vector2(59.0, 19.9), NEAR, 1.7], ["wait", 2.5],
+			["cam", Vector2(54.9, 22.0), CLOSE, 1.3], ["wait", 1.3], ["face", "hero", 3.0], ["wait", 0.3],
+			["say", "hero", "К крыше караульни, говоришь? Давай костюм.", "glad"],
+			["act", "hero", "lend", 9.0, true], ["act", "bahrom", "helped", 9.0, true], ["wait", 1.9],
+			["act", "hero", "breathe", 5.0], ["act", "bahrom", "offer", 11.0, true], ["wait", 1.5],
+			["wear", "hero", "as_dorboz", "tight"], ["wait", 0.46],
+			["place", "hero", Vector2(55.3, 22.62), 0.0], ["lift", "hero", ROPE, 0.0], ["dress", "bahrom", "shirt"], ["place", "bahrom", Vector2(53.4, 23.55), -0.7], ["act", "bahrom", "breathe", 4.6],
+			["act", "c1", "look", 2.0], ["act", "c2", "look", 1.7], ["act", "c3", "look", 2.2],
+			["cam", Vector2(55.6, 21.4), NEAR, 0.0], ["wait", 0.7],
+			["go", "hero", Vector2(60.4, 22.62), 46.0], ["cam", Vector2(58.8, 20.6), NEAR, 4.6], ["wait", 4.6],
+			["end", Vector2(58.8, 21.4)],
+		],
+	},
+	"observatory": {
+		"night": 0.07,
+		"cast": {
+			"star": ["yulduzchi", Vector2(30.75, 5.4), 2.7, "breathe", 4.4],
+			"boy": ["shogird", Vector2(29.3, 5.8), -0.3, "breathe", 5.4],
+			"hero": ["", Vector2(35.6, 9.8), -2.2, "breathe", 5.0],
+		},
+		"clear": Rect2(24.0, 2.0, 16.0, 12.0),
+		"props": {"stardoor": Vector2(32.0, 3.92), "map": Vector2(29.2, 7.05)},
+		"script": [
+			["set", "gate", 1.0, 0.0],
+			["cam", Vector2(31.2, 6.6), WIDE, 0.0], ["wait", 0.6],
+			["cam", Vector2(30.6, 5.5), NEAR, 1.8], ["wait", 1.5],
+			["say", "star", "Опять все звёзды перепутал! Бездарь!", "angry"],
+			["act", "star", "rip", 13.0, true], ["wait", 0.55], ["set", "rip", 1.0, 1.5], ["step", "boy", Vector2(28.7, 6.05), 50.0], ["wait", 0.9],
+			["act", "star", "banish", 14.0, true], ["face", "boy", -0.3], ["wait", 0.35],
+			["say", "star", "Вон отсюда!", "angry"],
+			["go", "star", Vector2(32.0, 4.12), 52.0], ["until", "star"], ["hide", "star"], ["wait", 0.25],
+			["set", "gate", 0.0, 0.22], ["wait", 0.2], ["slam", Vector2(32.0, 4.0)], ["wait", 0.9],
+			["cam", Vector2(28.9, 5.9), CLOSE, 1.8], ["go", "boy", Vector2(28.0, 6.4), 26.0], ["until", "boy"], ["face", "boy", 0.5], ["act", "boy", "wail", 14.0], ["wait", 2.6],
+			["act", "boy", "scrape", 12.0], ["wait", 2.0],
+			["go", "hero", Vector2(30.4, 6.5), 86.0], ["wait", 0.6],
+			["say", "boy", "Он порвал мою карту… и запер дверь.", "sad"],
+			["until", "hero"], ["face", "hero", 2.9], ["wait", 0.5],
+			["say", "hero", "Не плачь. Сложим её вместе.", "calm"],
+			["act", "hero", "kneel", 4.0], ["wait", 0.7], ["set", "mend", 1.0, 2.8], ["wait", 2.7],
+			["set", "glow", 1.0, 0.9], ["act", "boy", "breathe", 5.4], ["wait", 1.4],
+			["act", "hero", "breathe", 5.0], ["face", "hero", -2.5], ["wait", 0.3],
+			["say", "boy", "Целая! Смотри, такие же круги есть и на небе!", "glad"],
+			["face", "boy", 0.2], ["act", "boy", "aim_up", 12.0, true], ["wait", 0.5], ["set", "sky", 1.0, 1.6], ["cam", Vector2(29.4, 4.6), NEAR, 2.2], ["wait", 2.6],
+			["say", "boy", "Поставь круги как на небе, и дверь откроется.", "calm"],
+			["wait", 1.0], ["set", "sky", 0.0, 1.1], ["act", "boy", "breathe", 5.4], ["wait", 0.7],
+			["cam", Vector2(31.4, 5.2), NEAR, 1.6], ["go", "hero", Vector2(32.05, 4.75), 64.0], ["until", "hero"], ["face", "hero", -1.57], ["wait", 1.3],
+			["end"],
+		],
+	},
+	"palace": {
+		"cast": {
+			"emir": ["emir", Vector2(32.0, 6.5), PI / 2, "toast", 13.0],
+			"s1": ["citizen2", Vector2(20.0, 13.6), 0.0, "tray", 0.0],
+			"s2": ["citizen2", Vector2(44.0, 8.55), PI, "tray", 0.0],
+			"q1": ["merchant", Vector2(27.55, 9.55), 1.2, "sip", 5.0],
+			"q2": ["changer", Vector2(28.7, 9.5), 1.5, "sip", 4.2],
+			"q3": ["citizen", Vector2(29.85, 9.55), 1.0, "sip", 4.7],
+			"q4": ["citizen", Vector2(34.15, 9.55), 2.1, "sip", 4.4],
+			"q5": ["cook", Vector2(35.3, 9.5), 1.6, "sip", 5.1],
+			"q6": ["captain", Vector2(36.45, 9.55), 1.9, "sip", 4.0],
+			"hero": ["", Vector2(32.0, 20.6), -1.57, "breathe", 5.0],
+		},
+		"clear": Rect2(18.0, 2.0, 28.0, 21.0),
+		"props": {"biggate": Vector2(32.0, 16.1), "slab": Vector2(32.0, 18.45), "feast1": Vector2(28.7, 10.25), "feast2": Vector2(35.3, 10.25)},
+		"script": [
+			["lift", "emir", 15.0, 0.0], ["cam", Vector2(32.0, 17.2), WIDE, 0.0],
+			["go", "hero", Vector2(32.0, 18.45), 62.0], ["wait", 0.7],
+			["cam", Vector2(32.0, 16.6), NEAR, 2.0], ["until", "hero"], ["wait", 0.5],
+			["set", "four", 1.0, 2.0], ["wait", 2.9],
+			["set", "join", 1.0, 1.3], ["wait", 1.28], ["slam", Vector2(32.0, 16.2)], ["set", "flash", 1.0, 0.8], ["set", "hum", 1.0, 0.5], ["wait", 1.7],
+			["set", "big", 1.0, 1.9], ["wait", 0.4], ["cam", Vector2(32.0, 14.4), NEAR, 2.4], ["wait", 1.9], ["set", "hum", 0.0, 0.6],
+			["wear", "hero", "as_citizen2", "tray_hold"], ["wait", 0.46],
+			["place", "hero", Vector2(24.1, 12.6), 0.0], ["set", "nogate", 1.0, 0.0], ["go", "s1", Vector2(43.0, 13.6), 48.0], ["go", "s2", Vector2(22.0, 8.55), 44.0],
+			["cam", Vector2(32.0, 8.4), WIDE, 0.0], ["wait", 1.6], ["go", "hero", Vector2(28.6, 12.2), 44.0],
+			["cam", Vector2(32.0, 6.9), CLOSE, 2.4], ["wait", 2.3], ["haha", "emir", 5], ["wait", 0.7],
+			["say", "emir", "Пейте, гости! Весь Самарканд у моих ног! Ха-ха-ха!", "glad"],
+			["until", "hero"], ["face", "hero", 0.05], ["act", "hero", "tray_hold", 5.0], ["cam", Vector2(29.3, 11.7), CLOSE, 1.7], ["wait", 2.0],
+			["act", "hero", "tray_hold", 22.0], ["cry", "hero", "дзынь…"], ["wait", 1.5],
+			["say", "hero", "Вот ты где.", "angry"],
+			["wait", 0.6], ["cam", Vector2(31.2, 8.9), NEAR, 1.4], ["wait", 1.2],
+			["say", "emir", "Эй, слуга! Чего застыл? Неси сюда!", "sly"],
+			["act", "hero", "tray", 0.0], ["go", "hero", Vector2(32.0, 11.9), 52.0], ["cam", Vector2(32.0, 8.2), NEAR, 3.0], ["until", "hero"], ["act", "hero", "tray", 0.0], ["go", "hero", Vector2(32.0, 8.3), 40.0], ["wait", 2.6],
+			["end", Vector2(32.0, 12.0)],
+		],
+	},
+	"nigora": {
+		"cell": "palace",
+		"night": 0.14,
+		"cast": {
+			"emir": ["emir", Vector2(34.4, 9.3), 2.6, "die", 0.0],
+			"nigora": ["nigora", Vector2(36.6, 4.75), PI / 2, "breathe", 5.0],
+			"hero": ["", Vector2(32.6, 8.7), 0.3, "breathe", 6.0],
+		},
+		"clear": Rect2(18.0, 2.0, 28.0, 21.0),
+		"props": {"curtain": Vector2(36.6, 4.9), "irondoor": Vector2(30.0, 4.12)},
+		"script": [
+			["act", "emir", "die", 40.0, true],
+			["cam", Vector2(33.4, 7.6), WIDE, 0.0], ["wait", 1.5],
+			["set", "curtain", 1.0, 0.5], ["wait", 0.6], ["face", "hero", -0.9], ["cam", Vector2(35.4, 6.4), NEAR, 1.6], ["wait", 1.0],
+			["step", "nigora", Vector2(36.6, 5.35), 30.0], ["until", "nigora"], ["set", "curtain", 0.12, 0.9], ["face", "nigora", 2.3], ["act", "nigora", "plead", 13.0], ["wait", 1.4],
+			["go", "nigora", Vector2(35.2, 6.7), 40.0], ["until", "nigora"], ["face", "nigora", 2.6], ["act", "nigora", "plead", 13.0],
+			["step", "hero", Vector2(33.6, 7.0), 46.0], ["cam", Vector2(34.5, 6.5), CLOSE, 1.7], ["until", "hero"], ["face", "hero", -0.15], ["wait", 0.7],
+			["act", "nigora", "bared", 10.0, true], ["wait", 1.3],
+			["say", "nigora", "Нас тут держат взаперти и бьют…", "sad"],
+			["act", "nigora", "plead", 13.0], ["wait", 0.5],
+			["say", "nigora", "Помоги нам, спаси нас!", "sad"],
+			["face", "nigora", -2.7], ["act", "nigora", "point", 8.0, true], ["wait", 0.5], ["face", "hero", -2.5],
+			["cam", Vector2(30.6, 5.6), NEAR, 1.4], ["wait", 1.3], ["set", "rattle", 1.0, 0.0], ["slam", Vector2(30.0, 4.3)], ["set", "rattle", 0.0, 0.7], ["wait", 1.0],
+			["set", "rattle", 1.0, 0.0], ["slam", Vector2(30.0, 4.3)], ["set", "rattle", 0.0, 0.9], ["wait", 1.2],
+			["cam", Vector2(34.4, 6.6), CLOSE, 1.2], ["act", "nigora", "plead", 13.0], ["wait", 1.1], ["face", "hero", -0.15], ["wait", 0.3],
+			["say", "hero", "Жди здесь. Я открою эту дверь.", "calm"],
+			["go", "hero", Vector2(30.0, 4.75), 70.0], ["face", "nigora", PI], ["wait", 0.8], ["cam", Vector2(35.0, 6.2), CLOSE, 1.6], ["wait", 1.9],
+			["act", "nigora", "breathe", 5.0], ["wait", 0.8],
+			["big", "maid", [["sad", 1.7], ["calm", 1.0], ["sly", 2.3]]], ["wait", 5.0],
+			["face", "nigora", 1.9], ["act", "nigora", "smirk", 9.0], ["set", "iron", 1.0, 1.0], ["cam", Vector2(33.0, 6.4), NEAR, 2.0], ["wait", 1.4], ["step", "hero", Vector2(30.0, 4.2), 40.0], ["wait", 0.9], ["hide", "hero"], ["wait", 1.2],
+			["end", Vector2(31.0, 6.4)],
+		],
+	},
+	"father": {
+		"cell": "palace",
+		"night": 0.30,
+		"cast": {
+			"father": ["father", Vector2(8.6, 15.4), 0.3, "kneel", 4.0],
+			"hero": ["", Vector2(12.3, 15.7), PI, "breathe", 8.0],
+		},
+		"clear": Rect2(3.0, 7.0, 14.0, 18.0),
+		"bare": Rect2(9.0, 13.0, 2.2, 3.4),
+		"props": {"beast": Vector2(8.6, 15.5), "sword": Vector2(12.0, 16.1), "motes": Vector2(8.4, 15.6)},
+		"script": [
+			["hide", "father"],
+			["cam", Vector2(10.4, 15.2), WIDE, 0.0], ["wait", 1.0], ["cam", Vector2(9.8, 15.0), NEAR, 2.2], ["wait", 1.6],
+			["set", "beast", 1.0, 0.0], ["thud", "father"], ["wait", 1.9],
+			["set", "ash", 1.0, 3.4], ["wait", 1.5], ["show", "father"], ["wait", 2.0],
+			["face", "hero", PI], ["act", "hero", "breathe", 4.0], ["cam", Vector2(9.0, 15.0), CLOSE, 1.8], ["wait", 1.7],
+			["act", "father", "fade", 9.0, true], ["wait", 0.5],
+			["cam", Vector2(10.9, 15.2), CLOSE, 1.0], ["wait", 0.9],
+			["say", "hero", "…Отец?", "fear"],
+			["set", "sword", 1.0, 0.65], ["act", "hero", "alert", 8.0, true], ["wait", 0.85],
+			["go", "hero", Vector2(7.95, 15.3), 128.0], ["cam", Vector2(8.4, 14.9), CLOSE, 1.3], ["until", "hero"], ["face", "hero", 0.0], ["act", "hero", "cradle", 6.0], ["wait", 0.25],
+			["place", "father", Vector2(8.62, 15.45), 0.0], ["act", "father", "cradled", 7.0], ["set", "motes", 1.0, 2.5], ["wait", 1.8],
+			["say", "hero", "Отец… Это же ты… Прости меня…", "sad"],
+			["wait", 0.7],
+			["say", "father", "Ты вырос, сынок…", "calm"],
+			["wait", 1.2], ["act", "father", "lapse", 6.0, true], ["wait", 2.6],
+			["act", "hero", "mourn", 12.0], ["wait", 2.4], ["cam", Vector2(8.6, 15.2), WIDE, 6.0], ["wait", 5.2],
+			["end", Vector2(10.4, 15.8)],
+		],
+	},
+	"power": {
+		"cell": "palace",
+		"night": 0.26,
+		"cast": {
+			"father": ["father", Vector2(8.62, 17.05), 0.0, "lapse", 60.0],
+			"hero": ["", Vector2(7.95, 16.9), 0.0, "mourn", 12.0],
+			"nigora": ["nigora", Vector2(10.0, 22.4), -1.57, "stride", 5.0],
+		},
+		"clear": Rect2(3.0, 7.0, 14.0, 18.0),
+		"bare": Rect2(9.0, 13.0, 2.2, 3.4),
+		"props": {"irondoor": Vector2(10.0, 8.12), "shades": Vector2(10.0, 11.0), "motes": Vector2(8.4, 17.2)},
+		"script": [
+			["act", "father", "lapse", 60.0, true], ["set", "motes", 1.0, 0.0], ["set", "red", 0.35, 0.0],
+			["cam", Vector2(8.6, 16.6), CLOSE, 0.0], ["wait", 1.9],
+			["go", "nigora", Vector2(10.9, 17.4), 52.0], ["cam", Vector2(9.6, 16.9), NEAR, 2.2], ["until", "nigora"], ["face", "nigora", 3.0], ["wait", 0.4], ["act", "nigora", "smirk", 9.0], ["act", "hero", "cradle", 6.0], ["wait", 0.7],
+			["say", "nigora", "Спасибо, воришка. Сама бы я его не одолела.", "sly"],
+			["say", "hero", "Ты… знала, кто он?!", "fear"],
+			["go", "nigora", Vector2(10.0, 11.3), 74.0], ["cam", Vector2(10.0, 11.0), NEAR, 2.6], ["set", "iron", 1.0, 1.6], ["set", "red", 1.0, 2.4], ["until", "nigora"], ["face", "nigora", 1.57], ["wait", 0.6],
+			["cam", Vector2(10.0, 9.7), NEAR, 2.0], ["act", "nigora", "rise", 12.0], ["lift", "nigora", 58.0, 1.9], ["wait", 1.0], ["set", "wings", 1.0, 1.1], ["wait", 0.75], ["slam", Vector2(10.0, 11.4)], ["set", "motes", 0.0, 0.5], ["wait", 1.2],
+			["say", "nigora", "Теперь вся сила моя! Вставайте, слуги!", "sly"],
+			["cam", Vector2(10.0, 12.6), WIDE, 1.4], ["set", "shades", 1.0, 1.9], ["wait", 0.6], ["slam", Vector2(7.0, 11.6)], ["wait", 0.7], ["slam", Vector2(13.0, 11.6)], ["wait", 1.3],
+			["act", "hero", "breathe", 8.0], ["act", "father", "fade", 60.0, true], ["face", "hero", -1.2], ["wait", 0.5], ["go", "hero", Vector2(9.9, 14.2), 150.0], ["until", "hero"], ["act", "hero", "slash", 16.0, true], ["wait", 0.22],
+			["set", "blast", 1.0, 0.0], ["slam", Vector2(10.0, 13.6)], ["set", "blast", 0.0, 0.7], ["knock", "hero", Vector2(10.6, 19.6), 0.62], ["wait", 0.62], ["thud", "hero"], ["act", "hero", "die", 9.0, true], ["wait", 1.4],
+			["set", "shaft", 1.0, 0.7], ["wait", 3.0],
+			["end", Vector2(10.4, 18.0)],
+		],
+	},
+	"finale": {
+		"lair": true,
+		"cast": {"hero": ["", Vector2(7.083, 3.292), PI / 2, "breathe", 5.0]},
+		"clear": Rect2(0.0, 0.0, 1.0, 1.0),
+		"props": {"teatable": Vector2(4.292, 6.792), "bedroll": Vector2(4.417, 5.125)},
+		"script": [
+			["cam", Vector2(6.875, 5.417), WIDE, 0.0], ["go", "hero", Vector2(7.083, 4.708), 62.0], ["until", "hero"], ["wait", 0.5],
+			["say", "hero", "Наставник? Я вернулся…", "sad"],
+			["face", "hero", 0.3], ["wait", 0.9], ["face", "hero", 2.9], ["wait", 0.8],
+			["cam", Vector2(4.625, 5.583), CLOSE, 1.8], ["wait", 2.6],
+			["cam", Vector2(4.708, 6.167), CLOSE, 1.6], ["go", "hero", Vector2(5.583, 6.750), 56.0], ["until", "hero"], ["face", "hero", 2.9], ["wait", 0.9],
+			["say", "hero", "Чай ещё тёплый…", "calm"],
+			["set", "taken", 1.0, 0.0], ["act", "hero", "note", 8.0], ["wait", 1.1],
+			["letter", ["Спасибо, что открыл мне дверь.", "Не ищи меня."]], ["wait", 5.6],
+			["act", "hero", "crumple", 9.0, true], ["wait", 2.0],
+			["big", "hero", [["sad", 1.0], ["angry", 1.7]]], ["wait", 2.9],
+			["act", "hero", "breathe", 5.0], ["go", "hero", Vector2(7.083, 3.125), 92.0], ["wait", 0.9],
+			["set", "road", 1.0, 1.4], ["wait", 3.4], ["set", "title", 1.0, 1.4], ["wait", 4.4],
+			["end"],
+		],
+	},
 }
+const ROPE := 102.0      # высота каната над мостовой Регистана
 # с ношей ходят особым шагом: [точек пути на кадр, чем стоит, на каком кадре замер]
-const LOAD := {"trudge": [31.0 / 24.0, "unload", 0], "lug": [33.0 / 24.0, "lug", 6], "yoke": [43.0 / 24.0, "yoke", 6]}
-const FACES := {"ali": "ali", "abdulla": "changer", "old": "suvchi", "b1": "bandit"}
-const NAMES := {"ali": "Али", "abdulla": "Меняла Абдулла-бай", "hero": "Вор", "old": "Старый водонос", "b1": "Человек Кара-Бурана"}
+const LOAD := {"trudge": [31.0 / 24.0, "unload", 0], "lug": [33.0 / 24.0, "lug", 6], "yoke": [43.0 / 24.0, "yoke", 6], "balance": [5.5, "balance", 0], "tight": [5.5, "tight", 0], "tray": [38.0 / 24.0, "tray_hold", 0]}
+const FACES := {"ali": "ali", "abdulla": "changer", "old": "suvchi", "b1": "bandit", "bahrom": "bahrom", "g1": "guard", "star": "yulduzchi", "boy": "shogird", "emir": "emir", "nigora": "maid", "father": "father"}
+const NAMES := {"ali": "Али", "abdulla": "Меняла Абдулла-бай", "hero": "Вор", "old": "Старый водонос", "b1": "Человек Кара-Бурана", "bahrom": "Канатоходец Бахром", "g1": "Стражник", "star": "Звездочёт", "boy": "Ученик", "emir": "Зулмат-бек", "nigora": "Нигора", "father": "Отец"}
 
 
 static func start(g, id: String) -> void:
 	var play: Dictionary = PLAYS[id]
-	var off: Vector2 = g.town.cell_off(id) if g.town != null else Vector2.ZERO
+	var off: Vector2 = g.town.cell_off(play.get("cell", id)) if g.town != null and not play.get("lair", false) else Vector2.ZERO
 	var men := {}
 	for k in play["cast"]:
 		var q: Array = play["cast"][k]
 		men[k] = {"style": q[0], "pos": (q[1] + off) * TS, "face": q[2], "anim": q[3], "fps": q[4], "t": absf(hash(k) % 7) if q[3] == "breathe" else 0.0, "gait": 0.0, "to": null, "once": false, "speed": 0.0}
 	var clear: Rect2 = play["clear"]
-	on = {"id": id, "men": men, "off": off, "i": 0, "wait": 0.0, "t": 0.0, "line": {}, "fx": [], "until": "", "zoom": WIDE, "at": Vector2.ZERO, "cut": {}, "out": 0.0, "veiled": g.Mask.on, "veil_at": -1.0, "props": play.get("props", {}).duplicate(), "dip": -1.0, "wear": [], "jug": {},
+	var no: Rect2 = play.get("bare", Rect2())
+	on = {"bare": Rect2((no.position + off) * TS, no.size * TS), "v": {}, "face": {}, "note": {}, "runs": [], "jolt": 0.0, "id": id, "men": men, "off": off, "i": 0, "wait": 0.0, "t": 0.0, "line": {}, "fx": [], "until": "", "zoom": WIDE, "at": Vector2.ZERO, "cut": {}, "out": 0.0, "veiled": g.Mask.on, "veil_at": -1.0, "props": play.get("props", {}).duplicate(), "dip": -1.0, "wear": [], "jug": {},
 		"clear": Rect2((clear.position + off) * TS, clear.size * TS)}
 	g.hero.moving = false
+	if not play.get("lair", false):
+		g.hero.pos = men["hero"]["pos"]
+	if g.town != null and not play.get("lair", false):      # вещи и дома вокруг сценки, а не там, где вор стоял раньше
+		g.town.stream(g, 1.0)
+		g.town.ready_now(g)
 	_run(g)
 
 
@@ -162,7 +396,37 @@ static func _run(g) -> void:
 			"place":
 				m["pos"] = (s[2] + on["off"]) * TS
 				m["face"] = s[3]
-			"end": on["out"] = 0.001
+			"lift", "drop":      # высота над землёй: на канате, в полёте; drop — падает
+				m["zz"] = [m.get("z", 0.0), s[2] if s[0] == "lift" else 0.0, 0.0, s[3] if s[0] == "lift" else s[2], s[0] == "drop"]
+				if m["zz"][3] <= 0.0:
+					m["z"] = m["zz"][1]
+			"dress": m["style"] = s[2]
+			"big":
+				on["face"] = {"who": s[1], "moods": s[2], "t": 0.0, "len": s[2].reduce(func(a, q): return a + q[1], 0.0)}
+			"letter": on["note"] = {"lines": s[1], "t": 0.0, "len": 5.4}
+			"knock":      # отлетает от удара
+				m["to"] = null
+				m["fly"] = [m["pos"], (s[2] + on["off"]) * TS, 0.0, s[3]]
+				m["anim"] = "hurt"
+				m["fps"] = 0.0
+				m["once"] = true
+			"hide": m["gone"] = true
+			"show": m.erase("gone")
+			"set":
+				on["runs"].append([s[1], on["v"].get(s[1], 0.0), s[2], 0.0, s[3]])
+				if s[3] <= 0.0:
+					on["v"][s[1]] = s[2]
+			"slam":
+				g.juice.dust((s[1] + on["off"]) * TS, 9, Vector2.ZERO, 0.9)
+				on["jolt"] = 0.3
+			"thud":
+				g.juice.dust(m["pos"], 7, Vector2.ZERO, 0.8)
+				on["jolt"] = 0.35
+			"cry": on["fx"].append({"k": "cry", "who": s[1], "text": s[2], "t": 0.0})
+			"end":
+				on["out"] = 0.001
+				if s.size() > 1:
+					on["exit"] = (s[1] + on["off"]) * TS
 
 
 static func count(style: String, anim: String) -> int:
@@ -219,6 +483,19 @@ static func tick(g, dt: float) -> void:
 				l["t"] = said      # первое нажатие дописывает строку
 			else:
 				l["bye"] = 0.0
+	for r in on["runs"]:
+		r[3] += dt
+		on["v"][r[0]] = lerpf(r[1], r[2], smoothstep(0.0, 1.0, clampf(r[3] / maxf(r[4], 0.001), 0.0, 1.0)))
+	on["runs"] = on["runs"].filter(func(r): return r[3] < r[4])
+	on["jolt"] = maxf(0.0, on["jolt"] - dt)
+	if not on["face"].is_empty():
+		on["face"]["t"] += dt
+		if on["face"]["t"] > on["face"]["len"]:
+			on["face"] = {}
+	if not on["note"].is_empty():
+		on["note"]["t"] += dt
+		if on["note"]["t"] > on["note"]["len"]:
+			on["note"] = {}
 	for f in on["fx"]:
 		f["t"] += dt
 	on["fx"] = on["fx"].filter(func(f): return f["t"] < 1.3)
@@ -245,7 +522,12 @@ static func tick(g, dt: float) -> void:
 
 static func close(g) -> void:
 	var h: Dictionary = on["men"]["hero"]
-	g.hero.pos = g._slide(h["pos"], Vector2.ZERO, 12.0)
+	if PLAYS[on["id"]].get("lair", false):
+		g.den.pos = h["pos"]
+		g.Mask.on = on["veiled"]
+		on = {}
+		return
+	g.hero.pos = g._slide(on.get("exit", h["pos"]), Vector2.ZERO, 12.0)
 	g.hero.face = h["face"]
 	g.Mask.on = on["veiled"]
 	on = {}
@@ -255,6 +537,21 @@ static func close(g) -> void:
 
 static func _move(g, k: String, m: Dictionary, dt: float) -> void:
 	m["t"] += dt
+	if m.has("zz"):
+		var z: Array = m["zz"]
+		z[2] += dt
+		var u := clampf(z[2] / maxf(z[3], 0.001), 0.0, 1.0)
+		m["z"] = lerpf(z[0], z[1], u * u if z[4] else smoothstep(0.0, 1.0, u))
+		if u >= 1.0:
+			m.erase("zz")
+	if m.has("fly"):
+		var y: Array = m["fly"]
+		y[2] += dt
+		var w := clampf(y[2] / y[3], 0.0, 1.0)
+		m["pos"] = (y[0] as Vector2).lerp(y[1], 1.0 - pow(1.0 - w, 2))
+		m["z"] = 34.0 * sin(w * PI)
+		if w >= 1.0:
+			m.erase("fly")
 	if m.has("turn"):
 		m["face"] = rotate_toward(m["face"], m["turn"], 9.0 * dt)
 	if m["to"] == null:
@@ -296,6 +593,8 @@ static func camera(g) -> void:
 		low = smoothstep(0.0, 0.35, l["t"]) * (1.0 - smoothstep(0.0, 0.22, l["bye"]) if l["bye"] >= 0.0 else 1.0)
 	on["low"] = lerpf(on.get("low", 0.0), low, 0.14)
 	eye.y += 52.0 * on["low"]
+	if on["jolt"] > 0.0:
+		eye.y += 5.0 * sin(on["t"] * 60.0) * on["jolt"] / 0.35
 	g.zoom = z
 	g.cam_view = ((eye - Vector2(640, 360) / z) * z).round() / z
 	g.cam = g.cam_view
@@ -315,10 +614,15 @@ static func hidden(e) -> bool:
 	return e.type != "merchant" or (on["clear"] as Rect2).has_point(e.pos) and e.style == "changer"
 
 
+# чего в сценке не видно: старый лаз посреди пола и подобное
+static func bare(p: Dictionary) -> bool:
+	return on["bare"].size.x > 0.0 and on["bare"].has_point(p["pos"])
+
+
 static func ents(g, list: Array) -> void:
 	for k in on["men"]:
 		var m: Dictionary = on["men"][k]
-		if g._in_view(m["pos"], 160.0):
+		if not m.has("gone") and g._in_view(m["pos"], 160.0):
 			list.append([m["pos"].y, "stage", k])
 	for k in on["props"]:
 		list.append([(on["props"][k].y + on["off"].y) * TS, "stage", k])
@@ -338,6 +642,9 @@ static func draw(g, k: String) -> void:
 		"wet", "jug":
 			_jug(g, k == "wet")
 			return
+	if on["props"].has(k):
+		Art.draw(g, k, (on["props"][k] + on["off"]) * TS, on["v"], on["t"])
+		return
 	var m: Dictionary = on["men"][k]
 	var style: String = m["style"]
 	if style == "":
@@ -349,14 +656,30 @@ static func draw(g, k: String) -> void:
 	var f := int(m["t"] * m["fps"])
 	if m["to"] != null:
 		f = int(m["gait"])
-	elif m["fps"] == 0.0 and LOAD.has(m["anim"]):
+	elif m["fps"] == 0.0 and LOAD.has(m["anim"]):      # стоит с ношей
 		f = LOAD[m["anim"]][2]
 	elif m["once"]:
 		f = mini(f, n - 1)
 	elif n == 8 and m["anim"] == "breathe":
 		n = 16
 	Pix.shadow(g.world, m["pos"] + Vector2(0, -3), 17.0 if style == "ali" else 22.0, 0.5)
-	g._spr_rig(style, m["face"], m["anim"], f % maxi(1, n), m["pos"])
+	var foot: Vector2 = m["pos"] - Vector2(0, roundf(m.get("z", 0.0)))
+	if k == "nigora":
+		Art.wings(g.world, foot, on["v"].get("wings", 0.0), on["t"])
+	g._spr_rig(style, m["face"], m["anim"], f % maxi(1, n), foot)
+	if m["anim"] in ["balance", "teeter"]:
+		_pole(g, m, style, f % maxi(1, n), foot)
+
+
+static func _pole(g, m: Dictionary, style: String, f: int, foot: Vector2) -> void:      # шест канатоходца
+	var c: CanvasItem = g.world
+	var hand: Vector2 = foot + Vector2(0, -33.0 if m["anim"] == "balance" else -40.0)
+	var tilt: float = sin(m["t"] * 2.2) * 0.07 if m["anim"] == "balance" else sin(m["t"] * 8.6) * 0.42
+	var way := Vector2.from_angle(tilt) * 81.0
+	c.draw_line(hand - way, hand + way, Color("20192c"), 6.0)
+	c.draw_line(hand - way, hand + way, Color("d04434"), 3.0)
+	for s in [-1.0, 1.0]:
+		c.draw_line(hand + way * s * 0.8, hand + way * s, Color("f2c230"), 3.0)
 
 
 # ---------- кувшин водоноса ----------
@@ -504,6 +827,9 @@ static func draw_top(g) -> void:
 			for v: Vector2 in [Vector2(1, 0), Vector2(0, 1)]:
 				c.draw_rect(Rect2(p - v * r - Vector2(0.75, 0.75), v * r * 2.0 + Vector2(1.5, 1.5)), Color(1, 0.95, 0.7, 0.95))
 			c.draw_rect(Rect2(p - Vector2(2.25, 2.25), Vector2(4.5, 4.5)), Color(1, 1, 1, sin(u * PI)))
+		elif f["k"] == "cry":
+			var w: float = f["t"] / 1.2
+			g._ink(c, ThemeDB.fallback_font, m["pos"] + Vector2(-8.0, -72.0 - 22.0 * w), f["text"], HORIZONTAL_ALIGNMENT_LEFT, -1, 13, Color(1.0, 0.94, 0.8, 1.0 - smoothstep(0.6, 1.0, w)))
 		else:
 			var u: float = f["t"] / 1.2
 			var side := -1.0 if int(f["n"]) % 2 else 1.0
@@ -517,6 +843,18 @@ static func draw_hud(g, c: CanvasItem) -> void:
 	var t: float = on["t"]
 	var out: float = on["out"]
 	var bar := BAR * smoothstep(0.0, 0.7, t)
+	var night: float = PLAYS[on["id"]].get("night", 0.0)
+	if night > 0.0:
+		c.draw_rect(Rect2(0, 0, 1280, 720), Color(0.04, 0.05, 0.22, night))
+	Art.sky(c, on["v"].get("sky", 0.0), t)
+	if not on["face"].is_empty():
+		Art.face(c, on["face"])
+	if not on["note"].is_empty():
+		Art.letter(c, on["note"])
+	Art.road(g, c, on["v"].get("road", 0.0), t, g._hero_dress(), on["v"].get("title", 0.0))
+	if on["v"].get("blast", 0.0) > 0.0:
+		c.draw_rect(Rect2(0, 0, 1280, 720), Color(1.0, 0.35, 0.4, 0.75 * on["v"]["blast"]))
+	Art.shaft(g, c, on["v"].get("shaft", 0.0), t, g._hero_dress())
 	c.draw_rect(Rect2(0, 0, 1280, bar), Color("120a10"))
 	c.draw_rect(Rect2(0, 720 - bar, 1280, bar), Color("120a10"))
 	if not on["line"].is_empty():

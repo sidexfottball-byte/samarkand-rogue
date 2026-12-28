@@ -3300,7 +3300,9 @@ func _process(delta: float) -> void:
 
 	var key_enter := _jp(KEY_ENTER)
 	inp["trade_enter"] = _jp(KEY_KP_ENTER) or key_enter
-	if mode == "lair":
+	if mode == "lair" and not Stage.on.is_empty():
+		Stage.tick(self, dt)
+	elif mode == "lair":
 		_update_lair(dt, key_enter)
 	elif _run_result_ready() and (key_enter or inp["interact"]):
 		_enter_lair()
@@ -3820,6 +3822,9 @@ func _zoom_step(dt: float) -> void:
 
 
 func _update_cam(dt: float) -> void:
+	if mode == "lair" and not Stage.on.is_empty():
+		Stage.camera(self)
+		return
 	if mode == "lair":
 		cam = Vector2.ZERO
 		cam_f = cam
@@ -6879,7 +6884,7 @@ func _draw_world() -> void:
 	var ents := []
 	var seen := Rect2(cam - Vector2(380, 500), Vector2(2040, 1720))
 	for p in props:
-		if not seen.has_point(p["pos"]):
+		if not seen.has_point(p["pos"]) or not Stage.on.is_empty() and Stage.bare(p):
 			continue
 		if p.get("broken", false) or p["taken"] and p.get("vanish", false):
 			continue

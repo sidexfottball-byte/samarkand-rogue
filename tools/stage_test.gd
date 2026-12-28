@@ -15,11 +15,15 @@ static func run(g) -> String:
 			var q: Array = S.PLAYS[id]["cast"][k]
 			if q[0] != "":
 				City._say("%s: %s умеет %s" % [id, k, q[3]], g.Pix.Hero3D.Crowd.HAND.get(q[0], {}).has("breathe" if q[3] == "breathe" else q[3]), "")
+		var wears := {}
 		for s in S.PLAYS[id]["script"]:
-			if s[0] == "act":
-				var st: String = S.PLAYS[id]["cast"][s[1]][0]
+			if s[0] in ["wear", "dress"]:
+				wears[s[1]] = s[2]
+			if s[0] in ["act", "wear"]:      # движение снято для того наряда, что сейчас на человеке
+				var st: String = wears.get(s[1], S.PLAYS[id]["cast"][s[1]][0])
+				var move: String = s[2] if s[0] == "act" else s[3]
 				var hand: Dictionary = g.Pix.Hero3D.Grips.HAND if st == "" else g.Pix.Hero3D.Crowd.HAND.get(st, {})
-				City._say("%s: движение %s" % [id, s[2]], hand.has(s[2]), "")
+				City._say("%s: %s, движение %s" % [id, s[1], move], hand.has(move), st)
 		g.inp["interact"] = false
 		g.inp["roll"] = false
 		S.start(g, id)
@@ -30,9 +34,9 @@ static func run(g) -> String:
 			if not S.on.is_empty() and not S.on["line"].is_empty():
 				said[S.on["line"]["text"]] = true
 			t += 1.0 / 30.0
-		City._say("%s: доиграла до конца" % id, S.on.is_empty() and t < 60.0, t)
+		City._say("%s: доиграла до конца" % id, S.on.is_empty() and t < 80.0, t)
 		City._say("%s: все реплики прозвучали" % id, said.size() == S.PLAYS[id]["script"].filter(func(s): return s[0] == "say").size(), said.size())
-		City._say("%s: вор стоит на полу" % id, not g._blocked(g.hero.pos, 10.0), g.hero.pos)
+		if not S.PLAYS[id].get("lair", false): City._say("%s: вор стоит на полу" % id, not g._blocked(g.hero.pos, 10.0), g.hero.pos)
 		S.start(g, id)
 		for k in 30: S.tick(g, 1.0 / 30.0)
 		g.inp["roll"] = true

@@ -52,6 +52,13 @@ MOVES = {w: FOLK for w in KIT} | {w: FIGHT for w in ("captain", "shield", "watch
     "guard": None}                    # форму стражника надевает вор: ей нужны все движения
 MOVES["bather"] = MOVES["bather2"] = ["breathe", "sip"]; MOVES["shirt"] = ["breathe", "die", "hauled"]; MOVES["father"] = ["breathe", "kneel", "fade"]
 MOVES["ali"] = ["breathe", "trudge", "unload", "weep", "sniff"]; MOVES["abdulla"] = ["laugh", "gloat"]; MOVES["suvchi"] = ["breathe", "stride", "lug", "flinch", "quake", "sink", "gather", "helped", "offer"]; MOVES["bandit"] = MOVES["bandit"] + ["laugh", "toss_up"]
+STYLES["bahrom"] = STYLES["dorboz"]; KIT["bahrom"] = KIT["dorboz"]
+STYLES["shogird"] = dict(STYLES["boy"], robe=rgb("35508a"), trim=rgb("d8c06a"), sash=rgb("b8862e"), hatc=rgb("2a3a6a"), pants=rgb("8a8a9a"), boots=rgb("4a3a34")); KIT["shogird"] = dict(KIT["boy"], cloth="plain", long=18)      # ученик звездочёта
+STYLES["yulduzchi"] = dict(STYLES["elder"], robe=rgb("2c2f6a"), trim=rgb("d8b04a"), sash=rgb("7a4a9a"), hatc=rgb("3a3f82"), hatc2=rgb("d8b04a"), gem=rgb("6ad0e0")); KIT["yulduzchi"] = dict(KIT["elder"], cloth="brocade", stoop=.04)
+STYLES["nigora"] = dict(STYLES["trader_w"], robe=rgb("6a3f8a"), trim=rgb("e79ab0"), sash=rgb("c9a24a")); KIT["nigora"] = dict(KIT["trader_w"], stout=-1, iris="6a4326")
+MOVES["bahrom"] = ["breathe", "stride", "balance", "teeter", "topple", "ankle", "beg", "helped", "offer"]; MOVES["guard"] = None; MOVES["shogird"] = ["breathe", "stride", "dash", "wail", "scrape", "helped", "aim_up"]; MOVES["yulduzchi"] = ["breathe", "stride", "rip", "banish"]
+MOVES["emir"] = MOVES["emir"] + ["toast"]; MOVES["citizen2"] = MOVES["citizen2"] + ["tray"]; MOVES["nigora"] = ["breathe", "stride", "plead", "bared", "point", "smirk", "rise"]; MOVES["father"] = MOVES["father"] + ["cradled", "lapse"]
+SCARF["nigora"] = (rgb("e79ab0"), rgb("fbe4e4"), rgb("c0508a"), rgb("8a3a6a"))
 for w in GAZERS: MOVES[w] = MOVES[w] + ["look"]
 
 def tone(c, k):
@@ -193,7 +200,7 @@ def build(p, who):
     if p.get("jug"): clay_jug(m, hands(0) + v3(0, .6, -4.6))
     if p.get("bundle"):                       # сложенный халат стопкой, перевязан
         c = hands(1.6) + v3(0, 1.2, 0)
-        for k, col in enumerate(("e6dcc0", "3f7fae", "e6dcc0", "3f7fae")): m.ball(c + v3(0, 0, 2.3 * k), (6.4 - .2 * k, 4.6, 1.7), rgb(col), GEAR, n=10)
+        for k, col in enumerate(("e6dcc0", "3f7fae", "e6dcc0", "3f7fae") if who != "bahrom" else ("d04434", "f2c230", "d04434", "2a8a8a")): m.ball(c + v3(0, 0, 2.3 * k), (6.4 - .2 * k, 4.6, 1.7), rgb(col), GEAR, n=10)
         m.ball(c + v3(0, .3, 3.6), (1.3, 4.9, 5.6), rgb("b23a2e"), GEAR, n=8)
     if p.get("yoke"):
         dx, dy = p["yoke"]; wood = rgb("8a5a34"); yk = [at(x, -1.5, 12.4 - .012 * x * x) for x in (-16, -8, 0, 8, 16)]; m.tube(yk, [.9, 1.2, 1.3, 1.2, .9], wood, GEAR, n=8)
@@ -201,6 +208,20 @@ def build(p, who):
             b = e + v3(dx * .5, dy, -13.0); m.tube([e, b + v3(0, 0, 4.6)], [.45, .45], rgb("d8c49a"), GEAR, n=6)
             m.tube([b + v3(0, 0, h) for h in (-3.4, -2.6, 0, 2.6, 4.4, 5.6)], [2.4, 3.2, 4.0, 3.4, 2.1, 2.6], np.array([rgb("8a4428"), rgb("d07a44"), rgb("d07a44"), rgb("2f9a98"), rgb("d07a44"), rgb("8a4428")]), GEAR, n=14)
     if p.get("shard"): m.ball(grip + v3(0, 0, -.6), (1.7, 1.2, 1.5), rgb("d07a44"), GEAR, n=6)
+    if p.get("scrap") or p.get("halves") or p.get("paper") is not None:      # бумага: клочок карты, две половины, записка
+        gl = at(p["hand_l"][0], p["hand_l"][1], 10 + p["hand_l"][2])
+        def leaf(q, w, h, col, tilt=0.0): m.ball(q, (w, 1.1, h), rgb(col), GEAR, rz(0) @ ry(tilt), 6)
+        if p.get("scrap"): leaf(grip + v3(0, -.6, -1.4), 3.0, 2.6, "e8d6a4", .3)
+        elif p.get("halves"): leaf(grip + v3(0, -.8, 1.2), 3.6, 4.4, "e8d6a4", .25); leaf(gl + v3(0, -.8, 1.2), 3.6, 4.4, "dcc690", -.3)
+        elif p["paper"] > .5: leaf(hands(2.2) + v3(0, -.6, 0), 4.4, 3.6, "f2e8cc")
+        else: m.ball(grip + v3(0, -1.0, .4), (2.2, 2.0, 1.9), rgb("f2e8cc"), GEAR, n=6)
+    if p.get("tray"):                         # медный поднос с пиалами и чайником
+        w, r = p["tray"]; c = hands(1.4) + v3(0, .4, 0); m.ball(c, (8.8, 5.6, .9), rgb("d89a3a"), GEAR, n=16); m.ball(c + v3(0, 0, .5), (7.4, 4.4, .7), rgb("f0c868"), GEAR, n=14)
+        for k, (x, y) in enumerate(((-4.6, 1.2), (4.6, 1.0), (1.8, -2.0))): m.ball(c + v3(x + w * (.8 if k % 2 else -.7), y, 1.9 + r * (k % 2)), (2.0, 1.8, 1.5), rgb("eef2ec"), GEAR, n=8); m.ball(c + v3(x, y, 3.0 + r * (k % 2)), (1.4, 1.3, .5), rgb("a8562a"), GEAR, n=6)
+        m.ball(c + v3(-.8, .8, 3.0 + r * .5), (2.6, 2.4, 2.6), rgb("2f6fae"), GEAR, n=9); m.ball(c + v3(-.8, .8, 5.6 + r * .5), (1.0, 1.0, .8), rgb("f0c868"), GEAR, n=6)
+    if p.get("bowl"): c = grip + v3(0, -.6, 2.4); m.tube([c + v3(0, 0, -2.0), c, c + v3(0, 0, 1.8)], [1.0, 2.8, 3.6], rgb("f0c050"), GEAR, n=12); m.ball(c + v3(0, 0, 1.7), (2.8, 2.8, .7), rgb("8a2438"), GEAR, n=8)
+    if p.get("bruise"):
+        for h in ("hand_r", "hand_l"): m.ball(at(p[h][0] * 1.02, p[h][1] - 2.6, 10 + p[h][2] + 1.6), (2.3, 1.9, 1.7), rgb("7a3c86"), GEAR, n=6)
     if "purse" in p: c = grip + v3(0, 0, 2.6 + p["purse"]); m.ball(c, (3.0, 2.8, 3.0), rgb("d89a3a"), GEAR, n=8); m.ball(c + v3(0, 0, 3.2), (1.6, 1.6, 1.0), rgb("8a2f28"), GEAR, n=6)
     if p.get("weight") and who == "abdulla": iron_weight(m, at(p["hand_l"][0], p["hand_l"][1] + .6, 11.6 + p["hand_l"][2]))
     # --- голова
