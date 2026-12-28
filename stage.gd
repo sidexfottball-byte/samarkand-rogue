@@ -13,7 +13,8 @@ const Shard := preload("res://shard.gd")
 const Water := preload("res://water.gd")
 const Bone := preload("res://bone.gd")
 const Wire := preload("res://tightrope.gd")
-const QUESTS := {"weight": Weight, "belt": Belt, "shard": Shard, "water": Water, "bone": Bone, "wire": Wire}      # задания внутри сценки: шаг play отдаёт вора игроку, пока задание не сделано
+const Barrack := preload("res://barrack.gd")
+const QUESTS := {"weight": Weight, "belt": Belt, "shard": Shard, "water": Water, "bone": Bone, "wire": Wire, "barrack": Barrack}      # задания внутри сценки: шаг play отдаёт вора игроку, пока задание не сделано
 const NEAR := 2.0
 const CLOSE := 8.0 / 3.0
 const WIDE := 4.0 / 3.0
@@ -373,6 +374,33 @@ const PLAYS := {
 			["wait", 0.2], ["end", Vector2(58.8, 21.4)],
 		],
 	},
+	"barrack": {
+		"hall": true,
+		"cell": "registan",
+		"night": 0.24,
+		"cast": {
+			"hero": ["", Vector2(2.4, 10.4), 0.0, "breathe", 5.0],
+			"s1": ["guard", Barrack.BEDS["s1"][0], 0.0, "die", 60.0, true], "s2": ["guard", Barrack.BEDS["s2"][0], PI, "die", 60.0, true], "s3": ["guard", Barrack.BEDS["s3"][0], 0.0, "die", 60.0, true], "s4": ["guard", Barrack.BEDS["s4"][0], 0.0, "die", 60.0, true], "s5": ["guard", Barrack.BEDS["s5"][0], 0.0, "die", 60.0, true], "s6": ["guard", Barrack.BEDS["s6"][0], PI, "die", 60.0, true], "s7": ["guard", Barrack.BEDS["s7"][0], 0.0, "die", 60.0, true], "s8": ["guard", Barrack.BEDS["s8"][0], PI, "die", 60.0, true], "s9": ["guard", Barrack.BEDS["s9"][0], 0.0, "die", 60.0, true],
+		},
+		"clear": Rect2(0.0, 0.0, 1.0, 1.0),
+		"props": {"key": Barrack.KEY, "cage": Barrack.CAGE, "piece3": Vector2(11.0, 11.9), "eyes": Vector2(11.0, 10.6)},
+		"script": [
+			["lift", "hero", 260.0, 0.0], ["cam", Vector2(3.6, 9.0), NEAR, 0.0], ["wait", 0.9], ["drop", "hero", 0.5], ["act", "hero", "crouch", 5.0], ["wait", 0.5], ["thud", "hero"], ["wait", 0.9],
+			["cam", Vector2(8.6, 7.6), NEAR, 1.6], ["wait", 1.6],
+			["say", "hero", "Спят… А храпит-то как! Под такой храп хоть пляши.", "sly"],
+			["act", "hero", "breathe", 5.0], ["cam", Vector2(18.4, 1.8), NEAR, 1.4], ["wait", 2.1], ["cam", Vector2(11.0, 1.8), NEAR, 1.0], ["wait", 1.6],
+			["cam", Vector2(8.4, 4.85), 1.2, 1.0], ["wait", 1.0],
+			["play"],
+			["set", "cage", 1.0, 0.7], ["cam", Vector2(11.0, 1.3), CLOSE, 0.8], ["act", "hero", "steal", 6.0], ["wait", 1.0],
+			["set", "got", 1.0, 0.0], ["step", "hero", Vector2(12.4, 1.7), 66.0], ["until", "hero"], ["face", "hero", 1.57], ["act", "hero", "breathe", 5.0], ["set", "up", 1.0, 1.0], ["wait", 1.6],
+			["say", "hero", "Третий кусок!", "glad"],
+			["set", "up", 0.0, 0.4], ["wait", 0.5], ["slam", Vector2(11.0, 11.0)], ["wait", 0.5], ["act", "hero", "alert", 10.0, true],
+			["dark"], ["wait", 0.5], ["hide", "s1"], ["hide", "s2"], ["hide", "s3"], ["hide", "s4"], ["hide", "s5"], ["hide", "s6"], ["hide", "s7"], ["hide", "s8"], ["hide", "s9"], ["set", "beds", 1.0, 0.0], ["set", "eyes", 1.0, 0.8], ["cam", Vector2(11.0, 8.8), NEAR, 0.0], ["wait", 1.5], ["slam", Vector2(11.0, 10.6)], ["wait", 0.8],
+			["say", "hero", "Вся стража разбежалась… Так вот какой у них начальник!", "fear"],
+			["cam", Vector2(11.0, 6.8), WIDE, 0.8], ["wait", 0.8], ["set", "eyes", 0.0, 0.3], ["wait", 0.3],
+			["end"],
+		],
+	},
 	"observatory": {
 		"night": 0.07,
 		"cast": {
@@ -449,7 +477,7 @@ const PLAYS := {
 		"cell": "palace",
 		"night": 0.14,
 		"cast": {
-			"emir": ["emir", Vector2(34.4, 9.3), 2.6, "die", 0.0],
+			"emir": ["emir", Vector2(34.4, 9.3), 2.6, "die", 60.0, true],
 			"nigora": ["nigora", Vector2(36.6, 4.75), PI / 2, "breathe", 5.0],
 			"hero": ["", Vector2(32.6, 8.7), 0.3, "breathe", 6.0],
 		},
@@ -569,10 +597,11 @@ static func start(g, id: String) -> void:
 	var off: Vector2 = Vector2(g.houses.plan.vault_at) if play.get("hall", false) else g.town.cell_off(play.get("cell", id)) if g.town != null and not play.get("lair", false) else Vector2.ZERO
 	Bone.q = {}
 	Wire.q = {}
+	Barrack.q = {}
 	var men := {}
 	for k in play["cast"]:
 		var q: Array = play["cast"][k]
-		men[k] = {"style": q[0], "pos": (q[1] + off) * TS, "face": q[2], "anim": q[3], "fps": q[4], "t": absf(hash(k) % 7) if q[3] == "breathe" else 0.0, "gait": 0.0, "to": null, "once": false, "speed": 0.0}
+		men[k] = {"style": q[0], "pos": (q[1] + off) * TS, "face": q[2], "anim": q[3], "fps": q[4], "t": absf(hash(k) % 7) if q[3] == "breathe" else 0.0, "gait": 0.0, "to": null, "once": q.size() > 5, "speed": 0.0}
 	var clear: Rect2 = play["clear"]
 	var no: Rect2 = play.get("bare", Rect2())
 	on = {"play": null, "open": 0.0, "bare": Rect2((no.position + off) * TS, no.size * TS), "v": {}, "face": {}, "note": {}, "runs": [], "jolt": 0.0, "id": id, "men": men, "off": off, "i": 0, "wait": 0.0, "t": 0.0, "line": {}, "fx": [], "until": "", "zoom": WIDE, "at": Vector2.ZERO, "cut": {}, "out": 0.0, "veiled": g.Mask.on, "veil_at": -1.0, "props": play.get("props", {}).duplicate(), "dip": -1.0, "wear": [], "jug": {},
@@ -784,6 +813,8 @@ static func _to_play() -> int:
 static func draw_low(g, c: CanvasItem) -> void:
 	if on["id"] == "shard":
 		Shard.draw_floor(on, c)
+	if on["id"] == "barrack":
+		Barrack.draw_floor(on, c)
 	if on["play"] != null:
 		on["play"].draw_low(g, on, c)
 

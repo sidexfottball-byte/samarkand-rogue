@@ -80,7 +80,7 @@ static func run(game) -> String:
 		elif id == "registan":
 			_skip()
 			City._say("за сценкой сразу канаты", _until(func(): return _saw("wire"), 4.0), g.Stage.on.get("id", ""))
-			g.story["scenes"].append("wire")      # дальше: tightrope_test
+			g.story["scenes"].append_array(["wire", "barrack"])      # дальше: tightrope_test и barrack_test
 			T.quit(g)
 			g.hero.pos = at
 		else:

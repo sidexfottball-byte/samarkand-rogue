@@ -238,7 +238,7 @@ static func caught(g) -> void:
 	if F["key"] == "bazaar":
 		e.pos = at(g, 12.4, 10.5)
 	else:
-		e.pos = at(g, 11.0, 4.6)
+		e.pos = at(g, 11.0, 4.6 if F["key"] == "slums" else 10.2)
 	e.face = (g.hero.pos - e.pos).angle()
 	e.state = "chase"
 	_to("walk")
@@ -1299,7 +1299,7 @@ static func _after(g, e, dt: float) -> void:
 			g.story["keys"] = true
 			g.wanted = false
 			g.heat = 0
-			g._say("Ключи стражи твои, розыск снят: замки открыты.", 5.0)
+			g._say(("Третий кусок скрижали твой! " if g.Tale.seen(g, "barrack") else "") + "Ключи стражи твои, розыск снят: замки открыты.", 5.0)
 		"slums":
 			g.Guild.respect += 2
 			g._say("Второй кусок скрижали твой! Шайка разошлась и в твою лавку больше не ломится." if g.Tale.seen(g, "ataman") else "Шайка разошлась: разбойники больше не ломятся в твою лавку.", 6.0)

@@ -104,9 +104,10 @@ static func run(game) -> String:
 			City._say("проходится целиком", _until(func(): return not Belt._playing(), 120.0), [W.q["row"], W.q["tilt"], W.q["tries"] - tries])
 			City._say("с трюками стража не лезет", W.q["fights"] == 0, W.q["fights"])
 		print("WIRE ", how, " падений ", W.q["tries"] - tries, " трюков ", W.q["tricks"], " секунд ", snappedf(W.q["t"] - t0, 0.1))
-	City._say("сценка до конца", Belt._until(func(): return g.Stage.on.is_empty(), 30.0), g.Stage.on.get("i", -1))
-	City._say("записано, вор на земле", T.seen(g, "wire") and not g._blocked(g.hero.pos, 10.0), g.hero.pos / TS - g.town.cell_off("registan"))
+	City._say("с крыши прямо в караульню", Belt._until(func(): return g.houses.on and g.Stage.on.get("id", "") == "barrack", 30.0), g.Stage.on.get("i", -1))
+	City._say("записано", T.seen(g, "wire"))
 	T.quit(g)
+	g.houses.leave(g, Vector2.INF, true)
 	T.force = false
 	g.story = was
 	g.Bosses.restore(null)

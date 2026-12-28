@@ -13,7 +13,7 @@ const Pix := preload("res://pix.gd")
 const QUARTERS := ["bazaar", "slums", "registan", "observatory", "palace"]
 const YARD := Rect2(22.0, 16.6, 20.0, 11.4)      # двор дворца, плитки места
 const DOOR := Vector2(30.0, 4.5)                 # железная дверь в тронном зале
-const QUEST := {"bazaar": ["weight", "belt"], "slums": ["water", "bone"], "registan": ["wire"]}      # задания квартала: одно за другим, сразу за сценкой
+const QUEST := {"bazaar": ["weight", "belt"], "slums": ["water", "bone"], "registan": ["wire", "barrack"]}      # задания квартала: одно за другим, сразу за сценкой
 const CALM := 3.4                                # столько вор уже в квартале: название места прочитано
 const NOON := 200.0
 
@@ -77,7 +77,10 @@ static func after(g) -> void:
 		"bone":
 			g._save()
 			visit(g)
-		"ataman":
+		"wire":
+			g._save()
+			_inside(g, "registan", "barrack")
+		"ataman", "barrack":
 			g._save()
 			Bosses.caught(g)
 		"belt":
@@ -152,8 +155,11 @@ static func door(g, id: String) -> bool:
 	if hidden(g, id):
 		g._say("Ковёр как ковёр.", 2.5)
 		return true
-	if id == "registan" and on(g) and not seen(g, "wire"):
-		g._say("Стой! Посторонним вход запрещён!", 3.0)
+	if id == "registan" and on(g) and not seen(g, "barrack"):
+		if seen(g, "wire"):
+			_inside(g, "registan", "barrack")
+		else:
+			g._say("Стой! Посторонним вход запрещён!", 3.0)
 		return true
 	if id == "slums" and on(g) and not seen(g, "ataman"):
 		if seen(g, "bone"):
@@ -214,6 +220,9 @@ static func tick(g, dt: float) -> void:
 	_t += dt
 	if _t > CALM and _quiet(g):
 		_cell = ""
+		if what == "barrack":      # это уже внутри караульни
+			_inside(g, "registan", what)
+			return
 		play(g, what, g.hero.pos)
 
 
