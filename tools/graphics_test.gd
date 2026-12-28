@@ -60,7 +60,7 @@ static func run(g) -> Array:
 	g.worn.body = wore
 	# годы, портреты, камера
 	var S = preload("res://seasons.gd")
-	if [S.of_day(1), S.of_day(4), S.of_day(5), S.of_day(11), S.of_day(15), S.of_day(21)] != [0, 0, 1, 2, 3, 0]: bad.append("season")
+	if [S.of_day(1), S.of_day(4), S.of_day(8), S.of_day(11), S.of_day(18), S.of_day(19)] != [0, 1, 2, 3, 3, 0]: bad.append("season")
 	var P = preload("res://portrait.gd")
 	for who in P.LOOK:
 		if P.make(who, "calm").get_size() != Vector2i(150, 150): bad.append("portrait_" + who)
