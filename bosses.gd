@@ -12,6 +12,7 @@ const Strangers := preload("res://strangers.gd")
 const Talk := preload("res://talk.gd")
 const Arcs := preload("res://boss_arcs.gd")
 const Looks := preload("res://boss_looks.gd")
+const Captive := preload("res://captive.gd")
 const Father := preload("res://father.gd")
 const Unstick := preload("res://unstick.gd")
 const W := 22
@@ -211,10 +212,11 @@ static func enter(g) -> void:
 		if g.story.get("beast", false):      # за железной дверью: чудище без слов
 			F["beast"] = true
 			F["name"] = "Зверь за дверью"
-			F["phase"] = 2
 			F["out"] = true
-			F["mask"] = true
 			e.nm = F["name"]
+			e.hp = Captive.HP
+			F["full"] = Captive.HP
+			Looks.Mob.warm("captive")
 			g._say("Дверь захлопнулась. Из темноты поднялся зверь.", 4.0)
 			g._sfx("roar", e.pos, 0.0)
 		else:      # человек: чудища внутри него нет, оно за дверью
@@ -264,7 +266,7 @@ static func lights(g, out: Array) -> void:
 		out.append([Vector4(at0.x, at0.y, r, 0.7), Color(0.6, 0.8, 1.0, 0.0) if m.get("star", false) else Color(1.0, 0.5, 0.35, 0.0)])
 	var e = F["e"]
 	if F["dark"] > 0.0 and F["over"] == "":
-		out.append([Vector4(e.pos.x - g.cam_view.x, e.pos.y - g.cam_view.y - 30.0, 170.0, 0.8), Color(1.0, 0.7, 0.35, 0.0) if F["key"] == "registan" else Color(0.6, 0.4, 1.0, 0.0)])
+		out.append([Vector4(e.pos.x - g.cam_view.x, e.pos.y - g.cam_view.y - 30.0 - Captive.lift(F) * 0.6, 270.0 if F.get("beast", false) else 170.0, 1.0 if F.get("beast", false) else 0.8), Color(1.0, 0.42, 0.34, 0.0) if F.get("beast", false) else Color(1.0, 0.7, 0.35, 0.0) if F["key"] == "registan" else Color(0.6, 0.4, 1.0, 0.0)])
 
 
 # груда ящиков или мешков вместо колонны
@@ -577,11 +579,11 @@ static func _think(g, e, dt: float) -> void:
 		return
 	# половина жизни: вторая повадка
 	var share: float = float(e.hp) / F["full"]
-	if F["phase"] == 1 and share <= (0.66 if F["key"] == "palace" and not F.get("man", false) else 0.5):
+	if F["phase"] == 1 and share <= (0.66 if _three() else 0.5):
 		F["phase"] = 2
 		_turn(g, e)
 		return
-	if F["phase"] == 2 and F["key"] == "palace" and not F.get("man", false) and share <= 0.33:
+	if F["phase"] == 2 and _three() and share <= 0.33:
 		F["phase"] = 3
 		_turn(g, e)
 		return
@@ -590,7 +592,14 @@ static func _think(g, e, dt: float) -> void:
 		"registan": _captain(g, e, dt, to)
 		"slums": _ataman(g, e, dt, to)
 		"observatory": _stargazer(g, e, dt, to)
-		"palace": _emir(g, e, dt, to)
+		"palace":
+			if F.get("beast", false): Captive.think(g.Bosses, g, e, dt, to)
+			else: _emir(g, e, dt, to)
+
+
+# три повадки только у прежнего Зулмат-бека с личиной; у человека и у зверя по две
+static func _three() -> bool:
+	return F["key"] == "palace" and not F.get("man", false) and not F.get("beast", false)
 
 
 static func _rest(t: float) -> void:
@@ -604,7 +613,7 @@ const SLIP := 0.26
 
 # решает, уйдёт ли от этого удара. Оглушённого и занятого замахом бить можно
 static func _slips(g, e) -> bool:
-	if F.get("far", false) or not (F["step"] in ["walk", "rest"] or F["step"] == "throw" and F["key"] == "bazaar") or F.get("howls", false) or F["t"] < F.get("slip_at", 0.0):
+	if F.get("far", false) or F.get("beast", false) or not (F["step"] in ["walk", "rest"] or F["step"] == "throw" and F["key"] == "bazaar") or F.get("howls", false) or F["t"] < F.get("slip_at", 0.0):
 		return false
 	F["took"] = int(F.get("took", 0)) + 1
 	if F["took"] <= (2 if F["step"] == "walk" else 4) - int(F["phase"] > 1):      # пару ударов пропустит, отдыхая больше
@@ -661,6 +670,11 @@ static func _slip(g, e, dt: float, to: Vector2) -> void:
 # смена повадки: крик, на миг неуязвим
 static func _turn(g, e) -> void:
 	F["marks"] = []
+	if F.get("beast", false):
+		_to("tear")
+		g._sfx("chain", e.pos, 0.0)
+		g._say("Зверь рвёт цепь.", 3.0)
+		return
 	g.shake = 0.5
 	g.fx.roar(g, e.pos)
 	g._sfx("shout", e.pos, 2.0)
@@ -685,7 +699,7 @@ static func _turn(g, e) -> void:
 			word = "Небо, упади!"
 			F["howls"] = true
 		"palace":
-			word = "Стража! Щиты!" if F["phase"] == 2 else "Р-р-ра!" if F.get("beast", false) else "Хватит масок. Я Зулмат, тьма."
+			word = "Стража! Щиты!" if F["phase"] == 2 else "Хватит масок. Я Зулмат, тьма."
 			if Looks.on("palace") and not F.get("man", false):
 				F["howls"] = true
 				F["out"] = true
@@ -1196,7 +1210,7 @@ static func _emir(g, e, dt: float, to: Vector2) -> void:
 static func ward(g, e) -> bool:
 	if F.is_empty():
 		return false
-	if F["over"] != "" or F["step"] in ["talk", "smoke", "slip"]:
+	if F["over"] != "" or F["step"] in ["talk", "smoke", "slip", "tear", "leap"]:
 		return true
 	if F["step"] == "guard":
 		F["parry"] = true
@@ -1209,6 +1223,8 @@ static func ward(g, e) -> bool:
 		return true
 	if F["step"] == "dizzy":
 		e.hp -= 1                  # пока открыт, бить выгоднее
+	elif F["step"] == "still":
+		e.hp -= 3                  # отец на миг пришёл в себя и не защищается
 	F["hits"] += 1
 	return false
 
@@ -1219,7 +1235,7 @@ static func end(g, e) -> void:
 	e.hp = 1
 	if F["over"] != "":          # уже сдался: второй раз не платит
 		return
-	var last := 3 if F["key"] == "palace" and not F.get("man", false) else 2
+	var last := 3 if _three() else 2
 	if F["phase"] < last:        # сильный удар не перескакивает через повадку: она ещё впереди
 		e.hp = maxi(1, int(F["full"] * (0.5 if last == 2 else 0.66 if F["phase"] == 1 else 0.33)))
 		return
@@ -1346,7 +1362,7 @@ static func _touch(g, e) -> void:
 	var h = g.hero
 	match F["key"] + " " + F["step"]:
 		"registan dash", "slums lunge", "palace dash":
-			if not F.get("hit", false) and e.pos.distance_to(h.pos) < 48.0:
+			if not F.get("hit", false) and e.pos.distance_to(h.pos) < (66.0 if F.get("beast", false) else 48.0):
 				F["hit"] = true
 				g._hurt_hero(1, e.pos)
 		"observatory beam":
@@ -1625,5 +1641,5 @@ static func draw_hud(g, c: CanvasItem, f: Font) -> void:
 	c.draw_rect(r, Color(0, 0, 0, 0.6))
 	var k: float = 0.0 if F["over"] == "force" else clampf(float(e.hp) / F["full"], 0.0, 1.0)
 	c.draw_rect(Rect2(r.position + Vector2(1, 1), Vector2((r.size.x - 2) * k, r.size.y - 2)), Color("d8543c") if F["step"] != "dizzy" else Color("ffd76a"))
-	for s in ([0.33] if F.get("beast", false) else [0.5] if F.get("man", false) else [0.66, 0.33] if F["key"] == "palace" else [0.5]):
+	for s in ([0.66, 0.33] if _three() else [0.5]):
 		c.draw_rect(Rect2(r.position + Vector2(r.size.x * s - 1, 0), Vector2(2, r.size.y)), Color("1a1010"))

@@ -13,7 +13,8 @@ const TOUCH := 60.0                 # рывок задевает на 46–48 �
 # удар по отметке m. Почерк: меняла крутит кошель на цепи, у сабель удары чередуются
 static func swing(g, e, key: String, m: Dictionary) -> void:
 	var sm = g.fx.smear
-	var kind: String = OF.get(key, "boss_shade") if key != "slums" or not g.Bosses.F.get("out", false) else OUT
+	var beast: bool = key == "palace" and g.Bosses.F.get("beast", false)
+	var kind: String = OUT if beast or key == "slums" and g.Bosses.F.get("out", false) else OF.get(key, "boss_shade")
 	if m["kind"] == "circle":
 		var way := 1.0 if int(e.cut) % 2 == 0 else -1.0
 		sm.swing(g, e, kind, m["r"], g.hero.pos.angle_to_point(e.pos), TAU, way, 0.30, 20.0)
@@ -41,13 +42,14 @@ static func swing(g, e, key: String, m: Dictionary) -> void:
 	e.cut += 1
 	match key:
 		"registan": g.juice.sparks(e.pos + dir * reach * 0.7 + Vector2(0, -26), a + PI * 0.5 * side, 7, Color("ffc070"))
-		"palace": g.fx.embers(e.pos + dir * reach * 0.6 + Vector2(0, -30), 7, Color("ffc94a"), 40.0, 0.7, 16.0, dir * 60.0)
+		"palace" when not beast: g.fx.embers(e.pos + dir * reach * 0.6 + Vector2(0, -30), 7, Color("ffc94a"), 40.0, 0.7, 16.0, dir * 60.0)
 		"slums": g.juice.dust(e.pos + dir * reach * 0.6, 4, dir, 1.0)
 
 
 static func rush(g, e, key: String, dir: Vector2, long: float) -> void:
 	var sm = g.fx.smear
-	var kind: String = OF[key] if key != "slums" or not g.Bosses.F.get("out", false) else OUT
+	var beast: bool = key == "palace" and g.Bosses.F.get("beast", false)
+	var kind: String = OUT if beast or key == "slums" and g.Bosses.F.get("out", false) else OF[key]
 	var a := dir.angle()
 	var side := 1.0 if cos(a) >= -0.01 else -1.0
 	sm.trail(g, e, kind.replace("boss_", "run_"), 170.0 if key == "slums" else 230.0, dir, long, 34.0)

@@ -136,8 +136,8 @@ static func run(game) -> String:
 	City._say("снова зверь", g.Bosses.F.get("beast", false), "")
 	F = g.Bosses.F
 	F["e"].hp = 20
-	_frame(90)
-	City._say("темнота у зверя", g.Bosses.F["phase"] == 3, g.Bosses.F["phase"])
+	_frame(240)
+	City._say("темнота у зверя", g.Bosses.F["phase"] == 2 and g.Bosses.F["dark"] > 0.0, g.Bosses.F["phase"])
 	g.Bosses.end(g, g.Bosses.F["e"])
 	City._say("отец", _until(func(): return _saw("father"), 5.0), g.Stage.on.get("id", ""))
 	City._say("отец доиграл, сила Нигоры", _until(func(): return _saw("power"), 60.0), g.Stage.on.get("id", ""))

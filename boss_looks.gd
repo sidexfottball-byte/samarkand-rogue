@@ -5,6 +5,7 @@ const Pix := preload("res://pix.gd")
 const Mob := preload("res://mob3d.gd")
 const KIND := {"registan": "hound", "observatory": "owl", "slums": "buran", "palace": "zulmat"}
 const BIG := {"hound": 1.0, "owl": 1.0, "buran": 1.0, "zulmat": 1.0, "captive": 1.0}
+const Captive := preload("res://captive.gd")
 const BORN := 1.3      # столько из атамана вылезает чудище
 
 
@@ -23,6 +24,8 @@ static func pose(g, F: Dictionary, e) -> Array:
 		return F["show"]
 	var st: float = F["st"]
 	var t: float = g.time
+	if F.get("beast", false):
+		return Captive.pose(F, e, st, t)
 	if F["key"] == "slums" and F["over"] != "":
 		return ["fall", int(st * 9.0), false]
 	if F["key"] == "palace":
@@ -163,9 +166,11 @@ static func draw(g, F: Dictionary, e) -> bool:
 	if F["over"] != "":      # лежит мордой к нам, а не спиной
 		look = Vector2(0.7 if look.x >= 0.0 else -0.7, 0.7)
 	var side := absf(look.x)
+	var up: float = Captive.lift(F) if kind == "captive" else 0.0
+	var small := 1.0 - up / 420.0
 	c.draw_set_transform(e.pos + Vector2(0, -4), 0.0, Vector2(1.0, lerpf(0.62, 0.42, side)))
-	c.draw_circle(Vector2.ZERO, lerpf(40.0, 58.0, side), Color(0, 0, 0, 0.3))
-	c.draw_circle(Vector2.ZERO, lerpf(30.0, 44.0, side), Color(0, 0, 0, 0.22))
+	c.draw_circle(Vector2.ZERO, lerpf(40.0, 58.0, side) * small, Color(0, 0, 0, 0.3))
+	c.draw_circle(Vector2.ZERO, lerpf(30.0, 44.0, side) * small, Color(0, 0, 0, 0.22))
 	c.draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 	var mod := Color(1.9, 1.5, 1.5) if e.flash > 0.0 else Color.WHITE
 	if kind == "hound" and F["over"] == "":      # свет фонаря на полу
@@ -185,4 +190,4 @@ static func draw(g, F: Dictionary, e) -> bool:
 		for q in 4:
 			c.draw_circle(Vector2.ZERO, 118.0 - q * 22.0 + 5.0 * sin(g.time * 5.0 + q), Color(0.95, 0.68, 0.38, 0.075))
 		c.draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
-	return Mob.draw(c, kind, p[0], p[1], e.pos + Vector2(0, 4), look, mod, p[2], BIG[kind])
+	return Mob.draw(c, kind, p[0], p[1], e.pos + Vector2(0, 4 - up), look, mod, p[2], BIG[kind])

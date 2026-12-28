@@ -4,7 +4,7 @@ extends RefCounted
 # Ведущий упал или вышел: босс остаётся у второго с той же жизнью.
 const RATE := 0.05
 const STALE := 0.9            # писем нет дольше: дальше бой мой
-const STEPS := ["talk", "walk", "rest", "dizzy", "greed", "chain", "throw", "relight", "cut", "flash", "aim", "dash", "slash", "lunge", "smoke", "behind", "warm", "beam", "stars", "guard", "spikes", "slip"]
+const STEPS := ["talk", "walk", "rest", "dizzy", "greed", "chain", "throw", "relight", "cut", "flash", "aim", "dash", "slash", "lunge", "smoke", "behind", "warm", "beam", "stars", "guard", "spikes", "slip", "paw", "feint", "crouch", "leap", "land", "still", "tear"]
 const SHAPES := ["circle", "cone", "line"]
 const THINGS := ["boss_coffer", "boss_wick", "boss_mirror", "boss_winch"]      # что в зале можно тронуть
 const STYLES := ["guard", "bandit", "shield", "emir"]      # emir — тени Зулмат-бека
@@ -455,6 +455,9 @@ func _echo(g, step: String) -> void:
 	var F: Dictionary = B.F
 	var e = F["e"]
 	F["hit"] = false
+	if F.get("beast", false):
+		B.Captive.echo(B, g, e, step)
+		return
 	match step:
 		"dizzy":
 			var word: String = {"bazaar": "Собирает монеты", "registan": "Тычет фонарём в фитиль" if F["sniffs"] else "Влетел в столб!", "slums": "Когти застряли!" if F["out"] else "Сабля застряла!", "observatory": "Ослеп", "palace": "Клинок в камне!"}[F["key"]]

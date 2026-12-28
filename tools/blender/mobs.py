@@ -476,7 +476,7 @@ MOBS = {
     "cock": (cock, 1.0, 36, 36, 6, FIVE, {"walk": 8, "idle": 4, "peck": 6}),
     "owl": (beasts.owl, 1.24, 304, 176, 24, FIVE, beasts.OWL),
     "buran": (beasts.buran, 1.42, 296, 196, 34, FIVE, beasts.BURAN),
-    "captive": (captive.captive, 1.55, 380, 290, 62, FIVE, captive.CAPTIVE),
+    "captive": (captive.captive, 1.55, 380, 316, 88, FIVE, captive.CAPTIVE),
     "zulmat": (zulmat.zulmat, 1.62, 336, 256, 44, FIVE, zulmat.ZULMAT),
     "hound": (beasts.hound, 1.3, 200, 156, 34, FIVE, beasts.MOVES),
     "drummer": (lambda anim, t, k, n: bones(anim, t, k, n, "drum"), 1.0, 96, 78, 7, FIVE, {"walk": 12, "idle": 8, "beat": 8}),

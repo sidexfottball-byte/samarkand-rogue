@@ -436,14 +436,14 @@ static func _beast(c: CanvasItem, p: Vector2, v: Dictionary, t: float) -> void:
 	var down: bool = v.get("beast", 0.0) > 0.5
 	Pix.shadow(c, p + Vector2(0, -3), 70.0 * (1.0 - ash), 0.5)
 	var fell: float = v.get("fell", 0.0)      # тот же зверь, с которым только что был бой
-	Mob.draw(c, "zulmat", "crack" if down else "ddizzy", int(fell * 11.0) if down else int(t * 7.0), p, Vector2(0.7, 0.7), Color(1.0 - 0.6 * ash, 1.0 - 0.7 * ash, 1.0 - 0.6 * ash, 1.0 - ash))
+	Mob.draw(c, "captive", "fallx" if down else "dizzyx", int(fell * 11.0) if down else int(t * 7.0), p + Vector2(0, 4), Vector2(0.7, 0.7), Color(1.0 - 0.6 * ash, 1.0 - 0.7 * ash, 1.0 - 0.6 * ash, 1.0 - ash))
 	if ash > 0.0:
 		for k in 90:
 			var h := absi(hash(k * 5171))
 			var born := (h % 100) / 140.0
 			var u := (ash - born) / 0.4
 			if u <= 0.0 or u >= 1.0: continue
-			var q := p + Vector2((h / 100) % 180 - 90, -(h / 18000) % 90 - 4)
+			var q := p + Vector2((h / 100) % 230 - 115, -(h / 23000) % 120 - 4)
 			q += Vector2(26.0 * u + 8.0 * sin(t * 3.0 + k), -70.0 * u)
 			c.draw_rect(Rect2(q.snapped(Vector2(D, D)), Vector2(D * 2, D * 2)), Color(Color("2a2030") if k % 4 else Color("ff9a5a"), 1.0 - u))
 
