@@ -238,7 +238,7 @@ static func caught(g) -> void:
 	if F["key"] == "bazaar":
 		e.pos = at(g, 12.4, 10.5)
 	else:
-		e.pos = at(g, 11.0, {"slums": 4.6, "observatory": 8.4}.get(F["key"], 10.2))
+		e.pos = at(g, 11.0, {"slums": 4.6, "observatory": 7.4}.get(F["key"], 10.2))
 	e.face = (g.hero.pos - e.pos).angle()
 	e.state = "chase"
 	_to("walk")

@@ -492,7 +492,7 @@ const PLAYS := {
 			["say", "hero", "Четвёртый! Теперь все части мои.", "glad"],
 			["set", "up", 0.0, 0.4], ["wait", 0.4],
 			["cam", Vector2(15.2, 3.4), NEAR, 0.8], ["set", "owl", 1.0, 0.0], ["slam", Vector2(15.2, 4.8)], ["wait", 1.4],
-			["cam", Vector2(11.4, 5.4), WIDE, 0.9], ["set", "fly", 1.0, 1.3], ["act", "hero", "alert", 10.0, true], ["wait", 1.3], ["slam", Vector2(11.0, 8.4)], ["wait", 0.6],
+			["cam", Vector2(11.4, 6.0), WIDE, 0.9], ["set", "fly", 1.0, 1.3], ["act", "hero", "alert", 10.0, true], ["wait", 1.3], ["slam", Vector2(11.0, 7.4)], ["wait", 0.6],
 			["say", "star", "Угу-у! Кто трогал мою луну?!", "angry"],
 			["say", "hero", "Так звездочёт и есть сова!", "fear"],
 			["wait", 0.2], ["end"],
@@ -673,6 +673,8 @@ static func start(g, id: String) -> void:
 		"clear": Rect2((clear.position + off) * TS, clear.size * TS)}
 	g.hero.moving = false
 	g.Pain.t = 0.0      # красные края от удара не застывают на всю сценку
+	if is_instance_valid(g.Pain.rect):
+		g.Pain.rect.visible = false
 	if not play.get("lair", false):
 		g.hero.pos = men["hero"]["pos"]
 	if g.town != null and not play.get("lair", false):      # вещи и дома вокруг сценки, а не там, где вор стоял раньше

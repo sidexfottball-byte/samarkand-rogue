@@ -325,7 +325,7 @@ static func _perch(g, c: CanvasItem, p: Vector2, v: Dictionary, t: float) -> voi
 	_dot(c, p, -13, -35, 26, 5, Color("e0b050"))
 	var away: float = v.get("fly", 0.0)      # 0 сидит, 1 слетела на пол
 	var wake: float = 1.0 if v.get("owl", 0.0) > 0.0 else 0.0 if q.is_empty() else clampf(q["wake"], 0.0, 1.0)
-	var land: Vector2 = (Vector2(11.0, 8.4) + g.Stage.on["off"]) * TS
+	var land: Vector2 = (Vector2(11.0, 7.4) + g.Stage.on["off"]) * TS
 	var at := (p + Vector2(0, -50)).lerp(land, smoothstep(0.0, 1.0, away)) - Vector2(0, 90.0 * sin(away * PI))
 	var big := lerpf(2.0 / 3.0, 1.0, away)
 	if away > 0.0:
