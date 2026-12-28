@@ -192,6 +192,7 @@ func _open(g) -> void:
 	_blank(g)
 	fires = []
 	burns = []
+	Foes.Ajdaha.Blaze.clear()
 	blasts = []
 	Foes.Depths.clear()
 	g.parkour = Parkour.new()
@@ -521,11 +522,11 @@ func _sparks(g, dt: float) -> void:
 		f["pos"] += f["vel"] * dt
 		f["t"] -= dt
 		var t: Vector2i = g.lvl.tile_of(f["pos"])
-		if not g.lvl.is_floor(t.x, t.y) or g._prop_pen(f["pos"], 4.0) > 0.0:
+		if not g.lvl.is_floor(t.x, t.y) or g._prop_pen(f["pos"], 4.0) > 0.0 and not f.get("back", false):
 			f["t"] = 0.0
 			g.fx.fire_hit(f["pos"] + Vector2(0, -20), f.get("blue", false))
 			g._sfx("fire_hit", f["pos"])
-		elif not h.dead and f["pos"].distance_to(h.pos) < 22.0 and not g._rolled_away() and h.inv_t <= 0.0:
+		elif not f.get("back", false) and not h.dead and f["pos"].distance_to(h.pos) < (30.0 if f.get("big", false) else 22.0) and not g._rolled_away() and h.inv_t <= 0.0:
 			f["t"] = 0.0
 			g.fx.fire_hit(f["pos"] + Vector2(0, -20), f.get("blue", false))
 			if not g.Suits.fireproof(g):
@@ -544,7 +545,9 @@ func _sparks(g, dt: float) -> void:
 			if b["pos"].distance_to(h.pos) < 60.0 and not g._rolled_away() and h.inv_t <= 0.0 and not h.dead:
 				g._hurt_hero(1, b["pos"])
 		elif b["t"] >= FUSE and b.get("lump", false):      # огненный ком змея: упал и горит на месте
-			g.fx.pillar_fire(g, b["pos"], false)
+			Foes.Ajdaha.Blaze.burst(b["pos"], 9, 190.0, 1.0)
+			Foes.Ajdaha.Blaze.column(b["pos"], 6)
+			g.fx.mark(g, "scorch", b["pos"], Color.WHITE, 30.0)
 			g._flash(b["pos"], 200.0, 0.8, 0.4, Color(1.0, 0.66, 0.34))
 			g._sfx("fire_hit", b["pos"], 3.0)
 			if b["pos"].distance_to(h.pos) < 60.0 and not g._rolled_away() and h.inv_t <= 0.0 and not h.dead and not g.Suits.fireproof(g):
@@ -580,6 +583,7 @@ func leave(g) -> void:
 	rooms = []
 	fires = []
 	burns = []
+	Foes.Ajdaha.Blaze.clear()
 	blasts = []
 	Foes.Depths.clear()
 	g.parkour = city
@@ -697,6 +701,8 @@ func draw_low(g, c: CanvasItem) -> void:
 func draw_high(g, c: CanvasItem) -> void:
 	Foes.Ajdaha.draw_high(g, c)
 	for f in fires:
+		if f.get("big", false):
+			continue
 		if g.fx.orb(g, c, f["pos"] + Vector2(0, -20), f.get("blue", false)):
 			continue
 		c.draw_circle(f["pos"] + Vector2(0, -20), 13.0 + 2.0 * sin(g.time * 20.0), Color(0.2, 0.6, 1.0, 0.45) if f.get("blue", false) else Color(1.0, 0.45, 0.1, 0.45))

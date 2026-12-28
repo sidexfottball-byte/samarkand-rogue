@@ -6,7 +6,7 @@ extends RefCounted
 const TS := 48.0
 const WELL := 7                 # кусок города, где колодец: Старое кладбище
 const KINDS := ["bones", "spark", "calf", "dev", "marid", "golem", "bat", "beetle", "ghoul", "drummer", "spider", "ajina", "mimic", "ajdaha"]
-const STEPS := ["walk", "rest", "aim", "back", "bones", "burn", "climb", "club", "crouch", "cut", "dash", "dizzy", "drink", "fall", "heap", "heed", "hunt", "jolt", "jug", "land", "leap", "lift", "open", "pant", "pit", "ridden", "rise", "run", "sink", "sleep", "sniff", "step", "stir", "stuck", "up", "wind", "swoop", "curl", "roll", "flip", "under", "quake", "lost", "beat", "spit", "pounce", "stand", "strike", "coil", "lunge", "inhale", "breathe", "whip", "sweep", "wrap", "squeeze", "roar"]
+const STEPS := ["walk", "rest", "aim", "back", "bones", "burn", "climb", "club", "crouch", "cut", "dash", "dizzy", "drink", "fall", "heap", "heed", "hunt", "jolt", "jug", "land", "leap", "lift", "open", "pant", "pit", "ridden", "rise", "run", "sink", "sleep", "sniff", "step", "stir", "stuck", "up", "wind", "swoop", "curl", "roll", "flip", "under", "quake", "lost", "beat", "spit", "pounce", "stand", "strike", "coil", "lunge", "inhale", "breathe", "whip", "sweep", "wrap", "squeeze", "ignite", "spew", "stung", "dive", "under", "burst", "whirl", "rain"]
 const NUMS := ["t", "haste", "z", "hop", "side", "wide", "behind", "out", "aim", "burnt", "turn", "lean"]
 const SPOTS := ["dir", "to", "from", "spot"]
 const FLAGS := ["raised", "called", "hit", "slammed", "loose", "told", "blind", "drop", "rider", "tame", "burst"]
@@ -321,6 +321,8 @@ func on_spark(g, l) -> bool:
 		g.deep.blasts.append({"pos": pos, "t": t, "net": true, "earth": vel.x > 0.5, "lump": vel.y > 0.5})
 	else:
 		g.deep.fires.append({"pos": pos, "vel": vel, "t": t, "net": true})
+		if t > 5.0:
+			g.deep.fires[-1]["big"] = true      # большой ком змея: его можно отбить
 		if kind == Spark.BLUE:
 			g.deep.fires[-1]["blue"] = true
 	return true

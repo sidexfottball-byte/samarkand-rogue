@@ -4541,6 +4541,8 @@ func _start_attack(aim: Vector2) -> void:
 
 
 func _hero_strike() -> void:
+	if lvl.key == "deep":
+		deep.Foes.Ajdaha.bat(self)
 	deep.Foes.Ajdaha.lend(self)      # длинного змея бьют туда, где достали
 	_strike_now()
 	deep.Foes.Ajdaha.back(self)

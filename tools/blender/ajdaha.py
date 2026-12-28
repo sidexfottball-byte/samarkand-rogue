@@ -51,6 +51,10 @@ def ajdaha(anim, t, k, n):
     elif anim == "fall":                                              # огонь гаснет, шея валится на пол
         u = float(keys(t, (0, 0), (.25, 0), (.8, 1), (1, 1))); r = float(keys(t, (0, 0), (.2, 1), (.45, 0), (1, 0)))
         N = np.array([[-34, 9.0], [-20, 9.5], [mix(-7, -4, u) - 3 * r, mix(20, 10, u)], [mix(-7, 11, u) - 7 * r, mix(39, 9.5, u) + 5 * r], [mix(3, 26, u) - 6 * r, mix(53, 10, u) + 8 * r]], float); nod = .1 - .5 * r + .05 * u; jaw = .1 + .9 * r + .25 * u; hood = mix(.5, 0, u); heat = mix(.5, 0, min(1, u * 1.2)) + .6 * r; sway = 9 * u; turn = -.25 * u
+    elif anim == "dive":                                              # нырнул: шея дугой, голова уходит в пол
+        u = float(keys(t, (0, 0), (1, 1))); N = np.array([[-34, 9.0], [-20, mix(9.5, 14, u)], [mix(-7, -4, u), mix(20, 34, min(1, u * 1.6)) - 8 * max(0, u - .6)], [mix(-7, 11, u), mix(39, 14, u) + 14 * sin(pi * u)], [mix(3, 19, u), mix(53, -34, u) + 12 * sin(pi * u)]], float); nod = mix(.1, 1.25, u); jaw = mix(.1, .3, u); hood = mix(.4, 0, u); heat = 1.2; sway = 0
+    elif anim == "burst":                                             # вырвался из пола столбом, пасть вверх
+        u = float(keys(t, (0, 0), (.55, 1), (1, .92))); q = .7 * (-1) ** k; N = np.array([[-3, -34], [-2, -14], [0, mix(-16, 14, u)], [q, mix(-22, 40, u)], [2, mix(-26, 66, u)]], float); nod = -.75; jaw = 1.2; hood = .9; heat = 1.3; sway = q
     m.pose = None
     sp = curve(N, 15); side = lambda i: sway * (i / 14) ** 1.6
     P = np.array([v3(side(i), -f, h) for i, (f, h) in enumerate(sp)]); T = np.gradient(P, axis=0); T /= np.linalg.norm(T, axis=1)[:, None]
@@ -107,11 +111,12 @@ def ajdaha(anim, t, k, n):
     big = 1.34
     for q in range(len(m.v)): neck.v.append((m.v[q] - hc) * big + hc + v3(0, -1, 2)); neck.n.append(m.n[q]); neck.c.append(m.c[q]); neck.i.append(m.i[q]); neck.f.append(m.f[q] + neck.k)
     neck.k += m.k
+    if anim in ("dive", "burst"): neck.v = [np.column_stack([q[:, 0], q[:, 1], np.maximum(q[:, 2], 0)]) for q in neck.v]      # что ниже пола, не видно
     up = lambda p: (p - hc) * big + hc + v3(0, -1, 2)
     neck.nape, neck.mouth = up(hp(0, -7, 8.5)), up(hp(0, 24, -5))     # где сидит вор и откуда бьёт огонь (tools/blender/ajdaha_spots.py)
     return neck
 
-AJDAHA = {"idle": 12, "crawl": 12, "roar": 12, "coil": 8, "lunge": 10, "blow": 8, "spit": 12, "buck": 11, "fall": 14}
+AJDAHA = {"idle": 12, "crawl": 12, "roar": 12, "coil": 8, "lunge": 10, "blow": 8, "spit": 12, "buck": 11, "fall": 14, "dive": 8, "burst": 8}
 
 # ---------- куски тела: шестнадцать поворотов, семь толщин; через один темнее ----------
 GIRTH = (11.0, 10.4, 9.4, 8.0, 6.4, 4.8, 3.4)

@@ -136,6 +136,45 @@ static func run(g) -> String:
 	var kin: Array = room["foes"].map(func(x): return x.job["kind"])
 	ok.call("подмога", kin.count("spider") == 2 and kin.count("beetle") == 1, kin)
 	ok.call("след огня", not D.burns.is_empty())
+	ok.call("на горящего не залезть", not Aj.ready(e) and Aj.form(e))
+	got = {}
+	var hid := 0
+	for i in 4200:
+		h.hp = 6
+		h.inv_t = 9.0
+		h.pos = mid + Vector2(cos(i * 0.004) * 260.0, sin(i * 0.004) * 60.0 + 10.0)
+		g.enemies = [e]
+		D.fires = D.fires.filter(func(f): return f.get("big", false))
+		tick.call(1)
+		got[e.job["step"]] = true
+		if e.job["step"] == "under":
+			hid = maxi(hid, int(e.job["hid"]))
+	for s in ["spew", "dive", "under", "burst", "whirl", "rain", "lunge"]:
+		ok.call("вторая фаза: " + s, got.has(s), got.keys())
+	ok.call("весь ушёл под пол", hid > Aj.LINKS, hid)
+	for i in 400:
+		if e.job["step"] == "walk" and int(e.job["out"]) >= Aj.LINKS:
+			break
+		h.inv_t = 9.0
+		tick.call(1)
+	ok.call("весь вылез", int(e.job["out"]) >= Aj.LINKS and int(e.job["hid"]) == 0, [e.job["out"], e.job["hid"], e.job["step"]])
+	# отбил ком — он вернулся в морду
+	Aj._to(e, "spew")
+	e.job["left"] = 1
+	e.hp = 100
+	D.fires = []
+	h.pos = e.pos + Vector2(300, 0) if not g._blocked(e.pos + Vector2(300, 0), 20.0) else e.pos - Vector2(300, 0)
+	e.face = (h.pos - e.pos).angle()
+	Aj._spew(g, e)
+	ok.call("ком летит", D.fires.size() == 1 and D.fires[0]["big"])
+	h.face = (e.pos - h.pos).angle()
+	h.pos = D.fires[0]["pos"] + (h.pos - e.pos).normalized() * 70.0
+	g._hero_strike()
+	ok.call("отбил", D.fires[0].get("back", false), D.fires)
+	for i in 90:
+		h.inv_t = 9.0
+		D._sparks(g, 1.0 / 60.0)
+	ok.call("в морду", e.hp <= 84 and D.fires.is_empty(), [e.hp, D.fires.size()])
 	# конец
 	g.enemies = [e]
 	room["foes"] = [e]

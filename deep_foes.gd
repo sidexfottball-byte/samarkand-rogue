@@ -114,7 +114,7 @@ static func _bite(g, e, from: Vector2) -> void:
 const HEAVY := ["lift", "dash", "leap", "land", "rise", "quake", "roll", "pounce"]
 static func harm(e) -> int:
 	var lv := int(e.job.get("lv", 1))
-	if e.job.get("grand", false) and e.job["step"] in ["leap", "land", "dash", "lunge", "sweep"]:
+	if e.job.get("grand", false) and e.job["step"] in ["leap", "land", "dash", "lunge", "sweep", "burst"]:
 		return 2
 	return 2 if lv >= 10 or lv >= 4 and e.job["step"] in HEAVY else 1
 

@@ -89,7 +89,7 @@ static func meet(g, e, name: String) -> void:
 
 # кого показать крупно: [место, во сколько раз] или пусто
 static func close(g) -> Array:
-	if Opt.v["zoom"] and g.hero != null and g.hero.ride != null and g.lvl.key == "deep":
+	if Opt.v["zoom"] and g.hero != null and g.lvl.key == "deep":
 		var near: Array = g.deep.Foes.Ajdaha.close(g)
 		if not near.is_empty():
 			return near

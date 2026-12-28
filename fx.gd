@@ -13,7 +13,7 @@ var smear = preload("res://smear.gd").new()      # толстые дуги ма�
 const CAP := 240                    # частиц в слое, не больше
 const MARKS := 14                   # проломов и пятен на полу
 const CELL := {"rock": [20, 20], "bone": [22, 22], "crater": [168, 134], "crater_s": [116, 92], "crack": [100, 80], "scorch": [60, 44], "puff": [40, 40], "puff_s": [22, 22],
-	"boom": [72, 72], "boom_s": [38, 38], "flame": [56, 88], "orb": [26, 26], "muzzle": [96, 96], "rubble": [76, 56]}
+	"boom": [72, 72], "boom_s": [38, 38], "flame": [56, 88], "orb": [26, 26], "muzzle": [96, 96], "rubble": [76, 56], "gout": [48, 48], "tongue": [40, 56]}
 const FOOT := {"flame": 12, "rubble": 18}        # сколько точек ниже места
 const EARTH := Color(0.86, 0.76, 0.64)
 const SMOKE := Color(0.50, 0.46, 0.52)
@@ -683,6 +683,8 @@ func _trails(g, dt: float) -> void:
 	rolling(g, dt)
 	if g.lvl.key == "deep":
 		for f in g.deep.fires:
+			if f.get("big", false):
+				continue
 			if not f.has("tail"):
 				f["tail"] = true
 				smear.trail(g, f, "flame_blue" if f.get("blue", false) else "flame", 74.0, f["vel"], float(f["t"]), 20.0)
