@@ -128,6 +128,8 @@ static func goals(g) -> Array:
 static func text(g, id: String) -> String:
 	if id.begins_with("letter:") and id.get_slice(":", 1) in g.hero.letters:
 		return "Донеси находку до дома"
+	if id == "boss:palace" and g.story.get("beast", false):
+		return "Открой железную дверь в тронном зале"
 	return TEXT[id] + (" %d/%d" % [given, DEBTS] if id == "debts" else "")
 
 

@@ -801,7 +801,7 @@ const DIFFS := {
 		"desc": "Стража видит дальше и замечает быстрее. Схватили — два дня в зиндане, и пятую часть тайника растащат."},
 }
 var name_buf := ""
-var story := {"seen": [], "letters": [], "fence": "", "friend": false, "keys": false, "ending": ""}
+var story := {"seen": [], "letters": [], "fence": "", "friend": false, "keys": false, "ending": "", "scenes": [], "beast": false}
 var scene = null              # сцена сюжета на экране логова
 var friend = null             # друг-сирота Карим в забеге
 var friend_force := false     # для проверок и снимков: Карим всегда приходит
@@ -2514,7 +2514,7 @@ func _props_palace() -> void:
 
 
 func _enemies_palace() -> void:
-	if story.get("ending", "") == "" and not Bosses.beaten.has("palace"):
+	if story.get("ending", "") == "" and not Bosses.beaten.has("palace") and not story.get("beast", false):
 		var z := _enemy("guard", 26.0, 10.2, [Vector2(26.0, 10.2), Vector2(38.0, 10.2)])
 		z.boss = "zulmat"
 		z.style = "emir"
@@ -3302,6 +3302,7 @@ func _process(delta: float) -> void:
 	inp["trade_enter"] = _jp(KEY_KP_ENTER) or key_enter
 	if mode == "lair" and not Stage.on.is_empty():
 		Stage.tick(self, dt)
+		Tale.after(self)
 	elif mode == "lair":
 		_update_lair(dt, key_enter)
 	elif _run_result_ready() and (key_enter or inp["interact"]):
@@ -3316,6 +3317,7 @@ func _process(delta: float) -> void:
 			_update_play(maxf(0.00001,dt-frozen))
 		else:
 			Stage.tick(self, dt)
+			Tale.after(self)
 	else:
 		hero.t += dt
 		if hero.dead:
@@ -3466,6 +3468,9 @@ func _sfx(name: String, pos = null, vol: float = 0.0, pv: float = 0.06) -> void:
 
 
 func _update_play(dt: float) -> void:
+	if Tale.next != "":
+		Tale.go_on(self)
+		return
 	title_t = maxf(0.0, title_t - dt)
 	if town != null:
 		town.stream(self, dt)
@@ -3501,6 +3506,9 @@ func _update_play(dt: float) -> void:
 		parkour.update(self)
 	torch.update(self, dt)
 	Road.tick(self, dt)
+	Tale.tick(self, dt)
+	if not Stage.on.is_empty():
+		return
 	Power.tick(self, dt)
 	Doves.tick(self, dt)
 	Orchard.tick(self, dt)
@@ -4886,6 +4894,7 @@ func _kill_enemy(e: Enemy, silent: bool) -> void:
 
 const Taken := preload("res://taken.gd")           # одежда с тел
 const Hush := preload("res://hush.gd")
+const Tale := preload("res://tale.gd")             # когда эти сценки включаются
 const Stage := preload("res://stage.gd")           # сюжетные сценки прямо в городе
 const Mourn := preload("res://mourn.gd")           # что бывает, если убил торговца
 const Witness := preload("res://witness.gd")
@@ -11618,6 +11627,8 @@ func _story_check() -> void:
 		story["seen"].erase("betrayal")
 	if String(story.get("open", "")) == "end_road":
 		story["seen"].erase("end_road")
+	if Tale.home(self):
+		return
 	for id in STORY_ORDER:
 		if not _story_seen(id) and _story_cond(id):
 			_story_play(id)

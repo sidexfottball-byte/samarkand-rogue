@@ -1,0 +1,183 @@
+extends RefCounted
+# Когда включаются сюжетные сценки (сами сценки: stage.gd).
+#   пришёл в квартал в первый раз, и его хозяин ещё не побит — сценка квартала, потом вор стоит там же, где стоял
+#   дворец: двор перед тронным залом — пир; Зулмат-бек упал — Нигора и железная дверь; зверь за дверью упал — отец,
+#   сила Нигоры, и домой; в логове — финал
+# С другом по сети, в гостях и в старых проверках всё идёт по-прежнему. Проверка этого файла: tools/tale_test.gd
+const TS := 48.0
+const Bosses := preload("res://bosses.gd")
+const Road := preload("res://road.gd")
+const Talk := preload("res://talk.gd")
+const Places := preload("res://places.gd")
+const Pix := preload("res://pix.gd")
+const QUARTERS := ["bazaar", "slums", "registan", "observatory", "palace"]
+const YARD := Rect2(22.0, 16.6, 20.0, 11.4)      # двор дворца, плитки места
+const DOOR := Vector2(30.0, 4.5)                 # железная дверь в тронном зале
+const CALM := 3.4                                # столько вор уже в квартале: название места прочитано
+const NOON := 200.0
+
+static var force := false          # для проверки
+static var now := {}               # идёт сценка: {id, back, clock, mask}
+static var beast := false          # бой за железной дверью: сразу зверь
+static var next := ""              # бой кончился: со следующего кадра эта сценка
+static var _t := 0.0
+static var _cell := ""
+
+
+static func on(g) -> bool:
+	return (force or not g.scn and not g.autotest) and not g.foreign and not g.net.swapped and not g.net.with_friend()
+
+
+static func seen(g, id: String) -> bool:
+	return id in g.story.get("scenes", [])
+
+
+# сценка от начала до конца. back — куда вернуть вора (INF: остаётся там, где его оставила сценка)
+static func play(g, id: String, back := Vector2.INF) -> void:
+	now = {"id": id, "back": back, "clock": g.clock, "mask": g.Mask.on, "face": g.hero.face}
+	g._leave_everything()
+	Talk.close()
+	g.pause.open = ""
+	if not g.Stage.PLAYS[id].get("lair", false):
+		g.clock = NOON      # у каждой сценки своё время: свет такой, какой задуман
+	g.Stage.start(g, id)
+
+
+# каждый кадр, пока идёт сценка: закончилась — вернуть мир и пойти дальше
+static func after(g) -> void:
+	if now.is_empty() or not g.Stage.on.is_empty():
+		return
+	var q := now
+	now = {}
+	if not g.Stage.PLAYS[q["id"]].get("lair", false):
+		g.clock = q["clock"]
+	g.Mask.on = q["mask"]
+	if not seen(g, q["id"]):
+		g.story.get_or_add("scenes", []).append(q["id"])
+	if q["back"] != Vector2.INF:
+		g.hero.pos = q["back"]
+		g.hero.face = q["face"]
+		g.cam_f = g.hero.pos - Vector2(640, 380)
+		g.town.stream(g, 1.0)
+		g.town.ready_now(g)
+	_hold(g)
+	match q["id"]:
+		"nigora":
+			g.story["beast"] = true
+			_gate(g)
+			g._save()
+			fight(g)
+		"father":
+			play(g, "power")
+		"power":
+			g.story["beast"] = false
+			if g.story.get("ending", "") == "":
+				g.story["ending"] = "road"
+				g._trophy("palace")
+			g._save()
+			g.go_home(true)
+		"finale":
+			g.story["seen"].append("end_road")
+			g.dress.after(g, "end_road")
+			g._save()
+		_:
+			g._save()
+
+
+static func _hold(g) -> void:      # E, которой листали сценку, не должна ничего открыть
+	g._hold_keys()
+	g.inp["interact"] = false
+	g.inp["roll"] = false
+
+
+# ---------- в городе ----------
+
+static func _quiet(g) -> bool:
+	var h = g.hero
+	if g.houses.on or g.scene != null or g.jail != null or g.inspect != null or Talk.on != null or g.pause.open != "" or h.dead or g.streets.place != "street":
+		return false
+	if h.steal != null or h.pick != null or h.trade != null or h.carry != null or h.hide != null or h.ride != null or h.rope != null or h.roll_t > 0.0 or h.atk_t > 0.0 or g.hero_drag != null:
+		return false
+	return not g.enemies.any(func(e): return not e.dead and not e.gone and e.state == "chase" and e.pos.distance_to(h.pos) < 900.0)
+
+
+static func tick(g, dt: float) -> void:
+	if g.town == null or not on(g) or not now.is_empty():
+		return
+	var id: String = g.lvl.key
+	if id == "palace" and g.story.get("beast", false):
+		_gate(g)
+	if not id in QUARTERS or seen(g, id) or Bosses.beaten.has(id) or g.story.get("beast", false) or not Road.open(g, id):
+		return
+	if _cell != id:
+		_cell = id
+		_t = 0.0
+	if id == "palace" and not YARD.has_point(g.hero.pos / TS - g.town.cell_off("palace")):
+		return
+	_t += dt
+	if _t > CALM and _quiet(g):
+		_cell = ""
+		play(g, id, g.hero.pos)
+
+
+# ---------- дворец ----------
+
+# из зала уходим в начале кадра, а не посреди обхода врагов
+static func go_on(g) -> void:
+	var id := next
+	next = ""
+	if not Bosses.on(g):
+		return
+	if id == "father":
+		slain(g)
+	else:
+		falls(g)
+
+
+# Зулмат-бек упал: выходит Нигора
+static func falls(g) -> void:
+	_out(g)
+	Bosses.beaten.erase("palace")      # дворец ещё не пройден: впереди дверь
+	play(g, "nigora")
+
+
+# зверь лёг: отец
+static func slain(g) -> void:
+	_out(g)
+	beast = false
+	play(g, "father")
+
+
+static func _out(g) -> void:
+	for e in g.houses.run.get("enemies", []):
+		if e.state == "chase":
+			e.state = "patrol"
+			e.alert = 0.0
+		if e.boss == "zulmat":
+			e.gone = true
+	Bosses.F = {}
+	g.houses.cop_t = -1.0
+	g.houses.leave(g, Vector2.INF, true)
+
+
+static func fight(g) -> void:
+	beast = true
+	Bosses.go(g, "palace", (g.town.cell_off("palace") + DOOR + Vector2(0, 1.2)) * TS)
+
+
+# вернулся после поражения: дверь на месте, цепей уже нет
+static func _gate(g) -> void:
+	if g.props.any(func(p): return p["name"] == "tale_gate"):
+		return
+	var p := Places._use(g, "tale_gate", DOOR.x, DOOR.y, [], "Открыть железную дверь", func(gm, _q): fight(gm))
+	p["pos"] = (g.town.cell_off("palace") + DOOR) * TS
+	p["draw"] = func(c, q): g.Stage.Art._irondoor(c, q["pos"] + Vector2(0, -14), {}, g.time)
+
+
+# ---------- логово ----------
+
+static func home(g) -> bool:
+	if not on(g) or String(g.story.get("ending", "")) != "road" or g._story_seen("end_road") or seen(g, "finale"):
+		return false
+	play(g, "finale")
+	return true

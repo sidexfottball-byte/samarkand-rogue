@@ -264,7 +264,7 @@ const PLAYS := {
 		"script": [
 			["hide", "father"],
 			["cam", Vector2(10.4, 15.2), WIDE, 0.0], ["wait", 1.0], ["cam", Vector2(9.8, 15.0), NEAR, 2.2], ["wait", 1.6],
-			["set", "beast", 1.0, 0.0], ["thud", "father"], ["wait", 1.9],
+			["set", "beast", 1.0, 0.0], ["set", "fell", 1.0, 1.3], ["wait", 0.9], ["thud", "father"], ["wait", 1.0],
 			["set", "ash", 1.0, 3.4], ["wait", 1.5], ["show", "father"], ["wait", 2.0],
 			["face", "hero", PI], ["act", "hero", "breathe", 4.0], ["cam", Vector2(9.0, 15.0), CLOSE, 1.8], ["wait", 1.7],
 			["act", "father", "fade", 9.0, true], ["wait", 0.5],

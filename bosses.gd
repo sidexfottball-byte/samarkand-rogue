@@ -195,7 +195,22 @@ static func enter(g) -> void:
 	_decor(g, key)
 	g._bake_light()
 	_exit(g, false)
-	g._say(b["name"] + (". " + b["cry"] if b.get("beast", false) else ": «" + b["cry"] + "»"), 4.0)
+	if key == "palace" and g.Tale.on(g):
+		if g.Tale.beast:      # за железной дверью: чудище без слов
+			F["beast"] = true
+			F["name"] = "Зверь за дверью"
+			F["phase"] = 2
+			F["out"] = true
+			F["mask"] = true
+			e.nm = F["name"]
+			g._say("Дверь захлопнулась. Из темноты поднялся зверь.", 4.0)
+			g._sfx("roar", e.pos, 0.0)
+		else:      # человек: чудища внутри него нет, оно за дверью
+			F["man"] = true
+			e.hp = 62
+			F["full"] = 62
+			g._say("Зулмат-бек: «Вор? В моём дворце? Живым не выйдешь!»", 4.0)
+	else: g._say(b["name"] + (". " + b["cry"] if b.get("beast", false) else ": «" + b["cry"] + "»"), 4.0)
 	if b.get("beast", false):
 		g._sfx("roar", e.pos, 0.0)
 	g._sfx("bars", null, 0.0)
@@ -530,11 +545,11 @@ static func _think(g, e, dt: float) -> void:
 		return
 	# половина жизни: вторая повадка
 	var share: float = float(e.hp) / F["full"]
-	if F["phase"] == 1 and share <= (0.66 if F["key"] == "palace" else 0.5):
+	if F["phase"] == 1 and share <= (0.66 if F["key"] == "palace" and not F.get("man", false) else 0.5):
 		F["phase"] = 2
 		_turn(g, e)
 		return
-	if F["phase"] == 2 and F["key"] == "palace" and share <= 0.33:
+	if F["phase"] == 2 and F["key"] == "palace" and not F.get("man", false) and share <= 0.33:
 		F["phase"] = 3
 		_turn(g, e)
 		return
@@ -638,8 +653,8 @@ static func _turn(g, e) -> void:
 			word = "Небо, упади!"
 			F["howls"] = true
 		"palace":
-			word = "Стража! Щиты!" if F["phase"] == 2 else "Хватит масок. Я Зулмат, тьма."
-			if Looks.on("palace"):
+			word = "Стража! Щиты!" if F["phase"] == 2 else "Р-р-ра!" if F.get("beast", false) else "Хватит масок. Я Зулмат, тьма."
+			if Looks.on("palace") and not F.get("man", false):
 				F["howls"] = true
 				F["out"] = true
 			if F["phase"] == 2:
@@ -1065,7 +1080,7 @@ static func _shade_brain(g, s, dt: float) -> void:
 
 static func _emir(g, e, dt: float, to: Vector2) -> void:
 	if F["step"] == "walk" and F["st"] <= dt * 1.5:      # каким лицом пойдёт: золотым рубит, тёмным зовёт шипы, под конец только тёмное
-		F["out"] = F["phase"] == 3 or F["phase"] == 2 and F["n"] % 2 == 1
+		F["out"] = false if F.get("man", false) else F.get("beast", false) or F["phase"] == 3 or F["phase"] == 2 and F["n"] % 2 == 1
 	match F["step"]:
 		"walk":
 			_go(g, e, g.hero.pos, [118.0, 132.0, 150.0][F["phase"] - 1], dt)
@@ -1167,7 +1182,7 @@ static func end(g, e) -> void:
 	e.hp = 1
 	if F["over"] != "":          # уже сдался: второй раз не платит
 		return
-	var last := 3 if F["key"] == "palace" else 2
+	var last := 3 if F["key"] == "palace" and not F.get("man", false) else 2
 	if F["phase"] < last:        # сильный удар не перескакивает через повадку: она ещё впереди
 		e.hp = maxi(1, int(F["full"] * (0.5 if last == 2 else 0.66 if F["phase"] == 1 else 0.33)))
 		return
@@ -1206,7 +1221,7 @@ static func _win(g, how: String) -> void:
 		"registan": ["Зверь лёг. Ключи звякнули о пол.", "Зверь обнюхал печать эмира, лёг и положил ключи к твоим ногам."],
 		"slums": ["Хорош… Улица твоя.", "Братва молча считает монеты. Потом смотрит на атамана."],
 		"observatory": ["Звёзды соврали…", "Луч дрогнул, согнулся и ударил в самого звездочёта."],
-		"palace": ["Личина треснула. Внутри кто-то есть.", "Люстра расколола личину. Внутри кто-то есть."]}[key]
+		"palace": ["Зверь падает.", "Люстра рухнула прямо на зверя."] if F.get("beast", false) else ["Зулмат-бек падает.", "Люстра рухнула на Зулмат-бека."] if F.get("man", false) else ["Личина треснула. Внутри кто-то есть.", "Люстра расколола личину. Внутри кто-то есть."]}[key]
 	g._say(words[0 if how == "force" else 1], 6.0)
 	# люди босса больше не враги: при хитрости уходят сами, при силе разбегаются
 	for m in F["men"]:
@@ -1225,6 +1240,10 @@ static func _walk_off(g, m, dt: float) -> void:
 # после победы: миг тишины, потом награда и дверь
 static func _after(g, e, dt: float) -> void:
 	e.moving = false
+	if F.get("beast", false) or F.get("man", false):      # дальше сценка (tale.gd)
+		if F["st"] > 1.9 and not g.hero.dead:
+			g.Tale.next = "father" if F.get("beast", false) else "nigora"
+		return
 	if F["key"] == "palace":
 		Father.scene_(g, F, dt)
 		return
@@ -1446,7 +1465,7 @@ static func _boss_body(g, e) -> void:
 		if _bows_out() and F["win"] > 0.0:
 			g._spr_rig(e.style, e.face, "stride", int(g.time * 10.0), e.pos)
 			return
-		if F["over"] == "force" and F["key"] != "registan":      # побит в бою: падает и лежит (27.12: раньше так и оставался стоять)
+		if (F["over"] == "force" or F.get("man", false)) and F["key"] != "registan":      # побит в бою: падает и лежит (27.12: раньше так и оставался стоять)
 			g._spr_rig(e.style, 0.0, "die", clampi(int((F["st"] - (1.0 if F.get("out", false) else 0.2)) * 6.0), 0, 2), e.pos)
 			return
 		g._spr_rig(e.style, e.face, "hurt" if F["over"] == "force" or F["key"] != "registan" else "breathe", 1 if F["over"] == "force" or F["key"] != "registan" else int(g.time * 5.0) % 16, e.pos)
@@ -1568,5 +1587,5 @@ static func draw_hud(g, c: CanvasItem, f: Font) -> void:
 	c.draw_rect(r, Color(0, 0, 0, 0.6))
 	var k: float = 0.0 if F["over"] == "force" else clampf(float(e.hp) / F["full"], 0.0, 1.0)
 	c.draw_rect(Rect2(r.position + Vector2(1, 1), Vector2((r.size.x - 2) * k, r.size.y - 2)), Color("d8543c") if F["step"] != "dizzy" else Color("ffd76a"))
-	for s in ([0.66, 0.33] if F["key"] == "palace" else [0.5]):
+	for s in ([0.33] if F.get("beast", false) else [0.5] if F.get("man", false) else [0.66, 0.33] if F["key"] == "palace" else [0.5]):
 		c.draw_rect(Rect2(r.position + Vector2(r.size.x * s - 1, 0), Vector2(2, r.size.y)), Color("1a1010"))
