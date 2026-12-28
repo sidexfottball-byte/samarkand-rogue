@@ -388,7 +388,7 @@ static func _run(g) -> void:
 			"veil": on["veil_at"] = s[1]
 			"smash":
 				on["jug"] = {"t": 0.0, "a": m["pos"] + Vector2(6, 0), "b": (s[2] + on["off"]) * TS, "gone": 0.0, "pick": 0, "hit": false}
-				g._sfx("hit", null, -4.0)
+				g._sfx("block", null, -4.0)
 			"pick": on["jug"]["pick"] = s[1]
 			"wear":      # темнеет, и он уже переодет
 				on["dip"] = 0.0
