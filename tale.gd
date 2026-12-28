@@ -13,7 +13,7 @@ const Pix := preload("res://pix.gd")
 const QUARTERS := ["bazaar", "slums", "registan", "observatory", "palace"]
 const YARD := Rect2(22.0, 16.6, 20.0, 11.4)      # двор дворца, плитки места
 const DOOR := Vector2(30.0, 4.5)                 # железная дверь в тронном зале
-const QUEST := {"bazaar": ["weight", "belt"], "slums": ["water", "bone"]}      # задания квартала: одно за другим, сразу за сценкой
+const QUEST := {"bazaar": ["weight", "belt"], "slums": ["water", "bone"], "registan": ["wire"]}      # задания квартала: одно за другим, сразу за сценкой
 const CALM := 3.4                                # столько вор уже в квартале: название места прочитано
 const NOON := 200.0
 
@@ -68,6 +68,9 @@ static func after(g) -> void:
 		"slums":
 			g._save()
 			play(g, _next(g, "slums"))      # после задания вор стоит у найденной двери
+		"registan":
+			g._save()
+			play(g, _next(g, "registan"))
 		"water":
 			g._save()
 			play(g, "bone")
@@ -148,6 +151,9 @@ static func _next(g, id: String) -> String:
 static func door(g, id: String) -> bool:
 	if hidden(g, id):
 		g._say("Ковёр как ковёр.", 2.5)
+		return true
+	if id == "registan" and on(g) and not seen(g, "wire"):
+		g._say("Стой! Посторонним вход запрещён!", 3.0)
 		return true
 	if id == "slums" and on(g) and not seen(g, "ataman"):
 		if seen(g, "bone"):

@@ -12,7 +12,8 @@ const Belt := preload("res://belt.gd")
 const Shard := preload("res://shard.gd")
 const Water := preload("res://water.gd")
 const Bone := preload("res://bone.gd")
-const QUESTS := {"weight": Weight, "belt": Belt, "shard": Shard, "water": Water, "bone": Bone}      # задания внутри сценки: шаг play отдаёт вора игроку, пока задание не сделано
+const Wire := preload("res://tightrope.gd")
+const QUESTS := {"weight": Weight, "belt": Belt, "shard": Shard, "water": Water, "bone": Bone, "wire": Wire}      # задания внутри сценки: шаг play отдаёт вора игроку, пока задание не сделано
 const NEAR := 2.0
 const CLOSE := 8.0 / 3.0
 const WIDE := 4.0 / 3.0
@@ -347,6 +348,31 @@ const PLAYS := {
 			["end", Vector2(58.8, 21.4)],
 		],
 	},
+	"wire": {
+		"cell": "registan",
+		"night": 0.12,
+		"cast": {
+			"hero": ["as_dorboz", Vector2(50.0, 29.3), 0.0, "tight", 0.0],
+			"bahrom": ["shirt", Vector2(50.9, 31.4), -1.8, "breathe", 4.6],
+			"g1": ["guard", Vector2(58.5, 19.7), PI / 2, "breathe", 5.0], "g2": ["guard", Vector2(60.4, 19.5), PI / 2, "breathe", 4.6],
+			"c1": ["citizen", Wire.CROWD["c1"], -PI / 2, "look", 1.8], "c2": ["citizen_w", Wire.CROWD["c2"], -PI / 2, "look", 2.0], "c3": ["citizen2", Wire.CROWD["c3"], -PI / 2, "look", 1.7],
+			"c4": ["citizen_w", Wire.CROWD["c4"], -PI / 2, "look", 1.6], "c5": ["citizen", Wire.CROWD["c5"], -PI / 2, "look", 2.1], "c6": ["citizen2", Wire.CROWD["c6"], -PI / 2, "look", 1.9], "c7": ["citizen_w", Wire.CROWD["c7"], -PI / 2, "look", 1.8],
+		},
+		"clear": Rect2(48.0, 17.0, 14.0, 15.0),
+		"bare": Rect2(50.5, 22.5, 8.9, 0.22),
+		"props": {"wire0": Vector2(55.0, 29.25), "wire0a": Vector2(49.5, 29.35), "wire0b": Vector2(60.5, 29.35), "wire1": Vector2(55.0, 25.95), "wire1a": Vector2(49.5, 26.05), "wire1b": Vector2(60.5, 26.05), "wire2": Vector2(55.0, 22.57), "window": Vector2(60.5, 17.2)},
+		"script": [
+			["lift", "hero", ROPE, 0.0],
+			["cam", Vector2(51.6, 28.6), NEAR, 0.0], ["wait", 1.3],
+			["say", "bahrom", "Держи шест ровно. А заскучают, удиви их!", "glad"],
+			["cam", Vector2(54.0, 27.7), WIDE, 1.5], ["wait", 1.5],
+			["play"],
+			["cam", Vector2(58.8, 16.4), NEAR, 0.7], ["face", "hero", -1.7], ["wait", 0.5],
+			["act", "hero", "somersault", 21.0, true], ["go", "hero", Vector2(59.4, 17.4), 290.0], ["lift", "hero", 58.0, 0.45], ["wait", 0.95], ["act", "hero", "crouch", 5.0], ["face", "hero", 0.3], ["slam", Vector2(59.4, 16.2)], ["wait", 0.7],
+			["say", "hero", "Вот и крыша караульни. Окно открыто.", "sly"],
+			["wait", 0.2], ["end", Vector2(58.8, 21.4)],
+		],
+	},
 	"observatory": {
 		"night": 0.07,
 		"cast": {
@@ -542,6 +568,7 @@ static func start(g, id: String) -> void:
 	var play: Dictionary = PLAYS[id]
 	var off: Vector2 = Vector2(g.houses.plan.vault_at) if play.get("hall", false) else g.town.cell_off(play.get("cell", id)) if g.town != null and not play.get("lair", false) else Vector2.ZERO
 	Bone.q = {}
+	Wire.q = {}
 	var men := {}
 	for k in play["cast"]:
 		var q: Array = play["cast"][k]

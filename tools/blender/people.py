@@ -57,6 +57,7 @@ STYLES["bahrom"] = STYLES["dorboz"]; KIT["bahrom"] = KIT["dorboz"]
 STYLES["shogird"] = dict(STYLES["boy"], robe=rgb("35508a"), trim=rgb("d8c06a"), sash=rgb("b8862e"), hatc=rgb("2a3a6a"), pants=rgb("8a8a9a"), boots=rgb("4a3a34")); KIT["shogird"] = dict(KIT["boy"], cloth="plain", long=18)      # ученик звездочёта
 STYLES["yulduzchi"] = dict(STYLES["elder"], robe=rgb("2c2f6a"), trim=rgb("d8b04a"), sash=rgb("7a4a9a"), hatc=rgb("3a3f82"), hatc2=rgb("d8b04a"), gem=rgb("6ad0e0")); KIT["yulduzchi"] = dict(KIT["elder"], cloth="brocade", stoop=.04)
 STYLES["nigora"] = dict(STYLES["trader_w"], robe=rgb("6a3f8a"), trim=rgb("e79ab0"), sash=rgb("c9a24a")); KIT["nigora"] = dict(KIT["trader_w"], stout=-1, iris="6a4326")
+for w in ("citizen", "citizen_w", "citizen2"): MOVES[w] = MOVES[w] + ["hop"] + ([] if "yawn" in MOVES[w] else ["yawn"])      # толпа у канатов
 MOVES["prikaz"] = ["breathe", "stride", "dash", "alert", "spy", "yawn", "doze"]; MOVES["bahrom"] = ["breathe", "stride", "balance", "teeter", "topple", "ankle", "beg", "helped", "offer"]; MOVES["guard"] = None; MOVES["shogird"] = ["breathe", "stride", "dash", "wail", "scrape", "helped", "aim_up"]; MOVES["yulduzchi"] = ["breathe", "stride", "rip", "banish"]
 MOVES["emir"] = MOVES["emir"] + ["toast"]; MOVES["citizen2"] = MOVES["citizen2"] + ["tray"]; MOVES["nigora"] = ["breathe", "stride", "plead", "bared", "point", "smirk", "rise"]; MOVES["father"] = MOVES["father"] + ["cradled", "lapse"]
 SCARF["nigora"] = (rgb("e79ab0"), rgb("fbe4e4"), rgb("c0508a"), rgb("8a3a6a"))
