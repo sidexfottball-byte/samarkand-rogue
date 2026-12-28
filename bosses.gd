@@ -32,6 +32,7 @@ const PAY := {"bazaar": [160, 220], "registan": [90, 60], "slums": [110, 140], "
 
 const Glory := preload("res://glory.gd")
 static var off := false            # в проверках Зулмат-бек в зал не зовёт
+static var quiet := false          # вошёл тайком (tale.gd): хозяина нет дома, бой начнёт caught
 static var woke := false           # во дворце у него сняли перстень или ударили со спины: сейчас начнётся бой
 static var beaten := {}            # ключ -> "force" или "trick"
 static var lost := {}              # сколько раз проиграл
@@ -120,6 +121,8 @@ static func _fits(g, v: Vector2, room: float) -> bool:
 
 # первый раз дверь спрашивает: внутри бой
 static func _knock(g, id: String, back: Vector2) -> void:
+	if not beaten.has(id) and g.Tale.door(g, id):
+		return
 	if beaten.has(id):
 		g._say("Дом пуст, хозяина больше нет.", 3.0)
 		return
@@ -210,9 +213,24 @@ static func enter(g) -> void:
 			e.hp = 62
 			F["full"] = 62
 			g._say("%s: «%s»" % [b["name"], b["cry"]], 4.0)
+	elif quiet:
+		return
 	else: g._say(b["name"] + (". " + b["cry"] if b.get("beast", false) else ": «" + b["cry"] + "»"), 4.0)
 	if b.get("beast", false):
 		g._sfx("roar", e.pos, 0.0)
+	g._sfx("bars", null, 0.0)
+
+
+# хозяин застал вора у ларца: он у двери, бой сразу
+static func caught(g) -> void:
+	if not on(g):
+		return
+	var e = F["e"]
+	e.pos = at(g, 12.4, 10.5)
+	e.face = (g.hero.pos - e.pos).angle()
+	e.state = "chase"
+	_to("walk")
+	g._say("%s: «%s»" % [F["name"], LIST[F["key"]]["cry"]], 4.0)
 	g._sfx("bars", null, 0.0)
 
 
@@ -1263,7 +1281,7 @@ static func _after(g, e, dt: float) -> void:
 	match key:
 		"bazaar":
 			g._to_bag("star_dagger" if how == "force" else "star_ruby")
-			g._say("Серебро менялы твоё. Базар выдохнул.", 5.0)
+			g._say("Серебро менялы твоё, а первый кусок скрижали уже у тебя. Осталось три." if g.Tale.seen(g, "shard") else "Серебро менялы твоё. Базар выдохнул.", 5.0)
 		"registan":
 			g.hero.keyring = true
 			g.story["keys"] = true

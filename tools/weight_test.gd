@@ -163,9 +163,12 @@ static func run(game) -> String:
 	var tries: int = W.q["tries"]
 	City._say("проходится целиком", play(g, 150.0), [at, W.q["tries"] - tries, men["hero"]["pos"] / TS - off])
 	print("WEIGHT попыток ", W.q["tries"] - tries, " секунд ", snappedf(W.q["t"], 0.1))
-	City._say("развязка доиграла", _until(func(): return g.Stage.on.is_empty(), 90.0), g.Stage.on.get("i", -1))
+	City._say("развязка доиграла", _until(func(): return g.Stage.on.get("id", "") != "weight", 90.0), g.Stage.on.get("i", -1))
+	City._say("следом ключ", g.Stage.on.get("id", "") == "belt", g.Stage.on.get("id", ""))
+	T.quit(g)
+	g.story["scenes"].append_array(["belt", "shard"])
+	g.hero.pos = home
 	City._say("задание записано", T.seen(g, "weight"), g.story["scenes"])
-	City._say("вор стоит там же, где стоял", g.hero.pos.distance_to(home) < 60.0, [g.hero.pos / TS, home / TS])
 	City._say("второй раз не начинается", not _until(func(): return not g.Stage.on.is_empty(), 8.0), "")
 	T.force = false
 	g.story = was

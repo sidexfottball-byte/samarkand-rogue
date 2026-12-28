@@ -66,7 +66,11 @@ static func run(game) -> String:
 			City._say("гиря подменена", W.play(g, 90.0), "")
 			_frame(40)
 			_skip()
-			City._say("гиря: пробел", _until(func(): return g.Stage.on.is_empty(), 3.0) and T.seen(g, "weight"), g.story["scenes"])
+			City._say("за гирей сразу ключ", _until(func(): return _saw("belt"), 3.0) and T.seen(g, "weight"), g.story["scenes"])
+			g.story["scenes"].append_array(["belt", "shard"])      # дальше: belt_test и shard_test
+			_until(func(): return false, 1.0)
+			T.quit(g)
+			g.hero.pos = at
 		else:
 			_skip()
 			City._say("%s: пробел" % id, _until(func(): return g.Stage.on.is_empty(), 3.0), "")

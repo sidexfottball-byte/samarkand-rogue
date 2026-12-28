@@ -5,6 +5,7 @@ extends RefCounted
 # Проверка: tools/weight_test.gd. Посмотреть: --district=city:bazaar --day --demo=stage:weight
 const TS := 48.0
 const Pix := preload("res://pix.gd")
+const Kit := preload("res://quest_kit.gd")
 const AREA := Rect2(22.5, 24.3, 23.0, 9.1)      # дальше площади не уйти
 const STOOL := Vector2(37.2, 27.55)             # скамеечка с фальшивой гирей
 const HOLD := 2.2
@@ -50,27 +51,15 @@ static func _reset(_g, on: Dictionary) -> void:
 	q["hold"] = 0.0
 	q["caught"] = 0.0
 	for k in WATCH:
-		_put(men[k], WATCH[k][0][0], WATCH[k][0][1], "breathe", 5.0)
+		Kit.put(men[k], _at(WATCH[k][0][0]), WATCH[k][0][1], "breathe", 5.0)
 	for k in WALKERS:
-		_put(men[k], STROLL[0][0] + WALKERS[k], -0.4, "breathe", 5.0)
-	_put(men["hero"], AGAIN if q["swap"] else START, -0.5, "breathe", 5.0)
-	_put(men["abdulla"], Vector2(35.45, 27.95), PI / 2, "weigh", 11.0)
+		Kit.put(men[k], _at(STROLL[0][0] + WALKERS[k]), -0.4, "breathe", 5.0)
+	Kit.put(men["hero"], _at(AGAIN if q["swap"] else START), -0.5, "breathe", 5.0)
+	Kit.put(men["abdulla"], _at(Vector2(35.45, 27.95)), PI / 2, "weigh", 11.0)
 	if not q["swap"]:
 		on["at"] = _eye(men["hero"]["pos"])
 	on["zoom"] = 4.0 / 3.0
 	on["cut"] = {}
-
-
-static func _put(m: Dictionary, v: Vector2, face: float, anim: String, fps: float) -> void:
-	m["pos"] = _at(v)
-	m["face"] = face
-	m["to"] = null
-	m["anim"] = anim
-	m["fps"] = fps
-	m["once"] = false
-	m["walk"] = false
-	m.erase("turn")
-	m.erase("gone")
 
 
 # true — задание сделано, сценка идёт дальше
@@ -108,51 +97,15 @@ static func _eye(p: Vector2) -> Vector2:
 
 
 static func _hero(g, m: Dictionary, dt: float) -> void:
-	var mv: Vector2 = g.inp["move"]
-	var low: bool = g.inp["sneak"]
-	var walk: bool = mv.length() > 0.1 and q["hold"] <= 0.0
-	if walk:
-		var d := mv.limit_length() * (104.0 if low else 178.0) * dt
-		var was: Vector2 = m["pos"]
-		m["pos"] = _step(g, was, d)
-		m["face"] = rotate_toward(m["face"], mv.angle(), 12.0 * dt)
-		m["gait"] = fposmod(m["gait"] + maxf((m["pos"] as Vector2).distance_to(was), d.length() * 0.35) / 5.0, 12.0)
+	if Kit.walk(g, m, g.inp["move"] if q["hold"] <= 0.0 else Vector2.ZERO, g.inp["sneak"], dt, q["off"], [AREA], HARD):
 		q["moved"] += dt
-	m["walk"] = walk
-	m["fps"] = 5.0
 	if q["hold"] > 0.0:
 		m["anim"] = "steal"
 		m["fps"] = 6.0
-	else:
-		m["anim"] = ("prowl" if low else "stride") if walk else ("crouch" if low else "breathe")
-	g.hero.pos = m["pos"]
-
-
-static func _step(g, p: Vector2, d: Vector2) -> Vector2:
-	for part: Vector2 in [Vector2(d.x, 0), Vector2(0, d.y)]:
-		var to: Vector2 = g._slide(p, part, 12.0)
-		var lo := _at(AREA.position)
-		var hi := _at(AREA.end)
-		to = Vector2(clampf(to.x, lo.x, hi.x), clampf(to.y, lo.y, hi.y))
-		if _press(to) <= _press(p) + 0.001:
-			p = to
-		elif part != Vector2.ZERO:      # скользит вдоль круглого бока
-			for c in HARD:
-				var o := _at(Vector2(c[0], c[1]))
-				var r: float = c[2] + 12.0
-				if to.distance_to(o) < r:
-					var out := o + (to - o).normalized() * r
-					if _press(out) <= 0.001 and not g._blocked(out, 12.0) and out.distance_to(p) < 9.0:
-						p = out
-						break
-	return p
 
 
 static func _press(p: Vector2) -> float:
-	var worst := 0.0
-	for c in HARD:
-		worst = maxf(worst, float(c[2]) + 12.0 - p.distance_to(_at(Vector2(c[0], c[1]))))
-	return worst
+	return Kit.press(HARD, q["off"], p)
 
 
 static func _stroll(men: Dictionary, dt: float) -> void:
@@ -226,34 +179,16 @@ static func _shift(g, m: Dictionary, dt: float) -> void:
 
 
 # видит ли k вора: 0 нет, 1 в упор
-static func sees(on: Dictionary, k: String) -> float:
+static func sees(g, on: Dictionary, k: String) -> float:
 	if hid(on) or k == "abdulla" and q["shift"][0] != 2:
 		return 0.0
 	var m: Dictionary = on["men"][k]
-	var p: Vector2 = on["men"]["hero"]["pos"]
-	var to: Vector2 = p - m["pos"]
-	var d := to.length()
-	var reach: float = SEE[k][0] * TS
-	if d < 40.0 and k != "abdulla":
-		return 1.0
-	if d > reach or absf(angle_difference(m["face"], to.angle())) > SEE[k][1] or not clear(m["pos"], p):
-		return 0.0
-	return clampf(1.2 - d / reach * 0.75, 0.4, 1.0)
-
-
-static func clear(a: Vector2, b: Vector2) -> bool:
-	var n := int(a.distance_to(b) / 10.0)
-	for k in range(1, n):
-		var v := a.lerp(b, float(k) / n) / TS - (q["off"] as Vector2)
-		for r: Rect2 in WALLS:
-			if r.has_point(v):
-				return false
-	return true
+	return Kit.seen(g, m["pos"], m["face"], SEE[k], on["men"]["hero"]["pos"], WALLS, q["off"], k != "abdulla")
 
 
 static func _look(g, on: Dictionary, dt: float) -> void:
 	for k in SEE:
-		var s := sees(on, k)
+		var s := sees(g, on, k)
 		var was: float = q["notice"][k]
 		q["notice"][k] = clampf(was + (dt * s / 0.62 if s > 0.0 else -dt * 0.9), 0.0, 1.0)
 		if was <= 0.0 and s > 0.0:
@@ -312,30 +247,12 @@ static func at_stool(p: Vector2) -> bool:
 static func draw_low(g, on: Dictionary, c: CanvasItem) -> void:
 	if q["done"] > 0.0:
 		return
-	for o: Vector2 in [heart(on), _at(STAND)]:      # круг на мостовой: здесь тебя не видно
-		if o == heart(on) or q["swap"]:
-			var u := 0.5 + 0.5 * sin(q["t"] * 2.4)
-			c.draw_set_transform(o + Vector2(0, 2), 0.0, Vector2(1.0, 0.62))
-			c.draw_circle(Vector2.ZERO, NEAR * TS, Color(0.25, 0.85, 0.75, 0.20 + 0.06 * u))
-			for k in 20:
-				c.draw_arc(Vector2.ZERO, NEAR * TS, k * TAU / 20.0 + q["t"] * 0.12, (k + 0.55) * TAU / 20.0 + q["t"] * 0.12, 4, Color(0.5, 1.0, 0.9, 0.9), 3.0)
-			c.draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+	Kit.ring(c, heart(on), NEAR * TS, q["t"])
+	if q["swap"]:
+		Kit.ring(c, _at(STAND), NEAR * TS, q["t"])
 	for k in SEE:
-		if k == "abdulla" and q["shift"][0] != 2:
-			continue
-		var m: Dictionary = on["men"][k]
-		var reach: float = SEE[k][0] * TS
-		var pts := PackedVector2Array([m["pos"]])
-		for n in 15:
-			var v := Vector2.from_angle(m["face"] + lerpf(-SEE[k][1], SEE[k][1], n / 14.0))
-			var r := 14.0
-			while r < reach and clear(m["pos"], m["pos"] + v * (r + 10.0)):
-				r += 10.0
-			pts.append(m["pos"] + v * minf(r, reach))
-		var tone := Color("ffd45a").lerp(Color("ff4a3a"), clampf(q["notice"][k] * 1.3, 0.0, 1.0))
-		c.draw_colored_polygon(pts, Color(tone, 0.34 + 0.16 * q["notice"][k]))
-		pts.append(m["pos"])
-		c.draw_polyline(pts, Color(tone, 0.85), 2.5)
+		if k != "abdulla" or q["shift"][0] == 2:
+			Kit.cone(g, c, on["men"][k]["pos"], on["men"][k]["face"], SEE[k], q["notice"][k], WALLS, q["off"])
 
 
 static func draw_thing(g, k: String, p: Vector2) -> void:
@@ -372,60 +289,37 @@ static func draw_thing(g, k: String, p: Vector2) -> void:
 	dot.call(1, -26, 1, 2, "f2c04c")
 	if q.get("swap", true) or q.get("t", 0.0) <= 0.0:
 		return
-	var y: float = -52.0 - 5.0 * absf(sin(q["t"] * 3.2))      # стрелка: сюда
-	for w in [[9.0, "2a1118"], [6.0, "ffd45a"]]:
-		c.draw_colored_polygon(PackedVector2Array([p + Vector2(-w[0], y - w[0] * 0.8), p + Vector2(w[0], y - w[0] * 0.8), p + Vector2(0, y + w[0])]), Color(w[1]))
+	Kit.arrow(c, p + Vector2(0, -52), q["t"])
 
 
 static func draw_top(g, on: Dictionary, c: CanvasItem) -> void:
 	if q["done"] > 0.0:
 		return
-	var f := ThemeDB.fallback_font
 	for k in SEE:
-		var m: Dictionary = on["men"][k]
-		var top: Vector2 = m["pos"] + Vector2(0, -88)
-		var n: float = q["notice"][k]
+		var top: Vector2 = on["men"][k]["pos"] + Vector2(0, -88)
 		if q["caught"] > 0.0 and q["who"] == k:
-			g._ink(c, f, top + Vector2(-90, -4), "Эй! Отойди от прилавка!", HORIZONTAL_ALIGNMENT_CENTER, 180.0, 14, Color("ffb09a"))
-		elif n > 0.03:
-			c.draw_circle(top, 11.0, Color(0.07, 0.05, 0.05, 0.85))
-			c.draw_arc(top, 8.5, -PI / 2.0, -PI / 2.0 + TAU * n, 20, Color("ffd45a").lerp(Color("ff4a3a"), n), 4.0)
-			g._ink(c, f, top + Vector2(-10, 5), "!" if n > 0.6 else "?", HORIZONTAL_ALIGNMENT_CENTER, 20.0, 13, Color("fff3d8"))
+			Kit.say(g, c, top + Vector2(0, -4), "Эй! Отойди от прилавка!", "ffb09a")
+		elif q["notice"][k] > 0.03:
+			Kit.eye(g, c, top, q["notice"][k])
 		elif k == "abdulla" and q["shift"][0] == 1:
-			g._ink(c, f, top + Vector2(-30, 0), "Хм?", HORIZONTAL_ALIGNMENT_CENTER, 60.0, 15, Color("ffd08a"))
+			Kit.say(g, c, top, "Хм?", "ffd08a", 15)
 	var h: Vector2 = on["men"]["hero"]["pos"]
 	if q["hold"] > 0.0:
-		var o := h + Vector2(-30, -92)
-		c.draw_rect(Rect2(o, Vector2(60, 9)), Color(0.07, 0.05, 0.05, 0.85))
-		c.draw_rect(Rect2(o + Vector2(2, 2), Vector2(56.0 * q["hold"] / HOLD, 5)), Color("ffd45a"))
+		Kit.bar(c, h + Vector2(0, -92), q["hold"] / HOLD)
 	elif hid(on):
-		g._ink(c, f, h + Vector2(-50, -82), "не видно", HORIZONTAL_ALIGNMENT_CENTER, 100.0, 12, Color("a8f0e0"))
+		Kit.say(g, c, h + Vector2(0, -82), "не видно", "a8f0e0", 12)
 
 
 # цель вверху и подсказка с кнопкой внизу
 static func draw_hud(g, on: Dictionary, c: CanvasItem) -> void:
 	if q["done"] > 0.0:
 		return
-	var f := ThemeDB.fallback_font
-	var goal := "Гиря подменена! Вернись в толпу" if q["swap"] else "Подмени гирю за спиной Абдулла-бая"
-	var wide := f.get_string_size(goal, HORIZONTAL_ALIGNMENT_LEFT, -1, 24).x + 70.0
-	var box := Rect2(640 - wide / 2.0, 18.0 - 60.0 * (1.0 - smoothstep(0.0, 0.5, q["t"])), wide, 46)
-	c.draw_rect(box.grow(3), Color("2a1118"))
-	c.draw_rect(box, Color("1f7672"))
-	c.draw_rect(box.grow(-4), Color("e6b84e"), false, 1.5)
-	c.draw_string(f, box.position + Vector2(35, 32), goal, HORIZONTAL_ALIGNMENT_LEFT, -1, 24, Color("fdf4d8"))
-	var tip := ""
-	if q["caught"] > 0.0:
-		tip = ""
-	elif at_stool(on["men"]["hero"]["pos"]) and not q["swap"]:
-		tip = g.Opt.say("E  держи: подменить гирю")
-	elif q["moved"] < 0.7:
-		tip = "Иди вместе с толпой: в круге тебя не видно"
-	elif q["tries"] > 0 and not q["swap"] and q["t"] < 400.0:
-		tip = "Жёлтый свет: туда смотрят. Жди, пока отвернутся"
-	if tip != "":
-		var w := f.get_string_size(tip, HORIZONTAL_ALIGNMENT_LEFT, -1, 21).x + 44.0
-		c.draw_rect(Rect2(640 - w / 2.0, 646, w, 40), Color(0.07, 0.05, 0.05, 0.82))
-		c.draw_string(f, Vector2(640 - w / 2.0 + 22, 673), tip, HORIZONTAL_ALIGNMENT_LEFT, -1, 21, Color("ffe6a8"))
-	if q["caught"] > 0.9:
-		c.draw_rect(Rect2(0, 0, 1280, 720), Color(0.03, 0.02, 0.04, smoothstep(0.9, 1.45, q["caught"])))
+	Kit.goal(c, "Гиря подменена! Вернись в толпу" if q["swap"] else "Подмени гирю за спиной Абдулла-бая", q["t"])
+	if q["caught"] <= 0.0:
+		if at_stool(on["men"]["hero"]["pos"]) and not q["swap"]:
+			Kit.tip(c, g.Opt.say("E  держи: подменить гирю"))
+		elif q["moved"] < 0.7:
+			Kit.tip(c, "Иди вместе с толпой: в круге тебя не видно")
+		elif q["tries"] > 0 and not q["swap"]:
+			Kit.tip(c, "Жёлтый свет: туда смотрят. Жди, пока отвернутся")
+	Kit.dark(c, q["caught"])

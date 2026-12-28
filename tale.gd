@@ -13,7 +13,7 @@ const Pix := preload("res://pix.gd")
 const QUARTERS := ["bazaar", "slums", "registan", "observatory", "palace"]
 const YARD := Rect2(22.0, 16.6, 20.0, 11.4)      # двор дворца, плитки места
 const DOOR := Vector2(30.0, 4.5)                 # железная дверь в тронном зале
-const QUEST := {"bazaar": "weight"}      # задание сразу за сценкой квартала
+const QUEST := {"bazaar": ["weight", "belt"]}      # задания квартала: одно за другим, сразу за сценкой
 const CALM := 3.4                                # столько вор уже в квартале: название места прочитано
 const NOON := 200.0
 
@@ -62,9 +62,15 @@ static func after(g) -> void:
 		g.town.ready_now(g)
 	_hold(g)
 	match q["id"]:
-		"bazaar":
+		"bazaar", "weight":
 			g._save()
-			play(g, QUEST[q["id"]], q["back"])
+			play(g, _next(g, "bazaar"), q["back"])
+		"belt":
+			g._save()
+			burgle(g)
+		"shard":
+			g._save()
+			Bosses.caught(g)
 		"nigora":
 			g.story["beast"] = true
 			_gate(g)
@@ -116,13 +122,47 @@ static func _quiet(g) -> bool:
 	return not g.enemies.any(func(e): return not e.dead and not e.gone and e.state == "chase" and e.pos.distance_to(h.pos) < 900.0)
 
 
+# первое, чего ещё не было: сценка квартала, потом его задания
+static func _next(g, id: String) -> String:
+	for k in [id] + QUEST.get(id, []):
+		if not seen(g, k):
+			return k
+	return id
+
+
+# ---------- Дом менялы ----------
+
+# дверь зала: true — открылась или осталась закрытой по сюжету, спрашивать дальше не надо
+static func door(g, id: String) -> bool:
+	if id != "bazaar" or not on(g) or seen(g, "shard"):
+		return false
+	if not seen(g, "belt"):
+		g._say("Заперто. Ключ Абдулла-бай носит на поясе.", 4.0)
+		return true
+	burgle(g)
+	return true
+
+
+# внутрь по ключу: сперва тихо к ларцу, бой потом
+static func burgle(g) -> void:
+	var back: Vector2 = g.hero.pos
+	for p in g.props:
+		if p["name"] == "boss_gate" and p.get("label", "").ends_with(Bosses.LIST["bazaar"]["hall"]):
+			back = p["pos"] + Vector2(0, 30)
+	Bosses.quiet = true
+	Bosses.go(g, "bazaar", back)
+	Bosses.quiet = false
+	if Bosses.on(g):
+		play(g, "shard")
+
+
 static func tick(g, dt: float) -> void:
 	if g.town == null or not on(g) or not now.is_empty():
 		return
 	var id: String = g.lvl.key
 	if id == "palace" and g.story.get("beast", false):
 		_gate(g)
-	var what := id if not seen(g, id) else String(QUEST.get(id, id))      # задание бросил на полпути: начнётся снова
+	var what := _next(g, id)      # задание бросил на полпути: начнётся снова
 	if not id in QUARTERS or seen(g, what) or Bosses.beaten.has(id) or g.story.get("beast", false) or not Road.open(g, id):
 		return
 	if _cell != id:

@@ -26,6 +26,8 @@ static func run(g) -> String:
 				City._say("%s: %s, движение %s" % [id, s[1], move], hand.has(move), st)
 		g.inp["interact"] = false
 		g.inp["roll"] = false
+		if S.PLAYS[id].get("hall", false):      # эта идёт внутри дома
+			g.Bosses.go(g, "bazaar", g.hero.pos)
 		S.start(g, id)
 		var said := {}
 		var t := 0.0
@@ -56,6 +58,8 @@ static func run(g) -> String:
 		for k in 40:
 			if not S.on.is_empty(): S.tick(g, 1.0 / 30.0)
 		City._say("%s: пробел пропускает" % id, S.on.is_empty(), "")
+		if g.houses.on:
+			g.houses.leave(g, Vector2.INF, true)
 	City._say("после базара лицо закрыто", g.Mask.on, "")
 	g.Mask.on = false
 	return "stage ok=%s bad=%s" % [City.bad.is_empty(), " | ".join(City.bad)]
