@@ -35,17 +35,20 @@ static func run(game) -> String:
 static func _year() -> void:
 	var S = g.Seasons
 	var n := [0, 0, 0, 0]
-	for d in range(1, 21):
+	for d in range(1, 19):
 		n[S.of_day(d)] += 1
-	_ok("год", n == [4, 6, 4, 6] and S.of_day(21) == 0 and S.left(5) == 6 and S.left(20) == 1, n)
-	# старое сохранение: каждый день остаётся в своём времени года и в том же его дне
+	_ok("год", n == [3, 4, 3, 8] and S.of_day(10) == 2 and S.of_day(11) == 3 and S.of_day(18) == 3 and S.of_day(19) == 0 and S.left(11) == 8, n)
+	# старые сохранения: каждый день остаётся в своём времени года
 	var kept := true
 	for d in range(1, 60):
 		S.restore(null, d)
-		if S.of_day(d) != (d - 1) / 4 % 4 or S._at(d)[1] != (d - 1) % 4:
-			kept = false
+		kept = kept and S.of_day(d) == (d - 1) / 4 % 4
+		for old in 20:
+			var was := posmod(d - 1 + old, 20)
+			S.restore(float(old), d)
+			kept = kept and S.of_day(d) == (0 if was < 4 else (1 if was < 10 else (2 if was < 14 else 3)))
 	_ok("старое сохранение не прыгает", kept)
-	S.restore(7.0, 3)
+	S.restore([7.0, 18.0], 3)
 	_ok("сдвиг помнится", S.shift == 7)
 	S.shift = 0
 

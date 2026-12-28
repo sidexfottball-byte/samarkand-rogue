@@ -45,7 +45,7 @@ static func run(g) -> String:
 	ok.call("меню влезает", Rect2(0, 0, 1280, 720).encloses(g.Talk.Plates.layout(g.Talk.on)["box"]))
 	ok.call("рано не дают", E.early(lot, "hall") != "" and E.early(lot, "vines") != "" and not E.start(g, lot, "hall"))
 	var had: int = g.bank
-	ok.call("выбор", pick.call("Расширить лавку: большая лавка") and pick.call("Строим") and E.work(lot)["id"] == "house" and g.bank == had - 250, [g.bank, E.work(lot)])
+	ok.call("выбор", pick.call("Расширить комнату") and pick.call("Большая лавка") and pick.call("Строим") and E.work(lot)["id"] == "house" and g.bank == had - 250, [g.bank, E.work(lot)])
 	ok.call("второе сразу нельзя", not E.start(g, lot, "store"))
 	ok.call("ведёт к материалу", pick.call("Веди меня") and g.Way.pin["key"] == "res:wood")
 	ok.call("строка под часами", "дерево 0/12" in E.line(g), E.line(g))
@@ -73,10 +73,10 @@ static func run(g) -> String:
 	ok.call("не замурован", not g._blocked(g.hero.pos, 10.0) and g.lvl.path(g.hero.pos, Y.foot(g, Y.GATE) - Vector2(-24, 24)).size() > 0)
 	# ---- остальное: ставим всё по очереди, ко всему есть дорога
 	for r in Y.res:
-		Y.res[r] = 200
+		Y.res[r] = 400
 	g.smithy.iron = 50
-	g.bank = 5000
-	for id in ["garden", "orchard", "byre", "store", "vines", "pond", "field", "hands", "hall"]:
+	g.bank = 9000
+	for id in ["garden", "garden2", "orchard", "byre", "store", "vines", "pond", "field", "hands", "hall", "garden3", "orchard2", "orchard3", "byre2", "byre3", "store2", "store3"]:
 		E.open(g, lot)
 		ok.call("меню " + id, g.Talk.on["opts"].size() <= 6, g.Talk.on["opts"].size())
 		g.Talk.close()
@@ -92,7 +92,7 @@ static func run(g) -> String:
 	var gate: Vector2 = Y.foot(g, Y.GATE) - Vector2(-24, 24)
 	for k in lot["blocks"]:
 		var id: String = lot["blocks"][k][0]
-		if not id in ["counter", "shelf", "till", "chest", "cellar", "sign", "kennel", "bed", "vine", "arable", "water", "cot"]:
+		if not id in ["counter", "shelf", "till", "chest", "cellar", "sign", "kennel", "bed", "vine", "arable", "water", "cot", "byre", "bench"]:
 			continue
 		var c: Vector2i = Y.cell(k)
 		var near: bool = [Vector2i.ZERO, Vector2i.DOWN, Vector2i.UP, Vector2i.LEFT, Vector2i.RIGHT].any(func(v): return Y.inside(lot, c + v) and not g.lvl.astar.is_point_solid(Y.org(g) + c + v) and g.lvl.path(gate, Y.foot(g, c + v) - Vector2(0, 20)).size() > 0)
@@ -104,17 +104,17 @@ static func run(g) -> String:
 	ok.call("всё построено", "уже стоит" in g.Talk.on["line"], g.Talk.on["line"])
 	g.Talk.close()
 	# ---- починка
-	Y.hit(g, lot, "7,9", 9)
-	ok.call("сломали прилавок", E.broken(lot) == ["7,9"])
+	Y.hit(g, lot, "6,9", 9)
+	ok.call("сломали прилавок", E.broken(lot) == ["6,9"])
 	E._fix(g, lot)
-	ok.call("починили", E.broken(lot).is_empty() and Y.whole(lot, "7,9"))
+	ok.call("починили", E.broken(lot).is_empty() and Y.whole(lot, "6,9"))
 	# ---- сохранение и переезд
 	back = Y.clean(JSON.parse_string(JSON.stringify(lot)))
-	ok.call("сохранение", int(back["lvl"]) == 3 and back["adds"] == lot["adds"] and back["blocks"].size() == lot["blocks"].size() and back["land"] == lot["land"])
+	ok.call("сохранение", int(back["lvl"]) == 3 and back["adds"] == lot["adds"] and back["blocks"].size() == lot["blocks"].size() and back["land"] == lot["land"] and back["big"] == {"garden": 3, "orchard": 3, "byre": 3, "store": 3}, back["big"])
 	g.houses.leave(g, Vector2.INF, true)
 	var other: Dictionary = g.houses.doors.filter(func(q): return q["kind"] == "mine" and q["id"] != lot["id"])[0]
 	g.bank = 5000
-	ok.call("переезд", Y._move(g, other, Y.lots[0]) == "" and Y.lots[0]["id"] == other["id"] and int(Y.lots[0]["lvl"]) == 3 and Y.lots[0]["adds"].size() == 8 and S.slots(Y.lots[0]) == 30)
+	ok.call("переезд", Y._move(g, other, Y.lots[0]) == "" and Y.lots[0]["id"] == other["id"] and int(Y.lots[0]["lvl"]) == 3 and Y.lots[0]["adds"].size() == 8 and Y.lots[0]["big"] == lot["big"] and S.slots(Y.lots[0]) == 30)
 	# ---- двор времён пустыря: постройки те же, но в комнатах; своё не пропало
 	var O = g.Orchard
 	O.restore(null)

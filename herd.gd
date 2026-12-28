@@ -14,7 +14,7 @@ const KIND := {
 	"goat": {"name": "Коза", "acc": "козу", "price": 60, "give": "sut", "n": 1, "every": 1, "do": "подоить козу", "say": "Ме-е!", "size": 17.0, "what": "кувшин молока в день"},
 	"sheep": {"name": "Овца", "acc": "овцу", "price": 55, "give": "jun", "n": 2, "every": 3, "do": "остричь овцу", "say": "Бе-е…", "size": 17.0, "what": "шерсть раз в три дня"},
 	"cow": {"name": "Корова", "acc": "корову", "price": 130, "give": "sut", "n": 3, "every": 1, "do": "подоить корову", "say": "Му-у!", "size": 30.0, "what": "три кувшина молока в день"}}
-const CAP := 8
+const CAP := 8                       # больше в самом большом хлеву не встанет
 const BACK := 5                      # пойманную курицу хозяева заводят снова через столько дней
 const SHY := 86.0
 # чужая живность: вид, клетка, сколько голов
@@ -58,7 +58,7 @@ static func byre(g) -> Array:      # [участок, клетка] или пу�
 
 
 static func room(g) -> bool:
-	return own.size() < CAP and not byre(g).is_empty()
+	return own.size() < cap(g) and not byre(g).is_empty()
 
 
 static func hungry(g) -> Array:
@@ -68,6 +68,12 @@ static func hungry(g) -> Array:
 static func add(g, kind: String) -> void:
 	own.append({"kind": kind, "fed": g.day_n, "n": 0, "ready": false})
 	live = {}
+
+
+# сколько голов вмещает хлев: 4, 6 или 8, смотря как расширен
+static func cap(g) -> int:
+	var home := byre(g)
+	return CAP if home.is_empty() else [4, 6, CAP][g.Yard.Wing.big(home[0], "byre") - 1]
 
 
 # d прожит: кто был сыт, тот копит. Дехканин кормит сам, корм стоит монету
@@ -112,7 +118,7 @@ static func objects(g, lot: Dictionary, k: String, at: Vector2, out: Array) -> v
 		o["act"] = func(): return false
 	elif h.is_empty():
 		o["verb"] = "все сыты"
-		o["info"] = "голов %d из %d" % [own.size(), CAP]
+		o["info"] = "голов %d из %d" % [own.size(), cap(g)]
 		o["act"] = func(): return false
 	else:
 		o["verb"] = "задать корма"

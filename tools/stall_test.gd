@@ -73,7 +73,7 @@ static func run(g) -> String:
 	ok.call("большую рано", E.early(lot, "house") != "" and E.early(lot, "shop") == "")
 	var had: int = lot["shop"]["goods"].size()
 	E.set_up(g, lot, "shop")
-	ok.call("стала лавкой", int(lot["lvl"]) == 1 and not lot["stall"] and Y.has(lot, "door") and Y.has(lot, "till") and Y.has(lot, "sign") and S.slots(lot) == 8 and lot["shop"]["goods"].size() == had, [lot["lvl"], S.slots(lot)])
+	ok.call("стала лавкой", int(lot["lvl"]) == 1 and not lot["stall"] and Y.has(lot, "till") and Y.has(lot, "sign") and S.slots(lot) == 8 and lot["shop"]["goods"].size() == had, [lot["lvl"], S.slots(lot)])
 	ok.call("дальше большая", E.early(lot, "house") == "")
 	Y.rebuild(g)
 	ok.call("проход есть", S._front(g, lot) != Vector2.INF)

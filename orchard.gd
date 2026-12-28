@@ -227,6 +227,8 @@ static func hole(g, lot: Dictionary) -> Dictionary:
 # своя голая земля, не у ворот, не на стройке, крона не упрётся в соседнее дерево
 static func room(g, lot: Dictionary, c: Vector2i) -> bool:
 	var Y = g.Yard
+	if not Y.Wing.at(lot, c) in ["orchard", "shop" if "free" in lot.get("land", []) else "orchard"]:      # деревья живут в своей комнате
+		return false
 	if not Y.Land.owns(lot, c) or Y.gate(c) or c.y >= Y.GATE.y - 1 and absi(c.x - Y.GATE.x) <= 2 or lot["blocks"].has(Y.key(c)) or lot["floors"].has(Y.key(c)):
 		return false
 	for y in range(-1, 2):

@@ -241,14 +241,28 @@ static func draw_goods(g, c: CanvasItem, lot: Dictionary, k: String, at: Vector2
 	for i in n:
 		if from + i >= goods.size():
 			return
-		var spot := at + (Vector2(-12 + i * 24, -34) if id == "counter" else Vector2(0, -14 - i * 22))
+		var spot := at + (Vector2(-17 + i * 34, -36) if id == "counter" else Vector2(0, -14 - i * 22))
 		var x: Dictionary = goods[from + i]
+		if lot["id"] != "lair":
+			tag(c, at + (Vector2(-17 + i * 34, -9) if id == "counter" else Vector2(27, -10 - i * 22)), price(g, lot, x))
 		if x.has("held"):
 			continue             # покупатель взял в руки
 		if g.GOODS[x["id"]]["kind"] == "stuff":
 			Wares.draw(g, c, x["id"], spot - Vector2(0, 14), 0.62)
 		else:
 			Pix.spr(c, g.GOODS[x["id"]]["spr"], spot, 2)
+
+
+# ценник у товара: светлая бирка с монеткой, видно и хозяину, и покупателю
+static func tag(c: CanvasItem, at: Vector2, cost: int) -> void:
+	var f := ThemeDB.fallback_font
+	var t := str(cost)
+	var w := f.get_string_size(t, HORIZONTAL_ALIGNMENT_LEFT, -1, 12).x + 7.0
+	var r := Rect2((at + Vector2(-w * 0.5, -7)).round(), Vector2(roundf(w), 14))
+	c.draw_rect(r.grow(1.5), Color("3a2418"))
+	c.draw_rect(r, Color("f6e6bc"))
+	c.draw_rect(Rect2(r.position, Vector2(r.size.x, 2)), Color("e6b422"))
+	c.draw_string(f, r.position + Vector2(0, 12), t, HORIZONTAL_ALIGNMENT_CENTER, r.size.x, 12, Color("5a2414"))
 
 
 # ---------- торговля по часам ----------

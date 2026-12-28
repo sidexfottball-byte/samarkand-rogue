@@ -221,10 +221,10 @@ static func run(g) -> String:
 	was["blocks"] = {"2,3": ["anvil", 6], "4,3": ["kazan", 3], "6,3": ["counter", 2], "8,3": ["bed", 1], "10,3": ["sunduk", 4]}
 	var old := {"lots": [was], "res": {"wood": 5}, "crates": {}}
 	Y.restore(JSON.parse_string(JSON.stringify(old)))
-	ok.call("переезд со двора", Y.crates == {"anvil": 1, "kazan": 1} and Y.lots[0]["blocks"].size() == 3 and U.news == 2, [Y.crates, Y.lots[0]["blocks"]])
+	ok.call("переезд со двора", Y.crates == {"anvil": 1, "kazan": 1, "bed": 1, "sunduk": 1} and Y.lots[0]["land"] == ["shop"] and U.news == 4, [Y.crates, Y.lots[0]["blocks"]])
 	var again: Dictionary = JSON.parse_string(JSON.stringify(Y.data()))
 	Y.restore(again)
-	ok.call("переезд один раз", Y.crates == {"anvil": 1, "kazan": 1} and U.news == 0, Y.crates)
+	ok.call("переезд один раз", Y.crates == {"anvil": 1, "kazan": 1, "bed": 1, "sunduk": 1} and U.news == 0, Y.crates)
 	g.mode = "lair"
 	Y.res["wood"] = 0
 	g.smithy.iron = 0

@@ -5,14 +5,16 @@ extends RefCounted
 const SIZE := Vector2i(60, 42)               # вся карта, чтобы при расширении ничего не сдвигалось
 const ORG := Vector2i(16, 21)                # где на карте клетка 0,0
 const SHOP := [Rect2i(8, 9, 10, 6), Rect2i(8, 9, 10, 6), Rect2i(6, 8, 14, 7), Rect2i(4, 6, 18, 9)]      # по lot["lvl"]: лоток, лавка, большая, торговый дом
+# остальные комнаты тоже растут в три шага, lot["big"]: сдвигаются только дальние стены, проходы стоят на месте
 const ROOMS := {
-	"store": Rect2i(25, 7, 9, 8),            # склад с погребом
-	"garden": Rect2i(-10, 4, 11, 11),        # земледелие
-	"orchard": Rect2i(-12, -16, 18, 17),     # деревья
-	"byre": Rect2i(9, -8, 15, 10),           # животные
+	"store": [Rect2i(25, 9, 7, 6), Rect2i(25, 8, 9, 7), Rect2i(25, 7, 11, 9)],                  # склад с погребом
+	"garden": [Rect2i(-7, 5, 8, 10), Rect2i(-10, 4, 11, 11), Rect2i(-13, 4, 14, 14)],            # земледелие
+	"orchard": [Rect2i(-10, -9, 13, 10), Rect2i(-11, -12, 15, 13), Rect2i(-12, -16, 18, 17)],    # деревья
+	"byre": [Rect2i(11, -5, 11, 7), Rect2i(10, -7, 13, 9), Rect2i(9, -8, 15, 10)],               # животные
 }
 const FREE := Rect2i(-2, -1, 30, 16)        # пустой зал для проверок: деталям нужно место. В игре его не бывает
 const DOOR := Rect2i(12, 15, 2, 1)
+const FLOOR := {"store": {2: "planks", 3: "brick"}, "byre": {2: "planks", 3: "brick"}}      # чем выложен пол после расширения
 const OPEN := ["garden", "orchard", "byre"]      # здесь светло: растениям и скотине нужно небо
 # стены каждой комнаты свои; ключи как в house_plans.WALLS
 const WALL := {
@@ -22,13 +24,22 @@ const WALL := {
 	"shop3": {"void": Color("090a12"), "wall1": Color("dccdae"), "wall2": Color("cfbf9f"), "mortar": Color("9c8c70"), "cornice": Color("e6d8b4"), "band1": Color("1d5fa8"), "band2": Color("2fb0c0"), "trim": Color("e6b422"), "niche": true, "face": "girih", "floor": "tile"},
 	"store": {"void": Color("0b0809"), "wall1": Color("8f7c6c"), "wall2": Color("7d6b5e"), "mortar": Color("4c3f3a"), "cornice": Color("6e5444"), "band1": Color("5a4638"), "band2": Color("a08a70"), "trim": Color("7a5a40"), "niche": false, "face": "mud", "floor": "clay"},
 	"garden": {"void": Color("0b0809"), "wall1": Color("c8a274"), "wall2": Color("b58f62"), "mortar": Color("7f6040"), "cornice": Color("7c8a4a"), "band1": Color("4f7a3a"), "band2": Color("d8d09a"), "trim": Color("8aa04a"), "niche": false, "face": "mud", "floor": "yard"},
-	"orchard": {"void": Color("0b0809"), "wall1": Color("d2b48c"), "wall2": Color("bf9f76"), "mortar": Color("86694a"), "cornice": Color("3f7a5a"), "band1": Color("2f7f6a"), "band2": Color("e8dcb4"), "trim": Color("5aa07a"), "niche": true, "face": "check", "floor": "grass"},
+	"orchard": {"void": Color("0b0809"), "wall1": Color("d2b48c"), "wall2": Color("bf9f76"), "mortar": Color("86694a"), "cornice": Color("3f7a5a"), "band1": Color("2f7f6a"), "band2": Color("e8dcb4"), "trim": Color("5aa07a"), "niche": false, "face": "mud", "floor": "grass"},
 	"byre": {"void": Color("0b0809"), "wall1": Color("8a5c3a"), "wall2": Color("7a4f32"), "mortar": Color("4a2e1e"), "cornice": Color("a5703f"), "band1": Color("6a4028"), "band2": Color("c89a5a"), "trim": Color("b98048"), "niche": false, "face": "mud", "floor": "clay"},
 }
 
 
 static func shop(lot: Dictionary) -> Rect2i:
 	return SHOP[clampi(int(lot.get("lvl", 1)), 0, 3)]
+
+
+# какого размера комната сейчас: 1, 2 или 3
+static func big(lot: Dictionary, id: String) -> int:
+	return clampi(int(lot.get("lvl", 1)), 0, 3) if id == "shop" else clampi(int(lot.get("big", {}).get(id, 1)), 1, 3)
+
+
+static func room(lot: Dictionary, id: String) -> Rect2i:
+	return shop(lot) if id == "shop" else ROOMS[id][big(lot, id) - 1]
 
 
 # открытые комнаты: [имя, прямоугольник]
@@ -38,7 +49,7 @@ static func list(lot: Dictionary) -> Array:
 	var out := [["shop", shop(lot)]]
 	for id in ROOMS:
 		if id in lot.get("land", []):
-			out.append([id, ROOMS[id]])
+			out.append([id, room(lot, id)])
 	return out
 
 
@@ -50,13 +61,13 @@ static func ways(lot: Dictionary) -> Array:
 	if "free" in on:
 		return out
 	if "store" in on:
-		out.append(Rect2i(s.end.x, 11, ROOMS["store"].position.x - s.end.x, 2))
+		out.append(Rect2i(s.end.x, 11, room(lot, "store").position.x - s.end.x, 2))
 	if "garden" in on:
-		out.append(Rect2i(ROOMS["garden"].end.x, 11, s.position.x - ROOMS["garden"].end.x, 2))
+		out.append(Rect2i(room(lot, "garden").end.x, 11, s.position.x - room(lot, "garden").end.x, 2))
 		if "orchard" in on:
-			out.append(Rect2i(-6, ROOMS["orchard"].end.y, 2, ROOMS["garden"].position.y - ROOMS["orchard"].end.y))
+			out.append(Rect2i(-6, room(lot, "orchard").end.y, 2, room(lot, "garden").position.y - room(lot, "orchard").end.y))
 	if "byre" in on:
-		out.append(Rect2i(15, ROOMS["byre"].end.y, 2, s.position.y - ROOMS["byre"].end.y))
+		out.append(Rect2i(15, room(lot, "byre").end.y, 2, s.position.y - room(lot, "byre").end.y))
 	return out
 
 
@@ -76,12 +87,28 @@ static func clear(lot: Dictionary, c: Vector2i) -> bool:
 
 
 static func look(lot: Dictionary, id: String) -> Dictionary:
-	return WALL["shop%d" % clampi(int(lot.get("lvl", 1)), 0, 3)] if id == "shop" else WALL[id]
+	var n := big(lot, id)
+	if id == "shop":
+		return WALL["shop%d" % n]
+	var w: Dictionary = WALL[id]
+	if n == 1:
+		return w
+	# второй шаг: ровная кладка с поясом изразца и нишами; третий: светлый камень, узор и золотая кромка
+	w = w.duplicate()
+	w["niche"] = true
+	w["face"] = "check" if n == 2 else "girih"
+	w["floor"] = FLOOR.get(id, {}).get(n, w["floor"])
+	for q in ["wall1", "wall2", "mortar"]:
+		w[q] = (w[q] as Color).lightened(0.05) if n == 2 else (w[q] as Color).lerp(Color("e6dabc") if q != "mortar" else Color("a08c6c"), 0.5)
+	if n == 3:
+		w["trim"] = Color("e6b422")
+		w["cornice"] = (w["cornice"] as Color).lerp(Color("e6d8b4"), 0.45)
+	return w
 
 
 # по этому видно, что лавку расширили или открыли комнату и план пора рисовать заново
 static func mark(lot: Dictionary) -> Array:
-	return [int(lot.get("lvl", 1)), lot.get("land", []).duplicate()]
+	return [int(lot.get("lvl", 1)), lot.get("land", []).duplicate(), ROOMS.keys().map(func(id): return big(lot, id))]
 
 
 # ---------- план для house_plans.gd ----------

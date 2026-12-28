@@ -64,6 +64,8 @@ const BASE := {
 	"annex": {"name": "Своя комната", "cost": {}, "hp": 1},
 	"cushion": {"name": "Подушка", "cost": {"coins": 10}, "hp": 1, "low": true},
 	"urn": {"name": "Кувшин", "cost": {"coins": 25}, "hp": 1, "solid": true, "low": true},
+	"hay": {"name": "Сено", "cost": {"wood": 1}, "hp": 1, "solid": true, "low": true},
+	"crate": {"name": "Ящики", "cost": {"wood": 2}, "hp": 2, "solid": true, "low": true},
 	"bench": {"name": "Топчан", "cost": {"wood": 2}, "hp": 1, "solid": true, "low": true},
 	"tree": {"name": "Тутовник", "cost": {"coins": 8}, "hp": 3, "solid": true},
 	"pot": {"name": "Цветок в горшке", "cost": {"clay": 1}, "hp": 1, "solid": true, "low": true},
@@ -480,6 +482,28 @@ static func _thing(kind: String) -> Image:
 			for k in 5:
 				for x in range(1, 33):
 					F.box(i, x, 9 + k * 4 + (1 if (x / 9 + k) % 2 == 0 else 0), 1, 2, F.tone(Color("b08a54"), -0.08 * (k % 2)))
+			return i
+		"hay":
+			var i := F.blank(36, 32)
+			F.ell(i, 18, 20, 16, 10, F.tone(Color("c89a3c"), -0.3))
+			F.ell(i, 18, 18, 15, 10, Color("c89a3c"))
+			F.ell(i, 16, 13, 10, 8, Color("dbb250"))
+			for k in 46:
+				var x := 4 + int(F.h(k, 3, 71) * 28.0)
+				var y := 7 + int(F.h(k, 9, 72) * 19.0)
+				if i.get_pixel(x, y).a > 0.0:
+					F.line(i, Vector2(x, y), Vector2(x + 3 - k % 6, y - 2), 1, Color("f0d47c") if k % 3 else Color("8a6424"))
+			return i
+		"crate":
+			var i := F.blank(34, 40)
+			for q in [[3, 20, 28, 18], [6, 4, 20, 16]]:
+				F.box(i, q[0], q[1], q[2], q[3], F.tone(F.WOOD, -0.4))
+				F.box(i, q[0] + 1, q[1] + 1, q[2] - 2, q[3] - 2, F.tone(F.WOOD, 0.05))
+				F.box(i, q[0] + 1, q[1] + 1, q[2] - 2, 2, F.tone(F.WOOD, 0.4))
+				for k in range(1, 3):
+					F.box(i, q[0] + 1, q[1] + k * (q[3] / 3), q[2] - 2, 1, F.tone(F.WOOD, -0.3))
+				F.box(i, q[0] + 4, q[1] + 1, 3, q[3] - 2, F.tone(F.WOOD, -0.15))
+				F.box(i, q[0] + q[2] - 7, q[1] + 1, 3, q[3] - 2, F.tone(F.WOOD, -0.15))
 			return i
 		"counter":
 			var i := F.blank(34, 32)

@@ -151,6 +151,10 @@ static func _all() -> void:
 	_ok("запасы ушли", g.pantry.is_empty())
 	# чужая живность. За эти дни ночной налёт мог сломать хлев, а без него курицу не поймать: чиним
 	lot["blocks"][k] = whole
+	_ok("в малом хлеву места нет", H.cap(g) == 4)
+	lot["big"]["byre"] = 2
+	_ok("расширил, влезет шесть", H.cap(g) == 6)
+	lot["big"]["byre"] = 3
 	g.houses.leave(g)
 	_tick(5)
 	for q in [["cow", "подоить", "sut"], ["hen", "поймать", "hen"]]:

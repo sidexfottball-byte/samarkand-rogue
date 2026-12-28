@@ -98,6 +98,8 @@ static func restore(d) -> void:
 	Burrow.restore(d.get("base"))
 	if not d.has("base"):
 		Burrow.take_home(lots, crates)
+	Burrow.news += Estate.spared
+	Estate.spared = 0
 
 
 # двор из сохранения или из письма друга: всё лишнее и битое отбрасываем. Пусто — это не двор
@@ -113,6 +115,9 @@ static func clean(l) -> Dictionary:
 		return lot
 	lot["land"] = Land.clean(l.get("land"))
 	lot["lvl"] = Estate.level(l)
+	for id in Wing.ROOMS:
+		if id in lot["land"]:
+			lot["big"][id] = Estate.size(l, id)
 	for k in l.get("blocks", {}):
 		var b = l["blocks"][k]
 		if b is Array and b.size() == 2 and B.LIST.has(String(b[0])) and Land.owns(lot, cell(String(k))) and lot["blocks"].size() < 1600:
@@ -131,7 +136,7 @@ static func clean(l) -> Dictionary:
 
 
 static func make(id: String, c: String, own := "") -> Dictionary:
-	return {"id": id, "cell": c, "own": own, "land": [Land.START], "blocks": {}, "floors": {}, "beds": {}, "dog": 0, "boxes": {}, "shop": Shop.fresh(), "lvl": 0, "adds": [], "work": {}}
+	return {"id": id, "cell": c, "own": own, "land": [Land.START], "big": {}, "blocks": {}, "floors": {}, "beds": {}, "dog": 0, "boxes": {}, "shop": Shop.fresh(), "lvl": 0, "adds": [], "work": {}}
 
 
 static func lot_of(id: String) -> Dictionary:
@@ -275,8 +280,8 @@ static func _move(g, d: Dictionary, old: Dictionary) -> String:
 	fresh_lot["shop"] = old["shop"]
 	fresh_lot["dog"] = old["dog"]
 	ready(fresh_lot)
-	for id in ["house", "hall"] + old.get("adds", []):
-		if Estate.has(old, id):
+	for id in Estate.LIST:      # LIST стоит по порядку: сначала комната, потом её шаги
+		if id != "shop" and Estate.has(old, id):
 			Estate.set_up(g, fresh_lot, id)
 	fresh_lot["work"] = old.get("work", {})
 	if has(old, "trough") and not has(fresh_lot, "trough"):

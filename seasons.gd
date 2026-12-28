@@ -1,10 +1,11 @@
 extends RefCounted
-# Времена года: весна и осень по четыре дня, лето и зима по шесть. Здесь картинка; холод в frost.gd, торг в winter.gd, порча еды в cellar.gd.
+# Времена года: весна и осень по три дня, лето четыре, зима восемь: первый снег на 11-й день. Здесь картинка; холод в frost.gd, торг в winter.gd, порча еды в cellar.gd.
 # Весна — цветёт урюк, лето — как обычно, осень — листопад, зима — снег на земле, зубцах и куполах.
 const F := preload("res://fine.gd")
 const NAMES := ["весна", "лето", "осень", "зима"]
-const SPAN := [4, 6, 4, 6]
-const YEAR := 20
+const SPAN := [3, 4, 3, 8]
+const YEAR := 18
+const OLD_SPAN := [4, 6, 4, 6]     # до 28.12: год в двадцать дней, зима с 15-го
 static var shift := 0            # на сколько дней сдвинут год: старое сохранение остаётся в своём времени года
 static var _snow: Image
 static var _thick: Image
@@ -36,13 +37,24 @@ static func left(day: int) -> int:
 static func restore(d, day: int) -> void:
 	shift = 0
 	if d is float or d is int:
-		shift = posmod(int(d), YEAR)
+		# старый год: время года остаётся то же, день в нём не дальше последнего
+		var was := posmod(maxi(1, day) - 1 + int(d), 20)
+		var begin := 0
+		for s in 4:
+			if was < OLD_SPAN[s]:
+				shift = posmod(begin + mini(was, SPAN[s] - 1) - (maxi(1, day) - 1), YEAR)
+				return
+			was -= OLD_SPAN[s]
+			begin += SPAN[s]
+		return
+	if d is Array and d.size() == 2:
+		shift = posmod(int(d[0]), YEAR)
 		return
 	var n := maxi(1, day) - 1
 	var first := 0
 	for s in n / 4 % 4:
 		first += SPAN[s]
-	shift = posmod(first + n % 4 - n, YEAR)
+	shift = posmod(first + mini(n % 4, SPAN[n / 4 % 4] - 1) - n, YEAR)
 
 
 # бесшовный кусок 256×256: ровный снег, мягкие перекаты тона, редкие гребешки и искры

@@ -42,12 +42,15 @@ static func run(g) -> String:
 	ok.call("за стеной пусто", not L.owns(lot, Vector2i(4, 11)) and not Y.put(g, lot, Vector2i(4, 11), "jug") and g._blocked(Y.foot(g, Vector2i(4, 11)) - Vector2(0, 20), 10.0))
 	ok.call("строят по одной", E.early(lot, "orchard") != "" and E.early(lot, "byre") != "" and E.early(lot, "garden") == "")
 	var seen := 1
-	for id in ["garden", "orchard", "byre", "store", "house", "hall"]:
+	for id in ["garden", "garden2", "orchard", "byre", "store", "house", "hall", "store2", "byre2", "orchard2", "garden3", "orchard3", "byre3", "store3"]:
 		E.set_up(g, lot, id)
 		Y.rebuild(g)
 		if W.ROOMS.has(id):
 			seen += 1
 			ok.call("вид комнаты " + id, W.look(lot, id)["wall1"] != W.look(lot, "shop")["wall1"])
+		elif E.LIST[id].has("big"):
+			var room: String = E.LIST[id]["big"][0]
+			ok.call("шире и новее " + id, W.room(lot, room) == E.rect(id) and (E.rect(id).encloses(W.ROOMS[room][W.big(lot, room) - 2])) and W.look(lot, room)["face"] == ["", "check", "girih"][W.big(lot, room) - 1])
 		ok.call("комнаты после " + id, W.list(lot).size() == seen and g.houses.plan.made == W.mark(lot))
 		# в каждую комнату есть дорога от двери, проходы не загорожены
 		for q in W.list(lot):
