@@ -87,5 +87,30 @@ static func run(g) -> String:
 			break
 		prev = e.job["step"]
 	ok.call("два прыжка", lands == 2, lands)
+	# марид: все заклинания по кругу, потом кувшин; с половины жизни зовёт джиннов и гонит стену огня
+	e = Foes.make(g, "marid", mid, 6)
+	ok.call("марид крепче", e.hp == 200, e.hp)
+	D.rooms[-1]["foes"] = [e]
+	g.enemies = [e]
+	h.pos = mid + Vector2(220, 0)
+	for part in 2:
+		var got := {}
+		var most := 0
+		for i in 2400:
+			g.enemies = [e]
+			tick.call(1)
+			if e.job["step"] in ["burn", "lift"]:
+				got[e.job["spell"]] = true
+			most = maxi(most, D.blasts.size())
+			if e.job["step"] == "jug":
+				break
+		ok.call("заклинания %d" % part, got.size() == 4 + part and e.job["step"] == "jug", [got.keys(), e.job["step"]])
+		ok.call("огонь %d" % part, most > (12 if part == 1 else 1), most)
+		if part == 0:
+			e.hp = 90
+			e.job["casts"] = 0
+			Foes._to(e, "walk")
+	kin = D.rooms[-1]["foes"].map(func(x): return x.job["kind"])
+	ok.call("джинны", kin.count("spark") == 2 and kin.count("drummer") == 1, kin)
 	D.leave(g)
 	return "dev ok=%s bad=%s" % [bad.is_empty(), str(bad)]

@@ -48,11 +48,11 @@ static func make(g, kind: String, at: Vector2, floor_n: int):
 	e.alert = 1.0
 	Mob.warm(kind)
 	var more := floor_n / 3
-	e.hp = {"bones": 3 + more, "spark": 2 + more, "calf": 8 + 2 * more, "dev": mini(420, 130 + 40 * more), "marid": mini(240, 60 + 22 * more)}.get(kind, Depths.HP.get(kind, 1) + (more if kind != "bat" else 0))
+	e.hp = {"bones": 3 + more, "spark": 2 + more, "calf": 8 + 2 * more, "dev": mini(420, 130 + 40 * more), "marid": mini(420, 120 + 40 * more)}.get(kind, Depths.HP.get(kind, 1) + (more if kind != "bat" else 0))
 	e.job = {"kind": kind, "brain": think, "draw": draw, "low": low, "ward": ward, "end": end, "step": "walk", "t": randf() * 0.6, "full": e.hp, "lv": floor_n,
 		"big": kind in ["calf", "dev", "marid"], "boss": kind in ["dev", "marid"], "casts": 0, "dir": Vector2.RIGHT, "raised": false, "called": false, "hit": false, "side": 1.0 if randf() < 0.5 else -1.0}
-	if kind == "dev":
-		e.job["grand"] = true        # в городе он без этого: night.gd
+	if kind in ["dev", "marid"]:
+		e.job["grand"] = true        # дэв в городе без этого: night.gd
 	if kind in ["calf", "dev"]:
 		e.job["fool"] = true         # глуп: см. fool.gd
 	if Depths.mine(kind):
@@ -212,49 +212,77 @@ static func _spark(g, e, dt: float, to: Vector2) -> void:
 			_to(e, "walk")
 
 
-# марид: кольцо искр с проходом, потом огонь под ногами, потом опять кольцо — и отдыхать в кувшин
+# марид колдует по кругу: два кольца искр со сдвинутым проходом, огонь по следам, хлопок рядом с вором, живая спираль.
+# С половины жизни зовёт малых джиннов и барабанщика, спираль в три рукава, хлопает дважды и гонит по залу стену огня с одним проходом.
+# Отколдовал всё — прячется в кувшин, и вот тут его и бить.
+const SPELLS := ["ring", "trail", "clap", "spiral"]
+const WILD := ["ring", "clap", "wall", "trail", "spiral"]
+
+
 static func _marid(g, e, dt: float, to: Vector2) -> void:
 	var j: Dictionary = e.job
+	var mad := rage(e)
+	var book: Array = WILD if mad else SPELLS
+	_watch(g, j, dt)
+	_quakes(g, j, dt)
+	if mad and j["step"] in ["walk", "wind"]:
+		j["t"] += dt * 0.35
 	match j["step"]:
 		"walk":
-			var v := to.normalized().orthogonal() * float(j["side"]) * 70.0
-			if to.length() > 260.0:
-				v += to.normalized() * 100.0
-			elif to.length() < 170.0:
-				v -= to.normalized() * 95.0
+			if mad and not j["called"]:
+				j["called"] = true
+				_call(g, e)
+			var v := to.normalized().orthogonal() * float(j["side"]) * (120.0 if mad else 95.0)
+			if to.length() > 290.0:
+				v += to.normalized() * 130.0
+			elif to.length() < 190.0:
+				v -= to.normalized() * 120.0
 			if _walk(g, e, v, dt) < 0.2:
 				j["side"] = -j["side"]
-			if j["t"] > 1.3:
-				_to(e, "jug" if j["casts"] >= 3 else "wind")
-				if j["step"] == "jug":
+			if j["t"] > 0.9:
+				if j["casts"] >= book.size():
+					_to(e, "jug")
 					g._sfx("jug_in", e.pos)
 					g.fx.jug_in(e.pos)
 					g._float("Уф, устал…", e.pos + Vector2(-50, -120), Color("bfe8ff"))
+				else:
+					j["spell"] = book[int(j["casts"]) % book.size()]
+					_to(e, "wind")
 		"wind":
 			g.fx.gather(e.pos + Vector2(0, -92), dt, true)
-			if j["t"] > 0.8:
+			if j["t"] > 0.65:
 				g.fx.cast(e.pos + Vector2(0, -92), true)
-				if j["casts"] % 2 == 0:
-					var n := 14
-					for k in n:
-						# проход напротив вора и ещё два рядом: стой и пропусти
-						if k in [0, 5, 10]:
-							continue
-						var a := to.angle() + TAU * k / n
-						g.deep.fires.append({"pos": e.pos, "vel": Vector2.from_angle(a) * 190.0, "t": 4.0, "blue": true})
-					_to(e, "walk")
-				else:
-					j["left"] = 4
-					_to(e, "burn")
 				g._sfx("jinn_cast", e.pos)
 				j["casts"] += 1
+				j["next"] = 0.0
+				j["left"] = {"ring": 3 if mad else 2, "trail": 7 if mad else 5, "clap": 2 if mad else 1, "spiral": 26, "wall": 4}[j["spell"]]
+				j["turn"] = to.angle() + 0.6
+				if j["spell"] == "clap":
+					_clap(g, e)
+				else:
+					_to(e, "burn")
 		"burn":
-			if j["t"] > 0.45:
-				j["t"] = 0.0
+			if j["t"] >= float(j["next"]):
 				j["left"] -= 1
-				g.deep.blasts.append({"pos": g.hero.pos, "t": 0.0})
+				_spell(g, e, to, mad)
 				if j["left"] <= 0:
 					_to(e, "walk")
+		"lift":
+			if j["t"] > 0.75:
+				g.shake = 0.5
+				g.fx.pillar_fire(g, e.pos, true)
+				g._flash(e.pos, 260.0, 0.9, 0.45, Color(0.5, 0.8, 1.0))
+				g._sfx("blast", e.pos, 2.0)
+				if to.length() < 125.0 * huge:
+					_bite(g, e, e.pos)
+				j["left"] -= 1
+				if j["left"] > 0:
+					_clap(g, e)
+				else:
+					_to(e, "rest")
+		"rest":
+			if j["t"] > 0.8:
+				_to(e, "walk")
 		"jug":
 			if j["t"] > 3.0:
 				j["casts"] = 0
@@ -265,7 +293,69 @@ static func _marid(g, e, dt: float, to: Vector2) -> void:
 			_to(e, "walk")
 
 
-const CALLS := ["bat", "bat", "calf"]
+# один вздох заклинания
+static func _spell(g, e, to: Vector2, mad: bool) -> void:
+	var j: Dictionary = e.job
+	match j["spell"]:
+		"ring":
+			# три прохода; в следующем кольце они в другом месте
+			var turn: float = to.angle() + int(j["left"]) * 0.7
+			for k in 15:
+				if not k in [0, 5, 10]:
+					_shoot(g, e, turn + TAU * k / 15.0, 200.0)
+			g._sfx("jinn_cast", e.pos, -3.0)
+			j["next"] = j["t"] + 0.75
+		"trail":
+			g.deep.blasts.append({"pos": _mark(g, e), "t": 0.1})
+			j["next"] = j["t"] + (0.3 if mad else 0.38)
+		"spiral":
+			var arms := 3 if mad else 2
+			for k in arms:
+				_shoot(g, e, float(j["turn"]) + TAU * k / arms, 175.0)
+			j["turn"] = float(j["turn"]) + 0.27 * float(j["side"])
+			j["next"] = j["t"] + 0.11
+			if int(j["left"]) % 6 == 0:
+				g._sfx("jinn_cast", e.pos, -8.0)
+		"wall":
+			# ряды огня идут от марида на вора, в каждом один проход, у соседних он рядом
+			var row: int = 3 - int(j["left"])
+			if row == 0:
+				j["dir"] = to.normalized()
+				j["gate"] = randi_range(-1, 1)
+				j["from"] = e.pos
+			else:
+				j["gate"] = clampi(int(j["gate"]) + (1 if randf() < 0.5 else -1), -2, 2)
+			var d: Vector2 = j["dir"]
+			for k in range(-4, 5):
+				var at: Vector2 = (j["from"] as Vector2) + d * (130.0 + 125.0 * row) + d.orthogonal() * 112.0 * k
+				if k != j["gate"] and not g._blocked(at, 6.0):
+					g.deep.blasts.append({"pos": at, "t": 0.0})
+			j["next"] = j["t"] + 0.5
+
+
+static func _shoot(g, e, a: float, speed: float) -> void:
+	g.deep.fires.append({"pos": e.pos, "vel": Vector2.from_angle(a) * speed, "t": 4.0, "blue": true})
+
+
+# растаял и встал рядом с вором: круг на полу, потом хлопок
+static func _clap(g, e) -> void:
+	var on: Vector2 = _mark(g, e)
+	var best: Vector2 = e.pos
+	var a := randf() * TAU
+	for k in 8:
+		var at: Vector2 = on + Vector2.from_angle(a + k * TAU / 8.0) * 74.0
+		if not g._blocked(at, 20.0) and g._prop_pen(at, 16.0) <= 0.0 and g.lvl.los(g.hero.pos, at):
+			best = at
+			break
+	g.fx.smoke(e.pos, 14, Color(0.4, 0.62, 0.9, 0.8), 36.0, 55.0)
+	e.pos = best
+	e.kb = Vector2.ZERO
+	e.face = (g.hero.pos - best).angle()
+	g.fx.smoke(e.pos, 10, Color(0.4, 0.62, 0.9, 0.8), 30.0, 40.0)
+	_to(e, "lift")
+
+
+const CALLS := {"dev": ["bat", "bat", "calf"], "marid": ["spark", "spark", "drummer"]}
 const HANG := 0.45                   # сколько дубина висит при обманке
 static func rage(e) -> bool: return e.job.get("grand", false) and e.hp * 2 < int(e.job["full"])
 
@@ -429,18 +519,19 @@ static func _quakes(g, j: Dictionary, dt: float) -> void:
 # осталась половина: рёв, подмога и камни с потолка
 static func _call(g, e) -> void:
 	var j: Dictionary = e.job
-	g._float("Ну всё, разозлил! Ко мне!", e.pos + Vector2(-110, -190), Color("ff9a6a"))
+	var crowd: Array = CALLS[j["kind"]]
+	g._float("Ну всё, разозлил! Ко мне!" if j["kind"] == "dev" else "Джинны мои, ко мне!", e.pos + Vector2(-110, -190), Color("ff9a6a") if j["kind"] == "dev" else Color("bfe8ff"))
 	g.fx.roar(g, e.pos)
 	g._sfx("roar", e.pos, 0.0)
 	g.shake = 0.8
 	for r in g.deep.rooms:
 		if r["kind"] == "boss":
-			for k in CALLS.size():
+			for k in crowd.size():
 				var at: Vector2 = e.pos + Vector2([-130, 130, 0][k], [40, 40, 130][k])
 				if g._blocked(at, 16.0) or g._prop_pen(at, 14.0) > 0.0 or not g.lvl.los(e.pos, at):
 					at = e.pos
-				r["foes"].append(make(g, CALLS[k], at, j["lv"]))
-	if j.get("grand", false):
+				r["foes"].append(make(g, crowd[k], at, j["lv"]))
+	if j.get("grand", false) and j["kind"] == "dev":
 		for k in 7:
 			var at: Vector2 = g.hero.pos + Vector2.from_angle(randf() * TAU) * randf_range(0.0 if k == 0 else 80.0, 0.0 if k == 0 else 260.0)
 			if not g._blocked(at, 6.0):
@@ -679,7 +770,8 @@ static func draw(g, e) -> void:
 	var left := cos(e.face) < 0.0
 	var tint := Color(1.7, 1.5, 1.5) if e.flash > 0.0 else Color.WHITE
 	if rage(e) and e.flash <= 0.0:
-		tint = Color(1.28 + 0.12 * sin(g.time * 9.0), 0.86, 0.8)      # налился кровью
+		var hot: float = 0.12 * sin(g.time * 9.0)
+		tint = Color(1.28 + hot, 0.86, 0.8) if j["kind"] == "dev" else Color(1.2 + hot, 0.8, 1.25 + hot)      # налился кровью; марид лиловеет
 	var look := Vector2.from_angle(e.face)
 	if Depths.mine(j["kind"]):
 		Depths.draw(g, e, at, tint)
@@ -728,7 +820,7 @@ static func draw(g, e) -> void:
 			else:
 				Pix.shadow(c, e.pos + Vector2(0, -3), 30.0, 0.4)
 				var hang := Vector2(0, -10.0 + sin(g.time * 3.0) * 7.0)
-				var cast: bool = j["step"] in ["wind", "burn"]
+				var cast: bool = j["step"] in ["wind", "burn", "lift"]
 				if cast:
 					c.draw_circle(at + hang + Vector2(0, -100), 60.0 + 10.0 * sin(g.time * 18.0), Color(0.4, 0.8, 1.0, 0.18))
 				if not Mob.draw(c, "marid", "cast" if cast else "idle", int(g.time * 9.0), at + hang, look, tint, true, 1.4):      # старший джинн во весь зал
