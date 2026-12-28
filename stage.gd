@@ -560,7 +560,7 @@ const PLAYS := {
 			["say", "hero", "Ровно так ровно. Лишь бы стража не пригляделась.", "sly"],
 			["cam", Vector2(27.0, 9.4), WIDE, 0.8], ["wait", 0.8],
 			["play"],
-			["act", "cap", "breathe", 5.0], ["cam", Vector2(32.6, 5.9), CLOSE, 0.9], ["go", "hero", Vector2(32.75, 8.0), 46.0], ["until", "hero"], ["face", "hero", -2.3], ["act", "hero", "tray_hold", 5.0], ["wait", 0.6],
+			["act", "cap", "breathe", 5.0], ["cam", Vector2(32.6, 5.9), CLOSE, 0.9], ["go", "hero", Vector2(32.75, 8.0), 46.0], ["until", "hero"], ["face", "hero", -2.75], ["act", "hero", "tray_hold", 5.0], ["wait", 0.6],
 			["act", "emir", "sip", 5.0], ["wait", 1.6],
 			["say", "emir", "Донёс! Прежний и половины не доносил.", "glad"],
 			["act", "emir", "breathe", 5.0], ["face", "cap", 2.8], ["wait", 0.4],
