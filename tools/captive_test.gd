@@ -53,8 +53,8 @@ static func run(game) -> String:
 	City._say("зверь", F.get("beast", false) and e.hp == g.Bosses.Captive.HP and F["phase"] == 1, [e.hp, F["phase"]])
 	# на каждый шаг в обеих половинах есть свой рисунок
 	for phase in [1, 2]:
-		for step in ["walk", "rest", "dizzy", "paw", "feint", "crouch", "leap", "land", "chain", "aim", "dash", "still", "tear"]:
-			for left in [3, 2, 1]:
+		for step in ["walk", "rest", "dizzy", "paw", "feint", "crouch", "leap", "land", "chain", "aim", "dash", "still", "tear", "shrug"]:
+			for left in [4, 3, 2, 1]:
 				var p: Array = g.Bosses.Captive.pose({"over": "", "phase": phase, "step": step, "left": left}, e, 0.3, 1.0)
 				City._say("рисунок %d %s" % [phase, step], L.Mob.strip("captive", p[0]) != null, p)
 	City._say("рисунок падения", L.Mob.strip("captive", "fallx") != null, "")
@@ -69,7 +69,7 @@ static func run(game) -> String:
 	_put(Vector2(-300, 40))
 	City._say("прыжок", _until("crouch"), F["step"])
 	var at: Vector2 = F["land"]
-	City._say("прыжок достаёт", _until("land") and g.hero.hp < 9 and e.pos.distance_to(at) < 4.0, [g.hero.hp, e.pos, at])
+	City._say("прыжок достаёт", _until("land") and g.hero.hp == 7 and e.pos.distance_to(at) < 4.0, [g.hero.hp, e.pos, at])
 	_put(Vector2(-300, 40))
 	_until("crouch")
 	g.hero.pos = e.pos + Vector2(200, -60)
@@ -90,6 +90,13 @@ static func run(game) -> String:
 	g.Bosses.ward(g, e)
 	City._say("пока замер, бить выгодно", e.hp == was - 3, was - e.hp)
 	City._say("очнулся", _until("rest", 4.0), F["step"])
+	# отдыхает: четыре удара терпит, на пятый даёт отпор
+	_put(Vector2(60, 0))
+	g.Bosses._rest(3.0)
+	for k in 4: g.Bosses.ward(g, e)
+	City._say("терпит четыре", F["step"] == "rest", F["step"])
+	g.Bosses.ward(g, e)
+	City._say("отпор", F["step"] == "shrug" and Bot_until(func(): return g.hero.hp < 9, 1.0), [F["step"], g.hero.hp])
 	# половина жизни
 	_put(Vector2(100, 0))
 	e.hp = int(F["full"] * 0.5)
@@ -120,7 +127,7 @@ static func run(game) -> String:
 			g.inp["move"] = dodge
 			g.inp["roll"] = t % 30 == 0
 		else:
-			var open: bool = F["step"] in ["dizzy", "rest", "still", "land"]
+			var open: bool = F["step"] in ["dizzy", "still", "land"] or F["step"] == "rest" and int(F.get("took", 0)) < 4
 			g.inp["move"] = to.normalized() if to.length() > (40.0 if open else 110.0) else (Vector2.ZERO if open else -to.normalized() * 0.6)
 			g.inp["attack"] = to.length() < 74.0 and t % 14 == 0
 		Bot._tick()

@@ -1221,6 +1221,8 @@ static func ward(g, e) -> bool:
 		return true
 	if _slips(g, e):
 		return true
+	if F.get("beast", false):
+		Captive.struck(g.Bosses, g, e)
 	if F["step"] == "dizzy":
 		e.hp -= 1                  # пока открыт, бить выгоднее
 	elif F["step"] == "still":
@@ -1364,7 +1366,7 @@ static func _touch(g, e) -> void:
 		"registan dash", "slums lunge", "palace dash":
 			if not F.get("hit", false) and e.pos.distance_to(h.pos) < (66.0 if F.get("beast", false) else 48.0):
 				F["hit"] = true
-				g._hurt_hero(1, e.pos)
+				g._hurt_hero(Captive.HARD if F.get("beast", false) else 1, e.pos)
 		"observatory beam":
 			var d := Vector2.from_angle(F["beam"])
 			if F["beam"] != -1.0 and inside({"kind": "line", "at": e.pos + d * 34.0, "dir": d, "len": 900.0, "wide": 26.0}, h.pos) and g._los(e.pos, h.pos) and g.Leaps.lift(h) < 24.0 and h.inv_t <= 0.0 and not g.Suits.fireproof(g):
