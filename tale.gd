@@ -87,6 +87,18 @@ static func after(g) -> void:
 			g._save()
 
 
+# вышел в главное меню посреди сценки: мир такой, каким был до неё, а сценка начнётся в другой раз заново
+static func quit(g) -> void:
+	if not now.is_empty():
+		if not g.Stage.PLAYS[now["id"]].get("lair", false):
+			g.clock = now["clock"]
+		g.Mask.on = now["mask"]
+	now = {}
+	next = ""
+	_cell = ""
+	g.Stage.on = {}
+
+
 static func _hold(g) -> void:      # E, которой листали сценку, не должна ничего открыть
 	g._hold_keys()
 	g.inp["interact"] = false

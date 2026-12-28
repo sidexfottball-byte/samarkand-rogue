@@ -8002,6 +8002,7 @@ func draw_vitals(c: CanvasItem, first_heart: Vector2) -> void:
 func draw_hud(c: CanvasItem) -> void:
 	if not Stage.on.is_empty():
 		Stage.draw_hud(self, c)
+		pause.draw(self, c)
 		return
 	Needs.screen(self)
 	Pain.screen(self)
@@ -11996,6 +11997,7 @@ func _return_to_title_from_pause() -> void:
 		_restart({})      # из гостей: своя игра читается с диска заново
 		return
 	menu.settle()
+	Tale.quit(self)
 	school.quit(self)
 	houses.leave(self, Vector2.INF, true)
 	_pets_home()

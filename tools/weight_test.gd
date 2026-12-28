@@ -106,10 +106,18 @@ static func run(game) -> String:
 	City._fresh("bazaar")
 	g.enemies = g.enemies.filter(func(e): return e.type == "merchant")
 	var home: Vector2 = g.hero.pos
+	g.clock = 300.0
+	var clock: float = g.clock
 	City._say("задание начинается, если сценка уже была", _until(func(): return not g.Stage.on.is_empty(), 12.0) and g.Stage.on["id"] == "weight", g.Stage.on.get("id", ""))
 	City._say("разговор доходит до задания", _until(_playing, 40.0), g.Stage.on.get("i", -1))
 	var men: Dictionary = g.Stage.on["men"]
 	var off: Vector2 = W.q["off"]
+	# вышел в меню посреди задания: ничего не осталось, время прежнее
+	T.quit(g)
+	City._say("выход посреди задания", g.Stage.on.is_empty() and T.now.is_empty() and not T.seen(g, "weight") and absf(g.clock - clock) < 20.0, [clock, g.clock])
+	g.hero.pos = home
+	City._say("начинается снова", _until(_playing, 60.0), g.Stage.on.get("id", ""))
+	men = g.Stage.on["men"]
 	# пробел во время задания ничего не закрывает
 	g.inp["roll"] = true
 	_frame(3)

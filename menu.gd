@@ -563,6 +563,7 @@ func leave(quit: bool) -> void:
 
 # последствия выхода: погоня кончается зинданом, а пойманному не сбежать с экрана ареста
 func settle() -> void:
+	g.Tale.quit(g)
 	if g.mode == "play" and hunted():
 		g._arrest("Ты бросил дело посреди погони, и стража тебя взяла.")
 	elif g.mode == "play" and not g.school.active and (g.ever_chase or int(g.stat.get("caught", 0)) > 0):
