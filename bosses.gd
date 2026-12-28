@@ -26,7 +26,7 @@ const LIST := {
 	"observatory": {"hall": "Зал звездочёта", "name": "Звездочёт эмира", "style": "elder", "wid": "dagger", "armed": false, "hp": 49, "at": Vector2(40.0, 4.3), "floor": "marble",
 		"cry": "Звёзды сказали: сегодня ты сгоришь.", "use": "Вставить кривую линзу"},
 	"palace": {"hall": "Тронный зал", "name": "Зулмат-бек", "style": "emir", "wid": "sabre", "armed": true, "hp": 93, "at": Vector2(-1, -1), "floor": "marble",
-		"cry": "Сын Данияла. Я ждал тебя с той ночи.", "use": "Отпереть лебёдку крюком"},
+		"cry": "Вор? В моём дворце? Живым не выйдешь!", "use": "Отпереть лебёдку крюком"},
 }
 const PAY := {"bazaar": [160, 220], "registan": [90, 60], "slums": [110, 140], "observatory": [90, 90], "palace": [0, 0]}      # силой, хитростью
 
@@ -209,7 +209,7 @@ static func enter(g) -> void:
 			F["man"] = true
 			e.hp = 62
 			F["full"] = 62
-			g._say("Зулмат-бек: «Вор? В моём дворце? Живым не выйдешь!»", 4.0)
+			g._say("%s: «%s»" % [b["name"], b["cry"]], 4.0)
 	else: g._say(b["name"] + (". " + b["cry"] if b.get("beast", false) else ": «" + b["cry"] + "»"), 4.0)
 	if b.get("beast", false):
 		g._sfx("roar", e.pos, 0.0)
@@ -328,7 +328,7 @@ static func leave(g) -> void:
 			if who != "" and e.boss == who:
 				e.gone = true
 		if F["key"] == "palace" and F.get("ring", false) and not g.foreign:
-			g.homeward = true      # из тронного зала сразу домой: Нигора вывела через калитку
+			g.homeward = true      # из тронного зала сразу домой: Зебо вывела через калитку
 	F = {}
 
 

@@ -23,11 +23,10 @@ static func fill(g, cell: String) -> void:
 		var d: Dictionary = LIST[id]
 		if d["cell"] != cell:
 			continue
-		var gone: bool = id == "salim" and g._story_seen("betrayal")
-		var e = Strangers._man(g, "citizen2" if gone else d["style"], 0, 0, _live, {"master": id})
+		var e = Strangers._man(g, d["style"], 0, 0, _live, {"master": id})
 		e.pos = (d["at"] + g.build_off) * TS
 		e.job["home"] = e.pos
-		e.nm = "Карим" if gone else String(d["name"])
+		e.nm = String(d["name"])
 		e.robbed = true                      # к своим в карман не лезут
 	for q in POSTS:
 		if q[0] == cell:

@@ -45,7 +45,7 @@ static func run(game) -> String:
 	T.force = true
 	var nm: String = g.hero_name
 	g.hero_name = "Тимур"
-	g.story = {"seen": ["prologue", "fence_intro", "seal", "friend", "maid", "betrayal", "palace"], "letters": [], "fence": "spare", "friend": true, "keys": true, "ending": "", "scenes": [], "beast": false}
+	g.story = {"seen": ["prologue", "fence_intro", "seal", "friend", "maid", "palace"], "letters": [], "fence": "spare", "friend": true, "keys": true, "ending": "", "scenes": [], "beast": false}
 	g.Bosses.restore(null)
 	g.clock = 300.0
 	for id in ["bazaar", "slums", "registan", "observatory"]:

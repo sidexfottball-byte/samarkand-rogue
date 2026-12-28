@@ -161,7 +161,7 @@ static func _city() -> void:
 	_ok("днём рано", N.ready(g, "feast") != "")
 	g.clock = 900.0
 	_ok("ночью можно", N.ready(g, "feast") == "")
-	_ok("сад без Нигоры закрыт", N.ready(g, "garden").begins_with("Заперто"))
+	_ok("сад без Зебо закрыт", N.ready(g, "garden").begins_with("Заперто"))
 	g.story["seen"].append("palace")
 	_ok("сад открыт", N.ready(g, "garden") == "" and N.spot(g, "garden") != Vector2.INF)
 
@@ -221,7 +221,7 @@ static func _garden() -> void:
 	N.go(g, "garden", N.spot(g, "garden") + Vector2(0, 30))
 	_tick(5)
 	_ok("калитка сада закрыта", not N.S["door"]["cols"].is_empty())
-	# за Нигорой
+	# за Зебо
 	for k in 900:
 		var v: Vector2 = N.S["maid"]["pos"] + Vector2(-40, 0) - g.hero.pos
 		g.inp["move"] = v.limit_length(1.0) if v.length() > 6.0 else Vector2.ZERO
@@ -229,7 +229,7 @@ static func _garden() -> void:
 		if N.S["door"]["cols"].is_empty():
 			break
 	g.inp["move"] = Vector2.ZERO
-	_ok("Нигора открыла", N.S["door"]["cols"].is_empty() and N.S["tries"] == 0)
+	_ok("Зебо открыла", N.S["door"]["cols"].is_empty() and N.S["tries"] == 0)
 	if not _way("в сад", _to(30.0, 16.5)):
 		return
 	if not _way("в галерею", _to(38.5, 9.4)):

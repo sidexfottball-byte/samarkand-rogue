@@ -20,10 +20,10 @@ const STEPS := [
 		"open": "Соседи за тебя горой. Они увели стражу от ворот."},
 	{"name": "Большие дела", "cells": ["caravan", "village", "rich"], "pay": 160, "do": ["loot:caravan", "loot:village", "sneak:feast", "boss:bazaar"],
 		"open": "Начальника ночной стражи больше нет, и его люди разбежались от ворот."},
-	{"name": "Письмо матери", "cells": ["shahizinda", "gur", "bibi", "observatory", "koksaray"], "pay": 200, "do": ["letter:shahizinda", "letter:gur", "letter:bibi", "letter:observatory", "boss:observatory"],
-		"open": "Мирзо-домла показал страже старую печать. Старые места открыты."},
+	{"name": "Мамины записки", "cells": ["shahizinda", "gur", "bibi", "observatory", "koksaray"], "pay": 200, "do": ["letter:shahizinda", "letter:gur", "letter:bibi", "letter:observatory", "boss:observatory"],
+		"open": "Мирзо-домла поговорил со стражей. Старые места открыты."},
 	{"name": "Дворец", "cells": ["palace"], "pay": 0, "do": ["boss:palace"],
-		"open": "Письмо матери целое. Нигора ждёт тебя у калитки гарема."}]
+		"open": "Мамины записки собраны. Зебо ждёт тебя у калитки дворца."}]
 const TEXT := {
 	"vault:bazaar": "Пройди старый лаз на Базаре: ловушки и канаты",
 	"letter:bazaar": "Укради долговую книгу из хранилища менялы",
@@ -39,10 +39,10 @@ const TEXT := {
 	"loot:rich": "Забери ларец бека в Домах беков",
 	"sneak:feast": "Проберись ночью на пир к беку: Дома беков",
 	"boss:bazaar": "Победи менялу на Базаре",
-	"letter:shahizinda": "Найди кусок письма в Шахи-Зинде, за плитами с дротиками",
-	"letter:gur": "Найди кусок письма в склепе Гур-Эмира",
-	"letter:bibi": "Найди кусок письма на лесах Биби-Ханым",
-	"letter:observatory": "Найди кусок письма в хранилище Обсерватории",
+	"letter:shahizinda": "Найди мамину записку в Шахи-Зинде, за плитами с дротиками",
+	"letter:gur": "Найди мамину записку в склепе Гур-Эмира",
+	"letter:bibi": "Найди мамину записку на лесах Биби-Ханым",
+	"letter:observatory": "Найди мамину записку в хранилище Обсерватории",
 	"boss:observatory": "Победи звездочёта в Обсерватории",
 	"boss:palace": "Победи Зулмат-бека во дворце"}
 const EDGE := 58.0                     # на столько стража не подпускает к проходу

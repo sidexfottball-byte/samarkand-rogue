@@ -33,6 +33,8 @@ const LOOK := {
 	"bahrom": {"like": "citizen2", "skin": Color("c98f62"), "robe": Color("d04434"), "trim": Color("f2c230"), "cloth": "stripe", "cap": Color("2a8a8a"), "field": Color("2f4a7a")},
 	"shogird": {"like": "ali", "skin": Color("e2b088"), "eye": Color("4a6fa0"), "robe": Color("35508a"), "trim": Color("d8c06a"), "cap": Color("2a3a6a"), "gem": Color("e8eef8"), "field": Color("3a2a5a")},
 	"yulduzchi": {"like": "elder", "hair": Color("ece8de"), "eye": Color("b8862e"), "robe": Color("2c2f6a"), "trim": Color("d8b04a"), "cloth": "brocade", "cap": Color("3a3f82"), "gem": Color("6ad0e0"), "stern": true, "field": Color("1f3a4a")},
+	"mentor": {"like": "elder", "skin": Color("dcb088"), "hair": Color("b9b2a6"), "eye": Color("3f6f8c"), "robe": Color("3a4436"), "trim": Color("a8843a"), "cloth": "quilt", "cap": Color("4a5a48"), "gem": Color("a8843a"), "beard": "goatee", "field": Color("4a2a1e")},
+	"zebo": {"like": "trader_w", "skin": Color("d8a072"), "hair": Color("3a2418"), "eye": Color("5a7a3a"), "robe": Color("2f7a5a"), "trim": Color("f2c230"), "cap": Color("e0b040"), "stout": 1, "field": Color("5a3426")},
 	"mother": {"like": "trader_w", "robe": Color("3f5fa0"), "cap": Color("e9eef6"), "eye": Color("3f8f7c"), "trim": GOLD, "field": Color("5a2a1e")},
 	"maid": {"like": "trader_w", "robe": Color("6a3f8a"), "cap": Color("e79ab0"), "eye": Color("6a4326"), "field": Color("24484a")},
 	# торговцы: наряд тот же, что у фигурки, а лицо у каждого своё
@@ -56,7 +58,7 @@ const LOOK := {
 	"Пряничная Саодат": {"like": "trader_w", "skin": Color("ecc09a"), "hair": Color("7a3f20"), "eye": Color("3f7f8c"), "young": true, "stout": 1, "field": Color("8a5a1e")},
 	"Водонос Хуршида": {"like": "trader_w", "skin": Color("c48a5c"), "hair": Color("20130f"), "eye": Color("3f8f7c"), "young": true, "field": Color("1f4a5a")},
 }
-const WHO := {"Мать": "mother", "Ходжа Салим": "merchant", "Мирзо-домла": "elder", "Карим": "citizen2", "Нигора": "maid", "Зулмат-бек": "emir", "Даниял": "father"}
+const WHO := {"Мать": "mother", "Ходжа Салим": "merchant", "Мирзо-домла": "elder", "Карим": "citizen2", "Нигора": "maid", "Зулмат-бек": "emir", "Отец": "father", "Наставник": "mentor", "Кухарка Зебо": "zebo"}
 static var _cache := {}
 
 

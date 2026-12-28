@@ -188,15 +188,6 @@ func _go() -> void:
 	var rec := _read()
 	_ok("30 приговор записан", rec.get("jail") != null and int(rec.get("bank", 0)) < bank_was, rec.get("jail"))
 
-	# 02: выбор о скупщике не пропадает, если закрыть игру посреди сцены
-	var st := BASE.duplicate(true)
-	st["story"] = {"seen": ["prologue", "school_done", "fence_intro", "seal", "friend", "letter_bazaar", "letter_mahalla", "betrayal"], "letters": ["bazaar", "mahalla"], "friend": true}
-	st["runs"] = 6
-	await _again(st)
-	g._play_from_title()
-	await _wait(0.3)
-	_ok("02 сцена повторяется", g.scene != null and g.scene["id"] == "betrayal", g.scene.get("id") if g.scene != null else null)
-
 	# 03: файл с дырой читается целиком и не обнуляется
 	var holed := BASE.duplicate(true)
 	holed["inv"] = [{"k": "weapon", "id": "axe"}]

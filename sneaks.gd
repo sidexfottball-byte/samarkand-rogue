@@ -2,7 +2,7 @@ extends RefCounted
 # Тихие вылазки. Две: ночной пир у бека и сад дворца. Драки нет: заметили — всё с начала.
 # Стража и слуги ходят своими кругами, перед каждым виден его взгляд. В темноте взгляд короче: гаси светильники.
 # Под столами и в бочках не видно. На пиру надо снять ключ с пояса бека, пока он дремлет, и открыть его сундук.
-# В саду дорогу до калитки показывает Нигора, дальше один, до дверей тронного зала.
+# В саду дорогу до калитки показывает кухарка Зебо, дальше один, до дверей тронного зала.
 const TS := 48.0
 const Pix := preload("res://pix.gd")
 const Art := preload("res://house_art.gd")
@@ -123,7 +123,7 @@ static func ready(g, key: String) -> String:
 	elif got.has(key) and g.day_n - int(got[key]) < REST:
 		return "За забором тихо. Бек зовёт гостей не каждый день."
 	if g._clock_is_day():
-		return "За забором режут барана и ставят столы. Гости придут ночью." if key == "feast" else "Нигора выйдет к калитке ночью."
+		return "За забором режут барана и ставят столы. Гости придут ночью." if key == "feast" else "Зебо выйдет к калитке ночью."
 	return ""
 
 
@@ -136,7 +136,7 @@ static func _knock(g, key: String, back: Vector2) -> void:
 		g._say("Сначала оторвись от погони.", 3.0)
 		return
 	var feast := key == "feast"
-	Talk.open(g, null, MAPS[key]["name"] if feast else "Нигора", "merchant" if feast else "trader_w",
+	Talk.open(g, null, MAPS[key]["name"] if feast else "Кухарка Зебо", "merchant" if feast else "trader_w",
 		"За забором шумно, полный дом гостей. Ключ от сундука бек носит на поясе. Драться нельзя: увидят и выставят." if feast else "Идём, я знаю, когда сменяется стража. До сада доведу, дальше ты один. Не дерись: на шум сбежится весь дворец.",
 		[{"t": "Лезу" if feast else "Веди", "act": func():
 			go(g, key, back)
@@ -244,7 +244,7 @@ static func _set_garden(g) -> void:
 	p["draw"] = func(c, _q):
 		var n: Dictionary = S["maid"]
 		g.streets.person(c, "trader_w", n["pos"], Vector2.from_angle(n["face"]), g.time, not n["moving"])
-	_door(g, 10.4, 27.0, "Калитка сада: её откроет Нигора", true)
+	_door(g, 10.4, 27.0, "Калитка сада: её откроет Зебо", true)
 	u = _u(g, 27.0, -11.3)
 	var d := Places._use(g, "sneak_throne", u.x, u.y, [], "Двери тронного зала", func(gm, _p): _win(gm))
 	d["draw"] = func(c, q): Art.spr(c, "door_rich", q["pos"] + Vector2(0, 4))
@@ -280,7 +280,7 @@ static func _door(g, x: float, y: float, label: String, upright := false) -> voi
 
 static func _unlock(g) -> void:
 	if S["key"] == "garden":
-		g._say("Нигора откроет. Иди за ней.", 3.0)
+		g._say("Зебо откроет. Иди за ней.", 3.0)
 	elif S["has"]:
 		_open(g)
 		g._say("Ключ подошёл. Сундук за дверью.", 4.0)
@@ -309,7 +309,7 @@ static func _reset(g) -> void:
 		_light(g, p, 1.0)
 	g._bake_light()
 	var gate: Dictionary = S["door"]
-	var led: bool = S["key"] == "garden" and S["tries"] > 0      # калитка уже открыта: Нигору ждать второй раз не надо
+	var led: bool = S["key"] == "garden" and S["tries"] > 0      # калитка уже открыта: Зебо ждать второй раз не надо
 	gate["cols"] = [] if led else gate["shut"]
 	gate["los"] = not led
 	gate["kind"] = "deco" if led else "use"
@@ -521,7 +521,7 @@ static func near(g) -> Dictionary:
 	return {"type": "use", "label": "Снять ключ с пояса", "obj": {"use": func(_g, _q): S["steal"] = 0.0, "pos": S["host"]["pos"]}}
 
 
-# Нигора идёт впереди и ждёт, если отстал
+# Зебо идёт впереди и ждёт, если отстал
 static func _lead(g, dt: float) -> void:
 	var n: Dictionary = S["maid"]
 	n["moving"] = false
@@ -536,10 +536,10 @@ static func _lead(g, dt: float) -> void:
 			return
 		n["k"] += 1
 		if n["k"] == 1:
-			g._say("Нигора: «За мной, и тише».", 3.0)
+			g._say("Зебо: «За мной, и тише».", 3.0)
 		elif n["k"] >= n["way"].size():
 			_open(g)
-			g._say("Нигора: «Дальше ты один. Обойди сад, через галерею выйдешь к дверям зала. Береги себя».", 7.0)
+			g._say("Зебо: «Дальше ты один. Обойди сад, через галерею выйдешь к дверям зала. Береги себя».", 7.0)
 		return
 	n["face"] = to.angle()
 	n["moving"] = true
@@ -654,5 +654,5 @@ static func draw_high(g, c: CanvasItem) -> void:
 # строка под часами
 static func task(g) -> String:
 	if S["key"] == "garden":
-		return "Иди за Нигорой" if S["tries"] == 0 and S["maid"]["k"] < S["maid"]["way"].size() else "Незаметно дойди до дверей тронного зала"
+		return "Иди за Зебо" if S["tries"] == 0 and S["maid"]["k"] < S["maid"]["way"].size() else "Незаметно дойди до дверей тронного зала"
 	return "Открой дверь слева и сундук бека" if S["has"] else "Сними ключ с пояса бека, пока он дремлет"

@@ -128,7 +128,7 @@ static func _finish(key: String, how: String) -> void:
 				g.hero.pos = B.F["e"].pos + Vector2(70, 20)
 			if B.F.get("ring", false):
 				break
-		_ok("прощание " + how, pages.size() == 6 and knelt, [pages.size(), knelt])
+		_ok("прощание " + how, pages.size() == 5 and knelt, [pages.size(), knelt])
 		_ok("перстень " + how, g.story["ending"] == "road" and B.F.get("ring", false), g.story["ending"])
 	for k in 200:
 		_tick()
@@ -356,7 +356,6 @@ static func run(game) -> String:
 			if id != "end_road" and not id in g.story["seen"]:
 				g.story["seen"].append(id)
 		g.story["seen"].erase("end_road")
-		g.story["fence"] = "spare"
 		var called: String = g.hero_name
 		g.hero_name = "Тимур"
 		g._enter_lair()

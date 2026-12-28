@@ -1922,7 +1922,7 @@ func _fill_place(dk: String) -> void:
 	if town != null and dk in ["bazaar", "home"]:
 		_spawn_grocer()
 	if town != null and dk == "palace" and not _story_seen("palace"):
-		# дворец закрыт, пока Нигора не откроет калитку
+		# дворец закрыт, пока Зебо не откроет калитку
 		_prop("palace_door", 1.4, 36.0, [[Vector2(0, -20), 30.0], [Vector2(0, -68), 30.0]], true, "npc", {"label": "Ворота дворца", "say": "Заперто изнутри. Нужен свой человек во дворце.", "time": 0.0})
 
 
@@ -2461,14 +2461,14 @@ func _draw_traps(c: CanvasItem) -> void:
 
 
 # ---------- дворец эмира: финал ----------
-# Вход через калитку гарема (её открывает Нигора). Зулмат-бек ходит по тронному залу с двумя нукерами.
+# Вход через калитку гарема (её открывает кухарка Зебо). Зулмат-бек ходит по тронному залу с двумя нукерами.
 # Снял перстень со спины или ударил исподтишка — личина спадает, и начинается бой в тронном зале (bosses.gd).
-# Внутри чудища Даниял, отец вора (father.gd). Концовка одна, «Дороги»; скупщик (пощажён или нет) меняет в ней слова.
+# Дальше сюжет ведёт tale.gd. Вдвоём играют старую сцену прощания (father.gd)
 func _props_palace() -> void:
-	# гарем: калитка (выход в логово), Нигора, ковры и тахта
+	# гарем: калитка (выход в логово), Зебо, ковры и тахта
 	_prop("hatch", 5.2, 39.6, [], false, "hatch", {"time": 0.0, "label": "Калитка гарема"})
-	_prop("rig:trader_w:down:idle", 9.6, 36.4, _circ(14), false, "npc", {"label": "Поговорить: Нигора", "time": 0.0,
-		"say": "Нигора: «Зулмат-бек ходит по тронному залу. Нукеры смотрят в двери, а не на трон. В казне на востоке ещё и серебро.»"})
+	_prop("rig:trader_w:down:idle", 9.6, 36.4, _circ(14), false, "npc", {"label": "Поговорить: кухарка Зебо", "time": 0.0,
+		"say": "Зебо: «Зулмат-бек ходит по тронному залу. Нукеры смотрят в двери, а не на трон. В казне на востоке ещё и серебро.»"})
 	_prop("suzani", 16.4, 31.6, [[Vector2(0, -4), 14.0]], false, "loot", {"label": "Шёлковое сюзане", "value": 40, "time": 1.0})
 	_prop("kumgan", 5.4, 31.4, [[Vector2(0, -4), 12.0]], false, "loot", {"label": "Серебряный кумган", "value": 34, "time": 0.7})
 	_prop("cushion", 12.0, 34.4, [], false, "deco")
@@ -2523,7 +2523,7 @@ func _enemies_palace() -> void:
 		z.wid = "sabre"
 		_enemy("shield", 30.0, 13.6, [Vector2(30.0, 13.6)], PI / 2.0)
 		_enemy("shield", 34.0, 13.6, [Vector2(34.0, 13.6)], PI / 2.0)
-	# псы дворца: в саду и у казны; Нигора оставила лепёшки
+	# псы дворца: в саду и у казны; Зебо оставила лепёшки
 	_enemy("hound", 28.0, 31.0, [Vector2(28.0, 31.0), Vector2(36.0, 31.0)])
 	_enemy("hound", 50.0, 33.0, [Vector2(50.0, 33.0), Vector2(57.0, 33.0)])
 	_prop("non", 11.4, 38.6, [], false, "treat", {"label": "Лепёшка (для пса)", "time": 0.0})
@@ -3065,7 +3065,7 @@ func _boss_robbed(e: Enemy) -> void:
 	_fx_coins(h.pos)
 	match e.boss:
 		"zulmat":
-			_zulmat_wakes(e, "Перстень соскользнул, и лицо поползло следом за ним.")
+			_zulmat_wakes(e, "Перстень твой, но Зулмат-бек уже обернулся.")
 		"changer":
 			h.coins += CHANGER_PURSE
 			_float("Кошель менялы! +%d" % CHANGER_PURSE, h.pos + Vector2(-90, -100), Color("f4d03f"))
@@ -3081,7 +3081,7 @@ func _boss_robbed(e: Enemy) -> void:
 func _boss_down(e: Enemy) -> void:
 	match e.boss:
 		"zulmat":
-			_zulmat_wakes(e, "Упал только халат. То, что было внутри, осталось стоять.")
+			_zulmat_wakes(e, "Зулмат-бек вскочил и схватился за саблю.")
 		"changer":
 			if not e.robbed:
 				var p := _prop("coin", 0.0, 0.0, [], false, "loot", {"label": "Рассыпанное серебро", "value": CHANGER_SPILL, "time": 0.6})
@@ -11505,84 +11505,68 @@ func _pen_sell(i: int) -> bool:
 
 # ---------- сюжет ----------
 # Подача короткими сценами в логове между забегами и находками в районах (письма).
-# Герой — сирота с базара и сын эмира Данияла. Даниял пропал в ночь переворота, мать погибла, а на троне наутро сидел Зулмат-бек
-# с перстнем: чёрный камень и лев. Зулмат это тьма: перстень надели на Данияла, и десять лет она ходит в его теле (father.gd). Скупщик Ходжа Салим, вырастивший героя,
-# за деньги открыл тогда ворота сада. Друг-сирота Карим и служанка дворца Нигора помогают.
+# Герой — сирота с базара. Наставник отдаёт ему письмо мамы: отец жив, он за дверью во дворце. Дверь открывает скрижаль из четырёх
+# частей, они у боссов. За дверью зверь, и это заколдованный отец. Сценки: tale.gd и stage.gd. Нигору вор до дворца не знает.
 # Все имена, кроме имени героя, вымышленные.
 
-const STORY_ORDER := ["fence_intro", "seal", "friend", "letter_bazaar", "letter_registan", "letter_mahalla", "letter_shahizinda", "letter_gur", "letter_bibi", "letter_observatory", "letter_whole", "maid", "betrayal", "palace", "end_road"]
+const STORY_ORDER := ["fence_intro", "seal", "friend", "letter_bazaar", "letter_registan", "letter_mahalla", "letter_shahizinda", "letter_gur", "letter_bibi", "letter_observatory", "letter_whole", "maid", "palace", "end_road"]
 const STORY_SCENES := {
 	"prologue": {"title": "Воспоминание", "art": "coup", "lines": [
 		["", "Мне было шесть. В ту ночь над дворцом эмира стояло зарево."],
 		["Мать", "Тише, {name}. Сиди в сундуке и не дыши, что бы ни случилось."],
-		["", "Через щель я видел людей с саблями. Впереди шёл человек с перстнем: чёрный камень и золотой лев."],
+		["", "Через щель я видел людей с саблями. Над ними качалось чёрное знамя с золотым львом."],
 		["", "Мать заслонила сундук собой. Больше я её не видел."],
-		["", "Утром меня подобрал на базаре скупщик Ходжа Салим. От той ночи остался только медальон на шее."]]},
+		["", "Утром на базаре меня накормил Ходжа Салим. Так я и остался среди торговцев и воров."]]},
 	"school_done": {"title": "Последний урок", "lines": [
 		["Ходжа Салим", "Кошель принёс, стражу оставил с носом. Больше мне учить тебя нечему, {name}."],
 		["Ходжа Салим", "Живи в моём старом погребе. Краденое на Базаре не возьмут: узнают. Накопишь на лоток, торгуй сам."],
 		["", "Мне шестнадцать, и весь Самарканд снаружи."]]},
-	"fence_intro": {"title": "Скупщик", "lines": [
-		["Ходжа Салим", "Ну что, {name}, принёс? Помни, кто кормил тебя под своим прилавком."],
-		["Ходжа Салим", "И не свети тем медальоном на базаре. Люди эмира не любят старых печатей."],
-		["", "Странно: раньше он никогда не говорил о медальоне."]]},
-	"seal": {"title": "Печать на медальоне", "lines": [
-		["Мирзо-домла", "Покажи-ка медальон... Руки дрожат, прости старика."],
-		["Мирзо-домла", "Это печать эмира Данияла. Её носили только его жена, бегим Ширин, и их сын."],
-		["Мирзо-домла", "Того мальчика искали десять лет. Бегим, говорят, похоронена на Шахи-Зинде, без имени на камне."],
-		["", "Значит, я сын эмира, который пропал той ночью. А наутро на троне сидел Зулмат-бек, и никто не знал, откуда он."],
+	"fence_intro": {"title": "Письмо мамы", "lines": [
+		["Наставник", "Сядь, {name}. Я долго это хранил. Письмо твоей мамы."],
+		["Письмо мамы", "«Сынок, твой отец жив. Найди его. Он там, за дверью во дворце.»"],
+		["Наставник", "Ту дверь открывает скрижаль. Её раскололи на четыре части и раздали четверым."],
+		["Наставник", "Первая часть у менялы Абдулла-бая. Ступай на Базар."]]},
+	"seal": {"title": "Мамины записки", "lines": [
+		["Мирзо-домла", "Я помню твою маму, {name}. Она искала твоего отца и всё записывала."],
+		["Мирзо-домла", "Листы она спрятала в старых местах: Шахи-Зинда, Гур-Эмир, Биби-Ханым и башня звёзд."],
 		["", "Шахи-Зинда на севере города. Карта города — клавиша M."]]},
 	"friend": {"title": "Старый друг", "lines": [
 		["Карим", "{name}! Это я, Карим. Помнишь, мы вместе таскали лепёшки у тандыра?"],
 		["Карим", "Слышал, ты теперь берёшься за большие дела. Если что, я на твоей стороне."]]},
 	"letter_bazaar": {"title": "Находка: долговая книга", "lines": [
-		["Долговая книга из хранилища", "«Ночь новолуния. Х. С. — за ворота дворцового сада — 300 золотых». Имя кто-то зачеркнул, но буквы видны."]]},
+		["Долговая книга менялы", "«От Зулмат-бека принят кусок скрижали. Держать при себе и никому не показывать.»"]]},
 	"letter_registan": {"title": "Находка: летопись медресе", "lines": [
-		["Летопись медресе", "«В ночь смуты эмир Даниял вошёл в тронный зал и не вышел. Бегим Ширин с сыном бежала к Шахи-Зинде. Ни эмира, ни сына так и не нашли.»"]]},
+		["Летопись медресе", "«Скрижаль раскололи на четыре части. Хранят их меняла, начальник стражи, атаман и звездочёт.»"]]},
 	"letter_mahalla": {"title": "Находка: расписка сборщика", "lines": [
-		["Расписка сборщика податей", "«Выдано по слову эмира Зулмат-бека: Ходже Салиму, скупщику с базара, за отворённые ворота сада. Пусть молчит.»"]]},
-	"letter_shahizinda": {"title": "Письмо матери", "lines": [
-		["Письмо матери", "«{name}, если ты читаешь это, ты жив. Медальон — твоя печать. Тот, кто придёт за нами, носит перстень с чёрным камнем и львом. Голос у него знакомый. Не верь голосу.»"],
-		["", "Дальше оторвано. На обороте её рукой: усыпальница, стройка, башня звёзд."]]},
-	"letter_gur": {"title": "Письмо матери: кусок из склепа", "lines": [
-		["Письмо матери", "«...я слышала, как твой отец вошёл в тронный зал. Потом крик. А утром сказали: эмира нет, и тела нет...»"],
-		["", "Бумага пахнет ладаном. Хранитель берёг её десять лет."]]},
-	"letter_bibi": {"title": "Письмо матери: кусок со стройки", "lines": [
-		["Письмо матери", "«...зодчий рассказал: через неделю он видел Данияла в окне дворца. Живого. Он смотрел на город и никого не узнавал...»"]]},
-	"letter_observatory": {"title": "Письмо матери: кусок из башни", "lines": [
-		["Письмо матери", "«...всё началось с перстня. Его привезли в дар из чужого города, и с того дня отец говорил во сне не своим голосом...»"]]},
-	"letter_whole": {"title": "Письмо матери", "lines": [
-		["", "Четыре куска сошлись край в край. Внизу последняя строчка, буквы дрожат."],
-		["Письмо матери", "«Он жив, {name}. Твой отец жив, и он во дворце. Не мсти сгоряча. Найди Нигору: она поможет.»"],
-		["{name}", "Десять лет я думал, что остался один."]]},
-	"maid": {"title": "Служанка из дворца", "lines": [
-		["Нигора", "Меня прислал Карим. Я служу во дворце, мою полы в гареме."],
-		["Нигора", "Я помню бегим Ширин. Она учила меня грамоте. У тебя её глаза."],
-		["Нигора", "Добудь связку ключей начальника ночной стражи, и я открою калитку гарема изнутри. Вот план залов."]]},
-	"betrayal": {"title": "Ворота сада", "lines": [
-		["", "Ходжа Салим пришёл за своей долей, как обычно."],
-		["{name}", "Ворота сада в ту ночь открыл ты. За триста золотых."],
-		["Ходжа Салим", "Я был нищим, а мне сказали, что никто не умрёт... Потом я нашёл тебя и растил, чтобы хоть что-то искупить."]],
-		"choice": [["Простить", "spare"], ["Убить", "kill"]],
-		"after": {"spare": [["Ходжа Салим", "Я не забуду. Когда придёт час, городские ворота будут открыты для тебя."]],
-			"kill": [["", "Скупщик больше никому не откроет ворот. Но и тебе открыть их теперь некому."]]}},
-	"palace": {"title": "Калитка гарема", "lines": [
-		["Нигора", "Ключи у тебя? Тогда в полночь калитка гарема будет открыта."],
-		["", "Дворец эмира стоит на западе города. Калитка гарема теперь открыта."]]},
+		["Расписка сборщика податей", "«Собрано с Махалли сверх подати. Половина Зулмат-беку, половина людям Кара-Бурана, чтобы молчали.»"]]},
+	"letter_shahizinda": {"title": "Мамина записка: Шахи-Зинда", "lines": [
+		["Записка мамы", "«Твой отец ушёл во дворец и не вернулся. Стража говорит, что такого человека там не было.»"]]},
+	"letter_gur": {"title": "Мамина записка: Гур-Эмир", "lines": [
+		["Записка мамы", "«По ночам из дворца слышен рёв. Говорят, там на цепи держат зверя.»"]]},
+	"letter_bibi": {"title": "Мамина записка: Биби-Ханым", "lines": [
+		["Записка мамы", "«В тронном зале есть железная дверь. Её боится даже сам Зулмат-бек.»"]]},
+	"letter_observatory": {"title": "Мамина записка: башня звёзд", "lines": [
+		["Записка мамы", "«Я уже близко. Если не вернусь, {name}, не сердись на меня.»"]]},
+	"letter_whole": {"title": "Четыре записки", "lines": [
+		["", "Я разложил все четыре листа рядом. Мама так и не дошла до той двери."],
+		["{name}", "Значит, дойду я."]]},
+	"maid": {"title": "Свой человек во дворце", "lines": [
+		["Карим", "Я нашёл тебе помощь. Кухарка Зебо работает во дворце и не любит Зулмат-бека."],
+		["Карим", "Добудь связку ключей начальника ночной стражи, и она откроет калитку изнутри."]]},
+	"palace": {"title": "Калитка дворца", "lines": [
+		["Кухарка Зебо", "Ключи у тебя? Тогда приходи ночью, я открою калитку."],
+		["", "Дворец эмира стоит на западе города. Калитка теперь открыта."]]},
 }
-const STORY_STYLES := {"Мать": "trader_w", "Ходжа Салим": "merchant", "Мирзо-домла": "elder", "Карим": "citizen2", "Нигора": "trader_w", "Зулмат-бек": "emir"}
-# финалы: основа + слова скупщика (пощадил или нет) + последняя строка
+const STORY_STYLES := {"Мать": "trader_w", "Ходжа Салим": "merchant", "Мирзо-домла": "elder", "Карим": "citizen2", "Наставник": "elder", "Кухарка Зебо": "trader_w", "Зулмат-бек": "emir"}
+# финал словами: его видят, только когда играют вдвоём, одному показывает сценка (tale.gd)
 # третье поле — картинка (father.gd, draw_road)
 const ENDINGS := {
 	"end_road": {"title": "Дороги", "lines": [
-		["", "Утром город проснулся без эмира. Мне сказали: садись, трон твой по крови. Я посмотрел на пустые подушки и не смог.", 0],
-		["Нигора", "Мы похоронили его рядом с бегим Ширин, на Шахи-Зинде. Теперь на камне есть имена, {name}."]],
-		"spare": ["Ходжа Салим", "Караван уходит на рассвете. Караванщику я сказал, что ты мой племянник. Прости меня, если сможешь."],
-		"kill": ["", "Провожать меня было некому: скупщика больше нет. Я ушёл один, до света.", 2],
-		"last": [["", "Пески. Снег на перевале. Море, которого я никогда не видел. В каждой стране я показывал перстень, и в каждой качали головой.", 1],
-			["", "Говорят, дорога лечит. У костра я всё ещё слышу, как он зовёт меня по имени.", 2],
-			["", "Камень в перстне пуст, но внутри кольца вырезан чужой город. Мастер, который его сделал, ещё жив.", 3],
-			["", "Конец первой главы. Караваны иногда приводят меня обратно: погреб цел, добро на месте, Самарканд ждёт.", 4]]},
+		["", "Трон опустел. Отца я нашёл слишком поздно.", 0],
+		["", "Дома пусто. Лежанка наставника убрана, чай ещё тёплый. На столе записка.", 2],
+		["Записка наставника", "«Спасибо, что открыл мне дверь. Не ищи меня.»"],
+		["", "Я всё равно его найду, как бы далеко он ни ушёл.", 1],
+		["", "Конец первой главы. Погреб цел, добро на месте, Самарканд ждёт.", 4]]},
 }
 const LETTER_SPOTS := {"bazaar": Vector2(14.6, 9.6), "registan": Vector2(11.4, 12.4), "mahalla": Vector2(16.4, 6.6), "shahizinda": Vector2(20.2, 8.4), "gur": Vector2(12.6, 39.2), "bibi": Vector2(6.8, 5.8), "observatory": Vector2(57.6, 28.4)}
 const NAME_MAX := 14
@@ -11596,15 +11580,13 @@ func _story_cond(id: String) -> bool:
 	var lt: Array = story["letters"]
 	match id:
 		"fence_intro":
-			return runs >= 1
+			return runs >= 1 or tutor.schooled or tutor.done      # письмо мамы: сразу после уроков
 		"seal":
 			return runs >= 2 and _story_seen("fence_intro")
 		"friend":
 			return runs >= 3 and _story_seen("seal")
 		"maid":
 			return _story_seen("letter_registan") or bool(story["keys"])
-		"betrayal":
-			return _story_seen("letter_bazaar") and _story_seen("letter_mahalla")
 		"letter_whole":
 			return Road.PAGES.all(func(k): return k in lt)
 		"palace":
@@ -11612,7 +11594,7 @@ func _story_cond(id: String) -> bool:
 		"end_road":
 			return story.get("ending", "") == "road"
 	if id == "letter_shahizinda" and not _story_seen("seal"):
-		return false          # до Шахи-Зинды можно дойти раньше, но письмо он поймёт только после рассказа домлы
+		return false          # до Шахи-Зинды можно дойти раньше, но записку он поймёт только после рассказа домлы
 	if id.begins_with("letter_"):
 		return id.substr(7) in lt
 	return false
@@ -11623,8 +11605,6 @@ func _story_check() -> void:
 	if scene != null or jail != null or inspect != null or hero_name == "":
 		return
 	# игру закрыли посреди сцены, а выбор не сделан: сцена повторится
-	if _story_seen("betrayal") and String(story.get("fence", "")) == "":
-		story["seen"].erase("betrayal")
 	if String(story.get("open", "")) == "end_road":
 		story["seen"].erase("end_road")
 	if Tale.home(self):
@@ -11682,12 +11662,7 @@ func _scene_def(id: String) -> Dictionary:
 	if not ENDINGS.has(id):
 		return STORY_SCENES[id]
 	var ed: Dictionary = ENDINGS[id]
-	var ls: Array = (ed["lines"] as Array).duplicate()
-	var fk := String(story.get("fence", ""))
-	if fk in ["spare", "kill"]:      # без выбора его последствия вору не приписываем
-		ls.append(ed[fk])
-	ls.append_array(ed["last"])
-	return {"title": ed["title"], "lines": ls, "art": "end"}
+	return {"title": ed["title"], "lines": (ed["lines"] as Array).duplicate(), "art": "end"}
 
 
 func _story_fill(t: String) -> String:
@@ -11726,8 +11701,6 @@ func _scene_choose(k: int) -> void:
 		return
 	var ch: Array = scene["choice"][clampi(k, 0, 1)]
 	scene["picked"] = ch[1]
-	if scene["id"] == "betrayal":
-		story["fence"] = ch[1]
 	var after: Array = STORY_SCENES[scene["id"]]["after"][ch[1]]
 	ln.append_array(after)
 	scene["i"] = int(scene["i"]) + 1
@@ -11738,7 +11711,7 @@ func _scene_choose(k: int) -> void:
 
 # прочитанное письмо или разговор со служанкой сразу ведёт к следующей сцене, если она готова
 func _story_check_after(closed: String) -> void:
-	if closed.begins_with("letter_") or closed in ["maid", "betrayal"]:
+	if closed.begins_with("letter_") or closed == "maid":
 		_story_check()
 
 
@@ -11796,7 +11769,7 @@ func _spr_rig_on(c: CanvasItem, style: String, face: float, anim: String, frame:
 
 
 # Four approved story pages use the same lacquer, copper and tile lettering as the title.
-const ILLUMINATED_STORIES := {"prologue":"b77358","school_done":"c49b62","fence_intro":"c49b62","seal":"77b0ae","friend":"91ac84","letter_bazaar":"d2a460","letter_registan":"7da7b7","letter_mahalla":"af9171","letter_shahizinda":"b99bb0","maid":"bea0b3","betrayal":"b97567","palace":"83aca5","end_road":"8ba1bd"}
+const ILLUMINATED_STORIES := {"prologue":"b77358","school_done":"c49b62","fence_intro":"c49b62","seal":"77b0ae","friend":"91ac84","letter_bazaar":"d2a460","letter_registan":"7da7b7","letter_mahalla":"af9171","letter_shahizinda":"b99bb0","letter_gur":"c49b62","letter_bibi":"7da7b7","letter_observatory":"91ac84","letter_whole":"b99bb0","maid":"bea0b3","palace":"83aca5","end_road":"8ba1bd"}
 
 const Portrait := preload("res://portrait.gd")
 const Vitals := preload("res://vitals.gd")      # лицо, сердца, полоски на экране
@@ -13932,7 +13905,7 @@ func _run_scenarios() -> void:
 	start_district = 0
 	out.append("25 fuzz runs=%d ok=%s" % [runs25, str(runs25 == 7)])
 	mode = "play"
-	# 26. сюжет: имя, пролог, сцены по ходу забегов, письма, друг-сирота, служанка, выбор о скупщике, дворец открыт
+	# 26. сюжет: имя, пролог, сцены по ходу забегов, записки, друг-сирота, свой человек во дворце, дворец открыт
 	jail = null          # случайная игра могла кончиться зинданом: в тюрьме сцен дома нет
 	inspect = null
 	story = {"seen": [], "letters": [], "fence": "", "friend": false, "keys": false, "ending": ""}
@@ -13984,25 +13957,7 @@ func _run_scenarios() -> void:
 	for p in props:
 		if p["kind"] == "letter":
 			gone26 = false
-	# письмо махалли раскрывает скупщика: выбор
-	story["letters"].append("mahalla")
-	mode = "play"
-	_enter_lair()
-	for g26 in 30:
-		if scene == null or scene["id"] == "betrayal":
-			break
-		_scene_next()
-	var betray26: bool = scene != null and scene["id"] == "betrayal"
-	for g26 in 30:
-		if scene == null or int(scene["i"]) >= (scene["lines"] as Array).size() - 1:
-			break
-		_scene_next()
-	_scene_next()
-	var waits26: bool = scene != null
-	_scene_choose(0)
-	_scene_skip()
-	var spared26: bool = story["fence"] == "spare"
-	# служанка и ключи открывают дворец
+	# кухарка и ключи открывают дворец
 	story["keys"] = true
 	mode = "play"
 	_enter_lair()
@@ -14028,9 +13983,9 @@ func _run_scenarios() -> void:
 	hero_name = ""
 	story = {"seen": [], "letters": [], "fence": "", "friend": false, "keys": false, "ending": ""}
 	_load_save()
-	var saved26: bool = hero_name == saved_name and story["fence"] == "spare" and "bazaar" in story["letters"]
-	var ok26: bool = named26 and order26 and got26 and read26 and gone26 and betray26 and waits26 and spared26 and maid26 and pal26 and lured26 and saved26
-	out.append("26 story named=%s order=%s letter_got=%s letter_read=%s letter_gone=%s betrayal=%s waits_choice=%s spared=%s maid=%s palace=%s friend_lures=%s saved=%s ok=%s" % [str(named26), str(order26), str(got26), str(read26), str(gone26), str(betray26), str(waits26), str(spared26), str(maid26), str(pal26), str(lured26), str(saved26), str(ok26)])
+	var saved26: bool = hero_name == saved_name and "bazaar" in story["letters"]
+	var ok26: bool = named26 and order26 and got26 and read26 and gone26 and maid26 and pal26 and lured26 and saved26
+	out.append("26 story named=%s order=%s letter_got=%s letter_read=%s letter_gone=%s maid=%s palace=%s friend_lures=%s saved=%s ok=%s" % [str(named26), str(order26), str(got26), str(read26), str(gone26), str(maid26), str(pal26), str(lured26), str(saved26), str(ok26)])
 	hero_name = ""
 	story = {"seen": [], "letters": [], "fence": "", "friend": false, "keys": false, "ending": ""}
 	scene = null
@@ -14282,11 +14237,11 @@ func _run_scenarios() -> void:
 	out.append("30 shahizinda dests=%s/%s night=%s trap_hit=%s trap_safe=%s day=%s ok=%s" % [str(closed30), str(open30), str(night30), str(hit30), str(safe30), str(day30), str(ok30)])
 	mode = "play"
 	# 31. дворец эмира и одна концовка: открывается сценой «palace»; перстень со спины и удар исподтишка ведут к одному и тому же;
-	# в финальной сцене слова зависят от судьбы скупщика; после финала Зулмат-бека нет
+	# после финала Зулмат-бека нет
 	story = {"seen": [], "letters": [], "fence": "spare", "friend": false, "keys": true, "ending": ""}
 	hero_name = "Тимур"
 	var closed31: bool = not ("palace" in _dests())
-	story["seen"] = ["prologue", "fence_intro", "seal", "friend", "maid", "betrayal", "palace"]
+	story["seen"] = ["prologue", "fence_intro", "seal", "friend", "maid", "palace"]
 	var open31: bool = "palace" in _dests()
 	start_district = DISTRICTS.find("palace")
 	daytime = false
@@ -14320,11 +14275,10 @@ func _run_scenarios() -> void:
 	var win31: bool = story["ending"] == "road" and mode == "win" and win_info.get("district", "") == "palace"
 	mode = "play"
 	_enter_lair()
-	var end31: bool = scene != null and scene["id"] == "end_road" and str(scene["lines"]).contains("Караван уходит на рассвете") and not str(scene["lines"]).contains("скупщика больше нет")
+	var end31: bool = scene != null and scene["id"] == "end_road" and str(scene["lines"]).contains("Не ищи меня")
 	_scene_skip()
-	# второй путь: удар исподтишка, скупщик убит
+	# второй путь: удар исподтишка
 	story["ending"] = ""
-	story["fence"] = "kill"
 	story["seen"].erase("end_road")
 	_new_run()
 	for e31: Enemy in enemies:
@@ -14336,7 +14290,7 @@ func _run_scenarios() -> void:
 	kill31 = kill31 and story["ending"] == "road"
 	mode = "play"
 	_enter_lair()
-	var end31b: bool = scene != null and scene["id"] == "end_road" and str(scene["lines"]).contains("скупщика больше нет") and not str(scene["lines"]).contains("Караван уходит")
+	var end31b: bool = scene != null and scene["id"] == "end_road" and str(scene["lines"]).contains("Не ищи меня")
 	_scene_skip()
 	_new_run()
 	var gone31 := true
