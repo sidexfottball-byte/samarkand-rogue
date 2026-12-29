@@ -688,7 +688,7 @@ static func ride(g, dt: float) -> void:
 				h.inv_t = maxf(h.inv_t, 1.0)
 				return
 			h.pos = e.pos
-			h.face = e.face
+			h.face = e.face if arms(e) > 1 else e.face + PI      # висит лицом к шлему
 
 
 static func _jump(g, e) -> void:
@@ -718,8 +718,10 @@ static func _buck(g, e, dt: float) -> void:
 				break
 		j["to"] = goal
 	var speed := 215.0 if arms(e) == 1 else 130.0
-	e.face = rotate_toward(e.face, (goal - e.pos).angle(), 4.0 * dt)
-	e.pos = g._slide(e.pos, Vector2.from_angle(e.face) * speed * dt, 13.0)
+	var way: Vector2 = (goal - e.pos).normalized()
+	# вор висит у него на лице: боком и к нам, а вверх по экрану пятится, иначе вора не видно
+	e.face = rotate_toward(e.face, (Vector2(way.x, absf(way.y) + 0.35) if arms(e) == 1 else way).angle(), (13.0 if arms(e) == 1 and sin(e.face) < 0.0 else 4.0) * dt)
+	e.pos = g._slide(e.pos, way * speed * dt, 13.0)
 	if fmod(j["t"], 0.34) < dt:
 		g._sfx("golem_step", e.pos, -1.0)
 		g.fx.puff(e.pos + Vector2(g.fx.r(-22, 22), 0), Vector2(0, -10), 0.5, Color(g.fx._dusty(g, e.pos), 0.6), false)
@@ -728,7 +730,7 @@ static func _buck(g, e, dt: float) -> void:
 # клинок в ремни или в щель. Любым оружием
 static func pierce(g, r: Dictionary, e) -> void:
 	var w: Dictionary = g.GolemRide.blade(g)
-	var at := _spot(e, 2) if arms(e) == 1 else seat(e) + Vector2(0, 40)      # куда вошёл клинок
+	var at := _spot(e, 2) if arms(e) == 1 else seat(e) + Vector2(0, 10)      # куда вошёл клинок
 	r["need"] = int(r["need"]) + 1
 	g._impact(0.07)
 	g.shake = maxf(g.shake, 0.45)
@@ -742,7 +744,7 @@ static func pierce(g, r: Dictionary, e) -> void:
 		var due: bool = int(r["need"]) >= CUTS or e.hp <= int(FLOOR[arms(e)]) + 1      # жизнь этой руки уже выбита: хватит одного раза
 		if not due:
 			_wound(g, e, 8)
-			g._float("Режь ещё!", at + Vector2(-40, -170), Color("ffc46a"))
+			g._float("Режь ещё!", at + Vector2(-40, -120), Color("ffc46a"))
 			return
 		e.job.erase("rider")
 		sever(g, e)
@@ -856,14 +858,14 @@ static func _spot(e, k: int) -> Vector2:
 	var row: Array = Spots.AT[p[0]][side[0]]
 	var q: Array = row[posmod(p[1], row.size()) if p[2] else clampi(p[1], 0, row.size() - 1)]
 	var size: Array = Mob.SIZE["knight"]
-	return e.pos + Vector2((float(q[k]) - size[0] * 0.5) * (-1.0 if side[1] else 1.0), float(q[k + 1]) - (size[1] - size[2] + 4))
+	return e.pos + Vector2((float(q[k]) - size[0] * 0.5) * (-1.0 if side[1] else 1.0), float(q[k + 1]) - (size[1] - size[2] + 4)) * 1.5
 
 
 static func grip(e) -> Vector2: return _spot(e, 0)
 static func seat(e) -> Vector2:
 	if arms(e) == 1:
-		return _spot(e, 2) + Vector2(0, -92)       # на гребне шлема между рогами: клинок сверху уходит в щель
-	return _spot(e, 4 if arms(e) == 4 else 6) + Vector2(0, -34)
+		return _spot(e, 2) + Vector2(0, 58)       # ступни, когда висит на щели
+	return _spot(e, 4 if arms(e) == 4 else 6) + Vector2(0, 16)
 
 
 static func draw(g, e, at: Vector2, tint: Color) -> void:
@@ -883,10 +885,13 @@ static func draw(g, e, at: Vector2, tint: Color) -> void:
 	if far:
 		_chain(g, c, e)
 	var up: bool = rides(g, e) and j.has("rider")
+	var back: bool = up and arms(e) == 1 and j["step"] == "ridden" and sin(e.face) < -0.25      # лицом от нас: вор с той стороны
+	if back:
+		_rider(g, g.hero.ride, e)
 	Mob.draw(c, "knight", p[0], p[1], at, look(e), tint, p[2])
 	if out and not far:
 		_chain(g, c, e)
-	if up:
+	if up and not back:
 		_rider(g, g.hero.ride, e)
 	if j["loose"] and j["step"] != "fall":
 		var q: Vector2 = j["to"]
@@ -905,10 +910,49 @@ static func _rider(g, r: Dictionary, e) -> void:
 		g._spr_rig(style, (e.pos - h.pos).angle(), "mount", int(k * 8.9), (r["from"] as Vector2).lerp(deck(e, r["gait"]), k) + Vector2(0, -30.0 * sin(PI * k)))
 	elif r["step"] == "run":
 		g._spr_rig(style, h.face, "stride", int(float(r["t"]) * 18.0), deck(e, clampf(r["gait"], 0.0, 1.0)))
+	elif arms(e) == 1:
+		_dangle(g, r, e)
 	else:
 		var f: int = clampi(roundi((clampf(float(r["slip"]) * 1.2 + float(r["lean"]) * 0.35, -1.0, 1.0) * (-1.0 if cos(e.face) < 0.0 else 1.0) + 1.0) * 5.0), 0, 10)
 		var p := ["", 0, "plunge", mini(10, int(float(r["t"]) / g.GolemRide.STAB * 11.0))] if r["step"] == "stab" else ["", 0, "cling", f]
 		g.GolemRide._thief(g, r, p, seat(e) + Vector2(roundf(float(r["slip"]) * 15.0), 8.0))
+
+
+# висит на щели на одной руке и бьёт другой. Ладонь стоит на месте, тело ходит вокруг неё
+static func _dangle(g, r: Dictionary, e) -> void:
+	var h = g.hero
+	var style: String = g._hero_style()
+	var face: float = e.face + PI
+	var df: Array = Pix.Thief.facing(Vector2.from_angle(face))
+	var turn: float = -1.0 if df[1] else 1.0
+	var stab: bool = r["step"] == "stab"
+	var tilt: float = clampf(float(r["slip"]) * 0.8 + float(r["lean"]) * 0.7, -1.0, 1.0) * -turn      # ноги уносит в сторону рывка
+	var name := "gouge" if stab else "dangle"
+	var f: int = mini(10, int(float(r["t"]) / g.GolemRide.STAB * 11.0)) if stab else clampi(roundi((tilt + 1.0) * 5.0), 0, 10)
+	var slit := _spot(e, 2)
+	var hold := slit + Vector2(-11.0 * turn if df[0] in ["up", "ne"] else 0.0, 3.0)
+	var q: Array = Pix.Hero3D.palm(df[0], name, f)
+	var off := Vector2(0, -70)
+	if not q.is_empty():
+		off = (Vector2(q[0], q[1]) + Vector2(0.5, 0.5)) * 1.5 - Vector2(46.5, 90.0)
+		off.x *= turn
+	var foot := hold - off + Vector2(roundf(float(r["slip"]) * 6.0), 0.0)
+	var w: Dictionary = g.GolemRide.blade(g)
+	var hand: Vector2 = g._hand(style, name, f, face, foot)
+	var deep: bool = stab and f >= 5 and f <= 8 and not w["blunt"]
+	var ang: float = g._side_ang(face, 1.05)
+	if stab:
+		ang = lerp_angle(ang, (slit + Vector2(5.0 * turn, 0.0) - hand).angle(), smoothstep(0.0, 0.3, float(f) / 10.0) * (1.0 - smoothstep(0.85, 1.0, float(f) / 10.0)))
+	g._spr_rig(style, face, name, f, foot)
+	Pix.mat = g._arm_mat()
+	if deep:                             # по рукоять в щели: клинка не видно
+		var d := (slit - hand).normalized()
+		g.world.draw_line(hand - d * 7.0, hand + d * 6.0, Color("3a2418"), 6.0)
+		g.world.draw_line(hand - d * 7.0, hand + d * 6.0, Color("c08a4a"), 3.0)
+		Pix.fist(g.world, hand, Color("e6a16c"))
+	else:
+		Pix.held(g.world, w["spr"], hand, ang)
+	Pix.mat = ""
 
 
 # поверх темноты: уголки бегут вверх по клинку или цепи
