@@ -791,6 +791,8 @@ static func close(g) -> Array:
 			continue
 		if e.job["step"] == "ridden":
 			return [e.pos + Vector2(0, -150), 1.42]
+		if e.job.has("rider"):                   # бежит вверх: видно и вора, и куда он бежит
+			return [e.pos.lerp(g.hero.pos, 0.35) + Vector2(0, -110), 1.15]
 		if e.job["step"] == "lose" and e.job["t"] < LOSE - 0.25 or e.job["step"] == "fall":
 			return [e.pos + Vector2(0, -76), 1.35]
 	return []
