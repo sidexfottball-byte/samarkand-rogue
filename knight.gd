@@ -334,7 +334,7 @@ static func _ball(F, g, e, dt: float) -> void:
 		var at: Vector2 = j["spot"] + d * FLY * dt * 0.5
 		j["spot"] = at
 		for p in g.props:
-			if p["name"] == "pillar" and not p.get("gone", false) and (p["pos"] + Vector2(0, -6)).distance_to(at) < 52.0:
+			if p["name"] == "pillar" and not p.get("gone", false) and (p["pos"] + Vector2(0, -6)).distance_to(at) < 52.0 and p["pos"].distance_to(e.pos) > 105.0:
 				j["spot"] = p["pos"] + Vector2(0, 2)
 				j["n"] = 0
 				_to(e, "tug")
@@ -623,6 +623,11 @@ static func draw(g, e, at: Vector2, tint: Color) -> void:
 	if j["step"] in ["brace", "rage"]:
 		at.x += roundf(sin(g.time * 50.0) * 1.5)
 	Pix.shadow(c, e.pos + Vector2(0, -3), 44.0, 0.5)
+	# вор у него за спиной и ниже ростом: рыцарь просвечивает, иначе вора не видно
+	var off: Vector2 = g.hero.pos - e.pos
+	var hid: bool = off.y < 4.0 and off.y > -120.0 and absf(off.x) < 62.0
+	j["glass"] = move_toward(float(j.get("glass", 0.0)), 1.0 if hid else 0.0, 0.08)
+	tint.a = 1.0 - 0.52 * float(j["glass"])
 	var p := pose(e)
 	var out: bool = j["step"] in ["throw", "reel", "tug"]
 	var far: bool = out and (j["spot"] as Vector2).y < e.pos.y
