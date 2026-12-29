@@ -16,7 +16,7 @@ static func run(g) -> String:
 	D.enter(g)
 	D.floor_n = 12
 	D._open(g)
-	ok.call("ярус", D.Strata.id_of(12) == "knight" and D.Strata.id_of(9) == "ajdaha" and D.Strata.id_of(15) == "dev")
+	ok.call("ярус", D.Strata.id_of(12) == "knight" and D.Strata.id_of(9) == "ajdaha" and D.Strata.id_of(15) == "demon" and D.Strata.id_of(18) == "dev")
 	var box: Rect2i = D.rooms[-1]["box"]
 	var mid := (Vector2(box.position) + Vector2(box.size) * 0.5) * 48.0
 	var e = Foes.make(g, "knight", mid, 12)

@@ -300,8 +300,12 @@ static func _gate(g) -> void:
 
 # ---------- логово ----------
 
+# отец погиб, но Нигора ещё в подземелье: последняя сценка ждёт победы над ней
+static func waits(g) -> bool:
+	return on(g) and not g.story.get("nigora_down", false)
+
 static func home(g) -> bool:
-	if not on(g) or String(g.story.get("ending", "")) != "road" or g._story_seen("end_road") or seen(g, "finale"):
+	if not on(g) or String(g.story.get("ending", "")) != "road" or g._story_seen("end_road") or seen(g, "finale") or not g.story.get("nigora_down", false):
 		return false
 	play(g, "finale")
 	return true

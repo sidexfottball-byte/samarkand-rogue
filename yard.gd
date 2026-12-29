@@ -157,9 +157,9 @@ static func here(g) -> Dictionary:
 	return lot_of(g.houses.home["id"]) if g.houses.on and g.houses.home.get("kind", "") == "mine" else {}
 
 
-# сколько дворов можно держать: после финала запрещать некому
+# сколько дворов можно держать: Зулмат-бека нет, запрещать некому
 static func limit(g) -> int:
-	return 32 if g._story_seen("end_road") or g._story_seen("end_throne") else 1
+	return 32 if String(g.story.get("ending", "")) != "" or g._story_seen("end_road") or g._story_seen("end_throne") else 1
 
 
 # ---------- двери на улице ----------

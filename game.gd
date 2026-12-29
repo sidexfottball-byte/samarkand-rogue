@@ -11625,7 +11625,7 @@ func _story_cond(id: String) -> bool:
 		"palace":
 			return _story_seen("maid") and bool(story["keys"]) and Road.open(self, "palace")
 		"end_road":
-			return story.get("ending", "") == "road"
+			return story.get("ending", "") == "road" and not Tale.waits(self)
 	if id == "letter_shahizinda" and not _story_seen("seal"):
 		return false          # до Шахи-Зинды можно дойти раньше, но записку он поймёт только после рассказа домлы
 	if id.begins_with("letter_"):

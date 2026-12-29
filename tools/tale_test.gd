@@ -144,6 +144,12 @@ static func run(game) -> String:
 	City._say("сила Нигоры доиграла", _until(func(): return g.Stage.on.is_empty(), 60.0), "")
 	City._say("домой", g.mode == "win" and g.story["ending"] == "road" and not g.story["beast"] and g.Bosses.beaten.has("palace"), [g.mode, g.story["ending"], g.Bosses.beaten])
 	g._enter_lair()
+	City._say("финал ждёт Нигору", g.Stage.on.is_empty() and (g.scene == null or g.scene["id"] != "end_road"), [g.scene, g.Stage.on.get("id", "")])
+	City._say("цель: Нигора", g.Goals.left(g)[0]["id"] == "nigora", g.Goals.left(g)[0])
+	g.scene = null
+	g.story["nigora_down"] = true
+	City._say("цель снята", g.Goals.left(g).all(func(q): return q["id"] != "nigora"), "")
+	g._enter_lair()
 	City._say("финал в логове", _saw("finale"), [g.scene, g.Stage.on.get("id", "")])
 	_until(func(): return g.Stage.on.is_empty(), 60.0)
 	City._say("после финала свободная игра", g.mode == "lair" and g.Stage.on.is_empty() and "end_road" in g.story["seen"] and g.scene == null, [g.mode, g.story["seen"]])
