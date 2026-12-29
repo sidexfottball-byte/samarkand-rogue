@@ -9,9 +9,10 @@ const Pix := preload("res://pix.gd")
 const Kit := preload("res://quest_kit.gd")
 const Mob := preload("res://mob3d.gd")
 
-# всё в плитках квартала
-const YARD := [Rect2(42.2, 49.0, 1.9, 3.0), Rect2(42.2, 45.0, 2.4, 5.0), Rect2(42.2, 42.4, 12.8, 6.4)]
-const ROAD := [Rect2(8.2, 42.0, 17.0, 2.2), Rect2(22.2, 42.0, 2.9, 10.2), Rect2(22.2, 49.6, 13.0, 2.5), Rect2(29.1, 34.6, 5.8, 17.5), Rect2(33.0, 49.6, 11.0, 2.4)]
+# всё в плитках квартала. Ходить можно только по мостовой и с запасом от стен: по бокам на полверблюда, а под фасадом
+# настолько, чтобы никто не шагал по дверям и окнам (проверяет karvon_test). ROAD ходят и верблюды, YARD только люди
+const YARD := [Rect2(33.0, 50.8, 10.6, 1.05), Rect2(42.6, 46.55, 1.0, 5.3), Rect2(42.6, 46.55, 11.9, 1.3), Rect2(48.6, 42.7, 5.9, 6.1)]
+const ROAD := [Rect2(8.6, 42.5, 15.8, 1.35), Rect2(22.8, 42.5, 1.6, 9.35), Rect2(22.8, 50.8, 12.0, 1.05), Rect2(29.7, 34.6, 4.6, 17.25)]
 const HERO_AT := Vector2(16.2, 43.0)
 const CAMELS_AT := [Vector2(13.9, 43.0), Vector2(11.8, 43.0), Vector2(9.7, 43.0)]
 const GAPS := [2.1, 4.2, 6.3]          # где идёт каждый верблюд: столько плиток пути позади вора
@@ -20,12 +21,12 @@ const LEAD := 88.0                     # шаг с поводом
 const CAMEL := 96.0                    # верблюд догоняет чуть быстрее
 const CUT_Y := 45.4                    # третий верблюд дошёл сюда: режут тюк
 const CUTTER_FROM := Vector2(23.2, 42.2)
-const AWAY := [Vector2(22.7, 47.4), Vector2(24.3, 49.4), Vector2(25.0, 51.0), Vector2(43.2, 50.9), Vector2(43.2, 46.4), Vector2(50.4, 44.6)]
+const AWAY := [Vector2(22.9, 47.4), Vector2(23.9, 49.9), Vector2(24.3, 51.2), Vector2(43.1, 51.2), Vector2(43.1, 47.6), Vector2(48.5, 47.6), Vector2(48.45, 45.3), Vector2(50.4, 44.6)]
 const STAND := Vector2(51.2, 44.6)     # подставка с тюком в чужом дворе
 const MAN := Vector2(52.7, 44.3)       # где стоит тот, кто срезал
-const ENTRY := Vector2(43.3, 48.6)     # если заметили: сюда, ко входу во двор
-const COVER := [Rect2(46.0, 44.7, 1.8, 1.1), Rect2(48.6, 44.9, 1.7, 1.1)]      # за тюками чужих товаров не видно: перебежками от одного к другому
-const HARD := [[46.9, 45.5, 28.0], [49.45, 45.75, 26.0], [51.2, 44.6, 14.0]]
+const ENTRY := Vector2(43.2, 48.4)     # если заметили: сюда, ко входу во двор
+const COVER := [Rect2(46.1, 45.9, 1.6, 1.1), Rect2(48.75, 45.9, 1.6, 1.1)]      # за тюками чужих товаров не видно: перебежками от одного к другому
+const HARD := [[46.9, 46.45, 22.0], [49.5, 46.45, 22.0], [51.2, 44.6, 14.0]]
 const STUB_Y := 46.0                   # на дороге вверх первый верблюд упирается
 const GOAL_Y := 35.8                   # у ворот караван-сарая
 const LOOK_HOW := [7.5, 0.62]          # докуда видит хозяин двора и половина угла
@@ -147,6 +148,21 @@ static func _rope_up(on: Dictionary) -> void:
 	q["s"] = [q["arc"][2], q["arc"][1], q["arc"][0]]
 
 
+static func _rope_take(p: Vector2) -> void:
+	var arc: Array = q["arc"]
+	var trail: Array = q["trail"]
+	var best := -1
+	var near := INF
+	for k in trail.size():
+		if arc[k] >= q["s"][0] and (trail[k] as Vector2).distance_to(p) < near:
+			near = trail[k].distance_to(p)
+			best = k
+	if best >= 0:
+		trail.resize(best + 1)
+		arc.resize(best + 1)
+	_grow(p)
+
+
 static func _grow(p: Vector2) -> void:
 	var last: Vector2 = q["trail"][-1]
 	var d := last.distance_to(p)
@@ -224,7 +240,7 @@ static func tick(g, on: Dictionary, dt: float) -> bool:
 			var head: Vector2 = q["camels"][0]["pos"] + q["camels"][0]["dir"] * 40.0
 			if m["pos"].distance_to(head) < 64.0 and g.inp["interact"]:
 				q["step"] = "lead"
-				_rope_up(on)
+				_rope_take(m["pos"])
 				_say("Пошли, пошли. Теперь глаз с вас не спущу.")
 				g._sfx("latch", null, -8.0)
 			g.inp["interact"] = false
@@ -288,7 +304,6 @@ static func _lead(g, on: Dictionary, m: Dictionary, dt: float) -> void:
 				q["love"] = 1.4
 				q["stub"] = "gone"
 				q["step"] = "lead"
-				_rope_up(on)
 				_say("Вот умница. Пошли.")
 				g._sfx("good", null, -6.0)
 		else:
@@ -324,6 +339,11 @@ static func _camels(on: Dictionary, m: Dictionary, dt: float) -> void:
 
 # ---------- срезали тюк ----------
 
+# где стоять у вьюка третьего верблюда: сбоку от него, но не в стене
+static func _beside(c3: Vector2) -> Vector2:
+	return Vector2(maxf(c3.x - 33.0, _at(Vector2(22.45, 0.0)).x), c3.y + 4.0)
+
+
 static func _cut_begin(g, on: Dictionary) -> void:
 	q["cut"] = true
 	q["step"] = "cut"
@@ -333,8 +353,8 @@ static func _cut_begin(g, on: Dictionary) -> void:
 	var th: Dictionary = men["thief"]
 	th.erase("gone")
 	var c3: Vector2 = q["camels"][2]["pos"]
-	q["spot"] = c3 + Vector2(-33, 4)
-	Kit.put(th, c3 + Vector2(-36, -150), PI / 2.0, "breathe", 5.0)
+	q["spot"] = _beside(c3)
+	Kit.put(th, Vector2(q["spot"].x, c3.y - 150.0), PI / 2.0, "breathe", 5.0)
 	th["to"] = q["spot"]
 	th["speed"] = 150.0
 	var m: Dictionary = men["hero"]
@@ -535,7 +555,7 @@ static func _carry(g, on: Dictionary, m: Dictionary, dt: float) -> void:
 
 static func _load(g, on: Dictionary, m: Dictionary, dt: float) -> void:
 	var c3: Dictionary = q["camels"][2]
-	var spot: Vector2 = c3["pos"] + Vector2(-33, 4)
+	var spot: Vector2 = _beside(c3["pos"])
 	m["pos"] = m["pos"].move_toward(spot, 200.0 * dt)
 	m["face"] = 0.0
 	m["walk"] = false
@@ -556,7 +576,7 @@ static func _load(g, on: Dictionary, m: Dictionary, dt: float) -> void:
 
 
 static func _final(g, on: Dictionary) -> void:
-	var spots := [Vector2(43.2, 19.4), Vector2(41.0, 19.6), Vector2(38.8, 19.8)]
+	var spots := [Vector2(40.4, 20.2), Vector2(38.2, 20.4), Vector2(36.0, 20.6)]
 	for i in 3:
 		q["camels"][i]["pos"] = _at(spots[i])
 		q["camels"][i]["dir"] = Vector2.RIGHT
@@ -564,7 +584,7 @@ static func _final(g, on: Dictionary) -> void:
 		on["props"]["camel%d" % i] = spots[i]
 	q["step"] = "final"
 	on["free"] = true
-	on["bare"] = Rect2(_at(Vector2(36.0, 17.0)), Vector2(13.0, 6.0) * TS)
+	on["bare"] = Rect2(_at(Vector2(33.0, 17.0)), Vector2(15.0, 6.0) * TS)
 
 
 # ---------- рисунок ----------

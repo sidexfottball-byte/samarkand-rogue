@@ -43,8 +43,32 @@ static func _go(to: Vector2, sneak := false) -> bool:
 
 static var way: Array = []
 static var mind_spot := 0
-const HIDE1 := Vector2(45.2, 45.3)
-const HIDE2 := Vector2(48.2, 45.6)
+const HIDE1 := Vector2(45.4, 47.3)
+const HIDE2 := Vector2(48.35, 47.45)
+static var off_road: Array = []      # кто и где залез на стену или фасад
+
+
+# никто не на стене и не под самым фасадом; верблюд шириной с полплитки в каждую сторону от середины
+static func clear_of_walls(gm) -> void:
+	var K = gm.Karvon
+	var on: Dictionary = gm.Stage.on
+	if on.is_empty() or on["play"] == null or K.q.get("step", "final") == "final":
+		return
+	var who := [["вор", on["men"]["hero"]["pos"], 0.35]]
+	if not on["men"]["thief"].has("gone"):
+		who.append(["воришка", on["men"]["thief"]["pos"], 0.35])
+	for i in 3:
+		who.append(["верблюд %d" % (i + 1), K.q["camels"][i]["pos"], 0.55])
+		if i > 0:      # и весь повод между верблюдами идёт по мостовой
+			for k in 9:
+				who.append(["повод %d" % (i + 1), (K.q["camels"][i]["pos"] as Vector2).lerp(K.q["camels"][i - 1]["pos"], k / 8.0), 0.0])
+	for w in who:
+		for d: Vector2 in [Vector2.ZERO, Vector2(0, -0.4), Vector2(-w[2], 0), Vector2(w[2], 0)]:
+			var t: Vector2i = gm.lvl.tile_of((w[1] as Vector2) + d * TS)
+			if not gm.lvl.is_floor(t.x, t.y):
+				var say: String = "%s %s (%s)" % [w[0], K._tile(w[1]).snapped(Vector2(0.1, 0.1)), K.q["step"]]
+				if off_road.size() < 6 and not off_road.any(func(o): return String(o).begins_with(w[0])):
+					off_road.append(say)
 static var mind := ""
 
 
@@ -58,12 +82,12 @@ static func brain(gm) -> void:
 		mind = step
 		match step:
 			"lead":
-				way = [Vector2(23.6, 43.0), Vector2(23.6, 50.9), Vector2(32.0, 50.9), Vector2(32.0, 35.2)] if not q["cut"] else [Vector2(32.0, 35.2)] if _hero().x > 29.0 else [Vector2(32.0, 50.9), Vector2(32.0, 35.2)]
+				way = [Vector2(23.6, 43.0), Vector2(23.6, 51.2), Vector2(32.0, 51.2), Vector2(32.0, 35.2)] if not q["cut"] else [Vector2(32.0, 35.2)] if _hero().x > 29.0 else [Vector2(32.0, 51.2), Vector2(32.0, 35.2)]
 			"trail":
-				way = [Vector2(23.8, 50.9), Vector2(43.1, 50.9), Vector2(43.3, 48.2), Vector2(43.8, 46.0)] if _hero().x < 42.0 else [Vector2(43.8, 46.0)]
+				way = [Vector2(23.8, 51.2), Vector2(43.1, 51.2), Vector2(43.2, 47.6), Vector2(44.4, 47.5)] if _hero().x < 42.0 else [Vector2(44.4, 47.5)]
 				mind_spot = 0
 			"back":
-				way = [Vector2(43.3, 48.2), Vector2(43.1, 50.9), Vector2(24.0, 50.9)]
+				way = [Vector2(43.2, 47.6), Vector2(43.1, 51.2), Vector2(24.0, 51.2)]
 	match step:
 		"lead":
 			if not way.is_empty() and _go(way[0]):
@@ -87,9 +111,15 @@ static func brain(gm) -> void:
 			elif mind_spot == 0:          # за первым тюком
 				if _go(HIDE1, true) and fresh:
 					mind_spot = 1
-			elif mind_spot == 1:          # перебежка ко второму
-				if _go(HIDE2, true) and fresh:
+			elif mind_spot == 1:          # перебежка ко второму, первый тюк обходит снизу
+				if _go(Vector2(46.9, 47.7), true):
 					mind_spot = 2
+			elif mind_spot == 2:
+				if _go(HIDE2, true) and fresh:
+					mind_spot = 3
+			elif mind_spot == 3:
+				if _go(Vector2(48.9, 45.4), true):
+					mind_spot = 4
 			else:
 				_go(Vector2(50.8, 44.9), true)
 				if h.distance_to(K.STAND) < 1.4:
@@ -101,16 +131,22 @@ static func brain(gm) -> void:
 		"back":
 			var c3: Vector2 = K._tile(q["camels"][2]["pos"])
 			var fresh: bool = q["watch"] == "away" and q["watch_t"] < 1.2
-			if mind_spot == 2:            # обратно за второй тюк сразу
+			if mind_spot == 4:            # обратно за второй тюк сразу
+				if _go(Vector2(48.9, 45.4), true):
+					mind_spot = 5
+			elif mind_spot == 5:
 				if _go(HIDE2, true):
-					mind_spot = 3
-			elif mind_spot == 3:
+					mind_spot = 6
+			elif mind_spot == 6:
 				gm.inp["move"] = Vector2.ZERO
 				if fresh:
-					mind_spot = 4
-			elif mind_spot == 4:
+					mind_spot = 7
+			elif mind_spot == 7:
+				if _go(Vector2(46.9, 47.7), true):
+					mind_spot = 8
+			elif mind_spot == 8:
 				if _go(HIDE1, true):
-					mind_spot = 5
+					mind_spot = 9
 			elif not way.is_empty():
 				if _go(way[0], _hero().x > 42.0):
 					way.pop_front()
@@ -126,6 +162,23 @@ static func brain(gm) -> void:
 			gm.inp["move"] = Vector2.ZERO
 
 
+# и всё место, куда вообще можно зайти (не только путь автомата), лежит на мостовой с тем же запасом
+static func bad_ground(gm) -> Array:
+	var K = gm.Karvon
+	var off: Vector2 = gm.Stage.on["off"]
+	var bad: Array = []
+	for pair in [[K.ROAD, 0.55], [K.YARD, 0.35]]:
+		for r: Rect2 in pair[0]:
+			for i in int(r.size.x / 0.1) + 2:
+				for j in int(r.size.y / 0.1) + 2:
+					var p := Vector2(minf(r.position.x + i * 0.1, r.end.x - 0.01), minf(r.position.y + j * 0.1, r.end.y - 0.01))
+					for d: Vector2 in [Vector2.ZERO, Vector2(0, -0.4), Vector2(-pair[1], 0), Vector2(pair[1], 0)]:
+						var t: Vector2i = gm.lvl.tile_of((off + p + d) * TS)
+						if not gm.lvl.is_floor(t.x, t.y) and bad.size() < 4:
+							bad.append((p + d).snapped(Vector2(0.1, 0.1)))
+	return bad
+
+
 static func play(gm, secs: float, until := "") -> bool:
 	for n in int(secs * 30.0):
 		if not _playing() or until != "" and gm.Karvon.q["step"] == until:
@@ -138,6 +191,7 @@ static func play(gm, secs: float, until := "") -> bool:
 		gm.time += 1.0 / 30.0
 		gm.Stage.tick(gm, 1.0 / 30.0)
 		gm.Tale.after(gm)
+		clear_of_walls(gm)
 		if e:
 			gm.inp["interact"] = false
 	gm.inp["move"] = Vector2.ZERO
@@ -151,6 +205,7 @@ static func run(game) -> String:
 	City.g = g
 	City.bad = []
 	mind = ""
+	off_road = []
 	var T = g.Tale
 	var K = g.Karvon
 	var was: Dictionary = g.story.duplicate(true)
@@ -183,6 +238,8 @@ static func run(game) -> String:
 	g.inp["roll"] = true
 	_frame(3)
 	City._say("пробел не бросает караван", _playing(), "")
+	var bad := bad_ground(g)
+	City._say("ходить можно только по мостовой, с запасом от стен и фасадов", bad.is_empty(), bad)
 	mind = ""
 	City._say("до переулка тюк срезают", play(g, 60.0, "cut"), [K.q["step"], _hero(), K._tile(K.q["camels"][2]["pos"])])
 	City._say("бежит с тюком, сыплются специи", play(g, 30.0, "trail") and K.q["watch"] == "run", K.q["step"])
@@ -198,6 +255,7 @@ static func run(game) -> String:
 	City._say("караван доходит", play(g, 200.0), [K.q.get("step", ""), _hero(), K.q.get("fails", 0)])
 	print("KARVON секунд ", snappedf(K.q["t"], 0.1), " замечен ", K.q["fails"], " раз, гладил ", K.q["stub"])
 	City._say("по дороге гладил верблюда", K.q["stub"] == "gone", K.q["stub"])
+	City._say("никто не шагал по стенам и фасадам", off_road.is_empty(), off_road)
 	City._say("сценка доиграла", _until(func(): return g.Stage.on.is_empty() and T.now.is_empty(), 80.0), g.Stage.on.get("i", -1))
 	City._say("задание сделано", K.done(g) and not K.active(g) and g.Goals.now(g).get("id", "") != "karvon", g.Goals.now(g))
 	City._say("второй раз не предлагает", not g.Dwellers._menu(g, "sardor").any(func(o): return o["t"] == "Вести караван"), "")
