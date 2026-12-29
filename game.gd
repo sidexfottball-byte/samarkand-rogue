@@ -859,6 +859,7 @@ const Stead := preload("res://stead.gd")
 const Masters := preload("res://masters.gd")
 const Shop := preload("res://shop.gd")
 const Lavka := preload("res://lavka.gd")          # побочка: своя лавка
+const Kuznya := preload("res://kuznya.gd")        # побочка: крюк у кузнеца
 const Peddle := preload("res://peddle.gd")      # своё оружие на прилавок
 const Travel := preload("res://travel.gd")      # стрелка и ромб у цели
 const Under := preload("res://under.gd")       # ходы под городом и вагонетка

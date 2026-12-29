@@ -19,7 +19,8 @@ const Moon := preload("res://moon.gd")
 const Tray := preload("res://tray.gd")
 const Lamps := preload("res://lamps.gd")
 const Lavka := preload("res://lavka.gd")
-const QUESTS := {"weight": Weight, "belt": Belt, "shard": Shard, "water": Water, "bone": Bone, "wire": Wire, "barrack": Barrack, "rings": Rings, "moon": Moon, "tray": Tray, "lamps": Lamps, "remont": Lavka}      # задания внутри сценки: шаг play отдаёт вора игроку, пока задание не сделано
+const Kuznya := preload("res://kuznya.gd")
+const QUESTS := {"weight": Weight, "belt": Belt, "shard": Shard, "water": Water, "bone": Bone, "wire": Wire, "barrack": Barrack, "rings": Rings, "moon": Moon, "tray": Tray, "lamps": Lamps, "remont": Lavka, "kuznya": Kuznya}      # задания внутри сценки: шаг play отдаёт вора игроку, пока задание не сделано
 const NEAR := 2.0
 const CLOSE := 8.0 / 3.0
 const WIDE := 4.0 / 3.0
@@ -252,6 +253,54 @@ const PLAYS := {
 			["say", "salim", "Прилавок внутри. Выкладывай товар и торгуй.", "calm"],
 			["say", "hero", "Своя лавка…", "glad"],
 			["wait", 0.4], ["end"],
+		],
+	},
+	"kuznya_hello": {
+		"cell": "craft",
+		"cast": {
+			"ravshan": ["smith", Vector2(46.78, 22.14), PI, "breathe", 5.0],
+			"hero": ["", Vector2(50.2, 23.9), PI, "breathe", 5.0],
+		},
+		"clear": Rect2(41.0, 19.0, 11.0, 7.0),
+		"script": [
+			["cam", Vector2(46.4, 22.2), NEAR, 0.0], ["wait", 0.4],
+			["act", "ravshan", "slash", 14.0, true], ["wait", 0.35], ["thud", ""], ["wait", 0.45], ["act", "ravshan", "slash", 14.0, true], ["wait", 0.35], ["thud", ""], ["wait", 0.5],
+			["act", "ravshan", "breathe", 5.0], ["go", "hero", Vector2(48.3, 22.8), 62.0], ["until", "hero"], ["face", "hero", 3.4],
+			["say", "ravshan", "Эх, без помощника мехи не дышат…", "sad"],
+			["face", "ravshan", 0.4], ["act", "ravshan", "point", 7.0, true], ["wait", 0.7],
+			["say", "ravshan", "Эй, парень! Ты, гляжу, по крышам лазаешь.", "calm"],
+			["say", "ravshan", "Помоги у горна, скую тебе крюк с верёвкой.", "glad"],
+			["act", "ravshan", "breathe", 5.0],
+			["say", "hero", "Крюк? Это дело.", "glad"],
+			["say", "ravshan", "Приходи, как будешь готов.", "calm"],
+			["wait", 0.3], ["end"],
+		],
+	},
+	"kuznya": {
+		"cell": "craft",
+		"cast": {
+			"ravshan": ["smith", Vector2(48.55, 22.75), PI, "breathe", 5.0],
+			"hero": ["", Vector2(47.6, 22.9), PI, "breathe", 5.0],
+		},
+		"clear": Rect2(41.0, 19.0, 11.0, 7.0),
+		"props": {"bellows": Kuznya.BELLOWS, "bucket": Kuznya.BUCKET, "iron": Vector2(45.4, 22.5), "give": Vector2(45.4, 24.0)},
+		"script": [
+			["cam", Vector2(45.6, 22.2), NEAR, 0.0], ["wait", 0.6],
+			["act", "ravshan", "point", 7.0, true], ["wait", 0.5],
+			["say", "ravshan", "Мехи качай ровно: жар держи в зелёном.", "calm"],
+			["say", "ravshan", "Раскалится, клади на наковальню и бей в такт.", "calm"],
+			["act", "ravshan", "breathe", 5.0],
+			["play"],
+			["dark"], ["wait", 0.5],
+			["place", "hero", Vector2(47.0, 22.75), 2.6], ["act", "hero", "breathe", 5.0], ["place", "ravshan", Vector2(45.35, 23.2), -0.4], ["act", "ravshan", "breathe", 5.0],
+			["cam", Vector2(46.4, 22.0), CLOSE, 0.0], ["wait", 0.6],
+			["act", "ravshan", "point", 7.0, true], ["wait", 0.4],
+			["say", "ravshan", "Крепкий вышел. Держи, твой.", "glad"],
+			["act", "ravshan", "breathe", 5.0], ["act", "hero", "lend", 8.0, true], ["set", "give", 1.0, 0.6], ["wait", 0.5], ["cry", "hero", "Крюк с верёвкой!"], ["wait", 1.3],
+			["say", "hero", "Теперь скалы в Сиабе мои.", "sly"],
+			["set", "give", 0.0, 0.4], ["act", "hero", "breathe", 5.0],
+			["say", "ravshan", "Понадобится медь или железо, приходи. Продам.", "calm"],
+			["wait", 0.3], ["end"],
 		],
 	},
 	"slums": {
@@ -792,8 +841,8 @@ const PLAYS := {
 const ROPE := 102.0      # высота каната над мостовой Регистана
 # с ношей ходят особым шагом: [точек пути на кадр, чем стоит, на каком кадре замер]
 const LOAD := {"trudge": [31.0 / 24.0, "unload", 0], "lug": [33.0 / 24.0, "lug", 6], "yoke": [43.0 / 24.0, "yoke", 6], "balance": [5.5, "balance", 0], "tight": [5.5, "tight", 0], "tray": [38.0 / 24.0, "tray_hold", 0]}
-const FACES := {"salim": "merchant", "buyer": "xaridor", "kara": "bandit", "ali": "ali", "abdulla": "changer", "old": "suvchi", "b1": "bandit", "bahrom": "bahrom", "g1": "guard", "n3": "guard", "star": "yulduzchi", "boy": "shogird", "emir": "emir", "nigora": "maid", "cook": "cook", "c1": "citizen2", "p1": "prikaz", "c2": "xaridor", "father": "father"}
-const NAMES := {"salim": "Ходжа Салим", "buyer": "Покупательница", "kara": "Атаман Кара-Буран", "p1": "Приказчик", "c1": "Покупатель", "c2": "Покупательница", "ali": "Али", "abdulla": "Меняла Абдулла-бай", "hero": "Вор", "old": "Старый водонос", "b1": "Человек Кара-Бурана", "bahrom": "Канатоходец Бахром", "g1": "Стражник", "n3": "Стражник", "star": "Звездочёт", "boy": "Ученик", "emir": "Зулмат-бек", "nigora": "Нигора", "cook": "Повар", "father": "Отец"}
+const FACES := {"ravshan": "smith", "salim": "merchant", "buyer": "xaridor", "kara": "bandit", "ali": "ali", "abdulla": "changer", "old": "suvchi", "b1": "bandit", "bahrom": "bahrom", "g1": "guard", "n3": "guard", "star": "yulduzchi", "boy": "shogird", "emir": "emir", "nigora": "maid", "cook": "cook", "c1": "citizen2", "p1": "prikaz", "c2": "xaridor", "father": "father"}
+const NAMES := {"ravshan": "Равшан-уста", "salim": "Ходжа Салим", "buyer": "Покупательница", "kara": "Атаман Кара-Буран", "p1": "Приказчик", "c1": "Покупатель", "c2": "Покупательница", "ali": "Али", "abdulla": "Меняла Абдулла-бай", "hero": "Вор", "old": "Старый водонос", "b1": "Человек Кара-Бурана", "bahrom": "Канатоходец Бахром", "g1": "Стражник", "n3": "Стражник", "star": "Звездочёт", "boy": "Ученик", "emir": "Зулмат-бек", "nigora": "Нигора", "cook": "Повар", "father": "Отец"}
 
 
 static func start(g, id: String) -> void:
@@ -808,6 +857,7 @@ static func start(g, id: String) -> void:
 	Lamps.q = {}
 	Lamps.off()
 	Lavka.reset()
+	Kuznya.reset()
 	if id == "lamps":
 		Lamps.ready({"off": off})
 	if id == "moon":

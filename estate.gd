@@ -397,7 +397,7 @@ static func _want(g, lot: Dictionary) -> Dictionary:
 	for r in lack.slice(0, 3):
 		opts.append({"t": "Веди меня туда, где %s" % B.RES[r], "act": func():
 			point(g, r)
-			return "%s. Выйди на улицу, стрелка доведёт. Ещё материал продаёт скупщик Салим на Базаре." % FROM[r][0]})
+			return "%s. Выйди на улицу, стрелка доведёт. %s" % [FROM[r][0], "Железо и медь продаёт кузнец Равшан." if r in ["iron", "copper"] else "Ещё материал продаёт скупщик Салим на Базаре."]})
 	opts.append({"t": "Передумал, верни деньги", "act": func():
 		cancel(g, lot)
 		return page(g, lot)})

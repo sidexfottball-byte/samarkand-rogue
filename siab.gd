@@ -29,10 +29,9 @@ const COINS := [[20.8, 13.4], [18.9, 16.8], [20.6, 20.2], [26.4, 22.6], [31.2, 2
 const RINGS := [[Vector2(35.5, 10.6), Vector2(35.5, 14.8), Vector2(35.5, 9.0)], [Vector2(42.0, 4.0), Vector2(39.0, 6.2), Vector2(45.2, 6.2)]]
 const GATES := {"village": Vector2(3.2, 4.2), "craft": Vector2(51.0, 44.2)}
 const FISHING := [Vector2(15.4, 7.5), Vector2(35.5, 48.4), Vector2(22.0, 50.6)]
-const HOOK := Vector2(41.0, 30.6)
 const CHESTS := {"cave": [Vector2(4.0, 47.0), 160, "Сундук в гроте"], "nest": [Vector2(47.4, 4.6), 120, "Сундук на утёсе"]}
 
-static var hook := false             # крюк с верёвкой найден
+static var hook := false             # крюк с верёвкой есть: куют у Равшана (kuznya.gd)
 static var got := {}                 # сундук -> день
 static var S := {}
 static var _map := []
@@ -203,11 +202,6 @@ static func enter(g) -> void:
 		p["draw"] = func(c, w): _post(c, w["pos"])
 	for k in CHESTS:
 		_chest(g, k)
-	if not hook:
-		var u := _u(g, HOOK)
-		var p := Places._use(g, "siab_hook", u.x, u.y, [], "Взять крюк с верёвкой", func(gm, w): _take_hook(gm, w))
-		p["draw"] = func(c, w): _draw_hook(c, w["pos"] + Vector2(0, -8), true)
-		p["glow"] = func(): return [p["pos"], 90.0, 0.7, Color(1.0, 0.9, 0.6)] if p["kind"] == "use" else []
 	for v in [Vector2(5.0, 9.6), Vector2(8.6, 5.0), Vector2(31.0, 4.6), Vector2(38.6, 4.4), Vector2(46.0, 51.6), Vector2(50.4, 49.0), Vector2(48.4, 30.6)]:
 		var u := _u(g, v)
 		g._prop("tut", u.x, u.y, [[Vector2(0, -8), 16.0]], true)
@@ -256,15 +250,6 @@ static func _open(g, k: String, p: Dictionary) -> void:
 	g._fx_coins(g.hero.pos)
 	g._sfx("chest", null, 0.0)
 	g._float("+%d" % pay, g.hero.pos + Vector2(-16, -110), Color("f4d03f"))
-	g._save()
-
-
-static func _take_hook(g, p: Dictionary) -> void:
-	hook = true
-	p["kind"] = "deco"
-	p["draw"] = func(_c, _w): pass
-	g._sfx("good", null, 0.0)
-	g._say("Крюк с верёвкой! Встань у обрыва под железным кольцом и жми E.", 7.0)
 	g._save()
 
 
@@ -518,7 +503,7 @@ static func throw(g) -> void:
 	if r.is_empty():
 		return
 	if not hook:
-		g._say("Кольцо крепкое. Был бы крюк с верёвкой! Говорят, скалолазы оставили один на уступе, над озером.", 5.0)
+		g._say("Кольцо крепкое. Был бы крюк с верёвкой! Говорят, кузнец Равшан в квартале мастеров такие куёт.", 5.0)
 		return
 	g._leave_everything()
 	g.hero.ride = {"how": "hook", "ring": r[0], "from": g.hero.pos, "to": r[2], "t": 0.0}

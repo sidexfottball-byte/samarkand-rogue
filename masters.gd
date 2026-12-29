@@ -120,7 +120,7 @@ static func _salim(g, line := "") -> Dictionary:
 		opts.append({"t": sack["t"], "sub": sack["sub"], "act": func(): return _salim(g, "Готово, пришил карманы. Мест в сумке: %d." % g.pause.room(g) if g.pause.Carry.grow(g) else "Монет не хватает, сынок.")})
 	opts.append({"t": "Уйти"})
 	if line == "":
-		line = "Краденое сам не беру: открывай лавку и торгуй. Зато доски, железо и отмычки у меня всегда." if job < 0 else "Заказ прежний: %s · %s, заплатят %d." % [g.streets.HOMES[job], g.streets.GOODS[job], _fee(g, job)]
+		line = "Краденое сам не беру: открывай лавку и торгуй. Зато доски, %s и отмычки у меня всегда." % ("камень" if g.Tale.on(g) else "железо") if job < 0 else "Заказ прежний: %s · %s, заплатят %d." % [g.streets.HOMES[job], g.streets.GOODS[job], _fee(g, job)]
 	return {"line": line, "opts": opts}
 
 
@@ -139,6 +139,8 @@ static func _order(g) -> Dictionary:
 static func _wares(g, line := "Выбирай. Цена честная, для своих.") -> Dictionary:
 	var opts := []
 	for w in Works.WARES:
+		if w[0] in ["iron", "copper"] and g.Tale.on(g):
+			continue      # металл теперь у кузнеца
 		opts.append({"t": _up(w[3]), "sub": "%d" % int(w[2]), "act": func(): return _buy(g, w)})
 	opts.append({"t": "Назад", "act": func(): return _salim(g)})
 	return {"line": line, "opts": opts}
@@ -208,8 +210,14 @@ static func smith(g, line := "") -> Dictionary:
 			it = {"t": "Закалить даром: %s" % nm.to_lower(), "sub": "за расписки", "act": func(): return _temper(g, w, 0, 0)}
 			iron = 0
 		if _steel(g) < iron:
-			it["off"] = "Железа мало: нужно %d, у тебя %d. Расплавь в горне руду или чужое оружие, есть и у Салима." % [iron, _steel(g)]
+			it["off"] = "Железа мало: нужно %d, у тебя %d. %s" % [iron, _steel(g), "Расплавь в горне руду или чужое оружие, или купи здесь." if g.Kuznya.sells(g) else "Расплавь в горне руду или чужое оружие."]
 		opts.append(it)
+	if g.Tale.on(g) and not g.Kuznya.done(g):
+		opts.append({"t": "Ковать крюк с верёвкой", "sub": "помощь вместо платы", "act": func():
+			g.Kuznya.start(g)
+			return ""})
+	if g.Kuznya.sells(g):
+		opts.append({"t": "Медь и железо", "act": func(): return _metal(g)})
 	if list.size() + g.Talents.suits(g).size() > 1:
 		opts.append({"t": "Выбрать другую вещь", "act": func(): return Hone.choose(g, _show.bind(g), smith.bind(g))})
 	var torn: String = g.Suits.torn(g)
@@ -264,6 +272,20 @@ static func _temper(g, w: String, price: int, iron: int) -> Dictionary:
 	g.runes.sync(g, true)
 	g._save()
 	return smith(g, "Готово: %s, ступень %d. Удар сильнее, и слот под руну открыт. Вставь её сам: Tab, потом R." % [g.runes.title(g, w).to_lower(), int(g.smithy.temper[w])])
+
+
+# медь и железо: после побочки с крюком продаёт кузнец
+static func _metal(g, line := "Железо и медь, без обмана.") -> Dictionary:
+	var opts := []
+	for w in Works.WARES:
+		if w[0] in ["iron", "copper"]:
+			opts.append({"t": _up(w[3]), "sub": "%d" % int(w[2]), "act": func():
+				if g.Yard.have(g, "coins") < int(w[2]):
+					return _metal(g, "Монет не хватает.")
+				Stead.paid(g, int(w[2]), func(): return Works.sell(g, w))
+				return _metal(g, "Держи: %s." % w[3])})
+	opts.append({"t": "Назад", "act": func(): return smith(g)})
+	return {"line": line, "opts": opts}
 
 
 # ---------- вид ----------

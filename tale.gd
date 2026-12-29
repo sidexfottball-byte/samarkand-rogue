@@ -10,6 +10,7 @@ const Road := preload("res://road.gd")
 const Talk := preload("res://talk.gd")
 const Places := preload("res://places.gd")
 const Lavka := preload("res://lavka.gd")
+const Kuznya := preload("res://kuznya.gd")
 const Pix := preload("res://pix.gd")
 const QUARTERS := ["bazaar", "slums", "registan", "observatory", "palace"]
 const YARD := Rect2(22.0, 16.6, 20.0, 11.4)      # двор дворца, плитки места
@@ -107,6 +108,12 @@ static func after(g) -> void:
 			g._save()
 		"remont":
 			Lavka.own(g)
+			g._save()
+		"kuznya_hello":
+			Kuznya.met(g)
+			g._save()
+		"kuznya":
+			Kuznya.finish(g)
 			g._save()
 		"nigora":
 			g.story["beast"] = true
@@ -237,6 +244,9 @@ static func tick(g, dt: float) -> void:
 	Lavka.ruins(g)
 	if id == "bazaar" and Lavka.waiting(g):
 		_offer(g, dt, "lavka")
+		return
+	if id == "craft" and Kuznya.waiting(g) and Kuznya.near_smith(g):
+		_offer(g, dt, "kuznya_hello")
 		return
 	var what := _next(g, id)      # задание бросил на полпути: начнётся снова
 	if not id in QUARTERS or seen(g, what) or Bosses.beaten.has(id) or g.story.get("beast", false) or not Road.open(g, id):

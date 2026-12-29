@@ -158,11 +158,8 @@ static func _wall() -> void:
 				g.inp["roll"] = S.S["hop_t"] <= 0.0
 	_ok("залез на первую стену", _to(40.5, 31.5, 25.0, 14.0, dodge), _u())
 	var u := _u()
-	_put(S.HOOK.x, S.HOOK.y + 0.5)
-	_tick(8)
-	g.inp["interact"] = true
-	_tick(4)
-	_ok("крюк взял", S.hook, [u, _u()])
+	_ok("дарового крюка на уступе нет", not g.props.any(func(p): return p["name"] == "siab_hook"), u)
+	S.hook = true      # крюк куют у Равшана (kuznya_test.gd)
 	# стоять под камнем
 	_put(40.5, 38.0)
 	var y: float = g.hero.pos.y
