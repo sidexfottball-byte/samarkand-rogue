@@ -16,6 +16,7 @@ const LIST := {
 	"dev": "Дэв глуп: пусть врежется, уснёт от вина или упадёт в яму.",
 	"marid": "Марид устаёт и прячется в кувшин. Бей по кувшину.",
 	"ajdaha": "Чешую Аждахи клинок не берёт. Прыгай на спину и бей в загривок. Вспыхнет весь: отбивай комья.",
+	"knight": "Рыцарь закрыт щитом, а спина горит. Замани цепь в столб и забеги сзади. Бросил щит, бей хоть спереди.",
 	"golem": "У голема на спине горячий кирпич.",
 	"bat": "Летучая мышь боится огня. Держи факел, она закружит дальше.",
 	"beetle": "Панцирь жука не взять. Укатится, стукнется и ляжет на спину, тогда бей. А молот переворачивает его сразу.",
@@ -58,6 +59,9 @@ static func iron(g) -> bool:
 	return not g._stolen_active() and not g._blade_active() and g.KITS[g.kit].has("forged")
 
 
+static func step_of(e) -> String: return String(e.job.get("step", "")) if e.job.has("knight") else ""
+
+
 # открыто ли слабое место прямо сейчас
 static func open(g, e) -> bool:
 	if e.dead or e.straw:
@@ -74,6 +78,7 @@ static func open(g, e) -> bool:
 		"marid": return step == "jug"
 		"jinn": return step in ["cast", "tired"] or iron(g)
 		"ajdaha": return e.job.has("chain") and g.deep.Foes.Ajdaha.ready(e)
+		"knight": return g.deep.Foes.Knight.open(g, e)
 		"golem": return absf(angle_difference(e.face, (g.hero.pos - e.pos).angle())) > 1.9
 		"hound", "thug": return true
 		"bat", "beetle", "ghoul", "drummer", "spider", "ajina", "mimic": return g.deep.Foes.Depths.open(g, e)
@@ -117,8 +122,10 @@ static func hit(g, e, dmg: int, dir: Vector2) -> int:
 				e.job["t"] = 0.0
 				g.fx.cast(e.pos + Vector2(0, -42), false)
 				return dmg * 2
-		"calf", "dev", "marid", "golem", "beetle", "ghoul", "spider", "ajina", "drummer", "mimic":
+		"calf", "dev", "marid", "golem", "beetle", "ghoul", "spider", "ajina", "drummer", "mimic", "knight":
 			if open(g, e):
+				if step_of(e) == "tug":            # привязан к столбу: бей от души
+					dmg *= 2
 				found(g, e, false)             # прибавку к удару они считают сами
 		"jinn":
 			if e.job["step"] == "smoke":
@@ -186,7 +193,7 @@ static func draw(g, c: CanvasItem) -> void:
 			continue
 		if kind(e) == "bones" and g.fx.way(g._weapon_def()) != "blunt":
 			continue
-		var high: float = {"dev": 236.0, "calf": 150.0, "golem": 190.0, "ajdaha": 200.0, "marid": 130.0, "jinn": 172.0}.get(kind(e), 112.0)
+		var high: float = {"dev": 236.0, "calf": 150.0, "golem": 190.0, "ajdaha": 200.0, "knight": 186.0, "marid": 130.0, "jinn": 172.0}.get(kind(e), 112.0)
 		var at: Vector2 = e.pos + Vector2(0, -high + sin(g.time * 9.0) * 3.0)
 		var r := 9.0
 		c.draw_colored_polygon(PackedVector2Array([at + Vector2(0, -r - 3), at + Vector2(r + 2, 0), at + Vector2(0, r + 3), at + Vector2(-r - 2, 0)]), Color("2a1a10"))

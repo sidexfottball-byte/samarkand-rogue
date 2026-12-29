@@ -6654,6 +6654,8 @@ func _update_lights() -> void:
 				dyn_lights.append([Vector4(e.pos.x - cam_view.x, e.pos.y - cam_view.y - 70.0, 250.0, 0.35 if e.job["step"] == "jug" else glow), Color(0.95, 0.6, 1.0, 0.0) if mad else Color(0.6, 0.85, 1.0, 0.0)])
 			elif e.job.has("chain") and not e.dead:
 				deep.Foes.Ajdaha.lights(self, e, dyn_lights)
+			elif e.job.has("knight") and not e.dead:
+				deep.Foes.Knight.lights(self, e, dyn_lights)
 			elif deep.Foes.Depths.mine(e.job.get("kind", "")) and not e.dead:
 				var own: Array = deep.Foes.Depths.light(e)
 				dyn_lights.append([Vector4(own[0].x - cam_view.x, own[0].y - cam_view.y, own[1], own[2]), Color(own[3], 0.0)])
@@ -6880,7 +6882,7 @@ func _draw_world() -> void:
 		if not e.dead and e.stun <= 0.0 and _in_view(e.pos, 500.0) and e.type != "citizen" and not e.straw and not e.job.has("brain"):
 			if e.type == "merchant" and e.state != "watch":
 				continue
-			if not (e.job.has("from_roof") and e.state == "chase") and (Bosses.F.is_empty() or not houses.on):      # толпа гильдии и люди босса и так тебя видят
+			if not ((e.job.has("from_roof") or e.job.has("called")) and e.state == "chase") and (Bosses.F.is_empty() or not houses.on):      # толпа гильдии и люди босса и так тебя видят
 				_draw_cone(e)
 	Sight.paint(c)
 	# с тутовника видны маршруты обходов стражи

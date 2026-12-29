@@ -89,6 +89,7 @@ const LOOK := {
 	"dev_rush": ["fff0c8", "ff9448", "a8341e", "a8341e", 78.0, 0.0, 0.0, {"split": 5.0, "trait": 6, "gem": "ffd070"}],
 	"flame": ["fff2c0", "ff9a38", "a02c20", "a02c20", 21.0, 0.0, 0.0, {"trait": 6, "gem": "ffe08a"}],
 	"flame_blue": ["f0ffff", "5ac8f4", "1f4a9a", "1f4a9a", 21.0, 0.0, 0.0, {"trait": 6, "gem": "d8fff0"}],
+	"knight": ["fff4c0", "ffa040", "b83a1e", "8a2a34", 40.0, 0.0, 0.0, {"split": 3.0, "trait": 6, "gem": "ffd070"}],
 	"bones": ["f2ffff", "8fd0e4", "2f5f8a", "5a7a8a", 27.0, 0.0, 0.0, {"trait": 6, "gem": "d8fff0"}],
 	"gold": ["fffbe0", "ffc83c", "c8641c", "c8641c", 15.0, 0.0, 0.0, {"grain": FINE}],      # золото за любым клинком (glory.gd)
 	# хвосты за тем, что летит
