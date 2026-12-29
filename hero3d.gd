@@ -27,7 +27,7 @@ const SPAN := {"breathe": 16}  # у жителей дыхание снято ч�
 # чужая одежда снята не во всех ударах: чего нет, то бьёт самым похожим движением
 const LIKE := {"chop": "crush", "smash": "crush", "plunge": "crush", "rake": "crush", "heave": "return_cut", "rise": "return_cut", "rake_up": "return_cut", "twin_l": "return_cut", "butt": "return_cut",
 	"twin_r": "slash", "twin_x": "slash", "twirl": "slash", "rip": "slash", "low": "sweep", "poke": "stab", "tear": "stab", "drive": "stab", "wheel": "pivot", "whirl": "pivot",
-	"bow_low": "drawbow", "gun_low": "loose", "hip": "blast", "lob": "throw", "port": "loose", "port_low": "loose", "mount": "brace", "spur": "brace", "cling": "brace", "dangle": "climb", "gouge": "stab"}
+	"bow_low": "drawbow", "gun_low": "loose", "hip": "blast", "lob": "throw", "port": "loose", "port_low": "loose", "mount": "brace", "spur": "brace", "cling": "brace", "dangle": "climb", "gouge": "stab", "tailgrab": "climb", "tailclimb": "climb", "tailhug": "climb", "tailtop": "brace"}
 const KEEP := 90               # столько полос жителей держим развёрнутыми, остальные перечитаем
 static var _crowd := {}
 

@@ -78,10 +78,10 @@ static func run(g) -> String:
 		h.pos = mid + Vector2(60, 30)
 		ok.call("зовёт за хвост %d" % n, Ni.step_on(g) == e, [h.ride, h.carry, h.roll_t, e.job["step"]])
 		Ni.mount(g, e)
-		tick.call(20)
+		tick.call(46)
 		ok.call("летит %d" % n, h.ride != null and h.ride["step"] == "run" and e.job["step"] == "tow", h.ride)
 		for i in 900:
-			if h.ride == null or h.ride["step"] != "run":
+			if h.ride == null or not h.ride["step"] in ["run", "haul"]:
 				break
 			h.ride["phase"] = "lull"
 			h.ride["pt"] = 0.0
@@ -152,7 +152,7 @@ static func run(g) -> String:
 		h.pos = e.pos + Vector2(50, 20)
 		ok.call("зовёт к сердцу", Ni.step_on(g) == e, e.job["step"])
 		Ni.mount(g, e)
-		tick.call(24)
+		tick.call(46)
 		ok.call("висит на сердце", h.ride != null and h.ride["step"] == "hold", h.ride)
 		for k in 4:
 			if h.ride != null:

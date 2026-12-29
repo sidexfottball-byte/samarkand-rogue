@@ -12,7 +12,7 @@ const SPOTS := ["dir", "to", "from", "spot"]
 const FLAGS := ["raised", "called", "hit", "slammed", "loose", "told", "blind", "drop", "rider", "tame", "burst"]
 const BRIEF := ["drop", "rider", "tame", "burst", "haste"]        # важны, только пока есть
 const SHOUT := {"cut": "sw_blade", "lift": "dev_draw", "aim": "dev_draw", "leap": "leap", "dizzy": "crash", "stuck": "golem_slam", "rise": "golem_rise", "stir": "golem_stir", "bones": "bone_fall", "jug": "jug_in", "ridden": "golem_climb", "fall": "golem_fall"}
-const RIDE := ["mount", "hold", "stab", "drive", "run", "caught"]
+const RIDE := ["mount", "hold", "stab", "drive", "run", "caught", "haul"]
 const ACT := ["none", "wind", "cut", "stuck", "up"]
 enum Room {SHUT, OPEN}
 enum Spark {FIRE, BLUE, BLAST}

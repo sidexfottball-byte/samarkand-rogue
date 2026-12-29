@@ -37,7 +37,10 @@ const WHIRL_R := 124.0
 const LOSE := 1.2
 const FALL := 2.4
 const GRAB := 112.0
-const HOP := 0.26
+const HOP := 0.66                    # прыгнул, поймал хвост, качнулся по ходу и повис
+const LONG := 46.0
+const CATCH := 0.24                  # тут пальцы сомкнулись
+const HAUL := 0.44                   # с хвоста на спину
 const CUTS := 3
 const EYES := 4
 const TOW := 11.0                    # столько носит на хвосте, потом стряхнёт
@@ -1054,7 +1057,7 @@ static func step_on(g):
 	if not able(g):
 		return null
 	for e in g.enemies:
-		if e.job.has("witch") and way_up(e) and g.hero.pos.distance_to(e.pos) < GRAB + (40.0 if bare(e) else 24.0):
+		if e.job.has("witch") and way_up(e) and g.hero.pos.distance_to(e.pos) < GRAB + (40.0 if bare(e) else 34.0):
 			return e
 	return null
 
@@ -1087,6 +1090,7 @@ static func deck(e, u: float) -> Vector2:
 	var tip := _spot(e, 0)
 	var back := _spot(e, 2)
 	var root := _spot(e, 4)
+	tip += (tip - back).normalized() * LONG      # хвост длиннее подола: на конце вор висит в воздухе
 	return tip.lerp(back, u / 0.7) if u < 0.7 else back.lerp(root, (u - 0.7) / 0.3)
 
 
@@ -1106,11 +1110,19 @@ static func ride(g, dt: float) -> void:
 	h.inv_t = maxf(h.inv_t, 0.2)
 	match r["step"]:
 		"mount":
-			var k := clampf(r["t"] / HOP, 0.0, 1.0)
-			h.pos = (r["from"] as Vector2).lerp(e.pos, k)
-			h.face = (e.pos - h.pos).angle()
-			if k >= 1.0:
+			h.pos = (r["from"] as Vector2).lerp(e.pos, clampf(r["t"] / CATCH, 0.0, 1.0))
+			if r["t"] >= CATCH and not r.get("got", false):      # поймал: рывок чувствуют оба
+				r["got"] = true
+				h.face = e.face
+				var at := _spot(e, 6) if bare(e) else deck(e, 0.0)
+				g._impact(0.09)
+				g.shake = maxf(g.shake, 0.4)
+				g.juice.bump(Vector2(signf(cos(e.face)), 0.4), 9.0)
+				g.juice.star(at, 34.0, PALE)
+				g.fx.embers(at, 12, RED, 200.0, 0.7, 70.0)
 				g._sfx("golem_climb", e.pos)
+				g._sfx("whip_swing", e.pos, 2.0)
+			if r["t"] >= HOP:
 				if bare(e):
 					g.GolemRide._to(r, "hold")
 					g._say("Бей в сердце (ЛКМ)! Рвёт когтями — жми A или D от них.", 3.0)
@@ -1119,6 +1131,13 @@ static func ride(g, dt: float) -> void:
 					g._say("W — лезть вверх. Вираж — замри! Стена — уводи A или D.", 4.0)
 		"run":
 			_climb(g, r, e, dt)
+		"haul":
+			h.pos = e.pos
+			h.face = e.face
+			if r["t"] >= HAUL:
+				g._sfx("land", e.pos, -4.0)
+				g.juice.bump(Vector2.DOWN, 4.0)
+				g.GolemRide._to(r, "hold")
 		"hold", "stab":
 			r["left"] = float(r["left"]) - dt
 			g.GolemRide._hold(g, r, e, dt)
@@ -1141,6 +1160,8 @@ static func _climb(g, r: Dictionary, e, dt: float) -> void:
 	var up: bool = g.inp["move"].y < -0.3
 	var side: float = signf(g.inp["move"].x) if absf(g.inp["move"].x) > 0.3 else 0.0
 	r["grip"] = side
+	r["busy"] = up
+	r["hug"] = float(r.get("hug", 0.0)) + dt if not up and r["kin"] == "spin" and r["phase"] != "lull" else 0.0
 	if g.inp["roll"] and r["t"] > 0.2:
 		_jump(g, e)
 		return
@@ -1207,8 +1228,9 @@ static func _climb(g, r: Dictionary, e, dt: float) -> void:
 		r["phase"] = "lull"
 		r["pt"] = 0.0
 		r["n"] = 0
-		g.GolemRide._to(r, "hold")
+		g.GolemRide._to(r, "haul")
 		_to(e, "ridden")
+		g._sfx("leap", e.pos, -4.0)
 		g._say("Режь крыло (ЛКМ)! Мотает — жми A или D против рывка.", 3.0)
 	elif r["left"] <= 0.0:
 		_flung(g, e, "Стряхнула!")
@@ -1248,9 +1270,15 @@ static func _tow(g, e, dt: float) -> void:
 	var u: Vector2 = (e.pos - c) / Vector2(430.0, 150.0)
 	var a: float = u.angle() + float(j["way"]) * 0.55
 	var goal: Vector2 = c + Vector2.from_angle(a) * Vector2(430.0, 150.0)
-	e.face = rotate_toward(e.face, (goal - e.pos).angle(), 5.0 * dt)
-	_height(e, 66.0, dt, 4.0)
-	_fly(g, e, (goal - e.pos).normalized() * 460.0, dt)
+	# разворачивается спиной к нам, а не лицом: вора на хвосте всегда видно
+	var d: Vector2 = (goal - e.pos).normalized()
+	var want: float = clampf(wrapf(d.angle() + PI * 0.5, -PI, PI), -PI * 0.54, PI * 0.54)
+	e.face = wrapf(move_toward(wrapf(e.face + PI * 0.5, -PI, PI), want, 6.0 * dt) - PI * 0.5, -PI, PI)
+	# вор повис: просела, забилась и рванула дальше
+	var u2: float = j["t"]
+	var speed := 0.5 if u2 < CATCH else lerpf(0.22, 1.0, smoothstep(CATCH + 0.08, HOP, u2))
+	_height(e, 66.0 - (30.0 * sin(PI * clampf((u2 - CATCH) / 0.34, 0.0, 1.0)) if u2 > CATCH else 24.0), dt, 9.0 if u2 < HOP else 4.0)
+	_fly(g, e, d * 460.0 * speed, dt)
 	if fmod(j["t"], 0.09) < dt:
 		g.fx.embers(e.pos + Vector2(0, -60.0 - float(j["z"])), 2, RED, 70.0, 0.6, 20.0)
 
@@ -1335,7 +1363,7 @@ static func close(g) -> Array:
 		var up: float = e.job["z"]
 		match String(e.job["step"]):
 			"ridden": return [e.pos + Vector2(0, -150.0 - up), 1.22]
-			"tow": return [e.pos + Vector2(0, -112.0 - up), 1.08]
+			"tow": return [e.pos + Vector2(0, -62.0 - 78.0 * (float(g.hero.ride["gait"]) if g.hero.ride != null and g.hero.ride.has("gait") else 0.0) - up), 1.22]
 			"fall": return [e.pos + Vector2(0, -130.0 - up), 1.2]
 			"lose":
 				if e.job["t"] < LOSE - 0.25:
@@ -1454,10 +1482,12 @@ static func draw(g, e, at: Vector2, tint: Color) -> void:
 		tint = Color(0.96, 0.72, 0.90, tint.a) if e.flash <= 0.0 else tint
 	var p := pose(e)
 	var up: bool = rides(g, e) and j.has("rider")
-	var behind: bool = up and (sin(e.face) < -0.25 if bare(e) else sin(e.face) > 0.25)
+	var behind: bool = up and (sin(e.face) < -0.25 if bare(e) else sin(e.face) > 0.6)
 	if up and behind:
 		_rider(g, g.hero.ride, e)
 	Mob.draw(c, "demon", p[0], p[1], at - Vector2(0, z), look(e), tint, p[2])
+	if arms(e) > 2 and step in ["skim", "tow"]:
+		_tail(g, e, clampf(g.hero.ride["gait"], 0.0, 0.7) if up else 0.0, up)
 	if up and not behind:
 		_rider(g, g.hero.ride, e)
 
@@ -1515,21 +1545,104 @@ static func _draw_shade(g, c: CanvasItem, e, s: Dictionary) -> void:
 	Mob.draw(c, acts[0], acts[1], acts[2], at, look_, col, acts[3], k)
 
 
+# ладонь вора в кадре: где от неё ступни
+static func _under(g, face: float, name: String, f: int, f2 := -1) -> Vector2:
+	var df: Array = Pix.Thief.facing(Vector2.from_angle(face))
+	var a: Array = Pix.Hero3D.palm(df[0], name, f)
+	var b: Array = Pix.Hero3D.palm(df[0], name, f2) if f2 >= 0 else a
+	if a.is_empty() or b.is_empty():
+		return Vector2(0, 58)
+	var off := (Vector2(float(a[0]) + float(b[0]), float(a[1]) + float(b[1])) * 0.5 + Vector2(0.5, 0.5)) * 1.5 - Vector2(46.5, 90.0)
+	return -Vector2(off.x * (-1.0 if df[1] else 1.0), off.y)
+
+
+# хвост поверх подола: видно, за что хвататься и по чему лезет вор. Ниже рук он болтается свободно
+static func _tail(g, e, from: float, hold := false) -> void:
+	var c: CanvasItem = g.world
+	var pts := PackedVector2Array()
+	for k in 9:
+		var u := lerpf(0.74, from, k / 8.0)
+		var bow := 0.0 if hold else 15.0 * sin(float(e.t) * 7.0 - k * 0.7) * k / 8.0
+		pts.append(deck(e, u) + Vector2(bow, bow * 0.5))
+	var end: Vector2 = pts[8]
+	var free := 34.0 + 70.0 * from if hold else 26.0
+	var goal := Vector2(-cos(e.face) * free * 0.45, free)      # конец отстаёт от полёта
+	var lash: Vector2 = e.job.get("lash", goal)
+	if g.mode == "play":
+		lash = lash.lerp(goal + Vector2(10.0 * sin(float(e.t) * 9.0), 0), 1.0 - exp(-7.0 * g.get_process_delta_time()))
+	e.job["lash"] = lash
+	for k in range(1, 5):
+		var u := k / 4.0
+		pts.append(end + Vector2(lash.x * u * u, lash.y * u))
+	var n := pts.size()
+	for part in 3:
+		for k in n - 1:
+			var w := lerpf(11.0, 5.0, float(k) / n)
+			c.draw_line(pts[k] + (Vector2(-1.5, -1.5) if part == 2 else Vector2.ZERO), pts[k + 1] + (Vector2(-1.5, -1.5) if part == 2 else Vector2.ZERO), [Color("1a0d1e"), Color("6d4a70"), Color("c79ac0")][part], w + 4.0 if part == 0 else (w if part == 1 else 2.0))
+			if part < 2:
+				c.draw_circle(pts[k + 1], (w + 4.0 if part == 0 else w) * 0.5, [Color("1a0d1e"), Color("6d4a70")][part])
+	var d := (pts[n - 1] - pts[n - 2]).normalized()      # жало
+	var s := d.orthogonal()
+	var at: Vector2 = pts[n - 1]
+	c.draw_colored_polygon(PackedVector2Array([at - d * 6.0, at + s * 11.0, at + d * 24.0, at - s * 11.0]), Color("1a0d1e"))
+	c.draw_colored_polygon(PackedVector2Array([at - d * 2.0, at + s * 7.0, at + d * 18.0, at - s * 7.0]), Color("ff5a70"))
+
+
+# вор идёт за точкой мягко: при развороте и смене движения его не перебрасывает, а доносит
+static func _glue(g, e, foot: Vector2, fast_ := 26.0) -> Vector2:
+	var base: Vector2 = e.pos + Vector2(0, -float(e.job["z"]))
+	var goal := foot - base
+	var was: Vector2 = e.job.get("foot", goal)
+	if was.distance_to(goal) > 190.0:
+		was = goal
+	if g.mode == "play":
+		was = was.lerp(goal, 1.0 - exp(-fast_ * g.get_process_delta_time()))
+	e.job["foot"] = was
+	return (base + was).round()
+
+
 static func _rider(g, r: Dictionary, e) -> void:
-	var h = g.hero
 	var style: String = g._hero_style()
-	if r["step"] == "mount":
-		var k := clampf(r["t"] / HOP, 0.0, 1.0)
-		var goal := seat(e) if bare(e) else deck(e, 0.0) + Vector2(0, 60)
-		g._spr_rig(style, (e.pos - h.pos).angle(), "mount", int(k * 8.9), (r["from"] as Vector2).lerp(goal, k) + Vector2(0, -34.0 * sin(PI * k)))
-	elif r["step"] == "run":
-		g.deep.Foes.Knight.dangle(g, r, e.face, deck(e, clampf(r["gait"], 0.0, 1.0)), false)
-	elif bare(e):
-		g.deep.Foes.Knight.dangle(g, r, e.face + PI, _spot(e, 6), r["step"] == "stab")
-	else:
-		var f: int = clampi(roundi((clampf(float(r["slip"]) * 1.2 + float(r["lean"]) * 0.35, -1.0, 1.0) * (-1.0 if cos(e.face) < 0.0 else 1.0) + 1.0) * 5.0), 0, 10)
-		var p := ["", 0, "plunge", mini(10, int(float(r["t"]) / g.GolemRide.STAB * 11.0))] if r["step"] == "stab" else ["", 0, "cling", f]
-		g.GolemRide._thief(g, r, p, seat(e) + Vector2(roundf(float(r["slip"]) * 15.0), 8.0))
+	var t: float = r["t"]
+	var heart := bare(e)
+	var face: float = e.face + PI if heart else e.face
+	var at := _spot(e, 6) if heart else deck(e, clampf(r["gait"], 0.0, 1.0))
+	match String(r["step"]):
+		"mount":
+			if t < CATCH:                    # присел, оттолкнулся, вытянулся в струну
+				var f := mini(5, int(t / CATCH * 5.99))
+				var k := clampf((t - 0.06) / (CATCH - 0.06), 0.0, 1.0)
+				var from: Vector2 = r["from"]
+				var goal := at + _under(g, face, "tailgrab", 6)
+				var foot := from.lerp(goal, k * k * (2.0 - k)) + Vector2(0, -26.0 * sin(PI * k))
+				e.job["foot"] = foot - (e.pos + Vector2(0, -float(e.job["z"])))
+				g._spr_rig(style, (goal - from).angle() if k < 0.55 else face, "tailgrab", f, foot.round())
+			else:                            # поймал: ноги уносит вперёд, назад, и он подтянулся
+				var f := mini(13, 6 + int((t - CATCH) / (HOP - CATCH) * 7.99))
+				g._spr_rig(style, face, "tailgrab", f, _glue(g, e, at + _under(g, face, "tailgrab", f), 40.0))
+		"run":
+			if float(r.get("hug", 0.0)) > 0.0:           # вираж: прижался всем телом
+				var u := float(r["hug"])
+				var f := int(u * 22.0) if u < 0.18 else 4 + int(u * 12.0) % 4
+				g._spr_rig(style, face, "tailhug", f, _glue(g, e, at + _under(g, face, "tailhug", f)))
+			elif r.get("phase", "lull") == "push" or r.get("phase", "lull") == "warn" and r.get("kin", "") == "wall":      # мотает: держится одной рукой
+				var tilt: float = clampf(float(r["slip"]) * 0.8 + float(r["lean"]), -1.0, 1.0) * (1.0 if Pix.Thief.facing(Vector2.from_angle(face))[1] else -1.0)
+				var f := clampi(roundi((tilt + 1.0) * 5.0), 0, 10)
+				g._spr_rig(style, face, "dangle", f, _glue(g, e, at + _under(g, face, "dangle", f)))
+			else:                            # перехватывает рука за рукой: сколько пролез, столько и перебрал
+				var f := int(float(r["gait"]) * 62.0) % 12
+				g._spr_rig(style, face, "tailclimb", f, _glue(g, e, at + _under(g, face, "tailclimb", 0, 6) + Vector2(0, 2.0 * sin(t * 5.0) if not r.get("busy", true) else 0.0)))
+		"haul":                              # подтянулся, закинул ногу, встал на спину
+			var k := clampf(t / HAUL, 0.0, 1.0)
+			var goal := (deck(e, 1.0) + _under(g, face, "tailtop", 0)).lerp(seat(e) + Vector2(0, 8), smoothstep(0.1, 0.8, k)) + Vector2(0, -16.0 * sin(PI * k))
+			g._spr_rig(style, face, "tailtop", mini(11, int(k * 11.99)), _glue(g, e, goal, 30.0))
+		_:
+			if heart:
+				g.deep.Foes.Knight.dangle(g, r, face, at, r["step"] == "stab")
+				return
+			var f: int = clampi(roundi((clampf(float(r["slip"]) * 1.2 + float(r["lean"]) * 0.35, -1.0, 1.0) * (-1.0 if cos(e.face) < 0.0 else 1.0) + 1.0) * 5.0), 0, 10)
+			var p := ["", 0, "plunge", mini(10, int(t / g.GolemRide.STAB * 11.0))] if r["step"] == "stab" else ["", 0, "cling", f]
+			g.GolemRide._thief(g, r, p, _glue(g, e, seat(e) + Vector2(roundf(float(r["slip"]) * 15.0), 8.0), 34.0))
 
 
 # на полу: куда ударит
@@ -1744,5 +1857,7 @@ static func lights(g, e, out: Array) -> void:
 		return
 	add.call(her + Vector2(0, -60), 380.0, 1.15, Color(1.0, 0.60, 0.66))
 	add.call(e.pos + Vector2(0, -10), 190.0, 0.5, Color(1.0, 0.45, 0.55))
+	if rides(g, e):                          # вор без факела: светит ему она сама
+		add.call(her + Vector2(0, -60) if not j.has("foot") else e.pos + Vector2(0, -float(j["z"]) - 40.0) + (j["foot"] as Vector2), 150.0, 1.0, Color(1.0, 0.78, 0.74))
 	for s in j["shades"]:
 		add.call((s["pos"] as Vector2) + Vector2(0, -60), 210.0, 0.7, Color(1.0, 0.36, 0.48))
