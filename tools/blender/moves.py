@@ -295,6 +295,36 @@ def smithy(p, name, f):
     return p
 
 
+# ---------- караван (karvon.gd) ----------
+# Вор ведёт верблюдов за повод (правая рука сзади) и несёт тюк на плече; сам тюк кладёт karvon.py отдельным слоем
+KARVON = {"lead": 12, "leadstand": 2, "porter": 12, "porterstand": 2, "hoist": 6}
+FRAMES.update(KARVON)
+EXTRA = EXTRA + tuple(KARVON)
+# тюк в каждом кадре подъёма: (вправо, вперёд, высота над полом, поворот); на плече он там же, где последний.
+# Голова у вора большая (полуширина около 11), поэтому тюк на плече стоит сбоку от неё
+HOIST_KEYS = [((0.0, 13.5, 20.0), 0.0), ((0.0, 12.0, 21.0), 0.0), ((3.0, 12.0, 27.0), .1), ((9.0, 10.0, 33.0), .35), ((13.2, 2.0, 39.0), .8), ((13.6, -6.0, 37.0), 1.0)]
+SHOULDER = (13.6, -6.0, 37.0)
+
+
+def karvon(p, name, f):
+    if name in ("lead", "leadstand"):
+        q = pose("stroll" if name == "lead" else "breathe", f if name == "lead" else f * 8)
+        q.update(hand_r=(11.0, -9.0 + (.6 * sin(2 * pi * f / 6) if name == "lead" else 0.0), -7.0), lean=.08 if name == "lead" else .04, twist=q["twist"] * .3, hips=q["hips"] * .5)
+        return q
+    if name in ("porter", "porterstand"):
+        q = pose("stroll" if name == "porter" else "breathe", f if name == "porter" else f * 8)
+        h = .5 * abs(sin(2 * pi * f / 12)) if name == "porter" else .25 * f
+        q.update(hand_r=(13.0, -1.0, 4.0 - h), lean=.12, roll=-.05, nod=.04, look=-.08, twist=q["twist"] * .2, hips=q["hips"] * .4, flow=q.get("flow", 0) * .5)
+        return q
+    # hoist: взял с подставки (или с верблюжьего бока) и вскинул на плечо
+    k = f / 5.0
+    p.update(lean=(.30, .34, .22, .10, .02, .12)[f], nod=(.12, .14, .08, 0.0, -.05, .04)[f], pz=(-4.0, -4.6, -3.0, -1.4, -.6, -1.0)[f], roll=(0, 0, 0, -.03, -.07, -.05)[f],
+             foot_r=(4.8, -2.0, 0, 0), foot_l=(-4.8, 3.6, 0, 0), sway=.4 * sin(pi * k), drift=.3 * sin(pi * k))
+    hands = [((6.8, 11.0, 19.0), (-6.8, 11.0, 19.0)), ((6.8, 11.5, 20.0), (-6.8, 11.5, 20.0)), ((9.0, 11.0, 26.0), (-4.0, 11.5, 25.0)), ((12.0, 9.0, 29.0), (3.0, 11.0, 31.0)), ((13.0, 3.0, 32.0), (4.0, 8.6, 33.0)), ((13.0, -1.0, 31.0), (-8.0, 3.0, 20.0))][f]
+    plant(p, *hands)
+    return p
+
+
 BACK, FLOOR = (3.0, -8.4, 22.0, 0.0), (11.5, 4.0, 5.2, 1.0)      # мешок на спине и на земле: вправо, вперёд, вверх от земли, осел ли
 
 def drama(p, name, f):
@@ -472,6 +502,7 @@ def pose(name, f):
         return p
     p = base(); n = FRAMES[name]; a = 2 * pi * f / n
     if name in SMITHY: return smithy(p, name, f)
+    if name in KARVON: return karvon(p, name, f)
     if name in DRAMA: return drama(p, name, f)
     if name in LEAPS: return leap(p, name, f)
     if name in ACTS: return act(p, name, f)

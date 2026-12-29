@@ -16,6 +16,7 @@ const Places := preload("res://places.gd")
 const Crew := preload("res://crew.gd")
 const Guests := preload("res://guests.gd")
 const Wares := preload("res://wares.gd")
+const Karvon := preload("res://karvon.gd")
 const DULL := 0.07                  # на столько падает спрос за каждую проданную вещь
 const MISS := 0.12                  # на столько за день по ней соскучатся
 const WISH := [0.55, 1.2]           # ниже и выше спрос не ходит
@@ -541,6 +542,9 @@ static func _day(g, lot: Dictionary, day: int) -> void:
 			note(g, lot, "первая лавка недели: на доске купцов твоё имя")
 		s["last_week"] = int(s["week"])
 		s["week"] = 0
+	var came: String = Karvon.bring(g, lot, day)
+	if came != "":
+		note(g, lot, came)
 	_wage(g, lot)
 	Crew.wages(g, lot)
 	# налог: эмир берёт с выручки; без Зулмат-бека трон пуст и брать некому

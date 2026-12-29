@@ -20,7 +20,8 @@ const Tray := preload("res://tray.gd")
 const Lamps := preload("res://lamps.gd")
 const Lavka := preload("res://lavka.gd")
 const Kuznya := preload("res://kuznya.gd")
-const QUESTS := {"weight": Weight, "belt": Belt, "shard": Shard, "water": Water, "bone": Bone, "wire": Wire, "barrack": Barrack, "rings": Rings, "moon": Moon, "tray": Tray, "lamps": Lamps, "remont": Lavka, "kuznya": Kuznya}      # задания внутри сценки: шаг play отдаёт вора игроку, пока задание не сделано
+const Karvon := preload("res://karvon.gd")
+const QUESTS := {"weight": Weight, "belt": Belt, "shard": Shard, "water": Water, "bone": Bone, "wire": Wire, "barrack": Barrack, "rings": Rings, "moon": Moon, "tray": Tray, "lamps": Lamps, "remont": Lavka, "kuznya": Kuznya, "karvon": Karvon}      # задания внутри сценки: шаг play отдаёт вора игроку, пока задание не сделано
 const NEAR := 2.0
 const CLOSE := 8.0 / 3.0
 const WIDE := 4.0 / 3.0
@@ -273,6 +274,52 @@ const PLAYS := {
 			["act", "ravshan", "breathe", 5.0],
 			["say", "hero", "Крюк? Это дело.", "glad"],
 			["say", "ravshan", "Приходи, как будешь готов.", "calm"],
+			["wait", 0.3], ["end"],
+		],
+	},
+	"karvon_hello": {
+		"cell": "caravan",
+		"cast": {
+			"sardor": ["merchant", Vector2(31.4, 26.4), PI / 2.0, "breathe", 5.0],
+			"hero": ["", Vector2(35.0, 28.2), PI, "breathe", 5.0],
+		},
+		"clear": Rect2(26.0, 22.0, 13.0, 9.0),
+		"bare": Rect2(29.0, 24.5, 8.0, 5.0),
+		"script": [
+			["cam", Vector2(32.4, 26.6), NEAR, 0.0], ["wait", 0.5],
+			["say", "sardor", "Эх… три верблюда, а вести некому.", "sad"],
+			["face", "sardor", 0.5], ["go", "hero", Vector2(33.0, 27.2), 62.0], ["until", "hero"], ["face", "hero", 3.6],
+			["act", "sardor", "point", 7.0, true], ["wait", 0.6],
+			["say", "sardor", "Эй, парень! Доведёшь мой караван от западной площади?", "calm"],
+			["act", "sardor", "breathe", 5.0],
+			["say", "hero", "А что в тюках?", "calm"],
+			["say", "sardor", "Специи. Дороже моей лавки. В переулках смотри в оба.", "calm"],
+			["say", "hero", "Доведу.", "glad"],
+			["say", "sardor", "Будешь готов, скажи.", "glad"],
+			["wait", 0.3], ["end"],
+		],
+	},
+	"karvon": {
+		"cell": "caravan",
+		"cast": {
+			"hero": ["", Vector2(16.2, 43.0), 0.0, "leadstand", 0.0],
+			"thief": ["bandit", Vector2(23.2, 42.2), PI / 2.0, "breathe", 5.0],
+			"sardor": ["merchant", Vector2(47.0, 19.4), PI, "breathe", 5.0],
+		},
+		"clear": Rect2(8.0, 17.0, 50.0, 36.0),
+		"props": {"stand": Karvon.STAND, "cover1": Vector2(46.9, 45.8), "cover2": Vector2(49.45, 46.0)},
+		"script": [
+			["hide", "thief"], ["cam", Vector2(14.0, 43.0), NEAR, 0.0], ["wait", 0.5],
+			["say", "hero", "Ну, пошли, длинношеие.", "glad"],
+			["play"],
+			["dark"], ["wait", 0.5],
+			["hide", "thief"], ["place", "hero", Vector2(45.6, 20.4), -0.5], ["act", "hero", "breathe", 5.0], ["place", "sardor", Vector2(46.8, 19.4), PI],
+			["cam", Vector2(43.6, 19.4), NEAR, 0.0], ["wait", 0.7],
+			["act", "sardor", "point", 7.0, true], ["wait", 0.5],
+			["say", "sardor", "Все три пришли. И тюк цел!", "glad"],
+			["act", "sardor", "breathe", 5.0],
+			["say", "sardor", "Буду возить в твою лавку редкий товар. Раз в три дня.", "calm"],
+			["say", "hero", "Договорились.", "glad"],
 			["wait", 0.3], ["end"],
 		],
 	},
@@ -840,9 +887,9 @@ const PLAYS := {
 }
 const ROPE := 102.0      # высота каната над мостовой Регистана
 # с ношей ходят особым шагом: [точек пути на кадр, чем стоит, на каком кадре замер]
-const LOAD := {"trudge": [31.0 / 24.0, "unload", 0], "lug": [33.0 / 24.0, "lug", 6], "yoke": [43.0 / 24.0, "yoke", 6], "balance": [5.5, "balance", 0], "tight": [5.5, "tight", 0], "tray": [38.0 / 24.0, "tray_hold", 0], "carry": [5.0, "breathe", 0]}
-const FACES := {"ravshan": "smith", "salim": "merchant", "buyer": "xaridor", "kara": "bandit", "ali": "ali", "abdulla": "changer", "old": "suvchi", "b1": "bandit", "bahrom": "bahrom", "g1": "guard", "n3": "guard", "star": "yulduzchi", "boy": "shogird", "emir": "emir", "nigora": "maid", "cook": "cook", "c1": "citizen2", "p1": "prikaz", "c2": "xaridor", "father": "father"}
-const NAMES := {"ravshan": "Равшан-уста", "salim": "Ходжа Салим", "buyer": "Покупательница", "kara": "Атаман Кара-Буран", "p1": "Приказчик", "c1": "Покупатель", "c2": "Покупательница", "ali": "Али", "abdulla": "Меняла Абдулла-бай", "hero": "Вор", "old": "Старый водонос", "b1": "Человек Кара-Бурана", "bahrom": "Канатоходец Бахром", "g1": "Стражник", "n3": "Стражник", "star": "Звездочёт", "boy": "Ученик", "emir": "Зулмат-бек", "nigora": "Нигора", "cook": "Повар", "father": "Отец"}
+const LOAD := {"trudge": [31.0 / 24.0, "unload", 0], "lug": [33.0 / 24.0, "lug", 6], "yoke": [43.0 / 24.0, "yoke", 6], "balance": [5.5, "balance", 0], "tight": [5.5, "tight", 0], "tray": [38.0 / 24.0, "tray_hold", 0], "carry": [5.0, "breathe", 0], "porter": [5.0, "porterstand", 0]}
+const FACES := {"ravshan": "smith", "salim": "merchant", "buyer": "xaridor", "kara": "bandit", "ali": "ali", "abdulla": "changer", "old": "suvchi", "b1": "bandit", "bahrom": "bahrom", "g1": "guard", "n3": "guard", "star": "yulduzchi", "boy": "shogird", "emir": "emir", "nigora": "maid", "cook": "cook", "c1": "citizen2", "p1": "prikaz", "c2": "xaridor", "father": "father", "sardor": "merchant"}
+const NAMES := {"ravshan": "Равшан-уста", "salim": "Ходжа Салим", "buyer": "Покупательница", "kara": "Атаман Кара-Буран", "p1": "Приказчик", "c1": "Покупатель", "c2": "Покупательница", "ali": "Али", "abdulla": "Меняла Абдулла-бай", "hero": "Вор", "old": "Старый водонос", "b1": "Человек Кара-Бурана", "bahrom": "Канатоходец Бахром", "g1": "Стражник", "n3": "Стражник", "star": "Звездочёт", "boy": "Ученик", "emir": "Зулмат-бек", "nigora": "Нигора", "cook": "Повар", "father": "Отец", "sardor": "Караванщик Сардор"}
 
 
 static func start(g, id: String) -> void:
@@ -858,6 +905,7 @@ static func start(g, id: String) -> void:
 	Lamps.off()
 	Lavka.reset()
 	Kuznya.reset()
+	Karvon.reset()
 	if id == "lamps":
 		Lamps.ready({"off": off})
 	if id == "moon":
@@ -1185,7 +1233,7 @@ static func camera(g) -> void:
 static func hidden(e) -> bool:
 	if e is Dictionary:
 		return false
-	return e.type != "merchant" or (on["clear"] as Rect2).has_point(e.pos) and e.style == "changer"
+	return e.type != "merchant" or (on["clear"] as Rect2).has_point(e.pos) and e.style == "changer" or on["id"] == "karvon" and (on["bare"] as Rect2).has_point(e.pos)
 
 
 # чего в сценке не видно: старый лаз посреди пола и подобное
@@ -1258,6 +1306,8 @@ static func draw(g, k: String) -> void:
 	if tray:
 		Tray.carry(g.world, m, foot, true, k == "hero")
 	g._spr_rig(style, m["face"], m["anim"], f % maxi(1, n), foot)
+	if Karvon.LAYER.has(m["anim"]):
+		Karvon.bale(g.world, m["anim"], m["face"], f % maxi(1, n), foot)
 	if tray:
 		Tray.carry(g.world, m, foot, false, k == "hero")
 	Pix.big = 1.0

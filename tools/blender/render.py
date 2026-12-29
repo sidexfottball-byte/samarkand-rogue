@@ -199,7 +199,7 @@ def film(name):
         # лицом к нам оружие держит та рука, что справа на экране: поза зеркальная, а удар берём встречный
         plain = sculpt(moves.pose(move, at_frame)); swap = mirror(*sculpt(moves.pose(OTHER.get(move, move), at_frame)))
         for row, (d, yaw) in enumerate(DIRS.items()):
-            (v, nn, c, ids, f), grip, face = swap if d in ("down", "se") else plain
+            (v, nn, c, ids, f), grip, face = swap if d in ("down", "se") and name not in moves.KARVON else plain      # тюк и повод всегда в правой: karvon.py
             R = turning(name, fr, d, yaw, n)
             cells[row, fr] = (face, R)
             v2, n2 = v @ R.T, nn @ R.T
