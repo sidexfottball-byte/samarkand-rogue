@@ -93,7 +93,7 @@ static func step_of(id: String) -> int:
 
 
 static func open(g, id: String) -> bool:
-	return not active(g) or step >= step_of(id)
+	return not active(g) or step >= step_of(id) or id == "village" and g.Tale.seen(g, "lavka")      # за тополями для своей лавки пускают
 
 
 # ---------- дела шага ----------

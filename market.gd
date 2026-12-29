@@ -46,6 +46,8 @@ static func shop(g) -> Dictionary:
 
 static func refuse(g) -> void:
 	var t := "%s. Лоток стоит от %d монет: ищи дверь с вывеской «Продаётся»." % [NEED, cheapest()]
+	if g.Lavka.locked(g):
+		t = "Своей лавки пока нет: добыча подождёт дома. Салим на Базаре про лавки всё знает."
 	if g.mode == "lair":
 		g._lair_say(t)
 	else:
@@ -75,7 +77,7 @@ static func home(g) -> void:
 		wait.append(Shop.from_bag(g, g.hero.bag.pop_front()))
 		n += 1
 	if n > 0 and shop(g).is_empty():
-		g.scribe_news = (g.scribe_news + " " if g.scribe_news != "" else "") + "Дома ждут продажи вещей: %d. Продать их можно только в своей лавке, лоток стоит от %d монет." % [wait.size(), cheapest()]
+		g.scribe_news = (g.scribe_news + " " if g.scribe_news != "" else "") + "Дома ждут продажи вещей: %d. Продать их можно только в своей лавке%s." % [wait.size(), "" if g.Lavka.locked(g) else ", лоток стоит от %d монет" % cheapest()]
 	flush(g)
 
 
@@ -94,7 +96,7 @@ static func flush(g) -> int:
 
 # накопил на лоток, а продавать негде: стрелка ведёт к ближайшей земле. Один раз за выход
 static func lead(g) -> void:
-	if led == g.town or g.town == null:
+	if led == g.town or g.town == null or g.Lavka.locked(g):
 		return
 	led = g.town
 	if wait.is_empty() or not Way.pin.is_empty() or not Y().own(g).is_empty() or Y().have(g, "coins") < cheapest():

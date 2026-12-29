@@ -341,7 +341,7 @@ func spot(g, id: String):
 # участок: вывеска на улице, а внутри стройка и хозяйство
 func _land(g, id: String):
 	if id == "lot":
-		if g.town == null or g.houses.on or not g.Yard.own(g).is_empty():
+		if g.town == null or g.houses.on or not g.Yard.own(g).is_empty() or g.Lavka.locked(g):
 			return null
 		for d in g.houses.near_map.get(g.houses._spot_key(g.hero.pos), []):
 			if d["kind"] == "mine" and d["at"].distance_to(g.hero.pos) < NEAR:

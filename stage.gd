@@ -18,7 +18,8 @@ const Rings := preload("res://rings.gd")
 const Moon := preload("res://moon.gd")
 const Tray := preload("res://tray.gd")
 const Lamps := preload("res://lamps.gd")
-const QUESTS := {"weight": Weight, "belt": Belt, "shard": Shard, "water": Water, "bone": Bone, "wire": Wire, "barrack": Barrack, "rings": Rings, "moon": Moon, "tray": Tray, "lamps": Lamps}      # задания внутри сценки: шаг play отдаёт вора игроку, пока задание не сделано
+const Lavka := preload("res://lavka.gd")
+const QUESTS := {"weight": Weight, "belt": Belt, "shard": Shard, "water": Water, "bone": Bone, "wire": Wire, "barrack": Barrack, "rings": Rings, "moon": Moon, "tray": Tray, "lamps": Lamps, "remont": Lavka}      # задания внутри сценки: шаг play отдаёт вора игроку, пока задание не сделано
 const NEAR := 2.0
 const CLOSE := 8.0 / 3.0
 const WIDE := 4.0 / 3.0
@@ -195,6 +196,62 @@ const PLAYS := {
 			["cam", Vector2(11.0, 4.9), NEAR, 1.0], ["wait", 1.0],
 			["say", "hero", "И ключ тоже я.", "sly"],
 			["wait", 0.3], ["end", Vector2(11.0, 5.2)],
+		],
+	},
+	"lavka": {
+		"door": true,
+		"cast": {
+			"hero": ["", Vector2(-0.2, 4.2), 0.0, "breathe", 5.0],
+			"salim": ["merchant", Vector2(2.1, 4.2), PI, "breathe", 5.0],
+		},
+		"clear": Rect2(-7.0, -1.0, 12.0, 6.0),
+		"props": {"ruin": Lavka.STALL},
+		"script": [
+			["cam", Vector2(0.7, 3.4), NEAR, 0.0], ["wait", 0.7],
+			["go", "salim", Vector2(1.2, 4.2), 62.0], ["until", "salim"], ["face", "salim", PI], ["wait", 0.3],
+			["say", "salim", "Видел, как ты Абдулла-бая на чистую воду вывел.", "glad"],
+			["say", "salim", "Есть у меня на примете лавка. Давно пустует.", "calm"],
+			["go", "salim", Vector2(-2.0, 4.15), 80.0], ["wait", 0.35], ["step", "hero", Vector2(-0.9, 4.35), 70.0], ["cam", Vector2(-2.6, 3.1), NEAR, 1.8], ["until", "salim"], ["until", "hero"],
+			["face", "salim", -2.4], ["face", "hero", -2.8], ["wait", 1.3],
+			["say", "salim", "Прилавок сгнил, навес порван. Починишь, и лавка твоя.", "calm"],
+			["face", "hero", -2.9],
+			["say", "hero", "А дерево где взять?", "calm"],
+			["face", "salim", 0.15],
+			["say", "salim", "Руби тополя в кишлаке у реки. Дерева нужно восемь.", "calm"],
+			["say", "hero", "Схожу.", "sly"],
+			["wait", 0.3], ["end"],
+		],
+	},
+	"remont": {
+		"door": true,
+		"cast": {
+			"hero": ["", Vector2(-2.0, 4.25), -2.5, "breathe", 5.0],
+			"salim": ["merchant", Vector2(-0.6, 4.1), PI, "breathe", 5.0],
+			"buyer": ["citizen_w", Vector2(1.9, 4.3), PI, "breathe", 5.0],
+		},
+		"clear": Rect2(-7.0, -1.0, 12.0, 6.0),
+		"props": {"stall": Lavka.STALL},
+		"script": [
+			["hide", "buyer"],
+			["cam", Vector2(-2.5, 3.2), NEAR, 0.0], ["wait", 0.8],
+			["say", "salim", "Дерево принёс? Теперь поработай руками.", "calm"],
+			["say", "hero", "Будет как новая.", "glad"],
+			["go", "salim", Vector2(0.9, 4.3), 70.0], ["wait", 0.6],
+			["play"],
+			["dark"], ["wait", 0.5],
+			["place", "hero", Vector2(-2.3, 3.55), 2.6], ["act", "hero", "breathe", 5.0], ["place", "salim", Vector2(-0.9, 4.0), PI], ["act", "salim", "breathe", 5.0],
+			["show", "buyer"], ["place", "buyer", Vector2(0.9, 4.35), PI], ["cam", Vector2(-2.4, 3.2), NEAR, 0.0], ["wait", 0.5],
+			["go", "buyer", Vector2(-3.55, 4.15), 62.0], ["until", "buyer"], ["face", "buyer", -1.57], ["face", "hero", 2.8], ["cam", Vector2(-3.0, 3.1), CLOSE, 1.2], ["wait", 0.5],
+			["say", "buyer", "Новая лавка? Почём пиала?", "calm"],
+			["say", "hero", "Двадцать монет. Целая, без трещин.", "sly"],
+			["say", "buyer", "Беру. Красивая.", "glad"],
+			["act", "hero", "lend", 9.0, true], ["wait", 0.6], ["set", "sold", 1.0, 0.0], ["cry", "buyer", "Дзынь!"], ["act", "hero", "breathe", 5.0], ["wait", 0.9],
+			["go", "buyer", Vector2(1.9, 4.35), 62.0], ["cam", Vector2(-2.2, 3.3), NEAR, 1.4], ["wait", 1.8],
+			["face", "salim", -2.8], ["face", "hero", 0.4],
+			["say", "salim", "Первая монета! Теперь это твоя лавка.", "glad"],
+			["say", "salim", "Прилавок внутри. Выкладывай товар и торгуй.", "calm"],
+			["say", "hero", "Своя лавка…", "glad"],
+			["wait", 0.4], ["end"],
 		],
 	},
 	"slums": {
@@ -735,13 +792,13 @@ const PLAYS := {
 const ROPE := 102.0      # высота каната над мостовой Регистана
 # с ношей ходят особым шагом: [точек пути на кадр, чем стоит, на каком кадре замер]
 const LOAD := {"trudge": [31.0 / 24.0, "unload", 0], "lug": [33.0 / 24.0, "lug", 6], "yoke": [43.0 / 24.0, "yoke", 6], "balance": [5.5, "balance", 0], "tight": [5.5, "tight", 0], "tray": [38.0 / 24.0, "tray_hold", 0]}
-const FACES := {"kara": "bandit", "ali": "ali", "abdulla": "changer", "old": "suvchi", "b1": "bandit", "bahrom": "bahrom", "g1": "guard", "n3": "guard", "star": "yulduzchi", "boy": "shogird", "emir": "emir", "nigora": "maid", "cook": "cook", "c1": "citizen2", "p1": "prikaz", "c2": "xaridor", "father": "father"}
-const NAMES := {"kara": "Атаман Кара-Буран", "p1": "Приказчик", "c1": "Покупатель", "c2": "Покупательница", "ali": "Али", "abdulla": "Меняла Абдулла-бай", "hero": "Вор", "old": "Старый водонос", "b1": "Человек Кара-Бурана", "bahrom": "Канатоходец Бахром", "g1": "Стражник", "n3": "Стражник", "star": "Звездочёт", "boy": "Ученик", "emir": "Зулмат-бек", "nigora": "Нигора", "cook": "Повар", "father": "Отец"}
+const FACES := {"salim": "merchant", "buyer": "xaridor", "kara": "bandit", "ali": "ali", "abdulla": "changer", "old": "suvchi", "b1": "bandit", "bahrom": "bahrom", "g1": "guard", "n3": "guard", "star": "yulduzchi", "boy": "shogird", "emir": "emir", "nigora": "maid", "cook": "cook", "c1": "citizen2", "p1": "prikaz", "c2": "xaridor", "father": "father"}
+const NAMES := {"salim": "Ходжа Салим", "buyer": "Покупательница", "kara": "Атаман Кара-Буран", "p1": "Приказчик", "c1": "Покупатель", "c2": "Покупательница", "ali": "Али", "abdulla": "Меняла Абдулла-бай", "hero": "Вор", "old": "Старый водонос", "b1": "Человек Кара-Бурана", "bahrom": "Канатоходец Бахром", "g1": "Стражник", "n3": "Стражник", "star": "Звездочёт", "boy": "Ученик", "emir": "Зулмат-бек", "nigora": "Нигора", "cook": "Повар", "father": "Отец"}
 
 
 static func start(g, id: String) -> void:
 	var play: Dictionary = PLAYS[id]
-	var off: Vector2 = Vector2(g.houses.plan.vault_at) if play.get("hall", false) else g.town.cell_off(play.get("cell", id)) if g.town != null and not play.get("lair", false) else Vector2.ZERO
+	var off: Vector2 = Vector2(g.houses.plan.vault_at) if play.get("hall", false) else Lavka.origin(g) if play.get("door", false) else g.town.cell_off(play.get("cell", id)) if g.town != null and not play.get("lair", false) else Vector2.ZERO
 	Bone.q = {}
 	Wire.q = {}
 	Barrack.q = {}
@@ -750,6 +807,7 @@ static func start(g, id: String) -> void:
 	Tray.q = {}
 	Lamps.q = {}
 	Lamps.off()
+	Lavka.reset()
 	if id == "lamps":
 		Lamps.ready({"off": off})
 	if id == "moon":
@@ -1103,6 +1161,9 @@ static func draw(g, k: String) -> void:
 	match k:
 		"table":
 			_table(g, (on["props"][k] + on["off"]) * TS)
+			return
+		"ruin":
+			Lavka.art(g, g.world, (on["props"][k] + on["off"]) * TS, [0.0, 0.0, 0.0], 0)
 			return
 		"yoke":
 			_yoke(g, (on["props"][k] + on["off"]) * TS)

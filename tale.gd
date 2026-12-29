@@ -9,6 +9,7 @@ const Bosses := preload("res://bosses.gd")
 const Road := preload("res://road.gd")
 const Talk := preload("res://talk.gd")
 const Places := preload("res://places.gd")
+const Lavka := preload("res://lavka.gd")
 const Pix := preload("res://pix.gd")
 const QUARTERS := ["bazaar", "slums", "registan", "observatory", "palace"]
 const YARD := Rect2(22.0, 16.6, 20.0, 11.4)      # двор дворца, плитки места
@@ -101,6 +102,12 @@ static func after(g) -> void:
 		"shard":
 			g._save()
 			Bosses.caught(g)
+		"lavka":
+			Lavka.shown(g)
+			g._save()
+		"remont":
+			Lavka.own(g)
+			g._save()
 		"nigora":
 			g.story["beast"] = true
 			_gate(g)
@@ -227,6 +234,10 @@ static func tick(g, dt: float) -> void:
 	var id: String = g.lvl.key
 	if id == "palace" and g.story.get("beast", false):
 		_gate(g)
+	Lavka.ruins(g)
+	if id == "bazaar" and Lavka.waiting(g):
+		_offer(g, dt, "lavka")
+		return
 	var what := _next(g, id)      # задание бросил на полпути: начнётся снова
 	if not id in QUARTERS or seen(g, what) or Bosses.beaten.has(id) or g.story.get("beast", false) or not Road.open(g, id):
 		return
@@ -241,6 +252,17 @@ static func tick(g, dt: float) -> void:
 		if what in ["barrack", "moon", "chamber"]:      # это уже внутри зала
 			_inside(g, id, what)
 			return
+		play(g, what, g.hero.pos)
+
+
+# вор на месте и ничем не занят: через пару секунд начинается сценка
+static func _offer(g, dt: float, what: String) -> void:
+	if _cell != what:
+		_cell = what
+		_t = 0.0
+	_t += dt
+	if _t > CALM and _quiet(g):
+		_cell = ""
 		play(g, what, g.hero.pos)
 
 

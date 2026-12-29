@@ -198,6 +198,8 @@ static func label(d: Dictionary, g) -> String:
 	var lot := lot_of(d["id"])
 	if not lot.is_empty():
 		return "Войти: своя лавка" if g == null or lot["own"] == g.net.yard.me() or shared else "Войти: лавка, хозяин %s" % (lot["own"] if lot["own"] != "" else g.net.friend_name)
+	if g != null and g.Lavka.locked(g):
+		return g.Lavka.label(g, d)
 	if g != null and own(g).is_empty() and ask(d["cell"]) > 0:
 		return "Место под лоток: %d монет" % Market.cost(d["cell"])
 	return "Лавка: %d монет" % cost(d["cell"]) if ask(d["cell"]) > 0 else "Лавка твоя за старое логово: войди и забери"
@@ -218,6 +220,8 @@ static func offer(g, d: Dictionary) -> bool:
 			g._say("Погоня! Не веди её к своему двору.", 3.0)
 			return true
 		return false
+	if g.Lavka.locked(g):
+		return g.Lavka.offer(g, d)
 	var name: String = g.DTEXT[d["cell"]]["name"] if g.DTEXT.has(d["cell"]) else ""
 	var opts := [{"t": "Забрать лавку за старое логово" if ask(d["cell"]) == 0 else "Купить лавку", "sub": "%d" % ask(d["cell"]), "act": func(): return _buy(g, d)}, {"t": "Уйти", "act": func(): return ""}]
 	if own(g).is_empty() and ask(d["cell"]) > 0:
@@ -302,6 +306,11 @@ static func _move(g, d: Dictionary, old: Dictionary) -> String:
 static func draw_door(g, c: CanvasItem, d: Dictionary, foot: Vector2) -> void:
 	var lot := lot_of(d["id"])
 	var at := foot + Vector2(0, -92)
+	if lot.is_empty() and g.Lavka.locked(g):
+		for k in 2:      # заколочено досками крест-накрест
+			c.draw_line(foot + Vector2(-24, -62 + k * 40), foot + Vector2(24, -22 - k * 40), Color("2a1420"), 9.0)
+			c.draw_line(foot + Vector2(-24, -62 + k * 40), foot + Vector2(24, -22 - k * 40), Color("8a5a34"), 5.0)
+		return
 	if lot.is_empty():
 		c.draw_rect(Rect2(at + Vector2(-42, -12), Vector2(84, 22)), Color("3a2418"))
 		c.draw_rect(Rect2(at + Vector2(-40, -10), Vector2(80, 18)), Color("d9b06a"))
