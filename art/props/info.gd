@@ -4,6 +4,8 @@ const ALL := {
 	"aivan": [130, 87, 1],
 	"anar": [86, 94, 32],
 	"anvil": [46, 42, 1],
+	"anvil_forge": [46, 28, 1],
+	"anvil_forge_bare": [46, 28, 1],
 	"arch2": [86, 103, 4],
 	"arch3": [118, 103, 4],
 	"atlas": [42, 18, 1],

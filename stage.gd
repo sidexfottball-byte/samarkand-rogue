@@ -283,7 +283,7 @@ const PLAYS := {
 			"hero": ["", Vector2(47.6, 22.9), PI, "breathe", 5.0],
 		},
 		"clear": Rect2(41.0, 19.0, 11.0, 7.0),
-		"props": {"bellows": Kuznya.BELLOWS, "bucket": Kuznya.BUCKET, "iron": Vector2(45.4, 22.5), "give": Vector2(45.4, 24.0)},
+		"props": {"bellows": Kuznya.BELLOWS, "bucket": Kuznya.BUCKET, "iron": Vector2(45.4, 22.5), "tool": Vector2(45.4, 23.9), "give": Vector2(45.4, 24.0)},
 		"script": [
 			["cam", Vector2(45.6, 22.2), NEAR, 0.0], ["wait", 0.6],
 			["act", "ravshan", "point", 7.0, true], ["wait", 0.5],
@@ -840,7 +840,7 @@ const PLAYS := {
 }
 const ROPE := 102.0      # высота каната над мостовой Регистана
 # с ношей ходят особым шагом: [точек пути на кадр, чем стоит, на каком кадре замер]
-const LOAD := {"trudge": [31.0 / 24.0, "unload", 0], "lug": [33.0 / 24.0, "lug", 6], "yoke": [43.0 / 24.0, "yoke", 6], "balance": [5.5, "balance", 0], "tight": [5.5, "tight", 0], "tray": [38.0 / 24.0, "tray_hold", 0]}
+const LOAD := {"trudge": [31.0 / 24.0, "unload", 0], "lug": [33.0 / 24.0, "lug", 6], "yoke": [43.0 / 24.0, "yoke", 6], "balance": [5.5, "balance", 0], "tight": [5.5, "tight", 0], "tray": [38.0 / 24.0, "tray_hold", 0], "carry": [5.0, "breathe", 0]}
 const FACES := {"ravshan": "smith", "salim": "merchant", "buyer": "xaridor", "kara": "bandit", "ali": "ali", "abdulla": "changer", "old": "suvchi", "b1": "bandit", "bahrom": "bahrom", "g1": "guard", "n3": "guard", "star": "yulduzchi", "boy": "shogird", "emir": "emir", "nigora": "maid", "cook": "cook", "c1": "citizen2", "p1": "prikaz", "c2": "xaridor", "father": "father"}
 const NAMES := {"ravshan": "Равшан-уста", "salim": "Ходжа Салим", "buyer": "Покупательница", "kara": "Атаман Кара-Буран", "p1": "Приказчик", "c1": "Покупатель", "c2": "Покупательница", "ali": "Али", "abdulla": "Меняла Абдулла-бай", "hero": "Вор", "old": "Старый водонос", "b1": "Человек Кара-Бурана", "bahrom": "Канатоходец Бахром", "g1": "Стражник", "n3": "Стражник", "star": "Звездочёт", "boy": "Ученик", "emir": "Зулмат-бек", "nigora": "Нигора", "cook": "Повар", "father": "Отец"}
 

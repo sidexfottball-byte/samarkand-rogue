@@ -249,6 +249,52 @@ EXTRA = HUSH + ("lug", "flinch", "quake", "sink", "gather", "helped", "offer", "
 # Сценки (stage.gd): Али с мешком плачет, меняла хохочет и гладит гирю, вор натягивает платок. Мешок и гирю рисует people.py по полям sack и weight.
 DRAMA = {"trudge": 24, "unload": 12, "weep": 24, "sniff": 24, "laugh": 20, "gloat": 24, "weigh": 24, "spy": 24, "gasp": 14, "hop": 14, "heft": 24, "veil": 12, "lug": 24, "flinch": 12, "quake": 24, "sink": 12, "gather": 24, "helped": 14, "offer": 14, "toss_up": 24, "lend": 14, "yoke": 24, "decant": 24, "topple": 14, "ankle": 24, "beg": 24, "halt": 14, "wail": 24, "scrape": 24, "aim_up": 14, "rip": 14, "banish": 14, "tray": 24, "tray_hold": 24, "toast": 24, "plead": 24, "bared": 14, "smirk": 24, "rise": 24, "cradled": 24, "lapse": 14, "cradle": 24, "mourn": 24, "note": 24, "crumple": 14}
 FRAMES.update(DRAMA)
+# ---------- кузница (kuznya.gd) ----------
+# Вор куёт: ладони стоят в мире (вправо, вперёд, высота над полом), чтобы молот попадал ровно в железо на наковальне,
+# а ручка мехов не убегала из рук. Молот и клещи в эти руки кладёт forge.py отдельным слоем.
+SMITHY = {"forge": 7, "pump": 6, "tongs": 4, "carry": 12, "nod": 8}
+FRAMES.update(SMITHY)
+EXTRA = EXTRA + tuple(SMITHY)
+# молот: 0 готов, 1-2 поднимает, 3 замах, 4 удар (касание), 5 отскок, 6 садится. (правая ладонь, наклон корпуса, поворот, вниз, вперёд, угол ручки от горизонта)
+FORGE_KEYS = [((5.0, 12.5, 21.0), .18, 0.0, -1.8, 0.0, 20), ((7.0, 10.5, 24.5), .10, -.08, -1.4, -.3, 55), ((9.6, 4.0, 32.0), .02, -.20, -1.0, -.8, 108), ((11.0, -4.0, 36.5), -.08, -.34, -.7, -1.2, 148),
+    ((4.6, 12.7, 17.7), .34, .20, -3.0, 1.6, 15), ((5.0, 12.5, 21.8), .26, .10, -2.4, 1.1, 34), ((5.0, 12.6, 20.0), .21, .02, -2.0, .5, 18)]
+HOLD_L = (-3.0, 9.5, 18.0)                  # левая держит клещи, железо не ездит
+# закалка: 0 над бадьёй, 1 опускает, 2 в воде, 3 поднял крюк: (правая ладонь, кончик клещей (вперёд, высота), наклон, вниз)
+TONGS_KEYS = [((4.0, 11.0, 20.0), (19.0, 15.0), .12, -1.2), ((4.0, 12.0, 16.0), (20.0, 10.0), .24, -2.6), ((4.0, 13.0, 13.0), (22.0, 6.0), .38, -4.2), ((5.0, 9.0, 27.0), (15.0, 29.0), -.04, -.9)]
+
+
+def plant(p, r, l):
+    """ладони в мире: (вправо, вперёд, высота над полом)"""
+    for side, (x, f, z) in (("hand_r", r), ("hand_l", l)):
+        p[side] = (x, f - p["fwd"], z - 27.0 - p["pz"])
+    p["plant"] = 1
+
+
+def smithy(p, name, f):
+    a = 2 * pi * f / 8
+    if name == "forge":
+        r, ln, tw, dz, fw, _ = FORGE_KEYS[f]
+        p.update(lean=ln, twist=tw, hips=tw * .2, pz=dz, fwd=fw, nod=.10 + (.08 if f == 4 else 0.0), foot_r=(4.4, -3.4, 0, 0), foot_l=(-4.4, 5.2, 0, 0), sway=.5 if f in (4, 5) else 0.0, drift=.9 if f == 4 else .2)
+        plant(p, r, HOLD_L)
+        if f in (1, 2, 3):
+            p["pull"] = 1          # замах: локоть уходит назад
+    elif name == "pump":                      # обе ладони на ручке мехов: 0 — ручка вверху, 5 — дожал
+        k = f / 5.0
+        p.update(lean=.08 + .32 * k, nod=.02 + .12 * k, pz=-1.0 - 3.6 * k, foot_r=(4.4, -3.0, 0, 0), foot_l=(-4.4, 4.0, 0, 0), sway=.3 * k, drift=.2 + .5 * k)
+        plant(p, (4.0, 11.0, 21.0 - 7.0 * k), (-3.4, 12.6, 20.2 - 7.0 * k))
+    elif name == "tongs":
+        r, tip, ln, dz = TONGS_KEYS[f]
+        p.update(lean=ln, pz=dz, nod=(.10, .18, .24, -.10)[f], foot_r=(4.4, -2.6, 0, 0), foot_l=(-4.4, 3.6, 0, 0), drift=.2)
+        plant(p, r, (-8.6, 2.0, 16.6 + dz))
+    elif name == "carry":                     # идёт с клещами: ноги обычные, правая рука с клещами впереди
+        q = pose("stride", f); q.update(hand_r=(6.4, 9.0, -4.6), lean=.12, twist=q["twist"] * .3, hips=q["hips"] * .5)
+        return q
+    else:                                     # nod: уста кивает на работу вора
+        k = max(0.0, sin(2 * pi * f / 8 * 2 - pi / 2) * .5 + .5) if f < 8 else 0.0
+        p.update(pz=-.7 - .3 * k, wave=a, nod=.34 * k, lean=.05 + .05 * k, hand_r=(8.0, 4.0, -9.0), hand_l=(-8.0, 4.0, -9.0))
+    return p
+
+
 BACK, FLOOR = (3.0, -8.4, 22.0, 0.0), (11.5, 4.0, 5.2, 1.0)      # мешок на спине и на земле: вправо, вперёд, вверх от земли, осел ли
 
 def drama(p, name, f):
@@ -425,6 +471,7 @@ def pose(name, f):
         p["hand_r"], p["hand_l"] = (near, far) if side > 0 else (far, near)
         return p
     p = base(); n = FRAMES[name]; a = 2 * pi * f / n
+    if name in SMITHY: return smithy(p, name, f)
     if name in DRAMA: return drama(p, name, f)
     if name in LEAPS: return leap(p, name, f)
     if name in ACTS: return act(p, name, f)

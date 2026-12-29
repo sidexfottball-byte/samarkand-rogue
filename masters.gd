@@ -7,6 +7,7 @@ const Strangers := preload("res://strangers.gd")
 const Works := preload("res://works.gd")
 const Talk := preload("res://talk.gd")
 const Stead := preload("res://stead.gd")
+const Kuznya := preload("res://kuznya.gd")
 const Pix := preload("res://pix.gd")
 const B := preload("res://blocks.gd")
 const LIST := {
@@ -51,7 +52,7 @@ static func _draw_forge(g, c: CanvasItem, at: Vector2) -> void:
 		var ph := fmod(g.time * 0.6 + k * 0.2, 1.0)
 		c.draw_rect(Rect2(at + Vector2(-34 + sin(ph * 8.0 + k) * 9.0, -40.0 - ph * 44.0), Vector2(3, 3)), Color(1.0, 0.7, 0.3, 1.0 - ph))
 	Pix.shadow(c, at + Vector2(30, 6), 26.0, 0.4)
-	Pix.spr(c, "anvil", at + Vector2(30, 8), 3)
+	Pix.spr(c, "anvil_forge_bare" if Kuznya.hammer_out(g) else "anvil_forge", at + Vector2(30, 8), 3)
 
 
 static func _live(g, e, dt: float) -> void:
