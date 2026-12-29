@@ -87,8 +87,13 @@ static func meet(g, e, name: String) -> void:
 		g.title_t = 0.0      # имя района уступает имени босса
 
 
+static var look: Array = []      # место, на которое смотрит камера, пока летает Нигора: [место, во сколько раз]
+
+
 # кого показать крупно: [место, во сколько раз] или пусто
 static func close(g) -> Array:
+	if not look.is_empty() and g.lvl.key == "deep":
+		return look
 	if Opt.v["zoom"] and g.hero != null and g.lvl.key == "deep":
 		var near: Array = g.deep.Foes.Ajdaha.close(g)
 		if near.is_empty():

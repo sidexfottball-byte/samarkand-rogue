@@ -5,7 +5,7 @@ from math import sin, cos, pi
 from moves import keys
 import body, moves, golem as brick, beasts, zulmat, depths
 import captive
-import ajdaha, knight, arena
+import ajdaha, knight, arena, demon
 from body import Mesh, rgb, unit, v3, rx, ry, rz, INK, GOLD, HEAD, HAIRS, TORSO, SASH, ARM_R, ARM_L, LEG_R, LEG_L
 from people import tone, HAT, BEARD, GEAR
 GLOW = 15                                                             # светится само: тени не ложатся
@@ -479,6 +479,7 @@ MOBS = {
     "buran": (beasts.buran, 1.42, 296, 196, 34, FIVE, beasts.BURAN),
     "captive": (captive.captive, 1.55, 380, 316, 88, FIVE, captive.CAPTIVE),
     "ajdaha": (ajdaha.ajdaha, 1.75, 284, 272, 72, FIVE, ajdaha.AJDAHA),
+    "demon": (demon.demon, 1.85, 416, 336, 34, FIVE, demon.DEMON),
     "arena": (arena.arena, 1.25, 120, 124, 18, ["down"], arena.ARENA),
     "knight": (knight.knight, 1.7, 264, 232, 44, FIVE, knight.KNIGHT),
     "ajseg": (ajdaha.trunk, 1.75, 76, 72, 20, [q * 22.5 for q in range(16)], ajdaha.TRUNK),
