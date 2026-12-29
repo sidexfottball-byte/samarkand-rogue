@@ -187,8 +187,8 @@ static func _star(im: Image, lvl, c: Vector2) -> void:
 			var u := (a + PI) / TAU * 48.0
 			return Color("a8324a") if absf(u - roundf(u)) < 0.07 else was.darkened(0.30)
 		if k < 0.94:
-			return was.lerp(Color("241428"), 0.46 + 0.16 * F.h(x / 6, y / 5, 942))
-		return was.darkened(0.12))
+			return was.lerp(Color("4a3550"), 0.40 + 0.16 * F.h(x / 6, y / 5, 942))
+		return was.darkened(0.04))
 	for k in 12:
 		var p := c + Vector2.from_angle(k * TAU / 12.0) * STAR * 0.94
 		var q := c + Vector2.from_angle((k + 5) * TAU / 12.0) * STAR * 0.94
@@ -212,7 +212,7 @@ static func furnish(g, id: String, b: Rect2i) -> void:
 	for x: float in [-11.0, -3.7, 3.7, 11.0]:
 		var sky: Dictionary = g._prop("lava", c.x + x, c.y, [], false, "deco")
 		sky["draw"] = func(_c, _q): pass
-		sky["glow"] = func(): return [sky["pos"], 400.0, 0.46 * (dim if id == "demon" else 1.0), air]
+		sky["glow"] = func(): return [sky["pos"], 400.0, (0.62 * dim if id == "demon" else 0.46), air]
 	match id:
 		"marid":
 			for x: float in [-17.4, -9.6, -3.4, 3.4, 9.6]:

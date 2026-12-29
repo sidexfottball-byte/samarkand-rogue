@@ -30,6 +30,8 @@ const CAST := 0.86
 const GUST := 0.84
 const CLUTCH := 1.35
 const BLINK := 0.42
+const PACK := 4                      # настоящая и три копии
+const RING := Vector2(276.0, 168.0)
 const WHIRL := 1.9
 const WHIRL_R := 124.0
 const LOSE := 1.2
@@ -47,7 +49,7 @@ const TAUT := {"dev": 1.35, "marid": 1.25, "knight": 1.15, "ajdaha": 1.3}
 const RED := Color("ff3d52")
 const PALE := Color("ffc2c8")
 const GOLD := Color("ffe08a")
-const DUSK := Color(0.20, 0.07, 0.17, 0.90)      # чем залиты тени и копии
+const DUSK := Color(0.50, 0.20, 0.42, 0.94)      # чем залиты тени и копии
 const SAY := {3: "Моё крыло! Воришка!", 2: "Крылья? Мне хватит и нитей!", 1: "Темнота моя. Ищи меня!"}
 
 
@@ -517,9 +519,9 @@ static func _puff(g, at: Vector2) -> void:
 static func _soar(g, e, dt: float) -> void:
 	var j: Dictionary = e.job
 	var home: Vector2 = j["home"]
-	var goal := home + Vector2(0, -150)
+	var goal := home + Vector2(0, -120)
 	j["to"] = goal
-	_height(e, 120.0, dt, 3.0)
+	_height(e, 86.0, dt, 3.0)
 	_turn(e, Vector2(0.0, 1.0), 6.0, dt)
 	e.pos = e.pos.lerp(goal, 1.0 - exp(-3.4 * dt))
 	e.moving = true
@@ -530,11 +532,12 @@ static func _soar(g, e, dt: float) -> void:
 
 static func _pull(F, g, e, dt: float, to: Vector2) -> void:
 	var j: Dictionary = e.job
-	_height(e, 120.0 + 7.0 * sin(e.t * 1.7), dt, 4.0)
+	_height(e, 86.0 + 7.0 * sin(e.t * 1.7), dt, 4.0)
 	_turn(e, Vector2(to.x * 0.4, 260.0), 3.0, dt)
 	e.pos = e.pos.lerp((j["to"] as Vector2) + Vector2(sin(e.t * 0.9) * 90.0, 0.0), 1.0 - exp(-2.0 * dt))
 	j["beat"] = float(j["beat"]) - dt
 	if j["shades"].is_empty() and j["sparks"].is_empty():
+		j["beat"] = minf(j["beat"], 0.7)
 		if int(j["round"]) >= ROUNDS.size():
 			sever(g, e)
 			return
@@ -656,7 +659,7 @@ static func _shade(g, e, s: Dictionary, dt: float) -> void:
 		"marid":                             # два кольца огня, между ними уходит в сторону
 			s["face"] = to.angle()
 			if s["st"] == "aim" and t < 0.55:
-				var v := to.normalized().orthogonal() * 150.0 + to.normalized() * clampf(to.length() - 190.0, -160.0, 160.0)
+				var v := to.normalized().orthogonal() * 150.0 + to.normalized() * clampf(to.length() - 240.0, -190.0, 190.0)
 				s["pos"] = g._slide(s["pos"], v * dt, 13.0)
 			elif s["st"] == "aim":
 				_shade_to(s, "act")
@@ -783,12 +786,13 @@ static func _snap(g, e, s: Dictionary, at: Vector2) -> void:
 static func _scatter(g, e) -> void:
 	var j: Dictionary = e.job
 	_clear_folk(g, e)
-	var c: Vector2 = g.hero.pos
-	var who := randi() % 5
+	var c: Vector2 = g.hero.pos.lerp(j["home"], 0.25)
+	var turn := randf() * TAU
+	var who := randi() % PACK
 	j["eye"] = c
-	for k in 5:
-		var a := TAU * k / 5.0 + randf() * 0.4
-		var f := {"a": a, "pos": c + Vector2.from_angle(a) * 230.0, "real": k == who, "st": "wait", "t": 0.0, "gone": false, "face": a + PI, "dir": Vector2.RIGHT, "hit": false, "z": 16.0}
+	for k in PACK:
+		var a := TAU * k / PACK + turn
+		var f := {"a": a, "pos": c + Vector2.from_angle(a) * RING, "real": k == who, "st": "wait", "t": 0.0, "gone": false, "face": a + PI, "dir": Vector2.RIGHT, "hit": false, "z": 16.0}
 		if not f["real"]:
 			f["prop"] = _stand(g, f["pos"], func(cv): _draw_copy(g, cv, e, f))
 		j["folk"].append(f)
@@ -829,8 +833,8 @@ static func _round(F, g, e, dt: float) -> void:
 		var to: Vector2 = h.pos - f["pos"]
 		match String(f["st"]):
 			"wait":
-				var goal: Vector2 = (j["eye"] as Vector2) + Vector2.from_angle(f["a"]) * Vector2(214.0, 150.0)
-				f["pos"] = g._slide(f["pos"], (goal - (f["pos"] as Vector2)).limit_length(1.0) * minf(330.0, goal.distance_to(f["pos"]) * 4.0) * dt, 13.0)
+				var goal: Vector2 = (j["eye"] as Vector2) + Vector2.from_angle(f["a"]) * RING
+				f["pos"] = g._slide(f["pos"], (goal - (f["pos"] as Vector2)).limit_length(1.0) * minf(430.0, goal.distance_to(f["pos"]) * 4.0) * dt, 13.0)
 				f["face"] = to.angle()
 				f["z"] = lerpf(f["z"], 16.0 + 6.0 * sin(e.t * 2.2 + float(f["a"])), 5.0 * dt)
 			"aim":
@@ -849,7 +853,6 @@ static func _round(F, g, e, dt: float) -> void:
 					f["hit"] = _sting_hero(g, f["pos"], 360.0)
 				if f["t"] > 0.42:
 					f["st"] = "wait"
-					f["a"] = (-(h.pos - (f["pos"] as Vector2))).angle()
 		if f["real"]:
 			e.pos = f["pos"]
 			e.face = f["face"]
@@ -1295,7 +1298,7 @@ static func pierce(g, r: Dictionary, e) -> void:
 		return
 	if int(r["need"]) < CUTS and e.hp > int(FLOOR[arms(e)]) + 1:
 		_wound(g, e, 10)
-		g._float("Режь ещё!", at + Vector2(-40, -110), Color("ffc46a"))
+		g._float("Режь ещё!", at + Vector2(-40, -70), Color("ffc46a"))
 		return
 	e.job.erase("rider")
 	sever(g, e)
@@ -1331,12 +1334,12 @@ static func close(g) -> Array:
 			continue
 		var up: float = e.job["z"]
 		match String(e.job["step"]):
-			"ridden": return [e.pos + Vector2(0, -110.0 - up), 1.34]
-			"tow": return [e.pos + Vector2(0, -70.0 - up), 1.16]
-			"fall": return [e.pos + Vector2(0, -110.0 - up), 1.3]
+			"ridden": return [e.pos + Vector2(0, -150.0 - up), 1.22]
+			"tow": return [e.pos + Vector2(0, -112.0 - up), 1.08]
+			"fall": return [e.pos + Vector2(0, -130.0 - up), 1.2]
 			"lose":
 				if e.job["t"] < LOSE - 0.25:
-					return [e.pos + Vector2(0, -100.0 - up), 1.28]
+					return [e.pos + Vector2(0, -130.0 - up), 1.15]
 	return []
 
 
@@ -1349,7 +1352,7 @@ static func eye(g, at: Vector2) -> Vector2:
 			if e.job["step"] == "round":
 				return at + Vector2(0, -40)
 			var her: Vector2 = e.pos + Vector2(0, -120.0 - float(e.job["z"]) * 0.6)
-			return at + (her - at).limit_length(520.0) * 0.40
+			return at + (her - at).limit_length(560.0) * (0.52 if arms(e) == 2 else 0.40)
 	return at
 
 
@@ -1440,7 +1443,7 @@ static func draw(g, e, at: Vector2, tint: Color) -> void:
 	var z: float = j["z"]
 	if step == "blink" and float(j["t"]) < BLINK * 0.7 or step == "melt":
 		return
-	Pix.shadow(c, e.pos + Vector2(0, -3), maxf(26.0, 58.0 - z * 0.22), 0.62 if step == "round" else 0.5)
+	Pix.shadow(c, e.pos + Vector2(0, -3), 62.0 if step == "round" else maxf(26.0, 58.0 - z * 0.22), 0.95 if step == "round" else 0.5)
 	var off: Vector2 = g.hero.pos - e.pos
 	var hid: bool = g.hero.ride == null and off.y < 2.0 and off.y > -170.0 and absf(off.x) < 70.0
 	j["glass"] = move_toward(float(j.get("glass", 0.0)), 1.0 if hid else 0.0, 0.08)
@@ -1448,7 +1451,7 @@ static func draw(g, e, at: Vector2, tint: Color) -> void:
 	if step == "fall" and float(j["t"]) > FALL * 0.7:
 		tint.a = clampf((FALL - float(j["t"])) / (FALL * 0.3), 0.0, 1.0)
 	if step == "round":                      # среди копий не выдать себя ничем, кроме тени
-		tint = Color(0.62, 0.42, 0.56, 1.0) if e.flash <= 0.0 else tint
+		tint = Color(0.96, 0.72, 0.90, tint.a) if e.flash <= 0.0 else tint
 	var p := pose(e)
 	var up: bool = rides(g, e) and j.has("rider")
 	var behind: bool = up and (sin(e.face) < -0.25 if bare(e) else sin(e.face) > 0.25)
@@ -1463,9 +1466,8 @@ static func _draw_copy(g, c: CanvasItem, e, f: Dictionary) -> void:
 	if f["gone"]:
 		return
 	var p := _copy_pose(e, f)
-	Mob.draw(c, "demon", p[0], p[1], (f["pos"] as Vector2) - Vector2(0, f["z"]), Vector2.from_angle(f["face"]), Color(0.62, 0.42, 0.56, 1.0), p[2])
-	if g.hero.dead:
-		return
+	var gap: Vector2 = g.hero.pos - f["pos"]
+	Mob.draw(c, "demon", p[0], p[1], (f["pos"] as Vector2) - Vector2(0, f["z"]), Vector2.from_angle(f["face"]), Color(0.96, 0.72, 0.90, 0.5 if gap.y < 2.0 and gap.y > -170.0 and absf(gap.x) < 70.0 else 1.0), p[2])
 
 
 static func _draw_shade(g, c: CanvasItem, e, s: Dictionary) -> void:
@@ -1476,7 +1478,10 @@ static func _draw_shade(g, c: CanvasItem, e, s: Dictionary) -> void:
 	var look_ := Vector2.from_angle(s["face"])
 	var col := DUSK
 	col.a *= clampf(t / 0.6, 0.0, 1.0) if s["st"] == "born" else 0.92 + 0.08 * sin(g.time * 13.0)
-	var hot := Color(1.0, 0.24, 0.36, 0.30 * col.a)
+	var gap: Vector2 = g.hero.pos - at                 # вор за тенью: она просвечивает
+	if gap.y < 4.0 and gap.y > -130.0 and absf(gap.x) < 60.0:
+		col.a *= 0.5
+	var hot := Color(3.0, 0.35, 0.6, 0.62 * col.a)
 	var acts: Array = []
 	var k := 1.0
 	match String(s["kin"]):
@@ -1734,9 +1739,10 @@ static func lights(g, e, out: Array) -> void:
 	if j["step"] == "round":                 # у всех пятерых свет один: выдаёт только тень на полу
 		for f in j["folk"]:
 			if not f["gone"]:
-				add.call((f["pos"] as Vector2) + Vector2(0, -50), 210.0, 0.95, Color(1.0, 0.42, 0.52))
+				add.call((f["pos"] as Vector2) + Vector2(0, -70), 250.0, 1.0, Color(1.0, 0.52, 0.60))
+				add.call((f["pos"] as Vector2) + Vector2(0, 4), 130.0, 0.85, Color(1.0, 0.48, 0.56))
 		return
-	add.call(her, 330.0, 1.0, Color(1.0, 0.60, 0.66))
+	add.call(her + Vector2(0, -60), 380.0, 1.15, Color(1.0, 0.60, 0.66))
 	add.call(e.pos + Vector2(0, -10), 190.0, 0.5, Color(1.0, 0.45, 0.55))
 	for s in j["shades"]:
 		add.call((s["pos"] as Vector2) + Vector2(0, -60), 210.0, 0.7, Color(1.0, 0.36, 0.48))

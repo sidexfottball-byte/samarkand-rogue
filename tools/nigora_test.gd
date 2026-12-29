@@ -127,7 +127,7 @@ static func run(g) -> String:
 			if e.job["step"] == "round" and e.job["t"] > 0.2:
 				break
 			tick.call(1)
-		ok.call("пятеро", e.job["folk"].size() == 5 and e.job["folk"].filter(func(f): return f["real"]).size() == 1, e.job["step"])
+		ok.call("четверо", e.job["folk"].size() == Ni.PACK and e.job["folk"].filter(func(f): return f["real"]).size() == 1, e.job["step"])
 		for f in e.job["folk"]:
 			if not f["real"] and not f["gone"]:
 				h.pos = f["pos"] + Vector2(20, 0)
