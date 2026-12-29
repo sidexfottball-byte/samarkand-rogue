@@ -55,6 +55,9 @@ static func _far(h, e) -> float:
 static func offer(g) -> Dictionary:
 	var e = near(g)
 	if e == null:
+		e = g.deep.Foes.Knight.step_on(g)
+		if e != null:
+			return {"type": "climb", "obj": e, "label": g.deep.Foes.Knight.label(e)}
 		e = g.deep.Foes.Ajdaha.step_on(g)
 		return {} if e == null else {"type": "climb", "obj": e, "label": "Запрыгнуть на змея"}
 	if e.job["loose"] and g.hero.pos.distance_to(e.job["brick"]["pos"]) < 90.0:
@@ -80,6 +83,9 @@ static func hop(g) -> bool:
 static func mount(g, e) -> void:
 	if e.job.has("chain"):
 		g.deep.Foes.Ajdaha.mount(g, e)
+		return
+	if e.job.has("knight"):
+		g.deep.Foes.Knight.mount(g, e)
 		return
 	var h = g.hero
 	var from: Vector2 = h.pos
@@ -137,6 +143,9 @@ static func think(g, e) -> void:
 static func tick(g, dt: float) -> void:
 	if g.hero.ride["golem"].job.has("chain"):
 		g.deep.Foes.Ajdaha.ride(g, dt)
+		return
+	if g.hero.ride["golem"].job.has("knight"):
+		g.deep.Foes.Knight.ride(g, dt)
 		return
 	var h = g.hero
 	var r: Dictionary = h.ride
@@ -218,6 +227,9 @@ static func _hold(g, r: Dictionary, e, dt: float) -> void:
 			if e.job.has("chain"):
 				g.deep.Foes.Ajdaha._jump(g, e)
 				return
+			if e.job.has("knight"):
+				g.deep.Foes.Knight._jump(g, e)
+				return
 			_free(e)
 			_off(g, way if way.length() > 0.1 else Vector2.DOWN, false)      # передумал
 		elif g.inp.get("left_click", false) or g.inp["attack"] and r["t"] > 0.35:
@@ -236,6 +248,9 @@ static func _hold(g, r: Dictionary, e, dt: float) -> void:
 static func _pierce(g, r: Dictionary, e) -> void:
 	if e.job.has("chain"):
 		g.deep.Foes.Ajdaha.pierce(g, r, e)
+		return
+	if e.job.has("knight"):
+		g.deep.Foes.Knight.pierce(g, r, e)
 		return
 	var w := blade(g)
 	var at := Vector2(e.pos.x, e.pos.y - 1.0)
@@ -476,6 +491,8 @@ static func _thrown(g, r: Dictionary, e) -> void:
 	var side := signf(r["slip"])
 	if e.job.has("chain"):
 		g.deep.Foes.Ajdaha.shrug(g, e)
+	elif e.job.has("knight"):
+		g.deep.Foes.Knight.shrug(g, e)
 	else:
 		_free(e)
 	_off(g, Vector2(side, 0.25), false)
@@ -499,7 +516,7 @@ static func shield(g, dmg: int, from: Vector2) -> void:
 	var h = g.hero
 	var r: Dictionary = h.ride
 	h.inv_t = 0.35
-	if r["golem"].job.has("chain"):
+	if r["golem"].job.has("chain") or r["golem"].job.has("knight"):
 		return
 	if r["step"] == "drive":
 		r["left"] -= 0.8 * dmg
@@ -566,6 +583,9 @@ static func crown(e, r: Dictionary) -> Vector2:
 	if e.job.has("chain"):
 		var Aj = load("res://ajdaha.gd")
 		return Aj.seat(e) if r["step"] in ["hold", "stab"] else (Aj.deck(e, r["gait"]) if r["step"] == "run" else e.job["spot"])
+	if e.job.has("knight"):
+		var Kn = load("res://knight.gd")
+		return Kn.seat(e) if r["step"] in ["hold", "stab"] else (Kn.deck(e, clampf(r["gait"], 0.0, 1.0)) if r["step"] == "run" else e.pos)
 	var p := pose(e, r)
 	var side: Array = Pix.Thief.facing(Vector2.from_angle(e.face))
 	var row: Array = Seats.AT[p[0] if Seats.AT.has(p[0]) else "buck"][side[0]]
@@ -646,6 +666,7 @@ static func draw_over(g, c: CanvasItem) -> void:
 		return
 	var h = g.hero
 	if not on(h):
+		g.deep.Foes.Knight.hint(g, c)
 		for e in g.enemies:
 			if e.job.get("kind", "") == "golem" and not e.dead and e.job["step"] == "stuck" and _far(h, e) < 260.0:
 				# бегущие вверх уголки от увязших кулаков к голове

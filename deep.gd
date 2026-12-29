@@ -251,7 +251,7 @@ func _furnish(g, r: Dictionary) -> void:
 	if r["kind"] == "halt":
 		Halt.furnish(g, r)
 		return
-	for x: float in [b.position.x + 0.9, b.end.x - 0.9]:
+	for x: float in [] if r["kind"] == "boss" and Strata.id_of(floor_n) != "dev" else [b.position.x + 0.9, b.end.x - 0.9]:
 		g._prop("lampstand", x, b.position.y + 1.1, [[Vector2(0, -4), 10.0]], true)
 	match r["kind"]:
 		"start":
@@ -273,11 +273,13 @@ func _furnish(g, r: Dictionary) -> void:
 				Golem.lay(g, c + Vector2(3.0, -0.9), floor_n, b)      # клад сторожит груда кирпича
 				Golem.Ride.niche(g, Vector2(c.x - 4.0, b.position.y + 0.3), floor_n)      # а за слабой стеной ещё один: стену возьмёт только сам голем
 		"boss":
-			for x: float in [-11.0, -4.0, 4.0, 11.0]:
-				_pillar(g, c + Vector2(x, -2.4))
-				_pillar(g, c + Vector2(x, 3.2))
-			if Strata.id_of(floor_n) == "dev":
-				# логово дэва: чем его обмануть
+			if Strata.id_of(floor_n) != "dev":
+				Strata.Arenas.furnish(g, Strata.id_of(floor_n), b)
+			else:
+				# логово дэва: колонны и чем его обмануть
+				for x: float in [-11.0, -4.0, 4.0, 11.0]:
+					_pillar(g, c + Vector2(x, -2.4))
+					_pillar(g, c + Vector2(x, 3.2))
 				for x: float in [-7.5, 7.5]:
 					Fool.trap(g, c.x + x, c.y + 0.6)
 				Fool.jug(g, b.position.x + 3.0, b.end.y - 1.2)

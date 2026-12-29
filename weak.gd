@@ -16,7 +16,7 @@ const LIST := {
 	"dev": "Дэв глуп: пусть врежется, уснёт от вина или упадёт в яму.",
 	"marid": "Марид устаёт и прячется в кувшин. Бей по кувшину.",
 	"ajdaha": "Чешую Аждахи клинок не берёт. Прыгай на спину и бей в загривок. Вспыхнет весь: отбивай комья.",
-	"knight": "Рыцарь закрыт щитом, а спина горит. Замани цепь в столб и забеги сзади. Бросил щит, бей хоть спереди.",
+	"knight": "Латы рыцаря не взять. Застряла сабля, беги по ней и режь руку. Щит отбивай. Застряла цепь, беги к шлему.",
 	"golem": "У голема на спине горячий кирпич.",
 	"bat": "Летучая мышь боится огня. Держи факел, она закружит дальше.",
 	"beetle": "Панцирь жука не взять. Укатится, стукнется и ляжет на спину, тогда бей. А молот переворачивает его сразу.",
@@ -57,9 +57,6 @@ static func kind(e) -> String:
 # своё ли железо у вора в руке
 static func iron(g) -> bool:
 	return not g._stolen_active() and not g._blade_active() and g.KITS[g.kit].has("forged")
-
-
-static func step_of(e) -> String: return String(e.job.get("step", "")) if e.job.has("knight") else ""
 
 
 # открыто ли слабое место прямо сейчас
@@ -124,8 +121,8 @@ static func hit(g, e, dmg: int, dir: Vector2) -> int:
 				return dmg * 2
 		"calf", "dev", "marid", "golem", "beetle", "ghoul", "spider", "ajina", "drummer", "mimic", "knight":
 			if open(g, e):
-				if step_of(e) == "tug":            # привязан к столбу: бей от души
-					dmg *= 2
+				if e.job.has("knight"):
+					return g.deep.Foes.Knight.soften(e, dmg)
 				found(g, e, false)             # прибавку к удару они считают сами
 		"jinn":
 			if e.job["step"] == "smoke":

@@ -1,5 +1,5 @@
 extends RefCounted
-# Четырёхрукий рыцарь: щит и спина, цепь на столбе, летающий щит, ярость. --scn --only=knight_test
+# Четырёхрукий рыцарь: латы, руки долой по одной, щит обратно, по цепи к шлему. --scn --only=knight_test
 const Foes := preload("res://deep_foes.gd")
 const Kn := preload("res://knight.gd")
 static func run(g) -> String:
@@ -20,7 +20,7 @@ static func run(g) -> String:
 	var box: Rect2i = D.rooms[-1]["box"]
 	var mid := (Vector2(box.position) + Vector2(box.size) * 0.5) * 48.0
 	var e = Foes.make(g, "knight", mid, 12)
-	ok.call("жизни", e.hp == 180 and e.job["boss"], e.hp)
+	ok.call("жизни", e.hp == 200 and e.job["boss"], e.hp)
 	g.enemies = [e]
 	D.rooms[-1]["foes"] = [e]
 	D.rooms[-1]["step"] = "fight"
@@ -33,109 +33,124 @@ static func run(g) -> String:
 			g.time += 1.0 / 60.0
 			g._update_play(1.0 / 60.0)
 	# все картинки на месте
-	for a in ["idle", "walk", "roar", "cutr", "cutl", "cross", "whirl", "throw", "tug", "tugcut", "bash", "mill", "disc", "walko", "cutro", "cutlo", "crosso", "fall", "bola", "plate"]:
+	for a in 4:
+		e.job["wide"] = 4 - a
+		for way in Kn.COMBOS[4 - a]:
+			for m: String in way:
+				if m in ["toss", "whirl", "spin"]:
+					continue
+				ok.call("картинка " + m, Kn.Mob.strip("knight", Kn.act(e, m)) != null, 4 - a)
+		for m in ["idle", "walk", "whirl", "throw", "tug"]:
+			ok.call("картинка " + m, Kn.Mob.strip("knight", Kn.act(e, m)) != null, 4 - a)
+	for a in ["roar", "bola", "plate", "armr", "arms", "fall_1", "lose_3", "lose_2", "lose_1", "buck", "buck_3", "buck_1", "disc_2", "spin_2", "spin_1", "jabr", "jabl_3"]:
 		ok.call("картинка " + a, Kn.Mob.strip("knight", a) != null)
-	# спереди щит, сзади нет
+	e.job["wide"] = 4
+	for v in g.props:
+		ok.call("столбов нет", v["name"] != "pillar" or not Rect2(box).has_point(v["pos"] / 48.0), v["pos"])
+	# латы держат отовсюду
 	e.face = 0.0
 	Kn._to(e, "rest")
-	h.pos = e.pos + Vector2(70, 0)
-	g._hurt_enemy(e, 5, Vector2.LEFT, 0.0)
-	ok.call("щит держит", e.hp == 180, e.hp)
-	h.pos = e.pos - Vector2(70, 0)
-	g._hurt_enemy(e, 5, Vector2.RIGHT, 0.0)
-	ok.call("спина открыта", e.hp < 180, e.hp)
-	# седьмой удар в спину: отпор
-	e.job["took"] = 0
-	for k in 7:
-		Kn.ward(g, e)
-	ok.call("отпор", e.job["step"] == "coil", e.job["step"])
-	# первая фаза: все приёмы
-	e.hp = 180
-	Kn._to(e, "walk")
-	var got := {}
-	for i in 3600:
-		g.enemies = [e]
-		h.pos = mid + Vector2(cos(i * 0.006) * 330.0, sin(i * 0.006) * 90.0 + 20.0)
-		if g._blocked(h.pos, 14.0):
-			h.pos = mid
-		tick.call(1)
-		e.hp = 180
-		got[e.job["step"]] = true
-	for s in ["cut", "cross", "whirl", "throw", "reel", "brace", "bash", "rest"]:
-		ok.call("приём " + s, got.has(s), got.keys())
-	ok.call("до половины щит в руке", not got.has("disc") and not got.has("mill") or got.has("coil"), got.keys())
-	# цепь в столб
-	var p = null
-	for q in g.props:
-		if q["name"] == "pillar" and q["pos"].distance_to(mid) < 700.0 and not g._blocked(q["pos"] + Vector2(-200, 0), 20.0):
-			p = q
-	ok.call("столбы есть", p != null)
-	if p != null:
-		var many: int = g.props.size()
-		e.pos = p["pos"] + Vector2(-180, 0)
-		h.pos = p["pos"] + Vector2(70, 0)
+	for s in [1, -1]:
+		h.pos = e.pos + Vector2(70 * s, 0)
+		g._hurt_enemy(e, 5, Vector2.LEFT * s, 0.0)
+	ok.call("латы держат", e.hp == 200, e.hp)
+	# каждая из четырёх сторон боя: свои приёмы
+	var want := {4: ["cutr", "cutl", "stabr", "chopr", "kick", "punch", "toss", "whirl", "throw"], 3: ["cutl", "stabl", "chopl", "kick", "punch", "toss", "whirl"],
+		2: ["punch", "fist", "kick", "head", "toss", "whirl", "spin"], 1: ["fist", "kick", "head", "whirl", "spin", "tug"]}
+	for n: int in [4, 3, 2, 1]:
+		e.job["wide"] = n
+		e.job["loose"] = false
+		e.job["bag"] = []
+		e.job["queue"] = []
+		e.pos = mid
+		Kn._to(e, "walk")
+		var got := {}
+		var flew := false
+		for i in 3000:
+			g.enemies = [e]
+			h.pos = e.pos + Vector2.from_angle(i * 0.006) * Vector2(150.0, 90.0)
+			if g._blocked(h.pos, 14.0):
+				h.pos = mid
+			tick.call(1)
+			e.hp = Kn.FLOOR[n] + 40
+			got[e.job["step"]] = true
+			if e.job["loose"]:
+				flew = true
+				ok.call("щит в зале", not g._blocked(e.job["to"], 4.0), e.job["to"])
+		for s in want[n]:
+			ok.call("приём %d %s" % [n, s], got.has(s), got.keys())
+		ok.call("щит летал %d" % n, flew == (n > 1))
+	# сабля в полу: взбежал, срезал три раза, рука упала
+	var climb := func(n: int, step: String) -> void:
+		Kn._to(e, "lose")
+		tick.call(50)
+		e.job["wide"] = n
+		e.job["loose"] = false
+		e.hp = Kn.FLOOR[n] + 40
+		e.pos = mid
 		e.face = 0.0
-		e.job["dir"] = Vector2.RIGHT
-		e.job["spot"] = e.pos + Vector2(40, 0)
-		Kn._to(e, "throw")
-		for i in 40:
+		h.pos = mid + Vector2(150, 30)
+		h.ride = null
+		e.job["spot"] = Kn.tip(e) if n > 2 else mid + Vector2(330, 10)
+		e.job["n"] = 0
+		Kn._to(e, step)
+		e.job["hit"] = true
+		e.job["fx"] = true
+		h.pos = (e.job["spot"] as Vector2) + Vector2(20, 30)
+		ok.call("зовёт наверх %d" % n, Kn.step_on(g) == e, [h.ride, h.carry, g.hero_drag, h.steal, h.roll_t, h.dead, e.job["step"], e.job.has("rider"), e.dead])
+		Kn.mount(g, e)
+		for i in 90:
 			tick.call(1)
-			if e.job["step"] == "tug":
+			if h.ride == null or h.ride["step"] == "hold":
 				break
-		ok.call("намоталась", e.job["step"] == "tug", e.job["step"])
-		var cuts := 0
-		for i in 200:
-			h.pos = e.pos + Vector2(-80, 0)
-			var was: bool = e.job["fx"]
+		ok.call("наверху %d" % n, h.ride != null and h.ride["step"] == "hold", h.ride)
+	for n: int in [4, 3]:
+		climb.call(n, "stuck")
+		for k in 3:
+			if h.ride != null:
+				Kn.pierce(g, h.ride, e)
+		ok.call("рука упала %d" % n, Kn.arms(e) == n - 1 and e.hp == Kn.FLOOR[n] and h.ride == null and e.job["limbs"].size() == 5 - n, [Kn.arms(e), e.hp, h.ride])
+		tick.call(90)
+	# щит вернули дважды: руки со щитом нет
+	for k in 2:
+		e.job["queue"] = []
+		Kn._to(e, "walk")
+		e.pos = mid
+		h.pos = mid + Vector2(260, 0)
+		Kn._send(g, e, h.pos - e.pos)
+		for i in 60:
+			h.pos = mid + Vector2(260, 0)
 			tick.call(1)
-			cuts += 1 if e.job["fx"] and not was else 0
-			if e.job["step"] != "tug":
+			if e.job["to"].distance_to(h.pos) < 80.0:
 				break
-			ok.call("спина открыта у столба", Kn.open(g, e), e.job["t"])
-		ok.call("рубит привязанный", cuts >= 2, cuts)
-		ok.call("столб сломан", g.props.size() == many - 1, [many, g.props.size()])
-	# половина жизни
-	e.hp = 85
-	Kn._to(e, "walk")
-	h.pos = e.pos + Vector2(200, 0)
-	tick.call(3)
-	ok.call("ярость", e.job["step"] == "rage", e.job["step"])
-	tick.call(110)
-	var kin: Array = D.rooms[-1]["foes"].map(func(x): return x.job.get("kind", x.type))
-	ok.call("подмога", kin.count("bones") == 2 and kin.count("shield") == 1, kin)
-	got = {}
-	var flew := 0
-	for i in 4200:
-		g.enemies = [e]
-		D.rooms[-1]["foes"] = [e]
-		h.pos = mid + Vector2(cos(i * 0.005) * 300.0, sin(i * 0.005) * 90.0 + 20.0)
-		if g._blocked(h.pos, 14.0):
-			h.pos = mid
-		tick.call(1)
-		e.hp = 85
-		got[e.job["step"]] = true
-		if e.job["loose"]:
-			flew += 1
-			ok.call("щит в зале", not g._blocked(e.job["to"], 4.0), e.job["to"])
-			ok.call("без щита открыт", Kn.open(g, e) or e.job["step"] in ["mill", "rage"], e.job["step"])
-	for s in ["cut", "cross", "whirl", "disc", "coil", "mill", "brace"]:
-		ok.call("вторая фаза " + s, got.has(s), got.keys())
-	ok.call("щит летал", flew > 100 and flew < 4000, flew)
-	e.hp = 40
-	Kn._to(e, "walk")
-	tick.call(2)
-	ok.call("голем", D.rooms[-1]["foes"].any(func(x): return x.job.get("kind", "") == "golem"))
-	g.enemies = [e]
-	D.rooms[-1]["foes"] = [e]
-	# конец
-	e.job["loose"] = true
-	e.hp = 1
-	Kn._to(e, "walk")
-	g._hurt_enemy(e, 9, Vector2.RIGHT, 0.0)
-	ok.call("падает", e.job["step"] == "fall" and not e.dead, e.job["step"])
-	tick.call(100)
-	ok.call("пал", e.dead)
-	for a in ["roar", "fall"]:
-		ok.call("вид", Kn.Mob.strip("knight", a) != null)
+		h.face = PI
+		Kn.bat(g)
+		ok.call("отбил", e.job["disc"].get("back", false), e.job["disc"])
+		for i in 120:
+			tick.call(1)
+			if not e.job["loose"]:
+				break
+	ok.call("щит долой", Kn.arms(e) == 1 and e.hp == 80, [Kn.arms(e), e.hp])
+	tick.call(90)
+	# цепь: по ней до щели, четыре удара, скинул; и так до конца
+	var trips := 0
+	e.hp = 80
+	while trips < 9 and e.job["step"] != "fall":
+		var hp: int = e.hp
+		climb.call(1, "tug")
+		e.hp = hp
+		trips += 1
+		for k in Kn.EYES:
+			if h.ride != null:
+				Kn.pierce(g, h.ride, e)
+		for i in 60:
+			if h.ride == null:
+				break
+			tick.call(1)
+		ok.call("скинул", h.ride == null)
+	ok.call("четыре или пять раз", trips >= 3 and trips <= 5, trips)
+	ok.call("пал", e.job["step"] == "fall", [e.job["step"], e.hp])
+	tick.call(150)
+	ok.call("рассыпался", e.dead or not e in g.enemies)
 	D.leave(g)
 	return "knight ok=%s bad=%s" % [bad.is_empty(), str(bad.slice(0, 8))]

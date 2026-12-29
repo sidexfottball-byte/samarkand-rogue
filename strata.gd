@@ -14,6 +14,7 @@ const Talk := preload("res://talk.gd")
 const Masters := preload("res://masters.gd")
 const Yard := preload("res://yard.gd")
 const Depths := preload("res://depths.gd")
+const Arenas := preload("res://arenas.gd")
 
 const ORDER := ["crypt", "kariz", "mine", "webs", "salt", "ember"]
 # who — кого здесь больше; new — кто главный на этом пласте и выйдет обязательно
@@ -34,9 +35,9 @@ const LIST := {
 		"pal": {"c": ["1e0a10", "6a2420", "c8683a", "ffdc9c"], "fog": "ff9a5b", "mist": [0.24, 0.24], "k": [0.80, 0.80], "mix": 0.0, "air": [1.62, 1.22, 1.02]}},
 	"marid": {"name": "Чертог марида", "look": "deep_marid", "who": ["spark", "bones", "ajina"], "new": "",
 		"pal": {"c": ["071426", "0f4a66", "3fa0b4", "d6f6f4"], "fog": "7ad0e8", "mist": [0.36, 0.36], "k": [0.82, 0.82], "mix": 0.0, "air": [1.16, 1.40, 1.44]}},
-	"ajdaha": {"name": "Гнездо Аждахи", "look": "deep_ember", "who": ["spider", "beetle"], "new": "",
+	"ajdaha": {"name": "Гнездо Аждахи", "look": "deep_nest", "who": ["spider", "beetle"], "new": "",
 		"pal": {"c": ["120a10", "4a2230", "c0602c", "ffdc8c"], "fog": "ff9040", "mist": [0.30, 0.30], "k": [0.80, 0.80], "mix": 0.0, "air": [1.60, 1.26, 1.04]}},
-	"knight": {"name": "Зал четырёхрукого", "look": "deep_dev", "who": ["bones", "shield", "golem"], "new": "",
+	"knight": {"name": "Зал четырёхрукого", "look": "deep_knight", "who": ["bones", "shield", "golem"], "new": "",
 		"pal": {"c": ["0c0e18", "2c3450", "8a7a86", "ffd9a0"], "fog": "c08a70", "mist": [0.26, 0.26], "k": [0.80, 0.80], "mix": 0.0, "air": [1.36, 1.26, 1.30]}},
 	"halt": {"name": "Привал: здесь безопасно", "look": "deep", "who": [], "new": "",
 		"pal": {"c": ["1c100e", "5e3a2a", "c89a5c", "fff0c8"], "fog": "ffcf90", "mist": [0.12, 0.12], "k": [0.72, 0.72], "mix": 0.0, "air": [1.62, 1.40, 1.16]}},
@@ -93,6 +94,8 @@ static func crowd(n: int, last: bool) -> Array:
 # что не вырублено: углы, выступы и столбы скалы посреди комнаты. Двери и путь к ним свободны
 static func rocks(n: int, r: Dictionary) -> Array:
 	var id := id_of(n)
+	if r["kind"] == "boss" and id != "dev":
+		return Arenas.rocks(id, r["box"])
 	if id in ["crypt", "kariz", "marid"] or not r["kind"] in ["fight", "end", "start", "loot", "boss"]:
 		return []
 	var b: Rect2i = r["box"]
@@ -129,10 +132,10 @@ static func streams(n: int, rooms: Array) -> Array:
 	if not id_of(n) in ["kariz", "marid"]:
 		return out
 	for r in rooms:
-		if not r["kind"] in ["fight", "end", "rune", "calm", "boss", "start"]:
+		if not r["kind"] in ["fight", "end", "rune", "calm", "start"]:
 			continue
 		var b: Rect2i = r["box"]
-		var y: int = b.position.y + b.size.y / 2 + (3 if r["kind"] != "boss" else 4)
+		var y: int = b.position.y + b.size.y / 2 + 3
 		if y < b.end.y - 1:
 			out.append([b.position.x, y, b.size.x, 1])
 	return out
@@ -148,6 +151,9 @@ static func paint(im: Image, lvl, id: String) -> void:
 				_tile(im, p, id, x, y)
 	for r in lvl.rooms:
 		var b := Rect2i(r[0], r[1], r[2], r[3])
+		if b.size.x > 30 and id != "dev":
+			Arenas.paint(im, lvl, id, b)
+			continue
 		match id:
 			"mine": _rails(im, lvl, b)
 			"ember": _cracks(im, lvl, b, Color("ff5a14"), Color("ffc050"), 5)
@@ -162,7 +168,7 @@ static func _tile(im: Image, p: Dictionary, id: String, x: int, y: int) -> void:
 		"mine", "dev": F.clay(im, p, x, y)
 		"marid": F.marble(im, p, x, y)
 		"kariz": F.bricks(im, p, x, y, F.tone(p["trim"], 0.0), 0)
-		"webs", "salt", "ember": _raw(im, p, x, y)
+		"webs", "salt", "ember", "ajdaha": _raw(im, p, x, y)
 		_: F.flagstones(im, p, x, y)
 
 
@@ -288,7 +294,7 @@ static func _graves(im: Image, lvl, b: Rect2i) -> void:
 
 # стена пещеры: не кладка с окнами, а порода; у рудника — крепь
 static func wall(im: Image, p: Dictionary, w: int, id: String, torch_xs: Array) -> void:
-	if id in ["crypt", "kariz", "marid", "halt"]:
+	if id in ["crypt", "kariz", "marid", "halt", "knight"]:
 		M.wall_face(im, p, w, torch_xs, "girih")
 		if id == "kariz":
 			for k in w / 90:
@@ -462,6 +468,8 @@ static func shape(g, r: Dictionary, n: int) -> bool:
 # мелочь по углам: чтобы пласт узнавался и в пустой комнате
 static func trim(g, r: Dictionary, n: int) -> void:
 	var b: Rect2i = r["box"]
+	if r["kind"] == "boss" and id_of(n) != "dev":
+		return
 	if id_of(n) == "ember":
 		# трещины в полу светят: те же места, что в _cracks
 		for k in 5:
@@ -816,7 +824,7 @@ static func below(n: int) -> String:
 	if id_of(n) == "ajdaha":
 		return "Ниже Аждаха, огненный змей. Чешую мечом не взять. Запрыгни ему на спину, когда проползает мимо, и бей в загривок."
 	if id_of(n) == "knight":
-		return "Ниже рыцарь о четырёх руках. Щит не пробить, а спина у него горит. Стань за столбом: кинет цепь, она и намотается."
+		return "Ниже рыцарь о четырёх руках. Латы не пробить. Жди, пока промажет и застрянет, и лезь прямо на него."
 	if id_of(n) == "marid":
 		return "Ниже марид. Три раза наколдует и лезет в кувшин отдыхать. Вот по кувшину и бей."
 	return "Ниже дэв. Сильный, да глупый: пусть врежется лбом или упадёт в яму. С такими и вино помогает."

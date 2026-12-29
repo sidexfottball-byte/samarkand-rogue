@@ -64,6 +64,20 @@ const PAL := {
 		"trim": Color("a8764a"), "carpet": Color("5a2630"), "carpet2": Color("7a3440"), "gold": Color("a8864a"),
 		"glow": Color(1.0, 0.62, 0.30), "niche": false,
 	},
+	"deep_knight": {
+		"name": "Подземелье", "void": Color("07070c"), "floor1": Color("5e6070"), "floor2": Color("545566"),
+		"grout": Color("32323f"), "hi": Color("868a9e"), "wall1": Color("4c4e60"), "wall2": Color("424456"),
+		"mortar": Color("262632"), "cornice": Color("6c6e84"), "band1": Color("6e2230"), "band2": Color("a08050"),
+		"trim": Color("9a8a68"), "carpet": Color("5a2630"), "carpet2": Color("7a3440"), "gold": Color("a8864a"),
+		"glow": Color(1.0, 0.62, 0.30), "niche": false,
+	},
+	"deep_nest": {
+		"name": "Подземелье", "void": Color("0a0608"), "floor1": Color("5c4442"), "floor2": Color("513a3a"),
+		"grout": Color("32201f"), "hi": Color("8a6a5c"), "wall1": Color("56403e"), "wall2": Color("443030"),
+		"mortar": Color("241616"), "cornice": Color("6e504a"), "band1": Color("6a3a28"), "band2": Color("9a7a50"),
+		"trim": Color("a8764a"), "carpet": Color("5a2630"), "carpet2": Color("7a3440"), "gold": Color("a8864a"),
+		"glow": Color(1.0, 0.56, 0.24), "niche": false,
+	},
 	"deep_marid": {
 		"name": "Подземелье", "void": Color("08070c"), "floor1": Color("6a7884"), "floor2": Color("5e6c78"),
 		"grout": Color("3a4650"), "hi": Color("9aaab4"), "wall1": Color("56666f"), "wall2": Color("4a5a66"),

@@ -1,47 +1,60 @@
 extends RefCounted
-# Четырёхрукий рыцарь, хозяин двенадцатого яруса, четвёртый слуга Нигоры (решение автора 29.12). Зовёт deep_foes.gd, картинки: tools/blender/knight.py.
-# Спереди щит: удары в него не проходят. Горит у него спина, туда и бить. Разворачивается он не сразу, вот за спину и надо успеть.
-#   сабли    серия с двух рук, один взмах обманный: сабля повисает и бьёт позже; последний удар двумя сразу, от него бежит огненная волна
-#   било     раскрутил цепь и бросил далеко. Попал в столб — цепь намоталась: пару секунд он не может повернуться, но саблей машет
-#   напор    бежит за щитом
-#   отпор    седьмой удар в спину подряд не терпит: крутанулся всеми руками и отскочил
-# С половины жизни зовёт скелетов и щитоносца (потом голема), бросает щит, как блюдце: пока щит летает, рыцарь открыт со всех сторон.
-# И крутится по залу с четырьмя руками в стороны.
+# Четырёхрукий рыцарь, хозяин двенадцатого яруса, четвёртый слуга Нигоры. Переделан по слову автора 29.12. Зовёт deep_foes.gd, картинки: tools/blender/knight.py.
+# Один на один: ни огня, ни подмоги, ни столбов. Дерётся быстро, связками: сабли, выпад, щит, нога, кулак, шлем.
+# Латы удар не берут. Ранить его можно, только пока он увяз, и каждая рука отдельная задача:
+#   4 руки, 3 руки   рубанул сверху и промазал — сабля застряла в полу. E: взбежать по клинку на плечо и перерезать ремни (ЛКМ три раза). Рука падает.
+#   2 руки           щит летает бумерангом. Отбил его вовремя два раза — щит срезает руку хозяину.
+#   1 рука           цепь. Попала — тянет вора под удар. Промахнулась — застряла где угодно. E: пробежать по цепи до шлема и бить в щель для глаз.
+# Пока он дёргает застрявшее, можно и просто бить: жизнь убывает, но рука держится до конца своей доли.
 const Mob := preload("res://mob3d.gd")
 const Pix := preload("res://pix.gd")
-const Blaze := preload("res://blaze.gd")
 const Spots := preload("res://knight_spots.gd")
 const NAME := "Четырёхрукий рыцарь"
-const FRONT := 1.75                  # настолько в стороны закрывает щит
-const CUT := 0.52                    # замах саблей
-const REACH := 158.0
-const HALF := 1.05
-const HANG := 0.42                   # сколько висит обманная сабля
-const SLAM := 0.78                   # замах двумя саблями
-const SPIN := 0.95                   # раскручивает било
-const FLY := 1180.0
-const LONG := 640.0
-const TUG := 2.7
-const BRACE := 0.6
-const RUSH := 0.72
-const COIL := 0.55
-const MILL := 2.7
-const MILL_R := 122.0
-const DISC := 540.0
-const RAGE := 1.7
+const FULL := 200
+const FLOOR := {4: 160, 3: 120, 2: 80, 1: 0}      # ниже этого жизнь не опустится, пока цела рука
+# замах, сколько бьёт, выход; докуда, полуугол, рывок вперёд, отброс
+const MOVES := {
+	"cutr": [0.33, 0.10, 0.20, 152.0, 1.0, 330.0, 240.0], "cutl": [0.33, 0.10, 0.20, 152.0, 1.0, 330.0, 240.0],
+	"stabr": [0.40, 0.16, 0.24, 176.0, 0.34, 560.0, 380.0], "stabl": [0.40, 0.16, 0.24, 176.0, 0.34, 560.0, 380.0],
+	"chopr": [0.52, 0.10, 0.0, 150.0, 0.42, 260.0, 300.0], "chopl": [0.52, 0.10, 0.0, 150.0, 0.42, 260.0, 300.0],
+	"punch": [0.32, 0.10, 0.20, 112.0, 0.8, 380.0, 560.0], "kick": [0.30, 0.10, 0.24, 118.0, 0.55, 300.0, 700.0],
+	"fist": [0.28, 0.10, 0.18, 118.0, 0.65, 400.0, 380.0], "head": [0.42, 0.12, 0.30, 116.0, 0.7, 470.0, 620.0]}
+const COMBOS := {
+	4: [["cutr", "cutl", "kick"], ["cutl", "cutr", "chopr"], ["stabr", "punch"], ["toss"], ["kick", "stabr", "chopr"], ["whirl"], ["punch", "cutl", "chopr"]],
+	3: [["cutl", "punch", "kick"], ["punch", "cutl", "chopl"], ["stabl", "kick"], ["toss"], ["kick", "chopl"], ["whirl"], ["stabl", "punch", "chopl"]],
+	2: [["toss"], ["punch", "fist", "kick"], ["kick", "head"], ["toss"], ["whirl"], ["fist", "punch", "head"], ["spin"]],
+	1: [["fist", "kick", "head"], ["whirl"], ["kick", "fist"], ["spin"], ["whirl"], ["head", "fist"]]}
+const STUCK := 3.0                   # столько вытаскивает саблю
+const JAB := 0.95                    # и всё это время бьёт щитом
+const RIP := 0.32
+const TOSS := 0.74
+const SPIN := 0.72                   # раскручивает било
+const FLY := 1250.0
+const LONG := 600.0
+const TUG := {4: 1.7, 3: 1.7, 2: 1.9, 1: 3.6}
+const MILL := 1.5
+const MILL_R := 126.0
+const DISC := 650.0
+const LOSE := 1.15
 const FALL := 1.35
-const PATIENT := 7
-const ORDER := ["cut", "whirl", "cross", "cut", "brace"]
-const WILD := ["cut", "disc", "whirl", "coil", "cross", "brace"]
-const EMBER := Color("ffb84a")
+const GRAB := 104.0
+const HOP := 0.26
+const CUTS := 3                      # столько раз резать ремни
+const EYES := 4                      # столько ударов в щель за один раз
+const TIME := 6.5
+const GOLD := Color("ffe08a")
+const SAY := {3: "Руку? У меня их ещё три!", 2: "Щита хватит и на тебя!", 1: "Одной хватит… с цепью!"}
 
 
 static func warm() -> void:
 	Mob.warm("knight")
 
 
+# wide — сколько рук цело (имя общее с сетью); spot — где застрял клинок или било; to — где щит в полёте
 static func setup(e) -> void:
-	e.job.merge({"knight": true, "loose": false, "left": 0, "fake": 0, "turn": 1.0, "bag": [], "took": 0, "more": false, "fx": false, "n": 0, "spot": e.pos, "to": e.pos, "disc": {}}, true)
+	e.job.merge({"knight": true, "wide": 4, "loose": false, "bag": [], "queue": [], "fx": false, "n": 0, "spot": e.pos, "to": e.pos, "disc": {}, "limbs": [], "dent": 0, "lean": 0.0, "stop": 0.0}, true)
+	e.hp = FULL
+	e.job["full"] = FULL
 
 
 static func _to(e, step: String) -> void:
@@ -51,26 +64,21 @@ static func _to(e, step: String) -> void:
 	e.job["fx"] = false
 
 
-static func rage(e) -> bool: return e.job["called"]
-static func wind(e) -> float: return CUT * (0.82 if rage(e) else 1.0)
-static func slam(e) -> float: return SLAM * (0.85 if rage(e) else 1.0)
+static func arms(e) -> int: return int(e.job["wide"])
+static func fast(e) -> float: return 1.0 - 0.05 * (4 - arms(e))      # чем меньше рук, тем злее
+static func rides(g, e) -> bool: return g.hero.ride != null and g.hero.ride.get("golem") == e
 
 
-# сзади ли вор
-static func behind(e, at: Vector2) -> bool:
-	return absf(angle_difference(e.face, (at - e.pos).angle())) > FRONT
-
-
-# можно ли его сейчас ранить
-static func open(g, e) -> bool:
-	if e.job["step"] in ["mill", "rage", "fall"]:
-		return false
-	return e.job["loose"] or behind(e, g.hero.pos)
+# увяз: в эти секунды его можно ранить
+static func open(_g, e) -> bool:
+	return e.job["step"] in ["stuck", "tug"]
 
 
 static func think(F, g, e, dt: float) -> void:
 	var j: Dictionary = e.job
 	var h = g.hero
+	for l in j["limbs"]:
+		l["t"] += dt
 	F._watch(g, j, dt)
 	if j["step"] == "fall":
 		if j["t"] > FALL:
@@ -78,327 +86,320 @@ static func think(F, g, e, dt: float) -> void:
 			F.crumble(g, e)
 		return
 	_fly(g, e, dt)
+	if j.has("rider"):
+		if rides(g, e) and not h.dead:
+			if j["step"] == "ridden":
+				_buck(g, e, dt)
+			else:
+				j["t"] = minf(j["t"], 0.3)       # вор ещё бежит по клинку или цепи: рыцарь не успел опомниться
+			return
+		j.erase("rider")
+		_to(e, "walk")
 	if h.dead:
 		return
 	var to: Vector2 = h.pos - e.pos
-	var mad := rage(e)
 	var turn := func(rate: float) -> void:
 		e.face = rotate_toward(e.face, to.angle(), rate * dt)
-	if not mad and e.hp * 2 < int(j["full"]) and j["step"] in ["walk", "rest", "cut"]:
-		_roar(g, e)
-	match j["step"]:
-		"rage":
-			turn.call(3.0)
-			if not j["fx"] and j["t"] > RAGE * 0.55:
-				j["fx"] = true
-				_crowd(F, g, e, ["bones", "bones", "shield"])
-			if j["t"] > RAGE:
-				_to(e, "walk")
-		"walk", "rest":
-			turn.call((3.1 if mad else 2.5) if j["step"] == "walk" else 1.15)
-			if mad and not j["more"] and e.hp * 4 < int(j["full"]):
-				j["more"] = true
-				_crowd(F, g, e, ["golem"])
-			if to.length() > 86.0:
-				F._walk(g, e, to.normalized() * ((150.0 if mad else 118.0) if j["step"] == "walk" else 46.0), dt, true)
-			if j["step"] == "rest":
-				if j["t"] > (0.85 if mad else 1.15):
-					_to(e, "walk")
-			elif j["t"] > (0.3 if mad else 0.5):
+	var step: String = j["step"]
+	if MOVES.has(step):
+		_move(F, g, e, dt, to)
+		return
+	match step:
+		"walk":
+			turn.call(7.0)
+			if to.length() > 96.0:
+				F._walk(g, e, to.normalized() * (168.0 + 14.0 * (4 - arms(e))), dt, true)
+			if j["t"] > (0.34 if to.length() < 220.0 else 0.6) * fast(e):
 				_pick(g, e, to)
-		"cut":
-			var w := wind(e)
-			if j["t"] < w * 0.7:
-				turn.call(4.2)
-				if to.length() > 92.0:
-					e.pos = g._slide(e.pos, Vector2.from_angle(e.face) * 235.0 * dt, 13.0)
-			if int(j["fake"]) > 0 and int(j["left"]) == int(j["fake"]) and j["t"] > w * 0.62:      # обманка: сабля висит и ведёт вора
-				j["held"] = float(j.get("held", 0.0)) + dt
-				j["t"] = w * 0.62
-				if j["held"] > HANG:
-					j["held"] = 0.0
-					j["fake"] = 0
-			if j["t"] > w and not j["fx"]:
+		"stuck":
+			_stuck(F, g, e, to)
+		"rip":
+			if j["t"] > RIP:
+				_next(e)
+		"toss":
+			turn.call(6.0 if j["t"] < TOSS * 0.7 else 1.0)
+			if j["t"] > TOSS * (0.6 if arms(e) > 2 else 0.5) and not j["fx"]:
 				j["fx"] = true
-				swish(g, e)
-				_own(g, e, REACH, HALF)
-			if j["t"] > w and j["t"] < w + 0.12:
-				_cone(F, g, e, to, REACH, HALF)
-			if j["t"] > w + 0.2:
-				j["left"] = int(j["left"]) - 1
-				j["turn"] = -float(j["turn"])
-				if int(j["left"]) > 0:
-					_to(e, "cut")
-				elif to.length() < 330.0 and not behind(e, h.pos):
-					_to(e, "cross")
-				else:
-					_to(e, "rest")
-		"cross":
-			var w := slam(e)
-			if j["t"] < w * 0.6:
-				turn.call(3.4)
-			if j["t"] > w and not j["fx"]:
-				j["fx"] = true
-				wave(g, e)
-				var at: Vector2 = e.pos + Vector2.from_angle(e.face) * 74.0
-				if at.distance_to(h.pos) < 92.0:
-					F._bite(g, e, e.pos)
-			if j["t"] > w + 0.55:
-				_to(e, "rest")
+				_send(g, e, to)
+			if j["t"] > TOSS:
+				_next(e)
 		"whirl":
-			if j["t"] < SPIN * 0.74:
-				turn.call(5.0)
+			if j["t"] < SPIN * 0.72:
+				turn.call(8.0)
 				j["dir"] = Vector2.from_angle(e.face)
-				_away(g, e, to, 210.0, dt)
-			if fmod(j["t"], 0.24) < dt:
+				if to.length() < 230.0:
+					e.pos = g._slide(e.pos, -to.normalized() * 230.0 * dt, 13.0)
+			if fmod(j["t"], 0.2) < dt:
 				g._sfx("whip", e.pos, -6.0)
 			if j["t"] > SPIN:
 				_to(e, "throw")
 				j["spot"] = e.pos + (j["dir"] as Vector2) * 46.0
+				g._sfx("whip", e.pos, 3.0)
 				g._sfx("chain", e.pos, 2.0)
-				g._sfx("whip", e.pos, 2.0)
 		"throw":
 			_ball(F, g, e, dt)
-		"reel":
-			j["spot"] = (j["spot"] as Vector2).move_toward(e.pos + Vector2.from_angle(e.face) * 30.0, FLY * 1.1 * dt)
-			if (j["spot"] as Vector2).distance_to(e.pos) < 48.0 or j["t"] > 1.2:
-				_to(e, "rest" if not j.get("ripped", false) else "walk")
-				j["ripped"] = false
+		"yank":
+			_yank(g, e, dt, to)
 		"tug":
-			turn.call(0.22)
-			_tug(F, g, e, to)
-		"brace":
-			if j["t"] < BRACE * 0.7:
-				turn.call(5.0)
-				j["dir"] = Vector2.from_angle(e.face)
-				_away(g, e, to, 240.0, dt)
-			if j["t"] > BRACE:
-				_to(e, "bash")
-				g._sfx("roll", e.pos, 3.0)
-				g.fx.smear.trail(g, e, "dev_rush", 250.0, j["dir"], RUSH, 50.0)
-		"bash":
-			var was: Vector2 = e.pos
-			var way := 690.0 * dt
-			e.pos = g._slide(e.pos, (j["dir"] as Vector2) * way, 13.0)
-			e.moving = true
-			if fmod(j["t"], 0.09) < dt:
-				g.fx.stomp(g, e.pos, j["dir"], true)
-			if to.length() < 62.0 and not behind(e, h.pos):
-				F._bite(g, e, e.pos)
-			if fmod(j["t"], 0.2) < dt:
-				_own(g, e, 66.0, PI)
-			if j["t"] > RUSH or (e.pos - was).length() < way * 0.35:
-				_to(e, "rest")
-		"coil":
-			turn.call(1.0)
-			if j["t"] > float(j.get("coil", COIL)):
-				_to(e, "mill")
-				g._sfx("sw_heavy", e.pos, 3.0)
-		"mill":
-			var long: float = j["long"]
-			if long < 1.0:
-				_away(g, e, to, 440.0, dt)
+			if fmod(j["t"], 0.42) < dt:
+				g._sfx("chain", e.pos, -3.0)
+				g.fx.stones(j["spot"], 2, g.fx.ground(g, j["spot"]), 0.5, Vector2.ZERO, 3.0)
+			if arms(e) > 1 or j["t"] < 0.3 or to.length() > 104.0 or absf(angle_difference(e.face, to.angle())) > 0.8:
+				j["stop"] = 0.0
 			else:
-				F._walk(g, e, to.normalized() * 168.0, dt, true)
-			e.face = wrapf(e.face + 13.0 * dt, -PI, PI)
-			_sparks(g, e, dt)
-			if fmod(j["t"], 0.24) < dt:
-				g._sfx("sw_blade", e.pos, -2.0)
-			if fmod(j["t"], 0.7) < dt:
-				j["hit"] = false
-				_own(g, e, MILL_R, PI)
-			if to.length() < MILL_R:
+				j["stop"] = float(j["stop"]) + dt           # стал прямо перед ним: получит ногой, цепь ноге не мешает
+				if j["stop"] > 0.7:
+					j["stop"] = 0.0
+					_thump(g, e, 118.0)
+					j["hit"] = false
+					if to.length() < 118.0:
+						F._bite(g, e, e.pos)
+						_push(g, e, 600.0)
+			if j["t"] > float(TUG[arms(e)]):
+				g._sfx("chain", e.pos, 3.0)
+				g.fx.stones(j["spot"], 8, g.fx.ground(g, j["spot"]), 0.8, Vector2.ZERO, 4.0)
+				_to(e, "reel")
+		"reel":
+			j["spot"] = (j["spot"] as Vector2).move_toward(e.pos + Vector2.from_angle(e.face) * 30.0, FLY * 1.2 * dt)
+			if (j["spot"] as Vector2).distance_to(e.pos) < 48.0 or j["t"] > 0.9:
+				_next(e)
+		"spin":
+			F._walk(g, e, to.normalized() * 205.0, dt, true)
+			e.face = wrapf(e.face + 14.0 * dt, -PI, PI)
+			if fmod(j["t"], 0.22) < dt:
+				g._sfx("whip", e.pos, -1.0)
+				g.fx.puff(e.pos + Vector2(g.fx.r(-60, 60), g.fx.r(-20, 30)), Vector2(0, -20), 0.5, Color(g.fx._dusty(g, e.pos), 0.6), false)
+			if j["t"] > 0.4 and to.length() < MILL_R and not j["hit"]:
 				F._bite(g, e, e.pos)
-			if j["t"] > long:
-				e.face = to.angle() + (PI * 0.75 if long > 1.0 else 0.0)      # раскрутился, встал боком
-				_to(e, "rest")
-		"disc":
-			turn.call(5.0 if j["t"] < 0.32 else 1.0)
-			if j["t"] > 0.42 and not j["loose"]:
-				j["loose"] = true
-				j["disc"] = {"vel": to.normalized() * DISC, "t": 0.0, "n": 0}
-				j["to"] = e.pos + to.normalized() * 44.0
-				g._sfx("whip", e.pos, 3.0)
-				g._sfx("block", e.pos)
-			if j["t"] > 0.7:
+				_push(g, e, 420.0)
+			if j["t"] > MILL + 0.4:
+				e.face = to.angle()
+				_next(e)
+		"lose":
+			if j["t"] > 0.5 and not j["fx"]:
+				j["fx"] = true
+				g._sfx("roar", e.pos, 1.0)
+				g.fx.roar(g, e.pos)
+				g.shake = maxf(g.shake, 0.5)
+				g._float(SAY[arms(e)], e.pos + Vector2(-110, -206), Color("ff9a6a"))
+			if j["t"] > LOSE:
 				_to(e, "walk")
 		_:
 			_to(e, "walk")
 
 
+# следующий удар связки, сразу
+static func _next(e) -> void:
+	var j: Dictionary = e.job
+	_to(e, "walk" if j["queue"].is_empty() else String(j["queue"].pop_front()))
+
+
 static func _pick(g, e, to: Vector2) -> void:
 	var j: Dictionary = e.job
-	var h = g.hero
-	var mad := rage(e)
-	var see: bool = g._los(e.pos, h.pos)
+	var far := to.length()
+	if j["loose"]:                           # щит в полёте: бьёт тем, что в руках
+		if far < 210.0:
+			j["queue"] = ["kick"] if arms(e) == 3 else (["cutl", "kick"] if arms(e) == 4 else ["fist", "kick"])
+			_next(e)
+		return
 	for tries in 8:
 		if j["bag"].is_empty():
-			j["bag"] = (WILD if mad else ORDER).duplicate()
+			j["bag"] = COMBOS[arms(e)].duplicate()
 			j["bag"].shuffle()
-		var way: String = j["bag"].pop_back()
-		if j["loose"] and not way in ["cut", "cross"]:      # щита нет: только сабли
-			way = "cut"
-		match way:
-			"cut":
-				if to.length() > 250.0:
-					j["bag"].push_front("cut")
-					if j["loose"]:
-						return
-					continue
-				j["left"] = 3 if mad else 2
-				j["fake"] = randi_range(1, int(j["left"]) - 1) if randf() < 0.55 else 0      # первый взмах всегда честный
-				j["turn"] = 1.0 if randf() < 0.5 else -1.0
-			"cross":
-				if to.length() < 70.0 or to.length() > 420.0 or behind(e, h.pos):
-					continue
-			"whirl":
-				if to.length() < 50.0 or not see:
-					continue
-				g._sfx("chain", e.pos)
-			"brace":
-				if to.length() < 50.0 or not see:
-					continue
-				g._sfx("dev_draw", e.pos)
-			"coil":
-				if to.length() > 420.0:
-					continue
-				j["long"] = MILL
-				j["coil"] = COIL
-			"disc":
-				if to.length() < 40.0 or not see:
-					continue
-		_to(e, way)
+			if arms(e) > 2:                  # сначала покажет, как дерётся, и только потом рубанёт в пол: иначе рука падает на пятой секунде
+				j["bag"].sort_custom(func(a, b): return String(a[-1]).begins_with("chop") and not String(b[-1]).begins_with("chop"))
+				j["bag"].insert(randi_range(2, 3), j["bag"].pop_front())
+		var way: Array = j["bag"].pop_back()
+		var first: String = way[0]
+		if first in ["toss", "whirl"]:
+			if not g._los(e.pos, g.hero.pos) or far > 620.0:
+				continue
+			g._sfx("chain" if first == "whirl" else "dev_draw", e.pos)
+		elif far > (330.0 if first.begins_with("stab") else 215.0):
+			j["bag"].push_front(way)
+			if tries > 2:
+				return
+			continue
+		j["queue"] = way.duplicate()
+		_next(e)
 		return
 
 
-# пятится, чтобы было где размахнуться
-static func _away(g, e, to: Vector2, speed: float, dt: float) -> void:
-	if to.length() < 260.0:
-		e.pos = g._slide(e.pos, -to.normalized() * speed * dt, 13.0)
+static func _move(F, g, e, dt: float, to: Vector2) -> void:
+	var j: Dictionary = e.job
+	var step: String = j["step"]
+	var m: Array = MOVES[step]
+	var w: float = m[0] * fast(e)
+	var t: float = j["t"]
+	if t < w * 0.75:
+		e.face = rotate_toward(e.face, to.angle(), 9.0 * dt)
+	var run: bool = t > w * 0.45 and t < w + float(m[1])
+	if run and to.length() > 78.0:
+		e.pos = g._slide(e.pos, Vector2.from_angle(e.face) * float(m[5]) * dt, 13.0)
 		e.moving = true
+	if t > w and not j["fx"]:
+		j["fx"] = true
+		swish(g, e)
+	if t > w and t < w + float(m[1]) and not j["hit"]:
+		if to.length() < 36.0 or to.length() < float(m[3]) and absf(angle_difference(e.face, to.angle())) < float(m[4]):
+			var was: int = g.hero.hp
+			F._bite(g, e, e.pos)
+			if g.hero.hp < was or j["hit"]:
+				_push(g, e, m[6])
+	if t > w + float(m[1]) + float(m[2]) * fast(e):
+		if step.begins_with("chop"):
+			if j["hit"]:
+				_to(e, "rip")
+			else:                                # мимо: клинок в полу
+				_to(e, "stuck")
+				j["queue"] = []
+				j["n"] = 0
+				jam(g, e)
+			return
+		_next(e)
 
 
-# своих не жалеет: кто попал под руку, тому тоже досталось. Этим можно пользоваться
-static func _own(g, e, far: float, half: float) -> void:
-	for x in g.enemies.duplicate():
-		var d: Vector2 = x.pos - e.pos
-		if x == e or x.dead or x.gone or d.length() > far or absf(angle_difference(e.face, d.angle())) > half:
-			continue
-		x.kb = d.normalized() * 420.0
-		x.flash = 0.18
-		if x.job.get("kind", "") in ["golem", "mimic"] or x.job.get("step", "") == "bones":
-			continue
-		x.hp -= 3
-		g._sfx("bone_fall" if x.job.get("kind", "") == "bones" else "block", x.pos, -4.0)
-		if x.hp <= 0:
-			g._kill_enemy(x, false)
+static func _push(g, e, speed: float) -> void:
+	if g.hero.ride == null and not g.hero.dead:
+		g.hero.kb = (g.hero.pos - e.pos).normalized() * speed
 
 
-static func _cone(F, g, e, to: Vector2, far: float, half: float) -> void:
-	if to.length() < 34.0 or to.length() < far and absf(angle_difference(e.face, to.angle())) < half:
-		F._bite(g, e, e.pos)
+static func tip(e) -> Vector2: return e.pos + Vector2.from_angle(e.face) * 92.0
 
 
+# сабля в полу
+static func jam(g, e) -> void:
+	e.job["spot"] = tip(e)
+	g._sfx("golem_pierce", e.pos, 2.0)
+	g.fx.stones(tip(e), 9, g.fx.ground(g, tip(e)), 0.9, Vector2.ZERO, 5.0)
+	g.fx.mark(g, "crack", tip(e), g.fx.ground(g, tip(e)), 26.0)
+	g.shake = maxf(g.shake, 0.35)
+	g._float("Застряла!", tip(e) + Vector2(-40, -60), GOLD)
+
+
+static func _stuck(F, g, e, to: Vector2) -> void:
+	var j: Dictionary = e.job
+	if j["t"] > STUCK:
+		g._sfx("golem_heave", e.pos)
+		g.fx.stones(j["spot"], 6, g.fx.ground(g, j["spot"]), 0.7, Vector2.UP, 4.0)
+		_to(e, "rip")
+		return
+	var beat := fmod(j["t"], JAB)
+	if int(j["t"] / JAB) != int(j["n"]):
+		j["n"] = int(j["t"] / JAB)
+		j["hit"] = false
+		j["fx"] = false
+	if j["t"] > 0.6 and beat > 0.52 and beat < 0.64:
+		if not j["fx"]:
+			j["fx"] = true
+			_thump(g, e, 104.0)
+		if to.length() < 104.0 and absf(angle_difference(e.face, to.angle())) < 0.9 and not j["hit"]:
+			F._bite(g, e, e.pos)
+			if j["hit"]:
+				_push(g, e, 420.0)
+
+
+# дуги и звук у каждого удара свои
 static func swish(g, e) -> void:
-	g._sfx("sw_blade", e.pos, 1.0)
-	g._sfx("fire_hit", e.pos, -8.0)
-	var s: float = float(e.job["turn"])
-	g.fx.smear.swing(g, e, "knight", REACH, e.face, HALF * 2.0, s, 0.24, 46.0)
-	for k in 9:
-		var a: float = e.face + s * lerpf(-HALF, HALF, k / 8.0)
-		Blaze.add(e.pos + Vector2.from_angle(a) * randf_range(96.0, 142.0), 34.0, Vector2.from_angle(a + s * 1.2) * 90.0, 0.4, 0.5, 50.0)
+	var step: String = e.job["step"]
+	var a: float = e.face
+	match step:
+		"cutr", "cutl":
+			g._sfx("sw_blade", e.pos, 1.0)
+			g.fx.smear.swing(g, e, "knight", 152.0, a, 2.0, 1.0 if step == "cutl" else -1.0, 0.2, 46.0)
+		"stabr", "stabl":
+			g._sfx("sw_heavy", e.pos, 1.0)
+			g.fx.smear.stab(g, e, "knight", 186.0, a, 0.2, 44.0)
+			g.fx.ring_dust(e.pos, 5, 90.0, g.fx._dusty(g, e.pos))
+		"chopr", "chopl":
+			g._sfx("sw_heavy", e.pos, 2.0)
+			g._sfx("slam", e.pos, -4.0)
+			g.fx.smear.chop(g, e, "knight", 150.0, a, 0.8, 0.22, 46.0)
+			g.shake = maxf(g.shake, 0.3)
+		_:
+			_thump(g, e, float(MOVES[step][3]))
 
 
-# обе сабли в пол: огненная волна бежит вперёд, во второй половине боя их три
-static func wave(g, e) -> void:
-	var at: Vector2 = e.pos + Vector2.from_angle(e.face) * 74.0
-	g._sfx("slam", e.pos, 1.0)
-	g._sfx("blast", e.pos)
-	g.fx.slam(g, at, true, 12)
-	g.fx.mark(g, "scorch", at, Color.WHITE, 34.0)
-	g._flash(at, 260.0, 1.0, 0.35, Color(1.0, 0.7, 0.36))
-	g.shake = maxf(g.shake, 0.55)
-	Blaze.burst(at, 12, 190.0, 1.1)
-	for turn: float in ([-0.85, 0.0, 0.85] if rage(e) else [0.0]):
-		for k in 15:
-			var d := Vector2.from_angle(e.face + turn + lerpf(-0.36, 0.36, k / 14.0))
-			for deep in 2:
-				Blaze.add(e.pos + d * (92.0 - 22.0 * deep), 7.0, d * ((470.0 - 34.0 * deep) * randf_range(0.9, 1.06)), randf_range(1.3, 1.9), randf_range(0.95, 1.3) * (1.0 if deep == 0 else 0.8), 12.0, true)
+static func _thump(g, e, far: float) -> void:
+	g._sfx("sw_heavy", e.pos)
+	g._sfx("golem_step", e.pos, 1.0)
+	g.fx.smear.stab(g, e, "boot", far, e.face, 0.16, 40.0)
+	g.fx.ring_dust(e.pos + Vector2.from_angle(e.face) * 40.0, 4, 80.0, g.fx._dusty(g, e.pos))
+	g.shake = maxf(g.shake, 0.14)
 
 
-# било летит: задело вора — дёрнуло к рыцарю; нашло столб — намоталось
+# ---------- цепь ----------
+
 static func _ball(F, g, e, dt: float) -> void:
 	var j: Dictionary = e.job
 	var d: Vector2 = j["dir"]
 	for part in 2:
 		var at: Vector2 = j["spot"] + d * FLY * dt * 0.5
-		j["spot"] = at
-		for p in g.props:
-			if p["name"] == "pillar" and not p.get("gone", false) and (p["pos"] + Vector2(0, -6)).distance_to(at) < 52.0 and p["pos"].distance_to(e.pos) > 105.0:
-				j["spot"] = p["pos"] + Vector2(0, 2)
-				j["n"] = 0
-				_to(e, "tug")
-				wrapped(g, e)
-				return
-		if not j["hit"] and at.distance_to(g.hero.pos) < 34.0 and not g._rolled_away() and g.hero.inv_t <= 0.0:
-			F._bite(g, e, at)
-			g.hero.kb = (e.pos - g.hero.pos).normalized() * 620.0
-			_to(e, "reel")
-			return
 		if g._blocked(at, 6.0) or at.distance_to(e.pos) > LONG:
-			if g._blocked(at, 6.0):
-				g._sfx("clash", at, 0.0)
-				g.fx.stones(at, 6, g.fx.ground(g, at), 0.7, -d, 4.0)
-				g.shake = maxf(g.shake, 0.3)
-			_to(e, "reel")
+			_to(e, "tug")
+			j["stop"] = 0.0
+			bite_stone(g, e)
+			return
+		j["spot"] = at
+		if at.distance_to(g.hero.pos) < 36.0 and not g._rolled_away() and g.hero.inv_t <= 0.0 and g.hero.ride == null:
+			F._bite(g, e, at)
+			_to(e, "yank")
+			g._sfx("chain", at, 4.0)
+			g._float("Поймал!", at + Vector2(-34, -100), Color("ff9a8a"))
 			return
 
 
-static func wrapped(g, e) -> void:
+# било ушло в пол или в стену
+static func bite_stone(g, e) -> void:
 	var at: Vector2 = e.job["spot"]
+	g._sfx("smash", at, 1.0)
 	g._sfx("chain", at, 4.0)
-	g._sfx("clash", at, 2.0)
-	g.fx.stones(at + Vector2(0, -30), 10, Color("d8c8a0"), 0.9, Vector2.ZERO, 5.0)
-	g.juice.star(at + Vector2(0, -34), 44.0, Color("cfe0f4"))
+	g.fx.stones(at, 12, g.fx.ground(g, at), 0.9, -(e.job["dir"] as Vector2), 5.0)
+	g.fx.mark(g, "crack", at, g.fx.ground(g, at), 30.0)
 	g.shake = maxf(g.shake, 0.45)
-	g._float("Цепь намоталась!", at + Vector2(-70, -110), Color("ffe08a"))
+	g._float("Цепь застряла!", at + Vector2(-60, -74), GOLD)
 
 
-# привязан: повернуться не может, но свободной саблей рубит перед собой. Потом рвёт — и столба нет
-static func _tug(F, g, e, to: Vector2) -> void:
+# тянет пойманного к себе и сразу бьёт
+static func _yank(g, e, dt: float, to: Vector2) -> void:
 	var j: Dictionary = e.job
-	var beat := fmod(j["t"], 0.9)
-	if int(j["t"] / 0.9) != int(j["n"]):
-		j["n"] = int(j["t"] / 0.9)
-		j["hit"] = false
-		j["fx"] = false
-	if beat > 0.5 and not j["fx"] and j["t"] < TUG - 0.3:
-		j["fx"] = true
-		j["turn"] = 1.0
-		swish(g, e)
-	if beat > 0.5 and beat < 0.62:
-		_cone(F, g, e, to, REACH, HALF)
-	if j["t"] > TUG:
-		rip(g, e)
-		j["ripped"] = true
-		_to(e, "reel")
+	var h = g.hero
+	h.kb = Vector2.ZERO
+	if to.length() > 88.0:
+		h.pos = g._slide(h.pos, -to.normalized() * minf(720.0 * dt, to.length() - 86.0), 13.0)
+	j["spot"] = h.pos
+	e.face = to.angle()
+	if to.length() <= 92.0 or j["t"] > 0.75:
+		j["queue"] = ["head"] if arms(e) == 1 else ["kick"]
+		_next(e)
 
 
-static func rip(g, e) -> void:
-	var at: Vector2 = e.job["spot"]
-	for p in g.props:
-		if p["name"] == "pillar" and p["pos"].distance_to(at) < 30.0:
-			p["cols"] = []
-			p["gone"] = true
-			p["los"] = false
-			g.fx.pillar(g, p["pos"])
-	g.props = g.props.filter(func(p): return not (p["name"] == "pillar" and p.get("gone", false)))
-	g._sfx("crash", at)
-	g._sfx("chain", at, 3.0)
-	g.shake = maxf(g.shake, 0.6)
+# ---------- щит-бумеранг ----------
+
+static func _send(g, e, to: Vector2) -> void:
+	var j: Dictionary = e.job
+	j["loose"] = true
+	j["to"] = e.pos + to.normalized() * 50.0
+	j["disc"] = {"vel": to.normalized() * DISC, "t": 0.0, "n": 0, "aim": _past(g, e.pos), "back": false}
+	g._sfx("clash", e.pos, 3.0)
+	g._sfx("block", e.pos, 2.0)
+	g.juice.star(e.pos + to.normalized() * 50.0 + Vector2(0, -60), 40.0, Color("e8f2ff"))
+	g.shake = maxf(g.shake, 0.3)
 
 
-# щит летает по залу, отскакивает от стен и столбов и возвращается в руку
+# куда лететь: сквозь вора и ещё дальше
+static func _past(g, from: Vector2) -> Vector2:
+	var d: Vector2 = (g.hero.pos - from).normalized()
+	for far: float in [190.0, 130.0, 70.0]:
+		var at: Vector2 = g.hero.pos + d * far
+		if not g._blocked(at, 14.0):
+			return at
+	return g.hero.pos
+
+
+static func passes(e) -> int: return 3 if arms(e) == 4 else 4
+
+
 static func _fly(g, e, dt: float) -> void:
 	var j: Dictionary = e.job
 	if not j["loose"] or j["disc"].is_empty():
@@ -406,114 +407,161 @@ static func _fly(g, e, dt: float) -> void:
 	var d: Dictionary = j["disc"]
 	d["t"] += dt
 	var at: Vector2 = j["to"]
-	var home: bool = d["t"] > 4.4 or int(d["n"]) >= 7
-	if home:
-		d["vel"] = (e.pos - at).normalized() * DISC * 1.15
-		at += d["vel"] * dt
-		if at.distance_to(e.pos) < 40.0:
-			j["loose"] = false
-			j["disc"] = {}
-			g._sfx("block", e.pos, 2.0)
-			return
+	var home: bool = d["back"] or int(d["n"]) >= passes(e) or d["t"] > 6.0
+	var goal: Vector2 = e.pos if home else d["aim"]
+	var speed: float = 860.0 if d["back"] else DISC * (1.0 + 0.06 * int(d["n"]))
+	var v: Vector2 = d["vel"]
+	v = Vector2.from_angle(rotate_toward(v.angle(), (goal - at).angle(), (14.0 if home else 6.5) * dt)) * speed
+	var next := at + v * dt
+	if g._blocked(next, 12.0) and not home:
+		v = (g.hero.pos - at).normalized() * speed      # о стену и снова в вора
+		d["n"] = int(d["n"]) + 1
+		d["aim"] = _past(g, at)
+		g._sfx("clash", at)
+		g.juice.sparks(at + Vector2(0, -16), v.angle(), 8, Color("ffd9a0"))
+	elif g._blocked(next, 12.0):
+		at = g._slide(at, (e.pos - at).normalized() * speed * dt, 12.0)      # домой вдоль стены
 	else:
-		var v: Vector2 = d["vel"]
-		var next: Vector2 = at + v * dt
-		if g._blocked(next, 14.0) or g._prop_pen(next, 14.0) > 0.0:
-			var x: bool = g._blocked(at + Vector2(v.x * dt, 0), 14.0) or g._prop_pen(at + Vector2(v.x * dt, 0), 14.0) > 0.0
-			var y: bool = g._blocked(at + Vector2(0, v.y * dt), 14.0) or g._prop_pen(at + Vector2(0, v.y * dt), 14.0) > 0.0
-			v = Vector2(-v.x if x or not y else v.x, -v.y if y or not x else v.y)
-			var on: Vector2 = (g.hero.pos - at).normalized() * DISC
-			if on.dot(v) > 0.0:                    # отскочил и чуть довернул на вора
-				v = v.slerp(on, 0.35)
-			d["vel"] = v
-			d["n"] = int(d["n"]) + 1
-			g._sfx("clash", at)
-			g.juice.sparks(at + Vector2(0, -16), v.angle(), 8, Color("ffd9a0"))
-			g.shake = maxf(g.shake, 0.18)
-		else:
-			at = next
+		at = next
+	d["vel"] = v
 	j["to"] = at
-	if fmod(float(d["t"]), 0.04) < dt:
-		Blaze.add(at, 14.0, -(d["vel"] as Vector2) * 0.1, 0.35, 0.4, 20.0)
-	if at.distance_to(g.hero.pos) < 32.0 and not g._rolled_away() and g.hero.inv_t <= 0.0 and not g.hero.dead and g.Leaps.lift(g.hero) < 14.0:
+	if not home and at.distance_to(goal) < 46.0:
+		d["n"] = int(d["n"]) + 1
+		d["aim"] = _past(g, at)
+		g._sfx("whip", at, -4.0)
+	if at.distance_to(e.pos) < 46.0 and home:
+		j["disc"] = {}
+		j["loose"] = false
+		if d["back"]:
+			_returned(g, e)
+		else:
+			g._sfx("block", e.pos, 1.0)
+		return
+	if not d["back"] and at.distance_to(g.hero.pos) < 32.0 and not g._rolled_away() and g.hero.inv_t <= 0.0 and not g.hero.dead and g.hero.ride == null and g.Leaps.lift(g.hero) < 14.0:
 		g._hurt_hero(1, at)
 
 
-static func _sparks(g, e, dt: float) -> void:
-	if fmod(e.job["t"], 0.035) < dt:
-		for s: float in [1.0, -1.0]:
-			var a: float = -float(e.job["t"]) * TAU * 2.0
-			var d := Vector2(cos(a), sin(a) * 0.7) * s
-			Blaze.add(e.pos + d * 104.0, 44.0, d.orthogonal() * 130.0, 0.36, 0.55, 26.0)
-		if fmod(e.job["t"], 0.21) < dt:
-			g.fx.puff(e.pos + Vector2(g.fx.r(-40, 40), g.fx.r(-10, 20)), Vector2(0, -20), 0.5, Color(g.fx._dusty(g, e.pos), 0.6), false)
+# вор отбил щит (зовёт game._hero_strike)
+static func bat(g) -> void:
+	var h = g.hero
+	for e in g.enemies:
+		if not e.job.has("knight") or e.dead or not e.job["loose"] or e.job["disc"].is_empty() or e.job["disc"]["back"]:
+			continue
+		var to: Vector2 = e.job["to"] - h.pos
+		if to.length() > maxf(96.0, minf(124.0, float(g._weapon_def()["range"]) + 20.0)) or to.length() > 34.0 and absf(angle_difference(h.face, to.angle())) > 1.4:
+			continue
+		e.job["disc"]["back"] = true
+		e.job["disc"]["vel"] = (e.pos - e.job["to"]).normalized() * 860.0
+		h.inv_t = maxf(h.inv_t, 0.35)
+		g._impact(0.09)
+		g.shake = maxf(g.shake, 0.4)
+		g.juice.star(e.job["to"] + Vector2(0, -20), 54.0, Color("fff0a8"))
+		g._sfx("clash", h.pos, 3.0)
+		g._sfx("block", h.pos, 2.0)
+		g._float("Отбил!", h.pos + Vector2(-32, -120), GOLD)
 
 
-static func _roar(g, e) -> void:
-	e.job["called"] = true
-	e.job["bag"] = []
-	_to(e, "rage")
-	g._sfx("roar", e.pos, 2.0)
-	g._float("Пал один. Встаньте все!", e.pos + Vector2(-100, -210), Color("ff9a6a"))
-	g.fx.roar(g, e.pos)
-	g.shake = 0.8
-	Blaze.burst(e.pos, 18, 230.0, 1.2)
-
-
-static func _crowd(F, g, e, who: Array) -> void:
-	g._sfx("golem_slam", e.pos)
+static func _returned(g, e) -> void:
+	var j: Dictionary = e.job
+	g._impact(0.06)
+	g._sfx("smash", e.pos, 2.0)
+	g.juice.star(e.pos + Vector2(0, -70), 56.0, Color("fff0a8"))
+	g.fx.stones(e.pos + Vector2(0, -50), 8, Color("8a94ac"), 0.9, Vector2.ZERO, 5.0)
 	g.shake = maxf(g.shake, 0.5)
-	Blaze.column(e.pos, 14)
-	for r in g.deep.rooms:
-		if r["kind"] == "boss":
-			for k in who.size():
-				var at: Vector2 = e.pos + [Vector2(-150, 40), Vector2(150, 40), Vector2(0, 150)][k]
-				if g._blocked(at, 20.0) or g._prop_pen(at, 18.0) > 0.0 or not g.lvl.los(e.pos, at):
-					at = e.pos + Vector2(0, 30)
-				if g._blocked(at, 16.0):
-					at = e.pos
-				var x = F.make(g, who[k], at, int(e.job["lv"]))
-				x.job["called"] = true
-				r["foes"].append(x)
-				g.fx.arrive(g, who[k], at)
+	if arms(e) > 2:
+		_wound(g, e, 8)
+		if not j["step"] in ["stuck", "tug", "lose", "fall"]:
+			_to(e, "walk")
+		return
+	j["dent"] = int(j["dent"]) + 1
+	if int(j["dent"]) >= 2:
+		sever(g, e)
+	else:
+		_wound(g, e, 14)
+		g._float("Щит треснул! Ещё раз!", e.pos + Vector2(-90, -190), GOLD)
+		_to(e, "walk")
 
 
-# ---------- его бьют ----------
+# ---------- раны ----------
 
+static func _wound(g, e, dmg: int) -> void:
+	var least: int = int(FLOOR[arms(e)]) + (1 if arms(e) > 1 else 0)
+	var was: int = e.hp
+	e.hp = maxi(e.hp - dmg, least) if arms(e) > 1 else e.hp - dmg
+	e.flash = 0.18
+	if was > e.hp:
+		g._float("-%d" % (was - e.hp), e.pos + Vector2(-14, -170), Color("ffd0d0"))
+	if e.hp <= 0:
+		end(null, g, e)
+
+
+# рука долой
+static func sever(g, e) -> void:
+	var j: Dictionary = e.job
+	var was := arms(e)
+	if was < 2:
+		return
+	e.hp = int(FLOOR[was])
+	j["wide"] = was - 1
+	j["bag"] = []
+	j["queue"] = []
+	j["loose"] = false
+	j["disc"] = {}
+	limb(g, e, was)
+	_to(e, "lose")
+	g._impact(0.12)
+	g.shake = 0.9
+	g.Weak.found(g, e, false)
+
+
+static func limb(g, e, was: int) -> void:
+	var side: float = 1.0 if was == 3 else -1.0
+	var out := Vector2.from_angle(e.face - side * PI * 0.5)
+	var from: Vector2 = e.pos + out * 24.0
+	var to: Vector2 = e.pos + out * 120.0 + Vector2(0, 24)
+	for k in 6:
+		if not g._blocked(to, 16.0):
+			break
+		to = to.lerp(e.pos, 0.3)
+	e.job["limbs"].append({"kin": "arms" if was == 2 else "armr", "from": from, "to": to, "t": 0.0, "left": out.x < 0.0})
+	g._sfx("smash", e.pos, 3.0)
+	g._sfx("clash", e.pos, 2.0)
+	g._sfx("dev_hurt", e.pos, 2.0)
+	g.fx.stones(e.pos + Vector2(0, -90), 14, Color("8a94ac"), 1.0, out, 6.0)
+	g.juice.sparks(e.pos + Vector2(0, -100), out.angle(), 18, Color("ffd9a0"))
+	g._flash(e.pos, 260.0, 1.0, 0.3, Color(1.0, 0.86, 0.62))
+	g._float({4: "Одной руки нет!", 3: "Второй руки нет!", 2: "Щит с рукой долой!"}[was], e.pos + Vector2(-70, -230), GOLD)
+
+
+# бьют с пола: латы держат. Увяз — можно ранить
 static func ward(g, e) -> bool:
 	var j: Dictionary = e.job
-	if j["step"] in ["rage", "fall"]:
+	if j["step"] in ["fall", "lose", "ridden"]:
 		return true
 	if not open(g, e):
 		var a: float = (g.hero.pos - e.pos).angle()
-		e.flash = 0.06
+		e.flash = 0.05
 		g._sfx("block", e.pos)
 		g._clash(e.pos + Vector2.from_angle(a) * 34.0 + Vector2(0, -52), a)
 		if g.time > float(j.get("said", 0.0)):
-			j["said"] = g.time + 0.8
-			g._float("Щит!" if j["step"] != "mill" else "Не подойти!", e.pos + Vector2(-20, -190), Color("cfe8ff"))
-		if e.pos.distance_to(g.hero.pos) < 170.0:
-			g.hero.kb = Vector2.from_angle(a) * 190.0
+			j["said"] = g.time + 0.9
+			g._float("Латы!", e.pos + Vector2(-24, -190), Color("cfe8ff"))
 		return true
-	if behind(e, g.hero.pos):
-		Blaze.add(e.pos, 62.0, Vector2.from_angle(e.face + PI) * 90.0, 0.4, 0.8, 60.0)
-	if g.time > float(j.get("took_at", 0.0)) + 2.2:
-		j["took"] = 0
-	j["took_at"] = g.time
-	j["took"] = int(j["took"]) + 1
-	if int(j["took"]) >= PATIENT and j["step"] in ["walk", "rest"] and not g.net.there:      # надоело: крутанулся
-		j["took"] = 0
-		j["long"] = 0.42
-		j["coil"] = 0.4
-		_to(e, "coil")
-		g._sfx("dev_draw", e.pos)
 	return false
+
+
+# сколько снимет обычный удар по увязшему (weak.gd)
+static func soften(e, dmg: int) -> int:
+	if arms(e) == 1:
+		return maxi(1, dmg / 3)              # последнюю долю жизни берут через щель шлема
+	return clampi(dmg, 0, maxi(0, e.hp - int(FLOOR[arms(e)]) - 1))
 
 
 static func end(_F, g, e) -> void:
 	e.hp = 1
 	if e.job["step"] == "fall":
 		return
+	e.job.erase("rider")
 	_to(e, "fall")
 	e.job["loose"] = false
 	e.job["disc"] = {}
@@ -523,122 +571,359 @@ static func end(_F, g, e) -> void:
 	g.shake = 0.7
 
 
-# латы рассыпались, жар вышел
+# латы рассыпались: внутри никого
 static func _burst(g, e) -> void:
-	Blaze.burst(e.pos, 30, 320.0, 1.5)
-	Blaze.column(e.pos, 24)
-	g.fx.stones(e.pos + Vector2(0, -40), 20, Color("8a94ac"), 1.1, Vector2.ZERO, 6.0)
-	g._flash(e.pos, 360.0, 1.2, 0.6, Color(1.0, 0.72, 0.4))
-	g._sfx("blast", e.pos, 2.0)
-	for x in g.enemies:                  # кого поднял он, те рассыпаются вместе с ним
-		if x.job.get("kind", "") == "bones" and not x.dead:
-			x.hp = 0
-			g.deep.Foes.crumble(g, x)
+	g.fx.stones(e.pos + Vector2(0, -40), 26, Color("8a94ac"), 1.1, Vector2.ZERO, 6.0)
+	g.fx.ring_dust(e.pos, 16, 240.0, g.fx._dusty(g, e.pos))
+	g.fx.embers(e.pos + Vector2(0, -60), 26, Color("ffb84a"), 240.0, 1.1, 90.0)
+	g._flash(e.pos, 320.0, 1.0, 0.5, Color(1.0, 0.8, 0.5))
+	g._sfx("smash", e.pos, 3.0)
 
 
-# у друга по сети: думает не он, но огонь и дуги видны и обжигают
+# ---------- вор на рыцаре (общий ход в golem_ride.gd) ----------
+
+static func able(g) -> bool:
+	var h = g.hero
+	return h.ride == null and not h.dead and h.carry == null and g.hero_drag == null and h.steal == null and h.roll_t <= 0.0 and g.lvl.key == "deep"
+
+
+# на него сейчас можно влезть: по клинку или по цепи
+static func way_up(e) -> bool:
+	return not e.dead and not e.job.has("rider") and (e.job["step"] == "stuck" and arms(e) > 2 or e.job["step"] == "tug" and arms(e) == 1)
+
+
+static func step_on(g):
+	if not able(g):
+		return null
+	for e in g.enemies:
+		if e.job.has("knight") and way_up(e):
+			var near: Vector2 = Geometry2D.get_closest_point_to_segment(g.hero.pos, e.pos, e.job["spot"])
+			if near.distance_to(g.hero.pos) < GRAB:
+				return e
+	return null
+
+
+static func label(e) -> String: return "Взбежать по клинку" if arms(e) > 2 else "Взбежать по цепи"
+
+
+static func mount(g, e) -> void:
+	var h = g.hero
+	var from: Vector2 = h.pos
+	g._leave_everything()
+	h.breath = 1.0
+	h.kb = Vector2.ZERO
+	var spot: Vector2 = e.job["spot"]
+	var near: Vector2 = Geometry2D.get_closest_point_to_segment(from, e.pos, spot)
+	var u: float = clampf(1.0 - near.distance_to(e.pos) / maxf(1.0, spot.distance_to(e.pos)), 0.0, 0.8)
+	h.ride = {"golem": e, "step": "mount", "t": 0.0, "from": from, "slip": 0.0, "lean": 0.0, "side": 0.0, "phase": "lull", "pt": 0.0, "n": 0, "last": 0.0,
+		"need": 0, "left": TIME, "gait": u, "grip": 0.0, "torch": h.torch == 2, "act": "none", "at": 0.0, "goal": 0.0}
+	if h.torch == 2:
+		h.torch = 1
+	h.inv_t = maxf(h.inv_t, HOP + 0.3)
+	e.job["rider"] = true
+	g._sfx("leap", from)
+	g.juice.dust(from, 5, from.direction_to(e.pos), 1.0, g._dust_col(from))
+
+
+# место на пути вверх: клинок или цепь, потом рука, потом плечо или шлем
+static func deck(e, u: float) -> Vector2:
+	if arms(e) > 1:                          # от острия по клинку прямо к плечу
+		return grip(e).lerp(seat(e), u)
+	var low: Vector2 = (e.job["spot"] as Vector2) + Vector2(0, -8)
+	var mid := grip(e) + Vector2(0, -4)
+	var k := 0.72
+	return low.lerp(mid, u / k) if u < k else mid.lerp(seat(e), (u - k) / (1.0 - k))
+
+
+static func ride(g, dt: float) -> void:
+	var h = g.hero
+	var r: Dictionary = h.ride
+	var e = r["golem"]
+	h.kb = Vector2.ZERO
+	h.moving = false
+	h.sneaking = false
+	h.crowd = false
+	h.step_dir = Vector2.ZERO
+	r["t"] += dt
+	if e.dead or not e.job.has("rider"):
+		g.GolemRide._off(g, Vector2.from_angle(h.face), false)
+		return
+	h.inv_t = maxf(h.inv_t, 0.2)
+	match r["step"]:
+		"mount":
+			var k := clampf(r["t"] / HOP, 0.0, 1.0)
+			h.pos = (r["from"] as Vector2).lerp((e.job["spot"] as Vector2).lerp(e.pos, r["gait"]), k)
+			h.face = (e.pos - h.pos).angle()
+			if k >= 1.0:
+				g.GolemRide._to(r, "run")
+				g._sfx("land", h.pos, -6.0)
+		"run":
+			var long: float = maxf(120.0, (e.job["spot"] as Vector2).distance_to(e.pos))
+			r["gait"] = float(r["gait"]) + dt * 520.0 / long
+			h.pos = (e.job["spot"] as Vector2).lerp(e.pos, clampf(r["gait"], 0.0, 1.0))
+			if g.inp["roll"] and r["t"] > 0.15:
+				_jump(g, e)
+				return
+			if fmod(r["t"], 0.13) < dt:
+				g._sfx("chain" if arms(e) == 1 else "golem_step", h.pos, -8.0)
+			if r["gait"] >= 1.0:
+				r["left"] = TIME
+				g.GolemRide._to(r, "hold")
+				r["phase"] = "lull"
+				r["pt"] = 0.0
+				_to(e, "ridden")
+				g._sfx("golem_climb", e.pos)
+				g._say("Режь ремни (ЛКМ)! Мотает — жми A или D против рывка." if arms(e) > 1 else "Бей в щель шлема (ЛКМ)! Мотает — жми A или D против рывка.", 3.0)
+		"hold", "stab":
+			r["left"] = float(r["left"]) - dt
+			g.GolemRide._hold(g, r, e, dt)
+			if h.ride == null:
+				return
+			if r["left"] <= 0.0 or arms(e) == 1 and int(r["need"]) >= EYES and r["step"] == "hold":
+				g._float("Скинул!", e.pos + Vector2(-34, -210), Color("ff9a8a"))
+				g._sfx("golem_heave", e.pos)
+				g.shake = maxf(g.shake, 0.4)
+				shrug(g, e)
+				g.GolemRide._off(g, g.GolemRide._open_side(g, e.pos), true)
+				h.inv_t = maxf(h.inv_t, 1.0)
+				return
+			h.pos = e.pos
+			h.face = e.face
+
+
+static func _jump(g, e) -> void:
+	var way: Vector2 = g.inp["move"]
+	shrug(g, e)
+	g.GolemRide._off(g, way if way.length() > 0.1 else Vector2.DOWN, false)
+
+
+static func shrug(_g, e) -> void:
+	e.job.erase("rider")
+	if e.job["step"] == "fall" or e.dead:
+		return
+	e.job["queue"] = []
+	_to(e, "rip" if arms(e) > 2 else "walk")
+
+
+# мечется по залу, пока вор сидит на нём
+static func _buck(g, e, dt: float) -> void:
+	var j: Dictionary = e.job
+	j["lean"] = g.hero.ride["lean"]
+	var goal: Vector2 = j.get("to", e.pos)
+	if e.pos.distance_to(goal) < 60.0 or fmod(j["t"], 1.3) < dt:
+		for k in 10:
+			var at: Vector2 = e.pos + Vector2.from_angle(randf() * TAU) * randf_range(160.0, 420.0)
+			if not g._blocked(at, 50.0) and g.lvl.los(e.pos, at):
+				goal = at
+				break
+		j["to"] = goal
+	var speed := 215.0 if arms(e) == 1 else 130.0
+	e.face = rotate_toward(e.face, (goal - e.pos).angle(), 4.0 * dt)
+	e.pos = g._slide(e.pos, Vector2.from_angle(e.face) * speed * dt, 13.0)
+	if fmod(j["t"], 0.34) < dt:
+		g._sfx("golem_step", e.pos, -1.0)
+		g.fx.puff(e.pos + Vector2(g.fx.r(-22, 22), 0), Vector2(0, -10), 0.5, Color(g.fx._dusty(g, e.pos), 0.6), false)
+
+
+# клинок в ремни или в щель. Любым оружием
+static func pierce(g, r: Dictionary, e) -> void:
+	var w: Dictionary = g.GolemRide.blade(g)
+	var at := _spot(e, 2) if arms(e) == 1 else seat(e) + Vector2(0, 40)      # куда вошёл клинок
+	r["need"] = int(r["need"]) + 1
+	g._impact(0.07)
+	g.shake = maxf(g.shake, 0.45)
+	g.juice.bump(Vector2.DOWN, 6.0)
+	g.juice.sparks(at, -PI * 0.5, 12, Color("ffd9a0"))
+	g.juice.star(at + Vector2(0, -4), 32.0, Color("ffd890"))
+	g._sfx("hit_blunt" if w["blunt"] else "golem_pierce", e.pos)
+	g.GolemRide._angry(r)
+	e.flash = 0.16
+	if arms(e) > 1:
+		var due: bool = int(r["need"]) >= CUTS or e.hp <= int(FLOOR[arms(e)]) + 1      # жизнь этой руки уже выбита: хватит одного раза
+		if not due:
+			_wound(g, e, 8)
+			g._float("Режь ещё!", at + Vector2(-40, -170), Color("ffc46a"))
+			return
+		e.job.erase("rider")
+		sever(g, e)
+		g.GolemRide._off(g, g.GolemRide._open_side(g, e.pos), true)
+		g.hero.inv_t = maxf(g.hero.inv_t, 1.0)
+		return
+	g._sfx("dev_hurt", e.pos, 1.0)
+	g.fx.embers(at, 14, Color("ffb84a"), 220.0, 0.7, 70.0)
+	var dmg: int = 5 if w["own"] else clampi(3 + int(g._weapon_def()["dmg"]), 4, 7)
+	e.hp -= dmg
+	g._float("-%d" % dmg, at + Vector2(-14, -70), Color("ffd0d0"))
+	g.Weak.found(g, e, false)
+	if e.hp <= 0:
+		e.job.erase("rider")
+		g.GolemRide._off(g, g.GolemRide._open_side(g, e.pos), true)
+		end(null, g, e)
+
+
+# ---------- у друга по сети ----------
+
 static func puppet(g, e, dt: float) -> void:
 	var j: Dictionary = e.job
-	if j.get("was", "") != j["step"] or float(j["t"]) < float(j.get("was_t", 0.0)) - 0.2:
+	for l in j["limbs"]:
+		l["t"] += dt
+	var was: String = j.get("was", "walk")
+	var arms_was: int = j.get("arms_was", arms(e))
+	if arms(e) < arms_was:
+		limb(g, e, arms_was)
+	j["arms_was"] = arms(e)
+	if was != j["step"]:
 		j["fx"] = false
-		if j["step"] == "tug" and j.get("was", "") == "throw":
-			wrapped(g, e)
-		if j["step"] == "reel" and j.get("was", "") == "tug":
-			rip(g, e)
+		if j["step"] == "tug":
+			bite_stone(g, e)
+		elif j["step"] == "stuck":
+			jam(g, e)
 	j["was"] = j["step"]
-	j["was_t"] = j["t"]
-	match j["step"]:
-		"cut":
-			if j["t"] > wind(e) and not j["fx"]:
-				j["fx"] = true
-				swish(g, e)
-		"cross":
-			if j["t"] > slam(e) and not j["fx"]:
-				j["fx"] = true
-				wave(g, e)
-		"mill": _sparks(g, e, dt)
+	if MOVES.has(j["step"]) and j["t"] > float(MOVES[j["step"]][0]) * fast(e) and not j["fx"]:
+		j["fx"] = true
+		swish(g, e)
 
 
+# крупный план: рука падает, вор на шлеме, конец
 static func close(g) -> Array:
 	for e in g.enemies:
-		if e.job.has("knight") and not e.dead and (e.job["step"] == "rage" and e.job["t"] < RAGE - 0.2 or e.job["step"] == "fall") and e.pos.distance_to(g.hero.pos) < 620.0:
-			return [e.pos + Vector2(0, -76), 1.4]
+		if not e.job.has("knight") or e.dead or e.pos.distance_to(g.hero.pos) > 640.0:
+			continue
+		if e.job["step"] == "ridden":
+			return [e.pos + Vector2(0, -150), 1.42]
+		if e.job["step"] == "lose" and e.job["t"] < LOSE - 0.25 or e.job["step"] == "fall":
+			return [e.pos + Vector2(0, -76), 1.35]
 	return []
 
 
 # ---------- рисование ----------
 
+static func act(e, name: String) -> String:
+	var tail := "" if arms(e) == 4 else "_%d" % arms(e)
+	if e.job["loose"] and Mob.strip("knight", name + "o" + tail) != null:
+		return name + "o" + tail
+	return name + tail
+
+
+# у мягких рук имя движения без стороны
 static func pose(e) -> Array:
 	var j: Dictionary = e.job
 	var t: float = j["t"]
-	var o := "o" if j["loose"] else ""
-	match j["step"]:
-		"rage": return ["roar", int(t / RAGE * 11.9), false]
-		"fall": return ["fall", int(t / FALL * 10.5), false]
-		"cut":
-			var w := wind(e)
-			var arm := ("cutr" if float(j["turn"]) > 0.0 else "cutl") + o
-			return [arm, mini(3, int(t / w * 5.0)) if t < w else 4 + int((t - w) / 0.2 * 2.9), false]
-		"cross":
-			var w := slam(e)
-			return ["cross" + o, mini(4, int(t / w * 5.0)) if t < w else 5 + int((t - w) / 0.55 * 4.9), false]
-		"whirl": return ["whirl", int(t * (12.0 + 14.0 * t)), true]
-		"throw", "reel": return ["throw", int(t * 14.0) if j["step"] == "throw" else 2, false]
-		"tug":
-			var beat := fmod(t, 0.9)
-			if beat < 0.12 or t > TUG - 0.3:
-				return ["tug", int(t * 14.0), true]
-			return ["tugcut", mini(3, int((beat - 0.12) / 0.38 * 5.0)) if beat < 0.5 else 4 + int((beat - 0.5) / 0.4 * 3.9), false]
-		"brace": return ["bash", int(t * 7.0), true]
-		"bash": return ["bash", int(t * 18.0), true]
-		"coil": return ["whirl" if o == "" else "cutr" + o, int(t * 20.0) if o == "" else 3, o == ""]
-		"mill": return ["mill", int(t * 26.0), true]
-		"disc": return ["disc", int(t / 0.6 * 5.9), false]
+	var step: String = j["step"]
+	var right: String = "r" if arms(e) == 4 else "l"
+	if MOVES.has(step):
+		var m: Array = MOVES[step]
+		var w: float = m[0] * fast(e)
+		if step.begins_with("chop"):
+			return [act(e, step), mini(3, int(t / w * 4.0)) if t < w else 4 + int((t - w) * 12.0) % 2, false]
+		return [act(e, step), mini(2, int(t / w * 3.0)) if t < w else 3 + int((t - w) / (float(m[1]) + float(m[2])) * 4.9), false]
+	match step:
+		"fall": return ["fall_1", int(t / FALL * 10.5), false]
+		"stuck":
+			var beat := fmod(t, JAB)
+			if t > 0.6 and beat > 0.24 and beat < 0.86:
+				return [act(e, "jab" + right), mini(2, int((beat - 0.24) / 0.28 * 3.0)) if beat < 0.52 else 3 + int((beat - 0.52) / 0.34 * 4.9), false]
+			return [act(e, "chop" + right), 6 + int(t * 9.0) % 4, false]
+		"rip": return [act(e, "chop" + right) if arms(e) > 2 else act(e, "walk"), 3 - int(t / RIP * 3.9) if arms(e) > 2 else 0, false]
+		"toss": return [act(e, "toss" + right), int(t / TOSS * 9.9), false] if arms(e) > 2 else ["disc_2", int(t / TOSS * 5.9), false]
+		"whirl": return [act(e, "whirl"), int(t * 24.0), true]
+		"throw": return [act(e, "throw"), int(t * 14.0), false]
+		"reel": return [act(e, "throw"), 2, false]
+		"yank": return [act(e, "tug"), int(t * 12.0), true]
+		"tug": return [act(e, "tug"), int(t * 9.0), true]
+		"spin": return [act(e, "spin"), int(t * 24.0), true]
+		"lose": return [act(e, "lose"), int(t / LOSE * 7.9), false]
+		"ridden":
+			var flip: bool = Pix.Thief.facing(Vector2.from_angle(e.face))[1]
+			return [act(e, "buck"), clampi(roundi((float(j["lean"]) * (-1.0 if flip else 1.0) + 1.0) * 5.0), 0, 10), false]
 	if e.moving:
-		return ["walk" + o, int(e.t * 12.0), true]
-	return ["idle" if o == "" else "walk" + o, int(e.t * 9.0) if o == "" else 0, true]
+		return [act(e, "walk"), int(e.t * 14.0), true]
+	return [act(e, "idle") if not j["loose"] else act(e, "walk"), int(e.t * 9.0) if not j["loose"] else 0, true]
 
 
 static func look(e) -> Vector2:
-	return Vector2.DOWN if e.job["step"] == "mill" else Vector2.from_angle(e.face)
+	return Vector2.DOWN if e.job["step"] == "spin" else Vector2.from_angle(e.face)
 
 
-static func grip(e) -> Vector2:
+# точка на картинке: 0 кисть с цепью или клинком, 2 щель шлема, 4 правое плечо, 6 левое
+static func _spot(e, k: int) -> Vector2:
 	var p := pose(e)
 	if not Spots.AT.has(p[0]):
-		return e.pos + Vector2(0, -60)
+		return e.pos + Vector2(0, -60 if k == 0 else -140)
 	var side: Array = Pix.Thief.facing(look(e))
 	var row: Array = Spots.AT[p[0]][side[0]]
 	var q: Array = row[posmod(p[1], row.size()) if p[2] else clampi(p[1], 0, row.size() - 1)]
 	var size: Array = Mob.SIZE["knight"]
-	return e.pos + Vector2((float(q[0]) - size[0] * 0.5) * (-1.0 if side[1] else 1.0), float(q[1]) - (size[1] - size[2] + 4))
+	return e.pos + Vector2((float(q[k]) - size[0] * 0.5) * (-1.0 if side[1] else 1.0), float(q[k + 1]) - (size[1] - size[2] + 4))
+
+
+static func grip(e) -> Vector2: return _spot(e, 0)
+static func seat(e) -> Vector2:
+	if arms(e) == 1:
+		return _spot(e, 2) + Vector2(0, -92)       # на гребне шлема между рогами: клинок сверху уходит в щель
+	return _spot(e, 4 if arms(e) == 4 else 6) + Vector2(0, -34)
 
 
 static func draw(g, e, at: Vector2, tint: Color) -> void:
 	var c: CanvasItem = g.world
 	var j: Dictionary = e.job
-	if rage(e) and e.flash <= 0.0 and j["step"] != "fall":
-		var hot: float = 0.08 * sin(g.time * 9.0)
-		tint = Color(1.20 + hot, 1.0, 0.92)
-	if j["step"] in ["brace", "rage"]:
-		at.x += roundf(sin(g.time * 50.0) * 1.5)
 	Pix.shadow(c, e.pos + Vector2(0, -3), 44.0, 0.5)
 	# вор у него за спиной и ниже ростом: рыцарь просвечивает, иначе вора не видно
 	var off: Vector2 = g.hero.pos - e.pos
-	var hid: bool = off.y < 4.0 and off.y > -120.0 and absf(off.x) < 62.0
+	var hid: bool = g.hero.ride == null and off.y < 4.0 and off.y > -120.0 and absf(off.x) < 62.0
 	j["glass"] = move_toward(float(j.get("glass", 0.0)), 1.0 if hid else 0.0, 0.08)
 	tint.a = 1.0 - 0.52 * float(j["glass"])
+	if j["step"] == "tug" and not j.has("rider"):
+		at.x += roundf(sin(g.time * 34.0) * 1.2)
 	var p := pose(e)
-	var out: bool = j["step"] in ["throw", "reel", "tug"]
+	var out: bool = j["step"] in ["throw", "reel", "tug", "yank"]
 	var far: bool = out and (j["spot"] as Vector2).y < e.pos.y
 	if far:
 		_chain(g, c, e)
+	var up: bool = rides(g, e) and j.has("rider")
 	Mob.draw(c, "knight", p[0], p[1], at, look(e), tint, p[2])
 	if out and not far:
 		_chain(g, c, e)
+	if up:
+		_rider(g, g.hero.ride, e)
 	if j["loose"] and j["step"] != "fall":
-		Pix.shadow(c, (j["to"] as Vector2) + Vector2(0, 6), 20.0, 0.4)
-		Mob.draw(c, "knight", "plate", int(g.time * 24.0), (j["to"] as Vector2) + Vector2(0, -8), Vector2.DOWN, Color.WHITE)
+		var q: Vector2 = j["to"]
+		Pix.shadow(c, q + Vector2(0, 8), 20.0, 0.45)
+		Mob.draw(c, "knight", "plate", int(g.time * 26.0), q + Vector2(0, -8), Vector2.DOWN, Color.WHITE)
+		var near: float = q.distance_to(g.hero.pos)
+		if not j["disc"].is_empty() and not j["disc"]["back"] and near < 170.0:      # пора бить: кольцо сжимается
+			c.draw_arc(q + Vector2(0, -24), 32.0 + maxf(0.0, near - 96.0) * 0.7, 0.0, TAU, 32, GOLD if near < 104.0 else Color(GOLD, 0.45), 4.0)
+
+
+static func _rider(g, r: Dictionary, e) -> void:
+	var h = g.hero
+	var style: String = g._hero_style()
+	if r["step"] == "mount":
+		var k := clampf(r["t"] / HOP, 0.0, 1.0)
+		g._spr_rig(style, (e.pos - h.pos).angle(), "mount", int(k * 8.9), (r["from"] as Vector2).lerp(deck(e, r["gait"]), k) + Vector2(0, -30.0 * sin(PI * k)))
+	elif r["step"] == "run":
+		g._spr_rig(style, h.face, "stride", int(float(r["t"]) * 18.0), deck(e, clampf(r["gait"], 0.0, 1.0)))
+	else:
+		var f: int = clampi(roundi((clampf(float(r["slip"]) * 1.2 + float(r["lean"]) * 0.35, -1.0, 1.0) * (-1.0 if cos(e.face) < 0.0 else 1.0) + 1.0) * 5.0), 0, 10)
+		var p := ["", 0, "plunge", mini(10, int(float(r["t"]) / g.GolemRide.STAB * 11.0))] if r["step"] == "stab" else ["", 0, "cling", f]
+		g.GolemRide._thief(g, r, p, seat(e) + Vector2(roundf(float(r["slip"]) * 15.0), 8.0))
+
+
+# поверх темноты: уголки бегут вверх по клинку или цепи
+static func hint(g, c: CanvasItem) -> void:
+	for e in g.enemies:
+		if not e.job.has("knight") or not way_up(e) or g.hero.pos.distance_to(e.pos) > 700.0:
+			continue
+		var n := 5 if arms(e) == 1 else 4
+		for k in n:
+			var u := fmod(g.time * 0.9 + float(k) / n, 1.0)
+			var q := deck(e, u) + Vector2(0, -12)
+			var up := (deck(e, minf(1.0, u + 0.04)) - deck(e, maxf(0.0, u - 0.04))).normalized()
+			var s := Vector2(-up.y, up.x)
+			var col := Color(1.0, 0.92, 0.5, sin(PI * u))
+			var pts := PackedVector2Array([q - up * 7.0 + s * 9.0, q + up * 4.0, q - up * 7.0 - s * 9.0])
+			c.draw_polyline(pts, Color(0.1, 0.05, 0.05, col.a * 0.7), 7.0)
+			c.draw_polyline(pts, col, 3.5)
 
 
 # звенья от кисти до била: в полёте прямо, при возврате провисают
@@ -647,7 +932,7 @@ static func _chain(g, c: CanvasItem, e) -> void:
 	var from := grip(e)
 	var spot: Vector2 = j["spot"]
 	var tug: bool = j["step"] == "tug"
-	var to := spot + Vector2(0, -26.0 if tug else -20.0)
+	var to := spot + Vector2(0, -14.0 if tug else -20.0)
 	if tug:
 		to.x += sin(g.time * 40.0) * 1.0
 	var n := maxi(2, int(from.distance_to(to) / 11.0))
@@ -665,73 +950,57 @@ static func _chain(g, c: CanvasItem, e) -> void:
 			c.draw_rect(Rect2(-6, -2, 12, 5), Color("171a28"))
 			c.draw_rect(Rect2(-5, -1, 10, 2), Color("c4cee0"))
 	c.draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
-	if tug:                              # два витка вокруг столба
-		for k in 2:
-			for s in 5:
-				var x := -20.0 + s * 10.0
-				var q := spot + Vector2(x, -24.0 - 11.0 * k + 5.0 * cos(x / 20.0 * 1.4))
-				c.draw_rect(Rect2(q - Vector2(6, 4), Vector2(12, 8)), Color("171a28"))
-				c.draw_rect(Rect2(q - Vector2(4, 2), Vector2(8, 4)), Color("8b96b0") if (s + k) % 2 else Color("c4cee0"))
-		Mob.draw(c, "knight", "bola", int(g.time * 3.0) % 2, spot + Vector2(22, -6), Vector2.DOWN, Color.WHITE)
-		return
+	if tug:                              # било ушло в камень: видна половина и трещины
+		for k in 5:
+			var a := k * TAU / 5.0 + 0.3
+			c.draw_polyline(PackedVector2Array([spot + Vector2(0, -8), spot + Vector2(cos(a) * 16.0, -8.0 + sin(a) * 9.0), spot + Vector2(cos(a + 0.3) * 30.0, -8.0 + sin(a + 0.3) * 17.0)]), Color("171a28"), 3.0)
 	Pix.shadow(c, spot, 12.0, 0.35)
-	Mob.draw(c, "knight", "bola", int(g.time * 22.0), spot + Vector2(0, -6), Vector2.DOWN, Color.WHITE)
+	Mob.draw(c, "knight", "bola", 0 if tug else int(g.time * 22.0), spot + Vector2(0, 2 if tug else -6), Vector2.DOWN, Color.WHITE)
 
 
 static func low(g, e) -> void:
 	var c: CanvasItem = g.world
 	var j: Dictionary = e.job
+	for l in j["limbs"]:                     # срубленные руки лежат, где упали
+		var u := clampf(float(l["t"]) / 0.55, 0.0, 1.0)
+		var at: Vector2 = (l["from"] as Vector2).lerp(l["to"], u) + Vector2(0, -120.0 * (1.0 - u) - 70.0 * sin(PI * u))
+		if u >= 1.0:
+			Pix.shadow(c, (l["to"] as Vector2) + Vector2(0, 2), 26.0, 0.35)
+		Mob.draw(c, "knight", l["kin"], 7 if u >= 1.0 else int(u * 13.0) % 7, at, Vector2.DOWN if not l["left"] else Vector2(0.7, 0.7), Color.WHITE)
 	var red := Color(1.0, 0.22, 0.12, 0.40)
-	var pale := Color(1.0, 0.24, 0.14, 0.20)
+	var pale := Color(1.0, 0.24, 0.14, 0.18)
 	var rim := Color("ff8a5a")
 	var t: float = j["t"]
-	var cone := func(u: float) -> void:
+	var step: String = j["step"]
+	var cone := func(far: float, half: float, u: float) -> void:
 		for part in 2:
 			var pts := PackedVector2Array([e.pos])
 			for k in 13:
-				pts.append(e.pos + Vector2.from_angle(e.face - HALF + k * HALF * 2.0 / 12.0) * REACH * (1.0 if part == 0 else clampf(u, 0.12, 1.0)))
+				pts.append(e.pos + Vector2.from_angle(e.face - half + k * half * 2.0 / 12.0) * far * (1.0 if part == 0 else clampf(u, 0.12, 1.0)))
 			c.draw_colored_polygon(pts, pale if part == 0 else red)
-	var line := func(long: float, half: float, u: float) -> void:
-		var d: Vector2 = j["dir"]
-		var n := d.orthogonal() * half
-		var far: Vector2 = e.pos + d * long * clampf(u, 0.15, 1.0)
-		c.draw_colored_polygon(PackedVector2Array([e.pos + n, e.pos - n, far - n, far + n]), red)
-		c.draw_line(e.pos + n, far + n, rim, 3.0)
-		c.draw_line(e.pos - n, far - n, rim, 3.0)
-	match j["step"]:
-		"cut":
-			if t < wind(e) and not (int(j["fake"]) > 0 and int(j["left"]) == int(j["fake"])):
-				cone.call(t / wind(e))
-		"tug":
-			var beat := fmod(t, 0.9)
-			if beat < 0.5 and t < TUG - 0.3:
-				cone.call(beat / 0.5)
-		"cross":
-			if t < slam(e):
-				var at: Vector2 = e.pos + Vector2.from_angle(e.face) * 74.0
-				c.draw_circle(at, 86.0, pale)
-				c.draw_circle(at, 86.0 * t / slam(e), red)
-				c.draw_arc(at, 86.0, 0.0, TAU, 36, rim, 3.0)
-				for turn: float in ([-0.85, 0.0, 0.85] if rage(e) else [0.0]):
-					for k in 3:                  # куда побежит огонь
-						var d := Vector2.from_angle(e.face + turn)
-						var q: Vector2 = e.pos + d * (190.0 + 34.0 * k)
-						var w := d.orthogonal() * 16.0
-						c.draw_polyline(PackedVector2Array([q - w - d * 12.0, q, q + w - d * 12.0]), Color(1.0, 0.6, 0.25, clampf(t / slam(e) * 1.6 - k * 0.3, 0.0, 0.85)), 5.0)
-		"whirl": line.call(LONG, 24.0, t / SPIN * 1.4)
-		"brace": line.call(500.0, 42.0, t / BRACE * 1.3)
-		"coil":
-			c.draw_circle(e.pos, MILL_R, pale)
-			c.draw_circle(e.pos, MILL_R * clampf(t / float(j.get("coil", COIL)), 0.0, 1.0), red)
-			c.draw_arc(e.pos, MILL_R, 0.0, TAU, 40, rim, 3.0)
-		"mill":
-			c.draw_circle(e.pos, MILL_R, Color(1.0, 0.3, 0.12, 0.16))
-			c.draw_arc(e.pos, MILL_R, 0.0, TAU, 40, Color(rim, 0.6), 3.0)
+	if MOVES.has(step):
+		var w: float = float(MOVES[step][0]) * fast(e)
+		if t < w:
+			cone.call(float(MOVES[step][3]) + (70.0 if step.begins_with("stab") else 16.0), MOVES[step][4], t / w)
+	match step:
+		"stuck":
+			var beat := fmod(t, JAB)
+			if t > 0.6 and beat > 0.2 and beat < 0.52 and not j.has("rider"):
+				cone.call(104.0, 0.9, (beat - 0.2) / 0.32)
+		"whirl":
+			var d: Vector2 = j["dir"]
+			var n := d.orthogonal() * 24.0
+			var far: Vector2 = e.pos + d * LONG * clampf(t / SPIN * 1.4, 0.15, 1.0)
+			c.draw_colored_polygon(PackedVector2Array([e.pos + n, e.pos - n, far - n, far + n]), red)
+			c.draw_line(e.pos + n, far + n, rim, 3.0)
+			c.draw_line(e.pos - n, far - n, rim, 3.0)
+		"spin":
+			c.draw_circle(e.pos, MILL_R, Color(1.0, 0.3, 0.12, 0.12 if t < 0.4 else 0.2))
+			c.draw_arc(e.pos, MILL_R, 0.0, TAU, 40, Color(rim, 0.7), 3.0)
 	if j["loose"]:
 		c.draw_arc(j["to"], 26.0, 0.0, TAU, 24, Color(rim, 0.55), 3.0)
 
 
 static func lights(g, e, out: Array) -> void:
 	var at: Vector2 = e.pos - g.cam_view
-	var k: float = 0.0 if e.job["step"] == "fall" and e.job["t"] > 0.9 else 1.0 + 0.07 * sin(g.time * 11.0)
-	out.append([Vector4(at.x, at.y - 70.0, 300.0 if rage(e) else 250.0, 0.95 * k), Color(1.0, 0.66, 0.34, 0.0)])
+	out.append([Vector4(at.x, at.y - 80.0, 230.0, 0.75), Color(1.0, 0.86, 0.68, 0.0)])

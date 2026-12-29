@@ -6,7 +6,7 @@ extends RefCounted
 const TS := 48.0
 const WELL := 7                 # кусок города, где колодец: Старое кладбище
 const KINDS := ["bones", "spark", "calf", "dev", "marid", "golem", "bat", "beetle", "ghoul", "drummer", "spider", "ajina", "mimic", "ajdaha", "knight"]
-const STEPS := ["walk", "rest", "aim", "back", "bones", "burn", "climb", "club", "crouch", "cut", "dash", "dizzy", "drink", "fall", "heap", "heed", "hunt", "jolt", "jug", "land", "leap", "lift", "open", "pant", "pit", "ridden", "rise", "run", "sink", "sleep", "sniff", "step", "stir", "stuck", "up", "wind", "swoop", "curl", "roll", "flip", "under", "quake", "lost", "beat", "spit", "pounce", "stand", "strike", "coil", "lunge", "inhale", "breathe", "whip", "sweep", "wrap", "squeeze", "ignite", "spew", "stung", "dive", "under", "burst", "whirl", "rain", "rage", "cross", "throw", "reel", "tug", "brace", "bash", "coil", "mill", "disc"]
+const STEPS := ["walk", "rest", "aim", "back", "bones", "burn", "climb", "club", "crouch", "cut", "dash", "dizzy", "drink", "fall", "heap", "heed", "hunt", "jolt", "jug", "land", "leap", "lift", "open", "pant", "pit", "ridden", "rise", "run", "sink", "sleep", "sniff", "step", "stir", "stuck", "up", "wind", "swoop", "curl", "roll", "flip", "under", "quake", "lost", "beat", "spit", "pounce", "stand", "strike", "coil", "lunge", "inhale", "breathe", "whip", "sweep", "wrap", "squeeze", "ignite", "spew", "stung", "dive", "under", "burst", "whirl", "rain", "throw", "reel", "tug", "yank", "stuck", "rip", "toss", "spin", "lose", "cutr", "cutl", "stabr", "stabl", "chopr", "chopl", "punch", "kick", "fist", "head"]
 const NUMS := ["t", "haste", "z", "hop", "side", "wide", "behind", "out", "aim", "burnt", "turn", "lean"]
 const SPOTS := ["dir", "to", "from", "spot"]
 const FLAGS := ["raised", "called", "hit", "slammed", "loose", "told", "blind", "drop", "rider", "tame", "burst"]
@@ -509,7 +509,7 @@ func read_ride(l) -> Dictionary:
 
 func seat(g, h, r: Dictionary) -> void:
 	var e = net.men.by_id.get(r.get("id", 0))
-	if r.is_empty() or e == null or not foe(e) or not e.job["kind"] in ["golem", "ajdaha"] or e.dead or not with_me(g):
+	if r.is_empty() or e == null or not foe(e) or not e.job["kind"] in ["golem", "ajdaha", "knight"] or e.dead or not with_me(g):
 		h.ride = null
 		return
 	if h.ride != null and h.ride["act"] == "cut" and r["act"] == "stuck":

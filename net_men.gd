@@ -345,7 +345,7 @@ func on_men(g, l) -> bool:
 			else:
 				continue
 		if e != null and net.role == net.HOST and street and (r["flags"] & Is.RIDDEN or is_puppet(e)):
-			if r["kind"] == 0 or not Deep.KINDS[r["kind"] - 1] in ["golem", "ajdaha"]:
+			if r["kind"] == 0 or not Deep.KINDS[r["kind"] - 1] in ["golem", "ajdaha", "knight"]:
 				return false
 			last[id] = r
 			_put(g, e, r, false)

@@ -119,7 +119,7 @@ const HEAVY := ["lift", "dash", "leap", "land", "rise", "quake", "roll", "pounce
 static func harm(e) -> int:
 	var lv := int(e.job.get("lv", 1))
 	if e.job.has("knight"):
-		return 2 if e.job["step"] in ["bash", "cross"] else 1
+		return 2 if String(e.job["step"]).begins_with("chop") else 1
 	if e.job.get("grand", false) and e.job["step"] in ["leap", "land", "dash", "lunge", "sweep", "burst"]:
 		return 2
 	return 2 if lv >= 10 or lv >= 4 and e.job["step"] in HEAVY else 1
@@ -802,7 +802,7 @@ static func draw(g, e) -> void:
 	var at: Vector2 = e.pos + (Vector2(sin(g.time * 50.0) * 3.0, 0) if e.flash > 0.0 else Vector2.ZERO)
 	var left := cos(e.face) < 0.0
 	var tint := Color(1.7, 1.5, 1.5) if e.flash > 0.0 else Color.WHITE
-	if rage(e) and e.flash <= 0.0:
+	if rage(e) and e.flash <= 0.0 and not j.has("knight"):
 		var hot: float = 0.12 * sin(g.time * 9.0)
 		tint = Color(1.28 + hot, 0.86, 0.8) if j["kind"] == "dev" else Color(1.2 + hot, 0.8, 1.25 + hot)      # налился кровью; марид лиловеет
 	var look := Vector2.from_angle(e.face)
@@ -813,7 +813,10 @@ static func draw(g, e) -> void:
 			Ajdaha.draw(g, e)
 		return
 	if j.has("knight"):
-		Knight.draw(g, e, at, tint)
+		if g.net.deep.friend_rides(e):
+			g.net.as_ghost(g, func(): Knight.draw(g, e, at, tint))
+		else:
+			Knight.draw(g, e, at, tint)
 		return
 	if Depths.mine(j["kind"]):
 		Depths.draw(g, e, at, tint)

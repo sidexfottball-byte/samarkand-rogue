@@ -73,8 +73,11 @@ static func run(g) -> String:
 	# верхом: тело рядом — E, по спине к загривку, клинок
 	e.job["burnt"] = 0.0
 	Aj._to(e, "walk")
-	h.pos = e.job["chain"][8] + Vector2(0, 40)
 	h.atk_t = 0.0
+	for k: int in [8, 6, 5, 7, 9, 4]:                # витки могли лечь так, что ближе окажется хвост
+		h.pos = e.job["chain"][k] + Vector2(0, 40)
+		if Aj.step_on(g) != null:
+			break
 	var tg: Dictionary = g._interact_target()
 	ok.call("можно запрыгнуть", tg.get("type", "") == "climb", tg.get("label", tg))
 	g.GolemRide.mount(g, e)
