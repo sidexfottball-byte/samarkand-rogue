@@ -342,7 +342,7 @@ func _shape(g, b: Rect2i, c: Vector2) -> void:
 
 
 func _treasure(g, c: Vector2, rich: int, r = null) -> void:
-	Strata.chest(g, c.x, c.y - 2.2, "Сундук" if rich < 3 else {"marid": "Клад марида", "ajdaha": "Клад Аждахи", "knight": "Клад рыцаря"}.get(Strata.id_of(floor_n), "Клад дэва"), 26 + 12 * floor_n * rich, rich, r)
+	Strata.chest(g, c.x, c.y - 2.2, "Сундук" if rich < 3 else {"marid": "Клад марида", "ajdaha": "Клад Аждахи", "knight": "Клад рыцаря", "demon": "Клад Нигоры"}.get(Strata.id_of(floor_n), "Клад дэва"), 26 + 12 * floor_n * rich, rich, r)
 	Places._loot(g, "coinpile", c.x - 1.6, c.y - 1.8, "Старые динары", 12 + 5 * floor_n, 0.6)
 	if randf() < 0.6 or rich > 2:
 		Tricks.iron(g, c.x + 1.7, c.y - 1.7)

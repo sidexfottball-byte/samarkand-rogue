@@ -7,6 +7,7 @@ extends RefCounted
 # golem — кирпичный голем: см. golem.gd.
 # ajdaha — огненный змей без лап: см. ajdaha.gd.
 # knight — четырёхрукий рыцарь: см. knight.gd.
+# demon — Нигора, последняя: см. nigora.gd.
 # calf и dev — дэвы: сильные, но глуповатые. Разбегаются по прямой, врезаются в стену и стоят со звёздами.
 # Хозяин логова (grand, 29.12) злее того, что ходит по городу: дубина сериями и с обманкой, трещина по полу до вора,
 # прыжок туда, куда вор бежит. С половины жизни звереет: зовёт мышей и телёнка, прыгает и разбегается по два раза, с потолка сыплются камни.
@@ -21,6 +22,7 @@ const Glory := preload("res://glory.gd")
 const Depths := preload("res://depths.gd")
 const Ajdaha := preload("res://ajdaha.gd")
 const Knight := preload("res://knight.gd")
+const Nigora := preload("res://nigora.gd")
 static var huge := 1.0               # в ущелье дэв великан, и удары его шире (gorge.gd)
 
 
@@ -52,7 +54,7 @@ static func make(g, kind: String, at: Vector2, floor_n: int):
 	e.alert = 1.0
 	Mob.warm(kind)
 	var more := floor_n / 3
-	e.hp = {"bones": 3 + more, "spark": 2 + more, "calf": 8 + 2 * more, "dev": mini(420, 130 + 40 * more), "marid": mini(420, 120 + 40 * more), "ajdaha": mini(480, 140 + 60 * more), "knight": mini(320, 100 + 20 * more)}.get(kind, Depths.HP.get(kind, 1) + (more if kind != "bat" else 0))
+	e.hp = {"bones": 3 + more, "spark": 2 + more, "calf": 8 + 2 * more, "dev": mini(420, 130 + 40 * more), "marid": mini(420, 120 + 40 * more), "ajdaha": mini(480, 140 + 60 * more), "knight": mini(320, 100 + 20 * more), "demon": 240}.get(kind, Depths.HP.get(kind, 1) + (more if kind != "bat" else 0))
 	e.job = {"kind": kind, "brain": think, "draw": draw, "low": low, "ward": ward, "end": end, "step": "walk", "t": randf() * 0.6, "full": e.hp, "lv": floor_n,
 		"big": kind == "calf" or NAMES.has(kind), "boss": NAMES.has(kind), "casts": 0, "dir": Vector2.RIGHT, "raised": false, "called": false, "hit": false, "side": 1.0 if randf() < 0.5 else -1.0}
 	if NAMES.has(kind):
@@ -65,6 +67,8 @@ static func make(g, kind: String, at: Vector2, floor_n: int):
 		Ajdaha.setup(g, e)
 	elif kind == "knight":
 		Knight.setup(e)
+	elif kind == "demon":
+		Nigora.setup(g, e)
 	return e
 
 
@@ -120,6 +124,8 @@ static func harm(e) -> int:
 	var lv := int(e.job.get("lv", 1))
 	if e.job.has("knight"):
 		return 2 if String(e.job["step"]).begins_with("chop") else 1
+	if e.job.has("witch"):
+		return 2 if e.job["step"] == "dive" else 1
 	if e.job.get("grand", false) and e.job["step"] in ["leap", "land", "dash", "lunge", "sweep", "burst"]:
 		return 2
 	return 2 if lv >= 10 or lv >= 4 and e.job["step"] in HEAVY else 1
@@ -141,6 +147,9 @@ static func think(g, e, dt: float) -> void:
 		return
 	if j.has("knight"):
 		Knight.think(load("res://deep_foes.gd"), g, e, dt)
+		return
+	if j.has("witch"):
+		Nigora.think(load("res://deep_foes.gd"), g, e, dt)
 		return
 	if j.has("fool") and Fool.step(g, e, dt):
 		return
@@ -372,7 +381,7 @@ static func _clap(g, e) -> void:
 
 
 const CALLS := {"dev": ["bat", "bat", "calf"], "marid": ["spark", "spark", "drummer"], "ajdaha": ["spider", "spider", "beetle"]}
-const NAMES := {"dev": "Дэв", "marid": "Марид", "ajdaha": "Аждаха", "knight": Knight.NAME}      # хозяева логова
+const NAMES := {"dev": "Дэв", "marid": "Марид", "ajdaha": "Аждаха", "knight": Knight.NAME, "demon": Nigora.NAME}      # хозяева логова
 const HANG := 0.45                   # сколько дубина висит при обманке
 static func rage(e) -> bool: return e.job.get("grand", false) and e.hp * 2 < int(e.job["full"])
 
@@ -662,6 +671,8 @@ static func ward(g, e) -> bool:
 		return Ajdaha.ward(g, e)
 	if e.job.has("knight"):
 		return Knight.ward(g, e)
+	if e.job.has("witch"):
+		return Nigora.ward(g, e)
 	if e.job["step"] == "leap":
 		return true              # он в воздухе
 	if e.job["step"] == "bones":
@@ -720,6 +731,9 @@ static func end(g, e) -> void:
 	if e.job.has("knight"):
 		Knight.end(null, g, e)
 		return
+	if e.job.has("witch"):
+		Nigora.end(null, g, e)
+		return
 	crumble(g, e)
 
 
@@ -737,14 +751,14 @@ static func crumble(g, e) -> void:
 		return
 	g.fx.perish(g, e.job["kind"], e.pos)
 	g._sfx({"bones": "bone_fall", "spark": "fire_hit", "marid": "jinn_gone", "calf": "dev_hurt"}.get(e.job["kind"], "dev_fall"), e.pos)
-	var pay: int = {"bones": 2, "spark": 3, "calf": 9, "dev": 60, "marid": 80, "ajdaha": 110, "knight": 140}[e.job["kind"]]
+	var pay: int = {"bones": 2, "spark": 3, "calf": 9, "dev": 60, "marid": 80, "ajdaha": 110, "knight": 140, "demon": 220}[e.job["kind"]]
 	g.deep._coins(g, e.pos, pay)
 	if e.job["kind"] == "dev":
 		g.Suits.skin(g, e.pos)
 	if e.job["boss"]:
 		g.shake = 1.0
 		Glory.fall(g, e.pos)
-		g._float({"marid": "Марид побеждён!", "ajdaha": "Аждаха повержен!", "knight": "Рыцарь пал!"}.get(e.job["kind"], "Дэв повержен!"), e.pos + Vector2(-80, -200), Color("ffe08a"))
+		g._float({"marid": "Марид побеждён!", "ajdaha": "Аждаха повержен!", "knight": "Рыцарь пал!", "demon": "Нигора повержена!"}.get(e.job["kind"], "Дэв повержен!"), e.pos + Vector2(-80, -200), Color("ffe08a"))
 
 
 # ---------- рисование ----------
@@ -759,6 +773,9 @@ static func low(g, e) -> void:
 		return
 	if e.job.has("knight"):
 		Knight.low(g, e)
+		return
+	if e.job.has("witch"):
+		Nigora.low(g, e)
 		return
 	var c: CanvasItem = g.world
 	var j: Dictionary = e.job
@@ -802,7 +819,7 @@ static func draw(g, e) -> void:
 	var at: Vector2 = e.pos + (Vector2(sin(g.time * 50.0) * 3.0, 0) if e.flash > 0.0 else Vector2.ZERO)
 	var left := cos(e.face) < 0.0
 	var tint := Color(1.7, 1.5, 1.5) if e.flash > 0.0 else Color.WHITE
-	if rage(e) and e.flash <= 0.0 and not j.has("knight"):
+	if rage(e) and e.flash <= 0.0 and not j.has("knight") and not j.has("witch"):
 		var hot: float = 0.12 * sin(g.time * 9.0)
 		tint = Color(1.28 + hot, 0.86, 0.8) if j["kind"] == "dev" else Color(1.2 + hot, 0.8, 1.25 + hot)      # налился кровью; марид лиловеет
 	var look := Vector2.from_angle(e.face)
@@ -817,6 +834,12 @@ static func draw(g, e) -> void:
 			g.net.as_ghost(g, func(): Knight.draw(g, e, at, tint))
 		else:
 			Knight.draw(g, e, at, tint)
+		return
+	if j.has("witch"):
+		if g.net.deep.friend_rides(e):
+			g.net.as_ghost(g, func(): Nigora.draw(g, e, at, tint))
+		else:
+			Nigora.draw(g, e, at, tint)
 		return
 	if Depths.mine(j["kind"]):
 		Depths.draw(g, e, at, tint)

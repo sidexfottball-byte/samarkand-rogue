@@ -16,6 +16,7 @@ const LIST := {
 	"dev": "Дэв глуп: пусть врежется, уснёт от вина или упадёт в яму.",
 	"marid": "Марид устаёт и прячется в кувшин. Бей по кувшину.",
 	"ajdaha": "Чешую Аждахи клинок не берёт. Прыгай на спину и бей в загривок. Вспыхнет весь: отбивай комья.",
+	"demon": "Нигора всё время в воздухе. Увернись от пике и хватай за хвост. Тени: режь натянутую нить. Во тьме тень есть только у настоящей.",
 	"knight": "Латы рыцаря не взять. Застряла сабля, беги по ней и режь руку. Щит отбивай. Застряла цепь, беги к шлему.",
 	"golem": "У голема на спине горячий кирпич.",
 	"bat": "Летучая мышь боится огня. Держи факел, она закружит дальше.",
@@ -76,6 +77,7 @@ static func open(g, e) -> bool:
 		"jinn": return step in ["cast", "tired"] or iron(g)
 		"ajdaha": return e.job.has("chain") and g.deep.Foes.Ajdaha.ready(e)
 		"knight": return g.deep.Foes.Knight.open(g, e)
+		"demon": return g.deep.Foes.Nigora.open(g, e)
 		"golem": return absf(angle_difference(e.face, (g.hero.pos - e.pos).angle())) > 1.9
 		"hound", "thug": return true
 		"bat", "beetle", "ghoul", "drummer", "spider", "ajina", "mimic": return g.deep.Foes.Depths.open(g, e)
@@ -119,10 +121,12 @@ static func hit(g, e, dmg: int, dir: Vector2) -> int:
 				e.job["t"] = 0.0
 				g.fx.cast(e.pos + Vector2(0, -42), false)
 				return dmg * 2
-		"calf", "dev", "marid", "golem", "beetle", "ghoul", "spider", "ajina", "drummer", "mimic", "knight":
+		"calf", "dev", "marid", "golem", "beetle", "ghoul", "spider", "ajina", "drummer", "mimic", "knight", "demon":
 			if open(g, e):
 				if e.job.has("knight"):
 					return g.deep.Foes.Knight.soften(e, dmg)
+				if e.job.has("witch"):
+					return g.deep.Foes.Nigora.soften(g, e, dmg)
 				found(g, e, false)             # прибавку к удару они считают сами
 		"jinn":
 			if e.job["step"] == "smoke":
@@ -190,7 +194,7 @@ static func draw(g, c: CanvasItem) -> void:
 			continue
 		if kind(e) == "bones" and g.fx.way(g._weapon_def()) != "blunt":
 			continue
-		var high: float = {"dev": 236.0, "calf": 150.0, "golem": 190.0, "ajdaha": 200.0, "knight": 186.0, "marid": 130.0, "jinn": 172.0}.get(kind(e), 112.0)
+		var high: float = {"dev": 236.0, "calf": 150.0, "golem": 190.0, "ajdaha": 200.0, "knight": 186.0, "demon": 230.0, "marid": 130.0, "jinn": 172.0}.get(kind(e), 112.0)
 		var at: Vector2 = e.pos + Vector2(0, -high + sin(g.time * 9.0) * 3.0)
 		var r := 9.0
 		c.draw_colored_polygon(PackedVector2Array([at + Vector2(0, -r - 3), at + Vector2(r + 2, 0), at + Vector2(0, r + 3), at + Vector2(-r - 2, 0)]), Color("2a1a10"))

@@ -5,8 +5,8 @@ extends RefCounted
 # За побеждённого врага и пройденную комнату монеты получают оба, вещи из сундука достаются тому, кто взял.
 const TS := 48.0
 const WELL := 7                 # кусок города, где колодец: Старое кладбище
-const KINDS := ["bones", "spark", "calf", "dev", "marid", "golem", "bat", "beetle", "ghoul", "drummer", "spider", "ajina", "mimic", "ajdaha", "knight"]
-const STEPS := ["walk", "rest", "aim", "back", "bones", "burn", "climb", "club", "crouch", "cut", "dash", "dizzy", "drink", "fall", "heap", "heed", "hunt", "jolt", "jug", "land", "leap", "lift", "open", "pant", "pit", "ridden", "rise", "run", "sink", "sleep", "sniff", "step", "stir", "stuck", "up", "wind", "swoop", "curl", "roll", "flip", "under", "quake", "lost", "beat", "spit", "pounce", "stand", "strike", "coil", "lunge", "inhale", "breathe", "whip", "sweep", "wrap", "squeeze", "ignite", "spew", "stung", "dive", "under", "burst", "whirl", "rain", "throw", "reel", "tug", "yank", "stuck", "rip", "toss", "spin", "lose", "cutr", "cutl", "stabr", "stabl", "chopr", "chopl", "punch", "kick", "fist", "head"]
+const KINDS := ["bones", "spark", "calf", "dev", "marid", "golem", "bat", "beetle", "ghoul", "drummer", "spider", "ajina", "mimic", "ajdaha", "knight", "demon"]
+const STEPS := ["walk", "rest", "aim", "back", "bones", "burn", "climb", "club", "crouch", "cut", "dash", "dizzy", "drink", "fall", "heap", "heed", "hunt", "jolt", "jug", "land", "leap", "lift", "open", "pant", "pit", "ridden", "rise", "run", "sink", "sleep", "sniff", "step", "stir", "stuck", "up", "wind", "swoop", "curl", "roll", "flip", "under", "quake", "lost", "beat", "spit", "pounce", "stand", "strike", "coil", "lunge", "inhale", "breathe", "whip", "sweep", "wrap", "squeeze", "ignite", "spew", "stung", "dive", "under", "burst", "whirl", "rain", "throw", "reel", "tug", "yank", "stuck", "rip", "toss", "spin", "lose", "cutr", "cutl", "stabr", "stabl", "chopr", "chopl", "punch", "kick", "fist", "head", "skim", "claw", "sting", "hurl", "cast", "gust", "clutch", "blink", "soar", "pull", "round", "melt", "tow"]
 const NUMS := ["t", "haste", "z", "hop", "side", "wide", "behind", "out", "aim", "burnt", "turn", "lean"]
 const SPOTS := ["dir", "to", "from", "spot"]
 const FLAGS := ["raised", "called", "hit", "slammed", "loose", "told", "blind", "drop", "rider", "tame", "burst"]
@@ -442,6 +442,9 @@ func follow(g, e, dt: float) -> void:
 	if j.has("knight"):
 		g.deep.Foes.Knight.puppet(g, e, dt)
 		return
+	if j.has("witch"):
+		g.deep.Foes.Nigora.puppet(g, e, dt)
+		return
 	if j["step"] == "leap" and j.has("from") and j.has("to"):
 		var u := clampf(j["t"] / 0.75, 0.0, 1.0)
 		e.pos = (j["from"] as Vector2).lerp(j["to"], u)
@@ -509,7 +512,7 @@ func read_ride(l) -> Dictionary:
 
 func seat(g, h, r: Dictionary) -> void:
 	var e = net.men.by_id.get(r.get("id", 0))
-	if r.is_empty() or e == null or not foe(e) or not e.job["kind"] in ["golem", "ajdaha", "knight"] or e.dead or not with_me(g):
+	if r.is_empty() or e == null or not foe(e) or not e.job["kind"] in ["golem", "ajdaha", "knight", "demon"] or e.dead or not with_me(g):
 		h.ride = null
 		return
 	if h.ride != null and h.ride["act"] == "cut" and r["act"] == "stuck":

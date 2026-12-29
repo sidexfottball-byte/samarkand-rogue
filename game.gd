@@ -3852,8 +3852,7 @@ func _update_cam(dt: float) -> void:
 		focus = (hero.pos + p2["pos"]) * 0.5
 	if lvl.key == "deep":
 		focus = deep.Foes.Ajdaha.eye(self, focus)      # длинный змей помещается в кадр
-		if not Glory.look.is_empty():
-			focus = Glory.look[0] + Vector2(0, 20)
+		focus = deep.Foes.Nigora.eye(self, focus)
 	var target := focus - Vector2(640, 380) + Look.camera(self, dt)
 	target.x = clampf(target.x, 0.0, lvl.W * TS - 1280.0)
 	target.y = clampf(target.y, 0.0, lvl.H * TS - 720.0)
@@ -4546,6 +4545,7 @@ func _hero_strike() -> void:
 	if lvl.key == "deep":
 		deep.Foes.Ajdaha.bat(self)
 		deep.Foes.Knight.bat(self)
+		deep.Foes.Nigora.bat(self)
 	deep.Foes.Ajdaha.lend(self)      # длинного змея бьют туда, где достали
 	_strike_now()
 	deep.Foes.Ajdaha.back(self)
@@ -6659,6 +6659,8 @@ func _update_lights() -> void:
 				deep.Foes.Ajdaha.lights(self, e, dyn_lights)
 			elif e.job.has("knight") and not e.dead:
 				deep.Foes.Knight.lights(self, e, dyn_lights)
+			elif e.job.has("witch") and not e.dead:
+				deep.Foes.Nigora.lights(self, e, dyn_lights)
 			elif deep.Foes.Depths.mine(e.job.get("kind", "")) and not e.dead:
 				var own: Array = deep.Foes.Depths.light(e)
 				dyn_lights.append([Vector4(own[0].x - cam_view.x, own[0].y - cam_view.y, own[1], own[2]), Color(own[3], 0.0)])

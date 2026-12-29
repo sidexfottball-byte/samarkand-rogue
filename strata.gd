@@ -39,6 +39,8 @@ const LIST := {
 		"pal": {"c": ["120a10", "4a2230", "c0602c", "ffdc8c"], "fog": "ff9040", "mist": [0.30, 0.30], "k": [0.80, 0.80], "mix": 0.0, "air": [1.60, 1.26, 1.04]}},
 	"knight": {"name": "Зал четырёхрукого", "look": "deep_knight", "who": ["bones", "shield", "golem"], "new": "",
 		"pal": {"c": ["0c0e18", "2c3450", "8a7a86", "ffd9a0"], "fog": "c08a70", "mist": [0.26, 0.26], "k": [0.80, 0.80], "mix": 0.0, "air": [1.36, 1.26, 1.30]}},
+	"demon": {"name": "Зал алых нитей", "look": "deep_witch", "who": ["bones", "spark", "ajina"], "new": "",
+		"pal": {"c": ["0e0814", "3a1c40", "a04a6a", "ffc8d0"], "fog": "c06080", "mist": [0.28, 0.28], "k": [0.80, 0.80], "mix": 0.0, "air": [1.42, 1.16, 1.36]}},
 	"halt": {"name": "Привал: здесь безопасно", "look": "deep", "who": [], "new": "",
 		"pal": {"c": ["1c100e", "5e3a2a", "c89a5c", "fff0c8"], "fog": "ffcf90", "mist": [0.12, 0.12], "k": [0.72, 0.72], "mix": 0.0, "air": [1.62, 1.40, 1.16]}},
 }
@@ -46,7 +48,7 @@ const GOODS := {      # полки кузнеца: что, цена, подпи�
 	"heal": [26, "Горячий отвар"], "iron": [24, "2 слитка железа"], "picks": [20, "3 отмычки"], "rune": [85, "Руна"]}
 
 
-const HOSTS := ["dev", "marid", "ajdaha", "knight"]      # хозяева третьего, шестого, девятого и двенадцатого ярусов
+const HOSTS := ["dev", "marid", "ajdaha", "knight", "demon"]      # хозяева третьего, шестого, девятого, двенадцатого и пятнадцатого ярусов
 
 
 static func id_of(n: int) -> String:
@@ -294,7 +296,7 @@ static func _graves(im: Image, lvl, b: Rect2i) -> void:
 
 # стена пещеры: не кладка с окнами, а порода; у рудника — крепь
 static func wall(im: Image, p: Dictionary, w: int, id: String, torch_xs: Array) -> void:
-	if id in ["crypt", "kariz", "marid", "halt", "knight"]:
+	if id in ["crypt", "kariz", "marid", "halt", "knight", "demon"]:
 		M.wall_face(im, p, w, torch_xs, "girih")
 		if id == "kariz":
 			for k in w / 90:
@@ -825,6 +827,8 @@ static func below(n: int) -> String:
 		return "Ниже Аждаха, огненный змей. Чешую мечом не взять. Запрыгни ему на спину, когда проползает мимо, и бей в загривок."
 	if id_of(n) == "knight":
 		return "Ниже рыцарь о четырёх руках. Латы не пробить. Жди, пока промажет и застрянет, и лезь прямо на него."
+	if id_of(n) == "demon":
+		return "Ниже она сама, Нигора. Не стой под ней. Пролетит низко, хватай за хвост. А тени её режь по нитям."
 	if id_of(n) == "marid":
 		return "Ниже марид. Три раза наколдует и лезет в кувшин отдыхать. Вот по кувшину и бей."
 	return "Ниже дэв. Сильный, да глупый: пусть врежется лбом или упадёт в яму. С такими и вино помогает."

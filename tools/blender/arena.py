@@ -69,6 +69,25 @@ def arena(anim, t, k, n):
             for s in (-1, 1): grow(q, unit(d + v3(s * g.uniform(.35, .75), g.uniform(-.25, .25), g.uniform(0, .3))), r * .76, z * .8)
         for x, a in ((-7, -.35), (5, .3), (0, 0)): grow(v3(x, 0, 0), unit(v3(a, 0, 1)), 3.0, 1.0)
         m.ball(v3(0, 1, 1), (14, 8, 4), rgb("5a6a78"), HAT, n=10)
+    elif anim == "veil":                                              # рваное полотнище на верёвке, розовое с лиловым
+        a = 2 * pi * k / n; X = np.linspace(-20, 20, 61); Z = np.linspace(66, 5, 60); rag = lambda x: 9 * abs(sin(x * .34 + .5)) + 5 * abs(sin(x * .9))
+        for s in (-1, 1): m.tube(P((s * 21, 0, 0), (s * 21.5, 0, 69)), [1.7, 1.3], DARKW, HAT, n=8)
+        m.tube([v3(x, 0, 68 - 2.5 * cos(x * .07)) for x in np.linspace(-22, 22, 15)], [.8] * 15, OLD, HAT, n=5)
+        G = np.array([[v3(x, -1.5 - 2.6 * sin(x * .62 + a * .5 * 2) * (66 - z) / 50 - 1.2 * sin(z * .1 + a), z - 2.5 * cos(x * .07) - rag(x) * (66 - z) / 61) for x in X] for z in Z])
+        C = np.array([[tone((rgb("e79ab0") if abs(x) > 17.6 or z < 13 else rgb("6a3f8a")) * (1 - .35 * (66 - z) / 61), .2 * sin(x * .62 + a)) for x in X] for z in Z]); m.grid(G, C, SASH)
+    elif anim == "doll":                                              # деревянная кукла стоит на трёх алых нитях, качается
+        a = 2 * pi * k / n; sw = 2.2 * sin(a); top = v3(0, 0, 92); W_ = rgb("a87850"); b = v3(sw, 0, 27); R = ry(.09 * sin(a)); q_ = lambda *v: b + R @ v3(*v)
+        m.ball(q_(0, 0, 21), (5.4, 5.0, 6.0), W_, HAT, R, 12); m.ball(q_(0, 0, 8), (5.4, 4, 7.5), rgb("7a2c3c"), HAT, R, 11); m.tube([q_(0, 0, 3), q_(0, 0, -8)], [5, 8.5], rgb("5c1c30"), SASH, n=12)
+        for s in (-1, 1):
+            m.ball(q_(s * 2.1, -4.6, 21.6), (1.2, .7, 1.5), rgb("1c1018"), HAT, n=6); e = q_(s * 9, -1, 8 + 2 * sin(a + s)); h_ = q_(s * 11, -3, 17 + 3 * sin(a + s * 1.3)) if s > 0 else q_(s * 10, 0, -2)
+            m.tube([q_(s * 5, 0, 13), e, h_], [1.7, 1.5, 1.2], tone(W_, -.1), HAT, n=7); m.ball(h_, (1.9,) * 3, W_, HAT, n=7); m.tube([q_(s * 3, 0, -6), q_(s * 3.6, -1, -15), q_(s * 3.4, 0, -24)], [1.9, 1.6, 1.5], tone(W_, -.15), HAT, n=7); m.ball(q_(s * 3.4, -1.5, -25), (2, 3, 1.4), DARKW, HAT, n=7)
+            m.tube([h_, v3(s * 6, 0, 93)], [.55, .55], v3(1, .1733, .2511), GLOW, n=4)
+        m.tube([q_(0, 0, 27), v3(0, 0, 94)], [.55, .55], v3(1, .1733, .2511), GLOW, n=4); m.tube([q_(-2.6, -4.7, 18.4), q_(0, -5.2, 17.6), q_(2.6, -4.7, 18.4)], [.5, .6, .5], rgb("3a1018"), HAT, n=4)
+    elif anim == "candles":                                           # свечи, оплывшие в одну кучу
+        a = 2 * pi * k / n; m.ball(v3(0, 0, 1), (17, 12, 3.4), rgb("8a5a68"), HAT, n=14)
+        for q, (x, y, h) in enumerate(((0, 2, 25), (-8, 0, 17), (8, 1, 20), (-3, -6, 11), (5, -6, 13), (-13, 3, 9), (13, -2, 8))):
+            m.tube(P((x, y, 0), (x, y, h)), [3.4, 2.7], rgb("d8a8b0"), HAT, n=9); m.ball(v3(x + 1, y - 2, h * .6), (1.6, 1.2, h * .26), rgb("e8c0c4"), HAT, n=6)
+            f = 1 + .18 * sin(a + q * 2); m.tube([v3(x, y, h), v3(x, y, h + 3 * f), v3(x + .8 * sin(a + q), y, h + 8 * f)], [1.0, 1.9, .1], v3(1, .3, .32), GLOW, n=7); m.ball(v3(x, y - .8, h + 2.4), (.9, .7, 1.6), HOT, GLOW, n=5)
     return m
 
-ARENA = {"rack": 1, "banner": 8, "brazier": 1, "eggs": 1, "shells": 1, "ribs": 1, "skull": 1, "shell": 1, "coral": 1}
+ARENA = {"rack": 1, "banner": 8, "brazier": 1, "eggs": 1, "shells": 1, "ribs": 1, "skull": 1, "shell": 1, "coral": 1, "veil": 8, "doll": 10, "candles": 6}

@@ -71,6 +71,13 @@ const PAL := {
 		"trim": Color("9a8a68"), "carpet": Color("5a2630"), "carpet2": Color("7a3440"), "gold": Color("a8864a"),
 		"glow": Color(1.0, 0.62, 0.30), "niche": false,
 	},
+	"deep_witch": {
+		"name": "Подземелье", "void": Color("08050a"), "floor1": Color("54465c"), "floor2": Color("4a3c52"),
+		"grout": Color("2a2030"), "hi": Color("7c6a86"), "wall1": Color("46384e"), "wall2": Color("3a2e44"),
+		"mortar": Color("201826"), "cornice": Color("64506e"), "band1": Color("6e1c38"), "band2": Color("b06a80"),
+		"trim": Color("a8764a"), "carpet": Color("5a2630"), "carpet2": Color("7a3440"), "gold": Color("a8864a"),
+		"glow": Color(1.0, 0.50, 0.44), "niche": false,
+	},
 	"deep_nest": {
 		"name": "Подземелье", "void": Color("0a0608"), "floor1": Color("5c4442"), "floor2": Color("513a3a"),
 		"grout": Color("32201f"), "hi": Color("8a6a5c"), "wall1": Color("56403e"), "wall2": Color("443030"),

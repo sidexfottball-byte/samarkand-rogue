@@ -2,12 +2,14 @@ extends RefCounted
 # Арены хозяев: у каждого своя, и столбов нет ни у кого, кроме дэва. Слово автора 29.12. Зовут deep.gd и strata.gd.
 #   Марид   мраморный чертог со срезанными углами, посередине мелкий бассейн, по краям раковины и кораллы
 #   Аждаха  неровная пещера, пол свит кольцами, вокруг кладки яиц, рёбра и огненные трещины
+#   Нигора  зал-веретено, острый с боков: на полу алая звезда из нитей, с потолка висят старые куклы, рваные полотнища и свечи
 #   Рыцарь  овальное ристалище: песок в каменном кольце, стяги, стойки с оружием и жаровни
 # Вещи: tools/blender/arena.py. Всё стоит у самых стен, середина чистая.
 const F := preload("res://fine.gd")
 const Pix := preload("res://pix.gd")
 const TS := 48.0
 const T := 32
+static var dim := 1.0                # Нигора гасит свет в своём зале (nigora.gd)
 const DOOR := [67, 73]               # сюда сверху выходит коридор: эти клетки не занимать
 
 
@@ -26,6 +28,8 @@ static func inside(id: String, b: Rect2i, x: int, y: int) -> bool:
 			var a := v.angle()
 			var k := 1.0 + 0.07 * sin(a * 3.0 + 0.8) + 0.05 * sin(a * 7.0) + 0.03 * sin(a * 11.0 + 2.0)
 			return Vector2(v.x / 20.4, v.y / 8.7).length() < k
+		"demon":                         # веретено
+			return pow(absf(v.x) / 21.0, 1.5) + pow(absf(v.y) / 9.0, 2.2) < 1.0
 		"knight":
 			return Vector2(v.x / 18.6, v.y / 8.6).length() < 1.0
 	return true
@@ -53,6 +57,7 @@ static func paint(im: Image, lvl, id: String, b: Rect2i) -> void:
 		"marid": _pool(im, lvl, c)
 		"ajdaha": _nest(im, lvl, b, c)
 		"knight": _ring(im, lvl, c)
+		"demon": _star(im, lvl, c)
 
 
 static func _each(im: Image, lvl, c: Vector2, rad: Vector2, dye: Callable) -> void:
@@ -166,16 +171,48 @@ static func _ring(im: Image, lvl, c: Vector2) -> void:
 			F.line(im, at + Vector2(0, 1 + k % 2), to + Vector2(0, 1 + k % 2), 1, Color("c0aa86"))
 
 
+# круг чар: двенадцать точек по кругу, и от каждой к каждой пятой натянута алая нить; вокруг протёртый камень
+const STAR := Vector2(470, 210)
+
+static func _star(im: Image, lvl, c: Vector2) -> void:
+	_each(im, lvl, c, STAR * 1.12, func(x: int, y: int, d: float, v: Vector2):
+		if d > 1.0:
+			return null
+		var was := im.get_pixel(x, y)
+		var k := d * 1.12
+		var a := atan2(v.y / STAR.y, v.x / STAR.x)
+		if absf(k - 1.0) < 0.012 or absf(k - 0.94) < 0.007:
+			return Color("8e2440").lerp(Color("c8485c"), F.h(x / 2, y / 2, 941))
+		if k > 0.94 and k < 1.0:             # между кругами узелки
+			var u := (a + PI) / TAU * 48.0
+			return Color("a8324a") if absf(u - roundf(u)) < 0.07 else was.darkened(0.30)
+		if k < 0.94:
+			return was.lerp(Color("241428"), 0.46 + 0.16 * F.h(x / 6, y / 5, 942))
+		return was.darkened(0.12))
+	for k in 12:
+		var p := c + Vector2.from_angle(k * TAU / 12.0) * STAR * 0.94
+		var q := c + Vector2.from_angle((k + 5) * TAU / 12.0) * STAR * 0.94
+		F.line(im, p + Vector2(0, 1), q + Vector2(0, 1), 1, Color("1c0c18"))
+		F.line(im, p, q, 1, Color("a02c48"))
+	for k in 12:
+		var p := c + Vector2.from_angle(k * TAU / 12.0) * STAR * 0.94
+		for y in range(-4, 5):
+			for x in range(-6, 7):
+				var r := Vector2(x / 6.5, y / 4.5).length()
+				if r < 1.0:
+					im.set_pixel(int(p.x) + x, int(p.y) + y, Color("e0566a") if r < 0.55 else Color("5c1830"))
+
+
 # ---------- вещи у стен ----------
 
 static func furnish(g, id: String, b: Rect2i) -> void:
 	var c := mid(b)
 	# мягкий свет над серединой: бойцов видно и без факела
-	var air: Color = {"marid": Color(0.52, 0.86, 0.94), "ajdaha": Color(1.0, 0.62, 0.40), "knight": Color(1.0, 0.84, 0.66)}[id]
+	var air: Color = {"marid": Color(0.52, 0.86, 0.94), "ajdaha": Color(1.0, 0.62, 0.40), "knight": Color(1.0, 0.84, 0.66), "demon": Color(1.0, 0.66, 0.78)}[id]
 	for x: float in [-11.0, -3.7, 3.7, 11.0]:
 		var sky: Dictionary = g._prop("lava", c.x + x, c.y, [], false, "deco")
 		sky["draw"] = func(_c, _q): pass
-		sky["glow"] = func(): return [sky["pos"], 400.0, 0.46, air]
+		sky["glow"] = func(): return [sky["pos"], 400.0, 0.46 * (dim if id == "demon" else 1.0), air]
 	match id:
 		"marid":
 			for x: float in [-17.4, -9.6, -3.4, 3.4, 9.6]:
@@ -202,6 +239,14 @@ static func furnish(g, id: String, b: Rect2i) -> void:
 				var q: Dictionary = g._prop("lava", v.x, v.y, [], false, "deco")
 				q["draw"] = func(_c, _q): pass
 				q["glow"] = func(): return [q["pos"], 130.0, 0.66 + 0.10 * sin(g.time * 1.7 + k * 2.0), Color(1.0, 0.46, 0.18)]
+		"demon":
+			for v: Vector2 in [Vector2(-9.4, -6.6), Vector2(-3.1, -7.9), Vector2(3.3, -7.9), Vector2(9.6, -6.6)]:
+				_thing(g, "veil", c + v, 12.0)
+			for v: Vector2 in [Vector2(-12.6, -5.2), Vector2(-6.2, -7.5), Vector2(6.4, -7.5), Vector2(12.8, -5.2), Vector2(-14.6, 3.6), Vector2(14.8, 3.6)]:
+				_thing(g, "doll", c + v, 12.0)
+			for v: Vector2 in [Vector2(-16.0, -2.6), Vector2(0.0, -8.0), Vector2(16.2, -2.6), Vector2(-10.6, 5.9), Vector2(10.6, 5.9), Vector2(-4.4, 7.7), Vector2(4.6, 7.7)]:
+				var p := _thing(g, "candles", c + v, 14.0)
+				p["glow"] = func(): return [p["pos"] + Vector2(0, -34), 210.0, (0.84 + 0.05 * sin(g.time * 8.0 + v.x)) * dim, Color(1.0, 0.56, 0.52)]
 		"knight":
 			for x: float in [-10.4, -5.2, 0.0, 5.2]:
 				_banner(g, c + Vector2(x, -8.1 + 0.022 * x * x))
@@ -218,7 +263,7 @@ static func _thing(g, name: String, at: Vector2, r: float, light = null, far := 
 		if g.hero.pos.y < q["pos"].y and g.hero.pos.y > q["pos"].y - 90.0 and absf(g.hero.pos.x - q["pos"].x) < 40.0:
 			mod.a = 0.5
 		Pix.shadow(c, q["pos"] + Vector2(0, -2), r * 1.6, 0.4)
-		g.Mob.draw(c, "arena", name, int(g.time * 7.0 + at.x) if name == "banner" else 0, q["pos"], Vector2.DOWN, mod)
+		g.Mob.draw(c, "arena", name, int(g.time * 7.0 + at.x) if name in ["banner", "veil", "doll", "candles"] else 0, q["pos"], Vector2.DOWN, mod)
 	if light != null:
 		p["glow"] = func(): return [p["pos"] + Vector2(0, -26), far, 0.5, light]
 	return p

@@ -920,16 +920,17 @@ static func _rider(g, r: Dictionary, e) -> void:
 
 # висит на щели на одной руке и бьёт другой. Ладонь стоит на месте, тело ходит вокруг неё
 static func _dangle(g, r: Dictionary, e) -> void:
-	var h = g.hero
+	dangle(g, r, e.face + PI, _spot(e, 2), r["step"] == "stab")
+
+
+# face — куда смотрит вор, slit — за что держится (так же висит на Нигоре: nigora.gd)
+static func dangle(g, r: Dictionary, face: float, slit: Vector2, stab: bool) -> void:
 	var style: String = g._hero_style()
-	var face: float = e.face + PI
 	var df: Array = Pix.Thief.facing(Vector2.from_angle(face))
 	var turn: float = -1.0 if df[1] else 1.0
-	var stab: bool = r["step"] == "stab"
 	var tilt: float = clampf(float(r["slip"]) * 0.8 + float(r["lean"]) * 0.7, -1.0, 1.0) * -turn      # ноги уносит в сторону рывка
 	var name := "gouge" if stab else "dangle"
 	var f: int = mini(10, int(float(r["t"]) / g.GolemRide.STAB * 11.0)) if stab else clampi(roundi((tilt + 1.0) * 5.0), 0, 10)
-	var slit := _spot(e, 2)
 	var hold := slit + Vector2(-11.0 * turn if df[0] in ["up", "ne"] else 0.0, 3.0)
 	var q: Array = Pix.Hero3D.palm(df[0], name, f)
 	var off := Vector2(0, -70)
