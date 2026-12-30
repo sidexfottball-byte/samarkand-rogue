@@ -8065,6 +8065,7 @@ func draw_hud(c: CanvasItem) -> void:
 		Vitals.shades(c)
 	if mode in ["play", "lair"] and jail == null and scene == null:
 		Frost.draw(self, c)
+	Bosses.Buran.screen(self, c)      # песок в глазах от атамана
 	if mode == "play" and streets.place != "street":
 		streets.draw_inside(self,c)
 		pause.draw(self, c)

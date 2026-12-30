@@ -526,5 +526,8 @@ func _marks(g, list: Array) -> void:
 			m["done"] = func(q): B._swing(g, F["e"], q.get("dir", (g.hero.pos - F["e"].pos).normalized()), q)
 		if m.get("light", false):
 			m["caught"] = B._blind.bind(g)
+		if m["dmg"] == 0 and SHAPES[r["kind"]] == "cone" and F["key"] == "slums":      # горсть песка: в глаза и мне
+			m["caught"] = B.Buran._blind.bind(g)
+			m["done"] = func(q): B.Buran._sand(g, F["e"], q)
 		B.mark(g, SHAPES[r["kind"]], m)
 		m["t"] = r["t"]

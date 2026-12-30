@@ -34,7 +34,7 @@ static func think(B, g, e, dt: float, to: Vector2) -> void:
 	match step:
 		"walk": _walk(B, g, e, dt, to)
 		"slash":
-			var w := 0.56 if F["phase"] == 1 else 0.52
+			var w: float = F.get("long", 0.56 if F["phase"] == 1 else 0.52)
 			e.windup = maxf(0.0, w - F["st"])
 			e.face = (F["dir"] as Vector2).angle()
 			if F["st"] > w:
@@ -174,8 +174,15 @@ static func _start(B, g, e, step: String, to: Vector2) -> void:
 	F["dir"] = d
 	e.face = d.angle()
 	B._to(step)
-	if step == "slash":
-		B.mark(g, "line", {"at": e.pos, "dir": d, "len": 280.0, "wide": 54.0, "max": 0.56 if F["phase"] == 1 else 0.52, "dmg": 0})
+	if step == "slash":      # после песка рывок медленнее: вслепую тоже должно быть можно уйти
+		var w0 := 0.56 if F["phase"] == 1 else 0.52
+		if F.get("sanded", false):
+			F.erase("sanded")
+			F["long"] = 0.85
+			w0 = 0.85
+		else:
+			F.erase("long")
+		B.mark(g, "line", {"at": e.pos, "dir": d, "len": 280.0, "wide": 54.0, "max": w0, "dmg": 0})
 		return
 	var w := wind(F, step)
 	var reach := 138.0 if _beast(F) else 118.0
@@ -215,6 +222,7 @@ static func _blow(B, g, e, dt: float, to: Vector2) -> void:
 	e.windup = 0.0
 	var queue: Array = F.get("queue", [])
 	if step == "kr_sand":      # ослепил — и сразу рывок
+		F["sanded"] = true
 		F["queue"] = []
 		F["left"] = 1
 		_start(B, g, e, "slash", to)
@@ -236,13 +244,107 @@ static func _kick(g, e, m: Dictionary) -> void:
 
 static func _sand(g, e, m: Dictionary) -> void:
 	var d: Vector2 = m["dir"]
+	var v: Vector2 = g.hero.pos - e.pos      # увернулся, но рядом: пара песчинок всё же долетает
+	if not preload("res://bosses.gd").inside(m, g.hero.pos) and v.length() < 360.0 and absf(angle_difference(d.angle(), v.angle())) < 1.1:
+		g.Bosses.F["eye"] = {"at": g.time, "hit": false, "from": e.pos, "seed": randi()}
 	for k in 5:
 		g.fx.smoke(e.pos + d * (50.0 + 55.0 * k), 3 + k, Color(0.86, 0.68, 0.40, 0.8), 10.0 + 7.0 * k, 24.0)
 
 
 static func _blind(g) -> void:
 	g.hero.numb_t = 1.1
+	g.Bosses.F["eye"] = {"at": g.time, "hit": true, "from": g.Bosses.F["e"].pos, "seed": randi()}
 	g._float("Песок в глаза!", g.hero.pos + Vector2(-56, -112), Color("ffd890"))
+
+
+# ---------- песок на экране (только у того, в кого попал) ----------
+
+const FLY := 0.16
+const STICK := 1.35
+const GONE := 2.5
+const TONES := [Color(0.84, 0.66, 0.40), Color(0.64, 0.47, 0.27), Color(0.95, 0.81, 0.54), Color(0.74, 0.56, 0.33)]
+
+
+# летит от атамана, облепляет стекло и осыпается; красные отметки ударов сквозь него видно
+static func screen(g, c: CanvasItem) -> void:
+	var F: Dictionary = g.Bosses.F
+	if F.is_empty() or not F.has("eye") or g.mode != "play":
+		return
+	var eye: Dictionary = F["eye"]
+	var age: float = g.time - eye["at"]
+	var hit: bool = eye["hit"]
+	if age < 0.0 or age > (GONE if hit else 0.9):
+		F.erase("eye")
+		return
+	var rng := RandomNumberGenerator.new()
+	rng.seed = eye["seed"]
+	var from: Vector2 = ((eye["from"] as Vector2) + Vector2(0, -40) - g.cam_view) * float(g.zoom)
+	var me: Vector2 = (g.hero.pos + Vector2(0, -30) - g.cam_view) * float(g.zoom)
+	var u := clampf(age / FLY, 0.0, 1.0)
+	var fall := maxf(0.0, age - (STICK if hit else 0.3))
+	var fade := 1.0 - clampf(fall / (GONE - STICK if hit else 0.6), 0.0, 1.0)
+	if hit:
+		c.draw_rect(Rect2(0, 0, 1280, 720), Color(0.80, 0.62, 0.36, 0.30 * u * fade))
+		for i in 44:      # комья мокрой пыли и песка на стекле, гуще всего перед вором
+			var to := Vector2(rng.randf_range(0, 1280), rng.randf_range(0, 720))
+			if i % 2 == 0:
+				to = me + Vector2.from_angle(rng.randf() * TAU) * Vector2(360, 230) * sqrt(rng.randf())
+			var r := rng.randf_range(24.0, 74.0)
+			var tone: Color = TONES[i % TONES.size()]
+			var slide := fall * fall * rng.randf_range(120.0, 620.0)
+			var at := from.lerp(to, u) + Vector2(0, slide)
+			var a := (0.50 + rng.randf() * 0.22) * fade
+			var lump := PackedVector2Array()
+			for k in 13:      # рваный край, а не круг
+				lump.append(at + Vector2.from_angle(TAU * k / 13.0) * r * rng.randf_range(0.62, 0.92) * (0.3 + 0.7 * u))
+			c.draw_colored_polygon(lump, Color(tone, a))
+			for k in 34:      # зерно внутри и вокруг
+				var out := Vector2.from_angle(rng.randf() * TAU) * r * sqrt(rng.randf()) * 1.35 * (0.3 + 0.7 * u)
+				var w := float(rng.randi_range(1, 3)) * 3.0
+				c.draw_rect(Rect2((at + out - Vector2(w, w) * 0.5).floor(), Vector2(w, w)), Color(TONES[(i + k) % TONES.size()], minf(1.0, a * 1.5)))
+			if slide > 6.0:      # потёк за комом
+				for k in 14:
+					var w := float(rng.randi_range(1, 3)) * 3.0
+					c.draw_rect(Rect2(at + Vector2(rng.randf_range(-r, r) * 0.5, -rng.randf() * minf(slide, 110.0)), Vector2(w, w)), Color(tone, a))
+	for i in (900 if hit else 60):
+		var to := Vector2(rng.randf_range(0, 1280), rng.randf_range(0, 720))
+		if not hit:
+			to = me + Vector2.from_angle(rng.randf() * TAU) * 260.0 * sqrt(rng.randf())
+		var r := rng.randf_range(1.6, 5.0)
+		var at := from.lerp(to, u) + Vector2(rng.randf_range(-8, 8), fall * fall * rng.randf_range(300.0, 900.0) + fall * 30.0)
+		var tone: Color = TONES[(i + 1) % TONES.size()]
+		c.draw_rect(Rect2(at - Vector2(r, r) * 0.7, Vector2(r, r) * 1.4), Color(tone, 0.95 * fade))
+		if u < 1.0:      # пока летит, за каждой тянется след
+			c.draw_line(at, at.lerp(from, 0.12), Color(tone, 0.5), r)
+	if hit:      # куда бьют, видно и сквозь песок
+		c.draw_set_transform(-g.cam_view * g.zoom, 0.0, Vector2.ONE * g.zoom)
+		for m in F["marks"]:
+			if m.get("dmg", 1) == 0 and m["kind"] != "line":
+				continue
+			var red := Color(1.0, 0.16, 0.10, 0.34 * fade + 0.14)
+			var at: Vector2 = m["at"]
+			match m["kind"]:
+				"circle":
+					c.draw_set_transform((at - g.cam_view) * g.zoom, 0.0, Vector2(g.zoom, g.zoom / 1.2))
+					c.draw_circle(Vector2.ZERO, m["r"], Color(red, red.a * 0.4))
+					c.draw_arc(Vector2.ZERO, m["r"], 0.0, TAU, 32, red, 3.0)
+					c.draw_set_transform(-g.cam_view * g.zoom, 0.0, Vector2.ONE * g.zoom)
+				"cone":
+					var a: float = (m["dir"] as Vector2).angle()
+					var pts := PackedVector2Array([at])
+					for k in 11:
+						pts.append(at + Vector2.from_angle(a - m["half"] + m["half"] * 0.2 * k) * m["len"])
+					c.draw_colored_polygon(pts, Color(red, red.a * 0.4))
+					pts.append(at)
+					c.draw_polyline(pts, red, 3.0)
+				_:
+					var d: Vector2 = m["dir"]
+					var side: Vector2 = d.orthogonal() * float(m["wide"]) * 0.5
+					var pts := PackedVector2Array([at + side, at + side + d * m["len"], at - side + d * m["len"], at - side])
+					c.draw_colored_polygon(pts, Color(red, red.a * 0.4))
+					pts.append(at + side)
+					c.draw_polyline(pts, red, 3.0)
+		c.draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 
 
 # ---------- буран: пропал в пыли, трижды проносится насквозь ----------

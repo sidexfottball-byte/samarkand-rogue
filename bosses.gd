@@ -25,7 +25,7 @@ const LIST := {
 	"registan": {"hall": "Караульня", "name": "Начальник ночной стражи", "style": "captain", "wid": "sabre", "armed": true, "hp": 67, "at": Vector2(59.4, 18.3), "floor": "tile",
 		"cry": "Рычит. На шее ключи и фонарь.", "beast": true, "use": "Показать приказ с печатью"},
 	"slums": {"hall": "Берлога атамана", "name": "Атаман Кара-Буран", "style": "bandit", "wid": "sabre", "armed": true, "hp": 124, "at": Vector2(30.8, 18.3), "floor": "clay",
-		"cry": "Один? Ко мне? Уважаю. Режь его!", "use": "Высыпать утаённую долю"},
+		"cry": "Один? Ко мне? Уважаю. Ну, покажи себя!", "use": "Высыпать утаённую долю"},
 	"observatory": {"hall": "Зал звездочёта", "name": "Звездочёт эмира", "style": "elder", "wid": "dagger", "armed": false, "hp": 49, "at": Vector2(40.0, 4.3), "floor": "marble",
 		"cry": "Звёзды сказали: сегодня ты сгоришь.", "use": "Вставить кривую линзу"},
 	"palace": {"hall": "Тронный зал", "name": "Зулмат-бек", "style": "emir", "wid": "sabre", "armed": true, "hp": 93, "at": Vector2(-1, -1), "floor": "marble",

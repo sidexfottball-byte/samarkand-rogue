@@ -82,7 +82,12 @@ func host() -> void:
 			if not B.F.is_empty():
 				steps[B.F["step"]] = true
 				prey[B.F.get("prey", false)] = true
-		await _run(7.0, look)
+		if key == "slums":      # горсть песка другу в глаза
+			await _run(3.0, look)
+			B.Buran._start(B, g, B.F["e"], "kr_sand", g.net.ghost.pos - B.F["e"].pos)
+			await _run(4.0, look)
+		else:
+			await _run(7.0, look)
 		t._ok("веду я " + key, not B.F.get("far", false))
 		t._ok("гость достал " + key, B.F["e"].hp < full, [B.F["e"].hp, full])
 		t._ok("гонится за обоими " + key, prey.size() == 2, prey)
@@ -125,6 +130,7 @@ func guest() -> void:
 			saw["men"] = maxi(saw["men"], B.F["men"].size())
 			saw["out"] = saw["out"] or B.F.get("out", false)
 			saw["phase"] = maxi(saw["phase"], B.F["phase"])
+			saw["eye"] = saw.get("eye", false) or B.F.has("eye")
 			if key != "bazaar":
 				saw["looks"][B.Looks.pose(g, B.F, e)[0]] = true
 			if Time.get_ticks_msec() * 0.001 > hit[0]:
@@ -153,6 +159,7 @@ func guest() -> void:
 		if key == "bazaar":
 			t._ok("весы видны у друга", saw["steps"].keys().any(func(n): return n.begins_with("vz_")), saw["steps"].keys())
 		if key == "slums":
+			t._ok("песок долетел до друга", saw["eye"], saw["steps"].keys())
 			t._ok("чудище вылезло у друга", saw["out"] and saw["looks"].size() >= 4, saw["looks"].keys())
 			t._ok("атаман дерётся один", saw["men"] == 0 and saw["steps"].keys().any(func(n): return n.begins_with("kr_")), [saw["men"], saw["steps"].keys()])
 			var had: int = B.F["e"].hp
