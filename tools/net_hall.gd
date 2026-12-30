@@ -154,7 +154,7 @@ func guest() -> void:
 			t._ok("весы видны у друга", saw["steps"].keys().any(func(n): return n.begins_with("vz_")), saw["steps"].keys())
 		if key == "slums":
 			t._ok("чудище вылезло у друга", saw["out"] and saw["looks"].size() >= 4, saw["looks"].keys())
-			t._ok("люди атамана", saw["men"] == 2, saw["men"])
+			t._ok("атаман дерётся один", saw["men"] == 0 and saw["steps"].keys().any(func(n): return n.begins_with("kr_")), [saw["men"], saw["steps"].keys()])
 			var had: int = B.F["e"].hp
 			await t._until(func():
 				_live()

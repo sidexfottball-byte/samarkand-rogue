@@ -77,6 +77,12 @@ static func _owl(F: Dictionary, e, st: float, t: float) -> Array:
 # чудище сидит в атамане: наружу после половины жизни, из дыма опять выходит человеком и лопается
 static func _buran(F: Dictionary, e, st: float, t: float) -> Array:
 	match F["step"]:
+		"kr_a", "kr_b", "kr_back", "kr_ring", "kr_yank":      # замах когтями, потом круговой мах телом
+			var w: float = preload("res://buran_fight.gd").wind(F, F["step"])
+			return ["wind", int(st * 14.0), true] if st < w else ["spin", int((st - w) * 30.0), true]
+		"kr_fake": return ["wind", int(st * 14.0), true]
+		"kr_stuck": return ["dizzy", int(st * 11.0), true]
+		"kr_slide": return ["glide", int(st * 26.0), true]
 		"slash": return ["wind", int(st * 14.0), true]
 		"lunge": return ["dash", int(st * 18.0), true]
 		"behind":

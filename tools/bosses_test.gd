@@ -82,7 +82,7 @@ static func _force(key: String) -> void:
 	var e = B.F["e"]
 	var seen := {}
 	var t := 0
-	while t < 60 * (900 if key == "bazaar" else 600) and not B.F.is_empty() and B.F["over"] == "":
+	while t < 60 * (900 if key in ["bazaar", "slums"] else 600) and not B.F.is_empty() and B.F["over"] == "":
 		t += 1
 		seen[B.F["step"]] = true
 		var h = g.hero
@@ -98,7 +98,7 @@ static func _force(key: String) -> void:
 			if t % 30 == 0:
 				g.inp["roll"] = true
 		else:
-			var open: bool = foe != e or B.F["step"] in ["dizzy", "rest", "greed", "relight", "stars", "throw"]
+			var open: bool = foe != e or B.F["step"] in ["dizzy", "rest", "greed", "relight", "stars", "throw", "kr_stuck"]
 			if key == "bazaar" and B.F["step"] in ["vz_r", "vz_l", "vz_hold", "vz_slam"] and B.F["st"] < 0.25:
 				open = true      # меняла почти не стоит: бить приходится и в начале замаха
 			var want := 36.0 if open else (100.0 if key == "bazaar" else 150.0)
@@ -109,7 +109,7 @@ static func _force(key: String) -> void:
 			if t > 60 * 24 and to.length() < 70.0 and B.F["step"] != "guard" and t % 14 == 0:
 				g.inp["attack"] = true
 		_tick()
-	_ok(key + " уворачивался", seen.has("slip" if key != "bazaar" else "guard"), seen.keys())
+	_ok(key + " уворачивался", seen.has({"bazaar": "guard", "slums": "kr_slide"}.get(key, "slip")), seen.keys())
 	_ok(key + " силой", B.beaten.get(key, "") == "force", [e.hp, t / 60, B.F.get("step", "?")])
 	print("BOSS %s сила: %d с, ударов по герою %d, повадки %s" % [key, t / 60, hurt, seen.keys()])
 	_finish(key, "force")
@@ -192,7 +192,7 @@ static func _looks() -> void:
 		_enter(key)
 		var F: Dictionary = B.F
 		var e = F["e"]
-		for step in ["walk", "rest", "dizzy", "cut", "flash", "aim", "dash", "warm", "beam", "stars", "slash", "lunge", "behind", "turn"]:
+		for step in ["walk", "rest", "dizzy", "cut", "flash", "aim", "dash", "warm", "beam", "stars", "slash", "lunge", "behind", "turn", "kr_a", "kr_fake", "kr_stuck", "kr_slide", "kr_yank", "kr_ring"]:
 			for flags: Dictionary in [{}, {"twice": true, "sniffs": true, "howls": true}]:
 				for run in [false, true]:
 					F["step"] = step

@@ -7109,7 +7109,7 @@ func _draw_marks() -> void:
 			hint_tg = _interact_target(true)
 		var tg := {} if Meals.seated() or Scandal.rough() else hint_tg
 		var lines: Array = []
-		var txt := "" if tg.get("label","") == "" else String(tg.get("key", "E")) + "  " + (Meals.label(tg["obj"]) if tg.get("type", "") == "prop" and tg["obj"].has("meal") else String(tg["label"]))
+		var txt := "" if tg.get("label","") == "" or Bosses.small_hint(self, c, tg) else String(tg.get("key", "E")) + "  " + (Meals.label(tg["obj"]) if tg.get("type", "") == "prop" and tg["obj"].has("meal") else String(tg["label"]))
 		var bite := "" if Scandal.rough() else Meals.hint(self)
 		if bite != "" and not "X  " in txt:
 			txt += ("      " if txt != "" else "") + bite

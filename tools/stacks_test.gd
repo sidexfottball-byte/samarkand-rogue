@@ -128,6 +128,14 @@ static func run(g) -> String:
 				g.time += 1.0 / 60.0
 				S.brain(g, e, 1.0 / 60.0)
 			ok.call(key + " толкнул в ответ", F["step"] == "vz_jab" and not F["marks"].is_empty(), [F["step"], F["marks"].size()])
+		elif key == "slums":      # атаман на третий удар подряд уходит за спину и рубит оттуда
+			F["taps"] = [F["t"], F["t"]]
+			g._hurt_enemy(e, 3, Vector2.UP, 0.1)
+			ok.call(key + " ушёл за спину", e.hp == hp and F["step"] == "kr_slide", [e.hp, F["step"]])
+			for i in 20:
+				g.time += 1.0 / 60.0
+				S.brain(g, e, 1.0 / 60.0)
+			ok.call(key + " рубит сзади", F["step"] == "kr_back" and not F["marks"].is_empty(), [F["step"], F["marks"].size()])
 		else:
 			F["took"] = 9
 			g._hurt_enemy(e, 3, Vector2.UP, 0.1)

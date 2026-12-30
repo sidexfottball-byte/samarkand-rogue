@@ -13,6 +13,7 @@ const Talk := preload("res://talk.gd")
 const Arcs := preload("res://boss_arcs.gd")
 const Looks := preload("res://boss_looks.gd")
 const Captive := preload("res://captive.gd")
+const Buran := preload("res://buran_fight.gd")
 const Father := preload("res://father.gd")
 const Unstick := preload("res://unstick.gd")
 const Changer := preload("res://changer_fight.gd")
@@ -23,7 +24,7 @@ const LIST := {
 		"cry": "Моё серебро! Ну, держись, вор!", "use": "Раскрыть двойную книгу на столе"},
 	"registan": {"hall": "Караульня", "name": "Начальник ночной стражи", "style": "captain", "wid": "sabre", "armed": true, "hp": 67, "at": Vector2(59.4, 18.3), "floor": "tile",
 		"cry": "Рычит. На шее ключи и фонарь.", "beast": true, "use": "Показать приказ с печатью"},
-	"slums": {"hall": "Берлога атамана", "name": "Атаман Кара-Буран", "style": "bandit", "wid": "sabre", "armed": true, "hp": 62, "at": Vector2(30.8, 18.3), "floor": "clay",
+	"slums": {"hall": "Берлога атамана", "name": "Атаман Кара-Буран", "style": "bandit", "wid": "sabre", "armed": true, "hp": 124, "at": Vector2(30.8, 18.3), "floor": "clay",
 		"cry": "Один? Ко мне? Уважаю. Режь его!", "use": "Высыпать утаённую долю"},
 	"observatory": {"hall": "Зал звездочёта", "name": "Звездочёт эмира", "style": "elder", "wid": "dagger", "armed": false, "hp": 49, "at": Vector2(40.0, 4.3), "floor": "marble",
 		"cry": "Звёзды сказали: сегодня ты сгоришь.", "use": "Вставить кривую линзу"},
@@ -569,7 +570,7 @@ static func _think(g, e, dt: float) -> void:
 		if F["st"] > F["rest"]:
 			_to("walk")
 		return
-	if F["step"] == "rest" and F["key"] != "bazaar":
+	if F["step"] == "rest" and F["key"] != "bazaar" and not (F["key"] == "slums" and not F.get("howls", false)):
 		if F.get("howls", false) and F.get("out", false) and F["st"] < 0.5 and to.length() < 170.0:      # отпрянул, чтобы было видно, как он лопается
 			e.pos = g._slide(e.pos, -to.normalized() * 300.0 * dt, 14.0)
 		e.face = lerp_angle(e.face, to.angle(), minf(1.0, dt * 3.0))
@@ -591,7 +592,7 @@ static func _think(g, e, dt: float) -> void:
 	match F["key"]:
 		"bazaar": Changer.think(g.Bosses, g, e, dt, to)
 		"registan": _captain(g, e, dt, to)
-		"slums": _ataman(g, e, dt, to)
+		"slums": Buran.think(g.Bosses, g, e, dt, to)
 		"observatory": _stargazer(g, e, dt, to)
 		"palace":
 			if F.get("beast", false): Captive.think(g.Bosses, g, e, dt, to)
@@ -614,7 +615,7 @@ const SLIP := 0.26
 
 # решает, уйдёт ли от этого удара. Оглушённого и занятого замахом бить можно
 static func _slips(g, e) -> bool:
-	if F.get("far", false) or F.get("beast", false) or F["key"] == "bazaar" or not F["step"] in ["walk", "rest"] or F.get("howls", false) or F["t"] < F.get("slip_at", 0.0):
+	if F.get("far", false) or F.get("beast", false) or F["key"] in ["bazaar", "slums"] or not F["step"] in ["walk", "rest"] or F.get("howls", false) or F["t"] < F.get("slip_at", 0.0):
 		return false
 	F["took"] = int(F.get("took", 0)) + 1
 	if F["took"] <= (2 if F["step"] == "walk" else 4) - int(F["phase"] > 1):      # пару ударов пропустит, отдыхая больше
@@ -651,9 +652,6 @@ static func _slip(g, e, dt: float, to: Vector2) -> void:
 	var d := to.normalized()
 	F["dir"] = d
 	match F["key"]:      # ответный удар, его тоже видно на полу
-		"slums":
-			F["left"] = 1 if F["phase"] == 1 else 2
-			_slash(g, e, to)
 		"observatory":
 			for k in 4:
 				mark(g, "circle", {"at": g.hero.pos + Vector2.from_angle(randf() * TAU) * 55.0 * k, "r": 66.0, "max": 0.85 + k * 0.16, "star": true, "done": _star_down.bind(g)})
@@ -686,13 +684,14 @@ static func _turn(g, e) -> void:
 			F["howls"] = true
 			_dark(g, true)
 		"slums":
-			word = "Братва, наружу!"
+			word = "Ну всё. Шутки кончились!"
 			if Looks.on("slums"):
 				word = "Хватит. Надоела мне эта шкура."
 				F["howls"] = true
 				F["out"] = true
 				g.fx.smoke(e.pos, 14, Color(0.62, 0.46, 0.30, 0.8), 40.0, 60.0)
-			_call_men(g, 2, "bandit", "dagger")
+			F["queue"] = []
+			F["big_at"] = F["t"] + 3.0
 		"observatory":
 			word = "Небо, упади!"
 			F["howls"] = true
@@ -837,65 +836,6 @@ static func _captain(g, e, dt: float, to: Vector2) -> void:
 				_dizzy(g, e, 2.4, "Влетел в столб!")
 			elif F["st"] > 0.72:
 				_rest(0.7)
-
-
-# ---------- атаман: три рывка, дым ----------
-
-static func _ataman(g, e, dt: float, to: Vector2) -> void:
-	match F["step"]:
-		"walk":
-			_go(g, e, g.hero.pos + to.orthogonal().normalized() * (104.0 if F.get("out", false) else 60.0), 150.0, dt)      # чудище большое: не лезет вплотную
-			if F["st"] > (0.8 if F["phase"] == 1 else 0.5):
-				F["n"] += 1
-				if F["n"] % 3 == 0:
-					_puff(g, e, 16)
-					g._sfx("hit_smoke", e.pos, 0.0)
-					_to("smoke")
-				else:
-					F["left"] = 3
-					_slash(g, e, to)
-		"slash":
-			e.windup = maxf(0.0, 0.44 - F["st"])
-			e.face = (F["dir"] as Vector2).angle()
-			if F["st"] > 0.44:
-				F["hit"] = false
-				g._sfx("sw_blade", e.pos, 0.0, 0.1)
-				_to("lunge")
-				Arcs.rush(g, e, "slums", F["dir"], 0.36)
-		"lunge":
-			e.swing = 0.2
-			var wall := _dash(g, e, F["dir"], 780.0, dt)
-			if wall and F["st"] > 0.05:
-				_dizzy(g, e, 2.4, "Когти застряли!" if F.get("out", false) else "Сабля застряла!")
-			elif F["st"] > 0.34:
-				F["left"] -= 1
-				if F["left"] > 0:
-					_slash(g, e, to)
-				else:
-					_rest(1.1)
-		"smoke":      # исчез, потом встаёт за спиной
-			if F["st"] > 0.75:
-				var back: Vector2 = g.hero.pos - Vector2.from_angle(g.hero.face) * 62.0
-				if g._blocked(back, 14.0) or g._prop_pen(back, 14.0) > 0.0:
-					back = g.hero.pos + Vector2.from_angle(g.hero.face) * 62.0
-				if g._blocked(back, 14.0):
-					back = e.pos
-				e.pos = back
-				_puff(g, e, 10)
-				mark(g, "circle", {"at": e.pos, "r": 96.0, "max": 0.6, "cry": "whistle", "done": func(m): _swing(g, e, (g.hero.pos - e.pos).normalized(), m)})
-				_to("behind")
-		"behind":
-			e.face = to.angle()
-			e.windup = maxf(0.0, 0.6 - F["st"])
-			if F["st"] > 0.65:
-				_rest(0.9)
-
-
-static func _slash(g, e, to: Vector2) -> void:
-	var d := to.normalized()
-	F["dir"] = d
-	mark(g, "line", {"at": e.pos, "dir": d, "len": 280.0, "wide": 54.0, "max": 0.44, "dmg": 0})
-	_to("slash")
 
 
 # ---------- звездочёт: луч по кругу, падающие звёзды, зеркала ----------
@@ -1180,7 +1120,7 @@ static func _emir(g, e, dt: float, to: Vector2) -> void:
 static func ward(g, e) -> bool:
 	if F.is_empty():
 		return false
-	if F["over"] != "" or F["step"] in ["talk", "smoke", "slip", "tear", "leap"]:
+	if F["over"] != "" or F["step"] in ["talk", "smoke", "slip", "tear", "leap", "kr_slide"] or F["step"] == "kr_storm" and not F.has("run"):
 		return true
 	if F["step"] == "guard":
 		F["parry"] = true
@@ -1190,6 +1130,8 @@ static func ward(g, e) -> bool:
 		g._float("Отбил!", e.pos + Vector2(-26, -120), Color("cfe8ff"))
 		return true
 	if F["key"] == "bazaar" and Changer.blocks(g.Bosses, g, e):
+		return true
+	if F["key"] == "slums" and Buran.blocks(g.Bosses, g, e):
 		return true
 	if _slips(g, e):
 		return true
@@ -1201,6 +1143,8 @@ static func ward(g, e) -> bool:
 		e.hp -= 3                  # отец на миг пришёл в себя и не защищается
 	if F["key"] == "bazaar" and F["step"] in ["rest", "throw", "greed"]:
 		e.hp -= 1                  # переводит дух после серии: бить выгоднее
+	if F["key"] == "slums" and F["step"] in ["rest", "kr_stuck"]:
+		e.hp -= 1                  # клинок в стене или отдувается
 	F["hits"] += 1
 	return false
 
@@ -1331,6 +1275,22 @@ static func _open_up(g) -> void:
 	_exit(g, true)
 	g._sfx("bars", null, 0.0)
 	g._save()
+
+
+# подсказка у вещи в зале не висит над вором и боссом: в драке это мелкая клавиша у самой вещи
+static func small_hint(g, c: CanvasItem, tg: Dictionary) -> bool:
+	if F.is_empty() or F["over"] != "" or tg.get("type", "") != "use" or not String(tg.get("obj", {}).get("name", "")).begins_with("boss_"):
+		return false
+	var at: Vector2 = tg["obj"]["pos"] + Vector2(0, 30)
+	if F["e"].pos.distance_to(g.hero.pos) > 230.0:      # босс далеко: можно написать целиком, но под вещью
+		var say: String = "E  " + String(tg["label"])
+		var w := ThemeDB.fallback_font.get_string_size(say, HORIZONTAL_ALIGNMENT_LEFT, -1, 15).x
+		c.draw_rect(Rect2(at.x - w / 2.0 - 6, at.y - 14, w + 12, 20), Color(0, 0, 0, 0.6))
+		c.draw_string(ThemeDB.fallback_font, at + Vector2(-w / 2.0, 1), say, HORIZONTAL_ALIGNMENT_LEFT, -1, 15, Color("ffe9a0"))
+	else:
+		c.draw_rect(Rect2(at.x - 9, at.y - 14, 18, 19), Color(0, 0, 0, 0.6))
+		c.draw_string(ThemeDB.fallback_font, at + Vector2(-5, 1), "E", HORIZONTAL_ALIGNMENT_LEFT, -1, 15, Color("ffe9a0"))
+	return true
 
 
 # тело в рывке и луч: ранят того вора, что на этом экране, кто бы ни вёл бой
@@ -1485,6 +1445,8 @@ static func _boss_body(g, e) -> void:
 		return
 	if F["key"] == "palace" and F["over"] != "" and F.get("act", "crack") != "crack":
 		Father.draw(g, F)
+		return
+	if F["key"] == "slums" and F["over"] == "" and Buran.draw(g.Bosses, g, e):
 		return
 	if F["step"] != "smoke" and Looks.draw(g, F, e):
 		return
