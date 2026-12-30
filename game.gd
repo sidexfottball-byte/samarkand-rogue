@@ -4658,7 +4658,10 @@ func _strike_now() -> void:
 			_noise(e.pos, 3.0 if loud else 0.6, true)
 			h.td_t = 0.42
 			h.face = to.angle()
-			_fx_burst(e.pos + Vector2(0, -40), 5, Color(0.6, 0.1, 0.1, 0.8), 60.0, 0.5)
+			if _dull_blade():
+				_thud_mark(e.pos)
+			else:
+				_fx_burst(e.pos + Vector2(0, -40), 5, Color(0.6, 0.1, 0.1, 0.8), 60.0, 0.5)
 		else:
 			if Feats.touch(self, e, dmg, to):
 				continue
@@ -4668,6 +4671,8 @@ func _strike_now() -> void:
 				e.brk_t = 2.5
 			var hooked: bool = w.spr=="sickle" and d>=62 and not _is_civ(e) and not _shield_blocks(e,to.normalized())
 			_hurt_enemy(e, dmg*2 if w.spr=="shamshir" and d>=92 else dmg, to.normalized(), float(w.get("stun", 0.0)))
+			if _dull_blade():
+				_thud_mark(e.pos)
 			if w.spr=="halberd" and d>=90 and not e.dead and not _shield_blocks(e,to.normalized()):
 				e.kb=to.normalized()*480
 				e.stagger_t=0.15
@@ -4780,7 +4785,11 @@ func _strike_look(w: Dictionary, spin: bool) -> void:
 	var h := hero
 	var wid: String = Tiers.base(h.weapon["id"]) if _stolen_active() else ("blade" if _blade_active() else kit)
 	var look: String = {"spear": "thrust", "my_spear": "thrust", "mace": "slam", "my_mace": "slam", "warhammer":"slam", "sickle":"hook", "axe": "chop", "shield": "bash", "pchak": "double", "knife": "jab", "sabre": "arc", "blade": "arc", "my_pchak": "double", "my_axe": "chop"}.get(wid, "arc")
-	strikes.append({"reverse":h.reverse_cut,"k": "ring" if spin else look, "p": h.pos + Vector2(0, -28), "a": h.face, "r": float(w["range"]), "arc": float(w["arc"]), "t": 0.24, "c": Color("7ee0ff") if wid == "blade" else Color("fff2c8")})
+	var ink := Color("7ee0ff") if wid == "blade" else Color("fff2c8")
+	if _dull_blade():      # обухом: короткий толчок вместо дуги пореза
+		look = "bash"
+		ink = Color("ffd9a0")
+	strikes.append({"reverse":h.reverse_cut,"k": "ring" if spin else look, "p": h.pos + Vector2(0, -28), "a": h.face, "r": float(w["range"]), "arc": float(w["arc"]), "t": 0.24, "c": ink})
 	_strike_fx(w, spin)
 	Combos.step(self)
 	if wid == "knife" and h.combo == 0:
@@ -9900,6 +9909,16 @@ func _blade_known(id: String) -> bool:
 
 func _blade_active() -> bool:
 	return hero.blade_on != "" and _blade_known(hero.blade_on)
+
+
+# пчаком с вязью бьют обухом: ни крови, ни дуги пореза, только глухой толчок
+func _dull_blade() -> bool:
+	return hero.blade_on == "blade_zinda" and _blade_active() and not _stolen_active()
+
+
+func _thud_mark(at: Vector2) -> void:
+	fx.smear.blast(self, at + Vector2(0, -40), 6.0, 34.0, Color("ffe6b0"), 0.22, 6.0, 0.0)
+	_float("тук!", at + Vector2(0, -88), Color("ffe6b0"))
 
 
 func _find_blade(id: String) -> void:

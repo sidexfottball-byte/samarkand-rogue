@@ -55,7 +55,7 @@ const LOOK := {
 	# зачарованные
 	"blade_pchak": ["fffbe0", "a8dcd0", "245a66", "24406e", 17.0, 0.0, 0.0, {"trait": 2, "gem": "ffd76a"}],
 	"blade_sabre": ["fff4c4", "8fcfd0", "1f4a72", "24406e", 29.0, 0.0, 0.0, {"trait": 2, "gem": "ffce54"}],
-	"blade_zinda": ["fdf6e0", "9fd0b8", "2a5a48", "24406e", 17.0, 0.0, 0.0, {"trait": 2, "gem": "8effea"}],
+	"blade_zinda": ["fff0d0", "d8b488", "7a5a3c", "7a5a3c", 24.0, 0.0, 0.0, {}],      # бьёт обухом: не порез, а глухой толчок
 	"blade_star": ["f0ecff", "6a6cc8", "24205e", "24406e", 30.0, 0.0, 0.0, {"trait": 3, "gem": "fff6c0"}],
 	"boot": ["ffc890", "c87848", "7a4032", "7a4032", 17.0, 0.0, 0.0, {}],
 	# чужое: сталь темнее, край тёплый, тень красная — видно, что бьют тебя
@@ -109,7 +109,7 @@ const DUST := {
 	"zulfikar": [4, 2, 4, "ffe0a0"], "war_fan": [2, 0, 3, "9ff0e0"],
 	"dagger": [0, 0, 0, ""], "kit_sabre": [2, 0, 0, ""], "shamshir": [1, 0, 4, "8effea"], "bulat": [2, 0, 5, "cfe0ff"], "my_pchak": [0, 0, 3, "7fe0d0"], "my_axe": [3, 3, 0, ""], "my_mace": [2, 2, 4, "ffd890"], "my_spear": [2, 0, 4, "9fe8e0"],
 	"sickle": [1, 0, 3, "7ff0dc"], "warhammer": [2, 2, 0, ""], "halberd": [4, 1, 3, "ffc880"], "sabre": [2, 0, 0, ""], "pchak": [0, 0, 3, "ffe6c0"], "axe": [3, 3, 0, ""], "mace": [2, 1, 5, "ffd060"], "spear": [2, 0, 3, "ffe6b8"],
-	"shield": [4, 0, 0, ""], "blade_pchak": [0, 0, 5, "ffd76a"], "blade_sabre": [2, 0, 8, "ffce54"], "blade_star": [1, 0, 8, "d8ccff"], "blade_zinda": [0, 0, 5, "8effea"],
+	"shield": [4, 0, 0, ""], "blade_pchak": [0, 0, 5, "ffd76a"], "blade_sabre": [2, 0, 8, "ffce54"], "blade_star": [1, 0, 8, "d8ccff"], "blade_zinda": [2, 0, 0, ""],
 	"whip": [0, 0, 3, "ffd28a"], "flail": [4, 3, 2, "ffb060"], "twin": [0, 0, 3, "8ff0ff"], "kard": [0, 0, 3, "ffe6a8"], "kisten": [2, 1, 4, "cfe0ff"], "staff": [3, 0, 0, ""], "chekan": [2, 2, 3, "ffd890"], "claws": [0, 0, 4, "9affc8"], "fist": [2, 1, 0, ""]}
 const LONG := {"arrow_big": 170.0, "bolt_big": 180.0, "ball_big": 200.0, "arrow": 84.0, "bolt": 96.0, "stone": 54.0, "ball": 90.0}
 static var _names := {}
@@ -155,6 +155,8 @@ func _hero(g, w: Dictionary, spin: bool) -> void:
 	turn += 1
 	if spin:
 		swing(g, h, id, reach, h.face + PI, TAU, 1.0, 0.25)
+	elif id == "blade_zinda":
+		stab(g, h, id, reach * 0.7, h.face, 0.2)
 	elif not Combos.smear(g, self, id, reach, arc):
 		match id:
 			"spear", "my_spear", "shield": stab(g, h, id, reach, h.face)
@@ -359,7 +361,7 @@ func rise(g, who, kind: String, reach: float, a: float, span: float, life := 0.2
 
 # прямой мах: копьё, нога, щит
 func stab(g, who, kind: String, reach: float, a: float, life := 0.19, up := 30.0, wait := 0.0) -> void:
-	_start(g, who, kind, 2 if kind in ["shield", "boot", "fist"] else 1, reach, a, 1.0, 1.0, life, up, wait)
+	_start(g, who, kind, 2 if kind in ["shield", "boot", "fist", "blade_zinda"] else 1, reach, a, 1.0, 1.0, life, up, wait)
 
 
 func _place(q: Dictionary) -> void:

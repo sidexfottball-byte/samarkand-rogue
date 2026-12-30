@@ -1256,6 +1256,9 @@ static func _run(g) -> void:
 				g.juice.dust((s[1] + on["off"]) * TS, 9, Vector2.ZERO, 0.9)
 				on["jolt"] = 0.3
 			"thud":
+				if on["id"] == "pchak":      # обухом по чурбаку
+					on["fx"].append({"k": "tuk", "who": "ravshan", "at": (on["props"]["stake"] + on["off"]) * TS + Vector2(0, -44), "t": 0.0})
+					g._sfx("block", null, -10.0)
 				if not m.is_empty():
 					g.juice.dust(m["pos"], 7, Vector2.ZERO, 0.8)
 				on["jolt"] = 0.35
@@ -1593,7 +1596,15 @@ static func draw(g, k: String) -> void:
 	if on["id"] == "pchak" and m["anim"] == "slash" and k in ["ravshan", "hero"] and on["v"].get("blade", 0.0) <= 0.0:      # пчак обухом вперёд
 		var swing: float = clampf(float(f % maxi(1, n)) / maxf(1.0, n - 1), 0.0, 1.0)
 		var side: float = 1.0 if cos(m["face"]) >= 0.0 else -1.0
-		Pix.weapon(g.world, "bl_pchak", foot + Vector2(side * (14.0 + 16.0 * sin(swing * PI)), -52.0 + 22.0 * swing), (0.0 if side > 0.0 else PI) + side * lerpf(-1.3, 0.5, swing), 2)
+		var blade: Texture2D = Pix.tex("bl_pchak", 0)      # перевёрнут: обухом вниз, лезвием вверх
+		var hand: Vector2 = foot + Vector2(side * (12.0 + 14.0 * swing), -60.0 + 14.0 * swing)
+		var turn: float = lerpf(-1.3, 0.15, swing)
+		if m["t"] > 0.95:      # ударил и опустил руку
+			hand = foot + Vector2(side * 9.0, -30.0)
+			turn = 0.9
+		g.world.draw_set_transform(hand, (0.0 if side > 0.0 else PI) + side * turn, Vector2(1.5, -1.5 if side > 0.0 else 1.5))
+		g.world.draw_texture(blade, Vector2(0, -blade.get_height() / 2.0))
+		g.world.draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 	if Karvon.LAYER.has(m["anim"]) and on["id"] != "gilam":
 		Karvon.bale(g.world, m["anim"], m["face"], f % maxi(1, n), foot)
 	if tray:
@@ -1757,7 +1768,17 @@ static func draw_top(g) -> void:
 		if f["t"] < 0.0:
 			continue
 		var m: Dictionary = on["men"][f["who"]]
-		if f["k"] == "glint":
+		if f["k"] == "tuk":      # глухой удар: кольцо, звёздочки и слово
+			var u: float = clampf(f["t"] / 0.45, 0.0, 1.0)
+			var at: Vector2 = f["at"]
+			if u < 1.0:
+				c.draw_arc(at, 8.0 + 30.0 * u, 0.0, TAU, 32, Color(0.12, 0.08, 0.05, 0.6 * (1.0 - u)), 8.0)
+				c.draw_arc(at, 8.0 + 30.0 * u, 0.0, TAU, 32, Color(1.0, 0.9, 0.62, 1.0 - u), 4.0)
+				for n in 7:
+					var d := Vector2.from_angle(TAU * n / 7.0 - 1.4)
+					c.draw_line(at + d * (14.0 + 26.0 * u), at + d * (24.0 + 32.0 * u), Color(1.0, 0.96, 0.8, 1.0 - u), 3.0)
+			Kit.caption(c, at + Vector2(0, -46 - 10.0 * u), "Тук!", Color(1.0, 0.9, 0.62, clampf((1.3 - f["t"]) * 2.5, 0.0, 1.0)), 18)
+		elif f["k"] == "glint":
 			var u: float = clampf(f["t"] / 0.7, 0.0, 1.0)
 			var r := roundf(9.0 * sin(u * PI)) * 1.5
 			var p: Vector2 = m["pos"] + Vector2(-10.5, -46.5)

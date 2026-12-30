@@ -2,7 +2,7 @@ extends RefCounted
 # Побочка «пропавший мальчик» (Шахи-Зинда, вечер). Святое место: без краж и драк.
 #   E — позвать по имени. Голос мальчика приходит сплошными яркими волнами с той стороны, куда идти (по улочкам, а не сквозь стены),
 #   а эхо из тупика — пунктирные бледные волны и обрывок «…да…». Ближе — крупнее и ярче
-#   он уходит дважды: сначала оставляет лошадку, потом тюбетейку. В третий раз плачет за могильным камнем:
+#   он уходит дважды: сначала оставляет лошадку, потом тюбетейку. В третий раз плачет у стены:
 #   подбежишь — испугается и отбежит; подойти тихо (Shift) и позвать вполголоса
 # Награда: отец даёт пчак с вязью (пока не прочитан — не бьёт); мастер Равшан читает надпись и показывает, как бить обухом.
 # Сценки вокруг: stage.gd "zinda" и "pchak". Проверка: tools/zinda_test.gd
@@ -11,8 +11,9 @@ const Kit := preload("res://quest_kit.gd")
 
 const FATHER_AT := Vector2(31.4, 39.2)
 const HERO_AT := Vector2(33.6, 39.9)
-const SPOTS := [Vector2(43.6, 16.8), Vector2(9.4, 14.6), Vector2(55.4, 31.6)]      # гробница на востоке, западное кладбище, восточное
-const FLEE := Vector2(55.0, 35.8)                      # отбегает сюда, если напугать
+const SPOTS := [Vector2(43.6, 16.8), Vector2(5.2, 16.4), Vector2(59.2, 27.0)]      # гробница на востоке, скамья у западной стены, восточная стена
+const BENCH := Vector2(5.2, 15.9)                       # скамья с тюбетейкой: у стены, в стороне от могил
+const FLEE := Vector2(59.2, 35.5)                      # отбегает сюда, если напугать
 const RUN_OUT := [Vector2(38.6, 16.0), Vector2(34.0, 16.0), Vector2(32.0, 10.0)]      # как выбегает из гробницы в первый раз
 const ECHOES := [Vector2(19.0, 23.2), Vector2(19.0, 14.0), Vector2(45.0, 23.2), Vector2(45.0, 14.0), Vector2(5.2, 11.4), Vector2(58.8, 11.4),
 	Vector2(5.2, 37.0), Vector2(58.8, 37.0), Vector2(32.0, 7.0), Vector2(12.0, 39.0), Vector2(52.0, 39.0)]
@@ -22,7 +23,7 @@ const AREA := [Rect2(24.4, 36.3, 15.2, 6.3), Rect2(29.4, 29.5, 5.2, 7.2), Rect2(
 	Rect2(18.4, 22.5, 7.4, 5.2), Rect2(18.4, 13.5, 7.4, 5.2), Rect2(38.2, 22.5, 7.4, 5.2), Rect2(38.2, 13.5, 7.4, 5.2),
 	Rect2(15.5, 24.15, 3.2, 1.7), Rect2(15.5, 15.15, 3.2, 1.7), Rect2(45.3, 24.15, 3.2, 1.7), Rect2(45.3, 15.15, 3.2, 1.7),
 	Rect2(4.4, 10.5, 11.4, 27.5), Rect2(48.2, 10.5, 11.4, 27.5), Rect2(10.2, 38.0, 14.6, 1.9), Rect2(39.3, 38.0, 14.6, 1.9)]
-const HARD := {"sagana": 14.0, "lampstand": 10.0, "tut": 16.0, "barrel": 14.0}
+const HARD := {"sagana": 26.0, "lampstand": 10.0, "tut": 16.0, "barrel": 14.0}
 const HIDE := ["loot", "chest", "keychest", "trade", "treat", "snack", "heart", "hatch", "letter"]      # добычу и лавки на это время не видно
 const NAME := "Жасур"
 const COOL := 2.6
@@ -113,10 +114,10 @@ static func begin(g, on: Dictionary) -> void:
 			var t: Vector2 = p["pos"] / TS - q["off"]
 			if t.x > 0.0 and t.x < 64.0 and t.y > 0.0 and t.y < 46.0:
 				q["hard"].append([t.x, t.y, r])
+	q["hard"].append([BENCH.x, BENCH.y, 14.0])
 	var men: Dictionary = on["men"]
 	Kit.put(men["hero"], _at(HERO_AT), -PI / 2.0, "breathe", 5.0)
 	Kit.put(men["kid"], _at(SPOTS[0]), PI, "quake", 9.0)
-	on["props"]["sag"] = SPOTS[2] + Vector2(1.1, -0.25)
 	g.hero.torch = 0
 	g.hero.pos = men["hero"]["pos"]
 	on["free"] = true
@@ -237,7 +238,7 @@ static func _clues(g, on: Dictionary, p: Vector2) -> void:
 		q["waves"].clear()
 		on["props"].erase("cap")
 		g._sfx("rustle", null, -6.0)
-		_say("hero", "Тюбетейка на камне. Ушёл дальше. Позову.", 3.4)
+		_say("hero", "Тюбетейка на скамье. Ушёл дальше. Позову.", 3.4)
 		Kit.put(on["men"]["kid"], _at(SPOTS[2]), 0.0, "quake", 9.0)
 
 
@@ -373,10 +374,7 @@ static func draw_thing(g, k: String, p: Vector2) -> void:
 		return
 	var c: CanvasItem = g.world
 	var ink := Color("2a1a18")
-	if k == "sag":      # надгробие, за которым он плачет
-		g.Pix.shadow(c, p + Vector2(0, -2), 34.0, 0.4)
-		g.Pix.spr(c, "sagana", p, 3)
-	elif k == "toy":      # деревянная лошадка на колёсиках
+	if k == "toy":      # деревянная лошадка на колёсиках
 		var y := 2.0 * sin(q["t"] * 3.0)
 		g.Pix.shadow(c, p, 20.0, 0.35)
 		for s: float in [-9.0, 9.0]:
@@ -393,10 +391,16 @@ static func draw_thing(g, k: String, p: Vector2) -> void:
 		c.draw_line(p + Vector2(10, -24), p + Vector2(6, -16), Color("b8392b"), 3.0)      # грива
 		c.draw_circle(p + Vector2(16, -21), 1.6, ink)
 		Kit.arrow(c, p + Vector2(0, -44), q["t"])
-	elif k == "cap":      # тюбетейка на камне
-		g.Pix.shadow(c, p + Vector2(0, -2), 34.0, 0.4)
-		g.Pix.spr(c, "sagana", p, 3)
-		var at := p + Vector2(0, -30)
+	elif k == "cap":      # тюбетейка на скамье у стены
+		var b := p + (BENCH - SPOTS[1]) * TS
+		g.Pix.shadow(c, b + Vector2(0, -2), 34.0, 0.4)
+		for s: float in [-24.0, 18.0]:
+			c.draw_rect(Rect2(b.x + s, b.y - 18, 7, 18), ink)
+			c.draw_rect(Rect2(b.x + s + 1.5, b.y - 17, 4, 16), Color("6e4628"))
+		c.draw_rect(Rect2(b.x - 30, b.y - 25, 60, 10), ink)
+		c.draw_rect(Rect2(b.x - 28.5, b.y - 23.5, 57, 7), Color("9a6a3c"))
+		c.draw_line(Vector2(b.x - 27, b.y - 22.5), Vector2(b.x + 27, b.y - 22.5), Color("c89c6a"), 2.0)
+		var at := b + Vector2(0, -28)
 		var cap := PackedVector2Array([Vector2(-11, 3), Vector2(-9, -5), Vector2(-3, -9), Vector2(3, -9), Vector2(9, -5), Vector2(11, 3)])
 		for i in cap.size():
 			cap[i] += at
@@ -406,7 +410,7 @@ static func draw_thing(g, k: String, p: Vector2) -> void:
 			c.draw_circle(at + Vector2(s, -3), 1.6, Color("f4f0e0"))
 		cap.append(cap[0])
 		c.draw_polyline(cap, ink, 1.6)
-		Kit.arrow(c, p + Vector2(0, -52), q["t"])
+		Kit.arrow(c, b + Vector2(0, -52), q["t"])
 
 
 static func draw_top(g, on: Dictionary, c: CanvasItem) -> void:
@@ -507,6 +511,39 @@ static func draw_hud(g, on: Dictionary, c: CanvasItem) -> void:
 
 
 # крупно: пчак с вязью по клинку, когда его дают и читают
+# вязь на клинке: не настоящая надпись, а узор в манере арабского письма. Каждый штрих — кривая из четырёх точек,
+# толщина зависит от наклона, как от косого пера
+const VYAZ := [
+	[393, -11, 391, -6, 389, 1, 390, 7],                                            # высокий штрих
+	[381, 4, 381, -3, 370, -2, 372, 4], [372, 4, 374, 9, 381, 8, 381, 4], [372, 4, 368, 11, 358, 12, 354, 5],
+	[354, 5, 352, 1, 351, -2, 349, -3], [349, -3, 349, 3, 346, 6, 342, 5], [342, 5, 340, 2, 340, -1, 338, -3], [338, -3, 338, 4, 334, 7, 329, 5],
+	[329, 5, 316, 10, 298, 10, 284, 4],                                             # длинная растяжка
+	[308, -11, 305, -5, 303, 1, 304, 8], [308, -11, 312, -9, 313, -7, 311, -5],
+	[284, 4, 280, 0, 280, -4, 283, -6], [283, -6, 276, -6, 274, 3, 278, 6],
+	[272, -2, 274, 13, 248, 14, 246, 0],                                            # чаша
+	[262, -11, 260, -6, 258, -2, 258, 3],
+	[240, 1, 240, -6, 229, -4, 232, 2], [232, 2, 234, 6, 240, 5, 240, 1], [240, 1, 240, 8, 233, 11, 226, 11],
+	[234, -12, 228, -9, 222, -6, 216, -5], [216, -5, 224, -2, 224, 2, 218, 4], [222, 3, 214, 9, 204, 9, 200, -1]]
+const NUQTA := [Vector2(367, -8), Vector2(346, -9), Vector2(341, -10), Vector2(318, -3), Vector2(261, 9), Vector2(293, -3), Vector2(249, -8), Vector2(212, -11)]
+
+
+static func _vyaz(c: CanvasItem, o: Vector2, col: Color) -> void:
+	for s: Array in VYAZ:
+		var p0 := Vector2(s[0], s[1])
+		var p1 := Vector2(s[2], s[3])
+		var p2 := Vector2(s[4], s[5])
+		var p3 := Vector2(s[6], s[7])
+		var was := p0
+		for i in range(1, 13):
+			var at := p0.bezier_interpolate(p1, p2, p3, i / 12.0)
+			var thick: float = 1.1 + 2.2 * absf(sin((at - was).angle() + PI / 4.0))
+			c.draw_line(o + was, o + at, col, thick)
+			c.draw_circle(o + at, thick * 0.5, col)
+			was = at
+	for d: Vector2 in NUQTA:      # точки ромбиками
+		c.draw_colored_polygon(PackedVector2Array([o + d + Vector2(-2.6, 0), o + d + Vector2(0, -2.6), o + d + Vector2(2.6, 0), o + d + Vector2(0, 2.6)]), col)
+
+
 static func draw_close(g, c: CanvasItem, a: float, t: float) -> void:
 	var ink := Color(0.13, 0.08, 0.09, a)
 	c.draw_rect(Rect2(0, 0, 1280, 720), Color(0.03, 0.02, 0.05, 0.55 * a))
@@ -515,7 +552,7 @@ static func draw_close(g, c: CanvasItem, a: float, t: float) -> void:
 	back.border_color = Color(0.82, 0.66, 0.32, a)
 	back.set_border_width_all(3)
 	back.set_corner_radius_all(12)
-	var box := Rect2(280, 108 - 20.0 * (1.0 - a), 720, 268)
+	var box := Rect2(440, 108 - 20.0 * (1.0 - a), 720, 268)      # правее портрета говорящего
 	c.draw_style_box(back, box)
 	var o := box.position + Vector2(96, 132)      # начало рукояти
 	# рукоять из рога с латунными заклёпками
@@ -536,7 +573,17 @@ static func draw_close(g, c: CanvasItem, a: float, t: float) -> void:
 	c.draw_line(o + Vector2(170, -18), o + Vector2(440, -22), Color(0.55, 0.62, 0.70, a), 3.0)
 	blade.append(blade[0])
 	c.draw_polyline(blade, ink, 4.0)
-	g._draw_vyaz(c, o + Vector2(402, 4), 214, 22, 53, Color(0.45, 0.30, 0.10, a), 3.0, true)
+	# вязь в вытянутой рамке ровно вдоль клинка: тёмное поле, золотая кромка и насечка
+	var frame := PackedVector2Array([o + Vector2(184, 1), o + Vector2(196, -9), o + Vector2(208, -14), o + Vector2(398, -14), o + Vector2(410, -9), o + Vector2(424, 1),
+		o + Vector2(410, 11), o + Vector2(398, 16), o + Vector2(208, 16), o + Vector2(196, 11)])
+	c.draw_colored_polygon(frame, Color(0.16, 0.22, 0.33, a))
+	frame.append(frame[0])
+	c.draw_polyline(frame, Color(0.86, 0.66, 0.28, a), 2.5)
+	_vyaz(c, o + Vector2(1.5, 1.8), Color(0.03, 0.03, 0.07, a))
+	_vyaz(c, o, Color(0.99, 0.83, 0.42, a))
+	for x: float in [174.0, 434.0]:      # ромбики по концам
+		var m := o + Vector2(x, 1)
+		c.draw_colored_polygon(PackedVector2Array([m + Vector2(-6, 0), m + Vector2(0, -6), m + Vector2(6, 0), m + Vector2(0, 6)]), Color(0.86, 0.66, 0.28, a))
 	var shine := fposmod(t * 0.5, 1.6)      # блик бежит по клинку
 	if shine < 1.0:
 		var at := o + Vector2(190 + 270.0 * shine, -22)
