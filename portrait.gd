@@ -28,8 +28,8 @@ const LOOK := {
 	"father": {"skin": Color("d6a27a"), "hair": Color("c4beb4"), "eye": Color("3f8f7c"), "robe": Color("a89a7a"), "trim": Color("a8843a"), "cloth": "brocade", "hat": "band", "cap": Color("3f7f7a"), "gem": Color("a8843a"), "beard": "full", "old": true, "field": Color("2a2038")},
 	"guard": {"skin": Color("d39a6c"), "hair": Color("2a1a12"), "eye": Color("5a3a22"), "robe": Color("b8392b"), "trim": Color("f2c230"), "cloth": "mail", "hat": "turban", "cap": Color("efe2c0"), "gem": Color("2ec4d6"), "beard": "mustache", "stern": true, "field": Color("2a3a4a")},
 	"ali": {"skin": Color("e6b288"), "hair": Color("2a1a12"), "eye": Color("6a4326"), "robe": Color("4f8a8c"), "trim": Color("d8c49a"), "cloth": "vest", "hat": "doppi", "cap": Color("5a3a5e"), "gem": IVORY, "young": true, "field": Color("3a4a6a")},
-	"boy": {"like": "ali", "skin": Color("e2ae84"), "robe": Color("d8922a"), "trim": Color("b8392b"), "cloth": "vest", "cap": Color("2f4f7a"), "field": Color("3a5a6a")},
-	"girl": {"like": "trader_w", "skin": Color("e6b48c"), "hair": Color("2a1a14"), "eye": Color("6a4326"), "robe": Color("c84870"), "trim": Color("f2d048"), "cap": Color("b02a4a"), "hat": "doppi", "gem": Color("f2d048"), "young": true, "field": Color("5a3048")},
+	"boy": {"like": "ali", "skin": Color("e2ae84"), "robe": Color("d8922a"), "trim": Color("b8392b"), "cloth": "vest", "cap": Color("2f4f7a"), "field": Color("3a5a6a"), "kid": true},
+	"girl": {"like": "trader_w", "skin": Color("e6b48c"), "hair": Color("2a1a14"), "eye": Color("6a4326"), "robe": Color("c84870"), "trim": Color("f2d048"), "cap": Color("b02a4a"), "hat": "doppi", "gem": Color("f2d048"), "young": true, "field": Color("5a3048"), "kid": true, "braids": true},
 	"suvchi": {"like": "elder", "skin": Color("c48a5c"), "eye": Color("5a4a3a"), "robe": Color("5c86a4"), "trim": Color("d9ccaa"), "cloth": "quilt", "cap": Color("e2d8c0"), "gem": Color("e2d8c0"), "field": Color("5a3426")},
 	"bandit": {"skin": Color("c08a62"), "hair": Color("1a1210"), "eye": Color("5a3a22"), "robe": Color("5a4636"), "trim": Color("8a6a3a"), "cloth": "leather", "hat": "turban", "cap": Color("5f5a4c"), "gem": Color("8a6a3a"), "beard": "mustache", "stern": true, "scarf": Color("7a2a24"), "field": Color("3a2a2a")},
 	"prikaz": {"like": "citizen2", "skin": Color("cd9465"), "robe": Color("5a3a6e"), "trim": Color("e0a83c"), "cap": Color("e0a83c"), "field": Color("3a2a4a")},
@@ -272,11 +272,12 @@ static func _cloth(l: Dictionary, x: int, y: int, u: float) -> Color:
 static func _bust(im: Image, l: Dictionary) -> void:
 	var wide: int = int(l.get("stout", 0)) * 4
 	var paint := func(x: int, y: int, u: float, _v: float) -> Color: return _cloth(l, x, y, u)
-	_layer(im, [[101, 62, 88], [106, 44 - wide, 106 + wide], [114, 27 - wide, 123 + wide], [128, 15 - wide, 135 + wide], [149, 8 - wide, 142 + wide]], paint)
+	var kid: bool = l.get("kid", false)      # у ребёнка плечи уже и ниже
+	_layer(im, [[99, 64, 86], [105, 52, 98], [114, 40, 110], [130, 32, 118], [149, 27, 123]] if kid else [[101, 62, 88], [106, 44 - wide, 106 + wide], [114, 27 - wide, 123 + wide], [128, 15 - wide, 135 + wide], [149, 8 - wide, 142 + wide]], paint)
 	var tr: Color = l["trim"]
 	# вырез: рубаха и отвороты
-	for y in range(102, W):
-		var k := int((y - 102) * 0.34) + 1
+	for y in range(100 if kid else 102, W):
+		var k := int((y - (100 if kid else 102)) * (0.24 if kid else 0.34)) + 1
 		if l["cloth"] != "mail":
 			for x in range(75 - mini(k, 11) * 13 / 10, 75 + mini(k, 11) * 13 / 10 + 1):
 				F.px(im, x, y, F.tone(IVORY, -0.05 - 0.16 * absf(x - 75) / maxf(1, k) - (0.25 if y < 108 else 0.0)))
@@ -290,7 +291,7 @@ static func _bust(im: Image, l: Dictionary) -> void:
 		var sc: Color = l["scarf"]
 		_layer(im, [[96, 58, 93], [101, 50, 101], [109, 47, 105], [115, 54, 98], [119, 64, 88]], func(x, y, u, _v): return F.tone(sc, 0.20 - 0.35 * maxf(0, u) + (0.16 if posmod(y * 2 + int(6 * sin(x * 0.12)), 11) < 3 else 0.0) - (0.25 if posmod(y * 2 + int(6 * sin(x * 0.12)), 11) == 5 else 0.0)))
 		_layer(im, [[113, 84, 97], [128, 88, 104], [142, 90, 108], [146, 90, 107]], func(x, y, u, _v): return GOLD if y > 138 and y < 141 else F.tone(sc, 0.08 - 0.3 * u + 0.1 * sin(x * 0.9)))
-	if l.get("woman", false):
+	if l.get("woman", false) and not kid:
 		# ожерелье: монеты и бирюза
 		for k in 9:
 			var a := PI * (0.12 + 0.76 * k / 8.0)
@@ -306,16 +307,20 @@ static func _face(im: Image, l: Dictionary, mood: String, blink: bool) -> void:
 	var shade := F.tone(skin, -0.34).lerp(Color("8a3f34"), 0.22)
 	var woman: bool = l.get("woman", false)
 	var fat: int = l.get("stout", 0)
+	var kid: bool = l.get("kid", false)      # ребёнок: круглые щёки, короткий подбородок, большие глаза, маленький нос
 	# шея
-	_layer(im, [[88, 64, 87], [104, 62, 89], [108, 66, 85]], func(x, y, u, v): return skin.lerp(shade, clampf(0.55 + 0.3 * u - v * 0.35, 0, 1)), 0.25)
+	_layer(im, [[86, 66, 85], [101, 65, 86], [104, 68, 83]] if kid else [[88, 64, 87], [104, 62, 89], [108, 66, 85]], func(x, y, u, v): return skin.lerp(shade, clampf(0.55 + 0.3 * u - v * 0.35, 0, 1)), 0.25)
 	# уши
 	for s: int in [-1, 1]:
 		var e := 75 + s * (27 + fat) + (1 if s < 0 else 0)
-		F.ell(im, e, 71, 3.4, 6.4, F.tone(shade, -0.25))
-		F.ell(im, e - s * 0.5, 71, 2.6, 5.4, skin.lerp(shade, 0.25 if s < 0 else 0.6))
-		F.ell(im, e, 72, 1.0, 3.0, shade)
+		var ear := 75 if kid else 71
+		F.ell(im, e, ear, 3.4, 6.4, F.tone(shade, -0.25))
+		F.ell(im, e - s * 0.5, ear, 2.6, 5.4, skin.lerp(shade, 0.25 if s < 0 else 0.6))
+		F.ell(im, e, ear + 1, 1.0, 3.0, shade)
 	var jaw := 0 if woman or l.get("young", false) else 2
 	var rows := [[34, 56, 93], [44, 50 - fat, 99 + fat], [58, 48 - fat, 101 + fat], [70, 49 - fat, 100 + fat], [80, 52 - fat - jaw, 98 + fat + jaw], [88, 57 - fat * 2 - jaw, 92 + fat * 2 + jaw], [95, 65 - fat * 2 - jaw, 84 + fat * 2 + jaw], [99, 71 - fat, 78 + fat]]
+	if kid:
+		rows = [[36, 57, 93], [46, 50, 100], [60, 48, 102], [72, 48, 102], [81, 50, 100], [87, 55, 95], [91, 62, 88], [94, 70, 80]]
 	var blush := Color("d8604e")
 	_layer(im, rows, func(x: int, y: int, u: float, _v: float) -> Color:
 		var k := clampf((u - 0.15) * 0.62 + (0.35 if y < 50 else 0.0) * (50 - y) / 10.0, 0.0, 0.85)
@@ -323,8 +328,8 @@ static func _face(im: Image, l: Dictionary, mood: String, blink: bool) -> void:
 		var c := skin.lerp(F.tone(skin, 0.22), clampf(0.7 - Vector2(x - 66, (y - 60) * 0.9).length() / 22.0, 0, 1))
 		c = c.lerp(shade, k)
 		for cx: int in [59, 91]:
-			var d := Vector2(x - cx, (y - 79) * 1.3).length()
-			if d < 9.0: c = c.lerp(blush, (0.34 if woman else 0.20) * (1.0 - d / 9.0))
+			var d := Vector2(x - cx, (y - (81 if kid else 79)) * 1.3).length()
+			if d < 9.0: c = c.lerp(blush, (0.42 if kid else 0.34 if woman else 0.20) * (1.0 - d / 9.0))
 		return c, 0.45)
 	var hair: Color = l["hair"]
 	var tense: bool = mood == "angry" or (l.get("stern", false) and mood in ["calm", "sly"])
@@ -334,11 +339,11 @@ static func _face(im: Image, l: Dictionary, mood: String, blink: bool) -> void:
 		for k in 13:
 			for j in 4:
 				var x := int(ex) - 6 + k
-				var c := im.get_pixel(x, 60 + j)
-				im.set_pixel(x, 60 + j, c.lerp(shade, 0.16 + 0.05 * j))
-		_eye(im, l, ex, 67.0, s, mood, blink, hair)
+				var c := im.get_pixel(x, (65 if kid else 60) + j)
+				im.set_pixel(x, (65 if kid else 60) + j, c.lerp(shade, (0.08 if kid else 0.16) + 0.05 * j))
+		_eye(im, l, ex, 72.0 if kid else 67.0, s, mood, blink, hair)
 		# брови
-		var thick := 1.3 if woman else (2.3 if l.get("stern", false) or int(l.get("stout", 0)) > 0 else 1.9)
+		var thick := 1.2 if kid else 1.3 if woman else (2.3 if l.get("stern", false) or int(l.get("stout", 0)) > 0 else 1.9)
 		var inn := 57.5
 		var out := 57.5
 		var mid := 53.5
@@ -348,22 +353,31 @@ static func _face(im: Image, l: Dictionary, mood: String, blink: bool) -> void:
 			"glad": mid = 51.0
 			"sly": mid = 51.0 if s > 0 else 55.0; inn = 57.0 if s > 0 else 59.0
 		if tense and mood != "angry": inn += 2.0
+		if kid:
+			inn += 3.0; mid += 4.0; out += 3.0
 		_hair(im, Vector2(75.5 + s * 5.0, inn), Vector2(75.5 + s * 12.0, mid), Vector2(75.5 + s * 20.5, out), thick, F.tone(hair, -0.05) if hair.v < 0.6 else F.tone(hair, -0.28), 0.16)
 	if tense:
 		F.box(im, 73, 57, 1, 5, F.tone(shade, -0.15))
 		F.box(im, 77, 57, 1, 5, F.tone(shade, -0.15))
 	# нос: длинный, тень справа, блик, ноздри
-	for y in range(62, 82):
-		var t := (y - 62) / 20.0
-		var x := 77 + int(t * 2.2)
-		F.box(im, x, y, 2, 1, im.get_pixel(x, y).lerp(shade, 0.35 + 0.35 * t))
-		F.px(im, 74 + int(t), y, F.tone(skin, 0.30))
-	F.ell(im, 76, 81, 4.2, 2.6, skin.lerp(shade, 0.18))
-	F.ell(im, 75, 80, 2.0, 1.5, F.tone(skin, 0.34))
-	F.box(im, 71, 83, 3, 1, F.tone(shade, -0.45))
-	F.box(im, 78, 83, 3, 1, F.tone(shade, -0.45))
-	F.px(im, 70, 82, shade)
-	F.px(im, 81, 82, F.tone(shade, -0.2))
+	if kid:      # маленький курносый нос
+		F.box(im, 77, 77, 1, 3, im.get_pixel(77, 78).lerp(shade, 0.35))
+		F.ell(im, 75.5, 80.5, 2.8, 1.8, skin.lerp(shade, 0.14))
+		F.ell(im, 75, 80, 1.5, 1.1, F.tone(skin, 0.34))
+		F.box(im, 73, 82, 2, 1, F.tone(shade, -0.30))
+		F.box(im, 77, 82, 2, 1, F.tone(shade, -0.30))
+	else:
+		for y in range(62, 82):
+			var t := (y - 62) / 20.0
+			var x := 77 + int(t * 2.2)
+			F.box(im, x, y, 2, 1, im.get_pixel(x, y).lerp(shade, 0.35 + 0.35 * t))
+			F.px(im, 74 + int(t), y, F.tone(skin, 0.30))
+		F.ell(im, 76, 81, 4.2, 2.6, skin.lerp(shade, 0.18))
+		F.ell(im, 75, 80, 2.0, 1.5, F.tone(skin, 0.34))
+		F.box(im, 71, 83, 3, 1, F.tone(shade, -0.45))
+		F.box(im, 78, 83, 3, 1, F.tone(shade, -0.45))
+		F.px(im, 70, 82, shade)
+		F.px(im, 81, 82, F.tone(shade, -0.2))
 	if l.get("old", false):
 		for s: int in [-1, 1]:
 			for k in 3:
@@ -382,7 +396,9 @@ static func _eye(im: Image, l: Dictionary, ex: float, ey: float, s: int, mood: S
 	var open: float = {"calm": 1.0, "glad": 0.72, "sad": 0.82, "angry": 0.86, "fear": 1.32, "sly": 0.70}.get(mood, 1.0)
 	if l.get("old", false): open *= 0.82
 	var lash := INK if hair.v < 0.6 else Color("4a3630")
-	var woman: bool = l.get("woman", false)
+	var kid: bool = l.get("kid", false)
+	var woman: bool = l.get("woman", false) and not kid
+	if kid: open *= 1.3
 	if blink:
 		_hair(im, Vector2(ex - 7, ey + 1), Vector2(ex, ey + 4), Vector2(ex + 7, ey + 1), 1.1, lash)
 		return
@@ -397,14 +413,15 @@ static func _eye(im: Image, l: Dictionary, ex: float, ey: float, s: int, mood: S
 		for y in range(roundi(up), roundi(dn) + 1):
 			var c := Color("f7eee2") if y > up + 1.6 else Color("d8c6bc")
 			var d := Vector2(ex + x - gx, (y - ey + 0.4) * 1.02).length()
-			if d < 3.9: c = F.tone(iris, -0.38)
-			if d < 3.1: c = F.tone(iris, 0.10 if y > ey else -0.12)
-			if d < 1.7: c = Color("140c12")
+			var big := 1.18 if kid else 1.0
+			if d < 3.9 * big: c = F.tone(iris, -0.38)
+			if d < 3.1 * big: c = F.tone(iris, 0.10 if y > ey else -0.12)
+			if d < 1.7 * big: c = Color("140c12")
 			F.px(im, int(ex) + x, y, c)
 		F.box(im, int(ex) + x, roundi(up) - 1, 1, 2, lash)
 		F.px(im, int(ex) + x, roundi(dn) + 1, F.tone(l["skin"], -0.40))
 	# стрелка у внешнего угла
-	for k in (6 if woman else 3):
+	for k in (6 if woman else 0 if kid else 3):
 		F.box(im, int(ex) + s * (7 + k), roundi(ey - 1.4 - k * 0.5), 1, 2 if k < 2 else 1, lash)
 	F.box(im, int(gx) - 2, roundi(ey) - 2, 2, 2, Color.WHITE)
 	F.px(im, int(gx) + 1, roundi(ey) + 2, F.tone(iris, 0.5))
@@ -413,16 +430,18 @@ static func _eye(im: Image, l: Dictionary, ex: float, ey: float, s: int, mood: S
 
 
 static func _mouth(im: Image, l: Dictionary, mood: String, shade: Color) -> void:
-	var woman: bool = l.get("woman", false)
+	var kid: bool = l.get("kid", false)
+	var woman: bool = l.get("woman", false) and not kid
+	var base_y := 87.0 if kid else 89.0
 	var red: Color = Color("b23a40") if woman else l["skin"].lerp(Color("8e3a34"), 0.62)
 	var bend: float = {"glad": 2.6, "sad": -2.2, "angry": -1.8, "fear": -0.8, "sly": 1.0}.get(mood, 0.4)
-	var half := 7 if woman else 8
+	var half := 5 if kid else 7 if woman else 8
 	for x in range(-half, half + 1):
 		var t := float(x) / half
 		var skew := (1.6 * t if mood == "sly" else 0.0)
-		var y := 89.0 - bend * (t * t - 0.35) - skew
-		var up := 2.0 * (1.0 - absf(t)) + (0.0 if absf(t) > 0.18 else -0.8)
-		var dn := 2.6 * (1.0 - t * t)
+		var y := base_y - bend * (t * t - 0.35) - skew
+		var up := (1.3 if kid else 2.0) * (1.0 - absf(t)) + (0.0 if absf(t) > 0.18 else -0.8)
+		var dn := (1.8 if kid else 2.6) * (1.0 - t * t)
 		for k in range(0, ceili(up)):
 			F.px(im, 75 + x, roundi(y) - 1 - k, F.tone(red, -0.18))
 		for k in range(0, ceili(dn)):
@@ -430,7 +449,8 @@ static func _mouth(im: Image, l: Dictionary, mood: String, shade: Color) -> void
 		F.px(im, 75 + x, roundi(y), Color("4a1a20"))
 		if mood == "glad" and absf(t) < 0.62 or mood == "fear" and absf(t) < 0.45:
 			F.px(im, 75 + x, roundi(y) + 1, Color("fff6ea") if mood == "glad" else Color("3a1218"))
-	F.box(im, 72, 95, 7, 1, shade.lerp(l["skin"], 0.35))
+	if not kid:
+		F.box(im, 72, 95, 7, 1, shade.lerp(l["skin"], 0.35))
 
 
 static func _beard(im: Image, l: Dictionary, hair: Color) -> void:
@@ -601,6 +621,14 @@ static func make(who: String, mood := "calm", blink := false) -> Image:
 		_layer(im, [[40, 46, 104], [70, 45, 105], [86, 50, 100]], func(x, _y, u, _v): return F.tone(h, -0.1 + 0.1 * sin(x * 0.8) - 0.1 * u))
 	_bust(im, l)
 	_face(im, l, mood, blink)
+	if l.get("braids", false):      # две косички, как у фигурки
+		var hr: Color = l["hair"]
+		for s: float in [-1.0, 1.0]:
+			for k in 9:
+				var c := Vector2(75 + s * (29.0 + sin(k * 0.35) * 3.0), 76 + k * 6.4)
+				F.ell(im, c.x, c.y, 6.0 - k * 0.3, 4.8, F.tone(hr, -0.15 if k % 2 else 0.12))
+				F.ell(im, c.x - 1.0, c.y - 1.0, 2.0, 1.6, F.tone(hr, 0.3))
+			F.ell(im, 75 + s * 30.0, 134, 4.0, 2.6, l["trim"])
 	match hat:
 		"hair": _fringe(im, l)
 		"band":

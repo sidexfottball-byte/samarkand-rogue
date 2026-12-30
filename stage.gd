@@ -1369,6 +1369,10 @@ static func draw(g, k: String) -> void:
 	if on["props"].has(k):
 		Art.draw(g, k, (on["props"][k] + on["off"]) * TS, on["v"], on["t"])
 		return
+	if on["id"] == "mahalla" and Mahalla.holding(k):      # приём: вор и чужой рисуются вместе
+		if k != "hero":
+			Mahalla.pair(g, on)
+		return
 	var m: Dictionary = on["men"][k]
 	var style: String = m["style"]
 	if style == "":

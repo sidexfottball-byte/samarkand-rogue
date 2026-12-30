@@ -8,6 +8,7 @@ extends RefCounted
 const TS := 48.0
 const Pix := preload("res://pix.gd")
 const Kit := preload("res://quest_kit.gd")
+const Hush := preload("res://hush.gd")
 
 # дорога семьи в плитках квартала: чайхана → арык → сад → проход → поле → дом. Первая точка позади начала
 const PATH := [Vector2(56.0, 23.4), Vector2(52.6, 23.4), Vector2(50.2, 23.8), Vector2(49.5, 25.0), Vector2(49.5, 30.6), Vector2(47.8, 33.2),
@@ -38,6 +39,11 @@ const REACH := [6.0, 0.75]      # взгляд на факел
 const DIM := [2.6, 0.6]         # без огня
 const GLARE := 2.2              # факел так близко освещает самого чужого: заметит и спиной
 const NEAR_TAKE := 1.2
+# каждого своим приёмом: зажать рот, подсечь, захватом сзади, уволочь за стог живым и уложить там
+const KIND := {"m1": "gag", "m2": "trip", "m3": "choke", "m4": "drag"}
+const GRAB := 0.5              # уволочь: сколько берёт за ворот,
+const LAY := 0.75              # сколько укладывает за стогом,
+const DRAG := 62.0             # и с какой скоростью тащит, точек в секунду
 const JOB := {"land": "за землёй", "herd": "за скотом"}
 
 static var q := {}
@@ -247,12 +253,12 @@ static func _act(g, on: Dictionary, key: Array, dt: float) -> void:
 		if q["torch"]:
 			_shout("hero", "Сначала погасить факел.", 1.8)
 		else:
-			q["take"] = {"k": k, "t": 0.0, "from": m["pos"]}
+			var man0: Dictionary = on["men"][k]
+			q["take"] = {"k": k, "kind": KIND[k], "t": 0.0, "from": m["pos"], "at": man0["pos"], "side": _side(k, man0["pos"], m["pos"]), "phase": "act", "hit": false}
 			q["who"] = ""
 			q["notice"] = 0.0
-			Kit.act(m, "knock", 12.0, true)
 			m["walk"] = false
-			m["face"] = (on["men"][k]["pos"] - m["pos"]).angle()
+			man0["walk"] = false
 			q["men"][k]["st"] = "taken"
 			g._sfx("rustle", null, 2.0)
 			return
@@ -365,26 +371,110 @@ static func _scared(g, on: Dictionary, dt: float) -> void:
 		_shout("mom", "Тише, тише… Ничего. Пойдём заново от огня.", 3.0)
 
 
-# тихо убрал: чужой оседает, вор оттаскивает его за стог
+# с какой стороны брать: вор встаёт за спиной, где есть место. Уволочь — пятится к стогу
+static func _side(k: String, at: Vector2, from: Vector2) -> float:
+	var s: float = signf(at.x - from.x)
+	if KIND[k] == "drag":
+		s = signf(at.x - _at(MEN[k]["cover"]).x)
+	if s == 0.0:
+		s = 1.0
+	if KIND[k] != "drag" and not Kit.inside(AREA, _tile(at - Vector2(s * 30.0, 0))):
+		s = -s
+	return s
+
+
+static func _gap(rows: Array, t: float) -> float:
+	var i := 0
+	while i + 1 < rows.size() and t >= rows[i + 1][0]:
+		i += 1
+	if i + 1 >= rows.size():
+		return rows[i][1]
+	return lerpf(rows[i][1], rows[i + 1][1], clampf((t - rows[i][0]) / (rows[i + 1][0] - rows[i][0]), 0.0, 1.0))
+
+
+# что сейчас делают вор и чужой в схватке: [вор, чужой], каждый — [движение, кадр, где ноги]
+static func pose(t: Dictionary) -> Array:
+	var s: float = t["side"]
+	var at: Vector2 = t["at"]
+	var now: float = t["t"]
+	if t["kind"] != "drag":
+		var act: Dictionary = Hush.ACT[t["kind"]]
+		var h: Array = Hush._shot(act["h"], now, act["dur"])
+		var v: Array = Hush._shot(act["v"], now, act["dur"])
+		var hp: Vector2 = (t["from"] as Vector2).lerp(at - Vector2(s * _gap(act["gap"], now), 0), smoothstep(0.0, 0.16, now))
+		var vp := at
+		if v[0] == "smooth_hush_held":      # бьётся в руках
+			vp.x += roundf(sin(now * 34.0) * 1.5)
+		elif v[0] == "die":
+			vp += Vector2(s * (Hush.LIE if v[1] == 2 else Hush.LIE * 0.5), 8)
+		return [h + [hp], v + [vp]]
+	var back: Vector2 = Vector2(-s * 18.0, 0)      # вор вплотную за спиной
+	if t["phase"] == "act":
+		var u := clampf(now / GRAB, 0.0, 1.0)
+		return [["smooth_hush_lock", roundi(u * 14.0), (t["from"] as Vector2).lerp(at + back, smoothstep(0.0, 0.4, u))],
+			["smooth_hush_held", roundi(u * 8.0), at]]
+	if t["phase"] == "haul":
+		var vp: Vector2 = at + Vector2(roundf(sin(now * 26.0) * 1.5), 0)
+		return [["smooth_hush_lock", 14, at + back], ["smooth_hush_held", int(now * 14.0) % 16, vp]]
+	var u := clampf(now / LAY, 0.0, 1.0)
+	var v := ["smooth_hush_limp", roundi(u * 2.0 * 24.0), at] if u < 0.5 else ["die", 1 if u < 0.75 else 2, at + Vector2(s * (Hush.LIE * 0.5 if u < 0.75 else Hush.LIE), 8)]
+	return [["smooth_hush_lay", roundi(u * 24.0), at + back], v]
+
+
+# тихо убрал: сначала приём, потом чужой уже за стогом
 static func _take(g, on: Dictionary, dt: float) -> void:
 	var t: Dictionary = q["take"]
-	var was: float = t["t"]
 	t["t"] += dt
 	var k: String = t["k"]
 	var m: Dictionary = on["men"]["hero"]
 	var man: Dictionary = on["men"][k]
 	var cover := _at(MEN[k]["cover"])
-	if was < 0.2 and t["t"] >= 0.2:
-		Kit.act(man, "die", 9.0, true)
-		man["walk"] = false
-		g._sfx("thud", null, -2.0)
-	if t["t"] < 0.9:
+	var face := Hush._face(t["side"])
+	m["face"] = face
+	man["face"] = face
+	m["walk"] = false
+	man["walk"] = false
+	if t["kind"] == "drag":
+		if t["phase"] == "act":
+			m["pos"] = pose(t)[0][2]
+			if t["t"] >= GRAB:
+				t["phase"] = "haul"
+				t["t"] = 0.0
+				g._sfx("rustle", null, 0.0)
+		elif t["phase"] == "haul":
+			t["at"] = (t["at"] as Vector2).move_toward(cover + Vector2(0, -6), DRAG * dt)
+			man["pos"] = t["at"]
+			m["pos"] = pose(t)[0][2]
+			if (t["at"] as Vector2).is_equal_approx(cover + Vector2(0, -6)):
+				t["phase"] = "lay"
+				t["t"] = 0.0
+		else:
+			m["pos"] = pose(t)[0][2]
+			if not t["hit"] and t["t"] >= LAY * 0.5:
+				t["hit"] = true
+				g._sfx("thud", null, -4.0)
+			if t["t"] >= LAY:
+				man["pos"] = (t["at"] as Vector2) + Vector2(t["side"] * Hush.LIE, 8)
+				_laid(g, on, k)
 		return
-	if was < 0.9:
+	if t["phase"] == "act":
+		var act: Dictionary = Hush.ACT[t["kind"]]
+		m["pos"] = pose(t)[0][2]
+		if not t["hit"] and t["t"] >= act["hit"]:
+			t["hit"] = true
+			g._sfx("thud", null, -3.0)
+		if t["t"] < act["dur"]:
+			return
+		# лёг; теперь за ворот и за стог
+		man["pos"] = pose(t)[1][2]
+		Kit.act(man, "die", 9.0, true)
+		man["t"] = 1.0
+		t["phase"] = "body"
+		t["t"] = 0.0
 		t["from"] = man["pos"]
 		t["end"] = cover + Vector2(0, -6)
 		t["len"] = maxf(0.6, (t["from"] as Vector2).distance_to(t["end"]) / 110.0)
-	var u: float = clampf((t["t"] - 0.9) / t["len"], 0.0, 1.0)
+	var u: float = clampf(t["t"] / t["len"], 0.0, 1.0)
 	var at: Vector2 = (t["from"] as Vector2).lerp(t["end"], u)
 	var pull: Vector2 = ((t["end"] - t["from"]) as Vector2).normalized()
 	man["pos"] = at
@@ -396,15 +486,56 @@ static func _take(g, on: Dictionary, dt: float) -> void:
 	m["once"] = false
 	m["gait"] = fposmod(m["gait"] - 0.14, 12.0)
 	if u >= 1.0:
-		# вор отходит на свободное место рядом со стогом
-		for d: Vector2 in [Vector2(-1.3, 0.6), Vector2(1.3, 0.6), Vector2(0, 1.3), Vector2(0, -1.0)]:
-			var to: Vector2 = MEN[k]["cover"] + d
-			if Kit.inside(AREA, to):
-				m["pos"] = _at(to)
-				break
-		q["men"][k]["st"] = "down"
-		q["take"] = {}
-		_shout("hero", "Отдохни здесь до утра.", 1.8)
+		_laid(g, on, k)
+
+
+# лежит за стогом: вор отходит на свободное место рядом
+static func _laid(g, on: Dictionary, k: String) -> void:
+	var m: Dictionary = on["men"]["hero"]
+	Kit.act(on["men"][k], "die", 9.0, true)
+	on["men"][k]["t"] = 1.0
+	Kit.act(m, "breathe", 5.0)
+	for d: Vector2 in [Vector2(-1.3, 0.6), Vector2(1.3, 0.6), Vector2(0, 1.3), Vector2(0, -1.0)]:
+		var to: Vector2 = MEN[k]["cover"] + d
+		if Kit.inside(AREA, to):
+			m["pos"] = _at(to)
+			break
+	q["men"][k]["st"] = "down"
+	q["take"] = {}
+	_shout("hero", "Отдохни здесь до утра.", 1.8)
+
+
+# рисует обоих, пока идёт приём: вор, чужой и руки вора поверх
+static func holding(k: String) -> bool:
+	if q.is_empty() or q["take"].is_empty() or q["take"]["phase"] == "body":
+		return false
+	return k == "hero" or k == q["take"]["k"]
+
+
+static func pair(g, on: Dictionary) -> void:
+	var t: Dictionary = q["take"]
+	var p := pose(t)
+	var h: Array = p[0]
+	var v: Array = p[1]
+	var face := Hush._face(t["side"])
+	var man: Dictionary = on["men"][t["k"]]
+	var style: String = g._hero_dress()
+	var hp: Vector2 = h[2]
+	var vp: Vector2 = v[2]
+	g.Pix.shadow(g.world, hp + Vector2(0, -3), 22.0, 0.5)
+	if v[0] != "die":
+		g.Pix.shadow(g.world, vp + Vector2(0, -3), 22.0, 0.5)
+	if g.Pix.Hero3D.on and h[0] == "smooth_hush_gag":
+		h = ["smooth_hush_gag_bare", h[1], h[2]]      # ладонь на рот — без ножа
+	var haul: bool = t["kind"] == "drag" and t["phase"] == "haul"
+	if haul:      # пятится: ноги шагают, верх держит
+		g._spr_rig(style, face, "feet_stride", 11 - int(t["t"] * 11.0) % 12, hp)
+		g._spr_rig_clip(style, face, h[0], h[1], hp, hp.y - 30.0)
+	else:
+		g._spr_rig(style, face, h[0], h[1], hp)
+	g._spr_rig(man["style"], face, v[0], v[1], vp)
+	if String(h[0]).begins_with("smooth_hush") and v[0] != "die":
+		g._spr_rig(style, face, "arms_" + h[0], h[1], hp)
 
 
 static func _men(on: Dictionary, dt: float) -> void:
@@ -559,7 +690,7 @@ static func off_shade() -> void:
 
 static func _style(g, m: Dictionary) -> String:
 	var base: String = g._hero_dress()
-	return base + "_torch" if (q.is_empty() or q["torch"]) and m["anim"] != "knock" and g.Pix.Hero3D.on and g.worn.get("body", "") != "uniform" else base
+	return base + "_torch" if (q.is_empty() or q["torch"]) and g.Pix.Hero3D.on and g.worn.get("body", "") != "uniform" else base
 
 
 # фитиль в этом кадре: из снятых поз, а нет такой (чужая форма) — у плеча
@@ -578,7 +709,7 @@ static func tip(g, style: String, m: Dictionary, f: int, foot: Vector2) -> Vecto
 static func hero(g, m: Dictionary, f: int, foot: Vector2) -> void:
 	var style := _style(g, m)
 	var n: int = maxi(1, g.Stage.count(style, m["anim"]))
-	var fire: bool = (q.is_empty() or q["torch"]) and m["anim"] != "knock"
+	var fire: bool = q.is_empty() or q["torch"]
 	var c: CanvasItem = g.world
 	var at := tip(g, style, m, f % n, foot)
 	# рука с факелом с дальней стороны или прямо перед лицом: пламя за головой, лица не закрывает
@@ -642,12 +773,6 @@ static func lantern(g, c: CanvasItem, p: Vector2, u: float, t: float) -> void:
 static func draw_top(g, on: Dictionary, c: CanvasItem) -> void:
 	if q.is_empty() or q["done"] > 0.0:
 		return
-	if not q["take"].is_empty() and q["take"]["t"] >= 0.18 and q["take"]["t"] < 0.5:      # хлопок ладонью: короткие искры у шеи
-		var at: Vector2 = on["men"][q["take"]["k"]]["pos"] + Vector2(0, -44)
-		var u: float = (q["take"]["t"] - 0.18) / 0.32
-		for n in 6:
-			var v := Vector2.from_angle(n * TAU / 6.0 + 0.3)
-			c.draw_line(at + v * (8.0 + 12.0 * u), at + v * (16.0 + 14.0 * u), Color(1.0, 0.95, 0.75, 1.0 - u), 3.0)
 	for k in MEN:
 		if q["men"][k]["st"] == "down":      # спит за стогом
 			var p: Vector2 = on["men"][k]["pos"] + Vector2(14, -58 - 6.0 * sin(q["t"] * 2.0))

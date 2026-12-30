@@ -58,6 +58,8 @@ static func frame(style: String, dir: String, anim: String, f: int) -> Array:
 	anim = anim.trim_prefix("upper_").trim_prefix("feet_").trim_prefix("arms_")
 	var smooth := anim.begins_with("smooth_")
 	anim = anim.trim_prefix("smooth_")
+	var empty := anim.ends_with("_bare")      # то же движение, но без вещи в кулаке (махалля: ножа нет)
+	anim = anim.trim_suffix("_bare")
 	if SAME.has(anim):
 		f = f % 4 * int(SAME[anim][1])
 		anim = SAME[anim][0]
@@ -100,7 +102,7 @@ static func frame(style: String, dir: String, anim: String, f: int) -> Array:
 			Plain.unplume(art, _strip("turban/" + anim), i * W, row * H)
 		Plain.paint(art, strip, i * W, row * H, dress, dir, part, _strip("chapan/" + anim) if "chapan" in looks else null, anim in FLIPS)
 	var map := _map(anim, i * W, row * H, looks, hot)
-	if part != 2 and not (dir in ["up", "ne"] and anim in ["sip", "eat", "play"]):
+	if part != 2 and not empty and not (dir in ["up", "ne"] and anim in ["sip", "eat", "play"]):
 		_hold(art, anim, clampi(int(f / 8.0), 0, 3) if smooth else f, hand, map)
 	return [art, hand, map]
 
