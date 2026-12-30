@@ -64,7 +64,7 @@ static func run(game) -> String:
 	# пол под вором везде настоящий
 	var off: Vector2 = g.town.cell_off("rich")
 	var wall := []
-	for r: Rect2 in G.AREA + [G.NARROW, G.GATE_OPEN]:
+	for r: Rect2 in G.AREA + [G.GATE_OPEN]:      # пролом идёт сквозь стену, его не проверяем
 		for i in int(r.size.x / 0.3) + 2:
 			for j in int(r.size.y / 0.3) + 2:
 				var p := Vector2(minf(r.position.x + i * 0.3, r.end.x - 0.01), minf(r.position.y + j * 0.3, r.end.y - 0.01))
@@ -72,9 +72,11 @@ static func run(game) -> String:
 				if not g.lvl.is_floor(t.x, t.y) and wall.size() < 6:
 					wall.append(p.snapped(Vector2(0.1, 0.1)))
 	City._say("ходить можно только по полу", wall.is_empty(), wall)
-	# налегке: сад → дыра → двор
+	var ends := [Vector2(G.HOLE.x, G.NARROW.position.y + 0.1), Vector2(G.HOLE.x, G.NARROW.end.y - 0.1)]
+	City._say("оба выхода пролома на полу", ends.all(func(v): var t: Vector2i = g.lvl.tile_of((v + off) * TS); return g.lvl.is_floor(t.x, t.y)), ends)
+	# налегке: улица → пролом в стене → двор
 	City._say("ворота заперты", not _walk([Vector2(47.5, 25.4), Vector2(47.5, 30.9)]), _hero())
-	City._say("через сад и дыру во двор", _walk([Vector2(47.5, 23.6), Vector2(16.4, 23.6), Vector2(16.4, 33.0), Vector2(27.0, 36.0), Vector2(31.0, 35.9), Vector2(34.0, 35.9), Vector2(36.2, 35.9)]), _hero())
+	City._say("через пролом во двор", _walk([Vector2(47.5, 23.6), Vector2(37.6, 23.6), Vector2(37.6, 32.2), Vector2(37.6, 35.9)]), _hero())
 	var real: int = G.q["pal"].find(0)
 	var wrong: int = G.q["pal"].find(1)
 	City._say("чужой ковёр не берёт", _walk([G.SPOTS[wrong] + Vector2(0, 0.6 if G.SPOTS[wrong].y < 36 else -0.6)]), _hero())
@@ -87,7 +89,7 @@ static func run(game) -> String:
 	_press()
 	T._until(func(): G.q["notice"] = 0.0; return G.q["has"] >= 0 and G.q["lift"] <= 0.0, 4.0)
 	City._say("нашёл мамин и взвалил на плечо", G.q["has"] == real and G.q["lift"] <= 0.0, G.q["has"])
-	City._say("с ковром в дыру не пролезть", _walk([Vector2(36.2, 35.9)]) and not _walk([Vector2(30.0, 35.9)]), _hero())
+	City._say("с ковром в пролом не пролезть", _walk([Vector2(37.6, 35.9), Vector2(37.6, 32.0)]) and not _walk([Vector2(37.6, 26.0)]), _hero())
 	var g2 := _man("g2")
 	_walk([Vector2(40.0, 35.9), Vector2(50.6, 35.6)])
 	G.q["turn"] = 0

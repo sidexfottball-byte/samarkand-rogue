@@ -42,6 +42,8 @@ const LOOK := {
 	"mother": {"like": "trader_w", "robe": Color("3f5fa0"), "cap": Color("e9eef6"), "eye": Color("3f8f7c"), "trim": GOLD, "field": Color("5a2a1e")},
 	"maid": {"like": "trader_w", "robe": Color("6a3f8a"), "cap": Color("e79ab0"), "eye": Color("6a4326"), "field": Color("24484a")},
 	# торговцы: наряд тот же, что у фигурки, а лицо у каждого своё
+	"nuriddin": {"like": "merchant"},      # смотритель Гур-Эмира
+	"stranger": {"like": "citizen2"},
 	"kamol": {"like": "elder"},      # мастер изразцов
 	"mehri": {"like": "trader_w", "young": true},      # вдова: то же лицо и наряд, что в сценке
 	"Сосед Акмаль": {"like": "citizen"},      # в окне выбора то же лицо, что в сценке

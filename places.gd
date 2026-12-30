@@ -236,6 +236,8 @@ static func fill(g, id: String) -> void:
 		"bibi": _bibi(g)
 		"observatory": load("res://observ.gd").fill(g)
 		"craft":
+			if g.story.get("hod", false):      # второй конец тайного хода из логова
+				g._prop("hatch", 24.0, 40.2, [], false, "hatch", {"time": 0.0, "label": "Тайный ход в логово"})
 			_craft(g)
 			load("res://craft.gd").add(g)
 		"caravan": _caravan(g)

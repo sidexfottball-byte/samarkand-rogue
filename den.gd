@@ -45,6 +45,7 @@ var tex: Texture2D = null
 var torches: Array = []
 var crawl := 0.0
 var leaving := -1.0        # ползёт обратно в туннель
+var secret := false         # уходит тайным ходом к мастерам
 var hide_pick := 0         # какой клинок или форму прячем под ковёр следующими
 var lift := 0.0            # угол ковра отогнут
 var cook := {}            # полоска готовки
@@ -152,8 +153,14 @@ func objects(g) -> Array:
 
 # туннель: на дело и домой одной дорогой
 func _exit(g) -> Dictionary:
-	return {"kind": "exit", "pos": MOUTH + Vector2(0, 20), "r": 62.0, "verb": "на дело", "info": "через свою дверь" if g._use_city() else g.DTEXT[g.dest]["name"], "keep": true,
+	var o := {"kind": "exit", "pos": MOUTH + Vector2(0, 20), "r": 62.0, "verb": "на дело", "info": "через свою дверь" if g._use_city() else g.DTEXT[g.dest]["name"], "keep": true,
 		"act": func(): leaving = 0.0, "alt": "ходы под городом", "alt_key": "M", "alt_act": func(): g.pause.open_map(g)}
+	if g._use_city() and g.story.get("hod", false):      # ход, что показал смотритель Гур-Эмира
+		o["cover"] = "тайный ход к мастерам"
+		o["cover_act"] = func():
+			secret = true
+			leaving = 0.0
+	return o
 
 
 # под ковром половицы, под половицами тайник: деньги, клинки и форма, там же склад материала
@@ -489,7 +496,12 @@ func update(g, dt: float) -> void:
 			if g._use_city():      # пешком только через свою дверь, дальше везёт вагонетка
 				g.dest = "home"
 			g._new_run()
-			g.Under.depart(g)
+			if secret:
+				secret = false
+				g.Under.way = ""
+				g.Kitob.arrive(g)
+			else:
+				g.Under.depart(g)
 		return
 	Burrow.tick(g, dt)
 	g.Annex.tick(g, dt)

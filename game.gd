@@ -865,6 +865,7 @@ const Kishlak := preload("res://kishlak.gd")      # побочка: заслон
 const Mahalla := preload("res://mahalla.gd")      # побочка: семья домой, сосед-работник
 const Gilam := preload("res://gilam.gd")      # побочка: мамин ковёр
 const Mozaika := preload("res://mozaika.gd")      # побочка: узор у Биби-Ханым
+const Kitob := preload("res://kitob.gd")      # побочка: книга смотрителя
 const Peddle := preload("res://peddle.gd")      # своё оружие на прилавок
 const Travel := preload("res://travel.gd")      # стрелка и ромб у цели
 const Under := preload("res://under.gd")       # ходы под городом и вагонетка
@@ -1375,7 +1376,7 @@ func _apply_save(d: Dictionary) -> bool:
 		difficulty = "pickpocket"
 	var sto = d.get("story", {})
 	if sto is Dictionary:
-		for k in story.keys():
+		for k in story.keys() + ["nigora_down", "akmal", "lavka_door", "mozaika_fame", "hod"]:
 			if sto.has(k):
 				story[k] = sto[k]
 		story.erase("open")

@@ -16,6 +16,7 @@ const Kishlak := preload("res://kishlak.gd")
 const Mahalla := preload("res://mahalla.gd")
 const Gilam := preload("res://gilam.gd")
 const Mozaika := preload("res://mozaika.gd")
+const Kitob := preload("res://kitob.gd")
 const Pix := preload("res://pix.gd")
 const QUARTERS := ["bazaar", "slums", "registan", "observatory", "palace"]
 const YARD := Rect2(22.0, 16.6, 20.0, 11.4)      # двор дворца, плитки места
@@ -140,6 +141,9 @@ static func after(g) -> void:
 			g._save()
 		"mozaika":
 			Mozaika.finish(g)
+			g._save()
+		"kitob":
+			Kitob.finish(g)
 			g._save()
 		"nigora":
 			g.story["beast"] = true
@@ -282,6 +286,9 @@ static func tick(g, dt: float) -> void:
 		return
 	if id == "mahalla" and Mahalla.waiting(g) and Mahalla.near_family(g):
 		_offer(g, dt, "mahalla")
+		return
+	if id == "gur" and Kitob.waiting(g) and Kitob.near_keeper(g):
+		_offer(g, dt, "kitob")
 		return
 	if id == "bibi" and Mozaika.waiting(g) and Mozaika.near_master(g):
 		_offer(g, dt, "mozaika")

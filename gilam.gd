@@ -1,25 +1,26 @@
 extends RefCounted
 # Побочка «мамин ковёр» (дома беков, ночь). Бай за долг забрал у вдовы Мехри ковёр её матери и не вернул.
-#   налегке через дыру в стене (лаз) во двор бая; свёрнутые ковры — разворачивать край (E) и искать: красный, по кайме синие гранаты
-#   с ковром на плече идёшь медленно и в лаз не пролезть: сначала снять засов с ворот (держать E)
-#   два сторожа; за вешалами с коврами не видно. Заметили — назад к лазу, ковёр на место
+#   налегке через пролом в стене бая (с улицы) во двор; свёрнутые ковры — разворачивать край (E) и искать: красный, по кайме синие гранаты
+#   с ковром на плече идёшь медленно и в пролом не пролезть: сначала снять засов с ворот (держать E)
+#   два сторожа; за вешалами с коврами не видно. Заметили — назад к пролому, ковёр на место
 # Награда: в лавку раз в день заходит богатый покупатель и берёт по высокой цене (bring, зовёт shop.gd).
 # Сценка вокруг: stage.gd "gilam". Кадры вора: porter/porterstand/hoist из караван-сарая. Проверка: tools/gilam_test.gd
 const TS := 48.0
 const Kit := preload("res://quest_kit.gd")
+const Fine := preload("res://fine.gd")
+const Pix := preload("res://pix.gd")
 
 const HERO_AT := Vector2(47.6, 23.2)
 const WIDOW_AT := Vector2(49.8, 22.9)
-const BACK := Vector2(36.2, 35.9)      # заметили: отсюда заново
+const BACK := Vector2(37.6, 24.8)      # заметили: отсюда заново
 const BAR_AT := Vector2(47.5, 30.9)     # засов на воротах, со двора
 const GATE_Y := 30.0
 const SPOTS := [Vector2(37.3, 32.3), Vector2(58.0, 32.3), Vector2(57.6, 39.7), Vector2(44.6, 40.0)]
 const RACKS := [Vector2(43.4, 35.0), Vector2(52.6, 37.4), Vector2(56.4, 34.6)]
-const HOLE := Vector2(32.0, 35.9)
-# двор бая, дыра из сада, сад, переулок к саду, улица
-const AREA := [Rect2(4.4, 21.7, 55.2, 4.1), Rect2(35.4, 31.35, 24.2, 9.3), Rect2(4.4, 31.35, 24.6, 9.3), Rect2(15.15, 25.4, 2.6, 6.2),
-	Rect2(28.6, 35.2, 2.95, 1.45), Rect2(32.45, 35.2, 3.0, 1.45)]
-const NARROW := Rect2(31.45, 35.65, 1.1, 0.5)      # с ковром сюда нельзя
+const HOLE := Vector2(37.6, 28.0)      # пролом в стене двора, с улицы
+# улица, двор бая
+const AREA := [Rect2(4.4, 21.7, 55.2, 4.1), Rect2(35.4, 31.35, 24.2, 9.3)]
+const NARROW := Rect2(37.15, 25.4, 0.9, 6.2)      # пролом: с ковром сюда нельзя
 const GATE_IN := Rect2(46.2, 30.6, 2.6, 0.85)       # у ворот со двора
 const GATE_OPEN := Rect2(46.2, 25.4, 2.6, 6.2)
 const GATE_OUT := Rect2(46.2, 25.4, 2.6, 3.9)
@@ -134,8 +135,6 @@ static func begin(g, on: Dictionary) -> void:
 	for i in RACKS.size():
 		on["props"]["rack%d" % i] = RACKS[i]
 	on["props"]["gate"] = Vector2(47.5, GATE_Y)
-	on["props"]["hole_up"] = HOLE + Vector2(0, -0.3)
-	on["props"]["hole_down"] = HOLE + Vector2(0, 1.1)
 	on["props"]["flat"] = Vector2(49.3, 24.6)
 	g.hero.torch = 0
 	g.hero.pos = men["hero"]["pos"]
@@ -280,7 +279,7 @@ static func _hero(g, m: Dictionary, e: bool, press: bool, dt: float) -> void:
 		m["anim"] = "porter" if m["walk"] else "porterstand"
 		m["fps"] = 5.0 if m["walk"] else 0.0
 		if mv.length() > 0.3 and NARROW.grow(0.55).has_point(p) and (m["pos"] as Vector2).distance_to(was) < 0.4 and q["say"].is_empty():
-			_say("hero", "С ковром в дыру не пролезть. Нужны ворота.", 2.4)
+			_say("hero", "С ковром в пролом не пролезть. Нужны ворота.", 2.4)
 
 
 static func _hard() -> Array:
@@ -525,7 +524,10 @@ static func hero(g, m: Dictionary, style: String, f: int, foot: Vector2) -> void
 
 
 static func draw_low(g, on: Dictionary, c: CanvasItem) -> void:
-	if q.is_empty() or q["done"] > 0.0:
+	if q.is_empty():
+		return
+	breach(c)
+	if q["done"] > 0.0:
 		return
 	var hp := _tile(on["men"]["hero"]["pos"])
 	if hp.x > 34.0 and hp.y > 30.0:
@@ -591,56 +593,101 @@ static func draw_thing(g, k: String, p: Vector2) -> void:
 			var lift: float = clampf(q["bar_t"] / BAR_T, 0.0, 1.0) * 26.0
 			c.draw_rect(Rect2(p.x - w + 6, p.y - 56 - lift, w * 2 - 12, 13), ink)
 			c.draw_rect(Rect2(p.x - w + 9, p.y - 54 - lift, w * 2 - 18, 8), Color("a8743e"))
-	elif k == "hole_up":
-		# стена поперёк прохода с проломом: северный обломок высокий, южный обрушен почти до земли
-		var x: float = p.x
-		var top := _at(Vector2(HOLE.x, 34.0)).y
-		var near := _at(Vector2(HOLE.x, 35.62)).y
-		var far := _at(Vector2(HOLE.x, 36.2)).y
-		# в проломе темно: тень на пороге и чернота под обломком
-		c.draw_colored_polygon(PackedVector2Array([Vector2(x - 34, near - 10), Vector2(x + 26, near - 14), Vector2(x + 40, far + 2), Vector2(x - 26, far + 6)]), Color(0.03, 0.02, 0.05, 0.62))
-		var cap := PackedVector2Array([Vector2(x - 17, top - 56), Vector2(x + 17, top - 56), Vector2(x + 17, near - 74), Vector2(x + 9, near - 52), Vector2(x + 16, near - 40), Vector2(x + 2, near - 30), Vector2(x - 8, near - 46), Vector2(x - 17, near - 36)])
-		c.draw_colored_polygon(cap, Color("c4a488"))
-		# торец: рваный излом, внутри темнее
-		var face := PackedVector2Array([cap[7], cap[6], cap[5], cap[4], cap[3], cap[2], Vector2(x + 17, near - 22), Vector2(x + 7, near - 12), Vector2(x + 13, near), Vector2(x - 9, near - 2), Vector2(x - 6, near - 16), Vector2(x - 17, near - 6)])
-		c.draw_colored_polygon(face, Color("4a3038"))
-		for y: float in [near - 30.0, near - 17.0]:
-			c.draw_line(Vector2(x - 12, y), Vector2(x + 9, y - 2), Color("7a5a52"), 3.0)
-		var yy := top - 44.0
-		while yy < near - 52.0:      # кладка сверху
-			c.draw_line(Vector2(x - 16, yy), Vector2(x + 16, yy), Color("8a6a5c"), 2.0)
-			c.draw_line(Vector2(x - 4 + fmod(yy, 26.0) - 13.0, yy), Vector2(x - 4 + fmod(yy, 26.0) - 13.0, yy + 13), Color("8a6a5c"), 2.0)
-			yy += 13.0
-		c.draw_polyline(cap, ink, 3.0)
-		c.draw_polyline(face, ink, 3.0)
-		c.draw_rect(Rect2(x - 22, top - 56, 5, near - top + 50), Color("5a3e42"))      # бок стены
-	elif k == "hole_down":
-		var x: float = p.x
-		var near := _at(Vector2(HOLE.x, 36.2)).y
-		var end := p.y
-		var cap := PackedVector2Array([Vector2(x - 17, near - 4), Vector2(x - 6, near - 14), Vector2(x + 2, near - 2), Vector2(x + 17, near - 18), Vector2(x + 17, end - 30), Vector2(x - 17, end - 30)])
-		c.draw_colored_polygon(cap, Color("c4a488"))
-		c.draw_rect(Rect2(x - 17, end - 30, 34, 30), Color("6a4a48"))
-		for yy: float in [end - 20.0, end - 10.0]:
-			c.draw_line(Vector2(x - 17, yy), Vector2(x + 17, yy), Color("8a6a5c"), 2.0)
-		c.draw_polyline(cap, ink, 3.0)
-		c.draw_rect(Rect2(x - 17, end - 30, 34, 30), ink, false, 3.0)
-		c.draw_rect(Rect2(x - 22, near - 4, 5, end - near + 4), Color("5a3e42"))
-		# камни и крошка, высыпавшиеся из пролома
-		var r := RandomNumberGenerator.new()
-		r.seed = 19
-		for n in 16:
-			var side := -1.0 if n % 2 else 1.0
-			var at := Vector2(x + side * r.randf_range(14.0, 52.0), near + r.randf_range(-44.0, 30.0))
-			var sz := r.randf_range(4.0, 10.0) if n > 3 else r.randf_range(11.0, 16.0)
-			var stone := PackedVector2Array([at + Vector2(-sz * 0.6, 0), at + Vector2(-sz * 0.3, -sz * 0.6), at + Vector2(sz * 0.4, -sz * 0.5), at + Vector2(sz * 0.6, sz * 0.1), at + Vector2(0, sz * 0.3)])
-			c.draw_colored_polygon(stone, Color("a8887a").darkened(r.randf() * 0.3))
-			stone.append(stone[0])
-			c.draw_polyline(stone, ink, 1.5)
 	elif k == "flat" and q["done"] > 0.0:
 		c.draw_set_transform(p, 0.0, Vector2(1.0, 0.62))
 		carpet(c, Rect2(-66, -46, 132, 92), 0)
 		c.draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+
+
+# Пролом рисуется поверх запечённой стены теми же красками и кирпичом, что и сама стена
+# (masonry.gd, fine.gd): стена слева и справа цела, в середине обломанный проём, за ним земля двора.
+const BREACH_FROM := Vector2i(35, 25)      # левый верхний угол заплатки, плитки квартала
+static var _breach: Texture2D
+
+
+static func breach(c: CanvasItem) -> void:
+	if _breach == null:
+		_breach = ImageTexture.create_from_image(_breach_image())
+	c.draw_texture_rect(_breach, Rect2(_at(Vector2(BREACH_FROM)), _breach.get_size() * 1.5), false)
+
+
+static func _breach_image() -> Image:
+	var p: Dictionary = Pix.PAL["bazaar"]
+	var w := 6 * Fine.T
+	var h := 7 * Fine.T
+	var floor_im := Image.create(w, h, false, Image.FORMAT_RGBA8)
+	for y in 7:
+		for x in 6:
+			Fine.flagstones(floor_im, p, x, y)
+	var im := Image.create(w, h, false, Image.FORMAT_RGBA8)
+	var mid := (HOLE.x - BREACH_FROM.x) * Fine.T
+	var top := Fine.T                          # ряд 26: верх стены с улицы
+	var foot := 5 * Fine.T                     # ряд 30: пол двора
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 7
+	# рваные края: каждые пару кирпичей край уходит то вглубь, то наружу
+	var left := []
+	var right := []
+	var a := 0.0
+	var b := 0.0
+	for y in range(top, foot + 4):
+		if (y - top) % 9 == 0:
+			a = rng.randf_range(-6.0, 5.0)
+			b = rng.randf_range(-5.0, 6.0)
+		var flare := 7.0 * pow(absf(y - (top + foot) * 0.5) / (foot - top) * 2.0, 3.0)      # внизу и вверху шире
+		left.append(int(mid - 25.0 - flare + a))
+		right.append(int(mid + 25.0 + flare + b))
+	var broken := Fine.tone(p["wall2"], -0.42)
+	var edge := Fine.tone(p["wall1"], 0.18)
+	for y in range(top, foot + 4):
+		var l: int = left[y - top]
+		var r: int = right[y - top]
+		for x in range(l, r):
+			var col := floor_im.get_pixel(x, y)
+			var in_wall := y < foot
+			if in_wall:      # в толще стены сумрак, у краёв гуще
+				var d := mini(x - l, r - 1 - x)
+				col = Fine.tone(col, -0.30 - (0.28 if d < 7 else 0.0) - (0.12 if d < 3 else 0.0))
+			im.set_pixel(x, y, col)
+		if y < foot:
+			for k in 4:      # торец обломанной стены: тёмный, со светлым сколом снаружи
+				var tone := broken if (y / 9 + k / 2) % 2 == 0 else Fine.tone(broken, 0.12)
+				im.set_pixel(l - 1 - k, y, tone if k < 3 else edge)
+				im.set_pixel(r + k, y, Fine.tone(tone, -0.1) if k < 3 else edge)
+	# кирпичи, торчащие из краёв
+	for n in 10:
+		var y := top + 6 + n * 12 + rng.randi_range(-3, 3)
+		if y >= foot - 6:
+			break
+		var side := n % 2
+		var x: int = left[y - top] - 2 if side == 0 else right[y - top] - 8
+		_brick(im, p, x, y, rng.randi_range(9, 13), 6, rng)
+	# камни и крошка: у выхода во двор и на улице, по краям, чтобы под ногами было свободно
+	for n in 30:
+		var yard := n < 20
+		var side := -1.0 if n % 2 == 0 else 1.0
+		var x := int(mid + side * rng.randf_range(20.0, 52.0))
+		var y := int(foot + rng.randf_range(1.0, 22.0)) if yard else int(top + rng.randf_range(-12.0, 4.0))
+		var bw := rng.randi_range(4, 7) if n % 5 else rng.randi_range(10, 14)
+		for sx in bw + 2:
+			for sy in 3:
+				var at := Vector2i(x + sx, y + bw / 2 + sy)
+				var was := im.get_pixel(at.x, at.y)
+				im.set_pixel(at.x, at.y, Color(0.04, 0.02, 0.07, maxf(was.a, 0.35)) if was.a < 0.9 else was.darkened(0.25))
+		_brick(im, p, x, y, bw, maxi(3, bw * 2 / 3), rng)
+	return im
+
+
+static func _brick(im: Image, p: Dictionary, x: int, y: int, bw: int, bh: int, rng: RandomNumberGenerator) -> void:
+	var col := Fine.tone(Color(p["wall1"]).lerp(p["wall2"], rng.randf()), rng.randf_range(-0.12, 0.08))
+	var skew := rng.randi_range(-2, 2)
+	for j in bh:
+		var from := x + skew * j / bh
+		var cut := rng.randi_range(0, 2) if j == 0 or j == bh - 1 else 0
+		for i in range(cut, bw - cut):
+			var at := Vector2i(from + i, y + j)
+			if at.x >= 0 and at.y >= 0 and at.x < im.get_width() and at.y < im.get_height():
+				im.set_pixel(at.x, at.y, Fine.tone(col, 0.2) if j == 0 else (Fine.tone(col, -0.25) if j == bh - 1 else col))
 
 
 static func draw_top(g, on: Dictionary, c: CanvasItem) -> void:
@@ -667,7 +714,7 @@ static func draw_hud(g, on: Dictionary, c: CanvasItem) -> void:
 	var p := _tile(m["pos"])
 	var goal := "Найди мамин ковёр: красный, по кайме синие гранаты"
 	if q["has"] >= 0:
-		goal = "Вынеси ковёр к Мехри на улицу" if q["bar"] else "Сними засов на воротах: с ковром в дыру не пролезть"
+		goal = "Вынеси ковёр к Мехри на улицу" if q["bar"] else "Сними засов на воротах: с ковром в пролом не пролезть"
 	Kit.goal(c, goal, q["t"])
 	var key: String = g.Opt.key_name(g.Opt.code("interact"))
 	var tip := ""
