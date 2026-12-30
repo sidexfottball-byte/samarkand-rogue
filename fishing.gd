@@ -35,7 +35,7 @@ static func restore(d) -> void:
 
 
 static func fill(g, cell: String) -> void:
-	for v in SPOTS.get(cell, []):
+	for v in SPOTS.get(cell, []) if cell != "village" or not g.Kishlak.dry(g) else []:
 		spot(g, v[0], v[1])
 
 

@@ -131,6 +131,10 @@ func bushes(g,c,y: float):
 				push += signf(d.x+0.01)*2.4*(1-absf(d.x)/44.0)
 		b[2] = lerpf(b[2],push,0.18)
 		c.draw_rect(Rect2(p.x-15,p.y-4,30,4.5),Color(0.08,0.04,0.12,0.38))
+		var thirst: int = g.Kishlak.bush(g, p)      # кишлак: поле без воды стоит сухим, с водой оживает
+		if thirst < 2:
+			c.draw_texture_rect(g.Kishlak.cotton(thirst), Rect2(p+Vector2(-18+b[2]*1.5,-34),Vector2(36,39)), false)
+			continue
 		Pix.spr(c,"cotton",p,3,b[1]*5+clampi(roundi(b[2])+2,0,4))
 
 func update(g,dt: float):
@@ -309,6 +313,7 @@ func _mosaic(c):
 func ground(g,c):
 	g.lvl.city.draw(g,c,self)
 	g.lvl.city.canal(g,c,self)
+	g.Kishlak.ground(g,c)      # заслонки и хлопок; пока поле сохнет, арык пустой
 	for at in fruit_trees:
 		if not g._in_view(at,180): continue
 		City.treeshade(c,at,delta(108),0.22+beam*0.27,wind)

@@ -7,7 +7,7 @@ const Mob := preload("res://mob3d.gd")
 const Tricks := preload("res://tricks.gd")
 # кольцо: выпас, улица, двор старосты, улица, двор чабана, улица, выпас
 const RING := [Vector2(47.5, 34.0), Vector2(47.5, 25.0), Vector2(47.5, 20.0), Vector2(53.0, 19.6), Vector2(53.0, 15.0), Vector2(53.0, 10.4), Vector2(49.0, 9.0), Vector2(53.0, 10.4), Vector2(53.0, 15.0), Vector2(53.0, 19.6),
-	Vector2(32.0, 20.0), Vector2(11.0, 20.0), Vector2(11.0, 15.0), Vector2(11.0, 9.6), Vector2(11.0, 15.0), Vector2(11.0, 20.0), Vector2(47.5, 20.0), Vector2(47.5, 25.0), Vector2(47.5, 34.0), Vector2(43.0, 36.0), Vector2(52.0, 36.4)]
+	Vector2(32.0, 20.0), Vector2(11.5, 20.0), Vector2(11.5, 15.0), Vector2(11.5, 9.6), Vector2(11.5, 15.0), Vector2(11.5, 20.0), Vector2(47.5, 20.0), Vector2(47.5, 25.0), Vector2(47.5, 34.0), Vector2(43.0, 36.0), Vector2(52.0, 36.4)]
 const PACE := 52.0
 const SHEEP := 8
 const GAP := 27.0
@@ -82,7 +82,7 @@ static func update(g, dt: float) -> void:
 			p["way"] = to - was
 		if absf(to.x - was.x) > 3.0:
 			p["flip"] = to.x < was.x
-	if randf() < dt * 0.25:
+	if randf() < dt * 0.25 and g.Stage.on.is_empty():
 		var p: Dictionary = sheep[randi() % sheep.size()]
 		if p["pos"].distance_to(g.hero.pos) < 600.0:
 			g._float("Бе-е", p["pos"] + Vector2(-14, -60), Color("efe6d0"))

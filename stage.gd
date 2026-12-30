@@ -21,7 +21,8 @@ const Lamps := preload("res://lamps.gd")
 const Lavka := preload("res://lavka.gd")
 const Kuznya := preload("res://kuznya.gd")
 const Karvon := preload("res://karvon.gd")
-const QUESTS := {"weight": Weight, "belt": Belt, "shard": Shard, "water": Water, "bone": Bone, "wire": Wire, "barrack": Barrack, "rings": Rings, "moon": Moon, "tray": Tray, "lamps": Lamps, "remont": Lavka, "kuznya": Kuznya, "karvon": Karvon}      # задания внутри сценки: шаг play отдаёт вора игроку, пока задание не сделано
+const Kishlak := preload("res://kishlak.gd")
+const QUESTS := {"weight": Weight, "belt": Belt, "shard": Shard, "water": Water, "bone": Bone, "wire": Wire, "barrack": Barrack, "rings": Rings, "moon": Moon, "tray": Tray, "lamps": Lamps, "remont": Lavka, "kuznya": Kuznya, "karvon": Karvon, "kishlak": Kishlak}      # задания внутри сценки: шаг play отдаёт вора игроку, пока задание не сделано
 const NEAR := 2.0
 const CLOSE := 8.0 / 3.0
 const WIDE := 4.0 / 3.0
@@ -275,6 +276,54 @@ const PLAYS := {
 			["say", "hero", "Крюк? Это дело.", "glad"],
 			["say", "ravshan", "Приходи, как будешь готов.", "calm"],
 			["wait", 0.3], ["end"],
+		],
+	},
+	"kishlak_hello": {
+		"cell": "village",
+		"cast": {
+			"umid": ["citizen2", Vector2(23.6, 21.4), PI / 2.0, "breathe", 5.0],
+			"hero": ["", Vector2(27.8, 20.6), PI, "breathe", 5.0],
+		},
+		"clear": Rect2(14.0, 17.0, 14.0, 8.0),
+		"script": [
+			["cam", Vector2(24.2, 20.7), NEAR, 0.0], ["wait", 0.6],
+			["say", "umid", "Эх… поле сохнет. Арык пустой, хлопок вянет.", "sad"],
+			["face", "umid", 0.0], ["go", "hero", Vector2(25.6, 21.2), 62.0], ["until", "hero"], ["face", "hero", 2.9],
+			["say", "hero", "А вода где?", "calm"],
+			["act", "umid", "point", 7.0, true], ["wait", 0.6],
+			["say", "umid", "Наверху, за тремя заслонками. Мне их не поднять.", "calm"],
+			["act", "umid", "breathe", 5.0],
+			["say", "hero", "Я подниму.", "glad"],
+			["say", "umid", "Вот это дело! Будешь готов, скажи.", "glad"],
+			["wait", 0.3], ["end"],
+		],
+	},
+	"kishlak": {
+		"cell": "village",
+		"cast": {
+			"hero": ["", Vector2(19.0, 30.2), PI, "breathe", 5.0],
+			"umid": ["citizen2", Vector2(20.6, 30.2), PI, "breathe", 5.0],
+			"f1": ["citizen", Vector2(23.6, 32.2), PI, "breathe", 5.0],
+			"f2": ["citizen_w", Vector2(24.8, 31.6), PI, "breathe", 5.0],
+		},
+		"clear": Rect2(3.0, 3.0, 58.0, 40.0),
+		"props": {},
+		"script": [
+			["hide", "f1"], ["hide", "f2"], ["cam", Vector2(17.6, 29.8), NEAR, 0.0], ["wait", 0.6],
+			["say", "umid", "Вот эта у поля. Выше по арыку ещё две.", "calm"],
+			["play"],
+			["dark"], ["wait", 0.5],
+			["place", "hero", Vector2(17.9, 31.9), PI], ["act", "hero", "breathe", 5.0], ["place", "umid", Vector2(16.5, 32.3), 0.2], ["act", "umid", "breathe", 5.0],
+			["show", "f1"], ["show", "f2"], ["place", "f1", Vector2(19.6, 32.0), PI], ["place", "f2", Vector2(20.8, 31.0), PI],
+			["cam", Vector2(14.6, 31.9), NEAR, 0.0], ["wait", 0.6],
+			["go", "f1", Vector2(12.9, 32.4), 70.0], ["go", "f2", Vector2(11.0, 31.6), 70.0],
+			["say", "umid", "Ожило! Всё поле в хлопке.", "glad"],
+			["until", "f1"], ["face", "f1", 1.9], ["act", "f1", "gather", 9.0], ["until", "f2"], ["face", "f2", 1.2], ["act", "f2", "gather", 9.0], ["wait", 0.8],
+			["say", "f1", "Теперь и мы тебе поможем.", "glad"],
+			["say", "f2", "На твоих грядках всё будет расти вдвое быстрее.", "glad"],
+			["say", "hero", "Вот это по-хозяйски.", "glad"],
+			["say", "umid", "Заходи на дыни, как поспеют.", "glad"],
+			["wait", 0.4], ["end"],
 		],
 	},
 	"karvon_hello": {
@@ -888,8 +937,8 @@ const PLAYS := {
 const ROPE := 102.0      # высота каната над мостовой Регистана
 # с ношей ходят особым шагом: [точек пути на кадр, чем стоит, на каком кадре замер]
 const LOAD := {"trudge": [31.0 / 24.0, "unload", 0], "lug": [33.0 / 24.0, "lug", 6], "yoke": [43.0 / 24.0, "yoke", 6], "balance": [5.5, "balance", 0], "tight": [5.5, "tight", 0], "tray": [38.0 / 24.0, "tray_hold", 0], "carry": [5.0, "breathe", 0], "porter": [5.0, "porterstand", 0]}
-const FACES := {"ravshan": "smith", "salim": "merchant", "buyer": "xaridor", "kara": "bandit", "ali": "ali", "abdulla": "changer", "old": "suvchi", "b1": "bandit", "bahrom": "bahrom", "g1": "guard", "n3": "guard", "star": "yulduzchi", "boy": "shogird", "emir": "emir", "nigora": "maid", "cook": "cook", "c1": "citizen2", "p1": "prikaz", "c2": "xaridor", "father": "father", "sardor": "merchant"}
-const NAMES := {"ravshan": "Равшан-уста", "salim": "Ходжа Салим", "buyer": "Покупательница", "kara": "Атаман Кара-Буран", "p1": "Приказчик", "c1": "Покупатель", "c2": "Покупательница", "ali": "Али", "abdulla": "Меняла Абдулла-бай", "hero": "Вор", "old": "Старый водонос", "b1": "Человек Кара-Бурана", "bahrom": "Канатоходец Бахром", "g1": "Стражник", "n3": "Стражник", "star": "Звездочёт", "boy": "Ученик", "emir": "Зулмат-бек", "nigora": "Нигора", "cook": "Повар", "father": "Отец", "sardor": "Караванщик Сардор"}
+const FACES := {"ravshan": "smith", "salim": "merchant", "buyer": "xaridor", "kara": "bandit", "ali": "ali", "abdulla": "changer", "old": "suvchi", "b1": "bandit", "bahrom": "bahrom", "g1": "guard", "n3": "guard", "star": "yulduzchi", "boy": "shogird", "emir": "emir", "nigora": "maid", "cook": "cook", "c1": "citizen2", "p1": "prikaz", "c2": "xaridor", "father": "father", "sardor": "merchant", "umid": "citizen2", "f1": "citizen", "f2": "citizen_w"}
+const NAMES := {"ravshan": "Равшан-уста", "salim": "Ходжа Салим", "buyer": "Покупательница", "kara": "Атаман Кара-Буран", "p1": "Приказчик", "c1": "Покупатель", "c2": "Покупательница", "ali": "Али", "abdulla": "Меняла Абдулла-бай", "hero": "Вор", "old": "Старый водонос", "b1": "Человек Кара-Бурана", "bahrom": "Канатоходец Бахром", "g1": "Стражник", "n3": "Стражник", "star": "Звездочёт", "boy": "Ученик", "emir": "Зулмат-бек", "nigora": "Нигора", "cook": "Повар", "father": "Отец", "sardor": "Караванщик Сардор", "umid": "Садовник Умид", "f1": "Дехканин", "f2": "Дехканка"}
 
 
 static func start(g, id: String) -> void:
@@ -906,6 +955,7 @@ static func start(g, id: String) -> void:
 	Lavka.reset()
 	Kuznya.reset()
 	Karvon.reset()
+	Kishlak.reset()
 	if id == "lamps":
 		Lamps.ready({"off": off})
 	if id == "moon":
@@ -1233,12 +1283,12 @@ static func camera(g) -> void:
 static func hidden(e) -> bool:
 	if e is Dictionary:
 		return false
-	return e.type != "merchant" or (on["clear"] as Rect2).has_point(e.pos) and e.style == "changer" or on["id"] == "karvon" and (on["bare"] as Rect2).has_point(e.pos)
+	return e.type != "merchant" or (on["clear"] as Rect2).has_point(e.pos) and e.style == "changer" or on["id"] in ["karvon", "kishlak"] and (on["bare"] as Rect2).has_point(e.pos)
 
 
 # чего в сценке не видно: старый лаз посреди пола и подобное
 static func bare(p: Dictionary) -> bool:
-	return on["bare"].size.x > 0.0 and on["bare"].has_point(p["pos"])
+	return on["bare"].size.x > 0.0 and on["bare"].has_point(p["pos"]) and not (on["id"] == "kishlak" and p["name"] == "tut")      # тутовники у улицы остаются
 
 
 static func ents(g, list: Array) -> void:

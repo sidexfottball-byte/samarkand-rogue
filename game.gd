@@ -861,6 +861,7 @@ const Shop := preload("res://shop.gd")
 const Lavka := preload("res://lavka.gd")          # побочка: своя лавка
 const Kuznya := preload("res://kuznya.gd")        # побочка: крюк у кузнеца
 const Karvon := preload("res://karvon.gd")        # побочка: караван Сардора
+const Kishlak := preload("res://kishlak.gd")      # побочка: заслонки на арыке
 const Peddle := preload("res://peddle.gd")      # своё оружие на прилавок
 const Travel := preload("res://travel.gd")      # стрелка и ромб у цели
 const Under := preload("res://under.gd")       # ходы под городом и вагонетка
@@ -4299,7 +4300,7 @@ func _update_hero(dt: float) -> void:
 		speed *= Guild.drag(self) * Feats.drag(self) * Ward.drag(self)
 		if hero_drag != null:
 			speed *= 0.55
-		var in_arik := lvl.in_arik(h.pos)
+		var in_arik := lvl.in_arik(h.pos) and not Kishlak.dry_now
 		if in_arik:
 			speed *= 0.8
 		speed *= Siab.pace(self) * deep.Foes.Depths.pace(self)
@@ -11369,7 +11370,7 @@ func _garden_sync() -> String:
 			if b["crop"] == "" or b["rot"] or int(b["grow"]) >= int(CROPS[b["crop"]]["days"]):
 				continue
 			if int(b["watered"]) >= d:
-				b["grow"] = int(b["grow"]) + 1
+				b["grow"] = mini(int(CROPS[b["crop"]]["days"]), int(b["grow"]) + (2 if Kishlak.done(self) else 1))      # кишлак помогает
 				b["dry"] = 0
 			else:
 				b["dry"] = int(b["dry"]) + 1

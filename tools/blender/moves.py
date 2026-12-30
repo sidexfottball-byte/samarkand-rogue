@@ -306,6 +306,24 @@ HOIST_KEYS = [((0.0, 13.5, 20.0), 0.0), ((0.0, 12.0, 21.0), 0.0), ((3.0, 12.0, 2
 SHOULDER = (13.6, -6.0, 37.0)
 
 
+# ---------- заслонка (kishlak.gd) ----------
+# Вор берётся двумя руками за перекладину доски и тянет вверх: кадр = высота доски. Саму заслонку рисует sluice.py
+# теми же глазами, поэтому перекладина всегда в ладонях
+SLUICE = {"sluice": 6}
+FRAMES.update(SLUICE)
+EXTRA = EXTRA + tuple(SLUICE)
+GRIP = [14.0, 16.0, 18.5, 21.0, 23.5, 26.0]      # высота ладоней над мостками
+GRIP_F = 10.0
+
+
+def sluice(p, f):
+    k = f / 5.0
+    p.update(lean=(.40, .36, .28, .18, .09, .03)[f], nod=(.16, .14, .12, .06, .02, -.02)[f], pz=(-5.6, -5.0, -4.0, -3.0, -2.0, -1.0)[f],
+             foot_r=(5.4, 1.2, 0, 0), foot_l=(-5.4, -1.2, 0, 0), sway=.3 * sin(pi * k), blink=f in (1, 2), drift=.2)
+    plant(p, (5.2, GRIP_F, GRIP[f]), (-5.2, GRIP_F, GRIP[f]))
+    return p
+
+
 def karvon(p, name, f):
     if name in ("lead", "leadstand"):
         q = pose("stroll" if name == "lead" else "breathe", f if name == "lead" else f * 8)
@@ -503,6 +521,7 @@ def pose(name, f):
     p = base(); n = FRAMES[name]; a = 2 * pi * f / n
     if name in SMITHY: return smithy(p, name, f)
     if name in KARVON: return karvon(p, name, f)
+    if name in SLUICE: return sluice(p, f)
     if name in DRAMA: return drama(p, name, f)
     if name in LEAPS: return leap(p, name, f)
     if name in ACTS: return act(p, name, f)

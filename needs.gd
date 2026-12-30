@@ -102,7 +102,7 @@ static func spring(g) -> String:
 			if d < 72.0:
 				return {"well": "Напиться из колодца", "fountain": "Напиться из фонтана", "hauz": "Напиться из хауза"}[nm]
 	for d: Vector2 in [Vector2.ZERO, Vector2(0, 40), Vector2(0, -40), Vector2(40, 0), Vector2(-40, 0)]:
-		if g.lvl.in_arik(at + d):
+		if g.lvl.in_arik(at + d) and not g.Kishlak.dry_now:
 			return "Напиться из арыка"
 	return ""
 

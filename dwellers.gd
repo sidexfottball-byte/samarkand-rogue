@@ -279,6 +279,10 @@ static func _menu(g, id: String) -> Array:
 		out = g.Goals.Kin.opts(g, id, func(): return _menu(g, id))
 		if id == "umid":
 			out.append({"t": "Саженцы плодовых деревьев", "act": func(): return {"line": "Яблоня любит солнце, гранат терпение, а козы любят всё сразу. Что посадишь?", "opts": g.Orchard.goods(g, func(): return {"line": "Заходи ещё.", "opts": _menu(g, id)})}})
+	if id == "umid" and g.Kishlak.active(g):
+		out.insert(0, {"t": "Пустить воду", "act": func():
+			g.Kishlak.start(g)
+			return ""})
 	if id == "sardor" and g.Karvon.active(g):
 		out.append({"t": "Вести караван", "act": func():
 			g.Karvon.start(g)
