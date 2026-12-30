@@ -75,7 +75,9 @@ static func fame(g) -> void:
 	if not done(g) or g.story.get("mozaika_fame", false):
 		return
 	for lot: Dictionary in g.Yard.own(g):
-		lot["shop"]["rep"] = minf(100.0, float(lot["shop"]["rep"]) + 5.0)
+		var was := float(lot["shop"]["rep"])
+		lot["shop"]["rep"] = minf(100.0, was + 5.0)
+		lot["shop"]["gift"] = float(lot["shop"]["rep"]) - was      # слава видна, а покупателей не прибавляет (shop.gap)
 		g.story["mozaika_fame"] = true
 
 

@@ -411,7 +411,7 @@ static func tag(c: CanvasItem, at: Vector2, cost: int) -> void:
 
 static func gap(g, lot: Dictionary) -> float:
 	var s: Dictionary = lot["shop"]
-	var k: float = float(FLOW.get(lot["cell"], 1.0)) * (0.55 + 0.9 * float(s["rep"]) / 100.0)
+	var k: float = float(FLOW.get(lot["cell"], 1.0)) * (0.55 + 0.9 * maxf(0.0, float(s["rep"]) - float(s.get("gift", 0.0))) / 100.0)
 	if g_yard().has(lot, "sign"):
 		k *= 1.2
 	if g_yard().has(lot, "bench"):

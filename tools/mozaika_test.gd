@@ -51,6 +51,8 @@ static func run(game) -> String:
 	g.Road.step = 6
 	City._fresh("bibi")
 	g.tutor.finish(g)
+	g.Yard.res["wood"] = 30
+	load("res://lavka.gd").own(g)
 	g.enemies = g.enemies.filter(func(e): return e.type == "merchant" or e.job.has("dweller"))
 	g.clock = g.NIGHT_START + 30.0
 	g.hero.pos = G.spot(g) + Vector2(0, 160)
@@ -130,6 +132,9 @@ static func run(game) -> String:
 		moves += 1
 	City._say("узор сошёлся", G.q["won"] > 0.0 or G.q["done"] > 0.0 or G.q["board"].is_empty(), [moves, G.q["board"]])
 	var lot: Dictionary = {}
+	var flow := {}
+	for x: Dictionary in g.Yard.own(g):
+		flow[x["id"]] = load("res://shop.gd").gap(g, x)
 	City._say("сценка кончилась", T._until(func(): return g.Stage.on.is_empty(), 60.0), g.Stage.on.get("i", -1))
 	City._say("задание сделано", G.done(g) and not G.waiting(g), "")
 	var own: Array = g.Yard.own(g)
@@ -137,6 +142,7 @@ static func run(game) -> String:
 		City._say("лавки ещё нет: слава подождёт", not g.story.get("mozaika_fame", false), "")
 	else:
 		City._say("слава один раз", g.story.get("mozaika_fame", false), "")
+		City._say("покупателей не прибавилось", is_equal_approx(load("res://shop.gd").gap(g, own[0]), flow.get(own[0]["id"], -1.0)), [load("res://shop.gd").gap(g, own[0]), flow])
 		var rep := float(own[0]["shop"]["rep"])
 		G.fame(g)
 		City._say("второй раз не растёт", float(own[0]["shop"]["rep"]) == rep, rep)
