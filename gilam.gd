@@ -134,8 +134,8 @@ static func begin(g, on: Dictionary) -> void:
 	for i in RACKS.size():
 		on["props"]["rack%d" % i] = RACKS[i]
 	on["props"]["gate"] = Vector2(47.5, GATE_Y)
-	on["props"]["hole_up"] = HOLE + Vector2(0, -0.45)
-	on["props"]["hole_down"] = HOLE + Vector2(0, 0.95)
+	on["props"]["hole_up"] = HOLE + Vector2(0, -0.3)
+	on["props"]["hole_down"] = HOLE + Vector2(0, 1.1)
 	on["props"]["flat"] = Vector2(49.3, 24.6)
 	g.hero.torch = 0
 	g.hero.pos = men["hero"]["pos"]
@@ -591,41 +591,52 @@ static func draw_thing(g, k: String, p: Vector2) -> void:
 			var lift: float = clampf(q["bar_t"] / BAR_T, 0.0, 1.0) * 26.0
 			c.draw_rect(Rect2(p.x - w + 6, p.y - 56 - lift, w * 2 - 12, 13), ink)
 			c.draw_rect(Rect2(p.x - w + 9, p.y - 54 - lift, w * 2 - 18, 8), Color("a8743e"))
-	elif k.begins_with("hole"):
-		# проломленная стена с двух сторон дыры: пройдёт только человек без ноши
-		var up := k == "hole_up"
+	elif k == "hole_up":
+		# стена поперёк прохода с проломом: северный обломок высокий, южный обрушен почти до земли
+		var x: float = p.x
+		var top := _at(Vector2(HOLE.x, 34.0)).y
+		var near := _at(Vector2(HOLE.x, 35.62)).y
+		var far := _at(Vector2(HOLE.x, 36.2)).y
+		# в проломе темно: тень на пороге и чернота под обломком
+		c.draw_colored_polygon(PackedVector2Array([Vector2(x - 34, near - 10), Vector2(x + 26, near - 14), Vector2(x + 40, far + 2), Vector2(x - 26, far + 6)]), Color(0.03, 0.02, 0.05, 0.62))
+		var cap := PackedVector2Array([Vector2(x - 17, top - 56), Vector2(x + 17, top - 56), Vector2(x + 17, near - 74), Vector2(x + 9, near - 52), Vector2(x + 16, near - 40), Vector2(x + 2, near - 30), Vector2(x - 8, near - 46), Vector2(x - 17, near - 36)])
+		c.draw_colored_polygon(cap, Color("c4a488"))
+		# торец: рваный излом, внутри темнее
+		var face := PackedVector2Array([cap[7], cap[6], cap[5], cap[4], cap[3], cap[2], Vector2(x + 17, near - 22), Vector2(x + 7, near - 12), Vector2(x + 13, near), Vector2(x - 9, near - 2), Vector2(x - 6, near - 16), Vector2(x - 17, near - 6)])
+		c.draw_colored_polygon(face, Color("4a3038"))
+		for y: float in [near - 30.0, near - 17.0]:
+			c.draw_line(Vector2(x - 12, y), Vector2(x + 9, y - 2), Color("7a5a52"), 3.0)
+		var yy := top - 44.0
+		while yy < near - 52.0:      # кладка сверху
+			c.draw_line(Vector2(x - 16, yy), Vector2(x + 16, yy), Color("8a6a5c"), 2.0)
+			c.draw_line(Vector2(x - 4 + fmod(yy, 26.0) - 13.0, yy), Vector2(x - 4 + fmod(yy, 26.0) - 13.0, yy + 13), Color("8a6a5c"), 2.0)
+			yy += 13.0
+		c.draw_polyline(cap, ink, 3.0)
+		c.draw_polyline(face, ink, 3.0)
+		c.draw_rect(Rect2(x - 22, top - 56, 5, near - top + 50), Color("5a3e42"))      # бок стены
+	elif k == "hole_down":
+		var x: float = p.x
+		var near := _at(Vector2(HOLE.x, 36.2)).y
+		var end := p.y
+		var cap := PackedVector2Array([Vector2(x - 17, near - 4), Vector2(x - 6, near - 14), Vector2(x + 2, near - 2), Vector2(x + 17, near - 18), Vector2(x + 17, end - 30), Vector2(x - 17, end - 30)])
+		c.draw_colored_polygon(cap, Color("c4a488"))
+		c.draw_rect(Rect2(x - 17, end - 30, 34, 30), Color("6a4a48"))
+		for yy: float in [end - 20.0, end - 10.0]:
+			c.draw_line(Vector2(x - 17, yy), Vector2(x + 17, yy), Color("8a6a5c"), 2.0)
+		c.draw_polyline(cap, ink, 3.0)
+		c.draw_rect(Rect2(x - 17, end - 30, 34, 30), ink, false, 3.0)
+		c.draw_rect(Rect2(x - 22, near - 4, 5, end - near + 4), Color("5a3e42"))
+		# камни и крошка, высыпавшиеся из пролома
 		var r := RandomNumberGenerator.new()
-		r.seed = 7 if up else 19
-		var high := 94.0 if up else 44.0
-		var rows := int(high / 11.0)
-		var left := []
-		var right := []
-		for j in rows + 1:
-			var t := float(j) / rows      # 0 — у земли
-			# верхний кусок свисает от стены и сужается книзу, нижний растёт из земли и сужается кверху
-			var half: float = (lerpf(17.0, 38.0, t) if up else lerpf(40.0, 15.0, t))
-			left.append(Vector2(p.x - half + r.randf_range(-6.0, 4.0), p.y - high * t))
-			right.append(Vector2(p.x + half + r.randf_range(-4.0, 6.0), p.y - high * t))
-		var shape := PackedVector2Array()
-		for v: Vector2 in left:
-			shape.append(v)
-		for j in range(rows, -1, -1):
-			shape.append(right[j])
-		c.draw_colored_polygon(shape, Color("b49c92"))
-		for j in rows:
-			var y: float = left[j].y
-			c.draw_line(Vector2(left[j].x, y), Vector2(right[j].x, y), Color("5e4a52"), 2.0)
-			c.draw_line(Vector2(left[j].x + 2, y - 2.0), Vector2(right[j].x - 2, y - 2.0), Color("d6c0ae"), 1.5)
-			var x: float = left[j].x + 8.0 + (10.0 if j % 2 else 0.0)
-			while x < right[j].x - 6.0:
-				c.draw_line(Vector2(x, y), Vector2(x, left[j + 1].y), Color("5e4a52"), 2.0)
-				x += 21.0
-		shape.append(shape[0])
-		c.draw_polyline(shape, ink, 3.0)
-		for n in 6:      # крошка у пролома
-			var at := p + Vector2(r.randf_range(-42.0, 40.0), r.randf_range(-1.0, 6.0) if not up else r.randf_range(-6.0, 0.0))
-			c.draw_rect(Rect2(at.x - 1, at.y - 1, 9, 7), ink)
-			c.draw_rect(Rect2(at.x, at.y, 7, 5), Color("b49c92"))
+		r.seed = 19
+		for n in 16:
+			var side := -1.0 if n % 2 else 1.0
+			var at := Vector2(x + side * r.randf_range(14.0, 52.0), near + r.randf_range(-44.0, 30.0))
+			var sz := r.randf_range(4.0, 10.0) if n > 3 else r.randf_range(11.0, 16.0)
+			var stone := PackedVector2Array([at + Vector2(-sz * 0.6, 0), at + Vector2(-sz * 0.3, -sz * 0.6), at + Vector2(sz * 0.4, -sz * 0.5), at + Vector2(sz * 0.6, sz * 0.1), at + Vector2(0, sz * 0.3)])
+			c.draw_colored_polygon(stone, Color("a8887a").darkened(r.randf() * 0.3))
+			stone.append(stone[0])
+			c.draw_polyline(stone, ink, 1.5)
 	elif k == "flat" and q["done"] > 0.0:
 		c.draw_set_transform(p, 0.0, Vector2(1.0, 0.62))
 		carpet(c, Rect2(-66, -46, 132, 92), 0)

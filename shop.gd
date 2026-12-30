@@ -18,6 +18,7 @@ const Guests := preload("res://guests.gd")
 const Wares := preload("res://wares.gd")
 const Karvon := preload("res://karvon.gd")
 const Gilam := preload("res://gilam.gd")
+const Mozaika := preload("res://mozaika.gd")
 const DULL := 0.07                  # на столько падает спрос за каждую проданную вещь
 const MISS := 0.12                  # на столько за день по ней соскучатся
 const WISH := [0.55, 1.2]           # ниже и выше спрос не ходит
@@ -371,6 +372,8 @@ static func stow(g, lot: Dictionary) -> void:
 
 
 static func draw_goods(g, c: CanvasItem, lot: Dictionary, k: String, at: Vector2, id: String) -> void:
+	if id == "counter" and Mozaika.done(g):
+		Mozaika.frieze(c, at)
 	for i in int(g_yard().B.LIST[id]["slots"]):
 		var what := on(lot, "%s#%d" % [k, i])
 		if what == "":
@@ -546,6 +549,7 @@ static func _day(g, lot: Dictionary, day: int) -> void:
 	var came: String = Karvon.bring(g, lot, day)
 	if came != "":
 		note(g, lot, came)
+	Mozaika.fame(g)
 	came = Gilam.bring(g, lot)
 	if came != "":
 		note(g, lot, came)

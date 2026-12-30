@@ -864,6 +864,7 @@ const Karvon := preload("res://karvon.gd")        # побочка: карава
 const Kishlak := preload("res://kishlak.gd")      # побочка: заслонки на арыке
 const Mahalla := preload("res://mahalla.gd")      # побочка: семья домой, сосед-работник
 const Gilam := preload("res://gilam.gd")      # побочка: мамин ковёр
+const Mozaika := preload("res://mozaika.gd")      # побочка: узор у Биби-Ханым
 const Peddle := preload("res://peddle.gd")      # своё оружие на прилавок
 const Travel := preload("res://travel.gd")      # стрелка и ромб у цели
 const Under := preload("res://under.gd")       # ходы под городом и вагонетка

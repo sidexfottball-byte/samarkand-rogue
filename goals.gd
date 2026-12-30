@@ -28,6 +28,7 @@ const LAVKA := {"id": "lavka", "text": "Своя лавка: почини заб
 const KUZNYA := {"id": "kuznya", "text": "Крюк: помоги кузнецу Равшану в квартале мастеров", "pay": 0}
 const KARVON := {"id": "karvon", "text": "Караван: поговори с Сардором и доведи верблюдов", "pay": 0}
 const KISHLAK := {"id": "kishlak", "text": "Кишлак: поговори с Умидом и пусти воду на поле", "pay": 0}
+const MOZAIKA := {"id": "mozaika", "text": "Биби-Ханым: помоги мастеру сложить узор", "pay": 0}
 const GILAM := {"id": "gilam", "text": "Дома беков: ночью вынеси вдове мамин ковёр", "pay": 0}
 const MAHALLA := {"id": "mahalla", "text": "Махалля: ночью проводи семью домой", "pay": 0}
 const NONE := "none"
@@ -81,6 +82,8 @@ static func find(id: String) -> Dictionary:
 		return MAHALLA
 	if id == "gilam":
 		return GILAM
+	if id == "mozaika":
+		return MOZAIKA
 	for q in Supply.LIST + LIST:
 		if q["id"] == id:
 			return q
@@ -107,6 +110,7 @@ static func done(g, id: String) -> bool:
 		"kishlak": return g.Kishlak.done(g)
 		"mahalla": return g.Mahalla.done(g)
 		"gilam": return g.Gilam.done(g)
+		"mozaika": return g.Mozaika.done(g)
 	var key := id.get_slice(":", 1)
 	if id.begins_with("sneak:"):
 		return g.Sneaks.got.has(key)
@@ -130,6 +134,8 @@ static func left(g) -> Array:
 		foe.append(MAHALLA)
 	if g.Gilam.waiting(g):
 		foe.append(GILAM)
+	if g.Mozaika.waiting(g):
+		foe.append(MOZAIKA)
 	return foe + Road.goals(g) + rest.filter(func(q): return not Road.early(g, q["id"]) and not g.Lavka.hides(g, q["id"]))      # сперва сюжет, потом люди и остальное
 
 
@@ -210,6 +216,8 @@ static func spot(g, q: Dictionary) -> Vector2:
 		return g.Mahalla.spot(g)
 	if id == "gilam":
 		return g.Gilam.spot(g)
+	if id == "mozaika":
+		return g.Mozaika.spot(g)
 	if id.begins_with("road:"):
 		id = id.substr(5)
 		var at := Road.spot(g, id)
