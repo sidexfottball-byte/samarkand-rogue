@@ -120,13 +120,22 @@ static func run(g) -> String:
 		h.pos = e.pos + Vector2(0, 60)
 		var hp: int = e.hp
 		var from: Vector2 = e.pos
-		F["took"] = 9
-		g._hurt_enemy(e, 3, Vector2.UP, 0.1)
-		ok.call(key + " увернулся", e.hp == hp and F["step"] == "slip", [e.hp, F["step"]])
-		for i in 20:
-			g.time += 1.0 / 60.0
-			S.brain(g, e, 1.0 / 60.0)
-		ok.call(key + " отошёл и ответил", e.pos.distance_to(from) > 50.0 and not F["marks"].is_empty() and F["step"] != "slip", [e.pos.distance_to(from), F["step"]])
+		if key == "bazaar":      # меняла не уворачивается: на третий удар подряд закрывается долговой книгой и отвечает тычком
+			F["taps"] = [F["t"], F["t"]]
+			g._hurt_enemy(e, 3, Vector2.UP, 0.1)
+			ok.call(key + " закрылся книгой", e.hp == hp and F["step"] == "guard", [e.hp, F["step"]])
+			for i in 40:
+				g.time += 1.0 / 60.0
+				S.brain(g, e, 1.0 / 60.0)
+			ok.call(key + " толкнул в ответ", F["step"] == "vz_jab" and not F["marks"].is_empty(), [F["step"], F["marks"].size()])
+		else:
+			F["took"] = 9
+			g._hurt_enemy(e, 3, Vector2.UP, 0.1)
+			ok.call(key + " увернулся", e.hp == hp and F["step"] == "slip", [e.hp, F["step"]])
+			for i in 20:
+				g.time += 1.0 / 60.0
+				S.brain(g, e, 1.0 / 60.0)
+			ok.call(key + " отошёл и ответил", e.pos.distance_to(from) > 50.0 and not F["marks"].is_empty() and F["step"] != "slip", [e.pos.distance_to(from), F["step"]])
 		F["marks"] = []
 		S._to("dizzy")
 		F["t"] = 50.0

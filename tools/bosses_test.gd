@@ -82,7 +82,7 @@ static func _force(key: String) -> void:
 	var e = B.F["e"]
 	var seen := {}
 	var t := 0
-	while t < 60 * 320 and not B.F.is_empty() and B.F["over"] == "":
+	while t < 60 * (900 if key == "bazaar" else 600) and not B.F.is_empty() and B.F["over"] == "":
 		t += 1
 		seen[B.F["step"]] = true
 		var h = g.hero
@@ -99,7 +99,9 @@ static func _force(key: String) -> void:
 				g.inp["roll"] = true
 		else:
 			var open: bool = foe != e or B.F["step"] in ["dizzy", "rest", "greed", "relight", "stars", "throw"]
-			var want := 36.0 if open else 150.0
+			if key == "bazaar" and B.F["step"] in ["vz_r", "vz_l", "vz_hold", "vz_slam"] and B.F["st"] < 0.25:
+				open = true      # меняла почти не стоит: бить приходится и в начале замаха
+			var want := 36.0 if open else (100.0 if key == "bazaar" else 150.0)
 			if t < 60 * 24:            # сперва держится далеко, потом вплотную: так видны все повадки
 				open = false
 				want = 270.0 if t < 60 * 18 else 60.0

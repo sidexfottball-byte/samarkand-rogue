@@ -73,8 +73,10 @@ static func _walk(B, g, e, dt: float, to: Vector2) -> void:
 		B._go(g, e, g.hero.pos, 142.0 if two else 112.0, dt)
 	e.face = to.angle()
 	var st: float = F["st"]
-	if two and st > 0.35 and far > 150.0 and far < 340.0 and F["t"] >= F.get("big_at", 0.0):
-		F["big_at"] = F["t"] + 5.5
+	if two and far < 340.0 and F["t"] >= F.get("big_at", 0.0):      # раз в несколько секунд большой приём, вблизи тоже
+		if st <= 0.35:
+			return
+		F["big_at"] = F["t"] + 7.0
 		F["big"] = int(F.get("big", 0)) + 1
 		if int(F["big"]) % 2 == 1:
 			F["spin_n"] = 0

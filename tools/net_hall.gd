@@ -70,7 +70,7 @@ func _farewell() -> void:
 
 
 func host() -> void:
-	for key in ["registan", "palace", "observatory", "slums"]:
+	for key in ["bazaar", "registan", "palace", "observatory", "slums"]:
 		await t._wait(1.0)
 		_go(key)
 		if not await _met(key):
@@ -104,7 +104,7 @@ func host() -> void:
 
 
 func guest() -> void:
-	for key in ["registan", "palace", "observatory", "slums"]:
+	for key in ["bazaar", "registan", "palace", "observatory", "slums"]:
 		await t._until(func(): return g.net.ghost_at.get("place", -1) == g.net.Place.HOUSE, 25.0)
 		await t._wait(1.0)
 		_go(key)
@@ -125,7 +125,8 @@ func guest() -> void:
 			saw["men"] = maxi(saw["men"], B.F["men"].size())
 			saw["out"] = saw["out"] or B.F.get("out", false)
 			saw["phase"] = maxi(saw["phase"], B.F["phase"])
-			saw["looks"][B.Looks.pose(g, B.F, e)[0]] = true
+			if key != "bazaar":
+				saw["looks"][B.Looks.pose(g, B.F, e)[0]] = true
 			if Time.get_ticks_msec() * 0.001 > hit[0]:
 				hit[0] = Time.get_ticks_msec() * 0.001 + 1.6
 				g._hurt_enemy(e, 1, Vector2.DOWN, 0.0)
@@ -149,6 +150,8 @@ func guest() -> void:
 		t._ok("шаги " + key, saw["steps"].size() >= 4, saw["steps"].keys())
 		t._ok("отметки " + key, saw["marks"] >= 1)
 		t._ok("вторая повадка " + key, saw["phase"] == 2)
+		if key == "bazaar":
+			t._ok("весы видны у друга", saw["steps"].keys().any(func(n): return n.begins_with("vz_")), saw["steps"].keys())
 		if key == "slums":
 			t._ok("чудище вылезло у друга", saw["out"] and saw["looks"].size() >= 4, saw["looks"].keys())
 			t._ok("люди атамана", saw["men"] == 2, saw["men"])
