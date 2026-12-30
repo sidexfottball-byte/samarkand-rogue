@@ -43,8 +43,9 @@ static func _go(to: Vector2, sneak := false) -> bool:
 
 static var way: Array = []
 static var mind_spot := 0
-const HIDE1 := Vector2(45.4, 47.3)
-const HIDE2 := Vector2(48.35, 47.45)
+const HIDE1 := Vector2(10.2, 46.35)
+const HIDE2 := Vector2(6.8, 46.4)
+static var nearest := 99.0      # как близко к вору оказался убегающий
 static var off_road: Array = []      # кто и где залез на стену или фасад
 
 
@@ -83,11 +84,13 @@ static func brain(gm) -> void:
 		match step:
 			"lead":
 				way = [Vector2(23.6, 43.0), Vector2(23.6, 51.2), Vector2(32.0, 51.2), Vector2(32.0, 35.2)] if not q["cut"] else [Vector2(32.0, 35.2)] if _hero().x > 29.0 else [Vector2(32.0, 51.2), Vector2(32.0, 35.2)]
+				if q["cut"] and _hero().x < 25.0:      # сначала вниз по переулку, потом вправо
+					way.push_front(Vector2(23.6, 51.2))
 			"trail":
-				way = [Vector2(23.8, 51.2), Vector2(43.1, 51.2), Vector2(43.2, 47.6), Vector2(44.4, 47.5)] if _hero().x < 42.0 else [Vector2(44.4, 47.5)]
+				way = [Vector2(22.45, 50.4), Vector2(22.45, 43.2), Vector2(12.0, 43.0), Vector2(10.9, 43.9), Vector2(10.9, 46.3)] if _hero().x > 12.0 else [Vector2(10.9, 46.3)]
 				mind_spot = 0
 			"back":
-				way = [Vector2(43.2, 47.6), Vector2(43.1, 51.2), Vector2(24.0, 51.2)]
+				way = [Vector2(10.9, 46.3), Vector2(10.9, 43.6), Vector2(12.0, 43.0), Vector2(22.45, 43.2)]
 	match step:
 		"lead":
 			if not way.is_empty() and _go(way[0]):
@@ -104,25 +107,22 @@ static func brain(gm) -> void:
 			var fresh: bool = q["watch"] == "away" and q["watch_t"] < 0.3
 			var h := _hero()
 			if not way.is_empty():
-				if _go(way[0], h.x > 42.0):
+				if _go(way[0], h.x < 12.0):
 					way.pop_front()
 			elif not q["on_stand"]:
 				gm.inp["move"] = Vector2.ZERO
 			elif mind_spot == 0:          # за первым тюком
 				if _go(HIDE1, true) and fresh:
 					mind_spot = 1
-			elif mind_spot == 1:          # перебежка ко второму, первый тюк обходит снизу
-				if _go(Vector2(46.9, 47.7), true):
+			elif mind_spot == 1:          # перебежка ко второму
+				if _go(HIDE2, true) and fresh:
 					mind_spot = 2
 			elif mind_spot == 2:
-				if _go(HIDE2, true) and fresh:
-					mind_spot = 3
-			elif mind_spot == 3:
-				if _go(Vector2(48.9, 45.4), true):
+				if _go(Vector2(5.6, 46.35), true):
 					mind_spot = 4
 			else:
-				_go(Vector2(50.8, 44.9), true)
-				if h.distance_to(K.STAND) < 1.4:
+				_go(Vector2(3.6, 45.45), true)
+				if h.distance_to(K.STAND) < 1.2:
 					gm.inp["move"] = Vector2.ZERO
 					K.demo_hold = true
 		"take":
@@ -132,7 +132,7 @@ static func brain(gm) -> void:
 			var c3: Vector2 = K._tile(q["camels"][2]["pos"])
 			var fresh: bool = q["watch"] == "away" and q["watch_t"] < 1.2
 			if mind_spot == 4:            # обратно за второй тюк сразу
-				if _go(Vector2(48.9, 45.4), true):
+				if _go(Vector2(5.6, 46.35), true):
 					mind_spot = 5
 			elif mind_spot == 5:
 				if _go(HIDE2, true):
@@ -142,20 +142,20 @@ static func brain(gm) -> void:
 				if fresh:
 					mind_spot = 7
 			elif mind_spot == 7:
-				if _go(Vector2(46.9, 47.7), true):
-					mind_spot = 8
-			elif mind_spot == 8:
 				if _go(HIDE1, true):
-					mind_spot = 9
+					mind_spot = 8
 			elif not way.is_empty():
-				if _go(way[0], _hero().x > 42.0):
+				if _go(way[0], _hero().x < 12.0):
 					way.pop_front()
-			elif _go(c3 + Vector2(0, 0.9)) or _hero().distance_to(c3) < 1.6:
-				gm.inp["interact"] = true
+			else:
+				_go(c3 + Vector2(-0.8, 0.0))
+				if _hero().distance_to(c3) < 1.6:
+					gm.inp["interact"] = true
 		"rope":
 			var c0: Dictionary = q["camels"][0]
 			var head: Vector2 = K._tile(c0["pos"] + c0["dir"] * 40.0)
-			_go(head)
+			# к морде первого идёт сбоку, а не сквозь караван
+			_go(Vector2(22.45, head.y + 0.1) if _hero().y < head.y - 0.4 else head)
 			if _hero().distance_to(head) < 1.0:
 				gm.inp["interact"] = true
 		_:
@@ -167,7 +167,7 @@ static func bad_ground(gm) -> Array:
 	var K = gm.Karvon
 	var off: Vector2 = gm.Stage.on["off"]
 	var bad: Array = []
-	for pair in [[K.ROAD, 0.55], [K.YARD, 0.35]]:
+	for pair in [[K.TRACK, 0.55], [K.ROAD, 0.35], [K.YARD, 0.35]]:
 		for r: Rect2 in pair[0]:
 			for i in int(r.size.x / 0.1) + 2:
 				for j in int(r.size.y / 0.1) + 2:
@@ -184,6 +184,9 @@ static func play(gm, secs: float, until := "") -> bool:
 		if not _playing() or until != "" and gm.Karvon.q["step"] == until:
 			break
 		brain(gm)
+		# как с клавиатуры: только восемь сторон, чтобы тест застревал там же, где застрял бы игрок
+		var mv: Vector2 = gm.inp["move"]
+		gm.inp["move"] = Vector2(signf(mv.x) if absf(mv.x) > 0.38 else 0.0, signf(mv.y) if absf(mv.y) > 0.38 else 0.0).normalized()
 		if n % 150 == 0:
 			var q: Dictionary = gm.Karvon.q
 			print("  . ", n / 30, " ", q["step"], " ", gm.Karvon._tile(gm.Stage.on["men"]["hero"]["pos"]), " ", q["watch"], " ", snappedf(q["watch_t"], 0.1), " way ", way, " stand ", q["on_stand"])
@@ -192,6 +195,8 @@ static func play(gm, secs: float, until := "") -> bool:
 		gm.Stage.tick(gm, 1.0 / 30.0)
 		gm.Tale.after(gm)
 		clear_of_walls(gm)
+		if gm.Karvon.q.get("step", "") in ["cut", "trail"] and gm.Karvon.q.get("watch", "") == "run":
+			nearest = minf(nearest, gm.Karvon._tile(gm.Stage.on["men"]["thief"]["pos"]).distance_to(_hero()))
 		if e:
 			gm.inp["interact"] = false
 	gm.inp["move"] = Vector2.ZERO
@@ -242,13 +247,17 @@ static func run(game) -> String:
 	City._say("ходить можно только по мостовой, с запасом от стен и фасадов", bad.is_empty(), bad)
 	mind = ""
 	City._say("до переулка тюк срезают", play(g, 60.0, "cut"), [K.q["step"], _hero(), K._tile(K.q["camels"][2]["pos"])])
+	var cut_at := _hero()
+	nearest = 99.0
 	City._say("бежит с тюком, сыплются специи", play(g, 30.0, "trail") and K.q["watch"] == "run", K.q["step"])
+	var th: Dictionary = g.Stage.on["men"]["thief"]
+	City._say("убегает назад, прочь от вора, а не мимо", nearest > 4.0 and K._tile(th["pos"]).x < cut_at.x - 8.0, [nearest, K._tile(th["pos"]), cut_at])
 	City._say("тюк на подставке", _until(func(): return K.q["on_stand"], 20.0) and K.q["clue"].size() > 20 and K.q["torn"], [K.q["put"], K.q["clue"].size()])
 	# на глазах у него: заметит
 	var m: Dictionary = g.Stage.on["men"]["hero"]
 	K.q["watch"] = "look"
 	K.q["watch_t"] = 0.0
-	m["pos"] = K._at(K.STAND + Vector2(-1.2, 0.1))
+	m["pos"] = K._at(K.STAND + Vector2(1.2, 0.1))
 	City._say("заметил и прогнал", _until(func(): return K.q["fails"] == 1, 3.0), [K.q["seen"], K.q["watch"]])
 	City._say("снова у входа, тюк на месте", _until(func(): return K.q["caught"] == 0.0, 4.0) and _hero().distance_to(K.ENTRY) < 0.6 and K.q["on_stand"], _hero())
 	mind = ""

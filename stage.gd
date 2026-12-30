@@ -307,7 +307,7 @@ const PLAYS := {
 			"sardor": ["merchant", Vector2(43.9, 20.2), PI, "breathe", 5.0],
 		},
 		"clear": Rect2(8.0, 17.0, 50.0, 36.0),
-		"props": {"stand": Karvon.STAND, "cover1": Vector2(46.9, 46.6), "cover2": Vector2(49.5, 46.6)},
+		"props": {"stand": Karvon.STAND, "cover1": Vector2(9.0, 45.55), "cover2": Vector2(5.6, 45.55)},
 		"script": [
 			["hide", "thief"], ["cam", Vector2(14.0, 43.0), NEAR, 0.0], ["wait", 0.5],
 			["say", "hero", "Ну, пошли, длинношеие.", "glad"],

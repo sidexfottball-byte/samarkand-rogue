@@ -10,23 +10,26 @@ const Kit := preload("res://quest_kit.gd")
 const Mob := preload("res://mob3d.gd")
 
 # всё в плитках квартала. Ходить можно только по мостовой и с запасом от стен: по бокам на полверблюда, а под фасадом
-# настолько, чтобы никто не шагал по дверям и окнам (проверяет karvon_test). ROAD ходят и верблюды, YARD только люди
-const YARD := [Rect2(33.0, 50.8, 10.6, 1.05), Rect2(42.6, 46.55, 1.0, 5.3), Rect2(42.6, 46.55, 11.9, 1.3), Rect2(48.6, 42.7, 5.9, 6.1)]
-const ROAD := [Rect2(8.6, 42.5, 15.8, 1.35), Rect2(22.8, 42.5, 1.6, 9.35), Rect2(22.8, 50.8, 12.0, 1.05), Rect2(29.7, 34.6, 4.6, 17.25)]
+# настолько, чтобы никто не шагал по дверям и окнам (проверяет karvon_test). ROAD ходят вор и караван, YARD только люди
+const YARD := [Rect2(11.2, 41.45, 13.2, 2.4), Rect2(1.4, 40.5, 10.2, 6.35)]
+const ROAD := [Rect2(8.6, 42.5, 15.8, 1.35), Rect2(22.4, 42.5, 2.2, 9.35), Rect2(22.8, 50.8, 12.0, 1.05), Rect2(29.7, 34.6, 4.9, 17.25)]
+# верблюды ступают уже, чем ходит вор: иначе на повороте повод срезал бы угол дома
+const TRACK := [Rect2(8.6, 42.5, 15.4, 1.2), Rect2(23.0, 42.5, 1.0, 9.35), Rect2(23.0, 51.1, 11.8, 0.75), Rect2(29.7, 34.6, 4.6, 17.25)]
 const HERO_AT := Vector2(16.2, 43.0)
 const CAMELS_AT := [Vector2(13.9, 43.0), Vector2(11.8, 43.0), Vector2(9.7, 43.0)]
 const GAPS := [2.1, 4.2, 6.3]          # где идёт каждый верблюд: столько плиток пути позади вора
 const ROWS := [0, 3, 1]                # цвета вьюков; у третьего оранжевый, как тюк, что срежут
 const LEAD := 88.0                     # шаг с поводом
 const CAMEL := 96.0                    # верблюд догоняет чуть быстрее
-const CUT_Y := 45.4                    # третий верблюд дошёл сюда: режут тюк
+const CUT_Y := 43.9                    # третий верблюд свернул в переулок: режут тюк
 const CUTTER_FROM := Vector2(23.2, 42.2)
-const AWAY := [Vector2(22.9, 47.4), Vector2(23.9, 49.9), Vector2(24.3, 51.2), Vector2(43.1, 51.2), Vector2(43.1, 47.6), Vector2(48.5, 47.6), Vector2(48.45, 45.3), Vector2(50.4, 44.6)]
-const STAND := Vector2(51.2, 44.6)     # подставка с тюком в чужом дворе
-const MAN := Vector2(52.7, 44.3)       # где стоит тот, кто срезал
-const ENTRY := Vector2(43.2, 48.4)     # если заметили: сюда, ко входу во двор
-const COVER := [Rect2(46.1, 45.9, 1.6, 1.1), Rect2(48.75, 45.9, 1.6, 1.1)]      # за тюками чужих товаров не видно: перебежками от одного к другому
-const HARD := [[46.9, 46.45, 22.0], [49.5, 46.45, 22.0], [51.2, 44.6, 14.0]]
+# тот, кто срезал, убегает назад, прочь от вора: по переулку вверх и на западную площадь, в свой угол за фонтаном
+const AWAY := [Vector2(22.9, 43.1), Vector2(11.8, 43.0), Vector2(10.8, 43.8), Vector2(10.8, 46.3), Vector2(2.2, 46.4), Vector2(2.4, 45.6)]
+const STAND := Vector2(2.9, 45.6)      # подставка с тюком в чужом дворе
+const MAN := Vector2(1.7, 45.0)        # где стоит тот, кто срезал
+const ENTRY := Vector2(10.8, 46.0)     # если заметили: сюда, ко входу во двор
+const COVER := [Rect2(8.2, 45.2, 1.6, 1.0), Rect2(4.8, 45.2, 1.6, 1.0)]      # за тюками чужих товаров не видно: перебежками от одного к другому
+const HARD := [[6.5, 43.4, 62.0], [9.0, 45.3, 22.0], [5.6, 45.3, 22.0], [2.9, 45.6, 14.0]]      # первый круг — фонтан
 const STUB_Y := 46.0                   # на дороге вверх первый верблюд упирается
 const GOAL_Y := 35.8                   # у ворот караван-сарая
 const LOOK_HOW := [7.5, 0.62]          # докуда видит хозяин двора и половина угла
@@ -117,7 +120,7 @@ static func _tile(p: Vector2) -> Vector2:
 static func begin(g, on: Dictionary) -> void:
 	var off: Vector2 = on["off"]
 	q = {"off": off, "t": 0.0, "step": "lead", "trail": [], "arc": [], "camels": [], "walked": [0.0, 0.0, 0.0], "cut": false, "clue": [], "clue_d": 0.0,
-		"watch": "away", "watch_t": 0.0, "look": 0, "take": 0.0, "caught": 0.0, "put": 0.0, "on_stand": false, "torn": false, "say": "", "say_t": 0.0, "love": 0.0, "stub": "", "stub_t": 0.0, "done": 0.0, "moved": 0.0, "seen": 0.0, "fails": 0}
+		"watch": "away", "watch_t": 0.0, "look": 0, "take": 0.0, "caught": 0.0, "phase": "", "put": 0.0, "on_stand": false, "torn": false, "say": "", "say_t": 0.0, "love": 0.0, "stub": "", "stub_t": 0.0, "done": 0.0, "moved": 0.0, "seen": 0.0, "fails": 0}
 	var men: Dictionary = on["men"]
 	Kit.put(men["hero"], _at(HERO_AT), 0.0, "leadstand", 0.0)
 	Kit.put(men["thief"], _at(CUTTER_FROM), PI / 2.0, "breathe", 5.0)
@@ -163,7 +166,21 @@ static func _rope_take(p: Vector2) -> void:
 	_grow(p)
 
 
+# ближайшее место, где пройдёт верблюд
+static func _track(p: Vector2) -> Vector2:
+	var t: Vector2 = _tile(p)
+	var best := Vector2.ZERO
+	var near := INF
+	for r: Rect2 in TRACK:
+		var c := Vector2(clampf(t.x, r.position.x, r.end.x), clampf(t.y, r.position.y, r.end.y))
+		if c.distance_to(t) < near:
+			near = c.distance_to(t)
+			best = c
+	return _at(best)
+
+
 static func _grow(p: Vector2) -> void:
+	p = _track(p)
 	var last: Vector2 = q["trail"][-1]
 	var d := last.distance_to(p)
 	if d < 6.0 and q["trail"].size() > 1:
@@ -248,9 +265,9 @@ static func tick(g, on: Dictionary, dt: float) -> bool:
 		_watch(g, on, m, dt)
 	_camels(on, m, dt)
 	var eye: Vector2 = m["pos"]
-	if q["step"] == "cut":
-		eye = q["camels"][2]["pos"].lerp(men["thief"]["pos"], 0.5)
-	elif q["step"] in ["trail", "take", "back"] and _tile(m["pos"]).x > 44.0:
+	if q["step"] == "cut" and q["phase"] == "look":      # услышал шум: оборачивается к хвосту каравана
+		eye = m["pos"].lerp(q["camels"][2]["pos"], 0.6)
+	elif q["step"] in ["trail", "take", "back"] and _tile(m["pos"]).x < 10.0:
 		eye = m["pos"].lerp(_at(STAND), 0.35)
 	on["at"] = (on["at"] as Vector2).lerp(eye, 1.0 - exp(-dt * 4.0))
 	g.hero.pos = m["pos"]
@@ -344,20 +361,22 @@ static func _beside(c3: Vector2) -> Vector2:
 	return Vector2(maxf(c3.x - 33.0, _at(Vector2(22.45, 0.0)).x), c3.y + 4.0)
 
 
+# вор впереди, а тюк срезают за спиной, у последнего верблюда. Обернулся на шум — воришка уже убегает назад
 static func _cut_begin(g, on: Dictionary) -> void:
 	q["cut"] = true
 	q["step"] = "cut"
+	q["phase"] = "snatch"
 	q["take"] = 0.0
-	q["phase"] = "come"
-	var men: Dictionary = on["men"]
-	var th: Dictionary = men["thief"]
+	q["torn"] = true
+	var th: Dictionary = on["men"]["thief"]
 	th.erase("gone")
-	var c3: Vector2 = q["camels"][2]["pos"]
-	q["spot"] = _beside(c3)
-	Kit.put(th, Vector2(q["spot"].x, c3.y - 150.0), PI / 2.0, "breathe", 5.0)
-	th["to"] = q["spot"]
-	th["speed"] = 150.0
-	var m: Dictionary = men["hero"]
+	var at := _beside(q["camels"][2]["pos"])
+	Kit.put(th, at, 0.0, "hoist", 1.0)
+	th["once"] = true
+	_drop(at + Vector2(10, 6), 22)
+	g._sfx("rope", null, 0.0)
+	g._sfx("camel", null, -2.0)
+	var m: Dictionary = on["men"]["hero"]
 	m["walk"] = false
 	m["anim"] = "leadstand"
 	m["fps"] = 1.0
@@ -365,36 +384,25 @@ static func _cut_begin(g, on: Dictionary) -> void:
 
 static func _cut(g, on: Dictionary, m: Dictionary, dt: float) -> void:
 	var th: Dictionary = on["men"]["thief"]
-	m["face"] = rotate_toward(m["face"], (th["pos"] - m["pos"]).angle(), 5.0 * dt)
-	match q["phase"]:
-		"come":
-			if th["to"] == null:
-				q["phase"] = "lift"
-				q["take"] = 0.0
-				th["face"] = 0.0
-				g._sfx("rustle", null, 0.0)
-		"lift":
-			q["take"] += dt
-			th["face"] = 0.0
-			th["anim"] = "hoist"
-			th["fps"] = 1.0
-			th["once"] = true
-			th["t"] = minf(5.0, q["take"] * 5.5) + 0.01
-			if q["take"] > 0.25 and not q["torn"]:
-				q["torn"] = true
-				on["jolt"] = 0.15
-				_drop(q["spot"] + Vector2(10, 6), 22)
-				g._sfx("rope", null, 0.0)
-			if q["take"] > 1.25:
-				q["phase"] = "off"
-				_say("Эй! Мой тюк! Стой!", 2.6)
-				q["way"] = AWAY.duplicate()
-				q["clue_d"] = 0.0
-				g._sfx("shout", null, -6.0)
-		"off":
-			q["step"] = "trail"
+	q["take"] += dt
+	if q["phase"] == "snatch":
+		th["t"] = minf(5.0, 2.0 + q["take"] * 8.0) + 0.01
+		if q["take"] > 0.4:
+			q["phase"] = "look"
 			q["watch"] = "run"
-			_say("Эй! Тюк срезали! Иди по рассыпанным специям.", 4.5)
+			q["way"] = AWAY.duplicate()
+			q["clue_d"] = 0.0
+			g._sfx("rustle", null, 0.0)
+			_say("Что там за шум?", 1.1)
+		return
+	_away(g, on, dt)
+	m["face"] = rotate_toward(m["face"], (q["camels"][2]["pos"] - m["pos"]).angle(), 5.0 * dt)
+	if q["take"] > 1.5 and q["take"] - dt <= 1.5:
+		_say("Эй! Тюк срезали!", 1.6)
+		g._sfx("shout", null, -6.0)
+	if q["take"] > 2.6:
+		q["step"] = "trail"
+		_say("Специи сыплются. По следу и найду.", 4.0)
 
 
 # тот, кто срезал, бежит во двор и сыплет за собой
@@ -414,11 +422,11 @@ static func _away(g, on: Dictionary, dt: float) -> void:
 				q["on_stand"] = true
 				q["watch"] = "away"
 				q["watch_t"] = 0.0
-				Kit.put(th, _at(MAN), 0.0, "breathe", 5.0)
+				Kit.put(th, _at(MAN), PI, "breathe", 5.0)
 			return
 		var next: Vector2 = q["way"].pop_front()
 		th["to"] = _at(next) if not q["way"].is_empty() else _at(STAND) + Vector2(-20, 0)
-		th["speed"] = 235.0
+		th["speed"] = 285.0      # быстрее вора: не догнать
 	th["anim"] = "porter"
 	th["walk"] = true
 	# специи сыплются из порванного угла: по следу всегда есть куда идти
@@ -443,7 +451,7 @@ static func _drop(at: Vector2, n: int) -> void:
 
 static func _walk(g, m: Dictionary, dt: float, area: Array) -> void:
 	var was: Vector2 = m["pos"]
-	var hard := HARD if _tile(was).x > 40.0 else []
+	var hard := HARD if _tile(was).x < 13.0 else []
 	var going := Kit.walk(g, m, g.inp["move"], g.inp["sneak"], dt, q["off"], area, hard)
 	if going:
 		q["moved"] += dt
@@ -458,19 +466,19 @@ static func _watch(g, on: Dictionary, m: Dictionary, dt: float) -> void:
 	var near: bool = m["pos"].distance_to(th["pos"]) < HEAR * TS and m["walk"] and not g.inp["sneak"]
 	match q["watch"]:
 		"away":
-			th["turn"] = 0.0
+			th["turn"] = PI
 			if t > 3.8 or near:
 				q["watch"] = "warn"
 				q["watch_t"] = 0.0
 				if near:
 					_say("Кто там шуршит?", 1.2)
 		"warn":
-			th["turn"] = PI / 2.0 if q["look"] % 3 == 2 else PI * 0.78
+			th["turn"] = PI / 2.0 if q["look"] % 3 == 2 else PI * 0.22
 			if t > 0.8:
 				q["watch"] = "look"
 				q["watch_t"] = 0.0
 		"look":
-			th["turn"] = (PI / 2.0 if q["look"] % 3 == 2 else PI) + 0.35 * sin(t * 1.9)
+			th["turn"] = (PI / 2.0 if q["look"] % 3 == 2 else 0.0) + 0.35 * sin(t * 1.9)
 			if t > 2.4:
 				q["watch"] = "away"
 				q["watch_t"] = 0.0
@@ -497,17 +505,17 @@ static func _retry(g, on: Dictionary) -> void:
 	q["watch"] = "away"
 	q["watch_t"] = 0.0
 	var m: Dictionary = on["men"]["hero"]
-	Kit.put(m, _at(ENTRY), -PI / 2.0, "breathe", 5.0)
-	Kit.put(on["men"]["thief"], _at(MAN), 0.0, "breathe", 5.0)
+	Kit.put(m, _at(ENTRY), PI, "breathe", 5.0)
+	Kit.put(on["men"]["thief"], _at(MAN), PI, "breathe", 5.0)
 	on["at"] = m["pos"]
 	on["dip"] = 0.5
 	_say("Подкрадись, пока он смотрит в другую сторону.", 3.0)
 
 
 static func _take(g, on: Dictionary, m: Dictionary, dt: float) -> void:
-	var spot := _at(STAND) + Vector2(-20, 0)
+	var spot := _at(STAND) + Vector2(20, 0)
 	m["pos"] = m["pos"].move_toward(spot, 180.0 * dt)
-	m["face"] = 0.0
+	m["face"] = PI
 	m["walk"] = false
 	if _e(g):
 		q["take"] += dt
@@ -529,7 +537,7 @@ static func _take(g, on: Dictionary, m: Dictionary, dt: float) -> void:
 
 static func _carry(g, on: Dictionary, m: Dictionary, dt: float) -> void:
 	var was: Vector2 = m["pos"]
-	var hard := HARD if _tile(was).x > 40.0 else []
+	var hard := HARD if _tile(was).x < 13.0 else []
 	var mv: Vector2 = g.inp["move"]
 	if mv.length() > 0.1:
 		m["pos"] = Kit.step(g, was, mv.limit_length() * (84.0 if g.inp["sneak"] else 118.0) * dt, q["off"], ROAD + YARD, hard)
@@ -730,7 +738,8 @@ static func draw_hud(g, on: Dictionary, c: CanvasItem) -> void:
 	Kit.dark(c, q["caught"])
 	var m: Dictionary = on["men"]["hero"]
 	var goals := {"lead": "Доведи верблюдов до караван-сарая", "stub": "Успокой верблюда", "cut": "Тюк срезали!", "trail": "Иди по рассыпанным специям", "take": "Тихо забирай тюк", "back": "Верни тюк на верблюда", "load": "Верни тюк на верблюда", "rope": "Возьми повод у первого верблюда"}
-	Kit.goal(c, goals.get(q["step"], ""), q["t"])
+	if not (q["step"] == "cut" and q["phase"] == "snatch"):      # что случилось, станет ясно, когда обернётся
+		Kit.goal(c, goals.get(q["step"], ""), q["t"])
 	var e: String = g.Opt.key_name(g.Opt.code("interact"))
 	var tip := ""
 	match q["step"]:
@@ -742,7 +751,7 @@ static func draw_hud(g, on: Dictionary, c: CanvasItem) -> void:
 		"trail":
 			if q["on_stand"] and _tile(m["pos"]).distance_to(STAND) < 1.5:
 				tip = "Держи %s: взять тюк" % e
-			elif _tile(m["pos"]).x > 40.0:
+			elif _tile(m["pos"]).x < 13.0:
 				tip = "%s: красться. За тюками не видно" % g.Opt.key_name(g.Opt.code("sneak"))
 		"back":
 			if m["pos"].distance_to(q["camels"][2]["pos"]) < 84.0:
