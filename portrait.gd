@@ -42,6 +42,8 @@ const LOOK := {
 	"mother": {"like": "trader_w", "robe": Color("3f5fa0"), "cap": Color("e9eef6"), "eye": Color("3f8f7c"), "trim": GOLD, "field": Color("5a2a1e")},
 	"maid": {"like": "trader_w", "robe": Color("6a3f8a"), "cap": Color("e79ab0"), "eye": Color("6a4326"), "field": Color("24484a")},
 	# торговцы: наряд тот же, что у фигурки, а лицо у каждого своё
+	"otabek": {"like": "citizen", "robe": Color("3e5a3a"), "trim": Color("cbb27a"), "cap": Color("274a5c"), "field": Color("2a3a4a"), "beard": "mustache", "young": false},      # отец Жасура
+	"zhasur": {"like": "boy", "robe": Color("3f7fa8"), "trim": Color("f0d26a"), "cap": Color("6a2a3a"), "field": Color("4a3a5a")},
 	"nuriddin": {"like": "merchant"},      # смотритель Гур-Эмира
 	"stranger": {"like": "citizen2"},
 	"kamol": {"like": "elder"},      # мастер изразцов

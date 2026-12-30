@@ -8,7 +8,7 @@ const ATK := {
 	"halberd": 29, "scatter": 13, "crossbow": 36, "warhammer": 39, "sickle": 16, "matchlock": 56, "shamshir": 27,
 	"my_pchak": 23, "my_axe": 37, "my_mace": 28, "my_spear": 33, "bulat": 38, "sling": 11, "kit_sabre": 22, "dagger": 12,
 	"spear": 23, "mace": 34, "sabre": 24, "bow": 21, "axe": 35, "pchak": 20, "shield": 10,
-	"blade_pchak": 35, "blade_sabre": 46, "blade_star": 39,
+	"blade_pchak": 35, "blade_sabre": 46, "blade_star": 39, "blade_zinda": 33,
 	"whip": 13, "flail": 26, "twin": 14, "kard": 25, "kisten": 27, "staff": 15, "chekan": 28, "claws": 17, "fist": 10,
 	"zulfikar": 38, "chakra": 23, "throwing": 12, "fire_pot": 18, "blowpipe": 11, "war_fan": 16,
 	"wood_dagger": 10, "stone_dagger": 11, "wood_sabre": 14, "stone_sabre": 20, "wood_spear": 13, "stone_spear": 21, "wood_mace": 23, "stone_mace": 31,
@@ -16,7 +16,7 @@ const ATK := {
 }
 # сколько попаданий держит своё. Чего здесь нет, то втрое крепче чужого такого же
 const LIFE := {"dagger": 90, "sling": 95, "kit_sabre": 110, "halberd": 130, "scatter": 60, "crossbow": 75, "warhammer": 150, "sickle": 85, "matchlock": 50, "shamshir": 120,
-	"my_pchak": 125, "my_axe": 140, "my_mace": 160, "my_spear": 115, "bulat": 200, "blade_pchak": 180, "blade_sabre": 210, "blade_star": 240}
+	"my_pchak": 125, "my_axe": 140, "my_mace": 160, "my_spear": 115, "bulat": 200, "blade_pchak": 180, "blade_sabre": 210, "blade_star": 240, "blade_zinda": 180}
 const DULL := 0.2            # отсюда предупреждаем
 
 static var spare := 0        # поправка к цифре над врагом: на сколько десятых удар был больше или меньше снятого

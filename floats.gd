@@ -36,4 +36,5 @@ static func draw(c: CanvasItem, list: Array, hints: Array) -> void:
 		var f: Dictionary = list[i]
 		var col: Color = f["col"]
 		col.a = clampf(f["t"] * 2.0, 0.0, 1.0)
+		c.draw_string_outline(ThemeDB.fallback_font, f["pos"] + Vector2(-30, -up[i]), f["text"], HORIZONTAL_ALIGNMENT_LEFT, -1, SIZE, 7, Color(0.07, 0.04, 0.05, 0.9 * col.a))
 		c.draw_string(ThemeDB.fallback_font, f["pos"] + Vector2(-30, -up[i]), f["text"], HORIZONTAL_ALIGNMENT_LEFT, -1, SIZE, col)

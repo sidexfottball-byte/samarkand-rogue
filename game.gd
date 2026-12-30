@@ -81,6 +81,8 @@ const WEAPONS := {
 	"stone_twin": {"name": "Каменные кинжалы", "spr": "twin", "range": 70.0, "arc": 2.0, "dmg": 1, "dur": 0.27, "cd": 0.38, "noise": 1.8, "max": 36, "kind": "melee"},
 	"wood_flail": {"name": "Деревянный цеп", "spr": "flail", "range": 108.0, "arc": 1.9, "dmg": 1, "dur": 0.5, "cd": 0.74, "noise": 4.4, "max": 13, "kind": "melee"},
 	"stone_flail": {"name": "Каменный цеп", "spr": "flail", "range": 108.0, "arc": 1.9, "dmg": 2, "dur": 0.5, "cd": 0.87, "noise": 4.4, "max": 21, "kind": "melee"},
+	# награда из Шахи-Зинды (zinda.gd): обухом, тихо и без сил с первого удара
+	"blade_zinda": {"name": "Пчак с вязью", "spr": "bl_pchak", "range": 76.0, "arc": 2.0, "dmg": 2, "dur": 0.26, "cd": 0.32, "noise": 0.6, "max": -1, "stun": 1.5, "kind": "melee"},
 }
 
 # Зачарованные клинки: на клинке вязь (арабская или персидская), на нём чары.
@@ -90,8 +92,9 @@ const BLADES := {
 	"blade_pchak": {"name": "Пчак с персидской вязью", "script": "fa", "seed": 7, "where": "сундук с монетами в хранилище Базара", "desc": "Бьёт быстро и почти беззвучно."},
 	"blade_sabre": {"name": "Сабля с арабской вязью", "script": "ar", "seed": 19, "where": "сундук казначея в медресе Шердор", "desc": "Тяжёлый удар: 4 урона, оглушает."},
 	"blade_star": {"name": "Клинок звёздной вязи", "script": "ar", "seed": 31, "where": "сундук мударриса в медресе Улугбека", "desc": "Самый длинный и широкий взмах."},
+	"blade_zinda": {"name": "Пчак с вязью из Шахи-Зинды", "script": "us", "seed": 53, "where": "подарок отца Жасура", "desc": "Бей обухом: тихо, и враг надолго оглушён."},
 }
-const SCRIPTS := {"ar": "арабская вязь", "fa": "персидская вязь"}
+const SCRIPTS := {"ar": "арабская вязь", "fa": "персидская вязь", "us": "старая вязь мастеров"}
 const SCRIBE_COST := 90      # писец берётся за надпись
 const SCRIBE_DAYS := 2       # столько забегов (дней) он читает
 const SCRIBE_WAIT := 20      # подождать день у писца: еда и чай
@@ -866,6 +869,7 @@ const Mahalla := preload("res://mahalla.gd")      # побочка: семья �
 const Gilam := preload("res://gilam.gd")      # побочка: мамин ковёр
 const Mozaika := preload("res://mozaika.gd")      # побочка: узор у Биби-Ханым
 const Kitob := preload("res://kitob.gd")      # побочка: книга смотрителя
+const Zinda := preload("res://zinda.gd")      # побочка: пропавший мальчик и пчак с вязью
 const Peddle := preload("res://peddle.gd")      # своё оружие на прилавок
 const Travel := preload("res://travel.gd")      # стрелка и ромб у цели
 const Under := preload("res://under.gd")       # ходы под городом и вагонетка
@@ -9978,7 +9982,7 @@ func _days(n: int) -> String:
 # клинок, над которым работает (или возьмётся) писец
 func _scribe_blade() -> String:
 	for b in BLADES.keys():
-		if blades_own.has(b) and not _blade_known(b):
+		if blades_own.has(b) and not _blade_known(b) and BLADES[b]["script"] != "us":      # эту читает только Равшан
 			return b
 	return ""
 
@@ -10220,7 +10224,7 @@ func _draw_blade_card(c: CanvasItem) -> void:
 	if _blade_known(blade_card):
 		txt = "%s тебе понятна. Tab — выбрать клинок в сумке. %s" % [_cap(SCRIPTS[b["script"]]), b["desc"]]
 	else:
-		txt = "На клинке %s, на нём чары: пока надпись не прочитана, им нельзя биться. Прочтёт писец на Регистане (сдай добычу), или найди свиток-ключ к этой вязи в медресе Регистана." % SCRIPTS[b["script"]]
+		txt = "Старую вязь мастеров писец не разберёт. Покажи клинок мастеру Равшану в квартале мастеров." if b["script"] == "us" else "На клинке %s, на нём чары: пока надпись не прочитана, им нельзя биться. Прочтёт писец на Регистане (сдай добычу), или найди свиток-ключ к этой вязи в медресе Регистана." % SCRIPTS[b["script"]]
 	c.draw_multiline_string(f, Vector2(r.position.x + 184, r.position.y + 66), txt, HORIZONTAL_ALIGNMENT_LEFT, 420.0, 15, -1, Color(1, 1, 1, 0.85 * a))
 
 

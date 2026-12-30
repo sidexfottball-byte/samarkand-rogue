@@ -17,6 +17,7 @@ const Mahalla := preload("res://mahalla.gd")
 const Gilam := preload("res://gilam.gd")
 const Mozaika := preload("res://mozaika.gd")
 const Kitob := preload("res://kitob.gd")
+const Zinda := preload("res://zinda.gd")
 const Pix := preload("res://pix.gd")
 const QUARTERS := ["bazaar", "slums", "registan", "observatory", "palace"]
 const YARD := Rect2(22.0, 16.6, 20.0, 11.4)      # двор дворца, плитки места
@@ -47,7 +48,7 @@ static func play(g, id: String, back := Vector2.INF) -> void:
 	Talk.close()
 	g.pause.open = ""
 	if not g.Stage.PLAYS[id].get("lair", false):
-		g.clock = g.NIGHT_START + 60.0 if g.Stage.PLAYS[id].get("night_clock", false) else NOON      # у каждой сценки своё время: свет такой, какой задуман
+		g.clock = g.NIGHT_START + 60.0 if g.Stage.PLAYS[id].get("night_clock", false) else float(g.Stage.PLAYS[id].get("clock", NOON))      # у каждой сценки своё время: свет такой, какой задуман
 	g.Stage.start(g, id)
 
 
@@ -144,6 +145,12 @@ static func after(g) -> void:
 			g._save()
 		"kitob":
 			Kitob.finish(g)
+			g._save()
+		"zinda":
+			Zinda.finish(g)
+			g._save()
+		"pchak":
+			Zinda.finish_master(g)
 			g._save()
 		"nigora":
 			g.story["beast"] = true
@@ -286,6 +293,12 @@ static func tick(g, dt: float) -> void:
 		return
 	if id == "mahalla" and Mahalla.waiting(g) and Mahalla.near_family(g):
 		_offer(g, dt, "mahalla")
+		return
+	if id == "shahizinda" and Zinda.waiting(g) and Zinda.near_father(g):
+		_offer(g, dt, "zinda")
+		return
+	if id == "craft" and Zinda.reading(g) and Zinda.near_master(g):
+		_offer(g, dt, "pchak")
 		return
 	if id == "gur" and Kitob.waiting(g) and Kitob.near_keeper(g):
 		_offer(g, dt, "kitob")

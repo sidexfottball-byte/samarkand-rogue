@@ -26,7 +26,9 @@ const Mahalla := preload("res://mahalla.gd")
 const Gilam := preload("res://gilam.gd")
 const Mozaika := preload("res://mozaika.gd")
 const Kitob := preload("res://kitob.gd")
-const QUESTS := {"weight": Weight, "belt": Belt, "shard": Shard, "water": Water, "bone": Bone, "wire": Wire, "barrack": Barrack, "rings": Rings, "moon": Moon, "tray": Tray, "lamps": Lamps, "remont": Lavka, "kuznya": Kuznya, "karvon": Karvon, "kishlak": Kishlak, "mahalla": Mahalla, "gilam": Gilam, "mozaika": Mozaika, "kitob": Kitob}      # задания внутри сценки: шаг play отдаёт вора игроку, пока задание не сделано
+const Zinda := preload("res://zinda.gd")
+const Kit := preload("res://quest_kit.gd")
+const QUESTS := {"weight": Weight, "belt": Belt, "shard": Shard, "water": Water, "bone": Bone, "wire": Wire, "barrack": Barrack, "rings": Rings, "moon": Moon, "tray": Tray, "lamps": Lamps, "remont": Lavka, "kuznya": Kuznya, "karvon": Karvon, "kishlak": Kishlak, "mahalla": Mahalla, "gilam": Gilam, "mozaika": Mozaika, "kitob": Kitob, "zinda": Zinda}      # задания внутри сценки: шаг play отдаёт вора игроку, пока задание не сделано
 const NEAR := 2.0
 const CLOSE := 8.0 / 3.0
 const WIDE := 4.0 / 3.0
@@ -457,6 +459,71 @@ const PLAYS := {
 			["say", "keeper", "Под кварталом есть старый ход: от твоего дома прямо к ремесленникам.", "calm"],
 			["say", "keeper", "Мне его показал дед, а я показываю тебе. Пользуйся с умом.", "glad"],
 			["say", "hero", "Пригодится. Спасибо.", "glad"],
+			["wait", 0.4], ["end"],
+		],
+	},
+	"zinda": {
+		"cell": "shahizinda",
+		"clock": 735.0,
+		"night": 0.10,
+		"cast": {
+			"hero": ["", Vector2(33.6, 39.9), PI, "breathe", 5.0],
+			"dad": ["citizen", Vector2(31.4, 39.2), 0.0, "breathe", 5.0],
+			"kid": ["boy", Vector2(41.6, 16.6), PI, "quake", 9.0],
+		},
+		"clear": Rect2(24.0, 35.0, 16.0, 9.0),
+		"props": {},
+		"script": [
+			["hide", "kid"], ["cam", Vector2(32.5, 38.4), NEAR, 0.0], ["wait", 0.6],
+			["say", "dad", "Брат, помоги. Сын пропал: пошёл за смотрителем к дальним плитам и не вернулся.", "sad"],
+			["say", "dad", "Темнеет. Кричу, а тут одно эхо, не пойму, откуда.", "sad"],
+			["say", "hero", "Как его зовут?", "calm"],
+			["say", "dad", "Жасур. Голос у него звонкий и целый, а эхо глухое и рвётся на куски.", "calm"],
+			["say", "hero", "Здесь тихо, слышно всё. Найду. Жди у ворот.", "glad"],
+			["wait", 0.3],
+			["hide", "dad"],
+			["play"],
+			["dark"], ["wait", 0.5],
+			["show", "dad"], ["show", "kid"], ["place", "dad", Vector2(31.4, 39.3), 0.0], ["act", "dad", "breathe", 5.0],
+			["place", "kid", Vector2(32.5, 39.5), PI], ["act", "kid", "breathe", 5.0],
+			["place", "hero", Vector2(34.0, 39.7), PI], ["act", "hero", "breathe", 5.0], ["cam", Vector2(32.6, 38.5), NEAR, 0.0], ["wait", 0.6],
+			["say", "kid", "Дада! Я звал, а мне стены отвечали.", "sad"],
+			["act", "dad", "hold", 4.0], ["face", "dad", 0.0],
+			["say", "dad", "Всё, всё. Нашёлся.", "glad"],
+			["say", "dad", "Ты вернул мне сына, брат. Возьми: это пчак моего отца.", "calm"],
+			["set", "blade", 1.0, 0.5], ["wait", 0.8],
+			["say", "dad", "На клинке вязь. Что она значит, я так и не разобрал.", "calm"],
+			["say", "dad", "Уста Равшан в квартале мастеров прочтёт и покажет, как с ним обращаться.", "calm"],
+			["set", "blade", 0.0, 0.4], ["wait", 0.5],
+			["say", "hero", "Спасибо. Зайду к нему.", "glad"],
+			["wait", 0.4], ["end"],
+		],
+	},
+	"pchak": {
+		"cell": "craft",
+		"cast": {
+			"ravshan": ["smith", Vector2(46.78, 22.14), PI, "breathe", 5.0],
+			"hero": ["", Vector2(50.2, 23.6), PI, "breathe", 5.0],
+		},
+		"clear": Rect2(41.0, 19.0, 11.0, 7.0),
+		"props": {"stake": Vector2(47.9, 23.2)},
+		"script": [
+			["cam", Vector2(47.6, 22.4), NEAR, 0.0], ["wait", 0.4],
+			["act", "ravshan", "slash", 14.0, true], ["wait", 0.35], ["thud", ""], ["wait", 0.5],
+			["act", "ravshan", "breathe", 5.0], ["go", "hero", Vector2(49.0, 23.2), 62.0], ["until", "hero"], ["face", "hero", 3.4],
+			["say", "hero", "Уста, что на нём написано?", "calm"],
+			["go", "ravshan", Vector2(46.9, 23.1), 62.0], ["until", "ravshan"], ["face", "ravshan", 0.0], ["act", "ravshan", "breathe", 5.0],
+			["set", "blade", 1.0, 0.5], ["wait", 0.8],
+			["say", "ravshan", "Хм. Это не узор, это слова мастера: «Защищай, а не калечь».", "calm"],
+			["say", "ravshan", "Бей не остриём, а обухом: тихо, без крови, и человек рухнет без сил.", "calm"],
+			["set", "blade", 0.0, 0.4], ["wait", 0.5],
+			["say", "ravshan", "Смотри.", "calm"],
+			["act", "ravshan", "slash", 11.0, true], ["wait", 0.55], ["thud", ""], ["wait", 0.6], ["act", "ravshan", "breathe", 5.0], ["wait", 0.4],
+			["say", "ravshan", "Теперь ты.", "glad"],
+			["go", "hero", Vector2(48.95, 23.2), 40.0], ["until", "hero"], ["face", "hero", PI],
+			["act", "hero", "slash", 11.0, true], ["wait", 0.55], ["thud", ""], ["wait", 0.7], ["act", "hero", "breathe", 5.0],
+			["say", "ravshan", "Вот так. Теперь пчак тебя слушается.", "glad"],
+			["say", "hero", "Спасибо, уста.", "glad"],
 			["wait", 0.4], ["end"],
 		],
 	},
@@ -1071,8 +1138,8 @@ const PLAYS := {
 const ROPE := 102.0      # высота каната над мостовой Регистана
 # с ношей ходят особым шагом: [точек пути на кадр, чем стоит, на каком кадре замер]
 const LOAD := {"trudge": [31.0 / 24.0, "unload", 0], "lug": [33.0 / 24.0, "lug", 6], "yoke": [43.0 / 24.0, "yoke", 6], "balance": [5.5, "balance", 0], "tight": [5.5, "tight", 0], "tray": [38.0 / 24.0, "tray_hold", 0], "carry": [5.0, "breathe", 0], "porter": [5.0, "porterstand", 0]}
-const FACES := {"ravshan": "smith", "salim": "merchant", "buyer": "xaridor", "kara": "bandit", "ali": "ali", "abdulla": "changer", "old": "suvchi", "b1": "bandit", "bahrom": "bahrom", "g1": "guard", "n3": "guard", "star": "yulduzchi", "boy": "shogird", "emir": "emir", "nigora": "maid", "cook": "cook", "c1": "citizen2", "p1": "prikaz", "c2": "xaridor", "father": "father", "sardor": "merchant", "umid": "citizen2", "f1": "citizen", "f2": "citizen_w", "mom": "citizen_w", "aziz": "boy", "girl": "girl", "akmal": "citizen", "widow": "mehri", "master": "kamol", "keeper": "nuriddin", "man": "stranger", "m1": "bandit", "m2": "bandit", "m3": "bandit", "m4": "bandit"}
-const NAMES := {"ravshan": "Равшан-уста", "salim": "Ходжа Салим", "buyer": "Покупательница", "kara": "Атаман Кара-Буран", "p1": "Приказчик", "c1": "Покупатель", "c2": "Покупательница", "ali": "Али", "abdulla": "Меняла Абдулла-бай", "hero": "Вор", "old": "Старый водонос", "b1": "Человек Кара-Бурана", "bahrom": "Канатоходец Бахром", "g1": "Стражник", "n3": "Стражник", "star": "Звездочёт", "boy": "Ученик", "emir": "Зулмат-бек", "nigora": "Нигора", "cook": "Повар", "father": "Отец", "sardor": "Караванщик Сардор", "umid": "Садовник Умид", "f1": "Дехканин", "f2": "Дехканка", "mom": "Дилором", "aziz": "Азиз", "girl": "Зарина", "akmal": "Сосед Акмаль", "widow": "Мехри", "master": "Уста Камол", "keeper": "Смотритель Нуриддин", "man": "Незнакомец"}
+const FACES := {"ravshan": "smith", "salim": "merchant", "buyer": "xaridor", "kara": "bandit", "ali": "ali", "abdulla": "changer", "old": "suvchi", "b1": "bandit", "bahrom": "bahrom", "g1": "guard", "n3": "guard", "star": "yulduzchi", "boy": "shogird", "emir": "emir", "nigora": "maid", "cook": "cook", "c1": "citizen2", "p1": "prikaz", "c2": "xaridor", "father": "father", "sardor": "merchant", "umid": "citizen2", "f1": "citizen", "f2": "citizen_w", "mom": "citizen_w", "aziz": "boy", "girl": "girl", "akmal": "citizen", "widow": "mehri", "master": "kamol", "keeper": "nuriddin", "man": "stranger", "dad": "otabek", "kid": "zhasur", "m1": "bandit", "m2": "bandit", "m3": "bandit", "m4": "bandit"}
+const NAMES := {"ravshan": "Равшан-уста", "salim": "Ходжа Салим", "buyer": "Покупательница", "kara": "Атаман Кара-Буран", "p1": "Приказчик", "c1": "Покупатель", "c2": "Покупательница", "ali": "Али", "abdulla": "Меняла Абдулла-бай", "hero": "Вор", "old": "Старый водонос", "b1": "Человек Кара-Бурана", "bahrom": "Канатоходец Бахром", "g1": "Стражник", "n3": "Стражник", "star": "Звездочёт", "boy": "Ученик", "emir": "Зулмат-бек", "nigora": "Нигора", "cook": "Повар", "father": "Отец", "sardor": "Караванщик Сардор", "umid": "Садовник Умид", "f1": "Дехканин", "f2": "Дехканка", "mom": "Дилором", "aziz": "Азиз", "girl": "Зарина", "akmal": "Сосед Акмаль", "widow": "Мехри", "master": "Уста Камол", "keeper": "Смотритель Нуриддин", "man": "Незнакомец", "dad": "Отабек", "kid": "Жасур"}
 
 
 static func start(g, id: String) -> void:
@@ -1094,6 +1161,7 @@ static func start(g, id: String) -> void:
 	Gilam.reset()
 	Mozaika.reset()
 	Kitob.reset()
+	Zinda.reset()
 	if id == "lamps":
 		Lamps.ready({"off": off})
 	if id == "moon":
@@ -1422,11 +1490,13 @@ static func camera(g) -> void:
 static func hidden(e) -> bool:
 	if e is Dictionary:
 		return false
-	return e.type != "merchant" or (on["clear"] as Rect2).has_point(e.pos) and e.style == "changer" or on["id"] in ["karvon", "kishlak", "mahalla", "gilam", "mozaika", "kitob"] and (on["bare"] as Rect2).has_point(e.pos)
+	return e.type != "merchant" or (on["clear"] as Rect2).has_point(e.pos) and e.style == "changer" or on["id"] in ["karvon", "kishlak", "mahalla", "gilam", "mozaika", "kitob"] and (on["bare"] as Rect2).has_point(e.pos) or on["id"] == "zinda"
 
 
 # чего в сценке не видно: старый лаз посреди пола и подобное
 static func bare(p: Dictionary) -> bool:
+	if on["id"] == "zinda" and p.get("kind", "") in Zinda.HIDE:      # святое место: добычу и лавки не показываем
+		return true
 	return on["bare"].size.x > 0.0 and on["bare"].has_point(p["pos"]) and not (on["id"] == "kishlak" and p["name"] == "tut")      # тутовники у улицы остаются
 
 
@@ -1460,6 +1530,16 @@ static func draw(g, k: String) -> void:
 			return
 	if k.begins_with("post"):
 		Rings.post(g, int(k.substr(4)))
+		return
+	if k == "stake":      # чурбак, на котором мастер показывает удар
+		var at: Vector2 = (on["props"][k] + on["off"]) * TS
+		var shake: float = sin(on["t"] * 55.0) * on["jolt"] * 14.0
+		Pix.shadow(g.world, at + Vector2(0, -2), 16.0, 0.45)
+		g.world.draw_rect(Rect2(at.x - 9 + shake, at.y - 44, 18, 44), Color("2a1a18"))
+		g.world.draw_rect(Rect2(at.x - 7 + shake, at.y - 42, 14, 40), Color("9a6a3c"))
+		g.world.draw_rect(Rect2(at.x - 7 + shake, at.y - 42, 14, 6), Color("c89c6a"))
+		for y: float in [-28.0, -15.0]:
+			g.world.draw_line(Vector2(at.x - 7 + shake, at.y + y), Vector2(at.x + 7 + shake, at.y + y), Color("6e4628"), 2.0)
 		return
 	if on["props"].has(k) and QUESTS.has(on["id"]):
 		QUESTS[on["id"]].draw_thing(g, k, (on["props"][k] + on["off"]) * TS)
@@ -1511,6 +1591,10 @@ static func draw(g, k: String) -> void:
 			Kitob.book(g.world, foot, m["face"], m["anim"] == "gather")
 		elif k == ("keeper" if back else "hero") and Kitob.q["got"]:
 			Kitob.book(g.world, foot, m["face"])
+	if on["id"] == "pchak" and m["anim"] == "slash" and k in ["ravshan", "hero"] and on["v"].get("blade", 0.0) <= 0.0:      # пчак обухом вперёд
+		var swing: float = clampf(float(f % maxi(1, n)) / maxf(1.0, n - 1), 0.0, 1.0)
+		var side: float = 1.0 if cos(m["face"]) >= 0.0 else -1.0
+		Pix.weapon(g.world, "bl_pchak", foot + Vector2(side * (14.0 + 16.0 * sin(swing * PI)), -52.0 + 22.0 * swing), (0.0 if side > 0.0 else PI) + side * lerpf(-1.3, 0.5, swing), 2)
 	if Karvon.LAYER.has(m["anim"]) and on["id"] != "gilam":
 		Karvon.bale(g.world, m["anim"], m["face"], f % maxi(1, n), foot)
 	if tray:
@@ -1683,7 +1767,7 @@ static func draw_top(g) -> void:
 			c.draw_rect(Rect2(p - Vector2(2.25, 2.25), Vector2(4.5, 4.5)), Color(1, 1, 1, sin(u * PI)))
 		elif f["k"] == "cry":
 			var w: float = f["t"] / 1.2
-			g._ink(c, ThemeDB.fallback_font, m["pos"] + Vector2(-8.0, -72.0 - 22.0 * w), f["text"], HORIZONTAL_ALIGNMENT_LEFT, -1, 13, Color(1.0, 0.94, 0.8, 1.0 - smoothstep(0.6, 1.0, w)))
+			Kit.caption(c, m["pos"] + Vector2(0.0, -76.0 - 22.0 * w), f["text"], Color(1.0, 0.94, 0.8, 1.0 - smoothstep(0.6, 1.0, w)), 13)
 		else:
 			var u: float = f["t"] / 1.2
 			var side := -1.0 if int(f["n"]) % 2 else 1.0
@@ -1717,6 +1801,8 @@ static func draw_hud(g, c: CanvasItem) -> void:
 	c.draw_rect(Rect2(0, 720 - bar, 1280, bar), Color("120a10"))
 	if on["play"] != null:
 		on["play"].draw_hud(g, on, c)
+	if on["id"] in ["zinda", "pchak"] and on["v"].get("blade", 0.0) > 0.0:
+		Zinda.draw_close(g, c, on["v"]["blade"], on["t"])
 	if not on["line"].is_empty():
 		_window(g, c, on["line"])
 	var dark := maxf(1.0 - smoothstep(0.1, 0.9, t), smoothstep(0.0, 0.8, out))

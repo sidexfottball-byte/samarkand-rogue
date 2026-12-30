@@ -28,6 +28,8 @@ const LAVKA := {"id": "lavka", "text": "Своя лавка: почини заб
 const KUZNYA := {"id": "kuznya", "text": "Крюк: помоги кузнецу Равшану в квартале мастеров", "pay": 0}
 const KARVON := {"id": "karvon", "text": "Караван: поговори с Сардором и доведи верблюдов", "pay": 0}
 const KISHLAK := {"id": "kishlak", "text": "Кишлак: поговори с Умидом и пусти воду на поле", "pay": 0}
+const ZINDA := {"id": "zinda", "text": "Шахи-Зинда, вечером: помоги отцу найти сына", "pay": 0}
+const PCHAK := {"id": "pchak", "text": "Покажи пчак с вязью мастеру Равшану", "pay": 0}
 const KITOB := {"id": "kitob", "text": "Гур-Эмир: проследи и верни книгу смотрителя", "pay": 0}
 const MOZAIKA := {"id": "mozaika", "text": "Биби-Ханым: помоги мастеру сложить узор", "pay": 0}
 const GILAM := {"id": "gilam", "text": "Дома беков: ночью вынеси вдове мамин ковёр", "pay": 0}
@@ -87,6 +89,10 @@ static func find(id: String) -> Dictionary:
 		return MOZAIKA
 	if id == "kitob":
 		return KITOB
+	if id == "zinda":
+		return ZINDA
+	if id == "pchak":
+		return PCHAK
 	for q in Supply.LIST + LIST:
 		if q["id"] == id:
 			return q
@@ -115,6 +121,8 @@ static func done(g, id: String) -> bool:
 		"gilam": return g.Gilam.done(g)
 		"mozaika": return g.Mozaika.done(g)
 		"kitob": return g.Kitob.done(g)
+		"zinda": return g.Zinda.done(g)
+		"pchak": return g.Tale.seen(g, "pchak")
 	var key := id.get_slice(":", 1)
 	if id.begins_with("sneak:"):
 		return g.Sneaks.got.has(key)
@@ -142,6 +150,10 @@ static func left(g) -> Array:
 		foe.append(MOZAIKA)
 	if g.Kitob.waiting(g):
 		foe.append(KITOB)
+	if g.Zinda.waiting(g):
+		foe.append(ZINDA)
+	if g.Zinda.reading(g):
+		foe.append(PCHAK)
 	return foe + Road.goals(g) + rest.filter(func(q): return not Road.early(g, q["id"]) and not g.Lavka.hides(g, q["id"]))      # сперва сюжет, потом люди и остальное
 
 
@@ -226,6 +238,10 @@ static func spot(g, q: Dictionary) -> Vector2:
 		return g.Mozaika.spot(g)
 	if id == "kitob":
 		return g.Kitob.spot(g)
+	if id == "zinda":
+		return g.Zinda.spot(g)
+	if id == "pchak":
+		return g.Zinda.master_spot(g)
 	if id.begins_with("road:"):
 		id = id.substr(5)
 		var at := Road.spot(g, id)

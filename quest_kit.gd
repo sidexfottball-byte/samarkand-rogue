@@ -127,7 +127,22 @@ static func eye(g, c: CanvasItem, top: Vector2, n: float) -> void:
 
 
 static func say(g, c: CanvasItem, at: Vector2, text: String, dye: String, size := 14) -> void:
-	g._ink(c, ThemeDB.fallback_font, at + Vector2(-110, 0), text, HORIZONTAL_ALIGNMENT_CENTER, 220.0, size, Color(dye))
+	caption(c, at, text, Color(dye), size)
+
+
+# подпись над человеком: тёмная плашка под буквами, чтобы читалась и на светлой стене; длинная — в две строки
+# at — середина нижней строки
+static func caption(c: CanvasItem, at: Vector2, text: String, col: Color, size := 14, wide := 250.0) -> void:
+	var f := ThemeDB.fallback_font
+	var box := f.get_multiline_string_size(text, HORIZONTAL_ALIGNMENT_CENTER, wide, size)
+	var w := minf(f.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, size).x, box.x)
+	var line := f.get_height(size)
+	var from := at + Vector2(-wide / 2.0, -(box.y - line))
+	var back := StyleBoxFlat.new()
+	back.bg_color = Color(0.08, 0.05, 0.06, 0.78 * col.a)
+	back.set_corner_radius_all(6)
+	c.draw_style_box(back, Rect2(at.x - w / 2.0 - 8, from.y - f.get_ascent(size) - 3, w + 16, box.y + 6))
+	c.draw_multiline_string(f, from, text, HORIZONTAL_ALIGNMENT_CENTER, wide, size, -1, col)
 
 
 static func bar(c: CanvasItem, at: Vector2, share: float) -> void:
