@@ -156,7 +156,7 @@ func _hero(g, w: Dictionary, spin: bool) -> void:
 	if spin:
 		swing(g, h, id, reach, h.face + PI, TAU, 1.0, 0.25)
 	elif id == "blade_zinda":
-		stab(g, h, id, reach * 0.7, h.face, 0.2)
+		stab(g, h, id, reach, h.face, 0.2)
 	elif not Combos.smear(g, self, id, reach, arc):
 		match id:
 			"spear", "my_spear", "shield": stab(g, h, id, reach, h.face)

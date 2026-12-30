@@ -20,7 +20,7 @@ const W := 22
 const H := 12
 const LIST := {
 	"bazaar": {"hall": "Дом менялы", "name": "Меняла Абдулла-бай", "style": "changer", "wid": "mace", "armed": false, "hp": 100, "at": Vector2(20.5, 11.3), "floor": "planks",
-		"cry": "Моё серебро! Нукер, держи вора!", "use": "Раскрыть двойную книгу на столе"},
+		"cry": "Моё серебро! Ну, держись, вор!", "use": "Раскрыть двойную книгу на столе"},
 	"registan": {"hall": "Караульня", "name": "Начальник ночной стражи", "style": "captain", "wid": "sabre", "armed": true, "hp": 67, "at": Vector2(59.4, 18.3), "floor": "tile",
 		"cry": "Рычит. На шее ключи и фонарь.", "beast": true, "use": "Показать приказ с печатью"},
 	"slums": {"hall": "Берлога атамана", "name": "Атаман Кара-Буран", "style": "bandit", "wid": "sabre", "armed": true, "hp": 62, "at": Vector2(30.8, 18.3), "floor": "clay",
