@@ -2455,6 +2455,8 @@ func _update_traps() -> void:
 
 # Плита торчит из пола, в стене над ней дырки, рядом кости: опасное видно заранее и без слов
 func _draw_traps(c: CanvasItem) -> void:
+	if not Stage.on.is_empty() and Stage.on["id"] == "zinda":
+		return      # в тихом задании плит-ловушек не показываем
 	for tr in traps:
 		var t: Vector2i = tr["t"]
 		var tc := lvl.center_of(t)

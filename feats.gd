@@ -41,6 +41,7 @@ const LIST := {
 	"pchak": {"name": "Тихий удар", "how": "hush", "need": 0.5, "far": 88.0, "dmg": 4, "tip": "Почти без шума", "tint": "7ee0ff"},
 	"my_pchak": {"name": "Тихий удар", "how": "hush", "need": 0.45, "far": 94.0, "dmg": 4, "tip": "Почти без шума", "tint": "7ee0ff"},
 	"blade_pchak": {"name": "Тихая вязь", "how": "hush", "need": 0.4, "far": 100.0, "dmg": 6, "tip": "Почти без шума", "tint": "ffd76a"},
+	"blade_zinda": {"name": "Удар обухом", "how": "hush", "need": 0.4, "far": 100.0, "dmg": 4, "tip": "Почти без шума", "tint": "8effea"},
 	"blade_sabre": {"name": "Огненная вязь", "how": "ring", "need": 0.6, "r": 150.0, "dmg": 4, "stun": 0.9, "push": 380.0, "glow": "ffce54", "tip": "Буквы загораются кругом", "tint": "ffce54"},
 	"blade_star": {"name": "Звездопад", "how": "stars", "need": 0.65, "r": 200.0, "dmg": 3, "stun": 1.3, "glow": "d8ccff", "tip": "Звёзды падают на врагов рядом", "tint": "d8ccff"},
 	# стрельба

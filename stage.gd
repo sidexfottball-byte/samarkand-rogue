@@ -465,11 +465,10 @@ const PLAYS := {
 	"zinda": {
 		"cell": "shahizinda",
 		"clock": 735.0,
-		"night": 0.10,
 		"cast": {
 			"hero": ["", Vector2(33.6, 39.9), PI, "breathe", 5.0],
 			"dad": ["citizen", Vector2(31.4, 39.2), 0.0, "breathe", 5.0],
-			"kid": ["boy", Vector2(41.6, 16.6), PI, "quake", 9.0],
+			"kid": ["boy", Vector2(43.6, 16.8), PI, "quake", 9.0],
 		},
 		"clear": Rect2(24.0, 35.0, 16.0, 9.0),
 		"props": {},
@@ -488,7 +487,7 @@ const PLAYS := {
 			["place", "kid", Vector2(32.5, 39.5), PI], ["act", "kid", "breathe", 5.0],
 			["place", "hero", Vector2(34.0, 39.7), PI], ["act", "hero", "breathe", 5.0], ["cam", Vector2(32.6, 38.5), NEAR, 0.0], ["wait", 0.6],
 			["say", "kid", "Дада! Я звал, а мне стены отвечали.", "sad"],
-			["act", "dad", "hold", 4.0], ["face", "dad", 0.0],
+			["act", "dad", "gather", 2.0], ["face", "dad", 0.0],
 			["say", "dad", "Всё, всё. Нашёлся.", "glad"],
 			["say", "dad", "Ты вернул мне сына, брат. Возьми: это пчак моего отца.", "calm"],
 			["set", "blade", 1.0, 0.5], ["wait", 0.8],
@@ -1785,6 +1784,8 @@ static func draw_hud(g, c: CanvasItem) -> void:
 	if on["id"] == "mahalla":
 		Mahalla.gloom(g, on)
 	var bar := BAR * smoothstep(0.0, 0.7, t) * (1.0 - smoothstep(0.0, 1.0, on["open"]))
+	if on["id"] == "zinda" and on["play"] == null:
+		Zinda.dusk(c)
 	var night: float = PLAYS[on["id"]].get("night", 0.0)
 	if night > 0.0:
 		c.draw_rect(Rect2(0, 0, 1280, 720), Color(0.04, 0.05, 0.22, night))

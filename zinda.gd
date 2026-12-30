@@ -11,7 +11,7 @@ const Kit := preload("res://quest_kit.gd")
 
 const FATHER_AT := Vector2(31.4, 39.2)
 const HERO_AT := Vector2(33.6, 39.9)
-const SPOTS := [Vector2(41.6, 16.6), Vector2(9.4, 14.6), Vector2(55.4, 31.6)]      # гробница на востоке, западное кладбище, восточное
+const SPOTS := [Vector2(43.6, 16.8), Vector2(9.4, 14.6), Vector2(55.4, 31.6)]      # гробница на востоке, западное кладбище, восточное
 const FLEE := Vector2(55.0, 35.8)                      # отбегает сюда, если напугать
 const RUN_OUT := [Vector2(38.6, 16.0), Vector2(34.0, 16.0), Vector2(32.0, 10.0)]      # как выбегает из гробницы в первый раз
 const ECHOES := [Vector2(19.0, 23.2), Vector2(19.0, 14.0), Vector2(45.0, 23.2), Vector2(45.0, 14.0), Vector2(5.2, 11.4), Vector2(58.8, 11.4),
@@ -382,12 +382,14 @@ static func draw_thing(g, k: String, p: Vector2) -> void:
 		for s: float in [-9.0, 9.0]:
 			c.draw_circle(p + Vector2(s, -4), 5.0, ink)
 			c.draw_circle(p + Vector2(s, -4), 3.0, Color("7a4a28"))
-		var shape := PackedVector2Array([Vector2(-13, -9), Vector2(12, -9), Vector2(11, -18), Vector2(13, -26), Vector2(21, -21), Vector2(17, -17), Vector2(14, -20), Vector2(9, -17), Vector2(-10, -17), Vector2(-16, -12)])
-		for i in shape.size():
-			shape[i] += p
-		c.draw_colored_polygon(shape, Color("c8823c"))
-		shape.append(shape[0])
-		c.draw_polyline(shape, ink, 2.0)
+		for part: Array in [[Vector2(-13, -9), Vector2(12, -9), Vector2(12, -17), Vector2(-10, -17), Vector2(-16, -12)],
+				[Vector2(5, -16), Vector2(11, -27), Vector2(16, -28), Vector2(22, -22), Vector2(20, -19), Vector2(15, -21), Vector2(13, -16)]]:
+			var shape := PackedVector2Array()
+			for v: Vector2 in part:
+				shape.append(p + v)
+			c.draw_colored_polygon(shape, Color("c8823c"))
+			shape.append(shape[0])
+			c.draw_polyline(shape, ink, 2.0)
 		c.draw_line(p + Vector2(10, -24), p + Vector2(6, -16), Color("b8392b"), 3.0)      # грива
 		c.draw_circle(p + Vector2(16, -21), 1.6, ink)
 		Kit.arrow(c, p + Vector2(0, -44), q["t"])
@@ -433,36 +435,48 @@ static func draw_top(g, on: Dictionary, c: CanvasItem) -> void:
 		if seen:
 			Kit.caption(c, boy["pos"] + Vector2(0, -92), w["text"], Color(1.0, 0.86, 0.42, a), int(14 + 8 * s))
 			continue
-		var mid := hp + Vector2(0, -36)
-		var src := mid + dir * 260.0
+		var mid := hp + Vector2(0, -40)
+		var src := (mid + Vector2(dir.x * 270.0, dir.y * 170.0)).clamp(view.position, view.end)
 		var col := Color(1.0, 0.8, 0.28) if voice else Color(0.66, 0.74, 0.9)
 		var back := (-dir).angle()
 		for k in 3:      # волны катятся от источника к вору
 			var v: float = fposmod(w["t"] * 0.9 + k / 3.0, 1.0)
-			var r := 30.0 + 110.0 * v
-			var fade := a * (1.0 - v * 0.7) * (s if voice else 0.55 * s)
-			var spread := 0.62 if voice else 0.55
+			var r := 26.0 + 92.0 * v
+			var fade := a * (1.0 - v * 0.55) * (0.55 + 0.45 * s if voice else 0.85)
+			var spread := 0.75 if voice else 0.68
 			if voice:
-				c.draw_arc(src, r, back - spread, back + spread, 24, Color(0.1, 0.06, 0.05, 0.5 * fade), 6.0 + 7.0 * s)
-				c.draw_arc(src, r, back - spread, back + spread, 24, Color(col, fade), 2.5 + 5.0 * s)
+				c.draw_arc(src, r, back - spread, back + spread, 28, Color(0.1, 0.05, 0.02, 0.65 * fade), 9.0 + 9.0 * s)
+				c.draw_arc(src, r, back - spread, back + spread, 28, Color(col, fade), 4.0 + 7.0 * s)
 			else:      # эхо: пунктиром
 				for seg in 5:
 					var from := back - spread + seg * spread * 0.42
-					c.draw_arc(src, r, from, from + spread * 0.2, 5, Color(0.1, 0.06, 0.05, 0.5 * fade), 6.0)
-					c.draw_arc(src, r, from, from + spread * 0.2, 5, Color(col, fade), 3.0)
-		var at := (mid + dir * 215.0).clamp(view.position, view.end)
+					c.draw_arc(src, r, from, from + spread * 0.22, 6, Color(0.06, 0.05, 0.1, 0.65 * fade), 10.0)
+					c.draw_arc(src, r, from, from + spread * 0.22, 6, Color(col, fade), 5.0)
+		var at := src.clamp(view.position, view.end)
 		if voice:
 			Kit.caption(c, at, w["text"], Color(1.0, 0.86, 0.42, a), int(15 + 11 * s))
 		else:
-			Kit.caption(c, at, w["text"], Color(0.72, 0.78, 0.92, a * 0.75), 14)
+			Kit.caption(c, at, w["text"], Color(0.84, 0.89, 1.0, a), 15)
 	if not q["say"].is_empty():
 		var who: String = q["say"]["who"]
 		if on["men"].has(who) and (who != "kid" or boy_shown(on)):
 			Kit.say(g, c, on["men"][who]["pos"] + Vector2(0, -108), q["say"]["text"], "fff3d8", 15)
 
 
+# вечерние сумерки: сверху ещё тёплый закат, снизу синие тени
+static func dusk(c: CanvasItem) -> void:
+	var top := Color(0.85, 0.35, 0.05, 0.34)
+	var mid := Color(0.55, 0.18, 0.14, 0.28)
+	var low := Color(0.10, 0.05, 0.24, 0.40)
+	c.draw_polygon(PackedVector2Array([Vector2(0, 0), Vector2(1280, 0), Vector2(1280, 360), Vector2(0, 360)]), PackedColorArray([top, top, mid, mid]))
+	c.draw_polygon(PackedVector2Array([Vector2(0, 360), Vector2(1280, 360), Vector2(1280, 720), Vector2(0, 720)]), PackedColorArray([mid, mid, low, low]))
+
+
 static func draw_hud(g, on: Dictionary, c: CanvasItem) -> void:
-	if q.is_empty() or q["done"] > 0.0:
+	if q.is_empty():
+		return
+	dusk(c)
+	if q["done"] > 0.0:
 		return
 	var goal := "Найди Жасура: зови и слушай, откуда ответ"
 	if q["stage"] == 0 and q["ran"] and not q["toy"]:

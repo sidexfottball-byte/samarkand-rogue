@@ -111,7 +111,7 @@ static func run(game) -> String:
 	F = g.Feats
 	_room()
 	var h = g.hero
-	g.scripts = ["ar", "fa"]
+	g.scripts = ["ar", "fa", "us"]
 	for w: String in g.WEAPONS:
 		if w in ["sling", "fist"]:
 			continue
