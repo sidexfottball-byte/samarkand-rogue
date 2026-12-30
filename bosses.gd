@@ -15,10 +15,11 @@ const Looks := preload("res://boss_looks.gd")
 const Captive := preload("res://captive.gd")
 const Father := preload("res://father.gd")
 const Unstick := preload("res://unstick.gd")
+const Changer := preload("res://changer_fight.gd")
 const W := 22
 const H := 12
 const LIST := {
-	"bazaar": {"hall": "Дом менялы", "name": "Меняла Абдулла-бай", "style": "changer", "wid": "mace", "armed": false, "hp": 50, "at": Vector2(20.5, 11.3), "floor": "planks",
+	"bazaar": {"hall": "Дом менялы", "name": "Меняла Абдулла-бай", "style": "changer", "wid": "mace", "armed": false, "hp": 100, "at": Vector2(20.5, 11.3), "floor": "planks",
 		"cry": "Моё серебро! Нукер, держи вора!", "use": "Раскрыть двойную книгу на столе"},
 	"registan": {"hall": "Караульня", "name": "Начальник ночной стражи", "style": "captain", "wid": "sabre", "armed": true, "hp": 67, "at": Vector2(59.4, 18.3), "floor": "tile",
 		"cry": "Рычит. На шее ключи и фонарь.", "beast": true, "use": "Показать приказ с печатью"},
@@ -568,7 +569,7 @@ static func _think(g, e, dt: float) -> void:
 		if F["st"] > F["rest"]:
 			_to("walk")
 		return
-	if F["step"] == "rest":
+	if F["step"] == "rest" and F["key"] != "bazaar":
 		if F.get("howls", false) and F.get("out", false) and F["st"] < 0.5 and to.length() < 170.0:      # отпрянул, чтобы было видно, как он лопается
 			e.pos = g._slide(e.pos, -to.normalized() * 300.0 * dt, 14.0)
 		e.face = lerp_angle(e.face, to.angle(), minf(1.0, dt * 3.0))
@@ -588,7 +589,7 @@ static func _think(g, e, dt: float) -> void:
 		_turn(g, e)
 		return
 	match F["key"]:
-		"bazaar": _changer(g, e, dt, to)
+		"bazaar": Changer.think(g.Bosses, g, e, dt, to)
 		"registan": _captain(g, e, dt, to)
 		"slums": _ataman(g, e, dt, to)
 		"observatory": _stargazer(g, e, dt, to)
@@ -613,7 +614,7 @@ const SLIP := 0.26
 
 # решает, уйдёт ли от этого удара. Оглушённого и занятого замахом бить можно
 static func _slips(g, e) -> bool:
-	if F.get("far", false) or F.get("beast", false) or not (F["step"] in ["walk", "rest"] or F["step"] == "throw" and F["key"] == "bazaar") or F.get("howls", false) or F["t"] < F.get("slip_at", 0.0):
+	if F.get("far", false) or F.get("beast", false) or F["key"] == "bazaar" or not F["step"] in ["walk", "rest"] or F.get("howls", false) or F["t"] < F.get("slip_at", 0.0):
 		return false
 	F["took"] = int(F.get("took", 0)) + 1
 	if F["took"] <= (2 if F["step"] == "walk" else 4) - int(F["phase"] > 1):      # пару ударов пропустит, отдыхая больше
@@ -650,10 +651,6 @@ static func _slip(g, e, dt: float, to: Vector2) -> void:
 	var d := to.normalized()
 	F["dir"] = d
 	match F["key"]:      # ответный удар, его тоже видно на полу
-		"bazaar":
-			for k in 3:
-				mark(g, "circle", {"at": g.hero.pos + Vector2.from_angle(randf() * TAU) * 60.0 * k, "r": 60.0, "max": 0.75 + k * 0.2, "bag": e.pos, "cry": "sling" if k == 0 else "", "done": _bag_down.bind(g)})
-			_to("throw")
 		"slums":
 			F["left"] = 1 if F["phase"] == 1 else 2
 			_slash(g, e, to)
@@ -681,8 +678,9 @@ static func _turn(g, e) -> void:
 	var word := ""
 	match F["key"]:
 		"bazaar":
-			word = "Нукеры! Все сюда!"
-			_call_men(g, 2, "guard", "spear")
+			word = "Разорить меня вздумал?!"
+			F["queue"] = []
+			F["big_at"] = F["t"] + 1.5
 		"registan":
 			word = "Воет, и светильники гаснут"
 			F["howls"] = true
@@ -730,7 +728,6 @@ static func _set_bazaar(g) -> void:
 		var u := _u(g, [3.0, 11.0, 19.0][k], [6.6, 9.8, 6.6][k])
 		var p := Places._use(g, "boss_coffer", u.x, u.y, [[Vector2(0, -4), 18.0]], "Опрокинуть сундук с серебром", func(gm, q): _spill(gm, q))
 		p["draw"] = func(c, q): Pix.spr(c, "chest" if q["kind"] == "use" else "coinpile", q["pos"], 3)
-	_call_men(g, 1, "guard", "spear")
 
 
 static func _spill(g, p: Dictionary) -> void:
@@ -743,36 +740,9 @@ static func _spill(g, p: Dictionary) -> void:
 	g._float("Моё серебро!", F["e"].pos + Vector2(-60, -120), Color("ffe08a"))
 	F["greed"] = p["pos"] + Vector2(0, 30)
 	F["marks"] = []
+	F["queue"] = []
+	F.erase("got")
 	_to("greed")
-
-
-static func _changer(g, e, dt: float, to: Vector2) -> void:
-	match F["step"]:
-		"greed":
-			if _go(g, e, F["greed"], 250.0, dt) or F["st"] > 2.0:
-				_dizzy(g, e, 3.4, "Собирает монеты")
-		"walk":
-			var want: Vector2 = e.pos - to.normalized() * 120.0 if to.length() < 170.0 else (g.hero.pos if to.length() > 330.0 else e.pos + to.orthogonal().normalized() * 90.0)
-			_go(g, e, want, 96.0, dt)
-			e.face = to.angle()
-			if to.length() < 120.0 and F["st"] > 0.5:
-				mark(g, "circle", {"at": e.pos, "r": 128.0, "max": 0.75, "cry": "sw_heavy", "done": func(m):
-					_swing(g, e, to.normalized(), m)
-					g.shake = 0.25})
-				_to("chain")
-			elif F["st"] > 1.3:
-				var n := 3 if F["phase"] == 1 else 5
-				for k in n:
-					var spread := Vector2.ZERO if k == 0 else Vector2.from_angle(randf() * TAU) * randf_range(50.0, 130.0)
-					mark(g, "circle", {"at": g.hero.pos + spread, "r": 60.0, "max": 0.95 + k * 0.24, "bag": e.pos, "cry": "sling" if k == 0 else "", "done": _bag_down.bind(g)})
-				_to("throw")
-		"chain":
-			if F["st"] > 0.75:
-				_rest(1.1)
-		"throw":
-			e.swing = 0.15
-			if F["st"] > 1.2 + 0.24 * (3 if F["phase"] == 1 else 5):
-				_dizzy(g, e, 1.8, "Отдувается")
 
 
 # ---------- начальник ночной стражи: сабля, фонарь в глаза, рывок ----------
@@ -1219,6 +1189,8 @@ static func ward(g, e) -> bool:
 		g._sfx("block", e.pos, 0.0)
 		g._float("Отбил!", e.pos + Vector2(-26, -120), Color("cfe8ff"))
 		return true
+	if F["key"] == "bazaar" and Changer.blocks(g.Bosses, g, e):
+		return true
 	if _slips(g, e):
 		return true
 	if F.get("beast", false):
@@ -1227,6 +1199,8 @@ static func ward(g, e) -> bool:
 		e.hp -= 1                  # пока открыт, бить выгоднее
 	elif F["step"] == "still":
 		e.hp -= 3                  # отец на миг пришёл в себя и не защищается
+	if F["key"] == "bazaar" and F["step"] in ["rest", "throw", "greed"]:
+		e.hp -= 1                  # переводит дух после серии: бить выгоднее
 	F["hits"] += 1
 	return false
 
@@ -1273,7 +1247,7 @@ static func _win(g, how: String) -> void:
 		_dark(g, false)
 	g._sfx("good" if how == "trick" else "hero_down", null, 0.0)
 	var words: Array = {
-		"bazaar": ["Забирай, только жизнь оставь…", "Нукеры читают книгу. Нукеры снимают шапки менялы и уходят."],
+		"bazaar": ["Забирай, только жизнь оставь…", "Двойная книга раскрыта. Меняла бледнеет и уходит с базара."],
 		"registan": ["Зверь лёг. Ключи звякнули о пол.", "Зверь обнюхал печать эмира, лёг и положил ключи к твоим ногам."],
 		"slums": ["Хорош… Улица твоя.", "Братва молча считает монеты. Потом смотрит на атамана."],
 		"observatory": ["Звёзды соврали…", "Луч дрогнул, согнулся и ударил в самого звездочёта."],
@@ -1513,6 +1487,9 @@ static func _boss_body(g, e) -> void:
 		Father.draw(g, F)
 		return
 	if F["step"] != "smoke" and Looks.draw(g, F, e):
+		return
+	if F["key"] == "bazaar" and F["over"] == "":
+		Changer.draw(g.Bosses, g, e)
 		return
 	if F["over"] != "" and F["st"] > 0.2:
 		if F.get("left_hall", false):

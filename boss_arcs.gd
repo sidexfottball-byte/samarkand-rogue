@@ -25,6 +25,10 @@ static func swing(g, e, key: String, m: Dictionary) -> void:
 			g.fx.puff(e.pos, Vector2(0, -10), 0.5, Color(0.4, 0.34, 0.36, 0.7), false)
 		e.cut += 1
 		return
+	if m["kind"] == "line":      # тычок: прямой росчерк вдоль полосы
+		sm.stab(g, e, kind, m["len"] * 0.8, (m["dir"] as Vector2).angle(), 0.22, 34.0)
+		e.cut += 1
+		return
 	var dir: Vector2 = m["dir"]
 	var a := dir.angle()
 	var reach: float = m["len"]

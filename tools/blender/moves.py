@@ -244,10 +244,10 @@ TILT = {"cling": .42, "dangle": .38}                                            
 FRAMES.update({"kneel": 8, "fade": 12, "tight": 12, "teeter": 8})                                       # по канату: идёт, раскинув руки, и ловит равновесие
 FRAMES.update({"sit": 8, "balance": 12, "fly": 8, "pour": 8, "look": 4, "wallrun_l": 12, "wallrun_r": 12})      # дервиш, канатоходец, змей, водонос, зевака
 ARCHER = ("drawbow", (13, [S0, K(.3, (3, 11, -1), (-3, 11, -1), -.3, .05, 0, -2, (4, 0), (-4, 0)), K(.6, (4, 13, 0), (-7, 1, -1), .8, .0, 0, -2.5, (5, 0), (-5, 0)), K(.75, (4, 13, 0), (-9, -2, -1), .8, .0, 0, -2.5, (5, 0), (-5, 0)), S1]))      # лучник стражи тянет по-прежнему (people.py)
-EXTRA = HUSH + ("lug", "flinch", "quake", "sink", "gather", "helped", "offer", "toss_up", "weigh", "spy", "gasp", "hop", "heft", "lend", "yoke", "decant", "topple", "ankle", "beg", "halt", "wail", "scrape", "aim_up", "rip", "banish", "tray", "tray_hold", "toast", "plead", "bared", "smirk", "rise", "cradled", "lapse", "cradle", "mourn", "note", "crumple", "trudge", "unload", "weep", "sniff", "laugh", "gloat", "veil", "hauled", "hush_held", "hush_limp", "stroll", "sit", "balance", "fly", "pour", "look") + tuple(RIDE) + tuple(ACRO) + tuple(BLOWS)                    # вору и страже не нужны
+EXTRA = HUSH + ("vz_r", "vz_l", "vz_slam", "vz_guard", "lug", "flinch", "quake", "sink", "gather", "helped", "offer", "toss_up", "weigh", "spy", "gasp", "hop", "heft", "lend", "yoke", "decant", "topple", "ankle", "beg", "halt", "wail", "scrape", "aim_up", "rip", "banish", "tray", "tray_hold", "toast", "plead", "bared", "smirk", "rise", "cradled", "lapse", "cradle", "mourn", "note", "crumple", "trudge", "unload", "weep", "sniff", "laugh", "gloat", "veil", "hauled", "hush_held", "hush_limp", "stroll", "sit", "balance", "fly", "pour", "look") + tuple(RIDE) + tuple(ACRO) + tuple(BLOWS)                    # вору и страже не нужны
 
 # Сценки (stage.gd): Али с мешком плачет, меняла хохочет и гладит гирю, вор натягивает платок. Мешок и гирю рисует people.py по полям sack и weight.
-DRAMA = {"trudge": 24, "unload": 12, "weep": 24, "sniff": 24, "laugh": 20, "gloat": 24, "weigh": 24, "spy": 24, "gasp": 14, "hop": 14, "heft": 24, "veil": 12, "lug": 24, "flinch": 12, "quake": 24, "sink": 12, "gather": 24, "helped": 14, "offer": 14, "toss_up": 24, "lend": 14, "yoke": 24, "decant": 24, "topple": 14, "ankle": 24, "beg": 24, "halt": 14, "wail": 24, "scrape": 24, "aim_up": 14, "rip": 14, "banish": 14, "tray": 24, "tray_hold": 24, "toast": 24, "plead": 24, "bared": 14, "smirk": 24, "rise": 24, "cradled": 24, "lapse": 14, "cradle": 24, "mourn": 24, "note": 24, "crumple": 14}
+DRAMA = {"vz_r": 14, "vz_l": 14, "vz_slam": 14, "vz_guard": 14, "trudge": 24, "unload": 12, "weep": 24, "sniff": 24, "laugh": 20, "gloat": 24, "weigh": 24, "spy": 24, "gasp": 14, "hop": 14, "heft": 24, "veil": 12, "lug": 24, "flinch": 12, "quake": 24, "sink": 12, "gather": 24, "helped": 14, "offer": 14, "toss_up": 24, "lend": 14, "yoke": 24, "decant": 24, "topple": 14, "ankle": 24, "beg": 24, "halt": 14, "wail": 24, "scrape": 24, "aim_up": 14, "rip": 14, "banish": 14, "tray": 24, "tray_hold": 24, "toast": 24, "plead": 24, "bared": 14, "smirk": 24, "rise": 24, "cradled": 24, "lapse": 14, "cradle": 24, "mourn": 24, "note": 24, "crumple": 14}
 FRAMES.update(DRAMA)
 # ---------- кузница (kuznya.gd) ----------
 # Вор куёт: ладони стоят в мире (вправо, вперёд, высота над полом), чтобы молот попадал ровно в железо на наковальне,
@@ -373,6 +373,19 @@ BACK, FLOOR = (3.0, -8.4, 22.0, 0.0), (11.5, 4.0, 5.2, 1.0)      # мешок н
 
 def drama(p, name, f):
     n = DRAMA[name]; a = 2 * pi * f / n; t = f / (n - 1); s, c = sin(a), cos(a)
+    if name.startswith("vz_"):                # Абдулла-бай бьётся весами (bosses.gd): до .38 замах, после удар; весы дорисовывает игра
+        if name == "vz_guard":                # закрылся долговой книгой: двумя руками перед грудью
+            k = ease(t / .25); p.update(pz=-1.6 * k, lean=-.06 * k, nod=.06 * k, drift=.2 * s, hand_r=tuple(mix(x, y, k) for x, y in zip(R0, (3.6, 11.0, -1.0))), hand_l=tuple(mix(x, y, k) for x, y in zip(L0, (-3.6, 11.0, -1.0))), foot_r=(4.8, 2.4 * k, 0, 0), foot_l=(-4.8, -2.4 * k, 0, 0))
+            return p
+        if name == "vz_slam":
+            table = [(0, R0 + L0 + (0, .05, 0, -.7, 1.0, -.6)), (.38, (3.0, -2.0, 12.0) + (-3.0, -2.0, 12.0) + (0, -.30, -1.6, .2, -1.0, -3.0)), (.6, (2.6, 13.0, -6.0) + (-2.6, 13.0, -6.0) + (0, .52, 4.0, -5.0, 9.0, -6.0)), (1, (2.6, 11.0, -9.0) + (-2.6, 11.0, -9.0) + (0, .58, 4.0, -5.6, 9.0, -6.0))]
+        else:                                 # vz_r: занёс вправо и махнул влево
+            table = [(0, R0 + L0 + (0, .05, 0, -.7, 1.0, -.6)), (.38, (11.0, -5.0, 1.0) + (2.0, 4.0, -1.0) + (-.85, -.04, -1.0, -2.0, 1.0, -4.0)), (.55, (4.0, 13.0, -1.0) + (-3.0, 12.0, -2.0) + (.2, .26, 3.0, -3.6, 8.0, -5.0)), (.75, (-7.0, 9.0, -3.0) + (-11.0, 0.0, -4.0) + (.85, .30, 3.0, -3.6, 8.0, -5.0)), (1, (-8.0, 7.0, -5.0) + (-11.0, -1.0, -5.0) + (.80, .28, 3.0, -3.4, 8.0, -5.0))]
+        v = keys(t, table); r, l, tw, ln, fw, dz, fr, fl = v[0:3], v[3:6], v[6], v[7], v[8], v[9], v[10], v[11]
+        if name == "vz_l":                    # зеркально: занёс влево и махнул вправо
+            r, l, tw, fr, fl = (-l[0], l[1], l[2]), (-r[0], r[1], r[2]), -tw, fr, fl
+        p.update(hand_r=r, hand_l=l, twist=tw, lean=ln, fwd=fw, pz=dz, foot_r=(4.6, fr, 0, 0), foot_l=(-4.6, fl, 0, 0), drift=.4 * sin(pi * t), sway=.5 * sin(2 * pi * t), gape=1 if t > .38 else 0)
+        return p
     if name == "trudge":                      # еле бредёт, мешок на плече, свободная рука трёт глаза
         foot = lambda q, side: (side * 3.8, 6.4 * cos(q), 2.4 * max(0.0, -sin(q)) ** 1.2, .35 * max(0.0, -sin(q - .6)))
         k = ease((sin(a - .4) + .35) / .7)

@@ -4,7 +4,7 @@ extends RefCounted
 # Ведущий упал или вышел: босс остаётся у второго с той же жизнью.
 const RATE := 0.05
 const STALE := 0.9            # писем нет дольше: дальше бой мой
-const STEPS := ["talk", "walk", "rest", "dizzy", "greed", "chain", "throw", "relight", "cut", "flash", "aim", "dash", "slash", "lunge", "smoke", "behind", "warm", "beam", "stars", "guard", "spikes", "slip", "paw", "feint", "crouch", "leap", "land", "still", "tear", "shrug"]
+const STEPS := ["talk", "walk", "rest", "dizzy", "greed", "chain", "throw", "relight", "cut", "flash", "aim", "dash", "slash", "lunge", "smoke", "behind", "warm", "beam", "stars", "guard", "spikes", "slip", "paw", "feint", "crouch", "leap", "land", "still", "tear", "shrug", "vz_r", "vz_l", "vz_slam", "vz_hold", "vz_jab", "vz_spin", "vz_fan", "vz_vortex"]
 const SHAPES := ["circle", "cone", "line"]
 const THINGS := ["boss_coffer", "boss_wick", "boss_mirror", "boss_winch"]      # что в зале можно тронуть
 const STYLES := ["guard", "bandit", "shield", "emir"]      # emir — тени Зулмат-бека
@@ -107,7 +107,7 @@ func tick(g, dt: float) -> void:
 		_spot(s, m["at"])
 		s.put_half((m.get("dir", Vector2.RIGHT) as Vector2).angle())
 		s.put_half(m.get("len", m.get("r", 0.0)))
-		s.put_half(m.get("half", m.get("wide", 0.0)))
+		s.put_half(2.0 if m.get("heavy", false) else m.get("half", m.get("wide", 0.0)))      # у круга это поле свободно: «тяжёлый» удар
 		s.put_half(m["t"])
 		s.put_half(m["max"])
 	net.far.send(1, s.data_array, 0)
@@ -504,7 +504,11 @@ func _marks(g, list: Array) -> void:
 		var bits: int = r["is"]
 		var m := {"id": r["id"], "at": r["at"], "max": r["max"], "dmg": 0 if bits & Mark.SAFE else 1}
 		match SHAPES[r["kind"]]:
-			"circle": m["r"] = r["a"]
+			"circle":
+				m["r"] = r["a"]
+				if r["b"] > 1.5:
+					m["dmg"] = 2
+					m["heavy"] = true
 			"cone": m.merge({"dir": dir, "len": r["a"], "half": r["b"]})
 			"line": m.merge({"dir": dir, "len": r["a"], "wide": r["b"]})
 		for o in [[Mark.STAR, "star"], [Mark.LIGHT, "light"], [Mark.SHADE, "shade"], [Mark.JAWS, "jaws"], [Mark.LOW, "low"], [Mark.SPIKES, "spikes"]]:
