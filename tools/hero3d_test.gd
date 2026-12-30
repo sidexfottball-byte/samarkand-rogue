@@ -84,7 +84,7 @@ static func _people(g, H) -> bool:
 		if who == "citizen2": need += ["prowl", "sneak", "pick"]
 		if who == "guard":
 			for anim in H.Grips.HAND:
-				if not anim in ["forge", "pump", "tongs", "carry", "sluice", "lead", "leadstand", "porter", "porterstand", "hoist", "dangle", "gouge", "tailgrab", "tailclimb", "tailhug", "tailtop", "mount", "cling", "plunge", "drive", "spur"] and not anim in g.Combos.PATH and not anim in ["bow_low", "gun_low", "hip", "lob", "port", "port_low", "whirl", "swing", "spin", "wallhold", "slide", "reel", "reeltuck"]: need.append(anim)      # верхом на големе сидит только вор
+				if not anim in ["forge", "pump", "tongs", "carry", "sluice", "kindle", "knock", "lead", "leadstand", "porter", "porterstand", "hoist", "dangle", "gouge", "tailgrab", "tailclimb", "tailhug", "tailtop", "mount", "cling", "plunge", "drive", "spur"] and not anim in g.Combos.PATH and not anim in ["bow_low", "gun_low", "hip", "lob", "port", "port_low", "whirl", "swing", "spin", "wallhold", "slide", "reel", "reeltuck"]: need.append(anim)      # верхом на големе сидит только вор
 		for anim in need:
 			for dir in ["down", "se", "right", "ne", "up", "left"]:
 				var seen := {}

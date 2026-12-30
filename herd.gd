@@ -93,6 +93,22 @@ static func morning(g, d: int) -> void:
 			a["ready"] = true
 
 
+# сосед Акмаль: забирает готовое и кормит без платы
+static func tend(g, d: int) -> int:
+	if byre(g).is_empty():
+		return 0
+	var got := 0
+	for a in own:
+		if a["ready"]:
+			a["ready"] = false
+			var q: Dictionary = KIND[a["kind"]]
+			for n in int(q["n"]):
+				g.pantry.append({"id": q["give"], "day": d})
+			got += int(q["n"])
+		a["fed"] = maxi(int(a["fed"]), d)
+	return got
+
+
 # слова для строки под часами
 static func line(g) -> Array:
 	var out := []

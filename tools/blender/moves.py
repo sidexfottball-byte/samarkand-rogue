@@ -324,6 +324,32 @@ def sluice(p, f):
     return p
 
 
+# махалля (mahalla.gd): дети идут и держатся за подол, вор тянет факел к фонарю
+FAMILY = {"tag": 12, "hold": 8}
+FRAMES.update(FAMILY)
+EXTRA = EXTRA + tuple(FAMILY)
+FRAMES.update({"kindle": 6, "knock": 6})      # knock — оглушил ребром ладони: без ножа и крови
+
+
+def family(p, name, f):
+    if name == "knock":      # замах ребром ладони, удар по шее сзади, левой придержал за плечо
+        k = (0.0, .1, .5, 1.0, 1.0, .5)[f]
+        p.update(lean=(.04, -.06, .14, .34, .30, .14)[f], nod=(0, -.1, 0, .14, .12, .04)[f], pz=(-1.0, -.6, -1.8, -4.2, -4.0, -2.0)[f], twist=(.05, .42, .10, -.34, -.30, -.10)[f],
+                 foot_r=(4.8, 3.6, 0, 0), foot_l=(-4.6, -3.0, 0, .2), sway=.4 * sin(pi * k), drift=.3 * sin(pi * k))
+        p["hand_r"] = [(8.6, 2.0, -9.0), (10.0, -3.0, 9.0), (7.0, 6.0, 10.0), (2.0, 13.0, -1.0), (2.4, 12.6, -2.6), (7.0, 6.0, -8.0)][f]
+        p["hand_l"] = [(-8.6, 2.0, -9.0), (-7.0, 8.0, -4.0), (-5.0, 11.0, 0.0), (-4.0, 11.5, -2.0), (-4.0, 11.5, -2.0), (-7.6, 5.0, -8.0)][f]
+        return p
+    if name == "kindle":      # факел в левой руке: поднял к фонарю, привстал на носки
+        k = (0.0, .35, .75, 1.0, 1.0, .8)[f]
+        p.update(lean=.04 + .10 * k, nod=-.30 * k, look=.10 * k, pz=-1.2 + .9 * k, twist=-.20 * k, foot_r=(4.6, -1.4, 0, 0), foot_l=(-4.4, 2.6, 0, .2 * k), sway=.3 * sin(pi * k), drift=.2)
+        p["hand_r"] = (8.8, 1.0, -10.0); p["hand_l"] = (mix(-9.0, -4.0, k), mix(5.0, 11.0, k), mix(-6.0, 13.0, k))
+        return p
+    q = pose("stroll" if name == "tag" else "breathe", f if name == "tag" else f * 2)
+    swing = .5 * sin(2 * pi * f / 12) if name == "tag" else .25 * sin(2 * pi * f / 8)
+    q.update(hand_r=(2.6, 11.0, -3.4 + swing), lean=q.get("lean", .05) + .04, twist=q.get("twist", 0) * .3, look=q.get("look", 0) - .06)
+    return q
+
+
 def karvon(p, name, f):
     if name in ("lead", "leadstand"):
         q = pose("stroll" if name == "lead" else "breathe", f if name == "lead" else f * 8)
@@ -522,6 +548,7 @@ def pose(name, f):
     if name in SMITHY: return smithy(p, name, f)
     if name in KARVON: return karvon(p, name, f)
     if name in SLUICE: return sluice(p, f)
+    if name in FAMILY or name in ("kindle", "knock"): return family(p, name, f)
     if name in DRAMA: return drama(p, name, f)
     if name in LEAPS: return leap(p, name, f)
     if name in ACTS: return act(p, name, f)

@@ -35,18 +35,30 @@ static func restore(d) -> void:
 
 
 static func fill(g, cell: String) -> void:
-	for v in SPOTS.get(cell, []) if cell != "village" or not g.Kishlak.dry(g) else []:
-		spot(g, v[0], v[1])
+	for v in SPOTS.get(cell, []):
+		var p := spot(g, v[0], v[1])
+		if cell == "village":
+			p["arik"] = true      # пока арык сухой, тут не ловят; сама вещь есть всегда: у двоих города должны совпасть
 
 
 # место у воды; deep — на сколько плиток ниже (или выше) лежит поплавок
-static func spot(g, v: Vector2, deep: float) -> void:
+static func spot(g, v: Vector2, deep: float) -> Dictionary:
 	var p := Places._use(g, "fish_spot", v.x, v.y, [], "Рыбачить", func(gm, w): start(gm, w))
 	p["deep"] = deep
-	p["draw"] = func(c, w): _draw_spot(g, c, w)
+	p["draw"] = func(c, w):
+		if not _empty(g, w):
+			_draw_spot(g, c, w)
+	return p
+
+
+static func _empty(g, p: Dictionary) -> bool:
+	return p.get("arik", false) and g.Kishlak.dry(g)
 
 
 static func start(g, p: Dictionary) -> void:
+	if _empty(g, p):
+		g._say("Арык пересох, рыбы нет. Садовник Умид знает, как пустить воду.", 3.0)
+		return
 	if g.wanted or g.enemies.any(func(e): return not e.dead and e.state == "chase" and not e.far):
 		g._say("Не до рыбы: погоня.", 2.0)
 		return

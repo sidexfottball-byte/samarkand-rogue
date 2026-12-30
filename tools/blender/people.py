@@ -53,6 +53,7 @@ MOVES = {w: FOLK for w in KIT} | {w: FIGHT for w in ("captain", "shield", "watch
     "guard": None}                    # форму стражника надевает вор: ей нужны все движения
 MOVES["bather"] = MOVES["bather2"] = ["breathe", "sip"]; MOVES["shirt"] = ["breathe", "die", "hauled"]; MOVES["father"] = ["breathe", "kneel", "fade"]
 MOVES["ali"] = ["breathe", "stride", "trudge", "unload", "weep", "sniff", "hop", "heft"]; MOVES["abdulla"] = ["laugh", "gloat", "breathe", "stride", "dash", "weigh", "spy", "gasp"]; MOVES["suvchi"] = ["breathe", "stride", "lug", "flinch", "quake", "sink", "gather", "helped", "offer"]; MOVES["bandit"] = MOVES["bandit"] + ["laugh", "toss_up", "spy"]
+MOVES["boy"] = MOVES["boy"] + ["tag", "hold", "quake"]; MOVES["girl"] = MOVES["girl"] + ["tag", "hold", "quake"]; MOVES["citizen_w"] = MOVES["citizen_w"] + ["flinch"]      # махалля: семья
 STYLES["bahrom"] = STYLES["dorboz"]; KIT["bahrom"] = KIT["dorboz"]
 STYLES["shogird"] = dict(STYLES["boy"], robe=rgb("35508a"), trim=rgb("d8c06a"), sash=rgb("b8862e"), hatc=rgb("2a3a6a"), pants=rgb("8a8a9a"), boots=rgb("4a3a34")); KIT["shogird"] = dict(KIT["boy"], cloth="plain", long=18)      # ученик звездочёта
 STYLES["yulduzchi"] = dict(STYLES["elder"], robe=rgb("2c2f6a"), trim=rgb("d8b04a"), sash=rgb("7a4a9a"), hatc=rgb("3a3f82"), hatc2=rgb("d8b04a"), gem=rgb("6ad0e0")); KIT["yulduzchi"] = dict(KIT["elder"], cloth="brocade", stoop=.04)

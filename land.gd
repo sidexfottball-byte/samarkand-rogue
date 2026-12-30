@@ -181,29 +181,37 @@ static func morning(g, d: int) -> Array:
 			news.append("дехканину нечем заплатить, он не вышел")
 			continue
 		g.bank -= WAGE
-		var got := 0
-		for k in beds:
-			var b: Dictionary = beds[k]
-			b["watered"] = maxi(int(b["watered"]), d)
-			if b["crop"] == "" or b["rot"] or int(b["grow"]) < int(g.CROPS[b["crop"]]["days"]):
-				continue
-			got += 1
-			var id: String = b["crop"]
-			b["grow"] = 0 if not g.Orchard.mine(b) else int(g.Orchard.KIND[id]["adult"])
-			b["dry"] = 0
-			if id == "bugdoy":
-				g.Yard.Burrow.Gears.Chores.reaped(g, 1)
-			else:
-				for n in 2 if id == "uzum" or g.Orchard.mine(b) else 1:
-					g.pantry.append({"id": id, "day": d + 1})
-			g.bank = maxi(0, g.bank - int(g.CROPS[id]["seed"]))
+		var got := tend(g, lot, d)
 		if got > 0:
 			news.append("дехканин собрал урожай: %d" % got)
 	return news
 
 
+# всё полить, спелое собрать и посадить снова: дехканин или сосед Акмаль
+static func tend(g, lot: Dictionary, d: int) -> int:
+	var beds: Dictionary = lot.get("beds", {})
+	var got := 0
+	for k in beds:
+		var b: Dictionary = beds[k]
+		b["watered"] = maxi(int(b["watered"]), d)
+		if b["crop"] == "" or b["rot"] or int(b["grow"]) < int(g.CROPS[b["crop"]]["days"]):
+			continue
+		got += 1
+		var id: String = b["crop"]
+		b["grow"] = 0 if not g.Orchard.mine(b) else int(g.Orchard.KIND[id]["adult"])
+		b["dry"] = 0
+		if id == "bugdoy":
+			g.Yard.Burrow.Gears.Chores.reaped(g, 1)
+		else:
+			for n in 2 if id == "uzum" or g.Orchard.mine(b) else 1:
+				g.pantry.append({"id": id, "day": d + 1})
+		g.bank = maxi(0, g.bank - int(g.CROPS[id]["seed"]))
+	return got
+
+
 # днём работника видно: ходит от грядки к грядке
 static func hand(g, lot: Dictionary) -> void:
+	g.Mahalla.hand(g, lot)
 	if not g.Yard.has(lot, "cot") or not g._is_day():
 		return
 	var cot: String = lot["blocks"].keys().filter(func(k): return lot["blocks"][k][0] == "cot")[0]

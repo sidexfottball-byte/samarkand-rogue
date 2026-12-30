@@ -13,6 +13,7 @@ const Lavka := preload("res://lavka.gd")
 const Kuznya := preload("res://kuznya.gd")
 const Karvon := preload("res://karvon.gd")
 const Kishlak := preload("res://kishlak.gd")
+const Mahalla := preload("res://mahalla.gd")
 const Pix := preload("res://pix.gd")
 const QUARTERS := ["bazaar", "slums", "registan", "observatory", "palace"]
 const YARD := Rect2(22.0, 16.6, 20.0, 11.4)      # двор дворца, плитки места
@@ -43,7 +44,7 @@ static func play(g, id: String, back := Vector2.INF) -> void:
 	Talk.close()
 	g.pause.open = ""
 	if not g.Stage.PLAYS[id].get("lair", false):
-		g.clock = NOON      # у каждой сценки своё время: свет такой, какой задуман
+		g.clock = g.NIGHT_START + 60.0 if g.Stage.PLAYS[id].get("night_clock", false) else NOON      # у каждой сценки своё время: свет такой, какой задуман
 	g.Stage.start(g, id)
 
 
@@ -128,6 +129,9 @@ static func after(g) -> void:
 			g._save()
 		"kishlak":
 			Kishlak.finish(g)
+			g._save()
+		"mahalla":
+			Mahalla.finish(g)
 			g._save()
 		"nigora":
 			g.story["beast"] = true
@@ -267,6 +271,9 @@ static func tick(g, dt: float) -> void:
 		return
 	if id == "village" and Kishlak.waiting(g) and Kishlak.near_umid(g):
 		_offer(g, dt, "kishlak_hello")
+		return
+	if id == "mahalla" and Mahalla.waiting(g) and Mahalla.near_family(g):
+		_offer(g, dt, "mahalla")
 		return
 	var what := _next(g, id)      # задание бросил на полпути: начнётся снова
 	if not id in QUARTERS or seen(g, what) or Bosses.beaten.has(id) or g.story.get("beast", false) or not Road.open(g, id):

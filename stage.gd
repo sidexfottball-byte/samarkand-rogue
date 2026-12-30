@@ -22,7 +22,8 @@ const Lavka := preload("res://lavka.gd")
 const Kuznya := preload("res://kuznya.gd")
 const Karvon := preload("res://karvon.gd")
 const Kishlak := preload("res://kishlak.gd")
-const QUESTS := {"weight": Weight, "belt": Belt, "shard": Shard, "water": Water, "bone": Bone, "wire": Wire, "barrack": Barrack, "rings": Rings, "moon": Moon, "tray": Tray, "lamps": Lamps, "remont": Lavka, "kuznya": Kuznya, "karvon": Karvon, "kishlak": Kishlak}      # задания внутри сценки: шаг play отдаёт вора игроку, пока задание не сделано
+const Mahalla := preload("res://mahalla.gd")
+const QUESTS := {"weight": Weight, "belt": Belt, "shard": Shard, "water": Water, "bone": Bone, "wire": Wire, "barrack": Barrack, "rings": Rings, "moon": Moon, "tray": Tray, "lamps": Lamps, "remont": Lavka, "kuznya": Kuznya, "karvon": Karvon, "kishlak": Kishlak, "mahalla": Mahalla}      # задания внутри сценки: шаг play отдаёт вора игроку, пока задание не сделано
 const NEAR := 2.0
 const CLOSE := 8.0 / 3.0
 const WIDE := 4.0 / 3.0
@@ -323,6 +324,44 @@ const PLAYS := {
 			["say", "f2", "На твоих грядках всё будет расти вдвое быстрее.", "glad"],
 			["say", "hero", "Вот это по-хозяйски.", "glad"],
 			["say", "umid", "Заходи на дыни, как поспеют.", "glad"],
+			["wait", 0.4], ["end"],
+		],
+	},
+	"mahalla": {
+		"cell": "mahalla",
+		"night_clock": true,
+		"cast": {
+			"hero": ["", Vector2(50.6, 23.5), 0.0, "breathe", 5.0],
+			"mom": ["citizen_w", Vector2(52.6, 23.4), PI, "breathe", 5.0],
+			"aziz": ["boy", Vector2(53.45, 23.4), PI, "hold", 4.0],
+			"girl": ["girl", Vector2(54.3, 23.4), PI, "hold", 4.0],
+			"m1": ["bandit", Vector2(40.0, 32.4), PI / 2.0, "breathe", 5.0],
+			"m2": ["bandit", Vector2(24.0, 33.2), PI / 2.0, "breathe", 5.0],
+			"m3": ["bandit", Vector2(14.6, 38.4), 0.0, "breathe", 5.0],
+			"m4": ["bandit", Vector2(10.6, 23.6), PI, "breathe", 5.0],
+			"akmal": ["citizen", Vector2(6.3, 23.1), 0.0, "breathe", 5.0],
+		},
+		"clear": Rect2(2.0, 17.0, 60.0, 26.0),
+		"bare": Rect2(2.0, 17.0, 60.0, 26.0),
+		"props": {"lamp0": Vector2(51.8, 22.3)},
+		"script": [
+			["hide", "m1"], ["hide", "m2"], ["hide", "m3"], ["hide", "m4"], ["hide", "akmal"], ["cam", Vector2(51.8, 23.4), NEAR, 0.0], ["wait", 0.7],
+			["say", "mom", "Добрый человек… темно, а на нашей улице чужие. Дети боятся.", "sad"],
+			["say", "hero", "Где ваш дом?", "calm"],
+			["say", "mom", "За садом и за полем, на том краю махалли. В темноту они не пойдут.", "sad"],
+			["say", "aziz", "Дядя, а фонари зажжёшь?", "sad"],
+			["say", "hero", "Зажгу. Идите от огня к огню, я впереди.", "glad"],
+			["wait", 0.3],
+			["play"],
+			["dark"], ["wait", 0.5],
+			["place", "hero", Vector2(10.3, 23.4), PI], ["act", "hero", "breathe", 5.0], ["place", "mom", Vector2(8.5, 23.2), PI], ["act", "mom", "breathe", 5.0],
+			["place", "aziz", Vector2(9.0, 23.6), PI], ["act", "aziz", "breathe", 5.0], ["place", "girl", Vector2(9.4, 22.9), PI], ["act", "girl", "breathe", 5.0],
+			["show", "akmal"], ["cam", Vector2(8.6, 23.2), NEAR, 0.0], ["wait", 0.6],
+			["say", "akmal", "Дилором-опа! Дети с вами! Я весь вечер на улицу выглядывал.", "glad"],
+			["say", "mom", "Этот человек нас довёл. От огня к огню.", "glad"],
+			["say", "akmal", "Соседи мне как родные. Брат, я у тебя в долгу. Возьми меня в работники.", "glad"],
+			["say", "girl", "Спасибо за огонь!", "glad"],
+			["say", "hero", "Приходи. Работа найдётся.", "glad"],
 			["wait", 0.4], ["end"],
 		],
 	},
@@ -937,8 +976,8 @@ const PLAYS := {
 const ROPE := 102.0      # высота каната над мостовой Регистана
 # с ношей ходят особым шагом: [точек пути на кадр, чем стоит, на каком кадре замер]
 const LOAD := {"trudge": [31.0 / 24.0, "unload", 0], "lug": [33.0 / 24.0, "lug", 6], "yoke": [43.0 / 24.0, "yoke", 6], "balance": [5.5, "balance", 0], "tight": [5.5, "tight", 0], "tray": [38.0 / 24.0, "tray_hold", 0], "carry": [5.0, "breathe", 0], "porter": [5.0, "porterstand", 0]}
-const FACES := {"ravshan": "smith", "salim": "merchant", "buyer": "xaridor", "kara": "bandit", "ali": "ali", "abdulla": "changer", "old": "suvchi", "b1": "bandit", "bahrom": "bahrom", "g1": "guard", "n3": "guard", "star": "yulduzchi", "boy": "shogird", "emir": "emir", "nigora": "maid", "cook": "cook", "c1": "citizen2", "p1": "prikaz", "c2": "xaridor", "father": "father", "sardor": "merchant", "umid": "citizen2", "f1": "citizen", "f2": "citizen_w"}
-const NAMES := {"ravshan": "Равшан-уста", "salim": "Ходжа Салим", "buyer": "Покупательница", "kara": "Атаман Кара-Буран", "p1": "Приказчик", "c1": "Покупатель", "c2": "Покупательница", "ali": "Али", "abdulla": "Меняла Абдулла-бай", "hero": "Вор", "old": "Старый водонос", "b1": "Человек Кара-Бурана", "bahrom": "Канатоходец Бахром", "g1": "Стражник", "n3": "Стражник", "star": "Звездочёт", "boy": "Ученик", "emir": "Зулмат-бек", "nigora": "Нигора", "cook": "Повар", "father": "Отец", "sardor": "Караванщик Сардор", "umid": "Садовник Умид", "f1": "Дехканин", "f2": "Дехканка"}
+const FACES := {"ravshan": "smith", "salim": "merchant", "buyer": "xaridor", "kara": "bandit", "ali": "ali", "abdulla": "changer", "old": "suvchi", "b1": "bandit", "bahrom": "bahrom", "g1": "guard", "n3": "guard", "star": "yulduzchi", "boy": "shogird", "emir": "emir", "nigora": "maid", "cook": "cook", "c1": "citizen2", "p1": "prikaz", "c2": "xaridor", "father": "father", "sardor": "merchant", "umid": "citizen2", "f1": "citizen", "f2": "citizen_w", "mom": "citizen_w", "aziz": "boy", "girl": "girl", "akmal": "citizen", "m1": "bandit", "m2": "bandit", "m3": "bandit", "m4": "bandit"}
+const NAMES := {"ravshan": "Равшан-уста", "salim": "Ходжа Салим", "buyer": "Покупательница", "kara": "Атаман Кара-Буран", "p1": "Приказчик", "c1": "Покупатель", "c2": "Покупательница", "ali": "Али", "abdulla": "Меняла Абдулла-бай", "hero": "Вор", "old": "Старый водонос", "b1": "Человек Кара-Бурана", "bahrom": "Канатоходец Бахром", "g1": "Стражник", "n3": "Стражник", "star": "Звездочёт", "boy": "Ученик", "emir": "Зулмат-бек", "nigora": "Нигора", "cook": "Повар", "father": "Отец", "sardor": "Караванщик Сардор", "umid": "Садовник Умид", "f1": "Дехканин", "f2": "Дехканка", "mom": "Дилором", "aziz": "Азиз", "girl": "Зарина", "akmal": "Сосед Акмаль"}
 
 
 static func start(g, id: String) -> void:
@@ -956,6 +995,7 @@ static func start(g, id: String) -> void:
 	Kuznya.reset()
 	Karvon.reset()
 	Kishlak.reset()
+	Mahalla.reset()
 	if id == "lamps":
 		Lamps.ready({"off": off})
 	if id == "moon":
@@ -1194,6 +1234,7 @@ static func draw_low(g, c: CanvasItem) -> void:
 static func close(g) -> void:
 	var h: Dictionary = on["men"]["hero"]
 	Lamps.off()
+	Mahalla.off_shade()
 	if PLAYS[on["id"]].get("lair", false):
 		g.den.pos = h["pos"]
 		g.Mask.on = on["veiled"]
@@ -1283,7 +1324,7 @@ static func camera(g) -> void:
 static func hidden(e) -> bool:
 	if e is Dictionary:
 		return false
-	return e.type != "merchant" or (on["clear"] as Rect2).has_point(e.pos) and e.style == "changer" or on["id"] in ["karvon", "kishlak"] and (on["bare"] as Rect2).has_point(e.pos)
+	return e.type != "merchant" or (on["clear"] as Rect2).has_point(e.pos) and e.style == "changer" or on["id"] in ["karvon", "kishlak", "mahalla"] and (on["bare"] as Rect2).has_point(e.pos)
 
 
 # чего в сценке не видно: старый лаз посреди пола и подобное
@@ -1355,7 +1396,10 @@ static func draw(g, k: String) -> void:
 	var tray: bool = on["id"] in ["tray", "palace"] and String(m["anim"]).begins_with("tray")
 	if tray:
 		Tray.carry(g.world, m, foot, true, k == "hero")
-	g._spr_rig(style, m["face"], m["anim"], f % maxi(1, n), foot)
+	if k == "hero" and on["id"] == "mahalla":
+		Mahalla.hero(g, m, f, foot)      # факел в левой руке и пламя
+	else:
+		g._spr_rig(style, m["face"], m["anim"], f % maxi(1, n), foot)
 	if Karvon.LAYER.has(m["anim"]):
 		Karvon.bale(g.world, m["anim"], m["face"], f % maxi(1, n), foot)
 	if tray:
@@ -1543,6 +1587,8 @@ static func draw_hud(g, c: CanvasItem) -> void:
 	var out: float = on["out"]
 	if on["id"] == "lamps":
 		Lamps.gloom(g, on)
+	if on["id"] == "mahalla":
+		Mahalla.gloom(g, on)
 	var bar := BAR * smoothstep(0.0, 0.7, t) * (1.0 - smoothstep(0.0, 1.0, on["open"]))
 	var night: float = PLAYS[on["id"]].get("night", 0.0)
 	if night > 0.0:

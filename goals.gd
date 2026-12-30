@@ -28,6 +28,7 @@ const LAVKA := {"id": "lavka", "text": "Своя лавка: почини заб
 const KUZNYA := {"id": "kuznya", "text": "Крюк: помоги кузнецу Равшану в квартале мастеров", "pay": 0}
 const KARVON := {"id": "karvon", "text": "Караван: поговори с Сардором и доведи верблюдов", "pay": 0}
 const KISHLAK := {"id": "kishlak", "text": "Кишлак: поговори с Умидом и пусти воду на поле", "pay": 0}
+const MAHALLA := {"id": "mahalla", "text": "Махалля: ночью проводи семью домой", "pay": 0}
 const NONE := "none"
 const BOX := Rect2(816, 494, 232, 66)      # на карте, справа внизу
 
@@ -75,6 +76,8 @@ static func find(id: String) -> Dictionary:
 		return KARVON
 	if id == "kishlak":
 		return KISHLAK
+	if id == "mahalla":
+		return MAHALLA
 	for q in Supply.LIST + LIST:
 		if q["id"] == id:
 			return q
@@ -99,6 +102,7 @@ static func done(g, id: String) -> bool:
 		"kuznya": return g.Kuznya.done(g)
 		"karvon": return g.Karvon.done(g)
 		"kishlak": return g.Kishlak.done(g)
+		"mahalla": return g.Mahalla.done(g)
 	var key := id.get_slice(":", 1)
 	if id.begins_with("sneak:"):
 		return g.Sneaks.got.has(key)
@@ -118,6 +122,8 @@ static func left(g) -> Array:
 		foe.append(KARVON)
 	if g.Kishlak.active(g):
 		foe.append(KISHLAK)
+	if g.Mahalla.waiting(g):
+		foe.append(MAHALLA)
 	return foe + Road.goals(g) + rest.filter(func(q): return not Road.early(g, q["id"]) and not g.Lavka.hides(g, q["id"]))      # сперва сюжет, потом люди и остальное
 
 
@@ -194,6 +200,8 @@ static func spot(g, q: Dictionary) -> Vector2:
 		return g.Karvon.spot(g)
 	if id == "kishlak":
 		return g.Kishlak.spot(g)
+	if id == "mahalla":
+		return g.Mahalla.spot(g)
 	if id.begins_with("road:"):
 		id = id.substr(5)
 		var at := Road.spot(g, id)

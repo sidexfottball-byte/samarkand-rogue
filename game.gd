@@ -862,6 +862,7 @@ const Lavka := preload("res://lavka.gd")          # побочка: своя л�
 const Kuznya := preload("res://kuznya.gd")        # побочка: крюк у кузнеца
 const Karvon := preload("res://karvon.gd")        # побочка: караван Сардора
 const Kishlak := preload("res://kishlak.gd")      # побочка: заслонки на арыке
+const Mahalla := preload("res://mahalla.gd")      # побочка: семья домой, сосед-работник
 const Peddle := preload("res://peddle.gd")      # своё оружие на прилавок
 const Travel := preload("res://travel.gd")      # стрелка и ромб у цели
 const Under := preload("res://under.gd")       # ходы под городом и вагонетка
@@ -5197,6 +5198,8 @@ func _interact_target(include_house := false) -> Dictionary:
 		mate = Goals.Kin.near(self)
 	if mate.is_empty():
 		mate = Dwellers.near(self)
+	if mate.is_empty():
+		mate = Mahalla.near(self)
 	if mate.is_empty():
 		mate = Orchard.near(self)
 	if mate.is_empty():
@@ -11361,6 +11364,7 @@ func _garden_sync() -> String:
 					news.append("у %s снова видна примета (%s)" % [ANIMALS[an["kind"]]["name"].to_lower(), ANIMALS[an["kind"]]["mark"]])
 		Yard.Burrow.Gears.Chores.morning(self, d)
 		news.append_array(Yard.Land.morning(self, d))
+		news.append_array(Mahalla.morning(self, d))      # сосед: грядки или скот
 		Herd.morning(self, d)
 		Yard.Burrow.Grow.morning(self)
 		for b in Stead.beds(self):
