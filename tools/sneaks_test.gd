@@ -212,7 +212,7 @@ static func _feast() -> void:
 		N._win(g)
 		_ok("награда", g.hero.coins == had + 240 and not g.houses.on and N.got.has("feast") and g.town != null, g.hero.coins - had)
 		_ok("бек больше не зовёт", N.ready(g, "feast") != "")
-		_ok("цель закрыта", g.Goals.done(g, "sneak:feast"))
+		_ok("талант за пир засчитан", g.Talents.feat(g, "sneak:feast"))
 
 
 static func _garden() -> void:

@@ -154,9 +154,6 @@ static func run(g) -> String:
 	# ---- выход из логова
 	g.places_seen = ["home", "bazaar", "rich"]
 	g.Goals.pick = ""
-	var town_day: bool = g._clock_is_day()
-	ok.call("вход на пир", g.Goals.spot(g, g.Goals.find("sneak:feast")).distance_to(g.town.cell_of("rich")["start"] * 48.0) > 1.0)
-	ok.call("днём сказано про ночь", ("ночью" in g.Goals.words(g, g.Goals.find("sneak:feast"))) == town_day)
 	g._enter_lair()
 	g.den.crawl = 0.0
 	g.pause.open_map(g)

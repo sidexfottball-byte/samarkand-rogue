@@ -9,6 +9,7 @@ const Talk := preload("res://talk.gd")
 const Places := preload("res://places.gd")
 const Vaults := preload("res://vaults.gd")
 const Bosses := preload("res://bosses.gd")
+const WHERE := {"bazaar": "на Базаре", "slums": "в Трущобах", "registan": "на Регистане", "observatory": "в Обсерватории", "palace": "во дворце"}
 const DEBTS := 4                       # прежние расписки: кто раздал все, тому первая закалка даром
 const STEPS := [
 	{"name": "Базар", "cells": ["home", "bazaar"], "boss": "bazaar", "pay": 60},
@@ -246,7 +247,8 @@ static func why(g, id: String) -> String:
 		return "Кладбище под замком, приказ. Пока не найдёшь отца, сюда не суйся."
 	var n := step_of(id)
 	var line := "%s закрыт для чужих. " % g.DTEXT[id]["name"] if n > maxi(step, _reached()) + 1 else "Сюда пока нельзя, приказ. "
-	return line + "Тебе сперва: %s." % "; ".join(left(g).map(func(q): return text(g, q).substr(0, 1).to_lower() + text(g, q).substr(1)))
+	var todo := left(g)
+	return line.strip_edges() if todo.is_empty() else line + "Сперва закончи дело %s." % WHERE[String(todo[0]).get_slice(":", 1)]
 
 
 static func boxes(g, id: String) -> Array:

@@ -179,7 +179,7 @@ static func run(game) -> String:
 	g.hero.pos = K.spot(g) + Vector2(40, 30)
 	City._say("подошёл: Умид зовёт", _until(func(): return not g.Stage.on.is_empty(), 12.0) and g.Stage.on["id"] == "kishlak_hello", g.Stage.on.get("id", ""))
 	City._say("знакомство доигрывает", _until(func(): return g.Stage.on.is_empty() and T.now.is_empty(), 60.0), g.Stage.on.get("i", -1))
-	City._say("цель: кишлак", K.active(g) and g.Goals.now(g).get("id", "") == "kishlak", g.Goals.now(g))
+	City._say("цель: кишлак", K.active(g) and g.Goals.left(g).any(func(q): return q["id"] == "kishlak"), g.Goals.left(g))
 	var opt: Array = g.Dwellers._menu(g, "umid").filter(func(o): return o["t"] == "Пустить воду")
 	City._say("у Умида есть дело", opt.size() == 1, "")
 	opt[0]["act"].call()

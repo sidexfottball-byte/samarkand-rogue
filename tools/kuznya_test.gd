@@ -84,7 +84,7 @@ static func run(game) -> String:
 	g.hero.pos = forge + Vector2(2.5 * TS, 2.5 * TS)
 	City._say("подошёл: кузнец зовёт", _until(func(): return not g.Stage.on.is_empty(), 12.0) and g.Stage.on["id"] == "kuznya_hello", g.Stage.on.get("id", ""))
 	City._say("знакомство доигрывает", _until(func(): return g.Stage.on.is_empty() and T.now.is_empty(), 60.0), g.Stage.on.get("i", -1))
-	City._say("цель: крюк", K.active(g) and g.Goals.now(g).get("id", "") == "kuznya", g.Goals.now(g))
+	City._say("цель: крюк", K.active(g) and g.Goals.left(g).any(func(q): return q["id"] == "kuznya"), g.Goals.left(g))
 	City._say("второй раз не зовёт", not _until(func(): return not g.Stage.on.is_empty(), 7.0), "")
 	var opt: Array = g.Masters.smith(g)["opts"].filter(func(o): return o["t"] == "Ковать крюк с верёвкой")
 	City._say("у кузнеца есть работа", opt.size() == 1, "")

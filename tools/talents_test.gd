@@ -48,18 +48,18 @@ static func _earn() -> void:
 	_ok("цель раз", T.points == 1, T.points)
 	g.Bosses.beaten = {"bazaar": "force"}
 	T.tick(g)
-	_ok("босс", T.points == 3, T.points)
+	_ok("босс", T.points == 4, T.points)      # два за босса и один за само дело
 	g.deep.enter(g)
 	T.tick(g)
-	_ok("ярус 1", T.points == 4 and T.deepest == 1, T.points)
+	_ok("ярус 1", T.points == 6 and T.deepest == 1, T.points)      # ярус и дело «спустись»
 	g.deep.down(g)
 	T.tick(g)
 	g.deep.fail(g)
 	T.tick(g)
-	_ok("погиб внизу, таланты целы", T.points == 5 and T.deepest == 2, T.points)
+	_ok("погиб внизу, таланты целы", T.points == 7 and T.deepest == 2, T.points)
 	g.deep.enter(g)
 	T.tick(g)
-	_ok("тот же ярус второй раз не платит", T.points == 5, T.points)
+	_ok("тот же ярус второй раз не платит", T.points == 7, T.points)
 	g.deep.leave(g)
 
 

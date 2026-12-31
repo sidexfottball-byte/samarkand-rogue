@@ -75,6 +75,8 @@ const FEATS := ["deep", "rune", "dev", "vault:bazaar", "boss:bazaar", "vault:slu
 
 
 static func feat(g, id: String) -> bool:
+	if id in g.Goals.paid:      # старое сохранение: за эту цель уже платили
+		return true
 	var key := id.get_slice(":", 1)
 	match id.get_slice(":", 0):
 		"vault": return g.Vaults.got.has(key)
