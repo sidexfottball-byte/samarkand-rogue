@@ -71,6 +71,8 @@ static func run(g) -> String:
 		Y.hit(g, lot, k)
 		hits += 1
 	ok.call("прилавок сломать", hits == int(B.LIST["counter"]["hp"]), hits)
+	Y.rebuild(g)
+	ok.call("сломанное подписано", g.props.any(func(p): return p.get("block", "") == k and String(p.get("label", "")).begins_with("Сломано: прилавок") and p["kind"] == "use"), k)
 	ok.call("починить", Y.put(g, lot, Vector2i(16, 6), "counter") and Y.whole(lot, k))
 	# ---- на участке B зовёт строителя, а по клеткам больше не строят
 	g.inp["build"] = true

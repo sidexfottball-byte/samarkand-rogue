@@ -492,6 +492,10 @@ static func rebuild(g, light := true) -> void:
 			p["glow"] = func(): return [p["pos"] + Vector2(0, -50), 250.0, 0.3 + 0.7 * (1.0 - g.air.sun), Color(1.0, 0.78, 0.45)]
 		if alive:
 			_use(g, lot, p, id)
+		elif g.net.yard.mine(g, lot):
+			p["kind"] = "use"
+			p["label"] = "Сломано: %s. Починить" % String(d["name"]).get_slice(":", 0).to_lower()
+			p["use"] = func(gm, _q): Estate.open(gm, lot)
 		g.props.append(p)
 	g.props += Stead.extras(g, lot)
 	roofed = closed(lot)
@@ -1001,6 +1005,24 @@ static func draw_floor(g, c: CanvasItem) -> void:
 	Stead.draw_floor(g, c, lot)
 
 
+# сломанное видно тем, чем было: вещь лежит на боку, потемневшая и треснувшая, вокруг щепки (31.12: горстка пикселей была непонятна)
+static func _draw_wreck(c: CanvasItem, id: String, at: Vector2, k: String) -> void:
+	B.spr(c, "rubble", at + Vector2(-12, 4))
+	var own: bool = Stead.OWN.has(id)      # вещи уюта рисуются своими картинками
+	if (B.PICS.has(id) if own else not Burrow.Gears.LIST.has(id) and not B.LIST[id].get("wall", false) and not B.LIST[id].has("rug") and id != "cellar") and not id in ["bed", "kovyor", "arable", "water"]:
+		var tilt := 0.6 if posmod(hash(k), 2) == 0 else -0.6
+		c.draw_set_transform(at + Vector2(0, -2), tilt, Vector2(1.0, 0.8))
+		if own:
+			Pix.spr(c, B.PICS[id][0], Vector2.ZERO, 3, B.PICS[id][1], false, Color(0.62, 0.52, 0.5))
+		else:
+			B.spr(c, id, Vector2.ZERO, Color(0.62, 0.52, 0.5))
+		for q in [[-12, -30], [2, -18]]:
+			var from := Vector2(q[0], q[1])
+			c.draw_polyline(PackedVector2Array([from, from + Vector2(6, 8), from + Vector2(2, 15), from + Vector2(9, 22)]), Color(0.14, 0.08, 0.1, 0.85), 2.0)
+		c.draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+	B.spr(c, "rubble", at + Vector2(16, 6))
+
+
 static func _draw_block(g, c: CanvasItem, p: Dictionary) -> void:
 	var lot := here(g)
 	if lot.is_empty() or not lot["blocks"].has(p["block"]):
@@ -1009,7 +1031,7 @@ static func _draw_block(g, c: CanvasItem, p: Dictionary) -> void:
 	var at: Vector2 = p["pos"] + Vector2(0, 2)
 	var hp: int = lot["blocks"][p["block"]][1]
 	if hp <= 0:
-		B.spr(c, "rubble", at)
+		_draw_wreck(c, id, at, p["block"])
 		return
 	var mod := Color.WHITE
 	var d: Dictionary = B.LIST[id]
