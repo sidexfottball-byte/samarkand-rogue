@@ -57,6 +57,7 @@ static func shoot(g, dmg: int, big := false) -> bool:
 	match k:
 		"disc":
 			disc = _disc(h, dir, dmg, big)
+			g.Oils.load_shot(g, disc["runes"])
 			g.net.acts.tell(g, "flung", "chakra", h.pos, dir.angle(), big)
 		"knives":
 			for n in ([-2, -1, 0, 1, 2] if big else [0]):
@@ -86,7 +87,7 @@ static func _disc(h, dir: Vector2, dmg: int, big: bool) -> Dictionary:
 
 
 static func _dart(g, dir: Vector2, what: String, fast: float, life: float, dmg: int, big := false) -> void:
-	g.projs.append({"pos": g.hero.pos + dir * 16.0, "vel": dir * fast, "dmg": dmg, "own": "hero", "kind": what, "life": life, "lift": g.SHOT_LIFT, "arm": what, "big": big, "runes": g.hero.runes.duplicate()})
+	g.projs.append({"pos": g.hero.pos + dir * 16.0, "vel": dir * fast, "dmg": dmg, "own": "hero", "kind": what, "life": life, "lift": g.SHOT_LIFT, "arm": what, "big": big, "runes": g.Oils.load_shot(g, g.hero.runes.duplicate())})
 
 
 static func _lob(g, from: Vector2, to: Vector2, dmg: int, only_seen: bool) -> void:

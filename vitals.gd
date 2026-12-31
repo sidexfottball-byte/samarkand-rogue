@@ -165,6 +165,7 @@ static func edge(g) -> float:
 
 # внизу слева: свет всегда, шум, пока слышно
 static func senses(g, c: CanvasItem, light: float, noise: float) -> void:
+	g.Oils.Art.hud(g, c, g.Oils)
 	Frame.icon(c, Frame.LAMP, Vector2(26, ROW["light"] - 8))
 	row(c, ROW["light"], "Свет", light, Color("f0bd45"))
 	var dt := clampf(g.time - _seen, 0.0, 0.1)

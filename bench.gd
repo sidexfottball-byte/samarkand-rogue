@@ -735,6 +735,8 @@ static func _result(g, c: CanvasItem, r: Dictionary, mid: Vector2, big: bool) ->
 		var room := 84.0 if big else 34.0
 		var s := t.get_size() * minf(room / t.get_width(), room / t.get_height())
 		c.draw_texture_rect(t, Rect2(mid - s * 0.5, s), false)
+	elif r.has("oil"):
+		g.Oils.Art.icon(c, r["oil"], mid, 7.0 if big else 3.0)
 	elif r.has("spr"):
 		Pix.spr_center(c, r["spr"], mid, 4 if big else 2)
 	elif r.has("icon"):

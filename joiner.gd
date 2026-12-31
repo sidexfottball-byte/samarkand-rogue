@@ -2,8 +2,8 @@ extends RefCounted
 # Верстак в логове: из дерева, глины, камня, железа и шерсти делают всё для дома и дела (окно и мышь в bench.gd).
 # Другого пути к вещам для дома нет: только верстак или кража. Готовое ложится в сумку (hoard.gd), инструменты и оружие сразу при воре.
 # Монет верстак не просит. Чертежи: w дерево, i железо, s камень, k глина, b кирпич, j шерсть, c медь. Третье число — сколько штук выходит.
-const LETTER := {"i": "iron", "w": "wood", "s": "stone", "k": "clay", "b": "brick", "j": "jun", "c": "copper"}
-const GOODS := ["iron", "wood", "stone", "clay", "brick", "jun", "copper"]
+const LETTER := {"i": "iron", "w": "wood", "s": "stone", "k": "clay", "b": "brick", "j": "jun", "c": "copper", "m": "oil"}
+const GOODS := ["iron", "wood", "stone", "clay", "brick", "jun", "copper", "oil"]
 const HOUSE := [
 	["sunduk", ["www", "wiw", "www"]], ["chest_blue", ["www", "wkw", "www"]], ["chest_iron", ["iwi", "w.w", "iwi"]], ["cupboard", ["www", "www", "www"]],
 	["door", ["ww.", "ww.", "ww."]], ["lamp", [".i.", ".w.", ".w."]], ["lantern", [".i.", ".k.", ".w."]], ["wall_lamp", ["i..", "ik.", "..."]], ["brazier", ["i.i", ".i.", "i.i"]],
@@ -37,6 +37,10 @@ const GEARS := [
 ]
 
 
+# смазки (oils.gd): масло на кунжутном, смолу томят из дерева в закрытом горшке
+const OILS := [["moy", ["mmm", ".k.", "..."]], ["smola", ["www", "wkw", "..."]]]
+
+
 static func _cells(rows: Array) -> Array:
 	var out := []
 	for line: String in rows:
@@ -56,6 +60,9 @@ static func recipes(g) -> Array:
 		out.append({"key": "felt", "name": g.CLOTHES["felt"]["name"], "plan": _cells(["j.j", "jjj", "jjj"]), "n": 1, "tip": g.CLOTHES["felt"].get("short", g.CLOTHES["felt"]["use"]), "spr": "c_felt"})
 	if not "postin" in g.clothes_own:
 		out.append({"key": "postin", "name": g.CLOTHES["postin"]["name"], "plan": _cells(["jwj", "jjj", "j.j"]), "n": 1, "tip": "В мороз греет вчетверо дольше", "spr": "c_postin"})
+	for q in OILS:      # яд и перец только у кузнеца
+		out.append({"key": "oil:" + q[0], "name": g.Oils.LIST[q[0]]["name"], "plan": _cells(q[1]), "n": 1, "tip": "Флакон на %d ударов. С собой: %d" % [g.Oils.STROKES, g.Oils.have(q[0])], "oil": q[0],
+			"off": "Больше трёх не унести" if g.Oils.have(q[0]) >= g.Oils.CAP else ""})
 	out.append({"key": "brick", "name": "Кирпич", "plan": _cells([".k.", "kwk", ".k."]), "n": 4 + 2 * g.Yard.Burrow.Grow.plus("boiler"), "tip": "Обжечь глину на дровах. Пойдёт в печь, горн и стены", "icon": "brick"})
 	for q in HOUSE + GEARS:
 		var d: Dictionary = g.Yard.B.LIST[q[0]]
@@ -70,7 +77,7 @@ static func recipes(g) -> Array:
 
 
 static func have(g, id: String) -> int:
-	return g.Pouch.count(g, "herb:jun") if id == "jun" else g.Yard.have(g, id)
+	return g.Pouch.count(g, "herb:jun") if id == "jun" else (int(g.larder.get("oil", 0)) if id == "oil" else g.Yard.have(g, id))
 
 
 static func where(id: String) -> String:
@@ -82,6 +89,8 @@ static func pay(g, plan: Array) -> void:
 		var n: int = plan.count(id)
 		if n > 0 and id == "jun":
 			g.Pouch.take(g, "herb:jun", n)
+		elif n > 0 and id == "oil":
+			g.larder["oil"] = maxi(0, int(g.larder.get("oil", 0)) - n)
 		elif n > 0:
 			g.Yard.spend(g, {id: n})
 
@@ -98,6 +107,9 @@ static func make(g, r: Dictionary, last := true) -> String:
 		if r["raw"]["id"] == "picks":
 			g.Yard.picks += int(r["n"]) - g.Picks.MADE
 		word = g.Tiers.made(g, r["raw"]["id"])
+	elif r.has("oil"):
+		g.Oils.gain(r["oil"])
+		word = g.Opt.say("%s: с собой %d. Намазать: {смазка}" % [r["name"], g.Oils.have(r["oil"])], false)
 	elif r.has("block"):
 		var id: String = r["block"]
 		for i in int(r["n"]):

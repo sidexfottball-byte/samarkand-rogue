@@ -135,6 +135,8 @@ func fresh(g) -> void:
 	bolts = []
 	hits = 0
 	hearts = 0
+	g.Oils.clear()
+	g.Oils.Art.clear()
 	seen = ""
 	for k in maxi(0, level - total()):
 		var ids := offer(g, 1)
@@ -355,6 +357,7 @@ func power(g) -> int:
 func hit(g, e) -> void:
 	if deep or alien or g._is_civ(e):
 		return
+	g.Oils.hit(g, e)
 	var far: bool = g._weapon_def().get("kind", "") != "melee"
 	if far:      # снаряд с руной: знак вспыхивает на враге
 		var id: String = arcs().which(g, hits)
@@ -386,6 +389,7 @@ func hit(g, e) -> void:
 func slain(g, e) -> void:
 	var h = g.hero
 	g.deep.Halt.slain(g, e)
+	g.Oils.slain(g, e)
 	if lv(g, "qon") > 0 and not alien and not g._is_civ(e):
 		h.blood += lv(g, "qon")
 		if h.blood >= 3 and h.hp < h.max_hp:
@@ -506,6 +510,7 @@ static func arcs():
 
 func draw_over(g, c: CanvasItem) -> void:
 	arcs().draw(c)
+	g.Oils.Art.draw(g, c, g.Oils.marks)
 	for f in fires:
 		Pix.spr(c, "flame", f["e"].pos + Vector2(0, -8), 5, int(g.time * 14.0) % 8)
 	for b in bolts:
