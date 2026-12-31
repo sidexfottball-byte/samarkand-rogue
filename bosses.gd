@@ -280,6 +280,8 @@ static func lights(g, out: Array) -> void:
 			for u: float in [0.33, 0.67]:
 				var q: Vector2 = pts[i].lerp(pts[(i + 1) % pts.size()], u) - g.cam_view
 				out.append([Vector4(q.x, q.y, 105.0, 0.8), Color(0.55, 0.72, 1.0, 0.0)])
+	if F.get("man", false) and F["step"] in ["em_stance", "em_duel"]:      # в поединке вора тоже видно
+		out.append([Vector4(g.hero.pos.x - g.cam_view.x, g.hero.pos.y - g.cam_view.y - 30.0, 150.0, 0.85), Color(0.75, 0.86, 1.0, 0.0)])
 	if F["dark"] > 0.0 and F["over"] == "":
 		var wide: float = 270.0 if F.get("beast", false) else 250.0 if F["key"] == "registan" else 230.0 if F["key"] == "observatory" else 170.0
 		out.append([Vector4(e.pos.x - g.cam_view.x, e.pos.y - g.cam_view.y - 30.0 - Captive.lift(F) * 0.6, wide, 1.0 if F.get("beast", false) or F["key"] == "registan" else 0.8), Color(1.0, 0.42, 0.34, 0.0) if F.get("beast", false) else Color(1.0, 0.7, 0.35, 0.0) if F["key"] == "registan" else Color(1.0, 0.8, 0.45, 0.0) if F.get("man", false) else Color(0.6, 0.4, 1.0, 0.0)])
@@ -725,6 +727,7 @@ static func _turn(g, e) -> void:
 		"palace" when F.get("man", false):
 			word = "Гасите свет! Во тьме хозяин я."
 			F["duel_at"] = F["t"] + 1.0      # и первым делом зовёт на поединок (zulmat_fight.gd)
+			F["hush"] = F["t"] + 2.4
 			_dark(g, true)
 		"palace":
 			word = "Стража! Щиты!" if F["phase"] == 2 else "Хватит масок. Я Зулмат, тьма."

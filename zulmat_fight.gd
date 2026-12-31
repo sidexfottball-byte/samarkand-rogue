@@ -17,7 +17,8 @@ const WAVE := [1.20, 0.98]    # через столько следующая ш�
 const WARN := [1.05, 0.85]    # столько клетки горят до шипов
 const COLS := 6
 const ROWS := 3
-const STANCE := 0.9
+const STANCE := 1.0
+const GAP := 122.0            # на поединке стоят друг против друга по горизонтали: оба клинка и отбив видны
 const BEAT := 0.85            # один удар поединка
 const HIT := 0.62             # в эту долю удара клинки встречаются
 const EARLY := 0.17           # окно: чуть раньше
@@ -67,9 +68,18 @@ static func think(B, g, e, dt: float, to: Vector2) -> void:
 				_start(B, g, e, "em_cut", to, COUNTER)
 			elif F["st"] > 1.3:
 				B._rest(1.0)
-		"em_stance":
-			e.face = lerp_angle(e.face, to.angle(), minf(1.0, dt * 8.0))
+		"em_stance":      # расходятся на свои места
+			if not F.has("spot"):
+				var p := _spot(B, g, e)
+				F["spot"] = p[0]
+				F["lr"] = p[1]
+			var post: Vector2 = (F["spot"] as Vector2) + Vector2(float(F["lr"]) * GAP, 0)
+			B._go(g, e, post, 620.0, dt)
+			if F["st"] > 0.3:      # упёрся по дороге: дошагивает напрямик, чтобы не стоял поодаль и не прыгал рывком
+				e.pos = e.pos.move_toward(post, 620.0 * dt)
+			e.face = PI if float(F["lr"]) > 0.0 else 0.0
 			if F["st"] > STANCE:
+				e.pos = post
 				B._to("em_duel")
 		"em_duel": _duel(B, g, e, dt, to)
 		"em_broken":
@@ -88,7 +98,8 @@ static func _walk(B, g, e, dt: float, to: Vector2) -> void:
 		return
 	var far := to.length()
 	var t: float = F["t"]
-	if two and t >= F.get("duel_at", 0.0) and far < 260.0:
+	var hushed: bool = t < float(F.get("hush", 0.0))      # пока висит его приказ, новой надписи не будет
+	if two and not hushed and t >= F.get("duel_at", 0.0) and far < 260.0:
 		F["duel_at"] = t + DUEL_EVERY
 		_challenge(B, g, e)
 		return
@@ -109,7 +120,12 @@ static func _walk(B, g, e, dt: float, to: Vector2) -> void:
 		1, 3:
 			F["chain"] = ["em_back", "em_cut", "em_back", "em_thrust"] if two else ["em_back", "em_thrust"]
 			_start(B, g, e, "em_cut", to)
-		2: _command(B, g, e)
+		2:
+			if hushed:
+				F["chain"] = ["em_back", "em_thrust"]
+				_start(B, g, e, "em_cut", to)
+			else:
+				_command(B, g, e)
 		4: _leap(B, g, e)
 		0:
 			F["parry"] = false
@@ -221,17 +237,50 @@ static func _challenge(B, g, e) -> void:
 	F["left"] = 8 if g.net.swapped else 0      # на поединок зовёт того, за кем сейчас гонится
 	F["marks"] = []
 	g._sfx("clash", e.pos, -2.0)
-	g._float("К барьеру, вор!", e.pos + Vector2(-70, -130), Color("ffe08a"))
+	var post := _spot(B, g, e)
+	F["spot"] = post[0]
+	F["lr"] = post[1]
+	g._float("Сразимся, вор!", e.pos + Vector2(-70, -130), Color("ffe08a"))
 	if not g.net.swapped:
 		g._say("Бей в миг, когда кольцо на клинке сомкнётся: отобьёшь.", 3.0)
 	B._to("em_stance")
 
 
+static func _free(g, p: Vector2) -> bool:
+	return not g._blocked(p, 16.0) and g._prop_pen(p, 16.0) <= 0.0
+
+
+static func _lane(g, a: Vector2, side: float) -> bool:      # между ними ни стены, ни колонны
+	for k in range(1, 5):      # саму точку вора не проверяем: он там уже стоит, пусть и впритык к стене
+		if not _free(g, a + Vector2(side * GAP * k / 4.0, 0)):
+			return false
+	return true
+
+
+# где встать вору и с какой стороны от него бек: [место вора, +1 справа / -1 слева]. У стены и колонны отводит, где просторнее
+static func _spot(B, g, e) -> Array:
+	var h: Vector2 = g.hero.pos
+	var first := 1.0 if e.pos.x >= h.x else -1.0
+	for r: float in [0.0, 50.0, 100.0, 150.0, 200.0, 260.0]:
+		for k in (1 if r == 0.0 else 12):
+			var a := h + Vector2.from_angle(k * TAU / 12.0) * r
+			if a.y < B.top(g) + 96.0 or r > 0.0 and not _free(g, a):      # выше висит люстра и закрывает бойцов
+				continue
+			for side: float in [first, -first]:
+				if _lane(g, a, side):
+					return [a, side]
+	return [h, first]
+
+
 static func _duel(B, g, e, dt: float, to: Vector2) -> void:
 	var F: Dictionary = B.F
-	e.face = to.angle()
-	if to.length() > 96.0:
-		B._go(g, e, g.hero.pos, 230.0, dt)
+	var side := float(F.get("lr", 1.0))
+	if not _lane(g, g.hero.pos, side) and _lane(g, g.hero.pos, -side):
+		side = -side
+		F["lr"] = side
+	if to.length() <= 260.0 and _lane(g, g.hero.pos, side):
+		B._go(g, e, g.hero.pos + Vector2(side * GAP, 0), 260.0, dt)
+	e.face = 0.0 if g.hero.pos.x > e.pos.x else PI
 	if to.length() > 260.0 and F["st"] > 0.2:      # отбежал: догоняет выпадом
 		F["chain"] = []
 		_start(B, g, e, "em_thrust", to)
@@ -241,7 +290,7 @@ static func _duel(B, g, e, dt: float, to: Vector2) -> void:
 			B._to("em_broken")
 			g.shake = 0.35
 			g._sfx("good", null, -4.0)
-			g._float("Не может быть!", e.pos + Vector2(-70, -130), Color("9fe8c8"))
+			g._float("Не может быть!", e.pos + Vector2(-80, -165), Color("9fe8c8"))
 		else:
 			B._rest(0.8)
 
@@ -253,8 +302,13 @@ static func mine(F: Dictionary) -> bool:      # поединок со мной?
 
 
 # каждый кадр после шага вора (зовёт bosses.gd): нажатие в нужный миг отбивает, пропущенный удар режет
-static func hold(B, g, e, _dt: float) -> void:
+static func hold(B, g, e, dt: float) -> void:
 	var F: Dictionary = B.F
+	if F["step"] in ["em_stance", "em_duel"] and F["over"] == "" and mine(F) and not g.hero.dead and g.hero.roll_t <= 0.0:
+		if F["step"] == "em_stance" and F["st"] > 0.45:      # бек занял место: вор встаёт напротив
+			var post: Vector2 = e.pos + Vector2.from_angle(e.face) * GAP
+			g.hero.pos = g._slide(g.hero.pos, (post - g.hero.pos).limit_length(520.0 * dt), g.HERO_R)
+		g.hero.face = (e.pos - g.hero.pos).angle()
 	var press: bool = g.inp.get("attack", false)
 	var tapped: bool = press and not F.get("pressed", false)
 	F["pressed"] = press
@@ -267,7 +321,7 @@ static func hold(B, g, e, _dt: float) -> void:
 	if beat < 3 and F["st"] >= (beat + HIT) * BEAT - 0.05 and not int(F.get("struck", 0)) & (1 << beat):
 		F["struck"] = int(F.get("struck", 0)) | (1 << beat)
 		g._sfx("sw_heavy", e.pos, 0.0, 0.08)
-		B.Arcs.swing(g, e, "palace", {"kind": "cone", "at": e.pos, "dir": Vector2.from_angle(e.face), "len": 130.0, "half": 0.8})
+		B.Arcs.swing(g, e, "palace", {"kind": "cone", "at": e.pos, "dir": Vector2.from_angle(e.face), "len": 86.0, "half": 0.8})      # дуга не закрывает вора
 	if not mine(F):
 		return
 	var h = g.hero
@@ -420,7 +474,7 @@ static func draw(B, g, e) -> void:
 	e.pos = feet
 	g.Pix.foot = feet
 	if F["step"] == "em_duel" and F["over"] == "":
-		_ring(g, c, F, e, feet + Vector2.from_angle(e.face) * 48.0 + Vector2(0, -44))      # где скрестятся клинки
+		_ring(g, c, F, e, feet + Vector2.from_angle(e.face) * GAP * 0.5 + Vector2(0, -44))      # где скрестятся клинки
 	if F["step"] == "em_broken":
 		for k in 3:
 			var v := Vector2.from_angle(g.time * 5.0 + k * TAU / 3.0)
@@ -460,6 +514,6 @@ static func _ring(g, c: CanvasItem, F: Dictionary, e, at: Vector2) -> void:
 		col = Color(0.7, 0.3, 0.3, 0.7)
 	c.draw_arc(at, 15.0, 0.0, TAU, 24, Color(0.08, 0.06, 0.1, 0.8), 7.0)
 	c.draw_arc(at, 15.0, 0.0, TAU, 24, Color(col, 0.9), 3.0)
-	var r := lerpf(78.0, 15.0, u)
+	var r := lerpf(58.0, 15.0, u)
 	c.draw_arc(at, r, 0.0, TAU, 40, Color(0.08, 0.06, 0.1, col.a * 0.7), 8.0)
 	c.draw_arc(at, r, 0.0, TAU, 40, col, 4.0 if not now else 6.0)

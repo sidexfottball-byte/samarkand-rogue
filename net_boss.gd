@@ -552,10 +552,10 @@ func _echo(g, step: String) -> void:
 			g._float("Шах!", e.pos + Vector2(-24, -130), Color("ffe08a"))
 		"em_stance":
 			g._sfx("clash", e.pos, -2.0)
-			g._float("К барьеру, вор!", e.pos + Vector2(-70, -130), Color("ffe08a"))
+			g._float("Сразимся, вор!", e.pos + Vector2(-70, -130), Color("ffe08a"))
 		"em_broken":
 			g._sfx("good", null, -4.0)
-			g._float("Не может быть!", e.pos + Vector2(-70, -130), Color("9fe8c8"))
+			g._float("Не может быть!", e.pos + Vector2(-80, -165), Color("9fe8c8"))
 		"ow_fall":
 			g._sfx("good", null, 0.0)
 			g._float("Небо рухнуло!", e.pos + Vector2(-70, -150), Color("9fe8c8"))
