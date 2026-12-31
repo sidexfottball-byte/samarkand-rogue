@@ -203,7 +203,7 @@ static func draw_high(_g, c: CanvasItem) -> void:
 		var side: Vector2 = (q["dir"] as Vector2) * Vector2(1.0, 0.7)
 		for n in 9:
 			var dir := side.rotated((float(n) - 4.0) * 0.16)
-			var at: Vector2 = q["at"] + Vector2(0, -40) + dir * (12.0 + (20.0 + (n * 7) % 5 * 5.0) * sqrt(k)) + Vector2(0, 22.0 * k * k)
+			var at: Vector2 = q["at"] + Vector2(0, -40) + dir * (20.0 + (20.0 + (n * 7) % 5 * 5.0) * sqrt(k)) + Vector2(0, 22.0 * k * k)
 			var s := 6.0 - 3.0 * k if n % 3 == 0 else 4.0
 			c.draw_rect(Rect2(at.round(), Vector2(s, s)).grow(1.5), Color(0.16, 0.3, 0.42, 0.55 * (1.0 - k)))
 			c.draw_rect(Rect2(at.round(), Vector2(s, s)), Color(0.86, 0.95, 1.0, 0.85 * (1.0 - k)))
