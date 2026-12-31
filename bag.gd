@@ -518,7 +518,7 @@ func _box(g, dt: float, click: bool, freed: bool, lmb: bool, rclick: bool, tab: 
 # окно верстака: E, Tab и Esc закрывают, материал остаётся целым
 func _craft(g, dt: float, click: bool, freed: bool, lmb: bool, rclick: bool, tab: bool) -> bool:
 	var shut: bool = tab or g.inp.get("interact", false) and Bench.t > 0.15 or g.mode == "play" and g.hero.dead
-	if Bench.Own.typing and not (g.mode == "play" and g.hero.dead):
+	if Bench.Own.deaf() and not (g.mode == "play" and g.hero.dead):
 		shut = false      # буквы имени окно не закрывают
 	if not shut:
 		var mouse: Vector2 = g.get_viewport().get_mouse_position()

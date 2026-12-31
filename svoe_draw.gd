@@ -260,10 +260,12 @@ static func draw(page, bag, g, c: CanvasItem, mouse: Vector2) -> void:
 		_tile(bag, c, r, "", wide == i + 1, r.has_point(mouse), false)
 		var k := 5.0 + i * 5.0
 		c.draw_rect(Rect2(r.get_center() - Vector2(k, k) * 0.5, Vector2(k, k)), ink)
-	# примерка: в руке, замах и влево
+	# примерка крупнее, чем в игре: в руке и на замахе
 	bag._inv_bevel(c, VIEW, 6, bag.INSET, bag.STROKE)
 	bag._inv_label(c, VIEW.position + Vector2(0, 20), "В руке", 14, bag.MUTED, VIEW.size.x, HORIZONTAL_ALIGNMENT_CENTER)
-	var foot := VIEW.position + Vector2(74, 150)
+	const BIG := 1.5
+	c.draw_set_transform(VIEW.position, 0.0, Vector2(BIG, BIG))
+	var foot := Vector2(38, 138)
 	Pix.shadow(c, foot, 24.0, 0.7)
 	var style: String = g._hero_style()
 	g._spr_rig_on(c, style, 0.0, "idle", 0, foot)
@@ -272,8 +274,8 @@ static func draw(page, bag, g, c: CanvasItem, mouse: Vector2) -> void:
 		var palm: Vector2 = g._hand(style, "idle", 0, 0.0, foot)
 		S.turned_im(c, _show, id, base, palm, 0.12)
 		Pix.fist(c, palm, Color("e6a16c"))
-		S.turned_im(c, _show, id, base, VIEW.position + Vector2(158, 108), -1.25)
-		S.turned_im(c, _show, id, base, VIEW.position + Vector2(140, 192), PI - 0.25)
+		S.turned_im(c, _show, id, base, Vector2(100, 82), -1.25)
+	c.draw_set_transform(Vector2.ZERO)
 	var b2 = page.B()
 	var line: String = b2.note if b2.note_t > 0.0 else (tip if tip != "" else "ЛКМ рисует, ПКМ стирает. Удар от рисунка не меняется.")
 	bag._inv_label(c, Vector2(490, 628), line, 15, bag.GLAZE, 455.0)

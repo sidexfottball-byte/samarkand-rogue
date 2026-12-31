@@ -147,8 +147,15 @@ static func key(g, e: InputEventKey) -> bool:
 	return true
 
 
+# Enter, Esc и Tab закрывают поле имени, а не окно: эти же клавиши окно прочтёт в том же кадре
+static var _deaf := -9
+static func deaf() -> bool:
+	return typing or Engine.get_process_frames() - _deaf <= 1
+
+
 static func _named(g) -> void:
 	typing = false
+	_deaf = Engine.get_process_frames()
 	title = Card.name_of(title)
 	if redo < 0:
 		card(g)
@@ -156,11 +163,13 @@ static func _named(g) -> void:
 
 # Esc: сперва закрывает поле имени, потом холст, потом окно
 static func esc(g) -> bool:
-	if not on or not typing and not Draw.on:
+	if on and deaf():
+		if typing:
+			_named(g)
+		return true
+	if not on or not Draw.on:
 		return false
-	if typing:
-		_named(g)
-	elif redo >= 0:
+	if redo >= 0:
 		shut()
 	else:
 		Draw.on = false

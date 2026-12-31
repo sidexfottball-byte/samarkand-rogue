@@ -28,7 +28,7 @@ func tick(_g, dt: float) -> void:
 		net.say(p)
 
 
-func on_card(_g, l) -> bool:
+func on_card(g, l) -> bool:
 	var how: int = l.u8()
 	var key: String = l.text(10)
 	if how > 1 or not Card.is_key(key):
@@ -57,4 +57,9 @@ func on_card(_g, l) -> bool:
 		return false
 	if not Card.lost.has(key):
 		return true            # не просили: не берём, но и не ссоримся, письмо могло прийти дважды
-	return Card.add(got, key)
+	if not Card.add(got, key):
+		return false
+	for q in g.props:      # вещь на земле уже подписана прежним именем
+		if q.get("bag_kind", "") == "weapon" and g.Svoe.card(q["bag_item"]) == key:
+			q["label"] = g.Svoe.name_of(g, q["wid"], q["bag_item"])
+	return true
