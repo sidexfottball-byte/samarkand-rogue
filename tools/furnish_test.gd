@@ -131,13 +131,13 @@ static func run(g) -> String:
 	ok.call("открыл E", W.done("bed") and g.bank == 4800, g.bank)
 	ok.call("всё ещё не копал", U.untouched())
 	# порядок любой: сокровищница раньше гостиной, а сад только через спальню
-	ok.call("видно лазы", W.doors(g).map(func(q): return q["id"]) == ["guest", "vault", "garden", "bath", "machine"], W.doors(g).map(func(q): return q["id"]))
+	ok.call("видно лазы", W.doors(g).map(func(q): return q["id"]) == ["guest", "vault", "garden", "bath", "machine", "trophies"], W.doors(g).map(func(q): return q["id"]))
 	ok.call("открыл вперёд очереди", W.open(g, "vault") and W.done("vault") and not W.done("guest"))
 	g.bank = 9000
 	for r in W.LIST:
 		if not W.done(r["id"]):
 			ok.call("очередь " + r["id"], W.next()["id"] == r["id"] and not W.door(g).is_empty() and W.open(g))
-	ok.call("все десять", W.next().is_empty() and W.door(g).is_empty() and W.things().size() == 8, W.things().size())
+	ok.call("все десять", W.next().is_empty() and W.door(g).is_empty() and W.things().size() == 9, W.things().size())
 	for r in W.LIST:
 		for q in r["in"]:
 			ok.call("стоит %s %s" % [r["id"], q[0]], lot["blocks"].get(U.key(Vector2i(q[1], q[2])), [""])[0] == q[0], lot["blocks"].get(U.key(Vector2i(q[1], q[2]))))

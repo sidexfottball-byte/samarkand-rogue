@@ -64,6 +64,7 @@ func enter() -> void:
 	cook = {}
 	load("res://smelt.gd").job = {}
 	crawl = CRAWL
+	Burrow.Nest.enter()
 	leaving = -1.0
 	view = _look()
 
@@ -145,6 +146,7 @@ func objects(g) -> Array:
 			out.append(beast(g, i, PETS_AT[i] + stroll(g, i, 14.0)))
 	out.append_array(g.Stead.objects(g, Burrow.lot))
 	out.append_array(Burrow.Rooms.doors(g))
+	out.append_array(Burrow.Nest.prizes(g))
 	out.append_array(Burrow.Gears.Rails.objects(g))
 	if g.net.den.on(g):
 		g.net.den.objects(g, out)
@@ -569,7 +571,7 @@ func draw(g, c) -> void:
 	Burrow.draw_ground(g, c)
 	Art.pipe(c, MOUTH, g.time)
 	for t: Vector2 in torches:
-		if absf(t.x - MOUTH.x) > 70.0 and not Burrow.open(Burrow.at(t + Vector2(0, 30))) and not Burrow.open(Burrow.at(t)):
+		if (absf(t.x - MOUTH.x) > 70.0 and not (t.x > MOUTH.x and Burrow.Rooms.near().any(func(r): return r["id"] == "trophies"))) and not Burrow.open(Burrow.at(t + Vector2(0, 30))) and not Burrow.open(Burrow.at(t)):
 			Pix.spr(c, "flame", t + Vector2(0, 9), 3, int(g.time * 11.0 + t.x) % 8)
 	var list := objects(g)
 	var near := nearest(list) if g.Stage.on.is_empty() and crawl <= 0.0 and not g.Cosy.on() and not g.Tub.on() and leaving < 0.0 and not g.Yard.building and not g.Stead.busy(g) and g.Talk.on == null else {}
@@ -750,6 +752,8 @@ func _draw_prompt(g, c, o: Dictionary) -> void:
 		top = _under(g, o)
 	# подсказка не закрывает вору лицо: если легла на голову, поднимается выше неё
 	var me: Vector2 = g.hero.pos if g.mode == "play" else pos
+	if o["kind"] == "prize":      # трофей разглядывают: слова под ногами
+		top = me.y + 14.0
 	if o["kind"] != "animal" and Rect2(x, top, width, height).intersects(Rect2(me + Vector2(-20, -72), Vector2(40, 56))):
 		top = maxf(off.y + 4.0, me.y - 78.0 - height)
 	c.draw_rect(Rect2(x, top, width, height), Color(0.04, 0.03, 0.08, 0.9))
@@ -775,6 +779,7 @@ func _draw_object(g, c, o: Dictionary) -> void:
 		"lessons":
 			Pix.shadow(c, p, 22.0, 0.4)
 			Pix.spr(c, "straw", p + Vector2(0, 4), 3)
+		"prize": Burrow.Nest.draw_prize(g, c, o)
 		"trunk":
 			Art.trunk(c, g, p, pos.distance_to(p) < 66.0)
 		"animal":

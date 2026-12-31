@@ -316,7 +316,7 @@ static func _rooms() -> void:
 	_step(24)
 	_ok("дошёл до машинного зала", U.at(g.den.pos).x >= 23, U.at(g.den.pos))
 	_clean()
-	for id in ["bed", "guest", "vault", "garden", "music", "store", "plant", "boiler"]:
+	for id in ["bed", "guest", "vault", "garden", "music", "store", "plant", "boiler", "trophies"]:
 		_ok("открыть " + id, W.open(g, id))
 	for r in W.LIST:
 		for q in r["in"]:
@@ -342,7 +342,7 @@ static func _rooms() -> void:
 	_ok("отъехала", G.rect("bed") == Rect2i(was.position - Vector2i(1, 0), was.size + Vector2i(1, 0)) and U.open(Vector2i(-9, 10)) and g.bank == coins - 12, [G.rect("bed"), coins - g.bank])
 	_ok("пол тот же", U.lot["floors"]["-9,10"] == U.lot["floors"]["-8,10"])
 	_ok("вверх: картина едет со стеной", G.widen(g, "bed", Vector2i.UP) and U.lot["blocks"].get("-8,7", [""])[0] == "mask" and not U.lot["blocks"].has("-8,8"), U.lot["blocks"].get("-8,8"))
-	_ok("арка на месте", W.things().size() == 8, W.things().size())
+	_ok("арка на месте", W.things().size() == 9, W.things().size())
 	_ok("в чужую комнату нельзя", G.tight(g, "kitchen", Vector2i.RIGHT).begins_with("За стеной") and not G.widen(g, "kitchen", Vector2i.RIGHT))
 	_ok("туннель держит", G.tight(g, "hall", Vector2i.UP) == "Туннель обвалится")
 	for i in 30:

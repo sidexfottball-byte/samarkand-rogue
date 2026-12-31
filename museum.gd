@@ -50,6 +50,11 @@ func restore(d) -> void:
 				state[it[0]] = v
 
 
+# в улучшенной комнате трофеев гости щедрее
+static func fee(g) -> int:
+	return GUESTS + 2 * g.Yard.Burrow.Grow.plus("trophies")
+
+
 func shown() -> int:
 	return state.values().count(SHOWN)
 
@@ -98,7 +103,7 @@ func morning(g) -> void:
 	if days <= 0:
 		return
 	paid_day = g.day_n
-	var sum := mini(n * GUESTS * days, maxi(0, g._bank_cap() - g.bank))
+	var sum := mini(n * fee(g) * days, maxi(0, g._bank_cap() - g.bank))
 	if sum > 0:
 		g.bank += sum
 		g._lair_say("Гости смотрели твою коллекцию и оставили %d." % sum)
@@ -118,14 +123,14 @@ func item(g, it: Array, spot: Vector2) -> Dictionary:
 		o["act"] = func(): return true
 	elif st == WAITS:
 		o["verb"] = "выставить: " + String(it[1])
-		o["info"] = "гости будут платить %d каждое утро" % GUESTS
+		o["info"] = "гости будут платить %d каждое утро" % fee(g)
 		o["act"] = func(): return _show(g, id)
 		o["done"] = "Коллекция: %d из %d" % [shown() + 1, ITEMS.size()]
 		o["alt"] = "в лавку за %d" % price(g, id) if not g.Yard.Market.shop(g).is_empty() else ""
 		o["alt_act"] = func(): return _sell(g, id)
 	else:
 		o["verb"] = "снять с полки: " + String(it[1])
-		o["info"] = "в коллекции %d из %d, гости платят %d в день" % [shown(), ITEMS.size(), shown() * GUESTS]
+		o["info"] = "в коллекции %d из %d, гости платят %d в день" % [shown(), ITEMS.size(), shown() * fee(g)]
 		o["act"] = func():
 			state[id] = WAITS
 			g._save()

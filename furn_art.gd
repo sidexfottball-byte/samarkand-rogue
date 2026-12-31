@@ -1033,12 +1033,26 @@ static func boards_side(c: CanvasItem, r: Rect2) -> void:
 	c.draw_rect(r.grow(6.0), Color("3d2219"))
 	c.draw_rect(r.grow(3.0), BRICK[0])
 	c.draw_rect(r, Color("120a0c"))
-	for k in 4:
+	for k in int(r.size.y / 22.0):
 		var y := r.position.y + 10.0 + k * 22.0
 		var tilt: float = [2.0, -2.0, 1.0, -1.0][k]
 		c.draw_line(Vector2(r.position.x - 4, y - tilt), Vector2(r.end.x + 4, y + tilt), Color("3a2116"), 13.0)
 		c.draw_line(Vector2(r.position.x - 4, y - tilt), Vector2(r.end.x + 4, y + tilt), F.WOOD, 9.0)
 		for x in [r.position.x + 1.0, r.end.x - 4.0]:
+			c.draw_rect(Rect2(x, y - 2, 3, 3), Color("c4d0dc"))
+
+
+# заколоченный проём в северной стене
+static func boards_up(c: CanvasItem, r: Rect2) -> void:
+	c.draw_rect(r.grow(6.0), Color("3d2219"))
+	c.draw_rect(r.grow(3.0), BRICK[0])
+	c.draw_rect(r, Color("120a0c"))
+	for k in 4:
+		var y := r.position.y + 12.0 + k * 22.0
+		var tilt: float = [2.0, -3.0, 2.0, -1.0][k]
+		c.draw_line(Vector2(r.position.x - 3, y - tilt), Vector2(r.end.x + 3, y + tilt), Color("3a2116"), 14.0)
+		c.draw_line(Vector2(r.position.x - 3, y - tilt), Vector2(r.end.x + 3, y + tilt), F.WOOD, 10.0)
+		for x in [r.position.x + 5.0, r.end.x - 8.0]:
 			c.draw_rect(Rect2(x, y - 2, 3, 3), Color("c4d0dc"))
 
 

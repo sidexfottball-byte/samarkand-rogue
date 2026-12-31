@@ -8,6 +8,7 @@ const Furnish := preload("res://furnish.gd")
 const Rooms := preload("res://rooms.gd")
 const Grow := preload("res://grow.gd")        # раздвинуть и улучшить комнату
 const Gears := preload("res://gears.gd")      # механизмы
+const Nest := preload("res://nest.gd")        # логово растёт по сюжету
 const TS := 48.0
 const ORG := Vector2i(1, 2)                   # где на карте логова клетка 0,0
 const ROOM := Rect2i(0, 0, 11, 7)             # комната, с которой всё началось
@@ -60,13 +61,19 @@ static func fresh() -> void:
 	news = 0
 	cracks = {}
 	chips = []
+	Nest.fresh()
 	Gears.fresh()
 	rebuild()
 
 
+# чьи трофеи стоят: другу в гостях видны твои, а не его
+static func g_won() -> Array:
+	return load("res://bosses.gd").beaten.keys()
+
+
 static func data() -> Dictionary:
 	load("res://annex.gd").flush()
-	return {"dug": lot["dug"].keys(), "blocks": lot["blocks"], "floors": lot["floors"], "boxes": lot.get("boxes", {}), "spots": lot.get("spots", {}), "off": lot.get("off", {}).keys(), "rooms": lot.get("rooms", []), "ready": ready, "halls": halls, "bench": bench, "mach": Gears.data()}.merged(Grow.data())
+	return {"dug": lot["dug"].keys(), "blocks": lot["blocks"], "floors": lot["floors"], "boxes": lot.get("boxes", {}), "spots": lot.get("spots", {}), "off": lot.get("off", {}).keys(), "rooms": lot.get("rooms", []), "ready": ready, "halls": halls, "bench": bench, "nest": Nest.done, "won": g_won(), "mach": Gears.data()}.merged(Grow.data())
 
 
 # из сохранения или из письма друга: битое отбрасываем
@@ -77,6 +84,7 @@ static func restore(d) -> void:
 	ready = d.get("ready", false) is bool and d.get("ready", false)
 	halls = d.get("halls", false) is bool and d.get("halls", false)
 	bench = not ready or d.get("bench", false) is bool and d.get("bench", false)
+	Nest.restore(d, ready)
 	if d.get("dug") is Array:
 		for k in d["dug"]:
 			var c := cell(str(k))
@@ -121,14 +129,22 @@ static func take_home(lots: Array, crates: Dictionary) -> void:
 static func furnish(g) -> void:
 	if g.foreign:
 		return
+	if not ready and Nest.grows(g) and lot["blocks"].is_empty() and lot["dug"].is_empty() and g.runs <= 3 and g.Bosses.beaten.is_empty() and news == 0:
+		halls = true
+		ready = true
+		Nest.start(g)
+		rebuild()
+		return
 	var first := not ready
+	if first:
+		Nest.done = Nest.all()
 	if not bench:
 		bench = true
 		if halls and not _place(g, "workbench", Vector2i(15, 3)):
 			g.Yard.crates["workbench"] = int(g.Yard.crates.get("workbench", 0)) + 1
 		rebuild()
 	# без верстака ничего не сделать: разобрал его в старой игре — вернулся
-	if ready and g.Yard.stock(g, "workbench") <= 0 and not lot["blocks"].values().any(func(b): return b[0] == "workbench"):
+	if ready and Nest.has("bench") and g.Yard.stock(g, "workbench") <= 0 and not lot["blocks"].values().any(func(b): return b[0] == "workbench"):
 		g.Yard.crates["workbench"] = 1
 	if not halls:
 		_halls(g)
@@ -267,9 +283,12 @@ static func rebuild() -> void:
 		if not wide.is_empty():
 			carpets.append([id, Furnish.spread(cell(k), wide), cell(k)])
 	things.append_array(Rooms.things())
-	for r in Rooms.near() if halls else []:      # у заколоченного лаза чуть светлее: его видно издалека
+	for r in Rooms.near() if ready else []:      # у заколоченного лаза чуть светлее: его видно издалека
 		var way: Vector2 = Rooms.mouth(r)
 		lamps.append(Vector4(way.x, way.y - 4.0, 190.0, 0.7))
+	if Nest.has("trophies"):      # трофеи подсвечены
+		for p in Nest.PRIZES:
+			lamps.append(Vector4(foot(p["at"]).x, foot(p["at"]).y - 50.0, 200.0, 0.7))
 	lamps.append_array(Grow.lamps())
 	faces = []
 	rims = []
@@ -379,6 +398,7 @@ static func _spray(p: Vector2, n: int) -> void:
 
 
 static func tick(g, dt: float) -> void:
+	Nest.tick(g, dt)
 	swing = maxf(0.0, swing - dt)
 	Gears.tick(g, dt)
 	for p in chips:

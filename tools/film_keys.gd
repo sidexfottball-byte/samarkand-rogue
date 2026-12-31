@@ -396,6 +396,19 @@ func _step(line: String) -> void:
 			g.air.forced = g.air.KEYS.find(w[1])
 			if w.size() > 2: g.clock = float(w[2])
 			g.air.cool = 0.0
+		"nest":      # nest [босс,босс] — новая игра: пустое логово, эти боссы побиты
+			g.Yard.Burrow.fresh()
+			g.runs = 0
+			g.Bosses.beaten = {}
+			g.Yard.Burrow.furnish(g)
+			for id in (w[1].split(",") if w.size() > 1 else []): g.Bosses.beaten[id] = "force"
+			g._enter_lair()
+		"grown":     # grown этап,этап — уже выросло
+			for id in w[1].split(","): g.Yard.Burrow.Nest.open(g, id)
+			g.lair_msg_t = 0.0
+		"beat":      # beat босс — побит, вернулся домой
+			g.Bosses.beaten[w[1]] = "force"
+			g._enter_lair()
 		"bolt": g.Skies.strike(g)       # молния (skies.gd)
 		"burn": g.Skies.burn = float(w[1])      # burn 0..100 — как припекло
 		"story":     # story сцена,сцена — что вор уже видел

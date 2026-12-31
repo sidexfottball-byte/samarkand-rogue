@@ -24,6 +24,7 @@ const GOOD := {
 	"bath": ["чистота держится на 2 дня дольше", "чистота держится на 4 дня дольше"],
 	"machine": ["на верстаке выходит на отмычку больше", "на две отмычки больше"],
 	"plant": ["точить и чинить можно без железа", "и с каждой плавки на слиток больше"],
+	"trophies": ["гости платят за каждую редкость на 2 монеты больше", "гости платят на 4 монеты больше"],
 	"boiler": ["на верстаке выходит на 2 кирпича больше", "на 4 кирпича больше"],
 }
 static var _tex := {}
@@ -78,7 +79,7 @@ static func ids() -> Array:
 	var u = U()
 	var out := ["hall"]
 	if u.halls:
-		out.append_array(["kitchen", "workshop"])
+		out.append_array(["kitchen", "workshop"].filter(func(id): return u.Nest.has(id)))
 	for r in u.Rooms.LIST:
 		if u.Rooms.done(r["id"]):
 			out.append(r["id"])

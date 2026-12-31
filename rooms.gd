@@ -26,6 +26,9 @@ const LIST := [
 		"in": [["workbench", 23, 10], ["shelf_tools", 24, 9], ["shelf_tools", 31, 9], ["wall_lamp", 25, 9], ["wall_lamp", 30, 9], ["lantern", 23, 16], ["lantern", 32, 16], ["chest_iron", 32, 10]]},
 	{"id": "boiler", "name": "котельная", "cost": 1000, "way": Rect2i(27, 17, 2, 3), "room": Rect2i(23, 20, 10, 6), "floor": "tiles",
 		"in": [["brazier", 23, 20], ["brazier", 32, 20], ["shelf_tools", 25, 19], ["wall_lamp", 24, 19], ["wall_lamp", 31, 19], ["hum", 23, 25], ["hum", 24, 25], ["lantern", 32, 25]]},
+	# комната трофеев за северной стеной: сама открывается после Обсерватории (nest.gd)
+	{"id": "trophies", "name": "комната трофеев", "cost": 500, "side": "up", "way": Rect2i(9, -3, 2, 3), "room": Rect2i(9, -8, 10, 5), "floor": "planks",
+		"in": [["rug_medal", 14, -5], ["trophy", 9, -8], ["trophy", 18, -8], ["lantern", 11, -4], ["lantern", 18, -4]]},
 ]
 const SIDES := [Vector2i(-1, 3), Vector2i(11, 3)]      # боковые проходы на кухню и в мастерскую
 
@@ -75,6 +78,7 @@ static func _before(r: Dictionary) -> Array:
 	match r.get("side", ""):
 		"left": return [Vector2i(w.end.x, w.position.y), Vector2i(w.end.x, w.position.y + 1)]
 		"right": return [w.position + Vector2i.LEFT, w.position + Vector2i(-1, 1)]
+		"up": return [Vector2i(w.position.x, w.end.y), Vector2i(w.position.x + 1, w.end.y)]
 	return [w.position + Vector2i.UP, w.position + Vector2i(1, -1)]
 
 
@@ -93,6 +97,8 @@ static func mouth(r: Dictionary) -> Vector2:
 			while x < w.end.x - 1 and u.open(Vector2i(x, w.position.y)):
 				x += 1
 			return u.box(Vector2i(x, w.position.y)).position + Vector2(4, 48)
+	if r.get("side", "") == "up":
+		return u.box(Vector2i(w.position.x, w.end.y)).position + Vector2(48, 8)
 	var y := w.position.y
 	while y < w.end.y - 1 and u.open(Vector2i(w.position.x, y)):
 		y += 1
@@ -102,7 +108,7 @@ static func mouth(r: Dictionary) -> Vector2:
 static func doors(g) -> Array:
 	if g.foreign or not g.net.yard.mine(g, U().lot):
 		return []
-	return near().map(func(r):
+	return U().Nest.doors(g) + near().map(func(r):
 		return {"kind": "room", "id": r["id"], "side": r.get("side", ""), "pos": mouth(r), "r": 66.0, "verb": "открыть: " + String(r["name"]), "price": int(r["cost"]),
 			"act": func(): return open(g, r["id"]), "done": U().Grow._cap(r["name"]), "keep": true})
 
@@ -120,6 +126,18 @@ static func open(g, id := "") -> bool:
 	if r.is_empty() or g.bank < int(r["cost"]):
 		return false
 	g.bank -= int(r["cost"])
+	_dig(g, r)
+	return true
+
+
+# даром: комнату принёс сюжет
+static func give(g, id: String) -> void:
+	for q in LIST:
+		if q["id"] == id and not done(id):
+			_dig(g, q)
+
+
+static func _dig(g, r: Dictionary) -> void:
 	var u = U()
 	var lot: Dictionary = u.lot
 	if not lot.has("rooms"):
@@ -140,7 +158,6 @@ static func open(g, id := "") -> bool:
 	g._sfx("crash", null, -2.0)
 	u._spray(u.box(r["way"].position).position + Vector2(48, 20), 26)
 	g._save()
-	return true
 
 
 # ---------- рисование ----------
@@ -151,16 +168,18 @@ static func draw_ground(g, c: CanvasItem) -> void:
 		if u.open(q) and not u.open(q + Vector2i.UP) and not u.open(q + Vector2i.UP * 2):
 			Art.jamb(c, Rect2(u.box(q + Vector2i.UP * 2).position, Vector2(48, 96)))
 	for r in LIST:
-		if r.has("side") and done(r["id"]):      # над боковым проходом та же кирпичная арка, что у кухни
+		if r.get("side", "") in ["left", "right"] and done(r["id"]):      # над боковым проходом та же кирпичная арка, что у кухни
 			var x: int = r["way"].end.x - 1 if r["side"] == "left" else r["way"].position.x
 			var q := Vector2i(x, r["way"].position.y)
 			if not u.open(q + Vector2i.UP) and not u.open(q + Vector2i.UP * 2):
 				Art.jamb(c, Rect2(u.box(q + Vector2i.UP * 2).position, Vector2(48, 96)))
 	for d in doors(g):
-		if d["side"] == "":
+		if d["side"] == "up":
+			Art.boards_up(c, Rect2(d["pos"] + Vector2(-42, -98), Vector2(84, 90)))
+		elif d["side"] == "":
 			Art.boards(c, Rect2(d["pos"] + Vector2(-42, 2), Vector2(84, 38)))
 		else:
-			Art.boards_side(c, Rect2(d["pos"] + Vector2(-2 if d["side"] == "right" else -28, -44), Vector2(30, 88)))
+			Art.boards_side(c, Rect2(d["pos"] + Vector2(-2 if d["side"] == "right" else -28, -44), Vector2(30, 44 if d.get("short", false) else 88)))
 
 
 # арки стоят в общей очереди с людьми и вещами: вор проходит под сводом, а не поверх него
@@ -169,7 +188,7 @@ static func things() -> Array:
 	var out := []
 	for r in LIST:
 		var way: Rect2i = r["way"]
-		if not done(r["id"]) or r.has("side"):
+		if not done(r["id"]) or r.get("side", "") in ["left", "right"]:
 			continue
 		for y in range(way.end.y - 1, way.position.y - 1, -1):      # комнаты раздвинули: арка там, где ещё есть стена
 			if not u.open(Vector2i(way.position.x - 1, y)) and not u.open(Vector2i(way.position.x + 2, y)):
