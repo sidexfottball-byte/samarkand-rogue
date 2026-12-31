@@ -187,12 +187,14 @@ static func run(game) -> String:
 		var u = umid[0]
 		var stat: int = g.stat["kills"]
 		for silent in [false, true]:
+			g.hero.hp = 6      # побитого Умида видели люди: вора не должны свалить посреди проверки
+			g.hero.inv_t = 99.0
 			if silent:
 				g._kill_enemy(u, true)
 			else:
 				g._hurt_enemy(u, 99, Vector2.RIGHT, 0.0)
 			City._say("Умид упал", u.dead and u.job.has("faint") and g.stat["kills"] == stat, [u.dead, u.job.has("faint")])
-			City._say("Умид встал", _until(func(): return not u.dead, g.FAINT + 3.0) and u.hp > 0 and not u.job.has("faint") and u.state == "flee", [u.dead, u.hp, u.state])
+			City._say("Умид встал", _until(func(): return not u.dead, g.FAINT + 3.0) and u.hp > 0 and not u.job.has("faint") and u.state == "flee", [u.dead, u.hp, u.state, u.job.get("faint"), u in g.enemies, u.gone, silent, g.mode, g.inspect != null, g.Talk.on != null, g.hero.dead, g.jail != null, g.wanted, g.Stage.on.get("id", ""), g.pause.open, g.scene != null])
 		g.Witness.know.clear()
 		g.Witness.runs.clear()
 		g.Witness.cries.clear()

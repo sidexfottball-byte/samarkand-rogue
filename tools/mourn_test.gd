@@ -58,6 +58,9 @@ static func _kill(p: Dictionary, lone := true) -> void:
 		g.enemies = g.enemies.filter(func(e): return not e.gone)
 	g.hero.pos = m.pos + Vector2(-40, 0)
 	g.hero.face = 0.0
+	g.hero.crowd = false      # затерялся в толпе прошлым кадром: толпу убрали, и он снова на виду
+	g.hero.cover_t = 0.0
+	g.hero.hide = null
 	for k in 3:
 		g._hurt_civ(m, 1, Vector2.RIGHT, 0.2)
 	_ok("dead", m.dead)
@@ -161,7 +164,7 @@ static func _mask() -> void:
 			e.gone = true
 	g.enemies = g.enemies.filter(func(e): return not e.gone)
 	_kill(p, false)
-	_ok("saw", M.eyes.size() == 1)
+	_ok("saw", M.eyes.size() == 1, [M.eyes.size(), eye.pos - p["m"].pos, eye.face, eye.state, eye.dead, eye.stun, g._los(eye.pos, g.hero.pos), g.hero.pos - p["m"].pos, g._hero_hidden(), g._sight(eye), g.Mask.on, g.clock])
 	g._kill_enemy(eye, true)
 	City._tick(3)
 	_ok("silent", M.eyes.is_empty() and not M.st["Ткач Шерзод"]["seen"])
