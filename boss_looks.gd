@@ -78,7 +78,7 @@ static func pose(g, F: Dictionary, e) -> Array:
 
 # откуда у совы идёт луч: голова вынесена вперёд, картинка знает только восемь сторон
 static func eyes(e, a: float) -> Vector2:
-	var d := Vector2.from_angle(roundf(a / (PI / 4.0)) * PI / 4.0)
+	var d := Vector2.from_angle(roundf(preload("res://owl_fight.gd").turned(Vector2.from_angle(a)).angle() / (PI / 4.0)) * PI / 4.0)
 	return e.pos + Vector2(d.x * 82.0, d.y * 26.0 - 56.0)
 
 
@@ -201,6 +201,8 @@ static func draw(g, F: Dictionary, e) -> bool:
 	var look := Vector2.from_angle(e.face)
 	if F["over"] != "":      # лежит мордой к нам, а не спиной
 		look = Vector2(0.7 if look.x >= 0.0 else -0.7, 0.7)
+	if kind == "owl":
+		look = preload("res://owl_fight.gd").turned(look)
 	var side := absf(look.x)
 	var up: float = Captive.lift(F) if kind == "captive" else preload("res://hound_fight.gd").lift(F) if kind == "hound" else preload("res://owl_fight.gd").lift(F) if kind == "owl" else 0.0
 	var small := 1.0 - up / 420.0

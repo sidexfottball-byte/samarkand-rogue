@@ -269,8 +269,18 @@ static func lights(g, out: Array) -> void:
 		at0 -= g.cam_view
 		out.append([Vector4(at0.x, at0.y, r, 0.7), Color(0.6, 0.8, 1.0, 0.0) if m.get("star", false) else Color(1.0, 0.5, 0.35, 0.0)])
 	var e = F["e"]
+	if F["key"] == "observatory" and F["step"] in ["ow_sky", "ow_burn"] and F["over"] == "":      # звёзды созвездия светят сами
+		for k in Owl.NODES:
+			if not Owl.broken(F, k):
+				var p: Vector2 = Owl.node(g.Bosses, g, k) - g.cam_view
+				out.append([Vector4(p.x, p.y, 150.0, 0.95), Color(1.0, 0.85, 0.5, 0.0)])
+		var pts: PackedVector2Array = Owl.figure(g.Bosses, g)
+		for i in pts.size():      # и линии между ними, иначе в темноте их не видно
+			for u: float in [0.33, 0.67]:
+				var q: Vector2 = pts[i].lerp(pts[(i + 1) % pts.size()], u) - g.cam_view
+				out.append([Vector4(q.x, q.y, 105.0, 0.8), Color(0.55, 0.72, 1.0, 0.0)])
 	if F["dark"] > 0.0 and F["over"] == "":
-		var wide: float = 270.0 if F.get("beast", false) else 250.0 if F["key"] == "registan" else 170.0
+		var wide: float = 270.0 if F.get("beast", false) else 250.0 if F["key"] == "registan" else 230.0 if F["key"] == "observatory" else 170.0
 		out.append([Vector4(e.pos.x - g.cam_view.x, e.pos.y - g.cam_view.y - 30.0 - Captive.lift(F) * 0.6, wide, 1.0 if F.get("beast", false) or F["key"] == "registan" else 0.8), Color(1.0, 0.42, 0.34, 0.0) if F.get("beast", false) else Color(1.0, 0.7, 0.35, 0.0) if F["key"] == "registan" else Color(0.6, 0.4, 1.0, 0.0)])
 
 

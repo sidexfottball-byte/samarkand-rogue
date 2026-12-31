@@ -95,6 +95,8 @@ func host() -> void:
 		await _run(5.0, look)
 		if key == "registan":      # сорвавшийся зверь хватает друга зубами, а я выбиваю
 			await _bite()
+		if key == "observatory":      # созвездие разбивает друг, а я жду, когда рухнет небо
+			await _sky(steps, look)
 		print("NET_HALL_STEPS %s %s" % [key, steps.keys()])
 		if key != "slums":
 			B.F["e"].hp = 1          # добьёт гость
@@ -171,6 +173,8 @@ func guest() -> void:
 			await _run(0.5, look)
 			t._ok("меня держат в зубах", float(saw.get("held", 999.0)) < 60.0, [saw.get("held", -1), saw["steps"].keys()])
 			t._ok("друг выбил меня из пасти", saw["steps"].has("gd_reel") and not B.Hound.held(B), saw["steps"].keys())
+		if key == "observatory":
+			await _smash(saw, look)
 		if key == "bazaar":
 			t._ok("весы видны у друга", saw["steps"].keys().any(func(n): return n.begins_with("vz_")), saw["steps"].keys())
 		if key == "slums":
@@ -234,6 +238,39 @@ func _bite() -> void:
 			hit[0] = Time.get_ticks_msec() * 0.001 + 0.25
 			g._hurt_enemy(e, 1, Vector2.ZERO, 0.0))
 	t._ok("я выбил друга", F["step"] in ["gd_reel", "rest", "walk"], [F["step"], F.get("grip", 0)])
+	g.hero.inv_t = 0.0
+
+
+# созвездие: я стою и смотрю, звёзды бьёт друг
+func _sky(steps: Dictionary, look: Callable) -> void:
+	B.F["sky_at"] = 0.0
+	g.hero.inv_t = 40.0
+	await t._until(func():
+		look.call()
+		_live()
+		return steps.has("ow_fall"), 30.0)
+	t._ok("небо рухнуло от ударов друга", steps.has("ow_fall"), [B.F.get("left", 0), steps.keys()])
+	g.hero.inv_t = 0.0
+
+
+# друг подбегает к каждой целой звезде и бьёт
+func _smash(saw: Dictionary, look: Callable) -> void:
+	var O = load("res://owl_fight.gd")
+	var next := [0.0]
+	await t._until(func():
+		look.call()
+		_live()
+		g.hero.inv_t = 9.0
+		if not B.F.is_empty() and B.F["step"] == "ow_sky" and Time.get_ticks_msec() * 0.001 > next[0]:
+			next[0] = Time.get_ticks_msec() * 0.001 + 0.35
+			for k in 5:
+				if not O.broken(B.F, k):
+					g.hero.pos = O.node(B, g, k) + Vector2(0, 40)
+					g.hero.face = -PI * 0.5
+					g.hero.atk_t = 0.2
+					break
+		return saw["steps"].has("ow_fall"), 34.0)
+	t._ok("друг видит, как рухнуло небо", saw["steps"].has("ow_fall"), saw["steps"].keys())
 	g.hero.inv_t = 0.0
 
 

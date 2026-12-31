@@ -260,11 +260,18 @@ static func _sky(B, g, e, dt: float) -> void:
 
 # ---------- то, что у каждого на своём экране ----------
 
-static func inside_figure(B, g, p: Vector2) -> bool:
+# целые звёзды по кругу: из них и фигура. Разбил часть — фигура меньше
+static func figure(B, g) -> PackedVector2Array:
 	var pts := PackedVector2Array()
 	for k in NODES:
-		pts.append(node(B, g, k))
-	return Geometry2D.is_point_in_polygon(p, pts)
+		if not broken(B.F, k):
+			pts.append(node(B, g, k))
+	return pts
+
+
+static func inside_figure(B, g, p: Vector2) -> bool:
+	var pts := figure(B, g)
+	return pts.size() > 2 and Geometry2D.is_point_in_polygon(p, pts)
 
 
 # каждый кадр после шага вора (зовёт bosses.gd): удар разбивает звезду, замкнутое небо жжёт
@@ -279,6 +286,7 @@ static func hold(B, g, _e, _dt: float) -> void:
 		F["burned"] = true
 		g.shake = 0.5
 		g._sfx("blast", null, -2.0)
+		g._flash(center(B, g), 460.0, 1.3, 0.55, Color(0.85, 0.92, 1.0))
 		g.fx.fire_hit(center(B, g), true)
 		for k in NODES:
 			g.fx.fire_hit(node(B, g, k), false)
@@ -317,41 +325,46 @@ static func draw_low(B, g, c: CanvasItem) -> void:
 	if not (step in ["ow_sky", "ow_burn"]):
 		return
 	var st: float = F["st"]
-	var pts := PackedVector2Array()
-	for k in NODES:
-		pts.append(node(B, g, k))
+	var pts := figure(B, g)
 	var all := PackedVector2Array(pts)
-	all.append(pts[0])
-	if step == "ow_burn":
-		var u := clampf(st / BURN, 0.0, 1.0)
-		c.draw_colored_polygon(pts, Color(0.85, 0.92, 1.0, 0.75 * (1.0 - u)))
-		c.draw_polyline(all, Color(1.0, 0.97, 0.8, 1.0 - u), 10.0)
+	if not pts.is_empty():
+		all.append(pts[0])
+	if step == "ow_burn":      # контур вспыхивает и гаснет
+		var u := clampf((st - 0.2) / (BURN - 0.2), 0.0, 1.0)
+		if pts.size() > 2:
+			c.draw_colored_polygon(pts, Color(0.92, 0.96, 1.0, 0.95 * (1.0 - u)))
+			c.draw_polyline(all, Color(1.0, 0.95, 0.7, 1.0 - u * 0.6), 22.0 * (1.0 - u) + 4.0)
+			for p in pts:
+				_star_shape(c, p, 46.0 * (1.0 - u) + 12.0, Color(1.0, 0.98, 0.85, 1.0 - u))
 		return
 	var full := clampf(st / (SKY_STEP * NODES + SKY_GRACE), 0.0, 1.0)
-	c.draw_colored_polygon(pts, Color(0.35, 0.5, 1.0, 0.07 + 0.2 * full * full))
+	if pts.size() > 2:      # что сгорит, когда замкнётся
+		c.draw_colored_polygon(pts, Color(0.35, 0.55, 1.0, 0.14 + 0.3 * full * full))
 	var last := st > SKY_STEP * NODES      # замкнулось: сейчас вспыхнет
-	for k in NODES:      # контур виден сразу, линии загораются по одной
-		var a := pts[k]
-		var b := pts[(k + 1) % NODES]
-		c.draw_dashed_line(a, b, Color(0.6, 0.75, 1.0, 0.45), 2.0, 9.0)
-		var u := clampf(st / SKY_STEP - k, 0.0, 1.0)
-		if u > 0.0 and not broken(F, k) and not broken(F, (k + 1) % NODES):
+	for i in pts.size():      # контур виден сразу, линии загораются по одной
+		var a := pts[i]
+		var b := pts[(i + 1) % pts.size()]
+		c.draw_dashed_line(a, b, Color(0.75, 0.86, 1.0, 0.8), 3.0, 10.0)
+		var u := clampf(st / SKY_STEP - i, 0.0, 1.0)
+		if u > 0.0:
 			var z := a.lerp(b, u)
-			var hot := Color(1.0, 0.6, 0.35) if last and int(st * 12.0) % 2 == 0 else Color(0.75, 0.88, 1.0)
-			c.draw_line(a, z, Color(hot, 0.3), 12.0)
-			c.draw_line(a, z, hot, 4.0)
+			var hot := Color(1.0, 0.55, 0.3) if last and int(st * 12.0) % 2 == 0 else Color(0.82, 0.93, 1.0)
+			c.draw_line(a, z, Color(hot, 0.35), 18.0)
+			c.draw_line(a, z, hot, 6.0)
+			c.draw_line(a, z, Color.WHITE, 2.0)
 	for k in NODES:
-		var p := pts[k]
+		var p := node(B, g, k)
 		if broken(F, k):
 			for q in 5:
 				var v := Vector2.from_angle(q * TAU / 5.0 + k)
-				c.draw_line(p + v * 8.0, p + v * 17.0, Color(0.55, 0.62, 0.85, 0.6), 2.0)
+				c.draw_line(p + v * 9.0, p + v * 21.0, Color(0.6, 0.68, 0.95, 0.8), 3.0)
 			continue
 		var beat := 1.0 + 0.12 * sin(st * 6.0 + k)
-		c.draw_circle(p, 30.0 * beat, Color(1.0, 0.92, 0.6, 0.16))
-		_star_shape(c, p, 19.0 * beat, Color("15121a"))
-		_star_shape(c, p, 15.0 * beat, Color("ffe9a0"))
-		c.draw_circle(p, 4.0, Color.WHITE)
+		c.draw_circle(p, 40.0 * beat, Color(1.0, 0.9, 0.55, 0.2))
+		c.draw_circle(p, 27.0 * beat, Color(1.0, 0.92, 0.6, 0.3))
+		_star_shape(c, p, 28.0 * beat, Color("15121a"))
+		_star_shape(c, p, 23.0 * beat, Color("ffd45a"))
+		_star_shape(c, p, 13.0 * beat, Color("fff6c8"))
 
 
 static func _star_shape(c: CanvasItem, p: Vector2, r: float, col: Color) -> void:
@@ -359,3 +372,10 @@ static func _star_shape(c: CanvasItem, p: Vector2, r: float, col: Color) -> void
 	for q in 10:
 		pts.append(p + Vector2.from_angle(q * TAU / 10.0 - PI / 2.0) * (r if q % 2 == 0 else r * 0.45))
 	c.draw_colored_polygon(pts, col)
+
+
+# сбоку крылья видны ребром, поэтому сова вполоборота: вниз-вбок или вверх-вбок
+static func turned(v: Vector2) -> Vector2:
+	if absf(v.y) < 0.6 * absf(v.x):
+		return Vector2(signf(v.x), 1.0 if v.y >= -0.1 else -1.0).normalized()
+	return v
