@@ -6,6 +6,8 @@ extends RefCounted
 #   update — камера, кто где стоит, след удара, искры, пыль
 # Вход без склейки. Пока дэв падает в зал, вид прежний, сверху. Он приземлился — поверх того же кадра проступает ущелье, снятое
 # ровно с той же точки, и камера одним движением опускается вору за спину: скалы растут, дэв вырастает. После победы так же вверх.
+# Мышь в ущелье, как в играх от третьего лица: стрелки нет, окно держит мышь, она крутит камеру, а прицел стоит в середине.
+#   grips — держим ли мышь (пауза, сумка, другое окно, победа и смерть её отпускают), feel — её сдвиг, aim_dir — куда бьёт прицел.
 #   u — где камера: 0 сверху, 1 за спиной. Пока она летит вниз (calm), вора не ранить, враги ждут, кнопки боя молчат.
 const TS := 48.0
 const Pix := preload("res://pix.gd")
@@ -27,6 +29,7 @@ const AGAIN := 1.6                    # и потом
 const UP := 1.7                       # обратно
 const LATE := 3.0                     # дэв так и не упал: всё равно спускаемся
 const NORTH := -PI / 2.0
+const TURN := 0.0024                  # поворот на точку мыши
 const MELD := 0.14                    # на этой доле пути один вид перетекает в другой
 const DUSK := Color(0.62, 0.5, 0.52)  # под землёй темно: сверху ущелье того же тона, внизу светлеет
 const LENS := 14.0                    # сверху смотрим издали в узкий глаз: почти чертёж, как и вид сверху
@@ -46,6 +49,11 @@ var pace := DOWN
 var grow: Node3D                      # скалы и лучи: растут из пола
 var plan: MeshInstance3D              # стены вокруг зала, как их видно сверху
 var air: Environment
+var drag := Vector2.ZERO              # сдвиг мыши с прошлого кадра, точки стола
+var still := 0.0                      # сколько мышь не трогали
+var tip := 0.0                        # взгляд вверх или вниз
+var sight                             # кто под прицелом
+var held := false                     # мышь у нас
 var rays: Array = []
 var root: Node = null
 var stage: SubViewport
@@ -97,6 +105,11 @@ func start(g, r: Dictionary) -> void:
 	head = (mid - g.hero.pos).angle()
 	fwd = NORTH
 	u = 0.0
+	drag = Vector2.ZERO
+	still = 0.0
+	tip = 0.0
+	sight = null
+	held = false
 	going = 0
 	pace = DOWN if seen == 0 else AGAIN
 	_build(g)
@@ -166,25 +179,59 @@ func steer(g) -> void:
 			if g.inp.has(k):
 				g.inp[k] = false
 		return
+	_swing(g)
+	fwd = head if u >= 1.0 else fwd
 	g.inp["move"] = (g.inp["move"] as Vector2).rotated(fwd + PI / 2.0)
 	if g.demo_aim.is_zero_approx() and u >= 1.0:
-		g.inp["aim"] = g.hero.pos + aim_dir(g, g.get_viewport().get_mouse_position() * 0.5) * 420.0
+		g.inp["aim"] = g.hero.pos + aim_dir(g) * 420.0
 
 
-# куда показывает мышь: на дэва, если курсор на нём, иначе в пол
-func aim_dir(g, at: Vector2) -> Vector2:
-	var from := cam.project_ray_origin(at)
-	var ray := cam.project_ray_normal(at)
-	if dev != null and not dev.dead:
-		var foot := cam.unproject_position(at3(dev.pos))
-		var head := cam.unproject_position(at3(dev.pos, 4.3 * GIANT))
-		if absf(at.x - foot.x) < absf(foot.y - head.y) * 0.32 and at.y > head.y - 10.0:
-			return g.hero.pos.direction_to(dev.pos)
-	var flat := Vector2(ray.x, ray.z)
-	if ray.y < -0.02:
-		var hit := from + ray * (-from.y / ray.y)
-		flat = Vector2(hit.x, hit.z) * TS - g.hero.pos
-	return flat.normalized() if flat.length() > 0.01 else Vector2.from_angle(fwd)
+# мышь у окна: от начала спуска до подъёма после победы, пока вор сам себе хозяин
+func grips(g) -> bool:
+	return on and (going > 0 or u >= 1.0) and g.focused and g._hands_free() and not g.hero.dead
+
+
+# сдвиг мыши. relative в точках окна зависит от его размера, screen_relative нет
+func feel(e: InputEventMouseMotion) -> void:
+	if held:
+		drag += e.screen_relative
+
+
+# мышь крутит взгляд сразу, без запаздывания: камера едет вокруг вора вместе с ним
+func _swing(g) -> void:
+	var by := drag * TURN * float(Opt.v["mouse"]) * smoothstep(0.75, 1.0, u)
+	drag = Vector2.ZERO
+	if by.is_zero_approx():
+		return
+	still = 0.0
+	head = wrapf(head + by.x, -PI, PI)
+	tip = clampf(tip - by.y, -0.3, 0.45)
+	var hub := at3(g.hero.pos)
+	eye = hub + (eye - hub).rotated(Vector3.UP, -by.x)
+	look = hub + (look - hub).rotated(Vector3.UP, -by.x)
+
+
+# куда бьёт прицел: в того, кто под ним, иначе туда, куда смотрит камера
+func aim_dir(g) -> Vector2:
+	var mid := Vector2(320, 180)
+	var best := INF
+	sight = null
+	for e in g.enemies:
+		if e.dead or e.gone or cam.is_position_behind(at3(e.pos)):
+			continue
+		var foot := cam.unproject_position(at3(e.pos))
+		var top := cam.unproject_position(at3(e.pos, 4.3 * GIANT if e == dev else 1.9))
+		var far: float = e.pos.distance_to(g.hero.pos)
+		# вплотную под удар берём с запасом: прицел выше маленьких врагов
+		if absf(mid.x - foot.x) < maxf(absf(foot.y - top.y) * 0.34, 9.0) and (mid.y > top.y - 12.0 or far < 110.0) and far < best:
+			best = far
+			sight = e
+	if sight != null:
+		return g.hero.pos.direction_to(sight.pos)
+	# камера чуть правее вора: его линия и линия взгляда сходятся в десяти шагах
+	var ray := cam.project_ray_normal(mid)
+	var flat := Vector2(ray.x, ray.z).normalized()
+	return (Vector2(eye.x, eye.z) * TS + flat * TS * 16.0 - g.hero.pos).normalized()
 
 
 # ---------- каждый кадр ----------
@@ -293,7 +340,12 @@ func _camera(g, dt: float) -> void:
 		gap = to.length() / TS
 		# вплотную угол скачет: камера почти не крутится
 		var hurry := 3.4 * clampf((gap - 0.5) / 2.5, 0.05, 1.0)
-		head = lerp_angle(head, to.angle(), 1.0 - exp(-hurry * dt))
+		# внизу камеру крутит мышь. Сама она довернёт, только если дэва не видно, а мышь давно лежит
+		if u < 1.0:
+			head = lerp_angle(head, to.angle(), 1.0 - exp(-hurry * dt))
+		elif still > 1.2 and absf(angle_difference(head, to.angle())) > 0.8:
+			head = lerp_angle(head, to.angle(), 1.0 - exp(-hurry * 0.5 * dt))
+	still += dt
 	var close := 1.0 - clampf((gap - 2.0) / 7.0, 0.0, 1.0)
 	eye = eye.lerp(_want_eye(g, 5.3 + close * 1.3), 1.0 - exp(-9.0 * dt))
 	look = look.lerp(at3(g.hero.pos, 2.35 + close * 0.7) + dir3(head) * 6.0, 1.0 - exp(-8.0 * dt))
@@ -305,7 +357,7 @@ func _camera(g, dt: float) -> void:
 	var off := Vector3(randf() - 0.5, randf() - 0.5, randf() - 0.5) * jolt
 	fwd = head
 	if u >= 1.0:
-		cam.look_at_from_position(eye + off, look + off, Vector3.UP)
+		cam.look_at_from_position(eye + off, look + off + Vector3.UP * tan(tip) * 6.0, Vector3.UP)
 		cam.fov = 62.0 - punch * 2.5
 	else:
 		_descend(g, off)
@@ -543,6 +595,21 @@ func spot(p: Vector2, up: float) -> Vector2:
 	return Vector2(-999, -999) if cam.is_position_behind(v) else cam.unproject_position(v) * 2.0
 
 
+# дэв за краем экрана: стрелка с той стороны, куда повернуться
+func _draw_lost(g, c: CanvasItem) -> void:
+	if u < 1.0 or dev == null or dev.dead:
+		return
+	var off := angle_difference(head, g.hero.pos.angle_to_point(dev.pos))
+	var a := smoothstep(0.8, 0.95, absf(off)) * (0.7 + 0.3 * sin(g.time * 9.0))
+	if a <= 0.0:
+		return
+	var way := signf(off)
+	var at := Vector2(640.0 + way * 590.0, 360.0)
+	var tri := func(big: float) -> PackedVector2Array: return PackedVector2Array([at + Vector2(way * 24.0 * big, 0), at + Vector2(-way * 12.0 * big, -26.0 * big), at + Vector2(-way * 12.0 * big, 26.0 * big)])
+	c.draw_colored_polygon(tri.call(1.3), Color(0.05, 0.02, 0.04, a * 0.8))
+	c.draw_colored_polygon(tri.call(1.0), Color(1.0, 0.42, 0.3, a))
+
+
 func _draw_screen(g) -> void:
 	if not on:
 		return
@@ -552,6 +619,7 @@ func _draw_screen(g) -> void:
 	c.draw_texture_rect(stage.get_texture(), Rect2(0, 0, 1280, 720), false, Color(DUSK.lerp(Color.WHITE, smoothstep(0.0, 0.6, u)), smoothstep(0.0, MELD, u)))
 	if u < MELD:
 		return
+	_draw_lost(g, c)
 	var f := ThemeDB.fallback_font
 	# числа: у дэва повыше, над тем, кому досталось
 	for q in g.floaters:

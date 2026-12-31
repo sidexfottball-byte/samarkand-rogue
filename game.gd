@@ -3331,13 +3331,17 @@ func _process(delta: float) -> void:
 			time = last_time
 			mode_t = last_mode_time
 		Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+		gorge.held = false
 		world.queue_redraw()
 		floor_layer.queue_redraw()
 		world_top.queue_redraw()
 		return
 	if live:
 		var aiming: bool = mode == "play" and streets.place == "street" and hero.trade == null and not hero.dead and Talk.on == null and scene == null and inspect == null      # в любом окне курсор виден: ответы жмут мышью
-		Input.mouse_mode = Input.MOUSE_MODE_HIDDEN if aiming else Input.MOUSE_MODE_VISIBLE
+		gorge.held = aiming and gorge.grips(self)
+		var hand := Input.MOUSE_MODE_CAPTURED if gorge.held else (Input.MOUSE_MODE_HIDDEN if aiming and focused else Input.MOUSE_MODE_VISIBLE)
+		if Input.mouse_mode != hand:
+			Input.mouse_mode = hand
 
 	var key_enter := _jp(KEY_ENTER)
 	inp["trade_enter"] = _jp(KEY_KP_ENTER) or key_enter
@@ -8268,12 +8272,12 @@ func draw_hud(c: CanvasItem) -> void:
 		Bosses.draw_hud(self, c, f)
 		Talk.draw(self, c, f)
 	# курсор-прицел
-	if live and mode == "play" and hero.trade == null and Talk.on == null and pause.open == "" and not pause.is_game_paused() and not hero.dead:
-		var at := get_viewport().get_mouse_position()
+	if live and mode == "play" and hero.trade == null and Talk.on == null and pause.open == "" and not pause.is_game_paused() and not hero.dead and (gorge.above() or gorge.u >= 1.0):
+		var at := Vector2(640, 360) if gorge.held else get_viewport().get_mouse_position()
 		var gap := 7.0 - 4.0 * hero.charge / 0.6
 		for d in [Vector2.LEFT, Vector2.RIGHT, Vector2.UP, Vector2.DOWN]:
 			c.draw_line(at + d * gap, at + d * (gap + 9.0), Color(0, 0, 0, 0.8), 5.0)
-			c.draw_line(at + d * (gap + 1.0), at + d * (gap + 8.0), Color("7ee0a0") if hero.charge >= 0.6 else Color.WHITE, 2.0)
+			c.draw_line(at + d * (gap + 1.0), at + d * (gap + 8.0), Color("7ee0a0") if hero.charge >= 0.6 else (Color("fff04a") if gorge.held and gorge.sight != null else Color.WHITE), 2.0)
 		c.draw_circle(at, 2.0, Color("ff6a5a"))
 	pause.draw(self, c)
 	if mode in ["dead","win"]:
@@ -12067,7 +12071,10 @@ func _restart(start: Dictionary) -> void:
 	get_tree().reload_current_scene()
 
 
+var focused := true      # окно игры впереди: в чужом окне мышь не держим
 func _notification(what: int) -> void:
+	if what == NOTIFICATION_APPLICATION_FOCUS_OUT or what == NOTIFICATION_APPLICATION_FOCUS_IN:
+		focused = what == NOTIFICATION_APPLICATION_FOCUS_IN
 	if what == NOTIFICATION_WM_CLOSE_REQUEST and live and menu.g != null:
 		menu.window_close()
 
@@ -12162,6 +12169,8 @@ func _activate_title_item(item: int) -> void:
 
 
 func _input(event: InputEvent) -> void:
+	if event is InputEventMouseMotion:
+		gorge.feel(event)
 	if live and event is InputEventKey and event.pressed and not event.echo and event.keycode == KEY_F11:
 		Opt.put("full", not Opt.v["full"])
 		Opt.write()

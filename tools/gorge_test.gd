@@ -93,6 +93,50 @@ static func run(g) -> String:
 	ok.call("дэв тут", dev != null and dev.job["girth"] > 0.0)
 	if dev == null:
 		return "gorge ok=false bad=%s" % str(bad)
+	# мышь: держим только внизу, крутит камеру, прицел в середине
+	g.demo_aim = Vector2.ZERO
+	tick.call(20)
+	ok.call("мышь у нас", G.grips(g))
+	g.focused = false
+	ok.call("другое окно отпускает", not G.grips(g))
+	g.focused = true
+	g.pause.open = "inv"
+	ok.call("сумка отпускает", not G.grips(g))
+	g.pause.open = ""
+	var push := func(x: float, y: float) -> void:
+		var m := InputEventMouseMotion.new()
+		m.relative = Vector2(x, y)
+		m.screen_relative = Vector2(x, y)
+		G.held = true
+		g._input(m)
+		g.inp["move"] = Vector2.ZERO
+		G.steer(g)
+	G.dev.job["step"] = "rest"
+	G.dev.job["t"] = 0.0
+	G.head = (G.dev.pos - g.hero.pos).angle()
+	G._camera(g, 1.0)
+	push.call(0.0, 0.0)
+	ok.call("прицел на дэве", G.sight == G.dev and absf(angle_difference((g.inp["aim"] - g.hero.pos).angle(), (G.dev.pos - g.hero.pos).angle())) < 0.01)
+	var h0: float = G.head
+	push.call(400.0, 0.0)
+	G._camera(g, 1.0 / 60.0)
+	ok.call("мышь вправо", absf(angle_difference(h0, G.head) - 0.96) < 0.02, angle_difference(h0, G.head))
+	push.call(0.0, 0.0)
+	ok.call("прицел за камерой", absf(angle_difference((g.inp["aim"] - g.hero.pos).angle(), G.head)) < 0.12 or G.sight != null, [(g.inp["aim"] - g.hero.pos).angle(), G.head])
+	push.call(0.0, -9000.0)
+	ok.call("вверх не дальше предела", G.tip <= 0.45)
+	push.call(-400.0, 9000.0)
+	G.tip = 0.0
+	G.held = false
+	push.call(0.0, 0.0)
+	h0 = G.head
+	G.held = false
+	var lost := InputEventMouseMotion.new()
+	lost.screen_relative = Vector2(500, 0)
+	g._input(lost)
+	G.steer(g)
+	ok.call("чужая мышь не крутит", is_equal_approx(h0, G.head))
+	G._camera(g, 1.0)
 	ok.call("камера за спиной", (Vector2(G.eye.x, G.eye.z) * 48.0 - g.hero.pos).dot(dev.pos - g.hero.pos) < 0.0)
 	ok.call("смотрит на дэва", absf(angle_difference(G.fwd, (dev.pos - g.hero.pos).angle())) < 0.5, [G.fwd, (dev.pos - g.hero.pos).angle()])
 	# вперёд — это от камеры, вправо — вправо от неё
@@ -135,6 +179,8 @@ static func run(g) -> String:
 			break
 	ok.call("победа", room["step"] == "open", room["step"])
 	ok.call("ещё в ущелье", G.on and not G.fell.is_empty())
+	tick.call(170)
+	ok.call("подъём отпускает мышь", G.on and G.going < 0 and not G.grips(g))
 	tick.call(300)
 	ok.call("вернулся вид", not G.on and layers.call() and Foes.huge == 1.0 and G.root == null)
 	ok.call("клад", g.props.any(func(p): return p.get("label", "") == "Клад дэва"))
@@ -151,7 +197,7 @@ static func run(g) -> String:
 	g.hero.inv_t = 0.0
 	g._hurt_hero(3, g.hero.pos + Vector2(20, 0))
 	tick.call(3)
-	ok.call("погиб", not G.on and layers.call() and g.town != null and Foes.huge == 1.0)
+	ok.call("погиб", not G.on and not G.grips(g) and layers.call() and g.town != null and Foes.huge == 1.0)
 	Gorge.force = false
 	# замедление: только в живой игре, кончается само, и не подряд
 	Glory.clear()
