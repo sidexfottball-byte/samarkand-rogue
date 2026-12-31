@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://cjdfqi1h1ktfh"
-path="res://.godot/imported/flail.webp-023dc8f1405b613493fc99182d7c42a2.ctex"
+uid="uid://chq7vtsfpwayd"
+path="res://.godot/imported/reel.webp-8f9b7f1cf08f77169c4b4b489fb61c61.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://art/mobs/hound/n/flail.webp"
-dest_files=["res://.godot/imported/flail.webp-023dc8f1405b613493fc99182d7c42a2.ctex"]
+source_file="res://art/mobs/hound/n/reel.webp"
+dest_files=["res://.godot/imported/reel.webp-8f9b7f1cf08f77169c4b4b489fb61c61.ctex"]
 
 [params]
 

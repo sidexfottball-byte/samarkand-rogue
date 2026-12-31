@@ -51,13 +51,16 @@ static func pose(g, F: Dictionary, e) -> Array:
 		"gd_sweep":
 			if st < H.SWEEP_WIND: return ["aim", int(st * 18.0), true]
 			return ["run", int(st * 24.0), true] if st < H.SWEEP_WIND + H.SWEEP else ["idle", int(t * 8.0), true]
-		"gd_flail":
-			var w: float = H.wind(F, "gd_flail")
-			var f := int(st / (w + 0.3) * 12.0)
-			return ["flail", f, false]
+		"gd_lunge":
+			F["blow"] = "lunge"
+			if st < H.SNARL: return ["snarl", int(st / 0.45 * 6.0) if st < 0.45 else 4 + int(st * 14.0) % 2, false]
+			return ["lunge", int((st - H.SNARL) / H.LUNGE * 8.0), false]
+		"gd_worry": return ["worry", int(st * 16.0), true]
+		"gd_reel": return ["reel", int(st / H.REEL * 10.0), false]
+		"gd_toss": return ["toss", int(st / H.TOSS * 8.0), false]
 		"gd_shake": return ["shake", int(st * 22.0), true]
 		"gd_tear": return ["tear", int(st / H.TEAR * 12.0), false]
-		"gd_yank", "gd_trip": return ["yank", int(st * 16.0) if st < 0.6 else 9 + int(st * 9.0) % 5, false]
+		"gd_yank": return ["yank", int(st * 16.0) if st < 0.6 else 9 + int(st * 9.0) % 5, false]
 		"flash": return ["howl", int(st / 0.9 * 8.0), false]
 		"aim": return ["aim", int(st * 16.0), true]
 		"dash": return ["run", int(st * 22.0), true]
@@ -220,4 +223,7 @@ static func draw(g, F: Dictionary, e) -> bool:
 		for q in 4:
 			c.draw_circle(Vector2.ZERO, 118.0 - q * 22.0 + 5.0 * sin(g.time * 5.0 + q), Color(0.95, 0.68, 0.38, 0.075))
 		c.draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
-	return Mob.draw(c, kind, p[0], p[1], e.pos + Vector2(0, 4 - up), look, mod, p[2], BIG[kind])
+	var drawn: bool = Mob.draw(c, kind, p[0], p[1], e.pos + Vector2(0, 4 - up), look, mod, p[2], BIG[kind])
+	if kind == "hound":
+		preload("res://hound_fight.gd").draw_held(g.Bosses, g, e, look, mod)
+	return drawn

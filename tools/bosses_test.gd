@@ -98,7 +98,7 @@ static func _force(key: String) -> void:
 			if t % 30 == 0:
 				g.inp["roll"] = true
 		else:
-			var open: bool = foe != e or B.F["step"] in ["dizzy", "rest", "greed", "relight", "stars", "throw", "kr_stuck", "gd_yank", "gd_trip"]
+			var open: bool = foe != e or B.F["step"] in ["dizzy", "rest", "greed", "relight", "stars", "throw", "kr_stuck", "gd_yank", "gd_reel"]
 			if key == "bazaar" and B.F["step"] in ["vz_r", "vz_l", "vz_hold", "vz_slam"] and B.F["st"] < 0.25:
 				open = true      # меняла почти не стоит: бить приходится и в начале замаха
 			var want := 36.0 if open else (100.0 if key == "bazaar" else 150.0)
@@ -109,7 +109,10 @@ static func _force(key: String) -> void:
 			if t > 60 * 24 and to.length() < 70.0 and B.F["step"] != "guard" and t % 14 == 0:
 				g.inp["attack"] = true
 		_tick()
-	_ok(key + " уворачивался", seen.has({"bazaar": "guard", "slums": "kr_slide", "registan": "gd_shake"}.get(key, "slip")), seen.keys())
+	if key == "registan":      # его отряхивание проверяет stacks_test, здесь: сорвался и хватает зубами
+		_ok(key + " хватает зубами", seen.has("gd_lunge"), seen.keys())
+	else:
+		_ok(key + " уворачивался", seen.has({"bazaar": "guard", "slums": "kr_slide"}.get(key, "slip")), seen.keys())
 	_ok(key + " силой", B.beaten.get(key, "") == "force", [e.hp, t / 60, B.F.get("step", "?")])
 	print("BOSS %s сила: %d с, ударов по герою %d, повадки %s" % [key, t / 60, hurt, seen.keys()])
 	_finish(key, "force")

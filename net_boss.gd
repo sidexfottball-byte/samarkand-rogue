@@ -4,13 +4,13 @@ extends RefCounted
 # Ведущий упал или вышел: босс остаётся у второго с той же жизнью.
 const RATE := 0.05
 const STALE := 0.9            # писем нет дольше: дальше бой мой
-const STEPS := ["talk", "walk", "rest", "dizzy", "greed", "chain", "throw", "relight", "cut", "flash", "aim", "dash", "slash", "lunge", "smoke", "behind", "warm", "beam", "stars", "guard", "spikes", "slip", "paw", "feint", "crouch", "leap", "land", "still", "tear", "shrug", "vz_r", "vz_l", "vz_slam", "vz_hold", "vz_jab", "vz_spin", "vz_fan", "vz_vortex", "kr_a", "kr_b", "kr_fake", "kr_kick", "kr_ring", "kr_sand", "kr_back", "kr_yank", "kr_stuck", "kr_slide", "kr_storm", "gd_p1", "gd_p2", "gd_bite", "gd_rear", "gd_bite2", "gd_pounce", "gd_leash", "gd_yank", "gd_sweep", "gd_flail", "gd_shake", "gd_tear", "gd_trip"]
+const STEPS := ["talk", "walk", "rest", "dizzy", "greed", "chain", "throw", "relight", "cut", "flash", "aim", "dash", "slash", "lunge", "smoke", "behind", "warm", "beam", "stars", "guard", "spikes", "slip", "paw", "feint", "crouch", "leap", "land", "still", "tear", "shrug", "vz_r", "vz_l", "vz_slam", "vz_hold", "vz_jab", "vz_spin", "vz_fan", "vz_vortex", "kr_a", "kr_b", "kr_fake", "kr_kick", "kr_ring", "kr_sand", "kr_back", "kr_yank", "kr_stuck", "kr_slide", "kr_storm", "gd_p1", "gd_p2", "gd_bite", "gd_rear", "gd_bite2", "gd_pounce", "gd_leash", "gd_yank", "gd_sweep", "gd_shake", "gd_tear", "gd_lunge", "gd_worry", "gd_reel", "gd_toss"]
 const SHAPES := ["circle", "cone", "line"]
 const THINGS := ["boss_coffer", "boss_wick", "boss_mirror", "boss_winch"]      # что в зале можно тронуть
 const STYLES := ["guard", "bandit", "shield", "emir"]      # emir — тени Зулмат-бека
 const MARKS := 14
 const MEN := 5
-enum Kind {STATE, HIT, TOUCH, TRICK, PARRY}
+enum Kind {STATE, HIT, TOUCH, TRICK, PARRY, GRAB}
 enum Is {OUT = 1, HOWLS = 2, TWICE = 4, SNIFFS = 8, DARK = 16, MOVING = 32, OPEN = 64, FLASH = 128}
 enum Mark {STAR = 1, BAG = 2, LIGHT = 4, SAFE = 8, SHADE = 16, JAWS = 32, LOW = 64, SPIKES = 128}
 enum Man {DEAD = 1, MOVING = 2, WINDUP = 4, SWING = 8}
@@ -172,6 +172,12 @@ func on_boss(g, l) -> bool:
 				return false
 			if both(g) and not following(g) and g.Bosses.F["step"] == "guard":
 				g.Bosses.F["parry"] = true
+			return true
+		Kind.GRAB:
+			if not l.done():
+				return false
+			if both(g) and not following(g) and g.Bosses.F["over"] == "" and g.Bosses.F.get("key", "") == "registan":
+				g.Bosses.Hound.seize(g.Bosses, g, g.Bosses.F["e"], 1)
 			return true
 	return false
 
@@ -410,6 +416,14 @@ func asks(g, p: Dictionary) -> bool:
 
 
 # ударил по клинку, которым он закрылся: ответный удар начнёт ведущий
+# гость попался в пасть
+func grab(g) -> void:
+	if following(g):
+		var s = net.Pen.new(net.Msg.BOSS)
+		s.s.put_u8(Kind.GRAB)
+		net.say(s)
+
+
 func parry(g) -> void:
 	if following(g):
 		var s = net.Pen.new(net.Msg.BOSS)
@@ -476,11 +490,22 @@ func _echo(g, step: String) -> void:
 		"gd_sweep":
 			g._sfx("chain", e.pos, 2.0)
 			g._float("Цепь!", e.pos + Vector2(-24, -130), Color("ffb080"))
-		"gd_yank", "gd_trip":
+		"gd_yank":
 			g.shake = 0.5
 			g._sfx("chain", e.pos, 4.0)
 			g._sfx("crash", e.pos, -2.0)
-			g._float("Цепь натянулась!" if step == "gd_yank" else "Запутался в цепи!", e.pos + Vector2(-60, -130), Color("ffe08a"))
+			g._float("Цепь натянулась!", e.pos + Vector2(-60, -130), Color("ffe08a"))
+		"gd_lunge":
+			g._float("Хватает!", e.pos + Vector2(-34, -130), Color("ff8a6a"))
+		"gd_worry":
+			g._sfx("body", e.pos, 4.0)
+			g._sfx("bark", e.pos, 2.0)
+			g.shake = 0.35
+		"gd_reel":
+			g._sfx("bark", e.pos, 4.0)
+			g._float("Разжал!", e.pos + Vector2(-30, -140), Color("9fe8c8"))
+		"gd_toss":
+			g._sfx("sw_heavy", e.pos, 0.0, 0.1)
 		"gd_tear":
 			g._sfx("chain", e.pos, 4.0)
 		"gd_shake":

@@ -317,6 +317,8 @@ func draw_fly(g, c: CanvasItem) -> void:
 
 # друг целиком: в бассейне, за чужим столом или как обычно
 func draw_friend(g) -> void:
+	if g.Bosses.Hound.biting(g.Bosses) and not g.Bosses.Hound.held(g.Bosses):
+		return      # друга держит зверь: рисуется у него в пасти (hound_fight.gd)
 	net.as_ghost(g, func():
 		if not g.Bath.draw_hero(g) and not g.Meals.draw_hero(g):
 			g._draw_hero()

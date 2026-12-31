@@ -690,7 +690,7 @@ static func _turn(g, e) -> void:
 			F["queue"] = []
 			F["big_at"] = F["t"] + 1.5
 		"registan":
-			word = "Выдирает кольцо из пола"
+			word = "Рвёт цепь!"
 		"slums":
 			word = "Ну всё. Шутки кончились!"
 			if Looks.on("slums"):
@@ -1092,8 +1092,8 @@ static func ward(g, e) -> bool:
 		e.hp -= 3                  # отец на миг пришёл в себя и не защищается
 	if F["key"] == "bazaar" and F["step"] in ["rest", "throw", "greed"]:
 		e.hp -= 1                  # переводит дух после серии: бить выгоднее
-	if F["step"] in ["gd_yank", "gd_trip"]:
-		e.hp -= 1                  # лежит на боку, лапами вверх
+	if F["step"] in ["gd_yank", "gd_reel"]:
+		e.hp -= 1                  # лежит лапами вверх или отшатнулся: открыт
 	if F["key"] == "slums" and F["step"] in ["rest", "kr_stuck"]:
 		e.hp -= 1                  # клинок в стене или отдувается
 	F["hits"] += 1
@@ -1248,7 +1248,7 @@ static func small_hint(g, c: CanvasItem, tg: Dictionary) -> bool:
 static func _touch(g, e) -> void:
 	var h = g.hero
 	match F["key"] + " " + F["step"]:
-		"registan gd_leash", "registan gd_sweep":
+		"registan gd_leash", "registan gd_sweep", "registan gd_lunge":
 			Hound.touch(g.Bosses, g, e)
 		"registan dash", "slums lunge", "palace dash":
 			if not F.get("hit", false) and e.pos.distance_to(h.pos) < (66.0 if F.get("beast", false) else 48.0):
@@ -1278,6 +1278,10 @@ static func update(g, dt: float) -> void:
 	e.pos.y = maxf(e.pos.y, top(g))
 	if F["over"] == "":
 		_touch(g, e)
+		if F.is_empty():
+			return
+	if F["key"] == "registan":
+		Hound.hold(g.Bosses, g, e, dt)
 		if F.is_empty():
 			return
 	if F["key"] == "palace":

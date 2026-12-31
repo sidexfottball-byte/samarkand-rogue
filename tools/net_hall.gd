@@ -93,6 +93,8 @@ func host() -> void:
 		t._ok("гонится за обоими " + key, prey.size() == 2, prey)
 		B.F["e"].hp = B.F["full"] / 2
 		await _run(5.0, look)
+		if key == "registan":      # сорвавшийся зверь хватает друга зубами, а я выбиваю
+			await _bite()
 		print("NET_HALL_STEPS %s %s" % [key, steps.keys()])
 		if key != "slums":
 			B.F["e"].hp = 1          # добьёт гость
@@ -130,6 +132,9 @@ func guest() -> void:
 			saw["men"] = maxi(saw["men"], B.F["men"].size())
 			saw["out"] = saw["out"] or B.F.get("out", false)
 			saw["phase"] = maxi(saw["phase"], B.F["phase"])
+			if B.Hound.held(B) and B.F["st"] > 0.3:
+				saw["held"] = g.hero.pos.distance_to(e.pos)
+			saw["toss"] = saw.get("toss", false) or B.F["step"] == "gd_toss"
 			saw["eye"] = saw.get("eye", false) or B.F.has("eye")
 			if key != "bazaar":
 				saw["looks"][B.Looks.pose(g, B.F, e)[0]] = true
@@ -156,6 +161,14 @@ func guest() -> void:
 		t._ok("шаги " + key, saw["steps"].size() >= 4, saw["steps"].keys())
 		t._ok("отметки " + key, saw["marks"] >= 1)
 		t._ok("вторая повадка " + key, saw["phase"] == 2)
+		if key == "registan":
+			await t._until(func():
+				look.call()
+				_live()
+				return saw["steps"].has("gd_reel"), 16.0)
+			await _run(0.5, look)
+			t._ok("меня держат в зубах", float(saw.get("held", 999.0)) < 60.0, [saw.get("held", -1), saw["steps"].keys()])
+			t._ok("друг выбил меня из пасти", saw["steps"].has("gd_reel") and not B.Hound.held(B), saw["steps"].keys())
 		if key == "bazaar":
 			t._ok("весы видны у друга", saw["steps"].keys().any(func(n): return n.begins_with("vz_")), saw["steps"].keys())
 		if key == "slums":
@@ -185,6 +198,39 @@ func guest() -> void:
 		hurt = 0
 		t._ok("мусор " + key, junk())
 		await _out()
+
+
+# зверь прыгает на друга; когда пасть сомкнулась, я бью, пока не разожмёт
+func _bite() -> void:
+	var F: Dictionary = B.F
+	var e = F["e"]
+	F["grab_at"] = 1.0e9
+	F["pounce_at"] = 1.0e9
+	await t._until(func():
+		_live()
+		return F["step"] in ["walk", "rest"], 12.0)
+	await _run(1.3)
+	var at: Vector2 = g.net.ghost.pos
+	var off := Vector2.ZERO      # откуда прыгать: чистое место и ровная дорога до друга
+	for v: Vector2 in [Vector2(0, -170), Vector2(170, 0), Vector2(-170, 0), Vector2(0, 170), Vector2(130, -130), Vector2(-130, -130)]:
+		if range(9).all(func(k): return not g._blocked(at + v * (1.0 - k / 8.0), 16.0)):
+			off = v
+			break
+	e.pos = at + off
+	g.hero.pos = e.pos + off.normalized() * 200.0      # я за спиной зверя
+	F["marks"] = []
+	B.Hound._grab_start(B, g, e, g.net.ghost.pos - e.pos)
+	var caught: bool = await t._until(func():
+		_live()
+		return F["step"] == "gd_worry", 3.0)
+	t._ok("друг в пасти", caught and int(F.get("left", 0)) == 1, [F["step"], F.get("left", 0)])
+	await _run(0.8)
+	var hit := [0.0]
+	await _run(2.0, func():
+		if F["step"] == "gd_worry" and Time.get_ticks_msec() * 0.001 > hit[0]:
+			hit[0] = Time.get_ticks_msec() * 0.001 + 0.25
+			g._hurt_enemy(e, 1, Vector2.ZERO, 0.0))
+	t._ok("я выбил друга", F["step"] in ["gd_reel", "rest", "walk"], [F["step"], F.get("grip", 0)])
 
 
 # испорченные письма не роняют игру

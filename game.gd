@@ -3822,7 +3822,9 @@ func _zoom_step(dt: float) -> void:
 	zoom_hit = maxf(0.0, zoom_hit - dt)
 	var want := zoom_shot
 	if mode == "play" and not hero.dead and not autotest and not scn and Opt.v["zoom"]:
-		if zoom_hit > 0.0:
+		if Bosses.Hound.held(Bosses):
+			want = 1.55      # в зубах у зверя: крупно
+		elif zoom_hit > 0.0:
 			want = 1.12
 		elif not Glory.close(self).is_empty():
 			want = Glory.close(self)[1]
@@ -7458,6 +7460,8 @@ func _draw_hero_all() -> void:
 	var c := world
 	if h.hide != null:
 		return   # вор в укрытии: рисуется вместе с бочкой или фонтаном (_draw_hide_hero)
+	if not net.swapped and not h.dead and Bosses.Hound.held(Bosses):
+		return   # в зубах у зверя: рисуется вместе с ним (hound_fight.gd)
 	if GolemRide.on(h):
 		deep.Foes.Ajdaha.draw_caught(self)      # змей сдавил: вор виден между кольцами
 		return   # на голове голема: рисуется вместе с ним (golem_ride.gd)
