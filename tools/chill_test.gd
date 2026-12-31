@@ -147,4 +147,4 @@ static func run(game) -> String:
 	_tick(2)
 	_ok("само прошло через два дня", C.ill == 0)
 	g.air.forced = -1
-	return "ok=%s bad=%s" % [City.bad.is_empty(), City.bad]
+	return "chill ok=%s bad=%s" % [City.bad.is_empty(), City.bad]
