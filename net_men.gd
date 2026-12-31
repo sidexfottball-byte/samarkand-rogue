@@ -554,6 +554,11 @@ func on_strike(g, l) -> bool:
 		e.body_hidden = f & Is.HIDDEN != 0
 		return true
 	if f & Is.DEAD:
+		if g._named(e):
+			g._faint(e, false)
+			e.pos = r["pos"]
+			g._sfx("thud", e.pos, -3.0)
+			return true
 		e.dead = true
 		e.dead_t = 0.0
 		e.state = "dead"
