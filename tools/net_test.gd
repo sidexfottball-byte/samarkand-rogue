@@ -376,6 +376,14 @@ func _hall_guest() -> void:
 	await load("res://tools/net_hall.gd").new(self).guest()
 
 
+func _hook_host() -> void:
+	await load("res://tools/net_hook.gd").new(self).host()
+
+
+func _hook_guest() -> void:
+	await load("res://tools/net_hook.gd").new(self).guest()
+
+
 func _rope_host() -> void:
 	await load("res://tools/net_rope.gd").new(self).host()
 

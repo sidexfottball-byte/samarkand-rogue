@@ -187,6 +187,7 @@ static func pose(h) -> Array:
 static func step_on(g, i: int, x: float) -> void:
 	var h = g.hero
 	var e := ends(i)
+	g.net.acts.tell(g, "roof", "", h.pos, HIGH)
 	h.ride = {"how": "roof", "i": i, "x": clampf(x, e.x, e.y), "t": 0.0, "z": HIGH, "down": -1.0}
 	h.pos = foot(i, h.ride["x"])
 	h.kb = Vector2.ZERO
@@ -258,6 +259,7 @@ static func ride(g, dt: float) -> void:
 			g.cam_f = g.cam
 		"ring":
 			r["down"] = HIGH
+			g.net.acts.tell(g, "roof")
 			r["x"] = ring_x(r["i"])
 			g._sfx("rope", null, 0.0)
 		_: _jump(g, r)
@@ -281,6 +283,7 @@ static func _open(g, i: int) -> void:
 static func _jump(g, r: Dictionary) -> void:
 	var h = g.hero
 	var from := foot(r["i"], r["x"])
+	g.net.acts.tell(g, "roof")
 	h.ride = null
 	h.pos = g.Ropes._open(g, from)
 	if g.Tents.hop(g, h.pos, HIGH, Vector2(g.inp["move"].x, 1.0)):      # внизу навес: на него

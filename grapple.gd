@@ -26,6 +26,8 @@ const GREY := Color("a8a49c")
 
 static var loose := {}          # крюк, который сматывается уже на ходу
 static var mate := {}           # крюк друга: что рисовать у него
+static var mate_perch := 0.0    # друг стоит на краю крыши
+static var mate_z := 0.0        # на какой высоте его рисовать сейчас
 static var _seen := [-1, []]
 
 
@@ -45,6 +47,8 @@ static func open(h) -> bool:
 static func clear() -> void:
 	loose = {}
 	mate = {}
+	mate_perch = 0.0
+	mate_z = 0.0
 	_seen = [-1, []]
 
 
@@ -145,7 +149,9 @@ static func tick(g, dt: float) -> void:
 		start(g, {}, true, e)
 	else:
 		var p := pick(g)
-		if p.is_empty() or g.enemies.any(func(q): return not q.dead and q.state == "chase" and q.pos.distance_to(g.hero.pos) < 110.0):      # враг вплотную: кнопка про блок
+		if p.is_empty() or p["grip"]["kind"] == "roof" and g.hero.pos.distance_to(p["grip"]["foot"]) > REACH * 1.3:      # до стены далеко: кнопка про бег по стене
+			return
+		if g.enemies.any(func(q): return not q.dead and q.state == "chase" and q.pos.distance_to(g.hero.pos) < 110.0):      # враг вплотную: кнопка про блок
 			return
 		start(g, p, true)
 	g.inp["throw"] = false
@@ -350,7 +356,7 @@ static func _shield(g, r: Dictionary) -> void:
 			g._alarm(e.pos, 4.0, e)
 		g._sfx("clash", e.pos, 0.0)
 		g.juice.sparks(e.pos + Vector2(0, -44), (h.pos - e.pos).angle(), 9)
-		g._float("Сдёрнул щит!", e.pos + Vector2(-50, -112), GOLD)
+		g._float("Сбил щит!", e.pos + Vector2(-50, -112), GOLD)
 	_go(r, "wind")
 
 
@@ -368,7 +374,7 @@ static func _tumble(g, r: Dictionary, dt: float, pull: float, hand: Vector3) -> 
 	var o: Vector3 = r["hook"]
 	r["hv"].z -= G * dt
 	o += r["hv"] * dt
-	var floor_z := -150.0 if g.parkour.at(flat(o)) else 3.0
+	var floor_z: float = -150.0 if g.parkour.at(flat(o)) else (g.Rooftops.HIGH if g.Rooftops.on(g.hero) else 3.0)
 	if o.z < floor_z:
 		o.z = floor_z
 		if r["hv"].z < -140.0:
@@ -664,7 +670,7 @@ static func _drag(g, dt: float) -> void:
 		return
 	loose["t"] += dt
 	var h = g.hero
-	var up: float = h.ride.get("z", 0.0) if on(h) else 0.0
+	var up: float = h.ride.get("z", 0.0) if h.ride != null else 0.0
 	var hand := Vector3(h.pos.x, h.pos.y, 34.0 + up)
 	if loose["ring"] and loose["t"] < 0.07:      # крюк ещё соскакивает с кольца
 		loose["len"] = maxf(loose["len"], hand.distance_to(loose["hook"]) + 4.0)
@@ -701,6 +707,8 @@ static func pose(h) -> Array:
 
 static func draw_hero(g) -> bool:
 	var h = g.hero
+	if g.net.swapped:
+		return not h.dead and _draw_ghost(g)
 	if h.dead or not on(h):
 		return false
 	var r: Dictionary = h.ride
@@ -882,6 +890,7 @@ static func mate_off() -> void:
 
 
 static func mate_tick(g, dt: float) -> void:
+	_mate_rise(g, dt)
 	if mate.is_empty():
 		return
 	mate["t"] += dt
@@ -891,7 +900,7 @@ static func mate_tick(g, dt: float) -> void:
 		mate = {}
 		return
 	var o = g.net.ghost
-	var hand := Vector3(o.pos.x, o.pos.y, 50.0 + mate_up(o))
+	var hand := Vector3(o.pos.x, o.pos.y, 50.0 + mate_z)
 	if mate["rope"].is_empty():
 		mate["rope"] = _lay(hand, hand)
 	var time: float = 0.15 + hand.distance_to(mate["at"]) / 1250.0
@@ -901,6 +910,43 @@ static func mate_tick(g, dt: float) -> void:
 	mate["hook"] = hand.lerp(mate["at"], u) + Vector3(0, 0, 0.5 * G * time * time * u * (1.0 - u))
 	mate["len"] = hand.distance_to(mate["hook"]) * (1.0 if mate["hit"] and u >= 1.0 else 1.1) + 4.0
 	rope(g, mate["rope"], hand, mate["hook"], mate["len"], dt)
+
+
+# высоту друг не шлёт: её видно по движению, верёвке и по тому, вышел ли он на крышу
+static func _mate_rise(g, dt: float) -> void:
+	var o = g.net.ghost
+	if o == null:
+		mate_perch = 0.0
+		mate_z = 0.0
+		return
+	var R = g.Rooftops
+	if mate_perch > 0.0 and not R.LIST.any(func(q): return absf(o.pos.y - q[3] * TS - 17.0) < 6.0 and o.pos.x > q[1] * TS and o.pos.x < (q[2] + 1) * TS):
+		mate_perch = 0.0
+	var move: String = o.show.get("move", "")
+	if move == "ropeswing" and not mate.is_empty() and not mate["roof"]:
+		mate_z = mate_up(o)
+	elif move == "ropewalk" and mate_perch <= 0.0 and not mate.is_empty() and not mate.has("off"):
+		mate_z = minf(R.HIGH - 34.0, mate_z + R.UP * dt)
+	elif move == "hoist" and not mate.is_empty():
+		mate_z = move_toward(mate_z, R.HIGH, 190.0 * dt)
+	else:
+		mate_z = move_toward(mate_z, mate_perch, 420.0 * dt)
+
+
+# друг не на земле: тень внизу, сам на высоте
+static func _draw_ghost(g) -> bool:
+	if absf(mate_z) < 1.0:
+		return false
+	var h = g.hero
+	var style: String = _style(g)
+	var act: Array = g._hero_pose(style)
+	g.hero_look = [style, act[0], act[1], h.face]
+	if act[0] == "ropeswing":
+		g.Acro.by_hand(g, act[0], act[1], h.face, h.pos + Vector2(0, -mate_z - FEET))
+		return true
+	Pix.shadow(g.world, h.pos + Vector2(0, -3 - (mate_perch if mate_z >= mate_perch - 2.0 else 0.0)), 18.0, 0.3)
+	g._spr_rig(style, h.face, act[0], act[1], (h.pos + Vector2(0, -mate_z)).round(), Color.WHITE)
+	return true
 
 
 # на какой высоте друг: длина верёвки известна, место тоже, высота выходит сама
