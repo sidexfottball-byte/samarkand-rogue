@@ -124,6 +124,11 @@ func _step(line: String) -> void:
 				var a: Dictionary = g.Herd.live[i]
 				var q: Array = [[-250, -70], [5, -150], [170, -112], [-96, 34], [104, 40], [196, 34]][int(i) % 6]
 				a.merge({"pos": g.hero.pos + Vector2(q[0], q[1]), "goal": g.hero.pos + Vector2(q[0], q[1]), "t": 99.0, "walk": false, "way": Vector2(-q[0], 0)}, true)
+		"wreck":     # wreck вид,вид… — это в своём дворе сломали
+			var lot: Dictionary = g.Yard.here(g)
+			for k in lot["blocks"]:
+				if lot["blocks"][k][0] in w[1].split(","): lot["blocks"][k][1] = 0
+			g.Yard.rebuild(g)
 		"led":       # led вид — вывел зверя и вышел с ним на улицу; led out — вышел один
 			if w[1] != "out": g.Herd.Zoo.lead(g, g.Herd.own.filter(func(a): return a["kind"] == w[1])[0])
 			g.houses.leave(g)

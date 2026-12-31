@@ -1531,6 +1531,11 @@ func _yard_guest() -> void:
 	Y._move(g, to, Y.lots.filter(func(l): return l["own"] == "Тимур")[0])
 	await _wait(6.0)
 	_ok("переехал", Y.lots.size() == 2 and not Y.lots.any(func(l): return l["cell"] == "bazaar"), Y.lots.map(func(l): return l["cell"]))
+	# житель из заданий при игре вдвоём: друг его бьёт насмерть, а он падает и потом встаёт
+	var named = g.Strangers._man(g, "citizen", g.hero.pos.x / TS + 1.0, g.hero.pos.y / TS, func(_g, _e, _dt): pass, {"dweller": "umid"})
+	g._kill_enemy(named, false)
+	_ok("житель задания упал", named.dead and named.job.has("faint"))
+	_ok("и встал", await _until(func(): return not named.dead and named.hp > 0, g.FAINT + 6.0), [named.dead, named.hp])
 	print("NET_SET дворы ", _yards())
 	g.net.close()
 	await _wait(0.5)

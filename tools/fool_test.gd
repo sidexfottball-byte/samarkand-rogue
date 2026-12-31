@@ -90,14 +90,16 @@ static func run(game) -> String:
 	var guard = Foes.make(g, "shield", mid + Vector2(230, 40), 3)
 	guard.hp = 5
 	g.hero.pos = mid + Vector2(-330, 30)
+	e.job["t"] = 0.0      # отсчёт у дэва случайный: иногда он уже замахнулся, и камень ему нипочём. Здесь он спокоен
+	e.job["crack_at"] = g.time + 9.0
 	g.projs.append({"pos": e.pos + Vector2(-60, -22), "vel": Vector2(600, 0), "dmg": 1, "own": "hero", "kind": "stone", "life": 1.0})
 	_tick(8)
-	_ok("blames", e.job["step"] in ["hunt", "club"] and e.job["foe"] == guard, e.job["step"])
+	_ok("blames", e.job["step"] in ["hunt", "club"] and e.job["foe"] == guard, [e.job["step"], e.hp, e.pos - mid, guard.dead, guard.stun, guard.pos - mid, g.hero.pos - mid, g.projs.map(func(q): return [q["kind"], q["pos"] - mid]), e.type])
 	for i in 400:
 		_tick(1)
 		if guard.hp < 5 or guard.dead:
 			break
-	_ok("clubs", guard.hp < 5 or guard.dead, [guard.hp, e.job["step"], e.job["mad"], guard.pos - e.pos, guard.state])
+	_ok("clubs", guard.hp < 5 or guard.dead, [guard.hp, e.job["step"], e.job.get("mad", -1.0), guard.pos - e.pos, guard.state])
 	_ok("calms", _wait(e, ["walk", "rest", "aim"], 900), e.job["step"])
 	# рядом никого — камень просто камень
 	g.enemies.clear()
