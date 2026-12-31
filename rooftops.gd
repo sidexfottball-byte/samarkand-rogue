@@ -17,6 +17,12 @@ const SLIDE := 300.0
 const WALK := 165.0
 const CREEP := 80.0
 const BACK := 4
+const HATCH := 118.0            # лаз от дальнего края
+const SIDE := 40.0              # встаёт сбоку от лаза
+const IN := 1.15                # открыл крышку, шагнул, спустился
+const OUT := 1.0                # приподнял крышку, огляделся, вылез
+# сколько точек вор ушёл вниз, пока ладони держатся за край: по кадрам hatchgo с третьего
+const SUNK := [4.0, 12.0, 22.0, 34.0, 46.0, 52.0, 57.0, 64.0, 84.0]
 # место, клетки города от и до, строка мостовой под стеной, кольцо, что на другом конце: сундук и сколько в нём, или пусто
 const LIST := [
 	["craft", 108, 121, 39, 118, 60], ["craft", 126, 140, 13, 130, 0],
@@ -30,6 +36,7 @@ const LIST := [
 
 static var got := {}            # номер крыши -> день
 static var _art := {}
+static var mate := {}           # друг лезет в лаз: крыша, внутрь или наружу, время, сторона
 
 
 static func data() -> Dictionary:
@@ -38,6 +45,7 @@ static func data() -> Dictionary:
 
 static func restore(d) -> void:
 	got = {}
+	mate = {}
 	if d is Dictionary:
 		for k in d:
 			if str(k).is_valid_int() and int(str(k)) >= 0 and int(str(k)) < LIST.size() and (d[k] is float or d[k] is int):
@@ -188,7 +196,7 @@ static func step_on(g, i: int, x: float) -> void:
 	var h = g.hero
 	var e := ends(i)
 	g.net.acts.tell(g, "roof", "", h.pos, HIGH)
-	h.ride = {"how": "roof", "i": i, "x": clampf(x, e.x, e.y), "t": 0.0, "z": HIGH, "down": -1.0}
+	h.ride = {"how": "roof", "i": i, "x": clampf(x, e.x, e.y), "t": 0.0, "z": HIGH, "down": -1.0, "told": 0}
 	h.pos = foot(i, h.ride["x"])
 	h.kb = Vector2.ZERO
 	g._sfx("step_dirt", null, 0.0)
@@ -200,7 +208,7 @@ static func what(g) -> String:
 	var i: int = r["i"]
 	if chest(i) and full(g, i) and absf(r["x"] - far_x(i, 30.0)) < 34.0:
 		return "chest"
-	if pair(i) >= 0 and absf(r["x"] - far_x(i, 118.0)) < 34.0:
+	if pair(i) >= 0 and absf(r["x"] - far_x(i, HATCH)) < 44.0:
 		return "hatch"
 	if absf(r["x"] - ring_x(i)) < 40.0:
 		return "ring"
@@ -224,6 +232,12 @@ static func ride(g, dt: float) -> void:
 	h.kb = Vector2.ZERO
 	h.moving = false
 	h.sneaking = bool(g.inp["sneak"])
+	if int(r["t"] / 2.0) != r["told"]:      # друг мог подойти позже: пусть видит, что вор наверху
+		r["told"] = int(r["t"] / 2.0)
+		g.net.acts.tell(g, "roof", "", h.pos, HIGH if r["down"] < 0.0 else 0.0)
+	if r.has("hatch"):
+		_crawl(g, r, dt)
+		return
 	if r["down"] >= 0.0:
 		_slide(g, r, dt)
 		return
@@ -251,18 +265,129 @@ static func ride(g, dt: float) -> void:
 	match what(g):
 		"chest": _open(g, r["i"])
 		"hatch":
-			var to := pair(r["i"])
-			g._sfx("hatch", null, 0.0)
-			g.blink = 1.0
-			step_on(g, to, far_x(to, 118.0))
-			g._update_cam(1.0)
-			g.cam_f = g.cam
+			var at := far_x(r["i"], HATCH)
+			r["hatch"] = {"out": false, "t": 0.0, "side": -1.0 if r["x"] < at else 1.0, "from": r["x"]}
+			g._sfx("creak", null, 0.0)
+			g.net.acts.tell(g, "hatch", "", h.pos, float(r["i"] * 4 + (1 if r["x"] < at else 0)))
 		"ring":
 			r["down"] = HIGH
 			g.net.acts.tell(g, "roof")
 			r["x"] = ring_x(r["i"])
 			g._sfx("rope", null, 0.0)
 		_: _jump(g, r)
+
+
+# лаз: внутрь на этой крыше, наружу на другой. Темнеет только на миг, когда вор уже внизу
+static func _crawl(g, r: Dictionary, dt: float) -> void:
+	var h = g.hero
+	var q: Dictionary = r["hatch"]
+	var was: float = q["t"]
+	q["t"] += dt
+	var t: float = q["t"]
+	var at := far_x(r["i"], HATCH)
+	h.face = _hatch_face(q)
+	if not q["out"]:
+		r["x"] = lerpf(q["from"], at + q["side"] * SIDE, smoothstep(0.0, 0.12, t))
+		g.blink = clampf((t - IN + 0.14) / 0.14, 0.0, 1.0) * 0.75
+		if was < 0.62 and t >= 0.62:
+			g._sfx("body", null, -9.0)
+		if t >= IN:
+			var to := pair(r["i"])
+			g._sfx("hatch", null, -2.0)
+			step_on(g, to, far_x(to, HATCH))
+			# вылезает в сторону кольца: там больше места
+			h.ride["hatch"] = {"out": true, "t": 0.0, "side": signf(ring_x(to) - far_x(to, HATCH)), "from": 0.0}
+			h.ride["x"] = far_x(to, HATCH) + h.ride["hatch"]["side"] * SIDE
+			h.pos = foot(to, h.ride["x"])
+			h.face = _hatch_face(h.ride["hatch"])
+			g.net.acts.tell(g, "hatch", "", h.pos, float(to * 4 + 2 + (1 if h.ride["hatch"]["side"] < 0.0 else 0)))
+			g.blink = 0.75
+			g._update_cam(1.0)
+			g.cam_f = g.cam
+			return
+	elif t >= OUT:
+		r.erase("hatch")
+		r["t"] = 0.2
+		r["told"] = 0
+		g._sfx("hatch", null, -8.0)
+	h.pos = foot(r["i"], r["x"])
+
+
+static func _hatch_face(q: Dictionary) -> float:
+	return PI / 4.0 if q["side"] < 0.0 else PI * 0.75
+
+
+# кадр: движение, номер, сдвиг от лаза вбок, над крышей, насколько ушёл в лаз (меньше нуля: стоит рядом), открыта ли крышка 0..1
+static func _hatch_shot(q: Dictionary) -> Array:
+	var t: float = q["t"]
+	var s: float = q["side"]
+	if not q["out"]:
+		var lid: float = smoothstep(0.24, 0.42, t) * (1.0 - smoothstep(IN - 0.16, IN - 0.02, t))
+		if t < 0.42:
+			return ["hatchlid", clampi(int(t / 0.42 * 10.0), 0, 9), s * SIDE, 0.0, -1.0, lid]
+		if t < 0.62:
+			var u := (t - 0.42) / 0.20
+			return ["hatchgo", mini(2, int(u * 3.0)), s * SIDE * (1.0 - u), 14.0 * u * (1.0 - u) * 4.0 * 0.6, -1.0, lid]
+		var sink := clampf((t - 0.62) / (IN - 0.72), 0.0, 1.0) * 8.0
+		return _deep(sink, lid)
+	# сначала щель и глаза, потом весь
+	var open := 0.34 * smoothstep(0.04, 0.14, t) + 0.66 * smoothstep(0.30, 0.42, t)
+	open *= 1.0 - smoothstep(0.86, 0.98, t)
+	if t < 0.32:
+		return _deep(lerpf(8.0, 5.6, smoothstep(0.06, 0.2, t)), open)
+	if t < 0.68:
+		return _deep(lerpf(5.6, 0.0, (t - 0.32) / 0.36), open)
+	if t < 0.84:
+		var u := (t - 0.68) / 0.16
+		return ["hatchgo", 2 - mini(2, int(u * 3.0)), s * SIDE * u, 14.0 * u * (1.0 - u) * 4.0 * 0.6, -1.0, open]
+	return ["hatchlid", clampi(9 - int((t - 0.84) / (OUT - 0.84) * 10.0), 0, 9), s * SIDE, 0.0, -1.0, open]
+
+
+static func _deep(k: float, lid: float) -> Array:
+	var a := clampi(int(k), 0, 7)
+	return ["hatchgo", 3 + clampi(roundi(k), 0, 8), 0.0, 0.0, lerpf(SUNK[a], SUNK[a + 1], clampf(k - a, 0.0, 1.0)), lid]
+
+
+# вор в лазу: всё, что ниже передней кромки, скрыто
+static func _draw_crawl(g, style: String, i: int, q: Dictionary) -> void:
+	var s := _hatch_shot(q)
+	var y: float = foot(i, 0.0).y - HIGH
+	var face := _hatch_face(q)
+	g.hero_look = [style, s[0], s[1], face]
+	var at := Vector2(far_x(i, HATCH) + s[2], y)
+	if s[4] < 0.0:
+		var near := absf(s[2]) / SIDE      # чем ближе к лазу, тем дальше от нас: лаз посередине крыши
+		Pix.shadow(g.world, at + Vector2(0, -3.0 - 8.0 * (1.0 - near)), 18.0, 0.4 * near)
+		g._spr_rig(style, face, s[0], s[1], (at + Vector2(0, -s[3] - 8.0 * (1.0 - near))).round(), Color.WHITE)
+	else:
+		g._spr_rig_clip(style, face, s[0], s[1], (at + Vector2(0, -8.0 + s[4])).round(), roundf(y - 6.0))
+
+
+static func _lid(g, i: int) -> float:
+	var open := 0.0
+	var r = g.hero.ride
+	if r != null and r.get("how", "") == "roof" and r["i"] == i and r.has("hatch"):
+		open = _hatch_shot(r["hatch"])[5]
+	if not mate.is_empty() and mate["i"] == i:
+		open = maxf(open, _hatch_shot(mate)[5])
+	return open
+
+
+# друг полез: k — крыша, внутрь или наружу, с какой стороны (net_acts.gd)
+static func mate_go(g, k: float) -> void:
+	var n := int(k)
+	if n < 0 or n / 4 >= LIST.size():
+		return
+	mate = {"i": n / 4, "out": n & 2 != 0, "side": -1.0 if n & 1 else 1.0, "t": 0.0}
+	g._sfx("creak" if not mate["out"] else "hatch", foot(n / 4, far_x(n / 4, HATCH)), -4.0)
+
+
+static func mate_tick(dt: float) -> void:
+	if mate.is_empty():
+		return
+	mate["t"] += dt
+	if mate["t"] >= (OUT if mate["out"] else IN):
+		mate = {}
 
 
 static func _open(g, i: int) -> void:
@@ -316,6 +441,9 @@ static func _slide(g, r: Dictionary, dt: float) -> void:
 
 static func act(h) -> Array:
 	var r: Dictionary = h.ride
+	if r.has("hatch"):
+		var s := _hatch_shot(r["hatch"])
+		return [s[0], s[1]]
 	if r["down"] >= 0.0:
 		return ["ropewalk", posmod(int(r["down"] / 6.0), 12)]
 	if h.moving:
@@ -328,6 +456,9 @@ static func draw_hero(g) -> bool:
 	if not on(h) or h.dead:
 		return false
 	var r: Dictionary = h.ride
+	if r.has("hatch"):
+		_draw_crawl(g, g._hero_style().trim_suffix("_torch"), r["i"], r["hatch"])
+		return true
 	var a := act(h)
 	var style: String = g._hero_style()
 	var up: float = r["down"] if r["down"] >= 0.0 else HIGH
@@ -386,7 +517,7 @@ static func _draw_roof(g, c: CanvasItem, i: int) -> void:
 	# пожитки хозяев у бортика
 	for k in range(1, int((e.y - e.x) / 150.0) + 1):
 		var at := Vector2(e.x + k * 150.0 - 60.0, y - 26.0).round()
-		if absf(at.x - ring_x(i)) < 60.0 or absf(at.x - far_x(i, 118.0)) < 60.0 or absf(at.x - far_x(i, 30.0)) < 60.0:
+		if absf(at.x - ring_x(i)) < 60.0 or absf(at.x - far_x(i, HATCH)) < 60.0 or absf(at.x - far_x(i, 30.0)) < 60.0:
 			continue
 		match (i * 3 + k) % 3:
 			0: Pix.spr(c, "urn", at, 3)
@@ -402,13 +533,7 @@ static func _draw_roof(g, c: CanvasItem, i: int) -> void:
 					c.draw_rect(Rect2(at + Vector2(-21, -15 + q * 3), Vector2(42, 2)), [Color("a8783f"), Color("8a5a34")][q % 2])
 				c.draw_rect(Rect2(at + Vector2(-3, -18), Vector2(6, 21)), Color("e0c890"))
 	if pair(i) >= 0:      # лаз на чердак
-		var at := Vector2(far_x(i, 118.0), y - 14.0).round()
-		c.draw_rect(Rect2(at + Vector2(-27, -21), Vector2(54, 27)), F.INK)
-		c.draw_rect(Rect2(at + Vector2(-24, -18), Vector2(48, 21)), Color("7a4e2c"))
-		c.draw_rect(Rect2(at + Vector2(-18, -12), Vector2(36, 12)), Color("0e0b14"))
-		c.draw_rect(Rect2(at + Vector2(-9, -12), Vector2(3, 12)), Color("a8703e"))
-		c.draw_rect(Rect2(at + Vector2(6, -12), Vector2(3, 12)), Color("a8703e"))
-		c.draw_rect(Rect2(at + Vector2(-9, -6), Vector2(18, 3)), Color("c08a52"))
+		_draw_hatch(c, Vector2(far_x(i, HATCH), y - 6.0).round(), _lid(g, i))
 	if chest(i):
 		var at := Vector2(far_x(i, 30.0), y - 16.0).round()
 		Pix.shadow(c, at + Vector2(0, -3), 18.0, 0.4)
@@ -417,10 +542,45 @@ static func _draw_roof(g, c: CanvasItem, i: int) -> void:
 			g.houses._glint(g, c, at + Vector2(0, -34))
 
 
+# лаз: рама, лесенка внутри и крышка на петлях у дальнего края. at — середина передней кромки, open — крышка 0..1
+static func _draw_hatch(c: CanvasItem, at: Vector2, open: float) -> void:
+	c.draw_rect(Rect2(at + Vector2(-33, -30), Vector2(66, 36)), F.INK)
+	c.draw_rect(Rect2(at + Vector2(-30, -27), Vector2(60, 30)), Color("7a4e2c"))
+	c.draw_rect(Rect2(at + Vector2(-30, 0), Vector2(60, 3)), Color("a8703e"))
+	c.draw_rect(Rect2(at + Vector2(-24, -24), Vector2(48, 24)), Color("0e0b14"))
+	if open > 0.03:
+		for x in [-12, 9]:
+			c.draw_rect(Rect2(at + Vector2(x, -21), Vector2(3, 21)), Color("8a5a34"))
+		for y in [-18, -9]:
+			c.draw_rect(Rect2(at + Vector2(-9, y), Vector2(18, 3)), Color("a8703e"))
+	var a := open * 1.9      # за отвес: крышка ложится назад, на бортик
+	var tall := roundf(26.0 * cos(a) / 3.0) * 3.0
+	if tall >= 3.0:      # лежит или приоткрыта: видно верх
+		var up := roundf(14.0 * sin(a) / 3.0) * 3.0
+		var box := Rect2(at + Vector2(-27, -25), Vector2(54, tall - up if tall - up >= 3.0 else 3.0))
+		c.draw_rect(box.grow(2.0), F.INK)
+		c.draw_rect(box, Color("9a6638"))
+		for x in [-15, -3, 9]:
+			c.draw_rect(Rect2(at + Vector2(x, -25), Vector2(2, box.size.y)), Color("6a4224"))
+		c.draw_rect(Rect2(box.position, Vector2(54, 2)), Color("c08a52"))
+		if box.size.y > 15.0:      # перекладина и кольцо
+			c.draw_rect(Rect2(at + Vector2(-27, -18), Vector2(54, 4)), Color("7a4e2c"))
+			c.draw_rect(Rect2(at + Vector2(-5, -11), Vector2(10, 7)), F.INK)
+			c.draw_rect(Rect2(at + Vector2(-3, -9), Vector2(6, 3)), Color("b8bcc8"))
+	else:      # стоит за лазом: видно изнанку
+		var high := maxf(4.0, roundf(26.0 * sin(a) / 3.0) * 3.0)
+		var box := Rect2(at + Vector2(-27, -27 - high), Vector2(54, high))
+		c.draw_rect(box.grow(2.0), F.INK)
+		c.draw_rect(box, Color("6e4627"))
+		for x in [-15, -3, 9]:
+			c.draw_rect(Rect2(Vector2(at.x + x, box.position.y), Vector2(2, high)), Color("4c2f1a"))
+		c.draw_rect(Rect2(box.position, Vector2(54, 2)), Color("a8703e"))
+
+
 # подсказка у ног: что сделает E
 static func draw_high(g, c: CanvasItem) -> void:
 	var h = g.hero
-	if not on(h) or h.dead or h.ride["down"] >= 0.0:
+	if not on(h) or h.dead or h.ride["down"] >= 0.0 or h.ride.has("hatch"):
 		return
 	var word: String = {"chest": "Открыть сундук", "hatch": "Лаз: на другую крышу", "ring": "Спуститься по верёвке", "": "Спрыгнуть"}[what(g)]
 	var key := "ПРОБЕЛ" if what(g) == "" else "E"

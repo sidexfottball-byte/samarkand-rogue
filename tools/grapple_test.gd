@@ -259,9 +259,17 @@ static func _roofs() -> void:
 			g.day_n = day
 		if not R.on(g.hero): R.step_on(g, i, R.ring_x(i))
 		_tick(12)
-		g.hero.ride["x"] = R.far_x(i, 118.0)
+		g.hero.ride["x"] = R.far_x(i, R.HATCH)
 		g.inp["interact"] = true
 		_tick(1)
+		_ok("полез в лаз " + tag, g.hero.ride.has("hatch"))
+		for k in 150:      # пока лезет, никакие кнопки не сбивают
+			g.inp["roll"] = k % 7 == 0
+			g.inp["interact"] = k % 5 == 0
+			g.inp["move"] = Vector2(1, 0) if k % 20 < 10 else Vector2(-1, 1)
+			_tick(1)
+			if not R.on(g.hero) or not g.hero.ride.has("hatch"): break
+		g.inp["move"] = Vector2.ZERO
 		_ok("лаз ведёт на пару " + tag, R.on(g.hero) and g.hero.ride["i"] == R.pair(i) and R.LIST[R.pair(i)][0] == o[0])
 		# прыжок вниз с любого места: на мостовую, не в стену
 		var e: Vector2 = R.ends(i)

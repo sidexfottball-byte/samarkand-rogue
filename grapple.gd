@@ -891,6 +891,7 @@ static func mate_off() -> void:
 
 static func mate_tick(g, dt: float) -> void:
 	_mate_rise(g, dt)
+	g.Rooftops.mate_tick(dt)
 	if mate.is_empty():
 		return
 	mate["t"] += dt
@@ -935,10 +936,13 @@ static func _mate_rise(g, dt: float) -> void:
 
 # друг не на земле: тень внизу, сам на высоте
 static func _draw_ghost(g) -> bool:
-	if absf(mate_z) < 1.0:
-		return false
 	var h = g.hero
 	var style: String = _style(g)
+	if not g.Rooftops.mate.is_empty():
+		g.Rooftops._draw_crawl(g, style, g.Rooftops.mate["i"], g.Rooftops.mate)
+		return true
+	if absf(mate_z) < 1.0:
+		return false
 	var act: Array = g._hero_pose(style)
 	g.hero_look = [style, act[0], act[1], h.face]
 	if act[0] == "ropeswing":
