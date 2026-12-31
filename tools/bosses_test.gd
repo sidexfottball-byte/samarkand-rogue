@@ -69,6 +69,8 @@ static func _enter(key: String) -> void:
 	B.go(g, key, g.hero.pos)
 	g.hero.hp = 9
 	g.hero.faint_t = 0.0
+	g.hunger = 100.0      # тут проверяют боссов: в долгом прогоне вор иначе голодает и падает в обморок
+	g.Needs.water = 100.0
 
 
 static func _aim(at: Vector2) -> void:
