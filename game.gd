@@ -3742,8 +3742,8 @@ func _float(text: String, pos: Vector2, col: Color = Color.WHITE) -> void:
 	for pass_n in 5:      # слова и цифры не налезают друг на друга: длинное название приёма занимает всю свою длину
 		var free := true
 		for fl in floaters:
-			if (absf(fl["pos"].x - pos.x) < 100.0 or pos.x < fl["pos"].x + String(fl["text"]).length() * 10.0 and fl["pos"].x < pos.x + wide) and absf(fl["pos"].y - pos.y) < 20.0:
-				pos.y = fl["pos"].y - 20.0
+			if (absf(fl["pos"].x - pos.x) < 100.0 or pos.x < fl["pos"].x + String(fl["text"]).length() * 10.0 and fl["pos"].x < pos.x + wide) and absf(fl["pos"].y - pos.y) < 23.0:
+				pos.y = fl["pos"].y - 23.0
 				free = false
 		if free:
 			break
