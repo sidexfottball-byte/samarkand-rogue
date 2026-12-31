@@ -37,11 +37,6 @@ static func waiting(g) -> bool:
 	return locked(g) and not g.Tale.seen(g, "lavka") and g.Bosses.beaten.has("bazaar")
 
 
-# цели «купи лавку» ждут, пока лавку не починят
-static func hides(g, id: String) -> bool:
-	return locked(g) and (id == "farm:land" or id == "kin:usta" and int(g.Goals.Kin.of("usta")["step"]) == 0)
-
-
 # дверь: та, что выбрана раньше, а если карта сдвинулась, ближайшая к Салиму
 static func find(g) -> Dictionary:
 	if g.town == null:

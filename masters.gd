@@ -228,10 +228,10 @@ static func smith(g, line := "") -> Dictionary:
 	var edge: Dictionary = g.Mettle.offer(g, 40.0)
 	if not edge.is_empty():
 		opts.append({"t": edge["t"], "sub": str(edge["price"]), "act": func(): return _mend(g, edge["price"], edge["act"])})
-	opts = g.Goals.Kin.opts(g, "temirchi", func(): return smith(g)["opts"]) + opts
 	opts.append({"t": "Уйти"})
 	if line == "" and not g.foreign and not g.Goals.Kin.of("temirchi")["met"]:
 		line = g.Goals.Kin.d_hello("temirchi")
+		g.Goals.Kin.know(g, "temirchi")
 	if line == "":
 		line = "%s: ступень %d из %d. %s" % [nm, step, g.smithy.TOP, "Каждая закалка прибавляет удару 10 и открывает слот под руну." if step < g.smithy.TOP else "Лучше уже не сделать, дальше дело за рунами."]
 	return {"line": line, "opts": opts}

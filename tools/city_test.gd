@@ -508,19 +508,18 @@ static func _day() -> void:
 static func _story() -> void:
 	var keep: Dictionary = g.story.duplicate(true)
 	g.story = keep.duplicate(true)
-	g.story["seen"] = ["seal", "maid", "palace"]
+	g.story["seen"] = ["fence_intro", "maid", "palace"]
 	g.story["ending"] = ""
 	g.clock = g.NIGHT_START
 	_fresh("palace")
 	_say("palace_open", _find("palace", "palace_door").is_empty() and not g.town.path(g.hero.pos, g.town.cell_of("home")["start"] * TS).is_empty())
-	_say("letters", _find("bazaar", "letter", "kind").size() > 0 and _find("registan", "letter", "kind").size() > 0)
+	_say("no_old_notes", _find("bazaar", "letter", "kind").size() == 0 and _find("registan", "letter", "kind").size() == 0)
 	g._ring_taken()
 	g.enemies = []
 	g.go_home()
 	_say("ending", g.story["ending"] == "road" and g.mode == "win", g.story["ending"])
 	g.story = keep
 	g.story["seen"] = []
-	_say("letter_waits", not g._story_cond("letter_shahizinda"))
 
 
 static func _saves() -> void:

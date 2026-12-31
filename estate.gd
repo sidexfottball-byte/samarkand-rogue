@@ -295,8 +295,7 @@ static func page(g, lot: Dictionary) -> Dictionary:
 		opts.append({"t": "Лавка на двоих с другом: %s" % ("да" if Y(g).shared else "нет"), "act": func():
 			Y(g).shared = not Y(g).shared
 			return page(g, lot)})
-	if not g.Goals.Kin.of("usta")["met"] or g.Goals.Kin.ready(g, "usta"):
-		opts = g.Goals.Kin.opts(g, "usta", func(): return page(g, lot)["opts"]) + opts
+	g.Goals.Kin.know(g, "usta")
 	opts.append({"t": "Уйти", "act": func(): return ""})
 	return {"line": line, "opts": opts}
 

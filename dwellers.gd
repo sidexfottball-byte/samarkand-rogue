@@ -264,6 +264,7 @@ static func _chat(g, p: Dictionary) -> void:
 	var line := hello(g, id)
 	if not g.foreign and id in ["umid", "ali"] and not g.Goals.Kin.of(id)["met"]:
 		line = g.Goals.Kin.d_hello(id)
+		g.Goals.Kin.know(g, id)
 	m["met"] = g.day_n
 	Talk.open(g, e, e.nm, e.style, line, _menu(g, id), mood(g, id))
 
@@ -276,7 +277,6 @@ static func mood(_g, id: String) -> String:
 static func _menu(g, id: String) -> Array:
 	var out := []
 	if not g.foreign and id in ["umid", "ali"]:
-		out = g.Goals.Kin.opts(g, id, func(): return _menu(g, id))
 		if id == "umid":
 			out.append({"t": "Саженцы плодовых деревьев", "act": func(): return {"line": "Яблоня любит солнце, гранат терпение, а козы любят всё сразу. Что посадишь?", "opts": g.Orchard.goods(g, func(): return {"line": "Заходи ещё.", "opts": _menu(g, id)})}})
 	if id == "umid" and g.Kishlak.active(g):

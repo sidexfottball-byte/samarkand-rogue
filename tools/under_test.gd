@@ -223,7 +223,7 @@ static func run(game) -> String:
 	# ---- закрытый квартал: пускает, не выкидывает, сюжет цел
 	g.Road.whole = false
 	g.Road.step = 1
-	g.Road.did = {}
+	g.Road.kept = []
 	_ok("квартал закрыт", not g.Road.open(g, "craft"))
 	U.enter_at(g, "bazaar", "bazaar")
 	U.up(g, "craft")

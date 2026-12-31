@@ -1885,7 +1885,6 @@ func _fill_place(dk: String) -> void:
 		_merchants()
 	houses.wares(self, dk)
 	_place_hideouts(dk)
-	_place_letter(dk)
 	if town != null:
 		night.fill(self, dk)
 	if dk == "bazaar":
@@ -3531,7 +3530,6 @@ func _update_play(dt: float) -> void:
 	Korvon.tick(self, dt)
 	Goals.tick(self)
 	Yard.Market.lead(self)
-	Goals.Kin.tick(self)
 	Talents.tick(self)
 	Skills.tick(self, dt)
 	if not enemies.is_empty():      # по одному за кадр: кто рядом, тому заранее готовим фигурку
@@ -3644,7 +3642,6 @@ func _trophy(id: String) -> void:
 	museum.got.append(id)
 	trophies += int(GOAL_VALUE[id])
 	(town if town != null else houses.run["town"]).gone[id] = true
-	Road.note(self, "loot:" + id)
 	_say(DTEXT[id]["got"] if Places.NAMES.has(id) else String(Places.CITY[id][1]), 5.0)
 	if id == "palace":      # над отцом монеты не звенят
 		Dwellers.tell(self, "Слыхал? Эмира больше нет, трон стоит пустой.")
@@ -5204,8 +5201,6 @@ func _interact_target(include_house := false) -> Dictionary:
 	if not uniform.is_empty():
 		return uniform
 	var mate := Guide.near(self)
-	if mate.is_empty():
-		mate = Road.near(self)
 	if mate.is_empty():
 		mate = Sneaks.near(self)
 	if mate.is_empty():
@@ -7063,7 +7058,6 @@ func _draw_marks() -> void:
 	night.draw_over(self, c)
 	Weak.draw(self, c)
 	Works.draw_over(self, c)
-	Goals.Kin.draw_over(self, c)
 	if lvl.key == "deep":
 		deep.draw_high(self, c)
 		GolemRide.draw_over(self, c)
@@ -8473,7 +8467,7 @@ func _dests() -> Array:
 		dest = "home"
 		return Under.places()
 	var dl := ["bazaar", "mahalla"]
-	if "shahizinda" in DISTRICTS and _story_seen("seal"):
+	if "shahizinda" in DISTRICTS and _story_seen("fence_intro"):
 		dl.append("shahizinda")
 	if "palace" in DISTRICTS and _story_seen("palace"):
 		dl.append("palace")
@@ -11579,7 +11573,7 @@ func _pen_sell(i: int) -> bool:
 # частей, они у боссов. За дверью зверь, и это заколдованный отец. Сценки: tale.gd и stage.gd. Нигору вор до дворца не знает.
 # Все имена, кроме имени героя, вымышленные.
 
-const STORY_ORDER := ["fence_intro", "seal", "friend", "letter_bazaar", "letter_registan", "letter_mahalla", "letter_shahizinda", "letter_gur", "letter_bibi", "letter_observatory", "letter_whole", "maid", "palace", "end_road"]
+const STORY_ORDER := ["fence_intro", "friend", "maid", "palace", "end_road"]
 const STORY_SCENES := {
 	"prologue": {"title": "Воспоминание", "art": "coup", "lines": [
 		["", "Мне было шесть. В ту ночь над дворцом эмира стояло зарево."],
@@ -11596,38 +11590,17 @@ const STORY_SCENES := {
 		["Письмо мамы", "«Сынок, твой отец жив. Найди его. Он там, за дверью во дворце.»"],
 		["Наставник", "Ту дверь открывает скрижаль. Её раскололи на четыре части и раздали четверым."],
 		["Наставник", "Первая часть у менялы Абдулла-бая. Ступай на Базар."]]},
-	"seal": {"title": "Мамины записки", "lines": [
-		["Мирзо-домла", "Я помню твою маму, {name}. Она искала твоего отца и всё записывала."],
-		["Мирзо-домла", "Листы она спрятала в старых местах: Шахи-Зинда, Гур-Эмир, Биби-Ханым и башня звёзд."],
-		["", "Шахи-Зинда на севере города. Карта города — клавиша M."]]},
 	"friend": {"title": "Старый друг", "lines": [
 		["Карим", "{name}! Это я, Карим. Помнишь, мы вместе таскали лепёшки у тандыра?"],
 		["Карим", "Слышал, ты теперь берёшься за большие дела. Если что, я на твоей стороне."]]},
-	"letter_bazaar": {"title": "Находка: долговая книга", "lines": [
-		["Долговая книга менялы", "«От Зулмат-бека принят кусок скрижали. Держать при себе и никому не показывать.»"]]},
-	"letter_registan": {"title": "Находка: летопись медресе", "lines": [
-		["Летопись медресе", "«Скрижаль раскололи на четыре части. Хранят их меняла, начальник стражи, атаман и звездочёт.»"]]},
-	"letter_mahalla": {"title": "Находка: расписка сборщика", "lines": [
-		["Расписка сборщика податей", "«Собрано с Махалли сверх подати. Половина Зулмат-беку, половина людям Кара-Бурана, чтобы молчали.»"]]},
-	"letter_shahizinda": {"title": "Мамина записка: Шахи-Зинда", "lines": [
-		["Записка мамы", "«Твой отец ушёл во дворец и не вернулся. Стража говорит, что такого человека там не было.»"]]},
-	"letter_gur": {"title": "Мамина записка: Гур-Эмир", "lines": [
-		["Записка мамы", "«По ночам из дворца слышен рёв. Говорят, там на цепи держат зверя.»"]]},
-	"letter_bibi": {"title": "Мамина записка: Биби-Ханым", "lines": [
-		["Записка мамы", "«В тронном зале есть железная дверь. Её боится даже сам Зулмат-бек.»"]]},
-	"letter_observatory": {"title": "Мамина записка: башня звёзд", "lines": [
-		["Записка мамы", "«Я уже близко. Если не вернусь, {name}, не сердись на меня.»"]]},
-	"letter_whole": {"title": "Четыре записки", "lines": [
-		["", "Я разложил все четыре листа рядом. Мама так и не дошла до той двери."],
-		["{name}", "Значит, дойду я."]]},
 	"maid": {"title": "Свой человек во дворце", "lines": [
 		["Карим", "Я нашёл тебе помощь. Кухарка Зебо работает во дворце и не любит Зулмат-бека."],
-		["Карим", "Добудь связку ключей начальника ночной стражи, и она откроет калитку изнутри."]]},
+		["Карим", "Ключи начальника ночной стражи у тебя. С ними она откроет калитку изнутри."]]},
 	"palace": {"title": "Калитка дворца", "lines": [
 		["Кухарка Зебо", "Ключи у тебя? Тогда приходи ночью, я открою калитку."],
 		["", "Дворец эмира стоит на западе города. Калитка теперь открыта."]]},
 }
-const STORY_STYLES := {"Мать": "trader_w", "Ходжа Салим": "merchant", "Мирзо-домла": "elder", "Карим": "citizen2", "Наставник": "elder", "Кухарка Зебо": "trader_w", "Зулмат-бек": "emir"}
+const STORY_STYLES := {"Мать": "trader_w", "Ходжа Салим": "merchant", "Карим": "citizen2", "Наставник": "elder", "Кухарка Зебо": "trader_w", "Зулмат-бек": "emir"}
 # финал словами: его видят, только когда играют вдвоём, одному показывает сценка (tale.gd)
 # третье поле — картинка (father.gd, draw_road)
 const ENDINGS := {
@@ -11638,7 +11611,6 @@ const ENDINGS := {
 		["", "Я всё равно его найду, как бы далеко он ни ушёл.", 1],
 		["", "Конец первой главы. Погреб цел, добро на месте, Самарканд ждёт.", 4]]},
 }
-const LETTER_SPOTS := {"bazaar": Vector2(14.6, 9.6), "registan": Vector2(11.4, 12.4), "mahalla": Vector2(16.4, 6.6), "shahizinda": Vector2(20.2, 8.4), "gur": Vector2(12.6, 39.2), "bibi": Vector2(6.8, 5.8), "observatory": Vector2(57.6, 28.4)}
 const NAME_MAX := 14
 
 
@@ -11647,26 +11619,17 @@ func _story_seen(id: String) -> bool:
 
 
 func _story_cond(id: String) -> bool:
-	var lt: Array = story["letters"]
 	match id:
 		"fence_intro":
 			return runs >= 1 or tutor.schooled or tutor.done      # письмо мамы: сразу после уроков
-		"seal":
-			return runs >= 2 and _story_seen("fence_intro")
 		"friend":
-			return runs >= 3 and _story_seen("seal")
+			return runs >= 3 and _story_seen("fence_intro")
 		"maid":
-			return _story_seen("letter_registan") or bool(story["keys"])
-		"letter_whole":
-			return Road.PAGES.all(func(k): return k in lt)
+			return bool(story["keys"])
 		"palace":
 			return _story_seen("maid") and bool(story["keys"]) and Road.open(self, "palace")
 		"end_road":
 			return story.get("ending", "") == "road" and not Tale.waits(self)
-	if id == "letter_shahizinda" and not _story_seen("seal"):
-		return false          # до Шахи-Зинды можно дойти раньше, но записку он поймёт только после рассказа домлы
-	if id.begins_with("letter_"):
-		return id.substr(7) in lt
 	return false
 
 
@@ -11715,7 +11678,7 @@ func _story_play(id: String) -> void:
 	if id == "friend":
 		story["friend"] = true
 	# рассказали дорогу: место появляется на карте
-	var told: String = {"seal": "shahizinda", "palace": "palace"}.get(id, "")
+	var told: String = "palace" if id == "palace" else ""
 	if told != "" and not (told in places_seen) and Road.open(self, told):
 		places_seen.append(told)
 	_save()
@@ -11779,9 +11742,9 @@ func _scene_choose(k: int) -> void:
 	_save()
 
 
-# прочитанное письмо или разговор со служанкой сразу ведёт к следующей сцене, если она готова
+# разговор со служанкой сразу ведёт к следующей сцене, если она готова
 func _story_check_after(closed: String) -> void:
-	if closed.begins_with("letter_") or closed == "maid":
+	if closed == "maid":
 		_story_check()
 
 
@@ -11839,7 +11802,7 @@ func _spr_rig_on(c: CanvasItem, style: String, face: float, anim: String, frame:
 
 
 # Four approved story pages use the same lacquer, copper and tile lettering as the title.
-const ILLUMINATED_STORIES := {"prologue":"b77358","school_done":"c49b62","fence_intro":"c49b62","seal":"77b0ae","friend":"91ac84","letter_bazaar":"d2a460","letter_registan":"7da7b7","letter_mahalla":"af9171","letter_shahizinda":"b99bb0","letter_gur":"c49b62","letter_bibi":"7da7b7","letter_observatory":"91ac84","letter_whole":"b99bb0","maid":"bea0b3","palace":"83aca5","end_road":"8ba1bd"}
+const ILLUMINATED_STORIES := {"prologue":"b77358","school_done":"c49b62","fence_intro":"c49b62","friend":"91ac84","maid":"bea0b3","palace":"83aca5","end_road":"8ba1bd"}
 
 const Portrait := preload("res://portrait.gd")
 const Vitals := preload("res://vitals.gd")      # лицо, сердца, полоски на экране
@@ -11884,15 +11847,6 @@ func _story_page(c:CanvasItem) -> void:
 			_draw_coup_art(c,art,opening)
 		elif id == "end_road" and speaker == "":
 			Father.draw_road(self,c,art,int(ln[2]),opening)
-		elif id.begins_with("letter_") and speaker == "":
-			_draw_letter_art(c,art,opening)
-			# Colour of the wax and a stamped eight-point rosette identify each document.
-			var wax := art.position+Vector2(90,240)
-			c.draw_circle(wax,20,Color(a.darkened(0.42),opening))
-			c.draw_circle(wax,15,Color(a.darkened(0.18),opening))
-			for j in 8:
-				var ray := Vector2.RIGHT.rotated(j*PI/4)
-				c.draw_line(wax+ray*3,wax+ray*11,Color(Color("eed7af"),opening),1.4,true)
 		else:
 			_draw_face(c,art,_portrait_who(speaker),Portrait.mood_of(String(ln[1]),_portrait_who(speaker)),opening)
 		# A brief vellum wash unifies the illustration with the moving panel.
@@ -12362,15 +12316,6 @@ func _story_kept() -> Dictionary:
 			out["letters"].append(lt)
 	return out
 
-
-func _place_letter(dk: String) -> void:
-	if not LETTER_SPOTS.has(dk) or dk in story["letters"] or dk in hero.letters:
-		return
-	var sp: Vector2 = LETTER_SPOTS[dk]
-	_prop("letter", sp.x, sp.y, [], false, "letter", {"letter": dk, "label": "Старая бумага", "time": 0.5})
-
-
-# ---------- друг-сирота Карим ----------
 
 func _spawn_friend() -> void:
 	friend = null
@@ -14002,29 +13947,13 @@ func _run_scenarios() -> void:
 		if scene != null:
 			seen26.append(scene["id"])
 			_scene_skip()
-	var order26: bool = seen26 == ["fence_intro", "seal", "friend"] and bool(story["friend"])
-	# письмо на базаре: подобрать, сдать, прочесть в логове
+	var order26: bool = seen26 == ["fence_intro", "friend"] and bool(story["friend"])
 	daytime = false
 	start_district = 0
 	dest = "bazaar"
 	scn_no_friend = true
 	_new_run()
-	var let26: Dictionary = {}
-	for p in props:
-		if p["kind"] == "letter":
-			let26 = p
-	enemies = []
-	_reset_actor((let26["pos"] + Vector2(0, 30)) / TS, false)
-	_interact()
-	_step(1.0)
-	var got26: bool = "bazaar" in hero.letters
-	hero.coins = 5
-	_escape()
-	_enter_lair()
-	var read26: bool = scene != null and scene["id"] == "letter_bazaar"
-	_scene_skip()
-	_new_run()
-	var gone26 := true
+	var gone26 := true      # старых записок в городе больше нет
 	for p in props:
 		if p["kind"] == "letter":
 			gone26 = false
@@ -14054,9 +13983,9 @@ func _run_scenarios() -> void:
 	hero_name = ""
 	story = {"seen": [], "letters": [], "fence": "", "friend": false, "keys": false, "ending": ""}
 	_load_save()
-	var saved26: bool = hero_name == saved_name and "bazaar" in story["letters"]
-	var ok26: bool = named26 and order26 and got26 and read26 and gone26 and maid26 and pal26 and lured26 and saved26
-	out.append("26 story named=%s order=%s letter_got=%s letter_read=%s letter_gone=%s maid=%s palace=%s friend_lures=%s saved=%s ok=%s" % [str(named26), str(order26), str(got26), str(read26), str(gone26), str(maid26), str(pal26), str(lured26), str(saved26), str(ok26)])
+	var saved26: bool = hero_name == saved_name and "maid" in story["seen"]
+	var ok26: bool = named26 and order26 and gone26 and maid26 and pal26 and lured26 and saved26
+	out.append("26 story named=%s order=%s no_notes=%s maid=%s palace=%s friend_lures=%s saved=%s ok=%s" % [str(named26), str(order26), str(gone26), str(maid26), str(pal26), str(lured26), str(saved26), str(ok26)])
 	hero_name = ""
 	story = {"seen": [], "letters": [], "fence": "", "friend": false, "keys": false, "ending": ""}
 	scene = null
@@ -14248,7 +14177,7 @@ func _run_scenarios() -> void:
 	# 30. Шахи-Зинда: открывается печатью, ночью двое торговцев не спят, днём паломники; плиты-ловушки
 	story["seen"] = []
 	var closed30: bool = not ("shahizinda" in _dests())
-	story["seen"] = ["seal"]
+	story["seen"] = ["fence_intro"]
 	var open30: bool = "shahizinda" in _dests()
 	story["seen"] = []
 	start_district = DISTRICTS.find("shahizinda")
@@ -14264,13 +14193,10 @@ func _run_scenarios() -> void:
 		elif e30.type == "citizen":
 			pil30 += 1
 	var goal30 := false
-	var letter30 := false
 	for p30 in props:
 		if p30["kind"] == "keychest" and p30["label"] == "Тайник Зулмат-бека":
 			goal30 = true
-		if p30["kind"] == "letter" and p30["letter"] == "shahizinda":
-			letter30 = true
-	var night30: bool = lvl.key == "shahizinda" and not _is_day() and mer30 == 2 and awake30 and pil30 == 2 and goal30 and letter30 and traps.size() == 8
+	var night30: bool = lvl.key == "shahizinda" and not _is_day() and mer30 == 2 and awake30 and pil30 == 2 and goal30 and traps.size() == 8
 	# ловушка: шагнул не крадучись — минус сердце и шум; крадучись — видна заранее и не срабатывает
 	enemies = []
 	var tr30: Dictionary = traps[0]
@@ -14312,7 +14238,7 @@ func _run_scenarios() -> void:
 	story = {"seen": [], "letters": [], "fence": "spare", "friend": false, "keys": true, "ending": ""}
 	hero_name = "Тимур"
 	var closed31: bool = not ("palace" in _dests())
-	story["seen"] = ["prologue", "fence_intro", "seal", "friend", "maid", "palace"]
+	story["seen"] = ["prologue", "fence_intro", "friend", "maid", "palace"]
 	var open31: bool = "palace" in _dests()
 	start_district = DISTRICTS.find("palace")
 	daytime = false

@@ -11,9 +11,9 @@ const Taken := preload("res://taken.gd")
 const SETS := {
 	"thief": {"name": "Наряд вора", "from": "school_done", "top": "", "tale": "Бирюзовый шарф и красный кушак: так одет тот, кто сдал последний урок."},
 	"rags": {"name": "Лохмотья сироты", "from": "", "top": "patch", "tale": "Мешковина и заплаты. С этого всё началось."},
-	"night": {"name": "Ночная тень", "from": "seal", "top": "wrap", "tale": "Тёмный платок до глаз. Вор лица не показывает."},
+	"night": {"name": "Ночная тень", "from": "maid", "old": "seal", "top": "wrap", "tale": "Тёмный платок до глаз. Вор лица не показывает."},
 	"guest": {"name": "Гость базара", "from": "friend", "top": "chapan_doppi", "tale": "Зелёный чапан и тюбетейка: Карим принёс, чтобы ты сошёл за купца."},
-	"noble": {"name": "Бекзода", "from": "letter_shahizinda", "top": "turban", "tale": "Бордовый шёлк и белая чалма. Так одеваются сыновья беков."},
+	"noble": {"name": "Бекзода", "from": "palace", "old": "letter_shahizinda", "top": "turban", "tale": "Бордовый шёлк и белая чалма. Так одеваются сыновья беков."},
 	"emir": {"name": "Халат эмира", "from": "end", "top": "chapan_turban", "tale": "Парча и чалма с рубином. Зулмат-беку они больше не нужны."},
 	# простая одежда с базара: в своих местах вора узнаёт меньше людей (plain.gd)
 	"farmer": {"name": "Одежда дехканина", "from": "shop", "top": "doppi", "tale": "Льняная рубаха и старая тюбетейка."},
@@ -84,8 +84,8 @@ func has(g, id: String) -> bool:
 			return g.runs > 0 or g.tutor.done or g.tutor.schooled or g.tutor.legacy or g._story_seen("school_done")
 		"end":
 			return ["end_road", "end_throne", "end_rob"].any(func(id): return g._story_seen(id))
-		var from:
-			return g._story_seen(from)
+		var from:      # old — прежняя сцена: у кого наряд уже есть, тот его не теряет
+			return g._story_seen(from) or SETS[id].has("old") and g._story_seen(SETS[id]["old"])
 
 
 func owned(g) -> Array:

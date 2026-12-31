@@ -73,6 +73,8 @@ static func run(game) -> String:
 	City._say("побочка пошла", L.active(g), g.story.get("scenes", []))
 	City._say("дверь запомнена", g.story.get("lavka_door", "") == L.find(g)["id"], g.story.get("lavka_door", ""))
 	City._say("в кишлак пускают", g.Road.open(g, "village"), "")
+	City._say("сюжет первым, лавка следом", g.Goals.left(g).map(func(o): return o["id"]).slice(0, 2) == ["road:boss:slums", "lavka"], g.Goals.left(g))
+	g.Goals.pick = "lavka"      # на карте выбрал лавку
 	var q: Dictionary = g.Goals.now(g)
 	City._say("цель: тополя", q.get("id", "") == "lavka" and "0/8" in q.get("text", ""), q)
 	var grove: Vector2 = g.Goals.spot(g, q)

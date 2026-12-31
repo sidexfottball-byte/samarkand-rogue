@@ -1,5 +1,5 @@
 extends RefCounted
-# Верхом, звери у входа в лаз, бумага не теряется, «что дальше»: --scn --district=city --only=steed_test
+# Верхом, звери у входа в лаз: --scn --district=city --only=steed_test
 const City := preload("res://tools/city_test.gd")
 static var g
 
@@ -109,34 +109,6 @@ static func _wait() -> void:
 	_tick(2)
 
 
-static func _paper() -> void:
-	var G = g.Goals
-	var R = g.Road
-	var spot: Vector2 = (R.Way.off("bazaar") + g.LETTER_SPOTS["bazaar"]) * 48.0
-	var road: Array = g.town.path(g.town.cell_of("bazaar")["start"] * 48.0, spot)
-	_ok("к бумаге есть дорога", road.size() > 3, road.size())
-	g.story["letters"] = []
-	g.hero.letters = []
-	R.restore(g, {"free": false, "step": 1}, true)
-	G.restore(null)
-	G.tick(g)
-	g.msgs = []
-	g.hero.letters = ["bazaar"]
-	_ok("неси домой", R.text(g, "letter:bazaar") == "Донеси находку до дома")
-	_ok("в сохранении", "bazaar" in g._story_kept()["letters"] and g.story["letters"].is_empty())
-	g._keep_letters()
-	_ok("поймали: бумага дома", "bazaar" in g.story["letters"] and g.hero.letters.is_empty())
-	G.tick(g)
-	var said := str(g.msgs)
-	_ok("говорит, что дальше", said.contains("Сделано. Дальше: "), said)
-	g.msgs = []
-	G.tick(g)
-	_ok("один раз", g.msgs.is_empty(), g.msgs)
-	g.story["letters"] = []
-	R.restore(g, null)
-	G.restore(null)
-
-
 static func run(game) -> String:
 	g = game
 	City.g = g
@@ -145,7 +117,6 @@ static func run(game) -> String:
 	_calm()
 	_ride()
 	_wait()
-	_paper()
 	g.god = false
 	g.hero.pets = []
 	g.city_on = false

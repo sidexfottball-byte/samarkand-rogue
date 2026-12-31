@@ -1,5 +1,5 @@
 extends RefCounted
-# Добыча и огород: страница, где что взять, грядки, урожай на прилавок, цели. --scn --district=city --only=supply_test
+# Добыча и огород: страница, где что взять, грядки, урожай на прилавок. --scn --district=city --only=supply_test
 const City := preload("res://tools/city_test.gd")
 static var g
 
@@ -17,12 +17,10 @@ static func run(game) -> String:
 	var G = g.Goals
 	for m in [S, G, G.Kin, g.Yard, g.Works, g.Way]:
 		m.restore(null)
-	for id in G.Kin.LIST:
+	for id in G.Kin.LIST:      # Умид в друзьях (старое сохранение): две с грядки
 		G.Kin.st[id] = {"met": true, "step": 3, "n": 0}
 	g.pantry = []
 	g.larder = {}
-	G.tick(g)
-	_ok("первая цель", G.now(g).get("id", "") == "farm:dig", G.now(g))
 	# у каждой строки есть имя, место, смысл и куда идти
 	for id in S.ids():
 		_ok("строка " + id, S.title(id) != "" and S.PLACE.has(id) and S.WHY.has(id) and S.have(g, id) == 0, S.have(g, id))
@@ -47,8 +45,6 @@ static func run(game) -> String:
 	_ok("ждать", S.wait(g, tree) == 2 and "2 дня" in g.price_tags[0][1], g.price_tags)
 	g.price_tags = []
 	var c: int = g.hero.coins
-	G.tick(g)
-	_ok("плата за дерево", g.hero.coins == c + 20 and G.now(g)["id"] == "farm:land", [g.hero.coins - c, G.now(g)])
 	# страница на карте
 	g.mode = "play"
 	g.pause.open_map(g)
@@ -75,21 +71,13 @@ static func run(game) -> String:
 		var b: Dictionary = lot["beds"][keys[k]]
 		_ok("подпись %d" % k, S.bed_info(g, b, g._bed_state(b)) != "", "")
 	_ok("завтра сгниёт", "сгниёт" in S.bed_info(g, lot["beds"][keys[0]], "grow"))
-	G.tick(g)
-	_ok("цель: урожай", G.now(g)["id"] == "farm:crop", G.now(g))
 	g._bed_act(lot["beds"][keys[1]])      # Умид уже научил: две с грядки
-	G.tick(g)
-	_ok("цель: продать", G.now(g)["id"] == "farm:sell" and S.crates(g) == 2, G.now(g))
+	_ok("корзины на продажу", S.crates(g) == 2, S.crates(g))
 	# на прилавок: своё, не краденое; мука и испорченное тут ни при чём
 	_ok("выложил", S.sell(g, lot) == 2 and g.pantry.is_empty() and lot["shop"]["goods"][-1]["id"] == "h_qovun" and not g.Shop.is_hot(g, lot["shop"]["goods"][-1]))
 	_ok("продал", g.Shop.sell(g, lot, lot["shop"]["goods"].size() - 1) > int(g.CROPS["qovun"]["seed"]))
-	G.tick(g)
-	_ok("цель: дерево", G.now(g)["id"] == "farm:tree" and S.spot(g, "farm:tree") == g.Orchard.seller(g), G.now(g))
 	S.did["tree"] = true
-	G.tick(g)
 	S.did["fruit"] = true
-	G.tick(g)
-	_ok("цели огорода закрыты", S.goals(g).is_empty() and G.now(g)["id"] == "deep", G.now(g))
 	var kept = JSON.parse_string(JSON.stringify(S.data()))
 	S.restore(kept)
 	_ok("сохранилось", S.did.has("dig") and S.did.has("crop") and S.did.has("sell"))

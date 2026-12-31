@@ -1,6 +1,6 @@
 extends RefCounted
 # Добыча и огород, чтобы было видно без догадок: что где берут, сколько уже есть и зачем оно нужно.
-# Страница «Добыча» на карте (M, потом Q или кнопка), таблички у деревьев и глины, строка про грядки под часами, урожай на свой прилавок и цели.
+# Страница «Добыча» на карте (M, потом Q или кнопка), таблички у деревьев и глины, строка про грядки под часами, урожай на свой прилавок.
 const TS := 48.0
 const Pix := preload("res://pix.gd")
 const B := preload("res://blocks.gd")
@@ -32,22 +32,13 @@ const WHY := {
 	"uzum": "Перекус. Корзина в лавке",
 	"un": "Самса, манты и лагман",
 	"meva": "Сытость и вода. Корзины в лавке, из дерева доски"}
-const PLACE := {"wood": "Тополя в махалле", "clay": "Берег, мастера", "brick": "Печь, мастера", "stone": "Старое кладбище", "iron": "Горн дома, из руды", "ore": "Подземелье, жилы", "ore_cu": "Подземелье, реже", "copper": "Горн дома, из руды", "coal": "Горн дома, из дерева",
+const PLACE := {"wood": "Тополя в махалле", "clay": "Берег, мастера", "brick": "Печь, мастера", "stone": "Салим на Базаре", "iron": "Горн дома, из руды", "ore": "Подземелье, жилы", "ore_cu": "Подземелье, реже", "copper": "Горн дома, из руды", "coal": "Горн дома, из дерева",
 	"sabzi": "Грядка или Базар", "piyoz": "Грядка или Базар", "poliz": "Грядка", "chorva": "Хлев", "uzum": "Своя лоза", "un": "Своё поле или Базар", "meva": "Город и свой сад"}
 const NAME := {"sabzi": "Морковь", "piyoz": "Лук", "poliz": "Бахча", "chorva": "Скотина", "uzum": "Виноград", "un": "Мука", "meva": "Фрукты"}
 const PIC := {"sabzi": "sabzi", "piyoz": "piyoz", "poliz": "b_tarvuz", "chorva": "b_tuxum", "uzum": "grapes", "meva": "b_olma"}
 const BUILD := {"sabzi": "garden", "piyoz": "garden", "poliz": "garden", "uzum": "vines", "un": "field", "chorva": "byre"}
 # урожай на своём прилавке: вид → товар
 const GOOD := {"sabzi": "h_sabzi", "piyoz": "h_piyoz", "qovun": "h_qovun", "turp": "h_turp", "tarvuz": "h_tarvuz", "qovoq": "h_qovoq", "sut": "h_sut", "tuxum": "h_tuxum", "jun": "h_jun", "uzum": "h_uzum", "olma": "h_olma", "orik": "h_orik", "gilos": "h_gilos", "shaftoli": "h_shaftoli", "anor": "h_anor", "tut": "h_tut"}
-const LIST := [
-	{"id": "farm:dig", "text": "Добудь материал: сруби тополь", "pay": 20},
-	{"id": "farm:land", "text": "Купи лавку: в ней откроется комната земледелия", "pay": 30},
-	{"id": "farm:garden", "text": "Построй огород: закажи его строителю у своей лавки", "pay": 40},
-	{"id": "farm:crop", "text": "Собери первый урожай: посади и поливай каждый день", "pay": 40},
-	{"id": "farm:sell", "text": "Продай корзину урожая в своей лавке", "pay": 50},
-	{"id": "farm:tree", "text": "Посади дерево: саженцы продаёт садовод на Базаре", "pay": 40},
-	{"id": "farm:fruit", "text": "Собери плоды со своего дерева: поливай, пока растёт", "pay": 50}]
-
 static var on := false              # страница открыта
 static var did := {}                # dig, crop, sell: сделано хоть раз
 static var _hot := -1
@@ -90,33 +81,10 @@ static func have(g, id: String) -> int:
 	return g.den.have(g, id) if g.INGREDIENTS.has(id) else g.pantry.filter(func(it): return it["id"] == id).size()
 
 
-# ---------- цели ----------
+# ---------- что построено ----------
 
 static func built(g, id: String) -> bool:
 	return g.Yard.own(g).any(func(l): return g.Yard.Estate.has(l, id)) or id == "garden" and not g.Stead.beds(g).is_empty()
-
-
-static func done(g, id: String) -> bool:
-	var k := id.get_slice(":", 1)
-	if k == "land":
-		return not g.Yard.own(g).is_empty()
-	return built(g, "garden") if k == "garden" else did.has(k)
-
-
-# по одной: следующая видна, когда готова прежняя
-static func goals(g) -> Array:
-	for q in LIST:
-		if not q["id"] in g.Goals.paid and not done(g, q["id"]):
-			return [q]
-	return []
-
-
-static func spot(g, id: String) -> Vector2:
-	if id == "farm:dig":
-		return nearest(g, "wood")
-	if id == "farm:tree" and g.Orchard.pocket().is_empty():
-		return g.Orchard.seller(g)
-	return home(g)
 
 
 # дверь своей лавки, а пока её нет, ближайшая земля на продажу

@@ -17,7 +17,7 @@ static func run(g) -> String:
 	say.call("новичок в лохмотьях", g.dress.on == "rags" and g._hero_dress() == "hero@rags_patch", g._hero_dress())
 	say.call("пока один наряд", g.dress.owned(g) == ["rags"] and not g.dress.turn(g, 1), g.dress.owned(g))
 	var got := []
-	for id in ["school_done", "fence_intro", "seal", "friend", "letter_bazaar", "letter_shahizinda", "end_road"]:
+	for id in ["school_done", "fence_intro", "maid", "friend", "palace", "end_road"]:
 		g.story["seen"].append(id)
 		g.dress.after(g, id)
 		if got.is_empty() or got[-1] != g.dress.on:

@@ -1,28 +1,11 @@
 extends RefCounted
-# Цели: одна строка под часами и стрелка к месту. Не обязательны: выполнил — монеты и следующая, не хочешь — на карте (M) щёлкни «другая» или убери.
+# Цели: одна строка под часами и стрелка к месту. Сперва сюжет, потом открытые побочки; не хочешь — на карте (M) щёлкни «другая» или убери.
 const TS := 48.0
 const Way := preload("res://way.gd")
 const Vaults := preload("res://vaults.gd")
 const Bosses := preload("res://bosses.gd")
 const Kin := preload("res://kin.gd")
-const Supply := preload("res://supply.gd")
 const Road := preload("res://road.gd")
-const LIST := [
-	{"id": "deep", "text": "Спустись в подземелье", "pay": 30},
-	{"id": "rune", "text": "Вставь руну, она на третьем ярусе", "pay": 40},
-	{"id": "dev", "text": "Победи дэва на третьем ярусе", "pay": 80},
-	{"id": "vault:bazaar", "text": "Пройди старый лаз на Базаре", "pay": 60},
-	{"id": "boss:bazaar", "text": "Победи менялу на Базаре", "pay": 80},
-	{"id": "vault:slums", "text": "Пройди старый лаз в Трущобах", "pay": 70},
-	{"id": "boss:slums", "text": "Победи атамана в Трущобах", "pay": 90},
-	{"id": "sneak:feast", "text": "Проберись ночью на пир к беку: Дома беков", "pay": 100},
-	{"id": "vault:registan", "text": "Пройди старый лаз на Регистане", "pay": 80},
-	{"id": "boss:registan", "text": "Победи начальника стражи на Регистане", "pay": 100},
-	{"id": "vault:observatory", "text": "Пройди старый лаз в Обсерватории", "pay": 90},
-	{"id": "boss:observatory", "text": "Победи звездочёта в Обсерватории", "pay": 110},
-	{"id": "vault:palace", "text": "Пройди старый лаз во дворце", "pay": 100},
-	{"id": "boss:palace", "text": "Победи Зулмат-бека", "pay": 200},
-]
 const FOE := {"id": "nigora", "text": "Нигора ушла в подземелье: найди её на пятнадцатом ярусе", "pay": 0}      # после отца, стоит первой
 const LAVKA := {"id": "lavka", "text": "Своя лавка: почини заброшенную лавку на Базаре", "pay": 0}
 const KUZNYA := {"id": "kuznya", "text": "Крюк: помоги кузнецу Равшану в квартале мастеров", "pay": 0}
@@ -40,8 +23,7 @@ const BOX := Rect2(816, 494, 232, 66)      # на карте, справа вн�
 static var dev := false          # дэв хоть раз побеждён
 static var paid: Array = []      # за что уже заплачено
 static var pick := ""            # выбранная цель; "" — первая невыполненная, NONE — без целей
-static var _had: Array = []      # дела шага, что были в прошлый раз: пропало — сделано
-static var _step := 0
+static var _had: Array = []      # цели, что были в прошлый раз: пропала сделанная — сказать, что дальше
 static var new := true           # только что загрузились: выполненное раньше не празднуем
 
 
@@ -54,21 +36,19 @@ static func restore(d) -> void:
 	paid = []
 	pick = ""
 	new = true
-	_step = 0
+	_had = []
 	if d is Dictionary:
 		dev = bool(d.get("dev", false))
 		pick = str(d.get("pick", ""))
 		if pick != NONE and find(pick).is_empty():
 			pick = ""
 		if d.get("paid") is Array:
-			for id in d["paid"]:
-				if not find(str(id)).is_empty() and not str(id) in paid:
+			for id in d["paid"]:      # за что платили прежние цели: пригодится, чтобы не потерять в сохранении
+				if not str(id) in paid:
 					paid.append(str(id))
 
 
 static func find(id: String) -> Dictionary:
-	if id.begins_with("kin:") and Kin.LIST.has(id.substr(4)):
-		return {"id": id}
 	if id.begins_with("road:") and Road.TEXT.has(id.substr(5)):
 		return {"id": id}
 	if id == "nigora":
@@ -93,25 +73,13 @@ static func find(id: String) -> Dictionary:
 		return ZINDA
 	if id == "pchak":
 		return PCHAK
-	for q in Supply.LIST + LIST:
-		if q["id"] == id:
-			return q
 	return {}
 
 
 static func done(g, id: String) -> bool:
-	if id in paid:
-		return true
-	if id.begins_with("kin:"):
-		return Kin.perk(id.substr(4))
 	if id.begins_with("road:"):
 		return Road.done(g, id.substr(5))
-	if id.begins_with("farm:"):
-		return Supply.done(g, id)
 	match id:
-		"deep": return Way.been
-		"rune": return not g.runes.body.is_empty() or g.runes.arms.values().any(func(a): return not a.is_empty())
-		"dev": return dev
 		"nigora": return bool(g.story.get("nigora_down", false))
 		"lavka": return g.Tale.seen(g, "remont")
 		"kuznya": return g.Kuznya.done(g)
@@ -123,38 +91,36 @@ static func done(g, id: String) -> bool:
 		"kitob": return g.Kitob.done(g)
 		"zinda": return g.Zinda.done(g)
 		"pchak": return g.Tale.seen(g, "pchak")
-	var key := id.get_slice(":", 1)
-	if id.begins_with("sneak:"):
-		return g.Sneaks.got.has(key)
-	if id.begins_with("vault:"):
-		return Vaults.got.has(key)
-	return Bosses.beaten.has(key) or key == "palace" and String(g.story.get("ending", "")) != ""
+	return false
 
 
+# сперва сюжет, потом открытые побочки
 static func left(g) -> Array:
-	var rest: Array = Kin.goals(g) + Supply.goals(g) + LIST.filter(func(q): return not done(g, q["id"]))
-	var foe: Array = [FOE] if String(g.story.get("ending", "")) == "road" and not done(g, "nigora") and not g._story_seen("end_road") else []
-	if g.Lavka.active(g):      # показали лавку: она первой, пока не починена
-		foe.append({"id": "lavka", "text": g.Lavka.words(g), "pay": 0})
-	if g.Kuznya.active(g):
-		foe.append(KUZNYA)
-	if g.Karvon.active(g):
-		foe.append(KARVON)
-	if g.Kishlak.active(g):
-		foe.append(KISHLAK)
+	var list: Array = []
+	if String(g.story.get("ending", "")) == "road" and not done(g, "nigora") and not g._story_seen("end_road"):
+		list.append(FOE)
+	list.append_array(Road.goals(g))
+	if g.Lavka.active(g):      # показали лавку: пока не починена
+		list.append({"id": "lavka", "text": g.Lavka.words(g), "pay": 0})
+	if g.Kuznya.active(g) or g.Kuznya.waiting(g):
+		list.append(KUZNYA)
+	if g.Karvon.active(g) or g.Karvon.waiting(g):
+		list.append(KARVON)
+	if g.Kishlak.active(g) or g.Kishlak.waiting(g):
+		list.append(KISHLAK)
 	if g.Mahalla.waiting(g):
-		foe.append(MAHALLA)
+		list.append(MAHALLA)
 	if g.Gilam.waiting(g):
-		foe.append(GILAM)
+		list.append(GILAM)
 	if g.Mozaika.waiting(g):
-		foe.append(MOZAIKA)
+		list.append(MOZAIKA)
 	if g.Kitob.waiting(g):
-		foe.append(KITOB)
+		list.append(KITOB)
 	if g.Zinda.waiting(g):
-		foe.append(ZINDA)
+		list.append(ZINDA)
 	if g.Zinda.reading(g):
-		foe.append(PCHAK)
-	return foe + Road.goals(g) + rest.filter(func(q): return not Road.early(g, q["id"]) and not g.Lavka.hides(g, q["id"]))      # сперва сюжет, потом люди и остальное
+		list.append(PCHAK)
+	return list
 
 
 static func now(g) -> Dictionary:
@@ -187,36 +153,17 @@ static func turn(g) -> void:
 static func tick(g) -> void:
 	if g.net.swapped or g.foreign or g.lvl.key == "school":
 		return
-	var pay := 0
-	for q in Supply.LIST + LIST:
-		if q["id"] in paid or not done(g, q["id"]):
-			continue
-		paid.append(q["id"])
-		if new:
-			continue
-		g.hero.coins += int(q["pay"])
-		g._fx_coins(g.hero.pos)
-		g._sfx("good", null, 0.0)
-		pay += int(q["pay"])
-	new = false
-	if pick in paid or pick == "nigora" and done(g, pick) or (pick.begins_with("kin:") or pick.begins_with("road:")) and done(g, pick):
+	var list := left(g)
+	var ids: Array = list.map(func(q): return q["id"])
+	if pick != "" and pick != NONE and not pick in ids:
 		pick = ""
-	_next(g, pay)
-
-
-# сделал дело: сразу сказать, что дальше
-static func _next(g, pay: int) -> void:
-	var rest: Array = Road.left(g) if Road.active(g) else []
-	var did: bool = Road.active(g) and _step == Road.step and _had.any(func(id): return not id in rest)
-	var same: bool = _step == Road.step or not Road.active(g)      # новый шаг объявляет сама дорога
-	_step = Road.step
-	_had = rest
-	if pay > 0:
-		g._float("+%d" % pay, g.hero.pos + Vector2(-10, -110), Color("f4d03f"))
-	if pay == 0 and not did or not same:
-		return
-	var q := now(g)
-	g._say(("Цель выполнена: +%d." % pay if pay > 0 else "Сделано.") + (" Дальше: %s." % q["text"] if not q.is_empty() else ""), 8.0)
+	# побочка сделана: сразу сказать, что дальше (новый шаг сюжета объявляет сама дорога)
+	var did: bool = not new and _had.any(func(id): return not id in ids and not id.begins_with("road:") and done(g, id))
+	_had = ids
+	new = false
+	if did:
+		var q := now(g)
+		g._say("Сделано." + (" Дальше: %s." % q["text"] if not q.is_empty() else ""), 8.0)
 
 
 # куда идти
@@ -247,23 +194,9 @@ static func spot(g, q: Dictionary) -> Vector2:
 		var at := Road.spot(g, id)
 		if at != Vector2.INF:
 			return at
-	if id.begins_with("kin:"):
-		return Kin.spot(g, id.substr(4))
-	if id.begins_with("farm:"):
-		return Supply.spot(g, id)
-	if id in ["deep", "rune", "dev", "nigora"]:
+	if id == "nigora":
 		return Way._exact(g, Way.sights()[0])
 	var key := id.get_slice(":", 1)
-	if id.begins_with("vault:"):
-		for s in Way.sights():
-			if s["key"] == key:
-				return Way._exact(g, s)
-	if id == "sneak:feast" or key == "palace":
-		var way: Vector2 = g.Sneaks.spot(g, "feast" if key == "feast" else "garden")
-		if way != Vector2.INF:
-			return way
-		key = "rich" if key == "feast" else key
-		return g.town.cell_of(key)["start"] * TS
 	if g.Tale.hidden(g, key):      # где берлога, ещё не знает: ведём просто в квартал
 		return g.town.cell_of(key)["start"] * TS
 	for p in g.town.cell_of(key).get("props", []):
@@ -274,10 +207,7 @@ static func spot(g, q: Dictionary) -> Vector2:
 
 # ---------- вид ----------
 
-# что написать: пир днём ещё не начался, и вход у него не дверь, а лестница
-static func words(g, q: Dictionary) -> String:
-	if q["id"] == "sneak:feast":
-		return "Пир у бека начнётся ночью: лестница у забора, Дома беков" if g._clock_is_day() else "Пир у бека идёт: лестница у забора, Дома беков"
+static func words(_g, q: Dictionary) -> String:
 	return q["text"]
 
 

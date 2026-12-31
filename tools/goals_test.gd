@@ -25,56 +25,38 @@ static func run(game) -> String:
 	return "goals ok=%s bad=%s" % [City.bad.is_empty(), str(City.bad)]
 
 
-# большие дела, без огорода
-static func _big() -> Array:
-	return g.Goals.paid.filter(func(id): return not id.begins_with("farm:"))
-
-
 static func _goals() -> void:
 	var G = g.Goals
 	g.Way.restore(null)
-	g.runes.restore({})
 	g.Vaults.restore(null)
 	g.Bosses.restore(null)
-	g.Sneaks.restore(null)
 	G.restore(null)
-	for q in g.Supply.LIST:      # огород свои тоже (supply_test)
-		G.paid.append(q["id"])
-	for id in G.Kin.LIST:      # люди свои цели уже закрыли (kin_test)
-		G.Kin.st[id] = {"met": true, "step": 3, "n": 0}
+	g.story["ending"] = ""
 	G.tick(g)
-	_ok("first", G.now(g).get("id", "") == "deep" and _big().is_empty(), G.now(g))
-	for q in G.LIST:
-		var at: Vector2 = G.spot(g, q)
-		var key: String = "oldgrave" if not ":" in q["id"] else ("rich" if q["id"] == "sneak:feast" else q["id"].get_slice(":", 1))
-		_ok("spot_" + q["id"], Rect2(g.town.cell_off(key) * TS, Vector2(70, 50) * TS).has_point(at), at / TS)
-	var c: int = g.hero.coins
-	g.Way.been = true
+	_ok("сперва сюжет", G.now(g).get("id", "") == "road:boss:bazaar", G.now(g))
+	_ok("без старых поручений", not G.left(g).any(func(q): return String(q["id"]).begins_with("kin:") or String(q["id"]).begins_with("farm:") or String(q["id"]).begins_with("vault:") or q["id"] in ["deep", "rune", "dev"]), G.left(g))
+	for k in ["slums", "registan", "observatory", "palace"]:
+		g.Bosses.beaten[g.Road.STEPS[g.Road.STEPS.map(func(s): return s["boss"]).find(k) - 1]["boss"]] = "force"
+		G.tick(g)
+		_ok("по порядку " + k, G.now(g).get("id", "") == "road:boss:" + k, G.now(g))
+		var at: Vector2 = G.spot(g, G.now(g))
+		_ok("место " + k, at != Vector2.INF and Rect2(Vector2.ZERO, Vector2(g.town.W, g.town.H) * TS).has_point(at), at / TS)
+	g.story["ending"] = "road"
 	G.tick(g)
-	G.tick(g)
-	_ok("paid_once", g.hero.coins == c + 30 and G.now(g)["id"] == "rune", [g.hero.coins - c, G.paid])
-	# не хочу эту: следующая, и так до «без целей», потом снова первая
+	_ok("после отца Нигора", G.now(g).get("id", "") == "nigora", G.now(g))
+	g.story["ending"] = ""
 	G.turn(g)
-	_ok("other", G.now(g)["id"] == "dev")
 	for k in 12:
 		G.turn(g)
-	_ok("none", G.now(g).is_empty() and G.pick == G.NONE, G.pick)
+		if G.pick == G.NONE:
+			break
+	_ok("можно без целей", G.pick == G.NONE and G.now(g).is_empty(), G.pick)
 	var d = JSON.parse_string(JSON.stringify(G.data()))
 	G.restore(d)
-	_ok("saved", G.pick == G.NONE and _big() == ["deep"])
-	G.turn(g)
-	_ok("again", G.now(g)["id"] == "rune")
-	# старое сохранение: сделанное раньше не празднуем
-	G.restore(null)
-	for q in g.Supply.LIST:
-		G.paid.append(q["id"])
-	g.Vaults.got = {"bazaar": true}
-	c = g.hero.coins
-	G.tick(g)
-	_ok("old_save", g.hero.coins == c and "vault:bazaar" in G.paid and G.now(g)["id"] == "rune", G.paid)
-	G.restore({"pick": "ерунда", "paid": ["x", 5]})
-	_ok("junk", G.pick == "" and G.paid.is_empty())
-	g.Vaults.restore(null)
+	_ok("saved", G.pick == G.NONE)
+	G.restore({"pick": "ерунда", "paid": ["deep"]})
+	_ok("junk", G.pick == "" and G.paid == ["deep"])
+	g.Bosses.restore(null)
 
 
 static func _chests() -> void:

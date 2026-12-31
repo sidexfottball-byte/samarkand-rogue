@@ -334,7 +334,7 @@ static func draw(g, c: CanvasItem) -> void:
 	var lock := shut(g, id)
 	c.draw_rect(GO, Color("8a7a66") if lock else Color("315d56"))
 	c.draw_rect(GO, Color("d9b56a"), false, 2.0)
-	c.draw_string(f, GO.position + Vector2(0, 24), "Место ещё закрыто стражей: шаг %d" % Road.step_of(where[0]) if lock else g.Opt.say("E  Показать дорогу"), HORIZONTAL_ALIGNMENT_CENTER, GO.size.x, 17, Color("fff2cf"))
+	c.draw_string(f, GO.position + Vector2(0, 24), ("Откроется, когда найдёшь отца" if where[0] == "oldgrave" else "Место ещё закрыто стражей: шаг %d" % Road.step_of(where[0])) if lock else g.Opt.say("E  Показать дорогу"), HORIZONTAL_ALIGNMENT_CENTER, GO.size.x, 17, Color("fff2cf"))
 
 
 static func _wrap(c: CanvasItem, f: Font, at: Vector2, s: String, w: float, size: int, col: Color) -> float:

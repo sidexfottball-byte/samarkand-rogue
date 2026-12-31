@@ -650,7 +650,7 @@ func _on_welcome(g, l: Letter) -> bool:
 	for n in 16:
 		days.append(l.u16())
 	var w := {"salt": salt, "days": days, "host": clean_name(l.text(NAME_MAX)), "day": l.u16(), "clock": l.num(0.0, g.CYCLE), "diff": DIFFS[mini(l.u8(), DIFFS.size() - 1)], "runs": l.u16(), "purse": l.u32(), "bounty": l.u16(), "seen": [], "name": clean_name(g.hero_name)}
-	var known: Array = g.STORY_SCENES.keys() + g.LETTER_SPOTS.keys().map(func(k): return "letter_" + k)
+	var known: Array = g.STORY_SCENES.keys() + g.Dress.SETS.values().map(func(q): return q.get("old", "")).filter(func(q): return q != "")      # и старые сцены: по ним наряды
 	for k in l.u8():
 		var id := l.text(24)
 		if not l.ok:

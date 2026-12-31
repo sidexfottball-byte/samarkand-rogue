@@ -58,9 +58,9 @@ static func _int(v) -> int:
 # старое сохранение: за уже сделанное очки сразу. Возвращает, сколько дали
 static func settle(g) -> int:
 	var n := 0
-	for q in Goals.LIST:
-		if Goals.done(g, q["id"]):
-			n += _once("g:" + q["id"], GOAL)
+	for id in FEATS:
+		if feat(g, id):
+			n += _once("g:" + id, GOAL)
 	for key in Bosses.beaten:
 		n += _once("b:" + key, BOSS)
 	if Goals.Way.been:
@@ -68,6 +68,27 @@ static func settle(g) -> int:
 		n += FLOOR
 	points += n
 	return n
+
+
+# дела, за которые даётся талант: раньше это были цели под часами
+const FEATS := ["deep", "rune", "dev", "vault:bazaar", "boss:bazaar", "vault:slums", "boss:slums", "sneak:feast", "vault:registan", "boss:registan", "vault:observatory", "boss:observatory", "vault:palace", "boss:palace", "farm:dig", "farm:land", "farm:garden", "farm:crop", "farm:sell", "farm:tree", "farm:fruit"]
+
+
+static func feat(g, id: String) -> bool:
+	var key := id.get_slice(":", 1)
+	match id.get_slice(":", 0):
+		"vault": return g.Vaults.got.has(key)
+		"sneak": return g.Sneaks.got.has(key)
+		"boss": return Bosses.beaten.has(key) or key == "palace" and String(g.story.get("ending", "")) != ""
+		"farm":
+			if key == "land":
+				return not g.Yard.own(g).is_empty()
+			return g.Supply.built(g, "garden") if key == "garden" else g.Supply.did.has(key)
+	match id:
+		"deep": return Goals.Way.been
+		"rune": return not g.runes.body.is_empty() or g.runes.arms.values().any(func(a): return not a.is_empty())
+		"dev": return Goals.dev
+	return false
 
 
 static func _once(key: String, n: int) -> int:
@@ -81,8 +102,9 @@ static func tick(g) -> void:
 	if g.net.swapped or g.foreign or g.lvl.key == "school":
 		return
 	var n := 0
-	for id in Goals.paid:
-		n += _once("g:" + id, GOAL)
+	for id in FEATS:
+		if not got.has("g:" + id) and feat(g, id):
+			n += _once("g:" + id, GOAL)
 	for key in Bosses.beaten:
 		n += _once("b:" + key, BOSS)
 	if g.lvl.key == "deep" and g.deep.floor_n > deepest:
