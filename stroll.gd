@@ -78,3 +78,20 @@ static func sway(g, e, base: Vector2) -> Vector2:
 	var q: Vector2 = base + Vector2.from_angle(float(hash(n) % 628) * 0.01) * (40.0 + float(hash(n + 7) % 90))
 	var t: Vector2i = g.lvl.tile_of(q)
 	return q if g.lvl.is_floor(t.x, t.y) and not g.lvl.astar.is_point_solid(t) and g.lvl.los(base, q) else base
+
+
+# Кого подвинули мимо общего цикла (караван, гильдия, праздник, ночные дела), тот тоже перебирает ногами, а не скользит.
+# Рывок издалека (поставили на место), прыжок, удар и обморок шагами не считаем
+static func feet(_g, dt: float) -> void:
+	for e in _g.enemies:
+		var extra: Vector2 = e.pos - e.was - e.paced if e.was.is_finite() else Vector2.ZERO
+		e.was = e.pos
+		e.paced = Vector2.ZERO
+		var far := extra.length()
+		if far < 8.0 * dt or far > 700.0 * dt + 2.0:
+			continue
+		if e.dead or e.stun > 0.0 or e.stagger_t > 0.0 or e.jump > 0.0 or e.job.has("rope"):
+			continue
+		e.moving = true
+		e.step_dir = extra
+		e.gait = fposmod(e.gait + far / (6.0 if e.state in ["chase", "grab", "flee"] else 5.0), 12.0)

@@ -516,6 +516,9 @@ func leave(g, to := Vector2.INF, quiet := false) -> void:
 # ---------- вещи ----------
 
 # что лежит на полу: рисуется раньше всех, по нему ходят и в нём сидят
+const BED := Vector2(0, -14)         # постель, спящий и одеяло относительно места жильца (sleep_test)
+const LIE := Vector2(0, -14)
+const OVER := Vector2(14, -14)
 const FLAT := ["sill", "cloth", "bed", "rug", "board", "pool", "hauz"]
 
 func draw_low(g, c: CanvasItem) -> void:
@@ -769,7 +772,7 @@ func _furnish(g, order: bool) -> void:
 				steam.append(p["pos"] + Vector2(-13, -34))
 			"bed":
 				var p := _own(g, "bed", x, y, [], "deco", {"frame": int(t[3])})
-				p["pos"].y -= 14.0
+				p["pos"] += BED
 			"rug": _own(g, "rug", x, y, [], "use", {"label": "Заглянуть под ковёр", "use": _feel, "time": 0.0, "spot": "rug"})
 			"board":
 				var p := _own(g, "board", x, y, [])
@@ -1596,10 +1599,11 @@ func _draw_man(g, e) -> void:
 			Bath.keeper(g, e)
 		return
 	if j["step"] == "sleep":
-		g._spr_rig(e.style, PI / 2.0, "die", 2, e.pos + Vector2(4, 0))
-		Art.spr(c, "blanket", e.pos + Vector2(14, 3 - roundf(sin(g.time * 1.8 + e.pos.x) * 1.0)), int(e.pos.x) % 5)
+		# постель стоит на 14 выше ног: голова на подушке, одеяло от шеи до края
+		g._spr_rig(e.style, 0.0, "die", 2, e.pos + LIE)
+		Art.spr(c, "blanket", e.pos + OVER - Vector2(0, roundf(sin(g.time * 1.8 + e.pos.x))), int(e.pos.x) % 5)
 		var ph := fmod(g.time * 0.5 + e.pos.x, 1.0)
-		c.draw_string(ThemeDB.fallback_font, e.pos + Vector2(-26 + ph * 12.0, -44 - ph * 26.0), "z", HORIZONTAL_ALIGNMENT_LEFT, -1, 14 + int(ph * 8.0), Color(0.8, 0.95, 1.0, 1.0 - ph))
+		c.draw_string(ThemeDB.fallback_font, e.pos + Vector2(-26 + ph * 12.0, -62 - ph * 26.0), "z", HORIZONTAL_ALIGNMENT_LEFT, -1, 14 + int(ph * 8.0), Color(0.8, 0.95, 1.0, 1.0 - ph))
 		return
 	if j["step"] == "sit":
 		g.Meals.guest(g, c, e, g.Meals.dish_of(e), e.pos + Vector2(0, -16), e.pos.y - 36.0, int(g.time * 9.0 + e.pos.x))
