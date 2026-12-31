@@ -19,12 +19,12 @@ const LOOK := "smith"
 const BEDS := [["bed", -4, 6], ["bed", -3, 6], ["bed", -2, 6], ["bed", -4, 7], ["bed", -3, 7], ["bed", -2, 7]]
 const LIST := {
 	"shop": {"name": "Лавка", "gives": "Четыре прилавка вместо одного, крепкие стены.", "lvl": 1, "coins": 200, "need": {"wood": 10, "clay": 8}, "mins": 2,
-		"set": [["counter", 9, 11], ["counter", 11, 11], ["counter", 14, 11], ["counter", 16, 11], ["till", 12, 9], ["sign", 10, 14], ["plant", 8, 9], ["plant", 8, 14], ["plant", 17, 14]], "rug": Rect2i(12, 12, 2, 2)},
+		"set": [["counter", 9, 11], ["counter", 11, 11], ["counter", 14, 11], ["counter", 16, 11], ["till", 12, 9], ["plant", 8, 9], ["plant", 8, 14], ["plant", 17, 14]], "rug": Rect2i(12, 12, 2, 2)},
 	"house": {"name": "Большая лавка", "gives": "Четыре шкафа и два прилавка: 14 товаров сразу. Всё раскладываешь в одном окне.", "lvl": 2, "coins": 250, "need": {"wood": 12, "brick": 12}, "mins": 4,
-		"set": [["shelf", 7, 8], ["shelf", 9, 8], ["shelf", 11, 8], ["shelf", 18, 8], ["till", 13, 8], ["counter", 9, 11], ["counter", 16, 11], ["lantern", 7, 14], ["lantern", 18, 14], ["sign", 10, 14], ["plant", 6, 14], ["plant", 19, 14]], "rug": Rect2i(11, 10, 4, 4)},
+		"set": [["shelf", 7, 8], ["shelf", 9, 8], ["shelf", 11, 8], ["shelf", 18, 8], ["till", 13, 8], ["counter", 9, 11], ["counter", 16, 11], ["lantern", 7, 14], ["lantern", 18, 14], ["plant", 6, 14], ["plant", 19, 14]], "rug": Rect2i(11, 10, 4, 4)},
 	"hall": {"name": "Торговый дом", "gives": "Большой зал: шесть шкафов и шесть прилавков, 24 товара сразу, и два сундука под краденое.", "lvl": 3, "coins": 600, "need": {"wood": 20, "brick": 20, "stone": 16, "iron": 3}, "mins": 8,
 		"set": [["shelf", 5, 6], ["shelf", 7, 6], ["shelf", 9, 6], ["shelf", 11, 6], ["shelf", 18, 6], ["shelf", 20, 6], ["till", 13, 6], ["chest", 4, 8], ["chest", 21, 8], ["counter", 6, 9], ["counter", 9, 9], ["counter", 16, 9], ["counter", 19, 9], ["counter", 7, 12], ["counter", 18, 12],
-			["lantern", 5, 14], ["lantern", 20, 14], ["sign", 10, 14], ["plant", 4, 14], ["plant", 21, 14]], "rug": Rect2i(11, 8, 4, 6)},
+			["lantern", 5, 14], ["lantern", 20, 14], ["plant", 4, 14], ["plant", 21, 14]], "rug": Rect2i(11, 8, 4, 6)},
 	"store": {"name": "Склад с погребом", "gives": "Отдельная комната: два сундука спасут товар от разбоя, будка для пса и ход прямо в логово.", "room": "store", "coins": 150, "need": {"wood": 12, "stone": 6, "iron": 2}, "mins": 3,
 		"set": [["chest", 25, 9], ["chest", 27, 9], ["cellar", 29, 9], ["kennel", 30, 13], ["crate", 31, 9]]},
 	"store2": {"name": "Склад просторнее", "gives": "Дощатый пол, полки с ящиками и третий сундук.", "big": ["store", 2], "coins": 140, "need": {"wood": 14, "stone": 8}, "mins": 3,
@@ -258,7 +258,10 @@ static func trees() -> void:
 static func open(g, lot: Dictionary) -> void:
 	opened = true
 	var m := page(g, lot)
-	Talk.open(g, body(g), MASTER, LOOK, m["line"], m["opts"])
+	var man = body(g)
+	if man != null and man.pos.distance_to(g.hero.pos) > 170.0:      # зовут издали (клавиша B): разговор не должен тут же закрыться
+		man = null
+	Talk.open(g, man, MASTER, LOOK, m["line"], m["opts"])
 	Talk.on["purse"] = func(): return Y(g).have(g, "coins")      # платим и из сумки, и из тайника
 
 

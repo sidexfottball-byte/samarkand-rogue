@@ -37,7 +37,7 @@ static func run(g) -> String:
 	ok.call("продал бедняку", Y._buy(g, d) != "" and Y.lots.is_empty())
 	g.bank = 5000
 	ok.call("не продал", Y._buy(g, d) == "" and Y.lots.size() == 1 and g.bank == 5010 - Y.cost(d["cell"]), g.bank)
-	ok.call("лавка не стоит", S.stage(Y.lots[0]) == 1 and Y.has(Y.lots[0], "till") and Y.has(Y.lots[0], "sign"))
+	ok.call("лавка не стоит", S.stage(Y.lots[0]) == 1 and Y.has(Y.lots[0], "till") and not Y.has(Y.lots[0], "sign"))
 	Y.lots[0]["land"] = Y.Land.OLD.duplicate()
 	Y.lots[0]["blocks"] = {}
 	Y.lots[0]["floors"] = {}
@@ -61,7 +61,7 @@ static func run(g) -> String:
 	ok.call("готовый дом", Y.put(g, lot, Vector2i(7, 4), "house"), lot["blocks"].size())
 	ok.call("крыша над домом", Y.roofed.size() >= 8, Y.roofed.size())
 	ok.call("не поверх дома", not Y.put(g, lot, Vector2i(7, 4), "house"))
-	for q in [[Vector2i(16, 6), "counter"], [Vector2i(17, 6), "counter"], [Vector2i(20, 5), "shelf"], [Vector2i(22, 5), "chest"], [Vector2i(23, 9), "kennel"], [Vector2i(20, 9), "sign"], [Vector2i(3, 11), "cellar"]]:
+	for q in [[Vector2i(16, 6), "counter"], [Vector2i(17, 6), "counter"], [Vector2i(20, 5), "shelf"], [Vector2i(22, 5), "chest"], [Vector2i(23, 9), "kennel"], [Vector2i(3, 11), "cellar"]]:
 		ok.call("поставить " + q[1], Y.put(g, lot, q[0], q[1]))
 	ok.call("второй погреб", not Y.put(g, lot, Vector2i(5, 11), "cellar"))
 	# удар ломает, починка дешевле
@@ -77,6 +77,14 @@ static func run(g) -> String:
 	Y.input(g, 0.1)
 	g.inp["build"] = false
 	ok.call("B не позвала строителя", g.Talk.on != null and g.Talk.on["nm"] == Y.Estate.MASTER and not Y.building)
+	var master = Y.Estate.body(g)
+	if master != null:      # звал издали: окно не должно тут же закрыться
+		g.hero.pos = master.pos + Vector2(-600, 0)
+		g.Talk.close()
+		Y.Estate.open(g, lot)
+		for i in 30:
+			g.Talk.update(g, 1.0 / 60.0)
+		ok.call("издали окно строителя закрылось", g.Talk.on != null)
 	g.Talk.close()
 	# ---- товар и продажа
 	var s: Dictionary = lot["shop"]

@@ -69,7 +69,7 @@ static func run(g) -> String:
 	g.hero.pos = Y.foot(g, Vector2i(8, 12)) - Vector2(0, 24)
 	g.clock += 250.0
 	E.tick(g, lot)
-	ok.call("большая лавка", int(lot["lvl"]) == 2 and S.slots(lot) == 14 and E.work(lot).is_empty() and Y.count(lot, "sign") == 1 and Y.count(lot, "till") == 1, [lot["lvl"], S.slots(lot)])
+	ok.call("большая лавка", int(lot["lvl"]) == 2 and S.slots(lot) == 14 and E.work(lot).is_empty() and Y.count(lot, "sign") == 0 and Y.count(lot, "till") == 1, [lot["lvl"], S.slots(lot)])
 	ok.call("не замурован", not g._blocked(g.hero.pos, 10.0) and g.lvl.path(g.hero.pos, Y.foot(g, Y.GATE) - Vector2(-24, 24)).size() > 0)
 	# ---- остальное: ставим всё по очереди, ко всему есть дорога
 	for r in Y.res:

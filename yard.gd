@@ -121,7 +121,7 @@ static func clean(l) -> Dictionary:
 			lot["big"][id] = Estate.size(l, id)
 	for k in l.get("blocks", {}):
 		var b = l["blocks"][k]
-		if b is Array and b.size() == 2 and B.LIST.has(String(b[0])) and Land.owns(lot, cell(String(k))) and lot["blocks"].size() < 1600:
+		if b is Array and b.size() == 2 and String(b[0]) != "sign" and B.LIST.has(String(b[0])) and Land.owns(lot, cell(String(k))) and lot["blocks"].size() < 1600:
 			lot["blocks"][key(cell(String(k)))] = [String(b[0]), clampi(int(b[1]), 0, int(B.LIST[String(b[0])]["hp"]))]
 	for k in l.get("floors", {}):
 		if B.FLOORS.has(String(l["floors"][k])) and Land.owns(lot, cell(String(k))):
@@ -528,10 +528,6 @@ static func _use(g, lot: Dictionary, p: Dictionary, id: String) -> void:
 			p["kind"] = "use"
 			p["label"] = "Спуститься в логово"
 			p["use"] = func(gm, _q): down(gm)
-		"sign":
-			p["kind"] = "use"
-			p["label"] = "Расширить лавку"
-			p["use"] = func(gm, _q): Estate.open(gm, lot)
 		"kennel":
 			p["kind"] = "use"
 			p["label"] = "Забрать пса" if int(lot["dog"]) > 0 else "Посадить пса сторожить"
