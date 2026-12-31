@@ -358,6 +358,8 @@ static func _way(g, a: Vector2, b: Vector2) -> bool:
 static func draw(g, style: String, frame: int, mod: Color) -> void:
 	var h = g.hero
 	var up := Vector2(0, -roundf(lift(h)))
+	if g.Relics.lunge(g, style, frame, mod):
+		return
 	var move: String = Walls.anim(h) if h.dodge == "wallrun" else "smooth_" + h.dodge
 	if h.dodge == "rush":
 		# след: вор двоится, как от быстрой кисти

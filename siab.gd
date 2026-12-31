@@ -203,6 +203,7 @@ static func enter(g) -> void:
 		p["draw"] = func(c, w): _post(c, w["pos"])
 	for k in CHESTS:
 		_chest(g, k)
+	g.Relics.siab_build(g)
 	for v in [Vector2(5.0, 9.6), Vector2(8.6, 5.0), Vector2(31.0, 4.6), Vector2(38.6, 4.4), Vector2(46.0, 51.6), Vector2(50.4, 49.0), Vector2(48.4, 30.6)]:
 		var u := _u(g, v)
 		g._prop("tut", u.x, u.y, [[Vector2(0, -8), 16.0]], true)
@@ -384,6 +385,7 @@ static func update(g, dt: float) -> void:
 		S["safe"] = h.pos
 		g.parkour.safe = h.pos
 	S["last"] = h.pos
+	g.Relics.siab_update(g, S["under"])
 
 
 # одна подсказка на каждое новое дело
@@ -589,6 +591,7 @@ static func draw_low(g, c: CanvasItem) -> void:
 				var ph := fmod(g.time * 0.25 + n * 7.0, 1.0)
 				var p := o + Vector2(8 + n * 20.0 + ph * 8.0, 10 + Pix._h(x, y, 7) * 28.0)
 				c.draw_line(p, p + Vector2(14, 0), Color(0.78, 0.93, 0.97, 0.34 * sin(ph * PI)), 3.0)
+	g.Relics.siab_draw(g, c)
 	for q in S["coins"]:
 		if g._in_view(q, 60):
 			var bob := sin(g.time * 3.0 + q.x) * 2.5

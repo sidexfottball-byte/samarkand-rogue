@@ -26,8 +26,8 @@ const LAST := 4.0                    # пора прыгать
 const SPEED := 116.0
 const REACH := 92.0
 const BURST := 112.0
-const SHARP := ["dagger", "pchak", "sword", "shamshir", "spear", "axe", "halberd", "sickle", "bl_pchak", "bl_sabre", "bl_star", "twin", "kard", "chekan", "claws", "zulfikar", "war_fan", "throwing", "chakra"]
-const BLUNT := ["mace", "warhammer", "shield", "flail", "kisten", "staff"]
+const SHARP := ["dagger", "pchak", "sword", "shamshir", "spear", "axe", "halberd", "sickle", "bl_pchak", "bl_sabre", "bl_star", "twin", "kard", "chekan", "claws", "zulfikar", "war_fan", "throwing", "chakra", "akinak", "orlat", "mahayra", "baktra"]
+const BLUNT := ["mace", "warhammer", "shield", "flail", "kisten", "staff", "gurz"]
 
 
 # у кого верховая езда своя: рыцарь и Нигора

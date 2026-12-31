@@ -62,6 +62,12 @@ const LIST := {
 	"copper_spear": {"name": "Подсечка древком", "how": "trip", "need": 0.55, "far": 142.0, "arc": 2.6, "dmg": 1, "stun": 1.6, "tip": "Сбивает с ног всех впереди", "tint": "ffcf8a"},
 	"copper_mace": {"name": "Медный гул", "how": "gong", "need": 0.7, "r": 165.0, "dmg": 3, "stun": 1.3, "tip": "Гул глушит всех рядом и роняет щиты. Очень громко", "tint": "ffb060"},
 	"copper_axe": {"name": "Зацеп", "how": "one", "need": 0.6, "far": 104.0, "dmg": 4, "over": true, "tip": "Цепляет врага и дёргает к себе, щит срывает", "tint": "ffb060"},
+	# древнее (31.12): relics.gd. Только в конец
+	"akinak": {"name": "Три укола подряд", "how": "one", "need": 0.45, "far": 96.0, "dmg": 2, "over": true, "tip": "Три быстрых укола в одно место, щит не спасёт", "tint": "ffe6a0"},
+	"orlat": {"name": "Сквозь строй", "how": "dash", "need": 0.65, "far": 214.0, "dmg": 4, "cuts": 1, "over": true, "long": 0.36, "tip": "Выпад с мечом в двух руках, проходит всех на пути", "tint": "cfe8ff"},
+	"mahayra": {"name": "Выбить оружие", "how": "one", "need": 0.6, "far": 108.0, "dmg": 4, "tip": "Рубит сверху, оружие врага летит на землю", "tint": "e8f4ff"},
+	"gurz": {"name": "На рога", "how": "one", "need": 0.75, "far": 104.0, "dmg": 5, "over": true, "tip": "Поддевает рогами и бросает на спину", "tint": "ffcf7a"},
+	"baktra": {"name": "Сорвать щит", "how": "one", "need": 0.6, "far": 106.0, "dmg": 4, "over": true, "tip": "Цепляет бородкой, щит улетает", "tint": "ffd890"},
 }
 const LOOSE := ["bow", "crossbow", "gun", "scatter", "disc", "knives", "pot", "pipe"]      # у стрельбы копится сразу
 const PCHAK := ["pchak", "my_pchak"]
@@ -169,6 +175,7 @@ static func release(g, aim: Vector2) -> void:
 			g._start_attack(aim)
 			h.feat = w
 			Combos.stop(h)
+			Combos.finale(h, w)
 			h.primed = false
 			h.atk_dur *= {"quake": 1.15, "rift": 1.1, "fork": 1.1, "one": 1.1, "throw": 1.25}.get(f["how"], 1.0)
 			h.atk_t = h.atk_dur * (0.79 if f["how"] == "throw" else 1.0)      # рука с копьём уже отведена: сразу шаг и бросок
@@ -305,6 +312,7 @@ static func touch(g, e, dmg: int, to: Vector2) -> bool:
 					if not e.dead:
 						e.kb = dir * 280.0
 					return true
+		"akinak", "mahayra", "gurz", "baktra": return g.Relics.touch(g, w, e, dmg, dir)
 	return false
 
 
@@ -323,11 +331,11 @@ static func after(g, hit: bool) -> void:
 				_snatch(g)
 
 
-static func _disarm(g, e) -> void:
+static func _disarm(g, e, sure := false) -> void:
 	if not e.armed or e.job.has("bossy") or e.job.has("brain") or e.type in ["hound", "shield"] or e.straw:
 		return
 	e.job["slack"] = int(e.job.get("slack", 0)) + 1
-	if e.windup <= 0.0 and int(e.job["slack"]) < 2:
+	if not sure and e.windup <= 0.0 and int(e.job["slack"]) < 2:
 		return
 	e.windup = 0.0
 	e.stun = maxf(e.stun, 0.6)
@@ -440,6 +448,7 @@ static func strike(g) -> bool:
 			else:
 				g._smash_around(float(f["far"]), 1.2)
 			g.Copper.after(g, w, e, dir)
+			g.Relics.after(g, w, e, dir)
 		"reap":
 			for e in _near(g, float(f["far"])):
 				var to: Vector2 = e.pos - h.pos
@@ -579,6 +588,9 @@ static func _dash(g, w: String, f: Dictionary, aim: Vector2) -> void:
 	Leaps._go(g, "rush", dir, h.pos, 0.0)
 	h.breath = breath
 	h.leap["far"] = float(f["far"])
+	if f.has("long"):
+		h.dodge_duration = f["long"]
+		h.roll_t = f["long"]
 	h.inv_t = maxf(h.inv_t, 0.26)
 	h.dash = {"w": w, "past": [], "from": h.pos, "cut": []}
 	h.atk_cd = float(g._weapon_def()["cd"]) + 0.15
@@ -605,7 +617,7 @@ static func _dash_step(g, dt: float) -> void:
 			land(g, e, dmg, dir, {"over": true, "stun": f["stun"], "push": 640.0})
 			g._sfx("block", e.pos)
 		else:
-			land(g, e, dmg, dir, {"push": 60.0})
+			land(g, e, dmg, dir, {"push": 60.0, "over": f.get("over", false)})
 			if int(f["cuts"]) > 1 and not e.dead:
 				(q["cut"] as Array).append([e, 0.13])
 		Art.cut(g, q["w"], e.pos, dir)
@@ -845,6 +857,7 @@ static func tick(g, dt: float) -> void:
 	h.run_t = h.run_t + dt if h.moving and not h.sneaking and h.charge <= 0.0 else (h.run_t if h.atk_t > 0.0 else 0.0)
 	if not h.dash.is_empty():
 		_dash_step(g, dt)
+	g.Relics.tick(g, dt)
 	if not h.pounce.is_empty() and h.roll_t <= 0.0:
 		_pounce_land(g)
 	if not h.hurl.is_empty():

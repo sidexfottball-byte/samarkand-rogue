@@ -742,6 +742,9 @@ static func _hoard(g, u: Vector2) -> void:
 	p["t0"] = -9.0
 	if chest.has(key):
 		p["kind"] = "deco"
+		if g.Relics.waits(g, key):      # сундук открыли до того, как акинак появился в игре
+			p["kind"] = "use"
+			p["label"] = "Заглянуть в сундук ещё раз"
 	p["draw"] = func(cv, q):
 		Pix.shadow(cv, q["pos"] + Vector2(0, 8), 26.0, 0.45)
 		var f := 0 if not chest.has(key) else clampi(int((g.time - float(q["t0"])) * 9.0) + 1, 1, 5)
@@ -750,7 +753,11 @@ static func _hoard(g, u: Vector2) -> void:
 
 
 static func _open(g, key: String, p: Dictionary) -> void:
+	var more: bool = g.Relics.waits(g, key)
 	if chest.has(key):
+		if more:
+			p["kind"] = "deco"
+			g.Relics.take(g, "akinak")
 		return
 	chest[key] = true
 	var M: Dictionary = MAPS[key]
@@ -765,7 +772,11 @@ static func _open(g, key: String, p: Dictionary) -> void:
 	g._fx_coins(g.hero.pos)
 	g._sfx("good", null, 0.0)
 	g._float(M["gift"], g.hero.pos + Vector2(-80, -110), Color("ffe08a"))
-	g._say("%s: %s. И %d монет." % [M["gift"], M["what"], M["pay"]], 8.0)
+	var word: String = "%s: %s. И %d монет." % [M["gift"], M["what"], M["pay"]]
+	if more:
+		g.Relics.take(g, "akinak", word)
+	else:
+		g._say(word, 8.0)
 	g._save()
 
 

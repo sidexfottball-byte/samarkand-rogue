@@ -379,7 +379,7 @@ static func _series() -> void:
 		_foe("guard", _near_x(w), 0.0, 60)
 		_tick(110, true, true)
 		_tick(2)
-		_ok(w + ": супер рисуется по-своему", not C.on(g), h.move)
+		_ok(w + ": супер рисуется по-своему", not C.on(g) or C.SUPER.has(w) and h.move == C.SUPER[w]["m"], h.move)
 		_tick(60)
 	# парное видно в обеих руках со всех сторон: на каждую сторону своя левая ладонь, далеко от правой или с другой стороны тела
 	for anim: String in ["breathe", "stride", "prowl", "crouch", "twin_r", "twin_l", "twin_x", "rake", "rake_up", "rip"]:

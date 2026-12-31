@@ -199,10 +199,16 @@ const FIGHT := {
 	"spear": "arm spear; wait .4; hit .7; super 1.1 .8",
 	"bow": "arm bow; wait .4; hit .9; hit 1.0; super 1.2 .8",
 	"matchlock": "kit matchlock; wait .4; hit 2.6",
+	"akinak": "kit akinak; wait .4; hit .34; hit .34; hit .6; super 1.0 .9",
+	"orlat": "kit orlat; wait .4; hit .84; hit .84; hit .9; super 1.4 .9",
+	"mahayra": "kit mahayra; wait .4; hit .66; hit .66; hit .8; super 1.2 .9",
+	"gurz": "kit gurz; wait .4; hit 1.0; hit 1.0; hit 1.0; super 1.6 1.0",
+	"baktra": "kit baktra; wait .4; hit .84; hit .84; hit .9; super 1.3 .9",
 }
 # что друг обязан увидеть: сколько разных ударов и какие супер-удары
 const WANT := {"sabre": [3, ["ring"]], "twin": [3, ["dash"]], "mace": [3, ["quake"]], "whip": [3, ["lasso", "crack"]], "kisten": [3, ["hurl"]], "flail": [0, ["ring"]], "claws": [3, []],
-	"axe": [3, ["one"]], "spear": [1, []], "bow": [2, ["fire"]], "matchlock": [1, ["fire"]]}
+	"axe": [3, ["one"]], "spear": [1, []], "bow": [2, ["fire"]], "matchlock": [1, ["fire"]],
+	"akinak": [3, ["one"]], "orlat": [3, ["dash"]], "mahayra": [3, ["one"]], "gurz": [3, ["one"]], "baktra": [4, ["one"]]}
 
 
 func fight_host() -> void:
@@ -238,7 +244,7 @@ func fight_guest() -> void:
 	var full := {}
 	var lit := [false, false]
 	var flew := [false]          # полный замах копья это бросок (net_life.gd)
-	await watch(51.0, func():
+	await watch(86.0, func():
 		if not g.net.life.spear.is_empty(): flew[0] = true
 		var h = g.net.ghost
 		lit[0] = lit[0] or h.runes.has("ot")

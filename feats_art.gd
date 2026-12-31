@@ -11,7 +11,7 @@ const LEATHER := [Color("20141c"), Color("7a4326"), Color("c07a3e"), Color("f0b4
 const STEEL := [Color("191a28"), Color("56627e"), Color("a4b4c6"), Color("f2f8fc")]
 const SKIN := Color("e6a16c")
 # что держим в покое и под каким углом (для взгляда вправо)
-const REST := {"whip": 0.55, "flail": 0.35, "kisten": 0.45, "twin": 0.62, "kard": 0.55, "staff": -1.32, "chekan": 0.7, "claws": 0.5, "zulfikar": 0.34, "war_fan": 0.5, "chakra": 0.7, "throwing": 0.5, "fire_pot": -1.2, "blowpipe": 0.62}
+const REST := {"whip": 0.55, "flail": 0.35, "kisten": 0.45, "twin": 0.62, "kard": 0.55, "staff": -1.32, "chekan": 0.7, "claws": 0.5, "zulfikar": 0.34, "war_fan": 0.5, "chakra": 0.7, "throwing": 0.5, "fire_pot": -1.2, "blowpipe": 0.62, "akinak": 0.5, "orlat": 0.42, "mahayra": 0.5, "gurz": 0.9, "baktra": 0.9}
 const BOTH := ["twin", "claws", "war_fan"]          # в обеих руках
 const LONG := {"kisten": 34.0, "flail": 13.0}
 
@@ -524,6 +524,8 @@ static func one(g, w: String, f: Dictionary, e) -> void:
 	var dir := Vector2.from_angle(h.face)
 	var at: Vector2 = (e.pos if e != null else h.pos + dir * 60.0)
 	var a := dir.angle()
+	if g.Relics.one_look(g, w, f, at, e):
+		return
 	if f["how"] == "hush":
 		fx.smear.swing(g, h, w, float(f["far"]), h.face, 1.7, way(h), 0.20)
 		fx.lens(at + Vector2(0, -42), a - 0.55, 104.0, 9.0, tint, 0.22, 60.0)
@@ -601,7 +603,7 @@ static func dash(g, w: String, f: Dictionary, dir: Vector2) -> void:
 			later(0.05 * i, func():
 				fx.ring(h.pos + dir * 26.0 + Vector2(0, -34), 10.0, 36.0, tint, 0.16, 5.0)
 				fx.puff(h.pos, -dir * 70.0 + Vector2(0, -14), 0.5, fx._dusty(g, h.pos), true))
-	else:
+	elif w != "orlat":
 		later(0.17, func(): fx.smear.swing(g, h, w, reach, dir.angle(), 2.2, way(h), 0.22))
 
 

@@ -89,6 +89,12 @@ const WEAPONS := {
 	"copper_spear": {"name": "Медное копьё", "spr": "spear", "range": 148.0, "arc": 0.9, "dmg": 2, "dur": 0.43, "cd": 0.64, "noise": 3.2, "max": 24, "kind": "melee"},
 	"copper_mace": {"name": "Медная булава", "spr": "mace", "range": 88.0, "arc": 2.2, "dmg": 3, "dur": 0.6, "cd": 0.97, "noise": 6.0, "max": 22, "stun": 1.3, "kind": "melee"},
 	"copper_axe": {"name": "Медный топор", "spr": "axe", "range": 88.0, "arc": 2.4, "dmg": 3, "dur": 0.5, "cd": 0.8, "noise": 4.6, "max": 21, "stun": 0.6, "kind": "melee"},
+	# древнее (relics.gd): каждое находят один раз за игру, купить и сковать нельзя
+	"akinak": {"name": "Акинак", "spr": "akinak", "range": 76.0, "arc": 1.1, "dmg": 1, "dur": 0.22, "cd": 0.27, "noise": 1.4, "max": -1, "kind": "melee"},
+	"orlat": {"name": "Меч Орлата", "spr": "orlat", "range": 132.0, "arc": 2.2, "dmg": 3, "dur": 0.52, "cd": 0.76, "noise": 4.0, "stun": 0.2, "max": -1, "kind": "melee", "push": 240.0},
+	"mahayra": {"name": "Махайра", "spr": "mahayra", "range": 100.0, "arc": 1.9, "dmg": 2, "dur": 0.42, "cd": 0.58, "noise": 3.2, "max": -1, "kind": "melee"},
+	"gurz": {"name": "Бычий гурз", "spr": "gurz", "range": 90.0, "arc": 1.9, "dmg": 3, "dur": 0.62, "cd": 0.92, "noise": 5.0, "max": -1, "stun": 0.5, "kind": "melee", "cleave": true, "push": 260.0},
+	"baktra": {"name": "Топор Бактрии", "spr": "baktra", "range": 90.0, "arc": 2.0, "dmg": 3, "dur": 0.5, "cd": 0.74, "noise": 4.2, "max": -1, "stun": 0.3, "kind": "melee", "push": 200.0},
 }
 
 # Зачарованные клинки: на клинке вязь (арабская или персидская), на нём чары.
@@ -912,6 +918,7 @@ const Mettle := preload("res://mettle.gd")       # атака и прочнос�
 const Svoe := preload("res://svoe.gd")          # своё оружие, собранное из частей у наковальни
 const Tiers := preload("res://tiers.gd")         # оружие из дерева, камня и железа
 const Kovka := preload("res://kovka.gd")         # ковка: мехи, молот, бадья
+const Relics := preload("res://relics.gd")      # древнее оружие, находки
 const Copper := preload("res://copper.gd")       # медное оружие и инструмент
 const Picks := preload("res://picks.gd")         # отмычки: тратятся, куются, улучшаются
 const Strip := preload("res://strip.gd")         # руны, черты и навыки: на экране один значок, список в инвентаре
@@ -1307,6 +1314,7 @@ func _apply_save(d: Dictionary) -> bool:
 	Mettle.Made.restore(d.get("made"), self, d)
 	smithy.restore(d.get("smith", {}))
 	Copper.restore(d.get("copper", {}))
+	Relics.restore(d.get("relics", {}))
 	Yard.Smelt.restore(d.get("smelt"))
 	Mettle.restore(d.get("mettle", {}))
 	runes.restore(d.get("runes", {}))
@@ -1514,7 +1522,7 @@ func _save() -> void:
 		return
 	if mode == "lair":
 		_remember_stock_hand()
-	var data := JSON.stringify({"roofs": Rooftops.data(), "chill": Chill.data(), "copper": Copper.data(), "loot_bag": stock_bag, "pouch": Pouch.data(self), "smelt": Yard.Smelt.data(), "pranks": Hush.Prank.data(), "mourn": Mourn.data(), "sneaks": Sneaks.data(), "siab": Siab.data(), "doves": Doves.data(), "spent": Spent.data(self), "skills": Skills.data(), "orchard": Orchard.data(), "garden_seed": Garden.data(), "herd": Herd.data(), "korvon": Korvon.data(), "fishing": Fishing.data(), "streets": streets.data(), "houses": houses.data(), "tutor": tutor.data(), "bank": bank, "moved": true, "walls": wall_known, "own_purse": own_purse, "guests": guests, "runs": runs, "up": up, "day": daytime, "blades": blades_own, "scripts": scripts, "hunger": hunger, "clock": clock, "day_n": day_n, "furn": furn_stock, "rested": rested, "clothes": clothes_own, "worn": worn, "stash": stash, "heat": heat, "bounty": bounty.data(), "dress": dress.data(), "weak": Weak.data(), "mate": Mate.data(), "yard": Yard.data(), "works": Works.data(), "guild": Guild.data(), "vaults": Vaults.data(), "bosses": Bosses.data(), "suits": Suits.data(), "carry": pause.Carry.data(), "needs": Needs.data(), "year": [Seasons.shift, Seasons.YEAR], "frost": Frost.data(), "cellar": Cellar.data(), "dishes": Dishes.data(), "wash": Wash.data(), "bath": Bath.data(), "seized": seized, "museum": museum.data(), "hot_stock": hot_stock, "jail": jail, "pantry": pantry, "garden_day": garden_day, "pen": _pen_with_walkers(), "dest": dest, "first_out": first_out, "seen": places_seen, "name": hero_name, "story": _story_kept(), "diff": difficulty, "kit": kit, "kits": kits_own, "inv": stock_inv, "inventory_hand": stock_hand, "larder": larder, "sling_start": true, "inspect": _inspect_data(), "smith": smithy.data(), "mettle": Mettle.data(), "runes": runes.data(), "made": Mettle.Made.data(), "strangers": Strangers.data(), "fest": Fest.data(), "dwellers": Dwellers.data(), "guide": Guide.data(), "way": Way.data(), "ropes": Ropes.data(self), "goals": Goals.data(), "kin": Goals.Kin.data(), "supply": Supply.data(), "power": Power.data(), "road": Road.data(), "talents": Talents.data(), "night": night.data()})
+	var data := JSON.stringify({"roofs": Rooftops.data(), "chill": Chill.data(), "copper": Copper.data(), "relics": Relics.data(), "loot_bag": stock_bag, "pouch": Pouch.data(self), "smelt": Yard.Smelt.data(), "pranks": Hush.Prank.data(), "mourn": Mourn.data(), "sneaks": Sneaks.data(), "siab": Siab.data(), "doves": Doves.data(), "spent": Spent.data(self), "skills": Skills.data(), "orchard": Orchard.data(), "garden_seed": Garden.data(), "herd": Herd.data(), "korvon": Korvon.data(), "fishing": Fishing.data(), "streets": streets.data(), "houses": houses.data(), "tutor": tutor.data(), "bank": bank, "moved": true, "walls": wall_known, "own_purse": own_purse, "guests": guests, "runs": runs, "up": up, "day": daytime, "blades": blades_own, "scripts": scripts, "hunger": hunger, "clock": clock, "day_n": day_n, "furn": furn_stock, "rested": rested, "clothes": clothes_own, "worn": worn, "stash": stash, "heat": heat, "bounty": bounty.data(), "dress": dress.data(), "weak": Weak.data(), "mate": Mate.data(), "yard": Yard.data(), "works": Works.data(), "guild": Guild.data(), "vaults": Vaults.data(), "bosses": Bosses.data(), "suits": Suits.data(), "carry": pause.Carry.data(), "needs": Needs.data(), "year": [Seasons.shift, Seasons.YEAR], "frost": Frost.data(), "cellar": Cellar.data(), "dishes": Dishes.data(), "wash": Wash.data(), "bath": Bath.data(), "seized": seized, "museum": museum.data(), "hot_stock": hot_stock, "jail": jail, "pantry": pantry, "garden_day": garden_day, "pen": _pen_with_walkers(), "dest": dest, "first_out": first_out, "seen": places_seen, "name": hero_name, "story": _story_kept(), "diff": difficulty, "kit": kit, "kits": kits_own, "inv": stock_inv, "inventory_hand": stock_hand, "larder": larder, "sling_start": true, "inspect": _inspect_data(), "smith": smithy.data(), "mettle": Mettle.data(), "runes": runes.data(), "made": Mettle.Made.data(), "strangers": Strangers.data(), "fest": Fest.data(), "dwellers": Dwellers.data(), "guide": Guide.data(), "way": Way.data(), "ropes": Ropes.data(self), "goals": Goals.data(), "kin": Goals.Kin.data(), "supply": Supply.data(), "power": Power.data(), "road": Road.data(), "talents": Talents.data(), "night": night.data()})
 	# пишем рядом и подменяем: свет погас посреди записи — старое сохранение цело
 	var f := FileAccess.open(save_path + ".new", FileAccess.WRITE)
 	if f == null:
@@ -4138,8 +4146,14 @@ const KITS := {
 	"war_fan": {"name": "Боевые веера", "wid": "war_fan", "cost": 330, "rack": true, "desc": "Быстрые. Отбивают стрелы."},
 	"knife": {"name": "Нож", "wid": "dagger", "cost": 120, "desc": "Быстрый, третий удар — выпад. Со спины убивает тихо."},
 	"sabre": {"name": "Сабля", "wid": "kit_sabre", "cost": 240, "desc": "Широкий взмах по 2 урона, третий удар — круговой по всем вокруг. Шумная, со спины убивает громко."},
+	# древние находки: relics.gd. На стойке видны, только когда найдены
+	"akinak": {"name": "Акинак", "wid": "akinak", "cost": 0, "forged": true, "relic": true, "desc": "Быстрые уколы. Третий проходит сквозь щит и доспех."},
+	"orlat": {"name": "Меч Орлата", "wid": "orlat", "cost": 0, "forged": true, "relic": true, "desc": "Двуручный. Держи: выпад сквозь весь строй."},
+	"mahayra": {"name": "Махайра", "wid": "mahayra", "cost": 0, "forged": true, "relic": true, "desc": "Рубит сверху и выбивает оружие из рук."},
+	"gurz": {"name": "Бычий гурз", "wid": "gurz", "cost": 0, "forged": true, "relic": true, "desc": "Медленный. Третий удар поддевает рогами."},
+	"baktra": {"name": "Топор Бактрии", "wid": "baktra", "cost": 0, "forged": true, "relic": true, "desc": "Бьёт лезвием, потом обухом. Срывает щит."},
 }
-const KIT_ORDER := ["sling", "knife", "sabre", "shamshir", "matchlock", "sickle", "warhammer", "crossbow", "halberd", "scatter", "my_pchak", "my_axe", "bulat", "my_mace", "my_spear", "whip", "flail", "twin", "kard", "kisten", "staff", "chekan", "claws", "zulfikar", "chakra", "throwing", "fire_pot", "blowpipe", "war_fan"]
+const KIT_ORDER := ["sling", "knife", "sabre", "shamshir", "matchlock", "sickle", "warhammer", "crossbow", "halberd", "scatter", "my_pchak", "my_axe", "bulat", "my_mace", "my_spear", "whip", "flail", "twin", "kard", "kisten", "staff", "chekan", "claws", "zulfikar", "chakra", "throwing", "fire_pot", "blowpipe", "war_fan", "akinak", "orlat", "mahayra", "gurz", "baktra"]
 
 
 var arms_sel := 0
@@ -7668,6 +7682,7 @@ func _atk_anim() -> String:
 	if Javelin.pose(self): return "cast"
 	if Javelin.bare(hero): return "twin_l" if hero.reverse_cut else "stab"
 	if Combos.on(self): return hero.move
+	if hero.atk_t <= 0.0 and Combos.SUPER.has(Feats.id(self)): return Combos.SUPER[Feats.id(self)]["m"]      # замах супера у древнего оружия
 	if NewArms.POSE.has(w.kind): return NewArms.POSE[w.kind]
 	if w.kind=="crossbow": return "loose"
 	if w.kind=="bow": return "drawbow"
@@ -7751,6 +7766,8 @@ func _draw_hero_arm() -> void:
 	if Javelin.draw_hand(self, prog, hand):
 		return
 	if Javelin.bare(h):
+		return
+	if held and Combos.wind(self, prog, hand):
 		return
 	if held and Feats.Art.turning(self, hand) or Feats.Art.swing(self, hand, prog):
 		return
@@ -7841,6 +7858,17 @@ func _guard_idle(e: Enemy) -> String:
 
 
 func _draw_enemy(e: Enemy) -> void:
+	var up := Relics.lift(e)
+	if up > 0.0:      # подброшен рогами: тень на земле, сам в воздухе
+		Pix.shadow(world, e.pos + Vector2(0, -3), 18.0, 0.4)
+		e.pos.y -= up
+		_draw_foe(e)
+		e.pos.y += up
+		return
+	_draw_foe(e)
+
+
+func _draw_foe(e: Enemy) -> void:
 	var c := world
 	if e.job.has("draw"):
 		e.job["draw"].call(self, e)

@@ -712,6 +712,7 @@ func _den_host() -> void:
 	g._save()
 	var d = JSON.parse_string(FileAccess.get_file_as_string(SAVE))
 	_ok("сохранение хозяина", int(d["bank"]) == g.bank and d["name"] == "Рустам" and d["guests"].has("Тимур") and "knife" in d["kits"], d)
+	_ok("находка друга у хозяина", "akinak" in d["kits"] and "akinak" in d["relics"], [d["kits"], d.get("relics")])
 
 
 func _den_guest() -> void:
@@ -730,6 +731,9 @@ func _den_guest() -> void:
 	_use("rug")
 	_use("rug")
 	_ok("положил сам", g.own_purse == 100 and await _until(func(): return g.bank == 220, 3.0), [g.own_purse, g.bank])
+	_ok("нашёл древнее", g.Relics.take(g, "akinak") and g.kit == "akinak" and not g.Relics.found.has("akinak"))
+	await _wait(1.2)
+	_ok("находка на общей стойке", "akinak" in g.kits_own and g.Relics.got(g, "akinak") and not g.Relics.take(g, "akinak"), g.kits_own)
 	_ok("в гостях не спится", not g._has_furn("tahta") and g.bank == 220)
 	await _wait(1.0)
 	g.den.rack_pick = g.KIT_ORDER.filter(func(q): return q in g.kits_own or not g.KITS[q].has("forged")).find("knife")

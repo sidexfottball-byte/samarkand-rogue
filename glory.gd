@@ -53,7 +53,7 @@ static func trail(g, smear, w: Dictionary, spin: bool) -> void:
 		return
 	var h = g.hero
 	var reach := float(w["range"])
-	if float(w["arc"]) < 0.8 and not spin:
+	if (float(w["arc"]) < 0.8 or w["spr"] == "akinak") and not spin:
 		smear.stab(g, h, "gold", reach, h.face, 0.30)
 	else:
 		smear.swing(g, h, "gold", reach, h.face + (PI if spin else 0.0), TAU if spin else float(w["arc"]) * 1.1, -1.0 if h.reverse_cut else 1.0, 0.34, 28.0, 0.03)

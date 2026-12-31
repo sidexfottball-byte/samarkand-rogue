@@ -14,10 +14,12 @@ const ATK := {
 	"wood_dagger": 10, "stone_dagger": 11, "wood_sabre": 14, "stone_sabre": 20, "wood_spear": 13, "stone_spear": 21, "wood_mace": 23, "stone_mace": 31,
 	"wood_axe": 24, "stone_axe": 32, "wood_twin": 10, "stone_twin": 12, "wood_flail": 15, "stone_flail": 22,
 	"copper_dagger": 12, "copper_sabre": 22, "copper_spear": 22, "copper_mace": 33, "copper_axe": 34,
+	"akinak": 18, "orlat": 31, "mahayra": 29, "gurz": 35, "baktra": 33,
 }
 # сколько попаданий держит своё. Чего здесь нет, то втрое крепче чужого такого же
 const LIFE := {"dagger": 90, "sling": 95, "kit_sabre": 110, "halberd": 130, "scatter": 60, "crossbow": 75, "warhammer": 150, "sickle": 85, "matchlock": 50, "shamshir": 120,
-	"my_pchak": 125, "my_axe": 140, "my_mace": 160, "my_spear": 115, "bulat": 200, "blade_pchak": 180, "blade_sabre": 210, "blade_star": 240, "blade_zinda": 180}
+	"my_pchak": 125, "my_axe": 140, "my_mace": 160, "my_spear": 115, "bulat": 200, "blade_pchak": 180, "blade_sabre": 210, "blade_star": 240, "blade_zinda": 180,
+	"akinak": 95, "orlat": 120, "mahayra": 105, "gurz": 135, "baktra": 125}
 const Made := preload("res://made.gd")      # качество своей ковки
 const DULL := 0.2            # отсюда предупреждаем
 

@@ -13,7 +13,7 @@ const JUST := 0.18             # столько после нажатия уда
 const AGAIN := 0.35            # частыми нажатиями чистый отбив не поймать
 const BROKEN := 1.4
 const REVENGE := 0.9
-const COST := {"shield": 0.12, "staff": 0.2, "halberd": 0.2, "spear": 0.22, "my_spear": 0.22, "warhammer": 0.22, "bow": 0.45, "crossbow": 0.4, "matchlock": 0.4, "scatter": 0.4, "sling": 0.5, "whip": 0.45, "zulfikar": 0.14, "war_fan": 0.16, "chakra": 0.3, "throwing": 0.45, "fire_pot": 0.5, "blowpipe": 0.45, "fist": 0.5}
+const COST := {"shield": 0.12, "staff": 0.2, "halberd": 0.2, "spear": 0.22, "my_spear": 0.22, "warhammer": 0.22, "bow": 0.45, "crossbow": 0.4, "matchlock": 0.4, "scatter": 0.4, "sling": 0.5, "whip": 0.45, "zulfikar": 0.14, "war_fan": 0.16, "chakra": 0.3, "throwing": 0.45, "fire_pot": 0.5, "blowpipe": 0.45, "orlat": 0.18, "gurz": 0.2, "akinak": 0.36, "fist": 0.5}
 # как держит: [угол сбоку, угол лицом к нам и спиной, где ладонь на древке]. Меньше нуля — остриё вверх
 const HOLD := {
 	"spear": [-1.2, -0.42, 17.0], "my_spear": [-1.2, -0.42, 17.0], "staff": [-1.2, -0.36, 15.0], "halberd": [-1.15, -0.42, 12.0], "warhammer": [-1.15, -0.5, 8.0],
