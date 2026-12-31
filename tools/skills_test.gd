@@ -25,7 +25,7 @@ static func _tree() -> void:
 		spots[[u["br"], u["at"]]] = true
 		_ok("в рамке: " + u["id"], S.BOX.encloses(S.box(u)) and S.at(S.spot(u)) == u["id"])
 		_ok("значок: " + u["id"], g.Pix.tex("ic_" + u["id"]).get_width() > 4)
-	_ok("24 навыка, по 8 в ветке, не друг на друге", ids.size() == 24 and spots.size() == 24 and range(3).all(func(b): return S.LIST.filter(func(u): return u["br"] == b).size() == 8))
+	_ok("26 навыков (с подарками соседей), не друг на друге", ids.size() == 26 and spots.size() == 26 and range(3).all(func(b): return S.LIST.filter(func(u): return u["br"] == b).size() == [9, 9, 8][b]))
 	g.Talents.points = 50
 	_ok("верхний закрыт", not S.learn(g, "bag") and not g._buy("bag") and g._up_cost("bag") < 0 and g.Talents.points == 50, S.why(g, "bag"))
 	for id in ["quiet", "fingers", "purse", "bag"]:
