@@ -774,7 +774,7 @@ static func _open(g, key: String, p: Dictionary) -> void:
 	g._float(M["gift"], g.hero.pos + Vector2(-80, -110), Color("ffe08a"))
 	var word: String = "%s: %s. И %d монет." % [M["gift"], M["what"], M["pay"]]
 	if more:
-		g.Relics.take(g, "akinak", word + "\n")
+		g.Relics.take(g, "akinak", word)
 	else:
 		g._say(word, 8.0)
 	g._save()

@@ -59,7 +59,7 @@ static func take(g, id: String, before := "") -> bool:
 		g.net.den._ask(g.net.den.Ask.RELIC, LIST.keys().find(id))
 	g._sfx("good", null, 0.0)
 	g._float(g.KITS[id]["name"] + "!", g.hero.pos + Vector2(-56, -124 if before == "" else -152), GLOW)
-	g._say("%s%s Прежнее оружие ждёт на стойке в логове." % [before, LIST[id]["say"]], 9.0 if before == "" else 12.0)
+	g._say("%s Прежнее оружие ждёт на стойке в логове." % LIST[id]["say"] if before == "" else "%s Там же акинак: третий укол проходит сквозь щит." % before, 9.0)
 	g.juice.star(g.hero.pos + Vector2(0, -56), 64.0, GLOW)
 	g._save()
 	return true
