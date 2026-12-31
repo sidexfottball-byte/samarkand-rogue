@@ -201,7 +201,7 @@ static func _laid(g) -> void:
 	coat[rub_on] = [pick, STROKES]
 	lit = 0.0
 	g._sfx("drink", null, -8.0)
-	g._float("%s: %d" % [LIST[pick]["name"], STROKES], g.hero.pos + Vector2(-44, -112), Art.HUE[pick].lightened(0.35))
+	g._float("%s: %d" % [LIST[pick]["name"], STROKES], g.hero.pos + Vector2(-44, -112), Art.INK[pick])
 	if not told:
 		told = true
 		g._say("Держи {смазка}, чтобы выбрать другую.", 4.0)
@@ -338,7 +338,7 @@ static func put(g, e, k: String) -> void:
 	else:
 		q["t"] = LAST[k]
 	if fresh:
-		_word(g, e, {"yad": "Отравлен", "moy": "Весь в масле", "smola": "Увяз!" if not great else "Весь в смоле"}[k], Art.HUE[k].lightened(0.35))
+		_word(g, e, {"yad": "Отравлен", "moy": "Весь в масле", "smola": "Увяз!" if not great else "Весь в смоле"}[k], Art.INK[k])
 	g._sfx({"yad": "hit_smoke", "moy": "splash", "smola": "splash"}[k], e.pos, -8.0)
 	Art.splash(g, e, k)
 	_show(g, e, k)
@@ -525,7 +525,7 @@ static func slain(g, e) -> void:
 	if String(e.job.get("kind", "")) == "spider" and drop_day != g.day_n and have("yad") < CAP and not g.net.swapped:
 		drop_day = g.day_n
 		gain("yad")
-		g._float("Яд паука: +1", e.pos + Vector2(-44, -90), Art.HUE["yad"].lightened(0.35))
+		g._float("Яд паука: +1", e.pos + Vector2(-44, -90), Art.INK["yad"])
 
 
 # ---------- лавка и верстак ----------
