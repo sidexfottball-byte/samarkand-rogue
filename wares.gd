@@ -114,7 +114,7 @@ static func dress(g, it: Dictionary) -> void:
 	if not id in g.pause.Carry.packed:
 		g.pause.Carry.packed.append(id)
 	if float(it.get("life", -1.0)) >= 0.0 and g.Suits.LIFE.has(id):
-		g.Suits.dents[id] = int(round((1.0 - float(it["life"])) * float(g.Suits.LIFE[id])))
+		g.Suits.dents[id] = int(round((1.0 - float(it["life"])) * float(g.Suits.top(id))))
 
 
 # купил или стянул у друга: ложится туда, где такое и носят

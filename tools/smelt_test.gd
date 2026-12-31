@@ -111,12 +111,13 @@ static func run(game) -> String:
 	var J = g.pause.Bench.Joiner
 	J.make(g, J.recipes(g).filter(func(r): return r["key"] == "b:wire")[0])
 	_ok("из меди три провода", g.Pouch.Hoard.all(g, "wire") == 3 and Y.res["copper"] == 1)
-	# чужое оружие плавится без дров
+	# чужое оружие больше не плавится: железо только из руды
 	_empty()
 	g.hero.inv = [{"k": "weapon", "id": "sabre", "dur": 5, "max": 9}]
-	_ok("клинок в огонь", _lay("j:0") and S.job["how"] == "gun" and g.hero.inv.size() == 1, S.job)
-	_pump()
-	_ok("слиток из клинка", g.smithy.iron == 1 and g.hero.inv.is_empty(), g.smithy.iron)
+	_ok("клинок в горн не идёт", not _lay("j:0") or not S.on() and g.smithy.iron == 0 and g.hero.inv.size() == 1, S.job)
+	g.pause.Bench.close_up()
+	g.pause.open = ""
+	g.hero.inv = []
 	# без руды и дров не начать
 	_empty()
 	Y.res["ore"] = 4

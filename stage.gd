@@ -28,6 +28,7 @@ const Mozaika := preload("res://mozaika.gd")
 const Kitob := preload("res://kitob.gd")
 const Zinda := preload("res://zinda.gd")
 const Kit := preload("res://quest_kit.gd")
+const Vitals := preload("res://vitals.gd")
 const QUESTS := {"weight": Weight, "belt": Belt, "shard": Shard, "water": Water, "bone": Bone, "wire": Wire, "barrack": Barrack, "rings": Rings, "moon": Moon, "tray": Tray, "lamps": Lamps, "remont": Lavka, "kuznya": Kuznya, "karvon": Karvon, "kishlak": Kishlak, "mahalla": Mahalla, "gilam": Gilam, "mozaika": Mozaika, "kitob": Kitob, "zinda": Zinda}      # задания внутри сценки: шаг play отдаёт вора игроку, пока задание не сделано
 const NEAR := 2.0
 const CLOSE := 8.0 / 3.0
@@ -1310,8 +1311,11 @@ static func tick(g, dt: float) -> void:
 	on["open"] = move_toward(on["open"], 1.0 if on["play"] != null else 0.0, dt * 2.0)
 	for k in on["men"]:
 		_move(g, k, on["men"][k], dt)
-	if on["play"] != null and on["play"].tick(g, on, dt):
-		on["play"] = null
+	if on["play"] != null:
+		if on["play"].tick(g, on, dt):
+			on["play"] = null
+		else:
+			_steps(g)
 	if on["until"] != "" and on["men"][on["until"]]["to"] == null:
 		on["until"] = ""
 	var l: Dictionary = on["line"]
@@ -1821,8 +1825,14 @@ static func draw_hud(g, c: CanvasItem) -> void:
 	Art.shaft(g, c, on["v"].get("shaft", 0.0), t, g._hero_dress())
 	c.draw_rect(Rect2(0, 0, 1280, bar), Color("120a10"))
 	c.draw_rect(Rect2(0, 720 - bar, 1280, bar), Color("120a10"))
+	var bars: bool = on["play"] != null and on["open"] > 0.6 and on["line"].is_empty() and on["out"] <= 0.0      # вора ведёт игрок: сердца, еда, вода, свет и шум на месте
+	Kit.edge = Vitals.edge(g) if bars else 0.0
+	if bars and not on["id"] in ["rings", "zinda"]:
+		Vitals.quest(g, c, _light(g))
 	if on["play"] != null:
 		on["play"].draw_hud(g, on, c)
+	if bars and on["id"] in ["rings", "zinda"]:      # небо и сумерки рисуются раньше полосок
+		Vitals.quest(g, c, _light(g))
 	if on["id"] in ["zinda", "pchak"] and on["v"].get("blade", 0.0) > 0.0:
 		Zinda.draw_close(g, c, on["v"]["blade"], on["t"])
 	if not on["line"].is_empty():
@@ -1832,6 +1842,24 @@ static func draw_hud(g, c: CanvasItem) -> void:
 		dark = maxf(dark, smoothstep(0.0, 0.4, on["dip"]) * (1.0 - smoothstep(0.5, 1.0, on["dip"])))
 	if dark > 0.0:
 		c.draw_rect(Rect2(0, 0, 1280, 720), Color(0.03, 0.02, 0.04, dark))
+
+
+static func _light(g) -> float:
+	var p: Vector2 = on["men"]["hero"]["pos"]
+	if on["id"] == "lamps":      # во дворце светло только у горящих светильников
+		return 0.85 if Lamps.bright(p) else 0.12
+	return g._light_at(p)
+
+
+# шаги вора в задании слышно так же, как на улице
+static func _steps(g) -> void:
+	if on["id"] == "barrack":
+		g.noise_vis = maxf(g.noise_vis, Barrack.q.get("noise", 0.0))
+	var m: Dictionary = on["men"]["hero"]
+	var was: Vector2 = on.get("trod", m["pos"])
+	on["trod"] = m["pos"]
+	if was.distance_to(m["pos"]) > 0.6:
+		g.noise_vis = maxf(g.noise_vis, (0.9 if g.inp["sneak"] else 3.4) * g._quiet_k() * g.Suits.val(g, "noise", 1.0) / 6.0)
 
 
 # окошко разговора: сюзане по краю, арка с портретом, буквы по одной

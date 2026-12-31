@@ -60,8 +60,8 @@ static func add(g) -> void:
 	g._enemy("guard", 6.0, 23.4, [Vector2(6.0, 23.4), Vector2(18.4, 23.4)])
 	# оружейники
 	Places._use(g, "anvil", 29.4, 11.4, g._circ(20), "Наточить клинок", Places._grind)
-	Tricks.iron(g, 27.8, 11.2)
-	Tricks.iron(g, 45.8, 11.2)
+	Tricks.coal(g, 27.8, 11.2)
+	Tricks.coal(g, 45.8, 11.2)
 	for v: Vector2 in [Vector2(32.4, 11.0), Vector2(39.0, 11.0)]:
 		var p := Places._use(g, "shield_rack", v.x, v.y, [[Vector2(-18, -6), 16.0], [Vector2(18, -6), 16.0]], "Толкнуть стойку", topple)
 		p["draw"] = func(c, q): _draw_rack(g, c, q)

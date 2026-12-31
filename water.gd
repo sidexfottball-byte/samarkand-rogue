@@ -413,7 +413,7 @@ static func draw_hud(g, on: Dictionary, c: CanvasItem) -> void:
 	Kit.goal(c, "Все трое проговорились!" if q["done"] > 0.0 else "Подслушай, где берлога атамана", q["t"])
 	for n in GROUPS.size():      # что уже узнал
 		var got: bool = n < q["i"] or q["done"] > 0.0
-		var r := Rect2(20, 18 + n * 36, 264 if got else 36, 30)
+		var r := Rect2(20, 130 + n * 36, 264 if got else 36, 30)
 		var fresh: bool = got and n == q["i"] - (0 if q["done"] > 0.0 else 1) and q["won"] >= 0.0 and q["won"] < 2.0
 		c.draw_rect(r.grow(2), Color("ffd45a") if fresh else Color("2a1118"))
 		c.draw_rect(r, Color("1f7672") if got else Color(0.12, 0.08, 0.1, 0.85))

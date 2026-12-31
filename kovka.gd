@@ -35,7 +35,7 @@ static func on(g) -> bool:
 static func begin(g, r: Dictionary) -> void:
 	var w: Dictionary = g.smithy.work
 	var much: int = int(r.get("iron", 0)) + int(r.get("copper", 0))
-	w["hot"] = {"t": 0.0, "rounds": 2 if much > 2 else 1, "step": "pump", "round": 0, "heat": 0.15, "warm": 0.0, "hits": 0, "beat": 0.0, "used": false, "swing": -1.0, "note": "", "note_t": 0.0, "pump": 0.0, "squeeze": 0.0,
+	w["hot"] = {"t": 0.0, "rounds": 2 if much > 2 else 1, "step": "pump", "round": 0, "heat": 0.15, "warm": 0.0, "hits": 0, "beat": 0.0, "used": false, "swing": -1.0, "marks": [], "note": "", "note_t": 0.0, "pump": 0.0, "squeeze": 0.0,
 		"pos": _of(K.PUMP), "face": 0.0, "gait": 0.0, "path": [], "anim": "pump", "frame": 0, "steam": 0.0, "sparks": [], "flash": 0.0, "jolt": 0.0, "away": 0.0, "after": 0.0, "end": 0.0, "miss": 0,
 		"copper": int(r.get("copper", 0)) > 0}
 	g._sfx("fire_hit", null, -8.0)
@@ -192,8 +192,11 @@ static func _hammer(g, q: Dictionary, dt: float, press: bool) -> void:
 	if press and not q["used"]:
 		q["used"] = true
 		q["swing"] = 0.0
+		var k: float = g.Mettle.Made.exact(off_beat(q), 0.03, 0.16) if off_beat(q) < 0.16 else 0.0
+		g.Mettle.Made.strike(g.smithy.work["id"], k)
 		if off_beat(q) < 0.16:
 			q["hits"] += 1
+			q["marks"].append(k)
 			g.smithy.work["flash"] = 0.16
 			g._sfx("anvil", null, 0.0)
 			_sparks(q, q["pos"] + Vector2(-35, -33), 26 if off_beat(q) <= 0.07 else 18, 250.0)
@@ -217,6 +220,8 @@ static func _end(g, q: Dictionary, dt: float) -> void:
 	q["end"] += dt
 	var t: float = q["end"]
 	var f := 1 if t < 0.12 else (2 if t < 1.0 else 3)
+	if was <= 0.0:
+		g.smithy.made(g)
 	if was < 0.12 and t >= 0.12:
 		q["steam"] = 1.7
 		g._sfx("quench", null, 0.0)
@@ -466,12 +471,15 @@ static func _words(g, c: CanvasItem, q: Dictionary) -> void:
 	var nm := title(g)
 	if q["end"] > 1.0:
 		Kit.goal(c, "Готово: %s" % nm.to_lower(), q["end"] - 1.0)
+		if not String(g.smithy.work["id"]).begins_with("tool_"):
+			var n: int = g.smithy.made(g)
+			g._ink(c, f, Vector2(240, 104), g.Mettle.Made.words(g, g.smithy.work["id"], n, g.smithy.work.get("suit", false)), HORIZONTAL_ALIGNMENT_CENTER, 800.0, 24, [Color("d8cfc0"), Color("a8e0a0"), Color("8fd0ff"), Color("ffd45a")][n])
 		return
 	if q["step"] == "end":
 		return
 	var metal := "медь" if q["copper"] else "железо"
 	var walking: bool = not q["path"].is_empty()
-	var goal: String = {"pump": "Раскали %s: держи жар в зелёном" % metal if q["round"] == 0 else "Остыло: подогрей", "beat": "Куй: бей в такт", "leave": "Куй: бей в такт", "dip": "Закали в бадье"}[q["step"]]
+	var goal: String = {"pump": "Раскали %s: держи жар в зелёном" % metal if q["round"] == 0 else "Остыло: подогрей", "beat": "Чем точнее в такт, тем лучше вещь", "leave": "Куй: бей в такт", "dip": "Закали в бадье"}[q["step"]]
 	Kit.goal(c, "%s. %s" % [nm, goal], q["t"])
 	if q["step"] == "pump" and not walking:
 		var box := Rect2(440, 586, 400, 30)
@@ -490,7 +498,7 @@ static func _words(g, c: CanvasItem, q: Dictionary) -> void:
 		for n in all:
 			var p := Vector2(640 - all * 15 + 30 * n + 15, 608)
 			c.draw_circle(p, 11, Color("2a1118"))
-			c.draw_circle(p, 8, Color("ffd45a") if n < q["hits"] else Color("5a4050"))
+			c.draw_circle(p, 8, Color("5a4050") if n >= q["marks"].size() else Color("c8703a").lerp(Color("ffd45a"), smoothstep(0.1, 0.6, q["marks"][n])).lerp(Color("8af08a"), smoothstep(0.75, 0.95, q["marks"][n])))      # зелёный — удар точно в такт
 	if q["note_t"] > 0.0:
 		g._ink(c, f, Vector2(340, 110), q["note"], HORIZONTAL_ALIGNMENT_CENTER, 600.0, 22, Color(1.0, 0.93, 0.75, minf(1.0, q["note_t"] * 2.0)))
 	if not walking and q["step"] != "leave":

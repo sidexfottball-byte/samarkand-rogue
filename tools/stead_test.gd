@@ -95,11 +95,10 @@ static func run(g) -> String:
 	o = by.call("horn")
 	ok.call("горн", o.get("kind", "") == "melt", o.get("kind", ""))
 	press.call("interact")
-	B.lay(g, "j:0")
-	B.take(g)
-	Y.Smelt.finish(g)
+	ok.call("чужое не переплавить", not B.lay(g, "j:0") and g.smithy.iron == iron and h.inv.size() == 1)
+	B.close_up()
 	g.pause.open = ""
-	ok.call("переплавил", g.smithy.iron == iron + 1 and h.inv.is_empty())
+	h.inv = []
 	# ---- кухня
 	g.larder = {}
 	for id in g.den.RECIPES["plov"]["need"]:

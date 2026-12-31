@@ -16,7 +16,7 @@ const LIST := {
 	"furnace": {"name": "Плавильная печь: из руды слитки", "cost": {"brick": 6, "stone": 2}, "hp": 6, "solid": true, "low": true},
 	"engine": {"name": "Паровая машина: крутит валы на огне и воде", "cost": {"brick": 3, "iron": 3, "copper": 3}, "hp": 6, "solid": true, "low": true},
 	"poplar": {"name": "Тополь в кадке: растёт под пилу", "cost": {"wood": 2, "clay": 2}, "hp": 2, "solid": true},
-	"drill": {"name": "Бур: ставь у земли, грызёт камень и руду", "cost": {"wood": 2, "iron": 5}, "hp": 5, "solid": true, "low": true},
+	"drill": {"name": "Бур: ставь у земли, грызёт камень и медь", "cost": {"wood": 2, "iron": 5}, "hp": 5, "solid": true, "low": true},
 	"press": {"name": "Пресс: кирпич из глины или дроблёная руда", "cost": {"stone": 3, "iron": 3}, "hp": 5, "solid": true, "low": true},
 	"belt": {"name": "Лента: везёт добытое", "cost": {"wood": 1}, "hp": 1, "low": true},
 	"bunker": {"name": "Приёмный ларь: складывает на склад", "cost": {"wood": 4}, "hp": 4, "solid": true, "low": true},
@@ -70,7 +70,7 @@ const WIND := 90.0           # на столько заводится рукоя
 const TURN := 30.0           # за один раз
 const TRAY := 12             # столько лежит в самом механизме, если рядом нет ни ленты, ни ларя
 const EVERY := {"saw": 6.0, "drill": 28.0, "press": 14.0}
-const VEIN := ["stone", "ore", "clay", "stone", "ore", "ore_cu", "clay", "stone", "ore", "stone"]
+const VEIN := ["stone", "ore_cu", "clay", "stone", "coal", "ore_cu", "clay", "stone", "coal", "stone"]      # железной руды под домом нет: она только в подземелье
 const GROW := 40.0           # секунд на ступень тополя, ступеней три
 const RIDE := 1.1            # столько едет вещь по одной ленте
 const LOG := 150.0           # полено в котле горит столько

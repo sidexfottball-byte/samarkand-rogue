@@ -83,8 +83,6 @@ static func _things() -> void:
 	g.stock_hand = {}
 	g.runes.arms.erase("axe")
 	g.smithy.temper.erase("axe")
-	var iron: int = g.smithy.iron
-	_ok("INV-11 расплавил один раз", g.smithy.melt(g) and g.smithy.iron == iron + 1 and g.stock_inv.is_empty(), g.stock_inv)
 	# INV-29: из двух топоров ушёл изношенный
 	g.stock_inv = [_bagged(_axe(10)), _bagged(_axe(2))]
 	g._unstock(_axe(2, true))

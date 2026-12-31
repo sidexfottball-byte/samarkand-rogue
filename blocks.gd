@@ -29,7 +29,7 @@ const BASE := {
 	"stable": {"name": "Стойло для осла или коня", "cost": {"wood": 4}, "hp": 2, "low": true},
 	"cellar": {"name": "Погреб: ход в логово", "cost": {"stone": 4, "wood": 2}, "hp": 9, "low": true, "one": true},
 	# хозяйство: действия и живое поверх картинки в stead.gd
-	"horn": {"name": "Горн: плавить руду и чужое оружие", "cost": {"brick": 6, "stone": 3}, "hp": 5, "solid": true, "low": true},
+	"horn": {"name": "Горн: плавить руду, точить и чинить", "cost": {"brick": 6, "stone": 3}, "hp": 5, "solid": true, "low": true},
 	"anvil": {"name": "Наковальня: ковать и закалять", "cost": {"iron": 3, "wood": 2}, "hp": 6, "solid": true, "low": true},
 	"kazan": {"name": "Казан: плов, шурпа, лагман, манты", "cost": {"clay": 4, "iron": 2, "coins": 25}, "hp": 3, "solid": true, "low": true, "furn": true},
 	"tandir": {"name": "Тандыр: самса и шашлык", "cost": {"clay": 6, "brick": 2}, "hp": 3, "solid": true, "low": true},

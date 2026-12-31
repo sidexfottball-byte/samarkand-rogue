@@ -27,6 +27,8 @@ const THORN := 1.1               # один и тот же враг колетс
 # сколько ударов выдержит. Порванная не пропадает, но ничего не даёт, пока не починишь (кузнец Равшан или свой горн)
 const LIFE := {"leather": 30, "lamellar": 45, "mail": 50, "heavy": 90, "black": 28, "spike": 36, "mirror": 36, "dev": 70, "pocket": 26, "felt": 30, "postin": 30}
 
+const Made := preload("res://made.gd")
+
 static var hides := 0            # шкуры дэва
 static var pick := "mail"        # что сейчас на стойке в логове
 static var shine := 0.0          # до следующей вспышки
@@ -44,8 +46,13 @@ static func on(g) -> String:
 	return b if KINDS.has(b) and not broken(b) else ""
 
 
+# прочность с нуля: своя ковка бывает крепче (made.gd)
+static func top(id: String) -> int:
+	return Made.more(int(LIFE.get(id, 0)), int(Made.suits.get(id, 0)))
+
+
 static func left(id: String) -> int:
-	return maxi(0, int(LIFE.get(id, 0)) - int(dents.get(id, 0)))
+	return maxi(0, top(id) - int(dents.get(id, 0)))
 
 
 static func broken(id: String) -> bool:
@@ -54,7 +61,7 @@ static func broken(id: String) -> bool:
 
 # 0..1, меньше нуля — это не броня
 static func life(id: String) -> float:
-	return float(left(id)) / float(LIFE[id]) if LIFE.has(id) else -1.0
+	return float(left(id)) / float(top(id)) if LIFE.has(id) else -1.0
 
 
 # каждый удар, дошедший до брони, её портит
@@ -66,7 +73,7 @@ static func scuff(g) -> void:
 		dents[id] = int(dents.get(id, 0)) + 1
 		return
 	fit(g, id, "")
-	dents[id] = LIFE[id]
+	dents[id] = top(id)
 	g._sfx("hit_pierce", null, 0.0)
 	g._float("Броня порвалась!", g.hero.pos + Vector2(-70, -118), Color("ff9a7a"))
 	g._say("%s: порвалась. Починит кузнец Равшан или твой горн." % String(g.CLOTHES[id]["name"]), 5.0)
@@ -103,7 +110,7 @@ static func val(g, key: String, plain):
 # раз во сколько секунд броня держит удар: укрепление у наковальни считается (talents.gd)
 static func plate(g) -> float:
 	var b := on(g)
-	return g.Talents.plate(b, KINDS[b].get("plate", 0.0)) * (1.0 - 0.12 * g._up("plate")) if b != "" else 0.0
+	return Made.plate(b, g.Talents.plate(b, KINDS[b].get("plate", 0.0))) * (1.0 - 0.12 * g._up("plate")) if b != "" else 0.0
 
 
 static func restore(d) -> void:
@@ -116,7 +123,7 @@ static func restore(d) -> void:
 		if d.get("dents") is Dictionary:
 			for id in d["dents"]:
 				if LIFE.has(id) and (d["dents"][id] is float or d["dents"][id] is int) and int(d["dents"][id]) > 0:
-					dents[id] = clampi(int(d["dents"][id]), 1, LIFE[id])
+					dents[id] = clampi(int(d["dents"][id]), 1, top(id))
 		hides = clampi(int(str(d.get("hides", 0))), 0, 99)
 		if str(d.get("pick", "")) in NEW:
 			pick = str(d["pick"])

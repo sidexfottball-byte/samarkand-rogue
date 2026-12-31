@@ -160,6 +160,42 @@ func _step(line: String) -> void:
 				g.pen = [{"kind": "dog", "owner": "", "hid": -1, "own": true, "with": false, "lv": 1}, {"kind": "cat", "owner": "", "hid": -1, "own": true, "with": false, "lv": 1}]
 				g.heat = 2
 			if w.size() > 3: g._start_inspect()
+		"anvil":      # anvil рецепт — у наковальни, рецепт разложен
+			g.pause.Bench.open(g, "anvil", g.FirstArm.anvil(g))
+			g.pause.Bench.lay(g, w[1])
+		"smith":      # smith [мимо] — куёт клавишей E, пока вещь не готова; мимо — на сколько секунд опаздывает
+			var late := float(w[1]) if w.size() > 1 else 0.0
+			var down := false
+			for k in 3000:
+				var job: Dictionary = g.smithy.work
+				if job.is_empty(): break
+				var hit := false
+				if job.has("hot"):
+					var q: Dictionary = job["hot"]
+					if q["path"].is_empty():
+						match q["step"]:
+							"pump": hit = q["heat"] < (0.76 if fmod(q["t"], 0.6) < 0.4 else 0.66)
+							"beat": hit = not q["used"] and absf(q["beat"] - g.Kovka.BEAT * 0.78 - late) < 0.02
+							"dip": hit = q["t"] > 0.5 and not down
+				else:
+					hit = absf(float(job["ring"]) - g.smithy.RING) < 2.5
+				if hit != down:
+					_press("E", hit)
+					down = hit
+				await _tick(not quiet)
+			if down: _press("E", false)
+		"first":      # first — новичок в логове: сейчас предложат первую саблю
+			g._enter_lair()
+			g.scene = null
+			g.hero_name = "Тимур"
+			g.story["seen"].append("prologue")
+			g.story.erase("first_arm")
+			g.kits_own = ["sling"]
+			g.kit = "sling"
+			g.blades_own = {}
+			g.Bosses.beaten = {}
+			g.hero.inv = []
+			g.hero.weapon = null
 		"mat":       # mat ore=12 wood=9 — материал дома
 			for q in w.slice(1): g.Pouch._store(g, q.get_slice("=", 0), int(q.get_slice("=", 1)))
 		"room": for id in w.slice(1): g.bank = 9000; g.Yard.Burrow.Rooms.open(g, id)      # открыть комнаты логова

@@ -24,13 +24,15 @@ static func run(g) -> String:
 		var o: Dictionary = S.anvil(g, Vector2(400, 300)) if kind == "anvil" else S.fire(g, Vector2(400, 300))
 		return o["act"].call() and g.pause.open == "craft" and B.lay(g, key) and B.take(g)
 	_ok("no_iron", not make.call("anvil", "my_pchak"))
-	_ok("no_scrap", not make.call("melt", "j:-2"))
 	# чужое оружие переплавляется и из сумки, и из руки
 	g.hero.inv.append({"k": "weapon", "id": "spear", "dur": 5, "max": 12, "src": ""})
 	g.hero.weapon = {"id": "mace", "dur": 5, "max": 10, "src": ""}
 	g.Yard.res = {"wood": 20, "clay": 0, "brick": 0, "stone": 20}      # рукоять и точило: со склада двора
-	var hot = g.Yard.Smelt
-	_ok("melt", make.call("melt", "j:0") and hot.finish(g) and make.call("melt", "j:-2") and hot.finish(g) and S.iron == 2 and g.hero.weapon == null and g.hero.inv.is_empty(), S.iron)
+	_ok("чужое оружие больше не плавят", not make.call("melt", "j:0") and not make.call("melt", "j:-2") and S.iron == 0 and g.hero.weapon != null and g.hero.inv.size() == 1, S.iron)
+	g.pause.open = ""
+	g.hero.weapon = null
+	g.hero.inv = []
+	S.iron = 2
 	# ковка: четыре удара вовремя
 	_ok("start", make.call("anvil", "my_pchak") and S.work["id"] == "my_pchak")
 	g.inp["move"] = Vector2.ZERO

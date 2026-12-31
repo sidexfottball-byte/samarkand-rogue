@@ -529,7 +529,7 @@ static func draw_hud(g, on: Dictionary, c: CanvasItem) -> void:
 	var f := ThemeDB.fallback_font
 	var rows := [["Пёс грызёт кость" if q["dog"]["st"] == "gnaw" else "Пёс", q["dog"]["st"] == "gnaw"], ["Сторожа: %d из 2" % (2 - guards()), guards() == 0]]
 	for n in rows.size():
-		var r := Rect2(20, 18 + n * 36, 204, 30)
+		var r := Rect2(20, 130 + n * 36, 204, 30)
 		c.draw_rect(r.grow(2), Color("2a1118"))
 		c.draw_rect(r, Color("1f7672") if rows[n][1] else Color(0.12, 0.08, 0.1, 0.85))
 		c.draw_string(f, r.position + Vector2(12, 21), rows[n][0], HORIZONTAL_ALIGNMENT_LEFT, -1, 17, Color("fdf4d8"))

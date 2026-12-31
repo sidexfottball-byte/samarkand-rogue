@@ -6,7 +6,33 @@ const Pix := preload("res://pix.gd")
 const Places := preload("res://places.gd")
 
 
-# связка железа: пойдёт в домашнюю кузницу
+# корзина угля: в городе железо не валяется (31.12), а уголь горну нужен
+static var _lump: ImageTexture
+
+
+static func lumps(c, at: Vector2) -> void:
+	if _lump == null:
+		_lump = ImageTexture.create_from_image(preload("res://ore.gd").icon("coal"))
+	c.draw_texture_rect(_lump, Rect2(at + Vector2(-26, -40), Vector2(52, 52)), false)
+
+
+static func coal(g, x: float, y: float) -> void:
+	var it := Places._use(g, "coal_heap", x, y, [], "Взять уголь", func(gm, p):
+		if not gm.Pouch.give(gm, "mat:coal"):
+			gm._float("Больше не унести", p["pos"] + Vector2(-60, -60), Color("ffb07a"))
+			return
+		p["taken"] = true
+		p["kind"] = "deco"
+		p["gone"] = true
+		gm._sfx("brick", null, 0.0)
+		gm._float("+1 уголь", p["pos"] + Vector2(-40, -60), Color("cfe0f0")))
+	it["draw"] = func(c, p):
+		if not p.get("gone", false):
+			Pix.shadow(c, p["pos"] + Vector2(0, 4), 20.0, 0.4)
+			lumps(c, p["pos"])
+
+
+# связка железа, только в подземелье: пойдёт в домашнюю кузницу
 static func iron(g, x: float, y: float) -> void:
 	Places._use(g, "ingots", x, y, [], "Взять железо", func(gm, p):
 		p["taken"] = true

@@ -487,14 +487,14 @@ static func draw_hud(g, on: Dictionary, c: CanvasItem) -> void:
 	Kit.goal(c, "Пройди по канатам к крыше караульни", q["t"])
 	# толпа: лицо и полоса
 	var f := ThemeDB.fallback_font
-	var r := Rect2(20, 18, 250, 44)
+	var r := Rect2(20, 128, 250, 44)
 	c.draw_rect(r.grow(2), Color("2a1118"))
 	c.draw_rect(r, Color(0.12, 0.08, 0.1, 0.88))
 	c.draw_string(f, r.position + Vector2(12, 18), "Толпа" if q["joy"] >= 0.33 else "Толпа скучает!", HORIZONTAL_ALIGNMENT_LEFT, -1, 15, Color("fdf4d8") if q["joy"] >= 0.33 else Color("ffb09a"))
-	c.draw_rect(Rect2(32, 42, 226, 12), Color("2a1118"))
-	c.draw_rect(Rect2(34, 44, 222.0 * q["joy"], 8), Color("c8402e").lerp(Color("3aa07a"), smoothstep(0.2, 0.6, q["joy"])))
+	c.draw_rect(Rect2(32, 152, 226, 12), Color("2a1118"))
+	c.draw_rect(Rect2(34, 154, 222.0 * q["joy"], 8), Color("c8402e").lerp(Color("3aa07a"), smoothstep(0.2, 0.6, q["joy"])))
 	for n in 3:      # какой канат
-		var o := Vector2(290 + n * 26, 40)
+		var o := Vector2(290 + n * 26, 150)
 		c.draw_circle(o, 9.0, Color("2a1118"))
 		c.draw_circle(o, 6.5, Color("ffd45a") if n == q["row"] else Color("1f7672") if n < q["row"] else Color("4a3a40"))
 	if q["fall"] > 0.0:

@@ -513,7 +513,7 @@ static func draw_hud(g, on: Dictionary, c: CanvasItem) -> void:
 		c.draw_rect(Rect2(759 + wide * u, 23, 3, 34), Color("fff3d8"))
 	elif brawl:
 		for n in HEARTS:
-			var o := Vector2(34 + n * 34, 38)
+			var o := Vector2(877 - HEARTS * 17 + n * 34, 88)
 			for w in [[1.0, "2a1118"], [0.72, "e0434a" if n < q["hp"] else "4a3a40"]]:
 				var s: float = w[0]
 				c.draw_circle(o + Vector2(-6, -4) * s, 8.0 * s, Color(w[1]))
