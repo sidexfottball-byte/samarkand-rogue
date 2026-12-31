@@ -269,7 +269,7 @@ static func lights(g, out: Array) -> void:
 		at0 -= g.cam_view
 		out.append([Vector4(at0.x, at0.y, r, 0.7), Color(0.6, 0.8, 1.0, 0.0) if m.get("star", false) else Color(1.0, 0.5, 0.35, 0.0)])
 	var e = F["e"]
-	if F["key"] == "observatory" and F["step"] in ["ow_sky", "ow_burn"] and F["over"] == "":      # звёзды созвездия светят сами
+	if F["key"] == "observatory" and (F["step"] in Owl.SKY or F["step"] == "ow_burn") and F["over"] == "":      # звёзды созвездия светят сами
 		for k in Owl.NODES:
 			if not Owl.broken(F, k):
 				var p: Vector2 = Owl.node(g.Bosses, g, k) - g.cam_view
@@ -1219,7 +1219,7 @@ static func _touch(g, e) -> void:
 	match F["key"] + " " + F["step"]:
 		"registan gd_leash", "registan gd_sweep", "registan gd_lunge":
 			Hound.touch(g.Bosses, g, e)
-		"observatory ow_dive":
+		"observatory ow_dive", "observatory ow_swoop":
 			Owl.touch(g.Bosses, g, e)
 		"registan dash", "slums lunge", "palace dash":
 			if not F.get("hit", false) and e.pos.distance_to(h.pos) < (66.0 if F.get("beast", false) else 48.0):

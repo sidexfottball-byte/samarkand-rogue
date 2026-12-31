@@ -195,7 +195,7 @@ static func _looks() -> void:
 		_enter(key)
 		var F: Dictionary = B.F
 		var e = F["e"]
-		for step in ["walk", "rest", "dizzy", "cut", "flash", "aim", "dash", "warm", "beam", "stars", "slash", "lunge", "behind", "turn", "kr_a", "kr_fake", "kr_slide", "kr_yank", "kr_ring", "ow_rise", "ow_aim", "ow_dive", "ow_land", "ow_gust", "ow_sky", "ow_burn", "ow_fall"]:
+		for step in ["walk", "rest", "dizzy", "cut", "flash", "aim", "dash", "warm", "beam", "stars", "slash", "lunge", "behind", "turn", "kr_a", "kr_fake", "kr_slide", "kr_yank", "kr_ring", "ow_rise", "ow_aim", "ow_dive", "ow_land", "ow_gust", "ow_sky", "ow_burn", "ow_fall", "ow_hunt", "ow_swoop"]:
 			for flags: Dictionary in [{}, {"twice": true, "sniffs": true, "howls": true}]:
 				for run in [false, true]:
 					F["step"] = step

@@ -93,6 +93,8 @@ static func _owl(F: Dictionary, e, st: float, t: float) -> Array:
 			var w: float = preload("res://owl_fight.gd").GUST
 			return ["gust", int(st / w * 4.0) if st < w else 4 + int((st - w) * 16.0), false]
 		"ow_sky": return ["fly", int(t * 8.0), true]
+		"ow_hunt": return ["fly", int(t * 16.0), true]
+		"ow_swoop": return ["dive", int(st * 16.0), true]
 		"ow_burn": return ["call", 4 + int(st * 9.0) % 4, true]
 		"ow_fall": return ["crash", int(st / preload("res://owl_fight.gd").FALL * 3.0) if st < 0.45 else 3 + int((st - 0.45) * 8.0), false]
 		"stars": return ["call", int(st * 11.0) if st < 0.6 else 6 + int(st * 7.0) % 2, false]

@@ -3,7 +3,8 @@ extends RefCounted
 #   Первая повадка: луч по кругу (зеркало его возвращает, но трескается), пике с высоты по полосе, взмах крыльев, что сносит с ног,
 #   падающие звёзды. В воздухе не достать: бей, когда села.
 #   Ниже половины гаснет свет: взлетает и рисует на полу созвездие. Пока линии не замкнулись, вор разбивает все пять звёзд ударом,
-#   и небо рушится вместе с совой. Не успел: всё внутри контура горит. Между созвездиями двойное пике, быстрый луч и ветер.
+#   и небо рушится вместе с совой. Не успел: всё внутри контура горит. Отсидеться снаружи нельзя: кто вышел из круга, на того
+#   сова пикирует, и небо тем временем замыкается. Между созвездиями двойное пике, быстрый луч и ветер.
 # Всё видно заранее по отметкам на полу. Вдвоём: у гостя рисуется по имени шага и его времени; звёзды созвездия считаются
 # от F["dir"], разбитые — биты F["left"].
 
@@ -26,13 +27,23 @@ const DOWN := 2.4                       # и лежит: награда за р�
 const NODES := 5
 const REACH := 84.0                     # с какого расстояния удар разбивает звезду
 const SPREAD := Vector2(262.0, 158.0)
+const SKY := ["ow_sky", "ow_hunt", "ow_swoop"]      # пока созвездие замыкается; сколько прошло — F["lamp_s"] (едет и другу)
+const GAP := 34.0                       # дальше этого от контура — значит вышел
+const OUT_WAIT := 0.8                   # столько можно побыть снаружи: перебежать от звезды к звезде
+const EARLY := 1.4                      # в начале есть время войти в круг
+const HUNT := 0.7                       # полоса на полу к беглецу
+const SWOOP := 0.6
+const SWOOP_LOW := 0.6                  # на этой доле пути сова у пола
 
 
 static func lift(F: Dictionary) -> float:
 	var st: float = F["st"]
 	match F["step"]:
 		"ow_rise": return HIGH * smoothstep(0.0, 1.0, st / RISE)
-		"ow_aim", "ow_sky": return HIGH
+		"ow_aim", "ow_sky", "ow_hunt": return HIGH
+		"ow_swoop":
+			var u := clampf(st / SWOOP, 0.0, 1.0)
+			return HIGH * (1.0 - u / SWOOP_LOW if u < SWOOP_LOW else smoothstep(SWOOP_LOW, 1.0, u))
 		"ow_dive": return HIGH * (1.0 - clampf(st / DIVE, 0.0, 1.0))
 		"ow_burn": return HIGH * (1.0 - clampf((st - 0.3) / (BURN - 0.3), 0.0, 1.0))
 		"ow_fall": return HIGH * (1.0 - pow(clampf(st / FALL, 0.0, 1.0), 2.0))
@@ -120,7 +131,7 @@ static func think(B, g, e, dt: float, to: Vector2) -> void:
 					_stars(B, g, 3)
 				else:
 					B._rest(0.8)
-		"ow_sky": _sky(B, g, e, dt)
+		"ow_sky", "ow_hunt", "ow_swoop": _sky(B, g, e, dt)
 		"ow_burn":
 			if F["st"] > BURN:
 				B._rest(1.0)
@@ -233,6 +244,10 @@ static func _start_sky(B, g, e) -> void:
 	F["left"] = 0
 	F["dir"] = Vector2.from_angle(randf() * TAU)
 	F["fall_at"] = 1.5
+	F["lamp_s"] = 0.0
+	F["out_t"] = [0.0, 0.0]
+	F["calm"] = EARLY
+	F["last"] = false
 	B._to("ow_sky")
 	g._sfx("shout", e.pos, -2.0)
 	g._float("Бей по звёздам!", center(B, g) + Vector2(-72, -60), Color("fff6dc"))
@@ -240,22 +255,87 @@ static func _start_sky(B, g, e) -> void:
 
 static func _sky(B, g, e, dt: float) -> void:
 	var F: Dictionary = B.F
-	var c := center(B, g)
-	B._go(g, e, c, 260.0, dt)
-	e.face = (g.hero.pos - e.pos).angle()
+	F["lamp_s"] += dt
+	var long: float = F["lamp_s"]
 	if int(F.get("left", 0)) == (1 << NODES) - 1:
 		B._to("ow_fall")
 		g._sfx("good", null, 0.0)
 		g._float("Небо рухнуло!", e.pos + Vector2(-70, -150), Color("9fe8c8"))
 		F["marks"] = []
 		return
-	if F["st"] > F.get("fall_at", 1.5):      # пока вор бегает, звёзды падают и на него
-		F["fall_at"] = F["st"] + 1.5
+	if long > F.get("fall_at", 1.5):      # пока вор бегает, звёзды падают и на него
+		F["fall_at"] = long + 1.5
 		_star(B, g, g.hero.pos, 0.95)
 		_star(B, g, node(B, g, randi() % NODES), 1.3)
-	if F["st"] > SKY_STEP * NODES + SKY_GRACE:
-		B._to("ow_burn")
-		F["marks"] = []
+	var away := _watch(B, g, dt)
+	match F["step"]:
+		"ow_sky":
+			B._go(g, e, center(B, g), 260.0, dt)
+			e.face = (g.hero.pos - e.pos).angle()
+			var shut := long > SKY_STEP * NODES + SKY_GRACE
+			if shut and not F["last"] and not away.is_empty():      # замкнулось, а кто-то снаружи: сперва за ним
+				F["last"] = true
+				_hunt(B, g, e, away[0]["pos"])
+			elif shut:
+				B._to("ow_burn")
+				F["marks"] = []
+			elif long > F["calm"]:
+				for q in away:
+					if q["long"] > OUT_WAIT:
+						_hunt(B, g, e, q["pos"])
+						break
+		"ow_hunt":
+			e.face = (F["way"] as Vector2).angle()
+			if F["st"] > HUNT:
+				F["hit"] = false
+				B._to("ow_swoop")
+				g._sfx("sw_heavy", e.pos, 2.0, 0.1)
+		"ow_swoop":
+			B._dash(g, e, F["way"], F["run"], dt)
+			if F["st"] > SWOOP:
+				F["calm"] = long + 1.2
+				F["out_t"] = [0.0, 0.0]
+				B._to("ow_sky")
+
+
+# кто из воров сейчас вне круга и как долго: [{pos, long}]
+static func _watch(B, g, dt: float) -> Array:
+	var F: Dictionary = B.F
+	var host = g.net.me if g.net.swapped else g.hero      # вдвоём g.hero бывает другом
+	var both: Array = [host, g.net.ghost if g.net.boss.both(g) else null]
+	var out := []
+	for i in 2:
+		var h = both[i]
+		if h == null or h.dead or not outside(B, g, h.pos):
+			F["out_t"][i] = maxf(0.0, F["out_t"][i] - dt * 0.6)
+			continue
+		F["out_t"][i] += dt
+		out.append({"pos": h.pos, "long": F["out_t"][i]})
+	out.sort_custom(func(a, b): return a["long"] > b["long"])
+	return out
+
+
+static func outside(B, g, p: Vector2) -> bool:
+	var pts := figure(B, g)
+	if pts.size() < 3 or Geometry2D.is_point_in_polygon(p, pts):
+		return false
+	for i in pts.size():
+		if Geometry2D.get_closest_point_to_segment(p, pts[i], pts[(i + 1) % pts.size()]).distance_to(p) <= GAP:
+			return false
+	return true
+
+
+static func _hunt(B, g, e, p: Vector2) -> void:
+	var F: Dictionary = B.F
+	var v: Vector2 = p - e.pos
+	var d := v.normalized() if v.length() > 1.0 else Vector2.DOWN
+	var far := maxf(v.length(), 90.0) / SWOOP_LOW
+	F["way"] = d
+	F["run"] = far / SWOOP
+	e.face = d.angle()
+	B.mark(g, "line", {"at": e.pos, "dir": d, "len": far, "wide": 66.0, "max": HUNT, "dmg": 0, "cry": "roar"})
+	B._to("ow_hunt")
+	g._float("Из круга не уйти!", center(B, g) + Vector2(-84, -60), Color("ffd0a0"))
 
 
 # ---------- то, что у каждого на своём экране ----------
@@ -270,8 +350,7 @@ static func figure(B, g) -> PackedVector2Array:
 
 
 static func inside_figure(B, g, p: Vector2) -> bool:
-	var pts := figure(B, g)
-	return pts.size() > 2 and Geometry2D.is_point_in_polygon(p, pts)
+	return figure(B, g).size() > 2 and not outside(B, g, p)
 
 
 # каждый кадр после шага вора (зовёт bosses.gd): удар разбивает звезду, замкнутое небо жжёт
@@ -295,7 +374,7 @@ static func hold(B, g, _e, _dt: float) -> void:
 			if B.F.is_empty():
 				return
 	var swing: bool = h.atk_t > 0.0 and not h.dead
-	if F["step"] == "ow_sky" and swing and not F.get("swung", false):
+	if F["step"] in SKY and swing and not F.get("swung", false):
 		var aim := Vector2.from_angle(h.face)
 		for k in NODES:
 			var v: Vector2 = node(B, g, k) - h.pos
@@ -312,7 +391,8 @@ static func hold(B, g, _e, _dt: float) -> void:
 # пике задевает того вора, что на этом экране
 static func touch(B, g, e) -> void:
 	var F: Dictionary = B.F
-	if F["step"] == "ow_dive" and F["st"] > DIVE * 0.35 and not F.get("hit", false) and e.pos.distance_to(g.hero.pos) < 52.0:
+	var low: bool = F["step"] == "ow_dive" and F["st"] > DIVE * 0.35 or F["step"] == "ow_swoop" and lift(F) < 60.0
+	if low and not F.get("hit", false) and e.pos.distance_to(g.hero.pos) < 52.0:
 		F["hit"] = true
 		g._hurt_hero(1, e.pos)
 
@@ -322,9 +402,9 @@ static func touch(B, g, e) -> void:
 static func draw_low(B, g, c: CanvasItem) -> void:
 	var F: Dictionary = B.F
 	var step: String = F["step"]
-	if not (step in ["ow_sky", "ow_burn"]):
+	if not (step in SKY or step == "ow_burn"):
 		return
-	var st: float = F["st"]
+	var st: float = F["st"] if step == "ow_burn" else float(F.get("lamp_s", 0.0))
 	var pts := figure(B, g)
 	var all := PackedVector2Array(pts)
 	if not pts.is_empty():

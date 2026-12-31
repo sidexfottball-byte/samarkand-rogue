@@ -97,6 +97,7 @@ func host() -> void:
 			await _bite()
 		if key == "observatory":      # созвездие разбивает друг, а я жду, когда рухнет небо
 			await _sky(steps, look)
+			await _stay(look)
 		print("NET_HALL_STEPS %s %s" % [key, steps.keys()])
 		if key != "slums":
 			B.F["e"].hp = 1          # добьёт гость
@@ -175,6 +176,7 @@ func guest() -> void:
 			t._ok("друг выбил меня из пасти", saw["steps"].has("gd_reel") and not B.Hound.held(B), saw["steps"].keys())
 		if key == "observatory":
 			await _smash(saw, look)
+			await _flee(look)
 		if key == "bazaar":
 			t._ok("весы видны у друга", saw["steps"].keys().any(func(n): return n.begins_with("vz_")), saw["steps"].keys())
 		if key == "slums":
@@ -271,6 +273,48 @@ func _smash(saw: Dictionary, look: Callable) -> void:
 					break
 		return saw["steps"].has("ow_fall"), 34.0)
 	t._ok("друг видит, как рухнуло небо", saw["steps"].has("ow_fall"), saw["steps"].keys())
+	g.hero.inv_t = 0.0
+
+
+# второе созвездие: я в круге, друг снаружи — бросается сова на него
+func _stay(look: Callable) -> void:
+	var O = load("res://owl_fight.gd")
+	var seen := {"off": 9.0}
+	B.F["sky_at"] = 0.0
+	await t._until(func():
+		look.call()
+		_live()
+		if B.F.is_empty():
+			return false
+		var step: String = B.F["step"]
+		B.F["marks"] = B.F["marks"].filter(func(m): return not m.get("star", false))
+		if step in O.SKY or step == "ow_burn":
+			g.hero.pos = O.center(B, g) + Vector2(0, 90)
+			g.hero.inv_t = 9.0
+		if step == "ow_hunt" and g.net.ghost != null:
+			seen["off"] = minf(seen["off"], absf(angle_difference((B.F["way"] as Vector2).angle(), (g.net.ghost.pos - B.F["e"].pos).angle())))
+		return step == "ow_burn" and seen["off"] < 9.0, 40.0)
+	t._ok("сова бросается на друга за кругом", seen["off"] < 0.25, seen["off"])
+	g.hero.inv_t = 0.0
+
+
+func _flee(look: Callable) -> void:
+	var O = load("res://owl_fight.gd")
+	var got := {"hunt": false, "bit": false}
+	await t._until(func():
+		if not B.F.is_empty() and B.F["step"] == "ow_swoop" and g.hero.hp < 9:
+			got["bit"] = true
+		look.call()
+		_live()
+		if B.F.is_empty():
+			return false
+		var step: String = B.F["step"]
+		got["hunt"] = got["hunt"] or step == "ow_hunt"
+		if step in O.SKY:
+			g.hero.pos = O.center(B, g) + Vector2(330, 60)
+			g.hero.inv_t = 0.0 if step == "ow_swoop" else 1.0
+		return got["bit"], 45.0)
+	t._ok("я вышел из круга, и сова достала меня пике", got["hunt"] and got["bit"], got)
 	g.hero.inv_t = 0.0
 
 

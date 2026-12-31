@@ -4,7 +4,7 @@ extends RefCounted
 # Ведущий упал или вышел: босс остаётся у второго с той же жизнью.
 const RATE := 0.05
 const STALE := 0.9            # писем нет дольше: дальше бой мой
-const STEPS := ["talk", "walk", "rest", "dizzy", "greed", "chain", "throw", "relight", "cut", "flash", "aim", "dash", "slash", "lunge", "smoke", "behind", "warm", "beam", "stars", "guard", "spikes", "slip", "paw", "feint", "crouch", "leap", "land", "still", "tear", "shrug", "vz_r", "vz_l", "vz_slam", "vz_hold", "vz_jab", "vz_spin", "vz_fan", "vz_vortex", "kr_a", "kr_b", "kr_fake", "kr_kick", "kr_ring", "kr_sand", "kr_back", "kr_yank", "kr_slide", "kr_storm", "gd_p1", "gd_p2", "gd_bite", "gd_rear", "gd_bite2", "gd_pounce", "gd_leash", "gd_yank", "gd_sweep", "gd_shake", "gd_tear", "gd_lunge", "gd_worry", "gd_reel", "gd_toss", "gd_brake", "ow_rise", "ow_aim", "ow_dive", "ow_land", "ow_gust", "ow_sky", "ow_burn", "ow_fall"]
+const STEPS := ["talk", "walk", "rest", "dizzy", "greed", "chain", "throw", "relight", "cut", "flash", "aim", "dash", "slash", "lunge", "smoke", "behind", "warm", "beam", "stars", "guard", "spikes", "slip", "paw", "feint", "crouch", "leap", "land", "still", "tear", "shrug", "vz_r", "vz_l", "vz_slam", "vz_hold", "vz_jab", "vz_spin", "vz_fan", "vz_vortex", "kr_a", "kr_b", "kr_fake", "kr_kick", "kr_ring", "kr_sand", "kr_back", "kr_yank", "kr_slide", "kr_storm", "gd_p1", "gd_p2", "gd_bite", "gd_rear", "gd_bite2", "gd_pounce", "gd_leash", "gd_yank", "gd_sweep", "gd_shake", "gd_tear", "gd_lunge", "gd_worry", "gd_reel", "gd_toss", "gd_brake", "ow_rise", "ow_aim", "ow_dive", "ow_land", "ow_gust", "ow_sky", "ow_burn", "ow_fall", "ow_hunt", "ow_swoop"]
 const SHAPES := ["circle", "cone", "line"]
 const THINGS := ["boss_coffer", "boss_wick", "boss_mirror", "boss_winch"]      # что в зале можно тронуть
 const STYLES := ["guard", "bandit", "shield", "emir"]      # emir — тени Зулмат-бека
@@ -183,7 +183,7 @@ func on_boss(g, l) -> bool:
 			var k: int = l.u8()
 			if not l.done() or k >= 5:
 				return false
-			if both(g) and not following(g) and g.Bosses.F["over"] == "" and g.Bosses.F["step"] == "ow_sky":
+			if both(g) and not following(g) and g.Bosses.F["over"] == "" and g.Bosses.F["step"] in g.Bosses.Owl.SKY:
 				g.Bosses.F["left"] = int(g.Bosses.F.get("left", 0)) | (1 << k)
 			return true
 	return false
@@ -283,6 +283,8 @@ func _put(g, q: Dictionary) -> void:
 		F["beam"] = q["beam"]
 	if F["key"] == "palace":
 		_lamp(g, q["lamp"], q["is"] & Is.OPEN != 0)
+	elif F["key"] == "observatory":      # то же поле: сколько замыкается созвездие
+		F["lamp_s"] = q["lamp"]
 	var step: String = STEPS[q["step"]]
 	var fresh: bool = step != F["step"] or q["st"] + 0.15 < F["st"]
 	F["step"] = step
@@ -518,8 +520,13 @@ func _echo(g, step: String) -> void:
 		"ow_gust":
 			g._sfx("sw_light", e.pos, 2.0, 0.1)
 		"ow_sky":
-			g._sfx("shout", e.pos, -2.0)
-			g._float("Бей по звёздам!", B.Owl.center(B, g) + Vector2(-72, -60), Color("fff6dc"))
+			if float(F.get("lamp_s", 0.0)) < 0.5:      # не после рывка за беглецом
+				g._sfx("shout", e.pos, -2.0)
+				g._float("Бей по звёздам!", B.Owl.center(B, g) + Vector2(-72, -60), Color("fff6dc"))
+		"ow_hunt":
+			g._float("Из круга не уйти!", B.Owl.center(B, g) + Vector2(-84, -60), Color("ffd0a0"))
+		"ow_swoop":
+			g._sfx("sw_heavy", e.pos, 2.0, 0.1)
 		"ow_fall":
 			g._sfx("good", null, 0.0)
 			g._float("Небо рухнуло!", e.pos + Vector2(-70, -150), Color("9fe8c8"))
