@@ -44,7 +44,7 @@ static func tick(g, dt: float) -> void:
 			_go(g, lack)
 			return ""},
 		{"t": "Пойду с пращой", "act": func():
-			g._lair_say("Передумаешь: наковальня справа, в мастерской.")
+			g._lair_say("Передумаешь: наковальня тут, в логове.")
 			g._save()
 			return ""}])
 	g._save()

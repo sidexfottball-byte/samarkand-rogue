@@ -52,6 +52,7 @@ static func run(game) -> String:
 	_home(3.0)
 	_ok("новая игра: мало вещей", U.lot["blocks"].size() == N.FIRST.size() and U.ready, U.lot["blocks"])
 	_ok("лежанка есть", _count("kurpacha") == 1 and _count("master") == 1 and _count("rack") == 1)
+	_ok("наковальня для первой сабли", _count("anvil") == 1)
 	_ok("верстака, горна и кухни нет", _count("workbench") + _count("horn") + _count("kazan") == 0)
 	_ok("комнаты закрыты", not U.open(Vector2i(-1, 3)) and not U.open(Vector2i(13, 2)) and U.Grow.ids() == ["hall"], U.Grow.ids())
 	var shut: Array = U.Rooms.doors(g).map(func(d): return d["id"])
@@ -77,7 +78,7 @@ static func run(game) -> String:
 	g.Bosses.beaten["registan"] = "force"
 	_home(3.0)
 	_ok("Трущобы: мастерская", N.has("workshop") and _count("horn") == 1 and _count("anvil") == 1 and U.open(Vector2i(13, 2)))
-	_ok("стол и верстак переехали", U.lot["blocks"].get("18,0", [""])[0] == "master" and U.lot["blocks"].get("15,3", [""])[0] == "workbench" and _count("master") == 1, U.lot["blocks"])
+	_ok("стол и верстак переехали", U.lot["blocks"].get("15,0", [""])[0] == "anvil" and U.lot["blocks"].get("18,0", [""])[0] == "master" and U.lot["blocks"].get("15,3", [""])[0] == "workbench" and _count("master") == 1, U.lot["blocks"])
 	_ok("кухня чуть позже", not N.has("kitchen"))
 	for i in 100:
 		g.den.update(g, 0.05)
