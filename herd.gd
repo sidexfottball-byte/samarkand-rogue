@@ -242,11 +242,13 @@ static func take(g, i: int) -> bool:
 static func pen_of(g, lot: Dictionary) -> String:
 	if lot.is_empty():
 		return ""
-	if lot["own"] == g.net.yard.me():
+	var own: bool = lot["own"] == g.net.yard.me()
+	if own:
 		var home := byre(g)
-		return String(home[1]) if not home.is_empty() and home[0] == lot else ""
-	for k in lot["blocks"]:
-		if lot["blocks"][k][0] == "byre" and g.Yard.whole(lot, k):
+		if not home.is_empty():
+			return String(home[1]) if home[0] == lot else ""
+	for k in lot["blocks"]:      # кормушку сломали: звери всё равно здесь, просто не кормлены
+		if lot["blocks"][k][0] == "byre" and (own or g.Yard.whole(lot, k)):
 			return k
 	return ""
 

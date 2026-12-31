@@ -49,7 +49,7 @@ static func _all() -> void:
 	g._save()
 	var out := []
 	_lost(old, _file(), "", out)
-	out = out.filter(func(q): return not q.begins_with("/road/") and not q.begins_with("/seen:"))      # прежние поручения убраны нарочно (пункт 26), в /seen дописан дом
+	out = out.filter(func(q): return not q.begins_with("/road/") and not q.begins_with("/seen:") and not q.contains("10,14"))      # прежние поручения убраны нарочно (пункт 26), в /seen дописан дом, табличку «Расширить» из комнаты убрали (31.12)
 	_ok("ничего не потеряно", out.is_empty(), out)
 	# дальше уже с новым
 	g.Herd.add(g, "camel")

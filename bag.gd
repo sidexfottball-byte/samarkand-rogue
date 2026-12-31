@@ -369,7 +369,7 @@ func update(g, dt: float) -> bool:
 	Carry.told_t = maxf(0.0, Carry.told_t - dt)
 	# одно место для всех окон (разговор с любым жителем, вопрос стражника, сценка, стройка, ковка): нажатие в окне,
 	# и то, которым окно закрыли, не становится ударом (31.12)
-	var windowed: bool = g.mode == "play" and (g.Talk.on != null or g.inspect != null or g.scene != null or g.Yard.building or not g.smithy.work.is_empty())
+	var windowed: bool = g.mode == "play" and (g.Talk.on != null or g.inspect != null or g.scene != null or g.Yard.building or not g.smithy.work.is_empty()) or open != ""      # и книга, сетка у наковальни, холст
 	_ui_lmb = lmb and (_ui_lmb or windowed or _windowed)
 	_ui_rmb = rmb and (_ui_rmb or windowed or _windowed)
 	_windowed = windowed

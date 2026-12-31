@@ -95,5 +95,60 @@ func _go() -> void:
 		e.gone = true
 		g.enemies.erase(e)
 		await _run(30)
+	# те же клики в больших окнах: холст своего оружия, сетка у наковальни, продавец животных
+	var B = g.pause.Bench
+	var Own = B.Own
+	for how in ["canvas", "bench", "zoo"]:
+		var e = g._civ("citizen", "citizen", g.hero.pos + Vector2(50, 0))
+		var hp: int = e.hp
+		if how == "zoo":
+			g.Herd.shop(g)
+		else:
+			B.open(g, "anvil", g.hero.pos)
+			if how == "canvas":
+				for r in B.recipes(g):
+					if r.has("raw") and r["raw"].has("make") and g.Svoe.fits(g, r["raw"]["id"]):
+						B.look["anvil"] = r["key"]
+				Own.open(g)
+		await _run(12)
+		var shown: bool = T.on != null if how == "zoo" else g.pause.open == "craft" and (how == "bench" or Own.on)
+		var hits := 0
+		# клики внутри окна
+		for at in [Vector2(520, 330), Vector2(700, 420), Vector2(860, 300)]:
+			_btn(MOUSE_BUTTON_LEFT, true, at)
+			await _run(3)
+			_btn(MOUSE_BUTTON_LEFT, false, at)
+			for k in 4:
+				await _run(1)
+				hits += int(g.hero.atk_t > 0.0)
+			if T.on == null and g.pause.open == "":      # этот клик окно и закрыл: следующий уже обычный удар
+				break
+		# мышь держат, а окно закрывают клавишей: пока не отпустят, удара нет
+		if T.on == null and g.pause.open == "":
+			B.open(g, "anvil", g.hero.pos)
+			await _run(6)
+		_btn(MOUSE_BUTTON_LEFT, true, Vector2(640, 360))
+		await _run(3)
+		for n in 3:
+			if T.on != null or g.pause.open != "":
+				_key(KEY_ESCAPE, true)
+				await _run(2)
+				_key(KEY_ESCAPE, false)
+				await _run(4)
+		if g.pause.open != "":
+			B.close_up()
+			g.pause.open = ""
+		for k in 30:
+			await _run(1)
+			hits += int(g.hero.atk_t > 0.0)
+		_btn(MOUSE_BUTTON_LEFT, false, Vector2(640, 360))
+		for k in 10:
+			await _run(1)
+			hits += int(g.hero.atk_t > 0.0)
+		if not shown or T.on != null or g.pause.open != "" or hits > 0 or e.hp != hp:
+			bad.append("%s: показано %s, закрылось %s, ударов %d" % [how, shown, T.on == null and g.pause.open == "", hits])
+		e.gone = true
+		g.enemies.erase(e)
+		await _run(20)
 	print("CLICK_RESULT ", bad.is_empty(), " ", bad)
 	quit()
