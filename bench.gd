@@ -31,7 +31,7 @@ const PLANS := {
 	"heavy": ["iwi", "iii", "iii"],
 }
 const STEPS := [["...", "i*i", "..."], [".i.", "i*i", ".i."], ["iii", ".*.", "iii"]]      # закалка и броня: 2, 4, 6 железа
-const LETTER := {"i": "iron", "w": "wood", "s": "stone"}
+const LETTER := {"i": "iron", "w": "wood", "s": "stone", "c": "copper"}
 const KITCHEN := {"meva": ["Фрукты", "Фрукты: собери с любого дерева, подойдут всякие"], "sut": ["Молоко", "Молоко: подои корову или козу в хлеву"], "tuxum": ["Яйца", "Яйца: собери у кур в хлеву"],
 	"qovoq": ["Тыква", "Тыква: вырасти на грядке. Семена меняешь правой кнопкой"]}
 const GAP := ["", "", "", "", "", "", "", "", ""]
@@ -212,7 +212,7 @@ static func stock(g) -> Array:
 			return g.INGREDIENTS.keys() + ["fish"] + KITCHEN.keys()
 		"horn":
 			return ["ore", "grit", "pure", "ore_cu", "grit_cu", "pure_cu"].filter(func(r): return r == "ore" or g.Yard.have(g, r) > 0) + ["wood", "coal"] + junk(g).map(func(q): return q["key"]) + g.Mettle.blunt(g).map(func(w): return "w:" + w) + torn(g).map(func(id): return "c:" + id) + ["iron"]
-	var out := ["iron", "wood", "stone"]
+	var out := ["iron", "copper", "wood", "stone"]
 	for r in g.smithy.todo(g):
 		if r.has("temper") or r.has("armor"):
 			out.append(thing(r))
@@ -711,6 +711,12 @@ static func _result(g, c: CanvasItem, r: Dictionary, mid: Vector2, big: bool) ->
 	if r.has("raw"):
 		if r["raw"].has("armor") or r["raw"].has("suit"):
 			Pix.spr_center(c, "c_" + String(r["raw"]["id"]), mid, 4 if big else 2)
+		elif String(r["raw"]["id"]).begins_with("tool_"):
+			var t: Texture2D = g.Copper.tex(String(r["raw"]["id"]).substr(5))
+			var s := t.get_size() * (2.4 if big else 0.95)
+			c.draw_set_transform(mid, -PI / 4.0)
+			c.draw_texture_rect(t, Rect2(-s * 0.5, s), false)
+			c.draw_set_transform(Vector2.ZERO)
 		elif String(r["raw"]["id"]).begins_with("picks"):
 			g.Picks.icon(c, mid, 6.0 if big else 2.5, g.Picks.level(g) + int(r["raw"]["id"] == "picks_up"))
 		else:

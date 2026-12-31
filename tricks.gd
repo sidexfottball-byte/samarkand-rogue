@@ -30,7 +30,10 @@ static func ride(g, dt: float) -> void:
 	var h = g.hero
 	var r: Dictionary = h.ride
 	if r["how"] == "hook":
-		g.Siab.swing(g, dt)
+		g.Grapple.ride(g, dt)
+		return
+	if r["how"] == "roof":
+		g.Rooftops.ride(g, dt)
 		return
 	if r["how"] == "hush":
 		g.Hush.ride(g, dt)

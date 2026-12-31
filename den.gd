@@ -656,7 +656,7 @@ func _draw_me(g, c: CanvasItem) -> void:
 			g.hero.face = ang
 			g.Stead.tool(g, c, hand)
 		else:
-			Burrow.Art.pick(c, hand, hit, 1.0 if face.x >= 0.0 else -1.0)
+			Burrow.Art.pick(c, hand, hit, 1.0 if face.x >= 0.0 else -1.0, g.Copper.has("pick"))
 			Pix.fist(c, hand, Color("e6a16c"))
 		return
 	g.streets.person(c, g._hero_style(), pos, motion if motion.length() > 0.0 else face, g.time, motion.length() == 0.0, gait)

@@ -25,8 +25,9 @@ const AIR := 5.5                    # на столько хватает воз�
 const WIND := [3.4, 0.8, 1.3]       # тихо, шумит, дует
 const ROCKS := [[19.6, 15.4], [22.0, 17.6], [24.2, 21.0], [30.0, 23.4], [31.8, 26.6], [29.4, 28.6], [26.0, 33.2], [21.6, 32.6], [15.4, 34.6], [13.4, 37.2]]
 const COINS := [[20.8, 13.4], [18.9, 16.8], [20.6, 20.2], [26.4, 22.6], [31.2, 21.4], [29.0, 25.4], [31.0, 29.4], [28.6, 33.8], [24.0, 34.2], [19.4, 34.4], [14.2, 33.0], [15.6, 36.4]]
-# кольца: само кольцо и две стороны
-const RINGS := [[Vector2(35.5, 10.6), Vector2(35.5, 14.8), Vector2(35.5, 9.0)], [Vector2(42.0, 4.0), Vector2(39.0, 6.2), Vector2(45.2, 6.2)]]
+# кольца: место над пропастью и откуда торчит балка
+const RINGS := [[Vector2(35.5, 12.0), Vector2(38.45, 12.0)], [Vector2(42.0, 6.2), Vector2(42.0, 3.6)]]
+const HIGH := 150.0
 const GATES := {"village": Vector2(3.2, 4.2), "craft": Vector2(51.0, 44.2)}
 const FISHING := [Vector2(15.4, 7.5), Vector2(35.5, 48.4), Vector2(22.0, 50.6)]
 const CHESTS := {"cave": [Vector2(4.0, 47.0), 160, "Сундук в гроте"], "nest": [Vector2(47.4, 4.6), 120, "Сундук на утёсе"]}
@@ -205,6 +206,9 @@ static func enter(g) -> void:
 	for v in [Vector2(5.0, 9.6), Vector2(8.6, 5.0), Vector2(31.0, 4.6), Vector2(38.6, 4.4), Vector2(46.0, 51.6), Vector2(50.4, 49.0), Vector2(48.4, 30.6)]:
 		var u := _u(g, v)
 		g._prop("tut", u.x, u.y, [[Vector2(0, -8), 16.0]], true)
+	g.Grapple.clear()
+	for r in RINGS:
+		_beam(g, r)
 	for k in FISHING.size():
 		g.Fishing.spot(g, _u(g, FISHING[k]), 1.3)
 	g.houses._place(g, at(g, GATES[side].x, GATES[side].y) + Vector2(0, 40), PI / 2.0)
@@ -260,6 +264,7 @@ static func leave(g) -> void:
 		g.parkour = g.houses.run["parkour"]
 	if g.hero.ride != null and g.hero.ride.get("how", "") == "hook":
 		g.hero.ride = null
+	g.Grapple.clear()
 	S = {}
 
 
@@ -477,62 +482,29 @@ static func _fail(g, line: String) -> void:
 
 # ---------- крюк ----------
 
-static func _ring(g) -> Array:
-	if not on(g):
-		return []
-	for r in RINGS:
-		var a := at(g, r[1].x, r[1].y)
-		var b := at(g, r[2].x, r[2].y)
-		for q in [[a, b], [b, a]]:
-			if g.hero.pos.distance_to(q[0]) < 74.0:
-				return [at(g, r[0].x, r[0].y), q[0], q[1]]
-	return []
+# кольцо на балке над пропастью: сам крюк и качание в grapple.gd
+static func _beam(g, r: Array) -> void:
+	var u := _u(g, r[0])
+	var p: Dictionary = g._prop("siab_ring", u.x, u.y, [], false, "deco")
+	p["grip"] = {"high": HIGH, "kind": "swing"}
+	p["draw"] = func(_c, _w): pass
+	p["wall"] = at(g, r[1].x, r[1].y)
 
 
 static func near(g) -> Dictionary:
 	if not on(g) or g.hero.ride != null:
 		return {}
-	var r := _ring(g)
-	if r.is_empty():
+	var p: Dictionary = g.Grapple.pick(g, false)
+	if p.is_empty():
 		return {}
-	return {"type": "use", "label": "Забросить крюк" if hook else "Кольцо. Нужен крюк с верёвкой", "obj": {"use": func(gm, _q): throw(gm), "pos": g.hero.pos}}
+	return {"type": "use", "label": "Забросить крюк" if hook else "Кольцо. Нужен крюк с верёвкой", "obj": {"use": func(gm, _q): throw(gm, p), "pos": g.hero.pos}}
 
 
-static func throw(g) -> void:
-	var r := _ring(g)
-	if r.is_empty():
-		return
+static func throw(g, p: Dictionary) -> void:
 	if not hook:
 		g._say("Кольцо крепкое. Был бы крюк с верёвкой! Говорят, кузнец Равшан в квартале мастеров такие куёт.", 5.0)
 		return
-	g._leave_everything()
-	g.hero.ride = {"how": "hook", "ring": r[0], "from": g.hero.pos, "to": r[2], "t": 0.0}
-	g.hero.face = (r[2] - g.hero.pos).angle()
-	g._sfx("throw", null, 0.0)
-
-
-const THROW := 0.34
-const FLY := 0.95
-
-static func swing(g, dt: float) -> void:
-	var h = g.hero
-	var r: Dictionary = h.ride
-	var was: float = r["t"]
-	r["t"] += dt
-	h.moving = false
-	h.sneaking = false
-	h.roll_t = 0.0
-	if was < THROW and r["t"] >= THROW:
-		g._sfx("chain", null, -2.0)
-	if r["t"] < THROW:
-		return
-	var u := clampf((r["t"] - THROW) / FLY, 0.0, 1.0)
-	h.pos = (r["from"] as Vector2).lerp(r["to"], 0.5 - 0.5 * cos(u * PI))
-	if u >= 1.0:
-		h.ride = null
-		h.kb = Vector2.ZERO
-		g._sfx("land", null, -2.0)
-		g.juice.dust(h.pos, 6, Vector2.ZERO, 1.0)
+	g.Grapple.start(g, p, false)
 
 
 # ---------- вид ----------
@@ -543,11 +515,35 @@ static func _draw_hook(c: CanvasItem, o: Vector2, rope: bool) -> void:
 			c.draw_arc(o + Vector2(0, 2 - k * 3), 13.0, 0.0, TAU, 20, Color("20192c"), 6.0)
 		for k in 3:
 			c.draw_arc(o + Vector2(0, 2 - k * 3), 13.0, 0.0, TAU, 20, Color("d8c08a"), 3.0)
-	for w in [6.0, 3.0]:
-		var col := Color("20192c") if w > 4.0 else Color("aab4c4")
-		c.draw_line(o + Vector2(0, -26), o + Vector2(0, -8), col, w)
-		for s in [-1.0, 1.0]:
-			c.draw_arc(o + Vector2(s * 6, -12), 6.0, 0.0 if s < 0 else 0.0, PI, 8, col, w)
+	preload("res://grapple.gd").hook(c, o + Vector2(0, -14), 0.0)
+
+
+# балка торчит из скалы, на конце цепь с кольцом
+static func _draw_beam(g, c: CanvasItem, p: Dictionary) -> void:
+	var o: Vector2 = p["pos"] + Vector2(0, -HIGH)
+	var root: Vector2 = p["wall"] + Vector2(0, -HIGH - 22.0)
+	var end := o + Vector2(0, -22)
+	var way := (end - root).normalized()
+	if absf(way.x) > 0.5:      # столб до самой скалы и подкос
+		var foot: Vector2 = p["wall"]
+		for w in [[20.0, "20140f"], [14.0, "7a4e2c"]]:
+			c.draw_line(foot, root, Color(w[1]), w[0])
+			c.draw_line(root + Vector2(0, 58), root + way * 50.0, Color(w[1]), w[0] - 8.0)
+		c.draw_line(foot + Vector2(-4, 0), root + Vector2(-4, 0), Color("a06c3e"), 4.0)
+		c.draw_circle(foot + Vector2(0, 2), 15.0, Color("20192c"))
+		c.draw_circle(foot + Vector2(0, 1), 12.0, Color("6f6a70"))
+	for w in [[18.0, "20140f"], [12.0, "8a5a34"]]:
+		c.draw_line(root, end + way * 10.0, Color(w[1]), w[0])
+	c.draw_line(root + way.orthogonal() * -3.0, end + way * 8.0 + way.orthogonal() * -3.0, Color("b57c48"), 4.0)
+	for k in range(1, 4):      # обручи
+		var q := root.lerp(end, k / 4.0)
+		c.draw_line(q - way.orthogonal() * 8.0, q + way.orthogonal() * 8.0, Color("20192c"), 6.0)
+		c.draw_line(q - way.orthogonal() * 7.0, q + way.orthogonal() * 7.0, Color("6c7484"), 3.0)
+	c.draw_rect(Rect2(root - Vector2(16, 14), Vector2(32, 28)), Color("20192c"))
+	c.draw_rect(Rect2(root - Vector2(12, 10), Vector2(24, 20)), Color("5a4a44"))
+	c.draw_line(end, o + Vector2(0, -10), Color("20192c"), 6.0)
+	c.draw_line(end, o + Vector2(0, -10), Color("8b93a6"), 2.5)
+	g.Grapple.ring(c, o, float(p["grip"].get("jig", 0.0)))
 
 
 static func _draw_rock(g, c: CanvasItem, o: Vector2) -> void:
@@ -609,14 +605,9 @@ static func draw_low(g, c: CanvasItem) -> void:
 static func draw_high(g, c: CanvasItem) -> void:
 	if not on(g):
 		return
-	for r in RINGS:
-		var o := at(g, r[0].x, r[0].y) + Vector2(0, -30)
-		if g._in_view(o, 80):
-			# скоба в скале и кольцо
-			c.draw_line(o + Vector2(-9, -8), o + Vector2(9, -8), Color("20192c"), 10.0)
-			c.draw_line(o + Vector2(-8, -8), o + Vector2(8, -8), Color("6c7484"), 6.0)
-			c.draw_arc(o + Vector2(0, 2), 10.0, 0.0, TAU, 20, Color("20192c"), 8.0)
-			c.draw_arc(o + Vector2(0, 2), 10.0, 0.0, TAU, 20, Color("e0b64a"), 4.0)
+	for p in g.Grapple.rings(g):
+		if p.has("wall") and g._in_view(p["pos"], 200):
+			_draw_beam(g, c, p)
 	for q in S["stones"]:
 		if q["t"] < 0.9:
 			for k in 5:
@@ -639,19 +630,6 @@ static func draw_high(g, c: CanvasItem) -> void:
 		var o: Vector2 = g.hero.pos + Vector2(-26, -64)
 		c.draw_rect(Rect2(o, Vector2(52, 9)), Color(0.07, 0.05, 0.05, 0.85))
 		c.draw_rect(Rect2(o + Vector2(2, 2), Vector2(48.0 * (1.0 - S["under"] / AIR), 5)), Color("7fd8f0") if S["under"] < AIR - 1.6 else Color("ff8a5a"))
-	if g.hero.ride != null and g.hero.ride.get("how", "") == "hook":
-		var r: Dictionary = g.hero.ride
-		var ring: Vector2 = r["ring"] + Vector2(0, -28)
-		var hand := _hang(r)
-		var tip := ring if r["t"] > THROW else hand.lerp(ring, r["t"] / THROW)
-		c.draw_line(hand, tip, Color("2a1c18"), 6.0)
-		c.draw_line(hand, tip, Color("d8c08a"), 3.0)
-		_draw_hook(c, tip + Vector2(0, 14), false)
-
-
-static func _hang(r: Dictionary) -> Vector2:
-	var u := clampf((r["t"] - THROW) / FLY, 0.0, 1.0)
-	return (r["from"] as Vector2).lerp(r["to"], 0.5 - 0.5 * cos(u * PI)) + Vector2(0, -52.0 - 34.0 * sin(u * PI))
 
 
 # вор в воде, на стене и на верёвке. true — нарисовали сами
@@ -663,13 +641,6 @@ static func draw_hero(g) -> bool:
 	var style: String = g._hero_style()
 	if h.dead:
 		return false
-	if h.ride != null and h.ride.get("how", "") == "hook":
-		var r: Dictionary = h.ride
-		if r["t"] < THROW:
-			return false
-		Pix.shadow(c, h.pos + Vector2(0, 4), 12.0, 0.25)
-		g._spr_rig(style, h.face, "climb", 0, _hang(r) + Vector2(0, 62))
-		return true
 	if h.ride != null:
 		return false
 	var k := ch(g, h.pos)

@@ -3,7 +3,8 @@ extends RefCounted
 # записями в WEAPONS: "wood_sabre", "stone_sabre". Приёмы и рисунок у них от железного (base), цвет даёт Pix (mat).
 # Стража ходит с деревянным. Каменное и железное носят только в подземелье и в Трущобах. Сковать можно любое.
 const KIN := ["dagger", "sabre", "spear", "mace", "axe", "twin", "flail"]
-const MATS := ["wood", "stone"]
+const MATS := ["wood", "stone", "copper"]
+const COPPER := ["dagger", "sabre", "spear", "mace", "axe"]      # из меди только эти, у каждого свои удары (copper.gd)
 # X — сам материал, w — рукоять
 const PLANS := {
 	"dagger": ["X..", "w..", "..."],
@@ -15,7 +16,7 @@ const PLANS := {
 	"flail": ["wwX", "w.X", "w.."],
 }
 const IRON := {"dagger": "Железный нож", "sabre": "Железная сабля", "spear": "Железное копьё", "mace": "Железная булава", "axe": "Железный топор"}      # парные и цеп из железа куются своим чертежом (smithy.gd)
-const TIP := {"wood": "Дерево: слабое и быстро ломается", "stone": "Камень: бьёт как железо, но медленнее и крошится", "iron": "Железо: сильное и крепкое"}
+const TIP := {"wood": "Дерево: слабое и быстро ломается", "stone": "Камень: бьёт как железо, но медленнее и крошится", "copper": "Медь: крепче камня, слабее железа, удары свои", "iron": "Железо: сильное и крепкое"}
 
 
 static func mat(id: String) -> String:
@@ -73,31 +74,35 @@ static func arm(g, e) -> String:
 
 static func todo(g) -> Array:
 	var out := []
-	for m: String in ["wood", "stone", "iron"]:
+	for m: String in ["wood", "stone", "copper", "iron"]:
 		for k: String in KIN:
-			if m == "iron" and not IRON.has(k):
+			if m == "iron" and not IRON.has(k) or m == "copper" and not k in COPPER:
 				continue
 			var rows := []
-			var n := {"iron": 0, "wood": 0, "stone": 0}
+			var n := {"iron": 0, "wood": 0, "stone": 0, "copper": 0}
 			for line: String in PLANS[k]:
 				rows.append(line.replace("X", m.left(1)))
 			var all := "".join(rows)
 			for r: String in n:
 				n[r] = all.count(r.left(1))
-			var it := {"id": k if m == "iron" else m + "_" + k, "iron": n["iron"], "wood": n["wood"], "stone": n["stone"], "plan": rows, "make": true}
+			var it := {"id": k if m == "iron" else m + "_" + k, "iron": n["iron"], "wood": n["wood"], "stone": n["stone"], "copper": n["copper"], "plan": rows, "make": true}
 			if m == "iron":
 				it["name"] = IRON[k]
 			it["tip"] = "%s. %s" % [g.Mettle.fresh(g, it["id"], false), TIP[m]]
+			if m == "copper":
+				it["tip"] = "%s. Супер: %s" % [g.Mettle.fresh(g, it["id"], false), String(g.Feats.LIST[it["id"]]["tip"]).to_lower()]
 			out.append(it)
-	return out
+	return g.Copper.todo() + out
 
 
 static func room(g, id: String) -> bool:
-	return id.begins_with("picks") or g.pause.fits(g, "weapon")
+	return id.begins_with("picks") or id.begins_with("tool_") or g.pause.fits(g, "weapon")
 
 
 # готово: отмычки в запас, оружие в сумку
 static func made(g, id: String) -> String:
+	if id.begins_with("tool_"):
+		return g.Copper.made(id)
 	match id:
 		"picks":
 			g.Yard.picks += g.Picks.MADE

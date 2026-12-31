@@ -526,6 +526,7 @@ func draw_low(g, c: CanvasItem) -> void:
 	Bosses.draw_low(g, c)
 	Sneaks.draw_low(g, c)
 	Siab.draw_low(g, c)
+	g.Grapple.draw_low(g, c)
 	for f in flat:
 		Art.spr(c, f[1], f[0]["pos"] + Vector2(0, f[2]), int(f[0].get("frame", 0)))
 		if f[1] in ["pool", "hauz"]:
@@ -1648,6 +1649,7 @@ func draw_high(g, c: CanvasItem) -> void:
 	Bosses.draw_high(g, c)
 	Sneaks.draw_high(g, c)
 	Siab.draw_high(g, c)
+	g.Grapple.draw_high(g, c)
 	Doves.draw_high(g, c)
 	if home["kind"] != "bath":
 		return

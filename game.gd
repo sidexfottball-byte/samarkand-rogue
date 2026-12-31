@@ -83,6 +83,12 @@ const WEAPONS := {
 	"stone_flail": {"name": "Каменный цеп", "spr": "flail", "range": 108.0, "arc": 1.9, "dmg": 2, "dur": 0.5, "cd": 0.87, "noise": 4.4, "max": 21, "kind": "melee"},
 	# награда из Шахи-Зинды (zinda.gd): обухом, тихо и без сил с первого удара
 	"blade_zinda": {"name": "Пчак с вязью", "spr": "bl_pchak", "range": 76.0, "arc": 2.0, "dmg": 2, "dur": 0.26, "cd": 0.32, "noise": 0.6, "max": -1, "stun": 1.5, "kind": "melee"},
+	# медное (copper.gd): только своей ковки, между каменным и железным
+	"copper_dagger": {"name": "Медный нож", "spr": "dagger", "range": 66.0, "arc": 2.0, "dmg": 1, "dur": 0.29, "cd": 0.35, "noise": 2.2, "max": 30, "kind": "melee"},
+	"copper_sabre": {"name": "Медная сабля", "spr": "sword", "range": 98.0, "arc": 2.4, "dmg": 2, "dur": 0.37, "cd": 0.49, "noise": 3.8, "max": 26, "kind": "melee"},
+	"copper_spear": {"name": "Медное копьё", "spr": "spear", "range": 148.0, "arc": 0.9, "dmg": 2, "dur": 0.43, "cd": 0.64, "noise": 3.2, "max": 24, "kind": "melee"},
+	"copper_mace": {"name": "Медная булава", "spr": "mace", "range": 88.0, "arc": 2.2, "dmg": 3, "dur": 0.6, "cd": 0.97, "noise": 6.0, "max": 22, "stun": 1.3, "kind": "melee"},
+	"copper_axe": {"name": "Медный топор", "spr": "axe", "range": 88.0, "arc": 2.4, "dmg": 3, "dur": 0.5, "cd": 0.8, "noise": 4.6, "max": 21, "stun": 0.6, "kind": "melee"},
 }
 
 # Зачарованные клинки: на клинке вязь (арабская или персидская), на нём чары.
@@ -274,6 +280,11 @@ static var GOODS := {
 	"stone_twin": {"name": "Каменные кинжалы", "kind": "weapon", "wid": "stone_twin", "spr": "twin@stone", "price": 16},
 	"wood_flail": {"name": "Деревянный цеп", "kind": "weapon", "wid": "wood_flail", "spr": "flail@wood", "price": 8},
 	"stone_flail": {"name": "Каменный цеп", "kind": "weapon", "wid": "stone_flail", "spr": "flail@stone", "price": 16},
+	"copper_dagger": {"name": "Медный нож", "kind": "weapon", "wid": "copper_dagger", "spr": "dagger@copper", "price": 18, "craft": true},
+	"copper_sabre": {"name": "Медная сабля", "kind": "weapon", "wid": "copper_sabre", "spr": "sword@copper", "price": 18, "craft": true},
+	"copper_spear": {"name": "Медное копьё", "kind": "weapon", "wid": "copper_spear", "spr": "spear@copper", "price": 18, "craft": true},
+	"copper_mace": {"name": "Медная булава", "kind": "weapon", "wid": "copper_mace", "spr": "mace@copper", "price": 18, "craft": true},
+	"copper_axe": {"name": "Медный топор", "kind": "weapon", "wid": "copper_axe", "spr": "axe@copper", "price": 18, "craft": true},
 	# своё оружие вора: на прилавках города его нет, это цена в своей лавке (peddle.gd)
 	"kit_knife": {"name": "Нож", "kind": "weapon", "wid": "dagger", "spr": "dagger", "price": 24},
 	"kit_sabre": {"name": "Своя сабля", "kind": "weapon", "wid": "kit_sabre", "spr": "sword", "price": 50},
@@ -881,6 +892,9 @@ const Acro := preload("res://acro.gd")      # перекладина, столб
 const Hides := preload("res://hides.gd")             # батут из натянутой кожи
 const Skids := preload("res://skids.gd")             # подкат под решётку
 const Sneaks := preload("res://sneaks.gd")
+const Grapple := preload("res://grapple.gd")      # крюк с верёвкой: бросок, качание, смотка
+const Chill := preload("res://chill.gd")         # промок под дождём, простыл, чихает
+const Rooftops := preload("res://rooftops.gd")   # край крыши над улицей: сюда лезут по верёвке
 const Siab := preload("res://siab.gd")            # ущелье: вода, скала, карниз, крюк
 const Fishing := preload("res://fishing.gd")
 const Korvon := preload("res://korvon.gd")       # караван идёт по улицам: торг, вьюки, охрана
@@ -889,6 +903,8 @@ const Garden := preload("res://garden.gd")       # огород: семена, �
 const Pouch := preload("res://pouch.gd")         # материал, семена и плоды в сумке, сундучок логова
 const Mettle := preload("res://mettle.gd")       # атака и прочность каждого оружия
 const Tiers := preload("res://tiers.gd")         # оружие из дерева, камня и железа
+const Kovka := preload("res://kovka.gd")         # ковка: мехи, молот, бадья
+const Copper := preload("res://copper.gd")       # медное оружие и инструмент
 const Picks := preload("res://picks.gd")         # отмычки: тратятся, куются, улучшаются
 const Strip := preload("res://strip.gd")         # руны, черты и навыки: на экране один значок, список в инвентаре
 const Tub := preload("res://tub.gd")             # купель в логове: мыться даром
@@ -1011,6 +1027,8 @@ func _ready() -> void:
 		Vaults.restore(null)
 		Sneaks.restore(null)
 		Siab.restore(null)
+		Rooftops.restore(null)
+		Chill.restore(null)
 		Doves.restore(null)
 		Spent.restore(null)
 		Orchard.restore(null)
@@ -1278,6 +1296,7 @@ func _apply_save(d: Dictionary) -> bool:
 	houses.restore(d.get("houses", {}))
 	tutor.restore(d.get("tutor", {}))
 	smithy.restore(d.get("smith", {}))
+	Copper.restore(d.get("copper", {}))
 	Yard.Smelt.restore(d.get("smelt"))
 	Mettle.restore(d.get("mettle", {}))
 	runes.restore(d.get("runes", {}))
@@ -1440,6 +1459,8 @@ func _apply_save(d: Dictionary) -> bool:
 	Vaults.restore(d.get("vaults", null))
 	Sneaks.restore(d.get("sneaks", null))
 	Siab.restore(d.get("siab", null))
+	Rooftops.restore(d.get("roofs", null))
+	Chill.restore(d.get("chill", null))
 	Doves.restore(d.get("doves", null))
 	Spent.restore(d.get("spent", null))
 	Orchard.restore(d.get("orchard", null))
@@ -1483,7 +1504,7 @@ func _save() -> void:
 		return
 	if mode == "lair":
 		_remember_stock_hand()
-	var data := JSON.stringify({"loot_bag": stock_bag, "pouch": Pouch.data(self), "smelt": Yard.Smelt.data(), "pranks": Hush.Prank.data(), "mourn": Mourn.data(), "sneaks": Sneaks.data(), "siab": Siab.data(), "doves": Doves.data(), "spent": Spent.data(self), "skills": Skills.data(), "orchard": Orchard.data(), "garden_seed": Garden.data(), "herd": Herd.data(), "korvon": Korvon.data(), "fishing": Fishing.data(), "streets": streets.data(), "houses": houses.data(), "tutor": tutor.data(), "bank": bank, "moved": true, "walls": wall_known, "own_purse": own_purse, "guests": guests, "runs": runs, "up": up, "day": daytime, "blades": blades_own, "scripts": scripts, "hunger": hunger, "clock": clock, "day_n": day_n, "furn": furn_stock, "rested": rested, "clothes": clothes_own, "worn": worn, "stash": stash, "heat": heat, "bounty": bounty.data(), "dress": dress.data(), "weak": Weak.data(), "mate": Mate.data(), "yard": Yard.data(), "works": Works.data(), "guild": Guild.data(), "vaults": Vaults.data(), "bosses": Bosses.data(), "suits": Suits.data(), "carry": pause.Carry.data(), "needs": Needs.data(), "year": [Seasons.shift, Seasons.YEAR], "frost": Frost.data(), "cellar": Cellar.data(), "dishes": Dishes.data(), "wash": Wash.data(), "bath": Bath.data(), "seized": seized, "museum": museum.data(), "hot_stock": hot_stock, "jail": jail, "pantry": pantry, "garden_day": garden_day, "pen": _pen_with_walkers(), "dest": dest, "first_out": first_out, "seen": places_seen, "name": hero_name, "story": _story_kept(), "diff": difficulty, "kit": kit, "kits": kits_own, "inv": stock_inv, "inventory_hand": stock_hand, "larder": larder, "sling_start": true, "inspect": _inspect_data(), "smith": smithy.data(), "mettle": Mettle.data(), "runes": runes.data(), "strangers": Strangers.data(), "fest": Fest.data(), "dwellers": Dwellers.data(), "guide": Guide.data(), "way": Way.data(), "ropes": Ropes.data(self), "goals": Goals.data(), "kin": Goals.Kin.data(), "supply": Supply.data(), "power": Power.data(), "road": Road.data(), "talents": Talents.data(), "night": night.data()})
+	var data := JSON.stringify({"roofs": Rooftops.data(), "chill": Chill.data(), "copper": Copper.data(), "loot_bag": stock_bag, "pouch": Pouch.data(self), "smelt": Yard.Smelt.data(), "pranks": Hush.Prank.data(), "mourn": Mourn.data(), "sneaks": Sneaks.data(), "siab": Siab.data(), "doves": Doves.data(), "spent": Spent.data(self), "skills": Skills.data(), "orchard": Orchard.data(), "garden_seed": Garden.data(), "herd": Herd.data(), "korvon": Korvon.data(), "fishing": Fishing.data(), "streets": streets.data(), "houses": houses.data(), "tutor": tutor.data(), "bank": bank, "moved": true, "walls": wall_known, "own_purse": own_purse, "guests": guests, "runs": runs, "up": up, "day": daytime, "blades": blades_own, "scripts": scripts, "hunger": hunger, "clock": clock, "day_n": day_n, "furn": furn_stock, "rested": rested, "clothes": clothes_own, "worn": worn, "stash": stash, "heat": heat, "bounty": bounty.data(), "dress": dress.data(), "weak": Weak.data(), "mate": Mate.data(), "yard": Yard.data(), "works": Works.data(), "guild": Guild.data(), "vaults": Vaults.data(), "bosses": Bosses.data(), "suits": Suits.data(), "carry": pause.Carry.data(), "needs": Needs.data(), "year": [Seasons.shift, Seasons.YEAR], "frost": Frost.data(), "cellar": Cellar.data(), "dishes": Dishes.data(), "wash": Wash.data(), "bath": Bath.data(), "seized": seized, "museum": museum.data(), "hot_stock": hot_stock, "jail": jail, "pantry": pantry, "garden_day": garden_day, "pen": _pen_with_walkers(), "dest": dest, "first_out": first_out, "seen": places_seen, "name": hero_name, "story": _story_kept(), "diff": difficulty, "kit": kit, "kits": kits_own, "inv": stock_inv, "inventory_hand": stock_hand, "larder": larder, "sling_start": true, "inspect": _inspect_data(), "smith": smithy.data(), "mettle": Mettle.data(), "runes": runes.data(), "strangers": Strangers.data(), "fest": Fest.data(), "dwellers": Dwellers.data(), "guide": Guide.data(), "way": Way.data(), "ropes": Ropes.data(self), "goals": Goals.data(), "kin": Goals.Kin.data(), "supply": Supply.data(), "power": Power.data(), "road": Road.data(), "talents": Talents.data(), "night": night.data()})
 	# пишем рядом и подменяем: свет погас посреди записи — старое сохранение цело
 	var f := FileAccess.open(save_path + ".new", FileAccess.WRITE)
 	if f == null:
@@ -3518,6 +3539,7 @@ func _update_play(dt: float) -> void:
 	Needs.keys(self)
 	Guild.input(self, dt)
 	Orchard.input(self)
+	Grapple.tick(self, dt)
 	_update_hero(dt)
 	if not Acro.tick(self) and not Hides.tick(self) and not Lines.tick(self) and not Vaults.catch(self):
 		parkour.update(self)
@@ -3719,9 +3741,15 @@ func _float(text: String, pos: Vector2, col: Color = Color.WHITE) -> void:
 	if mode == "lair":
 		den.pop(text, pos + Vector2(60, 0))
 		return
-	for fl in floaters:
-		if absf(fl["pos"].x - pos.x) < 100.0 and absf(fl["pos"].y - pos.y) < 20.0:
-			pos.y = fl["pos"].y - 20.0
+	var wide := text.length() * 10.0
+	for pass_n in 5:      # слова и цифры не налезают друг на друга: длинное название приёма занимает всю свою длину
+		var free := true
+		for fl in floaters:
+			if (absf(fl["pos"].x - pos.x) < 100.0 or pos.x < fl["pos"].x + String(fl["text"]).length() * 10.0 and fl["pos"].x < pos.x + wide) and absf(fl["pos"].y - pos.y) < 23.0:
+				pos.y = fl["pos"].y - 23.0
+				free = false
+		if free:
+			break
 	floaters.append({"text": Opt.say(text), "pos": pos, "t": 1.1, "col": col})
 
 
@@ -3863,7 +3891,7 @@ func _update_cam(dt: float) -> void:
 	if not Stage.on.is_empty():
 		Stage.camera(self)
 		return
-	var focus: Vector2 = Acro.eye(hero)
+	var focus: Vector2 = Grapple.eye(hero) if Grapple.on(hero) else Acro.eye(hero)
 	if p2 != null and not hero.dead and not _p2_afk():
 		focus = (hero.pos + p2["pos"]) * 0.5
 	if lvl.key == "deep":
@@ -5210,6 +5238,8 @@ func _interact_target(include_house := false) -> Dictionary:
 		mate = Sneaks.near(self)
 	if mate.is_empty():
 		mate = Siab.near(self)
+	if mate.is_empty():
+		mate = Rooftops.near(self)
 	if mate.is_empty():
 		mate = Masters.near(self)
 	if mate.is_empty():
@@ -7059,6 +7089,11 @@ func _draw_marks() -> void:
 	Strangers.draw_over(self, c)
 	if town != null and not houses.on:
 		Ropes.draw_over(self, c)
+		Grapple.draw_low(self, c)
+		Grapple.draw_high(self, c)
+		Chill.draw_low(self, c)
+		Chill.draw_high(self, c)
+		Rooftops.draw_high(self, c)
 	Fest.draw_over(self, c)
 	night.draw_over(self, c)
 	Weak.draw(self, c)
@@ -7363,6 +7398,10 @@ func _hero_pose(style: String) -> Array:
 		return Hides.pose(h)
 	elif Acro.on(h):
 		return Acro.pose(h)
+	elif Grapple.on(h):
+		return Grapple.pose(h)
+	elif Rooftops.on(h):
+		return Rooftops.act(h)
 	elif Father.knees(self) and not net.swapped:
 		return ["kneel", int(time * 4.0) % 8]
 	elif h.cover_t > 0.0:
@@ -7425,6 +7464,8 @@ func _hero_pose(style: String) -> Array:
 		var toil: Array = Stead.pose(self)
 		anim = toil[0]
 		frame = toil[1]
+	elif Chill.on() and not net.swapped:
+		return Chill.pose()
 	elif h.eat_t > 0.0:
 		anim = "eat"
 		frame = int(h.t * 5.0) % 2
@@ -7477,7 +7518,7 @@ func _draw_hero_all() -> void:
 	if Acro.on(h) and not h.dead:
 		Acro.draw_hero(self)
 		return
-	if Under.draw_hero(self) or Hides.draw_hero(self) or Siab.draw_hero(self) or Fishing.draw_hero(self) or Petting.draw_hero(self) or Steed.draw_hero(self) or Hush.draw_hero(self) or Orchard.draw_hero(self) or Garden.draw_hero(self):
+	if Grapple.draw_hero(self) or Rooftops.draw_hero(self) or Under.draw_hero(self) or Hides.draw_hero(self) or Siab.draw_hero(self) or Fishing.draw_hero(self) or Petting.draw_hero(self) or Steed.draw_hero(self) or Hush.draw_hero(self) or Orchard.draw_hero(self) or Garden.draw_hero(self):
 		return
 	if h.rope != null and not h.dead:
 		Ropes.draw_hero(self)
@@ -7517,10 +7558,10 @@ func _draw_hero_all() -> void:
 		torch.draw_hand(self)
 	# если вор смотрит от нас, оружие за телом
 	var back_view: bool = String(Pix.Thief.facing(Vector2.from_angle(face))[0]) in ["up", "ne"]
-	var rest_spear: bool = h.atk_t <= 0.0 and Feats.id(self) in ["spear", "my_spear"] and h.carry == null and not Ward.shown(self)
+	var rest_spear: bool = h.atk_t <= 0.0 and Feats.id(self) in ["spear", "my_spear", "copper_spear"] and h.carry == null and not Ward.shown(self)
 	var behind: bool = back_view or rest_spear or Javelin.pose(self) and absf(cos(face)) > 0.35      # копьё у плеча не закрывает лица
 	var toil: bool = not net.swapped and mode == "play" and Stead.busy(self) and h.atk_t <= 0.0 and h.roll_t <= 0.0 and not h.dead      # в руке молот или шумовка
-	var dining: bool = toil or anim in ["dine", "sup", "gnaw"]      # руки заняты едой
+	var dining: bool = toil or anim in ["dine", "sup", "gnaw", "achoo"]      # руки заняты едой или прикрывают чих
 	var ready_arm: bool = not dining and not h.dead and h.roll_t <= 0.0 and h.cover_t <= 0.0 and h.faint_t <= 0.0 and not Ward.shown(self) and Holds.mine(self)      # лук, ружья, праща: готовый слой
 	var dish: Array = net.show.dish(self) if dining and not toil else []
 	if not dish.is_empty() and back_view:
@@ -7586,12 +7627,13 @@ func _draw_hero_all() -> void:
 		torch.draw_hand(self)
 	Feats.Art.over(self)
 	Ward.bar(self)
-	if h.wet_t > 0.0:
+	var drip := h.wet_t if net.swapped else maxf(h.wet_t, Chill.drip())
+	if drip > 0.0:
 		# с мокрого халата капает
 		for k in 4:
 			var ph := fmod(time * 1.6 + float(k) * 0.27, 1.0)
 			var dx := (-14.0 + float(k) * 9.0)
-			c.draw_rect(Rect2(h.pos.x + dx, h.pos.y - 60.0 + ph * 56.0, 3, 4), Color(0.55, 0.85, 1.0, (1.0 - ph) * clampf(h.wet_t, 0.0, 1.0)))
+			c.draw_rect(Rect2(h.pos.x + dx, h.pos.y - 60.0 + ph * 56.0, 3, 4), Color(0.55, 0.85, 1.0, (1.0 - ph) * clampf(drip, 0.0, 1.0)))
 	if h.numb_t > 0.0:
 		c.draw_string(ThemeDB.fallback_font, h.pos + Vector2(-18, -96), "~ ~", HORIZONTAL_ALIGNMENT_LEFT, -1, 16, Color(1, 0.85, 0.6, 0.8))
 
@@ -8060,12 +8102,17 @@ func draw_hud(c: CanvasItem) -> void:
 		Stage.draw_hud(self, c)
 		pause.draw(self, c)
 		return
+	if Kovka.on(self):
+		Kovka.draw(self, c)
+		pause.draw(self, c)
+		return
 	Needs.screen(self)
 	Pain.screen(self)
 	if mode == "play" and streets.place == "street":
 		Vitals.shades(c)
 	if mode in ["play", "lair"] and jail == null and scene == null:
 		Frost.draw(self, c)
+		Chill.draw(self, c)
 	Bosses.Buran.screen(self, c)      # песок в глазах от атамана
 	if mode == "play" and streets.place != "street":
 		streets.draw_inside(self,c)
@@ -8453,6 +8500,7 @@ func _update_lair(dt: float, key_enter: bool) -> void:
 	Winter.tick(self)
 	if jail == null:
 		Frost.lair(self, dt)
+		Chill.soak = maxf(0.0, Chill.soak - 12.0 * dt)      # дома сухо
 	if jail == null and inspect == null:
 		museum.morning(self)
 	net.den.alone(self)
@@ -9657,7 +9705,7 @@ func _demo_fair(kind: String) -> void:
 # Толпа: днём стоишь или крадёшься среди двух и больше прохожих — стража не различает. Кража или удар выдают.
 
 func _hero_hidden() -> bool:
-	return (hero.hide != null and hero.hide["phase"] == "inside") or hero.crowd or hero.cover_t > 0.0 or hero.ride != null and hero.rope == null and not GolemRide.on(hero) and not Steed.on(hero) and not Hush.bare(hero)
+	return (hero.hide != null and hero.hide["phase"] == "inside") or hero.crowd or hero.cover_t > 0.0 or hero.ride != null and hero.rope == null and not GolemRide.on(hero) and not Steed.on(hero) and not Hush.bare(hero) and not Grapple.open(hero)
 
 
 func _in_cover() -> bool:
@@ -10654,6 +10702,7 @@ func _update_hunger(dt: float) -> void:
 	Dishes.tick(self, dt)
 	Needs.tick(self, dt)
 	Frost.tick(self, dt)
+	Chill.tick(self, dt)
 	Cellar.tick(self, dt)
 	Winter.tick(self)
 	Yard.Burrow.Gears.away(self)

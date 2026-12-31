@@ -45,7 +45,7 @@ static func styles(g) -> Array:
 
 # ---------- в каждой позе вора: копьё ----------
 
-const MAT := ["", "wood", "stone"]      # из чего брошенное копьё
+const MAT := ["", "wood", "stone", "copper"]      # из чего брошенное копьё
 
 func write(_g, s: StreamPeerBuffer) -> void:
 	var o: Dictionary = Javelin.out

@@ -13,6 +13,7 @@ const ATK := {
 	"zulfikar": 38, "chakra": 23, "throwing": 12, "fire_pot": 18, "blowpipe": 11, "war_fan": 16,
 	"wood_dagger": 10, "stone_dagger": 11, "wood_sabre": 14, "stone_sabre": 20, "wood_spear": 13, "stone_spear": 21, "wood_mace": 23, "stone_mace": 31,
 	"wood_axe": 24, "stone_axe": 32, "wood_twin": 10, "stone_twin": 12, "wood_flail": 15, "stone_flail": 22,
+	"copper_dagger": 12, "copper_sabre": 22, "copper_spear": 22, "copper_mace": 33, "copper_axe": 34,
 }
 # сколько попаданий держит своё. Чего здесь нет, то втрое крепче чужого такого же
 const LIFE := {"dagger": 90, "sling": 95, "kit_sabre": 110, "halberd": 130, "scatter": 60, "crossbow": 75, "warhammer": 150, "sickle": 85, "matchlock": 50, "shamshir": 120,

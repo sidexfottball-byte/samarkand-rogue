@@ -4,6 +4,7 @@ extends RefCounted
 const Pix := preload("res://pix.gd")
 const Yard := preload("res://yard.gd")
 const Bench := preload("res://bench.gd")
+const Kovka := preload("res://kovka.gd")      # ковка с мехами и бадьёй
 const HITS := 4
 const RING := 26.0           # куда должно сжаться кольцо
 const SLACK := 9.0
@@ -173,13 +174,15 @@ func patch(g, id: String) -> bool:
 
 
 func start(g, r: Dictionary, spot := Vector2.ZERO) -> bool:
-	if r.has("secret") and not plan or g.Talents.points < int(r.get("stars", 0)) or Yard.have(g, "iron") < int(r["iron"]) or ["wood", "stone"].any(func(q): return Yard.have(g, q) < int(r.get(q, 0))):
+	if r.has("secret") and not plan or g.Talents.points < int(r.get("stars", 0)) or Yard.have(g, "iron") < int(r["iron"]) or ["wood", "stone", "copper"].any(func(q): return Yard.have(g, q) < int(r.get(q, 0))):
 		return false
 	# встать сбоку, чтобы заготовку было видно
 	at = spot
 	g.den.pos = at + Vector2(-48, 10)
 	g.den.face = Vector2.RIGHT
-	work = {"id": r["id"], "temper": r.has("temper"), "make": r.has("make"), "suit": r.has("suit"), "armor": r.has("armor"), "stars": int(r.get("stars", 0)), "iron": int(r["iron"]), "wood": int(r.get("wood", 0)), "stone": int(r.get("stone", 0)), "ring": 90.0, "hit": 0, "miss": 0, "flash": 0.0}
+	work = {"id": r["id"], "temper": r.has("temper"), "make": r.has("make"), "suit": r.has("suit"), "armor": r.has("armor"), "stars": int(r.get("stars", 0)), "iron": int(r["iron"]), "wood": int(r.get("wood", 0)), "stone": int(r.get("stone", 0)), "copper": int(r.get("copper", 0)), "ring": 90.0, "hit": 0, "miss": 0, "flash": 0.0}
+	if Kovka.fits(g, r):
+		Kovka.begin(g, r)
 	return true
 
 
@@ -190,6 +193,9 @@ func slack() -> float:
 
 func update(g, dt: float) -> void:
 	work["flash"] = maxf(0.0, float(work["flash"]) - dt)
+	if work.has("hot"):
+		Kovka.update(g, dt)
+		return
 	if g.inp["move"].length() > 0.1:
 		work = {}            # отошёл: железо цело
 		return
@@ -212,14 +218,20 @@ func strike(g, good: bool) -> void:
 		g._sfx("scrape", null, 0.0)
 	if work["miss"] >= 3:
 		# заготовка треснула: пропал один кусок материала
-		var lost: String = ["iron", "stone", "wood"].filter(func(q): return int(work.get(q, 0)) > 0 or q == "wood")[0]
+		var lost: String = ["copper", "iron", "stone", "wood"].filter(func(q): return int(work.get(q, 0)) > 0 or q == "wood")[0]
 		Yard.spend(g, {lost: mini(1, Yard.have(g, lost))})
 		g.den.pop("Треснуло!", at + Vector2(0, -120))
 		work = {}
 		g._save()
 	elif work["hit"] >= HITS:
+		done(g)
+
+
+# выковал: материал ушёл, вещь твоя
+func done(g) -> void:
+	if not work.is_empty():
 		var id: String = work["id"]
-		Yard.spend(g, {"iron": int(work["iron"]), "wood": int(work.get("wood", 0)), "stone": int(work.get("stone", 0))})
+		Yard.spend(g, {"iron": int(work["iron"]), "wood": int(work.get("wood", 0)), "stone": int(work.get("stone", 0)), "copper": int(work.get("copper", 0))})
 		var again: bool = work["temper"]
 		var own: bool = work.get("make", false)
 		var plates: bool = work.get("armor", false)
@@ -284,6 +296,8 @@ func draw(g, c, o: Dictionary) -> void:
 
 
 func draw_work(_g, c, p: Vector2) -> void:
+	if work.has("hot"):
+		return
 	# раскалённая заготовка остывает к моменту удара, кольцо сжимается
 	var mid := p + Vector2(0, -34)
 	var ring: float = work["ring"]

@@ -47,7 +47,13 @@ static func object(g, lot: Dictionary, k: String, id: String, at: Vector2) -> Di
 		"tea":
 			o["verb"] = "выпить чаю"
 			o["info"] = g.Needs.note()
-			o["act"] = func(): return drink(g, "Чай горячий")
+			o["act"] = func():
+				if g.Chill.cure(g, "Чай горячий. Простуда прошла"):
+					g._sfx("drink", null, 0.0)
+					g.Needs.water = 100.0
+					g._save()
+					return true
+				return drink(g, "Чай горячий")
 		"water":
 			o["verb"] = "напиться"
 			o["info"] = g.Needs.note()

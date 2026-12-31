@@ -45,6 +45,12 @@ const LOOK := {
 	"zulfikar": ["fffaf0", "b8c8d8", "4a5a78", "2a5a46", 44.0, 0.0, 0.0, {"split": 2.0, "trait": 5}],
 	"chakra": ["f4ffff", "9fd8ea", "2f6a8a", "2f6a8a", 13.0, 0.0, 0.0, {"grain": FINE}],
 	"war_fan": ["f0fff8", "7fd8c8", "a83a44", "a83a44", 25.0, 0.0, 0.0, {"split": 5.0, "grain": FINE}],
+	# медное (31.12)
+	"copper_dagger": ["fff2dc", "e8935a", "7a3020", "7a3020", 13.0, 0.0, 0.0, {"grain": FINE}],
+	"copper_sabre": ["fff6e4", "e88a4c", "7a2c1c", "7a2c1c", 26.0, 0.0, 0.0, {"trait": 5}],
+	"copper_spear": ["fff2dc", "e09058", "7a3a24", "a45a34", 20.0, 0.0, 0.0, {"trait": 5, "grain": FINE}],
+	"copper_mace": ["ffe8c4", "d8743a", "6a2418", "74452c", 40.0, 6.0, 0.62, {"trait": 4, "grain": CLOD}],
+	"copper_axe": ["fff0d8", "d87c44", "6a281a", "74452c", 38.0, 6.0, 0.60, {"grain": CLOD}],
 	# краденое
 	"sabre": ["f4f8fc", "a4b2c4", "52607c", "8a2a34", 25.0, 0.0, 0.0, {}],
 	"pchak": ["f4fbff", "b9c8d4", "7a3440", "4a2c34", 14.0, 0.0, 0.0, {}],
@@ -106,6 +112,7 @@ const LOOK := {
 	"wave": ["fff6e0", "d8ccb4", "8a7c74", "8a7c74", 10.0, 0.0, 0.0, {}],
 }
 const DUST := {
+	"copper_dagger": [0, 0, 2, "ffcf8a"], "copper_sabre": [2, 0, 4, "ffcf8a"], "copper_spear": [3, 0, 2, "ffcf8a"], "copper_mace": [2, 2, 6, "ffb060"], "copper_axe": [3, 2, 3, "ffb060"],
 	"zulfikar": [4, 2, 4, "ffe0a0"], "war_fan": [2, 0, 3, "9ff0e0"],
 	"dagger": [0, 0, 0, ""], "kit_sabre": [2, 0, 0, ""], "shamshir": [1, 0, 4, "8effea"], "bulat": [2, 0, 5, "cfe0ff"], "my_pchak": [0, 0, 3, "7fe0d0"], "my_axe": [3, 3, 0, ""], "my_mace": [2, 2, 4, "ffd890"], "my_spear": [2, 0, 4, "9fe8e0"],
 	"sickle": [1, 0, 3, "7ff0dc"], "warhammer": [2, 2, 0, ""], "halberd": [4, 1, 3, "ffc880"], "sabre": [2, 0, 0, ""], "pchak": [0, 0, 3, "ffe6c0"], "axe": [3, 3, 0, ""], "mace": [2, 1, 5, "ffd060"], "spear": [2, 0, 3, "ffe6b8"],
@@ -128,7 +135,7 @@ var rng := RandomNumberGenerator.new()
 static func of(g, w: Dictionary) -> String:
 	if _names.is_empty():
 		for id: String in g.WEAPONS:
-			_names[g.WEAPONS[id]["name"]] = g.Tiers.base(id)
+			_names[g.WEAPONS[id]["name"]] = id if LOOK.has(id) else g.Tiers.base(id)
 	var id: String = _names.get(w.get("name", ""), "sabre")
 	return id if LOOK.has(id) else "sabre"
 

@@ -45,6 +45,12 @@ const LIST := {
 	"mace": [{"m": "chop", "how": "chop"}, {"m": "slash", "how": "wide"}, {"m": "smash", "how": "chop"}],
 	"spear": [{"m": "poke", "how": "stab"}, {"m": "low", "how": "low"}, {"m": "butt", "how": "rise"}],
 	"shield": [{"m": "stab", "how": "stab"}, {"m": "slash", "how": "wide"}, {"m": "chop", "how": "chop"}],
+	# медное (copper.gd)
+	"copper_dagger": [{"m": "rise", "how": "rise"}, {"m": "chop", "how": "chop", "path": "ice"}, {"m": "stab", "how": "stab"}],
+	"copper_sabre": [{"m": "return_cut", "how": "wide"}, {"m": "slash", "how": "wide"}, {"m": "wheel", "how": "round"}],
+	"copper_spear": [{"m": "sweep", "how": "wide"}, {"m": "butt", "how": "rise"}, {"m": "poke", "how": "stab"}],
+	"copper_mace": [{"m": "rise", "how": "rise"}, {"m": "wheel", "how": "round"}, {"m": "smash", "how": "chop"}],
+	"copper_axe": [{"m": "sweep", "how": "wide"}, {"m": "chop", "how": "chop"}, {"m": "wheel", "how": "round"}],
 	# вязь
 	"blade_pchak": [{"m": "stab", "how": "stab"}, {"m": "rise", "how": "rise"}, {"m": "twin_r", "how": "wide"}],
 	"blade_sabre": [{"m": "rise", "how": "rise"}, {"m": "slash", "how": "wide"}, {"m": "chop", "how": "chop"}],
@@ -88,8 +94,8 @@ const PATH := {
 # кнут длинный: ремень метёт уже руки и дольше держит цель
 const LASH := {"low": [[.27, 84, 0], [.40, 48, 0], [.52, 0, 0], [.68, -40, 0], [.82, -70, 0]], "twirl": [[.05, 40, 0], [.12, 150, 0], [.38, 640, 0], [.50, 718, 0], [.68, 712, 0], [.82, 680, 0]]}
 # вторая рука на древке: на сколько точек от первой; и как древко скользит в ладони: [в покое, в ударе, когда бьют пяткой]
-const TWO := {"zulfikar": -9.0, "warhammer": 10.0, "halberd": 15.0, "spear": 14.0, "my_spear": 14.0, "my_axe": 11.0, "crossbow": 11.0, "matchlock": 13.0, "scatter": 11.0}
-const SLIDE := {"staff": [13.0, 5.0, 23.0], "spear": [11.0, 2.0, 21.0], "my_spear": [11.0, 2.0, 21.0], "halberd": [8.0, 3.0, 16.0], "crossbow": [6.0, 6.0, 12.0], "matchlock": [5.0, 5.0, 13.0], "scatter": [4.0, 4.0, 9.0]}
+const TWO := {"copper_spear": 14.0, "copper_axe": 11.0, "zulfikar": -9.0, "warhammer": 10.0, "halberd": 15.0, "spear": 14.0, "my_spear": 14.0, "my_axe": 11.0, "crossbow": 11.0, "matchlock": 13.0, "scatter": 11.0}
+const SLIDE := {"copper_spear": [11.0, 2.0, 21.0], "staff": [13.0, 5.0, 23.0], "spear": [11.0, 2.0, 21.0], "my_spear": [11.0, 2.0, 21.0], "halberd": [8.0, 3.0, 16.0], "crossbow": [6.0, 6.0, 12.0], "matchlock": [5.0, 5.0, 13.0], "scatter": [4.0, 4.0, 9.0]}
 const REST := {"spear": -1.45, "mace": 0.9, "axe": 0.9, "shamshir": 0.28, "sword": 0.28, "sickle": 0.28, "warhammer": 0.28, "halberd": 0.28}
 const CLUB := {"reach": 64.0, "arc": 2.0, "dmg": 1, "stun": 0.35, "push": 300.0, "dur": 0.34, "noise": 1.6}
 const PAIR := ["twin", "claws", "war_fan"]
@@ -345,7 +351,7 @@ static func draw(g, front: bool) -> void:
 			Pix.held(c, spr, hand + Vector2.from_angle(h.face) * out, a, SKIN, hold)
 			if way.get("both", false) and not two.is_empty() and absf(cos(h.face)) > 0.6:
 				Pix.fist(c, two[0], SKIN)
-			elif w == "staff" or TWO.has(w) and (w != "my_axe" or h.move == "sweep"):
+			elif w == "staff" or TWO.has(w) and (not w in ["my_axe", "copper_axe"] or h.move == "sweep"):
 				Pix.fist(c, hand + Vector2.from_angle(a) * (-11.0 if h.move == "butt" else TWO.get(w, 13.0)), SKIN)
 			if h.move == "butt":
 				Pix.tip = hand - Vector2.from_angle(a) * 40.0

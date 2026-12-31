@@ -78,6 +78,8 @@ static func run(g) -> String:
 	for k: String in T.KIN:
 		for m: String in T.MATS:
 			var id: String = m + "_" + k
+			if m == "copper":      # у меди свои удары: copper_test.gd
+				continue
 			h.weapon = {"id": id, "dur": 5, "max": 5, "src": "guard"}
 			h.holster = false
 			ok.call("приём " + id, g.Feats.id(g) == k and g.WEAPONS[id]["range"] == g.WEAPONS[k]["range"] and g.runes.held(g) == id)
@@ -98,15 +100,15 @@ static func run(g) -> String:
 			if r["id"] == id and r.has("make"):
 				S.bag = 0
 				S.iron = 30
-				Y.res = {"wood": 30, "clay": 0, "brick": 0, "stone": 30}
+				Y.res = {"wood": 30, "clay": 0, "brick": 0, "stone": 30, "copper": 30}
 				ok.call("начал " + id, S.start(g, r))
 				for i in S.HITS:
 					S.strike(g, true)
-				ok.call("цена " + id, S.iron == 30 - int(r["iron"]) and int(Y.res["wood"]) == 30 - int(r.get("wood", 0)) and int(Y.res["stone"]) == 30 - int(r.get("stone", 0)), [S.iron, Y.res])
+				ok.call("цена " + id, S.iron == 30 - int(r["iron"]) and int(Y.res["wood"]) == 30 - int(r.get("wood", 0)) and int(Y.res["stone"]) == 30 - int(r.get("stone", 0)) and int(Y.res["copper"]) == 30 - int(r.get("copper", 0)), [S.iron, Y.res])
 				return
 		ok.call("нет чертежа " + id, false)
 	for k in T.KIN:
-		for id in ["wood_" + k, "stone_" + k] + ([k] if T.IRON.has(k) else []):
+		for id in ["wood_" + k, "stone_" + k] + (["copper_" + k] if k in T.COPPER else []) + ([k] if T.IRON.has(k) else []):
 			h.inv = []
 			forge.call(id)
 			ok.call("сковал " + id, h.inv.size() == 1 and h.inv[0]["id"] == id and int(h.inv[0]["dur"]) > 0, h.inv)
@@ -127,6 +129,8 @@ static func run(g) -> String:
 	h.holster = false
 	for k in T.KIN:
 		for m in T.MATS:
+			if not g.WEAPONS.has(m + "_" + k):
+				continue
 			h.weapon = {"id": m + "_" + k, "dur": 9, "max": 9, "src": ""}
 			ok.call("в руке %s %s" % [m, k], g._arm_mat() == m)
 			ok.call("красится %s %s" % [m, k], String(g.WEAPONS[k]["spr"]) in load("res://matter.gd").METAL)
