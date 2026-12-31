@@ -689,9 +689,19 @@ static func icon(g, c: CanvasItem, id: String, mid: Vector2, s := 2, tint := Col
 				if q["key"] == id:
 					w = q["id"]
 					it = q["it"]
+		elif id.begins_with("k:"):
+			it = _own_look(g, w)
 		_blade(g, c, w, mid, 22.0 * s, it)
 	else:
 		Art.icon(c, id, mid, s, tint)
+
+
+# закаляют ту вещь, что при воре: если собрал её сам, на картинке она же
+static func _own_look(g, id: String):
+	for it in Own.candidates(g):
+		if it["id"] == id:
+			return it
+	return null
 
 
 static func _blade(g, c: CanvasItem, id: String, mid: Vector2, room: float, it = null) -> void:
@@ -719,7 +729,7 @@ static func _result(g, c: CanvasItem, r: Dictionary, mid: Vector2, big: bool) ->
 		elif String(r["raw"]["id"]).begins_with("picks"):
 			g.Picks.icon(c, mid, 6.0 if big else 2.5, g.Picks.level(g) + int(r["raw"]["id"] == "picks_up"))
 		else:
-			_blade(g, c, r["raw"]["id"], mid, 70.0 if big else 32.0)
+			_blade(g, c, r["raw"]["id"], mid, 70.0 if big else 32.0, _own_look(g, r["raw"]["id"]) if r["raw"].has("temper") else null)
 	elif r.has("block"):
 		var t: Texture2D = B.tex("door:shut" if r["block"] == "door" else r["block"])
 		var room := 84.0 if big else 34.0
