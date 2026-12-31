@@ -3,6 +3,7 @@ extends RefCounted
 # Клинок красим по его же точкам: свет и тень остаются, поэтому своё нарисованное и древнее оружие узнаются.
 const Pix := preload("res://pix.gd")
 const HUE := {"yad": Color("6fae2e"), "moy": Color("d9962e"), "smola": Color("3a2a2e"), "qalampir": Color("c8401e")}
+const INK := {"yad": Color("b4ee6a"), "moy": Color("ffc96a"), "smola": Color("d9cbd2"), "qalampir": Color("ff9c74")}      # слова над головой
 const FROM := {"spear": 0.66, "staff": 0.62, "mace": 0.5, "axe": 0.45, "chekan": 0.5, "halberd": 0.55, "warhammer": 0.5, "gurz": 0.5, "baktra": 0.45, "whip": 0.35, "sickle": 0.35}
 const U := 1.5
 const BLOTS := [[-7.0, -40.0, 4.5], [5.0, -33.0, 6.0], [-3.0, -24.0, 4.5], [9.0, -45.0, 3.0], [1.0, -60.0, 4.5], [-9.0, -30.0, 3.0]]
@@ -219,7 +220,9 @@ static func draw(g, c: CanvasItem, marks: Array) -> void:
 				for i in 11:
 					var a: float = (0.0 if cos(e.face) >= 0.0 else PI) + (i - 5) * 0.17
 					var far := 12.0 + 40.0 * (1.0 - (1.0 - ph) * (1.0 - ph)) + (i % 3) * 5.0
-					c.draw_circle(head + Vector2(0, 6) + Vector2.from_angle(a) * far, 2.5 + 3.5 * ph, Color(HUE["qalampir"].lightened(0.15 + 0.12 * (i % 3)), 0.8 * (1.0 - ph)))
+					var at: Vector2 = head + Vector2(0, 6) + Vector2.from_angle(a) * far
+					c.draw_circle(at, 4.5 + 5.0 * ph, Color(HUE["qalampir"].darkened(0.45), 0.55 * (1.0 - ph)))
+					c.draw_circle(at, 3.0 + 4.0 * ph, Color(HUE["qalampir"].lightened(0.2 + 0.14 * (i % 3)), 0.95 * (1.0 - ph)))
 	for q in flares:
 		_tongue(c, q["e"].pos + Vector2(-6, -6), 1.0, int(g.time * 14.0) % 8)
 		_tongue(c, q["e"].pos + Vector2(8, -18), 0.8, int(g.time * 14.0 + 4) % 8)
