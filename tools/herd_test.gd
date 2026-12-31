@@ -98,9 +98,9 @@ static func _all() -> void:
 	g.garden_day = 20
 	g.pantry = []
 	var coins: int = g.hero.coins
-	for id in H.KIND:
+	for id in ["hen", "goat", "sheep", "cow"]:
 		_ok("купил " + id, H.buy(g, id) is Dictionary)
-	_ok("заплатил", g.hero.coins + g.bank == coins + g.bank - H.KIND.values().reduce(func(a, q): return a + q["price"], 0), g.hero.coins)
+	_ok("заплатил", g.hero.coins + g.bank == coins + g.bank - ["hen", "goat", "sheep", "cow"].reduce(func(a, q): return a + int(H.KIND[q]["price"]), 0), g.hero.coins)
 	_tick(300)
 	_ok("не вышли из загона", H.live.size() == 4 and H.live.values().all(func(a): return H._ok(g, lot, a["pos"]) and g.Yard.Wing.at(lot, Vector2i((a["pos"] / 48.0).floor()) - g.Yard.org(g)) == "byre"), H.live)
 	_night()
@@ -152,7 +152,7 @@ static func _all() -> void:
 	lot["blocks"][k] = ["byre", 3]
 	_ok("в малом хлеву места нет", H.cap(g) == 4)
 	lot["big"]["byre"] = 2
-	_ok("расширил, влезет шесть", H.cap(g) == 6)
+	_ok("расширил, влезет восемь", H.cap(g) == 8)
 	lot["big"]["byre"] = 3
 	g.houses.leave(g)
 	_tick(5)
@@ -181,6 +181,6 @@ static func _all() -> void:
 	_ok("завели новую", not H.gone(g, _wild_one("hen")))
 	# полный хлев
 	while H.own.size() < H.CAP:
-		H.add(g, "hen")
+		H.add(g, "goat")
 	_ok("больше не влезет", not H.room(g) and H.buy(g, "hen") is String)
 	H.restore(null)

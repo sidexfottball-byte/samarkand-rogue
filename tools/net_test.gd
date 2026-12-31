@@ -1391,6 +1391,10 @@ func _yard_host() -> void:
 		lot["shop"]["goods"].append(S.ware(g, "kumgan", false))
 	S.fill(lot)
 	lot["dog"] = 1
+	_ok("кормушка", Y.put(g, lot, Vector2i(4, 9), "byre"))
+	for id in ["camel", "goose", "rabbit"]:
+		g.Herd.add(g, id)
+	g.Herd.own[1]["ready"] = true
 	g.houses.leave(g, Vector2.INF, true)
 	# друг купил свой двор и построил прилавок
 	_ok("двор друга", await _until(func(): return Y.lots.size() == 2 and Y.lots[1]["own"] == "Тимур" and Y.lots[1]["blocks"].size() == 2, 30.0), Y.lots.map(func(l): return [l["own"], l["blocks"].size()]))
@@ -1432,6 +1436,12 @@ func _yard_host() -> void:
 	_ok("сохранил двор друга", kept["yard"]["lots"].size() == 2 and kept["yard"]["wards"].has("Тимур"))
 
 
+func _beasts(lot: Dictionary) -> Array:
+	var out := []
+	g.Herd.objects(g, lot, g.Herd.pen_of(g, lot), g.hero.pos, out)
+	return out
+
+
 func _yards() -> String:
 	return " ".join(g.Yard.lots.map(func(l): return "%s:%s:%d:%d" % [l["id"], l["own"], l["blocks"].size(), l["shop"]["goods"].size()]))
 
@@ -1463,6 +1473,8 @@ func _yard_guest() -> void:
 	g.hero.pos = d["at"] + Vector2(0, 20)
 	g.houses.enter(g, d)
 	lot = Y.here(g)
+	_ok("звери друга те же", await _until(func(): return lot.get("herd", []) == [["camel", 0], ["goose", 2], ["rabbit", 0]] and g.Herd.live.size() == 3, 10.0), [lot.get("herd"), g.Herd.live.size(), g.Herd.own.size()])
+	_ok("чужих не доят", g.Herd.own.is_empty() and not _beasts(lot).any(func(o): return not String(o["verb"]).begins_with("погладить")) and _beasts(lot).size() == 3, _beasts(lot).map(func(o): return o["verb"]))
 	g.hero.coins = 100
 	g.net.yard.counter(g, lot)
 	g.Talk.on["opts"][0]["act"].call()

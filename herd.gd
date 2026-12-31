@@ -144,7 +144,12 @@ static func line(g) -> Array:
 # ---------- что под рукой дома ----------
 
 static func objects(g, lot: Dictionary, k: String, at: Vector2, out: Array) -> void:
-	if lot["own"] != g.net.yard.me():      # общий двор: здесь звери друга, кормит их он
+	if lot["own"] != g.net.yard.me():      # здесь звери друга: кормит их он, а погладить можно
+		for i in live:
+			var b: Dictionary = live[i]
+			out.append({"kind": "herd", "crop": "", "pos": b["pos"], "price": 0, "fail": "", "beast": i, "r": 50.0, "verb": "погладить " + String(KIND[b["kind"]]["acc"]), "info": "это зверь друга", "act": func():
+				g.Petting.start(g, {"a": b, "kind": b["kind"], "name": KIND[b["kind"]]["name"]})
+				return false})
 		return
 	var h := hungry(g)
 	var o := {"kind": "byre", "pos": at, "price": h.size(), "fail": "", "act": func(): return feed(g)}
@@ -522,7 +527,7 @@ static func _stall(g) -> void:
 		Pix.shadow(c, q["pos"] + Vector2(0, -3), 22.0, 0.45)
 		g.streets.person(c, "elder", q["pos"], Vector2.DOWN, g.time, true)
 	var i := 0
-	for q in [["goat", -62, 8], ["hen", 48, 10], ["hen", 74, -4], ["cow", 96, -52], ["sheep", -84, -40], ["donkey", -150, -6], ["goose", -36, 40], ["rabbit", 30, 38], ["pheasant", 84, 34], ["camel", 176, -20]]:
+	for q in [["goat", -62, 8], ["hen", 48, 10], ["hen", 74, -4], ["cow", 96, -52], ["sheep", -84, -40], ["donkey", -150, -6], ["goose", -92, 46], ["rabbit", 62, 44], ["pheasant", 116, 34], ["camel", -176, 72]]:
 		var t: Vector2 = at + Vector2(q[1], q[2]) / TS
 		var b: Dictionary = g._prop("herd", t.x, t.y, [], false, "deco")
 		b["way"] = Vector2(-signf(q[1]), 0.4)
@@ -533,7 +538,7 @@ static func _stall(g) -> void:
 
 
 static func shop(g, _p = null) -> void:
-	var say := "Смотри в зубы, не смотри на цену! Корова поит семью, курица кормит утро. Кого берёшь?"
+	var say := "Смотри в зубы, не смотри на цену! Корова поит семью, на коне догонишь ветер. А кролик и фазан в кишлаке ничьи: подкрадись и лови. Кого берёшь?"
 	if byre(g).is_empty():
 		say = "Скотина здоровая, да держать тебе её негде. Пусть Уста Рахим поставит хлев у твоей лавки, тогда и приходи."
 	Talk.open(g, null, "Чорвадор Тоштемир", "elder", say, goods(g))
