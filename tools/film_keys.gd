@@ -240,6 +240,9 @@ func _step(line: String) -> void:
 			g.hero.inv = []
 			g.hero.weapon = null
 		"arm":       # arm вид [сборка] — в руке своё оружие: arm copper_sabre 221218
+			if w[1] == "-":
+				g.hero.weapon = null
+				return
 			var top: int = g.FoeArms.dur(g, w[1])
 			g.Bosses.beaten["bazaar"] = "force"      # сценка квартала не включится посреди съёмки
 			g.hero.weapon = {"id": w[1], "dur": top, "max": top, "src": "craft:0" + ("~" + w[2] if w.size() > 2 else "")}
@@ -366,9 +369,15 @@ func _step(line: String) -> void:
 			g.scripts = ["ar", "fa"]
 			g.hero.blades = [w[1]]
 			g.hero.blade_on = w[1]
-		"kit":
-			g.kits_own = [w[1]]
-			g.kit = w[1]
+		"boss3d":    # boss3d ярус — сразу в зал хозяина яруса, бой с дэвом в ущелье (3)
+			g.deep.enter(g)
+			g.deep.floor_n = int(w[1])
+			g.deep._open(g)
+			g.hero.pos = (Vector2(g.deep.rooms[-1]["box"].position) + Vector2(6, 7)) * 48.0
+			g.hero.inv_t = 99.0
+		"kit":     # kit вид[,вид…] — это на стойке, первое в руке
+			g.kits_own = Array(w[1].split(","))
+			g.kit = g.kits_own[0]
 		"wear": g.worn = {"body": w[1] if w[1] != "-" else "", "head": w[2] if w.size() > 2 else ""}
 		"dress": g.dress.on = w[1]
 		"need":      # need сытость,вода[,до обморока] — голод и жажда (needs.gd), бурдюк на поясе
