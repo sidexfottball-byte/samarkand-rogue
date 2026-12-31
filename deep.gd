@@ -679,7 +679,7 @@ func _draw_bar(_g, c: CanvasItem, p: Dictionary) -> void:
 
 
 func draw_low(g, c: CanvasItem) -> void:
-	if not g.gorge.on:
+	if g.gorge.above():
 		Glory.mist(g, c)
 	Foes.Depths.draw_webs(g, c)
 	Foes.Ajdaha.draw_burns(g, c)

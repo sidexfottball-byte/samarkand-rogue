@@ -5011,7 +5011,7 @@ func _hurt_hero(dmg: int, from: Vector2, shield := true) -> void:
 	if net.swapped:
 		net.men.hurt(self, dmg, from)      # достали друга: что с ним стало, решит его игра
 		return
-	if h.inv_t > 0.0 or h.dead or _in_cover() or Leaps.Walls.safe(self, from):
+	if h.inv_t > 0.0 or h.dead or _in_cover() or Leaps.Walls.safe(self, from) or gorge.calm():
 		return
 	if h.rope != null and Ropes.sway(self, from) or Tents.above(h):
 		return

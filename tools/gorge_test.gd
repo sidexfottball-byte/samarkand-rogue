@@ -40,8 +40,55 @@ static func run(g) -> String:
 	var room: Dictionary = enter.call(3)
 	tick.call(5)
 	var G = g.gorge
-	ok.call("ущелье открылось", G.on and not g.world.visible and not g.world_top.visible and Foes.huge > 1.0)
-	tick.call(140)
+	ok.call("ущелье открылось", G.on and Foes.huge > 1.0)
+	ok.call("сначала ещё сверху", G.u == 0.0 and g.world.visible and g.world_top.visible)
+	# спуск: ни рывка, ни пустого кадра, ни удара
+	var hp0: int = g.hero.hp
+	var was: Vector3 = G.cam.position
+	var step_was := 0.0
+	var jerk := 0.0
+	var empty := false
+	var struck := false
+	var locked := true
+	var took := 0
+	while G.calm() and took < 600:
+		took += 1
+		if G.going > 0:
+			g.inp["move"] = Vector2.UP
+			g.inp["attack"] = true
+			G.steer(g)
+			locked = locked and g.inp["move"] == Vector2.ZERO and not g.inp["attack"]
+			g.inp["move"] = Vector2.ZERO
+		was = G.cam.position
+		tick.call(1)
+		if G.going > 0 and G.u > 0.02:
+			var far: float = G.cam.position.distance_to(G.at3(g.hero.pos, 1.0))
+			var step: float = was.distance_to(G.cam.position) / far
+			if step_was > 0.0:
+				jerk = maxf(jerk, absf(step - step_was))
+			step_was = step
+		empty = empty or not g.world.visible and G.u < G.MELD or G.u > 0.0 and not G.screen.visible
+		g._hurt_hero(1, g.hero.pos + Vector2(20, 0))
+		struck = struck or g.hero.hp != hp0
+	ok.call("спустились", G.u == 1.0 and took > 100 and took < 400, took)
+	ok.call("без рывка", jerk < 0.012, jerk)
+	ok.call("без пустого кадра", not empty)
+	ok.call("в полёте не ранить", not struck)
+	ok.call("в полёте не ходит", locked)
+	ok.call("вид сменился", not g.world.visible and not g.world_top.visible)
+	var hits := int(g.stat["hits"])
+	g.hero.inv_t = 0.0
+	g._hurt_hero(1, g.hero.pos + Vector2(20, 0))
+	ok.call("внизу снова ранить", int(g.stat["hits"]) > hits)
+	g.hero.hp = hp0
+	g.hero.inv_t = 0.0
+	ok.call("дэв ждал", G.dev != null and G.dev.job["step"] == "rest")
+	var woke := false
+	for k in 120:
+		g.hero.hp = hp0
+		tick.call(1)
+		woke = woke or G.dev.job["step"] != "rest"
+	ok.call("дэв пошёл в бой", woke)
 	var dev = G.dev
 	ok.call("дэв тут", dev != null and dev.job["girth"] > 0.0)
 	if dev == null:
@@ -88,7 +135,7 @@ static func run(g) -> String:
 			break
 	ok.call("победа", room["step"] == "open", room["step"])
 	ok.call("ещё в ущелье", G.on and not G.fell.is_empty())
-	tick.call(200)
+	tick.call(300)
 	ok.call("вернулся вид", not G.on and layers.call() and Foes.huge == 1.0 and G.root == null)
 	ok.call("клад", g.props.any(func(p): return p.get("label", "") == "Клад дэва"))
 	D.leave(g)
@@ -96,6 +143,10 @@ static func run(g) -> String:
 	enter.call(3)
 	tick.call(20)
 	ok.call("снова ущелье", G.on)
+	for k in 400:
+		if not G.calm():
+			break
+		tick.call(1)
 	g.hero.hp = 1
 	g.hero.inv_t = 0.0
 	g._hurt_hero(3, g.hero.pos + Vector2(20, 0))

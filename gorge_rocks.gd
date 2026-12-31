@@ -18,7 +18,7 @@ static func _paint(code: String) -> ShaderMaterial:
 	return m
 
 
-static func build(stage: Node, hall: Rect2i, floor_tex: Texture2D) -> void:
+static func build(stage: Node, hall: Rect2i, floor_tex: Texture2D) -> Dictionary:
 	var env := Environment.new()
 	env.background_mode = Environment.BG_COLOR
 	env.background_color = Color("2a1a30")
@@ -66,11 +66,14 @@ static func build(stage: Node, hall: Rect2i, floor_tex: Texture2D) -> void:
 	skirt.material_override = dirt
 	stage.add_child(skirt)
 	var rock := _rock()
+	var rays: Array = []
+	var up := Node3D.new()      # всё высокое: при спуске камеры растёт из пола (gorge.gd)
+	stage.add_child(up)
 	# четыре скалы лицом внутрь: снаружи их не видно, и камера за стеной не слепнет
-	_cliff(stage, o, Vector3(w, 0, 0), Vector3(0, 0, -1), rock, 1)
-	_cliff(stage, o + Vector3(w, 0, 0), Vector3(0, 0, d), Vector3(1, 0, 0), rock, 2)
-	_cliff(stage, o + Vector3(w, 0, d), Vector3(-w, 0, 0), Vector3(0, 0, 1), rock, 3)
-	_cliff(stage, o + Vector3(0, 0, d), Vector3(0, 0, -d), Vector3(-1, 0, 0), rock, 4)
+	_cliff(up, o, Vector3(w, 0, 0), Vector3(0, 0, -1), rock, 1)
+	_cliff(up, o + Vector3(w, 0, 0), Vector3(0, 0, d), Vector3(1, 0, 0), rock, 2)
+	_cliff(up, o + Vector3(w, 0, d), Vector3(-w, 0, 0), Vector3(0, 0, 1), rock, 3)
+	_cliff(up, o + Vector3(0, 0, d), Vector3(0, 0, -d), Vector3(-1, 0, 0), rock, 4)
 	# огни у стен: зал длинный, иначе дальний край тонет
 	for q in [[0.12, 0.04], [0.5, 0.04], [0.88, 0.04], [0.3, 0.96], [0.7, 0.96]]:
 		var l := OmniLight3D.new()
@@ -92,9 +95,29 @@ static func build(stage: Node, hall: Rect2i, floor_tex: Texture2D) -> void:
 		n.mesh = cy
 		n.position = o + Vector3(w * q[0], TALL * 0.5 - 0.5, d * q[1])
 		n.rotation_degrees = Vector3(0, 0, 9)
-		n.material_override = _paint("shader_type spatial;\nrender_mode unshaded, blend_add, cull_disabled, depth_draw_never, shadows_disabled, fog_disabled;\nvoid fragment(){ float e = pow(abs(dot(NORMAL, VIEW)), 2.5); ALBEDO = vec3(1.0, 0.82, 0.55); ALPHA = e * 0.10 * smoothstep(1.0, 0.45, UV.y) ; }")
-		stage.add_child(n)
+		n.material_override = _paint("shader_type spatial;\nrender_mode unshaded, blend_add, cull_disabled, depth_draw_never, shadows_disabled, fog_disabled;\nuniform float a = 1.0;\nvoid fragment(){ float e = pow(abs(dot(NORMAL, VIEW)), 2.5); ALBEDO = vec3(1.0, 0.82, 0.55); ALPHA = a * e * 0.10 * smoothstep(1.0, 0.45, UV.y) ; }")
+		rays.append(n.material_override)
+		up.add_child(n)
 	_embers(stage, o, w, d)
+	return {"grow": up, "air": env, "rays": rays}
+
+
+# стены вокруг зала, как их рисует вид сверху: видны, пока камера не опустилась
+static func plan(stage: Node, tex: Texture2D, size: Vector2) -> MeshInstance3D:
+	var n := MeshInstance3D.new()
+	var pm := PlaneMesh.new()
+	pm.size = size
+	n.mesh = pm
+	n.position = Vector3(size.x * 0.5, -0.02, size.y * 0.5)
+	var m := StandardMaterial3D.new()
+	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	m.albedo_texture = tex
+	m.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST
+	m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	n.material_override = m
+	n.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	stage.add_child(n)
+	return n
 
 
 # слоистый камень: крупные точки, рыжие и сизые пласты
@@ -183,7 +206,7 @@ static func _cliff(stage: Node, from: Vector3, along: Vector3, out: Vector3, mat
 # ---------- картинка, что стоит на полу ----------
 
 static func card(tex: Texture2D, part: Rect2, soft: bool) -> ShaderMaterial:
-	var m := _paint("shader_type spatial;\nrender_mode unshaded, cull_disabled, shadows_disabled%s;\nuniform sampler2D pic : source_color, filter_nearest;\nuniform vec4 part;\nvoid vertex(){ MODELVIEW_MATRIX = VIEW_MATRIX * mat4(vec4(normalize(cross(vec3(0.0,1.0,0.0), INV_VIEW_MATRIX[2].xyz)),0.0), vec4(0.0,1.0,0.0,0.0), vec4(normalize(cross(INV_VIEW_MATRIX[0].xyz, vec3(0.0,1.0,0.0))),0.0), MODEL_MATRIX[3]); }\nvoid fragment(){ vec4 c = texture(pic, part.xy + UV * part.zw); ALBEDO = c.rgb; %s }" % [", depth_draw_opaque" if soft else "", "ALPHA = c.a;" if soft else "ALPHA = c.a; ALPHA_SCISSOR_THRESHOLD = 0.45;"])
+	var m := _paint("shader_type spatial;\nrender_mode unshaded, cull_disabled, shadows_disabled%s;\nuniform sampler2D pic : source_color, filter_nearest;\nuniform vec4 part;\nuniform float lay = 0.0;\nuniform float size = 1.0;\nuniform float lift = 0.0;\nvoid vertex(){ vec3 r = INV_VIEW_MATRIX[0].xyz; vec3 up = normalize(mix(vec3(0.0,1.0,0.0), INV_VIEW_MATRIX[1].xyz, lay)); MODELVIEW_MATRIX = VIEW_MATRIX * mat4(vec4(r * size, 0.0), vec4(up * size, 0.0), vec4(normalize(cross(r, up)), 0.0), MODEL_MATRIX[3] + vec4(INV_VIEW_MATRIX[2].xyz * lift, 0.0)); }\nvoid fragment(){ vec4 c = texture(pic, part.xy + UV * part.zw); ALBEDO = c.rgb; %s }" % [", depth_draw_opaque" if soft else "", "ALPHA = c.a;" if soft else "ALPHA = c.a; ALPHA_SCISSOR_THRESHOLD = 0.45;"])
 	m.set_shader_parameter("pic", tex)
 	m.set_shader_parameter("part", Vector4(part.position.x, part.position.y, part.size.x, part.size.y))
 	return m

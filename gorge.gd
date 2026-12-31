@@ -4,6 +4,9 @@ extends RefCounted
 # 48 точек зала — одна мера ущелья. Вдвоём и в проверках бой идёт сверху, как раньше.
 #   steer  — «вперёд» значит от камеры, прицел мышью попадает в пол ущелья
 #   update — камера, кто где стоит, след удара, искры, пыль
+# Вход без склейки. Пока дэв падает в зал, вид прежний, сверху. Он приземлился — поверх того же кадра проступает ущелье, снятое
+# ровно с той же точки, и камера одним движением опускается вору за спину: скалы растут, дэв вырастает. После победы так же вверх.
+#   u — где камера: 0 сверху, 1 за спиной. Пока она летит вниз (calm), вора не ранить, враги ждут, кнопки боя молчат.
 const TS := 48.0
 const Pix := preload("res://pix.gd")
 const Mob := preload("res://mob3d.gd")
@@ -19,14 +22,31 @@ const HERO := Rect2(480, 0, 256, 256)
 const DEV := Rect2(0, 0, 480, 448)
 const CELL := Vector2(170, 190)
 const HOLD := 2.6                     # сколько ещё стоим в ущелье после победы
+const DOWN := 2.6                     # летит вниз в первый раз
+const AGAIN := 1.6                    # и потом
+const UP := 1.7                       # обратно
+const LATE := 3.0                     # дэв так и не упал: всё равно спускаемся
+const NORTH := -PI / 2.0
+const MELD := 0.14                    # на этой доле пути один вид перетекает в другой
+const DUSK := Color(0.62, 0.5, 0.52)  # под землёй темно: сверху ущелье того же тона, внизу светлеет
+const LENS := 14.0                    # сверху смотрим издали в узкий глаз: почти чертёж, как и вид сверху
 
 static var force := false             # проверки включают ущелье сами
+static var seen := 0                  # сколько раз уже спускались
 
 var on := false
 var room := {}
 var t := 0.0
 var won := -1.0
 var fwd := 0.0                        # куда смотрит камера, угол на полу
+var head := 0.0                       # куда она смотрит внизу, за спиной
+var u := 0.0                          # 0 вид сверху, 1 за спиной
+var going := 0                        # 1 вниз, -1 вверх, 0 стоит
+var pace := DOWN
+var grow: Node3D                      # скалы и лучи: растут из пола
+var plan: MeshInstance3D              # стены вокруг зала, как их видно сверху
+var air: Environment
+var rays: Array = []
 var root: Node = null
 var stage: SubViewport
 var atlas: SubViewport
@@ -74,13 +94,25 @@ func start(g, r: Dictionary) -> void:
 	strike_t = -1.0
 	Foes.huge = HUGE
 	var mid: Vector2 = Vector2(hall.position) * TS + Vector2(hall.size) * TS * 0.5
-	fwd = (mid - g.hero.pos).angle()
+	head = (mid - g.hero.pos).angle()
+	fwd = NORTH
+	u = 0.0
+	going = 0
+	pace = DOWN if seen == 0 else AGAIN
 	_build(g)
-	_show(g, false)
 	eye = _want_eye(g, 5.6)
-	look = at3(g.hero.pos, 2.0) + dir3(fwd) * 5.0
+	look = at3(g.hero.pos, 2.0) + dir3(head) * 5.0
 	_camera(g, 1.0)
-	g.blink = 1.0
+
+
+# камера ещё летит вниз: бой не начался
+func calm() -> bool:
+	return on and won < 0.0 and u < 1.0
+
+
+# вид сверху ещё на экране
+func above() -> bool:
+	return not on or u < MELD
 
 
 func stop(g) -> void:
@@ -128,8 +160,14 @@ func turned(a: float) -> float:
 func steer(g) -> void:
 	if not on:
 		return
+	if calm() and going > 0:      # смотрим: рука ещё не знает, где тут «вперёд»
+		g.inp["move"] = Vector2.ZERO
+		for k in ["attack", "left_click", "left_double", "throw", "wall", "roll", "interact", "kick", "sneak"]:
+			if g.inp.has(k):
+				g.inp[k] = false
+		return
 	g.inp["move"] = (g.inp["move"] as Vector2).rotated(fwd + PI / 2.0)
-	if g.demo_aim.is_zero_approx():
+	if g.demo_aim.is_zero_approx() and u >= 1.0:
 		g.inp["aim"] = g.hero.pos + aim_dir(g, g.get_viewport().get_mouse_position() * 0.5) * 420.0
 
 
@@ -169,9 +207,19 @@ func update(g, dt: float) -> void:
 	if won >= 0.0:
 		won += dt
 		if won > HOLD:
+			going = -1
+			pace = UP
+	elif going == 0 and u <= 0.0 and (dev != null and dev.job["step"] != "leap" or t > LATE):
+		going = 1
+		seen += 1
+	if going != 0:
+		u = clampf(u + going * dt / pace, 0.0, 1.0)
+		if u <= 0.0:
 			stop(g)
-			g.blink = 1.0
 			return
+		if u >= 1.0:
+			going = 0
+	_show(g, u < MELD)
 	_events(g, dt)
 	_camera(g, dt)
 	_seat(g)
@@ -215,8 +263,9 @@ func _events(g, dt: float) -> void:
 	if step != was_step:
 		match step:
 			"land":
-				ring(dev.pos, Foes.wide(dev) / TS * 1.25)
-				_dust(at3(dev.pos), 26, 6.0)
+				if u > 0.0:      # первый прыжок видно ещё сверху, там своя пыль
+					ring(dev.pos, Foes.wide(dev) / TS * 1.25)
+					_dust(at3(dev.pos), 26, 6.0)
 			"rest":
 				if was_step == "lift":
 					ring(dev.pos, 125.0 * HUGE / TS * 1.1)
@@ -232,8 +281,8 @@ func _events(g, dt: float) -> void:
 
 
 func _want_eye(g, far: float) -> Vector3:
-	var side := dir3(fwd + PI / 2.0)
-	return at3(g.hero.pos, 2.25) - dir3(fwd) * far + side * 0.75
+	var side := dir3(head + PI / 2.0)
+	return at3(g.hero.pos, 2.25) - dir3(head) * far + side * 0.75
 
 
 func _camera(g, dt: float) -> void:
@@ -244,21 +293,55 @@ func _camera(g, dt: float) -> void:
 		gap = to.length() / TS
 		# вплотную угол скачет: камера почти не крутится
 		var hurry := 3.4 * clampf((gap - 0.5) / 2.5, 0.05, 1.0)
-		fwd = lerp_angle(fwd, to.angle(), 1.0 - exp(-hurry * dt))
+		head = lerp_angle(head, to.angle(), 1.0 - exp(-hurry * dt))
 	var close := 1.0 - clampf((gap - 2.0) / 7.0, 0.0, 1.0)
-	var intro := clampf(1.0 - t / 2.2, 0.0, 1.0)
-	eye = eye.lerp(_want_eye(g, 5.3 + close * 1.3 - intro * 1.6), 1.0 - exp(-9.0 * dt))
-	look = look.lerp(at3(g.hero.pos, 2.35 + close * 0.7 + intro * 1.8) + dir3(fwd) * 6.0, 1.0 - exp(-8.0 * dt))
+	eye = eye.lerp(_want_eye(g, 5.3 + close * 1.3), 1.0 - exp(-9.0 * dt))
+	look = look.lerp(at3(g.hero.pos, 2.35 + close * 0.7) + dir3(head) * 6.0, 1.0 - exp(-8.0 * dt))
 	punch = maxf(0.0, punch - dt * 5.0)
 	var past := not Rect2(hall).grow(-0.3).has_point(Vector2(eye.x, eye.z))      # камера за стеной
 	near = lerpf(near, minf(eye.distance_to(at3(goal, 2.0)) + 1.5, 24.0) if past and goal != null else (7.0 if past else 1.5), 1.0 - exp(-7.0 * dt))
-	Rocks.melt(near)
+	Rocks.melt(near * u)
 	var jolt: float = float(Opt.v["shake"]) * g.shake * 0.35
 	var off := Vector3(randf() - 0.5, randf() - 0.5, randf() - 0.5) * jolt
-	cam.look_at_from_position(eye + off, look + off, Vector3.UP)
-	cam.fov = 62.0 - punch * 2.5
+	fwd = head
+	if u >= 1.0:
+		cam.look_at_from_position(eye + off, look + off, Vector3.UP)
+		cam.fov = 62.0 - punch * 2.5
+	else:
+		_descend(g, off)
+	air.fog_density = 0.028 * minf(1.0, 6.0 / cam.position.distance_to(at3(g.hero.pos, 1.0)))
+	var tall := smoothstep(0.28, 0.9, u)
+	grow.visible = tall > 0.0
+	grow.scale = Vector3(1, maxf(0.01, tall), 1)
+	for r in rays:
+		r.set_shader_parameter("a", smoothstep(0.6, 1.0, u))
+	plan.visible = u < 0.62
+	(plan.material_override as StandardMaterial3D).albedo_color = Color(0.62, 0.56, 0.62, 1.0 - smoothstep(0.2, 0.6, u))
+	for q in mist:
+		if not q.has("r"):
+			q["node"].visible = u > 0.5
+			q["node"].material_override.albedo_color.a = 0.30 * smoothstep(0.5, 1.0, u)
 	lamp.position = at3(g.hero.pos, 2.6) - dir3(fwd) * 0.8
 	lamp.light_energy = 2.1 + 0.2 * sin(g.time * 9.0) + 0.1 * sin(g.time * 23.0)
+
+
+# по дуге сверху вниз. Все меры идут разом: наклон, поворот, сколько пола в кадре и ширина глаза, поэтому рывка нет нигде
+func _descend(g, off: Vector3) -> void:
+	var k := smoothstep(0.0, 1.0, u) * 0.5 + (u * u * u * (u * (u * 6.0 - 15.0) + 10.0)) * 0.5
+	var to := (look - eye).normalized()
+	var reach := 6.0
+	fwd = lerp_angle(NORTH, head, smoothstep(0.05, 0.95, u))
+	var yaw := lerp_angle(NORTH, atan2(to.z, to.x), smoothstep(0.05, 0.95, u))
+	var dip := lerpf(PI / 2.0, asin(-to.y), k)
+	var over: Vector2 = g.cam_view + Vector2(640, 360) / g.zoom      # середина прежнего кадра
+	var mid := at3(over).lerp(eye + to * reach, k)
+	var tall: float = 720.0 / g.zoom / TS * pow(2.0 * reach * tan(deg_to_rad(31.0)) / (720.0 / g.zoom / TS), k)
+	var lens := lerpf(LENS, 62.0, k)
+	var flat := dir3(yaw)
+	var ray := flat * cos(dip) - Vector3.UP * sin(dip)
+	var from: Vector3 = mid - ray * (tall * 0.5 / tan(deg_to_rad(lens * 0.5)))
+	cam.look_at_from_position(from + off * k, from + off * k + ray, flat * sin(dip) + Vector3.UP * cos(dip))
+	cam.fov = lens
 
 
 # ---------- кто стоит на полу ----------
@@ -290,7 +373,7 @@ func _seat(g) -> void:
 			_put(cells[i], "prop", p, p["pos"], 0.0)
 			i += 1
 	for c in cells:
-		if c["what"] in ["foe", "prop", "pet"] and c["card"].position.distance_to(Vector3(eye.x, 0, eye.z)) < 3.6:
+		if c["what"] in ["foe", "prop", "pet"] and c["card"].position.distance_to(cam.position * Vector3(1, 0 if u >= 1.0 else 1, 1)) < 3.6:
 			c["what"] = ""          # встал перед самой камерой: не загораживай
 	for c in cells:
 		c["pen"].visible = c["what"] != ""
@@ -309,6 +392,12 @@ func _put(c: Dictionary, what: String, obj, at: Vector2, up: float) -> void:
 	c["obj"] = obj
 	c["pen"].position = (c["foot"] - at).round()
 	c["card"].position = at3(at, up)
+	# сверху картинка лежит лицом к камере, как в прежнем виде, внизу стоит столбом. Кто южнее, тот ближе: так же, как рисуется сверху
+	var paint: ShaderMaterial = c["card"].material_override
+	var lay := 1.0 - smoothstep(0.25, 1.0, u)
+	paint.set_shader_parameter("lay", lay)
+	paint.set_shader_parameter("lift", (0.35 + (at.y / TS - hall.position.y) * 0.01) * lay)
+	paint.set_shader_parameter("size", lerpf(1.0 / GIANT, 1.0, smoothstep(0.1, 0.9, u)) if c == cells[1] else 1.0)
 
 
 # рисует прежний художник, только на другом листе и повернув лицо к нашей камере
@@ -458,7 +547,11 @@ func _draw_screen(g) -> void:
 	if not on:
 		return
 	var c := screen
-	c.draw_texture_rect(stage.get_texture(), Rect2(0, 0, 1280, 720), false)
+	if u <= 0.0:
+		return
+	c.draw_texture_rect(stage.get_texture(), Rect2(0, 0, 1280, 720), false, Color(DUSK.lerp(Color.WHITE, smoothstep(0.0, 0.6, u)), smoothstep(0.0, MELD, u)))
+	if u < MELD:
+		return
 	var f := ThemeDB.fallback_font
 	# числа: у дэва повыше, над тем, кому досталось
 	for q in g.floaters:
@@ -499,11 +592,15 @@ func _build(g) -> void:
 	floor_pen.position = -Vector2(hall.position) * TS
 	floor_pen.draw.connect(_paint_floor.bind(g))
 	ground.add_child(floor_pen)
-	Rocks.build(stage, hall, ground.get_texture())
+	var made := Rocks.build(stage, hall, ground.get_texture())
+	grow = made["grow"]
+	air = made["air"]
+	rays = made["rays"]
+	plan = Rocks.plan(stage, g.lvl.texture, Vector2(g.lvl.W, g.lvl.H))
 	cam = Camera3D.new()
 	cam.fov = 62.0
 	cam.near = 0.15
-	cam.far = 90.0
+	cam.far = 160.0
 	stage.add_child(cam)
 	cam.current = true
 	lamp = OmniLight3D.new()

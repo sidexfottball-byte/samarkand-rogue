@@ -151,6 +151,12 @@ static func think(g, e, dt: float) -> void:
 	if j.has("witch"):
 		Nigora.think(load("res://deep_foes.gd"), g, e, dt)
 		return
+	if g.gorge.calm() and not j["step"] in ["leap", "land"]:      # камера летит вниз: стоит и смотрит на вора
+		if j["step"] != "rest":
+			_to(e, "rest")
+		j["t"] = minf(j["t"], 0.2)
+		e.face = lerp_angle(e.face, e.pos.angle_to_point(h.pos), minf(1.0, dt * 6.0))
+		return
 	if j.has("fool") and Fool.step(g, e, dt):
 		return
 	if h.dead:
