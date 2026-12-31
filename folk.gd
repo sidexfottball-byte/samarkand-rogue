@@ -179,6 +179,8 @@ func step(dt: float) -> void:
 
 # домой: к ближайшей двери или к воротам, там человек пропадает из виду
 func _go_home(e, speed: float) -> void:
+	if e in walkers:      # уже идёт: второй раз в списке он бежал бы вдвое быстрее, а тень чернела бы
+		return
 	_nearest_door(e)
 	e.state = "home"
 	e.mood = speed
