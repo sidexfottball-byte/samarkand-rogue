@@ -135,6 +135,8 @@ func guest() -> void:
 			if B.Hound.held(B) and B.F["st"] > 0.3:
 				saw["held"] = g.hero.pos.distance_to(e.pos)
 			saw["toss"] = saw.get("toss", false) or B.F["step"] == "gd_toss"
+			if B.F["step"] == "gd_lunge":
+				g.hero.inv_t = 0.0      # в проверке друг от пасти не уворачивается
 			saw["eye"] = saw.get("eye", false) or B.F.has("eye")
 			if key != "bazaar":
 				saw["looks"][B.Looks.pose(g, B.F, e)[0]] = true
@@ -219,6 +221,7 @@ func _bite() -> void:
 	e.pos = at + off
 	g.hero.pos = e.pos + off.normalized() * 200.0      # я за спиной зверя
 	F["marks"] = []
+	g.hero.inv_t = 9.0      # пасть должна достать друга, а не меня
 	B.Hound._grab_start(B, g, e, g.net.ghost.pos - e.pos)
 	var caught: bool = await t._until(func():
 		_live()
@@ -231,6 +234,7 @@ func _bite() -> void:
 			hit[0] = Time.get_ticks_msec() * 0.001 + 0.25
 			g._hurt_enemy(e, 1, Vector2.ZERO, 0.0))
 	t._ok("я выбил друга", F["step"] in ["gd_reel", "rest", "walk"], [F["step"], F.get("grip", 0)])
+	g.hero.inv_t = 0.0
 
 
 # испорченные письма не роняют игру

@@ -93,7 +93,6 @@ static func _all() -> void:
 	g.houses.enter(g, d)
 	_tick(20)
 	var k: String = H.byre(g)[1]
-	var whole: Array = lot["blocks"][k].duplicate(true)
 	var at: Vector2 = g.Yard.foot(g, g.Yard.cell(k)) + Vector2(0, 30)
 	g.day_n = 20
 	g.garden_day = 20
@@ -150,7 +149,7 @@ static func _all() -> void:
 		_ok("готово " + id, g.hero.inv.filter(func(q): return q.get("id", "") == id).size() == int(g.den.RECIPES[id]["count"]) and g.Pix.fine(id) != null)
 	_ok("запасы ушли", g.pantry.is_empty())
 	# чужая живность. За эти дни ночной налёт мог сломать хлев, а без него курицу не поймать: чиним
-	lot["blocks"][k] = whole
+	lot["blocks"][k] = ["byre", 3]
 	_ok("в малом хлеву места нет", H.cap(g) == 4)
 	lot["big"]["byre"] = 2
 	_ok("расширил, влезет шесть", H.cap(g) == 6)
@@ -160,7 +159,7 @@ static func _all() -> void:
 	# случайный ночной налёт мог бы доломать хлев посреди проверки: тогда курицу некуда нести и подсказки нет
 	g.Shop.live_raid = {}
 	lot["shop"]["raid"] = {}
-	lot["blocks"][k] = whole.duplicate(true)
+	lot["blocks"][k] = ["byre", 3]      # налёт мог случиться и до того, как сняли whole
 	for q in [["cow", "подоить", "sut"], ["hen", "поймать", "hen"]]:
 		var p := _wild_one(q[0])
 		_quiet()
