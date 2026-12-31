@@ -13,7 +13,7 @@ const LIST := {
 }
 const PRIZE := {"dev": "gurz", "knight": "baktra"}      # хозяин яруса -> что остаётся после первой победы
 const CHEST := "slums"                                   # в большом сундуке этого лаза лежит акинак
-const CLIFF := Vector2(45.5, 7.6)                        # меч торчит из расщелины: на утёс ведёт только крюк
+const CLIFF := Vector2(48.0, 7.3)                        # меч торчит из расщелины: на утёс ведёт только крюк
 const LAKE := Vector2(29.4, 50.6)                        # махайра на дне
 const GLOW := Color("ffe0a0")
 const TOSS := 0.62
@@ -49,7 +49,7 @@ static func waits(g, key: String) -> bool:
 
 
 # вещь в руки. Второй раз не даётся никогда, даже если первую отобрали
-static func take(g, id: String) -> bool:
+static func take(g, id: String, before := "") -> bool:
 	if got(g, id):
 		return false
 	_own(g, id)
@@ -58,8 +58,8 @@ static func take(g, id: String) -> bool:
 		sent.append(id)
 		g.net.den._ask(g.net.den.Ask.RELIC, LIST.keys().find(id))
 	g._sfx("good", null, 0.0)
-	g._float(g.KITS[id]["name"] + "!", g.hero.pos + Vector2(-56, -124), GLOW)
-	g._say("%s Прежнее оружие ждёт на стойке в логове." % LIST[id]["say"], 9.0)
+	g._float(g.KITS[id]["name"] + "!", g.hero.pos + Vector2(-56, -124 if before == "" else -152), GLOW)
+	g._say("%s%s Прежнее оружие ждёт на стойке в логове." % [before, LIST[id]["say"]], 9.0 if before == "" else 12.0)
 	g.juice.star(g.hero.pos + Vector2(0, -56), 64.0, GLOW)
 	g._save()
 	return true
@@ -80,8 +80,14 @@ static func brought(g, n: int) -> bool:
 	var id: String = LIST.keys()[n]
 	if not found.has(id):
 		_own(g, id)
-		g.net.den._news(g, "%s нашёл: %s. Теперь на стойке в логове." % [g.net.friend_name, String(g.KITS[id]["name"]).to_lower()])
+		g.net.den._news(g, "%s нашёл: %s. Теперь на стойке в логове." % [g.net.friend_name, low(g, id)])
 	return true
+
+
+# имя посреди строки: меч Орлата, а не меч орлата
+static func low(g, id: String) -> String:
+	var s: String = g.KITS[id]["name"]
+	return s[0].to_lower() + s.substr(1)
 
 
 # победа над хозяином яруса: оружие остаётся лежать у его клада, пока не возьмут
@@ -93,7 +99,7 @@ static func won(g, boss: String, c: Vector2) -> void:
 
 # воткнуто в землю или в камень. u — клетка
 static func lay(g, id: String, u: Vector2) -> Dictionary:
-	var p: Dictionary = g.Places._use(g, "relic", u.x, u.y, [], "Взять: %s" % String(g.KITS[id]["name"]).to_lower(), func(gm, q):
+	var p: Dictionary = g.Places._use(g, "relic", u.x, u.y, [], "Взять: " + low(g, id), func(gm, q):
 		q["kind"] = "deco"
 		take(gm, id))
 	p["draw"] = func(c, q):
@@ -180,7 +186,7 @@ static func touch(g, w: String, e, dmg: int, dir: Vector2) -> bool:
 			if n != 2:
 				return false
 			# третий: всем телом, щит и доспех не держат
-			g.Feats.land(g, e, dmg + 1, dir, {"over": true, "push": 200.0})
+			g.Feats.land(g, e, dmg, dir, {"over": true, "push": 200.0})
 			if shut or e.type in ["shield", "watch"]:
 				g._float("Сквозь щит!" if shut else "Сквозь доспех!", e.pos + Vector2(-46, -106), GLOW)
 			return true
