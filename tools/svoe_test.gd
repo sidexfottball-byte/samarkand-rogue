@@ -34,7 +34,6 @@ static func run(game) -> String:
 				if up != "" and hit > maxi(int(g.Mettle.ATK[up]), g.Mettle.ATK[id] + 1): worst.append([id, code, n, hit])
 				if hit < g.Mettle.ATK[id] * 0.88: worst.append([id, code, "слабо", hit])
 			if k > 1.18 or k < 0.8 or d["range"] > base["range"] * 1.2 or d["range"] < base["range"] * 0.88 or d["name"] != base["name"] or d["kind"] != base["kind"]: worst.append([id, code, k])
-			if up != "" and g.WEAPONS[up]["max"] >= 0 and M.tough(g, id, 3, code) > g.FoeArms.dur(g, up): worst.append([id, code, "крепче"])
 	_ok("все 640 сборок в пределах", worst.is_empty(), worst.slice(0, 5))
 	_ok("обычная сборка бьёт как обычная вещь", ["range", "arc", "cd", "dur", "noise", "dmg"].all(func(k): return is_equal_approx(float(V.def(g, "sabre", V.ZERO)[k]), float(g.WEAPONS["sabre"][k]))) and M.atk(g, "sabre", 0, V.ZERO) == 0)
 	_ok("описание не портит общее", not g.WEAPONS["sabre"].has("own"))

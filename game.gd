@@ -5516,7 +5516,7 @@ func _give_weapon(wid: String, dur: int, src: String = "") -> bool:
 	var own: String = Svoe.of({"src": src})
 	if own != "" and dur <= 0:
 		d2 = 0
-	hero.weapon = {"id": wid, "dur": d2, "max": maxi(int(round(float(Mettle.Made.tough(self, wid, Mettle.Made.of({"src": src}), own) if src.begins_with("craft:") else WEAPONS[wid]["max"]) * _edge_k())), d2), "src": src}
+	hero.weapon = {"id": wid, "dur": d2, "max": maxi(int(round(float(Mettle.Made.tough(self, wid, Mettle.Made.of({"src": src})) if src.begins_with("craft:") else WEAPONS[wid]["max"]) * _edge_k())), d2), "src": src}
 	hero.holster = false
 	hero.blade_on = ""
 	_say("+ %s" % Svoe.name_of(self, wid, hero.weapon), 2.0)

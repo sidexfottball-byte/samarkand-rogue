@@ -113,7 +113,7 @@ static func made(g, id: String, fine := 0, code := "") -> String:
 			g.Yard.pick_lv = mini(g.Picks.TOP, g.Yard.pick_lv + 1)
 			g.Yard.pick_wear = 0
 			return "Отмычки теперь %s" % g.Picks.NAMES[g.Yard.pick_lv]
-	var top: int = g.Mettle.Made.tough(g, id, fine, code)
+	var top: int = g.Mettle.Made.tough(g, id, fine)
 	var it := {"k": "weapon", "id": id, "dur": top, "max": top, "src": "craft:%d%s" % [fine, "~" + code if code != "" else ""]}
 	g.hero.inv.append(it)
 	return "%s в сумке" % g.Svoe.name_of(g, id, it)

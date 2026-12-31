@@ -638,8 +638,18 @@ static func draw_info(bag, g, c, list: Array, layout: Dictionary, mouse: Vector2
 	elif e.is_empty():
 		bag._inv_label(c, Vector2(552, 561), Opt.say("ПКМ: взять, съесть, надеть      Q: бросить", false), 15, bag.MUTED, 505.0)
 	else:
-		bag._inv_label(c, Vector2(552, 561), e["name"], 18, bag.IVORY, 210.0)
-		bag._inv_label(c, Vector2(770, 561), about(g, e), 15, bag.MUTED, 286.0, HORIZONTAL_ALIGNMENT_RIGHT)
+		# длинное имя и длинное описание делят строку: шрифт мельче, но слова целые
+		var f := ThemeDB.fallback_font
+		var said := about(g, e)
+		var name_size := 18
+		while name_size > 15 and f.get_string_size(e["name"], HORIZONTAL_ALIGNMENT_LEFT, -1, name_size).x > 190.0:
+			name_size -= 1
+		var x := 552.0 + minf(210.0, f.get_string_size(e["name"], HORIZONTAL_ALIGNMENT_LEFT, -1, name_size).x + 2.0)
+		var size := 15
+		while size > 12 and f.get_string_size(said, HORIZONTAL_ALIGNMENT_LEFT, -1, size).x > 1044.0 - x:
+			size -= 1
+		bag._inv_label(c, Vector2(552, 561), e["name"], name_size, bag.IVORY, 210.0)
+		bag._inv_label(c, Vector2(x + 12.0, 561), said, size, bag.MUTED, 1044.0 - x, HORIZONTAL_ALIGNMENT_RIGHT)
 
 
 static func draw_held(bag, g, c, list: Array, mouse: Vector2) -> void:

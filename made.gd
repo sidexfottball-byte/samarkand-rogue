@@ -106,9 +106,9 @@ static func atk(g, w: String, n: int, code := "") -> int:
 
 
 # прочность вещи из сумки: ломается насовсем
-static func tough(g, w: String, n: int, code := "") -> int:
+static func tough(g, w: String, n: int) -> int:
 	var plain: int = g.FoeArms.dur(g, w)
-	var add := ceili(plain * (LIFE * n + (g.Svoe.sum(code, "tough") if code != "" else 0.0)))
+	var add := ceili(plain * LIFE * n)
 	var up := _next(g, w)
 	return plain + (add if up == "" or int(g.WEAPONS[up]["max"]) < 0 else clampi(add, 0, maxi(0, g.FoeArms.dur(g, up) - plain)))
 
@@ -148,5 +148,5 @@ static func words(g, id: String, n: int, suit: bool, code := "") -> String:
 	var kit: bool = g.KITS.has(id)
 	var w: String = g.KITS[id]["wid"] if kit else id
 	var add := atk(g, w, n, code) - atk(g, w, 0, code)
-	var life: int = more(g.Mettle.plain(w), n) - g.Mettle.plain(w) if kit else tough(g, w, n, code) - tough(g, w, 0, code)
+	var life: int = more(g.Mettle.plain(w), n) - g.Mettle.plain(w) if kit else tough(g, w, n) - g.FoeArms.dur(g, w)
 	return "%s: %sпрочность +%d" % [NAMES[n], "удар +%d, " % add if add > 0 else "", life] if add > 0 or life > 0 else NAMES[n]

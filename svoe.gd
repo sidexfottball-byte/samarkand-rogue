@@ -11,12 +11,12 @@ const METALS := ["copper", ""]
 const ZERO := "000000"
 const DIGITS := "0123456789abcdefghijklmnopqrstuvwxyz"
 const ROWS := ["blade", "grip", "end", "sign", "dye", "wrap"]
-# что меняет часть: reach, arc, cd — множители, atk — доля удара, stun — секунды, noise — множитель, tough — доля прочности. need — сверх рецепта, X — сам металл
+# что меняет часть: reach, arc, cd — множители, atk — доля удара, stun — секунды, noise — множитель. need — сверх рецепта, X — сам металл
 const PARTS := {
 	"blade": [
 		{},
 		{"reach": 1.10, "arc": 0.78, "tip": "достаёт дальше, но взмах уже"},
-		{"atk": 0.09, "cd": 1.10, "tough": 0.10, "need": {"X": 1}, "tip": "бьёт сильнее и крепче, но медленнее"},
+		{"atk": 0.06, "cd": 1.05, "need": {"X": 1}, "tip": "бьёт сильнее, но медленнее"},
 		{"arc": 1.18, "cd": 0.97, "atk": -0.09, "tip": "задевает шире, но слабее"}],
 	"grip": [
 		{"name": "Деревянная"},

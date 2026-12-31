@@ -917,9 +917,9 @@ func _draw_inventory(g, c) -> void:
 	var kind := "Оружие"
 	if "@" in String(weapon["spr"]):      # деревянное и каменное: слово сверху, вещь снизу
 		var cut := made.rfind(" ")
-		kind = made.left(cut)
+		kind = made.get_slice(" ", 0)
 		made = made.substr(cut + 1).capitalize()
-	_inv_label(c, Vector2(356,481),kind,11,MUTED,74.0)
+	_inv_label(c, Vector2(356,481),kind,11,MUTED)
 	_inv_label(c, Vector2(356,507),made,17,IVORY,62.0)
 	_inv_label(c, Vector2(213,554),g.hero_name,20,SAND,262,HORIZONTAL_ALIGNMENT_CENTER)
 	Runes.dots(self, g, c)

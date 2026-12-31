@@ -152,7 +152,7 @@ static func stats(g, look: String) -> Array:
 	var hit: int = g.Mettle.ATK.get(id, 10)
 	return [
 		["Удар", hit, hit + M.atk(g, id, 0, look), "%d", true],
-		["Прочность", M.tough(g, id, 0), M.tough(g, id, 0, look), "%d", true],
+		["Прочность", M.tough(g, id, 0), M.tough(g, id, 0), "%d", true],
 		["Ударов в минуту", 60.0 / maxf(0.05, was["cd"]), 60.0 / maxf(0.05, now["cd"]), "%d", true],
 		["Достаёт, шагов", was["range"] / 48.0, now["range"] / 48.0, "%.1f", true],
 		["Взмах, градусов", rad_to_deg(was["arc"]), rad_to_deg(now["arc"]), "%d", true],
