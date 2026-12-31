@@ -406,6 +406,8 @@ func update(g, dt: float) -> bool:
 		var was_paused := is_game_paused()
 		if open == "inv":
 			_close_inventory(g, lmb)
+		elif open == "craft" and Bench.Own.esc(g):
+			return true
 		elif open in ["map", "craft", "box", "tree"]:
 			open = ""
 			Coffer.shut(g)
@@ -516,6 +518,8 @@ func _box(g, dt: float, click: bool, freed: bool, lmb: bool, rclick: bool, tab: 
 # окно верстака: E, Tab и Esc закрывают, материал остаётся целым
 func _craft(g, dt: float, click: bool, freed: bool, lmb: bool, rclick: bool, tab: bool) -> bool:
 	var shut: bool = tab or g.inp.get("interact", false) and Bench.t > 0.15 or g.mode == "play" and g.hero.dead
+	if Bench.Own.typing and not (g.mode == "play" and g.hero.dead):
+		shut = false      # буквы имени окно не закрывают
 	if not shut:
 		var mouse: Vector2 = g.get_viewport().get_mouse_position()
 		shut = not Bench.frame(g, mouse, {"press": click, "release": freed, "hold": lmb, "right": rclick, "rhold": Input.is_mouse_button_pressed(MOUSE_BUTTON_RIGHT), "shift": Input.is_key_pressed(KEY_SHIFT)}, dt) and open == "craft"
@@ -917,10 +921,16 @@ func _draw_inventory(g, c) -> void:
 	var kind := "Оружие"
 	if "@" in String(weapon["spr"]):      # деревянное и каменное: слово сверху, вещь снизу
 		var cut := made.rfind(" ")
-		kind = made.get_slice(" ", 0)
-		made = made.substr(cut + 1).capitalize()
+		if g.Svoe.Card.called(g.Svoe.card(weapon.get("ref"))) != "":      # имя от игрока: сверху вид, снизу имя целиком
+			kind = g.Svoe.TYPES[g.Tiers.base(weapon["wid"])]
+		else:
+			kind = made.get_slice(" ", 0)
+			made = made.substr(cut + 1).capitalize()
 	_inv_label(c, Vector2(356,481),kind,11,MUTED)
-	_inv_label(c, Vector2(356,507),made,17,IVORY,62.0)
+	var fit := 17
+	while fit > 10 and ThemeDB.fallback_font.get_string_size(made, HORIZONTAL_ALIGNMENT_LEFT, -1, fit).x > 64.0:
+		fit -= 1
+	_inv_label(c, Vector2(356,507),made,fit if fit > 10 else 11,IVORY,66.0)
 	_inv_label(c, Vector2(213,554),g.hero_name,20,SAND,262,HORIZONTAL_ALIGNMENT_CENTER)
 	Runes.dots(self, g, c)
 	if runes_on:

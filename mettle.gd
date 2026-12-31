@@ -78,6 +78,11 @@ static func dull(g) -> bool:
 	return left(hand(g)) <= 0 if own(g) else g.Svoe.mine(g, g.hero.weapon) and int(g.hero.weapon["dur"]) <= 0
 
 
+# её рисунок и имя (svoe_card.gd)
+static func card(g) -> String:
+	return g.Svoe.card(g.hero.weapon) if look(g) != "" else ""
+
+
 # сборка того, что в руке: "" — обычная вещь
 static func look(g) -> String:
 	return g.Svoe.of(g.hero.weapon) if g._stolen_active() and g.Svoe.mine(g, g.hero.weapon) else ""
@@ -180,7 +185,7 @@ static func blunt(g) -> Array:
 static func offer(g, full: float) -> Dictionary:
 	var it = g.hero.weapon
 	if it != null and it.has("max") and int(it["dur"]) < int(it["max"]) and not g.runes.mine(g, it["id"]):
-		return {"t": "Наточить: %s, прочность %d из %d" % [g.Svoe.name_of(g, it["id"], it).to_lower(), int(it["dur"]), int(it["max"])], "price": maxi(5, int(ceil(full * (1.0 - float(it["dur"]) / float(it["max"]))))), "act": func(): it["dur"] = it["max"]}
+		return {"t": "Наточить: %s, прочность %d из %d" % [g.Svoe.low(g, it["id"], it), int(it["dur"]), int(it["max"])], "price": maxi(5, int(ceil(full * (1.0 - float(it["dur"]) / float(it["max"]))))), "act": func(): it["dur"] = it["max"]}
 	for w in blunt(g):
 		return {"t": "Наточить: %s, прочность %d из %d" % [String(g.WEAPONS[w]["name"]).to_lower(), left(w), life(w)], "price": maxi(5, int(ceil(full * (1.0 - float(left(w)) / float(life(w)))))), "act": func(): mend(w)}
 	return {}

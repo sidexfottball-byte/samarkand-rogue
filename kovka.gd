@@ -240,7 +240,8 @@ static func look(g) -> Array:
 	var w: Dictionary = g.smithy.work
 	var id: String = w["id"]
 	var own: String = w.get("look", "")      # своя сборка: у каждой свой вид
-	if not _metal.has(id + own):
+	var key: String = w.get("card", "")
+	if not _metal.has(id + own + key):
 		var im: Image
 		var wide := 40.0
 		var suit: bool = w.get("suit", false)
@@ -252,7 +253,7 @@ static func look(g) -> Array:
 			wide = 34.0
 		else:
 			var wid: String = g.KITS[id]["wid"] if g.KITS.has(id) else id
-			var pic: String = g.Tiers.spr(g, wid, {"id": wid, "src": "craft:0~" + own} if own != "" else null)
+			var pic: String = g.Tiers.spr(g, wid, {"id": wid, "src": g.Svoe.src(0, own, key)} if own != "" else null)
 			im = Pix.tex(pic).get_image()
 			wide = clampf(Pix.size_of(Pix.tex(pic)).x * 1.15, 26.0, 66.0)
 		im = im.duplicate()
@@ -265,8 +266,8 @@ static func look(g) -> Array:
 				var p := im.get_pixel(x, y)
 				var wood: bool = not suit and p.s > 0.42 and p.h < 0.2 and p.v < 0.62
 				hot.set_pixel(x, y, Color(1, 1, 1, p.a) if p.a > 0.3 and not wood else Color(0, 0, 0, 0))
-		_metal[id + own] = [ImageTexture.create_from_image(im), ImageTexture.create_from_image(hot), wide, suit]
-	return _metal[id + own]
+		_metal[id + own + key] = [ImageTexture.create_from_image(im), ImageTexture.create_from_image(hot), wide, suit]
+	return _metal[id + own + key]
 
 
 # вещь от точки at в сторону a: на наковальне растёт из бруска, в воде остывает
@@ -466,7 +467,7 @@ static func title(g) -> String:
 	if w.get("suit", false):
 		return g.CLOTHES[id]["name"]
 	if w.get("look", "") != "":
-		return g.Svoe.title(g, id, w["look"])
+		return g.Svoe.name_of(g, id, {"id": id, "src": g.Svoe.src(0, w["look"], w.get("card", ""))})
 	return g.KITS[id]["name"] if g.KITS.has(id) else (g.Tiers.IRON[id] if g.Tiers.IRON.has(id) else g.WEAPONS[id]["name"])
 
 
@@ -474,7 +475,7 @@ static func _words(g, c: CanvasItem, q: Dictionary) -> void:
 	var f := ThemeDB.fallback_font
 	var nm := title(g)
 	if q["end"] > 1.0:
-		Kit.goal(c, "Готово: %s" % nm.to_lower(), q["end"] - 1.0)
+		Kit.goal(c, "Готово: %s" % (nm if g.Svoe.Card.called(g.smithy.work.get("card", "")) != "" else nm.to_lower()), q["end"] - 1.0)
 		if not String(g.smithy.work["id"]).begins_with("tool_"):
 			var n: int = g.smithy.made(g)
 			g._ink(c, f, Vector2(240, 104), g.Mettle.Made.words(g, g.smithy.work["id"], n, g.smithy.work.get("suit", false), g.smithy.work.get("look", "")), HORIZONTAL_ALIGNMENT_CENTER, 800.0, 24, [Color("d8cfc0"), Color("a8e0a0"), Color("8fd0ff"), Color("ffd45a")][n])

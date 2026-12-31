@@ -317,7 +317,7 @@ func _start(g, who, kind: String, mode: int, reach: float, a: float, span: float
 	var n := _node(g, top)
 	var q: Array = LOOK.get(kind, LOOK["sabre"])
 	if is_same(who, g.hero) and mode in [0, 1, 3, 7] and not kind in ["wave", "boot", "fist", "gold", "shield"]:
-		q = g.Svoe.ink(q, g.Mettle.look(g))      # крашеный клинок машет своим цветом
+		q = g.Svoe.ink(q, g.Mettle.look(g), g.Mettle.card(g))      # крашеный клинок машет своим цветом
 	var more: Dictionary = q[7]
 	var m: ShaderMaterial = n.material
 	for k in 4:

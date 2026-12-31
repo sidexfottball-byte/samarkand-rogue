@@ -108,9 +108,126 @@ static func run(game) -> String:
 	var got: Dictionary = life.read(g.net.Letter.new(s.data_array))
 	_ok("брошенное копьё у друга такое же", got.get("mat", "") == "copper~123045", got)
 	g.Javelin.out = {}
+	_cards(h, got)
 	h.weapon = null
 	h.inv = []
 	return "svoe ok=%s bad=%s" % [City.bad.is_empty(), str(City.bad)]
+
+
+# ---------- рисунок и имя (svoe_card.gd, svoe_draw.gd)
+
+static func _cards(h, _got) -> void:
+	var V = g.Svoe
+	var C = V.Card
+	var M = g.Mettle.Made
+	var B = g.pause.Bench
+	var P = B.Own
+	var D = P.Draw
+	_ok("имя чистится", C.name_of("  Шер'  ғ\n[b]<x>%s Oʻtkir яяяяяяяяяяяяя") == "Шер‘ ғbxs O‘tkir" and C.name_of("\t\n") == "" and C.name_of("%d") == "d", C.name_of("  Шер'  ғ\n[b]<x>%s Oʻtkir яяяяяяяяяяяяя"))
+	# лист вмещает любую сборку, запись точная
+	for s: String in V.KIND:
+		for a in 4: for b in 4: for e in 4:
+			var im: Image = V.art(s, "copper~%d%d%d000" % [a, b, e])
+			_ok_quiet(im.get_width() <= C.BOX[s].x and im.get_height() == C.BOX[s].y, ["лист", s, a, b, e, im.get_size()])
+		D.open(s, V._bare(s, "iron~221218"), V._bare(s, "iron~221218"))
+		var q: Array = C.pack(D.im)
+		_ok_quiet(C.unpack(s, q[0], q[1]).get_data() == D.im.get_data() and C.why(s, D.im) == "", ["запись", s])
+	var noise := Image.create(83, 26, false, Image.FORMAT_RGBA8)
+	for y in range(1, 25): for x in range(1, 82): noise.set_pixel(x, y, Color(randf(), randf(), randf()))
+	var nq: Array = C.pack(noise)
+	_ok("пёстрый рисунок влезает", nq[0].length() <= 312 and nq[1].length() <= 2158 and C.good(C.book[C.keep("spear", "Ё", noise)], C.keep("spear", "Ё", noise)), [nq[0].length(), nq[1].length()])
+	# пустой и мимо руки
+	var none := Image.create(64, 30, false, Image.FORMAT_RGBA8)
+	var off := none.duplicate()
+	off.fill_rect(Rect2i(40, 2, 20, 8), Color.RED)
+	_ok("пустой и мимо руки не берём", C.why("sword", none) != "" and C.why("sword", off) != "")
+	# кривые карточки
+	var key: String = C.keep("sword", "Молния", _sheet("sword"))
+	var c: Dictionary = C.book[key]
+	_ok("целая карточка годится", C.good(c, key))
+	var evil := [{}, null, [1], {"n": 1, "k": "sword", "p": "", "d": ""}, c.merged({"d": "99999999999999999A"}, true), c.merged({"d": c["d"] + "A"}, true), c.merged({"d": c["d"].left(-3)}, true), c.merged({"p": "zzzzzz"}, true), c.merged({"p": c["p"].left(5)}, true),
+		c.merged({"k": "gun"}, true), c.merged({"k": "axe"}, true), c.merged({"n": "a\nb"}, true), c.merged({"n": "я".repeat(99)}, true), c.merged({"d": "x".repeat(9999)}, true), c.merged({"d": "1920."}, true)]
+	_ok("кривые не берём", not evil.any(func(e): return C.good(e, key) or e is Dictionary and e.has("d") and e["n"] is String and C.good(e, C.key_of(e))))
+	# холст: кисть, заливка, ластик, отмена
+	D.open("sword", V._bare("sword", "iron~000000"), V._bare("sword", "iron~000000"))
+	var at := func(x: int, y: int) -> Vector2: return D.sheet().position + (Vector2(x, y) + Vector2(0.5, 0.5)) * D.zoom()
+	var was: PackedByteArray = D.im.get_data()
+	D.tool = "pen"
+	D.wide = 1
+	D.ink = Color("c23a34")
+	D.frame(g, at.call(20, 4), {"press": true, "hold": true})
+	D.frame(g, at.call(30, 4), {"hold": true})
+	D.frame(g, at.call(30, 4), {"release": true})
+	_ok("кисть ведёт без дыр", range(20, 31).all(func(x): return D.im.get_pixel(x, 4).is_equal_approx(Color("c23a34"))))
+	D.frame(g, at.call(25, 4), {"right": true, "rhold": true})
+	D.frame(g, at.call(25, 4), {})
+	_ok("ПКМ стирает", D.im.get_pixel(25, 4).a == 0.0)
+	D.step(true)
+	D.step(true)
+	_ok("отмена вернула всё", D.im.get_data() == was and D.next.size() == 2)
+	D.step(false)
+	_ok("и вперёд", D.im.get_pixel(25, 4).a == 1.0)
+	D.frame(g, D.CLEAN.get_center(), {"press": true})
+	D.frame(g, D.TOOLS["fill"][0].get_center(), {"press": true})
+	D.frame(g, at.call(3, 3), {"press": true})
+	_ok("заливка не лезет на край", D.im.get_pixel(1, 1).a == 1.0 and D.im.get_pixel(0, 5).a == 0.0 and D.im.get_pixel(63, 29).a == 0.0)
+	# весь путь: назвать, нарисовать, сковать
+	B.open(g, "anvil", Vector2(640, 480))
+	B.look["anvil"] = "copper_sabre"
+	P.open(g)
+	P.title = ""
+	P.pic = null
+	P.frame(g, P.TITLE.get_center(), {"press": true})
+	for ch in "Oʻt қилич  %!1":
+		var e := InputEventKey.new()
+		e.unicode = ch.unicode_at(0)
+		e.pressed = true
+		P.key(g, e)
+	_ok("имя набирается", P.typing and P.title == "O‘t қилич 1", P.title)
+	P.frame(g, P.PAINT.get_center(), {"press": true})
+	_ok("холст открылся", D.on and not P.typing)
+	D.im.fill_rect(Rect2i(20, 10, 30, 4), Color("3458b8"))
+	P.frame(g, D.DONE.get_center(), {"press": true})
+	_ok("рисунок принят", not D.on and P.pic != null)
+	var r: Dictionary = P.order(g, P.code)
+	for m in ["copper", "wood", "stone"]: _give(m, int(r.get(m, 0)))
+	P.frame(g, P.FORGE.get_center(), {"press": true})
+	_ok("куёт под своим именем", g.smithy.work.get("card", "") != "" and g.smithy.Kovka.title(g) == "O‘t қилич 1", g.smithy.work)
+	g.smithy.done(g)
+	var it: Dictionary = h.inv[-1]
+	var pic: String = g.Tiers.spr(g, it["id"], it)
+	_ok("в сумке свой рисунок", pic.count("~") == 2 and V.name_of(g, it["id"], it) == "O‘t қилич 1" and it["src"].length() <= 40 and g.Pix.fine(pic).get_pixel(30, 11).is_equal_approx(Color("3458b8")), [pic, it])
+	_ok("удар от частей", M.atk(g, it["id"], 0, V.of(it)) == M.atk(g, it["id"], 0, P.code) and V.def(g, it["id"], V.of(it)) == V.def(g, "copper_sabre", P.code))
+	# сохранение: карточка едет с вещью, лишние не едут
+	var d := {"made": M.data(), "inv": [it]}
+	d["made"]["last"] = {}
+	var text := JSON.stringify(d)
+	C.book = {}
+	d = JSON.parse_string(text)
+	M.restore(d["made"], g, d)
+	_ok("сохранение помнит рисунок и имя", C.book.size() == 1 and g.Tiers.spr(g, it["id"], it) == pic and V.name_of(g, it["id"], it) == "O‘t қилич 1", C.book.keys())
+	d["made"]["cards"][C.book.keys()[0]]["d"] = "испорчено"
+	C.book = {}
+	M.restore(d["made"], g, d)
+	_ok("испорченный рисунок: вид из частей", C.book.is_empty() and g.Tiers.spr(g, it["id"], it).count("~") == 1 and V.name_of(g, it["id"], it).ends_with("медная сабля"), g.Tiers.spr(g, it["id"], it))
+	C.lost = {}
+	# перерисовать готовое
+	h.inv = [{"k": "weapon", "id": "axe", "dur": 5, "max": 60, "src": "craft:2~120304"}, {"k": "weapon", "id": "axe", "dur": 9, "max": 40, "src": "craft:1"}]
+	h.weapon = null
+	B.open(g, "anvil", Vector2(640, 480))
+	_ok("перерисовать можно только своё", P.candidates(g).size() == 1)
+	var hit: int = g.Mettle.power(g, "axe", h.inv[0])
+	B.frame(g, P.DOOR2.get_center(), {"press": true})
+	D.im.fill_rect(Rect2i(30, 20, 12, 8), Color("7fb23a"))
+	P.title = "Гром"
+	B.frame(g, D.DONE.get_center(), {"press": true})
+	_ok("перерисовал без выгоды", not P.on and V.name_of(g, "axe", h.inv[0]) == "Гром" and h.inv[0]["dur"] == 5 and h.inv[0]["max"] == 60 and M.of(h.inv[0]) == 2 and V.of(h.inv[0]) == "120304" and g.Mettle.power(g, "axe", h.inv[0]) == hit and "~" in g.Tiers.spr(g, "axe", h.inv[0]), h.inv[0])
+	B.close_up()
+
+
+static func _sheet(s: String) -> Image:
+	g.pause.Bench.Own.Draw.open(s, g.Svoe._bare(s, "iron~221218"), g.Svoe._bare(s, "iron~221218"))
+	return g.pause.Bench.Own.Draw.im
 
 
 static func _ok_quiet(good: bool, more) -> void:

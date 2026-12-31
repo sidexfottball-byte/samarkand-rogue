@@ -6,6 +6,7 @@ extends RefCounted
 # У каждой части есть цена: выиграл в одном, уступил в другом. Удар не выше следующего материала (made.gd).
 # Своё не ломается: стёрлось до нуля — затупилось и бьёт вполовину, пока не наточишь. Проверка: tools/svoe_test.gd
 const F := preload("res://fine.gd")
+const Card := preload("res://svoe_card.gd")      # рисунок и имя от самого игрока
 const KIND := {"dagger": "dagger", "sword": "sabre", "spear": "spear", "mace": "mace", "axe": "axe"}      # картинка -> вид
 const METALS := ["copper", ""]
 const ZERO := "000000"
@@ -44,6 +45,7 @@ const BLADES := {
 const CALL := {      # слово к имени вещи: «Широкая медная сабля»
 	"sabre": ["Кривая", "Прямая", "Широкая", "Волнистая"], "dagger": ["Прямой", "Узкий", "Широкий", "Волнистый"], "spear": ["Листовое", "Узкое", "Широкое", "Крылатое"],
 	"mace": ["Круглая", "Гранёная", "Пернатая", "Шипастая"], "axe": ["Лунный", "Узкий", "Широкий", "Двойной"]}
+const TYPES := {"sabre": "Сабля", "dagger": "Нож", "spear": "Копьё", "mace": "Булава", "axe": "Топор"}
 const PLAIN := {"sabre": "железная сабля", "dagger": "железный нож", "spear": "железное копьё", "mace": "железная булава", "axe": "железный топор"}
 const DYES := ["", "c23a34", "e0702c", "f0b830", "7fb23a", "2f8a4e", "2f9a92", "3aa0d8", "3458b8", "6a45a8", "b0468e", "f0e6d4", "8a5a34", "3a3440"]      # 0 — цвет самого металла или дерева
 const DYE_NAMES := ["Без краски", "Красный", "Рыжий", "Жёлтый", "Травяной", "Зелёный", "Бирюзовый", "Небесный", "Синий", "Лиловый", "Розовый", "Белый", "Бурый", "Чёрный"]
@@ -96,10 +98,23 @@ static func mine(g, it) -> bool:
 	return it is Dictionary and of(it) != "" and fits(g, String(it.get("id", "")))
 
 
-# чем красить картинку: "copper~120304". Для обычной вещи — просто материал, как раньше
-static func mat(g, id: String, code: String) -> String:
+# карточка вещи: рисунок и имя (svoe_card.gd). "" — без них
+static func card(it) -> String:
+	var key := String(it.get("src", "")).get_slice("~", 2) if of(it) != "" else ""
+	return key if Card.is_key(key) else ""
+
+
+static func src(fine: int, code: String, key := "") -> String:
+	return "craft:%d%s" % [fine, "" if code == "" else "~" + code + ("" if key == "" else "~" + key)]
+
+
+# чем красить картинку: "copper~120304", с рисунком "copper~120304~0a1b2c3d4e". Для обычной вещи — просто материал, как раньше
+static func mat(g, id: String, it) -> String:
 	var m: String = g.Tiers.mat(id)
-	return m if code == "" or not fits(g, id) else (m if m != "" else "iron") + "~" + code
+	if not mine(g, it):
+		return m
+	var key := card(it)
+	return (m if m != "" else "iron") + "~" + of(it) + ("~" + key if Card.painted(key, String(g.WEAPONS[id]["spr"]).get_slice("@", 0)) else "")
 
 
 # ---------- удар ----------
@@ -177,7 +192,15 @@ static func title(g, id: String, code: String) -> String:
 
 # имя любой вещи из сумки
 static func name_of(g, id: String, it) -> String:
-	return title(g, id, of(it)) if mine(g, it) else String(g.WEAPONS[id]["name"])
+	if not mine(g, it):
+		return String(g.WEAPONS[id]["name"])
+	var own := Card.called(card(it))
+	return own if own != "" else title(g, id, of(it))
+
+
+# то же посреди фразы: имя от игрока с большой буквы, обычное с маленькой
+static func low(g, id: String, it) -> String:
+	return name_of(g, id, it) if mine(g, it) and Card.called(card(it)) != "" else name_of(g, id, it).to_lower()
 
 
 # ---------- рисунок ----------
@@ -195,7 +218,13 @@ static func _dye(n: int, plain: Array) -> Array:
 
 
 # краски маха (smear.gd): тело и тень в цвет клинка, древко в цвет рукояти
-static func ink(q: Array, code: String) -> Array:
+static func ink(q: Array, code: String, key := "") -> Array:
+	if key != "" and Card.has(key) and Card.book[key]["d"] != "":
+		var tint := Card.tone(key)
+		q = q.duplicate()
+		q[1] = tint.to_html(false)
+		q[2] = tint.lerp(Color("1c1238"), 0.55).to_html(false)
+		return q
 	if code == "" or at(code, "dye") + at(code, "wrap") == 0:
 		return q
 	q = q.duplicate()
@@ -219,6 +248,8 @@ static func _bare(base: String, m: String) -> Image:
 	var code := clean(m.get_slice("~", 1))
 	if kind == "" or code == "":
 		return null
+	if Card.painted(m.get_slice("~", 2) if m.count("~") > 1 else "", base):      # нарисовал сам
+		return Card.image(m.get_slice("~", 2))
 	var metal := _ramp(RAMP["copper" if m.begins_with("copper") else ""])
 	var blade := _dye(at(code, "dye"), metal)
 	var wrap := _dye(at(code, "wrap"), _ramp(WOOD))
@@ -241,7 +272,10 @@ static func turned(c: CanvasItem, base: String, m: String, at: Vector2, ang: flo
 	var id := base + m
 	if not _raw.has(id):
 		_raw[id] = _bare(base, m)
-	var im: Image = _raw[id]
+	return turned_im(c, _raw[id], id, base, at, ang)
+
+
+static func turned_im(c: CanvasItem, im: Image, id: String, base: String, at: Vector2, ang: float) -> float:
 	if im == null:
 		return 20.0
 	var far := (im.get_width() - hold(base) - 4.0) * SIZE

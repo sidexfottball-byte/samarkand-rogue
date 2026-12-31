@@ -40,7 +40,7 @@ static func dear(g, id: String) -> float:
 static func spr(g, id: String, it = null) -> String:
 	var m := mat(id)
 	if g.Svoe.mine(g, it):      # собранное самим вором: свой вид (svoe.gd)
-		m = g.Svoe.mat(g, id, g.Svoe.of(it))
+		m = g.Svoe.mat(g, id, it)
 	return String(g.WEAPONS[id]["spr"]) + ("" if m == "" else "@" + m)
 
 
@@ -102,7 +102,7 @@ static func room(g, id: String) -> bool:
 
 
 # готово: отмычки в запас, оружие в сумку
-static func made(g, id: String, fine := 0, code := "") -> String:
+static func made(g, id: String, fine := 0, code := "", card := "") -> String:
 	if id.begins_with("tool_"):
 		return g.Copper.made(id)
 	match id:
@@ -114,6 +114,6 @@ static func made(g, id: String, fine := 0, code := "") -> String:
 			g.Yard.pick_wear = 0
 			return "Отмычки теперь %s" % g.Picks.NAMES[g.Yard.pick_lv]
 	var top: int = g.Mettle.Made.tough(g, id, fine)
-	var it := {"k": "weapon", "id": id, "dur": top, "max": top, "src": "craft:%d%s" % [fine, "~" + code if code != "" else ""]}
+	var it := {"k": "weapon", "id": id, "dur": top, "max": top, "src": g.Svoe.src(fine, code, card)}
 	g.hero.inv.append(it)
 	return "%s в сумке" % g.Svoe.name_of(g, id, it)

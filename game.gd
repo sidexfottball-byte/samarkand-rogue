@@ -1298,7 +1298,7 @@ func _apply_save(d: Dictionary) -> bool:
 	streets.restore(d.get("streets", {}))
 	houses.restore(d.get("houses", {}))
 	tutor.restore(d.get("tutor", {}))
-	Mettle.Made.restore(d.get("made"), self)
+	Mettle.Made.restore(d.get("made"), self, d)
 	smithy.restore(d.get("smith", {}))
 	Copper.restore(d.get("copper", {}))
 	Yard.Smelt.restore(d.get("smelt"))
@@ -7511,7 +7511,7 @@ func _draw_hero() -> void:
 
 
 func _arm_mat() -> String:
-	return (Svoe.mat(self, hero.weapon["id"], Svoe.of(hero.weapon)) if Svoe.mine(self, hero.weapon) else Tiers.mat(hero.weapon["id"])) if _stolen_active() else ""
+	return Svoe.mat(self, hero.weapon["id"], hero.weapon) if _stolen_active() else ""
 
 
 func _draw_hero_all() -> void:
@@ -10031,7 +10031,7 @@ func _cycle_weapon() -> void:
 		"w":
 			h.blade_on = ""
 			h.holster = false
-			_say("Взял %s." % Svoe.name_of(self, h.weapon["id"], h.weapon).to_lower(), 1.5)
+			_say("Взял %s." % Svoe.low(self, h.weapon["id"], h.weapon), 1.5)
 		"d":
 			h.blade_on = ""
 			h.holster = true
@@ -12189,6 +12189,8 @@ func _input(event: InputEvent) -> void:
 			_finish_movie(true)
 		return
 	if menu.input(event):
+		return
+	if pause.open == "craft" and event is InputEventKey and event.pressed and pause.Bench.Own.key(self, event):      # имя и отмена на холсте
 		return
 	if live and event is InputEventKey and event.pressed and not event.echo and event.keycode == KEY_F2:
 		Pix.Hero3D.toggle(Pix._texs, Pix._grips)

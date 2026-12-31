@@ -56,7 +56,7 @@ static func cast(g, w: String, dmg: int) -> void:
 		elif not g.runes.mine(g, item["id"]):
 			item["dur"] = maxi(1, int(item["dur"]) - 1)
 	var arms: Dictionary = h.runes.duplicate()
-	out = {"id": w, "mat": "" if own else (g.Svoe.mat(g, item["id"], g.Svoe.of(item)) if g.Svoe.mine(g, item) else g.Tiers.mat(item["id"])), "runes": arms, "own": own, "item": item, "pos": h.pos + dir * 16.0, "dir": dir, "left": FAR, "dmg": dmg, "hits": [], "stuck": "", "e": null, "t": 0.0, "prop": null, "lift": LIFT, "swing": true}
+	out = {"id": w, "mat": "" if own else g.Svoe.mat(g, item["id"], item), "runes": arms, "own": own, "item": item, "pos": h.pos + dir * 16.0, "dir": dir, "left": FAR, "dmg": dmg, "hits": [], "stuck": "", "e": null, "t": 0.0, "prop": null, "lift": LIFT, "swing": true}
 	h.feat = ""
 	h.weapon = FIST.duplicate()
 	h.holster = false

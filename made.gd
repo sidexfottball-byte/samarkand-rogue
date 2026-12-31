@@ -18,20 +18,27 @@ const ORDER := ["wood", "stone", "copper", ""]   # от слабого к сил
 static var arms := {}        # своё оружие -> ступень работы
 static var suits := {}       # броня -> ступень работы
 static var looks := {}       # вид оружия -> какую сборку выбирал в прошлый раз (svoe_page.gd)
+static var last := {}        # вид оружия -> последняя карточка: рисунок и имя (svoe_card.gd)
 static var marks := {}       # начатая заготовка -> [сумма точности, ударов]
 
 
 static func data() -> Dictionary:
-	return {"arms": arms, "suits": suits, "marks": marks, "looks": looks}
+	return {"arms": arms, "suits": suits, "marks": marks, "looks": looks, "last": last, "cards": load("res://svoe_card.gd").book}
 
 
-static func restore(d, g) -> void:
+static func restore(d, g, all := {}) -> void:
 	arms = {}
 	suits = {}
 	marks = {}
 	looks = {}
+	last = {}
 	if not d is Dictionary:
 		return
+	g.Svoe.Card.restore(d.get("cards"), all)
+	if d.get("last") is Dictionary:
+		for id in d["last"]:
+			if g.Svoe.BLADES.has(str(id)) and g.Svoe.Card.book.has(str(d["last"][id])):
+				last[str(id)] = str(d["last"][id])
 	for q in [["arms", arms, g.WEAPONS], ["suits", suits, g.CLOTHES]]:
 		if d.get(q[0]) is Dictionary:
 			for id in d[q[0]]:

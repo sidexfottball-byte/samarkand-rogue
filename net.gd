@@ -18,7 +18,7 @@ const BAD_MAX := 20
 const LOADING := 40.0          # друг предупредил, что собирает город: столько его ждём
 const QUIET := 8.0             # столько друг может молчать: дальше считаем, что его нет
 enum {OFF, HOST, GUEST}
-enum Msg {HELLO = 1, WELCOME, REFUSE, READY, POSE, PROP, THING, HOME, CELL, MEN, STRIKE, REACH, NOISE, SHOT, DEN, ASK, GIVE, RESCUE, ROOM, SPARK, YARD, LIFE, DEED, BOSS, ROPE, PAUSE, MOURN, UNDER}
+enum Msg {HELLO = 1, WELCOME, REFUSE, READY, POSE, PROP, THING, HOME, CELL, MEN, STRIKE, REACH, NOISE, SHOT, DEN, ASK, GIVE, RESCUE, ROOM, SPARK, YARD, LIFE, DEED, BOSS, ROPE, PAUSE, MOURN, UNDER, CARD}
 enum Why {NONE, VERSION, BUSY, CLOSED}
 enum Place {STREET, HOUSE, DEEP, LAIR, AWAY, JAIL}
 const DIFFS := ["pickpocket", "shadow", "base"]
@@ -63,6 +63,7 @@ var den = preload("res://net_den.gd").new(self)          # общее логов
 var yard = preload("res://net_yard.gd").new(self)        # дворы и лавки
 var show = preload("res://net_show.gd").new(self)        # движения друга и вещи в его руках
 var acts = preload("res://net_acts.gd").new(self)        # супер, выстрелы, пинок и боль друга
+var cards = preload("res://net_card.gd").new(self)       # рисунок и имя своего оружия у друга
 var life = preload("res://net_life.gd").new(self)        # люди в скандале, их слова, брошенное копьё, баня и мухи
 var boss = preload("res://net_boss.gd").new(self)        # зал босса на двоих
 var ropes = preload("res://net_ropes.gd").new(self)      # канаты между крышами
@@ -125,6 +126,14 @@ class Letter:
 			ok = false
 			return ""
 		return b.slice(at - n, at).get_string_from_utf8()
+
+	# длинная строка из простых знаков: рисунок оружия
+	func long(longest: int) -> String:
+		var n := u16()
+		if n > longest or not _has(n):
+			ok = false
+			return ""
+		return b.slice(at - n, at).get_string_from_ascii()
 
 	func done() -> bool:
 		return ok and at == b.size()
@@ -361,6 +370,7 @@ func tick(g, dt: float) -> void:
 		far.send(1, pose(g), 0)
 	_move_ghost(g, dt)
 	world.tick(g, dt)
+	cards.tick(g, dt)
 	deep.tick(g)
 	men.tick(g, dt)
 	den.tick(g, dt)
@@ -584,6 +594,8 @@ func _read(g, peer: ENetPacketPeer, data: PackedByteArray) -> void:
 				good = there and ropes.on_rope(g, l)
 			Msg.MOURN:
 				good = there and world.on_mourn(g, l)
+			Msg.CARD:
+				good = there and cards.on_card(g, l)
 			Msg.UNDER:
 				good = there and g.Under.heard(g, l)
 			Msg.PAUSE:
@@ -777,6 +789,7 @@ func pose(g) -> PackedByteArray:
 	p.s.put_u8(maxi(0, WORN.find("" if g.Bath.on or g.Robe.on != "" else String(g.worn["body"]))) | (g.Taken.KINDS.keys().find(g.dress.coat) if g.Taken.suit(g) != "" and not g.Bath.on and g.Robe.on == "" else maxi(0, g.Dress.SETS.keys().find("bath" if g.Bath.on else (g.Robe.on if g.Robe.on != "" else g.dress.on)))) << 4)      # одежда и наряд
 	p.s.put_u8(g.WEAPONS.keys().find(g.Mettle.hand(g)))
 	p.text(g.Mettle.look(g))      # своя сборка: друг видит её такой же
+	p.text(g.Mettle.card(g))      # рисунок и имя: только отпечаток (net_card.gd)
 	p.s.put_float(clampf(h.atk_t, 0.0, 5.0))
 	p.s.put_float(clampf(h.atk_dur, 0.05, 5.0))
 	p.s.put_u8(maxi(0, DODGES.find(h.dodge)))
@@ -823,6 +836,7 @@ func _on_pose(g, l: Letter) -> bool:
 	coat &= 15
 	var arm := l.u8()
 	var made: String = g.Svoe.clean(l.text(6))
+	var card: String = l.text(10)
 	var atk := [l.num(0.0, 5.0), l.num(0.05, 5.0)]
 	var dodge := l.u8()
 	var roll := [l.num(0.0, 5.0), l.num(0.05, 5.0)]
@@ -878,7 +892,7 @@ func _on_pose(g, l: Letter) -> bool:
 	h.hurt_t = 0.1 if bits & Bit.HURT else 0.0
 	# своё оружие на поясе не видно, чужое торчит за спиной
 	var wid: String = g.WEAPONS.keys()[arm]
-	h.weapon = {"id": wid, "dur": 1, "max": 1, "src": "craft:0~" + made if made != "" else ""}
+	h.weapon = {"id": wid, "dur": 1, "max": 1, "src": g.Svoe.src(0, made, card) if made != "" else ""}
 	ghost_at["kit"] = "sling"
 	if bits & Bit.OWN:
 		for k in g.KITS:

@@ -83,7 +83,7 @@ static func open(g, what: String, spot: Vector2) -> bool:
 
 
 static func close_up() -> void:
-	Own.on = false
+	Own.shut()
 	clear()
 	_drop()
 	dragging = false
@@ -590,6 +590,9 @@ static func frame(g, mouse: Vector2, ev: Dictionary, dt := 0.0) -> bool:
 	if kind == "anvil" and ev.get("press", false) and Own.DOOR.has_point(mouse) and not Own.recipe(g).is_empty():
 		Own.open(g)
 		return true
+	if kind == "anvil" and ev.get("press", false) and Own.DOOR2.has_point(mouse) and not Own.candidates(g).is_empty():
+		Own.again(g, 0)
+		return true
 	var cell := cell_at(mouse)
 	var list := recipes(g)
 	if wheel != 0:
@@ -741,7 +744,7 @@ static func draw(bag, g, c) -> void:
 	bag._inv_bevel(c, BOX.grow(6), 16, Color(0.01, 0.02, 0.02, 0.62), Color(0, 0, 0, 0))
 	bag._inv_bevel(c, BOX, 15, bag.PANEL, bag.COPPER)
 	bag._inv_bevel(c, BOX.grow(-6), 12, Color.TRANSPARENT, Color("253e43"))
-	var head: String = "СВОЁ ОРУЖИЕ" if Own.on else TITLES[kind]
+	var head: String = ("РИСУНОК" if Own.Draw.on else "СВОЁ ОРУЖИЕ") if Own.on else TITLES[kind]
 	c.draw_string(bag.TitleArt.MOSAIC, Vector2(116, 108), head, HORIZONTAL_ALIGNMENT_LEFT, -1, 38, bag.IVORY)
 	c.draw_string(bag.TitleArt.TILE_INLAY, Vector2(116, 108), head, HORIZONTAL_ALIGNMENT_LEFT, -1, 38, Color("41948c"))
 	bag._inv_label(c, Vector2(1040, 92), "Esc  закрыть", 15, bag.MUTED, 126.0, HORIZONTAL_ALIGNMENT_RIGHT)
@@ -777,6 +780,8 @@ static func draw(bag, g, c) -> void:
 	_draw_page(bag, g, c, want)
 	if kind == "anvil" and not Own.recipe(g).is_empty():
 		Own.door(bag, g, c, mouse)
+	if kind == "anvil" and not Own.candidates(g).is_empty():
+		Own.door2(bag, c, mouse)
 	# запасы
 	var goods := stock(g)
 	bag._inv_label(c, STOCK + Vector2(2, -14), "Запасы", 18, bag.IVORY)

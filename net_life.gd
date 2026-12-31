@@ -54,7 +54,7 @@ func write(_g, s: StreamPeerBuffer) -> void:
 		s.put_u8(0)
 		return
 	s.put_u8(1 | (2 if o["swing"] else 0) | (4 if o["id"] == "my_spear" else 0) | STUCK.find(o["stuck"]) << 3 | maxi(0, MAT.find(String(o.get("mat", "")).get_slice("~", 0))) << 5)
-	var look: PackedByteArray = (String(o["mat"]).get_slice("~", 1) if "~" in o.get("mat", "") else "").to_ascii_buffer()      # своя сборка (svoe.gd)
+	var look: PackedByteArray = String(o.get("mat", "")).substr(String(o.get("mat", "")).get_slice("~", 0).length() + 1).to_ascii_buffer()      # своя сборка и рисунок: "120304~0a1b2c3d4e" (svoe.gd)
 	s.put_u8(look.size())
 	s.put_data(look)
 	s.put_float(o["pos"].x)
@@ -69,11 +69,12 @@ func read(l) -> Dictionary:
 	var b: int = l.u8()
 	if b & 1 == 0:
 		return {"on": false} if b == 0 and l.ok else {}
-	var q := {"on": true, "swing": b & 2 != 0, "id": "my_spear" if b & 4 else "spear", "stuck": STUCK[b >> 3 & 3], "mat": MAT[b >> 5 & 3], "look": l.text(6),
+	var q := {"on": true, "swing": b & 2 != 0, "id": "my_spear" if b & 4 else "spear", "stuck": STUCK[b >> 3 & 3], "mat": MAT[b >> 5 & 3], "look": l.text(17),
 		"pos": Vector2(l.num(-60000.0, 60000.0), l.num(-60000.0, 60000.0)), "dir": Vector2.from_angle(l.half(-3.2, 3.2)), "t": l.half(0.0, 9.1), "lift": float(l.u8())}
-	q["look"] = Svoe.clean(q["look"])
+	var key: String = String(q["look"]).get_slice("~", 1) if "~" in q["look"] else ""
+	q["look"] = Svoe.clean(String(q["look"]).get_slice("~", 0))
 	if q["look"] != "":
-		q["mat"] = (q["mat"] if q["mat"] != "" else "iron") + "~" + q["look"]
+		q["mat"] = (q["mat"] if q["mat"] != "" else "iron") + "~" + q["look"] + ("~" + key if Svoe.Card.is_key(key) and Svoe.Card.painted(key, "spear") else "")
 	return q if l.ok and b < 128 else {}
 
 
