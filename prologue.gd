@@ -1,7 +1,7 @@
 extends CanvasLayer
 
 const FILMS := {
-	"prologue": {"duration":67.0, "parts":6, "sha":"deeea731bfcd47c3d27c339bc4f79ccf9d2890ca32b9fd22acd79f8003fcb08b"},
+	"prologue": {"duration":67.0, "parts":17, "sha":"097bfdc86facc2418ee070a1242cc3a02107ce8631cdc3fba713a93dcfa2b599"},
 }
 var story_id: String
 var duration: float
@@ -12,6 +12,8 @@ var age := 0.0
 var paused_audio: Array[AudioStreamPlayer] = []
 var last_position := 0.0
 var stalled := 0.0
+var win: Window
+var was_scale := 0
 
 # VideoStreamTheora читает непрерывный файл. Части .res входят и в экспорт Godot.
 func prepare() -> bool:
@@ -33,6 +35,9 @@ func prepare() -> bool:
 	output.close()
 	var dir := DirAccess.open("user://")
 	if FileAccess.get_sha256(tmp) == digest and dir.rename(tmp, movie_path) == OK:
+		for old in dir.get_files():      # прошлая сборка ролика больше не нужна
+			if old.begins_with(story_id + "-") and old.ends_with(".ogv") and "user://" + old != movie_path:
+				dir.remove(old)
 		return true
 	dir.remove(tmp)
 	return false
@@ -53,10 +58,17 @@ func start(game, id: String) -> bool:
 	player.bus = "Music"
 	player.stream = stream
 	player.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
+	player.material = _crisp()
 	add_child(player)
 	player.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	win = game.get_window()      # «Чёткость» выключена: игра рисуется в 1280x720 и тянется. Ролику это ни к чему, он и так готовая картинка
+	if win != null:
+		was_scale = win.content_scale_mode
+		win.content_scale_mode = Window.CONTENT_SCALE_MODE_CANVAS_ITEMS
 	player.play()
-	if not player.is_playing(): return false
+	if not player.is_playing():
+		if win != null: win.content_scale_mode = was_scale as Window.ContentScaleMode
+		return false
 	for node in game.get_children():
 		if node is AudioStreamPlayer and node.playing and not node.stream_paused:
 			node.stream_paused = true
@@ -69,6 +81,22 @@ func start(game, id: String) -> bool:
 	hint.position -= Vector2(26, 16)
 	return true
 
+# на экране больше 1920 точка ролика остаётся точкой: сглажен только шов между соседними. Один к одному картинка не меняется
+func _crisp() -> ShaderMaterial:
+	var m := ShaderMaterial.new()
+	m.shader = Shader.new()
+	m.shader.code = """shader_type canvas_item;
+void fragment() {
+	vec2 size = 1.0 / TEXTURE_PIXEL_SIZE;
+	vec2 at = UV * size;
+	vec2 wide = max(fwidth(at), vec2(0.0001));
+	vec2 seam = floor(at + 0.5);
+	vec2 near = seam + clamp((at - seam) / wide, -0.5, 0.5);
+	vec2 k = step(wide, vec2(0.999));
+	COLOR = vec4(texture(TEXTURE, mix(at, near, k) / size).rgb, 1.0);
+}"""
+	return m
+
 func tick(dt: float) -> bool:
 	age += dt
 	hint.modulate.a = 0.85 * (1.0 - smoothstep(2.5, 3.2, age))
@@ -79,6 +107,7 @@ func tick(dt: float) -> bool:
 
 func close():
 	player.stop()
+	if win != null: win.content_scale_mode = was_scale as Window.ContentScaleMode
 	for node in paused_audio:
 		if is_instance_valid(node): node.stream_paused = false
 	hide()
