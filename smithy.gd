@@ -1,5 +1,5 @@
 extends RefCounted
-# Кузница на своём участке: железо с дела и переплавленное чужое оружие — в свой клинок.
+# Кузница на своём участке: железо из руды — в свой клинок.
 # Ковка руками: кольцо искр сжимается к заготовке, бей молотом, когда оно ляжет на светлый круг.
 const Pix := preload("res://pix.gd")
 const Yard := preload("res://yard.gd")
@@ -111,31 +111,6 @@ static func own(g) -> Array:
 	return out
 
 
-# чужое оружие в сумке или в руке, которое можно переплавить; с рунами и закалённое не трогаем
-func scrap(g) -> int:
-	for i in g.hero.inv.size():
-		if g.hero.inv[i].get("k", "") == "weapon" and not g.runes.mine(g, g.hero.inv[i]["id"]):
-			return i
-	return -2 if g.hero.weapon != null and not g.runes.mine(g, g.hero.weapon["id"]) else -1
-
-
-func melt(g, which := -9) -> bool:
-	var i := scrap(g) if which == -9 else which
-	if i == -1:
-		return false
-	var it: Dictionary = g.hero.weapon if i == -2 else g.hero.inv[i]
-	if i == -2:
-		g.hero.weapon = null
-	else:
-		g.hero.inv.remove_at(i)
-	if g.mode == "play" and it.get("old", false):
-		g._unstock(it)         # принесено из дома: дома его тоже больше нет
-	iron += 2 if Yard.Burrow.Grow.plus("plant") > 1 else 1
-	g._sfx("scrape", null, 0.0)
-	g._save()
-	return true
-
-
 func anvil(g, spot: Vector2) -> Dictionary:
 	return {"kind": "anvil", "pos": spot, "r": 62.0, "solid": Rect2(spot + Vector2(-28, -18), Vector2(56, 20)), "id": "", "verb": "ковать", "info": "оружие, закалка и броня",
 		"act": func(): return Bench.open(g, "anvil", spot)}
@@ -151,7 +126,7 @@ func patch(g, id: String) -> bool:
 	if id == "":
 		return false
 	if Yard.have(g, "iron") < 1 and Yard.Burrow.Grow.plus("plant") < 1:
-		g._lair_say("Нужно железо: переплавь чужое оружие.")
+		g._lair_say("Нужно железо: выплавь из руды или купи у кузнеца.")
 		return false
 	if Yard.Burrow.Grow.plus("plant") < 1:
 		Yard.spend(g, {"iron": 1})
@@ -202,8 +177,13 @@ func update(g, dt: float) -> void:
 	work["ring"] -= dt * (62.0 + 14.0 * int(work["hit"]))
 	var struck: bool = g.inp["interact"] or g.inp.get("left_click", false)
 	if struck:
+		if not work["temper"] and not work["armor"]:
+			var off := absf(float(work["ring"]) - RING)
+			g.Mettle.Made.strike(work["id"], g.Mettle.Made.exact(off, 2.0, slack()) if off < slack() else 0.0)
 		strike(g, absf(float(work["ring"]) - RING) < slack())
 	elif work["ring"] < RING - slack() - 6.0:
+		if not work["temper"] and not work["armor"]:
+			g.Mettle.Made.strike(work["id"], 0.0)
 		strike(g, false)
 
 
@@ -220,6 +200,7 @@ func strike(g, good: bool) -> void:
 		# заготовка треснула: пропал один кусок материала
 		var lost: String = ["copper", "iron", "stone", "wood"].filter(func(q): return int(work.get(q, 0)) > 0 or q == "wood")[0]
 		Yard.spend(g, {lost: mini(1, Yard.have(g, lost))})
+		g.Mettle.Made.marks.erase(work["id"])
 		g.den.pop("Треснуло!", at + Vector2(0, -120))
 		work = {}
 		g._save()
@@ -236,6 +217,8 @@ func done(g) -> void:
 		var own: bool = work.get("make", false)
 		var plates: bool = work.get("armor", false)
 		var suit: bool = work.get("suit", false)
+		var fine := made(g)      # какой вышла работа (made.gd)
+		var praise: String = g.Mettle.Made.words(g, id, fine, suit) if fine > 0 else ""
 		if int(work.get("stars", 0)) > 0:
 			g.Talents.pay(int(work["stars"]))
 		work = {}
@@ -248,6 +231,7 @@ func done(g) -> void:
 			return
 		if again:
 			temper[id] = int(temper.get(id, 0)) + 1
+			g.Mettle.Made.adopt(g, id)
 			g._sfx("quench", null, 0.0)
 			g.den.pop("Закалил: ступень %d, слот под руну открыт" % int(temper[id]), at + Vector2(0, -120))
 			g._save()
@@ -255,6 +239,7 @@ func done(g) -> void:
 		if suit:
 			g.clothes_own.append(id)
 			g.Suits.dents.erase(id)
+			_keep(g.Mettle.Made.suits, id, fine)
 			g._sfx("good", null, 0.0)
 			g.den.pop("Сковал: %s!" % String(g.CLOTHES[id]["name"]).to_lower(), at + Vector2(0, -120))
 			if g.worn["body"] == "":      # плечи свободны: сразу надел
@@ -265,15 +250,37 @@ func done(g) -> void:
 			return
 		if own:
 			g._sfx("good", null, 0.0)
-			g.den.pop(g.Tiers.made(g, id), at + Vector2(0, -120))
+			g.den.pop(g.Tiers.made(g, id, fine), at + Vector2(0, -120))
+			g.FirstArm.made(g, id)
+			if praise != "":
+				g._lair_say(praise + ".")
 			g._save()
 			return
 		g.kits_own.append(id)
 		g.Mettle.mend(g.KITS[id]["wid"])
+		_keep(g.Mettle.Made.arms, g.KITS[id]["wid"], fine)
 		g.kit = id
 		g._sfx("good", null, 0.0)
 		g.den.pop("Сковал: %s!" % String(g.KITS[id]["name"]).to_lower(), at + Vector2(0, -120))
+		if praise != "":
+			g._lair_say(praise + ".")
 		g._save()
+
+
+# ступень работы: бросок один, ковка показывает его, пока вор любуется вещью (kovka.gd)
+func made(g) -> int:
+	if work["temper"] or work.get("armor", false) or String(work["id"]).begins_with("tool_") or String(work["id"]).begins_with("picks"):
+		return 0
+	if not work.has("fine"):
+		work["fine"] = g.Mettle.Made.roll(work["id"])
+	return work["fine"]
+
+
+static func _keep(d: Dictionary, id: String, n: int) -> void:
+	if n > 0:
+		d[id] = n
+	else:
+		d.erase(id)
 
 
 # ---------- рисование ----------

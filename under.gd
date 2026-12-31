@@ -142,7 +142,7 @@ const ROOMS := {
 		"######################",
 		"######################"],
 }
-const LOOT := [["coins", 5, 11], ["coins", 6, 12], ["iron", 1, 1], ["copper", 1, 1]]
+const LOOT := [["coins", 5, 11], ["coins", 6, 12], ["coal", 1, 1], ["coal", 1, 1]]      # металла под городом нет (31.12): уголь горну тоже нужен
 
 static var open := {}              # кусок -> рельсы работают
 static var chest := {}             # лаз -> большой сундук открыт
@@ -183,6 +183,8 @@ static func restore(d, got: Dictionary) -> void:
 				continue
 			var left := []
 			for q in t.get("left", []) if t.get("left") is Array else []:
+				if q is Array and q.size() == 3 and q[1] in ["iron", "copper"]:
+					q = [q[0], "coal", 1]      # старое сохранение: слитки лежали здесь
 				if q is Array and q.size() == 3 and q[1] is String and LOOT.any(func(l): return l[0] == q[1]):
 					left.append([int(q[0]), q[1], clampi(int(q[2]), 1, 12)])
 			trove[str(k)] = {"day": int(t.get("day", 0)), "left": left}
@@ -705,14 +707,14 @@ static func _penny(g, u: Vector2, n: int) -> void:
 	for q in trove.get(key, {}).get("left", []):
 		if int(q[0]) % maxi(1, _many(key)) != n:
 			continue
-		var word: String = {"coins": "монеты", "iron": "железо", "copper": "медь"}[q[1]]
+		var word: String = {"coins": "монеты", "coal": "уголь"}[q[1]]
 		var p: Dictionary = g.Places._use(g, "under_bit", u.x, u.y, [], "Взять: " + word, func(gm, r): _take(gm, q, r))
 		p["draw"] = func(cv, r):
 			Pix.shadow(cv, r["pos"] + Vector2(0, 2), 15.0, 0.4)
 			if q[1] == "coins":
 				Pix.spr(cv, "coinpile", r["pos"] + Vector2(0, 4), 3)
 			else:
-				Pix.spr(cv, "ingots", r["pos"] + Vector2(0, 6), 3, 0, false, Color.WHITE if q[1] == "iron" else Color(1.35, 0.78, 0.5))
+				g.Tricks.lumps(cv, r["pos"])
 		p["glow"] = func(): return [p["pos"] + Vector2(0, -8), 80.0, 0.5 + 0.1 * sin(g.time * 3.0), Color(1.0, 0.86, 0.5)] if not p.get("gone", false) else []
 		return
 
@@ -728,10 +730,9 @@ static func _take(g, q: Array, p: Dictionary) -> void:
 		"coins":
 			g.hero.coins += int(q[2])
 			g._fx_coins(g.hero.pos)
-		"iron": g.smithy.bag += 1
-		"copper": g.Pouch.give(g, "mat:copper", {}, true)
+		"coal": g.Pouch.give(g, "mat:coal", {}, true)
 	g._sfx("coins" if q[1] == "coins" else "brick", null, -2.0)
-	g._float("+%d" % int(q[2]) if q[1] == "coins" else ("+1 железо" if q[1] == "iron" else "+1 медь"), p["pos"] + Vector2(-24, -60), Color("ffe08a"))
+	g._float("+%d" % int(q[2]) if q[1] == "coins" else "+1 уголь", p["pos"] + Vector2(-24, -60), Color("ffe08a"))
 	g._save()
 
 

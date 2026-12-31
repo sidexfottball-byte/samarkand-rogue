@@ -211,7 +211,7 @@ static func smith(g, line := "") -> Dictionary:
 			it = {"t": "Закалить даром: %s" % nm.to_lower(), "sub": "за расписки", "act": func(): return _temper(g, w, 0, 0)}
 			iron = 0
 		if _steel(g) < iron:
-			it["off"] = "Железа мало: нужно %d, у тебя %d. %s" % [iron, _steel(g), "Расплавь в горне руду или чужое оружие, или купи здесь." if g.Kuznya.sells(g) else "Расплавь в горне руду или чужое оружие."]
+			it["off"] = "Железа мало: нужно %d, у тебя %d. %s" % [iron, _steel(g), "Расплавь в горне руду или купи здесь." if g.Kuznya.sells(g) else "Расплавь в горне руду из подземелья."]
 		opts.append(it)
 	if g.Tale.on(g) and not g.Kuznya.done(g):
 		opts.append({"t": "Ковать крюк с верёвкой", "sub": "помощь вместо платы", "act": func():
@@ -224,7 +224,7 @@ static func smith(g, line := "") -> Dictionary:
 	var torn: String = g.Suits.torn(g)
 	if torn != "":
 		var cost: int = g.Suits.mend_price(g, torn)
-		opts.append({"t": "Починить: %s, прочность %d из %d" % [String(g.CLOTHES[torn]["name"]).to_lower(), g.Suits.left(torn), g.Suits.LIFE[torn]], "sub": str(cost), "act": func(): return _mend(g, cost, func(): g.Suits.mend(g, torn))})
+		opts.append({"t": "Починить: %s, прочность %d из %d" % [String(g.CLOTHES[torn]["name"]).to_lower(), g.Suits.left(torn), g.Suits.top(torn)], "sub": str(cost), "act": func(): return _mend(g, cost, func(): g.Suits.mend(g, torn))})
 	var edge: Dictionary = g.Mettle.offer(g, 40.0)
 	if not edge.is_empty():
 		opts.append({"t": edge["t"], "sub": str(edge["price"]), "act": func(): return _mend(g, edge["price"], edge["act"])})
@@ -266,6 +266,7 @@ static func _temper(g, w: String, price: int, iron: int) -> Dictionary:
 	Stead.paid(g, price, func():
 		_spend_iron(g, iron)
 		g.smithy.temper[w] = int(g.smithy.temper.get(w, 0)) + 1
+		g.Mettle.Made.adopt(g, w)
 		g.bank -= price)
 	g._sfx("quench", null, 0.0)
 	g._sfx("anvil", null, -2.0)

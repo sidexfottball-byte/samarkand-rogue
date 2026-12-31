@@ -260,6 +260,7 @@ func hud(g, c) -> void:
 	c.draw_string(f, Vector2(42, 48), g.net.den.jail_title(g) if g.net.den.on(g) else "Зиндан: %s" % g._days(int(g.jail["days"])), HORIZONTAL_ALIGNMENT_LEFT, -1, 20, Color("ff8a70"))
 	g._draw_sun_icon(c, Vector2(54, 66))
 	c.draw_string(f, Vector2(76, 72), "день %d, %s" % [g.day_n, g._clock_text()], HORIZONTAL_ALIGNMENT_LEFT, 150.0, 14, Color(1, 1, 1, 0.75))
+	g.draw_vitals(c, Vector2(44, 104))
 	# что вообще можно сделать, чтобы выйти
 	var way := "Отпереть дверь: ключ у тебя" if key else ("День: дать монет надзирателю у решётки или ждать ночи у окошка" if g._clock_is_day() \
 		else "Ночь: стащить ключ у спящего надзирателя или копать пол в углу")

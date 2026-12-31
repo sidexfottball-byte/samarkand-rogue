@@ -18,6 +18,7 @@ const ATK := {
 # сколько попаданий держит своё. Чего здесь нет, то втрое крепче чужого такого же
 const LIFE := {"dagger": 90, "sling": 95, "kit_sabre": 110, "halberd": 130, "scatter": 60, "crossbow": 75, "warhammer": 150, "sickle": 85, "matchlock": 50, "shamshir": 120,
 	"my_pchak": 125, "my_axe": 140, "my_mace": 160, "my_spear": 115, "bulat": 200, "blade_pchak": 180, "blade_sabre": 210, "blade_star": 240, "blade_zinda": 180}
+const Made := preload("res://made.gd")      # качество своей ковки
 const DULL := 0.2            # отсюда предупреждаем
 
 static var spare := 0        # поправка к цифре над врагом: на сколько десятых удар был больше или меньше снятого
@@ -37,6 +38,10 @@ static func restore(d) -> void:
 
 
 static func life(wid: String) -> int:
+	return Made.more(plain(wid), int(Made.arms.get(wid, 0)))
+
+
+static func plain(wid: String) -> int:
 	return int(LIFE.get(wid, maxi(20, int(load("res://game.gd").WEAPONS[wid]["max"]) * 3)))
 
 
@@ -82,7 +87,7 @@ static func hit(g, e, dmg: int) -> int:
 		return dmg
 	if dull(g):
 		return maxi(1, (dmg + 1) / 2)
-	var part_ := int(ATK.get(hand(g), 10)) % 10
+	var part_ := int(ATK.get(hand(g), 10)) % 10 + Made.atk(g, hand(g), Made.held(g, hand(g)))
 	var more := chip(e, part_)
 	spare = part_ - more * 10
 	return dmg + more
@@ -106,6 +111,7 @@ static func wear(g) -> void:
 	var w := hand(g)
 	if w == "fist" or not ATK.has(w) or g.lvl == null or g.lvl.key == "school" or left(w) <= 0:
 		return
+	Made.adopt(g, w)
 	worn[w] = int(worn.get(w, 0)) + 1
 	var nm: String = g.WEAPONS[w]["name"]
 	if left(w) == 0:
@@ -123,19 +129,23 @@ static func mend(id: String) -> void:
 # ---------- слова ----------
 
 # с закалкой: каждая ступень даёт ещё целую жизнь
-static func power(g, w: String) -> int:
+static func power(g, w: String, it = null) -> int:
 	var n := int(g.smithy.temper.get(w, 0)) if not g.KITS.has(w) or String(g.KITS[w]["wid"]) == w or g._stolen_active() else 0
 	for id in g.KITS:
 		if String(g.KITS[id]["wid"]) == w:
 			n = maxi(n, int(g.smithy.temper.get(id, 0)))
-	return int(ATK.get(w, 10)) + 10 * n
+	return int(ATK.get(w, 10)) + 10 * n + Made.atk(g, w, maxi(Made.of(it), int(Made.arms.get(w, 0)) if not it is Dictionary or g.runes.mine(g, w) else 0))
 
 
 # «удар 22 · прочность 88 из 110». it — чужая вещь со своей прочностью
 static func about(g, w: String, it = null) -> String:
 	if it is Dictionary and not g.runes.mine(g, w):
-		return "удар %d · прочность %d из %d" % [power(g, w), int(it["dur"]), int(it.get("max", it["dur"]))]
-	return "удар %d · %s" % [power(g, w), "затупилось, наточи" if left(w) <= 0 else "прочность %d из %d" % [left(w), life(w)]]
+		return "удар %d · прочность %d из %d%s" % [power(g, w, it), int(it["dur"]), int(it.get("max", it["dur"])), _made(Made.of(it))]
+	return "удар %d · %s%s" % [power(g, w, it), "затупилось, наточи" if left(w) <= 0 else "прочность %d из %d" % [left(w), life(w)], _made(maxi(Made.of(it), int(Made.arms.get(w, 0))))]
+
+
+static func _made(n: int) -> String:
+	return " · " + String(Made.NAMES[n]).to_lower() if n > 0 else ""
 
 
 # для книги рецептов и стойки: каким выйдет

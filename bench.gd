@@ -8,7 +8,7 @@ const B := preload("res://blocks.gd")
 const Art := preload("res://bench_art.gd")
 const Estate := preload("res://estate.gd")
 const Pix := preload("res://pix.gd")
-const Smelt := preload("res://smelt.gd")        # горн: руда, уголь, чужое оружие
+const Smelt := preload("res://smelt.gd")        # горн: руда и уголь
 const Joiner := preload("res://joiner.gd")      # верстак: что мастерят руками
 # чертежи: i железо, w дерево, s камень, * сама вещь. Лежать могут в любом месте сетки и в обе стороны
 const PLANS := {
@@ -153,10 +153,6 @@ static func recipes(g) -> Array:
 			out = out.filter(func(r): return not r["key"].begins_with("+")) + out.filter(func(r): return r["key"].begins_with("+"))      # сперва новое, потом закалка
 		"horn":
 			out.append_array(Smelt.recipes(g))
-			for q in junk(g):
-				var plan := GAP.duplicate()
-				plan[4] = q["key"]
-				out.append({"key": q["key"], "name": "Железо", "plan": plan, "n": 1, "tip": "Расплавить: %s" % String(q["name"]).to_lower(), "melt": q["i"], "loose": true})
 			for q in edges(g):
 				var plan := GAP.duplicate()
 				plan[4] = q[0]
@@ -260,7 +256,7 @@ static func where(g, id: String) -> String:
 	if Joiner.where(id) != "":
 		return Joiner.where(id)
 	if id == "iron":
-		return "Железо: расплавь в горне руду из подземелья или чужое оружие"
+		return "Железо: расплавь в горне руду из подземелья или купи у кузнеца"
 	if Smelt.Ore.where(id) != "":
 		return Smelt.Ore.where(id)
 	if Estate.FROM.has(id):
@@ -314,17 +310,12 @@ static func made(g) -> Dictionary:
 	return {}
 
 
-# горн: сколько руды и топлива положили, столько слитков и выйдет. Чужое оружие плавят хоть всё разом
+# горн: сколько руды и топлива положили, столько слитков и выйдет
 static func _smelted(g) -> Dictionary:
 	var ids := []
 	for id in grid:
 		if id != "" and not id in ids:
 			ids.append(id)
-	if ids.all(func(id): return id.begins_with("j:")):
-		for r in recipes(g):
-			if r["key"] == ids[0]:
-				return r.merged({"n": ids.size(), "melts": ids.map(func(id): return int(id.substr(2)))}, true)
-		return {}
 	var what := ""
 	var fire := ""
 	for id in ids:
@@ -347,7 +338,7 @@ static func _smelted(g) -> Dictionary:
 
 # на сколько вещей хватит того, что в сетке
 static func sets(r: Dictionary) -> int:
-	if r.is_empty() or r.has("smelt") or r.has("melts") or r.has("fix") or kind == "anvil":
+	if r.is_empty() or r.has("smelt") or r.has("fix") or kind == "anvil":
 		return 1
 	var n := 999
 	for i in 9:
@@ -397,10 +388,6 @@ static func take(g, all := false) -> bool:
 		g._save()
 		say(word if done == 1 else "%s: сделал %d" % [r["name"], done * int(r["n"])])
 		return true
-	if r.has("melts"):
-		clear()
-		Smelt.gun(g, r["melts"], at)
-		return _to_work(g)
 	if r.has("smelt"):
 		look[kind] = r["key"]
 		if not Smelt.start(g, r["smelt"], at, r["n"], r["fire"]):
@@ -485,7 +472,7 @@ static func fill(g, r: Dictionary, k: int) -> int:
 		grid[plan.find(fire)] = fire
 		num[plan.find(fire)] = Smelt.Ore.fuel(fire, k)
 		return k
-	if r.has("fix") or r.has("melt") or kind == "anvil":
+	if r.has("fix") or kind == "anvil":
 		k = mini(k, 1)
 	for id in ids:
 		k = mini(k, left(g, id) / plan.count(id))
@@ -730,8 +717,6 @@ static func _result(g, c: CanvasItem, r: Dictionary, mid: Vector2, big: bool) ->
 		Pix.spr_center(c, r["spr"], mid, 4 if big else 2)
 	elif r.has("icon"):
 		Art.icon(c, r["icon"], mid, 3 if big else 1)
-	elif r.has("melt"):
-		Art.icon(c, "iron", mid, 4 if big else 1)
 	elif r.has("fix") and ":" in String(r["fix"]):
 		icon(g, c, r["fix"], mid, 3 if big else 1)
 	elif r.has("fix"):
@@ -821,7 +806,7 @@ static func _draw_book(bag, g, c, list: Array, mouse: Vector2) -> void:
 	bag._inv_bevel(c, BOOK, 6, bag.INSET, bag.STROKE)
 	bag._inv_label(c, BOOK.position + Vector2(14, 26), "Книга рецептов", 19, bag.SAND)
 	if list.is_empty():
-		var none := "Плавить и чинить нечего. Принеси чужое оружие, порванную броню или затупленный клинок." if kind == "horn" else "Всё сковано, закалено и укреплено."
+		var none := "Плавить и чинить нечего. Принеси руду, порванную броню или затупленный клинок." if kind == "horn" else "Всё сковано, закалено и укреплено."
 		c.draw_multiline_string(ThemeDB.fallback_font, BOOK.position + Vector2(14, 66), none, HORIZONTAL_ALIGNMENT_LEFT, BOOK.size.x - 28, 17, 4, bag.MUTED)
 		return
 	for i in mini(ROWS, list.size() - top):
@@ -899,7 +884,7 @@ static func hint(g) -> String:
 	var ready := made(g)
 	if not ready.is_empty():
 		var no := why(g, ready)
-		return no if no != "" else "Готово: возьми %s справа." % ("слиток и плавь" if ready.has("melt") or ready.has("smelt") else "вещь" if kind in ["anvil", "horn", "bench"] else "блюдо")
+		return no if no != "" else "Готово: возьми %s справа." % ("слиток и плавь" if ready.has("smelt") else "вещь" if kind in ["anvil", "horn", "bench"] else "блюдо")
 	for r in recipes(g):
 		if r["key"] == look.get(kind, ""):
 			if r.get("off", "") != "":

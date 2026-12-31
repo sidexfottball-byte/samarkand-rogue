@@ -601,7 +601,7 @@ static func about(g, e: Dictionary) -> String:
 		"cloth":
 			var s := String(g.CLOTHES[e["id"]].get("short", ""))
 			if g.Suits.KINDS.has(e["id"]):
-				s = "порвалась, почини" if g.Suits.broken(e["id"]) else "%s · прочность %d из %d" % [s, g.Suits.left(e["id"]), g.Suits.LIFE[e["id"]]]
+				s = "порвалась, почини" if g.Suits.broken(e["id"]) else "%s · прочность %d из %d" % [s, g.Suits.left(e["id"]), g.Suits.top(e["id"])] + g.Mettle._made(int(g.Mettle.Made.suits.get(e["id"], 0)))
 			return s
 		"loot":
 			if g.GOODS[e["good"]].has("suit"):

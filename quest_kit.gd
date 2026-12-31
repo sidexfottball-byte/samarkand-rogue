@@ -2,6 +2,7 @@ extends RefCounted
 # Общее для заданий внутри сценок (weight.gd, belt.gd, shard.gd): как ходит вор, что видно из-за угла, свет взгляда, цель и подсказка
 # area — где можно ходить, walls — что загораживает взгляд, hard — круги [x, y, радиус в точках]; всё в плитках места, off — его угол
 const TS := 48.0
+static var edge := 0.0      # докуда слева сверху полоски вора (vitals.gd): цель на них не заходит
 
 
 static func put(m: Dictionary, p: Vector2, face: float, anim: String, fps: float) -> void:
@@ -159,7 +160,14 @@ static func arrow(c: CanvasItem, p: Vector2, t: float) -> void:      # стре�
 static func goal(c: CanvasItem, text: String, t: float, mid := 640.0) -> void:
 	var f := ThemeDB.fallback_font
 	var wide := f.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, 24).x + 70.0
-	var box := Rect2(mid - wide / 2.0, 18.0 - 70.0 * (1.0 - smoothstep(0.0, 0.5, t)), wide, 46)
+	var x := mid - wide / 2.0
+	var low := 0.0
+	if mid < 400.0 and edge > 0.0:      # цель нарочно слева: встаёт под полосками
+		x = maxf(20.0, x)
+		low = 110.0
+	else:
+		x = maxf(x, edge)
+	var box := Rect2(x, 18.0 + low - (70.0 + low) * (1.0 - smoothstep(0.0, 0.5, t)), wide, 46)
 	c.draw_rect(box.grow(3), Color("2a1118"))
 	c.draw_rect(box, Color("1f7672"))
 	c.draw_rect(box.grow(-4), Color("e6b84e"), false, 1.5)

@@ -1,6 +1,6 @@
 extends RefCounted
 # Плавка руками. Горн: меха раздувают жар (E или щелчок), руда краснеет, желтеет и оседает расплавом, пока стрелка в светлой полосе.
-# Потом тигель наклоняется сам: струя, искры и слитки в форме. Тем же горном плавят чужое оружие и пережигают дерево в уголь.
+# Потом тигель наклоняется сам: струя, искры и слитки в форме. Тем же горном пережигают дерево в уголь.
 # Лоток: качаешь, муть уходит, остаётся чистая руда. Материал уходит только с готовым: отошёл или перегрел — ничего не пропало.
 const Ore := preload("res://ore.gd")
 const StArt := preload("res://stead_art.gd")
@@ -15,7 +15,7 @@ const SHOWN := 6             # столько слитков в форме ви�
 const WASH := 3.6
 const FROM := {"pure": "чистой руды", "grit": "дроблёной", "ore": "сырой руды"}
 
-static var job := {}         # {how: melt|gun|char|wash, what, n, fuel, metal, heat, k, puff, pour, at, side}
+static var job := {}         # {how: melt|char|wash, what, n, fuel, metal, heat, k, puff, pour, at, side}
 
 
 static func on() -> bool:
@@ -76,12 +76,6 @@ static func start(g, what: String, at: Vector2, n := -1, f := "") -> bool:
 	if n <= 0:
 		return false
 	_begin(g, {"how": "char" if what == "wood" else "melt", "what": what, "n": n, "fuel": "wood" if what == "wood" else f, "metal": Ore.METAL.get(what, "coal")}, at)
-	return true
-
-
-# чужое оружие, хоть всё разом: топить нечем не надо, горн и так горит
-static func gun(g, which: Array, at: Vector2) -> bool:
-	_begin(g, {"how": "gun", "what": "", "which": which, "n": which.size(), "fuel": "", "metal": "iron"}, at)
 	return true
 
 
@@ -151,16 +145,6 @@ static func _done(g) -> void:
 	job = {}
 	var at: Vector2 = d["at"] + Vector2(0, -130)
 	match d["how"]:
-		"gun":
-			var was: int = g.smithy.iron
-			var all: Array = d["which"].duplicate()
-			all.sort()
-			all.reverse()          # с конца: номера остальных не сдвинутся
-			for i in all:
-				g.smithy.melt(g, i)
-			if g.smithy.iron > was:
-				g.den.pop("+%d железо" % (g.smithy.iron - was), at)
-			return
 		"char":
 			var w: int = mini(d["n"], have(g, "wood"))
 			g.Yard.spend(g, {"wood": w})
@@ -170,6 +154,8 @@ static func _done(g) -> void:
 			var n: int = mini(d["n"], have(g, d["what"]) / int(Ore.NEED[d["what"]]))
 			g.Yard.spend(g, {d["what"]: n * int(Ore.NEED[d["what"]])})
 			g.Yard.spend(g, {d["fuel"]: mini(have(g, d["fuel"]), Ore.fuel(d["fuel"], n))})
+			if n > 1 and g.Yard.Burrow.Grow.plus("plant") > 1:      # большой цех: слиток сверху
+				n += 1
 			_gain(g, d["metal"], n)
 			g.den.pop("+%d %s" % [n, g.Yard.B.RES[d["metal"]]], at)
 			told["melt"] = true
@@ -345,15 +331,11 @@ static func _draw_melt(c: CanvasItem, at: Vector2, t: float) -> void:
 	c.draw_colored_polygon(PackedVector2Array([Vector2(-13, -12), Vector2(13, -12), Vector2(9, 6), Vector2(-9, 6)]), Color("8a5a44").lerp(col, 0.25))
 	c.draw_rect(Rect2(-13, -12, 26, 3), Color("c08a68").lerp(col, 0.3))
 	if pour < 0.0:
-		if job["how"] == "gun":      # клинок торчит и оседает
-			c.draw_rect(Rect2(-3, -40 + 26 * k, 6, 28 - 24 * k), Color("241a2b"))
-			c.draw_rect(Rect2(-2, -39 + 26 * k, 4, 26 - 24 * k), glow(float(job["heat"]) * 0.9).lerp(Color("aab6c6"), 0.35 * (1.0 - float(job["heat"]))))
-		else:
-			for i in mini(6, int(job["n"]) + 1):
-				var r := 5.0 * (1.0 - k * 0.8)
-				var p := Vector2(-9 + (i % 3) * 9, -14 - (i / 3) * 6 * (1.0 - k) + 5.0 * k)
-				c.draw_circle(p, r + 1.0, Color("241a2b"))
-				c.draw_circle(p, r, glow(float(job["heat"]) * 0.85).lerp(Color("7a5a50"), 0.25 * (1.0 - k)))
+		for i in mini(6, int(job["n"]) + 1):
+			var r := 5.0 * (1.0 - k * 0.8)
+			var p := Vector2(-9 + (i % 3) * 9, -14 - (i / 3) * 6 * (1.0 - k) + 5.0 * k)
+			c.draw_circle(p, r + 1.0, Color("241a2b"))
+			c.draw_circle(p, r, glow(float(job["heat"]) * 0.85).lerp(Color("7a5a50"), 0.25 * (1.0 - k)))
 		if k > 0.02:
 			c.draw_rect(Rect2(-12, -11 + 4.0 * (1.0 - k), 24, 3 + 3.0 * k), col)
 			for i in 2:      # пузыри

@@ -136,12 +136,12 @@ static func run(g) -> String:
 	for k in S.HITS:
 		S.strike(g, true)
 	ok.call("ступень есть", int(S.temper.get("my_axe", 0)) == 1 and S.iron == 25)
-	# ---- горн: чужое оружие
-	g.hero.inv = [{"k": "food", "id": "non"}, {"k": "weapon", "id": "mace", "dur": 5}, {"k": "weapon", "id": "scatter", "dur": 5}]
+	# ---- горн: чужое оружие не плавят
+	g.hero.inv = [{"k": "weapon", "id": "mace", "dur": 5}]
 	B.open(g, "horn", Vector2(400, 300))
-	ok.call("плавит то, что положили", B.lay(g, "j:2") and B.take(g) and g.pause.open == "" and Y.Smelt.finish(g) and S.iron == 26 and g.hero.inv.size() == 2 and g.hero.inv[1]["id"] == "mace", g.hero.inv)
-	B.open(g, "horn", Vector2(400, 300))
-	ok.call("в горне осталась булава", B.recipes(g).filter(func(r): return r.has("melt")).size() == 1)
+	ok.call("булаву в железо не превратить", not B.recipes(g).any(func(r): return r["key"] == "j:0"))
+	B.close_up()
+	g.pause.open = ""
 	# ---- казан: как ни положи; сумка полна — не варит
 	g.hero.inv = []
 	B.open(g, "kazan", Vector2(400, 300))

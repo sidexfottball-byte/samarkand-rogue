@@ -138,6 +138,31 @@ static func row(c: CanvasItem, y: float, name_: String, k: float, col: Color, a 
 	rail(c, Rect2(98, y - 3, 84, 7), k, col, a)
 
 
+# задание внутри сценки (stage.gd): игрок сам ведёт вора, значит полоски те же, что на улице
+static func quest(g, c: CanvasItem, light: float) -> void:
+	shades(c)
+	medal(g, c)
+	g.draw_vitals(c, FIRST)
+	coat(g, c)
+	Pix.spr_center(c, "coin", COINS, 2)
+	var f := ThemeDB.fallback_font
+	var sum := str(g._means())
+	g._ink(c, f, COINS + Vector2(14, 6), sum, HORIZONTAL_ALIGNMENT_LEFT, 72.0, 17, Color("f4d03f"))
+	var end := pocket(g, c, f, COINS.x + 14.0 + f.get_string_size(sum, HORIZONTAL_ALIGNMENT_LEFT, -1, 17).x)
+	g.Dishes.draw(g, c, Vector2(maxf(116.0, end + 24.0), 98))
+	var clock: String = g._clock_text()
+	g._ink(c, f, Vector2(0, 34), clock, HORIZONTAL_ALIGNMENT_RIGHT, 1250.0, 15, Color("ffe08a"))
+	c.draw_set_transform(Vector2(1234.0 - f.get_string_size(clock, HORIZONTAL_ALIGNMENT_LEFT, -1, 15).x, 29), 0.0, Vector2(0.62, 0.62))
+	g._draw_sun_icon(c, Vector2.ZERO)
+	c.draw_set_transform(Vector2.ZERO)
+	senses(g, c, light, g.noise_vis)
+
+
+# где кончаются сердца: цель задания не заходит на них
+static func edge(g) -> float:
+	return FIRST.x + g.hero.max_hp * STEP + (40.0 if g.Needs.skin else 12.0)
+
+
 # внизу слева: свет всегда, шум, пока слышно
 static func senses(g, c: CanvasItem, light: float, noise: float) -> void:
 	Frame.icon(c, Frame.LAMP, Vector2(26, ROW["light"] - 8))

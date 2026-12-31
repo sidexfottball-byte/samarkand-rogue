@@ -123,7 +123,7 @@ static func run(game) -> String:
 	var iron: int = g.Yard.have(g, "iron")
 	var metal: Array = g.Masters._metal(g)["opts"]
 	metal[0]["act"].call()
-	City._say("железо куплено", g.Yard.have(g, "iron") == iron + 2 and g.hero.coins == 74, [g.Yard.have(g, "iron"), g.hero.coins])
+	City._say("железо куплено", g.Yard.have(g, "iron") == iron + 2 and g.hero.coins == 10, [g.Yard.have(g, "iron"), g.hero.coins])
 	# старое сохранение с крюком из ущелья: ковать нечего, металл продаётся
 	g.story["scenes"] = ["bazaar"]
 	City._say("с крюком из старого сохранения не зовут", K.done(g) and not K.waiting(g) and K.sells(g), "")

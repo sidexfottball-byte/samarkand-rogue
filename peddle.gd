@@ -91,6 +91,7 @@ static func sold(g, x: Dictionary) -> void:
 		g.runes.bag[r] = int(g.runes.bag.get(r, 0)) + 1
 	g.runes.arms.erase(id)
 	g.smithy.temper.erase(id)
+	g.Mettle.Made.arms.erase(g.KITS[id]["wid"])
 
 
 static func ware(g, it: Dictionary) -> Dictionary:

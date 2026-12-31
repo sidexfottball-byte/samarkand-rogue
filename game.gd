@@ -361,7 +361,7 @@ static var GOODS := {
 	"pearl": {"name": "Жемчуг", "kind": "valuable", "value": 46, "spr": "pearl", "price": 58, "item": true},
 	"chertej": {"name": "Чертёж булата", "kind": "valuable", "value": 140, "spr": "chertej", "price": 175, "item": true},
 	# редкий товар: только у спасённых торговцев (night.gd)
-	"r_iron": {"name": "Связка железа, 3 шт.", "kind": "rare", "spr": "ingots", "price": 45, "item": true},
+	"r_iron": {"name": "Связка железа, 3 шт.", "kind": "rare", "spr": "ingots", "price": 135, "item": true},
 	"r_plan": {"name": "Секрет булата", "kind": "rare", "spr": "chertej", "price": 140, "item": true},
 	"r_script": {"name": "Ключ к вязи", "kind": "rare", "spr": "mini", "price": 95, "item": true},
 	"r_tumar": {"name": "Тумар: +1 сердце", "kind": "rare", "spr": "star_ruby", "price": 60, "item": true},
@@ -440,6 +440,7 @@ const Town := preload("res://town.gd")
 const Caravan := preload("res://caravan.gd")
 const Koksaray := preload("res://koksaray.gd")
 const Tricks := preload("res://tricks.gd")
+const FirstArm := preload("res://first_arm.gd")   # первый меч: сабля из дерева или праща
 const Ropes := preload("res://ropes.gd")     # канаты между крышами
 const Father := preload("res://father.gd")   # конец первой главы
 const Tents := preload("res://tents.gd")     # навесы лавок пружинят
@@ -1036,6 +1037,7 @@ func _ready() -> void:
 		Korvon.restore(null)
 		Fishing.restore(null)
 		Bosses.restore(null)
+		Mettle.Made.restore(null, self)
 		Suits.restore(null)
 		pause.Carry.restore(null)
 		Pouch.restore(self, null)
@@ -1293,6 +1295,7 @@ func _apply_save(d: Dictionary) -> bool:
 	streets.restore(d.get("streets", {}))
 	houses.restore(d.get("houses", {}))
 	tutor.restore(d.get("tutor", {}))
+	Mettle.Made.restore(d.get("made"), self)
 	smithy.restore(d.get("smith", {}))
 	Copper.restore(d.get("copper", {}))
 	Yard.Smelt.restore(d.get("smelt"))
@@ -1501,7 +1504,7 @@ func _save() -> void:
 		return
 	if mode == "lair":
 		_remember_stock_hand()
-	var data := JSON.stringify({"roofs": Rooftops.data(), "copper": Copper.data(), "loot_bag": stock_bag, "pouch": Pouch.data(self), "smelt": Yard.Smelt.data(), "pranks": Hush.Prank.data(), "mourn": Mourn.data(), "sneaks": Sneaks.data(), "siab": Siab.data(), "doves": Doves.data(), "spent": Spent.data(self), "skills": Skills.data(), "orchard": Orchard.data(), "garden_seed": Garden.data(), "herd": Herd.data(), "korvon": Korvon.data(), "fishing": Fishing.data(), "streets": streets.data(), "houses": houses.data(), "tutor": tutor.data(), "bank": bank, "moved": true, "walls": wall_known, "own_purse": own_purse, "guests": guests, "runs": runs, "up": up, "day": daytime, "blades": blades_own, "scripts": scripts, "hunger": hunger, "clock": clock, "day_n": day_n, "furn": furn_stock, "rested": rested, "clothes": clothes_own, "worn": worn, "stash": stash, "heat": heat, "bounty": bounty.data(), "dress": dress.data(), "weak": Weak.data(), "mate": Mate.data(), "yard": Yard.data(), "works": Works.data(), "guild": Guild.data(), "vaults": Vaults.data(), "bosses": Bosses.data(), "suits": Suits.data(), "carry": pause.Carry.data(), "needs": Needs.data(), "year": [Seasons.shift, Seasons.YEAR], "frost": Frost.data(), "cellar": Cellar.data(), "dishes": Dishes.data(), "wash": Wash.data(), "bath": Bath.data(), "seized": seized, "museum": museum.data(), "hot_stock": hot_stock, "jail": jail, "pantry": pantry, "garden_day": garden_day, "pen": _pen_with_walkers(), "dest": dest, "first_out": first_out, "seen": places_seen, "name": hero_name, "story": _story_kept(), "diff": difficulty, "kit": kit, "kits": kits_own, "inv": stock_inv, "inventory_hand": stock_hand, "larder": larder, "sling_start": true, "inspect": _inspect_data(), "smith": smithy.data(), "mettle": Mettle.data(), "runes": runes.data(), "strangers": Strangers.data(), "fest": Fest.data(), "dwellers": Dwellers.data(), "guide": Guide.data(), "way": Way.data(), "ropes": Ropes.data(self), "goals": Goals.data(), "kin": Goals.Kin.data(), "supply": Supply.data(), "power": Power.data(), "road": Road.data(), "talents": Talents.data(), "night": night.data()})
+	var data := JSON.stringify({"roofs": Rooftops.data(), "copper": Copper.data(), "loot_bag": stock_bag, "pouch": Pouch.data(self), "smelt": Yard.Smelt.data(), "pranks": Hush.Prank.data(), "mourn": Mourn.data(), "sneaks": Sneaks.data(), "siab": Siab.data(), "doves": Doves.data(), "spent": Spent.data(self), "skills": Skills.data(), "orchard": Orchard.data(), "garden_seed": Garden.data(), "herd": Herd.data(), "korvon": Korvon.data(), "fishing": Fishing.data(), "streets": streets.data(), "houses": houses.data(), "tutor": tutor.data(), "bank": bank, "moved": true, "walls": wall_known, "own_purse": own_purse, "guests": guests, "runs": runs, "up": up, "day": daytime, "blades": blades_own, "scripts": scripts, "hunger": hunger, "clock": clock, "day_n": day_n, "furn": furn_stock, "rested": rested, "clothes": clothes_own, "worn": worn, "stash": stash, "heat": heat, "bounty": bounty.data(), "dress": dress.data(), "weak": Weak.data(), "mate": Mate.data(), "yard": Yard.data(), "works": Works.data(), "guild": Guild.data(), "vaults": Vaults.data(), "bosses": Bosses.data(), "suits": Suits.data(), "carry": pause.Carry.data(), "needs": Needs.data(), "year": [Seasons.shift, Seasons.YEAR], "frost": Frost.data(), "cellar": Cellar.data(), "dishes": Dishes.data(), "wash": Wash.data(), "bath": Bath.data(), "seized": seized, "museum": museum.data(), "hot_stock": hot_stock, "jail": jail, "pantry": pantry, "garden_day": garden_day, "pen": _pen_with_walkers(), "dest": dest, "first_out": first_out, "seen": places_seen, "name": hero_name, "story": _story_kept(), "diff": difficulty, "kit": kit, "kits": kits_own, "inv": stock_inv, "inventory_hand": stock_hand, "larder": larder, "sling_start": true, "inspect": _inspect_data(), "smith": smithy.data(), "mettle": Mettle.data(), "made": Mettle.Made.data(), "runes": runes.data(), "strangers": Strangers.data(), "fest": Fest.data(), "dwellers": Dwellers.data(), "guide": Guide.data(), "way": Way.data(), "ropes": Ropes.data(self), "goals": Goals.data(), "kin": Goals.Kin.data(), "supply": Supply.data(), "power": Power.data(), "road": Road.data(), "talents": Talents.data(), "night": night.data()})
 	# пишем рядом и подменяем: свет погас посреди записи — старое сохранение цело
 	var f := FileAccess.open(save_path + ".new", FileAccess.WRITE)
 	if f == null:
@@ -5498,7 +5501,7 @@ func _give_weapon(wid: String, dur: int, src: String = "") -> bool:
 		_say("Сумка полна. Освободи место для оружия.", 2.5)
 		return false
 	var d2 := maxi(int(round(float(dur) * _edge_k())), 3)
-	hero.weapon = {"id": wid, "dur": d2, "max": maxi(int(round(float(WEAPONS[wid]["max"]) * _edge_k())), d2), "src": src}
+	hero.weapon = {"id": wid, "dur": d2, "max": maxi(int(round(float(Mettle.Made.tough(self, wid, Mettle.Made.of({"src": src})) if src.begins_with("craft:") else WEAPONS[wid]["max"]) * _edge_k())), d2), "src": src}
 	hero.holster = false
 	hero.blade_on = ""
 	_say("+ %s" % WEAPONS[wid]["name"], 2.0)
@@ -8502,6 +8505,7 @@ func _update_lair(dt: float, key_enter: bool) -> void:
 		_update_inspect(dt)
 		return
 	Talk.update(self, dt)
+	FirstArm.tick(self, dt)
 	den.update(self, dt)
 
 

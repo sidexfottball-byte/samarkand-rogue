@@ -100,7 +100,7 @@ static func room(g, id: String) -> bool:
 
 
 # готово: отмычки в запас, оружие в сумку
-static func made(g, id: String) -> String:
+static func made(g, id: String, fine := 0) -> String:
 	if id.begins_with("tool_"):
 		return g.Copper.made(id)
 	match id:
@@ -111,6 +111,6 @@ static func made(g, id: String) -> String:
 			g.Yard.pick_lv = mini(g.Picks.TOP, g.Yard.pick_lv + 1)
 			g.Yard.pick_wear = 0
 			return "Отмычки теперь %s" % g.Picks.NAMES[g.Yard.pick_lv]
-	var top: int = g.FoeArms.dur(g, id)
-	g.hero.inv.append({"k": "weapon", "id": id, "dur": top, "max": top, "src": "craft"})
+	var top: int = g.Mettle.Made.tough(g, id, fine)
+	g.hero.inv.append({"k": "weapon", "id": id, "dur": top, "max": top, "src": "craft:%d" % fine})
 	return "%s в сумке" % String(g.WEAPONS[id]["name"])

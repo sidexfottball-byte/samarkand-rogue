@@ -34,7 +34,7 @@ static func _slots(R) -> void:
 	_ok("wears", int(g.hero.weapon["dur"]) == 4)
 	_ok("stolen_in", R.insert(g, "ot") == "" and R.lv(g, "ot") == 1 and R.insert(g, "muz") != "")
 	for k in 9: g._use_weapon()
-	_ok("stolen_mine", g.hero.weapon != null and int(g.hero.weapon["dur"]) == 4 and g.smithy.scrap(g) == -1 and "axe" in g.smithy.own(g))
+	_ok("stolen_mine", g.hero.weapon != null and int(g.hero.weapon["dur"]) == 4 and "axe" in g.smithy.own(g))
 	R._loose(g)
 	_ok("kept_in", R.inside("axe") == ["ot"])
 	g.hero.weapon = null

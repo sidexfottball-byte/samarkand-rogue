@@ -84,13 +84,6 @@ static func run(g) -> String:
 	Y.res["coal"] = 0
 	B.open(g, "horn", at)
 	ok.call("сорок углей", B.lay(g, "coal", 999) and int(B.made(g).get("n", 0)) == 40 and B.take(g) and S.finish(g) and Y.res["coal"] == 40 and Y.res["wood"] == 0, Y.res)
-	# ---- чужое оружие разом
-	g.hero.inv = [{"k": "weapon", "id": "sabre", "dur": 5, "max": 9}, {"k": "food", "id": "non"}, {"k": "weapon", "id": "mace", "dur": 5, "max": 9}]
-	var was: int = g.smithy.iron
-	B.open(g, "horn", at)
-	B.grid[0] = "j:0"
-	B.grid[1] = "j:2"
-	ok.call("два клинка разом", B.take(g) and S.finish(g) and g.smithy.iron == was + 2 and g.hero.inv.size() == 1 and g.hero.inv[0]["k"] == "food", g.hero.inv)
 	# ---- верстак: кирпич пачкой, потом по одному
 	g.hero.inv = []
 	for m in ["wood", "clay", "stone", "brick"]:
