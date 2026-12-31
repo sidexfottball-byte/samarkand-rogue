@@ -220,6 +220,7 @@ static func _craft() -> void:
 				if m == "jun":
 					for i in 20: g.pantry.append({"id": "jun", "day": g.day_n})
 				elif m == "iron": g.smithy.iron += 50
+				elif m == "oil": g.larder["oil"] = 20
 				else: g.Yard.res[m] += 100
 				was[m] = J.have(g, m)
 		var stock: int = g.Yard.stock(g, r["block"]) if r.has("block") else 0
