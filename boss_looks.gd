@@ -196,6 +196,13 @@ static func draw(g, F: Dictionary, e) -> bool:
 	c.draw_circle(Vector2.ZERO, lerpf(30.0, 44.0, side) * small, Color(0, 0, 0, 0.22))
 	c.draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 	var mod := Color(1.9, 1.5, 1.5) if e.flash > 0.0 else Color.WHITE
+	if kind == "hound" and F["dark"] > 0.0 and F["over"] == "":      # в темноте: светлое пятно на полу под ним и чуть светлее шерсть
+		c.draw_set_transform(e.pos + Vector2(0, -16), 0.0, Vector2(1.0, 0.66))
+		for k in 5:
+			c.draw_circle(Vector2.ZERO, 104.0 - k * 16.0, Color(1.0, 0.82, 0.56, 0.055))
+		c.draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+		if e.flash <= 0.0:
+			mod = Color(1.55, 1.45, 1.6)
 	if kind == "hound" and F["over"] == "":      # свет фонаря на полу
 		var hot: float = 1.0 if p[0] == "howl" else 0.45
 		var at: Vector2 = e.pos + look * Vector2(44, 26)

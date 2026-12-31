@@ -248,6 +248,7 @@ static func _blow(B, g, e, dt: float, to: Vector2) -> void:
 static func _jump(B, g, e) -> void:
 	var F: Dictionary = B.F
 	var at: Vector2 = _held(B, g, g.hero.pos)
+	at.y = maxf(at.y, B.top(g))
 	F["from"] = e.pos
 	F["to"] = at
 	F["hit"] = false
@@ -461,6 +462,7 @@ static func draw_low(B, g, c: CanvasItem) -> void:
 		_chain(c, o, neck, sag, far, hot)
 	else:      # волочит за собой оборванный конец с кольцом
 		var tail := _tail(g, F, e)
+		tail.y = maxf(tail.y, B.at(g, 0.0, 0.25).y)      # конец цепи лежит на полу, а не на стене
 		_chain(c, neck, tail, 16.0, neck.distance_to(tail), F["step"] == "gd_flail")
 		c.draw_arc(tail, 9.0, 0.0, TAU, 20, Color("15121a"), 7.0)
 		c.draw_arc(tail, 9.0, 0.0, TAU, 20, Color("c2c8d0"), 3.5)

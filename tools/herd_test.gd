@@ -157,6 +157,10 @@ static func _all() -> void:
 	lot["big"]["byre"] = 3
 	g.houses.leave(g)
 	_tick(5)
+	# случайный ночной налёт мог бы доломать хлев посреди проверки: тогда курицу некуда нести и подсказки нет
+	g.Shop.live_raid = {}
+	lot["shop"]["raid"] = {}
+	lot["blocks"][k] = whole.duplicate(true)
 	for q in [["cow", "подоить", "sut"], ["hen", "поймать", "hen"]]:
 		var p := _wild_one(q[0])
 		_quiet()

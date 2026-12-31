@@ -78,12 +78,12 @@ static func fall(g, at: Vector2) -> void:
 
 # ---------- выход босса ----------
 
-static func meet(g, e, name: String) -> void:
+static func meet(g, e, name: String, line := 620.0) -> void:
 	if e.job.has("met"):
 		return
 	e.job["met"] = true
 	if alone(g):
-		star = {"e": e, "name": name, "t": 0.0}
+		star = {"e": e, "name": name, "t": 0.0, "line": line}
 		g.title_t = 0.0      # имя района уступает имени босса
 
 
@@ -111,7 +111,7 @@ static func draw_hud(_g, c: CanvasItem) -> void:
 	c.draw_rect(Rect2(0, 0, 1280, bar), Color(0.03, 0.01, 0.03))
 	c.draw_rect(Rect2(0, 720 - bar, 1280, bar), Color(0.03, 0.01, 0.03))
 	var f := ThemeDB.fallback_font
-	var at := Vector2(0, 620)
+	var at := Vector2(0, star.get("line", 620.0))
 	c.draw_string_outline(f, at, star["name"], HORIZONTAL_ALIGNMENT_CENTER, 1280, 54, 12, Color(0.05, 0.02, 0.04, u))
 	c.draw_string(f, at, star["name"], HORIZONTAL_ALIGNMENT_CENTER, 1280, 54, Color(1.0, 0.82, 0.4, u))
 

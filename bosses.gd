@@ -269,7 +269,8 @@ static func lights(g, out: Array) -> void:
 		out.append([Vector4(at0.x, at0.y, r, 0.7), Color(0.6, 0.8, 1.0, 0.0) if m.get("star", false) else Color(1.0, 0.5, 0.35, 0.0)])
 	var e = F["e"]
 	if F["dark"] > 0.0 and F["over"] == "":
-		out.append([Vector4(e.pos.x - g.cam_view.x, e.pos.y - g.cam_view.y - 30.0 - Captive.lift(F) * 0.6, 270.0 if F.get("beast", false) else 170.0, 1.0 if F.get("beast", false) else 0.8), Color(1.0, 0.42, 0.34, 0.0) if F.get("beast", false) else Color(1.0, 0.7, 0.35, 0.0) if F["key"] == "registan" else Color(0.6, 0.4, 1.0, 0.0)])
+		var wide: float = 270.0 if F.get("beast", false) else 250.0 if F["key"] == "registan" else 170.0
+		out.append([Vector4(e.pos.x - g.cam_view.x, e.pos.y - g.cam_view.y - 30.0 - Captive.lift(F) * 0.6, wide, 1.0 if F.get("beast", false) or F["key"] == "registan" else 0.8), Color(1.0, 0.42, 0.34, 0.0) if F.get("beast", false) else Color(1.0, 0.7, 0.35, 0.0) if F["key"] == "registan" else Color(0.6, 0.4, 1.0, 0.0)])
 
 
 # груда ящиков или мешков вместо колонны
@@ -487,11 +488,19 @@ static func _go(g, e, to: Vector2, speed: float, dt: float) -> bool:
 
 
 # рывок по прямой: true — врезался
+# выше этой черты боссу нельзя: лапы и тело легли бы на верхнюю стену (вору туда можно, он мал)
+static func top(g) -> float:
+	var big: bool = F["key"] in ["registan", "observatory"] or F.get("beast", false) or F["key"] == "slums" and F.get("out", false)
+	return at(g, 0.0, 1.45 if big else 1.1).y
+
+
 static func _dash(g, e, dir: Vector2, speed: float, dt: float) -> bool:
 	var was: Vector2 = e.pos
 	e.pos = g._slide(e.pos, dir * speed * dt, 14.0)
 	e.moving = true
 	e.face = dir.angle()
+	if dir.y < -0.25 and e.pos.y < top(g):      # верхняя черта для него та же стена
+		e.pos.y = top(g)
 	if int(F["st"] * 20.0) % 2 == 0:
 		g.juice.dust(e.pos, 1, -dir, 1.0)
 	return (e.pos - was).dot(dir) < speed * dt * 0.6
@@ -1266,6 +1275,7 @@ static func update(g, dt: float) -> void:
 	_marks(g, dt)
 	if F.is_empty():
 		return
+	e.pos.y = maxf(e.pos.y, top(g))
 	if F["over"] == "":
 		_touch(g, e)
 		if F.is_empty():
@@ -1518,7 +1528,7 @@ static func draw_hud(g, c: CanvasItem, f: Font) -> void:
 	if not on(g):
 		return
 	var e = F["e"]
-	Glory.meet(g, e, String(F["name"]).to_upper())
+	Glory.meet(g, e, String(F["name"]).to_upper(), 262.0)      # имя посередине: внизу у босса полоса жизни, вверху он сам
 	if F["key"] == "palace" and F.get("act", "") != "" or F["win"] > 0.0:      # побеждён: полоса жизни больше не нужна
 		return
 	var box := Rect2(390, 604, 500, 50)
