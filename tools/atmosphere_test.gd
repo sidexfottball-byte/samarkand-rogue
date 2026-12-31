@@ -5,6 +5,8 @@ static func run(g) -> bool:
 	g.dest = "bazaar"
 	g.clock = 390.0
 	g.daytime = true
+	var day: int = g.day_n
+	g.day_n = 2            # весна: зимой вместо дождя снег
 	g._new_run()
 	var a = g.air
 	var p := Vector2(26*48,26.8*48+35)
@@ -76,4 +78,5 @@ static func run(g) -> bool:
 	g.lvl.city.lighting(cam,0.0,lights)
 	ok = ok and not lights.is_empty()
 	a.forced = -1
+	g.day_n = day
 	return ok
