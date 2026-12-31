@@ -285,10 +285,11 @@ KINDS = {   # высота спины, длина, толщина, ноги, ш�
     "horse_f": dict(back=22, long=11.0, fat=6.0, leg=1.6, neck=(8.0, 12.0), head=3.7, muzzle=7.0, fur="c98a4a", belly="dca566", dark="f0e2c4", hoof="5a4438", ears=3.4),
     "cow": dict(back=20.5, long=11.6, fat=7.2, leg=1.9, neck=(6.8, 3.2), head=4.4, muzzle=6.6, fur="a8623a", belly="efe2ca", dark="3a2622", ears=3.8),
 }
+KINDS |= {k[:-1] + "s": KINDS[k] for k in ("donkey_f", "camel_f", "horse_f")}      # они же под седлом, когда вор вывел их из комнаты
 # осёл лягает: (подъём крупа, копыта назад, копыта вверх, присел)
 BUCK = [(0, (0, 0, 0, 0)), (.15, (-.08, -2.0, 0, 1.6)), (.30, (.30, -1.0, 7.0, 0)), (.44, (.52, 19.0, 17.0, 0)), (.60, (.50, 19.5, 16.5, 0)), (.74, (.26, 6.0, 8.0, 0)), (.88, (-.05, 1.0, 0, 1.0)), (1, (0, 0, 0, 0))]
 def beast(kind, anim, t, k, n):
-    q = KINDS[kind]; bare = kind.endswith("_f"); kind = kind.removesuffix("_f"); a = 2 * pi * k / max(1, n); m = Mesh(); fur, belly, dark = (rgb(q[x]) for x in ("fur", "belly", "dark")); walk = "walk" in anim; graze = anim == "graze"
+    q = KINDS[kind]; bare = kind.endswith("_f"); kind = kind.removesuffix("_f").removesuffix("_s"); a = 2 * pi * k / max(1, n); m = Mesh(); fur, belly, dark = (rgb(q[x]) for x in ("fur", "belly", "dark")); walk = "walk" in anim; graze = anim == "graze"
     bob = (.7 * abs(sin(a)) if walk else .25 * sin(a)); z = q["back"] + bob; L = q["long"]; F = q["fat"]; y = lambda f: -f                # вперёд = -Y
     if anim == "lie": z = F + .6 + .3 * sin(a)
     down = k / max(1, n - 1) if anim == "kneel" else 0.0      # верблюд ложится: сперва перед, потом зад
@@ -522,6 +523,9 @@ MOBS = {
 import yard_beasts
 MOBS.update({q: (w[0], w[1], w[2], w[3], w[4], FIVE, w[5]) for q, w in yard_beasts.BEASTS.items()})
 MOBS.update({
+    "donkey_s": (lambda *w: beast("donkey_s", *w), 1.32, 96, 100, 10, FIVE, {"walk": 8, "idle": 6}),
+    "horse_s": (lambda *w: beast("horse_s", *w), 1.18, 96, 100, 12, FIVE, {"walk": 8, "idle": 6}),
+    "camel_s": (lambda *w: beast("camel_s", *w), 1.12, 84, 84, 14, FIVE, {"walk": 8, "idle": 6}),
     "donkey_f": (lambda *w: beast("donkey_f", *w), 1.32, 96, 100, 18, FIVE, {"walk": 8, "idle": 6, "graze": 6, "bray": 8}),
     "horse_f": (lambda *w: beast("horse_f", *w), 1.18, 96, 100, 18, FIVE, {"walk": 8, "idle": 6, "graze": 6, "paw": 8}),
     "camel_f": (lambda *w: beast("camel_f", *w), 1.12, 100, 96, 20, FIVE, {"walk": 8, "idle": 6, "graze": 6, "lie": 6, "kneel": 8}),

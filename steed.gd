@@ -49,7 +49,7 @@ static func near(g) -> Dictionary:
 			best = a
 	if best.is_empty():
 		return {}
-	return {"type": "use", "label": "Сесть верхом: " + String(g.ANIMALS[best["kind"]]["name"]).to_lower(), "obj": {"use": func(gm, _q): mount(gm, best), "pos": best["pos"]}}
+	return {"type": "use", "label": "Сесть верхом: " + String((g.Herd.KIND if best.has("herd") else g.ANIMALS)[best["kind"]]["name"]).to_lower(), "obj": {"use": func(gm, _q): mount(gm, best), "pos": best["pos"]}}
 
 
 static func mount(g, a: Dictionary) -> void:
@@ -158,11 +158,11 @@ static func draw_hero(g) -> bool:
 	# вор за спиной зверя, ноги прячет бок; ближняя нога свисает поверх. Уезжает от нас — голова зверя за вором, круп перед ним
 	var away: bool = side[0] in ["up", "ne"]
 	if away:
-		Mob.draw(c, a["kind"], "walk" if walk else "idle", f, at, look)
+		Mob.draw(c, a.get("pic", a["kind"]), "walk" if walk else "idle", f, at, look)
 	g._spr_rig(style, look.angle(), "breathe", int(h.t * 5.0) % 16, seat, mod)
-	if away and Mob.draw(c, a["kind"], "walk" if walk else "idle", f, at, look, Color.WHITE, true, 1.0, float(q["up"]) + 26.0):
+	if away and Mob.draw(c, a.get("pic", a["kind"]), "walk" if walk else "idle", f, at, look, Color.WHITE, true, 1.0, float(q["up"]) + 26.0):
 		pass
-	elif not Mob.draw(c, a["kind"], "walk" if walk else "idle", f, at, look):
+	elif not Mob.draw(c, a.get("pic", a["kind"]), "walk" if walk else "idle", f, at, look):
 		if a["kind"] == "camel":
 			Pix.spr(c, "a_camel", at, 3, f % 2 if walk else 0, side[1])
 		else:

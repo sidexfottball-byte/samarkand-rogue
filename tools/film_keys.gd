@@ -105,8 +105,11 @@ func _step(line: String) -> void:
 		"line":      # line — звери комнаты в ряд вокруг вора, головой к нему, стоят
 			for i in g.Herd.live:
 				var a: Dictionary = g.Herd.live[i]
-				var q: Array = [[-250, -70], [-132, -118], [150, -112], [-96, 34], [104, 40], [196, 34]][int(i) % 6]
+				var q: Array = [[-250, -70], [5, -150], [170, -112], [-96, 34], [104, 40], [196, 34]][int(i) % 6]
 				a.merge({"pos": g.hero.pos + Vector2(q[0], q[1]), "goal": g.hero.pos + Vector2(q[0], q[1]), "t": 99.0, "walk": false, "way": Vector2(-q[0], 0)}, true)
+		"led":       # led вид — вывел зверя и вышел с ним на улицу; led out — вышел один
+			if w[1] != "out": g.Herd.Zoo.lead(g, g.Herd.own.filter(func(a): return a["kind"] == w[1])[0])
+			g.houses.leave(g)
 		"ready":     # ready — все звери отдарились
 			for a in g.Herd.own: a["ready"] = a["kind"] != "donkey"
 		"morrow":    # morrow — прошла ночь

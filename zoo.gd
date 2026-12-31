@@ -141,7 +141,7 @@ static func away(g, a: Dictionary) -> bool:
 static func lead(g, a: Dictionary) -> bool:
 	if out(g) or int(a["fed"]) < g.day_n - 1:
 		return false
-	var p := {"kind": a["kind"], "owner": "", "hid": -1, "lv": 1, "own": true, "mine": true, "with": true, "herd": true, "pos": g.hero.pos}
+	var p := {"kind": a["kind"], "owner": "", "hid": -1, "lv": 1, "own": true, "mine": true, "with": true, "herd": true, "pic": a["kind"] + "_s", "pos": g.hero.pos}
 	g.hero.pets.append(p)
 	led = {"own": a, "pet": p}
 	g._sfx("rustle", null, 0.0)

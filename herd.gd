@@ -194,7 +194,7 @@ static func _one(g, lot: Dictionary, k: String, i: int) -> Dictionary:
 		o["act"] = func(): return Zoo.lead(g, a)
 	else:
 		o["verb"] = "погладить " + String(q["acc"])
-		o["info"] = "голодная: задай корма у кормушки" if int(a["fed"]) < g.day_n else ("даёт " + String(q["what"]))
+		o["info"] = "хочет есть: задай корма у кормушки" if int(a["fed"]) < g.day_n else ("даёт " + String(q["what"]))
 		o["act"] = func():
 			g.Petting.start(g, {"a": live[i], "kind": a["kind"], "name": q["name"]})
 			return false
