@@ -126,7 +126,7 @@ const LASH := {"low": [[.27, 84, 0], [.40, 48, 0], [.52, 0, 0], [.68, -40, 0], [
 const TWO := {"orlat": -9.0, "gurz": 10.0, "copper_spear": 14.0, "copper_axe": 11.0, "zulfikar": -9.0, "warhammer": 10.0, "halberd": 15.0, "spear": 14.0, "my_spear": 14.0, "my_axe": 11.0, "crossbow": 11.0, "matchlock": 13.0, "scatter": 11.0}
 const SLIDE := {"copper_spear": [11.0, 2.0, 21.0], "staff": [13.0, 5.0, 23.0], "spear": [11.0, 2.0, 21.0], "my_spear": [11.0, 2.0, 21.0], "halberd": [8.0, 3.0, 16.0], "crossbow": [6.0, 6.0, 12.0], "matchlock": [5.0, 5.0, 13.0], "scatter": [4.0, 4.0, 9.0]}
 const REST := {"spear": -1.45, "mace": 0.9, "axe": 0.9, "shamshir": 0.28, "sword": 0.28, "sickle": 0.28, "warhammer": 0.28, "halberd": 0.28}
-const RUN := {"ak_drive": 300.0, "or_fall": 240.0, "mh_hew": 260.0, "gz_gore": 380.0}
+const RUN := {"bk_poll": 420.0, "ak_drive": 300.0, "or_fall": 240.0, "mh_hew": 260.0, "gz_gore": 380.0}
 const CLUB := {"reach": 64.0, "arc": 2.0, "dmg": 1, "stun": 0.35, "push": 300.0, "dur": 0.34, "noise": 1.6}
 const PAIR := ["twin", "claws", "war_fan"]
 

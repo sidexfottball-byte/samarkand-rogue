@@ -94,7 +94,7 @@ static func low(g, id: String) -> String:
 static func won(g, boss: String, c: Vector2) -> void:
 	var id: String = PRIZE.get(boss, "")
 	if id != "" and not got(g, id):
-		lay(g, id, c + Vector2(3.0, -1.0))
+		lay(g, id, c + Vector2(3.4, 0.3))
 
 
 # воткнуто в землю или в камень. u — клетка

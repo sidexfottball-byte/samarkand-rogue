@@ -94,7 +94,7 @@ const WEAPONS := {
 	"orlat": {"name": "Меч Орлата", "spr": "orlat", "range": 132.0, "arc": 2.2, "dmg": 3, "dur": 0.52, "cd": 0.76, "noise": 4.0, "stun": 0.2, "max": -1, "kind": "melee", "push": 240.0},
 	"mahayra": {"name": "Махайра", "spr": "mahayra", "range": 100.0, "arc": 1.9, "dmg": 2, "dur": 0.42, "cd": 0.58, "noise": 3.2, "max": -1, "kind": "melee"},
 	"gurz": {"name": "Бычий гурз", "spr": "gurz", "range": 90.0, "arc": 1.9, "dmg": 3, "dur": 0.62, "cd": 0.92, "noise": 5.0, "max": -1, "stun": 0.5, "kind": "melee", "cleave": true, "push": 260.0},
-	"baktra": {"name": "Топор Бактрии", "spr": "baktra", "range": 90.0, "arc": 2.0, "dmg": 3, "dur": 0.5, "cd": 0.74, "noise": 4.2, "max": -1, "stun": 0.3, "kind": "melee", "cleave": true, "push": 200.0},
+	"baktra": {"name": "Топор Бактрии", "spr": "baktra", "range": 90.0, "arc": 2.0, "dmg": 3, "dur": 0.5, "cd": 0.74, "noise": 4.2, "max": -1, "stun": 0.3, "kind": "melee", "push": 200.0},
 }
 
 # Зачарованные клинки: на клинке вязь (арабская или персидская), на нём чары.
