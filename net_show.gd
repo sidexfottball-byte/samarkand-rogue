@@ -67,7 +67,7 @@ func write(g, s: StreamPeerBuffer) -> void:
 	var hand := _held(g)
 	var bits := 0
 	for q in [[String(act[0]).begins_with("smooth_"), Flag.SMOOTH], [hand[2], Flag.CARRY], [Meals.seated(), Flag.SEATED], [g.Bath.on and g.Bath.soak >= 0.0, Flag.WATER],
-			[g.Wash.smell(g) == 1, Flag.SMELL], [g.Wash.smell(g) == 2, Flag.STINK], [h.wet_t > 0.0, Flag.WET], [h.numb_t > 0.0, Flag.NUMB], [h.parried, Flag.PARRY], [h.hooked_enemy != null, Flag.HOOK]]:
+			[g.Wash.smell(g) == 1, Flag.SMELL], [g.Wash.smell(g) == 2, Flag.STINK], [h.wet_t > 0.0 or g.Chill.drip() > 0.2, Flag.WET], [h.numb_t > 0.0, Flag.NUMB], [h.parried, Flag.PARRY], [h.hooked_enemy != null, Flag.HOOK]]:
 		if q[0]:
 			bits |= int(q[1])
 	s.put_u8(0 if name in LOCAL else maxi(0, moves().find(name)))

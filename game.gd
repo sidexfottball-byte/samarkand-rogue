@@ -893,6 +893,7 @@ const Hides := preload("res://hides.gd")             # батут из натя�
 const Skids := preload("res://skids.gd")             # подкат под решётку
 const Sneaks := preload("res://sneaks.gd")
 const Grapple := preload("res://grapple.gd")      # крюк с верёвкой: бросок, качание, смотка
+const Chill := preload("res://chill.gd")         # промок под дождём, простыл, чихает
 const Rooftops := preload("res://rooftops.gd")   # край крыши над улицей: сюда лезут по верёвке
 const Siab := preload("res://siab.gd")            # ущелье: вода, скала, карниз, крюк
 const Fishing := preload("res://fishing.gd")
@@ -1027,6 +1028,7 @@ func _ready() -> void:
 		Sneaks.restore(null)
 		Siab.restore(null)
 		Rooftops.restore(null)
+		Chill.restore(null)
 		Doves.restore(null)
 		Spent.restore(null)
 		Orchard.restore(null)
@@ -1458,6 +1460,7 @@ func _apply_save(d: Dictionary) -> bool:
 	Sneaks.restore(d.get("sneaks", null))
 	Siab.restore(d.get("siab", null))
 	Rooftops.restore(d.get("roofs", null))
+	Chill.restore(d.get("chill", null))
 	Doves.restore(d.get("doves", null))
 	Spent.restore(d.get("spent", null))
 	Orchard.restore(d.get("orchard", null))
@@ -1501,7 +1504,7 @@ func _save() -> void:
 		return
 	if mode == "lair":
 		_remember_stock_hand()
-	var data := JSON.stringify({"roofs": Rooftops.data(), "copper": Copper.data(), "loot_bag": stock_bag, "pouch": Pouch.data(self), "smelt": Yard.Smelt.data(), "pranks": Hush.Prank.data(), "mourn": Mourn.data(), "sneaks": Sneaks.data(), "siab": Siab.data(), "doves": Doves.data(), "spent": Spent.data(self), "skills": Skills.data(), "orchard": Orchard.data(), "garden_seed": Garden.data(), "herd": Herd.data(), "korvon": Korvon.data(), "fishing": Fishing.data(), "streets": streets.data(), "houses": houses.data(), "tutor": tutor.data(), "bank": bank, "moved": true, "walls": wall_known, "own_purse": own_purse, "guests": guests, "runs": runs, "up": up, "day": daytime, "blades": blades_own, "scripts": scripts, "hunger": hunger, "clock": clock, "day_n": day_n, "furn": furn_stock, "rested": rested, "clothes": clothes_own, "worn": worn, "stash": stash, "heat": heat, "bounty": bounty.data(), "dress": dress.data(), "weak": Weak.data(), "mate": Mate.data(), "yard": Yard.data(), "works": Works.data(), "guild": Guild.data(), "vaults": Vaults.data(), "bosses": Bosses.data(), "suits": Suits.data(), "carry": pause.Carry.data(), "needs": Needs.data(), "year": [Seasons.shift, Seasons.YEAR], "frost": Frost.data(), "cellar": Cellar.data(), "dishes": Dishes.data(), "wash": Wash.data(), "bath": Bath.data(), "seized": seized, "museum": museum.data(), "hot_stock": hot_stock, "jail": jail, "pantry": pantry, "garden_day": garden_day, "pen": _pen_with_walkers(), "dest": dest, "first_out": first_out, "seen": places_seen, "name": hero_name, "story": _story_kept(), "diff": difficulty, "kit": kit, "kits": kits_own, "inv": stock_inv, "inventory_hand": stock_hand, "larder": larder, "sling_start": true, "inspect": _inspect_data(), "smith": smithy.data(), "mettle": Mettle.data(), "runes": runes.data(), "strangers": Strangers.data(), "fest": Fest.data(), "dwellers": Dwellers.data(), "guide": Guide.data(), "way": Way.data(), "ropes": Ropes.data(self), "goals": Goals.data(), "kin": Goals.Kin.data(), "supply": Supply.data(), "power": Power.data(), "road": Road.data(), "talents": Talents.data(), "night": night.data()})
+	var data := JSON.stringify({"roofs": Rooftops.data(), "chill": Chill.data(), "copper": Copper.data(), "loot_bag": stock_bag, "pouch": Pouch.data(self), "smelt": Yard.Smelt.data(), "pranks": Hush.Prank.data(), "mourn": Mourn.data(), "sneaks": Sneaks.data(), "siab": Siab.data(), "doves": Doves.data(), "spent": Spent.data(self), "skills": Skills.data(), "orchard": Orchard.data(), "garden_seed": Garden.data(), "herd": Herd.data(), "korvon": Korvon.data(), "fishing": Fishing.data(), "streets": streets.data(), "houses": houses.data(), "tutor": tutor.data(), "bank": bank, "moved": true, "walls": wall_known, "own_purse": own_purse, "guests": guests, "runs": runs, "up": up, "day": daytime, "blades": blades_own, "scripts": scripts, "hunger": hunger, "clock": clock, "day_n": day_n, "furn": furn_stock, "rested": rested, "clothes": clothes_own, "worn": worn, "stash": stash, "heat": heat, "bounty": bounty.data(), "dress": dress.data(), "weak": Weak.data(), "mate": Mate.data(), "yard": Yard.data(), "works": Works.data(), "guild": Guild.data(), "vaults": Vaults.data(), "bosses": Bosses.data(), "suits": Suits.data(), "carry": pause.Carry.data(), "needs": Needs.data(), "year": [Seasons.shift, Seasons.YEAR], "frost": Frost.data(), "cellar": Cellar.data(), "dishes": Dishes.data(), "wash": Wash.data(), "bath": Bath.data(), "seized": seized, "museum": museum.data(), "hot_stock": hot_stock, "jail": jail, "pantry": pantry, "garden_day": garden_day, "pen": _pen_with_walkers(), "dest": dest, "first_out": first_out, "seen": places_seen, "name": hero_name, "story": _story_kept(), "diff": difficulty, "kit": kit, "kits": kits_own, "inv": stock_inv, "inventory_hand": stock_hand, "larder": larder, "sling_start": true, "inspect": _inspect_data(), "smith": smithy.data(), "mettle": Mettle.data(), "runes": runes.data(), "strangers": Strangers.data(), "fest": Fest.data(), "dwellers": Dwellers.data(), "guide": Guide.data(), "way": Way.data(), "ropes": Ropes.data(self), "goals": Goals.data(), "kin": Goals.Kin.data(), "supply": Supply.data(), "power": Power.data(), "road": Road.data(), "talents": Talents.data(), "night": night.data()})
 	# пишем рядом и подменяем: свет погас посреди записи — старое сохранение цело
 	var f := FileAccess.open(save_path + ".new", FileAccess.WRITE)
 	if f == null:
@@ -7088,6 +7091,8 @@ func _draw_marks() -> void:
 		Ropes.draw_over(self, c)
 		Grapple.draw_low(self, c)
 		Grapple.draw_high(self, c)
+		Chill.draw_low(self, c)
+		Chill.draw_high(self, c)
 		Rooftops.draw_high(self, c)
 	Fest.draw_over(self, c)
 	night.draw_over(self, c)
@@ -7459,6 +7464,8 @@ func _hero_pose(style: String) -> Array:
 		var toil: Array = Stead.pose(self)
 		anim = toil[0]
 		frame = toil[1]
+	elif Chill.on() and not net.swapped:
+		return Chill.pose()
 	elif h.eat_t > 0.0:
 		anim = "eat"
 		frame = int(h.t * 5.0) % 2
@@ -7554,7 +7561,7 @@ func _draw_hero_all() -> void:
 	var rest_spear: bool = h.atk_t <= 0.0 and Feats.id(self) in ["spear", "my_spear", "copper_spear"] and h.carry == null and not Ward.shown(self)
 	var behind: bool = back_view or rest_spear or Javelin.pose(self) and absf(cos(face)) > 0.35      # копьё у плеча не закрывает лица
 	var toil: bool = not net.swapped and mode == "play" and Stead.busy(self) and h.atk_t <= 0.0 and h.roll_t <= 0.0 and not h.dead      # в руке молот или шумовка
-	var dining: bool = toil or anim in ["dine", "sup", "gnaw"]      # руки заняты едой
+	var dining: bool = toil or anim in ["dine", "sup", "gnaw", "achoo"]      # руки заняты едой или прикрывают чих
 	var ready_arm: bool = not dining and not h.dead and h.roll_t <= 0.0 and h.cover_t <= 0.0 and h.faint_t <= 0.0 and not Ward.shown(self) and Holds.mine(self)      # лук, ружья, праща: готовый слой
 	var dish: Array = net.show.dish(self) if dining and not toil else []
 	if not dish.is_empty() and back_view:
@@ -7620,12 +7627,13 @@ func _draw_hero_all() -> void:
 		torch.draw_hand(self)
 	Feats.Art.over(self)
 	Ward.bar(self)
-	if h.wet_t > 0.0:
+	var drip := h.wet_t if net.swapped else maxf(h.wet_t, Chill.drip())
+	if drip > 0.0:
 		# с мокрого халата капает
 		for k in 4:
 			var ph := fmod(time * 1.6 + float(k) * 0.27, 1.0)
 			var dx := (-14.0 + float(k) * 9.0)
-			c.draw_rect(Rect2(h.pos.x + dx, h.pos.y - 60.0 + ph * 56.0, 3, 4), Color(0.55, 0.85, 1.0, (1.0 - ph) * clampf(h.wet_t, 0.0, 1.0)))
+			c.draw_rect(Rect2(h.pos.x + dx, h.pos.y - 60.0 + ph * 56.0, 3, 4), Color(0.55, 0.85, 1.0, (1.0 - ph) * clampf(drip, 0.0, 1.0)))
 	if h.numb_t > 0.0:
 		c.draw_string(ThemeDB.fallback_font, h.pos + Vector2(-18, -96), "~ ~", HORIZONTAL_ALIGNMENT_LEFT, -1, 16, Color(1, 0.85, 0.6, 0.8))
 
@@ -8104,6 +8112,7 @@ func draw_hud(c: CanvasItem) -> void:
 		Vitals.shades(c)
 	if mode in ["play", "lair"] and jail == null and scene == null:
 		Frost.draw(self, c)
+		Chill.draw(self, c)
 	Bosses.Buran.screen(self, c)      # песок в глазах от атамана
 	if mode == "play" and streets.place != "street":
 		streets.draw_inside(self,c)
@@ -8491,6 +8500,7 @@ func _update_lair(dt: float, key_enter: bool) -> void:
 	Winter.tick(self)
 	if jail == null:
 		Frost.lair(self, dt)
+		Chill.soak = maxf(0.0, Chill.soak - 12.0 * dt)      # дома сухо
 	if jail == null and inspect == null:
 		museum.morning(self)
 	net.den.alone(self)
@@ -10692,6 +10702,7 @@ func _update_hunger(dt: float) -> void:
 	Dishes.tick(self, dt)
 	Needs.tick(self, dt)
 	Frost.tick(self, dt)
+	Chill.tick(self, dt)
 	Cellar.tick(self, dt)
 	Winter.tick(self)
 	Yard.Burrow.Gears.away(self)

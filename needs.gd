@@ -122,7 +122,7 @@ static func offer(g) -> Dictionary:
 
 # чайхана: пиала чая из самовара
 static func tea(g, _p = null) -> void:
-	if water >= 97.0:
+	if water >= 97.0 and g.Chill.ill == 0:
 		g._say("Чай подождёт: пить не хочется.", 2.0)
 		return
 	if g._means() < TEA:
@@ -133,7 +133,8 @@ static func tea(g, _p = null) -> void:
 	g.Frost.gain(g, 45.0)
 	g.hero.eat_t = 0.8
 	g._sfx("drink", null, 0.0)
-	g._float("Пиала чая", g.hero.pos + Vector2(-40, -90), Color("9fd8f0"))
+	if not g.Chill.cure(g, "Простуда прошла"):
+		g._float("Пиала чая", g.hero.pos + Vector2(-40, -90), Color("9fd8f0"))
 
 
 static func buy(g) -> bool:

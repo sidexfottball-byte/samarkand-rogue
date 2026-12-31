@@ -15,11 +15,12 @@
 #   ways   все остальные ходы: друг дёрнул рычаг, второй на улице, в логове, в другом ходе; потом едет следом. back то же наоборот
 #   rope   канаты: друг наверху, стража лезет за ним, пинок и обрубленный канат
 #   hook   крюк: друг бросает, лезет на крышу и прыгает, гость видит верёвку и высоту
+#   chill  друг простыл: гость видит капли, движение чиха и слышит его; стража у обоих одна
 #   bad    вход по адресу и стража через плохой провод     cut, gone  у друга или у хозяина выключили компьютер
 # Запуск: bash tools/net_check.sh ПУТЬ_К_GODOT [часть...]    Успех: «NET_CHECK ok».
 cd "$(dirname "$0")/.."
 G="$1"; shift
-PARTS="${*:-meet show fight peace coins things men den cart yard again deep halt boss hall under ways back rope hook bad cut gone}"
+PARTS="${*:-meet show fight peace coins things men den cart yard again deep halt boss hall under ways back rope hook chill bad cut gone}"
 T=$(mktemp -d); port=${NET_PORT:-27460}; ok=1
 pair() {
   local p=$1 n=$2 d="$T/$1"

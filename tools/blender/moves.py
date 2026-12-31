@@ -267,7 +267,7 @@ EXTRA = HUSH + ("vz_r", "vz_l", "vz_slam", "vz_guard", "lug", "flinch", "quake",
 
 # Сценки (stage.gd): Али с мешком плачет, меняла хохочет и гладит гирю, вор натягивает платок. Мешок и гирю рисует people.py по полям sack и weight.
 DRAMA = {"vz_r": 14, "vz_l": 14, "vz_slam": 14, "vz_guard": 14, "trudge": 24, "unload": 12, "weep": 24, "sniff": 24, "laugh": 20, "gloat": 24, "weigh": 24, "spy": 24, "gasp": 14, "hop": 14, "heft": 24, "veil": 12, "lug": 24, "flinch": 12, "quake": 24, "sink": 12, "gather": 24, "helped": 14, "offer": 14, "toss_up": 24, "lend": 14, "yoke": 24, "decant": 24, "topple": 14, "ankle": 24, "beg": 24, "halt": 14, "wail": 24, "scrape": 24, "aim_up": 14, "rip": 14, "banish": 14, "tray": 24, "tray_hold": 24, "toast": 24, "plead": 24, "bared": 14, "smirk": 24, "rise": 24, "cradled": 24, "lapse": 14, "cradle": 24, "mourn": 24, "note": 24, "crumple": 14}
-FRAMES.update(DRAMA)
+DRAMA["achoo"] = 16; FRAMES.update(DRAMA)      # чих (chill.gd): 0-10 набирает воздух, рука к носу; 11-12 чихнул; 13-15 утёр нос
 # ---------- кузница (kuznya.gd) ----------
 # Вор куёт: ладони стоят в мире (вправо, вперёд, высота над полом), чтобы молот попадал ровно в железо на наковальне,
 # а ручка мехов не убегала из рук. Молот и клещи в эти руки кладёт forge.py отдельным слоем.
@@ -419,6 +419,12 @@ def drama(p, name, f):
         sob = max(0.0, sin(3 * a)) ** 2
         p.update(pz=-1.4 + 1.3 * sob, lean=.18 - .05 * sob, nod=.18 - .10 * sob, roll=.04 * s, px=.5 * s, drift=.3 * s, sway=.3 * s, tear=(f / 12.0) % 1.0, blink=True,
             hand_r=(3.4 + .8 * sin(4 * a), 9.4, 6.0 + .9 * sob), hand_l=(-3.4 + .8 * sin(4 * a + 1), 9.4, 6.0 + .9 * sob), sack=FLOOR)
+    if name == "achoo":
+        q = ease(t / .6); b = ease((t - .64) / .08) * (1 - ease((t - .80) / .16)); r = 1 if t < .64 else 0
+        shake = .04 * sin(9 * a) * q * r
+        p.update(pz=-.8 + .9 * q * r - 4.2 * b, lean=-.05 * q * r + .60 * b + .05, nod=(-.30 * q + shake) * r + .42 * b, fwd=-1.0 * q * r + 2.4 * b, roll=shake, blink=t > .28 and t < .86, gape=2 if .34 < t < .64 else (1 if .64 <= t < .76 else 0), drift=.7 * b + .2, sway=.5 * b,
+            foot_r=(4.4, 2.0 * q, 0, 0), foot_l=(-4.4, -2.0 * q, 0, 0),
+            hand_r=keys(t, [(0, (8.4, 4, -9)), (.3, (5.4, 9.4, .5)), (.6, (3.0, 10.6, 3.4)), (.70, (.6, 11.6, 1.6)), (.82, (1.0, 11.0, 3.6)), (.92, (5.0, 10.0, 4.2)), (1, (7.6, 5, -6))]), hand_l=keys(t, [(0, (-8.4, 3, -9)), (.55, (-9.4, 1.5, -5.4)), (.7, (-9.0, -4.0, -4.0)), (1, (-8.4, 3, -9))]))
     if name == "sniff":                       # поднял голову, утёр нос рукавом, на щеках мокро
         k = sin(pi * ease(t)); q = ease(t / .4) * (1 - ease((t - .8) / .2))
         p.update(pz=-1.0 + .4 * k, lean=.12, nod=.18 - .30 * q, look=-.12 * q, tear=(f / 24.0) % 1.0, blink=f in (0, 1, 2, 22, 23), sway=.3 * s,

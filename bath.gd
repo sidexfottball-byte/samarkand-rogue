@@ -153,6 +153,7 @@ static func update(g, houses, dt: float) -> void:
 		Wash.clean(g)
 		g.Frost.warm = 100.0
 		h.sick_t = 0.0
+		g.Chill.cure(g, "Простуда прошла")
 		g._float("Чистый!", spot + Vector2(-34, -80), Color("bfe8f0"))
 		g._say("Как заново родился. Чистому и цены ниже, и к карману ближе.", 4.0)
 		g._save()
