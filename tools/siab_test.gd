@@ -192,15 +192,14 @@ static func _wind() -> void:
 
 
 static func _rope() -> void:
-	for r in S.RINGS:
+	for r in load("res://tools/grapple_test.gd").SIDES:      # сам полёт проверяет grapple_test.gd
 		for k in 2:
-			_put(r[1 + k].x, r[1 + k].y)
-			_ok("под кольцом подсказка", g.near.get("label", "") == "Забросить крюк" if g.get("near") is Dictionary else true, g.get("near"))
+			_put(r[k].x, r[k].y)
 			g.inp["interact"] = true
 			_tick(3)
 			var flew: bool = g.hero.ride != null
-			_tick(110)
-			_ok("перелетел на крюке", flew and g.hero.ride == null and _u().distance_to(r[2 - k]) < 0.8 and S.ch(g, g.hero.pos) == ".", _u())
+			_tick(200)
+			_ok("перелетел на крюке", flew and g.hero.ride == null and _u().distance_to(r[1 - k]) < 1.6 and S.ch(g, g.hero.pos) == ".", _u())
 	_put(47.2, 5.6)
 	g.inp["interact"] = true
 	_tick(4)

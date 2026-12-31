@@ -144,7 +144,7 @@ static func heap(id: String) -> Image:
 # ---------- инструмент в руках ----------
 
 # ang — куда смотрит конец черенка, side — в какую сторону стоит вор
-static func tool(c: CanvasItem, kind: String, hand: Vector2, ang: float, side: float) -> void:
+static func tool(c: CanvasItem, kind: String, hand: Vector2, ang: float, side: float, copper := false) -> void:
 	c.draw_set_transform(hand, 0.0, Vector2(side, 1.0))
 	var v := Vector2.from_angle(ang)
 	var n := v.orthogonal()
@@ -158,13 +158,13 @@ static func tool(c: CanvasItem, kind: String, hand: Vector2, ang: float, side: f
 		"hoe": shape = [[-3, -5], [-18, -2], [-21, 4], [-17, 9], [-3, 5], [4, 3], [4, -4]]
 		"spade": shape = [[-8, -3], [-8, 8], [-4, 15], [0, 18], [4, 15], [8, 8], [8, -3]]
 		_: shape = [[-20, 6], [-12, -2], [0, -5], [12, -2], [20, 6], [11, 3], [0, 1], [-11, 3]]
-	for q in [[1.18, Color("20202c")], [1.0, Color("7a8698")]]:
+	for q in [[1.18, Color("20202c")], [1.0, Color("c8682f") if copper else Color("7a8698")]]:
 		c.draw_colored_polygon(PackedVector2Array(shape.map(func(p): return top + n * p[0] * q[0] + v * p[1] * q[0])), q[1])
 	if kind == "axe":
-		c.draw_line(top - n * 15.0 - v * 7.0, top - n * 15.0 + v * 8.0, Color("e6eef8"), 2.5)
+		c.draw_line(top - n * 15.0 - v * 7.0, top - n * 15.0 + v * 8.0, Color("ffdcae") if copper else Color("e6eef8"), 2.5)
 	elif kind == "spade":
-		c.draw_line(top - n * 5.0, top - n * 5.0 + v * 8.0, Color("c4ceda"), 2.0)
+		c.draw_line(top - n * 5.0, top - n * 5.0 + v * 8.0, Color("ffc48a") if copper else Color("c4ceda"), 2.0)
 	else:
-		c.draw_line(top - n * 10.0 - v, top + n * 10.0 - v, Color("c4ceda"), 2.0)
+		c.draw_line(top - n * 10.0 - v, top + n * 10.0 - v, Color("ffc48a") if copper else Color("c4ceda"), 2.0)
 	c.draw_set_transform(Vector2.ZERO)
 	Pix.fist(c, hand, Color("e6a16c"))

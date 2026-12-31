@@ -56,6 +56,12 @@ const LIST := {
 	"fire_pot": {"name": "Стена огня", "how": "shot", "need": 0.7, "dmg": 1, "tip": "Три горшка в ряд", "tint": "ff9a3a"},
 	"blowpipe": {"name": "Сонный дым", "how": "shot", "need": 0.7, "dmg": 1, "tip": "Облако усыпляет всех рядом", "tint": "c8b0ff"},
 	"war_fan": {"name": "Вихрь", "how": "gale", "need": 0.5, "r": 205.0, "dmg": 1, "stun": 0.8, "push": 900.0, "tip": "Сдувает всех, стрелы летят назад", "tint": "9ff0e0"},
+	# медное (31.12): copper.gd. Только в конец: по номеру друг узнаёт, чей супер
+	"copper_dagger": {"name": "Укол и назад", "how": "one", "need": 0.45, "far": 92.0, "dmg": 3, "tip": "Уколол и отскочил, пока не ответили", "tint": "ffcf8a"},
+	"copper_sabre": {"name": "Солнечный зайчик", "how": "glare", "need": 0.6, "far": 230.0, "arc": 1.5, "dmg": 3, "stun": 1.7, "tip": "Блик слепит всех впереди. В темноте не выйдет", "tint": "fff0c0"},
+	"copper_spear": {"name": "Подсечка древком", "how": "trip", "need": 0.55, "far": 142.0, "arc": 2.6, "dmg": 1, "stun": 1.6, "tip": "Сбивает с ног всех впереди", "tint": "ffcf8a"},
+	"copper_mace": {"name": "Медный гул", "how": "gong", "need": 0.7, "r": 165.0, "dmg": 3, "stun": 1.3, "tip": "Гул глушит всех рядом и роняет щиты. Очень громко", "tint": "ffb060"},
+	"copper_axe": {"name": "Зацеп", "how": "one", "need": 0.6, "far": 104.0, "dmg": 4, "over": true, "tip": "Цепляет врага и дёргает к себе, щит срывает", "tint": "ffb060"},
 }
 const LOOSE := ["bow", "crossbow", "gun", "scatter", "disc", "knives", "pot", "pipe"]      # у стрельбы копится сразу
 const PCHAK := ["pchak", "my_pchak"]
@@ -69,6 +75,8 @@ const FLAIL_MAX := 3.6                                     # дольше гол
 # ключ оружия в руке
 static func id(g) -> String:
 	var h = g.hero
+	if g._stolen_active() and LIST.has(h.weapon["id"]):
+		return h.weapon["id"]            # у медного свои удары
 	return h.blade_on if g._blade_active() else (g.Tiers.base(h.weapon["id"]) if g._stolen_active() else g.KITS[g.kit]["wid"])
 
 
@@ -431,6 +439,7 @@ static func strike(g) -> bool:
 					e.job["bleed"] = [int(f["bleed"]), 0.9]
 			else:
 				g._smash_around(float(f["far"]), 1.2)
+			g.Copper.after(g, w, e, dir)
 		"reap":
 			for e in _near(g, float(f["far"])):
 				var to: Vector2 = e.pos - h.pos
@@ -458,13 +467,14 @@ static func strike(g) -> bool:
 			h.hurl = {"dir": dir, "t": 0.0, "dur": 0.42, "far": _clear(g, dir, float(f["far"])), "hit": null, "at": h.pos}
 			g._sfx("chain", null, 1.0)
 			Art.hurl(g, h.hurl)
+		"glare", "trip", "gong": hits = g.Copper.strike(g, w, f, dmg)
 		"fork", "gale": hits = g.NewArms.super_strike(g, w, f, dmg)
 		"shot":
 			if not g.NewArms.shoot(g, dmg, true):
 				_shoot(g, w, f, dmg)
 			hits = 0
 	if hits > 0:
-		g._impact({"quake": 0.07, "rift": 0.08, "fork": 0.08, "one": 0.07, "stars": 0.05}.get(f["how"], 0.045))
+		g._impact({"quake": 0.07, "rift": 0.08, "fork": 0.08, "gong": 0.07, "one": 0.07, "stars": 0.05}.get(f["how"], 0.045))
 		g.shake = maxf(g.shake, 0.3)
 	if f["how"] != "hurl":
 		g._use_weapon()

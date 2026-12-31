@@ -342,7 +342,7 @@ static func strike(g, c: Vector2i) -> void:
 	g.den.face = g.den.pos.direction_to(mid)
 	g.den.used = true
 	var k := key(c)
-	cracks[k] = int(cracks.get(k, 0)) + 1
+	cracks[k] = int(cracks.get(k, 0)) + g.Copper.bite(g, "pick")
 	_spray(g.den.pos.lerp(mid, 0.55) + Vector2(0, -16), 5)
 	if int(cracks[k]) < hard(c):
 		g._sfx("stone_hit", null, -4.0)

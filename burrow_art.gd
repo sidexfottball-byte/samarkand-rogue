@@ -110,13 +110,13 @@ static func mark(c: CanvasItem, r: Rect2, k: float, time: float) -> void:
 
 
 # кирка в руке: u от 1 (замах) до 0 (удар)
-static func pick(c: CanvasItem, hand: Vector2, u: float, side: float) -> void:
+static func pick(c: CanvasItem, hand: Vector2, u: float, side: float, copper := false) -> void:
 	var ang := lerpf(0.5, -1.7, u)
 	c.draw_set_transform(hand, ang if side > 0.0 else -ang, Vector2(side, 1.0))
 	c.draw_rect(Rect2(-6, -2, 36, 4), Color("3a2116"))
 	c.draw_rect(Rect2(-6, -1, 36, 2), Color("b07a48"))
 	for k in 5:
 		var w := 4.0 if k in [1, 2, 3] else 3.0
-		c.draw_rect(Rect2(27 - absf(k - 2) * 2.0, -14 + k * 6, w + 2, 6), Color("5c6470"))
-		c.draw_rect(Rect2(28 - absf(k - 2) * 2.0, -14 + k * 6, w - 1, 6), Color("c8d4e4"))
+		c.draw_rect(Rect2(27 - absf(k - 2) * 2.0, -14 + k * 6, w + 2, 6), Color("7a3018") if copper else Color("5c6470"))
+		c.draw_rect(Rect2(28 - absf(k - 2) * 2.0, -14 + k * 6, w - 1, 6), Color("e08a4c") if copper else Color("c8d4e4"))
 	c.draw_set_transform(Vector2.ZERO)

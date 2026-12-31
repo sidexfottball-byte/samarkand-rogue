@@ -6,7 +6,7 @@ const Feats := preload("res://feats.gd")
 const Art := preload("res://feats_art.gd")
 const Holds := preload("res://holds.gd")
 const Combos := preload("res://combos.gd")
-const DEEDS := ["ready", "whirl", "ring", "star", "quake", "line", "one", "reap", "lasso", "tug", "dash", "cut", "claws", "crack", "hurl", "caught", "fire", "kick", "hurt", "clash", "sochki", "flung", "fork", "gale"]
+const DEEDS := ["ready", "whirl", "ring", "star", "quake", "line", "one", "reap", "lasso", "tug", "dash", "cut", "claws", "crack", "hurl", "caught", "fire", "kick", "hurt", "clash", "sochki", "flung", "fork", "gale", "glare", "trip", "gong", "hook", "hook_off"]
 const FAR := 1700.0          # дальше друг этого не увидит
 const TS := 48.0
 
@@ -120,6 +120,14 @@ func play(g, what: String, w: String, at: Vector2, k: float, on: bool) -> void:
 			if w == "zulfikar": g.NewArms.fork_look(g, w, f)
 		"gale":
 			if w == "war_fan": g.NewArms.gale_look(g, w, f)
+		"glare":
+			if f["how"] == what: g.Copper.glare_look(g, w, f, k)
+		"trip":
+			if f["how"] == what: g.Copper.trip_look(g, w, f)
+		"gong":
+			if f["how"] == what: g.Copper.gong_look(g, w, f)
+		"hook": g.Grapple.mate_on(g, at, k, on)
+		"hook_off": g.Grapple.mate_off()
 		"sochki": g.Sochki.friend(g, at)
 
 

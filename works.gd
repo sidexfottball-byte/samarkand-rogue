@@ -127,7 +127,7 @@ static func _dig(g, p: Dictionary) -> void:
 	if Yard.free_for(g, d["res"]) <= 0:
 		g._float("Больше не унести: %d" % Yard.cap(g), g.hero.pos + Vector2(-60, -110), Color("ffb07a"))
 		return
-	p["hits"] -= 1
+	p["hits"] -= g.Copper.bite(g, g.Orchard.TOOL.get(p["node"], "axe"))
 	p["shake"] = 0.25
 	g.hero.face = (p["pos"] - g.hero.pos).angle()
 	g._sfx(d["sound"], p["pos"], -2.0)

@@ -481,7 +481,7 @@ static func swing(g, p: Dictionary) -> void:
 	if to.distance_to(h.pos) < 74.0 and not g._blocked(to, 11.0):
 		h.pos = to
 	h.face = 0.0 if h.pos.x <= p["pos"].x else PI
-	h.ride = {"how": "chop", "t": 0.0, "p": p, "hit": false, "tool": TOOL.get(p.get("node", ""), "axe")}
+	h.ride = {"how": "chop", "t": 0.0, "p": p, "hit": false, "tool": TOOL.get(p.get("node", ""), "axe"), "copper": g.Copper.has(TOOL.get(p.get("node", ""), "axe")) and not g.net.swapped}
 
 
 # зовёт tricks.ride
@@ -505,7 +505,7 @@ static func work(g, dt: float) -> void:
 
 
 static func hit(g, p: Dictionary) -> void:
-	p["hits"] = int(p.get("hits", HITS)) - 1
+	p["hits"] = int(p.get("hits", HITS)) - g.Copper.bite(g, "axe")
 	p["shake"] = g.time
 	var at: Vector2 = p["pos"]
 	g._sfx("stick", at, 0.0)
@@ -860,5 +860,5 @@ static func draw_hero(g) -> bool:
 	g.hero_look = [style, "chop", frame, h.face]
 	g._spr_rig(style, h.face, "chop", frame, h.pos)
 	var ang := lerpf(-0.6, -2.3, smoothstep(0.0, 0.7, up)) if t < HIT_AT * 0.86 else lerpf(0.35, -0.3, down)
-	Art.tool(g.world, r["tool"], g._hand(style, "chop", frame, h.face, h.pos), ang, side)
+	Art.tool(g.world, r["tool"], g._hand(style, "chop", frame, h.face, h.pos), ang, side, r.get("copper", false))
 	return true

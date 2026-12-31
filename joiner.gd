@@ -63,7 +63,7 @@ static func recipes(g) -> Array:
 		var name_: String = String(d["name"]).get_slice(":", 0).trim_suffix(" для вещей")
 		var use_: String = String(d["name"]).get_slice(":", 1).strip_edges() if ":" in String(d["name"]) else "Для дома"
 		out.append({"key": "b:" + q[0], "name": name_, "plan": _cells(q[1]), "n": q[2] if q.size() > 2 else 1, "tip": use_.substr(0, 1).to_upper() + use_.substr(1) + (". Есть: %d" % many if many > 0 else ""), "block": q[0]})
-	for r in g.Tiers.todo(g):
+	for r in g.Tiers.todo(g):      # медное и железное только на наковальне
 		if r["id"].begins_with("wood_") or r["id"].begins_with("stone_"):
 			out.append({"key": r["id"], "name": g.WEAPONS[r["id"]]["name"], "plan": _cells(r["plan"]), "n": 1, "tip": r["tip"].substr(0, 1).to_upper() + r["tip"].substr(1), "raw": r})
 	return out
