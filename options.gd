@@ -56,7 +56,7 @@ const ACTS := [
 	["interact", KEY_E, "украсть, взять, открыть, войти"], ["steal2", KEY_F, "торговать, тащить тело"],
 	["switch", KEY_Q, "бросить оружие из рук"], ["bite", KEY_X, "съесть еду сразу"], ["sip", KEY_H, "глоток из бурдюка"],
 	["tab", KEY_TAB, "сумка"], ["map", KEY_M, "карта: щёлкни по значку"], ["cover", KEY_V, "лечь под чапан"],
-	["mask", KEY_J, "платок на лицо"], ["sochki", KEY_Z, "бросить горсть монет"], ["call", KEY_G, "послать питомца"], ["build", KEY_B, "расставить вещи, строить"],
+	["mask", KEY_J, "платок на лицо"], ["sochki", KEY_Z, "бросить горсть монет"], ["call", KEY_G, "послать питомца"], ["build", KEY_B, "расставить вещи, строить"], ["coat", KEY_T, "намазать оружие, держать — другая"],
 ]
 # эти не назначить: ими ходят по меню, выбирают оружие и ответы
 const BUSY := [KEY_ESCAPE, KEY_ENTER, KEY_KP_ENTER, KEY_BACKSPACE, KEY_UP, KEY_DOWN, KEY_LEFT, KEY_RIGHT, KEY_F2, KEY_F11, KEY_1, KEY_2, KEY_3, KEY_4, KEY_5, KEY_6, KEY_7, KEY_8, KEY_9, KEY_META]
@@ -207,7 +207,7 @@ static var _said_for := {}
 
 static func say(s: String, mouse := true) -> String:
 	if v["keys"].is_empty() or s == "":
-		return s.replace("{факел}", key_name(code("torch")))
+		return s.replace("{факел}", key_name(code("torch"))).replace("{смазка}", key_name(code("coat")))
 	if not is_same(_said_for, v["keys"]) or _said.size() > 400:
 		_said = {}
 		_said_for = v["keys"]
@@ -231,7 +231,7 @@ static func say(s: String, mouse := true) -> String:
 	out += s.substr(at)
 	if mouse and v["keys"].has("throw"):
 		out = out.replace("правой кнопкой", "кнопкой «%s»" % key_name(code("throw"))).replace("правую кнопку", "кнопку «%s»" % key_name(code("throw")))
-	out = out.replace("{факел}", key_name(code("torch")))
+	out = out.replace("{факел}", key_name(code("torch"))).replace("{смазка}", key_name(code("coat")))
 	_said[key] = out
 	return out
 

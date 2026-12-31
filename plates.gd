@@ -143,6 +143,9 @@ static func _picture(g, c: CanvasItem, it: Dictionary, well: Rect2, off: bool) -
 	if it.has("face"):
 		c.draw_texture_rect(Portrait.tex(Portrait.face_of(it["face"][0], it["face"][1]), "calm", false), well.grow(-2.0), false)
 		return
+	if it.has("oil"):      # флакон смазки (oils.gd)
+		g.Oils.Art.icon(c, it["oil"], well.get_center(), 5.0, 0.5 if off else 1.0)
+		return
 	var name := pic(g, it)
 	if name == "":      # просто слова: облачко речи
 		var m := well.get_center()

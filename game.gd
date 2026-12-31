@@ -920,7 +920,8 @@ const Mettle := preload("res://mettle.gd")       # атака и прочнос�
 const Svoe := preload("res://svoe.gd")          # своё оружие, собранное из частей у наковальни
 const Tiers := preload("res://tiers.gd")         # оружие из дерева, камня и железа
 const Kovka := preload("res://kovka.gd")         # ковка: мехи, молот, бадья
-const Relics := preload("res://relics.gd")      # древнее оружие, находки
+const Relics := preload("res://relics.gd")
+const Oils := preload("res://oils.gd")          # смазки: яд, масло, смола, перец      # древнее оружие, находки
 const Copper := preload("res://copper.gd")       # медное оружие и инструмент
 const Picks := preload("res://picks.gd")         # отмычки: тратятся, куются, улучшаются
 const Strip := preload("res://strip.gd")         # руны, черты и навыки: на экране один значок, список в инвентаре
@@ -1317,6 +1318,7 @@ func _apply_save(d: Dictionary) -> bool:
 	smithy.restore(d.get("smith", {}))
 	Copper.restore(d.get("copper", {}))
 	Relics.restore(d.get("relics", {}))
+	Oils.restore(d.get("oils", {}))
 	Yard.Smelt.restore(d.get("smelt"))
 	Mettle.restore(d.get("mettle", {}))
 	runes.restore(d.get("runes", {}))
@@ -1524,7 +1526,7 @@ func _save() -> void:
 		return
 	if mode == "lair":
 		_remember_stock_hand()
-	var data := JSON.stringify({"roofs": Rooftops.data(), "chill": Chill.data(), "copper": Copper.data(), "relics": Relics.data(), "loot_bag": stock_bag, "pouch": Pouch.data(self), "smelt": Yard.Smelt.data(), "pranks": Hush.Prank.data(), "mourn": Mourn.data(), "sneaks": Sneaks.data(), "siab": Siab.data(), "doves": Doves.data(), "spent": Spent.data(self), "skills": Skills.data(), "orchard": Orchard.data(), "garden_seed": Garden.data(), "herd": Herd.data(), "korvon": Korvon.data(), "fishing": Fishing.data(), "streets": streets.data(), "houses": houses.data(), "tutor": tutor.data(), "bank": bank, "moved": true, "walls": wall_known, "own_purse": own_purse, "guests": guests, "runs": runs, "up": up, "day": daytime, "blades": blades_own, "scripts": scripts, "hunger": hunger, "clock": clock, "day_n": day_n, "furn": furn_stock, "rested": rested, "clothes": clothes_own, "worn": worn, "stash": stash, "heat": heat, "bounty": bounty.data(), "dress": dress.data(), "weak": Weak.data(), "mate": Mate.data(), "yard": Yard.data(), "works": Works.data(), "guild": Guild.data(), "vaults": Vaults.data(), "bosses": Bosses.data(), "suits": Suits.data(), "carry": pause.Carry.data(), "needs": Needs.data(), "year": [Seasons.shift, Seasons.YEAR], "frost": Frost.data(), "cellar": Cellar.data(), "dishes": Dishes.data(), "wash": Wash.data(), "bath": Bath.data(), "seized": seized, "museum": museum.data(), "hot_stock": hot_stock, "jail": jail, "pantry": pantry, "garden_day": garden_day, "pen": _pen_with_walkers(), "dest": dest, "first_out": first_out, "seen": places_seen, "name": hero_name, "story": _story_kept(), "diff": difficulty, "kit": kit, "kits": kits_own, "inv": stock_inv, "inventory_hand": stock_hand, "larder": larder, "sling_start": true, "inspect": _inspect_data(), "smith": smithy.data(), "mettle": Mettle.data(), "runes": runes.data(), "made": Mettle.Made.data(), "strangers": Strangers.data(), "fest": Fest.data(), "dwellers": Dwellers.data(), "guide": Guide.data(), "way": Way.data(), "ropes": Ropes.data(self), "goals": Goals.data(), "kin": Goals.Kin.data(), "supply": Supply.data(), "power": Power.data(), "road": Road.data(), "talents": Talents.data(), "night": night.data()})
+	var data := JSON.stringify({"roofs": Rooftops.data(), "chill": Chill.data(), "copper": Copper.data(), "relics": Relics.data(), "oils": Oils.data(), "loot_bag": stock_bag, "pouch": Pouch.data(self), "smelt": Yard.Smelt.data(), "pranks": Hush.Prank.data(), "mourn": Mourn.data(), "sneaks": Sneaks.data(), "siab": Siab.data(), "doves": Doves.data(), "spent": Spent.data(self), "skills": Skills.data(), "orchard": Orchard.data(), "garden_seed": Garden.data(), "herd": Herd.data(), "korvon": Korvon.data(), "fishing": Fishing.data(), "streets": streets.data(), "houses": houses.data(), "tutor": tutor.data(), "bank": bank, "moved": true, "walls": wall_known, "own_purse": own_purse, "guests": guests, "runs": runs, "up": up, "day": daytime, "blades": blades_own, "scripts": scripts, "hunger": hunger, "clock": clock, "day_n": day_n, "furn": furn_stock, "rested": rested, "clothes": clothes_own, "worn": worn, "stash": stash, "heat": heat, "bounty": bounty.data(), "dress": dress.data(), "weak": Weak.data(), "mate": Mate.data(), "yard": Yard.data(), "works": Works.data(), "guild": Guild.data(), "vaults": Vaults.data(), "bosses": Bosses.data(), "suits": Suits.data(), "carry": pause.Carry.data(), "needs": Needs.data(), "year": [Seasons.shift, Seasons.YEAR], "frost": Frost.data(), "cellar": Cellar.data(), "dishes": Dishes.data(), "wash": Wash.data(), "bath": Bath.data(), "seized": seized, "museum": museum.data(), "hot_stock": hot_stock, "jail": jail, "pantry": pantry, "garden_day": garden_day, "pen": _pen_with_walkers(), "dest": dest, "first_out": first_out, "seen": places_seen, "name": hero_name, "story": _story_kept(), "diff": difficulty, "kit": kit, "kits": kits_own, "inv": stock_inv, "inventory_hand": stock_hand, "larder": larder, "sling_start": true, "inspect": _inspect_data(), "smith": smithy.data(), "mettle": Mettle.data(), "runes": runes.data(), "made": Mettle.Made.data(), "strangers": Strangers.data(), "fest": Fest.data(), "dwellers": Dwellers.data(), "guide": Guide.data(), "way": Way.data(), "ropes": Ropes.data(self), "goals": Goals.data(), "kin": Goals.Kin.data(), "supply": Supply.data(), "power": Power.data(), "road": Road.data(), "talents": Talents.data(), "night": night.data()})
 	# пишем рядом и подменяем: свет погас посреди записи — старое сохранение цело
 	var f := FileAccess.open(save_path + ".new", FileAccess.WRITE)
 	if f == null:
@@ -3296,6 +3298,7 @@ func _poll_input() -> void:
 	inp["wheel"] = wheel
 	wheel = 0
 	inp["torch"] = Opt.down("torch")
+	inp["coat"] = Opt.down("coat")
 	inp["build_hold"] = Opt.down("build")
 	if coop:
 		_poll_p2()
@@ -3561,6 +3564,8 @@ func _update_play(dt: float) -> void:
 	Mask.update(self)
 	Sochki.input(self)
 	Needs.keys(self)
+	Oils.keys(self, dt)
+	Oils.tick(self, dt)
 	Guild.input(self, dt)
 	Orchard.input(self)
 	Grapple.tick(self, dt)
@@ -4052,7 +4057,7 @@ func _light_at(p: Vector2) -> float:
 			var d3 := ((p - _lantern_pos(e)) * Vector2(1.0, 1.3)).length()
 			var t3 := clampf(1.0 - d3 / 230.0, 0.0, 1.0)
 			l += t3 * t3 * 0.9
-	l += torch.light_at(self, p) + net.light_at(self, p)
+	l += torch.light_at(self, p) + net.light_at(self, p) + Oils.light_at(self, p)
 	var sun := _sun_here()
 	if sun > 0.0:
 		# днём светло: тень только в переулке, а в хранилище полумрак; на рассвете и закате светлеет и темнеет
@@ -4376,7 +4381,7 @@ func _update_hero(dt: float) -> void:
 		var in_arik := lvl.in_arik(h.pos) and not Kishlak.dry_now
 		if in_arik:
 			speed *= 0.8
-		speed *= Siab.pace(self) * deep.Foes.Depths.pace(self)
+		speed *= Siab.pace(self) * deep.Foes.Depths.pace(self) * Oils.pace()
 		if h.atk_t > 0.0:
 			speed *= 0.45
 		if h.kick_t > 0.0:
@@ -4924,6 +4929,7 @@ func _hurt_enemy(e: Enemy, dmg: int, dir: Vector2, stun: float) -> void:
 		_clash(e.pos+Vector2.from_angle(e.face)*22+Vector2.UP*40,e.face)
 		_fx_burst(e.pos + Vector2.from_angle(e.face) * 22.0 + Vector2(0, -40), 6, Color("cfe8ff"), 180.0, 0.25)
 		_float("Щит!", e.pos + Vector2(-20, -100), Color("cfe8ff"))
+		Oils.clang(self, e)
 		if e.pos.distance_to(hero.pos) < 150.0:
 			hero.kb = dir * -160.0
 		if e.state != "chase":
@@ -6353,7 +6359,7 @@ func _jammed(e: Enemy) -> bool:
 func _follow(e: Enemy, target: Vector2, speed: float, dt: float) -> bool:
 	if e.pos.distance_to(target) < 22.0:
 		return true
-	speed *= Sochki.mud(self, e)
+	speed *= Sochki.mud(self, e) * Oils.drag(e)
 	var goal := lvl.tile_of(target)
 	e.repath -= dt
 	if goal != e.path_goal or e.repath <= 0.0:
@@ -6542,7 +6548,7 @@ func _update_projs(dt: float) -> void:
 	# Короткие шаги исключают пролёт пули через цель при просадке кадров.
 	for p in projs:
 		if p["own"] == "hero" and not p.has("runes"):
-			p["runes"] = hero.runes.duplicate()      # руны того оружия, что выстрелило
+			p["runes"] = Oils.load_shot(self, hero.runes.duplicate())      # руны и смазка того оружия, что выстрелило
 	var steps := maxi(1,ceili(dt*1050.0/15.0))
 	for step in steps:
 		_projectile_step(dt/steps)
@@ -6827,6 +6833,7 @@ func _update_lights() -> void:
 	Bosses.lights(self, dyn_lights)
 	Mate.lights(self, dyn_lights)
 	torch.lights(self, dyn_lights)
+	Oils.lights(self, dyn_lights)
 	net.lights(self, dyn_lights)
 	for p in projs:
 		var pp: Vector2 = p["pos"] - cam_view
@@ -6988,6 +6995,7 @@ func _draw_floor() -> void:
 	fx.draw_marks(self, floor_layer)
 	parkour.draw_floor(self, floor_layer)
 	torch.draw_floor(self, floor_layer)
+	Oils.Art.low(self, floor_layer, Oils.marks)
 
 
 # то, что отразится в воде этого кадра
@@ -7165,6 +7173,7 @@ func _draw_world() -> void:
 	# снаряды
 	for p in projs:
 		_draw_proj(p)
+		Oils.Art.shot(self, world, p, p["pos"] + Vector2(0, -float(p.get("lift", 0.0))), (p["vel"] as Vector2).normalized())
 	Javelin.draw_fly(self, c)
 	NewArms.draw_air(self, c)
 	net.life.draw_fly(self, c)
@@ -7562,6 +7571,8 @@ func _hero_pose(style: String) -> Array:
 		frame = toil[1]
 	elif Chill.on() and not net.swapped:
 		return Chill.pose()
+	elif Oils.on() and not net.swapped:
+		return Oils.pose()
 	elif h.eat_t > 0.0:
 		anim = "eat"
 		frame = int(h.t * 5.0) % 2
@@ -7587,8 +7598,11 @@ func _hero_pose(style: String) -> Array:
 # что в руке, тем и нарисовано всё время: деревянное копьё не становится железным, пока вор стоит или прыгает
 func _draw_hero() -> void:
 	Pix.mat = _arm_mat()
+	Pix.coat = Oils.look(self)
+	Pix.coat_t = time
 	_draw_hero_all()
 	Pix.mat = ""
+	Pix.coat = {}
 
 
 func _arm_mat() -> String:
@@ -9642,6 +9656,9 @@ func _draw_hero_hold() -> void:
 	if h.carry == null and Javelin.bare(h):
 		return
 	var hand := _hand(hero_look[0], hero_look[1], hero_look[2], h.face, h.pos)
+	if Oils.rubbing(self):
+		Oils.rub(self, world, hand)
+		return
 	if h.carry == null and Feats.Art.hold(self, hand):
 		return
 	if h.carry != null and GOODS[h.carry["id"]]["kind"] == "valuable":

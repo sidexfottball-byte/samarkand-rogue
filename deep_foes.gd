@@ -86,6 +86,7 @@ static func _walk(g, e, v: Vector2, dt: float, around := false) -> float:
 			var d: Vector2 = e.pos - o.pos
 			if d.length() < 40.0 and d.length() > 0.1:
 				v += d.normalized() * 60.0
+	v *= g.Oils.drag(e)
 	var was: Vector2 = e.pos
 	var j: Dictionary = e.job
 	j["veer_t"] = float(j.get("veer_t", 0.0)) - dt

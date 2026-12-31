@@ -406,6 +406,14 @@ func _chill_guest() -> void:
 	await load("res://tools/net_chill.gd").new(self).guest()
 
 
+func _oils_host() -> void:
+	await load("res://tools/net_oils.gd").new(self).host()
+
+
+func _oils_guest() -> void:
+	await load("res://tools/net_oils.gd").new(self).guest()
+
+
 func _hook_host() -> void:
 	await load("res://tools/net_hook.gd").new(self).host()
 

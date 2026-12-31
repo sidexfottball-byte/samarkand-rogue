@@ -337,6 +337,10 @@ func _start(g, who, kind: String, mode: int, reach: float, a: float, span: float
 		var ink := Arcs.tones(by, q)
 		for k in 4:
 			m.set_shader_parameter(["rim", "body", "deep", "haft"][k], ink[k])
+	elif mode in [0, 1, 3, 7] and not kind in ["wave", "boot", "fist", "gold"] and is_same(who, g.hero) and not g.Oils.look(g).is_empty():
+		var hue: Color = g.Oils.tone(g)
+		for k in 4:
+			m.set_shader_parameter(["rim", "body", "deep", "haft"][k], [hue.lightened(0.62), Color(q[1]).lerp(hue, 0.7), hue.darkened(0.45), Color(q[3]).lerp(hue, 0.3)][k])
 	m.set_shader_parameter("mode", mode)
 	m.set_shader_parameter("reach", reach)
 	m.set_shader_parameter("band", float(q[4]) if wide <= 0.0 else maxf(wide, 5.0))

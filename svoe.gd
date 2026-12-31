@@ -275,6 +275,9 @@ static func turned(c: CanvasItem, base: String, m: String, at: Vector2, ang: flo
 	return turned_im(c, _raw[id], id, base, at, ang)
 
 
+static var oil := ""      # смазка на клинке, который сейчас рисуют (pix.gd piece)
+
+
 static func turned_im(c: CanvasItem, im: Image, id: String, base: String, at: Vector2, ang: float) -> float:
 	if im == null:
 		return 20.0
@@ -282,11 +285,13 @@ static func turned_im(c: CanvasItem, im: Image, id: String, base: String, at: Ve
 	var left := cos(ang) < -0.01
 	var a := wrapf(PI - ang if left else ang, -PI, PI)
 	var k := clampi(roundi((a / PI + 0.5) * (TURNS - 1)), 0, TURNS - 1)
-	var key := "%s:%d" % [id, k]
+	var key := "%s:%d%s" % [id, k, oil]
 	if not _turned.has(key):
 		if _turned.size() > 400:
 			_turned.clear()
-		_turned[key] = ImageTexture.create_from_image(_turn(im, hold(base), (float(k) / (TURNS - 1) - 0.5) * PI))
+		var a_ := (float(k) / (TURNS - 1) - 0.5) * PI
+		var made_ := _turn(im, hold(base), a_)
+		_turned[key] = ImageTexture.create_from_image(made_ if oil == "" else load("res://oils_art.gd").dab(made_, a_, base, oil))
 	var t: Texture2D = _turned[key]
 	var side := t.get_width() * 1.5
 	c.draw_texture_rect(t, Rect2(roundf(at.x - side * 0.5), roundf(at.y - side * 0.5), -side if left else side, side), false)

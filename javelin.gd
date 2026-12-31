@@ -55,7 +55,7 @@ static func cast(g, w: String, dmg: int) -> void:
 			g.Svoe.wear(g, item)
 		elif not g.runes.mine(g, item["id"]):
 			item["dur"] = maxi(1, int(item["dur"]) - 1)
-	var arms: Dictionary = h.runes.duplicate()
+	var arms: Dictionary = g.Oils.load_shot(g, h.runes.duplicate())
 	out = {"id": w, "mat": "" if own else g.Svoe.mat(g, item["id"], item), "runes": arms, "own": own, "item": item, "pos": h.pos + dir * 16.0, "dir": dir, "left": FAR, "dmg": dmg, "hits": [], "stuck": "", "e": null, "t": 0.0, "prop": null, "lift": LIFT, "swing": true}
 	h.feat = ""
 	h.weapon = FIST.duplicate()

@@ -9,6 +9,7 @@ const Thief = preload("res://thief.gd")
 const Hero3D = preload("res://hero3d.gd")
 const Rig := preload("res://rig.gd")
 
+static var Oil = load("res://oils_art.gd")
 static var _door := Mutex.new()      # мостовая города печётся в фоне и тоже берёт отсюда картинки
 static var _imgs := {}
 static var _texs := {}
@@ -1740,12 +1741,18 @@ static func held(c: CanvasItem, name: String, hand: Vector2, ang: float, skin: C
 	fist(c, hand, skin)
 
 
+static var coat := {}                    # смазка на оружии вора, пока его рисуют: {k, lit} (oils.gd)
+static var coat_t := 0.0
 static var tip := Vector2.ZERO           # где сейчас остриё последнего нарисованного оружия (искра замаха)
 
 # оружие или его часть под любым углом, без ладони. false — такой картинки нет
 static func piece(c: CanvasItem, name: String, at: Vector2, ang: float) -> bool:
 	if "~" in mat and Svoe.KIND.has(name):
+		Svoe.oil = coat.get("k", "") if not coat.get("lit", false) else ""
 		tip = at + Vector2.from_angle(ang) * Svoe.turned(c, name, mat, at, ang)
+		Svoe.oil = ""
+		if not coat.is_empty():
+			Oil.over(c, at, tip, coat, coat_t)
 		return true
 	var strip := Hero3D.arm(name)
 	if strip == null:
@@ -1755,14 +1762,18 @@ static func piece(c: CanvasItem, name: String, at: Vector2, ang: float) -> bool:
 	var a := wrapf(PI - ang if left else ang, -PI, PI)
 	var k := clampi(roundi((a / PI + 0.5) * (Hero3D.TURNS - 1)), 0, Hero3D.TURNS - 1)
 	var of := mat.get_slice("~", 0).replace("iron", "") if name in Matter.METAL else ""
-	var key := "arm:%s:%d%s" % [name, k, of]
+	var oil: String = coat.get("k", "") if not coat.get("lit", false) else ""
+	var key := "arm:%s:%d%s%s" % [name, k, of, oil]
 	var n := strip.get_height() / 2
 	if not _texs.has(key):
 		var map: Image = strip.get_region(Rect2i(k * n, n, n, n)) if Hero3D.lit else null
-		_texs[key] = _relief(Matter.paint(strip.get_region(Rect2i(k * n, 0, n, n)), of), map)
+		var bare_: Image = Matter.paint(strip.get_region(Rect2i(k * n, 0, n, n)), of)
+		_texs[key] = _relief(bare_ if oil == "" else Oil.dab(bare_, (float(k) / (Hero3D.TURNS - 1) - 0.5) * PI, name, oil), map)
 	var side_ := n * 1.5
 	c.draw_texture_rect(_texs[key], Rect2(roundf(at.x - side_ * 0.5), roundf(at.y - side_ * 0.5), -side_ if left else side_, side_), false)
 	tip = at + Vector2.from_angle(ang) * (n * 0.75 - 5.0)
+	if not coat.is_empty():
+		Oil.over(c, at, tip, coat, coat_t)
 	return true
 
 

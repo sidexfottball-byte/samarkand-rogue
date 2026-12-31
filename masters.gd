@@ -219,6 +219,8 @@ static func smith(g, line := "") -> Dictionary:
 			return ""})
 	if g.Kuznya.sells(g):
 		opts.append({"t": "Медь и железо", "act": func(): return _metal(g)})
+	if not g.foreign:
+		opts.append({"t": "Смазки для оружия", "oil": "yad", "act": func(): return _oils(g)})
 	if list.size() + g.Talents.suits(g).size() > 1:
 		opts.append({"t": "Выбрать другую вещь", "act": func(): return Hone.choose(g, _show.bind(g), smith.bind(g))})
 	var torn: String = g.Suits.torn(g)
@@ -288,6 +290,23 @@ static func _metal(g, line := "Железо и медь, без обмана.") 
 				return _metal(g, "Держи: %s." % w[3])})
 	opts.append({"t": "Назад", "act": func(): return smith(g)})
 	return {"line": line, "opts": opts}
+
+
+# смазки (oils.gd): по одному флакону, с собой не больше трёх каждого
+static func _oils(g, line := "Намажь клинок или стрелы. Клавиша {смазка}.") -> Dictionary:
+	var opts := []
+	for q in g.Oils.shelf():
+		var k: String = q[0]
+		var it := {"oil": k, "t": "%s: %s" % [g.Oils.LIST[k]["name"], g.Oils.LIST[k]["tip"]], "sub": "%d · есть %d" % [q[1], q[2]], "act": func():
+			if g.Yard.have(g, "coins") < int(q[1]):
+				return _oils(g, "Монет не хватает.")
+			Stead.paid(g, int(q[1]), func(): return g.Oils.buy(g, k))
+			return _oils(g, "Держи: %s. С тобой %d." % [String(g.Oils.LIST[k]["name"]).to_lower(), g.Oils.have(k)])}
+		if int(q[2]) >= g.Oils.CAP:
+			it["off"] = "Больше трёх не унести."
+		opts.append(it)
+	opts.append({"t": "Назад", "act": func(): return smith(g)})
+	return {"line": g.Opt.say(line, false), "opts": opts}
 
 
 # ---------- вид ----------
