@@ -4,13 +4,13 @@ extends RefCounted
 # Ведущий упал или вышел: босс остаётся у второго с той же жизнью.
 const RATE := 0.05
 const STALE := 0.9            # писем нет дольше: дальше бой мой
-const STEPS := ["talk", "walk", "rest", "dizzy", "greed", "chain", "throw", "relight", "cut", "flash", "aim", "dash", "slash", "lunge", "smoke", "behind", "warm", "beam", "stars", "guard", "spikes", "slip", "paw", "feint", "crouch", "leap", "land", "still", "tear", "shrug", "vz_r", "vz_l", "vz_slam", "vz_hold", "vz_jab", "vz_spin", "vz_fan", "vz_vortex", "kr_a", "kr_b", "kr_fake", "kr_kick", "kr_ring", "kr_sand", "kr_back", "kr_yank", "kr_slide", "kr_storm", "gd_p1", "gd_p2", "gd_bite", "gd_rear", "gd_bite2", "gd_pounce", "gd_leash", "gd_yank", "gd_sweep", "gd_shake", "gd_tear", "gd_lunge", "gd_worry", "gd_reel", "gd_toss", "gd_brake"]
+const STEPS := ["talk", "walk", "rest", "dizzy", "greed", "chain", "throw", "relight", "cut", "flash", "aim", "dash", "slash", "lunge", "smoke", "behind", "warm", "beam", "stars", "guard", "spikes", "slip", "paw", "feint", "crouch", "leap", "land", "still", "tear", "shrug", "vz_r", "vz_l", "vz_slam", "vz_hold", "vz_jab", "vz_spin", "vz_fan", "vz_vortex", "kr_a", "kr_b", "kr_fake", "kr_kick", "kr_ring", "kr_sand", "kr_back", "kr_yank", "kr_slide", "kr_storm", "gd_p1", "gd_p2", "gd_bite", "gd_rear", "gd_bite2", "gd_pounce", "gd_leash", "gd_yank", "gd_sweep", "gd_shake", "gd_tear", "gd_lunge", "gd_worry", "gd_reel", "gd_toss", "gd_brake", "ow_rise", "ow_aim", "ow_dive", "ow_land", "ow_gust", "ow_sky", "ow_burn", "ow_fall"]
 const SHAPES := ["circle", "cone", "line"]
 const THINGS := ["boss_coffer", "boss_wick", "boss_mirror", "boss_winch"]      # что в зале можно тронуть
 const STYLES := ["guard", "bandit", "shield", "emir"]      # emir — тени Зулмат-бека
 const MARKS := 14
 const MEN := 5
-enum Kind {STATE, HIT, TOUCH, TRICK, PARRY, GRAB}
+enum Kind {STATE, HIT, TOUCH, TRICK, PARRY, GRAB, STAR}
 enum Is {OUT = 1, HOWLS = 2, TWICE = 4, SNIFFS = 8, DARK = 16, MOVING = 32, OPEN = 64, FLASH = 128}
 enum Mark {STAR = 1, BAG = 2, LIGHT = 4, SAFE = 8, SHADE = 16, JAWS = 32, LOW = 64, SPIKES = 128}
 enum Man {DEAD = 1, MOVING = 2, WINDUP = 4, SWING = 8}
@@ -83,7 +83,7 @@ func tick(g, dt: float) -> void:
 		| (Is.DARK if F["dark"] > 0.0 else 0) | (Is.MOVING if e.moving else 0) | (Is.OPEN if F.get("open", false) else 0) | (Is.FLASH if e.flash > 0.0 else 0))
 	s.put_half(-9.0 if F["beam"] == -1.0 else wrapf(F["beam"], -PI, PI))
 	s.put_half((F.get("dir", Vector2.DOWN) as Vector2).angle())
-	s.put_u8(clampi(int(F.get("left", 0)), 0, 9))
+	s.put_u8(clampi(int(F.get("left", 0)), 0, 255))
 	s.put_half(clampf(F.get("lamp_s", 0.0), 0.0, 99.0))
 	_body(s, e, 0)
 	var men: Array = F["men"].slice(0, MEN)
@@ -178,6 +178,13 @@ func on_boss(g, l) -> bool:
 				return false
 			if both(g) and not following(g) and g.Bosses.F["over"] == "" and g.Bosses.F.get("key", "") == "registan":
 				g.Bosses.Hound.seize(g.Bosses, g, g.Bosses.F["e"], 1)
+			return true
+		Kind.STAR:
+			var k: int = l.u8()
+			if not l.done() or k >= 5:
+				return false
+			if both(g) and not following(g) and g.Bosses.F["over"] == "" and g.Bosses.F["step"] == "ow_sky":
+				g.Bosses.F["left"] = int(g.Bosses.F.get("left", 0)) | (1 << k)
 			return true
 	return false
 
@@ -424,6 +431,15 @@ func grab(g) -> void:
 		net.say(s)
 
 
+# гость разбил звезду созвездия
+func star(g, k: int) -> void:
+	if following(g):
+		var s = net.Pen.new(net.Msg.BOSS)
+		s.s.put_u8(Kind.STAR)
+		s.s.put_u8(k)
+		net.say(s)
+
+
 func parry(g) -> void:
 	if following(g):
 		var s = net.Pen.new(net.Msg.BOSS)
@@ -474,7 +490,7 @@ func _echo(g, step: String) -> void:
 		return
 	match step:
 		"dizzy":
-			var word: String = {"bazaar": "Собирает монеты", "registan": "Тычет фонарём в фитиль" if F["sniffs"] else "Влетел в стену!", "slums": "Когти застряли!" if F["out"] else "Сабля застряла!", "observatory": "Ослеп", "palace": "Клинок в камне!"}[F["key"]]
+			var word: String = {"bazaar": "Собирает монеты", "registan": "Тычет фонарём в фитиль", "slums": "", "observatory": "Ослеп", "palace": ""}[F["key"]]
 			B._dizzy(g, e, F["rest"], word)
 			if F["key"] == "observatory":
 				g.fx.fire_hit(e.pos, false)
@@ -495,6 +511,18 @@ func _echo(g, step: String) -> void:
 			g._sfx("chain", e.pos, 4.0)
 			g._sfx("crash", e.pos, -2.0)
 			g._float("Цепь натянулась!", e.pos + Vector2(-60, -130), Color("ffe08a"))
+		"ow_rise":
+			g._sfx("leap", e.pos, 2.0, 0.05)
+		"ow_dive":
+			g._sfx("sw_heavy", e.pos, 2.0, 0.1)
+		"ow_gust":
+			g._sfx("sw_light", e.pos, 2.0, 0.1)
+		"ow_sky":
+			g._sfx("shout", e.pos, -2.0)
+			g._float("Бей по звёздам!", B.Owl.center(B, g) + Vector2(-72, -60), Color("fff6dc"))
+		"ow_fall":
+			g._sfx("good", null, 0.0)
+			g._float("Небо рухнуло!", e.pos + Vector2(-70, -150), Color("9fe8c8"))
 		"gd_brake":
 			g._sfx("chain", e.pos, 2.0)
 			g._float("Учуял подвох!", e.pos + Vector2(-60, -130), Color("ffd0a0"))

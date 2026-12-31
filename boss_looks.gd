@@ -85,6 +85,16 @@ static func eyes(e, a: float) -> Vector2:
 static func _owl(F: Dictionary, e, st: float, t: float) -> Array:
 	match F["step"]:
 		"warm", "beam": return ["glare", int(st * 10.0), true]
+		"ow_rise": return ["rise", int(st / preload("res://owl_fight.gd").RISE * 8.0), false]
+		"ow_aim": return ["fly", int(t * 14.0), true]
+		"ow_dive": return ["dive", int(st * 16.0), true]
+		"ow_land": return ["rise", 7 - int(st * 16.0), false] if st < 0.25 else ["idle", int(t * 8.0), true]
+		"ow_gust":
+			var w: float = preload("res://owl_fight.gd").GUST
+			return ["gust", int(st / w * 4.0) if st < w else 4 + int((st - w) * 16.0), false]
+		"ow_sky": return ["fly", int(t * 8.0), true]
+		"ow_burn": return ["call", 4 + int(st * 9.0) % 4, true]
+		"ow_fall": return ["crash", int(st / preload("res://owl_fight.gd").FALL * 3.0) if st < 0.45 else 3 + int((st - 0.45) * 8.0), false]
 		"stars": return ["call", int(st * 11.0) if st < 0.6 else 6 + int(st * 7.0) % 2, false]
 		"dizzy": return ["dizzy", int(st * 6.0), true]
 		"rest":
@@ -192,13 +202,20 @@ static func draw(g, F: Dictionary, e) -> bool:
 	if F["over"] != "":      # лежит мордой к нам, а не спиной
 		look = Vector2(0.7 if look.x >= 0.0 else -0.7, 0.7)
 	var side := absf(look.x)
-	var up: float = Captive.lift(F) if kind == "captive" else preload("res://hound_fight.gd").lift(F) if kind == "hound" else 0.0
+	var up: float = Captive.lift(F) if kind == "captive" else preload("res://hound_fight.gd").lift(F) if kind == "hound" else preload("res://owl_fight.gd").lift(F) if kind == "owl" else 0.0
 	var small := 1.0 - up / 420.0
 	c.draw_set_transform(e.pos + Vector2(0, -4), 0.0, Vector2(1.0, lerpf(0.62, 0.42, side)))
 	c.draw_circle(Vector2.ZERO, lerpf(40.0, 58.0, side) * small, Color(0, 0, 0, 0.3))
 	c.draw_circle(Vector2.ZERO, lerpf(30.0, 44.0, side) * small, Color(0, 0, 0, 0.22))
 	c.draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 	var mod := Color(1.9, 1.5, 1.5) if e.flash > 0.0 else Color.WHITE
+	if kind == "owl" and F["dark"] > 0.0 and F["over"] == "":      # в темноте: голубой свет под ней и светлее перо
+		c.draw_set_transform(e.pos + Vector2(0, -10), 0.0, Vector2(1.0, 0.62))
+		for k in 5:
+			c.draw_circle(Vector2.ZERO, 108.0 - k * 17.0, Color(0.62, 0.74, 1.0, 0.055))
+		c.draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+		if e.flash <= 0.0:
+			mod = Color(1.5, 1.55, 1.7)
 	if kind == "hound" and F["dark"] > 0.0 and F["over"] == "":      # в темноте: светлое пятно на полу под ним и чуть светлее шерсть
 		c.draw_set_transform(e.pos + Vector2(0, -16), 0.0, Vector2(1.0, 0.66))
 		for k in 5:

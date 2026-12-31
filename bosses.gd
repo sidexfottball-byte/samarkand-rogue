@@ -15,6 +15,7 @@ const Looks := preload("res://boss_looks.gd")
 const Captive := preload("res://captive.gd")
 const Buran := preload("res://buran_fight.gd")
 const Hound := preload("res://hound_fight.gd")
+const Owl := preload("res://owl_fight.gd")
 const Father := preload("res://father.gd")
 const Unstick := preload("res://unstick.gd")
 const Changer := preload("res://changer_fight.gd")
@@ -27,7 +28,7 @@ const LIST := {
 		"cry": "Рычит. Цепь от ошейника уходит в кольцо в полу.", "beast": true, "use": "Показать приказ с печатью"},
 	"slums": {"hall": "Берлога атамана", "name": "Атаман Кара-Буран", "style": "bandit", "wid": "sabre", "armed": true, "hp": 124, "at": Vector2(30.8, 18.3), "floor": "clay",
 		"cry": "Один? Ко мне? Уважаю. Ну, покажи себя!", "use": "Высыпать утаённую долю"},
-	"observatory": {"hall": "Зал звездочёта", "name": "Звездочёт эмира", "style": "elder", "wid": "dagger", "armed": false, "hp": 49, "at": Vector2(40.0, 4.3), "floor": "marble",
+	"observatory": {"hall": "Зал звездочёта", "name": "Звездочёт эмира", "style": "elder", "wid": "dagger", "armed": false, "hp": 76, "at": Vector2(40.0, 4.3), "floor": "marble",
 		"cry": "Звёзды сказали: сегодня ты сгоришь.", "use": "Вставить кривую линзу"},
 	"palace": {"hall": "Тронный зал", "name": "Зулмат-бек", "style": "emir", "wid": "sabre", "armed": true, "hp": 93, "at": Vector2(-1, -1), "floor": "marble",
 		"cry": "Вор? В моём дворце? Живым не выйдешь!", "use": "Отпереть лебёдку крюком"},
@@ -603,7 +604,7 @@ static func _think(g, e, dt: float) -> void:
 		"bazaar": Changer.think(g.Bosses, g, e, dt, to)
 		"registan": Hound.think(g.Bosses, g, e, dt, to)
 		"slums": Buran.think(g.Bosses, g, e, dt, to)
-		"observatory": _stargazer(g, e, dt, to)
+		"observatory": Owl.think(g.Bosses, g, e, dt, to)
 		"palace":
 			if F.get("beast", false): Captive.think(g.Bosses, g, e, dt, to)
 			else: _emir(g, e, dt, to)
@@ -703,6 +704,8 @@ static func _turn(g, e) -> void:
 		"observatory":
 			word = "Небо, упади!"
 			F["howls"] = true
+			F["sky_at"] = F["t"] + 0.5      # в темноте первым делом рисует созвездие (owl_fight.gd)
+			_dark(g, true)
 		"palace":
 			word = "Стража! Щиты!" if F["phase"] == 2 else "Хватит масок. Я Зулмат, тьма."
 			if Looks.on("palace") and not F.get("man", false):
@@ -807,56 +810,6 @@ static func _set_observatory(g) -> void:
 				for seg in [[-13, -40, -2, -26], [-2, -26, -8, -18], [-2, -26, 8, -20], [-2, -26, 1, -38], [8, -20, 13, -10], [-2, -26, -12, -30]]:
 					c.draw_line(q["pos"] + Vector2(seg[0], seg[1]), q["pos"] + Vector2(seg[2], seg[3]), Color("1c2030"), 3.0)
 					c.draw_line(q["pos"] + Vector2(seg[0], seg[1]), q["pos"] + Vector2(seg[2], seg[3]), Color("eef6ff"), 1.0)
-
-
-static func _stargazer(g, e, dt: float, to: Vector2) -> void:
-	for p in g.props:
-		if p.get("mirror", false) and p["set"] > 0.0:
-			p["set"] = maxf(0.0, p["set"] - dt)
-			if p["set"] == 0.0:
-				p["kind"] = "use"
-	match F["step"]:
-		"walk":
-			if _go(g, e, at(g, 11.0, 5.6), 140.0, dt):
-				e.moving = false
-			e.face = to.angle()
-			if F["st"] > 0.9:
-				F["n"] += 1
-				if F["n"] % 2 == 1:
-					F["beam"] = to.angle() + 1.5
-					F["turn"] = -1.0 if F["n"] % 4 == 1 else 1.0
-					if F["turn"] > 0.0:
-						F["beam"] = to.angle() - 1.5
-					g._sfx("fire_hit", e.pos, -4.0)
-					_to("warm")
-				else:
-					var n := 5 if F["phase"] == 1 else 9
-					for k in n:
-						var p: Vector2 = g.hero.pos if k % 3 == 0 else at(g, randf_range(1.0, 21.0), randf_range(2.4, 11.2))
-						mark(g, "circle", {"at": p, "r": 66.0, "max": 1.0 + k * 0.2, "star": true, "done": _star_down.bind(g)})
-					_to("stars")
-		"warm":      # тонкий луч показывает, откуда пойдёт
-			e.face = F["beam"]
-			if F["st"] > 0.8:
-				_to("beam")
-		"beam":
-			F["beam"] += dt * F["turn"] * (1.25 if F["phase"] == 1 else 1.7)
-			e.face = F["beam"]
-			for p in g.props:
-				if p.get("mirror", false) and p["set"] > 0.0 and absf(angle_difference(F["beam"], (p["pos"] - e.pos).angle())) < 0.09:
-					p["set"] = 0.0      # от своего же луча зеркало трескается: второй раз тем же не поймать
-					p["cracked"] = true
-					g._float("Зеркало треснуло", p["pos"] + Vector2(-70, -60), Color("cfe8ff"))
-					_burn(g, e, 8)
-					return
-			if F["st"] > (4.2 if F["phase"] == 1 else 3.4):
-				F["beam"] = -1.0
-				_rest(1.3)
-		"stars":
-			e.anim = "alert"
-			if F["st"] > (2.2 if F["phase"] == 1 else 3.0):
-				e.anim = ""
-				_rest(1.2)
 
 
 static func _burn(g, e, dmg: int) -> void:
@@ -1085,6 +1038,8 @@ static func ward(g, e) -> bool:
 		return true
 	if F["key"] == "registan" and (Hound.lift(F) > 12.0 or Hound.blocks(g.Bosses, g, e)):
 		return true
+	if F["key"] == "observatory" and Owl.high(F):      # в небе не достать
+		return true
 	if _slips(g, e):
 		return true
 	if F.get("beast", false):
@@ -1095,7 +1050,7 @@ static func ward(g, e) -> bool:
 		e.hp -= 3                  # отец на миг пришёл в себя и не защищается
 	if F["key"] == "bazaar" and F["step"] in ["rest", "throw", "greed"]:
 		e.hp -= 1                  # переводит дух после серии: бить выгоднее
-	if F["step"] in ["gd_yank", "gd_reel"]:
+	if F["step"] in ["gd_yank", "gd_reel", "ow_fall", "ow_land"]:
 		e.hp -= 1                  # лежит лапами вверх или отшатнулся: открыт
 	if F["key"] == "slums" and F["step"] == "rest":
 		e.hp -= 1                  # отдувается
@@ -1254,6 +1209,8 @@ static func _touch(g, e) -> void:
 	match F["key"] + " " + F["step"]:
 		"registan gd_leash", "registan gd_sweep", "registan gd_lunge":
 			Hound.touch(g.Bosses, g, e)
+		"observatory ow_dive":
+			Owl.touch(g.Bosses, g, e)
 		"registan dash", "slums lunge", "palace dash":
 			if not F.get("hit", false) and e.pos.distance_to(h.pos) < (66.0 if F.get("beast", false) else 48.0):
 				F["hit"] = true
@@ -1288,6 +1245,10 @@ static func update(g, dt: float) -> void:
 		Hound.hold(g.Bosses, g, e, dt)
 		if F.is_empty():
 			return
+	if F["key"] == "observatory":
+		Owl.hold(g.Bosses, g, e, dt)
+		if F.is_empty():
+			return
 	if F["key"] == "palace":
 		_lamp(g, e, dt)
 
@@ -1312,6 +1273,7 @@ static func draw_low(g, c: CanvasItem) -> void:
 		for k in 12:
 			var v := Vector2.from_angle(k * TAU / 12.0)
 			c.draw_line(at(g, 11.0, 5.6) + v * 70.0, at(g, 11.0, 5.6) + v * 232.0, Color(0.55, 0.75, 1.0, 0.16), 3.0)
+		Owl.draw_low(g.Bosses, g, c)
 	for m in F["marks"]:
 		_draw_mark(g, c, m)
 

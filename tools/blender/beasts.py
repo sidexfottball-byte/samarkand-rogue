@@ -181,7 +181,12 @@ def owl(anim, t, k, n):
     a = 2 * pi * k / max(1, n); m = Mesh(); line = lambda p, r, c, part, **kw: m.tube(p, r if isinstance(r, (list, tuple)) else [r] * len(p), c, part, n=kw.pop("n", 9), **kw)
     # поза: высота, наклон тела, раскрытие крыльев, взмах вверх, поворот и наклон головы, глаза: 0 смотрит, 1 полыхает, веки
     z, lean, open_, up, turn, nod, blaze, lid, legs = 0.0, .04, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0
-    if anim == "idle": turn = .5 * sin(a); z = .5 * sin(a); lid = 1.0 if k == n - 1 else 0.0
+    sweep, talons = 0.0, 0.0                                          # крылья вперёд; когти выставлены
+    if anim == "rise": z = float(keys(t, (0, -6), (.3, -7), (.6, 4), (1, 13))); open_ = float(keys(t, (0, .35), (.3, .8), (1, 1))); up = float(keys(t, (0, -.3), (.35, 1.0), (.65, -.9), (1, .2))); lean = float(keys(t, (0, .5), (.4, .35), (1, .2))); nod = float(-.3 * t); legs = float(t > .5)
+    elif anim == "dive": z = 6; open_ = .62 + .03 * sin(a); up = .55 + .08 * sin(a); lean = 1.12; nod = -.75; blaze = 1.0; talons = 1.0; sweep = -.35
+    elif anim == "gust": open_ = 1.0; up = float(keys(t, (0, .3), (.3, 1.05), (.55, -.15), (.75, -.45), (1, -.2))); sweep = float(keys(t, (0, 0), (.3, -.35), (.55, 1.0), (.75, 1.1), (1, .25))); lean = float(keys(t, (0, .1), (.3, -.12), (.55, .5), (1, .2))); z = float(keys(t, (0, 3), (.3, 7), (.6, 2), (1, 3))); nod = float(keys(t, (.3, -.2), (.55, .2), (1, 0))); blaze = 0.0
+    elif anim == "crash": u = float(keys(t, (0, 0), (.45, 1), (1, 1))); z = 9 - 9 * u + (2.0 * sin(3 * pi * max(0, t - .45)) if t > .45 else 0); open_ = .92; up = -.15 - .42 * u; lean = .2 + .45 * u; nod = .7 * u; lid = u; turn = .25 * u
+    elif anim == "idle": turn = .5 * sin(a); z = .5 * sin(a); lid = 1.0 if k == n - 1 else 0.0
     elif anim == "fly": z = 11 + 3.5 * sin(a + 2.2); open_ = 1.0; up = .95 * sin(a); lean = .34; nod = -.28; legs = 1.0
     elif anim == "glare": open_ = .62 + .04 * sin(a); up = .10 + .05 * sin(a); lean = .95; nod = .06; blaze = 1.0; z = -5 + .4 * sin(2 * a)
     elif anim == "call": u = ease(t * 2.2) if n > 4 else 1; open_ = float(.25 + .75 * u); up = float(-.4 + 1.25 * u + .06 * sin(3 * a)); nod = float(-.55 * u); lean = float(.04 - .12 * u); z = float(2 * u)
@@ -190,7 +195,9 @@ def owl(anim, t, k, n):
     lift = max(0.0, z) if anim == "fly" else 0.0; O = v3(0, 0, 14 + z); Rb = rx(lean); at = lambda x, f, h: O + Rb @ v3(-x, -f, h - 14)
     # лапы
     for s, part in ((1, LEG_R), (-1, LEG_L)):
-        hip = at(s * 6.5, 0, 15); foot = v3(-s * 7.0, -1.5 if not legs else 7, 2.0 + lift * (.9 if legs else 0)); line([hip, foot + v3(0, 0, 3.5)], [6.2, 3.4], tone(DUSK, -.1), part, n=11)
+        hip = at(s * 6.5, 0, 15); foot = v3(-s * 7.0, -1.5 if not legs else 7, 2.0 + lift * (.9 if legs else 0))
+        if talons: foot = v3(-s * 8.0, -21.0, 8.0 + z)                     # когти вперёд
+        line([hip, foot + v3(0, 0, 3.5)], [6.2, 3.4], tone(DUSK, -.1), part, n=11)
         for x, f in ((-2.6, 4.6), (0, 5.8), (2.6, 4.6), (0, -4.4)): p = foot + v3(x, -f * (1 if not legs else .4), -.2 if not legs else -3); line([foot + v3(0, 0, 1.6), p], [1.9, 1.3], GOLD * .9, part, n=7); line([p, p + v3(x * .35, -f * .8, -1.6)], [1.5, .2], rgb("1c1828"), GEAR, n=6)
     # хвост веером
     for q in (-2, -1, 0, 1, 2): b = at(q * 1.6, -9, 15); line([b, b + Rb @ v3(-q * 3.6, 9, -11)], [3.4, 3.0], NIGHT if q % 2 else DUSK, body.TAIL if q % 2 else SASH, n=8, flat=.4)
@@ -207,7 +214,7 @@ def owl(anim, t, k, n):
     # крылья
     for s in (1, -1):
         o = open_; A, B = ARM_R if s > 0 else ARM_L, SASH if s > 0 else HAIRS; ang = up * 1.0
-        sh = at(s * 13.0, -1.5, 40); fold_e, fold_w = at(s * 18.4, -3, 27), at(s * 17.0, 4.5, 39); r1 = v3(-s * cos(.35 + ang * .8), .10, sin(.35 + ang * .8)); r2 = v3(-s * cos(.10 + ang * 1.1), .04, sin(.10 + ang * 1.1))
+        sh = at(s * 13.0, -1.5, 40); fold_e, fold_w = at(s * 18.4, -3, 27), at(s * 17.0, 4.5, 39); r1 = v3(-s * cos(.35 + ang * .8), .10 - .75 * sweep, sin(.35 + ang * .8)); r2 = v3(-s * cos(.10 + ang * 1.1) * (1 - .35 * max(0, sweep)), .04 - 1.15 * sweep, sin(.10 + ang * 1.1))
         el = fold_e * (1 - o) + (sh + r1 * 21) * o; wr = fold_w * (1 - o) + (el + r2 * 24) * o; N = 13
         for i in range(N):
             u = i / (N - 1); base = el * (1 - min(1, u * 1.5)) + wr * min(1, u * 1.5) if u < .667 else wr
@@ -251,7 +258,7 @@ def owl(anim, t, k, n):
     return m
 
 SCALE = 13
-OWL = {"idle": 8, "fly": 8, "glare": 6, "call": 8, "dizzy": 6, "lie": 4}
+OWL = {"idle": 8, "fly": 8, "glare": 6, "call": 8, "dizzy": 6, "lie": 4, "rise": 8, "dive": 4, "gust": 9, "crash": 7}
 # ---------- Кара-Буран, чёрная буря: чудище, что ходило в шкуре атамана ----------
 MURK, SOOT, DUST, SAND, GOLDS = map(rgb, ("75556a", "3e2c42", "a0704e", "dca264", "f6d294"))
 COAT, WOOL, FACE, BEARD, SASHR = map(rgb, ("7c7a78", "98928a", "c08a62", "8a3424", "b03a30"))
