@@ -115,6 +115,10 @@ static func run(game) -> String:
 		_ok("в задании не чихает: " + n, C.hushed(g))
 		s.q = keep
 	_ok("на улице можно", not C.hushed(g))
+	var dev = g._enemy("guard", g.hero.pos.x / TS - g.build_off.x + 3.0, g.hero.pos.y / TS - g.build_off.y, [], 0.0)
+	dev.job["boss"] = true
+	_ok("с хозяином логова не чихает", C.hushed(g))
+	g.enemies.erase(dev)
 	for how in ["hide", "ride", "carry"]:
 		_out()
 		C.next = 0.01

@@ -125,6 +125,8 @@ static func can(g) -> bool:
 static func hushed(g) -> bool:
 	if not g.Stage.on.is_empty() or g.mode != "play" or g.jail != null or g.scene != null or g.Bosses.on(g) or g.Sneaks.on(g) or g.streets.place != "street" or g.lvl.key == "school":
 		return true
+	if g.enemies.any(func(e): return not e.dead and e.job.get("boss", false)):      # хозяин логова: у подземных боссов тоже без чиха
+		return true
 	if _tasks.is_empty():
 		for n in TASKS:
 			_tasks.append(load("res://%s.gd" % n))
