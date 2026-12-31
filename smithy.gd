@@ -250,8 +250,8 @@ func done(g) -> void:
 			return
 		if own:
 			g._sfx("good", null, 0.0)
-			g.den.pop(g.Tiers.made(g, id, fine), at + Vector2(0, -120))
-			g.FirstArm.made(g, id)
+			var word: String = g.Tiers.made(g, id, fine)
+			g.den.pop("Сабля в руке!" if g.FirstArm.made(g, id) else word, at + Vector2(0, -120))
 			if praise != "":
 				g._lair_say(praise + ".")
 			g._save()

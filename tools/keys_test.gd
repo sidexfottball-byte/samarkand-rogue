@@ -119,6 +119,12 @@ func _go() -> void:
 	await _wait(1.0)
 	_ok("skip", g.mode == "lair" and not g.school.active, g.mode)
 	await _read()
+	# предлагают первую саблю; отказался — больше не спрашивают
+	_ok("first_arm", await _until(func(): return g.Talk.on != null, 4.0), g.story.get("first_arm", ""))
+	await _wait(0.4)
+	await _key(KEY_2)
+	await _wait(2.0)
+	_ok("first_arm_no", g.Talk.on == null and g.story.get("first_arm", "") == "asked", g.Talk.on)
 	# первый выход: вечер, светло, своя дверь за спиной; ею же и домой
 	await _wait(1.0)
 	await _key(KEY_W, 0.6)

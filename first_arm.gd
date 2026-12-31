@@ -37,7 +37,7 @@ static func tick(g, dt: float) -> void:
 	_t = 0.0
 	g.story["first_arm"] = "asked"
 	var lack: int = maxi(0, 3 - g.Yard.have(g, "wood"))
-	Talk.open(g, null, g.hero_name if g.hero_name.strip_edges() != "" else "Вор", g._portrait_who("Вор"),
+	Talk.open(g, null, g.hero_name if g.hero_name.strip_edges() != "" else "Вор", "me:" + g._portrait_who("Вор"),
 		"С одной пращой вблизи придётся туго. На наковальне можно вытесать деревянную саблю%s." % (", доски я припас" if lack > 0 else ""), [
 		{"t": "Вытесать саблю", "sub": "дерево 3", "act": func():
 			Talk.close()
@@ -61,12 +61,14 @@ static func _go(g, lack: int) -> void:
 
 
 # первая сабля сразу в руке: новичок ещё не знает про сумку
-static func made(g, id: String) -> void:
+static func made(g, id: String) -> bool:
 	if id != ID or g.story.get("first_arm", "") != "make":
-		return
+		return false
 	g.story["first_arm"] = "done"
 	if g.hero.weapon == null and not g.hero.inv.is_empty() and g.hero.inv[-1].get("id", "") == ID:
 		g.hero.weapon = g.hero.inv.pop_back()
 		g.hero.weapon.erase("k")
 		g.hero.holster = false
 		g.hero.blade_on = ""
+		return true
+	return false

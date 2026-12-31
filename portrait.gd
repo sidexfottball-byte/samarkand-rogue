@@ -82,6 +82,8 @@ static func tex(who: String, mood := "calm", blink := false) -> ImageTexture:
 
 # торговец со своим лицом или общий облик его наряда
 static func face_of(nm: String, style: String) -> String:
+	if style.begins_with("me:"):      # вор говорит сам с собой
+		return style.substr(3)
 	return nm if LOOK.has(nm) else (style if style == "father" else style + "/" + nm)
 
 
