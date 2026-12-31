@@ -48,6 +48,9 @@ var _inventory_page := 0
 var _inventory_wheel := 0
 var _suppress_attack := false
 var _trade_visible := false
+var _windowed := false      # в прошлом кадре поверх мира было окно
+var _ui_lmb := false        # эта кнопка нажата в окне: в мир не идёт, пока не отпустят
+var _ui_rmb := false
 var _returning_to_title := false
 const MAP_REVEAL := 0.26
 const MAP_FOCUS := 0.17
@@ -364,6 +367,19 @@ func update(g, dt: float) -> bool:
 		Carry.held = {}
 		Runes.hold = {}
 	Carry.told_t = maxf(0.0, Carry.told_t - dt)
+	# одно место для всех окон (разговор с любым жителем, вопрос стражника, сценка, стройка, ковка): нажатие в окне,
+	# и то, которым окно закрыли, не становится ударом (31.12)
+	var windowed: bool = g.mode == "play" and (g.Talk.on != null or g.inspect != null or g.scene != null or g.Yard.building or not g.smithy.work.is_empty())
+	_ui_lmb = lmb and (_ui_lmb or windowed or _windowed)
+	_ui_rmb = rmb and (_ui_rmb or windowed or _windowed)
+	_windowed = windowed
+	if not windowed:
+		if _ui_lmb:
+			g.inp["attack"] = false
+			g.inp["left_click"] = false
+		if _ui_rmb:
+			g.inp["throw"] = false
+			g.inp["wall"] = false
 	var trading: bool = g.mode == "play" and (h.trade != null)
 	# Торговец может закрыть окно сам. Не превращаем кнопку, уже удержанную
 	# над вкладкой, в удар после такого закрытия. Новый клик остаётся обычным.

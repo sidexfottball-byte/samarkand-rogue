@@ -97,6 +97,9 @@ done
 # настоящая игра клавишами: чистое сохранение, меню, пролог, уроки, логово, выход в город
 mkdir -p "$TMP/keys"
 slot; XDG_DATA_HOME="$TMP/keys" timeout 200 "$GODOT" --headless --fixed-fps 60 --path . -s res://tools/keys_test.gd >"$TMP/keys.log" 2>&1 &
+# нажатие в окне жителя не становится ударом
+mkdir -p "$TMP/click"
+slot; XDG_DATA_HOME="$TMP/click" timeout 200 "$GODOT" --headless --fixed-fps 60 --path . -s res://tools/click_test.gd >"$TMP/click.log" 2>&1 &
 # меню клавишами и мышью: настройки действуют и помнятся, новая игра поверх старой, выход посреди дела
 mkdir -p "$TMP/menu"
 slot; XDG_DATA_HOME="$TMP/menu" timeout 300 "$GODOT" --headless --fixed-fps 60 --path . -s res://tools/menu_test.gd >"$TMP/menu.log" 2>&1 &
@@ -118,6 +121,8 @@ grep -q "^KEYS_RESULT true" "$TMP/keys.log" && ! grep -qE "SCRIPT ERROR|Parse Er
 sed -i "/Nonexistent 'int' constructor/d" "$TMP/menu.log"
 grep -E "^MENU_RESULT|SCRIPT ERROR|Parse Error" "$TMP/menu.log" || true
 grep -q "^MENU_RESULT true" "$TMP/menu.log" && ! grep -qE "SCRIPT ERROR|Parse Error" "$TMP/menu.log" || { echo "ПЛОХО: меню (настройки, новая игра поверх старой, выход посреди вылазки, погони и обыска)"; fail=1; }
+grep -E "^CLICK_RESULT|SCRIPT ERROR|Parse Error" "$TMP/click.log" || true
+grep -q "^CLICK_RESULT true" "$TMP/click.log" && ! grep -qE "SCRIPT ERROR|Parse Error" "$TMP/click.log" || { echo "ПЛОХО: клик по окну жителя бьёт его"; fail=1; }
 out=$(cat "$TMP/smithy.log")
 echo "$out" | grep -E "^ONLY |SCRIPT ERROR|Parse Error" || true
 echo "$out" | grep -qE "SCRIPT ERROR|Parse Error" && fail=1
