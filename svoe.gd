@@ -194,6 +194,20 @@ static func _dye(n: int, plain: Array) -> Array:
 	return [c.lerp(Color("1c1238"), 0.62), c.lerp(Color("2a1840"), 0.3), c, c.lerp(Color("fff2cc"), 0.34), c.lerp(Color("fffdf0"), 0.72)]
 
 
+# краски маха (smear.gd): тело и тень в цвет клинка, древко в цвет рукояти
+static func ink(q: Array, code: String) -> Array:
+	if code == "" or at(code, "dye") + at(code, "wrap") == 0:
+		return q
+	q = q.duplicate()
+	if at(code, "dye") > 0:
+		var c := Color(DYES[at(code, "dye")])
+		q[1] = c.lerp(Color("fff2cc"), 0.12).to_html(false)
+		q[2] = c.lerp(Color("1c1238"), 0.55).to_html(false)
+	if at(code, "wrap") > 0:
+		q[3] = DYES[at(code, "wrap")]
+	return q
+
+
 # base — картинка обычной вещи, m — "copper~120304"
 static func art(base: String, m: String) -> Image:
 	var im := _bare(base, m)

@@ -301,10 +301,11 @@ func _things_host() -> void:
 	for d in dials:
 		d["sign"] = posmod(int(d["want"]) - (1 if d == dials[0] else 0), 4)
 	g.Places._turn(g, dials[0])
-	g.hero.weapon = {"id": "mace", "dur": 7, "max": 10, "src": ""}
+	g.hero.weapon = {"id": "mace", "dur": 7, "max": 10, "src": "craft:1~231205"}
 	g.hero.holster = false
 	g.hero.blade_on = ""
 	_ok("dropped", g._drop_active_weapon())
+	g.hero.weapon = {"id": "copper_spear", "dur": 9, "max": 10, "src": "craft:0~310275"}      # своя сборка в руке: друг видит её такой же (svoe.gd)
 	g.houses.robbed[g.houses.doors[5]["id"]] = g.day_n
 	# вещи в чужом конце города смотрим сразу все: в игре их видит тот, кто рядом
 	g.net.world._scan(g, g.town.props_all)
@@ -336,9 +337,14 @@ func _things_guest() -> void:
 	g.net.world.mourn(g, "")
 	_ok("house", await _until(func(): return g.houses.robbed.get(g.houses.doors[5]["id"]) == 4, 3.0), g.houses.robbed)
 	_ok("mace_seen", await _until(func(): return not _fallen().is_empty(), 5.0))
+	_ok("own_seen", await _until(func(): return g.net.ghost != null and g.net.ghost.weapon != null and g.Svoe.of(g.net.ghost.weapon) == "310275", 5.0), g.net.ghost.weapon if g.net.ghost != null else null)
+	var hand := [""]
+	g.net.as_ghost(g, func(): hand[0] = g._arm_mat())
+	_ok("own_drawn", hand[0] == "copper~310275", hand)
 	if not _fallen().is_empty():
+		_ok("own_fallen", g.Tiers.spr(g, "mace", _fallen()[0]["bag_item"]) == "mace@iron~231205" and _fallen()[0]["label"] == "Пернатая железная булава", _fallen()[0])
 		g._take_prop(_fallen()[0])
-		_ok("mace_mine", g.hero.inv.any(func(it): return it["id"] == "mace" and it["dur"] == 7) , g.hero.inv)
+		_ok("mace_mine", g.hero.inv.any(func(it): return it["id"] == "mace" and it["dur"] == 7 and g.Svoe.of(it) == "231205") , g.hero.inv)
 	await _wait(3.5)
 
 

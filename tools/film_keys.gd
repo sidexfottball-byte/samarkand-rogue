@@ -196,6 +196,10 @@ func _step(line: String) -> void:
 			g.Bosses.beaten = {}
 			g.hero.inv = []
 			g.hero.weapon = null
+		"arm":       # arm вид [сборка] — в руке своё оружие: arm copper_sabre 221218
+			var top: int = g.FoeArms.dur(g, w[1])
+			g.hero.weapon = {"id": w[1], "dur": top, "max": top, "src": "craft:0" + ("~" + w[2] if w.size() > 2 else "")}
+			g.hero.holster = false
 		"mat":       # mat ore=12 wood=9 — материал дома
 			for q in w.slice(1): g.Pouch._store(g, q.get_slice("=", 0), int(q.get_slice("=", 1)))
 		"room": for id in w.slice(1): g.bank = 9000; g.Yard.Burrow.Rooms.open(g, id)      # открыть комнаты логова

@@ -171,13 +171,13 @@ static func draw(bag, g, c: CanvasItem, mouse: Vector2) -> void:
 	var sz := tex.get_size() * k
 	var spot := (VIEW.get_center() + Vector2(0, -8) - sz * 0.5).round()
 	for i in 3:
-		c.draw_circle(VIEW.get_center() + Vector2(0, -8), 150.0 - i * 40.0, Color(1.0, 0.8, 0.45, 0.025))
+		c.draw_circle(VIEW.get_center() + Vector2(0, -8), 104.0 - i * 30.0, Color(1.0, 0.8, 0.45, 0.025))
 	c.draw_texture_rect(tex, Rect2(spot, sz), false)
 	bag._inv_label(c, VIEW.position + Vector2(0, VIEW.size.y - 12), S.title(g, id, look), 21, bag.SAND, VIEW.size.x, HORIZONTAL_ALIGNMENT_CENTER)
 	# чем отличается от обычной
 	var y := VIEW.end.y + 32.0
 	bag._inv_label(c, Vector2(116, y), "Против обычной", 15, bag.MUTED)
-	for q in stats(g, look):
+	for q in stats(g, look).filter(func(q): return float(q[1]) + float(q[2]) > 0.0):
 		y += 25.0
 		var a: String = q[3] % q[1]
 		var z: String = q[3] % q[2]
@@ -222,7 +222,7 @@ static func draw(bag, g, c: CanvasItem, mouse: Vector2) -> void:
 			bag._inv_bevel(c, p, 5, Color("2f5250") if chosen else (Color("243e42") if hot else bag.SLOT), bag.SAND if chosen else (bag.GLAZE if hot else bag.STROKE))
 			bag._inv_label(c, p.position + Vector2(0, 27), word(g, row, i), 16, bag.IVORY if chosen or hot else bag.MUTED, p.size.x, HORIZONTAL_ALIGNMENT_CENTER)
 	# строка внизу: что даёт часть под рукой
-	var line: String = "Навёл: примерил. Щёлкнул: выбрал. Узор и цвет на удар не влияют."
+	var line: String = "Наведи, чтобы примерить. Щёлкни, чтобы выбрать."
 	if b.note_t > 0.0:
 		line = b.note
 	elif not over.is_empty():
