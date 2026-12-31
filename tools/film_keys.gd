@@ -89,6 +89,29 @@ func _step(line: String) -> void:
 				if p["kind"] == "trade" and w[1] in String(p.get("label", "")):
 					g.hero.pos = p["pos"] + Vector2(-20, 52)
 					g.cam_f = g.hero.pos - Vector2(640, 380)
+		"byre":      # byre уровень вид,вид… — своя лавка с комнатой животных и зверями в ней
+			var d: Dictionary = g.houses.doors.filter(func(q): return q["kind"] == "mine")[0]
+			g.hero.coins = 9000
+			g.Yard._buy(g, d)
+			var lot: Dictionary = g.Yard.lot_of(d["id"])
+			var E = g.Yard.Estate
+			for id in ["garden", "byre", "byre2", "byre3"].slice(0, 1 + int(w[1])):
+				E._ground(lot, id)
+				E.set_up(g, lot, id)
+			for id in (w[2].split(",") if w.size() > 2 else PackedStringArray()): g.Herd.add(g, id)
+			g.houses.enter(g, d)
+			g.hero.pos = g.Yard.foot(g, g.Yard.cell(g.Herd.byre(g)[1])) + Vector2(20, 90)
+			g.cam_f = g.hero.pos - Vector2(640, 380)
+		"line":      # line — звери комнаты в ряд вокруг вора, головой к нему, стоят
+			for i in g.Herd.live:
+				var a: Dictionary = g.Herd.live[i]
+				var q: Array = [[-250, -70], [-132, -118], [150, -112], [-96, 34], [104, 40], [196, 34]][int(i) % 6]
+				a.merge({"pos": g.hero.pos + Vector2(q[0], q[1]), "goal": g.hero.pos + Vector2(q[0], q[1]), "t": 99.0, "walk": false, "way": Vector2(-q[0], 0)}, true)
+		"ready":     # ready — все звери отдарились
+			for a in g.Herd.own: a["ready"] = a["kind"] != "donkey"
+		"morrow":    # morrow — прошла ночь
+			g.day_n += 1
+			g._garden_sync()
 		"mourn":     # mourn дни имя [seen] — столько дней спустя снова у лавки того, кого убили
 			for p in g.town.props_all:
 				if g.Mourn.st.is_empty() and p["kind"] == "trade" and w[2] in String(p.get("label", "")): g.Mourn._mark(g, p["label"], g.day_n)

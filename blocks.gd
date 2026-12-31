@@ -49,7 +49,7 @@ const BASE := {
 	"vine": {"name": "Виноградник: корзина винограда каждые три дня", "cost": {"wood": 6, "coins": 15}, "hp": 2, "solid": true, "low": true, "land": true},
 	"orch": {"name": "Плодовое дерево", "cost": {}, "hp": 3, "solid": true, "land": true},
 	"water": {"name": "Хауз", "cost": {"stone": 1, "coins": 2}, "hp": 9, "solid": true, "low": true, "land": true},
-	"byre": {"name": "Кормушка хлева: до восьми голов", "cost": {"wood": 8}, "hp": 3, "solid": true, "low": true, "one": true, "land": true},
+	"byre": {"name": "Кормушка хлева: до двенадцати мест", "cost": {"wood": 8}, "hp": 3, "solid": true, "low": true, "one": true, "land": true},
 	"cot": {"name": "Топчан дехканина", "cost": {"wood": 6, "coins": 30}, "hp": 3, "solid": true, "low": true, "one": true, "land": true},
 	"tahta": {"name": "Кровать: спать до утра или до вечера", "cost": {"wood": 3, "coins": 40}, "hp": 2, "solid": true, "low": true, "furn": true},
 	"kovyor": {"name": "Бухарский ковёр: +1 сердце на вылазке", "cost": {"coins": 70}, "hp": 1, "low": true, "furn": true, "one": true},

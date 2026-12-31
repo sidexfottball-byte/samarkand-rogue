@@ -6,7 +6,7 @@ extends RefCounted
 const COOKED := {"shirguruch": 1.0, "lagman": 1.0, "shurpa": 2.0, "barak": 2.0, "plov": 2.0, "manty": 2.0, "samsa": 3.0, "qsamsa": 3.0, "baliq": 2.0, "shashlik": 3.0,
 	"grapes": 3.0, "melon": 6.0, "non": 5.0, "kompot": 7.0, "quruq": 60.0, "yongoq": 60.0, "tuzbaliq": 30.0}
 const RAW := {"sut": 2.0, "fish": 2.0, "tut": 2.0, "gilos": 3.0, "uzum": 3.0, "orik": 3.0, "shaftoli": 3.0, "tuxum": 5.0, "nok": 6.0, "sabzi": 6.0, "qovun": 6.0, "tarvuz": 6.0,
-	"piyoz": 8.0, "turp": 8.0, "olma": 8.0, "anor": 10.0, "qovoq": 14.0, "jun": 9999.0}
+	"piyoz": 8.0, "turp": 8.0, "olma": 8.0, "anor": 10.0, "qovoq": 14.0, "jun": 9999.0, "qimiz": 4.0, "par": 9999.0, "pat": 9999.0}
 const RATE := [1.0, 1.7, 1.0, 0.5]      # весна, лето, осень, зима
 const ICED := 0.33
 const FULL := 14.0           # на столько дней хватает полного ледника

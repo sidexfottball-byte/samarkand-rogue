@@ -179,6 +179,9 @@ const CROPS := {
 	"sut": {"name": "Молоко", "seed": 0, "days": 1, "fill": 14},      # хлев (herd.gd)
 	"tuxum": {"name": "Яйца", "seed": 0, "days": 1, "fill": 12},
 	"jun": {"name": "Шерсть", "seed": 0, "days": 3, "fill": 0},
+	"qimiz": {"name": "Кумыс", "seed": 0, "days": 1, "fill": 16},
+	"par": {"name": "Пух", "seed": 0, "days": 2, "fill": 0},
+	"pat": {"name": "Перо фазана", "seed": 0, "days": 3, "fill": 0},
 	"bugdoy": {"name": "Пшеница", "seed": 1, "days": 3, "fill": 0},      # поле: идёт в муку (land.gd)
 	"uzum": {"name": "Виноград", "seed": 0, "days": 3, "fill": 15},      # лоза на своей земле
 	# деревья: дни вместе с первыми плодами (orchard.gd)
@@ -347,6 +350,9 @@ static var GOODS := {
 	"h_sut": {"name": "Кувшин молока", "kind": "valuable", "value": 7, "spr": "b_sut", "price": 11, "item": true},
 	"h_tuxum": {"name": "Корзина яиц", "kind": "valuable", "value": 5, "spr": "b_tuxum", "price": 7, "item": true},
 	"h_jun": {"name": "Каракулевая шерсть", "kind": "valuable", "value": 18, "spr": "b_jun", "price": 28, "item": true},
+	"h_qimiz": {"name": "Бурдюк кумыса", "kind": "valuable", "value": 12, "spr": "b_qimiz", "price": 19, "item": true},
+	"h_par": {"name": "Корзина пуха", "kind": "valuable", "value": 12, "spr": "b_par", "price": 19, "item": true},
+	"h_pat": {"name": "Перья фазана", "kind": "valuable", "value": 22, "spr": "b_pat", "price": 34, "item": true},
 	"h_uzum": {"name": "Корзина винограда", "kind": "valuable", "value": 6, "spr": "grapes", "price": 9, "item": true},
 	"h_olma": {"name": "Корзина яблок", "kind": "valuable", "value": 7, "spr": "b_olma", "price": 11, "item": true},
 	"h_orik": {"name": "Корзина урюка", "kind": "valuable", "value": 7, "spr": "b_orik", "price": 10, "item": true},
@@ -1561,7 +1567,7 @@ func _pen_with_walkers() -> Array:
 	var out := pen.duplicate()
 	if hero != null:
 		for a in hero.pets:
-			if a.get("own", false):
+			if a.get("own", false) and not a.has("herd"):
 				out.append({"kind": a["kind"], "owner": a["owner"], "hid": int(a.get("hid", 0)), "lv": int(a.get("lv", 1)), "own": bool(a.get("mine", true)), "with": bool(a.get("with", false))})
 	return out
 
@@ -5088,7 +5094,7 @@ func _pets_home() -> void:
 	if hero == null:
 		return
 	for a in hero.pets:
-		if a.get("own", false):
+		if a.get("own", false) and not a.has("herd"):      # из хлева лавки (zoo.gd): тот вернётся к себе
 			pen.append({"kind": a["kind"], "owner": a["owner"], "hid": int(a.get("hid", 0)), "lv": int(a.get("lv", 1)), "own": bool(a.get("mine", true)), "with": bool(a.get("with", false))})
 	hero.pets = hero.pets.filter(func(a): return not a.get("own", false))
 
@@ -5903,6 +5909,8 @@ func _bank_loot(amount: int, counts := true) -> void:
 		hot_stock[fid] = int(hot_stock.get(fid, 0)) + 1
 	hero.furn = []
 	for a in hero.pets:
+		if a.has("herd"):
+			continue
 		if a.get("own", false) or pen.size() < _pen_cap():      # свой зверь не убежит, даже если загон стал мал
 			pen.append({"kind": a["kind"], "owner": a["owner"], "hid": int(a.get("hid", 0)), "lv": int(a.get("lv", 1)), "own": bool(a.get("own", false)), "with": bool(a.get("with", false))})
 		else:
@@ -11548,16 +11556,16 @@ func _eat_pantry() -> bool:
 		return false
 	var best := -1
 	for k in pantry.size():
-		if pantry[k]["id"] == "jun":
+		if pantry[k]["id"] in ["jun", "par", "pat"]:
 			continue
 		if best < 0 or int(pantry[k]["day"]) < int(pantry[best]["day"]):
 			best = k
 	if best < 0:
-		_lair_say("В запасах одна шерсть. Её не едят.")
+		_lair_say("В запасах нет еды: только шерсть, пух и перья.")
 		return false
 	var it: Dictionary = pantry[best]
 	pantry.remove_at(best)
-	var n := Meals.feed(self, float(CROPS[it["id"]]["fill"]) if CROPS.has(it["id"]) else 12.0, -1, 30.0 if it["id"] in ["qovun", "tarvuz", "sut"] else 0.0)
+	var n := Meals.feed(self, float(CROPS[it["id"]]["fill"]) if CROPS.has(it["id"]) else 12.0, -1, 30.0 if it["id"] in ["qovun", "tarvuz", "sut", "qimiz"] else 0.0)
 	_save()
 	_lair_say("Съел из запасов: %s. Сытость %d.%s" % [CROPS[it["id"]]["name"].to_lower() if CROPS.has(it["id"]) else "сушёная рыба", int(hunger), Meals.hearts(n)])
 	return true

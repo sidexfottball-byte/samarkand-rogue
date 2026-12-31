@@ -6,7 +6,7 @@ const Pix := preload("res://pix.gd")
 const LONG := 1.9
 const GLAD := 120.0
 const TALL := ["horse", "camel", "donkey", "falcon", "cow"]     # гладит стоя
-const SAY := {"dog": "Гав!", "cat": "Мур-р…", "monkey": "И-и!", "falcon": "Кли-и…", "sheep": "Бе-е…", "goat": "Ме-е!", "cow": "Му-у!", "hen": "Ко-ко…", "donkey": "Иа!", "camel": "Ф-фр…", "horse": "Фыр-р…"}
+const SAY := {"dog": "Гав!", "cat": "Мур-р…", "monkey": "И-и!", "falcon": "Кли-и…", "sheep": "Бе-е…", "goat": "Ме-е!", "cow": "Му-у!", "hen": "Ко-ко…", "donkey": "Иа!", "camel": "Ф-фр…", "horse": "Фыр-р…", "goose": "Га-га!", "pheasant": "Кох-кох!", "rabbit": "Фыр!"}
 
 
 static func near(g) -> Dictionary:
@@ -74,7 +74,7 @@ static func tick(g, dt: float) -> void:
 		g._float(SAY.get(r["kind"], "…"), a["pos"] + Vector2(-20, -76), Color("fff0d0"))
 		g._sfx("rustle", null, -8.0)
 		var first: bool = int(a.get("pat_day", -1)) != g.day_n
-		if not r["kind"] in ["sheep", "goat", "cow", "hen"]:
+		if not r["kind"] in ["sheep", "goat", "cow", "hen", "goose", "pheasant", "rabbit"]:
 			a["pat_day"] = g.day_n
 		if Pets.fighter(a):
 			Pets._ready_pet(a)

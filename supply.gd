@@ -25,7 +25,7 @@ const WHY := {
 	"piyoz": "Все блюда на кухне. Корзина в лавке",
 	"qovun": "Сытость и вода. Корзина в лавке",
 	"poliz": "Дыня и арбуз поят, тыква в самсу. Корзины в лавке",
-	"chorva": "Молоко и яйца на кухню, шерсть в лавку",
+	"chorva": "Молоко и яйца на кухню, шерсть, пух и перья в лавку",
 	"turp": "Растёт быстро. Корзина в лавке",
 	"tarvuz": "Напоит и накормит. Корзина в лавке самая дорогая",
 	"qovoq": "Самса с тыквой. Лежит дольше всего",
@@ -38,7 +38,7 @@ const NAME := {"sabzi": "Морковь", "piyoz": "Лук", "poliz": "Бахч�
 const PIC := {"sabzi": "sabzi", "piyoz": "piyoz", "poliz": "b_tarvuz", "chorva": "b_tuxum", "uzum": "grapes", "meva": "b_olma"}
 const BUILD := {"sabzi": "garden", "piyoz": "garden", "poliz": "garden", "uzum": "vines", "un": "field", "chorva": "byre"}
 # урожай на своём прилавке: вид → товар
-const GOOD := {"sabzi": "h_sabzi", "piyoz": "h_piyoz", "qovun": "h_qovun", "turp": "h_turp", "tarvuz": "h_tarvuz", "qovoq": "h_qovoq", "sut": "h_sut", "tuxum": "h_tuxum", "jun": "h_jun", "uzum": "h_uzum", "olma": "h_olma", "orik": "h_orik", "gilos": "h_gilos", "shaftoli": "h_shaftoli", "anor": "h_anor", "tut": "h_tut"}
+const GOOD := {"sabzi": "h_sabzi", "piyoz": "h_piyoz", "qovun": "h_qovun", "turp": "h_turp", "tarvuz": "h_tarvuz", "qovoq": "h_qovoq", "sut": "h_sut", "tuxum": "h_tuxum", "jun": "h_jun", "qimiz": "h_qimiz", "par": "h_par", "pat": "h_pat", "uzum": "h_uzum", "olma": "h_olma", "orik": "h_orik", "gilos": "h_gilos", "shaftoli": "h_shaftoli", "anor": "h_anor", "tut": "h_tut"}
 static var on := false              # страница открыта
 static var did := {}                # dig, crop, sell: сделано хоть раз
 static var _hot := -1
@@ -75,7 +75,7 @@ static func have(g, id: String) -> int:
 	if id == "poliz":
 		return g.pantry.filter(func(it): return it["id"] in ["turp", "qovun", "tarvuz", "qovoq"]).size()
 	if id == "chorva":
-		return g.pantry.filter(func(it): return it["id"] in ["sut", "tuxum", "jun"]).size()
+		return g.pantry.filter(func(it): return it["id"] in ["sut", "tuxum", "jun", "qimiz", "par", "pat"]).size()
 	if id in RES:
 		return g.Yard.have(g, id)
 	return g.den.have(g, id) if g.INGREDIENTS.has(id) else g.pantry.filter(func(it): return it["id"] == id).size()

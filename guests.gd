@@ -56,17 +56,20 @@ static func enter(g, lot: Dictionary, kind := ""):
 	var s: Dictionary = lot["shop"]
 	if kind == "":
 		var busy: bool = g.Shop.walkers.any(func(q): return q.job.get("who", "") == "thief")
-		var odds: float = THIEF * (0.5 if not g.Shop.Crew.who(lot, "guard").is_empty() else 1.0)
+		var Zoo = g.Herd.Zoo
+		var odds: float = THIEF * (0.5 if not g.Shop.Crew.who(lot, "guard").is_empty() else 1.0) * (0.5 if Zoo.has(g, "goose") else 1.0)
 		if calm <= 0.0 and not busy and int(s["sold"]) >= FIRST and randf() < odds:
 			kind = "thief"
 		else:
-			kind = "rich" if randf() < float(RICH_AT.get(lot["cell"], 0.09)) else "plain"
+			kind = "rich" if randf() < float(RICH_AT.get(lot["cell"], 0.09)) + (0.05 if Zoo.has(g, "pheasant") else 0.0) else "plain"
 	var at := door(g)
 	var style: String = "merchant" if kind == "rich" else ["citizen", "citizen2", "citizen_w", "elder", "trader_w"][randi() % (3 if kind == "thief" else 5)]
 	var e = g.Strangers._man(g, style, at.x / TS, at.y / TS, g.Shop._shopper, {"who": kind, "step": "pick", "looks": 0, "not": []})
 	e.job["t"] = 0.0
 	if kind == "thief":
 		calm = 70.0
+		if g.Herd.Zoo.has(g, "goose"):
+			g.Herd.Zoo.honk(g)
 		e.job["ward"] = func(gm, q): return caught(gm, q)
 	if not aim(g, lot, e):
 		e.gone = true

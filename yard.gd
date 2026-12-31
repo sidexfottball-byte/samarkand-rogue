@@ -132,6 +132,8 @@ static func clean(l) -> Dictionary:
 	lot["dog"] = clampi(int(l.get("dog", 0)), 0, 3)
 	lot["shop"] = Shop.restore(l.get("shop", null))
 	lot["boxes"] = load("res://coffer.gd").clean(l.get("boxes"), lot["blocks"])
+	if l.has("herd"):      # кто живёт в комнате животных: видит друг
+		lot["herd"] = load("res://zoo.gd").clean(load("res://herd.gd").KIND, l["herd"], 12)
 	Estate.clean(lot, l)
 	if not (l.get("shop") is Dictionary and l["shop"].get("show") is Dictionary):      # запись до мест на витрине
 		Shop.fill(lot)

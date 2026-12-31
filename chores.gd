@@ -151,7 +151,7 @@ static func _feeds(g) -> bool:
 
 static func _serve(g, k: String, d: int) -> void:
 	for a in g.Herd.own:
-		if a["ready"]:
+		if a["ready"] and not g.Herd.Zoo.away(g, a):
 			a["ready"] = false
 			var q: Dictionary = g.Herd.KIND[a["kind"]]
 			var list := []

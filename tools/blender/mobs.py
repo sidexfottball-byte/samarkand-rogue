@@ -280,32 +280,47 @@ KINDS = {   # высота спины, длина, толщина, ноги, ш�
     "sheep": dict(back=10.5, long=6.4, fat=5.6, leg=1.4, neck=(4.6, 3.6), head=3.4, muzzle=3.8, fur="efe6d2", belly="ddd0b4", dark="3a2c28", ears=3.4),
     "goat": dict(back=13.5, long=6.8, fat=4.3, leg=1.25, neck=(4.4, 6.4), head=2.9, muzzle=4.8, fur="7a5238", belly="e6d6ba", dark="2e2220", ears=3.2),
     "goatw": dict(back=13.5, long=6.8, fat=4.3, leg=1.25, neck=(4.4, 6.4), head=2.9, muzzle=4.8, fur="e8dcc8", belly="fbf4e6", dark="6a5648", ears=3.2),
+    "donkey_f": dict(back=18.5, long=9.5, fat=5.8, leg=1.7, neck=(6.5, 9.0), head=3.9, muzzle=6.2, fur="77706c", belly="e2dace", dark="3c3332", ears=7.5),      # свои, в комнате животных: без седла и мешков
+    "camel_f": dict(back=27, long=13, fat=7.6, leg=2.2, neck=(13, 13), head=4.2, muzzle=6.8, fur="cfa066", belly="e6c896", dark="8a5c34", ears=2.6),
+    "horse_f": dict(back=22, long=11.0, fat=6.0, leg=1.6, neck=(8.0, 12.0), head=3.7, muzzle=7.0, fur="c98a4a", belly="dca566", dark="f0e2c4", hoof="5a4438", ears=3.4),
     "cow": dict(back=20.5, long=11.6, fat=7.2, leg=1.9, neck=(6.8, 3.2), head=4.4, muzzle=6.6, fur="a8623a", belly="efe2ca", dark="3a2622", ears=3.8),
 }
 # осёл лягает: (подъём крупа, копыта назад, копыта вверх, присел)
 BUCK = [(0, (0, 0, 0, 0)), (.15, (-.08, -2.0, 0, 1.6)), (.30, (.30, -1.0, 7.0, 0)), (.44, (.52, 19.0, 17.0, 0)), (.60, (.50, 19.5, 16.5, 0)), (.74, (.26, 6.0, 8.0, 0)), (.88, (-.05, 1.0, 0, 1.0)), (1, (0, 0, 0, 0))]
 def beast(kind, anim, t, k, n):
-    q = KINDS[kind]; a = 2 * pi * k / max(1, n); m = Mesh(); fur, belly, dark = (rgb(q[x]) for x in ("fur", "belly", "dark")); walk = "walk" in anim; graze = anim == "graze"
+    q = KINDS[kind]; bare = kind.endswith("_f"); kind = kind.removesuffix("_f"); a = 2 * pi * k / max(1, n); m = Mesh(); fur, belly, dark = (rgb(q[x]) for x in ("fur", "belly", "dark")); walk = "walk" in anim; graze = anim == "graze"
     bob = (.7 * abs(sin(a)) if walk else .25 * sin(a)); z = q["back"] + bob; L = q["long"]; F = q["fat"]; y = lambda f: -f                # вперёд = -Y
     if anim == "lie": z = F + .6 + .3 * sin(a)
-    buck = keys(k / max(1, n - 1), BUCK) if anim == "kick" else None; hoofs = []      # лягает: круп вверх, обе задние назад, стоит на передних
+    down = k / max(1, n - 1) if anim == "kneel" else 0.0      # верблюд ложится: сперва перед, потом зад
+    fold = lambda f: max(0.0, min(1.0, down * 1.7 - (0 if f > 0 else .7)))
+    if anim == "kneel": z = q["back"] + (F + .6 - q["back"]) * (fold(1) + fold(-1)) * .5
+    buck = keys(k / max(1, n - 1), BUCK) if anim == "kick" else ((fold(1) - fold(-1)) * .30, 0, 0, 0) if anim == "kneel" else None; hoofs = []      # лягает: круп вверх, обе задние назад, стоит на передних
     if buck: z -= buck[3]
     heave = rx(buck[0]) if buck else None; axis = v3(0, y(L * .72), z * .5); up_ = lambda p: heave @ (p - axis) + axis
     m.tube([v3(0, y(f), z - F * d) for f, d in ((-L - 1, 1.15), (-L * .55, .98), (0, 1.12), (L * .55, 1.0), (L + 1, .95))], [F * .72, F, F * .98, F * 1.02, F * .74], np.array([fur] * 5), TORSO, side=v3(1, 0, 0), n=18)
     m.ball(v3(0, 0, z - F * 1.35), (F * .82, L * .8, F * .78), belly, TORSO, n=12)
     for i, (sx, f) in enumerate(((1, L * .72), (-1, L * .72), (1, -L * .72), (-1, -L * .72))):
         u = a + (0, pi, pi, 0)[i]; step = (L * .42 * cos(u), max(0, -sin(u)) * z * .14) if walk else (0, 0); top = v3(-sx * F * .5, y(f), z - F * 1.05); foot = v3(-sx * F * .52, y(f + step[0]), 1.1 + step[1])
+        if anim == "paw" and i == 0: foot = foot + v3(0, *[(0, 0), (-1.5, 4.5), (-5.0, 6.0), (-6.5, 3.0), (-4.0, .2), (0, 0), (2.0, .3), (0, 0)][k % 8])
         if buck: hoofs.append(len(m.v)); hoofs.append(len(m.v) + 1); top = up_(top); foot = foot + (v3(0, buck[1], buck[2]) if f < 0 else 0)
         if anim == "lie": foot = v3(-sx * F * .95, y(f + (4 if f > 0 else 2)), 1.0); knee = v3(-sx * F * 1.0, y(f + (6.5 if f > 0 else 6)), 1.8)
         else: far = z * .44 if kind == "sheep" else np.linalg.norm(top - foot) * .515; knee, foot = body.bend(top, foot, far, far, v3(0, -1 if f > 0 else 1, .1))
-        c = fur if sx > 0 else tone(fur, -.14); m.tube([top, knee, foot], [q["leg"] * 2.0 if f < 0 else q["leg"] * 1.7, q["leg"] * 1.1, q["leg"]], c, (LEG_R, LEG_L, ARM_R, ARM_L)[i], n=10); line(m, [foot + v3(0, 0, .5), foot - v3(0, .6, .7)], [q["leg"] * 1.15, q["leg"] * 1.3], dark, (LEG_R, LEG_L, ARM_R, ARM_L)[i])
+        if anim == "kneel":
+            w = fold(f); far = np.linalg.norm(v3(0, 0, q["back"] - F * 1.05 - 1.1)) * .515; stand = v3(-sx * F * .52, y(f), 1.1); laid = v3(-sx * F * .95, y(f + (4 if f > 0 else 2)), 1.0); foot = stand * (1 - w) + laid * w
+            d_ = max(.5, np.linalg.norm(top - foot)); knee = body.bend(top, foot, far, far, v3(0, -1 if f > 0 else 1, .1))[0] if d_ < far * 1.98 else (top + foot) * .5; knee = knee * (1 - w) + v3(-sx * F * 1.0, y(f + (6.5 if f > 0 else 6)), 1.8) * w; knee[2] = max(1.6, knee[2])
+        c = fur if sx > 0 else tone(fur, -.14); m.tube([top, knee, foot], [q["leg"] * 2.0 if f < 0 else q["leg"] * 1.7, q["leg"] * 1.1, q["leg"]], c, (LEG_R, LEG_L, ARM_R, ARM_L)[i], n=10); line(m, [foot + v3(0, 0, .5), foot - v3(0, .6, .7)], [q["leg"] * 1.15, q["leg"] * 1.3], rgb(q["hoof"]) if "hoof" in q else dark, (LEG_R, LEG_L, ARM_R, ARM_L)[i])
     if buck: legs_ = set(hoofs)
     nf, nu = q["neck"]; base = v3(0, y(L * .9), z - F * .7); nod = .8 * sin(a if not walk else 2 * a); head = base + v3(0, y(nf), nu + nod)
     if graze: head = base + v3(0, y(nf + 2.5), -z * .55 + 1.2 * abs(sin(a)))
+    if anim == "bray": cry = [0, .6, 1, .8, 1, .8, 1, .5][k % 8]; head = base + v3(0, y(nf + 2.6 * cry), nu + 1.4 * cry + .5 * (k % 2) * cry)
+    if anim == "paw": head = head + v3(1.1 * sin(2 * a), y(1.0), -1.6 * abs(sin(a)))
     mid = (base + head) * .5 + (v3(0, y(1.5), -4.5) if kind == "camel" and not graze else v3(0, 0, 0)); m.tube([base, mid, head], [F * .66, F * (.46 if kind != "sheep" else .7), q["head"] * .9], fur, HEAD, n=14)
-    fr = unit(v3(0, -1, -.35 if not graze else -1.4)); side = v3(1, 0, 0); up = np.cross(fr, side) * (1 if np.cross(fr, side)[2] > 0 else -1); H_ = lambda x, f, u: head + side * -x + fr * f + up * u
+    fr = unit(v3(0, -1, -.35 if anim != "bray" else .55 * cry - .2)) if not graze else unit(v3(0, -1, -1.4)); side = v3(1, 0, 0); up = np.cross(fr, side) * (1 if np.cross(fr, side)[2] > 0 else -1); H_ = lambda x, f, u: head + side * -x + fr * f + up * u
     face = fur if kind != "sheep" else rgb("5a463c")
     m.tube([H_(0, -1.5, 0), H_(0, 1, .2), H_(0, q["muzzle"] * .75, -.3), H_(0, q["muzzle"] * 1.15, -.5)], [q["head"], q["head"] * 1.04, q["head"] * .72, q["head"] * .62], np.array([face, face, belly if kind != "sheep" else face, belly if kind != "sheep" else face]), HEAD, n=12)
+    if anim == "bray" or anim == "graze" and bare:      # нижняя губа: орёт или жуёт
+        open_ = 2.6 * cry if anim == "bray" else .5 + .5 * sin(2 * a); m.tube([H_(0, .6, -1.6), H_(0, q["muzzle"] * .95, -1.8 - open_)], [q["head"] * .55, q["head"] * .42], belly, HEAD, n=9)
+        if anim == "bray" and cry > .4: line(m, [H_(0, q["muzzle"] * .5, -1.2), H_(0, q["muzzle"] * 1.1, -1.0 - open_ * .55)], [1.0, .8], rgb("b04a4a"), GEAR, n=6)
     for s in (1, -1):
         m.ball(H_(s * q["head"] * .86, 1.4, .9), (.95, 1.05, 1.2), INK, GLOW, n=7); m.ball(H_(s * (q["head"] * .86 + .55), 1.7, 1.3), (.4, .4, .45), rgb("fff6e0"), GLOW, n=5); m.ball(H_(s * .9, q["muzzle"] * 1.6, -.2), (.4, .4, .4), dark, HAIRS, n=5)
         e = q["ears"]; swing = .5 * sin(a + s)
@@ -314,8 +329,9 @@ def beast(kind, anim, t, k, n):
     if kind == "donkey":
         for i in range(6): p0 = base * (1 - i / 5) + head * (i / 5); line(m, [p0 + v3(0, 1.6, 2.4), p0 + v3(0, 2.6, 4.8)], [1.3, .4], dark, HAIRS, n=6)
         line(m, [v3(0, y(-L - 2), z - F * .8), v3(.8 * sin(a), y(-L - 4), z - F * 1.6), v3(1.6 * sin(a), y(-L - 4), z - F * 2.6)], [1.0, .7, 1.6], np.array([fur, fur, dark]), TAIL_)
-        m.tube([v3(0, y(3.4), z + .5), v3(0, y(0), z + .9), v3(0, y(-3.4), z + .5)], [4.4, 5.2, 4.4], rgb("a8323c"), SASH, side=v3(1, 0, 0), flat=.42, n=14)      # попона
-        for s in (1, -1):
+        if bare: yard_donkey(m, z, F, L, y, dark)
+        if not bare: m.tube([v3(0, y(3.4), z + .5), v3(0, y(0), z + .9), v3(0, y(-3.4), z + .5)], [4.4, 5.2, 4.4], rgb("a8323c"), SASH, side=v3(1, 0, 0), flat=.42, n=14)      # попона
+        for s in () if bare else (1, -1):
             for f in (-2.6, 0, 2.6): m.ball(v3(s * 5.0, y(f), z - 1.4), (.8, .9, 1.0), GOLD, GEAR, n=6)
             if anim in ("walk", "idle", "ride", "wait", "kick"): m.ball(v3(s * (F + 2.4), y(-4.4), z - F * .95), (3.0, 3.6, 3.8), rgb("b98a4e"), POUCH_, n=10); line(m, [v3(s * (F + 2.4), y(-7.4), z - 2.4), v3(s * (F + 2.4), y(-1.6), z - 2.4)], .8, rgb("6a4424"), GEAR, n=6)
     if buck:
@@ -326,9 +342,9 @@ def beast(kind, anim, t, k, n):
         line(m, [H_(0, 0, q["head"]), H_(.4, 2.6, q["head"] * .9), H_(.2, 4.4, q["head"] * .4)], [1.3, 1.2, .3], dark, HAIRS, n=6)
         line(m, [H_(0, 2.4, 2.9), H_(0, 5.6, 2.2)], [.9, .6], rgb("f0e6d8"), GEAR, n=6)
         line(m, [v3(0, y(-L - 1.4), z - F * .5), v3(1.0 * sin(a), y(-L - 4.6), z - F * 1.1), v3(1.8 * sin(a), y(-L - 5.4), z - F * 2.4), v3(2.4 * sin(a), y(-L - 4.8), z - F * 3.3)], [1.4, 2.0, 2.2, .5], dark, TAIL_)
-        m.tube([v3(0, y(3.6), z + .4), v3(0, y(0), z + .8), v3(0, y(-4.2), z + .4)], [4.6, 5.4, 4.6], np.array([rgb("1f6f78"), rgb("2f8f9a"), rgb("1f6f78")]), SASH, side=v3(1, 0, 0), flat=.42, n=14)
-        m.ball(v3(0, y(.4), z + 2.0), (3.0, 3.8, 1.3), rgb("7a3f24"), GEAR, n=10)
-        for s in (1, -1):
+        if not bare: m.tube([v3(0, y(3.6), z + .4), v3(0, y(0), z + .8), v3(0, y(-4.2), z + .4)], [4.6, 5.4, 4.6], np.array([rgb("1f6f78"), rgb("2f8f9a"), rgb("1f6f78")]), SASH, side=v3(1, 0, 0), flat=.42, n=14)
+        if not bare: m.ball(v3(0, y(.4), z + 2.0), (3.0, 3.8, 1.3), rgb("7a3f24"), GEAR, n=10)
+        for s in () if bare else (1, -1):
             for f in (-3.4, 0, 3.0): m.ball(v3(s * 5.2, y(f), z - 1.6), (.8, .9, 1.0), GOLD, GEAR, n=6)
             m.ball(v3(s * (F + 2.6), y(-5.2), z - F * .9), (3.0, 4.0, 4.2), rgb("a8323c"), POUCH_, n=10); line(m, [v3(s * (F + 2.6), y(-8.6), z - 2.2), v3(s * (F + 2.6), y(-1.8), z - 2.2)], .8, rgb("6a4424"), GEAR, n=6)
         line(m, [H_(4.0 * sin(u), q["muzzle"] * .62, 3.3 * cos(u)) for u in np.linspace(0, 2 * pi, 15)], .5, rgb("a8323c"), GEAR, cap=False, n=6)
@@ -343,9 +359,10 @@ def beast(kind, anim, t, k, n):
                 m.tube([v3(s * 9.6, y(5), z - 3.4), v3(s * 10.4, y(-1.5), z - 3.8), v3(s * 9.6, y(-8), z - 3.4)], [4.2, 5.6, 4.2], c, ARM_R if s > 0 else ARM_L, n=12)
                 for f in (3, -6): line(m, [v3(s * (10 + 5.8 * cos(u)), y(f), z - 3.6 + 5.8 * sin(u)) for u in np.linspace(0, 2 * pi, 15)], .6, rgb("d8c08a"), GEAR, cap=False, n=6)
             m.tube([v3(-6, y(-1.5), z + 11), v3(0, y(-1.5), z + 11.8), v3(6, y(-1.5), z + 11)], [3.2, 4.2, 3.2], tone(c, .14), HAT, n=12)
-        m.ball(v3(0, y(-1.5), z + 1.0), (5.0, 6.4, 6.2), tone(fur, -.03), TORSO, n=12); m.ball(v3(0, y(-1.5), z + 5.6), (2.8, 3.4, 2.4), dark, HAIRS, n=9)
-        m.tube([v3(0, y(4.5), z + 1.2), v3(0, y(-1.5), z + 3.6), v3(0, y(-7.5), z + 1.0)], [6.6, 7.4, 6.6], np.array([rgb("a8323c"), rgb("c8482e"), rgb("a8323c")]), SASH, side=v3(1, 0, 0), flat=.52, n=16)
-        for s in (1, -1):
+        bare and m.ball(v3(0, y(-1.5), z - 1.2), (5.8, 9.2, 5.0), fur, TORSO, n=14)
+        m.ball(v3(0, y(-1.5), z + 1.0), (5.0, 6.4, 6.2), tone(fur, -.03) if not bare else fur, TORSO, n=12); m.ball(v3(0, y(-1.5), z + 5.6), (2.8, 3.4, 2.4), dark, HAIRS, n=9)
+        if not bare: m.tube([v3(0, y(4.5), z + 1.2), v3(0, y(-1.5), z + 3.6), v3(0, y(-7.5), z + 1.0)], [6.6, 7.4, 6.6], np.array([rgb("a8323c"), rgb("c8482e"), rgb("a8323c")]), SASH, side=v3(1, 0, 0), flat=.52, n=16)
+        for s in () if bare else (1, -1):
             for f in (4, 0, -4, -7): m.ball(v3(s * 7.0, y(f), z - .4), (.9, 1.0, 1.5), GOLD if f % 8 else rgb("2f8f9a"), GEAR, n=6)
         line(m, [v3(0, y(-L - 2), z - F * .7), v3(sin(a), y(-L - 3.6), z - F * 1.8)], [1.1, 1.5], np.array([fur, dark]), TAIL_); m.ball(head * .45 + base * .55 + v3(0, y(1), -4.4), (2.4, 2.4, 3.2), dark, HAIRS, n=8)
         line(m, [H_(4.0 * sin(u), q["muzzle"] * .55, 3.4 * cos(u)) for u in np.linspace(0, 2 * pi, 15)], .5, rgb("a8323c"), GEAR, cap=False, n=6)
@@ -384,6 +401,10 @@ def beast(kind, anim, t, k, n):
         r, _, fc = people.build(p, "elder"); small = .78; fit = lambda q: (q - v3(0, 0, z)) * small + v3(0, 1.5, z + .6); m.v += [fit(r[0])]; m.n += [r[1]]; m.c += [r[2]]; m.i += [r[3]]; m.f += [r[4] + m.k]; m.k += len(r[0])
         for s, (e, d) in zip((1, -1), fc["eyes"]): m.ball(fit(e) + v3(0, -.8, 0), (1.0, .7, 1.35 if k != n - 1 else .3), INK, GLOW, n=6); m.ball(fit(e) + v3(.3, -1.5, .4), (.35, .3, .4), rgb("fff6e0"), GLOW, n=5)
     return m
+def yard_donkey(m, z, F, L, y, dark):
+    """тёмный ремень по хребту и крест на плечах, как у настоящих ослов"""
+    line(m, [v3(0, y(f), z + d) for f, d in ((L * .9, .1), (L * .4, .25), (0, -.25), (-L * .5, .2), (-L * .95, -.5))], .75, dark, HAIRS, n=6)
+    line(m, [v3(F * 1.0 * sin(u), y(L * .5), z - F + F * 1.03 * cos(u)) for u in np.linspace(-1.15, 1.15, 9)], .7, dark, HAIRS, n=6)
 LOADS = [rgb("b8343a"),rgb("e08a2a"),rgb("8a2432"),rgb("2a7f86"),rgb("4a6a94"),rgb("5a3f86")]
 TAIL_, POUCH_ = body.TAIL, body.POUCH
 def kite(anim, t, k, n):
@@ -497,6 +518,14 @@ MOBS = {
     "ajina": (depths.ajina, 1.08, 84, 88, 8, FIVE, {"stand": 1, "run": 8, "strike": 8, "melt": 6}),
     "kite": (kite, .8, 40, 60, 5, ["down"], {"soar": 8}),
 }
+
+import yard_beasts
+MOBS.update({q: (w[0], w[1], w[2], w[3], w[4], FIVE, w[5]) for q, w in yard_beasts.BEASTS.items()})
+MOBS.update({
+    "donkey_f": (lambda *w: beast("donkey_f", *w), 1.32, 96, 100, 18, FIVE, {"walk": 8, "idle": 6, "graze": 6, "bray": 8}),
+    "horse_f": (lambda *w: beast("horse_f", *w), 1.18, 96, 100, 18, FIVE, {"walk": 8, "idle": 6, "graze": 6, "paw": 8}),
+    "camel_f": (lambda *w: beast("camel_f", *w), 1.12, 100, 96, 20, FIVE, {"walk": 8, "idle": 6, "graze": 6, "lie": 6, "kneel": 8}),
+})
 
 # Два отдельных яруса после привала Марида.
 import realms

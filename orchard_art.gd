@@ -5,7 +5,7 @@ const Pix := preload("res://pix.gd")
 const HUE := {"olma": ["d8322c", "f0a03c"], "tut": ["5a2450", "8a4a86"], "orik": ["f39a2c", "f7c05a"], "gilos": ["a81430", "dc3050"], "shaftoli": ["f0935c", "ee7462"], "anor": ["c8342c", "e2604a"], "uzum": ["6a3a86", "9a62b0"],
 	"pomidor": ["d83a2a", "ee6a48"], "tarvuz": ["2f7a3c", "6ab050"], "qovoq": ["e08a2a", "f2b050"],
 	"sabzi": ["ee7a26", "ffa858"], "piyoz": ["a8507a", "c87aa0"], "qovun": ["e4bc3a", "f2d668"], "turp": ["9cc46a", "e8f0d4"], "bugdoy": ["d8a83c", "f0cc62"],
-	"tuxum": ["f4e4cc", "e8c8a0"], "jun": ["efe6d2", "d8ccb4"], "sut": ["fffaf0", "ffffff"]}
+	"tuxum": ["f4e4cc", "e8c8a0"], "jun": ["efe6d2", "d8ccb4"], "sut": ["fffaf0", "ffffff"], "qimiz": ["a8683c", "c98a54"], "par": ["ffffff", "e8eef4"], "pat": ["c8742c", "e8b050"]}
 
 
 # в things.gd: «b_яблоки» — корзина, «s_яблоки» — мешочек семян, «m_яблоки» — один плод
@@ -15,11 +15,49 @@ static func make(name: String) -> Image:
 		return null
 	if HUE.has(id) and id == "sut":
 		return F.rim(_milk(name.left(2) == "b_"))
+	if id == "qimiz":
+		return F.rim(_skin(name.left(2) == "b_"))
+	if id == "pat" and name.left(2) != "s_":
+		return F.rim(_plume(name.left(2) == "b_"))
 	match name.left(2):
 		"b_": return F.rim(_basket(id))
 		"s_": return F.rim(_pouch(id))
 		"m_": return F.rim(_one(id))
 	return null
+
+
+# кумыс: кожаный бурдюк с деревянной пробкой и ремешком
+static func _skin(big: bool) -> Image:
+	var i := F.blank(24, 26) if big else F.blank(14, 16)
+	var k := 1.7 if big else 1.0
+	var c := Color("a8683c")
+	F.ell(i, 6.4 * k, 10.2 * k, 5.0 * k, 4.4 * k, c)
+	F.ell(i, 7.6 * k, 7.2 * k, 3.4 * k, 3.4 * k, c)
+	F.ell(i, 5.0 * k, 9.2 * k, 2.4 * k, 2.4 * k, F.tone(c, 0.24))
+	F.ell(i, 7.4 * k, 12.4 * k, 3.6 * k, 1.5 * k, F.tone(c, -0.24))
+	F.line(i, Vector2(8.4, 5.0) * k, Vector2(9.6, 2.6) * k, roundi(2.0 * k), F.tone(c, -0.12))
+	F.box(i, roundi(8.8 * k), roundi(1.0 * k), roundi(2.2 * k), roundi(1.6 * k), Color("e0c088"))
+	F.line(i, Vector2(3.0, 7.4) * k, Vector2(10.4, 10.8) * k, 1, Color("6a2e24"))
+	return i
+
+
+# длинное полосатое перо, в корзине товара их пучок
+static func _plume(big: bool) -> Image:
+	var i := F.blank(24, 26) if big else F.blank(14, 16)
+	var many := [[Vector2(9, 23), Vector2(3, 4)], [Vector2(12, 24), Vector2(12, 1)], [Vector2(14, 23), Vector2(20, 5)]] if big else [[Vector2(3, 14), Vector2(10, 2)]]
+	for q in many:
+		var a: Vector2 = q[0]
+		var b: Vector2 = q[1]
+		var n: Vector2 = (b - a).normalized().orthogonal()
+		for t in 15:
+			var u := t / 14.0
+			var w := sin(PI * clampf(u * 0.9 + 0.12, 0.0, 1.0)) * (3.0 if big else 2.4)
+			var p := a.lerp(b, u)
+			F.line(i, p - n * w, p + n * w, 1, Color("4a2c1c") if t % 4 == 3 else Color("d88c3a").lerp(Color("f0c868"), u))
+		F.line(i, a, b, 1, Color("fff0d0"))
+	if big:
+		F.box(i, 8, 19, 9, 2, Color("b8323a"))
+	return i
 
 
 # молоко: глиняный кувшин, полный до края
@@ -107,7 +145,7 @@ static func _one(id: String) -> Image:
 		F.ell(i, 5.5, 6.4, 3.3, 4.3, Color(HUE[id][1]))
 		F.ell(i, 5.1, 6.0, 2.7, 3.6, Color("fbf0de"))
 		F.px(i, 4, 4, Color.WHITE)
-	elif id == "jun":
+	elif id in ["jun", "par"]:
 		for q in [[3.6, 7.0, 2.6], [7.4, 7.2, 2.6], [5.4, 4.8, 2.8], [5.6, 7.8, 2.4]]:
 			F.ell(i, q[0], q[1], q[2], q[2] * 0.9, Color(HUE[id][1]))
 			F.ell(i, q[0] - 0.5, q[1] - 0.5, q[2] * 0.7, q[2] * 0.6, Color("fffaf0"))

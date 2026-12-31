@@ -378,15 +378,15 @@ static func use(g, id: String) -> bool:
 
 static func eat(g, id: String) -> bool:
 	var say: Callable = g.pause.Carry.say
-	if id == "jun":
-		say.call("Шерсть не едят.")
+	if id in ["jun", "par", "pat"]:
+		say.call("Это не едят.")
 		return false
 	if g.Meals.full(g):
 		say.call("Ты сыт.")
 		return false
 	if take(g, "herb:" + id, 1).is_empty():
 		return false
-	var n: int = g.Meals.feed(g, float(g.CROPS[id]["fill"]) if g.CROPS.has(id) else 12.0, -1, 30.0 if id in ["qovun", "tarvuz", "sut"] else 0.0)
+	var n: int = g.Meals.feed(g, float(g.CROPS[id]["fill"]) if g.CROPS.has(id) else 12.0, -1, 30.0 if id in ["qovun", "tarvuz", "sut", "qimiz"] else 0.0)
 	g._sfx("eat", null, 0.0)
 	say.call("Съел. Сытость %d.%s" % [int(g.hunger), g.Meals.hearts(n)])
 	return true

@@ -235,7 +235,7 @@ static func _larder(g, at: Vector2) -> Dictionary:
 # кормушка: завести своих зверей или купить нового
 static func _trough(g, at: Vector2) -> Dictionary:
 	var o: Dictionary = g.den.pet_shop(g, at)
-	var mine: Array = g.hero.pets.filter(func(a): return a.get("own", false))
+	var mine: Array = g.hero.pets.filter(func(a): return a.get("own", false) and not a.has("herd"))
 	if not mine.is_empty():
 		o = {"kind": "trough", "verb": "завести зверей в загон: %d" % mine.size(), "act": func(): return _home(g), "done": "Отдыхают", "fail": "Загон полон"}
 	o["pos"] = at
@@ -247,7 +247,7 @@ static func _trough(g, at: Vector2) -> Dictionary:
 
 
 static func _home(g) -> bool:
-	if g.pen.size() + g.hero.pets.filter(func(a): return a.get("own", false)).size() > g._pen_cap():
+	if g.pen.size() + g.hero.pets.filter(func(a): return a.get("own", false) and not a.has("herd")).size() > g._pen_cap():
 		return false
 	for a in g.hero.pets:
 		a["with"] = false
