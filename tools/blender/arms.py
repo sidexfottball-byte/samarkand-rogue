@@ -223,10 +223,92 @@ def war_fan(m):
     for i in range(n + 1):
         u = rib[i * 2]; d = v3(cos(u), sin(u), 0); m.tube([d * 1.0, d * 9 + v3(0, 0, .4), d * 17.4], [.6, .55, .25], steel, IRON, n=6)
     m.ball(v3(0, 0, .6), (1.8, 1.8, 1.4), GOLD, BRASS, n=8); m.tube([v3(-1, 0, 0), v3(-3.6, -1.6, 0), v3(-6, -1.2, 0)], [.8, 1.1, .3], red, CLOTH_, n=7)
+
+# ---- древнее (пункт 12): акинак, меч из Орлата, махайра, гурз Рустама, топор Бактрии
+PALE, HONEY, BONE, TURQ, LAPIS, NEPH = rgb("ffe08a"), rgb("d98f2e"), rgb("f0e2c2"), rgb("35c4bc"), rgb("2a4fa8"), rgb("cfe6d2")
+SILVER, SHADOW, GARNET = rgb("d8e0ea"), rgb("8592ae"), rgb("c0283c")
+def edge2(m, x0, x1, w0, w1, wt=None, n=18, tip=.7, col=steel, rib=None, fat=1.2):
+    """прямой обоюдоострый клинок с долом или ребром"""
+    P, C = [], []
+    for i in range(n):
+        t = i / (n - 1); x = x0 + (x1 - x0) * t; w = w0 + (w1 - w0) * t
+        if t > tip: w *= max(.03, 1 - ((t - tip) / (1 - tip)) ** 1.7)
+        c = v3(x, 0, 0); u = v3(0, 1, 0); z = v3(0, 0, fat * min(1, w / w1 + .1)); r = rib if rib is not None and t < .8 else col
+        P.append([c + u * w, c + u * w * .42 + z * .55, c + u * w * .2 + z, c - u * w * .2 + z, c - u * w * .42 + z * .55, c - u * w, c - z])
+        C.append([white, col, r, r * .86, col * .8, white * .92, dark])
+    m.grid(np.array(P), np.array(C), IRON)
+def cat(m, x, y, s, col=GOLD):
+    """голова барса: морда, уши, глаз"""
+    m.ball(v3(x, y, .2), (1.7, 1.6, 1.6), col, BRASS, n=8); m.ball(v3(x - 1.3, y + .9 * s, .5), (1.0, .8, .9), PALE, BRASS, n=6)
+    m.ball(v3(x + 1.0, y - .7 * s, .9), (.8, .7, .6), HONEY, BRASS, n=5); m.ball(v3(x - .5, y + .3 * s, 1.6), (.55, .5, .4), LAPIS, GEM, n=5)
+def akinak(m):
+    rod(m, -3.6, 4.0, [1.5, 1.25, 1.5], GOLD, BRASS)
+    for x, c in ((-2.2, TURQ), (0, GARNET), (2.2, TURQ)): m.ball(v3(x, 0, 1.2), (.8, .8, .5), c, GEM, n=6)
+    m.ball(v3(-4.6, 0, 0), (1.3, 2.0, 1.5), HONEY, BRASS, n=8)                   # навершие: два завитка смотрят друг на друга
+    for s in (-1, 1):
+        m.tube([v3(-4.8 - 2.3 * sin(q), s * (2.0 + 1.9 * (1 - cos(q)) * .5 - (2.25 * max(0, q - 2.0))), .2) for q in np.linspace(0, 3.4, 9)], [1.15] * 7 + [1.0, .8], GOLD, BRASS, side=v3(0, 0, 1), n=8)
+        m.ball(v3(-5.6, .95 * s, 1.0), (.7, .6, .5), LAPIS, GEM, n=5)
+    for s in (-1, 1):                                                          # перекрестие сердцем
+        m.ball(v3(5.6, 2.0 * s, .1), (2.0, 2.3, 1.2), GOLD, BRASS, n=9); m.ball(v3(5.4, 2.1 * s, 1.2), (.9, 1.1, .4), TURQ, GEM, n=6)
+    edge2(m, 6.4, 25.5, 2.5, 2.1, tip=.45, col=rgb("b9cbd8"), rib=PALE, fat=1.3)
+def orlat(m):
+    rod(m, -9.5, 6.4, [1.45, 1.3, 1.45], rgb("5a2436"), HANDLE); braid(m, -8, 5.4, 1.6, rgb("7c2f44"), rgb("4a1c30"), 1.7)
+    ring(m, -2.2, 1.95, w=.6)
+    m.ball(v3(-10.6, 0, 0), (1.5, 2.9, 1.7), NEPH, GEM, n=9); m.ball(v3(-10.6, 0, 1.5), (.9, 1.2, .6), GOLD, BRASS, n=6)
+    m.tube([v3(7.2, -3.6, 0), v3(7.2, 0, 0), v3(7.2, 3.6, 0)], [1.7, 1.5, 1.7], NEPH, GEM, side=v3(1, 0, 0), n=8)
+    ring(m, 5.8, 2.0, w=.6); m.ball(v3(7.2, 0, 1.5), (1.1, 1.1, .7), GARNET, GEM, n=6)
+    edge2(m, 8.4, 46, 2.35, 2.0, tip=.86, n=26, col=rgb("a7bace"), rib=rgb("6d82a2"))
+    for x in (11, 13.4): m.ball(v3(x, 0, 1.1), (.9, .9, .5), GOLD, BRASS, n=6)
+def mahayra(m):
+    m.tube([v3(-4.0, -1.2, 0), v3(-1, 0, 0), v3(3, .4, 0), v3(5.6, .5, 0)], [1.5, 1.35, 1.5, 1.7], BONE, GEM, side=v3(0, 1, 0), n=9)
+    m.ball(v3(-4.8, -2.0, 0), (1.9, 1.9, 1.7), BONE, GEM, n=9); m.tube([v3(-4.8, -2.8, 0), v3(-3.6, -4.0, 0), v3(-1.6, -4.0, 0)], [1.3, .9, .25], HONEY, BRASS, n=7)      # голова орла: клюв прикрывает пальцы
+    m.ball(v3(-5.1, -1.8, 1.5), (.65, .65, .5), LAPIS, GEM, n=5)
+    for x in (-1, 1.6, 4.2): ring(m, x, 1.85, w=.35, y=.15 if x < 0 else .4)
+    m.tube([v3(6.6, -2.6, 0), v3(6.6, 2.6, 0)], [1.3, 1.2], GOLD, BRASS, side=v3(1, 0, 0), n=8)
+    n = 22; P = []; C = []
+    for i in range(n):
+        t = i / (n - 1); x = 7.4 + 25.6 * t; back = 1.7 + 1.9 * sin(pi * min(1, t * 1.15)) - 5.2 * t ** 2.6
+        w = 3.0 + 3.7 * max(0, sin(pi * (t - .18) / .92)) ** 1.2 if t > .18 else 3.0
+        w *= max(.03, 1 - max(0, (t - .72) / .28) ** 2.0); low = back - w; mid = back - w * .3
+        P.append([v3(x, back, 0), v3(x, mid, 1.1), v3(x, back - w * .62, .8), v3(x, low, 0), v3(x, mid, -1.1)])
+        C.append([rgb("7f90aa"), GOLD if 3 < i < 15 and i % 2 else rgb("9fb2c6"), rgb("c2d2de"), white, dark])
+    m.grid(np.array(P), np.array(C), IRON)
+def gurz(m):
+    rod(m, -6, 17, 1.45, rgb("6a3a28"), WOOD); braid(m, -4.6, 3.6, 1.8, rgb("2a4a5e"), rgb("1c3044"), 1.5); m.ball(v3(-6.4, 0, 0), (1.4, 2.2, 2.0), GOLD, BRASS, n=8)
+    for x in (4.2, 9.6, 14.6): ring(m, x, 2.05, w=.6)
+    B, D, L = rgb("7d8fae"), rgb("56678a"), rgb("a9bad0")
+    # голова быка сбоку: лоб вверх, морда вперёд по древку вниз
+    m.tube([v3(15.6, 0, 0), v3(18, 0, 0)], [2.4, 3.4], D, IRON, side=v3(0, 1, 0), n=10)
+    m.ball(v3(20.2, .4, 0), (4.0, 4.3, 3.8), B, IRON, n=12)
+    m.tube([v3(20.4, -1.6, 0), v3(20.8, -4.6, 0), v3(20.6, -7.0, 0)], [3.2, 2.6, 2.4], np.array([B, L, L]), IRON, side=v3(1, 0, 0), n=10)
+    m.ball(v3(20.6, -7.6, 0), (2.5, 1.5, 2.3), D, IRON, n=9)
+    for s in (-1, 1): m.ball(v3(20.6 + 1.0 * s, -8.0, 1.8), (.45, .5, .4), INK_, GEM, n=5)
+    m.tube([v3(18.7, -7.2, 1.3), v3(20.6, -9.6, 2.0), v3(22.5, -7.2, 1.3)], [.5, .6, .5], GOLD, BRASS, n=6)      # кольцо
+    for s in (-1, 1):
+        t = np.linspace(0, 1, 9); m.tube([v3(20.4 + s * (3.2 + 4.6 * sin(q * 1.9)), 2.4 + 6.8 * q ** 1.3 - .8 * sin(q * 3), .4) for q in t], [1.35 * (1 - q) ** .7 + .12 for q in t], np.array([GOLD * (1 - q) + PALE * q for q in t]), BRASS, side=v3(0, 0, 1), n=8)
+        m.ball(v3(20.4 + s * 3.9, .2, .6), (1.7, .8, .7), D, IRON, n=6); m.ball(v3(20.4 + s * 1.9, -.6, 3.3), (.75, .7, .5), GARNET, GEM, n=6)
+    m.ball(v3(20.4, 2.2, 3.1), (1.2, 1.2, .8), TURQ, GEM, n=7)
+def baktra(m):
+    rod(m, -6, 24, 1.4, rgb("4c2c3a"), WOOD); braid(m, -4.6, 3.8, 1.75, rgb("8a3a30"), rgb("5c2428"), 1.5); m.ball(v3(-6.4, 0, 0), (1.4, 2.1, 1.9), GOLD, BRASS, n=8)
+    for x in (4.6, 10.2): ring(m, x, 1.95, w=.6)
+    m.tube([v3(15.4, 0, 0), v3(18, 0, 0), v3(22.6, 0, 0), v3(24.8, 0, 0)], [2.3, 2.0, 2.0, 2.4], GOLD, BRASS, side=v3(0, 1, 0), n=10); m.ball(v3(25.6, 0, 0), (1.1, 1.7, 1.6), TURQ, GEM, n=7)
+    n = 11; P = []; C = []                                                     # лезвие серебряное, вдоль него золотой жгут
+    for i in range(n):
+        q = i / (n - 1) * 2 - 1; root = v3(20.2 + 2.3 * q, 1.6, 0); d = v3(20.2 + 8.2 * q + .8 * q ** 3, 12.0 - 2.6 * q * q, 0)
+        P.append([root - v3(0, 0, 1.0), root + v3(0, 0, 1.8), root + (d - root) * .52 + v3(0, 0, 1.6), root + (d - root) * .70 + v3(0, 0, 1.4), root + (d - root) * .86 + v3(0, 0, .7), d])
+        C.append([SHADOW, SHADOW, SILVER * .9, GOLD if i % 2 else HONEY, SILVER, white])
+    m.grid(np.array(P), np.array(C), IRON)
+    # обух: голова вепря, рыло наружу
+    m.ball(v3(20.2, -3.0, .2), (3.3, 2.8, 2.6), GOLD, BRASS, n=10); m.tube([v3(20.4, -4.4, .3), v3(21.0, -7.0, .3), v3(21.4, -9.2, .3)], [2.6, 2.0, 1.8], np.array([GOLD, HONEY, HONEY]), BRASS, side=v3(1, 0, 0), n=9)
+    m.ball(v3(21.5, -9.8, .3), (1.9, .8, 1.7), rgb("8a4a34"), BRASS, n=7)
+    for a, b in ((22.6, 25.4), (19.6, 17.0)): m.tube([v3(a, -8.0, 1.2), v3((a + b) / 2 + (b - a) * .12, -7.9, 1.4), v3((a + b) / 2 + (b - a) * .3, -6.4, 1.2)], [.9, .75, .3], BONE, GEM, n=6)
+    for x in (18.9, 21.8): m.ball(v3(x, -4.4, 2.7), (.75, .75, .5), GARNET, GEM, n=5)
+    m.ball(v3(20.3, -1.6, 2.6), (1.1, 1.0, .7), TURQ, GEM, n=6)
+INK_ = rgb("20192c")
 ICON = {"whip": whip_icon, "flail": flail_icon, "kisten": kisten_icon}      # в сумке и на прилавке вещь лежит целиком
 
 # размер прежней картинки, под него снимается значок
-ARMS = {"dagger": (24, 10), "pchak": (30, 12), "sword": (50, 18), "shamshir": (50, 18), "spear": (66, 10), "mace": (36, 14), "axe": (36, 18), "bow": (16, 40), "crossbow": (52, 46), "matchlock": (52, 18), "scatter": (36, 26),
+ARMS = {"akinak": (40, 16), "orlat": (68, 16), "mahayra": (48, 20), "gurz": (44, 28), "baktra": (46, 30), "dagger": (24, 10), "pchak": (30, 12), "sword": (50, 18), "shamshir": (50, 18), "spear": (66, 10), "mace": (36, 14), "axe": (36, 18), "bow": (16, 40), "crossbow": (52, 46), "matchlock": (52, 18), "scatter": (36, 26),
     "halberd": (78, 30), "warhammer": (52, 30), "sickle": (46, 30), "sling": (34, 14), "shield": (28, 28), "bl_pchak": (36, 14), "bl_sabre": (50, 18), "bl_star": (54, 16),
     "whip": (44, 22), "flail": (62, 18), "flail_bar": (22, 12), "kisten": (54, 20), "kisten_ball": (20, 20), "twin": (34, 14), "kard": (48, 12), "staff": (66, 16), "chekan": (46, 32), "claws": (24, 22), "zulfikar": (58, 22), "chakra": (24, 24), "throwing": (30, 10), "fire_pot": (34, 18), "blowpipe": (48, 12), "war_fan": (30, 34)}
 SMALL = .76
