@@ -36,11 +36,28 @@ static func pose(g, F: Dictionary, e) -> Array:
 		return _buran(F, e, st, t)
 	if F["key"] == "observatory":
 		return _owl(F, e, st, t)
+	var H = preload("res://hound_fight.gd")
 	match F["step"]:
-		"cut":       # лапой, а второй удар подряд пастью; бьёт ровно на середине движения
-			F["blow"] = "bite" if F.get("twice", false) else "swipe"
-			var long: float = 0.42 if F.get("twice", false) else 0.55
-			return [F["blow"], int(st / long * 4.0) if st < long else 5, false]
+		"gd_p1", "gd_p2", "gd_bite", "gd_bite2":      # бьёт ровно на середине движения
+			F["blow"] = {"gd_p1": "swipe", "gd_p2": "paw2", "gd_bite": "bite", "gd_bite2": "bite"}[F["step"]]
+			var w: float = H.wind(F, F["step"])
+			return [F["blow"], int(st / w * 4.0) if st < w else 4 + int((st - w) * 22.0), false]
+		"gd_rear": return ["rear", int(st * 12.0), false]
+		"gd_pounce":
+			if st < H.CROUCH: return ["leap", int(st / H.CROUCH * 3.0), false]
+			if st < H.CROUCH + H.AIR: return ["leap", 3 + int((st - H.CROUCH) / H.AIR * 4.0), false]
+			return ["leap", 7 + int((st - H.CROUCH - H.AIR) * 14.0), false]
+		"gd_leash": return ["aim", int(st * 16.0), true] if st < H.RUSH else ["run", int(st * 24.0), true]
+		"gd_sweep":
+			if st < H.SWEEP_WIND: return ["aim", int(st * 18.0), true]
+			return ["run", int(st * 24.0), true] if st < H.SWEEP_WIND + H.SWEEP else ["idle", int(t * 8.0), true]
+		"gd_flail":
+			var w: float = H.wind(F, "gd_flail")
+			var f := int(st / (w + 0.3) * 12.0)
+			return ["flail", f, false]
+		"gd_shake": return ["shake", int(st * 22.0), true]
+		"gd_tear": return ["tear", int(st / H.TEAR * 12.0), false]
+		"gd_yank", "gd_trip": return ["yank", int(st * 16.0) if st < 0.6 else 9 + int(st * 9.0) % 5, false]
 		"flash": return ["howl", int(st / 0.9 * 8.0), false]
 		"aim": return ["aim", int(st * 16.0), true]
 		"dash": return ["run", int(st * 22.0), true]
@@ -172,7 +189,7 @@ static func draw(g, F: Dictionary, e) -> bool:
 	if F["over"] != "":      # лежит мордой к нам, а не спиной
 		look = Vector2(0.7 if look.x >= 0.0 else -0.7, 0.7)
 	var side := absf(look.x)
-	var up: float = Captive.lift(F) if kind == "captive" else 0.0
+	var up: float = Captive.lift(F) if kind == "captive" else preload("res://hound_fight.gd").lift(F) if kind == "hound" else 0.0
 	var small := 1.0 - up / 420.0
 	c.draw_set_transform(e.pos + Vector2(0, -4), 0.0, Vector2(1.0, lerpf(0.62, 0.42, side)))
 	c.draw_circle(Vector2.ZERO, lerpf(40.0, 58.0, side) * small, Color(0, 0, 0, 0.3))

@@ -28,6 +28,7 @@ def hound(anim, t, k, n):
     head, nod, jaw, turn = np.array([15.0, 7.0 + .8 * s1]), .12, .12, 0.0
     paws = [np.array([0.0, 0.0, 0.0]) for _ in range(4)]; paws[1][0] = -3; paws[2][0] = -2; paws[3][0] = 3
     ears, tail, swing, blaze, shut, tongue = 0.0, 3 * sin(a), .18 * sin(a), 0.0, 0.0, 0.0
+    roll, yaw = 0.0, 0.0                                              # всё тело: крен вокруг хребта и разворот
     if anim == "walk":                                                # крадётся: голова ниже плеч, лопатки ходят
         chest, hip = 34 + .8 * sin(2 * a), 33 + .6 * sin(2 * a + 1); head = np.array([17.0, 1.5 + 1.2 * sin(2 * a)]); nod = .06; ears = -.5
         for i, ph in enumerate((0, pi, pi * 1.5, pi * .5)): u = a + ph; paws[i] = np.array([10 * cos(u), 5.5 * max(0, -sin(u)), 0])
@@ -53,6 +54,32 @@ def hound(anim, t, k, n):
         chest, hip = 31 + 1.2 * sin(a), 32 - 1.0 * sin(a); head = np.array([14.0, -4 + 1.5 * sin(a)]); nod, jaw, turn, tongue, ears = .35, .45, .45 * sin(a), 1.0, .8; paws = [np.array([5.0, 0, 5]), np.array([0.0, 0, 6]), np.array([-4.0, 0, 4]), np.array([3.0, 0, 4])]; swing = .3 * cos(a)
     elif anim == "sniff":                                             # тянется фонарём к светильнику
         chest, hip = 39, 32; head = np.array([17.0, 13 + .8 * sin(2 * a)]); nod = -.35; jaw = .05; paws[0] = np.array([5.0, 0, 0]); swing = .5 * sin(a)
+    elif anim == "paw2":                                              # то же левой лапой: вторая половина связки
+        lift = keys(t, (0, 0), (.34, 1), (.5, .62), (.66, 0), (1, 0)); out = keys(t, (0, 0), (.34, 1), (.54, -1), (.7, -.7), (1, 0))
+        reach = keys(t, (0, 0), (.34, .1), (.52, 1), (.72, .6), (1, 0)); chest = 36 + 7 * lift - 4 * reach; fwd = float(6 * reach); turn = float(.35 * out)
+        head = np.array([14.0 + 3 * reach, 8.0 + 2 * lift - 4 * reach]); jaw = float(.2 + .6 * lift + .3 * reach); ears = -1.0
+        paws[1] = np.array([4 + 21 * reach + 9 * lift, 30 * lift, 15 * out]); paws[0] = np.array([4.0, 0, 1]); paws[3] = np.array([-6.0, 0, 0]); paws[2] = np.array([2.0, 0, 0]); swing = float(-.6 * out)
+    elif anim == "leap":                                              # присел, взвился вытянутым, приземлился на передние
+        u = float(keys(t, (0, 0), (.2, 0), (.34, 1), (.72, 1), (.86, 0), (1, 0))); c = float(keys(t, (0, .7), (.16, 1), (.3, 0), (.8, 0), (.88, 1), (1, .45)))
+        chest, hip = 36 - 14 * c + 6 * u, 34 - 5 * c + 7 * u; head = np.array([15.0 + 5 * u, 6 + 3 * u - 3 * c]); nod = .08 * c - .2 * u; jaw = .3 + .6 * u; ears = -1.0
+        paws = [np.array([8 * c + 22 * u, 14 * u, 2.0]), np.array([10 * c + 17 * u, 10 * u, 2.0]), np.array([-2 * c - 19 * u, 9 * u, 1.0]), np.array([4 * c - 15 * u, 13 * u, 1.0])]; swing = float(-.5 * u); tail = 0
+    elif anim == "rear":                                              # вскинулся для укуса и тянет: обман
+        u = float(ease(t * 2)); chest, hip = 36 + 16 * u, 34 - 4 * u; head = np.array([15 - 6 * u, 7 + 10 * u]); nod = -.3 * u; jaw = .2 + .75 * u; ears = -1.0
+        paws[0] = np.array([4 + 6 * u, 24 * u + 1.5 * (k % 2), 4.0]); paws[1] = np.array([2 + 8 * u, 20 * u - 1.5 * (k % 2), 4.0]); paws[2] = np.array([2.0, 0, 3]); paws[3] = np.array([4.0, 0, 3]); swing = .15 * (-1) ** k
+    elif anim == "yank":                                              # цепь натянулась: вздёрнуло на задние, опрокинуло, бьётся на боку
+        u = float(keys(t, (0, 0), (.14, 1), (1, 1))); down = float(keys(t, (0, 0), (.22, 0), (.55, 1), (1, 1))); kick = sin(k * 2.2) * down
+        chest, hip = 36 + 16 * u * (1 - down) - 14 * down, 34 - 4 * u - 8 * down; head = np.array([15 - 9 * u * (1 - down) - 1 * down, 8 + 11 * u * (1 - down) - 7 * down]); nod = -.55 * u * (1 - down) + .2 * down; jaw = .9 * u - .35 * down; tongue = down; ears = -.8 + 1.4 * down
+        paws = [np.array([8 * u + 9 * kick, 22 * u * (1 - down) + 9 * down + 4 * kick, 6.0]), np.array([6 * u - 9 * kick, 17 * u * (1 - down) + 9 * down - 4 * kick, 6.0]), np.array([6 - 8 * kick, 8 * down + 4 * kick, 5.0]), np.array([10 + 8 * kick, 8 * down - 4 * kick, 5.0])]; swing = .7 * (1 - down) * u; tail = 2 * kick
+        roll = 1.62 * down + .06 * kick
+    elif anim == "shake":                                             # отряхивается всем телом
+        chest, hip = 30 + 2 * abs(s1), 30; roll = .42 * sin(2 * a); turn = .55 * sin(2 * a + 1.2); head = np.array([16.0, 4.0]); nod = .1; jaw = .45; ears = -.3 + .9 * sin(4 * a); tail = 5 * sin(2 * a + 2); swing = .8 * sin(2 * a); paws = [np.array([8.0, 0, 6]), np.array([8.0, 0, 6]), np.array([-4.0, 0, 5]), np.array([2.0, 0, 5])]
+    elif anim == "tear":                                              # упёрся, тянет головой вниз и назад, рывком вырывает кольцо
+        pull = float(keys(t, (0, 0), (.2, 1), (.55, 1), (.66, 0), (1, 0))); up = float(keys(t, (0, 0), (.55, 0), (.68, 1), (.86, .8), (1, .1)))
+        chest, hip = 36 - 14 * pull + 14 * up, 34 - 6 * up; fwd = float(-9 * pull + 1.6 * pull * (k % 2)); head = np.array([15 + 3 * pull - 7 * up, 7 - 9 * pull + 12 * up]); nod = .35 * pull - .7 * up; jaw = .25 + .2 * pull + .65 * up; ears = -1.0
+        paws = [np.array([4 + 15 * pull + 6 * up, 22 * up, 4.0]), np.array([1 + 17 * pull, 14 * up, 4.0]), np.array([-2 - 5 * pull, 0, 3]), np.array([3 - 4 * pull, 0, 3])]; swing = float(.5 * up * sin(a * 2)); blaze = float(.8 * up)
+    elif anim == "flail":                                             # хлещет цепью: голову назад в одну сторону и наотмашь в другую
+        sw = float(keys(t, (0, 0), (.3, 1), (.46, 1), (.62, -1), (.8, -.8), (1, 0))); turn = 1.05 * sw; chest, hip = 31, 33; head = np.array([17.0, 5.0 - 2 * abs(sw)]); nod = .05; jaw = .3 + .4 * abs(sw); ears = -1.0
+        yaw = .34 * sw; paws = [np.array([8.0, 0, 6]), np.array([8.0, 0, 6]), np.array([-4.0, 0, 4]), np.array([2.0, 0, 4])]; swing = float(-.9 * sw); tail = float(-6 * sw)
     elif anim == "lie":                                               # лёг, морда на лапах
         chest, hip = 15 + .6 * s1, 14.5; head = np.array([17.0, -4.4 + .3 * s1]); nod, jaw, ears, shut = .06, .0, .7, .55; paws = [np.array([17.0, 0, 3]), np.array([17.0, 0, 3]), np.array([9.0, 0, 6]), np.array([9.0, 0, 6])]; tail = 1.5 * s1; swing = 0
     chest, hip, fwd = float(chest), float(hip), float(fwd)
@@ -126,6 +153,11 @@ def hound(anim, t, k, n):
     o = ring(12.8, pi * 1.18) + v3(0, -1, -2); line([o + v3(3.0 * cos(b), -.6, 3.0 * sin(b) - 2.4) for b in np.linspace(0, 2 * pi, 15)], .65, GOLD * .9, GEAR, cap=False, n=6)
     for q in (-1, 0, 1):
         d = unit(v3(.42 * q + swing * .8, -.15, -1)); e = o + v3(q * 1.7, -.8, -5); line([e, e + d * 8.0], .8, GOLD * (1 - .08 * abs(q)), GEAR, n=6); f = e + d * 7.4; line([f, f + v3(2.4, 0, .3)], .75, GOLD, GEAR, n=5); f = e + d * 5.4; line([f, f + v3(1.8, 0, .2)], .7, GOLD, GEAR, n=5); m.ball(e + d * .3, (1.7, .8, 1.7), GOLD, GEAR, n=6)
+    if roll or yaw:
+        T = rz(yaw) @ ry(roll); c = v3(0, 0, 22.0)
+        m.v = [(v - c) @ T.T + c for v in m.v]; m.n = [n_ @ T.T for n_ in m.n]
+        low = min(v[:, 2].min() for v in m.v)
+        if low < 0: m.v = [v - v3(0, 0, low) for v in m.v]
     return m
 
 # ---------- Звездочёт: сова, на крыльях ночное небо, глаза как две луны ----------
@@ -289,4 +321,4 @@ def buran(anim, t, k, n):
     return m
 
 BURAN = {"idle": 8, "glide": 8, "wind": 4, "dash": 4, "spin": 8, "dizzy": 6, "burst": 12, "fall": 8}
-MOVES = {"idle": 8, "walk": 12, "run": 8, "aim": 4, "swipe": 9, "bite": 9, "howl": 8, "dizzy": 6, "sniff": 6, "lie": 6}
+MOVES = {"idle": 8, "walk": 12, "run": 8, "aim": 4, "swipe": 9, "bite": 9, "howl": 8, "dizzy": 6, "sniff": 6, "lie": 6, "paw2": 9, "leap": 10, "rear": 6, "yank": 14, "shake": 8, "tear": 12, "flail": 12}

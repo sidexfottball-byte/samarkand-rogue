@@ -136,6 +136,10 @@ static func run(g) -> String:
 				g.time += 1.0 / 60.0
 				S.brain(g, e, 1.0 / 60.0)
 			ok.call(key + " рубит сзади", F["step"] == "kr_back" and not F["marks"].is_empty(), [F["step"], F["marks"].size()])
+		elif key == "registan":      # зверь на четвёртый удар подряд отряхивается и отбрасывает
+			F["taps"] = [F["t"], F["t"], F["t"]]
+			g._hurt_enemy(e, 3, Vector2.UP, 0.1)
+			ok.call(key + " отряхивается", e.hp == hp and F["step"] == "gd_shake" and not F["marks"].is_empty(), [e.hp, F["step"], F["marks"].size()])
 		else:
 			F["took"] = 9
 			g._hurt_enemy(e, 3, Vector2.UP, 0.1)

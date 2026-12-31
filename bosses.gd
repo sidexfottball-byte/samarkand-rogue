@@ -14,6 +14,7 @@ const Arcs := preload("res://boss_arcs.gd")
 const Looks := preload("res://boss_looks.gd")
 const Captive := preload("res://captive.gd")
 const Buran := preload("res://buran_fight.gd")
+const Hound := preload("res://hound_fight.gd")
 const Father := preload("res://father.gd")
 const Unstick := preload("res://unstick.gd")
 const Changer := preload("res://changer_fight.gd")
@@ -22,8 +23,8 @@ const H := 12
 const LIST := {
 	"bazaar": {"hall": "Дом менялы", "name": "Меняла Абдулла-бай", "style": "changer", "wid": "mace", "armed": false, "hp": 100, "at": Vector2(20.5, 11.3), "floor": "planks",
 		"cry": "Моё серебро! Ну, держись, вор!", "use": "Раскрыть двойную книгу на столе"},
-	"registan": {"hall": "Караульня", "name": "Начальник ночной стражи", "style": "captain", "wid": "sabre", "armed": true, "hp": 67, "at": Vector2(59.4, 18.3), "floor": "tile",
-		"cry": "Рычит. На шее ключи и фонарь.", "beast": true, "use": "Показать приказ с печатью"},
+	"registan": {"hall": "Караульня", "name": "Начальник ночной стражи", "style": "captain", "wid": "sabre", "armed": true, "hp": 140, "at": Vector2(59.4, 18.3), "floor": "tile",
+		"cry": "Рычит. Цепь от ошейника уходит в кольцо в полу.", "beast": true, "use": "Показать приказ с печатью"},
 	"slums": {"hall": "Берлога атамана", "name": "Атаман Кара-Буран", "style": "bandit", "wid": "sabre", "armed": true, "hp": 124, "at": Vector2(30.8, 18.3), "floor": "clay",
 		"cry": "Один? Ко мне? Уважаю. Ну, покажи себя!", "use": "Высыпать утаённую долю"},
 	"observatory": {"hall": "Зал звездочёта", "name": "Звездочёт эмира", "style": "elder", "wid": "dagger", "armed": false, "hp": 49, "at": Vector2(40.0, 4.3), "floor": "marble",
@@ -591,7 +592,7 @@ static func _think(g, e, dt: float) -> void:
 		return
 	match F["key"]:
 		"bazaar": Changer.think(g.Bosses, g, e, dt, to)
-		"registan": _captain(g, e, dt, to)
+		"registan": Hound.think(g.Bosses, g, e, dt, to)
 		"slums": Buran.think(g.Bosses, g, e, dt, to)
 		"observatory": _stargazer(g, e, dt, to)
 		"palace":
@@ -615,7 +616,7 @@ const SLIP := 0.26
 
 # решает, уйдёт ли от этого удара. Оглушённого и занятого замахом бить можно
 static func _slips(g, e) -> bool:
-	if F.get("far", false) or F.get("beast", false) or F["key"] in ["bazaar", "slums"] or not F["step"] in ["walk", "rest"] or F.get("howls", false) or F["t"] < F.get("slip_at", 0.0):
+	if F.get("far", false) or F.get("beast", false) or F["key"] != "observatory" and F["key"] != "palace" or not F["step"] in ["walk", "rest"] or F.get("howls", false) or F["t"] < F.get("slip_at", 0.0):
 		return false
 	F["took"] = int(F.get("took", 0)) + 1
 	if F["took"] <= (2 if F["step"] == "walk" else 4) - int(F["phase"] > 1):      # пару ударов пропустит, отдыхая больше
@@ -680,9 +681,7 @@ static func _turn(g, e) -> void:
 			F["queue"] = []
 			F["big_at"] = F["t"] + 1.5
 		"registan":
-			word = "Воет, и светильники гаснут"
-			F["howls"] = true
-			_dark(g, true)
+			word = "Выдирает кольцо из пола"
 		"slums":
 			word = "Ну всё. Шутки кончились!"
 			if Looks.on("slums"):
@@ -707,6 +706,10 @@ static func _turn(g, e) -> void:
 				_shades(g, e)
 	g._float(word, e.pos + Vector2(-90, -130), Color("ff9a6a"))
 	g._say("%s: «%s»" % [F["name"], word] if not LIST[F["key"]].get("beast", false) else "%s. %s." % [F["name"], word], 3.0)
+	if F["key"] == "registan":      # сперва рвёт цепь, потом гаснут светильники (hound_fight.gd)
+		F["torn"] = false
+		_to("gd_tear")
+		return
 	_rest(Looks.BORN if F.get("howls", false) and F["key"] in ["slums", "palace"] else 0.9)
 
 
@@ -771,71 +774,6 @@ static func _snuff(g, p: Dictionary, k: int) -> void:
 	F["marks"] = []
 	F["lamp"] = k
 	_to("relight")
-
-
-static func _captain(g, e, dt: float, to: Vector2) -> void:
-	match F["step"]:
-		"relight":      # идёт зажигать, спиной к вору
-			if _go(g, e, F["lit"]["pos"] + Vector2(0, 34), 170.0, dt) or F["st"] > 4.0:
-				F["lit"]["kind"] = "use"
-				var l: Vector4 = g.lamps[F["lamp"]]
-				l.w = 0.5 if F["dark"] > 0.0 else 1.0
-				g.lamps[F["lamp"]] = l
-				g.Relight.lamp(g, F["lamp"])
-				F["sniffs"] = true
-				_dizzy(g, e, 2.0, "Тычет фонарём в фитиль")
-		"walk":
-			var far := to.length()
-			if far > 92.0 or not Looks.on("registan"):      # зверь большой: вплотную не лезет, чтобы вора было видно
-				_go(g, e, g.hero.pos, 128.0 if F["phase"] == 1 else 150.0, dt)
-			else:
-				e.moving = false
-				e.face = lerp_angle(e.face, to.angle(), minf(1.0, dt * 6.0))
-			if far < 112.0 and F["st"] > 0.35:
-				var d := to.normalized()
-				F["dir"] = d
-				mark(g, "cone", {"at": e.pos, "dir": d, "len": 128.0, "half": 0.95, "max": 0.55, "cry": "bark", "done": func(m): _swing(g, e, d, m)})
-				_to("cut")
-			elif far > 200.0 and F["st"] > 0.9:
-				var d := to.normalized()
-				F["dir"] = d
-				F["n"] += 1
-				if F["n"] % 2 == 1:
-					mark(g, "cone", {"at": e.pos, "dir": d, "len": 430.0, "half": 0.42, "max": 0.85, "dmg": 0, "light": true, "shade": true, "cry": "sw_light", "caught": _blind.bind(g)})
-					_to("flash")
-				else:
-					mark(g, "line", {"at": e.pos, "dir": d, "len": 430.0, "wide": 58.0, "max": 0.65, "dmg": 0, "cry": "roar"})
-					_to("aim")
-		"cut":
-			e.windup = maxf(0.0, 0.55 - F["st"])
-			e.face = (F["dir"] as Vector2).angle()
-			if F["st"] > 0.62:
-				if F["phase"] == 2 and not F.get("twice", false):
-					F["twice"] = true
-					var d := to.normalized()
-					F["dir"] = d
-					mark(g, "cone", {"at": e.pos, "dir": d, "len": 140.0, "half": 0.8, "max": 0.42, "jaws": true, "done": func(m): _swing(g, e, d, m)})
-					_to("cut")
-				else:
-					F["twice"] = false
-					_rest(0.85)
-		"flash":
-			e.face = (F["dir"] as Vector2).angle()
-			if F["st"] > 0.9:
-				_to("walk")
-		"aim":
-			e.face = (F["dir"] as Vector2).angle()
-			if F["st"] > 0.65:
-				_to("dash")
-				F["hit"] = false
-				Arcs.rush(g, e, "registan", F["dir"], 0.72)
-		"dash":
-			var wall := _dash(g, e, F["dir"], 640.0, dt)
-			if wall and F["st"] > 0.08:
-				F["sniffs"] = false
-				_dizzy(g, e, 2.4, "Влетел в столб!")
-			elif F["st"] > 0.72:
-				_rest(0.7)
 
 
 # ---------- звездочёт: луч по кругу, падающие звёзды, зеркала ----------
@@ -1120,7 +1058,7 @@ static func _emir(g, e, dt: float, to: Vector2) -> void:
 static func ward(g, e) -> bool:
 	if F.is_empty():
 		return false
-	if F["over"] != "" or F["step"] in ["talk", "smoke", "slip", "tear", "leap", "kr_slide"] or F["step"] == "kr_storm" and not F.has("run"):
+	if F["over"] != "" or F["step"] in ["talk", "smoke", "slip", "tear", "leap", "kr_slide", "gd_tear", "gd_shake"] or F["step"] == "kr_storm" and not F.has("run"):
 		return true
 	if F["step"] == "guard":
 		F["parry"] = true
@@ -1133,6 +1071,8 @@ static func ward(g, e) -> bool:
 		return true
 	if F["key"] == "slums" and Buran.blocks(g.Bosses, g, e):
 		return true
+	if F["key"] == "registan" and (Hound.lift(F) > 12.0 or Hound.blocks(g.Bosses, g, e)):
+		return true
 	if _slips(g, e):
 		return true
 	if F.get("beast", false):
@@ -1143,6 +1083,8 @@ static func ward(g, e) -> bool:
 		e.hp -= 3                  # отец на миг пришёл в себя и не защищается
 	if F["key"] == "bazaar" and F["step"] in ["rest", "throw", "greed"]:
 		e.hp -= 1                  # переводит дух после серии: бить выгоднее
+	if F["step"] in ["gd_yank", "gd_trip"]:
+		e.hp -= 1                  # лежит на боку, лапами вверх
 	if F["key"] == "slums" and F["step"] in ["rest", "kr_stuck"]:
 		e.hp -= 1                  # клинок в стене или отдувается
 	F["hits"] += 1
@@ -1297,6 +1239,8 @@ static func small_hint(g, c: CanvasItem, tg: Dictionary) -> bool:
 static func _touch(g, e) -> void:
 	var h = g.hero
 	match F["key"] + " " + F["step"]:
+		"registan gd_leash", "registan gd_sweep":
+			Hound.touch(g.Bosses, g, e)
 		"registan dash", "slums lunge", "palace dash":
 			if not F.get("hit", false) and e.pos.distance_to(h.pos) < (66.0 if F.get("beast", false) else 48.0):
 				F["hit"] = true
@@ -1337,6 +1281,8 @@ static func draw_low(g, c: CanvasItem) -> void:
 		return
 	if F["key"] in ["bazaar", "slums", "registan"]:
 		_rug(c, Rect2(at(g, 6.4, 3.2), Vector2(9.2, 6.6) * TS), {"bazaar": Color("1f5a4c"), "slums": Color("9a6248"), "registan": Color("8a5a3a")}[F["key"]], F["key"] == "slums")
+	if F["key"] == "registan":
+		Hound.draw_low(g.Bosses, g, c)
 	if F["key"] == "palace":
 		c.draw_rect(Rect2(at(g, 9.4, 2.2), Vector2(3.2, 9.8) * TS), Color("6e1f26"))
 		c.draw_rect(Rect2(at(g, 9.55, 2.2), Vector2(2.9, 9.8) * TS), Color("8f2b30"))

@@ -488,7 +488,7 @@ MOBS = {
     "knight": (knight.knight, 1.7, 264, 232, 44, FIVE, knight.KNIGHT),
     "ajseg": (ajdaha.trunk, 1.75, 76, 72, 20, [q * 22.5 for q in range(16)], ajdaha.TRUNK),
     "zulmat": (zulmat.zulmat, 1.62, 336, 256, 44, FIVE, zulmat.ZULMAT),
-    "hound": (beasts.hound, 1.3, 200, 156, 34, FIVE, beasts.MOVES),
+    "hound": (beasts.hound, 1.3, 248, 204, 44, FIVE, beasts.MOVES),
     "drummer": (lambda anim, t, k, n: bones(anim, t, k, n, "drum"), 1.0, 96, 78, 7, FIVE, {"walk": 12, "idle": 8, "beat": 8}),
     "bat": (depths.bat, 1.0, 76, 60, 8, FIVE, {"fly": 6, "swoop": 4}),
     "beetle": (depths.beetle, 1.0, 72, 60, 8, FIVE, {"walk": 8, "curl": 4, "roll": 8, "flip": 6}),

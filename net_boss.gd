@@ -4,7 +4,7 @@ extends RefCounted
 # Ведущий упал или вышел: босс остаётся у второго с той же жизнью.
 const RATE := 0.05
 const STALE := 0.9            # писем нет дольше: дальше бой мой
-const STEPS := ["talk", "walk", "rest", "dizzy", "greed", "chain", "throw", "relight", "cut", "flash", "aim", "dash", "slash", "lunge", "smoke", "behind", "warm", "beam", "stars", "guard", "spikes", "slip", "paw", "feint", "crouch", "leap", "land", "still", "tear", "shrug", "vz_r", "vz_l", "vz_slam", "vz_hold", "vz_jab", "vz_spin", "vz_fan", "vz_vortex", "kr_a", "kr_b", "kr_fake", "kr_kick", "kr_ring", "kr_sand", "kr_back", "kr_yank", "kr_stuck", "kr_slide", "kr_storm"]
+const STEPS := ["talk", "walk", "rest", "dizzy", "greed", "chain", "throw", "relight", "cut", "flash", "aim", "dash", "slash", "lunge", "smoke", "behind", "warm", "beam", "stars", "guard", "spikes", "slip", "paw", "feint", "crouch", "leap", "land", "still", "tear", "shrug", "vz_r", "vz_l", "vz_slam", "vz_hold", "vz_jab", "vz_spin", "vz_fan", "vz_vortex", "kr_a", "kr_b", "kr_fake", "kr_kick", "kr_ring", "kr_sand", "kr_back", "kr_yank", "kr_stuck", "kr_slide", "kr_storm", "gd_p1", "gd_p2", "gd_bite", "gd_rear", "gd_bite2", "gd_pounce", "gd_leash", "gd_yank", "gd_sweep", "gd_flail", "gd_shake", "gd_tear", "gd_trip"]
 const SHAPES := ["circle", "cone", "line"]
 const THINGS := ["boss_coffer", "boss_wick", "boss_mirror", "boss_winch"]      # что в зале можно тронуть
 const STYLES := ["guard", "bandit", "shield", "emir"]      # emir — тени Зулмат-бека
@@ -460,7 +460,7 @@ func _echo(g, step: String) -> void:
 		return
 	match step:
 		"dizzy":
-			var word: String = {"bazaar": "Собирает монеты", "registan": "Тычет фонарём в фитиль" if F["sniffs"] else "Влетел в столб!", "slums": "Когти застряли!" if F["out"] else "Сабля застряла!", "observatory": "Ослеп", "palace": "Клинок в камне!"}[F["key"]]
+			var word: String = {"bazaar": "Собирает монеты", "registan": "Тычет фонарём в фитиль" if F["sniffs"] else "Влетел в стену!", "slums": "Когти застряли!" if F["out"] else "Сабля застряла!", "observatory": "Ослеп", "palace": "Клинок в камне!"}[F["key"]]
 			B._dizzy(g, e, F["rest"], word)
 			if F["key"] == "observatory":
 				g.fx.fire_hit(e.pos, false)
@@ -473,6 +473,18 @@ func _echo(g, step: String) -> void:
 		"lunge":
 			g._sfx("sw_blade", e.pos, 0.0, 0.1)
 			B.Arcs.rush(g, e, F["key"], F["dir"], 0.36)
+		"gd_sweep":
+			g._sfx("chain", e.pos, 2.0)
+			g._float("Цепь!", e.pos + Vector2(-24, -130), Color("ffb080"))
+		"gd_yank", "gd_trip":
+			g.shake = 0.5
+			g._sfx("chain", e.pos, 4.0)
+			g._sfx("crash", e.pos, -2.0)
+			g._float("Цепь натянулась!" if step == "gd_yank" else "Запутался в цепи!", e.pos + Vector2(-60, -130), Color("ffe08a"))
+		"gd_tear":
+			g._sfx("chain", e.pos, 4.0)
+		"gd_shake":
+			g._float("Отряхивается!", e.pos + Vector2(-50, -130), Color("ffd0a0"))
 		"smoke":
 			B._puff(g, e, 16)
 			g._sfx("hit_smoke", e.pos, 0.0)
