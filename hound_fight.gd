@@ -1,7 +1,7 @@
 extends RefCounted
 # Начальник ночной стражи: чёрный сторожевой зверь на цепи. Дерётся цепью и весом.
 #   На цепи: лапа, лапа и пасть (иногда вскинется и укусит с задержкой). Прыжок по отметке. Пробег по дуге: цепь метёт пол, перекатись.
-#   Встал за концом цепи: рванёт за тобой, цепь натянется и опрокинет его. Это главное окно.
+#   Встал за концом цепи: рванёт за тобой, цепь натянется и опрокинет его. Это главное окно, но только два раза за бой.
 #   Ниже половины срывается с цепи, быстрее: лапы, два прыжка, разгон и хватка: бросок с раскрытой пастью, вора мотает в зубах.
 #   Пока трясёт, вор бьёт его и вырывается (пять ударов, друг тоже помогает). Не вырвался: швыряет об пол.
 #   Бьёшь без разбора: отряхивается и отбрасывает.
@@ -22,6 +22,7 @@ const SWEEP_WIND := 0.66
 const SWEEP := 0.85
 const ARC := 2.7                      # какую дугу пробегает, рад
 const YANK := 2.5
+const YANK2 := 1.6                    # второй раз встаёт быстрее, а третьего не будет: учуял подвох
 const SNARL := 0.64                   # хватка: припал и рычит, потом бросок
 const LUNGE := 0.34
 const HOLD := 3.0                     # сколько мотает
@@ -71,7 +72,6 @@ static func think(B, g, e, dt: float, to: Vector2) -> void:
 		"walk": _walk(B, g, e, dt, to)
 		"relight":      # идёт зажигать, спиной к вору
 			if _move(B, g, e, F["lit"]["pos"] + Vector2(0, 34), 170.0, dt) or F["st"] > 3.4:
-				F["lit"]["kind"] = "use"
 				var l: Vector4 = g.lamps[F["lamp"]]
 				l.w = 0.5 if F["dark"] > 0.0 else 1.0
 				g.lamps[F["lamp"]] = l
@@ -90,16 +90,16 @@ static func think(B, g, e, dt: float, to: Vector2) -> void:
 				Arcs.rush(g, e, "registan", F["dir"], 0.72)
 		"dash":
 			var wall: bool = B._dash(g, e, F["dir"], 660.0, dt)
-			if wall and F["st"] > 0.08:
-				F["sniffs"] = false
-				B._dizzy(g, e, 2.4, "Влетел в стену!")
-			elif F["st"] > 0.72:
+			if F["st"] > 0.72 or wall and F["st"] > 0.08:      # в стене не вязнет
 				_pause(B, 0.6)
 		"gd_pounce": _pounce(B, g, e)
 		"gd_leash": _leash(B, g, e, dt, to)
 		"gd_sweep": _sweep(B, g, e)
 		"gd_yank":
-			if F["st"] > YANK:
+			if F["st"] > (YANK if int(F.get("yanks", 0)) < 2 else YANK2):
+				_pause(B, 0.3)
+		"gd_brake":
+			if F["st"] > 0.6:
 				_pause(B, 0.3)
 		"gd_lunge": _lunge(B, g, e, dt)
 		"gd_worry":
@@ -108,7 +108,8 @@ static func think(B, g, e, dt: float, to: Vector2) -> void:
 				B._to("gd_reel")
 				g.shake = 0.4
 				g._sfx("bark", e.pos, 4.0)
-				g._float("Разжал!", e.pos + Vector2(-30, -140), Color("9fe8c8"))
+				if int(F.get("left", 0)) != 0:      # держал друга; свою свободу видно по «Вырвался!»
+					g._float("Разжал!", e.pos + Vector2(-30, -140), Color("9fe8c8"))
 			elif F["st"] > HOLD:
 				B._to("gd_toss")
 				g._sfx("sw_heavy", e.pos, 0.0, 0.1)
@@ -508,7 +509,14 @@ static func _leash(B, g, e, dt: float, to: Vector2) -> void:
 	var taut: bool = e.pos.distance_to(c) >= LEASH
 	if taut or wall or F["st"] > RUSH + 0.8:
 		e.pos = _held(B, g, e.pos if not wall else was)
-		if taut:
+		if taut and int(F.get("yanks", 0)) >= 2:      # наученный: встаёт на лапы у самого конца цепи
+			B._to("gd_brake")
+			g.shake = 0.25
+			g._sfx("chain", e.pos, 2.0)
+			g._float("Учуял подвох!", e.pos + Vector2(-60, -130), Color("ffd0a0"))
+			g.juice.dust(e.pos, 8, d, 1.0)
+		elif taut:
+			F["yanks"] = int(F.get("yanks", 0)) + 1
 			B._to("gd_yank")
 			g.shake = 0.55
 			g._sfx("chain", e.pos, 4.0)

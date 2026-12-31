@@ -803,6 +803,10 @@ static func _set_observatory(g) -> void:
 			Art.spr(c, "mirror:a" if q["set"] > 0.0 else "mirror:b", q["pos"] + Vector2(0, 16))
 			if q["set"] > 0.0:
 				c.draw_circle(q["pos"] + Vector2(0, -20), 22.0 + 3.0 * sin(q["set"] * 9.0), Color(1.0, 0.95, 0.6, 0.22))
+			if q.get("cracked", false):
+				for seg in [[-13, -40, -2, -26], [-2, -26, -8, -18], [-2, -26, 8, -20], [-2, -26, 1, -38], [8, -20, 13, -10], [-2, -26, -12, -30]]:
+					c.draw_line(q["pos"] + Vector2(seg[0], seg[1]), q["pos"] + Vector2(seg[2], seg[3]), Color("1c2030"), 3.0)
+					c.draw_line(q["pos"] + Vector2(seg[0], seg[1]), q["pos"] + Vector2(seg[2], seg[3]), Color("eef6ff"), 1.0)
 
 
 static func _stargazer(g, e, dt: float, to: Vector2) -> void:
@@ -840,8 +844,9 @@ static func _stargazer(g, e, dt: float, to: Vector2) -> void:
 			e.face = F["beam"]
 			for p in g.props:
 				if p.get("mirror", false) and p["set"] > 0.0 and absf(angle_difference(F["beam"], (p["pos"] - e.pos).angle())) < 0.09:
-					p["set"] = 0.0
-					p["kind"] = "use"
+					p["set"] = 0.0      # от своего же луча зеркало трескается: второй раз тем же не поймать
+					p["cracked"] = true
+					g._float("Зеркало треснуло", p["pos"] + Vector2(-70, -60), Color("cfe8ff"))
 					_burn(g, e, 8)
 					return
 			if F["st"] > (4.2 if F["phase"] == 1 else 3.4):
@@ -1052,9 +1057,7 @@ static func _emir(g, e, dt: float, to: Vector2) -> void:
 		"dash":
 			e.swing = 0.2
 			var wall := _dash(g, e, F["dir"], 700.0, dt)
-			if wall and F["st"] > 0.06:
-				_dizzy(g, e, 2.0, "Клинок в камне!")
-			elif F["st"] > 0.46:
+			if F["st"] > 0.46 or wall and F["st"] > 0.06:      # в стене не вязнет: окна для игрока тут нет
 				_rest(0.7)
 		"spikes":
 			if F["st"] > 1.6:
@@ -1094,8 +1097,8 @@ static func ward(g, e) -> bool:
 		e.hp -= 1                  # переводит дух после серии: бить выгоднее
 	if F["step"] in ["gd_yank", "gd_reel"]:
 		e.hp -= 1                  # лежит лапами вверх или отшатнулся: открыт
-	if F["key"] == "slums" and F["step"] in ["rest", "kr_stuck"]:
-		e.hp -= 1                  # клинок в стене или отдувается
+	if F["key"] == "slums" and F["step"] == "rest":
+		e.hp -= 1                  # отдувается
 	F["hits"] += 1
 	return false
 
@@ -1200,7 +1203,8 @@ static func _after(g, e, dt: float) -> void:
 		"observatory":
 			g._to_bag("star_pearl")
 			g.Works.tip = true
-			g._say(("Четвёртый кусок скрижали твой! " if g.Tale.seen(g, "moon") else "") + "Книга звёзд твоя. Завтра она укажет богатую дверь.", 5.0)
+			var charm: String = "" if g.Goals.Kin.perk("ali") else " Али-звездочёт подарил амулет: на каждом новом ярусе подземелья +1 сердце."
+			g._say(("Четвёртый кусок скрижали твой! " if g.Tale.seen(g, "moon") else "") + "Книга звёзд твоя. Завтра она укажет богатую дверь." + charm, 7.0)
 	_open_up(g)
 
 

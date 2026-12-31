@@ -115,10 +115,10 @@ static func think(B, g, e, dt: float, to: Vector2) -> void:
 				B._to("dash")
 				B.Arcs.rush(g, e, "palace", F["dir"], RUN)
 		"dash":
-			if B._dash(g, e, F["dir"], 740.0, dt) and F["st"] > 0.06:
+			var wall: bool = B._dash(g, e, F["dir"], 740.0, dt) and F["st"] > 0.06
+			if wall:      # в стене не вязнет
 				g.fx.crash(g, e.pos, F["dir"])
-				B._dizzy(g, e, 2.2, "Врезался!")
-			elif F["st"] > RUN:
+			if wall or F["st"] > RUN:
 				B._rest(0.9)
 		"still":
 			if F["st"] > STILL:

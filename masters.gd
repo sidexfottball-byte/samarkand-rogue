@@ -203,7 +203,7 @@ static func smith(g, line := "") -> Dictionary:
 	var step := int(g.smithy.temper.get(w, 0))
 	var opts := []
 	if step < g.smithy.TOP:
-		var pal: bool = g.Goals.Kin.perk("temirchi")
+		var pal: bool = g.Skills.temper(g)
 		var iron: int = g.smithy.STEP_IRON[step] - int(pal)
 		var price: int = g.smithy.STEP_COINS[step] * (3 if pal else 4) / 4
 		var it := {"t": "Закалить: %s, ступень %d" % [nm.to_lower(), step + 1], "sub": "%d монет, железо %d/%d" % [price, _steel(g), iron], "act": func(): return _temper(g, w, price, iron)}

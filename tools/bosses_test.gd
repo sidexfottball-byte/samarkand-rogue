@@ -98,7 +98,7 @@ static func _force(key: String) -> void:
 			if t % 30 == 0:
 				g.inp["roll"] = true
 		else:
-			var open: bool = foe != e or B.F["step"] in ["dizzy", "rest", "greed", "relight", "stars", "throw", "kr_stuck", "gd_yank", "gd_reel"]
+			var open: bool = foe != e or B.F["step"] in ["dizzy", "rest", "greed", "relight", "stars", "throw", "gd_yank", "gd_reel"]
 			if key == "bazaar" and B.F["step"] in ["vz_r", "vz_l", "vz_hold", "vz_slam"] and B.F["st"] < 0.25:
 				open = true      # меняла почти не стоит: бить приходится и в начале замаха
 			var want := 36.0 if open else (100.0 if key == "bazaar" else 150.0)
@@ -195,7 +195,7 @@ static func _looks() -> void:
 		_enter(key)
 		var F: Dictionary = B.F
 		var e = F["e"]
-		for step in ["walk", "rest", "dizzy", "cut", "flash", "aim", "dash", "warm", "beam", "stars", "slash", "lunge", "behind", "turn", "kr_a", "kr_fake", "kr_stuck", "kr_slide", "kr_yank", "kr_ring"]:
+		for step in ["walk", "rest", "dizzy", "cut", "flash", "aim", "dash", "warm", "beam", "stars", "slash", "lunge", "behind", "turn", "kr_a", "kr_fake", "kr_slide", "kr_yank", "kr_ring"]:
 			for flags: Dictionary in [{}, {"twice": true, "sniffs": true, "howls": true}]:
 				for run in [false, true]:
 					F["step"] = step

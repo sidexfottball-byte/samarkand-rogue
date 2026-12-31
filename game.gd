@@ -1416,6 +1416,9 @@ func _apply_save(d: Dictionary) -> bool:
 	if u is Dictionary:
 		for k in u.keys():
 			up["wind" if k == "knives" else String(k)] = int(u[k])      # пояс метателя из старых сохранений — теперь пояс канатоходца
+	for pair in [["temirchi", "temper"], ["usta", "build"]]:      # подарок соседа из старого сохранения виден в древе как взятый
+		if Goals.Kin.perk(pair[0]):
+			up[pair[1]] = 1
 	blades_own = {}
 	var bl = d.get("blades", {})
 	if bl is Dictionary:

@@ -264,7 +264,7 @@ static func open(g, lot: Dictionary) -> void:
 
 # люди Рахима другу строят вдвое быстрее (kin.gd)
 static func mins(g, id: String) -> int:
-	return ceili(int(LIST[id]["mins"]) / (2.0 if g.Goals.Kin.perk("usta") else 1.0))
+	return ceili(int(LIST[id]["mins"]) / (2.0 if g.Skills.build(g) else 1.0))
 
 
 static func page(g, lot: Dictionary) -> Dictionary:

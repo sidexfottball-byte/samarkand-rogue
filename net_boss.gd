@@ -4,7 +4,7 @@ extends RefCounted
 # Ведущий упал или вышел: босс остаётся у второго с той же жизнью.
 const RATE := 0.05
 const STALE := 0.9            # писем нет дольше: дальше бой мой
-const STEPS := ["talk", "walk", "rest", "dizzy", "greed", "chain", "throw", "relight", "cut", "flash", "aim", "dash", "slash", "lunge", "smoke", "behind", "warm", "beam", "stars", "guard", "spikes", "slip", "paw", "feint", "crouch", "leap", "land", "still", "tear", "shrug", "vz_r", "vz_l", "vz_slam", "vz_hold", "vz_jab", "vz_spin", "vz_fan", "vz_vortex", "kr_a", "kr_b", "kr_fake", "kr_kick", "kr_ring", "kr_sand", "kr_back", "kr_yank", "kr_stuck", "kr_slide", "kr_storm", "gd_p1", "gd_p2", "gd_bite", "gd_rear", "gd_bite2", "gd_pounce", "gd_leash", "gd_yank", "gd_sweep", "gd_shake", "gd_tear", "gd_lunge", "gd_worry", "gd_reel", "gd_toss"]
+const STEPS := ["talk", "walk", "rest", "dizzy", "greed", "chain", "throw", "relight", "cut", "flash", "aim", "dash", "slash", "lunge", "smoke", "behind", "warm", "beam", "stars", "guard", "spikes", "slip", "paw", "feint", "crouch", "leap", "land", "still", "tear", "shrug", "vz_r", "vz_l", "vz_slam", "vz_hold", "vz_jab", "vz_spin", "vz_fan", "vz_vortex", "kr_a", "kr_b", "kr_fake", "kr_kick", "kr_ring", "kr_sand", "kr_back", "kr_yank", "kr_slide", "kr_storm", "gd_p1", "gd_p2", "gd_bite", "gd_rear", "gd_bite2", "gd_pounce", "gd_leash", "gd_yank", "gd_sweep", "gd_shake", "gd_tear", "gd_lunge", "gd_worry", "gd_reel", "gd_toss", "gd_brake"]
 const SHAPES := ["circle", "cone", "line"]
 const THINGS := ["boss_coffer", "boss_wick", "boss_mirror", "boss_winch"]      # что в зале можно тронуть
 const STYLES := ["guard", "bandit", "shield", "emir"]      # emir — тени Зулмат-бека
@@ -495,6 +495,9 @@ func _echo(g, step: String) -> void:
 			g._sfx("chain", e.pos, 4.0)
 			g._sfx("crash", e.pos, -2.0)
 			g._float("Цепь натянулась!", e.pos + Vector2(-60, -130), Color("ffe08a"))
+		"gd_brake":
+			g._sfx("chain", e.pos, 2.0)
+			g._float("Учуял подвох!", e.pos + Vector2(-60, -130), Color("ffd0a0"))
 		"gd_lunge":
 			g._float("Хватает!", e.pos + Vector2(-34, -130), Color("ff8a6a"))
 		"gd_worry":
@@ -503,7 +506,8 @@ func _echo(g, step: String) -> void:
 			g.shake = 0.35
 		"gd_reel":
 			g._sfx("bark", e.pos, 4.0)
-			g._float("Разжал!", e.pos + Vector2(-30, -140), Color("9fe8c8"))
+			if int(F.get("left", 0)) != 1:
+				g._float("Разжал!", e.pos + Vector2(-30, -140), Color("9fe8c8"))
 		"gd_toss":
 			g._sfx("sw_heavy", e.pos, 0.0, 0.1)
 		"gd_tear":

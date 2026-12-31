@@ -35,6 +35,10 @@ const MAP := {
 	"ic_quick": ["....e.......", "...eee......", "..eeeee.....", "....e....e..", "....e...eee.", "....e..eeeee", "....E....e..", "....E....e..", ".EEEE....E..", ".........E..", "......EEEE..", "............"],
 	# лепёшка
 	"ic_belly": ["............", "...OOOOOO...", "..OooooooO..", ".OoyyyyyyoO.", ".OoyOyyOyoO.", ".OoyyOOyyoO.", ".OoyyOOyyoO.", ".OoyOyyOyoO.", ".OoyyyyyyoO.", "..OooooooO..", "...OOOOOO...", "............"],
+	# наковальня и искра
+	"ic_temper": ["..o.....o...", "...o..o.....", ".....oo.....", "..o.oOOo.o..", "............", "GGGGGGGGGGG.", ".gGGGGGGGGg.", "...gGGGGg...", "....gGGg....", "...gGGGGg...", "..ggggggggg.", "............"],
+	# молоток и кладка
+	"ic_build": [".GGGGG......", ".GgggG......", "...bb.......", "....bb......", ".....bb.....", "............", "rrr.rrrr.rrr", "rRr.rRRr.rRr", "............", "r.rrrr.rrrr.", "r.rRRr.rRRr.", "............"],
 	# пустой рукав
 	"ic_slip": ["ttt.........", "tTttt.......", "tTTtttt.....", ".tTTTttt....", "..ttTTttoo..", "....tTtoo...", ".....too..ss", "......o..sss", "..e.....sss.", ".e.e....ss..", "e...e.......", "............"],
 }

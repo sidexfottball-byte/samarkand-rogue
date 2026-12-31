@@ -63,7 +63,7 @@ static func _temper(g) -> Array:      # ступень, цена, железо
 		return [n, 0, 0]
 	if Road.treat(g):
 		return [n, 0, 0]
-	var pal: bool = g.Goals.Kin.perk("temirchi")
+	var pal: bool = g.Skills.temper(g)
 	return [n, g.smithy.STEP_COINS[n] * (3 if pal else 4) / 4, g.smithy.STEP_IRON[n] - int(pal)]
 
 

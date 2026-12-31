@@ -512,8 +512,9 @@ func down(g) -> void:
 	Halt.saved = false
 	floor_n += 1
 	_open(g)
-	if g.Goals.Kin.perk("ali") and g.hero.hp < g.hero.max_hp:
-		g.hero.hp = mini(g.hero.max_hp, g.hero.hp + 2)
+	var charm: int = 2 if g.Goals.Kin.perk("ali") else (1 if g.Bosses.beaten.has("observatory") else 0)      # амулет Али
+	if charm > 0 and g.hero.hp < g.hero.max_hp:
+		g.hero.hp = mini(g.hero.max_hp, g.hero.hp + charm)
 		g._float("Амулет Али", g.hero.pos + Vector2(-46, -116), Color("9fd8ff"))
 
 

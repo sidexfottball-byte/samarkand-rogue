@@ -28,6 +28,8 @@ const LIST := [
 	{"id": "rider", "br": 2, "at": Vector2i(1, 2), "need": "wind", "name": "Наездник", "more": "верхом на 10% быстрее", "desc": "Осёл слушается с полуслова. Почти.", "costs": [1, 2]},
 	{"id": "quick", "br": 2, "at": Vector2i(2, 2), "need": "roll", "name": "Пружина", "more": "между перекатами отдых на 12% короче", "desc": "Упал, встал, пошёл дальше.", "costs": [1, 2]},
 	{"id": "belly", "br": 2, "at": Vector2i(0, 3), "need": "rope", "name": "Сытый с крошки", "more": "голод приходит на 15% медленнее", "desc": "Одной лепёшки хватает до вечера.", "costs": [1, 2]},
+	{"id": "build", "br": 0, "at": Vector2i(1, 3), "need": "calm", "name": "Артель Рахима", "more": "постройки строят вдвое быстрее", "desc": "Люди строителя Рахима работают на тебя в две смены.", "costs": [2]},
+	{"id": "temper", "br": 1, "at": Vector2i(1, 3), "need": "plate", "name": "Уговор с кузнецом", "more": "закалка на четверть дешевле и на кусок железа меньше", "desc": "Равшан-уста считает тебя своим.", "costs": [2]},
 	{"id": "slip", "br": 2, "at": Vector2i(2, 3), "need": "quick", "name": "Скользкий", "more": "после удара дольше не достать", "desc": "Схватили за рукав, а рукав пустой.", "costs": [1, 2]},
 ]
 const BRANCH := ["ВОР", "БОЕЦ", "ЛОВКАЧ"]
@@ -67,6 +69,15 @@ static func restore(d, ups := {}) -> void:
 	else:
 		for k in ups:
 			level += int(ups[k])
+
+
+# бывшие подарки соседей: теперь это навыки; кто заработал их раньше, у того действуют и так (kin.gd)
+static func temper(g) -> bool:
+	return g._up("temper") > 0 or g.Goals.Kin.perk("temirchi")
+
+
+static func build(g) -> bool:
+	return g._up("build") > 0 or g.Goals.Kin.perk("usta")
 
 
 # сколько опыта до следующего уровня

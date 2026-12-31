@@ -12,7 +12,6 @@ const Arcs := preload("res://boss_arcs.gd")
 # замах (в эту секунду бьёт) и сколько держит позу после удара: [человек, чудище]
 const WIND := {"kr_a": [0.60, 0.56], "kr_b": [0.50, 0.46], "kr_fake": [0.46, 0.40], "kr_kick": [0.32, 0.30], "kr_ring": [0.66, 0.60], "kr_sand": [0.56, 0.52], "kr_back": [0.46, 0.40], "kr_yank": [0.60, 0.56]}
 const AFTER := {"kr_a": 0.14, "kr_b": 0.20, "kr_fake": 0.0, "kr_kick": 0.45, "kr_ring": 0.40, "kr_sand": 0.30, "kr_back": 0.34, "kr_yank": 0.36}
-const STUCK := 0.75
 const SLIDE := 0.24
 const RUNS := 3
 const RUN := 0.34
@@ -45,22 +44,18 @@ static func think(B, g, e, dt: float, to: Vector2) -> void:
 		"lunge":
 			e.swing = 0.2
 			var wall: bool = B._dash(g, e, F["dir"], 780.0, dt)
-			if wall and F["st"] > 0.05:
+			if wall and F["st"] > 0.05:      # не застревает: отталкивается от стены и бьёт с разворота
 				e.swing = 0.0
-				B._to("kr_stuck")
 				g.shake = 0.3
-				g._sfx("crash", e.pos, -2.0)
-				g._float("Когти застряли!" if _beast(F) else "Сабля застряла!", e.pos + Vector2(-60, -130), Color("ffe08a"))
+				g._sfx("crash", e.pos, -6.0)
 				g.juice.dust(e.pos, 10, -F["dir"], 1.3)
+				_start(B, g, e, "kr_yank", to)
 			elif F["st"] > 0.34:
 				F["left"] -= 1
 				if F["left"] > 0:
 					_start(B, g, e, "slash", to)
 				else:
 					_pause(B, 0.7 if F["phase"] == 1 else 0.45)
-		"kr_stuck":      # дёргает клинок из стены: тут бить выгоднее, но недолго
-			if F["st"] > STUCK:
-				_start(B, g, e, "kr_yank", to)
 		"kr_slide":
 			var k := clampf(F["st"] / SLIDE, 0.0, 1.0)
 			var at: Vector2 = (F["from"] as Vector2).lerp(F["to"], k)

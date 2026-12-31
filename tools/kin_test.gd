@@ -27,6 +27,7 @@ static func run(game) -> String:
 	_people()
 	_talk()
 	_gifts()
+	_skills_instead()
 	_saved()
 	K.restore(null)
 	g.Goals.restore(null)
@@ -112,6 +113,31 @@ static func _gifts() -> void:
 	g.deep.down(g)
 	_ok("амулет", g.hero.hp == 4, g.hero.hp)
 	g.deep.leave(g)
+
+
+# те же подарки теперь навыки в древе, а амулет Али за победу над звездочётом лечит одно сердце
+static func _skills_instead() -> void:
+	K.restore(null)
+	City._fresh("craft")
+	var mins: int = g.Yard.Estate.mins(g, "hall")
+	g.smithy.temper["sling"] = 1
+	g.up["temper"] = 1
+	g.up["build"] = 1
+	var sub: String = g.Masters.smith(g)["opts"].map(func(o): return o.get("sub", ""))[0]
+	_ok("навык: закалка дешевле", sub.begins_with("90 монет"), sub)
+	g.Talk.close()
+	_ok("навык: строят быстрее", g.Yard.Estate.mins(g, "hall") * 2 <= mins + 1, [mins, g.Yard.Estate.mins(g, "hall")])
+	_ok("навыки в древе", ["temper", "build"].all(func(id): return not g.Skills.of(id).is_empty()))
+	g.up.erase("temper")
+	g.up.erase("build")
+	g.Bosses.beaten["observatory"] = "force"
+	g.hero.max_hp = 6
+	g.hero.hp = 2
+	g.deep.enter(g)
+	g.deep.down(g)
+	_ok("амулет за звездочёта: одно сердце", g.hero.hp == 3, g.hero.hp)
+	g.deep.leave(g)
+	g.Bosses.beaten.erase("observatory")
 
 
 static func _saved() -> void:

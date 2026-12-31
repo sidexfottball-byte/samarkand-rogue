@@ -60,6 +60,7 @@ static func pose(g, F: Dictionary, e) -> Array:
 		"gd_toss": return ["toss", int(st / H.TOSS * 8.0), false]
 		"gd_shake": return ["shake", int(st * 22.0), true]
 		"gd_tear": return ["tear", int(st / H.TEAR * 12.0), false]
+		"gd_brake": return ["rear", int(st * 10.0), false]
 		"gd_yank": return ["yank", int(st * 16.0) if st < 0.6 else 9 + int(st * 9.0) % 5, false]
 		"flash": return ["howl", int(st / 0.9 * 8.0), false]
 		"aim": return ["aim", int(st * 16.0), true]
@@ -101,7 +102,6 @@ static func _buran(F: Dictionary, e, st: float, t: float) -> Array:
 			var w: float = preload("res://buran_fight.gd").wind(F, F["step"])
 			return ["wind", int(st * 14.0), true] if st < w else ["spin", int((st - w) * 30.0), true]
 		"kr_fake": return ["wind", int(st * 14.0), true]
-		"kr_stuck": return ["dizzy", int(st * 11.0), true]
 		"kr_slide": return ["glide", int(st * 26.0), true]
 		"slash": return ["wind", int(st * 14.0), true]
 		"lunge": return ["dash", int(st * 18.0), true]
