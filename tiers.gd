@@ -57,6 +57,8 @@ static func _roll(g, e) -> String:
 		return ""
 	var luck: int = posmod(hash(e.net) if e.net != 0 else hash(Vector2i((e.pos / 24.0).round())), 100)
 	if g.town == null:
+		if g.houses.on:      # в доме и в зале босса карты города нет, а стража всё равно городская
+			return "stone" if g.houses.home.get("cell", "") == "slums" and luck >= 40 else "wood"
 		if g.lvl == null or g.lvl.key != "deep":
 			return ""
 		return "" if luck < 25 + 10 * g.deep.floor_n else "stone"

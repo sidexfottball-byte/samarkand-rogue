@@ -171,6 +171,9 @@ static func _finish(key: String, how: String) -> void:
 		if p["name"] == "sill" and p["kind"] == "use":
 			open = true
 	_ok(key + " дверь открыта", open)
+	_ok(key + " после победы вещи не зовут", g.net.boss.things(g).all(func(p): return p["kind"] != "use"))
+	if key == "bazaar":
+		_ok("сундуки остались закрыты", g.net.boss.things(g).any(func(p): return p.get("shut", false)))
 
 
 static func _use(name: String) -> bool:

@@ -4950,9 +4950,60 @@ func _hurt_enemy(e: Enemy, dmg: int, dir: Vector2, stun: float) -> void:
 	_noise(e.pos, 5.0)
 
 
+const FAINT := 8.0      # столько лежит житель из заданий, потом встаёт и убегает
+
+# именной житель: у него задания и поручения, поэтому насмерть его не убить (31.12: убил, и задание встало до утра)
+func _named(e: Enemy) -> bool:
+	return e.boss == "" and ["dweller", "kin", "master", "akmal"].any(func(k): return e.job.has(k))
+
+
+func _faint(e: Enemy, silent: bool) -> void:
+	if silent:
+		_sfx("choke", e.pos)
+		zoom_hit = 0.55
+	else:
+		_noise(e.pos, 4.0)
+	juice.dust(e.pos + Vector2(0, -4), 9, Vector2.ZERO, 1.25)
+	if e.customer != null:
+		_drop_customer(e)
+	if hero.trade != null and hero.trade["p"] is Dictionary and hero.trade["p"].get("m") == e:
+		hero.trade = null
+	e.dead = true
+	e.dead_t = 0.0
+	e.state = "dead"
+	e.windup = 0.0
+	e.moving = false
+	e.tug = 0.0
+	e.job["faint"] = FAINT
+	e.job["saw"] = not silent
+
+
+# очнулся: с земли, из-под руки или из стога, и бегом прочь
+func _wake(e: Enemy) -> void:
+	e.job.erase("faint")
+	e.job.erase("laid")
+	if hero_drag == e:
+		hero_drag = null
+	e.body_hidden = false
+	e.dead = false
+	e.dead_t = 0.0
+	e.hp = 2
+	e.stun = 0.0
+	e.alert = 0.0
+	e.state = "flee"
+	e.cyc = 4.0
+	e.jump = 0.3
+	_float("Очнулся", e.pos + Vector2(-30, -90), Color("cfe0f0"))
+	if e.job.get("saw", false) and Witness.law(self):      # видел, кто бил: пойдёт жаловаться, как всякий побитый
+		Witness.tell(self, e, 8.0)
+
+
 func _kill_enemy(e: Enemy, silent: bool) -> void:
 	if e.job.has("end"):
 		e.job["end"].call(self, e)
+		return
+	if _named(e):
+		_faint(e, silent)
 		return
 	if silent:
 		_sfx("choke", e.pos)
@@ -6088,6 +6139,10 @@ func _update_enemy(e: Enemy, dt: float) -> void:
 		e.kb *= maxf(0.0, 1.0 - dt * 10.0)
 	if e.dead:
 		e.dead_t += dt
+		if e.job.has("faint"):
+			e.job["faint"] -= dt
+			if e.job["faint"] <= 0.0:
+				_wake(e)
 		return
 	if e.job.has("soaked"):
 		Ropes.tick(self, e, dt)

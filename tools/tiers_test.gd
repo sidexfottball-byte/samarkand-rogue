@@ -140,4 +140,21 @@ static func run(g) -> String:
 	ok.call("летит деревянное", g.Javelin.out.get("mat", "") == "wood" and g.Javelin.title(g) == "Деревянное копьё", g.Javelin.out)
 	g.Javelin.out = {}
 	h.weapon = null
+	# ---- в доме и в зале босса стража тоже с деревянным (31.12): карты города там нет
+	City._fresh("craft")
+	for key in ["bazaar", "palace", "slums"]:
+		if g.houses.on:
+			g.houses.leave(g, g.houses.home["at"], true)
+		g.Bosses.beaten.erase(key)
+		g.Bosses.go(g, key, g.hero.pos)
+		var before: int = g.enemies.size()
+		g.Bosses._call_men(g, 3, "shield", "mace")
+		var men: Array = g.enemies.slice(before)
+		var mats: Array = men.map(func(e): return T.mat_of(g, e))
+		if key == "slums":
+			ok.call("люди атамана: дерево или камень", men.size() == 3 and mats.all(func(m): return m in ["wood", "stone"]), mats)
+		else:
+			ok.call("люди у босса %s с деревянным" % key, men.size() == 3 and mats.all(func(m): return m == "wood") and men.all(func(e): return T.arm(g, e) == "wood_mace"), [mats, men.map(func(e): return T.arm(g, e))])
+	g.houses.leave(g, g.houses.home["at"], true)
+	g.Bosses.F = {}
 	return "tiers ok=%s bad=%s" % [City.bad.is_empty(), " | ".join(City.bad)]

@@ -5,7 +5,7 @@ extends RefCounted
 const Shop := preload("res://shop.gd")
 const Way := preload("res://way.gd")
 const FULL := 2000                # столько вещей ждёт дома
-const SETUP := [["counter", 11, 11], ["till", 12, 9], ["sign", 10, 14], ["crate", 17, 9]]
+const SETUP := [["counter", 11, 11], ["till", 12, 9], ["crate", 17, 9]]
 const NEED := "Сначала построй лавку"
 
 static var wait: Array = []       # добыча без лавки: товары, как на складе shop.gd

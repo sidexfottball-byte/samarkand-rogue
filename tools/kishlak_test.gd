@@ -180,6 +180,30 @@ static func run(game) -> String:
 	City._say("подошёл: Умид зовёт", _until(func(): return not g.Stage.on.is_empty(), 12.0) and g.Stage.on["id"] == "kishlak_hello", g.Stage.on.get("id", ""))
 	City._say("знакомство доигрывает", _until(func(): return g.Stage.on.is_empty() and T.now.is_empty(), 60.0), g.Stage.on.get("i", -1))
 	City._say("цель: кишлак", K.active(g) and g.Goals.left(g).any(func(q): return q["id"] == "kishlak"), g.Goals.left(g))
+	# ---- Умида не убить (31.12): упал, встал и убежал, дело не стоит до утра
+	var umid: Array = g.enemies.filter(func(e): return e.job.get("dweller", "") == "umid")
+	City._say("Умид на улице", umid.size() == 1, umid.size())
+	if umid.size() == 1:
+		var u = umid[0]
+		var stat: int = g.stat["kills"]
+		for silent in [false, true]:
+			if silent:
+				g._kill_enemy(u, true)
+			else:
+				g._hurt_enemy(u, 99, Vector2.RIGHT, 0.0)
+			City._say("Умид упал", u.dead and u.job.has("faint") and g.stat["kills"] == stat, [u.dead, u.job.has("faint")])
+			City._say("Умид встал", _until(func(): return not u.dead, g.FAINT + 3.0) and u.hp > 0 and not u.job.has("faint") and u.state == "flee", [u.dead, u.hp, u.state])
+		g.Witness.know.clear()
+		g.Witness.runs.clear()
+		g.Witness.cries.clear()
+		g.wanted = false
+		var x = g._civ("citizen", "citizen", g.hero.pos + Vector2(500, 0))
+		g._kill_enemy(x, true)
+		City._say("обычный прохожий падает насовсем", x.dead and not x.job.has("faint"))
+		g.enemies.erase(x)
+		u.state = "cell"
+		u.pos = K.spot(g)
+		g.hero.pos = u.pos + Vector2(40, 30)
 	var opt: Array = g.Dwellers._menu(g, "umid").filter(func(o): return o["t"] == "Пустить воду")
 	City._say("у Умида есть дело", opt.size() == 1, "")
 	opt[0]["act"].call()

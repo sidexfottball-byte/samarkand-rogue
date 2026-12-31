@@ -305,7 +305,7 @@ func _put(g, q: Dictionary) -> void:
 	for k in q["men"].size():
 		_man(g, k, q["men"][k])
 	var list := things(g)
-	for k in mini(8, list.size()):
+	for k in mini(8, list.size()) if q["over"] == 0 else 0:      # победа закрывает их сама (_win), без звона монет
 		_thing(g, list[k], k, q["bits"] & (1 << k) != 0)
 	_marks(g, q["marks"])
 	if q["over"] > 0:

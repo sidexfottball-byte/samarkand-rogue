@@ -764,7 +764,7 @@ static func _set_bazaar(g) -> void:
 	for k in 3:
 		var u := _u(g, [3.0, 11.0, 19.0][k], [6.6, 9.8, 6.6][k])
 		var p := Places._use(g, "boss_coffer", u.x, u.y, [[Vector2(0, -4), 18.0]], "Опрокинуть сундук с серебром", func(gm, q): _spill(gm, q))
-		p["draw"] = func(c, q): Pix.spr(c, "chest" if q["kind"] == "use" else "coinpile", q["pos"], 3)
+		p["draw"] = func(c, q): Pix.spr(c, "chest" if q["kind"] == "use" or q.get("shut", false) else "coinpile", q["pos"], 3)
 
 
 static func _spill(g, p: Dictionary) -> void:
@@ -1112,6 +1112,10 @@ static func _win(g, how: String) -> void:
 	F["marks"] = []
 	F["beam"] = -1.0
 	F["st"] = 0.0
+	for p in g.props:      # бой кончен: сундуки, фитили, зеркала и лебёдка больше ничего не дают, значит и не зовут
+		if p["name"] in g.net.boss.THINGS and p["kind"] == "use":
+			p["kind"] = "deco"
+			p["shut"] = true
 	if not F.get("man", false):      # за Зулмат-беком ещё зверь: дворец не пройден
 		beaten[key] = how
 	e.state = "patrol"

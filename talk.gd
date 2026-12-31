@@ -46,6 +46,7 @@ static func update(g, dt: float) -> void:
 	on["t"] += dt
 	var e = on["e"]
 	if g.mode != "lair" and (h.dead or h.hurt_t > 0.0 or g.mode != "play") or e != null and (e.dead or e.pos.distance_to(h.pos) > 170.0 or e.state == "flee") or _walks(g) or g.inp.get("throw", false):
+		_eat(g)
 		close()
 		return
 	on["nav"] = maxf(0.0, float(on.get("nav", 0.0)) - dt)
@@ -60,7 +61,7 @@ static func update(g, dt: float) -> void:
 				pick = i
 	on["mouse"] = pointer
 	if Plates.fits(on) and g.inp.get("left_click", false) and on["t"] > 0.15 and Plates.layout(on)["cross"].has_point(pointer):
-		g.inp["left_click"] = false
+		_eat(g)
 		g._sfx("ui_ok", null, -8.0)
 		close()
 		return
@@ -78,13 +79,17 @@ static func update(g, dt: float) -> void:
 				g._sfx("ui_move", null, -10.0)
 	if g.inp["interact"] and on["t"] > 0.15:
 		pick = on["sel"]
-	for k in ["interact", "attack", "roll", "cover", "haggle", "steal2", "switch", "sochki", "sip", "mask", "call", "bite", "kick"]:
-		g.inp[k] = false
-	g.inp["left_click"] = false
+	_eat(g)
 	g.inp["num"] = 0
 	h.moving = false
 	if pick >= 0:
 		choose(g, pick)
+
+
+# нажатие, сделанное в окне, до вора не доходит: и то, которым окно закрыли
+static func _eat(g) -> void:
+	for k in ["interact", "attack", "throw", "wall", "roll", "cover", "haggle", "steal2", "switch", "sochki", "sip", "mask", "call", "bite", "kick", "left_click"]:
+		g.inp[k] = false
 
 
 # уходит от разговора ногами. Стрелки вверх и вниз листают ответы, а не ведут прочь
