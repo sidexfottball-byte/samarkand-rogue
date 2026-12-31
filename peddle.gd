@@ -22,10 +22,10 @@ static func list(g) -> Array:
 	var h = g.hero
 	var out := []
 	if h.weapon != null and not g.Javelin.bare(h) and good(g, h.weapon["id"]) != "":
-		out.append({"name": g.WEAPONS[h.weapon["id"]]["name"], "wid": h.weapon["id"], "from": "hand", "note": "в руке"})
+		out.append({"name": g.Svoe.name_of(g, h.weapon["id"], h.weapon), "wid": h.weapon["id"], "from": "hand", "note": "в руке"})
 	for i in h.inv.size():
 		if h.inv[i]["k"] == "weapon" and good(g, h.inv[i]["id"]) != "":
-			out.append({"name": g.WEAPONS[h.inv[i]["id"]]["name"], "wid": h.inv[i]["id"], "from": "inv", "i": i, "note": "в сумке"})
+			out.append({"name": g.Svoe.name_of(g, h.inv[i]["id"], h.inv[i]), "wid": h.inv[i]["id"], "from": "inv", "i": i, "note": "в сумке"})
 	if not guest(g):
 		for id in g.kits_own:
 			if id != "sling" and good(g, g.KITS[id]["wid"]) != "":

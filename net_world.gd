@@ -260,7 +260,7 @@ func on_thing(g, l) -> bool:
 		if r["kind"] != "drop" or r["bag"] == "weapon" and (not g.WEAPONS.has(id) or id in g.BLADES or it["k"] != "weapon") or r["bag"] in ["food", "loot"] and not g.GOODS.has(id) or not r["bag"] in ["weapon", "food", "loot"]:
 			return false
 		var info: Dictionary = g.WEAPONS[id] if r["bag"] == "weapon" else g.GOODS[id]
-		r["label"] = info["name"]
+		r["label"] = g.Svoe.name_of(g, id, it) if r["bag"] == "weapon" else info["name"]
 		r["spr"] = info["spr"]
 		r["wid"] = id
 		r["item"] = {"k": "weapon", "id": id, "dur": it["dur"], "max": it["max"], "src": it["src"]} if r["bag"] == "weapon" else ({"k": "food", "id": id, "bad": it["bad"]} if r["bag"] == "food" else {"id": id, "from": it["from"]})

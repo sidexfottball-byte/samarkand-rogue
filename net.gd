@@ -6,7 +6,7 @@ extends RefCounted
 const Lanes := preload("res://lanes.gd")
 const Lvl := preload("res://level.gd")
 const TS := 48.0
-const PROTO := 31              # поменялись письма: поднять, старые копии не войдут
+const PROTO := 32              # поменялись письма: поднять, старые копии не войдут
 static var port := 27431       # игра (ENet); проверки берут другие, чтобы идти рядом
 static var seek_port := 27432  # «есть кто?» от друга
 const RATE := 0.05             # своя поза уходит 20 раз в секунду
@@ -775,7 +775,8 @@ func pose(g) -> PackedByteArray:
 	p.s.put_u32(bits | g.Combos.code(h) * Bit.MOVE_1)      # каким по счёту ударом серии бьёт
 	p.s.put_u8(clampi(h.hp, 0, 99))
 	p.s.put_u8(maxi(0, WORN.find("" if g.Bath.on or g.Robe.on != "" else String(g.worn["body"]))) | (g.Taken.KINDS.keys().find(g.dress.coat) if g.Taken.suit(g) != "" and not g.Bath.on and g.Robe.on == "" else maxi(0, g.Dress.SETS.keys().find("bath" if g.Bath.on else (g.Robe.on if g.Robe.on != "" else g.dress.on)))) << 4)      # одежда и наряд
-	p.s.put_u8(g.WEAPONS.values().find(g._weapon_def()))
+	p.s.put_u8(g.WEAPONS.keys().find(g.Mettle.hand(g)))
+	p.text(g.Mettle.look(g))      # своя сборка: друг видит её такой же
 	p.s.put_float(clampf(h.atk_t, 0.0, 5.0))
 	p.s.put_float(clampf(h.atk_dur, 0.05, 5.0))
 	p.s.put_u8(maxi(0, DODGES.find(h.dodge)))
@@ -821,6 +822,7 @@ func _on_pose(g, l: Letter) -> bool:
 	var gown := coat >> 4
 	coat &= 15
 	var arm := l.u8()
+	var made: String = g.Svoe.clean(l.text(6))
 	var atk := [l.num(0.0, 5.0), l.num(0.05, 5.0)]
 	var dodge := l.u8()
 	var roll := [l.num(0.0, 5.0), l.num(0.05, 5.0)]
@@ -876,7 +878,7 @@ func _on_pose(g, l: Letter) -> bool:
 	h.hurt_t = 0.1 if bits & Bit.HURT else 0.0
 	# своё оружие на поясе не видно, чужое торчит за спиной
 	var wid: String = g.WEAPONS.keys()[arm]
-	h.weapon = {"id": wid, "dur": 1, "max": 1}
+	h.weapon = {"id": wid, "dur": 1, "max": 1, "src": "craft:0~" + made if made != "" else ""}
 	ghost_at["kit"] = "sling"
 	if bits & Bit.OWN:
 		for k in g.KITS:

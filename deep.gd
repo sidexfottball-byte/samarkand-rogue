@@ -624,7 +624,7 @@ func fail(g) -> void:
 	var eaten: Array = run["eaten"]
 	h.inv = run["inv"].filter(func(it): return not int(it.get("took", 0)) in eaten)
 	h.weapon = run["weapon"]
-	if h.weapon != null and int(h.weapon["dur"]) <= 0:
+	if h.weapon != null and int(h.weapon["dur"]) <= 0 and not g.Svoe.mine(g, h.weapon):
 		h.weapon = null      # сломалось об чудище: сломанным и осталось
 	g.smithy.bag = run["iron"]
 	for i in g.Yard.Ore.ALL.size():

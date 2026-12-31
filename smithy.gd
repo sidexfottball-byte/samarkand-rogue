@@ -138,7 +138,7 @@ func patch(g, id: String) -> bool:
 		var i := int(id.substr(2))
 		var it: Dictionary = g.hero.weapon if i == -2 else g.hero.inv[i]
 		it["dur"] = it["max"]
-		nm = g.WEAPONS[it["id"]]["name"]
+		nm = g.Svoe.name_of(g, it["id"], it)
 	else:
 		g.Suits.mend(g, id)
 		nm = g.CLOTHES[id]["name"]
@@ -155,7 +155,7 @@ func start(g, r: Dictionary, spot := Vector2.ZERO) -> bool:
 	at = spot
 	g.den.pos = at + Vector2(-48, 10)
 	g.den.face = Vector2.RIGHT
-	work = {"id": r["id"], "temper": r.has("temper"), "make": r.has("make"), "suit": r.has("suit"), "armor": r.has("armor"), "stars": int(r.get("stars", 0)), "iron": int(r["iron"]), "wood": int(r.get("wood", 0)), "stone": int(r.get("stone", 0)), "copper": int(r.get("copper", 0)), "ring": 90.0, "hit": 0, "miss": 0, "flash": 0.0}
+	work = {"id": r["id"], "temper": r.has("temper"), "make": r.has("make"), "suit": r.has("suit"), "armor": r.has("armor"), "stars": int(r.get("stars", 0)), "iron": int(r["iron"]), "wood": int(r.get("wood", 0)), "stone": int(r.get("stone", 0)), "copper": int(r.get("copper", 0)), "look": String(r.get("look", "")), "ring": 90.0, "hit": 0, "miss": 0, "flash": 0.0}
 	if Kovka.fits(g, r):
 		Kovka.begin(g, r)
 	return true
@@ -217,8 +217,9 @@ func done(g) -> void:
 		var own: bool = work.get("make", false)
 		var plates: bool = work.get("armor", false)
 		var suit: bool = work.get("suit", false)
+		var look: String = work.get("look", "")      # своя сборка (svoe.gd)
 		var fine := made(g)      # какой вышла работа (made.gd)
-		var praise: String = g.Mettle.Made.words(g, id, fine, suit) if fine > 0 else ""
+		var praise: String = g.Mettle.Made.words(g, id, fine, suit, look) if fine > 0 else ""
 		if int(work.get("stars", 0)) > 0:
 			g.Talents.pay(int(work["stars"]))
 		work = {}
@@ -250,7 +251,7 @@ func done(g) -> void:
 			return
 		if own:
 			g._sfx("good", null, 0.0)
-			var word: String = g.Tiers.made(g, id, fine)
+			var word: String = g.Tiers.made(g, id, fine, look)
 			g.den.pop("Сабля в руке!" if g.FirstArm.made(g, id) else word, at + Vector2(0, -120))
 			if praise != "":
 				g._lair_say(praise + ".")

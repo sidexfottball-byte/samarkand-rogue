@@ -1569,9 +1569,13 @@ static var mat := ""              # из чего оружие, которое �
 const Fine := preload("res://fine.gd")
 const Things := preload("res://things.gd")
 const PetsArt := preload("res://pets_art.gd")
+const Svoe := preload("res://svoe.gd")
 const Props = preload("res://props.gd")         # предметы из Blender
 static var _fines := {}
 static func fine(name: String, frame: int = 0) -> Image:
+	if "~" in name:      # своё оружие, собранное у наковальни
+		var own: Image = Svoe.art(name.get_slice("@", 0), name.get_slice("@", 1))
+		return own if own != null else fine(name.get_slice("~", 0).trim_suffix("@iron"), frame)
 	if "@" in name:
 		return Matter.paint(fine(name.get_slice("@", 0), frame), name.get_slice("@", 1))
 	var key := "%s#%d" % [name, frame]
@@ -1630,7 +1634,7 @@ static func _tex(name: String, frame: int) -> Texture2D:
 	if not _texs.has(key):
 		var art := fine(name, frame)
 		_door.lock()
-		var map := Props.map(name.get_slice("@", 0), frame)
+		var map: Image = null if "~" in name else Props.map(name.get_slice("@", 0), frame)
 		_door.unlock()
 		_texs[key] = _relief(art, map)
 	return _texs[key]
@@ -1721,6 +1725,10 @@ static func arm_tex(name: String) -> ImageTexture:
 
 static func held(c: CanvasItem, name: String, hand: Vector2, ang: float, skin: Color = Color("e6a16c"), grip := -1.0) -> void:
 	var home := float(GRIP_X.get(name, 2.0))
+	if "~" in mat and Svoe.KIND.has(name) and grip < 0.0:
+		piece(c, name, hand, ang)
+		fist(c, hand, skin)
+		return
 	if not piece(c, name, hand + Vector2.from_angle(ang) * (home - (grip if grip >= 0.0 else home)) * 3.0 * ARM, ang):
 		var t := arm_tex(name)
 		# влево смотрящее оружие переворачиваем, чтобы клинок не оказался вверх ногами
@@ -1735,6 +1743,9 @@ static var tip := Vector2.ZERO           # где сейчас остриё по
 
 # оружие или его часть под любым углом, без ладони. false — такой картинки нет
 static func piece(c: CanvasItem, name: String, at: Vector2, ang: float) -> bool:
+	if "~" in mat and Svoe.KIND.has(name):
+		tip = at + Vector2.from_angle(ang) * Svoe.turned(c, name, mat, at, ang)
+		return true
 	var strip := Hero3D.arm(name)
 	if strip == null:
 		return false
@@ -1742,7 +1753,7 @@ static func piece(c: CanvasItem, name: String, at: Vector2, ang: float) -> bool:
 	var left := cos(ang) < -0.01
 	var a := wrapf(PI - ang if left else ang, -PI, PI)
 	var k := clampi(roundi((a / PI + 0.5) * (Hero3D.TURNS - 1)), 0, Hero3D.TURNS - 1)
-	var of := mat if name in Matter.METAL else ""
+	var of := mat.get_slice("~", 0).replace("iron", "") if name in Matter.METAL else ""
 	var key := "arm:%s:%d%s" % [name, k, of]
 	var n := strip.get_height() / 2
 	if not _texs.has(key):

@@ -75,7 +75,12 @@ static func part(g) -> float:
 
 
 static func dull(g) -> bool:
-	return own(g) and left(hand(g)) <= 0
+	return left(hand(g)) <= 0 if own(g) else g.Svoe.mine(g, g.hero.weapon) and int(g.hero.weapon["dur"]) <= 0
+
+
+# сборка того, что в руке: "" — обычная вещь
+static func look(g) -> String:
+	return g.Svoe.of(g.hero.weapon) if g._stolen_active() and g.Svoe.mine(g, g.hero.weapon) else ""
 
 
 # ---------- удар ----------
@@ -87,7 +92,7 @@ static func hit(g, e, dmg: int) -> int:
 		return dmg
 	if dull(g):
 		return maxi(1, (dmg + 1) / 2)
-	var part_ := int(ATK.get(hand(g), 10)) % 10 + Made.atk(g, hand(g), Made.held(g, hand(g)))
+	var part_ := int(ATK.get(hand(g), 10)) % 10 + Made.atk(g, hand(g), Made.held(g, hand(g)), look(g))
 	var more := chip(e, part_)
 	spare = part_ - more * 10
 	return dmg + more
@@ -134,12 +139,14 @@ static func power(g, w: String, it = null) -> int:
 	for id in g.KITS:
 		if String(g.KITS[id]["wid"]) == w:
 			n = maxi(n, int(g.smithy.temper.get(id, 0)))
-	return int(ATK.get(w, 10)) + 10 * n + Made.atk(g, w, maxi(Made.of(it), int(Made.arms.get(w, 0)) if not it is Dictionary or g.runes.mine(g, w) else 0))
+	return int(ATK.get(w, 10)) + 10 * n + Made.atk(g, w, maxi(Made.of(it), int(Made.arms.get(w, 0)) if not it is Dictionary or g.runes.mine(g, w) else 0), g.Svoe.of(it) if g.Svoe.mine(g, it) else "")
 
 
 # «удар 22 · прочность 88 из 110». it — чужая вещь со своей прочностью
 static func about(g, w: String, it = null) -> String:
 	if it is Dictionary and not g.runes.mine(g, w):
+		if int(it["dur"]) <= 0:
+			return "удар %d · затупилось, наточи%s" % [power(g, w, it), _made(Made.of(it))]
 		return "удар %d · прочность %d из %d%s" % [power(g, w, it), int(it["dur"]), int(it.get("max", it["dur"])), _made(Made.of(it))]
 	return "удар %d · %s%s" % [power(g, w, it), "затупилось, наточи" if left(w) <= 0 else "прочность %d из %d" % [left(w), life(w)], _made(maxi(Made.of(it), int(Made.arms.get(w, 0))))]
 
@@ -173,7 +180,7 @@ static func blunt(g) -> Array:
 static func offer(g, full: float) -> Dictionary:
 	var it = g.hero.weapon
 	if it != null and it.has("max") and int(it["dur"]) < int(it["max"]) and not g.runes.mine(g, it["id"]):
-		return {"t": "Наточить: %s, прочность %d из %d" % [String(g.WEAPONS[it["id"]]["name"]).to_lower(), int(it["dur"]), int(it["max"])], "price": maxi(5, int(ceil(full * (1.0 - float(it["dur"]) / float(it["max"]))))), "act": func(): it["dur"] = it["max"]}
+		return {"t": "Наточить: %s, прочность %d из %d" % [g.Svoe.name_of(g, it["id"], it).to_lower(), int(it["dur"]), int(it["max"])], "price": maxi(5, int(ceil(full * (1.0 - float(it["dur"]) / float(it["max"]))))), "act": func(): it["dur"] = it["max"]}
 	for w in blunt(g):
 		return {"t": "Наточить: %s, прочность %d из %d" % [String(g.WEAPONS[w]["name"]).to_lower(), left(w), life(w)], "price": maxi(5, int(ceil(full * (1.0 - float(left(w)) / float(life(w)))))), "act": func(): mend(w)}
 	return {}

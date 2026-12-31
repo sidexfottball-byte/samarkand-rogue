@@ -296,7 +296,7 @@ static func object(g, k: String, id: String, o: Dictionary) -> void:
 			if runs and w.is_empty():
 				o["info"] = "всё острое. Чужое оружие клади в сундук рядом"
 			elif runs:
-				var nm: String = g.WEAPONS[w["w"] if w.has("w") else w["it"]["id"]]["name"]
+				var nm: String = g.WEAPONS[w["w"]]["name"] if w.has("w") else g.Svoe.name_of(g, w["it"]["id"], w["it"])
 				o["info"] = "точит: %s, %s" % [nm.to_lower(), "%d из %d" % [g.Mettle.left(w["w"]), g.Mettle.life(w["w"])] if w.has("w") else "%d из %d" % [int(w["it"]["dur"]), int(w["it"]["max"])]]
 		"mill":
 			if runs:

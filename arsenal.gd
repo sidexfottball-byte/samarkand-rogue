@@ -107,7 +107,7 @@ func update(g,dt:float):
 		cycle(g,step)
 
 func now(g) -> String:
-	return g.Tiers.spr(g,g.hero.weapon.id) if g._stolen_active() else String(g._weapon_def().spr)
+	return g.Tiers.spr(g,g.hero.weapon.id,g.hero.weapon) if g._stolen_active() else String(g._weapon_def().spr)
 
 # Внешняя рамка неподвижна. Значки идут по дуге с уменьшением у края.
 func icon(c,id:String,t:float):
@@ -157,7 +157,7 @@ func draw(g,c,mouse:Vector2):
 	c.draw_string(f,CENTER+Vector2(-56,73),text,HORIZONTAL_ALIGNMENT_CENTER,112,14,GOLD)
 	if hover or (name_time>0 and current==now(g)):
 		var at:=CENTER-Vector2(255,14)
-		var title:String=("%d · "%number if name_time>0 and current==now(g) and number<=9 else "")+wd.name
+		var title:String=("%d · "%number if name_time>0 and current==now(g) and number<=9 else "")+(g.Svoe.name_of(g,h.weapon.id,h.weapon) if g._stolen_active() else String(wd.name))
 		c.draw_string(f,at+Vector2(1,1),title,HORIZONTAL_ALIGNMENT_RIGHT,186,15,INK)
 		c.draw_string(f,at,title,HORIZONTAL_ALIGNMENT_RIGHT,186,15,Color("ffedc5"))
 		var w:String=g.Mettle.hand(g)

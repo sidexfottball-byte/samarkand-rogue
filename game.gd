@@ -903,6 +903,7 @@ const Herd := preload("res://herd.gd")           # корова, козы, ов�
 const Garden := preload("res://garden.gd")       # огород: семена, полив, движения у грядки
 const Pouch := preload("res://pouch.gd")         # материал, семена и плоды в сумке, сундучок логова
 const Mettle := preload("res://mettle.gd")       # атака и прочность каждого оружия
+const Svoe := preload("res://svoe.gd")          # своё оружие, собранное из частей у наковальни
 const Tiers := preload("res://tiers.gd")         # оружие из дерева, камня и железа
 const Kovka := preload("res://kovka.gd")         # ковка: мехи, молот, бадья
 const Copper := preload("res://copper.gd")       # медное оружие и инструмент
@@ -1385,7 +1386,7 @@ func _apply_save(d: Dictionary) -> bool:
 			stock_inv.append(pause.Carry.load_item({"k": "food", "id": it["id"], "bad": bool(it.get("bad", false))}, it))
 	stock_hand = {}
 	var hand = d.get("inventory_hand", {})
-	if hand is Dictionary and WEAPONS.has(hand.get("id", "")) and not BLADES.has(hand["id"]) and int(hand.get("dur", 0)) > 0:
+	if hand is Dictionary and WEAPONS.has(hand.get("id", "")) and not BLADES.has(hand["id"]) and (int(hand.get("dur", 0)) > 0 or Svoe.mine(self, hand)):
 		stock_hand = hand.duplicate(true)
 		stock_hand["dur"] = int(hand["dur"])
 		stock_hand["max"] = maxi(int(hand.get("max", 0)), stock_hand["dur"])
@@ -4090,7 +4091,8 @@ func _weapon_def() -> Dictionary:
 	if _blade_active():
 		return WEAPONS[hero.blade_on]
 	if _stolen_active():
-		return WEAPONS[hero.weapon["id"]]
+		var own: String = Svoe.of(hero.weapon)      # собрал сам: части меняют удар
+		return Svoe.def(self, hero.weapon["id"], own) if own != "" and Svoe.fits(self, hero.weapon["id"]) else WEAPONS[hero.weapon["id"]]
 	return WEAPONS[KITS[kit]["wid"]]
 
 
@@ -4869,6 +4871,9 @@ func _use_weapon() -> void:
 	if Mettle.own(self):      # своё, с руной или закалкой: не ломается, а тупится
 		Mettle.wear(self)
 		return
+	if Svoe.mine(self, hero.weapon):      # своя сборка не пропадает, а тупится
+		Svoe.wear(self, hero.weapon)
+		return
 	hero.weapon["dur"] -= 1
 	if hero.weapon["dur"] <= 0:
 		_say("%s сломалось!" % WEAPONS[hero.weapon["id"]]["name"], 2.5)
@@ -5508,10 +5513,13 @@ func _give_weapon(wid: String, dur: int, src: String = "") -> bool:
 		_say("Сумка полна. Освободи место для оружия.", 2.5)
 		return false
 	var d2 := maxi(int(round(float(dur) * _edge_k())), 3)
-	hero.weapon = {"id": wid, "dur": d2, "max": maxi(int(round(float(Mettle.Made.tough(self, wid, Mettle.Made.of({"src": src})) if src.begins_with("craft:") else WEAPONS[wid]["max"]) * _edge_k())), d2), "src": src}
+	var own: String = Svoe.of({"src": src})
+	if own != "" and dur <= 0:
+		d2 = 0
+	hero.weapon = {"id": wid, "dur": d2, "max": maxi(int(round(float(Mettle.Made.tough(self, wid, Mettle.Made.of({"src": src}), own) if src.begins_with("craft:") else WEAPONS[wid]["max"]) * _edge_k())), d2), "src": src}
 	hero.holster = false
 	hero.blade_on = ""
-	_say("+ %s" % WEAPONS[wid]["name"], 2.0)
+	_say("+ %s" % Svoe.name_of(self, wid, hero.weapon), 2.0)
 	return true
 
 func _drop_active_weapon() -> bool:
@@ -5567,7 +5575,7 @@ func _put_bag_item_on_ground(kind: String, item: Dictionary) -> bool:
 	if not at.is_finite():
 		return false
 	_prop("weapon_drop" if kind == "weapon" else "bag_drop", 0.0, 0.0, [], false, "drop", {
-		"pos": at, "wid": id, "label": info["name"], "spr": info["spr"], "time": 0.0,
+		"pos": at, "wid": id, "label": Svoe.name_of(self, id, item) if kind == "weapon" else info["name"], "spr": info["spr"], "time": 0.0,
 		"bag_kind": kind, "bag_item": item.duplicate(true),
 	})
 	return true
@@ -7262,7 +7270,7 @@ func _draw_prop(p: Dictionary) -> void:
 	if nm == "weapon_drop":
 		var wid: String = p["wid"]
 		c.draw_circle(pos + Vector2(0, -6), 18.0, Color(1, 0.9, 0.5, 0.1 + 0.08 * sin(time * 5.0)))
-		Pix.weapon(c, Tiers.spr(self, wid), pos + Vector2(-20, -8), 0.2, 3)
+		Pix.weapon(c, Tiers.spr(self, wid, p.get("bag_item")), pos + Vector2(-20, -8), 0.2, 3)
 		return
 	var hiding: bool = hero.hide != null and hero.hide["p"] == p
 	if hiding and nm == "hbarrel" and hero.hide["phase"] == "inside" and float(hero.hide["left"]) < 2.5:
@@ -7503,7 +7511,7 @@ func _draw_hero() -> void:
 
 
 func _arm_mat() -> String:
-	return Tiers.mat(hero.weapon["id"]) if _stolen_active() else ""
+	return (Svoe.mat(self, hero.weapon["id"], Svoe.of(hero.weapon)) if Svoe.mine(self, hero.weapon) else Tiers.mat(hero.weapon["id"])) if _stolen_active() else ""
 
 
 func _draw_hero_all() -> void:
@@ -10023,7 +10031,7 @@ func _cycle_weapon() -> void:
 		"w":
 			h.blade_on = ""
 			h.holster = false
-			_say("Взял %s." % String(WEAPONS[h.weapon["id"]]["name"]).to_lower(), 1.5)
+			_say("Взял %s." % Svoe.name_of(self, h.weapon["id"], h.weapon).to_lower(), 1.5)
 		"d":
 			h.blade_on = ""
 			h.holster = true
