@@ -7,7 +7,10 @@ const Opt := preload("res://options.gd")
 const NAMES = ["Ясно","Дождь","Туман","Песчаная буря","Жара"]
 const KEYS = ["clear","rain","fog","sand","heat"]
 # что погода меняет в игре: говорится один раз, когда она начинается
-const NEWS = ["","Дождь: шаги тише, видно хуже.","Туман: стража видит недалеко.","Песчаная буря! В ней стража быстро тебя теряет.","Жара: стража щурится, а голод сильнее. Окунись в фонтан."]
+const NEWS = ["","Гроза: шаги почти не слышны, а под гром не слышно ничего.","Туман: стража видит недалеко.","Песчаная буря! Шаги тонут в ветре, стража быстро тебя теряет.","Жара: на солнце напечёт. Держись тени, пей, окунись в фонтан."]
+const OMEN = ["","Тучи сходятся: скоро гроза.","Тянет сыростью: скоро туман.","Небо на краю порыжело: идёт песчаная буря.",""]
+const SOON = ["","скоро гроза","скоро туман","скоро буря",""]
+const SLOT := 150.0          # погода держится столько секунд с нарастанием и спадом
 const COOL := 90.0           # столько секунд помогает фонтан
 const SHADE = {"stall":Vector2(124,104),"pillar":Vector2(38,107),"fountain":Vector2(120,74),"lampstand":Vector2(27,95),"tut":Vector2(112,113)}
 const COVER = ["deep","vault","library","house","mosque","tillakori","tomb","throne","treasury","dungeon","harem","gallery","guardhall","m_w1","m_w2","m_w3","m_e1","m_e2","m_e3","s_dark","s_shop","s_cellar","s_exam",
@@ -137,6 +140,10 @@ func bushes(g,c,y: float):
 			continue
 		Pix.spr(c,"cotton",p,3,b[1]*5+clampi(roundi(b[2])+2,0,4))
 
+# какая погода стоит в этот час. Одно и то же у хозяина и у друга
+static func plan(clock: float,day: int) -> int:
+	return [0,1,0,3,0,2,1,2][(int(clock/SLOT)+day*3+5)%8]
+
 func update(g,dt: float):
 	elapsed += dt
 	var clock: float = g.clock
@@ -145,10 +152,9 @@ func update(g,dt: float):
 	amber = smoothstep(0.5,1.0,absf(slant))*smoothstep(0,0.5,sun)
 	wind = sin(elapsed*1.3)+0.4*sin(elapsed*3.1)
 	flap += dt*(2.4+absf(wind)*1.2)
-	var slot := int(clock/150.0)
-	var phase := fposmod(clock,150.0)
-	kind = [0,1,0,3,0,2,1,2][(slot+int(g.day_n)*3+5)%8]
-	strength = smoothstep(15,35,phase)*(1.0-smoothstep(104,136,phase))
+	var phase := fposmod(clock,SLOT)
+	kind = plan(clock,int(g.day_n))
+	strength = smoothstep(5,20,phase)*(1.0-smoothstep(128,146,phase))
 	if kind==0 and g.season()==1 and clock>g.DAWN_END and clock<g.DAY_END:
 		kind = 4          # летом ясный день это жара
 	if g.autotest or g.scn:
@@ -166,7 +172,7 @@ func update(g,dt: float):
 	if kind==0 or strength<0.05: told = -1
 	elif told!=kind and strength>0.3:
 		told = kind
-		if g.live and g.mode=="play" and g.town!=null and outside(g,g.hero.pos): g._say(NEWS[kind],5.0)
+		if g.live and g.mode=="play" and g.town!=null and outside(g,g.hero.pos): g._say("Снегопад: видно хуже, а следы скоро заметёт." if snowy and kind==1 else NEWS[kind],5.0)
 	snowy = g.lvl != null and g.lvl.season==3
 	wet = 0.0 if snowy else move_toward(wet,rain,dt*(0.25 if rain>wet else 0.007))
 	if forced>=0 and not snowy:
@@ -208,7 +214,7 @@ func sweat(g) -> float:
 	return hot if hot>0.0 and cool<=0.0 and not shelter and not shade_at(g.hero.pos) else 0.0
 
 func steps(g,p: Vector2) -> float:
-	return 1.0-0.34*rain if rain>0 and outside(g,p) else 1.0
+	return 1.0-(0.34 if snowy else 0.6)*rain-0.5*sand if rain+sand>0 and outside(g,p) else 1.0
 
 func trail(g,p: Vector2):
 	if not outside(g,p):

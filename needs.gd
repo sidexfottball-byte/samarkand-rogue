@@ -54,6 +54,7 @@ static func tick(g, dt: float) -> void:
 static func gain(g, n: float) -> void:
 	water = minf(100.0, water + n)
 	g.hero.faint_cd = maxf(g.hero.faint_cd, WARN + 4.0)
+	g.Skies.drunk()
 
 
 # напился у воды: заодно полный бурдюк

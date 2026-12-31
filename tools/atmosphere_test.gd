@@ -17,8 +17,8 @@ static func run(g) -> bool:
 		a.forced = i
 		a.update(g,0.1)
 		ok = ok and a.vision(g,street)<1.0 and a.vision(g,indoor)==1.0 and a.steps(g,indoor)==1.0
-		if i==1:
-			ok = ok and a.steps(g,street)<0.7
+		if i in [1,3]:
+			ok = ok and a.steps(g,street)<0.6
 		else:
 			ok = ok and a.steps(g,street)==1.0
 	# песчаная буря: видно вдвое хуже, погоня теряет вора втрое быстрее

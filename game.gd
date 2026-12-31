@@ -908,6 +908,7 @@ const Hides := preload("res://hides.gd")             # батут из натя�
 const Skids := preload("res://skids.gd")             # подкат под решётку
 const Sneaks := preload("res://sneaks.gd")
 const Grapple := preload("res://grapple.gd")      # крюк с верёвкой: бросок, качание, смотка
+const Skies := preload("res://skies.gd")         # гроза, жара, приметы погоды
 const Chill := preload("res://chill.gd")         # промок под дождём, простыл, чихает
 const Rooftops := preload("res://rooftops.gd")   # край крыши над улицей: сюда лезут по верёвке
 const Siab := preload("res://siab.gd")            # ущелье: вода, скала, карниз, крюк
@@ -1046,6 +1047,7 @@ func _ready() -> void:
 		Siab.restore(null)
 		Rooftops.restore(null)
 		Chill.restore(null)
+		Skies.restore(null)
 		Doves.restore(null)
 		Spent.restore(null)
 		Orchard.restore(null)
@@ -1481,6 +1483,7 @@ func _apply_save(d: Dictionary) -> bool:
 	Siab.restore(d.get("siab", null))
 	Rooftops.restore(d.get("roofs", null))
 	Chill.restore(d.get("chill", null))
+	Skies.restore(d.get("skies", null))
 	Doves.restore(d.get("doves", null))
 	Spent.restore(d.get("spent", null))
 	Orchard.restore(d.get("orchard", null))
@@ -1524,7 +1527,7 @@ func _save() -> void:
 		return
 	if mode == "lair":
 		_remember_stock_hand()
-	var data := JSON.stringify({"roofs": Rooftops.data(), "chill": Chill.data(), "copper": Copper.data(), "relics": Relics.data(), "loot_bag": stock_bag, "pouch": Pouch.data(self), "smelt": Yard.Smelt.data(), "pranks": Hush.Prank.data(), "mourn": Mourn.data(), "sneaks": Sneaks.data(), "siab": Siab.data(), "doves": Doves.data(), "spent": Spent.data(self), "skills": Skills.data(), "orchard": Orchard.data(), "garden_seed": Garden.data(), "herd": Herd.data(), "korvon": Korvon.data(), "fishing": Fishing.data(), "streets": streets.data(), "houses": houses.data(), "tutor": tutor.data(), "bank": bank, "moved": true, "walls": wall_known, "own_purse": own_purse, "guests": guests, "runs": runs, "up": up, "day": daytime, "blades": blades_own, "scripts": scripts, "hunger": hunger, "clock": clock, "day_n": day_n, "furn": furn_stock, "rested": rested, "clothes": clothes_own, "worn": worn, "stash": stash, "heat": heat, "bounty": bounty.data(), "dress": dress.data(), "weak": Weak.data(), "mate": Mate.data(), "yard": Yard.data(), "works": Works.data(), "guild": Guild.data(), "vaults": Vaults.data(), "bosses": Bosses.data(), "suits": Suits.data(), "carry": pause.Carry.data(), "needs": Needs.data(), "year": [Seasons.shift, Seasons.YEAR], "frost": Frost.data(), "cellar": Cellar.data(), "dishes": Dishes.data(), "wash": Wash.data(), "bath": Bath.data(), "seized": seized, "museum": museum.data(), "hot_stock": hot_stock, "jail": jail, "pantry": pantry, "garden_day": garden_day, "pen": _pen_with_walkers(), "dest": dest, "first_out": first_out, "seen": places_seen, "name": hero_name, "story": _story_kept(), "diff": difficulty, "kit": kit, "kits": kits_own, "inv": stock_inv, "inventory_hand": stock_hand, "larder": larder, "sling_start": true, "inspect": _inspect_data(), "smith": smithy.data(), "mettle": Mettle.data(), "runes": runes.data(), "made": Mettle.Made.data(), "strangers": Strangers.data(), "fest": Fest.data(), "dwellers": Dwellers.data(), "guide": Guide.data(), "way": Way.data(), "ropes": Ropes.data(self), "goals": Goals.data(), "kin": Goals.Kin.data(), "supply": Supply.data(), "power": Power.data(), "road": Road.data(), "talents": Talents.data(), "night": night.data()})
+	var data := JSON.stringify({"roofs": Rooftops.data(), "chill": Chill.data(), "skies": Skies.data(), "copper": Copper.data(), "relics": Relics.data(), "loot_bag": stock_bag, "pouch": Pouch.data(self), "smelt": Yard.Smelt.data(), "pranks": Hush.Prank.data(), "mourn": Mourn.data(), "sneaks": Sneaks.data(), "siab": Siab.data(), "doves": Doves.data(), "spent": Spent.data(self), "skills": Skills.data(), "orchard": Orchard.data(), "garden_seed": Garden.data(), "herd": Herd.data(), "korvon": Korvon.data(), "fishing": Fishing.data(), "streets": streets.data(), "houses": houses.data(), "tutor": tutor.data(), "bank": bank, "moved": true, "walls": wall_known, "own_purse": own_purse, "guests": guests, "runs": runs, "up": up, "day": daytime, "blades": blades_own, "scripts": scripts, "hunger": hunger, "clock": clock, "day_n": day_n, "furn": furn_stock, "rested": rested, "clothes": clothes_own, "worn": worn, "stash": stash, "heat": heat, "bounty": bounty.data(), "dress": dress.data(), "weak": Weak.data(), "mate": Mate.data(), "yard": Yard.data(), "works": Works.data(), "guild": Guild.data(), "vaults": Vaults.data(), "bosses": Bosses.data(), "suits": Suits.data(), "carry": pause.Carry.data(), "needs": Needs.data(), "year": [Seasons.shift, Seasons.YEAR], "frost": Frost.data(), "cellar": Cellar.data(), "dishes": Dishes.data(), "wash": Wash.data(), "bath": Bath.data(), "seized": seized, "museum": museum.data(), "hot_stock": hot_stock, "jail": jail, "pantry": pantry, "garden_day": garden_day, "pen": _pen_with_walkers(), "dest": dest, "first_out": first_out, "seen": places_seen, "name": hero_name, "story": _story_kept(), "diff": difficulty, "kit": kit, "kits": kits_own, "inv": stock_inv, "inventory_hand": stock_hand, "larder": larder, "sling_start": true, "inspect": _inspect_data(), "smith": smithy.data(), "mettle": Mettle.data(), "runes": runes.data(), "made": Mettle.Made.data(), "strangers": Strangers.data(), "fest": Fest.data(), "dwellers": Dwellers.data(), "guide": Guide.data(), "way": Way.data(), "ropes": Ropes.data(self), "goals": Goals.data(), "kin": Goals.Kin.data(), "supply": Supply.data(), "power": Power.data(), "road": Road.data(), "talents": Talents.data(), "night": night.data()})
 	# пишем рядом и подменяем: свет погас посреди записи — старое сохранение цело
 	var f := FileAccess.open(save_path + ".new", FileAccess.WRITE)
 	if f == null:
@@ -4063,13 +4066,14 @@ func _light_at(p: Vector2) -> float:
 			l *= 1.0-0.64*sun
 			direct *= air.daylight(p)
 		l = maxf(l,direct)
-	return clampf(l + 0.08, 0.0, 1.0)
+	return clampf(l + 0.08 + (Skies.flash() * 0.8 if air.outside(self, p) else 0.0), 0.0, 1.0)
 
 
 # ---------- шум ----------
 
 func _noise(pos: Vector2, radius_tiles: float, source_hero: bool = false) -> void:
 	if source_hero:
+		radius_tiles *= Skies.hush(self)      # под гром не слышно
 		noise_vis = maxf(noise_vis, clampf(radius_tiles / 6.0, 0.0, 1.0))
 	net.men.heard(self, pos, radius_tiles)
 	houses.hear(self, pos, radius_tiles)
@@ -4367,7 +4371,7 @@ func _update_hero(dt: float) -> void:
 			speed *= 0.8
 		if _wearing("chapan"):
 			speed *= 0.93
-		speed *= Frost.pace(self) * Suits.val(self, "speed", 1.0) * Dishes.pace() * (1.0 + 0.05 * _up("speed"))
+		speed *= Skies.pace(self) * Frost.pace(self) * Suits.val(self, "speed", 1.0) * Dishes.pace() * (1.0 + 0.05 * _up("speed"))
 		if Needs.parched() and not _starving():
 			speed *= 0.8
 		speed *= Guild.drag(self) * Feats.drag(self) * Ward.drag(self)
@@ -6758,7 +6762,7 @@ func _sky_light() -> Color:
 		own = own_air
 	own = own.lerp(Color.WHITE, 0.45 * sun)
 	c = Color(c.r * own.r, c.g * own.g, c.b * own.b)
-	return c.lerp(Color(0.62, 0.68, 0.80) * (0.62 + 0.38 * sun), 0.55 * air.strength)
+	return c.lerp(Color(0.62, 0.68, 0.80) * (0.62 + 0.38 * sun), 0.55 * air.strength).lerp(Color(1.25, 1.35, 1.6), Skies.flash() * 0.8)
 
 
 func _update_lights() -> void:
@@ -7189,6 +7193,7 @@ func _draw_marks() -> void:
 		Grapple.draw_high(self, c)
 		Chill.draw_low(self, c)
 		Chill.draw_high(self, c)
+		Skies.draw_high(self, c)
 		Rooftops.draw_high(self, c)
 	Fest.draw_over(self, c)
 	night.draw_over(self, c)
@@ -8223,6 +8228,7 @@ func draw_hud(c: CanvasItem) -> void:
 	if mode in ["play", "lair"] and jail == null and scene == null:
 		Frost.draw(self, c)
 		Chill.draw(self, c)
+		Skies.draw(self, c)
 	Bosses.Buran.screen(self, c)      # песок в глазах от атамана
 	if mode == "play" and streets.place != "street":
 		streets.draw_inside(self,c)
@@ -8284,7 +8290,7 @@ func draw_hud(c: CanvasItem) -> void:
 	if houses.on:
 		dname = houses.title(self)
 	var ctext := _clock_text()
-	var stext: String = Seasons.NAMES[season()] + ("" if air.strength < 0.3 or houses.on or lvl.key == "deep" else ", " + String(air.NAMES[air.kind]).to_lower())
+	var stext: String = Seasons.NAMES[season()] + Skies.sign_(self)
 	if Fest.title(self) != "":
 		stext = Seasons.NAMES[season()] + ", " + Fest.title(self)
 	# без плашки: место крупно, под ним время года и часы
@@ -8611,6 +8617,7 @@ func _update_lair(dt: float, key_enter: bool) -> void:
 	if jail == null:
 		Frost.lair(self, dt)
 		Chill.soak = maxf(0.0, Chill.soak - 12.0 * dt)      # дома сухо
+		Skies.home(self, dt)
 	if jail == null and inspect == null:
 		museum.morning(self)
 	net.den.alone(self)
@@ -10814,6 +10821,7 @@ func _update_hunger(dt: float) -> void:
 	Needs.tick(self, dt)
 	Frost.tick(self, dt)
 	Chill.tick(self, dt)
+	Skies.tick(self, dt)
 	Cellar.tick(self, dt)
 	Winter.tick(self)
 	Yard.Burrow.Gears.away(self)

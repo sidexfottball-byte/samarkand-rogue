@@ -114,8 +114,8 @@ static func _all() -> void:
 	_ok("без воды сгнило", g._bed_state(lot["beds"][keys[0]]) == "rot", lot["beds"][keys[0]])
 	_ok("выкопал", _press(keys[0]) == "выкопать/hoe" and g._bed_state(lot["beds"][keys[0]]) == "empty")
 	# тыква лежит дольше. Весна, лето и осень: зимой на холоде не портится ничего
-	g.day_n = 19
-	g.garden_day = 19
+	g.day_n = 17
+	g.garden_day = 17
 	g.pantry = [{"id": "qovoq", "day": g.day_n}, {"id": "turp", "day": g.day_n}]
 	for k in 12:
 		g.day_n += 1

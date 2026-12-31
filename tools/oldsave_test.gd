@@ -46,6 +46,9 @@ static func _all() -> void:
 	_ok("лавка на месте", g.Yard.lots.size() == 1 and int(g.Yard.lots[0]["big"]["byre"]) == 2 and not g.Herd.byre(g).is_empty(), g.Yard.lots.size())
 	_ok("загон логова", g.pen.size() == 1 and g.pen[0]["kind"] == "horse")
 	_ok("места прибавилось", g.Herd.cap(g) == 8 and g.Herd.room(g, "horse"))
+	# год стал короче (31.12): время года то же, поэтому сравниваем уже пересчитанный
+	_ok("время года то же", g.Seasons.of_day(int(old["day_n"])) == _was(old), [old["day_n"], old["year"], g.Seasons.shift])
+	old["year"] = [float(g.Seasons.shift), float(g.Seasons.YEAR)]
 	g._save()
 	var out := []
 	_lost(old, _file(), "", out)
@@ -64,3 +67,12 @@ static func _all() -> void:
 	g._save()
 	_ok("новое сохранение читается", g._apply_save(_file()) == true and g.Herd.own.size() == 7 and g.Herd.own[6]["kind"] == "camel", g.Herd.own.size())
 	_ok("своё оружие помнит", g.Svoe.fits(g, made[0]) and g.Svoe.mine(g, {"id": made[0], "src": made[1]}), made)
+
+
+static func _was(old: Dictionary) -> int:
+	var d := posmod(int(old["day_n"]) - 1 + int(old["year"][0]), 18)
+	for s in 4:
+		if d < g.Seasons.MID_SPAN[s]:
+			return s
+		d -= g.Seasons.MID_SPAN[s]
+	return -1

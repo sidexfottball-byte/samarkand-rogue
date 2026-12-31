@@ -1,10 +1,11 @@
 extends RefCounted
-# Времена года: весна и осень по три дня, лето четыре, зима восемь: первый снег на 11-й день. Здесь картинка; холод в frost.gd, торг в winter.gd, порча еды в cellar.gd.
+# Времена года: весна и осень по два дня, лето три, зима девять: первый снег на 8-й день. Здесь картинка; холод в frost.gd, торг в winter.gd, порча еды в cellar.gd.
 # Весна — цветёт урюк, лето — как обычно, осень — листопад, зима — снег на земле, зубцах и куполах.
 const F := preload("res://fine.gd")
 const NAMES := ["весна", "лето", "осень", "зима"]
-const SPAN := [3, 4, 3, 8]
-const YEAR := 18
+const SPAN := [2, 3, 2, 9]
+const YEAR := 16
+const MID_SPAN := [3, 4, 3, 8]     # до 31.12: год в восемнадцать дней, зима с 11-го
 const OLD_SPAN := [4, 6, 4, 6]     # до 28.12: год в двадцать дней, зима с 15-го
 static var shift := 0            # на сколько дней сдвинут год: старое сохранение остаётся в своём времени года
 static var _snow: Image
@@ -33,22 +34,30 @@ static func left(day: int) -> int:
 	return SPAN[q[0]] - int(q[1])
 
 
+# год стал другой длины: время года то же, день в нём не дальше последнего
+static func _keep(span: Array, year: int, was_shift: int, day: int) -> void:
+	var was := posmod(maxi(1, day) - 1 + was_shift, year)
+	var begin := 0
+	for s in 4:
+		if was < span[s]:
+			shift = posmod(begin + mini(was, SPAN[s] - 1) - (maxi(1, day) - 1), YEAR)
+			return
+		was -= span[s]
+		begin += SPAN[s]
+
+
 # раньше все времена года шли по четыре дня. d — что лежит в сохранении
 static func restore(d, day: int) -> void:
 	shift = 0
 	if d is float or d is int:
 		# старый год: время года остаётся то же, день в нём не дальше последнего
-		var was := posmod(maxi(1, day) - 1 + int(d), 20)
-		var begin := 0
-		for s in 4:
-			if was < OLD_SPAN[s]:
-				shift = posmod(begin + mini(was, SPAN[s] - 1) - (maxi(1, day) - 1), YEAR)
-				return
-			was -= OLD_SPAN[s]
-			begin += SPAN[s]
+		_keep(OLD_SPAN, 20, int(d), day)
 		return
 	if d is Array and d.size() == 2:
-		shift = posmod(int(d[0]), YEAR)
+		if int(d[1]) == 18:
+			_keep(MID_SPAN, 18, int(d[0]), day)
+		else:
+			shift = posmod(int(d[0]), YEAR)
 		return
 	var n := maxi(1, day) - 1
 	var first := 0

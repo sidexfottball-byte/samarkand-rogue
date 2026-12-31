@@ -1359,6 +1359,7 @@ static func tick(g, dt: float) -> void:
 	g.air.update(g, dt)
 	g.air.rain = 0.0      # в сценках сухо: отражения в лужах путают картинку
 	g.air.wet = 0.0
+	g.Skies.calm()
 	g._update_fx(dt)
 	if g.inp["roll"] and on["t"] > 0.5 and on["out"] <= 0.0 and on["play"] == null:
 		var go := _to_play()

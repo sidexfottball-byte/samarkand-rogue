@@ -8,7 +8,7 @@ const Strangers := preload("res://strangers.gd")
 const Places := preload("res://places.gd")
 const Seasons := preload("res://seasons.gd")
 const DAYS := ["navruz", "hayit", "harvest", ""]      # по временам года
-const THIRD := 2
+const THIRD := 1              # праздник на второй день весны, лета и осени
 # at — середина праздника в клетках своего места
 const LIST := {
 	"navruz": {"name": "Навруз", "place": "registan", "at": Vector2(32.0, 29.0), "eve": "Завтра Навруз: на Регистане сварят сумаляк.",

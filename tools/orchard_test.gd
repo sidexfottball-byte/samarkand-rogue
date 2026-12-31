@@ -171,9 +171,9 @@ static func _all() -> void:
 	var grown := int(bed["grow"])
 	_sleep(3)
 	_ok("без воды ждёт", int(bed["grow"]) == grown and not bed["rot"], bed)
-	g.day_n = 21
-	g.garden_day = 21
-	bed["watered"] = 20
+	g.day_n = 17
+	g.garden_day = 17
+	bed["watered"] = 16
 	g.hero.ride = null
 	g.hero.pos = Y.foot(g, spots[0]) + Vector2(-40, -10)
 	_tick(1)
@@ -181,6 +181,7 @@ static func _all() -> void:
 	g.inp["interact"] = true
 	_tick(2)
 	_ok("полил", int(bed["watered"]) == g.day_n)
+	bed["grow"] = maxi(int(bed["grow"]), 3)      # тёплых дней в году семь: успеть и вырастить, и собрать дважды
 	var days := 0
 	while not O.ripe(g, bed) and days < 12:
 		for b in lot["beds"].values():
@@ -208,15 +209,15 @@ static func _all() -> void:
 	# зимой спит
 	g.day_n = 16
 	_ok("зимой плодов нет", g.season() == 3 and not O.ripe(g, bed))
-	g.day_n = 26
+	g.day_n = 18
 	# все стадии и сезоны рисуются
-	for q in [5, 11, 15, 21]:
+	for q in [4, 7, 12, 17]:
 		g.day_n = q
 		for id in O.TREES:
 			for f in [true, false]:
 				var im: Texture2D = g.Pix.tex(O._tex_name(O.look(g, id, f)), int(O.look(g, id, f)[1]))
 				_ok("картинка %s %d" % [id, q], im != null and im.get_width() > 60, im)
-	g.day_n = 24
+	g.day_n = 20
 	# рубка на своей земле
 	Y.bag = {}
 	Y.res["wood"] = 0

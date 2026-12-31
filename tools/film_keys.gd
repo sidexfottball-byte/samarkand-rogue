@@ -392,6 +392,12 @@ func _step(line: String) -> void:
 			g.Needs.skin = true
 			g.Needs.sips = 2
 			if n.size() > 2: g.hero.faint_cd = float(n[2])
+		"sky":       # sky rain|sand|heat|clear|auto [время суток] — погода сейчас (atmosphere.gd)
+			g.air.forced = g.air.KEYS.find(w[1])
+			if w.size() > 2: g.clock = float(w[2])
+			g.air.cool = 0.0
+		"bolt": g.Skies.strike(g)       # молния (skies.gd)
+		"burn": g.Skies.burn = float(w[1])      # burn 0..100 — как припекло
 		"story":     # story сцена,сцена — что вор уже видел
 			for id in w[1].split(","): g.story["seen"].append(id)
 		"yard":      # yard место[,вид x y,..] — купить двор, дать материал, поставить детали и войти
