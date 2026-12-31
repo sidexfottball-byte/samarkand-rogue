@@ -57,7 +57,7 @@ static func kind(e) -> String:
 
 # своё ли железо у вора в руке
 static func iron(g) -> bool:
-	return not g._stolen_active() and not g._blade_active() and g.KITS[g.kit].has("forged")
+	return not g._stolen_active() and not g._blade_active() and g.KITS[g.kit].has("forged") and not g.KITS[g.kit].has("relic")
 
 
 # открыто ли слабое место прямо сейчас

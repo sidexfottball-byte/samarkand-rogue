@@ -6,7 +6,7 @@ extends RefCounted
 const Lanes := preload("res://lanes.gd")
 const Lvl := preload("res://level.gd")
 const TS := 48.0
-const PROTO := 31              # поменялись письма: поднять, старые копии не войдут
+const PROTO := 32              # поменялись письма: поднять, старые копии не войдут
 static var port := 27431       # игра (ENet); проверки берут другие, чтобы идти рядом
 static var seek_port := 27432  # «есть кто?» от друга
 const RATE := 0.05             # своя поза уходит 20 раз в секунду
@@ -25,7 +25,7 @@ const DIFFS := ["pickpocket", "shadow", "base"]
 const WORN := ["", "chapan", "uniform", "lamellar", "leather", "mail", "heavy", "black", "spike", "mirror", "dev", "pocket", "felt", "postin"]
 const DODGES := ["tumble", "sidestep", "retreat", "rush", "somersault", "wallflip", "landing", "wallrun", "wallup", "walloff", "plunge", "slide"]
 # что делает друг: биты позы
-enum Bit {MOVING = 1, SNEAK = 2, DEAD = 4, HIDDEN = 8, STEAL = 16, PICK = 32, DOPPI = 64, REVERSE = 128, SPIN = 256, FIRED = 512, LIE = 1024, FAINT = 2048, THROW = 4096, HURT = 8192, OWN = 16384, WANTED = 32768, BURNED = 65536, CROWD = 131072, TORCH = 262144, RIDE = 524288, MOVE_1 = 1048576, MOVE_2 = 2097152}
+enum Bit {MOVING = 1, SNEAK = 2, DEAD = 4, HIDDEN = 8, STEAL = 16, PICK = 32, DOPPI = 64, REVERSE = 128, SPIN = 256, FIRED = 512, LIE = 1024, FAINT = 2048, THROW = 4096, HURT = 8192, OWN = 16384, WANTED = 32768, BURNED = 65536, CROWD = 131072, TORCH = 262144, RIDE = 524288, MOVE_1 = 1048576, MOVE_2 = 2097152, MOVE_3 = 4194304}
 
 var role := OFF
 var wire: ENetConnection = null
@@ -98,6 +98,9 @@ class Letter:
 
 	func u32() -> int:
 		return b.decode_u32(at - 4) if _has(4) else 0
+
+	func u64() -> int:
+		return b.decode_s64(at - 8) if _has(8) else 0
 
 	# число в границах: не число и бесконечность — письмо испорчено
 	func num(lo: float, hi: float) -> float:
@@ -868,7 +871,7 @@ func _on_pose(g, l: Letter) -> bool:
 	h.pick = {} if bits & Bit.PICK else null
 	h.reverse_cut = bits & Bit.REVERSE != 0
 	h.spin = bits & Bit.SPIN != 0
-	g.Combos.decode(g, h, g.WEAPONS.keys()[arm], bits / Bit.MOVE_1 & 3)
+	g.Combos.decode(g, h, g.WEAPONS.keys()[arm], bits / Bit.MOVE_1 & 7)
 	h.fired = bits & Bit.FIRED != 0
 	h.throwing = bits & Bit.THROW != 0
 	h.cover_t = 1.0 if bits & Bit.LIE else 0.0

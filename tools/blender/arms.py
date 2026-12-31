@@ -289,6 +289,7 @@ def gurz(m):
         m.ball(v3(20.4 + s * 3.9, .2, .6), (1.7, .8, .7), D, IRON, n=6); m.ball(v3(20.4 + s * 1.9, -.6, 3.3), (.75, .7, .5), GARNET, GEM, n=6)
     m.ball(v3(20.4, 2.2, 3.1), (1.2, 1.2, .8), TURQ, GEM, n=7)
 def baktra(m):
+    at = len(m.v)
     rod(m, -6, 24, 1.4, rgb("4c2c3a"), WOOD); braid(m, -4.6, 3.8, 1.75, rgb("8a3a30"), rgb("5c2428"), 1.5); m.ball(v3(-6.4, 0, 0), (1.4, 2.1, 1.9), GOLD, BRASS, n=8)
     for x in (4.6, 10.2): ring(m, x, 1.95, w=.6)
     m.tube([v3(15.4, 0, 0), v3(18, 0, 0), v3(22.6, 0, 0), v3(24.8, 0, 0)], [2.3, 2.0, 2.0, 2.4], GOLD, BRASS, side=v3(0, 1, 0), n=10); m.ball(v3(25.6, 0, 0), (1.1, 1.7, 1.6), TURQ, GEM, n=7)
@@ -304,6 +305,7 @@ def baktra(m):
     for a, b in ((22.6, 25.4), (19.6, 17.0)): m.tube([v3(a, -8.0, 1.2), v3((a + b) / 2 + (b - a) * .12, -7.9, 1.4), v3((a + b) / 2 + (b - a) * .3, -6.4, 1.2)], [.9, .75, .3], BONE, GEM, n=6)
     for x in (18.9, 21.8): m.ball(v3(x, -4.4, 2.7), (.75, .75, .5), GARNET, GEM, n=5)
     m.ball(v3(20.3, -1.6, 2.6), (1.1, 1.0, .7), TURQ, GEM, n=6)
+    for k in range(at, len(m.v)): m.v[k] = m.v[k] * v3(1, -1, 1); m.n[k] = m.n[k] * v3(1, -1, 1)      # лезвием вниз: им и рубит
 INK_ = rgb("20192c")
 ICON = {"whip": whip_icon, "flail": flail_icon, "kisten": kisten_icon}      # в сумке и на прилавке вещь лежит целиком
 

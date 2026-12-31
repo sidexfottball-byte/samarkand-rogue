@@ -453,6 +453,7 @@ func perish(g, kind: String, at: Vector2) -> void:
 
 const WAY := {"spear": "pierce", "crossbow": "pierce", "bow": "pierce", "halberd": "axe", "axe": "axe", "my_axe": "axe", "mace": "blunt", "warhammer": "blunt", "shield": "shield", "sickle": "hook",
 	"flail": "blunt", "kisten": "blunt", "staff": "blunt", "kard": "pierce", "chekan": "pierce", "throwing": "pierce", "knife": "pierce", "dart": "pierce",
+	"akinak": "pierce", "gurz": "blunt", "baktra": "axe",
 	"arrow": "pierce", "bolt": "pierce", "stone": "stone", "ball": "ball"}
 
 

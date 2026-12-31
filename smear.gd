@@ -51,6 +51,12 @@ const LOOK := {
 	"copper_spear": ["fff2dc", "e09058", "7a3a24", "a45a34", 20.0, 0.0, 0.0, {"trait": 5, "grain": FINE}],
 	"copper_mace": ["ffe8c4", "d8743a", "6a2418", "74452c", 40.0, 6.0, 0.62, {"trait": 4, "grain": CLOD}],
 	"copper_axe": ["fff0d8", "d87c44", "6a281a", "74452c", 38.0, 6.0, 0.60, {"grain": CLOD}],
+	# древнее (31.12)
+	"akinak": ["fffbe8", "d8c48a", "6a5430", "8c7444", 15.0, 0.0, 0.0, {"trait": 5, "grain": FINE}],
+	"orlat": ["f6fcff", "a8bccc", "44566e", "39485f", 34.0, 0.0, 0.0, {"trait": 5}],
+	"mahayra": ["f8fbff", "b4c4cc", "566270", "465260", 32.0, 3.0, 0.30, {"trait": 5}],
+	"gurz": ["ffe9b8", "c89a4c", "5e3c20", "4c3020", 44.0, 6.0, 0.64, {"split": 2.0, "grain": CLOD}],
+	"baktra": ["fff0cc", "d0a458", "6a4a24", "74452c", 38.0, 6.0, 0.60, {"grain": CLOD}],
 	# краденое
 	"sabre": ["f4f8fc", "a4b2c4", "52607c", "8a2a34", 25.0, 0.0, 0.0, {}],
 	"pchak": ["f4fbff", "b9c8d4", "7a3440", "4a2c34", 14.0, 0.0, 0.0, {}],
@@ -112,6 +118,7 @@ const LOOK := {
 	"wave": ["fff6e0", "d8ccb4", "8a7c74", "8a7c74", 10.0, 0.0, 0.0, {}],
 }
 const DUST := {
+	"akinak": [0, 0, 2, "ffe6a0"], "orlat": [3, 0, 3, "cfe0ff"], "mahayra": [2, 0, 3, "e8f4ff"], "gurz": [3, 3, 3, "ffcf7a"], "baktra": [3, 2, 3, "ffd890"],
 	"copper_dagger": [0, 0, 2, "ffcf8a"], "copper_sabre": [2, 0, 4, "ffcf8a"], "copper_spear": [3, 0, 2, "ffcf8a"], "copper_mace": [2, 2, 6, "ffb060"], "copper_axe": [3, 2, 3, "ffb060"],
 	"zulfikar": [4, 2, 4, "ffe0a0"], "war_fan": [2, 0, 3, "9ff0e0"],
 	"dagger": [0, 0, 0, ""], "kit_sabre": [2, 0, 0, ""], "shamshir": [1, 0, 4, "8effea"], "bulat": [2, 0, 5, "cfe0ff"], "my_pchak": [0, 0, 3, "7fe0d0"], "my_axe": [3, 3, 0, ""], "my_mace": [2, 2, 4, "ffd890"], "my_spear": [2, 0, 4, "9fe8e0"],

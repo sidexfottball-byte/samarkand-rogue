@@ -1700,7 +1700,8 @@ static func hand_of(name: String, frame: int, pos: Vector2, flip: bool) -> Vecto
 
 # оружие в ладони: hx — за какое место держат (пиксели картинки от рукояти)
 const GRIP_X := {"halberd":8.0,"scatter":4.0,"crossbow":6.0,"warhammer":4.0,"sickle":3.0,"matchlock": 5.0, "shamshir": 2.0, "dagger": 1.5, "pchak": 2.5, "sword": 2.0, "spear": 11.0, "mace": 2.5, "axe": 3.0, "bow": 5.0, "sling": 1.5, "bl_pchak": 2.5, "bl_sabre": 2.0, "bl_star": 2.5, "shield": 6.0,
-	"whip": 2.0, "flail": 3.5, "kisten": 2.0, "twin": 1.5, "kard": 2.0, "staff": 12.0, "chekan": 3.0, "claws": 0.5, "zulfikar": 3.0, "chakra": 1.0, "throwing": 1.5, "fire_pot": 7.0, "blowpipe": 3.0, "war_fan": 0.5}
+	"whip": 2.0, "flail": 3.5, "kisten": 2.0, "twin": 1.5, "kard": 2.0, "staff": 12.0, "chekan": 3.0, "claws": 0.5, "zulfikar": 3.0, "chakra": 1.0, "throwing": 1.5, "fire_pot": 7.0, "blowpipe": 3.0, "war_fan": 0.5,
+	"akinak": 1.5, "orlat": 3.0, "mahayra": 2.0, "gurz": 2.5, "baktra": 3.0}
 # в руках оружие меньше, чем в сумке и на прилавке: длина клинка — две трети человека. Урон и дальность тут ни при чём
 const ARM := 0.76
 static func arm_tex(name: String) -> ImageTexture:

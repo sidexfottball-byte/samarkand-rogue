@@ -51,6 +51,12 @@ const LIST := {
 	"copper_spear": [{"m": "sweep", "how": "wide"}, {"m": "butt", "how": "rise"}, {"m": "poke", "how": "stab"}],
 	"copper_mace": [{"m": "rise", "how": "rise"}, {"m": "wheel", "how": "round"}, {"m": "smash", "how": "chop"}],
 	"copper_axe": [{"m": "sweep", "how": "wide"}, {"m": "chop", "how": "chop"}, {"m": "wheel", "how": "round"}],
+	# древнее (relics.gd)
+	"akinak": [{"m": "ak_jab", "how": "stab"}, {"m": "ak_over", "how": "stab"}, {"m": "ak_drive", "how": "stab"}],
+	"orlat": [{"m": "or_wide", "how": "wide"}, {"m": "or_back", "how": "wide"}, {"m": "or_fall", "how": "chop"}],
+	"mahayra": [{"m": "mh_chop", "how": "chop"}, {"m": "mh_rip", "how": "wide"}, {"m": "mh_hew", "how": "chop"}],
+	"gurz": [{"m": "gz_haul", "how": "wide"}, {"m": "gz_fall", "how": "chop"}, {"m": "gz_gore", "how": "rise"}],
+	"baktra": [{"m": "bk_chop", "how": "chop"}, {"m": "bk_poll", "how": "rise"}, {"m": "sweep", "how": "wide"}],
 	# вязь
 	"blade_pchak": [{"m": "stab", "how": "stab"}, {"m": "rise", "how": "rise"}, {"m": "twin_r", "how": "wide"}],
 	"blade_sabre": [{"m": "rise", "how": "rise"}, {"m": "slash", "how": "wide"}, {"m": "chop", "how": "chop"}],
@@ -61,6 +67,12 @@ const LIST := {
 	"matchlock": [{"m": "fire", "how": "shot"}, {"m": "gun_low", "how": "shot"}, {"m": "butt", "how": "rise", "club": true}],
 	"scatter": [{"m": "blast", "how": "shot"}, {"m": "hip", "how": "shot"}, {"m": "butt", "how": "rise", "club": true}],
 	"sling": [{"m": "throw", "how": "shot"}, {"m": "lob", "how": "shot"}, {"m": "chop", "how": "chop", "club": true}],
+}
+# у древнего оружия (relics.gd) и у супера своё движение. В серию не входит: h.move_i = LAST
+const LAST := 9
+const SUPER := {
+	"akinak": {"m": "ak_drive", "how": "stab"}, "orlat": {"m": "or_lunge", "how": "stab"}, "mahayra": {"m": "mh_hew", "how": "chop"},
+	"gurz": {"m": "gz_gore", "how": "rise"}, "baktra": {"m": "bk_hook", "how": "low"},
 }
 # Куда смотрит оружие: [время, вбок, вверх] в градусах. Вбок плюс — к правой руке, вверх больше 90 — за спину.
 # slim — сбоку важнее, что рука идёт сверху или снизу, а не вбок.
@@ -89,14 +101,32 @@ const PATH := {
 	"sweep": {"r": [[.25, 116, 12], [.40, 70, 4], [.50, 0, 0], [.62, -64, 0], [.76, -112, 4]]},
 	"crush": {"r": [[.27, 4, 124], [.42, 2, 84], [.52, 0, 6], [.62, 0, -26], [.72, 0, -32]]},
 	"heave": {"r": [[.28, 14, -132], [.41, 8, -70], [.50, 0, -2], [.60, -4, 58], [.72, -8, 104]]},
+	# древнее
+	"ak_jab": {"r": [[.22, 14, 10], [.42, 4, 2], [.70, 0, 0]], "out": 10.0},
+	"ak_over": {"r": [[.24, 8, 40], [.42, 3, 10], [.55, 0, -12], [.72, 0, -16]], "out": 8.0},
+	"ak_drive": {"r": [[.28, 6, -6], [.44, 0, 0], [.74, 0, 0]], "out": 14.0},
+	"or_wide": {"r": [[.26, 130, 14], [.40, 78, 6], [.50, 0, 0], [.62, -70, -4], [.76, -122, -4]]},
+	"or_back": {"r": [[.24, -122, -30], [.38, -74, -16], [.50, 0, 4], [.62, 66, 30], [.74, 112, 52]]},
+	"or_fall": {"r": [[.28, 2, 138], [.41, 0, 88], [.50, 0, 6], [.60, 0, -28], [.74, 0, -36]]},
+	"or_lunge": {"r": [[.20, 10, 4], [.42, 0, 0], [.80, 0, 0]], "out": 6.0},
+	"mh_chop": {"r": [[.28, 38, 128], [.40, 22, 84], [.50, 0, 4], [.62, -34, -36], [.74, -52, -46]]},
+	"mh_rip": {"r": [[.25, -118, 50], [.38, -70, 24], [.50, 0, 0], [.62, 66, -16], [.74, 104, -20]]},
+	"mh_hew": {"r": [[.30, 6, 146], [.42, 2, 92], [.50, 0, -4], [.60, 0, -46], [.74, 0, -56]]},
+	"gz_haul": {"r": [[.30, 136, -24], [.42, 80, -14], [.52, 0, 0], [.64, -66, 28], [.76, -108, 44]]},
+	"gz_fall": {"r": [[.32, 6, 150], [.43, 3, 90], [.52, 0, 0], [.60, 0, -44], [.76, 0, -50]]},
+	"gz_gore": {"r": [[.30, 4, -62], [.42, 2, -34], [.50, 0, -4], [.60, 0, 56], [.72, 0, 112]]},
+	"bk_chop": {"r": [[.27, 16, 130], [.40, 9, 86], [.50, 0, 4], [.60, -10, -34], [.74, -26, -44]]},
+	"bk_poll": {"r": [[.24, -110, -60], [.38, -62, -32], [.50, 0, 2], [.62, 46, 54], [.74, 78, 88]]},
+	"bk_hook": {"r": [[.28, 40, 60], [.42, 12, 20], [.52, 0, 0], [.64, 0, -6], [.78, 20, 30]]},
 	"hook": {"r": [[.22, 74, 4], [.38, 44, 2], [.50, 8, 0], [.62, -40, 0], [.74, -48, 0]]},
 }
 # кнут длинный: ремень метёт уже руки и дольше держит цель
 const LASH := {"low": [[.27, 84, 0], [.40, 48, 0], [.52, 0, 0], [.68, -40, 0], [.82, -70, 0]], "twirl": [[.05, 40, 0], [.12, 150, 0], [.38, 640, 0], [.50, 718, 0], [.68, 712, 0], [.82, 680, 0]]}
 # вторая рука на древке: на сколько точек от первой; и как древко скользит в ладони: [в покое, в ударе, когда бьют пяткой]
-const TWO := {"copper_spear": 14.0, "copper_axe": 11.0, "zulfikar": -9.0, "warhammer": 10.0, "halberd": 15.0, "spear": 14.0, "my_spear": 14.0, "my_axe": 11.0, "crossbow": 11.0, "matchlock": 13.0, "scatter": 11.0}
+const TWO := {"orlat": -9.0, "gurz": 10.0, "copper_spear": 14.0, "copper_axe": 11.0, "zulfikar": -9.0, "warhammer": 10.0, "halberd": 15.0, "spear": 14.0, "my_spear": 14.0, "my_axe": 11.0, "crossbow": 11.0, "matchlock": 13.0, "scatter": 11.0}
 const SLIDE := {"copper_spear": [11.0, 2.0, 21.0], "staff": [13.0, 5.0, 23.0], "spear": [11.0, 2.0, 21.0], "my_spear": [11.0, 2.0, 21.0], "halberd": [8.0, 3.0, 16.0], "crossbow": [6.0, 6.0, 12.0], "matchlock": [5.0, 5.0, 13.0], "scatter": [4.0, 4.0, 9.0]}
 const REST := {"spear": -1.45, "mace": 0.9, "axe": 0.9, "shamshir": 0.28, "sword": 0.28, "sickle": 0.28, "warhammer": 0.28, "halberd": 0.28}
+const RUN := {"ak_drive": 300.0, "or_fall": 240.0, "mh_hew": 260.0, "gz_gore": 380.0}
 const CLUB := {"reach": 64.0, "arc": 2.0, "dmg": 1, "stun": 0.35, "push": 300.0, "dur": 0.34, "noise": 1.6}
 const PAIR := ["twin", "claws", "war_fan"]
 
@@ -119,6 +149,8 @@ static func next(g) -> void:
 	h.move = row[h.move_i]["m"]
 	h.move_t = maxf(h.atk_dur, h.atk_cd) + WAIT
 	h.reverse_cut = false
+	if RUN.has(h.move) and g.live and h.ride == null:      # третий удар догоняет: враг уже отшатнулся
+		h.kb = Vector2.from_angle(h.face) * RUN[h.move]
 	if h.move == "pivot":
 		h.move = ""
 		return
@@ -126,6 +158,40 @@ static func next(g) -> void:
 	var pre: float = row[h.move_i].get("pre", 0.0)
 	if pre > 0.0:
 		whirl(g, h, w, pre, h.atk_dur)
+
+
+# что рисуем сейчас: удар серии или супер древнего оружия
+static func cue(h) -> Dictionary:
+	return SUPER[h.move_w] if h.move_i == LAST else LIST[h.move_w][h.move_i]
+
+
+# супер древнего оружия: своё тело и свой путь клинка
+static func finale(h, w: String) -> void:
+	if SUPER.has(w):
+		h.move_w = w
+		h.move_i = LAST
+		h.move = SUPER[w]["m"]
+		h.move_t = 0.0
+
+
+# замах перед супером. true — оружие нарисовано здесь
+static func wind(g, t: float, hand: Vector2) -> bool:
+	var w: String = Feats.id(g)
+	if not SUPER.has(w):
+		return false
+	_lay(g, w, SUPER[w]["m"], t * 1.4, hand, 0.0)
+	return true
+
+
+# оружие по пути движения m: для замаха и для выпада на бегу (leaps.gd)
+static func _lay(g, w: String, m: String, t: float, hand: Vector2, out: float) -> void:
+	var h = g.hero
+	var rest: float = g._side_ang(h.face, Feats.Art.REST.get(w, 0.6))
+	var a := lerp_angle(rest, angle(h, at(PATH[m]["r"], t), side(h, m)), smoothstep(0.0, 0.16, t) * (1.0 - smoothstep(0.86, 1.0, t)))
+	Pix.held(g.world, w, hand + Vector2.from_angle(h.face) * out, a, SKIN)
+	if TWO.has(w):
+		Pix.fist(g.world, hand + Vector2.from_angle(h.face) * out + Vector2.from_angle(a) * TWO[w], SKIN)
+	h.tip = Pix.tip
 
 
 # супер, пинок и прочее рисуются по-своему; серия начнётся заново
@@ -146,12 +212,12 @@ static func on(g) -> bool:
 
 # оружие в руке ведёт этот файл; при выстреле — game.gd
 static func mine(g) -> bool:
-	return on(g) and LIST[g.hero.move_w][g.hero.move_i]["how"] != "shot"
+	return on(g) and cue(g.hero)["how"] != "shot"
 
 
 # бьёт ли в землю: пыль и камни из-под молота летят только от удара сверху
 static func ground(h) -> bool:
-	return h.move == "" or not LIST.has(h.move_w) or LIST[h.move_w][h.move_i]["how"] == "chop"
+	return h.move == "" or not LIST.has(h.move_w) or cue(h)["how"] == "chop"
 
 
 # ---------- ложей вплотную ----------
@@ -193,7 +259,7 @@ static func _near(g, e, dir: Vector2) -> bool:
 
 
 static func clubbing(h) -> bool:
-	return h.move != "" and LIST.has(h.move_w) and LIST[h.move_w][h.move_i].get("club", false)
+	return h.move != "" and LIST.has(h.move_w) and cue(h).get("club", false)
 
 
 # true — удар ложей нанесён здесь
@@ -228,14 +294,16 @@ static func last(h) -> bool:
 	return LIST.has(h.move_w) and h.move_i == LIST[h.move_w].size() - 1
 
 
-# по сети: номер удара плюс один, ноль — обычный мах
+# по сети: номер удара плюс один, ноль — обычный мах, четыре — супер древнего оружия
 static func code(h) -> int:
-	return h.move_i + 1 if h.move != "" else 0
+	return (4 if h.move_i == LAST else h.move_i + 1) if h.move != "" else 0
 
 
 static func decode(g, h, w: String, n: int) -> void:
 	h.move = ""
-	if n > 0 and LIST.has(w) and n <= LIST[w].size():
+	if n == 4:
+		finale(h, w)
+	elif n > 0 and LIST.has(w) and n <= LIST[w].size():
 		h.move_i = n - 1
 		h.move_w = w
 		h.move = LIST[w][n - 1]["m"]
@@ -248,7 +316,7 @@ static func row_of(h) -> Array:
 
 
 static func path(h) -> Dictionary:
-	return PATH[LIST[h.move_w][h.move_i].get("path", h.move)]
+	return PATH[cue(h).get("path", h.move)]
 
 
 # в какую сторону на экране идёт «к правой руке»: лицом к нам поза зеркальная
@@ -444,7 +512,7 @@ static func _arc(g, sm, id: String, reach: float, arc: float) -> void:
 	var h = g.hero
 	var a: float = h.face
 	var s := side(h, h.move)
-	var q: Dictionary = LIST[id][h.move_i]
+	var q: Dictionary = cue(h)
 	var df := row_of(h)
 	var lean := 1.0 if df[1] else -1.0
 	# у кого раствор узкий, дугу вбок всё равно рисуем широкой: рука прошла весь путь
@@ -458,7 +526,7 @@ static func _arc(g, sm, id: String, reach: float, arc: float) -> void:
 			sm.swing(g, h, id, reach * 0.62, a, 1.3, -s, 0.16, 34.0, 0.02)
 		"chop": sm.chop(g, h, id, reach, a, arc, 0.24, 28.0, lean)
 		"rise": sm.rise(g, h, id, reach, a, arc, 0.24, 28.0, lean)
-		"wide": sm.swing(g, h, id, reach, a, wide, s if h.move in ["slash", "return_cut"] else (way if aside and h.move == "twin_r" else -s), 0.20)
+		"wide": sm.swing(g, h, id, reach, a, wide, s if h.move in ["slash", "return_cut", "or_back", "mh_rip"] else (way if aside and h.move == "twin_r" else -s), 0.20)
 		"back": sm.swing(g, h, id, reach, a, wide, -way if aside else s, 0.20)
 		"low": sm.swing(g, h, id, reach, a, maxf(arc, 2.2), -s, 0.22, 9.0)
 		"round": sm.swing(g, h, id, reach, a, TAU * 0.92, s, 0.27, 24.0)
@@ -474,4 +542,4 @@ static func _arc(g, sm, id: String, reach: float, arc: float) -> void:
 static func step(g) -> void:
 	var h = g.hero
 	if g.live and h.move != "" and h.kb.length() < 40.0 and h.ride == null:
-		h.kb = Vector2.from_angle(h.face) * {"low": 60.0, "tear": -90.0, "wheel": 120.0, "twin_x": 170.0, "rip": 170.0, "poke": 130.0}.get(h.move, 100.0)
+		h.kb = Vector2.from_angle(h.face) * {"ak_jab": 90.0, "ak_over": 90.0, "ak_drive": 260.0, "or_wide": 80.0, "or_fall": 150.0, "mh_hew": 150.0, "gz_haul": 60.0, "gz_fall": 120.0, "low": 60.0, "tear": -90.0, "wheel": 120.0, "twin_x": 170.0, "rip": 170.0, "poke": 130.0}.get(h.move, 100.0)

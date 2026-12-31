@@ -485,6 +485,7 @@ func _win(g, r: Dictionary) -> void:
 	if boss:
 		g.Goals.dev = true
 		_treasure(g, c, 3)
+		g.Relics.won(g, Strata.id_of(floor_n), c)
 		if randf() < RUNE:
 			g.runes.drop(g, (c + Vector2(-3.0, -1.2)) * TS)
 		Places._use(g, "rope", c.x + 5.8, c.y - 1.0, [], "Подняться наверх", func(gm, _p): leave(gm))

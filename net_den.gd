@@ -9,7 +9,7 @@ const REACH := 110.0
 const PIT := Vector2(10.5, 17.0)      # решётка над ямой: темница во дворце
 const MINE := ["exit", "kit", "upgrade", "rug", "lessons", "cloth", "table", "mirror", "cart"]     # чем в чужом логове пользуется друг
 const CARRIED := ["coins", "purse0", "bag", "inv", "weapon", "holster", "furn", "found", "new_clothes", "letters"]
-enum Ask {PUT, TAKE, UP, KIT, CLOTH, FURN, BLADE, CLOTHES, PURSE, FOOD}
+enum Ask {PUT, TAKE, UP, KIT, CLOTH, FURN, BLADE, CLOTHES, PURSE, FOOD, RELIC}
 
 var net
 var sent := PackedByteArray()  # что друг уже знает о логове
@@ -119,6 +119,8 @@ func on_ask(g, l) -> bool:
 			g.kits_own.append(id)
 			g.Mettle.mend(g.KITS[id]["wid"])
 			_news(g, "%s купил в логово: %s." % [net.friend_name, String(g.KITS[id]["name"]).to_lower()])
+		Ask.RELIC:
+			return g.Relics.brought(g, n)
 		Ask.CLOTH, Ask.CLOTHES:
 			if n >= g.CLOTHES.size():
 				return false
@@ -198,7 +200,7 @@ func _state(g) -> PackedByteArray:
 	s.put_u16(g.Talents.points)
 	for id in g.Suits.KINDS:
 		s.put_u8(g.Talents.lv(id))
-	s.put_u32(_mask(g.KIT_ORDER, g.kits_own))
+	s.put_64(_mask(g.KIT_ORDER, g.kits_own))      # своего оружия больше тридцати двух
 	s.put_u32(_mask(g.CLOTHES.keys(), g.clothes_own))
 	var ids: Array = g.museum.ITEMS.map(func(it): return it[0])
 	for st in [g.museum.WAITS, g.museum.SHOWN]:
@@ -229,7 +231,7 @@ func on_den(g, l) -> bool:
 	var suits := {}
 	for id in g.Suits.KINDS:
 		suits[id] = mini(l.u8(), g.Talents.TOP)
-	var kits := _pick(g.KIT_ORDER, l.u32())
+	var kits := _pick(g.KIT_ORDER, l.u64())
 	var clothes := _pick(g.CLOTHES.keys(), l.u32())
 	var ids: Array = g.museum.ITEMS.map(func(it): return it[0])
 	var shelf := {}
@@ -242,8 +244,8 @@ func on_den(g, l) -> bool:
 	g.up = ups
 	g.Talents.points = stars
 	g.Talents.armor = suits
-	g.kits_own = kits
-	if not g.kit in kits:
+	g.kits_own = kits + g.Relics.sent.filter(func(id): return not id in kits)      # только что найденное ещё в пути к хозяину
+	if not g.kit in g.kits_own:
 		g.kit = "sling"
 	g.clothes_own = clothes
 	g.museum.state = shelf
