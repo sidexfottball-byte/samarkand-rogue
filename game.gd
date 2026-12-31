@@ -701,6 +701,8 @@ class Enemy:
 	var customer = null      # торговец: покупатель, на которого он отвлёкся
 	var shop = null          # прохожий: прилавок, у которого он покупает
 	var recog := 0.0         # стражник присматривается к вору в форме
+	var was := Vector2.INF   # где стоял кадр назад и сколько шагов уже посчитано (Stroll.feet)
+	var paced := Vector2.ZERO
 	var owed := 0.0          # сколько времени проспал за краем экрана (_drowsy)
 	var searched := false    # тело уже обыскали (bodies.gd)
 	var stroll_t := 0.0      # когда снова искать себе обход (stroll.gd)
@@ -3581,6 +3583,7 @@ func _update_play(dt: float) -> void:
 		var start := e.pos
 		net.men.run(self, e, step)
 		e.step_dir = e.pos-start
+		e.paced += e.step_dir
 		Stroll.check(self, e, step)
 		if e.moving:
 			e.gait = fposmod(e.gait+e.step_dir.length()/(6.0 if e.state in ["chase","grab","flee"] else 5.0),12.0)
@@ -3605,6 +3608,7 @@ func _update_play(dt: float) -> void:
 		homeward = false
 		go_home(true)
 		return
+	Stroll.feet(self, dt)
 	_update_projs(dt)
 	for s in strikes:
 		s["t"] -= dt

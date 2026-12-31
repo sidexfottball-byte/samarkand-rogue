@@ -249,9 +249,11 @@ static func _bed(frame: int) -> Image:
 	Things._quilt(i, Rect2i(1, 7, 64, 22), F.tone(c, -0.1), 3)
 	for k in 5:
 		F.box(i, 2, 10 + k * 4, 62, 1, F.tone(c, 0.12 if k % 2 else -0.22))
-	F.ell(i, 11, 14, 8, 6, F.tone(IVORY, -0.25))
-	F.ell(i, 10.5, 13, 7.4, 5.2, IVORY)
-	F.box(i, 6, 12, 10, 1, F.tone(RED, 0.1))
+	# подушка шире головы и лежит по середине постели
+	F.ell(i, 15, 17, 12.5, 10, F.tone(IVORY, -0.3))
+	F.ell(i, 14.5, 16, 12, 9, IVORY)
+	F.box(i, 5, 10, 18, 1, F.tone(RED, 0.1))
+	F.box(i, 5, 22, 18, 1, F.tone(RED, 0.1))
 	return i
 
 

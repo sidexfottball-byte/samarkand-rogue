@@ -429,6 +429,12 @@ func _step(line: String) -> void:
 			g.Korvon.tick(g, 0.016)
 			g.hero.pos = g.Korvon.S["men"][0].pos + _v(w[2])
 			g.cam_f = g.hero.pos - Vector2(640, 380)
+		"guild":      # guild dx,dy — чужой вор из гильдии подходит к вору, начинает с этого места
+			g.day_n = maxi(g.day_n, 6)
+			for k in 40:
+				if g.Guild.come(g) and (g.Guild.hunt["e"].pos - g.hero.pos).length() < 420.0:
+					break
+			if w.size() > 1: g.Guild.hunt["e"].pos = g.hero.pos + _v(w[1])
 		"farm":      # farm — всходы, звери, трофеи и продукты на своём участке
 			var lot: Dictionary = g.Yard.here(g)
 			var i := 0
