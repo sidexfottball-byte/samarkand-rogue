@@ -4,13 +4,13 @@ extends RefCounted
 # Ведущий упал или вышел: босс остаётся у второго с той же жизнью.
 const RATE := 0.05
 const STALE := 0.9            # писем нет дольше: дальше бой мой
-const STEPS := ["talk", "walk", "rest", "dizzy", "greed", "chain", "throw", "relight", "cut", "flash", "aim", "dash", "slash", "lunge", "smoke", "behind", "warm", "beam", "stars", "guard", "spikes", "slip", "paw", "feint", "crouch", "leap", "land", "still", "tear", "shrug", "vz_r", "vz_l", "vz_slam", "vz_hold", "vz_jab", "vz_spin", "vz_fan", "vz_vortex", "kr_a", "kr_b", "kr_fake", "kr_kick", "kr_ring", "kr_sand", "kr_back", "kr_yank", "kr_slide", "kr_storm", "gd_p1", "gd_p2", "gd_bite", "gd_rear", "gd_bite2", "gd_pounce", "gd_leash", "gd_yank", "gd_sweep", "gd_shake", "gd_tear", "gd_lunge", "gd_worry", "gd_reel", "gd_toss", "gd_brake", "ow_rise", "ow_aim", "ow_dive", "ow_land", "ow_gust", "ow_sky", "ow_burn", "ow_fall", "ow_hunt", "ow_swoop"]
+const STEPS := ["talk", "walk", "rest", "dizzy", "greed", "chain", "throw", "relight", "cut", "flash", "aim", "dash", "slash", "lunge", "smoke", "behind", "warm", "beam", "stars", "guard", "spikes", "slip", "paw", "feint", "crouch", "leap", "land", "still", "tear", "shrug", "vz_r", "vz_l", "vz_slam", "vz_hold", "vz_jab", "vz_spin", "vz_fan", "vz_vortex", "kr_a", "kr_b", "kr_fake", "kr_kick", "kr_ring", "kr_sand", "kr_back", "kr_yank", "kr_slide", "kr_storm", "gd_p1", "gd_p2", "gd_bite", "gd_rear", "gd_bite2", "gd_pounce", "gd_leash", "gd_yank", "gd_sweep", "gd_shake", "gd_tear", "gd_lunge", "gd_worry", "gd_reel", "gd_toss", "gd_brake", "ow_rise", "ow_aim", "ow_dive", "ow_land", "ow_gust", "ow_sky", "ow_burn", "ow_fall", "ow_hunt", "ow_swoop", "em_cut", "em_back", "em_thrust", "em_leap", "em_land", "em_chess", "em_stance", "em_duel", "em_broken"]
 const SHAPES := ["circle", "cone", "line"]
 const THINGS := ["boss_coffer", "boss_wick", "boss_mirror", "boss_winch"]      # что в зале можно тронуть
 const STYLES := ["guard", "bandit", "shield", "emir"]      # emir — тени Зулмат-бека
 const MARKS := 14
 const MEN := 5
-enum Kind {STATE, HIT, TOUCH, TRICK, PARRY, GRAB, STAR}
+enum Kind {STATE, HIT, TOUCH, TRICK, PARRY, GRAB, STAR, DUEL}
 enum Is {OUT = 1, HOWLS = 2, TWICE = 4, SNIFFS = 8, DARK = 16, MOVING = 32, OPEN = 64, FLASH = 128}
 enum Mark {STAR = 1, BAG = 2, LIGHT = 4, SAFE = 8, SHADE = 16, JAWS = 32, LOW = 64, SPIKES = 128}
 enum Man {DEAD = 1, MOVING = 2, WINDUP = 4, SWING = 8}
@@ -184,6 +184,13 @@ func on_boss(g, l) -> bool:
 			if not l.done() or k >= 5:
 				return false
 			if both(g) and not following(g) and g.Bosses.F["over"] == "" and g.Bosses.F["step"] in g.Bosses.Owl.SKY:
+				g.Bosses.F["left"] = int(g.Bosses.F.get("left", 0)) | (1 << k)
+			return true
+		Kind.DUEL:      # друг отбил удар в поединке
+			var k: int = l.u8()
+			if not l.done() or k >= 3:
+				return false
+			if both(g) and not following(g) and g.Bosses.F["over"] == "" and g.Bosses.F["step"] == "em_duel":
 				g.Bosses.F["left"] = int(g.Bosses.F.get("left", 0)) | (1 << k)
 			return true
 	return false
@@ -442,6 +449,14 @@ func star(g, k: int) -> void:
 		net.say(s)
 
 
+func duel(g, k: int) -> void:
+	if following(g):
+		var s = net.Pen.new(net.Msg.BOSS)
+		s.s.put_u8(Kind.DUEL)
+		s.s.put_u8(k)
+		net.say(s)
+
+
 func parry(g) -> void:
 	if following(g):
 		var s = net.Pen.new(net.Msg.BOSS)
@@ -527,6 +542,20 @@ func _echo(g, step: String) -> void:
 			g._float("Из круга не уйти!", B.Owl.center(B, g) + Vector2(-84, -60), Color("ffd0a0"))
 		"ow_swoop":
 			g._sfx("sw_heavy", e.pos, 2.0, 0.1)
+		"em_leap":
+			g._sfx("leap", e.pos, 0.0, 0.05)
+		"em_land":
+			g.shake = 0.45
+			g._sfx("crash", e.pos, 0.0)
+		"em_chess":
+			g._sfx("shout", e.pos, -2.0)
+			g._float("Шах!", e.pos + Vector2(-24, -130), Color("ffe08a"))
+		"em_stance":
+			g._sfx("clash", e.pos, -2.0)
+			g._float("К барьеру, вор!", e.pos + Vector2(-70, -130), Color("ffe08a"))
+		"em_broken":
+			g._sfx("good", null, -4.0)
+			g._float("Не может быть!", e.pos + Vector2(-70, -130), Color("9fe8c8"))
 		"ow_fall":
 			g._sfx("good", null, 0.0)
 			g._float("Небо рухнуло!", e.pos + Vector2(-70, -150), Color("9fe8c8"))

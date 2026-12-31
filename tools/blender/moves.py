@@ -244,10 +244,10 @@ TILT = {"cling": .42, "dangle": .38}                                            
 FRAMES.update({"kneel": 8, "fade": 12, "tight": 12, "teeter": 8})                                       # по канату: идёт, раскинув руки, и ловит равновесие
 FRAMES.update({"sit": 8, "balance": 12, "fly": 8, "pour": 8, "look": 4, "wallrun_l": 12, "wallrun_r": 12})      # дервиш, канатоходец, змей, водонос, зевака
 ARCHER = ("drawbow", (13, [S0, K(.3, (3, 11, -1), (-3, 11, -1), -.3, .05, 0, -2, (4, 0), (-4, 0)), K(.6, (4, 13, 0), (-7, 1, -1), .8, .0, 0, -2.5, (5, 0), (-5, 0)), K(.75, (4, 13, 0), (-9, -2, -1), .8, .0, 0, -2.5, (5, 0), (-5, 0)), S1]))      # лучник стражи тянет по-прежнему (people.py)
-EXTRA = HUSH + ("vz_r", "vz_l", "vz_slam", "vz_guard", "lug", "flinch", "quake", "sink", "gather", "helped", "offer", "toss_up", "weigh", "spy", "gasp", "hop", "heft", "lend", "yoke", "decant", "topple", "ankle", "beg", "halt", "wail", "scrape", "aim_up", "rip", "banish", "tray", "tray_hold", "toast", "plead", "bared", "smirk", "rise", "cradled", "lapse", "cradle", "mourn", "note", "crumple", "trudge", "unload", "weep", "sniff", "laugh", "gloat", "veil", "hauled", "hush_held", "hush_limp", "stroll", "sit", "balance", "fly", "pour", "look") + tuple(RIDE) + tuple(ACRO) + tuple(BLOWS)                    # вору и страже не нужны
+EXTRA = HUSH + ("em_guard", "em_cut", "em_back", "em_thrust", "em_high", "em_broken", "vz_r", "vz_l", "vz_slam", "vz_guard", "lug", "flinch", "quake", "sink", "gather", "helped", "offer", "toss_up", "weigh", "spy", "gasp", "hop", "heft", "lend", "yoke", "decant", "topple", "ankle", "beg", "halt", "wail", "scrape", "aim_up", "rip", "banish", "tray", "tray_hold", "toast", "plead", "bared", "smirk", "rise", "cradled", "lapse", "cradle", "mourn", "note", "crumple", "trudge", "unload", "weep", "sniff", "laugh", "gloat", "veil", "hauled", "hush_held", "hush_limp", "stroll", "sit", "balance", "fly", "pour", "look") + tuple(RIDE) + tuple(ACRO) + tuple(BLOWS)                    # вору и страже не нужны
 
 # Сценки (stage.gd): Али с мешком плачет, меняла хохочет и гладит гирю, вор натягивает платок. Мешок и гирю рисует people.py по полям sack и weight.
-DRAMA = {"vz_r": 14, "vz_l": 14, "vz_slam": 14, "vz_guard": 14, "trudge": 24, "unload": 12, "weep": 24, "sniff": 24, "laugh": 20, "gloat": 24, "weigh": 24, "spy": 24, "gasp": 14, "hop": 14, "heft": 24, "veil": 12, "lug": 24, "flinch": 12, "quake": 24, "sink": 12, "gather": 24, "helped": 14, "offer": 14, "toss_up": 24, "lend": 14, "yoke": 24, "decant": 24, "topple": 14, "ankle": 24, "beg": 24, "halt": 14, "wail": 24, "scrape": 24, "aim_up": 14, "rip": 14, "banish": 14, "tray": 24, "tray_hold": 24, "toast": 24, "plead": 24, "bared": 14, "smirk": 24, "rise": 24, "cradled": 24, "lapse": 14, "cradle": 24, "mourn": 24, "note": 24, "crumple": 14}
+DRAMA = {"vz_r": 14, "vz_l": 14, "vz_slam": 14, "vz_guard": 14, "trudge": 24, "unload": 12, "weep": 24, "sniff": 24, "laugh": 20, "gloat": 24, "weigh": 24, "spy": 24, "gasp": 14, "hop": 14, "heft": 24, "veil": 12, "lug": 24, "flinch": 12, "quake": 24, "sink": 12, "gather": 24, "helped": 14, "offer": 14, "toss_up": 24, "lend": 14, "yoke": 24, "decant": 24, "topple": 14, "ankle": 24, "beg": 24, "halt": 14, "wail": 24, "scrape": 24, "aim_up": 14, "rip": 14, "banish": 14, "tray": 24, "tray_hold": 24, "toast": 24, "plead": 24, "bared": 14, "smirk": 24, "rise": 24, "cradled": 24, "lapse": 14, "cradle": 24, "mourn": 24, "note": 24, "crumple": 14, "em_guard": 14, "em_cut": 14, "em_back": 14, "em_thrust": 14, "em_high": 14, "em_broken": 14}
 FRAMES.update(DRAMA)
 # ---------- кузница (kuznya.gd) ----------
 # Вор куёт: ладони стоят в мире (вправо, вперёд, высота над полом), чтобы молот попадал ровно в железо на наковальне,
@@ -373,6 +373,28 @@ BACK, FLOOR = (3.0, -8.4, 22.0, 0.0), (11.5, 4.0, 5.2, 1.0)      # мешок н
 
 def drama(p, name, f):
     n = DRAMA[name]; a = 2 * pi * f / n; t = f / (n - 1); s, c = sin(a), cos(a)
+    if name.startswith("em_"):                # Зулмат-бек (zulmat_fight.gd): фехтует, левая за спиной; саблю дорисовывает игра. До .38 замах, после удар
+        back = (-3.0, -5.0, -5.0)
+        if name == "em_guard":                # стойка поединка: клинок вперёд, чуть покачивается
+            k = ease(t / .3); b = .5 - .5 * cos(a)
+            p.update(pz=-2.2 * k - .5 * b, lean=.10 * k, nod=.04, twist=.30 * k, drift=.2 * s, hand_r=(5.0, 10.0 + .6 * b, -.5 + .5 * b), hand_l=tuple(mix(x, y, k) for x, y in zip(L0, back)), foot_r=(4.4, 5.5 * k, 0, 0), foot_l=(-5.4, -4.5 * k, 0, 0))
+            return p
+        if name == "em_broken":               # выбили из стойки: руки в стороны, отшатнулся
+            k = ease(t / .3); w = sin(2 * a)
+            p.update(pz=-2.4 * k + .5 * w, lean=-.34 * k, nod=-.24 * k, roll=.08 * w, drift=.7 * s, sway=.6 * s, gape=1, hand_r=tuple(mix(x, y, k) for x, y in zip(R0, (12.5, 0.0, 3.0 + w))), hand_l=tuple(mix(x, y, k) for x, y in zip(L0, (-12.0, -1.0, 4.0 - w))), foot_r=(5.6, -5.0 * k, 0, 0), foot_l=(-5.0, 3.0 * k, 0, 0))
+            return p
+        start = (0, R0 + L0 + (0, .05, 0, -.7, 1.0, -.6))
+        if name == "em_cut":                  # широкий горизонтальный мах: справа налево
+            table = [start, (.38, (12.0, -5.0, 2.0) + back + (-.90, -.06, -1.0, -2.0, 2.0, -5.0)), (.55, (5.0, 13.5, 0.0) + back + (.15, .24, 4.0, -3.0, 10.0, -5.0)), (.75, (-7.5, 9.0, -1.0) + back + (.85, .28, 4.0, -3.4, 10.0, -5.0)), (1, (-9.0, 5.0, -4.0) + back + (.75, .22, 4.0, -3.0, 10.0, -5.0))]
+        elif name == "em_back":               # обратный: слева направо, тыльной стороной
+            table = [start, (.38, (-8.0, 4.0, 2.0) + back + (.80, .02, -1.0, -2.0, -3.0, 5.0)), (.55, (1.0, 13.5, 1.0) + back + (.10, .22, 4.0, -3.0, -5.0, 10.0)), (.75, (11.0, 6.0, 1.0) + back + (-.70, .24, 4.0, -3.4, -5.0, 10.0)), (1, (11.5, 1.0, -3.0) + back + (-.65, .18, 4.0, -3.0, -5.0, 10.0))]
+        elif name == "em_thrust":             # выпад: отвёл к бедру и пронзил в длинном шаге
+            table = [start, (.38, (6.0, -6.0, -3.0) + (-4.0, 8.0, 0.0) + (-.70, -.14, -3.0, -3.0, -3.0, 4.0)), (.55, (1.5, 16.0, -1.0) + (-8.0, -8.0, -2.0) + (.55, .46, 9.0, -6.0, 13.0, -8.0)), (1, (1.5, 15.0, -2.0) + (-8.0, -8.0, -3.0) + (.50, .40, 8.0, -5.4, 13.0, -8.0))]
+        else:                                 # em_high: клинок над головой и вниз
+            table = [start, (.38, (3.5, -1.0, 13.0) + back + (-.20, -.20, -1.0, .4, 2.0, -3.0)), (.60, (2.0, 13.0, -6.0) + back + (.05, .46, 4.0, -5.4, 9.0, -6.0)), (1, (2.0, 11.0, -8.5) + back + (.05, .50, 4.0, -5.8, 9.0, -6.0))]
+        v = keys(t, table)
+        p.update(hand_r=v[0:3], hand_l=v[3:6], twist=v[6], lean=v[7], fwd=v[8], pz=v[9], foot_r=(4.6, v[10], 0, 0), foot_l=(-4.6, v[11], 0, 0), drift=.4 * sin(pi * t), sway=.5 * sin(2 * pi * t), gape=1 if t > .38 else 0)
+        return p
     if name.startswith("vz_"):                # Абдулла-бай бьётся весами (bosses.gd): до .38 замах, после удар; весы дорисовывает игра
         if name == "vz_guard":                # закрылся долговой книгой: двумя руками перед грудью
             k = ease(t / .25); p.update(pz=-1.6 * k, lean=-.06 * k, nod=.06 * k, drift=.2 * s, hand_r=tuple(mix(x, y, k) for x, y in zip(R0, (3.6, 11.0, -1.0))), hand_l=tuple(mix(x, y, k) for x, y in zip(L0, (-3.6, 11.0, -1.0))), foot_r=(4.8, 2.4 * k, 0, 0), foot_l=(-4.8, -2.4 * k, 0, 0))

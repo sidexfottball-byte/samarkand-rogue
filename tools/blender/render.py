@@ -166,7 +166,7 @@ def features(img, face, R, z, a, part):
 body.lit_mouth = body.rgb("8a4638")
 # полосы одного движения друг под другом: весь вор (5 сторон), без ног (5), у походок ещё одни ноги (5)
 KINDS = {"full": lambda i: i > 0, "upper": lambda i: ~np.isin(i, body.LEGS), "feet": lambda i: np.isin(i, body.LEGS), "arms": lambda i: np.isin(i, (body.ARM_R, body.ARM_L))}
-OTHER = {"slash": "return_cut", "return_cut": "slash", "wallrun_l": "wallrun_r", "wallrun_r": "wallrun_l"}
+OTHER = {"slash": "return_cut", "return_cut": "slash", "wallrun_l": "wallrun_r", "wallrun_r": "wallrun_l", "em_cut": "em_back", "em_back": "em_cut"}
 def mirror(mesh, grip, face):
     m = v3(-1, 1, 1); v, n, c, ids, f = mesh
     return (v * m, n * m, c, ids, f), grip * m, {k: ([(a * m, b * m) for a, b in x] if k == "eyes" else ((x[0] * m, x[1] * m) if k in ("nose", "mouth", "tip", "head", "side") else x)) for k, x in face.items()}

@@ -95,6 +95,8 @@ func host() -> void:
 		await _run(5.0, look)
 		if key == "registan":      # сорвавшийся зверь хватает друга зубами, а я выбиваю
 			await _bite()
+		if key == "palace":      # человек Зулмат-бек зовёт на поединок друга, тот отбивает
+			await _challenge(steps, look)
 		if key == "observatory":      # созвездие разбивает друг, а я жду, когда рухнет небо
 			await _sky(steps, look)
 			await _stay(look)
@@ -174,6 +176,8 @@ func guest() -> void:
 			await _run(0.5, look)
 			t._ok("меня держат в зубах", float(saw.get("held", 999.0)) < 60.0, [saw.get("held", -1), saw["steps"].keys()])
 			t._ok("друг выбил меня из пасти", saw["steps"].has("gd_reel") and not B.Hound.held(B), saw["steps"].keys())
+		if key == "palace":
+			await _parry(look)
 		if key == "observatory":
 			await _smash(saw, look)
 			await _flee(look)
@@ -240,6 +244,69 @@ func _bite() -> void:
 			hit[0] = Time.get_ticks_msec() * 0.001 + 0.25
 			g._hurt_enemy(e, 1, Vector2.ZERO, 0.0))
 	t._ok("я выбил друга", F["step"] in ["gd_reel", "rest", "walk"], [F["step"], F.get("grip", 0)])
+	g.hero.inv_t = 0.0
+
+
+# поединок с Зулмат-беком-человеком: вдвоём сюжет выключен, поэтому «человек» ставится руками на обоих экранах
+func _challenge(steps: Dictionary, look: Callable) -> void:
+	var Z = load("res://zulmat_fight.gd")
+	B.F["man"] = true
+	B.F["duel_at"] = 1.0e9
+	await _run(1.2, look)
+	g.hero.inv_t = 30.0
+	B.F["marks"] = []
+	var at: Vector2 = g.net.ghost.pos
+	B.F["e"].pos = at + Vector2(-90, 0)
+	B.F["e"].face = 0.0
+	g.hero.pos = at + Vector2(-330, 0)
+	B.F["left"] = 8
+	B.F["prey"] = true
+	B._to("em_stance")
+	await t._until(func():
+		look.call()
+		_live()
+		g.hero.inv_t = 9.0
+		return steps.has("em_broken"), 12.0)
+	t._ok("друг отбил все три удара, Зулмат-бек открылся", steps.has("em_broken"), [B.F.get("left", 0), steps.keys()])
+	await _run(3.5, look)
+	B.F["man"] = false
+	B.F["marks"] = []
+	B._to("walk")
+	g.hero.inv_t = 0.0
+
+
+func _parry(look: Callable) -> void:
+	var Z = load("res://zulmat_fight.gd")
+	await t._until(func():
+		look.call()
+		_live()
+		return not B.F.is_empty() and B.F.get("far", false), 6.0)
+	B.F["man"] = true
+	var saw := {"duel": false, "broken": false, "tap": 0.0}
+	await t._until(func():
+		look.call()
+		_live()
+		g.hero.inv_t = 9.0
+		if B.F.is_empty():
+			return false
+		var step: String = B.F["step"]
+		saw["broken"] = saw["broken"] or step == "em_broken"
+		var tap := false      # нажатие настоящей мышью: игра сама читает кнопку каждый кадр
+		if step == "em_duel":
+			saw["duel"] = true
+			var st: float = B.F["st"]
+			var k := int(st / Z.BEAT)
+			if k < 3 and st >= (k + Z.HIT) * Z.BEAT - 0.06 and st < (k + Z.HIT) * Z.BEAT + 0.05 and int(saw.get("k", -1)) != k:
+				saw["k"] = k
+				tap = true
+		var ev := InputEventMouseButton.new()
+		ev.button_index = MOUSE_BUTTON_LEFT
+		ev.pressed = tap
+		Input.parse_input_event(ev)
+		return saw["broken"], 14.0)
+	t._ok("поединок у друга: отбил и вижу, что он открылся", saw["duel"] and saw["broken"], [saw, B.F.get("left", 0)])
+	await _run(3.5, look)
+	B.F["man"] = false
 	g.hero.inv_t = 0.0
 
 

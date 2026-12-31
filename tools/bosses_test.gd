@@ -77,11 +77,18 @@ static func _aim(at: Vector2) -> void:
 	g.inp["aim"] = (at - g.hero.pos).normalized()
 
 
-static func _force(key: String) -> void:
+# man — Зулмат-бек из сюжета: человек, фехтует (zulmat_fight.gd)
+static func _force(key: String, man := false) -> void:
 	B.beaten.erase(key)
 	_enter(key)
 	hurt = 0
 	var e = B.F["e"]
+	var Z = load("res://zulmat_fight.gd")
+	var parried := 0
+	if man:
+		B.F["man"] = true
+		e.hp = Z.HP
+		B.F["full"] = Z.HP
 	var seen := {}
 	var t := 0
 	while t < 60 * (900 if key in ["bazaar", "slums", "registan"] else 600) and not B.F.is_empty() and B.F["over"] == "":
@@ -95,12 +102,17 @@ static func _force(key: String) -> void:
 				foe = m
 		var to: Vector2 = foe.pos - h.pos
 		_aim(foe.pos)
-		if dodge != Vector2.ZERO:
+		if B.F["step"] == "em_duel":      # в поединке стоит и жмёт, когда кольцо сомкнулось
+			var k := int(B.F["st"] / Z.BEAT)
+			g.inp["move"] = to.normalized() if to.length() > 90.0 else Vector2.ZERO
+			g.inp["attack"] = absf(B.F["st"] - (k + Z.HIT) * Z.BEAT + 0.04) < 0.02
+			g.hero.hurt_t = 0.0
+		elif dodge != Vector2.ZERO:
 			g.inp["move"] = dodge
 			if t % 30 == 0:
 				g.inp["roll"] = true
 		else:
-			var open: bool = foe != e or B.F["step"] in ["dizzy", "rest", "greed", "relight", "stars", "throw", "gd_yank", "gd_reel"]
+			var open: bool = foe != e or B.F["step"] in ["dizzy", "rest", "greed", "relight", "stars", "throw", "gd_yank", "gd_reel", "em_broken", "em_chess", "em_land"]
 			if key == "bazaar" and B.F["step"] in ["vz_r", "vz_l", "vz_hold", "vz_slam"] and B.F["st"] < 0.25:
 				open = true      # меняла почти не стоит: бить приходится и в начале замаха
 			var want := 36.0 if open else (100.0 if key == "bazaar" else 150.0)
@@ -111,6 +123,17 @@ static func _force(key: String) -> void:
 			if t > 60 * 24 and to.length() < 70.0 and B.F["step"] != "guard" and t % 14 == 0:
 				g.inp["attack"] = true
 		_tick()
+		if man and not B.F.is_empty() and B.F["step"] == "em_broken":
+			parried += 1
+	if man:
+		for step: String in ["em_cut", "em_back", "em_thrust", "em_leap", "em_chess", "em_duel"]:
+			_ok("Зулмат-бек " + step, seen.has(step), seen.keys())
+		_ok("поединок отбит", parried > 0, seen.keys())
+		_ok("Зулмат-бек силой", not B.F.is_empty() and B.F["over"] == "force", [e.hp, t / 60, B.F.get("step", "?")])
+		print("BOSS palace человек: %d с, ударов по герою %d, повадки %s" % [t / 60, hurt, seen.keys()])
+		g.houses.leave(g, g.houses.home["at"], true)
+		B.F = {}
+		return
 	if key == "registan":      # его отряхивание проверяет stacks_test, здесь: сорвался и хватает зубами
 		_ok(key + " хватает зубами", seen.has("gd_lunge"), seen.keys())
 	else:
@@ -289,6 +312,8 @@ static func run(game) -> String:
 	for key: String in B.LIST:
 		g.story["ending"] = ""
 		g.pending_ending = ""
+		if key == "palace":
+			_force(key, true)
 		_force(key)
 		g.pending_ending = ""
 		_trick(key)

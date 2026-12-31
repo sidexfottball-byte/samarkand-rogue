@@ -15,6 +15,7 @@ const Looks := preload("res://boss_looks.gd")
 const Captive := preload("res://captive.gd")
 const Buran := preload("res://buran_fight.gd")
 const Hound := preload("res://hound_fight.gd")
+const Zulmat := preload("res://zulmat_fight.gd")
 const Owl := preload("res://owl_fight.gd")
 const Father := preload("res://father.gd")
 const Unstick := preload("res://unstick.gd")
@@ -225,8 +226,8 @@ static func enter(g) -> void:
 			g._sfx("roar", e.pos, 0.0)
 		else:      # человек: чудища внутри него нет, оно за дверью
 			F["man"] = true
-			e.hp = 62
-			F["full"] = 62
+			e.hp = Zulmat.HP
+			F["full"] = Zulmat.HP
 			if quiet:      # сперва разговор в покоях
 				return
 			g._say("%s: «%s»" % [b["name"], b["cry"]], 4.0)
@@ -281,7 +282,7 @@ static func lights(g, out: Array) -> void:
 				out.append([Vector4(q.x, q.y, 105.0, 0.8), Color(0.55, 0.72, 1.0, 0.0)])
 	if F["dark"] > 0.0 and F["over"] == "":
 		var wide: float = 270.0 if F.get("beast", false) else 250.0 if F["key"] == "registan" else 230.0 if F["key"] == "observatory" else 170.0
-		out.append([Vector4(e.pos.x - g.cam_view.x, e.pos.y - g.cam_view.y - 30.0 - Captive.lift(F) * 0.6, wide, 1.0 if F.get("beast", false) or F["key"] == "registan" else 0.8), Color(1.0, 0.42, 0.34, 0.0) if F.get("beast", false) else Color(1.0, 0.7, 0.35, 0.0) if F["key"] == "registan" else Color(0.6, 0.4, 1.0, 0.0)])
+		out.append([Vector4(e.pos.x - g.cam_view.x, e.pos.y - g.cam_view.y - 30.0 - Captive.lift(F) * 0.6, wide, 1.0 if F.get("beast", false) or F["key"] == "registan" else 0.8), Color(1.0, 0.42, 0.34, 0.0) if F.get("beast", false) else Color(1.0, 0.7, 0.35, 0.0) if F["key"] == "registan" else Color(1.0, 0.8, 0.45, 0.0) if F.get("man", false) else Color(0.6, 0.4, 1.0, 0.0)])
 
 
 # груда ящиков или мешков вместо колонны
@@ -617,6 +618,7 @@ static func _think(g, e, dt: float) -> void:
 		"observatory": Owl.think(g.Bosses, g, e, dt, to)
 		"palace":
 			if F.get("beast", false): Captive.think(g.Bosses, g, e, dt, to)
+			elif F.get("man", false): Zulmat.think(g.Bosses, g, e, dt, to)
 			else: _emir(g, e, dt, to)
 
 
@@ -678,6 +680,10 @@ static func _slip(g, e, dt: float, to: Vector2) -> void:
 				mark(g, "circle", {"at": g.hero.pos + Vector2.from_angle(randf() * TAU) * 55.0 * k, "r": 66.0, "max": 0.85 + k * 0.16, "star": true, "done": _star_down.bind(g)})
 			_to("stars")
 		_:
+			if F.get("man", false):
+				F["chain"] = []
+				Zulmat._start(g.Bosses, g, e, "em_back", to, 0.45)
+				return
 			F["left"] = 1
 			mark(g, "cone", {"at": e.pos, "dir": d, "len": 140.0, "half": 0.8, "max": 0.55 if F["key"] == "registan" else 0.5, "done": func(m): _swing(g, e, d, m)})
 			_to("cut")
@@ -715,6 +721,10 @@ static func _turn(g, e) -> void:
 			word = "Небо, упади!"
 			F["howls"] = true
 			F["sky_at"] = F["t"] + 0.5      # в темноте первым делом рисует созвездие (owl_fight.gd)
+			_dark(g, true)
+		"palace" when F.get("man", false):
+			word = "Гасите свет! Во тьме хозяин я."
+			F["duel_at"] = F["t"] + 1.0      # и первым делом зовёт на поединок (zulmat_fight.gd)
 			_dark(g, true)
 		"palace":
 			word = "Стража! Щиты!" if F["phase"] == 2 else "Хватит масок. Я Зулмат, тьма."
@@ -1050,6 +1060,8 @@ static func ward(g, e) -> bool:
 		return true
 	if F["key"] == "observatory" and Owl.high(F):      # в небе не достать
 		return true
+	if F.get("man", false) and (F["step"] in ["em_stance", "em_duel"] or Zulmat.lift(F) > 30.0):      # в поединке и в прыжке не достать
+		return true
 	if _slips(g, e):
 		return true
 	if F.get("beast", false):
@@ -1060,7 +1072,7 @@ static func ward(g, e) -> bool:
 		e.hp -= 3                  # отец на миг пришёл в себя и не защищается
 	if F["key"] == "bazaar" and F["step"] in ["rest", "throw", "greed"]:
 		e.hp -= 1                  # переводит дух после серии: бить выгоднее
-	if F["step"] in ["gd_yank", "gd_reel", "ow_fall", "ow_land"]:
+	if F["step"] in ["gd_yank", "gd_reel", "ow_fall", "ow_land", "em_broken"]:
 		e.hp -= 1                  # лежит лапами вверх или отшатнулся: открыт
 	if F["key"] == "slums" and F["step"] == "rest":
 		e.hp -= 1                  # отдувается
@@ -1221,6 +1233,8 @@ static func _touch(g, e) -> void:
 			Hound.touch(g.Bosses, g, e)
 		"observatory ow_dive", "observatory ow_swoop":
 			Owl.touch(g.Bosses, g, e)
+		"palace em_thrust":
+			Zulmat.touch(g.Bosses, g, e)
 		"registan dash", "slums lunge", "palace dash":
 			if not F.get("hit", false) and e.pos.distance_to(h.pos) < (66.0 if F.get("beast", false) else 48.0):
 				F["hit"] = true
@@ -1257,6 +1271,10 @@ static func update(g, dt: float) -> void:
 			return
 	if F["key"] == "observatory":
 		Owl.hold(g.Bosses, g, e, dt)
+		if F.is_empty():
+			return
+	if F.get("man", false):
+		Zulmat.hold(g.Bosses, g, e, dt)
 		if F.is_empty():
 			return
 	if F["key"] == "palace":
@@ -1388,6 +1406,9 @@ static func _boss_body(g, e) -> void:
 		return
 	if F["key"] == "bazaar" and F["over"] == "":
 		Changer.draw(g.Bosses, g, e)
+		return
+	if F.get("man", false) and F["over"] == "" and F["step"] != "smoke":
+		Zulmat.draw(g.Bosses, g, e)
 		return
 	if F["over"] != "" and F["st"] > 0.2:
 		if F.get("left_hall", false):

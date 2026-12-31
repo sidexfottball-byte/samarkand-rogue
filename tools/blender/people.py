@@ -62,7 +62,7 @@ MOVES["changer"] = MOVES["changer"] + ["vz_r", "vz_l", "vz_slam", "vz_guard"]   
 MOVES["bandit"] = MOVES["bandit"] + ["kick", "toss"]      # атаман Кара-Буран: пинок и песок в глаза
 for w in ("citizen", "citizen_w", "citizen2"): MOVES[w] = MOVES[w] + ["hop"] + ([] if "yawn" in MOVES[w] else ["yawn"])      # толпа у канатов
 MOVES["prikaz"] = ["breathe", "stride", "dash", "alert", "spy", "yawn", "doze"]; MOVES["bahrom"] = ["breathe", "stride", "balance", "teeter", "topple", "ankle", "beg", "helped", "offer"]; MOVES["guard"] = None; MOVES["shogird"] = ["breathe", "stride", "dash", "wail", "scrape", "helped", "aim_up"]; MOVES["yulduzchi"] = ["breathe", "stride", "rip", "banish"]
-MOVES["emir"] = MOVES["emir"] + ["toast"]; MOVES["citizen2"] = MOVES["citizen2"] + ["tray"]; MOVES["nigora"] = ["breathe", "stride", "plead", "bared", "point", "smirk", "rise"]; MOVES["father"] = MOVES["father"] + ["cradled", "lapse"]
+MOVES["emir"] = MOVES["emir"] + ["toast", "em_guard", "em_cut", "em_back", "em_thrust", "em_high", "em_broken"]; MOVES["citizen2"] = MOVES["citizen2"] + ["tray"]; MOVES["nigora"] = ["breathe", "stride", "plead", "bared", "point", "smirk", "rise"]; MOVES["father"] = MOVES["father"] + ["cradled", "lapse"]
 SCARF["nigora"] = (rgb("e79ab0"), rgb("fbe4e4"), rgb("c0508a"), rgb("8a3a6a"))
 for w in GAZERS: MOVES[w] = MOVES[w] + ["look"]
 
