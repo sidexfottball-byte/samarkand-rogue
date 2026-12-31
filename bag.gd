@@ -72,13 +72,13 @@ func entries(g) -> Array:
 	var h = g.hero
 	var out := [{"k": "kit", "wid": g.KITS[g.kit]["wid"], "spr": g.WEAPONS[g.KITS[g.kit]["wid"]]["spr"], "name": g.KITS[g.kit]["name"], "on": (h.weapon == null or h.holster) and h.blade_on == ""}]
 	if h.weapon != null:
-		out.append({"k": "hand", "wid": h.weapon["id"], "spr": g.Tiers.spr(g, h.weapon["id"]), "name": g.WEAPONS[h.weapon["id"]]["name"], "on": not h.holster and h.blade_on == "", "ref": h.weapon, "dur": h.weapon["dur"], "mine": g.runes.mine(g, h.weapon["id"])})
+		out.append({"k": "hand", "wid": h.weapon["id"], "spr": g.Tiers.spr(g, h.weapon["id"], h.weapon), "name": g.Svoe.name_of(g, h.weapon["id"], h.weapon), "on": not h.holster and h.blade_on == "", "ref": h.weapon, "dur": h.weapon["dur"], "mine": g.runes.mine(g, h.weapon["id"])})
 	for b in h.blades:
 		out.append({"k": "blade", "id": b, "wid": b, "spr": g.WEAPONS[b]["spr"], "name": g.BLADES[b]["name"], "on": h.blade_on == b})
 	for i in h.inv.size():
 		var it: Dictionary = h.inv[i]
 		if it["k"] == "weapon":
-			out.append({"k": "weapon", "i": i, "wid": it["id"], "ref": it, "spr": g.Tiers.spr(g, it["id"]), "name": g.WEAPONS[it["id"]]["name"], "on": false, "dur": it["dur"], "mine": g.runes.mine(g, it["id"])})
+			out.append({"k": "weapon", "i": i, "wid": it["id"], "ref": it, "spr": g.Tiers.spr(g, it["id"], it), "name": g.Svoe.name_of(g, it["id"], it), "on": false, "dur": it["dur"], "mine": g.runes.mine(g, it["id"])})
 		else:
 			_pile(out, {"k": "food", "i": i, "ref": it, "good": it["id"], "name": g.GOODS[it["id"]]["name"], "on": false})
 	for i in h.bag.size():
@@ -406,6 +406,8 @@ func update(g, dt: float) -> bool:
 		var was_paused := is_game_paused()
 		if open == "inv":
 			_close_inventory(g, lmb)
+		elif open == "craft" and Bench.Own.esc(g):
+			return true
 		elif open in ["map", "craft", "box", "tree"]:
 			open = ""
 			Coffer.shut(g)
@@ -516,6 +518,8 @@ func _box(g, dt: float, click: bool, freed: bool, lmb: bool, rclick: bool, tab: 
 # окно верстака: E, Tab и Esc закрывают, материал остаётся целым
 func _craft(g, dt: float, click: bool, freed: bool, lmb: bool, rclick: bool, tab: bool) -> bool:
 	var shut: bool = tab or g.inp.get("interact", false) and Bench.t > 0.15 or g.mode == "play" and g.hero.dead
+	if Bench.Own.deaf() and not (g.mode == "play" and g.hero.dead):
+		shut = false      # буквы имени окно не закрывают
 	if not shut:
 		var mouse: Vector2 = g.get_viewport().get_mouse_position()
 		shut = not Bench.frame(g, mouse, {"press": click, "release": freed, "hold": lmb, "right": rclick, "rhold": Input.is_mouse_button_pressed(MOUSE_BUTTON_RIGHT), "shift": Input.is_key_pressed(KEY_SHIFT)}, dt) and open == "craft"
@@ -916,10 +920,17 @@ func _draw_inventory(g, c) -> void:
 	var made: String = weapon["name"]
 	var kind := "Оружие"
 	if "@" in String(weapon["spr"]):      # деревянное и каменное: слово сверху, вещь снизу
-		kind = made.get_slice(" ", 0)
-		made = made.get_slice(" ", 1).capitalize()
+		var cut := made.rfind(" ")
+		if g.Svoe.Card.called(g.Svoe.card(weapon.get("ref"))) != "":      # имя от игрока: сверху вид, снизу имя целиком
+			kind = g.Svoe.TYPES[g.Tiers.base(weapon["wid"])]
+		else:
+			kind = made.get_slice(" ", 0)
+			made = made.substr(cut + 1).capitalize()
 	_inv_label(c, Vector2(356,481),kind,11,MUTED)
-	_inv_label(c, Vector2(356,507),made,17,IVORY,62.0)
+	var fit := 17
+	while fit > 10 and ThemeDB.fallback_font.get_string_size(made, HORIZONTAL_ALIGNMENT_LEFT, -1, fit).x > 64.0:
+		fit -= 1
+	_inv_label(c, Vector2(356,507),made,fit if fit > 10 else 11,IVORY,66.0)
 	_inv_label(c, Vector2(213,554),g.hero_name,20,SAND,262,HORIZONTAL_ALIGNMENT_CENTER)
 	Runes.dots(self, g, c)
 	if runes_on:

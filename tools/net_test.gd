@@ -287,6 +287,16 @@ func _fallen() -> Array:
 	return g.props.filter(func(p): return p["kind"] == "drop" and p.has("bag_item"))
 
 
+# рисунок и имя для проверки: вид из частей, перекрашенный дальше ладони
+func _card(k: String, title: String, tint: Color) -> String:
+	var D = g.pause.Bench.Own.Draw
+	var im: Image = g.Svoe._bare(k, "iron~000000")
+	D.open(k, im, im)
+	D.im.fill_rect(Rect2i(30 if k == "mace" else 50, 8, 20, 12), tint)
+	D.on = false
+	return g.Svoe.Card.keep(k, title, D.im)
+
+
 func _named(n: String) -> Array:
 	return g.town.props_all.filter(func(p): return p["name"] == n)
 
@@ -301,10 +311,11 @@ func _things_host() -> void:
 	for d in dials:
 		d["sign"] = posmod(int(d["want"]) - (1 if d == dials[0] else 0), 4)
 	g.Places._turn(g, dials[0])
-	g.hero.weapon = {"id": "mace", "dur": 7, "max": 10, "src": ""}
+	g.hero.weapon = {"id": "mace", "dur": 7, "max": 10, "src": g.Svoe.src(1, "231205", _card("mace", "Гром", Color("3458b8")))}
 	g.hero.holster = false
 	g.hero.blade_on = ""
 	_ok("dropped", g._drop_active_weapon())
+	g.hero.weapon = {"id": "copper_spear", "dur": 9, "max": 10, "src": g.Svoe.src(0, "310275", _card("spear", "O‘q", Color("7fb23a")))}      # своя сборка в руке: друг видит её такой же (svoe.gd)
 	g.houses.robbed[g.houses.doors[5]["id"]] = g.day_n
 	# вещи в чужом конце города смотрим сразу все: в игре их видит тот, кто рядом
 	g.net.world._scan(g, g.town.props_all)
@@ -336,9 +347,20 @@ func _things_guest() -> void:
 	g.net.world.mourn(g, "")
 	_ok("house", await _until(func(): return g.houses.robbed.get(g.houses.doors[5]["id"]) == 4, 3.0), g.houses.robbed)
 	_ok("mace_seen", await _until(func(): return not _fallen().is_empty(), 5.0))
+	_ok("own_seen", await _until(func(): return g.net.ghost != null and g.net.ghost.weapon != null and g.Svoe.of(g.net.ghost.weapon) == "310275", 5.0), g.net.ghost.weapon if g.net.ghost != null else null)
+	var hand := [""]
+	g.net.as_ghost(g, func(): hand[0] = g._arm_mat())
+	_ok("own_drawn", hand[0].begins_with("copper~310275"), hand)
+	# рисунок и имя приезжают следом: в позе только отпечаток (net_card.gd)
+	var full := func() -> bool:
+		g.net.as_ghost(g, func(): hand[0] = g._arm_mat())
+		return hand[0].count("~") == 2
+	_ok("card_came", await _until(full, 6.0) and g.Svoe.Card.book[hand[0].get_slice("~", 2)]["n"] == "O‘q" and g.Svoe.art("spear", hand[0]).get_pixel(60, 13).is_equal_approx(Color("7fb23a")), hand)
+	_ok("card_evil", not g.net.cards.on_card(g, g.net.Letter.new(PackedByteArray([1, 3, 65, 66, 67]))) and not g.net.cards.on_card(g, g.net.Letter.new(PackedByteArray([7]))))
 	if not _fallen().is_empty():
+		_ok("own_fallen", await _until(func(): return g.Tiers.spr(g, "mace", _fallen()[0]["bag_item"]).begins_with("mace@iron~231205~") and g.Svoe.name_of(g, "mace", _fallen()[0]["bag_item"]) == "Гром" and _fallen()[0]["label"] == "Гром", 6.0), _fallen()[0])
 		g._take_prop(_fallen()[0])
-		_ok("mace_mine", g.hero.inv.any(func(it): return it["id"] == "mace" and it["dur"] == 7) , g.hero.inv)
+		_ok("mace_mine", g.hero.inv.any(func(it): return it["id"] == "mace" and it["dur"] == 7 and g.Svoe.of(it) == "231205") , g.hero.inv)
 	await _wait(3.5)
 
 

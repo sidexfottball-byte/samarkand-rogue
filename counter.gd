@@ -397,7 +397,7 @@ static func draw(B, bag, g, c: CanvasItem) -> void:
 		if not full:
 			continue
 		var q: Dictionary = list[n]
-		picture(B, g, c, q["id"], r.get_center())
+		picture(B, g, c, q["id"], r.get_center(), 1.0, q["e"].get("ref") if q.has("e") else null)
 		if hot:
 			word = String(g.GOODS[q["id"]]["name"]) + (" ×%d" % q["n"] if q["n"] > 1 else "")
 		if q.has("e"):
@@ -444,11 +444,11 @@ static func draw(B, bag, g, c: CanvasItem) -> void:
 		B._count(bag, c, grab["n"], Rect2(mouse - Vector2(28, 26), CELL))
 
 
-static func picture(B, g, c: CanvasItem, id: String, mid: Vector2, z := 1.0) -> void:
+static func picture(B, g, c: CanvasItem, id: String, mid: Vector2, z := 1.0, it = null) -> void:
 	var d: Dictionary = g.GOODS[id]
 	if d["kind"] == "weapon":
 		var long := 62.0 * minf(z, 1.6)
-		g.pause._inv_item_weapon(c, {"spr": g.Tiers.spr(g, d["wid"])}, mid + Vector2(-16, 15) * minf(z, 1.6), -PI / 4.0, long)
+		g.pause._inv_item_weapon(c, {"spr": g.Tiers.spr(g, d["wid"], it)}, mid + Vector2(-16, 15) * minf(z, 1.6), -PI / 4.0, long)
 	else:
 		Wares.draw(g, c, id, mid, z)
 
@@ -498,7 +498,7 @@ static func _board(B, g, c: CanvasItem, f: Font, i: int, mouse: Vector2) -> void
 		return
 	var x := Shop.first(lot, id)
 	var many := Shop.total(lot, id)
-	picture(B, g, c, id, well.get_center(), z)
+	picture(B, g, c, id, well.get_center(), z, {"id": g.GOODS[id]["wid"], "src": x["w"].get("src", "")} if x.has("w") and g.GOODS[id].has("wid") else null)
 	if many > 1:      # сколько его тут всего
 		var s := "×%d" % many
 		var size := int(20 * z)

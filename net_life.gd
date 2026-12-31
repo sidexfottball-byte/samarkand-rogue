@@ -5,6 +5,7 @@ extends RefCounted
 # Копьё едет в каждой позе вора: оно у друга либо летит, либо торчит, либо снова в руке, раздвоиться и пропасть ему негде.
 const Javelin := preload("res://javelin.gd")
 const Scandal := preload("res://scandal.gd")
+const Svoe := preload("res://svoe.gd")
 const RATE := 0.05
 const STALE := 0.6            # писем нет дольше: люди вернулись к своим делам
 const MAX := 7
@@ -52,7 +53,10 @@ func write(_g, s: StreamPeerBuffer) -> void:
 	if o.is_empty():
 		s.put_u8(0)
 		return
-	s.put_u8(1 | (2 if o["swing"] else 0) | (4 if o["id"] == "my_spear" else 0) | STUCK.find(o["stuck"]) << 3 | MAT.find(o.get("mat", "")) << 5)
+	s.put_u8(1 | (2 if o["swing"] else 0) | (4 if o["id"] == "my_spear" else 0) | STUCK.find(o["stuck"]) << 3 | maxi(0, MAT.find(String(o.get("mat", "")).get_slice("~", 0))) << 5)
+	var look: PackedByteArray = String(o.get("mat", "")).substr(String(o.get("mat", "")).get_slice("~", 0).length() + 1).to_ascii_buffer()      # своя сборка и рисунок: "120304~0a1b2c3d4e" (svoe.gd)
+	s.put_u8(look.size())
+	s.put_data(look)
 	s.put_float(o["pos"].x)
 	s.put_float(o["pos"].y)
 	s.put_half((o["dir"] as Vector2).angle())
@@ -65,9 +69,13 @@ func read(l) -> Dictionary:
 	var b: int = l.u8()
 	if b & 1 == 0:
 		return {"on": false} if b == 0 and l.ok else {}
-	var q := {"on": true, "swing": b & 2 != 0, "id": "my_spear" if b & 4 else "spear", "stuck": STUCK[b >> 3 & 3], "mat": MAT[mini(b >> 5 & 3, 2)],
+	var q := {"on": true, "swing": b & 2 != 0, "id": "my_spear" if b & 4 else "spear", "stuck": STUCK[b >> 3 & 3], "mat": MAT[b >> 5 & 3], "look": l.text(17),
 		"pos": Vector2(l.num(-60000.0, 60000.0), l.num(-60000.0, 60000.0)), "dir": Vector2.from_angle(l.half(-3.2, 3.2)), "t": l.half(0.0, 9.1), "lift": float(l.u8())}
-	return q if l.ok and b < 96 else {}
+	var key: String = String(q["look"]).get_slice("~", 1) if "~" in q["look"] else ""
+	q["look"] = Svoe.clean(String(q["look"]).get_slice("~", 0))
+	if q["look"] != "":
+		q["mat"] = (q["mat"] if q["mat"] != "" else "iron") + "~" + q["look"] + ("~" + key if Svoe.Card.is_key(key) and Svoe.Card.painted(key, "spear") else "")
+	return q if l.ok and b < 128 else {}
 
 
 func put(g, h, q: Dictionary) -> void:

@@ -518,7 +518,7 @@ func losses() -> Array:
 		if int(had.get(it["id"], 0)) > 0:
 			had[it["id"]] -= 1
 		elif g.WEAPONS.has(it["id"]):
-			arms.append(String(g.WEAPONS[it["id"]]["name"]).to_lower())
+			arms.append(g.Svoe.low(g, it["id"], it))
 		else:
 			things += 1
 	for b in h.found:

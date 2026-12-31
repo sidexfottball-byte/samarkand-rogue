@@ -17,24 +17,37 @@ const ORDER := ["wood", "stone", "copper", ""]   # от слабого к сил
 
 static var arms := {}        # своё оружие -> ступень работы
 static var suits := {}       # броня -> ступень работы
+static var looks := {}       # вид оружия -> какую сборку выбирал в прошлый раз (svoe_page.gd)
+static var last := {}        # вид оружия -> последняя карточка: рисунок и имя (svoe_card.gd)
 static var marks := {}       # начатая заготовка -> [сумма точности, ударов]
 
 
 static func data() -> Dictionary:
-	return {"arms": arms, "suits": suits, "marks": marks}
+	return {"arms": arms, "suits": suits, "marks": marks, "looks": looks, "last": last, "cards": load("res://svoe_card.gd").book}
 
 
-static func restore(d, g) -> void:
+static func restore(d, g, all := {}) -> void:
 	arms = {}
 	suits = {}
 	marks = {}
+	looks = {}
+	last = {}
 	if not d is Dictionary:
 		return
+	g.Svoe.Card.restore(d.get("cards"), all)
+	if d.get("last") is Dictionary:
+		for id in d["last"]:
+			if g.Svoe.BLADES.has(str(id)) and g.Svoe.Card.book.has(str(d["last"][id])):
+				last[str(id)] = str(d["last"][id])
 	for q in [["arms", arms, g.WEAPONS], ["suits", suits, g.CLOTHES]]:
 		if d.get(q[0]) is Dictionary:
 			for id in d[q[0]]:
 				if q[2].has(str(id)) and (d[q[0]][id] is float or d[q[0]][id] is int):
 					q[1][str(id)] = clampi(int(d[q[0]][id]), 1, TOP)
+	if d.get("looks") is Dictionary:
+		for id in d["looks"]:
+			if g.Svoe.BLADES.has(str(id)) and g.Svoe.clean(str(d["looks"][id])) != "":
+				looks[str(id)] = g.Svoe.clean(str(d["looks"][id]))
 	if d.get("marks") is Dictionary:
 		for id in d["marks"]:
 			var m = d["marks"][id]
@@ -73,7 +86,7 @@ static func roll(id: String) -> int:
 
 static func of(it) -> int:
 	var src := String(it.get("src", "")) if it is Dictionary else ""
-	return clampi(int(src.substr(6)), 0, TOP) if src.begins_with("craft:") else 0
+	return clampi(int(src.substr(6, 1)), 0, TOP) if src.begins_with("craft:") else 0
 
 
 # тот же вид из следующего материала: дальше него прибавка не идёт
@@ -88,13 +101,15 @@ static func _next(g, w: String) -> String:
 	return ""
 
 
-static func atk(g, w: String, n: int) -> int:
-	if n <= 0:
+# code — вид своей сборки (svoe.gd): её части тоже меняют удар
+static func atk(g, w: String, n: int, code := "") -> int:
+	if n <= 0 and code == "":
 		return 0
 	var plain := int(g.Mettle.ATK.get(w, 10))
-	var add := ceili(plain * ATK * n)
+	var own: int = g.Svoe.atk(g, w, code) if code != "" else 0
+	var add := ceili(plain * ATK * n) + own
 	var up := _next(g, w)
-	return add if up == "" else clampi(add, 0, maxi(0, int(g.Mettle.ATK[up]) - plain))
+	return add if up == "" else mini(add, maxi(int(own > 0), int(g.Mettle.ATK[up]) - plain))
 
 
 # прочность вещи из сумки: ломается насовсем
@@ -131,7 +146,7 @@ static func plate(id: String, every: float) -> float:
 
 # ---------- слова ----------
 
-static func words(g, id: String, n: int, suit: bool) -> String:
+static func words(g, id: String, n: int, suit: bool, code := "") -> String:
 	if n <= 0:
 		return NAMES[0]
 	if suit:
@@ -139,6 +154,6 @@ static func words(g, id: String, n: int, suit: bool) -> String:
 		return "%s: прочность +%d, %s" % [NAMES[n], more(g.Suits.LIFE[id], n) - g.Suits.LIFE[id], "держит удар на %d%% чаще" % roundi((1.0 / (1.0 - PLATE * n) - 1.0) * 100.0) if every > 0.0 else "раз в %d с держит удар" % int(BARE[n])]
 	var kit: bool = g.KITS.has(id)
 	var w: String = g.KITS[id]["wid"] if kit else id
-	var add := atk(g, w, n)
+	var add := atk(g, w, n, code) - atk(g, w, 0, code)
 	var life: int = more(g.Mettle.plain(w), n) - g.Mettle.plain(w) if kit else tough(g, w, n) - g.FoeArms.dur(g, w)
-	return "%s: %sпрочность +%d" % [NAMES[n], "удар +%d, " % add if add > 0 else "", life]
+	return "%s: %sпрочность +%d" % [NAMES[n], "удар +%d, " % add if add > 0 else "", life] if add > 0 or life > 0 else NAMES[n]

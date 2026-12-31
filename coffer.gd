@@ -677,7 +677,7 @@ static func _everything(g) -> void:
 
 static func icon(g, c: CanvasItem, p: Dictionary, mid: Vector2) -> void:
 	if p["k"] == "weapon":
-		g.pause._inv_item_weapon(c, {"spr": g.Tiers.spr(g, p["id"])}, mid + Vector2(-16, 15), -PI / 4.0, 62.0)
+		g.pause._inv_item_weapon(c, {"spr": g.Tiers.spr(g, p["id"], p["list"][0] if p.get("list", []) else null)}, mid + Vector2(-16, 15), -PI / 4.0, 62.0)
 	elif p["k"] == "pouch":
 		g.Pouch.icon(g, c, p["id"], mid)
 	else:
@@ -687,7 +687,7 @@ static func icon(g, c: CanvasItem, p: Dictionary, mid: Vector2) -> void:
 static func name_of(g, p: Dictionary) -> String:
 	if p["k"] == "pouch":
 		return g.Pouch.title(g, p["id"]) 
-	return g.WEAPONS[p["id"]]["name"] if p["k"] == "weapon" else g.GOODS[p["id"]]["name"]
+	return g.Svoe.name_of(g, p["id"], p["list"][0] if p.get("list", []) else null) if p["k"] == "weapon" else g.GOODS[p["id"]]["name"]
 
 
 static func draw(bag, g, c: CanvasItem) -> void:

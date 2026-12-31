@@ -47,6 +47,23 @@ func _step(line: String) -> void:
 			aim = _v(w[1])
 			fixed = Vector2.INF
 		"mouse": fixed = _v(w[1])       # мышь в точке экрана, а не от вора
+		"text":       # text слова — набирает на клавиатуре
+			for ch in line.substr(5):
+				var e := InputEventKey.new()
+				e.unicode = ch.unicode_at(0)
+				e.pressed = true
+				Input.parse_input_event(e)
+				await _run(0.12)
+		"px":         # px x,y сек — мышь едет к точке листа на холсте
+			var D = g.pause.Bench.Own.Draw
+			var to: Vector2 = D.sheet().position + (_v(w[1]) + Vector2(0.5, 0.5)) * D.zoom()
+			await _step("glide %f,%f %s" % [to.x, to.y, w[2]])
+		"glide":      # glide x,y сек — мышь едет в точку экрана
+			var a := fixed if fixed != Vector2.INF else _v(w[1])
+			var many := roundi(float(w[2]) * 60.0)
+			for k in many:
+				fixed = a.lerp(_v(w[1]), smoothstep(0.0, 1.0, float(k + 1) / many))
+				await _tick(not quiet)
 		"light": g.menu.Opt.put("quality", w[1]); g.menu.Opt.apply(g)      # light full|mid|light
 		"plate": g.title_t = 0.0        # убрать вывеску места
 		"at":
@@ -222,6 +239,22 @@ func _step(line: String) -> void:
 			g.Bosses.beaten = {}
 			g.hero.inv = []
 			g.hero.weapon = null
+		"arm":       # arm вид [сборка] — в руке своё оружие: arm copper_sabre 221218
+			var top: int = g.FoeArms.dur(g, w[1])
+			g.Bosses.beaten["bazaar"] = "force"      # сценка квартала не включится посреди съёмки
+			g.hero.weapon = {"id": w[1], "dur": top, "max": top, "src": "craft:0" + ("~" + w[2] if w.size() > 2 else "")}
+			if w.size() > 3:      # arm вид сборка файл — с рисунком из файла (card)
+				var c: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(w[3]))
+				g.hero.weapon["src"] += "~" + g.Svoe.Card.key_of(c)
+				print("CARD ", g.Svoe.Card.add(c, g.Svoe.Card.key_of(c)))
+		"card":      # card файл вид — рисунок и имя со страницы в файл
+			FileAccess.open(w[1], FileAccess.WRITE).store_string(JSON.stringify(g.Svoe.Card.book[g.Mettle.Made.last[w[2]]]))
+		"last":      # last файл вид сборка — рисунок и сборка, что выбирали в прошлый раз
+			var c: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(w[1]))
+			g.Svoe.Card.add(c, g.Svoe.Card.key_of(c))
+			g.Mettle.Made.last[w[2]] = g.Svoe.Card.key_of(c)
+			g.Mettle.Made.looks[w[2]] = w[3]
+			g.hero.holster = false
 		"mat":       # mat ore=12 wood=9 — материал дома
 			for q in w.slice(1): g.Pouch._store(g, q.get_slice("=", 0), int(q.get_slice("=", 1)))
 		"room": for id in w.slice(1): g.bank = 9000; g.Yard.Burrow.Rooms.open(g, id)      # открыть комнаты логова
@@ -611,5 +644,6 @@ func _tick(keep: bool) -> void:
 	if n % every == 0:
 		await RenderingServer.frame_post_draw
 		root.get_texture().get_image().save_png(shot.replace(".png", "_%04d.png" % kept))
+		print("MOUSE %d %d %d %d" % [kept, roundi(_mouse().x), roundi(_mouse().y), int(g.pause.open != "")])      # стрелку мыши дорисуют при монтаже
 		kept += 1
 	n += 1

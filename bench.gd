@@ -9,6 +9,7 @@ const Art := preload("res://bench_art.gd")
 const Estate := preload("res://estate.gd")
 const Pix := preload("res://pix.gd")
 const Smelt := preload("res://smelt.gd")        # горн: руда и уголь
+const Own := preload("res://svoe_page.gd")      # своё оружие из частей
 const Joiner := preload("res://joiner.gd")      # верстак: что мастерят руками
 # чертежи: i железо, w дерево, s камень, * сама вещь. Лежать могут в любом месте сетки и в обе стороны
 const PLANS := {
@@ -82,6 +83,7 @@ static func open(g, what: String, spot: Vector2) -> bool:
 
 
 static func close_up() -> void:
+	Own.shut()
 	clear()
 	_drop()
 	dragging = false
@@ -176,10 +178,10 @@ static func junk(g) -> Array:
 	var out := []
 	var h = g.hero
 	if h.weapon != null and not g.runes.mine(g, h.weapon["id"]):
-		out.append({"key": "j:-2", "i": -2, "id": h.weapon["id"], "name": g.WEAPONS[h.weapon["id"]]["name"]})
+		out.append({"key": "j:-2", "i": -2, "id": h.weapon["id"], "it": h.weapon, "name": g.Svoe.name_of(g, h.weapon["id"], h.weapon)})
 	for i in h.inv.size():
 		if h.inv[i].get("k", "") == "weapon" and not g.runes.mine(g, h.inv[i]["id"]):
-			out.append({"key": "j:%d" % i, "i": i, "id": h.inv[i]["id"], "name": g.WEAPONS[h.inv[i]["id"]]["name"]})
+			out.append({"key": "j:%d" % i, "i": i, "id": h.inv[i]["id"], "it": h.inv[i], "name": g.Svoe.name_of(g, h.inv[i]["id"], h.inv[i])})
 	return out
 
 
@@ -583,6 +585,14 @@ static func share() -> int:
 static func frame(g, mouse: Vector2, ev: Dictionary, dt := 0.0) -> bool:
 	t += dt
 	note_t = maxf(0.0, note_t - dt)
+	if Own.on:
+		return Own.frame(g, mouse, ev)
+	if kind == "anvil" and ev.get("press", false) and Own.DOOR.has_point(mouse) and not Own.recipe(g).is_empty():
+		Own.open(g)
+		return true
+	if kind == "anvil" and ev.get("press", false) and Own.DOOR2.has_point(mouse) and not Own.candidates(g).is_empty():
+		Own.again(g, 0)
+		return true
 	var cell := cell_at(mouse)
 	var list := recipes(g)
 	if wheel != 0:
@@ -673,20 +683,32 @@ static func icon(g, c: CanvasItem, id: String, mid: Vector2, s := 2, tint := Col
 		Pix.spr_center(c, "c_" + id.substr(2), mid, s + 1)
 	elif ":" in id:
 		var w: String = id.substr(2)
+		var it = null
 		if id.begins_with("j:"):
 			for q in junk(g):
 				if q["key"] == id:
 					w = q["id"]
-		_blade(g, c, w, mid, 22.0 * s)
+					it = q["it"]
+		elif id.begins_with("k:"):
+			it = _own_look(g, w)
+		_blade(g, c, w, mid, 22.0 * s, it)
 	else:
 		Art.icon(c, id, mid, s, tint)
 
 
-static func _blade(g, c: CanvasItem, id: String, mid: Vector2, room: float) -> void:
+# закаляют ту вещь, что при воре: если собрал её сам, на картинке она же
+static func _own_look(g, id: String):
+	for it in Own.candidates(g):
+		if it["id"] == id:
+			return it
+	return null
+
+
+static func _blade(g, c: CanvasItem, id: String, mid: Vector2, room: float, it = null) -> void:
 	var wid: String = g.KITS[id]["wid"] if g.KITS.has(id) else id
 	if not g.WEAPONS.has(wid):
 		return
-	var tex: Texture2D = Pix.tex(g.Tiers.spr(g, wid))
+	var tex: Texture2D = Pix.tex(g.Tiers.spr(g, wid, it))
 	var k := minf(5.0, room * 1.3 / maxf(1.0, Pix.size_of(tex).x)) * 0.5
 	c.draw_set_transform(mid, -PI / 4.0, Vector2(k, k))
 	c.draw_texture(tex, -tex.get_size() / 2.0)
@@ -707,7 +729,7 @@ static func _result(g, c: CanvasItem, r: Dictionary, mid: Vector2, big: bool) ->
 		elif String(r["raw"]["id"]).begins_with("picks"):
 			g.Picks.icon(c, mid, 6.0 if big else 2.5, g.Picks.level(g) + int(r["raw"]["id"] == "picks_up"))
 		else:
-			_blade(g, c, r["raw"]["id"], mid, 70.0 if big else 32.0)
+			_blade(g, c, r["raw"]["id"], mid, 70.0 if big else 32.0, _own_look(g, r["raw"]["id"]) if r["raw"].has("temper") else null)
 	elif r.has("block"):
 		var t: Texture2D = B.tex("door:shut" if r["block"] == "door" else r["block"])
 		var room := 84.0 if big else 34.0
@@ -732,9 +754,13 @@ static func draw(bag, g, c) -> void:
 	bag._inv_bevel(c, BOX.grow(6), 16, Color(0.01, 0.02, 0.02, 0.62), Color(0, 0, 0, 0))
 	bag._inv_bevel(c, BOX, 15, bag.PANEL, bag.COPPER)
 	bag._inv_bevel(c, BOX.grow(-6), 12, Color.TRANSPARENT, Color("253e43"))
-	c.draw_string(bag.TitleArt.MOSAIC, Vector2(116, 108), TITLES[kind], HORIZONTAL_ALIGNMENT_LEFT, -1, 38, bag.IVORY)
-	c.draw_string(bag.TitleArt.TILE_INLAY, Vector2(116, 108), TITLES[kind], HORIZONTAL_ALIGNMENT_LEFT, -1, 38, Color("41948c"))
+	var head: String = ("РИСУНОК" if Own.Draw.on else "СВОЁ ОРУЖИЕ") if Own.on else TITLES[kind]
+	c.draw_string(bag.TitleArt.MOSAIC, Vector2(116, 108), head, HORIZONTAL_ALIGNMENT_LEFT, -1, 38, bag.IVORY)
+	c.draw_string(bag.TitleArt.TILE_INLAY, Vector2(116, 108), head, HORIZONTAL_ALIGNMENT_LEFT, -1, 38, Color("41948c"))
 	bag._inv_label(c, Vector2(1040, 92), "Esc  закрыть", 15, bag.MUTED, 126.0, HORIZONTAL_ALIGNMENT_RIGHT)
+	if Own.on:
+		Own.draw(bag, g, c, mouse)
+		return
 	_draw_book(bag, g, c, list, mouse)
 	var want := {}
 	for r in list:
@@ -762,6 +788,10 @@ static func draw(bag, g, c) -> void:
 	var ready := made(g)
 	_draw_out(bag, g, c, ready, mouse)
 	_draw_page(bag, g, c, want)
+	if kind == "anvil" and not Own.recipe(g).is_empty():
+		Own.door(bag, g, c, mouse)
+	if kind == "anvil" and not Own.candidates(g).is_empty():
+		Own.door2(bag, c, mouse)
 	# запасы
 	var goods := stock(g)
 	bag._inv_label(c, STOCK + Vector2(2, -14), "Запасы", 18, bag.IVORY)
