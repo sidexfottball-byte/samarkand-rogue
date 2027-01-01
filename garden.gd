@@ -1,6 +1,6 @@
 extends RefCounted
 # Огород под рукой: кетмень рыхлит, семена сыплются из горсти, кумган поит сразу весь ряд вокруг, урожай летит в корзину.
-# С каждой собранной грядки остаётся горсть своих семян: посадить её снова можно даром. Рост и гниль живут в game.gd (_garden_sync).
+# С каждой собранной грядки остаётся горсть своих семян: посадить её снова можно даром. Рост живёт в game.gd (_garden_sync), инструменты и сезоны в farm.gd.
 const Pix := preload("res://pix.gd")
 const F := preload("res://fine.gd")
 const Tool := preload("res://orchard_art.gd")
@@ -55,7 +55,7 @@ static func next(id: String) -> String:
 
 
 static func info(g, id: String) -> String:
-	var s := "созреет через %s · %s" % [g._days(int(g.CROPS[id]["days"])), String(g.Supply.WHY[id]).get_slice(".", 0).to_lower()]
+	var s := "созреет за %s · растёт %s" % [g._days(int(g.CROPS[id]["days"])), load("res://farm.gd").when(id)]
 	return s + (" · своих семян %d" % own(id) if own(id) > 0 else "")
 
 
@@ -75,33 +75,13 @@ static func fruit(g, o: Dictionary) -> String:
 	return {"vine": "uzum", "field": "bugdoy", "tree": "", "hole": ""}.get(o["kind"], o.get("crop", ""))
 
 
-# полил одну, вода достаётся и соседним: всё, что растёт на шаг вокруг
-static func around(g, lot: Dictionary, at: Vector2) -> int:
-	var c: Vector2i = Vector2i((at / 48.0).floor()) - g.Yard.org(g)
-	var n := 0
-	wet = []
-	for k in lot.get("beds", {}):
-		var q := Vector2i(int(k.get_slice(",", 0)), int(k.get_slice(",", 1)))
-		if maxi(absi(q.x - c.x), absi(q.y - c.y)) > 1:
-			continue
-		wet.append(g.Yard.foot(g, g.Yard.cell(k)) + Vector2(0, -20))
-		var b: Dictionary = lot["beds"][k]
-		if b["crop"] != "" and not b["rot"] and int(b["watered"]) < g.day_n and g._bed_state(b) == "grow":
-			b["watered"] = g.day_n
-			n += 1
-	return n
-
-
 # после удачного действия: вор это делает на глазах. На итог не влияет, шаг прерывает
 static func show(g, lot: Dictionary, how: String, at: Vector2, crop: String) -> void:
 	var h = g.hero
 	if how == "" or h.ride != null or h.dead or g.mode == "lair":
 		return
-	if how == "water" and not lot.is_empty():
-		var n := around(g, lot, at)
-		if n > 0:
-			g._float("и ещё %d рядом" % n, at + Vector2(-44, -92), Color("9fdcf0"))
-			g._save()
+	if how == "water":
+		wet = [at + Vector2(0, -6)]
 	var side := -1.0 if h.pos.x <= at.x else 1.0
 	var to := Vector2(at.x + side * 20.0, h.pos.y)      # чуть сбоку: грядка перед ним, а соседняя не ближе
 	if absf(h.pos.x - at.x) < 20.0 and not g._blocked(to, 11.0):
@@ -281,6 +261,11 @@ static func _t(key: String, make: Callable) -> Texture2D:
 
 # бахча: плеть с листьями и крупными плодами во всю грядку. stage 0 … 3
 static func patch(c: CanvasItem, crop: String, stage: int, at: Vector2, sway: float) -> void:
+	if load("res://props.gd").has("fm_" + crop):
+		var t: Texture2D = Pix.tex("fm_" + crop, stage)
+		var s: Vector2 = t.get_size() * 1.5
+		c.draw_texture_rect(t, Rect2((at + Vector2(-s.x * 0.5 + sway, -s.y - 3.0)).round(), s), false)
+		return
 	c.draw_texture_rect(_t("p%s%d" % [crop, stage], func(): return F.rim(_patch(crop, stage))), Rect2(at + Vector2(-24 + sway, -51), Vector2(48, 51)), false)
 
 

@@ -213,13 +213,13 @@ static func bed_info(g, b: Dictionary, st: String) -> String:
 	if st == "empty":
 		return g.Garden.info(g, g.seed_pick)
 	if st == "rot":
-		return "сгнило: два дня без воды"
+		return "завяло: не тот сезон"
 	var name: String = String(g.CROPS[b["crop"]]["name"])
 	if st == "ripe":
 		return "%s %s" % [name, "созрел" if b["crop"] in g.Garden.HE else "созрела"]
 	var left: int = int(g.CROPS[b["crop"]]["days"]) - int(b["grow"])
 	if int(b["watered"]) < g.day_n:
-		return "%s сохнет, ещё %s%s" % [name, g._days(left), " · завтра сгниёт" if int(b["dry"]) > 0 else ""]
+		return "%s сохнет и не растёт, ещё %s" % [name, g._days(left)]
 	return "%s, ещё %s" % [name, g._days(left)]
 
 

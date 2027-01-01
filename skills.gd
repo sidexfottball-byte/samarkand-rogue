@@ -1,5 +1,5 @@
 extends RefCounted
-# Древо навыков и опыт. За дела идёт опыт, новый уровень даёт очко таланта (talents.gd), таланты тратятся у стола мастера.
+# Древо навыков и опыт. За дела идёт опыт, новый уровень даёт очко таланта (talents.gd), таланты тратятся в окне навыков (Tab).
 # Три ветки: вор, боец, ловкач. Верхний навык закрыт, пока не взят тот, из которого он растёт.
 # Взятые ступени лежат в g.up, как и раньше: старые сохранения ничего не теряют.
 const Talents := preload("res://talents.gd")
@@ -203,6 +203,7 @@ static func learn(g, id: String) -> bool:
 		return g.net.den._learn(g, LIST.map(func(u): return u["id"]).find(id), g._up_cost(id))
 	if not g._buy(id):
 		return false
+	g.Guides.did(g, "skill")
 	if g.mode == "play" and g._up("hp") > hearts:      # новое сердце сразу при воре
 		g.hero.max_hp += 1
 		g.hero.hp += 1

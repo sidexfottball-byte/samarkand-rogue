@@ -501,7 +501,7 @@ func airborne(g,c,o: Vector2):
 			tuts_in = g.props
 			tuts = g.props.filter(func(q): return q.name=="tut")
 		for pr in tuts:
-			if g._in_view(pr.pos,120): Motes.shed(c,pr.pos,false,g.lvl.season,elapsed,wind)
+			if g._in_view(pr.pos,120): Motes.shed(c,pr.pos,false,g.Orchard.seen(g),elapsed,wind)
 	for b in birds:
 		var f: float = b.fly
 		if f>5:

@@ -5,6 +5,8 @@ extends RefCounted
 const B := preload("res://blocks.gd")
 const Art := preload("res://burrow_art.gd")
 const Furnish := preload("res://furnish.gd")
+const Turns := preload("res://turns.gd")
+const Tableware := preload("res://tableware.gd")
 const Rooms := preload("res://rooms.gd")
 const Grow := preload("res://grow.gd")        # раздвинуть и улучшить комнату
 const Gears := preload("res://gears.gd")      # механизмы
@@ -18,12 +20,12 @@ const REACH := 66.0
 const BEAT := 0.3                             # пауза между ударами
 const NONE := Vector2i(999, 999)
 const TABS := Furnish.TABS
-const WORK := ["horn", "anvil", "kazan", "tandir", "larder", "trough", "trophy", "rack", "armor", "mirror", "master", "stone", "jug", "gifts"]      # переезжает со двора
+const WORK := ["horn", "anvil", "kazan", "tandir", "larder", "trough", "trophy", "rack", "armor", "mirror", "master", "jug", "gifts"]      # переезжает со двора
 
 static var lot := blank()
 # самое нужное стоит с первого дня: в зале оружие и броня, слева кухня, справа мастерская
 const START := [["rack", Vector2i(0, 0)], ["armor", Vector2i(2, 0)], ["kazan", Vector2i(-7, 0)], ["tandir", Vector2i(-5, 0)], ["larder", Vector2i(-3, 0)], ["jug", Vector2i(-8, 2)],
-	["horn", Vector2i(13, 0)], ["anvil", Vector2i(15, 0)], ["master", Vector2i(18, 0)], ["workbench", Vector2i(15, 3)], ["stone", Vector2i(19, 3)]]
+	["horn", Vector2i(13, 0)], ["anvil", Vector2i(15, 0)], ["master", Vector2i(18, 0)], ["workbench", Vector2i(15, 3)]]
 const HALLS := {"tiles": [Rect2i(-8, 0, 7, 6), Rect2i(-1, 3, 1, 1)], "planks": [Rect2i(12, 0, 8, 6), Rect2i(11, 3, 1, 1)]}      # комнаты с проходами в зал и их пол
 const LIGHTS := [Vector2i(-2, 5), Vector2i(12, 5), Vector2i(19, 5)]
 # где это стояло, пока комната была одна: нетронутое переезжает само
@@ -73,7 +75,7 @@ static func g_won() -> Array:
 
 static func data() -> Dictionary:
 	load("res://annex.gd").flush()
-	return {"dug": lot["dug"].keys(), "blocks": lot["blocks"], "floors": lot["floors"], "boxes": lot.get("boxes", {}), "spots": lot.get("spots", {}), "off": lot.get("off", {}).keys(), "rooms": lot.get("rooms", []), "ready": ready, "halls": halls, "bench": bench, "nest": Nest.done, "won": g_won(), "mach": Gears.data()}.merged(Grow.data())
+	return {"dug": lot["dug"].keys(), "blocks": lot["blocks"], "floors": lot["floors"], "boxes": lot.get("boxes", {}), "turns": lot.get("turns", {}), "top": lot.get("top", {}), "tea_set": lot.get("tea_set", false), "tea_put": lot.get("tea_put", false), "snug": lot.get("snug", false), "spots": lot.get("spots", {}), "off": lot.get("off", {}).keys(), "rooms": lot.get("rooms", []), "ready": ready, "halls": halls, "bench": bench, "nest": Nest.done, "won": g_won(), "mach": Gears.data()}.merged(Grow.data())
 
 
 # из сохранения или из письма друга: битое отбрасываем
@@ -99,6 +101,11 @@ static func restore(d) -> void:
 			var c := cell(str(k))
 			if b is Array and b.size() == 2 and b[0] is String and B.LIST.has(str(b[0])) and (Furnish.hang_ok(c) if B.LIST[str(b[0])].has("hang") else open(c) and not kept(c)):
 				lot["blocks"][key(c)] = [str(b[0]), int(B.LIST[str(b[0])]["hp"])]
+	lot["turns"] = Turns.clean(d.get("turns"), lot["blocks"])
+	lot["top"] = Tableware.clean(d.get("top"), lot["blocks"])
+	lot["tea_set"] = bool(d.get("tea_set", false))
+	lot["tea_put"] = bool(d.get("tea_put", false))
+	lot["snug"] = bool(d.get("snug", false))
 	if d.get("floors") is Dictionary:
 		for k in d["floors"]:
 			if B.FLOORS.has(str(d["floors"][k])) and open(cell(str(k))):
@@ -153,7 +160,7 @@ static func furnish(g) -> void:
 	ready = true
 	for q in START:
 		# в старом сохранении даром встаёт только новое: разобранное хозяином назад не ставим
-		if first or q[0] in ["tandir", "stone", "jug", "workbench"]:
+		if first or q[0] in ["tandir", "jug", "workbench"]:
 			_place(g, q[0], q[1])
 	rebuild()
 
@@ -170,6 +177,17 @@ static func _place(g, id: String, where: Vector2i) -> bool:
 		if fits(g, [id, c, false]):
 			g.Yard._use_stock(g, id)
 			lot["blocks"][key(c)] = [id, int(B.LIST[id]["hp"])]
+			return true
+	return false
+
+
+# подарок встаёт только на свои места: куда попало (на место стойки) его не суём, не вышло — попробуем в другой раз
+static func _place_at(g, id: String, spots: Array) -> bool:
+	for c: Vector2i in spots:
+		if fits(g, [id, c, false]):
+			g.Yard._use_stock(g, id)
+			lot["blocks"][key(c)] = [id, int(B.LIST[id]["hp"])]
+			rebuild()
 			return true
 	return false
 
@@ -279,9 +297,9 @@ static func rebuild() -> void:
 			solids.append(box(cell(k)) if d.get("wall", false) else Rect2(box(cell(k)).position + Vector2(4, 14), Vector2(40, 32)))
 		if (id in ["horn", "kazan", "tandir", "lamp", "lantern"] or d.has("light")) and not lot.get("off", {}).has(k):
 			lamps.append(Vector4(p.x, p.y - 26.0, 240.0 if id in ["horn", "kazan", "tandir"] else 330.0, 0.8))
-		var wide: Array = Furnish.size_of(id)
+		var wide: Array = Turns.size(Furnish.size_of(id), Turns.of(lot, k))
 		if not wide.is_empty():
-			carpets.append([id, Furnish.spread(cell(k), wide), cell(k)])
+			carpets.append([id, Furnish.spread(cell(k), wide), cell(k), Turns.of(lot, k)])
 	things.append_array(Rooms.things())
 	for r in Rooms.near() if ready else []:      # у заколоченного лаза чуть светлее: его видно издалека
 		var way: Vector2 = Rooms.mouth(r)
@@ -390,6 +408,8 @@ static func unhang(g, k: String) -> void:
 		var id: String = lot["blocks"][k][0]
 		g.Pouch.Hoard.add(g, id)
 		lot["blocks"].erase(k)
+		lot.get("turns", {}).erase(k)
+		lot.get("top", {}).erase(k)
 
 
 static func _spray(p: Vector2, n: int) -> void:
@@ -447,7 +467,7 @@ static func draw_ground(g, c: CanvasItem) -> void:
 	Rooms.draw_ground(g, c)
 	for it in carpets:
 		if Furnish.carry != key(it[2]):
-			Furnish.draw_rug(c, it[0], it[1])
+			Furnish.draw_rug(c, it[0], it[1], Color.WHITE, it[3] == 1)
 	for k in lot["blocks"]:
 		if lot["blocks"][k][0] in Gears.FLAT and Furnish.carry != k and view.has_point(box(cell(k)).position):
 			Gears.Art.ground(g, c, k, foot(cell(k)), lot["blocks"][k][0])

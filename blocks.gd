@@ -13,6 +13,8 @@ static var LIST: Dictionary = BASE.merged(Furnish.LIST).merged(Gears.LIST)
 static var FLOORS: Dictionary = BASE_FLOORS.merged(Furnish.FLOORS)
 const BASE := {
 	"fence": {"name": "Плетень", "cost": {"wood": 1}, "hp": 1, "solid": true, "low": true},
+	"gate": {"name": "Калитка", "cost": {"wood": 2}, "hp": 1, "low": true},
+	"bush": {"name": "Куст с цветами", "cost": {"coins": 5}, "hp": 1, "solid": true, "low": true},
 	"clay_wall": {"name": "Глиняная стена", "cost": {"clay": 2}, "hp": 2, "solid": true, "dark": true, "wall": true},
 	"wood_wall": {"name": "Дощатая стена", "cost": {"wood": 2}, "hp": 2, "solid": true, "dark": true, "wall": true},
 	"brick_wall": {"name": "Кирпичная стена", "cost": {"brick": 2}, "hp": 4, "solid": true, "dark": true, "wall": true},
@@ -35,6 +37,8 @@ const BASE := {
 	"tandir": {"name": "Тандыр: самса и шашлык", "cost": {"clay": 6, "brick": 2}, "hp": 3, "solid": true, "low": true},
 	"larder": {"name": "Ларь с продуктами", "cost": {"wood": 4}, "hp": 2, "solid": true, "low": true},
 	"bed": {"name": "Грядка", "cost": {"wood": 1, "clay": 1}, "hp": 1, "low": true},
+	"sprinkler": {"name": "Поливалка", "cost": {"coins": 30}, "hp": 1, "low": true, "land": true},
+	"scarecrow": {"name": "Пугало", "cost": {"coins": 15}, "hp": 1, "solid": true, "low": true, "land": true},
 	"trough": {"name": "Кормушка: загон на четырёх зверей", "cost": {"wood": 6}, "hp": 3, "solid": true, "low": true, "one": true},
 	"trophy": {"name": "Полка на три трофея", "cost": {"wood": 4, "coins": 10}, "hp": 2, "solid": true, "low": true},
 	# дом: всё, что раньше стояло в логове
@@ -42,7 +46,6 @@ const BASE := {
 	"armor": {"name": "Стойка с бронёй и одеждой", "cost": {"wood": 3}, "hp": 3, "solid": true, "low": true},
 	"mirror": {"name": "Зеркало: другой наряд", "cost": {"wood": 2, "coins": 15}, "hp": 1, "solid": true, "low": true},
 	"master": {"name": "Стол мастера: стать лучше", "cost": {"wood": 4, "stone": 2}, "hp": 3, "solid": true, "low": true},
-	"stone": {"name": "Камень предков: руны", "cost": {"stone": 5}, "hp": 6, "solid": true, "low": true},
 	"jug": {"name": "Кувшин с водой", "cost": {"clay": 2}, "hp": 1, "solid": true, "low": true},
 	"gifts": {"name": "Полка с сувенирами", "cost": {"wood": 3}, "hp": 2, "solid": true, "low": true},
 	"arable": {"name": "Пашня", "cost": {"wood": 1}, "hp": 2, "low": true, "land": true},
@@ -72,6 +75,8 @@ const BASE := {
 }
 const BASE_FLOORS := {
 	"planks": {"name": "Дощатый пол", "cost": {"wood": 1}},
+	"soil": {"name": "Земля", "cost": {}},
+	"stonepath": {"name": "Каменная дорожка", "cost": {"stone": 1}},
 	"tiles": {"name": "Кирпичный пол", "cost": {"brick": 1}},
 	"rug": {"name": "Ковёр", "cost": {"coins": 6}},
 }
@@ -167,8 +172,9 @@ static func name_of(id: String) -> String:
 # ---------- картинки ----------
 
 # эти вещи нарисованы в pix.gd: в стройке, на верстаке и призраком показываем ту же картинку
-const PICS := {"stone": ["rune_stone", 0], "sunduk": ["f_sunduk", 0], "tahta": ["f_tahta", 0], "dastarkhan": ["f_dastarkhan", 0], "divan": ["divan", 0], "divan_blue": ["divan", 4], "plant": ["plant", 0],
-	"lantern": ["lantern", 0], "cushion": ["cushion", 0], "urn": ["urn", 0], "jug": ["urn", 0]}
+const PICS := {"sunduk": ["f_sunduk", 0], "tahta": ["f_tahta", 0], "dastarkhan": ["f_dastarkhan", 0], "divan": ["divan", 0], "divan_blue": ["divan", 4], "plant": ["plant", 0],
+	"lantern": ["lantern", 0], "cushion": ["cushion", 0], "urn": ["urn", 0], "jug": ["urn", 0],
+	"sprinkler": ["fm_sprinkler", 0], "scarecrow": ["fm_scarecrow", 0], "gate": ["fm_gate", 0], "bush": ["fm_bush", 0]}
 
 
 static func tex(name: String) -> Texture2D:
@@ -242,6 +248,8 @@ static func _make(name: String) -> Image:
 		"roof": return _roof()
 		"floor": return _floor(bits[1])
 		"bed", "arable": return Stead.soil(true)
+		"sprinkler": return load("res://farm_art.gd").sprinkler()
+		"scarecrow": return load("res://farm_art.gd").scarecrow()
 		"vine": return LandArt._vine(3)
 		"byre": return Stead._trough()
 		"cot": return LandArt._cot()
@@ -425,6 +433,17 @@ static func _floor(kind: String) -> Image:
 				F.box(i, 0, k * 8, 32, 1, F.tone(t, -0.26))
 				F.box(i, (k * 13 + 5) % 32, k * 8, 1, 8, F.tone(t, -0.26))
 				F.box(i, (k * 9 + 3) % 22, k * 8 + 4, 9, 1, F.tone(t, -0.1))
+		"soil":      # утоптанная земля: комки и камешки
+			F.box(i, 0, 0, 32, 32, Color("8a5a34"))
+			for n in 90:
+				F.box(i, int(F.h(n, 1, 301) * 30), int(F.h(n, 2, 302) * 31), 2 + n % 3, 1 + n % 2, F.tone(Color("8a5a34"), (F.h(n, 3, 303) - 0.5) * 0.3))
+		"stonepath":
+			F.box(i, 0, 0, 32, 32, Color("6e6a62"))
+			for q in [[1, 1, 17, 13], [19, 1, 12, 9], [19, 11, 12, 11], [1, 15, 9, 16], [11, 15, 7, 8], [11, 24, 20, 7]]:
+				var t := F.tone(Color("a8a294"), (F.h(q[0], q[1], 304) - 0.5) * 0.24)
+				F.box(i, q[0], q[1], q[2], q[3], t)
+				F.box(i, q[0], q[1], q[2], 2, F.tone(t, 0.2))
+				F.box(i, q[0], q[1] + q[3] - 2, q[2], 2, F.tone(t, -0.18))
 		"tiles":
 			F.box(i, 0, 0, 32, 32, F.tone(BRICK, -0.22))
 			for y in 4:

@@ -6,9 +6,9 @@ const Pix := preload("res://pix.gd")
 const Pets := preload("res://pets.gd")
 const Masonry := preload("res://masonry.gd")
 const Art := preload("res://stead_art.gd")
-const KINDS := ["workbench", "yaxchal", "sushila", "tub", "lotok", "horn", "anvil", "kazan", "tandir", "larder", "bed", "trough", "trophy", "rack", "armor", "mirror", "master", "stone", "jug", "gifts", "tahta", "dastarkhan", "sunduk", "cupboard", "chest_blue", "chest_iron"]
+const KINDS := ["workbench", "yaxchal", "sushila", "tub", "lotok", "horn", "anvil", "kazan", "tandir", "larder", "bed", "trough", "trophy", "rack", "armor", "mirror", "master", "jug", "gifts", "tahta", "dastarkhan", "sunduk", "cupboard", "chest_blue", "chest_iron"]
 # эти детали рисует не blocks.gd: у них своя живая картинка
-const OWN := ["bed", "mirror", "stone", "jug", "gifts", "tahta", "kovyor", "dastarkhan", "sunduk", "divan", "divan_blue", "plant", "lantern", "cushion", "urn", "arable", "vine", "water", "cot", "orch", "byre"]
+const OWN := ["bed", "mirror", "jug", "gifts", "tahta", "kovyor", "dastarkhan", "sunduk", "divan", "divan_blue", "plant", "lantern", "cushion", "urn", "arable", "vine", "water", "cot", "orch", "byre"]
 const REACH := 78.0
 const PER_SHELF := 3
 const SPOTS := [Vector2(-66, 46), Vector2(70, 50), Vector2(-14, 78), Vector2(104, 92), Vector2(-104, 96), Vector2(44, 112)]
@@ -33,7 +33,13 @@ static func clean_bed(b) -> Dictionary:
 	var crop := String(b.get("crop", ""))
 	if not crop in ["", "bugdoy", "uzum"] + preload("res://garden.gd").ORDER + preload("res://orchard.gd").TREES:
 		return blank()
-	return {"crop": crop, "grow": clampi(int(b.get("grow", 0)), 0, 99), "dry": clampi(int(b.get("dry", 0)), 0, 99), "watered": int(b.get("watered", 0)), "rot": bool(b.get("rot", false))}
+	var out := {"crop": crop, "grow": clampi(int(b.get("grow", 0)), 0, 99), "dry": clampi(int(b.get("dry", 0)), 0, 99), "watered": int(b.get("watered", 0)), "rot": bool(b.get("rot", false))}
+	if b.has("v"):      # посажено по новым правилам (farm.gd)
+		out["v"] = 1
+		out["miss"] = clampi(int(b.get("miss", 0)), 0, 99)
+	if String(b.get("fert", "")) in ["navoz", "kul"]:
+		out["fert"] = String(b["fert"])
+	return out
 
 
 # где вор хозяин: логово и свои участки
@@ -166,17 +172,13 @@ static func objects(g, lot: Dictionary) -> Array:
 				out.append(_put(g.dress.object(g), at))
 			"master":
 				out.append(den.master(g, at))
-			"stone":
-				var one := []
-				g.runes.objects(g, one)
-				out.append(_put(one[0], at))
 			"gifts":
 				var o: Dictionary = _put(g.Guide.shelf(g), at)
 				if g.Guide.own.is_empty():
 					o["info"] = "пусто: сувениры дарят гости города"
 				out.append(o)
 			"jug":
-				out.append({"kind": "jug", "pos": at, "verb": "напиться", "info": g.Needs.note(), "act": func(): return g.Needs.jug(g), "done": "Напился", "fail": "Пить не хочется"})
+				out.append({"kind": "jug", "pos": at, "verb": "набрать воды и напиться", "info": "вода для чайника и грядок · " + g.Needs.note(), "act": func(): return g.Needs.jug(g), "done": "Напился", "fail": "Пить не хочется"})
 			"tahta":
 				out.append({"kind": "tahta", "pos": at, "verb": "спать", "info": "до вечера" if g._clock_is_day() else "до утра", "act": func(): return _rest(g), "fail": ""})
 			"sunduk", "cupboard", "chest_blue", "chest_iron":
@@ -467,6 +469,10 @@ static func use(g, o: Dictionary, alt := false) -> void:
 
 # живое поверх картинки: огонь, всходы, вещи на полке. at — низ клетки
 static func draw_on(g, c: CanvasItem, lot: Dictionary, k: String, at: Vector2, id: String) -> void:
+	var turn: int = g.Yard.Turns.of(lot, k)
+	if turn != 0 and id in ["jug", "tahta", "dastarkhan", "sunduk", "divan", "divan_blue", "plant", "lantern", "cushion", "urn"]:      # повёрнуто
+		g.Yard.Turns.draw(c, id, at, turn, Color(0.42, 0.42, 0.52) if lot.get("off", {}).has(k) else Color.WHITE)
+		return
 	match id:
 		"horn":
 			Art.flame(c, at + Vector2(0, -31), g.time, 1.0)
@@ -507,7 +513,6 @@ static func draw_on(g, c: CanvasItem, lot: Dictionary, k: String, at: Vector2, i
 				g.Talents.star(c, at + Vector2(22, -84), 7.0)      # есть что взять
 		"arable", "vine", "water", "cot", "orch", "byre": g.Yard.Land.draw_on(g, c, lot, k, at, id)
 		"mirror": g.dress.draw(g, c, at)
-		"stone": g.runes.draw_home(g, c, at)
 		"gifts": g.Guide.draw_shelf(c, at)
 		"jug": Pix.spr(c, "urn", at, 3)
 		"tahta", "dastarkhan", "sunduk": Pix.spr(c, "f_" + id, at, 3)

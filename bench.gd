@@ -11,6 +11,7 @@ const Pix := preload("res://pix.gd")
 const Smelt := preload("res://smelt.gd")        # горн: руда и уголь
 const Own := preload("res://svoe_page.gd")      # своё оружие из частей
 const Joiner := preload("res://joiner.gd")      # верстак: что мастерят руками
+const Unlock := preload("res://unlock.gd")      # что уже открыто
 # чертежи: i железо, w дерево, s камень, * сама вещь. Лежать могут в любом месте сетки и в обе стороны
 const PLANS := {
 	"my_pchak": [".i.", ".i.", ".w."],
@@ -72,6 +73,8 @@ static func open(g, what: String, spot: Vector2) -> bool:
 	kind = what
 	at = spot
 	var list := recipes(g)
+	if not list.is_empty() and g.Lesson.want(g, kind) != "":      # на уроке книга открывается на нужном
+		look[kind] = list[0]["key"]
 	if not list.any(func(r): return r["key"] == look.get(kind, "")):
 		look[kind] = "" if list.is_empty() else list[0]["key"]
 	for i in list.size():
@@ -126,7 +129,7 @@ static func recipes(g) -> Array:
 	var out := []
 	match kind:
 		"bench":
-			return Joiner.recipes(g)
+			return Unlock.shelf(g, Joiner.recipes(g))
 		"kazan", "tandir":
 			for id in (g.Dishes.POT if kind == "kazan" else g.Dishes.OVEN):
 				var r: Dictionary = g.den.RECIPES[id]
@@ -153,6 +156,11 @@ static func recipes(g) -> Array:
 				out.append({"key": ("+" if again else "") + id, "name": nm, "plan": plan, "n": 1, "tip": r["tip"].substr(0, 1).to_upper() + r["tip"].substr(1), "raw": r,
 					"stars": int(r.get("stars", 0)), "off": "Нужен чертёж из Обсерватории" if r.has("secret") and not g.smithy.plan else ""})
 			out = out.filter(func(r): return not r["key"].begins_with("+")) + out.filter(func(r): return r["key"].begins_with("+"))      # сперва новое, потом закалка
+			out = Unlock.shelf(g, out)      # закрытое до поры: серым или совсем не видно
+			var want: String = g.Lesson.want(g, kind)      # нужное уроку стоит первым, искать не надо
+			if want != "":
+				var mine := func(r): return r["key"] == want or want == "+" and r["key"].begins_with("+")
+				out = out.filter(mine) + out.filter(func(r): return not mine.call(r))
 		"horn":
 			out.append_array(Smelt.recipes(g))
 			for q in edges(g):
@@ -192,7 +200,7 @@ static func edges(g) -> Array:
 		out.append(["w:" + w, g.WEAPONS[w]["name"], g.Mettle.left(w), g.Mettle.life(w)])
 	for q in junk(g):
 		var it: Dictionary = g.hero.weapon if q["i"] == -2 else g.hero.inv[q["i"]]
-		if int(it.get("dur", 0)) < int(it.get("max", 0)):
+		if int(it.get("dur", 0)) < int(it.get("max", 0)) and not g.Mettle.forged(it):
 			out.append([q["key"], q["name"], int(it.get("dur", 0)), int(it["max"])])
 	return out
 
@@ -372,6 +380,7 @@ static func take(g, all := false) -> bool:
 		say(no if no != "" else "Не хватает материала")
 		g._sfx("scrape", null, -6.0)
 		return false
+	g.Guides.did(g, "craft:" + kind)
 	if kind == "bench":
 		look[kind] = r["key"]
 		var many := sets(r) if all else 1
@@ -838,7 +847,7 @@ static func _draw_book(bag, g, c, list: Array, mouse: Vector2) -> void:
 	bag._inv_bevel(c, BOOK, 6, bag.INSET, bag.STROKE)
 	bag._inv_label(c, BOOK.position + Vector2(14, 26), "Книга рецептов", 19, bag.SAND)
 	if list.is_empty():
-		var none := "Плавить и чинить нечего. Принеси руду, порванную броню или затупленный клинок." if kind == "horn" else "Всё сковано, закалено и укреплено."
+		var none := "Плавить и чинить нечего. Принеси руду или порванную броню." if kind == "horn" else "Всё сковано, закалено и укреплено."
 		c.draw_multiline_string(ThemeDB.fallback_font, BOOK.position + Vector2(14, 66), none, HORIZONTAL_ALIGNMENT_LEFT, BOOK.size.x - 28, 17, 4, bag.MUTED)
 		return
 	for i in mini(ROWS, list.size() - top):

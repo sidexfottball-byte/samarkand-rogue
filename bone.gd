@@ -536,7 +536,7 @@ static func draw_hud(g, on: Dictionary, c: CanvasItem) -> void:
 	if q["caught"] <= 0.0:
 		var h: Vector2 = on["men"]["hero"]["pos"]
 		if open():
-			Kit.tip(c, g.Opt.say("E  сказать слово и войти") if at_door(h) else "")
+			Kit.tip(c, g.Opt.say("E  войти в берлогу") if at_door(h) else "")
 		elif MEN.keys().any(func(k): return q["st"][k][0] == "check"):
 			Kit.tip(c, "Он сейчас поднимет тревогу! Свали и его")
 		elif q["spin"] > 0.0:

@@ -83,7 +83,7 @@ static func run(g) -> String:
 	if lot.is_empty():
 		return "travel ok=false не вошёл"
 	for id in g.KITS:
-		ok.call("есть цена " + id, id == "sling" or g.Relics.LIST.has(id) and P.good(g, id) == "" or P.good(g, g.KITS[id]["wid"]) != "")
+		ok.call("есть цена " + id, id in ["sling", "fist"] or g.Relics.LIST.has(id) and P.good(g, id) == "" or P.good(g, g.KITS[id]["wid"]) != "")
 	for id in g.WEAPONS:
 		ok.call("цена и картинка " + id, id in ["sling", "fist"] or g.Relics.LIST.has(id) or id.begins_with("blade_") or P.good(g, id) != "")
 	g.kits_own = ["sling", "sabre", "my_axe"]

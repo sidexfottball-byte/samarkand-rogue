@@ -96,6 +96,8 @@ static func done(g, id: String) -> bool:
 
 # сперва сюжет, потом открытые побочки
 static func left(g) -> Array:
+	if g.Chapter.active(g):      # идёт первая глава: ведём только по ней
+		return [g.Chapter.goal(g)]
 	var list: Array = []
 	if String(g.story.get("ending", "")) == "road" and not done(g, "nigora") and not g._story_seen("end_road"):
 		list.append(FOE)
@@ -120,6 +122,12 @@ static func left(g) -> Array:
 		list.append(ZINDA)
 	if g.Zinda.reading(g):
 		list.append(PCHAK)
+	if g.Lesson.now(g) != "":
+		list.push_front(g.Lesson.goal(g))
+	if g.Chapter2.active(g):      # вторая глава впереди остальных, побочку лавки не повторяем
+		if g.Chapter2.now(g) == "stall":
+			list = list.filter(func(q): return q["id"] != "lavka")
+		list.push_front(g.Chapter2.goal(g))
 	return list
 
 
@@ -169,6 +177,12 @@ static func tick(g) -> void:
 # куда идти
 static func spot(g, q: Dictionary) -> Vector2:
 	var id: String = q["id"]
+	if id == "ch1":
+		return g.Chapter.spot(g)
+	if id == "ch2":
+		return g.Chapter2.spot(g)
+	if id == "lesson":
+		return g.Lesson.spot(g)
 	if id == "lavka":
 		return g.Lavka.spot(g)
 	if id == "kuznya":
@@ -246,6 +260,9 @@ static func draw(g, c: CanvasItem, f: Font, y: float) -> float:
 		c.draw_colored_polygon(PackedVector2Array([o + v * 13.0, o - v * 9.5 + n * 9.5, o - v * 5.0, o - v * 9.5 - n * 9.5]), Color(0.07, 0.05, 0.05, 0.85))
 		c.draw_colored_polygon(PackedVector2Array([o + v * 9.0, o - v * 6.0 + n * 6.0, o - v * 2.5, o - v * 6.0 - n * 6.0]), Color("ffcf4a"))
 	g._ink(c, f, Vector2(0, y), g.Sneaks.task(g) if g.Sneaks.on(g) else words(g, q), HORIZONTAL_ALIGNMENT_RIGHT, 1222.0, 15, Color("ffcf4a"))
+	if g.mode == "play" and g.Guides.done(g, "cart") and aim["to"] != Vector2.INF and g.Cart.far(g, aim["to"]) and g.Cart.why(g) == "":
+		y += 19.0      # арба уже знакома: короткое напоминание под целью
+		g._ink(c, f, Vector2(0, y), g.Opt.key_name(g.Opt.code("cart")) + "  доехать на арбе", HORIZONTAL_ALIGNMENT_RIGHT, 1222.0, 13, Color("e8dcc0"))
 	return y + 21.0
 
 

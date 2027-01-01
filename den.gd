@@ -114,7 +114,7 @@ func cam(g) -> Vector2:
 
 
 func mouse(g) -> Vector2:
-	return g.world.get_local_mouse_position() if g.mode == "play" else g.get_viewport().get_mouse_position() + cam(g)
+	return g.world.get_local_mouse_position() if g.mode == "play" else g.get_viewport().get_mouse_position() / g.zoom + cam(g) + g.Lounge.shift
 
 
 func lights(g, time: float) -> PackedVector4Array:
@@ -294,7 +294,7 @@ func stove(g, at: Vector2, pot: bool) -> Dictionary:
 
 # оружие на своём участке или у оружейника: всё одной стойкой
 func kit_rack(g, at: Vector2) -> Dictionary:
-	var list: Array = g.KIT_ORDER.filter(func(id): return id in g.kits_own or not g.KITS[id].has("forged"))
+	var list: Array = g.KIT_ORDER.filter(func(id): return (id in g.kits_own or not g.KITS[id].has("forged")) and not (id == "sling" and g.Crew.gone(g)))
 	var id: String = list[posmod(rack_pick, list.size())]
 	var kd: Dictionary = g.KITS[id]
 	var own: bool = id in g.kits_own
@@ -336,7 +336,7 @@ func master(g, at: Vector2) -> Dictionary:
 	var free: Array = g.UPGRADES.filter(func(u): return g.Skills.why(g, u["id"]) == "")
 	var n: int = g.Talents.points
 	return {"kind": "upgrade", "id": free[0]["id"] if not free.is_empty() else "quiet", "pos": at, "r": 78.0, "verb": "древо навыков", "ready": not free.is_empty(),
-		"info": "уровень %d · %d %s" % [g.Skills.level, n, g.Talents.word(n)], "act": func(): return g.Skills.show(g), "keep": true}
+		"info": "уровень %d · %d %s" % [g.Skills.level, n, g.Talents.word(n)], "act": func(): return load("res://station.gd").show(g, 0), "keep": true}
 
 
 var rack_pick := 0
@@ -353,7 +353,7 @@ func garden_bed(g, b: Dictionary, at: Vector2) -> Dictionary:
 		"crop": b["crop"], "grow": b["grow"], "act": func(): return g._bed_act(b)}
 	match st:
 		"empty":
-			o["verb"] = "посадить: " + String(g.CROPS[g.seed_pick]["name"]).to_lower()
+			o["verb"] = "посадить: " + String(g.CROPS[g.seed_pick]["name"]).to_lower() + ("" if g.mode == "lair" or g.Farm.in_season(g, g.seed_pick) else " (не сезон)")
 			o["price"] = g.Garden.cost(g, g.seed_pick)
 			o["done"] = "Посажено"
 		"grow":
@@ -488,6 +488,10 @@ func update(g, dt: float) -> void:
 	pops = pops.filter(func(p): return p["t"] > 0.0)
 	motion = Vector2.ZERO
 	crawl = maxf(0.0, crawl - dt)
+	if leaving >= 0.0 and g.Chapter.Lair.on(g):      # урок в логове не доделан
+		leaving = -1.0
+		secret = false
+		g._lair_say("Сперва разберись в логове: что делать, написано сверху.")
 	if leaving >= 0.0:
 		leaving += dt
 		if leaving >= CRAWL:
@@ -507,6 +511,8 @@ func update(g, dt: float) -> void:
 		return
 	Burrow.tick(g, dt)
 	g.Annex.tick(g, dt)
+	if g.mode == "lair":
+		g.Tableware.tick(g, dt)
 	var to := _look(g.Yard.building)
 	view = view.lerp(to, minf(1.0, dt * 9.0)) if view.distance_to(to) > 1.0 else to
 	if crawl > 0.0:
@@ -522,6 +528,9 @@ func update(g, dt: float) -> void:
 	var list := objects(g)
 	Burrow.Gears.Rails.folk = list.filter(func(o): return o["kind"] == "animal").map(func(o): return o["pos"])
 	motion = g.inp["move"].limit_length(1.0)
+	if g.mode == "lair" and g.Tableware.click(g, Burrow.lot, g.inp.get("left_click", false), g.inp.get("throw", false), mouse(g), g.get_viewport().get_mouse_position()):
+		for k in ["left_click", "left_double", "attack", "throw"]:      # щелчок ушёл на посуду
+			g.inp[k] = false
 	if g.Tub.tick(g, dt) or g.Cosy.tick(g, dt):
 		motion = Vector2.ZERO
 		return
@@ -529,7 +538,9 @@ func update(g, dt: float) -> void:
 	if motion.length() > 0.0:
 		face = motion
 		var before := pos
-		pos = walk(pos, motion * SPEED * dt, list.filter(func(o): return o.has("solid")).map(func(o): return o["solid"]) + Burrow.solids)
+		var solids: Array = list.filter(func(o): return o.has("solid")).map(func(o): return o["solid"]) + Burrow.solids
+		pos = preload("res://glide.gd").go(pos, motion * SPEED * dt, walk.bind(solids),      # упёрся краем: обходит сам
+			func(from, at): return can_stand(at) and not solids.any(func(r): return r.has_point(at) and not r.has_point(from)))
 		gait = fposmod(gait + pos.distance_to(before) / 5.0, 12.0)
 		motion = before.direction_to(pos)
 	if g.inp.get("bite", false):

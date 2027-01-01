@@ -200,6 +200,8 @@ static func tend(g, lot: Dictionary, d: int) -> int:
 		var id: String = b["crop"]
 		b["grow"] = 0 if not g.Orchard.mine(b) else int(g.Orchard.KIND[id]["adult"])
 		b["dry"] = 0
+		if b.has("v") and not g.Farm.in_season(g, id):      # не в сезон заново не сажает
+			b.merge({"crop": "", "grow": 0, "watered": 0}, true)
 		if id == "bugdoy":
 			g.Yard.Burrow.Gears.Chores.reaped(g, 1)
 		else:
@@ -245,7 +247,11 @@ static func draw_on(g, c: CanvasItem, lot: Dictionary, k: String, at: Vector2, i
 			g.Stead.Art.crop(c, at, b, g._bed_state(b), g.CROPS, int(b["watered"]) >= g.day_n, g.time, 2 if g.mode == "play" else -1)
 		"vine":
 			var b := _bed(lot, k, "uzum")
-			Art.vine(c, at, 3 if g._bed_state(b) == "ripe" else mini(2, int(b["grow"])), g.time)
+			var stage := 3 if g._bed_state(b) == "ripe" else mini(2, int(b["grow"]))
+			if g.Yard.Ferma.has_art(id):
+				g.Yard.Ferma.draw(g, c, lot, g.Yard.cell(k), id, at, g.Yard.Turns.of(lot, k), Color.WHITE, stage)
+			else:
+				Art.vine(c, at, stage, g.time)
 		"water":
 			var side := func(d: Vector2i) -> bool: return lot["blocks"].get("%d,%d" % [_part(k).x + d.x, _part(k).y + d.y], ["", 0])[0] == "water"
 			Art.water(c, at, [side.call(Vector2i.UP), side.call(Vector2i.RIGHT), side.call(Vector2i.DOWN), side.call(Vector2i.LEFT)], g.time, _part(k))

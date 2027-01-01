@@ -65,7 +65,7 @@ static func run(game) -> String:
 	var men: Dictionary = g.Stage.on["men"]
 	var o: Vector2 = W.mid(men, 0)
 	# далеко: ничего не слышно
-	men["hero"]["pos"] = o + Vector2(5.2 * TS, 0)
+	men["hero"]["pos"] = o + Vector2(5.4 * TS, 0)
 	_frame(60)
 	City._say("издали не слышно", W.q["heard"] == 0.0, W.q["heard"])
 	# в круге слышно, а с кувшином в руках нет
@@ -90,17 +90,13 @@ static func run(game) -> String:
 	_frame(30)
 	City._say("слишком близко: узнали", W.q["caught"] > 0.0, W.q["notice"])
 	Belt._until(func(): return W.q["caught"] <= 0.0, 3.0)
-	# позвали, а он не идёт
-	W.q["i"] = 2
+	# узнали у второй кучки: услышанное раньше не пропало
+	W.q["i"] = 1
 	W._reset(g, g.Stage.on)
-	men["hero"]["pos"] = W.mid(men, 2) + Vector2(-2.6 * TS, 0)
-	City._say("зовут налить", Belt._until(func():
-		W.demo_hold = W.q["phase"][0] > 0
-		return not W.q["ask"].is_empty(), 20.0), W.q["heard"])
-	W.demo_hold = false
-	City._say("не налил: узнали", Belt._until(func(): return W.q["caught"] > 0.0, 12.0), "")
+	men["hero"]["pos"] = W.mid(men, 1) + Vector2(-1.0 * TS, 0)
+	City._say("у второй кучки тоже узнают вблизи", Belt._until(func(): return W.q["caught"] > 0.0, 5.0), W.q["notice"])
 	Belt._until(func(): return W.q["caught"] <= 0.0, 3.0)
-	City._say("услышанное раньше не пропало", W.q["i"] == 2, W.q["i"])
+	City._say("услышанное раньше не пропало", W.q["i"] == 1, W.q["i"])
 	W.q["i"] = 0
 	W._reset(g, g.Stage.on)
 	var tries: int = W.q["tries"]

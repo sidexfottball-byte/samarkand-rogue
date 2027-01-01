@@ -31,6 +31,15 @@ static func weave(id: String, x: int, y: int, c: Color) -> Color:
 	return c
 
 
+# значок для инвентаря
+static func icon(id: String) -> Texture2D:
+	var key := "icon" + id
+	if not _tex.has(key):
+		var q: Array = INKS[id]
+		_tex[key] = ImageTexture.create_from_image(F.rim(preload("res://things.gd")._robe(q[0], q[3], q[1], false)))
+	return _tex[key]
+
+
 static func _rope(x: float, slack: float) -> int:
 	return TOP + int(round(slack * sin(clampf((x - 6.0) / (W - 12.0), 0.0, 1.0) * PI)))
 

@@ -118,7 +118,7 @@ static func _cat(h) -> void:
 	g.live = true
 	h.weapon = null
 	h.blade_on = ""
-	_ok("здоровье стражи", ["guard", "archer", "watch", "shield"].map(func(t): return _foe(Vector2(900, 900), t).hp) == [6, 4, 7, 7])
+	_ok("здоровье стражи", ["guard", "archer", "watch", "shield"].map(func(t): return _foe(Vector2(900, 900), t).hp) == [13, 10, 14, 15])
 	for lv in [1, 2, 3]:
 		var e = _foe(Vector2(60, 0))
 		var a := {"kind": "cat", "lv": lv, "pos": h.pos, "st": "leap", "glad": 9.0, "foe": e}
@@ -176,7 +176,7 @@ static func _arms(M, h) -> void:
 		return lost
 	for id in ["wood_sabre", "stone_sabre", "sabre", "spear", "dagger", "axe"]:
 		_ok("десять ударов " + id, hits.call(id, 10) == int(M.ATK[id]), hits.call(id, 10))
-	# чужое ломается, своё тупится и бьёт вполовину
+	# чужое ломается, своё вечное
 	M.restore(null)
 	h.weapon = {"id": "sabre", "dur": 2, "max": 30, "src": ""}
 	g._use_weapon()
@@ -186,24 +186,9 @@ static func _arms(M, h) -> void:
 	g.kit = "warhammer"
 	for k in M.life("warhammer") + 5:
 		g._use_weapon()
-	_ok("своё затупилось", M.dull(g) and M.left("warhammer") == 0 and g.kit == "warhammer")
-	var foe = _foe(Vector2(50, 0), "archer")
-	foe.hp = 100
-	foe.armed = false
-	g.fx.by = "blunt"
-	g._hurt_enemy(foe, 3, Vector2.RIGHT, 0.0)
-	g.fx.by = ""
-	_ok("тупое вполовину", foe.hp == 98, foe.hp)
-	foe.dead = true
-	var saved = JSON.parse_string(JSON.stringify(M.data()))
-	M.restore(saved)
-	_ok("запомнилось", M.dull(g))
-	_ok("в сумке видно", "удар 39" in g.pause.Carry.about(g, g.pause.entries(g)[0]) and g.pause.Carry.life(g, g.pause.entries(g)[0]) == 0.0, g.pause.Carry.about(g, g.pause.entries(g)[0]))
-	# кузнец и свой горн точат
-	var it: Dictionary = M.offer(g, 40.0)
-	_ok("кузнец точит", it.get("price", 0) == 40, it)
-	it["act"].call()
-	_ok("наточил", not M.dull(g) and M.left("warhammer") == M.life("warhammer") and M.offer(g, 40.0).is_empty())
+	_ok("своё не тупится", not M.dull(g) and M.left("warhammer") == M.life("warhammer") and g.kit == "warhammer")
+	_ok("точить нечего", M.offer(g, 40.0).is_empty())
+	_ok("в сумке видно", "удар 39" in g.pause.Carry.about(g, g.pause.entries(g)[0]) and g.pause.Carry.life(g, g.pause.entries(g)[0]) == 1.0, g.pause.Carry.about(g, g.pause.entries(g)[0]))
 	M.worn["warhammer"] = 100
 	h.inv = [{"k": "weapon", "id": "axe", "dur": 3, "max": 24, "src": ""}]
 	g.Yard.res = {"wood": 40, "clay": 0, "brick": 0, "stone": 40}

@@ -59,6 +59,7 @@ static func gain(g, n: float) -> void:
 
 # напился у воды: заодно полный бурдюк
 static func drink(g, from := "Вода") -> void:
+	g.Farm.fill()      # заодно и кумган для огорода
 	gain(g, 55.0)
 	g.hero.eat_t = 0.8
 	g._sfx("drink", null, 0.0)
@@ -154,9 +155,10 @@ static func note() -> String:
 
 # логово: кувшин у дастархана
 static func jug(g) -> bool:
+	var can: bool = g.Farm.fill()
 	if not wants():
-		g._lair_say("Пить не хочется.")
-		return false
+		g._lair_say("Набрал воды в кумган." if can else "Пить не хочется.")
+		return can
 	water = 100.0
 	if skin:
 		sips = SIPS

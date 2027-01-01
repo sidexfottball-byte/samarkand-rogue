@@ -381,7 +381,7 @@ static func _drive(g, r: Dictionary, e, dt: float) -> void:
 				r["act"] = "stuck"
 				r["at"] = 0.0
 				r["left"] -= TOLL
-				slam(g, e, e.pos + Vector2.from_angle(e.face) * 68.0, REACH, 9 + int(j["lv"]))
+				slam(g, e, e.pos + Vector2.from_angle(e.face) * 68.0, REACH, 16 + int(j["lv"]))
 		"stuck":
 			if r["at"] > 0.32:
 				r["act"] = "up"
@@ -514,7 +514,7 @@ static func burst(g, e) -> void:
 	g.fx.ring_dust(e.pos, 18, 320.0, Color(0.93, 0.78, 0.60, 0.72))
 	g.fx.stones(e.pos, 14, Color(1.12, 0.80, 0.54), 1.0, Vector2.ZERO, 5.0, "rock", 30.0)
 	g.shake = maxf(g.shake, 0.6)
-	hit_all(g, e, e.pos, BURST, 6)
+	hit_all(g, e, e.pos, BURST, 11)
 
 
 # удар по вору, пока он наверху, достаётся голему

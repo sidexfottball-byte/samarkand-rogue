@@ -121,5 +121,29 @@ static func run(g) -> String:
 	N.restore({"water": 30.0})
 	say.call("старое сохранение", not N.skin and N.water == 30.0)
 	N.restore(null)
+	# смерть и зиндан голода не стоят
+	g.hunger = 4.0
+	N.water = 4.0
+	g._to_jail(2, "тест")
+	say.call("в зиндан попал сытым", g.jail != null and g.hunger == 100.0, g.hunger)
+	g._jail_day()
+	say.call("день срока голода не тратит", g.hunger == 100.0, g.hunger)
+	g.hunger = 4.0
+	g._jail_free("тест", false)
+	say.call("вышел сытым и напоенным", g.jail == null and g.hunger == 100.0 and N.water == 100.0, [g.hunger, N.water])
+	# пока идёт первая глава, голод не тратится
+	var ch: Script = g.Chapter
+	var was: bool = ch.force
+	var story: Dictionary = g.story.duplicate(true)
+	g.mode = "play"
+	g._new_run()
+	ch.force = true
+	g.story["ch1"] = 0
+	g.hunger = 80.0
+	for k in 300:
+		g._update_hunger(0.1)
+	say.call("в обучении не голодает", ch.active(g) and g.hunger == 80.0, g.hunger)
+	ch.force = was
+	g.story = story
 	g.hunger = 100.0
 	return "needs ok=%s %s" % [str(bad.is_empty()), " | ".join(bad.slice(0, 8))]

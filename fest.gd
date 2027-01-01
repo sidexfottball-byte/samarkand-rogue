@@ -46,7 +46,7 @@ static func of_day(day: int) -> String:
 
 
 static func today(g) -> String:
-	if off:
+	if off or g.Chapter.calm(g):      # пока идёт обучение, праздников нет
 		return ""
 	return force if force != "" else of_day(g.day_n)
 

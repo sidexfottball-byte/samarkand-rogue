@@ -6,7 +6,7 @@ extends RefCounted
 const Lanes := preload("res://lanes.gd")
 const Lvl := preload("res://level.gd")
 const TS := 48.0
-const PROTO := 37              # поменялись письма: поднять, старые копии не войдут
+const PROTO := 39              # поменялись письма: поднять, старые копии не войдут
 static var port := 27431       # игра (ENet); проверки берут другие, чтобы идти рядом
 static var seek_port := 27432  # «есть кто?» от друга
 const RATE := 0.05             # своя поза уходит 20 раз в секунду
@@ -70,7 +70,18 @@ var ropes = preload("res://net_ropes.gd").new(self)      # канаты межд
 var me = null                      # свой вор, пока на его месте чужой
 var swapped := false               # сейчас на месте своего вора стоит чужой
 var world = preload("res://net_world.gd").new(self)      # общие вещи, дома и утро
+var _ear: TCPServer = null
 static var _map := 0
+
+
+# Windows спрашивает про доступ к сети, когда программа первый раз начинает слушать порт.
+# Слушаем несколько секунд при запуске: спросит сразу, а не посреди игры с другом
+func ask_firewall(g) -> void:
+	if _ear != null or OS.get_name() != "Windows" or DisplayServer.get_name() == "headless":
+		return
+	_ear = TCPServer.new()
+	if _ear.listen(port) == OK:
+		g.get_tree().create_timer(20.0).timeout.connect(_ear.stop)
 
 
 # ---------- письма ----------

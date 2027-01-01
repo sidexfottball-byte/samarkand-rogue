@@ -1,6 +1,6 @@
 extends SceneTree
 # Проверка настоящей игры клавишами: не тестовый режим (--scn), а то, что видит игрок.
-# Чистое сохранение, меню, имя, сложность, пролог, уроки, логово, выход в город.
+# Чистое сохранение, меню, имя, сложность, пролог, первая глава, уроки из логова, выход в город.
 # Запуск: godot --headless --fixed-fps 60 --path . -s res://tools/keys_test.gd
 # Сама игра на ходу ничего не знает о проверке: клавиши приходят как с клавиатуры.
 const TS := 48.0
@@ -96,6 +96,19 @@ func _go() -> void:
 	_ok("prologue", g.scene != null and g.scene["id"] == "prologue" and int(g.scene["i"]) == 0, g.scene)
 	_ok("film", "prologue" in films, films)
 	await _read()
+	await _wait(0.5)
+	# новая игра начинается с первой главы (сама глава: tools/chapter_test.gd)
+	_ok("chapter", g.Chapter.now(g) == "up" and not g.school.active, [g.story.get("ch1", -1), g.mode])
+	# записка урока в логове (lair_school.gd) приходит сама; «я всё это знаю» — клавишей 2
+	_ok("lair_note", await _until(func(): return g.Talk.on != null, 8.0) and g.Chapter.Lair.now(g) == "hello", g.Chapter.Lair.now(g))
+	await _wait(0.4)
+	await _key(KEY_2)
+	await _wait(0.5)
+	_ok("lair_skip", not g.Chapter.Lair.on(g) and g.Talk.on == null, g.story.get("lairs", -1))
+	# дальше прежнее: уроки из логова и всё после них, будто обе главы уже пройдены
+	g.story["ch1"] = g.Chapter.DONE
+	g.story["ch2"] = g.Chapter2.DONE
+	g.school.start(g)
 	await _wait(0.5)
 	_ok("lessons", g.school.active and g.lvl.key == "school" and g.town == null and _stands(), [g.lvl.key, g.hero.pos / TS])
 	var from: Vector2 = g.hero.pos

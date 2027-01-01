@@ -2,7 +2,8 @@ extends RefCounted
 
 # Each strip contains sky on the left, the *same* city silhouette on the right.
 # Separate sky/roof layers let the celestial bodies set behind the actual skyline.
-const SKYLINE := preload("res://assets/samarkand-skyline-cycle.png")
+const Sunset = preload("res://samarkand_sunset/dusk.gd")
+var sunset := Sunset.new()
 const MOSAIC := preload("res://assets/registan-mosaic.ttf")
 const TILE_INLAY := preload("res://assets/registan-inlay.ttf")
 const GLAZE := Color("51979a")
@@ -12,8 +13,8 @@ const CANVAS := Rect2(0, 0, 1280, 720)
 const LAMPS := [Vector2(428, 211), Vector2(589, 297), Vector2(381, 305), Vector2(496, 308), Vector2(624, 311), Vector2(549, 315), Vector2(515, 318), Vector2(574, 330), Vector2(438, 333), Vector2(503, 342)]
 enum Action { PLAY, SETTINGS, EXIT, NEW, FRIEND }
 const MENU_LABELS := {Action.PLAY: "Играть", Action.NEW: "Новая игра", Action.FRIEND: "Играть с другом", Action.SETTINGS: "Настройки", Action.EXIT: "Выход"}
-const MENU_ORIGIN := Vector2(86, 424)
-const MENU_STEP := 52.0
+const MENU_ORIGIN := Vector2(88, 340)
+const MENU_STEP := 62.0
 const MENU_SIZE := 31
 const SETTINGS_TRANSITION_SECS := 0.60
 enum NamePart { FIELD, NEXT, BACK }
@@ -47,22 +48,10 @@ var _diff_to := 0.0
 var _diff_started := 0.0
 
 func render(c: CanvasItem, page: String, value: String, t: float, pointer: Vector2, diff_data: Dictionary, selected_diff: int) -> void:
-	_skyline(c, t)
-	# Copper inset and the eight-point ornament echo the tiled portals.
-	var copper := Color("a47761")
-	for x in [30.0,1250.0]:
-		var dr := 1.0 if x < 640.0 else -1.0
-		for y in [28.0,692.0]:
-			var dy := 1.0 if y < 360.0 else -1.0
-			c.draw_line(Vector2(x,y), Vector2(x+dr*70,y), copper, 1)
-			c.draw_line(Vector2(x,y), Vector2(x,y+dy*46), copper, 1)
-	for i in 10:
-		var x := 835.0 + fmod(float(i * 83) + t * (4.0+float(i%3)), 382.0)
-		var y := 520.0 + float((i*37)%140) - fmod(t*7.0+float(i*7),36.0)
-		var alpha := (0.1+0.3*(sin(t*0.9+float(i))*0.5+0.5))*(.7+.3*cos(t*TAU/CYCLE_SECONDS))
-		c.draw_rect(Rect2(x,y,2,2),Color(1.0,0.68,0.36,alpha))
-	seal(c, Vector2(103,157))
-	c.draw_line(Vector2(133,157),Vector2(305,157),copper,1)
+	var shade := _settings_amount(t)
+	if page == "name" or page == "diff":
+		shade = 1.0 if page == "diff" else smoothstep(0.0,0.25,_name_age(t))
+	sunset.backdrop(c, t, shade)
 	var f := ThemeDB.fallback_font
 	if page == "diff" or (page == "name" and _diff_amount(t) > 0.0):
 		_draw_difficulty_transition(c, f, value, t, pointer, diff_data, selected_diff)
@@ -189,9 +178,7 @@ func _opacity(color: Color, amount: float) -> Color:
 
 func _title_overlay(c: CanvasItem, f: Font, alpha: float, shift := Vector2.ZERO) -> void:
 	var offset := shift + Vector2(0, -6.0 * (1.0 - alpha))
-	_inscription(c, Vector2(82,267) + offset, "ТЕНЬ", 100, alpha)
-	_inscription(c, Vector2(82,343) + offset, "САМАРКАНДА", 68, alpha)
-	_menu(c, f, offset, alpha)
+	sunset.overlay(c, items(), focused_item, saved, offset, alpha)
 
 func _inscription(c: CanvasItem, baseline: Vector2, label: String, px: int, alpha: float) -> void:
 	# Ivory tiles with a cool outline and jointed turquoise inlay on the large lettering.
@@ -216,32 +203,18 @@ func menu_item_at(at: Vector2, t: float) -> int:
 		return -1
 	var amount := _settings_amount(t)
 	var offset := _main_shift(amount) + Vector2(0, -6.0 * (1.0 - _title_alpha(amount)))
-	for item in items():
-		var baseline := _menu_baseline(item) + offset
-		var width := _menu_label_width(item)
-		if Rect2(baseline - Vector2(10, 32), Vector2(width + 24, 46)).has_point(at):
-			return item
+	var order := items()
+	for i in order.size():
+		var rect := sunset.rect_for(i, saved != "")
+		rect.size.y = minf(rect.size.y, 56.0)
+		rect.size.x += 6.0
+		if rect.has_point(at-offset):
+			return int(order[i])
 	return -1
 
 func step_focus(direction: int) -> void:
 	var list := items()
 	focused_item = list[posmod(list.find(focused_item) + direction, list.size())]
-
-func _menu_baseline(item: int) -> Vector2:
-	return MENU_ORIGIN + Vector2(0, items().find(item) * MENU_STEP)
-
-func _menu(c: CanvasItem, f: Font, offset: Vector2, alpha: float) -> void:
-	if saved != "":
-		c.draw_string(f, MENU_ORIGIN + Vector2(1, -39) + offset, saved, HORIZONTAL_ALIGNMENT_LEFT, -1, 17, Color(0.04, 0.07, 0.13, 0.80 * alpha))
-		c.draw_string(f, MENU_ORIGIN + Vector2(0, -40) + offset, saved, HORIZONTAL_ALIGNMENT_LEFT, -1, 17, _opacity(Color("efdfc4"), alpha))
-	for item in items():
-		var baseline := _menu_baseline(item) + offset
-		var selected: bool = item == focused_item
-		var color := SAND if selected else IVORY
-		# Letters only. A tiny shadow preserves readability as sun lights up the walls.
-		c.draw_string(MOSAIC, baseline + Vector2(1, 2), _menu_label(item), HORIZONTAL_ALIGNMENT_LEFT, -1, MENU_SIZE, Color(0.04, 0.07, 0.13, 0.80 * alpha))
-		c.draw_string(MOSAIC, baseline, _menu_label(item), HORIZONTAL_ALIGNMENT_LEFT, -1, MENU_SIZE, _opacity(color, alpha))
-	c.draw_string(f, MENU_ORIGIN + Vector2(0, MENU_STEP * items().size() + 1) + offset, "↑ ↓  ·  Enter", HORIZONTAL_ALIGNMENT_LEFT, -1, 16, _opacity(MUTE, alpha))
 
 func open_settings(t: float) -> void:
 	_start_settings_transition(1.0, t)
@@ -400,70 +373,3 @@ func _draw_name_actions(c: CanvasItem, value: String, pointer: Vector2, t: float
 		c.draw_string(MOSAIC, baseline, NAME_ACTIONS[i], HORIZONTAL_ALIGNMENT_LEFT, -1, NAME_ACTION_SIZE, _opacity(color, alpha))
 		if enabled and kbd:
 			c.draw_line(baseline + Vector2(0, 8), baseline + Vector2(_name_action_width(i), 8), _opacity(Color("78b9b0"), alpha), 1.5)
-
-func _plate(c: CanvasItem, plate: int, buildings: bool, weight: float) -> void:
-	if weight > 0.0:
-		var region := Rect2(640 if buildings else 0, plate * 360, 640, 360)
-		c.draw_texture_rect_region(SKYLINE, CANVAS, region, Color(1, 1, 1, weight), false, true)
-
-func _skyline(c: CanvasItem, t: float) -> void:
-	# Menu and name entry share the game clock, not the world simulation.
-	var p := fposmod(t / CYCLE_SECONDS, 1.0)
-	var a: int
-	var b: int
-	var blend: float
-	if p < 0.22:
-		a = 0; b = 1; blend = smoothstep(0.015, 0.22, p)
-	elif p < 0.53:
-		a = 1; b = 2; blend = smoothstep(0.22, 0.44, p)
-	elif p < 0.77:
-		a = 2; b = 3; blend = smoothstep(0.56, 0.77, p)
-	else:
-		a = 3; b = 0; blend = smoothstep(0.77, 0.98, p)
-	_plate(c, a, false, 1.0)
-	_plate(c, b, false, blend)
-	var daylight := smoothstep(0.115, 0.285, p) * (1.0 - smoothstep(0.718, 0.90, p))
-	var moon := 1.0 - smoothstep(0.035, 0.245, minf(p, 1.0 - p))
-	var theta := p * TAU
-	if moon > 0.0:
-		var pos := Vector2(494 + sin(theta) * 93, 38 + (1.0 - cos(theta)) * 132).round()
-		c.draw_texture_rect_region(SKYLINE, Rect2(2.0 * pos, Vector2(136,136)), Rect2(0,1440,68,68), Color(1,1,1,moon))
-	if p > 0.14 and p < 0.86:
-		var arc := (p - 0.14) / 0.72
-		var sun := 2.0 * Vector2(338.0 + arc * 280.0, 216.0 - sin(arc * PI) * 151.0).round()
-		var warmth := 1.0 - sin(arc * PI)
-		var col := Color("fff0b5").lerp(Color("ffad73"), warmth)
-		for radius in [50.0, 39.0, 29.0]:
-			c.draw_circle(sun, radius, Color(col, .043), true, -1.0, false)
-		# Stepped scanlines keep the sun in the same pixel grid as the domes.
-		for y in range(-9, 10):
-			var dx := floori(sqrt(90.0 - y*y))
-			c.draw_rect(Rect2(sun + Vector2(-dx*2,y*2), Vector2(2+dx*4,2)), col)
-	_wind(c, t, daylight)
-	_plate(c, a, true, 1.0)
-	_plate(c, b, true, blend)
-	# Small pools of lamplight breathe in place; windows change into shaded recesses by day.
-	for i in LAMPS.size():
-		var glow := (1.0-daylight)*(.13 + .055*sin(t*1.6+i*1.7)+.028*sin(t*2.63+i))
-		c.draw_rect(Rect2(2 * LAMPS[i], Vector2(4,6)), Color(1.0,.70,.33,glow))
-
-func _wind(c: CanvasItem, t: float, day: float) -> void:
-	# These wisps wrap outside the frame, never across a visible edge.
-	for j in 3:
-		var x := fposmod([476.0, 244.0, 33.0][j] + 180.0 + t * (1.05 + .54*j), 850.0) - 180.0
-		var y := [107.0, 78.0, 42.0][j] as float
-		var clouds := Color("e7d4bd") if j == 0 else Color("f0decb")
-		clouds.a = (0.27 if j == 0 else 0.055) + day*(0.055 if j == 0 else 0.12)
-		for i in 6:
-			var start := Vector2(floorf(x+i*20),y+floorf(5*sin(float(i)+.19*j)))
-			c.draw_rect(Rect2(start*2, Vector2(48.0 if j==1 else 80.0, 2)), clouds)
-	if day < .01:
-		return
-	# One distant flock, deliberately small next to the skyline.
-	var bx := fposmod(t * 7.2 + 265.0, 790.0) - 65.0
-	for i in 4:
-		var bird := Vector2(bx - i*7.0, 116.0 + sin(t*.13)*7.0 + i*2.8).round()*2.0
-		var wing := -2.0 if sin(t*4.2 - i*.9) > -.1 else 2.0
-		var tone := Color(.18,.26,.30,.62*day)
-		c.draw_line(bird - Vector2(5,-wing), bird, tone, 2)
-		c.draw_line(bird, bird + Vector2(5,wing), tone, 2)

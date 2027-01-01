@@ -127,10 +127,10 @@ static func run(g) -> String:
 	ok.call("раздел 3 мебель", Y.chosen() == "divan", Y.chosen())
 	var lot: Dictionary = Y.here(g)
 	var pots: int = Y.have(g, "clay")
-	for q in ["anvil", "kazan", "tandir", "trough", "trophy", "rack", "armor", "master", "stone", "jug", "tahta", "sunduk", "lamp", "larder", "mirror"]:
+	for q in ["anvil", "kazan", "tandir", "trough", "trophy", "rack", "armor", "master", "jug", "tahta", "sunduk", "lamp", "larder", "mirror"]:
 		ok.call("без вещи не ставится " + q, not Y.put(g, lot, Vector2i(14, 0), q))
 		g.Pouch.Hoard.add(g, q)
-	for q in [["anvil", 14, 0], ["kazan", 16, 0], ["tandir", 16, 2], ["trough", 12, 3], ["trophy", 8, 0], ["rack", 0, 0], ["armor", 2, 0], ["master", 8, 4], ["stone", 10, 4], ["jug", 0, 6], ["tahta", 7, 6], ["sunduk", 0, 2], ["lamp", 14, 3], ["larder", 9, 0], ["mirror", 3, 0]]:
+	for q in [["anvil", 14, 0], ["kazan", 16, 0], ["tandir", 16, 2], ["trough", 12, 3], ["trophy", 8, 0], ["rack", 0, 0], ["armor", 2, 0], ["master", 8, 4], ["jug", 0, 6], ["tahta", 7, 6], ["sunduk", 0, 2], ["lamp", 14, 3], ["larder", 9, 0], ["mirror", 3, 0]]:
 		ok.call("поставить " + q[0], Y.put(g, lot, Vector2i(q[1], q[2]), q[0]), [g.bank, Y.res])
 	ok.call("материал не тронут", Y.have(g, "clay") == pots)
 	ok.call("в скале нельзя", not Y.put(g, lot, Vector2i(18, 0), "jug"))
@@ -155,7 +155,7 @@ static func run(g) -> String:
 		clean.call()
 		step.call()
 		return g.Stead.near
-	for q in [[12, 0, "melt"], [14, 0, "anvil"], [16, 0, "kazan"], [16, 2, "tandir"], [8, 0, "exhibit"], [0, 0, "kit"], [2, 0, "cloth"], [8, 4, "upgrade"], [10, 4, "elder_stone"], [7, 6, "tahta"], [9, 0, "larder"], [3, 0, "mirror"]]:
+	for q in [[12, 0, "melt"], [14, 0, "anvil"], [16, 0, "kazan"], [16, 2, "tandir"], [8, 0, "exhibit"], [0, 0, "kit"], [2, 0, "cloth"], [8, 4, "upgrade"], [7, 6, "tahta"], [9, 0, "larder"], [3, 0, "mirror"]]:
 		var o: Dictionary = by.call(q[0], q[1], Vector2(0, 14) if q[1] < 6 else Vector2(0, -44))
 		ok.call("под рукой " + q[2], o.get("kind", "") == q[2], o.get("kind", ""))
 	# ---- кухня
@@ -199,12 +199,16 @@ static func run(g) -> String:
 	step.call(3)
 	ok.call("звери в загоне", den.objects(g).filter(func(o): return o["kind"] == "animal").size() == 2 and g.pen[0]["with"])
 	ok.call("кормушку можно переставить", Y.take(g, lot, Vector2i(12, 3)) and den.objects(g).filter(func(o): return o["kind"] == "animal").size() == 2)
-	# ---- сквозь вещи не ходят
+	# ---- сквозь вещи не ходят: тандыр обходят сбоку (glide.gd), но внутрь не заходят
 	den.pos = U.foot(Vector2i(16, 1)) + Vector2(0, -8)
+	var walls: Array = den.objects(g).filter(func(o): return o.has("solid")).map(func(o): return o["solid"]) + U.solids
+	var through := false
 	g.inp["move"] = Vector2.DOWN
-	step.call(20)
+	for k in 20:
+		step.call(1)
+		through = through or walls.any(func(r): return r.has_point(den.pos))
 	clean.call()
-	ok.call("тандыр не пройти", den.pos.y < U.foot(Vector2i(16, 2)).y - 30.0, den.pos)
+	ok.call("тандыр не насквозь", not through and den.pos.y > U.foot(Vector2i(16, 1)).y - 8.0, den.pos)
 	# ---- сохранение
 	var n_dug: int = lot["dug"].size()
 	var n_blocks: int = lot["blocks"].size()

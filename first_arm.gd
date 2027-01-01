@@ -12,7 +12,7 @@ static var _t := 0.0
 
 
 static func waits(g) -> bool:
-	if g.story.get("first_arm", "") != "" or not g.Bosses.beaten.is_empty() or g.foreign or g.net.swapped or g.net.with_friend():
+	if g.story.get("first_arm", "") != "" or not g.Bosses.beaten.is_empty() or g.foreign or g.net.swapped or g.net.with_friend() or g.Chapter.active(g):
 		return false
 	if not force and (not g.live or g.scn or g.autotest or not g._story_seen("prologue")):
 		return false

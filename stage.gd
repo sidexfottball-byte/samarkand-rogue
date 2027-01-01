@@ -1,7 +1,7 @@
 extends RefCounted
 # Сюжетные сценки прямо в городе: играют те же люди, что ходят по улицам, движения сняты тем же способом (tools/blender/moves.py, drama).
 #   start(g, "bazaar") — запустить; пока on не пусто, город стоит, вора ведёт сценка.
-#   E — дальше, Пробел — пропустить всю сценку. Посмотреть: --district=city:bazaar --day --demo=stage:bazaar
+#   E, пробел или щелчок — дальше; пробел держать — пропустить. Посмотреть: --district=city:bazaar --day --demo=stage:bazaar
 # Масштаб только 4/3, 2 и 8/3: тогда точка рисунка ложится ровно в 2, 3 и 4 точки экрана.
 const TS := 48.0
 const Pix := preload("res://pix.gd")
@@ -227,7 +227,7 @@ const PLAYS := {
 			["face", "hero", -2.9],
 			["say", "hero", "А дерево где взять?", "calm"],
 			["face", "salim", 0.15],
-			["say", "salim", "Руби тополя в кишлаке у реки. Дерева нужно восемь.", "calm"],
+			["say", "salim", "Сруби вон те тополя. Дерева нужно восемь.", "calm"],
 			["say", "hero", "Схожу.", "sly"],
 			["wait", 0.3], ["end"],
 		],
@@ -633,7 +633,14 @@ const PLAYS := {
 			["face", "old", PI], ["wait", 0.35],
 			["act", "hero", "lend", 9.0, true], ["act", "old", "helped", 9.0, true], ["wait", 1.9],
 			["act", "hero", "breathe", 5.0], ["act", "old", "breathe", 4.5], ["wait", 0.5],
-			["say", "old", "Их главарь прячется, и где его логово, они скрывают. Носи им воду и слушай. Сами проговорятся.", "calm"],
+			["say", "old", "Спасибо, сынок. Только не лезь к ним: и тебя побьют.", "sad"],
+			["say", "hero", "Мне нужен их атаман. Говорят, у него кусок скрижали.", "calm"],
+			["say", "old", "Той самой, от дворцовой двери? Зачем она тебе?", "calm"],
+			["say", "hero", "За той дверью мой отец.", "calm"],
+			["wait", 0.8],
+			["say", "old", "Отца ищешь… Тогда помогу, чем могу.", "calm"],
+			["say", "old", "Где берлога, я не знаю. Но водоноса они не замечают и болтают при нём обо всём.", "calm"],
+			["say", "old", "Возьми мой халат и коромысло. Стой рядом и слушай.", "calm"],
 			["face", "old", 2.5], ["act", "old", "offer", 11.0, true], ["wait", 1.9],
 			["wear", "hero", "as_saqqo", "yoke"], ["wait", 0.5],
 			["act", "old", "breathe", 4.5], ["place", "hero", Vector2(33.3, 36.3), 0.1], ["face", "old", 0.1], ["cam", Vector2(33.0, 35.6), CLOSE, 0.0], ["wait", 1.4],
@@ -647,7 +654,6 @@ const PLAYS := {
 			"hero": ["as_saqqo", Vector2(43.6, 35.2), 0.1, "yoke", 0.0],
 			"b1": ["bandit", Vector2(51.0, 36.0), 0.0, "breathe", 5.0], "b2": ["bandit", Vector2(52.5, 36.1), PI, "breathe", 4.6],
 			"b3": ["bandit", Vector2(56.4, 20.6), PI, "breathe", 5.0], "b4": ["bandit", Vector2(57.6, 20.9), PI, "breathe", 4.7],
-			"b5": ["bandit", Vector2(30.5, 23.3), 0.0, "breathe", 5.0], "b6": ["bandit", Vector2(32.0, 23.2), PI, "breathe", 4.6], "b7": ["bandit", Vector2(31.3, 24.1), -PI / 2, "breathe", 5.3],
 		},
 		"clear": Rect2(26.0, 16.0, 36.0, 25.0),
 		"props": {"jugs": Vector2(32.9, 21.6)},
@@ -659,13 +665,12 @@ const PLAYS := {
 			["cam", Vector2(47.0, 35.4), WIDE, 0.9], ["wait", 0.9],
 			["play"],
 			["dark"], ["wait", 0.5],
-			["hide", "b1"], ["hide", "b2"], ["hide", "b3"], ["hide", "b4"], ["hide", "b5"], ["hide", "b6"], ["hide", "b7"], ["set", "back", 1.0, 0.0], ["set", "rug", 0.001, 0.0],
-			["wear", "hero", "", "breathe"], ["place", "hero", Vector2(31.3, 21.6), -1.57], ["cam", Vector2(31.0, 18.3), CLOSE, 0.0], ["wait", 1.1],
-			["act", "hero", "breathe", 5.0],
-			["say", "hero", "Красный ковёр у колодца…", "sly"],
-			["step", "hero", Vector2(31.5, 19.3), 62.0], ["until", "hero"], ["face", "hero", -2.0], ["act", "hero", "steal", 7.0], ["wait", 0.4], ["set", "rug", 1.0, 1.1], ["wait", 1.3],
-			["act", "hero", "breathe", 5.0], ["wait", 0.5],
-			["say", "hero", "Вот и берлога. И слово я теперь знаю.", "glad"],
+			["hide", "b1"], ["hide", "b2"], ["hide", "b3"], ["hide", "b4"],
+			["wear", "hero", "", "breathe"], ["place", "hero", Vector2(37.4, 24.5), -2.4], ["act", "hero", "crouch", 5.0],
+			["place", "b1", Vector2(29.1, 19.3), PI / 2], ["show", "b1"], ["place", "b2", Vector2(32.1, 19.2), 2.6], ["show", "b2"],
+			["cam", Vector2(30.6, 18.3), CLOSE, 0.0], ["wait", 1.1],
+			["cam", Vector2(34.0, 21.6), WIDE, 1.4], ["wait", 1.5],
+			["say", "hero", "Вот он, красный ковёр. Берлога за ним, а у двери сторожа.", "sly"],
 			["wait", 0.3], ["end"],
 		],
 	},
@@ -688,7 +693,6 @@ const PLAYS := {
 			["play"],
 			["cam", Vector2(30.9, 18.4), CLOSE, 0.8], ["step", "hero", Vector2(30.9, 19.15), 66.0], ["until", "hero"], ["face", "hero", -PI / 2], ["act", "hero", "steal", 7.0], ["wait", 0.7],
 			["act", "hero", "breathe", 5.0],
-			["say", "hero", "Ночь длинная.", "calm"],
 			["slam", Vector2(30.8, 18.4)], ["wait", 0.6],
 			["end"],
 		],
@@ -705,11 +709,11 @@ const PLAYS := {
 		"script": [
 			["cam", Vector2(11.0, 3.9), CLOSE, 0.0], ["wait", 1.0], ["act", "kara", "sip", 7.0], ["wait", 1.2],
 			["cam", Vector2(11.0, 5.4), WIDE, 1.3], ["step", "hero", Vector2(11.0, 8.4), 72.0], ["until", "hero"], ["act", "kara", "breathe", 4.0], ["wait", 0.5],
-			["say", "kara", "Слово ты знаешь. А лицо чужое.", "calm"],
+			["say", "kara", "Ты не из моих. Кто пустил?", "calm"],
 			["cam", Vector2(11.0, 7.6), CLOSE, 0.8], ["wait", 0.8],
-			["say", "hero", "За старого водоноса ответишь.", "angry"],
+			["say", "hero", "Сам прошёл. Мне нужен твой кусок скрижали.", "calm"],
 			["cam", Vector2(11.0, 3.9), CLOSE, 0.7], ["wait", 0.7], ["act", "kara", "laugh", 15.0], ["haha", "kara", 4], ["wait", 1.5],
-			["act", "kara", "breathe", 4.0], ["cam", Vector2(11.0, 6.0), WIDE, 0.8], ["wait", 0.8],
+			["act", "kara", "breathe", 4.0], ["say", "kara", "Так подойди и возьми.", "angry"], ["cam", Vector2(11.0, 6.0), WIDE, 0.8], ["wait", 0.8],
 			["end"],
 		],
 	},
@@ -1278,6 +1282,11 @@ static func count(style: String, anim: String) -> int:
 	return (hand[anim]["down"] as Array).size() if style.begins_with("hero") else (hand[anim] as PackedByteArray).size() / 10
 
 
+# дальше по разговору: E, пробел, Enter или щелчок мыши
+static func _pressed(g) -> bool:
+	return g.inp.get("interact", false) or g.inp.get("roll", false) or g.inp.get("left_click", false) or g.inp.get("trade_enter", false)
+
+
 static func tick(g, dt: float) -> void:
 	on["t"] += dt
 	on["wait"] -= dt
@@ -1326,7 +1335,8 @@ static func tick(g, dt: float) -> void:
 			l["bye"] += dt
 			if l["bye"] > 0.22:
 				on["line"] = {}
-		elif l["t"] > said + 1.5 or l["t"] > 0.3 and g.inp["interact"]:
+		# в игре реплика сама не закрывается: ждёт кнопку. Сама идёт только в проверках и записях
+		elif l["t"] > said + 1.5 and (g.scn or g.autotest or g.shot != "") or l["t"] > 0.3 and _pressed(g):
 			if l["t"] < said:
 				l["t"] = said      # первое нажатие дописывает строку
 			else:
@@ -1361,11 +1371,18 @@ static func tick(g, dt: float) -> void:
 	g.air.wet = 0.0
 	g.Skies.calm()
 	g._update_fx(dt)
-	if g.inp["roll"] and on["t"] > 0.5 and on["out"] <= 0.0 and on["play"] == null:
+	# пропустить сценку — только если пробел держат: одно нажатие лишь листает реплику
+	var down: bool = g.Opt.down("roll")
+	on["held"] = on.get("held", 0.0) + dt if down else 0.0
+	var skip: bool = g.inp["roll"] if g.scn or g.autotest or g.shot != "" else on["held"] > 0.9
+	if skip and on["t"] > 0.5 and on["out"] <= 0.0 and on["play"] == null:
+		on["held"] = -1000.0      # пока не отпустит, второй раз не пропускаем
 		var go := _to_play()
 		if go < 0:
+			_catch_up(PLAYS[on["id"]]["script"].size())
 			on["out"] = 0.001
-		elif on["dip"] < 0.0:      # перед заданием пробел листает только разговор
+		elif on["dip"] < 0.0:      # перед заданием пропускается только разговор
+			_catch_up(go)
 			on["i"] = go
 			on["wait"] = 0.0
 			on["until"] = ""
@@ -1378,6 +1395,40 @@ static func tick(g, dt: float) -> void:
 			close(g)
 			return
 	_run(g)
+
+
+# разговор пропустили: всё, что он успел бы поставить (пол, двери, кто где стоит, где выйти), ставим сразу.
+# Без этого «Звёздные круги» открывались без самих кругов (02.01)
+static func _catch_up(go: int) -> void:
+	var script: Array = PLAYS[on["id"]]["script"]
+	for n in range(on["i"], go):
+		var s: Array = script[n]
+		if s[0] == "set":
+			on["runs"] = on["runs"].filter(func(r): return r[0] != s[1])
+			on["v"][s[1]] = s[2]
+		elif s[0] == "end" and s.size() > 1:
+			on["exit"] = (s[1] + on["off"]) * TS
+		elif s.size() > 1 and s[1] is String and on["men"].has(s[1]):
+			var m: Dictionary = on["men"][s[1]]
+			match s[0]:
+				"hide": m["gone"] = true
+				"show": m.erase("gone")
+				"dress": m["style"] = s[2]
+				"wear":
+					m["style"] = s[2]
+					m["anim"] = s[3]
+					m["fps"] = 0.0
+					on["props"].erase(s[3])
+				"place", "go", "step":
+					m["pos"] = (s[2] + on["off"]) * TS
+					m["to"] = null
+					m["walk"] = false
+					m.erase("turn")
+					if s[0] == "place":
+						m["face"] = s[3]
+				"face":
+					m["face"] = s[2]
+					m.erase("turn")
 
 
 # номер шага play, если задание ещё впереди
@@ -1946,5 +1997,6 @@ static func _window(g, c: CanvasItem, l: Dictionary) -> void:
 			row = more
 	c.draw_string(f, Vector2(box.position.x + 44, y), row.left(maxi(0, left)), HORIZONTAL_ALIGNMENT_LEFT, -1, 27, Color("33191c"))
 	if n > String(l["text"]).length():
+		c.draw_string(f, Vector2(box.end.x - 320, box.end.y - 22), g.Opt.say("E или ПРОБЕЛ — дальше · держи ПРОБЕЛ, чтобы пропустить"), HORIZONTAL_ALIGNMENT_RIGHT, 240.0, 17, Color("7a4a3a"))
 		var p := Vector2(box.end.x - 52, box.end.y - 30 + 3.0 * sin(on["t"] * 6.0))
 		c.draw_colored_polygon(PackedVector2Array([p + Vector2(-10, -6), p + Vector2(10, -6), p + Vector2(0, 7)]), red)

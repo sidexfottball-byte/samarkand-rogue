@@ -9,6 +9,11 @@ static func _ok(what: String, good: bool, more = "") -> void:
 		bad.append("%s %s" % [what, str(more)])
 
 
+# вещи в логове без подарочного столика и самовара: их ставит tableware.gd
+static func _things() -> int:
+	return g.Yard.Burrow.lot["blocks"].values().filter(func(b): return not b[0] in ["table_low", "samovar"]).size()
+
+
 static func _count(id: String) -> int:
 	return g.Yard.Burrow.lot["blocks"].values().filter(func(b): return b[0] == id).size()
 
@@ -50,7 +55,7 @@ static func run(game) -> String:
 	Y.restore(null)
 	Y.crates = {}
 	_home(3.0)
-	_ok("новая игра: мало вещей", U.lot["blocks"].size() == N.FIRST.size() and U.ready, U.lot["blocks"])
+	_ok("новая игра: мало вещей", _things() == N.FIRST.size() and U.ready, U.lot["blocks"])
 	_ok("лежанка есть", _count("kurpacha") == 1 and _count("master") == 1 and _count("rack") == 1)
 	_ok("наковальня для первой сабли", _count("anvil") == 1)
 	_ok("верстака, горна и кухни нет", _count("workbench") + _count("horn") + _count("kazan") == 0)
@@ -133,9 +138,9 @@ static func run(game) -> String:
 	U.furnish(g)
 	_ok("старое сохранение", N.has("bench") and N.has("kitchen") and U.Grow.ids() == ["hall", "kitchen", "workshop"] and _count("horn") == 1)
 	g.Bosses.beaten = {"bazaar": "force", "slums": "force", "registan": "force", "observatory": "force"}
-	var was: int = U.lot["blocks"].size()
+	var was: int = _things()
 	_home(4.0)
-	_ok("старому только трофеи", U.Rooms.done("trophies") and _count("horn") == 1 and _count("workbench") == 1 and U.lot["blocks"].size() == was + 5, [was, U.lot["blocks"].size()])
+	_ok("старому только трофеи", U.Rooms.done("trophies") and _count("horn") == 1 and _count("workbench") == 1 and _things() == was + 5, [was, _things()])
 	N.force = false
 	g.Bosses.beaten = won
 	g.runs = runs

@@ -3,7 +3,7 @@ extends RefCounted
 # вся утварь, мебель и грядки ложатся в запас участка (yard.gd, crates) и ставятся там даром,
 # а вору с обжитым логовом и без участка первый участок маклер отдаёт без денег.
 const Yard := preload("res://yard.gd")
-const ALWAYS := {"horn": 1, "anvil": 1, "rack": 1, "armor": 1, "mirror": 1, "master": 1, "stone": 1, "jug": 1}      # стояло в зале у всех
+const ALWAYS := {"horn": 1, "anvil": 1, "rack": 1, "armor": 1, "mirror": 1, "master": 1, "jug": 1}      # стояло в зале у всех
 const ROOM := {"kitchen": {"tandir": 1, "larder": 1}, "garden": {"bed": 3}, "pen": {"trough": 1}, "trophy": {"trophy": 4}}
 
 

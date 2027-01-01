@@ -4,7 +4,7 @@ extends RefCounted
 # (клинок, рукоять, навершие, узор, цвет клинка, цвет рукояти). Так его помнят сумка, сундук, прилавок и земля, и так его видит друг.
 # Рисунок собирается здесь по точкам в тех же размерах, что у обычных вещей. Удар меняют клинок, рукоять и навершие, узор и цвет только красят.
 # У каждой части есть цена: выиграл в одном, уступил в другом. Удар не выше следующего материала (made.gd).
-# Своё не ломается: стёрлось до нуля — затупилось и бьёт вполовину, пока не наточишь. Проверка: tools/svoe_test.gd
+# Своё не тупится и не ломается. Проверка: tools/svoe_test.gd
 const F := preload("res://fine.gd")
 const Card := preload("res://svoe_card.gd")      # рисунок и имя от самого игрока
 const KIND := {"dagger": "dagger", "sword": "sabre", "spear": "spear", "mace": "mace", "axe": "axe"}      # картинка -> вид
@@ -169,20 +169,6 @@ static func need(g, id: String, code: String) -> Dictionary:
 			var what: String = m if m != "X" else ("copper" if g.Tiers.mat(id) == "copper" else "iron")
 			out[what] = int(out.get(what, 0)) + int(more[m])
 	return out
-
-
-# попал: сборка стёрлась на один удар, но не ломается
-static func wear(g, it: Dictionary) -> void:
-	var n := int(it["dur"])
-	if n <= 0:
-		return
-	it["dur"] = n - 1
-	if n == 1:
-		g._sfx("scrape", null, 0.0)
-		g._float("Затупилось!", g.hero.pos + Vector2(-50, -118), Color("ff9a7a"))
-		g._say("%s: оружие затупилось и бьёт вполовину. Наточи в своём горне или у кузнеца." % name_of(g, it["id"], it), 6.0)
-	elif n - 1 == int(int(it.get("max", n)) * 0.2):
-		g._say("%s скоро затупится: осталось %d. Наточи в своём горне или у кузнеца." % [name_of(g, it["id"], it), n - 1], 5.0)
 
 
 static func title(g, id: String, code: String) -> String:

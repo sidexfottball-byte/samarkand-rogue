@@ -35,6 +35,7 @@ static func run(game) -> String:
 	_gates()
 	_paths()
 	_walk()
+	_palace()
 	_saved()
 	g.story = story
 	R.restore(g, null)
@@ -161,6 +162,28 @@ static func _walk() -> void:
 	_ok("после отца открыто кладбище", R.open(g, "oldgrave") and R.shut_at(g, g.town.cell_of("oldgrave")["start"] * TS) == "")
 	g.story["ending"] = ""
 	g.Bosses.restore(null)
+
+
+# стрелка на дворец всегда ведёт на пол, а не в угол квартала, где двери нет
+static func _palace() -> void:
+	g.Bosses.restore(null)
+	for boss in ["bazaar", "slums", "registan", "observatory"]:
+		g.Bosses.beaten[boss] = "force"
+	R.tick(g, 0.1)
+	g.story["ending"] = ""
+	g.Tale.force = true
+	var seen := _flood()
+	var states := [["home", [], []], ["yard", ["palace"], []], ["yard", ["palace"], ["palace", "tray"]], ["emir", ["palace"], ["palace", "tray", "lamps", "chamber"]]]
+	for s in states:
+		g.story["seen"] = ["prologue"] + s[1]
+		g.story["scenes"] = s[2].duplicate()
+		var at: Vector2 = R.spot(g, "boss:palace")
+		_ok("дворец %s: ведёт куда надо" % s[0], R.palace(g) == s[0] and g.lvl.is_floor(g.lvl.tile_of(at).x, g.lvl.tile_of(at).y) and _near(seen, at), [R.palace(g), at / TS])
+	g.Tale.force = false
+	g.story["seen"] = ["prologue"]
+	g.story["scenes"] = []
+	g.Bosses.restore(null)
+	R.step = 1
 
 
 static func _saved() -> void:

@@ -32,10 +32,13 @@ const GLYPHS = [
 
 const Runes := preload("res://rune_page.gd")
 const Carry := preload("res://carry.gd")      # перетаскивание, рюкзак, одежда при себе
+const Hub := preload("res://hub.gd")           # вкладки окна на Tab
+var map_look := false        # карту открыли там, откуда по ней не ходят
 var runes_on := false        # в инвентаре открыта страница рун
 var open := ""           # "" | "inv" | "pause" | "map"
 const Chart := preload("res://chart.gd")
 const Bench := preload("res://bench.gd")       # сетка у наковальни и казана
+var Station = load("res://station.gd")         # станция: навыки, руны, приёмы
 const Coffer := preload("res://coffer.gd")     # сундук и прилавок со своими ячейками
 const DeepMap := preload("res://deep_map.gd")     # карта яруса подземелья
 static var PLACES := Chart.places()     # места на карте: id, название, середина
@@ -394,6 +397,19 @@ func update(g, dt: float) -> bool:
 			_suppress_attack = false
 	var menu_busy: bool = g.menu.page != "" or g.menu.ate
 	g.menu.ate = false
+	if Hub.back >= 0 and (g.menu.page != "set" or open != "pause"):
+		# настройки из окна закрыли: назад на прежнюю вкладку
+		var to: int = Hub.back
+		Hub.back = -1
+		if open == "pause":
+			open = ""
+			_pause_level = 0.0
+			g._jp(KEY_ESCAPE)      # этим Esc закрыли настройки, не окно
+			Hub.go(g, to)
+			return true
+	if Hub.input(g, click, g.get_viewport().get_mouse_position()):
+		_consume_modal_input(g, lmb)
+		return true
 	if menu_busy and is_game_paused():
 		# настройки или вопрос поверх паузы: клавиши этого кадра уже у них
 		g._jp(KEY_ESCAPE)
@@ -448,7 +464,7 @@ func update(g, dt: float) -> bool:
 			return _pause_frame(g, dt, false, false)
 		return open != ""
 	# E и Tab уже прочитаны в _poll_input — берём оттуда
-	var tab: bool = g.inp.get("tab", false) and g.inspect == null and (g.mode != "play" or h.trade == null) and open != "map"
+	var tab: bool = g.inp.get("tab", false) and g.inspect == null and (g.mode != "play" or h.trade == null) and (open != "map" or g.convoy.here == "")
 	if open != "box" and not Coffer.lot.is_empty():
 		Coffer.shut(g)
 	if open == "box":
@@ -458,7 +474,7 @@ func update(g, dt: float) -> bool:
 	if open == "tree":
 		return _tree(g, dt, click, lmb, tab)
 	if tab:
-		if open == "inv":
+		if open in ["inv", "map"]:
 			_close_inventory(g, lmb)
 			return false
 		toggle("inv")
@@ -467,15 +483,18 @@ func update(g, dt: float) -> bool:
 		return true
 	if is_game_paused():
 		return _pause_frame(g, dt, click, true)
-	if open == "" and g.mode == "play" and (DeepMap.here(g) or g.Under.on(g) or g.town != null and g.streets.place == "street") and not trading and h.pick == null and not h.dead and g.inp.get("map", false):
-		open_map(g)
+	# M открывает вкладку карты; у лестницы в логове этим занят сам лаз (den.gd)
+	if open == "" and g.inp.get("map", false) and g.mode in ["play", "lair"] and not trading and h.pick == null and not h.dead and g.Talk.on == null and g.inspect == null \
+			and not g.Yard.building and g.smithy.work.is_empty() and not (g.mode == "lair" and g.Stead.near.get("kind", "") == "exit"):
+		Hub.go(g, Hub.MAP)
+		_consume_modal_input(g, lmb)
 		return true
 	if open == "":
 		return false
 	var mouse: Vector2 = g.get_viewport().get_mouse_position()
 	if open == "map":
 		# Нажатие M внутри карты не выдаётся лестнице даже в кадре подтверждения.
-		if g.mode == "play" and g.inp.get("map", false):
+		if g.inp.get("map", false):
 			open = ""
 			_consume_modal_input(g, lmb)
 			return true
@@ -506,8 +525,6 @@ func update(g, dt: float) -> bool:
 			act = true
 		if freed and Runes.let_go(g, mouse):
 			act = true
-	elif click and Runes.HEADS[1].has_point(mouse):
-		act = true
 	elif click and Carry.SORT.has_point(mouse) and Carry.held.is_empty():
 		Carry.sort(self, g)
 		return true
@@ -548,8 +565,8 @@ func _craft(g, dt: float, click: bool, freed: bool, lmb: bool, rclick: bool, tab
 
 # древо навыков
 func _tree(g, dt: float, click: bool, lmb: bool, tab: bool) -> bool:
-	var shut: bool = tab or g.inp.get("interact", false) and g.Skills.t > 0.15 or g.mode == "play" and g.hero.dead
-	if shut or not g.Skills.frame(g, g.get_viewport().get_mouse_position(), click, dt):
+	var shut: bool = tab or g.inp.get("interact", false) and Station.t > 0.15 or g.mode == "play" and g.hero.dead
+	if shut or not Station.frame(g, g.get_viewport().get_mouse_position(), click, dt, lmb):
 		open = ""
 		_consume_modal_input(g, lmb)
 	return true
@@ -562,6 +579,7 @@ func _keep(g) -> void:
 
 func open_map(g) -> void:
 	open = "map"
+	map_look = false
 	g.convoy.here = ""
 	g.Supply.on = false
 	g.Power.on = false
@@ -600,7 +618,7 @@ func _map_next_pressed() -> bool:
 
 
 func _update_map(g, mouse: Vector2, click: bool) -> void:
-	if g.mode == "play" and g.town != null and g.convoy.here == "":
+	if g.mode == "play" and g.town != null and g.convoy.here == "" and not map_look:
 		var did: String = g.Power.input(g, mouse, click)
 		if did == "":
 			did = g.Supply.input(g, mouse, click)
@@ -625,6 +643,13 @@ func _update_map(g, mouse: Vector2, click: bool) -> void:
 	var turn := int(next_pressed and not prev_pressed and not _map_next_down) - int(prev_pressed and not next_pressed and not _map_prev_down)
 	_map_prev_down = prev_pressed
 	_map_next_down = next_pressed
+	if map_look:      # только посмотреть: наводим, читаем, никуда не идём
+		if mouse != _map_mouse:
+			for i in PLACES.size():
+				if Chart.box(i).has_point(mouse):
+					sel = i
+			_map_mouse = mouse
+		return
 	if under:
 		if g.Under.input(g, mouse, mouse != _map_mouse, click, go, turn) == "go":
 			open = ""
@@ -711,12 +736,12 @@ func _draw_sheet(c) -> void:
 func _draw_map(g, c) -> void:
 	var quilt := Color("8ba69a")
 	_draw_sheet(c)
-	if g.Under.page(g):
+	if g.Under.page(g) and not map_look:
 		_map_heading(c, "ПОД ГОРОДОМ", 105)
 		g.Under.draw_page(g, c)
 		_center(c, g.Under.words(g), 617.0, 18, IVORY)
 		return
-	var mining: bool = g.mode == "play" and g.town != null and g.convoy.here == ""
+	var mining: bool = g.mode == "play" and g.town != null and g.convoy.here == "" and not map_look
 	if mining and g.Power.on:
 		_map_heading(c, "СИЛА", 105)
 		g.Power.draw(g, c)
@@ -731,13 +756,15 @@ func _draw_map(g, c) -> void:
 		g.Power.draw_tab(g, c)
 		_center(c, g.Supply.hint(g), 617.0, 18, IVORY)
 		return
-	_map_heading(c, ("САМАРКАНД" if g.mode != "lair" else "КУДА ВЫЙТИ?") if g.convoy.here == "" else "КУДА ЕХАТЬ?", 105)
+	_map_heading(c, ("САМАРКАНД" if g.mode != "lair" or map_look else "КУДА ВЫЙТИ?") if g.convoy.here == "" else "КУДА ЕХАТЬ?", 105)
 	var dl: Array = g._dests()
 	Chart.draw(g, c, PLACES, sel, dl)
 	if mining:
 		g.Supply.draw_tab(g, c)
 		g.Power.draw_tab(g, c)
 	var line := Chart.hint(g, PLACES[sel][0], dl)
+	if map_look:
+		line = String(PLACES[sel][1]) + (": выход по карте у лестницы" if g.mode == "lair" else "")
 	_inv_diamond(c,Vector2(322,610),3,quilt)
 	_inv_diamond(c,Vector2(958,610),3,quilt)
 	c.draw_line(Vector2(332,610),Vector2(417,610),STROKE)
@@ -803,6 +830,11 @@ func _draw_pause(g, c: CanvasItem) -> void:
 
 
 func draw(g, c) -> void:
+	_draw_page(g, c)
+	Hub.draw(self, g, c)      # вкладки поверх любой страницы окна
+
+
+func _draw_page(g, c) -> void:
 	if is_game_paused():
 		_draw_pause(g, c)
 		return
@@ -829,7 +861,7 @@ func draw(g, c) -> void:
 		Bench.draw(self, g, c)
 		return
 	if open == "tree":
-		g.Skills.draw(self, g, c)
+		Station.draw(self, g, c)
 		return
 	_draw_inventory(g, c)
 
@@ -876,6 +908,13 @@ func _inv_gear(c, i: int, pos: Vector2, name: String, clothes := "", full := fal
 	_inv_label(c, pos+Vector2(-43,50),name,14,MUTED,86,HORIZONTAL_ALIGNMENT_CENTER)
 
 func _inv_item_weapon(c, e: Dictionary, start: Vector2, angle: float, limit: float) -> void:
+	if e["spr"] == "fist":      # пращи больше нет: вместо картинки кулак
+		var at := start + Vector2.from_angle(angle) * limit * 0.5
+		c.draw_rect(Rect2(at + Vector2(-16, -16), Vector2(32, 32)), Color("e6a16c"))
+		for x: float in [-9.0, -1.0, 7.0]:
+			c.draw_rect(Rect2(at + Vector2(x, -16), Vector2(2, 16)), Color("8a5438"))
+		c.draw_rect(Rect2(at + Vector2(-16, 4), Vector2(24, 12)), Color("b9794e"))
+		return
 	var tex := Pix.tex(e["spr"])
 	var scale := minf(3.0, limit / maxf(1.0, Pix.size_of(tex).x)) * 0.5
 	c.draw_set_transform(start, angle, Vector2(scale,scale))
@@ -983,6 +1022,6 @@ func _draw_inventory(g, c) -> void:
 	for n in layout["at"]:
 		if n >= offset and n < offset + INV_CELLS and list[layout["at"][n]]["k"] != "loot" and cell.size == Vector2.ZERO:
 			cell = _inventory_slot(n - offset)
-	Carry.Lesson.draw(self, g, c, list, layout, {"move": [cell], "arm": [Carry.ARM], "eat": [Carry.MEAL, Carry.THIEF], "runes": [Runes.HEADS[1]]})
+	Carry.Lesson.draw(self, g, c, list, layout, {"move": [cell], "arm": [Carry.ARM], "eat": [Carry.MEAL, Carry.THIEF], "runes": [Hub.box(Hub.TREE + 1)]})
 	g.Strip.draw(self, g, c, mouse)
 	Carry.draw_held(self, g, c, list, mouse)

@@ -215,7 +215,8 @@ static func _all() -> void:
 		g.day_n = q
 		for id in O.TREES:
 			for f in [true, false]:
-				var im: Texture2D = g.Pix.tex(O._tex_name(O.look(g, id, f)), int(O.look(g, id, f)[1]))
+				var shot: Array = O.look(g, id, f, g.season())
+				var im: Texture2D = g.Pix.tex(O._tex_name(shot), int(shot[1]))
 				_ok("картинка %s %d" % [id, q], im != null and im.get_width() > 60, im)
 	g.day_n = 20
 	# рубка на своей земле

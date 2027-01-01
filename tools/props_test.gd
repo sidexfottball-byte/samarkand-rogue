@@ -16,8 +16,8 @@ static func run(g) -> String:
 				bad.append("frame_%s_%d" % [name, f])
 				continue
 			var used := art.get_used_rect()
-			# качаются и висят над землёй: бельё, шёлк, поворот дивана; остальное стоит ровно на нижней строке
-			if not name in ["puff", "leaf", "pigeon"] and (used.end.y < size[1] - (4 if size[2] > 1 else 0) or used.size.x < 4):
+			# качаются и висят над землёй: бельё, шёлк, поворот дивана; у забора и калитки кадры привязаны к середине клетки; остальное стоит ровно на нижней строке
+			if not name in ["puff", "leaf", "pigeon", "fm_fence", "fm_gate"] and (used.end.y < size[1] - (4 if size[2] > 1 else 0) or used.size.x < 4):
 				bad.append("foot_%s_%d" % [name, f])
 			for x in range(0, size[0], 3):
 				for y in range(0, size[1], 3):

@@ -2,6 +2,7 @@ extends RefCounted
 # Общее для заданий внутри сценок (weight.gd, belt.gd, shard.gd): как ходит вор, что видно из-за угла, свет взгляда, цель и подсказка
 # area — где можно ходить, walls — что загораживает взгляд, hard — круги [x, y, радиус в точках]; всё в плитках места, off — его угол
 const TS := 48.0
+const Glide := preload("res://glide.gd")
 static var edge := 0.0      # докуда слева сверху полоски вора (vitals.gd): цель на них не заходит
 
 
@@ -55,13 +56,20 @@ static func step(g, p: Vector2, d: Vector2, off: Vector2, area: Array, hard: Arr
 	return p
 
 
+# можно ли туда встать: то же, что проверяет step
+static func fits(g, from: Vector2, at: Vector2, off: Vector2, area: Array, hard: Array) -> bool:
+	if not inside(area, at / TS - off) or press(hard, off, at) > press(hard, off, from) + 0.001:
+		return false
+	return g.Stage.on.get("free", false) or not g._walled(from, at, 12.0) and g._prop_pen(at, 12.0) <= g._prop_pen(from, 12.0) + 0.001
+
+
 # вор идёт сам: mv — куда жмёт игрок, low — крадётся
 static func walk(g, m: Dictionary, mv: Vector2, low: bool, dt: float, off: Vector2, area: Array, hard: Array, speed := 178.0) -> bool:
 	var going := mv.length() > 0.1
 	if going:
 		var d := mv.limit_length() * (104.0 if low else speed) * dt
 		var was: Vector2 = m["pos"]
-		m["pos"] = step(g, was, d, off, area, hard)
+		m["pos"] = Glide.go(was, d, func(from, by): return step(g, from, by, off, area, hard), func(from, at): return fits(g, from, at, off, area, hard))      # упёрся краем: обходит сам
 		m["face"] = rotate_toward(m["face"], mv.angle(), 12.0 * dt)
 		m["gait"] = fposmod(m["gait"] + maxf((m["pos"] as Vector2).distance_to(was), d.length() * 0.35) / 5.0, 12.0)
 	m["walk"] = going

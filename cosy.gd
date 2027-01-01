@@ -2,6 +2,8 @@ extends RefCounted
 # Мебель логова живая: на курпачах спят, на диване и табурете сидят, за столом едят, свет гасят, дутар звенит.
 # Сюда добавляют новую вещь: вид в USE и строку в object(). Кровать, дастархан и сундуки остаются в stead.gd.
 const Pix := preload("res://pix.gd")
+const Turns := preload("res://turns.gd")
+const Lounge := preload("res://lounge.gd")      # чай, курпача, кот и крупный план
 const USE := {"kurpacha": "sleep", "kurpacha_blue": "sleep",
 	"divan": "sit", "divan_blue": "sit", "bench": "sit", "cushion": "sit", "stool": "sit",
 	"table_low": "table", "table_long": "table", "samovar": "tea", "chess": "chess", "dutar": "dutar", "books": "books",
@@ -22,6 +24,8 @@ static func on() -> bool:
 
 static func reset() -> void:
 	seat = {}
+	Lounge.reset()
+	load("res://tableware.gd").reset()
 
 
 static func object(g, lot: Dictionary, k: String, id: String, at: Vector2) -> Dictionary:
@@ -39,7 +43,7 @@ static func object(g, lot: Dictionary, k: String, id: String, at: Vector2) -> Di
 			o["act"] = func(): return g.Stead._rest(g)
 		"sit":
 			o["verb"] = "сесть"
-			o["act"] = func(): return sit(g, id, at)
+			o["act"] = func(): return sit(g, id, at, Turns.of(lot, k))
 		"table":
 			o["r"] = 72.0
 			o["verb"] = "сесть и поесть"
@@ -140,8 +144,9 @@ static func drink(g, word: String) -> bool:
 
 # ---------- сидит ----------
 
-static func sit(g, id: String, at: Vector2) -> bool:
-	seat = {"id": id, "at": at + Vector2(0, 15), "back": g.den.pos, "t": 0.0, "view": PI / 2.0, "high": HIGH.get(id, 0.0), "tea": false}
+static func sit(g, id: String, at: Vector2, turn := 0) -> bool:
+	# повернули вещь — вор смотрит туда же, куда её лицо
+	seat = {"id": id, "at": at + Vector2(0, 15), "back": g.den.pos, "t": 0.0, "view": [PI / 2.0, PI, -PI / 2.0, 0.0][turn], "high": HIGH.get(id, 0.0), "tea": false, "turn": turn}
 	g.den.pos = seat["at"]
 	g._sfx("rustle", null, -8.0)
 	return true
@@ -159,7 +164,7 @@ static func dine(g, at: Vector2) -> bool:
 	# садится за дальний край, лицом к нам; тесно — там, где стоит
 	var to := at + Vector2(0, -20)
 	var free: bool = g.den.can_stand(to)
-	seat = {"id": "table" if free else "cushion", "at": to if free else was, "back": was, "t": 0.0, "view": PI / 2.0 if free else was.angle_to_point(at), "high": 0.0, "tea": true}
+	seat = {"id": "table" if free else "cushion", "at": to if free else was, "back": was, "t": 0.0, "view": PI / 2.0 if free else was.angle_to_point(at), "high": 0.0, "tea": true, "turn": 0}
 	g.den.pos = seat["at"]
 	g._sfx("rustle", null, -8.0)
 	return true
@@ -178,6 +183,7 @@ static func tick(g, dt: float) -> bool:
 	if seat["id"] == "cart":
 		return g.Yard.Burrow.Gears.Rails.ride_tick(g, dt)
 	seat["t"] += dt
+	Lounge.tick(seat)
 	g.Meals.tick_home(g, dt)
 	if g.inp.get("bite", false):
 		g.Meals.home(g, g.den)
@@ -207,10 +213,15 @@ static func draw(g, c: CanvasItem) -> void:
 		g._spr_rig_clip(style, seat["view"], "sip", int(g.time * 5.0) % 8, body, cut)
 	else:
 		g._spr_rig_clip(style, seat["view"], "breathe", int(g.time * 8.0) % 16, body, cut)
+	var turn: int = seat.get("turn", 0)
 	if up > 0.0:
-		legs(c, Vector2(at.x, cut), up)
+		if turn == 0:
+			legs(c, Vector2(at.x, cut), up)
+		elif turn != 2:
+			Lounge.side_legs(c, Vector2(at.x, cut), up, -1.0 if turn == 1 else 1.0)
 	elif seat["id"] == "cushion":
 		Pix.spr(c, "cushion", at + Vector2(0, 10), 3)
+	Lounge.draw(g, c, seat)
 
 
 # ноги со скамьи: колени вперёд, сапоги на полу

@@ -172,6 +172,7 @@ static func after(g) -> void:
 			g._save()
 		_:
 			g._save()
+	g.News.after(g, q["id"])
 
 
 # вышел в главное меню посреди сценки: мир такой, каким был до неё, а сценка начнётся в другой раз заново
@@ -279,8 +280,8 @@ static func tick(g, dt: float) -> void:
 	if id == "palace" and g.story.get("beast", false):
 		_gate(g)
 	Lavka.ruins(g)
-	if id == "bazaar" and Lavka.waiting(g):
-		_offer(g, dt, "lavka")
+	Lavka.salim(g)
+	if id == "bazaar" and Lavka.waiting(g):      # Салим ждёт: сценка начнётся, когда вор сам подойдёт и заговорит
 		return
 	if id == "craft" and Kuznya.waiting(g) and Kuznya.near_smith(g):
 		_offer(g, dt, "kuznya_hello")
@@ -309,6 +310,8 @@ static func tick(g, dt: float) -> void:
 	if id == "rich" and Gilam.waiting(g) and Gilam.near_widow(g):
 		_offer(g, dt, "gilam")
 		return
+	if id == "bazaar" and g.Chapter.active(g):      # сперва первая глава (chapter.gd)
+		return
 	var what := _next(g, id)      # задание бросил на полпути: начнётся снова
 	if not id in QUARTERS or seen(g, what) or Bosses.beaten.has(id) or g.story.get("beast", false) or not Road.open(g, id):
 		return
@@ -316,6 +319,8 @@ static func tick(g, dt: float) -> void:
 		_cell = id
 		_t = 0.0
 	if id == "palace" and not YARD.has_point(g.hero.pos / TS - g.town.cell_off("palace")):
+		return
+	if what in ["barrack", "moon", "chamber"] and not g.Gear.lacks(g, id).is_empty():      # не готов: цель скажет, что сделать
 		return
 	_t += dt
 	if _t > CALM and _quiet(g):

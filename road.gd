@@ -9,6 +9,7 @@ const Talk := preload("res://talk.gd")
 const Places := preload("res://places.gd")
 const Vaults := preload("res://vaults.gd")
 const Bosses := preload("res://bosses.gd")
+const Gear := preload("res://gear_path.gd")
 const WHERE := {"bazaar": "на Базаре", "slums": "в Трущобах", "registan": "на Регистане", "observatory": "в Обсерватории", "palace": "во дворце"}
 const DEBTS := 4                       # прежние расписки: кто раздал все, тому первая закалка даром
 const STEPS := [
@@ -28,7 +29,9 @@ const TEXT := {
 	"boss:slums": "Трущобы: второй кусок у атамана",
 	"boss:registan": "Регистан: третий кусок у начальника стражи",
 	"boss:observatory": "Обсерватория: четвёртый кусок у звездочёта",
-	"boss:palace": "Дворец: найди отца за дверью"}
+	"boss:palace": "Дворец: найди эмира Зулмат-бека"}
+const PALACE := {"home": "Загляни домой: для дворца есть помощь", "yard": "Дворец: зайди во двор дворца",
+	"door": "Открой железную дверь в тронном зале", "emir": "Дворец: найди эмира Зулмат-бека"}
 const EDGE := 58.0                     # на столько стража не подпускает к проходу
 
 static var whole := true                # весь город открыт
@@ -129,18 +132,40 @@ static func goals(g) -> Array:
 
 
 static func text(g, id: String) -> String:
-	if id == "boss:palace" and g.story.get("beast", false):
-		return "Открой железную дверь в тронном зале"
-	if id == "boss:palace" and g.Tale.on(g) and not g._story_seen("palace"):
-		return "Загляни домой: для дворца есть помощь"
-	return TEXT[id]
+	var ready: String = Gear.goal(g, id.get_slice(":", 1))      # сперва своя экипировка
+	if ready != "":
+		return ready
+	return PALACE[palace(g)] if id == "boss:palace" else TEXT[id]
+
+
+# что сейчас делать с дворцом. Двери на улице у эмира нет: ведём туда, где дело правда начнётся
+static func palace(g) -> String:
+	if g.story.get("beast", false):
+		return "door"
+	if g.Tale.on(g):
+		if not g._story_seen("palace"):
+			return "home"
+		if (["palace"] + g.Tale.QUEST["palace"]).any(func(k): return not g.Tale.seen(g, k)):
+			return "yard"
+	return "emir"
 
 
 # куда вести. Пустой ответ (INF) — это обычная цель, её место знает goals.gd
 static func spot(g, id: String) -> Vector2:
-	if id == "boss:palace" and g.Tale.on(g) and not g._story_seen("palace") and not g.story.get("beast", false):
-		return home(g)
-	return Vector2.INF
+	var ready: Vector2 = Gear.spot(g, id.get_slice(":", 1))
+	if ready != Vector2.INF:
+		return ready
+	if id != "boss:palace":
+		return Vector2.INF
+	var off: Vector2 = g.town.cell_off("palace")
+	match palace(g):
+		"home": return home(g)
+		"yard": return (off + g.Tale.YARD.get_center()) * TS
+		"door": return (off + g.Tale.DOOR) * TS
+	for e in g.enemies:
+		if e.boss == "zulmat" and not e.dead and not e.gone:
+			return e.pos
+	return (off + Vector2(32.0, 10.2)) * TS      # его обход по верхнему двору
 
 
 static func home(g) -> Vector2:

@@ -105,18 +105,18 @@ static func _water() -> void:
 	_ok("поливает", "сухих ещё 14" in _info("24,1", "pump"), _info("24,1", "pump"))
 	_run(80.0)
 	_ok("политы все", beds.all(func(b): return b["watered"] == g.day_n), _info("24,1", "pump"))
-	# проспал три дня подряд: одна поливалка держит двенадцать грядок, две лишние сгнили
+	# проспал три дня подряд: одна поливалка поит по двенадцать грядок в день, остальные ждут
 	g.day_n += 3
 	g._garden_sync()
-	_ok("за три дня двенадцать целы, две сгнили", beds.filter(func(b): return not b["rot"]).size() == 12 and beds.filter(func(b): return not b["rot"]).all(func(b): return b["grow"] >= 2), beds.map(func(b): return [b["rot"], b["grow"]]))
-	# встало колесо: как раньше, без полива гниёт
+	_ok("за три дня полито по двенадцать в день", beds.all(func(b): return not b["rot"]) and beds.reduce(func(n, b): return n + int(b["grow"]), 0) >= 33, beds.map(func(b): return [b["rot"], b["grow"]]))
+	# встало колесо: без полива не растёт
 	for b in beds:
 		b.merge({"crop": "piyoz", "grow": 0, "dry": 0, "watered": g.day_n - 1, "rot": false}, true)
 	U.lot["blocks"].erase("25,0")
 	U.rebuild()
 	g.day_n += 3
 	g._garden_sync()
-	_ok("без силы не поливает", beds.all(func(b): return b["rot"]))
+	_ok("без силы не поливает", beds.all(func(b): return b["grow"] == 0 and not b["rot"]))
 
 
 static func _grind() -> void:

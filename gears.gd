@@ -38,7 +38,7 @@ const LIST := {
 	"jar": {"name": "Кувшин с зарядом: копит ток", "cost": {"clay": 3, "iron": 1, "coins": 5}, "hp": 1, "solid": true, "low": true},
 	"spire": {"name": "Медный шпиль: у дальней стены, ловит молнию", "cost": {"copper": 3, "coins": 40}, "hp": 3, "solid": true, "low": true},
 	"pump": {"name": "Поливалка: сама поливает огород на участке", "cost": {"wood": 3, "iron": 2}, "hp": 4, "solid": true, "low": true},
-	"grindstone": {"name": "Точило: точит затупленное оружие", "cost": {"stone": 4, "wood": 3}, "hp": 4, "solid": true, "low": true},
+	"grindstone": {"name": "Точило: само чинит чужое оружие из сундука рядом", "cost": {"stone": 4, "wood": 3}, "hp": 4, "solid": true, "low": true},
 	"mill": {"name": "Мельница: твоя пшеница в муку, вдвое больше", "cost": {"stone": 6, "wood": 2}, "hp": 5, "solid": true, "low": true},
 	"feeder": {"name": "Кормушка на валу: кормит хлев и собирает молоко", "cost": {"wood": 6, "iron": 1}, "hp": 3, "solid": true, "low": true},
 	"lift": {"name": "Подъёмник: товар из логова прямо в лавку", "cost": {"wood": 5, "iron": 3}, "hp": 4, "solid": true, "low": true},

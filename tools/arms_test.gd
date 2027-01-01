@@ -314,7 +314,21 @@ static func run(game) -> String:
 	_tick(40)
 	_ok("стена держит", e.hp == 60, e.hp)
 	_series()
-	# стойка в логове: восемь новых, покупается, помнится; старое сохранение живёт
+	# бросил копьё: кулаки не мешают взять пращу, подобрал — копьё снова в руке
+	for w: String in ["spear", "my_spear"]:
+		_ready_with(w)
+		g.Javelin.cast(g, w, 3)
+		_tick(2)
+		_ok(w + ": бросил — в руке кулаки", g.Javelin.bare(h), h.weapon)
+		g.pause.use(g, g.pause.entries(g).filter(func(q): return q["k"] == "kit")[0])
+		_tick(5)
+		if w == "spear":
+			_ok("после броска праща берётся", not g._stolen_active() and g._weapon_def()["spr"] == "sling", h.weapon)
+			g.Javelin.take(g)
+			_ok("подобранное копьё снова в руке", g._stolen_active() and h.weapon["id"] == "spear", h.weapon)
+		else:
+			_ok("своё копьё улетело: комплект пуст", g.Javelin.bare(h) and g._stolen_active(), h.weapon)
+		g.Javelin.back(g)	# стойка в логове: восемь новых, покупается, помнится; старое сохранение живёт
 	g.enemies.clear()
 	for w: String in NEW:
 		var k: String = g.KIT_ORDER.filter(func(id): return g.KITS[id]["wid"] == w)[0]

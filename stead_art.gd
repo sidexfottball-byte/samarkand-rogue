@@ -1,6 +1,7 @@
 extends RefCounted
 # Картинки хозяйства: горн, наковальня, казан на очаге, тандыр, ларь, грядка, кормушка, полка. Точка та же, что у blocks.gd.
 const F := preload("res://fine.gd")
+const Props := preload("res://props.gd")
 const K := 1.5
 const CLAY := Color("c9925f")
 const BRICK := Color("c9793f")
@@ -285,7 +286,15 @@ static func _t(key: String, make: Callable) -> Texture2D:
 static func crop(c: CanvasItem, at: Vector2, b: Dictionary, state: String, crops: Dictionary, wet: bool, t: float, part := -1) -> void:
 	# part: -1 всё сразу, 0 земля, 1 дальний ряд, 2 ближний. Земля лежит под ногами, а ряды стоят перед вором и за ним
 	if part <= 0:
-		c.draw_texture_rect(_t("soil%s" % wet, func(): return soil(wet)), Rect2(at + Vector2(-24, -48), Vector2(48, 48)), false)
+		if Props.has("fm_soil"):     # объёмная из Blender (tools/blender/farm_props.py)
+			var bed: Texture2D = load("res://pix.gd").tex("fm_soil", 1 if wet else 0)
+			var size: Vector2 = bed.get_size() * K
+			c.draw_texture_rect(bed, Rect2((at - Vector2(size.x * 0.5, size.y - 1.0)).round(), size), false)
+		else:
+			c.draw_texture_rect(_t("soil%s" % wet, func(): return soil(wet)), Rect2(at + Vector2(-24, -48), Vector2(48, 48)), false)
+		if b.get("fert", "") != "":      # крупинки удобрения
+			for k in 10:
+				c.draw_rect(Rect2(at + Vector2(-19 + (k * 17) % 37, -43 + (k * 11) % 36), Vector2(3, 3)), Color("c8a868") if b["fert"] == "navoz" else Color("d8d8e0"))
 	if state == "empty" or part == 0:
 		return
 	if state == "rot":
@@ -301,11 +310,13 @@ static func crop(c: CanvasItem, at: Vector2, b: Dictionary, state: String, crops
 	var Garden = load("res://garden.gd")
 	if b["crop"] in Garden.MELONS and part != 2:
 		Garden.patch(c, b["crop"], stage, at, sin(t * 1.3 + at.x * 0.05) * 0.5)
-	for k in 6 if not b["crop"] in Garden.MELONS else 0:
-		if part > 0 and k / 3 != part - 1:
+	var solid := Props.has("fm_%s" % b["crop"])      # объёмные крупнее: четыре на грядке вместо шести
+	var row := 2 if solid else 3
+	for k in row * 2 if not b["crop"] in Garden.MELONS else 0:
+		if part > 0 and k / row != part - 1:
 			continue
-		var tex := _t("%s%d" % [b["crop"], stage], func(): return F.rim(plant(b["crop"], stage)))
-		var p := at + Vector2(-15 + k % 3 * 15, -25 + k / 3 * 21)
+		var tex: Texture2D = load("res://pix.gd").tex("fm_%s" % b["crop"], stage) if solid else _t("%s%d" % [b["crop"], stage], func(): return F.rim(plant(b["crop"], stage)))
+		var p := at + (Vector2(-11 + k % 2 * 22, -28 + k / 2 * 19) if solid else Vector2(-15 + k % 3 * 15, -25 + k / 3 * 21))
 		var sway := sin(t * 1.6 + p.x * 0.05 + k) * (0.6 if stage > 0 else 0.0)
 		var s: Vector2 = tex.get_size() * K
 		c.draw_rect(Rect2(p + Vector2(-6, -2), Vector2(12, 3)), Color(0.1, 0.05, 0.04, 0.28))

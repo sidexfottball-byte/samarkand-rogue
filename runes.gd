@@ -3,7 +3,7 @@ extends RefCounted
 # Руна живёт в слоте. Огонь, лёд, молния, железо, кровь ложатся в своё оружие, ветер, тень, камень, золото в самого вора.
 # Украденное оружие — тоже своё: один слот у него открыт сразу, а с руной или закалкой оно больше не ломается.
 # Слот оружия открывает закалка (smithy.gd): ступень — плюс один к удару и один слот, до трёх. На воре три слота
-# и ещё по одному за ступень камня предков. Две одинаковые руны в слотах работают как руна второй ступени.
+# и ещё по одному за каждое купленное место (вкладка «Руны»). Две одинаковые руны в слотах работают как руна второй ступени.
 # Без свободного слота руна лежит в мешочке. Вставить и вынуть можно где угодно, даром: страница рун в сумке (rune_page.gd).
 # Поймали — пропало то, что нашёл за эту вылазку; что было в слотах до выхода, остаётся.
 const TS := 48.0
@@ -12,7 +12,6 @@ const Places := preload("res://places.gd")
 static var _arcs = null       # rune_arcs.gd сам берёт отсюда список, поэтому не preload
 const TOP := 3               # сильнее третьей ступени руна не бывает
 const COSTS := [80, 180, 320]
-const HOME := Vector2(500, 668)
 const BODY := 3              # слотов на воре, и ещё по одному за ступень камня предков
 const MANY := 6              # больше стольких одинаковых рун камни не предлагают
 const ARMS := ["ot", "muz", "yashin", "temir", "qon"]        # в оружие, остальные вору
@@ -152,12 +151,6 @@ func fresh(g) -> void:
 	sync(g, true)
 
 
-func objects(g, out: Array) -> void:
-	var full := level >= COSTS.size()
-	out.append({"kind": "elder_stone", "pos": HOME, "r": 58.0, "solid": Rect2(HOME + Vector2(-20, -16), Vector2(40, 18)), "verb": "камень предков", "price": 0 if full else COSTS[level],
-		"info": "слотов на воре: %d · рун в мешочке: %d" % [slots_max(), sum(bag)], "act": func(): return grow(g), "done": "Ещё один слот под руну", "fail": "Не хватает монет" if not full else "Камень уже проснулся"})
-
-
 func grow(g) -> bool:
 	if level >= COSTS.size() or g.bank < COSTS[level]:
 		return false
@@ -252,7 +245,7 @@ func fits(g, id: String) -> String:
 	elif body.count(id) >= TOP:
 		return "Сильнее третьей ступени она не станет."
 	elif body.size() >= slots_max():
-		return "На тебе все слоты заняты. Ещё один даст камень предков."
+		return "На тебе все слоты заняты. Ещё один можно купить: Tab, вкладка «Руны»."
 	return ""
 
 
@@ -520,10 +513,3 @@ func draw_over(g, c: CanvasItem) -> void:
 			pts.append(q + (Vector2(randf_range(-9, 9), randf_range(-9, 9)) if k > 0 and k < 6 else Vector2.ZERO))
 		c.draw_polyline(pts, Color(0.5, 0.8, 1.0, 0.5), 8.0)
 		c.draw_polyline(pts, Color("f0faff"), 3.0)
-
-
-func draw_home(g, c, p: Vector2) -> void:
-	Pix.shadow(c, p + Vector2(0, -3), 26.0, 0.45)
-	Pix.spr(c, "rune_stone", p, 3, 0 if level > 0 else 1)
-	if level > 0:
-		c.draw_circle(p + Vector2(0, -34), 40.0, Color(0.5, 1.0, 0.85, 0.07 + 0.03 * sin(g.time * 2.4)))

@@ -33,7 +33,7 @@ static func update(g, dt: float) -> void:
 	if tick > 0.0:
 		return
 	tick = 0.4
-	var now := deep(g)
+	var now: bool = deep(g) and not g.Chapter.calm(g)      # ночные напасти ждут конца обучения
 	for e in g.enemies:
 		if e.dead or g._is_civ(e) or e.straw or e.job.has("brain") or e.job.has("draw"):
 			continue

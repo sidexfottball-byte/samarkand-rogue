@@ -532,7 +532,10 @@ static func set_up(g, lot: Dictionary, id: String) -> void:
 	var dog := int(lot["dog"])
 	if LIST[id].has("lvl"):
 		_clear(g, lot, Wing.shop(lot), false)
+	var mine := own_hand(lot, id)      # обустроил сам: чужой рукой ничего не сносим
 	for q in cells(id):
+		if mine and (LIST[id].has("big") or lot["blocks"].has(Y(g).key(q[1]))):
+			continue
 		if lot["blocks"].get(Y(g).key(q[1]), [""])[0] != q[0]:      # грядки с урожаем стоят, где стояли
 			_clear(g, lot, Rect2i(q[1], Vector2i.ONE), true)
 	lay(lot, id)
@@ -553,6 +556,11 @@ static func lay(lot: Dictionary, id: String) -> void:
 		Yd.Market.set_up(lot)
 		return
 	_ground(lot, id)
+	var mine := own_hand(lot, id)
+	if mine and LIST[id].has("big"):      # только стены шире: внутри хозяин сам
+		lot["big"][LIST[id]["big"][0]] = int(LIST[id]["big"][1])
+		lot["work"] = {}
+		return
 	if LIST[id].has("lvl"):
 		lot["lvl"] = int(LIST[id]["lvl"])
 		lot["stall"] = false
@@ -577,10 +585,17 @@ static func lay(lot: Dictionary, id: String) -> void:
 				if not lot["blocks"].has(Yd.key(Vector2i(x, y))):
 					lot["floors"][Yd.key(Vector2i(x, y))] = "tiles"
 	for q in cells(id):
-		if lot["blocks"].get(Yd.key(q[1]), [""])[0] == q[0] or B.LIST[q[0]].get("one", false) and Yd.has(lot, q[0]):
+		if mine and lot["blocks"].has(Yd.key(q[1])) or lot["blocks"].get(Yd.key(q[1]), [""])[0] == q[0] or B.LIST[q[0]].get("one", false) and Yd.has(lot, q[0]):
 			continue
 		lot["blocks"][Yd.key(q[1])] = [q[0], int(B.LIST[q[0]]["hp"])]
 	lot["work"] = {}
+
+
+# в этой комнате игрок уже расставлял всё своими руками (ferma.gd)
+static func own_hand(lot: Dictionary, id: String) -> bool:
+	var q: Dictionary = LIST[id]
+	var room: String = q["big"][0] if q.has("big") else q.get("room", q.get("in", ""))
+	return room in lot.get("mine", [])
 
 
 # комната под постройку открывается, как только началась работа

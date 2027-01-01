@@ -10,6 +10,7 @@ const Palms := preload("res://art/hero/palms.gd")
 const Suits := preload("res://suits.gd")
 const Plain := preload("res://plain.gd")
 const Towel := preload("res://towel.gd")          # полотенце в бане
+const MovesArt := preload("res://moves_art.gd")
 const Crowd := preload("res://art/people/grips.gd")
 const DIRS := ["down", "se", "right", "ne", "up"]
 const W := 62
@@ -63,9 +64,10 @@ static func frame(style: String, dir: String, anim: String, f: int) -> Array:
 	if SAME.has(anim):
 		f = f % 4 * int(SAME[anim][1])
 		anim = SAME[anim][0]
-	if not Grips.HAND.has(anim):
+	var held: Dictionary = Grips.HAND[anim] if Grips.HAND.has(anim) else MovesArt.hands(anim)      # боевые приёмы: moves.gd
+	if held.is_empty():
 		return []
-	var hands: Array = Grips.HAND[anim][dir]
+	var hands: Array = held[dir]
 	var n := hands.size()
 	var i := roundi(f / 24.0 * (n - 1)) if smooth else posmod(f, n)
 	var row := part * 5 + DIRS.find(dir)
@@ -180,6 +182,8 @@ static func _citizen(who: String, dir: String, anim: String, f: int) -> Array:
 	anim = anim.trim_prefix("upper_").trim_prefix("feet_").trim_prefix("arms_")
 	var smooth := anim.begins_with("smooth_")
 	anim = anim.trim_prefix("smooth_")
+	if anim.begins_with("mv_"):
+		return _in_move(who, dir, anim, f)
 	var step: String = WALKS[anim][0] if WALKS.has(anim) else anim
 	if who in ["watch", "archer", "shield", "captain"] and not Crowd.HAND[who].has(step) and Crowd.HAND["guard"].has(step):
 		who = "guard"         # такого движения этому стражу не сняли: берём у пешего
@@ -209,6 +213,21 @@ static func _citizen(who: String, dir: String, anim: String, f: int) -> Array:
 	if part != 2 and not (dir in ["up", "ne"] and anim in ["sip", "eat", "play"]):
 		_hold(art, anim, clampi(int(f / 8.0), 0, 3) if smooth else f, hand, map)
 	return [art, hand, map]
+
+
+# стражник внутри боевого приёма: полоса из пяти сторон
+static func _in_move(who: String, dir: String, anim: String, f: int) -> Array:
+	var n := MovesArt.foe_frames(anim)
+	var strip := _people_strip(who + "/" + anim) if n > 0 else null
+	if strip == null:
+		return []
+	var cut := Rect2i(posmod(f, n) * W, maxi(0, DIRS.find(dir)) * H, W, H)
+	var map: Image = null
+	if lit:
+		var turned := _people_strip(who + "/n/" + anim)
+		if turned != null and turned.get_height() == strip.get_height():
+			map = turned.get_region(cut)
+	return [strip.get_region(cut), Vector2(31, 40), map]
 
 
 static func _people_strip(key: String) -> Image:
@@ -367,9 +386,34 @@ static func _read(path: String, webp: bool) -> Image:
 	elif not ResourceLoader.exists(path):
 		return null
 	else:
-		im = (load(path) as Texture2D).get_image()      # в собранной игре лежит только импорт
+		im = _packed(path)      # в собранной игре лежит только импорт
+		if im == null:
+			im = (load(path) as Texture2D).get_image()
 	im.convert(Image.FORMAT_RGBA8)
 	return im
+
+
+# Картинку из сборки достаём сами из .ctex, без видеокарты: _read зовут и из фоновых потоков, а get_image() оттуда
+# ждёт главный поток, который сам ждёт этот поток, — и игра встаёт намертво. null: лежит не в том виде (проверка packed_test)
+static func _packed(path: String) -> Image:
+	var info := ConfigFile.new()
+	if info.load(path + ".import") != OK:
+		return null
+	var f := FileAccess.open(String(info.get_value("remap", "path", "")), FileAccess.READ)
+	if f == null or f.get_buffer(4) != "GST2".to_ascii_buffer():
+		return null
+	f.seek(36)                 # дальше: вид данных, размер, мипы, формат, длина, сама картинка
+	var kind := f.get_32()
+	f.get_32()
+	f.get_32()
+	f.get_32()
+	var data := f.get_buffer(f.get_32())
+	if kind == 1 and data.slice(0, 4) == "PNG ".to_ascii_buffer():      # так помечены очень большие картинки
+		data = data.slice(4)
+	var im := Image.new()
+	if kind == 1 and im.load_png_from_buffer(data) == OK or kind == 2 and im.load_webp_from_buffer(data) == OK:
+		return im
+	return null
 
 
 # сменить людей на лету: забываем нарисованные кадры

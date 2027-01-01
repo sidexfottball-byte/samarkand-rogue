@@ -246,7 +246,7 @@ func on_den(g, l) -> bool:
 	g.Talents.armor = suits
 	g.kits_own = kits + g.Relics.sent.filter(func(id): return not id in kits)      # только что найденное ещё в пути к хозяину
 	if not g.kit in g.kits_own:
-		g.kit = "sling"
+		g.kit = g.Crew.spare(g)
 	g.clothes_own = clothes
 	g.museum.state = shelf
 	return true

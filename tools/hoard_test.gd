@@ -64,6 +64,7 @@ static func run(game) -> String:
 	for r in Y.res: Y.res[r] = 300
 	g.smithy.iron = 200
 	var lot: Dictionary = U.lot
+	lot["tea_set"] = true      # подарок для чая (tableware.gd) здесь не проверяется
 	g.den.pos = U.foot(Vector2i(6, 5))
 	# богатый, но пустой: ни одной вещи не поставить
 	for id in H.kinds():

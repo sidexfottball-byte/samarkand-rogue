@@ -55,10 +55,9 @@ static func take(g, e: Dictionary) -> Dictionary:
 			if id == "sling" or guest(g) or not id in g.kits_own:
 				return {}
 			g.kits_own.erase(id)
-			if not "sling" in g.kits_own:
-				g.kits_own.append("sling")
+			var rest: String = g.Crew.spare(g)
 			if g.kit == id:
-				g.kit = "sling"
+				g.kit = rest
 				_still(h)
 			return {"k": "weapon", "id": g.KITS[id]["wid"], "dur": 1, "max": 1, "src": "", "kit": id}
 	return {}

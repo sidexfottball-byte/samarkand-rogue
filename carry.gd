@@ -296,6 +296,10 @@ static func frame(bag, g, mouse: Vector2, act: Dictionary) -> void:
 	var under := entry_at(g, list, layout, q)
 	if not held.is_empty() and _held(g, list).is_empty():
 		held = {}
+	if q["t"] == "body" and g.Robe.on != "" and held.is_empty() and (act.get("press", false) or act.get("use", false) or act.get("drop", false)):
+		g.Robe.shed(g)
+		g._sfx("rustle", null, -2.0)
+		return
 	if act.get("drop", false):
 		var e := _held(g, list) if not held.is_empty() else under
 		held = {}
@@ -561,6 +565,8 @@ static func life(g, e: Dictionary) -> float:
 		return g.Suits.life(e["id"])
 	if e.has("wid") and (not e.has("dur") or e.get("mine", false)):
 		return float(g.Mettle.left(e["wid"])) / float(g.Mettle.life(e["wid"]))
+	if e.has("dur") and g.Mettle.forged(e.get("ref")):
+		return 1.0
 	if e.has("dur"):
 		return clampf(float(e["dur"]) / maxf(1.0, float(e["ref"].get("max", e["dur"]))), 0.0, 1.0)
 	return -1.0
@@ -616,8 +622,12 @@ static func draw_slots(bag, g, c, list: Array, layout: Dictionary, mouse: Vector
 		var e := entry_at(g, list, layout, {"t": q[0]})
 		if same(held, e):
 			e = {}
-		bag._inv_gear(c, q[2], box.get_center(), q[3], "", not e.is_empty(), box.has_point(mouse))
-		if not e.is_empty():
+		var robe: bool = q[0] == "body" and g.Robe.on != ""      # чужой халат с верёвки надет поверх всего
+		bag._inv_gear(c, q[2], box.get_center(), "Снять" if robe else q[3], "", robe or not e.is_empty(), box.has_point(mouse))
+		if robe:
+			var tex: Texture2D = g.Robe.Art.icon(g.Robe.on)
+			c.draw_texture_rect(tex, Rect2(box.get_center() - tex.get_size() * 0.75, tex.get_size() * 1.5), false)
+		elif not e.is_empty():
 			if e["k"] == "cloth":
 				Pix.spr_center(c, cloth_spr(g, e["id"]), box.get_center(), 2)
 			else:
@@ -633,6 +643,8 @@ static func draw_info(bag, g, c, list: Array, layout: Dictionary, mouse: Vector2
 		bag._inv_label(c, Vector2(552, 561), told, 16, bag.SAND, 505.0)
 	elif not held.is_empty():
 		bag._inv_label(c, Vector2(552, 561), "Положи в клетку или в ячейку. За краем: бросить.", 16, bag.MUTED, 505.0)
+	elif q["t"] == "body" and g.Robe.on != "":
+		bag._inv_label(c, Vector2(552, 561), "Чужой %s: маскировка. Щёлкни, чтобы снять." % g.Robe.NAMES[g.Robe.on], 16, bag.IVORY, 505.0)
 	elif SPACE.has_point(mouse):
 		bag._inv_label(c, Vector2(552, 561), "Мест %d. %s" % [bag.room(g), "Больше уже не сшить." if up >= PRICE.size() else "Побольше сошьёт Ходжа Салим на Базаре: %d" % PRICE[up]], 16, bag.IVORY, 505.0)
 	elif e.is_empty():

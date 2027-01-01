@@ -5,6 +5,7 @@ const Pix := preload("res://pix.gd")
 const Yard := preload("res://yard.gd")
 const Bench := preload("res://bench.gd")
 const Kovka := preload("res://kovka.gd")      # ковка с мехами и бадьёй
+const Unlock := preload("res://unlock.gd")
 const HITS := 4
 const RING := 26.0           # куда должно сжаться кольцо
 const SLACK := 9.0
@@ -149,7 +150,7 @@ func patch(g, id: String) -> bool:
 
 
 func start(g, r: Dictionary, spot := Vector2.ZERO) -> bool:
-	if r.has("secret") and not plan or g.Talents.points < int(r.get("stars", 0)) or Yard.have(g, "iron") < int(r["iron"]) or ["wood", "stone", "copper"].any(func(q): return Yard.have(g, q) < int(r.get(q, 0))):
+	if Unlock.why(g, r) != "" or r.has("secret") and not plan or g.Talents.points < int(r.get("stars", 0)) or Yard.have(g, "iron") < int(r["iron"]) or ["wood", "stone", "copper"].any(func(q): return Yard.have(g, q) < int(r.get(q, 0))):
 		return false
 	# встать сбоку, чтобы заготовку было видно
 	at = spot

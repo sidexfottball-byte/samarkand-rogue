@@ -467,6 +467,7 @@ func update(g, dt: float) -> void:
 		return
 	tick -= dt
 	if live and tick <= 0.0:
+		Sfx.Pack.look(g)
 		_look_round(g)
 		dull = g.hero.hide != null and g.hero.hide["kind"] == "fountain" and g.hero.hide["phase"] == "inside"
 		var t: Vector2i = g.lvl.tile_of(g.hero.pos)

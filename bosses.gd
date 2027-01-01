@@ -20,6 +20,8 @@ const Owl := preload("res://owl_fight.gd")
 const Father := preload("res://father.gd")
 const Unstick := preload("res://unstick.gd")
 const Changer := preload("res://changer_fight.gd")
+const Crew := preload("res://boss_crew.gd")
+const Gear := preload("res://gear_path.gd")
 const W := 22
 const H := 12
 const LIST := {
@@ -136,10 +138,13 @@ static func _fits(g, v: Vector2, room: float) -> bool:
 
 # первый раз дверь спрашивает: внутри бой
 static func _knock(g, id: String, back: Vector2) -> void:
+	Gear.told = -99.0      # сам стучится: сказать сразу, даже если только что говорили
 	if not beaten.has(id) and g.Tale.door(g, id):
 		return
 	if beaten.has(id):
 		g._say("Дом пуст, хозяина больше нет.", 3.0)
+		return
+	if Gear.stop(g, id, true):
 		return
 	var b: Dictionary = LIST[id]
 	var opts := [{"t": "Войти", "act": func():
@@ -156,12 +161,15 @@ static func _knock(g, id: String, back: Vector2) -> void:
 
 
 static func go(g, key: String, back: Vector2) -> void:
+	if Gear.stop(g, key):
+		return
+	Gear.dress(g)
 	g.houses.enter(g, {"id": "boss_" + key, "cell": key, "seed": 5, "kind": "boss", "trade": key, "at": back, "site": [], "painted": false, "base": back})
 
 
 # Зулмат-бек заметил вора во дворце: дальше только тронный зал
 static func watch(g) -> void:
-	if off or g.town == null or g.houses.on or beaten.has("palace"):
+	if off or g.town == null or g.houses.on or beaten.has("palace") or not Gear.lacks(g, "palace").is_empty():
 		return
 	if woke:
 		woke = false
@@ -198,7 +206,7 @@ static func enter(g) -> void:
 	e.nm = b["name"]
 	e.wid = b["wid"]
 	e.armed = b["armed"]
-	e.hp = int(b["hp"])
+	e.hp = int(b["hp"] * Crew.TOUGH)
 	e.state = "patrol"
 	e.job = {"brain": brain, "ward": ward, "end": end, "draw": draw_boss, "big": true, "bossy": true}
 	F["e"] = e
@@ -219,15 +227,15 @@ static func enter(g) -> void:
 			F["name"] = "Зверь за дверью"
 			F["out"] = true
 			e.nm = F["name"]
-			e.hp = Captive.HP
-			F["full"] = Captive.HP
+			e.hp = int(Captive.HP * Crew.TOUGH)
+			F["full"] = e.hp
 			Looks.Mob.warm("captive")
 			g._say("Дверь захлопнулась. Из темноты поднялся зверь.", 4.0)
 			g._sfx("roar", e.pos, 0.0)
 		else:      # человек: чудища внутри него нет, оно за дверью
 			F["man"] = true
-			e.hp = Zulmat.HP
-			F["full"] = Zulmat.HP
+			e.hp = int(Zulmat.HP * Crew.TOUGH)
+			F["full"] = e.hp
 			if quiet:      # сперва разговор в покоях
 				return
 			g._say("%s: «%s»" % [b["name"], b["cry"]], 4.0)
@@ -631,7 +639,7 @@ static func _three() -> bool:
 
 static func _rest(t: float) -> void:
 	F["sniffs"] = false
-	F["rest"] = t if F.get("howls", false) else maxf(t * (0.85 if F["phase"] == 1 else 0.7), minf(t, 0.85))      # отдыхает всё меньше, но ударить успеешь
+	F["rest"] = t if F.get("howls", false) else maxf(t * (0.75 if F["phase"] == 1 else 0.6), minf(t, 0.75))      # отдыхает всё меньше, но ударить успеешь
 	_to("rest")
 
 
@@ -705,9 +713,10 @@ static func _turn(g, e) -> void:
 	var word := ""
 	match F["key"]:
 		"bazaar":
-			word = "Разорить меня вздумал?!"
+			word = "Разорить меня вздумал?! Рыцари, ко мне!"
 			F["queue"] = []
 			F["big_at"] = F["t"] + 1.5
+			Changer.knights(g.Bosses, g)
 		"registan":
 			word = "Рвёт цепь!"
 		"slums":
@@ -1272,6 +1281,7 @@ static func update(g, dt: float) -> void:
 		_touch(g, e)
 		if F.is_empty():
 			return
+	Crew.tick(g, F, e, dt)
 	if F["key"] == "registan":
 		Hound.hold(g.Bosses, g, e, dt)
 		if F.is_empty():

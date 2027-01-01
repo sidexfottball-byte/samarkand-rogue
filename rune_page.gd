@@ -87,6 +87,11 @@ static func let_go(g, mouse: Vector2) -> bool:
 
 
 static func input(bag, g, mouse: Vector2, act: bool) -> bool:
+	if bag.open == "inv" and not bag.runes_on and g._jp(KEY_R):      # руны теперь своей вкладкой окна
+		bag.Carry.Lesson.did(g, "runes")
+		bag.Hub.go(g, bag.Hub.TREE + 1)
+		g._sfx("ui_move", null, -8.0)
+		return true
 	if g._jp(KEY_R) or act and HEADS[1 if not bag.runes_on else 0].has_point(mouse):
 		bag.runes_on = not bag.runes_on
 		told = ""
@@ -140,6 +145,9 @@ static func next(bag, g) -> bool:
 
 static func head(bag, _g, c) -> void:
 	var on: bool = bag.runes_on
+	if not on:      # в инвентаре руны открывает вкладка окна, здесь только заголовок
+		bag._inv_label(c, Vector2(536, 209), "Сумка", 24, bag.IVORY)
+		return
 	bag._inv_label(c, Vector2(536, 209), "Сумка", 24, bag.MUTED if on else bag.IVORY)
 	bag._inv_label(c, Vector2(640, 209), "Руны", 24, bag.IVORY if on else bag.MUTED)
 	bag._inv_label(c, Vector2(712, 209), "R", 13, bag.SAND)

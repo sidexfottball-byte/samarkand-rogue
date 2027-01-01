@@ -460,6 +460,8 @@ func _paint() -> Image:
 			elif _near_floor(x, y) or is_floor(x + 1, y + 2) or is_floor(x - 1, y + 2):
 				M.cap(im, p, x * N, y * N)
 	_wall_shadows(im)
+	if kind == "mine":
+		load("res://greenroom.gd").dress(self, im)
 	_busy.unlock()
 	return im
 
@@ -550,6 +552,7 @@ func _roof_stuff(im: Image, a: Vector2i, s: Vector2i, k: int, tone: Color) -> vo
 func _tile(im: Image, what: String, p: Dictionary, x: int, y: int) -> void:
 	match what:
 		"grass": F.meadow(im, x, y)
+		"lush": load("res://greenroom.gd").floor_tile(im, x, y)      # комната земледелия
 		"vault": _flags(im, load("res://vaults.gd").LOOK[trade], x, y)
 		"yard": F.clay(im, Pix.PAL["mahalla"], x, y)
 		"marble", "carpet": F.marble(im, Pix.PAL["palace"], x, y)

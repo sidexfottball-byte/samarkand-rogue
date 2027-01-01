@@ -312,6 +312,7 @@ static func press(B, g, i: int, mouse: Vector2, ten: bool) -> bool:
 					B.hold_t = -WAIT
 				2:
 					Shop.reprice(lot, id, 0)
+					g.Guides.did(g, "price")
 					g._sfx("ui_move", null, -8.0)
 				3:
 					var n := take(B, g, id)
@@ -344,6 +345,7 @@ static func cost(B, g, i: int, by: int) -> void:
 		return
 	var x := Shop.first(B.lot, id)
 	Shop.reprice(B.lot, id, clampi(Shop.price(g, B.lot, x) + by, 1, maxi(2, Shop.usual(g, B.lot, x) * B.DEAREST)))
+	g.Guides.did(g, "price")
 	g._sfx("ui_move", null, -12.0)
 
 

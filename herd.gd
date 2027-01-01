@@ -279,7 +279,7 @@ static func _ok(g, lot: Dictionary, p: Vector2) -> bool:
 	if not g.Yard.inside(lot, c) or "byre" in lot.get("land", []) and g.Yard.Wing.at(lot, c) != "byre":      # в лавку скотина не ходит
 		return false
 	var k: String = g.Yard.key(c)
-	return not (g.Yard.whole(lot, k) and (g.Yard.B.LIST[lot["blocks"][k][0]].get("solid", false) or lot["blocks"][k][0] == "door"))
+	return not (g.Yard.whole(lot, k) and (g.Yard.B.LIST[lot["blocks"][k][0]].get("solid", false) or lot["blocks"][k][0] in ["door", "gate"]))      # калитка — только людям
 
 
 static func _way(g, lot: Dictionary, a: Vector2, b: Vector2) -> bool:

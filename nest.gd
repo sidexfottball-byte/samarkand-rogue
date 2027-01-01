@@ -8,14 +8,14 @@ const WALL := Color("c98f5e")
 # id, чей босс, сколько стоит раньше срока, что сказать
 const STAGES := [
 	{"id": "bench", "boss": "bazaar", "say": "Верстак из лавки Абдуллы-бая теперь твой: мастери мебель и механизмы."},
-	{"id": "workshop", "boss": "slums", "cost": 250, "name": "мастерская", "say": "Доски долой! Мастерская: горн и точильный камень атамана, наковальня рядом."},
+	{"id": "workshop", "boss": "slums", "cost": 250, "name": "мастерская", "say": "Доски долой! Мастерская: горн атамана, наковальня рядом."},
 	{"id": "kitchen", "boss": "registan", "cost": 250, "name": "кухня", "say": "Доски долой! Кухня: казан, тандыр и полки из караульни."},
 	{"id": "trophies", "boss": "observatory", "say": "Открылась комната трофеев. На подставках память о каждой победе."}]
 # что стоит с первого дня и что приходит с этапом
 const FIRST := [["rack", Vector2i(0, 0)], ["armor", Vector2i(2, 0)], ["master", Vector2i(8, 6)], ["kurpacha", Vector2i(2, 6)], ["anvil", Vector2i(4, 6)], ["jug", Vector2i(0, 2)]]      # наковальня нужна сразу: первая сабля (first_arm.gd)
 const COMES := {
 	"bench": [["workbench", Vector2i(0, 6)]],
-	"workshop": [["horn", Vector2i(13, 0)], ["anvil", Vector2i(15, 0)], ["stone", Vector2i(19, 3)]],
+	"workshop": [["horn", Vector2i(13, 0)], ["anvil", Vector2i(15, 0)]],
 	"kitchen": [["kazan", Vector2i(-7, 0)], ["tandir", Vector2i(-5, 0)], ["larder", Vector2i(-3, 0)]]}
 # вещи, что жили в зале, пока не было своей комнаты
 const MOVES := {"workshop": [["master", Vector2i(8, 6), Vector2i(18, 0)], ["anvil", Vector2i(4, 6), Vector2i(15, 0)], ["workbench", Vector2i(0, 6), Vector2i(15, 3)]], "kitchen": [["jug", Vector2i(0, 2), Vector2i(-8, 2)]]}

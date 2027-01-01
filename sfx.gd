@@ -3,6 +3,7 @@ extends RefCounted
 # Таблица громкостей и вариантов — sounds/list.gd. Кто, где и когда звучит, решает ears.gd.
 
 const LIST: Dictionary = preload("res://sounds/list.gd").LIST
+const Pack := preload("res://sfxpack.gd")      # записанные шаги, клинки и погода вместо части этих звуков
 
 # старые имена: если где-то остался прежний вызов, он не замолчит
 const OLD := {"step": "step_stone", "hit": "hit_cut", "whoosh": "sw_blade", "draw": "dev_draw"}
@@ -13,6 +14,8 @@ static var _last := {}               # какой вариант звучал п
 
 
 static func takes(name: String) -> Array:
+	if Pack.has(name):
+		return Pack.takes(name)
 	if not _cache.has(name):
 		var n: int = LIST[name][0]
 		var list := []
@@ -26,6 +29,7 @@ static func takes(name: String) -> Array:
 
 
 static func pick(name: String) -> AudioStream:
+	name = Pack.swap(name)
 	var list := takes(name)
 	var k := randi() % list.size()
 	if list.size() > 1 and k == _last.get(name, -1):

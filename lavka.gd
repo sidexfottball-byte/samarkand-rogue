@@ -12,7 +12,8 @@ const Talk := preload("res://talk.gd")
 const WOOD := 8
 const SALIM := Vector2(44.6, 33.8)      # где Салим сидит на Базаре: лавку берём ближайшую к нему
 const STALL := Vector2(-3.6, 3.2)       # прилавок с навесом у стены, левее двора: плитки от двери
-const GROVE := Vector2(27.0, 36.0)      # тополя в кишлаке
+const TREES := [Vector2(-6.5, 3.4), Vector2(-8.0, 5.0), Vector2(5.0, 4.0)]      # тополя у самой лавки, чтобы не бегать в кишлак: плитки от двери
+const Fest := preload("res://fest.gd")
 
 static var demo_hold := false
 static var q := {}                      # задание идёт
@@ -64,14 +65,49 @@ static func origin(g) -> Vector2:
 
 static func words(g) -> String:
 	var n: int = g.Yard.have(g, "wood")
-	return "Своя лавка: наруби тополей в кишлаке, дерево %d/%d" % [mini(n, WOOD), WOOD] if n < WOOD else "Своя лавка: почини прилавок и навес на Базаре"
+	return "Своя лавка: сруби тополя у лавки, дерево %d/%d" % [mini(n, WOOD), WOOD] if n < WOOD else "Своя лавка: почини прилавок и навес на Базаре"
 
 
 static func spot(g) -> Vector2:
 	if g.Yard.have(g, "wood") >= WOOD:
 		var d := find(g)
 		return d["at"] + STALL * TS if not d.is_empty() else (g.town.cell_off("bazaar") + SALIM) * TS
-	return (Way.off("village") + GROVE) * TS
+	var best := Vector2.INF
+	for p in g.props:      # ближайший ещё не срубленный тополь
+		if p.get("lavka_tree", false) and not p.get("bare", false) and not p["taken"] and (best == Vector2.INF or g.hero.pos.distance_to(p["pos"]) < g.hero.pos.distance_to(best)):
+			best = p["pos"]
+	if best != Vector2.INF:
+		return best
+	var door_ := find(g)
+	return door_["at"] if not door_.is_empty() else (g.town.cell_off("bazaar") + SALIM) * TS
+
+
+# каждый кадр в городе (tale.gd): пока лавку не показали, Салим ждёт на Базаре. Сценка — только когда вор сам заговорит
+static func salim(g) -> void:
+	if g.town == null or g.lvl.key != "bazaar":
+		return
+	var want: bool = waiting(g) and not find(g).is_empty()
+	var have: bool = g.props.any(func(p): return p["name"] == "salim_wait")
+	if not want:
+		if have:
+			g.props = g.props.filter(func(p): return p["name"] != "salim_wait")
+		return
+	if have:
+		return
+	var at: Vector2 = g.town.cell_off("bazaar") + SALIM
+	var free: Vector2 = Fest._free(g, at.x, at.y, 30.0)
+	if free.x < 0.0:
+		free = at
+	var p := Places._use(g, "salim_wait", free.x, free.y, [[Vector2(0, -8), 16.0]], "Поговорить: Салим про лавку", func(gm, _q): gm.Tale.play(gm, "lavka", gm.hero.pos))
+	p["draw"] = func(c, r): g.streets.person(c, "merchant", r["pos"], Vector2.DOWN, g.time, true)
+
+
+# где стоит Салим: сюда ведёт стрелка, пока он не показал лавку
+static func salim_spot(g) -> Vector2:
+	for p in g.props:
+		if p["name"] == "salim_wait":
+			return p["pos"]
+	return (g.town.cell_off("bazaar") + SALIM) * TS
 
 
 # каждый кадр в городе (tale.gd): пока лавка не починена, у двери лежат обломки
@@ -91,6 +127,15 @@ static func ruins(g) -> void:
 			r["label"] = ""
 		elif g.Stage.on.is_empty():
 			art(g, c, r["pos"], [0.0, 0.0, 0.0], 0)
+	for k in TREES.size():      # у каждого своя метка: срубленный помнится и не вырастает заново при новом заходе
+		var id := "lavka%d" % k
+		if g.props.any(func(q): return q.get("nid", "") == id):
+			continue
+		var free: Vector2 = Fest._free(g, d["at"].x / TS + TREES[k].x, d["at"].y / TS + TREES[k].y, 30.0)
+		if free.x >= 0.0:
+			var tree: Dictionary = g.Works.node(g, "poplar", free.x, free.y, id)
+			tree["lavka_tree"] = true
+			tree["cols"] = []      # стоят у дороги: сквозь них можно пройти
 
 
 # Салим показал: тополя открыты, стрелка на них
@@ -100,7 +145,7 @@ static func shown(g) -> void:
 		g.story["lavka_door"] = d["id"]
 	Way.pin = {}
 	g.Goals.pick = ""
-	g._say("Своя лавка: наруби тополей в кишлаке у реки. Нужно дерева %d." % WOOD, 7.0)
+	g._say("Своя лавка: сруби тополя прямо у лавки (бей по ним мышью). Нужно дерева %d." % WOOD, 7.0)
 
 
 # ---------- дверь ----------
@@ -123,7 +168,7 @@ static func offer(g, d: Dictionary) -> bool:
 		return true
 	var n: int = g.Yard.have(g, "wood")
 	if n < WOOD:
-		g._say("Прилавок сгнил, навес порван. Нужно дерева %d, у тебя %d. Тополя в кишлаке у реки." % [WOOD, n], 6.0)
+		g._say("Прилавок сгнил, навес порван. Нужно дерева %d, у тебя %d. Тополя растут рядом." % [WOOD, n], 6.0)
 		g._sfx("latch", null, -4.0)
 		return true
 	g.Tale.play(g, "remont", g.hero.pos)
@@ -142,7 +187,7 @@ static func own(g) -> void:
 	g.Yard.Market.earn(g, lot, "Пиала", 20)
 	var n: int = g.Yard.Market.flush(g)
 	Way.pin = {}
-	g.props = g.props.filter(func(p): return p["name"] != "lavka_ruin")
+	g.props = g.props.filter(func(p): return p["name"] != "lavka_ruin" and not p.get("lavka_tree", false))
 	g._sfx("good", null, 0.0)
 	g._say("Лавка твоя! " + ("Добыча из дома уже здесь: %d. " % n if n > 0 else "") + "E у прилавка: товар и выручка. Строитель у ворот расширит.", 8.0)
 

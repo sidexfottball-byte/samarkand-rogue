@@ -69,6 +69,8 @@ static func _enter(key: String) -> void:
 	B.go(g, key, g.hero.pos)
 	g.hero.hp = 9
 	g.hero.faint_t = 0.0
+	g.kits_own = ["sling", "sabre"]      # пращой боссов не взять (boss_crew_test): бот дерётся саблей
+	g.kit = "sabre"
 	g.hunger = 100.0      # тут проверяют боссов: в долгом прогоне вор иначе голодает и падает в обморок
 	g.Needs.water = 100.0
 
@@ -138,6 +140,9 @@ static func _force(key: String, man := false) -> void:
 		_ok(key + " хватает зубами", seen.has("gd_lunge"), seen.keys())
 	else:
 		_ok(key + " уворачивался", seen.has({"bazaar": "guard", "slums": "kr_slide"}.get(key, "slip")), seen.keys())
+	if key == "bazaar":      # на половине жизни пришли двое рыцарей со щитами и после победы не враги
+		var men: Array = B.F["men"].filter(func(m): return not m.has_meta("crew"))
+		_ok("меняла позвал рыцарей", men.size() == 2 and men.all(func(m): return m.type == "shield" and (m.dead or m.gone or m.state == "patrol")), men.map(func(m): return [m.type, m.state, m.hp]))
 	_ok(key + " силой", B.beaten.get(key, "") == "force", [e.hp, t / 60, B.F.get("step", "?")])
 	print("BOSS %s сила: %d с, ударов по герою %d, повадки %s" % [key, t / 60, hurt, seen.keys()])
 	_finish(key, "force")

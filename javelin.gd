@@ -51,9 +51,7 @@ static func cast(g, w: String, dmg: int) -> void:
 	var item = null
 	if not own:
 		item = h.weapon
-		if g.Svoe.mine(g, item) and not g.runes.mine(g, item["id"]):
-			g.Svoe.wear(g, item)
-		elif not g.runes.mine(g, item["id"]):
+		if not g.runes.mine(g, item["id"]) and not g.Mettle.forged(item):
 			item["dur"] = maxi(1, int(item["dur"]) - 1)
 	var arms: Dictionary = g.Oils.load_shot(g, h.runes.duplicate())
 	out = {"id": w, "mat": "" if own else g.Svoe.mat(g, item["id"], item), "runes": arms, "own": own, "item": item, "pos": h.pos + dir * 16.0, "dir": dir, "left": FAR, "dmg": dmg, "hits": [], "stuck": "", "e": null, "t": 0.0, "prop": null, "lift": LIFT, "swing": true}
@@ -98,7 +96,10 @@ static func tick(g, dt: float) -> void:
 		back(g)
 		return
 	out["home"] = g.lvl
-	if h.weapon == null and out["own"] and g.kit == "my_spear" or bare(h):
+	var spent: bool = out["own"] and g.kit == "my_spear"      # улетел сам комплект: брать нечего, кроме кулаков
+	if bare(h) and (h.holster or h.blade_on != "") and not spent:
+		h.weapon = null      # выбрал другое оружие: пустые руки не перебивают выбор (02.01: пращу было не взять)
+	if h.weapon == null and spent or bare(h):
 		h.weapon = FIST.duplicate()
 		h.holster = false
 	out["t"] += dt

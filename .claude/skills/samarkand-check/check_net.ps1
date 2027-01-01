@@ -1,5 +1,5 @@
-﻿# tools/net_check.sh without bash. Real-time pairs, so few at once: check_net.ps1 [-Parts a,b] [-Pairs n]
-param([string]$Parts = 'meet show fight peace coins things men den cart yard again deep halt boss hall under ways back rope bad cut gone', [int]$Pairs = 4)
+# tools/net_check.sh without bash. Real-time pairs, so few at once: check_net.ps1 [-Parts a,b] [-Pairs n]
+param([string]$Parts = 'meet show fight peace coins things men den cart yard again deep halt boss hall under ways back rope ferma trees bad cut gone', [int]$Pairs = 4)
 [Console]::OutputEncoding = [Text.Encoding]::UTF8
 $exe = if ($env:GODOT) { $env:GODOT } else { 'D:\GodotProjects\Godot48\Godot_v4.8-stable_win64_console.exe' }
 $p = (Resolve-Path (Join-Path $PSScriptRoot '..\..\..')).Path

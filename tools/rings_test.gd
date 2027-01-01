@@ -64,8 +64,15 @@ static func run(game) -> String:
 	City._fresh("observatory")
 	g.enemies = g.enemies.filter(func(e): return e.type == "merchant")
 	City._say("пока круги не стоят, дверь не пускает", T.door(g, "observatory") and not g.houses.on, g.Stage.on.get("id", ""))
+	# разговор пропустили сразу: круги на полу всё равно должны встать
 	T.play(g, "rings")
-	City._say("разговор доходит до задания", Belt._until(Belt._playing, 40.0), g.Stage.on.get("i", -1))
+	Belt._frame(30)
+	g.inp["roll"] = true
+	City._say("после пропуска задание идёт", Belt._until(Belt._playing, 10.0), g.Stage.on.get("i", -1))
+	City._say("после пропуска круги на месте", g.Stage.on.get("v", {}).get("rise", 0.0) >= 1.0, g.Stage.on.get("v", {}))
+	T.quit(g)
+	T.play(g, "rings")
+	City._say("разговор доходит до задания",Belt._until(Belt._playing, 40.0), g.Stage.on.get("i", -1))
 	Belt._frame(20)
 	var a: Array = W.q["ang"].duplicate()
 	W.turn(2, 0.4)

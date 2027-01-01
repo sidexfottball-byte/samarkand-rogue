@@ -709,8 +709,9 @@ static func update(g, dt: float) -> void:
 		if p["name"] == "day_stash":
 			p["kind"] = "use" if found != g.day_n and stash_of(g.day_n)[0] == p["place"] else "deco"
 	_pools(g, dt)
-	_luck(g, dt)
-	_watch(g, dt)
+	if not g.Chapter.calm(g):
+		_luck(g, dt)
+		_watch(g, dt)
 
 
 # лужи лежат на земле, под ногами у всех

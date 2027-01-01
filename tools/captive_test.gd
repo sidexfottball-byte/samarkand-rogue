@@ -46,11 +46,14 @@ static func run(game) -> String:
 	g.Tale.force = true
 	g.story = {"seen": ["prologue", "palace"], "letters": [], "fence": "spare", "friend": true, "keys": true, "ending": "", "scenes": ["palace", "tray", "lamps", "chamber", "nigora"], "beast": true}
 	City._fresh("palace")
+	g.kits_own = ["sling", "sabre"]      # пращой зверя не взять (boss_crew_test)
+	g.kit = "sabre"
+	g.Crew.off = true                # повадки проверяем без теней
 	_enter()
 	var F: Dictionary = g.Bosses.F
 	var e = F["e"]
 	var L = g.Bosses.Looks
-	City._say("зверь", F.get("beast", false) and e.hp == g.Bosses.Captive.HP and F["phase"] == 1, [e.hp, F["phase"]])
+	City._say("зверь", F.get("beast", false) and e.hp == int(g.Bosses.Captive.HP * g.Crew.TOUGH) and F["phase"] == 1, [e.hp, F["phase"]])
 	# на каждый шаг в обеих половинах есть свой рисунок
 	for phase in [1, 2]:
 		for step in ["walk", "rest", "dizzy", "paw", "feint", "crouch", "leap", "land", "chain", "aim", "dash", "still", "tear", "shrug"]:
@@ -111,13 +114,14 @@ static func run(game) -> String:
 	City._say("без цепи не хлещет, зато несётся", not seen.has("chain") and seen.has("dash") and seen.has("leap"), seen.keys())
 	# весь бой честно, ботом
 	g.houses.leave(g, Vector2.INF, true)
+	g.Crew.off = false               # а весь бой с тенями, как в игре
 	_enter()
 	F = g.Bosses.F
 	e = F["e"]
 	Bot.hurt = 0
 	seen = {}
 	var t := 0
-	while t < 60 * 300 and not g.Bosses.F.is_empty() and F["over"] == "":
+	while t < 60 * 600 and not g.Bosses.F.is_empty() and F["over"] == "":
 		t += 1
 		seen[F["step"]] = true
 		var dodge: Vector2 = Bot._dodge()

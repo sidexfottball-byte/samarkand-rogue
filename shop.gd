@@ -1001,6 +1001,9 @@ static func cash(g, lot: Dictionary) -> int:
 		return ask
 	var n := empty_till(lot)
 	pour(g, n)
+	if n > 0:
+		g.Guides.did(g, "till")
+		g.Chapter2.took(g, n)
 	return n
 
 

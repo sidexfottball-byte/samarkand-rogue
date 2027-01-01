@@ -351,7 +351,40 @@ static func apply(g, p: Dictionary) -> void:
 		p["kind"] = "deco"
 		p["cols"] = []
 		p["los"] = false
-		p["draw"] = func(c, q): _paint_low(g, c, q["pos"], q["up"], g.season())
+		p["draw"] = func(c, q): _paint_low(g, c, q["pos"], q["up"], seen(g))
+
+
+# ---------- вдвоём по сети (net_yard.gd) ----------
+
+# что срублено в городе и ещё не отросло: этим хозяин делится с другом
+static func cuts(g) -> Dictionary:
+	var out := {}
+	for tid in st["cut"]:
+		if g.day_n - int(st["cut"][tid]) < BACK:
+			out[tid] = int(st["cut"][tid])
+	return out
+
+
+# срубил друг: пень и тут. falling — показать, как валится
+static func cut_by_friend(g, list: Dictionary, falling := false) -> void:
+	var changed := {}
+	for tid in list:
+		var d = list[tid]
+		if (d is float or d is int) and String(tid).length() < 40 and st["cut"].size() < 4000 and int(d) > int(st["cut"].get(tid, -99)):
+			st["cut"][String(tid)] = int(d)
+			st["got"].erase(String(tid))
+			changed[String(tid)] = true
+	if changed.is_empty():
+		return
+	day = -1      # tick переложит деревья: пни, ростки
+	if g.town == null:
+		return
+	for p in g.town.props_all:
+		if p.has("tid") and changed.has(p["tid"]):
+			var at: Vector2 = p["pos"]
+			if falling and p.get("up", 3) == 3:
+				_fall(g, p["tree"], at, true, false)
+			g.air.shade = g.air.shade.filter(func(r): return r.position != at)
 
 
 # дерево рядом с вором. На участке это клетка, в городе вещь на улице
@@ -451,7 +484,7 @@ static func _mine(g) -> bool:
 static func input(g) -> void:
 	if _mine(g):
 		return
-	if not g.inp.get("attack", false) or g.hero.ride != null or g.hero.dead or g.hero.atk_t > 0.0 or g.hero.roll_t > 0.0 or g.hero.hide != null or g.wanted or g.net.swapped or g.foreign:
+	if not g.inp.get("attack", false) or g.hero.ride != null or g.hero.dead or g.hero.atk_t > 0.0 or g.hero.roll_t > 0.0 or g.hero.hide != null or g.wanted or g.net.swapped:
 		return
 	if _busy(g):
 		return
@@ -536,6 +569,7 @@ static func fell(g, p: Dictionary) -> void:
 		p["hits"] = HITS
 		p.erase("felled")
 		g.air.shade = g.air.shade.filter(func(r): return r.position != at)
+		g.net.yard.op({"op": "cut", "tid": p["tid"], "day": g.day_n})      # пень и у друга
 	else:
 		var lot: Dictionary = g.Yard.here(g)
 		var b: Dictionary = lot["beds"].get(p["block"], {})
@@ -673,7 +707,7 @@ static func _stall(g) -> void:
 		Pix.shadow(c, q["pos"] + Vector2(0, -3), 62.0, 0.4)
 		g.streets.person(c, "elder", q["pos"] + Vector2(4, -34), Vector2.DOWN, g.time, true)
 		for k in 4:
-			Pix.spr(c, "nihol", q["pos"] + Vector2(-48 + k * 32, -10 if k % 2 else 0), 3, 3 + mini(maxi(g.season() - 1, 0), 2))
+			Pix.spr(c, "nihol", q["pos"] + Vector2(-48 + k * 32, -10 if k % 2 else 0), 3, 3 + mini(maxi(seen(g) - 1, 0), 2))
 		for k in 3:
 			Pix.spr(c, "s_" + ["olma", "anor", "orik"][k], q["pos"] + Vector2(-26 + k * 26, 6), 2)
 
@@ -729,13 +763,22 @@ static func where(g) -> Dictionary:
 # ---------- вид ----------
 
 # столбец в ленте дерева: цвет, лето, осень, лето с плодами, осень с плодами, а зимой голые ветки
-static func look(g, id: String, fruit: bool) -> Array:
-	var s: int = g.season()
+static func look(g, id: String, fruit: bool, s := -1) -> Array:
+	if s < 0:
+		s = seen(g)
 	if s == 3:
 		return ["tut", 24]
 	if id == "tut":
 		return ["tut", 8 if fruit else (0 if s < 2 else 16)]
 	return [KIND[id]["art"], (3 if s < 2 else 4) * 8 if fruit else s * 8]
+
+
+# какое время года видно вокруг. На улице земля и крыши нарисованы в тот сезон, в какой вор вошёл в район:
+# деревья берут тот же, иначе с новым днём они одни вдруг голые и в снегу. Что плодоносит, решает g.season()
+static func seen(g) -> int:
+	if g.houses.on or g.mode == "lair":
+		return 1      # во дворе дома и под землёй снега нет: дерево всегда зелёное
+	return g.lvl.season if g.mode == "play" and g.lvl != null else g.season()
 
 
 static func _tex_name(q: Array) -> String:
@@ -745,7 +788,7 @@ static func _tex_name(q: Array) -> String:
 static func paint(g, c: CanvasItem, id: String, fruit: bool, pos: Vector2, bend: float, mod: Color, shake := 0.0) -> void:
 	var at := pos + Vector2(roundf(sin(g.time * 55.0) * shake * 5.0), 0)
 	if not Pix.Props.has("tut"):      # F2: прежние рисунки
-		Pix.sway(c, "tut" if id == "tut" else "anar", at, 3, 1 if g.season() < 2 else g.season(), bend, mod)
+		Pix.sway(c, "tut" if id == "tut" else "anar", at, 3, 1 if seen(g) < 2 else seen(g), bend, mod)
 		return
 	var q := look(g, id, fruit)
 	Pix.sway(c, _tex_name(q), at, 3, int(q[1]) + int(g.time * 5.0 + pos.x * 0.013) % 8, bend * 0.6 + shake * 9.0 * sin(g.time * 30.0), mod)
@@ -771,7 +814,7 @@ static func _paint_low(g, c: CanvasItem, at: Vector2, up: int, season: int) -> v
 
 static func _paint_vine(g, c: CanvasItem, at: Vector2, n: int) -> void:
 	Pix.shadow(c, at + Vector2(0, -4), 24.0, 0.4)
-	g.Yard.Land.Art.vine(c, at, 0 if g.season() == 3 else n, g.time)
+	g.Yard.Land.Art.vine(c, at, 0 if seen(g) == 3 else n, g.time)
 
 
 # своё дерево: at — низ клетки
@@ -782,7 +825,7 @@ static func draw_lot(g, c: CanvasItem, lot: Dictionary, k: String, at: Vector2, 
 	var foot := at + Vector2(0, -8)
 	var up := stage(b)
 	if up < 3:
-		_paint_low(g, c, foot - Vector2(0, 6), up, g.season())
+		_paint_low(g, c, foot - Vector2(0, 6), up, seen(g))
 		if dry(g, b):
 			var d := foot + Vector2(0, [-50, -92, -150][up] + sin(g.time * 3.0) * 2.0)
 			c.draw_colored_polygon(PackedVector2Array([d + Vector2(0, -8), d + Vector2(5, 1), d + Vector2(0, 5), d + Vector2(-5, 1)]), Color("2a5a88"))

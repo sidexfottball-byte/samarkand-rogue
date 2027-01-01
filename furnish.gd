@@ -3,6 +3,7 @@ extends RefCounted
 # Вещи не покупают: их крафтят или крадут (hoard.gd). В стройке (B) ЛКМ по вещи берёт её, второй ЛКМ ставит. Пока вещь в руке, она числится на старом месте: ничего не теряется.
 # Ковёр, сундучок и чучело, что были в логове с начала, тоже переставляются: сдвиг лежит в lot["spots"].
 const Art := preload("res://furn_art.gd")
+const Turns := preload("res://turns.gd")        # разворот вещей
 # box — сундук со своими ячейками; light — светит; hang — висит на северной стене; rug — ковёр [ширина, высота] в клетках
 const LIST := {
 	"kurpacha": {"name": "Стопка курпачей", "cost": {"coins": 15}, "hp": 1, "low": true},
@@ -59,7 +60,7 @@ const FLOORS := {
 }
 const CHESTS := ["sunduk", "cupboard", "chest_blue", "chest_iron", "yaxchal"]
 const TABS := [["Хозяйство", ["horn", "anvil", "lotok", "workbench", "kazan", "tandir", "larder", "yaxchal", "sushila", "tub", "trough", "trophy"]],
-	["Дом", ["rack", "armor", "mirror", "master", "stone", "jug", "gifts", "tahta", "kovyor", "dastarkhan", "sunduk"]],
+	["Дом", ["rack", "armor", "mirror", "master", "jug", "gifts", "tahta", "kovyor", "dastarkhan", "sunduk"]],
 	["Мебель", ["divan", "divan_blue", "bench", "cushion", "kurpacha", "kurpacha_blue", "table_low", "table_long", "stool", "chess", "beshik"]],
 	["Полки", ["cupboard", "chest_blue", "chest_iron", "books", "dishes", "screen", "lantern", "lamp", "brass", "brazier", "candles"]],
 	["Уют", ["plant", "pot", "urn", "vase_blue", "hum", "lemon", "dutar", "samovar", "cage", "fountain", "sandal"]],
@@ -235,8 +236,12 @@ static func size_of(id: String) -> Array:
 	return [5, 3] if id == "kovyor" else LIST.get(id, {}).get("rug", [])
 
 
-static func draw_rug(c: CanvasItem, id: String, r: Rect2i, mod := Color.WHITE) -> void:
+static func draw_rug(c: CanvasItem, id: String, r: Rect2i, mod := Color.WHITE, turned := false) -> void:
 	var px := Rect2(U().box(r.position).position, Vector2(r.size) * 48.0).grow_individual(-9.0, -6.0, -9.0, -6.0)
+	if turned:       # поперёк: бахрома сверху и снизу
+		var across := load("res://turns_art.gd").carpet("rug_medal" if id == "kovyor" else id, Vector2i(px.size / 1.5)) as Texture2D
+		c.draw_texture_rect(across, Rect2(px.position - Vector2(0, 6), across.get_size() * 1.5), false, mod)
+		return
 	var t := Art.carpet("rug_medal" if id == "kovyor" else id, Vector2i(px.size / 1.5))
 	c.draw_texture_rect(t, Rect2(px.position - Vector2(6, 0), t.get_size() * 1.5), false, mod)
 
@@ -271,6 +276,8 @@ static func grab(g, c: Vector2i) -> bool:
 		if name == "":
 			return false
 		carry = "@" + name
+	if k != "":
+		Turns.take_up(u.lot["blocks"][k][0], Turns.of(u.lot, k))      # берёт так, как стояла
 	g._sfx("stick", null, -6.0)
 	return true
 
@@ -311,15 +318,20 @@ static func drop(g, c: Vector2i) -> bool:
 	if not can_drop(g, c):
 		return false
 	var to := goal(c)
+	var turn := Turns.held(holding()) if holding() != "" else 0
+	if holding() != "" and u.key(to) == carry:
+		Turns.mark(u.lot, carry, turn)
 	if carry.begins_with("@"):
 		if not u.lot.has("spots"):
 			u.lot["spots"] = {}
 		u.lot["spots"][carry.substr(1)] = [to.x, to.y]
 	elif u.key(to) != carry:
-		for part in ["blocks", "boxes", "beds"]:
+		for part in ["blocks", "boxes", "beds", "top"]:
 			if u.lot.get(part, {}).has(carry):
 				u.lot[part][u.key(to)] = u.lot[part][carry]
 				u.lot[part].erase(carry)
+		u.lot.get("turns", {}).erase(carry)
+		Turns.mark(u.lot, u.key(to), turn)
 		u.Gears.Rails.moved(carry, u.key(to))
 		if u.Gears.st.has(carry):      # заряд, рост и направление едут вместе с вещью
 			u.Gears.st[u.key(to)] = u.Gears.st[carry]
@@ -353,7 +365,12 @@ static func draw_ghost(g, c: CanvasItem, hot: Vector2i) -> void:
 static func show(g, c: CanvasItem, id: String, to: Vector2i, tint: Color) -> void:
 	var u = U()
 	c.draw_rect(u.box(to), Color(tint, 0.25))
+	var turn := Turns.held(id)
 	if not size_of(id).is_empty() and u.open(to):
-		draw_rug(c, id, spread(to, size_of(id)), tint)
-		return
-	u.B.spr(c, id, u.foot(to) - Vector2(0, 16 if LIST.get(id, {}).has("hang") else 0), tint)
+		draw_rug(c, id, spread(to, Turns.size(size_of(id), turn)), tint, turn == 1)
+	elif turn != 0:
+		Turns.draw(c, id, u.foot(to), turn, tint)
+	else:
+		u.B.spr(c, id, u.foot(to) - Vector2(0, 16 if LIST.get(id, {}).has("hang") else 0), tint)
+	if Turns.faces(id) > 1:
+		Turns.hint(g, c, u.foot(to))

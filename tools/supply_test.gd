@@ -70,7 +70,7 @@ static func run(game) -> String:
 	for k in 4:
 		var b: Dictionary = lot["beds"][keys[k]]
 		_ok("подпись %d" % k, S.bed_info(g, b, g._bed_state(b)) != "", "")
-	_ok("завтра сгниёт", "сгниёт" in S.bed_info(g, lot["beds"][keys[0]], "grow"))
+	_ok("сухая не растёт", "не растёт" in S.bed_info(g, lot["beds"][keys[0]], "grow"))
 	g._bed_act(lot["beds"][keys[1]])      # Умид уже научил: две с грядки
 	_ok("корзины на продажу", S.crates(g) == 2, S.crates(g))
 	# на прилавок: своё, не краденое; мука и испорченное тут ни при чём

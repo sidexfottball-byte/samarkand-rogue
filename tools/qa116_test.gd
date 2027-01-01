@@ -407,7 +407,7 @@ static func _fight() -> void:
 		g._hero_strike()
 		hits.append(int(g.projs[-1]["dmg"]))
 	g.smithy.temper.erase("sling")
-	_ok("COM-06 праща", hits == [2, 5], hits)
+	_ok("COM-06 праща", hits == [1, 4], hits)      # раскрученная бьёт столько, сколько на карточке
 	# COM-14, 15: огонь на полу ничей и щит от него не спасает
 	_alone_here()
 	e = _foe("shield", Vector2(200, 0))

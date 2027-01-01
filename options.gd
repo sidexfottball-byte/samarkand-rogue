@@ -56,7 +56,7 @@ const ACTS := [
 	["interact", KEY_E, "украсть, взять, открыть, войти"], ["steal2", KEY_F, "торговать, тащить тело"],
 	["switch", KEY_Q, "бросить оружие из рук"], ["bite", KEY_X, "съесть еду сразу"], ["sip", KEY_H, "глоток из бурдюка"],
 	["tab", KEY_TAB, "сумка"], ["map", KEY_M, "карта: щёлкни по значку"], ["cover", KEY_V, "лечь под чапан"],
-	["mask", KEY_J, "платок на лицо"], ["sochki", KEY_Z, "бросить горсть монет"], ["call", KEY_G, "послать питомца"], ["build", KEY_B, "расставить вещи, строить"], ["coat", KEY_T, "намазать оружие, держать — другая"],
+	["mask", KEY_J, "платок на лицо"], ["sochki", KEY_Z, "бросить горсть монет"], ["call", KEY_G, "послать питомца"], ["cart", KEY_N, "арба: доехать до цели"], ["build", KEY_B, "расставить вещи, строить"], ["coat", KEY_T, "намазать оружие, держать — другая"],
 ]
 # эти не назначить: ими ходят по меню, выбирают оружие и ответы
 const BUSY := [KEY_ESCAPE, KEY_ENTER, KEY_KP_ENTER, KEY_BACKSPACE, KEY_UP, KEY_DOWN, KEY_LEFT, KEY_RIGHT, KEY_F2, KEY_F11, KEY_1, KEY_2, KEY_3, KEY_4, KEY_5, KEY_6, KEY_7, KEY_8, KEY_9, KEY_META]

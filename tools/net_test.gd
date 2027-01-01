@@ -141,6 +141,9 @@ func _host() -> void:
 	_ok("closed_at_first", g.net.role == g.net.OFF and g.net.wire == null and g.net.seek == null)
 	# украдено ещё до того, как город открыли: друг должен это узнать при входе
 	g._take_prop(_thing("Сюзане на верёвке"))
+	# и дерево срублено до гостя: пень он должен увидеть с порога
+	if part == "trees":
+		_ok("срубил до гостя", await _fell_one())
 	# открыть город из паузы
 	await _key(KEY_ESCAPE)
 	await _until(func(): return g.pause._pause_level >= 1.0, 3.0)
@@ -1659,3 +1662,188 @@ func _again_guest() -> void:
 	g.hero.pos = g.net.ghost.pos
 	_ok("MP-05 булава видна", await _until(func(): return not _fallen().is_empty(), 5.0))
 	await _wait(1.0)
+
+
+# ---------- деревья и халат вдвоём ----------
+
+# большое дикое дерево подальше от людей: у обоих копий выберется одно и то же
+func _tree() -> Dictionary:
+	var list: Array = g.town.props_all.filter(func(p): return p.has("tid") and p["tree"] != "uzum" and not p["holy"] and p.get("up", 3) == 3 \
+		and not g.enemies.any(func(e): return e.pos.distance_to(p["pos"]) < 260.0))
+	list.sort_custom(func(a, b): return a["tid"] < b["tid"])
+	return {} if list.is_empty() else list[0]
+
+
+func _stumps() -> Array:
+	return g.town.props_all.filter(func(p): return p.has("tid") and g.Orchard.st["cut"].has(p["tid"]) and p["name"] == "tonka")
+
+
+func _fell_one() -> bool:
+	var p := _tree()
+	if p.is_empty():
+		return false
+	g.hero.pos = p["pos"] + Vector2(-40, 4)
+	await _wait(1.0)
+	g.Orchard.fell(g, p)
+	return p["name"] == "tonka"
+
+
+func _trees_host() -> void:
+	_ok("пень от друга", await _until(func(): return _stumps().size() >= 2, 60.0), g.Orchard.st["cut"])
+	await _wait(1.0)
+	_ok("срубил при друге", await _fell_one())
+	await _until(func(): return not g.net.there, 40.0)
+
+
+func _trees_guest() -> void:
+	_ok("пень с порога", await _until(func(): return _stumps().size() >= 1, 20.0), g.Orchard.st["cut"])
+	var p := _tree()
+	_ok("есть дерево", not p.is_empty())
+	if p.is_empty():
+		return
+	g.hero.pos = p["pos"] + Vector2(-40, 4)
+	await _wait(1.5)
+	# рубит сам, тем же входом, что и левая кнопка
+	var end := Time.get_ticks_msec() + 20000
+	while p["name"] != "tonka" and Time.get_ticks_msec() < end:
+		if g.hero.ride == null:
+			g.inp["attack"] = true
+			g.inp["aim"] = p["pos"] + Vector2(0, -50)
+			g.Orchard.input(g)
+		await process_frame
+	_ok("гость рубит", p["name"] == "tonka", [p["name"], p["hits"], g.hero.ride])
+	await _wait(1.0)
+	var logs: Array = g.Orchard.drops.filter(func(q): return q["drop"] == "wood")
+	var was := int(g.Yard.bag.get("wood", 0))
+	if not logs.is_empty():
+		g.hero.pos = logs[0]["pos"]
+	_ok("поленья гостю", await _until(func(): return int(g.Yard.bag.get("wood", 0)) > was, 5.0), [logs.size(), was])
+	_ok("пень хозяина виден", await _until(func(): return _stumps().size() >= 3, 40.0), g.Orchard.st["cut"])
+	# халат с верёвки виден в сумке и там же снимается
+	var lines: Array = g.town.props_all.filter(func(q): return q["kind"] == "robe" and not q["taken"])
+	_ok("есть халат", not lines.is_empty())
+	if lines.is_empty():
+		return
+	g.Robe.take(g, lines[0])
+	var Carry: Script = load("res://carry.gd")
+	Carry.frame(g.pause, g, Carry.BODY.get_center(), {"press": true})
+	_ok("халат снят в сумке", g.Robe.on == "", g.Robe.on)
+
+
+# ---------- обустройство огорода и чай вдвоём ----------
+
+func _inside(d: Dictionary) -> Dictionary:
+	g.hero.pos = d["at"] + Vector2(0, 20)
+	g.houses.enter(g, d)
+	return g.Yard.here(g)
+
+
+# стол хозяина в логове: первая клетка, где на нём есть посуда
+func _tea_table(lot: Dictionary) -> String:
+	for k in lot.get("top", {}):
+		if lot["blocks"].has(k) and not lot["top"][k].is_empty():
+			return k
+	return ""
+
+
+func _ferma_host() -> void:
+	var Y = g.Yard
+	var Fm = Y.Ferma
+	g.bank = 900
+	g.own_purse = 900
+	# чайный стол в своём логове
+	g._enter_lair()
+	g.scene = null
+	await _wait(0.5)
+	var lair: Dictionary = Y.Burrow.lot
+	var free: Array = lair["dug"].keys().filter(func(k): return not lair["blocks"].has(k))
+	lair["blocks"][free[0]] = ["table_low", 1]
+	g.Tableware.seed_tables(lair)
+	var table := _tea_table(lair)
+	var cups: int = lair["top"].get(table, []).size()
+	_ok("чайный стол", table != "" and cups > 0, [free[0], lair.get("top")])
+	g.dest = "home"
+	g._new_run()
+	g.scene = null
+	await _wait(0.5)
+	# свой огород
+	var d := _yard_door("mahalla")
+	_ok("купил", Y._buy(g, d) == "" and Y.lots.size() == 1)
+	Y.Estate.lay(Y.lots[0], "garden")
+	for r in Y.res:
+		Y.res[r] = 90
+	var lot := _inside(d)
+	g.hero.coins = 500
+	Fm.room_ = "garden"
+	var done := true
+	for q in [[-6, 12, "fence"], [-5, 12, "fence"], [-3, 12, "gate"], [-6, 9, "vine"], [-1, 9, "water"], [-1, 10, "soil"]]:
+		done = Fm.place(g, lot, Vector2i(q[0], q[1]), q[2]) and done
+	Y.Turns.mark(lot, "-6,9", 1)
+	_ok("расставил", done)
+	g.houses.leave(g, Vector2.INF, true)
+	# друг расставил у себя
+	var got := await _until(func(): return Y.lots.size() == 2 and Y.lots[1]["blocks"].has("-5,12") and String(Y.lots[1].get("beds", {}).get("-1,13", {}).get("crop", "")) == "turp", 45.0)
+	_ok("огород друга у меня", got, Y.lots.map(func(l): return [l["own"], l["blocks"].keys()]))
+	if got:
+		var his: Dictionary = Y.lots[1]
+		_ok("запас друга и пометка", Fm.spare(his, "fence") == 1 and "garden" in his.get("mine", []) and not his["blocks"].has("-4,12"), [his.get("stock"), his.get("mine")])
+		_ok("поворот друга", Y.Turns.of(his, "-6,9") == 1, Y.Turns.of(his, "-6,9"))
+	# друг взял пиалу с моего стола
+	_ok("чай: друг взял посуду", await _until(func(): return lair["top"].get(table, []).size() == cups - 1, 30.0), [cups, lair["top"].get(table, []).size()])
+	print("NET_SET ферма ", _yards())
+	await _until(func(): return not g.net.there, 30.0)
+
+
+func _ferma_guest() -> void:
+	var Y = g.Yard
+	var Fm = Y.Ferma
+	_ok("вижу обстановку хозяина", await _until(func(): return Y.lots.size() == 1 and Y.lots[0]["blocks"].has("-6,9") and Y.lots[0]["floors"].get("-1,10", "") == "soil", 40.0), Y.lots.map(func(l): return l["blocks"].keys()))
+	if Y.lots.is_empty():
+		return
+	var theirs: Dictionary = Y.lots[0]
+	_ok("поворот хозяина", Y.Turns.of(theirs, "-6,9") == 1 and theirs["blocks"].has("-3,12"))
+	g.own_purse = 1600
+	g.hero.coins = 500
+	var d := _yard_door("bazaar")
+	_ok("купил", Y._buy(g, d) == "" and Y.lots.size() == 2)
+	Y.Estate.lay(Y.lot_of(d["id"]), "garden")
+	Y.res["wood"] = 50
+	Y.res["stone"] = 20
+	var lot := _inside(d)
+	g.hero.pos = Y.foot(g, Vector2i(-3, 10)) - Vector2(0, 20)
+	_ok("у себя обустраивать можно", Fm.room(g, lot) == "garden", Fm.room(g, lot))
+	Fm.room_ = "garden"
+	var done := true
+	for x in [-6, -5, -4]:
+		done = Fm.place(g, lot, Vector2i(x, 12), "fence") and done
+	done = Fm.place(g, lot, Vector2i(-6, 9), "vine") and done
+	Y.Turns.mark(lot, "-6,9", 1)
+	done = Fm.erase(g, lot, Vector2i(-4, 12)) and done
+	done = Fm.place(g, lot, Vector2i(-1, 13), "bed") and done
+	g.Farm.sow(g, g.Stead.bed(lot, "-1,13"), "turp")
+	_ok("расставил", done)
+	await _wait(5.0)
+	lot = Y.lot_of(d["id"])
+	_ok("моё не откатилось", lot["blocks"].has("-5,12") and not lot["blocks"].has("-4,12") and Fm.spare(lot, "fence") == 1 and String(lot["beds"].get("-1,13", {}).get("crop", "")) == "turp", [lot["blocks"].keys(), lot.get("stock")])
+	g.houses.leave(g, Vector2.INF, true)
+	# в чужом огороде не хозяйничаю
+	d = g.houses.doors.filter(func(q): return q["id"] == theirs["id"])[0]
+	var other := _inside(d)
+	g.hero.pos = Y.foot(g, Vector2i(-3, 10)) - Vector2(0, 20)
+	_ok("в чужом нельзя", Fm.room(g, other) == "", Fm.room(g, other))
+	g.houses.leave(g, Vector2.INF, true)
+	# чай в логове хозяина
+	g._enter_lair()
+	g.scene = null
+	await _wait(1.5)
+	var lair: Dictionary = Y.Burrow.lot
+	var table := _tea_table(lair)
+	_ok("вижу чайный стол", table != "", lair.get("top"))
+	if table != "":
+		var q: Dictionary = lair["top"][table][0]
+		var at: Vector2 = g.Tableware.rect(g, lair, table, q).get_center()
+		g.den.pos = g.Tableware.foot(g, table) + Vector2(0, 10)      # в логове вор ходит по den.pos
+		g.Talk.on = null
+		_ok("взял пиалу", g.Tableware.click(g, lair, false, true, at, Vector2(20, 20)) and not g.Tableware.hand.is_empty(), [g.Tableware.hand, g.Talk.on != null, g.inspect != null, g.Stage.on.is_empty(), g.Yard.building, g.Tableware.near(g, table)])
+	await _wait(5.0)
+	print("NET_SET ферма ", _yards())

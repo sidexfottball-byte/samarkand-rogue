@@ -143,8 +143,17 @@ func draw(g,c,mouse:Vector2):
 		var ready:=clampf(1-h.atk_cd/wd.cd,0,1)
 		c.draw_arc(CENTER,55,-PI/2,-PI/2+TAU*ready,72,JADE,4)
 	var bare:bool=g.houses.bare()
+	var empty:bool=g.Javelin.bare(h) and g._stolen_active()
 	if bare:
 		pass          # в бане без оружия
+	elif empty:       # копьё брошено: кулак, а не пустой круг
+		c.draw_set_transform(CENTER,0,Vector2(4,4))
+		c.draw_rect(Rect2(-5,-5,10,10),INK)
+		c.draw_rect(Rect2(-4,-4,8,8),Color("e6a16c"))
+		for x:float in [-2.25,-0.25,1.75]:      # костяшки
+			c.draw_rect(Rect2(x,-4,0.5,4),Color("8a5438"))
+		c.draw_rect(Rect2(-4,1,6,3),Color("b9794e"))      # большой палец
+		c.draw_set_transform(Vector2.ZERO,0,Vector2.ONE)
 	elif progress<1 and current==now(g):
 		var u:=smoothstep(0,1,progress)
 		icon(c,previous,direction*u)
@@ -152,7 +161,7 @@ func draw(g,c,mouse:Vector2):
 	else:
 		icon(c,now(g),0)
 	var f:=ThemeDB.fallback_font
-	var text:="у банщика" if bare else ""
+	var text:="у банщика" if bare else ("копьё брошено" if empty else "")
 	c.draw_string(f,CENTER+Vector2(-55,74),text,HORIZONTAL_ALIGNMENT_CENTER,112,14,INK)
 	c.draw_string(f,CENTER+Vector2(-56,73),text,HORIZONTAL_ALIGNMENT_CENTER,112,14,GOLD)
 	if hover or (name_time>0 and current==now(g)):

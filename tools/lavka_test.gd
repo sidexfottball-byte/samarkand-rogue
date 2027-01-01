@@ -68,7 +68,12 @@ static func run(game) -> String:
 	City._say("дверь на Базаре нашлась", not d.is_empty() and d.get("cell", "") == "bazaar", d.get("id", ""))
 	City._say("маклер до того не продаёт", L.locked(g) and g.Yard.offer(g, d) and g.Talk.on == null and g.Yard.lots.is_empty(), g.Yard.label(d, g))
 	g.Bosses.beaten["bazaar"] = "sly"
-	City._say("после менялы Салим ведёт к лавке", _until(func(): return not g.Stage.on.is_empty(), 12.0) and g.Stage.on["id"] == "lavka", g.Stage.on.get("id", ""))
+	City._say("после менялы сценка сама не выскакивает", not _until(func(): return not g.Stage.on.is_empty(), 7.0), g.Stage.on.get("id", ""))
+	var wait: Array = g.props.filter(func(p): return p["name"] == "salim_wait")
+	City._say("Салим ждёт на Базаре", wait.size() == 1, wait.size())
+	if wait.size() == 1:
+		wait[0]["use"].call(g, wait[0])
+	City._say("заговорил: Салим ведёт к лавке", _until(func(): return not g.Stage.on.is_empty(), 5.0) and g.Stage.on["id"] == "lavka", g.Stage.on.get("id", ""))
 	City._say("сценка доигрывает", _until(func(): return g.Stage.on.is_empty() and T.now.is_empty(), 80.0), g.Stage.on.get("i", -1))
 	City._say("побочка пошла", L.active(g), g.story.get("scenes", []))
 	City._say("дверь запомнена", g.story.get("lavka_door", "") == L.find(g)["id"], g.story.get("lavka_door", ""))
@@ -78,8 +83,11 @@ static func run(game) -> String:
 	var q: Dictionary = g.Goals.now(g)
 	City._say("цель: тополя", q.get("id", "") == "lavka" and "0/8" in q.get("text", ""), q)
 	var grove: Vector2 = g.Goals.spot(g, q)
-	City._say("стрелка в кишлак", grove.distance_to((g.Way.off("village") + L.GROVE) * TS) < 10.0, grove)
-	City._say("тополя там есть", g.town.props_all.any(func(p): return p.get("node", "") == "poplar" and g.town.cells[p["cell"]]["id"] == "village"), "")
+	_frame(3)
+	grove = g.Goals.spot(g, g.Goals.now(g))
+	var trees: Array = g.props.filter(func(p): return p.get("lavka_tree", false))
+	City._say("тополя у самой лавки", trees.size() >= 2 and trees.all(func(p): return p["pos"].distance_to(L.find(g)["at"]) < 14.0 * TS), trees.map(func(p): return p["pos"]))
+	City._say("стрелка на тополь", trees.any(func(p): return p["pos"].distance_to(grove) < 2.0), grove)
 	d = L.find(g)
 	City._say("без дерева чинить нечем", g.Yard.offer(g, d) and g.Stage.on.is_empty() and T.now.is_empty(), g.Yard.label(d, g))
 	g.Yard.res["wood"] = 11

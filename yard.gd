@@ -10,6 +10,8 @@ const Places := preload("res://places.gd")
 const Shop := preload("res://shop.gd")
 const Talk := preload("res://talk.gd")
 const Stead := preload("res://stead.gd")
+const Turns := preload("res://turns.gd")        # разворот вещей
+const Tableware := preload("res://tableware.gd")
 const Land := preload("res://land.gd")
 const Burrow := preload("res://burrow.gd")
 const Market := preload("res://market.gd")
@@ -17,6 +19,8 @@ const Estate := preload("res://estate.gd")
 const Wing := preload("res://wing.gd")
 const Ore := preload("res://ore.gd")
 const Smelt := preload("res://smelt.gd")
+const Ferma := preload("res://ferma.gd")
+const FIX := 3                # монет за сломанное: то же, что берёт строитель
 const GATE := Vector2i(12, 14)            # проход у ворот две клетки, его застраивать нельзя
 const PER_CELL := 2
 const PRICE := {"village": 600, "slums": 600, "oldgrave": 630, "craft": 780, "mahalla": 780, "home": 780, "caravan": 870, "koksaray": 840, "observatory": 870, "gur": 930,
@@ -132,6 +136,15 @@ static func clean(l) -> Dictionary:
 	lot["dog"] = clampi(int(l.get("dog", 0)), 0, 3)
 	lot["shop"] = Shop.restore(l.get("shop", null))
 	lot["boxes"] = load("res://coffer.gd").clean(l.get("boxes"), lot["blocks"])
+	lot["turns"] = Turns.clean(l.get("turns"), lot["blocks"])
+	# что игрок обустроил сам и что убрал в запас
+	for q in (l["mine"] if l.get("mine") is Array else []):
+		if String(q) in Ferma.ROOMS and not String(q) in lot["mine"]:
+			lot["mine"].append(String(q))
+	if l.get("stock") is Dictionary:
+		for q in l["stock"]:
+			if Ferma.known(str(q)) and int(l["stock"][q]) > 0:
+				lot["stock"][str(q)] = mini(int(l["stock"][q]), 999)
 	if l.has("herd"):      # кто живёт в комнате животных: видит друг
 		lot["herd"] = load("res://zoo.gd").clean(load("res://herd.gd").KIND, l["herd"], 12)
 	Estate.clean(lot, l)
@@ -142,7 +155,7 @@ static func clean(l) -> Dictionary:
 
 
 static func make(id: String, c: String, own := "") -> Dictionary:
-	return {"id": id, "cell": c, "own": own, "land": [Land.START], "big": {}, "blocks": {}, "floors": {}, "beds": {}, "dog": 0, "boxes": {}, "shop": Shop.fresh(), "lvl": 0, "adds": [], "work": {}}
+	return {"mine": [], "stock": {}, "id": id, "cell": c, "own": own, "land": [Land.START], "big": {}, "blocks": {}, "floors": {}, "beds": {}, "dog": 0, "boxes": {}, "shop": Shop.fresh(), "lvl": 0, "adds": [], "work": {}}
 
 
 static func lot_of(id: String) -> Dictionary:
@@ -496,8 +509,8 @@ static func rebuild(g, light := true) -> void:
 			_use(g, lot, p, id)
 		elif g.net.yard.mine(g, lot):
 			p["kind"] = "use"
-			p["label"] = "Сломано: %s. Починить" % String(d["name"]).get_slice(":", 0).to_lower()
-			p["use"] = func(gm, _q): Estate.open(gm, lot)
+			p["label"] = "Сломано: %s. Починить за %d" % [String(d["name"]).get_slice(":", 0).to_lower(), FIX]
+			p["use"] = func(gm, _q): fix(gm, lot, k)
 		g.props.append(p)
 	g.props += Stead.extras(g, lot)
 	roofed = closed(lot)
@@ -605,6 +618,7 @@ static func count(lot: Dictionary, id: String) -> int:
 # вошёл
 static func enter(g) -> void:
 	building = false
+	Ferma.off()
 	rebuild(g, false)
 	if not g.net.yard.mine(g, here(g)):
 		g.net.yard.swiped = []
@@ -754,6 +768,7 @@ static func put(g, lot: Dictionary, c: Vector2i, id: String) -> bool:
 			lot["floors"][key(q[1])] = q[0]
 		else:
 			lot["blocks"][key(q[1])] = [q[0], int(B.LIST[q[0]]["hp"])]
+			Turns.mark(lot, key(q[1]), Turns.held(q[0]))
 	if g.mode == "lair":
 		g._sfx("thud", null, -4.0)
 		Burrow._spray(foot(g, c), 5)
@@ -770,6 +785,22 @@ static func lack(g, need: Dictionary) -> String:
 		if have(g, r) < int(need[r]):
 			out.append("%s %d" % [B.RES[r], int(need[r]) - have(g, r)])
 	return ", ".join(out)
+
+
+# E у сломанного: чиним на месте за монеты, без разговора со строителем
+static func fix(g, lot: Dictionary, k: String) -> bool:
+	if whole(lot, k) or not lot["blocks"].has(k):
+		return false
+	if not _pay(g, FIX):
+		g._say("Починка стоит %d монет." % FIX, 3.0)
+		return false
+	var id: String = lot["blocks"][k][0]
+	lot["blocks"][k][1] = int(B.LIST[id]["hp"])
+	g._sfx("anvil", foot(g, cell(k)), -8.0)
+	g._say("Починил: %s." % String(B.LIST[id]["name"]).get_slice(":", 0).to_lower(), 3.0)
+	rebuild(g)
+	g._save()
+	return true
 
 
 static func mend(g, lot: Dictionary, k: String) -> bool:
@@ -812,6 +843,8 @@ static func take(g, lot: Dictionary, c: Vector2i) -> bool:
 			Burrow.Gears.empty(g, k)
 		Stead.gone(lot, k)
 		lot.get("off", {}).erase(k)
+		lot.get("turns", {}).erase(k)
+		lot.get("top", {}).erase(k)
 		if b[0] == "kennel" and int(lot["dog"]) > 0:
 			dog(g, lot)
 		if B.LIST[b[0]].get("furn", false) or only_own(lot, b[0]):
@@ -854,9 +887,12 @@ static func input(g, dt: float) -> bool:
 	var lot := here(g)
 	if lot.is_empty() or Talk.on != null or not g.net.yard.mine(g, lot):
 		building = false
+		Ferma.off(g)
 		return false
 	if g.mode != "lair":
-		building = false
+		building = Ferma.input(g, lot, dt)      # в огороде и хлеву B включает обустройство
+		if building:
+			return true
 		if g.inp.get("build", false):
 			Estate.open(g, lot)
 		return false
@@ -881,6 +917,9 @@ static func input(g, dt: float) -> bool:
 		return false
 	look(g)
 	Burrow.Furnish.hold(g, dt)
+	if Turns.pressed(g):
+		_turn(g, lot)
+	g.inp["torch"] = false        # в стройке эта кнопка крутит вещи, а не зажигает факел
 	if Burrow.Furnish.fresh != "":
 		hot = aim_cell(g)
 		_from_bag(g, lot)
@@ -934,6 +973,25 @@ static func input(g, dt: float) -> bool:
 	g.inp["num"] = 0
 	g.inp["left_click"] = false
 	return true
+
+
+# R: крутим то, что в руке; иначе вещь под курсором; иначе то, что собрались ставить
+static func _turn(g, lot: Dictionary) -> void:
+	var Hand := Burrow.Furnish
+	var id: String = Hand.holding() if Hand.carry != "" else Hand.fresh
+	if id == "":
+		var at := aim_cell(g)
+		var k: String = Hand.under(lot, at) if lot["id"] == "lair" else key(at)
+		if k != "" and lot["blocks"].has(k) and Turns.faces(lot["blocks"][k][0]) > 1:
+			Turns.mark(lot, k, Turns.next(lot["blocks"][k][0], Turns.of(lot, k)))
+			g._sfx("stick", null, -6.0)
+			rebuild(g)
+			g._save()
+			return
+		id = chosen()
+	if Turns.faces(id) > 1:
+		Turns.take_up(id, Turns.next(id, Turns.held(id)))
+		g._sfx("ui_move", null, -8.0)
 
 
 # перестановка: ЛКМ по вещи берёт её, ЛКМ по свободному месту ставит, ПКМ возвращает. true — рука занята этим
@@ -1037,13 +1095,14 @@ static func _draw_block(g, c: CanvasItem, p: Dictionary) -> void:
 		return
 	var mod := Color.WHITE
 	var d: Dictionary = B.LIST[id]
+	var turn := Turns.of(lot, p["block"])
 	if d.has("rug"):
 		return                     # ковры стелет burrow.gd вместе с полом
 	if lot["id"] == "lair" and Burrow.Furnish.carry == p["block"]:
 		mod = Color(1, 1, 1, 0.35)
 	if hp > 0 and id in ["sunduk", "chest_blue", "chest_iron"]:
 		var two: Array = load("res://coffer.gd").pair(lot, p["block"])
-		if not two.is_empty() and not (lot["id"] == "lair" and Burrow.Furnish.carry in two):
+		if not two.is_empty() and Turns.of(lot, two[0]) + Turns.of(lot, two[1]) == 0 and not (lot["id"] == "lair" and Burrow.Furnish.carry in two):      # повёрнутые не срастаются
 			if p["block"] == two[0]:      # два рядом: один большой сундук
 				Pix.shadow(c, at + Vector2(24, -4), 46.0, 0.4)
 				B.spr(c, "wide_" + id, at + Vector2(24, 0))
@@ -1067,13 +1126,22 @@ static func _draw_block(g, c: CanvasItem, p: Dictionary) -> void:
 		c.draw_texture_rect(B.tex(face), Rect2(at + Vector2(-24, -B.TALL * B.K), Vector2(48, B.TALL * B.K)), false, glass)
 	else:
 		var side := id == "fence" and _side(lot, p["block"])
-		if not id in ["cellar", "bed", "kovyor", "arable", "water"] and not side:
+		if not id in ["cellar", "bed", "kovyor", "arable", "water", "fence", "gate", "vine"] and not side or lot["id"] == "lair" and id == "fence" and not side:
 			Pix.shadow(c, at + Vector2(0, -4), 24.0 if not id in ["stable", "trough", "byre"] else 40.0, 0.4)
-		if side:
+		if lot["id"] != "lair" and id != "vine" and Ferma.has_art(id):
+			Ferma.draw(g, c, lot, cell(p["block"]), id, at, turn, mod)
+		elif side:
 			B.spr(c, "fence_side", at + Vector2(0, 7), mod)
+		elif lot["id"] == "lair" and id in ["table_low", "table_long"]:      # стол пустой: на нём то, что поставил вор
+			Tableware.draw_table(c, id, at, turn, mod)
 		elif not Stead.OWN.has(id):
-			B.spr(c, id, at, mod)
+			if turn != 0:
+				Turns.draw(c, id, at, turn, mod)
+			else:
+				B.spr(c, id, at, mod)
 		Stead.draw_on(g, c, lot, p["block"], at, id)
+		if lot["id"] == "lair" and mod.a == 1.0:
+			Tableware.draw_on(g, c, lot, p["block"])
 		if id in ["counter", "shelf"]:
 			Shop.draw_goods(g, c, lot, p["block"], at, id)
 		elif id == "till":
@@ -1138,6 +1206,8 @@ static func draw_high(g, c: CanvasItem) -> void:
 	Shop.draw_marks(g, c, lot)
 	Stead.draw_high(g, c)
 	Estate.draw_high(g, c, lot)
+	if g.mode == "play":
+		Ferma.draw_world(g, c, lot)
 
 
 static func _draw_ghost(g, c: CanvasItem, lot: Dictionary) -> void:
@@ -1217,6 +1287,9 @@ static func _panel_click(g) -> bool:
 # панель внизу экрана
 static func draw_hud(g, c: CanvasItem, f: Font) -> void:
 	Smelt.draw_hud(g, c)
+	if g.mode == "play" and not here(g).is_empty():
+		Ferma.draw_hud(g, c, f, here(g))
+		return
 	if not building:
 		return
 	if Burrow.Furnish.quick:      # несёт одну вещь: вся панель ни к чему

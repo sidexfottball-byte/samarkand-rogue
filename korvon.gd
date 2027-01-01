@@ -317,7 +317,7 @@ static func bulk(g) -> Array:
 	for it in g.pantry:
 		if g.Supply.GOOD.has(it["id"]):
 			n += 1
-			sum += float(g.GOODS[g.Supply.GOOD[it["id"]]]["price"]) * BULK
+			sum += float(g.GOODS[g.Supply.GOOD[it["id"]]]["price"]) * BULK * (1.0 + 0.5 * int(it.get("q", 0)))
 	return [n, roundi(sum)]
 
 

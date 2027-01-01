@@ -350,6 +350,10 @@ func _man(g, k: int, r: Dictionary) -> void:
 		m.loot = 0
 		m.armed = false
 		m.wid = "spear" if r["style"] == "guard" else "dagger"
+		if r["style"] == "shield":      # рыцари менялы: со щитом и булавой, как у ведущего
+			m.type = "shield"
+			m.wid = "mace"
+			m.armed = true
 		m.state = "chase"
 		m.job = {"brain": _puppet, "bossy": true, "end": _felled}
 		if r["style"] == "emir":

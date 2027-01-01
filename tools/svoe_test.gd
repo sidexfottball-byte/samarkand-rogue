@@ -85,12 +85,12 @@ static func run(game) -> String:
 	it["dur"] = 1
 	g._use_weapon()
 	g._use_weapon()
-	_ok("не ломается, а тупится", h.weapon == it and it["dur"] == 0 and g.Mettle.dull(g) and "затупилось" in g.Mettle.about(g, it["id"], it), it)
-	_ok("кузнец наточит", g.Mettle.offer(g, 60.0).get("price", 0) > 0)
+	_ok("не ломается и не тупится", h.weapon == it and it["dur"] == 1 and not g.Mettle.dull(g) and not "прочность" in g.Mettle.about(g, it["id"], it), it)
+	_ok("точить нечего", g.Mettle.offer(g, 60.0).is_empty())
 	# ---- сохранение
 	var d = JSON.parse_string(JSON.stringify(it))
 	var kept: Dictionary = g.pause.Coffer._item("weapon", "copper_sabre", d, g)
-	_ok("сундук помнит вид", V.of(kept) == "221218" and kept["dur"] == 0, kept)
+	_ok("сундук помнит вид", V.of(kept) == "221218" and kept["dur"] == 1, kept)
 	M.restore(JSON.parse_string(JSON.stringify(M.data())), g)
 	_ok("выбор пережил сохранение", M.looks["sabre"] == "221218")
 	M.restore({"looks": {"sabre": "zz", "junk": V.ZERO}}, g)

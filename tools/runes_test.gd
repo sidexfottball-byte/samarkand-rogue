@@ -105,16 +105,19 @@ static func run(game) -> String:
 	City.bad = []
 	var R = g.runes
 	g.save_path = "user://runes_test.json"
-	# камень предков: купил, сохранилось, даёт руны на выходе; к нему можно подойти
+	# место под руну: купил, сохранилось, даёт руны на выходе; камня в логове больше нет (02.01)
 	R.restore({})
 	g._enter_lair()
-	var one := []
-	R.objects(g, one)
-	var o: Dictionary = one[0]
+	var Station = load("res://station.gd")
+	_ok("station", Station.show(g, 1) and g.pause.open == "tree" and Station.tab == 1)
 	g.bank = 0
-	_ok("poor", not o["act"].call())
+	Station.frame(g, Station.GROW.get_center(), true, 0.1)
+	_ok("poor", R.level == 0)
 	g.bank = 300
-	_ok("buy", o["act"].call() and o["act"].call() and g.bank == 40 and R.level == 2 and R.slots_max() == 5, [g.bank, R.level])
+	Station.frame(g, Station.GROW.get_center(), true, 0.1)
+	Station.frame(g, Station.GROW.get_center(), true, 0.1)
+	_ok("buy", g.bank == 40 and R.level == 2 and R.slots_max() == 5, [g.bank, R.level])
+	g.pause.open = ""
 	R.restore({})
 	g._load_save()
 	_ok("saved", R.level == 2, R.level)

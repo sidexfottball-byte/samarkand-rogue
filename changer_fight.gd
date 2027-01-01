@@ -4,6 +4,7 @@ extends RefCounted
 #   Вплотную крутит весы по кругу. Издали швыряет мешки с серебром.
 #   Бьёшь его без разбора: закрывается долговой книгой и толкает коромыслом.
 #   Ниже половины жизни злится: быстрее, ещё «вихрь» и «россыпь» (через полосы монет можно перепрыгнуть).
+#   На половине жизни зовёт двух рыцарей со щитами: спереди не пробить, заходи сбоку или бей тяжёлым.
 # Удары видны на полу теми же красными отметками, что у всех боссов. Вдвоём: у гостя всё рисуется по имени шага и его времени.
 
 # замах (в эту секунду бьёт) и сколько ещё держит позу после удара: [первая половина, вторая]
@@ -13,6 +14,30 @@ const STRIKE := 0.13          # сам мах
 const GUARD := 0.55
 const VORTEX := 2.1
 const HEAVY := 2              # гиря сверху бьёт вдвое
+
+
+const KNIGHTS := 2
+const KNIGHT_HP := 8
+
+
+# два рыцаря со щитами с двух сторон зала (вдвоём их ставит ведущий, гость видит копии: net_boss.gd)
+static func knights(B, g) -> void:
+	if B.F.get("far", false):
+		return
+	for k in KNIGHTS:
+		var u: Vector2 = B._u(g, 2.4 if k == 0 else 19.6, 7.0)
+		var m = g._enemy("shield", u.x, u.y, [])
+		m.gang = true      # бьются, а не берут под стражу
+		m.style = "shield"
+		m.hp = KNIGHT_HP
+		m.robbed = true
+		m.state = "chase"
+		m.alert = 1.0
+		m.last_seen = g.hero.pos
+		m.jump = 0.45
+		B.F["men"].append(m)
+		g.fx.smoke(m.pos, 10, Color(0.8, 0.7, 0.6, 0.7))
+	g._sfx("block", null, 0.0)
 
 
 static func wind(F: Dictionary, step: String) -> float:

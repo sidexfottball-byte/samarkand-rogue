@@ -16,7 +16,7 @@ const PLANS := {
 	"flail": ["wwX", "w.X", "w.."],
 }
 const IRON := {"dagger": "Железный нож", "sabre": "Железная сабля", "spear": "Железное копьё", "mace": "Железная булава", "axe": "Железный топор"}      # парные и цеп из железа куются своим чертежом (smithy.gd)
-const TIP := {"wood": "Дерево: слабое и быстро ломается", "stone": "Камень: бьёт как железо, но медленнее и крошится", "copper": "Медь: крепче камня, слабее железа, удары свои", "iron": "Железо: сильное и крепкое"}
+const TIP := {"wood": "Дерево: слабое", "stone": "Камень: бьёт как железо, но медленнее", "copper": "Медь: крепче камня, слабее железа, удары свои", "iron": "Железо: сильное и крепкое"}
 
 
 static func mat(id: String) -> String:
@@ -92,9 +92,9 @@ static func todo(g) -> Array:
 			var it := {"id": k if m == "iron" else m + "_" + k, "iron": n["iron"], "wood": n["wood"], "stone": n["stone"], "copper": n["copper"], "plan": rows, "make": true}
 			if m == "iron":
 				it["name"] = IRON[k]
-			it["tip"] = "%s. %s" % [g.Mettle.fresh(g, it["id"], false), TIP[m]]
+			it["tip"] = "%s. %s" % [g.Mettle.fresh(g, it["id"], true), TIP[m]]
 			if m == "copper":
-				it["tip"] = "%s. Супер: %s" % [g.Mettle.fresh(g, it["id"], false), String(g.Feats.LIST[it["id"]]["tip"]).to_lower()]
+				it["tip"] = "%s. Супер: %s" % [g.Mettle.fresh(g, it["id"], true), String(g.Feats.LIST[it["id"]]["tip"]).to_lower()]
 			out.append(it)
 	return g.Copper.todo() + out
 

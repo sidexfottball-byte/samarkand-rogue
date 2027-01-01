@@ -8,6 +8,7 @@ const Frame := preload("res://frame.gd")
 const Pix := preload("res://pix.gd")
 const B := preload("res://blocks.gd")
 const Opt := preload("res://options.gd")
+const Pointer := preload("res://pointer.gd")
 const Talk := preload("res://talk.gd")
 const NEAR := 170.0
 const READ := 4.0            # меньше этого карточка не прочитана: покажем ещё раз
@@ -113,7 +114,7 @@ func restore(d, begun: bool) -> void:
 # новичку сами, старой игре только по слову «Всем»
 func live(g) -> bool:
 	var how := int(Opt.v["tips"])
-	return g.tutor.enabled and (how == 2 or how == 1 and not old and not quiet)
+	return g.tutor.enabled and not g.Chapter.active(g) and (how == 2 or how == 1 and not old and not quiet)
 
 
 func learn(id: String) -> void:
@@ -424,14 +425,15 @@ func words(g, id: String) -> String:
 
 # ---------- рисунок ----------
 
-# стрелка над вещью
+# стрелка над вещью и клавиша, что жать
 func draw_mark(g, c: CanvasItem) -> void:
 	if now == "" or at == Vector2.INF or t < 0.15:
 		return
-	var y := at.y + roundf(sin(g.time * 5.0) * 5.0)
-	c.draw_colored_polygon(PackedVector2Array([Vector2(at.x - 18, y - 17), Vector2(at.x + 18, y - 17), Vector2(at.x, y + 9)]), Color("20192c"))
-	c.draw_colored_polygon(PackedVector2Array([Vector2(at.x - 13, y - 14), Vector2(at.x + 13, y - 14), Vector2(at.x, y + 4)]), Color("f4d03f"))
-
+	var tip := at + Vector2(0, 9.0 - 10.0 * absf(sin(g.time * 3.4)))
+	Pointer.arrow(c, tip)
+	var keys: Array = LIST[now][1]
+	if not keys.is_empty():
+		Pointer.cap(c, tip + Vector2(0, -66.0), Opt.say(keys[0]), g.time)
 
 func draw(g, c: CanvasItem) -> void:
 	var id := now if now != "" else (bye if bye_t > 0.0 else "")

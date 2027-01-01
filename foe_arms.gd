@@ -79,7 +79,7 @@ static func mix(crowd: Array, floor_n: int) -> Array:
 
 static func make(g, wid: String, at: Vector2, floor_n: int):
 	var e = g._enemy("guard", at.x / TS, at.y / TS, [])
-	e.hp = 3 + floor_n / 4
+	e.hp = 8 + floor_n / 3
 	arm(e, wid)
 	e.gang = true                    # колокола внизу нет: подмогу не зовёт
 	e.style = "bandit"

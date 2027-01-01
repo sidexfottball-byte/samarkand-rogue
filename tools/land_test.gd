@@ -92,7 +92,7 @@ static func run(g) -> String:
 	for n in 3:
 		g.day_n += 1
 		g._garden_sync()
-	ok.call("поит сам", int(lot["beds"]["-4,6"]["grow"]) == 3 and lot["beds"]["-2,14"]["rot"], [lot["beds"]["-4,6"], lot["beds"]["-2,14"]])
+	ok.call("поит сам", int(lot["beds"]["-4,6"]["grow"]) == 3 and int(lot["beds"]["-2,14"]["grow"]) == 1 and not lot["beds"]["-2,14"]["rot"], [lot["beds"]["-4,6"], lot["beds"]["-2,14"]])
 	# дехканин: поливает, собирает, сажает снова, берёт плату
 	lot["blocks"]["-2,13"] = ["cot", 3]
 	lot["beds"]["-2,14"] = {"crop": "sabzi", "grow": 0, "dry": 0, "watered": g.day_n, "rot": false}

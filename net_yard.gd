@@ -90,7 +90,7 @@ func tick(g, dt: float) -> void:
 		return
 	t = 0.7
 	if net.role == net.HOST:
-		var d := {"lots": g.Yard.lots, "shared": g.Yard.shared, "ruins": g.Works.ruins, "res": g.Yard.wards.get(net.friend_name, {}), "base": g.Yard.Burrow.data().merged({"mach": g.Yard.Burrow.Gears.brief()}, true)}
+		var d := {"lots": g.Yard.lots, "shared": g.Yard.shared, "ruins": g.Works.ruins, "res": g.Yard.wards.get(net.friend_name, {}), "cut": g.Orchard.cuts(g), "base": g.Yard.Burrow.data().merged({"mach": g.Yard.Burrow.Gears.brief()}, true)}
 		var raw := JSON.stringify(d)
 		if raw.hash() != last_all:
 			last_all = raw.hash()
@@ -209,6 +209,10 @@ func _on_state(g, d: Dictionary) -> bool:
 			g.Yard.res[r] = clampi(int(d["res"].get(r, 0)), 0, 9999)
 		g.smithy.iron = clampi(int(d["res"].get("iron", 0)), 0, 999)
 	g.Yard.claim(g.houses.doors)
+	if first:
+		g.Orchard.st["cut"] = {}      # деревья тут хозяйские, свои пни остались дома
+	if d.get("cut") is Dictionary:
+		g.Orchard.cut_by_friend(g, d["cut"])
 	return true
 
 
@@ -294,6 +298,17 @@ func _on_op(g, d: Dictionary) -> bool:
 		"cash":            # друг просит выручку: выдаёт только хозяин города
 			if net.role == net.HOST and not lot.is_empty() and (lot["own"] == net.friend_name or g.Yard.shared):
 				op({"op": "paid", "id": lot["id"], "coins": g.Shop.empty_till(lot)})
+			return true
+		"top":             # друг переставил посуду или пил чай в моём логове
+			if net.role == net.HOST:
+				var lair: Dictionary = g.Yard.Burrow.lot
+				lair["top"] = g.Tableware.clean(d.get("top"), lair["blocks"])
+				net.den.save_t = maxf(net.den.save_t, 0.0) if net.den.save_t >= 0.0 else net.den.REST
+			return true
+		"cut":             # друг срубил дерево в городе
+			g.Orchard.cut_by_friend(g, {String(d.get("tid", "")): d.get("day")}, true)
+			if net.role == net.HOST:
+				net.den.save_t = maxf(net.den.save_t, 0.0) if net.den.save_t >= 0.0 else net.den.REST
 			return true
 		"res":
 			if net.role == net.HOST:

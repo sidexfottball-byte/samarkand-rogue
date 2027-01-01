@@ -457,6 +457,11 @@ def f_tahta(s, k):
     c = OAK; s.box(-27, 27, -8, 9, 3, 13, tone(c, -.06), WOOD, tone(c, .1)); [s.tube([v3(-24 + q * 4.4, -8.6, 4), v3(-24 + q * 4.4, -8.6, 8), v3(-24 + q * 4.4, -8.6, 12)], [.8, 1.5, .8], tone(c, .16), WOOD, n=7) for q in range(12)]; s.box(-28, 28, -9, 10, 13, 15, tone(c, .14), WOOD); s.box(-26, 26, -8.4, 9, 15, 18, BLUEC, CLOTH, tone(BLUEC, .1)); s.box(-26, 26, -8, 9, 18, 21, REDC, CLOTH, tone(REDC, .12))
     for q in range(12): s.box(-25 + q * 4.4, -23.4 + q * 4.4, -8.8, -8.4, 16, 17.4, GOLD)
     for x in (-16, 16): s.tube([v3(x - 8, 5, 24), v3(x + 8, 5, 24)], [4, 4], rgb("e6b048"), CLOTH, n=14); [s.ball(v3(x + e, 5, 24), (1.4, 3.4, 3.4), REDC, n=9) for e in (-8, 8)]
+def f_tahta_side(s, k):
+    """тахта поперёк комнаты (turns.gd): та же, повёрнутая боком"""
+    f_tahta(s, k); M = np.array([[0, 1, 0], [-1, 0, 0], [0, 0, 1]])
+    for i in range(len(s.v)): s.v[i] = np.asarray(s.v[i], float) @ M.T; s.n[i] = np.asarray(s.n[i], float) @ M.T
+    s.scale(1.35, .78, 1)
 def kurpacha(s, k):
     for q, c in enumerate((BLUEC, REDC, rgb("e6dcc0"), TEALC)): s.pillow((q % 2) * 1.2 - .6, 0, 2.6 + q * 4.6, 25, 8, 2.7, c, CLOTH, .3); [s.ball(v3(-20 + e * 5, -8.2, 2.6 + q * 4.6), (.9, .5, .9), GOLD, n=5) for e in range(9)]
     s.pillow(-14, 0, 21, 8, 5.4, 3, IVORY)
@@ -576,7 +581,7 @@ def h_door_rich(s, k):
     if not k: [s.tube([v3(x + 1.9 * cos(t), -1.4, 20 + 2 * sin(t)) for t in np.linspace(0, 2 * pi, 13)], [.6] * 13, GOLD, METAL, n=6, cap=False) for x in (-3, 3)]
 
 BATCH.update({"bale": (42, 36, 12), "bales": (78, 68, 6), "bricks": (52, 42, 1), "anvil": (46, 42, 1), "loom": (66, 60, 1), "mill": (74, 74, 8), "arch2": (86, 102, 4), "arch3": (118, 102, 4), "laundry2": (72, 42, 8), "laundry3": (104, 42, 8), "silk": (42, 48, 16), "fence": (32, 24, 1), "post": (26, 68, 1), "ingots": (38, 28, 1),
-    "coinpile0": (20, 14, 1), "coinpile1": (28, 18, 1), "coinpile2": (36, 22, 1), "coinpile3": (44, 26, 1), "cotton": (32, 28, 15), "scrolls": (34, 38, 1), "darvoza": (46, 62, 4), "house_door": (46, 58, 4), "aivan": (118, 82, 1), "blue_pot": (48, 46, 1), "divan": (78, 42, 4), "divan_side": (42, 78, 4), "f_tahta": (58, 30, 1), "kurpacha": (54, 22, 1), "kovyor_roll": (38, 18, 1), "suzani": (34, 22, 1), "atlas": (30, 18, 1),
+    "coinpile0": (20, 14, 1), "coinpile1": (28, 18, 1), "coinpile2": (36, 22, 1), "coinpile3": (44, 26, 1), "cotton": (32, 28, 15), "scrolls": (34, 38, 1), "darvoza": (46, 62, 4), "house_door": (46, 58, 4), "aivan": (118, 82, 1), "blue_pot": (48, 46, 1), "divan": (78, 42, 4), "divan_side": (42, 78, 4), "f_tahta": (58, 30, 1), "f_tahta_side": (44, 62, 1), "kurpacha": (54, 22, 1), "kovyor_roll": (38, 18, 1), "suzani": (34, 22, 1), "atlas": (30, 18, 1),
     "h_cupboard": (44, 68, 5), "h_topchan": (86, 52, 2), "h_tray": (36, 22, 1), "h_blanket": (48, 26, 5), "h_hearth": (50, 76, 4), "h_samovar": (40, 58, 1), "h_shelf": (48, 30, 5), "h_bench": (72, 32, 1), "h_bundle": (26, 22, 5), "h_casket": (40, 32, 6), "h_wheel": (46, 50, 4), "h_door_poor": (40, 56, 4), "h_door_rich": (56, 70, 4)})
 # ---------- воздух: дым, пламя, листья, брызги, голуби ----------
 def puff(s, k):

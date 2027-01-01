@@ -14,7 +14,7 @@ const HOUSE := [
 	["jug", ["k.k", ".k.", "..."]], ["urn", [".k.", "k.k", ".k."]], ["hum", ["k.k", "k.k", "kkk"]], ["pot", ["k.k", "kkk", "..."]],
 	["larder", ["www", "w.w", "w.w"]], ["trough", ["w.w", "www", "w.w"]], ["tub", ["w.w", "wiw", "www"]],
 	["yaxchal", [".k.", "kbk", "bbb"]], ["sushila", ["www", ".w.", "w.w"]], ["sandal", [".j.", "www", "wkw"]], ["kigiz", ["jjj", "jjj", "jjj"]],
-	["workbench", ["www", "wsw", "w.w"]], ["stone", [".s.", "sss", "sss"]], ["gifts", ["www", "...", "w.w"]], ["chess", ["ksk", "www", "w.w"]], ["beshik", ["w.w", "wjw", "www"]],
+	["workbench", ["www", "wsw", "w.w"]], ["gifts", ["www", "...", "w.w"]], ["chess", ["ksk", "www", "w.w"]], ["beshik", ["w.w", "wjw", "www"]],
 	["divan_blue", ["j.j", "jsj", "www"]], ["kurpacha_blue", ["jj.", "ss.", "jj."]], ["dastarkhan", ["jjj", "w.w", "..."]],
 	["brass", [".c.", ".c.", "k.k"]], ["candles", ["k.k", "i.i", ".i."]], ["plant", [".w.", "k.k", "kkk"]], ["vase_blue", ["w.w", "k.k", ".k."]], ["lemon", [".w.", "www", "kkk"]],
 	["dutar", ["..w", ".w.", "ww."]], ["samovar", ["c.c", "ccc", ".b."]], ["cage", ["wiw", "i.i", "www"]], ["fountain", ["s.s", ".s.", "sss"]],

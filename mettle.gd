@@ -2,8 +2,7 @@ extends RefCounted
 # Атака и прочность: у каждого оружия свои (26.12, его слова: «у каждого оружия свой уровень прочности и свой уровень атаки»).
 # Атака видна десятками: 22 — это 2 жизни сразу, а остаток копится на враге, и каждый пятый такой удар снимает лишнюю жизнь.
 # Чужое (стража, прилавок, трофеи) ломается насовсем, его прочность лежит на самой вещи (dur, max).
-# Своё, кованое, закалённое и клинки с вязью не пропадают: стёрлось до нуля — затупилось, бьёт вполовину, пока не наточишь.
-# Точат: свой горн (железо), кузнец Равшан и кузнец на привале (монеты).
+# Своё (комплекты, кованое своими руками, закалённое, клинки с вязью) не тупится и не ломается (01.01, его слова).
 const ATK := {
 	"halberd": 29, "scatter": 13, "crossbow": 36, "warhammer": 39, "sickle": 16, "matchlock": 56, "shamshir": 27,
 	"my_pchak": 23, "my_axe": 37, "my_mace": 28, "my_spear": 33, "bulat": 38, "sling": 11, "kit_sabre": 22, "dagger": 12,
@@ -31,12 +30,8 @@ static func data() -> Dictionary:
 	return worn
 
 
-static func restore(d) -> void:
-	worn = {}
-	if d is Dictionary:
-		for id in d:
-			if ATK.has(id) and (d[id] is float or d[id] is int) and int(d[id]) > 0:
-				worn[id] = clampi(int(d[id]), 1, life(id))
+static func restore(_d) -> void:
+	worn = {}      # своё больше не тупится: затупленное из старого сохранения снова острое
 
 
 static func life(wid: String) -> int:
@@ -63,9 +58,14 @@ static func hand(g) -> String:
 	return String(g.hero.weapon["id"]) if g._stolen_active() else String(g.KITS[g.kit]["wid"])
 
 
-# в руке своё: оно тупится, а не ломается
+# в руке своё: комплект или вещь с рунами и закалкой
 static func own(g) -> bool:
 	return not g._stolen_active() or g.runes.mine(g, g.hero.weapon["id"])
+
+
+# вещь из сумки, скованная своими руками у наковальни (tiers.gd made)
+static func forged(it) -> bool:
+	return it is Dictionary and String(it.get("src", "")).begins_with("craft:")
 
 
 # 0..1 для полоски
@@ -73,11 +73,13 @@ static func part(g) -> float:
 	var w := hand(g)
 	if own(g):
 		return float(left(w)) / float(life(w)) if ATK.has(w) and w != "fist" else 1.0
+	if forged(g.hero.weapon):
+		return 1.0
 	return clampf(float(g.hero.weapon["dur"]) / maxf(1.0, float(g.hero.weapon.get("max", g.hero.weapon["dur"]))), 0.0, 1.0)
 
 
 static func dull(g) -> bool:
-	return left(hand(g)) <= 0 if own(g) else g.Svoe.mine(g, g.hero.weapon) and int(g.hero.weapon["dur"]) <= 0
+	return own(g) and left(hand(g)) <= 0
 
 
 # её рисунок и имя (svoe_card.gd)
@@ -118,20 +120,12 @@ static func chip(e, tenths: int) -> int:
 	return n
 
 
-# своё оружие попало: стёрлось на один удар
+# своё оружие попало: не стирается, только запоминает качество работы
 static func wear(g) -> void:
 	var w := hand(g)
-	if w == "fist" or not ATK.has(w) or g.lvl == null or g.lvl.key == "school" or left(w) <= 0:
+	if w == "fist" or not ATK.has(w) or g.lvl == null or g.lvl.key == "school":
 		return
 	Made.adopt(g, w)
-	worn[w] = int(worn.get(w, 0)) + 1
-	var nm: String = g.WEAPONS[w]["name"]
-	if left(w) == 0:
-		g._sfx("scrape", null, 0.0)
-		g._float("Затупилось!", g.hero.pos + Vector2(-50, -118), Color("ff9a7a"))
-		g._say("%s: оружие затупилось и бьёт вполовину. Наточи в своём горне или у кузнеца." % nm, 6.0)
-	elif left(w) == int(life(w) * DULL):
-		g._say("%s скоро затупится: осталось %d. Наточи в своём горне или у кузнеца." % [nm, left(w)], 5.0)
 
 
 static func mend(id: String) -> void:
@@ -151,11 +145,9 @@ static func power(g, w: String, it = null) -> int:
 
 # «удар 22 · прочность 88 из 110». it — чужая вещь со своей прочностью
 static func about(g, w: String, it = null) -> String:
-	if it is Dictionary and not g.runes.mine(g, w):
-		if int(it["dur"]) <= 0:
-			return "удар %d · затупилось, наточи%s" % [power(g, w, it), _made(Made.of(it))]
+	if it is Dictionary and not g.runes.mine(g, w) and not forged(it):
 		return "удар %d · прочность %d из %d%s" % [power(g, w, it), int(it["dur"]), int(it.get("max", it["dur"])), _made(Made.of(it))]
-	return "удар %d · %s%s" % [power(g, w, it), "затупилось, наточи" if left(w) <= 0 else "прочность %d из %d" % [left(w), life(w)], _made(maxi(Made.of(it), int(Made.arms.get(w, 0))))]
+	return "удар %d%s" % [power(g, w, it), _made(maxi(Made.of(it), int(Made.arms.get(w, 0))))]
 
 
 static func _made(n: int) -> String:
@@ -164,7 +156,7 @@ static func _made(n: int) -> String:
 
 # для книги рецептов и стойки: каким выйдет
 static func fresh(g, w: String, mine: bool) -> String:
-	return "Удар %d, прочность %d" % [int(ATK.get(w, 10)), life(w) if mine else g.FoeArms.dur(g, w)]
+	return "Удар %d" % int(ATK.get(w, 10)) if mine else "Удар %d, прочность %d" % [int(ATK.get(w, 10)), g.FoeArms.dur(g, w)]
 
 
 # ---------- точить ----------
@@ -186,7 +178,7 @@ static func blunt(g) -> Array:
 # строка для кузнеца: {} — точить нечего. full — цена с нуля до новой
 static func offer(g, full: float) -> Dictionary:
 	var it = g.hero.weapon
-	if it != null and it.has("max") and int(it["dur"]) < int(it["max"]) and not g.runes.mine(g, it["id"]):
+	if it != null and it.has("max") and int(it["dur"]) < int(it["max"]) and not g.runes.mine(g, it["id"]) and not forged(it):
 		return {"t": "Наточить: %s, прочность %d из %d" % [g.Svoe.low(g, it["id"], it), int(it["dur"]), int(it["max"])], "price": maxi(5, int(ceil(full * (1.0 - float(it["dur"]) / float(it["max"]))))), "act": func(): it["dur"] = it["max"]}
 	for w in blunt(g):
 		return {"t": "Наточить: %s, прочность %d из %d" % [String(g.WEAPONS[w]["name"]).to_lower(), left(w), life(w)], "price": maxi(5, int(ceil(full * (1.0 - float(left(w)) / float(life(w)))))), "act": func(): mend(w)}

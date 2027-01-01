@@ -124,7 +124,7 @@ static func steps(g, id: String) -> Array:
 		"rune_body":
 			var free: bool = g.runes.slots_max() > g.runes.body.size()
 			var cost: int = g.runes.COSTS[g.runes.level] if g.runes.level < g.runes.COSTS.size() else 0
-			return [["Место на себе: %s" % ("есть" if free else ("разбуди камень предков дома, %d монет из сундука" % cost if cost > 0 else "все места заняты")), free],
+			return [["Место на себе: %s" % ("есть" if free else ("купи на вкладке «Руны» (Tab) за %d монет из сундука" % cost if cost > 0 else "все места заняты")), free],
 				["Руна ветра, тени, камня или золота: коснись камня в подземелье", _runes(g, false) > 0],
 				["Открой сумку (Tab), нажми R и перенеси руну в свой слот", false]]
 		"armor":
@@ -140,7 +140,7 @@ static func steps(g, id: String) -> Array:
 			var q := _skill(g)
 			var need: int = q[0] if not q.is_empty() else 0
 			return [["Таланты %d из %d: за новые уровни, цели и боссов" % [mini(g.Talents.points, need), need], g.Talents.points >= need and not q.is_empty()],
-				["Дома у стола мастера открой древо и изучи: %s" % String(q[1] if not q.is_empty() else "").to_lower(), false]]
+				["Нажми Tab, вкладка «Навыки», и изучи: %s" % String(q[1] if not q.is_empty() else "").to_lower(), false]]
 	var price: int = Carry.PRICE[mini(Carry.up, Carry.PRICE.size() - 1)]
 	return [["Монеты %d из %d" % [mini(coins(g), price), price], coins(g) >= price], ["Поговори с Ходжой Салимом: «Больше мест в сумке»", false]]
 
